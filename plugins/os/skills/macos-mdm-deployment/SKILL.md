@@ -225,6 +225,15 @@ Profile-enrolled (non-ADE) devices may fail to escrow the Bootstrap Token if the
 **5. Using legacy MDM commands for DDM-migrated payloads on Tahoe**
 macOS 26 Tahoe deprecates several `com.apple.applicationaccess` keys in favor of DDM declarations. MDM vendors must update payload delivery or restrictions silently fail.
 
+## Post-Quantum Cryptography (PQC)
+
+As of 2026-12, Apple documents no MDM payload or DDM declaration for PQC: devices on OS 26 advertise hybrid `X25519MLKEM768` in TLS automatically (MDM check-in, APNs, enrollment), and the built-in IKEv2 VPN gains quantum-secure key exchange. Device identities (SCEP/ACME, Secure Enclave-backed) remain classical; no ML-DSA certificate support is documented.
+
+- Always make the MDM server, SCEP/ACME endpoints and TLS-inspecting proxies accept `X25519MLKEM768` and large ClientHellos; that is where the fleet's PQC posture is decided.
+- Always test with `nscurl --tls-diagnostics https://mdm.example.com` from a macOS 26 device.
+- Always keep device identity certificates short-lived (ACME renewal) so the fleet can re-key when PQC certificates arrive.
+- See the `macos` skill's PQC reference for Apple status and sources.
+
 ## Reference Files
 
 Load these when you need deep knowledge for a specific area:

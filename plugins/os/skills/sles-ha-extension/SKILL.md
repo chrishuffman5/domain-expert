@@ -265,6 +265,16 @@ Default stickiness of 0 causes resources to move back to the original node after
 **5. Running cluster operations without understanding the transition graph**
 Use `crm_simulate` to preview what the cluster will do before making changes. Unexpected constraint interactions can cause cascading resource movements.
 
+## Post-Quantum Cryptography (PQC)
+
+As of 2026-12, the SLES HA stack has no PQC settings or roadmap of its own: Corosync/knet traffic is symmetric (cipher + hash keyed from the shared `authkey`), while crmsh bootstrap/authkey distribution (SSH) and Hawk2 (HTTPS 7630) inherit PQC from the SLES base, which lacks ML-KEM SSH key exchange as of SUSE's end-2025 statement.
+
+- Always run Corosync with `crypto_cipher: aes256` and a strong `crypto_hash`; never `none`.
+- Always treat the SSH sessions that distribute `authkey` and join nodes as the real quantum exposure: a recorded session reveals all future cluster traffic. Keep hybrid PQ KEX first and bootstrap only on a trusted management network.
+- Rotate the Corosync authkey after rebuilds or suspected exposure, and keep Hawk2 certificates short-lived.
+
+Read `references/pqc-security.md` for the channel inventory, config, verification commands and gaps.
+
 ## Reference Files
 
 - `references/architecture.md` -- Corosync, Pacemaker, resource types, fencing, quorum. Read for "how does X work" questions.

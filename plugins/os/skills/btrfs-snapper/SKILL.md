@@ -199,6 +199,14 @@ Each write must update qgroup accounting trees. On systems with 50+ snapshots, c
 **5. Assuming snapshots protect against hardware failure**
 Snapshots reside on the same device. Use `btrfs send/receive` or rsync to separate media for actual backup.
 
+## Post-Quantum Cryptography (PQC)
+
+As of 2026-12, Btrfs and Snapper have no cryptography of their own and no PQC settings; quantum exposure comes from what snapshots retain and how they are moved.
+
+- Always purge or exclude old private keys after a key rotation: root snapshots of `/etc` keep every retired TLS/SSH key, so replacing classical keys with PQC-protected ones does not remove the old ones until those snapshots expire (`snapper delete`).
+- Always put Btrfs on LUKS2 with AES-256 for at-rest protection; symmetric AES-256 is considered quantum-resistant.
+- Always pipe `btrfs send` over SSH with a hybrid post-quantum KEX (`mlkem768x25519-sha256` where the OpenSSH version supports it); a captured send stream is a harvest-now-decrypt-later target. PQC availability per release is in the `sles` skill.
+
 ## Reference Files
 
 - `references/architecture.md` -- CoW, subvolumes, RAID, compression, qgroups. Read for "how does X work" questions.

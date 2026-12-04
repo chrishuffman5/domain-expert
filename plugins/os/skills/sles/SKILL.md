@@ -287,6 +287,16 @@ Btrfs qgroups add 10-30% write overhead. On high-IOPS systems with 50+ snapshots
 **10. No baseline performance data before SAP deployment**
 Without a pre-SAP baseline captured by `saptune solution simulate HANA` and `sar`, you cannot determine if saptune changes improved or degraded performance. Enable `sysstat.service` within the first week.
 
+## Post-Quantum Cryptography (PQC)
+
+As of 2026-12, SUSE lists native ML-KEM/ML-DSA/SLH-DSA and hybrid `x25519mlkem768` TLS in OpenSSL, GnuTLS and mozilla-nss on SLES 16.0; SLES 15 SP6/SP7 (OpenSSL 3.1.4) get PQC only via the oqs provider, Go 1.24+ and mozilla-nss. SUSE stated at end-2025 that OpenSSH 10 (ML-KEM SSH key exchange) is not yet shipped in SLE products.
+
+- Always plan SLES 16 as the PQC path for TLS terminators, or front 15 SP7 services with a PQC-capable proxy.
+- Never pin classical-only KEX or TLS group lists; keep the hybrid first and a classical fallback.
+- Always verify negotiation with `openssl s_client -groups X25519MLKEM768`; SUSE has not documented PQC defaults or a PQ crypto-policies subpolicy.
+
+Read `references/pqc-security.md` for the SUSE status table, config, verification and gaps.
+
 ## Version-Specific Guidance
 
 | Version | Reference | What's version-specific |

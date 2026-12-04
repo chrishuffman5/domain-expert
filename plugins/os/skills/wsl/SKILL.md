@@ -317,6 +317,14 @@ Run these for rapid WSL assessment:
 | `scripts/01-wsl-health.ps1` | WSL version, distros, kernel, WSLg, systemd, VHD sizes, .wslconfig |
 | `scripts/02-wsl-network.ps1` | Networking mode, DNS, port forwarding, firewall, VPN detection, connectivity |
 
+## Post-Quantum Cryptography (PQC)
+
+As of 2026-12, WSL has no PQC setting of its own: TLS and SSH inside a distro use the distro's OpenSSL/OpenSSH (hybrid `X25519MLKEM768` from OpenSSL 3.5, `mlkem768x25519-sha256` default KEX from OpenSSH 10.0), while Windows-side tools (`curl.exe`, `winget`, browsers, `ssh.exe`) use Windows Schannel or their own stacks.
+
+- Always check the distro, not Windows: `openssl version`, `ssh -Q kex | grep mlkem`, then `openssl s_client -connect host:443 -groups X25519MLKEM768 -brief`.
+- Never assume enabling hybrid groups in Windows Schannel (`Enable-TlsEccCurve`) affects Linux tools in WSL, or vice versa.
+- Always prefer distro releases that ship OpenSSL 3.5+/OpenSSH 10+ for workloads that need PQC; older LTS images negotiate classical key exchange only.
+
 ## Reference Files
 
 Load these for deep knowledge:

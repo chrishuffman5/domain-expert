@@ -227,6 +227,17 @@ Third-party drivers are the leading cause of BSODs. Keep storage controller, NIC
 **10. Not testing patch rollbacks**
 Always test cumulative updates in a pilot ring before production deployment. Maintain a documented rollback procedure using `wusa /uninstall /kb:XXXXXXX` or DISM.
 
+## Post-Quantum Cryptography (PQC)
+
+As of 2026-12, Windows Server 2025 has ML-KEM/ML-DSA in CNG (Nov 2025 update) and hybrid ML-KEM TLS 1.3 groups in Schannel (`X25519_MLKEM768`, `SecP256r1_MLKEM768`, `SecP384r1_MLKEM1024`, July 2026 update), **disabled by default**; AD CS issues ML-DSA certificates (2026-05 update); ML-DSA TLS server certificates are not supported.
+
+- Always enable a hybrid group at position 0 (`Enable-TlsEccCurve -Name "X25519_MLKEM768" -Position 0` or the ECC Curve Order GPO) on TLS-terminating servers; key exchange is the harvest-now-decrypt-later risk. Never mix the cmdlet and GPO, because GPO silently wins.
+- Always keep classical groups after the hybrids; the list is system-wide (IIS, RDP, LDAPS, WinRM, SMB over QUIC) and removing them breaks older clients.
+- Never assume apps with their own TLS stack (OpenSSL, Java, Go, Node) follow Schannel policy; configure them separately.
+- Always build ML-DSA AD CS hierarchies in parallel to classical ones; pure ML-DSA chains fail on relying parties that cannot parse them.
+
+Read `references/pqc-security.md` for the exposure inventory, KB/build matrix, GPO/cmdlet config, verification with `openssl s_client`/Wireshark, and the Quantum Safe Program roadmap.
+
 ## Version-Specific Guidance
 
 | Version | Reference | What's version-specific |
@@ -244,3 +255,4 @@ Load these when you need deep knowledge for a specific area:
 - `references/diagnostics.md` -- Event log analysis, performance counters, Get-Counter, WinRM, packet capture, BSOD analysis, DTrace. Read when troubleshooting performance or errors.
 - `references/best-practices.md` -- CIS/STIG hardening, Group Policy design, patching strategy, backup procedures, monitoring setup. Read for design and operations questions.
 - `references/editions.md` -- Standard vs Datacenter vs Azure Edition feature gates, hardware limits, licensing model, upgrade paths. Read for edition selection and licensing questions.
+- `references/pqc-security.md` -- Post-quantum exposure inventory, CNG/Schannel/AD CS PQC status by KB, hybrid ML-KEM group config, verification, roadmap. Read for quantum-safe/PQC questions.

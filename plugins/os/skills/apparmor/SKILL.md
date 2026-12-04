@@ -298,6 +298,13 @@ For environments also running RHEL with SELinux, see the `selinux` skill for the
 | Container integration | Snap profiles, LXD namespaces | container-selinux, MCS, udica |
 | Boolean toggles | Not applicable | setsebool for policy features |
 
+## Post-Quantum Cryptography (PQC)
+
+As of 2026-12, AppArmor performs no cryptography and has no PQC settings; PQC on AppArmor hosts is decided by the distro's OpenSSL/OpenSSH versions (Ubuntu 26.04 and Debian 13 default to hybrid ML-KEM; see the `ubuntu`, `debian` and `sles` skills). Profiles shipped in packages or snaps are trusted through APT/snap signatures; no post-quantum APT or snap signing has been announced [UNVERIFIED].
+
+- Always ship profiles via signed packages rather than copying them onto hosts, so profile integrity follows the vendor signing chain.
+- When rotating to new key/cert material for PQC, update profile file rules (e.g. the `ssl_certs` abstraction paths or custom key paths) instead of switching the profile to complain mode.
+
 ## Reference Files
 
 Load these when you need deep knowledge for a specific area:

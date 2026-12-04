@@ -317,6 +317,15 @@ This command was removed in Podman 5.x (RHEL 10). Migrate to Quadlet `.container
 **6. Docker Hub rate limiting**
 Anonymous pulls from Docker Hub are rate-limited. Use `podman login docker.io` or configure a mirror in `registries.conf`.
 
+## Post-Quantum Cryptography (PQC)
+
+As of 2026-12, Podman has no PQC settings of its own: registry TLS uses RHEL's Go runtime, which negotiates hybrid ML-KEM out of the box on RHEL 10.1+ (Go 1.26 on 10.2: `X25519MLKEM768`, `SecP256r1MLKEM768`, `SecP384r1MLKEM1024`), and on RHEL 10.2 Red Hat lists Podman image signing as PQ-capable after its signing backend moved to Sequoia-PGP.
+
+- Always decide registry-pull PQC at the host level (RHEL minor release and crypto policy; see the `rhel` skill), not in `registries.conf`.
+- Always keep `policy.json` signature enforcement on for production registries; PQ-capable signing only helps if verification is enforced.
+- Never assume a registry or mirror supports hybrid TLS; verify with `openssl s_client -connect <registry>:443 -groups X25519MLKEM768` and keep a classical fallback.
+- In FIPS mode only NIST-curve hybrids (`SecP256r1MLKEM768`, `SecP384r1MLKEM1024`) are usable.
+
 ## Reference Files
 
 Load these when you need deep knowledge for a specific area:

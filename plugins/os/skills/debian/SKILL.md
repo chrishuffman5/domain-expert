@@ -200,6 +200,16 @@ Config file conflicts during upgrades prompt for resolution. Set `DEBIAN_FRONTEN
 **8. Assuming Ubuntu tooling works on Debian**
 Debian does not ship snap, Netplan, UFW (by default), cloud-init (by default), or Ubuntu Pro. Commands like `snap install`, `netplan apply`, or `pro status` do not exist on stock Debian.
 
+## Post-Quantum Cryptography (PQC)
+
+As of 2026-12, Debian 13 trixie ships OpenSSL 3.5 (ML-KEM, ML-DSA, hybrid `X25519MLKEM768` TLS 1.3) and OpenSSH 10.0p1 (default KEX `mlkem768x25519-sha256`); Debian 12 has OpenSSL 3.0 with no ML-KEM in TLS. Debian has no system-wide crypto policy, so upstream defaults apply.
+
+- Always treat the bookworm-to-trixie upgrade as the PQC migration for TLS; there is no ML-KEM backport for OpenSSL 3.0.
+- Never carry old hardening snippets that pin `KexAlgorithms`, `ssl_ecdh_curve` or `Groups` without the hybrid; they silently disable PQC.
+- Always keep a classical fallback group/KEX after the hybrid for bookworm and older peers.
+
+Read `references/pqc-security.md` for the per-release matrix, nginx/Apache/OpenSSH config, verification commands and interim hardening.
+
 ## Version-Specific Guidance
 
 | Version | Reference | What's version-specific |

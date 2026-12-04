@@ -293,6 +293,14 @@ If a role fails and recovers repeatedly within the FailoverPeriod, it can exhaus
 **5. MPIO not configured or misconfigured**
 Shared storage without MPIO is a single point of failure. Install `Multipath-IO` on all nodes and configure a load-balance policy (Round Robin or Least Queue Depth) before adding disks to the cluster.
 
+## Post-Quantum Cryptography (PQC)
+
+As of 2026-12, Failover Clustering has no PQC setting of its own; no PQC support or roadmap is documented for cluster communication. PQC is decided by the node OS: Kerberos/SMB 3 (symmetric AES session keys, not directly Shor-exposed) for CSV and cluster traffic, and Schannel for any TLS endpoint (hybrid ML-KEM groups opt-in on Windows Server 2025, see the `windows-server` skill).
+
+- Always apply the same Schannel group order (`Get-TlsEccCurve`) on every node; drift between nodes breaks role failover for TLS-fronted services.
+- Always keep cluster and CSV networks non-routed, and set cluster encryption for cross-site or stretched clusters (`(Get-Cluster).SecurityLevel = 2`, `(Get-Cluster).SecurityLevelForStorage = 2` on 2022+ [UNVERIFIED]) so recorded traffic is AES-protected.
+- Never rely on witness or cross-domain certificate auth with long-lived RSA keys; shorten lifetimes so they can be re-keyed to ML-DSA once Windows supports it in this path.
+
 ## Reference Files
 
 Load these when you need deep knowledge for a specific area:

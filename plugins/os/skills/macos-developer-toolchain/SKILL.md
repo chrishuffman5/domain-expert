@@ -235,6 +235,15 @@ App Store can update Xcode automatically, changing the SDK and Swift version mid
 **5. Homebrew on Intel path on Apple Silicon**
 Running `/usr/local/bin/brew` on an arm64 Mac indicates a Rosetta 2 installation. Native arm64 packages are faster and avoid translation overhead. Migrate to `/opt/homebrew`.
 
+## Post-Quantum Cryptography (PQC)
+
+As of 2026-12, the Xcode 26 SDKs expose ML-KEM-768/1024 and ML-DSA-65/87 in CryptoKit, and apps using URLSession/Network.framework get hybrid `X25519MLKEM768` TLS automatically on OS 26. Code signing, Developer ID and notarization remain classical (RSA/ECDSA, Apple-controlled); no PQC signing is documented.
+
+- Always use URLSession/Network.framework rather than bundling OpenSSL or Secure Transport so the app inherits Apple's hybrid TLS.
+- Always use the PQ algorithms only inside established hybrid constructions (e.g. HPKE), per Apple's guidance; never hand-roll a KEM protocol.
+- Always gate CryptoKit PQ APIs with `if #available(macOS 26, iOS 26, *)`; older OSes lack them.
+- See the `macos` skill's PQC reference for OS-level status and sources.
+
 ## Reference Files
 
 Load these when you need deep knowledge for a specific area:

@@ -239,3 +239,11 @@ sudo defaults read "/Library/Managed Preferences/com.apple.extensiblesso"
 | PSSO at Setup Assistant | macOS 26 Tahoe | ADE + PSSO in one step |
 | NFC Tap-to-Login | macOS 26 Tahoe | IdP extension must support NFC |
 | MDM migration + PSSO | macOS 26 Tahoe | Re-registration after vendor migration |
+
+## Post-Quantum Cryptography (PQC)
+
+As of 2026-12, Platform SSO has no PQC option: device and user keys are Secure Enclave-backed classical keys, and Kerberos PKINIT uses the classical device identity certificate; no PQC support is documented by Apple for PSSO. Only transport is covered: on macOS 26 the IdP connection via URLSession uses hybrid `X25519MLKEM768` if the IdP supports it.
+
+- Always verify the IdP endpoints (Entra ID, Okta, Jamf) negotiate hybrid TLS with `nscurl --tls-diagnostics https://<idp-host>`; PQC for token traffic is decided by the IdP, not the Mac.
+- Never treat PSSO tokens or PKINIT as quantum-safe; their signatures and key agreement are classical.
+- See the `macos` skill's PQC reference and the security plugin's IAM skills for IdP-side status.

@@ -261,6 +261,17 @@ Without a baseline captured by `sar` (sysstat), you cannot determine if current 
 **10. Not testing Leapp preupgrade before major version upgrades**
 Always run `leapp preupgrade` and resolve all inhibitors before executing `leapp upgrade`. Skipping this step risks failed upgrades that leave the system in an inconsistent state.
 
+## Post-Quantum Cryptography (PQC)
+
+As of 2026-12, RHEL 10.1+ enables and prefers hybrid ML-KEM by default in the DEFAULT crypto policy (TLS 1.3 via OpenSSL 3.5/GnuTLS/NSS/Go, SSH `mlkem768x25519-sha256`) and supports ML-DSA certificates; RHEL 9.7 is opt-in (`DEFAULT:PQ`, no SSH ML-KEM); RHEL 10.0 is Technology Preview (`DEFAULT:TEST-PQ`); RHEL 8 has none.
+
+- Always treat the minor release as the PQC control: move HNDL-exposed hosts to 10.1+ (or 9.7 with `DEFAULT:PQ`) instead of patching per-application cipher lists.
+- Never override `KexAlgorithms`/TLS groups per service on 10.1+; it silently drops PQC. Use a policy module, and `DEFAULT:NO-PQ` only for a proven interop break.
+- Always test with the FIPS-usable hybrids (`SecP256r1MLKEM768`, `SecP384r1MLKEM1024`) on FIPS hosts; X25519-based hybrids are not available in FIPS mode and PQC primitives are not yet FIPS-validated.
+- Never deploy RHEL 10.0 TP formats alongside 10.1+; they use pre-standard names and do not interoperate.
+
+Read `references/pqc-security.md` for the per-version matrix, exact group/KEX names per library, policy commands, verification, FIPS caveats and roadmap gaps. Run `scripts/versions/10/11-pqc-crypto-audit.sh` for a read-only host audit.
+
 ## Version-Specific Guidance
 
 | Version | Reference | What's version-specific |

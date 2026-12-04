@@ -88,3 +88,10 @@ Decision drivers: support model (paid vendor backing vs. community), lifecycle l
 - Flag anything requiring a reboot or service restart.
 - Hardening changes ship with a test-first mode and a rollback path.
 - Never assert EOL dates or version facts from memory when the relevant version-specific guidance can be read.
+
+## Post-Quantum Cryptography (PQC)
+
+- The OS is usually where PQC is decided for everything that uses the system TLS/crypto stack: Windows Schannel/CNG, macOS URLSession/Network.framework/CryptoKit, Linux OpenSSL/GnuTLS/NSS and OpenSSH. Apps that bundle their own stack (browsers, Go, Java, Node) do not inherit it.
+- Always prioritize key exchange (TLS 1.3 hybrid ML-KEM, SSH `mlkem768x25519-sha256`) over signatures; recorded traffic is the harvest-now-decrypt-later risk.
+- Status differs: macOS 26 enables hybrid TLS by default; Windows 11/Server 2025 ship hybrid groups but disabled by default; Linux depends on the distro's OpenSSL/OpenSSH versions.
+- See the `windows-server`, `windows-client`, `macos`, `rhel`/`ubuntu` and other OS skills for per-platform configuration, and the security plugin's `pki` and `overview` skills for standards detail.

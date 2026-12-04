@@ -272,6 +272,13 @@ Relabeling `/home`, `/etc`, or `/var` with container-private labels breaks syste
 **5. Disabling SELinux after encountering issues**
 Disabling SELinux removes all labels. Re-enabling requires a full filesystem relabel (`touch /.autorelabel && reboot`). Fix the specific issue instead.
 
+## Post-Quantum Cryptography (PQC)
+
+As of 2026-12, SELinux performs no cryptography and has no PQC settings; PQC on SELinux hosts is decided by the RHEL crypto policy and libraries (see the `rhel` skill), and SELinux policy packages are trusted through RPM signatures (RHEL 10.1+ adds hybrid ML-DSA-87+Ed448 RPM signatures alongside RSA).
+
+- Always install custom policy modules from signed RPMs rather than ad-hoc `semodule -i` on production fleets, so module integrity rides on the (PQ-capable) RPM signature chain.
+- Never relax SELinux (permissive domains, `audit2allow` blanket rules) to get a PQC-enabled service working; denials after a crypto upgrade are usually new key/cert file paths that need `semanage fcontext` + `restorecon`.
+
 ## Reference Files
 
 Load these when you need deep knowledge for a specific area:
