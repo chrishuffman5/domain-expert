@@ -37,6 +37,8 @@ Kafka and Redis Streams each hold two identities: the `kafka` skill here covers 
 - `rabbitmq/scripts/` — 3 node bundles (alarms/quorum-critical health, queue depths and zero-consumer backlogs, connection/channel leak audit)
 - `aws-sqs-sns/scripts/` — 2 CLI audits (queue depth with DLQ-buildup flags, redrive-policy gaps)
 
+**Post-quantum cryptography:** every technology skill has a `## Post-Quantum Cryptography (PQC)` section in its `SKILL.md`; where the technology owns its crypto, vendor-sourced detail (status by version, config, verification, sources) is in that skill's `references/pqc-security.md`. Cross-domain PQC standards and timelines live in the security plugin's `overview` and `pki` skills; route there by name.
+
 ## Resolution Protocol
 
 1. **Classify:** broker selection / topology & schema design / delivery-semantics design / consumer implementation patterns / operations & performance (lag, throughput) / migration.

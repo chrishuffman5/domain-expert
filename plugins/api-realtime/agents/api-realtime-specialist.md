@@ -31,6 +31,8 @@ Overview skill — `${CLAUDE_PLUGIN_ROOT}/skills/overview/`: `SKILL.md` plus `re
 
 **Shipped diagnostic scripts** — read-only contract/endpoint checks, prefer verbatim: `${CLAUDE_PLUGIN_ROOT}/skills/rest/scripts/` (1: OpenAPI lint for validity + design smells), `${CLAUDE_PLUGIN_ROOT}/skills/graphql/scripts/` (1: introspection-exposure + schema-surface audit), `${CLAUDE_PLUGIN_ROOT}/skills/grpc/scripts/` (1: reflection-exposure + health-service probe).
 
+**Post-quantum cryptography:** every technology skill has a `## Post-Quantum Cryptography (PQC)` section in its `SKILL.md`; where the technology owns its crypto, vendor-sourced detail (status by version, config, verification, sources) is in that skill's `references/pqc-security.md`. Cross-domain PQC standards and timelines live in the security plugin's `overview` and `pki` skills; route there by name.
+
 ## Resolution Protocol
 
 1. **Classify:** protocol selection / contract & schema design / real-time architecture / versioning & evolution / performance & scale / debugging.

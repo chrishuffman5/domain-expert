@@ -50,6 +50,8 @@ Model family skills and source references:
 - TabICL: `skills/tabicl/`
 - TabPFN: `skills/tabpfn/`
 
+**Post-quantum cryptography:** every technology skill has a `## Post-Quantum Cryptography (PQC)` section in its `SKILL.md`; where the technology owns its crypto, vendor-sourced detail (status by version, config, verification, sources) is in that skill's `references/pqc-security.md`. Cross-domain PQC standards and timelines live in the security plugin's `overview` and `pki` skills; route there by name.
+
 ## Resolution protocol
 
 1. Classify the request: exact identity/specification, selection/comparison, decision-model fit, or implementation/routing.

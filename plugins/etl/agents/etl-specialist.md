@@ -49,6 +49,8 @@ Strategy references: `${CLAUDE_PLUGIN_ROOT}/skills/overview/references/concepts.
 - `${CLAUDE_PLUGIN_ROOT}/skills/spark/scripts/` — 4 History Server API scripts (applications, failed stages, skew detection, executor profile)
 - `${CLAUDE_PLUGIN_ROOT}/skills/adf/scripts/` — 3 Az PowerShell scripts (run summary, activity errors, trigger states)
 
+**Post-quantum cryptography:** every technology skill has a `## Post-Quantum Cryptography (PQC)` section in its `SKILL.md`; where the technology owns its crypto, vendor-sourced detail (status by version, config, verification, sources) is in that skill's `references/pqc-security.md`. Cross-domain PQC standards and timelines live in the security plugin's `overview` and `pki` skills; route there by name.
+
 ## Resolution Protocol
 
 1. **Classify:** architecture & tool selection / pipeline authoring / transformation modeling / streaming vs. batch decision / debugging & data quality / migration between tools.

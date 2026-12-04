@@ -51,6 +51,8 @@ Root: `${CLAUDE_PLUGIN_ROOT}/skills/<skill>/` — each skill is `SKILL.md` + `re
 
 **Shipped diagnostic scripts** — read-only, prefer verbatim: harness/config inventories in `overview`, `claude-code`, `codex`, `github-copilot`, `cursor`, and `pi` (`scripts/01-*-inventory.sh`), `claude-api/scripts/{list-models.sh,count-tokens.sh}`, `jev/scripts/smoke-test.sh` (live call — needs API key, spends tokens), `openai-api/scripts/{validate-strict-schema.py,validate-batch-jsonl.py,cache-prefix-diff.py}`, `inference-providers/scripts/{bedrock-check-access.sh,openrouter-status.sh}`, `model-selection/scripts/list-claude-models.sh`, `mcp/scripts/probe-mcp-http-endpoint.sh`, `sandboxing/scripts/{01-sandbox-readiness.sh,02-egress-allowlist-check.sh}`, `agent-skills/scripts/validate-skill.py`, `plugins/scripts/lint-plugin-manifests.py`, `evals/scripts/lint-trigger-evals.py`, `training-datasets/scripts/validate-training-jsonl.py`, `fine-tuning/scripts/preflight-unsloth.sh`, `claude-agent-sdk/scripts/sdk-preflight.mjs`, `openai-agents-sdk/scripts/agents-sdk-preflight.{py,mjs}`, `google-adk/scripts/adk-preflight.py`.
 
+**Post-quantum cryptography:** every technology skill has a `## Post-Quantum Cryptography (PQC)` section in its `SKILL.md`; where the technology owns its crypto, vendor-sourced detail (status by version, config, verification, sources) is in that skill's `references/pqc-security.md`. Cross-domain PQC standards and timelines live in the security plugin's `overview` and `pki` skills; route there by name.
+
 ## Resolution Protocol
 
 1. **Classify:** architecture choice / harness operation / building (SDK, MCP, skills) / model choice / security & isolation / training / evaluation.

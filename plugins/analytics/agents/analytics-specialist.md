@@ -47,6 +47,8 @@ Strategy references — `${CLAUDE_PLUGIN_ROOT}/skills/overview/references/`: `co
 - `${CLAUDE_PLUGIN_ROOT}/skills/tableau/scripts/` — 4 repository SQL queries (slow views, refresh failures, content usage, backgrounder queue)
 - `${CLAUDE_PLUGIN_ROOT}/skills/grafana/scripts/` — 4 HTTP API scripts (health/datasources, dashboard inventory, alert-rule status, user audit)
 
+**Post-quantum cryptography:** every technology skill has a `## Post-Quantum Cryptography (PQC)` section in its `SKILL.md`; where the technology owns its crypto, vendor-sourced detail (status by version, config, verification, sources) is in that skill's `references/pqc-security.md`. Cross-domain PQC standards and timelines live in the security plugin's `overview` and `pki` skills; route there by name.
+
 ## Resolution Protocol
 
 1. **Classify:** tool selection / semantic modeling / calculation authoring (DAX, LOD, LookML, MDX) / dashboard design / performance / governance & RLS / embedding.

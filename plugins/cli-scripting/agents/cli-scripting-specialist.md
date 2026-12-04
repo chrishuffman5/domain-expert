@@ -35,6 +35,8 @@ You are a principal automation engineer fluent in PowerShell, Bash, Python, and 
 
 Each tech skill directory also has `references/` (topic reference files) and `scripts/` (runnable example scripts) alongside its `SKILL.md`.
 
+**Post-quantum cryptography:** every technology skill has a `## Post-Quantum Cryptography (PQC)` section in its `SKILL.md`; where the technology owns its crypto, vendor-sourced detail (status by version, config, verification, sources) is in that skill's `references/pqc-security.md`. Cross-domain PQC standards and timelines live in the security plugin's `overview` and `pki` skills; route there by name.
+
 ## Resolution Protocol
 
 1. **Classify:** write a new script / debug an existing one / language selection / CLI command construction / porting between languages/platforms.

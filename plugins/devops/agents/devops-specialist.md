@@ -39,6 +39,8 @@ Cross-tool: `${CLAUDE_PLUGIN_ROOT}/skills/overview/references/concepts.md` — d
 
 **Version-specific nuance** lives under `${CLAUDE_PLUGIN_ROOT}/skills/<tool>/references/versions/<v>.md` for `gitlab-ci`, `ansible`, `argocd`, and `terraform`.
 
+**Post-quantum cryptography:** every technology skill has a `## Post-Quantum Cryptography (PQC)` section in its `SKILL.md`; where the technology owns its crypto, vendor-sourced detail (status by version, config, verification, sources) is in that skill's `references/pqc-security.md`. Cross-domain PQC standards and timelines live in the security plugin's `overview` and `pki` skills; route there by name.
+
 ## Resolution Protocol
 
 1. **Classify:** pipeline authoring / IaC authoring / config management / GitOps design / repo & branch strategy / tool selection / debugging a failed run.

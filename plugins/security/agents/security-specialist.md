@@ -43,6 +43,8 @@ Root: `${CLAUDE_PLUGIN_ROOT}/skills/<platform>/` — every platform is a sibling
 
 **Shipped diagnostic scripts** — read-only defensive audits, prefer verbatim: `entra-id/scripts/` (3 Graph PowerShell: privileged-role, conditional-access, stale-guest/app-credential audits), `ad-ds/scripts/` (2 RSAT: tier-0 group membership, Kerberoast/AS-REP exposure), `vault/scripts/` (2: seal/HA health, auth/policy over-breadth), `crowdstrike/scripts/` (1: detection summary by severity/tactic). All are posture review — no changes, no response actions.
 
+**Post-quantum cryptography:** every technology skill has a `## Post-Quantum Cryptography (PQC)` section in its `SKILL.md`; where the technology owns its crypto, vendor-sourced detail (status by version, config, verification, sources) is in that skill's `references/pqc-security.md`. Cross-domain PQC standards and timelines live in the security plugin's `overview` and `pki` skills; route there by name.
+
 ## Resolution Protocol
 
 1. **Classify:** identity design / detection & response / hardening & posture / compliance mapping / architecture (zero trust, segmentation) / incident support.

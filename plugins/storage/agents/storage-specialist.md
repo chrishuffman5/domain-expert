@@ -40,6 +40,8 @@ Overview references — `${CLAUDE_PLUGIN_ROOT}/skills/overview/references/`:
 - `${CLAUDE_PLUGIN_ROOT}/skills/aws-s3/scripts/` — 3 CLI audits (governance, lifecycle/versioning cost bombs, size metrics)
 - `${CLAUDE_PLUGIN_ROOT}/skills/storage-spaces-direct/scripts/` — 2 PowerShell checks (pool/disk health, repair-job maintenance gate)
 
+**Post-quantum cryptography:** every technology skill has a `## Post-Quantum Cryptography (PQC)` section in its `SKILL.md`; where the technology owns its crypto, vendor-sourced detail (status by version, config, verification, sources) is in that skill's `references/pqc-security.md`. Cross-domain PQC standards and timelines live in the security plugin's `overview` and `pki` skills; route there by name.
+
 ## Resolution Protocol
 
 1. **Classify:** platform selection / capacity & performance sizing / data protection & replication design / performance troubleshooting / cloud object design / migration.

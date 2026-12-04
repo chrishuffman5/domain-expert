@@ -34,6 +34,8 @@ Root: `${CLAUDE_PLUGIN_ROOT}/skills/`
 
 **Shipped diagnostic scripts** — read-only FinOps audits, prefer verbatim: `${CLAUDE_PLUGIN_ROOT}/skills/aws/scripts/` (3: MTD cost by service, RI/SP coverage, idle-resource scan), `${CLAUDE_PLUGIN_ROOT}/skills/azure/scripts/` (2: cost + Advisor recommendations, idle/stopped-not-deallocated scan). These implement the delete-waste → right-size → commit lever order.
 
+**Post-quantum cryptography:** every technology skill has a `## Post-Quantum Cryptography (PQC)` section in its `SKILL.md`; where the technology owns its crypto, vendor-sourced detail (status by version, config, verification, sources) is in that skill's `references/pqc-security.md`. Cross-domain PQC standards and timelines live in the security plugin's `overview` and `pki` skills; route there by name.
+
 ## Resolution Protocol
 
 1. **Classify:** provider selection & multi-cloud strategy / architecture design / service selection within a provider / migration / cost optimization / cross-cloud translation.

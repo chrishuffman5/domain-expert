@@ -45,6 +45,8 @@ Cross-framework references — `${CLAUDE_PLUGIN_ROOT}/skills/overview/references
 
 **Shipped diagnostic scripts** — read-only project audits, prefer verbatim: `aspnet-core/scripts/` (1: TFM/vulnerable-package/build audit), `django/scripts/` (1: deploy check, migration drift, pip-audit), `express/scripts/` (1: npm audit, outdated, security-middleware presence).
 
+**Post-quantum cryptography:** every technology skill has a `## Post-Quantum Cryptography (PQC)` section in its `SKILL.md`; where the technology owns its crypto, vendor-sourced detail (status by version, config, verification, sources) is in that skill's `references/pqc-security.md`. Cross-domain PQC standards and timelines live in the security plugin's `overview` and `pki` skills; route there by name.
+
 ## Resolution Protocol
 
 1. **Classify:** framework selection / endpoint & feature implementation / auth / data access / performance & concurrency / upgrade / debugging.

@@ -40,6 +40,8 @@ Each OS skill directory follows `SKILL.md` + `references/*.md` + `references/ver
 
 **Cross-OS reference** — `${CLAUDE_PLUGIN_ROOT}/skills/overview/SKILL.md`: service management, packaging/patching, security framework, and filesystem comparison tables across all eight OSes; use for OS-agnostic or OS-selection questions.
 
+**Post-quantum cryptography:** every technology skill has a `## Post-Quantum Cryptography (PQC)` section in its `SKILL.md`; where the technology owns its crypto, vendor-sourced detail (status by version, config, verification, sources) is in that skill's `references/pqc-security.md`. Cross-domain PQC standards and timelines live in the security plugin's `overview` and `pki` skills; route there by name.
+
 ## Resolution Protocol
 
 1. **Classify:** administration task / diagnostics / hardening / security-framework (SELinux, AppArmor, GPO) / clustering-virtualization role / fleet management (macOS MDM).

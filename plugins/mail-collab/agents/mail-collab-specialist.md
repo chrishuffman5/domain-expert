@@ -35,6 +35,8 @@ Strategy references — `${CLAUDE_PLUGIN_ROOT}/skills/overview/references/`: `co
 
 **Shipped diagnostic scripts** — read-only, prefer verbatim: `${CLAUDE_PLUGIN_ROOT}/skills/postfix/scripts/` (2: queue depth + deferred-reason histogram, TLS/relay-restriction/milter posture), `${CLAUDE_PLUGIN_ROOT}/skills/m365/scripts/` (1 Exchange Online: connectors, risky transport rules, DKIM/domain posture).
 
+**Post-quantum cryptography:** every technology skill has a `## Post-Quantum Cryptography (PQC)` section in its `SKILL.md`; where the technology owns its crypto, vendor-sourced detail (status by version, config, verification, sources) is in that skill's `references/pqc-security.md`. Cross-domain PQC standards and timelines live in the security plugin's `overview` and `pki` skills; route there by name.
+
 ## Resolution Protocol
 
 1. **Classify:** mail-flow design & routing / deliverability & authentication / migration & hybrid / tenant-platform administration / MTA configuration / compliance & retention.

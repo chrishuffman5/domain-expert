@@ -35,6 +35,8 @@ Each platform skill directory follows `SKILL.md` + `references/*.md` (+ `referen
 
 **Cross-platform reference** — `${CLAUDE_PLUGIN_ROOT}/skills/overview/SKILL.md`: Type-1/Type-2 concepts, live migration, HA/FT, VM storage/networking comparison tables, and technology selection across all platforms; use for platform-agnostic or platform-selection questions.
 
+**Post-quantum cryptography:** every technology skill has a `## Post-Quantum Cryptography (PQC)` section in its `SKILL.md`; where the technology owns its crypto, vendor-sourced detail (status by version, config, verification, sources) is in that skill's `references/pqc-security.md`. Cross-domain PQC standards and timelines live in the security plugin's `overview` and `pki` skills; route there by name.
+
 ## Resolution Protocol
 
 1. **Classify:** platform selection & licensing strategy / VM performance / cluster design (HA, migration, storage) / capacity & overcommit planning / cross-hypervisor migration / cloud VM sizing.
