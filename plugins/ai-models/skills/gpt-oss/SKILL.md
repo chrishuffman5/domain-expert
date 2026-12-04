@@ -224,6 +224,16 @@ Use the `ai` skill for SDKs, serving harnesses, API mechanics, evaluation infras
 
 Choose a specialized decision model when typed decisions or predictive tabular learning is the actual task.
 
+## Post-Quantum Cryptography (PQC)
+
+As of 2026-12, gpt-oss weights have no PQC properties of their own; self-hosted PQC is decided by your serving stack, and managed gpt-oss on Bedrock or Vertex AI inherits those endpoints (googleapis.com offers hybrid ML-KEM; Bedrock runtime unconfirmed [UNVERIFIED]).
+
+- Always put vLLM, Ollama or TGI serving gpt-oss behind a PQ-capable TLS terminator (OpenSSL 3.5+ proxy, Go 1.24+ proxy, or a cloud load balancer with a PQ policy such as ALB `ELBSecurityPolicy-TLS13-*-PQ-2025-09` or Azure Front Door) and keep the inference port off public networks; the model server's own TLS stack decides nothing once a proxy terminates.
+- Always pin weights by revision and SHA-256 digest and verify before load; hashes survive quantum attack, but publisher signatures (including Sigstore-based OpenSSF `model-signing` [UNVERIFIED]) are classical today, so keep the digests to re-sign with ML-DSA when tooling ships [UNVERIFIED roadmap].
+- Always test a managed route with `openssl s_client -connect <api-host>:443 -tls1_3 -groups X25519MLKEM768 </dev/null 2>&1 | grep -i group` (OpenSSL 3.5+ client) before assuming it is PQ.
+
+Sources: https://cloud.google.com/blog/products/identity-security/pqc-in-plaintext-google-clouds-post-quantum-cryptography-roadmap (fetched 2026-12-04 by an earlier agent); https://aws.amazon.com/security/post-quantum-cryptography/aws-pq-readiness-confidentiality/ (fetched 2026-12-04 by an earlier agent); https://docs.aws.amazon.com/elasticloadbalancing/latest/application/describe-ssl-policies.html (fetched 2026-12-04 by an earlier agent); https://docs.azure.cn/en-us/frontdoor/tls-key-exchange-policy (fetched 2026-12-04 by an earlier agent).
+
 ## Sources
 
 - OpenAI gpt-oss release: https://openai.com/index/introducing-gpt-oss/

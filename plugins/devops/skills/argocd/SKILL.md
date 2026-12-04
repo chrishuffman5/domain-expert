@@ -237,6 +237,17 @@ argocd repo add https://github.com/org/repo.git --ssh-private-key-path ~/.ssh/id
 argocd repo list
 ```
 
+## Post-Quantum Cryptography (PQC)
+
+As of 2026-12, Argo CD has no PQC setting; its components are Go, so TLS (API/UI, cluster API calls, HTTPS Git, registries) offers hybrid `X25519MLKEM768` by default only when built with Go 1.24+ and a `go.mod` `go` line >= 1.24, and only if the peer supports it. SSO tokens, GPG commit verification, and SSH deploy keys remain classical.
+
+- Always run Argo CD and the `argocd` CLI on a Go 1.24+ build (`argocd version` shows `GoVersion`) and manage clusters on Kubernetes v1.33+; mixed Go generations silently fall back to classical.
+- Never pin argocd-server or repo-server to TLS 1.2; hybrid groups exist only in TLS 1.3. If an Ingress or load balancer terminates TLS, configure its PQ policy there.
+- Prefer HTTPS Git (Go TLS) until the repo-server SSH path is confirmed PQ; generate deploy keys as Ed25519, not the `id_rsa` shown in the CLI examples.
+- Keep secret values out of manifests (External Secrets, SOPS with PQ age recipients or symmetric cloud KMS); Git and API traffic are harvest-now-decrypt-later targets.
+
+Read `references/pqc-security.md` for the exposure inventory, configuration, and verification commands.
+
 ## Version-Specific Guidance
 
 | Version | Reference | What's new |
@@ -250,6 +261,7 @@ argocd repo list
 - `references/architecture.md` — ArgoCD components (API server, repo server, application controller, Redis, Dex), reconciliation loop, manifest generation, caching
 - `references/best-practices.md` — Application design patterns, RBAC configuration, SSO integration, performance tuning, multi-cluster strategies, secret management
 - `references/diagnostics.md` — Sync failures, health check issues, connectivity problems, performance debugging, common error messages
+- `references/pqc-security.md` — Post-quantum exposure inventory, inherited PQC status, configuration, verification, interim hardening
 
 ## Diagnostic Scripts
 

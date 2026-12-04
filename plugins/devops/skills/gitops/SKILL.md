@@ -127,6 +127,15 @@ Developer pushes code
 4. **No progressive delivery** — Deploying everything at once is risky. Use Argo Rollouts or Flagger for canary/blue-green.
 5. **Ignoring drift** — If you disable auto-heal/self-repair, manual changes will accumulate. Either commit them or auto-revert them.
 
+## Post-Quantum Cryptography (PQC)
+
+GitOps moves secrets and manifests through Git, registries, and the Kubernetes API, so quantum exposure is mostly harvest-now-decrypt-later on those links plus whatever ciphertext you commit.
+
+- Argo CD and Flux are Go: TLS offers hybrid `X25519MLKEM768` only with Go 1.24+ builds (main module `go.mod` `go` >= 1.24) and Kubernetes v1.33+ peers. Keep all components on the same Go generation.
+- Never treat secrets encrypted in Git to classical recipients (age X25519, PGP, Sealed Secrets controller keys [UNVERIFIED: algorithm], Azure Key Vault RSA wrapping) as long-term safe; prefer PQ age recipients (SOPS 3.12+) or symmetric cloud KMS, or keep secrets out of Git with External Secrets.
+- Commit and artifact signatures (GPG, cosign, notation) are classical; use KMS-backed keys so the algorithm can change.
+- Details: `argocd` and `flux` skills; SOPS specifics in the security plugin's `sops` skill.
+
 ## Reference Files
 
 - `references/concepts.md` — GitOps theory, repository strategies (mono vs poly, app vs config), secret management patterns, multi-cluster strategies, progressive delivery

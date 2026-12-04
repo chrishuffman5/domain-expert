@@ -261,6 +261,14 @@ Permissions are **group-based** and **additive** (most permissive group wins).
 
 - `overview` skill, this plugin -- technology comparison and selection guidance across BI tools
 
+## Post-Quantum Cryptography (PQC)
+
+As of 2026-12, Metabase publishes no PQC guidance. Metabase is a JVM app (Jetty), so its built-in HTTPS inherits SunJSSE: hybrid `X25519MLKEM768` is default from JDK 27 (JEP 527); the JDK in the official image is [UNVERIFIED]. Most deployments terminate TLS on a reverse proxy, which then decides PQC.
+- Always terminate public TLS on a PQ-capable proxy (NGINX/HAProxy on OpenSSL 3.5+, Envoy, or a cloud LB with a PQ policy) and verify with `openssl s_client -tls1_3 -groups X25519MLKEM768`.
+- Always enforce TLS on database connections (JDBC `ssl=true`/`sslmode`); that leg carries raw query results and is decided by the JVM and the database server.
+- Keep the embedding secret server-side and rotate it; static/guest embed tokens are HMAC-signed JWTs, which are not the urgent quantum risk.
+- Metabase Cloud: no vendor PQC statement found [UNVERIFIED].
+
 ## Reference Files
 
 - `references/architecture.md` -- Application server, application database, question types, models, dashboards, embedding methods (static, full-app, SDK), permission model, caching mechanics, database connectivity, REST API

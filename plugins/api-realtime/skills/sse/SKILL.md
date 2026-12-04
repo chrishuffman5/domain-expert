@@ -74,6 +74,12 @@ es.close();
 7. **Not flushing response buffers** -- Many frameworks buffer output. Explicit flush is required (Go's `Flusher`, Python's `StreamingResponse`).
 8. **EventSource with custom headers** -- EventSource cannot set custom headers. Use cookies or query-string tokens for auth.
 
+## Post-Quantum Cryptography (PQC)
+
+As of 2026-12, SSE has no PQC aspect of its own: it is plain HTTPS, so hybrid ML-KEM is decided by the TLS terminator (proxy, LB, CDN or app runtime).
+- Always serve SSE over HTTPS behind the same PQ-capable terminator as the rest of the site; long-lived streams make the session a harvest-now-decrypt-later target.
+- Always check the proxy-to-origin leg too. See the `rest` skill for terminator options and the verification command.
+
 ## Reference Files
 
 - `references/architecture.md` -- Wire format, EventSource API, reconnection, named events, HTTP headers, connection lifecycle

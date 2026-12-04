@@ -249,6 +249,14 @@ Every mail domain requires a baseline set of DNS records. Missing any of these i
 6. **"Self-signed certs are fine for SMTP"** -- Self-signed certificates break MTA-STS, cause TLS verification failures with major providers (Gmail, M365), and prevent DANE deployment. Use a public CA (Let's Encrypt is free).
 7. **"One admin account for everything"** -- Shared admin credentials with no MFA and no PIM. Use role-based access, per-admin accounts, MFA everywhere, and Just-In-Time privilege elevation.
 
+## Post-Quantum Cryptography (PQC)
+
+As of 2026-12, PQC in email means hybrid ML-KEM on each STARTTLS hop, which happens only when both MTAs' TLS stacks support it; there is no SMTP-specific PQC standard and no PQ DKIM standard.
+
+- Prioritise transport key exchange (harvest-now-decrypt-later): self-hosted Postfix on OpenSSL 3.5 gets it by default (`postfix`); Exchange Server depends on SChannel hybrid groups that are off by default (`exchange`); M365 and Google Workspace are provider-decided and testable only (`m365`, `google-workspace`).
+- Always keep MTA-STS or DANE enforcing; signatures (DKIM, server certificates) are a later risk, so keep RSA-2048+ and plan rollovers.
+- In platform comparisons, count S/MIME-, OME- or CSE-encrypted archives as harvest-now-decrypt-later exposure; standards detail lives in `email-security` and `pki`.
+
 ## Reference Files
 
 - `references/concepts.md` -- Email protocols (SMTP, IMAP, POP3, JMAP), DNS records for email (MX, SPF, DKIM, DMARC, DANE, MTA-STS, BIMI, TLS-RPT), mail flow architecture (MTA/MDA/MUA/MSA), content filtering pipeline, compliance frameworks, and retention requirements. **Load when:** architecture questions, DNS configuration, protocol questions, compliance planning.

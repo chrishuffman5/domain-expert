@@ -228,6 +228,15 @@ Work this order: is the project trusted (`~/.pi/agent/trust.json`, `/trust`, `-a
 - `/share` gist retention, expiry, and visibility options beyond "private" are undocumented.
 - Platform-setup pages (Windows, Termux, tmux, shell aliases), `keybindings.json`, and the development guide were not fetched — treat as unverified here.
 
+## Post-Quantum Cryptography (PQC)
+
+As of 2026-12, pi has no PQC setting; it runs on Node.js, so provider and extension HTTPS inherit the Node release's bundled OpenSSL: v22.20+/v24.9+ ship OpenSSL 3.5 and prefer hybrid `X25519MLKEM768` by default. Provider endpoint support varies and is mostly unverified (see `inference-providers`).
+
+- Always check `node -p process.versions.openssl` (>= 3.5) in the environment pi runs in, including the Docker image (`node:24-bookworm-slim` needs 24.9+).
+- Never hard-code `ecdhCurve` in extensions or custom providers; leave it `'auto'`.
+
+Sources: https://docs.aws.amazon.com/sdkref/latest/guide/pqtls-details.html (fetched 2026-12-04 by an earlier agent)
+
 ## Reference files
 
 - `references/modes-and-cli.md` — full CLI flag reference, JSON event stream, RPC protocol, SDK API

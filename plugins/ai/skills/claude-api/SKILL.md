@@ -190,6 +190,16 @@ Read-only, safe against a live key.
 
 The corpus behind this skill does not include Anthropic's error/HTTP-status reference, SDK installation guides, the Threads (`store`/`previous_thread_event_id`) API, or Claude Managed Agents beyond the pricing and rate-limit figures cited. Treat anything about those as unverified and check the docs directly.
 
+## Post-Quantum Cryptography (PQC)
+
+As of 2026-12, the Messages API has no PQC parameter; key exchange is negotiated by the client SDK's runtime TLS (Python `ssl` on OpenSSL 3.5+, Node.js v22.20+/v24.9+ bundled OpenSSL 3.5 offer hybrid `X25519MLKEM768` by default). Whether `api.anthropic.com` negotiates hybrid ML-KEM is not documented in a source verified here [UNVERIFIED]; through Vertex AI, Google states `*.googleapis.com` endpoints offer hybrid ML-KEM, and through Bedrock, AWS SDK minimum versions for PQ TLS apply.
+
+- Always check the runtime first: `node -p process.versions.openssl` or `python3 -c "import ssl; print(ssl.OPENSSL_VERSION)"` must report OpenSSL >= 3.5.
+- Verify the endpoint, do not assume: `openssl s_client -connect api.anthropic.com:443 -tls1_3 -groups X25519MLKEM768` (OpenSSL 3.5+) succeeds only if the hybrid group is accepted.
+- Never hard-code a classical curve list in a custom `httpx`/undici client passed to the SDK.
+
+Sources: https://docs.aws.amazon.com/sdkref/latest/guide/pqtls-details.html (fetched 2026-12-04 by an earlier agent); https://cloud.google.com/blog/products/identity-security/pqc-in-plaintext-google-clouds-post-quantum-cryptography-roadmap (fetched 2026-12-04 by an earlier agent)
+
 ## Sources
 
 - https://platform.claude.com/docs/en/about-claude/models/overview

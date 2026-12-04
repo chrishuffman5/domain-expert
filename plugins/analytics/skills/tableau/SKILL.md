@@ -209,6 +209,14 @@ Create separate layouts for Desktop, Tablet, and Phone. Single URL serves the ap
 
 ## Version Routing
 
+## Post-Quantum Cryptography (PQC)
+
+As of 2026-12, no Tableau PQC statement was found in sources available to this pass [UNVERIFIED]. Tableau Cloud's client-facing TLS is Salesforce's decision; on Tableau Server the Gateway (an Apache httpd-based process [UNVERIFIED]) terminates TLS, so PQC depends on its bundled TLS library, or on an external LB in front.
+- Always test with `openssl s_client -connect tableau:443 -tls1_3 -groups X25519MLKEM768` before claiming PQ coverage; a classical result is expected unless a PQ-capable LB fronts the Gateway.
+- Front Tableau Server with a PQ-capable LB/proxy when HNDL exposure matters (cloud LB PQ policy, or NGINX/HAProxy on OpenSSL 3.5+).
+- Always encrypt live connections and Bridge links to data sources; they carry the data and are separate handshakes.
+- Keep Connected Apps secrets and JWT signing keys short-lived and rotated.
+
 ## Version-Specific Guidance
 
 | Version | Reference | What's Version-Specific |

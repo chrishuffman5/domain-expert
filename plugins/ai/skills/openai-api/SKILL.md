@@ -221,6 +221,16 @@ Local, offline, read-only — none of them make network calls or need an API key
 
 The corpus behind this skill does not include: OpenAI's error/HTTP status reference; the canonical Responses create-parameter table (`temperature`, `max_output_tokens`, `text.verbosity`, `truncation`, `include` are referenced in guides but were not confirmed against one authoritative schema page); the MCP built-in tool type's dedicated guide; the container-files sub-API paths; the full Realtime event catalog; per-model numeric rate limits; context windows and knowledge cutoffs for anything outside the GPT-5.6 trio; and SDKs other than Python and Node. Treat all of those as unverified and check the docs directly rather than accepting a confident answer.
 
+## Post-Quantum Cryptography (PQC)
+
+As of 2026-12, the OpenAI API has no PQC parameter, and no source verified here says `api.openai.com` negotiates hybrid ML-KEM [UNVERIFIED]; the client side is decided by the SDK runtime (Python `ssl` on OpenSSL 3.5+; Node.js v22.20+/v24.9+ bundle OpenSSL 3.5 and prefer `X25519MLKEM768`).
+
+- Always check the runtime first: `node -p process.versions.openssl` or `python3 -c "import ssl; print(ssl.OPENSSL_VERSION)"` must report OpenSSL >= 3.5.
+- Verify rather than assume: `openssl s_client -connect api.openai.com:443 -tls1_3 -groups X25519MLKEM768`.
+- Never pin classical curves in a custom `http_client`/`fetch` passed to the SDK.
+
+Sources: https://docs.aws.amazon.com/sdkref/latest/guide/pqtls-details.html (fetched 2026-12-04 by an earlier agent)
+
 ## Sources
 
 - https://developers.openai.com/api/docs/api-reference/responses

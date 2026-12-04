@@ -209,6 +209,16 @@ Escalate missing license interpretation, privacy obligations, or security review
 
 > Source: https://huggingface.co/ibm-granite/granite-4.0-h-small ; https://www.ibm.com/granite/docs/run/granite-with-vllm-containerized ; https://www.ibm.com/granite/docs/models/granite4-0
 
+## Post-Quantum Cryptography (PQC)
+
+As of 2026-12, Granite checkpoints carry no PQC of their own; PQC is decided by your vLLM/Ollama serving stack and, on IBM-managed routes, by IBM's endpoints, for which no PQ statement was found [UNVERIFIED].
+
+- Always put vLLM serving Granite behind a PQ-capable TLS terminator (OpenSSL 3.5+ proxy, Go 1.24+ proxy, or a cloud load balancer with a PQ policy such as ALB `ELBSecurityPolicy-TLS13-*-PQ-2025-09` or Azure Front Door) and keep the inference port off public networks; the model server's own TLS stack decides nothing once a proxy terminates.
+- Always verify `ibm-granite` Hugging Face artifacts against pinned revision digests; any publisher signature is classical today [UNVERIFIED].
+- Always test managed endpoints with `openssl s_client -connect <api-host>:443 -tls1_3 -groups X25519MLKEM768 </dev/null 2>&1 | grep -i group` (OpenSSL 3.5+ client).
+
+Sources: https://docs.aws.amazon.com/elasticloadbalancing/latest/application/describe-ssl-policies.html (fetched 2026-12-04 by an earlier agent); https://docs.azure.cn/en-us/frontdoor/tls-key-exchange-policy (fetched 2026-12-04 by an earlier agent).
+
 ## References to load
 
 - `references/versions/granite-4-0-h-small.md` for canonical ID, catalog lifecycle, license, recorded context caveat, sources, and unknown price/adoption values.

@@ -254,6 +254,14 @@ LGTM stack query P99: 85ms vs ELK stack at 650ms (7x faster).
 - `overview` skill, this plugin -- technology comparison and selection guidance across BI tools
 - `grafana` skill, monitoring plugin -- Grafana for infrastructure monitoring and observability use cases
 
+## Post-Quantum Cryptography (PQC)
+
+As of 2026-12, Grafana publishes no PQC guidance. Grafana is a Go binary, so its native HTTPS listener (`protocol = https` in `grafana.ini`) and its data-source clients use Go `crypto/tls`, which offers `X25519MLKEM768` by default from Go 1.24 when the module's `go.mod` declares 1.24+ (which Grafana release first meets this is [UNVERIFIED]).
+- Always verify on the running endpoint (`openssl s_client -connect grafana:3000 -tls1_3 -groups X25519MLKEM768`) rather than assuming from the Grafana version.
+- When Grafana sits behind NGINX/Envoy/a cloud LB, PQC is decided there; configure the proxy (see the `nginx`/`envoy` skills) and keep the proxy-to-Grafana leg TLS 1.3.
+- Always check the data-source legs too (Prometheus, Loki, SQL databases): each is a separate TLS client handshake, often the larger harvest-now-decrypt-later exposure.
+- Grafana Cloud: no vendor PQC statement found [UNVERIFIED].
+
 ## Reference Files
 
 - `references/architecture.md` -- Dashboard internals, data source architecture, panels, alerting engine, provisioning methods, plugin system, deployment tiers, LGTM stack, cross-signal correlation

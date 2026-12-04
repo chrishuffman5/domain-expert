@@ -270,6 +270,16 @@ The **1.x line is still maintained in parallel** (v1.37.0 shipped 2026-07-30, sa
 
 Read `references/versions/2.0.md` first whenever a user reports a behavior that "used to work", names a version, or is on Java/Kotlin/TypeScript.
 
+## Post-Quantum Cryptography (PQC)
+
+As of 2026-12, ADK has no PQC option; calls to Gemini/Vertex AI go to `*.googleapis.com`, which Google states offers hybrid ML-KEM, so the client side decides: Python needs `ssl` linked to OpenSSL 3.5+, Go 1.24+ defaults to `X25519MLKEM768` only if the main module's `go.mod` `go` line is >= 1.24 (`tlsmlkem` GODEBUG), TypeScript needs Node.js v22.20+/v24.9+. Java hybrid TLS arrives with JDK 27 (JEP 527).
+
+- Always check the runtime per language before claiming PQ; Java/Kotlin on current LTS JDKs stay classical.
+- Never set `GODEBUG=tlsmlkem=0` or a classical `CurvePreferences` in Go agents.
+- Treat A2A peers and `McpToolset` HTTP servers as separate TLS endpoints whose PQC is decided by what terminates their HTTPS (Cloud Run/GKE behind a load balancer: PQ TLS is opt-in).
+
+Sources: https://cloud.google.com/blog/products/identity-security/pqc-in-plaintext-google-clouds-post-quantum-cryptography-roadmap (fetched 2026-12-04 by an earlier agent); https://go.dev/doc/godebug (fetched 2026-12-04 by an earlier agent); https://docs.aws.amazon.com/sdkref/latest/guide/pqtls-details.html (fetched 2026-12-04 by an earlier agent)
+
 ## Reference files
 
 - `references/agents-and-workflows.md` — `LlmAgent` parameters, Sequential/Parallel/Loop semantics and per-language constructors, custom agents, collaboration modes

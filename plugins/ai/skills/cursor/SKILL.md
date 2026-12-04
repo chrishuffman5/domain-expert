@@ -308,6 +308,14 @@ State these as unknown rather than guessing:
 - **Whether Privacy Mode changes indexing behavior** (e.g. skipping embeddings) is not stated on the indexing page.
 - **IDE Ask mode** has no dedicated docs page; only the CLI `--mode=ask` is documented.
 
+## Post-Quantum Cryptography (PQC)
+
+As of 2026-12, Cursor documents no PQC setting; the editor's traffic is decided by its embedded Chromium/Node TLS stack, and its version and default groups are not confirmed in a source verified here [UNVERIFIED]. Cloud/background agents run on Cursor-managed infrastructure whose TLS termination is not documented here [UNVERIFIED].
+
+- Never assume a TLS-inspecting corporate proxy preserves hybrid `X25519MLKEM768`; verify the negotiated group on both legs (see `sandboxing`).
+- Always treat each `.cursor/mcp.json` URL server as its own TLS endpoint to verify; stdio servers have no transport crypto.
+- Verify with `openssl s_client -connect <host>:443 -tls1_3 -groups X25519MLKEM768` (OpenSSL 3.5+).
+
 ## Reference files
 
 - `references/rules-and-context.md` — `.mdc` rule types and globs, AGENTS.md nesting, team/project/user precedence, @-mentions, codebase indexing and Instant Grep

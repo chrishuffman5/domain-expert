@@ -290,8 +290,20 @@ flux check                            # Verify Flux installation
 flux check --pre                      # Pre-flight checks
 ```
 
+## Post-Quantum Cryptography (PQC)
+
+As of 2026-12, Flux has no PQC setting; its controllers are Go clients, so TLS to Git hosts, registries, buckets, and the Kubernetes API offers hybrid `X25519MLKEM768` by default only when built with Go 1.24+ (main module `go.mod` `go` >= 1.24) and when the remote side supports it. SOPS decryption is the biggest exposure: secrets encrypted in Git to classical age/PGP/RSA recipients are harvest-now-decrypt-later targets.
+
+- Always move SOPS recipients to PQ age keys (`age1pq1...`, SOPS 3.12+, age 1.3+) or symmetric cloud KMS, after confirming your kustomize-controller release decrypts them; rotate secrets that sat in Git under classical recipients.
+- Prefer HTTPS Git over SSH deploy keys until the source-controller SSH KEX is confirmed PQ.
+- Keep Flux, kubectl, and clusters on the same Go generation (Kubernetes v1.33+); mixed versions fall back to classical silently.
+- Verify OCI artifacts with cosign/notation using KMS-backed keys so the signature algorithm can change later; signatures are classical today.
+
+Read `references/pqc-security.md` for the exposure inventory, SOPS migration steps, and verification commands.
+
 ## Reference Files
 
 - `references/architecture.md` — Controller design, reconciliation loop, source types, artifact storage, multi-tenancy model
 - `references/best-practices.md` — Repository structure, Kustomize/Helm patterns, multi-cluster, security, dependency management
 - `references/diagnostics.md` — Reconciliation failures, source errors, Helm release issues, image automation problems
+- `references/pqc-security.md` — Post-quantum exposure inventory, inherited PQC status, configuration, verification, interim hardening

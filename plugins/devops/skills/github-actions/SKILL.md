@@ -255,6 +255,15 @@ if: ${{ always() }}
 if: ${{ cancelled() }}
 ```
 
+## Post-Quantum Cryptography (PQC)
+
+As of 2026-12, GitHub Actions exposes no PQC setting. PQC is decided by the runner image (its OpenSSH, OpenSSL, language runtimes, and cloud CLIs) for everything your steps do, by GitHub's own endpoints for runner-to-GitHub traffic [UNVERIFIED: GitHub endpoint PQ status], and by the cloud endpoint you deploy to. OIDC tokens, artifact attestations (Sigstore), and commit/tag signatures are classical signatures.
+
+- Always run self-hosted runners on an OS with OpenSSH 10+ and OpenSSL 3.5+ (RHEL 10.1+, Debian 13, Ubuntu 26.04), and check `ssh -V` / `openssl version` on hosted images before relying on them.
+- Always prefer OIDC federation to cloud providers over stored long-lived secrets; harvested traffic then yields only short-lived tokens. AWS and Google Cloud API endpoints accept hybrid ML-KEM from current CLIs/SDKs.
+- Keep signing (cosign, `actions/attest-build-provenance`, release signing) on KMS-backed or keyless flows so the algorithm can change when Sigstore ships ML-DSA; treat signatures as classical today.
+- Never pin `KexAlgorithms` or TLS groups to classical-only lists in deploy steps.
+
 ## Reference Files
 
 - `references/architecture.md` — Event system, runner lifecycle, expression engine, action types, workflow dispatch, webhook payloads

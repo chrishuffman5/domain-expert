@@ -243,6 +243,15 @@ circleci tests glob "test/**/*.test.ts"
 circleci tests split --split-by=timings < test-files.txt
 ```
 
+## Post-Quantum Cryptography (PQC)
+
+As of 2026-12, no CircleCI PQC statement was verified in this pass. PQC is decided by the executor image (its OpenSSH, OpenSSL, runtimes, and cloud CLIs), the self-hosted runner's OS and Go build [UNVERIFIED], and the endpoints your jobs call.
+
+- Always use OIDC (`$CIRCLE_OIDC_TOKEN_V2`) to assume cloud roles instead of long-lived keys in contexts; harvested traffic then yields only short-lived tokens.
+- Build custom images and self-hosted runner hosts on OpenSSH 10+ / OpenSSL 3.5+ (RHEL 10.1+, Debian 13, Ubuntu 26.04); check with `ssh -Q kex | grep mlkem` and `openssl version` in a job.
+- Never treat stored context secrets or `add_ssh_keys` deploy keys as quantum-safe; rotate them and prefer short-lived credentials.
+- Keep artifact signing on KMS-backed or keyless (Sigstore) flows so it can move to ML-DSA later.
+
 ## Reference Files
 
 - `references/architecture.md` — Execution model, orb internals, caching architecture, workspace storage, parallelism and test splitting

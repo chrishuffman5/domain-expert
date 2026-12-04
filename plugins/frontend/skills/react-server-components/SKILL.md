@@ -294,6 +294,16 @@ RSC-like capabilities via loaders and actions. Full RSC support is in active dev
 
 Lightweight RSC framework closer to React primitives. Suitable for learning RSC concepts.
 
+## Post-Quantum Cryptography (PQC)
+
+As of 2026-12, RSC payloads and Server Action calls ride the page's TLS connection, so PQC is decided by the server or edge running the RSC runtime (Node 22.20+/24.9+ negotiate hybrid `X25519MLKEM768` by default) and by that server's own outbound connections.
+
+- Always cover both legs: browser to RSC server, and RSC server to database/API. `fetch` inside a server component inherits Node's OpenSSL; an older Node line silently falls back to classical key exchange on that leg.
+- Never move a secret into a client component to protect it with browser crypto; keeping it in server components and server-only modules is the safer design RSC already gives you.
+- When server code signs tokens (JWT RS256/ES256), keep keys short-lived and rotatable; ML-DSA for JOSE exists (RFC 9964) but library support is unconfirmed.
+
+Sources: https://docs.aws.amazon.com/sdkref/latest/guide/pqtls-details.html (fetched 2026-12-04 by an earlier agent); https://datatracker.ietf.org/doc/rfc9964/ (fetched 2026-12-04 by an earlier agent).
+
 ## Reference Files
 
 - `references/architecture.md` -- RSC rendering pipeline, boundary rules, serialization, framework integration

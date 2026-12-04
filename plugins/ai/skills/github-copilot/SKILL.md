@@ -220,6 +220,14 @@ Read `references/admin-and-governance.md` for the policy/subpage index, access-r
 
 - `scripts/01-copilot-inventory.sh` — read-only inventory of a repository's Copilot configuration: instruction files, `applyTo` frontmatter presence, prompt files, `.agent.md` agents, `AGENTS.md` locations, and a `copilot-setup-steps.yml` job-name check. Run it first when "Copilot is ignoring my instructions."
 
+## Post-Quantum Cryptography (PQC)
+
+As of 2026-12, GitHub documents no PQC setting for Copilot in a source verified here [UNVERIFIED]; IDE traffic uses the editor's TLS stack and the cloud agent runs on GitHub-hosted runners whose TLS is GitHub's.
+
+- Never assume a TLS-inspecting corporate proxy in front of the IDE preserves hybrid `X25519MLKEM768`; verify the negotiated group (see `sandboxing`).
+- Always treat each MCP URL server as its own TLS endpoint; stdio servers have no transport crypto.
+- On self-hosted runners for the cloud agent, use an OS image whose OpenSSL is 3.5+ so tools the agent runs inherit hybrid key exchange.
+
 ## Reference files
 
 - `references/customization-files.md` — instruction/prompt/agent file formats, frontmatter fields, precedence, Spaces

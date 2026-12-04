@@ -258,6 +258,15 @@ strategy:
 
 **Best practice**: Use workload identity federation (OIDC) for Azure service connections — no secrets to manage.
 
+## Post-Quantum Cryptography (PQC)
+
+As of 2026-12, no Azure DevOps PQC statement was verified in this pass. PQC is decided by the agent: Microsoft-hosted and self-hosted agents inherit the OS TLS stack (Windows SChannel hybrid groups arrived in 2026 updates but are off by default; Linux needs OpenSSL 3.5+) and the agent's OpenSSH for SSH steps (OpenSSH 10.0 defaults to hybrid `mlkem768x25519-sha256`). Azure Key Vault, often used for pipeline secrets, has no PQC key types.
+
+- Always prefer workload identity federation service connections over secrets/certificates; harvested traffic then yields only short-lived tokens.
+- Run self-hosted Linux agents on OpenSSH 10+ / OpenSSL 3.5+ distros; enable SChannel hybrid groups on Windows agents when patch levels allow.
+- Never treat SSH service connection private keys or secret variables as quantum-safe; rotate them and keep them short-lived.
+- Front deployed apps with Azure Front Door (hybrid ML-KEM by default) when clients need PQ key exchange today.
+
 ## Reference Files
 
 - `references/architecture.md` — Pipeline processing, agent architecture, YAML schema details, variable scoping, resource management

@@ -139,6 +139,16 @@ Snapshot date is 2026-10-16. Recheck Moonshot model and pricing pages before quo
 
 > Source: https://platform.moonshot.ai/docs/pricing/chat
 
+## Post-Quantum Cryptography (PQC)
+
+As of 2026-12, Moonshot has published no PQC statement for the Kimi platform API [UNVERIFIED]; PQC is decided by that endpoint's TLS and your client runtime.
+
+- Always test before production: `openssl s_client -connect <api-host>:443 -tls1_3 -groups X25519MLKEM768 </dev/null 2>&1 | grep -i group` (OpenSSL 3.5+ client), using the host from the platform base URL for your region.
+- Always use OpenAI-compatible SDKs on a PQ-capable runtime (Python with OpenSSL 3.5+, Node 22.20+/24.9+, Go 1.24+); otherwise the client stays classical even if the server is ready.
+- If you self-host published Kimi weights, PQC moves to your proxy in front of the inference server, and integrity rests on pinned SHA-256 digests (signatures are classical today).
+
+Sources: https://docs.aws.amazon.com/sdkref/latest/guide/pqtls-details.html (fetched 2026-12-04 by an earlier agent); https://go.dev/doc/godebug (fetched 2026-12-04 by an earlier agent).
+
 ## Sources
 
 - https://platform.moonshot.ai/docs/guide/kimi-k3-quickstart

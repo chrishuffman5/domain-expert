@@ -192,6 +192,16 @@ For a security-sensitive deployment, review the model card, model-loading code, 
 
 > Source: https://huggingface.co/microsoft/phi-4 ; https://huggingface.co/microsoft/Phi-4-multimodal-instruct ; https://azure.microsoft.com/en-us/blog/phi-4-multimodal-technical-report/
 
+## Post-Quantum Cryptography (PQC)
+
+As of 2026-12, Phi checkpoints carry no PQC of their own; local PQC is decided by your serving stack, and Microsoft Foundry-hosted Phi has no documented data-plane PQ [UNVERIFIED].
+
+- Always put Ollama, vLLM or ONNX Runtime services hosting Phi behind a PQ-capable TLS terminator (OpenSSL 3.5+ proxy, Go 1.24+ proxy, or a cloud load balancer with a PQ policy such as ALB `ELBSecurityPolicy-TLS13-*-PQ-2025-09` or Azure Front Door) and keep the inference port off public networks; the model server's own TLS stack decides nothing once a proxy terminates.
+- Always pin weights by revision and SHA-256 digest and verify before load; hashes survive quantum attack, but publisher signatures (including Sigstore-based OpenSSF `model-signing` [UNVERIFIED]) are classical today, so keep the digests to re-sign with ML-DSA when tooling ships [UNVERIFIED roadmap].
+- Never assume Windows-hosted clients negotiate PQ: SChannel hybrid groups (2026 updates) are off by default.
+
+Sources: https://learn.microsoft.com/en-us/windows/win32/secauthn/tls-supported-groups (fetched 2026-12-04 by an earlier agent); https://docs.aws.amazon.com/elasticloadbalancing/latest/application/describe-ssl-policies.html (fetched 2026-12-04 by an earlier agent); https://docs.azure.cn/en-us/frontdoor/tls-key-exchange-policy (fetched 2026-12-04 by an earlier agent).
+
 ## Version references
 
 - `references/versions/phi-4.md` documents the text model's exact ID, 16K context, MIT terms, hosted price unknown, and dated downloads proxy.

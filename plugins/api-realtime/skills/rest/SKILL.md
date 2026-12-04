@@ -110,6 +110,13 @@ Gateways handle: routing, authentication, rate limiting, transformation, TLS ter
 7. **Hardcoded credentials in gateway config** -- Use Key Vault, Secrets Manager, or environment-specific parameter files.
 8. **Wildcard CORS with credentials** -- `Access-Control-Allow-Origin: *` is incompatible with `Access-Control-Allow-Credentials: true`.
 
+## Post-Quantum Cryptography (PQC)
+
+As of 2026-12, REST APIs inherit PQC from two places: the TLS terminator (API gateway, LB, reverse proxy or framework runtime) for hybrid ML-KEM key exchange, and the JWT/OAuth library for token signatures. ML-DSA for JOSE is standardized (RFC 9964), but library and IdP support is mostly unconfirmed.
+- Always fix key exchange first: it is the harvest-now-decrypt-later risk. Terminate on a PQ-capable gateway (AWS ALB/NLB `ELBSecurityPolicy-TLS13-*-PQ-2025-09`, CloudFront, Azure Front Door, GCP LB opt-in, or NGINX/Envoy on OpenSSL 3.5+/BoringSSL) and keep the gateway-to-backend leg TLS 1.3.
+- Never mint `alg` values for ML-DSA by hand; wait for your JOSE library and IdP to support RFC 9964, and meanwhile keep tokens short-lived, keys in KMS/HSM, and rotate via JWKS so the switch is a key rollover.
+- Always verify with `openssl s_client -connect api:443 -tls1_3 -groups X25519MLKEM768`. For framework runtimes see the `backend` plugin skills; for standards see the security plugin's `pki` skill.
+
 ## Reference Files
 
 - `references/architecture.md` -- HTTP semantics, resource design, URL conventions, OpenAPI 3.1, status codes, content negotiation, HATEOAS, hypermedia formats (JSON:API, HAL)

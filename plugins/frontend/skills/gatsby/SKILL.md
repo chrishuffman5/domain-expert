@@ -96,6 +96,16 @@ Use Slice API for shared components. Reduce page count. Consider migration.
 **4. Security CVE in plugin**
 If unpatched upstream, fork the plugin and apply fix. Or migrate.
 
+## Post-Quantum Cryptography (PQC)
+
+As of 2026-12, nothing in Gatsby negotiates TLS for visitors: the site is static output, so PQC is the static host/CDN's job, and Gatsby (maintenance mode, no roadmap) will not add PQC features.
+
+- Always check the CDN in front of `public/`; current Chrome, Edge, Firefox and Safari 26 already offer hybrid `X25519MLKEM768`, so the host is the only missing half.
+- Build-time source plugins fetch CMS/API content over Node's TLS; build on Node 22.20+/24.9+ when that content is sensitive [UNVERIFIED: Gatsby 5 compatibility with those Node lines].
+- Treat PQC readiness of SSR/DSG pages as one more reason to migrate (see `astro`, `nextjs`) rather than patch Gatsby.
+
+Sources: https://docs.aws.amazon.com/sdkref/latest/guide/pqtls-details.html (fetched 2026-12-04 by an earlier agent); https://support.apple.com/en-gb/122756 (fetched 2026-12-04 by an earlier agent).
+
 ## Reference Files
 
 - `references/architecture.md` -- GraphQL data layer, build process, Slice API

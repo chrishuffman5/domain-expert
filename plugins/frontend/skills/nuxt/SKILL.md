@@ -194,6 +194,16 @@ Files must be in scanned directories (`components/`, `composables/`, `utils/`). 
 **10. Deploying to wrong preset**
 Nitro auto-detects some platforms. For explicit control, set `nitro: { preset: 'cloudflare-pages' }`.
 
+## Post-Quantum Cryptography (PQC)
+
+As of 2026-12, Nitro's deployment preset decides PQC: Node presets inherit Node's bundled OpenSSL (hybrid `X25519MLKEM768` by default on 22.20+/24.9+), while Vercel, Netlify, Cloudflare and AWS Lambda presets inherit the provider's edge or endpoint TLS.
+
+- Always check both the inbound edge and `$fetch`/`useFetch` calls from server routes to backends; on Lambda the outbound TLS follows the Node runtime version.
+- On AWS, CloudFront supports PQ TLS for viewers, but ALB/NLB need an opt-in `ELBSecurityPolicy-TLS13-*-PQ-2025-09` policy; check whichever sits in front of `.output/`.
+- Never put secrets in `runtimeConfig.public` or encrypt them in the browser; keep them in private `runtimeConfig` read by server routes.
+
+Sources: https://docs.aws.amazon.com/sdkref/latest/guide/pqtls-details.html (fetched 2026-12-04 by an earlier agent).
+
 ## Version-Specific Guidance
 
 | Version | Reference | What's version-specific |

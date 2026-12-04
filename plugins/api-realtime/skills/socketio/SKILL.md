@@ -87,6 +87,13 @@ Restores socket ID, rooms, and missed packets after brief disconnection.
 7. **Using `forceNew: true` unnecessarily** -- Disables multiplexing, creating separate WebSocket connections per namespace.
 8. **No adapter for multi-server** -- Without an adapter, broadcasts only reach clients on the local server.
 
+## Post-Quantum Cryptography (PQC)
+
+As of 2026-12, Socket.IO inherits PQC from Node.js TLS or from the fronting proxy: Node 22.20+/24.9+ bundle OpenSSL 3.5, which prefers hybrid `X25519MLKEM768` by default; older Node is classical only.
+- Always run Node 22.20+/24.9+ when Node terminates TLS itself; check with `node -p process.versions.openssl` (need >= 3.5.0).
+- Behind NGINX/HAProxy/an LB, PQC is decided there; verify the edge with `openssl s_client -tls1_3 -groups X25519MLKEM768`.
+- Always check the Redis/adapter and proxy-to-Node legs; they carry the same messages.
+
 ## Reference Files
 
 - `references/architecture.md` -- Engine.IO transport, namespaces, rooms, events, acknowledgements, binary, connection state recovery, middleware

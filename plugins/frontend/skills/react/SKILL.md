@@ -283,6 +283,17 @@ Making layout or provider files Client Components cascades to the entire subtree
 
 For deep RSC coverage, use the `react-server-components` skill: rendering model, client/server boundary, serialization constraints, streaming, Server Actions, composition patterns, framework integration, diagnostics.
 
+## Post-Quantum Cryptography (PQC)
+
+As of 2026-12, React performs no key exchange of its own: a React SPA is protected by whatever TLS the browser negotiates with your static host and API origins, and current Chrome, Edge, Firefox and Safari 26 already offer hybrid `X25519MLKEM768`.
+
+- Always check each origin the bundle calls (static host, API, auth provider, analytics); the browser can only use hybrid ML-KEM where the server accepts it.
+- Never ship RSA "encryption" of passwords or tokens in components (JSEncrypt, `crypto.subtle.encrypt` with RSA-OAEP): TLS already protects them, and the extra layer is quantum-breakable.
+- Never assume `window.crypto.subtle` can do ML-KEM/ML-DSA; browsers have no standardized PQC WebCrypto algorithms yet.
+- Verify in the browser's DevTools Security panel for the page and its API requests: the key exchange should read `X25519MLKEM768`.
+
+Sources: https://support.apple.com/en-gb/122756 (fetched 2026-12-04 by an earlier agent).
+
 ## Reference Files
 
 Load these when you need deep knowledge for a specific area:

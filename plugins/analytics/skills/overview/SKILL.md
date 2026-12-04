@@ -252,6 +252,13 @@ Route to these technology skills for deep implementation guidance:
 
 6. **"Choosing tools before defining requirements."** "We need Tableau" is not a requirement. "Our 200 regional managers need weekly sales performance dashboards with drill-to-store detail, accessible on tablets, refreshed by 6 AM" is a requirement. Start with the question, the audience, and the data -- then pick the platform.
 
+## Post-Quantum Cryptography (PQC)
+
+BI tools inherit PQC rather than implementing it. Hybrid ML-KEM (`X25519MLKEM768`) on the user-facing leg is decided by the SaaS vendor (Tableau/Looker/ThoughtSpot/Qlik Cloud/Power BI Service), the reverse proxy (Superset/Metabase/Grafana), or Windows SChannel (SSAS/SSRS/Power BI gateway; hybrid groups off by default as of 2026).
+- Always inventory the data-source legs (tool to warehouse/database/gateway) first; they carry raw data and are usually the larger harvest-now-decrypt-later exposure.
+- Never claim PQ coverage from a product version; test each endpoint with `openssl s_client -tls1_3 -groups X25519MLKEM768`.
+- See each tool skill (`power-bi`, `tableau`, `superset`, ...) for where its TLS terminates; for standards and timelines see the `pki` and `overview` skills in the security plugin.
+
 ## Reference Files
 
 Load these for deep foundational knowledge:

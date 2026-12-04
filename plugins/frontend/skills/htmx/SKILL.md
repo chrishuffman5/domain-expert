@@ -183,6 +183,16 @@ Use `htmx:afterSwap` event to reinitialize date pickers, tooltips, etc.
 **10. Response not HTML**
 If server returns JSON, HTMX inserts raw text. Verify Content-Type is `text/html`.
 
+## Post-Quantum Cryptography (PQC)
+
+As of 2026-12, HTMX issues ordinary browser requests to your server, so its PQC posture is the browser's (hybrid `X25519MLKEM768` by default in current Chrome, Edge, Firefox and Safari 26) plus whatever backend or proxy terminates TLS for the hypermedia endpoints.
+
+- Always include every origin `hx-get`/`hx-post` reach, plus SSE and WebSocket extension endpoints (`wss://` uses the same TLS handshake), in the check.
+- Put PQC work in the backend runtime or reverse proxy (see `nginx`); there is nothing to configure in HTMX.
+- Never add RSA encryption of fields in `htmx:configRequest` handlers; TLS already covers the request.
+
+Sources: https://support.apple.com/en-gb/122756 (fetched 2026-12-04 by an earlier agent).
+
 ## Reference Files
 
 - `references/architecture.md` -- Attributes, swap strategies, OOB, request/response model, extensions

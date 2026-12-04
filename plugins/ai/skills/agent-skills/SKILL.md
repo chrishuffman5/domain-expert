@@ -209,6 +209,16 @@ python3 scripts/validate-skill.py path/to/my-skill
 
 Read-only lint: checks frontmatter presence and field constraints, name/folder agreement, description length and third-person phrasing, body line count against the 500-line target, Windows-style paths, reference nesting depth, and portable-frontmatter compliance for API/claude.ai packaging. It reports; it never edits.
 
+## Post-Quantum Cryptography (PQC)
+
+As of 2026-12, skills contain no transport or signing crypto of their own; PQC for skills is decided by whatever downloads and runs them (the harness runtime's TLS, git/HTTPS hosting, package registry).
+
+- Never put key material, certificates or hard-coded classical curve lists (for example `ecdhCurve: 'X25519:P-256'`, `set_ecdh_curve('prime256v1')`) in bundled `scripts/`; a pinned classical group silently drops hybrid `X25519MLKEM768` on OpenSSL 3.5+ runtimes.
+- Always let bundled scripts inherit the runtime's default TLS groups so they pick up hybrid ML-KEM when the interpreter is upgraded.
+- For domain-specific PQC guidance in a skill you write, point to the `pki` and security `overview` skills rather than restating standards.
+
+Sources: https://docs.aws.amazon.com/sdkref/latest/guide/pqtls-details.html (fetched 2026-12-04 by an earlier agent)
+
 ## Reference files
 
 - `references/skill-md-format.md` — full frontmatter field tables (spec + Claude Code extensions), portable-field matrix, string substitutions, invocation-control matrix. Read when using any field beyond `name`/`description`.

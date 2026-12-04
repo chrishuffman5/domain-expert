@@ -193,6 +193,18 @@ Turning items 4 and 10 into an automated regression suite is the `evals` skill's
 - Isolation can cost you visibility: VM isolation has blocked EDR software from monitoring guest activity, creating enterprise compliance gaps. Budget for agent-native telemetry rather than assuming existing tooling sees inside.
 - Emerging and not yet well-defended: persistent memory poisoning across sessions, multi-agent trust escalation, and agent identity/cross-platform authorization.
 
+## Post-Quantum Cryptography (PQC)
+
+As of 2026-12, Google states `*.googleapis.com` (Vertex AI/Gemini) offers hybrid ML-KEM; PQC on Anthropic and OpenAI API endpoints is not documented in a source verified here [UNVERIFIED]. Quantum risk in AI systems is decided by the TLS stacks, KMS and signing tools around the model. Standards detail lives in the security plugin's `pki` and `overview` skills.
+
+- Always include AI pipelines in the crypto inventory: SDK-to-API TLS, remote MCP (Streamable HTTP) links, vector-DB and object-store connections, model-registry and dataset storage keys, and artifact/model signing keys.
+- Treat long-lived training data, fine-tuning corpora, embeddings and conversation logs as harvest-now-decrypt-later targets: encrypt at rest with AES-256 and wrap data keys in a KMS (AWS KMS endpoints accept hybrid ML-KEM TLS; AWS KMS offers ML-DSA keys).
+- Always sign model weights and agent artifacts with keys you can rotate; ML-DSA signing for model/artifact provenance tooling is not confirmed [UNVERIFIED], so keep signing crypto-agile and short-lived rather than pinned to one algorithm.
+- Never assume a TLS-inspecting egress proxy preserves hybrid key exchange; verify the negotiated group on both legs (see `sandboxing`).
+- Plan to NIST IR 8547: quantum-vulnerable public-key algorithms deprecated 2030, disallowed 2035.
+
+Sources: https://cloud.google.com/blog/products/identity-security/pqc-in-plaintext-google-clouds-post-quantum-cryptography-roadmap (fetched 2026-12-04 by an earlier agent); https://docs.aws.amazon.com/kms/latest/developerguide/pqtls.html (fetched 2026-12-04 by an earlier agent); https://docs.aws.amazon.com/kms/latest/developerguide/mldsa.html (fetched 2026-12-04 by an earlier agent); https://nvlpubs.nist.gov/nistpubs/ir/2026/NIST.IR.8547.pdf (fetched 2026-12-04 by an earlier agent)
+
 ## Reference files
 
 - `references/versions/owasp-llm-top10-2025.md` — LLM01–LLM10 with per-risk mitigations and edition history. Read for any `LLM0x` citation or app-level coverage review.

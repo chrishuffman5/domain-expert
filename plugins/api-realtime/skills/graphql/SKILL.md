@@ -85,6 +85,13 @@ function resolver(parent, args, context, info) { }
 7. **N+1 via nested pagination** -- Paginated connections inside lists are especially vulnerable. Batch at the DataLoader level.
 8. **Returning raw database errors** -- Sanitize errors. Use `extensions.code` for machine-readable error classification.
 
+## Post-Quantum Cryptography (PQC)
+
+As of 2026-12, GraphQL has no PQC aspect of its own: key exchange is decided by the HTTPS/WSS terminator (gateway, router, proxy or the server runtime) and token signatures by the JWT library. ML-DSA for JOSE is standardized (RFC 9964); library support is mostly unconfirmed.
+- Always check both legs in federated setups (client to router, router to each subgraph); every subgraph hop is a separate TLS handshake.
+- Always run subscriptions over `wss://` through the same PQ-capable terminator as queries.
+- Keep JWTs short-lived and keys rotated via JWKS so a later ML-DSA switch is a key rollover. See the `rest` skill for terminator options and verification.
+
 ## Reference Files
 
 - `references/architecture.md` -- Type system, execution model, schema design, Relay connections, Federation 2.x architecture, subscription model, server implementations

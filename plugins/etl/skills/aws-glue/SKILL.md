@@ -214,6 +214,15 @@ aws glue start-crawler --name my-crawler
 aws glue get-table --database-name my_database --name my_table
 ```
 
+## Post-Quantum Cryptography (PQC)
+
+As of 2026-12, no AWS Glue-specific PQC statement was found [UNVERIFIED: not researched in this pass]. AWS service endpoints (KMS, Secrets Manager, ACM) accept hybrid ML-KEM, but PQ is only negotiated when the client offers it. Glue 5.1 runs Spark on Java 17, whose JSSE has no hybrid TLS (that arrives in JDK 27, JEP 527), so JDBC and Spark-to-endpoint legs are classical unless the client is the Java SDK v2 CRT client (2.35.11+).
+
+- **Always treat JDBC connections to on-prem/other-cloud sources as harvest-now-decrypt-later exposed.** Prefer private connectivity (VPC, Direct Connect, PQ-capable IPsec) for those legs.
+- **Always keep Glue connection credentials in Secrets Manager and encrypt with KMS symmetric keys**: AES-256 at rest is not Shor-exposed.
+- **Python shell jobs inherit the OpenSSL of the Glue Python runtime**; check `ssl.OPENSSL_VERSION` (3.5+ offers `X25519MLKEM768`).
+- See the `aws` skill (cloud-platforms plugin) for SDK minimum versions and endpoint status.
+
 ## Reference Files
 
 - `references/architecture.md` -- Data Catalog deep dive, crawler mechanics, ETL engine (Spark/Ray/Shell), DPU and worker types, job bookmarks, Glue Studio, connections, orchestration, security, pricing

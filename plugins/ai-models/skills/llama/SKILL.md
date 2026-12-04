@@ -201,6 +201,16 @@ When uncertain, do not describe the model as “best.” Recommend a short compa
 
 > Source: https://ai.meta.com/blog/llama-4-multimodal-intelligence/ ; https://huggingface.co/meta-llama/Llama-4-Scout-17B-16E-Instruct ; https://huggingface.co/meta-llama/Llama-4-Scout-17B-16E-Instruct-Original ; https://huggingface.co/meta-llama/Llama-4-Maverick-17B-128E-Instruct ; https://huggingface.co/meta-llama/Llama-4-Maverick-17B-128E-Instruct/blob/main/README.md ; https://huggingface.co/meta-llama/Llama-3.3-70B-Instruct ; https://huggingface.co/meta-llama/Llama-3.3-70B-Instruct/tree/main ; https://huggingface.co/meta-llama/collections
 
+## Post-Quantum Cryptography (PQC)
+
+As of 2026-12, Llama weights carry no PQC of their own; PQC is decided by the server you put them behind and by how you verify the license-gated download.
+
+- Always put vLLM, TGI or llama.cpp serving Llama 4 / 3.3 behind a PQ-capable TLS terminator (OpenSSL 3.5+ proxy, Go 1.24+ proxy, or a cloud load balancer with a PQ policy such as ALB `ELBSecurityPolicy-TLS13-*-PQ-2025-09` or Azure Front Door) and keep the inference port off public networks; the model server's own TLS stack decides nothing once a proxy terminates.
+- Always pin the gated `meta-llama` repository revision and record SHA-256 digests in your artifact store; Meta-distributed weights have no PQ signatures, and signing tools such as OpenSSF `model-signing` are classical today [UNVERIFIED].
+- Never re-download weights at container start in production; mirror once, verify, and serve from an internal store so the download path is not a recurring exposure.
+
+Sources: https://docs.aws.amazon.com/elasticloadbalancing/latest/application/describe-ssl-policies.html (fetched 2026-12-04 by an earlier agent); https://docs.azure.cn/en-us/frontdoor/tls-key-exchange-policy (fetched 2026-12-04 by an earlier agent).
+
 ## Reference map
 
 - `references/versions/llama-4-scout-17b-16e-instruct.md`: exact Scout ID, release, gating, advertised versus documented context, and platform adoption proxy.

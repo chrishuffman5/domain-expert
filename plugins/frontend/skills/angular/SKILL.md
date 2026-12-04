@@ -238,6 +238,16 @@ Imperative `this.count++` does not trigger change detection without Zone.js. Use
 
 For full signals coverage, use the `angular-signals` skill: `signal()`, `computed()`, `effect()`, `linkedSignal()`, `resource()`/`rxResource()`, signal inputs/outputs/queries, zoneless migration, RxJS interop, state management patterns, diagnostics.
 
+## Post-Quantum Cryptography (PQC)
+
+As of 2026-12, Angular has no PQC configuration: `HttpClient` in the browser uses the browser's TLS (hybrid `X25519MLKEM768` by default in current Chrome, Edge, Firefox and Safari 26), and Angular SSR (`@angular/ssr` server) uses Node's, which offers hybrid ML-KEM by default on 22.20+/24.9+.
+
+- Always run the SSR server on a Node line that bundles OpenSSL 3.5, or terminate TLS at a PQC-capable proxy; `HttpClient` calls made during SSR use the same Node TLS.
+- Never RSA-encrypt credentials in an `HttpInterceptor` before sending; it is redundant over TLS and quantum-breakable.
+- Verify the deployed origin with `openssl s_client -groups X25519MLKEM768 -tls1_3 -connect host:443`.
+
+Sources: https://docs.aws.amazon.com/sdkref/latest/guide/pqtls-details.html (fetched 2026-12-04 by an earlier agent); https://support.apple.com/en-gb/122756 (fetched 2026-12-04 by an earlier agent).
+
 ## Reference Files
 
 Load these when you need deep knowledge for a specific area:

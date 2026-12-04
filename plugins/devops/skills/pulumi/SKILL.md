@@ -246,6 +246,15 @@ pulumi config get <key>
 pulumi import aws:s3/bucket:Bucket my-bucket my-existing-bucket-name
 ```
 
+## Post-Quantum Cryptography (PQC)
+
+As of 2026-12, Pulumi has no PQC setting. The engine and providers are Go binaries (hybrid `X25519MLKEM768` by default with Go 1.24+ and a `go.mod` `go` line >= 1.24), while your program's language runtime decides PQC for any calls it makes itself (Node 22.20+/24.9+ bundle OpenSSL 3.5; Python needs OpenSSL 3.5+; JDK 27+; .NET 10). Secrets in state are encrypted per stack by the secrets provider (service-managed, passphrase, or a cloud KMS); state crossing the network is a harvest-now-decrypt-later target.
+
+- Always use a cloud KMS secrets provider (`awskms://`, `gcpkms://`) or the Pulumi Cloud default for production stacks; AWS KMS and Google Cloud KMS endpoints accept hybrid ML-KEM TLS. Azure Key Vault has no PQC key types.
+- Keep language runtimes current per the list above; a Go program needs `go 1.24`+ in its own `go.mod`.
+- Opt in to PQ TLS policies (for example ALB/NLB `ELBSecurityPolicy-TLS13-*-PQ-2025-09`) in the resources you declare; defaults are classical.
+- Never generate long-lived private keys in program code that lands in state; prefer KMS-held keys.
+
 ## Reference Files
 
 - `references/architecture.md` — Engine internals, provider system, resource lifecycle, Output/Input model, deployment engine, Pulumi Cloud architecture

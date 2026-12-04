@@ -244,6 +244,14 @@ http://<server>/ReportServer?/<folder>/<report>&rs:Format=PDF&Year=2024
 | Single service account for everything | Over-privileged, audit trail unclear | Dedicated service accounts per environment |
 | No encryption key backup | Lost key = irrecoverable encrypted credentials | Back up encryption key after every service account change |
 
+## Post-Quantum Cryptography (PQC)
+
+As of 2026-12, SSRS has no product-level PQC setting; its HTTPS endpoints use Windows SChannel, so hybrid ML-KEM is decided by the OS. SChannel hybrid groups (`X25519_MLKEM768` etc.) arrived in 2026 Windows updates, are TLS 1.3 only, and are **off by default**.
+- Always run SSRS 2022 (or Power BI Report Server) with TLS 1.3 enabled; earlier releases cannot negotiate PQ groups at all.
+- Enable the hybrid groups host-wide only after testing every client (see the `windows-server` skill), then verify with `openssl s_client -connect rs:443 -tls1_3 -groups X25519MLKEM768`.
+- Always encrypt data-source connections (SQL Server `Encrypt=Strict`); they carry the report data and are a separate handshake.
+- Keep HTTPS certificates on short lifetimes from an internal CA; AD CS ML-DSA CAs exist from KB5087539 (2026-05) but browser/client acceptance of ML-DSA certs is not established.
+
 ## Version-Specific Guidance
 
 | Version | Reference | What's Version-Specific |

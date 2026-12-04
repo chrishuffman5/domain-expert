@@ -399,6 +399,16 @@ export function middleware(request: NextRequest) {
 
 **5. `route.ts` and `page.tsx` at the same path** -- causes build error. Choose one.
 
+## Post-Quantum Cryptography (PQC)
+
+As of 2026-12, App Router features (Server Components, Server Actions, Route Handlers, caching) add no cryptographic surface of their own; quantum exposure sits on the TLS legs browser-to-host and host-to-data-source, decided by the deployment (hosting and Docker pinning are in the `nextjs` skill).
+
+- Always treat `fetch()` in Server Components and Route Handlers as a TLS client of the Node runtime: hybrid ML-KEM on Node 22.20+/24.9+, classical on older lines, whatever `cache`/`revalidate` options say.
+- Never pass secrets through client component props; read them in modules guarded by `import 'server-only'`.
+- When a Route Handler issues JWTs or verifies webhook signatures with RSA/ECDSA, keep keys rotatable; ML-DSA JOSE (RFC 9964) support in common libraries is unconfirmed.
+
+Sources: https://docs.aws.amazon.com/sdkref/latest/guide/pqtls-details.html (fetched 2026-12-04 by an earlier agent); https://datatracker.ietf.org/doc/rfc9964/ (fetched 2026-12-04 by an earlier agent).
+
 ## Reference Files
 
 - `references/routing.md` -- File conventions, dynamic routes, route groups, parallel routes, intercepting routes

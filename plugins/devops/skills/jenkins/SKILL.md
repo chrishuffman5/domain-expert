@@ -317,8 +317,20 @@ withCredentials([file(
 | **Matrix Authorization** | Per-project permissions |
 | **OWASP Dependency-Check** | Dependency vulnerability scanning |
 
+## Post-Quantum Cryptography (PQC)
+
+As of 2026-12, Jenkins has no PQC setting; the controller's TLS is the JDK's JSSE, which negotiates hybrid `X25519MLKEM768` only on JDK 27+ (JEP 527), and Jenkins support for JDK 27 is unconfirmed. SSH agents, the TCP inbound agent port, and plugin/update-center signatures remain classical.
+
+- Always terminate UI, API, and WebSocket agent traffic on a PQ-capable reverse proxy (OpenSSL 3.5+ or a cloud LB PQ policy) with TLS 1.3; that is the PQ path available today.
+- Prefer WebSocket agents over the TCP agent port and SSH build agents for sensitive workloads; close the TCP port when unused.
+- Never set `jdk.tls.namedGroups` to a classical-only list; on JDK 27+ it disables the hybrid.
+- Build agent images on OpenSSH 10+ / OpenSSL 3.5+ so pipeline `git`/`ssh`/`curl` steps negotiate hybrid KEX; prefer short-lived OIDC credentials over stored secrets.
+
+Read `references/pqc-security.md` for the exposure inventory, proxy and JVM configuration, and verification commands.
+
 ## Reference Files
 
 - `references/architecture.md` — Controller/agent model, plugin system, pipeline engine, distributed builds, HA configurations
 - `references/best-practices.md` — Pipeline design, security hardening, shared library patterns, administration, backup/restore, upgrade strategy
 - `references/diagnostics.md` — Pipeline debugging, plugin conflicts, agent connectivity, performance issues, Groovy sandbox errors
+- `references/pqc-security.md` — Post-quantum exposure inventory, inherited PQC status, configuration, verification, interim hardening

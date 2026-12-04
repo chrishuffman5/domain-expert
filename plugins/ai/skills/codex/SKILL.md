@@ -293,6 +293,14 @@ prefix_rules = [
 
 Read `references/enterprise.md` for the full policy schema, the RBAC boundary model, and how the two layers compose.
 
+## Post-Quantum Cryptography (PQC)
+
+As of 2026-12, OpenAI documents no PQC setting for Codex; PQC on the CLI's connection to OpenAI and to Streamable HTTP MCP servers is decided by the TLS library the CLI is built with, which is not documented in a source verified here [UNVERIFIED]. No source verified here says OpenAI API endpoints accept hybrid ML-KEM [UNVERIFIED].
+
+- Never assume a corporate TLS-inspecting proxy preserves hybrid key exchange; verify the negotiated group on both legs (see `sandboxing`).
+- Always verify an endpoint before claiming PQ: `openssl s_client -connect <host>:443 -tls1_3 -groups X25519MLKEM768` (OpenSSL 3.5+).
+- Keep credentials and session logs under `~/.codex` out of long-lived backups that are not AES-256 encrypted; they are harvest-now-decrypt-later data.
+
 ## Reference files
 
 - `references/config-reference.md` — full `config.toml` key catalog, layering and profiles, model providers/proxies, OTel, diagnostics

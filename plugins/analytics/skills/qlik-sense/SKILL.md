@@ -288,6 +288,14 @@ SECTION APPLICATION;
 
 8. **"No calculation conditions on heavy objects."** Without a calculation condition, every chart calculates against the full dataset on first load. Add conditions like "Select a Region to display data" on expensive objects to prevent unnecessary computation.
 
+## Post-Quantum Cryptography (PQC)
+
+As of 2026-12, Qlik publishes no PQC statement found in sources available to this pass [UNVERIFIED]. Qlik Cloud is managed SaaS (NGINX ingress on AWS), so its client-facing PQC is Qlik's decision; client-managed Enterprise on Windows inherits Windows SChannel, whose hybrid ML-KEM groups are off by default [UNVERIFIED that the Qlik Proxy Service uses SChannel].
+- Always test the hub URL with `openssl s_client -tls1_3 -groups X25519MLKEM768` instead of assuming coverage.
+- On Enterprise on Kubernetes, PQC is decided by the ingress controller (e.g. NGINX on OpenSSL 3.5+); configure it there.
+- Always encrypt data-connection legs (ODBC/REST connectors, Qlik Data Gateway); they carry the raw data and are often the larger exposure.
+- Keep JWT/certificate-based auth keys short-lived and rotated.
+
 ## Reference Files
 
 Load these for deep technical detail:

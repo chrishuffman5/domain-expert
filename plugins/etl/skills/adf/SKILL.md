@@ -190,6 +190,15 @@ The most scalable ADF design pattern -- a single parameterized pipeline handles 
 
 Adding a new source becomes a configuration row, not a pipeline change.
 
+## Post-Quantum Cryptography (PQC)
+
+As of 2026-12, no Azure Data Factory PQC statement was found [UNVERIFIED: not researched in this pass]. PQC is decided per connection leg: Microsoft-managed Azure IR endpoints are Microsoft's TLS stack, while the Self-hosted IR (SHIR) on Windows uses Schannel, whose hybrid ML-KEM groups (`X25519_MLKEM768` etc., 2026 Windows updates) are **off by default**.
+
+- **Always treat SHIR links as the harvest-now-decrypt-later (HNDL) exposure**: SHIR moves bulk on-prem data to Azure and to sources over TLS. Patch SHIR hosts to the 2026 Schannel updates and enable a hybrid group first (`Enable-TlsEccCurve -Name "X25519_MLKEM768" -Position 0`), keeping `curve25519`/`nistP256` after it so classical sources still connect.
+- **Never assume the SHIR's Java-based connectors (Parquet/ORC) follow Schannel.** The bundled JRE decides those legs and is classical below JDK 27 (JEP 527).
+- **Always keep connection secrets in Key Vault-linked services** and record Key Vault RSA CMK wrapping as accepted risk: Azure Key Vault has no PQC key types yet.
+- Verify any endpoint the SHIR talks to with `openssl s_client -connect host:443 -tls1_3 -groups X25519MLKEM768 -brief`. See the `windows-server` skill (os plugin) for Schannel detail and the `azure` skill (cloud-platforms plugin) for Azure endpoint status.
+
 ## Reference Files
 
 - `references/architecture.md` -- IR deep dive (Azure IR auto-resolve vs Managed VNET, SHIR networking, Azure-SSIS IR provisioning), pipeline execution model, data flow Spark backend, managed VNET and private endpoints, connector ecosystem

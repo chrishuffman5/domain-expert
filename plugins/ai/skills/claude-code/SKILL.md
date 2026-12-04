@@ -253,6 +253,16 @@ Content logging (`OTEL_LOG_USER_PROMPTS`, `OTEL_LOG_TOOL_CONTENT`, …) is off b
 
 Read `references/monitoring.md` for exporters, events, correlation IDs, mTLS, cardinality control, multi-team attribution, and `otelHeadersHelper`.
 
+## Post-Quantum Cryptography (PQC)
+
+As of 2026-12, Claude Code exposes no PQC setting; its connections to the API, Bedrock, Vertex, MCP servers and OTel collectors use the TLS stack of the runtime it ships with, and which TLS library and version the native binary bundles is not documented in a source verified here [UNVERIFIED]. On Vertex, `*.googleapis.com` endpoints offer hybrid ML-KEM; on Bedrock, AWS documents SDK/runtime minimums for PQ TLS.
+
+- Never point `HTTPS_PROXY` at a TLS-inspecting proxy without checking it negotiates hybrid `X25519MLKEM768` on both legs; an inspecting proxy re-terminates TLS and decides the group (see `sandboxing`).
+- Always treat remote MCP servers (`--transport http`) and OTel mTLS endpoints as separate TLS endpoints to verify; stdio MCP has no transport crypto.
+- Verify a target with `openssl s_client -connect <host>:443 -tls1_3 -groups X25519MLKEM768` from the same network path Claude Code uses.
+
+Sources: https://docs.aws.amazon.com/sdkref/latest/guide/pqtls-details.html (fetched 2026-12-04 by an earlier agent); https://cloud.google.com/blog/products/identity-security/pqc-in-plaintext-google-clouds-post-quantum-cryptography-roadmap (fetched 2026-12-04 by an earlier agent)
+
 ## Reference files
 
 - `references/settings-and-auth.md` — settings key catalog, env-var overrides, managed-only keys, server-managed settings lifecycle, auth precedence and org lockdown

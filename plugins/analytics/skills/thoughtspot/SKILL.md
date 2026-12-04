@@ -264,6 +264,14 @@ Delivery: email, in-app notifications. TML support for export/import as code.
 
 8. **"Using cookie-based auth in embedded contexts."** Modern browsers block third-party cookies. Use cookieless trusted authentication for embedded deployments to avoid silent authentication failures.
 
+## Post-Quantum Cryptography (PQC)
+
+As of 2026-12, no ThoughtSpot PQC statement was found in sources available to this pass [UNVERIFIED]. ThoughtSpot Cloud's client TLS is the vendor's decision; live query sends every search to the cloud warehouse, so the ThoughtSpot-to-warehouse leg is usually the bigger exposure.
+- Always check the warehouse endpoints' PQC status (e.g. BigQuery via googleapis.com, which uses hybrid ML-KEM; Snowflake/Databricks/Redshift per vendor) and enforce TLS on every connection.
+- Always test the instance URL with `openssl s_client -tls1_3 -groups X25519MLKEM768` rather than assuming.
+- ThoughtSpot Software: PQC is decided by the fronting proxy/LB; configure it there.
+- Keep trusted-auth secrets and embed tokens short-lived and rotated.
+
 ## Reference Files
 
 Load these for deep technical detail:

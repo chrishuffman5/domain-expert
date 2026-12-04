@@ -326,6 +326,13 @@ Active proposal for deeper semantic layer integration with external tools (Cube,
 
 8. **"No Gunicorn worker recycling."** Gunicorn workers can grow in memory over time due to Python memory fragmentation. Set `--max-requests=1000 --max-requests-jitter=50` to periodically respawn workers.
 
+## Post-Quantum Cryptography (PQC)
+
+As of 2026-12, Apache Superset has no PQC guidance; Superset runs behind a reverse proxy or load balancer (NGINX/ALB), and that terminator decides hybrid ML-KEM, not Superset.
+- Always terminate TLS on a PQ-capable proxy: NGINX on OpenSSL 3.5+ (`ssl_ecdh_curve X25519MLKEM768:X25519:prime256v1`) or an AWS ALB with an `ELBSecurityPolicy-TLS13-*-PQ-2025-09` policy (opt-in). See the `nginx`/`aws-lb` skills.
+- Always enforce TLS on database connections (SQLAlchemy URI `sslmode=require`/driver equivalent) and on Redis/Celery links; driver PQC follows the linked OpenSSL (3.5+ for `X25519MLKEM768`).
+- Keep `SECRET_KEY` and guest-token secrets long and rotated; they are symmetric and not the urgent quantum target.
+
 ## Reference Files
 
 Load these for deep technical detail:

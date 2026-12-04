@@ -139,6 +139,16 @@ Captured facts are dated 2026-10-16. Reopen Z.ai guides, release notes and the e
 
 > Source: https://github.com/zai-org/GLM-5
 
+## Post-Quantum Cryptography (PQC)
+
+As of 2026-12, Z.ai has published no PQC statement for its hosted API [UNVERIFIED]; GLM-5.3-Flash weights (Hugging Face `zai-org`) inherit your serving stack.
+
+- Always run `openssl s_client -connect <api-host>:443 -tls1_3 -groups X25519MLKEM768 </dev/null 2>&1 | grep -i group` (OpenSSL 3.5+ client) against the Z.ai or marketplace endpoint you actually use; marketplace hosts differ from Z.ai's own.
+- Always put self-hosted GLM Flash behind a PQ-capable TLS terminator (OpenSSL 3.5+ proxy, Go 1.24+ proxy, or a cloud load balancer with a PQ policy such as ALB `ELBSecurityPolicy-TLS13-*-PQ-2025-09` or Azure Front Door) and keep the inference port off public networks; the model server's own TLS stack decides nothing once a proxy terminates.
+- Always pin weights by revision and SHA-256 digest and verify before load; hashes survive quantum attack, but publisher signatures (including Sigstore-based OpenSSF `model-signing` [UNVERIFIED]) are classical today, so keep the digests to re-sign with ML-DSA when tooling ships [UNVERIFIED roadmap].
+
+Sources: https://docs.aws.amazon.com/elasticloadbalancing/latest/application/describe-ssl-policies.html (fetched 2026-12-04 by an earlier agent); https://docs.azure.cn/en-us/frontdoor/tls-key-exchange-policy (fetched 2026-12-04 by an earlier agent).
+
 ## Sources
 
 - https://docs.z.ai/guides/llm/glm-5.3

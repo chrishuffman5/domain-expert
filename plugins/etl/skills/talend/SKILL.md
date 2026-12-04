@@ -174,6 +174,14 @@ TMC is the cloud-based administration and operations platform:
 7. **Default JVM settings for production** -- Default `-Xms256M -Xmx1024M` is insufficient for production data volumes. Size to 2-8 GB based on workload.
 8. **Full refreshes when incremental is possible** -- Scanning entire source tables every run does not scale. Use timestamp-based watermarks, CDC, or partition-based incremental loading.
 
+## Post-Quantum Cryptography (PQC)
+
+As of 2026-12, no Talend/Qlik PQC statement was found [UNVERIFIED: not researched in this pass]. Talend jobs, Remote Engines and Runtime run on Java 17, whose JSSE has no hybrid TLS; hybrid `X25519MLKEM768` arrives in JDK 27 (JEP 527).
+
+- **Always treat job connections (JDBC, cloud storage, APIs) and Remote Engine links as harvest-now-decrypt-later exposed**; use private links or PQ-capable IPsec until a supported runtime offers hybrid TLS.
+- **Never run an unsupported JDK to get PQC**; track Qlik's supported Java versions instead.
+- **Keep credentials in a vault/secrets manager**, not in context variables, and avoid routines that hard-code RSA for data encryption (use AES-256).
+
 ## Reference Files
 
 - `references/architecture.md` -- Studio IDE, job types and lifecycle, component architecture (1,000+ components), tMap internals, routines, metadata, TMC, Remote Engines (Classic and Gen2), repository and Git integration, CI/CD deployment tiers

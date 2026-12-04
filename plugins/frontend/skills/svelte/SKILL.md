@@ -201,6 +201,16 @@ Need `adapter({ fallback: '200.html' })` for SPA-style client routing.
 **10. Store `$` shorthand confusion in runes**
 Auto-subscription `$myStore` works in runes mode but may behave unexpectedly. Prefer `.svelte.ts` module-level `$state` for new shared state.
 
+## Post-Quantum Cryptography (PQC)
+
+As of 2026-12, SvelteKit's PQC posture is its adapter's: `adapter-node` serves through Node's TLS (or the proxy in front), `adapter-vercel`/`adapter-cloudflare` through the platform edge, and `adapter-static` through whatever host serves the files. Current Chrome, Edge, Firefox and Safari 26 already offer hybrid `X25519MLKEM768`.
+
+- Always run `adapter-node` on Node 22.20+/24.9+ (bundled OpenSSL 3.5) so the listener and server-side `load`/`+server.js` `fetch` calls both get hybrid ML-KEM; behind nginx, set the group list there.
+- Never put secrets in `$env/static/public` or encrypt them client-side; keep them in `$env/static/private` and server modules.
+- Verify the deployed origin, not the Vite dev server: `openssl s_client -groups X25519MLKEM768 -tls1_3 -connect host:443`.
+
+Sources: https://docs.aws.amazon.com/sdkref/latest/guide/pqtls-details.html (fetched 2026-12-04 by an earlier agent); https://support.apple.com/en-gb/122756 (fetched 2026-12-04 by an earlier agent).
+
 ## Reference Files
 
 - `references/architecture.md` -- Compiler model, runes, SvelteKit routing, load functions, form actions, SSR, adapters. Read for "how does X work" questions.

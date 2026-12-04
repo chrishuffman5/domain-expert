@@ -171,6 +171,15 @@ Monitor input drift, missingness, output distribution, review overrides, and sub
 
 > Source: https://github.com/soda-inria/tabicl
 
+## Post-Quantum Cryptography (PQC)
+
+As of 2026-12, TabICL has no PQC statement and no official hosted provider [UNVERIFIED]; it runs in-process, so PQC only matters for the weight download and any service you wrap around it.
+
+- Always download checkpoints from the official GitHub/Hugging Face sources on Python linked to OpenSSL 3.5+, then pin and verify SHA-256 digests; publisher signatures are classical today [UNVERIFIED].
+- Always put any prediction service wrapping TabICL behind a PQ-capable TLS terminator (OpenSSL 3.5+ proxy, Go 1.24+ proxy, or a cloud load balancer with a PQ policy such as ALB `ELBSecurityPolicy-TLS13-*-PQ-2025-09` or Azure Front Door) and keep the inference port off public networks; the model server's own TLS stack decides nothing once a proxy terminates.
+
+Sources: https://docs.aws.amazon.com/elasticloadbalancing/latest/application/describe-ssl-policies.html (fetched 2026-12-04 by an earlier agent); https://docs.azure.cn/en-us/frontdoor/tls-key-exchange-policy (fetched 2026-12-04 by an earlier agent).
+
 ## Sources
 
 - The exact TabICLv2 identity, task, scale, license, and adoption limits are recorded in the model reference.

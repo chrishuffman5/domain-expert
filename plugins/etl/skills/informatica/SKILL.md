@@ -183,6 +183,14 @@ Informatica Processing Units (IPU) -- unified consumption-based metric across al
 7. **Ignoring thread statistics** -- Session logs contain thread statistics (reader, transformation, writer busy percentages) that pinpoint the exact bottleneck. The thread with the highest busy percentage is the bottleneck.
 8. **Single Secure Agent with no HA** -- Production environments need multi-agent groups for failover. A single agent is a single point of failure.
 
+## Post-Quantum Cryptography (PQC)
+
+As of 2026-12, no Informatica PQC statement was found [UNVERIFIED: not researched in this pass]. Secure Agents are JVM-based: their outbound HTTPS to IDMC and JDBC/connector TLS use the bundled JDK, which offers hybrid TLS 1.3 (`X25519MLKEM768`) only from JDK 27 (JEP 527); the IDMC side is Informatica-operated.
+
+- **Always treat Secure Agent data legs (source/target connections) as harvest-now-decrypt-later exposed.** Prefer private links or PQ-capable IPsec for on-prem to cloud paths.
+- **Never swap the agent's bundled JDK yourself** to get JEP 527; use only Informatica-supported runtimes, and front internal endpoints with a PQC-capable TLS proxy if needed.
+- **Keep connection credentials in a secrets manager integration** and require TLS 1.3 on every connection that allows it.
+
 ## Reference Files
 
 - `references/architecture.md` -- CDI mapping model, Secure Agent internals, serverless runtime, CLAIRE AI tiers and agents, taskflow orchestration, connector ecosystem, CDC and mass ingestion, deployment model

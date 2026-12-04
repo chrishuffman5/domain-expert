@@ -268,6 +268,16 @@ Flush traces explicitly wherever the process can exit before the exporter drains
 
 For durability across restarts, serialize `RunState` at approval interruptions and store it; for shared conversation state across workers use `RedisSession`/`SQLAlchemySession`/`MongoDBSession`/`DaprSession` or the server-side Conversations API. Connect MCP servers once at startup via `connectMcpServers()` (default 10s connect/close timeouts, `dropFailed: true`) and retry with `mcpServers.reconnect({ failedOnly: true })` rather than per-request stdio spawns.
 
+## Post-Quantum Cryptography (PQC)
+
+As of 2026-12, the Agents SDK has no PQC setting; TLS to the OpenAI API and to Streamable HTTP MCP servers comes from the runtime (Python `ssl` on OpenSSL 3.5+; Node.js v22.20+/v24.9+ prefer hybrid `X25519MLKEM768` by default). No source verified here says OpenAI endpoints accept hybrid ML-KEM [UNVERIFIED].
+
+- Always check the runtime first: `node -p process.versions.openssl` or `python3 -c "import ssl; print(ssl.OPENSSL_VERSION)"` must report OpenSSL >= 3.5.
+- Never pass a custom HTTP client pinned to classical curves.
+- Encrypt persisted Sessions/RunState with AES-256; stored conversations are harvest-now-decrypt-later data.
+
+Sources: https://docs.aws.amazon.com/sdkref/latest/guide/pqtls-details.html (fetched 2026-12-04 by an earlier agent)
+
 ## Reference files
 
 - `references/agents-and-models.md` — full Agent field reference both languages, ModelSettings, model defaults, non-OpenAI providers, lifecycle hooks

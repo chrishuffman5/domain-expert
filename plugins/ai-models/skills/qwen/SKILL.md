@@ -140,6 +140,16 @@ Snapshot is 2026-10-16. Reopen exact model pages, Model Studio lists, pricing, r
 
 > Source: https://help.aliyun.com/en/model-studio/model-pricing
 
+## Post-Quantum Cryptography (PQC)
+
+As of 2026-12, Alibaba Cloud Model Studio has no PQC statement for its Qwen endpoints [UNVERIFIED]; the downloadable 27B checkpoint inherits your serving stack.
+
+- Always test the regional Model Studio endpoint you will use: `openssl s_client -connect <api-host>:443 -tls1_3 -groups X25519MLKEM768 </dev/null 2>&1 | grep -i group` (OpenSSL 3.5+ client); regions can differ.
+- Always put the self-hosted 27B checkpoint behind a PQ-capable TLS terminator (OpenSSL 3.5+ proxy, Go 1.24+ proxy, or a cloud load balancer with a PQ policy such as ALB `ELBSecurityPolicy-TLS13-*-PQ-2025-09` or Azure Front Door) and keep the inference port off public networks; the model server's own TLS stack decides nothing once a proxy terminates.
+- Always pin weights by revision and SHA-256 digest and verify before load; hashes survive quantum attack, but publisher signatures (including Sigstore-based OpenSSF `model-signing` [UNVERIFIED]) are classical today, so keep the digests to re-sign with ML-DSA when tooling ships [UNVERIFIED roadmap].
+
+Sources: https://docs.aws.amazon.com/elasticloadbalancing/latest/application/describe-ssl-policies.html (fetched 2026-12-04 by an earlier agent); https://docs.azure.cn/en-us/frontdoor/tls-key-exchange-policy (fetched 2026-12-04 by an earlier agent).
+
 ## Sources
 
 - https://help.aliyun.com/en/model-studio/qwen3-8-max

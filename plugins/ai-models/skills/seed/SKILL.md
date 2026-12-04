@@ -140,6 +140,16 @@ Facts were captured on 2026-10-16. Recheck ByteDance, Volcano Engine, BytePlus a
 
 > Source: https://seed.bytedance.com/en/blog/seed-2-0-official-launch
 
+## Post-Quantum Cryptography (PQC)
+
+As of 2026-12, neither Volcano Engine nor BytePlus ModelArk has a PQC statement for Seed2.1 endpoints [UNVERIFIED]; Seed-OSS-36B-Instruct weights inherit your serving stack.
+
+- Always test each market endpoint separately (Volcano Engine and BytePlus are distinct hosts): `openssl s_client -connect <api-host>:443 -tls1_3 -groups X25519MLKEM768 </dev/null 2>&1 | grep -i group` (OpenSSL 3.5+ client).
+- Always put self-hosted Seed-OSS-36B behind a PQ-capable TLS terminator (OpenSSL 3.5+ proxy, Go 1.24+ proxy, or a cloud load balancer with a PQ policy such as ALB `ELBSecurityPolicy-TLS13-*-PQ-2025-09` or Azure Front Door) and keep the inference port off public networks; the model server's own TLS stack decides nothing once a proxy terminates.
+- Always verify Seed-OSS shards against the pinned Hugging Face revision digests; no PQ signing exists for them [UNVERIFIED].
+
+Sources: https://docs.aws.amazon.com/elasticloadbalancing/latest/application/describe-ssl-policies.html (fetched 2026-12-04 by an earlier agent); https://docs.azure.cn/en-us/frontdoor/tls-key-exchange-policy (fetched 2026-12-04 by an earlier agent).
+
 ## Sources
 
 - https://seed.bytedance.com/en/seed2_1

@@ -169,6 +169,16 @@ Refresh this record when the checkpoint, package, feature pipeline, population, 
 
 > Source: https://priorlabs.ai/
 
+## Post-Quantum Cryptography (PQC)
+
+As of 2026-12, TabPFN has no PQC statement [UNVERIFIED]; PQC is decided by the Python runtime that downloads weights on first use and, for Prior Labs' hosted API, by that endpoint's TLS.
+
+- Always run `tabpfn` on Python linked to OpenSSL 3.5+ (`python -c 'import ssl; print(ssl.OPENSSL_VERSION)'`) so weight downloads and API calls can offer `X25519MLKEM768`.
+- Always pre-fetch and pin the 3.5 checkpoint with a recorded SHA-256 instead of first-use download in production; the hash is the integrity control, signatures are classical [UNVERIFIED].
+- Always test the hosted API with `openssl s_client -connect <api-host>:443 -tls1_3 -groups X25519MLKEM768 </dev/null 2>&1 | grep -i group` (OpenSSL 3.5+ client) before sending regulated tables.
+
+Sources: https://docs.aws.amazon.com/sdkref/latest/guide/pqtls-details.html (fetched 2026-12-04 by an earlier agent).
+
 ## Sources
 
 - The TabPFN-3.5 identity, license, limits, and official adoption proxy are recorded in the model reference.

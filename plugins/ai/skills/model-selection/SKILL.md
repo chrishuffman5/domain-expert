@@ -176,6 +176,14 @@ Endpoint types, region lists, auth paths, ID tables and the full gap list: `refe
 - Sizing a 1M-context design without checking the per-vendor long-context meter (Haiku 5.5's 100K step, OpenAI's 272K step), and the 30 MB Google managed payload cap.
 - Answering "which model" without asking about latency budget, context size, and cutoff sensitivity. Those three eliminate more candidates than price does.
 
+## Post-Quantum Cryptography (PQC)
+
+As of 2026-12, PQC is not a model attribute; it is decided by the platform endpoint and client runtime. Of the platforms here, only Google (`*.googleapis.com`, hybrid ML-KEM) states PQ TLS on API endpoints in a source verified here; Anthropic, OpenAI, Bedrock runtime and Azure model endpoints are [UNVERIFIED].
+
+- If PQ transport is a hard requirement, weigh platform choice by verified endpoint support (`openssl s_client -groups X25519MLKEM768`), not by model tier; see `inference-providers`.
+
+Sources: https://cloud.google.com/blog/products/identity-security/pqc-in-plaintext-google-clouds-post-quantum-cryptography-roadmap (fetched 2026-12-04 by an earlier agent)
+
 ## Reference files
 
 Load on demand — do not read all of them for a single-model question.

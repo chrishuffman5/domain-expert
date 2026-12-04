@@ -212,6 +212,15 @@ Resources:
 | `DeletionPolicy: Delete` | Delete resource (default) |
 | `UpdateReplacePolicy: Retain` | Keep old resource during replacement |
 
+## Post-Quantum Cryptography (PQC)
+
+As of 2026-12, CloudFormation itself is an AWS-managed service: its API endpoint and the CLI/SDK you call it from decide PQC (the AWS CLI v2 and SDKs prefer hybrid ML-KEM from the versions listed in the AWS SDK PQ TLS guide). The bigger lever is what your templates declare, because PQ is opt-in on most resources.
+
+- Always select a PQ TLS policy on listeners you create (`AWS::ElasticLoadBalancingV2::Listener` `SslPolicy: ELBSecurityPolicy-TLS13-*-PQ-2025-09` variants); the default policy is classical.
+- AWS KMS offers ML-DSA signing keys; declare them via `AWS::KMS::Key` `KeySpec` [UNVERIFIED: CloudFormation support for the ML-DSA key specs] for new signing use cases where consumers support them; keep symmetric KMS keys for encryption (not a quantum priority).
+- Never put secrets in template parameters or outputs; resolve them with dynamic references (`{{resolve:secretsmanager:...}}`) so they are fetched over AWS endpoints that accept hybrid ML-KEM.
+- See the `aws` skill in the cloud-platforms plugin for service-by-service PQ status.
+
 ## Reference Files
 
 - `references/architecture.md` — Stack lifecycle, change set mechanics, StackSets, CloudFormation Registry, resource providers, macros and transforms

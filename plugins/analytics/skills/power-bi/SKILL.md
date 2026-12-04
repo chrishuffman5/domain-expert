@@ -341,6 +341,14 @@ Two embedding scenarios with different authentication and licensing models:
 - `sql-server` skill, database plugin -- SQL Server as common data source; query folding targets SQL
 - `overview` skill, this plugin -- technology comparison and selection guidance across BI tools
 
+## Post-Quantum Cryptography (PQC)
+
+As of 2026-12, no Power BI-specific PQC statement was found [UNVERIFIED]. The on-premises data gateway and Power BI Report Server run on Windows and use SChannel, whose hybrid groups (`X25519_MLKEM768` etc.) arrived in 2026 updates and are **off by default**; Windows CNG has had ML-KEM/ML-DSA since Nov 2025.
+- Always treat the gateway-to-source leg (SQL Server, Oracle, files) as the main harvest-now-decrypt-later exposure for on-prem data; enforce TLS 1.3/encrypted connections there.
+- Enable SChannel hybrid groups on Report Server and gateway hosts only after testing (see the `windows-server` skill); the setting is system-wide.
+- Keep service principals certificate-based with short-lived certs held in Key Vault, so a later algorithm change is a rotation. Azure Key Vault has no PQC key types yet.
+- Power BI Service/Fabric endpoints: PQC status is Microsoft's to publish; test with `openssl s_client -tls1_3 -groups X25519MLKEM768` rather than assuming.
+
 ## Reference Files
 
 - `references/architecture.md` -- VertiPaq engine internals, DirectQuery mechanics, Direct Lake architecture, Service architecture, Fabric convergence, DAX evaluation engine details

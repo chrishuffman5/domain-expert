@@ -205,8 +205,20 @@ r10k deploy environment production
 r10k deploy environment --puppetfile
 ```
 
+## Post-Quantum Cryptography (PQC)
+
+As of 2026-12, Puppet has no PQC setting and its built-in CA issues classical (RSA) certificates. Agent-to-server mTLS on 8140 needs both sides to support a hybrid group: Puppet Server/PuppetDB use the JVM (hybrid `X25519MLKEM768` from JDK 27, JEP 527) and puppet-agent uses its bundled OpenSSL (3.5+ needed). Neither is confirmed in shipping Puppet packages, so treat the channel as classical.
+
+- Always minimize secrets compiled into catalogs (use Deferred lookups on the agent); catalogs in transit are harvest-now-decrypt-later targets.
+- Never treat hiera-eyaml PKCS7 values in Git as quantum-safe; they are public-key encrypted. Move high-value secrets to runtime lookups and rotate them.
+- Keep 8140/8081 on a management network, allow TLS 1.3, and never set a classical-only `jdk.tls.namedGroups`.
+- Plan a CA re-key runbook now; replacing the Puppet CA across a fleet is the long pole for any future ML-DSA migration.
+
+Read `references/pqc-security.md` for the exposure inventory, server/agent configuration, and verification commands.
+
 ## Reference Files
 
 - `references/architecture.md` — Puppet Server internals, catalog compilation, PuppetDB, r10k workflow, environment isolation
 - `references/best-practices.md` — Module design, Hiera patterns, role/profile pattern, testing with PDK and Litmus
 - `references/diagnostics.md` — Catalog compilation errors, resource failures, certificate issues, PuppetDB connectivity
+- `references/pqc-security.md` — Post-quantum exposure inventory, inherited PQC status, configuration, verification, interim hardening

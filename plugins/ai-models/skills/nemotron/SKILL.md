@@ -199,6 +199,15 @@ For generic endpoint selection, routing, client retries, training, or evaluation
 
 > Source: https://build.nvidia.com/nvidia/nemotron-3-nano-30b-a3b/modelcard ; https://huggingface.co/nvidia/NVIDIA-Nemotron-3-Nano-30B-A3B-NVFP4 ; https://huggingface.co/nvidia/NVIDIA-Nemotron-3-Nano-30B-A3B-FP8
 
+## Post-Quantum Cryptography (PQC)
+
+As of 2026-12, Nemotron checkpoints carry no PQC of their own; PQC is decided by the serving stack (vLLM, TensorRT-LLM, or NVIDIA NIM containers) and any proxy in front, for which NVIDIA has published no PQ statement [UNVERIFIED].
+
+- Always put NIM or vLLM serving Nemotron behind a PQ-capable TLS terminator (OpenSSL 3.5+ proxy, Go 1.24+ proxy, or a cloud load balancer with a PQ policy such as ALB `ELBSecurityPolicy-TLS13-*-PQ-2025-09` or Azure Front Door) and keep the inference port off public networks; the model server's own TLS stack decides nothing once a proxy terminates.
+- Always pin the `nvidia` Hugging Face revision or NIM image digest; image signatures (cosign/Notation) and weight hashes are classical-signed today [UNVERIFIED PQ roadmap].
+
+Sources: https://docs.aws.amazon.com/elasticloadbalancing/latest/application/describe-ssl-policies.html (fetched 2026-12-04 by an earlier agent); https://docs.azure.cn/en-us/frontdoor/tls-key-exchange-policy (fetched 2026-12-04 by an earlier agent).
+
 ## Version note
 
 Load `references/versions/nvidia-nemotron-3-nano-30b-a3b-nvfp4.md` before using the selected model's exact license, status, release month, context unknown, deployment source, or adoption signal. The note lists all cataloged source URLs.

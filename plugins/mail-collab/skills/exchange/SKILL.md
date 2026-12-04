@@ -170,6 +170,17 @@ New-JournalRule -Name "Legal Journal" -Recipient cfo@contoso.com `
     -JournalEmailAddress journal@archive.com -Scope Internal -Enabled $true
 ```
 
+## Post-Quantum Cryptography (PQC)
+
+As of 2026-12, Exchange has no PQC setting of its own: on-premises SMTP, OWA/EWS/MAPI and Edge Transport TLS come from Windows SChannel, whose hybrid ML-KEM groups (`X25519_MLKEM768` and others, TLS 1.3 only) arrived in 2026 Windows updates and are **off by default**. Exchange Online's TLS documentation does not mention PQC; Microsoft's goal is PQC across products and services by 2029.
+
+- Always treat port 25 on Edge/Mailbox servers and hybrid connectors to EXO as the harvest-now-decrypt-later surface; hybrid groups need TLS 1.3, which per the Version Matrix below means Exchange SE, plus a patched Windows Server 2025.
+- Never enable SChannel hybrid groups (`Enable-TlsEccCurve`, see `windows-server`) on Exchange servers without a test window: the order is system-wide and Exchange behaviour with it is not documented [UNVERIFIED].
+- S/MIME and OME/RMS-protected mail rely on RSA key transport, so encrypted archives are HNDL-exposed; PQC S/MIME (RFC 9936 ML-KEM in CMS) needs Outlook support Microsoft has not documented [UNVERIFIED].
+- Keep DKIM classical (2048-bit keys, regular selector rotation); no PQ DKIM standard exists.
+
+Sources: https://learn.microsoft.com/en-us/windows/win32/secauthn/tls-supported-groups-in-windows-11-24h2-and-later (fetched 2026-12-04 by an earlier agent); https://techcommunity.microsoft.com/blog/post-quantum-crypto-tech-blog/windows-tls-1-3-and-post-quantum-crypto-faq/4556389 (fetched 2026-12-04 by an earlier agent); https://learn.microsoft.com/en-us/purview/exchange-online-uses-tls-to-secure-email-connections (fetched 2026-12-04 by an earlier agent); https://microsoft.com/en-us/security/blog/2026/06/30/microsoft-advances-quantum-safe-security-as-the-risk-timeline-shifts (fetched 2026-12-04 by an earlier agent); https://datatracker.ietf.org/doc/rfc9936/history/ (located via search 2026-12-04 by an earlier agent, not fetched).
+
 ## Version Matrix
 
 | Feature | Exchange 2019 | Exchange SE | Exchange Online |

@@ -210,6 +210,14 @@ Microsoft provides guided migration tools:
 7. **Using ARM deployment task for Synapse artifacts** -- Synapse artifacts are not ARM resources. Use the Synapse workspace deployment task (`Synapse workspace deployment@2`).
 8. **Ignoring Fabric migration assessment** -- Even if migration is not imminent, run the assessment periodically to understand compatibility and plan the eventual transition.
 
+## Post-Quantum Cryptography (PQC)
+
+As of 2026-12, no Synapse Pipelines PQC statement was found [UNVERIFIED: not researched in this pass]. It shares ADF's integration runtime model: the Azure IR is Microsoft-operated, and a Self-hosted IR on Windows uses Schannel, whose hybrid ML-KEM groups are **off by default**.
+
+- **Always patch SHIR hosts and enable `X25519_MLKEM768` first in the Schannel group order** (keep classical groups after it); SHIR legs move bulk on-prem data and are the harvest-now-decrypt-later exposure.
+- **Prefer managed private endpoints** for Azure-side legs, and keep secrets in Key Vault (which has no PQC key types; RSA CMK wrapping is accepted risk).
+- See the `adf` skill for the shared IR guidance and the `windows-server` skill (os plugin) for Schannel.
+
 ## Reference Files
 
 - `references/architecture.md` -- Workspace architecture, Synapse vs ADF comparison, IR types, Spark pools (sizing, auto-scale, auto-pause), SQL pools (dedicated and serverless), data flows, triggers, linked services, Synapse Link

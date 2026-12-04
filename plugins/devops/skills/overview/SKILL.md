@@ -167,6 +167,15 @@ This skill covers cross-platform DevOps, CI/CD, Infrastructure as Code, and GitO
 5. **"One pipeline for all environments"** -- Dev, staging, and production have different requirements. Promotion gates, not identical pipelines.
 6. **"Secrets in Git"** -- Even encrypted secrets in Git are risky. Use external secret managers (Vault, AWS Secrets Manager, Azure Key Vault) with runtime injection.
 
+## Post-Quantum Cryptography (PQC)
+
+Across DevOps tooling, PQC is mostly inherited: OpenSSH 10.0 (hybrid `mlkem768x25519-sha256` by default), OpenSSL 3.5+, Go 1.24+ builds, and JDK 27+ provide hybrid ML-KEM key exchange; tools with their own PKI or transport (Puppet, Chef, Salt, Jenkins) need specific work.
+
+- Prioritize harvest-now-decrypt-later exposures first: pipeline and config-management traffic that carries secrets, and secrets committed to Git encrypted to classical public keys.
+- Prefer short-lived OIDC/workload identity credentials and runtime secret fetches over stored secrets.
+- Treat code, commit, and artifact signing (GPG, SSH, Sigstore) as classical today; keep keys in KMS so the algorithm can change.
+- Routing: `cicd`, `config-mgmt`, `gitops`, and `iac` skills for category guidance; each technology skill has its own PQC section. Standards detail lives in the security plugin's `pki` and `overview` skills.
+
 ## Reference Files
 
 - `references/concepts.md` -- DevOps fundamentals (CI/CD theory, deployment strategies, pipeline design, environment management, secret management patterns). Read for architecture and comparison questions.

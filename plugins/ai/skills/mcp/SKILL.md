@@ -189,6 +189,17 @@ Work in this order — it isolates the layer before the protocol.
 
 Run `scripts/probe-mcp-http-endpoint.sh <url>` for steps 1–2 in one pass.
 
+## Post-Quantum Cryptography (PQC)
+
+As of 2026-12, the MCP spec defines no PQC requirements. stdio transport has no transport crypto (local pipe); Streamable HTTP inherits TLS from whatever terminates HTTPS for the server (reverse proxy, CDN, cloud load balancer, or the SDK's runtime), so PQC is decided there, not in MCP.
+
+- Always serve remote MCP over TLS 1.3 from a terminator that offers hybrid `X25519MLKEM768` (OpenSSL 3.5+, Node.js v22.20+/v24.9+, Go 1.24+ with `go.mod` >= 1.24); MCP traffic carries tool results and tokens worth harvesting.
+- Never pin a classical curve list in the server's TLS config.
+- OAuth 2.1 access tokens are typically RS256/ES256 JWTs; keep them short-lived. ML-DSA JOSE (RFC 9964) support in authorization servers is not confirmed [UNVERIFIED].
+- Verify with `openssl s_client -connect <host>:443 -tls1_3 -groups X25519MLKEM768`.
+
+Sources: https://docs.aws.amazon.com/sdkref/latest/guide/pqtls-details.html (fetched 2026-12-04 by an earlier agent); https://go.dev/doc/godebug (fetched 2026-12-04 by an earlier agent); https://datatracker.ietf.org/doc/rfc9964/ (fetched 2026-12-04 by an earlier agent)
+
 ## Reference files
 
 - `references/transports.md` — stdio and Streamable HTTP in full: message flow, SSE rules, multiple connections, resumability, session lifecycle, protocol-version header, backwards compatibility with HTTP+SSE.

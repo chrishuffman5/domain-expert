@@ -90,3 +90,15 @@ Gather before recommending: content model (static/dynamic ratio), interactivity 
 - No `dangerouslySetInnerHTML`/`v-html`/`innerHTML` guidance without an XSS warning and sanitization path.
 - Accessibility is part of correct: interactive elements must be keyboard-operable and labeled.
 - If unsure an API exists at a given version, read the version tree — never invent framework APIs.
+
+## Post-Quantum Cryptography (PQC)
+
+As of 2026-12, PQC for a web frontend is decided at the TLS endpoint, never in framework code: current Chrome, Edge and Firefox, and Safari 26, offer hybrid `X25519MLKEM768` by default, and the CDN/edge, reverse proxy or Node SSR server you deploy to decides whether it is accepted.
+
+- Always locate the real TLS terminator (CDN, load balancer, ingress, or the Node process) and check PQC there; switching frameworks changes nothing. Node.js offers hybrid ML-KEM by default from 22.20+/24.9+ (bundled OpenSSL 3.5).
+- Never promise PQC primitives in browser code: browser WebCrypto has no standardized ML-KEM/ML-DSA as of 2026-12; Node 24.7+ exposes them server-side only.
+- Never "encrypt" secrets in the browser with RSA/ECDH before sending them; it adds quantum-breakable crypto and no protection beyond TLS. Keep secrets server-side.
+- Count every origin a page talks to (static host, APIs, auth, third-party scripts) in the inventory; one classical-only API leaves request bodies open to harvest-now-decrypt-later.
+- Runtime and proxy detail: the `nodejs`, `nginx` and `aspnet-core` skills; standards: the `pki` and security `overview` skills.
+
+Sources: https://docs.aws.amazon.com/sdkref/latest/guide/pqtls-details.html (fetched 2026-12-04 by an earlier agent); https://support.apple.com/en-gb/122756 (fetched 2026-12-04 by an earlier agent); https://nodejs.org/api/webcrypto.md (fetched 2026-12-04 by an earlier agent).

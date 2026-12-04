@@ -193,6 +193,17 @@ Only the built-in Bash sandbox is enforceable by Claude Code itself, via managed
 
 Boolean keys are managed-wins. **Array keys merge across scopes**, so developers can still widen `excludedCommands`, `allowRead`, and `allowedDomains` unless you set the `allowManaged*Only` locks — and `excludedCommands` has no such lock at all, so keep that list short. Containers and VMs are enforced only by device management/software allowlisting, never by the CLI. Scope managed sandbox config to macOS/Linux; native Windows fleets need WSL2 or a container.
 
+## Post-Quantum Cryptography (PQC)
+
+As of 2026-12, sandboxes add no crypto, but egress proxies decide PQC for everything inside: a CONNECT-only `HTTPS_PROXY` keeps end-to-end TLS (client and server negotiate the group), while a TLS-terminating proxy (credential injection, `tlsTerminate`, mitmproxy/Envoy/Squid bump) re-terminates both legs and its own TLS library chooses the groups.
+
+- Always verify a terminating proxy offers hybrid `X25519MLKEM768` on both the agent leg and the upstream leg; an older proxy build silently downgrades every agent to classical key exchange.
+- Prefer CONNECT tunnels when no inspection is needed; they leave PQ negotiation to the agent runtime (OpenSSL 3.5+, Node.js v22.20+/v24.9+, Go 1.24+).
+- Treat the proxy's interception CA as a long-lived, high-value signing key: short lifetime, restricted scope, rotation plan.
+- Verify from inside the sandbox: `openssl s_client -connect <host>:443 -tls1_3 -groups X25519MLKEM768`; a failure inside but success outside means the proxy is stripping the hybrid group.
+
+Sources: https://docs.aws.amazon.com/sdkref/latest/guide/pqtls-details.html (fetched 2026-12-04 by an earlier agent); https://go.dev/doc/godebug (fetched 2026-12-04 by an earlier agent)
+
 ## Reference files
 
 - `references/bash-sandbox-config.md` — full `sandbox.*` settings schema: filesystem prefix and precedence rules, `filesystem.disabled`, credential deny/mask (`extract`, `injectHosts`, `onExtractNoMatch`), network options, escape hatch, troubleshooting table. Read before writing any sandbox settings block.

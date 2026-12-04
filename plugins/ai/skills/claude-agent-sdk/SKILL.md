@@ -217,6 +217,17 @@ Read `references/hosting-and-cost.md` for session patterns, egress/proxy and Ope
 | Subagent returns "terminated early due to an API error" | API error before it produced any text |
 | Windows subagent invocation fails | 8191-character command-line limit on long prompts |
 
+## Post-Quantum Cryptography (PQC)
+
+As of 2026-12, the Agent SDK has no PQC setting of its own; its connection to the Claude API (or Bedrock/Vertex) uses the host runtime's TLS. Node.js v22.20+/v24.9+ bundle OpenSSL 3.5 and prefer hybrid `X25519MLKEM768` by default; Python gets it when its `ssl` module is linked against OpenSSL 3.5+. Whether Anthropic's API endpoints accept hybrid ML-KEM is not confirmed here [UNVERIFIED].
+
+- Always check the runtime first: `node -p process.versions.openssl` or `python3 -c "import ssl; print(ssl.OPENSSL_VERSION)"` must report OpenSSL >= 3.5.
+- Never pin a classical curve list in a custom HTTP agent, proxy dispatcher or `SSLContext`; it removes the hybrid group.
+- Always treat remote MCP servers you wire in as separate TLS endpoints; their PQC status is whatever terminates their HTTPS (see `mcp`).
+- Encrypt persisted sessions/transcripts (SessionStore) with AES-256; they are long-lived harvest-now-decrypt-later data.
+
+Sources: https://docs.aws.amazon.com/sdkref/latest/guide/pqtls-details.html (fetched 2026-12-04 by an earlier agent)
+
 ## Reference files
 
 - `references/options-reference.md` — complete TS `Options` table, Python `ClaudeAgentOptions` dataclass, `Query`/`ClaudeSDKClient` methods, session module functions, thinking/effort, custom `Transport`.

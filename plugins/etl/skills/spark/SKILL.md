@@ -291,6 +291,14 @@ spark.conf.set("spark.sql.adaptive.coalescePartitions.enabled", "true")
 
 8. **Spark for small data** -- A Spark cluster for datasets under 100 GB adds JVM overhead, cluster management, and cost. Use DuckDB or dbt for small-scale transforms.
 
+## Post-Quantum Cryptography (PQC)
+
+As of 2026-12, no Apache Spark PQC statement was found [UNVERIFIED: not researched in this pass]. Spark's TLS (`spark.ssl.*` for UI/RPC where enabled, JDBC and object-store connectors) runs on the JVM's JSSE. Spark 4.x requires Java 17 (21 supported), which has no hybrid TLS; hybrid `X25519MLKEM768` arrives in JDK 27 (JEP 527).
+
+- **Always treat source/sink connections (JDBC, S3A/ABFS/GCS) as harvest-now-decrypt-later exposed.** Prefer private endpoints or PQ-capable IPsec until the runtime offers hybrid TLS.
+- **For object stores, check the connector's TLS stack**: an SDK using its own TLS (e.g. AWS Java SDK v2 CRT client 2.35.11+) can negotiate hybrid ML-KEM even on older JDKs; JSSE-based clients cannot.
+- **Never enable an unsupported JDK just for PQC**; managed platforms (Databricks, EMR, Glue, Synapse) decide the runtime. `spark.network.crypto` RPC encryption uses AES, but its key-agreement handshake is not documented as quantum-resistant [UNVERIFIED].
+
 ## Cross-Domain References
 
 | Technology | Reference | When |

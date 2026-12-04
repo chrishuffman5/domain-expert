@@ -185,6 +185,16 @@ Loaders automatically re-run after actions on the same route. If data appears st
 **8. clientLoader.hydrate without HydrateFallback**
 Setting `hydrate = true` without exporting `HydrateFallback` causes a flash of missing content.
 
+## Post-Quantum Cryptography (PQC)
+
+As of 2026-12, loaders and actions run on whichever server adapter you deploy, and that runtime or edge decides PQC; React Router adds none. On Node 22.20+/24.9+ (bundled OpenSSL 3.5) both the listener and loader `fetch` calls offer hybrid `X25519MLKEM768`.
+
+- Always check the adapter target: Node/Express servers inherit Node's OpenSSL or the proxy in front; edge adapters (Cloudflare, Vercel) inherit the platform's TLS, which you test rather than configure.
+- Never add a client-side RSA encryption layer to `<Form>` submissions; progressive-enhancement posts travel over the same TLS connection as the page.
+- Keep cookie session `secrets` long and random; symmetric signing is not the quantum weak spot, TLS key exchange is.
+
+Sources: https://docs.aws.amazon.com/sdkref/latest/guide/pqtls-details.html (fetched 2026-12-04 by an earlier agent).
+
 ## Reference Files
 
 - `references/architecture.md` -- Nested routes, loaders/actions, progressive enhancement

@@ -181,6 +181,16 @@ Keep a written record of chosen ID, revision, terms, context setting, template, 
 
 > Source: https://huggingface.co/collections/google/gemma-4 ; https://huggingface.co/google/gemma-3n-E4B-it
 
+## Post-Quantum Cryptography (PQC)
+
+As of 2026-12, Gemma checkpoints carry no PQC of their own: PQC lives in your serving stack and in artifact integrity. Hosted Gemma on Vertex AI sits on googleapis.com, which Google states offers hybrid ML-KEM.
+
+- Always put Ollama, vLLM, llama.cpp or TGI serving Gemma behind a PQ-capable TLS terminator (OpenSSL 3.5+ proxy, Go 1.24+ proxy, or a cloud load balancer with a PQ policy such as ALB `ELBSecurityPolicy-TLS13-*-PQ-2025-09` or Azure Front Door) and keep the inference port off public networks; the model server's own TLS stack decides nothing once a proxy terminates.
+- Always pin weights by revision and SHA-256 digest and verify before load; hashes survive quantum attack, but publisher signatures (including Sigstore-based OpenSSF `model-signing` [UNVERIFIED]) are classical today, so keep the digests to re-sign with ML-DSA when tooling ships [UNVERIFIED roadmap].
+- Always fetch gated checkpoints with tooling on OpenSSL 3.5+ (or `huggingface_hub` on such a Python) and test the download host with `openssl s_client -groups X25519MLKEM768`; its PQ status is not documented [UNVERIFIED].
+
+Sources: https://cloud.google.com/blog/products/identity-security/pqc-in-plaintext-google-clouds-post-quantum-cryptography-roadmap (fetched 2026-12-04 by an earlier agent); https://docs.aws.amazon.com/elasticloadbalancing/latest/application/describe-ssl-policies.html (fetched 2026-12-04 by an earlier agent); https://docs.azure.cn/en-us/frontdoor/tls-key-exchange-policy (fetched 2026-12-04 by an earlier agent).
+
 ## References to load
 
 - `references/versions/gemma-3-12b-it.md` for the exact Gemma 3 12B artifact, license, context, and availability.

@@ -80,6 +80,13 @@ Cannot set custom headers from browser. Auth via query string or cookies.
 7. **L4 load balancing** -- WebSocket needs sticky sessions or L7-aware proxies.
 8. **No message size limits** -- Set maximum message size on server to prevent memory exhaustion.
 
+## Post-Quantum Cryptography (PQC)
+
+As of 2026-12, WebSocket has no PQC setting: `wss://` inherits the TLS handshake of whatever terminates it (browser to proxy/LB, then proxy to app server). Hybrid `X25519MLKEM768` is negotiated when both ends support it, e.g. NGINX/Envoy on OpenSSL 3.5+/BoringSSL, Node 22.20+/24.9+, Go 1.24+.
+- Always use `wss://`; long-lived sockets carry hours of data under one key exchange, which is exactly the harvest-now-decrypt-later target.
+- Always check the proxy-to-backend leg; a PQ edge with a classical internal hop is still exposed.
+- Reconnect logic re-handshakes, so rolling out PQ at the terminator needs no client change.
+
 ## Reference Files
 
 - `references/architecture.md` -- RFC 6455 handshake, frame format, opcodes, masking, fragmentation, close codes, extensions, subprotocols, browser API

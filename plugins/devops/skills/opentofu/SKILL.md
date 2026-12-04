@@ -166,6 +166,15 @@ tofu test              # Run tests
 tofu init -migrate-state    # Enable encryption on existing state
 ```
 
+## Post-Quantum Cryptography (PQC)
+
+As of 2026-12, OpenTofu has no PQC setting. Its client-side state encryption is symmetric (`aes_gcm`), which is not materially weakened by quantum computers at 256-bit keys; the quantum exposure is how the data key is obtained and the TLS to the backend and key provider. The CLI and each provider are Go binaries, so TLS offers hybrid `X25519MLKEM768` only when built with Go 1.24+ and a `go.mod` `go` line >= 1.24, and only if the endpoint supports it (AWS KMS and Google Cloud KMS endpoints accept hybrid ML-KEM).
+
+- Always use 32-byte keys with `aes_gcm` and a KMS key provider (`aws_kms`, `gcp_kms`) or `openbao` in production; keep `pbkdf2` for development with long passphrases from a secret manager.
+- Always encrypt both `state` and `plan`; plans carry the same secrets.
+- Rotate keys with the `fallback` block (see `references/architecture.md`) so a future key-provider or algorithm change is a routine re-encryption.
+- Opt in to PQ TLS policies (for example AWS `ELBSecurityPolicy-TLS13-*-PQ-2025-09`) in the infrastructure you declare; defaults are classical.
+
 ## Reference Files
 
 - `references/architecture.md` — OpenTofu internals, registry architecture, provider compatibility layer, state encryption deep dive, fork divergence tracking

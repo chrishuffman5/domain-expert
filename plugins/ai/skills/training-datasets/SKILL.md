@@ -197,6 +197,16 @@ Never treat a clean run as proof of quality — it proves shape, not content. Th
 | Great eval numbers, poor production | Serving format differs from training format, or eval set contaminated |
 | Tool calls malformed | Training rows omitted the `tools` column / used a different schema than serving |
 
+## Post-Quantum Cryptography (PQC)
+
+As of 2026-12, dataset formats carry no crypto; PQC matters where datasets are stored and moved. Training data is long-lived and a prime harvest-now-decrypt-later target.
+
+- Always encrypt datasets at rest with AES-256 and wrap data keys in a KMS reached over hybrid ML-KEM TLS (AWS KMS endpoints accept it; Google `*.googleapis.com` endpoints offer it); never use RSA key transport for archives.
+- Always upload to tuning APIs from runtimes on OpenSSL 3.5+ so the transfer can negotiate `X25519MLKEM768`.
+- Record dataset hashes and keep any signing crypto-agile; ML-DSA dataset-signing tooling is not confirmed [UNVERIFIED].
+
+Sources: https://docs.aws.amazon.com/kms/latest/developerguide/pqtls.html (fetched 2026-12-04 by an earlier agent); https://cloud.google.com/blog/products/identity-security/pqc-in-plaintext-google-clouds-post-quantum-cryptography-roadmap (fetched 2026-12-04 by an earlier agent)
+
 ## Reference files
 
 - `references/formats-openai.md` — OpenAI SFT and DPO JSONL shapes, `beta`, size floors, dataset-focused best practices.

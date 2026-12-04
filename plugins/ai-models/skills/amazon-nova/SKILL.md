@@ -197,6 +197,16 @@ If one candidate cannot accept the required modality or latency pattern, exclude
 
 > Source: https://docs.aws.amazon.com/nova/latest/nova2-userguide/on-demand-inference.html ; https://docs.aws.amazon.com/nova/latest/nova2-userguide/using-multimodal-models.html (inspected 2026-10-16)
 
+## Post-Quantum Cryptography (PQC)
+
+As of 2026-12, Nova is reached only through Amazon Bedrock, so PQC is decided by the Bedrock endpoint TLS and the calling AWS SDK. AWS documents hybrid ML-KEM on KMS, ACM and Secrets Manager endpoints but lists other services per service on its readiness page; no Bedrock statement was confirmed [UNVERIFIED for `bedrock-runtime`].
+
+- Always call Bedrock from an AWS SDK/CLI version at or above the PQ TLS minimums in the SDK reference guide (boto3 depends on OpenSSL 3.5+); the client must offer the hybrid group.
+- Always test the Region you use: `openssl s_client -connect bedrock-runtime.<region>.amazonaws.com:443 -tls1_3 -groups X25519MLKEM768 </dev/null 2>&1 | grep -i group` (OpenSSL 3.5+ client).
+- Always encrypt invocation logs and stored outputs with symmetric KMS keys (AES-256); never use RSA key transport for data that must stay confidential past 2030.
+
+Sources: https://docs.aws.amazon.com/sdkref/latest/guide/pqtls-details.html (fetched 2026-12-04 by an earlier agent); https://aws.amazon.com/security/post-quantum-cryptography/aws-pq-readiness-confidentiality/ (fetched 2026-12-04 by an earlier agent).
+
 ## Sources
 
 - https://docs.aws.amazon.com/nova/latest/nova2-userguide/core-inference.html

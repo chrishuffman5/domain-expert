@@ -74,6 +74,12 @@ $filter=Reviews/all(r: r/Rating ge 4)
 6. **Actions when Functions suffice** -- Side-effect-free operations should be Functions (GET), not Actions (POST).
 7. **Open types without validation** -- Open types accept any property. Validate dynamic properties server-side.
 
+## Post-Quantum Cryptography (PQC)
+
+As of 2026-12, OData has no PQC aspect of its own; key exchange is decided by the HTTPS terminator (IIS/Kestrel on Windows SChannel, hybrid groups off by default; SAP or cloud gateways per vendor) and token signatures by the OAuth/JWT stack. ML-DSA for JOSE is standardized (RFC 9964); library support is mostly unconfirmed.
+- Always treat bulk `$batch` and Power BI/Excel OData feeds as high-value harvest-now-decrypt-later targets; put them behind a PQ-capable terminator.
+- Always verify with `openssl s_client -tls1_3 -groups X25519MLKEM768`. See the `rest` skill for terminator options.
+
 ## Reference Files
 
 - `references/architecture.md` -- EDM, CSDL, entity/complex types, navigation properties, inheritance, URL structure, metadata

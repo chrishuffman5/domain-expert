@@ -266,6 +266,13 @@ Microsoft is consolidating analytical platforms toward Power BI/Fabric:
 - Assuming perspectives enforce security
 - Calculated columns in RLS filter expressions (performance impact)
 
+## Post-Quantum Cryptography (PQC)
+
+As of 2026-12, Microsoft has published no SSAS-specific PQC guidance found in this pass. SSAS inherits Windows: HTTP access (`msmdpump.dll` on IIS) and Azure Analysis Services use TLS via SChannel, whose hybrid groups (`X25519_MLKEM768` etc.) came in 2026 updates and are **off by default**.
+- Native XMLA over TCP 2383 is protected by Windows SSPI (Kerberos/NTLM), not TLS [UNVERIFIED detail]; prefer Kerberos with AES-256 and do not route it across untrusted networks.
+- Always encrypt processing connections to source databases; that leg carries the full data volume.
+- Enable SChannel hybrid groups on msmdpump/IIS hosts only after client testing (see the `windows-server` skill); the setting is system-wide.
+
 ## Reference Files
 
 - `references/architecture.md` -- VertiPaq engine internals, storage modes, processing mechanics, connectivity protocols, security model

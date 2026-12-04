@@ -265,6 +265,17 @@ Use the `ai` skill for API mechanics, SDKs, harnesses, eval infrastructure, and 
 
 Use ChatGPT product help for subscription access and model-picker behavior.
 
+## Post-Quantum Cryptography (PQC)
+
+As of 2026-12, PQC for hosted GPT models depends on the endpoint: no PQ statement was found for the OpenAI API, Bedrock runtime, or Microsoft Foundry [UNVERIFIED]; Vertex AI partner access sits on googleapis.com, which Google states offers hybrid ML-KEM.
+
+- Always check the OpenAI or cloud host you call: `openssl s_client -connect <api-host>:443 -tls1_3 -groups X25519MLKEM768 </dev/null 2>&1 | grep -i group` (OpenSSL 3.5+ client).
+- Always run the client SDK on a runtime that offers the hybrid group (Python linked to OpenSSL 3.5+, Node 22.20+/24.9+, Go 1.24+ with go.mod `go 1.24`+); a PQ-capable server cannot negotiate a group the client never sends.
+- Never assume Microsoft Foundry traffic from Windows/.NET clients is PQ; SChannel hybrid groups are off by default and Azure documents no data-plane PQ.
+- For self-hosted weights, use the `gpt-oss` skill: there PQC lives in your serving stack.
+
+Sources: https://cloud.google.com/blog/products/identity-security/pqc-in-plaintext-google-clouds-post-quantum-cryptography-roadmap (fetched 2026-12-04 by an earlier agent); https://aws.amazon.com/security/post-quantum-cryptography/aws-pq-readiness-confidentiality/ (fetched 2026-12-04 by an earlier agent); https://learn.microsoft.com/en-us/windows/win32/secauthn/tls-supported-groups (fetched 2026-12-04 by an earlier agent).
+
 ## Sources
 
 - OpenAI API model catalog: https://developers.openai.com/api/docs/models

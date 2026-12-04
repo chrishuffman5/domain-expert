@@ -268,6 +268,15 @@ Shapes, verbatim run commands and fallback facts: `references/decision-model-alt
 
 - `scripts/smoke-test.sh direct|cloudflare` sends one three-primitive request (default model `jev-1.14.0`; override with `JEV_MODEL`) and prints the raw body and HTTP status. **Requires `TYPESAFE_API_KEY`, or `CLOUDFLARE_ACCOUNT_ID` + `CLOUDFLARE_API_TOKEN`, and spends real tokens.** Run it first when a user reports auth or shape errors, to separate credential and transport problems from question-design problems.
 
+## Post-Quantum Cryptography (PQC)
+
+As of 2026-12, no PQC statement for the Jev/System One API or its third-party purchase routes was found in a source verified here [UNVERIFIED]; PQC is decided by the SDK runtime (Python `ssl` on OpenSSL 3.5+; Node.js v22.20+/v24.9+) and by whichever route terminates TLS (Cloudflare, Vercel, OpenRouter, ...).
+
+- Always check the runtime first: `node -p process.versions.openssl` or `python3 -c "import ssl; print(ssl.OPENSSL_VERSION)"` must report OpenSSL >= 3.5.
+- Never claim an endpoint or route is quantum-safe without `openssl s_client -connect <host>:443 -tls1_3 -groups X25519MLKEM768` succeeding against that exact host.
+
+Sources: https://docs.aws.amazon.com/sdkref/latest/guide/pqtls-details.html (fetched 2026-12-04 by an earlier agent)
+
 ## References
 
 - `references/primitives-and-schemas.md`: request and answer fields for all four primitives, images and assets, confidence formulas, 1.14 sample responses.

@@ -186,6 +186,13 @@ State clearly what is and isn't verified here. Anthropic and OpenAI documentatio
 
 Read `references/model-benchmarks-and-contamination.md` for the `anthropics/evals` dataset collections and the DeepMind Frontier Safety Framework material, including what that source does and does not establish.
 
+## Post-Quantum Cryptography (PQC)
+
+As of 2026-12, evals carry no crypto of their own; PQC is decided by the model API client's runtime TLS (see `claude-api`, `openai-api`) and by where eval datasets and transcripts are stored.
+
+- Always store eval sets, golden answers and graded transcripts encrypted at rest with AES-256; held-out sets are long-lived and harvest-now-decrypt-later exposure also means contamination risk.
+- When you write a PQC-readiness check as a code-graded eval, grade on the negotiated group (`X25519MLKEM768`) reported by `openssl s_client -groups X25519MLKEM768`, never on a model's claim that an endpoint is quantum-safe.
+
 ## Reference files
 
 - `references/success-criteria-and-test-sets.md` — SMART criteria, eight criteria categories, metric families, test-set composition and volume floors, edge-case taxonomy, iterative workflow.

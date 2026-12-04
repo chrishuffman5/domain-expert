@@ -225,6 +225,15 @@ locals {
 }
 ```
 
+## Post-Quantum Cryptography (PQC)
+
+As of 2026-12, Terraform has no PQC setting and no native state encryption. PQC is decided by Go: the CLI and **each provider binary** (a separate Go program with its own `go.mod`) offer hybrid `X25519MLKEM768` to cloud APIs only if built with Go 1.24+ and a `go.mod` `go` line >= 1.24. AWS, Google Cloud, and AWS KMS/Secrets Manager endpoints accept hybrid ML-KEM; Azure Key Vault has no PQC key types. State security is the backend's job: at-rest encryption (S3 SSE-KMS, GCS, Azure Storage, HCP Terraform) is symmetric and not a quantum priority, but state and plan files carry secrets over TLS, a harvest-now-decrypt-later target.
+
+- Always use current providers; check a provider's Go line with `go version -m .terraform/providers/<host>/<ns>/<name>/<ver>/<os_arch>/terraform-provider-*`.
+- Always keep secrets out of state where possible (ephemeral resources from 1.10, write-only attributes per `references/versions/`, runtime secret fetches) and restrict backend access; never commit state or saved plans to Git.
+- Opt in to PQ TLS policies (for example ALB/NLB `ELBSecurityPolicy-TLS13-*-PQ-2025-09`, GCP load balancer PQ TLS) in the infrastructure you declare; defaults are classical.
+- Prefer KMS-held keys over provider-generated private keys (`tls_private_key` writes keys into state); certificates and signatures stay classical until vendors ship ML-DSA.
+
 ## Version-Specific Guidance
 
 | Version | Reference | What's new |

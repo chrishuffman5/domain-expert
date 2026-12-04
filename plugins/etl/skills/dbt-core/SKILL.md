@@ -300,6 +300,14 @@ models:
 | **audit-helper** | Compare datasets for migration validation |
 | **dbt-project-evaluator** | Lint project structure against best practices |
 
+## Post-Quantum Cryptography (PQC)
+
+As of 2026-12, dbt Core has no PQC setting or statement [UNVERIFIED: not researched in this pass]. dbt only compiles SQL; the adapter's driver opens the warehouse connection, so PQC is decided by that driver's TLS stack: Python `ssl`/OpenSSL (3.5+ offers hybrid `X25519MLKEM768` by default), or a bundled Go/JVM/ODBC driver with its own TLS.
+
+- **Always check `python -c "import ssl; print(ssl.OPENSSL_VERSION)"` in the image that runs `dbt build`**, and know which driver each adapter uses (e.g. a Go-based or ODBC driver ignores Python's OpenSSL).
+- **Never treat dbt as moving no data**: query results, seeds and snapshots cross the adapter connection, which is the harvest-now-decrypt-later exposure.
+- **Keep `profiles.yml` secrets in environment variables or a secrets manager**, and prefer key-pair/OAuth auth with rotation. See the `python` skill (cli-scripting plugin) for the OpenSSL matrix.
+
 ## Cross-Domain References
 
 | Technology | Reference | When |

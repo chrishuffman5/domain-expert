@@ -138,6 +138,16 @@ Captured facts date to 2026-10-16. Recheck model overview, text generation, loca
 
 > Source: https://platform.minimax.io/docs/guides/text-generation
 
+## Post-Quantum Cryptography (PQC)
+
+As of 2026-12, MiniMax has published no PQC statement for its hosted API [UNVERIFIED]; downloaded MiniMax-M3 weights inherit your serving stack.
+
+- Always check the hosted endpoint: `openssl s_client -connect <api-host>:443 -tls1_3 -groups X25519MLKEM768 </dev/null 2>&1 | grep -i group` (OpenSSL 3.5+ client).
+- Always put self-hosted M3 behind a PQ-capable TLS terminator (OpenSSL 3.5+ proxy, Go 1.24+ proxy, or a cloud load balancer with a PQ policy such as ALB `ELBSecurityPolicy-TLS13-*-PQ-2025-09` or Azure Front Door) and keep the inference port off public networks; the model server's own TLS stack decides nothing once a proxy terminates.
+- Always verify M3 weight files against pinned revision digests from the official repository; publisher signing, if any, is classical [UNVERIFIED].
+
+Sources: https://docs.aws.amazon.com/elasticloadbalancing/latest/application/describe-ssl-policies.html (fetched 2026-12-04 by an earlier agent); https://docs.azure.cn/en-us/frontdoor/tls-key-exchange-policy (fetched 2026-12-04 by an earlier agent).
+
 ## Sources
 
 - https://github.com/MiniMax-AI/MiniMax-M3

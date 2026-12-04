@@ -168,8 +168,20 @@ kitchen destroy       # Cleanup
 kitchen test          # Full lifecycle
 ```
 
+## Post-Quantum Cryptography (PQC)
+
+As of 2026-12, Chef Infra has no PQC setting. chef-client/knife use Chef's embedded OpenSSL and Chef Infra Server terminates TLS in its embedded nginx; hybrid `X25519MLKEM768` needs OpenSSL 3.5+ on both, which is not confirmed in Chef's packages. Request signing (`client.pem`, RSA) is classical, and chef-vault encrypts item keys to clients' RSA public keys, a harvest-now-decrypt-later exposure.
+
+- Always front Chef Infra Server with a PQ-capable TLS terminator (OpenSSL 3.5+ proxy or a cloud LB PQ policy) and include TLSv1.3 in `nginx['ssl_protocols']`.
+- Never rely on chef-vault for long-lived high-value secrets; fetch them at runtime from a secret manager over hybrid TLS and rotate what was stored.
+- Keep secrets out of cookbooks and attributes; use validatorless bootstrap and rotate client and user keys.
+- Check `/opt/chef/embedded/bin/openssl version`; system OpenSSL upgrades do not change Chef's embedded stack.
+
+Read `references/pqc-security.md` for the exposure inventory, configuration, and verification commands.
+
 ## Reference Files
 
 - `references/architecture.md` — Chef Server internals, Ohai, resource execution, Policyfile workflow, Habitat
 - `references/best-practices.md` — Cookbook design, testing strategy, attribute management, migration to Policyfiles
 - `references/diagnostics.md` — Convergence failures, resource errors, cookbook dependency issues, Chef Server connectivity
+- `references/pqc-security.md` — Post-quantum exposure inventory, inherited PQC status, configuration, verification, interim hardening

@@ -192,6 +192,17 @@ Admin Console > Security > Access and data control > Data protection:
 - Email-only; no calendar or contacts
 - Useful for generic IMAP sources (Zimbra, Dovecot, etc.)
 
+## Post-Quantum Cryptography (PQC)
+
+As of 2026-12, Google states that its googleapis.com endpoints negotiate hybrid ML-KEM, which covers the Admin SDK, Gmail API and Drive API calls that GAM, GCDS and scripts make; admins have no PQC setting, and Gmail's MX-to-MX STARTTLS behaviour was not confirmed [UNVERIFIED].
+
+- Always run API clients on a PQ-capable runtime, or the client leg stays classical: Python/OpenSSL 3.5+ for GAM [UNVERIFIED for packaged GAM builds], JDK 27+ (JEP 527) for hybrid TLS in Java tools such as GCDS [UNVERIFIED for GCDS's bundled JRE], Node 22.20+/24.9+, Go 1.24+.
+- Always test inbound mail yourself: `openssl s_client -starttls smtp -connect aspmx.l.google.com:25 -groups X25519MLKEM768`.
+- Treat hosted S/MIME and client-side encryption (CSE) as classical key wrapping; no Google PQC statement for them was found [UNVERIFIED], so long-retention encrypted mail and Drive files are harvest-now-decrypt-later exposed.
+- Keep DKIM at RSA-2048; no PQ DKIM standard exists (see `email-security`).
+
+Sources: https://cloud.google.com/blog/products/identity-security/pqc-in-plaintext-google-clouds-post-quantum-cryptography-roadmap (fetched 2026-12-04 by an earlier agent); https://docs.aws.amazon.com/sdkref/latest/guide/pqtls-details.html (fetched 2026-12-04 by an earlier agent).
+
 ## Cross-References
 
 | Topic | Skill | When |

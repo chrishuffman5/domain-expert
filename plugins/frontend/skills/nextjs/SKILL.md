@@ -233,6 +233,16 @@ When a parallel route slot has no matching route for the current URL, Next.js re
 
 For deep routing expertise, use the `nextjs-app-router` skill: complete routing model, layouts, parallel routes, intercepting routes, data fetching patterns, authentication, internationalization, Pages Router to App Router migration, routing diagnostics.
 
+## Post-Quantum Cryptography (PQC)
+
+As of 2026-12, Next.js has no PQC settings: on Vercel or another CDN the platform edge decides; when self-hosting (`next start`, standalone output, Docker) the Node.js runtime decides, and Node 22.20+/24.9+ (bundled OpenSSL 3.5) negotiate hybrid `X25519MLKEM768` by default.
+
+- Always pin the standalone/Docker base image to `node:22` >= 22.20 or `node:24` >= 24.9, or terminate TLS at a PQC-capable proxy in front (see `nginx`).
+- Always include outbound calls from Route Handlers, Server Actions and `proxy.ts` in the check; they use the same Node TLS stack. v15 Edge Runtime middleware uses the hosting platform's isolate networking, which you test rather than configure [UNVERIFIED per host].
+- Never verify only from your own browser; probe the deployed origin: `openssl s_client -groups X25519MLKEM768 -tls1_3 -connect your.site:443`.
+
+Sources: https://docs.aws.amazon.com/sdkref/latest/guide/pqtls-details.html (fetched 2026-12-04 by an earlier agent).
+
 ## Reference Files
 
 Load these when you need deep knowledge for a specific area:

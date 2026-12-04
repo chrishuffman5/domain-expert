@@ -189,6 +189,15 @@ on:
 7. **Mixed merge strategies** — Squash for some PRs, merge commits for others — history becomes unreadable. Standardize one.
 8. **Tagging a feature branch** — A tag should point at the commit that actually landed on the release line.
 
+## Post-Quantum Cryptography (PQC)
+
+As of 2026-12, no GitHub PQC statement for git-over-SSH or HTTPS endpoints was verified in this pass. On the client side, OpenSSH 10.0 offers hybrid `mlkem768x25519-sha256` by default and Git over HTTPS inherits the system TLS library (OpenSSL 3.5+ offers `X25519MLKEM768`), so whether PQ is negotiated depends on GitHub's endpoints. Commit and tag signing keys (GPG, SSH, Sigstore/gitsign) are classical; OpenSSH has no PQ signature key type.
+
+- Always generate new SSH signing and auth keys as Ed25519 with expiry/rotation, and prefer short-lived credentials (GitHub Apps, fine-grained tokens) over long-lived PATs.
+- Check what is negotiated with `ssh -v -T git@github.com 2>&1 | grep 'kex: algorithm'` rather than assuming.
+- Treat private repository contents as harvest-now-decrypt-later exposed if the KEX is classical; never commit secrets, even encrypted to classical keys.
+- Keep release signing on KMS-backed or keyless (Sigstore) flows so it can move to ML-DSA later.
+
 ## Reference Files
 
 - `references/branching.md` — Branching models in depth (trunk-based, GitHub Flow, GitFlow, release branches), diagrams, backport/cherry-pick mechanics, monorepo vs polyrepo, feature-flag-driven integration.

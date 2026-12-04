@@ -258,6 +258,14 @@ Event-driven notifications for job status changes. `job.run.completed` event wit
 
 8. **Premature Mesh adoption** -- Don't split into multiple projects until the single project causes team or performance pain. Governance overhead increases with each project.
 
+## Post-Quantum Cryptography (PQC)
+
+As of 2026-12, no dbt Labs PQC statement was found [UNVERIFIED: not researched in this pass]. dbt Cloud is SaaS: the TLS of the IDE/API and of dbt Cloud's connections to your warehouse is operated by dbt Labs and the warehouse vendor, so you cannot configure PQC directly.
+
+- **Always test what the warehouse endpoint negotiates** (`openssl s_client -connect <account-host>:443 -tls1_3 -groups X25519MLKEM768 -brief`); the warehouse side is the harvest-now-decrypt-later exposure because query results cross it.
+- **Prefer private connectivity (PrivateLink) between dbt Cloud and the warehouse** where your plan offers it, and short-lived service tokens / key-pair auth with rotation.
+- **Ask dbt Labs for its PQC roadmap** in vendor reviews; record the answer. dbt Core runs on your hosts and inherits Python/OpenSSL instead (see the `dbt-core` skill).
+
 ## Cross-Domain References
 
 | Technology | Reference | When |

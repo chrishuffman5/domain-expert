@@ -165,6 +165,17 @@ Get-MgServiceAnnouncementHealthOverview | Select Service, Status
 Get-MgServiceAnnouncementIssue -Filter "status ne 'resolved'" | Select Title, Service, Status
 ```
 
+## Post-Quantum Cryptography (PQC)
+
+As of 2026-12, PQC for M365 is decided by Microsoft's service endpoints, not tenant settings: the Exchange Online TLS documentation does not mention PQC or ML-KEM, and Microsoft's stated goal is to transition its products and services to PQC by 2029.
+
+- Always test rather than assume: `openssl s_client -starttls smtp -connect <tenant>.mail.protection.outlook.com:25 -groups X25519MLKEM768` for inbound mail, and the browser DevTools Security panel for Outlook on the web and SharePoint.
+- Always enforce TLS on partner connectors and publish MTA-STS. Purview Message Encryption and sensitivity-label encryption use RSA-based RMS key wrapping, so long-retention labelled content is harvest-now-decrypt-later exposed (see `purview-dlp`).
+- Client leg: Windows clients using SChannel offer hybrid groups only after they are enabled (off by default); Edge and Chrome offer them by default.
+- Mail-flow and DKIM detail: `defender-o365`; standards: `email-security`, `pki`.
+
+Sources: https://learn.microsoft.com/en-us/purview/exchange-online-uses-tls-to-secure-email-connections (fetched 2026-12-04 by an earlier agent); https://microsoft.com/en-us/security/blog/2026/06/30/microsoft-advances-quantum-safe-security-as-the-risk-timeline-shifts (fetched 2026-12-04 by an earlier agent); https://learn.microsoft.com/en-us/windows/win32/secauthn/tls-supported-groups-in-windows-11-24h2-and-later (fetched 2026-12-04 by an earlier agent).
+
 ## Cross-References
 
 | Topic | Skill | When |

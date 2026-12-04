@@ -187,6 +187,16 @@ Choose self-host whenever weight portability, on-prem inference, or GRPO-style R
 | Install fails / wrong CUDA wheel | Pin the CUDA+Torch extras tag instead of relying on auto-detection |
 | Deployed 4-bit merge behaves oddly | Docs discourage merging to 4-bit for general deployment; export merged 16-bit or GGUF instead |
 
+## Post-Quantum Cryptography (PQC)
+
+As of 2026-12, fine-tuning frameworks add no PQC of their own; PQC is decided by the transport to hosted tuning APIs (client runtime TLS; Vertex AI uses `*.googleapis.com`, which Google states offers hybrid ML-KEM), and by how datasets and weights are stored and signed.
+
+- Always encrypt training data, checkpoints and exported adapters/weights at rest with AES-256 and wrap keys in a KMS; tuned weights and their data are long-lived harvest-now-decrypt-later targets.
+- Always check the runtime first: `node -p process.versions.openssl` or `python3 -c "import ssl; print(ssl.OPENSSL_VERSION)"` must report OpenSSL >= 3.5.
+- Keep signing of released weights crypto-agile and rotatable; ML-DSA support in model-signing tooling is not confirmed [UNVERIFIED].
+
+Sources: https://cloud.google.com/blog/products/identity-security/pqc-in-plaintext-google-clouds-post-quantum-cryptography-roadmap (fetched 2026-12-04 by an earlier agent); https://docs.aws.amazon.com/sdkref/latest/guide/pqtls-details.html (fetched 2026-12-04 by an earlier agent)
+
 ## Reference files
 
 - `references/unsloth-setup.md` — full requirements matrix, all install variants and CUDA/Torch pins, GPU support, VRAM table, supported model families, notebook coverage for vision/TTS/embedding modalities.

@@ -246,6 +246,13 @@ Read `references/cli-and-debugging.md` for every `claude plugin` subcommand and 
 
 The exact JSON **shape** of `enabledPlugins` and `pluginConfigs` when an administrator writes them directly into managed settings (as opposed to Claude Code writing them via `/plugin install` or the `userConfig` prompt) could not be confirmed against a verbatim source page in this corpus. The object-map forms shown above are confirmed for user/project settings and for values Claude Code writes itself. Verify managed-settings shapes against the live settings reference before deploying policy.
 
+## Post-Quantum Cryptography (PQC)
+
+As of 2026-12, plugins and marketplaces carry no crypto of their own; PQC for installs is decided by the git/HTTPS host serving the marketplace and the TLS stack of git and Claude Code. Plugin integrity relies on the source host and git SHAs, not signatures.
+
+- Never ship plugin hooks, MCP configs or `bin/` tools that pin classical TLS curves; they block hybrid `X25519MLKEM768` inherited from the runtime.
+- Always pin plugin versions or SHAs for enterprise rollout; there is no plugin-signing mechanism to migrate to ML-DSA in the docs read for this skill [UNVERIFIED].
+
 ## Reference files
 
 - `references/plugin-manifest.md` — every `plugin.json` field, path-field semantics, `userConfig`, `channels`, env vars, cache and symlink rules

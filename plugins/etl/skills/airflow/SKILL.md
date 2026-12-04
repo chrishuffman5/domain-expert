@@ -327,6 +327,15 @@ Typical stack: Airflow -> StatsD -> Prometheus -> Grafana -> Alertmanager.
 7. **Hardcoded connections** -- Credentials in DAG code. Use Airflow Connections with secrets backends.
 8. **Ignoring metadata DB growth** -- Never cleaning the metadata database. Run `airflow db clean` regularly to prevent scheduler performance degradation.
 
+## Post-Quantum Cryptography (PQC)
+
+As of 2026-12, Apache Airflow has no PQC setting or statement [UNVERIFIED: not researched in this pass]. Every connection a task or provider hook opens uses the Python `ssl` module, so PQC is decided by the OpenSSL the interpreter links: OpenSSL 3.5+ offers hybrid `X25519MLKEM768` by default; OpenSSL 3.0 stays classical.
+
+- **Always check `python -c "import ssl; print(ssl.OPENSSL_VERSION)"` in the worker/scheduler image.** Workers carry the bulk data (database, warehouse, object-store hooks), so they are the harvest-now-decrypt-later exposure, not the scheduler UI.
+- **Never pin a single curve** (`set_ecdh_curve`) or a classical-only OpenSSL `Groups` list in custom hooks; it removes the hybrid group. Explicit group lists need Python 3.15+ `SSLContext.set_groups()`.
+- **The Fernet key protecting connections/variables in the metadata DB is symmetric** (AES-128-CBC + HMAC) and not Shor-exposed; prioritise the TLS of the metadata DB connection and of secrets-backend calls (Vault, AWS Secrets Manager, Azure Key Vault) instead.
+- Java/Go/Spark jobs launched by Airflow inherit their own runtimes, not Airflow's. See the `python` skill (cli-scripting plugin) for the OpenSSL/Python matrix.
+
 ## Reference Files
 
 - `references/architecture.md` -- Scheduler loop, executor internals, metadata DB schema, DAG parsing, task lifecycle, trigger rules, timetables, data-aware scheduling, security model
