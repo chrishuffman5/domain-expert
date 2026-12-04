@@ -325,6 +325,17 @@ retry_policy:
 
 8. **Filter chain mismatch** -- Listener filter chain matching is exact. A TLS listener will not match non-TLS traffic. Ensure filter chain match criteria align with expected traffic.
 
+## Post-Quantum Cryptography (PQC)
+
+As of 2026-12, Envoy (BoringSSL and BoringSSL-FIPS builds, observed working in 1.37.6/1.38.4/1.39.1) negotiates hybrid `X25519MLKEM768` in TLS 1.3 when `tls_params.ecdh_curves` lists it; no ML-DSA certificate support is documented.
+
+- **Always set `ecdh_curves: ["X25519MLKEM768", "X25519", "P-256"]` explicitly** on both `DownstreamTlsContext` and `UpstreamTlsContext` -- don't rely on defaults, which historically contain no PQ group.
+- **Always pin `tls_maximum_protocol_version: TLSv1_3` on upstream contexts.** Upstream max can default to TLS 1.2, which silently disables PQ groups on the backend/mesh leg.
+- **Never treat accepted config as proof.** Check `ssl.curves.X25519MLKEM768` in `/stats` increases on new connections.
+- With a control plane (Istio, Consul 2.1+, Envoy Gateway, OpenShift Service Mesh), set PQ groups through the control plane, not by patching Envoy -- see the `istio` skill for mesh-wide settings.
+
+Read `references/pqc-security.md` for the exposure inventory (incl. xDS/SDS), downstream/upstream YAML, control-plane notes, verification and interim hardening.
+
 ## Reference Files
 
 Load these when you need deep knowledge:

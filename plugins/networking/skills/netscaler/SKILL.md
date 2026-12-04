@@ -271,6 +271,17 @@ curl -u nsroot:password -X POST \
 
 8. **Ignoring file-based licensing EOL** -- After April 15, 2026, file-based licenses will not be supported. Plan migration well in advance.
 
+## Post-Quantum Cryptography (PQC)
+
+As of 2026-12, NetScaler ADC 14.1 (and 13.1) documents "Support for Hybrid Post-Quantum Cryptography on the front end" (hybrid ML-KEM in TLS 1.3 on client-facing vServers); back-end PQC and ML-DSA certificates are not documented. Exact curve name and minimum build were not verifiable -- read the vendor page first.
+
+- **Always enable TLS 1.3** on the vServer/profile and bind the hybrid PQ curve first with classical `X_25519`/`P_256` after it -- never PQ-only on public vServers.
+- **Never assume the back-end leg is PQ.** SSL bridging to services stays classical; keep it on trusted segments or front backends with a PQ-capable proxy.
+- **Prioritise Gateway/ICA vServers** -- remote-access sessions are the highest harvest-now-decrypt-later value.
+- **Verify** with `openssl s_client -groups X25519MLKEM768 -tls1_3 -connect vip:443` (OpenSSL 3.5+).
+
+Read `references/pqc-security.md` for the exposure inventory, configuration pattern, verification (nstrace) and interim hardening.
+
 ## Reference Files
 
 Load these when you need deep knowledge:

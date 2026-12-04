@@ -218,6 +218,16 @@ Zones are the foundational construct for firewall policy. Every firewall platfor
 | Cisco FTD, Secure Firewall, Snort 3, FMC, CDO, Prefilter | the `cisco-ftd` skill (see `references/versions/7.6.md` for version specifics) |
 | Cisco ASA, ASDM, security contexts, MPF, ASA VPN | the `cisco-asa` skill |
 
+## Post-Quantum Cryptography (PQC)
+
+As of 2026-12, NGFW PQC support splits into three areas that mature at different speeds: IPsec VPN key exchange (most vendors ship RFC 9370 hybrid ML-KEM or RFC 8784 PPK), TLS inspection of hybrid ML-KEM traffic (PAN-OS 12.1, FortiOS 7.6.5 flow mode; others detect/block or roadmap), and management-plane TLS (early).
+
+- Always check what TLS inspection does with browser X25519MLKEM768 key shares: decrypting holds the client leg to classical key exchange, and older engines break PQC-only servers. Decide decrypt vs bypass per category deliberately.
+- Always include PQC capability (IKEv2 ML-KEM, PPK, PQ TLS decryption, roadmap dates) in platform selection and refresh planning; hardware Secure Boot roots may need new appliances.
+- Never treat "PQC" marketing as uniform; verify per protocol and version in the vendor skill.
+
+See the `panos`, `fortios`, `checkpoint`, `cisco-asa`, `cisco-ftd` and `sophos-firewall` skills for vendor detail, and the `ipsec` and `vpn` skills for protocol-level guidance.
+
 ## Reference Files
 
 - `references/concepts.md` -- Firewall fundamentals: stateful inspection, UTM vs NGFW, zone design theory, rule ordering, NAT types, HA patterns. Read for "how does X work" or cross-platform architecture questions.

@@ -188,6 +188,17 @@ Use the **Firepower Migration Tool (FMT)**:
 5. Each ASA context becomes a separate FTD device
 6. VPN load balancing has no FTD equivalent
 
+## Post-Quantum Cryptography (PQC)
+
+As of 2026-12, ASA supports RFC 8784 post-quantum preshared keys for IKEv2 (9.18+) and the RFC 9370/9242 multiple-key-exchange framework (9.19+); ML-KEM in IKEv2 is roadmapped for 9.25 (GA targeted late 2026), ML-DSA/SLH-DSA and PQC for Secure Client TLS/DTLS for 11.0 (2H 2027).
+
+- Always add an RFC 8784 PPK to IKEv2 site-to-site tunnels that carry long-lived sensitive data today; it is the only shipping quantum-resistant option on ASA.
+- Always move peers to IKEv2 with AES-256-GCM, PRF SHA-384 and DH/PFS group 20+; IKEv1 has no PQ path.
+- Never assume remote-access (SSL/DTLS) sessions are quantum-resistant before 11.0; terminate high-value RA traffic on a PQC-capable headend if needed.
+
+Read `references/pqc-security.md` for the roadmap table, configuration, verification and interim hardening.
+
 ## Reference Files
 
 - `references/architecture.md` -- Security levels, operating modes, contexts, failover, clustering, MPF, ASA 9.x versions, ASA vs FTD comparison. Read for architectural and migration questions.
+- `references/pqc-security.md` -- Post-quantum exposure inventory, vendor PQC status by version, configuration, verification, interim hardening. Read for any PQC, ML-KEM, PPK or CNSA 2.0 question.

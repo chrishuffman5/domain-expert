@@ -151,6 +151,7 @@ server {
 - Use `ssl_session_cache shared:SSL:10m` for session resumption across workers
 - Enable HSTS header
 - Redirect HTTP to HTTPS at the server block level
+- Prefer hybrid post-quantum key exchange (`ssl_ecdh_curve X25519MLKEM768:X25519:prime256v1`, needs OpenSSL 3.5+) -- see Post-Quantum Cryptography (PQC) below
 
 ## Rate Limiting
 
@@ -396,6 +397,17 @@ Use for: Database load balancing, MQTT, custom TCP protocols, DNS (UDP).
 7. **Missing `zone` for Plus features** -- Active health checks, session persistence, and the live API all require a `zone` directive in the upstream block. Without it, these features silently fail.
 
 8. **Using community ingress-nginx in new deployments** -- The community ingress-nginx project was retired in November 2025. Use the official F5 NGINX Ingress Controller for new Kubernetes deployments.
+
+## Post-Quantum Cryptography (PQC)
+
+As of 2026-12, NGINX negotiates hybrid `X25519MLKEM768` in TLS 1.3 when built against OpenSSL 3.5+ (Debian 13, RHEL 10.1, Alpine 3.22, SLES 16; Ingress Controller `-alpine` images, Gateway Fabric 2.2.1+); ML-DSA certificates are not deployable in practice.
+
+- **Always check `nginx -V` first.** PQC is decided by the linked OpenSSL, not the nginx version; OpenSSL 3.0.x builds (Debian 12, Ubuntu 22.04/24.04) cannot negotiate ML-KEM without the OQS provider.
+- **Always set the group list explicitly** on internet-facing servers: `ssl_ecdh_curve X25519MLKEM768:X25519:prime256v1;` -- PQ hybrid first, classical fallback for older clients. Never drop the classical groups unless every client is PQ-capable.
+- **Never forget the upstream leg.** There is no `proxy_ssl_ecdh_curve`; backend TLS uses OpenSSL defaults or `proxy_ssl_conf_command Groups ...`, and the backend must also support ML-KEM or the leg falls back to classical (harvest-now-decrypt-later exposure).
+- **Verify, don't assume**: `openssl s_client -groups X25519MLKEM768 -tls1_3 -connect host:443` must print `Negotiated TLS1.3 group: X25519MLKEM768`.
+
+Read `references/pqc-security.md` for the exposure inventory, distro/OpenSSL matrix, upstream configuration, verification and interim hardening.
 
 ## Version-Specific Guidance
 

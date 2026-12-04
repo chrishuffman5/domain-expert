@@ -143,6 +143,16 @@ CLI pass-through to LINA for features not yet surfaced in FMC:
 
 8. **Firepower 2100 deprecation**: 2100 series (2110/2120/2130/2140) not supported on FTD 7.6+. Plan hardware refresh if on these platforms.
 
+## Post-Quantum Cryptography (PQC)
+
+As of 2026-12, FTD releases before 10.5 (7.x, 10.0) have no PQC; Cisco's roadmap puts RFC 8784 PPK, RFC 9370/9242 hybrid IKEv2 with ML-KEM, SKIP and PQC TLS decryption in FTD 10.5 (GA targeted late 2026), and ML-DSA/SLH-DSA, PQC QUIC decryption and PQC remote-access TLS/DTLS in 11.0 (2H 2027).
+
+- Always baseline site-to-site on IKEv2, AES-256-GCM, SHA-384, group 20/21 with PFS now, so enabling ML-KEM later is an additive change.
+- Never assume decrypted sessions keep hybrid ML-KEM on the client leg before 10.5; review Do-Not-Decrypt for traffic whose long-term confidentiality matters.
+- If a tunnel needs PQ protection before 10.5, terminate it on a PQC-capable device (ASA 9.18+ PPK, IOS XE, third party) rather than waiting.
+
+Read `references/pqc-security.md` for the roadmap table, FMC baseline, verification and interim hardening.
+
 ## Version-Specific Guidance
 
 | Version | Reference | What's version-specific |
@@ -153,3 +163,4 @@ CLI pass-through to LINA for features not yet surfaced in FMC:
 
 - `references/architecture.md` -- LINA+Snort dual engine, packet flow, Prefilter, deployment modes (routed/transparent/inline/passive), FMC/CDO/FDM, HA, clustering, multi-instance. Read for "how does X work" questions.
 - `references/diagnostics.md` -- CLISH commands, diagnostic-cli (LINA), packet-tracer, show asp drop, captures, connection table, Snort troubleshooting, VPN commands, FMC REST API. Read when troubleshooting.
+- `references/pqc-security.md` -- Post-quantum exposure inventory, vendor PQC status by version, configuration, verification, interim hardening. Read for any PQC, ML-KEM, PPK or CNSA 2.0 question.

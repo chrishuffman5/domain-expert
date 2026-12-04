@@ -228,8 +228,19 @@ show synchronized-security status
 
 7. **CIS health check findings ignored** -- Critical findings represent real risk. Prioritize remediation starting with Critical/High severity.
 
+## Post-Quantum Cryptography (PQC)
+
+As of 2026-12, Sophos Firewall v22 MR2+ can detect and block pure and hybrid ML-KEM key exchanges (IPS) and Web Protection stops sessions negotiating PQC algorithms it cannot inspect; no PQC key exchange is documented for IPsec, SSL VPN, TLS inspection re-encryption or the admin console (none announced in v23).
+
+- Always decide per web category whether to decrypt (client held to classical key exchange) or not decrypt (browser keeps hybrid ML-KEM end to end); record it as an accepted risk.
+- Always run IPsec as IKEv2 with AES-256-GCM, DH/PFS group 20+ and short lifetimes; there is no PPK or ML-KEM option to fall back on.
+- For tunnels or published apps that need PQ protection now, terminate them on a PQC-capable gateway or reverse proxy behind the firewall.
+
+Read `references/pqc-security.md` for the exposure inventory, verification and interim hardening.
+
 ## Reference Files
 
 Load these when you need deep knowledge:
 
 - `references/architecture.md` -- XGS hardware, Xstream architecture, Synchronized Security, Sophos Central, ZTNA, SD-WAN. Read for "how does X work" questions.
+- `references/pqc-security.md` -- Post-quantum exposure inventory, vendor PQC status by version, configuration, verification, interim hardening. Read for any PQC, ML-KEM, PPK or CNSA 2.0 question.

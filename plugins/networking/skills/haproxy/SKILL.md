@@ -375,6 +375,17 @@ Features:
 
 8. **Zero-downtime reload failure** -- `expose-fd listeners` must be set on the stats socket for seamless listener socket transfer during reload. Without it, reload causes brief connection drops.
 
+## Post-Quantum Cryptography (PQC)
+
+As of 2026-12, HAProxy Enterprise 3.2+ and Community 3.3+ (HAProxy Technologies builds with AWS-LC) negotiate hybrid `X25519MLKEM768` / `SecP256r1MLKEM768` in TLS 1.3; `SecP384r1MLKEM1024` (CNSA 2.0) needs Enterprise 3.4r1+ or AWS-LC 4.0+ packages. ML-DSA certificates are not supported yet.
+
+- **Always run `haproxy -vv` first.** PQC is decided by the TLS library (AWS-LC or OpenSSL 3.5+), not the HAProxy version alone.
+- **Always set both legs**: `ssl-default-bind-curves X25519MLKEM768:SecP256r1MLKEM768:X25519:P-384:P-256` for clients and `ssl-default-server-curves` with the same list for backends. The backend handshake is independent and stays classical otherwise.
+- **Never deploy CNSA-only `SecP384r1MLKEM1024` globally without staging** -- it has no classical fallback and breaks non-PQ clients.
+- **Verify** with `bssl s_client -curves SecP256r1MLKEM768 -connect host:443` or `openssl s_client -groups X25519MLKEM768 -tls1_3`.
+
+Read `references/pqc-security.md` for the exposure inventory, version/library matrix, Option A/B configs, per-bind overrides, verification and interim hardening.
+
 ## Version-Specific Guidance
 
 | Version | Reference | What's version-specific |

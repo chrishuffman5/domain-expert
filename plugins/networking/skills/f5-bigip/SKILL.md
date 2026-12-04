@@ -296,6 +296,17 @@ Collections of floating IPs that move between devices during failover. Optional 
 
 8. **Not using traffic groups for HA** -- Default traffic-group-1 contains all floating IPs. For active-active, create separate traffic groups and assign VIPs appropriately.
 
+## Post-Quantum Cryptography (PQC)
+
+As of 2026-12, BIG-IP supports hybrid `X25519MLKEM768` in TLS 1.3 on Client SSL profiles from TMOS 17.5.1 (Kyber draft from 17.5.0), and adds `SecP256r1ML-KEM-768` / `SecP384r1ML-KEM-1024` for both client- and server-side SSL plus SSL Forward Proxy in 21.1; ML-DSA certificates are not supported.
+
+- **Always enable PQC through a cipher rule** (`dh-groups X25519MLKEM768:DEFAULT`) in a cipher group on the Client SSL profile, with TLS 1.3 enabled (remove `no-tlsv1.3`). PQ groups are TLS 1.3 only.
+- **Never assume the pool leg is protected.** Before 21.1 F5 documents PQC only on the client side; plan 21.1 for Server SSL profiles or keep backends on trusted segments.
+- **Migrate off `X25519KYBER768`** -- F5 marks it for deprecation and current browsers negotiate only the ML-KEM group.
+- **Verify** with `openssl s_client -groups X25519MLKEM768 -tls1_3 -connect vip:443` and `tmsh list ltm cipher rule`.
+
+Read `references/pqc-security.md` for the exposure inventory, version matrix, tmsh configuration (client and server side), CNSA 2.0 notes, verification and interim hardening.
+
 ## Version-Specific Guidance
 
 | Version | Reference | What's version-specific |

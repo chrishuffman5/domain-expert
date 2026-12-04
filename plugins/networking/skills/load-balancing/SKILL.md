@@ -216,6 +216,7 @@ Client ---[HTTPS/TLS]--> Load Balancer ---[HTTP]--> Backend Server
 - **HSTS header** (`Strict-Transport-Security: max-age=31536000`)
 - **HTTP to HTTPS redirect** at the load balancer
 - **Re-encryption to backend** when required by compliance (TLS between LB and backend)
+- **Hybrid post-quantum key exchange** (`X25519MLKEM768`) on TLS 1.3 listeners where the platform supports it -- see Post-Quantum Cryptography (PQC) below
 
 ## Platform Comparison
 
@@ -348,6 +349,17 @@ Client ---[HTTPS/TLS]--> Load Balancer ---[HTTP]--> Backend Server
 | Envoy, Envoy Proxy, xDS, Envoy Gateway, WASM, service mesh proxy | the `envoy` skill |
 | AWS ALB, NLB, GWLB, ELB, target group, AWS load balancer | the `aws-lb` skill |
 | Azure Application Gateway, App Gateway, Azure WAF, WAF v2, V1 EOL | the `azure-appgw` skill |
+
+## Post-Quantum Cryptography (PQC)
+
+Load balancers are the main place to deploy hybrid ML-KEM key exchange, because they terminate most client TLS. As of 2026-12, hybrid `X25519MLKEM768` (TLS 1.3 only) is available on NGINX/HAProxy/Envoy (via OpenSSL 3.5+, AWS-LC or BoringSSL), F5 BIG-IP 17.5.1+, and AWS ALB/NLB `*-PQ-*` policies; PQC certificates (ML-DSA) are not yet deployable on any of them.
+
+- **Always treat both legs separately.** Client-side and LB-to-backend TLS are independent handshakes; a PQ front end with a classical backend leg still leaves harvest-now-decrypt-later exposure.
+- **Always keep classical fallback groups** (`X25519`, `P-256`) after the PQ hybrid for internet-facing listeners; PQ-only (or CNSA 2.0 `SecP384r1MLKEM1024`-only) configs break older clients.
+- **Never assume defaults are PQ** -- check the TLS library version, the security policy name, or the configured group list, then prove it with `openssl s_client -groups X25519MLKEM768 -tls1_3 -connect host:443`.
+- **Prioritise key exchange over signatures**: certificates can follow the CA/browser roadmap; recorded traffic cannot be re-protected later.
+
+Per-platform status, directives and verification live in each technology skill's PQC section: see the `nginx`, `haproxy`, `envoy`, `f5-bigip`, `netscaler`, `aws-lb` and `azure-appgw` skills.
 
 ## Reference Files
 

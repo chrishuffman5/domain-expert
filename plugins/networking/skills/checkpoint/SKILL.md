@@ -118,9 +118,7 @@ In MDS environments, **Global Policy** wraps domain-specific rules:
 - Managed from SmartConsole or Infinity Portal
 
 ### Post-Quantum VPN (R82)
-- Hybrid Kyber (ML-KEM / CRYSTALS-Kyber) + classical IKE key exchange
-- Backward compatible -- non-PQC peers negotiate classical only
-- Protects against harvest-now-decrypt-later quantum threats
+- Quantum Safe Key Exchange (RFC 9370/9242 hybrid) on the VPN community Encryption page -- see the PQC section below
 
 ## High Availability: ClusterXL
 
@@ -211,11 +209,21 @@ mgmt_cli logout
 
 8. **MDS global policy conflicts** -- Global pre-rules override domain rules. Ensure global policy doesn't inadvertently block domain-specific requirements.
 
+## Post-Quantum Cryptography (PQC)
+
+As of 2026-12, R82 gateways support Quantum Safe Key Exchange for IKEv2 site-to-site VPN (RFC 9370 multiple key exchanges over RFC 9242 IKE_INTERMEDIATE), with Kyber at R82 GA and standard ML-KEM (FIPS 203) from R82 Jumbo HFA Take 41; PPK, ML-DSA certificates and PQC for HTTPS Inspection/SIC are not documented.
+
+- Always run R82 JHF Take 41+ and prefer ML-KEM; a Kyber-only peer will not interoperate with standard ML-KEM peers (`fw ctl set -f int use_mlkem_over_kyber 1` enforces ML-KEM, see sk184080).
+- Always set the community to IKEv2 only with PFS; PQC is not supported in Traditional Mode or IKEv1.
+- Never enable PQC-only mode (`use-standard-proposal` false) until every peer in the community is confirmed PQC-capable; the tunnel drops instead of falling back.
+
+Read `references/pqc-security.md` for exposure inventory, SmartConsole/API configuration, verification and interim hardening.
+
 ## Version-Specific Guidance
 
 | Version | Reference | What's version-specific |
 |---|---|---|
-| r82 | `references/versions/r82.md` | R82 / R82.10: AI Copilot, Post-Quantum VPN, unified SASE policy, enhanced HTTPS inspection, IoT/OT discovery |
+| r82 | `references/versions/r82.md` | R82 / R82.10: AI Copilot, Quantum Safe Key Exchange VPN (Kyber, ML-KEM from JHF Take 41), unified SASE policy, enhanced HTTPS inspection, IoT/OT discovery |
 
 ## Reference Files
 
@@ -223,3 +231,4 @@ Load these when you need deep knowledge:
 
 - `references/architecture.md` -- SmartConsole, MDS, policy layers, ClusterXL, Maestro, Infinity, ThreatCloud AI. Read for "how does X work" questions.
 - `references/diagnostics.md` -- cpstat, fw, fwaccel, SecureXL, cluster commands, mgmt_cli, Web API. Read when troubleshooting.
+- `references/pqc-security.md` -- Post-quantum exposure inventory, vendor PQC status by version, configuration, verification, interim hardening. Read for any PQC, ML-KEM, PPK or CNSA 2.0 question.

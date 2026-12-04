@@ -33,11 +33,12 @@ IKE: AES-256-GCM + PRF_HMAC_SHA2_384 + ECP-384 (Group 20)
 ESP: AES-256-GCM-16 + PFS Group 20
 ```
 
-### CNSA 2.0 (Transition by 2033)
+### CNSA 2.0 / Post-Quantum (VPNs: support and prefer by 2026, exclusive by 2030)
 ```
-IKE: AES-256-GCM + PRF_HMAC_SHA2_384 + ML-KEM-1024 + ECP-384 (hybrid)
-ESP: AES-256-GCM-16 + PFS (ML-KEM or ECP-384)
+IKE: AES-256-GCM + PRF_HMAC_SHA2_384 + ECP-384 (Group 20) + ADDKE1 ML-KEM-1024 (RFC 9370 hybrid)
+ESP: AES-256-GCM-16 + PFS Group 20 + ADDKE1 ML-KEM-1024
 ```
+ML-KEM-768 is the common commercial choice; ML-KEM-1024 is the CNSA 2.0 requirement. See the PQC section below.
 
 ### Avoid
 - DH Groups 1, 2, 5, 22, 23, 24 (broken/weak)
@@ -150,7 +151,19 @@ Hub notifies spokes of better paths via IKEv2 extensions:
 4. **IKEv1/IKEv2 mismatch**: Some legacy peers require IKEv1. Verify compatibility before assuming IKEv2.
 5. **Certificate EKU**: Server certs need serverAuth, client certs need clientAuth in Extended Key Usage.
 
+## Post-Quantum Cryptography (PQC)
+
+As of 2026-12, hybrid IKEv2 uses RFC 9370 additional key exchanges carried in RFC 9242 IKE_INTERMEDIATE, with ML-KEM transform IDs 35/36/37 defined in draft-ietf-ipsecme-ikev2-mlkem-09 (not yet an RFC); RFC 8784 PPK is the fallback. Shipping: IOS XE 26.1+, PAN-OS 11.2+, FortiOS 7.6.1+, Check Point R82 (ML-KEM from JHF Take 41); ASA 9.25 / FTD 10.5 on roadmap.
+
+- Always keep a classical group in IKE_SA_INIT and add ML-KEM as ADDKE1 (hybrid); never put ML-KEM-768/1024 alone in IKE_SA_INIT over UDP, because IKE_SA_INIT cannot be fragmented.
+- Always enable IKE fragmentation and match every ADDKE round in order on both peers for IKE and Child SA proposals; mismatches often fail only at rekey.
+- Never use pre-standard Kyber or experimental KEMs (Frodo, BIKE, HQC) toward third parties; their IDs do not interoperate with ML-KEM peers.
+- Use RFC 8784 PPK (random, unique per peer pair) where a peer lacks RFC 9370, and switch "optional" to "required" once all peers are upgraded so downgrades are not silent.
+
+Read `references/pqc-security.md` for standards status, vendor matrix, IOS XE/strongSwan config and verification.
+
 ## Reference Files
 
 - `references/architecture.md` -- Protocol details, IKEv2 exchange mechanics, ESP/AH, vendor configs (Cisco IOS-XE, ASA, PAN-OS, FortiOS, StrongSwan), deployment topologies.
+- `references/pqc-security.md` -- PQC: RFC 8784/9242/9370, ML-KEM IKEv2 draft, vendor support matrix, IOS XE and strongSwan config, verification. Read for any post-quantum or CNSA 2.0 question.
 - `references/best-practices.md` -- Algorithm recommendations (CNSA 1.0/2.0), lifetime settings, DPD, anti-replay, general VPN design principles.

@@ -31,7 +31,7 @@ When a question is version-specific, consult the matching `references/versions/`
    - **Administration** -- Follow Panorama and commit model guidance below
    - **Automation** -- Apply XML API, REST API, Terraform, or Ansible guidance
 
-2. **Identify version** -- Determine which PAN-OS version. If unclear, ask. Version matters for feature availability (Advanced Threat Prevention requires 10.2+, App-ID Cloud Engine requires 11.1+, PQC requires 11.1+).
+2. **Identify version** -- Determine which PAN-OS version. If unclear, ask. Version matters for feature availability (Advanced Threat Prevention requires 10.2+, App-ID Cloud Engine requires 11.1+, PQ PPK requires 11.1+, RFC 9370 hybrid ML-KEM VPN requires 11.2+, PQC decryption requires 12.1+).
 
 3. **Load context** -- Read the relevant reference file for deep knowledge.
 
@@ -171,13 +171,24 @@ Maps IP addresses to usernames for user/group-based policy:
 
 8. **Ignoring the BPA** -- Run the Best Practice Assessment via Expedition regularly. It catches common misconfigurations.
 
+## Post-Quantum Cryptography (PQC)
+
+As of 2026-12, PAN-OS supports RFC 8784 post-quantum PPKs (11.1+), RFC 9370/9242 hybrid IKEv2 with up to 7 additional ML-KEM key-exchange rounds (11.2+), and PQC TLS decryption, cipher translation and quantum-safe management TLS (12.1+); ML-DSA certificate authentication is not documented.
+
+- Always set the IKE gateway to **IKEv2 only** and enable IKEv2 fragmentation before enabling Post-Quantum Key Exchange; IKEv2-preferred mode can fall back to IKEv1 and silently loses PQ protection.
+- Always match every additional key-exchange round (algorithm and order) with the peer in both IKE and IPsec crypto profiles; a mismatch fails at rekey, not at first bring-up.
+- Prefer ML-KEM-768 or ML-KEM-1024 (NIST level 3+); never rely on experimental KEMs (Frodo, BIKE, HQC) for interop with third parties.
+- Before 12.1, PQ hybrid TLS cannot be decrypted; block the PQ key-share or no-decrypt deliberately and record it, rather than letting sessions fail.
+
+Read `references/pqc-security.md` for the feature/version matrix, GUI configuration, verification and interim hardening.
+
 ## Version-Specific Guidance
 
 | Version | Reference | What's version-specific |
 |---|---|---|
 | 10.2 | `references/versions/10.2.md` | Advanced Threat Prevention, Advanced URL Filtering, AIOps, Advanced Routing Engine |
-| 11.2 | `references/versions/11.2.md` | Quantum-Safe VPN (Phase 2/Full PQC), PA-400R rugged NGFW, App-ID Cloud Engine matured |
-| 12.1 | `references/versions/12.1.md` | Comprehensive PQC platform, PA-5500 hardware, Quantum Readiness Dashboard, 48-month support |
+| 11.2 | `references/versions/11.2.md` | Quantum-safe IKEv2 VPN (RFC 9370/9242 hybrid ML-KEM), PA-400R rugged NGFW, App-ID Cloud Engine matured |
+| 12.1 | `references/versions/12.1.md` | PQC decryption + cipher translation, PQC management TLS, PA-5500 hardware, 48-month support |
 
 ## Reference Files
 
@@ -186,6 +197,7 @@ Load these when you need deep knowledge:
 - `references/architecture.md` -- SP3 internals, packet flow stages, session management, zone types, vsys, HA mechanics, log forwarding. Read for "how does X work" questions.
 - `references/diagnostics.md` -- CLI troubleshooting commands, packet captures, debug dataplane, session inspection, HA commands, content updates. Read when troubleshooting.
 - `references/best-practices.md` -- Policy design, zone design, NAT design, HA deployment, Panorama architecture, IronSkillet, BPA, upgrade procedures. Read for design and operations questions.
+- `references/pqc-security.md` -- Post-quantum exposure inventory, vendor PQC status by version, configuration, verification, interim hardening. Read for any PQC, ML-KEM, PPK or CNSA 2.0 question.
 
 ## Diagnostic Scripts
 

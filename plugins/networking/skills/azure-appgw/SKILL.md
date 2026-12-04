@@ -360,6 +360,16 @@ Start-AzAppGWMigration -AppGatewayName "v1-appgw" -ResourceGroupName "rg-network
 
 8. **Backend using self-signed certs without root CA upload** -- End-to-end TLS with self-signed backend certs requires uploading the root CA certificate to App Gateway. Without it, backend health probes fail.
 
+## Post-Quantum Cryptography (PQC)
+
+As of 2026-12, Application Gateway documents no PQC support or roadmap: its SSL policies (`AppGwSslPolicy20220101S`, CustomV2) offer classical ECDHE only and customers cannot select key exchange groups. Azure Front Door Standard/Premium offers hybrid `X25519MLKEM768` / `SecP256r1MLKEM768` (and `SecP384r1MLKEM1024` via Custom) on the client leg by default.
+
+- **Put Azure Front Door in front** when internet traffic needs PQ key exchange now, and lock App Gateway to Front Door (`X-Azure-FDID` check or Private Link) so clients cannot bypass it.
+- **Always use `AppGwSslPolicy20220101S` or CustomV2 with TLS 1.3** meanwhile -- it is the prerequisite for any hybrid group later.
+- **Never assume the backend leg is PQ** -- App Gateway-to-backend (and Front Door-to-origin) TLS is classical; keep backends private (VNet, private endpoints).
+
+Read `references/pqc-security.md` for the exposure inventory, Front Door key exchange policy groups, verification and interim hardening.
+
 ## Reference Files
 
 Load these when you need deep knowledge:
