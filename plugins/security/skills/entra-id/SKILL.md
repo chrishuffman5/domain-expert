@@ -250,6 +250,17 @@ Cloud Infrastructure Entitlement Management:
 6. **Stale guest accounts** -- B2B guests accumulate and are rarely cleaned up. Use access reviews for guest accounts.
 7. **Cloud-only emergency without PHS** -- If using PTA or federation and on-premises goes down, nobody can authenticate. Enable PHS as a backup.
 
+## Post-Quantum Cryptography (PQC)
+
+As of 2026-12, Entra ID signs tokens with RS256 and Microsoft has announced no ML-DSA token or SAML signing. Microsoft's Quantum Safe Program targets products and services transitioned to PQC by 2029. Hybrid ML-KEM on Entra sign-in endpoints is not confirmed in Microsoft docs, so test it.
+
+- Always verify endpoint key exchange yourself (`openssl s_client -groups X25519MLKEM768`) from outside any TLS-inspecting proxy. Never assume PQC from Microsoft's program goals.
+- Always enable SChannel hybrid groups (off by default) on the Windows servers you run that talk to Entra: Connect/Cloud Sync, Application Proxy, and Private Access connectors.
+- Always keep SAML apps on SHA-256 and metadata URLs, and OIDC apps validating by JWKS `kid`, so a future algorithm change is a rollover.
+- Prefer managed identities and workload identity federation over certificate credentials: there is then no private key of yours to migrate.
+
+Read `references/pqc-security.md` for the exposure inventory, client-side configuration, verification commands, and gaps.
+
 ## Reference Files
 
 Load these for deep knowledge:

@@ -428,6 +428,15 @@ python3 -m misp_modules -l 0.0.0.0 -s
 
 Configure in MISP: `Administration > Server Settings > MISP > Plugin` → set misp-modules URL
 
+## Post-Quantum Cryptography (PQC)
+
+As of 2026-12-04, MISP's own documentation does not cover PQC [UNVERIFIED: no MISP PQC statement found]. A self-hosted MISP inherits key exchange from its web server (Apache/nginx with the system OpenSSL) for the UI, REST API and instance sync, and from PHP/cURL's TLS library for outbound sync and feed pulls. Its GnuPG/S/MIME email signing and encryption remain classical.
+
+- Always run MISP on an OS with OpenSSL 3.5+ (e.g. Debian 13, RHEL 10.1+) so that both inbound HTTPS and outbound sync can negotiate X25519MLKEM768; both peers in a sync link must support it.
+- Always restrict the web server to TLS 1.3 for sync and API endpoints, and verify with `openssl s_client -connect misp.example:443 -groups X25519MLKEM768`.
+- Treat sync links to ISACs and partners as harvest-now-decrypt-later targets; shared intelligence often stays sensitive for years.
+- Never rely on GPG-encrypted alert email for long-term confidentiality; keep sensitive events inside TLS-protected sync and restrict distribution levels.
+
 ## Reference Files
 
 - `references/architecture.md` -- MISP server architecture, database model, correlation engine internals, feed caching mechanism, synchronization protocol, user role model, REST API structure, STIX export pipeline, misp-modules service architecture, and performance tuning guidance.

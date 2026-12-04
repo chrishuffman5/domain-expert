@@ -229,3 +229,17 @@ IBM divested QRadar SaaS to Palo Alto. Migration path:
 3. **Automation** -- Rebuild SOAR playbooks in Automation Center (XSOAR-compatible)
 4. **Custom content** -- Recreate dashboards, reports, and custom searches in XQL
 5. **Parallel run** -- Operate both SIEMs for 30-60 days to validate detection parity
+
+## Post-Quantum Cryptography (PQC)
+
+As of 2026-12, no XSIAM-specific PQC setting was found in Palo Alto Networks documentation; tenant, broker VM and XDR agent transport TLS are vendor-operated. XSIAM's PQC role is inventory and detection.
+
+- Always inventory negotiated TLS groups with XQL over Zeek/Corelight or NGFW datasets; dataset and field names depend on the parsing rule, e.g.:
+  ```
+  dataset = zeek_ssl_raw   // adjust to your dataset
+  | alter pq_kex = if(curve ~= "(?i)mlkem|kyber", "pq-hybrid", "classical")
+  | comp count() as sessions by version, pq_kex, curve
+  ```
+- Always rank classical or TLS 1.2 servers by asset criticality before migration planning.
+- Never create correlation rules that alert on classical TLS; alert on downgrade from previously observed hybrid ML-KEM.
+- Always keep Broker VM and collectors on current releases; they are the customer-side TLS clients to the tenant.

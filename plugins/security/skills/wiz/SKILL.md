@@ -260,9 +260,21 @@ Connectors authenticate Wiz to cloud providers:
 - Tag-based scoping (e.g., scan only resources tagged `env:production`)
 - Sensitivity levels for DSPM data classification
 
+## Post-Quantum Cryptography (PQC)
+
+As of 2026-12, Wiz for PQC Readiness is GA for all Wiz customers (announced 2026-05-18, also in Wiz for Gov): it inventories TLS/SSH on public endpoints, certificates and SSH keys (algorithm and length), crypto libraries in images and third-party apps, and AWS KMS/load balancer/API gateway configs, and ranks findings in a PQC Readiness Framework (Legacy Resiliency, HNDL Risk, Identity and Signature Resiliency).
+
+- Always work the framework phases in order: legacy weak crypto (short RSA, 3DES/RC4, TLS 1.1, SHA-1) first, then HNDL risk on internet-exposed key exchange, then long-term RSA/ECC signature migration.
+- Always rank PQC findings with Security Graph context (internet exposure plus sensitive data reachable via DSPM); a classical-only endpoint fronting regulated data outranks an internal one.
+- Always enable Wiz Code and the Runtime Sensor if library-level accuracy matters; agentless scanning alone sees fewer in-use crypto libraries.
+- Never report the CBOM as complete; it covers what Wiz scans, not on-prem, SaaS, or HSM internals.
+
+Read `references/pqc-security.md` for feature names, posture checks to build as custom rules, and verification steps.
+
 ## Reference Files
 
 Load these when you need deep architectural knowledge:
 
 - `references/architecture.md` -- Wiz platform architecture: agentless scanning mechanism, Security Graph data model, connector types, toxic combination logic, Wiz Defend runtime sensor, multi-cloud coverage details.
 - `references/vulnerability-management.md` -- Vulnerability-management-specific angle: WQL query examples for vuln prioritization, agentless CWPP scanning mechanics. Read when the user's intent is vuln scanning/prioritization rather than CSPM/CNAPP posture.
+- `references/pqc-security.md` -- PQC Readiness: inventory scope, framework phases, program steps, verification, gaps.

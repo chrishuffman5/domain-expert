@@ -187,6 +187,15 @@ EDR-first platforms with XDR evolution: CrowdStrike (Falcon platform), Elastic S
 | Memory forensics | Dump process memory for analysis | CrowdStrike RTR, CB Live Response, Elastic response |
 | Network containment | Block specific IPs/domains without full isolation | Varies by platform |
 
+## Post-Quantum Cryptography (PQC)
+
+EDR platforms matter for PQC in two ways: as crypto consumers and as inventory tools. Agent-to-cloud TLS and agent update/code signing are vendor-controlled and classical everywhere unless the vendor says otherwise. Self-hosted stacks (Wazuh, self-managed Elastic) let you control the server-side TLS.
+
+- Always ask each SaaS EDR vendor for the agent channel's key-exchange groups and signing algorithm. Customers cannot configure them, and no vendor in this skill set documents PQC for them as of 2026-12-04 [UNVERIFIED for all].
+- Always use the EDR's software inventory (osquery-style live query, DVM software and certificate inventory, Falcon Exposure Management) to find OpenSSL earlier than 3.5, OpenSSH earlier than 10.0 and RSA/ECDSA certificate estates. That inventory is the EDR's main PQC readiness contribution.
+- Never treat "TLS 1.3" as "quantum-safe". Only a negotiated hybrid group (for example X25519MLKEM768) protects against harvest-now-decrypt-later.
+- See `defender-endpoint` for certificate inventory, `wazuh` for self-hosted agent-manager crypto, and the `pki` and `overview` skills for standards.
+
 ## Reference Files
 
 Load these for cross-platform deep knowledge:

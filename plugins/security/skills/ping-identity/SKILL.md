@@ -220,3 +220,14 @@ Decentralized identity and verifiable credentials:
 4. **DaVinci flow complexity** -- Complex DaVinci flows can be hard to debug. Use the built-in flow debugger and test incrementally.
 5. **PingDirectory sizing** -- Heap size must accommodate the entry cache. Under-provisioned JVM heap causes severe performance degradation.
 6. **Mixing cloud and self-managed without clear boundaries** -- Define clearly which component handles authentication, authorization, and session management.
+
+## Post-Quantum Cryptography (PQC)
+
+As of 2026-12, Ping says it "continues to evaluate" NIST PQC standards and will adopt them as standards mature (blog, 2026-06-30). It has no product PQC settings and no dates. PingFederate, PingAccess, and PingDirectory inherit TLS from the JVM, and only JDK 27+ (JEP 527) offers hybrid `X25519MLKEM768`. PingOne is Ping-operated.
+
+- Always terminate client TLS for PingFederate/PingAccess on a PQC-capable load balancer or proxy now. Do not wait for a Ping-supported JDK 27.
+- Always use signing-certificate rollover (active/secondary) and metadata/JWKS with partners. Pinned partner certificates turn an algorithm change into an outage.
+- Never treat encrypted SAML assertions or the PingAccess back-end leg as quantum-safe while they use RSA key transport or classical TLS.
+- Always verify PingOne endpoints with `openssl s_client -groups X25519MLKEM768` before you report PQC status.
+
+Read `references/pqc-security.md` for the exposure inventory, JVM/proxy configuration, verification commands, and gaps.

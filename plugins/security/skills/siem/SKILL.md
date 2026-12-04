@@ -240,6 +240,15 @@ Read these sibling skills for platform-specific expertise:
 | Tines, no-code security automation | `tines` |
 | Torq, hyperautomation, SOC copilot | `torq` |
 
+## Post-Quantum Cryptography (PQC)
+
+SIEMs matter for PQC in two ways: as transport (log forwarding and APIs carry sensitive raw events, a prime harvest-now-decrypt-later target) and as the inventory engine for the whole migration.
+
+- Always build a PQC readiness inventory from TLS telemetry: negotiated group (Zeek `ssl.log` `curve`, ECS `tls.curve`, UDM `network.tls.curve`), TLS version, and certificate algorithms (Zeek `x509.log`). Anything on TLS 1.2 or a non-`MLKEM` group is quantum-exposed. Suricata EVE does not log the negotiated group by default.
+- Never alert on classical TLS as a threat; it is a posture metric. Alert on downgrade from previously observed hybrid ML-KEM.
+- Always check forwarder-to-SIEM transport: Splunk Enterprise 10.4+ supports hybrid ML-KEM on TLS 1.3; for other platforms see the platform skill (`splunk`, `sentinel`, `chronicle`, `qradar`, `logscale`, `elastic-security`, `xsiam`) and front self-hosted ingest with a PQC-capable proxy where the product has none.
+- See the `pki` and `overview` skills for standards and timelines.
+
 ## Reference Files
 
 Load these for deep foundational knowledge:

@@ -270,3 +270,14 @@ aws accessanalyzer validate-policy --policy-type IDENTITY_POLICY --policy-docume
 5. **SCPs not tested** -- Deploying untested SCPs to production OUs can break automation and services. Test in sandbox OU first.
 6. **Confused deputy** -- When allowing cross-account role assumption, always use `ExternalId` condition to prevent confused deputy attacks.
 7. **Not using IAM Identity Center** -- Managing IAM users in each account is unscalable. Use Identity Center for centralized access management.
+
+## Post-Quantum Cryptography (PQC)
+
+As of 2026-12, most of AWS IAM needs no PQC change. SigV4 request signing is HMAC-SHA256, which is symmetric. The quantum exposure is the TLS to IAM/STS endpoints and certificate-based trust. IAM Roles Anywhere accepts ML-DSA (FIPS 204) trust anchors and end-entity certificates in all Regions (2026-03-09).
+
+- Always use AWS SDK/CLI versions that offer hybrid ML-KEM TLS (minimums in the AWS SDK PQ TLS guide). STS calls return temporary credentials, which are a harvest-now-decrypt-later target.
+- Prefer an ML-DSA trust anchor (AWS Private CA or your own CA) for new Roles Anywhere deployments, and keep classical anchors only for clients that cannot yet sign with ML-DSA.
+- Always keep federation (SAML/OIDC providers, IAM Identity Center) on metadata and short sessions. Signing algorithms there are decided by the external IdP (see `okta`, `entra-id`, `ping-identity`).
+- Prefer short-lived role credentials over long-lived access keys. Shorter credential lifetimes mean captured credentials expire before they can be decrypted.
+
+Sources: https://aws.amazon.com/about-aws/whats-new/2026/03/iam-roles-anywhere-post-quantum-digital-certificates (fetched 2026-12-04); https://docs.aws.amazon.com/sdkref/latest/guide/pqtls-details.html (fetched 2026-12-04). See the `pki` skill for ML-DSA CA design.

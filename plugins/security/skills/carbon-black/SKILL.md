@@ -370,3 +370,12 @@ Broadcom acquired VMware (and Carbon Black) in November 2023. Key considerations
 - **Support**: Support is now through Broadcom support channels
 
 For new EDR deployments, compare CB against CrowdStrike Falcon, SentinelOne, or Microsoft Defender for Endpoint with explicit attention to vendor stability and roadmap.
+
+## Post-Quantum Cryptography (PQC)
+
+As of 2026-12, No PQC support or roadmap was found in vendor documentation as of 2026-12-04 [UNVERIFIED: Broadcom docs were not checked because the search budget ran out]. Sensor-to-cloud TLS (Carbon Black Cloud) and sensor signing are Broadcom-controlled and should be assumed classical. On-prem EDR servers terminate TLS on infrastructure you run.
+
+- Always confirm the sensor-backend TLS groups and code-signing algorithm with Broadcom support. Treat this as part of the roadmap-uncertainty review below.
+- For self-hosted Carbon Black EDR servers, always enforce TLS 1.3 and put a PQC-capable reverse proxy or OS crypto policy in front of the console where supported. The server's bundled TLS stack decides whether ML-KEM is possible [UNVERIFIED].
+- Use Live Query (osquery) to inventory OpenSSL and OpenSSH package versions on endpoints that cannot negotiate ML-KEM. Carbon Black has no native crypto/CBOM inventory [UNVERIFIED].
+- See the `pki` skill for certificate migration.

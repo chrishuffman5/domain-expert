@@ -368,3 +368,11 @@ Following the 2024 acquisition, Dataminr's real-time event intelligence suppleme
 - Dataminr alerts that are cyber-relevant (data breach news, vulnerability disclosure, infrastructure attacks) can flow into ThreatConnect
 - Creates a source feed in TC for Dataminr alerts
 - Playbooks can trigger on Dataminr alerts (e.g., "Critical vulnerability disclosed for technology in our stack → create TC task for patch assessment")
+
+## Post-Quantum Cryptography (PQC)
+
+As of 2026-12-04, no ThreatConnect PQC statement was found [UNVERIFIED]. SaaS tenants inherit TLS key exchange from ThreatConnect's endpoints. On-premises or dedicated deployments inherit it from the fronting web server or load balancer and its TLS library.
+
+- Always terminate on-prem ThreatConnect behind a proxy or load balancer that offers hybrid X25519MLKEM768 (OpenSSL 3.5+, or a cloud LB PQ policy), with TLS 1.3 only.
+- Always run Playbook apps and API clients on runtimes that offer hybrid ML-KEM, so that outbound integrations to feeds and SIEMs benefit where the peer supports it.
+- Verify with `openssl s_client -connect <host>:443 -groups X25519MLKEM768`. See the `threat-intel` and `pki` skills.

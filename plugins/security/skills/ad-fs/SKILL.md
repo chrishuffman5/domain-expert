@@ -246,3 +246,14 @@ Common AD FS claims rules and their Entra ID equivalents:
 3. **WAP is not a WAF** -- WAP provides pre-authentication and HTTPS reverse proxy but not application-layer security (no XSS/SQLi protection).
 4. **Delaying migration to Entra ID** -- AD FS is in maintenance mode. Every day on AD FS is technical debt. Plan migration proactively.
 5. **Claims rule complexity** -- Complex claims rules are hard to debug. Use the claims rule debugger and test with `Set-AdfsRelyingPartyTrust -IssuanceTransformRulesFile`.
+
+## Post-Quantum Cryptography (PQC)
+
+As of 2026-12, AD FS signs SAML assertions and JWTs with RSA token-signing certificates; Microsoft documents no ML-DSA token signing for AD FS. TLS is inherited from SChannel: Windows Server 2025 (July 2026 update, KB5099536) supports hybrid `x25519_mlkem768` in TLS 1.3, **off by default**.
+
+- Always enable hybrid groups on every AD FS and WAP server, or on the load balancer that terminates TLS. Sign-in traffic carries credentials, and harvest-now-decrypt-later targets the handshake.
+- Always keep relying parties on metadata-based trust with auto-rollover. A future algorithm change will be a certificate rollover, and pinned thumbprints will break.
+- Never treat encrypted SAML assertions as quantum-safe: RSA key transport is exposed to harvest-now-decrypt-later.
+- Prefer migrating apps to Entra ID (see the `entra-id` skill): the cloud IdP's PQC lands without a farm upgrade.
+
+Read `references/pqc-security.md` for the exposure inventory, SChannel and RP-trust configuration, verification commands, and gaps.

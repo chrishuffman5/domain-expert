@@ -286,3 +286,13 @@ AI-powered features in Checkmarx One (2025+):
 - Verify package manager files are present (pom.xml, package.json, go.mod, etc.)
 - For lockfiles: ensure package-lock.json / yarn.lock / go.sum are committed
 - Enable recursive scanning for monorepos with multiple package manifests
+
+---
+
+## Post-Quantum Cryptography (PQC)
+
+As of 2026-12, Checkmarx publishes PQC guidance on its Zero blog ("Preparing for the post-quantum cryptography era", located via search 2026-12-04, not fetched) but no Checkmarx One product documentation for a quantum-vulnerable query pack or CBOM export was found [UNVERIFIED].
+
+- Always add custom CxQL queries (or extend the stock "Use of a Broken or Risky Cryptographic Algorithm" / inadequate key size queries) to inventory RSA/ECDSA/DH key generation and signing calls; stock queries do not flag RSA-2048 or P-256.
+- Always use Checkmarx SCA to track crypto-library versions (OpenSSL < 3.5, BouncyCastle, JDK) as the PQC upgrade path.
+- Never rely on a passing Checkmarx policy as PQC evidence; see the `appsec` skill for the inventory workflow.

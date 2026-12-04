@@ -476,6 +476,14 @@ kubectl get pods -n falco
 kubectl logs -n falco ds/falco | grep "Falco initialized"
 ```
 
+## Post-Quantum Cryptography (PQC)
+
+As of 2026-12, Falco has no documented PQC configuration. Its TLS surfaces are the embedded webserver (`webserver.ssl_enabled`), `http_output` (with optional mutual TLS) and the gRPC output, which was deprecated in 0.43 (https://falco.org/blog/falco-0-43-0/, located via search 2026-12-04, not fetched). All of them inherit Falco's bundled OpenSSL, so hybrid ML-KEM is possible only if that build is OpenSSL 3.5+ [UNVERIFIED for current release artifacts].
+
+- Always send alerts over `http_output` with mutual TLS to a local Falcosidekick or collector rather than across networks. Falcosidekick is Go, so build it with Go 1.24+ and a go.mod `go` line of 1.24 or higher to get X25519MLKEM768 by default.
+- Never expose the webserver or the deprecated gRPC endpoint beyond the node or pod network. Migrate gRPC consumers to `http_output` or Falcosidekick.
+- Release artifacts and rules are signed with Cosign/Sigstore (ECDSA, classical). Verify the signatures anyway, and treat rule distribution as a classical-trust channel. See the `pki` skill for signature migration.
+
 ## Reference Files
 
 Load these when you need deep architectural knowledge:

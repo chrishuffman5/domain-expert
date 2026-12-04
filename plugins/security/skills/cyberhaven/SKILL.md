@@ -386,3 +386,12 @@ Performance:
 - Verify service principal permissions: User.Read.All in Microsoft Graph
 - Check sync frequency — attributes refresh every 4-24 hours
 - Verify user UPN in Cyberhaven matches Entra UPN exactly
+
+## Post-Quantum Cryptography (PQC)
+
+As of 2026-12-04: No vendor PQC documentation was located in a limited search on 2026-12-04 [UNVERIFIED]. Cyberhaven is SaaS plus an endpoint sensor, so PQC is decided by the sensor's TLS stack and the vendor's cloud endpoints.
+
+- Always ask the vendor which key-exchange groups the sensor-to-cloud and browser-extension channels negotiate and whether hybrid ML-KEM (X25519MLKEM768) is on their roadmap; record the answer in your crypto inventory.
+- Check with `openssl s_client -connect <tenant-endpoint>:443 -groups X25519MLKEM768` (OpenSSL 3.5+) whether the tenant endpoint already accepts hybrid key exchange.
+- Lineage data and screenshots stored in the tenant are sensitive long-lived data; never rely on transport alone, and confirm at-rest encryption uses AES-256.
+- See `dlp` for cross-vendor guidance and the `pki` and `overview` skills for PQC standards.

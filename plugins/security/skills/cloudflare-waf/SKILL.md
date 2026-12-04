@@ -462,3 +462,12 @@ SSL/TLS → Overview:
 - If origin servers are behind load balancer, source IPs may be load balancer IPs
 - Use `cf-connecting-ip` header characteristic instead of `IP`
 - Or use customer-facing IP from X-Forwarded-For header
+
+## Post-Quantum Cryptography (PQC)
+
+As of 2026-12, the WAF inherits Cloudflare's edge TLS: every proxied hostname offers hybrid `X25519MLKEM768` on TLS 1.3 to clients that support it, and Cloudflare prefers PQ key agreement to origins that support it, automatically ([Cloudflare PQC docs](https://developers.cloudflare.com/ssl/post-quantum-cryptography/), [PQC to origin](https://developers.cloudflare.com/ssl/post-quantum-cryptography/pqc-to-origin/), fetched 2026-12-04). WAF rules, rate limiting and Bot Management do not change the key exchange.
+
+- Always enable TLS 1.3 on the zone (SSL/TLS > Edge Certificates); hybrid ML-KEM exists only in TLS 1.3.
+- Always use Full (strict) and upgrade the origin to a PQ-capable stack (OpenSSL 3.5+, Go 1.24+, rustls). The origin leg is classical until the origin offers ML-KEM.
+- Never treat the edge certificate as PQ: public TLS certificates remain RSA/ECDSA (see the `pki` skill).
+- Verify with `openssl s_client -connect host:443 -tls1_3 -groups X25519MLKEM768` (expect `Negotiated TLS1.3 group: X25519MLKEM768`). For Zero Trust paths (WARP, Gateway, Tunnel) see the `cloudflare-zt` skill.

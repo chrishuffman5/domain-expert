@@ -417,3 +417,26 @@ semgrep ci      # Sends results to Cloud Platform (requires SEMGREP_APP_TOKEN)
 **SARIF upload not showing in GitHub Security tab:**
 - Ensure `github/codeql-action/upload-sarif` step runs even on failure: `if: always()`
 - Check SARIF output is valid (use `semgrep --sarif > out.sarif` and validate schema)
+
+---
+
+## Post-Quantum Cryptography (PQC)
+
+As of 2026-12, no Semgrep-published PQC or quantum-vulnerable ruleset was found; registry crypto rules target weak crypto (MD5, SHA-1, DES, small RSA keys), not RSA-2048/P-256. Custom rules are Semgrep's strength here.
+
+- Always write an inventory ruleset that matches quantum-vulnerable call sites per language, for example:
+  ```yaml
+  rules:
+    - id: pqc-inventory-python-asymmetric
+      languages: [python]
+      severity: INFO
+      message: Quantum-vulnerable public-key crypto ($FN); record in CBOM
+      metadata: {category: pqc-inventory}
+      pattern-either:
+        - pattern: cryptography.hazmat.primitives.asymmetric.rsa.generate_private_key(...)
+        - pattern: cryptography.hazmat.primitives.asymmetric.ec.generate_private_key(...)
+        - pattern: cryptography.hazmat.primitives.asymmetric.dh.generate_parameters(...)
+  ```
+  Equivalent targets: Java `KeyPairGenerator.getInstance("RSA"|"EC"|"DH")`, `Signature.getInstance("SHA256withRSA"|"SHA256withECDSA")`, Go `rsa.GenerateKey`, `ecdsa.GenerateKey`, `elliptic.P256()`, Node `crypto.generateKeyPairSync('rsa'|'ec')`.
+- Always run inventory rules with `severity: INFO` in a separate config and `--json`/`--sarif` output so they build an inventory instead of failing builds.
+- Never use the inventory rules as a blocking gate until PQC replacements exist in your runtime. See the `appsec` skill for turning results into a CycloneDX 1.6 CBOM.

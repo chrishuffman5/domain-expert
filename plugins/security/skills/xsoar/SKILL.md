@@ -275,3 +275,12 @@ Pre-built automation packages from the marketplace:
 4. **Error handling gaps** -- Playbooks without error handling fail silently. Always add on-error branches for critical tasks.
 5. **Hardcoded values** -- Use XSOAR lists and integration instances instead of hardcoded IPs, URLs, or credentials.
 6. **Testing in production** -- Always test playbooks with test incidents before enabling for production alerts.
+
+## Post-Quantum Cryptography (PQC)
+
+As of 2026-12, no PQC support or roadmap was found in Cortex XSOAR documentation. PQC for XSOAR traffic is decided by the server/engine runtime (Python integrations and Docker images' OpenSSL; Go-based components' `crypto/tls`) and by each target API's endpoint, not by playbook settings.
+
+- Always store integration secrets as credentials objects and integration-instance parameters, never in playbook inputs, lists or context, where they persist and replicate.
+- Always keep engines and integration Docker images current: an old image's OpenSSL negotiates classical TLS even against endpoints that offer hybrid ML-KEM.
+- Never set `insecure: true` / disable certificate validation on integration instances outside a lab.
+- Always rotate API keys on a schedule and prefer short-lived OAuth tokens so harvested traffic yields expired secrets.

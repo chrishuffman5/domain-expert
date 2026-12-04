@@ -304,3 +304,14 @@ gcloud access-context-manager levels create corporate-device \
 5. **Ignoring IAM Recommender** -- Recommender identifies over-provisioned access. Review recommendations regularly.
 6. **No organization policies** -- Without org policies, any project can create public resources, export keys, or deploy in any region.
 7. **VPC Service Controls without dry run** -- Deploying service perimeters without dry run mode can break legitimate access patterns. Always test first.
+
+## Post-Quantum Cryptography (PQC)
+
+As of 2026-12, PQC for Google Cloud IAM is decided by Google's API front ends. Google states that googleapis.com endpoints negotiate hybrid ML-KEM, and these include `iam`, `sts`, and `iamcredentials.googleapis.com`. Google has announced no ML-DSA signing for service-account keys or Google-issued OIDC/ID tokens [UNVERIFIED: absence only].
+
+- Always use client libraries and gcloud on a PQ-capable TLS runtime (Go 1.24+ with go.mod `go` >= 1.24, OpenSSL 3.5+, JDK 27+), or the hybrid offer falls back to classical.
+- Prefer Workload Identity Federation and attached service accounts over exported service-account keys. Exported RSA keys are long-lived, while federated tokens are short-lived.
+- Always validate Google-issued tokens against the published JWKS by `kid`, so a future signing-algorithm change does not break workloads.
+- Treat external OIDC/SAML providers in workload and workforce pools as part of your quantum exposure. Their signing keys are your trust root.
+
+Source: https://cloud.google.com/blog/products/identity-security/pqc-in-plaintext-google-clouds-post-quantum-cryptography-roadmap (fetched 2026-12-04, wave-1 research). See the `pki` skill for standards.

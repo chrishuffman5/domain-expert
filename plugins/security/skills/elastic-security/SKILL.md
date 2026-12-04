@@ -261,6 +261,20 @@ Response actions enable direct containment from Elastic Security:
 5. **Detection rule conflicts** -- Enabling all 1,300+ prebuilt rules without tuning creates massive alert volume. Enable in phases, starting with high-confidence rules.
 6. **Index lifecycle management (ILM)** -- Forgetting to configure ILM leads to unbounded index growth. Set hot/warm/cold/frozen/delete phases.
 
+## Post-Quantum Cryptography (PQC)
+
+As of 2026-12, Elastic publishes no PQC statement for Elastic Security. Stack transport PQC is inherited: Elasticsearch/Logstash TLS comes from the bundled JDK (hybrid ML-KEM TLS needs JDK 27 JEP 527), Kibana from Node.js (Node 22.20+/24.9+ bundles OpenSSL 3.5), Elastic Agent/Beats from Go `crypto/tls` (Go 1.24+ prefers `X25519MLKEM768`). Elastic Cloud endpoints are Elastic-operated.
+
+- Always inventory PQC adoption with ECS TLS fields (`tls.version`, `tls.cipher`, `tls.curve`, `tls.established`, `tls.server.x509.public_key_algorithm`, `tls.server.x509.signature_algorithm`); `tls.curve` is populated by the Zeek integration, not by most firewall integrations. ES|QL:
+  ```
+  FROM logs-zeek.ssl-*
+  | WHERE tls.established == true
+  | EVAL pq_kex = CASE(TO_LOWER(tls.curve) RLIKE ".*(mlkem|kyber).*", "pq-hybrid", "classical")
+  | STATS sessions = COUNT(*) BY tls.version, pq_kex, tls.curve
+  ```
+- Never write detection rules that alert on classical TLS; use a new-terms or threshold rule for downgrade (a `destination.ip` that negotiated hybrid ML-KEM now negotiating classical).
+- Always check the bundled JDK version before assuming self-managed cluster TLS can negotiate ML-KEM; front Kibana and Fleet Server with a PQC-capable proxy in the meantime.
+
 ## Version-Specific Guidance
 
 | Version | Reference | What's version-specific |

@@ -480,6 +480,15 @@ For CASB control of apps without requiring the Netskope Client:
 
 **Use case:** Contractors and BYOD who cannot install the Netskope Client but need controlled access to specific SaaS apps.
 
+## Post-Quantum Cryptography (PQC)
+
+As of 2026-12, Netskope documents "Post-Quantum Cryptography Support" and announced PQC key exchange for the Next Gen SWG; exact groups, legs and defaults were not confirmed in vendor text [UNVERIFIED].
+
+- Always verify both SWG legs (client-to-NewEdge and NewEdge-to-origin); a classical leg silently drops the browser's hybrid ML-KEM. Bypass the most sensitive categories until both are confirmed.
+- Never steer over GRE across untrusted networks, and keep NPA private apps on their own TLS 1.3.
+
+Read `references/pqc-security.md` for the exposure inventory, verification commands and interim hardening.
+
 ## Reference Files
 
 Load for infrastructure and architecture details:

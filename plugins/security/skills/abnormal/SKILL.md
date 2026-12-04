@@ -308,3 +308,11 @@ Board-ready metrics:
 | On-prem Exchange support | Yes | No (requires M365 or Google Workspace API) |
 
 **Best practice:** Deploy Abnormal alongside EOP/Defender for O365 (or alongside a SEG). The layers complement each other — SEG handles bulk spam, malware, and signature-based phishing; Abnormal handles behavioral BEC, VEC, and ATO that evades signature-based tools.
+
+## Post-Quantum Cryptography (PQC)
+
+As of 2026-12-04: No vendor PQC documentation was located in a limited search on 2026-12-04 [UNVERIFIED]. Abnormal is API-based and carries no SMTP traffic, so PQC is decided by the Microsoft Graph / Gmail API endpoints and Abnormal's own cloud, not by Abnormal policy.
+
+- Mail-flow PQC belongs to the mail platform (`defender-o365`) or SEG (`proofpoint`, `mimecast`); Abnormal cannot add or remove it.
+- The OAuth grant and tokens Abnormal holds have read/write mailbox scope; protect them with conditional access and review consent regularly. Token signing is classical everywhere today; forgery is a later, not HNDL, risk.
+- Ask the vendor which key-exchange groups its API connectors and console negotiate (hybrid ML-KEM X25519MLKEM768 or classical) and record it in your crypto inventory.

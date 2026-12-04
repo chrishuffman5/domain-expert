@@ -354,3 +354,11 @@ Property Manager Rule
 - Identify bot category in Security Center events
 - For known legitimate bots (monitoring, internal automation): add to allowed list by user agent or IP
 - For API clients: configure specific user-agent pattern to bypass bot challenge
+
+## Post-Quantum Cryptography (PQC)
+
+As of 2026-12, the WAF (App & API Protector, Kona Site Defender) does not decide key exchange: Akamai's edge TLS (Property Manager, certificates via CPS) does, on two legs, client-to-edge and edge-to-origin. Akamai's PQ rollout status for both legs could not be confirmed in vendor documentation during this pass [UNVERIFIED]; check Akamai TechDocs and release notes for your delivery product before quoting it.
+
+- Always test the client leg yourself: `openssl s_client -connect www.example.com:443 -tls1_3 -groups X25519MLKEM768` must print `Negotiated TLS1.3 group: X25519MLKEM768`.
+- Always enable TLS 1.3 in the property/CPS enrollment and run origins on a PQ-capable stack (OpenSSL 3.5+, Go 1.24+, rustls); the origin leg cannot be PQ until the origin offers ML-KEM.
+- Never assume an Akamai-fronted site is PQ end to end; record the origin leg separately in your crypto inventory. Standards detail lives in the `pki` and `overview` skills.

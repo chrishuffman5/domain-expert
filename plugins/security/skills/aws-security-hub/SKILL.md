@@ -461,8 +461,19 @@ aws securityhub create-automation-rule \
 - Security Hub is best used as the consolidation layer alongside a full CNAPP platform
 - A CNAPP (Wiz, Prisma Cloud, Orca) provides deeper analysis; Security Hub provides the AWS-native aggregation layer
 
+## Post-Quantum Cryptography (PQC)
+
+As of 2026-12, Security Hub has no PQC-specific control or standard. ELB.17 lists the `ELBSecurityPolicy-TLS13-*-PQ-2025-09` policies among its allowed values but also passes classical TLS 1.3 policies, so a passing ELB.17 does not mean hybrid ML-KEM. ELB.8 (Classic LB) pins a TLS 1.2 policy with no PQ option.
+
+- Always build PQC posture as AWS Config custom rules or scripts that import ASFF findings via BatchImportFindings: ALB/NLB listeners not on a `-PQ-` policy, Classic LBs (migrate; no PQ policy), RSA/ECC KMS keys, ACM certificates by key algorithm.
+- Always use Amazon Inspector SBOM export to find workloads with OpenSSL below 3.5, which cannot negotiate ML-KEM.
+- Never prioritize signature findings (KMS/ACM RSA/ECC) over key-exchange findings on internet-facing listeners; public certificates cannot be PQC yet anyway.
+
+Read `references/pqc-security.md` for CLI posture checks, an ASFF finding template, and verification.
+
 ## Reference Files
 
 Load this when you need deep architectural knowledge:
 
 - `references/vulnerability-management.md` -- Vulnerability-management-specific angle: CLI quick reference and a vuln-prioritization framing of findings management. Read when the user's intent is vuln scanning/prioritization rather than CSPM posture.
+- `references/pqc-security.md` -- PQC posture: ELB.17/ELB.8 limits, CLI checks for ELB/KMS/ACM/CloudFront/OpenSSL, ASFF custom findings, verification.

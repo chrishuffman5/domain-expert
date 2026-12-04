@@ -406,3 +406,13 @@ Snyk integrates with:
 - **IDEs:** VS Code, JetBrains (IntelliJ, PyCharm, WebStorm, etc.), Eclipse, Visual Studio
 - **SIEM:** Splunk, Datadog (via webhooks)
 - **SOAR:** Jira, ServiceNow (via Snyk API)
+
+---
+
+## Post-Quantum Cryptography (PQC)
+
+As of 2026-12, no Snyk documentation for a quantum-vulnerable finding type, PQC policy, or CBOM was found (vendor search 2026-12-04). Snyk Code flags broken/weak crypto (CWE-327/326), not RSA-2048 or P-256.
+
+- Always use Snyk Open Source / `snyk sbom` to track crypto-library versions (OpenSSL < 3.5, BouncyCastle, pyca/cryptography, Go < 1.24, JDK < 24) as the PQC upgrade path; see `snyk-oss`.
+- Always add a custom-rule SAST pass (Snyk Code custom rules where licensed, or Semgrep) for RSA/ECDSA/DH call-site inventory; see `snyk-code`.
+- Never read "no cryptographic issues" as PQC readiness; see the `appsec` skill for the inventory workflow.

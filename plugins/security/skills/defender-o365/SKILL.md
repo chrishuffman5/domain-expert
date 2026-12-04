@@ -324,6 +324,16 @@ Get-MessageTraceDetail -MessageTraceId <id> -RecipientAddress recipient@example.
 
 **Outbound spam:** Configure outbound spam policy with notification to admin when users are blocked for sending spam (indicator of account compromise).
 
+## Post-Quantum Cryptography (PQC)
+
+As of 2026-12-04, Microsoft's Exchange Online TLS documentation describes opportunistic TLS (TLS 1.2 between Microsoft datacenters, forward secrecy between customers) and does not mention PQC or ML-KEM; Microsoft's company-wide goal for PQC across its products and services is 2029.
+
+- PQC for mail flow is decided by Exchange Online's SMTP TLS stack, not by Defender policy; you cannot configure key-exchange groups for EXO. Always test what your inbound MX actually negotiates (e.g. `openssl s_client -starttls smtp -connect <tenant>.mail.protection.outlook.com:25 -groups X25519MLKEM768`) rather than assuming.
+- Always enforce TLS on partner connectors and publish MTA-STS/DANE so TLS cannot be stripped; Message Encryption (OME/Purview) inherits RSA-based RMS key wrapping, so it is HNDL-exposed (see `purview-dlp`).
+- Never treat DKIM signing in EXO as quantum-safe; keep 2048-bit keys and rotate selectors. No PQ DKIM standard exists.
+
+Sources: https://learn.microsoft.com/en-us/purview/exchange-online-uses-tls-to-secure-email-connections (fetched 2026-12-04); https://microsoft.com/en-us/security/blog/2026/06/30/microsoft-advances-quantum-safe-security-as-the-risk-timeline-shifts (fetched 2026-12-04). Standards in `email-security`, `pki`, `overview`.
+
 ## Reference Files
 
 Load when you need deep architectural knowledge:

@@ -129,3 +129,13 @@ Check specific tool for language support before deployment — depth varies sign
 - SAST + SCA: SAST finds code vulnerabilities, SCA finds library vulnerabilities. Both needed.
 - SAST + DAST: SAST finds code paths, DAST validates runtime exploitability. Combine to reduce false positives.
 - SAST + WAF: SAST finds XSS in code, WAF blocks XSS payloads at runtime. Not redundant — defense in depth.
+
+---
+
+## Post-Quantum Cryptography (PQC)
+
+As of 2026-12, SAST engines detect "weak" crypto (MD5, SHA-1, DES, RSA < 2048, CWE-326/327), not quantum vulnerability: RSA-2048 and P-256 pass default rules.
+
+- Always add custom rules (Semgrep, Checkmarx CxQL, CodeQL) that inventory every RSA/ECDSA/ECDH/DH/DSA key-generation, sign and key-agreement call, plus hardcoded curve names and key sizes; report them as informational inventory, not vulnerabilities.
+- Always map findings to CycloneDX 1.6 `cryptographic-asset` entries so the inventory feeds a CBOM; see the `appsec` skill for the workflow and the `sonarqube` skill for the OSS sonar-cryptography/CBOMkit plugin.
+- Never treat a clean SAST crypto scan as PQC readiness; crypto negotiated inside TLS libraries and runtimes is invisible to source analysis.

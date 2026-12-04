@@ -430,6 +430,14 @@ override_action { none {} }  # Use rule group's default actions (block)
 - `GenericRFI_QueryStringArguments` can trigger on legitimate deep links — tune or exclude
 - `CrossSiteScripting_BODY` can trigger on rich text content — exclude specific paths
 
+## Post-Quantum Cryptography (PQC)
+
+As of 2026-12, AWS WAF never terminates TLS; PQC is decided by the resource it is attached to. ALB supports hybrid ML-KEM in TLS 1.3 through the `ELBSecurityPolicy-TLS13-*-PQ-2025-09` policies (console default; CLI/CloudFormation/CDK/Terraform default to classical `ELBSecurityPolicy-2016-08`), and CloudFront viewer connections support `X25519MLKEM768`; CloudFront-to-origin PQ is not documented ([ELB security policies](https://docs.aws.amazon.com/elasticloadbalancing/latest/application/describe-ssl-policies.html), [CloudFront ciphers](https://docs.aws.amazon.com/AmazonCloudFront/latest/DeveloperGuide/secure-connections-supported-viewer-protocols-ciphers.html), fetched 2026-12-04). API Gateway, AppSync, Cognito, App Runner and Verified Access PQ status was not checked [UNVERIFIED].
+
+- Always set the ALB `ssl_policy` explicitly to a `-PQ-2025-09` (or `-FIPS-PQ-2025-09`) policy in IaC; adding a WebACL changes nothing about the handshake.
+- Always check the origin/target leg separately; it is classical unless the target also offers ML-KEM.
+- Verify with `openssl s_client -connect host:443 -tls1_3 -groups X25519MLKEM768` and ALB connection logs (`tls_keyexchange`). See the `aws-lb` skill in the networking plugin for the full policy list.
+
 ## Reference Files
 
 Load these for deep knowledge on specific topics:

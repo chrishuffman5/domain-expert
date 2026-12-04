@@ -348,8 +348,20 @@ POST /api/2.0/fo/asset/host/vm/detection/?action=list  # Detections per host
 - Auto-create ServiceNow tickets for new critical findings
 - CI/CD scanning: trigger WAS scan on new app deployment
 
+## Post-Quantum Cryptography (PQC)
+
+As of 2026-12, Qualys Certificate View (CertView) shows a **PQC Support** status (Supported / Not Supported / Partial Support / Not Applicable) per certificate, asset and host instance, a KEM column listing detected key-exchange algorithms, and a "Post-Quantum Cryptography (PQC) Asset Readiness" dashboard widget. Status comes from QID 38994 in VM, CertView, WAS, EASM and VM_AUTH scans; agent-only and imported certificates show Not Applicable.
+
+- Always add QID 38994 to the option profile used for certificate/TLS scans; without it, the PQC Support column stays empty.
+- Always run network (scanner or EASM) scans for PQC status; Cloud Agent data alone yields Not Applicable.
+- Treat "Partial Support" as a load-balancer or pool inconsistency: some instances behind the same certificate still negotiate classical-only key exchange.
+- Never read "Quantum-Safe Ready" as "certificates are quantum-safe"; the check covers key exchange only, and public TLS certificates remain RSA/ECDSA (see the `pki` skill).
+
+Read `references/pqc-security.md` for the UI paths, widget states, and a PQC inventory workflow.
+
 ## Reference Files
 
 Load these when you need deep knowledge for a specific area:
 
 - `references/architecture.md` -- Cloud Agent internals, scanner appliance deployment, QQL reference, asset groups, TotalCloud CNAPP architecture.
+- `references/pqc-security.md` -- CertView PQC Support status (QID 38994), PQC Asset Readiness widget, UI paths, PQC inventory workflow and verification.

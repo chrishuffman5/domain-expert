@@ -226,6 +226,18 @@ SmartFiles turns Cohesity backup storage into a file services platform (NAS on t
 - DataLock available for SmartFiles shares (WORM file services)
 - Classification scans can run against SmartFiles data (not just backups)
 
+## Post-Quantum Cryptography (PQC)
+
+As of 2026-12, Cohesity has a published PQC strategy and NetBackup 11.0+ ships "quantum-proof" encryption with a PQC mode for MSDP deduplication pools; no PQC feature was confirmed for DataProtect (SpanFS), FortKnox or Helios [UNVERIFIED].
+
+- Never assume NetBackup PQC features apply to DataProtect clusters; they are separate products.
+- Always treat replication, FortKnox and CloudArchive legs as the first harvest-now-decrypt-later targets; they carry full data sets with multi-year retention.
+- Always keep AES-256 at rest with customer-managed keys in an external KMS; protect the KMS channel, since it is the quantum-exposed part.
+- Always prove what the source cluster offers with a packet capture; a server-side `openssl s_client` test only shows what the far end accepts.
+
+Read `references/pqc-security.md` for the exposure inventory, NetBackup PQC pointers, verification and interim hardening.
+
 ## Reference Files
 
+- `references/pqc-security.md` -- Cohesity PQC: exposure inventory (replication, FortKnox, CloudArchive, KMS), NetBackup 11 PQC mode pointers, DataProtect status, verification, interim hardening.
 - `references/architecture.md` -- Cohesity cluster hardware and software architecture, SpanFS internals, DataLock mechanics, FortKnox technical architecture, DataHawk components, Helios management plane, instant mass restore mechanics, and cloud integration.

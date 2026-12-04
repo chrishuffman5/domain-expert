@@ -374,3 +374,12 @@ Security Manager → Settings → Alerts → Syslog
 2. Verify credentials have read access to all scan targets
 3. Check network connectivity from FSM/discovery agent to file server
 4. Review scan log for access denied errors or timeout events
+
+## Post-Quantum Cryptography (PQC)
+
+As of 2026-12-04: No vendor PQC documentation was located in a limited search on 2026-12-04 [UNVERIFIED]. Forcepoint DLP inherits PQC from the TLS-inspecting proxy, the email encryption partner, and the agent/FSM channels.
+
+- The Encrypt action relies on Forcepoint Email Security encryption or partners (ZixGateway, Proofpoint Encryption); quantum resistance is decided there, and current S/MIME/portal encryption is RSA/ECC based. Never present it as long-term confidentiality.
+- HTTPS break-and-inspect (Forcepoint ONE/Web Security) must parse hybrid ML-KEM ClientHellos (X25519MLKEM768) that browsers send by default; always test before rollout so inspection neither fails open nor forces classical downgrade.
+- Always keep FSM, protector and endpoint channels on TLS 1.2+ with internally issued, short-lived certificates so a later algorithm change is a re-issue.
+- See `dlp` for cross-vendor guidance and the `pki` and `overview` skills for PQC standards.

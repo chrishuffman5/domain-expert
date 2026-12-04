@@ -482,3 +482,12 @@ Performance Analytics (add-on):
 2. Trigger recalculation: Risk → [risk record] → recalculate score
 3. Clear cache if display issue: sys_cache.do in browser
 4. Check if likelihood/impact fields are populated on all risk records
+
+## Post-Quantum Cryptography (PQC)
+
+As of 2026-12, no PQC-specific ServiceNow GRC feature was found in vendor documentation (research budget limited; re-check). PQC for the instance itself is decided by ServiceNow's hosted TLS edge; for MID Server it is decided by the bundled Java runtime (hybrid TLS needs JDK 27+, JEP 527), and for on-prem targets by their own TLS stacks.
+
+- Always load NIST IR 8547, CNSA 2.0, OMB M-23-02 and PCI DSS 4.0 req. 12.3.3 as authority documents with citations, then link one "cryptographic inventory" control objective and one "PQC migration" policy statement to all of them.
+- Always hold the crypto inventory in the CMDB (custom CI attributes or a related table: algorithm, key size, protocol, owning service, data retention), populated by Discovery or a scanner import, so control scope and indicators derive from it.
+- Always create a risk statement for harvest-now-decrypt-later exposure and drive remediation through tasks against CIs, ordered by data retention.
+- Always ask ServiceNow (via your account team or its trust portal) for its PQC roadmap for instance endpoints and record it as vendor-risk evidence; never assume it.

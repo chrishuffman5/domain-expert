@@ -280,3 +280,14 @@ resource "auth0_client" "my_app" {
 5. **Token storage in localStorage** -- Access tokens in localStorage are vulnerable to XSS. Use in-memory storage or secure cookies.
 6. **Ignoring rate limits** -- Management API rate limit: 50 requests/second. Plan for bulk operations accordingly.
 7. **Single tenant for all environments** -- Use separate tenants for dev/staging/production. Avoid testing in production.
+
+## Post-Quantum Cryptography (PQC)
+
+As of 2026-12, Auth0 documents no PQC support. Tokens are RS256 or HS256, with no ML-DSA signing. Okta's two-phase PQC roadmap (2026-08-06; hybrid key exchange first, no dates) does not say whether it covers the Auth0 platform.
+
+- Always verify tenant endpoint key exchange with `openssl s_client -groups X25519MLKEM768`. Never assume PQC from the parent company's roadmap.
+- Prefer a self-managed custom domain behind a PQC-capable CDN or proxy (CloudFront, Azure Front Door, Cloudflare). It is the only way to give end users hybrid ML-KEM today.
+- Prefer RS256 with JWKS `kid` selection over HS256 for multi-validator APIs. A future algorithm change then happens only at Auth0.
+- Always keep token lifetimes short and use refresh-token rotation, because harvest-now-decrypt-later targets captured sign-in traffic.
+
+Read `references/pqc-security.md` for the exposure inventory, custom-domain approach, verification commands, and gaps.

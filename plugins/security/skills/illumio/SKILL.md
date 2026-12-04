@@ -306,8 +306,19 @@ Get-EventLog -LogName Application -Source "Illumio*" -Newest 50
 
 5. **Applying Illumio to legacy systems without testing** -- Legacy Windows or old Linux kernels may have issues with Illumio managing their native firewalls. Test on non-production first.
 
+## Post-Quantum Cryptography (PQC)
+
+As of 2026-12, no Illumio documentation confirming hybrid ML-KEM on VEN-to-PCE/PCE UI TLS, ML-DSA PCE certificates, or a PQ key exchange option for SecureConnect IPsec was found.
+
+- Always treat VEN-to-PCE traffic (8443/8444) as a harvest-now-decrypt-later target, because it carries the full flow map and policy. Keep the PCE on a management network or behind a PQ-capable load balancer for remote VENs.
+- Never rely on SecureConnect for long-term confidentiality until Illumio documents an ML-KEM IKE option. Use certificate-based IKE with AES-256-GCM now, and get PQ protection from TLS 1.3 hybrid or PQ IPsec gateways.
+- Always shorten the PCE certificate lifetime and automate renewal so a future ML-DSA swap is routine.
+
+Read `references/pqc-security.md` for the Illumio exposure inventory, where PQC is decided, verification, and interim hardening.
+
 ## Reference Files
 
 Load these when you need deep knowledge for a specific area:
 
 - `references/architecture.md` -- PCE internals, VEN architecture, label resolution and policy computation engine, PCE HA deployment, API, Illumio Endpoint (user device segmentation). Read for architecture, PCE deployment, and advanced policy questions.
+- `references/pqc-security.md` -- Post-quantum exposure of VEN/PCE TLS, PCE cluster and SecureConnect IPsec; vendor status; verification; interim hardening. Read for quantum-readiness questions.

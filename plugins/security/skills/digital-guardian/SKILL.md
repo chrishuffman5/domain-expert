@@ -393,3 +393,12 @@ Enrichment: Pull user/device context from DG into incident
 - Verify agent service is running and cloud endpoint is reachable
 - ARC event latency: typically 5-15 minutes; up to 60 minutes under high load
 - Check ARC ingestion health dashboard for pipeline errors
+
+## Post-Quantum Cryptography (PQC)
+
+As of 2026-12-04: No vendor PQC documentation was located in a limited search on 2026-12-04 [UNVERIFIED]. PQC is decided by the agent-to-cloud TLS stack (Windows SChannel on Windows agents), the ARC cloud endpoints, and any DRM partner used by the Encrypt action.
+
+- The Encrypt action requires DRM integration; the DRM product's RSA key wrapping, not DG, determines quantum exposure of protected files. Treat exfiltrated encrypted files as harvest-now-decrypt-later targets.
+- On Windows agents, SChannel hybrid groups (X25519_MLKEM768) arrived in 2026 updates and are off by default (https://learn.microsoft.com/en-us/windows/win32/secauthn/tls-supported-groups); agent telemetry stays classical until both the OS and the DG cloud endpoint support them.
+- Always keep the corporate certificate used for console trust internally issued and short-lived, and prefer TLS 1.3 to the cloud connector.
+- Never classify certificate/key files (.pfx) as low sensitivity; leaked classical private keys are the forgery and decryption risk PQC migration addresses.

@@ -313,6 +313,15 @@ ATT&CK is the most comprehensive TTP taxonomy used in operational threat intelli
 | Hacktivism | Ideological groups | DDoS, defacement, data leaks (attention-seeking) |
 | Insider | Employee/contractor | Privilege abuse; knows environment; slow data exfiltration |
 
+## Post-Quantum Cryptography (PQC)
+
+For CTI, the quantum threat is a strategic risk, not an IOC stream: harvest-now-decrypt-later (HNDL) collection by capable state actors makes today's intercepted traffic a future exposure.
+
+- Always cover HNDL in strategic intelligence for stakeholders whose data must stay confidential beyond about 2035, and tie it to the NIST IR 8547 timeline (quantum-vulnerable algorithms deprecated 2030, disallowed 2035).
+- Never claim a "quantum breach" or a cryptographically relevant quantum computer without a primary source; mark vendor estimates as estimates.
+- Always protect the CTI stack itself: TAXII endpoints, platform-to-platform sync and API traffic should use TLS 1.3 behind a terminator that offers hybrid ML-KEM.
+- See the `misp`, `recorded-future`, `mandiant` and `threatconnect` skills for platform specifics, and the `pki` and `overview` skills for standards.
+
 ## Reference Files
 
 - `references/concepts.md` -- Deep dive on intelligence lifecycle, strategic/tactical/operational/technical levels, IOCs vs TTPs, STIX 2.1 object types and examples, TAXII 2.1 API structure, TLP 2.0 markings, kill chain, diamond model, threat actor taxonomy, and MITRE ATT&CK integration patterns.

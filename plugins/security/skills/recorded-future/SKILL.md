@@ -316,6 +316,16 @@ Workflow for RF alerts in SOC:
 4. If actionable: Create SOC ticket with RF context attached; proceed to investigation
 5. If not actionable (false positive, out of scope): Dismiss; provide feedback to RF (improves model)
 
+## Post-Quantum Cryptography (PQC)
+
+As of 2026-12-04, Recorded Future (Insikt Group) publishes strategic research on quantum risk ("Quantum Risk Explained: What, When, How?", located via search, not fetched). No PQC-specific product feature or platform PQC transport statement was found [UNVERIFIED]. API and portal traffic inherits PQC from Recorded Future's endpoints and your client's TLS library.
+
+- Always use Recorded Future's quantum-risk research for board and strategic briefings on harvest-now-decrypt-later, and cite it as vendor analysis, not as a timeline fact.
+- Always run integrations (SIEM/SOAR connectors, API scripts) on runtimes that offer hybrid ML-KEM (OpenSSL 3.5+, Go 1.24+, Python on OpenSSL 3.5) so they benefit when the endpoint does.
+- See the `threat-intel` skill for CTI framing and the `pki` skill for standards.
+
+Source: https://www.recordedfuture.com/research/quantum-risk-explained (located via search 2026-12-04, not fetched).
+
 ## Reference Files
 
 - `references/architecture.md` -- Recorded Future Intelligence Cloud architecture, data collection pipeline, AI/NLP processing, Collective Insights mechanism, Intelligence Graph entity relationships, risk scoring algorithm, and integration architecture with SIEM/SOAR platforms.

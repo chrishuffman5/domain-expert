@@ -368,6 +368,15 @@ Rules:
 # - Two-way sync: fixing in Jira updates Sysdig status
 ```
 
+## Post-Quantum Cryptography (PQC)
+
+As of 2026-12, No PQC support or roadmap was found in vendor documentation as of 2026-12-04 [UNVERIFIED: search budget was exhausted before Sysdig docs could be checked]. Agent-to-collector TLS, agent image signing and API tokens are Sysdig-controlled on SaaS and should be assumed classical. On-prem backends terminate TLS on infrastructure you run.
+
+- Always ask Sysdig for the agent-collector TLS groups and the image/package signing algorithm. Customers cannot configure them on SaaS.
+- Always use Sysdig vulnerability scanning and image inventory to find container images that ship OpenSSL earlier than 3.5, Go earlier than 1.24 (or go.mod `go` lines below 1.24) and JDKs without hybrid TLS. Those workloads cannot negotiate X25519MLKEM768. Sysdig has no native crypto/CBOM inventory [UNVERIFIED].
+- Always verify image signatures in admission control. Cosign/Sigstore signatures are ECDSA (classical), so pair them with digest pinning and short-lived registry credentials.
+- See the `falco` skill for the open-source runtime engine, and the `pki` and `overview` skills for standards.
+
 ## Reference Files
 
 Load these when you need deep architectural knowledge:

@@ -310,6 +310,14 @@ Mark issues as "Won't Fix" or "False Positive" in the SonarQube interface. These
 | High availability | No | No | No | Yes |
 | SonarCloud equivalent | Free tier | Team | Business | — |
 
+## Post-Quantum Cryptography (PQC)
+
+As of 2026-12, SonarQube's built-in rules flag weak crypto (e.g. S4426 "Cryptographic keys should be robust", S5547 "Cipher algorithms should be robust", S4423 weak SSL/TLS protocols), which do not flag RSA-2048 or P-256. Sonar publishes CBOM guidance (sonarsource.com "Why you need a CBOM", located via search 2026-12-04, not fetched), and the open-source **sonar-cryptography** plugin (originated at IBM, now maintained under the PQCA/Linux Foundation CBOMkit project at github.com/cbomkit/sonar-cryptography) adds crypto-asset detection and writes a CycloneDX CBOM. Its supported languages/libraries and SonarQube versions are [UNVERIFIED] here; check the project README before installing.
+
+- Always treat sonar-cryptography as a community plugin: it is not a SonarSource-supported product, so pin a release and test it on a non-production SonarQube first.
+- Always keep built-in weak-crypto rules enabled alongside the CBOM; they catch broken crypto today, the CBOM inventories quantum-vulnerable crypto for migration.
+- Never accept "Security Hotspot reviewed: safe" on RSA/ECDSA key generation without recording it for PQC migration; see the `appsec` skill for the workflow.
+
 ## Reference Files
 
 - `references/architecture.md` — SonarQube internals: analysis server, Compute Engine, database model, quality gate evaluation pipeline, SonarCloud architecture comparison

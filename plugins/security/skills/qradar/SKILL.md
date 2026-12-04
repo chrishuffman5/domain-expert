@@ -273,6 +273,15 @@ Given IBM's divestiture of QRadar SaaS, many organizations are evaluating migrat
 4. Migrate offense workflows to target incident/notable event model
 5. Parallel run for 30-60 days to validate detection parity
 
+## Post-Quantum Cryptography (PQC)
+
+As of 2026-12, no QRadar SIEM PQC support or roadmap was found in IBM documentation (IBM community posts discuss using QRadar to locate quantum risk, not product PQC). Console, TLS syslog (6514), WinCollect and API transport stay classical; PQC is decided by the appliance OS/Java stack IBM ships, so do not hand-edit it.
+
+- Always front internet-reachable QRadar endpoints (console, log ingestion relays) with a PQC-capable proxy offering hybrid `X25519MLKEM768`, and keep TLS syslog and WinCollect on private networks.
+- Always inventory TLS groups with AQL over Zeek or proxy events; property names are custom (DSM- or Custom Event Property-defined), e.g. `SELECT "TLS Version", "TLS Curve", COUNT(*) FROM events WHERE LOGSOURCETYPENAME(devicetype) ILIKE '%zeek%' GROUP BY "TLS Version", "TLS Curve" LAST 7 DAYS`. Anything not `*MLKEM*` or on TLS 1.2 is quantum-exposed.
+- Never treat classical TLS as an offense; build a reference set of servers that have negotiated hybrid ML-KEM and alert on downgrade.
+- See the `pki` skill for standards and the `splunk` skill's PQC reference for detection logic you can port.
+
 ## Reference Files
 
 Load these for deep knowledge:

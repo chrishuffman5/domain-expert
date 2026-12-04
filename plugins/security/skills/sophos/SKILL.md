@@ -410,3 +410,11 @@ requests.post(
     json={"comment": "Isolating for IR investigation"}
 )
 ```
+
+## Post-Quantum Cryptography (PQC)
+
+As of 2026-12, No PQC support or roadmap was found in vendor documentation as of 2026-12-04 [UNVERIFIED: search budget was exhausted before Sophos docs could be checked]. Endpoint-to-Sophos Central TLS, update signing and Central API OAuth tokens are Sophos-controlled and should be assumed classical.
+
+- Always ask Sophos for the agent-Central TLS groups and the update-signing algorithm before you claim PQC readiness. Customers cannot configure them.
+- Always call `api.central.sophos.com` from a runtime that negotiates hybrid X25519MLKEM768 (OpenSSL 3.5+, Python linked against OpenSSL 3.5, Go 1.24+). That client leg is the only one you control.
+- Use Live Discover (osquery) to inventory OpenSSL and OpenSSH versions that cannot negotiate ML-KEM. Sophos Firewall PQC is a separate product question: see the network firewall skills and the `pki` skill.

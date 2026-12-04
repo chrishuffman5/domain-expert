@@ -253,3 +253,17 @@ Free tier for individual use and small teams:
 4. **Community Edition limitations** -- 16 GB/day and 7-day retention are insufficient for production security monitoring. Plan for licensed deployment.
 5. **Parser maintenance** -- Custom parsers need updating when log source formats change. Version-control parsers and test with representative sample data.
 6. **Falcon dependency for full value** -- LogScale works standalone, but the deepest value comes with CrowdStrike Falcon integration. Without Falcon, it's primarily a log analytics platform.
+
+## Post-Quantum Cryptography (PQC)
+
+As of 2026-12, no PQC support or roadmap was found in Falcon LogScale documentation. Cloud ingestion/API TLS is CrowdStrike-operated; self-hosted LogScale's TLS is decided by its JVM (hybrid ML-KEM TLS arrives with JDK 27 JEP 527) or by the load balancer/ingress in front of it.
+
+- Always terminate self-hosted LogScale ingest and UI behind a PQC-capable proxy or ingress (hybrid `X25519MLKEM768`) rather than waiting for the JVM path.
+- Always inventory negotiated groups in CQL from Zeek-parsed events; field names follow your parser (Zeek's `version`, `curve`, `cipher`, `server_name`):
+  ```
+  #path=ssl established=true
+  | case { curve=/mlkem|kyber/i | PqKex:="pq-hybrid"; * | PqKex:="classical" }
+  | groupBy([version, PqKex, curve])
+  ```
+- Never alert on classical TLS as a threat; alert on downgrade of servers previously seen negotiating hybrid ML-KEM.
+- Always scope ingest tokens per source and rotate them; they are bearer secrets in transit.

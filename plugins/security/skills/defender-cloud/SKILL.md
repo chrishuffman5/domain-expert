@@ -395,6 +395,15 @@ When secure score is low:
 3. Within each control, use "Fix" button for Quick Fix eligible recommendations
 4. For manual remediations: assign to resource owner via "Assign owner" feature
 
+## Post-Quantum Cryptography (PQC)
+
+As of 2026-12-04, no PQC-specific recommendation, standard or cryptographic inventory in Defender for Cloud was found in Microsoft documentation. Relevant inherited facts: Windows SChannel hybrid groups (X25519_MLKEM768) arrived in 2026 updates but are off by default; Azure Front Door Standard/Premium offers hybrid ML-KEM by default on the client leg; Application Gateway has no documented PQ TLS; Azure Key Vault has no PQC key types.
+
+- Always build PQC posture as a custom Azure Policy initiative surfaced as a custom standard: Key Vault RSA/EC keys and certificates, App Gateway listeners (classical only), and VMs whose OS crypto stack lacks ML-KEM.
+- Always use Defender for Servers software inventory to find OpenSSL below 3.5 and Windows builds without the 2026 SChannel/CNG updates.
+- Never read the "latest TLS version" recommendations as PQC; they check protocol version, not key exchange group.
+- See the `pki`, `ad-cs` and `overview` skills for Microsoft PKI and standards.
+
 ## Reference Files
 
 Load these when you need deep architectural knowledge:

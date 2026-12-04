@@ -240,6 +240,16 @@ Best for: SaaS applications, developer-led identity for customer-facing apps
 
 7. **"Skipping access reviews"** -- Access accrues over time. Without periodic certification, users accumulate permissions far beyond what they need. Quarterly reviews minimum for privileged access.
 
+## Post-Quantum Cryptography (PQC)
+
+As of 2026-12, none of the IdPs covered here (AD FS, Entra ID, Okta, Auth0, Keycloak, Ping) documents ML-DSA token or SAML signing. RFC 9964 defines ML-DSA for JOSE, but library support is immature. Hybrid ML-KEM TLS on IdP endpoints depends on the vendor or, for self-hosted IdPs, the runtime (SChannel off by default, JDK 27+).
+
+- Always fix key exchange first: sign-in traffic carries credentials and tokens, which are harvest-now-decrypt-later targets. Token signatures are a forgery-later risk.
+- Always make relying parties consume metadata and JWKS by `kid`, never pinned keys, so the eventual signing-algorithm change becomes a rollover.
+- Always shorten token, session, and signing-certificate lifetimes. Remember that Kerberos (AES) and SigV4 (HMAC) are symmetric, while PKINIT, LDAPS, and certificate trust are not.
+
+Per-product detail lives in each skill's PQC section: `ad-ds`, `ad-fs`, `entra-id`, `okta`, `auth0`, `keycloak`, `ping-identity`, `aws-iam`, `gcp-iam`, `sailpoint`. Standards are covered in `pki` and `overview`.
+
 ## Reference Files
 
 Load these for deep foundational knowledge:

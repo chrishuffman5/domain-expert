@@ -240,3 +240,14 @@ When an organization acquires a new company, Xpanse is commonly used for rapid a
 4. Prioritize: Critical exposures (RDP, databases) for immediate remediation
 5. Roadmap: Plan phased remediation/decommission/integration
 6. Ongoing: Monitor acquired company's attack surface during integration period
+
+## Post-Quantum Cryptography (PQC)
+
+As of 2026-12-04, Palo Alto Networks markets "Quantum-Safe Security" (announced January 2026) for cryptographic inventory and remediation, but no Cortex Xpanse attack surface rule for post-quantum key exchange was confirmed in Xpanse documentation [UNVERIFIED].
+
+- Always use Xpanse's certificate and service data (issuer, strength, expiry) to inventory the RSA/ECDSA dependencies of internet-facing assets.
+- Never build an Xpanse playbook that keys on a PQC rule name until it appears in the current attack surface rules list; do not invent rule IDs.
+- Always verify key exchange directly against your own hosts (`openssl s_client -groups X25519MLKEM768`) and fix at the CDN or load balancer first.
+- See the `pki` skill for standards and migration order.
+
+Sources: https://www.paloaltonetworks.com/blog/2026/01/introducing-quantum-safe-security/ , https://docs-cortex.paloaltonetworks.com/r/Cortex-XPANSE/2/Cortex-Xpanse-Expander-User-Guide/Attack-surface-rules (located via search 2026-12-04, not fetched).

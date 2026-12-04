@@ -436,3 +436,12 @@ when HTTP_RESPONSE {
 - Use F5's declarative policy format — validate JSON before applying
 - Check `nginx -t` for configuration syntax errors
 - Review NGINX error log: `tail -f /var/log/nginx/error.log` for App Protect violations
+
+## Post-Quantum Cryptography (PQC)
+
+As of 2026-12, Advanced WAF inherits TLS from BIG-IP LTM: hybrid `X25519MLKEM768` on Client SSL profiles from TMOS 17.5.1 (TLS 1.3 only), and `SecP256r1ML-KEM-768` / `SecP384r1ML-KEM-1024` on client and server side plus SSL Forward Proxy from 21.1 ([F5 17.5.1 PQC](https://techdocs.f5.com/en-us/bigip-17-5-1/big-ip-system-ssl-administration/integrating-pqc-on-the-client-side.html), [21.1 GA](https://www.f5.com/company/blog/f5-big-ip-v21-1-is-now-generally-available-bringing-pqc-and-ai-security-enhancements), fetched 2026-12-04). NGINX App Protect inherits the OpenSSL that nginx links (3.5+ needed). No ML-DSA certificates.
+
+- Always enable PQC on the virtual server's Client SSL profile through a cipher rule (`dh-groups X25519MLKEM768:DEFAULT`) in a cipher group; the WAF policy itself has no crypto setting.
+- Never assume the pool leg is PQ before 21.1; plan the Server SSL profile on 21.1 or keep backends on trusted segments.
+- For NGINX App Protect, check `nginx -V` for OpenSSL 3.5+ and set `ssl_ecdh_curve X25519MLKEM768:X25519:prime256v1;`.
+- See the `f5-bigip` and `nginx` skills in the networking plugin for tmsh/nginx detail and verification.

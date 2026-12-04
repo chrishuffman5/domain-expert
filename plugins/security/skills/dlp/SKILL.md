@@ -217,6 +217,15 @@ Read these sibling skills for platform-specific work:
 - `digital-guardian` — Digital Guardian/Fortra (kernel-level endpoint DLP)
 - `cyberhaven` — Cyberhaven (data lineage, behavioral DLP, AI protection)
 
+## Post-Quantum Cryptography (PQC)
+
+As of 2026-12, no DLP vendor in this plugin documents PQC support; DLP inherits quantum exposure from the encryption it applies (rights management, DRM, encrypted email) and from the TLS it inspects.
+
+- Always treat DLP-applied encryption as long-lived ciphertext: content keys are typically AES, but the keys that wrap them are RSA, so exfiltrated protected files are harvest-now-decrypt-later targets. Prefer AES-256 and plan to re-protect high-value archives once PQC key wrapping ships.
+- Always confirm that TLS-inspection proxies feeding network DLP handle hybrid ML-KEM ClientHellos (X25519MLKEM768, larger first flight); browsers send them by default. Never fix middlebox breakage by disabling PQ in browsers fleet-wide without a dated exception.
+- Always inventory agent-to-server and cloud-console channels and the crypto library behind them (OpenSSL, SChannel, JDK); that library, not the DLP policy, decides PQC.
+- See `purview-dlp`, `symantec-dlp`, `forcepoint`, `digital-guardian`, `cyberhaven` for product specifics, and the `pki` and `overview` skills for PQC standards.
+
 ## Reference Files
 
 - `references/concepts.md` — DLP fundamentals: classification tiers, detection methods, policy design patterns, regulatory mapping, CASB integration

@@ -250,6 +250,21 @@ Sentinel integrates deeply with Microsoft Defender XDR:
 5. **Content hub drift** -- Solutions installed from content hub may be overwritten on update. Customize by cloning rules, not editing originals.
 6. **Workspace sprawl** -- Every workspace has a fixed overhead cost and operational complexity. Minimize workspace count unless required by compliance or isolation.
 
+## Post-Quantum Cryptography (PQC)
+
+As of 2026-12, no Sentinel-specific PQC setting exists; ingestion and API transport is decided by Azure endpoints and the agent/SDK TLS stack (Windows SChannel hybrid ML-KEM groups shipped in 2026 updates but are off by default; Azure Monitor Agent on Linux uses the host OpenSSL). Sentinel's PQC role is inventory and detection.
+
+- Always build a PQC readiness workbook from TLS telemetry. Columns depend on the connector (a custom Zeek table via DCR typically keeps Zeek names `version`, `cipher`, `curve`, `server_name`), so confirm the schema first:
+  ```kusto
+  Zeek_ssl_CL   // adjust table/column names to your DCR
+  | where established == true
+  | extend PqKex = iff(curve matches regex @"(?i)mlkem|kyber|4588|4587|4589", "pq-hybrid", "classical")
+  | summarize Sessions = count(), Clients = dcount(id_orig_h) by version, PqKex, curve
+  ```
+- Always rank classical/TLS 1.2 servers by data sensitivity (watchlist) rather than volume; harvest-now-decrypt-later risk follows the data.
+- Never raise incidents for "classical TLS"; alert only on downgrade (a server that negotiated hybrid ML-KEM now negotiating classical).
+- Always prefer managed identities over client secrets for connectors and Logic Apps; fewer long-lived secrets in transit. See the `pki` skill for standards.
+
 ## Reference Files
 
 Load these for deep knowledge:

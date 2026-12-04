@@ -247,3 +247,12 @@ Full-featured free tier:
 4. **Circular story references** -- Send to Story actions can create infinite loops if Story A calls Story B which calls Story A. Add termination conditions.
 5. **Large payload handling** -- Very large API responses (>1MB) may cause performance issues. Use transforms to extract only needed fields early.
 6. **Credential exposure in logs** -- Ensure credentials are referenced via `{{.CREDENTIAL.name}}` and never hardcoded in action configurations. Tines masks credentials in logs, but hardcoded values are not masked.
+
+## Post-Quantum Cryptography (PQC)
+
+As of 2026-12, no PQC support or roadmap was found in Tines documentation. Tines Cloud's inbound TLS (webhooks, UI) and outbound HTTP Request TLS are vendor-operated; self-hosted Tines inherits the TLS of its ingress/reverse proxy and container runtime.
+
+- Always keep secrets in Tines Credentials (`{{.CREDENTIAL.name}}`), never in action options or Resources; credentials are masked, plain values are not.
+- Always prefer OAuth/short-lived credentials over static API keys, and rotate static keys on a schedule; harvested HTTPS traffic then yields expired secrets.
+- Always put self-hosted Tines behind a PQC-capable proxy (hybrid `X25519MLKEM768`) if webhooks are internet-facing.
+- Never send credentials to `http://` URLs or disable TLS verification in HTTP Request actions.

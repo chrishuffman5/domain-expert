@@ -285,7 +285,19 @@ Immutability period and retention period are separate settings. If immutability 
 
 **Rule:** Immutability period ≥ retention period.
 
+## Post-Quantum Cryptography (PQC)
+
+As of 2026-12, Veeam has published PQC readiness material and its v13.1 materials discuss PQC, but which channels and algorithms (hybrid ML-KEM, ML-DSA) Veeam Backup & Replication 13.1 covers, and whether they are on by default, was not verified in this pass [UNVERIFIED].
+
+- Always treat capacity/archive-tier and long-retention repositories as the first harvest-now-decrypt-later target; they outlive the 2030 RSA/ECC deprecation date.
+- Always keep AES-256 backup encryption with an external KMS (KMIP); the quantum exposure is the TLS to the KMS and object storage, not AES.
+- Always verify PQC with a packet capture or `openssl s_client -groups X25519MLKEM768`; Windows gateways inherit SChannel, whose hybrid groups are off by default.
+- Never leave SSH open on hardened repositories; if it must stay, use OpenSSH 10.0+ with `mlkem768x25519-sha256`.
+
+Read `references/pqc-security.md` for the exposure inventory, inherited TLS paths, verification commands and interim hardening.
+
 ## Reference Files
 
+- `references/pqc-security.md` -- Veeam PQC: exposure inventory (data movers, object storage, KMIP), v13.1 PQC status, inherited TLS paths, verification, interim hardening.
 - `references/architecture.md` -- Veeam component internals: backup server, proxy, repository types, SOBR, WAN accelerator, Enterprise Manager, object storage integration, and data flow during backup and restore operations.
 - `references/best-practices.md` -- Veeam security hardening: immutable backup setup, 4-eyes authorization, encryption, Secure Restore configuration, SureBackup scheduling, capacity tier policies, and ransomware resilience architecture.

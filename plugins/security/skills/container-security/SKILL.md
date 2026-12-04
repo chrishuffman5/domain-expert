@@ -418,6 +418,15 @@ cosign attach sbom --sbom sbom.spdx.json registry.example.com/myapp:v1.0.0
 | Sysdig Secure, Sysdig runtime, CDR, Sysdig posture, Sysdig monitor | `sysdig` |
 | Falco rules, eBPF, Falcosidekick, falco-talon, Falco plugins | `falco` |
 
+## Post-Quantum Cryptography (PQC)
+
+As of 2026-12, PQC in Kubernetes is inherited from Go and the base image's TLS library: Kubernetes 1.33+ control-plane components negotiate hybrid X25519MLKEM768 by default (Go 1.24+), while workloads depend on their own runtime (OpenSSL 3.5+, Go 1.24+ with `go` >= 1.24 in go.mod, rustls with aws-lc-rs, JDK 27).
+
+- Always add crypto-library versions to image scanning policy: flag images shipping OpenSSL below 3.5 or Go binaries built below 1.24 on TLS-terminating paths, because they cannot negotiate ML-KEM.
+- Always verify service mesh mTLS separately; the mesh proxy's TLS stack (Envoy/BoringSSL, linkerd-proxy/rustls), not the app, decides the key exchange. Check the mesh's own docs before claiming PQ.
+- Never assume mixed-version clusters are PQ; one classical peer (older kubelet, client-go, admission webhook) silently falls back to X25519.
+- Image signing (cosign/Sigstore) still uses ECDSA; PQC signatures are a long-term item, not a blocker. See the `pki` and `overview` skills for standards and the `aqua` skill for scanner specifics.
+
 ## Reference Files
 
 Load for deep conceptual knowledge:

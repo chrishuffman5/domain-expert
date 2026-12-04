@@ -234,6 +234,15 @@ Adaptive response actions execute automated responses when correlation searches 
 5. **CIM mapping gaps** -- A field alias that maps the wrong vendor field to a CIM field produces incorrect detection results. Validate CIM compliance with `| datamodel Authentication search | head 10`.
 6. **ES performance** -- ES is resource-intensive. Dedicated search head(s) for ES. Don't share search heads with general user searches.
 
+## Post-Quantum Cryptography (PQC)
+
+As of 2026-12, ES itself has no PQC settings; transport PQC is decided by the underlying Splunk Enterprise/Cloud platform (Splunk Enterprise 10.4+ supports hybrid ML-KEM on TLS 1.3; see the `splunk` skill). ES's PQC role is detection and inventory content.
+
+- Always build a PQC readiness dashboard from TLS telemetry: Zeek `ssl.log` (`version`, `curve`, `cipher`, `server_name`) and `x509.log` (`certificate.key_alg`, `certificate.sig_alg`, `certificate.key_length`), or CIM `Certificates` fields where your add-ons populate them. Count sessions by negotiated group; anything not `*MLKEM*` or on TLS 1.2 is quantum-exposed.
+- Always treat the inventory as an asset-framework enrichment (owner, criticality, data sensitivity) so migration is prioritized by harvest-now-decrypt-later exposure, not raw counts.
+- Never alert on "classical TLS" as a notable: it is a posture metric, not a threat. Do alert on downgrade signals (a server that previously negotiated hybrid ML-KEM now negotiating classical).
+- See the `splunk` skill's `references/pqc-security.md` for ready-to-adapt SPL.
+
 ## Reference Files
 
 For core Splunk knowledge:

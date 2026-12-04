@@ -311,6 +311,18 @@ Get-RscAnomaly | Where-Object { $_.Severity -eq "Critical" } | Select-Object Obj
 New-RscThreatHunt -ObjectIds @($vmId1, $vmId2) -IocHashList @("sha256hash1", "sha256hash2")
 ```
 
+## Post-Quantum Cryptography (PQC)
+
+As of 2026-12-04, no Rubrik PQC support or roadmap was found in vendor documentation (search budget limited; re-check release notes): no confirmed ML-KEM key exchange or ML-DSA certificates for CDM, RBS agents or Rubrik Security Cloud.
+
+- Always rank archive and replication targets by retention; snapshots kept past 2030 over classical TLS are harvest-now-decrypt-later exposed.
+- Always keep AES-256 at rest with an external KMS whose endpoint supports hybrid ML-KEM; AES is not the exposure, key transport is.
+- Always carry replication and archive traffic over private links or a PQC-capable tunnel until Rubrik ships PQC.
+- Always request a written PQC roadmap from Rubrik and test endpoints with `openssl s_client -groups X25519MLKEM768` rather than assuming.
+
+Read `references/pqc-security.md` for the exposure inventory, verification commands and interim hardening.
+
 ## Reference Files
 
+- `references/pqc-security.md` -- Rubrik PQC: exposure inventory (replication, archive, KMS, RSC), status (no PQC found), verification, interim hardening.
 - `references/architecture.md` -- Rubrik cluster internals, CDM architecture, Atlas filesystem, Security Cloud SaaS architecture, Polaris GPS global policy management, immutable filesystem mechanics, anomaly detection ML pipeline, data classification engine, and cloud archival.

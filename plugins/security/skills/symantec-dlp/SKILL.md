@@ -388,3 +388,12 @@ Phase 4: Optimize
 3. Add trusted domain exclusions (internal systems, known-safe senders)
 4. Enable auto-close for low-severity with specific patterns (internal-only, known business processes)
 5. Consider incident routing to business unit owners (not all to central DLP team)
+
+## Post-Quantum Cryptography (PQC)
+
+As of 2026-12-04: No vendor PQC documentation was located in a limited search on 2026-12-04 [UNVERIFIED]. PQC for Symantec DLP is decided by the components around it, not by DLP policy.
+
+- Network Prevent for Web sees cleartext only after the ICAP proxy decrypts, so the proxy (Edge SWG/ProxySG or third party) decides whether hybrid ML-KEM (X25519MLKEM768) is accepted from browsers and offered upstream. Always verify the proxy handles hybrid ClientHellos before browsers are blocked or silently downgraded.
+- Network Prevent for Email is an MTA hop: check its STARTTLS stack and the upstream/downstream MTAs (see the `email-security` skill).
+- Always replace the default self-signed Enforce certificate with an internally issued one on a short lifetime, and keep Enforce, detection-server and agent channels on TLS 1.2+ (prefer 1.3) so a later algorithm swap is a re-issue, not a redesign.
+- Never treat 'redirect to encrypted email gateway' or DRM actions as quantum-safe; they inherit the gateway's RSA-based key wrapping.

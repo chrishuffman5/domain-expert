@@ -273,6 +273,17 @@ X-ApiKeys: accessKey=ACCESS_KEY; secretKey=SECRET_KEY
 - Confirm outbound connectivity to cloud.tenable.com on port 443
 - Review agent logs: `/opt/nessus_agent/var/nessus/logs/agent.log`
 
+## Post-Quantum Cryptography (PQC)
+
+As of 2026-12, Tenable ships a post-quantum cryptography inventory plugin set (Tenable Research, December 2025): 277653 "Remote Services Using Post-Quantum Ciphers", 277650 "Remote Services Not Using Post-Quantum Ciphers", 277651 "Post-quantum X509 Signature Algorithms" and 277652 "Target Cipher Inventory". Tenable publishes "Post-Quantum Cipher Analysis" dashboards and reports for Tenable Vulnerability Management and Tenable Security Center. (Plugin names and dashboards located via search 2026-12-04 and not fetched.)
+
+- Always enable these plugins in the policy used for the inventory scan and run it against TLS and SSH services; they are informational, so they do not show up in severity-filtered views.
+- Always pivot on 277650 (services not using PQ ciphers) for the migration backlog; 277653 is your progress metric.
+- Never treat a missing post-quantum X.509 result as a finding on public endpoints; the CA/Browser Forum does not yet allow PQC TLS certificates (see the `pki` skill).
+- Always rescan after TLS library upgrades; hybrid ML-KEM usually arrives through OpenSSL 3.5+, OpenSSH 10.0+ or Go 1.24+.
+
+Sources: https://www.tenable.com/plugins/nessus/277653 , https://www.tenable.com/plugins/nessus/277650 , https://www.tenable.com/plugins/nessus/277651 , https://www.tenable.com/plugins/nessus/277652 , https://www.tenable.com/vulnerability-management-dashboards/post-quantum-cipher-analysis , https://www.tenable.com/sc-dashboards/post-quantum-ciphers-analysis (located via search 2026-12-04, not fetched).
+
 ## Reference Files
 
 Load these when you need deep knowledge for a specific area:

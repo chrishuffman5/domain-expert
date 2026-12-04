@@ -387,3 +387,12 @@ In XSOAR, XDR incidents flow in automatically via the Cortex XDR integration:
 | Use case | Endpoint + Palo Alto ecosystem protection | Full SOC modernization |
 
 For organizations already investing heavily in the Palo Alto platform (NGFW + Prisma), XSIAM provides the most integrated experience. For endpoint-only or mixed-vendor environments, Cortex XDR provides the cross-domain correlation without replacing the SIEM.
+
+## Post-Quantum Cryptography (PQC)
+
+As of 2026-12, no PQC statement specific to Cortex XDR agent-to-tenant communication was found in Palo Alto documentation [UNVERIFIED: the search budget ran out before vendor docs were checked]. Palo Alto's PQC work centres on PAN-OS NGFW and Prisma Access (see the network firewall skills). Agent TLS and content/agent signing are vendor-controlled and should be assumed classical.
+
+- Always ask Palo Alto for the agent-tenant TLS groups and the agent/content signing algorithm. Customers cannot configure them.
+- Always run XQL against endpoint software inventory (Host Insights) to find OpenSSL versions earlier than 3.5, OpenSSH earlier than 10.0 and old JDKs, all of which cannot negotiate ML-KEM. Cortex XDR has no native crypto/CBOM inventory [UNVERIFIED].
+- Never assume NGFW decryption or PQC policy covers the Cortex agent. Agent traffic is pinned and usually excluded from SSL decryption.
+- See the `pki` and `overview` skills for standards and migration order.

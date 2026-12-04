@@ -408,6 +408,15 @@ Charlotte AI is CrowdStrike's AI assistant embedded in the Falcon console (avail
 - "What is the full attack chain for detection ID 12345?"
 - "Which hosts have the most critical detections this week?"
 
+## Post-Quantum Cryptography (PQC)
+
+As of 2026-12, No PQC support or roadmap was found in vendor documentation as of 2026-12-04 [UNVERIFIED: search budget was exhausted before CrowdStrike's own docs could be checked]. Sensor-to-cloud TLS, sensor update signing and API OAuth2 tokens are vendor-controlled and should be assumed classical (RSA/ECDHE) until CrowdStrike states otherwise.
+
+- Always ask CrowdStrike (account team or the Trust Center) for the sensor-cloud TLS key-exchange groups and the code-signing algorithm before you claim PQC readiness. Customers can neither configure nor inspect them.
+- Always restrict API clients to TLS 1.3 from a runtime that negotiates hybrid X25519MLKEM768 (OpenSSL 3.5+, Go 1.24+, rustls with aws-lc-rs). The client side of the API connection is the only leg you control.
+- Use Falcon Exposure Management application inventory to locate OpenSSL, OpenSSH and JDK versions that cannot negotiate ML-KEM. Falcon has no native cryptographic bill of materials (CBOM). Marketplace partners such as InfoSec Global AgileSec Analytics and Keyfactor offer crypto inventory integrations (located via search 2026-12-04, not fetched: https://marketplace.crowdstrike.com/listings/infosec-global-agilesec-analytics/ , https://www.keyfactor.com/wp-content/uploads/13598_Keyfactor_Crowdstrike-Solution-brief_New-Branding_V2_Digital.pdf).
+- Never treat RTR "put" scripts or custom IOA content as signed artifacts. Protect who can upload them with RBAC. See the `pki` and `overview` skills for standards and migration order.
+
 ## Reference Files
 
 Load these for deep knowledge in specific areas:

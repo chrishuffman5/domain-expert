@@ -372,6 +372,15 @@ config where cloud.type = 'aws'
 # Save and enable
 ```
 
+## Post-Quantum Cryptography (PQC)
+
+As of 2026-12, no PQC-specific feature for Prisma Cloud or Cortex Cloud was found in vendor documentation; Palo Alto's Quantum-Safe Security (GA 2026-01-30) builds its CBOM from PAN-OS NGFW and Prisma Access telemetry, not from Prisma Cloud CSPM or Defender data.
+
+- Always build PQC posture as custom RQL config policies: load balancer listeners not on PQ TLS policies (AWS `ELBSecurityPolicy-TLS13-*-PQ-2025-09`), asymmetric RSA/ECC KMS keys, and certificates by key algorithm. Map them to a custom compliance framework.
+- Always use the image and host vulnerability inventory to find workloads with OpenSSL below 3.5 or Go builds below 1.24, which cannot negotiate ML-KEM.
+- Never conflate Quantum-Safe Security (network traffic visibility) with cloud posture; it sees traffic through the firewall, not resource configuration.
+- See the `prisma-access` skill for SASE-side PQC and the `pki` and `overview` skills for standards.
+
 ## Reference Files
 
 Load these when you need deep architectural knowledge:

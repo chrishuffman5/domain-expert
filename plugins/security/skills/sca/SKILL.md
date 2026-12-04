@@ -217,3 +217,13 @@ Not all CVEs need immediate action. Use a risk-based approach:
 - Tests run on PR
 - Auto-merge safe updates (patch versions, no security risk)
 - Flag breaking changes (major versions) for manual review
+
+---
+
+## Post-Quantum Cryptography (PQC)
+
+As of 2026-12, SCA tools report crypto libraries as components but none in this plugin documents a "quantum-vulnerable" policy; CycloneDX 1.6 added `cryptographic-asset` components (CBOM), which SBOM exporters mostly do not populate yet.
+
+- Always inventory crypto-provider versions as a PQC readiness signal: OpenSSL 3.5+ (ML-KEM/ML-DSA, X25519MLKEM768 default keyshare), Go 1.24+ (with go.mod `go` line >= 1.24), JDK 24+ (ML-KEM/ML-DSA APIs), BouncyCastle, pyca/cryptography, .NET 10.
+- Always write SCA policies that flag end-of-life crypto libraries (OpenSSL 1.1.1, and the 3.0 LTS line after its 2026-09 end of life) so upgrades that bring PQC are not blocked by lag.
+- Never confuse an SBOM with a CBOM: an SBOM says OpenSSL is present, a CBOM says which algorithms the app actually uses. See the `appsec` skill for the combined workflow.

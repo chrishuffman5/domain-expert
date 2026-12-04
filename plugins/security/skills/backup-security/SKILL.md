@@ -181,6 +181,17 @@ Unverified backups have unknown recoverability. Verification approaches:
 - Cohesity: DataProtect test failover
 - Commvault: Cleanroom Recovery (automated isolated recovery)
 
+## Post-Quantum Cryptography (PQC)
+
+As of 2026-12, backups are the prime harvest-now-decrypt-later target: they hold whole data sets for years, are copied off-site and to cloud over TLS, and their AES-256 data keys are often wrapped by RSA keys or a KMS. All four covered vendors have published PQC material, but support differs by channel and version (see each vendor skill).
+
+- Always rank PQC work by retention: any copy kept past ~2030 (long-term retention, compliance archives, tape, cloud archive tiers) is quantum-exposed if its key exchange or key wrapping is classical.
+- Always keep AES-256 for data at rest; it is not the problem. Fix the asymmetric layers: transport TLS between components and to object storage (prefer hybrid ML-KEM where offered), and KMS/HSM key wrapping (move off RSA wrapping when the KMS offers PQC or symmetric-only wrapping).
+- Always keep immutable or air-gapped copies regardless of PQC; immutability defends against deletion, not decryption, so it complements key-exchange upgrades rather than replacing them.
+- Never re-encrypt old backup chains as a PQC fix without first protecting the transport and KMS; re-encryption over a classical channel is captured again.
+
+Vendor specifics: `veeam`, `rubrik`, `cohesity`, `commvault` (each has a PQC section and `references/pqc-security.md`); KMS detail in `vault` and the cloud key-management skills; standards in `overview` and `pki`.
+
 ## Reference Files
 
 - `references/concepts.md` -- Deep dive on backup security fundamentals: 3-2-1-1-0 rule details, immutable backup implementations, air gap architectures, ransomware recovery workflow, RTO/RPO frameworks, encryption best practices, and secure restore testing procedures.

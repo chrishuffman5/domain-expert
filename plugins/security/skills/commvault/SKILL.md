@@ -298,6 +298,18 @@ Commvault stores deduplication database (DDB) on the MediaAgent. The DDB is requ
 
 If the DDB is lost and cannot be recovered, all deduplicated backup data on that library is unrestorable.
 
+## Post-Quantum Cryptography (PQC)
+
+As of 2026-12, Commvault has announced PQC capabilities for data in transit between components, including HQC support (June 2025); the exact release, setting name, default state and algorithm list were not verified in this pass [UNVERIFIED].
+
+- Always enable PQC first on channels carrying backup data (client to MediaAgent, aux copy, cloud library), then control traffic; long-retention copies are the harvest-now-decrypt-later target.
+- Always prefer ML-KEM (FIPS 203) for compliance evidence; HQC has no final FIPS standard yet and cannot be FIPS-validated.
+- Always keep AES-256 encryption with keys in an external KMS reachable over hybrid ML-KEM TLS; never keep keys only in the CommServe database.
+- Never treat the vendor announcement as proof; confirm per channel in Commvault logs or a packet capture.
+
+Read `references/pqc-security.md` for the exposure inventory, configuration order, verification and interim hardening.
+
 ## Reference Files
 
+- `references/pqc-security.md` -- Commvault PQC: exposure inventory (CVD traffic, aux copy, cloud libraries, KMS), announced PQC/HQC capabilities, configuration order, verification, interim hardening.
 - `references/architecture.md` -- CommServe internals, MediaAgent data movement, Commvault agent types, Cloud Library configuration, metallic.io SaaS architecture, Unity Platform, HyperScale X, Cloud Rewind cloud infrastructure capture, Cleanroom Recovery provisioning, deduplication architecture, and retention policies.

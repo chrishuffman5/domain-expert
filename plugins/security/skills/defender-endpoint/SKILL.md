@@ -460,6 +460,15 @@ DeviceTvmSoftwareVulnerabilities
 | top 50 by CriticalVulns
 ```
 
+## Post-Quantum Cryptography (PQC)
+
+As of 2026-12, Microsoft does not document PQC for the MDE sensor-to-cloud channel. On Windows the sensor's TLS is inherited from SChannel, where the hybrid groups (X25519_MLKEM768 and others) arrived in 2026 updates and are OFF by default (https://learn.microsoft.com/en-us/windows/win32/secauthn/tls-supported-groups, fetched 2026-12-04 by wave 1). Whether the Microsoft cloud endpoints accept them for MDE traffic is [UNVERIFIED].
+
+- Always use Defender Vulnerability Management (DVM) **certificate inventory** to find RSA/ECDSA certificates, weak key sizes and long expiries on onboarded devices. It is a DVM add-on/premium capability (https://learn.microsoft.com/defender-vulnerability-management/tvm-certificate-inventory, located via search 2026-12-04, not fetched). In advanced hunting, query `DeviceTvmCertificateInfo` and group by signature algorithm and key size [UNVERIFIED column names: check the schema in your tenant].
+- Always use DVM software inventory and vulnerable-components views (`DeviceTvmSoftwareInventory`) to find OpenSSL builds older than 3.5 and OpenSSH older than 10.0, which cannot negotiate ML-KEM by default (https://learn.microsoft.com/defender-vulnerability-management/tvm-vulnerable-components, located via search, not fetched).
+- Never enable the SChannel hybrid groups fleet-wide through policy without a pilot ring. Larger ClientHello messages break some middleboxes and TLS-inspecting proxies, and that includes the MDE connectivity path.
+- Microsoft's PQC authentication guidance (https://microsoft.com/en-us/security/blog/2026/10/08/post-quantum-authentication-why-organizations-should-start-testing-certificate-ecosystems-now, located via search, not fetched) and the `pki` skill cover ML-DSA certificate testing. Sensor and platform update signing remains classical (Authenticode RSA) unless Microsoft states otherwise.
+
 ## Reference Files
 
 Load these for deep knowledge in specific areas:

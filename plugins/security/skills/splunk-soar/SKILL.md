@@ -229,3 +229,12 @@ def custom_risk_scoring(container=None, **kwargs):
 4. **App compatibility** -- SOAR platform upgrades may break custom apps. Test apps in staging before upgrading production.
 5. **Prompt timeouts** -- Human approval prompts have configurable timeouts. Set appropriate escalation for unanswered prompts.
 6. **Container volume** -- High-volume SIEM alert ingestion can overwhelm SOAR. Use filters and severity-based routing to manage container creation rate.
+
+## Post-Quantum Cryptography (PQC)
+
+As of 2026-12, no PQC support or roadmap was found in Splunk SOAR documentation. PQC is decided by the SOAR web tier (on-prem: the TLS terminator in front of or bundled with SOAR; Cloud: Splunk-operated) and by each app's outbound HTTP client (Python `requests`/OpenSSL of the SOAR runtime) talking to EDR, firewall and TI APIs.
+
+- Always inventory asset configurations: every stored credential and API key, plus the TLS endpoint it is used against. Outbound app calls carry those secrets; their quantum safety depends on the target API's TLS and the SOAR runtime's OpenSSL version.
+- Always front on-prem SOAR with a PQC-capable reverse proxy or load balancer (hybrid `X25519MLKEM768`) if analysts or SIEM forwarders reach it over untrusted networks, and keep TLS 1.2+ (prefer 1.3) end to end.
+- Never disable certificate verification in custom apps (`verify=False`); it defeats any future PQC authentication as well as today's classical one.
+- Always prefer short-lived tokens and scheduled key rotation for asset credentials so captured traffic yields secrets that have already expired.

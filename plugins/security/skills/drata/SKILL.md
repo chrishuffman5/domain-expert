@@ -426,6 +426,15 @@ Benefits:
 3. Check personnel: are all employees complete on onboarding checklist?
 4. Asset inventory: are all production assets discovered and classified?
 
+## Post-Quantum Cryptography (PQC)
+
+As of 2026-12, Drata has no built-in PQC framework or test found in vendor documentation (research budget limited; re-check). Drata is SaaS: PQC on its endpoints and integration API calls is decided by Drata's hosting edge and the TLS stacks of the cloud APIs it calls.
+
+- Always build a custom framework (or custom controls inside PCI DSS / ISO 27001) for the cryptographic inventory and PQC migration, citing NIST IR 8547, PCI DSS 4.0 req. 12.3.3 and DORA where they apply.
+- Always back the inventory control with evidence that refreshes: a custom test over an integration (for example, load balancer TLS policies that should use a PQ policy) or a recurring uploaded CBOM export, not a one-time document.
+- Always add a PQC section to the Encryption Policy (Policy Center) and a vendor-risk question on hybrid ML-KEM support.
+- Never mark "encryption at rest" tests as PQC coverage; they check AES, which is not the quantum exposure.
+
 ## Reference Files
 
 - `references/architecture.md` — Drata internal architecture, integration pipeline, Autopilot engine, evidence generation, control testing framework, personnel management data model

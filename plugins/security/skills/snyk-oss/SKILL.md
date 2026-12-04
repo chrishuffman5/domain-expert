@@ -411,3 +411,13 @@ In Snyk Web UI → Reports:
 - Limit depth: `--detection-depth=4`
 - Exclude directories: `--exclude=node_modules,vendor,build`
 - Specify target file directly for critical paths
+
+---
+
+## Post-Quantum Cryptography (PQC)
+
+As of 2026-12, Snyk Open Source has no documented PQC policy or CBOM output (vendor search 2026-12-04); its value for PQC is dependency version tracking.
+
+- Always flag crypto-provider versions that predate PQC: OpenSSL < 3.5, Go toolchain < 1.24, JDK < 24, Node < 22.20 / 24.9 (bundled OpenSSL 3.5), .NET < 10, and old BouncyCastle/pyca/cryptography lines.
+- Always export SBOMs in the newest CycloneDX format your CLI supports; CycloneDX 1.6 is the first version with `cryptographic-asset` components (the examples above use `cyclonedx1.4+json`; `cyclonedx1.6+json` availability is [UNVERIFIED] -- check `snyk sbom --help`).
+- Never expect an SBOM to show which algorithms are used; pair with SAST inventory (see the `appsec` skill).

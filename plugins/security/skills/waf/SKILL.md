@@ -270,3 +270,12 @@ WAF logs are security telemetry. Key fields:
 - Blocked URLs (which application endpoints are being attacked)
 
 **SIEM integration:** Forward WAF logs to SIEM (Splunk, Elastic, Datadog) for correlation with application logs and threat intelligence.
+
+## Post-Quantum Cryptography (PQC)
+
+As of 2026-12, PQC for a WAF deployment is decided by whatever terminates TLS in front of the rules, not by the rule engine: the CDN edge (Cloudflare, Akamai, CloudFront), the load balancer (ALB, BIG-IP) or the reverse proxy (NGINX).
+
+- Always treat client-to-WAF and WAF-to-origin as two separate key exchanges; harvest-now-decrypt-later applies to both, and the origin leg is usually the classical one.
+- Always require TLS 1.3 on the terminating tier; hybrid ML-KEM (`X25519MLKEM768`) exists only in TLS 1.3.
+- Verify with `openssl s_client -connect host:443 -tls1_3 -groups X25519MLKEM768` (OpenSSL 3.5+) rather than trusting vendor defaults.
+- Per vendor: see `cloudflare-waf`, `akamai-waf`, `aws-waf`, `f5-waf`; for standards and migration order see the `overview` and `pki` skills.

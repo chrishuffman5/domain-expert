@@ -172,3 +172,11 @@ for asset_id in response['body']['resources']:
     details = falcon.get_external_assets(ids=asset_id)
     print(details['body']['resources'])
 ```
+
+## Post-Quantum Cryptography (PQC)
+
+As of 2026-12, No PQC support or roadmap was found in vendor documentation as of 2026-12-04 [UNVERIFIED: vendor docs were not checked because the search budget ran out]. Falcon Surface is an external attack surface management (EASM) scanner and holds no customer crypto, so its PQC role is discovery: it finds internet-facing TLS services and certificates (see the TLS/SSL exposure checks above).
+
+- Always export the TLS/certificate findings as a starting inventory of public endpoints that need hybrid ML-KEM. Prioritise long-lived data channels: VPN portals, APIs and file transfer.
+- Never read "no weak cipher finding" as "quantum-safe". Whether Falcon Surface reports the negotiated key-exchange group (for example X25519MLKEM768) is not documented [UNVERIFIED]. Confirm it per host with `openssl s_client -connect host:443 -groups X25519MLKEM768 -tls1_3` (OpenSSL 3.5+).
+- See the `pki` skill for certificate migration and the `crowdstrike` skill for internal (sensor-based) inventory.

@@ -257,6 +257,17 @@ Monitor `X-Rate-Limit-Remaining` headers. Implement exponential backoff in autom
 5. **Not monitoring System Log** -- Okta System Log is the primary security telemetry source. Export to SIEM and alert on critical events.
 6. **Deprovisioning gaps** -- Applications not connected to Lifecycle Management require manual deprovisioning. Audit for coverage.
 
+## Post-Quantum Cryptography (PQC)
+
+As of 2026-12, Okta has published a two-phase PQC roadmap (blog, 2026-08-06). Phase 1 is hybrid key exchange at the edge and in federation. Phase 2 adds admin controls to move tenants to "PQC-ready standards". There are no dates and no algorithm names. Tokens remain RS256, and no ML-DSA signing has been announced.
+
+- Always verify what `*.okta.com` negotiates today (`openssl s_client -groups X25519MLKEM768`). Never claim PQC protection from a roadmap.
+- Always enable PQ TLS on your side of the connection: Windows agents need SChannel hybrids (off by default), Java agents need JDK 27+, and SDK apps need a PQ-capable runtime.
+- Always validate tokens by JWKS `kid` and give SAML apps the metadata URL, so Okta's eventual algorithm change does not break integrations.
+- Always shorten token lifetimes and prefer FastPass/FIDO2, which shrinks what harvest-now-decrypt-later captures.
+
+Read `references/pqc-security.md` for the exposure inventory, roadmap quotes, verification commands, and gaps.
+
 ## Reference Files
 
 Load these for deep knowledge:

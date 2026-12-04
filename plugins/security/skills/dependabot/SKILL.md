@@ -443,3 +443,13 @@ Expected response time: 48 hours.
 - Add `ignore` rule for major updates on critical packages
 - Review major updates manually before merging
 - Use `allow` to restrict Dependabot to only patch updates in production
+
+---
+
+## Post-Quantum Cryptography (PQC)
+
+As of 2026-12, Dependabot has no PQC-specific feature; its role is keeping crypto providers current so PQC arrives through upgrades. GitHub's PQC tooling is on the CodeQL side ("Addressing post-quantum cryptography with CodeQL", GitHub blog, located via search 2026-12-04, not fetched).
+
+- Always enable version updates (not only security updates) for crypto providers and toolchains: OpenSSL-bundling images, Go (`go.mod` `go` line >= 1.24 is required for the X25519MLKEM768 default), JDK base images, BouncyCastle, pyca/cryptography, Node 22.20+/24.9+.
+- Always group crypto-library updates so they are reviewed together and never `ignore` majors on them indefinitely.
+- Never rely on Dependabot alerts for PQC; quantum vulnerability is not a CVE. See the `appsec` skill for the inventory workflow.

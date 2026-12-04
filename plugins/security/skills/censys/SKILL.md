@@ -300,3 +300,12 @@ parsed.subject.organization: "ACME Corp" AND
 parsed.validity.start:[* TO 2025-01-01] AND
 NOT parsed.issuer.organization: "ACME Corp"
 ```
+
+## Post-Quantum Cryptography (PQC)
+
+As of 2026-12-04, no Censys documentation was found describing a searchable field for negotiated post-quantum key exchange (e.g. X25519MLKEM768) [UNVERIFIED]. Censys certificate data does cover public key and signature algorithms.
+
+- Always use Censys certificate data to inventory the key algorithms (RSA vs ECDSA, key sizes) and issuers of your internet-facing certificates; this is the signature side of the PQC migration plan.
+- Never write a Censys query for ML-KEM support until you have confirmed the field in the current data definitions; do not guess field names.
+- Always verify key exchange directly against your own hosts: `openssl s_client -connect host:443 -groups X25519MLKEM768` (OpenSSL 3.5+).
+- Never expect PQC (ML-DSA) certificates on public hosts yet; the CA/Browser Forum does not allow them (see the `pki` skill).

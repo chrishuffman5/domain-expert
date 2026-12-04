@@ -354,6 +354,16 @@ Prisma Access streams all logs to Cortex Data Lake for long-term retention and a
 
 **Cortex XDR integration:** Prisma Access network telemetry correlates with Cortex XDR endpoint telemetry for unified threat investigation.
 
+## Post-Quantum Cryptography (PQC)
+
+As of 2026-12, Prisma Access follows the PAN-OS PQC feature set (PQ decryption control 10.2+, RFC 8784 PPK 11.1+, RFC 9370 hybrid ML-KEM IKEv2 11.2+, PQC decryption and cipher translation 12.1+); which features your Prisma Access dataplane exposes is not stated in the docs read [UNVERIFIED].
+
+- Always check the Prisma Access dataplane version against the PAN-OS PQC matrix before planning; ask Palo Alto support when the UI does not show the option.
+- Always use IKEv2-only gateways with fragmentation for Remote Network and Service Connection tunnels, and add a post-quantum additional key exchange (ML-KEM-768 or higher) or an RFC 8784 PPK where available. These tunnels carry harvest-now-decrypt-later targets.
+- Never block the PQ key share in decryption without recording the downgrade as an accepted risk; exclude high-sensitivity traffic from decryption instead until the dataplane can decrypt PQ.
+
+Read `references/pqc-security.md` for the exposure inventory, PAN-OS feature mapping, verification and interim hardening; the `panos` skill in the networking plugin has the full NGFW procedure.
+
 ## Reference Files
 
 Load for architecture details:

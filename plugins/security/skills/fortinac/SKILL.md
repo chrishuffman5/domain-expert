@@ -251,3 +251,13 @@ debug dot1x events
 4. **FortiGate policy lag** -- Dynamic address object updates from FortiNAC to FortiGate have a small delay (seconds to minutes). Design policies to account for this transition period.
 
 5. **Certificate management for 802.1X** -- If using EAP-TLS, build a certificate renewal process before deployment. Expired certificates will lock out devices and generate help desk tickets.
+
+## Post-Quantum Cryptography (PQC)
+
+As of 2026-12, no FortiNAC documentation confirming hybrid ML-KEM or ML-DSA was found. FortiOS 7.6 quantum-safe IPsec applies to FortiGate, not the FortiNAC appliance. EAP negotiates with the supplicant's TLS stack, which is classical ECDHE by default on Windows.
+
+- Always move PEAP users to EAP-TLS and enforce Message-Authenticator on RADIUS clients.
+- Always carry FortiNAC-to-switch/FortiGate management traffic over PQ-capable FortiGate IPsec when it crosses untrusted networks. Switch SSH and SNMPv3 rarely offer PQ key exchange.
+- Always keep agents on F 7.6.0+ (TLS 1.2 disabled) and shorten portal, admin and RADIUS certificate lifetimes.
+
+Read `references/pqc-security.md` for the FortiNAC exposure inventory, verification commands, and interim hardening.

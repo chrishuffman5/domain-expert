@@ -224,6 +224,17 @@ Multiple apps defining the same field extraction, tag, or event type creates con
 $SPLUNK_HOME/bin/splunk btool props list --debug | grep EXTRACT
 ```
 
+## Post-Quantum Cryptography (PQC)
+
+As of 2026-12, Splunk Enterprise 10.4+ supports ML-KEM key exchange on TLS 1.3 only (hybrid `X25519MLKEM768`, `SecP256r1MLKEM768`, `SecP384r1MLKEM1024`; pure `MLKEM512/768/1024`) for HEC, S2S, splunkd management and Splunk Web, configured in `server.conf [tls1.3] groups`. Not in FIPS mode, KV Store or CLI; Go sidecars only `X25519MLKEM768`.
+
+- Always prioritize S2S, HEC and cluster replication: raw events are the harvest-now-decrypt-later target. Upgrade indexers to 10.4+, then forwarders; a pre-10.4 peer silently negotiates classical.
+- Always list a hybrid group first and keep one classical group (e.g. `X25519`) last during migration; never ship pure-`MLKEM*`-only lists while any peer is older.
+- Never enable FIPS mode where PQC is required (and vice versa) until Splunk ships a validated PQC module; record the trade-off.
+- Always measure adoption with Zeek `ssl.log` `curve`/`version` in SPL; TLS 1.2 sessions can never be post-quantum.
+
+Read `references/pqc-security.md` for the component matrix, `server.conf` example, PQC certificate combinations, `openssl s_client` verification, SPL inventory searches and interim hardening.
+
 ## Version-Specific Guidance
 
 | Version | Reference | What's version-specific |
@@ -237,4 +248,5 @@ Load these when you need deep knowledge for a specific area:
 
 - `references/architecture.md` -- Indexer clustering, search head clustering, SmartStore, deployment server, data pipeline internals. Read for "how does Splunk work" or scaling questions.
 - `references/diagnostics.md` -- License usage troubleshooting, search performance issues, forwarder connectivity, indexer bottlenecks, REST API diagnostics. Read when troubleshooting problems.
+- `references/pqc-security.md` -- Post-quantum TLS (10.4+ ML-KEM groups, component matrix, FIPS conflict, verification, SPL inventory of negotiated groups). Read for PQC, quantum-safe or TLS group questions.
 - `references/best-practices.md` -- SPL optimization patterns, CIM compliance, data model acceleration, notable event management, ES correlation search tuning. Read for optimization and detection engineering questions.

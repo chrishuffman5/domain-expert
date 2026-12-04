@@ -288,6 +288,15 @@ Track over time:
 - Azure: Reader + additional read roles for specific services
 - GCP: Custom role with viewer permissions across required APIs
 
+## Post-Quantum Cryptography (PQC)
+
+As of 2026-12, Orca offers a Post-Quantum Cryptography compliance framework (blog 2026-07-10, available to existing customers): an agentless cryptographic asset inventory that finds RSA/ECC use across the cloud estate and prioritizes findings as broken classically today, harvest-now-decrypt-later risk, then longer-term migration, aligned to NIST PQC standards. The vendor page does not say which asset types (certificates, KMS keys, TLS policies, library versions) the framework covers.
+
+- Always enable the PQC framework alongside existing compliance frameworks so findings flow into the same risk score and alerting.
+- Always confirm coverage per asset type against your own inventory (ELB/CDN TLS policies, KMS asymmetric keys, certificates, OpenSSL below 3.5 in workloads); build custom Orca queries for gaps rather than assuming the framework covers them.
+- Always fix HNDL findings on internet-facing endpoints before signature findings.
+- See the `pki` and `overview` skills for standards and migration order.
+
 ## Reference Files
 
 Load this when you need deep architectural knowledge:

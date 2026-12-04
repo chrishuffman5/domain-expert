@@ -396,3 +396,13 @@ curl -X POST https://saas.mend.io/api/v2.0/sbom \
 - Mend detects licenses from multiple sources (npm metadata, file scanning, SPDX identifiers)
 - Report false positive to Mend support for database correction
 - Use `whitelist` (approval) override in policy for known-good packages
+
+---
+
+## Post-Quantum Cryptography (PQC)
+
+As of 2026-12, no Mend documentation for a PQC policy, quantum-vulnerable finding, or CBOM export was found (vendor search 2026-12-04); Mend's PQC value is dependency version tracking and Renovate-driven upgrades.
+
+- Always add Mend policies (and Renovate rules) that prioritize upgrades of crypto providers to PQC-capable lines: OpenSSL 3.5+, JDK 24+, Go 1.24+, .NET 10, current BouncyCastle and pyca/cryptography.
+- Always request the newest CycloneDX version the SBOM API accepts; CycloneDX 1.6 is the first with `cryptographic-asset` components (Mend 1.6 support is [UNVERIFIED]).
+- Never treat an SBOM as a CBOM; pair with SAST call-site inventory (see the `appsec` skill).

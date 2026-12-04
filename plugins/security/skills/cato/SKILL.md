@@ -394,3 +394,13 @@ curl -H "x-api-key: {api_key}" \
 5. Site is live — admin sees it turn green in CMA
 
 **Configuration push:** All config changes in CMA are pushed to the Socket within seconds. No CLI access to individual Sockets needed for routine operations.
+
+## Post-Quantum Cryptography (PQC)
+
+As of 2026-12, Cato documents "PQC for TLS Inspection" and began its post-quantum rollout publicly in March 2026; exact algorithms, legs, defaults and the PQ status of Socket and Cato Client tunnels were not confirmed in vendor text [UNVERIFIED].
+
+- Always verify both inspected legs (client-to-PoP and PoP-to-origin); a classical leg silently drops the browser's hybrid ML-KEM. Bypass the most sensitive destinations until both are confirmed.
+- Always prefer Sockets or IKEv2 with AES-256 and DH 20/21 for IPsec sites, and keep private apps on their own TLS 1.3 so site traffic does not depend on tunnel crypto alone.
+- Always upload an inspection CA from your own PKI with a short lifetime (see the `pki` skill).
+
+Read `references/pqc-security.md` for the exposure inventory, verification commands and interim hardening.

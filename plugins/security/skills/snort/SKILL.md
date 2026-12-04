@@ -412,8 +412,19 @@ snort -c /etc/snort/snort.lua -r capture.pcap -v -d -e
 
 5. **Ignoring Lua configuration errors** -- Lua syntax errors in snort.lua fail silently in some versions. Always run `snort -T -c snort.lua` after configuration changes.
 
+## Post-Quantum Cryptography (PQC)
+
+As of 2026-12, Snort 3 has no documented PQC-specific feature. It inspects, but does not negotiate, TLS. Hybrid key exchange (X25519MLKEM768, group 4588/0x11EC, 1216-byte client key share) makes the ClientHello span two TCP segments and changes JA3 hashes. JA4 does not hash group values, so it mostly stays stable.
+
+- Always write PQ detection rules as `service:ssl` / `ssl_state` rules on reassembled data. Packet-only content rules miss bytes in the second segment.
+- Always verify inline IPS passes two-segment ClientHellos after browser updates. Middleboxes that assume one-packet handshakes break PQ clients.
+- Always use detection (offered vs selected hybrid group) to build an inventory of internal servers still negotiating classical key exchange.
+
+Read `references/pqc-security.md` for codepoints and sizes, ready-made rules (offered/selected/not-selected), verification, and gaps.
+
 ## Reference Files
 
 Load these when you need deep knowledge for a specific area:
 
 - `references/architecture.md` -- Snort 3 internals (inspectors, codecs, DAQ layer, OpenAppID engine, Lua scripting API, comparison with Snort 2 for migration). Read for architecture, migration, and internals questions.
+- `references/pqc-security.md` -- Detecting hybrid ML-KEM TLS (codepoints, key share sizes, rules for offered/selected), JA3/JA4 impact, inline IPS considerations. Read for post-quantum visibility and crypto inventory.

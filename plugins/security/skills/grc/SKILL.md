@@ -358,6 +358,17 @@ Read these sibling skills for platform-specific work:
 - `servicenow-grc` — ServiceNow GRC (enterprise, ITSM integration)
 - `archer` — Archer/RSA (enterprise, quantitative risk, highly customizable)
 
+## Post-Quantum Cryptography (PQC)
+
+As of 2026-12, PQC migration is a dated compliance obligation: NIST IR 8547 (final 2026-10) deprecates RSA/ECC after 2030 and disallows them after 2035; NSA CNSA 2.0 sets earlier targets for US National Security Systems; OMB M-23-02 requires US federal agencies to submit an annual inventory of cryptographic systems; the EU coordinated PQC implementation roadmap asks Member States to start (inventory, planning) by end of 2026 and migrate high-risk use cases by end of 2030; PCI DSS 4.0 requirement 12.3.3 requires an inventory of cipher suites and protocols reviewed at least every 12 months with a strategy for anticipated changes; DORA's ICT risk-management RTS (Delegated Regulation (EU) 2024/1774, Article 6) requires the encryption policy to provide for updating cryptography as cryptanalysis develops [UNVERIFIED].
+
+- Always model the cryptographic inventory (CBOM) as one control with an owner, an evidence source and a 12-month review, then map it to every framework above. One inventory satisfies PCI 12.3.3, M-23-02 and the EU roadmap's first step; separate copies drift.
+- Always register PQC as a risk with a dated treatment plan, prioritised by how long the protected data must stay confidential. Harvest-now-decrypt-later makes long-retention backups, archives and VPN/TLS key exchange the first targets; signatures (forgery later) come second, except long-lived roots and code/firmware signing.
+- Always add PQC questions to third-party questionnaires: hybrid ML-KEM on the vendor's endpoints, a published PQC roadmap, FIPS 203/204 in validated modules. SaaS vendors inherit PQC from their cloud edge, so their attestation is the evidence.
+- Never accept "AES-256 at rest" as PQC evidence. The quantum exposure is the RSA/ECDH that wraps the keys and protects the transport.
+
+Tool-specific setup is in the PQC section of `servicenow-grc`, `archer`, `onetrust`, `drata` and `vanta`; standards detail is in the `overview` and `pki` skills; backup exposure is in `backup-security`.
+
 ## Reference Files
 
 - `references/concepts.md` — GRC fundamentals: risk registers, control mapping, compliance automation, audit evidence, TPRM, policy lifecycle, SOC 2 readiness, ISO 27001 ISMS

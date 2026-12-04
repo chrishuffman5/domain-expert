@@ -312,6 +312,15 @@ For US Federal agencies, OMB M-22-09 mandates a Zero Trust strategy by FY2024 wi
 
 CISA's Zero Trust Maturity Model provides a 3-level maturity ladder (Traditional → Advanced → Optimal) across each pillar.
 
+## Post-Quantum Cryptography (PQC)
+
+Zero trust moves trust decisions onto many TLS/mTLS connections (ZTNA connectors, SSE/SWG proxies, service mesh, device certificates), so every policy enforcement point is a PQC migration point. As of 2026-12, several SSE/ZTNA vendors document hybrid ML-KEM on parts of their path. Verify each leg (client to PoP, PoP to connector, connector to app) separately.
+
+- Always require hybrid ML-KEM key exchange on legs that carry sensitive data over untrusted networks first. Harvest-now-decrypt-later targets the key exchange, not the signature.
+- Never assume a TLS-inspecting SSE proxy keeps PQ end to end. It re-originates the server leg with its own stack and policy.
+- Always build crypto agility into the identity layer (short-lived device/workload certificates, automated issuance) so the later ML-DSA swap is a renewal. See the `pki` skill.
+- Always keep a crypto inventory of every PEP and connector as part of ZT maturity reporting. See the `overview` skill for NIST IR 8547 and CNSA 2.0 timelines.
+
 ## Reference Files
 
 Load for deep conceptual knowledge:

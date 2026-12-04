@@ -369,8 +369,20 @@ Administration > System > Health Dashboard  -- System metrics
 
 6. **Profiling without understanding probe impact** -- NMAP probe performs active scanning which can trigger IDS alerts or disrupt sensitive OT devices. Understand each probe's impact before enabling.
 
+## Post-Quantum Cryptography (PQC)
+
+As of 2026-12, no Cisco ISE documentation confirming hybrid ML-KEM key exchange or ML-DSA certificates was found (admin, portals, EAP, pxGrid). EAP tunnels are negotiated with the supplicant's TLS stack, and Windows SChannel ships hybrid groups off by default, so EAP is classical ECDHE in practice.
+
+- Always migrate PEAP-MSCHAPv2 to EAP-TLS (or TEAP with EAP-TLS inner) first. A recorded PEAP tunnel exposes crackable credential hashes once its key exchange is broken. EAP-TLS exposes no reusable secret.
+- Always protect RADIUS and TACACS+ on untrusted links with RadSec/DTLS or PQ-capable IPsec, and enforce Message-Authenticator. MD5 shared-secret obfuscation is weak today, quantum or not.
+- Never pilot ML-DSA EAP certificates without first testing EAP fragmentation and RADIUS timeouts. PQ chains are several KB and multiply Access-Challenge round trips.
+- Always keep admin, ERS and pxGrid access on a management network or behind a PQ-capable proxy, and shorten ISE certificate lifetimes so the later ML-DSA swap becomes a renewal.
+
+Read `references/pqc-security.md` for the ISE exposure inventory, where PQC is decided per interface, EAP sizing, `openssl s_client` verification, and interim hardening.
+
 ## Reference Files
 
 Load these when you need deep knowledge for a specific area:
 
 - `references/architecture.md` -- ISE node roles (PAN/MnT/PSN), distributed deployment, RADIUS proxy, pxGrid architecture, TrustSec SGT propagation, high availability design. Read for deployment architecture and scaling questions.
+- `references/pqc-security.md` -- Post-quantum exposure of EAP, RADIUS/TACACS+, admin, pxGrid and inter-node TLS; vendor status; verification; interim hardening. Read for quantum-readiness questions.

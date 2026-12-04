@@ -378,3 +378,13 @@ bash detect.sh \
 - Run full signature scan alongside package manager detection
 - Enable snippet matching for comprehensive detection
 - Manually review "ignored" components in the Hub UI — policy may be filtering them
+
+---
+
+## Post-Quantum Cryptography (PQC)
+
+As of 2026-12, Black Duck identifies components that contain cryptography (see Export Control Compliance above and the "Viewing component versions with encryption" documentation, located via search 2026-12-04, not fetched); no Black Duck PQC policy or CycloneDX 1.6 CBOM export was found [UNVERIFIED].
+
+- Always use the component-encryption data as the starting crypto inventory: it lists which components implement which algorithms (RSA, ECC, AES), which is the dependency half of a CBOM.
+- Always add policy rules that flag crypto libraries below PQC-capable versions (OpenSSL < 3.5, JDK < 24, Go < 1.24, old BouncyCastle) so the upgrade path is tracked.
+- Never treat an EAR/encryption report as a usage inventory: it says a component can do RSA, not that your app calls it. Pair with SAST (see the `appsec` skill).

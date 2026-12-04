@@ -439,6 +439,16 @@ Each compliance dashboard shows:
 - Per-agent compliance posture
 - Trend over time
 
+## Post-Quantum Cryptography (PQC)
+
+As of 2026-12, Wazuh documents no PQC support. In self-hosted deployments you own every crypto leg: agent enrollment TLS (authd, 1515), agent-manager messages (1514, symmetric AES with a per-agent pre-shared key), the manager API (55000), Filebeat to indexer, the indexer (OpenSearch/JDK) and the dashboard.
+
+- Always protect enrollment first. The agent key travels over the 1515 TLS session, so a recorded enrollment decrypted later exposes all of that agent's 1514 traffic. Enroll on trusted networks, verify the manager certificate, and rotate agent keys.
+- Always front the dashboard and API with a PQC-capable reverse proxy (OpenSSL 3.5+) when harvest-now-decrypt-later matters. Wazuh's bundled TLS stacks expose no key-exchange group setting [UNVERIFIED].
+- Never keep the default demo certificates or long-lived self-signed CAs for the indexer. Reissue them with short lifetimes so the move to an ML-DSA CA is a routine rotation.
+
+Read `references/pqc-security.md` for the per-leg exposure inventory, the config knobs that do exist, verification commands and interim hardening.
+
 ## Reference Files
 
 Load for deep knowledge:
@@ -447,3 +457,4 @@ Load for deep knowledge:
 - `references/agent-deployment.md` — Full agent install commands for Linux (RPM/APT), Windows (MSI), and macOS (PKG).
 - `references/rule-examples.md` — Example custom XML rules for PowerShell encoded commands, Office macro execution, and ransomware shadow-copy deletion.
 - `references/active-response.md` — Built-in active response scripts, manager configuration binding, and a custom active response script.
+- `references/pqc-security.md` — Post-quantum exposure of each Wazuh crypto leg (enrollment, agent messages, API, Filebeat, indexer, dashboard), available TLS settings, verification commands, interim hardening.

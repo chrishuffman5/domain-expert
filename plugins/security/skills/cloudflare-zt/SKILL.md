@@ -446,6 +446,16 @@ Cloudflare Zero Trust has a generous free tier:
 
 This makes Cloudflare Zero Trust an excellent option for small organizations or for testing before enterprise deployment.
 
+## Post-Quantum Cryptography (PQC)
+
+As of 2026-12, every Cloudflare hostname offers hybrid `X25519MLKEM768` on TLS 1.3 to clients that support it, and Cloudflare prefers PQ key agreement to origins that support it (automatic). So Access-protected web apps are PQ on the browser leg by default. WARP (MASQUE), Gateway inspection, `cloudflared` and Cloudflare WAN IPsec details were not confirmed in this pass [UNVERIFIED].
+
+- Always set WARP device profiles to the MASQUE tunnel protocol and keep WARP current; treat WireGuard-mode devices as classical [UNVERIFIED].
+- Always upgrade origins and `cloudflared` hosts to a PQ-capable TLS stack (OpenSSL 3.5+, Go 1.24+, rustls); the origin is usually the missing half.
+- Never use GRE on-ramps across untrusted networks; use IPsec.
+
+Read `references/pqc-security.md` for the per-component exposure inventory, verification commands (`openssl s_client`, `/cdn-cgi/trace`) and gaps.
+
 ## Reference Files
 
 Load these for deep knowledge on specific topics:

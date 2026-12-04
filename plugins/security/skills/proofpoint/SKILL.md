@@ -328,6 +328,15 @@ Proofpoint's SmartSearch provides detailed message tracing and filtering.
 4. Take action: release from quarantine, block sender, submit to TAP
 5. Export message for forensic analysis
 
+## Post-Quantum Cryptography (PQC)
+
+As of 2026-12-04: No vendor PQC documentation was located in a limited search on 2026-12-04 [UNVERIFIED]. PQC for Proofpoint is decided by the PPS/PoD MTA TLS stack (inbound/outbound STARTTLS) and by Proofpoint Encryption's key management.
+
+- Always check what the PoD MX negotiates: `openssl s_client -starttls smtp -connect <your-pod-mx>:25 -groups X25519MLKEM768` (OpenSSL 3.5+). If it fails, key exchange is classical and SMTP captured today is harvest-now-decrypt-later exposed.
+- Keep Require TLS / TLS fallback rules for regulated partners and enforce MTA-STS/DANE; TLS stripping is a bigger present risk than quantum.
+- Proofpoint Encryption (pull/portal, S/MIME, PGP) uses classical RSA/ECC key wrapping; never present it as long-term confidentiality for 10+ year data. S/MIME PQC needs SMC-013-era certificates and CMS ML-KEM client support (see `email-security`).
+- Ask Proofpoint for its PQC roadmap for PoD TLS and Encryption key management and record it in your crypto inventory.
+
 ## Reference Files
 
 Load for deep product architecture knowledge:

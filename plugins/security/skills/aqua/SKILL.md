@@ -447,6 +447,15 @@ kubectl apply -f aqua-webhook.yaml
 # Pod creation blocked if image fails policy
 ```
 
+## Post-Quantum Cryptography (PQC)
+
+As of 2026-12-04, no PQC support or roadmap was found in Aqua or Trivy documentation; Aqua does not flag quantum-vulnerable cryptography or produce a CBOM. PQC for workloads is decided by the image's TLS library and runtime.
+
+- Always use Aqua/Trivy package inventory (SBOM) to find images with OpenSSL below 3.5, Go binaries below 1.24, or JDKs below 27 on TLS-terminating services; those cannot negotiate hybrid ML-KEM.
+- Always enforce minimum crypto-library versions as a custom Image Assurance policy for internet-facing images rather than waiting for a vendor PQC check.
+- Never treat image signature verification as quantum-safe; current signatures are classical. Track it as a long-term item.
+- See the `container-security`, `pki` and `overview` skills for cross-cutting guidance.
+
 ## Reference Files
 
 Load these when you need deep architectural knowledge:

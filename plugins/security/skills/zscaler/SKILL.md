@@ -453,6 +453,16 @@ GET  /zpa/api/v1/appConnector        # App connector status
 POST /zpa/api/v1/accessPolicy/rules  # Create access policy rule
 ```
 
+## Post-Quantum Cryptography (PQC)
+
+As of 2026-12, Zscaler markets the Zero Trust Exchange as quantum-ready and publishes material on inspecting post-quantum TLS 1.3 traffic; the exact groups, legs and policy controls were not confirmed in vendor text [UNVERIFIED]. ZIA terminates TLS, so the user's browser PQ protects only the client-to-ZIA leg.
+
+- Always test both legs: the client-to-ZIA handshake and ZIA-to-origin. Inspection that is classical on either leg silently removes the browser's hybrid ML-KEM protection.
+- Never use GRE location tunnels across untrusted networks; GRE has no encryption. Use IPsec, and keep internal apps behind ZPA on their own TLS 1.3 so private traffic does not depend on tunnel crypto alone.
+- Always issue the SSL inspection intermediate from your own PKI with a short lifetime, so moving to ML-DSA later is a re-issue (see the `pki` skill).
+
+Read `references/pqc-security.md` for the exposure inventory (ZIA, ZPA, Z-Tunnel, IPsec/GRE), vendor status, verification commands and interim hardening.
+
 ## Reference Files
 
 Load for deep architecture knowledge:

@@ -443,6 +443,15 @@ When Ranger discovers unexpected devices:
 3. If confirmed unauthorized: Network quarantine nearby managed endpoints
 4. Escalate to network team for switch port isolation
 
+## Post-Quantum Cryptography (PQC)
+
+As of 2026-12, No PQC support or roadmap was found in vendor documentation as of 2026-12-04 [UNVERIFIED: search budget was exhausted before SentinelOne's docs could be checked]. Agent-to-management TLS, agent package signing and API tokens are controlled by SentinelOne and should be assumed classical.
+
+- Always ask SentinelOne for the agent-console TLS groups and the agent signing algorithm before you claim PQC readiness. Customers cannot configure them.
+- Always call the management API from a runtime that negotiates hybrid X25519MLKEM768 (OpenSSL 3.5+, Go 1.24+). That client leg is the only one you control.
+- Use Deep Visibility or the application inventory to find hosts running OpenSSL earlier than 3.5 or OpenSSH earlier than 10.0. SentinelOne has no native crypto/CBOM inventory [UNVERIFIED]. Use Ranger to find internal TLS/SSH services that need upgrading.
+- See the `pki` and `overview` skills for standards and migration order.
+
 ## Reference Files
 
 Load for deep knowledge:
