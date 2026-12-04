@@ -168,6 +168,14 @@ Creating an NSG and adding rules is not enough. Use `az network vnet subnet upda
 **10. Not tagging resources**
 Tags enable cost tracking, automation (batch delete by tag), and ownership. Always tag with at least `env` and `owner`.
 
+## Post-Quantum Cryptography (PQC)
+
+As of 2026-12, no PQC support or roadmap for Azure CLI was found in Microsoft's documentation. `az` is a Python application: its TLS to Azure endpoints comes from the bundled Python's OpenSSL, which negotiates hybrid `X25519MLKEM768` only when that OpenSSL is 3.5+ and the Azure endpoint supports it.
+
+- Always keep `az` current (`az upgrade`) and check `az version`; the bundled Python/OpenSSL changes with CLI releases.
+- Never pass secrets on the command line or log `--debug` output; that is the larger exposure today.
+- Keep Key Vault keys as the signing/wrapping source so algorithm changes happen server-side; see the `python` skill for how to check the linked OpenSSL.
+
 ## Reference Files
 
 Load these when you need deep knowledge for a specific area:

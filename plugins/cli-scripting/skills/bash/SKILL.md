@@ -118,6 +118,14 @@ Always use `find -print0 | xargs -0` for safe filename handling.
 **8. Missing `|| true` after optional commands with `set -e`**
 With `set -e`, any command that fails exits the script. Use `command || true` for commands allowed to fail.
 
+## Post-Quantum Cryptography (PQC)
+
+As of 2026-12, Bash itself has no cryptography; scripts inherit PQC from the tools they call: OpenSSL 3.5+ (`openssl`, and `curl`/`wget` built on it) offers hybrid `X25519MLKEM768`, and OpenSSH 10.0+ uses `mlkem768x25519-sha256` as its default key exchange.
+
+- Always verify instead of assuming: `openssl version`, `openssl s_client -connect host:443 -groups X25519MLKEM768 -tls1_3 </dev/null | grep -i group`, `ssh -Q kex | grep -i mlkem`, `ssh -v host 2>&1 | grep 'kex: algorithm'`, `curl -V` (shows the TLS library).
+- Never pin classical-only `KexAlgorithms` in `ssh_config` or classical-only `--curves` in curl in scripts; it removes the hybrid.
+- Always use `openssl enc` only with AES-256 and `-pbkdf2`; prefer `age` or GPG with modern keys for files kept for years.
+
 ## Reference Files
 
 Load these for deep knowledge:

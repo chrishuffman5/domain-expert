@@ -140,6 +140,14 @@ Pods without requests are best-effort and will be evicted first under memory pre
 **10. Not using --field-selector for events**
 `kubectl get events` returns all events. Filter with `--field-selector=involvedObject.name=my-pod`.
 
+## Post-Quantum Cryptography (PQC)
+
+As of 2026-12, kubectl and the Kubernetes control plane are Go binaries: builds with Go 1.24+ negotiate hybrid `X25519MLKEM768` by default, but only if both kubectl and the API server (or any proxy in between) are built with Go 1.24+; otherwise the handshake silently falls back to X25519. Client certificates and service-account tokens remain classical (RSA/ECDSA).
+
+- Always check `kubectl version -o json` (`goVersion` for client and server) when auditing PQ readiness.
+- Never assume a managed cluster endpoint is PQ just because kubectl is; the API server endpoint or cloud load balancer decides.
+- Prefer short-lived credentials (exec plugins, OIDC, bound tokens) over long-lived client certificates in kubeconfig.
+
 ## Reference Files
 
 - `references/core.md` -- kubeconfig, contexts, namespaces, output formats (jsonpath, custom-columns, go-template), core verbs. Read for configuration and output questions.

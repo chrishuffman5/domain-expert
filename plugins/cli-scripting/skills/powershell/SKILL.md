@@ -121,6 +121,14 @@ Without strict mode, typos in variable names silently return `$null`.
 **8. Not handling $LASTEXITCODE for native commands**
 PowerShell cmdlets set `$?` but native executables (git, npm, curl) set `$LASTEXITCODE`. Check both.
 
+## Post-Quantum Cryptography (PQC)
+
+As of 2026-12, PowerShell inherits TLS and crypto from its .NET runtime and the OS: `Invoke-WebRequest`/`Invoke-RestMethod` use .NET `HttpClient`/`SslStream`, so hybrid `X25519MLKEM768` needs Linux OpenSSL 3.5+ or a Windows build where SChannel ML-KEM groups (`x25519_mlkem768`) are enabled (off by default). .NET 10's `MLKem`/`MLDsa` classes are available to PowerShell on a .NET 10 runtime. Windows PowerShell 5.1 (.NET Framework) relies on SChannel only. AWS Tools for PowerShell has no PQ TLS plans.
+
+- Always check `$PSVersionTable` and `[System.Runtime.InteropServices.RuntimeInformation]::FrameworkDescription` before assuming PQC APIs exist.
+- Use the Windows TLS cmdlets or the "ECC Curve Order" group policy to enable ML-KEM groups on Windows; never script registry edits to SChannel without testing compatibility.
+- Never force `[Net.ServicePointManager]::SecurityProtocol` to TLS 1.2 only in new scripts; hybrid groups require TLS 1.3.
+
 ## Version-specific guidance
 
 | Version | Reference | What's version-specific |
