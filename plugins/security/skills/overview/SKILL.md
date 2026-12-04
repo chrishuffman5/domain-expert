@@ -196,8 +196,20 @@ When asked to assess security posture, follow this approach:
 5. **"MFA solves everything"** -- MFA is critical but not sufficient. Token theft, MFA fatigue, and SIM swapping bypass it. Layer with device trust and anomaly detection.
 6. **"We don't need to test backups"** -- Untested backups are not backups. Test restore procedures regularly, especially for ransomware scenarios.
 
+## Post-Quantum Cryptography (PQC)
+
+As of 2026-12, NIST FIPS 203/204/205 (ML-KEM, ML-DSA, SLH-DSA) are final, NIST IR 8547 deprecates RSA/ECC after 2030 and disallows them after 2035, and hybrid X25519MLKEM768 TLS key exchange is deployed by default in major browsers and current TLS libraries; publicly trusted PQC TLS certificates do not exist yet.
+
+- Always treat key exchange as the urgent fix: harvest-now-decrypt-later means traffic recorded today is decrypted later. Enable hybrid ML-KEM in the TLS/SSH/IKE layer first.
+- Always start with a crypto inventory (CBOM) and prioritize by data secrecy lifetime; you cannot migrate what you have not found.
+- Always upgrade the inherited layer (crypto library, runtime, proxy) rather than patching each application.
+- Never mint new long-lived classical trust anchors; signatures migrate root-first (see the `pki` skill).
+
+Read `references/pqc-security.md` for NIST IR 8547 and CNSA 2.0 timelines, the migration program steps, interim hardening, and which sibling skills (`pki`, `ad-cs`, `ejbca`, `vault`, `network-security`, `iam`, ...) hold vendor specifics.
+
 ## Reference Files
 
 Load these for deep foundational knowledge:
 
 - `references/concepts.md` -- Security frameworks (NIST CSF 2.0, CIS Controls v8, ISO 27001, MITRE ATT&CK), risk management, cryptography fundamentals, authentication protocols. Read for "how does X work" or cross-domain architecture questions.
+- `references/pqc-security.md` -- Post-quantum cryptography primer: threat model (HNDL vs forgery-later), NIST IR 8547 and CNSA 2.0 deadlines, migration program, where to look for vendor specifics.

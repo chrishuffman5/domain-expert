@@ -173,7 +173,19 @@ AD CS attack paths (ESC1-ESC16) are critical vulnerabilities. For the full refer
 - **PSPKIAudit** (PowerShell) -- Audit PKI configuration
 - **Locksmith** (PowerShell) -- Comprehensive AD CS auditing
 
+## Post-Quantum Cryptography (PQC)
+
+As of 2026-12, AD CS supports pure ML-DSA-44/65/87 CAs and certificates on Windows Server 2025 with KB5087539 (2026-05) or later; clients need Windows 11 24H2/25H2 with KB5067036. No in-place CA migration, no NDES, no ML-KEM, no composite certificates.
+
+- Always build a new ML-DSA hierarchy (root first) in parallel; Microsoft requires newly installed ML-DSA CAs and an all-ML-DSA chain for real protection.
+- Always use CNG KSP templates with purpose Signature and no Key Encipherment/Key Agreement/EFS/Secure E-mail; ML-DSA cannot encrypt.
+- Never move NDES/SCEP or third-party relying parties to ML-DSA without testing; NDES does not support it and many apps cannot parse ML-DSA certs.
+- Always remediate ESC1 to ESC16 first; algorithm strength does not fix template abuse.
+
+Read `references/pqc-security.md` for Microsoft prerequisites, template settings, verification with certutil, interim hardening, and gaps.
+
 ## Reference Files
 
 Load these for deep ESC vulnerability knowledge:
 - `references/vulnerabilities.md` -- Complete ESC1-ESC16 attack path documentation: exploitation methods, detection via event logs and tooling, and step-by-step remediation for each vulnerability class.
+- `references/pqc-security.md` -- ML-DSA CA and template requirements, Windows Server 2025 update prerequisites, verification, interim hardening.

@@ -40,12 +40,9 @@ Organization
 
 ### Encryption Model
 
-Infisical uses a zero-knowledge architecture:
-- Secrets are encrypted client-side before upload (E2E encryption)
-- Infisical servers never see plaintext secret values in cloud mode
-- Encryption: AES-256-GCM with per-project keys
-- Project keys are encrypted with user public keys (asymmetric wrap)
-- Self-hosted: you control the encryption infrastructure
+- Current projects use Infisical KMS encryption: secrets are encrypted at rest server-side with AES-256-GCM under project keys managed by Infisical's KMS (root `ENCRYPTION_KEY` or an external KMS/HSM when self-hosted)
+- Legacy projects created before the KMS migration still use the original end-to-end scheme, where project keys are wrapped with users' X25519 public keys (classical, not post-quantum); Infisical is migrating these to KMS encryption
+- Self-hosted: you control the root encryption key and the TLS termination in front of Infisical
 
 ## CLI
 
@@ -387,3 +384,14 @@ const allSecrets = await client.listSecrets({
   environment: "production",
 });
 ```
+
+## Post-Quantum Cryptography (PQC)
+
+As of 2026-12, Infisical encrypts data at rest with AES-256-GCM (quantum-resistant). Infisical Cloud (US/EU) and dedicated instances offer hybrid `X25519MLKEM768` TLS, and so does the Infisical CLI. Certificate Manager CAs/certificates and KMS sign/verify keys support ML-DSA-44/65/87 on the Enterprise plan. Legacy E2E projects (X25519-wrapped project keys) are not post-quantum.
+
+- Always configure the load balancer or ingress in front of self-hosted Infisical to offer `X25519MLKEM768` (ALB policy `ELBSecurityPolicy-TLS13-1-2-Res-PQ-2025-09`, or NGINX on OpenSSL 3.5+). Infisical itself does not terminate PQ TLS there.
+- Always use a full 256-bit `ENCRYPTION_KEY` on self-hosted instances. Infisical warns that a key generated with `openssl rand -hex 16` has only 128 bits of entropy; follow its "rotating the encryption key" guide.
+- Migrate legacy E2E projects to KMS encryption. Their X25519 key wrapping is harvest-now-decrypt-later exposed.
+- Issue ML-DSA CAs as a parallel hierarchy, and only for relying parties that can verify ML-DSA (for example OpenSSL 3.5+). ML-DSA certificates cannot carry `keyEncipherment`/`keyAgreement`.
+
+Read `references/pqc-security.md` for the exposure inventory, ingress configuration, ML-DSA CA/KMS usage, verification commands, and gaps.

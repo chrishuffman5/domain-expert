@@ -257,3 +257,13 @@ example.com. IN CAA 0 iodef "mailto:security@example.com"
 2. **Hardware token or DigiCert KeyLocker**: Required by CA/B Forum since June 2023
 3. **Limit signing to CI/CD pipeline**: Never allow developers to sign with production keys locally
 4. **Timestamp all signatures**: Timestamps extend validity beyond certificate expiry for already-signed code
+
+## Post-Quantum Cryptography (PQC)
+
+As of 2026-12, DigiCert issues private ML-DSA, SLH-DSA, and ML-KEM certificates (Private CA; TLM/Device Trust/Software Trust Manager support ML-DSA and SLH-DSA), offers Quantum Central for discovery, and does not issue publicly trusted PQC certificates from CertCentral.
+
+- Always run discovery (TLM or Quantum Central) first to inventory quantum-vulnerable certificates and endpoints.
+- Always pilot ML-DSA in Private CA/TLM for internal mTLS and devices; keep CertCentral public TLS on ECDSA plus hybrid ML-KEM key exchange.
+- Never plan on SLH-DSA outside U.S. data centers; it needs DigiCert's U.S.-only PQC HSM.
+
+Read `references/pqc-security.md` for the per-product algorithm matrix, TLM/TrustEdge workflows, and verification.

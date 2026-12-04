@@ -367,3 +367,14 @@ spec:
 - **Role separation**: Separate CA Admin, RA Officer, Auditor, and Supervisor roles
 - **Dual control**: Require two-person authorization for sensitive CA operations (key generation, revocation of CA)
 - **ETSI/eIDAS**: Supports qualified certificate profiles for eIDAS-compliant TSPs
+
+## Post-Quantum Cryptography (PQC)
+
+As of 2026-12, EJBCA supports ML-DSA-44/65/87 and ML-KEM-512/1024 (client certs only) from 9.1, SLH-DSA from 9.3, plus LMS/HSS, XMSS and composite (RSA/ECDSA/EdDSA + ML-DSA) keys; SCEP has no PQC support.
+
+- Always create PQC CAs on HSMs listed for ML-DSA/composite and verify model and firmware; support varies per combination.
+- Never enroll ML-KEM keys with PKCS#10; use CMP with encrCert POP, CRMF, or CA-generated keys (KEM keys cannot sign a CSR).
+- Always load-test CRL generation with PQC keys; ML-DSA is not hash-and-sign, so large CRLs stress network HSMs.
+- Never use Falcon keys in production; they are pre-standard.
+
+Read `references/pqc-security.md` for the algorithm/version matrix, HSM list, enrollment constraints, CLI, and verification.

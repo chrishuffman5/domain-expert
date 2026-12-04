@@ -167,6 +167,15 @@ All secrets managers should provide:
 | Over-broad IAM policies | Blast radius too wide | Least privilege, per-app credentials |
 | Self-rolled encryption | Crypto errors, key management failures | Use proven KMS/secrets manager |
 
+## Post-Quantum Cryptography (PQC)
+
+Secrets managers are harvest-now-decrypt-later (HNDL) targets: every secret fetch crosses TLS, and many stores wrap data keys with public-key crypto. As of 2026-12, PQ support varies widely. Vault, AWS KMS/Secrets Manager, Infisical Cloud, and 1Password negotiate hybrid `X25519MLKEM768` TLS. Azure Key Vault documents no PQ key types or PQ TLS. SOPS is only as strong as its weakest recipient.
+
+- Always check both ends of the fetch path. The client runtime (Go 1.24+, OpenSSL 3.5+, rustls with aws-lc-rs, Java CRT) and the server or load balancer must both offer the hybrid group, or the session silently falls back to classical.
+- Always wrap and store secrets with symmetric AES-256 keys. Never rely on RSA/ECDH key wrapping (RSA KMS keys, Azure RSA CMK, PGP, classical age, legacy E2E project keys) for secrets that must stay confidential past about 2030.
+- Rotate secrets on short cycles. A captured classical session exposes a value forever, but rotation limits how long it stays useful.
+- See each technology skill (`vault`, `aws-secrets`, `azure-key-vault`, `sops`, `infisical`, `1password-secrets`, `cyberark`, `doppler`) for vendor status, and the `pki` and `overview` skills for ML-DSA certificates and the NIST/CNSA 2.0 timelines.
+
 ## Reference Files
 
 - `references/concepts.md` — Deep dive: rotation patterns, envelope encryption, HSMs, PKI fundamentals, X.509, ACME protocol. Load for foundational architecture questions.

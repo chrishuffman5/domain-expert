@@ -370,3 +370,13 @@ Organization
 ### Secret References vs. Plaintext
 
 Always use `op://` references in config files and scripts. Never copy secret values into environment configs, Helm values, or Terraform variables files that might be logged or stored in VCS.
+
+## Post-Quantum Cryptography (PQC)
+
+As of 2026-12, 1Password reports that every first-party client negotiates hybrid `X25519MLKEM768` TLS with its API (rustls + aws-lc-rs; server side via AWS ALB), with no customer action. No PQC change to vault-key wrapping or sign-in (SRP) is published, and per-client coverage of `op`, the SDKs, and Connect is not itemized.
+
+- Always put a PQ-capable TLS terminator (OpenSSL 3.5+ proxy or a PQ load-balancer policy) or a node-local path in front of Connect Server. Connect returns plaintext secrets, and that hop is yours to protect.
+- Always build Go integrations with `go 1.24` or later in `go.mod` (`connect-sdk-go` declares `go 1.20`; your app's line decides). Never pin TLS groups without `X25519MLKEM768`.
+- Keep service-account tokens scoped, short-lived, and rotated. A token captured over a classical link is replayable until revoked.
+
+Read `references/pqc-security.md` for the exposure inventory, vendor status, verification commands, and gaps.

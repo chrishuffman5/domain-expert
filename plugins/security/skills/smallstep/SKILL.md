@@ -446,3 +446,13 @@ step ca renew --daemon service-a.crt service-a.key \
 5. Users authenticate with `step ssh login` (browser-based OIDC)
 6. Step CLI places signed certificate in SSH agent
 7. Access works — no static keys distributed
+
+## Post-Quantum Cryptography (PQC)
+
+As of 2026-12, step-ca (> v0.28.3) and step CLI (> v0.28.6) support hybrid X25519MLKEM768 TLS key exchange (opt-in with `GODEBUG=tlsmlkem=1` on builds where it is not yet default); ML-DSA, hybrid, and PQ SSH certificates are not supported.
+
+- Always enable and verify X25519MLKEM768 on the CA endpoint; enrollment traffic carries tokens and is harvest-now-decrypt-later exposed.
+- Always keep short leaf lifetimes and offline roots; signature migration waits on Smallstep's hybrid-CA roadmap.
+- Never assume PQ protection from the CA alone; both client and server must offer ML-KEM or the handshake falls back silently.
+
+Read `references/pqc-security.md` for version details, GODEBUG configuration, verification, and the hybrid-CA roadmap.

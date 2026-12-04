@@ -293,3 +293,13 @@ Venafi supports bulk operations via API:
 - Bulk renew: All certs expiring within X days in a policy zone
 - Bulk revoke: All certs for a specific CA (e.g., after CA compromise)
 - Bulk move: Move certificates between policy zones after re-org
+
+## Post-Quantum Cryptography (PQC)
+
+As of 2026-12, Venafi (CyberArk) TLS Protect and CodeSign Protect support ML-DSA and SLH-DSA (announced 2024-10-02); actual PQC certificates also depend on the downstream CA, and endpoint TLS key exchange is set on each endpoint, not by Venafi.
+
+- Always use discovery and algorithm reports to inventory quantum-vulnerable certificates; that inventory is the migration plan.
+- Always confine ML-DSA to pilot policy folders backed by a PQC-capable CA; keep public-TLS policy classical.
+- Always enforce short maximum validity and automated provisioning so algorithm changes roll out with renewal.
+
+Read `references/pqc-security.md` for the exposure inventory, policy patterns, vcert verification, and gaps.

@@ -384,6 +384,18 @@ Benefits:
   - Audit trail in CyberArk, consumption in cloud
 ```
 
+## Post-Quantum Cryptography (PQC)
+
+As of 2026-12, CyberArk documents no PQC support or roadmap for PAM (Vault, PVWA, CPM, PSM/PSMP), Privilege Cloud, Conjur, or Secrets Hub. Vault object encryption (AES-256) is quantum-resistant. TLS and SSH key exchange is inherited from Windows SChannel (PVWA, CCP, PSM), the PSMP host's OpenSSH, and Conjur's OpenSSL/NGINX image. Conjur access tokens are signed with RSA-2048.
+
+- Always front internet- or WAN-facing PVWA, CCP, and Conjur endpoints with a proxy that offers `X25519MLKEM768`. Retrieved credentials crossing classical TLS are harvest-now-decrypt-later exposed.
+- Always keep port 1858 and component-to-Vault traffic on segmented networks. The Vault protocol's key exchange is not documented as PQ.
+- Rotate privileged credentials aggressively with CPM. Rotation makes a later-decrypted capture worthless.
+- Check `ssh -Q kex` on PSMP hosts for `mlkem768x25519-sha256`, and never strip PQ KEX via `KexAlgorithms`.
+
+Read `references/pqc-security.md` for the per-component exposure inventory, inherited crypto paths, verification commands, and gaps.
+
 ## Reference Files
 
 - `references/architecture.md` — CyberArk PAM component internals: Vault encryption, DR Vault, CPM rotation mechanics, PSM proxy architecture, PTA detection models, Conjur Leader/Follower replication, Secrets Hub sync architecture.
+- `references/pqc-security.md` — Post-quantum exposure inventory per component (Vault protocol, PVWA, PSM/PSMP, CPM, Conjur, Secrets Hub), inherited TLS/SSH status, verification, interim hardening.

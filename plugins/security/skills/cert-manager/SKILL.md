@@ -436,9 +436,20 @@ kubectl annotate certificate api-tls -n production \
 cmctl renew api-tls -n production
 ```
 
+## Post-Quantum Cryptography (PQC)
+
+As of 2026-12, cert-manager's `privateKey.algorithm` offers RSA, ECDSA, and Ed25519 only; PQC certificates depend on both a future PQC key type and a PQC-capable issuer. Hybrid ML-KEM key exchange is decided by the ingress/workload TLS stack, not cert-manager.
+
+- Always enable X25519MLKEM768 at the ingress controller or mesh that terminates TLS.
+- Always set short `duration` and `rotationPolicy: Always` so an algorithm switch rolls out on renewal.
+- Always use trust-manager to distribute a future PQC root alongside the classical root during migration.
+
+Read `references/pqc-security.md` for issuer-dependent PQC status, verification, and interim hardening.
+
 ## Reference Files
 
 Load these for deep knowledge on specific topics:
 
 - `references/issuer-examples.md` — Full DNS-01 solver configs (Route 53, Azure DNS, Google Cloud DNS, Cloudflare) and Vault PKI issuer setup.
 - `references/csi-driver.md` — cert-manager CSI driver install and full pod volume spec.
+- `references/pqc-security.md` — PQC status (key algorithms, issuer dependence), ingress-side ML-KEM, verification, interim hardening.
