@@ -274,6 +274,14 @@ resource "infoblox_ip_allocation" "server" {
 
 8. **BloxOne vs NIOS API confusion** -- BloxOne DDI and NIOS WAPI are completely different APIs. Ensure automation code targets the correct platform.
 
+## Post-Quantum Cryptography (PQC)
+
+As of 2026-12, no Infoblox NIOS or BloxOne/Universal DDI PQC statement or roadmap was found in this review [UNVERIFIED -- vendor documentation could not be searched; check current NIOS release notes]. PQC on Infoblox is decided by the appliance's embedded TLS stack and DNS engine (NIOS DNS is BIND-derived), so treat it as classical until Infoblox documents otherwise.
+
+- **Always inventory the HNDL legs**: Grid communication (VPN between members and Grid Master), GUI/WAPI HTTPS, DoT/DoH if enabled, and BloxOne cloud (csp.infoblox.com) connections. These are harvest-now-decrypt-later exposed; DNSSEC signing is authentication only.
+- **Always front WAPI/GUI access with a PQ-capable path** (management VLAN, a PQC-capable reverse proxy or VPN -- see the `nginx`, `haproxy`, `ipsec` skills) and run automation from clients with OpenSSL 3.5+; never use `curl -k` in production.
+- **Never expect PQC DNSSEC** -- keep ECDSA P-256 (or RSA where required), use TSIG HMAC-SHA256+ for transfers (symmetric, fine), and ask Infoblox for its PQC/CNSA 2.0 roadmap during renewals.
+
 ## Reference Files
 
 Load these when you need deep knowledge:

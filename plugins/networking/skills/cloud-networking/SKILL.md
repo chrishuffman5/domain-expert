@@ -198,6 +198,16 @@ Managed multi-cloud connectivity:
 
 7. **GCP global VPC misconception** -- GCP VPC is global, but subnets are regional. Resources in different regions can communicate within the same VPC without peering, but firewall rules and NAT are still regional.
 
+## Post-Quantum Cryptography (PQC)
+
+As of 2026-12, none of the three providers' managed site-to-site VPNs (AWS Site-to-Site VPN, Azure VPN Gateway, GCP Cloud VPN) document ML-KEM, RFC 9370 or RFC 8784 PPK; PQ key exchange in cloud networking comes from the L7 edges and API endpoints (AWS ELB `-PQ-` policies and CloudFront, Azure Front Door, GCP load balancer opt-in, AWS/Google API endpoints).
+
+- **Always treat managed cloud VPN and cross-cloud tunnels as classical.** Recorded tunnels are harvest-now-decrypt-later exposed. Carry long-lived sensitive data inside PQ TLS, or terminate IPsec on PQC-capable NVAs you run.
+- **Private connectivity (PrivateLink, Private Endpoints, PSC, Interconnect/ExpressRoute/DX) is not encryption.** PQC still depends on the TLS endpoint and the client stack. Add MACsec on private circuits where offered.
+- **Never assume PQ is on by default at the edge.** AWS ELB (in IaC) and GCP load balancers are opt-in; Azure Front Door is on by default.
+
+See the `aws-vpc`, `azure-vnet` and `gcp-vpc` skills for per-provider detail, and the `ipsec` and `vpn` skills for PQ IPsec.
+
 ## Reference Files
 
 - `references/concepts.md` -- Shared responsibility model, VPC design patterns, hybrid connectivity fundamentals, security groups vs ACLs. Read for architecture and design questions.

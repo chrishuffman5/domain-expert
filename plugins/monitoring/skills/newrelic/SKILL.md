@@ -187,6 +187,14 @@ Forwarding all Prometheus metrics to New Relic without `write_relabel_configs` s
 | NerdGraph API | one.newrelic.com > Apps > NerdGraph API Explorer |
 | License / API keys | one.newrelic.com > Administration > API keys |
 
+## Post-Quantum Cryptography (PQC)
+
+As of 2026-12, no New Relic PQC statement was found [UNVERIFIED]. Agent-to-collector TLS is decided by each agent's runtime and by New Relic's ingest endpoints. The infrastructure agent is Go, so Go 1.24+ offers hybrid `X25519MLKEM768` by default. APM agents inherit their language runtime: JDK 27+, Node 22.20+/24.9+, Python/Ruby/PHP with OpenSSL 3.5+, or .NET with SChannel hybrids enabled.
+
+- **Always test the ingest endpoint** you use (US/EU, OTLP or agent): `openssl s_client -connect <endpoint>:443 -tls1_3 -groups X25519MLKEM768`.
+- **Never assume an outbound proxy is PQ-capable.** It decides the leg to New Relic.
+- **Always drop or obfuscate sensitive attributes** before export (drop rules, obfuscation), so less data is exposed to harvesting.
+
 ## Reference Files
 
 Load these when you need deep knowledge for a specific area:

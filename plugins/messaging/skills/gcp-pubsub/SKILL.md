@@ -56,6 +56,15 @@ Messages forwarded after 5-100 delivery attempts. Requires IAM permissions for P
 | Large message retention without monitoring | Storage costs accumulate silently | Set appropriate retention; monitor orphaned subs |
 | Ignoring ack deadline expiration | Messages redelivered; duplicate processing | Match ack deadline to P99 processing time |
 
+## Post-Quantum Cryptography (PQC)
+
+As of 2026-12, Google states that googleapis.com endpoints (which include `pubsub.googleapis.com`) negotiate hybrid ML-KEM key exchange. Your client must also offer it.
+
+- **Always use client runtimes that offer the hybrid**: gRPC/BoringSSL-based clients and Go 1.24+ (with `go 1.24`+ in `go.mod`) do. Java needs JDK 27+, and Python/Node need OpenSSL 3.5+ / Node 22.20+.
+- **Never assume push subscriptions are covered.** The push leg is decided by your HTTPS endpoint's TLS, and push auth tokens are RS256-signed JWTs (forgery-later risk only).
+- **Verify** with `openssl s_client -connect pubsub.googleapis.com:443 -tls1_3 -groups X25519MLKEM768`.
+- Source: Google Cloud blog "PQC in plaintext" (https://cloud.google.com/blog/products/identity-security/pqc-in-plaintext-google-clouds-post-quantum-cryptography-roadmap).
+
 ## Reference Files
 
 - `references/architecture.md` -- Topics, subscription types (pull/push/BigQuery/Cloud Storage), ordering keys, exactly-once, DLT, schemas, snapshots/seek, flow control

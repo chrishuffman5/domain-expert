@@ -81,11 +81,23 @@ KV: Built on JetStream streams. Consistent key-value with watch, history, CAS. O
 | Large deduplication windows | Memory overhead per tracked ID | Keep Duplicates window as short as practical (default 2min) |
 | Even-sized clusters | Split-brain risk | Use odd node counts (3 or 5) |
 
+## Post-Quantum Cryptography (PQC)
+
+As of 2026-12, NATS publishes no PQC statement. nats-server uses Go `crypto/tls`, which offers hybrid `X25519MLKEM768` by default (Go 1.24+) only when the build's `go.mod` declares `go 1.24`+ and `curve_preferences` is not set. NKeys and JWTs are Ed25519 only.
+
+- **Always check the build**: `go version -m nats-server`. If it reports `tlsmlkem=0` in DefaultGODEBUG, that build is classical.
+- **Never set `curve_preferences`** unless you have confirmed it accepts the hybrid name. An explicit Go curve list replaces the PQ default. Never set `GODEBUG=tlsmlkem=0`.
+- **Prioritize routes, gateways and leaf nodes**: they carry JetStream replication and WAN traffic. Upgrade every server, because one old build keeps its links classical.
+- **Guard operator and account signing keys offline.** They are long-lived Ed25519 roots with no PQ alternative yet.
+
+Read `references/pqc-security.md` for the exposure inventory, client matrix, verification and interim hardening.
+
 ## Reference Files
 
 - `references/architecture.md` -- Core NATS, JetStream streams/consumers, KV Store, Object Store, clustering (routes, gateways, leaf nodes), security (accounts, NKey, JWT, auth callout), monitoring
 - `references/best-practices.md` -- Subject namespace design, stream configuration, consumer tuning, deduplication, security hardening, monitoring setup, version-specific features
 - `references/diagnostics.md` -- Stream lag, consumer issues, cluster health, RAFT troubleshooting, connectivity, slow consumers, CLI reference, health checks
+- `references/pqc-security.md` -- Post-quantum exposure inventory, TLS group configuration, verification, interim hardening
 
 ## Cross-References
 

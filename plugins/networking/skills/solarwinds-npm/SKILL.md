@@ -209,6 +209,14 @@ Body: ["N:123", "2026-04-08T12:00:00", "2026-04-08T14:00:00", false]
 
 7. **Ignoring PerfStack** -- PerfStack is the most powerful Orion feature for cross-domain troubleshooting. Train teams to use it.
 
+## Post-Quantum Cryptography (PQC)
+
+As of 2026-12, no PQC statement was found in SolarWinds documentation. The Orion Web Console (IIS), SWIS API (17778) and polling-engine links run on Windows, so SChannel decides key exchange. Windows hybrid groups (`X25519_MLKEM768` and others) arrived in 2026 updates and are off by default, so expect classical ECDHE. SNMPv3 polling is symmetric.
+
+- **Never enable Windows hybrid groups on Orion servers without testing.** SolarWinds has not documented support, and agents, additional polling engines and browsers must all interoperate.
+- **Put a PQC-capable reverse proxy in front of the web console** if it is exposed beyond the management network. Keep APE, agent and SQL Server traffic on private networks.
+- **Always use SNMPv3 authPriv (AES).** Keep TLS 1.2+ only on IIS, prefer AES-256-GCM suites, and track Windows Server and SolarWinds releases for PQ support.
+
 ## Reference Files
 
 Load these when you need deep knowledge:

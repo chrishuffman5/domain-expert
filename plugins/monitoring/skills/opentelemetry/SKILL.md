@@ -112,6 +112,14 @@ Scrape the Collector's own metrics at `:8888/metrics` to monitor queue sizes, dr
 | High-traffic production | Head 10% + tail sampling | SDK: 10% ratio; Collector: errors + slow + 1% rest |
 | Cost-constrained | Head 1% + tail errors only | SDK: 1%; Collector: errors and latency > 1s only |
 
+## Post-Quantum Cryptography (PQC)
+
+As of 2026-12, the OpenTelemetry project publishes no PQC statement. The Collector is a Go binary, so its OTLP receivers and exporters use Go `crypto/tls` (hybrid `X25519MLKEM768` by default from Go 1.24 when `go.mod` declares `go 1.24`+). SDKs inherit their language runtime: JDK 27+, Node 22.20+/24.9+, Python with OpenSSL 3.5+, .NET with SChannel hybrids enabled, or Go 1.24+.
+
+- **Never set `curve_preferences`** in Collector `tls` settings unless the list includes the hybrid. An explicit Go list replaces the PQ default.
+- **Always prioritize the export leg** to a backend or vendor (Datadog, New Relic, Dynatrace, Grafana Cloud). It carries every span, log and metric off-site. Verify it with `openssl s_client -connect <endpoint>:443 -tls1_3 -groups X25519MLKEM768`.
+- Telemetry often contains PII and secrets in attributes. Redact in the Collector (`attributes`/`transform` processors) so less sensitive data is exposed to harvesting.
+
 ## Reference Files
 
 Load these when you need deep knowledge for a specific area:

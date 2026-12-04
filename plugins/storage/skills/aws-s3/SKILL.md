@@ -84,11 +84,23 @@ Transitions are one-way within a lifecycle rule.
 - **VPC Gateway Endpoints** for private S3 access (free)
 - **GuardDuty S3 Protection** and **Amazon Macie** for threat/data discovery
 
+## Post-Quantum Cryptography (PQC)
+
+As of 2026-12, AWS SDKs and the CLI offer hybrid `X25519MLKEM768` from documented minimum versions (CLI 2.34.54 on Linux, Go 1.24, Node 22.20, Java CRT 2.35.11). Whether S3 endpoints accept the hybrid group was not confirmed against an AWS source, so test it. At-rest SSE-S3/SSE-KMS (AES-256) is already quantum-resistant.
+
+- Always test the endpoint with `openssl s_client -groups X25519MLKEM768`. Never assume S3 traffic is PQ-protected. A classical session is harvest-now-decrypt-later exposed.
+- Never use SSE-C for long-lived secrets. The data key travels in a header that only TLS protects. Use SSE-KMS.
+- Always upgrade CLI/SDK runtimes (OpenSSL 3.5+, Go 1.24+) so PQ is negotiated wherever the endpoint offers it. Enforce `aws:SecureTransport`, and use `s3:TlsVersion` 1.3 once all clients support it.
+- Front public download paths with CloudFront, which offers hybrid PQ TLS to viewers.
+
+Read `references/pqc-security.md` for the exposure inventory, the SDK minimum-version table, bucket-policy guardrails, and verification steps.
+
 ## Reference Files
 
 - `references/architecture.md` -- Storage classes, versioning, lifecycle, replication, event notifications, access points, Express One Zone, S3 Select, Object Lambda, Object Lock
 - `references/best-practices.md` -- Security hardening (10-point checklist), lifecycle design, cost optimization, performance patterns, encryption strategy, monitoring
 - `references/diagnostics.md` -- Access denied troubleshooting, slow transfer diagnosis, replication lag, cost analysis, CloudWatch metrics, Storage Lens, diagnostic toolkit
+- `references/pqc-security.md` -- Post-quantum exposure inventory, vendor/inherited PQC status, configuration, verification, interim hardening
 
 ## Diagnostic Scripts
 

@@ -88,8 +88,19 @@ Immutable snapshots locked for configurable period (24h default, up to 30 days).
 9. Use Pure1 Workload Planner quarterly for capacity/performance forecasting
 10. Do not manually tune GC, data reduction, or QoS — Purity manages globally
 
+## Post-Quantum Cryptography (PQC)
+
+As of 2026-12, no Pure Storage (Purity//FA, Purity//FB) PQC support or roadmap was confirmed in this review. Always-on D@RE is AES-256 and already quantum-resistant. The exposure is replication links, KMIP, management TLS/SSH, Pure1 phone-home, and FlashBlade S3.
+
+- Never send replication across untrusted networks unencrypted. Use native encryption where Purity offers it, or a PQ-capable IPsec tunnel.
+- Always test management and S3 endpoints with `openssl s_client -groups X25519MLKEM768`. Assume classical until a handshake proves otherwise.
+- Isolate KMIP and management networks, and keep certificates short-lived.
+
+Read `references/pqc-security.md` for the exposure inventory, verification steps, and interim hardening.
+
 ## Reference Files
 
 - `references/architecture.md` -- Model family, Purity OS, DirectFlash, ActiveCluster, ActiveDR, Pure1 Meta AI, Evergreen, Pure Fusion, CSI driver, FlashBlade, Portworx, Cloud Block Store
 - `references/best-practices.md` -- Volume provisioning, protection groups, SafeMode, ActiveCluster design, Kubernetes integration, performance optimization, capacity planning
 - `references/diagnostics.md` -- Pure1 monitoring, performance troubleshooting, connectivity issues, replication lag, hardware health, support workflow, common issues
+- `references/pqc-security.md` -- Post-quantum exposure inventory, vendor/inherited PQC status, configuration, verification, interim hardening

@@ -70,8 +70,19 @@ Active/active synchronous replication. Zero RPO/RTO. Up to 96 km / 5ms RTT. Witn
 - **SupportAssist**: Direct Connect discontinued Dec 2024. All clusters require Secure Connect Gateway (SCG).
 - **Pre-upgrade**: Always run health check package before NDU. Never upgrade with active Critical/Major alerts.
 
+## Post-Quantum Cryptography (PQC)
+
+As of 2026-12, no PowerStoreOS PQC support or roadmap was confirmed in this review. D@RE is AES-256 and already quantum-resistant. The exposure is async/Metro replication over IP, KMIP to external key managers, management TLS/SSH, and SupportAssist.
+
+- Always encrypt inter-site replication, natively or with PQ-capable IPsec/MACsec. KMIP sessions and replication are the harvest-now-decrypt-later targets.
+- Always test PowerStore Manager with `openssl s_client -groups X25519MLKEM768` before you claim PQ protection.
+- Keep KMS, admin hosts, and automation runners on PQ-capable stacks (OpenSSL 3.5+, OpenSSH 10.0+), so sessions upgrade as soon as PowerStoreOS offers hybrid groups.
+
+Read `references/pqc-security.md` for the exposure inventory, verification steps, and interim hardening.
+
 ## Reference Files
 
 - `references/architecture.md` -- T/X models, AppsON, NVMe architecture, inline data reduction, Metro Volume, native replication, CSI driver, PowerStore Manager, VASA/VAAI
 - `references/best-practices.md` -- Volume provisioning, performance policies, data protection, VMware integration, migration from Unity/VNX
 - `references/diagnostics.md` -- Performance monitoring, SupportAssist, alert management, health checks, connectivity troubleshooting
+- `references/pqc-security.md` -- Post-quantum exposure inventory, vendor/inherited PQC status, configuration, verification, interim hardening

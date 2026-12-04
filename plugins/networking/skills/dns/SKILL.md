@@ -141,6 +141,15 @@ Secondary: Route 53 (secondary via zone transfer)
 5. **Stale DNS records** -- Enable aging/scavenging (Windows) or manage zone files (BIND) to prevent stale records from causing connectivity issues.
 6. **Single DNS server** -- Always deploy at least 2 DNS servers per zone for redundancy. Single-server DNS is a critical single point of failure.
 
+## Post-Quantum Cryptography (PQC)
+
+As of 2026-12, DNS has two separate quantum exposures. **Encrypted transport (DoT/DoH/DoQ, XoT)** is harvest-now-decrypt-later exposed and is fixable now by inheriting hybrid `X25519MLKEM768` from the TLS stack (OpenSSL 3.5+ for BIND/Unbound/DNSdist, Go 1.24+ for CoreDNS, SChannel 2026 updates for Windows). **DNSSEC** is authentication only: no PQC algorithm is standardized in an RFC, PQC signatures (ML-DSA-44: 2420 B) exceed the 1232-byte EDNS buffer, and validators treat unknown algorithms as insecure.
+
+- **Always prioritise encrypted legs that aggregate many clients' queries** (resolver-to-forwarder DoT, public DoH) over DNSSEC algorithm changes.
+- **Never sign production zones with a PQC or unregistered algorithm**; keep ECDSAP256SHA256/ED25519 and keep algorithm rollovers rehearsed (crypto agility). ISC's 9.21 development branch is experimenting with ML-DSA-44 -- see the `bind` skill.
+- **TSIG and GSS-TSIG are symmetric** -- keep HMAC-SHA256+ with 256-bit keys; no PQC change needed.
+- Per-platform detail: the `bind`, `unbound`, `powerdns`, `coredns`, `windows-dns` skills (configuration and verification), and `cloudflare-dns`, `route53`, `azure-dns` (managed platforms). Standards primer: the security plugin's `pki` and `overview` skills.
+
 ## Reference Files
 
 - `references/concepts.md` -- DNS resolution flow, record types, zone transfers (AXFR/IXFR), DNSSEC chain of trust, DoH/DoT, caching/TTL, split-horizon, DNS security patterns (RPZ, sinkholing, DNS firewall)

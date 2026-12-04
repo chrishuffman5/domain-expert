@@ -347,6 +347,16 @@ compose:
 
 8. **No data ownership** -- Every NetBox data domain (IPAM, DCIM, circuits) should have an owner responsible for accuracy. Unowned data decays.
 
+## Post-Quantum Cryptography (PQC)
+
+As of 2026-12, NetBox has no PQC setting. It is a Django app served behind a reverse proxy (nginx/Apache + gunicorn), so the proxy's TLS library decides key exchange: nginx/Apache on OpenSSL 3.5+ can offer `X25519MLKEM768`. Clients (pynetbox, Ansible `nb_inventory`, Terraform provider) negotiate with their own Python/OpenSSL or Go stack. No PQC statement found in NetBox documentation as of 2026-12-04.
+
+- **Always terminate NetBox TLS on a PQC-capable proxy** (OpenSSL 3.5+ nginx with `ssl_ecdh_curve X25519MLKEM768:X25519:prime256v1`), or on a cloud load balancer with a PQ policy. NetBox holds the full network inventory and API tokens.
+- **Keep PostgreSQL and Redis links local or TLS-protected**, and rotate API tokens. Tokens are bearer secrets, so their exposure is through the TLS session.
+- For NetBox Cloud, PQC is decided by the vendor's front end. Check with `openssl s_client -groups X25519MLKEM768`.
+
+See the `nginx` and `haproxy` skills for proxy configuration.
+
 ## Version-Specific Guidance
 
 | Version | Reference | What's version-specific |

@@ -255,6 +255,14 @@ az network firewall update -g MyRG -n myFW --enable-dns-proxy true \
 6. **Azure Firewall DNS proxy required for FQDN rules** -- FQDN-based network rules in Azure Firewall only work when DNS proxy is enabled. Without it, FQDN resolution fails silently.
 7. **Private endpoint DNS zone naming** -- Each Azure service has a specific private DNS zone name (e.g., `privatelink.database.windows.net` for SQL, `privatelink.blob.core.windows.net` for Blob). Using the wrong zone name breaks resolution.
 
+## Post-Quantum Cryptography (PQC)
+
+As of 2026-12, Azure DNS publishes no PQC statement. The DNS protocol it serves (public and private zones, Private Resolver) is plain UDP/TCP 53 -- there is no DoT/DoH endpoint to protect -- and public-zone DNSSEC offers only classical algorithms (ECDSAP256SHA256, ECDSAP384SHA384, ED25519).
+
+- **Always treat the management plane as the quantum exposure**: zone edits go over HTTPS to Azure Resource Manager, whose PQ key-exchange status is not documented [UNVERIFIED]; run `az`/Terraform from hosts with a current TLS stack (SChannel hybrid groups enabled, or OpenSSL 3.5+).
+- **Never expect PQC DNSSEC** -- no PQC algorithm is standardized; keep Azure-managed ECDSA signing and practise DS updates at the registrar. DNSSEC is authentication only (no harvest-now-decrypt-later risk).
+- **Always encrypt DNS that crosses untrusted networks elsewhere** (e.g. a DoT/DoH-capable resolver or VPN in front of Private Resolver); see the `ipsec` and `vpn` skills for PQC tunnel options. Azure Front Door, not Azure DNS, is where Azure offers hybrid ML-KEM to clients.
+
 ## Reference Files
 
 - `references/architecture.md` -- Public/private zones, Private Resolver, DNSSEC, alias records

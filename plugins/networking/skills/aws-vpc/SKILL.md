@@ -293,8 +293,20 @@ Automated path analysis between two endpoints:
 
 7. **Flow Log latency** -- Flow Logs have a 10-minute default aggregation window. They are not real-time. Do not rely on them for real-time incident response.
 
+## Post-Quantum Cryptography (PQC)
+
+As of 2026-12, AWS Site-to-Site VPN documents no post-quantum option (no ML-KEM/RFC 9370, no RFC 8784 PPK); PQ key exchange in a VPC comes from the services behind it: NLB/ALB `*-PQ-2025-09` policies, CloudFront, and KMS/ACM/Secrets Manager endpoints (also reached through interface endpoints) accept hybrid `X25519MLKEM768`.
+
+- **Always treat Site-to-Site VPN as classical.** Recorded tunnels are harvest-now-decrypt-later exposed. Restrict tunnel options to IKEv2, AES-256-GCM, SHA-384, DH group 20+, and keep long-lived sensitive data inside PQ TLS or on a PQC-capable gateway you run (RFC 9370/PPK).
+- **PrivateLink does not add encryption.** An interface endpoint only forwards TLS, so PQC needs both a current SDK/CLI (PQ TLS minimum versions) and a service endpoint that offers ML-KEM.
+- **Always set a `-PQ-` NLB listener policy explicitly** for endpoint services you publish; IaC defaults are classical (see the `aws-lb` skill).
+- Prefer Direct Connect + MACsec for bulk hybrid traffic, and inventory VPN connections and endpoint services by data lifetime.
+
+Read `references/pqc-security.md` for the exposure inventory, hardened tunnel options, PQ workarounds, verification commands and gaps.
+
 ## Reference Files
 
 Load these when you need deep knowledge:
 
 - `references/architecture.md` -- VPC internals, subnet design, TGW architecture, Direct Connect topology, PrivateLink implementation, VPN configuration, Flow Log analysis. Read for design and troubleshooting questions.
+- `references/pqc-security.md` -- Post-quantum status of the managed VPN, private endpoints and edge TLS, hardened IPsec settings, PQ workarounds, verification and gaps. Read for quantum-safe or CNSA 2.0 questions.

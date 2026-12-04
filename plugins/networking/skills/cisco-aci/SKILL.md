@@ -270,6 +270,17 @@ resource "aci_vrf" "main" {
 
 7. **VLAN pool exhaustion** -- ACI allocates VLANs from pools configured in access policies. If the pool range is too small, EPG deployment fails silently. Monitor VLAN pool utilization.
 
+## Post-Quantum Cryptography (PQC)
+
+As of 2026-12, Cisco's quantum-safe roadmap lists PQC for ACI SSH (rescue user access) and TLS for HTTPS/API "by 2026 Dec"; the APIC release, TLS group names and SSH KEX names were not confirmed here, and no ML-DSA certificate support is stated.
+
+- Always verify APIC handshakes from a client (`openssl s_client -connect <apic>:443 -groups X25519MLKEM768`, `ssh -vv`) after upgrading instead of assuming PQC.
+- Never restrict the Management Access policy to classical-only ciphers or groups, and keep TLS 1.3 enabled so hybrid groups can negotiate once APIC offers them.
+- Always run automation clients (Cobra, Ansible `cisco.aci`, Terraform) on OpenSSL 3.5+ or Go 1.24+, and keep APIC OOB management behind a PQ-capable jump host until then.
+- Encrypt inter-site and cloud links (CloudSec/MACsec with 256-bit keys; IOS XE 26.1+ `pqc mlkem768` IPsec on Catalyst 8000V).
+
+Read `references/pqc-security.md` for the exposure inventory, roadmap status, verification commands and interim hardening.
+
 ## Version-Specific Guidance
 
 | Version | Reference | What's version-specific |

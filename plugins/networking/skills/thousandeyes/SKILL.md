@@ -218,6 +218,14 @@ GET /internet-insights/outages  # Internet Insights outages
 
 7. **SD-WAN overlay-only monitoring** -- Monitor both overlay AND underlay. Overlay tests show user experience; underlay tests show WAN quality.
 
+## Post-Quantum Cryptography (PQC)
+
+As of 2026-12, no PQC statement was found in ThousandEyes documentation. The SaaS portal/API and agent-to-platform TLS are decided by Cisco's front end and the agent build. No HTTP Server or Agent-to-Server test option to pin or report TLS key-exchange groups (e.g. `X25519MLKEM768`) is documented [UNVERIFIED], so ThousandEyes cannot be relied on to prove PQ negotiation.
+
+- **Verify PQ TLS on your own endpoints with an explicit client** (`openssl s_client -groups X25519MLKEM768 -tls1_3`, OpenSSL 3.5+), for example from an Enterprise Agent host, and use ThousandEyes for availability and path impact after enabling hybrid groups. ML-KEM key shares make ClientHellos larger, so watch for middlebox fragmentation issues.
+- **Keep Enterprise Agents patched** so their TLS stacks pick up hybrid ML-KEM, and restrict agent egress to the documented ThousandEyes endpoints.
+- Treat OAuth bearer tokens for the API as secrets protected only by TLS. Rotate them regularly.
+
 ## Reference Files
 
 Load these when you need deep knowledge:

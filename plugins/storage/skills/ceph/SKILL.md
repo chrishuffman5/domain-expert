@@ -127,6 +127,17 @@ Default OSD backend. Manages raw block devices directly without an intermediate 
 - **Checksumming**: crc32c on all data and metadata; validated on every read
 - **Compression**: Per-pool inline (snappy, lz4, zlib, zstd)
 
+## Post-Quantum Cryptography (PQC)
+
+As of 2026-12, no Ceph PQC roadmap was found. msgr2 `secure` mode and cephx are symmetric (AES-GCM with cephx-derived keys), so RADOS traffic is not exposed to Shor's algorithm. RGW, multisite, Dashboard, and KMS TLS inherit PQ from the linked OpenSSL (3.5+ offers `X25519MLKEM768`).
+
+- Always set `ms_cluster_mode`, `ms_service_mode`, and `ms_client_mode` to `secure` on untrusted networks, and protect keyrings. The cephx secrets are the root of msgr2 confidentiality.
+- Always check the OpenSSL version inside the RGW container. If it is older than 3.5, front RGW with a PQ-capable ingress.
+- Never set beast `ssl_ciphers` or system group lists that exclude hybrid groups. On RHEL 9.7+ hosts and images, use `update-crypto-policies --set DEFAULT:PQ`.
+- Use SSE-KMS (Vault/KMIP), not SSE-C. Upgrade cephadm hosts to OpenSSH 10.0+.
+
+Read `references/pqc-security.md` for the exposure inventory, msgr2/RGW configuration, and verification steps.
+
 ## Version-specific guidance
 
 | Version | Reference | What's version-specific |
@@ -139,6 +150,7 @@ Default OSD backend. Manages raw block devices directly without an intermediate 
 - `references/architecture.md` -- RADOS internals, CRUSH algorithm, BlueStore, RBD, CephFS, RGW, data flow, erasure coding, Cephadm
 - `references/best-practices.md` -- Cluster sizing, CRUSH design, pool config, BlueStore tuning, Rook/K8s, CephFS, Prometheus monitoring
 - `references/diagnostics.md` -- Health checks, OSD failures, slow ops, PG states, recovery, clock skew, network partitions, log analysis
+- `references/pqc-security.md` -- Post-quantum exposure inventory, vendor/inherited PQC status, configuration, verification, interim hardening
 
 ## Diagnostic Scripts
 

@@ -425,8 +425,20 @@ gcloud access-context-manager perimeters create prod-perimeter \
 
 7. **VPC Service Controls blocking legitimate traffic** -- VPC SC blocks all API requests from outside the perimeter, including CI/CD pipelines, developer workstations, and partner integrations. Use access levels and ingress/egress policies to allow legitimate access patterns. Test in audit mode first.
 
+## Post-Quantum Cryptography (PQC)
+
+As of 2026-12, Cloud VPN / HA VPN supports only classical IKE groups (MODP, ECP 19-21, Curve25519 group 31); no ML-KEM, RFC 9370 or RFC 8784 PPK is documented. `*.googleapis.com` endpoints (reached via Private Google Access/PSC) offer hybrid ML-KEM, and Application/proxy load balancers support opt-in `X25519MLKEM768`.
+
+- **Always treat HA VPN tunnels as classical.** Pin the peer's proposal to IKEv2, AES-256-GCM, SHA-384, group 20 or 31; use long random PSKs.
+- **For PQ hybrid links now, terminate IPsec on a PQC-capable NVA** (RFC 9370 ML-KEM or PPK) peered with Cloud Router as an NCC router appliance, or keep sensitive data inside PQ TLS.
+- **Always enable the post-quantum TLS option on external Application Load Balancers.** It is opt-in and the default stays classical.
+- PSC and Private Google Access only forward TLS; clients must offer ML-KEM (Go 1.24+, OpenSSL 3.5+, current gcloud) to use the googleapis.com PQ support.
+
+Read `references/pqc-security.md` for the exposure inventory, peer proposals, workarounds, verification and gaps.
+
 ## Reference Files
 
 Load these when you need deep knowledge:
 
 - `references/architecture.md` -- Global VPC internals, Shared VPC topology, NCC hub-and-spoke, Cloud Interconnect design, Cloud Armor implementation, PSC architecture, VPC Service Controls. Read for design and troubleshooting questions.
+- `references/pqc-security.md` -- Post-quantum status of the managed VPN, private endpoints and edge TLS, hardened IPsec settings, PQ workarounds, verification and gaps. Read for quantum-safe or CNSA 2.0 questions.

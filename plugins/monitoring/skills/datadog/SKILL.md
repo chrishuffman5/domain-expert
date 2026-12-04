@@ -171,6 +171,14 @@ datadog-agent flare           # collect diagnostics for support
 datadog-agent configcheck     # validate configuration files
 ```
 
+## Post-Quantum Cryptography (PQC)
+
+As of 2026-12, no Datadog PQC statement was found [UNVERIFIED]. The Agent's intake TLS is decided by the Agent's runtime (Go core agent: Go 1.24+ offers hybrid `X25519MLKEM768` by default) and by Datadog's intake endpoints.
+
+- **Always test the intake endpoint for your site**: `openssl s_client -connect <intake-host>:443 -tls1_3 -groups X25519MLKEM768`. Look for `Negotiated TLS1.3 group: X25519MLKEM768`.
+- **Never route Agents through a classical-only proxy** (`proxy:` settings). The proxy decides the outbound leg.
+- **Always scrub sensitive data** (log processing rules, APM obfuscation) before it leaves the host. Shipped telemetry is a harvest-now-decrypt-later target.
+
 ## Reference Files
 
 Load these when you need deep knowledge for a specific area:

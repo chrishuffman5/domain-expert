@@ -137,6 +137,16 @@ Set-DnsServerDiagnostics -Queries $True -Answers $True
 5. **Conditional forwarder not AD-replicated** -- If not using `-ReplicationScope`, conditional forwarders must be configured on each DNS server manually.
 6. **DNSSEC DS record not updated at parent** -- After KSK rollover, the DS record at the parent zone must be updated manually. Failure causes validation failures.
 
+## Post-Quantum Cryptography (PQC)
+
+As of 2026-12, Windows DNS Server has no DNS-specific PQC feature; DoH (server preview on 2025, client on 2022+/Windows 11) inherits SChannel, whose hybrid `X25519_MLKEM768` groups exist in 2026 updates but are off by default. DNSSEC supports only RSA/ECDSA.
+
+- **Always enable hybrid groups in SChannel** (`Enable-TlsEccCurve -Name "X25519_MLKEM768" -Position 0`, or the ECC Curve Order GPO) before relying on DoH for confidentiality; the order is system-wide, so pilot first.
+- **Never treat forwarder traffic as protected** -- upstream queries are still plaintext port 53; encrypt via a DoT/DoH-capable forwarder if needed.
+- **Never wait on PQC DNSSEC** -- no algorithm is standardized or supported; keep ECDSAP256SHA256 + NSEC3. GSS-TSIG/Kerberos updates are symmetric and low risk.
+
+Read `references/pqc-security.md` for the exposure inventory, SChannel KB levels, verification and interim hardening.
+
 ## Version-Specific Guidance
 
 | Version | Reference | What's version-specific |
@@ -148,3 +158,4 @@ Set-DnsServerDiagnostics -Queries $True -Answers $True
 
 - `references/architecture.md` -- AD-integrated zones, replication, DNS policies, zone scopes, DNSSEC key management
 - `references/best-practices.md` -- Aging/scavenging, forwarder design, split-brain, PowerShell management, secure dynamic updates
+- `references/pqc-security.md` -- PQC: DoH over SChannel hybrid ML-KEM, DNSSEC status, verification

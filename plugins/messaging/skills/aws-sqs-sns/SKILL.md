@@ -63,6 +63,15 @@ Producer --> SNS Topic --> SQS Queue A --> Consumer A
 | Ignoring partial batch failures (Lambda) | Entire batch retried including successes | Enable `ReportBatchItemFailures` |
 | Visibility timeout < 6x Lambda timeout | Message reappears before Lambda finishes | Set visibility timeout >= 6x Lambda timeout |
 
+## Post-Quantum Cryptography (PQC)
+
+As of 2026-12, AWS has not documented hybrid ML-KEM TLS on SQS/SNS endpoints [UNVERIFIED]. AWS documents it for KMS, ACM and Secrets Manager. PQ TLS is decided by the AWS endpoint and by your SDK/CLI version.
+
+- **Always run an SDK/CLI version from the AWS PQ TLS table** (https://docs.aws.amazon.com/sdkref/latest/guide/pqtls-details.html). This matters most for SSE-KMS queues/topics, whose key operations go to KMS.
+- **Verify, don't assume**: `openssl s_client -connect sqs.<region>.amazonaws.com:443 -tls1_3 -groups X25519MLKEM768`.
+- **Never treat SNS HTTPS subscriptions as covered.** The delivery leg is decided by the subscriber's endpoint TLS.
+- SSE uses AES-256 data keys (not quantum-weak). Message-signature verification for SNS uses RSA certificates (forgery-later only).
+
 ## Reference Files
 
 - `references/architecture.md` -- Standard/FIFO queues, visibility timeout, DLQ/redrive, SNS topics, subscriptions, filtering, FIFO topics, encryption, resource policies

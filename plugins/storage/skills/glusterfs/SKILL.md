@@ -78,8 +78,20 @@ Application -> VFS -> FUSE -> [Client: DHT -> AFR/EC -> Protocol/Client]
 - **Brick order matters** in distributed-replicated volumes -- bricks grouped sequentially into replica sets
 - **Never place two bricks of the same replica set on the same server**
 
+## Post-Quantum Cryptography (PQC)
+
+As of 2026-12, no GlusterFS PQC support or roadmap was found. I/O and management TLS inherit from the system OpenSSL (3.5+ can negotiate `X25519MLKEM768`), and geo-replication inherits OpenSSH.
+
+- Always enable `client.ssl`/`server.ssl` and management `secure-access`. GlusterFS is plaintext by default, which is exposed now, not only to future quantum attackers.
+- Never set `ssl.ec-curve` or OpenSSL group restrictions that exclude hybrid groups. Verify bricks with `openssl s_client -groups X25519MLKEM768`.
+- Run geo-replication nodes on OpenSSH 10.0+ (`mlkem768x25519-sha256`).
+- If PQ TLS cannot be negotiated, isolate brick traffic, or wrap it in IPsec with ML-KEM. Treat migration off GlusterFS as part of crypto agility.
+
+Read `references/pqc-security.md` for the exposure inventory, TLS options, and verification steps.
+
 ## Reference Files
 
 - `references/architecture.md` -- TSP, bricks, volume types, translators, FUSE mount, NFS/SMB gateways, geo-replication, self-heal, network ports
 - `references/best-practices.md` -- Volume design, brick layout, performance tuning, monitoring with Prometheus, geo-rep setup, Kubernetes integration
 - `references/diagnostics.md` -- Heal status, split-brain resolution, brick failures, performance profiling, log analysis, common error patterns
+- `references/pqc-security.md` -- Post-quantum exposure inventory, vendor/inherited PQC status, configuration, verification, interim hardening

@@ -185,3 +185,11 @@ EfficientIP provides migration tooling for Infoblox NIOS data:
 4. **Manual countermeasures only** -- DNS Guardian can trigger countermeasures automatically. Configure automatic response thresholds for common attacks to reduce MTTR.
 
 5. **Skipping custom fields** -- SOLIDserver custom fields are essential for automation and reporting. Define a standard schema before initial data import.
+
+## Post-Quantum Cryptography (PQC)
+
+As of 2026-12, no EfficientIP SOLIDserver PQC statement or roadmap was found in this review [UNVERIFIED -- vendor documentation could not be searched]. PQC is decided by the appliance's embedded TLS stack and DNS engines; treat it as classical until EfficientIP documents otherwise.
+
+- **Always inventory the harvest-now-decrypt-later legs**: REST API and GUI HTTPS, SOLIDserver management/replication between appliances, and any DoT/DoH service. DNSSEC signing is authentication only (forgery later, no retroactive decryption).
+- **Always keep API traffic on a management network** or behind a PQC-capable proxy/VPN, and run automation clients with OpenSSL 3.5+ (Python/Ansible inherit it).
+- **Never expect PQC DNSSEC** -- none is standardized; keep ECDSA P-256 and TSIG HMAC-SHA256+ for transfers. Ask the vendor for its PQC/CNSA 2.0 roadmap and FIPS status during procurement.

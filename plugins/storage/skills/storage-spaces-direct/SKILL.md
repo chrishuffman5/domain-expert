@@ -93,11 +93,22 @@ For cross-platform storage questions, see the `overview` skill.
 - Number of capacity drives must be whole multiple of cache drives
 - All servers: same manufacturer, model, drive configuration
 
+## Post-Quantum Cryptography (PQC)
+
+As of 2026-12, S2D east-west SMB 3.1.1 encryption, live migration, and cluster traffic are symmetric (AES with Kerberos-derived keys), so Shor's algorithm does not apply. SMB over QUIC, Windows Admin Center, and WinRM HTTPS use SChannel, whose hybrid ML-KEM groups (2026 updates) are off by default.
+
+- Always set SMB `EncryptionCiphers` to AES-256-GCM/CCM, cluster `SecurityLevel` 2, and BitLocker `XtsAes256` on CSVs. AES-256 meets CNSA 2.0, and AES-128 does not.
+- Always restrict Kerberos to AES-256, and remove RC4/NTLM. SMB session keys are only as strong as the authentication that derives them.
+- Enable the SChannel hybrid groups for SMB over QUIC and WAC once tested. Until then, those TLS sessions are harvest-now-decrypt-later exposed.
+
+Read `references/pqc-security.md` for the exposure inventory, PowerShell configuration, and verification steps.
+
 ## Reference Files
 
 - `references/architecture.md` -- Full S2D stack, SBL cache, storage pool, virtual disks, fault domains, SMB Direct/RDMA, ReFS, CSV, Hyper-V integration, Azure Local
 - `references/best-practices.md` -- Hardware selection, network design, cache configuration, volume sizing, fault domain planning, Windows Admin Center monitoring, performance tuning, maintenance
 - `references/diagnostics.md` -- PowerShell diagnostic commands, drive/pool/virtual disk health states, repair workflows, event log analysis, performance counters, common scenarios
+- `references/pqc-security.md` -- Post-quantum exposure inventory, vendor/inherited PQC status, configuration, verification, interim hardening
 
 ## Diagnostic Scripts
 

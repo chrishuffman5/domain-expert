@@ -148,3 +148,13 @@ This skill routes across all networking technologies and disciplines, covering n
 4. **"No documentation"** -- If it's not documented, it doesn't exist. Maintain network diagrams, IP plans, and change logs.
 5. **"Spanning tree as a feature"** -- STP is a safety net, not an architecture. Design to minimize STP dependence.
 6. **"DNS? Just use 8.8.8.8"** -- Internal DNS infrastructure matters. Don't rely solely on external resolvers for production.
+
+## Post-Quantum Cryptography (PQC)
+
+As of 2026-12, post-quantum support in networking is uneven: hybrid ML-KEM TLS is shipping in proxies, load balancers and CDNs (OpenSSL 3.5+, cloud L7 edges), IPsec PQ key exchange (RFC 9370 ML-KEM, RFC 8784 PPK) is on some firewalls and routers, SSH hybrid KEX needs OpenSSH 10-class implementations on both ends, and most device management planes and managed cloud VPNs are still classical.
+
+- **Always fix key exchange before signatures.** Recorded VPN, TLS and SSH traffic is harvest-now-decrypt-later exposed today, while forged certificates need a working quantum computer. Long-lived roots and firmware signing are the exception.
+- **Always choose hybrid (classical + ML-KEM), never PQ-only**, and verify on the wire that both ends negotiate it; most stacks fall back silently.
+- **Always inventory every tunnel, TLS terminator and management plane** by platform PQ capability and data lifetime, and migrate long-lived-secret paths first.
+
+Route detail to the `vpn`/`ipsec` skills (tunnels), the load-balancer and proxy skills (`aws-lb`, `nginx`, `haproxy`, `f5-bigip`), the firewall vendor skills, and the `pki` and `overview` skills in the security plugin for standards and timelines.

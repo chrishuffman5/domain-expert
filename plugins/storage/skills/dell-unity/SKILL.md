@@ -65,8 +65,19 @@ Inline dedup + compression on AFA. Up to 5:1 claimed, 3:1 guaranteed for AFA mod
 
 **Migration target**: Dell PowerStore (end-to-end NVMe, 5:1 DRR, scale-out, 4M+ IOPS). Use PowerStore Universal Storage Import for non-disruptive migration.
 
+## Post-Quantum Cryptography (PQC)
+
+As of 2026-12, no Unity OE PQC support was found. Given end-of-sale (AFA, 2025-08-01) and the update horizon (about 2028), expect none. OE 5.5 enforces TLS 1.2, and TLS 1.3, which hybrid ML-KEM requires, was not confirmed. D@RE AES-256 is already quantum-resistant.
+
+- Always tunnel inter-site replication through PQ-capable IPsec or MACsec. Unity cannot protect it against harvest-now-decrypt-later.
+- Isolate KMIP and Unisphere management. Keep certificates short-lived.
+- Prioritize migrating to PowerStore (Universal Storage Import) for systems whose replicated or KMIP-protected data must stay confidential past 2030. Then apply the `dell-powerstore` PQC guidance.
+
+Read `references/pqc-security.md` for the exposure inventory, verification steps, and compensating controls.
+
 ## Reference Files
 
 - `references/architecture.md` -- Hardware models, dual SP design, pools, FAST VP/Cache, block/file, UnityVSA, Unisphere
 - `references/best-practices.md` -- Pool design, FAST VP scheduling, NAS server design, replication, PowerStore migration
 - `references/diagnostics.md` -- Unisphere monitoring, SP utilization, pool exhaustion, replication troubleshooting, UEMCLI reference
+- `references/pqc-security.md` -- Post-quantum exposure inventory, vendor/inherited PQC status, configuration, verification, interim hardening

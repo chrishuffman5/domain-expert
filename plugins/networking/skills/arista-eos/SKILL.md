@@ -186,6 +186,17 @@ Manages EOS configuration as infrastructure code.
 6. **MLAG reload-delay not set** -- Without `reload-delay mlag 300` and `reload-delay non-mlag 330`, traffic can blackhole during reboot. Always configure reload delays.
 7. **Missing `send-community extended`** -- EVPN requires extended communities for Route Target. Without this on EVPN peers, routes are exchanged but not imported.
 
+## Post-Quantum Cryptography (PQC)
+
+As of 2026-12, no Arista statement on PQC for EOS (SSH, eAPI/gNMI TLS, IPsec, image signing) was located in this pass; what EOS negotiates depends on the OpenSSH/OpenSSL versions bundled in each release.
+
+- Always measure the SSH KEX offer and the eAPI/gNMI TLS group from a client (`ssh -vv`, `openssl s_client -groups X25519MLKEM768` against 443 and the gNMI port) after each EOS upgrade.
+- Never restrict `management ssh` algorithm lists to classical-only values, because that blocks PQ hybrids the bundled OpenSSH may already offer.
+- Always run gNMI with TLS (mutual TLS for collectors) and keep eAPI/gNMI in the management VRF behind a PQ-capable jump host.
+- Encrypt DCI with MACsec (256-bit cipher, high-entropy static CAK) or PQ-capable IPsec on an edge device.
+
+Read `references/pqc-security.md` for the exposure inventory, verification commands, interim hardening and questions to raise with Arista.
+
 ## Version-Specific Guidance
 
 | Version | Reference | What's version-specific |

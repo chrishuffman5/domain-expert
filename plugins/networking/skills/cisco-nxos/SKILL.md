@@ -128,6 +128,17 @@ Maximum 10 user checkpoints per device. Atomic mode is safer for production.
 5. **NVE source interface** -- `interface nve1` must use a loopback as source-interface. The loopback must be advertised in the underlay IGP.
 6. **Anycast gateway MAC mismatch** -- `fabric forwarding anycast-gateway-mac` must be identical on all leaf switches in the fabric.
 
+## Post-Quantum Cryptography (PQC)
+
+As of 2026-12, Cisco's quantum-safe roadmap lists PQC for NX-OS SSH and MACsec (and Nexus Dashboard SSH) "by 2026 Dec", with the N9300 (P200) as the quantum-safe "Core" DC platform; no NX-OS release, KEX name or NX-API/gNMI TLS PQC support was confirmed here.
+
+- Always verify the SSH and NX-API/gNMI handshakes from a client (`ssh -vv`, `openssl s_client -groups X25519MLKEM768`) after each upgrade instead of assuming PQC.
+- Never pin SSH or TLS algorithm lists to classical-only values, because that silently removes PQ hybrids once NX-OS offers them.
+- Always encrypt DCI links with MACsec (`GCM-AES-XPN-256`, high-entropy static CAK) or PQ-capable IPsec on an edge router; VXLAN/EVPN itself is unencrypted.
+- Manage switches through a PQ-capable jump host in the management VRF until NX-OS ships PQ SSH.
+
+Read `references/pqc-security.md` for the exposure inventory, roadmap status, verification commands and interim hardening.
+
 ## Version-Specific Guidance
 
 | Version | Reference | What's version-specific |

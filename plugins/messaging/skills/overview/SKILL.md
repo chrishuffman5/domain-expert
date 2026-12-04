@@ -163,6 +163,15 @@ This skill is the top-level entry point for all messaging, event streaming, and 
 5. **"Synchronous messaging"** -- Using request/reply over a broker when a direct HTTP call would suffice adds latency and complexity. Use async messaging for decoupling, not for synchronous communication.
 6. **"Breaking schema changes on shared topics"** -- Removing required fields, changing types, or renaming fields breaks all downstream consumers. Use additive-only changes and schema registries.
 
+## Post-Quantum Cryptography (PQC)
+
+Message brokers retain data and copy it across networks repeatedly, so they are prime harvest-now-decrypt-later targets. Prioritize them in any PQC migration.
+
+- **Always identify where TLS is decided**: the JVM for Kafka/Pulsar (hybrid TLS needs JDK 27+), Erlang/OTP plus OpenSSL for RabbitMQ, Go `crypto/tls` for NATS (PQ by default in Go 1.24+ builds), OpenSSL for Redis, and the provider endpoint for SQS/SNS, Service Bus and Pub/Sub.
+- **Never secure only the client listener.** Replication, cluster, geo-replication/MirrorMaker, Shovel/Federation and leaf-node links carry the same data, and one classical peer keeps that link classical.
+- **Always add application-level envelope encryption** for payloads that must stay confidential for decades, with a KMS whose endpoint accepts hybrid ML-KEM.
+- See the `kafka`, `pulsar`, `rabbitmq` and `nats` skills for per-broker detail, and the `pki` skill in the security plugin for standards.
+
 ## Reference Files
 
 - `references/concepts.md` -- Messaging patterns (point-to-point, pub/sub, request/reply), delivery guarantees (at-most-once, at-least-once, exactly-once), event-driven architecture (domain events, event sourcing, CQRS, sagas), message ordering, dead-letter handling, schema evolution, observability. Read for architecture and comparison questions.

@@ -165,6 +165,14 @@ disk_bytes = (active_series / scrape_interval_seconds) * 1.3 bytes * retention_s
 
 Add 20% overhead for WAL and compaction scratch space. Use SSD for the WAL directory.
 
+## Post-Quantum Cryptography (PQC)
+
+As of 2026-12, Prometheus publishes no PQC statement. Its TLS (web `--web.config.file`, scrape and remote-write clients) is Go `crypto/tls`, which offers hybrid `X25519MLKEM768` by default from Go 1.24, but only when the binary's `go.mod` declares `go 1.24`+ and no curve list is set.
+
+- **Always check the build**: `go version -m $(command -v prometheus)`. `tlsmlkem=0` in DefaultGODEBUG means classical. Apply the same check to exporters, Alertmanager and Pushgateway, because each is a separate Go binary.
+- **Never set `curve_preferences`** in the web config unless you have confirmed it accepts the hybrid. In Go, an explicit list replaces the PQ default. Never set `GODEBUG=tlsmlkem=0`.
+- **Remote write to Thanos/Mimir/cloud backends** is the harvest-now-decrypt-later path, because it ships everything off-box. Test the receiver: `openssl s_client -connect <host>:443 -tls1_3 -groups X25519MLKEM768`.
+
 ## Reference Files
 
 Load these when you need deep knowledge for a specific area:

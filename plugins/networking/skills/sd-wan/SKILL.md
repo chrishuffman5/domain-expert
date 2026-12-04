@@ -243,6 +243,22 @@ For traffic that should be inspected in the cloud:
 | Cisco SD-WAN, vManage, vSmart, OMP, TLOC, Catalyst 8000, AAR | the `cisco-sdwan` skill (see `references/versions/20.15.md` for version specifics) |
 | Fortinet SD-WAN, FortiGate SD-WAN, ADVPN, FortiManager SD-WAN | the `fortinet-sdwan` skill (see `references/versions/7.6.md` for version specifics) |
 
+## Post-Quantum Cryptography (PQC)
+
+SD-WAN overlays carry branch traffic over the internet, so their key exchange is a prime harvest-now-decrypt-later target. As of 2026-12, PQ readiness differs by platform:
+
+- FortiOS 7.6.1+ supports hybrid ML-KEM via IKEv2 `addke*` (`fortinet-sdwan`).
+- Cisco Catalyst SD-WAN distributes data-plane keys over its classical DTLS/TLS control plane, and Cisco's roadmap lists "SD-WAN IPsec" PQC for delivery by December 2026 (`cisco-sdwan`).
+- Meraki AutoVPN has no documented PQC (`meraki`).
+
+Directives:
+
+- Always ask where tunnel keys come from: IKE, or controller distribution. With controller distribution, the control-plane TLS is what must become PQ.
+- Always require hybrid (classical plus ML-KEM) rather than pure PQ key exchange, and IKEv2 rather than IKEv1, when you evaluate platforms. Ask vendors for their RFC 9370 and ML-KEM release plans.
+- Roll out PQ overlays alongside classical ones and steer traffic with SD-WAN rules. Retire the classical overlays afterward so fallback is not silent.
+
+See the `ipsec` skill for standards (RFC 9370, ML-KEM IKEv2 draft, RFC 8784 PPK), and the security plugin's `pki` skill for the standards primer.
+
 ## Reference Files
 
 - `references/concepts.md` -- SD-WAN fundamentals: overlay/underlay architecture, application-aware routing, SLA classes, zero-touch provisioning, orchestration models. Read for "how does SD-WAN work" or cross-platform conceptual questions.

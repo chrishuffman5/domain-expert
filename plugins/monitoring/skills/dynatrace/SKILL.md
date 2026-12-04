@@ -202,6 +202,14 @@ Without deployment markers, Davis cannot correlate anomalies with code changes. 
 **6. Not scoping alerting profiles**
 Default alerting profile notifies on all problems. Create profiles filtered by environment and severity to route production P1 to PagerDuty and staging issues to Slack.
 
+## Post-Quantum Cryptography (PQC)
+
+As of 2026-12, no Dynatrace PQC statement was found [UNVERIFIED]. TLS between OneAgent, ActiveGate and the cluster is decided by each component's runtime (ActiveGate is Java-based, so hybrid TLS needs JDK 27+) and by the Dynatrace SaaS or Managed endpoints.
+
+- **Always test each hop**: OneAgent to ActiveGate, ActiveGate to cluster, and the SaaS tenant endpoint, using `openssl s_client -connect <host>:443 -tls1_3 -groups X25519MLKEM768`.
+- **Prefer routing OneAgents through an environment ActiveGate on a private network**, so that only one hop crosses the internet.
+- **Always mask sensitive data** (data privacy settings) before capture, to reduce what can be harvested.
+
 ## Reference Files
 
 Load these when you need deep knowledge for a specific area:

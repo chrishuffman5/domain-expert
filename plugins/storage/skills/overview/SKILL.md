@@ -154,6 +154,17 @@ This skill covers cross-platform storage fundamentals: access types (block/file/
 5. **"Cloud storage without egress budgeting"** -- Egress costs from S3/Azure Blob/GCS can dwarf storage costs. Model data movement patterns before committing.
 6. **"Single vendor for everything"** -- Different workloads may need different storage. A best-of-breed approach often outperforms a single-vendor strategy.
 
+## Post-Quantum Cryptography (PQC)
+
+Across storage platforms, data at rest is protected by AES-256 (D@RE, SSE, NVE, BitLocker) and needs no PQ change. The quantum (harvest-now-decrypt-later) exposure is in transit: KMIP key retrieval from external key managers, replication links (SnapMirror, Remote Copy, multisite, site replication), object/S3 endpoint TLS, and management TLS/SSH.
+
+- Always inventory those four paths per platform. Prioritize data that must stay confidential past 2030 (NIST IR 8547 deprecates quantum-vulnerable algorithms in 2030 and disallows them in 2035).
+- Always test with `openssl s_client -groups X25519MLKEM768` rather than trusting datasheets. As of 2026-12, few storage vendors document hybrid ML-KEM.
+- Never send replication across untrusted networks unencrypted. When a platform lacks PQ TLS, tunnel it with PQ-capable IPsec.
+- Prefer server-side KMS encryption over customer-supplied keys in headers (SSE-C, CPK, CSEK).
+
+See each technology skill's PQC section (`aws-s3`, `azure-blob`, `gcs`, `minio`, `ceph`, `glusterfs`, `netapp-ontap`, `pure-storage`, `dell-powerstore`, `dell-unity`, `hpe-alletra`, `storage-spaces-direct`). For standards (FIPS 203/204/205, CNSA 2.0), see the security plugin's `overview` and `pki` skills.
+
 ## Reference Files
 
 Load these for deep foundational knowledge:

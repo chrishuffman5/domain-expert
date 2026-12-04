@@ -365,6 +365,17 @@ end
 5. **DNSdist YAML vs Lua confusion** -- DNSdist 2.0 supports both YAML and Lua configuration. Do not mix them in the same deployment. Choose one format and use consistently.
 6. **Recursor YAML migration** -- Recursor 5.2+ recommends YAML but still supports legacy config format. Plan migration to YAML for future compatibility.
 
+## Post-Quantum Cryptography (PQC)
+
+As of 2026-12, PowerDNS publishes no PQC statement; DNSdist DoT/DoH frontends and backends accept an OpenSSL group list (`ecdheCurves` in Lua, `ecdhe_curves` in YAML), so with OpenSSL 3.5+ they can prefer hybrid `X25519MLKEM768`; Auth DNSSEC has no PQC algorithm.
+
+- **Always set `ecdheCurves='X25519MLKEM768:X25519:prime256v1'` and `minTLSVersion='tls1.3'`** on DNSdist TLS/DoH frontends built on OpenSSL 3.5+; this is the harvest-now-decrypt-later exposure. Never list a group the host OpenSSL lacks -- DNSdist refuses to start.
+- **Always encrypt DNSdist-to-backend legs that leave the host** with the same group list.
+- **Never sign zones with a PQC algorithm yet** -- none is supported, PQC signatures exceed the 1232-byte EDNS buffer, and validators treat unknown algorithms as insecure. Keep ECDSA P-256/ED25519; TSIG (HMAC) needs no change.
+
+Read `references/pqc-security.md` for the exposure inventory, DNSdist Lua/YAML config, Recursor/Auth inheritance, verification and interim hardening.
+
 ## Reference Files
 
 - `references/architecture.md` -- Auth Server (backends, DNSSEC, API), Recursor (RPZ, Lua), DNSdist (LB, DoH/DoT)
+- `references/pqc-security.md` -- PQC: DNSdist `ecdheCurves` with OpenSSL 3.5, DNSSEC PQC status, verification

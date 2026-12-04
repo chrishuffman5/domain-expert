@@ -1,0 +1,94 @@
+# NATS: Post-Quantum Cryptography
+
+Last verified: 2026-12-04 against vendor documentation. Claims marked [UNVERIFIED] were not confirmed in a vendor source.
+
+Research note: the shared web research budget was exhausted for this pass. Go `crypto/tls` facts were verified by earlier agents in this effort; NATS-specific statements (nats-server `go.mod`, `curve_preferences` names) could not be checked and are marked. For algorithm standards and certificate strategy, see the `pki` skill in the security plugin.
+
+## Quantum exposure inventory
+
+| Channel | Crypto | HNDL risk (key exchange) | Signature/auth risk |
+|---|---|---|---|
+| Client connections (4222), WebSocket, MQTT listeners | TLS, optional mTLS | High when JetStream streams hold long-lived data | Server cert, client certs |
+| Cluster routes (6222) | TLS/mTLS | High: JetStream RAFT replication of every stream | Route certs |
+| Gateways (superclusters, cross-region) | TLS/mTLS | Very high: WAN traffic | Gateway certs |
+| Leaf nodes (edge to hub) | TLS/mTLS | Very high: often over the internet | Leaf certs |
+| Decentralized auth (operator / account / user JWTs) | Ed25519 signatures (NKeys) | None (no key exchange) | **Forgery later**: operator and account signing keys are long-lived roots of trust |
+| NKey challenge-response | Ed25519 signature over server nonce | None | Forgery later |
+| Auth callout | Signed JWT request/response (Ed25519) | None | Forgery later |
+| JetStream at-rest encryption (`store_cipher`) | Symmetric (ChaCha20-Poly1305 / AES-GCM) | Not quantum-vulnerable at 256-bit keys | Key material handling only |
+
+Priority: key exchange on routes, gateways and leaf nodes (HNDL), then the Ed25519 operator/account key hierarchy (signature forgery once a quantum adversary exists; no PQ alternative yet).
+
+## Vendor PQC status
+
+- **NATS server**: no PQC-specific feature, statement or roadmap found in NATS documentation as of 2026-12-04 [UNVERIFIED: research budget exhausted].
+- **Inherited from Go `crypto/tls`**: Go 1.24+ offers `X25519MLKEM768` by default in TLS 1.3 when `tls.Config.CurvePreferences` is nil, **and** only if the main module's `go.mod` `go` line is >= 1.24 (otherwise the `tlsmlkem` GODEBUG default keeps it off). `GODEBUG=tlsmlkem=0` disables it.
+- **nats-server build**: recent nats-server releases are built with current Go toolchains; whether the release's `go.mod` declares `go 1.24` or later is not confirmed here [UNVERIFIED]; check it (Verification). If it does, the server offers and accepts `X25519MLKEM768` out of the box unless `curve_preferences` is set.
+- **`curve_preferences`**: the nats-server `tls {}` block accepts a `curve_preferences` list. Setting it replaces Go's default list; whether nats-server's name parser accepts an ML-KEM hybrid name is not confirmed [UNVERIFIED]. If it does not, any explicit `curve_preferences` disables PQ key exchange.
+- **NKeys / JWTs**: Ed25519 only; no ML-DSA option found [UNVERIFIED].
+- **Clients**: nats.go (Go defaults as above), nats.java (JDK: hybrid only on JDK 27+, JEP 527), nats.js on Node (Node 22.20+/24.9+ bundle OpenSSL 3.5), nats.py / nats.c (linked OpenSSL; 3.5+ needed), nats.net (.NET: SChannel hybrid groups are off by default on Windows; OpenSSL 3.5+ on Linux).
+
+## Configuration
+
+```hcl
+tls {
+  cert_file: "/etc/nats/server.pem"
+  key_file:  "/etc/nats/server-key.pem"
+  ca_file:   "/etc/nats/ca.pem"
+  verify:    true
+  # min_version: "1.3"   # if your nats-server version supports it [UNVERIFIED]; TLS 1.2 cannot carry ML-KEM
+  # Do NOT set curve_preferences unless you have confirmed it accepts the hybrid name;
+  # omitting it keeps Go's default list, which leads with X25519MLKEM768.
+}
+
+cluster  { tls { cert_file: "...", key_file: "...", ca_file: "...", verify: true } }
+gateway  { tls { cert_file: "...", key_file: "...", ca_file: "...", verify: true } }
+leafnodes{ tls { cert_file: "...", key_file: "...", ca_file: "...", verify: true } }
+```
+
+Rules:
+
+- Never set `GODEBUG=tlsmlkem=0` in the server or client environment (systemd unit, container env, Helm values).
+- Never copy a classical `curve_preferences` list from older hardening guides; in Go an explicit list replaces the PQ default.
+- Upgrade every server in a cluster/supercluster and every leaf node: one old Go build keeps that route/gateway/leaf link classical.
+- Go clients you build: keep `go.mod` at `go 1.24`+ and leave `CurvePreferences` nil.
+- Protect operator and account signing keys offline (they are the long-lived signature roots); use scoped signing keys so rotation is cheap when a PQ signature scheme arrives.
+
+## Verification
+
+```bash
+# Which Go the binary was built with and its go.mod go line / GODEBUG settings
+go version -m $(command -v nats-server) | grep -Ei '^\S+: go|godebug|DefaultGODEBUG'
+
+# NATS sends INFO in plaintext first, then upgrades; s_client cannot do that dance.
+# Use a client that handles NATS TLS, or test with handshake_first (if enabled on the listener):
+openssl s_client -connect nats.example.com:4222 -tls1_3 -groups X25519MLKEM768 </dev/null 2>/dev/null \
+  | grep -Ei 'Negotiated TLS1.3 group'   # works only when the listener uses TLS-first
+
+# Leaf node / WebSocket listeners that are TLS-first can be tested the same way.
+```
+
+When `go version -m` lists `DefaultGODEBUG=...tlsmlkem=0...`, the build has PQ disabled by its `go.mod` line. A packet capture of the ServerHello `key_share` (codepoint 0x11EC = X25519MLKEM768) is the definitive check for STARTTLS-style NATS connections.
+
+## Interim hardening
+
+- TLS 1.3 only on every listener once clients allow.
+- Run routes, gateways and leaf nodes over private links or a PQ-capable IPsec/WireGuard tunnel when the build or a peer is classical.
+- Enable JetStream encryption at rest with 256-bit keys (`store_cipher`); symmetric crypto is not the quantum weak point.
+- Short-lived TLS certificates with automated rotation.
+- Keep stream retention (`max_age`) no longer than needed for sensitive subjects.
+
+## Gaps and roadmap
+
+- No NATS PQC statement or roadmap confirmed [UNVERIFIED].
+- `curve_preferences` acceptance of hybrid names [UNVERIFIED].
+- PQ signatures for NKeys/JWTs: none found [UNVERIFIED].
+
+## Sources
+
+- Go GODEBUG history (`tlsmlkem`, go.mod `go` line semantics): https://go.dev/doc/godebug (fetched 2026-12-04 by an earlier agent in this effort)
+- Kubernetes blog, "Post-Quantum Cryptography in Kubernetes" (Go 1.24 default and mixed-version fallback; secondary): https://www.kubernetes.dev/blog/2025/07/18/pqc-in-k8s/ (fetched 2026-12-04 by an earlier agent)
+- NATS docs, TLS configuration: https://docs.nats.io/running-a-nats-service/configuration/securing_nats/tls (not fetched in this pass; budget exhausted)
+- OpenJDK JEP 527 (nats.java on JDK 27): https://openjdk.org/jeps/527 (fetched 2026-12-04 by an earlier agent)
+- Microsoft, TLS supported groups (SChannel hybrid groups off by default): https://learn.microsoft.com/en-us/windows/win32/secauthn/tls-supported-groups (fetched 2026-12-04 by an earlier agent)
+- NIST FIPS 203 (ML-KEM): https://csrc.nist.gov/pubs/fips/203/final

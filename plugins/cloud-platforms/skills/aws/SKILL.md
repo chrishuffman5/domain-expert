@@ -279,6 +279,17 @@ Selection shortcuts: new to streaming -> Kinesis Data Streams; prefer open sourc
 | Public IPv4 address | $3.60 |
 | VPC interface endpoint per ENI/AZ | $7.30 + $0.01/GB |
 
+## Post-Quantum Cryptography (PQC)
+
+As of 2026-12, KMS, ACM, Secrets Manager and ECR endpoints accept hybrid `X25519MLKEM768` TLS, ALB/NLB offer it through opt-in `ELBSecurityPolicy-TLS13-*-PQ-2025-09` listener policies (console default; CLI/IaC default is classical), CloudFront offers it to viewers, and KMS has `ML_DSA_*` signing and `ML_KEM_*` keys. Whether a call is PQ-protected depends on the client SDK/runtime.
+
+- Always set a `-PQ-` listener policy explicitly in Terraform/CloudFormation/CDK. Why: the IaC default `ELBSecurityPolicy-2016-08` is classical, so un-pinned listeners stay harvest-now-decrypt-later exposed.
+- Always verify with CloudTrail `tlsDetails.keyExchange` rather than assuming; old SDKs, OpenSSL < 3.5 and Go modules below go 1.24 silently negotiate classical key exchange.
+- Always protect data with symmetric KMS keys (AES-256 is quantum-resistant). Never use RSA `ENCRYPT_DECRYPT` or ECDH `KEY_AGREEMENT` keys for long-lived confidentiality.
+- Use `ML_DSA_65`/`ML_DSA_87` KMS keys for new long-lived signatures (release artifacts, firmware). See the `aws-secrets` and `aws-lb` skills for service depth.
+
+Read `references/pqc-security.md` for the platform exposure inventory, per-service status, IaC/CLI snippets, CloudTrail verification queries, and gaps (VPN, Transfer Family, API Gateway).
+
 ## Reference Files
 
 - `references/compute.md` — EC2 families and generations, Graviton, pricing models, Lambda cost/limits, ECS vs EKS, Fargate sizing, Auto Scaling, right-sizing, Outposts vs Local Zones vs Wavelength.
@@ -294,6 +305,7 @@ Selection shortcuts: new to streaming -> Kinesis Data Streams; prefer open sourc
 - `references/operations.md` — operational-excellence principles, deployment strategies and rollback, CloudWatch cross-account observability and SLOs, X-Ray, Systems Manager surface.
 - `references/serverless.md` — Lambda layers/extensions/edge, concurrency and scaling, API Gateway REST vs HTTP, Step Functions, EventBridge.
 - `references/messaging.md` — SQS vs SNS vs EventBridge vs Kinesis, FIFO and high-throughput mode, fan-out patterns, cost shape.
+- `references/pqc-security.md` — post-quantum status across AWS endpoints, ELB/CloudFront PQ policies, KMS ML-DSA/ML-KEM keys, client SDK requirements, verification, gaps. Read for quantum-readiness or TLS policy questions.
 - `references/cost.md` — cost pillar, tooling, purchasing options, right-sizing process, cost traps, estimation templates, checklist.
 
 ## Diagnostic Scripts

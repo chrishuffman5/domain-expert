@@ -272,3 +272,13 @@ network-test:
 6. **WSL2 networking** -- WSL2 uses a NAT bridge. Container management IPs are accessible from WSL but may not be reachable from the Windows host without port forwarding.
 
 7. **Not saving configs** -- `clab destroy` removes all container state. Use `clab save` or startup-config files to preserve configuration across lab restarts.
+
+## Post-Quantum Cryptography (PQC)
+
+As of 2026-12, containerlab has no crypto role of its own: the SSH/TLS/IPsec in a lab is whatever each node image implements. That makes it a good place to test PQC interop before production: for example strongSwan 6 or OpenSSH 10 Linux nodes against vendor NOS images, checking RFC 9370 ML-KEM or `mlkem768x25519-sha256` negotiation.
+
+- **Always pin node image versions in PQC tests.** PQ support is per release, and `latest` makes results unreproducible.
+- **Verify on the wire, not from config:** capture on a link (`ip netns exec`/`tcpdump` on the veth, or Wireshark via the `clab` host) and check the negotiated groups in IKE_SA_INIT/IKE_INTERMEDIATE or the TLS ServerHello.
+- Never treat lab results as proof for production hardware: crypto offload paths and FIPS modes can differ. [UNVERIFIED per vendor]
+
+See the `ipsec`, `vpn` and device vendor skills for what each platform supports.

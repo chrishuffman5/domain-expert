@@ -265,6 +265,17 @@ Several vendors offer commercially supported SONiC:
 
 7. **Missing ASIC counters in troubleshooting** -- Always check both kernel-level counters (`show interfaces counters`) and SAI-level counters for packet drops. Drops can occur at the SAI/ASIC level without appearing in kernel stats.
 
+## Post-Quantum Cryptography (PQC)
+
+As of 2026-12, SONiC has no project PQC statement located here; SSH and TLS follow the Debian base of the image (bookworm: OpenSSH 9.2 with the `sntrup761x25519` hybrid by default, OpenSSL 3.0 without ML-KEM; trixie: OpenSSH 10.0 `mlkem768x25519-sha256`, OpenSSL 3.5 `X25519MLKEM768`), and sonic-gnmi follows its Go toolchain.
+
+- Always check the base (`cat /etc/debian_version`, `openssl version`, `ssh -V`) and measure the gNMI handshake with `openssl s_client -groups X25519MLKEM768`; never assume a branch is PQ.
+- Never pin `KexAlgorithms` in sshd_config to a classical-only list, because that removes the default PQ hybrid.
+- Always build Go components (sonic-gnmi, mgmt-framework) with Go 1.24+ and a go.mod `go` line >= 1.24 so crypto/tls offers X25519MLKEM768.
+- Use MACsec profiles with `GCM-AES-XPN-256` and high-entropy static CAKs on DCI links.
+
+Read `references/pqc-security.md` for the exposure inventory, per-component status, config, verification and interim hardening.
+
 ## Reference Files
 
 Load these when you need deep knowledge:

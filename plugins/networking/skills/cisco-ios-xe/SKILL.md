@@ -155,6 +155,17 @@ Best for: greenfield Catalyst 9000 deployments, SGT micro-segmentation, centrali
 5. **Telnet still enabled** -- IOS-XE 17.18+ warns on insecure protocols. Disable Telnet proactively.
 6. **No config archive** -- Configure `archive` for automatic configuration backups on every write.
 
+## Post-Quantum Cryptography (PQC)
+
+As of 2026-12, IOS XE 26.1+ supports hybrid IKEv2 with ML-KEM (`pqc mlkem768` in the IKEv2 proposal) and RFC 8784 PPK; Cisco's quantum-safe roadmap lists PQC for SSH, TLS and MACsec on IOS XE routing, switching and wireless "by 2026 Dec", with exact releases and algorithm names not yet confirmed here.
+
+- Always keep a classical group in IKEv2 and add `pqc mlkem768 optional`, then switch to `required` once every peer supports it; use `ppk manual` for peers without ML-KEM.
+- Always check the SSH KEX offer (`ssh -vv`, `nmap --script ssh2-enum-algos`) after each upgrade. Never pin `ip ssh server algorithm kex` to a classical-only list, because that removes PQ hybrids once they ship.
+- Prefer high-entropy static CAKs with `gcm-aes-xpn-256` for MACsec. 802.1X-derived CAKs inherit the EAP-TLS key exchange and are harvest-now-decrypt-later exposed.
+- Manage devices through a PQ-capable jump host (OpenSSH 10.0+) until IOS XE SSH/TLS offers hybrid key exchange.
+
+Read `references/pqc-security.md` for the exposure inventory, roadmap and "Core" platforms, IKEv2/PPK config, verification commands and interim hardening.
+
 ## Version-Specific Guidance
 
 | Version | Reference | What's version-specific |

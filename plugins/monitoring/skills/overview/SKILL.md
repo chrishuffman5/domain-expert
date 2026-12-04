@@ -237,6 +237,15 @@ For tool-specific implementation guidance, use:
 - the `opentelemetry` skill -- Collector configuration (receivers, processors, exporters), auto-instrumentation, manual instrumentation, context propagation, sampling strategies, OTLP protocol, backend integrations.
 - the `datadog`, `newrelic`, `dynatrace`, `splunk`, `zabbix`, `nagios`, `pagerduty` skills -- respective tool-specific implementation.
 
+## Post-Quantum Cryptography (PQC)
+
+Telemetry pipelines ship logs, traces and metrics (often with PII and secrets) off-host, frequently to SaaS backends. That makes them harvest-now-decrypt-later exposure, and agent-to-backend key exchange is the priority.
+
+- **Always identify where TLS is decided**: Go `crypto/tls` for Prometheus, Grafana, the OTel Collector, Beats/Agent and the Datadog/New Relic Go agents (PQ by default when built with Go 1.24+ and `go.mod` >= 1.24). The JDK for Elasticsearch, Logstash and Java agents (hybrid needs JDK 27+). OpenSSL 3.5+ for Zabbix, Nagios/NRPE and Splunk 10.4+. Vendor endpoints for SaaS.
+- **Never assume a SaaS intake endpoint is PQ.** Test it with `openssl s_client -tls1_3 -groups X25519MLKEM768`.
+- **Always reduce what you ship.** Redact and drop sensitive attributes at the agent or collector.
+- See each technology skill (e.g. `splunk`, `elk`, `opentelemetry`) for specifics, and the `pki` skill in the security plugin for standards.
+
 ## Reference Files
 
 Load these when you need deep knowledge for a specific area:

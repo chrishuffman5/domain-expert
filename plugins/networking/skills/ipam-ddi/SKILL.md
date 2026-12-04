@@ -177,6 +177,15 @@ DNS is both a critical service and a primary attack vector:
 
 6. **Skipping network discovery** -- Deploying DDI without discovery means the IPAM database is immediately stale. Enable SNMP/ARP/DHCP discovery from Day 1.
 
+## Post-Quantum Cryptography (PQC)
+
+As of 2026-12, neither Infoblox nor EfficientIP publishes a PQC roadmap found in this review [UNVERIFIED]. In DDI the quantum-relevant traffic is TLS: GUI/REST API sessions (which carry admin credentials and full IPAM data), appliance-to-appliance Grid/replication links, cloud-management connections, and DoT/DoH services -- all harvest-now-decrypt-later exposed. DHCP has no public-key crypto; DNSSEC signing is authentication only and has no standardized PQC algorithm.
+
+- **Always ask DDI vendors for PQC/CNSA 2.0 roadmaps, ML-KEM TLS support and FIPS 140-3 status** during selection and renewal; appliances cannot be fixed by upgrading OpenSSL yourself.
+- **Always keep DDI management and replication on isolated networks or PQC-capable VPNs/proxies** until the vendor ships hybrid ML-KEM.
+- **Run IPAM automation (Ansible, Terraform, Python) on clients with OpenSSL 3.5+** so the client side is ready when the appliance is.
+- Platform detail: the `infoblox` and `efficientip` skills; DNS-engine detail: the `dns` skill; standards primer: the security plugin's `pki` skill.
+
 ## Reference Files
 
 - `references/concepts.md` -- DDI fundamentals: DNS/DHCP/IPAM integration, IP address lifecycle, DHCP fingerprinting, Grid architecture patterns, DNSSEC. Read for "how does X work" or cross-platform conceptual questions.

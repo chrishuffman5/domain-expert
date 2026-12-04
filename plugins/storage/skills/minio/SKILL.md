@@ -92,8 +92,20 @@ Client HTTP/S -> TLS -> Auth (IAM) -> S3 API Handler -> ObjectLayer
 
 The archived community repository remains functional but receives no patches.
 
+## Post-Quantum Cryptography (PQC)
+
+As of 2026-12, MinIO inherits PQ from Go `crypto/tls`. The community go.mod declares `go 1.24.0`, which enables hybrid `X25519MLKEM768` by default unless MinIO's TLS config pins curves (not confirmed). No MinIO or AIStor PQC statement was found. At-rest SSE (AES-256-GCM via KES) is already quantum-resistant.
+
+- Always verify the S3 API, KES, and replication targets with `openssl s_client -groups X25519MLKEM768`. Curve pinning or a fallback to an older binary silently disables PQ.
+- Never set `GODEBUG=tlsmlkem=0`. Never leave internode or site-replication traffic unencrypted.
+- Use SSE-KMS through KES, not SSE-C, so data keys never travel in requests.
+- If the binary is classical, terminate TLS on a PQ-capable proxy (OpenSSL 3.5+, Go 1.24+, AWS-LC).
+
+Read `references/pqc-security.md` for the exposure inventory, Go build rules, KES notes, and verification steps.
+
 ## Reference Files
 
 - `references/architecture.md` -- Erasure coding, storage hierarchy, request pipeline, KES, site replication, Operator, notifications, ILM, IAM
 - `references/best-practices.md` -- Hardware sizing, EC selection, bucket design, security hardening, K8s deployment, performance tuning, backup strategy
 - `references/diagnostics.md` -- mc admin commands, health checks, drive failures, healing, performance benchmarks, network diagnostics, common issues
+- `references/pqc-security.md` -- Post-quantum exposure inventory, vendor/inherited PQC status, configuration, verification, interim hardening

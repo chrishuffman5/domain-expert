@@ -105,6 +105,14 @@ Default NoData behavior varies. Set the NoData state to `Normal` if gaps are exp
 **6. Not using Go templates in contact points**
 Default notification messages lack context. Customize with Go templates to include alert details, runbook URLs, and relevant labels.
 
+## Post-Quantum Cryptography (PQC)
+
+As of 2026-12, Grafana Labs publishes no PQC statement. Self-hosted Grafana serves HTTPS and calls data sources with Go `crypto/tls`, which offers hybrid `X25519MLKEM768` by default from Go 1.24 when the build's `go.mod` declares `go 1.24`+. Grafana Cloud endpoints are Grafana-operated.
+
+- **Always verify, don't assume**: `openssl s_client -connect grafana.example.com:443 -tls1_3 -groups X25519MLKEM768`. Check `go version -m` on the binary for `tlsmlkem=0`.
+- **When Grafana sits behind a reverse proxy**, the proxy decides the browser leg (see the `nginx`/`haproxy` skills). Keep the proxy-to-Grafana leg on a private network.
+- **Never forget data-source connections** (Prometheus, Loki, SQL databases). Each is a separate TLS leg decided by both ends.
+
 ## Reference Files
 
 Load these when you need deep knowledge for a specific area:

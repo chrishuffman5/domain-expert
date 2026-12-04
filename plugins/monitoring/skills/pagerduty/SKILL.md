@@ -157,6 +157,14 @@ Teams that do not track MTTA/MTTR cannot identify systematic problems. Review we
 | Global Admin | Organization-wide configuration |
 | Stakeholder | Read-only incident visibility (lower-cost license) |
 
+## Post-Quantum Cryptography (PQC)
+
+As of 2026-12, no PagerDuty PQC statement was found [UNVERIFIED]. PagerDuty is SaaS: TLS on the Events/REST APIs and on webhooks is decided by PagerDuty's endpoints and by the client or receiver stack.
+
+- **Always test the API endpoint**: `openssl s_client -connect events.pagerduty.com:443 -tls1_3 -groups X25519MLKEM768`. Make sure integrations run on PQ-capable runtimes (Go 1.24+, Node 22.20+, OpenSSL 3.5+, JDK 27+).
+- **For webhooks, your receiver decides the TLS leg.** Webhook signatures are HMAC-SHA256, which is symmetric and not quantum-weak. Keep the signing secret rotated.
+- Keep secrets and PII out of alert payloads. Incident data is retained and forwarded to many tools.
+
 ## Reference Files
 
 Load these when you need deep knowledge for a specific area:

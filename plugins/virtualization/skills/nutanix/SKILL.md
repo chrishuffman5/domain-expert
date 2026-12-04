@@ -214,6 +214,16 @@ Flow policies should use categories (tag-based VM grouping), not individual VM r
 **10. Ignoring LCM compatibility matrix**
 AOS, AHV, NCC, and Prism Central versions must be compatible. Check the Nutanix compatibility matrix before upgrading any component.
 
+## Post-Quantum Cryptography (PQC)
+
+As of 2026-12, no Nutanix PQC feature or roadmap (ML-KEM for Prism/replication, ML-DSA certificates) was located [UNVERIFIED]; treat Prism, KMIP and replication transport as classical. Data at rest (DARE/SED) is AES-256 and not quantum-vulnerable.
+
+- Always carry async/NearSync/Leap replication between sites inside a PQC-capable VPN or IPsec tunnel (see the `ipsec` skill). Why: replicated VM data crossing the WAN is the largest harvest-now-decrypt-later target.
+- Always isolate Prism, CVM and KMIP traffic, and pick an external KMS whose KMIP endpoint can move to hybrid ML-KEM TLS.
+- Upgrade AOS/AHV/Prism Central on cadence; PQC will arrive through platform library updates, not configuration.
+
+Read `references/pqc-security.md` for the exposure inventory, verification probes, and interim hardening.
+
 ## Reference Files
 
 Load these when you need deep knowledge for a specific area:
@@ -221,3 +231,4 @@ Load these when you need deep knowledge for a specific area:
 - `references/architecture.md` -- AHV/CVM node architecture, DSF storage internals, networking/Flow, data protection (Protection Domains, NearSync, Metro, Leap), Prism management planes, CVM service stack. Read for "how does X work" questions.
 - `references/diagnostics.md` -- acli/ncli diagnostic commands, NCC health checks, CVM service management, log locations, common issues table, upgrade troubleshooting. Read when troubleshooting errors or performance.
 - `references/best-practices.md` -- Sizing guidance, RF selection, data locality optimization, NCC usage, upgrade order, container configuration, network design, backup strategy. Read for design and operations questions.
+- `references/pqc-security.md` -- Post-quantum exposure (Prism TLS, replication, KMIP, DARE), vendor status, verification, interim hardening. Read for quantum-readiness questions.

@@ -190,6 +190,14 @@ Nagios expertise translates directly to Zabbix (similar mental model) and partia
 
 For detailed migration steps, load `references/migration.md`.
 
+## Post-Quantum Cryptography (PQC)
+
+As of 2026-12, Nagios publishes no PQC statement. NRPE and NCPA link the host's OpenSSL, and the web UI is served by Apache httpd. PQC is therefore decided by the host OpenSSL: version 3.5+ offers hybrid `X25519MLKEM768` by default in TLS 1.3 (RHEL 10.1+, Debian 13, Ubuntu 26.04).
+
+- **Never run NRPE in legacy anonymous-DH mode.** Configure certificates (`ssl_cert_file`, `ssl_privatekey_file`, `ssl_client_certs`) and `ssl_version=TLSv1.2+` or 1.3. Anonymous DH is broken today, regardless of quantum attacks.
+- **Always check the OpenSSL on both ends** of each check (`openssl version` on the Nagios server and on the agents). An old agent keeps that link classical.
+- **Verify** the web UI and NCPA (5693) with `openssl s_client -connect <host>:<port> -tls1_3 -groups X25519MLKEM768`.
+
 ## Reference Files
 
 Load these when you need deep knowledge for a specific area:

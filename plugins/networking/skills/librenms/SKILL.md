@@ -288,6 +288,16 @@ GET /api/v0/devices?type=hostname&query=switch
 
 8. **Missing 64-bit SNMP counters** -- High-speed interfaces (1G+) wrap 32-bit counters quickly. Ensure LibreNMS uses ifXTable (ifHCInOctets) by enabling 64-bit counter support.
 
+## Post-Quantum Cryptography (PQC)
+
+As of 2026-12, LibreNMS has no PQC setting and no PQC statement in its documentation. The web UI/API is PHP behind nginx or Apache, so that server's OpenSSL decides key exchange (3.5+ can offer `X25519MLKEM768`). Polling uses SNMPv3 USM (HMAC + AES with shared secrets, no public-key crypto, so not harvest-now-decrypt-later exposed). Oxidized config backups use SSH, whose KEX is decided by the device and Oxidized's Ruby net-ssh. [UNVERIFIED net-ssh ML-KEM support]
+
+- **Always use SNMPv3 authPriv** with SHA-2 auth and AES privacy where the devices support it. Never poll with v1/v2c across untrusted networks.
+- **Terminate the web UI/API on OpenSSL 3.5+** (`ssl_ecdh_curve X25519MLKEM768:X25519:prime256v1` in nginx). Keep distributed pollers' links to MySQL/Redis/RRDcached on private networks or TLS.
+- Treat Oxidized's stored device configs and credentials as long-lived secrets: encrypt at rest, and keep collection on the management network.
+
+See the `nginx` skill for proxy-side PQ TLS.
+
 ## Reference Files
 
 Load these when you need deep knowledge:

@@ -132,6 +132,14 @@ Classic agent requires UserParameters and external scripts for database and cont
 **6. Passive proxy mode in firewalled environments**
 Passive proxy requires the server to initiate connections to the proxy. Active proxy mode is preferred since only the proxy needs outbound access.
 
+## Post-Quantum Cryptography (PQC)
+
+As of 2026-12, Zabbix publishes no PQC statement. Server, proxy and agent encryption (`TLSConnect`/`TLSAccept` = `cert` or `psk`) uses the OpenSSL or GnuTLS that Zabbix was built with. An OpenSSL 3.5+ build offers hybrid `X25519MLKEM768` by default in TLS 1.3 for certificate mode [UNVERIFIED for Zabbix builds]. The frontend is decided by its web server, and the Java gateway by its JDK.
+
+- **Always check the linked library** (`ldd $(command -v zabbix_server) | grep -Ei 'ssl|gnutls'`) on server, proxies and agents. One old agent or proxy keeps its link classical.
+- **Use PSK mode with random 256-bit keys for WAN proxy-to-server links if the build is classical.** A recorded PSK session stays protected as long as the PSK remains secret. Certificate mode relies on (EC)DHE key exchange and needs the hybrid to resist harvesting.
+- **Never leave `TLSConnect=unencrypted`** on links that cross untrusted networks. Plaintext is a bigger risk today.
+
 ## Reference Files
 
 Load these when you need deep knowledge for a specific area:

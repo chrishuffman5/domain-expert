@@ -272,6 +272,15 @@ Detached EBS volumes, unattached Managed Disks, and reserved static IPs all incu
 **12. Not using committed/reserved pricing for steady-state workloads**
 On-demand pricing for instances running 24/7 wastes significant budget. Use Reserved Instances (AWS), Reserved VM Instances (Azure), or Committed Use Discounts (GCP) for predictable workloads.
 
+## Post-Quantum Cryptography (PQC)
+
+As of 2026-12, PQC for cloud VMs is decided in three places, not by EC2/Azure VM/Compute Engine themselves: the guest OS (OpenSSH 10.0 defaults to `mlkem768x25519-sha256`; OpenSSL 3.5 offers `X25519MLKEM768`), the provider API endpoints your CLI calls (AWS KMS/ACM/Secrets Manager/ECR and `*.googleapis.com` accept hybrid ML-KEM; Azure endpoints are not documented), and the load balancer in front (ALB/NLB `-PQ-` policies and GCP load balancers are opt-in; Azure Front Door is on by default).
+
+- Always build images on PQ-default distributions (Debian 13, Ubuntu 26.04, RHEL 10.1+, recent Amazon Linux [UNVERIFIED]) so guest SSH and TLS negotiate ML-KEM without extra configuration.
+- Prefer SSM Session Manager, `az ssh`/Bastion, or IAP tunnels over public SSH; the tunnel's TLS and the guest's SSH KEX both matter, so never pin classical-only `KexAlgorithms`.
+- Never worry about disk encryption here (EBS, Managed Disks, Persistent Disk use AES-256); the exposure is traffic in transit and RSA-wrapped CMKs.
+- See the `aws`, `azure`, `gcp` skills (cloud-platforms plugin) for provider PQC status, and the `os` plugin distribution skills for guest defaults.
+
 ## Reference Files
 
 Load these when you need deep knowledge for a specific area:

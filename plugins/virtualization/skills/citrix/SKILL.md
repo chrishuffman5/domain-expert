@@ -215,6 +215,16 @@ Deleting a snapshot does not immediately reclaim space. Coalescing runs as a bac
 **10. Applying patches without testing on a non-production host first**
 XenServer hotfixes can cause regressions. Always test on a non-production host and verify `xe patch-list` output before rolling across the pool.
 
+## Post-Quantum Cryptography (PQC)
+
+As of 2026-12, no XenServer/Citrix Hypervisor/XCP-ng PQC feature or roadmap was located [UNVERIFIED]; XAPI (443), pool traffic and dom0 SSH follow dom0's OpenSSL/OpenSSH, so treat them as classical. Adjacent Citrix products differ: NetScaler Gateway documents front-end hybrid PQC (see the `netscaler` skill).
+
+- Always isolate management, storage and migration networks, and carry cross-site XenMotion and backup traffic in a PQC-capable VPN (see the `ipsec` skill). Why: recorded migration streams are a harvest-now-decrypt-later target.
+- Always enable pool TLS verification with CA-signed, short-lived XAPI certificates, and require TLS 1.2+ clients.
+- Encrypt long-lived guest data inside the guest (AES-256); SR storage traffic is typically plaintext.
+
+Read `references/pqc-security.md` for the exposure inventory, verification probes, and gaps.
+
 ## Reference Files
 
 Load these when you need deep knowledge for a specific area:
@@ -222,3 +232,4 @@ Load these when you need deep knowledge for a specific area:
 - `references/architecture.md` -- Xen hypervisor internals, dom0/domU model, XAPI toolstack, storage subsystem, networking, HA, pool management, XenMotion. Read for "how does X work" questions.
 - `references/diagnostics.md` -- xe diagnostic commands, log locations, common issues table, performance monitoring, SR troubleshooting, HA debugging. Read when troubleshooting errors or performance.
 - `references/best-practices.md` -- Pool design, storage selection, dom0 sizing, network separation, backup strategy, patching, monitoring. Read for design and operations questions.
+- `references/pqc-security.md` -- Post-quantum exposure (XAPI TLS, pool traffic, XenMotion, dom0 SSH), vendor status, verification, interim hardening. Read for quantum-readiness questions.

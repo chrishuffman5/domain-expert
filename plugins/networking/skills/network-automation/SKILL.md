@@ -242,6 +242,16 @@ Always use idempotent operations (resource modules, Terraform resources) over ra
 | Terraform, HCL, provider, state, plan, apply, ACI/Meraki/PAN-OS/FortiOS/F5 Terraform | the `terraform-network` skill |
 | NetBox, IPAM, DCIM, source of truth, pynetbox, nb_inventory | the `netbox` skill (see `references/versions/4.5.md` for version specifics) |
 
+## Post-Quantum Cryptography (PQC)
+
+As of 2026-12, PQC for network automation is decided by the transport stack of the controller and of each managed device, not by Ansible, Terraform or NetBox themselves. SSH needs both ends to support a hybrid KEX (OpenSSH 10.0 defaults to `mlkem768x25519-sha256`), and HTTPS APIs need both ends to offer `X25519MLKEM768`. Most network OSes do not yet offer either.
+
+- **Always inventory automation transports** (SSH/network_cli, NETCONF, REST/HTTPS APIs, source-of-truth API, state backends) and the library that drives each one (OpenSSH, Paramiko, libssh, Go crypto/tls, Python/OpenSSL).
+- **Prefer controllers that already offer PQ** (OpenSSH 10+, libssh 0.12+, Go 1.24+ with `go` >= 1.24 in go.mod, OpenSSL 3.5+), so PQ is negotiated wherever a device catches up.
+- **Always keep management traffic on an out-of-band network or inside a PQ tunnel** while device-side support lags. Store credentials and Terraform state with AES-256 / KMS protection.
+
+See the `ansible-network`, `terraform-network` and `netbox` skills, and the device vendor skills for device-side SSH/TLS status.
+
 ## Reference Files
 
 - `references/concepts.md` -- NetOps fundamentals: IaC principles, GitOps for network, source of truth pattern, config drift detection, declarative vs imperative, idempotency, CI/CD pipeline design. Read for "how does X work" or strategy questions.

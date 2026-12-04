@@ -187,6 +187,17 @@ Cloud-based platform for wireless location analytics:
 
 8. **Ignoring 6 GHz AFC** -- For standard power 6 GHz operation, AFC (Automated Frequency Coordination) must be configured. Without AFC, APs operate in low-power indoor mode with reduced coverage.
 
+## Post-Quantum Cryptography (PQC)
+
+As of 2026-12, the 17.x releases in this skill have no PQC features. Cisco's Quantum-Safe roadmap lists wireless IOS XE IPsec/MACsec/SSH/TLS for delivery by December 2026, more TLS use cases by June 2027, and over-the-air PQC via "security profiles 16 and 18" in early January 2027. Release and command details are unverified.
+
+- Always prefer WPA3-Enterprise with EAP-TLS. The (EC)DHE inside EAP decides whether recorded Wi-Fi traffic can be decrypted later, and that is negotiated between the RADIUS server and the supplicant, not the WLC (see the `cisco-ise` skill).
+- Never describe WPA3-SAE as quantum-safe. Its elliptic-curve PAKE lets a future quantum attacker run offline guessing against recordings, so use long random passphrases.
+- Always protect CAPWAP over untrusted transport (data DTLS or a PQ-capable IPsec underlay), and use RadSec/DTLS RADIUS with Message-Authenticator.
+- Plan for ML-DSA EAP certificates (~5 KB each) by testing EAP and RADIUS timers before you pilot them.
+
+Read `references/pqc-security.md` for the exposure inventory, roadmap detail, EAP sizing, verification and interim hardening.
+
 ## Version-Specific Guidance
 
 | Version | Reference | What's version-specific |
@@ -199,3 +210,4 @@ Load these when you need deep knowledge:
 - `references/architecture.md` -- 9800 WLC platform details, deployment modes, AP models, DNA Spaces, CAPWAP internals. Read for "how does X work" architecture questions.
 - `references/diagnostics.md` -- Radioactive tracing, show wireless commands, client troubleshooting, AP join debugging, WLC health monitoring. Read when troubleshooting.
 - `references/best-practices.md` -- RF design, WLAN configuration, FlexConnect vs centralized selection, security, RRM tuning, upgrade procedures. Read for design and operations questions.
+- `references/pqc-security.md` -- Post-quantum exposure inventory, vendor PQC status, configuration, verification, interim hardening. Read for any PQC, ML-KEM, ML-DSA, harvest-now-decrypt-later or CNSA 2.0 question.

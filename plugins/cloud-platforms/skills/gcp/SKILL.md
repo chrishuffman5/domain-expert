@@ -179,6 +179,16 @@ Event Sources -> Eventarc -> Cloud Run/Functions -> Downstream (BigQuery, Firest
 - **Streaming:** Pub/Sub -> Dataflow -> BigQuery/Bigtable/Cloud Storage
 - **Lakehouse:** Cloud Storage (Parquet/Iceberg) <-> BigLake <-> BigQuery -> Looker
 
+## Post-Quantum Cryptography (PQC)
+
+As of 2026-12, Google states `*.googleapis.com` endpoints offer hybrid ML-KEM key exchange, Application/proxy load balancers support opt-in `X25519MLKEM768` on TLS 1.3, and Cloud KMS has GA ML-KEM, ML-DSA and SLH-DSA keys; GKE service mesh PQC is on the 2026/2027 roadmap.
+
+- Always enable the post-quantum option on external load balancers. Why: it is opt-in and the default stays classical (harvest-now-decrypt-later exposed).
+- Always keep clients on PQ-capable stacks (Go 1.24+ with go.mod `go` >= 1.24, OpenSSL 3.5+, Node 22.20+); googleapis.com only negotiates ML-KEM when the client offers it.
+- Keep CMEK keys symmetric; move RSA `ASYMMETRIC_DECRYPT` usage for long-lived data to envelope encryption or Cloud KMS ML-KEM, and use ML-DSA/SLH-DSA keys for new long-lived signatures. See the `gke` and `gcp-iam` skills.
+
+Read `references/pqc-security.md` for the platform exposure inventory, status by service, gcloud snippets, verification probes, and gaps (Cloud VPN, CAS, ALTS).
+
 ## Reference Files
 
 Load these when you need deep knowledge for a specific area:
@@ -189,4 +199,5 @@ Load these when you need deep knowledge for a specific area:
 - `references/networking.md` -- Global VPC, Shared VPC, Private Service Connect, Load Balancing (types), Cloud CDN, Cloud Armor, Cloud DNS, Interconnect vs VPN, Network Service Tiers, egress pricing. Read for network architecture.
 - `references/security.md` -- IAM (hierarchy, custom roles, service accounts, Workload Identity Federation), Organization Policies, VPC Service Controls, Secret Manager, SCC (Standard/Premium/Enterprise), Cloud KMS, IAP. Read for security architecture.
 - `references/ai-data.md` -- Vertex AI (AutoML, custom training, Model Garden, prediction, MLOps), TPUs, BigQuery ML, Pub/Sub (Standard vs Lite), Dataflow, Dataproc, Data Fusion, Composer, Eventarc, Cloud Build, Artifact Registry. Read for AI/ML and data pipeline decisions.
+- `references/pqc-security.md` -- Post-quantum status across Google Cloud (googleapis.com, load balancers, Cloud KMS PQ keys), verification probes, interim hardening. Read for quantum-readiness questions.
 - `references/cost.md` -- SUDs, CUDs, custom machine types, free tier, billing export to BigQuery, labels, Recommender, strategic playbook, cost comparison vs AWS/Azure. Read for cost optimization guidance.

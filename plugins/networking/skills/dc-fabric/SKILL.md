@@ -148,6 +148,16 @@ VXLAN adds 50 bytes of overhead. All fabric links (leaf-to-spine, spine-to-spine
 
 6. **Ignoring east-west security** -- Traditional perimeter firewalls inspect north-south traffic only. DC fabrics need micro-segmentation (ACI contracts, NSX DFW, or host-based firewalls) for east-west traffic between workloads.
 
+## Post-Quantum Cryptography (PQC)
+
+VXLAN/EVPN overlays are unencrypted and fabric routing authentication is symmetric, so quantum risk in a DC fabric sits in controller and management channels (APIC, NSX Manager, Nexus Dashboard, Apstra and CloudVision HTTPS/API, SSH, gNMI) and in DCI encryption.
+
+- Always encrypt DCI and multi-site paths: MACsec or CloudSec with 256-bit keys, or IPsec with hybrid ML-KEM or RFC 8784 PPK on a PQ-capable edge.
+- Always verify controller handshakes from a client (`openssl s_client -groups X25519MLKEM768`) after upgrades. Cisco's roadmap lists ACI SSH and HTTPS/API TLS, plus NX-OS SSH and MACsec, "by 2026 Dec".
+- Never pin classical-only TLS/SSH algorithm lists on controllers or switches, because that blocks hybrids as vendors ship them.
+
+See the `cisco-aci`, `cisco-nxos`, `arista-eos`, `juniper-junos` and `sonic` skills for platform status, and the `ipsec` skill for PQ IPsec design.
+
 ## Reference Files
 
 - `references/concepts.md` -- Spine-leaf topology, VXLAN/EVPN overlay vs underlay, ACI vs NSX vs open fabric comparison. Read for architecture and design questions.

@@ -37,7 +37,7 @@ For cross-platform storage questions (technology selection, SAN vs NAS, comparis
    - FlexCache write-back (9.15.1+)
    - ARP/AI with no learning period (9.16.1+)
    - JIT privilege elevation, ONTAP Cloud Mediator (9.17.1+)
-   - mTLS for cluster back-end, post-quantum crypto (9.18.1+)
+   - mTLS for cluster back-end, post-quantum crypto (9.18.1+; scope unverified, see the PQC section)
 
 3. **Load context** -- Read the relevant reference file for deep technical detail.
 
@@ -99,6 +99,17 @@ All new AFF/FAS/ASA systems ship with ONTAP One — a single NLF enabling SnapMi
 | SnapMirror lag | > 2x schedule | Unhealthy | `snapmirror show -fields lag-time` |
 | Spare disk count | < 2 per node | 0 spares | `storage aggregate show-spare-disks` |
 
+## Post-Quantum Cryptography (PQC)
+
+As of 2026-12, ONTAP 9.18.1 is described as adding post-quantum algorithm support for data in transit, but this pass could not confirm the scope, algorithms, or defaults against NetApp documentation. Treat earlier releases as classical. At-rest NVE/NAE/NSE is AES-256 and already quantum-resistant.
+
+- Always verify each interface with `openssl s_client -groups X25519MLKEM768` (management) or a handshake capture (KMIP, intercluster). Never cite 9.16.1 "PQC groundwork" as a protection.
+- Always encrypt cluster peering (`tls-psk`) with a long random passphrase. A PSK is symmetric, so its secrecy protects SnapMirror traffic.
+- KMIP to external key managers is the main harvest-now-decrypt-later target. Isolate it, and require hybrid groups on both ONTAP and the KMS when available.
+- Never let FIPS mode or a hand-set cipher list drop hybrid groups. Re-check `security config show` after changes.
+
+Read `references/pqc-security.md` for the exposure inventory, ONTAP security commands, verification, and gaps.
+
 ## Version-specific guidance
 
 | Version | Reference | What's version-specific |
@@ -107,13 +118,14 @@ All new AFF/FAS/ASA systems ship with ONTAP One — a single NLF enabling SnapMi
 | ONTAP 9.15.1 | `references/versions/9.15.md` | SnapMirror active sync symmetric active/active, FlexCache write-back, ONTAP Select cluster expansion |
 | ONTAP 9.16.1 | `references/versions/9.16.md` | ARP/AI ransomware detection with no learning period, NVMe namespace space deallocation, IPsec hardware offload |
 | ONTAP 9.17.1 | `references/versions/9.17.md` | JIT privilege elevation, Microsoft Entra as SAML IdP, ONTAP Cloud Mediator, ARP/AI for SAN volumes |
-| ONTAP 9.18.1 | `references/versions/9.18.md` | mTLS for cluster back-end network, post-quantum algorithm support, expanded encryption scalability |
+| ONTAP 9.18.1 | `references/versions/9.18.md` | mTLS for cluster back-end network, post-quantum algorithm support (scope unverified; see `references/pqc-security.md`), expanded encryption scalability |
 
 ## Reference Files
 
 - `references/architecture.md` -- WAFL internals, storage hierarchy, RAID, cluster architecture, multi-protocol, data protection, FabricPool, Trident CSI, StorageGRID
 - `references/best-practices.md` -- Volume design, aggregate layout, data protection strategy, performance tuning, Trident for Kubernetes, FlexGroup, FlexClone, FabricPool tiering
 - `references/diagnostics.md` -- Performance counters, latency analysis, disk failures, SnapMirror lag, network troubleshooting, key CLI command reference, investigation workflow
+- `references/pqc-security.md` -- Post-quantum exposure inventory, vendor/inherited PQC status, configuration, verification, interim hardening
 
 ## Diagnostic Scripts
 

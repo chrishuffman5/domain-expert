@@ -141,6 +141,15 @@ resource "aws_route53_health_check" "primary" {
 }
 ```
 
+## Post-Quantum Cryptography (PQC)
+
+As of 2026-12, Route 53 publishes no PQC-specific statement. Public hosted-zone DNSSEC uses a KSK in AWS KMS (ECC_NIST_P256 / ECDSAP256SHA256) -- classical, authentication only; no PQC DNSSEC algorithm is standardized. The harvest-now-decrypt-later exposure is TLS: the Route 53 API and Route 53 Resolver DoH endpoints, whose ML-KEM status is not documented [UNVERIFIED].
+
+- **Always use PQ-capable AWS clients** (SDK/CLI minimum versions in https://docs.aws.amazon.com/sdkref/latest/guide/pqtls-details.html); they offer hybrid ML-KEM wherever an AWS endpoint accepts it (KMS, ACM and Secrets Manager endpoints do, which covers the DNSSEC KSK's KMS calls).
+- **Never assume Resolver DoH endpoints are PQ** -- test inbound DoH with `openssl s_client -tls1_3 -groups X25519MLKEM768` from an OpenSSL 3.5+ host before relying on them for confidential hybrid-DNS traffic; otherwise keep that traffic inside VPN/Direct Connect.
+- **Keep DNSSEC on the KMS ECC_NIST_P256 KSK** and practise KSK rotation; KMS ML-DSA keys are not a DNSSEC option.
+- PQ TLS for viewers is decided at CloudFront/ALB/NLB (`ELBSecurityPolicy-TLS13-*-PQ-2025-09`), not by Route 53 alias records -- see the `aws-lb` skill.
+
 ## Reference Files
 
 - `references/architecture.md` -- Hosted zones, routing policies, health checks, DNSSEC, Resolver, DNS Firewall, ARC, Terraform/CLI reference

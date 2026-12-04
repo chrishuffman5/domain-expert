@@ -285,6 +285,17 @@ diagnose sniffer packet wan1 "host 8.8.8.8" 4 0 l
 
 8. **FortiManager template ordering** -- SD-WAN zone configuration must be pushed before SD-WAN member configuration. Verify template dependencies in FortiManager.
 
+## Post-Quantum Cryptography (PQC)
+
+As of 2026-12, SD-WAN overlays can use hybrid ML-KEM from FortiOS 7.6.1 via IKEv2 `addke1`..`addke7` (RFC 9370), with ML-DSA/SLH-DSA certificate authentication in 8.0. FortiOS 7.2 and 7.4 have no ML-KEM option. ADVPN shortcut, FortiManager template and FortiSASE PoP support are not documented.
+
+- Always move overlays from IKEv1 to IKEv2 first, because `addke*` exists only for IKEv2. Re-test ADVPN and BGP-on-loopback after the change.
+- Always configure identical `addke1 ml-kem-768` (plus `dhgrp 20 21`) on the hub and every spoke. A spoke with mismatched rounds fails to connect to the dial-up hub.
+- Roll out as a parallel PQ overlay per transport, added as a preferred SD-WAN member, with the classical overlay as fallback. Retire the classical overlays once all spokes are PQ, so no fallback is silent.
+- Never use `kyber*`, `frodo-*`, `bike-*` or `hqc*` values toward non-Fortinet peers, because they are pre-standard.
+
+Read `references/pqc-security.md` for overlay CLI, rollout pattern, verification and interim hardening. The `fortios` skill covers the rest of FortiOS PQC.
+
 ## Version-Specific Guidance
 
 | Version | Reference | What's version-specific |
@@ -297,3 +308,4 @@ Load these when you need deep knowledge:
 
 - `references/architecture.md` -- FortiGate edge architecture, health check mechanics, ADVPN/ADVPN 2.0 internals, overlay creation, link quality monitoring. Read for "how does X work" questions.
 - `references/best-practices.md` -- SD-WAN rule design, ADVPN 2.0 deployment, FortiSASE integration, ZTNA patterns, operational monitoring. Read for design and operations questions.
+- `references/pqc-security.md` -- Post-quantum exposure inventory, vendor PQC status, configuration, verification, interim hardening. Read for any PQC, ML-KEM, ML-DSA, harvest-now-decrypt-later or CNSA 2.0 question.
