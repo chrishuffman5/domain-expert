@@ -231,6 +231,17 @@ Read the matching reference when the question involves features introduced in a 
 
 **Docker default port changed to 8080 in .NET 8** (non-root). Use `ASPNETCORE_HTTP_PORTS=8080`.
 
+## Post-Quantum Cryptography (PQC)
+
+As of 2026-12, .NET 10 ships `MLKem`, `MLDsa` (stable) and `SlhDsa`, `CompositeMLDsa` (experimental) on Windows 11 (Nov 2025+) and Linux with OpenSSL 3.5+; Kestrel TLS key exchange is decided by the OS: OpenSSL 3.5+ offers hybrid `X25519MLKEM768` by default, Windows SChannel supports `x25519_mlkem768` only on recent builds and not by default.
+
+- Always check `MLKem.IsSupported` / `MLDsa.IsSupported` before using PQC APIs; availability depends on OS and OpenSSL, not just the target framework.
+- Always restrict Kestrel to TLS 1.3 where clients allow; hybrid ML-KEM groups are TLS 1.3 only.
+- Never deploy ML-DSA certificates on public endpoints; browsers and public CAs do not accept them. Use them only for internal mTLS/private PKI.
+- Keep JWT signing keys asymmetric, short-lived, and rotated through JWKS; ML-DSA for JOSE is RFC 9964 but `Microsoft.IdentityModel` support is unconfirmed.
+
+Read `references/pqc-security.md` for the exposure inventory, SChannel group policy and Linux OpenSSL configuration, ML-DSA certificate creation, and handshake verification.
+
 ## Cross-Version Feature Matrix
 
 | Feature | .NET 8 | .NET 9 | .NET 10 |
@@ -252,6 +263,7 @@ Load these for deep knowledge on specific topics:
 - `references/architecture.md` -- Middleware pipeline internals, DI container patterns, Kestrel configuration, routing engine, filter pipeline, hosting models. **Load when:** architecture questions, middleware ordering, DI lifetime issues, Kestrel tuning, reverse proxy setup.
 - `references/best-practices.md` -- Configuration patterns, security hardening, performance tuning, testing strategies, deployment patterns. **Load when:** "how should I configure", security review, performance optimization, CI/CD setup.
 - `references/diagnostics.md` -- Common errors and fixes, middleware ordering bugs, DI resolution failures, authentication debugging, performance profiling. **Load when:** troubleshooting errors, debugging auth issues, diagnosing performance problems.
+- `references/pqc-security.md` -- Post-quantum cryptography: quantum exposure inventory, vendor PQC status by version, hybrid ML-KEM TLS configuration, verification commands, interim hardening, sources. **Load when:** PQC, quantum-safe, ML-KEM/ML-DSA, X25519MLKEM768, or TLS hardening questions.
 
 ## Diagnostic Scripts
 

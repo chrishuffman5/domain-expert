@@ -328,6 +328,14 @@ Read the matching reference when the question involves features introduced in a 
 | Presenters | View-specific formatting logic |
 | ViewComponent | Testable, encapsulated view objects (gem by GitHub) |
 
+## Post-Quantum Cryptography (PQC)
+
+As of 2026-12, Rails has no PQC-specific features or roadmap in its documentation; TLS is terminated by Puma or (usually) a reverse proxy, and Ruby's `openssl` gem uses the system OpenSSL, which offers hybrid `X25519MLKEM768` by default from OpenSSL 3.5. Rails' own cookie signing/encryption (`secret_key_base`, MessageVerifier/MessageEncryptor) and Active Record Encryption are symmetric and not materially weakened by quantum attacks.
+
+- Always decide PQ TLS at the proxy/load balancer or check `ruby -ropenssl -e 'puts OpenSSL::OPENSSL_LIBRARY_VERSION'` (>= 3.5) where Puma terminates TLS.
+- Never swap symmetric message signing for RSA; keep `secret_key_base` random and rotated.
+- Keep JWT (`ruby-jwt`) asymmetric keys short-lived and rotated; ML-DSA JOSE (RFC 9964) library support is unconfirmed.
+
 ## Cross-Version Feature Matrix
 
 | Feature | 7.2 | 8.0 | 8.1 |

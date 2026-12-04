@@ -350,6 +350,14 @@ async def async_view():
 5. **Hardcoded URLs** -- Use `url_for()` everywhere.
 6. **Flask dev server in production** -- Always use Gunicorn or Waitress.
 
+## Post-Quantum Cryptography (PQC)
+
+As of 2026-12, Flask has no PQC-specific features or roadmap; TLS comes from the reverse proxy or WSGI server (gunicorn, `ssl_context` in the dev server) and Python's `ssl` module, which negotiates hybrid `X25519MLKEM768` by default only when linked against OpenSSL 3.5+. Session cookies use itsdangerous HMAC signing, which is symmetric and not materially weakened by quantum attacks.
+
+- Always terminate production TLS at a PQC-capable proxy or load balancer and verify the negotiated group there.
+- Always check `ssl.OPENSSL_VERSION` (>= 3.5) in the image when Flask/gunicorn terminates TLS itself.
+- Keep JWT (Flask-JWT-Extended, PyJWT) asymmetric keys short-lived and rotated; ML-DSA JOSE (RFC 9964) support is unconfirmed.
+
 ## Reference Files
 
 Load these for deep knowledge on specific topics:

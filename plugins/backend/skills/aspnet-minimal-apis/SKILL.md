@@ -467,6 +467,13 @@ app.MapGet("/v2/orders", MinimalHandler);    // Minimal API alongside
 | Server-Sent Events (SSE) | -- | -- | -- | -- | Yes |
 | OpenAPI 3.1 + YAML | -- | -- | -- | -- | Yes |
 
+## Post-Quantum Cryptography (PQC)
+
+As of 2026-12, Minimal APIs add no cryptography of their own: TLS (Kestrel/`SslStream`) and token signing inherit from the .NET runtime and OS, so PQC is decided exactly as in the `aspnet-core` skill (.NET 10 ML-KEM/ML-DSA APIs; hybrid `X25519MLKEM768` via OpenSSL 3.5+ on Linux or recent Windows SChannel builds).
+
+- Always check PQC status at the Kestrel or reverse-proxy layer, not in endpoint code; see the `aspnet-core` skill's `references/pqc-security.md`.
+- Never hand-roll JWT signing in endpoint handlers; use the authentication middleware so the algorithm can be swapped centrally when ML-DSA JOSE (RFC 9964) support lands.
+
 ## Reference Files
 
 - `references/architecture.md` -- RequestDelegateFactory internals, RDG compile-time generation, pipeline details, evolution across .NET versions. **Load when:** internals questions, AOT debugging, understanding how binding works under the hood.

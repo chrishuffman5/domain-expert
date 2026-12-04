@@ -162,6 +162,14 @@ This matters more than benchmarks. A team fluent in Python will ship faster with
 5. **"No API versioning until v2"** — Version from day one. Adding versioning to a live API is painful.
 6. **"Rolling your own auth"** — Use your framework's auth system or a dedicated IdP (Auth0, Keycloak, Entra ID). Custom auth is a security liability.
 
+## Post-Quantum Cryptography (PQC)
+
+As of 2026-12, backend frameworks do not implement PQC themselves; it is decided by the language runtime's TLS library (Go 1.24+ `crypto/tls`, JDK 27+ JSSE, Node.js with OpenSSL 3.5, Python/Ruby linked to OpenSSL 3.5+, .NET via OS, rustls/aws-lc-rs) or by the reverse proxy in front.
+
+- Always verify PQ TLS where TLS terminates (proxy, load balancer, or in-process server), not in framework code.
+- Always prioritize key exchange (harvest-now-decrypt-later) over signatures; token signing keys should be short-lived and rotated so a future ML-DSA JOSE (RFC 9964) switch is a key rollover.
+- Per-runtime details: `go-web`, `rust-web`, `spring-boot`, `aspnet-core` skills, and the `nodejs`/`python` skills in the cli-scripting plugin; standards detail lives in the security plugin's `overview` and `pki` skills.
+
 ## Reference Files
 
 Load these for deep foundational knowledge:

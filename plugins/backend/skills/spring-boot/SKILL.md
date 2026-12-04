@@ -223,6 +223,17 @@ Testcontainers with `@ServiceConnection` (Boot 3.1+) auto-wires datasource prope
 
 **Recommendation**: For most new projects on Boot 3.2+ or 4.0, use Spring MVC with virtual threads. This gives blocking-code simplicity with reactive-level concurrency. Reserve WebFlux for true streaming use cases (SSE, WebSocket, Spring Cloud Gateway) or when the entire stack is non-blocking (R2DBC, reactive Mongo).
 
+## Post-Quantum Cryptography (PQC)
+
+As of 2026-12, Spring Boot's embedded servers and HTTP clients inherit TLS from the JDK: JDK 24 added ML-KEM/ML-DSA APIs (JEP 496/497) and JDK 27 adds hybrid TLS 1.3 key exchange with `X25519MLKEM768` first by default (JEP 527); JDK 21/25 LTS SunJSSE has no hybrid TLS.
+
+- Always run on JDK 27+ (or front the app with a PQC-capable proxy) when key-exchange protection matters; the Spring Boot version does not change this.
+- Never set `jdk.tls.namedGroups` to a classical-only list; it silently disables the hybrid group.
+- If Tomcat uses the OpenSSL implementation, PQ comes from the linked OpenSSL (3.5+), not the JDK.
+- Keep Spring Security/Nimbus JWT signing keys asymmetric, short-lived and rotated via JWKS; ML-DSA JOSE (RFC 9964) support is unconfirmed.
+
+Read `references/pqc-security.md` for JDK version status, named-group configuration, BouncyCastle notes, and handshake verification.
+
 ## Version-specific guidance
 
 | Version | Status (April 2026) | Reference |
@@ -248,3 +259,4 @@ Load these for deep knowledge beyond what this SKILL.md covers:
 - `references/best-practices.md` -- Configuration patterns (@ConfigurationProperties, profiles, property priority), testing strategies (test slices, Testcontainers, @ServiceConnection), security hardening (CORS, password encoding, JWT), performance tuning (connection pools, Hikari, Tomcat threads), GraalVM native image (AOT processing, runtime hints, limitations). **When to load**: "best way to configure X," testing setup, performance issues, native image problems.
 
 - `references/diagnostics.md` -- Common errors and fixes (bean not found, circular dependencies, auto-configuration not firing), debugging with --debug flag and /actuator/conditions, N+1 query detection, security filter chain debugging, startup failure analysis, Actuator diagnostic endpoints. **When to load**: error messages, "why isn't X working," performance problems, security debugging.
+- `references/pqc-security.md` -- Post-quantum cryptography: quantum exposure inventory, vendor PQC status by version, hybrid ML-KEM TLS configuration, verification commands, interim hardening, sources. **Load when:** PQC, quantum-safe, ML-KEM/ML-DSA, X25519MLKEM768, or TLS hardening questions.

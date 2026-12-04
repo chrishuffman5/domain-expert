@@ -312,6 +312,14 @@ async def article_list(request):
     return render(request, "list.html", {"articles": articles})
 ```
 
+## Post-Quantum Cryptography (PQC)
+
+As of 2026-12, Django has no PQC-specific features or roadmap in its documentation; TLS is terminated by the reverse proxy or ASGI/WSGI server, and outbound TLS uses Python's `ssl` (hybrid `X25519MLKEM768` by default only when linked against OpenSSL 3.5+). Django's own signing (`SECRET_KEY`, sessions, `signing`) is HMAC-based and not materially weakened by quantum attacks at its key size.
+
+- Always decide PQ TLS at the proxy/load balancer (OpenSSL 3.5+ nginx, cloud LB PQ policy); see the `python` skill in the cli-scripting plugin for the interpreter side.
+- Always keep `SECRET_KEY` long and random; never replace HMAC signing with RSA "for strength".
+- Keep JWT (SimpleJWT, PyJWT) signing keys short-lived and rotated; ML-DSA JOSE (RFC 9964) library support is unconfirmed.
+
 ## Version-specific guidance
 
 Read the matching reference when the question involves features from a specific Django release:

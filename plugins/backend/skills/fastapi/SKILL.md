@@ -322,6 +322,14 @@ async def validation_handler(request, exc):
 4. **`response_model` with ORM objects + missing `from_attributes=True`** -- Results in empty responses or validation errors.
 5. **Overly deep dependency chains** -- FastAPI resolves the full graph per request. Keep dependency depth under 4-5 levels.
 
+## Post-Quantum Cryptography (PQC)
+
+As of 2026-12, FastAPI has no PQC-specific features; TLS is terminated by uvicorn/hypercorn (Python `ssl`) or a reverse proxy, and hybrid `X25519MLKEM768` is negotiated only when the interpreter links OpenSSL 3.5+. Outbound `httpx` calls inherit the same OpenSSL.
+
+- Always verify PQ TLS where it terminates: the proxy/LB in production, `ssl.OPENSSL_VERSION` in the container when uvicorn serves `--ssl-certfile` directly.
+- Keep OAuth2/JWT (PyJWT) signing keys asymmetric, short-lived, and rotated via JWKS; ML-DSA JOSE (RFC 9964) library support is unconfirmed.
+- See the `python` skill in the cli-scripting plugin for `ssl` group configuration and the `cryptography` package's ML-KEM/ML-DSA support.
+
 ## Reference Files
 
 Load these for deep knowledge on specific topics:

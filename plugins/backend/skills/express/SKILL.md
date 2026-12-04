@@ -256,6 +256,14 @@ Express supports Pug, EJS, and Handlebars via `app.set('view engine', 'pug')`. F
 - **Body limits**: `express.json({ limit: '10mb' })` to prevent payload abuse
 - **Cookie security**: `httpOnly`, `secure`, `sameSite: 'strict'`
 
+## Post-Quantum Cryptography (PQC)
+
+As of 2026-12, Express has no PQC-specific features; `https.createServer` and outbound `fetch` inherit TLS from Node.js, whose bundled OpenSSL 3.5 (Node v22.20+ LTS, v24.9.0+) offers hybrid `X25519MLKEM768` by default. Node 20 (OpenSSL 3.0) does not.
+
+- Always run a Node line bundling OpenSSL 3.5+, or terminate TLS at a PQC-capable proxy in front of Express.
+- Never set a classical-only `ecdhCurve` on the HTTPS server options.
+- Keep JWT (`jsonwebtoken`, `jose`) signing keys asymmetric, short-lived and rotated; ML-DSA JOSE (RFC 9964) library support is unconfirmed. See the `nodejs` skill in the cli-scripting plugin for details.
+
 ## Reference Files
 
 Load these for deep knowledge on specific topics:

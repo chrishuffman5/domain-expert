@@ -341,6 +341,14 @@ Use `@nestjs/swagger` CLI plugin to auto-generate `@ApiProperty` decorators from
 | **Entity exposure** | Never return ORM entities directly -- map to response DTOs |
 | **synchronize: true** | Development only -- use migrations in production |
 
+## Post-Quantum Cryptography (PQC)
+
+As of 2026-12, NestJS has no PQC-specific features; `httpsOptions` on the Express or Fastify adapter pass straight to Node.js TLS, whose bundled OpenSSL 3.5 (Node v22.20+ LTS, v24.9.0+) offers hybrid `X25519MLKEM768` by default.
+
+- Always run a Node line with OpenSSL 3.5+ (`process.versions.openssl`), or terminate TLS at a PQC-capable proxy.
+- Never pin a classical-only `ecdhCurve` in `httpsOptions`.
+- Keep `@nestjs/jwt` signing keys asymmetric, short-lived and rotated; ML-DSA JOSE (RFC 9964) library support is unconfirmed. See the `nodejs` skill in the cli-scripting plugin.
+
 ## Reference Files
 
 Load these for deep knowledge on specific topics:

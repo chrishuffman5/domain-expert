@@ -273,9 +273,21 @@ For larger applications, consider `google/wire` for compile-time DI code generat
 4. **Injecting scoped state into long-lived goroutines** -- Database connections from a request context must not outlive the request.
 5. **Using `gorilla/mux` for new projects** -- Archived since Dec 2022. Use net/http 1.22+, Chi, or Gin instead.
 
+## Post-Quantum Cryptography (PQC)
+
+As of 2026-12, every framework here (net/http, Gin, Chi, Echo, Fiber) uses Go's `crypto/tls`, which since Go 1.24 negotiates hybrid `X25519MLKEM768` by default when `tls.Config.CurvePreferences` is nil; Go 1.24 adds `crypto/mlkem` and Go 1.27 adds `crypto/mldsa`. Public ML-DSA TLS certificates are not available.
+
+- Always build with Go 1.24+; PQ TLS comes from the toolchain, so rebuilding is the upgrade.
+- Never hard-code `CurvePreferences: []tls.CurveID{tls.X25519, tls.CurveP256}`; it silently drops the hybrid group. Leave it nil, or put `tls.X25519MLKEM768` first.
+- Never set `GODEBUG=tlsmlkem=0` globally to work around one broken peer.
+- Keep JWT (`golang-jwt`) signing keys asymmetric, short-lived and rotated; ML-DSA JOSE (RFC 9964) library support is unconfirmed.
+
+Read `references/pqc-security.md` for the exposure inventory, Go version matrix, ML-KEM API usage, and how to log the negotiated group.
+
 ## Reference Files
 
 Load these for deep knowledge on specific topics:
 
 - `references/architecture.md` -- ServeMux internals (Go 1.22+ method+wildcard routing), Gin router (httprouter radix tree), Fiber/fasthttp differences, middleware composition pattern, handler patterns (struct-based, closure-based), context.Context propagation, graceful shutdown, HTTP/2. **Load when:** architecture questions, routing issues, middleware ordering, framework internals.
 - `references/best-practices.md` -- Project structure (cmd/internal/pkg), dependency injection (constructor, wire), testing (httptest, table-driven, testcontainers), database patterns (connection pooling, transactions, sqlx/GORM), error handling (custom types, sentinel errors), deployment (static binary, scratch Docker, systemd), performance (pprof, benchmarking), security, common libraries. **Load when:** "how should I structure", testing strategy, deployment setup, performance tuning.
+- `references/pqc-security.md` -- Post-quantum cryptography: quantum exposure inventory, vendor PQC status by version, hybrid ML-KEM TLS configuration, verification commands, interim hardening, sources. **Load when:** PQC, quantum-safe, ML-KEM/ML-DSA, X25519MLKEM768, or TLS hardening questions.
