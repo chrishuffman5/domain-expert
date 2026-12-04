@@ -383,6 +383,17 @@ Edge K3s clusters (100s-1000s)
     └── Disconnected mode: Fleet pre-stages configs, periodic sync
 ```
 
+## Post-Quantum Cryptography (PQC)
+
+As of 2026-12, SUSE has published no Rancher/RKE2/K3s PQC documentation. Non-FIPS RKE2/K3s v1.33+ inherit Kubernetes' Go 1.24 default of hybrid `X25519MLKEM768`. FIPS-mode RKE2 should be assumed classical-only [UNVERIFIED], and no ML-DSA certificates are supported.
+
+- Always verify each hop (Rancher ingress, agent tunnel to the Rancher server, apiserver 6443, RKE2 supervisor 9345) with OpenSSL 3.5+ `s_client -groups X25519MLKEM768`. Why: each hop terminates TLS separately.
+- Always enable Secrets encryption and encrypt etcd snapshots. Why: etcd links may still be classical, and backups are prime harvest-now-decrypt-later targets.
+- Never assume FIPS mode and PQC coexist. Decide which compliance goal wins per cluster.
+
+Read `references/pqc-security.md` for the exposure inventory, TLS 1.3 config, verification, and CA rotation.
+
 ## Reference Files
 
+- `references/pqc-security.md` -- Post-quantum TLS status across Rancher, RKE2, K3s, and Fleet, FIPS caveat, verification. Read for PQC/quantum-safe questions.
 - `references/architecture.md` -- Multi-cluster management internals, RKE2/K3s architecture, Fleet engine details, Harvester deep dive, authentication integration, CIS scanning. Read for architecture and design questions.

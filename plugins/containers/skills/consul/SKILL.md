@@ -428,8 +428,20 @@ global:
 6. **Namespace mirroring**: Enable `consulNamespaces.mirrorK8S` to keep Kubernetes and Consul namespaces aligned.
 7. **Health check ports**: With transparent proxy, ensure health check endpoints are exposed via `expose.checks: true` in ServiceDefaults.
 
+## Post-Quantum Cryptography (PQC)
+
+As of 2026-12, Consul 2.1+ supports hybrid `X25519MLKEM768` key exchange for agent TLS (`tls_ecdh_curves`) and mesh TLS (`ECDHCurves` in the `mesh` entry). It auto-selects `["X25519MLKEM768","X25519"]` when the TLS 1.3 minimum is set with no explicit groups. Certificates stay classical (no ML-DSA). Consul 1.x has no documented PQC setting.
+
+- Always set both `TLSMinVersion` and `TLSMaxVersion = "TLSv1_3"` on mesh directions. Why: the max is not raised automatically, and Envoy upstreams may stay on TLS 1.2 without ML-KEM.
+- Always upgrade Envoy/Consul Dataplane, the Helm chart, and the Mesh CRD before writing `ECDHCurves`. Why: Envoy rejects unknown group names at TLS-context init.
+- Always verify fresh handshakes via Envoy `ssl.curves.X25519MLKEM768` stats. Never treat accepted config or the `X25519` fallback as PQ-protected.
+
+Read `references/pqc-security.md` for config (CLI, agent HCL, Kubernetes Mesh CRD), verification, FIPS caveats, and uncovered paths.
+
 ## Reference Files
 
 Read these for implementation depth:
+
+- `references/pqc-security.md` -- Post-quantum TLS for agents and mesh (Consul 2.1+), migration order, verification, gaps. Read for PQC/quantum-safe questions.
 
 - `references/architecture.md` -- Consul Dataplane, intentions, ServiceRouter/Splitter/Resolver, mesh gateways, multi-DC federation. Read for architecture questions.

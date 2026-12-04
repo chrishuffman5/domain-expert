@@ -237,6 +237,17 @@ Adjusts resource requests/limits. Modes: Off (recommendations only), Initial (se
 - **Topology Spread Constraints**: distribute pods across failure domains with configurable maxSkew
 - **PriorityClass and Preemption**: higher-priority pods can evict lower-priority pods
 
+## Post-Quantum Cryptography (PQC)
+
+As of 2026-12, Kubernetes v1.33+ (built with Go 1.24+) negotiates hybrid `X25519MLKEM768` in TLS 1.3 by default on API server, kubelet, and kubectl connections because it inherits Go `crypto/tls` defaults; there is no Kubernetes curve flag, and ML-DSA certificates and ServiceAccount token signing are not supported.
+
+- Always keep control plane, nodes, etcd, kubectl, and client-go apps on Go 1.24+ builds. Why: a Go 1.23 peer (v1.32) offers only draft Kyber, so mixed versions silently fall back to classical X25519.
+- Always check etcd separately. Why: etcd builds lagged on Go 1.23, and etcd traffic carries every Secret, which makes it the top harvest-now-decrypt-later target.
+- Never pin `--tls-min-version` to TLS 1.2 or terminate API traffic on a load balancer without a hybrid ML-KEM TLS policy. Why: hybrid groups exist only in TLS 1.3 at the hop that terminates TLS.
+- Always verify with an OpenSSL 3.5+ `s_client -groups X25519MLKEM768`, not by version number alone.
+
+Read `references/pqc-security.md` for the exposure inventory, Go-version table, verification commands for apiserver/kubelet/etcd, and interim hardening.
+
 ## Version-specific guidance
 
 | Version | Reference | What's version-specific |
@@ -251,6 +262,7 @@ Read these for implementation depth:
 - `references/architecture.md` -- Control plane internals, etcd operations, API server flow, kubelet mechanics, CRI details, kube-proxy modes. Read for "how does X work" questions.
 - `references/diagnostics.md` -- kubectl debug, describe, logs, events, resource troubleshooting, pod not starting flowcharts, node issues, network debugging. Read when troubleshooting.
 - `references/best-practices.md` -- Resource management, RBAC design, NetworkPolicy strategy, Pod Security Standards adoption, HPA/VPA tuning, PDB configuration, upgrade procedures. Read for design and operations questions.
+- `references/pqc-security.md` -- Post-quantum TLS inheritance from Go, version-skew downgrade, etcd lag, verification commands, interim hardening. Read for PQC/quantum-safe questions.
 
 ## Diagnostic Scripts
 

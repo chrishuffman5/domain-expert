@@ -405,6 +405,16 @@ istioctl authn tls-check <pod-name> <destination-service>
 6. **Waypoint not deployed for L7**: In ambient mode, L7 features (HTTP routing, L7 auth policies) require a waypoint proxy. Without it, only L4 mTLS and L4 auth work.
 7. **istioctl version mismatch**: Always use `istioctl` version matching the installed Istio control plane version.
 
+## Post-Quantum Cryptography (PQC)
+
+As of 2026-12, Istio 1.27+ supports opt-in PQC through `COMPLIANCE_POLICY=pqc`, which enforces TLS 1.3 + `X25519MLKEM768` for Envoy/ztunnel mTLS, gateway TLS, and the xDS server. Istio 1.26 and earlier have no PQC, and ML-DSA certificates are not supported.
+
+- Always set `COMPLIANCE_POLICY: "pqc"` on istiod, and also on ztunnel in ambient mode. Add `meshConfig.tlsDefaults.ecdhCurves: [X25519MLKEM768]` for gateway/egress TLS. Why: PQC is off by default.
+- Never enable it on public gateways before testing client support. Why: the policy rejects clients without ML-KEM (OpenSSL < 3.5, older Java).
+- Always verify via `ssl.curves.X25519MLKEM768` Envoy stats or `openssl s_client -groups X25519MLKEM768`.
+
+Read `references/pqc-security.md` for the exposure inventory, config, verification, and FIPS/OpenShift caveats.
+
 ## Version-specific guidance
 
 | Version | Reference | What's version-specific |
@@ -417,3 +427,4 @@ Read these for implementation depth:
 
 - `references/architecture.md` -- istiod, Envoy, ztunnel, waypoint, HBONE, ambient vs sidecar internals. Read for architecture questions.
 - `references/best-practices.md` -- Traffic management patterns, security policies, observability setup, ambient vs sidecar selection. Read for design questions.
+- `references/pqc-security.md` -- Post-quantum TLS (`COMPLIANCE_POLICY=pqc`, `ecdhCurves`), verification, CA hardening. Read for PQC/quantum-safe questions.

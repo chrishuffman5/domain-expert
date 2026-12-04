@@ -94,7 +94,7 @@ Consul Connect:
 | L7 routing | VirtualService + Gateway API | ServiceProfile / SMI | ServiceRouter / ServiceSplitter |
 | Multi-cluster | Alpha (ambient 1.27) | Gateway mirroring (stable) | Native WAN federation (best) |
 | JWT authentication | Built-in (RequestAuthentication) | External | JWT filter |
-| Post-quantum crypto | No | Yes (Linkerd 2.19+, ML-KEM-768) | No |
+| Post-quantum key exchange | Opt-in (1.27+, `COMPLIANCE_POLICY=pqc`) | Default on (2.19+, ML-KEM-768) | Opt-in/auto with TLS 1.3 min (2.1+, `X25519MLKEM768`) |
 | Ecosystem / community | Largest (CNCF graduated) | Growing (CNCF graduated) | HashiCorp ecosystem |
 | OpenShift integration | Red Hat OSSM | Community support | Certified |
 | UI dashboard | Kiali (topology, health) | Linkerd Viz (built-in) | Consul UI |
@@ -110,7 +110,7 @@ Consul Connect:
 | Multi-platform (K8s + VMs + bare metal) | **Consul Connect** | Only mesh that natively supports non-K8s workloads |
 | HashiCorp stack (Vault, Nomad, Terraform) | **Consul Connect** | Deep integration with HashiCorp ecosystem |
 | OpenShift 4.x | **Istio** (via Red Hat OSSM) | Officially supported by Red Hat |
-| Post-quantum security requirement | **Linkerd 2.19+** | ML-KEM-768 hybrid key exchange in mTLS |
+| Post-quantum security requirement | **Linkerd 2.19+** (zero config), or Istio 1.27+ / Consul 2.1+ | Linkerd enables ML-KEM-768 by default; Istio and Consul need explicit TLS 1.3 + `X25519MLKEM768` config |
 | Need largest ecosystem and tooling | **Istio** | Kiali, Jaeger, extensive documentation, large community |
 | Performance-critical, minimal latency | **Linkerd** | Rust proxy, 4-6x less control plane memory |
 
@@ -159,6 +159,17 @@ All major meshes integrate with the same observability tools:
 4. **Not propagating trace headers**: The mesh generates proxy-level spans, but without application header propagation, traces are disconnected fragments.
 5. **Multi-cluster without planning**: Cross-cluster mesh networking is complex. Start with single-cluster and expand deliberately.
 6. **Mixing meshes**: Running multiple meshes in the same cluster causes conflicts (iptables rules, port conflicts). Choose one.
+
+## Post-Quantum Cryptography (PQC)
+
+As of 2026-12, all three meshes offer hybrid ML-KEM key exchange for mesh mTLS: Linkerd 2.19+ by default, Istio 1.27+ via `COMPLIANCE_POLICY=pqc`, and Consul 2.1+ via `ECDHCurves`/TLS 1.3 minimums. None offers ML-DSA workload or CA certificates.
+
+- Always treat east-west mTLS as a harvest-now-decrypt-later target. Enable PQ key exchange mesh-wide before tackling signatures.
+- Always upgrade every data-plane proxy, not just the control plane, and verify negotiated groups on fresh handshakes (Envoy `ssl.curves.*` stats, Linkerd proxy TLS metrics). Why: mixed versions silently fall back to classical X25519.
+- Never assume the mesh covers the edge. Ingress/API gateways and external load balancers each decide their own TLS groups.
+- Keep CA rotation automated (cert-manager, Vault, istio-csr). Why: it is the path to a future ML-DSA root.
+
+See the PQC sections of the `istio`, `linkerd`, and `consul` skills for config and verification, and the security plugin's `pki` skill for standards detail.
 
 ## Related Skills
 

@@ -325,6 +325,16 @@ docker scout recommendations myimage      # Upgrade suggestions
 7. **Storing secrets in images** -- Use BuildKit `--secret` mounts or runtime secrets. Never `ENV SECRET=...` or `COPY .env`.
 8. **Not cleaning apt cache** -- `apt-get update && apt-get install` without `rm -rf /var/lib/apt/lists/*` wastes layer space. Use BuildKit cache mounts instead.
 
+## Post-Quantum Cryptography (PQC)
+
+As of 2026-12, Docker CE has no PQC setting or statement. Daemon API, registry, and Swarm TLS inherit Go `crypto/tls`, which in Go 1.24+ builds offers hybrid `X25519MLKEM768` in TLS 1.3 by default. Mirantis Container Runtime 29.6.1+ adds `CC_PQC_TLS_MODE` (`migrate`/`strict`/`off`) with FIPS-mode hybrids. Image signatures (DCT, cosign) remain classical.
+
+- Always check `docker version` Go versions (1.24+) and verify registries and the daemon endpoint with OpenSSL 3.5+ `s_client -groups X25519MLKEM768`. Why: the far end (registry, proxy) must also support ML-KEM.
+- Never expose the daemon on `tcp://2375`. Prefer `ssh://` contexts or mTLS on 2376.
+- Always sign with KMS-backed cosign/Notation keys rather than new Docker Content Trust setups. Why: algorithm agility is needed for a later ML-DSA move.
+
+Read `references/pqc-security.md` for the exposure inventory, MCR settings, verification, and interim hardening.
+
 ## Version-specific guidance
 
 | Version | Reference | What's version-specific |
@@ -338,6 +348,7 @@ Read these for implementation depth:
 - `references/architecture.md` -- Daemon/containerd/runc internals, BuildKit, networking drivers, storage drivers. Read for "how does X work" questions.
 - `references/diagnostics.md` -- docker logs, inspect, stats, events, system df, troubleshooting workflows. Read when troubleshooting.
 - `references/best-practices.md` -- Dockerfile patterns, multi-stage builds, security hardening, Compose patterns, image optimization. Read for design questions.
+- `references/pqc-security.md` -- Post-quantum TLS inheritance (Go), Mirantis MCR `CC_PQC_TLS_MODE`, registry/daemon verification, signing gaps. Read for PQC/quantum-safe questions.
 
 ## Diagnostic Scripts
 

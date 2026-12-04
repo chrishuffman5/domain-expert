@@ -273,6 +273,16 @@ Omitting `:z` or `:Z` on SELinux systems causes "Permission denied" errors.
 6. **podman machine resource defaults**: Default VM has limited CPU/memory. Increase via `podman machine init --cpus 4 --memory 8192`.
 7. **Quadlet file location**: Must be in exact directories or systemd won't find them. Use `systemd-analyze verify` to check.
 
+## Post-Quantum Cryptography (PQC)
+
+As of 2026-12, Podman has no PQC setting or vendor statement. Registry TLS inherits Go `crypto/tls`, which in Go 1.24+ builds offers hybrid `X25519MLKEM768` in TLS 1.3 by default. Image signatures (GPG `signedBy`, `sigstoreSigned`) remain classical.
+
+- Always check `podman version` for Go 1.24+, and verify registries with OpenSSL 3.5+ `s_client -groups X25519MLKEM768`. Why: both ends must support ML-KEM.
+- Never expose `podman system service` on TCP. Use the local socket or `ssh://` connections to an OpenSSH server with ML-KEM KEX.
+- Always keep signing keys in KMS-backed cosign setups referenced from `policy.json`, so the algorithm can change later. For RHEL FIPS and crypto-policy behavior, see the `rhel-podman` skill (os plugin).
+
+Read `references/pqc-security.md` for the exposure inventory, verification, and interim hardening.
+
 ## Version-specific guidance
 
 | Version | Reference | What's version-specific |
@@ -285,3 +295,4 @@ Read these for implementation depth:
 
 - `references/architecture.md` -- Daemonless model, conmon, Netavark, Aardvark-DNS, rootless internals, storage. Read for "how does X work" questions.
 - `references/best-practices.md` -- Rootless setup, Quadlet patterns, Docker migration, systemd integration. Read for design and operations questions.
+- `references/pqc-security.md` -- Post-quantum TLS inheritance (Go), registry/SSH verification, signature policy gaps. Read for PQC/quantum-safe questions.

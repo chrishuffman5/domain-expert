@@ -300,6 +300,17 @@ requirements:
 - Use Savings Plans for baseline capacity, spot for variable
 - Enable Karpenter consolidation to bin-pack underutilized nodes
 
+## Post-Quantum Cryptography (PQC)
+
+As of 2026-12, AWS's PQ readiness page does not list EKS. It does list Amazon ECR control-plane endpoints with hybrid PQ key exchange, and opt-in hybrid PQ TLS policies on ALB/NLB listeners. EKS runs upstream Kubernetes, so v1.33+ control planes built with Go 1.24+ default to `X25519MLKEM768`, but verify the managed endpoint yourself. ML-DSA certificates are not supported.
+
+- Always run EKS 1.33+ and Go 1.24+ kubectl and controllers, and verify with `openssl s_client -connect <endpoint>:443 -tls1_3 -groups X25519MLKEM768` (OpenSSL 3.5+). Why: mixed Go versions silently downgrade to classical X25519.
+- Always pick a PQ-preferring TLS security policy on ALB/NLB listeners created by the AWS Load Balancer Controller (set via its `ssl-policy` annotation). Why: listeners are opt-in, and the default policies are classical.
+- Always update AWS SDK/CLI clients (ECR pulls, IRSA/Pod Identity STS calls) to ML-KEM-capable versions. Why: AWS endpoints use PQ only when the client offers it.
+- Never assume Classic Load Balancers will gain PQC. AWS lists no PQC plan for them.
+
+See the `kubernetes` skill's PQC section for Go inheritance, etcd, and verification detail.
+
 ## Reference Files
 
 - `references/architecture.md` -- Managed control plane internals, Karpenter deep dive, Fargate architecture, IRSA/Pod Identity mechanics, VPC CNI modes, add-on management, EKS Anywhere. Read for architecture and design questions.
