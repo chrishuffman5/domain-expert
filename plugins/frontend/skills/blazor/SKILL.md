@@ -181,15 +181,21 @@ Complex UIs with thousands of DOM elements create large SignalR messages. Use vi
 **10. Forgetting to dispose JS interop references**
 `DotNetObjectReference` and `IJSObjectReference` are GC roots. Failing to dispose causes memory leaks.
 
+## Official Vendor Sources
+Cite and fetch only these domains for Blazor; anything else needs owner vetting.
+- Vendor: Microsoft
+- Domains: `learn.microsoft.com`, `devblogs.microsoft.com`, `github.com/dotnet`
+- Key pages: https://learn.microsoft.com/en-us/aspnet/core/blazor/security/, https://learn.microsoft.com/en-us/aspnet/core/security/data-protection/configuration/default-settings, https://learn.microsoft.com/en-us/dotnet/standard/security/cross-platform-cryptography, https://learn.microsoft.com/en-us/windows/win32/secauthn/tls-supported-groups-in-windows-11-24h2-and-later
+
 ## Post-Quantum Cryptography (PQC)
 
 As of 2026-12, .NET 10 adds `MLKem`, `MLDsa` and experimental `SlhDsa` to `System.Security.Cryptography`, but Blazor's transport is decided outside the framework: Static SSR and Interactive Server (the SignalR circuit) run over Kestrel's `SslStream`, which follows the OS (OpenSSL 3.5+ on Linux offers hybrid `X25519MLKEM768`; Windows SChannel hybrid groups exist but are off by default), and Interactive WebAssembly uses the browser's TLS.
 
 - Always host on .NET 10 with a Linux image carrying OpenSSL 3.5+, enable SChannel hybrid groups on Windows (see `aspnet-core`/`windows-server`), or terminate at a PQC-capable proxy; the long-lived circuit carries every UI event and is the main harvest-now-decrypt-later target.
-- Never call `MLKem`/`MLDsa` from WebAssembly components and assume it works; gate on `MLKem.IsSupported` (expect false in the browser runtime [UNVERIFIED]) and keep PQC primitives server-side.
+- Never call `MLKem`/`MLDsa` from WebAssembly components and assume it works; gate on `MLKem.IsSupported` (Learn's cross-platform cryptography tables mark ML-KEM, ML-DSA and SLH-DSA unsupported on Browser) and keep PQC primitives server-side.
 - Blazor Hybrid apps inherit the host OS TLS stack, so the same Windows SChannel setting applies on desktop.
 
-Sources: https://devblogs.microsoft.com/dotnet/post-quantum-cryptography-in-dotnet/ (fetched 2026-12-04 by an earlier agent); https://learn.microsoft.com/en-us/windows/win32/secauthn/tls-supported-groups-in-windows-11-24h2-and-later (fetched 2026-12-04 by an earlier agent); https://docs.aws.amazon.com/sdkref/latest/guide/pqtls-details.html (fetched 2026-12-04 by an earlier agent).
+Sources: https://devblogs.microsoft.com/dotnet/post-quantum-cryptography-in-dotnet/ (fetched 2026-12-04 by an earlier agent); https://learn.microsoft.com/en-us/windows/win32/secauthn/tls-supported-groups-in-windows-11-24h2-and-later (fetched 2026-12-04 by an earlier agent); https://learn.microsoft.com/en-us/dotnet/standard/security/cross-platform-cryptography (fetched 2026-12-05). Read `references/encryption.md` for storage and transport encryption, PQ status, actions and sources.
 
 ## Version-Specific Guidance
 
@@ -205,6 +211,7 @@ Load these when you need deep knowledge for a specific area:
 
 - `references/architecture.md` -- Render modes, Razor components, DI, SignalR, WASM, Hybrid, enhanced navigation. Read for "how does X work" questions.
 - `references/best-practices.md` -- Mode selection, state management, JS interop patterns, performance, authentication. Read for design and quality questions.
+- `references/encryption.md` -- Data Protection (AES-256-CBC + HMACSHA256, key storage), secrets in WASM, HTTPS/HSTS, Kestrel/SChannel/OpenSSL TLS, PQ status, actions and sources. Read for encryption, PQC or secret-storage questions.
 - `references/diagnostics.md` -- Connection issues, WASM download debugging, render mode conflicts, state loss. Read when troubleshooting errors.
 
 ## Configuration References

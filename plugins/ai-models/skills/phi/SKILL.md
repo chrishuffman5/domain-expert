@@ -192,20 +192,30 @@ For a security-sensitive deployment, review the model card, model-loading code, 
 
 > Source: https://huggingface.co/microsoft/phi-4 ; https://huggingface.co/microsoft/Phi-4-multimodal-instruct ; https://azure.microsoft.com/en-us/blog/phi-4-multimodal-technical-report/
 
+## Official Vendor Sources
+Cite and fetch only these domains for Phi; anything else needs owner vetting.
+- Vendor: Microsoft
+- Domains: `learn.microsoft.com`, `azure.microsoft.com`, `huggingface.co/microsoft`, `support.microsoft.com`
+- Key pages: https://huggingface.co/microsoft/phi-4, https://learn.microsoft.com/en-us/azure/foundry-classic/how-to/concept-data-privacy, https://learn.microsoft.com/en-us/azure/foundry/responsible-ai/openai/data-privacy, https://learn.microsoft.com/en-us/windows/win32/secauthn/tls-supported-groups-in-windows-11-24h2-and-later
+
 ## Post-Quantum Cryptography (PQC)
 
 As of 2026-12, Phi checkpoints carry no PQC of their own; local PQC is decided by your serving stack, and Microsoft Foundry-hosted Phi has no documented data-plane PQ [UNVERIFIED].
 
-- Always put Ollama, vLLM or ONNX Runtime services hosting Phi behind a PQ-capable TLS terminator (OpenSSL 3.5+ proxy, Go 1.24+ proxy, or a cloud load balancer with a PQ policy such as ALB `ELBSecurityPolicy-TLS13-*-PQ-2025-09` or Azure Front Door) and keep the inference port off public networks; the model server's own TLS stack decides nothing once a proxy terminates.
+- Always put Ollama, vLLM or ONNX Runtime services hosting Phi behind a PQ-capable TLS terminator (OpenSSL 3.5+ proxy, Go 1.24+ proxy, or a cloud load balancer whose documented TLS policy offers hybrid ML-KEM, such as Azure Front Door; see the `azure` skill in cloud-platforms) and keep the inference port off public networks; the model server's own TLS stack decides nothing once a proxy terminates.
 - Always pin weights by revision and SHA-256 digest and verify before load; hashes survive quantum attack, but publisher signatures (including Sigstore-based OpenSSF `model-signing` [UNVERIFIED]) are classical today, so keep the digests to re-sign with ML-DSA when tooling ships [UNVERIFIED roadmap].
-- Never assume Windows-hosted clients negotiate PQ: SChannel hybrid groups (2026 updates) are off by default.
+- Never assume Windows-hosted clients negotiate PQ: SChannel hybrid groups `x25519_mlkem768`, `secp256r1_mlkem768`, `secp384r1_mlkem1024` (Windows 11 24H2 / Server 2025 and later) are off by default; CNG ML-KEM/ML-DSA APIs went GA in KB5068861 (2025-11-11).
 
-Sources: https://learn.microsoft.com/en-us/windows/win32/secauthn/tls-supported-groups (fetched 2026-12-04 by an earlier agent); https://docs.aws.amazon.com/elasticloadbalancing/latest/application/describe-ssl-policies.html (fetched 2026-12-04 by an earlier agent); https://docs.azure.cn/en-us/frontdoor/tls-key-exchange-policy (fetched 2026-12-04 by an earlier agent).
+Sources: https://learn.microsoft.com/en-us/windows/win32/secauthn/tls-supported-groups-in-windows-11-24h2-and-later (verified in an earlier round 2026-12-05); https://support.microsoft.com/en-us/topic/november-11-2025-kb5068861-os-build-26100-7171-24e553d1-2338-433e-9cc3-61733148530c (verified in an earlier round 2026-12-05). Last verified: 2026-12-05.
+
+Read `references/encryption.md` for storage and transport encryption, PQ status, actions and sources.
 
 ## Version references
 
 - `references/versions/phi-4.md` documents the text model's exact ID, 16K context, MIT terms, hosted price unknown, and dated downloads proxy.
 - `references/versions/phi-4-multimodal-instruct.md` documents the exact multimodal identity, unknown numeric maximum, task-format caveat, MIT terms, and Spaces proxy.
+- `references/encryption.md` for weight storage, Foundry data handling, serving transport, PQ status, actions and sources.
+
 
 Use the existing `ai` skill for general model APIs, training, routing, or evaluation infrastructure.
 

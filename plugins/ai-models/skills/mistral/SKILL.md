@@ -190,21 +190,30 @@ If a selected engine does not support the checkpoint, either verify another offi
 
 > Source: https://docs.mistral.ai/models ; https://huggingface.co/mistralai/Mistral-Large-3-675B-Instruct-2512 ; https://docs.mistral.ai/resources/known-limitations ; https://docs.mistral.ai/models/mistral-large-3-25-12 ; https://huggingface.co/mistralai/Ministral-3-14B-Instruct-2512 ; https://docs.mistral.ai/models/ministral-3-14b-25-12 ; https://docs.mistral.ai/models/mistral-small-4-0-26-03 ; https://huggingface.co/mistralai/Mistral-Small-4-119B-2603 ; https://huggingface.co/collections/mistralai/mistral-small-4 ; https://docs.mistral.ai/inference/pricing
 
+## Official Vendor Sources
+Cite and fetch only these domains for Mistral; anything else needs owner vetting.
+- Vendor: Mistral AI
+- Domains: `docs.mistral.ai`, `mistral.ai`, `help.mistral.ai`, `trust.mistral.ai`, `huggingface.co/mistralai`, `huggingface.co/collections/mistralai`
+- Key pages: https://docs.mistral.ai/models, https://docs.mistral.ai/admin/monitor-comply/zero-data-retention, https://help.mistral.ai/en/articles/347626-how-does-mistral-ensure-that-my-data-remains-encrypted-and-secure-in-transit-and-at-rest
+
 ## Post-Quantum Cryptography (PQC)
 
-As of 2026-12, Mistral's Apache-2.0 checkpoints carry no PQC of their own; self-hosted PQC is decided by your serving stack, and Mistral's hosted API has no PQ statement [UNVERIFIED].
+As of 2026-12, Mistral's Apache-2.0 checkpoints carry no PQC of their own; self-hosted PQC is decided by your serving stack, and Mistral's hosted API has no PQ statement [UNVERIFIED]; Mistral states TLS 1.2+ in transit and AES-256 at rest, EEA hosting by default, and ZDR by approved request.
 
-- Always put vLLM serving Large 3, Ministral 3 or Small 4 behind a PQ-capable TLS terminator (OpenSSL 3.5+ proxy, Go 1.24+ proxy, or a cloud load balancer with a PQ policy such as ALB `ELBSecurityPolicy-TLS13-*-PQ-2025-09` or Azure Front Door) and keep the inference port off public networks; the model server's own TLS stack decides nothing once a proxy terminates.
+- Always put vLLM serving Large 3, Ministral 3 or Small 4 behind a PQ-capable TLS terminator (OpenSSL 3.5+ proxy, Go 1.24+ proxy, or a cloud load balancer whose documented TLS policy offers hybrid ML-KEM; see the cloud-platforms skills) and keep the inference port off public networks; the model server's own TLS stack decides nothing once a proxy terminates.
 - Always pin weights by revision and SHA-256 digest and verify before load; hashes survive quantum attack, but publisher signatures (including Sigstore-based OpenSSF `model-signing` [UNVERIFIED]) are classical today, so keep the digests to re-sign with ML-DSA when tooling ships [UNVERIFIED roadmap].
 - When comparing hosted price with self-host cost, include the hosted endpoint check `openssl s_client -connect <api-host>:443 -tls1_3 -groups X25519MLKEM768 </dev/null 2>&1 | grep -i group` (OpenSSL 3.5+ client) if prompt confidentiality must outlast 2030.
 
-Sources: https://docs.aws.amazon.com/elasticloadbalancing/latest/application/describe-ssl-policies.html (fetched 2026-12-04 by an earlier agent); https://docs.azure.cn/en-us/frontdoor/tls-key-exchange-policy (fetched 2026-12-04 by an earlier agent).
+Sources: https://help.mistral.ai/en/articles/347626-how-does-mistral-ensure-that-my-data-remains-encrypted-and-secure-in-transit-and-at-rest (fetched 2026-12-05). Last verified: 2026-12-05.
+
+Read `references/encryption.md` for storage and transport encryption, PQ status, actions and sources.
 
 ## Version references
 
 - `references/versions/mistral-large-3-675b-instruct-2512.md` contains the exact Large 3 artifact, 256K caveat, API rate, and runtime-support notes.
 - `references/versions/ministral-3-14b-instruct-2512.md` contains the exact Ministral 3 identity, vision and context notes, and hosted price.
 - `references/versions/mistral-small-4-119b-2603.md` contains Small 4 architecture, capabilities, adoption evidence, and hosted prices.
+- `references/encryption.md` contains hosted-API storage/transport encryption, ZDR, PQ status, actions and sources.
 
 Read the corresponding version note before claiming an exact price, release, or deployment constraint.
 

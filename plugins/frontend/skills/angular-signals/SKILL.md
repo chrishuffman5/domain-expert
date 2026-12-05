@@ -308,6 +308,12 @@ Libraries calling Angular APIs from outside the zone will not trigger change det
 | v20 | All signal APIs stable. Signal inputs/queries stable. Full signal lifecycle |
 | v21 | Zoneless default. Signal Forms (experimental). Migration schematic |
 
+## Official Vendor Sources
+Cite and fetch only these domains for Angular Signals; anything else needs owner vetting.
+- Vendor: Google Angular team
+- Domains: `angular.dev`, `github.com/angular`
+- Key pages: https://angular.dev/best-practices/security, https://angular.dev/guide/signals
+
 ## Post-Quantum Cryptography (PQC)
 
 As of 2026-12, signals are an in-memory reactivity primitive with no cryptography; PQC for a signal-driven app is decided where `HttpClient`, `resource()` and `httpResource()` requests terminate TLS (browser and SSR details are in the `angular` skill).
@@ -315,7 +321,10 @@ As of 2026-12, signals are an in-memory reactivity primitive with no cryptograph
 - Never keep secrets in signals or derive keys in `computed()` to protect data client-side; browser memory is visible to the user, and browser WebCrypto has no standardized ML-KEM/ML-DSA.
 - Add each `httpResource()` URL to the PQC inventory like any other origin; it needs a hybrid-capable TLS endpoint.
 
+Read `references/encryption.md` for storage and transport encryption, PQ status, actions and sources.
+
 ## Reference Files
 
 - `references/architecture.md` -- Signal primitives, computed, effect, linkedSignal, resource, signal inputs/queries
+- `references/encryption.md` -- Secrets in signals, token storage, where TLS/PQ is decided, actions and sources
 - `references/migration.md` -- Zone.js to zoneless migration, RxJS interop patterns

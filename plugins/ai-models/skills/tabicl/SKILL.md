@@ -169,14 +169,23 @@ Monitor input drift, missingness, output distribution, review overrides, and sub
 
 > Source: https://github.com/soda-inria/tabicl
 
+## Official Vendor Sources
+Cite and fetch only these domains for TabICL; anything else needs owner vetting.
+- Vendor: SODA team, Inria (TabICL project)
+- Domains: `github.com/soda-inria`
+- Key pages: https://github.com/soda-inria/tabicl, https://github.com/soda-inria/tabicl/releases, https://github.com/soda-inria/tabicl/blob/main/LICENSE
+
 ## Post-Quantum Cryptography (PQC)
 
-As of 2026-12, TabICL has no PQC statement and no official hosted provider [UNVERIFIED]; it runs in-process, so PQC only matters for the weight download and any service you wrap around it.
+As of 2026-12-05, TabICL has no PQC statement and the official README describes no hosted API: it is a pip library that runs in-process, so PQC only matters for the weight download and any service you wrap around it.
 
-- Always download checkpoints from the official GitHub/Hugging Face sources on Python linked to OpenSSL 3.5+, then pin and verify SHA-256 digests; publisher signatures are classical today [UNVERIFIED].
-- Always put any prediction service wrapping TabICL behind a PQ-capable TLS terminator (OpenSSL 3.5+ proxy, Go 1.24+ proxy, or a cloud load balancer with a PQ policy such as ALB `ELBSecurityPolicy-TLS13-*-PQ-2025-09` or Azure Front Door) and keep the inference port off public networks; the model server's own TLS stack decides nothing once a proxy terminates.
+- Always pre-fetch checkpoints on Python linked to OpenSSL 3.5+ instead of relying on first-use auto-download from Hugging Face (the repo is under the author's personal account; vet first), then pin and verify SHA-256 digests; the README documents no checksum or signature verification, and any publisher signatures would be classical today.
+- Always put any prediction service wrapping TabICL behind a PQ-capable TLS terminator (OpenSSL 3.5+ proxy, Go 1.24+ proxy, or a cloud load balancer whose documented TLS policy offers hybrid ML-KEM; see the cloud-platforms skills) and keep the inference port off public networks; the model server's own TLS stack decides nothing once a proxy terminates.
 
-Sources: https://docs.aws.amazon.com/elasticloadbalancing/latest/application/describe-ssl-policies.html (fetched 2026-12-04 by an earlier agent); https://docs.azure.cn/en-us/frontdoor/tls-key-exchange-policy (fetched 2026-12-04 by an earlier agent).
+Sources: https://github.com/soda-inria/tabicl (fetched 2026-12-05). Last verified: 2026-12-05.
+
+Read `references/encryption.md` for storage and transport encryption, PQ status, actions and sources.
+
 
 ## Sources
 

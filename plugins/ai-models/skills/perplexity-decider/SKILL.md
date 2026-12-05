@@ -202,15 +202,23 @@ Record abstention and human override outcomes. These show whether the model is u
 
 > Source: https://docs.perplexity.ai/docs/decisions/quickstart ; https://docs.perplexity.ai/docs/cookbook/examples/decisions-api-ticket-triage/README (inspected 2026-10-16)
 
+## Official Vendor Sources
+Cite and fetch only these domains for Perplexity Decider; anything else needs owner vetting.
+- Vendor: Perplexity
+- Domains: `docs.perplexity.ai`, `www.perplexity.ai`
+- Key pages: https://docs.perplexity.ai/docs/decisions/quickstart, https://docs.perplexity.ai/docs/getting-started/pricing, https://docs.perplexity.ai/docs/resources/privacy-security
+
 ## Post-Quantum Cryptography (PQC)
 
 As of 2026-12, Perplexity has published no PQC statement for its API [UNVERIFIED]; Decider is hosted-only, so PQC is decided by the Perplexity endpoint TLS and your client runtime.
 
 - Always test the API host: `openssl s_client -connect <api-host>:443 -tls1_3 -groups X25519MLKEM768 </dev/null 2>&1 | grep -i group` (OpenSSL 3.5+ client).
-- Always run the client SDK on a runtime that offers the hybrid group (Python linked to OpenSSL 3.5+, Node 22.20+/24.9+, Go 1.24+ with go.mod `go 1.24`+); a PQ-capable server cannot negotiate a group the client never sends.
+- Always run the client SDK on a runtime that offers the hybrid group (Python linked to OpenSSL 3.5+, Node 22.20.0+/24.9.0+, Go 1.24+ with go.mod `go 1.24`+); a PQ-capable server cannot negotiate a group the client never sends.
 - Never send long-lived-sensitive text or images to Decider over a classical session when a redacted input yields the same decision.
 
-Sources: https://docs.aws.amazon.com/sdkref/latest/guide/pqtls-details.html (fetched 2026-12-04 by an earlier agent); https://go.dev/doc/godebug (fetched 2026-12-04 by an earlier agent).
+Sources: https://docs.perplexity.ai/docs/resources/privacy-security (fetched 2026-12-05); https://nodejs.org/en/blog/release/v22.20.0 and https://nodejs.org/en/blog/release/v24.9.0 (verified 2026-12-05); https://go.dev/doc/godebug (fetched 2026-12-04 by an earlier agent). Last verified: 2026-12-05.
+
+Read `references/encryption.md` for storage and transport encryption, PQ status, actions and sources.
 
 ## Sources
 

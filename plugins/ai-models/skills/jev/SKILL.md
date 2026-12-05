@@ -185,15 +185,23 @@ This is a task-fit comparison, not an accuracy ranking. A local classifier or de
 
 > Source: https://docs.typesafe.ai/concepts/system-one
 
+## Official Vendor Sources
+Cite and fetch only these domains for Jev; anything else needs owner vetting.
+- Vendor: TypeSafe AI
+- Domains: `typesafe.ai`, `docs.typesafe.ai`, `help.typesafe.ai`, `trust.typesafe.ai`, `github.com/typesafe-ai`
+- Key pages: https://docs.typesafe.ai/introduction, https://docs.typesafe.ai/models, https://help.typesafe.ai/articles/5974925716-how-is-submitted-data-used-or-retained, https://help.typesafe.ai/articles/9520184411-do-you-offer-zdr
+
 ## Post-Quantum Cryptography (PQC)
 
-As of 2026-12, TypeSafe has published no PQC statement for the hosted Jev service [UNVERIFIED]; PQC is decided by its endpoint TLS and your client runtime.
+As of 2026-12-05, TypeSafe has published no PQC statement for the hosted Jev service [UNVERIFIED]; PQC is decided by its endpoint TLS and your client runtime. Zero data retention is free by request.
 
 - Always test the Jev endpoint: `openssl s_client -connect <api-host>:443 -tls1_3 -groups X25519MLKEM768 </dev/null 2>&1 | grep -i group` (OpenSSL 3.5+ client).
-- Always call Jev from a runtime that offers `X25519MLKEM768` (Python with OpenSSL 3.5+, Node 22.20+/24.9+, Go 1.24+).
+- Always call Jev from a runtime that offers `X25519MLKEM768` (Python with OpenSSL 3.5+, Node 22.20+/24.9+, Go 1.24+ with go.mod `go 1.24`+).
 - Never send application state that must stay secret beyond 2030 over a classical-only session; minimize or tokenize it instead.
 
-Sources: https://docs.aws.amazon.com/sdkref/latest/guide/pqtls-details.html (fetched 2026-12-04 by an earlier agent); https://go.dev/doc/godebug (fetched 2026-12-04 by an earlier agent).
+Sources: https://help.typesafe.ai/articles/5974925716-how-is-submitted-data-used-or-retained (fetched 2026-12-05); https://help.typesafe.ai/articles/9520184411-do-you-offer-zdr (fetched 2026-12-05). Last verified: 2026-12-05.
+
+Read `references/encryption.md` for storage and transport encryption, PQ status, actions and sources.
 
 ## Sources
 

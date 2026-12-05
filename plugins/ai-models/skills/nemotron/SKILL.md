@@ -199,14 +199,23 @@ For generic endpoint selection, routing, client retries, training, or evaluation
 
 > Source: https://build.nvidia.com/nvidia/nemotron-3-nano-30b-a3b/modelcard ; https://huggingface.co/nvidia/NVIDIA-Nemotron-3-Nano-30B-A3B-NVFP4 ; https://huggingface.co/nvidia/NVIDIA-Nemotron-3-Nano-30B-A3B-FP8
 
+## Official Vendor Sources
+Cite and fetch only these domains for Nemotron; anything else needs owner vetting.
+- Vendor: NVIDIA
+- Domains: `docs.nvidia.com`, `build.nvidia.com`, `developer.nvidia.com`, `huggingface.co/nvidia`
+- Key pages: https://build.nvidia.com/nvidia/nemotron-3-nano-30b-a3b/modelcard, https://docs.nvidia.com/nim/large-language-models/latest/reference/environment-variables.html, https://docs.nvidia.com/nim/large-language-models/reference/model-signature-verification
+
 ## Post-Quantum Cryptography (PQC)
 
 As of 2026-12, Nemotron checkpoints carry no PQC of their own; PQC is decided by the serving stack (vLLM, TensorRT-LLM, or NVIDIA NIM containers) and any proxy in front, for which NVIDIA has published no PQ statement [UNVERIFIED].
 
-- Always put NIM or vLLM serving Nemotron behind a PQ-capable TLS terminator (OpenSSL 3.5+ proxy, Go 1.24+ proxy, or a cloud load balancer with a PQ policy such as ALB `ELBSecurityPolicy-TLS13-*-PQ-2025-09` or Azure Front Door) and keep the inference port off public networks; the model server's own TLS stack decides nothing once a proxy terminates.
-- Always pin the `nvidia` Hugging Face revision or NIM image digest; image signatures (cosign/Notation) and weight hashes are classical-signed today [UNVERIFIED PQ roadmap].
+- Always put NIM or vLLM serving Nemotron behind a PQ-capable TLS terminator (OpenSSL 3.5+ proxy, Go 1.24+ proxy, or a cloud load balancer whose documented TLS policy offers hybrid ML-KEM; see the cloud-platforms skills) and keep the inference port off public networks; the model server's own TLS stack decides nothing once a proxy terminates.
+- Never expose NIM on its default `NIM_SSL_MODE=DISABLED`; set `TLS`/`MTLS` or terminate in the proxy above.
+- Always pin the `nvidia` Hugging Face revision or NIM image digest. NIM verifies download checksums automatically; NVIDIA signs NGC-published models with OpenSSF Model Signing (Sigstore-format `result.sigstore`, verify with `model_signing`). Those signatures are classical today [UNVERIFIED PQ roadmap]; image signing for NIM containers is not stated.
 
-Sources: https://docs.aws.amazon.com/elasticloadbalancing/latest/application/describe-ssl-policies.html (fetched 2026-12-04 by an earlier agent); https://docs.azure.cn/en-us/frontdoor/tls-key-exchange-policy (fetched 2026-12-04 by an earlier agent).
+Sources: https://docs.nvidia.com/nim/large-language-models/latest/reference/environment-variables.html (fetched 2026-12-05); https://docs.nvidia.com/nim/large-language-models/reference/model-signature-verification (fetched 2026-12-05). Last verified: 2026-12-05.
+
+Read `references/encryption.md` for storage and transport encryption, PQ status, actions and sources.
 
 ## Version note
 

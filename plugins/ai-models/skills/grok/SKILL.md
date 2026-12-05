@@ -198,15 +198,24 @@ Count tool-call failures and unsafe proposed actions as quality failures. Neithe
 
 > Source: https://docs.x.ai/developers/models/grok-code-fast-1 ; https://docs.x.ai/developers/models/grok-4.7 (inspected 2026-10-16)
 
+## Official Vendor Sources
+Cite and fetch only these domains for Grok; anything else needs owner vetting.
+- Vendor: xAI
+- Domains: `docs.x.ai`, `x.ai`
+- Key pages: https://x.ai/security, https://docs.x.ai/developers/models, https://docs.x.ai/developers/advanced-api-usage/mtls
+- Note: on 2026-12-05 `docs.x.ai` 302-redirects to `docs.grok.com` (ownership unconfirmed; pending owner vetting).
+
 ## Post-Quantum Cryptography (PQC)
 
-As of 2026-12, xAI has published no PQC statement for its API [UNVERIFIED]; Grok traffic is protected only by whatever that endpoint and your client runtime negotiate.
+As of 2026-12-05, xAI has published no PQC statement for its API [UNVERIFIED]; its security page says only that the enterprise API uses TLS, with no versions named. Grok traffic is protected by whatever that endpoint and your client runtime negotiate.
 
 - Always test the xAI host from the SDK base URL: `openssl s_client -connect <api-host>:443 -tls1_3 -groups X25519MLKEM768 </dev/null 2>&1 | grep -i group` (OpenSSL 3.5+ client).
 - Always run the client SDK on a runtime that offers the hybrid group (Python linked to OpenSSL 3.5+, Node 22.20+/24.9+, Go 1.24+ with go.mod `go 1.24`+); a PQ-capable server cannot negotiate a group the client never sends.
 - Never route Grok through a TLS-inspecting egress proxy without checking that proxy's groups too; it re-terminates TLS and decides the key exchange.
 
-Sources: https://docs.aws.amazon.com/sdkref/latest/guide/pqtls-details.html (fetched 2026-12-04 by an earlier agent); https://go.dev/doc/godebug (fetched 2026-12-04 by an earlier agent).
+Sources: https://x.ai/security (fetched 2026-12-05). Last verified: 2026-12-05.
+
+Read `references/encryption.md` for storage and transport encryption, PQ status, actions and sources.
 
 ## Sources
 

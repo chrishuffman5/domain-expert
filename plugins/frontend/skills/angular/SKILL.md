@@ -238,15 +238,21 @@ Imperative `this.count++` does not trigger change detection without Zone.js. Use
 
 For full signals coverage, use the `angular-signals` skill: `signal()`, `computed()`, `effect()`, `linkedSignal()`, `resource()`/`rxResource()`, signal inputs/outputs/queries, zoneless migration, RxJS interop, state management patterns, diagnostics.
 
+## Official Vendor Sources
+Cite and fetch only these domains for Angular; anything else needs owner vetting.
+- Vendor: Google Angular team (SSR runtime: Node.js project)
+- Domains: `angular.dev`, `github.com/angular`, `nodejs.org`
+- Key pages: https://angular.dev/best-practices/security, https://angular.dev/cli/serve, https://nodejs.org/en/blog/release/v22.20.0
+
 ## Post-Quantum Cryptography (PQC)
 
-As of 2026-12, Angular has no PQC configuration: `HttpClient` in the browser uses the browser's TLS (hybrid `X25519MLKEM768` by default in current Chrome, Edge, Firefox and Safari 26), and Angular SSR (`@angular/ssr` server) uses Node's, which offers hybrid ML-KEM by default on 22.20+/24.9+.
+As of 2026-12, Angular has no PQC configuration: `HttpClient` in the browser uses the browser's TLS (the browser decides key exchange), and Angular SSR (`@angular/ssr` server) uses Node's: 22.20.0 bundles OpenSSL 3.5.2 and 24.9.0 bundles 3.5.3, whose default groups include hybrid `X25519MLKEM768`.
 
 - Always run the SSR server on a Node line that bundles OpenSSL 3.5, or terminate TLS at a PQC-capable proxy; `HttpClient` calls made during SSR use the same Node TLS.
 - Never RSA-encrypt credentials in an `HttpInterceptor` before sending; it is redundant over TLS and quantum-breakable.
 - Verify the deployed origin with `openssl s_client -groups X25519MLKEM768 -tls1_3 -connect host:443`.
 
-Sources: https://docs.aws.amazon.com/sdkref/latest/guide/pqtls-details.html (fetched 2026-12-04 by an earlier agent); https://support.apple.com/en-gb/122756 (fetched 2026-12-04 by an earlier agent).
+Read `references/encryption.md` for storage and transport encryption, PQ status, actions and sources.
 
 ## Reference Files
 
@@ -254,6 +260,7 @@ Load these when you need deep knowledge for a specific area:
 
 - `references/architecture.md` -- Component model, DI, change detection, modules vs standalone, routing, template syntax, RxJS, build system, forms. Read for "how does X work" questions.
 - `references/best-practices.md` -- Component design patterns, state management, performance optimization, testing. Read for design and quality questions.
+- `references/encryption.md` -- XSRF cookie/header, CSP, secrets in bundles, `ng serve --ssl`, SSR Node TLS, PQ status, actions and sources. Read for encryption, PQC or token-storage questions.
 - `references/diagnostics.md` -- ExpressionChangedAfterItHasBeenCheckedError, NullInjectorError, template parse errors, build issues, performance debugging. Read when troubleshooting errors.
 
 ## Configuration References
