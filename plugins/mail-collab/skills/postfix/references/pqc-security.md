@@ -22,8 +22,8 @@ Key exchange is the part to fix now: a recorded STARTTLS session can be decrypte
 
 - **Postfix:** No PQC statement was checked on postfix.org in this pass. Postfix 3.9/3.10 have no PQC-specific feature documented in this skill [UNVERIFIED for anything newer].
 - **Inherited from OpenSSL 3.5+:** OpenSSL 3.5 (LTS) adds ML-KEM, ML-DSA and SLH-DSA and sends the hybrid group `X25519MLKEM768` by default in TLS 1.3. Any Postfix built against OpenSSL 3.5+ offers it unless Postfix's own group parameters replace the list (see Configuration). Source: OpenSSL 3.5 notes; `email-security` skill.
-- **Distros that ship OpenSSL 3.5:** Debian 13, Ubuntu 26.04, RHEL 10.1+ (PQ in the DEFAULT crypto policy), SLES 16, Alpine 3.22. RHEL 9.7 has it opt-in via `update-crypto-policies --set DEFAULT:PQ`. Debian 12 and Ubuntu 22.04/24.04 ship OpenSSL 3.0.x and cannot negotiate ML-KEM. Sources: `debian`, `rhel`, `nginx` skills (earlier agents).
-- **SMTP ecosystem:** SMTP has no PQC-specific standard; hop-by-hop STARTTLS becomes hybrid only when both MTAs' TLS libraries support it. Cloudflare announced post-quantum key exchange for MX in 2026-08. Source: `email-security` skill.
+- **Distros that ship OpenSSL 3.5:** Debian 13, Ubuntu 26.04, RHEL 10.1+ (PQ in the DEFAULT crypto policy), SLES 16, Alpine 3.22. RHEL 9.7 has it opt-in via `update-crypto-policies --set DEFAULT:PQ`. Debian 12 and Ubuntu 22.04/24.04 ship OpenSSL 3.0.x and cannot negotiate ML-KEM. Sources: `debian`, `rhel`, `ubuntu` skills in the os plugin (earlier agents).
+- **SMTP ecosystem:** SMTP has no PQC-specific standard; hop-by-hop STARTTLS becomes hybrid only when both MTAs' TLS libraries support it. Which large mail providers' MX hosts offer hybrid groups must be checked in each provider's own docs or by testing (below).
 - **Certificates:** Public WebPKI allows no PQC TLS certificates yet (CA/B Forum), so keep RSA/ECDSA server certificates. DANE `3 1 1` records pin the key, so a future algorithm change is a TLSA rollover.
 - **DKIM:** only IETF drafts for PQ DKIM exist; keep RSA-2048+ (optionally dual-sign with Ed25519). Source: `email-security` skill.
 - **FIPS:** depends on the OpenSSL FIPS provider of your distro; no Postfix-specific FIPS claim [UNVERIFIED].
@@ -100,9 +100,8 @@ Large ClientHello: the ML-KEM key share makes the ClientHello larger than one pa
 ## Sources
 
 - https://openssl-library.org/news/openssl-3.5-notes (fetched 2026-12-04 by an earlier agent, search listing only)
-- https://developers.cloudflare.com/changelog/post/2026-08-17-post-quantum-key-exchange-mx/ (located via search 2026-12-04 by an earlier agent, not fetched)
 - https://datatracker.ietf.org/doc/rfc9936/history/ (RFC 9936 ML-KEM in CMS; located via search 2026-12-04 by an earlier agent, not fetched)
 - https://datatracker.ietf.org/doc/draft-buck-dkim-pq-dkim1/ (PQ DKIM draft; located via search 2026-12-04 by an earlier agent, not fetched)
-- https://blog.nginx.org/blog/pqc-nginx (distro/OpenSSL 3.5 matrix; fetched 2026-12-04 by an earlier agent)
+- https://www.postfix.org/postconf.5.html (fetch attempted 2026-12-05; TLS parameter entries not reached, so parameter markers stay)
 - https://www.rfc-editor.org/rfc/rfc10024 (IETF PQ/T hybrid key agreement for TLS 1.3; located 2026-12-04 by an earlier agent)
 - https://csrc.nist.gov/pubs/fips/203/final (NIST FIPS 203 ML-KEM; not re-fetched)

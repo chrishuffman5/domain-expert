@@ -101,6 +101,12 @@ Default watermarks: 85% low (stop allocating), 90% high (relocate), 95% flood (r
 **6. Using grok when dissect suffices**
 Grok uses regex (CPU-intensive). Dissect uses simple tokenization and is much faster. Use dissect for structured log formats; reserve grok for unstructured text.
 
+## Official Vendor Sources
+Cite and fetch only these domains for the Elastic Stack; anything else needs owner vetting.
+- Vendor: Elastic N.V.
+- Domains: `www.elastic.co`, `github.com/elastic`
+- Key pages: https://www.elastic.co/docs/deploy-manage/security/data-security, https://www.elastic.co/docs/deploy-manage/security/encrypt-deployment-with-customer-managed-encryption-key, https://www.elastic.co/docs/deploy-manage/security/supported-ssltls-versions-by-jdk-version
+
 ## Post-Quantum Cryptography (PQC)
 
 As of 2026-12, Elastic publishes no PQC statement. PQC is inherited from each component's runtime. Elasticsearch and Logstash use the bundled JDK, so hybrid TLS in the JDK is pending JEP 527 (still a Candidate with no target release as of 2026-12). Kibana uses Node.js (Node 22.20+/24.9+ bundle OpenSSL 3.5). Beats, Elastic Agent and Fleet Server use Go `crypto/tls` (Go 1.24+ prefers `X25519MLKEM768`). Elastic Cloud endpoints are Elastic-operated.
@@ -108,6 +114,8 @@ As of 2026-12, Elastic publishes no PQC statement. PQC is inherited from each co
 - **Always check the bundled JDK**: `GET /_nodes/jvm`. Never set a classical-only `jdk.tls.namedGroups` in `jvm.options`, because it disables the hybrid once the JDK supports it.
 - **Prioritize Beats/Agent-to-Logstash/Elasticsearch and cross-cluster replication.** They ship raw logs (harvest-now-decrypt-later). Until Elasticsearch is PQ-capable, front Kibana and Fleet Server HTTPS with a PQC-capable proxy.
 - **Verify** with `openssl s_client -connect <host>:9200 -tls1_3 -groups X25519MLKEM768`.
+
+Read `references/encryption.md` for storage and transport encryption, PQ status, actions and sources.
 
 ## Reference Files
 
@@ -117,6 +125,7 @@ Load these when you need deep knowledge for a specific area:
 - `references/log-management.md` -- Log collection (Filebeat, Elastic Agent, Kubernetes autodiscover), index templates, data stream operations, KQL, Lucene, ES|QL, Discover and Logs Explorer. Read for log ingestion and search questions.
 - `references/apm.md` -- APM agent setup (Java, .NET, Node.js, Python, Go, Ruby, Browser/RUM), APM data model (transactions, spans, errors, metrics), distributed tracing, service maps, correlations, OpenTelemetry integration, continuous profiling. Read for APM and tracing questions.
 - `references/diagnostics.md` -- Cluster health APIs, shard allocation diagnostics, disk watermarks, slow query diagnostics, ILM troubleshooting, APM data stream health, Fleet agent status. Read for troubleshooting.
+- `references/encryption.md` -- At rest per deployment type, Elastic Cloud customer-managed keys, Elasticsearch TLS/JDK versions, per-component PQ runtimes, actions, sources. Read for TLS/encryption questions.
 
 ## Diagnostic Scripts
 

@@ -256,6 +256,12 @@ Express supports Pug, EJS, and Handlebars via `app.set('view engine', 'pug')`. F
 - **Body limits**: `express.json({ limit: '10mb' })` to prevent payload abuse
 - **Cookie security**: `httpOnly`, `secure`, `sameSite: 'strict'`
 
+## Official Vendor Sources
+Cite and fetch only these domains for Express; anything else needs owner vetting.
+- Vendor: OpenJS Foundation / Express project (runtime: Node.js)
+- Domains: `expressjs.com`, `github.com/expressjs`, `nodejs.org`
+- Key pages: https://expressjs.com/en/advanced/best-practice-security/, https://expressjs.com/en/resources/middleware/session/, https://expressjs.com/en/resources/middleware/cookie-session/, https://nodejs.org/api/tls.html
+
 ## Post-Quantum Cryptography (PQC)
 
 As of 2026-12, Express has no PQC-specific features; `https.createServer` and outbound `fetch` inherit TLS from Node.js, whose bundled OpenSSL 3.5 (Node v22.20+ LTS, v24.9.0+) offers hybrid `X25519MLKEM768` by default. Node 20 (OpenSSL 3.0) does not.
@@ -264,6 +270,8 @@ As of 2026-12, Express has no PQC-specific features; `https.createServer` and ou
 - Never set a classical-only `ecdhCurve` on the HTTPS server options.
 - Keep JWT (`jsonwebtoken`, `jose`) signing keys asymmetric, short-lived and rotated; ML-DSA JOSE (RFC 9964) library support is unconfirmed. See the `nodejs` skill in the cli-scripting plugin for details.
 
+Read `references/encryption.md` for storage (sessions, cookies, secrets) and transport (proxy, `https.createServer`, outbound) encryption, PQ status, actions and sources.
+
 ## Reference Files
 
 Load these for deep knowledge on specific topics:
@@ -271,6 +279,7 @@ Load these for deep knowledge on specific topics:
 - `references/architecture.md` -- Middleware internals, routing engine, request/response lifecycle, Express 5 breaking changes, error handling patterns. **Load when:** architecture questions, middleware ordering, Express 5 migration, routing issues.
 - `references/best-practices.md` -- Project structure, security (helmet, cors, rate-limit), testing (supertest), deployment (cluster, PM2, Docker), performance, popular middleware integration (passport, multer, express-validator). **Load when:** "how should I structure", security review, testing setup, deployment patterns.
 - `references/diagnostics.md` -- Common errors (middleware ordering, unhandled rejections, CORS, body parsing), debugging, memory leaks, async error handling. **Load when:** troubleshooting errors, debugging issues, diagnosing performance problems.
+- `references/encryption.md` -- Session/cookie storage and secrets, TLS termination, Node TLS/OpenSSL inheritance, PQ status, actions, sources. **Load when:** encryption, cookie/session security, TLS or compliance questions.
 
 ## Diagnostic Scripts
 

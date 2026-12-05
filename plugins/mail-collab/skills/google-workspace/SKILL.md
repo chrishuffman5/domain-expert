@@ -192,16 +192,24 @@ Admin Console > Security > Access and data control > Data protection:
 - Email-only; no calendar or contacts
 - Useful for generic IMAP sources (Zimbra, Dovecot, etc.)
 
+## Official Vendor Sources
+Cite and fetch only these domains for Google Workspace; anything else needs owner vetting.
+- Vendor: Google
+- Domains: `support.google.com`, `knowledge.workspace.google.com`, `workspace.google.com`, `cloud.google.com`
+- Key pages: https://workspace.google.com/learn-more/security/security-whitepaper/page-4/, https://support.google.com/a/answer/14326936, https://cloud.google.com/blog/products/identity-security/pqc-in-plaintext-google-clouds-post-quantum-cryptography-roadmap
+
 ## Post-Quantum Cryptography (PQC)
 
 As of 2026-12, Google states that its googleapis.com endpoints negotiate hybrid ML-KEM, which covers the Admin SDK, Gmail API and Drive API calls that GAM, GCDS and scripts make; admins have no PQC setting, and Gmail's MX-to-MX STARTTLS behaviour was not confirmed [UNVERIFIED].
 
-- Always run API clients on a PQ-capable runtime, or the client leg stays classical: Python/OpenSSL 3.5+ for GAM [UNVERIFIED for packaged GAM builds], a JDK that ships JEP 527 for hybrid TLS in Java tools such as GCDS (not yet targeted to a release as of 2026-12), Node 22.20+/24.9+, Go 1.24+.
+- Always run API clients on a PQ-capable runtime, or the client leg stays classical: Python/OpenSSL 3.5+ for GAM [UNVERIFIED for packaged GAM builds], Java tools such as GCDS stay classical pending JEP 527 (Candidate, unscheduled), Node only on a release that bundles OpenSSL 3.5 [UNVERIFIED which], Go 1.24+ with `go.mod` `go` >= 1.24.
 - Always test inbound mail yourself: `openssl s_client -starttls smtp -connect aspmx.l.google.com:25 -groups X25519MLKEM768`.
-- Treat hosted S/MIME and client-side encryption (CSE) as classical key wrapping; no Google PQC statement for them was found [UNVERIFIED], so long-retention encrypted mail and Drive files are harvest-now-decrypt-later exposed.
+- Treat hosted S/MIME and client-side encryption (CSE) as classical key wrapping; the CSE admin page (2026-12-05) states no key algorithm and no PQC, so long-retention encrypted mail and Drive files are harvest-now-decrypt-later exposed.
 - Keep DKIM at RSA-2048; no PQ DKIM standard exists (see `email-security`).
 
-Sources: https://cloud.google.com/blog/products/identity-security/pqc-in-plaintext-google-clouds-post-quantum-cryptography-roadmap (fetched 2026-12-04 by an earlier agent); https://docs.aws.amazon.com/sdkref/latest/guide/pqtls-details.html (fetched 2026-12-04 by an earlier agent).
+Read `references/encryption.md` for storage and transport encryption, PQ status, actions and sources.
+
+Sources: https://cloud.google.com/blog/products/identity-security/pqc-in-plaintext-google-clouds-post-quantum-cryptography-roadmap (fetched 2026-12-04 by an earlier agent); https://support.google.com/a/answer/14326936 (fetched 2026-12-05).
 
 ## Cross-References
 
@@ -216,4 +224,5 @@ Sources: https://cloud.google.com/blog/products/identity-security/pqc-in-plainte
 
 - `references/architecture.md` -- Account model, OUs, licensing, core services (Gmail, Drive, Meet, Chat, Calendar, Vault, Groups), identity integration (GCDS, SCIM, SAML), Admin SDK, APIs, Apps Script. **Load when:** architecture questions, API usage, identity sync.
 - `references/best-practices.md` -- Security hardening (2SV, APP, SSO, CAA), governance (sharing, DLP, trust rules), Vault configuration, backup strategy, endpoint management. **Load when:** security review, governance planning, Vault setup.
+- `references/encryption.md` -- At-rest baseline, client-side encryption (editions, coverage, key service), Gmail TLS/MTA-STS, PQ status, actions, sources. **Load when:** encryption, CSE, TLS, PQC questions.
 - `references/diagnostics.md` -- Email delivery issues (email log search, routing problems), GCDS sync failures, security alerts, API errors, Drive sharing issues, device management problems. **Load when:** troubleshooting delivery, sync errors, security incidents.

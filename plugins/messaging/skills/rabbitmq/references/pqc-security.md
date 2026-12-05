@@ -1,8 +1,8 @@
 # RabbitMQ: Post-Quantum Cryptography
 
-Last verified: 2026-12-04 against vendor documentation. Claims marked [UNVERIFIED] were not confirmed in a vendor source.
+Last verified: 2026-12-05 against vendor documentation (rabbitmq.com, erlang.org). Claims marked [UNVERIFIED] were not confirmed in a vendor source.
 
-Research note: the shared web research budget was exhausted for this pass, so Erlang/OTP and RabbitMQ PQC claims could not be checked against the OTP release notes or rabbitmq.com and are marked [UNVERIFIED]. Re-check before relying on them. For algorithm standards and certificate strategy, see the `pki` skill in the security plugin.
+For storage and transport encryption beyond PQC, see `encryption.md`. For algorithm standards and certificate strategy, see the `pki` skill in the security plugin.
 
 ## Quantum exposure inventory
 
@@ -21,10 +21,11 @@ The inter-node link is the most commonly forgotten one: without distribution TLS
 
 ## Vendor PQC status
 
-- **RabbitMQ**: no PQC-specific setting, statement or roadmap found [UNVERIFIED: research budget exhausted]. RabbitMQ's TLS is Erlang/OTP's `ssl` application, which uses the OpenSSL (libcrypto) the Erlang `crypto` application was built against. PQC is therefore decided by the OTP release and the linked OpenSSL.
-- **Erlang/OTP `ssl`**: OTP 28 is reported to add TLS 1.3 hybrid groups named `x25519mlkem768`, `secp256r1mlkem768` and `secp384r1mlkem1024` [UNVERIFIED: not confirmed in OTP release notes in this pass]. They require `crypto` linked against an OpenSSL with ML-KEM (OpenSSL 3.5+) [UNVERIFIED]. Whether they are in the default `supported_groups` list is not confirmed [UNVERIFIED]. OTP 27 has no ML-KEM groups [UNVERIFIED].
-- **RabbitMQ on OTP 28**: check the RabbitMQ "Erlang version requirements" page for which RabbitMQ 4.x releases support OTP 28 [UNVERIFIED which versions].
-- **Clients** inherit their own stacks: Java client (hybrids pending JEP 527, a Candidate with no target release as of 2026-12), .NET client (SChannel hybrid groups off by default on Windows; OpenSSL 3.5+ on Linux), Python pika / Node amqplib (linked OpenSSL; Node 22.20+/24.9+ bundle OpenSSL 3.5), Go amqp091-go (Go 1.24+ default `X25519MLKEM768` when `go.mod` `go` >= 1.24).
+- **RabbitMQ**: the TLS guide documents no `supported_groups`, key-exchange-group or PQC setting (fetched 2026-12-05). RabbitMQ's TLS is Erlang/OTP's `ssl` application on top of the OpenSSL that `crypto` was built against, so PQC is decided by the OTP release and the linked OpenSSL. The only PQC mention found is in the Erlang compatibility matrix: its 4.3.6 row notes that Erlang 28.5 adds Post-Quantum Cryptography support. No RabbitMQ PQC roadmap found.
+- **RabbitMQ series vs OTP** (which-erlang matrix, fetched 2026-12-05): 4.4.x and 4.3.7+ support OTP 27.0 to 29.x; 4.3.6 supports up to 28.x; 4.3.3 to 4.3.5 and 4.2.9 cap at 27.x (OTP 28 only for brand-new clusters, Khepri rolling-upgrade issue); 4.2.0 to 4.3.2 and 4.1.x cap at 27.x. OTP 26 is end of life and unsupported.
+- **Erlang/OTP `ssl`**: ssl 11.4 added ML-KEM key exchange and ML-DSA signatures; ssl 11.5 added the TLS 1.3 hybrids `x25519mlkem768`, `secp384r1mlkem1024` and `secp256r1mlkem768` (OTP 28 ssl release notes). The OTP 29 `ssl` reference also lists pure `mlkem512/768/1024` groups and says ML-DSA works since 28.1 and SLH-DSA since 28.3, TLS 1.3 only. OTP 27 and earlier have no ML-KEM groups (ML-KEM first appears in ssl 11.4).
+- **Defaults**: the OTP 29 TLS hardening guide says that of the hybrid groups, "only x25519mlkem768 is offered" by default. `ssl:groups(default)` returns the default list, which is filtered by the installed crypto library. Whether OTP 28.x offers the hybrid by default is not stated [UNVERIFIED]; the minimum linked OpenSSL version for ML-KEM is not stated [UNVERIFIED].
+- **Clients** inherit their own stacks: Java client (hybrids pending JEP 527, a Candidate with no target release as of 2026-12), .NET client (SChannel hybrid groups are off by default on Windows: see the `windows-server` / `windows-client` skills in the os plugin; OpenSSL 3.5+ on Linux), Python pika / Node amqplib (linked OpenSSL; OpenSSL 3.5+ sends `X25519MLKEM768` by default; Node release lines that bundle 3.5 [UNVERIFIED]), Go amqp091-go (Go 1.24+ default `X25519MLKEM768` when `go.mod` `go` >= 1.24).
 
 ## Configuration
 
@@ -33,7 +34,8 @@ Check what the runtime offers first:
 ```bash
 rabbitmq-diagnostics erlang_version
 rabbitmq-diagnostics tls_versions
-rabbitmqctl eval 'ssl:groups().'            # groups this OTP build supports [UNVERIFIED output names]
+rabbitmqctl eval 'ssl:groups(default).'     # groups offered by default on this OTP build
+rabbitmqctl eval 'ssl:groups().'            # all groups this OTP build supports
 rabbitmqctl eval 'crypto:info_lib().'       # which OpenSSL libcrypto OTP is linked to
 ```
 
@@ -78,21 +80,22 @@ For inter-node TLS, confirm with a packet capture of port 25672 (ServerHello `ke
 - AES-256-GCM suites where policy allows.
 - Upgrade to an OTP release with ML-KEM groups as soon as your RabbitMQ series supports it; that is the actual migration step.
 - Short-lived TLS certificates with automated rotation.
-- Envelope-encrypt highly sensitive payloads at the application layer with a KMS whose endpoint accepts hybrid ML-KEM (AWS KMS, Google Cloud KMS).
+- Envelope-encrypt highly sensitive payloads at the application layer with a KMS; confirm hybrid ML-KEM endpoint support in that KMS vendor's own docs.
 
 ## Gaps and roadmap
 
-- OTP ML-KEM group names, versions and defaults [UNVERIFIED].
-- RabbitMQ series support matrix for OTP 28 [UNVERIFIED].
-- No RabbitMQ PQC statement or roadmap found [UNVERIFIED].
-- PQ certificates (ML-DSA) in OTP `ssl`: not confirmed [UNVERIFIED].
+- Whether OTP 28.x offers `x25519mlkem768` by default, and the minimum OpenSSL the `crypto` app needs for ML-KEM [UNVERIFIED].
+- Classic `rabbitmq.conf` has no documented `supported_groups` key; use `advanced.config` [UNVERIFIED: absence on the TLS guide, not an explicit statement].
+- No RabbitMQ PQC statement or roadmap beyond the compatibility-matrix note.
 
 ## Sources
 
-- RabbitMQ, TLS support: https://www.rabbitmq.com/docs/ssl (not fetched in this pass; budget exhausted)
-- Erlang/OTP `ssl` application reference: https://www.erlang.org/doc/apps/ssl/ssl.html (not fetched in this pass; budget exhausted)
+- RabbitMQ, TLS support: https://www.rabbitmq.com/docs/ssl (fetched 2026-12-05)
+- RabbitMQ, Erlang version requirements: https://www.rabbitmq.com/docs/which-erlang (fetched 2026-12-05)
+- Erlang/OTP `ssl` reference (OTP 29.1.3): https://www.erlang.org/doc/apps/ssl/ssl.html (fetched 2026-12-05)
+- Erlang/OTP SSL release notes (OTP 28): https://www.erlang.org/docs/28/apps/ssl/notes.html (fetched 2026-12-05)
+- Erlang/OTP TLS hardening guide: https://www.erlang.org/doc/apps/ssl/ssl_hardening.html (fetched 2026-12-05)
 - OpenJDK JEP 527 (Java client hybrid TLS; Candidate, no target release): https://openjdk.org/jeps/527 (fetched 2026-12-04 by an earlier agent in this effort)
 - Go GODEBUG (`tlsmlkem`): https://go.dev/doc/godebug (fetched 2026-12-04 by an earlier agent)
-- Microsoft, TLS supported groups (SChannel hybrids off by default): https://learn.microsoft.com/en-us/windows/win32/secauthn/tls-supported-groups (fetched 2026-12-04 by an earlier agent)
 - OpenSSL 3.5 release notes (ML-KEM, hybrid default keyshare): https://openssl-library.org/news/openssl-3.5-notes (fetched 2026-12-04 by an earlier agent)
 - NIST FIPS 203 (ML-KEM): https://csrc.nist.gov/pubs/fips/203/final

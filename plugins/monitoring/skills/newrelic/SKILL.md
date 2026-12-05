@@ -187,6 +187,12 @@ Forwarding all Prometheus metrics to New Relic without `write_relabel_configs` s
 | NerdGraph API | one.newrelic.com > Apps > NerdGraph API Explorer |
 | License / API keys | one.newrelic.com > Administration > API keys |
 
+## Official Vendor Sources
+Cite and fetch only these domains for New Relic; anything else needs owner vetting.
+- Vendor: New Relic, Inc.
+- Domains: `docs.newrelic.com`, `newrelic.com`, `github.com/newrelic`
+- Key pages: https://docs.newrelic.com/docs/security/security-privacy/compliance/data-encryption/, https://docs.newrelic.com/docs/security/security-privacy/compliance/key-management-encryption-rest/
+
 ## Post-Quantum Cryptography (PQC)
 
 As of 2026-12, no New Relic PQC statement was found [UNVERIFIED]. Agent-to-collector TLS is decided by each agent's runtime and by New Relic's ingest endpoints. The infrastructure agent is Go, so Go 1.24+ offers hybrid `X25519MLKEM768` by default. APM agents inherit their language runtime: Java once JEP 527 ships (Candidate, no target release as of 2026-12), Node 22.20+/24.9+, Python/Ruby/PHP with OpenSSL 3.5+, or .NET with SChannel hybrids enabled.
@@ -195,6 +201,8 @@ As of 2026-12, no New Relic PQC statement was found [UNVERIFIED]. Agent-to-colle
 - **Never assume an outbound proxy is PQ-capable.** It decides the leg to New Relic.
 - **Always drop or obfuscate sensitive attributes** before export (drop rules, obfuscation), so less data is exposed to harvesting.
 
+Read `references/encryption.md` for storage and transport encryption, PQ status, actions and sources.
+
 ## Reference Files
 
 Load these when you need deep knowledge for a specific area:
@@ -202,3 +210,4 @@ Load these when you need deep knowledge for a specific area:
 - `references/architecture.md` -- Platform overview, APM agents, infrastructure agent, OpenTelemetry integration, Pixie, data model (event types), accounts and organization structure. Read for deployment and architecture questions.
 - `references/nrql.md` -- Full NRQL reference with aggregate functions, clauses (WHERE, FACET, TIMESERIES, COMPARE WITH, LIMIT), subqueries, lookup tables, and 12 real-world query examples. Read for query and dashboard questions.
 - `references/cost.md` -- Consumption pricing model, data ingest monitoring (NrConsumption queries), drop rules (NerdGraph mutations), ingest optimization strategies, user seat types, cost estimation template. Read for billing and cost optimization questions.
+- `references/encryption.md` -- AES-256 at rest (always on), key options, TLS 1.3-preferred ingest, FIPS 140-3, agent runtime PQ, actions, sources. Read for TLS/encryption questions.

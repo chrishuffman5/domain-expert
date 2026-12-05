@@ -157,17 +157,26 @@ Teams that do not track MTTA/MTTR cannot identify systematic problems. Review we
 | Global Admin | Organization-wide configuration |
 | Stakeholder | Read-only incident visibility (lower-cost license) |
 
+## Official Vendor Sources
+Cite and fetch only these domains for PagerDuty; anything else needs owner vetting.
+- Vendor: PagerDuty, Inc.
+- Domains: `www.pagerduty.com`, `support.pagerduty.com`, `developer.pagerduty.com`, `docs.pagerduty.com`
+- Key pages: https://docs.pagerduty.com/developer/mutual-tls, https://www.pagerduty.com/platform/enterprise-class, https://www.pagerduty.com/security/in-scope-services/
+
 ## Post-Quantum Cryptography (PQC)
 
-As of 2026-12, no PagerDuty PQC statement was found [UNVERIFIED]. PagerDuty is SaaS: TLS on the Events/REST APIs and on webhooks is decided by PagerDuty's endpoints and by the client or receiver stack.
+As of 2026-12-05, PagerDuty's mutual-TLS and enterprise-class platform pages make no PQC statement. PagerDuty is SaaS: TLS on the Events/REST APIs is decided by PagerDuty's endpoints and your client stack.
 
 - **Always test the API endpoint**: `openssl s_client -connect events.pagerduty.com:443 -tls1_3 -groups X25519MLKEM768`. Make sure integrations run on PQ-capable runtimes (Go 1.24+, Node 22.20+, OpenSSL 3.5+; Java only once JEP 527 ships, a Candidate with no target release as of 2026-12).
-- **For webhooks, your receiver decides the TLS leg.** Webhook signatures are HMAC-SHA256, which is symmetric and not quantum-weak. Keep the signing secret rotated.
+- **Webhook delivery supports only TLS 1.2** (PagerDuty mutual-TLS docs), and ML-KEM hybrids are TLS 1.3 only, so the webhook leg stays classical whatever the receiver supports. Enable webhook mTLS. Webhook signatures are HMAC-SHA256, which is symmetric and not quantum-weak. Keep the signing secret rotated.
 - Keep secrets and PII out of alert payloads. Incident data is retained and forwarded to many tools.
+
+Read `references/encryption.md` for storage and transport encryption, PQ status, actions and sources.
 
 ## Reference Files
 
 Load these when you need deep knowledge for a specific area:
 
 - `references/architecture.md` -- Services, integrations (Events API v2, common inbound/outbound, webhooks v3), on-call management (schedule types, overrides, rotation patterns, escalation policies), incident response (lifecycle, priority, response plays, postmortems), analytics (MTTA, MTTR, on-call burden). Read for setup and integration questions.
+- `references/encryption.md` -- Storage (SaaS statement, keys/tokens), transport (webhook TLS 1.2-only, mTLS), PQ status, actions, sources. Read for security/encryption questions.
 - `references/best-practices.md` -- Service design patterns, escalation policy design, noise reduction (grouping, dedup, suppression), SLA management, service dependency modeling. Read for operations and optimization questions.

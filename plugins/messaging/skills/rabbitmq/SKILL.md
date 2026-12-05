@@ -139,22 +139,29 @@ rabbitmqctl set_policy DLX ".*" \
 | `force_reset` on 4.1+ | Deprecated; incompatible with Khepri | Use proper node removal procedures |
 | Publishing and consuming on same connection | Flow control on one direction affects the other | Separate connections for publishing and consuming |
 
+## Official Vendor Sources
+Cite and fetch only these domains for RabbitMQ; anything else needs owner vetting.
+- Vendor: RabbitMQ (Broadcom / VMware Tanzu); runtime: Erlang/OTP
+- Domains: `www.rabbitmq.com`, `github.com/rabbitmq`, `www.erlang.org`
+- Key pages: https://www.rabbitmq.com/docs/ssl, https://www.rabbitmq.com/docs/which-erlang, https://www.erlang.org/doc/apps/ssl/ssl.html, https://www.erlang.org/doc/apps/ssl/ssl_hardening.html
+
 ## Post-Quantum Cryptography (PQC)
 
-As of 2026-12, RabbitMQ publishes no PQC setting. TLS comes from Erlang/OTP `ssl` and its linked OpenSSL. ML-KEM hybrid groups (`x25519mlkem768` etc.) are reported for OTP 28 but were not confirmed in this pass.
+As of 2026-12, RabbitMQ publishes no PQC setting. TLS comes from Erlang/OTP `ssl` and its linked OpenSSL. OTP ssl 11.5 (OTP 28 line) added TLS 1.3 hybrids `x25519mlkem768`, `secp256r1mlkem768`, `secp384r1mlkem1024`; OTP 29 offers `x25519mlkem768` by default. RabbitMQ 4.3.7+/4.4.x support OTP up to 29.x (erlang.org, rabbitmq.com, 2026-12-05).
 
 - **Always check the runtime first**: `rabbitmqctl eval 'ssl:groups().'` and `crypto:info_lib().`. Set `supported_groups` in `advanced.config` only with the names your node prints.
 - **Always enable inter-node TLS** (`inter_node_tls.config`). Distribution is plaintext by default, which is a bigger risk today than quantum.
 - **Never forget Shovel/Federation and plugin listeners** (MQTT, STOMP, streams, management). Each has its own TLS options and stays classical unless configured.
 - **If OTP has no ML-KEM groups**, front client listeners with a PQC-capable TLS proxy and tunnel WAN links.
 
-Read `references/pqc-security.md` for the exposure inventory, configuration, verification and interim hardening.
+Read `references/encryption.md` for storage and transport encryption, PQ status, actions and sources; read `references/pqc-security.md` for the exposure inventory, configuration, verification and interim hardening.
 
 ## Reference Files
 
 - `references/architecture.md` -- Exchange types, queue types (quorum, classic, streams), Khepri internals, clustering, peer discovery, protocols, virtual hosts, connections/channels, super streams, stream deduplication
 - `references/best-practices.md` -- Queue type selection guide, producer tuning (confirms, batching), consumer tuning (prefetch, ack modes), DLX patterns, TTL strategies, security hardening, Prometheus monitoring, migration from 3.13 to 4.x, Kubernetes deployment
 - `references/diagnostics.md` -- Memory and disk alarms, flow control, queue buildup, network partitions, quorum queue leader issues, connection/channel leaks, TLS problems, Khepri migration issues, CLI tool reference (rabbitmqctl, rabbitmq-diagnostics, rabbitmq-queues, rabbitmq-streams, rabbitmqadmin v2)
+- `references/encryption.md` -- Storage/transport encryption baseline, PQ status, actions, sources
 - `references/pqc-security.md` -- Post-quantum exposure inventory, TLS group configuration, verification, interim hardening
 
 ## Cross-References

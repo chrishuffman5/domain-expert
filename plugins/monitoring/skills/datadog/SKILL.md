@@ -171,6 +171,12 @@ datadog-agent flare           # collect diagnostics for support
 datadog-agent configcheck     # validate configuration files
 ```
 
+## Official Vendor Sources
+Cite and fetch only these domains for Datadog; anything else needs owner vetting.
+- Vendor: Datadog, Inc.
+- Domains: `docs.datadoghq.com`, `www.datadoghq.com`, `helm.datadoghq.com`, `github.com/DataDog`
+- Key pages: https://docs.datadoghq.com/data_security/, https://docs.datadoghq.com/data_security/agent/, https://www.datadoghq.com/security/
+
 ## Post-Quantum Cryptography (PQC)
 
 As of 2026-12, no Datadog PQC statement was found [UNVERIFIED]. The Agent's intake TLS is decided by the Agent's runtime (Go core agent: Go 1.24+ offers hybrid `X25519MLKEM768` by default) and by Datadog's intake endpoints.
@@ -179,6 +185,8 @@ As of 2026-12, no Datadog PQC statement was found [UNVERIFIED]. The Agent's inta
 - **Never route Agents through a classical-only proxy** (`proxy:` settings). The proxy decides the outbound leg.
 - **Always scrub sensitive data** (log processing rules, APM obfuscation) before it leaves the host. Shipped telemetry is a harvest-now-decrypt-later target.
 
+Read `references/encryption.md` for storage and transport encryption, PQ status, actions and sources.
+
 ## Reference Files
 
 Load these when you need deep knowledge for a specific area:
@@ -186,3 +194,4 @@ Load these when you need deep knowledge for a specific area:
 - `references/architecture.md` -- Agent internals, Kubernetes deployment (Helm/Operator/Cluster Agent), DogStatsD, API, integrations, autodiscovery, tagging strategy. Read for deployment and integration questions.
 - `references/features.md` -- Metrics (query language, DogStatsD types), log management (pipelines, indexes, exclusion filters, archives), APM (tracing libraries, sampling, profiler), monitors (types, configuration), SLOs (metric-based, monitor-based, burn-rate alerts). Read for feature and configuration questions.
 - `references/cost.md` -- Pricing model (per-host, per-metric, per-GB), custom metric cardinality, log cost optimization, APM trace sampling, estimated usage metrics, Usage Attribution, Metrics without Limits, common cost surprises. Read for cost and billing questions.
+- `references/encryption.md` -- Agent intake TLS (`min_tls_version`), secrets management, SaaS at-rest statement, log archives, PQ status, actions, sources. Read for TLS/encryption questions.

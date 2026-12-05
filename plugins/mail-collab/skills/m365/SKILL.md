@@ -165,6 +165,12 @@ Get-MgServiceAnnouncementHealthOverview | Select Service, Status
 Get-MgServiceAnnouncementIssue -Filter "status ne 'resolved'" | Select Title, Service, Status
 ```
 
+## Official Vendor Sources
+Cite and fetch only these domains for Microsoft 365; anything else needs owner vetting.
+- Vendor: Microsoft
+- Domains: `learn.microsoft.com`, `support.microsoft.com`, `www.microsoft.com`, `status.cloud.microsoft`
+- Key pages: https://learn.microsoft.com/en-us/purview/customer-key-overview, https://learn.microsoft.com/en-us/purview/exchange-online-uses-tls-to-secure-email-connections, https://learn.microsoft.com/en-us/exchange/security-and-compliance/how-dane-secures-email
+
 ## Post-Quantum Cryptography (PQC)
 
 As of 2026-12, PQC for M365 is decided by Microsoft's service endpoints, not tenant settings: the Exchange Online TLS documentation does not mention PQC or ML-KEM, and Microsoft's stated goal is to transition its products and services to PQC by 2029.
@@ -174,7 +180,9 @@ As of 2026-12, PQC for M365 is decided by Microsoft's service endpoints, not ten
 - Client leg: Windows clients using SChannel offer hybrid groups only after they are enabled (off by default); Edge and Chrome offer them by default.
 - Mail-flow and DKIM detail: `defender-o365`; standards: `email-security`, `pki`.
 
-Sources: https://learn.microsoft.com/en-us/purview/exchange-online-uses-tls-to-secure-email-connections (fetched 2026-12-04 by an earlier agent); https://microsoft.com/en-us/security/blog/2026/06/30/microsoft-advances-quantum-safe-security-as-the-risk-timeline-shifts (fetched 2026-12-04 by an earlier agent); https://learn.microsoft.com/en-us/windows/win32/secauthn/tls-supported-groups-in-windows-11-24h2-and-later (fetched 2026-12-04 by an earlier agent).
+Read `references/encryption.md` for storage and transport encryption, PQ status, actions and sources.
+
+Sources: https://learn.microsoft.com/en-us/purview/exchange-online-uses-tls-to-secure-email-connections (fetched 2026-12-05); https://microsoft.com/en-us/security/blog/2026/06/30/microsoft-advances-quantum-safe-security-as-the-risk-timeline-shifts (fetched 2026-12-04 by an earlier agent); https://learn.microsoft.com/en-us/windows/win32/secauthn/tls-supported-groups-in-windows-11-24h2-and-later (fetched 2026-12-04 by an earlier agent).
 
 ## Cross-References
 
@@ -190,6 +198,7 @@ Sources: https://learn.microsoft.com/en-us/purview/exchange-online-uses-tls-to-s
 
 - `references/architecture.md` -- Tenant model, Entra ID integration, service endpoints, Microsoft Graph API, data residency, admin center map, core services (Exchange Online, SharePoint, Teams, OneDrive). **Load when:** architecture questions, tenant planning, Graph API usage.
 - `references/best-practices.md` -- Tenant setup checklist, security hardening (CA policies, PIM, break-glass accounts), compliance configuration, backup strategy, monitoring, change management. **Load when:** new tenant setup, security review, compliance planning.
+- `references/encryption.md` -- At-rest baseline (BitLocker/DKM), Customer Key DEPs, Exchange Online TLS/DANE/MTA-STS, PQ status, actions, sources. **Load when:** encryption, Customer Key, TLS, PQC questions.
 - `references/diagnostics.md` -- Sign-in failures, license assignment errors, sync issues, service health troubleshooting, Conditional Access debugging, audit log search. **Load when:** troubleshooting user issues, diagnosing policy problems, investigating incidents.
 
 ## Diagnostic Scripts

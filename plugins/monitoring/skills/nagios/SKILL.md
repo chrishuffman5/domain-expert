@@ -190,13 +190,21 @@ Nagios expertise translates directly to Zabbix (similar mental model) and partia
 
 For detailed migration steps, load `references/migration.md`.
 
+## Official Vendor Sources
+Cite and fetch only these domains for Nagios; anything else needs owner vetting.
+- Vendor: Nagios Enterprises
+- Domains: `www.nagios.org`, `library.nagios.com`, `assets.nagios.com`, `github.com/NagiosEnterprises`
+- Key pages: https://github.com/NagiosEnterprises/nrpe/blob/master/README.SSL.md, https://assets.nagios.com/downloads/nagiosxi/docs/Nagios-XI-Redundancy-And-Security-Planning.pdf
+
 ## Post-Quantum Cryptography (PQC)
 
-As of 2026-12, Nagios publishes no PQC statement. NRPE and NCPA link the host's OpenSSL, and the web UI is served by Apache httpd. PQC is therefore decided by the host OpenSSL: version 3.5+ offers hybrid `X25519MLKEM768` by default in TLS 1.3 (RHEL 10.1+, Debian 13, Ubuntu 26.04).
+As of 2026-12, Nagios publishes no PQC statement. NRPE links the host's OpenSSL, and the web UI is served by Apache httpd. NCPA's TLS library is not stated in the docs read [UNVERIFIED]. PQC is therefore decided by the host OpenSSL: version 3.5+ offers hybrid `X25519MLKEM768` by default in TLS 1.3 (RHEL 10.1+, Debian 13, Ubuntu 26.04).
 
-- **Never run NRPE in legacy anonymous-DH mode.** Configure certificates (`ssl_cert_file`, `ssl_privatekey_file`, `ssl_client_certs`) and `ssl_version=TLSv1.2+` or 1.3. Anonymous DH is broken today, regardless of quantum attacks.
+- **Never run NRPE in legacy anonymous-DH mode.** Set `ssl_use_adh=0` (default `1` allows ADH), configure certificates (`ssl_cert_file`, `ssl_privatekey_file`, `ssl_client_certs=2`) and `ssl_version=TLSv1.2+` (default `TLSv1+`; the NRPE SSL README lists no TLS 1.3 value). Anonymous DH is broken today, regardless of quantum attacks.
 - **Always check the OpenSSL on both ends** of each check (`openssl version` on the Nagios server and on the agents). An old agent keeps that link classical.
 - **Verify** the web UI and NCPA (5693) with `openssl s_client -connect <host>:<port> -tls1_3 -groups X25519MLKEM768`.
+
+Read `references/encryption.md` for storage and transport encryption, PQ status, actions and sources.
 
 ## Reference Files
 
@@ -204,3 +212,4 @@ Load these when you need deep knowledge for a specific area:
 
 - `references/architecture.md` -- Core vs XI, execution model (active/passive/NRPE/NSCA), object definitions (hosts, services, contacts, commands, timeperiods), templates and inheritance, check intervals, event handlers, notifications, escalations, dependencies, flap detection, acknowledgements, downtime. Read for configuration and operational questions.
 - `references/migration.md` -- Detailed Nagios-to-Zabbix and Nagios-to-Prometheus migration paths with concept mapping, step-by-step procedures, plugin reuse strategies, and key paradigm differences. Read when planning a migration.
+- `references/encryption.md` -- Plaintext configs and disk protection, NRPE TLS insecure defaults and hardening, NCPA/web UI TLS, PQ status, actions, sources. Read for TLS/encryption questions.

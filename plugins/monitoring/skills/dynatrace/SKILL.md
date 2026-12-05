@@ -202,6 +202,12 @@ Without deployment markers, Davis cannot correlate anomalies with code changes. 
 **6. Not scoping alerting profiles**
 Default alerting profile notifies on all problems. Create profiles filtered by environment and severity to route production P1 to PagerDuty and staging issues to Slack.
 
+## Official Vendor Sources
+Cite and fetch only these domains for Dynatrace; anything else needs owner vetting.
+- Vendor: Dynatrace LLC
+- Domains: `docs.dynatrace.com`, `www.dynatrace.com`, `github.com/Dynatrace`
+- Key pages: https://docs.dynatrace.com/docs/manage/data-privacy-and-security/data-security/data-security-controls, https://docs.dynatrace.com/docs/ingest-from/dynatrace-activegate/configuration/how-to-configure-ciphers-on-activegate
+
 ## Post-Quantum Cryptography (PQC)
 
 As of 2026-12, no Dynatrace PQC statement was found [UNVERIFIED]. TLS between OneAgent, ActiveGate and the cluster is decided by each component's runtime (ActiveGate is Java-based, so hybrid TLS in the JDK is pending JEP 527, a Candidate with no target release as of 2026-12) and by the Dynatrace SaaS or Managed endpoints.
@@ -210,6 +216,8 @@ As of 2026-12, no Dynatrace PQC statement was found [UNVERIFIED]. TLS between On
 - **Prefer routing OneAgents through an environment ActiveGate on a private network**, so that only one hop crosses the internet.
 - **Always mask sensitive data** (data privacy settings) before capture, to reduce what can be harvested.
 
+Read `references/encryption.md` for storage and transport encryption, PQ status, actions and sources.
+
 ## Reference Files
 
 Load these when you need deep knowledge for a specific area:
@@ -217,3 +225,4 @@ Load these when you need deep knowledge for a specific area:
 - `references/architecture.md` -- OneAgent (deployment, automatic instrumentation, PurePath, host monitoring), ActiveGate, Smartscape, Davis AI, Grail, Notebooks, dashboards, DQL command reference. Read for deployment and architecture questions.
 - `references/features.md` -- Full-stack monitoring (infra, cloud, K8s, services, databases, RUM, synthetic), distributed tracing, log analytics, Application Security, business analytics, alerting (Davis problems, alerting profiles, metric events, Workflows). Read for feature and configuration questions.
 - `references/cost.md` -- Host Unit sizing (RAM tiers), DDUs, log GB, synthetic executions, infrastructure-only vs full-stack mode, optimization strategies, reserved capacity. Read for cost and billing questions.
+- `references/encryption.md` -- SaaS AES-256 at rest and key rotation, OneAgent/ActiveGate TLS, ActiveGate cipher settings, PQ status, actions, sources. Read for TLS/encryption questions.

@@ -165,13 +165,21 @@ disk_bytes = (active_series / scrape_interval_seconds) * 1.3 bytes * retention_s
 
 Add 20% overhead for WAL and compaction scratch space. Use SSD for the WAL directory.
 
+## Official Vendor Sources
+Cite and fetch only these domains for Prometheus; anything else needs owner vetting.
+- Vendor: Prometheus project (CNCF)
+- Domains: `prometheus.io`, `github.com/prometheus`
+- Key pages: https://prometheus.io/docs/prometheus/latest/configuration/https/, https://prometheus.io/docs/operating/security/, https://prometheus.io/docs/guides/tls-encryption/
+
 ## Post-Quantum Cryptography (PQC)
 
 As of 2026-12, Prometheus publishes no PQC statement. Its TLS (web `--web.config.file`, scrape and remote-write clients) is Go `crypto/tls`, which offers hybrid `X25519MLKEM768` by default from Go 1.24, but only when the binary's `go.mod` declares `go 1.24`+ and no curve list is set.
 
 - **Always check the build**: `go version -m $(command -v prometheus)`. `tlsmlkem=0` in DefaultGODEBUG means classical. Apply the same check to exporters, Alertmanager and Pushgateway, because each is a separate Go binary.
 - **Never set `curve_preferences`** in the web config unless you have confirmed it accepts the hybrid. In Go, an explicit list replaces the PQ default. Never set `GODEBUG=tlsmlkem=0`.
-- **Remote write to Thanos/Mimir/cloud backends** is the harvest-now-decrypt-later path, because it ships everything off-box. Test the receiver: `openssl s_client -connect <host>:443 -tls1_3 -groups X25519MLKEM768`.
+- **Remote write to Thanos/Mimir/cloud backends** is the harvest-now-decrypt-later path, because it ships everything off-box. Test the receiver: `openssl s_client -connect <host>:443 -tls1_3 -groups X25519MLKEM768`. Prometheus main `go.mod` declares `go 1.26.10` (2026-12-05).
+
+Read `references/encryption.md` for storage and transport encryption, PQ status, actions and sources.
 
 ## Reference Files
 
@@ -181,6 +189,7 @@ Load these when you need deep knowledge for a specific area:
 - `references/promql.md` -- Data types (instant/range vectors, scalars), selectors and matchers, rate functions, histogram functions, aggregation operators, binary operators and vector matching, label manipulation, utility functions, 17+ real-world query examples. Read for any PromQL question.
 - `references/alerting.md` -- Alert rule structure and examples, Alertmanager architecture, configuration (routing, grouping, inhibition, silencing), receiver types (Slack, PagerDuty, email, webhook), Go templating, alert fatigue prevention. Read for alerting questions.
 - `references/configuration.md` -- prometheus.yml structure, global settings, scrape_configs options, Kubernetes SD scrape config, relabeling patterns (relabel_configs and metric_relabel_configs), recording rules, OTLP receiver config, remote write/read. Read for configuration questions.
+- `references/encryption.md` -- Storage (TSDB plaintext, secret fields), transport (web config TLS defaults, mTLS, exporter risks), PQ status, actions, sources. Read for TLS/encryption questions.
 - `references/diagnostics.md` -- TSDB status analysis, cardinality investigation, scrape failure diagnosis, high memory troubleshooting, high disk usage, slow query optimization, WAL corruption recovery, Alertmanager diagnostics, key internal metrics. Read for troubleshooting.
 
 ## Diagnostic Scripts
