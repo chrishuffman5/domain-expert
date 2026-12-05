@@ -276,6 +276,12 @@ Pre-built automation packages from the marketplace:
 5. **Hardcoded values** -- Use XSOAR lists and integration instances instead of hardcoded IPs, URLs, or credentials.
 6. **Testing in production** -- Always test playbooks with test incidents before enabling for production alerts.
 
+## Official Vendor Sources
+Cite and fetch only these domains for Cortex XSOAR; anything else needs owner vetting.
+- Vendor: Palo Alto Networks
+- Domains: `cortex-docs.paloaltonetworks.com`, `docs-cortex.paloaltonetworks.com`, `docs.paloaltonetworks.com`, `www.paloaltonetworks.com`
+- Key pages: https://cortex-docs.paloaltonetworks.com/xsoar-6-administrator-guide/6.14/reference-docs/reference/supported-ciphers , https://cortex-docs.paloaltonetworks.com/cortex-xsoar-8-on-prem/8.12/install-cortex-xsoar/post-installation/https-with-a-signed-certificate
+
 ## Post-Quantum Cryptography (PQC)
 
 As of 2026-12, no PQC support or roadmap was found in Cortex XSOAR documentation. PQC for XSOAR traffic is decided by the server/engine runtime (Python integrations and Docker images' OpenSSL; Go-based components' `crypto/tls`) and by each target API's endpoint, not by playbook settings.
@@ -284,3 +290,5 @@ As of 2026-12, no PQC support or roadmap was found in Cortex XSOAR documentation
 - Always keep engines and integration Docker images current: an old image's OpenSSL negotiates classical TLS even against endpoints that offer hybrid ML-KEM.
 - Never set `insecure: true` / disable certificate validation on integration instances outside a lab.
 - Always rotate API keys on a schedule and prefer short-lived OAuth tokens so harvested traffic yields expired secrets.
+
+Read `references/encryption.md` for storage and transport encryption, PQ status, actions and sources.

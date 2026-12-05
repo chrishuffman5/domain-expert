@@ -1,6 +1,6 @@
 # AWS Elastic Load Balancing Post-Quantum Cryptography (PQC) Security
 
-Last verified: 2026-12-04 against vendor documentation. Claims marked [UNVERIFIED] were not confirmed in a vendor source.
+Last verified: 2026-12-05 against vendor documentation. Claims marked [UNVERIFIED] were not confirmed in a vendor source.
 
 On ALB and NLB, PQC is selected by the **listener security policy**. Policies with `PQ` in their name add hybrid ML-KEM key exchange (TLS 1.3 only); everything else is classical. Backend (load balancer to target) policies are not selectable: they are derived from the listener policy. GWLB does not terminate TLS, so PQC is decided by the inspected endpoints.
 
@@ -21,7 +21,7 @@ On ALB and NLB, PQC is selected by the **listener security policy**. Policies wi
 - **Nov 21, 2025**: ALB and NLB added TLS security policies with hybrid post-quantum key agreement (ML-KEM), in all commercial, GovCloud (US) and China Regions, at no extra cost; opt-in for existing listeners. [AWS What's New]
 - **PQ listener policies** (ALB and NLB): `ELBSecurityPolicy-TLS13-1-3-PQ-2025-09`, `-TLS13-1-2-PQ-2025-09`, `-TLS13-1-2-Res-PQ-2025-09`, `-TLS13-1-2-Ext2-PQ-2025-09`, `-TLS13-1-2-Ext1-PQ-2025-09`, `-TLS13-1-0-PQ-2025-09`.
 - **FIPS PQ listener policies**: `ELBSecurityPolicy-TLS13-1-3-FIPS-PQ-2025-09`, `-TLS13-1-2-FIPS-PQ-2025-09`, `-TLS13-1-2-Res-FIPS-PQ-2025-09`, `-TLS13-1-2-Ext2-FIPS-PQ-2025-09`, `-TLS13-1-2-Ext1-FIPS-PQ-2025-09`, `-TLS13-1-2-Ext0-FIPS-PQ-2025-09`, `-TLS13-1-0-FIPS-PQ-2025-09`.
-- **Groups offered by the PQ policies**: `X25519MLKEM768`, `SecP256r1MLKEM768`, `SecP384r1MLKEM1024`, plus classical `x25519`, `secp256r1`, `secp384r1`, `secp521r1`. TLS 1.2 clients get a classical group. [ELB docs]
+- **Groups offered by the PQ policies**: `X25519MLKEM768`, `SecP256r1MLKEM768`, `SecP384r1MLKEM1024`, plus classical `x25519`, `secp256r1`, `secp384r1`, `secp521r1` (FIPS PQ policies omit `x25519`). TLS 1.2 clients get a classical group. [ELB docs, re-fetched 2026-12-05]
 - **Defaults**: listeners created in the **console** default to `ELBSecurityPolicy-TLS13-1-2-Res-PQ-2025-09` (PQ). Listeners created with the **AWS CLI, CloudFormation or CDK** default to `ELBSecurityPolicy-2016-08` (classical, TLS 1.0+). [ELB docs] IaC without an explicit `ssl_policy` is therefore not PQ.
 - **Backend policy mapping (ALB)**: Post-quantum TLS policy -> backend `ELBSecurityPolicy-TLS13-1-0-PQ-2025-09`; FIPS post-quantum -> `ELBSecurityPolicy-TLS13-1-0-FIPS-PQ-2025-09`; CNSA 2.0 interop -> `ELBSecurityPolicy-TLS13-1-2-CNSA2-INTEROP3-FIPS-PQ-2026-07` (backend-only; RFC 9151 interop policy plus `MLKEM1024`, falling back to `secp384r1`/`secp256r1`/`secp521r1`). Other categories map to classical backend policies. NLB documents the same PQ and FIPS-PQ backend mapping. [ELB docs] Whether every PQ listener variant (e.g. `Res-PQ`, `Ext*-PQ`) falls in the "Post-quantum TLS policy" category: [UNVERIFIED -- confirm with `describe-ssl-policies` and target-side logs].
 - **CNSA 2.0 (ALB)**: listener policies with `CNSA2` in their name offer ML-KEM-1024 with RFC 9151 (CNSA 1.0) fallback; AWS recommends moving first to `ELBSecurityPolicy-TLS13-1-2-RFC9151-INTEROP4-FIPS-2023-07`, validating clients, then to a CNSA 2.0 interop policy. [ALB docs]

@@ -1,11 +1,11 @@
 # BIND 9 Post-Quantum Cryptography (PQC) Security
 
-Last verified: 2026-12-04 against vendor documentation. Claims marked [UNVERIFIED] were not confirmed in a vendor source.
+Last verified: 2026-12-05 against vendor documentation. Claims marked [UNVERIFIED] were not confirmed in a vendor source.
 
 BIND has two separate quantum exposures that need different treatment:
 
 1. **Encrypted transport (DoT/DoH, `tls` blocks, XoT, `dig +tls`/`+https`)** -- key exchange recorded today can be decrypted later (harvest-now-decrypt-later, HNDL). Fixable now: BIND inherits its TLS key exchange from the OpenSSL it is linked against.
-2. **DNSSEC signatures** -- authentication only. There is nothing to decrypt later; the risk is forged signatures once a cryptographically relevant quantum computer (CRQC) exists. No PQC DNSSEC algorithm is standardized in an RFC yet, and PQC signatures are far larger than the DNS UDP payload budget.
+2. **DNSSEC signatures** -- authentication only. There is nothing to decrypt later; the risk is forged signatures once a cryptographically relevant quantum computer (CRQC) exists. No PQC DNSSEC algorithm is standardized in an RFC yet [UNVERIFIED: no vendor or approved standards source fetched], and PQC signatures are far larger than the DNS UDP payload budget.
 
 ## Quantum exposure inventory
 
@@ -25,7 +25,7 @@ Prioritise the TLS key exchange on DoT/DoH/XoT. TSIG needs no change beyond 256-
 
 - **TLS key exchange (DoT/DoH/XoT)**: BIND's `tls` statement exposes `protocols`, `ciphers`, `cipher-suites`, `dhparam-file`, `prefer-server-ciphers` and `session-tickets` but **no key-exchange group option** (option list from the BIND source tree `doc/misc/options`). BIND therefore uses OpenSSL's default group list. With **OpenSSL 3.5+** that default offers hybrid `X25519MLKEM768` first, so BIND built against OpenSSL 3.5 negotiates hybrid PQC with capable peers without BIND configuration. [Inferred from source: no group-setting call found in the BIND tree; no ISC document states it explicitly -- treat as UNVERIFIED until tested with the commands below.]
 - **OpenSSL 3.0.x builds** (Debian 12, Ubuntu 22.04/24.04, RHEL 9 default) cannot negotiate ML-KEM; RHEL 9.7 can opt in via crypto policy `DEFAULT:PQ`; RHEL 10.1+, Debian 13 and Ubuntu 26.04 ship OpenSSL 3.5 (see the `rhel`, `debian`, `ubuntu` skills).
-- **DNSSEC**: stable BIND 9.18/9.20 offer only classical algorithms (RSASHA256/512, ECDSAP256SHA256/P384SHA384, ED25519/ED448). The **9.21 development branch, release 9.21.28, adds the ML-DSA-44 post-quantum DNSSEC algorithm as algorithm number 18** per ISC release notes (`doc/notes/notes-9.21.28.rst`). This is a development release; it is not in a stable/ESV branch, and the IANA registry status of number 18 and validator support in other resolvers were not confirmed [UNVERIFIED]. Do not sign production zones with it.
+- **DNSSEC**: stable BIND 9.18/9.20 offer only classical algorithms (RSASHA256/512, ECDSAP256SHA256/P384SHA384, ED25519/ED448). The **9.21 development branch, release 9.21.28, adds the ML-DSA-44 post-quantum DNSSEC algorithm as algorithm number 18** per the ISC release notes (key generation, zone signing and validation via `dnssec-keygen`, `dnssec-signzone` and `dnssec-policy`, only when built against OpenSSL 3.5 or newer; ISC notes keys of about 1.3 KB and signatures of about 2.4 KB). This is a development release; it is not in a stable/ESV branch, and the IANA registry status of number 18 and validator support in other resolvers were not confirmed [UNVERIFIED]. Do not sign production zones with it.
 - **TSIG**: HMAC-SHA256/384/512 are symmetric and not meaningfully threatened by quantum computers.
 - **FIPS**: BIND's FIPS mode relies on the OpenSSL FIPS provider; FIPS 140-3 validation of ML-KEM in a given OpenSSL FIPS provider build is a distribution/OpenSSL question, not BIND's.
 
@@ -115,7 +115,8 @@ Packet capture: in Wireshark, the TLS ClientHello `key_share` / ServerHello show
 
 ## Sources
 
-- ISC BIND 9 source, `doc/notes/notes-9.21.28.rst` and `doc/changelog/changelog-9.21.28.rst` ("Add support for the ML-DSA-44 post-quantum DNSSEC algorithm", algorithm 18), https://gitlab.isc.org/isc-projects/bind9 (located via GitHub code search of the isc-projects/bind9 mirror 2026-12-04, not fetched)
+- BIND 9 release notes (9.21.28: "Add support for the ML-DSA-44 post-quantum DNSSEC algorithm", algorithm 18, OpenSSL 3.5+): https://bind9.readthedocs.io/en/latest/notes.html (fetched 2026-12-05)
+- ISC BIND 9 source tree: https://gitlab.isc.org/isc-projects/bind9 (`doc/notes/notes-9.21.28.rst`, located via code search 2026-12-04, not fetched)
 - ISC BIND 9 source, `doc/misc/options` (`tls` clause options) (located via code search 2026-12-04, not fetched)
 - OpenSSL 3.5 release notes: https://openssl-library.org/news/openssl-3.5-notes (reused from sibling skills, fetched 2026-12-04 by another agent)
 - NIST FIPS 203 (ML-KEM): https://csrc.nist.gov/pubs/fips/203/final (fetched 2026-12-04 by a sibling agent; reused)

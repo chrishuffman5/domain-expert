@@ -1,6 +1,6 @@
 # Zeek and Post-Quantum Cryptography
 
-Last verified: 2026-12-04 against vendor documentation. Claims marked [UNVERIFIED] were not confirmed in a vendor source.
+Last verified: 2026-12-05 against vendor documentation. Claims marked [UNVERIFIED] were not confirmed in a vendor source.
 
 Research note: the shared web-fetch budget was exhausted during this pass, so Zeek documentation pages were found through search but not fetched. TLS codepoints and sizes below come from the IETF draft. Every Zeek field and event name that was not confirmed in fetched docs is marked.
 
@@ -120,14 +120,13 @@ How ML-DSA or composite certificate OIDs render in `certificate.sig_alg` depends
 
 - Native PQC labelling in ssl.log (group name mapping for 4587/4588/4589) is unconfirmed. [UNVERIFIED]
 - QUIC multi-Initial ClientHello parsing completeness is unconfirmed. [UNVERIFIED]
-- Passive decryption is unaffected: TLS 1.3 forward secrecy already prevents it. Hybrid KEX changes nothing for keylog-based decryption, but some tools have had bugs exporting keylog secrets for ML-KEM sessions (see the Wireshark issue below).
+- Passive decryption is unaffected: TLS 1.3 forward secrecy already prevents it. Hybrid KEX changes nothing for keylog-based decryption, but some third-party dissectors have had bugs with keylog secrets for ML-KEM sessions. [UNVERIFIED]
 
 ## Sources
 
 - https://docs.zeek.org/en/v8.2.1/_sources/scripts/base/bif/plugins/Zeek_SSL.events.bif.zeek.rst.txt (located via search 2026-12-04, not fetched)
-- https://docs.zeek.org/en/lts/scripts/policy/protocols/ssl/ssl-log-ext.zeek.html (located via search 2026-12-04, not fetched)
+- https://docs.zeek.org/en/lts/scripts/policy/protocols/ssl/ssl-log-ext.zeek.html (fetched 2026-12-05: Zeek 9.0.x LTS; field list not in returned text, key-share fields still unconfirmed)
 - https://docs.zeek.org/en/lts/logs/ssl.html (located via search 2026-12-04, not fetched)
 - https://datatracker.ietf.org/doc/draft-ietf-tls-ecdhe-mlkem/05/ (located via search 2026-12-04, not fetched)
 - https://www.rfc-editor.org/rfc/rfc10024 — PQ/T hybrid key agreement for TLS 1.3 (located via search 2026-12-04, not fetched)
-- https://gitlab.com/wireshark/wireshark/-/issues/20240 — keylog export issue with ML-KEM (secondary, located via search 2026-12-04, not fetched)
 - Standards primer (FIPS 203/204/205, NIST IR 8547, CNSA 2.0): see the `pki` and `overview` skills.

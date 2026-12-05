@@ -1,6 +1,6 @@
 # Cisco Secure Client Post-Quantum Cryptography (PQC) Security
 
-Last verified: 2026-12-04 against vendor documentation. Claims marked [UNVERIFIED] were not confirmed in a vendor source.
+Last verified: 2026-12-05 against vendor documentation. Claims marked [UNVERIFIED] were not confirmed in a vendor source.
 
 ## Quantum exposure inventory
 
@@ -24,6 +24,7 @@ The client never decides PQC alone: the negotiated key exchange is the intersect
 | DTLS PQC | Blocked on DTLS 1.3 support in OpenSSL; no confirmed timeline | Same |
 | IKEv2 RA with RFC 8784 PPK or RFC 9370 ML-KEM | Not documented for Secure Client | [UNVERIFIED] no Secure Client release note found |
 | ML-DSA client/server certificates | Roadmap with ASA/FTD 11.0 (2H 2027) | Same |
+| TLS 1.3 remote access (classical) | ASA 9.19(1)+ with Secure Client 5.0.01242+ | ASA New Features by Release (fetched 2026-12-05) |
 | Secure Client-specific PQC roadmap | Not published; the firewall roadmap does not mention Secure Client by name | Same |
 
 ## Configuration
@@ -57,7 +58,8 @@ For PQ protection of remote-access traffic before ASA/FTD 11.0, the options are 
 
 ## Sources
 
-- https://blogs.cisco.com/security/preparing-for-post-quantum-cryptography-the-secure-firewall-roadmap (fetched 2026-12-04; post dated 2026-04-13)
+- https://blogs.cisco.com/security/preparing-for-post-quantum-cryptography-the-secure-firewall-roadmap (fetched 2026-12-04, re-fetched 2026-12-05; post dated 2026-04-13)
+- https://www.cisco.com/c/en/us/td/docs/security/asa/roadmap/asa_new_features.html (fetched 2026-12-05)
 - https://www.cisco.com/c/dam/en_us/about/doing_business/trust-center/docs/quantum-safe-communications-roadmap.pdf (title seen 2026-12-04)
 - https://datatracker.ietf.org/doc/draft-ietf-tls-ecdhe-mlkem/ (IETF hybrid ML-KEM TLS groups)
 - https://csrc.nist.gov/pubs/fips/203/final (NIST FIPS 203)

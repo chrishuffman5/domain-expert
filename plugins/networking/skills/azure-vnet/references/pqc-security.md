@@ -1,6 +1,6 @@
 # Azure VNet Networking Post-Quantum Cryptography (PQC) Security
 
-Last verified: 2026-12-04 against vendor documentation. Claims marked [UNVERIFIED] were not confirmed in a vendor source.
+Last verified: 2026-12-05 against vendor documentation. Claims marked [UNVERIFIED] were not confirmed in a vendor source.
 
 Azure networking carries public-key crypto in the VPN Gateway (IKE for S2S and VNet-to-VNet; IKEv2/OpenVPN/SSTP for P2S), in Azure Firewall Premium TLS inspection, and in the TLS sessions that cross Private Endpoints, ExpressRoute and Front Door. Microsoft decides PQC per service, and only Azure Front Door documents hybrid ML-KEM today.
 
@@ -78,9 +78,9 @@ openssl s_client -groups X25519MLKEM768 -tls1_3 -connect www.example.com:443 \
 ## Sources
 
 - https://learn.microsoft.com/en-us/azure/vpn-gateway/vpn-gateway-about-compliance-crypto (fetched 2026-12-04; updated 2026-08-19; no PQC mention)
-- https://docs.azure.cn/en-us/frontdoor/tls-key-exchange-policy (Front Door TLS key exchange policy; verified by the `azure-appgw` skill, reused)
+- https://learn.microsoft.com/en-us/azure/frontdoor/tls-key-exchange-policy (Front Door TLS key exchange policy; fetched 2026-12-05, updated 2026-11-04)
 - https://azure.github.io/AppService/2026/11/09/post-quantum-tls-app-service-azure-functions.html (verified by the `azure-appgw` skill, reused)
-- https://learn.microsoft.com/en-us/windows/win32/secauthn/tls-supported-groups (SChannel hybrid groups; verified by an earlier agent, reused)
+- https://learn.microsoft.com/en-us/windows/win32/secauthn/tls-supported-groups-in-windows-11-24h2-and-later (SChannel hybrid groups; replaces the dead .../tls-supported-groups URL; content verified by an earlier agent, not re-fetched 2026-12-05)
 - https://www.rfc-editor.org/rfc/rfc9370 (IETF RFC 9370; not fetched)
 - https://www.rfc-editor.org/rfc/rfc8784 (IETF RFC 8784; not fetched)
 - https://media.defense.gov/2022/Sep/07/2003071836/-1/-1/1/CSI_CNSA_2.0_FAQ_.PDF (NSA CNSA 2.0 FAQ; not fetched this pass)

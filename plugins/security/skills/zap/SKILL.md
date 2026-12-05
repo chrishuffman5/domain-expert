@@ -458,6 +458,12 @@ EOF
 - Tune per-rule threshold (WARN vs. FAIL vs. IGNORE)
 - Check if alerts are from out-of-scope URLs — configure scope more tightly
 
+## Official Vendor Sources
+Cite and fetch only these domains for ZAP; anything else needs owner vetting.
+- Vendor: ZAP project (Checkmarx)
+- Domains: `www.zaproxy.org`, `github.com/zaproxy`, `checkmarx.com`, `docs.checkmarx.com`
+- Key pages: https://www.zaproxy.org/docs/desktop/addons/network/options/servercertificates/ , https://www.zaproxy.org/blog/2026-03-19-introducing-deepviolet/
+
 ## Post-Quantum Cryptography (PQC)
 
 As of 2026-12, no ZAP documentation for reporting the negotiated TLS key-exchange group or PQC was found (search 2026-12-04). ZAP's own outbound TLS uses the Java runtime it runs on; hybrid ML-KEM in JDK TLS is pending JEP 527 (still a Candidate with no target release as of 2026-12), so ZAP cannot be assumed to negotiate or observe ML-KEM.
@@ -465,8 +471,11 @@ As of 2026-12, no ZAP documentation for reporting the negotiated TLS key-exchang
 - Always verify PQC with a dedicated probe: `openssl s_client -connect host:443 -groups X25519MLKEM768` (OpenSSL 3.5+) or a current testssl.sh release.
 - Never treat ZAP TLS-related passive alerts as PQC evidence; they cover headers and cleartext, not key exchange. See the `dast` and `appsec` skills.
 
+Read `references/encryption.md` for storage and transport encryption, PQ status, actions and sources.
+
 ## Reference Files
 
 Load these for deep knowledge on specific topics:
 
+- `references/encryption.md` — Root CA and session storage, MITM transport legs, PQ status, actions and sources.
 - `references/github-actions.md` — Full GitHub Actions workflow YAML for baseline, full, API, and authenticated ZAP scans, plus SARIF upload to the GitHub Security tab.

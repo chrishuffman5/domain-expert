@@ -1,6 +1,6 @@
 # Cisco Secure Firewall Threat Defense (FTD) Post-Quantum Cryptography (PQC) Security
 
-Last verified: 2026-12-04 against vendor documentation. Claims marked [UNVERIFIED] were not confirmed in a vendor source.
+Last verified: 2026-12-05 against vendor documentation. Claims marked [UNVERIFIED] were not confirmed in a vendor source.
 
 ## Quantum exposure inventory
 
@@ -25,7 +25,7 @@ Last verified: 2026-12-04 against vendor documentation. Claims marked [UNVERIFIE
 | PQC metadata logging; PQC-enabled QUIC decryption | 11.0 | Roadmap |
 | ML-DSA / SLH-DSA | 11.0 | Roadmap, 2H CY2027 |
 | Remote access VPN TLS/DTLS with ML-KEM and ML-DSA | 11.0 | Roadmap, pending IETF drafts; DTLS 1.3 in OpenSSL is a dependency |
-| FMC PQC (management TLS, sftunnel) | Not stated | [UNVERIFIED] not mentioned in roadmap |
+| FMC PQC (management TLS, sftunnel) | Not stated | No PQC statement in the roadmap blog or the FMC Hardening Guide v10 as of 2026-12-05 |
 | PQC Secure Boot | Secure Firewall 1200/6100 via future software; new platforms at FCS | Roadmap |
 
 Before 10.5, FTD decryption cannot complete hybrid ML-KEM TLS 1.3 handshakes itself; it must either negotiate a classical group with the client or leave the flow undecrypted. [UNVERIFIED exact 7.x/10.0 behaviour; check TLS server identity/decryption release notes for "post-quantum" handling]
@@ -68,8 +68,9 @@ From the diagnostic CLI (`system support diagnostic-cli`) or CLISH:
 
 ## Sources
 
-- https://blogs.cisco.com/security/preparing-for-post-quantum-cryptography-the-secure-firewall-roadmap (fetched 2026-12-04; post dated 2026-04-13)
+- https://blogs.cisco.com/security/preparing-for-post-quantum-cryptography-the-secure-firewall-roadmap (fetched 2026-12-04, re-fetched 2026-12-05; post dated 2026-04-13)
 - https://www.cisco.com/c/dam/en_us/about/doing_business/trust-center/docs/quantum-safe-communications-roadmap.pdf (title seen 2026-12-04)
-- https://cisco.com/go/firewall-release-notes (FTD release notes index; title seen 2026-12-04)
+- https://www.cisco.com/c/en/us/td/docs/security/secure-firewall/hardening/management_center/cisco-secure-firewall-management-center-hardening-guide-v10.html (no PQC mention; fetched 2026-12-05)
+- https://www.cisco.com/go/firewall-release-notes (FTD release notes index; title seen 2026-12-04)
 - https://datatracker.ietf.org/doc/html/draft-ietf-ipsecme-ikev2-mlkem (fetched 2026-12-04)
 - https://www.rfc-editor.org/rfc/rfc8784 , https://www.rfc-editor.org/rfc/rfc9370 (IETF)

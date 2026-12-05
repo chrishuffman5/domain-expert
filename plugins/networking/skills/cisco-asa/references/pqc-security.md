@@ -1,6 +1,6 @@
 # Cisco ASA Post-Quantum Cryptography (PQC) Security
 
-Last verified: 2026-12-04 against vendor documentation. Claims marked [UNVERIFIED] were not confirmed in a vendor source.
+Last verified: 2026-12-05 against vendor documentation. Claims marked [UNVERIFIED] were not confirmed in a vendor source.
 
 ## Quantum exposure inventory
 
@@ -18,8 +18,8 @@ Last verified: 2026-12-04 against vendor documentation. Claims marked [UNVERIFIE
 | Capability | ASA version | Status |
 |---|---|---|
 | Post-quantum preshared keys, PPK (RFC 8784) | 9.18+ | Available |
-| IKEv2 multiple key exchanges (RFC 9370) + IKE_INTERMEDIATE (RFC 9242) | 9.19+ | Available (framework; KEM choices before 9.25 are classical) [UNVERIFIED which groups] |
-| ML-KEM (FIPS 203) in IKEv2 | 9.25 | Roadmap, GA targeted late 2026 |
+| IKEv2 multiple key exchanges (RFC 9370) + IKE_INTERMEDIATE (RFC 9242) | 9.20(1)+ per the ASA New Features page (Cisco's roadmap blog says 9.19) | Available (framework; KEM choices before 9.25 are classical) [UNVERIFIED which groups] |
+| ML-KEM (FIPS 203) in IKEv2 | 9.25 | Roadmap, GA targeted late 2026; not in ASA release notes through 9.24(x) as of 2026-12-05 |
 | SKIP (Secure Key Integration Protocol, external key source) | 9.25 | Roadmap |
 | ML-DSA (FIPS 204) and SLH-DSA (FIPS 205) | 11.0 (unified ASA/FTD train) | Roadmap, 2H CY2027 |
 | Remote access VPN TLS/DTLS with ML-KEM and ML-DSA | 11.0 | Roadmap, pending IETF drafts; DTLS depends on DTLS 1.3 in OpenSSL (no timeline) |
@@ -83,8 +83,9 @@ Expect ML-KEM as an RFC 9370 additional key exchange alongside group 20/21. Do n
 
 ## Sources
 
-- https://blogs.cisco.com/security/preparing-for-post-quantum-cryptography-the-secure-firewall-roadmap (fetched 2026-12-04; post dated 2026-04-13)
+- https://blogs.cisco.com/security/preparing-for-post-quantum-cryptography-the-secure-firewall-roadmap (fetched 2026-12-04, re-fetched 2026-12-05; post dated 2026-04-13)
 - https://www.cisco.com/c/dam/en_us/about/doing_business/trust-center/docs/quantum-safe-communications-roadmap.pdf (title seen 2026-12-04)
+- https://www.cisco.com/c/en/us/td/docs/security/asa/roadmap/asa_new_features.html (multiple key exchanges in 9.20(1); SSH KEX options; fetched 2026-12-05)
 - https://www.cisco.com/c/en/us/td/docs/security/asa/roadmap/asaroadmap.html (ASA documentation roadmap; title seen 2026-12-04)
 - https://datatracker.ietf.org/doc/html/draft-ietf-ipsecme-ikev2-mlkem (fetched 2026-12-04)
 - https://www.rfc-editor.org/rfc/rfc8784 , https://www.rfc-editor.org/rfc/rfc9370 , https://www.rfc-editor.org/rfc/rfc9242 (IETF)

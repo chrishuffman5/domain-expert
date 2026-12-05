@@ -270,6 +270,12 @@ resource "aci_vrf" "main" {
 
 7. **VLAN pool exhaustion** -- ACI allocates VLANs from pools configured in access policies. If the pool range is too small, EPG deployment fails silently. Monitor VLAN pool utilization.
 
+## Official Vendor Sources
+Cite and fetch only these domains for Cisco ACI; anything else needs owner vetting.
+- Vendor: Cisco
+- Domains: `cisco.com`, `blogs.cisco.com`
+- Key pages: https://www.cisco.com/c/dam/en_us/about/doing_business/trust-center/docs/quantum-safe-communications-roadmap.pdf, https://www.cisco.com/c/dam/en_us/solutions/industries/government/security_certification/pdfs/apic-aci-v6-1-nternal-compliance-letter.pdf
+
 ## Post-Quantum Cryptography (PQC)
 
 As of 2026-12, Cisco's quantum-safe roadmap lists PQC for ACI SSH (rescue user access) and TLS for HTTPS/API "by 2026 Dec"; the APIC release, TLS group names and SSH KEX names were not confirmed here, and no ML-DSA certificate support is stated.
@@ -279,7 +285,7 @@ As of 2026-12, Cisco's quantum-safe roadmap lists PQC for ACI SSH (rescue user a
 - Always run automation clients (Cobra, Ansible `cisco.aci`, Terraform) on OpenSSL 3.5+ or Go 1.24+, and keep APIC OOB management behind a PQ-capable jump host until then.
 - Encrypt inter-site and cloud links (CloudSec/MACsec with 256-bit keys; IOS XE 26.1+ `pqc mlkem768` IPsec on Catalyst 8000V).
 
-Read `references/pqc-security.md` for the exposure inventory, roadmap status, verification commands and interim hardening.
+Read `references/pqc-security.md` for the exposure inventory, roadmap status, verification commands and interim hardening. Read `references/encryption.md` for storage and transport encryption, PQ status, actions and sources.
 
 ## Version-Specific Guidance
 
@@ -293,3 +299,5 @@ Load these when you need deep knowledge:
 
 - `references/architecture.md` -- APIC internals, OpFlex, policy model details, fabric discovery, access policies, VMM integration. Read for "how does X work" questions.
 - `references/diagnostics.md` -- Faults, health scores, ELAM, contract hit counts, endpoint reachability, Central CLI. Read when troubleshooting.
+- `references/pqc-security.md` -- Post-quantum exposure inventory, roadmap status, verification and interim hardening. Read for PQC or CNSA 2.0 questions.
+- `references/encryption.md` -- APIC config/secret storage, FIPS module, management and fabric transport, PQ status, actions and sources.

@@ -320,6 +320,12 @@ az network watcher flow-log create \
 
 7. **Service Endpoint vs Private Endpoint confusion** -- Service Endpoints route traffic to PaaS over the Azure backbone but the PaaS resource still has a public IP. Private Endpoints give PaaS a private IP in your VNet. For security-sensitive workloads, use Private Endpoints.
 
+## Official Vendor Sources
+Cite and fetch only these domains for Azure Virtual Network; anything else needs owner vetting.
+- Vendor: Microsoft
+- Domains: `learn.microsoft.com`, `azure.github.io`
+- Key pages: https://learn.microsoft.com/en-us/azure/vpn-gateway/vpn-gateway-about-compliance-crypto, https://learn.microsoft.com/en-us/azure/virtual-network/virtual-network-encryption-overview, https://learn.microsoft.com/en-us/azure/frontdoor/tls-key-exchange-policy
+
 ## Post-Quantum Cryptography (PQC)
 
 As of 2026-12, Azure VPN Gateway's IPsec/IKE policy supports only classical DH groups (`DHGroup24`, `ECP384`, `ECP256`, `DHGroup14`...); no ML-KEM, RFC 9370 or RFC 8784 PPK is documented. Azure Front Door Standard/Premium is the documented PQ edge (hybrid `X25519MLKEM768`/`SecP256r1MLKEM768` by default on the client leg); Application Gateway and Key Vault have no PQC.
@@ -329,7 +335,7 @@ As of 2026-12, Azure VPN Gateway's IPsec/IKE policy supports only classical DH g
 - **Private Endpoints do not add encryption.** PQC depends on the PaaS service's TLS and on the client stack (SChannel hybrids are off by default on Windows).
 - Put Front Door in front of public apps for PQ key exchange, and lock origins to it.
 
-Read `references/pqc-security.md` for the exposure inventory, hardened policy commands, workarounds, verification and gaps.
+Read `references/pqc-security.md` for the exposure inventory, hardened policy commands, workarounds, verification and gaps. Read `references/encryption.md` for storage and transport encryption, PQ status, actions and sources.
 
 ## Reference Files
 
@@ -337,3 +343,4 @@ Load these when you need deep knowledge:
 
 - `references/architecture.md` -- VNet internals, vWAN architecture, ExpressRoute topology, Azure Firewall implementation, Private Link DNS integration, Route Server BGP mechanics. Read for design and troubleshooting questions.
 - `references/pqc-security.md` -- Post-quantum status of the managed VPN, private endpoints and edge TLS, hardened IPsec settings, PQ workarounds, verification and gaps. Read for quantum-safe or CNSA 2.0 questions.
+- `references/encryption.md` -- VNet encryption (DTLS), VPN Gateway IPsec, ExpressRoute MACsec, Private Endpoint TLS, PQ status, actions and sources.

@@ -65,8 +65,8 @@ az network dns dnssec-config create -g MyRG -z example.com
 az network dns dnssec-config show -g MyRG -z example.com
 ```
 
-- Supported algorithms: ECDSAP256SHA256, ECDSAP384SHA384, ED25519
-- Azure manages key rollovers automatically
+- Algorithm: ECDSAP256SHA256 (13) only; no algorithm choice
+- ZSK rolls automatically; KSK replacement only via Microsoft support (then update the DS)
 - DS records must be published at parent registrar
 - DNSSEC is NOT supported on private zones
 
@@ -255,14 +255,23 @@ az network firewall update -g MyRG -n myFW --enable-dns-proxy true \
 6. **Azure Firewall DNS proxy required for FQDN rules** -- FQDN-based network rules in Azure Firewall only work when DNS proxy is enabled. Without it, FQDN resolution fails silently.
 7. **Private endpoint DNS zone naming** -- Each Azure service has a specific private DNS zone name (e.g., `privatelink.database.windows.net` for SQL, `privatelink.blob.core.windows.net` for Blob). Using the wrong zone name breaks resolution.
 
+## Official Vendor Sources
+Cite and fetch only these domains for Azure DNS; anything else needs owner vetting.
+- Vendor: Microsoft
+- Domains: `learn.microsoft.com`
+- Key pages: https://learn.microsoft.com/azure/dns/dnssec, https://learn.microsoft.com/en-us/azure/dns/dnssec-how-to
+
 ## Post-Quantum Cryptography (PQC)
 
-As of 2026-12, Azure DNS publishes no PQC statement. The DNS protocol it serves (public and private zones, Private Resolver) is plain UDP/TCP 53 -- there is no DoT/DoH endpoint to protect -- and public-zone DNSSEC offers only classical algorithms (ECDSAP256SHA256, ECDSAP384SHA384, ED25519).
+As of 2026-12, Azure DNS publishes no PQC statement. The DNS protocol it serves (public and private zones, Private Resolver) is plain UDP/TCP 53 -- there is no DoT/DoH endpoint to protect -- and public-zone DNSSEC signs only with classical ECDSAP256SHA256 (algorithm 13).
 
 - **Always treat the management plane as the quantum exposure**: zone edits go over HTTPS to Azure Resource Manager, whose PQ key-exchange status is not documented [UNVERIFIED]; run `az`/Terraform from hosts with a current TLS stack (SChannel hybrid groups enabled, or OpenSSL 3.5+).
-- **Never expect PQC DNSSEC** -- no PQC algorithm is standardized; keep Azure-managed ECDSA signing and practise DS updates at the registrar. DNSSEC is authentication only (no harvest-now-decrypt-later risk).
+- **Never expect PQC DNSSEC** -- Azure DNS offers none, and no PQC DNSSEC algorithm is standardized yet [UNVERIFIED: no vendor or approved standards source fetched]; keep Azure-managed ECDSA signing and practise DS updates at the registrar. DNSSEC is authentication only (no harvest-now-decrypt-later risk).
 - **Always encrypt DNS that crosses untrusted networks elsewhere** (e.g. a DoT/DoH-capable resolver or VPN in front of Private Resolver); see the `ipsec` and `vpn` skills for PQC tunnel options. Azure Front Door, not Azure DNS, is where Azure offers hybrid ML-KEM to clients.
+
+Read `references/encryption.md` for storage and transport encryption, PQ status, actions and sources.
 
 ## Reference Files
 
 - `references/architecture.md` -- Public/private zones, Private Resolver, DNSSEC, alias records
+- `references/encryption.md` -- DNSSEC key handling, management-plane TLS, PQ status, actions and sources

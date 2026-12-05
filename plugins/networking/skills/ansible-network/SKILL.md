@@ -282,15 +282,21 @@ Automate scheduled backups via cron or CI/CD pipeline. Compare backups over time
 
 8. **Monolithic playbooks** -- Break playbooks into roles (vlans, interfaces, routing, security). Roles are reusable, testable, and maintainable.
 
+## Official Vendor Sources
+Cite and fetch only these domains for Ansible network automation; anything else needs owner vetting.
+- Vendor: Red Hat (Ansible project); embedded SSH runtime: Paramiko (libssh domain not yet confirmed)
+- Domains: `docs.ansible.com`, `github.com/ansible`, `github.com/ansible-collections`, `www.paramiko.org`, `github.com/paramiko`
+- Key pages: https://docs.ansible.com/projects/ansible/latest/collections/ansible/netcommon/network_cli_connection.html, https://www.paramiko.org/changelog.html
+
 ## Post-Quantum Cryptography (PQC)
 
-As of 2026-12, Ansible has no PQC setting of its own. Key exchange is negotiated by the controller's SSH/TLS library and the device: `network_cli` uses Paramiko or ansible-pylibssh (libssh), `netconf` uses ncclient over Paramiko, and `httpapi` uses Python's OpenSSL build. Hybrid ML-KEM needs both ends: OpenSSH 10.0 defaults to `mlkem768x25519-sha256`, libssh 0.12 adds ML-KEM, and Paramiko ML-KEM support was not found [UNVERIFIED]. Most network OSes do not offer PQ SSH yet.
+As of 2026-12, Ansible has no PQC setting of its own. Key exchange is negotiated by the controller's SSH/TLS library and the device: `network_cli` uses Paramiko or ansible-pylibssh (libssh), `netconf` uses ncclient over Paramiko, and `httpapi` uses Python's OpenSSL build. Hybrid ML-KEM needs both ends: OpenSSH 10.0 defaults to `mlkem768x25519-sha256`, libssh 0.12 adds ML-KEM [UNVERIFIED], and Paramiko 5.1.0 (2026-10-17) added `mlkem768x25519-sha256`, used automatically when the installed `cryptography` exposes ML-KEM. Most network OSes do not offer PQ SSH yet.
 
 - **Always check what the device offers first** (`ssh -vv` or `nmap --script ssh2-enum-algos -p22 <device>`). If it lists no `mlkem768x25519-sha256`/`sntrup761x25519-sha512@openssh.com`, nothing on the controller will make the session PQ.
-- **Prefer `ansible_network_cli_ssh_type: libssh`** with a current libssh on the controller, so PQ KEX is used wherever devices support it. For `httpapi`, run the controller on OpenSSL 3.5+ Python builds.
+- **Prefer `ansible_network_cli_ssh_type: libssh`** with a current libssh on the controller (the `paramiko` choice is deprecated for removal after 2028-02-01); keep Paramiko 5.1+ for `netconf`, so PQ KEX is used wherever devices support it. For `httpapi`, run the controller on OpenSSL 3.5+ Python builds.
 - **Never weaken KEX lists to reach old devices on untrusted paths.** Keep automation on an out-of-band management network, and encrypt credentials with Ansible Vault (AES-256, symmetric) or an external secrets backend.
 
-See the device vendor skills for device-side SSH/TLS PQC status.
+See the device vendor skills for device-side SSH/TLS PQC status. Read `references/encryption.md` for storage and transport encryption, PQ status, actions and sources.
 
 ## Version-Specific Guidance
 
@@ -301,5 +307,6 @@ See the device vendor skills for device-side SSH/TLS PQC status.
 ## Reference Files
 
 Load these when you need deep knowledge:
+- `references/encryption.md` -- Vault/backup storage, network_cli/netconf/httpapi transport, SSH library selection, PQ status, actions, sources.
 - `references/architecture.md` -- Collections, connection plugins, resource modules, config backup, Jinja2 templates. Read for "how does X work" architecture questions.
 - `references/best-practices.md` -- Inventory design, playbook structure, roles, Vault, error handling, idempotency patterns. Read for design and operations questions.

@@ -1,12 +1,12 @@
 # Cisco Catalyst SD-WAN Post-Quantum Cryptography (PQC) Security
 
-Last verified: 2026-12-04 against vendor documentation. Claims marked [UNVERIFIED] were not confirmed in a vendor source.
+Last verified: 2026-12-05 against vendor documentation. Claims marked [UNVERIFIED] were not confirmed in a vendor source.
 
-Research note: the shared web-search and web-fetch budgets ran out during this pass. The only Cisco source fetched was the Quantum-Safe Communications roadmap page (last updated Nov 4, 2026), and its extracted text lost some column alignment. No Catalyst SD-WAN configuration guide or release note covering PQC was reached.
+Research note: the shared web-search and web-fetch budgets ran out during this pass. The only Cisco source fetched was the Quantum-Safe Communications roadmap page (last updated Nov 4, 2026), and its extracted text lost some column alignment. No Catalyst SD-WAN configuration guide or release note covering PQC was reached. Re-verification 2026-12-05: the 26.x SD-WAN Security Configuration Guide PQC chapter was fetched; see the corrected Vendor PQC status.
 
 ## Why Catalyst SD-WAN is different
 
-Catalyst SD-WAN data-plane tunnels between WAN Edges **do not use IKE**. Each WAN Edge generates its own AES-256 data-plane key per TLOC. It advertises the key in OMP over its DTLS/TLS control connection to the SD-WAN Controller (vSmart), which reflects it to the peers. The quantum exposure of every edge-to-edge tunnel therefore sits in the **control-plane DTLS/TLS key exchange**. A recording of the control connections plus a future CRQC yields the data-plane keys, and those decrypt the recorded overlay traffic. IKE (and the IOS XE IKEv2 ML-KEM features in the `ipsec` skill) applies only to tunnels toward non-SD-WAN peers: SIG/SSE (Umbrella, third-party SSE), cloud gateways, and third-party IPsec.
+By default, Catalyst SD-WAN data-plane tunnels between WAN Edges **do not use IKE** (26.2.1 adds optional IKEv2 keying; see Vendor PQC status). Each WAN Edge generates its own AES-256 data-plane key per TLOC. It advertises the key in OMP over its DTLS/TLS control connection to the SD-WAN Controller (vSmart), which reflects it to the peers. The quantum exposure of every edge-to-edge tunnel therefore sits in the **control-plane DTLS/TLS key exchange**. A recording of the control connections plus a future CRQC yields the data-plane keys, and those decrypt the recorded overlay traffic. IKE (and the IOS XE IKEv2 ML-KEM features in the `ipsec` skill) applies only to tunnels toward non-SD-WAN peers: SIG/SSE (Umbrella, third-party SSE), cloud gateways, and third-party IPsec.
 
 ## Quantum exposure inventory
 
@@ -21,10 +21,13 @@ Catalyst SD-WAN data-plane tunnels between WAN Edges **do not use IKE**. Each WA
 
 ## Vendor PQC status
 
-- **Cisco roadmap (fetched):** the Quantum-Safe Communications roadmap lists **"SD-WAN IPsec"** under Enterprise Routing (IOS XE) in Timeline 1 ("by December 2026"). The column reading is approximate because the page extraction was imperfect. The page does not name ML-KEM/ML-DSA or the control plane, and it does not say which SD-WAN release delivers this. [UNVERIFIED release]
-- **IOS XE autonomous mode:** IKEv2 hybrid ML-KEM (`pqc mlkem768` in the IKEv2 proposal) ships from IOS XE 26.1, with ML-DSA in 26.2 (see the `ipsec` skill, sourced from Cisco's IPsec blog). Whether these IKEv2 options are configurable in **controller (SD-WAN) mode**, for example for SIG or third-party tunnels via configuration groups or CLI add-on templates, is [UNVERIFIED].
-- **Control-plane DTLS/TLS with hybrid ML-KEM:** no Cisco documentation found. [UNVERIFIED]
-- **This skill's release range (20.12 to 20.18 / 17.12 to 17.18)** predates the 26.x train. Do not expect PQ features on these releases. [UNVERIFIED]
+- **Correction 2026-12-05 — Catalyst SD-WAN 26.2.1 (Manager and IOS XE edges) ships PQ encryption** (SD-WAN Security Configuration Guide 26.x, "SD-WAN IKEv2 and Post-Quantum Encryption", fetched 2026-12-05):
+  - Data plane: optional IPsec Keying Method = IKEv2 (Configuration Groups > System Profile > Fabric Security; rekey 3,600-86,400 s, default 43,200 s; reload required). Post quantum encryption = None (default), PQC (ML-KEM-768 default, or ML-KEM-1024; CLI `pqc mlkem768 optional` with `group 19`) or PPK (manual `ppk manual id ... key ...`, or dynamic from a SKIP/QKD source via `crypto skip-client`).
+  - Control plane: change Control Connection Protocol from DTLS to TLS (Control Component Settings > Security); TLS 1.3 then negotiates a hybrid group (Cisco's sample shows `p521_mlkem1024`).
+  - Platforms: ML-KEM only on Cisco 8000 Series Secure Routers; PPK also on Catalyst 8000 Edge and ISR 1000. Initial release supports only dynamic PSK authentication for edge-to-edge IKEv2.
+  - Verify: `show crypto ikev2 sa detailed` (PQC Key Exchange / quantum-safe lines), `show crypto ikev2 sdwan session detail`, `show sdwan control connections detail`, and on controllers `show control connections detail | include group`.
+- **Cisco roadmap:** the Quantum-Safe Communications roadmap lists "SD-WAN IPsec" in Timeline 1 ("by December 2026"); 26.2.1 is the documented delivery.
+- **This skill's release range (20.12 to 20.18 / 17.12 to 17.18)** predates 26.x and has no PQ features (default OMP-distributed keys over classical DTLS/TLS).
 
 ## Configuration
 
@@ -32,7 +35,7 @@ What you can do on current releases:
 
 - **Shorten data-plane key lifetime.** The `rekey` timer under the `security ipsec` settings rotates the per-TLOC keys (keep the default 24 h or lower). Each new key still travels over the classical control plane, but shorter keys limit how much traffic one control-plane break exposes. [UNVERIFIED exact template field names in your release]
 - **Enable IPsec pairwise keys** where supported, so each edge pair uses distinct keys and one recovered key does not open traffic to every peer. [UNVERIFIED release]
-- **SIG/third-party IKEv2 tunnels:** use IKEv2 with AES-256-GCM, SHA-384 PRF and DH group 20/21. Once your release exposes RFC 9370 ML-KEM in controller mode, add it as a hybrid additional key exchange and keep group 20/21 (see the `ipsec` skill for the IOS XE `pqc mlkem768` syntax).
+- **SIG/third-party IKEv2 tunnels:** use IKEv2 with AES-256-GCM, SHA-384 PRF and DH group 20/21. On 26.2.1+ Cisco 8000 Secure Routers, add ML-KEM as a hybrid additional key exchange and keep the classical group (see Vendor PQC status and the `ipsec` skill for `pqc mlkem768`).
 - **Layer PQ protection under the overlay** for the most sensitive sites, for example a PQ-capable IPsec or MACsec underlay on private circuits, until SD-WAN IPsec PQC is available.
 
 ## Verification
@@ -63,11 +66,12 @@ A handshake failure when only the hybrid group is offered means no hybrid suppor
 
 ## Gaps and roadmap
 
-- The release that delivers "SD-WAN IPsec" PQC, and whether it covers the DTLS/TLS control plane (where data-plane keys travel), is [UNVERIFIED].
+- 26.2.1 delivers SD-WAN IKEv2 PQC and hybrid TLS control connections on Cisco 8000 Secure Routers; behaviour with non-8000 edges and older controllers is not stated. [UNVERIFIED]
 - PQ device certificates for SD-WAN onboarding: no documentation found. [UNVERIFIED]
 
 ## Sources
 
+- https://www.cisco.com/c/en/us/td/docs/routers/sdwan/26x-later/security/security-configuration-guide/sd-wan-ikev2-and-post-quantum-encryption.html (fetched 2026-12-05; updated 2026-04-24)
 - https://www.cisco.com/c/dam/en_us/about/doing_business/trust-center/docs/quantum-safe-communications-roadmap.pdf (fetched 2026-12-04; "Last updated Nov 4, 2026"; Timeline 1 by December 2026, Timeline 2 by June 2027)
 - https://blogs.cisco.com/developer/post-quantum-key-exchange-on-cisco-routers-ipsec-series-part-9 (IOS XE 26.1 `pqc mlkem768`; fetched 2026-12-04 by a sibling agent for the `ipsec` skill)
 - https://www.cisco.com/c/en/us/td/docs/routers/sdwan/configuration/security/ (Catalyst SD-WAN Security Configuration Guide index, data-plane key distribution via OMP; not fetched in this pass)

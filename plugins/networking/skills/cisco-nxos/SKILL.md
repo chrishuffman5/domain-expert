@@ -128,16 +128,22 @@ Maximum 10 user checkpoints per device. Atomic mode is safer for production.
 5. **NVE source interface** -- `interface nve1` must use a loopback as source-interface. The loopback must be advertised in the underlay IGP.
 6. **Anycast gateway MAC mismatch** -- `fabric forwarding anycast-gateway-mac` must be identical on all leaf switches in the fabric.
 
+## Official Vendor Sources
+Cite and fetch only these domains for Cisco NX-OS; anything else needs owner vetting.
+- Vendor: Cisco
+- Domains: `www.cisco.com`, `blogs.cisco.com`, `sec.cloudapps.cisco.com`, `github.com/CiscoDevNet`
+- Key pages: https://www.cisco.com/c/en/us/td/docs/dcn/nx-os/nexus9000/106x/configuration/security/cisco-nexus-9000-series-nx-os-security-configuration-guide-release-106x/m-configuring-ssh-and-telnet.html, https://www.cisco.com/c/dam/en_us/about/doing_business/trust-center/docs/quantum-safe-communications-roadmap.pdf
+
 ## Post-Quantum Cryptography (PQC)
 
-As of 2026-12, Cisco's quantum-safe roadmap lists PQC for NX-OS SSH and MACsec (and Nexus Dashboard SSH) "by 2026 Dec", with the N9300 (P200) as the quantum-safe "Core" DC platform; no NX-OS release, KEX name or NX-API/gNMI TLS PQC support was confirmed here.
+As of 2026-12, Cisco's quantum-safe roadmap lists PQC for NX-OS SSH and MACsec (and Nexus Dashboard SSH) "by 2026 Dec", with the N9300 (P200) as the quantum-safe "Core" DC platform; the 10.6(x) Security Configuration Guide's `ssh kexalgos` list still has no ML-KEM KEX (checked 2026-12-05), and no NX-API/gNMI TLS PQC is documented.
 
 - Always verify the SSH and NX-API/gNMI handshakes from a client (`ssh -vv`, `openssl s_client -groups X25519MLKEM768`) after each upgrade instead of assuming PQC.
 - Never pin SSH or TLS algorithm lists to classical-only values, because that silently removes PQ hybrids once NX-OS offers them.
 - Always encrypt DCI links with MACsec (`GCM-AES-XPN-256`, high-entropy static CAK) or PQ-capable IPsec on an edge router; VXLAN/EVPN itself is unencrypted.
 - Manage switches through a PQ-capable jump host in the management VRF until NX-OS ships PQ SSH.
 
-Read `references/pqc-security.md` for the exposure inventory, roadmap status, verification commands and interim hardening.
+Read `references/encryption.md` for storage and transport encryption (config secrets, key stores, TLS/SSH/IPsec), PQ status, actions and sources; read `references/pqc-security.md` for the exposure inventory, roadmap status, verification commands and interim hardening.
 
 ## Version-Specific Guidance
 
@@ -151,3 +157,4 @@ Read `references/pqc-security.md` for the exposure inventory, roadmap status, ve
 - `references/architecture.md` -- Modular arch, VXLAN/EVPN, ACI vs standalone, NX-API, Nexus Dashboard, telemetry
 - `references/diagnostics.md` -- Show commands for routing, VXLAN/NVE, EVPN, vPC, interfaces, platform
 - `references/best-practices.md` -- DC fabric design, vPC configuration, ECMP, security hardening, upgrade procedures
+- `references/encryption.md` -- Config/secret storage encryption (master key, password types), transport encryption (TLS/SSH/IPsec), post-quantum status, actions, vendor sources. Read for any encryption, FIPS or hardening-of-crypto question.

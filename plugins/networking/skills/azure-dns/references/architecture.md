@@ -64,8 +64,9 @@ Zone ──► Azure DNSSEC Signing ──► Signed responses
 ```
 
 - Enable per-zone via Portal or CLI
-- Algorithms: ECDSAP256SHA256, ECDSAP384SHA384, ED25519
-- Azure manages all key operations (generation, rotation, signing)
+- Algorithm: ECDSAP256SHA256 (algorithm 13) only, per Microsoft Learn (2026-12-05); no algorithm choice
+- Azure manages key generation and signing; ZSK rolls automatically, KSK replacement only via Microsoft support (then update DS)
+- Denial of existence: NSEC compact denial (RFC 9824), no zone walking
 - Admin responsibility: publish DS record at parent registrar
 - Not available for private zones
 

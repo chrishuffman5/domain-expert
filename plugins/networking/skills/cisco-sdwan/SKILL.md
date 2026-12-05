@@ -289,15 +289,21 @@ Authentication: Session-based (POST to `/j_security_check`), then use JSESSIONID
 
 8. **Not enabling DIA for SaaS traffic** -- Backhauling SaaS traffic to the data center negates one of SD-WAN's key benefits. Use centralized data policy for DIA with appropriate security (UTD or Umbrella).
 
+## Official Vendor Sources
+Cite and fetch only these domains for Cisco Catalyst SD-WAN; anything else needs owner vetting.
+- Vendor: Cisco
+- Domains: `www.cisco.com`, `blogs.cisco.com`, `sec.cloudapps.cisco.com`, `github.com/CiscoDevNet`
+- Key pages: https://www.cisco.com/c/en/us/td/docs/routers/sdwan/26x-later/security/security-configuration-guide/sd-wan-ikev2-and-post-quantum-encryption.html, https://sec.cloudapps.cisco.com/security/center/resources/Cisco-Catalyst-SD-WAN-HardeningGuide, https://www.cisco.com/c/dam/en_us/about/doing_business/trust-center/docs/quantum-safe-communications-roadmap.pdf
+
 ## Post-Quantum Cryptography (PQC)
 
-As of 2026-12, Cisco's Quantum-Safe roadmap lists "SD-WAN IPsec" for delivery by December 2026, but no Catalyst SD-WAN release, configuration or control-plane coverage is documented. The 20.12 to 20.18 / 17.12 to 17.18 releases in this skill have no PQC features. Edge-to-edge tunnels use no IKE: data-plane keys travel in OMP over the classical DTLS/TLS control connections, so the control plane is the harvest-now-decrypt-later target.
+As of 2026-12, Catalyst SD-WAN 26.2.1 (Manager and IOS XE edges) documents PQ encryption: optional IKEv2 data-plane keying with hybrid ML-KEM-768 (default) or ML-KEM-1024, or RFC 8784 PPK (manual, or dynamic from a SKIP/QKD source), plus hybrid ML-KEM on control connections once they are switched from DTLS to TLS 1.3. ML-KEM is supported only on Cisco 8000 Series Secure Routers and is opt-in. The 20.12 to 20.18 / 17.12 to 17.18 releases in this skill have no PQC: edge-to-edge keys travel in OMP over classical DTLS/TLS control connections, so the control plane is the harvest-now-decrypt-later target.
 
 - Always treat the DTLS/TLS control connections as the crown jewel. Keep controllers on filtered addresses with short-lived enterprise certificates, because breaking a recorded control session yields the data-plane keys.
 - Always keep the data-plane rekey timer at or below the default and enable IPsec pairwise keys, which limits how much traffic one recovered key exposes.
-- Use IKEv2 with AES-256-GCM and DH 20/21 for SIG and third-party tunnels. Add ML-KEM as a hybrid additional key exchange only once your release exposes it in controller mode (see the `ipsec` skill for IOS XE `pqc mlkem768`).
+- Use IKEv2 with AES-256-GCM and DH 20/21 for SIG and third-party tunnels. On 26.2.1+ Cisco 8000 Secure Routers, add ML-KEM (`pqc mlkem768 optional`, then `required`) and switch the Control Connection Protocol to TLS.
 
-Read `references/pqc-security.md` for the exposure inventory, roadmap details, verification commands and interim hardening.
+Read `references/encryption.md` for storage and transport encryption (config secrets, key stores, TLS/SSH/IPsec), PQ status, actions and sources; read `references/pqc-security.md` for the exposure inventory, roadmap details, verification commands and interim hardening.
 
 ## Version-Specific Guidance
 
@@ -313,3 +319,4 @@ Load these when you need deep knowledge:
 - `references/diagnostics.md` -- CLI troubleshooting commands (show sdwan), NWPI, BFD session debugging, tunnel statistics, radioactive tracing. Read when troubleshooting.
 - `references/best-practices.md` -- Template design strategy, policy design patterns, security integration, multi-cloud architecture, upgrade procedures. Read for design and operations questions.
 - `references/pqc-security.md` -- Post-quantum exposure inventory, vendor PQC status, configuration, verification, interim hardening. Read for any PQC, ML-KEM, ML-DSA, harvest-now-decrypt-later or CNSA 2.0 question.
+- `references/encryption.md` -- Config/secret storage encryption (master key, password types), transport encryption (TLS/SSH/IPsec), post-quantum status, actions, vendor sources. Read for any encryption, FIPS or hardening-of-crypto question.

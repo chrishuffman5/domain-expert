@@ -1,6 +1,6 @@
 # Cisco ACI Post-Quantum Cryptography (PQC) Security
 
-Last verified: 2026-12-04 against vendor documentation. Claims marked [UNVERIFIED] were not confirmed in a vendor source.
+Last verified: 2026-12-05 against vendor documentation. Claims marked [UNVERIFIED] were not confirmed in a vendor source.
 
 Research note: the shared web-search and web-fetch budgets ran out during this pass. The only Cisco source fetched was the Quantum-Safe Communications Roadmap PDF; no APIC release notes mentioning PQC were fetched.
 
@@ -26,6 +26,8 @@ Research note: the shared web-search and web-fetch budgets ran out during this p
 | NX-OS (standalone) SSH and MACsec PQC | Roadmap "By 2026 Dec"; ACI-mode switch support not stated | Same roadmap |
 | APIC release number, TLS group names, SSH KEX names | Not stated | [UNVERIFIED] |
 | PQ certificates (ML-DSA) for APIC / user certificate auth | Not stated | [UNVERIFIED] |
+
+Re-check 2026-12-05: the roadmap (still "Last updated Nov 4, 2026") lists the ACI SSH/TLS row as a roadmap item with no release number; the text extraction did not show which timeline column (Dec 2026 or June 2027) it sits in, so the "By 2026 Dec" target above is carried from the 2026-12-04 read. APIC 6.1 crypto (TLS 1.2/1.3, SSHv2, SNMPv3) runs on the Cisco FIPS Object Module 7.3a (FIPS 140-3 cert #4747) per Cisco's compliance letter.
 
 ## Configuration
 
@@ -62,7 +64,8 @@ The `openssl` check needs an OpenSSL 3.5+ client. On APIC, review the Management
 
 ## Sources
 
-- https://www.cisco.com/c/dam/en_us/about/doing_business/trust-center/docs/quantum-safe-communications-roadmap.pdf (fetched 2026-12-04; last updated 2026-11-04)
+- https://www.cisco.com/c/dam/en_us/about/doing_business/trust-center/docs/quantum-safe-communications-roadmap.pdf (re-fetched 2026-12-05; last updated 2026-11-04)
+- https://www.cisco.com/c/dam/en_us/solutions/industries/government/security_certification/pdfs/apic-aci-v6-1-nternal-compliance-letter.pdf (fetched 2026-12-05; APIC-ACI 6.1 FIPS 140-3 compliance letter, 2025-06-16)
 - https://blogs.cisco.com/developer/post-quantum-key-exchange-on-cisco-routers-ipsec-series-part-9 (fetched 2026-12-04 by the `ipsec` skill pass)
 - https://csrc.nist.gov/pubs/fips/203/final (NIST)
 - https://media.defense.gov/2022/Sep/07/2003071836/-1/-1/1/CSI_CNSA_2.0_FAQ_.PDF (NSA CNSA 2.0)

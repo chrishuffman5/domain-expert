@@ -22,7 +22,7 @@ Research note: the shared web-search and web-fetch budgets ran out during this p
 
 - **AOS 10 / AOS 8 / Central / gateways:** no ML-KEM, ML-DSA or PQC roadmap found. [UNVERIFIED]
 - **ClearPass:** no PQC found (see the `clearpass` skill's PQC reference).
-- **Client side:** EAP key exchange depends on the supplicant. Windows SChannel hybrid groups (`X25519_MLKEM768`) arrived in 2026 updates and are **off by default**.
+- **Client side:** EAP key exchange depends on the supplicant. Windows SChannel hybrid groups (`X25519_MLKEM768`) arrived in 2026 updates and are **off by default** (see the `windows-client` skill).
 - **IEEE 802.11:** no standardised post-quantum SAE or AKM found. [UNVERIFIED]
 
 ## Configuration (interim, what you control)
@@ -63,8 +63,8 @@ openssl s_client -connect <host>:443 -tls1_3 -groups X25519MLKEM768 </dev/null 2
 
 ## Sources
 
-- No HPE Aruba Networking page was fetched in this pass (budget exhausted). The sibling `clearpass` PQC reference lists HPE Airheads threads located via search 2026-12-04.
+- No HPE Aruba Networking page was fetched in this pass (budget exhausted).
 - https://arubanetworking.hpe.com/techdocs/ArubaDocPortal/content/cons-cp-home.htm (HPE Aruba Networking documentation portal; not fetched)
-- https://learn.microsoft.com/en-us/windows/win32/secauthn/tls-supported-groups (SChannel hybrid groups off by default; fetched 2026-12-04 by a sibling agent)
+- Windows SChannel hybrid groups off by default: see the `windows-client` skill (os plugin) for the Microsoft source (non-HPE link removed 2026-12-05).
 - https://csrc.nist.gov/pubs/fips/204/final (NIST FIPS 204 ML-DSA sizes)
 - Standards primer: see the `pki` and `overview` skills in the security plugin.

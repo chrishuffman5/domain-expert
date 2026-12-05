@@ -1,8 +1,8 @@
 # Arista EOS Post-Quantum Cryptography (PQC) Security
 
-Last verified: 2026-12-04 against vendor documentation. Claims marked [UNVERIFIED] were not confirmed in a vendor source.
+Last verified: 2026-12-05 against vendor documentation. Claims marked [UNVERIFIED] were not confirmed in a vendor source.
 
-Research note: the shared web-search and web-fetch budgets were exhausted before any Arista source could be retrieved. No Arista PQC statement was located in this pass, which is not the same as Arista having none. Re-check the EOS release notes and the EOS User Manual (Security / SSH / MACsec chapters) before relying on the status lines below.
+Research note (updated 2026-12-05): the EOS 4.37.0F User Security chapter was read and has no PQC content. No Arista PQC statement was located, which is not the same as Arista having none. Re-check the EOS release notes and the EOS User Manual (Security / SSH / MACsec chapters) before relying on the status lines below.
 
 ## Quantum exposure inventory
 
@@ -25,7 +25,7 @@ Research note: the shared web-search and web-fetch budgets were exhausted before
 | Hybrid ML-KEM TLS for eAPI / gNMI | Not confirmed [UNVERIFIED] |
 | ML-KEM in IKEv2 / RFC 8784 PPK | Not confirmed [UNVERIFIED] |
 | ML-DSA / LMS image signing, PQ Secure Boot | Not confirmed [UNVERIFIED] |
-| Published PQC roadmap | None located in this pass [UNVERIFIED] |
+| Published PQC roadmap | None located in the EOS User Manual sections read (2026-12-05) [UNVERIFIED] |
 
 ## Configuration
 
@@ -73,7 +73,7 @@ Port 6030 is the common gNMI port in Arista examples; use whatever `management a
 
 ## Sources
 
-- No Arista source could be fetched in this pass (budget exhausted). Start at the EOS User Manual and release notes on arista.com.
-- https://www.openssh.com/releasenotes.html (OpenSSH 10.0 default `mlkem768x25519-sha256`; fact verified by an earlier pass of this project, URL not fetched here)
+- https://www.arista.com/en/um-eos/eos-user-security (fetched 2026-12-05; no PQC, SSH algorithm or MACsec content in the sections read)
+- OpenSSH 10.0 default `mlkem768x25519-sha256` for the jump host: see the security plugin's PQC overview (non-Arista source removed 2026-12-05).
 - https://csrc.nist.gov/pubs/fips/203/final (NIST)
 - https://media.defense.gov/2022/Sep/07/2003071836/-1/-1/1/CSI_CNSA_2.0_FAQ_.PDF (NSA CNSA 2.0: networking equipment support and prefer by 2026, exclusive by 2030)

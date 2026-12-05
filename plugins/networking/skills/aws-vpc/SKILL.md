@@ -293,20 +293,27 @@ Automated path analysis between two endpoints:
 
 7. **Flow Log latency** -- Flow Logs have a 10-minute default aggregation window. They are not real-time. Do not rely on them for real-time incident response.
 
+## Official Vendor Sources
+Cite and fetch only these domains for AWS VPC networking; anything else needs owner vetting.
+- Vendor: Amazon Web Services
+- Domains: `docs.aws.amazon.com`, `aws.amazon.com`
+- Key pages: https://docs.aws.amazon.com/vpn/latest/s2svpn/data-protection.html, https://docs.aws.amazon.com/vpn/latest/s2svpn/tunnel-configure.html, https://docs.aws.amazon.com/vpc/latest/userguide/vpc-encryption-controls.html, https://docs.aws.amazon.com/sdkref/latest/guide/pqtls-details.html
+
 ## Post-Quantum Cryptography (PQC)
 
-As of 2026-12, AWS Site-to-Site VPN documents no post-quantum option (no ML-KEM/RFC 9370, no RFC 8784 PPK); PQ key exchange in a VPC comes from the services behind it: NLB/ALB `*-PQ-2025-09` policies, CloudFront, and KMS/ACM/Secrets Manager and S3 endpoints (S3 since 2025-11-19, S3 interface endpoints since 2026-11-17; also reached through interface endpoints) accept hybrid `X25519MLKEM768`.
+As of 2026-12, AWS Site-to-Site VPN supports opt-in hybrid ML-KEM for IKEv2 tunnels (since 2026-11-19: RFC 9370 additional key-exchange rounds, methods 35/36/37 = ML-KEM-512/768/1024; no RFC 8784 PPK documented). Other PQ key exchange in a VPC comes from the services behind it: NLB/ALB `*-PQ-2025-09` policies, CloudFront, and KMS/ACM/Secrets Manager and S3 endpoints (S3 since 2025-11-19, S3 interface endpoints since 2026-11-17; also reached through interface endpoints) accept hybrid `X25519MLKEM768`.
 
-- **Always treat Site-to-Site VPN as classical.** Recorded tunnels are harvest-now-decrypt-later exposed. Restrict tunnel options to IKEv2, AES-256-GCM, SHA-384, DH group 20+, and keep long-lived sensitive data inside PQ TLS or on a PQC-capable gateway you run (RFC 9370/PPK).
+- **Treat a Site-to-Site VPN tunnel as classical until it has an ML-KEM round.** Restrict tunnel options to IKEv2, AES-256-GCM, SHA-384, DH group 20+, then add a phase 1 and phase 2 additional key-exchange round permitting ML-KEM-768 (36) or ML-KEM-1024 (37). Existing tunnels do not change, and a `required` round (the default) drops the tunnel if the customer gateway lacks RFC 9370.
 - **PrivateLink does not add encryption.** An interface endpoint only forwards TLS, so PQC needs both a current SDK/CLI (PQ TLS minimum versions) and a service endpoint that offers ML-KEM.
 - **Always set a `-PQ-` NLB listener policy explicitly** for endpoint services you publish; IaC defaults are classical (see the `aws-lb` skill).
 - Prefer Direct Connect + MACsec for bulk hybrid traffic, and inventory VPN connections and endpoint services by data lifetime.
 
-Read `references/pqc-security.md` for the exposure inventory, hardened tunnel options, PQ workarounds, verification commands and gaps.
+Read `references/encryption.md` for storage and transport encryption (VPN PSK storage, VPC Encryption Controls), PQ status, actions and sources. Read `references/pqc-security.md` for the exposure inventory, hardened tunnel options, PQ workarounds, verification commands and gaps.
 
 ## Reference Files
 
 Load these when you need deep knowledge:
 
+- `references/encryption.md` -- VPN PSK storage, VPC Encryption Controls, VPN tunnel crypto defaults, PQ status, actions, sources.
 - `references/architecture.md` -- VPC internals, subnet design, TGW architecture, Direct Connect topology, PrivateLink implementation, VPN configuration, Flow Log analysis. Read for design and troubleshooting questions.
 - `references/pqc-security.md` -- Post-quantum status of the managed VPN, private endpoints and edge TLS, hardened IPsec settings, PQ workarounds, verification and gaps. Read for quantum-safe or CNSA 2.0 questions.

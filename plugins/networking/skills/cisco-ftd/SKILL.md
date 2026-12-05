@@ -143,6 +143,12 @@ CLI pass-through to LINA for features not yet surfaced in FMC:
 
 8. **Firepower 2100 deprecation**: 2100 series (2110/2120/2130/2140) not supported on FTD 7.6+. Plan hardware refresh if on these platforms.
 
+## Official Vendor Sources
+Cite and fetch only these domains for Cisco Secure Firewall Threat Defense; anything else needs owner vetting.
+- Vendor: Cisco
+- Domains: `www.cisco.com`, `blogs.cisco.com`, `sec.cloudapps.cisco.com`, `github.com/CiscoDevNet`
+- Key pages: https://www.cisco.com/c/en/us/td/docs/security/secure-firewall/hardening/management_center/cisco-secure-firewall-management-center-hardening-guide-v10.html, https://blogs.cisco.com/security/preparing-for-post-quantum-cryptography-the-secure-firewall-roadmap, https://www.cisco.com/go/firewall-release-notes
+
 ## Post-Quantum Cryptography (PQC)
 
 As of 2026-12, FTD releases before 10.5 (7.x, 10.0) have no PQC; Cisco's roadmap puts RFC 8784 PPK, RFC 9370/9242 hybrid IKEv2 with ML-KEM, SKIP and PQC TLS decryption in FTD 10.5 (GA targeted late 2026), and ML-DSA/SLH-DSA, PQC QUIC decryption and PQC remote-access TLS/DTLS in 11.0 (2H 2027).
@@ -151,7 +157,7 @@ As of 2026-12, FTD releases before 10.5 (7.x, 10.0) have no PQC; Cisco's roadmap
 - Never assume decrypted sessions keep hybrid ML-KEM on the client leg before 10.5; review Do-Not-Decrypt for traffic whose long-term confidentiality matters.
 - If a tunnel needs PQ protection before 10.5, terminate it on a PQC-capable device (ASA 9.18+ PPK, IOS XE, third party) rather than waiting.
 
-Read `references/pqc-security.md` for the roadmap table, FMC baseline, verification and interim hardening.
+Read `references/encryption.md` for storage and transport encryption (config secrets, key stores, TLS/SSH/IPsec), PQ status, actions and sources; read `references/pqc-security.md` for the roadmap table, FMC baseline, verification and interim hardening.
 
 ## Version-Specific Guidance
 
@@ -164,3 +170,4 @@ Read `references/pqc-security.md` for the roadmap table, FMC baseline, verificat
 - `references/architecture.md` -- LINA+Snort dual engine, packet flow, Prefilter, deployment modes (routed/transparent/inline/passive), FMC/CDO/FDM, HA, clustering, multi-instance. Read for "how does X work" questions.
 - `references/diagnostics.md` -- CLISH commands, diagnostic-cli (LINA), packet-tracer, show asp drop, captures, connection table, Snort troubleshooting, VPN commands, FMC REST API. Read when troubleshooting.
 - `references/pqc-security.md` -- Post-quantum exposure inventory, vendor PQC status by version, configuration, verification, interim hardening. Read for any PQC, ML-KEM, PPK or CNSA 2.0 question.
+- `references/encryption.md` -- Config/secret storage encryption (master key, password types), transport encryption (TLS/SSH/IPsec), post-quantum status, actions, vendor sources. Read for any encryption, FIPS or hardening-of-crypto question.

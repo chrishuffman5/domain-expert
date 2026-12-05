@@ -453,6 +453,12 @@ GET  /zpa/api/v1/appConnector        # App connector status
 POST /zpa/api/v1/accessPolicy/rules  # Create access policy rule
 ```
 
+## Official Vendor Sources
+Cite and fetch only these domains for Zscaler; anything else needs owner vetting.
+- Vendor: Zscaler
+- Domains: `www.zscaler.com`, `help.zscaler.com`, `ir.zscaler.com`
+- Key pages: https://www.zscaler.com/blogs/product-insights/future-proofing-enterprise-traffic-how-govern-and-inspect-post-quantum , https://help.zscaler.com/zia/understanding-zscaler-cloud-architecture
+
 ## Post-Quantum Cryptography (PQC)
 
 As of 2026-12, ZIA SSL inspection supports hybrid ML-KEM in TLS 1.3 (`X25519MLKEM768`, `SecP256r1MLKEM768`, `SecP384r1MLKEM1024`), negotiated independently on the client and origin legs and governed by Custom Crypto Profiles; office IPsec uses IKEv2 PPK (RFC 8784). No PQC statement was found for ZPA or Z-Tunnel 2.0. ZIA terminates TLS, so the user's browser PQ protects only the client-to-ZIA leg.
@@ -461,10 +467,11 @@ As of 2026-12, ZIA SSL inspection supports hybrid ML-KEM in TLS 1.3 (`X25519MLKE
 - Never use GRE location tunnels across untrusted networks; GRE has no encryption. Use IPsec, and keep internal apps behind ZPA on their own TLS 1.3 so private traffic does not depend on tunnel crypto alone.
 - Always issue the SSL inspection intermediate from your own PKI with a short lifetime, so moving to ML-DSA later is a re-issue (see the `pki` skill).
 
-Read `references/pqc-security.md` for the exposure inventory (ZIA, ZPA, Z-Tunnel, IPsec/GRE), vendor status, verification commands and interim hardening.
+Read `references/encryption.md` for storage and transport encryption, PQ status, actions and sources. Read `references/pqc-security.md` for the exposure inventory (ZIA, ZPA, Z-Tunnel, IPsec/GRE), vendor status, verification commands and interim hardening.
 
 ## Reference Files
 
 Load for deep architecture knowledge:
 
+- `references/encryption.md` — Storage and transport encryption across ZIA/ZPA/tunnels/control plane, PQ status, actions and sources.
 - `references/architecture.md` — ZTE data center topology, Z-Tunnel protocol details, ZPA broker architecture, single-pass processing, SSMA (Secure Service Mesh for Apps), Zscaler Deception, Browser Isolation.

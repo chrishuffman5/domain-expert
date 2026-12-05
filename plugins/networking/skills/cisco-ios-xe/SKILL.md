@@ -155,16 +155,22 @@ Best for: greenfield Catalyst 9000 deployments, SGT micro-segmentation, centrali
 5. **Telnet still enabled** -- IOS-XE 17.18+ warns on insecure protocols. Disable Telnet proactively.
 6. **No config archive** -- Configure `archive` for automatic configuration backups on every write.
 
+## Official Vendor Sources
+Cite and fetch only these domains for Cisco IOS XE; anything else needs owner vetting.
+- Vendor: Cisco
+- Domains: `www.cisco.com`, `blogs.cisco.com`, `sec.cloudapps.cisco.com`, `github.com/CiscoDevNet`
+- Key pages: https://www.cisco.com/c/en/us/td/docs/routers/ios-xe/security-vpn/security-vpn/pqc-for-ssh.html, https://www.cisco.com/c/en/us/td/docs/routers/ios-xe/security-vpn/security-vpn/m-pqc-ikev2.html, https://blogs.cisco.com/developer/post-quantum-key-exchange-on-cisco-routers-ipsec-series-part-9, https://www.cisco.com/c/dam/en_us/about/doing_business/trust-center/docs/quantum-safe-communications-roadmap.pdf
+
 ## Post-Quantum Cryptography (PQC)
 
-As of 2026-12, IOS XE 26.1+ supports hybrid IKEv2 with ML-KEM (`pqc mlkem768` in the IKEv2 proposal) and RFC 8784 PPK; Cisco's quantum-safe roadmap lists PQC for SSH, TLS and MACsec on IOS XE routing, switching and wireless "by 2026 Dec", with exact releases and algorithm names not yet confirmed here.
+As of 2026-12, IOS XE 26.1+ on Cisco 8000 Series Secure Routers supports hybrid IKEv2 with ML-KEM (`pqc mlkem768` in the IKEv2 proposal), RFC 8784 PPK, and hybrid ML-KEM SSH key exchange (`mlkem768x25519-sha256`, `mlkem768nistp256-sha256`, `mlkem1024nistp384-sha384`), which is off by default and not supported in FIPS mode. TLS and MACsec PQC remain roadmap items ("by 2026 Dec").
 
 - Always keep a classical group in IKEv2 and add `pqc mlkem768 optional`, then switch to `required` once every peer supports it; use `ppk manual` for peers without ML-KEM.
-- Always check the SSH KEX offer (`ssh -vv`, `nmap --script ssh2-enum-algos`) after each upgrade. Never pin `ip ssh server algorithm kex` to a classical-only list, because that removes PQ hybrids once they ship.
+- Always enable PQ SSH explicitly (`ip ssh server algorithm kex mlkem768x25519-sha256 curve25519-sha256`) and keep a classical fallback; verify with `show ip ssh` and `ssh -vv`. Never leave a PQC-only KEX list, because non-PQ clients then fail.
 - Prefer high-entropy static CAKs with `gcm-aes-xpn-256` for MACsec. 802.1X-derived CAKs inherit the EAP-TLS key exchange and are harvest-now-decrypt-later exposed.
-- Manage devices through a PQ-capable jump host (OpenSSH 10.0+) until IOS XE SSH/TLS offers hybrid key exchange.
+- Manage FIPS-mode devices and platforms without PQ SSH through a PQ-capable jump host (OpenSSH 10.0+).
 
-Read `references/pqc-security.md` for the exposure inventory, roadmap and "Core" platforms, IKEv2/PPK config, verification commands and interim hardening.
+Read `references/encryption.md` for storage and transport encryption (config secrets, key stores, TLS/SSH/IPsec), PQ status, actions and sources; read `references/pqc-security.md` for the exposure inventory, roadmap and "Core" platforms, IKEv2/PPK config, verification commands and interim hardening.
 
 ## Version-Specific Guidance
 
@@ -180,6 +186,7 @@ Load these when you need deep knowledge for a specific area:
 - `references/architecture.md` -- Linux/IOSd layers, YANG models, NETCONF/RESTCONF/gNMI, SD-Access LISP/VXLAN/CTS, Catalyst Center API, ZTP/PnP, Guest Shell, EEM, StackWise
 - `references/diagnostics.md` -- Show command reference for routing, interfaces, L2, security, platform/hardware, FHRP, NETCONF/RESTCONF examples, cross-platform CLI comparison
 - `references/best-practices.md` -- Campus design (traditional vs SD-Access), STP configuration, FHRP setup, security hardening, AAA, CoPP, upgrade procedures, ISSU
+- `references/encryption.md` -- Config/secret storage encryption (master key, password types), transport encryption (TLS/SSH/IPsec), post-quantum status, actions, vendor sources. Read for any encryption, FIPS or hardening-of-crypto question.
 
 ## Diagnostic Scripts
 

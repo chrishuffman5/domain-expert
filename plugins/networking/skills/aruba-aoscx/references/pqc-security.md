@@ -70,7 +70,7 @@ The `openssl` check needs an OpenSSL 3.5+ client. A classical result (`X25519` o
 
 ## Sources
 
-- No HPE Aruba AOS-CX source could be fetched in this pass (budget exhausted). Start at the AOS-CX release notes and Security Guide on the HPE Aruba Networking documentation portal.
+- https://arubanetworking.hpe.com/techdocs/AOS-CX/10.16/PDF/security_5420-6200-6300-6400.pdf (AOS-CX 10.16 Security Guide; located via search 2026-12-05, not fetched: re-check markers here first)
 - https://arubanetworking.hpe.com/techdocs/ArubaDocPortal/content/cons-cp-home.htm (HPE Aruba Networking documentation portal; located via an earlier search, not fetched)
 - https://csrc.nist.gov/pubs/fips/203/final (NIST)
 - https://media.defense.gov/2022/Sep/07/2003071836/-1/-1/1/CSI_CNSA_2.0_FAQ_.PDF (NSA CNSA 2.0)

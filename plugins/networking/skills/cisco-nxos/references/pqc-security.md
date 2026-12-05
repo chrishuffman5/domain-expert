@@ -1,8 +1,8 @@
 # Cisco NX-OS Post-Quantum Cryptography (PQC) Security
 
-Last verified: 2026-12-04 against vendor documentation. Claims marked [UNVERIFIED] were not confirmed in a vendor source.
+Last verified: 2026-12-05 against vendor documentation. Claims marked [UNVERIFIED] were not confirmed in a vendor source.
 
-Research note: the shared web-search and web-fetch budgets ran out during this pass. The only Cisco source fetched for NX-OS was the Quantum-Safe Communications Roadmap PDF. No NX-OS release notes or configuration guide mentioning PQC were fetched.
+Research note: the shared web-search and web-fetch budgets ran out during this pass. The only Cisco source fetched for NX-OS was the Quantum-Safe Communications Roadmap PDF. No NX-OS release notes or configuration guide mentioning PQC were fetched. Re-verification 2026-12-05: the Nexus 9000 10.6(x) SSH configuration chapter was fetched (no PQ KEX listed).
 
 ## Quantum exposure inventory
 
@@ -24,7 +24,7 @@ Research note: the shared web-search and web-fetch budgets ran out during this p
 | Nexus Dashboard SSH PQC | Roadmap "By 2026 Dec" | Same roadmap |
 | Quantum-safe "Core" DC platform | N9300 Fixed Switch (P200 based) | Same roadmap |
 | NX-API HTTPS / gNMI TLS hybrid ML-KEM | Not listed for NX-OS in the roadmap | [UNVERIFIED] |
-| SSH KEX algorithm names and first NX-OS release | Not stated | [UNVERIFIED] |
+| SSH PQ KEX | None: the 10.6(x) Security Configuration Guide `ssh kexalgos` list is curve25519, DH group14/16 and ECDH P-256/P-521 only (checked 2026-12-05) | Nexus 9000 10.6(x) Security Configuration Guide, SSH chapter |
 | IKEv2/IPsec ML-KEM on Nexus | Not listed; use a router or firewall for PQ IPsec | [UNVERIFIED] |
 | PQC Secure Boot / PQ image signing | Not stated for NX-OS | [UNVERIFIED] |
 
@@ -32,7 +32,7 @@ The roadmap does not say what "PQC for MACsec" means mechanically. MACsec encryp
 
 ## Configuration
 
-- Check what the SSH server offers before and after each upgrade (see Verification). When the release that implements the roadmap ships, do not pin a classical-only KEX list; if NX-OS lets you restrict algorithms, keep the PQ hybrid first and a classical fallback after it. [UNVERIFIED: NX-OS PQ KEX keyword]
+- Check what the SSH server offers before and after each upgrade (see Verification). When the release that implements the roadmap ships, do not pin a classical-only KEX list; if NX-OS lets you restrict algorithms, keep the PQ hybrid first and a classical fallback after it. NX-OS restricts KEX with `ssh kexalgos` (10.4(2)F+); no PQ keyword exists in 10.6(x).
 - Reach NX-OS management through a PQ-capable jump host (OpenSSH 10.0 defaults to `mlkem768x25519-sha256`) in the management VRF, so only the last local hop is classical.
 - NX-API and gNMI clients (Ansible, collectors, Nexus Dashboard) should run OpenSSL 3.5+ or Go 1.24+ so they negotiate hybrid as soon as the switch offers it.
 - MACsec on DCI and leaf-spine links: 256-bit cipher (`GCM-AES-XPN-256`) and a high-entropy static CAK keychain with scheduled rotation. A static CAK involves no public-key exchange to harvest.
@@ -74,5 +74,6 @@ Run the `openssl` check (OpenSSL 3.5+ client) against the NX-API port and the gR
 
 - https://www.cisco.com/c/dam/en_us/about/doing_business/trust-center/docs/quantum-safe-communications-roadmap.pdf (fetched 2026-12-04; last updated 2026-11-04)
 - https://blogs.cisco.com/developer/post-quantum-key-exchange-on-cisco-routers-ipsec-series-part-9 (fetched 2026-12-04 by the `ipsec` skill pass; IOS XE IKEv2 reference point)
+- https://www.cisco.com/c/en/us/td/docs/dcn/nx-os/nexus9000/106x/configuration/security/cisco-nexus-9000-series-nx-os-security-configuration-guide-release-106x/m-configuring-ssh-and-telnet.html (fetched 2026-12-05)
 - https://csrc.nist.gov/pubs/fips/203/final (NIST)
 - https://media.defense.gov/2022/Sep/07/2003071836/-1/-1/1/CSI_CNSA_2.0_FAQ_.PDF (NSA CNSA 2.0)

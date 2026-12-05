@@ -380,6 +380,12 @@ cat kerberos.log | zeek-cut ts id.orig_h request_type service cipher error_msg \
 
 6. **Not using `zeek-cut` for field extraction** -- Parsing Zeek TSV logs with raw `awk`/`cut` is error-prone because field positions change when fields are added. Use `zeek-cut` which handles headers.
 
+## Official Vendor Sources
+Cite and fetch only these domains for Zeek; anything else needs owner vetting.
+- Vendor: Zeek Project
+- Domains: `zeek.org`, `docs.zeek.org`, `github.com/zeek`
+- Key pages: https://docs.zeek.org/en/lts/logs/ssl.html , https://docs.zeek.org/en/lts/scripts/policy/protocols/ssl/ssl-log-ext.zeek.html , https://docs.zeek.org/en/master/scripts/base/protocols/ssl/main.zeek.html
+
 ## Post-Quantum Cryptography (PQC)
 
 As of 2026-12, no Zeek documentation of PQC-specific features was found. Zeek is still the best passive crypto-inventory source. In ssl.log, `curve` shows the TLS 1.3 group the server selected (X25519MLKEM768 is codepoint 4588; it may print as `unknown-4588` on versions without a name mapping). ssh.log `kex_alg` shows `mlkem768x25519-sha256` or `sntrup761x25519-sha512@openssh.com` for PQ-hybrid SSH.
@@ -388,11 +394,12 @@ As of 2026-12, no Zeek documentation of PQC-specific features was found. Zeek is
 - Always match both the group name and the numeric code (4587/4588/4589) in queries. Name mapping varies by Zeek version.
 - Always enable Broker TLS (or isolate cluster traffic), and build Zeek against OpenSSL 3.5+, so cluster links can benefit from hybrid key exchange.
 
-Read `references/pqc-security.md` for codepoints and sizes, a PQC inventory script, `zeek-cut` queries, verification, and gaps.
+Read `references/encryption.md` for storage and transport encryption, PQ status, actions and sources. Read `references/pqc-security.md` for codepoints and sizes, a PQC inventory script, `zeek-cut` queries, verification, and gaps.
 
 ## Reference Files
 
 Load these when you need deep knowledge for a specific area:
 
 - `references/architecture.md` -- Zeek internals (event engine, script execution, cluster deployment with manager/logger/proxy/workers, log rotation, Spicy custom parsers, performance tuning). Read for architecture, cluster design, and advanced scripting questions.
+- `references/encryption.md` -- Log/PCAP storage, Broker cluster TLS, log-shipping transport, PQ status, actions and sources.
 - `references/pqc-security.md` -- Post-quantum crypto inventory with ssl.log/ssh.log/x509.log, hybrid ML-KEM codepoints and sizes, key-share inventory script, JA3/JA4 impact. Read for quantum-readiness and crypto inventory questions.

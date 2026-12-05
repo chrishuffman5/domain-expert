@@ -241,13 +241,21 @@ When an organization acquires a new company, Xpanse is commonly used for rapid a
 5. Roadmap: Plan phased remediation/decommission/integration
 6. Ongoing: Monitor acquired company's attack surface during integration period
 
+## Official Vendor Sources
+Cite and fetch only these domains for Cortex Xpanse; anything else needs owner vetting.
+- Vendor: Palo Alto Networks
+- Domains: `cortex-docs.paloaltonetworks.com`, `docs-cortex.paloaltonetworks.com`, `docs.paloaltonetworks.com`, `www.paloaltonetworks.com`
+- Key pages: https://cortex-docs.paloaltonetworks.com/cortex-xpanse/reference/cortex-xpanse-product-policies/cortex-xpanse-product-security , https://cortex-docs.paloaltonetworks.com/cortex-xpanse/attack-surface-rules , https://www.paloaltonetworks.com/blog/2026/01/introducing-quantum-safe-security/
+
 ## Post-Quantum Cryptography (PQC)
 
-As of 2026-12-04, Palo Alto Networks markets "Quantum-Safe Security" (announced January 2026) for cryptographic inventory and remediation, but no Cortex Xpanse attack surface rule for post-quantum key exchange was confirmed in Xpanse documentation [UNVERIFIED].
+As of 2026-12-05, Palo Alto Networks markets "Quantum-Safe Security" (blog 2026-01-27, GA 2026-01-30) for cryptographic inventory and remediation; the launch post names PAN-OS NGFW and Prisma Access telemetry and does not mention Xpanse. No Cortex Xpanse attack surface rule for post-quantum key exchange was confirmed in Xpanse documentation [UNVERIFIED].
 
 - Always use Xpanse's certificate and service data (issuer, strength, expiry) to inventory the RSA/ECDSA dependencies of internet-facing assets.
 - Never build an Xpanse playbook that keys on a PQC rule name until it appears in the current attack surface rules list; do not invent rule IDs.
 - Always verify key exchange directly against your own hosts (`openssl s_client -groups X25519MLKEM768`) and fix at the CDN or load balancer first.
 - See the `pki` skill for standards and migration order.
 
-Sources: https://www.paloaltonetworks.com/blog/2026/01/introducing-quantum-safe-security/ , https://docs-cortex.paloaltonetworks.com/r/Cortex-XPANSE/2/Cortex-Xpanse-Expander-User-Guide/Attack-surface-rules (located via search 2026-12-04, not fetched).
+Sources: https://www.paloaltonetworks.com/blog/2026/01/introducing-quantum-safe-security/ (fetched 2026-12-05), https://cortex-docs.paloaltonetworks.com/cortex-xpanse/attack-surface-rules (located via search 2026-12-05, not fetched).
+
+Read `references/encryption.md` for storage and transport encryption, PQ status, actions and sources.

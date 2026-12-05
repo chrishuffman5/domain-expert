@@ -1,8 +1,8 @@
 # Cisco IOS XE Post-Quantum Cryptography (PQC) Security
 
-Last verified: 2026-12-04 against vendor documentation. Claims marked [UNVERIFIED] were not confirmed in a vendor source.
+Last verified: 2026-12-05 against vendor documentation. Claims marked [UNVERIFIED] were not confirmed in a vendor source.
 
-Research note: the shared web-search and web-fetch budgets ran out during this pass. Cisco's Quantum-Safe Communications Roadmap PDF was fetched, and the IOS XE IKEv2 facts reuse the `ipsec` skill's fetch of the Cisco developer blog. Release numbers for SSH/TLS/MACsec PQC on IOS XE were not confirmed and are marked.
+Research note: the shared web-search and web-fetch budgets ran out during this pass. Cisco's Quantum-Safe Communications Roadmap PDF was fetched, and the IOS XE IKEv2 facts reuse the `ipsec` skill's fetch of the Cisco developer blog. Release numbers for SSH/TLS/MACsec PQC on IOS XE were not confirmed and are marked. Re-verification 2026-12-05: the IOS XE PQC-for-SSHv2 configuration guide page was fetched; SSH PQC is confirmed for 26.1 on Cisco 8000 Secure Routers.
 
 ## Quantum exposure inventory
 
@@ -28,7 +28,7 @@ Research note: the shared web-search and web-fetch budgets ran out during this p
 | Roadmap, switching (IOS XE): IPsec, MACsec, SSH, TLS | "By 2026 Dec"; more TLS use cases "By June 2027" | Same roadmap |
 | Roadmap, wireless and IIoT (IOS XE): IPsec, MACsec, SSH, TLS | "By 2026 Dec" | Same roadmap |
 | Quantum-safe "Core" platforms | Secure Router 8131H, 8151H-C, 8211, 8221, 8221L, 8225, 8650; 8255 Secure Router Node; Catalyst C9550 and C9350 | Same roadmap |
-| SSH KEX algorithm names and first IOS XE release with ML-KEM SSH | Not stated in the roadmap | [UNVERIFIED] |
+| SSH hybrid ML-KEM KEX | IOS XE 26.1+ on Cisco 8000 Series Secure Routers (C8100-C8500), autonomous mode: `mlkem768x25519-sha256`, `mlkem768nistp256-sha256`, `mlkem1024nistp384-sha384`; off by default; not supported in FIPS mode | IOS XE Security and VPN Configuration Guide, PQC for SSHv2 (fetched 2026-12-05) |
 | TLS group names for RESTCONF/gNMI/HTTPS | Not stated | [UNVERIFIED] |
 | SKIP (Secure Key Integration Protocol) for importing PPKs from an external key source / QKD | Cisco-authored IETF draft; IOS XE support and CLI not confirmed in this pass | [UNVERIFIED] |
 | PQC Secure Boot / LMS or ML-DSA image signing on Catalyst/ISR | No IOS XE-specific statement found; "Core" platforms likely carry PQ-capable hardware | [UNVERIFIED] |
@@ -63,8 +63,8 @@ Full design rules (hybrid only, fragmentation, matching ADDKE rounds) are in the
 
 ### SSH, RESTCONF, gNMI
 
-- Upgrade to the release that implements the Dec 2026 roadmap items, then check what the SSH server offers (see Verification) before pinning anything. Never pin `ip ssh server algorithm kex` to a classical-only list on a release that offers a PQ hybrid; that silently removes PQC. [UNVERIFIED: exact PQ KEX keyword in IOS XE]
-- Until the device offers a PQ KEX, reach it only through a PQ-capable jump host (OpenSSH 10.0 defaults to `mlkem768x25519-sha256`) on an out-of-band management network, so the long-haul leg is hybrid and the last hop is local.
+- PQ SSH is opt-in (corrected 2026-12-05: it is not on by default). On 26.1+ Secure Routers add it explicitly with a classical fallback: `ip ssh server algorithm kex mlkem768x25519-sha256 curve25519-sha256` (client side: `ip ssh client algorithm kex ...`). A PQC-only list rejects non-PQ clients; FIPS-mode devices cannot use it; unsupported platforms log `%SSH-3-KEX_PQC_NOT_SUPP`.
+- Where the device does not offer a PQ KEX (other platforms, FIPS mode), reach it only through a PQ-capable jump host (OpenSSH 10.0 defaults to `mlkem768x25519-sha256`) on an out-of-band management network, so the long-haul leg is hybrid and the last hop is local.
 - For RESTCONF/gNMI, terminate at the device only from the management VRF; collectors and controllers should use OpenSSL 3.5+ or Go 1.24+ clients so they negotiate hybrid as soon as the device offers it.
 
 ### MACsec
@@ -104,12 +104,14 @@ The `openssl s_client` check needs an OpenSSL 3.5+ client; run the same against 
 
 ## Gaps and roadmap
 
-- SSH and TLS PQC on IOS XE are roadmap items "by 2026 Dec"; confirm the shipping release and algorithm names in IOS XE release notes before relying on them. [UNVERIFIED]
+- SSH PQC shipped in 26.1 for Cisco 8000 Secure Routers (also documented for IR1800/ESR6300); Catalyst 9000 switching support not confirmed. TLS PQC remains a roadmap item "by 2026 Dec". [UNVERIFIED for Catalyst 9000 SSH and for TLS]
 - ML-KEM transform IDs in IKEv2 come from an Internet-Draft; re-check interop when the RFC publishes.
 - No public statement located on PQ image signing (LMS/ML-DSA) for IOS XE images or SUDI certificates. [UNVERIFIED]
 
 ## Sources
 
+- https://www.cisco.com/c/en/us/td/docs/routers/ios-xe/security-vpn/security-vpn/pqc-for-ssh.html (fetched 2026-12-05; updated 2026-09-28)
+- https://www.cisco.com/c/en/us/td/docs/routers/ios-xe/security-vpn/security-vpn/m-pqc-ikev2.html (PQC for IKEv2 on Cisco 8000 Secure Routers; located via search 2026-12-05, not fetched)
 - https://www.cisco.com/c/dam/en_us/about/doing_business/trust-center/docs/quantum-safe-communications-roadmap.pdf (fetched 2026-12-04; last updated 2026-11-04)
 - https://blogs.cisco.com/developer/post-quantum-key-exchange-on-cisco-routers-ipsec-series-part-9 (fetched 2026-12-04 by the `ipsec` skill pass)
 - https://blogs.cisco.com/security/preparing-for-post-quantum-cryptography-the-secure-firewall-roadmap (fetched 2026-12-04 by the `cisco-asa` pass; SKIP and PQC Secure Boot context)

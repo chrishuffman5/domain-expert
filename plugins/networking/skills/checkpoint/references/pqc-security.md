@@ -1,6 +1,6 @@
 # Check Point Post-Quantum Cryptography (PQC) Security
 
-Last verified: 2026-12-04 against vendor documentation. Claims marked [UNVERIFIED] were not confirmed in a vendor source.
+Last verified: 2026-12-05 against vendor documentation. Claims marked [UNVERIFIED] were not confirmed in a vendor source.
 
 ## Quantum exposure inventory
 
@@ -19,10 +19,11 @@ Last verified: 2026-12-04 against vendor documentation. Claims marked [UNVERIFIE
 |---|---|---|
 | Quantum Safe Key Exchange for IPsec (RFC 9370 multiple key exchanges + RFC 9242 IKE_INTERMEDIATE) | R82+ gateways | IKEv2 only; Simplified Mode VPN communities only (not Traditional Mode) |
 | Kyber KEM in Quantum Safe Key Exchange | R82 GA | Pre-standard CRYSTALS-Kyber |
-| ML-KEM (FIPS 203) | R82 Jumbo Hotfix Accumulator Take 41+ | Specific parameter sets (768/1024) are not named on the admin-guide page |
+| ML-KEM (FIPS 203) | R82 Jumbo Hotfix Accumulator Take 41+; listed in R82.10 What's New | Specific parameter sets (768/1024) are not named on the admin-guide page |
 | PQC-only mode (drop tunnel if peer will not do PQC) | R82, via Management API | Default is hybrid with classical fallback |
 | PPK (RFC 8784) | Not documented | No vendor statement found |
-| PQC in HTTPS Inspection, SIC, management TLS | Not documented in the R82 admin guides | [UNVERIFIED] the R82 feature list and Check Point blogs discuss broader PQC plans |
+| Hybrid `X25519MLKEM768` in HTTPS Inspection | R82.10 | Per R82.10 What's New (fetched 2026-12-05); which leg(s) (client, server or both) not stated |
+| PQC in SIC, management TLS | Not documented in the R82/R82.10 release notes | No vendor statement found |
 | ML-DSA / SLH-DSA certificates | Not documented | No vendor statement found as of 2026-12-04 |
 
 Drift note: earlier text in this skill described R82 PQC as "NIST-certified Kyber". Kyber is the pre-standard round-3 algorithm; the NIST standard is ML-KEM (FIPS 203), which Check Point added in R82 JHF Take 41. Prefer ML-KEM.
@@ -66,18 +67,19 @@ See sk184080 for gateway compatibility and behaviour in mixed Kyber/ML-KEM envir
 - Move communities to IKEv2 only; Traditional Mode and IKEv1 have no PQ path.
 - AES-256-GCM, SHA-384, DH group 20/21, PFS on, shorter IKE/IPsec SA lifetimes.
 - Upgrade gateways to R82 + JHF Take 41 or later before enabling, so the standard ML-KEM is used rather than Kyber.
-- For HTTPS Inspection, TLS 1.3 on both legs where possible and inventory which sites are bypassed.
+- For HTTPS Inspection, upgrade to R82.10 for hybrid `X25519MLKEM768`, keep TLS 1.3 on both legs where possible, and inventory which sites are bypassed.
 - Plan the ICA and VPN certificate hierarchy for a later PQ signature migration; keep certificate lifetimes short.
 
 ## Gaps and roadmap
 
 - No PPK (RFC 8784) or PQ signature (ML-DSA) support documented for IKE.
-- HTTPS Inspection, Remote Access VPN clients, and management-plane PQC are not documented in R82 admin guides as of 2026-12-04. [UNVERIFIED]
+- Remote Access VPN clients and management-plane PQC are not documented in R82/R82.10 release notes as of 2026-12-05. HTTPS Inspection gained hybrid `X25519MLKEM768` in R82.10 (corrected 2026-12-05; earlier text said undocumented).
 - ML-KEM for IKEv2 is an IETF draft (draft-ietf-ipsecme-ikev2-mlkem-09), not yet an RFC.
 
 ## Sources
 
 - https://sc1.checkpoint.com/documents/R82/WebAdminGuides/EN/CP_R82_SitetoSiteVPN_AdminGuide/Content/Topics-VPNSG/Quantum-Safe-Key-Exchange.htm (fetched 2026-12-04)
+- https://sc1.checkpoint.com/documents/R82.10/WebAdminGuides/EN/CP_R82.10_RN/Content/Topics-RN/Whats-New.htm (fetched 2026-12-05; HTTPS Inspection X25519MLKEM768, S2S ML-KEM, ICA RSA 3072 default)
 - https://checkpoint.com/downloads/products/check-point-quantum-software-r82-feature-list.pdf (title seen 2026-12-04)
 - https://blog.checkpoint.com/security/check-points-quantum-leap-integrating-nist-pqc-standards/ (title seen 2026-12-04)
 - https://datatracker.ietf.org/doc/html/draft-ietf-ipsecme-ikev2-mlkem (fetched 2026-12-04)
