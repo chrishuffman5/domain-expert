@@ -1,8 +1,8 @@
 # Rubrik: Post-Quantum Cryptography Security
 
-Last verified: 2026-12-04 against vendor documentation. Claims marked [UNVERIFIED] were not confirmed in a vendor source.
+Last verified: 2026-12-05 against vendor documentation. Claims marked [UNVERIFIED] were not confirmed in a vendor source.
 
-Research note: the shared fetch and search budgets ran out during this pass. A search for Rubrik PQC returned no Rubrik-owned page (only other vendors' PQC pages). Status: No PQC support or roadmap found in vendor documentation as of 2026-12-04; re-check Rubrik release notes and the Rubrik support portal before relying on this.
+Research note (2026-12-05): web searches for Rubrik PQC, ML-KEM and quantum-safe content, including searches restricted to rubrik.com and docs.rubrik.com, returned no Rubrik product, documentation or blog page on PQC. Status: No PQC statement found in Rubrik's public website or public documentation as of 2026-12-05. CDM release notes sit behind the Rubrik support portal login and were not checked.
 
 ## 1. Quantum exposure inventory
 
@@ -20,9 +20,9 @@ Archive and replication targets carry the longest retention, so they are the fir
 
 ## 2. Vendor PQC status
 
-- Hybrid or pure ML-KEM key exchange: no Rubrik statement found [UNVERIFIED].
-- ML-DSA / SLH-DSA certificates or signatures: no Rubrik statement found [UNVERIFIED].
-- FIPS 140-3: Rubrik markets FIPS-validated encryption for CDM; whether any validated module includes FIPS 203/204 algorithms is unknown [UNVERIFIED].
+- Hybrid or pure ML-KEM key exchange: no PQC statement found in Rubrik public docs or blog as of 2026-12-05.
+- ML-DSA / SLH-DSA certificates or signatures: no PQC statement found in Rubrik public docs or blog as of 2026-12-05.
+- FIPS 140-3: Rubrik markets FIPS-validated encryption for CDM; no public statement found that any validated module includes FIPS 203/204 algorithms as of 2026-12-05.
 - Roadmap: none found. Ask your Rubrik account team for a written PQC roadmap and record it as vendor-risk evidence (see the `grc` skill).
 
 ## 3. Configuration (where PQC is actually decided)
@@ -58,11 +58,11 @@ If the ClientHello from the cluster never lists 0x11ec, Rubrik's client stack is
 
 ## 6. Gaps and roadmap
 
-- No published Rubrik PQC roadmap found [UNVERIFIED].
+- No PQC roadmap statement found in Rubrik public sources as of 2026-12-05; support-portal release notes not checked.
 - Unknown TLS stack inside CDM and RBS agents, so the inherited PQC path cannot be stated [UNVERIFIED].
 
 ## 7. Sources
 
-- Search for Rubrik PQC (2026-12-04) returned no Rubrik-owned page; the Rubrik skill's existing architecture reference covers AES-256, external KMS and inter-node mTLS.
+- Searches for Rubrik PQC (2026-12-04 and 2026-12-05, including rubrik.com/docs.rubrik.com-restricted) returned no Rubrik-owned PQC page; the Rubrik skill's existing architecture reference covers AES-256, external KMS and inter-node mTLS.
 - https://docs.aws.amazon.com/sdkref/latest/guide/pqtls-details.html (verified by another agent in this project, 2026-12-04)
 - https://nvlpubs.nist.gov/nistpubs/ir/2026/NIST.IR.8547.pdf (standards; see the `overview` skill's PQC reference)

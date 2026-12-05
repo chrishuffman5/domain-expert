@@ -80,10 +80,10 @@ Application -> VFS -> FUSE -> [Client: DHT -> AFR/EC -> Protocol/Client]
 
 ## Post-Quantum Cryptography (PQC)
 
-As of 2026-12, no GlusterFS PQC support or roadmap was found. I/O and management TLS inherit from the system OpenSSL (3.5+ can negotiate `X25519MLKEM768`), and geo-replication inherits OpenSSH.
+As of 2026-12, there is no GlusterFS PQC support or roadmap. I/O and management TLS are classical even on OpenSSL 3.5, because GlusterFS pins one ECDH curve (`ssl.ec-curve`, default `prime256v1`) through `SSL_CTX_set_tmp_ecdh()`. Geo-replication inherits OpenSSH.
 
 - Always enable `client.ssl`/`server.ssl` and management `secure-access`. GlusterFS is plaintext by default, which is exposed now, not only to future quantum attackers.
-- Never set `ssl.ec-curve` or OpenSSL group restrictions that exclude hybrid groups. Verify bricks with `openssl s_client -groups X25519MLKEM768`.
+- Never assume crypto-policies `DEFAULT:PQ` reaches GlusterFS. The pinned curve overrides it. Verify bricks with `openssl s_client -groups X25519MLKEM768`, and expect a failure.
 - Run geo-replication nodes on OpenSSH 10.0+ (`mlkem768x25519-sha256`).
 - If PQ TLS cannot be negotiated, isolate brick traffic, or wrap it in IPsec with ML-KEM. Treat migration off GlusterFS as part of crypto agility.
 

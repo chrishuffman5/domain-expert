@@ -72,9 +72,9 @@ Active/active synchronous replication. Zero RPO/RTO. Up to 96 km / 5ms RTT. Witn
 
 ## Post-Quantum Cryptography (PQC)
 
-As of 2026-12, no PowerStoreOS PQC support or roadmap was confirmed in this review. D@RE is AES-256 and already quantum-resistant. The exposure is async/Metro replication over IP, KMIP to external key managers, management TLS/SSH, and SupportAssist.
+As of 2026-12, PowerStoreOS 5.0 ships PQC-signed firmware. PowerStoreOS 5.1 adds always-on FC data-in-flight encryption (AES-256, with keys negotiated using unnamed NIST PQ algorithms) on Gen 3 FC cards when both ends have EDIF-capable HBAs. Management TLS/SSH, KMIP, SupportAssist, and IP replication have no PQC statement. D@RE is AES-256 and already quantum-resistant.
 
-- Always encrypt inter-site replication, natively or with PQ-capable IPsec/MACsec. KMIP sessions and replication are the harvest-now-decrypt-later targets.
+- Prefer FC replication and host links with EDIF HBAs on 5.1 for PQ-protected data in flight. Encrypt IP replication with PQ-capable IPsec/MACsec. KMIP sessions and replication are the harvest-now-decrypt-later targets.
 - Always test PowerStore Manager with `openssl s_client -groups X25519MLKEM768` before you claim PQ protection.
 - Keep KMS, admin hosts, and automation runners on PQ-capable stacks (OpenSSL 3.5+, OpenSSH 10.0+), so sessions upgrade as soon as PowerStoreOS offers hybrid groups.
 

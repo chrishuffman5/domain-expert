@@ -1,6 +1,6 @@
 # Ceph: Post-Quantum Cryptography (PQC)
 
-Last verified: 2026-12-04 against vendor documentation. Claims marked [UNVERIFIED] were not confirmed in a vendor source.
+Last verified: 2026-12-05 against vendor documentation. Claims marked [UNVERIFIED] were not confirmed in a vendor source.
 
 Research note: the shared web budget ran out during this pass. No Ceph PQC documentation was checked. Protocol facts below come from the existing skill and general Ceph design. Each one that needs a source is marked.
 
@@ -19,8 +19,8 @@ Research note: the shared web budget ran out during this pass. No Ceph PQC docum
 
 ## Vendor PQC status
 
-- No Ceph PQC statement, roadmap, or msgr2 PQ option was located [UNVERIFIED].
-- **msgr2 / cephx are symmetric by design.** They are not exposed to Shor's algorithm. The exact AES key length used by msgr2 `secure` mode was not confirmed here [UNVERIFIED]. If it is AES-128, it still meets NIST category 1. CNSA 2.0 expects AES-256.
+- No PQC statement, roadmap, or msgr2 PQ option was found in Ceph documentation as of 2026-12-05.
+- **msgr2 / cephx are symmetric by design.** They are not exposed to Shor's algorithm. msgr2 `secure` mode uses **AES-128-GCM** (https://docs.ceph.com/en/latest/dev/msgr2/, fetched 2026-12-05). The source hard-codes `EVP_aes_128_gcm()` with a 16-byte key, and there is no AES-256 option (https://github.com/ceph/ceph/blob/main/src/msg/async/crypto_onwire.cc, checked 2026-12-05). AES-128 meets NIST PQ security category 1 but not CNSA 2.0, which requires AES-256. For CNSA 2.0 workloads, add an AES-256 layer underneath (IPsec or MACsec on the cluster/public networks).
 - **RGW TLS is inherited from the OpenSSL that the container or package links against.** OpenSSL 3.5+ offers `X25519MLKEM768` in its default group list. The OpenSSL version inside the upstream Squid/Tentacle container images (CentOS Stream based) was not checked [UNVERIFIED]. RHEL 9.7 and later ship OpenSSL 3.5 with PQ opt-in (`DEFAULT:PQ`). RHEL 10.1+ enables PQ in DEFAULT (sibling verification).
 - **cephadm SSH:** KEX is negotiated between the cephadm SSH client library and the host's OpenSSH. OpenSSH 10.0+ defaults to `mlkem768x25519-sha256`. Whether the client library supports that KEX is [UNVERIFIED].
 
@@ -36,7 +36,7 @@ ceph config set global ms_client_mode secure
 ceph config dump | grep ms_.*_mode
 ```
 
-Protect keyrings: cephx secrets are the root of msgr2 confidentiality. Rotate them with `ceph auth rotate` where your release supports it [UNVERIFIED].
+Protect keyrings: cephx secrets are the root of msgr2 confidentiality. Rotate them with `ceph auth rotate <entity>`, which exists from Reef (18.x) onward and is absent in Quincy (https://github.com/ceph/ceph/blob/main/src/mon/MonCommands.h, checked 2026-12-05).
 
 **RGW beast TLS:** hybrid groups come from OpenSSL defaults or the system crypto policy.
 
@@ -45,7 +45,7 @@ rgw_frontends = beast ssl_port=443 ssl_certificate=config://rgw/cert/<realm>.<zo
 ```
 
 - Do not set `ssl_ciphers` or system OpenSSL group lists that exclude `X25519MLKEM768`.
-- No beast option to set key-exchange groups was found [UNVERIFIED]. Hosts with crypto-policies (RHEL family) need `update-crypto-policies --set DEFAULT:PQ` on 9.7+, applied inside the container image if containerized.
+- Beast has no key-exchange group option. Its only TLS keys are `ssl_certificate`, `ssl_private_key`, `ssl_options`, `ssl_ciphers`, `ssl_ciphersuites`, `ssl_port`, `ssl_endpoint`, and `ssl_reload` (https://github.com/ceph/ceph/blob/main/src/rgw/rgw_asio_frontend.cc, checked 2026-12-05). Hosts with crypto-policies (RHEL family) need `update-crypto-policies --set DEFAULT:PQ` on 9.7+, applied inside the container image if containerized.
 - If the RGW image's OpenSSL is older than 3.5, terminate TLS on a PQ-capable ingress (cephadm `ingress` service with HAProxy, or an external proxy) built on OpenSSL 3.5+ or AWS-LC.
 
 **Multisite:** use `https://` zone endpoints. Both zones need PQ-capable TLS to negotiate a hybrid group.
@@ -72,12 +72,14 @@ ceph config get osd ms_cluster_mode                  # expect: secure
 
 ## Gaps and roadmap
 
-- No upstream Ceph PQC roadmap was found [UNVERIFIED].
-- The msgr2 cipher key length and cephx secret size need confirmation against the Ceph msgr2 protocol doc [UNVERIFIED].
-- RGW has no documented TLS-group option [UNVERIFIED].
+- No upstream Ceph PQC roadmap was found in Ceph documentation as of 2026-12-05.
+- msgr2 secure mode is fixed at AES-128-GCM, with no AES-256 option, which falls short of CNSA 2.0.
+- RGW beast has no TLS-group option. Groups come from OpenSSL defaults or the crypto policy.
 
 ## Sources
 
+- Ceph msgr2 protocol (AES-128-GCM secure mode): https://docs.ceph.com/en/latest/dev/msgr2/ (fetched 2026-12-05)
+- Ceph source: `crypto_onwire.cc` (https://github.com/ceph/ceph/blob/main/src/msg/async/crypto_onwire.cc), `rgw_asio_frontend.cc` (https://github.com/ceph/ceph/blob/main/src/rgw/rgw_asio_frontend.cc), and `MonCommands.h` `auth rotate` (https://github.com/ceph/ceph/blob/main/src/mon/MonCommands.h) (checked 2026-12-05)
 - OpenSSH release notes (10.0 default `mlkem768x25519-sha256`): https://www.openssh.com/releasenotes.html (not fetched in this pass; verified by a sibling pass)
 - RHEL crypto-policies PQ (`DEFAULT:PQ` on 9.7, PQ default on 10.1+), OpenSSL 3.5 hybrid default: sibling verification 2026-12-04, per the batch spec (not refetched)
 - NIST FIPS 203 (ML-KEM): https://csrc.nist.gov/pubs/fips/203/final (standard; not fetched in this pass)

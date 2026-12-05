@@ -1,8 +1,8 @@
 # Prisma Access Post-Quantum Cryptography (PQC) Security
 
-Last verified: 2026-12-04 against vendor documentation. Claims marked [UNVERIFIED] were not confirmed in a vendor source.
+Last verified: 2026-12-05 against vendor documentation. Claims marked [UNVERIFIED] were not confirmed in a vendor source.
 
-Prisma Access runs Palo Alto Networks' PAN-OS dataplane as a cloud service, so its PQC capabilities follow PAN-OS features that Palo Alto enables in the Prisma Access dataplane release. The PAN-OS feature matrix below was read from Palo Alto docs; whether and when each feature is exposed in Prisma Access (Strata Cloud Manager or Panorama-managed) is not stated there and is marked [UNVERIFIED]. The shared web-fetch budget was exhausted in this pass, so Prisma Access-specific pages were located by search but not read. See the `panos` skill in the networking plugin for the full NGFW procedure.
+Prisma Access runs Palo Alto Networks' PAN-OS dataplane as a cloud service, so its PQC capabilities follow PAN-OS features that Palo Alto enables in the Prisma Access dataplane release. The PAN-OS feature matrix below was re-read on 2026-12-05: it lists NGFW and Panorama only and has no Prisma Access column. The Prisma Access release notes (6.1, fetched 2026-12-05) confirm PQC for TLS decryption; IKE/VPN PQC features are not mapped to Prisma Access anywhere read. See the `panos` skill in the networking plugin for the full NGFW procedure.
 
 ## Quantum exposure inventory
 
@@ -18,7 +18,7 @@ Prisma Access runs Palo Alto Networks' PAN-OS dataplane as a cloud service, so i
 
 ## Vendor PQC status
 
-PAN-OS feature support (from the Palo Alto "Support for Post-Quantum Features" matrix, read by the `panos` skill on 2026-12-04):
+PAN-OS feature support (from the Palo Alto "Support for Post-Quantum Features" matrix, re-read 2026-12-05; NGFW and Panorama only):
 
 | Capability | PAN-OS version |
 |---|---|
@@ -30,9 +30,10 @@ PAN-OS feature support (from the Palo Alto "Support for Post-Quantum Features" m
 
 Prisma Access-specific status:
 
-- Palo Alto's "What's New in the NetSec Platform" lists "Traceability and Control of Post-Quantum Cryptography in Decryption" (Nov 2023 / Feb 2024), "Post Quantum IKE VPN Support" (Nov 2023) and "Post Quantum Hybrid Key Exchange VPN" (May 2024). The NetSec Platform release notes cover both NGFW and Prisma Access; which of these is available in your Prisma Access dataplane version is [UNVERIFIED].
-- Prisma SD-WAN has its own "Post-Quantum Cryptography for Prisma SD-WAN" administration page (located via search), relevant to ION-to-Prisma Access remote network tunnels [UNVERIFIED details].
-- GlobalProtect agent PQ key exchange for its IPsec/SSL tunnel: [UNVERIFIED].
+- **Confirmed:** Prisma Access release notes list "Post-Quantum Cryptography (PQC) Support for TLS Traffic" (March 2026): PQC-ready TLS handling and decryption combining ECC with ML-KEM, including inspection of hybrid PQ sessions. "Prisma Access Support for PAN-OS 12.1 Features" (November 2025) includes "PQC support for TLSv1.3 decryption". No dataplane version requirement is stated (fetched 2026-12-05).
+- Palo Alto's "What's New in the NetSec Platform" also lists "Traceability and Control of Post-Quantum Cryptography in Decryption" (Nov 2023 / Feb 2024), "Post Quantum IKE VPN Support" (Nov 2023) and "Post Quantum Hybrid Key Exchange VPN" (May 2024). The Prisma Access 6.1 release notes mention no RFC 9370, PPK or IKE PQC feature, so availability of PQ IKE for Remote Networks and Service Connections is [UNVERIFIED].
+- Prisma SD-WAN ION 6.8.1+ supports RFC 8784 PPK and RFC 9370/9242 additional key exchanges (ML-KEM-512/768/1024, up to 7 rounds; ML-KEM-768 recommended) in the IPsec profile of Standard VPN connections; FIPS mode is not available in 6.8.1, and downgrade requires removing the PQC config first (fetched 2026-12-05). The page names third-party peers and does not mention Prisma Access tunnels, so PQ on ION-to-Prisma Access remote networks remains [UNVERIFIED].
+- GlobalProtect agent PQ key exchange for its IPsec/SSL tunnel: no PQC statement found in Palo Alto PQC feature docs or Prisma Access release notes as of 2026-12-05.
 - ML-DSA certificates: not documented. FIPS 140-3 validation of ML-KEM: [UNVERIFIED].
 
 ## Configuration
@@ -40,7 +41,7 @@ Prisma Access-specific status:
 Check the dataplane version first (Strata Cloud Manager > Prisma Access > Infrastructure/Settings, or Panorama > Cloud Services > Status) and compare it with the PAN-OS matrix above [UNVERIFIED UI path].
 
 - **Remote Network / Service Connection IPsec.** Use IKEv2-only gateways. Where the crypto profile offers it, add a post-quantum additional key exchange (ML-KEM-768 or ML-KEM-1024; vendor recommends NIST level 3 or higher) and enable IKEv2 fragmentation, because ML-KEM key shares push IKE messages past typical MTUs. Where the peer cannot do RFC 9370, use an RFC 8784 PPK. Availability in the Prisma Access UI: [UNVERIFIED].
-- **Decryption.** On a 12.1-class dataplane, enable the PQC KEM families in the decryption profile so both legs can be hybrid. On older dataplanes, PQ ClientHellos cannot be decrypted: either block the PQ key share (clients fall back to classical; record the risk) or exclude the traffic from decryption so the end-to-end PQ handshake survives.
+- **Decryption.** Prisma Access supports PQC TLS 1.3 decryption (March 2026 release note); enable the PQC KEM families in the decryption profile so both legs can be hybrid (profile option names follow PAN-OS 12.1; see the `panos` skill). On tenants not yet on that release, PQ ClientHellos cannot be decrypted: either block the PQ key share (clients fall back to classical; record the risk) or exclude the traffic from decryption so the end-to-end PQ handshake survives.
 - **Third-party branch peers.** ML-KEM in IKEv2 still relies on draft-ietf-ipsecme-ikev2-mlkem transform IDs; confirm both sides use the same IDs before relying on interop.
 
 ## Verification
@@ -69,17 +70,18 @@ curl -s https://pq.cloudflareresearch.com/cdn-cgi/trace | grep -E '^(kex|tls)='
 
 ## Gaps and roadmap
 
-- Mapping of PAN-OS PQC features to Prisma Access dataplane releases: [UNVERIFIED]; ask Palo Alto support for your tenant.
-- GlobalProtect tunnel PQ and ZTNA Connector PQ: [UNVERIFIED].
+- PQ IKE (RFC 9370 hybrid ML-KEM, RFC 8784 PPK) for Remote Networks and Service Connections: [UNVERIFIED]; not in Prisma Access release notes read. Ask Palo Alto support for your tenant.
+- GlobalProtect tunnel PQ and ZTNA Connector PQ: no PQC statement found in Prisma Access release notes or the PAN-OS PQC matrix as of 2026-12-05.
 - No ML-DSA certificate support documented.
 
 ## Sources
 
-- https://docs.paloaltonetworks.com/content/techdocs/en_US/network-security/quantum-security/administration/quantum-security-concepts/support-for-quantum-features.html (fetched 2026-12-04 by the `panos` skill research)
+- https://docs.paloaltonetworks.com/content/techdocs/en_US/network-security/quantum-security/administration/quantum-security-concepts/support-for-quantum-features.html (fetched 2026-12-05)
+- https://docs.paloaltonetworks.com/prisma-access/release-notes/6-1/prisma-access-about/new-features (Prisma Access 6.1 new features; fetched 2026-12-05)
 - https://docs.paloaltonetworks.com/whats-new/new-features/february-2024/traceability-and-control-of-post-quantum-cryptography-pqc-in-decryption (located via search 2026-12-04, not fetched)
 - https://docs.paloaltonetworks.com/whats-new/november-2023/post-quantum-ike-vpn-support (located via search 2026-12-04, not fetched)
 - https://docs.paloaltonetworks.com/content/techdocs/en_US/whats-new/may-2024/post-quantum-hybrid-key-exchange-vpn.html (located via search 2026-12-04, not fetched)
-- https://docs.paloaltonetworks.com/prisma-sd-wan/administration/prisma-sd-wan-sites-and-devices/prisma-sd-wan-ports-and-interfaces/post-quantum-cryptography-overview (located via search 2026-12-04, not fetched)
+- https://docs.paloaltonetworks.com/prisma-sd-wan/administration/prisma-sd-wan-sites-and-devices/prisma-sd-wan-ports-and-interfaces/post-quantum-cryptography-overview (fetched 2026-12-05)
 - https://www.paloaltonetworks.com/resources/techbriefs/get-quantum-ready-post-quantum-cryptography-migration.viewer.html (located via search 2026-12-04, not fetched)
 - https://datatracker.ietf.org/doc/html/draft-ietf-ipsecme-ikev2-mlkem (IETF draft)
 - https://www.rfc-editor.org/rfc/rfc9370 , https://www.rfc-editor.org/rfc/rfc8784 (IETF)

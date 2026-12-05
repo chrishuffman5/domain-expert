@@ -37,7 +37,7 @@ For cross-platform storage questions (technology selection, SAN vs NAS, comparis
    - FlexCache write-back (9.15.1+)
    - ARP/AI with no learning period (9.16.1+)
    - JIT privilege elevation, ONTAP Cloud Mediator (9.17.1+)
-   - mTLS for cluster back-end, post-quantum crypto (9.18.1+; scope unverified, see the PQC section)
+   - Back-end cluster and HA network TLS encryption, PQC algorithms for SSL with FIPS disabled (9.18.1+; see the PQC section)
 
 3. **Load context** -- Read the relevant reference file for deep technical detail.
 
@@ -101,12 +101,12 @@ All new AFF/FAS/ASA systems ship with ONTAP One — a single NLF enabling SnapMi
 
 ## Post-Quantum Cryptography (PQC)
 
-As of 2026-12, ONTAP 9.18.1 is described as adding post-quantum algorithm support for data in transit, but this pass could not confirm the scope, algorithms, or defaults against NetApp documentation. Treat earlier releases as classical. At-rest NVE/NAE/NSE is AES-256 and already quantum-resistant.
+As of 2026-12, ONTAP 9.18.1 adds ML-KEM, ML-DSA, and SLH-DSA for SSL/TLS. They are negotiated in TLS-based features only when SSL FIPS mode is disabled and the peer supports them. NetApp does not document the exact group names. Treat 9.17.1 and earlier as classical. At-rest NVE/NAE/NSE is AES-256 and already quantum-resistant.
 
-- Always verify each interface with `openssl s_client -groups X25519MLKEM768` (management) or a handshake capture (KMIP, intercluster). Never cite 9.16.1 "PQC groundwork" as a protection.
+- Always verify each interface with `openssl s_client -groups X25519MLKEM768` (management) or a handshake capture (KMIP, intercluster). Never cite 9.16.1 or earlier as PQ-capable.
 - Always encrypt cluster peering (`tls-psk`) with a long random passphrase. A PSK is symmetric, so its secrecy protects SnapMirror traffic.
 - KMIP to external key managers is the main harvest-now-decrypt-later target. Isolate it, and require hybrid groups on both ONTAP and the KMS when available.
-- Never let FIPS mode or a hand-set cipher list drop hybrid groups. Re-check `security config show` after changes.
+- Enabling SSL FIPS mode on 9.18.1 disables PQC. Choose FIPS or PQ key exchange deliberately, and re-check `security config show` after changes.
 
 Read `references/pqc-security.md` for the exposure inventory, ONTAP security commands, verification, and gaps.
 

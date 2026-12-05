@@ -298,7 +298,7 @@ Shared storage without MPIO is a single point of failure. Install `Multipath-IO`
 As of 2026-12, Failover Clustering has no PQC setting of its own; no PQC support or roadmap is documented for cluster communication. PQC is decided by the node OS: Kerberos/SMB 3 (symmetric AES session keys, not directly Shor-exposed) for CSV and cluster traffic, and Schannel for any TLS endpoint (hybrid ML-KEM groups opt-in on Windows Server 2025, see the `windows-server` skill).
 
 - Always apply the same Schannel group order (`Get-TlsEccCurve`) on every node; drift between nodes breaks role failover for TLS-fronted services.
-- Always keep cluster and CSV networks non-routed, and set cluster encryption for cross-site or stretched clusters (`(Get-Cluster).SecurityLevel = 2`, `(Get-Cluster).SecurityLevelForStorage = 2` on 2022+ [UNVERIFIED]) so recorded traffic is AES-protected.
+- Always keep cluster and CSV networks non-routed, and set cluster encryption for cross-site or stretched clusters (`(Get-Cluster).SecurityLevel = 2`, CSV/SBL storage-traffic level 2. Microsoft's 2021 clustering blog spells that property `SecurityLevelToStorage`, but users report `SecurityLevelForStorage`, so confirm it with `Get-Cluster | fl *SecurityLevel*` [UNVERIFIED]) so recorded traffic is AES-protected.
 - Never rely on witness or cross-domain certificate auth with long-lived RSA keys; shorten lifetimes so they can be re-keyed to ML-DSA once Windows supports it in this path.
 
 ## Reference Files

@@ -482,7 +482,7 @@ For CASB control of apps without requiring the Netskope Client:
 
 ## Post-Quantum Cryptography (PQC)
 
-As of 2026-12, Netskope documents "Post-Quantum Cryptography Support" and announced PQC key exchange for the Next Gen SWG; exact groups, legs and defaults were not confirmed in vendor text [UNVERIFIED].
+As of 2026-12, the Netskope NG-SWG supports hybrid `X25519MLKEM768` in TLS 1.3 (Beta from Release 137) on the client and origin legs, each enabled per tenant by Netskope Support (no UI toggle); ML-DSA certificates are not supported and no PQC statement covers NPA or IKE.
 
 - Always verify both SWG legs (client-to-NewEdge and NewEdge-to-origin); a classical leg silently drops the browser's hybrid ML-KEM. Bypass the most sensitive categories until both are confirmed.
 - Never steer over GRE across untrusted networks, and keep NPA private apps on their own TLS 1.3.

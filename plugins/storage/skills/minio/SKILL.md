@@ -94,9 +94,9 @@ The archived community repository remains functional but receives no patches.
 
 ## Post-Quantum Cryptography (PQC)
 
-As of 2026-12, MinIO inherits PQ from Go `crypto/tls`. The community go.mod declares `go 1.24.0`, which enables hybrid `X25519MLKEM768` by default unless MinIO's TLS config pins curves (not confirmed). No MinIO or AIStor PQC statement was found. At-rest SSE (AES-256-GCM via KES) is already quantum-resistant.
+As of 2026-12, MinIO inherits PQ from Go `crypto/tls`. MinIO pins `CurvePreferences` in source. From `RELEASE.2025-07-23T15-54-02Z` the list starts with hybrid `X25519MLKEM768`. Earlier releases pin a classical-only list. No MinIO or AIStor PQC documentation exists. At-rest SSE (AES-256-GCM via KES) is already quantum-resistant.
 
-- Always verify the S3 API, KES, and replication targets with `openssl s_client -groups X25519MLKEM768`. Curve pinning or a fallback to an older binary silently disables PQ.
+- Always verify the S3 API, KES, and replication targets with `openssl s_client -groups X25519MLKEM768`. Any release before 2025-07-23 is classical.
 - Never set `GODEBUG=tlsmlkem=0`. Never leave internode or site-replication traffic unencrypted.
 - Use SSE-KMS through KES, not SSE-C, so data keys never travel in requests.
 - If the binary is classical, terminate TLS on a PQ-capable proxy (OpenSSL 3.5+, Go 1.24+, AWS-LC).

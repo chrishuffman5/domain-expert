@@ -356,7 +356,7 @@ Prisma Access streams all logs to Cortex Data Lake for long-term retention and a
 
 ## Post-Quantum Cryptography (PQC)
 
-As of 2026-12, Prisma Access follows the PAN-OS PQC feature set (PQ decryption control 10.2+, RFC 8784 PPK 11.1+, RFC 9370 hybrid ML-KEM IKEv2 11.2+, PQC decryption and cipher translation 12.1+); which features your Prisma Access dataplane exposes is not stated in the docs read [UNVERIFIED].
+As of 2026-12, Prisma Access supports PQC (hybrid ECC + ML-KEM) TLS 1.3 decryption and inspection (release notes, March 2026, via PAN-OS 12.1 feature support). PAN-OS also has RFC 8784 PPK (11.1+) and RFC 9370 hybrid ML-KEM IKEv2 (11.2+), but Prisma Access release notes do not state these for Remote Network or Service Connection tunnels [UNVERIFIED]; no PQC statement covers GlobalProtect.
 
 - Always check the Prisma Access dataplane version against the PAN-OS PQC matrix before planning; ask Palo Alto support when the UI does not show the option.
 - Always use IKEv2-only gateways with fragmentation for Remote Network and Service Connection tunnels, and add a post-quantum additional key exchange (ML-KEM-768 or higher) or an RFC 8784 PPK where available. These tunnels carry harvest-now-decrypt-later targets.

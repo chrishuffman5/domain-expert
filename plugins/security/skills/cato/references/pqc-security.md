@@ -1,8 +1,8 @@
 # Cato Networks Post-Quantum Cryptography (PQC) Security
 
-Last verified: 2026-12-04 against vendor documentation. Claims marked [UNVERIFIED] were not confirmed in a vendor source.
+Last verified: 2026-12-05 against vendor documentation. Claims marked [UNVERIFIED] were not confirmed in a vendor source.
 
-Research note: the shared web-fetch budget was exhausted during this pass. Cato's PQC knowledge-base article ("What is PQC for TLS Inspection") and its blog post ("The Post-Quantum Journey Begins", 2026-03-02) were located by search (titles, URLs and date confirmed) but their bodies were not read. Feature details below are marked [UNVERIFIED]; read the KB article in the Cato Knowledge Base before relying on a setting name.
+Research note: Cato's KB article "What is PQC for TLS Inspection" and the blog post "The Post-Quantum Journey Begins" (2026-03-02) were read on 2026-12-05. Neither names the exact ML-KEM groups, so group names below remain unconfirmed.
 
 ## Quantum exposure inventory
 
@@ -23,20 +23,21 @@ Cato's single-pass engine does one TLS decrypt per flow at the PoP and re-encryp
 
 | Claim | Status | Source |
 |---|---|---|
-| Cato documents "PQC for TLS Inspection" in its Knowledge Base | Confirmed (title/URL) | Cato KB (located via search) |
-| Cato began its post-quantum rollout publicly in March 2026 ("The Post-Quantum Journey Begins") | Confirmed (title/date) | Cato blog (located via search) |
-| TLS Inspection negotiates hybrid `X25519MLKEM768` with clients and/or origins | [UNVERIFIED] | Not read in vendor text |
-| Whether PQC for TLS Inspection is on by default or a toggle | [UNVERIFIED] | |
-| PQ key exchange for Socket, vSocket, Cato Client tunnels | [UNVERIFIED] | No source read |
-| PQ (RFC 9370 / ML-KEM) IKE for IPsec sites | [UNVERIFIED] | No source located |
-| ML-DSA inspection CA / PQC certificates | Not found | Public WebPKI does not allow PQC TLS certificates yet |
+| PQC for TLS Inspection is an optional feature, disabled by default; enable it by contacting feature-releases@catonetworks.com | Confirmed | Cato KB 34309562891037 (fetched 2026-12-05) |
+| When enabled, TLS Inspection logs PQC handshake parameters (key exchange and signature algorithms) for both client and server connections | Confirmed | Cato KB (fetched 2026-12-05) |
+| Enforcement is per TLS Inspection rule, configured separately for Client and Server sides; requires TLS 1.3 and an Inspect action. Modes: **Standard (Recommended)** = PQC and Hybrid-PQC key exchange; **Advanced** = PQC-only key exchange | Confirmed | Cato KB (fetched 2026-12-05) |
+| Exact groups offered (for example `X25519MLKEM768`) | [UNVERIFIED]: the KB and blog name ML-KEM (FIPS 203) but no group identifiers | Cato KB and blog (fetched 2026-12-05) |
+| Cato's stated scope ("Quantum-Safe SASE") covers the ZTNA client-to-PoP connection and the PoP-to-destination leg | Stated as direction, no feature detail or date | Cato blog 2026-03-02 (fetched 2026-12-05) |
+| PQ key exchange for Socket, vSocket, Cato Client tunnels | No PQC statement found in the Cato PQC KB article or blog as of 2026-12-05 | |
+| PQ (RFC 9370 / ML-KEM) IKE for IPsec sites | No PQC statement found in the Cato PQC KB article or blog as of 2026-12-05 | |
+| ML-DSA inspection CA / PQC certificates | Not found; the blog notes signatures follow a slower ecosystem curve | Cato blog (fetched 2026-12-05) |
 
 ## Configuration
 
-- **TLS Inspection policy (CMA > Security > TLS Inspection).** Read the "What is PQC for TLS Inspection" article for the PQC behaviour and any account-level control; record which legs are PQ for your account [UNVERIFIED setting name].
+- **TLS Inspection policy.** After Cato enables the feature (email feature-releases@catonetworks.com), go to **Security > TLS Inspection**, open an Inspect rule, set the PQC **Client** and **Server** settings (Standard = PQC plus hybrid, recommended; Advanced = PQC-only, which will break classical-only peers), then **Save** and **Publish**. Start with Standard on both sides; reserve Advanced for rules whose clients and destinations you know are PQ-capable.
 - **Bypass rules.** Bypassed destinations keep the client's end-to-end handshake (current browsers offer hybrid ML-KEM by default). Bypass the highest-sensitivity categories if inspection is not PQ on both legs.
-- **Sockets and Cato Client.** Keep Socket firmware and Cato Client current; Cato pushes Socket software from the cloud, so ask Cato support for the PQ status of the tunnel on your current version [UNVERIFIED].
-- **IPsec sites.** Prefer Sockets over third-party IPsec where you need vendor-managed crypto upgrades; for IPsec sites use IKEv2, AES-256-GCM and DH group 20/21, and check whether Cato's IPsec site settings list any post-quantum additional key exchange [UNVERIFIED].
+- **Sockets and Cato Client.** Keep Socket firmware and Cato Client current; Cato pushes Socket software from the cloud. No PQC statement for the tunnels was found in Cato's PQC KB article or blog as of 2026-12-05, so ask Cato support for your version.
+- **IPsec sites.** Prefer Sockets over third-party IPsec where you need vendor-managed crypto upgrades; for IPsec sites use IKEv2, AES-256-GCM and DH group 20/21. No post-quantum IKE option was found in Cato's PQC documentation as of 2026-12-05.
 - **Private apps.** Keep TLS 1.3 on the applications themselves (OpenSSL 3.5+, Go 1.24+, rustls) so private traffic is PQ end-to-end regardless of the tunnel.
 
 ## Verification
@@ -54,7 +55,7 @@ curl -s https://pq.cloudflareresearch.com/cdn-cgi/trace | grep -E '^(kex|tls)='
 ```
 
 - Compare with a bypassed destination: the origin's issuer and the browser's default hybrid group should appear.
-- CMA Events (Security, TLS Inspection) record inspection outcomes; whether they record the key-exchange group is [UNVERIFIED].
+- With the feature enabled, TLS Inspection events record client-side and server-side key exchange and signature algorithms (fetched 2026-12-05); exact event field names [UNVERIFIED].
 
 ## Interim hardening
 
@@ -65,14 +66,14 @@ curl -s https://pq.cloudflareresearch.com/cdn-cgi/trace | grep -E '^(kex|tls)='
 
 ## Gaps and roadmap
 
-- Exact algorithms, legs and defaults of PQC for TLS Inspection: [UNVERIFIED] pending a read of the KB article.
-- Tunnel (Socket, Cato Client) and IPsec PQ status: [UNVERIFIED].
-- Next phases of the "post-quantum journey" were not read: [UNVERIFIED].
+- Exact ML-KEM group identifiers for TLS Inspection: [UNVERIFIED]; not named in the KB.
+- Tunnel (Socket, Cato Client) and IPsec PQ status: no PQC statement found in Cato PQC docs as of 2026-12-05.
+- The 2026-03-02 blog gives no phases or dates beyond "start with the crown jewels"; no published roadmap.
 
 ## Sources
 
-- https://support.catonetworks.com/hc/en-us/articles/34309562891037 "What is PQC for TLS Inspection" (located via search 2026-12-04, not fetched)
+- https://support.catonetworks.com/hc/en-us/articles/34309562891037 "What is PQC for TLS Inspection" (fetched 2026-12-05)
 - https://knowledge.catonetworks.com/docs/what-is-pqc-for-tls-inspection (located via search 2026-12-04, not fetched)
-- https://www.catonetworks.com/blog/the-post-quantum-journey-begins (2026-03-02; located via search 2026-12-04, not fetched)
+- https://www.catonetworks.com/blog/the-post-quantum-journey-begins (2026-03-02; fetched 2026-12-05)
 - https://csrc.nist.gov/pubs/fips/203/final (NIST FIPS 203, ML-KEM)
 - https://www.rfc-editor.org/rfc/rfc9370 , https://www.rfc-editor.org/rfc/rfc8784 (IETF)

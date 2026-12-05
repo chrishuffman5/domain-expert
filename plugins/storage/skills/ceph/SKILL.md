@@ -129,7 +129,7 @@ Default OSD backend. Manages raw block devices directly without an intermediate 
 
 ## Post-Quantum Cryptography (PQC)
 
-As of 2026-12, no Ceph PQC roadmap was found. msgr2 `secure` mode and cephx are symmetric (AES-GCM with cephx-derived keys), so RADOS traffic is not exposed to Shor's algorithm. RGW, multisite, Dashboard, and KMS TLS inherit PQ from the linked OpenSSL (3.5+ offers `X25519MLKEM768`).
+As of 2026-12, no Ceph PQC roadmap was found. msgr2 `secure` mode (fixed at AES-128-GCM) and cephx are symmetric, so RADOS traffic is not exposed to Shor's algorithm. They do not meet CNSA 2.0's AES-256 requirement. RGW, multisite, Dashboard, and KMS TLS inherit PQ from the linked OpenSSL (3.5+ offers `X25519MLKEM768`).
 
 - Always set `ms_cluster_mode`, `ms_service_mode`, and `ms_client_mode` to `secure` on untrusted networks, and protect keyrings. The cephx secrets are the root of msgr2 confidentiality.
 - Always check the OpenSSL version inside the RGW container. If it is older than 3.5, front RGW with a PQ-capable ingress.

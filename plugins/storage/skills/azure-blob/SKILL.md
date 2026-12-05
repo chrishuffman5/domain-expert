@@ -83,7 +83,7 @@ Enabled by hierarchical namespace (HNS) on GPv2 or Premium block blob account. A
 
 ## Post-Quantum Cryptography (PQC)
 
-As of 2026-12, no Azure Storage hybrid ML-KEM support was confirmed. Windows SChannel hybrid groups exist but are off by default, and Key Vault has no PQC key types, so CMK wrapping stays RSA. At-rest AES-256 is already quantum-resistant.
+As of 2026-12, Azure Storage supports TLS 1.3, but its documentation makes no PQC statement and TLS 1.3 cannot be set as the minimum. Current AzCopy (Go 1.25) offers hybrid ML-KEM. Windows SChannel hybrid groups exist but are off by default, and Key Vault has no PQC key types, so CMK wrapping stays RSA. At-rest AES-256 is already quantum-resistant.
 
 - Always test `<acct>.blob.core.windows.net` with `openssl s_client -groups X25519MLKEM768` before you claim PQ protection. Assume classical until proven otherwise.
 - Never use customer-provided keys (CPK) for long-lived data. The key travels in a request header that only TLS protects. Use CMK or encryption scopes.

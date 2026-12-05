@@ -86,11 +86,11 @@ Transitions are one-way within a lifecycle rule.
 
 ## Post-Quantum Cryptography (PQC)
 
-As of 2026-12, AWS SDKs and the CLI offer hybrid `X25519MLKEM768` from documented minimum versions (CLI 2.34.54 on Linux, Go 1.24, Node 22.20, Java CRT 2.35.11). Whether S3 endpoints accept the hybrid group was not confirmed against an AWS source, so test it. At-rest SSE-S3/SSE-KMS (AES-256) is already quantum-resistant.
+As of 2026-12, AWS SDKs and the CLI offer hybrid `X25519MLKEM768` from documented minimum versions (CLI 2.34.54 on Linux, Go 1.24, Node 22.20, Java CRT 2.35.11). Regional S3, S3 Tables, and S3 Express One Zone endpoints have accepted ML-KEM key exchange since 2025-11, and S3 Vectors and PrivateLink endpoints since 2026-11, with no server-side setting. The client decides. At-rest SSE-S3/SSE-KMS (AES-256) is already quantum-resistant.
 
-- Always test the endpoint with `openssl s_client -groups X25519MLKEM768`. Never assume S3 traffic is PQ-protected. A classical session is harvest-now-decrypt-later exposed.
+- Always confirm the negotiated group from your actual client (`openssl s_client -groups X25519MLKEM768`, SDK debug logs). Never assume S3 traffic is PQ-protected: an old client still negotiates classical ECDHE, which is harvest-now-decrypt-later exposed.
 - Never use SSE-C for long-lived secrets. The data key travels in a header that only TLS protects. Use SSE-KMS.
-- Always upgrade CLI/SDK runtimes (OpenSSL 3.5+, Go 1.24+) so PQ is negotiated wherever the endpoint offers it. Enforce `aws:SecureTransport`, and use `s3:TlsVersion` 1.3 once all clients support it.
+- Always upgrade CLI/SDK runtimes (OpenSSL 3.5+, Go 1.24+), since they decide whether PQ is negotiated. Enforce `aws:SecureTransport`, and use `s3:TlsVersion` 1.3 once all clients support it.
 - Front public download paths with CloudFront, which offers hybrid PQ TLS to viewers.
 
 Read `references/pqc-security.md` for the exposure inventory, the SDK minimum-version table, bucket-policy guardrails, and verification steps.

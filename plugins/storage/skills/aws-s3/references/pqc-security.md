@@ -1,8 +1,6 @@
 # Amazon S3: Post-Quantum Cryptography (PQC)
 
-Last verified: 2026-12-04 against vendor documentation. Claims marked [UNVERIFIED] were not confirmed in a vendor source.
-
-Research note: the shared web budget ran out during this pass. S3-specific endpoint claims could not be checked against an AWS page and are marked [UNVERIFIED]. Client-side facts come from the AWS SDK reference guide, fetched 2026-12-04.
+Last verified: 2026-12-05 against vendor documentation. Claims marked [UNVERIFIED] were not confirmed in a vendor source.
 
 ## Quantum exposure inventory
 
@@ -18,7 +16,7 @@ Research note: the shared web budget ran out during this pass. S3-specific endpo
 
 ## Vendor PQC status
 
-- **S3 endpoints:** AWS lists KMS, ACM, and Secrets Manager as accepting hybrid `X25519MLKEM768` (see the `aws-secrets` skill in the security plugin). No AWS page confirming hybrid PQ TLS on S3 endpoints was checked in this pass [UNVERIFIED]. Do not assume S3 negotiates ML-KEM. Test it (see Verification).
+- **S3 endpoints:** since 2025-11-19, regional S3, S3 Tables, and S3 Express One Zone endpoints support ML-KEM post-quantum TLS key exchange in all AWS Regions, at no extra cost, for "all clients configured to use the ML-KEM key exchange algorithm" (https://aws.amazon.com/about-aws/whats-new/2025/11/s3-post-quantum-tls-key-exchange-endpoints/, fetched 2026-12-05). On 2026-11-17, AWS extended this to S3 Vectors endpoints and AWS PrivateLink interface endpoints for S3. No endpoint configuration is needed: endpoints "automatically negotiate the strongest key exchange that your client software supports" (https://aws.amazon.com/about-aws/whats-new/2026/11/amazon-s3-post-quantum-tls-key-exchange-support/, fetched 2026-12-05). Neither announcement mentions FIPS, dual-stack, Transfer Acceleration, or access point hostnames [UNVERIFIED for those endpoints]. Test them (see Verification).
 - **Clients:** the AWS SDK reference guide lists the minimum versions at which SDKs and the CLI offer and prefer `X25519MLKEM768`. If the server does not support it, these clients fall back to classical ECDHE.
 
 | Client | Minimum for hybrid PQ TLS |
@@ -79,7 +77,7 @@ Only enforce TLS 1.3 after you confirm that every client supports it. Hybrid ML-
 openssl s_client -connect s3.us-east-1.amazonaws.com:443 \
   -servername s3.us-east-1.amazonaws.com -groups X25519MLKEM768 -brief </dev/null
 # A successful handshake with "Negotiated TLS1.3 group: X25519MLKEM768" means the endpoint supports it.
-# A handshake failure means the endpoint did not accept the group: S3 is classical for that endpoint.
+# A handshake failure means that endpoint (e.g. a FIPS or acceleration hostname) did not accept the group.
 ```
 
 - CloudTrail S3 data events carry `tlsDetails` (`tlsVersion`, `cipherSuite`). For PQ-capable services, AWS documents a `tlsDetails.keyExchange` value such as `X25519MLKEM768`. Whether S3 data events populate `keyExchange` is [UNVERIFIED]. Check one recent event before you build an alarm on it.
@@ -89,19 +87,21 @@ openssl s_client -connect s3.us-east-1.amazonaws.com:443 \
 
 - Move SSE-C workloads to SSE-KMS. SSE-C puts the data key on the wire, where HNDL can capture it.
 - Require TLS 1.3 (`s3:TlsVersion`) where clients allow it, and deny non-TLS access (`aws:SecureTransport`).
-- Use VPC gateway or interface endpoints, so traffic avoids the public internet. This lowers the chance of passive capture but does not add PQ protection.
+- Use VPC endpoints, so traffic avoids the public internet. PrivateLink interface endpoints for S3 support ML-KEM key exchange since 2026-11-17. Gateway endpoints route to the regional endpoint.
 - For internet-facing download paths, put CloudFront in front of the bucket (origin access control). Viewers then get hybrid PQ TLS where CloudFront supports it.
 - For data that must stay confidential for 10+ years, encrypt it client-side with AES-256 before upload (S3 Encryption Client, using KMS symmetric keys), so S3 transport is not the only protection.
-- Upgrade the AWS CLI, SDKs, and OpenSSL now, so PQ is negotiated automatically once endpoints support it.
+- Upgrade the AWS CLI, SDKs, and OpenSSL now. Regional S3 endpoints already accept ML-KEM, so the client is the deciding factor.
 
 ## Gaps and roadmap
 
-- An S3 endpoint hybrid PQ TLS announcement was not confirmed in this pass [UNVERIFIED]. Re-check AWS What's New and the AWS Security Blog post-quantum category.
+- PQ TLS on FIPS, dual-stack, Transfer Acceleration, and access point hostnames is not named in the AWS announcements [UNVERIFIED]. Test before relying on it.
 - No PQ statement was found for SigV4a (ECDSA) [UNVERIFIED].
 - The PQ status of AWS-internal transport (replication, S3 to KMS) is not documented here [UNVERIFIED].
 
 ## Sources
 
+- AWS What's New, "Amazon S3 now supports post-quantum TLS key exchange on S3 endpoints" (2025-11-19): https://aws.amazon.com/about-aws/whats-new/2025/11/s3-post-quantum-tls-key-exchange-endpoints/ (fetched 2026-12-05)
+- AWS What's New, "Amazon S3 adds post-quantum TLS key exchange support to additional S3 endpoints" (2026-11-17): https://aws.amazon.com/about-aws/whats-new/2026/11/amazon-s3-post-quantum-tls-key-exchange-support/ (fetched 2026-12-05)
 - AWS SDKs and Tools Reference Guide, hybrid post-quantum TLS details: https://docs.aws.amazon.com/sdkref/latest/guide/pqtls-details.html (fetched 2026-12-04)
 - KMS/ACM/Secrets Manager hybrid ML-KEM endpoints and the CloudTrail `tlsDetails.keyExchange` field: see the `aws-secrets` skill (security plugin), which verified these facts 2026-12-04
 - CloudFront viewer PQ TLS and ELB `-PQ-2025-09` policies: sibling-agent verification 2026-12-04, per the batch spec (not refetched)

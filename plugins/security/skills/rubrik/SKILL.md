@@ -313,7 +313,7 @@ New-RscThreatHunt -ObjectIds @($vmId1, $vmId2) -IocHashList @("sha256hash1", "sh
 
 ## Post-Quantum Cryptography (PQC)
 
-As of 2026-12-04, no Rubrik PQC support or roadmap was found in vendor documentation (search budget limited; re-check release notes): no confirmed ML-KEM key exchange or ML-DSA certificates for CDM, RBS agents or Rubrik Security Cloud.
+As of 2026-12-05, no PQC statement was found on Rubrik's public website or public docs search (release notes on the support portal require login): no confirmed ML-KEM key exchange or ML-DSA certificates for CDM, RBS agents or Rubrik Security Cloud.
 
 - Always rank archive and replication targets by retention; snapshots kept past 2030 over classical TLS are harvest-now-decrypt-later exposed.
 - Always keep AES-256 at rest with an external KMS whose endpoint supports hybrid ML-KEM; AES is not the exposure, key transport is.

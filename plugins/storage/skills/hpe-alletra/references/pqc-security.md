@@ -1,6 +1,6 @@
 # HPE Alletra: Post-Quantum Cryptography (PQC)
 
-Last verified: 2026-12-04 against vendor documentation. Claims marked [UNVERIFIED] were not confirmed in a vendor source.
+Last verified: 2026-12-05 against vendor documentation. Claims marked [UNVERIFIED] were not confirmed in a vendor source.
 
 Research note: the shared web budget ran out during this pass, and no HPE Alletra PQC page could be searched or fetched. Do not read the absence of a vendor statement here as proof that HPE has none. Check the HPE Alletra OS release notes, HPE security bulletins, and the HPE GreenLake trust documentation.
 
@@ -18,7 +18,7 @@ Research note: the shared web budget ran out during this pass, and no HPE Alletr
 
 ## Vendor PQC status
 
-- No HPE Alletra PQC support, hybrid ML-KEM, or ML-DSA statement was confirmed in this pass [UNVERIFIED].
+- No HPE Alletra PQC, hybrid ML-KEM, or ML-DSA statement was found in a search of hpe.com and support.hpe.com as of 2026-12-05. The results were data-at-rest encryption docs only (located via search 2026-12-05, not fetched).
 - B10000 is GreenLake-managed, so the cloud control-plane TLS is decided by HPE's cloud front end, not by the array. Its PQ status is [UNVERIFIED].
 
 ## Configuration
@@ -27,7 +27,7 @@ No PQ-specific setting can be documented without a vendor source. Apply what exi
 
 - Configure KMIP with CA-signed, short-lived client certificates. Keep the KMS on a release able to negotiate hybrid ML-KEM, so sessions upgrade once the array offers it.
 - Encrypt replication natively if the platform supports it. Otherwise use a PQ-capable IPsec tunnel between sites (IKEv2 with ML-KEM, RFC 9370).
-- Run the CSI driver, Ansible, and other automation from hosts with OpenSSL 3.5+ / Go 1.24+ runtimes. The HPE CSI driver is written in Go, so it offers `X25519MLKEM768` only if its go.mod `go` line is 1.24 or later [UNVERIFIED].
+- Run the CSI driver, Ansible, and other automation from hosts with OpenSSL 3.5+ / Go 1.24+ runtimes. The HPE CSI driver is written in Go, so it offers `X25519MLKEM768` only if its go.mod `go` line is 1.24 or later. The master go.mod declares `go 1.26.0` (https://github.com/hpe-storage/csi-driver/blob/master/go.mod, checked 2026-12-05), so current builds qualify. Older released images may predate this, so check the image's build info.
 
 ## Verification
 

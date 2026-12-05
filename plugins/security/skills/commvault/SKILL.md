@@ -300,10 +300,10 @@ If the DDB is lost and cannot be recovered, all deduplicated backup data on that
 
 ## Post-Quantum Cryptography (PQC)
 
-As of 2026-12, Commvault has announced PQC capabilities for data in transit between components, including HQC support (June 2025); the exact release, setting name, default state and algorithm list were not verified in this pass [UNVERIFIED].
+As of 2026-12, Commvault supports PQC for CommCell component communication from CPR 2024 (11.36) (CRYSTALS-Kyber, Dilithium, SPHINCS+, FALCON since August 2024; HQC announced 2025-06-09). The documented setup is two CommServe additional settings, `sPostQuantumKEM` = `kyber1024` and `sPostQuantumCerts` = `dilithium3`, supported only on fresh CommCell installations; the default state is not documented.
 
-- Always enable PQC first on channels carrying backup data (client to MediaAgent, aux copy, cloud library), then control traffic; long-retention copies are the harvest-now-decrypt-later target.
-- Always prefer ML-KEM (FIPS 203) for compliance evidence; HQC has no final FIPS standard yet and cannot be FIPS-validated.
+- Always decide on PQC before building a CommCell: the settings go on the CommServe before any client is installed, and the docs support PQC only on fresh installations. Long-retention copies are the harvest-now-decrypt-later target.
+- Never report Commvault PQC as FIPS 203/204 compliance evidence without vendor confirmation: the documented values are the pre-standard names `kyber1024`/`dilithium3`, and HQC has no final FIPS standard.
 - Always keep AES-256 encryption with keys in an external KMS reachable over hybrid ML-KEM TLS; never keep keys only in the CommServe database.
 - Never treat the vendor announcement as proof; confirm per channel in Commvault logs or a packet capture.
 

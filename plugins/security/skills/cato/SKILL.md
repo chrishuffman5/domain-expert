@@ -397,7 +397,7 @@ curl -H "x-api-key: {api_key}" \
 
 ## Post-Quantum Cryptography (PQC)
 
-As of 2026-12, Cato documents "PQC for TLS Inspection" and began its post-quantum rollout publicly in March 2026; exact algorithms, legs, defaults and the PQ status of Socket and Cato Client tunnels were not confirmed in vendor text [UNVERIFIED].
+As of 2026-12, Cato offers optional PQC for TLS Inspection (disabled by default; enabled on request), set per Inspect rule separately for Client and Server sides with Standard (PQC + hybrid) or Advanced (PQC-only) modes on TLS 1.3; no PQC statement covers Socket, Cato Client or IPsec tunnels.
 
 - Always verify both inspected legs (client-to-PoP and PoP-to-origin); a classical leg silently drops the browser's hybrid ML-KEM. Bypass the most sensitive destinations until both are confirmed.
 - Always prefer Sockets or IKEv2 with AES-256 and DH 20/21 for IPsec sites, and keep private apps on their own TLS 1.3 so site traffic does not depend on tunnel crypto alone.

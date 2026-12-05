@@ -1,6 +1,6 @@
 # Pure Storage FlashArray / FlashBlade: Post-Quantum Cryptography (PQC)
 
-Last verified: 2026-12-04 against vendor documentation. Claims marked [UNVERIFIED] were not confirmed in a vendor source.
+Last verified: 2026-12-05 against vendor documentation. Claims marked [UNVERIFIED] were not confirmed in a vendor source.
 
 Research note: the shared web budget ran out during this pass, and no Pure Storage PQC page could be searched or fetched. Do not read the absence of a vendor statement here as proof that Pure has none. Check the Purity release notes and the Pure Storage security/trust pages.
 
@@ -18,7 +18,7 @@ Research note: the shared web budget ran out during this pass, and no Pure Stora
 
 ## Vendor PQC status
 
-- No Pure Storage PQC support, roadmap, or hybrid ML-KEM statement for Purity//FA or Purity//FB was confirmed in this pass [UNVERIFIED].
+- No PQC statement (support, roadmap, or hybrid ML-KEM) for Purity//FA or Purity//FB was found in a search of Pure Storage sites, including the blog, Pure Community, and release announcements, as of 2026-12-05. Pure's "How to Generate a CSR" blog (2025-06-01, updated 2026-03-02) discusses ML-KEM only in general terms. For Pure products it lists AES-256, FIPS 140-2, and TLS 1.2+ (fetched 2026-12-05).
 - No ML-DSA certificate support was found [UNVERIFIED].
 - The FIPS 140 validation of the Purity crypto module covers classical algorithms [UNVERIFIED].
 
@@ -51,10 +51,11 @@ For replication and KMIP, capture the handshake and read the ServerHello `key_sh
 
 ## Gaps and roadmap
 
-- The vendor PQC roadmap is unknown [UNVERIFIED]. Re-check the Purity release notes and the Pure trust center.
+- No vendor PQC roadmap was found on public Pure Storage sites as of 2026-12-05. Purity release notes and the trust center sit behind a login and were not checked [UNVERIFIED].
 
 ## Sources
 
+- Pure Storage blog, "How to Generate a CSR" (the blog.purestorage.com URL now redirects to blog.everpuredata.com): https://blog.everpuredata.com/purely-educational/how-to-generate-a-csr/ (fetched 2026-12-05)
 - NIST FIPS 203 (ML-KEM): https://csrc.nist.gov/pubs/fips/203/final (standard; not fetched in this pass)
 - NIST IR 8547 (quantum-vulnerable algorithms deprecated 2030, disallowed 2035): https://csrc.nist.gov/pubs/ir/8547/ipd (standard; not fetched in this pass)
 - RFC 9370 (multiple key exchanges in IKEv2): https://www.rfc-editor.org/rfc/rfc9370 (standard; not fetched in this pass)

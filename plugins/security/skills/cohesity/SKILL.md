@@ -228,7 +228,7 @@ SmartFiles turns Cohesity backup storage into a file services platform (NAS on t
 
 ## Post-Quantum Cryptography (PQC)
 
-As of 2026-12, Cohesity has a published PQC strategy and NetBackup 11.0+ ships "quantum-proof" encryption with a PQC mode for MSDP deduplication pools; no PQC feature was confirmed for DataProtect (SpanFS), FortKnox or Helios [UNVERIFIED].
+As of 2026-12, Cohesity has a published PQC strategy (monitor, extend with 4096-bit RSA/DH, adopt PQC, wait) and NetBackup 11 ships "quantum-resistant encryption"; NetBackup 11.2 MSDP WORM storage servers have an opt-in PQC mode (`setting PQC enable`, TLS 1.3 hybrid key exchange via the OQS provider, only with FIPS mode off). No PQC feature statement was found for DataProtect (SpanFS), FortKnox or Helios in Cohesity's PQC strategy blog as of 2026-12-05.
 
 - Never assume NetBackup PQC features apply to DataProtect clusters; they are separate products.
 - Always treat replication, FortKnox and CloudArchive legs as the first harvest-now-decrypt-later targets; they carry full data sets with multi-year retention.

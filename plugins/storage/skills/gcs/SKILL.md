@@ -75,7 +75,7 @@ Automatic per-object tiering based on access. Objects start Standard, transition
 
 ## Post-Quantum Cryptography (PQC)
 
-As of 2026-12, Google's googleapis.com front ends negotiate hybrid ML-KEM with clients that offer it, which should cover `storage.googleapis.com` (inferred, not GCS-specific). Load balancer backend buckets need PQ TLS opted in. CMEK and at-rest encryption are symmetric AES-256 and already quantum-resistant.
+As of 2026-12, Google says `*.googleapis.com` endpoints (which include `storage.googleapis.com`) negotiate hybrid ML-KEM with clients that offer it. Google publishes no GCS-specific statement. Load balancers in front of backend buckets offer `X25519MLKEM768` by default since October 2026. CMEK and at-rest encryption are symmetric AES-256 and already quantum-resistant.
 
 - Always run clients on OpenSSL 3.5+ (gcloud/Python), Go 1.24+ with go.mod `go` 1.24 or later, or Node 22.20+. Old runtimes silently negotiate classical key exchange.
 - Never pin `CurvePreferences` or OpenSSL `Groups` without `X25519MLKEM768` in custom transports.

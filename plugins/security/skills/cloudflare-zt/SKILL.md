@@ -448,9 +448,9 @@ This makes Cloudflare Zero Trust an excellent option for small organizations or 
 
 ## Post-Quantum Cryptography (PQC)
 
-As of 2026-12, every Cloudflare hostname offers hybrid `X25519MLKEM768` on TLS 1.3 to clients that support it, and Cloudflare prefers PQ key agreement to origins that support it (automatic). So Access-protected web apps are PQ on the browser leg by default. WARP (MASQUE), Gateway inspection, `cloudflared` and Cloudflare WAN IPsec details were not confirmed in this pass [UNVERIFIED].
+As of 2026-12, every Cloudflare hostname offers hybrid `X25519MLKEM768` on TLS 1.3 to clients that support it, and Cloudflare prefers PQ key agreement to origins that support it (automatic). So Access-protected web apps are PQ on the browser leg by default. The Cloudflare One Client (MASQUE), Cloudflare Tunnel (`cloudflared`, PQ by default) and Cloudflare WAN IPsec (IKEv2 + ML-KEM-768/1024) are PQ; Gateway's origin leg is PQ when the origin supports it. PQ signatures are not yet available.
 
-- Always set WARP device profiles to the MASQUE tunnel protocol and keep WARP current; treat WireGuard-mode devices as classical [UNVERIFIED].
+- Always set WARP device profiles to the MASQUE tunnel protocol and keep the client at or above desktop 2025.5.893.0; PQ is documented only for MASQUE, so treat WireGuard-mode devices as classical.
 - Always upgrade origins and `cloudflared` hosts to a PQ-capable TLS stack (OpenSSL 3.5+, Go 1.24+, rustls); the origin is usually the missing half.
 - Never use GRE on-ramps across untrusted networks; use IPsec.
 

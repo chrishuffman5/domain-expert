@@ -1,8 +1,8 @@
 # Netskope Post-Quantum Cryptography (PQC) Security
 
-Last verified: 2026-12-04 against vendor documentation. Claims marked [UNVERIFIED] were not confirmed in a vendor source.
+Last verified: 2026-12-05 against vendor documentation. Claims marked [UNVERIFIED] were not confirmed in a vendor source.
 
-Research note: the shared web-fetch budget was exhausted during this pass. Netskope's PQC documentation page and announcement were located by search (titles and URLs confirmed) but their bodies were not read, so feature details below are marked [UNVERIFIED]. Read the "Post-Quantum Cryptography Support" page in Netskope docs before relying on a setting name.
+Research note: the Netskope docs page "Post-Quantum Cryptography Support" was read on 2026-12-05 and settles the SWG claims below. The press release and white paper were not re-read.
 
 ## Quantum exposure inventory
 
@@ -23,22 +23,22 @@ The Netskope SWG is an active TLS proxy: it terminates the client's TLS and re-o
 
 | Claim | Status | Source |
 |---|---|---|
-| Netskope publishes a "Post-Quantum Cryptography Support" documentation page | Confirmed (title/URL) | docs.netskope.com (located via search) |
-| Netskope announced PQC key exchange for the Next Gen SWG ("Netskope Adds PQC Key Exchange to Next Gen SWG") | Confirmed (title) | Netskope press release (located via search) |
-| Hybrid group is `X25519MLKEM768` on the client and/or origin leg | [UNVERIFIED] | Not read in vendor text |
-| Which legs (client-side, origin-side, both) are PQ, and whether it is on by default | [UNVERIFIED] | |
-| PQ for Netskope Client DTLS tunnel, NPA, or IKE on IPsec steering | [UNVERIFIED] | No source located |
-| ML-DSA decryption CA / PQC certificates | Not found | Public WebPKI does not allow PQC TLS certificates yet |
-| FIPS 140-3 validation of ML-KEM | [UNVERIFIED] | Check the CMVP listing |
+| NG-SWG supports hybrid `X25519MLKEM768` in TLS 1.3, Beta starting in NG-SWG Release 137; it is the only PQC group (`p256_mlkem512`, `p256_mlkem768`, `x25519_mlkem512` are not supported) | Confirmed | PQC Support docs page (fetched 2026-12-05) |
+| Front-end (client to proxy) and back-end (proxy to destination) legs are negotiated independently, each behind its own per-tenant feature flag that Netskope Support enables; no self-service UI toggle | Confirmed | PQC Support docs page (fetched 2026-12-05) |
+| Works with Netskope Client, Explicit Proxy, Proxy Chaining, GRE, IPsec and Secure Forwarder steering, in commercial and compliance environments | Confirmed | PQC Support docs page (fetched 2026-12-05) |
+| Falls back to classical (X25519, P-256) if the peer lacks the hybrid group; no sessions are dropped; TLS 1.2 stays classical; PQ handshakes cost more CPU | Confirmed | PQC Support docs page (fetched 2026-12-05) |
+| PQ for the Netskope Client tunnel itself, NPA, or IKE on IPsec steering | No PQC statement found in the Netskope PQC docs page as of 2026-12-05 | |
+| ML-DSA decryption CA / PQC certificates | Not supported: ML-DSA is explicitly out of this release | PQC Support docs page (fetched 2026-12-05) |
+| FIPS 140-3 validation of ML-KEM | Not claimed by the docs page (it cites FIPS 203 only); check the CMVP listing | PQC Support docs page (fetched 2026-12-05) |
 
 Netskope also published a 2025 white paper, "Preparing for a Future with Post Quantum Cryptography" (located via search), which is guidance rather than a feature reference.
 
 ## Configuration
 
-- **SSL decryption (Settings > Security Cloud Platform > SSL Decryption).** Read the PQC support page for the tenant-level behaviour and any toggle; record which legs are PQ for your tenant [UNVERIFIED setting name].
+- **Enablement.** Open a Netskope Support case to enable the front-end and/or back-end PQC feature flags for the tenant (Beta from NG-SWG Release 137); there is no admin-console toggle. Enabling one leg first is supported. Record which legs are on, and watch proxy CPU after enablement.
 - **SSL Bypass.** Bypassed traffic keeps the client's own end-to-end handshake (Chrome, Edge, Firefox and Safari offer hybrid ML-KEM by default). Use bypass for the most sensitive categories until both proxy legs are confirmed PQ.
 - **Netskope Client.** Keep the client current and steer all traffic through the tunnel rather than PAC/explicit proxy, so the steering path is consistent and auditable.
-- **IPsec steering.** Prefer IPsec over GRE across untrusted networks; no ML-KEM IKE proposal was found [UNVERIFIED].
+- **IPsec steering.** Prefer IPsec over GRE across untrusted networks; the SWG PQC feature covers the inner TLS on these access methods, and no ML-KEM IKE proposal was found in the PQC docs page as of 2026-12-05.
 - **NPA.** Keep TLS 1.3 on the private apps themselves (OpenSSL 3.5+, Go 1.24+, rustls) so private traffic is PQ end-to-end whatever the tunnel does.
 
 ## Verification
@@ -56,7 +56,7 @@ curl -s https://pq.cloudflareresearch.com/cdn-cgi/trace | grep -E '^(kex|tls)='
 ```
 
 - Repeat with a bypassed destination: you should see the origin's real issuer and the browser's default hybrid group.
-- Skope IT / transaction events carry TLS fields for decrypted traffic; whether the key-exchange group is logged is [UNVERIFIED].
+- Skope IT / transaction events carry TLS fields for decrypted traffic; the PQC docs page documents no key-exchange logging field as of 2026-12-05, so rely on the handshake tests above.
 
 ## Interim hardening
 
@@ -68,13 +68,13 @@ curl -s https://pq.cloudflareresearch.com/cdn-cgi/trace | grep -E '^(kex|tls)='
 
 ## Gaps and roadmap
 
-- Exact groups, legs and defaults of the SWG PQC key exchange: [UNVERIFIED] pending a read of the docs page.
-- Tunnel (DTLS, IPsec IKE) and NPA PQ status: [UNVERIFIED].
-- PQC decryption CA: nothing announced.
+- SWG PQC is Beta and Support-enabled only; GA date and self-service controls not published.
+- Tunnel (DTLS, IPsec IKE) and NPA PQ status: no PQC statement found in the Netskope PQC docs page as of 2026-12-05.
+- PQC decryption CA: ML-DSA explicitly not in the current release; nothing announced.
 
 ## Sources
 
-- https://docs.netskope.com/en/post-quantum-cryptography-support (located via search 2026-12-04, not fetched)
+- https://docs.netskope.com/en/post-quantum-cryptography-support (fetched 2026-12-05)
 - https://docs.netskope.com/en/ssl-decryption (located via search 2026-12-04, not fetched)
 - https://www.netskope.com/?p=76630 "Netskope Adds PQC Key Exchange to Next Gen SWG" (located via search 2026-12-04, not fetched)
 - https://www.netskope.com/wp-content/uploads/2025/05/2025-06-Preparing-for-a-Future-with-Post-Quantum-Cryptography-WP-828-2.pdf (located via search 2026-12-04, not fetched)

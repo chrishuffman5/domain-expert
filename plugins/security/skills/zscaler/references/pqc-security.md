@@ -1,8 +1,8 @@
 # Zscaler Post-Quantum Cryptography (PQC) Security
 
-Last verified: 2026-12-04 against vendor documentation. Claims marked [UNVERIFIED] were not confirmed in a vendor source.
+Last verified: 2026-12-05 against vendor documentation. Claims marked [UNVERIFIED] were not confirmed in a vendor source.
 
-Research note: the shared web-fetch budget was exhausted during this pass. Zscaler's PQC pages were located by search (titles and URLs confirmed) but their bodies were not read, so every feature detail below is marked [UNVERIFIED]. Re-verify against the Zscaler Help Center before relying on a specific setting name.
+Research note: on 2026-12-05 the two Zscaler PQC blogs (2026-02-17 launch, 2026-11-12 governance) were read. They are product-marketing posts, not Help Center configuration pages, so menu paths and exact field names below are still marked [UNVERIFIED] where noted.
 
 ## Quantum exposure inventory
 
@@ -24,22 +24,25 @@ Zscaler is a TLS-terminating proxy, so it decides the key exchange on two separa
 
 | Claim | Status | Source |
 |---|---|---|
-| Zscaler markets the Zero Trust Exchange / SSE as "quantum-ready" | Vendor blog titles | Zscaler blogs (located via search) |
-| ZIA can inspect post-quantum TLS 1.3 traffic and apply policy to it ("govern and inspect post-quantum traffic", "Post-Quantum TLS 1.3 Inspection: Closing the PQC Gap") | Vendor blog and brochure titles | Zscaler blog, PQC inspection brochure (located via search) |
-| Hybrid group offered on client and origin legs is `X25519MLKEM768` | [UNVERIFIED] | Not read in vendor text |
-| Policy control to allow, block or force classical fallback for PQ handshakes | [UNVERIFIED] | Implied by "govern"; setting name not confirmed |
-| PQ key exchange for Z-Tunnel 2.0, ZPA microtunnels, or IKE on office IPsec tunnels | [UNVERIFIED] | No source located |
+| ZIA inline inspection supports hybrid PQC (ML-KEM) key exchange in TLS 1.3, announced 2026-02-17; existing SSL inspection policies apply "without any configuration changes" | Confirmed | Quantum-ready SSE blog (fetched 2026-12-05) |
+| Negotiation is client-driven: if the ClientHello offers a hybrid group, ZIA uses it on the client leg independent of the server, and ZIA's own ClientHello to the origin offers PQC; each leg is negotiated independently | Confirmed | Both blogs (fetched 2026-12-05) |
+| Hybrid groups supported by ZIA: `X25519MLKEM768`, `SecP256r1MLKEM768`, `SecP384r1MLKEM1024` (Zscaler cites the IETF hybrid ML-KEM draft, now published as an RFC per the blog) | Confirmed | Govern-and-inspect blog, 2026-11-12 (fetched 2026-12-05) |
+| Compact groups `SecP256r1MLKEM512` and `MLKEM512X25519` (Zscaler-registered at IANA) are only "targeted for upcoming support in OpenSSL 4.2"; not a shipping option | Roadmap | Govern-and-inspect blog (fetched 2026-12-05) |
+| Custom Crypto Profiles let admins govern allowed PQ and hybrid key-exchange mechanisms, separately for source (client) and destination (origin) traffic | Confirmed (feature name); exact menu path [UNVERIFIED] | Govern-and-inspect blog (fetched 2026-12-05) |
+| Web Insights logs carry six dedicated PQC fields (classical vs PQC, client-proposed groups, negotiated client and server key exchange, signature schemes), streamable via NSS, with a "Post Quantum Cryptography Visibility" report | Confirmed; exact field names [UNVERIFIED] | Govern-and-inspect blog (fetched 2026-12-05) |
+| Office IPsec tunnels: IKEv2 post-quantum pre-shared keys (PPK, RFC 8784) mixed into IKE key derivation; not ML-KEM in IKE (no RFC 9370 option stated) | Confirmed | Both blogs (fetched 2026-12-05) |
+| PQ key exchange for Z-Tunnel 2.0, ZPA microtunnels or App Connector | No PQC statement found in Zscaler PQC blogs as of 2026-12-05 | Both blogs (fetched 2026-12-05) |
 | ML-DSA / SLH-DSA inspection CA or ML-DSA certificates | Not found | No source located; public WebPKI does not allow PQC TLS certificates yet |
 | FIPS 140-3 validation of an ML-KEM implementation (including ZIA/ZPA for government clouds) | [UNVERIFIED] | Check the CMVP listing |
 
 ## Configuration
 
-There is no customer-side PQC switch documented in the material reviewed [UNVERIFIED]. Work the problem from both ends:
+PQ inspection needs no switch: existing SSL inspection policy applies, and ZIA mirrors what the client offers (fetched 2026-12-05). Work the problem from both ends:
 
-- **Inspection policy (ZIA Admin Portal > Policy > SSL Inspection).** Confirm with Zscaler support that your cloud (zscaler.net, zscalerone.net, zscalertwo.net, zscloud.net, zscalergov.net, etc.) runs the PQ-capable inspection release, and whether a PQ allow/block control exists for your tenant [UNVERIFIED].
+- **Inspection policy and Custom Crypto Profiles.** Use Custom Crypto Profiles to restrict or require PQ/hybrid key exchange separately for client-side and origin-side traffic. The Admin Portal menu path is not given in the blogs [UNVERIFIED]; confirm availability on your cloud (zscaler.net, zscalerone.net, zscalertwo.net, zscloud.net, zscalergov.net, etc.) with Zscaler support, especially government clouds [UNVERIFIED].
 - **Bypass rules.** Traffic you bypass (certificate-pinned apps, finance/health categories) keeps the end-to-end key exchange of the client and origin. Bypass is the way to preserve a client's PQ handshake if inspection is not yet PQ on both legs.
-- **Client Connector.** Keep ZCC current and use Z-Tunnel 2.0 so all traffic (not only HTTP) is carried in the tunnel; PQ status of the tunnel itself is [UNVERIFIED].
-- **Office tunnels.** Prefer IPsec over GRE where confidentiality on the underlay matters. Zscaler's supported IKE proposals are documented per data center; no RFC 9370 / ML-KEM IKE option was found [UNVERIFIED].
+- **Client Connector.** Keep ZCC current and use Z-Tunnel 2.0 so all traffic (not only HTTP) is carried in the tunnel; no PQC statement for the tunnel itself was found in Zscaler PQC blogs as of 2026-12-05.
+- **Office tunnels.** Prefer IPsec over GRE where confidentiality on the underlay matters. Zscaler's PQ option for IPsec is IKEv2 PPK (RFC 8784) from PPK-ready customer endpoints; configure a PPK on both the CPE and the ZIA VPN credential (exact ZIA field name [UNVERIFIED]). No ML-KEM-in-IKE (RFC 9370) option was stated.
 - **ZPA.** For internal applications, keep application-layer TLS on the app itself so private-app confidentiality does not depend only on the ZPA tunnel.
 
 ## Verification
@@ -59,7 +62,7 @@ curl -s https://pq.cloudflareresearch.com/cdn-cgi/trace | grep -E '^(kex|tls)='
 
 - Browser check: Chrome/Edge DevTools > Security shows the key exchange of the client-to-ZIA leg for inspected sites.
 - Compare an inspected URL against a bypassed one; the bypassed one should show the origin's certificate and the browser's default hybrid group.
-- ZIA Web Insights logs record SSL/TLS details for inspected transactions; whether they record the key-exchange group is [UNVERIFIED].
+- ZIA Web Insights records the negotiated client-side and server-side key exchange per transaction in dedicated PQC fields, and the "Post Quantum Cryptography Visibility" report summarizes them (fetched 2026-12-05). Exact column names [UNVERIFIED].
 
 ## Interim hardening
 
@@ -71,16 +74,18 @@ curl -s https://pq.cloudflareresearch.com/cdn-cgi/trace | grep -E '^(kex|tls)='
 
 ## Gaps and roadmap
 
-- Exact groups, defaults and policy controls of PQ inspection: [UNVERIFIED].
-- PQ protection of Z-Tunnel 2.0, ZPA microtunnels and IPsec IKE: [UNVERIFIED].
+- Groups are documented (above); Custom Crypto Profile menu path and Web Insights field names: [UNVERIFIED].
+- PQ protection of Z-Tunnel 2.0, ZPA microtunnels and App Connector: no PQC statement found in Zscaler PQC blogs as of 2026-12-05. IPsec is PPK (RFC 8784) only.
+- Compact ML-KEM-512 hybrid groups are roadmap (OpenSSL 4.2).
 - PQC inspection CA (ML-DSA) is blocked on browser and OS trust support; nothing announced.
 
 ## Sources
 
-- https://www.zscaler.com/blogs/product-insights/future-proofing-enterprise-traffic-how-govern-and-inspect-post-quantum (located via search 2026-12-04, not fetched)
-- https://www.zscaler.com/blogs/product-insights/leading-security-service-edge-now-quantum-ready (located via search 2026-12-04, not fetched)
+- https://www.zscaler.com/blogs/product-insights/future-proofing-enterprise-traffic-how-govern-and-inspect-post-quantum (fetched 2026-12-05)
+- https://www.zscaler.com/blogs/product-insights/leading-security-service-edge-now-quantum-ready (fetched 2026-12-05)
 - https://www.zscaler.com/blogs/product-insights/future-proof-security-first-quantum-ready-security-service-edge-sse (located via search 2026-12-04, not fetched)
 - https://www.zscaler.com/resources/brochures/post-quantum-cryptography-inspection.pdf (located via search 2026-12-04, not fetched)
 - https://www.zscaler.com/resources/solution-briefs/post-quantum-cryptography.pdf (located via search 2026-12-04, not fetched)
 - https://csrc.nist.gov/pubs/fips/203/final (NIST FIPS 203, ML-KEM)
+- https://www.rfc-editor.org/rfc/rfc8784 (IETF, IKEv2 post-quantum preshared keys)
 - https://www.rfc-editor.org/rfc/rfc9370 (IETF, multiple key exchanges in IKEv2)

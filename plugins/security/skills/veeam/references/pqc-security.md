@@ -1,8 +1,8 @@
 # Veeam: Post-Quantum Cryptography Security
 
-Last verified: 2026-12-04 against vendor documentation. Claims marked [UNVERIFIED] were not confirmed in a vendor source.
+Last verified: 2026-12-05 against vendor documentation. Claims marked [UNVERIFIED] were not confirmed in a vendor source.
 
-Research note: the shared fetch and search budgets ran out during this pass. Veeam's PQC pages were located by search (titles and URLs below) but not read, so every Veeam-specific algorithm, version or setting claim below is [UNVERIFIED]. Read the "What's New: Security" and "Supported Cipher Suites and Protocols" pages for your build before acting.
+Research note (2026-12-05): the v13.1 "What's New: Security" page and the v13.1 launch blog were read. Veeam states scope at the level of NIST standard numbers only; it does not name ML-KEM parameter sets, hybrid groups or setting names, so those remain [UNVERIFIED].
 
 ## 1. Quantum exposure inventory
 
@@ -12,7 +12,7 @@ Research note: the shared fetch and search budgets ran out during this pass. Vee
 | Hardened Linux repository | SSH at deployment only, then certificate-authenticated Veeam transport | HNDL on transport; SSH exposure is short if SSH is disabled after deploy | High |
 | Object storage (S3-compatible, Azure Blob, capacity/archive tier) | HTTPS to the provider endpoint | HNDL of every offloaded block | Urgent for long retention |
 | Backup file encryption | AES-256 data and storage keys, wrapped by a password-derived key or by a KMS (KMIP, v12+) | AES-256 is fine; the KMIP TLS channel and any RSA key wrapping are the exposure | High |
-| Enterprise Manager password-loss protection | Asymmetric key pair protecting backup encryption keys | Decrypt-later of key material if the private key is classical [UNVERIFIED key algorithm] | Medium |
+| Enterprise Manager password-loss protection | Asymmetric key pair protecting backup encryption keys | Decrypt-later of key material if the private key is classical (key algorithm not stated in the v13.1 What's New page; check the Enterprise Manager guide) [UNVERIFIED] | Medium |
 | Console, REST API, Enterprise Manager web UI | TLS server certificates | HNDL on admin sessions; forgery later | Medium |
 | Configuration backup (.bco) | Password-based encryption | Not quantum-vulnerable (symmetric); protect the password | Low |
 | Veeam update and package signing | Vendor code signing | Forgery later (vendor's migration, not yours) | Track |
@@ -21,17 +21,17 @@ The longest-lived exposure is the capacity/archive tier: data written today may 
 
 ## 2. Vendor PQC status
 
-- Veeam publishes PQC material: blogs "Why Post-Quantum Cryptography Matters Now", "Looking Ahead: How Veeam is Preparing for the Quantum Future", "Post-Quantum Cryptography and Backup Readiness", a Veeam and Entrust post on PQC for backup and recovery, and a community post "Veeam Data Platform 13.1: why post-quantum cryptography matters" (all located via search, not read).
-- Veeam Backup & Replication 13.1 (2026) appears to be the release that introduces PQC capabilities, per the community post and the v13.1 federal agencies brief title [UNVERIFIED: which channels, which algorithms (ML-KEM hybrid vs pure), whether on by default].
-- The v13 user guide has a "Supported Cipher Suites and Protocols" page; check it for any ML-KEM group names before configuring anything [UNVERIFIED contents].
-- ML-DSA certificates for Veeam components: no statement found [UNVERIFIED].
-- FIPS 140-3 validation of any Veeam PQC module: no statement found [UNVERIFIED]. Veeam has a FIPS-compliant mode; whether it permits ML-KEM groups is unknown [UNVERIFIED].
+- Veeam publishes PQC material: blogs "Why Post-Quantum Cryptography Matters Now", "Looking Ahead: How Veeam is Preparing for the Quantum Future", "Post-Quantum Cryptography and Backup Readiness", and a Veeam and Entrust post on PQC for backup and recovery (located via search, not fetched).
+- Veeam Backup & Replication 13.1 introduces "Hybrid FIPS + Post-Quantum Cryptography (PQC) processing": a model "that uses post-quantum algorithms (aligned with NIST FIPS 203, 204, and 205) for handshake and key exchange, while retaining FIPS-certified AES for data encryption". "PQC support is enabled on existing deployments without requiring data migration or infrastructure changes." (What's New: Security, fetched 2026-12-05). Veeam does not name the algorithms, parameter sets or hybrid groups, nor list which component channels are covered [UNVERIFIED: exact groups, channel list].
+- The v13 user guide "Supported Cipher Suites and Protocols" page states TLS 1.3 with mTLS is the default on Linux-based backup servers (TLS 1.2 with mTLS also supported) and only partially supported by components on Windows Server 2022 (fetched 2026-12-05). No ML-KEM group names were found in the readable portion of that page.
+- ML-DSA certificates for Veeam components: no PQC certificate statement found in the v13.1 What's New or launch blog as of 2026-12-05 (the FIPS 204/205 reference is to handshake use, not certificates).
+- FIPS: "When strict FIPS compliance mode is enabled, PQC functionality is automatically disabled to ensure full adherence to FIPS requirements" (What's New: Security, fetched 2026-12-05). The v13.1 launch blog explains the PQC algorithms "are not FIPS-approved until they sit inside a CMVP-validated module boundary" and advises deciding "which posture wins before you upgrade" (fetched 2026-12-05). So FIPS mode and PQC are mutually exclusive in 13.1.
 
 ## 3. Configuration
 
-Do not invent setting names. Until the v13.1 docs are read:
+Do not invent setting names; Veeam's v13.1 What's New names none.
 
-1. Upgrade to Veeam Backup & Replication 13.1 or later if PQC is a requirement, and read its What's New security page for the exact PQC toggle and defaults [UNVERIFIED].
+1. Upgrade to Veeam Backup & Replication 13.1 or later if PQC is a requirement; PQC applies to existing deployments without data migration. Keep strict FIPS compliance mode off if you need PQC (it disables PQC), and record that trade-off for auditors. Confirm with the verification steps below, since Veeam does not document the negotiated groups.
 2. Object storage: PQC on the HTTPS leg is decided by the Veeam gateway's TLS stack (Windows SChannel on Windows gateways, the OS OpenSSL on Linux) and by the provider endpoint. Windows SChannel hybrid groups (X25519_MLKEM768 and others) shipped in 2026 updates and are off by default (see Microsoft "TLS supported groups"). Linux gateways on OpenSSL 3.5+ (RHEL 10.1+, Debian 13, Ubuntu 26.04) offer X25519MLKEM768 by default if the application uses OpenSSL defaults [UNVERIFIED for Veeam's Linux components].
 3. KMS: if using KMIP, the TLS channel to the KMS and the KMS's own wrapping keys are the exposure. Prefer a KMS that wraps with AES-256 internally; check the KMS vendor's PQC status (see the `vault` skill and cloud KMS skills; AWS KMS endpoints accept hybrid ML-KEM TLS).
 4. Hardened repository: keep SSH disabled after deployment; if SSH must stay, use OpenSSH 10.0+ (default `mlkem768x25519-sha256`) or set `KexAlgorithms mlkem768x25519-sha256,sntrup761x25519-sha512` in `sshd_config`.
@@ -65,9 +65,10 @@ Port 9419 is the v11+ REST API default; adjust for your build. Check object-stor
 
 ## 6. Gaps and roadmap
 
-- Exact v13.1 PQC scope (component TLS vs object storage vs KMIP vs key wrapping) [UNVERIFIED].
+- Exact v13.1 PQC scope: Veeam says "handshake and key exchange" only; whether that covers object storage, KMIP and Enterprise Manager legs, and which groups are used, is not documented [UNVERIFIED].
+- FIPS-validated PQC: not available in 13.1; Veeam ties it to CMVP validation of a module containing the algorithms (launch blog, fetched 2026-12-05).
 - Whether existing backup chains are protected retroactively: they are not if their keys were ever exchanged over a classical channel that was recorded; re-wrapping keys does not undo past capture.
-- PQC for Veeam Backup for Microsoft 365, Kasten and Veeam ONE: no statement found [UNVERIFIED].
+- PQC for Veeam Backup for Microsoft 365, Kasten and Veeam ONE: no PQC statement found in the VBR 13.1 What's New or launch blog as of 2026-12-05 (those products' own docs not checked) [UNVERIFIED].
 
 ## 7. Sources
 
@@ -75,9 +76,10 @@ Port 9419 is the v11+ REST API default; adjust for your build. Check object-stor
 - https://www.veeam.com/blog/post-quantum-cryptography.html (located via search 2026-12-04, not fetched)
 - https://www.veeam.com/blog/post-quantum-cryptography-backup.html (located via search 2026-12-04, not fetched)
 - https://www.veeam.com/blog/veeam-entrust-pqc-backup-recovery.html (located via search 2026-12-04, not fetched)
-- https://helpcenter.veeam.com/docs/vbr/wn/security.html (located via search 2026-12-04, not fetched)
-- https://helpcenter.veeam.com/docs/vbr/userguide/cipher_suites_protocols.html?ver=13 (located via search 2026-12-04, not fetched)
+- https://helpcenter.veeam.com/docs/vbr/wn/security.html (fetched 2026-12-05)
+- https://www.veeam.com/blog/veeam-data-platform-v13-1-identity-cyber-ai.html (fetched 2026-12-05)
+- https://helpcenter.veeam.com/docs/vbr/userguide/cipher_suites_protocols.html?ver=13 (fetched 2026-12-05; only the TLS-version portion was readable)
 - https://www.veeam.com/solution-briefs/veeam-data-platform-v13-1-federal-agencies_wp.pdf (located via search 2026-12-04, not fetched)
-- https://community.veeam.com/blogs-and-podcasts-57/veeam-data-platform-13-1-why-post-quantum-cryptography-matters-for-the-future-of-data-protection-14201 (vendor community, located via search 2026-12-04, not fetched)
+- https://community.veeam.com/blogs-and-podcasts-57/veeam-data-platform-13-1-why-post-quantum-cryptography-matters-for-the-future-of-data-protection-14201 (community member post, fetched 2026-12-05; names no algorithms)
 - https://learn.microsoft.com/en-us/windows/win32/secauthn/tls-supported-groups (verified by another agent in this project, 2026-12-04)
 - https://nvlpubs.nist.gov/nistpubs/ir/2026/NIST.IR.8547.pdf (standards; see the `overview` skill's PQC reference)
