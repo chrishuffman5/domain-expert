@@ -39,7 +39,7 @@ Only AWS KMS is named explicitly; the post says "multi-cloud" without naming Azu
 4. For phase 2 (HNDL), filter to internet-exposed resources with sensitive data reachable (Security Graph). Typical fixes:
    - AWS ALB/NLB: move listeners to an `ELBSecurityPolicy-TLS13-*-PQ-2025-09` policy.
    - Azure Front Door Standard/Premium: hybrid ML-KEM is the default on the client leg; App Gateway has no documented PQ option, so front it or accept the gap.
-   - GCP load balancers: PQ TLS is opt-in.
+   - GCP load balancers: PQ TLS is on by default since October 2026; flag SSL policies with `post-quantum-key-exchange: DEFERRED`.
    - Workloads: upgrade to OpenSSL 3.5+, Go 1.24+ (with `go` >= 1.24 in go.mod), rustls with aws-lc-rs, or JDK 27; OpenSSH 10.0+ for SSH (`mlkem768x25519-sha256`).
 5. Enforce through PQC Lens guardrails in CI/CD so new IaC cannot ship classical-only listener policies.
 6. Where the built-in checks miss a case (for example a specific CloudFront or API gateway policy), write a custom Cloud Configuration Rule or graph query on the resource's TLS policy field. Wiz has not published PQC-specific rule IDs or query examples; field names depend on the resource type [UNVERIFIED].
@@ -75,3 +75,4 @@ Only AWS KMS is named explicitly; the post says "multi-cloud" without naming Azu
 - https://wiz.io/academy/cloud-security/post-quantum-cryptography (located via search 2026-12-04, not fetched; educational, not product documentation)
 - https://docs.aws.amazon.com/securityhub/latest/userguide/elb-controls.html (fetched 2026-12-04; PQ ELB policy names)
 - https://learn.microsoft.com/en-us/windows/win32/secauthn/tls-supported-groups (verified by wave-1 research, 2026-12-04)
+- https://docs.cloud.google.com/load-balancing/docs/post-quantum-tls (fetched 2026-12-05; GCP LB PQ default-on since October 2026)

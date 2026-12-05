@@ -24,6 +24,7 @@ Last verified: 2026-12-04 against vendor documentation. Claims marked [UNVERIFIE
 - KMS: hybrid PQ TLS (ECDH + ML-KEM) in all Regions where it is available, on all endpoints including FIPS 140-3 endpoints; CloudTrail records the negotiated group in `tlsDetails.keyExchange` (e.g. `X25519MLKEM768`). [KMS pqtls docs]
 - KMS, ACM, Secrets Manager: ML-KEM hybrid key agreement on non-FIPS endpoints in all `aws` partition Regions (Security Blog, 2025-04-07). Pre-standard CRYSTALS-Kyber is removed from AWS endpoints in 2026; Kyber-only clients fall back to classical. [AWS Security Blog]
 - ECR control-plane endpoints support hybrid PQ key exchange; AWS keeps the current list on its "post-quantum readiness: confidentiality" page. [AWS PQ readiness page]
+- S3: regional S3, S3 Tables and S3 Express One Zone endpoints support ML-KEM key exchange since 2025-11-19; S3 Vectors and PrivateLink interface endpoints for S3 since 2026-11-17. No server-side configuration: the client must offer it. [S3 What's New]
 - All other service endpoints: check the readiness page per service; do not assume. [UNVERIFIED per service]
 
 **Load balancing and edge**
@@ -113,4 +114,6 @@ for k in $(aws kms list-keys --query 'Keys[].KeyId' --output text); do
 - https://docs.aws.amazon.com/elasticloadbalancing/latest/application/describe-ssl-policies.html (fetched 2026-12-04, wave-1 research)
 - https://aws.amazon.com/about-aws/whats-new/2025/11/network-load-balancers-post-quantum-key-exchange-tls (fetched 2026-12-04, wave-1 research)
 - https://docs.aws.amazon.com/AmazonCloudFront/latest/DeveloperGuide/secure-connections-supported-viewer-protocols-ciphers.html (fetched 2026-12-04, wave-1 research)
+- https://aws.amazon.com/about-aws/whats-new/2025/11/s3-post-quantum-tls-key-exchange-endpoints/ (fetched 2026-12-05)
+- https://aws.amazon.com/about-aws/whats-new/2026/11/amazon-s3-post-quantum-tls-key-exchange-support/ (fetched 2026-12-05)
 - https://csrc.nist.gov/pubs/fips/203/final , https://csrc.nist.gov/pubs/fips/204/final (NIST standards; not re-fetched)

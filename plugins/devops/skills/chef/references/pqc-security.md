@@ -25,7 +25,7 @@ Chef Infra has its own authentication scheme: every chef-client and knife reques
 
 ## Configuration
 
-**1. Front Chef Infra Server with a PQ-capable TLS terminator** if its embedded nginx is older than OpenSSL 3.5: a load balancer with a PQ policy (AWS `ELBSecurityPolicy-TLS13-*-PQ-2025-09`, GCP opt-in, Azure Front Door default) or an OpenSSL 3.5+ nginx/HAProxy, re-encrypting to the Chef Server on a private network. Chef request signing is header-based, so it survives TLS termination.
+**1. Front Chef Infra Server with a PQ-capable TLS terminator** if its embedded nginx is older than OpenSSL 3.5: a load balancer with a PQ policy (AWS `ELBSecurityPolicy-TLS13-*-PQ-2025-09`, GCP load balancers by default since October 2026, Azure Front Door default) or an OpenSSL 3.5+ nginx/HAProxy, re-encrypting to the Chef Server on a private network. Chef request signing is header-based, so it survives TLS termination.
 
 **2. Allow TLS 1.3 on the server.** `chef-server.rb` exposes `nginx['ssl_protocols']` and `nginx['ssl_ciphers']`; include `TLSv1.3` and run `chef-server-ctl reconfigure`. Hybrid groups exist only in TLS 1.3. A named-group setting for the embedded nginx [UNVERIFIED].
 
@@ -72,5 +72,6 @@ knife vault list 2>/dev/null                                              # chef
 - HashiCorp Vault TCP listener (post-quantum key exchange section): https://developer.hashicorp.com/vault/docs/configuration/listener/tcp (fetched 2026-12-04 by an earlier agent)
 - AWS Secrets Manager hybrid PQ TLS: https://docs.aws.amazon.com/secretsmanager/latest/userguide/pqtls.html (fetched 2026-12-04 by an earlier agent)
 - Ubuntu 26.04 PQ support: https://discourse.ubuntu.com/t/post-quantum-support-in-the-upcoming-26-04-lts/76840 (fetched 2026-12-04 by an earlier agent)
+- Cloud Load Balancing, Post-quantum TLS: https://docs.cloud.google.com/load-balancing/docs/post-quantum-tls (fetched 2026-12-05)
 - NIST FIPS 203 (ML-KEM): https://csrc.nist.gov/pubs/fips/203/final (standard)
 - NIST IR 8547 (transition timeline): https://nvlpubs.nist.gov/nistpubs/ir/2026/NIST.IR.8547.pdf (fetched 2026-12-04 by an earlier agent)

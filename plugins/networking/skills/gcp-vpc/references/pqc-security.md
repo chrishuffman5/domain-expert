@@ -12,7 +12,7 @@ GCP networking carries public-key crypto in Cloud VPN (Classic and HA VPN, IKEv1
 | IKE authentication | Pre-shared key (Cloud VPN supports PSK auth) | No public-key exposure; PSK strength matters | Low |
 | TLS to Google APIs | Private Google Access, PSC endpoints for Google APIs | Hybrid ML-KEM offered by `*.googleapis.com`; HNDL only if the client is classical | Medium |
 | TLS to published services | PSC service attachments behind internal/external LBs | Decided by the producer's LB or backend | Urgent for long-lived data |
-| External/internal Application and proxy LBs | Cloud Load Balancing (Cloud Armor in front) | PQ TLS is opt-in; classical by default | Urgent for internet traffic |
+| External/internal Application and proxy LBs | Cloud Load Balancing (Cloud Armor in front) | Hybrid ML-KEM on by default since October 2026, unless the SSL policy sets `post-quantum-key-exchange: DEFERRED` (allowed until October 2027) | Urgent for internet traffic |
 | Cloud Interconnect | Dedicated/Partner Interconnect, optional MACsec, HA VPN over Interconnect | No encryption unless MACsec or HA VPN over Interconnect is added | Medium |
 | Inter-region / backbone traffic | Google-managed encryption in transit | Symmetric at the data layer; key establishment not documented per hop [UNVERIFIED] | Low (verify for compliance) |
 
@@ -20,7 +20,7 @@ GCP networking carries public-key crypto in Cloud VPN (Classic and HA VPN, IKEv1
 
 - **Cloud VPN / HA VPN**: the supported IKE ciphers page (last updated 2026-12-02, fetched 2026-12-04) lists MODP groups 2/5/14/15/16/18 (plus 22-24), ECP groups 19/20/21, Curve25519 (group 31), AES-GCM-16 and AES-CBC. It does not mention post-quantum, ML-KEM, RFC 9370 additional key exchanges, or RFC 8784 PPK. No PQC support or roadmap for Cloud VPN found in vendor documentation as of 2026-12-04.
 - **Google APIs** (`*.googleapis.com`, which PSC for Google APIs and Private Google Access reach): Google states these endpoints offer hybrid ML-KEM key exchange.
-- **Cloud Load Balancing**: Application and proxy load balancers support opt-in `X25519MLKEM768` for TLS 1.3. The default remains classical.
+- **Cloud Load Balancing**: Application and proxy Network Load Balancers offer `X25519MLKEM768` (TLS 1.3) by default since October 2026. The SSL policy field `post-quantum-key-exchange: DEFERRED` turns it off only until October 2027.
 - **Cloud KMS**: ML-KEM, ML-DSA and SLH-DSA keys are GA (for envelope encryption and signing designs, not VPC transport).
 - **Roadmap**: Google's "PQC in plaintext" roadmap lists further services (e.g. GKE service mesh in 2026/2027). Cloud VPN is not named in the excerpts reused here. [UNVERIFIED: full roadmap not re-read this pass]
 
@@ -45,7 +45,7 @@ gcloud compute vpn-tunnels create tunnel-0 --ike-version=2 \
 
 - **Terminate IPsec on a PQC-capable NVA** in the VPC (strongSwan 6, FortiGate 7.6.1+, PAN-OS 11.1+/11.2+, Cisco virtual routers) using RFC 9370 hybrid ML-KEM or RFC 8784 PPK, and peer it with Cloud Router as an NCC router appliance spoke. See the `ipsec` and `vpn` skills.
 - **Interconnect**: enable MACsec where supported, or run HA VPN over Interconnect for IPsec on private paths (still classical IKE).
-- **Public apps**: enable the post-quantum TLS option on external Application Load Balancers. Keep Cloud Armor policies in front as usual.
+- **Public apps**: verify external Application Load Balancers' SSL policies do not set `post-quantum-key-exchange: DEFERRED` (PQ is on by default). Keep Cloud Armor policies in front as usual.
 - **Clients of Google APIs** (via PSC/PGA): use clients that offer hybrid ML-KEM (Go 1.24+ with `go` >= 1.24 in go.mod, OpenSSL 3.5+, current gcloud), or the PQ offer from `googleapis.com` is unused.
 
 ## Verification
@@ -79,7 +79,8 @@ openssl s_client -groups X25519MLKEM768 -tls1_3 \
 ## Sources
 
 - https://docs.cloud.google.com/network-connectivity/docs/vpn/concepts/supported-ike-ciphers (fetched 2026-12-04; last updated 2026-12-02; no PQC mention)
-- https://cloud.google.com/blog/products/identity-security/pqc-in-plaintext-google-clouds-post-quantum-cryptography-roadmap (googleapis.com hybrid ML-KEM, LB opt-in, Cloud KMS, roadmap; verified by earlier agents, reused)
+- https://cloud.google.com/blog/products/identity-security/pqc-in-plaintext-google-clouds-post-quantum-cryptography-roadmap (googleapis.com hybrid ML-KEM, Cloud KMS, roadmap; verified by earlier agents, reused)
+- https://docs.cloud.google.com/load-balancing/docs/post-quantum-tls (fetched 2026-12-05; LB PQ default-on since October 2026, `DEFERRED` until October 2027)
 - https://www.rfc-editor.org/rfc/rfc9370 (IETF RFC 9370; not fetched)
 - https://www.rfc-editor.org/rfc/rfc8784 (IETF RFC 8784; not fetched)
 - https://media.defense.gov/2022/Sep/07/2003071836/-1/-1/1/CSI_CNSA_2.0_FAQ_.PDF (NSA CNSA 2.0 FAQ; not fetched this pass)

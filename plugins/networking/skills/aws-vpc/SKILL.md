@@ -295,7 +295,7 @@ Automated path analysis between two endpoints:
 
 ## Post-Quantum Cryptography (PQC)
 
-As of 2026-12, AWS Site-to-Site VPN documents no post-quantum option (no ML-KEM/RFC 9370, no RFC 8784 PPK); PQ key exchange in a VPC comes from the services behind it: NLB/ALB `*-PQ-2025-09` policies, CloudFront, and KMS/ACM/Secrets Manager endpoints (also reached through interface endpoints) accept hybrid `X25519MLKEM768`.
+As of 2026-12, AWS Site-to-Site VPN documents no post-quantum option (no ML-KEM/RFC 9370, no RFC 8784 PPK); PQ key exchange in a VPC comes from the services behind it: NLB/ALB `*-PQ-2025-09` policies, CloudFront, and KMS/ACM/Secrets Manager and S3 endpoints (S3 since 2025-11-19, S3 interface endpoints since 2026-11-17; also reached through interface endpoints) accept hybrid `X25519MLKEM768`.
 
 - **Always treat Site-to-Site VPN as classical.** Recorded tunnels are harvest-now-decrypt-later exposed. Restrict tunnel options to IKEv2, AES-256-GCM, SHA-384, DH group 20+, and keep long-lived sensitive data inside PQ TLS or on a PQC-capable gateway you run (RFC 9370/PPK).
 - **PrivateLink does not add encryption.** An interface endpoint only forwards TLS, so PQC needs both a current SDK/CLI (PQ TLS minimum versions) and a service endpoint that offers ML-KEM.

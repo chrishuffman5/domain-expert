@@ -82,7 +82,7 @@ This is the most important distinction in IaC:
 
 IaC tools rarely have PQC settings of their own, but they decide PQC for what they deploy and they handle secrets in state.
 
-- PQ is opt-in on most cloud resources (for example AWS `ELBSecurityPolicy-TLS13-*-PQ-2025-09` policies, GCP load balancer PQ TLS); declare it explicitly in code and enforce it with policy-as-code.
+- PQ is opt-in on many cloud resources (for example AWS `ELBSecurityPolicy-TLS13-*-PQ-2025-09` policies); declare it explicitly in code and enforce it with policy-as-code. Where it is on by default (GCP load balancers since October 2026), enforce that no SSL policy sets `post-quantum-key-exchange: DEFERRED`.
 - State and plan files contain secrets: encrypt at rest (symmetric AES-256 is not a quantum priority), restrict access, and keep secrets out of state where the tool allows. OpenTofu has native state encryption; see the `opentofu` skill.
 - Terraform/OpenTofu/Pulumi providers are separate Go binaries; each needs Go 1.24+ (and a matching `go.mod` line) to offer hybrid ML-KEM to cloud APIs. See the `terraform` and `pulumi` skills.
 - Standards and migration planning: the security plugin's `pki` and `overview` skills.

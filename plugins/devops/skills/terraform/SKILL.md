@@ -231,7 +231,7 @@ As of 2026-12, Terraform has no PQC setting and no native state encryption. PQC 
 
 - Always use current providers; check a provider's Go line with `go version -m .terraform/providers/<host>/<ns>/<name>/<ver>/<os_arch>/terraform-provider-*`.
 - Always keep secrets out of state where possible (ephemeral resources from 1.10, write-only attributes per `references/versions/`, runtime secret fetches) and restrict backend access; never commit state or saved plans to Git.
-- Opt in to PQ TLS policies (for example ALB/NLB `ELBSecurityPolicy-TLS13-*-PQ-2025-09`, GCP load balancer PQ TLS) in the infrastructure you declare; defaults are classical.
+- Opt in to PQ TLS policies (for example ALB/NLB `ELBSecurityPolicy-TLS13-*-PQ-2025-09`) in the infrastructure you declare; AWS IaC defaults are classical. GCP load balancers are PQ by default since October 2026, so never declare an SSL policy with `post-quantum-key-exchange: DEFERRED` beyond a short workaround.
 - Prefer KMS-held keys over provider-generated private keys (`tls_private_key` writes keys into state); certificates and signatures stay classical until vendors ship ML-DSA.
 
 ## Version-Specific Guidance

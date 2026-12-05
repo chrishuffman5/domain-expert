@@ -276,7 +276,7 @@ As of 2026-12, ADK has no PQC option; calls to Gemini/Vertex AI go to `*.googlea
 
 - Always check the runtime per language before claiming PQ; Java/Kotlin on current LTS JDKs stay classical.
 - Never set `GODEBUG=tlsmlkem=0` or a classical `CurvePreferences` in Go agents.
-- Treat A2A peers and `McpToolset` HTTP servers as separate TLS endpoints whose PQC is decided by what terminates their HTTPS (Cloud Run/GKE behind a load balancer: PQ TLS is opt-in).
+- Treat A2A peers and `McpToolset` HTTP servers as separate TLS endpoints whose PQC is decided by what terminates their HTTPS (Cloud Run/GKE behind a Google Cloud load balancer: PQ TLS is on by default since October 2026; verify the SSL policy does not set `post-quantum-key-exchange: DEFERRED`).
 
 Sources: https://cloud.google.com/blog/products/identity-security/pqc-in-plaintext-google-clouds-post-quantum-cryptography-roadmap (fetched 2026-12-04 by an earlier agent); https://go.dev/doc/godebug (fetched 2026-12-04 by an earlier agent); https://docs.aws.amazon.com/sdkref/latest/guide/pqtls-details.html (fetched 2026-12-04 by an earlier agent)
 

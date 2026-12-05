@@ -281,7 +281,7 @@ Selection shortcuts: new to streaming -> Kinesis Data Streams; prefer open sourc
 
 ## Post-Quantum Cryptography (PQC)
 
-As of 2026-12, KMS, ACM, Secrets Manager and ECR endpoints accept hybrid `X25519MLKEM768` TLS, ALB/NLB offer it through opt-in `ELBSecurityPolicy-TLS13-*-PQ-2025-09` listener policies (console default; CLI/IaC default is classical), CloudFront offers it to viewers, and KMS has `ML_DSA_*` signing and `ML_KEM_*` keys. Whether a call is PQ-protected depends on the client SDK/runtime.
+As of 2026-12, KMS, ACM, Secrets Manager and ECR endpoints accept hybrid `X25519MLKEM768` TLS, as do regional S3, S3 Tables and S3 Express One Zone endpoints (since 2025-11-19) and S3 Vectors and S3 PrivateLink interface endpoints (since 2026-11-17), with no server-side setting, ALB/NLB offer it through opt-in `ELBSecurityPolicy-TLS13-*-PQ-2025-09` listener policies (console default; CLI/IaC default is classical), CloudFront offers it to viewers, and KMS has `ML_DSA_*` signing and `ML_KEM_*` keys. Whether a call is PQ-protected depends on the client SDK/runtime.
 
 - Always set a `-PQ-` listener policy explicitly in Terraform/CloudFormation/CDK. Why: the IaC default `ELBSecurityPolicy-2016-08` is classical, so un-pinned listeners stay harvest-now-decrypt-later exposed.
 - Always verify with CloudTrail `tlsDetails.keyExchange` rather than assuming; old SDKs, OpenSSL < 3.5 and Go modules below go 1.24 silently negotiate classical key exchange.

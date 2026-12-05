@@ -22,7 +22,7 @@ Jenkins is a Java application. Every TLS connection the controller terminates or
 - **JDK 27**: JEP 527 "Post-Quantum Hybrid Key Exchange for TLS 1.3" adds `X25519MLKEM768`, `SecP256r1MLKEM768`, `SecP384r1MLKEM1024`, with `X25519MLKEM768` **first in the default named-group list**. Configure with the `jdk.tls.namedGroups` system property. Sources: JEP 527; inside.java "JEP 527 targeted to JDK 27".
 - **JDK 24**: JEP 496 (ML-KEM) and JEP 497 (ML-DSA) add primitive APIs only; JSSE TLS stays classical before JDK 27. JDK 25 LTS therefore does **not** negotiate hybrid TLS. Sources: JEP 496, JEP 497, JEP 527.
 - **Jenkins on JDK 27**: whether Jenkins LTS supports running on JDK 27 (a non-LTS JDK) is [UNVERIFIED]; check the Jenkins Java support policy before planning on it. Realistically, the PQ path for HTTP/WebSocket traffic today is a reverse proxy.
-- **Reverse proxies**: nginx/HAProxy/Apache linked against OpenSSL 3.5+ offer `X25519MLKEM768` by default; cloud LBs need a PQ policy (AWS `ELBSecurityPolicy-TLS13-*-PQ-2025-09`, GCP opt-in, Azure Front Door default). Sources: OpenSSL 3.5 notes, AWS PQ TLS docs.
+- **Reverse proxies**: nginx/HAProxy/Apache linked against OpenSSL 3.5+ offer `X25519MLKEM768` by default; AWS LBs need a PQ policy (`ELBSecurityPolicy-TLS13-*-PQ-2025-09`); GCP load balancers (since October 2026) and Azure Front Door are PQ by default. Sources: OpenSSL 3.5 notes, AWS PQ TLS docs, Cloud Load Balancing post-quantum TLS docs.
 - **Agents' OS tools**: OpenSSH 10.0 defaults to `mlkem768x25519-sha256`; RHEL 10.1+ includes PQ in the DEFAULT crypto policy, RHEL 9.7 opt-in `DEFAULT:PQ`; Debian 13 / Ubuntu 26.04 ship OpenSSL 3.5. Sources: OpenSSH release notes, Red Hat, Debian, Ubuntu.
 - **Signatures**: no ML-DSA certificate, update-center signing, or SSH key support in Jenkins [UNVERIFIED roadmap].
 
@@ -101,4 +101,5 @@ sh 'ssh -v -o BatchMode=yes deploy@target true 2>&1 | grep "kex: algorithm"'
 - Ubuntu 26.04 PQ support: https://discourse.ubuntu.com/t/post-quantum-support-in-the-upcoming-26-04-lts/76840 (fetched 2026-12-04 by an earlier agent)
 - AWS SDK PQ TLS details / ELB PQ policies: https://docs.aws.amazon.com/sdkref/latest/guide/pqtls-details.html (fetched 2026-12-04 by an earlier agent)
 - OpenSSL 3.5 release notes: https://openssl-library.org/news/openssl-3.5-notes (located via search 2026-12-04 by an earlier agent, not fetched)
+- Cloud Load Balancing, Post-quantum TLS: https://docs.cloud.google.com/load-balancing/docs/post-quantum-tls (fetched 2026-12-05)
 - NIST FIPS 203 (ML-KEM): https://csrc.nist.gov/pubs/fips/203/final (standard)

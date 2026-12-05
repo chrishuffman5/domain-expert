@@ -201,7 +201,7 @@ Server Islands require an SSR adapter even if the rest of the site is static.
 
 As of 2026-12, a static Astro build has no server crypto at all: PQC is whatever the CDN or static host negotiates with the browser. On-demand rendering, Server Islands and Actions run on the adapter's runtime (`@astrojs/node` inherits Node's OpenSSL; Vercel/Netlify/Cloudflare adapters inherit the platform edge).
 
-- Always test the deployed host rather than Astro config: `openssl s_client -groups X25519MLKEM768 -tls1_3 -connect host:443`. Azure Front Door Standard/Premium offers hybrid ML-KEM by default; Google Cloud load balancers need an opt-in.
+- Always test the deployed host rather than Astro config: `openssl s_client -groups X25519MLKEM768 -tls1_3 -connect host:443`. Azure Front Door Standard/Premium offers hybrid ML-KEM by default; Google Cloud load balancers offer it by default since October 2026 unless the SSL policy defers it.
 - With `@astrojs/node` standalone, run Node 22.20+/24.9+ (bundled OpenSSL 3.5) or front it with a PQC-capable proxy.
 - Never hydrate an island just to RSA-encrypt form data in the browser; TLS already protects the submission, and browser WebCrypto has no standardized ML-KEM yet.
 

@@ -278,7 +278,7 @@ For vendor-specific implementation guidance, use:
 
 ## Post-Quantum Cryptography (PQC)
 
-As of 2026-12, all three providers terminate hybrid ML-KEM TLS somewhere but default it differently: AWS (KMS/ACM/Secrets Manager endpoints, CloudFront viewers; ALB/NLB opt-in `-PQ-` policies), Google (googleapis.com endpoints; load balancers opt-in), Azure (Front Door on by default; App Gateway and Key Vault none). AWS KMS and Google Cloud KMS have ML-DSA keys; Azure Key Vault has no PQC key types.
+As of 2026-12, all three providers terminate hybrid ML-KEM TLS somewhere but default it differently: AWS (KMS/ACM/Secrets Manager endpoints, CloudFront viewers; ALB/NLB opt-in `-PQ-` policies), Google (googleapis.com endpoints; load balancers on by default since October 2026), Azure (Front Door on by default; App Gateway and Key Vault none). AWS KMS and Google Cloud KMS have ML-DSA keys; Azure Key Vault has no PQC key types.
 
 - Always prioritize key exchange on internet-facing edges (load balancers, CDNs, API front doors) over certificates. Why: harvest-now-decrypt-later targets the handshake, and public CAs cannot issue PQC certificates yet.
 - Always check the client side too: SDKs, CLIs and workloads only get ML-KEM on OpenSSL 3.5+, Go 1.24+, Node 22.20+, .NET 10 or JDK 27+ runtimes.

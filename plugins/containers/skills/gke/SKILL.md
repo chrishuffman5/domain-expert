@@ -308,10 +308,10 @@ Only allows images signed by trusted attestors. Prevents deploying unscanned or 
 
 ## Post-Quantum Cryptography (PQC)
 
-As of 2026-12, Google states `*.googleapis.com` endpoints offer hybrid ML-KEM key exchange, Application/proxy load balancers support opt-in `X25519MLKEM768` for TLS 1.3, Cloud KMS has GA ML-KEM/ML-DSA/SLH-DSA keys, and "GKE service mesh" PQC is on the 2026/2027 roadmap. No GKE-specific statement covers the cluster API endpoint, but GKE 1.33+ runs Go 1.24+ Kubernetes, which defaults to `X25519MLKEM768`.
+As of 2026-12, Google states `*.googleapis.com` endpoints offer hybrid ML-KEM key exchange, Application/proxy load balancers offer `X25519MLKEM768` for TLS 1.3 by default since October 2026, Cloud KMS has GA ML-KEM/ML-DSA/SLH-DSA keys, and "GKE service mesh" PQC is on the 2026/2027 roadmap. No GKE-specific statement covers the cluster API endpoint, but GKE 1.33+ runs Go 1.24+ Kubernetes, which defaults to `X25519MLKEM768`.
 
 - Always verify the cluster endpoint with `openssl s_client -connect <endpoint>:443 -tls1_3 -groups X25519MLKEM768` (OpenSSL 3.5+), and keep gcloud/kubectl on current Go 1.24+ builds. Why: mixed versions silently fall back to classical key exchange.
-- Always enable the post-quantum TLS option on GKE Gateway/Ingress load balancers. Why: it is opt-in, and the default stays classical.
+- Always verify GKE Gateway/Ingress load balancers are not deferring post-quantum TLS. Why: it is on by default, but an SSL policy with `post-quantum-key-exchange: DEFERRED` turns it off until October 2027.
 - Prefer Cloud KMS-backed application-layer Secrets encryption, and consider ML-DSA KMS keys for Binary Authorization attestors once your signing tooling supports them. [UNVERIFIED that Binary Authorization accepts ML-DSA]
 
 See the `kubernetes` skill's PQC section for Go inheritance, etcd, and verification detail.

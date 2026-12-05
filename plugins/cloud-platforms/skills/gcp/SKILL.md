@@ -181,9 +181,9 @@ Event Sources -> Eventarc -> Cloud Run/Functions -> Downstream (BigQuery, Firest
 
 ## Post-Quantum Cryptography (PQC)
 
-As of 2026-12, Google states `*.googleapis.com` endpoints offer hybrid ML-KEM key exchange, Application/proxy load balancers support opt-in `X25519MLKEM768` on TLS 1.3, and Cloud KMS has GA ML-KEM, ML-DSA and SLH-DSA keys; GKE service mesh PQC is on the 2026/2027 roadmap.
+As of 2026-12, Google states `*.googleapis.com` endpoints offer hybrid ML-KEM key exchange, Application/proxy load balancers offer `X25519MLKEM768` on TLS 1.3 by default since October 2026, and Cloud KMS has GA ML-KEM, ML-DSA and SLH-DSA keys; GKE service mesh PQC is on the 2026/2027 roadmap.
 
-- Always enable the post-quantum option on external load balancers. Why: it is opt-in and the default stays classical (harvest-now-decrypt-later exposed).
+- Always verify external load balancers are not deferring post-quantum TLS. Why: it is on by default, but an SSL policy with `post-quantum-key-exchange: DEFERRED` keeps it classical (harvest-now-decrypt-later exposed) until October 2027.
 - Always keep clients on PQ-capable stacks (Go 1.24+ with go.mod `go` >= 1.24, OpenSSL 3.5+, Node 22.20+); googleapis.com only negotiates ML-KEM when the client offers it.
 - Keep CMEK keys symmetric; move RSA `ASYMMETRIC_DECRYPT` usage for long-lived data to envelope encryption or Cloud KMS ML-KEM, and use ML-DSA/SLH-DSA keys for new long-lived signatures. See the `gke` and `gcp-iam` skills.
 

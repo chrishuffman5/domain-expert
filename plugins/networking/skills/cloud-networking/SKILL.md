@@ -200,11 +200,11 @@ Managed multi-cloud connectivity:
 
 ## Post-Quantum Cryptography (PQC)
 
-As of 2026-12, none of the three providers' managed site-to-site VPNs (AWS Site-to-Site VPN, Azure VPN Gateway, GCP Cloud VPN) document ML-KEM, RFC 9370 or RFC 8784 PPK; PQ key exchange in cloud networking comes from the L7 edges and API endpoints (AWS ELB `-PQ-` policies and CloudFront, Azure Front Door, GCP load balancer opt-in, AWS/Google API endpoints).
+As of 2026-12, none of the three providers' managed site-to-site VPNs (AWS Site-to-Site VPN, Azure VPN Gateway, GCP Cloud VPN) document ML-KEM, RFC 9370 or RFC 8784 PPK; PQ key exchange in cloud networking comes from the L7 edges and API endpoints (AWS ELB `-PQ-` policies and CloudFront, Azure Front Door, GCP load balancers by default, AWS/Google API endpoints).
 
 - **Always treat managed cloud VPN and cross-cloud tunnels as classical.** Recorded tunnels are harvest-now-decrypt-later exposed. Carry long-lived sensitive data inside PQ TLS, or terminate IPsec on PQC-capable NVAs you run.
 - **Private connectivity (PrivateLink, Private Endpoints, PSC, Interconnect/ExpressRoute/DX) is not encryption.** PQC still depends on the TLS endpoint and the client stack. Add MACsec on private circuits where offered.
-- **Never assume PQ is on by default at the edge.** AWS ELB (in IaC) and GCP load balancers are opt-in; Azure Front Door is on by default.
+- **Never assume PQ is on by default at the edge.** AWS ELB (in IaC) is opt-in; GCP load balancers and Azure Front Door are on by default, but a GCP SSL policy can defer it (`post-quantum-key-exchange: DEFERRED`, until October 2027), so verify.
 
 See the `aws-vpc`, `azure-vnet` and `gcp-vpc` skills for per-provider detail, and the `ipsec` and `vpn` skills for PQ IPsec.
 
