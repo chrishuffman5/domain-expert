@@ -122,5 +122,4 @@ Packet capture: in Wireshark, the TLS ClientHello `key_share` / ServerHello show
 - NIST FIPS 204 (ML-DSA): https://csrc.nist.gov/pubs/fips/204/final (fetched 2026-12-04 by a sibling agent; reused)
 - NIST FIPS 205 (SLH-DSA): https://csrc.nist.gov/pubs/fips/205/final (fetched 2026-12-04 by a sibling agent; reused)
 - IETF draft-ietf-tls-ecdhe-mlkem: https://datatracker.ietf.org/doc/draft-ietf-tls-ecdhe-mlkem/ (fetched 2026-12-04 by a sibling agent; reused)
-- IANA DNS Security Algorithm Numbers: https://www.iana.org/assignments/dns-sec-alg-numbers/ (not fetched; fetch budget exhausted)
 - NIST IR 8547 (transition timeline): https://nvlpubs.nist.gov/nistpubs/ir/2026/NIST.IR.8547.pdf (fetched 2026-12-04 by another agent)

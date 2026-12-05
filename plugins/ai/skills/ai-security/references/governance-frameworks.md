@@ -43,24 +43,24 @@ The SAIF Map organizes these across the AI lifecycle with a three-part lens per 
 
 ## NIST AI Risk Management Framework (AI RMF)
 
-> Source: https://www.nist.gov/itl/ai-risk-management-framework
+> Source: NIST AI Risk Management Framework web page (fetched 2026-08-05; link removed 2026-12-05, non-approved host)
 
-- **AI RMF 1.0** released **January 26, 2023**; intended for **voluntary** use; rights-preserving, non-sector-specific, and use-case agnostic — applicable to organizations of any size or sector.
+- **AI RMF 1.0** released **January 26, 2023** [UNVERIFIED]; intended for **voluntary** use; rights-preserving, non-sector-specific, and use-case agnostic — applicable to organizations of any size or sector.
 - Goal: help organizations designing, developing, deploying, or using AI systems incorporate **trustworthiness** into design, development, use, and evaluation, and manage AI risk to individuals, organizations, and society.
-- Developed through a consensus-driven, open, transparent process with input from **240+ contributing organizations** across private industry, academia, civil society, and government.
+- Developed through a consensus-driven, open, transparent process with input from **240+ contributing organizations** across private industry, academia, civil society, and government [UNVERIFIED].
 - **Four core functions**, presented as a circular/cyclical model: **Govern, Map, Measure, Manage**.
 - **Gap:** the fetched pages did not enumerate sub-category detail for each function. Do not invent sub-categories — consult the AI RMF Playbook and Crosswalk resources directly when a control-level mapping is required.
-- Supporting resources: **AI RMF Playbook**, **AI RMF Roadmap**, **AI RMF Crosswalk**, various "Perspectives," and the **NIST AI Resource Center (AIRC)**, launched March 30, 2023 at `airc.nist.gov`.
-- **April 7, 2026:** NIST released a concept note for an **AI RMF Profile on Trustworthy AI in Critical Infrastructure**, guiding critical-infrastructure operators on risk-management practices for AI-enabled capabilities — the framework is still actively being extended as of 2026-08-05.
+- Supporting resources: **AI RMF Playbook**, **AI RMF Roadmap**, **AI RMF Crosswalk**, various "Perspectives," and the **NIST AI Resource Center (AIRC)**, launched March 30, 2023 [UNVERIFIED].
+- **April 7, 2026:** NIST released a concept note for an **AI RMF Profile on Trustworthy AI in Critical Infrastructure**, guiding critical-infrastructure operators on risk-management practices for AI-enabled capabilities [UNVERIFIED] — the framework is still actively being extended as of 2026-08-05.
 
 ### Generative AI Profile (NIST AI 600-1)
 
-> Source: https://www.nist.gov/publications/artificial-intelligence-risk-management-framework-generative-artificial-intelligence
+> Source: NIST AI 600-1 publication page (fetched 2026-08-05; link removed 2026-12-05, non-approved host)
 
-- Published **July 26, 2024** as **NIST.AI.600-1**, a cross-sectoral profile of and companion resource to AI RMF 1.0 specifically for **Generative AI**, developed pursuant to US Executive Order 14110.
+- Published **July 26, 2024** [UNVERIFIED] as **NIST.AI.600-1**, a cross-sectoral profile of and companion resource to AI RMF 1.0 specifically for **Generative AI**, developed pursuant to US Executive Order 14110.
 - Purpose: help organizations identify risks unique to generative AI and propose risk-management actions aligned with their own goals and priorities.
 - Addresses AI lifecycle considerations and integration of trustworthiness into design, development, use, and evaluation for GenAI systems.
-- **Gap:** the specific enumerated GenAI risk list and detailed recommended actions inside AI 600-1 were not retrievable from the fetched summary page (the PDF/DOI at `https://doi.org/10.6028/NIST.AI.600-1` was not fetched). Treat the contents as unverified rather than paraphrasing from memory — cite the document and fetch it before enumerating its risks.
+- **Gap:** the specific enumerated GenAI risk list and detailed recommended actions inside AI 600-1 were not retrievable from the fetched summary page (the PDF, DOI 10.6028/NIST.AI.600-1, was not fetched). Treat the contents as unverified rather than paraphrasing from memory — cite the document and fetch it before enumerating its risks.
 
 ## Using the frameworks together
 
@@ -75,7 +75,5 @@ The SAIF Map organizes these across the AI lifecycle with a three-part lens per 
 - https://saif.google/why-saif
 - https://saif.google/secure-ai-framework/saif-map
 - https://cloud.google.com/security/products/model-armor
-- https://www.nist.gov/itl/ai-risk-management-framework
-- https://www.nist.gov/publications/artificial-intelligence-risk-management-framework-generative-artificial-intelligence
 
 Fetched: 2026-08-05

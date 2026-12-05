@@ -202,7 +202,7 @@ description: |
   replies.
   
   References:
-  - https://attack.mitre.org/techniques/T1534/
+  - MITRE ATT&CK T1534 (Internal Spearphishing)
 
 type: "rule"
 severity: "high"
@@ -234,7 +234,7 @@ tags:
   - "Impersonation"
 
 references:
-  - "https://attack.mitre.org/techniques/T1534/"
+  - "MITRE ATT&CK T1534"
 
 testing_emails:
   - plain_text: "John, I need you to process an urgent wire transfer..."

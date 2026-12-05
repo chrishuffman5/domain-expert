@@ -37,7 +37,7 @@ Use the exact edition and artifacts that will run in production. A repository li
 ## Verification Procedure
 
 1. Identify every production artifact, transitive image, plugin, and required operational feature.
-2. Verify the license from the upstream repository and the [OSI license list](https://opensource.org/licenses). Record mixed-license and open-core directories separately.
+2. Verify the license from the upstream repository and the OSI-approved license list. Record mixed-license and open-core directories separately.
 3. Verify the supported release and security-advisory channel. Reject end-of-life branches and undocumented binaries.
 4. Review upstream hardening guidance against the proposed topology. Product capability does not prove deployment safety.
 5. Check release provenance, signatures, checksums, SBOM availability, maintainer controls, and repository posture. Treat missing evidence as a risk, not as success.
@@ -52,9 +52,7 @@ Use the exact edition and artifacts that will run in production. A repository li
 - [NIST Contingency Planning Guide (SP 800-34 Rev. 1)](https://csrc.nist.gov/pubs/sp/800/34/r1/upd1/final)
 - [NIST Incident Response Recommendations (SP 800-61 Rev. 3)](https://csrc.nist.gov/pubs/sp/800/61/r3/final)
 - [NIST Key Management Recommendations (SP 800-57 Part 1 Rev. 5)](https://csrc.nist.gov/pubs/sp/800/57/pt1/r5/final)
-- [SLSA supply-chain framework](https://slsa.dev/)
 - [OpenSSF Scorecard](https://scorecard.dev/)
-- [CycloneDX specification](https://cyclonedx.org/specification/overview/)
 - [Sigstore Cosign documentation](https://docs.sigstore.dev/cosign/)
 
 ### Application and identity
@@ -64,7 +62,6 @@ Use the exact edition and artifacts that will run in production. A repository li
 - [FastAPI security documentation](https://fastapi.tiangolo.com/tutorial/security/)
 - [Next.js security advisories](https://nextjs.org/blog/security)
 - [Keycloak security documentation](https://www.keycloak.org/security)
-- [OWASP Application Security Verification Standard](https://owasp.org/www-project-application-security-verification-standard/)
 
 ### Runtime, delivery, and observability
 
@@ -105,8 +102,6 @@ Use the exact edition and artifacts that will run in production. A repository li
 - [Linkerd release channels](https://linkerd.io/releases/)
 - [OpenTofu repository and license](https://github.com/opentofu/opentofu)
 - [HashiCorp licensing FAQ](https://www.hashicorp.com/en/bsl)
-- [GNU Affero General Public License text](https://www.gnu.org/licenses/agpl-3.0.en.html)
-- [OSI AGPL-3.0 entry](https://opensource.org/license/agpl-v3)
 - [Apache CloudStack](https://cloudstack.apache.org/)
 - [OpenStack](https://www.openstack.org/)
 

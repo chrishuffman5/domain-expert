@@ -56,7 +56,7 @@ In TLM, inventory views and discovery scans report algorithm per certificate; us
 ## 5. Interim hardening
 
 - Run Quantum Central or TLM discovery to build the crypto inventory and flag quantum-vulnerable endpoints.
-- Shorten public TLS validity ahead of the CA/B schedule (200 days from 2026-03-15, 47 days from 2029-03-15) and automate via ACME/TLM agents.
+- Shorten public TLS validity ahead of the CA/B schedule (200 days from 2026-03-15, 47 days from 2029-03-15) [UNVERIFIED] and automate via ACME/TLM agents.
 - Prefer ECDSA for public certs (smaller handshakes leave room for ML-KEM key shares).
 - Stand up a PQC private root in DigiCert Private CA now for internal mTLS and device identity pilots.
 
@@ -72,4 +72,3 @@ In TLM, inventory views and discovery scans report algorithm per certificate; us
 - https://docs.digicert.com/en/trust-lifecycle-manager/post-quantum-cryptography-pqc.html (fetched 2026-12-04)
 - https://docs.digicert.com/en/trust-lifecycle-manager/post-quantum-cryptography-pqc/issue-pqc-dilithium-certificates.html (located 2026-12-04 via search; not fetched, fetch budget exhausted)
 - https://docs.digicert.com/zf/digicert-private-ca/use-post-quantum-cryptography.html (located 2026-12-04 via search; not fetched)
-- https://cabforum.org/2025/04/11/ballot-sc081v3-introduce-schedule-of-reducing-validity-and-data-reuse-periods/ (located 2026-12-04 via search; not fetched)

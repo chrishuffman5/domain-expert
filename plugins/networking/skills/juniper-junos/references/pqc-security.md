@@ -93,6 +93,5 @@ openssl s_client -connect <device>:<gnmi-port> -tls1_3 -groups X25519MLKEM768 </
 - https://www.juniper.net/documentation/us/en/software/junos/vpn-ipsec/topics/topic-map/quantum-safe-ipsec-vpn.html (fetched 2026-12-04)
 - https://www.rfc-editor.org/rfc/rfc8784 (IETF, PPK)
 - https://www.rfc-editor.org/rfc/rfc9370 (IETF, multiple key exchanges)
-- https://www.etsi.org/deliver/etsi_gs/QKD/001_099/014/ (ETSI GS QKD 014 key delivery API; not fetched)
 - https://csrc.nist.gov/pubs/fips/203/final (NIST)
 - https://media.defense.gov/2022/Sep/07/2003071836/-1/-1/1/CSI_CNSA_2.0_FAQ_.PDF (NSA CNSA 2.0)

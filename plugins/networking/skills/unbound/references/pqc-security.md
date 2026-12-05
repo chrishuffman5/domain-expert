@@ -95,4 +95,3 @@ For the outgoing leg, capture on port 853 and inspect the ServerHello `key_share
 - Cloudflare PQC overview: https://developers.cloudflare.com/ssl/post-quantum-cryptography/ (fetched 2026-12-04 by a sibling agent; reused)
 - NIST FIPS 203/204/205: https://csrc.nist.gov/pubs/fips/203/final , https://csrc.nist.gov/pubs/fips/204/final , https://csrc.nist.gov/pubs/fips/205/final (fetched 2026-12-04 by a sibling agent; reused)
 - IETF draft-ietf-tls-ecdhe-mlkem: https://datatracker.ietf.org/doc/draft-ietf-tls-ecdhe-mlkem/ (fetched 2026-12-04 by a sibling agent; reused)
-- IANA DNS Security Algorithm Numbers: https://www.iana.org/assignments/dns-sec-alg-numbers/ (not fetched; fetch budget exhausted)

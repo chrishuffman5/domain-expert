@@ -55,9 +55,9 @@ Notes:
 ### CA/Browser Forum and the public Web PKI
 
 - **TLS server certificates**: no PQC algorithm is permitted in the TLS Baseline Requirements as of 2026-12-04. Competing ML-DSA ballot proposals were discussed in the Server Certificate Working Group in 2026 [UNVERIFIED: ballot numbers and outcome not confirmed]. DigiCert states CertCentral does not issue publicly trusted ML-DSA, SLH-DSA, or ML-KEM certificates.
-- **S/MIME**: Ballot SMC-013 "Enable PQC Algorithms for S/MIME" (cabforum.org, 2025-07) [UNVERIFIED: confirm adoption and permitted parameter sets in the current S/MIME BR before issuing].
+- **S/MIME**: Ballot SMC-013 "Enable PQC Algorithms for S/MIME" (CA/B Forum, 2025-07) [UNVERIFIED: confirm adoption and permitted parameter sets in the current S/MIME BR before issuing].
 - **Merkle Tree Certificates (MTC)**: Let's Encrypt (2026-06-03) chose MTCs as its path for post-quantum Web PKI authentication, targeting a staging environment in late 2026 and production in 2027, because ML-DSA-44 signatures (2,420 bytes vs 64 for P-256) push a full chain past ~10 KB per handshake.
-- **Lifetimes**: Ballot SC-081v3 (April 2025; schedule below from memory of the ballot text, re-check the BR before quoting) cuts maximum TLS validity to 200 days from 2026-03-15, 100 days from 2027-03-15, and 47 days from 2029-03-15, with DCV reuse falling to 10 days. Short lifetimes are what make a future algorithm swap of leaf certificates a renewal event rather than a project.
+- **Lifetimes**: Ballot SC-081v3 (April 2025; schedule below from memory of the ballot text, re-check the BR before quoting) cuts maximum TLS validity to 200 days from 2026-03-15, 100 days from 2027-03-15, and 47 days from 2029-03-15, with DCV reuse falling to 10 days [UNVERIFIED]. Short lifetimes are what make a future algorithm swap of leaf certificates a renewal event rather than a project.
 
 Directive: for the public web, deploy hybrid ML-KEM key exchange now and keep classical (ECDSA P-256/P-384) certificates. Never plan on publicly trusted ML-DSA TLS leaves before a BR ballot and root program policy allow them.
 
@@ -152,12 +152,8 @@ Size check: measure handshake bytes with `openssl s_client -msg` or a packet cap
 - https://docs.digicert.com/en/platform-overview/digicert-solutions-for-post-quantum-computing.html (fetched 2026-12-04)
 - https://letsencrypt.org/2026/06/03/pq-certs.html (fetched 2026-12-04)
 - https://smallstep.com/blog/post-quantum-cryptography-at-smallstep/ (fetched 2026-12-04)
-- https://www.nist.gov/news-events/news/2024/08/announcing-approval-three-federal-information-processing-standards-fips (located 2026-12-04 via search; page not fetched, fetch budget exhausted)
+- NIST FIPS 203/204/205: https://csrc.nist.gov/pubs/fips/203/final , https://csrc.nist.gov/pubs/fips/204/final , https://csrc.nist.gov/pubs/fips/205/final (approved-host replacement for a NIST news page, 2026-12-05; not fetched)
 - https://csrc.nist.gov/Projects/stateful-hash-based-signatures (SP 800-208) (located 2026-12-04 via search; page not fetched, fetch budget exhausted)
 - https://nvlpubs.nist.gov/nistpubs/ir/2026/NIST.IR.8547.pdf (located 2026-12-04 via search; page not fetched, fetch budget exhausted)
 - https://www.rfc-editor.org/info/rfc9881 (fetched 2026-12-04)
 - https://datatracker.ietf.org/group/lamps/documents/ (fetched 2026-12-04)
-- https://cabforum.org/2025/04/11/ballot-sc081v3-introduce-schedule-of-reducing-validity-and-data-reuse-periods/ (located 2026-12-04 via search; page not fetched, fetch budget exhausted)
-- https://cabforum.org/2025/07/02/ballot-smc-013/ (located 2026-12-04 via search; page not fetched, fetch budget exhausted)
-- https://groups.google.com/a/groups.cabforum.org/g/servercert/c/tCCFCVb-im8 (ML-DSA ballot proposals thread) (located 2026-12-04 via search; page not fetched, fetch budget exhausted)
-- https://www.nsa.gov/Press-Room/News-Highlights/Article/Article/3148990/nsa-releases-future-quantum-resistant-qr-algorithm-requirements-for-national-se/ (located 2026-12-04 via search; page not fetched, fetch budget exhausted)

@@ -4,17 +4,17 @@ Read when the request cites an `LLM0x` identifier, asks for coverage of "the OWA
 
 ## Edition and versioning
 
-> Source: https://genai.owasp.org/resource/owasp-top-10-for-llm-applications-2025/
+> Source: OWASP Top 10 for LLM Applications 2025 resource page (fetched 2026-08-05; link removed 2026-12-05, non-approved host)
 
-- Published **2024-11-17** as the "2025" edition. The OWASP GenAI Security Project labels the list by the year it applies to, not the year it shipped — expect confusion in audit documents and state the publication date explicitly.
+- Published **2024-11-17** [UNVERIFIED] as the "2025" edition. The OWASP GenAI Security Project labels the list by the year it applies to, not the year it shipped — expect confusion in audit documents and state the publication date explicitly.
 - Started in 2023 as a community-driven effort. The 2025 edition reflects real-world incidents, emerging attack techniques, and the growth of **agentic AI**.
 - Relative to the prior (2023/24) list: two new categories added, several entries substantially reworked, risks reordered on community feedback, overlapping entries consolidated.
 - Headline reordering: **Prompt Injection holds #1 for the second consecutive edition**; **Sensitive Information Disclosure moved from 6th to 2nd**.
-- Full PDF: `https://owasp.org/www-project-top-10-for-large-language-model-applications/assets/PDF/OWASP-Top-10-for-LLMs-v2025.pdf` (large; prefer the HTML resource pages for quick reference).
+- A full PDF edition is published by the OWASP GenAI Security Project (link removed 2026-12-05, non-approved host).
 
 ## The ten categories
 
-> Source: https://genai.owasp.org/llm-top-10/
+> Source: OWASP GenAI Security Project LLM Top 10 page (fetched 2026-08-05; link removed 2026-12-05, non-approved host)
 
 ### LLM01:2025 — Prompt Injection
 
@@ -78,7 +78,7 @@ An LLM operating without resource constraints, enabling denial-of-wallet (excess
 
 ## Mapping notes
 
-> Source: https://genai.owasp.org/llm-top-10/
+> Source: OWASP GenAI Security Project LLM Top 10 page (fetched 2026-08-05; link removed 2026-12-05, non-approved host)
 
 - LLM01 is the entry point for most agent- and MCP-specific attacks. The lethal trifecta, tool poisoning, and confused-deputy patterns are specializations of **LLM01 combined with LLM06**.
 - LLM08 is the RAG-specific category most relevant to retrieval-augmented agent architectures.
@@ -86,8 +86,6 @@ An LLM operating without resource constraints, enabling denial-of-wallet (excess
 
 ## Sources
 
-- https://genai.owasp.org/resource/owasp-top-10-for-llm-applications-2025/
-- https://genai.owasp.org/llm-top-10/
-- https://owasp.org/www-project-top-10-for-large-language-model-applications/assets/PDF/OWASP-Top-10-for-LLMs-v2025.pdf
+- No approved-host link: the OWASP Top 10 for LLM Applications 2025 page is a non-approved host (link removed 2026-12-05 pending owner vetting); content above was fetched 2026-08-05.
 
 Fetched: 2026-08-05
