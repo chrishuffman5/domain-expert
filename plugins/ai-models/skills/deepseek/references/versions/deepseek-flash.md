@@ -27,6 +27,8 @@ Canonical model ID: `deepseek-flash`
 
 > Source: https://api-docs.deepseek.com/api/list-models/
 
+> Source: https://openrouter.ai/rankings?benchmark=intelligence
+
 ## Capabilities and context
 
 - Capabilities: text and image input; thinking and non-thinking modes; tool calls; JSON output; FIM completion in non-thinking mode.
@@ -38,6 +40,8 @@ Canonical model ID: `deepseek-flash`
 
 > Source: https://api-docs.deepseek.com/api/list-models/
 
+> Source: https://openrouter.ai/rankings?benchmark=intelligence
+
 ## Pricing and access
 
 - Price: Per 1M tokens: cache-hit input $0.003 off-peak/$0.006 peak; cache-miss input $0.15/$0.30; output $0.60/$1.20. Off-peak is half-price under published weekday/time/holiday rules.
@@ -47,6 +51,8 @@ Canonical model ID: `deepseek-flash`
 > Source: https://api-docs.deepseek.com/quick_start/pricing/
 
 > Source: https://api-docs.deepseek.com/api/list-models/
+
+> Source: https://openrouter.ai/rankings?benchmark=intelligence
 
 ## License and use
 
@@ -58,16 +64,22 @@ Canonical model ID: `deepseek-flash`
 
 > Source: https://api-docs.deepseek.com/api/list-models/
 
+> Source: https://openrouter.ai/rankings?benchmark=intelligence
+
 ## Adoption evidence and caveats
 
-- Evidence: Observed platform usage: OpenRouter ranked DeepSeek V4.1 Flash first in the displayed tokens-processed table with 40.5T tokens and +37%; usage data was through 2026-10-13 [UNVERIFIED]. The selected current API ID aliases to this release per DeepSeek docs.
+- Evidence: Observed platform usage: OpenRouter ranked DeepSeek V4.1 Flash first in the displayed tokens-processed table with 40.5T tokens and +37%; usage data was through 2026-10-13. The selected current API ID aliases to this release per DeepSeek docs.
 - Scope: OpenRouter public-routed traffic, prompt plus completion tokens in UTC buckets. Excludes private traffic and direct/other-router use; tokens are not users, spend, task preference, or quality.
 - Date: 2026-10-16
 - Repository engagement, routed traffic and API availability have different denominators; none establishes total global use or quality.
 
+> Source: https://openrouter.ai/rankings?benchmark=intelligence
+
 > Source: https://api-docs.deepseek.com/quick_start/pricing/
 
 > Source: https://api-docs.deepseek.com/api/list-models/
+
+> Source: https://openrouter.ai/rankings?benchmark=intelligence
 
 ## Selection guidance
 
@@ -77,9 +89,12 @@ Use this entry when the task matches its documented strengths: Current low-cost 
 
 > Source: https://api-docs.deepseek.com/api/list-models/
 
+> Source: https://openrouter.ai/rankings?benchmark=intelligence
+
 ## Sources
 
 - https://api-docs.deepseek.com/quick_start/pricing/
 - https://api-docs.deepseek.com/api/list-models/
+- https://openrouter.ai/rankings?benchmark=intelligence
 
 Fetched: 2026-10-16

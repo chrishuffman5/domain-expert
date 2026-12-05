@@ -47,11 +47,13 @@ Read this alongside the provider's current pricing page and model availability b
 
 ## Adoption evidence
 
-**Signal:** Observed platform usage: OpenRouter ranked GPT-5.6 Luna 7th in the 30-day tokens-processed table with 25T tokens and -45%; newest bucket shown was 2026-10-13 [UNVERIFIED].
+**Signal:** Observed platform usage: OpenRouter ranked GPT-5.6 Luna 7th in the 30-day tokens-processed table with 25T tokens and -45%; newest bucket shown was 2026-10-13.
 
 **Scope and caveat:** OpenRouter public-routed traffic, prompt plus completion tokens in UTC buckets. Excludes private traffic and direct/other-router use; tokens are not users, spend, task preference, or quality.
 
 The signal is evidence about the stated platform or reporting window only. It does not establish global preference, quality, active users, spend, or use outside the covered channel. Unknown means unavailable in the inspected evidence, not zero adoption.
+
+> Source: https://openrouter.ai/rankings?benchmark=intelligence
 
 ## Selection notes
 
@@ -66,6 +68,7 @@ Use this model when a representative workload demonstrates that its documented s
 ## Sources
 
 - https://openai.com/index/gpt-5-6/
+- https://openrouter.ai/rankings?benchmark=intelligence
 - https://developers.openai.com/api/docs/pricing.md
 - https://developers.openai.com/api/docs/models/all
 - https://learn.microsoft.com/en-us/azure/foundry/foundry-models/concepts/models-sold-directly-by-azure

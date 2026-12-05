@@ -54,6 +54,7 @@ The set does not establish a universal “best” model, relative benchmark supe
 
 ## Method sources
 
+- OpenRouter [model rankings and scope](https://openrouter.ai/rankings?benchmark=intelligence)
 - OpenRouter [daily token totals dataset/API](https://openrouter.ai/docs/api/api-reference/datasets/daily-token-totals-for-top-50-models)
 - Hugging Face [model download statistics](https://huggingface.co/docs/hub/models-download-stats)
 - Hugging Face [publisher analytics](https://huggingface.co/docs/hub/publisher-analytics)

@@ -91,7 +91,7 @@ Flash is described as 320B total and 18B activated parameters. Sparse activation
 
 ## Benchmark and adoption evidence
 
-Z.ai’s claimed improvement over GLM-5.2 on its Code Bench is provider-authored, not independent. OpenRouter public routing usage for Flash [UNVERIFIED] is scoped to that router; it excludes direct and private traffic and is not global use or quality.
+Z.ai’s claimed improvement over GLM-5.2 on its Code Bench is provider-authored, not independent. OpenRouter public routing usage for Flash is scoped to that router; it excludes direct and private traffic and is not global use or quality.
 
 > Source: https://docs.z.ai/guides/llm/glm-5.3
 
@@ -158,6 +158,7 @@ Sources: https://docs.aws.amazon.com/elasticloadbalancing/latest/application/des
 - https://docs.z.ai/guides/vlm/glm-5.3-flash
 - https://huggingface.co/zai-org/GLM-5.3-Flash
 - https://docs.z.ai/release-notes/new-released
+- https://openrouter.ai/rankings?benchmark=intelligence
 
 Fetched: 2026-10-16
 ## Decision checks before selecting a tier

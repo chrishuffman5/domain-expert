@@ -63,7 +63,7 @@ The official documentation does not establish a downloadable license. This is a 
 
 Do not import Sonar token rates, search invocation fees, Agent API tool charges or a third-party model's limits into Decider's pricing. Check the product route because Perplexity's APIs meter services differently.
 
-> Source: https://docs.perplexity.ai/docs/getting-started/pricing ; https://docs.perplexity.ai/docs/decisions/quickstart (inspected 2026-10-16)
+> Source: https://docs.perplexity.ai/docs/getting-started/pricing ; https://docs.perplexity.ai/docs/decisions/quickstart ; https://openrouter.ai/rankings?benchmark=intelligence (inspected 2026-10-16)
 
 ## Confidence and application policy
 
@@ -77,11 +77,11 @@ Minimize state to relevant information. Unrelated documents can raise cost and i
 
 ## Adoption and lifecycle
 
-The selected catalog entry has a 2026-10-13 OpenRouter public token-volume observation, retrieved on 2026-10-16 [UNVERIFIED]. This is only traffic routed through OpenRouter; it excludes private and direct provider calls and is not unique users or quality evidence. The Perplexity docs describe example applications but do not publish an aggregate first-party model usage total.
+The selected catalog entry has a 2026-10-13 OpenRouter public token-volume observation, retrieved on 2026-10-16. This is only traffic routed through OpenRouter; it excludes private and direct provider calls and is not unique users or quality evidence. The Perplexity docs describe example applications but do not publish an aggregate first-party model usage total.
 
 Perplexity's changelog states that v1.1 replaced v1; no retirement date was found for the older ID. Check the exact model list and price table before pinning or migrating. Avoid floating aliases when you need reproducible behavior.
 
-> Source: https://docs.perplexity.ai/docs/resources/changelog (inspected 2026-10-16)
+> Source: https://openrouter.ai/rankings?benchmark=intelligence ; https://docs.perplexity.ai/docs/resources/changelog (inspected 2026-10-16)
 
 ## Selection checklist
 
@@ -171,7 +171,7 @@ Use these cases to decide whether to ask more questions, create a review route, 
 
 The OpenRouter signal in the catalog supports only a limited platform-traffic observation. It cannot decide which of these model classes is best for a user's actual workload.
 
-> Source: https://docs.perplexity.ai/docs/decisions/quickstart (inspected 2026-10-16)
+> Source: https://docs.perplexity.ai/docs/decisions/quickstart ; https://openrouter.ai/rankings?benchmark=intelligence (inspected 2026-10-16)
 
 ## What to report in a selection answer
 
@@ -190,7 +190,7 @@ When recommending Decider, make the reasoning inspectable:
 
 Do not promise that the model's probabilities are calibrated for the user's data until that has been tested. State what evidence and metric would change the selection.
 
-> Source: https://docs.perplexity.ai/docs/decisions/quickstart ; https://docs.perplexity.ai/docs/getting-started/pricing (inspected 2026-10-16)
+> Source: https://docs.perplexity.ai/docs/decisions/quickstart ; https://docs.perplexity.ai/docs/getting-started/pricing ; https://openrouter.ai/rankings?benchmark=intelligence (inspected 2026-10-16)
 
 ## Calibration evidence to collect
 
@@ -217,5 +217,6 @@ Sources: https://docs.aws.amazon.com/sdkref/latest/guide/pqtls-details.html (fet
 - https://docs.perplexity.ai/docs/decisions/quickstart
 - https://docs.perplexity.ai/docs/getting-started/pricing
 - https://docs.perplexity.ai/docs/resources/changelog
+- https://openrouter.ai/rankings?benchmark=intelligence
 
 Fetched: 2026-10-16

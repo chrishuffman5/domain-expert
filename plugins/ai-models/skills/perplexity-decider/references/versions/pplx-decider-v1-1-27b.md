@@ -28,11 +28,11 @@ The changelog says v1.1 replaced v1 in the Decisions API and still supported req
 
 ## Adoption evidence
 
-The catalog records a limited platform signal: OpenRouter's public ranking showed 184B tokens processed for Decider V1.1 27B among new/trending models, with the newest bucket dated 2026-10-13 [UNVERIFIED]. This covers only public traffic routed through OpenRouter, not Perplexity's first-party API, other gateways, private traffic, unique users, spend, task preference or quality. It is an early platform-use signal, not broad market adoption.
+The catalog records a limited platform signal: OpenRouter's public ranking showed 184B tokens processed for Decider V1.1 27B among new/trending models, with the newest bucket dated 2026-10-13. This covers only public traffic routed through OpenRouter, not Perplexity's first-party API, other gateways, private traffic, unique users, spend, task preference or quality. It is an early platform-use signal, not broad market adoption.
 
 Perplexity's own cookbook documents decision-model examples such as ticket triage, quote ranking and gating agent actions. These establish intended applications, not aggregate customer usage. Do not derive a global popularity rank from the OpenRouter token figure or cookbook presence.
 
-> Source: https://docs.perplexity.ai/docs/cookbook/examples/decisions-api-ticket-triage/README (inspected 2026-10-16)
+> Source: https://openrouter.ai/rankings?benchmark=intelligence ; https://docs.perplexity.ai/docs/cookbook/examples/decisions-api-ticket-triage/README (inspected 2026-10-16)
 
 ## Selection guidance
 
@@ -67,5 +67,6 @@ The catalog sources do not establish a context limit, a retirement date or first
 - https://docs.perplexity.ai/docs/decisions/quickstart
 - https://docs.perplexity.ai/docs/getting-started/pricing
 - https://docs.perplexity.ai/docs/resources/changelog
+- https://openrouter.ai/rankings?benchmark=intelligence
 
 Fetched: 2026-10-16

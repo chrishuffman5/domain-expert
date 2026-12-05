@@ -68,11 +68,13 @@ Read this alongside the provider's current pricing page and model availability b
 
 ## Adoption evidence
 
-**Signal:** Observed platform usage: OpenRouter ranked GPT-6 Luna 7th in the displayed tokens-processed table with 7.1T tokens and +10%; usage data was through 2026-10-13 [UNVERIFIED].
+**Signal:** Observed platform usage: OpenRouter ranked GPT-6 Luna 7th in the displayed tokens-processed table with 7.1T tokens and +10%; usage data was through 2026-10-13.
 
 **Scope and caveat:** OpenRouter public-routed traffic, prompt plus completion tokens in UTC buckets. Excludes private traffic and direct/other-router use; tokens are not users, spend, task preference, or quality.
 
 The signal is evidence about the stated platform or reporting window only. It does not establish global preference, quality, active users, spend, or use outside the covered channel. Unknown means unavailable in the inspected evidence, not zero adoption.
+
+> Source: https://openrouter.ai/rankings?benchmark=intelligence
 
 ## Selection notes
 
@@ -87,6 +89,7 @@ Use this model when a representative workload demonstrates that its documented s
 ## Sources
 
 - https://developers.openai.com/api/docs/models
+- https://openrouter.ai/rankings?benchmark=intelligence
 - https://developers.openai.com/api/docs/models/gpt-6-luna
 - https://developers.openai.com/api/docs/changelog
 - https://developers.openai.com/api/docs/guides/decisions

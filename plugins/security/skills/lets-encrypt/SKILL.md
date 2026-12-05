@@ -338,7 +338,7 @@ example.com. CAA 0 issuewild "letsencrypt.org"  # for wildcard
 - [ ] Monitor certificate expiry independently (external monitoring, not just certbot)
 - [ ] Set up CAA DNS records
 - [ ] Configure OCSP stapling in web server
-- [ ] Test the HTTPS endpoint externally (`openssl s_client -connect <host>:443 -status`, or a TLS scanner your organization has vetted)
+- [ ] Test HTTPS with `https://www.ssllabs.com/ssltest/`
 - [ ] Set up alerts for renewal failures (email or monitoring integration)
 
 ## Post-Quantum Cryptography (PQC)
