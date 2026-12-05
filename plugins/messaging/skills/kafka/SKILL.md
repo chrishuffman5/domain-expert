@@ -71,11 +71,11 @@ Ready-made CLI bundles (Kafka distribution tools; add --command-config for SASL/
 
 ## Post-Quantum Cryptography (PQC)
 
-As of 2026-12, Apache Kafka has no PQC setting of its own; brokers and Java clients get hybrid `X25519MLKEM768` TLS 1.3 key exchange only on JDK 27+ (JEP 527), and JDK 17/21/25 stay classical. No Apache Kafka or Confluent PQC statement was confirmed.
+As of 2026-12, Apache Kafka has no PQC setting of its own; brokers and Java clients get hybrid `X25519MLKEM768` TLS 1.3 key exchange only once a JDK ships JEP 527 (still a Candidate with no target release as of 2026-12); JDK 17/21/25 stay classical. No Apache Kafka or Confluent PQC statement was confirmed.
 
 - **Always treat Kafka as a harvest-now-decrypt-later target.** Topics retain sensitive events for long periods and cross the network several times (produce, replicate, consume, MirrorMaker).
 - **Always control groups with the JVM, not Kafka**: `-Djdk.tls.namedGroups=X25519MLKEM768,x25519,...` in `KAFKA_OPTS`. Never keep a classical-only `jdk.tls.namedGroups` from old hardening guides, because it silently disables the hybrid.
 - **Never stop at the client listener.** Inter-broker replication, the KRaft controller quorum and MirrorMaker links stay classical until every JVM on that link is PQ-capable.
-- **Where brokers cannot move to JDK 27**, front client listeners with a PQC-capable TLS proxy, or tunnel replication links. Make sure librdkafka clients link OpenSSL 3.5+ and Go clients declare `go 1.24`+ in `go.mod`.
+- **Until a JDK ships JEP 527**, front client listeners with a PQC-capable TLS proxy, or tunnel replication links. Make sure librdkafka clients link OpenSSL 3.5+ and Go clients declare `go 1.24`+ in `go.mod`.
 
 Read `references/pqc-security.md` for the exposure inventory, JDK/client matrix, configuration, verification and interim hardening.

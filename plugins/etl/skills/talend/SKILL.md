@@ -176,7 +176,7 @@ TMC is the cloud-based administration and operations platform:
 
 ## Post-Quantum Cryptography (PQC)
 
-As of 2026-12, no Talend/Qlik PQC statement was found [UNVERIFIED: not researched in this pass]. Talend jobs, Remote Engines and Runtime run on Java 17, whose JSSE has no hybrid TLS; hybrid `X25519MLKEM768` arrives in JDK 27 (JEP 527).
+As of 2026-12, no Talend/Qlik PQC statement was found [UNVERIFIED: not researched in this pass]. Talend jobs, Remote Engines and Runtime run on Java 17, whose JSSE has no hybrid TLS; hybrid `X25519MLKEM768` is pending JEP 527 (still a Candidate with no target release as of 2026-12).
 
 - **Always treat job connections (JDBC, cloud storage, APIs) and Remote Engine links as harvest-now-decrypt-later exposed**; use private links or PQ-capable IPsec until a supported runtime offers hybrid TLS.
 - **Never run an unsupported JDK to get PQC**; track Qlik's supported Java versions instead.

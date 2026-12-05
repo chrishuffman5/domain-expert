@@ -22,7 +22,7 @@ Key exchange is the urgent item: recorded gRPC traffic is decryptable later if a
 | Implementation | TLS stack | Hybrid ML-KEM status |
 |---|---|---|
 | **grpc-go** | Go `crypto/tls` | Go 1.24+ enables `X25519MLKEM768` by default when `tls.Config.CurvePreferences` is nil, **only if** the main module's `go.mod` `go` line is >= 1.24 (`GODEBUG=tlsmlkem`). Mixed-version peers fall back to classical. Kubernetes 1.33+ is PQ by default for this reason. |
-| **grpc-java (Netty/OkHttp, JDK provider)** | JSSE from the JDK | JDK 27 (JEP 527) adds `X25519MLKEM768`, `SecP256r1MLKEM768`, `SecP384r1MLKEM1024` with `X25519MLKEM768` first by default. Older JDKs: classical only in SunJSSE. JDK 24 (JEP 496/497) adds ML-KEM/ML-DSA APIs, not TLS groups. |
+| **grpc-java (Netty/OkHttp, JDK provider)** | JSSE from the JDK | JEP 527 proposes `X25519MLKEM768`, `SecP256r1MLKEM768`, `SecP384r1MLKEM1024` with `X25519MLKEM768` first by default; as of 2026-12 it is a Candidate with no target release, so released JDKs are classical only in SunJSSE. JDK 24 (JEP 496/497) adds ML-KEM/ML-DSA APIs, not TLS groups. |
 | **grpc-java with netty-tcnative (BoringSSL)** | BoringSSL statically linked in `netty-tcnative-boringssl-static` | Depends on the BoringSSL revision bundled and whether Netty passes a group list. BoringSSL defines `X25519MLKEM768`; whether the tcnative build offers it by default is [UNVERIFIED]. |
 | **gRPC C-core** (C++, Python `grpcio`, Ruby, PHP, Objective-C) | Bundled BoringSSL (or system OpenSSL when built that way) | BoringSSL knows `X25519MLKEM768`; whether C-core's bundled revision offers it by default, and whether C-core exposes a groups/curves option, is [UNVERIFIED]. Builds linked to system OpenSSL 3.5+ inherit OpenSSL's default `X25519MLKEM768` keyshare [UNVERIFIED for grpcio wheels, which bundle BoringSSL]. |
 | **grpc-dotnet** (Grpc.AspNetCore / Grpc.Net.Client) | Kestrel / `HttpClient` on Windows SChannel or Linux OpenSSL | Windows: SChannel hybrid groups (`X25519_MLKEM768` etc.) arrived in 2026 updates and are **off by default**. Linux: OpenSSL 3.5+ offers `X25519MLKEM768` by default (subject to distro crypto policy). |
@@ -49,7 +49,7 @@ creds := credentials.NewTLS(tlsCfg)
 
 Never hard-code a classical-only `CurvePreferences` copied from old hardening guides; it silently disables PQ.
 
-grpc-java on JSSE (JDK 27+ is already hybrid-first; to pin):
+grpc-java on JSSE (once a JDK ships JEP 527, still a Candidate with no target release as of 2026-12; to pin):
 
 ```bash
 java -Djdk.tls.namedGroups=X25519MLKEM768,x25519,secp256r1,secp384r1 -jar server.jar
@@ -83,7 +83,7 @@ java -version
 ## Interim hardening
 
 - TLS 1.3 only on gRPC listeners and channels (`MinVersion: tls.VersionTLS13`); PQ groups are TLS 1.3 only.
-- Upgrade runtimes rather than gRPC: Go 1.24+ with matching `go.mod`, JDK 27, Node 22.20+/24.9+, OpenSSL 3.5+ images, Windows with SChannel hybrids enabled.
+- Upgrade runtimes rather than gRPC: Go 1.24+ with matching `go.mod`, a JDK that ships JEP 527 (not yet targeted to a release as of 2026-12), Node 22.20+/24.9+, OpenSSL 3.5+ images, Windows with SChannel hybrids enabled.
 - Front classical-only implementations with a PQ-capable proxy (Envoy/NGINX on BoringSSL or OpenSSL 3.5+), and keep the internal hop on a trusted segment or mesh mTLS.
 - Keep mTLS certificate lifetimes short (mesh-issued, hours to days) and keep CA keys in an HSM/KMS so a later move to ML-DSA is a rotation.
 - Keep per-RPC JWTs short-lived with JWKS rotation; HMAC tokens with 256-bit secrets are quantum-acceptable for single-party use.

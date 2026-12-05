@@ -18,17 +18,17 @@ Spring Boot does not implement TLS. Embedded Tomcat/Jetty/Undertow/Netty and `Re
 ## Vendor PQC status
 
 - **JDK 24**: JEP 496 adds ML-KEM (`KeyPairGenerator`/`KEM` algorithm `ML-KEM`, parameter sets ML-KEM-512/768/1024) and JEP 497 adds ML-DSA (`KeyPairGenerator`/`Signature` algorithm `ML-DSA`, ML-DSA-44/65/87). These are primitives only; they did not change TLS. Source: OpenJDK JEP 496, JEP 497.
-- **JDK 27**: JEP 527 "Post-Quantum Hybrid Key Exchange for TLS 1.3" is targeted to and integrated in JDK 27. It adds named groups `X25519MLKEM768`, `SecP256r1MLKEM768`, `SecP384r1MLKEM1024`; **`X25519MLKEM768` is first in the default list** (default order: X25519MLKEM768, x25519, secp256r1, secp384r1, secp521r1, x448, ffdhe2048...ffdhe8192). Configure with `jdk.tls.namedGroups` or `SSLParameters.setNamedGroups`. Source: JEP 527; inside.java JDK 27 heads-up; inside.java "JEP targeted to JDK 27".
-- **Backports** of JEP 527 to LTS lines (21, 25) were not announced in the sources read [UNVERIFIED]. JDK 25 LTS therefore has ML-KEM/ML-DSA APIs but no hybrid TLS key exchange in SunJSSE.
-- **AWS** confirms "JDK27 supports and prefers PQ TLS", and the AWS SDK for Java v2 `AwsCrtHttpClient` (v2.35.11+) does PQ TLS on any JDK. Source: AWS SDK PQ TLS guide.
+- **JEP 527** "Post-Quantum Hybrid Key Exchange for TLS 1.3" is a Candidate with no target release as of 2026-12. It proposes named groups `X25519MLKEM768`, `SecP256r1MLKEM768`, `SecP384r1MLKEM1024`; **`X25519MLKEM768` is first in the default list** (default order: X25519MLKEM768, x25519, secp256r1, secp384r1, secp521r1, x448, ffdhe2048...ffdhe8192). Configure with `jdk.tls.namedGroups` or `SSLParameters.setNamedGroups` once it ships. Source: JEP 527.
+- **Backports** of JEP 527 to LTS lines (21, 25) were not announced in the sources read [UNVERIFIED]. JDK 25 LTS has ML-KEM/ML-DSA APIs but no hybrid TLS key exchange in SunJSSE.
+- **AWS**: the AWS SDK for Java v2 `AwsCrtHttpClient` (v2.35.11+) does PQ TLS on any JDK. JDK-native PQ TLS still waits on JEP 527 (Candidate, no target release as of 2026-12). Source: AWS SDK PQ TLS guide; JEP 527.
 - **BouncyCastle Java 1.79** added NIST PQC standards (ML-KEM, ML-DSA, SLH-DSA); 1.80/1.81 continued PQC work. Hybrid ML-KEM groups in BCJSSE [UNVERIFIED version]. Source: bouncycastle.org release posts (search listing only).
 - **JWT:** ML-DSA for JOSE/COSE is published as RFC 9964. Connect2id published a "Nimbus JOSE+JWT roadmap for 2026 and Beyond"; ML-DSA JWS support status in Nimbus (and therefore Spring Security) not confirmed [UNVERIFIED].
 
 ## Configuration
 
-Run on JDK 27+ to get hybrid PQ TLS by default; nothing to change in Spring Boot. Verify the base image (`eclipse-temurin:27-jre` or equivalent) and `java -version` in the container.
+No released JDK offers hybrid PQ TLS in SunJSSE; track JEP 527 (Candidate, no target release as of 2026-12). Until it ships, terminate TLS at a PQC-capable proxy or use the AWS CRT client / Bouncy Castle where the vendor documents it. Once a JDK ships it, nothing changes in Spring Boot; verify the base image and `java -version` in the container.
 
-Pin or audit named groups (do not drop the hybrid):
+Pin or audit named groups on a JDK that ships JEP 527 (do not drop the hybrid):
 
 ```bash
 # JAVA_TOOL_OPTIONS or the bootRun jvmArgs
@@ -63,17 +63,17 @@ java -Djavax.net.debug=ssl:handshake -jar app.jar 2>&1 | grep -i 'named group\|k
 openssl s_client -connect host:8443 -groups X25519MLKEM768 -tls1_3 </dev/null 2>/dev/null | grep -i 'group\|Temp Key'
 ```
 
-## Interim hardening (JDK 21/25 LTS)
+## Interim hardening (until JEP 527 ships)
 
 - Terminate TLS at a PQC-capable proxy/ingress (OpenSSL 3.5+ nginx/Envoy, cloud LB with PQ policy) in front of Spring Boot.
-- Use the AWS CRT HTTP client or another PQ-capable client for high-value outbound calls when on a pre-27 JDK.
+- Use the AWS CRT HTTP client or another PQ-capable client for high-value outbound calls until a JDK ships JEP 527.
 - TLS 1.3 only; AES-256-GCM suites preferred where policy allows.
 - Keep JWT signing keys in KMS/HSM, rotate through JWKS, keep access tokens short-lived.
-- Plan a JDK 27+ upgrade (or the next LTS that includes JEP 527) as the PQ TLS migration step.
+- Track JEP 527 (Candidate, no target release as of 2026-12) and plan the upgrade to the first JDK that ships it as the PQ TLS migration step.
 
 ## Gaps and roadmap
 
-- No hybrid TLS in SunJSSE before JDK 27; LTS backport not announced [UNVERIFIED].
+- No hybrid TLS in any released SunJSSE; JEP 527 is a Candidate with no target release as of 2026-12.
 - ML-DSA TLS certificates in SunJSSE not covered by JEP 527 (key exchange only).
 - Spring Security / Nimbus ML-DSA JWS support not confirmed [UNVERIFIED].
 
@@ -82,8 +82,6 @@ openssl s_client -connect host:8443 -groups X25519MLKEM768 -tls1_3 </dev/null 2>
 - https://openjdk.org/jeps/496 (fetched 2026-12-04, search listing only)
 - https://openjdk.org/jeps/497 (fetched 2026-12-04, search listing only)
 - https://openjdk.org/jeps/527 (fetched 2026-12-04)
-- https://inside.java/2026/05/17/quality-heads-up/ (fetched 2026-12-04)
-- https://inside.java/2026/02/12/jep527-target-jdk27/ (fetched 2026-12-04)
 - https://docs.aws.amazon.com/sdkref/latest/guide/pqtls-details.html (fetched 2026-12-04)
 - https://bouncycastle.org/resources/latest-nist-pqc-standards-and-more-bouncy-castle-java-1-79/ (fetched 2026-12-04, search listing only)
 - https://connect2id.com/blog/nimbus-jose-jwt-roadmap-2026 (fetched 2026-12-04, search listing only)

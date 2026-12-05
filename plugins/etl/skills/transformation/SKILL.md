@@ -74,7 +74,7 @@ This skill helps determine which data transformation technology best matches a g
 
 ## Post-Quantum Cryptography (PQC)
 
-Transformation engines read and write warehouses and lakes, so the exposure is the driver/connector TLS to those systems; PQC is decided by the engine's runtime (Python OpenSSL 3.5+, JDK 27+, Go 1.24+) or the warehouse vendor, not by the transformation framework.
+Transformation engines read and write warehouses and lakes, so the exposure is the driver/connector TLS to those systems; PQC is decided by the engine's runtime (Python OpenSSL 3.5+, Go 1.24+; Java once JEP 527 ships, a Candidate with no target release as of 2026-12) or the warehouse vendor, not by the transformation framework.
 
 - **Always check the runtime image that executes the transformations** and verify warehouse endpoints with `openssl s_client -tls1_3 -groups X25519MLKEM768`.
 - See the `dbt-core`, `dbt-cloud`, `spark` and `duckdb` skills for specifics.

@@ -114,7 +114,7 @@ Scrape the Collector's own metrics at `:8888/metrics` to monitor queue sizes, dr
 
 ## Post-Quantum Cryptography (PQC)
 
-As of 2026-12, the OpenTelemetry project publishes no PQC statement. The Collector is a Go binary, so its OTLP receivers and exporters use Go `crypto/tls` (hybrid `X25519MLKEM768` by default from Go 1.24 when `go.mod` declares `go 1.24`+). SDKs inherit their language runtime: JDK 27+, Node 22.20+/24.9+, Python with OpenSSL 3.5+, .NET with SChannel hybrids enabled, or Go 1.24+.
+As of 2026-12, the OpenTelemetry project publishes no PQC statement. The Collector is a Go binary, so its OTLP receivers and exporters use Go `crypto/tls` (hybrid `X25519MLKEM768` by default from Go 1.24 when `go.mod` declares `go 1.24`+). SDKs inherit their language runtime: Java once JEP 527 ships (Candidate, no target release as of 2026-12), Node 22.20+/24.9+, Python with OpenSSL 3.5+, .NET with SChannel hybrids enabled, or Go 1.24+.
 
 - **Never set `curve_preferences`** in Collector `tls` settings unless the list includes the hybrid. An explicit Go list replaces the PQ default.
 - **Always prioritize the export leg** to a backend or vendor (Datadog, New Relic, Dynatrace, Grafana Cloud). It carries every span, log and metric off-site. Verify it with `openssl s_client -connect <endpoint>:443 -tls1_3 -groups X25519MLKEM768`.

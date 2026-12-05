@@ -67,7 +67,7 @@ This skill helps determine which data integration or Extract-Load technology bes
 
 ## Post-Quantum Cryptography (PQC)
 
-Integration tools move bulk data, so their quantum exposure is the TLS of every source and destination connection plus stored connection credentials. PQC is almost never an integration-tool setting: it is decided by the runtime (JDK 27+ for JVM tools, OpenSSL 3.5+ for Python, Schannel on Windows) or by the SaaS vendor.
+Integration tools move bulk data, so their quantum exposure is the TLS of every source and destination connection plus stored connection credentials. PQC is almost never an integration-tool setting: it is decided by the runtime (a JDK that ships JEP 527 for JVM tools, not yet targeted to a release as of 2026-12; OpenSSL 3.5+ for Python, Schannel on Windows) or by the SaaS vendor.
 
 - **Always inventory pipelines by data lifetime and connection leg**, and fix the legs carrying long-lived sensitive data first (harvest-now-decrypt-later).
 - **Always ask SaaS vendors for a PQC roadmap** and verify endpoints with `openssl s_client -groups X25519MLKEM768`.

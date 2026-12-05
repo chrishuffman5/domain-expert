@@ -319,11 +319,11 @@ withCredentials([file(
 
 ## Post-Quantum Cryptography (PQC)
 
-As of 2026-12, Jenkins has no PQC setting; the controller's TLS is the JDK's JSSE, which negotiates hybrid `X25519MLKEM768` only on JDK 27+ (JEP 527), and Jenkins support for JDK 27 is unconfirmed. SSH agents, the TCP inbound agent port, and plugin/update-center signatures remain classical.
+As of 2026-12, Jenkins has no PQC setting; the controller's TLS is the JDK's JSSE, which will only negotiate hybrid `X25519MLKEM768` once a JDK ships JEP 527 (still a Candidate with no target release as of 2026-12). SSH agents, the TCP inbound agent port, and plugin/update-center signatures remain classical.
 
 - Always terminate UI, API, and WebSocket agent traffic on a PQ-capable reverse proxy (OpenSSL 3.5+ or a cloud LB PQ policy) with TLS 1.3; that is the PQ path available today.
 - Prefer WebSocket agents over the TCP agent port and SSH build agents for sensitive workloads; close the TCP port when unused.
-- Never set `jdk.tls.namedGroups` to a classical-only list; on JDK 27+ it disables the hybrid.
+- Never set `jdk.tls.namedGroups` to a classical-only list; on a JDK that ships JEP 527 it would disable the hybrid.
 - Build agent images on OpenSSH 10+ / OpenSSL 3.5+ so pipeline `git`/`ssh`/`curl` steps negotiate hybrid KEX; prefer short-lived OIDC credentials over stored secrets.
 
 Read `references/pqc-security.md` for the exposure inventory, proxy and JVM configuration, and verification commands.

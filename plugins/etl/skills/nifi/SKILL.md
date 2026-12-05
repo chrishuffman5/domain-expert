@@ -185,7 +185,7 @@ Flows designed in NiFi deploy to MiNiFi agents via C2 Protocol (Command and Cont
 
 ## Post-Quantum Cryptography (PQC)
 
-As of 2026-12, no Apache NiFi PQC statement was found [UNVERIFIED: not researched in this pass]. NiFi terminates and initiates TLS itself (UI/API with mTLS, cluster protocol, site-to-site, `SSLContextService` for processors), all through the JVM's JSSE. NiFi 2.x requires Java 21, whose JSSE has no hybrid TLS; hybrid `X25519MLKEM768` arrives in JDK 27 (JEP 527), configurable via `jdk.tls.namedGroups`.
+As of 2026-12, no Apache NiFi PQC statement was found [UNVERIFIED: not researched in this pass]. NiFi terminates and initiates TLS itself (UI/API with mTLS, cluster protocol, site-to-site, `SSLContextService` for processors), all through the JVM's JSSE. NiFi 2.x requires Java 21, whose JSSE has no hybrid TLS; hybrid `X25519MLKEM768` (configurable via `jdk.tls.namedGroups`) is pending JEP 527, still a Candidate with no target release as of 2026-12.
 
 - **Always treat site-to-site and cross-site flows as harvest-now-decrypt-later exposed**: they carry bulk content between data centres. Until NiFi supports a JDK with JEP 527, run them over private links or PQ-capable IPsec.
 - **Never run NiFi on an unsupported JDK just to get PQC.** Front the UI/API and listening processors (`ListenHTTP`, `HandleHttpRequest`) with a PQC-capable reverse proxy (OpenSSL 3.5+) where they face untrusted networks.

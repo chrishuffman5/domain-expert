@@ -164,7 +164,7 @@ This matters more than benchmarks. A team fluent in Python will ship faster with
 
 ## Post-Quantum Cryptography (PQC)
 
-As of 2026-12, backend frameworks do not implement PQC themselves; it is decided by the language runtime's TLS library (Go 1.24+ `crypto/tls`, JDK 27+ JSSE, Node.js with OpenSSL 3.5, Python/Ruby linked to OpenSSL 3.5+, .NET via OS, rustls/aws-lc-rs) or by the reverse proxy in front.
+As of 2026-12, backend frameworks do not implement PQC themselves; it is decided by the language runtime's TLS library (Go 1.24+ `crypto/tls`, JSSE once JEP 527 ships (Candidate, no target release as of 2026-12), Node.js with OpenSSL 3.5, Python/Ruby linked to OpenSSL 3.5+, .NET via OS, rustls/aws-lc-rs) or by the reverse proxy in front.
 
 - Always verify PQ TLS where TLS terminates (proxy, load balancer, or in-process server), not in framework code.
 - Always prioritize key exchange (harvest-now-decrypt-later) over signatures; token signing keys should be short-lived and rotated so a future ML-DSA JOSE (RFC 9964) switch is a key rollover.

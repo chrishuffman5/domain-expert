@@ -66,7 +66,7 @@ This skill helps determine which streaming or real-time data integration technol
 
 ## Post-Quantum Cryptography (PQC)
 
-Streams are long-retained and replicated across sites, so broker, replication and connector TLS are harvest-now-decrypt-later targets. PQC is decided by the runtime: JVM brokers and stream processors (Kafka, Flink, Spark) need JDK 27+ (JEP 527) for hybrid `X25519MLKEM768`; librdkafka clients need OpenSSL 3.5+; Go clients need Go 1.24+.
+Streams are long-retained and replicated across sites, so broker, replication and connector TLS are harvest-now-decrypt-later targets. PQC is decided by the runtime: JVM brokers and stream processors (Kafka, Flink, Spark) need a JDK that ships JEP 527 for hybrid `X25519MLKEM768` (not yet targeted to a release as of 2026-12); librdkafka clients need OpenSSL 3.5+; Go clients need Go 1.24+.
 
 - **Always cover replication and cross-region links, not only client listeners.**
 - **Where runtimes cannot move, use PQC-capable TLS proxies or PQ IPsec tunnels.** See the `kafka` and `spark` skills here, and the `kafka` skill in the messaging plugin for the broker detail.

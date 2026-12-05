@@ -240,7 +240,7 @@ SSIS remains fully supported through SQL Server 2025's lifecycle, but Microsoft 
 As of 2026-12, no SSIS PQC statement was found [UNVERIFIED: not researched in this pass]. SSIS runs on Windows, so connection-manager TLS (OLE DB/ADO.NET/ODBC to SQL Server and others) uses Schannel, whose hybrid ML-KEM groups (2026 Windows updates) are **off by default**.
 
 - **Always enable a hybrid group on SSIS hosts after patching** (`Enable-TlsEccCurve -Name "X25519_MLKEM768" -Position 0`, keeping `curve25519`/`nistP256` after it); bulk data flows are the harvest-now-decrypt-later exposure. Both ends must support it, so check the SQL Server host too.
-- **Never assume Java-based components (Parquet/ORC via JRE) follow Schannel**; the JRE is classical below JDK 27.
+- **Never assume Java-based components (Parquet/ORC via JRE) follow Schannel**; the JRE stays classical until a JDK ships JEP 527 (Candidate, no target release as of 2026-12).
 - **SSISDB `ServerStorage` encryption is symmetric** (database master key); protect the TLS of the connections and keep secrets in SSISDB environments or Key Vault. See the `windows-server` skill (os plugin) for Schannel detail.
 
 ## Cross-Domain References

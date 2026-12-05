@@ -216,7 +216,7 @@ aws glue get-table --database-name my_database --name my_table
 
 ## Post-Quantum Cryptography (PQC)
 
-As of 2026-12, no AWS Glue-specific PQC statement was found [UNVERIFIED: not researched in this pass]. AWS service endpoints (KMS, Secrets Manager, ACM) accept hybrid ML-KEM, but PQ is only negotiated when the client offers it. Glue 5.1 runs Spark on Java 17, whose JSSE has no hybrid TLS (that arrives in JDK 27, JEP 527), so JDBC and Spark-to-endpoint legs are classical unless the client is the Java SDK v2 CRT client (2.35.11+).
+As of 2026-12, no AWS Glue-specific PQC statement was found [UNVERIFIED: not researched in this pass]. AWS service endpoints (KMS, Secrets Manager, ACM) accept hybrid ML-KEM, but PQ is only negotiated when the client offers it. Glue 5.1 runs Spark on Java 17, whose JSSE has no hybrid TLS (JDK hybrid TLS is pending JEP 527, a Candidate with no target release as of 2026-12), so JDBC and Spark-to-endpoint legs are classical unless the client is the Java SDK v2 CRT client (2.35.11+).
 
 - **Always treat JDBC connections to on-prem/other-cloud sources as harvest-now-decrypt-later exposed.** Prefer private connectivity (VPC, Direct Connect, PQ-capable IPsec) for those legs.
 - **Always keep Glue connection credentials in Secrets Manager and encrypt with KMS symmetric keys**: AES-256 at rest is not Shor-exposed.

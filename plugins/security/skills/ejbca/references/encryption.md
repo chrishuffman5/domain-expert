@@ -23,7 +23,7 @@ Read this for: CA key and database protection, TLS on EJBCA ports and the DB con
 ## Post-quantum status
 
 - ML-DSA and ML-KEM (client certs) from 9.1, SLH-DSA from 9.3, LMS/HSS, XMSS and composite keys; SCEP has no PQC. Detail: `pqc-security.md`.
-- Endpoint TLS is classical unless the JDK offers hybrid groups (JDK 27 JEP 527) or a PQ-capable proxy terminates TLS.
+- Endpoint TLS is classical unless the JDK offers hybrid groups (pending JEP 527, a Candidate with no target release as of 2026-12) or a PQ-capable proxy terminates TLS.
 - Chrome intends to distrust CA keys using ECDSA P-256 from 2027-03-15 (Google, 2026-12-03); use secp384r1 or RSA for publicly trusted classical CAs.
 
 ## Actions

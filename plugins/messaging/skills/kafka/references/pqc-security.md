@@ -26,10 +26,10 @@ Kafka has no native end-to-end payload encryption; payload confidentiality at re
 - **Apache Kafka**: no PQC-specific feature, setting or roadmap found in Apache Kafka documentation as of 2026-12-04 [UNVERIFIED: research budget exhausted]. Kafka uses the JDK's JSSE for TLS (or a pluggable `ssl.engine.factory.class`), so PQC is decided by the JVM.
 - **JDK (decides broker and Java-client PQC)**:
   - JDK 24 added ML-KEM and ML-DSA APIs (JEP 496/497); these do not change TLS.
-  - JDK 27 (JEP 527) adds TLS 1.3 hybrid named groups `X25519MLKEM768`, `SecP256r1MLKEM768`, `SecP384r1MLKEM1024`, with `X25519MLKEM768` first in the default list. Configurable with `jdk.tls.namedGroups`.
+  - JEP 527 proposes TLS 1.3 hybrid named groups `X25519MLKEM768`, `SecP256r1MLKEM768`, `SecP384r1MLKEM1024`, with `X25519MLKEM768` first in the default list, configurable with `jdk.tls.namedGroups`. As of 2026-12 it is a Candidate with no target release.
   - JDK 17, 21 and 25 (the LTS lines Kafka brokers usually run on) have no hybrid TLS in SunJSSE; backports were not announced [UNVERIFIED].
   - JEP 527 covers key exchange only; ML-DSA TLS certificates are not covered.
-- **Kafka on JDK 27**: whether a given Kafka release is tested/supported on JDK 27 is not confirmed [UNVERIFIED]. JDK 27 is a non-LTS release; check the Kafka release notes' supported Java versions before production use.
+- **Kafka on a JEP 527 JDK**: no JDK ships JEP 527 yet; once one does, check the Kafka release notes' supported Java versions before production use [UNVERIFIED].
 - **Confluent Platform / Confluent Cloud**: no Confluent PQC statement could be confirmed in this pass [UNVERIFIED]. Confluent Cloud endpoint TLS is Confluent-operated; test it (Verification) rather than assume.
 - **librdkafka-based clients** (confluent-kafka-python/-go/-dotnet, many others): TLS comes from the OpenSSL librdkafka is linked against. librdkafka exposes `ssl.curves.list` and `ssl.sigalgs.list` [UNVERIFIED in this pass]; with OpenSSL 3.5+ a hybrid group can be offered. Which OpenSSL the prebuilt wheels/packages bundle is not confirmed [UNVERIFIED].
 - **Go clients** (franz-go, segmentio/kafka-go, sarama): Go `crypto/tls` offers `X25519MLKEM768` by default from Go 1.24, but only when the main module's `go.mod` `go` line is >= 1.24 and `tls.Config.CurvePreferences` is nil.
@@ -37,7 +37,7 @@ Kafka has no native end-to-end payload encryption; payload confidentiality at re
 
 ## Configuration
 
-Broker and Java client on JDK 27+ (hybrid is in the default list; set it explicitly so a later hardening change does not silently drop it):
+Broker and Java client once on a JDK that ships JEP 527 (none as of 2026-12; the hybrid would be in the default list; set it explicitly so a later hardening change does not silently drop it):
 
 ```properties
 # server.properties / client.properties
@@ -55,8 +55,8 @@ Rules:
 
 - Kafka has no broker property for TLS named groups; the JVM system property `jdk.tls.namedGroups` is the control. Never leave a classical-only `jdk.tls.namedGroups` from older hardening guides; it disables the JEP 527 hybrids.
 - Keep one classical group (`x25519`) during migration so JDK 17/21/25 clients and librdkafka on OpenSSL 3.0 still connect.
-- Upgrade all three legs: a JDK 27 broker with JDK 21 followers keeps inter-broker replication classical. Order: controllers and brokers (rolling restart), MirrorMaker/Connect workers, then clients.
-- Alternative when you cannot move brokers to JDK 27: plug a provider through `ssl.engine.factory.class` (e.g. Bouncy Castle JSSE) [UNVERIFIED: BCJSSE hybrid group support and Kafka compatibility not confirmed in this pass], or terminate client TLS on a PQC-capable proxy (HAProxy/NGINX/Envoy on OpenSSL 3.5+ or BoringSSL). A TCP/TLS proxy in front of Kafka must preserve per-broker addressing (one listener/route per broker in `advertised.listeners`); SNI routing is the usual pattern.
+- Upgrade all three legs: a hybrid-capable broker with classical-JDK followers keeps inter-broker replication classical. Order: controllers and brokers (rolling restart), MirrorMaker/Connect workers, then clients.
+- Until a JDK ships JEP 527: plug a provider through `ssl.engine.factory.class` (e.g. Bouncy Castle JSSE) [UNVERIFIED: BCJSSE hybrid group support and Kafka compatibility not confirmed in this pass], or terminate client TLS on a PQC-capable proxy (HAProxy/NGINX/Envoy on OpenSSL 3.5+ or BoringSSL). A TCP/TLS proxy in front of Kafka must preserve per-broker addressing (one listener/route per broker in `advertised.listeners`); SNI routing is the usual pattern.
 - librdkafka clients: `ssl.curves.list=X25519MLKEM768:X25519` when linked to OpenSSL 3.5+ [UNVERIFIED property behavior in this pass].
 - Go clients: leave `CurvePreferences` nil (or include `tls.X25519MLKEM768`) and make sure `go.mod` declares `go 1.24` or later.
 
@@ -93,7 +93,7 @@ Packet capture: the ServerHello `key_share` shows the selected group (`X25519MLK
 ## Gaps and roadmap
 
 - No Apache Kafka or Confluent PQC roadmap confirmed [UNVERIFIED].
-- Kafka support for JDK 27 (non-LTS) and the next LTS that includes JEP 527 [UNVERIFIED].
+- JEP 527 is a Candidate with no target release as of 2026-12; Kafka support for the first JDK that ships it [UNVERIFIED].
 - PQC (ML-DSA) certificates for broker/client auth: not available in SunJSSE via JEP 527.
 - OAUTHBEARER with ML-DSA-signed JWTs: depends on the IdP and the JOSE library; RFC 9964 defines ML-DSA for JOSE/COSE, library support mostly unconfirmed.
 

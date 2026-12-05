@@ -43,7 +43,7 @@ Enable-TlsEccCurve -Name "SecP256r1_MLKEM768" -Position 1
 - Or set Group Policy **Computer Configuration > Administrative Templates > Network > SSL Configuration Settings > ECC Curve Order** in a DC-scoped GPO. GPO overrides the cmdlets; never mix the two.
 - Keep `curve25519`, `nistP256`, `nistP384` after the hybrids so LDAP clients on Java, OpenSSL < 3.5, or older Windows still connect.
 - Ensure TLS 1.3 is enabled (default on 2022+); hybrids are TLS 1.3 only.
-- Non-Windows LDAP clients bring their own TLS stack: OpenSSL 3.5+ (Linux sssd/OpenLDAP), JDK 27+ (JEP 527) for Java apps, Go 1.24+ for Go tools. They negotiate a hybrid only if both sides offer it.
+- Non-Windows LDAP clients bring their own TLS stack: OpenSSL 3.5+ (Linux sssd/OpenLDAP), a JDK that ships JEP 527 for Java apps (not yet targeted to a release as of 2026-12), Go 1.24+ for Go tools. They negotiate a hybrid only if both sides offer it.
 
 Kerberos hardening that matters for the quantum era (all classical, all available now):
 
@@ -95,5 +95,5 @@ Packet capture: Wireshark filter `tls.handshake.extensions_supported_group == 0x
 - https://learn.microsoft.com/windows-server/identity/ad-cs/post-quantum-cryptography-overview (fetched 2026-12-04, wave-1 research)
 - https://microsoft.com/en-us/security/blog/2026/06/30/microsoft-advances-quantum-safe-security-as-the-risk-timeline-shifts (fetched 2026-12-04, wave-1 research)
 - https://microsoft.com/en-us/security/blog/2026/10/08/post-quantum-authentication-why-organizations-should-start-testing-certificate-ecosystems-now (fetched 2026-12-05)
-- https://openjdk.org/jeps/527 (JDK 27 hybrid TLS; fetched 2026-12-04, wave-1 research)
+- https://openjdk.org/jeps/527 (JDK hybrid TLS proposal, Candidate with no target release; fetched 2026-12-04, wave-1 research)
 - https://csrc.nist.gov/pubs/fips/203/final , https://csrc.nist.gov/pubs/fips/204/final (NIST standards; not re-fetched)

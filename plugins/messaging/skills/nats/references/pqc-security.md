@@ -26,7 +26,7 @@ Priority: key exchange on routes, gateways and leaf nodes (HNDL), then the Ed255
 - **nats-server build**: recent nats-server releases are built with current Go toolchains; whether the release's `go.mod` declares `go 1.24` or later is not confirmed here [UNVERIFIED]; check it (Verification). If it does, the server offers and accepts `X25519MLKEM768` out of the box unless `curve_preferences` is set.
 - **`curve_preferences`**: the nats-server `tls {}` block accepts a `curve_preferences` list. Setting it replaces Go's default list; whether nats-server's name parser accepts an ML-KEM hybrid name is not confirmed [UNVERIFIED]. If it does not, any explicit `curve_preferences` disables PQ key exchange.
 - **NKeys / JWTs**: Ed25519 only; no ML-DSA option found [UNVERIFIED].
-- **Clients**: nats.go (Go defaults as above), nats.java (JDK: hybrid only on JDK 27+, JEP 527), nats.js on Node (Node 22.20+/24.9+ bundle OpenSSL 3.5), nats.py / nats.c (linked OpenSSL; 3.5+ needed), nats.net (.NET: SChannel hybrid groups are off by default on Windows; OpenSSL 3.5+ on Linux).
+- **Clients**: nats.go (Go defaults as above), nats.java (JDK: hybrid pending JEP 527, a Candidate with no target release as of 2026-12), nats.js on Node (Node 22.20+/24.9+ bundle OpenSSL 3.5), nats.py / nats.c (linked OpenSSL; 3.5+ needed), nats.net (.NET: SChannel hybrid groups are off by default on Windows; OpenSSL 3.5+ on Linux).
 
 ## Configuration
 
@@ -89,6 +89,6 @@ When `go version -m` lists `DefaultGODEBUG=...tlsmlkem=0...`, the build has PQ d
 - Go GODEBUG history (`tlsmlkem`, go.mod `go` line semantics): https://go.dev/doc/godebug (fetched 2026-12-04 by an earlier agent in this effort)
 - Kubernetes blog, "Post-Quantum Cryptography in Kubernetes" (Go 1.24 default and mixed-version fallback; secondary): https://www.kubernetes.dev/blog/2025/07/18/pqc-in-k8s/ (fetched 2026-12-04 by an earlier agent)
 - NATS docs, TLS configuration: https://docs.nats.io/running-a-nats-service/configuration/securing_nats/tls (not fetched in this pass; budget exhausted)
-- OpenJDK JEP 527 (nats.java on JDK 27): https://openjdk.org/jeps/527 (fetched 2026-12-04 by an earlier agent)
+- OpenJDK JEP 527 (nats.java hybrid TLS; Candidate, no target release): https://openjdk.org/jeps/527 (fetched 2026-12-04 by an earlier agent)
 - Microsoft, TLS supported groups (SChannel hybrid groups off by default): https://learn.microsoft.com/en-us/windows/win32/secauthn/tls-supported-groups (fetched 2026-12-04 by an earlier agent)
 - NIST FIPS 203 (ML-KEM): https://csrc.nist.gov/pubs/fips/203/final

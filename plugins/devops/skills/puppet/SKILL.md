@@ -207,7 +207,7 @@ r10k deploy environment --puppetfile
 
 ## Post-Quantum Cryptography (PQC)
 
-As of 2026-12, Puppet has no PQC setting and its built-in CA issues classical (RSA) certificates. Agent-to-server mTLS on 8140 needs both sides to support a hybrid group: Puppet Server/PuppetDB use the JVM (hybrid `X25519MLKEM768` from JDK 27, JEP 527) and puppet-agent uses its bundled OpenSSL (3.5+ needed). Neither is confirmed in shipping Puppet packages, so treat the channel as classical.
+As of 2026-12, Puppet has no PQC setting and its built-in CA issues classical (RSA) certificates. Agent-to-server mTLS on 8140 needs both sides to support a hybrid group: Puppet Server/PuppetDB use the JVM (hybrid `X25519MLKEM768` is pending JEP 527, a Candidate with no target release as of 2026-12) and puppet-agent uses its bundled OpenSSL (3.5+ needed). Neither is confirmed in shipping Puppet packages, so treat the channel as classical.
 
 - Always minimize secrets compiled into catalogs (use Deferred lookups on the agent); catalogs in transit are harvest-now-decrypt-later targets.
 - Never treat hiera-eyaml PKCS7 values in Git as quantum-safe; they are public-key encrypted. Move high-value secrets to runtime lookups and rotate them.

@@ -22,15 +22,15 @@ Ping has two deployment models with different PQC levers. **PingOne** (SaaS) is 
 - **Ping statement (blog, 2026-06-30)**: "Ping continues to evaluate the integration of NIST's PQC standards into its identity platform" and "plans to adopt them as industry standards, protocols, and customer requirements mature." No product named, no dates, no algorithms.
 - **Product documentation**: no PingFederate/PingAccess/PingOne setting for hybrid ML-KEM TLS or ML-DSA token/SAML signing found [UNVERIFIED: absence only].
 - **Inherited from the JDK** (self-managed products):
-  - JDK 27 (JEP 527) adds TLS 1.3 hybrid groups `X25519MLKEM768`, `SecP256r1MLKEM768`, `SecP384r1MLKEM1024`, `X25519MLKEM768` first by default. JDK 21/25 LTS have no hybrid TLS; backport not announced [UNVERIFIED].
-  - Ping certifies specific Java versions per product release; running on JDK 27 is only an option once Ping lists it as supported [UNVERIFIED which release does].
+  - JEP 527 proposes TLS 1.3 hybrid groups `X25519MLKEM768`, `SecP256r1MLKEM768`, `SecP384r1MLKEM1024`, `X25519MLKEM768` first by default; as of 2026-12 it is a Candidate with no target release. JDK 21/25 LTS have no hybrid TLS.
+  - Ping certifies specific Java versions per product release; running on a JDK that ships JEP 527 is only an option once such a JDK exists and Ping lists it as supported.
   - PingFederate can use third-party crypto providers (e.g. Bouncy Castle FIPS, HSMs); in those modes the provider's TLS/PQC capabilities apply, not SunJSSE's [UNVERIFIED PQC capabilities of those providers in PingFederate].
 
 ## Configuration
 
 Fastest path to PQ key exchange: terminate client TLS on a PQC-capable load balancer or proxy in front of PingFederate/PingAccess (F5 BIG-IP, NGINX/HAProxy with OpenSSL 3.5+, AWS ALB/NLB `ELBSecurityPolicy-TLS13-*-PQ-2025-09`, Azure Front Door, Cloudflare). Re-encrypt to the engines on a private network.
 
-On a Ping-supported JDK 27+ (if and when supported), the JVM offers hybrids by default. Only set the property if you inherited a classical-only list:
+On a Ping-supported JDK that ships JEP 527 (none as of 2026-12), the JVM would offer hybrids by default. Only set the property if you inherited a classical-only list:
 
 ```bash
 # Add to the JVM options of each PingFederate/PingAccess node (location depends on install method: service wrapper, run.sh, container env)
@@ -53,7 +53,7 @@ openssl s_client -connect sso.example.com:9031 -servername sso.example.com -tls1
 openssl s_client -connect auth.pingone.com:443 -servername auth.pingone.com -tls1_3 -groups X25519MLKEM768 </dev/null 2>&1 | grep -i group
 # "Negotiated TLS1.3 group: X25519MLKEM768" = hybrid; handshake failure = classical only
 curl -s https://sso.example.com/.well-known/openid-configuration | jq .id_token_signing_alg_values_supported
-java -version    # on each PingFederate/PingAccess node: JDK 27+ needed for native hybrid TLS
+java -version    # on each PingFederate/PingAccess node: native hybrid TLS needs a JEP 527 JDK
 ```
 
 ## Interim hardening
@@ -69,7 +69,7 @@ java -version    # on each PingFederate/PingAccess node: JDK 27+ needed for nati
 
 - No dated Ping PQC roadmap; only a commitment to "adopt" NIST PQC standards as they mature.
 - No ML-DSA (RFC 9964) JWT or SAML signing [UNVERIFIED].
-- Java version support for JDK 27 hybrid TLS not announced [UNVERIFIED].
+- JDK hybrid TLS waits on JEP 527 (Candidate, no target release as of 2026-12); Ping support for such a JDK not announced.
 
 ## Sources
 

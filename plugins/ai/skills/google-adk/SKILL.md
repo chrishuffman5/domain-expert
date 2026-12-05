@@ -272,7 +272,7 @@ Read `references/versions/2.0.md` first whenever a user reports a behavior that 
 
 ## Post-Quantum Cryptography (PQC)
 
-As of 2026-12, ADK has no PQC option; calls to Gemini/Vertex AI go to `*.googleapis.com`, which Google states offers hybrid ML-KEM, so the client side decides: Python needs `ssl` linked to OpenSSL 3.5+, Go 1.24+ defaults to `X25519MLKEM768` only if the main module's `go.mod` `go` line is >= 1.24 (`tlsmlkem` GODEBUG), TypeScript needs Node.js v22.20+/v24.9+. Java hybrid TLS arrives with JDK 27 (JEP 527).
+As of 2026-12, ADK has no PQC option; calls to Gemini/Vertex AI go to `*.googleapis.com`, which Google states offers hybrid ML-KEM, so the client side decides: Python needs `ssl` linked to OpenSSL 3.5+, Go 1.24+ defaults to `X25519MLKEM768` only if the main module's `go.mod` `go` line is >= 1.24 (`tlsmlkem` GODEBUG), TypeScript needs Node.js v22.20+/v24.9+. Java hybrid TLS in the JDK is pending JEP 527 (still a Candidate with no target release as of 2026-12).
 
 - Always check the runtime per language before claiming PQ; Java/Kotlin on current LTS JDKs stay classical.
 - Never set `GODEBUG=tlsmlkem=0` or a classical `CurvePreferences` in Go agents.

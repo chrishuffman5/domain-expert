@@ -297,7 +297,7 @@ GET /v3/sod-violations?identityId=identity-id
 
 ## Post-Quantum Cryptography (PQC)
 
-As of 2026-12, no SailPoint PQC statement or roadmap was found in this review [UNVERIFIED: absence only; fetch budget limited the search]. PQC for Identity Security Cloud is decided by SailPoint's SaaS endpoints. For IdentityIQ, it is decided by the JVM and app server you run (JDK 27+ for hybrid TLS) or the proxy in front. Connectors use the TLS stack of the virtual appliance or the target system.
+As of 2026-12, no SailPoint PQC statement or roadmap was found in this review [UNVERIFIED: absence only; fetch budget limited the search]. PQC for Identity Security Cloud is decided by SailPoint's SaaS endpoints. For IdentityIQ, it is decided by the JVM and app server you run (JDK hybrid TLS is pending JEP 527, a Candidate with no target release as of 2026-12) or the proxy in front. Connectors use the TLS stack of the virtual appliance or the target system.
 
 - Always verify tenant and VA endpoint key exchange with `openssl s_client -groups X25519MLKEM768` before you report PQC status.
 - Always protect connector traffic carrying credentials (AD/LDAPS, database, SaaS APIs) with TLS 1.3, and enable hybrid groups on the targets (see `ad-ds`). Provisioning traffic is a harvest-now-decrypt-later target.

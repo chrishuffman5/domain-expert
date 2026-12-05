@@ -18,7 +18,7 @@
 ## Post-quantum status
 
 - PortSwigger states no PQC support and does not report named groups or key exchange in its TLS settings, as of 2026-12-05.
-- Burp's upstream handshake reflects the bundled JDK. Hybrid ML-KEM in JDK TLS arrives with JEP 527 (JDK 27), so Burp's client may not offer ML-KEM. Never use Burp to judge a server's PQ support.
+- Burp's upstream handshake reflects the bundled JDK. Hybrid ML-KEM in JDK TLS is pending JEP 527 (still a Candidate with no target release as of 2026-12), so Burp's client may not offer ML-KEM. Never use Burp to judge a server's PQ support.
 
 ## Actions
 

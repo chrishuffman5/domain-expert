@@ -24,14 +24,14 @@ End-to-end encryption is the notable Pulsar-specific item: it protects payloads 
 ## Vendor PQC status
 
 - **Apache Pulsar**: no PQC-specific feature, setting or roadmap found in Pulsar documentation as of 2026-12-04 [UNVERIFIED: research budget exhausted].
-- **JVM TLS (default provider)**: JDK 27 (JEP 527) adds TLS 1.3 hybrid named groups `X25519MLKEM768`, `SecP256r1MLKEM768`, `SecP384r1MLKEM1024`, `X25519MLKEM768` first by default, controlled by `jdk.tls.namedGroups`. JDK 17/21/25 SunJSSE has no hybrid TLS; backports not announced [UNVERIFIED]. Pulsar support for JDK 27 (non-LTS) is not confirmed [UNVERIFIED].
+- **JVM TLS (default provider)**: JEP 527 proposes TLS 1.3 hybrid named groups `X25519MLKEM768`, `SecP256r1MLKEM768`, `SecP384r1MLKEM1024`, `X25519MLKEM768` first by default, controlled by `jdk.tls.namedGroups`; as of 2026-12 it is a Candidate with no target release. JDK 17/21/25 SunJSSE has no hybrid TLS. Pulsar support for a JDK that ships it is not confirmed [UNVERIFIED].
 - **OpenSSL provider**: Pulsar can use Netty's native TLS (`tlsProvider=OPENSSL`, netty-tcnative) instead of JDK JSSE [UNVERIFIED in this pass]. Whether the bundled netty-tcnative build offers ML-KEM hybrids, and how to set the group list through Pulsar, is not documented [UNVERIFIED].
 - **End-to-end encryption**: Pulsar's `CryptoKeyReader` uses RSA or EC keys; no ML-KEM key wrapping found [UNVERIFIED].
 - **Clients**: Java client inherits the JDK; C++/Python clients use OpenSSL (3.5+ needed for hybrids); Go client uses Go `crypto/tls` (Go 1.24+ default `X25519MLKEM768` when `go.mod` `go` >= 1.24); Node client wraps the C++ client.
 
 ## Configuration
 
-JDK 27+ brokers, proxies and bookies:
+Brokers, proxies and bookies once on a JDK that ships JEP 527 (none as of 2026-12):
 
 ```properties
 # broker.conf / proxy.conf
@@ -48,7 +48,7 @@ Rules:
 
 - Pulsar has no named-groups setting of its own; the JVM property is the control on the JDK provider. Never leave a classical-only `jdk.tls.namedGroups` from older hardening guides; it disables the JEP 527 hybrids.
 - Upgrade brokers, bookies, proxies and the remote geo-replication cluster together; any classical peer keeps that leg classical.
-- When brokers cannot move to JDK 27, terminate client TLS on the Pulsar proxy fronted by a PQC-capable TLS proxy (OpenSSL 3.5+/BoringSSL), or carry geo-replication inside a PQ-capable IPsec/WireGuard tunnel.
+- Until a JDK ships JEP 527, terminate client TLS on the Pulsar proxy fronted by a PQC-capable TLS proxy (OpenSSL 3.5+/BoringSSL), or carry geo-replication inside a PQ-capable IPsec/WireGuard tunnel.
 - For end-to-end encryption, treat the consumer key pair as a long-lived secret; rotate it and limit retention of encrypted topics until a PQ key-wrapping option exists.
 
 ## Verification

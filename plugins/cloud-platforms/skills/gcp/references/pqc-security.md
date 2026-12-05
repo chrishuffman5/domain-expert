@@ -43,7 +43,7 @@ gcloud compute ssl-policies create pq-modern --profile=RESTRICTED --min-tls-vers
 gcloud compute target-https-proxies update my-proxy --ssl-policy=pq-modern
 ```
 
-Inherited client stacks: gcloud/Cloud SDK Python on OpenSSL 3.5+ hosts, Go 1.24+ client libraries and Terraform google provider (go.mod `go` line >= 1.24), Node 22.20+/24.9+, JDK 27+ for Java hybrid TLS, .NET 10. Never pin client curve/group lists without `X25519MLKEM768`. Use symmetric Cloud KMS keys for CMEK.
+Inherited client stacks: gcloud/Cloud SDK Python on OpenSSL 3.5+ hosts, Go 1.24+ client libraries and Terraform google provider (go.mod `go` line >= 1.24), Node 22.20+/24.9+, Java once JEP 527 ships (Candidate, no target release as of 2026-12), .NET 10. Never pin client curve/group lists without `X25519MLKEM768`. Use symmetric Cloud KMS keys for CMEK.
 
 ## Verification
 

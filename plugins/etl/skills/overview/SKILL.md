@@ -196,7 +196,7 @@ This skill provides cross-platform expertise in data orchestration, transformati
 
 ## Post-Quantum Cryptography (PQC)
 
-ETL/ELT pipelines copy bulk, often long-retained data between systems, so every connection's TLS is a harvest-now-decrypt-later target. As of 2026-12, no ETL tool in this plugin has its own PQC setting: PQC is decided by the runtime (OpenSSL 3.5+ for Python, JDK 27+ for JVM tools via JEP 527, Go 1.24+, Schannel on Windows with hybrid groups off by default) or by the SaaS vendor and endpoint.
+ETL/ELT pipelines copy bulk, often long-retained data between systems, so every connection's TLS is a harvest-now-decrypt-later target. As of 2026-12, no ETL tool in this plugin has its own PQC setting: PQC is decided by the runtime (OpenSSL 3.5+ for Python, JVM tools only once a JDK ships JEP 527 (Candidate, no target release as of 2026-12), Go 1.24+, Schannel on Windows with hybrid groups off by default) or by the SaaS vendor and endpoint.
 
 - **Always fix key exchange on data-carrying legs first** (source DB, warehouse, object store, cross-site transfers); signatures and certificates can follow.
 - **Always inventory runtimes per pipeline** (Python OpenSSL version, JDK version, Windows patch level) and verify endpoints with `openssl s_client -tls1_3 -groups X25519MLKEM768`.

@@ -291,10 +291,10 @@ End-to-end flow: Consumer reads (read_committed) -> process -> transactional pro
 
 ## Post-Quantum Cryptography (PQC)
 
-As of 2026-12, Kafka has no PQC setting; brokers and Kafka Connect workers get hybrid `X25519MLKEM768` TLS only on JDK 27+ (JEP 527) via `-Djdk.tls.namedGroups`, and JDK 17/21/25 stay classical.
+As of 2026-12, Kafka has no PQC setting; brokers and Kafka Connect workers get hybrid `X25519MLKEM768` TLS only once a JDK ships JEP 527 (still a Candidate with no target release as of 2026-12), configured via `-Djdk.tls.namedGroups`; JDK 17/21/25 stay classical.
 
 - **Always cover the pipeline legs, not just the broker**: Connect workers' source/sink connections (JDBC, S3, warehouse) and the Connect REST API each have their own TLS, and connector configs often hold secrets.
-- **Never leave a classical-only `jdk.tls.namedGroups`** in `KAFKA_OPTS`; it silently disables the hybrid. Where JVMs cannot move to JDK 27, use a PQC-capable TLS proxy or tunnel.
+- **Never leave a classical-only `jdk.tls.namedGroups`** in `KAFKA_OPTS`; it silently disables the hybrid. Until a JDK ships JEP 527, use a PQC-capable TLS proxy or tunnel.
 - Read the `kafka` skill in the messaging plugin for the broker exposure inventory, configuration and verification.
 
 ## Version-Specific Guidance

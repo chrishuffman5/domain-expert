@@ -169,7 +169,7 @@ This skill covers cross-platform DevOps, CI/CD, Infrastructure as Code, and GitO
 
 ## Post-Quantum Cryptography (PQC)
 
-Across DevOps tooling, PQC is mostly inherited: OpenSSH 10.0 (hybrid `mlkem768x25519-sha256` by default), OpenSSL 3.5+, Go 1.24+ builds, and JDK 27+ provide hybrid ML-KEM key exchange; tools with their own PKI or transport (Puppet, Chef, Salt, Jenkins) need specific work.
+Across DevOps tooling, PQC is mostly inherited: OpenSSH 10.0 (hybrid `mlkem768x25519-sha256` by default), OpenSSL 3.5+, and Go 1.24+ builds provide hybrid ML-KEM key exchange (Java waits on JEP 527, a Candidate with no target release as of 2026-12); tools with their own PKI or transport (Puppet, Chef, Salt, Jenkins) need specific work.
 
 - Prioritize harvest-now-decrypt-later exposures first: pipeline and config-management traffic that carries secrets, and secrets committed to Git encrypted to classical public keys.
 - Prefer short-lived OIDC/workload identity credentials and runtime secret fetches over stored secrets.

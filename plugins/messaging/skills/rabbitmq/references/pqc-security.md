@@ -24,7 +24,7 @@ The inter-node link is the most commonly forgotten one: without distribution TLS
 - **RabbitMQ**: no PQC-specific setting, statement or roadmap found [UNVERIFIED: research budget exhausted]. RabbitMQ's TLS is Erlang/OTP's `ssl` application, which uses the OpenSSL (libcrypto) the Erlang `crypto` application was built against. PQC is therefore decided by the OTP release and the linked OpenSSL.
 - **Erlang/OTP `ssl`**: OTP 28 is reported to add TLS 1.3 hybrid groups named `x25519mlkem768`, `secp256r1mlkem768` and `secp384r1mlkem1024` [UNVERIFIED: not confirmed in OTP release notes in this pass]. They require `crypto` linked against an OpenSSL with ML-KEM (OpenSSL 3.5+) [UNVERIFIED]. Whether they are in the default `supported_groups` list is not confirmed [UNVERIFIED]. OTP 27 has no ML-KEM groups [UNVERIFIED].
 - **RabbitMQ on OTP 28**: check the RabbitMQ "Erlang version requirements" page for which RabbitMQ 4.x releases support OTP 28 [UNVERIFIED which versions].
-- **Clients** inherit their own stacks: Java client (JDK 27+ for hybrids, JEP 527), .NET client (SChannel hybrid groups off by default on Windows; OpenSSL 3.5+ on Linux), Python pika / Node amqplib (linked OpenSSL; Node 22.20+/24.9+ bundle OpenSSL 3.5), Go amqp091-go (Go 1.24+ default `X25519MLKEM768` when `go.mod` `go` >= 1.24).
+- **Clients** inherit their own stacks: Java client (hybrids pending JEP 527, a Candidate with no target release as of 2026-12), .NET client (SChannel hybrid groups off by default on Windows; OpenSSL 3.5+ on Linux), Python pika / Node amqplib (linked OpenSSL; Node 22.20+/24.9+ bundle OpenSSL 3.5), Go amqp091-go (Go 1.24+ default `X25519MLKEM768` when `go.mod` `go` >= 1.24).
 
 ## Configuration
 
@@ -91,7 +91,7 @@ For inter-node TLS, confirm with a packet capture of port 25672 (ServerHello `ke
 
 - RabbitMQ, TLS support: https://www.rabbitmq.com/docs/ssl (not fetched in this pass; budget exhausted)
 - Erlang/OTP `ssl` application reference: https://www.erlang.org/doc/apps/ssl/ssl.html (not fetched in this pass; budget exhausted)
-- OpenJDK JEP 527 (Java client on JDK 27): https://openjdk.org/jeps/527 (fetched 2026-12-04 by an earlier agent in this effort)
+- OpenJDK JEP 527 (Java client hybrid TLS; Candidate, no target release): https://openjdk.org/jeps/527 (fetched 2026-12-04 by an earlier agent in this effort)
 - Go GODEBUG (`tlsmlkem`): https://go.dev/doc/godebug (fetched 2026-12-04 by an earlier agent)
 - Microsoft, TLS supported groups (SChannel hybrids off by default): https://learn.microsoft.com/en-us/windows/win32/secauthn/tls-supported-groups (fetched 2026-12-04 by an earlier agent)
 - OpenSSL 3.5 release notes (ML-KEM, hybrid default keyshare): https://openssl-library.org/news/openssl-3.5-notes (fetched 2026-12-04 by an earlier agent)

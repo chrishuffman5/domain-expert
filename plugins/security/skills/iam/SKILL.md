@@ -242,7 +242,7 @@ Best for: SaaS applications, developer-led identity for customer-facing apps
 
 ## Post-Quantum Cryptography (PQC)
 
-As of 2026-12, none of the IdPs covered here (AD FS, Entra ID, Okta, Auth0, Keycloak, Ping) documents ML-DSA token or SAML signing. RFC 9964 defines ML-DSA for JOSE, but library support is immature. Hybrid ML-KEM TLS on IdP endpoints depends on the vendor or, for self-hosted IdPs, the runtime (SChannel off by default, JDK 27+).
+As of 2026-12, none of the IdPs covered here (AD FS, Entra ID, Okta, Auth0, Keycloak, Ping) documents ML-DSA token or SAML signing. RFC 9964 defines ML-DSA for JOSE, but library support is immature. Hybrid ML-KEM TLS on IdP endpoints depends on the vendor or, for self-hosted IdPs, the runtime (SChannel off by default; Java waits on JEP 527, a Candidate with no target release as of 2026-12).
 
 - Always fix key exchange first: sign-in traffic carries credentials and tokens, which are harvest-now-decrypt-later targets. Token signatures are a forgery-later risk.
 - Always make relying parties consume metadata and JWKS by `kid`, never pinned keys, so the eventual signing-algorithm change becomes a rollover.

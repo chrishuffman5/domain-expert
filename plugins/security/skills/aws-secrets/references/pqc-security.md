@@ -34,7 +34,7 @@ Last verified: 2026-12-05 against vendor documentation. Claims marked [UNVERIFIE
 | Client | PQ TLS status |
 |---|---|
 | Go SDK | Default with Go 1.24+ (Go `crypto/tls` prefers `X25519MLKEM768`) |
-| Java SDK v2 | `AwsCrtHttpClient` enables and prefers PQ by default from v2.35.11. Earlier versions need `postQuantumTlsEnabled(true)` on the CRT client. Default on JDK 27+ with any HTTP client |
+| Java SDK v2 | `AwsCrtHttpClient` enables and prefers PQ by default from v2.35.11. Earlier versions need `postQuantumTlsEnabled(true)` on the CRT client. Other HTTP clients wait on JEP 527 (Candidate, no target release as of 2026-12) |
 | Rust SDK | Default for service clients published after 2025-08-29 |
 | Node.js SDK | Default on Node.js 22.20+ (LTS) and 24.9.0+ (bundled OpenSSL 3.5) |
 | Kotlin SDK | Default on Linux from v1.5.78; macOS/Windows depend on system libraries |

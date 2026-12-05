@@ -204,7 +204,7 @@ Default alerting profile notifies on all problems. Create profiles filtered by e
 
 ## Post-Quantum Cryptography (PQC)
 
-As of 2026-12, no Dynatrace PQC statement was found [UNVERIFIED]. TLS between OneAgent, ActiveGate and the cluster is decided by each component's runtime (ActiveGate is Java-based, so hybrid TLS needs JDK 27+) and by the Dynatrace SaaS or Managed endpoints.
+As of 2026-12, no Dynatrace PQC statement was found [UNVERIFIED]. TLS between OneAgent, ActiveGate and the cluster is decided by each component's runtime (ActiveGate is Java-based, so hybrid TLS in the JDK is pending JEP 527, a Candidate with no target release as of 2026-12) and by the Dynatrace SaaS or Managed endpoints.
 
 - **Always test each hop**: OneAgent to ActiveGate, ActiveGate to cluster, and the SaaS tenant endpoint, using `openssl s_client -connect <host>:443 -tls1_3 -groups X25519MLKEM768`.
 - **Prefer routing OneAgents through an environment ActiveGate on a private network**, so that only one hop crosses the internet.

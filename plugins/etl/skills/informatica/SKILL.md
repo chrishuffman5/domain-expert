@@ -185,10 +185,10 @@ Informatica Processing Units (IPU) -- unified consumption-based metric across al
 
 ## Post-Quantum Cryptography (PQC)
 
-As of 2026-12, no Informatica PQC statement was found [UNVERIFIED: not researched in this pass]. Secure Agents are JVM-based: their outbound HTTPS to IDMC and JDBC/connector TLS use the bundled JDK, which offers hybrid TLS 1.3 (`X25519MLKEM768`) only from JDK 27 (JEP 527); the IDMC side is Informatica-operated.
+As of 2026-12, no Informatica PQC statement was found [UNVERIFIED: not researched in this pass]. Secure Agents are JVM-based: their outbound HTTPS to IDMC and JDBC/connector TLS use the bundled JDK, which offers no hybrid TLS 1.3 (`X25519MLKEM768`) until a JDK ships JEP 527 (still a Candidate with no target release as of 2026-12); the IDMC side is Informatica-operated.
 
 - **Always treat Secure Agent data legs (source/target connections) as harvest-now-decrypt-later exposed.** Prefer private links or PQ-capable IPsec for on-prem to cloud paths.
-- **Never swap the agent's bundled JDK yourself** to get JEP 527; use only Informatica-supported runtimes, and front internal endpoints with a PQC-capable TLS proxy if needed.
+- **Never swap the agent's bundled JDK yourself** to get JEP 527 once a JDK ships it; use only Informatica-supported runtimes, and front internal endpoints with a PQC-capable TLS proxy if needed.
 - **Keep connection credentials in a secrets manager integration** and require TLS 1.3 on every connection that allows it.
 
 ## Reference Files

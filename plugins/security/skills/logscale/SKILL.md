@@ -256,7 +256,7 @@ Free tier for individual use and small teams:
 
 ## Post-Quantum Cryptography (PQC)
 
-As of 2026-12, no PQC support or roadmap was found in Falcon LogScale documentation. Cloud ingestion/API TLS is CrowdStrike-operated; self-hosted LogScale's TLS is decided by its JVM (hybrid ML-KEM TLS arrives with JDK 27 JEP 527) or by the load balancer/ingress in front of it.
+As of 2026-12, no PQC support or roadmap was found in Falcon LogScale documentation. Cloud ingestion/API TLS is CrowdStrike-operated; self-hosted LogScale's TLS is decided by its JVM (hybrid ML-KEM TLS is pending JEP 527, a Candidate with no target release as of 2026-12) or by the load balancer/ingress in front of it.
 
 - Always terminate self-hosted LogScale ingest and UI behind a PQC-capable proxy or ingress (hybrid `X25519MLKEM768`) rather than waiting for the JVM path.
 - Always inventory negotiated groups in CQL from Zeek-parsed events; field names follow your parser (Zeek's `version`, `curve`, `cipher`, `server_name`):

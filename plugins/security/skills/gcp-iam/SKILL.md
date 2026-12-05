@@ -309,7 +309,7 @@ gcloud access-context-manager levels create corporate-device \
 
 As of 2026-12, PQC for Google Cloud IAM is decided by Google's API front ends. Google states that googleapis.com endpoints negotiate hybrid ML-KEM, and these include `iam`, `sts`, and `iamcredentials.googleapis.com`. Google has announced no ML-DSA signing for service-account keys or Google-issued OIDC/ID tokens [UNVERIFIED: absence only].
 
-- Always use client libraries and gcloud on a PQ-capable TLS runtime (Go 1.24+ with go.mod `go` >= 1.24, OpenSSL 3.5+, JDK 27+), or the hybrid offer falls back to classical.
+- Always use client libraries and gcloud on a PQ-capable TLS runtime (Go 1.24+ with go.mod `go` >= 1.24, OpenSSL 3.5+; Java once JEP 527 ships, a Candidate with no target release as of 2026-12), or the hybrid offer falls back to classical.
 - Prefer Workload Identity Federation and attached service accounts over exported service-account keys. Exported RSA keys are long-lived, while federated tokens are short-lived.
 - Always validate Google-issued tokens against the published JWKS by `kid`, so a future signing-algorithm change does not break workloads.
 - Treat external OIDC/SAML providers in workload and workforce pools as part of your quantum exposure. Their signing keys are your trust root.

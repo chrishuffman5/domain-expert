@@ -278,11 +278,11 @@ curl -X POST "https://auth.company.com/admin/realms/my-realm/clients" \
 
 ## Post-Quantum Cryptography (PQC)
 
-As of 2026-12, Keycloak publishes no PQC statement and has no ML-DSA realm key provider. TLS comes from the JDK: only JDK 27+ (JEP 527) negotiates hybrid `X25519MLKEM768`, and JDK 21/25 LTS do not. FIPS mode (Bouncy Castle FIPS) does not get JEP 527.
+As of 2026-12, Keycloak publishes no PQC statement and has no ML-DSA realm key provider. TLS comes from the JDK: hybrid `X25519MLKEM768` is pending JEP 527 (still a Candidate with no target release), and JDK 21/25 LTS do not offer it. FIPS mode (Bouncy Castle FIPS) does not get JEP 527.
 
 - Always front Keycloak with a PQC-capable proxy (OpenSSL 3.5+ nginx/HAProxy, cloud LB `-PQ-` policies) and use `--proxy-headers`. It is the fastest route to hybrid key exchange.
-- Always check `java -version` in the Keycloak image before claiming PQ TLS, and only move to JDK 27+ on a Keycloak release that supports it.
-- Never set `jdk.tls.namedGroups` to a classical-only list. It silently disables hybrid groups on JDK 27+.
+- Always check `java -version` in the Keycloak image before claiming PQ TLS, and only move to a JDK that ships JEP 527 on a Keycloak release that supports it.
+- Never set `jdk.tls.namedGroups` to a classical-only list. It would silently disable hybrid groups on a JDK that ships JEP 527.
 - Always rotate realm keys with active and passive providers, and make clients use the JWKS `kid`, so a future ML-DSA provider becomes a key rollover.
 
 Read `references/pqc-security.md` for the exposure inventory, JVM/proxy configuration, verification commands, and gaps.

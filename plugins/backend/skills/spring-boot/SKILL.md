@@ -225,9 +225,9 @@ Testcontainers with `@ServiceConnection` (Boot 3.1+) auto-wires datasource prope
 
 ## Post-Quantum Cryptography (PQC)
 
-As of 2026-12, Spring Boot's embedded servers and HTTP clients inherit TLS from the JDK: JDK 24 added ML-KEM/ML-DSA APIs (JEP 496/497) and JDK 27 adds hybrid TLS 1.3 key exchange with `X25519MLKEM768` first by default (JEP 527); JDK 21/25 LTS SunJSSE has no hybrid TLS.
+As of 2026-12, Spring Boot's embedded servers and HTTP clients inherit TLS from the JDK: JDK 24 added ML-KEM/ML-DSA APIs (JEP 496/497) and JEP 527 proposes hybrid TLS 1.3 key exchange with `X25519MLKEM768` first by default, but it is a Candidate with no target release; no released SunJSSE has hybrid TLS.
 
-- Always run on JDK 27+ (or front the app with a PQC-capable proxy) when key-exchange protection matters; the Spring Boot version does not change this.
+- Track JEP 527 (Candidate, no target release as of 2026-12); until it ships, terminate TLS at a PQC-capable proxy, or use the AWS CRT client / Bouncy Castle where the vendor documents it, when key-exchange protection matters. The Spring Boot version does not change this.
 - Never set `jdk.tls.namedGroups` to a classical-only list; it silently disables the hybrid group.
 - If Tomcat uses the OpenSSL implementation, PQ comes from the linked OpenSSL (3.5+), not the JDK.
 - Keep Spring Security/Nimbus JWT signing keys asymmetric, short-lived and rotated via JWKS; ML-DSA JOSE (RFC 9964) support is unconfirmed.

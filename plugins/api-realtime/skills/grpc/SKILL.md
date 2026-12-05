@@ -70,7 +70,7 @@ A channel represents a connection to a gRPC server. Shared by multiple concurren
 
 ## Post-Quantum Cryptography (PQC)
 
-As of 2026-12, gRPC has no project-level PQC setting; each implementation inherits its TLS stack. grpc-go gets hybrid `X25519MLKEM768` by default on Go 1.24+ (when `go.mod` declares 1.24+), grpc-java on JSSE from JDK 27, grpc-js on Node 22.20+/24.9+ (OpenSSL 3.5), tonic/rustls 0.23 with aws-lc-rs by default; grpc-dotnet on Windows needs SChannel hybrids enabled (off by default); C-core and netty-tcnative (BoringSSL) defaults are unverified.
+As of 2026-12, gRPC has no project-level PQC setting; each implementation inherits its TLS stack. grpc-go gets hybrid `X25519MLKEM768` by default on Go 1.24+ (when `go.mod` declares 1.24+), grpc-java on JSSE only once JEP 527 ships (Candidate, no target release as of 2026-12), grpc-js on Node 22.20+/24.9+ (OpenSSL 3.5), tonic/rustls 0.23 with aws-lc-rs by default; grpc-dotnet on Windows needs SChannel hybrids enabled (off by default); C-core and netty-tcnative (BoringSSL) defaults are unverified.
 - Always use TLS 1.3 on channels; PQ groups do not exist in TLS 1.2.
 - Never hard-code a classical-only curve list (e.g. Go `CurvePreferences` without `X25519MLKEM768`); it silently disables PQ.
 - Always check every hop (client, LB/proxy, backend): one classical leg exposes the RPC payload to harvest-now-decrypt-later.

@@ -64,7 +64,7 @@ Dedicated compute (1-16 MUs). VNET integration. Messages up to 100 MB (AMQP only
 
 As of 2026-12, no hybrid ML-KEM support is documented for Service Bus endpoints (AMQP 5671/WebSocket 443) [UNVERIFIED]. Azure Front Door is the Azure service with documented hybrid ML-KEM, and it does not front Service Bus. PQC is decided by the Microsoft-operated endpoint and by the client's TLS stack.
 
-- **Always check client stacks**: .NET on Windows uses SChannel, whose hybrid groups (`X25519_MLKEM768`) are off by default. Linux needs OpenSSL 3.5+, Java needs JDK 27+, and Go needs 1.24+.
+- **Always check client stacks**: .NET on Windows uses SChannel, whose hybrid groups (`X25519_MLKEM768`) are off by default. Linux needs OpenSSL 3.5+, Java needs a JDK that ships JEP 527 (Candidate, no target release as of 2026-12), and Go needs 1.24+.
 - **Verify** with `openssl s_client -connect <ns>.servicebus.windows.net:5671 -tls1_3 -groups X25519MLKEM768`.
 - **Interim**: use Private Endpoints so traffic avoids the internet. Keep payload-level encryption (envelope with a KMS) for long-lived sensitive messages, because Azure Key Vault has no PQC key types.
 

@@ -276,7 +276,7 @@ explore: orders {
 As of 2026-12, Looker documentation has no PQC statement. Google states its googleapis.com endpoints negotiate hybrid ML-KEM and GCP load balancers offer PQ TLS by default since October 2026; whether Looker (Google Cloud core) instance hostnames do is [UNVERIFIED].
 - Always test the instance URL yourself (`openssl s_client -connect <instance>.looker.app:443 -tls1_3 -groups X25519MLKEM768`) before claiming PQ coverage.
 - Always treat Looker-to-warehouse connections (BigQuery, Snowflake, Postgres, etc.) as the bigger exposure: query results cross that link; enforce TLS on every connection and check the warehouse's own PQC status.
-- Customer-hosted Looker: PQC is decided by the JVM (JDK 27 adds hybrid TLS by default) or by the fronting load balancer/proxy.
+- Customer-hosted Looker: PQC is decided by the JVM (JDK hybrid TLS is pending JEP 527, a Candidate with no target release as of 2026-12) or by the fronting load balancer/proxy.
 - Keep embed secrets and API credentials short-lived; signed-embed URLs use symmetric HMAC, which is not the urgent quantum target [UNVERIFIED for current Looker embed signing].
 
 ## Reference Files

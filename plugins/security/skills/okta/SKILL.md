@@ -262,7 +262,7 @@ Monitor `X-Rate-Limit-Remaining` headers. Implement exponential backoff in autom
 As of 2026-12, Okta has published a two-phase PQC roadmap (blog, 2026-08-06). Phase 1 is hybrid key exchange at the edge and in federation. Phase 2 adds admin controls to move tenants to "PQC-ready standards". There are no dates and no algorithm names. Tokens remain RS256, and no ML-DSA signing has been announced.
 
 - Always verify what `*.okta.com` negotiates today (`openssl s_client -groups X25519MLKEM768`). Never claim PQC protection from a roadmap.
-- Always enable PQ TLS on your side of the connection: Windows agents need SChannel hybrids (off by default), Java agents need JDK 27+, and SDK apps need a PQ-capable runtime.
+- Always enable PQ TLS on your side of the connection: Windows agents need SChannel hybrids (off by default), Java agents wait on JEP 527 (Candidate, no target release as of 2026-12), and SDK apps need a PQ-capable runtime.
 - Always validate tokens by JWKS `kid` and give SAML apps the metadata URL, so Okta's eventual algorithm change does not break integrations.
 - Always shorten token lifetimes and prefer FastPass/FIDO2, which shrinks what harvest-now-decrypt-later captures.
 

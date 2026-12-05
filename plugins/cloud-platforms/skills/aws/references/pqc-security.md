@@ -64,7 +64,7 @@ resource "aws_lb_listener" "https" {
 }
 ```
 
-Inherited TLS stacks to keep current: Go 1.24+ (with the main module's go.mod `go` line >= 1.24), OpenSSL 3.5+ (Amazon Linux/Debian 13/RHEL 10.1+ hosts), AWS-LC / s2n-tls, JDK CRT client or JDK 27+, .NET 10 on Windows 11 / OpenSSL 3.5 on Linux. Never pin client group lists (Go `CurvePreferences`, OpenSSL `Groups`) without `X25519MLKEM768`.
+Inherited TLS stacks to keep current: Go 1.24+ (with the main module's go.mod `go` line >= 1.24), OpenSSL 3.5+ (Amazon Linux/Debian 13/RHEL 10.1+ hosts), AWS-LC / s2n-tls, the AWS CRT client on the JDK (JDK-native hybrid TLS is pending JEP 527, a Candidate with no target release as of 2026-12), .NET 10 on Windows 11 / OpenSSL 3.5 on Linux. Never pin client group lists (Go `CurvePreferences`, OpenSSL `Groups`) without `X25519MLKEM768`.
 
 ## Verification
 

@@ -366,7 +366,7 @@ Cite and fetch only these domains for Burp Suite; anything else needs owner vett
 
 ## Post-Quantum Cryptography (PQC)
 
-As of 2026-12, PortSwigger documents no PQC support or TLS key-exchange group reporting for Burp Suite (search 2026-12-04). Burp terminates and re-originates TLS with its bundled Java runtime, so traffic seen through Burp reflects Burp's handshake, not the browser's; hybrid ML-KEM in JDK TLS arrives with JEP 527 (JDK 27).
+As of 2026-12, PortSwigger documents no PQC support or TLS key-exchange group reporting for Burp Suite (search 2026-12-04). Burp terminates and re-originates TLS with its bundled Java runtime, so traffic seen through Burp reflects Burp's handshake, not the browser's; hybrid ML-KEM in JDK TLS is pending JEP 527 (still a Candidate with no target release as of 2026-12).
 
 - Always measure PQC outside the proxy: `openssl s_client -connect host:443 -groups X25519MLKEM768` (OpenSSL 3.5+) or a current testssl.sh release against the target.
 - Never conclude a server lacks PQC because Burp's upstream connection is classical; Burp's client may not offer ML-KEM. See the `dast` and `appsec` skills.

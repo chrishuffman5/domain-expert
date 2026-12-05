@@ -23,7 +23,7 @@ Last verified: 2026-12-05 against vendor documentation. Claims marked [UNVERIFIE
 |---|---|
 | AWS CLI v2 (Linux) | v2.34.54 (bundles OpenSSL 3.5.6). macOS: Homebrew OpenSSL 3.5+ |
 | Go SDK | Go 1.24 |
-| Java SDK v2 | v2.35.11+ with `AwsCrtHttpClient`, or JDK 27+ |
+| Java SDK v2 | v2.35.11+ with `AwsCrtHttpClient` (JDK-native hybrid TLS is pending JEP 527, a Candidate with no target release as of 2026-12) |
 | Node.js SDK | Node.js 22.20 (LTS) or 24.9.0 |
 | Python (Boto3) | Python 3.14.6 from python.org (OpenSSL 3.5.7) or system OpenSSL 3.5+. AL2023.12+: `sudo update-crypto-policies --set DEFAULT:PQ` |
 | Rust SDK | Service crates published after 2025-08-29 |

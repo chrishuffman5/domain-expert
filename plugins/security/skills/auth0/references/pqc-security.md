@@ -38,7 +38,7 @@ Tokens (classical today, prepare for agility):
 Clients and hosted code:
 
 - SPAs/native apps: browsers already offer X25519MLKEM768. Native SDKs inherit platform TLS (Android BoringSSL/Conscrypt, Apple Network.framework, Windows SChannel with hybrids enabled).
-- Backend SDKs: Node 22.20+/24.9+, Go 1.24+ (go.mod `go` >= 1.24), Python/Ruby/PHP with OpenSSL 3.5+, JDK 27+, .NET 10.
+- Backend SDKs: Node 22.20+/24.9+, Go 1.24+ (go.mod `go` >= 1.24), Python/Ruby/PHP with OpenSSL 3.5+, .NET 10; Java once JEP 527 ships (Candidate, no target release as of 2026-12).
 
 ## Verification
 

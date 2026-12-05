@@ -31,7 +31,7 @@ Helm chart defaults (`aquasecurity/aqua-helm`, `server` chart):
 
 - No PQC statement, roadmap, CBOM or quantum-vulnerable-crypto check found in Aqua or Trivy docs as of 2026-12-05.
 - Self-hosted PQ key exchange depends on the TLS library Aqua ships in Console/Gateway, which Aqua does not document; test each listener with `openssl s_client -groups X25519MLKEM768`. Ingress or mesh in front of Aqua decides the client leg (see `containers:kubernetes`).
-- Use Aqua/Trivy SBOMs to find workload images with OpenSSL below 3.5, Go below 1.24, or JDK below 27 (see SKILL.md PQC section).
+- Use Aqua/Trivy SBOMs to find workload images with OpenSSL below 3.5, Go below 1.24, or any JDK, since JDK hybrid TLS is pending JEP 527 (Candidate, no target release as of 2026-12; see SKILL.md PQC section).
 
 ## Actions
 

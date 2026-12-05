@@ -420,7 +420,7 @@ cosign attach sbom --sbom sbom.spdx.json registry.example.com/myapp:v1.0.0
 
 ## Post-Quantum Cryptography (PQC)
 
-As of 2026-12, PQC in Kubernetes is inherited from Go and the base image's TLS library: Kubernetes 1.33+ control-plane components negotiate hybrid X25519MLKEM768 by default (Go 1.24+), while workloads depend on their own runtime (OpenSSL 3.5+, Go 1.24+ with `go` >= 1.24 in go.mod, rustls with aws-lc-rs, JDK 27).
+As of 2026-12, PQC in Kubernetes is inherited from Go and the base image's TLS library: Kubernetes 1.33+ control-plane components negotiate hybrid X25519MLKEM768 by default (Go 1.24+), while workloads depend on their own runtime (OpenSSL 3.5+, Go 1.24+ with `go` >= 1.24 in go.mod, rustls with aws-lc-rs; Java waits on JEP 527, a Candidate with no target release as of 2026-12).
 
 - Always add crypto-library versions to image scanning policy: flag images shipping OpenSSL below 3.5 or Go binaries built below 1.24 on TLS-terminating paths, because they cannot negotiate ML-KEM.
 - Always verify service mesh mTLS separately; the mesh proxy's TLS stack (Envoy/BoringSSL, linkerd-proxy/rustls), not the app, decides the key exchange. Check the mesh's own docs before claiming PQ.

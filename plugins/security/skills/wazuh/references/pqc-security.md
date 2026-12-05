@@ -25,7 +25,7 @@ Priority order: enrollment (1515) first, then the indexer, Filebeat, API and das
 - No PQC support, configuration option or roadmap was found in Wazuh documentation as of 2026-12-04 [UNVERIFIED: research was limited by the fetch budget].
 - Wazuh exposes cipher-list settings (TLS 1.2-style `ssl_cipher`/`ssl_ciphers`) but no TLS 1.3 key-exchange group setting on authd or the API [UNVERIFIED]. Whether hybrid groups are offered therefore depends entirely on the OpenSSL default groups of the bundled library.
 - Which OpenSSL version 4.x bundles is not documented in the sources reviewed [UNVERIFIED]. Only OpenSSL 3.5+ offers X25519MLKEM768 by default.
-- Indexer: OpenSearch has no ML-KEM setting [UNVERIFIED]. Hybrid TLS in Java arrives with JDK 27 (JEP 527), so the indexer stays classical until Wazuh ships an indexer on such a JDK.
+- Indexer: OpenSearch has no ML-KEM setting [UNVERIFIED]. Hybrid TLS in Java is pending JEP 527 (still a Candidate with no target release as of 2026-12), so the indexer stays classical until a JDK ships it and Wazuh ships an indexer on that JDK.
 - Filebeat: Wazuh pins filebeat-oss 7.10.2 (see `architecture.md`). That release was built years before Go 1.24, so it cannot negotiate ML-KEM.
 
 ## Configuration
@@ -98,7 +98,7 @@ For a packet capture, `tshark -r cap.pcap -Y tls.handshake.type==2 -T fields -e 
 
 - No published Wazuh PQC roadmap [UNVERIFIED].
 - No key-exchange group setting on authd or API, and the bundled OpenSSL version is undocumented [UNVERIFIED].
-- Indexer is blocked on JDK hybrid TLS (JDK 27, JEP 527) and on OpenSearch adopting it.
+- Indexer is blocked on JDK hybrid TLS (JEP 527, a Candidate with no target release as of 2026-12) and on OpenSearch adopting it.
 - Filebeat 7.10.2 is classical only. Wazuh 5.0 architecture changes may replace this leg, so re-check on upgrade [UNVERIFIED].
 - Repository/package signing is classical.
 
@@ -110,4 +110,4 @@ For a packet capture, `tshark -r cap.pcap -Y tls.handshake.type==2 -T fields -e 
 - NIST FIPS 203 ML-KEM: https://csrc.nist.gov/pubs/fips/203/final (standards reference; not fetched in this batch)
 - NIST IR 8547 transition timeline: https://csrc.nist.gov/pubs/ir/8547/ipd (standards reference; not fetched in this batch)
 - IETF RFC 10024, PQ/T hybrid key agreement for TLS 1.3: https://www.rfc-editor.org/rfc/rfc10024 (located via search 2026-12-04, not fetched)
-- Go 1.24+ X25519MLKEM768 default, OpenSSH 10.0 default `mlkem768x25519-sha256`, JDK 27 JEP 527: verified by wave 1 agents (see the `pki` and `overview` skills)
+- Go 1.24+ X25519MLKEM768 default, OpenSSH 10.0 default `mlkem768x25519-sha256`, JEP 527 status (Candidate, no target release): verified by wave 1 agents (see the `pki` and `overview` skills)

@@ -31,7 +31,7 @@ Okta is a SaaS identity provider: endpoint TLS and token-signing algorithms are 
 
 Nothing to enable on the Okta side today. Control what you own:
 
-- Clients: browsers (Chrome/Edge/Firefox) offer X25519MLKEM768 by default. SDK apps inherit their runtime: Go 1.24+ (go.mod `go` >= 1.24), Node 22.20+/24.9+, Python/Ruby/PHP linked against OpenSSL 3.5+, JDK 27+ (JEP 527), .NET 10 on Linux with OpenSSL 3.5+ or on Windows with SChannel hybrid groups enabled.
+- Clients: browsers (Chrome/Edge/Firefox) offer X25519MLKEM768 by default. SDK apps inherit their runtime: Go 1.24+ (go.mod `go` >= 1.24), Node 22.20+/24.9+, Python/Ruby/PHP linked against OpenSSL 3.5+, Java once JEP 527 ships (Candidate, no target release as of 2026-12), .NET 10 on Linux with OpenSSL 3.5+ or on Windows with SChannel hybrid groups enabled.
 - Okta agents on Windows (AD agent, RADIUS, IWA): enable SChannel hybrids on Windows Server 2025 (patched, KB5099536+), since they are off by default:
 
 ```powershell
@@ -39,7 +39,7 @@ Enable-TlsEccCurve -Name "X25519_MLKEM768" -Position 0   # spelling as Get-TlsEc
 Get-TlsEccCurve
 ```
 
-- Java-based agents (e.g. LDAP agent, provisioning agent) use their bundled or system JRE; hybrid TLS requires JDK 27+ [UNVERIFIED which JRE each agent bundles].
+- Java-based agents (e.g. LDAP agent, provisioning agent) use their bundled or system JRE; hybrid TLS waits on a JRE that ships JEP 527 (Candidate, no target release as of 2026-12) [UNVERIFIED which JRE each agent bundles].
 - Hooks/SCIM endpoints you host: put them behind a PQC-capable TLS terminator so you are ready when Okta's outbound client offers hybrids.
 - SAML apps: SHA-256, metadata-URL-based trust, shorter signing-cert lifetimes on renewal.
 - OIDC apps: validate with JWKS by `kid`; never pin a key.

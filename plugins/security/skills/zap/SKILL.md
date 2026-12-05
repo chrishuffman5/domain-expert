@@ -460,7 +460,7 @@ EOF
 
 ## Post-Quantum Cryptography (PQC)
 
-As of 2026-12, no ZAP documentation for reporting the negotiated TLS key-exchange group or PQC was found (search 2026-12-04). ZAP's own outbound TLS uses the Java runtime it runs on; hybrid ML-KEM in JDK TLS arrives with JEP 527 (JDK 27), so ZAP cannot be assumed to negotiate or observe ML-KEM.
+As of 2026-12, no ZAP documentation for reporting the negotiated TLS key-exchange group or PQC was found (search 2026-12-04). ZAP's own outbound TLS uses the Java runtime it runs on; hybrid ML-KEM in JDK TLS is pending JEP 527 (still a Candidate with no target release as of 2026-12), so ZAP cannot be assumed to negotiate or observe ML-KEM.
 
 - Always verify PQC with a dedicated probe: `openssl s_client -connect host:443 -groups X25519MLKEM768` (OpenSSL 3.5+) or a current testssl.sh release.
 - Never treat ZAP TLS-related passive alerts as PQC evidence; they cover headers and cleartext, not key exchange. See the `dast` and `appsec` skills.
