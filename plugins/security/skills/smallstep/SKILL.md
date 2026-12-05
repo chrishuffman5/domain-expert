@@ -79,7 +79,7 @@ step ca init \
 #   Intermediate CA key: ~/.step/secrets/intermediate_ca_key (encrypted)
 ```
 
-Check the generated CA key type with `step certificate inspect ~/.step/certs/root_ca.crt` (default is ECDSA, P-256 assumed [UNVERIFIED for your version]). If browsers trust this CA, Chrome intends to stop trusting ECDSA P-256 CA keys from 2027-03-15 (whether private roots are in scope is [UNVERIFIED]); for new hierarchies create P-384 root/intermediate keys with `step certificate create --kty EC --crv P-384 --profile root-ca` and pass them via `step ca init --root --key`.
+Check the generated CA key type with `step certificate inspect ~/.step/certs/root_ca.crt` (the `step ca init` reference does not state its default; ECDSA P-256 assumed [UNVERIFIED for your version]). If browsers trust this CA, Chrome intends to stop trusting ECDSA P-256 CA keys from 2027-03-15 (whether private roots are in scope is [UNVERIFIED]); for new hierarchies create a P-384 root with `step certificate create "Example Root CA" root_ca.crt root_ca_key --profile root-ca --kty EC --crv P-384` (`step certificate create` itself defaults to EC P-256) and pass it via `step ca init --root root_ca.crt --key root_ca_key`; then inspect the intermediate init generates.
 
 ### Start the CA
 
@@ -449,6 +449,12 @@ step ca renew --daemon service-a.crt service-a.key \
 6. Step CLI places signed certificate in SSH agent
 7. Access works — no static keys distributed
 
+## Official Vendor Sources
+Cite and fetch only these domains for smallstep (step-ca, step CLI); anything else needs owner vetting.
+- Vendor: Smallstep
+- Domains: `smallstep.com`, `dl.smallstep.com`, `smallstep.github.io`, `github.com/smallstep`
+- Key pages: https://smallstep.com/docs/step-ca/configuration/, https://smallstep.com/docs/step-cli/reference/certificate/create/, https://smallstep.com/blog/post-quantum-cryptography-at-smallstep/, https://github.com/smallstep/certificates/releases
+
 ## Post-Quantum Cryptography (PQC)
 
 As of 2026-12, step-ca (> v0.28.3) and step CLI (> v0.28.6) support hybrid X25519MLKEM768 TLS key exchange (opt-in with `GODEBUG=tlsmlkem=1` on builds where it is not yet default); ML-DSA, hybrid, and PQ SSH certificates are not supported.
@@ -458,4 +464,4 @@ As of 2026-12, step-ca (> v0.28.3) and step CLI (> v0.28.6) support hybrid X2551
 - Never assume PQ protection from the CA alone; both client and server must offer ML-KEM or the handshake falls back silently.
 - Always check whether your root/intermediate keys are ECDSA P-256 if browsers trust them: Chrome intends to stop trusting P-256 CA keys from 2027-03-15 (Google: https://blog.google/security/keeping-https-connections-safe-in-chrome/, fetched 2026-12-05); scope for private roots is [UNVERIFIED]. Prefer P-384 or RSA CA keys for new hierarchies.
 
-Read `references/pqc-security.md` for version details, GODEBUG configuration, verification, and the hybrid-CA roadmap.
+Read `references/encryption.md` for storage and transport encryption, PQ status, actions and sources. Read `references/pqc-security.md` for version details, GODEBUG configuration, verification, and the hybrid-CA roadmap.

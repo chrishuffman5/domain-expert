@@ -443,17 +443,27 @@ When Ranger discovers unexpected devices:
 3. If confirmed unauthorized: Network quarantine nearby managed endpoints
 4. Escalate to network team for switch port isolation
 
+## Official Vendor Sources
+Cite and fetch only these domains for SentinelOne; anything else needs owner vetting.
+- Vendor: SentinelOne
+- Domains: `sentinelone.com`, `www.sentinelone.com`
+- Key pages: https://www.sentinelone.com/blog/answering-the-nsa-s-post-quantum-call-how-sentinelone-helps-customers-find-weak-encryption/
+- Product docs (Knowledge Base, API docs) are behind the customer portal; cite portal pages only by title.
+
 ## Post-Quantum Cryptography (PQC)
 
-As of 2026-12, No PQC support or roadmap was found in vendor documentation as of 2026-12-04 [UNVERIFIED: search budget was exhausted before SentinelOne's docs could be checked]. Agent-to-management TLS, agent package signing and API tokens are controlled by SentinelOne and should be assumed classical.
+As of 2026-12, SentinelOne publishes no PQC support or roadmap for its own agent, console or cloud (its 2026-12-03 PQC blog is silent on them; re-checked 2026-12-05). Agent-to-management TLS, agent package signing and API tokens are controlled by SentinelOne and should be assumed classical.
 
 - Always ask SentinelOne for the agent-console TLS groups and the agent signing algorithm before you claim PQC readiness. Customers cannot configure them.
 - Always call the management API from a runtime that negotiates hybrid X25519MLKEM768 (OpenSSL 3.5+, Go 1.24+). That client leg is the only one you control.
-- Use Deep Visibility or the application inventory to find hosts running OpenSSL earlier than 3.5 or OpenSSH earlier than 10.0. SentinelOne has no native crypto/CBOM inventory [UNVERIFIED]. Use Ranger to find internal TLS/SSH services that need upgrading.
+- Use Deep Visibility or the application inventory to find hosts running OpenSSL earlier than 3.5 or OpenSSH earlier than 10.0. Since 2026-12 the Singularity Console Dashboard Library has a Cryptography Exposure and PQC Readiness dashboard (Event Search hunts, Application Inventory, Cipher Suite Check Utility; results are candidates; agent 23.1+ Windows / 22.4+ macOS-Linux, Singularity Complete). Use Ranger to find internal TLS/SSH services that need upgrading.
 - See the `pki` and `overview` skills for standards and migration order.
+
+Read `references/encryption.md` for storage and transport encryption, PQ status, actions and sources.
 
 ## Reference Files
 
 Load for deep knowledge:
 
 - `references/architecture.md` — Storyline technology internals, autonomous response engine, Deep Visibility pipeline, rollback mechanism, agent architecture, cloud/on-prem deployment models
+- `references/encryption.md` — storage/transport encryption baseline, PQC Readiness dashboard, vendor PQC status, actions and sources

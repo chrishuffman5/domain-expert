@@ -1,8 +1,8 @@
 # Snort 3 and Post-Quantum Cryptography
 
-Last verified: 2026-12-04 against vendor documentation. Claims marked [UNVERIFIED] were not confirmed in a vendor source.
+Last verified: 2026-12-05 against vendor documentation. Claims marked [UNVERIFIED] were not confirmed in a vendor source.
 
-Research note: the shared web-fetch budget was exhausted during this pass. No Cisco Talos or Snort documentation page was fetched. TLS codepoints and sizes are from the IETF draft. Snort rule options used here (`ssl_state`, `ssl_version`, `content`, `service`, `flowbits`) are standard Snort 3 options. Anything beyond them is marked.
+Research note: no Snort documentation page was fetched (2026-12-04 budget exhausted); the Cisco Secure Firewall roadmap blog was fetched 2026-12-05. TLS codepoints and sizes are from the IETF draft. Snort rule options used here (`ssl_state`, `ssl_version`, `content`, `service`, `flowbits`) are standard Snort 3 options. Anything beyond them is marked.
 
 Snort does not negotiate application crypto. It inspects handshakes through the `ssl` inspector. The PQ rollout matters to Snort for three reasons: larger handshakes, detection of hybrid key exchange for inventory and policy, and the transport security of its own management and log paths.
 
@@ -19,7 +19,7 @@ Snort does not negotiate application crypto. It inspects handshakes through the 
 ## 2. Vendor PQC status
 
 - No Snort 3 release note describing PQC-specific inspection features was confirmed. [UNVERIFIED]
-- For Snort as the engine inside Cisco Secure Firewall, Cisco publishes a firewall PQC roadmap blog ("Preparing for post quantum cryptography: the Secure Firewall roadmap"; located via search, not fetched). Use that skill or vendor source for FTD/FMC behavior rather than this one.
+- For Snort as the engine inside Cisco Secure Firewall, Cisco's roadmap blog (2026-04-13, fetched 2026-12-05) targets TLS decryption with PQC algorithms for FTD 10.5 and PQC metadata logging (visibility into PQC-negotiated sessions) for FTD 11.0; it does not mention Snort 3 itself. Use vendor FTD/FMC sources for firewall behavior rather than this skill.
 - A native JA3/JA4 rule option in open-source Snort 3 was not confirmed. [UNVERIFIED] Use byte-level content matches under `ssl_state:client_hello` (below).
 
 ## 3. What hybrid ML-KEM looks like on the wire
@@ -78,7 +78,7 @@ Validate with `snort -T -c snort.lua -R local.rules` and a PCAP replay (`snort -
 
 ## Sources
 
-- https://blogs.cisco.com/security/preparing-for-post-quantum-cryptography-the-secure-firewall-roadmap (located via search 2026-12-04, not fetched)
+- https://blogs.cisco.com/security/preparing-for-post-quantum-cryptography-the-secure-firewall-roadmap (fetched 2026-12-05)
 - https://www.cisco.com/c/dam/en_us/about/doing_business/trust-center/docs/quantum-safe-communications-roadmap.pdf — Cisco quantum-safe roadmap (located via search 2026-12-04, not fetched)
 - https://datatracker.ietf.org/doc/draft-ietf-tls-ecdhe-mlkem/05/ (located via search 2026-12-04, not fetched)
 - https://www.rfc-editor.org/rfc/rfc10024 — PQ/T hybrid key agreement for TLS 1.3 (located via search 2026-12-04, not fetched)

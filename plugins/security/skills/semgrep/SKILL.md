@@ -420,6 +420,12 @@ semgrep ci      # Sends results to Cloud Platform (requires SEMGREP_APP_TOKEN)
 
 ---
 
+## Official Vendor Sources
+Cite and fetch only these domains for Semgrep; anything else needs owner vetting.
+- Vendor: Semgrep, Inc.
+- Domains: `semgrep.dev`, `docs.semgrep.dev`, `trust.semgrep.dev`, `github.com/semgrep`, `github.com/returntocorp`
+- Key pages: https://docs.semgrep.dev/faq/overview , https://docs.semgrep.dev/metrics
+
 ## Post-Quantum Cryptography (PQC)
 
 As of 2026-12, no Semgrep-published PQC or quantum-vulnerable ruleset was found; registry crypto rules target weak crypto (MD5, SHA-1, DES, small RSA keys), not RSA-2048/P-256. Custom rules are Semgrep's strength here.
@@ -440,3 +446,5 @@ As of 2026-12, no Semgrep-published PQC or quantum-vulnerable ruleset was found;
   Equivalent targets: Java `KeyPairGenerator.getInstance("RSA"|"EC"|"DH")`, `Signature.getInstance("SHA256withRSA"|"SHA256withECDSA")`, Go `rsa.GenerateKey`, `ecdsa.GenerateKey`, `elliptic.P256()`, Node `crypto.generateKeyPairSync('rsa'|'ec')`.
 - Always run inventory rules with `severity: INFO` in a separate config and `--json`/`--sarif` output so they build an inventory instead of failing builds.
 - Never use the inventory rules as a blocking gate until PQC replacements exist in your runtime. See the `appsec` skill for turning results into a CycloneDX 1.6 CBOM.
+
+Read `references/encryption.md` for storage and transport encryption, PQ status, actions and sources.

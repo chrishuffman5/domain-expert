@@ -250,6 +250,12 @@ Sentinel integrates deeply with Microsoft Defender XDR:
 5. **Content hub drift** -- Solutions installed from content hub may be overwritten on update. Customize by cloning rules, not editing originals.
 6. **Workspace sprawl** -- Every workspace has a fixed overhead cost and operational complexity. Minimize workspace count unless required by compliance or isolation.
 
+## Official Vendor Sources
+Cite and fetch only these domains for Microsoft Sentinel; anything else needs owner vetting.
+- Vendor: Microsoft
+- Domains: `learn.microsoft.com`
+- Key pages: https://learn.microsoft.com/en-us/azure/azure-monitor/logs/customer-managed-keys , https://learn.microsoft.com/en-us/windows/win32/secauthn/tls-supported-groups-in-windows-11-24h2-and-later
+
 ## Post-Quantum Cryptography (PQC)
 
 As of 2026-12, no Sentinel-specific PQC setting exists; ingestion and API transport is decided by Azure endpoints and the agent/SDK TLS stack (Windows SChannel hybrid ML-KEM groups shipped in 2026 updates but are off by default; Azure Monitor Agent on Linux uses the host OpenSSL). Sentinel's PQC role is inventory and detection.
@@ -265,8 +271,12 @@ As of 2026-12, no Sentinel-specific PQC setting exists; ingestion and API transp
 - Never raise incidents for "classical TLS"; alert only on downgrade (a server that negotiated hybrid ML-KEM now negotiating classical).
 - Always prefer managed identities over client secrets for connectors and Logic Apps; fewer long-lived secrets in transit. See the `pki` skill for standards.
 
+Read `references/encryption.md` for storage and transport encryption, PQ status, actions and sources.
+
+
 ## Reference Files
 
 Load these for deep knowledge:
+- `references/encryption.md` -- Storage and transport encryption baseline, post-quantum status, actions and vendor sources.
 - `references/architecture.md` -- Log Analytics workspace internals, data connectors, ASIM, Fusion ML, multi-workspace patterns
 - `references/best-practices.md` -- KQL optimization, analytics rule tuning, UEBA, cost management, content hub strategy

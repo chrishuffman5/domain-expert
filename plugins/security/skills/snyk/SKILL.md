@@ -409,10 +409,18 @@ Snyk integrates with:
 
 ---
 
+## Official Vendor Sources
+Cite and fetch only these domains for Snyk; anything else needs owner vetting.
+- Vendor: Snyk
+- Domains: `docs.snyk.io`, `snyk.io`, `security.snyk.io`
+- Key pages: https://docs.snyk.io/snyk-data-and-governance/how-snyk-handles-your-data, https://docs.snyk.io/snyk-cli/security-concept-of-operations-for-snyk/securing-data-at-rest
+
 ## Post-Quantum Cryptography (PQC)
 
-As of 2026-12, no Snyk documentation for a quantum-vulnerable finding type, PQC policy, or CBOM was found (vendor search 2026-12-04). Snyk Code flags broken/weak crypto (CWE-327/326), not RSA-2048 or P-256.
+As of 2026-12, no Snyk documentation for a quantum-vulnerable finding type, PQC policy, or CBOM was found (vendor docs re-checked 2026-12-05). Snyk Code flags broken/weak crypto (CWE-327/326), not RSA-2048 or P-256.
 
 - Always use Snyk Open Source / `snyk sbom` to track crypto-library versions (OpenSSL < 3.5, BouncyCastle, pyca/cryptography, Go < 1.24, JDK < 24) as the PQC upgrade path; see `snyk-oss`.
 - Always add a custom-rule SAST pass (Snyk Code custom rules where licensed, or Semgrep) for RSA/ECDSA/DH call-site inventory; see `snyk-code`.
 - Never read "no cryptographic issues" as PQC readiness; see the `appsec` skill for the inventory workflow.
+
+Read `references/encryption.md` for storage and transport encryption, PQ status, actions and sources.
