@@ -1,6 +1,6 @@
 # PAN-OS Post-Quantum Cryptography (PQC) Security
 
-Last verified: 2026-12-04 against vendor documentation. Claims marked [UNVERIFIED] were not confirmed in a vendor source.
+Last verified: 2026-12-05 against vendor documentation. Claims marked [UNVERIFIED] were not confirmed in a vendor source.
 
 ## Quantum exposure inventory
 
@@ -32,7 +32,7 @@ Key exchange is the urgent item: anything recorded today can be decrypted later.
 | ML-DSA / SLH-DSA certificates for IKE or GlobalProtect auth | Not documented | No vendor statement found as of 2026-12-04 |
 | FIPS 140-3 validation of the ML-KEM implementation | Not documented | [UNVERIFIED] check the CMVP listing for your PAN-OS module |
 
-Drift note: older internal notes claimed 11.2 supported "PQC-only IKEv2" with ML-DSA/SLH-DSA authentication and that 12.1 PQC inspection requires PA-5500 hardware. Neither appears in the vendor's support matrix; treat them as unverified.
+Drift note: older internal notes claimed 11.2 supported "PQC-only IKEv2" with ML-DSA/SLH-DSA authentication and that 12.1 PQC inspection requires PA-5500 hardware. Neither appears in the vendor's support matrix. Re-check 2026-12-05: the matrix lists PA-400/1400/3400/5400, other Gen5 and VM-Series as "Quantum-Ready" and PA-5500 as "Quantum-Optimized" (higher PQC performance), so PA-5500 is not a stated requirement; PQC-only IKEv2 and ML-DSA remain undocumented.
 
 ## Configuration
 
@@ -84,7 +84,7 @@ Configure under the IKE Gateway (IKEv2 only) per "Configure Post-Quantum IKEv2 V
 
 ## Sources
 
-- https://docs.paloaltonetworks.com/network-security/quantum-security/administration/quantum-security-concepts/support-for-quantum-features (fetched 2026-12-04)
+- https://docs.paloaltonetworks.com/network-security/quantum-security/administration/quantum-security-concepts/support-for-quantum-features (fetched 2026-12-05)
 - https://docs.paloaltonetworks.com/content/techdocs/en_US/network-security/quantum-security/administration/configure-quantum-resistant-ikev2-vpns/configure-post-quantum-ikev2-vpns-with-rfc-9242-and-rfc-9370-hybrid-keys.html (fetched 2026-12-04)
 - https://docs.paloaltonetworks.com/content/techdocs/en_US/network-security/quantum-security/administration/configure-quantum-resistant-ikev2-vpns/configure-post-quantum-ikev2-vpns.html (RFC 8784 PPK; title seen 2026-12-04)
 - https://docs.paloaltonetworks.com/content/techdocs/en_US/whats-new/may-2024/post-quantum-hybrid-key-exchange-vpn.html (title seen 2026-12-04)

@@ -1,6 +1,6 @@
 # CoreDNS Post-Quantum Cryptography (PQC) Security
 
-Last verified: 2026-12-04 against vendor documentation. Claims marked [UNVERIFIED] were not confirmed in a vendor source.
+Last verified: 2026-12-05 against vendor documentation. Claims marked [UNVERIFIED] were not confirmed in a vendor source.
 
 CoreDNS is a Go program. All of its TLS (DoT `tls://`, DoH `https://`, DoH3/DoQ `quic://`, gRPC `grpc://`, `forward` to `tls://` upstreams, the `kubernetes` plugin's API client, `etcd`) uses Go's `crypto/tls`. PQC key exchange is therefore decided by the **Go toolchain and go.mod `go` line the CoreDNS binary was built with**, not by any Corefile directive.
 
@@ -22,7 +22,7 @@ CoreDNS is a Go program. All of its TLS (DoT `tls://`, DoH `https://`, DoH3/DoQ 
 - CoreDNS's shared TLS helper leaves `tls.Config.CurvePreferences` **nil "to use Go defaults"** (CoreDNS test `plugin/pkg/tls/tls_test.go`), so Go's default group list applies.
 - **Go 1.24+** `crypto/tls` enables hybrid `X25519MLKEM768` by default, **but only if the main module's go.mod `go` line is >= 1.24** (otherwise GODEBUG `tlsmlkem=0` is the default). Go 1.26 [UNVERIFIED for CoreDNS builds] continues this default.
 - Which Go version and go.mod `go` line a given CoreDNS release uses is not stated in CoreDNS docs here [UNVERIFIED]; check the binary (below). Kubernetes 1.33+ control-plane components are PQ by default (see the `kubernetes` skill); the CoreDNS image shipped with the cluster is versioned separately.
-- **DNSSEC**: the `dnssec` plugin signs with classical keys (RSA, ECDSA, ED25519 key files). No PQC DNSSEC algorithm is supported or standardized; ISC BIND 9.21.28 (development) added ML-DSA-44 as algorithm 18 per ISC release notes, IANA/RFC status unconfirmed [UNVERIFIED].
+- **DNSSEC**: the `dnssec` plugin signs with classical keys (RSA, ECDSA, ED25519 key files). The plugin supports no PQC algorithm. ML-DSA-44 DNSSEC (algorithm 18) exists elsewhere (BIND 9.21 development branch; see the `bind` and `dns` skills), not in CoreDNS.
 - **FIPS**: Go 1.24+ has a native FIPS 140-3 module (`GOFIPS140`); whether a CoreDNS build uses it is a build decision [UNVERIFIED for official images].
 
 ## Configuration
@@ -82,13 +82,13 @@ For the forward leg, capture on port 853 from the CoreDNS pod and check the Serv
 
 - No CoreDNS-level PQC documentation or group configuration.
 - DoQ/DoH3 use quic-go, which uses Go `crypto/tls`; PQ status follows Go [UNVERIFIED].
-- No PQC DNSSEC.
+- No PQC DNSSEC in the `dnssec` plugin.
 
 ## Sources
 
 - CoreDNS source, `plugin/pkg/tls/tls_test.go` ("want nil to use Go defaults") and `core/dnsserver/tlsconfig.go`, https://github.com/coredns/coredns (located via GitHub code search 2026-12-04, not fetched)
 - Go 1.24 release notes: https://go.dev/doc/go1.24 (fetched 2026-12-04 by a sibling agent; reused)
 - Go GODEBUG history (`tlsmlkem`): https://go.dev/doc/godebug (fetched 2026-12-04 by a sibling agent; reused)
-- ISC BIND 9.21.28 release notes (ML-DSA-44, algorithm 18), https://gitlab.isc.org/isc-projects/bind9 (located via code search 2026-12-04, not fetched)
+- CoreDNS `tls` plugin (minimum TLS 1.2; max version, ciphers and key exchange use Go defaults; no curve option): https://coredns.io/plugins/tls/ (fetched 2026-12-05)
 - NIST FIPS 203/204: https://csrc.nist.gov/pubs/fips/203/final , https://csrc.nist.gov/pubs/fips/204/final (fetched 2026-12-04 by a sibling agent; reused)
 - IETF draft-ietf-tls-ecdhe-mlkem: https://datatracker.ietf.org/doc/draft-ietf-tls-ecdhe-mlkem/ (fetched 2026-12-04 by a sibling agent; reused)

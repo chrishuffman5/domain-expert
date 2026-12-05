@@ -165,15 +165,24 @@ resource "cloudflare_zone_dnssec" "example" {
 5. **TTL on proxied records** -- Configured TTL is ignored for proxied records (always appears as 300). Only DNS-only records respect custom TTL.
 6. **Secondary DNS override** -- When using secondary DNS with proxied records, use Secondary DNS Override to control proxy status on transferred records.
 
+## Official Vendor Sources
+Cite and fetch only these domains for Cloudflare DNS; anything else needs owner vetting.
+- Vendor: Cloudflare
+- Domains: `developers.cloudflare.com`, `blog.cloudflare.com`
+- Key pages: https://developers.cloudflare.com/ssl/post-quantum-cryptography/, https://developers.cloudflare.com/ssl/post-quantum-cryptography/pqc-cloudflare-products/, https://developers.cloudflare.com/ssl/post-quantum-cryptography/pqc-to-origin/, https://blog.cloudflare.com/post-quantum-dnssec-1111
+
 ## Post-Quantum Cryptography (PQC)
 
-As of 2026-12, Cloudflare's edge offers hybrid ML-KEM (`X25519MLKEM768`) by default to TLS 1.3 clients, which covers the dashboard and `api.cloudflare.com` used to manage DNS; authoritative DNSSEC is classical (ECDSA P-256) and no PQC DNSSEC algorithm is standardized. Whether 1.1.1.1 DoH/DoT/DoQ negotiate ML-KEM is not confirmed in a document checked here [UNVERIFIED] -- test it.
+As of 2026-12, Cloudflare's edge offers hybrid ML-KEM (`X25519MLKEM768`) by default to TLS 1.3 clients, which covers the dashboard and `api.cloudflare.com` used to manage DNS; authoritative DNSSEC signing is classical (ECDSA P-256). IANA has assigned ML-DSA-44 DNSSEC algorithm 18, and since 2026-09-10 the 1.1.1.1 resolver validates it, but Cloudflare authoritative DNS does not sign with it yet. Whether 1.1.1.1 DoH/DoT/DoQ negotiate ML-KEM is not confirmed in a document checked here [UNVERIFIED] -- test it.
 
 - **Always verify the resolver leg yourself**: `openssl s_client -connect 1dot1dot1dot1.cloudflare-dns.com:853 -tls1_3 -groups X25519MLKEM768 -brief` (OpenSSL 3.5+ client) should report `X25519MLKEM768`; DoT/DoH queries are harvest-now-decrypt-later exposed, DNSSEC signatures are not.
 - **Always make API/IaC clients PQ-capable** (OpenSSL 3.5+, Go 1.24+ with go.mod >= 1.24, current browsers) so token-bearing management traffic uses the hybrid group Cloudflare already offers.
 - **Keep TSIG on Secondary DNS transfers** -- HMAC is symmetric and fine; the transfer itself is plaintext AXFR, so confidential zones need a private path.
-- **Never plan PQC DNSSEC with Cloudflare yet** -- keys are Cloudflare-managed ECDSA P-256; follow the IETF/IANA algorithm work. See the `dns` skill for cross-platform guidance and Cloudflare's PQC docs (https://developers.cloudflare.com/ssl/post-quantum-cryptography/) for edge details.
+- **Never plan PQC DNSSEC signing on Cloudflare authoritative yet** -- keys are Cloudflare-managed ECDSA P-256 until Cloudflare ships ML-DSA-44 signing. See the `dns` skill for cross-platform guidance.
+
+Read `references/encryption.md` for storage and transport encryption, PQ status (edge, origin, DNSSEC), actions and sources.
 
 ## Reference Files
 
 - `references/architecture.md` -- Anycast, proxy vs DNS-only, DNSSEC, Foundation DNS, 1.1.1.1, DNS Firewall, secondary DNS, API/Terraform reference
+- `references/encryption.md` -- Storage/transport encryption, edge and origin PQ key agreement, ML-DSA DNSSEC status, actions, sources

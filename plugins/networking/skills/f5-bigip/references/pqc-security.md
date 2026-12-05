@@ -1,6 +1,6 @@
 # F5 BIG-IP Post-Quantum Cryptography (PQC) Security
 
-Last verified: 2026-12-04 against vendor documentation. Claims marked [UNVERIFIED] were not confirmed in a vendor source.
+Last verified: 2026-12-05 against vendor documentation. Claims marked [UNVERIFIED] were not confirmed in a vendor source.
 
 BIG-IP implements TLS in TMM (its own SSL stack), so PQC support is decided by the **TMOS version**, not by an OS library. PQ key exchange is configured as a `dh-groups` entry in an LTM **cipher rule**, wrapped in a **cipher group**, attached to a Client SSL (and, from 21.1, Server SSL) profile.
 
@@ -25,13 +25,13 @@ BIG-IP implements TLS in TMM (its own SSL stack), so PQC support is decided by t
 | 17.5.0 | Hybrid `X25519KYBER768` (pre-standard Kyber) in TLS 1.3, client side | F5 techdocs 17.5.1 "Integrating PQC" |
 | 17.5.1 | Hybrid `X25519MLKEM768` (FIPS 203 ML-KEM) in TLS 1.3, client side; F5 says `X25519KYBER768` "will be deprecated soon" [UNVERIFIED] | F5 techdocs |
 | 21.0 | Same documentation as 17.5.1 for client-side PQC; no new PQC features announced | F5 techdocs 21.0.0; F5 21.1 GA blog |
-| 21.1 (GA announced 2026-05-06) | New NIST hybrid groups `SecP256r1ML-KEM-768` and `SecP384r1ML-KEM-1024` for **both client- and server-side** connections and SSL Forward Proxy; Zero Trust Access TLS/SSL VPN with X25519 + ML-KEM-768 | F5 BIG-IP v21.1 GA blog |
+| 21.1 (GA announced 2026-05-06) | New NIST hybrid groups SecP256r1MLKEM768 and SecP384r1MLKEM1024 (tmsh `dh-groups` tokens `P256rMLKEM768`, `P384rMLKEM1024`) for **both client- and server-side** connections and SSL Forward Proxy; Zero Trust Access TLS/SSL VPN with X25519 + ML-KEM-768 | F5 BIG-IP v21.1 GA blog; F5 techdocs 21.1.0 |
 
 - PQC on BIG-IP is **TLS 1.3 only** ("PQC implementation is compatible only with the TLS 1.3 protocol"). [F5 techdocs]
 - **Certificates**: server authentication stays RSA/ECDSA; no ML-DSA/SLH-DSA certificate support documented. [UNVERIFIED]
 - **FIPS**: F5 describes 21.1 groups as aligned with FIPS 203; no FIPS 140-3 validation of the ML-KEM implementation is stated. [F5 blog]
 - **IPsec**: quantum-secure IPsec tunnelling for Zero Trust Access is "expected ... in the not-too-distant future". [F5 21.1 blog]
-- Exact tmsh spelling of the 21.1 groups (the blog writes `SecP256r1ML-KEM-768`; other stacks use `SecP256r1MLKEM768`): [UNVERIFIED] -- list the accepted values with tab-completion in tmsh.
+- tmsh tokens in 21.1 (techdocs 21.1.0, fetched 2026-12-05): `X25519MLKEM768` (17.5.1+), `P256rMLKEM768` and `P384rMLKEM1024` (21.1+), `X25519KYBER768` (17.5.0+). The page intro spells them `SecP256rMLKEM768`/`SecP384rMLKEM1024`; use the tokens. The 21.1 page carries no deprecation wording for `X25519KYBER768`.
 
 ## Configuration
 
@@ -56,10 +56,10 @@ tmsh modify ltm virtual VS_APP profiles add { PQC_CSSL { context clientside } }
 
 ### Server side (21.1+)
 
-Use the same cipher-rule / cipher-group approach on a **Server SSL** profile with the 21.1 NIST groups (`SecP256r1ML-KEM-768`, `SecP384r1ML-KEM-1024`; check exact tmsh token). Before 21.1, F5 documents PQC only for the client side; the backend leg stays classical. [UNVERIFIED: exact tmsh syntax for server-ssl in 21.1]
+Use the same cipher-rule / cipher-group approach on a **Server SSL** profile with the 21.1 tokens `P256rMLKEM768` or `P384rMLKEM1024`. Before 21.1, F5 documents PQC only for the client side; the backend leg stays classical. [UNVERIFIED: exact tmsh syntax for server-ssl in 21.1; the 21.1.0 techdocs "Configure through Server-SSL profile" steps still repeat `create ltm profile client-ssl` (checked 2026-12-05)]
 
 ```bash
-tmsh create ltm cipher rule PQC_SRV_RULE cipher DEFAULT dh-groups <21.1-PQ-group>:DEFAULT signature-algorithms DEFAULT
+tmsh create ltm cipher rule PQC_SRV_RULE cipher DEFAULT dh-groups P256rMLKEM768:DEFAULT signature-algorithms DEFAULT
 tmsh create ltm cipher group PQC_SRV_GROUP allow add { PQC_SRV_RULE }
 tmsh create ltm profile server-ssl PQC_SSSL defaults-from serverssl cipher-group PQC_SRV_GROUP ciphers none
 tmsh modify ltm virtual VS_APP profiles add { PQC_SSSL { context serverside } }
@@ -67,7 +67,7 @@ tmsh modify ltm virtual VS_APP profiles add { PQC_SSSL { context serverside } }
 
 ### CNSA 2.0 direction
 
-For National Security Systems, CNSA 2.0 calls for ML-KEM-1024; on BIG-IP that maps to `SecP384r1ML-KEM-1024` from 21.1.
+For National Security Systems, CNSA 2.0 calls for ML-KEM-1024; on BIG-IP that maps to `P384rMLKEM1024` (SecP384r1MLKEM1024) from 21.1.
 
 ## Verification
 
@@ -105,6 +105,7 @@ Browsers: Chrome/Edge DevTools > Security shows the key exchange as `X25519MLKEM
 
 - https://techdocs.f5.com/en-us/bigip-17-5-1/big-ip-system-ssl-administration/integrating-pqc-on-the-client-side.html (fetched 2026-12-04)
 - https://techdocs.f5.com/en-us/bigip-21-0-0/big-ip-system-ssl-administration/integrating-pqc-on-the-client-side.html (fetched 2026-12-04)
+- https://techdocs.f5.com/en-us/bigip-21-1-0/big-ip-system-ssl-administration/integrating-pqc-on-the-client-side.html (21.1 groups and tmsh tokens; fetched 2026-12-05)
 - https://www.f5.com/company/blog/f5-big-ip-v21-1-is-now-generally-available-bringing-pqc-and-ai-security-enhancements (fetched 2026-12-04)
 - https://cdn.f5.com/product/bugtracker/ID1517557.html (located 2026-12-04 via search) - "Hybrid X25519_Kyber768 Post Quantum Cryptography Support"
 - https://www.rfc-editor.org/rfc/rfc10024 (located 2026-12-04 via search) - IETF RFC 10024

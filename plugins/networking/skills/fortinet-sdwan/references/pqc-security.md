@@ -1,6 +1,6 @@
 # Fortinet SD-WAN Post-Quantum Cryptography (PQC) Security
 
-Last verified: 2026-12-04 against vendor documentation. Claims marked [UNVERIFIED] were not confirmed in a vendor source.
+Last verified: 2026-12-05 against vendor documentation. Claims marked [UNVERIFIED] were not confirmed in a vendor source.
 
 Fortinet SD-WAN overlays are FortiOS IPsec tunnels, so the PQC capabilities are the FortiOS ones. This file covers what changes for SD-WAN overlays (hub-and-spoke, ADVPN, FortiManager, FortiSASE). The FortiOS facts below reuse what the `fortios` skill verified on 2026-12-04. Use that skill for full FortiOS CLI, deep-inspection and agentless-VPN detail.
 
@@ -38,6 +38,7 @@ config vpn ipsec phase1-interface
         set ike-version 2              # addke* only appears with IKEv2
         set proposal aes256gcm-prfsha384
         set dhgrp 20 21
+        set childless-ike enable       # required with addke* per the FortiOS 7.6.5 guide
         set addke1 ml-kem-768          # confirm spelling on your build: set addke1 ?
         set fragmentation enable
     next
@@ -93,8 +94,7 @@ diagnose sys sdwan service                       # rules steer to the PQ member
 
 ## Sources
 
-- https://docs.fortinet.com/document/fortigate/7.6.5/administration-guide/229631 (Post-Quantum Cryptography for IPsec key exchange; title seen 2026-12-04)
+- https://docs.fortinet.com/document/fortigate/7.6.5/administration-guide/229631 (Post-Quantum Cryptography for IPsec key exchange; addke1-7 with childless-ike, phase2 addke; body fetched 2026-12-05)
 - https://docs.fortinet.com/document/fortigate/8.0.0/new-features/316673 (IKEv2 ML-DSA/SLH-DSA; fetched 2026-12-04 by a sibling agent)
-- https://docs.ansible.com/projects/ansible/latest/collections/fortinet/fortios/fortios_vpn_ipsec_phase1_interface_module.html (addke/ppk schema; fetched 2026-12-04 by a sibling agent)
 - https://datatracker.ietf.org/doc/html/draft-ietf-ipsecme-ikev2-mlkem ; https://www.rfc-editor.org/rfc/rfc9370 ; https://www.rfc-editor.org/rfc/rfc8784 (IETF)
 - Standards primer: see the `pki` and `overview` skills in the security plugin.

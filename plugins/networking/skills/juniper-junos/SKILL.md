@@ -386,16 +386,22 @@ set system ntp server 10.0.0.100 key 1
 5. **Policy-statement required for route export** -- Junos does not redistribute routes by default. Every protocol redistribution requires an explicit export policy-statement.
 6. **Junos EVO platform confusion** -- Not all QFX switches run Junos EVO. QFX5100/5110/5120 run classic Junos; QFX5220/5240 run EVO. Verify before applying EVO-specific guidance.
 
+## Official Vendor Sources
+Cite and fetch only these domains for Junos; anything else needs owner vetting.
+- Vendor: Juniper Networks (an HPE company)
+- Domains: `www.juniper.net`, `apps.juniper.net`, `supportportal.juniper.net`
+- Key pages: https://www.juniper.net/documentation/us/en/software/junos/pki/topics/concept/get-started-with-pqc.html, https://www.juniper.net/documentation/us/en/software/junos/vpn-ipsec/topics/topic-map/quantum-safe-ipsec-vpn.html, https://apps.juniper.net/feature-explorer/feature/7502 (PPK feature support)
+
 ## Post-Quantum Cryptography (PQC)
 
-As of 2026-12, Junos 22.4R1+ on SRX1500 and above and vSRX3.0 supports quantum-safe IPsec through RFC 8784 PPKs (`security key-manager profiles` with a static key or an ETSI GS QKD 014 quantum key manager, bound with `ike gateway ... ppk-profile`). ML-KEM in IKEv2 and PQ SSH/TLS on Junos were not confirmed here.
+As of 2026-12, Junos 22.4R1+ on SRX1500 and above and vSRX3.0 supports quantum-safe IPsec through RFC 8784 PPKs (`security key-manager profiles` with a static key or an ETSI GS QKD 014 quantum key manager, bound with `ike gateway ... ppk-profile`). Juniper also documents a hybrid sntrup761+X25519 SSH key exchange and PQC-signed (CNSA 2.0) Junos OS/Evolved images; release support is in Feature Explorer. ML-KEM in IKEv2 and PQ TLS groups were not confirmed.
 
 - Always use IKEv2 (`version v2-only`) with a PPK profile on long-lived site-to-site tunnels, and check `show security ipsec security-associations detail` for "Quantum Secured: Yes".
 - Always generate static PPKs with at least 256 bits of entropy, unique per peer pair, and rotate them. Keep the KME mTLS link on a trusted segment, because its own key exchange may be classical.
 - Never paste a classical-only `system services ssh key-exchange` list from old hardening guides. Check the offer (`ssh -vv`, `nmap --script ssh2-enum-algos`) and keep any PQ hybrid first.
 - Use MACsec `gcm-aes-xpn-256` with a static 256-bit CAK on DCI and core links.
 
-Read `references/pqc-security.md` for the exposure inventory, PPK/QKD config, verification commands and interim hardening.
+Read `references/encryption.md` for storage and transport encryption, PQ status, actions and sources. Read `references/pqc-security.md` for the exposure inventory, PPK/QKD config, verification commands and interim hardening.
 
 ## Version-Specific Guidance
 
@@ -410,3 +416,5 @@ Load these when you need deep knowledge for a specific area:
 - `references/architecture.md` -- Commit model, Junos vs EVO, platform families, MPLS, EVPN-VXLAN, Apstra 6.0, Mist integration
 - `references/diagnostics.md` -- Show commands, commit history, traceroute/ping, log messages, NETCONF debug
 - `references/best-practices.md` -- Config hierarchy, commit confirmed, Apstra fabric design, Mist integration
+- `references/encryption.md` -- Storage and transport encryption, PQ status, actions and sources
+- `references/pqc-security.md` -- PQC exposure inventory, PPK/QKD config, verification

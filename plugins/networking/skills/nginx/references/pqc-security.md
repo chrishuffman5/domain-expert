@@ -1,6 +1,6 @@
 # NGINX Post-Quantum Cryptography (PQC) Security
 
-Last verified: 2026-12-04 against vendor documentation. Claims marked [UNVERIFIED] were not confirmed in a vendor source.
+Last verified: 2026-12-05 against vendor documentation. Claims marked [UNVERIFIED] were not confirmed in a vendor source.
 
 NGINX does not implement cryptography itself. Every PQC capability (hybrid ML-KEM key exchange, PQC signatures) comes from the TLS library NGINX is linked against, almost always OpenSSL. The deciding question is always: **which OpenSSL is this nginx binary built with?** (`nginx -V`).
 
@@ -20,8 +20,8 @@ Prioritise key exchange (front and back legs). Signatures can wait for the CA ec
 ## Vendor PQC status
 
 - **Open-source NGINX**: hybrid ML-KEM works when nginx is built against **OpenSSL 3.5 or later**; the F5 NGINX blog demonstrates nginx 1.29.3 with OpenSSL 3.5.1 negotiating `X25519MLKEM768`. Builds against OpenSSL 3.0.x/3.1.x need the Open Quantum Safe (OQS) provider instead. [nginx blog, Dec 2025]
-- **Distribution matrix** (per the same blog): PQC available out of the box on Debian 13, Alpine 3.22, Alma/Rocky/RHEL 10.1, SLES 16 (all OpenSSL 3.5.x). Not available by default on Debian 12, Ubuntu 22.04/24.04 (OpenSSL 3.0.x), Alpine 3.21 (3.3.x), RHEL 10.0 (3.2.x).
-- **NGINX Ingress Controller 5.2.1**: default Debian 12 image lacks PQC; the Alpine image (`5.2.1-alpine`) enables it. **NGINX Gateway Fabric 2.2.1**: Alpine 3.22 based, PQC-enabled. [nginx blog]
+- **Distribution matrix** (per the same blog, re-fetched 2026-12-05): PQC available out of the box on Debian 13, Ubuntu 26.04, Alpine 3.22-3.24, Alma/Rocky/RHEL 10.1+, SLES 16 (all OpenSSL 3.5.x). Alma/Rocky/RHEL 9.8+ ship OpenSSL 3.5 but need `update-crypto-policies --set DEFAULT:PQ`; Amazon Linux 2023 needs an explicit `ssl_ecdh_curve`. Not available by default on Debian 12, Ubuntu 22.04/24.04 (OpenSSL 3.0.x), Alpine 3.21 (3.3.x, end of support 2026-11-01), RHEL 10.0 (3.2.x).
+- **NGINX Ingress Controller 5.8.1**: PQC in both images (default Debian 13, Alpine 3.24). Older 5.2.1: default Debian 12 image lacks PQC; `5.2.1-alpine` enables it. **NGINX Gateway Fabric 2.9.1**: Alpine 3.24 based, PQC-enabled (2.2.1 was already Alpine 3.22 based). [nginx blog]
 - **NGINXaaS (AWS/Google)**: F5 publishes an "Enable post-quantum cryptography" quickstart for the managed service. [docs.nginx.com]
 - **NGINX Plus**: uses the OS-provided OpenSSL, so the same distribution matrix applies. [UNVERIFIED: no Plus-specific PQC release note found]
 - **PQC signatures / certificates (ML-DSA, SLH-DSA)**: OpenSSL 3.5 implements them, but NGINX documents no PQC certificate deployment; public CAs do not issue ML-DSA certificates. Treat as not production-ready. [UNVERIFIED for NGINX specifically]
@@ -31,7 +31,7 @@ Prioritise key exchange (front and back legs). Signatures can wait for the CA ec
 
 ### Client-facing (front) TLS
 
-With nginx built against OpenSSL 3.5+, OpenSSL's default group list already offers `X25519MLKEM768`, so `ssl_ecdh_curve auto` (the default) negotiates hybrid PQC with modern browsers. [UNVERIFIED: relies on OpenSSL 3.5 defaults rather than an nginx doc statement.] Set it explicitly so the preference survives library upgrades and is auditable:
+With nginx built against OpenSSL 3.5+, OpenSSL's default group list already offers `X25519MLKEM768`, so `ssl_ecdh_curve auto` (the default) negotiates hybrid PQC with modern browsers. [nginx blog, fetched 2026-12-05: with OpenSSL 3.5 and no `ssl_ecdh_curve`, the default list starts with X25519MLKEM768; an explicit list that omits it, e.g. `X25519:prime256v1:secp384r1`, negotiates plain X25519. The blog's OpenSSL 3.5 form is `?X25519MLKEM768/X25519:secp384r1:prime256v1` (`/` separates priority tiers, `?` ignores unknown groups).] Set it explicitly so the preference survives library upgrades and is auditable:
 
 ```nginx
 server {
@@ -67,7 +67,7 @@ location / {
 
 ### Inherited path
 
-- Distro OpenSSL 3.5+ (Debian 13, RHEL 10.1, Alpine 3.22, SLES 16), or a custom build with `--with-openssl=<openssl-3.5 source>`.
+- Distro OpenSSL 3.5+ (Debian 13, Ubuntu 26.04, RHEL 10.1, Alpine 3.22+, SLES 16), or a custom build with `--with-openssl=<openssl-3.5 source>`.
 - Builds against BoringSSL/AWS-LC/quictls (common for HTTP/3) expose groups under the same `X25519MLKEM768` name but with library-specific defaults. [UNVERIFIED]
 - Containers: pick the Alpine 3.22+ or Debian 13 based image.
 
@@ -85,7 +85,7 @@ openssl s_client -groups X25519 -tls1_3 -connect example.com:443 </dev/null 2>/d
 ```
 
 - Browsers: Chrome/Firefox DevTools Security panel shows the key exchange as `X25519MLKEM768`.
-- Logging: the `$ssl_curve` variable (nginx 1.21.5+ [UNVERIFIED version]) holds the negotiated group; add it to `log_format` to measure PQ adoption per client.
+- Logging: the `$ssl_curve` variable (nginx 1.21.5+, needs OpenSSL 3.0+; nginx.org ssl module) holds the negotiated group; add it to `log_format` to measure PQ adoption per client.
 - Upstream leg: run `openssl s_client -groups X25519MLKEM768 -connect backend:443` from the nginx host, or capture the ClientHello with `tcpdump`/Wireshark (key_share group 0x11EC = X25519MLKEM768).
 
 ## Interim hardening (when PQC is not yet possible)
@@ -101,11 +101,12 @@ openssl s_client -groups X25519 -tls1_3 -connect example.com:443 </dev/null 2>/d
 
 - No NGINX-specific roadmap for ML-DSA certificates; dependent on OpenSSL, CAs and browsers. [UNVERIFIED]
 - No dedicated upstream group directive; rely on OpenSSL defaults or `proxy_ssl_conf_command`.
-- NGINX Ingress Controller Debian image PQC was expected "in the next release" after 5.2.1 per the F5 blog; verify the image base before relying on it.
+- NGINX Ingress Controller Debian image PQC: resolved in 5.8.1 (Debian 13 default image), per the nginx blog re-fetched 2026-12-05.
 
 ## Sources
 
-- https://blog.nginx.org/blog/pqc-nginx (fetched 2026-12-04)
+- https://blog.nginx.org/blog/pqc-nginx (fetched 2026-12-05)
+- https://nginx.org/en/docs/http/ngx_http_ssl_module.html (fetched 2026-12-05: `$ssl_curve` 1.21.5+, `ssl_ecdh_curve auto` default)
 - https://docs.nginx.com/nginxaas/aws/quickstart/pqc/ (located 2026-12-04 via search; page body not fetched)
 - https://docs.nginx.com/nginxaas/google/quickstart/pqc/ (located 2026-12-04 via search; page body not fetched)
 - https://nginx.org/en/docs/http/ngx_http_ssl_module.html (directive reference; not re-fetched 2026-12-04)

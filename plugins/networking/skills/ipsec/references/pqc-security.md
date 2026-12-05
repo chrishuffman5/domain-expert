@@ -1,6 +1,6 @@
 # IPsec/IKEv2 Post-Quantum Cryptography (PQC) Security
 
-Last verified: 2026-12-04 against vendor documentation. Claims marked [UNVERIFIED] were not confirmed in a vendor source.
+Last verified: 2026-12-05 against vendor documentation. Claims marked [UNVERIFIED] were not confirmed in a vendor source.
 
 ## Quantum exposure inventory
 
@@ -35,9 +35,8 @@ Drift corrected in this skill: the earlier "CNSA 2.0 by 2033" date does not appl
 | Cisco FTD | 10.5 roadmap | 10.5 roadmap | 11.0 roadmap | See `cisco-ftd` skill |
 | PAN-OS | 11.1+ | 11.2+ (up to 7 rounds) | Not documented | See `panos` skill |
 | FortiOS | `ppk` option | 7.6.1+ (`addke1`..`addke7`) | ML-DSA/SLH-DSA 8.0 | See `fortios` skill |
-| Check Point | Not documented | R82 (Kyber); ML-KEM R82 JHF Take 41 | Not documented | See `checkpoint` skill |
-| Sophos Firewall | Not documented | Not documented | Not documented | Detection/control only |
-| strongSwan | Yes (`ppk_id`, `ppk_required` in swanctl.conf) [UNVERIFIED keyword spelling] | 6.0+ [UNVERIFIED first version]: `keX_` prefixed proposals, keywords `mlkem512`/`mlkem768`/`mlkem1024` (IANA 35/36/37) | -- | ML-KEM from the `ml` plugin or the Botan, wolfSSL, OpenSSL/AWS-LC plugins; `keX_none` makes a round optional |
+| Check Point, Sophos and others | -- | -- | -- | Outside this skill's platform scope: see the `checkpoint` and `sophos-firewall` skills |
+| strongSwan | Yes (`ppk_id`, `ppk_required` in swanctl.conf) [UNVERIFIED keyword spelling] | 6.0+ (the `ml` ML-KEM plugin is new in 6.0; the OpenSSL backend supports ML-KEM since 6.0.2): up to seven `keX_` prefixed proposals (X = 1..7, e.g. `x25519-ke1_mlkem768`), keywords `mlkem512`/`mlkem768`/`mlkem1024` (IANA 35/36/37) | -- | ML-KEM from the `ml` plugin or the Botan, wolfSSL, OpenSSL/AWS-LC plugins; `keX_none` makes a round optional |
 
 ## Configuration
 
@@ -115,16 +114,16 @@ PAN-OS, FortiOS, Check Point, ASA/FTD: see the vendor skills; each has its own `
 
 - ML-KEM IKEv2 transform IDs 35/36/37 come from the Internet-Draft; re-check when the RFC is published.
 - PQ signature authentication for IKEv2 remains draft; vendor support is sparse (IOS XE 26.2, FortiOS 8.0).
-- Vendors that shipped Kyber before FIPS 203 (Check Point R82 GA, FortiOS `kyber*` values) do not interoperate with ML-KEM peers.
+- Vendors that shipped Kyber before FIPS 203 (e.g. FortiOS `kyber*` values; Check Point: see the `checkpoint` skill) do not interoperate with ML-KEM peers.
 
 ## Sources
 
 - https://blogs.cisco.com/developer/post-quantum-key-exchange-on-cisco-routers-ipsec-series-part-9 (fetched 2026-12-04)
 - https://blogs.cisco.com/security/preparing-for-post-quantum-cryptography-the-secure-firewall-roadmap (fetched 2026-12-04)
 - https://docs.paloaltonetworks.com/network-security/quantum-security/administration/quantum-security-concepts/support-for-quantum-features (fetched 2026-12-04)
-- https://sc1.checkpoint.com/documents/R82/WebAdminGuides/EN/CP_R82_SitetoSiteVPN_AdminGuide/Content/Topics-VPNSG/Quantum-Safe-Key-Exchange.htm (fetched 2026-12-04)
 - https://docs.fortinet.com/document/fortigate/8.0.0/new-features/316673 (fetched 2026-12-04)
-- https://docs.strongswan.org/docs/latest/config/proposals.html (fetched 2026-12-04)
+- https://docs.strongswan.org/docs/latest/config/proposals.html (fetched 2026-12-05)
+- https://docs.strongswan.org/docs/6.0/news/whatsNew.html (fetched 2026-12-05)
 - https://datatracker.ietf.org/doc/html/draft-ietf-ipsecme-ikev2-mlkem (fetched 2026-12-04)
 - https://www.rfc-editor.org/rfc/rfc8784 , https://www.rfc-editor.org/rfc/rfc9242 , https://www.rfc-editor.org/rfc/rfc9370 (IETF)
 - https://csrc.nist.gov/pubs/fips/203/final (NIST)

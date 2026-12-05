@@ -1,8 +1,8 @@
 # OPNsense Post-Quantum Cryptography (PQC) Security
 
-Last verified: 2026-12-04 against vendor documentation. Claims marked [UNVERIFIED] were not confirmed in a vendor source.
+Last verified: 2026-12-05 against vendor documentation. Claims marked [UNVERIFIED] were not confirmed in a vendor source.
 
-Research note: the shared web-search and web-fetch budgets ran out during this pass. The strongSwan proposal syntax below was fetched from strongSwan's own docs. No OPNsense page was reached, so every OPNsense-specific version or UI statement is [UNVERIFIED]. Check the OPNsense release notes for your version before you rely on them.
+Research note: the shared web-search and web-fetch budgets ran out during this pass. The strongSwan proposal syntax below was fetched from strongSwan's own docs. Re-check 2026-12-05: the OPNsense 26.7 release notes were fetched and the version facts below now cite them; remaining OPNsense UI details stay [UNVERIFIED].
 
 ## Quantum exposure inventory
 
@@ -12,7 +12,7 @@ Research note: the shared web-search and web-fetch budgets ran out during this p
 | OpenVPN instances (site-to-site, road warrior) | OpenVPN + OpenSSL | TLS ECDHE + certificates from the built-in CA | HNDL | **Urgent** |
 | WireGuard | Kernel WireGuard (Noise IK, X25519) | X25519 only, no negotiation | HNDL unless a per-peer pre-shared key is set | **Urgent** |
 | Web GUI and REST API (HTTPS) | lighttpd + OpenSSL | TLS ECDHE, GUI certificate | HNDL on admin sessions, API keys and config | Medium |
-| SSH console | OpenSSH from the FreeBSD/HardenedBSD base | SSH KEX + host keys | HNDL on admin sessions; recent OpenSSH already offers hybrid KEX (see below) | Low/medium |
+| SSH console | OpenSSH from the base system (26.7: FreeBSD 15.1, OpenSSH 10.4p1+) | SSH KEX + host keys | HNDL on admin sessions; recent OpenSSH already offers hybrid KEX (see below) | Low/medium |
 | Built-in CA (System > Trust) | OpenSSL | RSA/ECDSA signatures | Forgery once a CRQC exists; long-lived CA roots matter | Medium |
 | os-acme-client certificates, Unbound DoT/DoH upstreams, HA XMLRPC sync | OpenSSL | TLS | HNDL; DoT/DoH depends on upstream resolver | Low/medium |
 | Firmware and package signing | Vendor signing keys | Signatures | Forgery later; vendor-controlled | Vendor |
@@ -21,12 +21,12 @@ Key exchange (IPsec, OpenVPN, WireGuard) is the urgent part: anyone recording WA
 
 ## Vendor PQC status
 
-- **OPNsense itself:** no OPNsense PQC statement or roadmap was reached in this pass. [UNVERIFIED]
-- **IPsec (strongSwan):** strongSwan supports RFC 9370 additional key exchanges with ML-KEM. Proposals use `ke1_` to `ke7_` prefixes with the keywords `mlkem512`, `mlkem768` and `mlkem1024`, and ML-KEM comes from the `ml` plugin (strongSwan proposals doc). strongSwan 6.0 is the first release with ML-KEM [UNVERIFIED]. Whether your OPNsense release ships strongSwan 6.x, and whether the Connections GUI lists ML-KEM proposals, is [UNVERIFIED]. Check with `swanctl --version` and `swanctl --list-algs`.
-- **OpenVPN:** the key exchange group comes from the linked OpenSSL. OpenSSL 3.5+ implements `X25519MLKEM768`. OpenSSL 3.0.x does not. Which OpenSSL your OPNsense release ships is [UNVERIFIED], so run `openssl version`. OpenVPN's `tls-groups` option sets the group list. Hybrid groups also need TLS 1.3 on both ends.
+- **OPNsense itself:** 26.7.4 (2026-09-15) release notes: "ipsec: add some hybrid post-quantum variants as additional key exchange"; the GUI "now offers a small recommended set of post-quantum key exchanges". No broader PQC roadmap found.
+- **IPsec (strongSwan):** strongSwan supports RFC 9370 additional key exchanges with ML-KEM. Proposals use `ke1_` to `ke7_` prefixes with the keywords `mlkem512`, `mlkem768` and `mlkem1024`, and ML-KEM comes from the `ml` plugin (strongSwan proposals doc). strongSwan 6.0 is the first release with ML-KEM [UNVERIFIED]. OPNsense 26.7.4+ ships strongSwan 6.1.0 and the GUI lists the recommended hybrid PQ key exchanges (exact GUI labels [UNVERIFIED]). Check with `swanctl --version` and `swanctl --list-algs`.
+- **OpenVPN:** the key exchange group comes from the linked OpenSSL. OpenSSL 3.5+ implements `X25519MLKEM768`. OpenSSL 3.0.x does not. OPNsense 26.7 moved from OpenSSL 3.0 to 3.5 (3.5.10 in 26.7.10); 26.1 and older cannot negotiate ML-KEM. Confirm with `openssl version`. OpenVPN's `tls-groups` option sets the group list. Hybrid groups also need TLS 1.3 on both ends.
 - **WireGuard:** no ML-KEM. The only PQ measure is the optional per-peer pre-shared key. See the `wireguard` skill.
 - **Web GUI:** depends on lighttpd's OpenSSL. No GUI setting for TLS groups is documented. [UNVERIFIED]
-- **SSH:** OpenSSH 9.0+ defaults to `sntrup761x25519-sha512`, OpenSSH 9.9 adds `mlkem768x25519-sha256`, and OpenSSH 10.0 makes it the default. Which OpenSSH the HardenedBSD base ships is [UNVERIFIED], so check `ssh -V`.
+- **SSH:** OpenSSH 9.0+ defaults to `sntrup761x25519-sha512`, OpenSSH 9.9 adds `mlkem768x25519-sha256`, and OpenSSH 10.0 makes it the default. OPNsense 26.7.2 ships OpenSSH 10.4p1 (10.6p2 in 26.7.9), so `mlkem768x25519-sha256` is the default KEX. Experimental `mldsa44-ed25519` host keys were offered in 26.7.3 and removed in 26.7.8 (OpenSSH 10.6 rejects ML-DSA keys generated with 10.5). Check `ssh -V`.
 - **ML-DSA certificates:** the built-in CA (System > Trust) offers no PQ key types. [UNVERIFIED]
 
 ## Configuration
@@ -90,13 +90,14 @@ openssl s_client -connect fw.example:443 -tls1_3 -groups X25519MLKEM768 </dev/nu
 
 ## Gaps and roadmap
 
-- OPNsense release-to-strongSwan/OpenSSL version mapping, and GUI exposure of ML-KEM proposals: [UNVERIFIED].
+- Release mapping (resolved 2026-12-05): 26.7 = OpenSSL 3.5; 26.7.4 = strongSwan 6.1.0 with GUI PQ key exchanges. Exact GUI proposal labels: [UNVERIFIED].
 - The ML-KEM transform IDs (35/36/37) come from draft-ietf-ipsecme-ikev2-mlkem, which is not yet an RFC (see the `ipsec` skill).
 - No PQ certificate support in the built-in CA. [UNVERIFIED]
 
 ## Sources
 
 - https://docs.strongswan.org/docs/latest/config/proposals.html (fetched 2026-12-04: `keX_` syntax, `mlkem*` keywords, `ml` plugin, `keX_none`, classical initial KE for CNSA 2.0)
+- https://docs.opnsense.org/releases/CE_26.7.html (fetched 2026-12-05: OpenSSL 3.5, strongSwan 6.1.0, PQ IPsec key exchanges, OpenSSH 10.x, ML-DSA host keys added/removed)
 - https://docs.opnsense.org/development/ (OPNsense docs root; not fetched)
 - https://datatracker.ietf.org/doc/html/draft-ietf-ipsecme-ikev2-mlkem (fetched 2026-12-04 by a sibling agent for the `ipsec` skill)
 - https://www.rfc-editor.org/rfc/rfc9370 , https://www.rfc-editor.org/rfc/rfc8784 (IETF)

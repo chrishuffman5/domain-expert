@@ -368,6 +368,12 @@ Real-time event notifications via HTTP POST:
 
 8. **vMX throughput expectations** -- vMX virtual appliances have lower throughput than physical MX. Size appropriately for cloud workloads. vMX is not a replacement for a physical MX at a high-traffic site.
 
+## Official Vendor Sources
+Cite and fetch only these domains for Cisco Meraki; anything else needs owner vetting.
+- Vendor: Cisco Meraki (Cisco Systems)
+- Domains: `documentation.meraki.com`, `developer.cisco.com/meraki`, `meraki.cisco.com`, `www.cisco.com`, `blogs.cisco.com`
+- Key pages: https://documentation.meraki.com/Platform_Management/Dashboard_Administration/Design_and_Configure/Architectures_and_Best_Practices/Cisco_Meraki_Best_Practice_Design/Meraki_Cloud_Architecture, https://documentation.meraki.com/Platform_Management/Product_Information/Compatibility_and_Firmware/Firmware_Upgrades/Meraki_Device-to-Cloud_Connectivity_-_FIPS, https://www.cisco.com/c/dam/en_us/about/doing_business/trust-center/docs/quantum-safe-communications-roadmap.pdf
+
 ## Post-Quantum Cryptography (PQC)
 
 As of 2026-12, Meraki documents no PQC for AutoVPN, non-Meraki VPN or client VPN. Cisco's Quantum-Safe roadmap mentions hybrid TLS for the Meraki Dashboard (Secure OS, NGINX, Envoy), but the timeline and scope are unclear. PQ protection can arrive only through Cisco firmware and cloud updates, because Meraki has no crypto CLI.
@@ -377,6 +383,7 @@ As of 2026-12, Meraki documents no PQC for AutoVPN, non-Meraki VPN or client VPN
 - Always protect Dashboard access with SSO and MFA, and scope and rotate API keys. The cloud holds every VPN PSK and RADIUS secret.
 
 Read `references/pqc-security.md` for the exposure inventory, verification and interim hardening.
+Read `references/encryption.md` for storage and transport encryption, PQ status, actions and sources.
 
 ## Reference Files
 
@@ -385,3 +392,4 @@ Load these when you need deep knowledge:
 - `references/architecture.md` -- Dashboard internals, device-to-cloud communication, AutoVPN mechanics, product family details, template system. Read for architecture and design questions.
 - `references/best-practices.md` -- API patterns, network design, licensing strategy, Meraki vs traditional decision framework, hybrid deployment guidance. Read for design and operations questions.
 - `references/pqc-security.md` -- Post-quantum exposure inventory, vendor PQC status, configuration, verification, interim hardening. Read for any PQC, ML-KEM, ML-DSA, harvest-now-decrypt-later or CNSA 2.0 question.
+- `references/encryption.md` -- Storage and transport encryption, PQ status summary, actions and vendor sources. Read for any encryption-at-rest, TLS/IPsec transport or key-management question.

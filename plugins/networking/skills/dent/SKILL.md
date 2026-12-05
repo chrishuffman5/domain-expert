@@ -155,6 +155,12 @@ Amazon uses DentOS for cashierless retail (Just Walk Out Technology):
 
 5. **Treating switchdev as SAI** -- switchdev and SAI are fundamentally different abstractions. Do not apply SONiC troubleshooting patterns to DENT; use standard Linux tools instead.
 
+## Official Vendor Sources
+Cite and fetch only these domains for DENT; anything else needs owner vetting.
+- Vendor: DENT project (Linux Foundation)
+- Domains: `dent.dev`, `docs.dent.dev`
+- Key pages: https://docs.dent.dev/, https://docs.dent.dev/PlatformConfigurations/IEEE802.1xPortBasedAuthentication.html
+
 ## Post-Quantum Cryptography (PQC)
 
 As of 2026-12, no DENT project PQC statement was located; DentOS inherits SSH and TLS from the OpenSSH/OpenSSL packages in its Linux base, so PQ key exchange is decided by those versions (OpenSSH 9.0+ defaults to the `sntrup761x25519` hybrid and 10.0+ to `mlkem768x25519-sha256`; ML-KEM TLS needs OpenSSL 3.5+).
@@ -163,3 +169,5 @@ As of 2026-12, no DENT project PQC statement was located; DentOS inherits SSH an
 - Never pin `KexAlgorithms` to a classical-only list, because that removes the default PQ hybrid.
 - Always keep management (SSH, NETCONF/RESTCONF) on a management network behind a PQ-capable jump host, and carry branch-to-site traffic over PQ-capable IPsec (see the `ipsec` skill).
 - Routing protocol authentication in FRR (MD5, HMAC keychains) is symmetric and not exposed to Shor's algorithm; no change is needed beyond strong keys.
+
+Read `references/encryption.md` for storage and transport encryption, PQ status (Debian base inheritance), actions and sources.

@@ -1,6 +1,6 @@
 # Juniper Mist Post-Quantum Cryptography (PQC) Security
 
-Last verified: 2026-12-04 against vendor documentation. Claims marked [UNVERIFIED] were not confirmed in a vendor source.
+Last verified: 2026-12-05 against vendor documentation. Claims marked [UNVERIFIED] were not confirmed in a vendor source.
 
 Research note: the shared web-search and web-fetch budgets ran out during this pass, so no Juniper/HPE Mist page was reached. As of 2026-12-04, no PQC support or roadmap for the Mist cloud, Mist APs or Mist Edge was found in vendor documentation (unconfirmed absence, so re-check the Mist product updates and Juniper security advisories).
 
@@ -65,7 +65,8 @@ openssl s_client -connect api.mist.com:443 -tls1_3 -groups X25519MLKEM768 </dev/
 
 ## Sources
 
-- No Juniper/Mist page was fetched in this pass (budget exhausted). Start re-verification at the Mist documentation (juniper.net/documentation, Mist product updates) and the Juniper security advisories.
-- https://learn.microsoft.com/en-us/windows/win32/secauthn/tls-supported-groups (SChannel hybrid groups off by default; fetched 2026-12-04 by a sibling agent)
+- https://support.juniper.net/support/pdf/guidelines/mist-ai-cloud-service-description.pdf (Mist cloud transport and at-rest encryption; no PQC mention; fetched 2026-12-05)
+- https://www.mist.com/documentation/tls-protocol-mist-use/ (AP-to-cloud TLS 1.2; no PQC mention; fetched 2026-12-05)
+- Windows SChannel hybrid groups (off by default): see the `windows-server` and `windows-client` skills in the os plugin.
 - https://csrc.nist.gov/pubs/fips/204/final (NIST FIPS 204 ML-DSA sizes)
 - Standards primer: see the `pki` and `overview` skills in the security plugin.

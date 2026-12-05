@@ -1,8 +1,8 @@
 # NetScaler ADC Post-Quantum Cryptography (PQC) Security
 
-Last verified: 2026-12-04 against vendor documentation. Claims marked [UNVERIFIED] were not confirmed in a vendor source.
+Last verified: 2026-12-05 against vendor documentation. Claims marked [UNVERIFIED] were not confirmed in a vendor source.
 
-> Research note: the NetScaler documentation page for this feature is rendered client-side and its body could not be retrieved during verification. Feature existence, title and scope below come from the vendor page metadata; build numbers, curve names and CLI syntax are therefore marked [UNVERIFIED]. Read the vendor page before changing production.
+> Research note: the NetScaler documentation page for this feature is rendered client-side and its body could not be retrieved during verification. Feature existence, title and scope below come from the vendor page metadata; build numbers, curve names and CLI syntax are therefore marked [UNVERIFIED]. Read the vendor page before changing production. Re-fetched 2026-12-05: body still client-rendered.
 
 ## Quantum exposure inventory
 
@@ -23,7 +23,8 @@ Last verified: 2026-12-04 against vendor documentation. Claims marked [UNVERIFIE
 - Scope per the title: **front end only** (client to NetScaler). Back-end (NetScaler to server) PQ key exchange is not covered by that page. [UNVERIFIED that it is unsupported; no back-end PQC doc found]
 - Algorithm: hybrid classical + ML-KEM key exchange in TLS 1.3 (the IETF hybrid group is `X25519MLKEM768`). The exact NetScaler curve identifier and minimum 14.1/13.1 builds: [UNVERIFIED].
 - Platform coverage (MPX hardware SSL offload, VPX, CPX, SDX, BLX, MPX FIPS): [UNVERIFIED]; hardware SSL chips may process hybrid ML-KEM differently from software paths.
-- Citrix (parent company) published a December 2026 blog on preparing for the shortened PQC timeline; Citrix Virtual Apps and Desktops 2507 added quantum-ready features (July 2025) [UNVERIFIED]. [Citrix blog]
+- NetScaler's blog: hybrid "X25519 + ML-KEM768" entered Private Tech Preview in April 2025 and became generally available in August 2025. [NetScaler blog, fetched 2026-12-05]
+- Citrix (a sister business unit of NetScaler under Cloud Software Group, not its parent) published a December 2026 blog on preparing for the shortened PQC timeline. [Citrix blog]
 - **PQC certificates (ML-DSA/SLH-DSA)**: no NetScaler support found. [UNVERIFIED]
 
 ## Configuration
@@ -80,7 +81,9 @@ openssl s_client -groups X25519 -tls1_3 -connect vip.example.com:443 </dev/null 
 
 ## Sources
 
-- https://docs.netscaler.com/en-us/citrix-adc/current-release/ssl/hybrid-pqc.html (fetched 2026-12-04; body client-rendered, metadata only)
+- https://docs.netscaler.com/en-us/citrix-adc/current-release/ssl/hybrid-pqc.html (fetched 2026-12-05; body client-rendered, metadata only)
+- https://www.netscaler.com/blog/application-and-api-security/leading-the-quantum-ready-transition-how-netscaler-helps-prevent-a-silent-data-breach-decades-in-the-making/ (fetched 2026-12-05)
+- https://docs.netscaler.com/en-us/netscaler-adc-secure-deployment/netscaler-secure-deployment-guide.pdf (fetched 2026-12-05; no PQC content)
 - https://docs.netscaler.com/us/en/citrix-adc/13-1/ssl/hybrid-pqc.html (located 2026-12-04 via search)
 - https://www.citrix.com/blogs/2026-12/the-post-quantum-timeline-just-got-shorter-here-is-how-citrix-can-help-you-prepare-for-the-change (located 2026-12-04 via search)
 - https://www.rfc-editor.org/rfc/rfc10024 (located 2026-12-04 via search) - IETF RFC 10024

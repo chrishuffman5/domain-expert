@@ -1,6 +1,6 @@
 # Cisco Catalyst 9800 Wireless Post-Quantum Cryptography (PQC) Security
 
-Last verified: 2026-12-04 against vendor documentation. Claims marked [UNVERIFIED] were not confirmed in a vendor source.
+Last verified: 2026-12-05 against vendor documentation. Claims marked [UNVERIFIED] were not confirmed in a vendor source.
 
 Research note: the shared web-search and web-fetch budgets ran out during this pass. The only Cisco source fetched was the Quantum-Safe Communications roadmap page (last updated Nov 4, 2026), and its extracted text lost some column alignment. No Catalyst 9800 configuration guide or release note covering PQC was reached.
 
@@ -32,7 +32,7 @@ From Cisco's Quantum-Safe Communications roadmap (fetched; column reading approx
 
 Where PQC is decided:
 
-- **EAP tunnels:** negotiated between the RADIUS server (ISE/ClearPass) TLS stack and the client supplicant. The WLC only relays EAP. Windows SChannel hybrid groups (`X25519_MLKEM768`) arrived in 2026 updates and are **off by default**. wpa_supplicant/Android/Apple each follow their own TLS stack. See the `cisco-ise` and `clearpass` skills.
+- **EAP tunnels:** negotiated between the RADIUS server (ISE/ClearPass) TLS stack and the client supplicant. The WLC only relays EAP. Windows SChannel hybrid groups are **off by default** (see the `windows-client` and `windows-server` skills in the os plugin). wpa_supplicant/Android/Apple each follow their own TLS stack. See the `cisco-ise` and `clearpass` skills.
 - **CAPWAP DTLS, RadSec, WebUI, SSH:** decided by the 9800's IOS XE crypto stack. No group-list command is documented for 17.x. [UNVERIFIED] Watch the IOS XE 26.x wireless release notes for the roadmap items above.
 
 What to configure now:
@@ -83,7 +83,7 @@ show radius server-group all / show aaa servers  ! RADIUS/RadSec status
 ## Sources
 
 - https://www.cisco.com/c/dam/en_us/about/doing_business/trust-center/docs/quantum-safe-communications-roadmap.pdf (fetched 2026-12-04; "Last updated Nov 4, 2026")
-- https://learn.microsoft.com/en-us/windows/win32/secauthn/tls-supported-groups (SChannel hybrid groups off by default; fetched 2026-12-04 by a sibling agent)
 - https://csrc.nist.gov/pubs/fips/204/final (NIST FIPS 204 ML-DSA parameter sizes)
 - https://blogs.cisco.com/developer/post-quantum-key-exchange-on-cisco-routers-ipsec-series-part-9 (IOS XE 26.1 IKEv2 ML-KEM; fetched 2026-12-04 by a sibling agent)
+- https://www.cisco.com/c/en/us/td/docs/wireless/controller/9800/17-18/config-guide/b_wl_17_18_cg/m-fips.html (FIPS/CC mode, AP DTLS 1.2, TLS 1.3 signature algorithms; no PQC mentioned; fetched 2026-12-05)
 - Standards primer: see the `pki` and `overview` skills in the security plugin. RADIUS/EAP server side: the `cisco-ise` skill.

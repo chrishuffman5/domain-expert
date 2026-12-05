@@ -288,6 +288,12 @@ GET /api/v0/devices?type=hostname&query=switch
 
 8. **Missing 64-bit SNMP counters** -- High-speed interfaces (1G+) wrap 32-bit counters quickly. Ensure LibreNMS uses ifXTable (ifHCInOctets) by enabling 64-bit counter support.
 
+## Official Vendor Sources
+Cite and fetch only these domains for LibreNMS; anything else needs owner vetting.
+- Vendor: LibreNMS project
+- Domains: `docs.librenms.org`, `github.com/librenms`
+- Key pages: https://docs.librenms.org/Support/SSL-Configuration/, https://docs.librenms.org/Extensions/Distributed-Poller/, https://docs.librenms.org/Support/SNMP-Configuration-Examples/
+
 ## Post-Quantum Cryptography (PQC)
 
 As of 2026-12, LibreNMS has no PQC setting and no PQC statement in its documentation. The web UI/API is PHP behind nginx or Apache, so that server's OpenSSL decides key exchange (3.5+ can offer `X25519MLKEM768`). Polling uses SNMPv3 USM (HMAC + AES with shared secrets, no public-key crypto, so not harvest-now-decrypt-later exposed). Oxidized config backups use SSH, whose KEX is decided by the device and Oxidized's Ruby net-ssh. [UNVERIFIED net-ssh ML-KEM support]
@@ -296,10 +302,11 @@ As of 2026-12, LibreNMS has no PQC setting and no PQC statement in its documenta
 - **Terminate the web UI/API on OpenSSL 3.5+** (`ssl_ecdh_curve X25519MLKEM768:X25519:prime256v1` in nginx). Keep distributed pollers' links to MySQL/Redis/RRDcached on private networks or TLS.
 - Treat Oxidized's stored device configs and credentials as long-lived secrets: encrypt at rest, and keep collection on the management network.
 
-See the `nginx` skill for proxy-side PQ TLS.
+See the `nginx` skill for proxy-side PQ TLS. Read `references/encryption.md` for storage and transport encryption, PQ status, actions and sources.
 
 ## Reference Files
 
 Load these when you need deep knowledge:
 
+- `references/encryption.md` -- Data at rest, web/API/poller/SNMP transport, PQ status, actions, sources.
 - `references/architecture.md` -- Architecture, auto-discovery, alerting, Oxidized, API, distributed polling. Read for "how does X work" questions.

@@ -1,6 +1,6 @@
 # FortiOS Post-Quantum Cryptography (PQC) Security
 
-Last verified: 2026-12-04 against vendor documentation. Claims marked [UNVERIFIED] were not confirmed in a vendor source.
+Last verified: 2026-12-05 against vendor documentation. Claims marked [UNVERIFIED] were not confirmed in a vendor source.
 
 ## Quantum exposure inventory
 
@@ -40,13 +40,14 @@ config vpn ipsec phase1-interface
         set ike-version 2
         set proposal aes256gcm-prfsha384
         set dhgrp 20 21
+        set childless-ike enable     # required with addke* per the 7.6.5 guide
         set addke1 ml-kem-768        # list values with: set addke1 ?
         set addke2 ml-kem-1024       # optional further rounds (up to addke7)
     next
 end
 ```
 
-- Value spelling follows the CLI/Ansible schema (`ml-kem-512`, `ml-kem-768`, `ml-kem-1024`; numeric IDs 35/36/37 also accepted). Always confirm with `set addke1 ?` on your build.
+- Fortinet's 7.6.5 guide: `addke1`..`addke7` each take up to three KE groups; only ML-KEM-512/768/1024 are NIST-standardized (FIPS 203). Phase 1 also needs `set childless-ike enable`; phase 2 selectors take the same `addke*` settings (GUI: *Post Quantum Cryptography Additional Key Exchanges*). Value spelling `ml-kem-768` etc. and numeric IDs 35/36/37: [UNVERIFIED, previous source was non-vendor]; confirm with `set addke1 ?` on your build.
 - Each `addkeN` round must match the peer in order; the classical `dhgrp` stays in place so the result is hybrid.
 - Prefer ML-KEM over `kyber*`, `frodo-*`, `bike-*`, `hqc*`: those are pre-standard or experimental and will not interoperate with third-party RFC 9370 peers using ML-KEM IDs.
 - ML-KEM messages are large; keep IKE fragmentation enabled (`set fragmentation enable`, default on) and watch for MTU drops.
@@ -108,11 +109,10 @@ Upgrade the IPS engine with the firmware; hybrid ML-KEM key shares from clients 
 
 ## Sources
 
-- https://docs.fortinet.com/document/fortigate/7.6.5/administration-guide/229631 ("Post-Quantum Cryptography for IPsec key exchange", title fetched 2026-12-04)
+- https://docs.fortinet.com/document/fortigate/7.6.5/administration-guide/229631 ("Post-Quantum Cryptography for IPsec key exchange"; addke1-7, childless-ike, phase2 addke; body fetched 2026-12-05, first release not stated)
 - https://docs.fortinet.com/document/fortigate/7.6.0/new-features/90507 (hybrid PQC in SSL deep inspection, flow mode, 7.6.5; fetched 2026-12-04)
 - https://docs.fortinet.com/document/fortigate/7.6.5/administration-guide/43632 ("Post-Quantum Cryptography for Agentless VPN", title fetched 2026-12-04)
 - https://docs.fortinet.com/document/fortigate/7.6.6/administration-guide/249519 ("Applying hybrid QKD and PQC in IPsec key establishment", title fetched 2026-12-04)
 - https://docs.fortinet.com/document/fortigate/8.0.0/new-features/316673 (IKEv2 ML-DSA/SLH-DSA signature auth; fetched 2026-12-04)
-- https://docs.ansible.com/projects/ansible/latest/collections/fortinet/fortios/fortios_vpn_ipsec_phase1_interface_module.html (addke/ppk/qkd schema; fetched 2026-12-04)
 - https://datatracker.ietf.org/doc/html/draft-ietf-ipsecme-ikev2-mlkem (fetched 2026-12-04)
 - https://www.rfc-editor.org/rfc/rfc9370 , https://www.rfc-editor.org/rfc/rfc8784 (IETF)

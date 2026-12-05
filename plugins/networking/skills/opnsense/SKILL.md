@@ -263,9 +263,15 @@ ifconfig -a                 # Interface status
 
 8. **Config.xml direct editing** -- OPNsense stores all config in XML. Direct editing is possible but risky; use the API instead. Always back up before manual XML changes.
 
+## Official Vendor Sources
+Cite and fetch only these domains for OPNsense; anything else needs owner vetting.
+- Vendor: Deciso B.V. (OPNsense project); embedded IPsec runtime: strongSwan
+- Domains: `docs.opnsense.org`, `opnsense.org`, `github.com/opnsense`, `docs.strongswan.org`
+- Key pages: https://docs.opnsense.org/releases/CE_26.7.html, https://docs.opnsense.org/development/, https://docs.strongswan.org/docs/latest/config/proposals.html
+
 ## Post-Quantum Cryptography (PQC)
 
-As of 2026-12, OPNsense has published no PQC statement. PQ capability is inherited from three places. strongSwan offers ML-KEM through `ke1_mlkem768`-style proposals (RFC 9370, `ml` plugin); whether your release ships strongSwan 6.x and exposes those proposals is unverified. OpenVPN can negotiate `X25519MLKEM768` only if the linked OpenSSL is 3.5+. WireGuard has no ML-KEM, only per-peer pre-shared keys.
+As of 2026-12, PQ capability is inherited from three places. IPsec: OPNsense 26.7.4 (2026-09) ships strongSwan 6.1.0 and the GUI offers a small recommended set of hybrid post-quantum additional key exchanges (RFC 9370 `ke1_` style, `ml` plugin). OpenVPN and the GUI: 26.7 moved to OpenSSL 3.5, which can negotiate `X25519MLKEM768`; 26.1 and older ship OpenSSL 3.0 (no ML-KEM). WireGuard has no ML-KEM, only per-peer pre-shared keys.
 
 - Always check `swanctl --list-algs | grep -i mlkem` and `openssl version` on the box before promising PQ IPsec or OpenVPN. The firmware version alone does not tell you.
 - Always keep a classical group in IPsec proposals and add ML-KEM as `ke1_` (hybrid), for example `ecp384-ke1_mlkem768`. Never hand-edit the generated `swanctl.conf`, because OPNsense overwrites it on apply.
@@ -273,6 +279,7 @@ As of 2026-12, OPNsense has published no PQC statement. PQ capability is inherit
 - Where this box cannot do ML-KEM, terminate the sensitive tunnels on a PQ-capable peer (see the `ipsec` skill) instead of relying on classical IKE.
 
 Read `references/pqc-security.md` for the exposure inventory, strongSwan/OpenVPN configuration, verification commands and interim hardening.
+Read `references/encryption.md` for storage and transport encryption, PQ status, actions and sources.
 
 ## Reference Files
 
@@ -280,3 +287,4 @@ Load these when you need deep knowledge:
 
 - `references/architecture.md` -- HardenedBSD, MVC/API internals, Suricata v8, FRR, plugins, Zenarmor. Read for "how does X work" questions.
 - `references/pqc-security.md` -- Post-quantum exposure inventory, vendor PQC status, configuration, verification, interim hardening. Read for any PQC, ML-KEM, ML-DSA, harvest-now-decrypt-later or CNSA 2.0 question.
+- `references/encryption.md` -- Storage and transport encryption, PQ status summary, actions and vendor sources. Read for any encryption-at-rest, TLS/IPsec transport or key-management question.

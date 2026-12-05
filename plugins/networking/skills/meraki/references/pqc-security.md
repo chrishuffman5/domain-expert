@@ -1,8 +1,8 @@
 # Cisco Meraki Post-Quantum Cryptography (PQC) Security
 
-Last verified: 2026-12-04 against vendor documentation. Claims marked [UNVERIFIED] were not confirmed in a vendor source.
+Last verified: 2026-12-05 against vendor documentation. Claims marked [UNVERIFIED] were not confirmed in a vendor source.
 
-Research note: the shared web-search and web-fetch budgets ran out during this pass. The only Cisco source fetched was the Quantum-Safe Communications roadmap page (last updated Nov 4, 2026). No Meraki documentation page on PQC, AutoVPN key exchange, or Dashboard TLS was reached.
+Research note: the shared web-search and web-fetch budgets ran out during this pass. The only Cisco source fetched was the Quantum-Safe Communications roadmap page (last updated Nov 4, 2026). No Meraki documentation page on PQC, AutoVPN key exchange, or Dashboard TLS was reached. Re-check 2026-12-05: the Meraki Cloud Architecture and Device-to-Cloud (FIPS) pages were fetched; neither mentions PQC or a key-exchange group.
 
 ## Quantum exposure inventory
 
@@ -11,7 +11,7 @@ Research note: the shared web-search and web-fetch budgets ran out during this p
 | AutoVPN (MX ↔ MX, vMX) | IPsec. The cloud orchestrates IKE parameters and secrets (per this skill's architecture notes); the exact key exchange is not user-visible [UNVERIFIED] | Harvest-now-decrypt-later (HNDL) on all inter-site traffic if tunnel keys come from classical (EC)DH or from secrets delivered over a classical channel | **Urgent** |
 | Non-Meraki site-to-site VPN (MX ↔ ASA/FortiGate/PAN/cloud) | IKEv1/IKEv2 with the selected DH group, PSK auth | HNDL | **Urgent** |
 | Client VPN (MX, L2TP/IPsec or AnyConnect/Secure Client on MX) | IKE / TLS | HNDL | High |
-| Device ↔ Dashboard management tunnel (TCP/UDP 7351, HTTPS) | Meraki-controlled TLS/tunnel crypto [UNVERIFIED] | HNDL on config, which includes VPN secrets, RADIUS secrets and PSKs | High |
+| Device ↔ Dashboard management tunnel | Classic: proprietary AES-256 tunnel (TCP 7734/UDP 7351). Nextunnel: mutual TLS 1.2 on TCP 443, AES-256, CiscoSSL, FIPS 140-2 algorithms. Key-exchange group not stated (Meraki docs, 2026-12-05) | HNDL on config, which includes VPN secrets, RADIUS secrets and PSKs | High |
 | Dashboard web UI and API (api.meraki.com) | TLS | HNDL on admin sessions and API keys | Medium |
 | MR wireless: WPA2/WPA3-Personal, 802.1X/EAP-TLS, RadSec (where offered) | See the `wireless` skill | SAE/EAP key exchange is classical | Medium |
 | HTTPS inspection on MX | TLS on both legs; MX re-signs leaf certificates | HNDL; client hybrid key shares may hit the MX | Medium |
@@ -60,6 +60,8 @@ openssl s_client -connect api.meraki.com:443 -tls1_3 -groups X25519MLKEM768 </de
 ## Sources
 
 - https://www.cisco.com/c/dam/en_us/about/doing_business/trust-center/docs/quantum-safe-communications-roadmap.pdf (fetched 2026-12-04; Meraki Dashboard row partly extracted)
+- https://documentation.meraki.com/Platform_Management/Product_Information/Compatibility_and_Firmware/Firmware_Upgrades/Meraki_Device-to-Cloud_Connectivity_-_FIPS (fetched 2026-12-05)
+- https://documentation.meraki.com/Platform_Management/Dashboard_Administration/Design_and_Configure/Architectures_and_Best_Practices/Cisco_Meraki_Best_Practice_Design/Meraki_Cloud_Architecture (fetched 2026-12-05)
 - https://blogs.cisco.com/developer/post-quantum-key-exchange-on-cisco-routers-ipsec-series-part-9 (IOS XE `pqc mlkem768`; fetched 2026-12-04 by a sibling agent for the `ipsec` skill)
 - https://datatracker.ietf.org/doc/html/draft-ietf-ipsecme-ikev2-mlkem ; https://www.rfc-editor.org/rfc/rfc9370 (IETF)
 - Standards primer: see the `pki` and `overview` skills in the security plugin.

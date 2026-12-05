@@ -186,10 +186,18 @@ EfficientIP provides migration tooling for Infoblox NIOS data:
 
 5. **Skipping custom fields** -- SOLIDserver custom fields are essential for automation and reporting. Define a standard schema before initial data import.
 
+## Official Vendor Sources
+Cite and fetch only these domains for EfficientIP SOLIDserver; anything else needs owner vetting.
+- Vendor: EfficientIP
+- Domains: `efficientip.com`, `www.efficientip.com`
+- Key pages: https://efficientip.com/wp-content/uploads/2022/11/ds-SOLIDserver-DDI-EN-260710.pdf, https://efficientip.com/solutions/solidserver-api-for-it-automation/
+
 ## Post-Quantum Cryptography (PQC)
 
-As of 2026-12, no EfficientIP SOLIDserver PQC statement or roadmap was found in this review [UNVERIFIED -- vendor documentation could not be searched]. PQC is decided by the appliance's embedded TLS stack and DNS engines; treat it as classical until EfficientIP documents otherwise.
+As of 2026-12, no EfficientIP SOLIDserver PQC statement or roadmap was found in this review (EfficientIP site searched 2026-12-05; the 2026 SOLIDserver DDI datasheet names no PQC, TLS version or FIPS detail). PQC is decided by the appliance's embedded TLS stack and DNS engines; treat it as classical until EfficientIP documents otherwise.
 
 - **Always inventory the harvest-now-decrypt-later legs**: REST API and GUI HTTPS, SOLIDserver management/replication between appliances, and any DoT/DoH service. DNSSEC signing is authentication only (forgery later, no retroactive decryption).
 - **Always keep API traffic on a management network** or behind a PQC-capable proxy/VPN, and run automation clients with OpenSSL 3.5+ (Python/Ansible inherit it).
-- **Never expect PQC DNSSEC** -- none is standardized; keep ECDSA P-256 and TSIG HMAC-SHA256+ for transfers. Ask the vendor for its PQC/CNSA 2.0 roadmap and FIPS status during procurement.
+- **Never expect PQC DNSSEC** -- SOLIDserver documents no ML-DSA-44 (algorithm 18) support; keep ECDSA P-256 and TSIG HMAC-SHA256+ for transfers. Ask the vendor for its PQC/CNSA 2.0 roadmap and FIPS status during procurement.
+
+Read `references/encryption.md` for storage and transport encryption, PQ status, actions and sources.

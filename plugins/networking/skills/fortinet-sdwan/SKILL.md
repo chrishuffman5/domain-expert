@@ -285,6 +285,13 @@ diagnose sniffer packet wan1 "host 8.8.8.8" 4 0 l
 
 8. **FortiManager template ordering** -- SD-WAN zone configuration must be pushed before SD-WAN member configuration. Verify template dependencies in FortiManager.
 
+## Official Vendor Sources
+Cite and fetch only these domains for Fortinet SD-WAN (FortiOS); anything else needs owner vetting.
+- Vendor: Fortinet
+- Domains: `docs.fortinet.com`
+- Key pages: https://docs.fortinet.com/document/fortigate/7.6.5/administration-guide/229631, https://docs.fortinet.com/document/fortigate/7.6.0/new-features/90507, https://docs.fortinet.com/document/fortigate/8.0.0/new-features/316673
+- Forum posts (community.fortinet.com) and the Ansible collection docs on docs.ansible.com are not Fortinet documentation: don't cite them.
+
 ## Post-Quantum Cryptography (PQC)
 
 As of 2026-12, SD-WAN overlays can use hybrid ML-KEM from FortiOS 7.6.1 via IKEv2 `addke1`..`addke7` (RFC 9370), with ML-DSA/SLH-DSA certificate authentication in 8.0. FortiOS 7.2 and 7.4 have no ML-KEM option. ADVPN shortcut, FortiManager template and FortiSASE PoP support are not documented.
@@ -294,7 +301,7 @@ As of 2026-12, SD-WAN overlays can use hybrid ML-KEM from FortiOS 7.6.1 via IKEv
 - Roll out as a parallel PQ overlay per transport, added as a preferred SD-WAN member, with the classical overlay as fallback. Retire the classical overlays once all spokes are PQ, so no fallback is silent.
 - Never use `kyber*`, `frodo-*`, `bike-*` or `hqc*` values toward non-Fortinet peers, because they are pre-standard.
 
-Read `references/pqc-security.md` for overlay CLI, rollout pattern, verification and interim hardening. The `fortios` skill covers the rest of FortiOS PQC.
+Read `references/encryption.md` for storage and transport encryption, PQ status, actions and sources, and `references/pqc-security.md` for overlay CLI, rollout pattern, verification and interim hardening. The `fortios` skill covers the rest of FortiOS PQC.
 
 ## Version-Specific Guidance
 
@@ -308,4 +315,5 @@ Load these when you need deep knowledge:
 
 - `references/architecture.md` -- FortiGate edge architecture, health check mechanics, ADVPN/ADVPN 2.0 internals, overlay creation, link quality monitoring. Read for "how does X work" questions.
 - `references/best-practices.md` -- SD-WAN rule design, ADVPN 2.0 deployment, FortiSASE integration, ZTNA patterns, operational monitoring. Read for design and operations questions.
+- `references/encryption.md` -- Storage/transport encryption baseline, PQ status, actions, sources.
 - `references/pqc-security.md` -- Post-quantum exposure inventory, vendor PQC status, configuration, verification, interim hardening. Read for any PQC, ML-KEM, ML-DSA, harvest-now-decrypt-later or CNSA 2.0 question.

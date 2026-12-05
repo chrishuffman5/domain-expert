@@ -187,6 +187,12 @@ Cloud-based platform for wireless location analytics:
 
 8. **Ignoring 6 GHz AFC** -- For standard power 6 GHz operation, AFC (Automated Frequency Coordination) must be configured. Without AFC, APs operate in low-power indoor mode with reduced coverage.
 
+## Official Vendor Sources
+Cite and fetch only these domains for Cisco Catalyst 9800 wireless; anything else needs owner vetting.
+- Vendor: Cisco
+- Domains: `cisco.com`, `blogs.cisco.com`
+- Key pages: https://www.cisco.com/c/en/us/td/docs/wireless/controller/9800/17-18/config-guide/b_wl_17_18_cg/m-fips.html, https://www.cisco.com/c/en/us/products/collateral/wireless/catalyst-9800-series-wireless-controllers/guide-c07-743627.html, https://www.cisco.com/c/dam/en_us/about/doing_business/trust-center/docs/quantum-safe-communications-roadmap.pdf
+
 ## Post-Quantum Cryptography (PQC)
 
 As of 2026-12, the 17.x releases in this skill have no PQC features. Cisco's Quantum-Safe roadmap lists wireless IOS XE IPsec/MACsec/SSH/TLS for delivery by December 2026, more TLS use cases by June 2027, and over-the-air PQC via "security profiles 16 and 18" in early January 2027. Release and command details are unverified.
@@ -196,7 +202,7 @@ As of 2026-12, the 17.x releases in this skill have no PQC features. Cisco's Qua
 - Always protect CAPWAP over untrusted transport (data DTLS or a PQ-capable IPsec underlay), and use RadSec/DTLS RADIUS with Message-Authenticator.
 - Plan for ML-DSA EAP certificates (~5 KB each) by testing EAP and RADIUS timers before you pilot them.
 
-Read `references/pqc-security.md` for the exposure inventory, roadmap detail, EAP sizing, verification and interim hardening.
+Read `references/encryption.md` for storage and transport encryption, PQ status, actions and sources, and `references/pqc-security.md` for the exposure inventory, roadmap detail, EAP sizing, verification and interim hardening.
 
 ## Version-Specific Guidance
 
@@ -210,4 +216,5 @@ Load these when you need deep knowledge:
 - `references/architecture.md` -- 9800 WLC platform details, deployment modes, AP models, DNA Spaces, CAPWAP internals. Read for "how does X work" architecture questions.
 - `references/diagnostics.md` -- Radioactive tracing, show wireless commands, client troubleshooting, AP join debugging, WLC health monitoring. Read when troubleshooting.
 - `references/best-practices.md` -- RF design, WLAN configuration, FlexConnect vs centralized selection, security, RRM tuning, upgrade procedures. Read for design and operations questions.
+- `references/encryption.md` -- Config-secret encryption, CAPWAP DTLS, WebUI/RadSec TLS, FIPS/CC notes, PQ status, actions, sources. Read for any encryption or TLS question.
 - `references/pqc-security.md` -- Post-quantum exposure inventory, vendor PQC status, configuration, verification, interim hardening. Read for any PQC, ML-KEM, ML-DSA, harvest-now-decrypt-later or CNSA 2.0 question.

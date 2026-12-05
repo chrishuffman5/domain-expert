@@ -235,12 +235,20 @@ POST /query/topXdata
 
 7. **Ignoring RPKI validation** -- RPKI alerts are increasingly important. Configure RPKI ROA validation to detect routing security issues early.
 
+## Official Vendor Sources
+Cite and fetch only these domains for Kentik; anything else needs owner vetting.
+- Vendor: Kentik
+- Domains: `kb.kentik.com`, `www.kentik.com`, `trust.kentik.com`
+- Key pages: https://kb.kentik.com/docs/security-overview, https://kb.kentik.com/v1/docs/credentials-vault, https://kb.kentik.com/v1/docs/kentik-proxy-agent
+
 ## Post-Quantum Cryptography (PQC)
 
 As of 2026-12, no PQC statement was found in Kentik documentation. Kentik is SaaS, so PQC for the portal and `api.kentik.com` is decided by Kentik's TLS front end. Agents (kproxy, synthetics agents) use their own TLS stacks. NetFlow/IPFIX/sFlow export from devices is unencrypted UDP, and SNMPv3 polling uses symmetric crypto only.
 
 - **Check the endpoints yourself:** `openssl s_client -groups X25519MLKEM768 -tls1_3 -connect api.kentik.com:443` (OpenSSL 3.5+) shows whether hybrid ML-KEM is negotiated.
 - **Keep flow export on private paths** or send it through a local kproxy, so only the kproxy-to-Kentik TLS link crosses the internet. Keep agents updated so they pick up newer TLS stacks.
-- Treat API tokens as secrets whose exposure is the TLS session. Rotate them, and use a PQ-capable client stack (Go 1.24+, OpenSSL 3.5+).
+- Treat API tokens as secrets whose exposure is the TLS session. Rotate them, and use a PQ-capable client stack (Go 1.24+ with the go.mod `go` line at 1.24 or later, or OpenSSL 3.5+).
 
 Kentik synthetic tests could be used to watch TLS on your own endpoints, but no PQ group reporting is documented [UNVERIFIED].
+
+Read `references/encryption.md` for storage and transport encryption, PQ status, actions and sources.

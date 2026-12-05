@@ -171,6 +171,12 @@ Maps IP addresses to usernames for user/group-based policy:
 
 8. **Ignoring the BPA** -- Run the Best Practice Assessment via Expedition regularly. It catches common misconfigurations.
 
+## Official Vendor Sources
+Cite and fetch only these domains for PAN-OS; anything else needs owner vetting.
+- Vendor: Palo Alto Networks
+- Domains: `docs.paloaltonetworks.com`, `github.com/PaloAltoNetworks`
+- Key pages: https://docs.paloaltonetworks.com/network-security/quantum-security/administration/quantum-security-concepts/support-for-quantum-features, https://docs.paloaltonetworks.com/content/techdocs/en_US/network-security/quantum-security/administration/configure-quantum-resistant-ikev2-vpns/configure-post-quantum-ikev2-vpns-with-rfc-9242-and-rfc-9370-hybrid-keys.html, https://docs.paloaltonetworks.com/pan-os/10-2/pan-os-admin/certificate-management/master-key-encryption/unique-master-key-encryptions-for-aes-256-gcm
+
 ## Post-Quantum Cryptography (PQC)
 
 As of 2026-12, PAN-OS supports RFC 8784 post-quantum PPKs (11.1+), RFC 9370/9242 hybrid IKEv2 with up to 7 additional ML-KEM key-exchange rounds (11.2+), and PQC TLS decryption, cipher translation and quantum-safe management TLS (12.1+); ML-DSA certificate authentication is not documented.
@@ -181,6 +187,7 @@ As of 2026-12, PAN-OS supports RFC 8784 post-quantum PPKs (11.1+), RFC 9370/9242
 - Before 12.1, PQ hybrid TLS cannot be decrypted; block the PQ key-share or no-decrypt deliberately and record it, rather than letting sessions fail.
 
 Read `references/pqc-security.md` for the feature/version matrix, GUI configuration, verification and interim hardening.
+Read `references/encryption.md` for storage and transport encryption, PQ status, actions and sources.
 
 ## Version-Specific Guidance
 
@@ -198,6 +205,7 @@ Load these when you need deep knowledge:
 - `references/diagnostics.md` -- CLI troubleshooting commands, packet captures, debug dataplane, session inspection, HA commands, content updates. Read when troubleshooting.
 - `references/best-practices.md` -- Policy design, zone design, NAT design, HA deployment, Panorama architecture, IronSkillet, BPA, upgrade procedures. Read for design and operations questions.
 - `references/pqc-security.md` -- Post-quantum exposure inventory, vendor PQC status by version, configuration, verification, interim hardening. Read for any PQC, ML-KEM, PPK or CNSA 2.0 question.
+- `references/encryption.md` -- Storage and transport encryption, PQ status summary, actions and vendor sources. Read for any encryption-at-rest, TLS/IPsec transport or key-management question.
 
 ## Diagnostic Scripts
 
