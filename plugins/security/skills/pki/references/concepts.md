@@ -269,7 +269,6 @@ CT (RFC 6962) is a system of append-only, publicly auditable logs that record al
 
 Monitor CT logs for your domain at:
 - `https://crt.sh/?q=example.com` — Query all logs
-- `https://censys.io/` — Certificate search
 - Facebook CT Monitor (discontinued; use crt.sh)
 
 Alert on:

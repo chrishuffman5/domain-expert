@@ -18,7 +18,7 @@ Application Gateway is a managed TLS terminator: the key exchange it offers is f
 ## Vendor PQC status
 
 - **Application Gateway**: the SSL policy overview (updated 2026-08-18) lists predefined policies `AppGwSslPolicy20150501`, `AppGwSslPolicy20170401`, `AppGwSslPolicy20170401S`, `AppGwSslPolicy20220101`, `AppGwSslPolicy20220101S` and CustomV2, with ECDHE cipher suites; it does not mention post-quantum, ML-KEM, or key exchange group selection. No PQC support or roadmap found in vendor documentation as of 2026-12-04.
-- **Azure Front Door Standard/Premium** -- TLS key exchange policy (docs dated 2026-11-09/12; announced as generally available in Azure message AZ577668):
+- **Azure Front Door Standard/Premium** -- TLS key exchange policy (docs dated 2026-11-09/12; general availability per Azure message center item AZ577668 [UNVERIFIED]):
   - **Standard** (default for new and existing profiles, and always for default `*.azurefd.net` domains): `SecP256r1MLKEM768`, `X25519MLKEM768`, `prime256v1`, `secp384r1`, `secp521r1`.
   - **Enhanced**: `SecP256r1MLKEM768`, `prime256v1`, `secp384r1`, `secp521r1` (no X25519-based groups).
   - **Custom**: choose from `SecP256r1MLKEM768`, `SecP384r1MLKEM1024`, `X25519MLKEM768`, `prime256v1`, `secp384r1`, `secp521r1`, `X25519`.
@@ -86,7 +86,6 @@ openssl s_client -tls1_3 -connect agw-public-ip:443 -servername www.example.com 
 
 - https://learn.microsoft.com/azure/application-gateway/application-gateway-ssl-policy-overview (fetched 2026-12-04)
 - https://docs.azure.cn/en-us/frontdoor/tls-key-exchange-policy (fetched 2026-12-04; Azure Front Door TLS key exchange policy)
-- https://mc.merill.net/message/AZ577668 (secondary mirror of Azure message center "Generally Available: Azure Front Door TLS key exchange policy with post-quantum support"; located 2026-12-04 via search)
 - https://azure.github.io/AppService/2026/11/09/post-quantum-tls-app-service-azure-functions.html (fetched 2026-12-04)
 - https://learn.microsoft.com/azure/application-gateway/application-gateway-configure-ssl-policy-powershell (located 2026-12-04 via search)
 - https://www.rfc-editor.org/rfc/rfc10024 (located 2026-12-04 via search) - IETF RFC 10024

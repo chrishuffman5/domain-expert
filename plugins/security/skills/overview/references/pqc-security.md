@@ -16,7 +16,7 @@ A cryptographically relevant quantum computer (CRQC) running Shor's algorithm br
 ## 2. Standards and deadlines
 
 - **NIST FIPS 203 (ML-KEM), FIPS 204 (ML-DSA), FIPS 205 (SLH-DSA)**: approved August 2024. **SP 800-208**: stateful hash-based signatures LMS/HSS and XMSS for firmware/code signing.
-- **NIST IR 8547** (final 2026-10-27, per CSA secondary analysis): quantum-vulnerable public-key algorithms are **deprecated after 2030 and disallowed after 2035**. The final version applies 2030 deprecation to all such algorithms, not only 112-bit parameter sets (RSA-3072, P-256, Ed25519 included). ML-KEM-768 is the recommended default KEM; hybrid key establishment can be FIPS-validated if one component is approved. Check the primary NIST PDF before quoting obligations.
+- **NIST IR 8547** (final 2026-10-27): quantum-vulnerable public-key algorithms are **deprecated after 2030 and disallowed after 2035**. The final version applies 2030 deprecation to all such algorithms, not only 112-bit parameter sets (RSA-3072, P-256, Ed25519 included). ML-KEM-768 is the recommended default KEM; hybrid key establishment can be FIPS-validated if one component is approved. Check the primary NIST PDF before quoting obligations.
 - **NSA CNSA 2.0** (announced September 2022) for US National Security Systems: ML-KEM-1024, ML-DSA-87, LMS/XMSS, AES-256, SHA-384/512. Published transition targets (support-and-prefer / exclusive-use) [UNVERIFIED in this pass: re-check the NSA CSA PDF]:
   - Software and firmware signing: prefer by 2025, exclusive by 2030
   - Web browsers/servers and cloud services: prefer by 2025, exclusive by 2033
@@ -60,7 +60,7 @@ A cryptographically relevant quantum computer (CRQC) running Shor's algorithm br
 ## 6. Gaps and open questions
 
 - No PQC algorithm is allowed in publicly trusted TLS certificates yet; Web PKI authentication will likely arrive via Merkle Tree Certificates or ML-DSA ballots (see `pki`).
-- Hybrid TLS guidance for US federal systems is deferred to the next SP 800-52 revision (per CSA analysis of IR 8547).
+- Hybrid TLS guidance for US federal systems is deferred to the next SP 800-52 revision [UNVERIFIED].
 - FN-DSA (FALCON) is not yet a final FIPS.
 
 ## Sources
@@ -72,4 +72,3 @@ A cryptographically relevant quantum computer (CRQC) running Shor's algorithm br
 - https://csrc.nist.gov/Projects/stateful-hash-based-signatures (located 2026-12-04 via search; page not fetched)
 - https://www.nsa.gov/Press-Room/News-Highlights/Article/Article/3148990/nsa-releases-future-quantum-resistant-qr-algorithm-requirements-for-national-se/ (located 2026-12-04 via search; page not fetched)
 - https://datatracker.ietf.org/group/lamps/documents/ (fetched 2026-12-04)
-- Secondary: https://labs.cloudsecurityalliance.org/research/csa-research-note-nist-ir8547-pqc-transition-20261030-csa-st/ (fetched 2026-12-04)

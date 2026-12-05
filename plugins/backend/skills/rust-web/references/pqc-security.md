@@ -23,7 +23,7 @@ Axum (via `axum-server`/`tokio-rustls`/`hyper-rustls`), Actix Web (`rustls` or `
 - **rustls 0.23.22+**: ML-KEM key exchange moved from the `rustls-post-quantum` crate into rustls itself; the `prefer-post-quantum` cargo feature controls whether ML-KEM hybrid is preferred. Source: rustls-post-quantum README.
 - **rustls latest 0.23.x (aws-lc-rs provider)**: `DEFAULT_KX_GROUPS = [X25519MLKEM768, SECP384R1, X25519, SECP256R1]` (hybrid first). `ALL_KX_GROUPS` additionally contains `SECP256R1MLKEM768`, `MLKEM768`, `MLKEM1024`. Pure `MLKEM768` is not in the default list ("by default MLKEM768 is only offered in hybrid with X25519"). With the `fips` feature, defaults are filtered to FIPS-approved groups. Source: rustls `src/crypto/aws_lc_rs/mod.rs`.
 - **rustls 0.23.37** added ML-KEM-1024 key exchange. Source: rustls GitHub releases.
-- **rustls 0.23.44** (Sep 2026): ML-DSA certificate verification enabled by default in the aws-lc-rs provider; intended for private PKIs (not in public WebPKI). Source: rustls GitHub releases; Phoronix (secondary).
+- **rustls 0.23.44** (Sep 2026): ML-DSA certificate verification enabled by default in the aws-lc-rs provider; intended for private PKIs (not in public WebPKI). Source: rustls GitHub releases.
 - **AWS-LC FIPS 3.0** is the first FIPS 140-3 validated module to include ML-KEM, per AWS (relevant when building rustls with `fips`). Source: AWS Security Blog.
 - **AWS SDK for Rust**: service crates published after 2025-08-29 enable and prefer PQ TLS by default. Source: AWS SDK PQ TLS guide.
 - **JWT:** ML-DSA for JOSE/COSE is published as RFC 9964; `jsonwebtoken` ML-DSA support not found [UNVERIFIED].
@@ -79,4 +79,3 @@ In code, `ServerConnection::negotiated_key_exchange_group()` exposes the group a
 - https://docs.aws.amazon.com/sdkref/latest/guide/pqtls-details.html (fetched 2026-12-04)
 - https://aws.amazon.com/blogs/security/aws-lc-fips-3-0-first-cryptographic-library-to-include-ml-kem-in-fips-140-3-validation (fetched 2026-12-04, search listing only)
 - https://datatracker.ietf.org/doc/rfc9964/ (fetched 2026-12-04)
-- https://phoronix.com/news/Rustls-0.23.44-Released (secondary) (fetched 2026-12-04)

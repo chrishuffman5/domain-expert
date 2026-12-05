@@ -63,4 +63,3 @@ Browser check: Chrome DevTools > Security shows the key exchange group (X25519ML
 - https://letsencrypt.org/2026/06/03/pq-certs.html (fetched 2026-12-04)
 - https://community.letsencrypt.org/t/post-quantum-crypto-roadmap/245173 (located 2026-12-04 via search; not fetched, fetch budget exhausted)
 - https://www.rfc-editor.org/info/rfc9881 (fetched 2026-12-04)
-- Secondary: https://www.helpnetsecurity.com/2026/06/05/lets-encrypt-mcts-web-post-quantum-authentication/ (located 2026-12-04 via search; not fetched)

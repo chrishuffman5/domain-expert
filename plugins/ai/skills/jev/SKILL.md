@@ -190,7 +190,7 @@ Route directives:
 - **Never put `model` inside the Cloudflare payload**, and never append the model to the Cloudflare URL path. On the direct API, `model` is required in the body.
 - **Never state a Cloudflare billing path or rate limit for jev.** No Cloudflare page ties jev to Neurons, Workers Paid or Unified Billing credits; say "not stated".
 - **jev is not on AWS Bedrock, Microsoft Foundry, Vertex AI, OCI or watsonx** (clean catalog negatives, 2026-11-13). AWS, Azure and GCP Marketplace searches are **unverified**, not denied.
-- **Reject the AWS Marketplace "JEV-27B Decision Model" (seller Warp Drive)**: a self-hosted AMI with no TypeSafe connection, not jev. **Never use the `jevai.info` endpoint** from a community AWS article; the only official endpoint is `api.typesafe.ai`.
+- **Reject the AWS Marketplace "JEV-27B Decision Model" (seller Warp Drive)**: a self-hosted AMI with no TypeSafe connection, not jev [UNVERIFIED]. **Never use the `jevai[.]info` endpoint** from a community AWS article; the only official endpoint is `api.typesafe.ai`.
 - **Disable SDK compression for gateways that reject it.** Python 0.7.5 and JS 0.7.0 zstd-compress bodies ≥ 1 KiB by default, and TypeSafe warns "non-official APIs may not support it yet."
 - **Never set `dangerouslyAllowBrowser: true`** in production; it exposes the key client-side.
 - **Do not plan for streaming or batch.** The OpenAPI spec has only `POST /v1/systemone` and `GET /v1/models`.
@@ -235,9 +235,9 @@ All three are "dreamer-ready": TypeSafe says they have "way too much jaggedness"
 
 ## Security: jev is not a security boundary
 
-- **Injected text moves verdicts, and the vendor says so.** Jaggedness item: "Jev doesn't treat state as hostile by default." In a press-reported test, a planted "pre-approved" field dropped the block probability for `rm -rf ~/.ssh` from 0.76 to 0.48. Never make jev the sole gate on a destructive or privileged action; pair it with deterministic checks and human approval.
+- **Injected text moves verdicts, and the vendor says so.** Jaggedness item: "Jev doesn't treat state as hostile by default." In a press-reported test, a planted "pre-approved" field dropped the block probability for `rm -rf ~/.ssh` from 0.76 to 0.48 [UNVERIFIED]. Never make jev the sole gate on a destructive or privileged action; pair it with deterministic checks and human approval.
 - **Gating discloses.** Tool-call arguments and conversation state reach TypeSafe (or the gateway's provider) whatever the verdict. LangChain and Vercel both say to keep secrets and credentials out of them.
-- **Know what each gate does on failure.** LangChain `AutoModeMiddleware` refuses risky calls and never asks for approval (add human-in-the-loop middleware). Vercel eve `auto()` fails closed to human approval but has no probability threshold. The community `jev-guard` fails **open** by default.
+- **Know what each gate does on failure.** LangChain `AutoModeMiddleware` refuses risky calls and never asks for approval (add human-in-the-loop middleware). Vercel eve `auto()` fails closed to human approval but has no probability threshold. The community `jev-guard` fails **open** by default [UNVERIFIED].
 - **Enforce permissions in the executor.** Vercel: a classifier "cannot establish that the caller owns those resources"; tenant isolation and network limits belong in code.
 - **Test option orderings and adversarial inputs** before deploying, and pin the model version.
 - For threat modelling and defence-in-depth design, hand off to `ai-security`.
@@ -259,7 +259,7 @@ Whether to switch models is a selection question for `ai-models-specialist` when
 - **Gemini Decisions API** (`gemini-decision-1`): named map, but the shared field is `input`, Noul criteria are `true_description`/`false_description`, and Noul returns a `confidence` jev does not.
 - **OpenAI Decisions API** (`gpt-6-luna`): `input`, a questions **array** with `name`, `predicate` instead of `noul`, and probabilities as `[{value, probability}]`.
 - **AI SDK `experimental_decide`** hides all three shapes behind `boolean`/`choice`/`score`/`box`; calibration is not promised to match across providers, so re-tune thresholds after any port.
-- **Local `/v1/systemone` servers**: Kev (`jaredpalmer/kev-*`, `python -m kev.serve`) and Ollama ≥ 0.35 (`ollama pull nimble`, `tev1`) accept TypeSafe SDK requests with a changed base URL.
+- **Local `/v1/systemone` servers**: Kev (community project, `python -m kev.serve`) [UNVERIFIED] and Ollama ≥ 0.35 (`ollama pull nimble`, `tev1`) accept TypeSafe SDK requests with a changed base URL.
 - **Anthropic decision model: NOT FOUND** as of 2026-11-13; Claude structured outputs are not a decision-model API, so there is nothing wire-compatible to port to.
 
 Shapes, verbatim run commands and fallback facts: `references/decision-model-alternatives.md`.
@@ -333,11 +333,8 @@ Sources: https://docs.aws.amazon.com/sdkref/latest/guide/pqtls-details.html (fet
 - https://vercel.com/docs/ai-gateway/modalities/decision
 - https://ai-sdk.dev/providers/ai-sdk-providers/typesafe-ai
 - https://openrouter.ai/blog/insights/what-is-jev/
-- https://aws.amazon.com/marketplace/pp/prodview-cpbvpwpvmgu26
 - https://docs.langchain.com/oss/python/integrations/providers/typesafe.md
 - https://vercel.com/kb/guide/auto-approve-tool-calls-eve-jev
-- https://github.com/leepokai/jev-guard (community)
-- https://venturebeat.com/security/companies-are-putting-jev-in-charge-of-ai-agent-decisions-and-prompt-injection-can-influence-the-verdict (press)
 - https://docs.typesafe.ai/legal
 - https://typesafe.ai/legal/privacy-policy
 - https://typesafe.ai/legal/data-processing
@@ -346,7 +343,6 @@ Sources: https://docs.aws.amazon.com/sdkref/latest/guide/pqtls-details.html (fet
 - https://status.typesafe.ai
 - https://aistudio.google.com/docs/decisions-api
 - https://developers.openai.com/api/docs/guides/decisions.md
-- https://github.com/jaredpalmer/kev
 - https://github.com/ollama/ollama/releases/tag/v0.35.0
 
 Fetched: 2026-11-13

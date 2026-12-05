@@ -31,8 +31,6 @@ Canonical model ID: `glm-5.3-flash`
 
 > Source: https://docs.z.ai/release-notes/new-released
 
-> Source: https://openrouter.ai/rankings?benchmark=intelligence
-
 ## Capabilities and context
 
 - Capabilities: text, image, video, and file input; visual coding; agentic tool use; reasoning effort control.
@@ -60,8 +58,6 @@ Canonical model ID: `glm-5.3-flash`
 
 > Source: https://docs.z.ai/release-notes/new-released
 
-> Source: https://openrouter.ai/rankings?benchmark=intelligence
-
 ## License and use
 
 - License/terms: MIT for the official GLM-5.3-Flash model weights, per official Z.ai Hugging Face card.
@@ -76,16 +72,12 @@ Canonical model ID: `glm-5.3-flash`
 
 > Source: https://docs.z.ai/release-notes/new-released
 
-> Source: https://openrouter.ai/rankings?benchmark=intelligence
-
 ## Adoption evidence and caveats
 
-- Evidence: Observed platform usage: OpenRouter ranked GLM 5.3 Flash third in the displayed tokens-processed table with 12.9T tokens and +26%; usage data was through 2026-10-13.
+- Evidence: Observed platform usage: OpenRouter ranked GLM 5.3 Flash third in the displayed tokens-processed table with 12.9T tokens and +26%; usage data was through 2026-10-13 [UNVERIFIED].
 - Scope: OpenRouter public-routed traffic, prompt plus completion tokens in UTC buckets. Excludes private traffic and direct/other-router use; tokens are not users, spend, task preference, or quality.
 - Date: 2026-10-16
 - Repository engagement, routed traffic and API availability have different denominators; none establishes total global use or quality.
-
-> Source: https://openrouter.ai/rankings?benchmark=intelligence
 
 > Source: https://docs.z.ai/guides/vlm/glm-5.3-flash
 
@@ -94,8 +86,6 @@ Canonical model ID: `glm-5.3-flash`
 > Source: https://huggingface.co/zai-org/GLM-5.3-Flash
 
 > Source: https://docs.z.ai/release-notes/new-released
-
-> Source: https://openrouter.ai/rankings?benchmark=intelligence
 
 ## Selection guidance
 
@@ -109,14 +99,11 @@ Use this entry when the task matches its documented strengths: Native multimodal
 
 > Source: https://docs.z.ai/release-notes/new-released
 
-> Source: https://openrouter.ai/rankings?benchmark=intelligence
-
 ## Sources
 
 - https://docs.z.ai/guides/vlm/glm-5.3-flash
 - https://github.com/zai-org/GLM-5
 - https://huggingface.co/zai-org/GLM-5.3-Flash
 - https://docs.z.ai/release-notes/new-released
-- https://openrouter.ai/rankings?benchmark=intelligence
 
 Fetched: 2026-10-16

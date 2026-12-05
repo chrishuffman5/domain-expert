@@ -30,7 +30,7 @@ macOS is a crypto provider: apps using URLSession, Network.framework, the built-
 ## Configuration
 
 - Nothing to enable for TLS on macOS 26; there is no documented MDM payload or `defaults` key to turn hybrid key exchange on or off.
-- Fleet action is server-side: make the servers Macs talk to (MDM, IdP, proxies, internal web apps) accept `X25519MLKEM768` and handle large ClientHello messages (TLS ClientHello split across packets; see tldr.fail).
+- Fleet action is server-side: make the servers Macs talk to (MDM, IdP, proxies, internal web apps) accept `X25519MLKEM768` and handle large ClientHello messages (TLS ClientHello split across packets).
 - TLS-inspecting proxies must either support ML-KEM or fall back cleanly; otherwise Macs fall back to classical groups silently or connections fail on buggy middleboxes.
 - SSH: if you pin `KexAlgorithms` in `/etc/ssh/sshd_config.d/*.conf` or `~/.ssh/config`, include the PQ hybrid first, or drop the pin to inherit macOS defaults.
 
@@ -68,5 +68,4 @@ sw_vers                                         # confirm 26.x
 - https://support.apple.com/guide/security/secc7c82e533/web (Apple Platform Security, "Quantum-secure cryptography in Apple devices", fetched 2026-12-04)
 - https://support.apple.com/en-gb/122756 ("Prepare your network for quantum-secure encryption in TLS", fetched 2026-12-04)
 - https://developer.apple.com/videos/play/wwdc2025/314/ (WWDC25 "Get ahead with quantum-secure cryptography"; located, not fetched)
-- https://tldr.fail (large ClientHello server bug; secondary, linked by Apple)
 - https://csrc.nist.gov/pubs/fips/203/final , https://csrc.nist.gov/pubs/fips/204/final (NIST standards; not re-fetched)

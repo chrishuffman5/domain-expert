@@ -173,22 +173,21 @@ Zero-config from Netlify Functions: `@typesafe-ai/sdk` with no key, provider con
 - Google Vertex AI partner models (MaaS).
 - Oracle OCI Generative AI.
 - IBM watsonx.ai.
-- Also absent from fetched catalogs: Together AI, Groq, Snowflake Cortex (its regional-availability page was not fetched), Hugging Face Hub (0 results; jev weights are unpublished).
+- Also absent from fetched catalogs: Together AI, Groq, Snowflake Cortex (its regional-availability page was not fetched), Hugging Face Hub (0 results in a Hub search [UNVERIFIED]; jev weights are unpublished).
 
 **Weak negatives** (partial catalog or search only): Fireworks AI, Baseten (its library shows its own decision models, not jev), Eden AI.
 
 **UNVERIFIED, not denied**: AWS Marketplace, Azure Marketplace and Google Cloud Marketplace / Model Garden search pages could not be read (JS-rendered, 403 or header overflow). Say "not in the Bedrock, Foundry or Vertex catalogs as of 2026-11-13; marketplace listings unverified."
 
-Not a sales route: Modal ran jev inference for TypeSafe ("served 1 trillion tokens for Jev within three days of launch") but does not sell it (https://modal.com/blog/typesafeai-case-study).
+Not a sales route: Modal ran jev inference for TypeSafe ("served 1 trillion tokens for Jev within three days of launch") but does not sell it [UNVERIFIED].
 
 ## Look-alikes to reject
 
-> Source: https://aws.amazon.com/marketplace/pp/prodview-cpbvpwpvmgu26
-> Source: https://builder.aws.com/content/3K0rpiZCCJzqYrmxpWFuJtGotsx/jev-on-aws-building-fast-ai-decision-layers-with-aws (community)
+No vendor source covers these look-alikes; the warnings stand, but their details are [UNVERIFIED]. Links to them are deliberately omitted.
 
-- **AWS Marketplace "JEV-27B Decision Model" (seller Warp Drive) is not TypeSafe's Jev.** It is a self-hosted AMI/CloudFormation stack on a g6e GPU in your own account (OpenAI-compatible API plus `/v1/decide`), described as an Apache-2.0 base with a decision LoRA head, priced at a 5-day free trial then $0.02/hour plus AWS infrastructure. The listing never mentions TypeSafe. Never present it as jev on AWS.
-- **Never use the `jevai.info` endpoint.** A community AWS Builder article POSTs to `https://jevai.info/v1/systemone`, a non-TypeSafe domain. The official endpoint is `https://api.typesafe.ai`. Sending a key or data there would hand both to an unknown party.
-- On AWS today, call jev as an external HTTPS dependency (for example from Lambda) to `api.typesafe.ai`; a community review notes there is no PrivateLink or VPC endpoint (https://www.factualminds.com/examples/architecture-blog-2026/jev-typesafe-aws/README.md).
+- **AWS Marketplace "JEV-27B Decision Model" (seller Warp Drive) is not TypeSafe's Jev.** It is a self-hosted AMI/CloudFormation stack on a g6e GPU in your own account (OpenAI-compatible API plus `/v1/decide`), described as an Apache-2.0 base with a decision LoRA head, priced at a 5-day free trial then $0.02/hour plus AWS infrastructure. The listing never mentions TypeSafe [UNVERIFIED]. Never present it as jev on AWS.
+- **Never use the `jevai[.]info` endpoint.** A community AWS Builder article POSTs to a `/v1/systemone` path on `jevai[.]info`, a non-TypeSafe domain. The official endpoint is `https://api.typesafe.ai`. Sending a key or data there would hand both to an unknown party.
+- On AWS today, call jev as an external HTTPS dependency (for example from Lambda) to `api.typesafe.ai`; a community review notes there is no PrivateLink or VPC endpoint [UNVERIFIED].
 
 ## Sources
 - https://developers.cloudflare.com/ai/models/typesafe/jev/
@@ -229,8 +228,6 @@ Not a sales route: Modal ran jev inference for TypeSafe ("served 1 trillion toke
 - https://docs.typesafe.ai/sdk/javascript.md
 - https://docs.aws.amazon.com/bedrock/latest/userguide/model-cards.html
 - https://docs.aws.amazon.com/bedrock/latest/userguide/bedrock-marketplace-model-reference.html
-- https://aws.amazon.com/marketplace/pp/prodview-cpbvpwpvmgu26
-- https://aws.amazon.com/marketplace/search/results?searchTerms=typesafe (inconclusive)
 - https://learn.microsoft.com/en-us/azure/ai-foundry/foundry-models/concepts/models-sold-directly-by-azure
 - https://learn.microsoft.com/en-us/azure/foundry/foundry-models/concepts/models-from-partners
 - https://marketplace.microsoft.com/en-us/marketplace/apps?search=typesafe (403)
@@ -244,9 +241,5 @@ Not a sales route: Modal ran jev inference for TypeSafe ("served 1 trillion toke
 - https://docs.fireworks.ai/getting-started/models
 - https://www.baseten.co/library/
 - https://www.edenai.co/docs
-- https://huggingface.co/models?search=typesafe%20jev (community)
-- https://modal.com/blog/typesafeai-case-study
-- https://builder.aws.com/content/3K0rpiZCCJzqYrmxpWFuJtGotsx/jev-on-aws-building-fast-ai-decision-layers-with-aws (community; endpoint NOT to be used)
-- https://www.factualminds.com/examples/architecture-blog-2026/jev-typesafe-aws/README.md (community)
 
 Fetched: 2026-11-13

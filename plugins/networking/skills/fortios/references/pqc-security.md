@@ -19,7 +19,7 @@ Last verified: 2026-12-04 against vendor documentation. Claims marked [UNVERIFIE
 |---|---|---|
 | IKEv2 additional key exchanges `addke1`..`addke7` (RFC 9370) with ML-KEM-512/768/1024 | 7.6.1+ | IKEv2 only; also Kyber, FrodoKEM, BIKE, HQC values (non-standard) |
 | Post-quantum preshared key (RFC 8784) `ppk` disable/allow/require | Present in the phase1-interface schema | [UNVERIFIED] first FortiOS release; confirm on your build with `set ppk ?` |
-| QKD key retrieval (ETSI GS QKD 014 API) `qkd` disable/allow/require | 7.4+ (vendor press: QKD since 7.4) | Hybrid QKD + PQC key establishment documented in 7.6.6 admin guide |
+| QKD key retrieval (ETSI GS QKD 014 API) `qkd` disable/allow/require | 7.4+ (QKD since 7.4 [UNVERIFIED]) | Hybrid QKD + PQC key establishment documented in 7.6.6 admin guide |
 | Hybrid PQC TLS 1.3 in SSL deep inspection, flow mode (X25519MLKEM768 and other ML-KEM groups) | 7.6.5 | Needs the updated IPS engine |
 | PQC for agentless VPN | 7.6.5 | Admin-guide topic "Post-Quantum Cryptography for Agentless VPN" |
 | Quantum-resistant TLS on HTTPS management | 7.6.5 [UNVERIFIED] | Carried over from this skill's 7.6 notes; no vendor page fetched |
@@ -117,4 +117,3 @@ Upgrade the IPS engine with the firmware; hybrid ML-KEM key shares from clients 
 - https://docs.ansible.com/projects/ansible/latest/collections/fortinet/fortios/fortios_vpn_ipsec_phase1_interface_module.html (addke/ppk/qkd schema; fetched 2026-12-04)
 - https://datatracker.ietf.org/doc/html/draft-ietf-ipsecme-ikev2-mlkem (fetched 2026-12-04)
 - https://www.rfc-editor.org/rfc/rfc9370 , https://www.rfc-editor.org/rfc/rfc8784 (IETF)
-- https://itwire.com/guest-articles/company-news/fortinet-advances-quantum-safe-security-to-guard-against-emerging-quantum-threats.html (secondary: Fortinet press release, July 2025)

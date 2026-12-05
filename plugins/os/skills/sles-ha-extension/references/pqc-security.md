@@ -72,5 +72,4 @@ openssl s_client -connect <node>:7630 -groups X25519MLKEM768 </dev/null 2>&1 | g
 ## Sources
 
 - https://www.suse.com/c/suse-state-of-and-strategy-for-post-quantum-cryptography-at-the-end-of-2025 (fetched 2026-12-04)
-- https://www.mankier.com/5/corosync.conf (corosync.conf(5); located via search 2026-12-04, not fetched, fetch budget exhausted)
 - https://csrc.nist.gov/pubs/fips/203/final (ML-KEM standard; not re-fetched in this pass)

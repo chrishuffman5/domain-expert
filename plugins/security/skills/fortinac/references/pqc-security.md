@@ -20,7 +20,7 @@ Research note: the shared web-fetch budget was exhausted during this pass. Forti
 ## 2. Vendor PQC status (as found 2026-12-04)
 
 - **FortiNAC hybrid ML-KEM / ML-DSA:** no FortiNAC documentation found. [UNVERIFIED]
-- **Fortinet platform context:** FortiOS 7.6 added quantum-safe options (press coverage of ML-KEM for IPsec; located via search, not fetched). That applies to FortiGate, not to the FortiNAC appliance. [UNVERIFIED] for any FortiNAC inheritance.
+- **Fortinet platform context:** FortiOS 7.6 added quantum-safe options, including ML-KEM for IPsec [UNVERIFIED in this file; see the FortiGate skill]. That applies to FortiGate, not to the FortiNAC appliance. [UNVERIFIED] for any FortiNAC inheritance.
 - **Agent TLS:** the community tech tip title says TLS 1.2 is disabled as of agent version F 7.6.0, which implies TLS 1.3 between agent and server. Hybrid groups on that channel: [UNVERIFIED].
 
 ## 3. Configuration and where PQC is decided
@@ -59,6 +59,5 @@ ssh -vv -o KexAlgorithms=mlkem768x25519-sha256 admin@switch01 2>&1 | grep -i 'ke
 - https://fortinetweb.s3.amazonaws.com/docs.fortinet.com/v2/attachments/b56c3d50-1f21-11f1-b31d-02356ffb40d9/FortiNAC-F_7.6.6-Release_Notes.pdf (located via search 2026-12-04, not fetched)
 - https://community.fortinet.com/fortinac-f-57/technical-tip-tlsv1-2-disabled-as-of-agent-vf-7-6-0-199830 (located via search 2026-12-04, not fetched)
 - https://docs.fortinet.com/document/fortigate/7.6.0/new-features/90507 (located via search 2026-12-04, not fetched)
-- https://securitybrief.co.uk/story/fortinet-adds-quantum-safe-encryption-to-fortios-7-6-update (secondary, located via search 2026-12-04, not fetched)
 - https://learn.microsoft.com/en-us/windows/win32/secauthn/tls-supported-groups — SChannel hybrid groups, off by default (fetched 2026-12-04 by a sibling agent)
 - Standards primer: see the `pki` and `overview` skills.

@@ -56,7 +56,7 @@ Rows are grouped by family. The catalog ID is the exact identity recorded for ea
 
 | Model | Catalog ID | Role | Status | Adoption evidence | Family reference |
 |---|---|---|---|---|---|
-| DeepSeek-V4.1-Flash | `deepseek-flash` | reasoning | Current hosted API model; legacy V4-Flash aliases route to this model. | OpenRouter ranked DeepSeek V4.1 Flash first in the displayed tokens-processed table with 40.5T tokens and +37%; usage data was through… | [details](skills/deepseek/references/versions/deepseek-flash.md) |
+| DeepSeek-V4.1-Flash | `deepseek-flash` | reasoning | Current hosted API model; legacy V4-Flash aliases route to this model. | OpenRouter ranked DeepSeek V4.1 Flash first in the displayed tokens-processed table with 40.5T tokens and +37%; usage data was through… [UNVERIFIED] | [details](skills/deepseek/references/versions/deepseek-flash.md) |
 | DeepSeek-V4-Pro-0813 | `deepseek-v4-pro` | reasoning | Current hosted API model. | Quantitative usage data not found in inspected official sources; official current-model listing is availability evidence only. | [details](skills/deepseek/references/versions/deepseek-v4-pro.md) |
 | DeepSeek-R1 | `DeepSeek-R1` | open-weight | Open weights remain downloadable and self-hostable; current hosted API support was not confirmed in the current model list. | HF: 14.4k likes and 244 community discussions ; platform engagement proxy, not downloads or production usage. | [details](skills/deepseek/references/versions/deepseek-r1.md) |
 
@@ -84,7 +84,7 @@ Rows are grouped by family. The catalog ID is the exact identity recorded for ea
 | Model | Catalog ID | Role | Status | Adoption evidence | Family reference |
 |---|---|---|---|---|---|
 | GLM-5.3 | `glm-5.3` | code | Current flagship, available from Z.ai API and via open-weight distribution. | Z.ai Coding Plan and API availability confirmed; no provider usage count or model downloads found in inspected official sources. | [details](skills/glm/references/versions/glm-5-3.md) |
-| GLM-5.3-Flash | `glm-5.3-flash` | open-weight | Current open-source multimodal Flash model; hosted FlashX is a speed tier, not a separate base model. | OpenRouter ranked GLM 5.3 Flash third in the displayed tokens-processed table with 12.9T tokens and +26%; usage data was through 2026-10-13. | [details](skills/glm/references/versions/glm-5-3-flash.md) |
+| GLM-5.3-Flash | `glm-5.3-flash` | open-weight | Current open-source multimodal Flash model; hosted FlashX is a speed tier, not a separate base model. | OpenRouter ranked GLM 5.3 Flash third in the displayed tokens-processed table with 12.9T tokens and +26%; usage data was through 2026-10-13. [UNVERIFIED] | [details](skills/glm/references/versions/glm-5-3-flash.md) |
 
 ### gpt
 
@@ -93,11 +93,11 @@ Rows are grouped by family. The catalog ID is the exact identity recorded for ea
 | GPT-6 Astra | `gpt-6-astra` | frontier | current | Unknown | [details](skills/gpt/references/versions/gpt-6-astra.md) |
 | GPT-6.1 Sol | `gpt-6.1-sol` | frontier | current | Unknown | [details](skills/gpt/references/versions/gpt-6-1-sol.md) |
 | GPT-6.1 Terra | `gpt-6.1-terra` | general | current | Unknown | [details](skills/gpt/references/versions/gpt-6-1-terra.md) |
-| GPT-6 Luna | `gpt-6-luna` | general | current | OpenRouter ranked GPT-6 Luna 7th in the displayed tokens-processed table with 7.1T tokens and +10%; usage data was through 2026-10-13. | [details](skills/gpt/references/versions/gpt-6-luna.md) |
+| GPT-6 Luna | `gpt-6-luna` | general | current | OpenRouter ranked GPT-6 Luna 7th in the displayed tokens-processed table with 7.1T tokens and +10%; usage data was through 2026-10-13. [UNVERIFIED] | [details](skills/gpt/references/versions/gpt-6-luna.md) |
 | GPT-6 Sol | `gpt-6-sol` | frontier | current (superseded by gpt-6.1-sol) | Unknown | [details](skills/gpt/references/versions/gpt-6-sol.md) |
 | GPT-5.6 Sol | `gpt-5.6-sol` | frontier | current/api GA | Unknown | [details](skills/gpt/references/versions/gpt-5-6-sol.md) |
 | GPT-5.6 Terra | `gpt-5.6-terra` | general | current/api GA | Unknown | [details](skills/gpt/references/versions/gpt-5-6-terra.md) |
-| GPT-5.6 Luna | `gpt-5.6-luna` | general | current/api GA | OpenRouter ranked GPT-5.6 Luna 7th in the 30-day tokens-processed table with 25T tokens and -45%; newest bucket shown was 2026-10-13. | [details](skills/gpt/references/versions/gpt-5-6-luna.md) |
+| GPT-5.6 Luna | `gpt-5.6-luna` | general | current/api GA | OpenRouter ranked GPT-5.6 Luna 7th in the 30-day tokens-processed table with 25T tokens and -45%; newest bucket shown was 2026-10-13. [UNVERIFIED] | [details](skills/gpt/references/versions/gpt-5-6-luna.md) |
 | GPT-5.5 | `gpt-5.5` | frontier | current/API, no deprecation | Unknown | [details](skills/gpt/references/versions/gpt-5-5.md) |
 | GPT-5.5 Pro | `gpt-5.5-pro` | reasoning | current/API, no deprecation | Unknown | [details](skills/gpt/references/versions/gpt-5-5-pro.md) |
 | GPT-5.4 | `gpt-5.4` | frontier | current/API, no deprecation | Unknown | [details](skills/gpt/references/versions/gpt-5-4.md) |
@@ -168,7 +168,7 @@ Rows are grouped by family. The catalog ID is the exact identity recorded for ea
 
 | Model | Catalog ID | Role | Status | Adoption evidence | Family reference |
 |---|---|---|---|---|---|
-| Perplexity Decider 27B | `pplx-decider-v1.1-27b` | decision | active | OpenRouter listed Decider V1.1 27B among new/trending models with 184B tokens processed; newest bucket shown was 2026-10-13. This is an early… | [details](skills/perplexity-decider/references/versions/pplx-decider-v1-1-27b.md) |
+| Perplexity Decider 27B | `pplx-decider-v1.1-27b` | decision | active | OpenRouter listed Decider V1.1 27B among new/trending models with 184B tokens processed; newest bucket shown was 2026-10-13. This is an early… [UNVERIFIED] | [details](skills/perplexity-decider/references/versions/pplx-decider-v1-1-27b.md) |
 
 ### phi
 
@@ -219,7 +219,6 @@ Limitations: public model-level usage is unavailable for many vendors; API model
 
 ### Method sources
 
-- [OpenRouter model rankings and scope](https://openrouter.ai/rankings?benchmark=intelligence)
 - [OpenRouter daily token totals dataset API](https://openrouter.ai/docs/api/api-reference/datasets/daily-token-totals-for-top-50-models)
 - [Hugging Face model download statistics](https://huggingface.co/docs/hub/models-download-stats)
 - [Hugging Face publisher analytics](https://huggingface.co/docs/hub/publisher-analytics)

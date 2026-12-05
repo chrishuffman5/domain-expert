@@ -46,7 +46,7 @@ listener "tcp" {
 }
 ```
 
-- Never set `GODEBUG=tlsmlkem=0` in the service environment unless you are working around a middlebox that breaks large ClientHellos (see tldr.fail). The setting silently disables PQC for every listener and client in the process.
+- Never set `GODEBUG=tlsmlkem=0` in the service environment unless you are working around a middlebox that breaks large ClientHellos. The setting silently disables PQC for every listener and client in the process.
 - Clients inherit their own stack. Go clients whose `go.mod` declares Go 1.24+ (Vault CLI, Agent, VSO, Terraform provider, your own Go apps) offer `X25519MLKEM768`. Python, Java, and Node clients need OpenSSL 3.5+, a JDK with hybrid TLS, or Node 22.20+/24.9+. If a load balancer terminates TLS in front of Vault, that device decides PQC; the Vault listener only sees the LB.
 
 ### Transit PQC signing keys (Enterprise)
@@ -134,4 +134,3 @@ In a packet capture, filter `tls.handshake.extensions_key_share_group == 0x11ec`
 - https://www.hashicorp.com/en/blog/nist-s-post-quantum-cryptography-standards-our-plans (fetched 2026-12-04)
 - https://go.dev/doc/godebug (tlsmlkem, tlssecpmlkem; fetched 2026-12-04)
 - https://csrc.nist.gov/pubs/fips/203/final, https://csrc.nist.gov/pubs/fips/204/final, https://csrc.nist.gov/pubs/fips/205/final (standards)
-- https://tldr.fail/ (secondary: middlebox breakage with large ClientHellos)

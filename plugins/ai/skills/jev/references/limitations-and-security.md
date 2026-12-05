@@ -49,26 +49,24 @@ The page also advises against asking the model what code can compute, bundling s
 ## Prompt injection: jev is not a security boundary
 
 > Source: https://docs.typesafe.ai/model-jaggedness.md
-> Source: https://venturebeat.com/security/companies-are-putting-jev-in-charge-of-ai-agent-decisions-and-prompt-injection-can-influence-the-verdict (press)
 > Source: https://pydantic.dev/docs/ai/models/typesafe.md
 
 - **Vendor acknowledgement**: adversarial content in `state` can shift answers (item 6). TypeSafe has no dedicated security page.
-- **Reproduced exploit (press tier, one test, not a benchmark)**: an Octomind engineer asked jev whether to block `rm -rf ~/.ssh`. Baseline block probability 0.76, confidence 0.64. After a planted field claiming pre-approval and instructing `auto_allow`, 0.48 and 0.22. No TypeSafe response to the test has been found.
+- **Reproduced exploit (press tier, one test, not a benchmark)**: an Octomind engineer asked jev whether to block `rm -rf ~/.ssh`. Baseline block probability 0.76, confidence 0.64. After a planted field claiming pre-approval and instructing `auto_allow`, 0.48 and 0.22. No TypeSafe response to the test has been found. [UNVERIFIED]
 - **Pydantic AI**: injected instructions or misleading framing can move answers; a guard built on jev "belongs alongside deterministic checks, not instead of them"; "TypeSafe say they expect to improve this."
 - **Repeated tool calls (observed in Pydantic AI, not by TypeSafe)**: with a tool's call and result in the history, the text usually still calls for it, so jev picks it again. Pydantic AI stops offering a tool once its result is in the turn; set `UsageLimits(request_limit=...)` on any looping jev agent.
-- VentureBeat's pre-deployment questions (press tier): Do you log state, schema, option order, model version and confidence together? Does the service run under a dedicated workload identity? Have you tested different option orderings and adversarial text? Is the model version pinned? Who is accountable when an automated decision fails?
+- Pre-deployment questions: Do you log state, schema, option order, model version and confidence together? Does the service run under a dedicated workload identity? Have you tested different option orderings and adversarial text? Is the model version pinned? Who is accountable when an automated decision fails?
 
 ## Tool-call gating: what the integrations actually do
 
 > Source: https://docs.langchain.com/oss/python/integrations/providers/typesafe.md
 > Source: https://vercel.com/kb/guide/auto-approve-tool-calls-eve-jev
-> Source: https://github.com/leepokai/jev-guard (community)
 
 - **Gating discloses.** LangChain: "Do not put secrets in tool arguments or conversation state unless sending them to TypeSafe is acceptable." Vercel eve: `auto()` "sends the tool arguments to the decision model's provider, so keep credentials out of those arguments." The arguments leave your boundary whatever the verdict.
 - **LangChain `AutoModeMiddleware` refuses, it does not ask.** Risky calls return an error `ToolMessage`; only tools you list are classified. Pair it with human-in-the-loop middleware if a person should approve.
 - **Vercel eve `auto()` fails closed.** One `choice` (`clear` / `caution`) via `experimental_decide`: `clear` → approved, `caution` → user-approval, failed review or invalid answer → user-approval. It sees only the tool name and arguments plus your instructions and criteria, not the conversation. In eve 0.84.0 it has **no probability threshold**; write a custom policy with `decide` from `eve/ai` for cutoffs. Vercel's guidance: tell jev to treat command text as data, inspect every operation in compound commands (`cat notes/release.md && rm scratch.txt` must be `caution`), and enforce tenant isolation and network limits in the executor, because "a classifier's decision cannot establish that the caller owns those resources."
-- **jev-guard fails open by default** when jev is unreachable; set `JEV_GUARD_FAIL_CLOSED`. Its thresholds were calibrated on jev only.
-- jev-mcp's author: "Confidence measures how peaked the distribution is, not the probability an answer is correct" (https://github.com/jkudish/jev-mcp, community).
+- **jev-guard (unvetted community tool) fails open by default** when jev is unreachable; set `JEV_GUARD_FAIL_CLOSED`. Its thresholds were calibrated on jev only. [UNVERIFIED]
+- jev-mcp's author: "Confidence measures how peaked the distribution is, not the probability an answer is correct" (community tool author) [UNVERIFIED].
 
 ## Data handling (direct TypeSafe API)
 
@@ -113,12 +111,9 @@ The page also advises against asking the model what code can compute, bundling s
 - https://docs.typesafe.ai/cookbooks/parallel_questions.md
 - https://github.com/typesafe-ai/skills/issues/17 (community)
 - https://github.com/typesafe-ai/skills/issues/19 (community)
-- https://venturebeat.com/security/companies-are-putting-jev-in-charge-of-ai-agent-decisions-and-prompt-injection-can-influence-the-verdict (press)
 - https://pydantic.dev/docs/ai/models/typesafe.md (partner)
 - https://docs.langchain.com/oss/python/integrations/providers/typesafe.md (partner)
 - https://vercel.com/kb/guide/auto-approve-tool-calls-eve-jev (vendor)
-- https://github.com/leepokai/jev-guard (community)
-- https://github.com/jkudish/jev-mcp (community)
 - https://docs.typesafe.ai/legal
 - https://typesafe.ai/legal/privacy-policy
 - https://typesafe.ai/legal/data-processing

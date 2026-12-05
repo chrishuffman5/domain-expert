@@ -14,8 +14,6 @@ This skill owns DeepSeek model identity, model-level capability, lifecycle, pric
 
 > Source: https://api-docs.deepseek.com/api/list-models/
 
-> Source: https://openrouter.ai/rankings?benchmark=intelligence
-
 ## Model routing table
 
 | Model | Choose it for | Key constraint | Reference |
@@ -28,8 +26,6 @@ This skill owns DeepSeek model identity, model-level capability, lifecycle, pric
 
 > Source: https://api-docs.deepseek.com/api/list-models/
 
-> Source: https://openrouter.ai/rankings?benchmark=intelligence
-
 ## Choosing among the three
 
 First decide whether you need hosted service or downloadable weights. The official current API list contains Flash and Pro. R1 is a separately distributed checkpoint. Do not use the historical R1 launch API mention as proof of a current hosted endpoint.
@@ -37,8 +33,6 @@ First decide whether you need hosted service or downloadable weights. The offici
 > Source: https://api-docs.deepseek.com/quick_start/pricing/
 
 > Source: https://api-docs.deepseek.com/api/list-models/
-
-> Source: https://openrouter.ai/rankings?benchmark=intelligence
 
 ## Reasoning and code
 
@@ -48,8 +42,6 @@ Flash and Pro both support thinking and non-thinking modes and tool calls. Prefe
 
 > Source: https://api-docs.deepseek.com/api/list-models/
 
-> Source: https://openrouter.ai/rankings?benchmark=intelligence
-
 ## Multimodal fit
 
 Only Flash accepts image input among the current hosted DeepSeek IDs. Its vision is input-only and output is text. Do not route a screenshot task to Pro or R1 based on family name alone.
@@ -57,8 +49,6 @@ Only Flash accepts image input among the current hosted DeepSeek IDs. Its vision
 > Source: https://api-docs.deepseek.com/quick_start/pricing/
 
 > Source: https://api-docs.deepseek.com/api/list-models/
-
-> Source: https://openrouter.ai/rankings?benchmark=intelligence
 
 ## Context and output
 
@@ -68,8 +58,6 @@ Hosted Flash and Pro each list 1M context and 384K maximum output. These are end
 
 > Source: https://api-docs.deepseek.com/api/list-models/
 
-> Source: https://openrouter.ai/rankings?benchmark=intelligence
-
 ## Pricing interpretation
 
 Prices are per million tokens and split into cache-hit input, cache-miss input and output. Both have peak and off-peak rates; the source says off-peak is half-price, with Chinese public holidays treated as off-peak. Compute with the actual traffic mix.
@@ -77,8 +65,6 @@ Prices are per million tokens and split into cache-hit input, cache-miss input a
 > Source: https://api-docs.deepseek.com/quick_start/pricing/
 
 > Source: https://api-docs.deepseek.com/api/list-models/
-
-> Source: https://openrouter.ai/rankings?benchmark=intelligence
 
 ## Identity and aliases
 
@@ -88,8 +74,6 @@ Use `deepseek-flash` for V4.1-Flash. Legacy `deepseek-v4-flash` and `deepseek-v4
 
 > Source: https://api-docs.deepseek.com/api/list-models/
 
-> Source: https://openrouter.ai/rankings?benchmark=intelligence
-
 ## R1 weights and license
 
 The R1 card and license identify MIT terms for the base model. The catalog records 671B total / 37B activated parameters and 128K context. Check terms for a particular derivative separately; this entry represents base R1.
@@ -97,8 +81,6 @@ The R1 card and license identify MIT terms for the base model. The catalog recor
 > Source: https://api-docs.deepseek.com/quick_start/pricing/
 
 > Source: https://api-docs.deepseek.com/api/list-models/
-
-> Source: https://openrouter.ai/rankings?benchmark=intelligence
 
 ## Deployment tradeoffs
 
@@ -108,17 +90,13 @@ Full R1 weights require substantial infrastructure. It is older than the current
 
 > Source: https://api-docs.deepseek.com/api/list-models/
 
-> Source: https://openrouter.ai/rankings?benchmark=intelligence
-
 ## Adoption evidence
 
-Flash has a dated OpenRouter public-routing tokens-processed signal, which excludes direct and private traffic and is not users, spend or quality. R1 likes and discussions on Hugging Face are repository engagement proxies. Pro adoption is unknown where no comparable measured signal was found.
+Flash has a dated OpenRouter public-routing tokens-processed signal [UNVERIFIED], which excludes direct and private traffic and is not users, spend or quality. R1 likes and discussions on Hugging Face are repository engagement proxies. Pro adoption is unknown where no comparable measured signal was found.
 
 > Source: https://api-docs.deepseek.com/quick_start/pricing/
 
 > Source: https://api-docs.deepseek.com/api/list-models/
-
-> Source: https://openrouter.ai/rankings?benchmark=intelligence
 
 ## Selection workflow
 
@@ -128,8 +106,6 @@ Check image input need, hosted versus local requirement, task difficulty and tra
 
 > Source: https://api-docs.deepseek.com/api/list-models/
 
-> Source: https://openrouter.ai/rankings?benchmark=intelligence
-
 ## Operational caveats
 
 Very high output caps can increase cost and response time. Validate structured output with the exact endpoint. A million-token prompt can still lose relevant detail among distractors. Recheck context and output semantics before deploying long-context workflows.
@@ -137,8 +113,6 @@ Very high output caps can increase cost and response time. Validate structured o
 > Source: https://api-docs.deepseek.com/quick_start/pricing/
 
 > Source: https://api-docs.deepseek.com/api/list-models/
-
-> Source: https://openrouter.ai/rankings?benchmark=intelligence
 
 ## Questions that change the recommendation
 
@@ -148,8 +122,6 @@ Ask whether images are involved, whether weights must run locally, expected inpu
 
 > Source: https://api-docs.deepseek.com/api/list-models/
 
-> Source: https://openrouter.ai/rankings?benchmark=intelligence
-
 ## Freshness
 
 All captured facts are dated 2026-10-16. Reopen official model and pricing pages before quoting current IDs, price schedules, output limits or legacy alias behavior.
@@ -157,8 +129,6 @@ All captured facts are dated 2026-10-16. Reopen official model and pricing pages
 > Source: https://api-docs.deepseek.com/quick_start/pricing/
 
 > Source: https://api-docs.deepseek.com/api/list-models/
-
-> Source: https://openrouter.ai/rankings?benchmark=intelligence
 
 ## Post-Quantum Cryptography (PQC)
 
@@ -174,7 +144,6 @@ Sources: https://docs.aws.amazon.com/elasticloadbalancing/latest/application/des
 
 - https://api-docs.deepseek.com/quick_start/pricing/
 - https://api-docs.deepseek.com/api/list-models/
-- https://openrouter.ai/rankings?benchmark=intelligence
 - https://api-docs.deepseek.com/news/news250120/
 - https://huggingface.co/deepseek-ai/DeepSeek-R1/blob/main/README.md
 - https://huggingface.co/deepseek-ai/DeepSeek-R1/blob/main/LICENSE
@@ -200,8 +169,6 @@ Fetched: 2026-10-16
 
 > Source: https://api-docs.deepseek.com/api/list-models/
 
-> Source: https://openrouter.ai/rankings?benchmark=intelligence
-
 > Source: https://api-docs.deepseek.com/news/news250120/
 
 ## Claims to keep bounded
@@ -221,8 +188,6 @@ Fetched: 2026-10-16
 
 > Source: https://api-docs.deepseek.com/api/list-models/
 
-> Source: https://openrouter.ai/rankings?benchmark=intelligence
-
 > Source: https://api-docs.deepseek.com/news/news250120/
 
 ## Review checklist for a recommendation
@@ -239,8 +204,6 @@ Fetched: 2026-10-16
 > Source: https://api-docs.deepseek.com/quick_start/pricing/
 
 > Source: https://api-docs.deepseek.com/api/list-models/
-
-> Source: https://openrouter.ai/rankings?benchmark=intelligence
 
 > Source: https://api-docs.deepseek.com/news/news250120/
 

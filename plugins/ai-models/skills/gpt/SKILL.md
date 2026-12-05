@@ -185,7 +185,7 @@ Do not assume a new tier preserves refusal patterns, output style, or token use.
 
 ## Adoption evidence
 
-The catalog contains observed OpenRouter prompt-plus-completion token traffic for GPT-6 Luna and GPT-5.6 Luna. These counts describe OpenRouter-routed public traffic in a specific window.
+The catalog contains observed OpenRouter prompt-plus-completion token traffic for GPT-6 Luna and GPT-5.6 Luna [UNVERIFIED]. These counts describe OpenRouter-routed public traffic in a specific window.
 
 They exclude direct provider use, private router requests, and other platforms. They are not counts of users, spend, task preference, or quality.
 
@@ -300,6 +300,5 @@ Sources: https://cloud.google.com/blog/products/identity-security/pqc-in-plainte
 - GPT-5.5: https://openai.com/index/introducing-gpt-5-5/
 - GPT-5.4: https://openai.com/index/introducing-gpt-5-4/
 - GPT-5.1: https://openai.com/index/gpt-5-1-for-developers/
-- OpenRouter rankings: https://openrouter.ai/rankings?benchmark=intelligence
 
 Fetched: 2026-11-13 UTC.

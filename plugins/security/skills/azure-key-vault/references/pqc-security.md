@@ -18,7 +18,7 @@ Last verified: 2026-12-04 against vendor documentation. Claims marked [UNVERIFIE
 
 ## Vendor PQC status
 
-- **Key types.** Managed HSM supports RSA-HSM (2048/3072/4096), EC-HSM (P-256, P-256K, P-384, P-521), and oct-HSM (AES 128/192/256). There are no ML-KEM, ML-DSA, SLH-DSA, LMS, or XMSS key types in Key Vault or Managed HSM documentation as of 2026-12-04 (Managed HSM "About keys", last updated 2026-05-22). Key Vault Premium also offers oct-HSM symmetric keys.
+- **Key types.** Managed HSM supports RSA-HSM (2048/3072/4096), EC-HSM (P-256, P-256K, P-384, P-521), and oct-HSM (AES 128/192/256). There are no ML-KEM, ML-DSA, SLH-DSA, LMS, or XMSS key types in Key Vault or Managed HSM documentation as of 2026-12-04 (Managed HSM "About keys", last updated 2026-05-22). Key Vault Premium also offers oct-HSM symmetric keys [UNVERIFIED].
 - **Microsoft's stated position.** The Managed HSM key docs say: "oct-HSM 256-bit keys used with the AES algorithms offered by Managed HSM are quantum-resistant", citing NSA CNSA 2.0.
 - **TLS to the Key Vault endpoint.** No Microsoft documentation found stating that Key Vault or Managed HSM endpoints negotiate hybrid ML-KEM key exchange [UNVERIFIED]. Assume classical ECDHE until Microsoft publishes otherwise, and verify with the probe below.
 - **Roadmap (Microsoft Quantum Safe Program, Aug 2025).** Microsoft plans early quantum-safe capabilities by 2029 and full transition of its services by 2033. "Key and secret management" is named in phase 2 ("core infrastructure services"), after foundational components such as SymCrypt. SymCrypt-OpenSSL 1.9.0 added TLS hybrid key exchange, with Windows TLS (SChannel) support "coming soon" at that time. No Key Vault-specific date is published.
@@ -79,7 +79,6 @@ Use Azure Monitor `AzureDiagnostics` (`OperationName in ("KeyWrap","KeyUnwrap","
 - https://learn.microsoft.com/azure/key-vault/managed-hsm/about-keys ("Quantum-resistant cryptography" section; fetched 2026-12-04)
 - https://learn.microsoft.com/azure/key-vault/managed-hsm/about-keys-details (algorithms per key type; referenced, not fetched)
 - https://www.microsoft.com/en-us/security/blog/2025/08/20/quantum-safe-security-progress-towards-next-generation-cryptography/ (fetched 2026-12-04)
-- https://mc.merill.net/message/AZ579374 (secondary: Message Center mirror, GA of symmetric keys on Key Vault Premium)
 - https://docs.aws.amazon.com/sdkref/latest/guide/pqtls-details.html (secondary for Azure: .NET/OpenSSL PQ TLS prerequisites; fetched 2026-12-04)
 - https://go.dev/doc/godebug (Go 1.24 X25519MLKEM768 default; fetched 2026-12-04)
 - https://media.defense.gov/2022/Sep/07/2003071836/-1/-1/1/CSI_CNSA_2.0_FAQ_.PDF (NSA CNSA 2.0 FAQ, cited by Microsoft)

@@ -77,6 +77,5 @@ openssl s_client -connect example.com:443 -groups X25519MLKEM768 -tls1_3 </dev/n
 - https://github.com/python/cpython/issues/136306 (fetched 2026-12-04)
 - https://docs.python.org/3.15/whatsnew/3.15.html (fetched 2026-12-04, search listing only)
 - https://cryptography.io/en/latest/changelog (fetched 2026-12-04)
-- https://blog.trailofbits.com/2026/06/30/shipping-post-quantum-cryptography-to-python/ (secondary) (fetched 2026-12-04, search listing only)
 - https://datatracker.ietf.org/doc/rfc9964/ (fetched 2026-12-04)
 - https://nvlpubs.nist.gov/nistpubs/ir/2026/NIST.IR.8547.pdf (fetched 2026-12-04)

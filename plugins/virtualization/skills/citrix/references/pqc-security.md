@@ -20,7 +20,7 @@ Last verified: 2026-12-04 against vendor documentation. Claims marked [UNVERIFIE
 
 - XenServer 8 / Citrix Hypervisor 8.2 / XCP-ng 8.x: no PQC feature (ML-KEM key exchange, ML-DSA certificates) or roadmap found [UNVERIFIED: absence not confirmed].
 - dom0 is a CentOS-derived Linux; its OpenSSL/OpenSSH (and the TLS terminator in front of XAPI) decide PQ capability [UNVERIFIED versions]. A dom0 based on OpenSSL older than 3.5 cannot offer `X25519MLKEM768`.
-- Adjacent Citrix products: NetScaler ADC 14.1 and 13.1 document front-end hybrid PQC; Citrix Virtual Apps and Desktops 2507 added quantum-ready features (secondary source); Citrix published a December 2026 blog on preparing for the shortened PQC timeline. [via `netscaler` skill research]
+- Adjacent Citrix products: NetScaler ADC 14.1 and 13.1 document front-end hybrid PQC; Citrix Virtual Apps and Desktops 2507 added quantum-ready features [UNVERIFIED]; Citrix published a December 2026 blog on preparing for the shortened PQC timeline. [via `netscaler` skill research]
 
 ## Configuration
 
@@ -68,6 +68,5 @@ Expect classical results today; treat the management plane as classical until a 
 
 - https://docs.netscaler.com/en-us/citrix-adc/current-release/ssl/hybrid-pqc.html (fetched 2026-12-04 by the `netscaler` skill; metadata only)
 - https://www.citrix.com/blogs/2026-12/the-post-quantum-timeline-just-got-shorter-here-is-how-citrix-can-help-you-prepare-for-the-change (located via search 2026-12-04, not fetched)
-- https://www.helpnetsecurity.com/2025/07/31/citrix-pqc-cvad-2507/ (secondary source; located via search 2026-12-04, not fetched)
 - XenServer documentation (docs.xenserver.com) and XCP-ng docs: not fetched in this pass.
 - https://csrc.nist.gov/pubs/fips/203/final (NIST ML-KEM; not re-fetched)

@@ -27,7 +27,7 @@ Rule: key exchange (confidentiality) is the HNDL emergency; signatures (authenti
 - **FIPS 203 ML-KEM** (key encapsulation, parameter sets 512/768/1024), **FIPS 204 ML-DSA** (signatures, 44/65/87), **FIPS 205 SLH-DSA** (stateless hash-based signatures) were approved by NIST in August 2024 (NIST announcement; Federal Register 2024-08-14).
 - **SP 800-208** approves the stateful hash-based signatures **LMS/HSS** and **XMSS/XMSS^MT**. They are suited to firmware/code signing and roots where signing volume is small and the signer can guarantee one-time-key state is never reused (HSM-enforced state). Never use stateful HBS where keys are cloned, backed up and restored, or signed from multiple nodes: state reuse breaks security.
 - **FN-DSA** (FALCON) is not yet a final FIPS; the IETF LAMPS FN-DSA certificate drafts expired 2026-05-20. Never deploy FALCON in production PKI.
-- **NIST IR 8547** (final, published 2026-10-27 per CSA secondary analysis): quantum-vulnerable public-key algorithms (RSA, ECDSA, EdDSA, ECDH, finite-field DH) are deprecated after 2030 and disallowed after 2035; the final text removes the draft's 112-bit vs 128-bit distinction, so RSA-3072/P-256 are no longer "safe until 2035". ML-KEM-768 is the recommended default KEM. Hybrid key establishment is FIPS-validatable if one component is approved (SP 800-56C). Read the primary PDF before quoting obligations.
+- **NIST IR 8547** (final, published 2026-10-27): quantum-vulnerable public-key algorithms (RSA, ECDSA, EdDSA, ECDH, finite-field DH) are deprecated after 2030 and disallowed after 2035; the final text removes the draft's 112-bit vs 128-bit distinction, so RSA-3072/P-256 are no longer "safe until 2035". ML-KEM-768 is the recommended default KEM. Hybrid key establishment is FIPS-validatable if one component is approved (SP 800-56C). Read the primary PDF before quoting obligations.
 
 ### IETF LAMPS (X.509 and CMS profiles)
 
@@ -161,4 +161,3 @@ Size check: measure handshake bytes with `openssl s_client -msg` or a packet cap
 - https://cabforum.org/2025/07/02/ballot-smc-013/ (located 2026-12-04 via search; page not fetched, fetch budget exhausted)
 - https://groups.google.com/a/groups.cabforum.org/g/servercert/c/tCCFCVb-im8 (ML-DSA ballot proposals thread) (located 2026-12-04 via search; page not fetched, fetch budget exhausted)
 - https://www.nsa.gov/Press-Room/News-Highlights/Article/Article/3148990/nsa-releases-future-quantum-resistant-qr-algorithm-requirements-for-national-se/ (located 2026-12-04 via search; page not fetched, fetch budget exhausted)
-- Secondary: https://labs.cloudsecurityalliance.org/research/csa-research-note-nist-ir8547-pqc-transition-20261030-csa-st/ (fetched 2026-12-04)

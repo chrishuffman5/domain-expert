@@ -745,14 +745,13 @@
         "Not positioned as the top choice for most demanding work"
       ],
       "adoption": {
-        "signal": "Observed platform usage: OpenRouter ranked GPT-6 Luna 7th in the displayed tokens-processed table with 7.1T tokens and +10%; usage data was through 2026-10-13.",
+        "signal": "Observed platform usage: OpenRouter ranked GPT-6 Luna 7th in the displayed tokens-processed table with 7.1T tokens and +10%; usage data was through 2026-10-13. [UNVERIFIED]",
         "scope": "OpenRouter public-routed traffic, prompt plus completion tokens in UTC buckets. Excludes private traffic and direct/other-router use; tokens are not users, spend, task preference, or quality.",
         "date": "2026-10-16",
-        "source": "https://openrouter.ai/rankings?benchmark=intelligence"
+        "source": "OpenRouter public rankings (third-party aggregator; URL removed pending owner vetting)"
       },
       "sources": [
         "https://developers.openai.com/api/docs/models",
-        "https://openrouter.ai/rankings?benchmark=intelligence",
         "https://developers.openai.com/api/docs/models/gpt-6-luna",
         "https://developers.openai.com/api/docs/changelog",
         "https://developers.openai.com/api/docs/guides/decisions",
@@ -947,14 +946,13 @@
         "Costs more than gpt-6-luna ($0.10/$0.50)"
       ],
       "adoption": {
-        "signal": "Observed platform usage: OpenRouter ranked GPT-5.6 Luna 7th in the 30-day tokens-processed table with 25T tokens and -45%; newest bucket shown was 2026-10-13.",
+        "signal": "Observed platform usage: OpenRouter ranked GPT-5.6 Luna 7th in the 30-day tokens-processed table with 25T tokens and -45%; newest bucket shown was 2026-10-13. [UNVERIFIED]",
         "scope": "OpenRouter public-routed traffic, prompt plus completion tokens in UTC buckets. Excludes private traffic and direct/other-router use; tokens are not users, spend, task preference, or quality.",
         "date": "2026-10-16",
-        "source": "https://openrouter.ai/rankings?benchmark=intelligence"
+        "source": "OpenRouter public rankings (third-party aggregator; URL removed pending owner vetting)"
       },
       "sources": [
         "https://openai.com/index/gpt-5-6/",
-        "https://openrouter.ai/rankings?benchmark=intelligence",
         "https://developers.openai.com/api/docs/pricing.md",
         "https://developers.openai.com/api/docs/models/all",
         "https://learn.microsoft.com/en-us/azure/foundry/foundry-models/concepts/models-sold-directly-by-azure"
@@ -2000,15 +1998,14 @@
         "Legacy model IDs may obscure that old V4-Flash variants are retired and routed here"
       ],
       "adoption": {
-        "signal": "Observed platform usage: OpenRouter ranked DeepSeek V4.1 Flash first in the displayed tokens-processed table with 40.5T tokens and +37%; usage data was through 2026-10-13. The selected current API ID aliases to this release per DeepSeek docs.",
+        "signal": "Observed platform usage: OpenRouter ranked DeepSeek V4.1 Flash first in the displayed tokens-processed table with 40.5T tokens and +37%; usage data was through 2026-10-13. The selected current API ID aliases to this release per DeepSeek docs. [UNVERIFIED]",
         "scope": "OpenRouter public-routed traffic, prompt plus completion tokens in UTC buckets. Excludes private traffic and direct/other-router use; tokens are not users, spend, task preference, or quality.",
         "date": "2026-10-16",
-        "source": "https://openrouter.ai/rankings?benchmark=intelligence"
+        "source": "OpenRouter public rankings (third-party aggregator; URL removed pending owner vetting)"
       },
       "sources": [
         "https://api-docs.deepseek.com/quick_start/pricing/",
-        "https://api-docs.deepseek.com/api/list-models/",
-        "https://openrouter.ai/rankings?benchmark=intelligence"
+        "https://api-docs.deepseek.com/api/list-models/"
       ],
       "retrieved": "2026-10-16",
       "family": "deepseek",
@@ -2459,17 +2456,16 @@
         "High total parameter count remains demanding for local serving"
       ],
       "adoption": {
-        "signal": "Observed platform usage: OpenRouter ranked GLM 5.3 Flash third in the displayed tokens-processed table with 12.9T tokens and +26%; usage data was through 2026-10-13.",
+        "signal": "Observed platform usage: OpenRouter ranked GLM 5.3 Flash third in the displayed tokens-processed table with 12.9T tokens and +26%; usage data was through 2026-10-13. [UNVERIFIED]",
         "scope": "OpenRouter public-routed traffic, prompt plus completion tokens in UTC buckets. Excludes private traffic and direct/other-router use; tokens are not users, spend, task preference, or quality.",
         "date": "2026-10-16",
-        "source": "https://openrouter.ai/rankings?benchmark=intelligence"
+        "source": "OpenRouter public rankings (third-party aggregator; URL removed pending owner vetting)"
       },
       "sources": [
         "https://docs.z.ai/guides/vlm/glm-5.3-flash",
         "https://github.com/zai-org/GLM-5",
         "https://huggingface.co/zai-org/GLM-5.3-Flash",
-        "https://docs.z.ai/release-notes/new-released",
-        "https://openrouter.ai/rankings?benchmark=intelligence"
+        "https://docs.z.ai/release-notes/new-released"
       ],
       "retrieved": "2026-10-16",
       "family": "glm",
@@ -3046,16 +3042,15 @@
         "Decision API tool calls do not replace a complete safety or authorization policy"
       ],
       "adoption": {
-        "signal": "Observed platform usage: OpenRouter listed Decider V1.1 27B among new/trending models with 184B tokens processed; newest bucket shown was 2026-10-13. This is an early signal, not broad adoption.",
+        "signal": "Observed platform usage: OpenRouter listed Decider V1.1 27B among new/trending models with 184B tokens processed; newest bucket shown was 2026-10-13. This is an early signal, not broad adoption. [UNVERIFIED]",
         "scope": "OpenRouter public-routed traffic, prompt plus completion tokens in UTC buckets. Excludes private traffic and direct/other-router use; tokens are not users, spend, task preference, or quality.",
         "date": "2026-10-16",
-        "source": "https://openrouter.ai/rankings?benchmark=intelligence"
+        "source": "OpenRouter public rankings (third-party aggregator; URL removed pending owner vetting)"
       },
       "sources": [
         "https://docs.perplexity.ai/docs/decisions/quickstart",
         "https://docs.perplexity.ai/docs/getting-started/pricing",
-        "https://docs.perplexity.ai/docs/resources/changelog",
-        "https://openrouter.ai/rankings?benchmark=intelligence"
+        "https://docs.perplexity.ai/docs/resources/changelog"
       ],
       "retrieved": "2026-10-16",
       "family": "perplexity-decider",

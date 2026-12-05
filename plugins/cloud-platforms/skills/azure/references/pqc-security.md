@@ -22,7 +22,7 @@ Last verified: 2026-12-04 against vendor documentation. Claims marked [UNVERIFIE
 **Microsoft program** — Quantum Safe Program (Aug 2025): early adoption by 2029, completion by 2033, in three phases (foundational components such as SymCrypt; core infrastructure including key and secret management; all services and endpoints). The June 30, 2026 update accelerated the goal to transition products and services to PQC by 2029. [Microsoft Security Blog]
 
 **Edge and web endpoints**
-- Azure Front Door Standard/Premium: TLS key exchange policy (GA). **Standard** (default for new and existing profiles and `*.azurefd.net`): `SecP256r1MLKEM768`, `X25519MLKEM768`, `prime256v1`, `secp384r1`, `secp521r1`. **Enhanced**: `SecP256r1MLKEM768`, `prime256v1`, `secp384r1`, `secp521r1`. **Custom** may include `SecP384r1MLKEM1024`. Client leg only; origin leg PQ not stated. [Front Door docs]
+- Azure Front Door Standard/Premium: TLS key exchange policy (GA [UNVERIFIED]). **Standard** (default for new and existing profiles and `*.azurefd.net`): `SecP256r1MLKEM768`, `X25519MLKEM768`, `prime256v1`, `secp384r1`, `secp521r1`. **Enhanced**: `SecP256r1MLKEM768`, `prime256v1`, `secp384r1`, `secp521r1`. **Custom** may include `SecP384r1MLKEM1024`. Client leg only; origin leg PQ not stated. [Front Door docs]
 - App Service / Functions: opportunistic, platform-managed `X25519MLKEM768` for inbound TLS rolling out from late 2026; no customer setting. [App Service blog, 2026-11-09]
 - Application Gateway: no PQC support or roadmap in its SSL policy documentation as of 2026-12-04. [App Gateway docs]
 - API Management, Azure Firewall Premium TLS inspection, VPN Gateway, Azure Bastion, Storage/ARM endpoints: no PQ statement found [UNVERIFIED].
@@ -95,5 +95,4 @@ az keyvault key list --vault-name MyVault --query "[?kty=='RSA' || kty=='RSA-HSM
 - https://learn.microsoft.com/en-us/windows/win32/secauthn/tls-supported-groups (fetched 2026-12-04, wave-1 research)
 - https://techcommunity.microsoft.com/t5/microsoft-security-community/post-quantum-cryptography-apis-now-generally-available-on/ba-p/4469093 (fetched 2026-12-04, wave-1 research)
 - https://learn.microsoft.com/windows-server/identity/ad-cs/post-quantum-cryptography-overview (fetched 2026-12-04, wave-1 research)
-- https://mc.merill.net/message/AZ577668 (secondary mirror of Azure message center, Front Door PQ GA; located via search 2026-12-04, not fetched)
 - https://csrc.nist.gov/pubs/fips/203/final (NIST ML-KEM; not re-fetched)

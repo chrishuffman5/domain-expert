@@ -82,5 +82,4 @@ Rules:
 - https://www.wireguard.com/protocol/ (WireGuard protocol and PSK mode; not re-fetched 2026-12-04)
 - https://www.wireguard.com/papers/wireguard.pdf (WireGuard whitepaper, PSK post-quantum rationale; not re-fetched)
 - https://docs.netbird.io/manage/integrations/enable-post-quantum-cryptography (title seen 2026-12-04)
-- https://bienkma.github.io/books/rosenpass-whitepaper.pdf (secondary mirror of the Rosenpass whitepaper; title seen 2026-12-04)
 - https://csrc.nist.gov/pubs/fips/203/final (NIST FIPS 203)

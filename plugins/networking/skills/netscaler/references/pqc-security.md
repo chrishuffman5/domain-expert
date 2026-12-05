@@ -23,7 +23,7 @@ Last verified: 2026-12-04 against vendor documentation. Claims marked [UNVERIFIE
 - Scope per the title: **front end only** (client to NetScaler). Back-end (NetScaler to server) PQ key exchange is not covered by that page. [UNVERIFIED that it is unsupported; no back-end PQC doc found]
 - Algorithm: hybrid classical + ML-KEM key exchange in TLS 1.3 (the IETF hybrid group is `X25519MLKEM768`). The exact NetScaler curve identifier and minimum 14.1/13.1 builds: [UNVERIFIED].
 - Platform coverage (MPX hardware SSL offload, VPX, CPX, SDX, BLX, MPX FIPS): [UNVERIFIED]; hardware SSL chips may process hybrid ML-KEM differently from software paths.
-- Citrix (parent company) published a December 2026 blog on preparing for the shortened PQC timeline; Citrix Virtual Apps and Desktops 2507 added quantum-ready features (July 2025). [Citrix blog; Help Net Security, secondary]
+- Citrix (parent company) published a December 2026 blog on preparing for the shortened PQC timeline; Citrix Virtual Apps and Desktops 2507 added quantum-ready features (July 2025) [UNVERIFIED]. [Citrix blog]
 - **PQC certificates (ML-DSA/SLH-DSA)**: no NetScaler support found. [UNVERIFIED]
 
 ## Configuration
@@ -83,6 +83,4 @@ openssl s_client -groups X25519 -tls1_3 -connect vip.example.com:443 </dev/null 
 - https://docs.netscaler.com/en-us/citrix-adc/current-release/ssl/hybrid-pqc.html (fetched 2026-12-04; body client-rendered, metadata only)
 - https://docs.netscaler.com/us/en/citrix-adc/13-1/ssl/hybrid-pqc.html (located 2026-12-04 via search)
 - https://www.citrix.com/blogs/2026-12/the-post-quantum-timeline-just-got-shorter-here-is-how-citrix-can-help-you-prepare-for-the-change (located 2026-12-04 via search)
-- https://www.helpnetsecurity.com/2025/07/31/citrix-pqc-cvad-2507/ (secondary source; located 2026-12-04 via search)
-- https://www.julianjakob.com/netscaler-testing-new-post-quantum-cryptography-pqc/ (secondary/community source; located 2026-12-04 via search, not fetched)
 - https://www.rfc-editor.org/rfc/rfc10024 (located 2026-12-04 via search) - IETF RFC 10024

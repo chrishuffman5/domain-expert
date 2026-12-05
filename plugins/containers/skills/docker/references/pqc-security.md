@@ -28,7 +28,7 @@ Docker Engine (dockerd), the Docker CLI, BuildKit, containerd, and Compose are G
     - `off`: toolchain defaults, non-FIPS builds only. Never set `off` on a FIPS daemon, because every handshake fails.
   - Non-FIPS builds: `GODEBUG=tlsmlkem=0` disables ML-KEM, and `GODEBUG=tlssecpmlkem=0` drops the SecP hybrids but keeps `X25519MLKEM768`. GODEBUG curve controls have no effect in FIPS mode.
   - Overhead is per handshake only; bulk throughput is unchanged.
-- **Signatures**: Docker Content Trust uses Notary v1 with classical keys. No PQ signature support was found for DCT [UNVERIFIED roadmap]. Sigstore has published PQC plans, and Trail of Bits described crypto-agility work toward ML-DSA in Sigstore (January 2026) [UNVERIFIED production support in cosign as of 2026-12-04].
+- **Signatures**: Docker Content Trust uses Notary v1 with classical keys. No PQ signature support was found for DCT [UNVERIFIED roadmap]. Sigstore has published PQC plans, including crypto-agility work toward ML-DSA [UNVERIFIED production support in cosign as of 2026-12-04].
 - **Swarm overlay encryption** uses IPsec ESP with AES-GCM (symmetric) keyed via the Swarm control plane [UNVERIFIED key-size detail]. Its quantum exposure is the control-plane TLS that distributes keys.
 
 ## Configuration
@@ -82,4 +82,3 @@ sudo tcpdump -i any -w pull.pcap host registry.example.com & docker pull registr
 - Kubernetes blog, "Post-Quantum Cryptography in Kubernetes" (Go 1.24 `X25519MLKEM768` default when `CurvePreferences` is nil): https://www.kubernetes.dev/blog/2025/07/18/pqc-in-k8s/ (fetched 2026-12-04)
 - Docker Engine 29 release notes: https://docs.docker.com/engine/release-notes/29/ (listed; not fetched)
 - Sigstore blog, "Sigstore & Post-Quantum Cryptography (2025)": https://blog.sigstore.dev/post-quantum-2025/ (listed; not fetched)
-- Trail of Bits (secondary), "Building cryptographic agility into Sigstore": https://blog.trailofbits.com/2026/01/29/building-cryptographic-agility-into-sigstore/ (listed; not fetched)
