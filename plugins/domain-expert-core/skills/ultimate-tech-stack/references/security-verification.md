@@ -62,6 +62,7 @@ Use the exact edition and artifacts that will run in production. A repository li
 - [FastAPI security documentation](https://fastapi.tiangolo.com/tutorial/security/)
 - [Next.js security advisories](https://nextjs.org/blog/security)
 - [Keycloak security documentation](https://www.keycloak.org/security)
+- [OWASP Application Security Verification Standard](https://owasp.org/www-project-application-security-verification-standard/)
 
 ### Runtime, delivery, and observability
 

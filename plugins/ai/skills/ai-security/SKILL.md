@@ -217,6 +217,9 @@ Sources: https://cloud.google.com/blog/products/identity-security/pqc-in-plainte
 
 ## Sources
 
+- https://genai.owasp.org/llm-top-10/
+- https://genai.owasp.org/resource/owasp-top-10-for-llm-applications-2025/
+- https://owasp.org/www-project-mcp-top-10/
 - https://platform.claude.com/docs/en/test-and-evaluate/strengthen-guardrails/mitigate-jailbreaks
 - https://www.anthropic.com/research/prompt-injection-defenses
 - https://www.anthropic.com/engineering/how-we-contain-claude
@@ -227,5 +230,7 @@ Sources: https://cloud.google.com/blog/products/identity-security/pqc-in-plainte
 - https://cloud.google.com/security/products/model-armor
 - https://saif.google/
 - https://saif.google/secure-ai-framework/saif-map
+- https://www.nist.gov/itl/ai-risk-management-framework
+- https://www.nist.gov/publications/artificial-intelligence-risk-management-framework-generative-artificial-intelligence
 
 Fetched: 2026-08-05

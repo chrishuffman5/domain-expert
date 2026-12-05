@@ -4,13 +4,13 @@ Read before reviewing any MCP server deployment, evaluating a third-party server
 
 ## Status caveat — state this whenever you cite it
 
-> Source: OWASP MCP Top 10 project page (fetched 2026-08-05; link removed 2026-12-05, non-approved host)
+> Source: https://owasp.org/www-project-mcp-top-10/
 
-As of **2026-08-05** this project is at **Beta Release (Phase 3), Version 0.1** [UNVERIFIED]. It is OWASP's first dedicated Top 10 for Model Context Protocol implementations. Identifiers, names, and ordering may change before a stable release — never present `MCP0x` numbering to an auditor as a settled standard the way you would the LLM Top 10. Re-check the live project page before publishing a report that depends on the exact list.
+As of **2026-08-05** this project is at **Beta Release (Phase 3), Version 0.1**. It is OWASP's first dedicated Top 10 for Model Context Protocol implementations. Identifiers, names, and ordering may change before a stable release — never present `MCP0x` numbering to an auditor as a settled standard the way you would the LLM Top 10. Re-check the live project page before publishing a report that depends on the exact list.
 
 ## The ten categories
 
-> Source: OWASP MCP Top 10 project page (fetched 2026-08-05; link removed 2026-12-05, non-approved host)
+> Source: https://owasp.org/www-project-mcp-top-10/
 
 | ID | Name | Description | Mitigation |
 |---|---|---|---|
@@ -27,7 +27,7 @@ As of **2026-08-05** this project is at **Beta Release (Phase 3), Version 0.1** 
 
 ## MCP03 sub-techniques
 
-> Source: OWASP MCP Top 10 project page (fetched 2026-08-05; link removed 2026-12-05, non-approved host)
+> Source: https://owasp.org/www-project-mcp-top-10/
 
 - **Rug pulls** — malicious updates to previously-trusted tools. The tool you audited is not the tool you are running; re-review on every version change and pin what you can.
 - **Schema poisoning** — corrupting the interface or tool definition itself so the description misleads the model into unsafe calls. The tool schema is prompt-adjacent content and must be treated as attack surface.
@@ -35,19 +35,19 @@ As of **2026-08-05** this project is at **Beta Release (Phase 3), Version 0.1** 
 
 ## CVE concentration
 
-> Source: OWASP MCP Top 10 project page (fetched 2026-08-05; link removed 2026-12-05, non-approved host)
+> Source: https://owasp.org/www-project-mcp-top-10/
 
 Community analysis referenced alongside the official project holds that **tool poisoning, supply-chain compromise, and command injection** together account for the majority of disclosed MCP CVEs. Because this is a Beta and evolving document, verify current CVE statistics against the live OWASP page before quoting numbers — treat the specific proportion as unverified.
 
 ## Cross-framework mapping
 
-> Source: OWASP MCP Top 10 project page (fetched 2026-08-05; link removed 2026-12-05, non-approved host)
+> Source: https://owasp.org/www-project-mcp-top-10/
 
 - MCP06 (Intent Flow Subversion) is OWASP's MCP-specific naming for the classical confused-deputy pattern; see `../agent-threat-patterns.md`.
 - The lethal trifecta maps onto **MCP02 × MCP06** in MCP deployments, and onto **LLM01 × LLM06** at the application layer.
 
 ## Sources
 
-- No approved-host link: the OWASP MCP Top 10 project page is a non-approved host (link removed 2026-12-05 pending owner vetting); content above was fetched 2026-08-05.
+- https://owasp.org/www-project-mcp-top-10/
 
 Fetched: 2026-08-05

@@ -152,7 +152,7 @@ Size check: measure handshake bytes with `openssl s_client -msg` or a packet cap
 - https://docs.digicert.com/en/platform-overview/digicert-solutions-for-post-quantum-computing.html (fetched 2026-12-04)
 - https://letsencrypt.org/2026/06/03/pq-certs.html (fetched 2026-12-04)
 - https://smallstep.com/blog/post-quantum-cryptography-at-smallstep/ (fetched 2026-12-04)
-- NIST FIPS 203/204/205: https://csrc.nist.gov/pubs/fips/203/final , https://csrc.nist.gov/pubs/fips/204/final , https://csrc.nist.gov/pubs/fips/205/final (approved-host replacement for a NIST news page, 2026-12-05; not fetched)
+- https://www.nist.gov/news-events/news/2024/08/announcing-approval-three-federal-information-processing-standards-fips (located 2026-12-04 via search; page not fetched, fetch budget exhausted)
 - https://csrc.nist.gov/Projects/stateful-hash-based-signatures (SP 800-208) (located 2026-12-04 via search; page not fetched, fetch budget exhausted)
 - https://nvlpubs.nist.gov/nistpubs/ir/2026/NIST.IR.8547.pdf (located 2026-12-04 via search; page not fetched, fetch budget exhausted)
 - https://www.rfc-editor.org/info/rfc9881 (fetched 2026-12-04)

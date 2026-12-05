@@ -81,7 +81,7 @@ During OAuth metadata discovery, MCP **clients** fetch URLs sourced from a poten
 - **Use egress proxies** for server-side deployments (e.g. Stripe's Smokescreen, https://github.com/stripe/smokescreen) to enforce network policy at the infrastructure layer.
 - **DNS TOCTOU awareness** — consider pinning DNS resolution between check and use, combined with other mitigations for defense in depth.
 
-References: OWASP SSRF Prevention Cheat Sheet, OWASP Top 10 A10:2021.
+References: OWASP SSRF Prevention Cheat Sheet (https://cheatsheetseries.owasp.org/cheatsheets/Server_Side_Request_Forgery_Prevention_Cheat_Sheet.html), OWASP Top 10 A10:2021.
 
 ## Attack class 4: Session hijacking
 
@@ -168,5 +168,6 @@ Risks: expanded blast radius; high revocation friction (revoking one max-privile
 - https://modelcontextprotocol.io/specification/2025-11-25/basic/security_best_practices
 - https://modelcontextprotocol.io/specification/2025-11-25
 - https://github.com/stripe/smokescreen
+- https://cheatsheetseries.owasp.org/cheatsheets/Server_Side_Request_Forgery_Prevention_Cheat_Sheet.html
 
 Fetched: 2026-08-05

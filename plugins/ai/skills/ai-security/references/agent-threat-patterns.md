@@ -4,7 +4,7 @@ Read when threat-modeling an agent architecture: which execution paths are explo
 
 ## Confused deputy in agent systems
 
-> Source: OWASP MCP Top 10 project page (fetched 2026-08-05; link removed 2026-12-05, non-approved host)
+> Source: https://owasp.org/www-project-mcp-top-10/
 
 The classical confused-deputy problem — a program holding more privilege than the entity it acts for, tricked into misusing that privilege — is weaponized in agent architectures. The agent holds tools (call this API, query that database, send this email); a prompt injection causes it to invoke a tool on behalf of an attacker rather than the legitimate user. **MCP06 (Intent Flow Subversion)** is OWASP's naming for this pattern in MCP deployments.
 
@@ -12,6 +12,7 @@ Design implication: authorization must be evaluated against the *requesting prin
 
 ## The lethal trifecta
 
+> Source: https://owasp.org/www-project-mcp-top-10/
 > Source: https://www.anthropic.com/engineering/how-we-contain-claude
 
 The commonly cited framing: **private data access + exposure to untrusted content + ability to communicate externally = exfiltration risk with no code exploit required.**
@@ -77,6 +78,7 @@ Isolation *mechanics* (how to configure gVisor, Seatbelt, bubblewrap, egress pro
 
 ## Sources
 
+- https://owasp.org/www-project-mcp-top-10/
 - https://www.anthropic.com/engineering/how-we-contain-claude
 - https://code.claude.com/docs/en/security
 

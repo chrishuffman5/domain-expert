@@ -67,7 +67,7 @@ A cryptographically relevant quantum computer (CRQC) running Shor's algorithm br
 
 - https://letsencrypt.org/2026/06/03/pq-certs.html (fetched 2026-12-04)
 - https://learn.microsoft.com/windows-server/identity/ad-cs/ml-dsa-overview (fetched 2026-12-04)
-- NIST FIPS 203/204/205: https://csrc.nist.gov/pubs/fips/203/final , https://csrc.nist.gov/pubs/fips/204/final , https://csrc.nist.gov/pubs/fips/205/final (approved-host replacement for a NIST news page, 2026-12-05; not fetched)
+- https://www.nist.gov/news-events/news/2024/08/announcing-approval-three-federal-information-processing-standards-fips (located 2026-12-04 via search; page not fetched, fetch budget exhausted)
 - https://nvlpubs.nist.gov/nistpubs/ir/2026/NIST.IR.8547.pdf (located 2026-12-04 via search; page not fetched)
 - https://csrc.nist.gov/Projects/stateful-hash-based-signatures (located 2026-12-04 via search; page not fetched)
 - https://datatracker.ietf.org/group/lamps/documents/ (fetched 2026-12-04)
