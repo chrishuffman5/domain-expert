@@ -127,6 +127,12 @@ Default OSD backend. Manages raw block devices directly without an intermediate 
 - **Checksumming**: crc32c on all data and metadata; validated on every read
 - **Compression**: Per-pool inline (snappy, lz4, zlib, zstd)
 
+## Official Vendor Sources
+Cite and fetch only these domains for Ceph; anything else needs owner vetting.
+- Vendor: Ceph Foundation (Ceph project)
+- Domains: `docs.ceph.com`, `github.com/ceph`
+- Key pages: https://docs.ceph.com/en/latest/radosgw/encryption/, https://docs.ceph.com/en/latest/ceph-volume/lvm/encryption/, https://docs.ceph.com/en/latest/dev/msgr2/
+
 ## Post-Quantum Cryptography (PQC)
 
 As of 2026-12, no Ceph PQC roadmap was found. msgr2 `secure` mode (fixed at AES-128-GCM) and cephx are symmetric, so RADOS traffic is not exposed to Shor's algorithm. They do not meet CNSA 2.0's AES-256 requirement. RGW, multisite, Dashboard, and KMS TLS inherit PQ from the linked OpenSSL (3.5+ offers `X25519MLKEM768`).
@@ -136,7 +142,7 @@ As of 2026-12, no Ceph PQC roadmap was found. msgr2 `secure` mode (fixed at AES-
 - Never set beast `ssl_ciphers` or system group lists that exclude hybrid groups. On RHEL 9.7+ hosts and images, use `update-crypto-policies --set DEFAULT:PQ`.
 - Use SSE-KMS (Vault/KMIP), not SSE-C. Upgrade cephadm hosts to OpenSSH 10.0+.
 
-Read `references/pqc-security.md` for the exposure inventory, msgr2/RGW configuration, and verification steps.
+Read `references/encryption.md` for storage and transport encryption, PQ status, actions and sources. Read `references/pqc-security.md` for the exposure inventory, msgr2/RGW configuration, and verification steps.
 
 ## Version-specific guidance
 
@@ -150,6 +156,7 @@ Read `references/pqc-security.md` for the exposure inventory, msgr2/RGW configur
 - `references/architecture.md` -- RADOS internals, CRUSH algorithm, BlueStore, RBD, CephFS, RGW, data flow, erasure coding, Cephadm
 - `references/best-practices.md` -- Cluster sizing, CRUSH design, pool config, BlueStore tuning, Rook/K8s, CephFS, Prometheus monitoring
 - `references/diagnostics.md` -- Health checks, OSD failures, slow ops, PG states, recovery, clock skew, network partitions, log analysis
+- `references/encryption.md` -- Storage (at-rest, key management) and transport encryption baseline, PQ status summary, actions, vendor sources
 - `references/pqc-security.md` -- Post-quantum exposure inventory, vendor/inherited PQC status, configuration, verification, interim hardening
 
 ## Diagnostic Scripts

@@ -1,6 +1,6 @@
 # containerd: Post-Quantum Cryptography (PQC) Security
 
-Last verified: 2026-12-04 against vendor documentation. Claims marked [UNVERIFIED] were not confirmed in a vendor source.
+Last verified: 2026-12-05 against vendor documentation. Claims marked [UNVERIFIED] were not confirmed in a vendor source.
 
 containerd is a Go daemon. Its only network-facing crypto by default is the **registry client** (pull/push through the CRI image service, `ctr`, and nerdctl), which uses Go `crypto/tls`. The kubelet talks to containerd over a local Unix socket with no TLS. PQ key exchange to registries is therefore decided by the **Go toolchain of the containerd build** and by the registry's TLS front end.
 
@@ -16,11 +16,11 @@ containerd is a Go daemon. Its only network-facing crypto by default is the **re
 
 ## Vendor PQC status
 
-- No containerd-project PQC statement or roadmap was found in vendor documentation as of 2026-12-04.
-- **Inherited TLS**: containerd built with Go 1.24+ offers `X25519MLKEM768` by default when the TLS config leaves `CurvePreferences` unset (Go behavior described in the Kubernetes PQC blog). That containerd's resolver leaves it unset is [UNVERIFIED]. The Go version of each containerd 1.7/2.x release is [UNVERIFIED]; check it with `containerd --version` / `ctr version`.
-- **Kubernetes version skew**: the Kubernetes blog notes that Go 1.23 and Go 1.24 peers share no PQ group, so an older build silently uses classical X25519.
+- No containerd-project PQC statement or roadmap was found in vendor documentation as of 2026-12-05.
+- **Inherited TLS**: containerd built with Go 1.24+ (and a `go.mod` `go` line >= 1.24) offers `X25519MLKEM768` by default when the TLS config leaves `CurvePreferences` unset (Go 1.24 behavior). A code search of github.com/containerd/containerd on 2026-12-05 found no `CurvePreferences` setting. Branch `go.mod` lines on 2026-12-05: `release/1.7` 1.25.0, `release/2.1` 1.24.2, `release/2.2` 1.25.0, `main` 1.27.0. Older patch releases may differ; check the build with `containerd --version` / `ctr version`.
+- **Version skew**: Go 1.23 and Go 1.24+ peers share no PQ group, so an older build silently uses classical X25519 (see the `kubernetes` skill).
 - **ocicrypt**: layer encryption wraps keys with RSA/EC (JWE), PKCS#7, or OpenPGP. There is no ML-KEM key-wrapping protocol [UNVERIFIED roadmap]. This is the most quantum-exposed feature, because ciphertext images are stored long-term by design.
-- **Registries**: AWS states ECR endpoints support hybrid PQ key exchange. Others depend on their own TLS front end.
+- **Registries**: PQ support depends on each registry's TLS front end (for Amazon ECR, see the `eks` skill).
 
 ## Configuration
 
@@ -61,7 +61,7 @@ sudo tcpdump -i any -w pull.pcap host registry.example.com   # during: crictl pu
 
 ## Sources
 
-- Kubernetes blog, "Post-Quantum Cryptography in Kubernetes": https://www.kubernetes.dev/blog/2025/07/18/pqc-in-k8s/ (fetched 2026-12-04)
-- AWS, "AWS post-quantum readiness: confidentiality" (ECR endpoints): https://aws.amazon.com/security/post-quantum-cryptography/aws-pq-readiness-confidentiality/ (fetched 2026-12-04)
-- Mirantis MCR 29 PQC docs (example of a containerd/Go-based runtime vendor exposing PQC controls): https://docs.mirantis.com/mcr/29/security/post-quantum-cryptography.html (fetched 2026-12-04)
+- containerd `go.mod` (branches `main`, `release/1.7`, `release/2.1`, `release/2.2`): https://github.com/containerd/containerd/blob/main/go.mod (fetched 2026-12-05)
+- containerd registry host configuration: https://github.com/containerd/containerd/blob/main/docs/hosts.md (fetched 2026-12-05)
+- Go 1.24 release notes (`X25519MLKEM768` default): https://go.dev/doc/go1.24 (repo-wide verified fact; not re-fetched)
 - NIST FIPS 203 (ML-KEM): https://csrc.nist.gov/pubs/fips/203/final (standard; not re-fetched in this pass)

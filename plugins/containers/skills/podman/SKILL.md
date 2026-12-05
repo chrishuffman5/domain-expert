@@ -273,6 +273,12 @@ Omitting `:z` or `:Z` on SELinux systems causes "Permission denied" errors.
 6. **podman machine resource defaults**: Default VM has limited CPU/memory. Increase via `podman machine init --cpus 4 --memory 8192`.
 7. **Quadlet file location**: Must be in exact directories or systemd won't find them. Use `systemd-analyze verify` to check.
 
+## Official Vendor Sources
+Cite and fetch only these domains for Podman; anything else needs owner vetting.
+- Vendor: Podman / containers project (Red Hat-led)
+- Domains: `podman.io`, `docs.podman.io`, `github.com/containers`; Go runtime: `go.dev`
+- Key pages: https://docs.podman.io/en/latest/markdown/podman-secret-create.1.html
+
 ## Post-Quantum Cryptography (PQC)
 
 As of 2026-12, Podman has no PQC setting or vendor statement. Registry TLS inherits Go `crypto/tls`, which in Go 1.24+ builds offers hybrid `X25519MLKEM768` in TLS 1.3 by default. Image signatures (GPG `signedBy`, `sigstoreSigned`) remain classical.
@@ -281,7 +287,7 @@ As of 2026-12, Podman has no PQC setting or vendor statement. Registry TLS inher
 - Never expose `podman system service` on TCP. Use the local socket or `ssh://` connections to an OpenSSH server with ML-KEM KEX.
 - Always keep signing keys in KMS-backed cosign setups referenced from `policy.json`, so the algorithm can change later. For RHEL FIPS and crypto-policy behavior, see the `rhel-podman` skill (os plugin).
 
-Read `references/pqc-security.md` for the exposure inventory, verification, and interim hardening.
+Read `references/encryption.md` for storage and transport encryption, PQ status, actions and sources, and `references/pqc-security.md` for the exposure inventory, verification, and interim hardening.
 
 ## Version-specific guidance
 
@@ -295,4 +301,5 @@ Read these for implementation depth:
 
 - `references/architecture.md` -- Daemonless model, conmon, Netavark, Aardvark-DNS, rootless internals, storage. Read for "how does X work" questions.
 - `references/best-practices.md` -- Rootless setup, Quadlet patterns, Docker migration, systemd integration. Read for design and operations questions.
+- `references/encryption.md` -- Storage (etcd/Secrets/registry) and transport (TLS/mTLS) encryption defaults, PQ status, actions, sources. Read for encryption-at-rest, TLS or key-management questions.
 - `references/pqc-security.md` -- Post-quantum TLS inheritance (Go), registry/SSH verification, signature policy gaps. Read for PQC/quantum-safe questions.

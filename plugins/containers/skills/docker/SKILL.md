@@ -325,6 +325,12 @@ docker scout recommendations myimage      # Upgrade suggestions
 7. **Storing secrets in images** -- Use BuildKit `--secret` mounts or runtime secrets. Never `ENV SECRET=...` or `COPY .env`.
 8. **Not cleaning apt cache** -- `apt-get update && apt-get install` without `rm -rf /var/lib/apt/lists/*` wastes layer space. Use BuildKit cache mounts instead.
 
+## Official Vendor Sources
+Cite and fetch only these domains for Docker; anything else needs owner vetting.
+- Vendor: Docker Inc. (Docker Engine/CE, Desktop); Mirantis for Mirantis Container Runtime (MCR) only
+- Domains: `docs.docker.com`, `github.com/docker`, `github.com/moby`, `docs.mirantis.com`
+- Key pages: https://docs.docker.com/engine/security/protect-access/, https://docs.docker.com/engine/swarm/how-swarm-mode-works/pki/, https://docs.docker.com/engine/release-notes/29/, https://docs.mirantis.com/mcr/29/security/post-quantum-cryptography.html
+
 ## Post-Quantum Cryptography (PQC)
 
 As of 2026-12, Docker CE has no PQC setting or statement. Daemon API, registry, and Swarm TLS inherit Go `crypto/tls`, which in Go 1.24+ builds offers hybrid `X25519MLKEM768` in TLS 1.3 by default. Mirantis Container Runtime 29.6.1+ adds `CC_PQC_TLS_MODE` (`migrate`/`strict`/`off`) with FIPS-mode hybrids. Image signatures (DCT, cosign) remain classical.
@@ -333,7 +339,7 @@ As of 2026-12, Docker CE has no PQC setting or statement. Daemon API, registry, 
 - Never expose the daemon on `tcp://2375`. Prefer `ssh://` contexts or mTLS on 2376.
 - Always sign with KMS-backed cosign/Notation keys rather than new Docker Content Trust setups. Why: algorithm agility is needed for a later ML-DSA move.
 
-Read `references/pqc-security.md` for the exposure inventory, MCR settings, verification, and interim hardening.
+Read `references/encryption.md` for storage and transport encryption, PQ status, actions and sources. Read `references/pqc-security.md` for the exposure inventory, MCR settings, verification, and interim hardening.
 
 ## Version-specific guidance
 
@@ -349,6 +355,7 @@ Read these for implementation depth:
 - `references/diagnostics.md` -- docker logs, inspect, stats, events, system df, troubleshooting workflows. Read when troubleshooting.
 - `references/best-practices.md` -- Dockerfile patterns, multi-stage builds, security hardening, Compose patterns, image optimization. Read for design questions.
 - `references/pqc-security.md` -- Post-quantum TLS inheritance (Go), Mirantis MCR `CC_PQC_TLS_MODE`, registry/daemon verification, signing gaps. Read for PQC/quantum-safe questions.
+- `references/encryption.md` -- Storage and transport encryption baseline, PQ status, actions, vendor sources. Read for encryption-at-rest, TLS/mTLS, or quantum-safe questions.
 
 ## Diagnostic Scripts
 

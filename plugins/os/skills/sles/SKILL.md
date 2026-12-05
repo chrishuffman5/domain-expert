@@ -287,15 +287,21 @@ Btrfs qgroups add 10-30% write overhead. On high-IOPS systems with 50+ snapshots
 **10. No baseline performance data before SAP deployment**
 Without a pre-SAP baseline captured by `saptune solution simulate HANA` and `sar`, you cannot determine if saptune changes improved or degraded performance. Enable `sysstat.service` within the first week.
 
+## Official Vendor Sources
+Cite and fetch only these domains for SLES; anything else needs owner vetting.
+- Vendor: SUSE
+- Domains: `documentation.suse.com`, `www.suse.com`, `scc.suse.com`
+- Key pages: https://documentation.suse.com/releasenotes/sles/html/releasenotes_sles_16.0/ , https://documentation.suse.com/sles/16.0/html/SLE-comparison/index.html , https://www.suse.com/c/suse-state-of-and-strategy-for-post-quantum-cryptography-at-the-end-of-2025
+
 ## Post-Quantum Cryptography (PQC)
 
-As of 2026-12, SUSE lists native ML-KEM/ML-DSA/SLH-DSA and hybrid `x25519mlkem768` TLS in OpenSSL, GnuTLS and mozilla-nss on SLES 16.0; SLES 15 SP6/SP7 (OpenSSL 3.1.4) get PQC only via the oqs provider, Go 1.24+ and mozilla-nss. SUSE stated at end-2025 that OpenSSH 10 (ML-KEM SSH key exchange) is not yet shipped in SLE products.
+As of 2026-12, SUSE lists native ML-KEM/ML-DSA/SLH-DSA and hybrid `x25519mlkem768` TLS in OpenSSL, GnuTLS and mozilla-nss on SLES 16.0; SLES 15 SP6/SP7 (OpenSSL 3.1.4) get PQC only via the oqs provider, Go 1.24+ and mozilla-nss. SLES 16.0's default crypto policy enables hybrid PQ SSH key exchange (`mlkem768x25519-sha256`, `sntrup761x25519-sha512`) per its release notes, superseding SUSE's end-2025 statement that ML-KEM SSH was not yet shipped.
 
 - Always plan SLES 16 as the PQC path for TLS terminators, or front 15 SP7 services with a PQC-capable proxy.
 - Never pin classical-only KEX or TLS group lists; keep the hybrid first and a classical fallback.
 - Always verify negotiation with `openssl s_client -groups X25519MLKEM768`; SUSE has not documented PQC defaults or a PQ crypto-policies subpolicy.
 
-Read `references/pqc-security.md` for the SUSE status table, config, verification and gaps.
+Read `references/pqc-security.md` for the SUSE status table, config, verification and gaps. Read `references/encryption.md` for storage and transport encryption, PQ status, actions and sources.
 
 ## Version-Specific Guidance
 
@@ -312,6 +318,7 @@ Load these when you need deep knowledge for a specific area:
 - `references/diagnostics.md` -- supportconfig, YaST logs, zypper diagnostics, system health indicators, Btrfs error analysis. Read when troubleshooting.
 - `references/best-practices.md` -- AppArmor hardening, patching workflow, SAP tuning with saptune, Live Patching, SP upgrade procedure, firewalld, crypto policies. Read for design and operations questions.
 - `references/editions.md` -- SLES vs SLED vs SLE Micro, modules and extensions, lifecycle and LTSS, SLES for SAP Applications. Read for edition selection and licensing questions.
+- `references/encryption.md` -- Storage (disk/volume) and transport encryption defaults, post-quantum status, actions and vendor sources. Read for encryption-at-rest, TLS/SSH or PQC questions.
 
 ## Diagnostic Scripts
 

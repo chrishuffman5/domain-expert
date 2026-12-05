@@ -1,6 +1,6 @@
 # SLES Post-Quantum Cryptography (PQC)
 
-Last verified: 2026-12-04 against vendor documentation. Claims marked [UNVERIFIED] were not confirmed in a vendor source.
+Last verified: 2026-12-05 against vendor documentation. Claims marked [UNVERIFIED] were not confirmed in a vendor source.
 
 SLES provides the crypto libraries (OpenSSL, GnuTLS, mozilla-nss, libgcrypt, leancrypto, liboqs, Go, OpenSSH, strongSwan) and the `crypto-policies` framework that every service on the host inherits. SUSE's stated strategy is "quick adoption of both standards and upstream implementations", delivered through new releases and maintenance updates.
 
@@ -75,7 +75,7 @@ cat /proc/sys/crypto/fips_enabled
 
 ## Gaps and roadmap
 
-- OpenSSH 10 (ML-KEM default KEX) not shipped in SUSE Linux Enterprise as of SUSE's end-2025 statement; check current `openssh` version on SLES 16 maintenance updates [UNVERIFIED].
+- Corrected 2026-12-05: the SLES 16.0 release notes (section 5.15) state the system-wide crypto policies enable PQC SSH key exchange (`mlkem768x25519-sha256`, `sntrup761x25519-sha512`) by default; SUSE's end-2025 blog said OpenSSH 10 was not shipped. OpenSSH version on SLES 16 is not stated in the release notes.
 - No published PQC RPM signing key or PQ Secure Boot chain [UNVERIFIED].
 - No published FIPS 140-3 PQC validation date.
 
@@ -83,5 +83,5 @@ cat /proc/sys/crypto/fips_enabled
 
 - https://www.suse.com/c/suse-state-of-and-strategy-for-post-quantum-cryptography-at-the-end-of-2025 (fetched 2026-12-04)
 - https://www.suse.com/c/what-is-new-in-suse-linux-enterprise-server-16-0 (located via search 2026-12-04; not fetched, fetch budget exhausted)
-- https://documentation.suse.com/releasenotes/sles/html/releasenotes_sles_16.0/ (located via search 2026-12-04; not fetched)
+- https://documentation.suse.com/releasenotes/sles/html/releasenotes_sles_16.0/ (fetched 2026-12-05; sections 5.15 SSH PQC KEX, 5.65 FIPS)
 - https://csrc.nist.gov/pubs/fips/203/final , https://csrc.nist.gov/pubs/fips/204/final (standards; not re-fetched in this pass)

@@ -1,6 +1,6 @@
 # Windows 10/11 Client: Post-Quantum Cryptography (PQC)
 
-Last verified: 2026-12-04 against vendor documentation. Claims marked [UNVERIFIED] were not confirmed in a vendor source.
+Last verified: 2026-12-05 against vendor documentation. Claims marked [UNVERIFIED] were not confirmed in a vendor source.
 
 Server-side detail (AD CS, RDP host, IIS, Quantum Safe Program roadmap) lives in the `windows-server` skill's PQC reference; this file covers what a desktop fleet owner must decide.
 
@@ -19,7 +19,7 @@ Server-side detail (AD CS, RDP host, IIS, Quantum Safe Program roadmap) lives in
 
 ## Vendor PQC status
 
-- **CNG APIs**: ML-KEM and ML-DSA GA on Windows 11 24H2/25H2 from the November 2025 update (KB5068861, build 26100.7171), plus .NET 10 [UNVERIFIED: GA date, KB and build]. No Windows 10 support is mentioned in Microsoft's announcements; treat Windows 10 (including ESU/LTSC) as having no PQC [UNVERIFIED as an explicit Microsoft statement].
+- **CNG APIs**: ML-KEM and ML-DSA GA on Windows 11 24H2/25H2 from the November 2025 update (KB5068861, build 26100.7171), plus .NET 10 (released 2025-11-11; verified on support.microsoft.com 2026-12-05). No Windows 10 support is mentioned in Microsoft's announcements; treat Windows 10 (including ESU/LTSC) as having no PQC [UNVERIFIED as an explicit Microsoft statement].
 - **Schannel TLS 1.3**: hybrid groups `x25519_mlkem768`, `secp256r1_mlkem768`, `secp384r1_mlkem1024` and pure `mlkem512/768/1024` are supported but **disabled by default** (TLS 1.3 only, not in legacy FIPS mode). Windows 11 24H2/25H2 from KB5089573 (May 26, 2026 preview, builds 26100.8524 / 26200.8524); Windows 11 26H1 from KB5095091 (June 23, 2026 preview, build 28000.2340); pure ML-KEM Schannel update KB5120998 (Aug 27, 2026 preview).
 - **ML-DSA certificates**: Windows 11 24H2/25H2 with KB5067036 (2025-10 non-security update) or later is the client requirement for AD CS ML-DSA certificates. ML-DSA TLS client/server certificates in Schannel are not documented.
 - **Intune**: Microsoft said the Certificate Connector is being enhanced for PQC keys/signatures (SCEP and PKCS #12) with no date.
@@ -28,7 +28,7 @@ Server-side detail (AD CS, RDP host, IIS, Quantum Safe Program roadmap) lives in
 
 ```powershell
 # Elevated; system-wide; no reboot
-Enable-TlsEccCurve -Name "X25519_MLKEM768" -Position 0
+Enable-TlsEccCurve -Name "x25519_mlkem768" -Position 0
 Get-TlsEccCurve
 ```
 
@@ -59,7 +59,8 @@ Get-TlsEccCurve
 
 ## Sources
 
-- https://learn.microsoft.com/en-us/windows/win32/secauthn/tls-supported-groups-in-windows-11-24h2-and-later (fetched 2026-12-04)
+- https://learn.microsoft.com/en-us/windows/win32/secauthn/tls-supported-groups-in-windows-11-24h2-and-later (fetched 2026-12-05)
+- https://support.microsoft.com/en-us/topic/november-11-2025-kb5068861-os-build-26100-7171-24e553d1-2338-433e-9cc3-61733148530c (CNG/.NET ML-KEM, ML-DSA GA; fetched 2026-12-05 by the hyper-v batch)
 - https://techcommunity.microsoft.com/blog/post-quantum-crypto-tech-blog/windows-tls-1-3-and-post-quantum-crypto-faq/4556389 (fetched 2026-12-04)
 - https://techcommunity.microsoft.com/blog/microsoft-security-blog/post-quantum-cryptography-comes-to-windows-insiders-and-linux/4413803 (fetched 2026-12-04)
 - https://learn.microsoft.com/windows-server/identity/ad-cs/post-quantum-cryptography-overview (fetched 2026-12-04)

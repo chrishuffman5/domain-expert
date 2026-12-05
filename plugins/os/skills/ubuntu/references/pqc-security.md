@@ -1,6 +1,6 @@
 # Ubuntu Post-Quantum Cryptography (PQC)
 
-Last verified: 2026-12-04 against vendor documentation. Claims marked [UNVERIFIED] were not confirmed in a vendor source.
+Last verified: 2026-12-05 against vendor documentation. Claims marked [UNVERIFIED] were not confirmed in a vendor source.
 
 Ubuntu ships the crypto libraries every service on the host uses (OpenSSL, GnuTLS, libgcrypt, OpenSSH, Go toolchains, rustls). Canonical's stance: hybrid (classical + ML-KEM) key exchange is the default from 25.10 onward; a system-wide PQ-only option is planned but not shipped [UNVERIFIED].
 
@@ -24,7 +24,7 @@ Ubuntu ships the crypto libraries every service on the host uses (OpenSSL, GnuTL
 | 22.04 | 3.0 | 8.9p1 [UNVERIFIED] | No ML-KEM. OpenSSH may offer `sntrup761x25519-sha512@openssh.com` [UNVERIFIED] |
 | 24.04 | 3.0 | 9.6p1 | TLS negotiates classical `X25519` only. SSH default KEX `sntrup761x25519-sha512` (NTRU Prime hybrid; PQ but not NIST ML-KEM). Canonical reportedly intends to try backporting the ML-KEM SSH default to 24.04 after 26.04 shipped [UNVERIFIED: intent and delivery] |
 | 25.10 | 3.5.3 | 10.0+ | TLS servers negotiate `X25519MLKEM768` by default; SSH default `mlkem768x25519-sha256`. libgcrypt, wolfSSL and rustls ship ML-KEM/ML-DSA |
-| 26.04 LTS | 3.5 series (ML-KEM, ML-DSA, SLH-DSA, QUIC) | 10.2p1 | Hybrid ML-KEM by default for TLS servers and SSH; sshd warns when a non-PQ key agreement is negotiated; DSA removed. Squid accepts ML-DSA/EdDSA certificate keys |
+| 26.04 LTS | 3.5.5 per USN-8414-1 (ML-KEM, ML-DSA, SLH-DSA, QUIC) | 10.2p1 | Hybrid ML-KEM by default for TLS servers and SSH; sshd warns when a non-PQ key agreement is negotiated; DSA removed. Squid accepts ML-DSA/EdDSA certificate keys |
 
 - FIPS: Ubuntu Pro FIPS modules are certified per LTS; no PQC algorithm in an Ubuntu FIPS module was found in vendor documentation as of 2026-12-04 [UNVERIFIED].
 - Known interop issue: the LXD team disabled the Kyber/ML-KEM curves in Go 1.23/1.24 TLS connections to image servers because some middleboxes broke on the larger ClientHello.
@@ -53,7 +53,7 @@ ssl_ecdh_curve X25519MLKEM768:X25519:prime256v1;
 ```bash
 lsb_release -rs; openssl version; ssh -V
 openssl list -kem-algorithms | grep -i ML-KEM
-curl -v https://pq.cloudflareresearch.com 2>&1 >/dev/null | grep 'SSL connection using'   # shows the group, e.g. X25519MLKEM768
+curl -v https://<pq-enabled-test-host> 2>&1 >/dev/null | grep 'SSL connection using'   # shows the group, e.g. X25519MLKEM768
 openssl s_client -connect host:443 -groups X25519MLKEM768 -tls1_3 </dev/null 2>&1 | grep -iE 'group|Temp Key'
 ssh -v -o PreferredAuthentications=none user@host 2>&1 | grep 'kex: algorithm:'
 sshd -T | grep -i kexalgorithms
@@ -77,5 +77,6 @@ journalctl -u ssh | grep -i 'post-quantum\|not post-quantum'   # 26.04 sshd warn
 ## Sources
 
 - https://ubuntu.com/blog/ubuntu-26-04-lts-security-updates (fetched 2026-12-04)
-- https://documentation.ubuntu.com/release-notes/26.04/summary-for-lts-users/ (fetched 2026-12-04)
+- https://documentation.ubuntu.com/release-notes/26.04/summary-for-lts-users/ (fetched 2026-12-05)
+- https://ubuntu.com/security/notices/USN-8414-1 (fetched 2026-12-05; 26.04 openssl 3.5.5-1ubuntu3.2, 24.04 3.0.13, 22.04 3.0.2)
 - https://csrc.nist.gov/pubs/fips/203/final (ML-KEM standard; not re-fetched in this pass)

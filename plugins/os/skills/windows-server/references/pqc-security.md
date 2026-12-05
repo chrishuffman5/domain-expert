@@ -1,6 +1,6 @@
 # Windows Server: Post-Quantum Cryptography (PQC)
 
-Last verified: 2026-12-04 against vendor documentation. Claims marked [UNVERIFIED] were not confirmed in a vendor source.
+Last verified: 2026-12-05 against vendor documentation. Claims marked [UNVERIFIED] were not confirmed in a vendor source.
 
 Windows Server is a crypto provider other software inherits from: anything built on CNG/SymCrypt, Schannel, http.sys, WinHTTP, .NET on Windows, RDP, SMB over QUIC, LDAPS, AD CS, IIS and WinRM-over-HTTPS gets its PQC posture from the OS settings described here.
 
@@ -25,7 +25,7 @@ Key exchange is the urgent part (recorded traffic can be decrypted later). Signa
 ## Vendor PQC status
 
 **CNG / SymCrypt APIs**
-- ML-KEM (FIPS 203) and ML-DSA (FIPS 204) are generally available in CNG and the certificate/cryptographic messaging functions on Windows Server 2025 and Windows 11 24H2/25H2 from the November 2025 update (KB5068861, OS build 26100.7171), and in .NET 10 [UNVERIFIED: GA date, KB and build]. First shipped to Windows Insiders (Canary build 27852+) in May 2025.
+- ML-KEM (FIPS 203) and ML-DSA (FIPS 204) are generally available in CNG and the certificate/cryptographic messaging functions on Windows Server 2025 and Windows 11 24H2/25H2 from the November 2025 update (KB5068861, OS build 26100.7171), and in .NET 10 (released 2025-11-11; verified on support.microsoft.com 2026-12-05). First shipped to Windows Insiders (Canary build 27852+) in May 2025.
 - SLH-DSA is planned; no GA date published.
 
 **Schannel TLS 1.3 hybrid / pure ML-KEM key exchange**
@@ -55,10 +55,10 @@ Enable hybrid ML-KEM first in the Schannel group list (elevated PowerShell, no r
 
 ```powershell
 Get-TlsEccCurve                                         # current order
-Enable-TlsEccCurve -Name "X25519_MLKEM768" -Position 0  # browser-compatible hybrid first
-Enable-TlsEccCurve -Name "SecP256r1_MLKEM768" -Position 1
+Enable-TlsEccCurve -Name "x25519_mlkem768" -Position 0  # browser-compatible hybrid first
+Enable-TlsEccCurve -Name "secp256r1_mlkem768" -Position 1
 # CNSA 2.0 environments (ML-KEM-1024):
-Enable-TlsEccCurve -Name "SecP384r1_MLKEM1024" -Position 0
+Enable-TlsEccCurve -Name "secp384r1_mlkem1024" -Position 0
 ```
 
 - Group Policy alternative: Computer Configuration > Administrative Templates > Network > SSL Configuration Settings > **ECC Curve Order**, listing every group you want, in priority order. GPO overrides the cmdlets; never mix the two on one machine.
@@ -103,7 +103,8 @@ openssl s_client -connect server:3389 -tls1_3 -brief -groups SecP384r1MLKEM1024:
 
 ## Sources
 
-- https://learn.microsoft.com/en-us/windows/win32/secauthn/tls-supported-groups-in-windows-11-24h2-and-later (fetched 2026-12-04)
+- https://learn.microsoft.com/en-us/windows/win32/secauthn/tls-supported-groups-in-windows-11-24h2-and-later (fetched 2026-12-05)
+- https://support.microsoft.com/en-us/topic/november-11-2025-kb5068861-os-build-26100-7171-24e553d1-2338-433e-9cc3-61733148530c (CNG/.NET ML-KEM, ML-DSA GA; fetched 2026-12-05 by the hyper-v batch)
 - https://techcommunity.microsoft.com/blog/post-quantum-crypto-tech-blog/windows-tls-1-3-and-post-quantum-crypto-faq/4556389 (fetched 2026-12-04)
 - https://techcommunity.microsoft.com/blog/post-quantum-crypto-tech-blog/remote-desktop-protocol-and-pqc-tls-1-3-hybrid/4562178 (fetched 2026-12-04)
 - https://techcommunity.microsoft.com/blog/microsoft-security-blog/post-quantum-cryptography-comes-to-windows-insiders-and-linux/4413803 (fetched 2026-12-04)

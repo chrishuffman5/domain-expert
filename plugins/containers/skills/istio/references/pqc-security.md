@@ -1,6 +1,6 @@
 # Istio: Post-Quantum Cryptography (PQC) Security
 
-Last verified: 2026-12-04 against vendor documentation. Claims marked [UNVERIFIED] were not confirmed in a vendor source.
+Last verified: 2026-12-05 against vendor documentation. Claims marked [UNVERIFIED] were not confirmed in a vendor source.
 
 Istio terminates and originates TLS in three places: Envoy (sidecars, waypoints, ingress/egress gateways; BoringSSL), ztunnel (ambient L4; Rust), and istiod (xDS and CA gRPC server; Go). PQC is decided per component, and Istio exposes it through one mesh-wide switch: `COMPLIANCE_POLICY`.
 
@@ -95,7 +95,7 @@ Look for `ssl.curves.X25519MLKEM768` counters increasing on fresh connections.
 
 ## Sources
 
-- Istio 1.27.0 change notes (Security: PQC option for `COMPLIANCE_POLICY`): https://istio.io/latest/news/releases/1.27.x/announcing-1.27/change-notes/ (fetched 2026-12-04)
+- Istio 1.27.0 change notes (Security: PQC option for `COMPLIANCE_POLICY`): https://istio.io/latest/news/releases/1.27.x/announcing-1.27/change-notes/ (fetched 2026-12-05)
 - Istio 1.26.0 change notes (no PQC entry): https://istio.io/latest/news/releases/1.26.x/announcing-1.26/change-notes/ (fetched 2026-12-04)
 - Red Hat OpenShift Service Mesh 3.3, "Post-quantum cryptography": https://docs.redhat.com/en/documentation/red_hat_openshift_service_mesh/3.3/html/installing/ossm-pqc-install (fetched 2026-12-04)
 - Red Hat blog, "OpenShift Service Mesh 3.3 adds post-quantum cryptography": https://www.redhat.com/de/blog/openshift-service-mesh-33-adds-post-quantum-cryptography (fetched 2026-12-04)

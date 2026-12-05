@@ -21,7 +21,7 @@ Research note: the shared web budget ran out during this pass. The Azure-wide fa
 - **Storage endpoints:** Azure Storage supports TLS 1.3, and clients "automatically negotiate to use TLS 1.3 if available" (https://learn.microsoft.com/en-us/azure/storage/common/transport-layer-security-configure-minimum-version, fetched 2026-12-05). No PQC statement was found in Azure Storage documentation or the Microsoft post-quantum tech blog as of 2026-12-05. Assume classical ECDHE until a handshake test shows otherwise.
 - **Key Vault / Managed HSM:** no PQC key types (sibling verification 2026-12-04). CMK wrapping stays RSA.
 - **Front Door:** hybrid ML-KEM by default on the client leg for Standard/Premium. App Gateway has no documented PQ support.
-- **Windows clients (SChannel):** hybrid groups (`X25519_MLKEM768` and others) arrived in 2026 Windows updates and are **off by default**. On Windows, .NET (which uses SChannel) offers them only when enabled. AzCopy is a Go program and uses Go `crypto/tls`, not SChannel, on every OS. CNG ML-KEM/ML-DSA reached GA in November 2025.
+- **Windows clients (SChannel):** hybrid groups (`x25519_mlkem768` and others) arrived in 2026 Windows updates and are **off by default**. On Windows, .NET (which uses SChannel) offers them only when enabled. AzCopy is a Go program and uses Go `crypto/tls`, not SChannel, on every OS. CNG ML-KEM/ML-DSA reached GA in November 2025 with KB5068861 (https://support.microsoft.com/en-us/topic/november-11-2025-kb5068861-os-build-26100-7171-24e553d1-2338-433e-9cc3-61733148530c).
 - **Linux/macOS clients:** PQ is decided by the client's TLS library. OpenSSL 3.5+ (Python SDK, az CLI on Linux, curl) offers `X25519MLKEM768` by default. Go 1.24+ offers `X25519MLKEM768` by default when the module's go.mod `go` line is 1.24 or later. AzCopy's go.mod declares `go 1.25.11` (https://github.com/Azure/azure-storage-azcopy/blob/main/go.mod, checked 2026-12-05), so current AzCopy builds offer the hybrid group. On Linux, .NET uses OpenSSL.
 - Microsoft's Quantum Safe Program goal is 2029 (sibling verification).
 
@@ -66,7 +66,7 @@ Storage resource logs (`StorageBlobLogs`) record `TlsVersion`. The TLS docs ment
 
 ## Sources
 
-- Microsoft Learn, TLS supported groups (SChannel hybrid ML-KEM, off by default): https://learn.microsoft.com/en-us/windows/win32/secauthn/tls-supported-groups (verified by a sibling pass 2026-12-04, not refetched)
+- Microsoft Learn, TLS supported groups (SChannel hybrid ML-KEM, off by default): https://learn.microsoft.com/en-us/windows/win32/secauthn/tls-supported-groups-in-windows-11-24h2-and-later (replaces the old .../tls-supported-groups URL, 404 on 2026-12-05; confirmed working by the orchestrator 2026-12-05, not refetched here)
 - Azure Front Door hybrid ML-KEM, Key Vault without PQC key types, Quantum Safe Program 2029: sibling verification 2026-12-04, per the batch spec (not refetched)
 - Microsoft Learn, Enforce a minimum required version of TLS (Azure Storage TLS 1.3, `TlsVersion` log field): https://learn.microsoft.com/en-us/azure/storage/common/transport-layer-security-configure-minimum-version (fetched 2026-12-05)
 - AzCopy go.mod (`go 1.25.11`): https://github.com/Azure/azure-storage-azcopy/blob/main/go.mod (checked 2026-12-05)

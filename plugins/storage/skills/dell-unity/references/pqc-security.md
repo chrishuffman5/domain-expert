@@ -1,6 +1,6 @@
 # Dell Unity XT: Post-Quantum Cryptography (PQC)
 
-Last verified: 2026-12-04 against vendor documentation. Claims marked [UNVERIFIED] were not confirmed in a vendor source.
+Last verified: 2026-12-05 against vendor documentation. Claims marked [UNVERIFIED] were not confirmed in a vendor source.
 
 Research note: the shared web budget ran out during this pass, and no Dell Unity PQC page could be searched or fetched. Unity XT AFA models reached end-of-sale on 2025-08-01, and software updates run to about 2028 (see SKILL.md). Plan on Unity never gaining PQC. The response is migration and compensating controls.
 
@@ -14,7 +14,7 @@ Research note: the shared web budget ran out during this pass, and no Dell Unity
 | SupportAssist / Secure Connect Gateway, MFT transfer channel (OE 5.4) | Outbound TLS | HNDL on support data | Medium |
 | Cloud tiering (Cloud Tiering Appliance to Azure/AWS/ECS) | TLS to cloud object endpoints | HNDL. PQ depends on the tiering appliance's TLS stack and the cloud endpoint | Medium |
 | SMB 3 encryption, NFS Kerberos | Symmetric (AES, Kerberos) | Not Shor-exposed | Low |
-| D@RE (controller-based) | AES-256 | Not quantum-vulnerable | None |
+| D@RE (controller-based, licensed, enabled only at install per the Unity Best Practices Guide) | AES-256 [UNVERIFIED: cipher not stated in docs fetched 2026-12-05] | Not quantum-vulnerable (symmetric) | None |
 
 ## Vendor PQC status
 
@@ -54,6 +54,7 @@ The `uemcli` object path above may differ by OE release [UNVERIFIED].
 
 ## Sources
 
+- Dell InfoHub, "Dell Unity: Best Practices Guide" (OE 5.5, H15093.11; D@RE is controller-based, enabled only at install with license): https://www.dell.com/en-us/infohub/articles/dell-unity-best-practices-guide-1 (fetched 2026-12-05)
 - NIST FIPS 203 (ML-KEM): https://csrc.nist.gov/pubs/fips/203/final (standard; not fetched in this pass)
 - NIST IR 8547: https://csrc.nist.gov/pubs/ir/8547/ipd (standard; not fetched in this pass)
 - RFC 9370: https://www.rfc-editor.org/rfc/rfc9370 (standard; not fetched in this pass)

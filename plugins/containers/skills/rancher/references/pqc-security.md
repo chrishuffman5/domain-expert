@@ -1,6 +1,6 @@
 # Rancher / RKE2 / K3s: Post-Quantum Cryptography (PQC) Security
 
-Last verified: 2026-12-04 against vendor documentation. Claims marked [UNVERIFIED] were not confirmed in a vendor source.
+Last verified: 2026-12-05 against vendor documentation. Claims marked [UNVERIFIED] were not confirmed in a vendor source.
 
 Rancher Manager, RKE2, K3s, the Rancher agents, and Fleet are all Go programs. Their TLS, and the Kubernetes components they embed (kube-apiserver, kubelet, etcd, containerd), use Go `crypto/tls`, so PQ key exchange follows the **Go toolchain of each build**. RKE2's FIPS story changes that picture, because its FIPS builds use a validated Go crypto module (see Vendor PQC status).
 
@@ -20,8 +20,8 @@ Rancher Manager, RKE2, K3s, the Rancher agents, and Fleet are all Go programs. T
 
 - No SUSE/Rancher PQC statement or roadmap was found in vendor documentation as of 2026-12-04 [UNVERIFIED absence; vendor pages could not be re-fetched in this pass].
 - **Inherited non-FIPS behavior**: Kubernetes v1.33+ is built with Go 1.24, which enables `X25519MLKEM768` by default because Kubernetes leaves `CurvePreferences` unset. RKE2/K3s v1.33+ releases embed these components. That RKE2/K3s use the same Go major for their supervisor and agents is [UNVERIFIED].
-- **etcd**: Red Hat reported etcd stable branches still on Go 1.23 (no ML-KEM) in late 2025. Check the etcd Go version in your RKE2/K3s release.
-- **RKE2 FIPS mode**: RKE2's FIPS 140-2 claim rests on Go compiled against a validated BoringCrypto module [UNVERIFIED wording]. That module's validated algorithms predate ML-KEM, so expect **no hybrid ML-KEM on FIPS-mode RKE2** until SUSE ships a module and policy that allow it [UNVERIFIED].
+- **etcd**: etcd stable branches were reported still on Go 1.23 (no ML-KEM) in late 2025 [UNVERIFIED in a SUSE or etcd source]. Check the etcd Go version in your RKE2/K3s release.
+- **RKE2 FIPS mode**: RKE2's FIPS 140-2 claim rests on Go that "replaces the standard Go crypto libraries with the FIPS validated BoringCrypto module" (NIST certificate 4407, per docs.rke2.io, fetched 2026-12-05); the page does not mention TLS curves or ML-KEM. That module's validated algorithms predate ML-KEM, so expect **no hybrid ML-KEM on FIPS-mode RKE2** until SUSE ships a module and policy that allow it [UNVERIFIED].
 - **Signatures**: no ML-DSA certificates for Rancher, RKE2, or K3s CAs.
 
 ## Configuration
@@ -66,6 +66,6 @@ If the `-groups X25519MLKEM768` handshake fails while `-groups X25519` succeeds,
 ## Sources
 
 - Kubernetes blog, "Post-Quantum Cryptography in Kubernetes": https://www.kubernetes.dev/blog/2025/07/18/pqc-in-k8s/ (fetched 2026-12-04)
-- Red Hat blog, OpenShift 4.20 control-plane PQC (etcd still on Go 1.23): https://www.redhat.com/en/blog/deeper-look-post-quantum-cryptography-support-red-hat-openshift-420-control-plane (fetched 2026-12-04)
-- RKE2 docs, FIPS 140-2 enablement: https://docs.rke2.io/security/fips_support (not fetched in this pass)
+- RKE2 docs, FIPS 140-2 enablement: https://docs.rke2.io/security/fips_support (fetched 2026-12-05)
+- RKE2 docs, Secrets Encryption: https://docs.rke2.io/security/secrets_encryption (fetched 2026-12-05)
 - NIST FIPS 203 (ML-KEM): https://csrc.nist.gov/pubs/fips/203/final (standard; not re-fetched in this pass)

@@ -1,6 +1,6 @@
 # Linkerd: Post-Quantum Cryptography (PQC) Security
 
-Last verified: 2026-12-04 against vendor documentation. Claims marked [UNVERIFIED] were not confirmed in a vendor source.
+Last verified: 2026-12-05 against vendor documentation. Claims marked [UNVERIFIED] were not confirmed in a vendor source.
 
 Linkerd's data plane, linkerd2-proxy (Rust), handles all meshed TLS. Since 2.19 its core cryptographic module is `aws-lc` (previously `ring`), and PQ key exchange is on by default. The control plane components (identity, destination, proxy-injector) are Go, and the trust anchor and issuer certificates are classical ECDSA.
 
@@ -19,7 +19,7 @@ Linkerd's data plane, linkerd2-proxy (Rust), handles all meshed TLS. Since 2.19 
 ## Vendor PQC status
 
 - **Linkerd 2.19** (announced 2025-10-31): "modernized TLS stack that uses post-quantum key exchange algorithms by default". It adds the ML-KEM-768 key exchange and the AES_256_GCM cipher suite for "all communication between meshed pods". The proxy's core crypto module moved from `ring` to `aws-lc`.
-- **Hybrid**: the announcement names ML-KEM-768. That it is negotiated as the hybrid `X25519MLKEM768` group (rustls with aws-lc-rs) is consistent with that stack but [UNVERIFIED] in Linkerd documentation.
+- **Hybrid**: the Linkerd mTLS feature page (2-edge docs, fetched 2026-12-05) states TLS 1.3 with "Key exchange via hybrid ML-KEM-768 + X25519" and the `AES_128_GCM` cipher suite. The exact codepoint name (`X25519MLKEM768`) is not printed there.
 - **Observability**: 2.19 exports the negotiated TLS cipher, key exchange, and signature algorithms in the standard proxy metrics.
 - **Earlier versions (2.18 and below)**: classical key exchange only.
 - **Signatures/certificates**: unchanged in 2.19; trust anchor and issuer remain ECDSA (P-256). No ML-DSA support was announced.
@@ -59,7 +59,8 @@ Metric and label names for the exported key-exchange algorithm should come from 
 
 ## Sources
 
-- Linkerd blog, "Announcing Linkerd 2.19: Post-quantum cryptography": https://linkerd.io/2025/10/31/announcing-linkerd-2.19 (fetched 2026-12-04)
+- Linkerd blog, "Announcing Linkerd 2.19: Post-quantum cryptography": https://linkerd.io/2025/10/31/announcing-linkerd-2.19 (fetched 2026-12-05)
+- Linkerd docs, "Automatic mTLS" (hybrid ML-KEM-768 + X25519, TLS 1.3): https://linkerd.io/2-edge/features/automatic-mtls/ (fetched 2026-12-05)
 - Buoyant Enterprise for Linkerd 2.19.0 release notes: https://docs.buoyant.io/release-notes/buoyant-enterprise-linkerd/enterprise-2.19.0/ (listed; not fetched)
 - Buoyant blog, "Linkerd Enterprise 2.19: ... post-quantum cryptography, supply chain security, FIPS 140-3 ...": https://buoyant.io/blog/linkerd-enterprise-2-19-windows-service-mesh-post-quantum-cryptography-supply-chain-security-fips-140-3-and-a-new-on-cluster-dashboard (listed; not fetched)
 - NIST FIPS 203 (ML-KEM): https://csrc.nist.gov/pubs/fips/203/final (standard; not re-fetched in this pass)

@@ -227,16 +227,22 @@ Third-party drivers are the leading cause of BSODs. Keep storage controller, NIC
 **10. Not testing patch rollbacks**
 Always test cumulative updates in a pilot ring before production deployment. Maintain a documented rollback procedure using `wusa /uninstall /kb:XXXXXXX` or DISM.
 
+## Official Vendor Sources
+Cite and fetch only these domains for Windows Server; anything else needs owner vetting.
+- Vendor: Microsoft
+- Domains: `learn.microsoft.com`, `support.microsoft.com`, `techcommunity.microsoft.com/blog`, `microsoft.com`
+- Key pages: https://learn.microsoft.com/en-us/windows/win32/secauthn/tls-supported-groups-in-windows-11-24h2-and-later , https://learn.microsoft.com/en-us/windows-server/storage/file-server/smb-security , https://support.microsoft.com/en-us/topic/november-11-2025-kb5068861-os-build-26100-7171-24e553d1-2338-433e-9cc3-61733148530c
+
 ## Post-Quantum Cryptography (PQC)
 
-As of 2026-12, Windows Server 2025 has ML-KEM/ML-DSA in CNG (Nov 2025 update) and hybrid ML-KEM TLS 1.3 groups in Schannel (`X25519_MLKEM768`, `SecP256r1_MLKEM768`, `SecP384r1_MLKEM1024`, July 2026 update), **disabled by default**; AD CS issues ML-DSA certificates (2026-05 update); ML-DSA TLS server certificates are not supported.
+As of 2026-12, Windows Server 2025 has ML-KEM/ML-DSA in CNG (KB5068861, Nov 2025) and hybrid ML-KEM TLS 1.3 groups in Schannel (`x25519_mlkem768`, `secp256r1_mlkem768`, `secp384r1_mlkem1024`; not present at Server 2025 release, servicing from the July 2026 update per Microsoft's FAQ), **disabled by default**; AD CS issues ML-DSA certificates (2026-05 update); ML-DSA TLS server certificates are not supported.
 
-- Always enable a hybrid group at position 0 (`Enable-TlsEccCurve -Name "X25519_MLKEM768" -Position 0` or the ECC Curve Order GPO) on TLS-terminating servers; key exchange is the harvest-now-decrypt-later risk. Never mix the cmdlet and GPO, because GPO silently wins.
+- Always enable a hybrid group at position 0 (`Enable-TlsEccCurve -Name "x25519_mlkem768" -Position 0` or the ECC Curve Order GPO) on TLS-terminating servers; key exchange is the harvest-now-decrypt-later risk. Never mix the cmdlet and GPO, because GPO silently wins.
 - Always keep classical groups after the hybrids; the list is system-wide (IIS, RDP, LDAPS, WinRM, SMB over QUIC) and removing them breaks older clients.
 - Never assume apps with their own TLS stack (OpenSSL, Java, Go, Node) follow Schannel policy; configure them separately.
 - Always build ML-DSA AD CS hierarchies in parallel to classical ones; pure ML-DSA chains fail on relying parties that cannot parse them.
 
-Read `references/pqc-security.md` for the exposure inventory, KB/build matrix, GPO/cmdlet config, verification with `openssl s_client`/Wireshark, and the Quantum Safe Program roadmap.
+Read `references/pqc-security.md` for the exposure inventory, KB/build matrix, GPO/cmdlet config, verification with `openssl s_client`/Wireshark, and the Quantum Safe Program roadmap. Read `references/encryption.md` for storage and transport encryption, PQ status, actions and sources.
 
 ## Version-Specific Guidance
 
@@ -256,3 +262,4 @@ Load these when you need deep knowledge for a specific area:
 - `references/best-practices.md` -- CIS/STIG hardening, Group Policy design, patching strategy, backup procedures, monitoring setup. Read for design and operations questions.
 - `references/editions.md` -- Standard vs Datacenter vs Azure Edition feature gates, hardware limits, licensing model, upgrade paths. Read for edition selection and licensing questions.
 - `references/pqc-security.md` -- Post-quantum exposure inventory, CNG/Schannel/AD CS PQC status by KB, hybrid ML-KEM group config, verification, roadmap. Read for quantum-safe/PQC questions.
+- `references/encryption.md` -- Storage (disk/volume) and transport encryption defaults, post-quantum status, actions and vendor sources. Read for encryption-at-rest, TLS/SSH or PQC questions.

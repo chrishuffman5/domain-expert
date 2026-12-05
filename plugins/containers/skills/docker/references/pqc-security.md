@@ -1,6 +1,6 @@
 # Docker: Post-Quantum Cryptography (PQC) Security
 
-Last verified: 2026-12-04 against vendor documentation. Claims marked [UNVERIFIED] were not confirmed in a vendor source.
+Last verified: 2026-12-05 against vendor documentation. Claims marked [UNVERIFIED] were not confirmed in a vendor source.
 
 Docker Engine (dockerd), the Docker CLI, BuildKit, containerd, and Compose are Go programs. Their TLS (daemon API, registry push/pull, Swarm) uses Go `crypto/tls`, so PQC key exchange is decided by the **Go toolchain of the build**. Go 1.24+ offers hybrid `X25519MLKEM768` by default in TLS 1.3. Image signatures (Docker Content Trust, cosign, Notation) are a separate, classical-signature problem.
 
@@ -28,12 +28,12 @@ Docker Engine (dockerd), the Docker CLI, BuildKit, containerd, and Compose are G
     - `off`: toolchain defaults, non-FIPS builds only. Never set `off` on a FIPS daemon, because every handshake fails.
   - Non-FIPS builds: `GODEBUG=tlsmlkem=0` disables ML-KEM, and `GODEBUG=tlssecpmlkem=0` drops the SecP hybrids but keeps `X25519MLKEM768`. GODEBUG curve controls have no effect in FIPS mode.
   - Overhead is per handshake only; bulk throughput is unchanged.
-- **Signatures**: Docker Content Trust uses Notary v1 with classical keys. No PQ signature support was found for DCT [UNVERIFIED roadmap]. Sigstore has published PQC plans, including crypto-agility work toward ML-DSA [UNVERIFIED production support in cosign as of 2026-12-04].
-- **Swarm overlay encryption** uses IPsec ESP with AES-GCM (symmetric) keyed via the Swarm control plane [UNVERIFIED key-size detail]. Its quantum exposure is the control-plane TLS that distributes keys.
+- **Signatures**: Docker Content Trust uses Notary v1 with classical keys. No PQ signature support was found for DCT [UNVERIFIED roadmap]. Production ML-DSA support in cosign/Sigstore is [UNVERIFIED as of 2026-12-05].
+- **Swarm overlay encryption** (`--opt encrypted`) uses IPsec at the VXLAN level, keyed via the Swarm control plane (mTLS, minimum TLS 1.2, ECDSA node certs). The cipher and key size are not stated in Docker docs [UNVERIFIED]. Its quantum exposure is the control-plane TLS that distributes keys.
 
 ## Configuration
 
-- **Docker CE**: no PQC setting. Run Engine, CLI, and BuildKit builds compiled with Go 1.24+ (Docker 28/29 era builds [UNVERIFIED exact Go version per release]). Keep the daemon API on TLS 1.3-capable clients.
+- **Docker CE**: no PQC setting. Run Engine and CLI 28.2.0+ (release notes: Go runtime 1.24.3+; 29.0.0 uses 1.25.4; later 29.x use 1.26/1.27). Whether 28.x builds set a `go` line >= 1.24 is [UNVERIFIED]. Keep the daemon API on TLS 1.3-capable clients.
 - **Daemon TLS** (`daemon.json`): `"tlsverify": true, "tlscacert": ..., "tlscert": ..., "tlskey": ...`. There is no curve option, so the Go default applies. Prefer `ssh://` contexts with OpenSSH 10+ (default `mlkem768x25519-sha256`) over exposing 2376 [the OpenSSH default is per the OpenSSH 10.0 release notes; not re-fetched here].
 - **MCR**: set `CC_PQC_TLS_MODE=migrate` (default) or `strict` in the daemon's systemd environment:
   ```ini
@@ -42,7 +42,7 @@ Docker Engine (dockerd), the Docker CLI, BuildKit, containerd, and Compose are G
   Environment=CC_PQC_TLS_MODE=strict
   ```
   Use `strict` only after confirming every registry and Engine API client supports hybrid groups.
-- **Registries**: PQC also requires the registry endpoint to support ML-KEM. AWS states ECR control-plane endpoints support hybrid PQ key exchange. Self-hosted registries (Harbor, distribution) inherit their own Go or proxy TLS stack. A reverse proxy in front (NGINX/HAProxy with OpenSSL 3.5+) decides for that hop.
+- **Registries**: PQC also requires the registry endpoint to support ML-KEM. For Amazon ECR, see the `eks` skill. Self-hosted registries (Harbor, distribution) inherit their own Go or proxy TLS stack. A reverse proxy in front (NGINX/HAProxy with OpenSSL 3.5+) decides for that hop.
 
 ## Verification
 
@@ -78,7 +78,6 @@ sudo tcpdump -i any -w pull.pcap host registry.example.com & docker pull registr
 ## Sources
 
 - Mirantis MCR 29 documentation, "Post-Quantum Cryptography": https://docs.mirantis.com/mcr/29/security/post-quantum-cryptography.html (fetched 2026-12-04)
-- AWS, "AWS post-quantum readiness: confidentiality" (ECR endpoints): https://aws.amazon.com/security/post-quantum-cryptography/aws-pq-readiness-confidentiality/ (fetched 2026-12-04)
-- Kubernetes blog, "Post-Quantum Cryptography in Kubernetes" (Go 1.24 `X25519MLKEM768` default when `CurvePreferences` is nil): https://www.kubernetes.dev/blog/2025/07/18/pqc-in-k8s/ (fetched 2026-12-04)
-- Docker Engine 29 release notes: https://docs.docker.com/engine/release-notes/29/ (listed; not fetched)
-- Sigstore blog, "Sigstore & Post-Quantum Cryptography (2025)": https://blog.sigstore.dev/post-quantum-2025/ (listed; not fetched)
+- Docker Engine 28 and 29 release notes (Go runtime per release): https://docs.docker.com/engine/release-notes/28/ , https://docs.docker.com/engine/release-notes/29/ (fetched 2026-12-05 via github.com/docker/docs source)
+- Docker swarm PKI: https://docs.docker.com/engine/swarm/how-swarm-mode-works/pki/ (fetched 2026-12-05 via github.com/docker/docs source)
+- Go 1.24 release notes (`X25519MLKEM768` default): https://go.dev/doc/go1.24 (repo-wide verified fact; not re-fetched)

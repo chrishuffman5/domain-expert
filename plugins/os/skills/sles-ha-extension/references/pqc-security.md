@@ -1,6 +1,6 @@
 # SLES HA Extension Post-Quantum Cryptography (PQC)
 
-Last verified: 2026-12-04 against vendor documentation. Claims marked [UNVERIFIED] were not confirmed in a vendor source.
+Last verified: 2026-12-05 against vendor documentation. Claims marked [UNVERIFIED] were not confirmed in a vendor source.
 
 The HA stack (Corosync/knet, Pacemaker, crmsh, Hawk2, SBD, DRBD) has no PQC settings of its own. Its quantum exposure splits into symmetric pre-shared-key channels (already quantum-resistant at AES-256) and public-key channels (TLS, SSH) that inherit PQC from the SLES base OS. SUSE has published no HA-specific PQC statement as of 2026-12-04.
 

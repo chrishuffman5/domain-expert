@@ -17,7 +17,7 @@ Podman, Buildah, and Skopeo are Go programs that share the `containers/image` li
 ## Vendor PQC status
 
 - No Podman/containers-project PQC statement or roadmap was found in vendor documentation as of 2026-12-04.
-- **Inherited TLS**: Podman built with Go 1.24+ offers `X25519MLKEM768` by default, because Go enables it when `CurvePreferences` is unset (per the Kubernetes PQC blog's description of Go 1.24). That `containers/image` does not set `CurvePreferences` is [UNVERIFIED].
+- **Inherited TLS**: Podman built with Go 1.24+ offers `X25519MLKEM768` by default, because Go enables it when `CurvePreferences` is unset (Go 1.24 default; requires a Go 1.24+ toolchain and `go.mod` `go` line >= 1.24). That `containers/image` does not set `CurvePreferences` is [UNVERIFIED].
 - **SSH**: remote connections use Go's `golang.org/x/crypto/ssh`. PQ KEX support there depends on the x/crypto version vendored into the release [UNVERIFIED].
 - **Signatures**: GPG simple signing and sigstore signatures are classical. Sigstore has published PQC plans [UNVERIFIED production ML-DSA support].
 - **Registries**: AWS states ECR endpoints support hybrid PQ key exchange. Quay and other registries depend on their own front end.
@@ -60,7 +60,7 @@ ssh -Q kex | grep -i mlkem                                   # on the SSH server
 
 ## Sources
 
-- Kubernetes blog, "Post-Quantum Cryptography in Kubernetes" (Go 1.24 crypto/tls default behavior): https://www.kubernetes.dev/blog/2025/07/18/pqc-in-k8s/ (fetched 2026-12-04)
+- Go 1.24 release notes (crypto/tls `X25519MLKEM768` default): https://go.dev/doc/go1.24 (Go runtime vendor; not fetched in this batch)
 - AWS, "AWS post-quantum readiness: confidentiality" (ECR endpoints): https://aws.amazon.com/security/post-quantum-cryptography/aws-pq-readiness-confidentiality/ (fetched 2026-12-04)
 - Sigstore blog, "Sigstore & Post-Quantum Cryptography (2025)": https://blog.sigstore.dev/post-quantum-2025/ (listed; not fetched)
 - NIST FIPS 203 (ML-KEM): https://csrc.nist.gov/pubs/fips/203/final (standard; not re-fetched in this pass)

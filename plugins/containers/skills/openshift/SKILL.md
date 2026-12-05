@@ -369,6 +369,12 @@ oc rsh pod/myapp-abc123
 oc import-image myapp:latest --from=registry.example.com/myapp:latest --confirm
 ```
 
+## Official Vendor Sources
+Cite and fetch only these domains for OpenShift; anything else needs owner vetting.
+- Vendor: Red Hat
+- Domains: `docs.redhat.com`, `docs.openshift.com`, `www.redhat.com`, `developers.redhat.com`
+- Key pages: https://docs.redhat.com/en/documentation/openshift_container_platform/4.20/html/etcd/etcd-encrypt, https://www.redhat.com/en/blog/deeper-look-post-quantum-cryptography-support-red-hat-openshift-420-control-plane, https://docs.redhat.com/en/documentation/red_hat_openshift_service_mesh/3.3/html/installing/ossm-pqc-install
+
 ## Post-Quantum Cryptography (PQC)
 
 As of 2026-12, OpenShift 4.20 negotiates hybrid `X25519MLKEM768` on the API server, kubelet, scheduler, and controller-manager (inherited from Go 1.24). etcd is not yet PQC-enabled. Service Mesh 3.3 adds opt-in `X25519MLKEM768` for gateways and in-mesh mTLS. PQC is not available on FIPS-mode clusters for Service Mesh, and ML-DSA certificates are not supported.
@@ -378,9 +384,10 @@ As of 2026-12, OpenShift 4.20 negotiates hybrid `X25519MLKEM768` on the API serv
 - Always set `COMPLIANCE_POLICY: "pqc"` (pilot, plus ztunnel in ambient) and `meshConfig.tlsDefaults.ecdhCurves: [X25519MLKEM768]` for mesh PQC. Never expect it on FIPS clusters.
 - Always verify with OpenSSL 3.5+ `s_client -groups X25519MLKEM768`. Why: an older `oc` or API server silently downgrades.
 
-Read `references/pqc-security.md` for the exposure inventory, TLS profile and Service Mesh config, verification, and FIPS caveats.
+Read `references/encryption.md` for storage and transport encryption, PQ status, actions and sources, and `references/pqc-security.md` for the exposure inventory, TLS profile and Service Mesh config, verification, and FIPS caveats.
 
 ## Reference Files
 
 - `references/architecture.md` -- OCP architecture internals, Cluster Operators, RHCOS, MCO lifecycle, OLM architecture, Route controller, SCC evaluation, integrated registry. Read for architecture and design questions.
+- `references/encryption.md` -- Storage (etcd/Secrets/registry) and transport (TLS/mTLS) encryption defaults, PQ status, actions, sources. Read for encryption-at-rest, TLS or key-management questions.
 - `references/pqc-security.md` -- Post-quantum TLS status (4.20 control plane, etcd gap, Service Mesh PQC, FIPS), configuration, verification. Read for PQC/quantum-safe questions.
