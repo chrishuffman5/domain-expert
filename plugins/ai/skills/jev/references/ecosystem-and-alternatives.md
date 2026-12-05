@@ -1,6 +1,6 @@
 # Ecosystem: integrations, community tools and the company
 
-Read this when a user asks which framework already wraps jev, whether a community tool is trustworthy, or who makes jev. **Competing decision models (Gemini Decisions, OpenAI Decisions, Kev, Ollama and others) moved to `decision-model-alternatives.md`. Purchase routes and gateways are in `purchase-routes.md`.**
+Read this when a user asks which framework already wraps jev, whether a community tool is trustworthy, or who makes jev. **Competing decision models (Gemini Decisions, OpenAI Decisions, Ollama and others) moved to `decision-model-alternatives.md`. Purchase routes and gateways are in `purchase-routes.md`.**
 
 ## Identity
 

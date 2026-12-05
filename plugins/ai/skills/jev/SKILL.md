@@ -1,6 +1,6 @@
 ---
 name: jev
-description: "TypeSafe AI Jev/System One API and SDK operations: Jev 1.14/1.13, Choice/Score/Noul/Box schemas, state design, probability gates, image and long-context headers, direct /v1/systemone HTTP, typesafe-sdk (Python) and @typesafe-ai/sdk (JS), third-party purchase routes (Cloudflare typesafe/jev, Vercel AI Gateway, OpenRouter, DigitalOcean, Databricks), 401-vs-403 and other errors, limits, pricing, weaknesses, and porting jev code to wire-compatible APIs (Gemini/OpenAI Decisions shape differences, local /v1/systemone servers such as Kev and Ollama). WHEN: Jev, Jev 1.14, Jev 1.13, TypeSafe, typesafe.ai, systemone, system_one, typesafe/jev, typesafe-sdk, @typesafe-ai/sdk, Noul, Box question, jev-latest, Jev API/SDK/integration. DO NOT use for prompt-injection threat modeling (`ai-security`), MCP (`mcp`), agent loops/CLI harnesses, generic provider routing (`inference-providers`), general LLM choice (`model-selection`), LLM-as-judge (`evals`), Lightbend Typesafe/Scala, or deciding whether Jev fits versus other models and source-traced catalog comparisons; route model identity and suitability to `ai-models-specialist` when `ai-models` is installed."
+description: "TypeSafe AI Jev/System One API and SDK operations: Jev 1.14/1.13, Choice/Score/Noul/Box schemas, state design, probability gates, image and long-context headers, direct /v1/systemone HTTP, typesafe-sdk (Python) and @typesafe-ai/sdk (JS), third-party purchase routes (Cloudflare typesafe/jev, Vercel AI Gateway, OpenRouter, DigitalOcean, Databricks), 401-vs-403 and other errors, limits, pricing, weaknesses, and porting jev code to wire-compatible APIs (Gemini/OpenAI Decisions shape differences, local /v1/systemone servers such as Ollama). WHEN: Jev, Jev 1.14, Jev 1.13, TypeSafe, typesafe.ai, systemone, system_one, typesafe/jev, typesafe-sdk, @typesafe-ai/sdk, Noul, Box question, jev-latest, Jev API/SDK/integration. DO NOT use for prompt-injection threat modeling (`ai-security`), MCP (`mcp`), agent loops/CLI harnesses, generic provider routing (`inference-providers`), general LLM choice (`model-selection`), LLM-as-judge (`evals`), Lightbend Typesafe/Scala, or deciding whether Jev fits versus other models and source-traced catalog comparisons; route model identity and suitability to `ai-models-specialist` when `ai-models` is installed."
 license: MIT
 ---
 
@@ -26,7 +26,7 @@ Every fact here is a snapshot as of **2026-11-13**. Jev shipped 2026-09-15 and 1
 | Fan-out, Noul screen, companion Noul, confidence/probability routing, composite scoring, hybrid with an LLM | `references/patterns.md` |
 | Jaggedness, 1.14 caveats, injection evidence, tool-call gating, privacy, DPA, MCA, Trust Center, status | `references/limitations-and-security.md` |
 | Cost math, 64k/32k/262k limits, 32 MiB rules, full error table, 401-vs-403 defect, retry defaults | `references/pricing-limits-errors.md` |
-| Which APIs are wire-compatible with jev's, porting jev code to or from Gemini/OpenAI Decisions shapes, running local `/v1/systemone` servers (Kev, Ollama ≥ 0.35) | `references/decision-model-alternatives.md` |
+| Which APIs are wire-compatible with jev's, porting jev code to or from Gemini/OpenAI Decisions shapes, running local `/v1/systemone` servers (Ollama ≥ 0.35) | `references/decision-model-alternatives.md` |
 | Which framework wraps jev, community tools, company and funding | `references/ecosystem-and-alternatives.md` |
 | Model ids, alias targets, SDK release history, 1.14 vs 1.13 | `references/versions/jev-1.14.md`, `references/versions/jev-1.13.md` |
 | Whether Jev is the right model versus another decision or chat model; model-family comparisons | `ai-models-specialist` when the `ai-models` plugin is installed |
@@ -259,7 +259,7 @@ Whether to switch models is a selection question for `ai-models-specialist` when
 - **Gemini Decisions API** (`gemini-decision-1`): named map, but the shared field is `input`, Noul criteria are `true_description`/`false_description`, and Noul returns a `confidence` jev does not.
 - **OpenAI Decisions API** (`gpt-6-luna`): `input`, a questions **array** with `name`, `predicate` instead of `noul`, and probabilities as `[{value, probability}]`.
 - **AI SDK `experimental_decide`** hides all three shapes behind `boolean`/`choice`/`score`/`box`; calibration is not promised to match across providers, so re-tune thresholds after any port.
-- **Local `/v1/systemone` servers**: Kev (community project, `python -m kev.serve`) [UNVERIFIED] and Ollama ≥ 0.35 (`ollama pull nimble`, `tev1`) accept TypeSafe SDK requests with a changed base URL.
+- **Local `/v1/systemone` servers**: Ollama ≥ 0.35 (`ollama pull nimble`, `tev1`) accepts TypeSafe SDK requests with a changed base URL.
 - **Anthropic decision model: NOT FOUND** as of 2026-11-13; Claude structured outputs are not a decision-model API, so there is nothing wire-compatible to port to.
 
 Shapes, verbatim run commands and fallback facts: `references/decision-model-alternatives.md`.

@@ -286,7 +286,7 @@
     {
       "id": "jev-porting-pos",
       "skill": "jev",
-      "prompt": "I'm porting our jev triage code to the OpenAI Decisions API \u2014 how do state/questions/noul map to input, the questions array and predicate, and can I keep the TypeSafe SDK by pointing it at a local Kev server?",
+      "prompt": "I'm porting our jev triage code to the OpenAI Decisions API \u2014 how do state/questions/noul map to input, the questions array and predicate, and can I keep the TypeSafe SDK by pointing it at a local Ollama server?",
       "should_trigger": true
     },
     {
