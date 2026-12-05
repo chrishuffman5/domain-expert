@@ -299,6 +299,7 @@ Venafi supports bulk operations via API:
 As of 2026-12, Venafi (CyberArk) TLS Protect and CodeSign Protect support ML-DSA and SLH-DSA (announced 2024-10-02); actual PQC certificates also depend on the downstream CA, and endpoint TLS key exchange is set on each endpoint, not by Venafi.
 
 - Always use discovery and algorithm reports to inventory quantum-vulnerable certificates; that inventory is the migration plan.
+- Always report which certificates chain to an ECDSA P-256 CA key and restrict policy zones' issuing CAs accordingly: Chrome intends to stop trusting P-256 CA keys from 2027-03-15 (Google: https://blog.google/security/keeping-https-connections-safe-in-chrome/, fetched 2026-12-05). For private CAs, whether the change covers privately installed roots is [UNVERIFIED]; prefer P-384/RSA CA keys for new hierarchies.
 - Always confine ML-DSA to pilot policy folders backed by a PQC-capable CA; keep public-TLS policy classical.
 - Always enforce short maximum validity and automated provisioning so algorithm changes roll out with renewal.
 

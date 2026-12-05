@@ -59,6 +59,7 @@ In the Admin UI, Crypto Tokens list the key algorithm per alias; CA Activation /
 
 - Test production-scale CRL generation early: PQC signatures are not hash-and-sign, so large CRLs stream the full data to the HSM and can hit HSM network limits. Partition CRLs or use OCSP.
 - Keep CA keys in HSMs with PQC firmware roadmaps; ask vendors for ML-DSA/SLH-DSA firmware dates.
+- Never create classical CAs on secp256r1 (P-256) keys if browsers trust them: Chrome intends to stop trusting ECDSA P-256 CA keys from 2027-03-15 (Google, 2026-12-03); whether privately installed roots are in scope is [UNVERIFIED]. Use secp384r1 or RSA-3072+.
 - Run a parallel PQC hierarchy; cross-certify or dual-publish for legacy relying parties.
 - Shorten leaf validity in profiles and automate via ACME/EST/CMP.
 - Front admin and enrollment endpoints with TLS 1.3 + hybrid ML-KEM.
@@ -78,3 +79,4 @@ In the Admin UI, Crypto Tokens list the key algorithm per alias; CA Activation /
 - https://www.keyfactor.com/blog/another-step-into-the-pqc-future-inside-ejbca-9-3-and-signserver-7-3/ (located 2026-12-04 via search; not fetched)
 - https://www.rfc-editor.org/info/rfc9881 (fetched 2026-12-04)
 - https://datatracker.ietf.org/group/lamps/documents/ (fetched 2026-12-04)
+- https://blog.google/security/keeping-https-connections-safe-in-chrome/ (Google, Chrome Security Team, 2026-12-03; fetched 2026-12-05)

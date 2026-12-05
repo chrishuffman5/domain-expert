@@ -58,7 +58,7 @@ Packet capture: the ClientHello key_share contains group 0x11EC (X25519MLKEM768)
 
 - Keep the default short leaf lifetimes (24h) and passive revocation; quantum forgery risk on leaves is negligible.
 - Protect the root offline and keep intermediate keys in KMS/HSM; plan a root ceremony for a future PQ or hybrid root.
-- Use ECDSA P-384 for any new root if your policy requires a classical bridge, and do not give it a 20+ year validity.
+- Use ECDSA P-384 for any new root if your policy requires a classical bridge, and do not give it a 20+ year validity. Never keep P-256 CA keys for a CA that browsers trust: Chrome intends to stop trusting ECDSA P-256 CA keys from 2027-03-15 (Google, 2026-12-03); whether privately installed roots are in scope is [UNVERIFIED].
 - Front step-ca with a PQC-capable proxy only if you cannot run a version that negotiates ML-KEM.
 - Prefer OpenSSH 10+ on hosts trusting the step SSH CA so session KEX is hybrid ML-KEM.
 
@@ -72,3 +72,4 @@ Packet capture: the ClientHello key_share contains group 0x11EC (X25519MLKEM768)
 - https://smallstep.com/blog/post-quantum-cryptography-at-smallstep/ (fetched 2026-12-04)
 - https://github.com/smallstep/certificates/releases (fetched 2026-12-04)
 - https://datatracker.ietf.org/group/lamps/documents/ (fetched 2026-12-04)
+- https://blog.google/security/keeping-https-connections-safe-in-chrome/ (Google, Chrome Security Team, 2026-12-03; fetched 2026-12-05)

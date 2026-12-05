@@ -366,6 +366,7 @@ As of 2026-12, Application Gateway documents no PQC support or roadmap: its SSL 
 
 - **Put Azure Front Door in front** when internet traffic needs PQ key exchange now, and lock App Gateway to Front Door (`X-Azure-FDID` check or Private Link) so clients cannot bypass it.
 - **Always use `AppGwSslPolicy20220101S` or CustomV2 with TLS 1.3** meanwhile -- it is the prerequisite for any hybrid group later.
+- **Never let a listener (or Front Door) certificate chain to an ECDSA P-256 CA key after March 15, 2027** -- Chrome intends to stop trusting such CA keys then; check Key Vault/managed certificate chains and reissue if affected (Google: https://blog.google/security/keeping-https-connections-safe-in-chrome/, fetched 2026-12-05).
 - **Never assume the backend leg is PQ** -- App Gateway-to-backend (and Front Door-to-origin) TLS is classical; keep backends private (VNet, private endpoints).
 
 Read `references/pqc-security.md` for the exposure inventory, Front Door key exchange policy groups, verification and interim hardening.

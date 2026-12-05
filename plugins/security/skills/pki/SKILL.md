@@ -196,8 +196,11 @@ As of 2026-12, ML-DSA (RFC 9881), SLH-DSA (RFC 9909), ML-KEM (RFC 9935) and comp
 - Never issue new long-lived (15+ year) classical roots; NIST IR 8547 deprecates RSA/ECDSA after 2030 and disallows them after 2035.
 - Always automate renewal and shorten lifetimes now; with 47-day public certs by 2029 the algorithm swap becomes a renewal, not a project.
 - Never deploy stateful LMS/XMSS keys outside an HSM that enforces one-time state; never use FALCON in production.
+- Always inventory every TLS chain you serve for ECDSA P-256 (secp256r1) CA keys and replace affected certificates before 2027-03-15: Chrome intends to stop trusting P-256 CA keys then (full-page interstitial). Google advises a CA without a P-256 key (ideally CNSA 1.0-compliant), moving server keys off P-256, and hybrid X25519MLKEM768. Scope for enterprise-installed private roots is [UNVERIFIED].
 
 Read `references/pqc-security.md` for standards status (FIPS 203/204/205, SP 800-208, LAMPS RFCs, CA/B Forum), pure vs composite vs dual-chain strategy, migration order, verification commands, and CBOM inventory. Vendor specifics live in each CA/CLM skill's PQC section.
+
+Source for the Chrome P-256 CA deadline: https://blog.google/security/keeping-https-connections-safe-in-chrome/ (fetched 2026-12-05).
 
 ## Reference Files
 

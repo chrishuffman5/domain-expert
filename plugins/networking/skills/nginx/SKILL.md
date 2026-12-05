@@ -405,6 +405,7 @@ As of 2026-12, NGINX negotiates hybrid `X25519MLKEM768` in TLS 1.3 when built ag
 - **Always check `nginx -V` first.** PQC is decided by the linked OpenSSL, not the nginx version; OpenSSL 3.0.x builds (Debian 12, Ubuntu 22.04/24.04) cannot negotiate ML-KEM without the OQS provider.
 - **Always set the group list explicitly** on internet-facing servers: `ssl_ecdh_curve X25519MLKEM768:X25519:prime256v1;` -- PQ hybrid first, classical fallback for older clients. Never drop the classical groups unless every client is PQ-capable.
 - **Never forget the upstream leg.** There is no `proxy_ssl_ecdh_curve`; backend TLS uses OpenSSL defaults or `proxy_ssl_conf_command Groups ...`, and the backend must also support ML-KEM or the leg falls back to classical (harvest-now-decrypt-later exposure).
+- **Never serve an `ssl_certificate` chain containing an ECDSA P-256 CA key after March 15, 2027** -- Chrome intends to stop trusting such CA keys then; reissue from a CA without a P-256 key. CA keys only, not `prime256v1` in `ssl_ecdh_curve` (Google: https://blog.google/security/keeping-https-connections-safe-in-chrome/, fetched 2026-12-05).
 - **Verify, don't assume**: `openssl s_client -groups X25519MLKEM768 -tls1_3 -connect host:443` must print `Negotiated TLS1.3 group: X25519MLKEM768`.
 
 Read `references/pqc-security.md` for the exposure inventory, distro/OpenSSL matrix, upstream configuration, verification and interim hardening.

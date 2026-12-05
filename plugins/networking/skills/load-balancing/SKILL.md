@@ -357,6 +357,7 @@ Load balancers are the main place to deploy hybrid ML-KEM key exchange, because 
 - **Always treat both legs separately.** Client-side and LB-to-backend TLS are independent handshakes; a PQ front end with a classical backend leg still leaves harvest-now-decrypt-later exposure.
 - **Always keep classical fallback groups** (`X25519`, `P-256`) after the PQ hybrid for internet-facing listeners; PQ-only (or CNSA 2.0 `SecP384r1MLKEM1024`-only) configs break older clients.
 - **Never assume defaults are PQ** -- check the TLS library version, the security policy name, or the configured group list, then prove it with `openssl s_client -groups X25519MLKEM768 -tls1_3 -connect host:443`.
+- **Never let a certificate on any TLS terminator chain to an ECDSA P-256 CA key after March 15, 2027** -- Chrome intends to stop trusting such CA keys then (full-page interstitial); inventory every listener's chain now. This concerns CA keys, not the `P-256` key-exchange group (Google: https://blog.google/security/keeping-https-connections-safe-in-chrome/, fetched 2026-12-05).
 - **Prioritise key exchange over signatures**: certificates can follow the CA/browser roadmap; recorded traffic cannot be re-protected later.
 
 Per-platform status, directives and verification live in each technology skill's PQC section: see the `nginx`, `haproxy`, `envoy`, `f5-bigip`, `netscaler`, `aws-lb` and `azure-appgw` skills.

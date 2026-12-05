@@ -303,6 +303,7 @@ As of 2026-12, BIG-IP supports hybrid `X25519MLKEM768` in TLS 1.3 on Client SSL 
 - **Always enable PQC through a cipher rule** (`dh-groups X25519MLKEM768:DEFAULT`) in a cipher group on the Client SSL profile, with TLS 1.3 enabled (remove `no-tlsv1.3`). PQ groups are TLS 1.3 only.
 - **Never assume the pool leg is protected.** Before 21.1 F5 documents PQC only on the client side; plan 21.1 for Server SSL profiles or keep backends on trusted segments.
 - **Migrate off `X25519KYBER768`** -- F5 marks it for deprecation and current browsers negotiate only the ML-KEM group.
+- **Never attach a cert/chain to a Client SSL profile that contains an ECDSA P-256 CA key after March 15, 2027** -- Chrome intends to stop trusting such CA keys then; reissue from a CA without a P-256 key (Google: https://blog.google/security/keeping-https-connections-safe-in-chrome/, fetched 2026-12-05).
 - **Verify** with `openssl s_client -groups X25519MLKEM768 -tls1_3 -connect vip:443` and `tmsh list ltm cipher rule`.
 
 Read `references/pqc-security.md` for the exposure inventory, version matrix, tmsh configuration (client and server side), CNSA 2.0 notes, verification and interim hardening.

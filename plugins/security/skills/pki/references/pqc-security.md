@@ -57,9 +57,10 @@ Notes:
 - **TLS server certificates**: no PQC algorithm is permitted in the TLS Baseline Requirements as of 2026-12-04. Competing ML-DSA ballot proposals were discussed in the Server Certificate Working Group in 2026 [UNVERIFIED: ballot numbers and outcome not confirmed]. DigiCert states CertCentral does not issue publicly trusted ML-DSA, SLH-DSA, or ML-KEM certificates.
 - **S/MIME**: Ballot SMC-013 "Enable PQC Algorithms for S/MIME" (CA/B Forum, 2025-07) [UNVERIFIED: confirm adoption and permitted parameter sets in the current S/MIME BR before issuing].
 - **Merkle Tree Certificates (MTC)**: Let's Encrypt (2026-06-03) chose MTCs as its path for post-quantum Web PKI authentication, targeting a staging environment in late 2026 and production in 2027, because ML-DSA-44 signatures (2,420 bytes vs 64 for P-256) push a full chain past ~10 KB per handshake.
+- **Chrome ECDSA P-256 CA distrust** (Google, 2026-12-03): starting **2027-03-15**, Chrome intends to stop trusting CA keys using ECDSA P-256 (secp256r1); a site whose chain contains such a CA key gets a full-page interstitial. Google advises: get a replacement certificate before then from a CA that does not use a P-256 key (ideally CNSA 1.0-compliant), migrate your own server keys off P-256, and adopt hybrid X25519MLKEM768; Google says it has contacted all CAs using affected keys. Chrome will also support Merkle Tree Certificates, with CA availability targeted for early 2027. Not stated by Google [UNVERIFIED]: whether locally/enterprise-installed private roots are in scope, whether roots, intermediates or both count beyond "any certificate in the chain", the Chrome version, and how P-384/RSA CA keys are treated.
 - **Lifetimes**: Ballot SC-081v3 (April 2025; schedule below from memory of the ballot text, re-check the BR before quoting) cuts maximum TLS validity to 200 days from 2026-03-15, 100 days from 2027-03-15, and 47 days from 2029-03-15, with DCV reuse falling to 10 days [UNVERIFIED]. Short lifetimes are what make a future algorithm swap of leaf certificates a renewal event rather than a project.
 
-Directive: for the public web, deploy hybrid ML-KEM key exchange now and keep classical (ECDSA P-256/P-384) certificates. Never plan on publicly trusted ML-DSA TLS leaves before a BR ballot and root program policy allow them.
+Directive: for the public web, deploy hybrid ML-KEM key exchange now and keep classical certificates, but never let a chain served to Chrome contain an ECDSA P-256 CA key after 2027-03-15, and move server (leaf) keys off P-256 as Google advises. Never plan on publicly trusted ML-DSA TLS leaves before a BR ballot and root program policy allow them.
 
 ## 3. Migration strategies
 
@@ -112,6 +113,11 @@ openssl s_client -connect host:443 -groups X25519MLKEM768 -brief </dev/null 2>&1
 # What algorithm signed each cert in the chain?
 openssl s_client -connect host:443 -showcerts </dev/null 2>/dev/null | grep -E "^ *[0-9]+ s:|a:PKEY|v:NotBefore"
 #   the "a:PKEY: ... sigalg: ..." line per chain element shows key and signature algorithm (OpenSSL 3.2+)
+# Chrome P-256 CA distrust (2027-03-15): list key curves of every CA cert in the served chain
+openssl s_client -connect host:443 -servername host -showcerts </dev/null 2>/dev/null \
+  | openssl crl2pkcs7 -nocrl -certfile /dev/stdin | openssl pkcs7 -print_certs -text -noout \
+  | grep -E "Subject:|Issuer:|ASN1 OID|CA:TRUE"
+#   prime256v1 on any CA:TRUE cert = affected. The root is usually not sent: look up the last Issuer's key in the trust store too.
 # Windows
 certutil -dump ca.cer      # look for ML-DSA OID 2.16.840.1.101.3.4.3.17/18/19
 ```
@@ -123,7 +129,7 @@ Size check: measure handshake bytes with `openssl s_client -msg` or a packet cap
 ## 6. Interim hardening (until PQC certs are deployable)
 
 - Always enable hybrid ML-KEM key exchange on every TLS endpoint you terminate; it protects confidentiality regardless of the certificate algorithm.
-- Prefer ECDSA P-384 or RSA-3072+ for new long-lived CAs only as a bridge; NIST IR 8547 deprecates them all after 2030, so plan replacement, not extension.
+- Never create new CA keys on ECDSA P-256 (Chrome distrust from 2027-03-15). Prefer ECDSA P-384 or RSA-3072+ for new long-lived CAs only as a bridge (Google did not state their treatment); NIST IR 8547 deprecates them all after 2030, so plan replacement, not extension.
 - Shorten lifetimes: leaves to 90 days or less now (47 days is mandatory for public TLS from 2029-03-15), intermediates to 5 years or less, so the PQC swap is routine.
 - Automate everything (ACME, EST, CMP, cert-manager, TLM/Venafi). Manual issuance is the main blocker to algorithm agility.
 - Keep root validity aligned with expected PQC cutover; avoid minting new 25-year RSA roots.
@@ -157,3 +163,4 @@ Size check: measure handshake bytes with `openssl s_client -msg` or a packet cap
 - https://nvlpubs.nist.gov/nistpubs/ir/2026/NIST.IR.8547.pdf (located 2026-12-04 via search; page not fetched, fetch budget exhausted)
 - https://www.rfc-editor.org/info/rfc9881 (fetched 2026-12-04)
 - https://datatracker.ietf.org/group/lamps/documents/ (fetched 2026-12-04)
+- https://blog.google/security/keeping-https-connections-safe-in-chrome/ (Google, Chrome Security Team, 2026-12-03; fetched 2026-12-05)

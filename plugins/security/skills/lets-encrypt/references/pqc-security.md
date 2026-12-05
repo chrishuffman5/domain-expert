@@ -20,6 +20,7 @@ Standards background (RFC 9881, CA/B Forum, Merkle Tree Certificates) is in the 
 - **Plan**: Let's Encrypt is "planning to support **Merkle Tree Certificates** as the path forward for the post-quantum Web PKI". Targets: **MTC staging environment in late 2026**, **production-ready environment in 2027**, no GA date. Post-quantum certificates will remain free and automated through ACME clients.
 - **ML-DSA X.509**: not a committed deliverable; LE tracks RFC 9881 and `draft-ietf-tls-mldsa` and notes ML-DSA-44 signatures (2,420 bytes vs 64 for ECDSA P-256) would push a handshake past ~10 KB.
 - **PQ key exchange on LE infrastructure**: not stated in the post. LE urges server operators to enable hybrid ML-KEM because major browsers and OSes already support it.
+- **Chrome (Google, 2026-12-03)**: from 2027-03-15 Chrome intends to stop trusting CA keys using ECDSA P-256; Chrome will support Merkle Tree Certificates, with CA availability targeted for early 2027. Check the key type of each CA certificate your LE chain uses; which LE intermediates/roots (if any) are affected is not stated in the sources here [UNVERIFIED].
 - **CA/B Forum**: no PQC algorithm is allowed in public TLS certificates yet, so no public CA can issue ML-DSA TLS leaves (see `pki`).
 
 ## 3. Configuration (what you control)
@@ -34,7 +35,7 @@ ssl_ecdh_curve X25519MLKEM768:X25519:prime256v1;
 
 - Caddy and other Go servers inherit Go crypto/tls, which offers X25519MLKEM768 by default on Go 1.24+ builds [UNVERIFIED for your Caddy version].
 
-- Prefer ECDSA P-256 certificate keys (`certbot --key-type ecdsa`) for smaller handshakes; that leaves byte budget for ML-KEM key shares.
+- Prefer ECDSA certificate keys (`certbot --key-type ecdsa`) for smaller handshakes; that leaves byte budget for ML-KEM key shares. Google advises moving server keys off P-256, so request P-384 (`--elliptic-curve secp384r1`).
 - Keep ACME clients current so you can opt into MTC/PQ profiles when LE ships them (ACME profiles are how LE already exposes 6-day and 45-day certs).
 
 ## 4. Verification
@@ -62,3 +63,4 @@ Browser check: Chrome DevTools > Security shows the key exchange group (X25519ML
 
 - https://letsencrypt.org/2026/06/03/pq-certs.html (fetched 2026-12-04)
 - https://www.rfc-editor.org/info/rfc9881 (fetched 2026-12-04)
+- https://blog.google/security/keeping-https-connections-safe-in-chrome/ (Google, Chrome Security Team, 2026-12-03; fetched 2026-12-05)

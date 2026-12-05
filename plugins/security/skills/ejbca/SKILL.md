@@ -376,5 +376,6 @@ As of 2026-12, EJBCA supports ML-DSA-44/65/87 and ML-KEM-512/1024 (client certs 
 - Never enroll ML-KEM keys with PKCS#10; use CMP with encrCert POP, CRMF, or CA-generated keys (KEM keys cannot sign a CSR).
 - Always load-test CRL generation with PQC keys; ML-DSA is not hash-and-sign, so large CRLs stress network HSMs.
 - Never use Falcon keys in production; they are pre-standard.
+- Always check for ECDSA P-256 (secp256r1/prime256v1) CA keys on CAs that browsers trust: Chrome intends to stop trusting P-256 CA keys from 2027-03-15 (Google: https://blog.google/security/keeping-https-connections-safe-in-chrome/, fetched 2026-12-05); scope for private roots is [UNVERIFIED]. Use secp384r1 or RSA for new classical CAs.
 
 Read `references/pqc-security.md` for the algorithm/version matrix, HSM list, enrollment constraints, CLI, and verification.

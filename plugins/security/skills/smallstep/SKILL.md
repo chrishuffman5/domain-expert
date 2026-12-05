@@ -79,6 +79,8 @@ step ca init \
 #   Intermediate CA key: ~/.step/secrets/intermediate_ca_key (encrypted)
 ```
 
+Check the generated CA key type with `step certificate inspect ~/.step/certs/root_ca.crt` (default is ECDSA, P-256 assumed [UNVERIFIED for your version]). If browsers trust this CA, Chrome intends to stop trusting ECDSA P-256 CA keys from 2027-03-15 (whether private roots are in scope is [UNVERIFIED]); for new hierarchies create P-384 root/intermediate keys with `step certificate create --kty EC --crv P-384 --profile root-ca` and pass them via `step ca init --root --key`.
+
 ### Start the CA
 
 ```bash
@@ -454,5 +456,6 @@ As of 2026-12, step-ca (> v0.28.3) and step CLI (> v0.28.6) support hybrid X2551
 - Always enable and verify X25519MLKEM768 on the CA endpoint; enrollment traffic carries tokens and is harvest-now-decrypt-later exposed.
 - Always keep short leaf lifetimes and offline roots; signature migration waits on Smallstep's hybrid-CA roadmap.
 - Never assume PQ protection from the CA alone; both client and server must offer ML-KEM or the handshake falls back silently.
+- Always check whether your root/intermediate keys are ECDSA P-256 if browsers trust them: Chrome intends to stop trusting P-256 CA keys from 2027-03-15 (Google: https://blog.google/security/keeping-https-connections-safe-in-chrome/, fetched 2026-12-05); scope for private roots is [UNVERIFIED]. Prefer P-384 or RSA CA keys for new hierarchies.
 
 Read `references/pqc-security.md` for version details, GODEBUG configuration, verification, and the hybrid-CA roadmap.

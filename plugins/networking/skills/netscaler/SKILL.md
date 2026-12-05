@@ -278,6 +278,7 @@ As of 2026-12, NetScaler ADC 14.1 (and 13.1) documents "Support for Hybrid Post-
 - **Always enable TLS 1.3** on the vServer/profile and bind the hybrid PQ curve first with classical `X_25519`/`P_256` after it -- never PQ-only on public vServers.
 - **Never assume the back-end leg is PQ.** SSL bridging to services stays classical; keep it on trusted segments or front backends with a PQ-capable proxy.
 - **Prioritise Gateway/ICA vServers** -- remote-access sessions are the highest harvest-now-decrypt-later value.
+- **Never bind a certkey whose linked CA chain contains an ECDSA P-256 CA key after March 15, 2027** -- Chrome intends to stop trusting such CA keys then; reissue from a CA without a P-256 key. CA keys only, not the `P_256` curve binding (Google: https://blog.google/security/keeping-https-connections-safe-in-chrome/, fetched 2026-12-05).
 - **Verify** with `openssl s_client -groups X25519MLKEM768 -tls1_3 -connect vip:443` (OpenSSL 3.5+).
 
 Read `references/pqc-security.md` for the exposure inventory, configuration pattern, verification (nstrace) and interim hardening.

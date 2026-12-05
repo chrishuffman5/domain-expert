@@ -346,7 +346,8 @@ example.com. CAA 0 issuewild "letsencrypt.org"  # for wildcard
 As of 2026-12, Let's Encrypt issues only RSA/ECDSA certificates; it plans Merkle Tree Certificates for post-quantum Web PKI, targeting staging in late 2026 and production in 2027. CA/Browser Forum rules permit no PQC in public TLS certs yet.
 
 - Always enable hybrid X25519MLKEM768 on your web server or load balancer; that is the quantum protection available today and it is independent of the certificate.
-- Always prefer ECDSA certificate keys and fully automated renewal so a future MTC/PQ profile is a client-config change.
+- Always prefer ECDSA certificate keys and fully automated renewal so a future MTC/PQ profile is a client-config change. Google advises moving server keys off P-256, so prefer P-384 leaf keys.
+- Always check which key types the CA certificates (intermediate and root) in your Let's Encrypt chain use (`openssl s_client -showcerts`): Chrome intends to stop trusting ECDSA P-256 CA keys from 2027-03-15 (Google: https://blog.google/security/keeping-https-connections-safe-in-chrome/, fetched 2026-12-05). See `pki`.
 - Never wait for PQC certificates before fixing key exchange; harvest-now-decrypt-later applies now.
 
 Read `references/pqc-security.md` for the MTC plan, server-side ML-KEM config, and verification.

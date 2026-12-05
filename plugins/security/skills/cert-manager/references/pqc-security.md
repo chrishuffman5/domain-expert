@@ -35,12 +35,13 @@ spec:
   renewBefore: 240h
   privateKey:
     algorithm: ECDSA
-    size: 256
+    size: 384             # Google advises moving server keys off P-256
     rotationPolicy: Always
 ```
 
 - Enable hybrid ML-KEM where TLS actually terminates: ingress controllers (ingress-nginx/nginx on OpenSSL 3.5+, Envoy/Istio on BoringSSL, Traefik/Caddy on Go 1.24+), not in cert-manager.
 - Use trust-manager to distribute a future PQC private root alongside the classical root, so workloads trust both during migration.
+- For in-cluster `CA`/`SelfSigned` issuers, never give the CA certificate an ECDSA P-256 key if browsers trust it: Chrome intends to stop trusting P-256 CA keys from 2027-03-15 (Google, 2026-12-03); whether privately installed roots are in scope is [UNVERIFIED]. Use P-384 or RSA for new hierarchies.
 - For in-cluster `CA` issuers, keep the CA keypair outside the cluster (Vault, KMS, external issuer) and plan its replacement before 2030 (NIST IR 8547).
 
 ## 4. Verification
@@ -73,3 +74,4 @@ cmctl status certificate api-tls -n production
 - https://docs.keyfactor.com/ejbca/9.6/post-quantum-cryptography-keys-and-signatures (fetched 2026-12-04)
 - https://docs.digicert.com/en/platform-overview/digicert-solutions-for-post-quantum-computing.html (fetched 2026-12-04)
 - https://letsencrypt.org/2026/06/03/pq-certs.html (fetched 2026-12-04)
+- https://blog.google/security/keeping-https-connections-safe-in-chrome/ (Google, Chrome Security Team, 2026-12-03; fetched 2026-12-05)

@@ -194,7 +194,7 @@ spec:
   secretName: internal-ca-tls
   privateKey:
     algorithm: ECDSA
-    size: 256
+    size: 384    # not 256: Chrome intends to distrust P-256 CA keys from 2027-03-15 (see PQC)
   issuerRef:
     name: selfsigned
     kind: ClusterIssuer
@@ -449,6 +449,7 @@ As of 2026-12-05, released cert-manager (1.21) offers RSA, ECDSA, and Ed25519; `
 - Always enable X25519MLKEM768 at the ingress controller or mesh that terminates TLS.
 - Always set short `duration` and `rotationPolicy: Always` so an algorithm switch rolls out on renewal.
 - Always use trust-manager to distribute a future PQC root alongside the classical root during migration.
+- Never use ECDSA P-256 keys for `SelfSigned`/`CA` issuer CA certificates (`isCA: true`) that browsers trust: Chrome intends to stop trusting P-256 CA keys from 2027-03-15 (Google: https://blog.google/security/keeping-https-connections-safe-in-chrome/, fetched 2026-12-05); whether that covers privately installed roots is [UNVERIFIED]. Use P-384 or RSA for new hierarchies, and for ACME/external issuers check the issuing CA's key type.
 
 Read `references/encryption.md` for storage and transport encryption, PQ status, actions and sources, and `references/pqc-security.md` for issuer-dependent PQC status, verification, and interim hardening.
 

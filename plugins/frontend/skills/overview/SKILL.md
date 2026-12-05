@@ -99,6 +99,7 @@ As of 2026-12, PQC for a web frontend is decided at the TLS endpoint, never in f
 - Never promise PQC primitives in browser code: browser WebCrypto has no standardized ML-KEM/ML-DSA as of 2026-12; Node 24.7+ exposes them server-side only.
 - Never "encrypt" secrets in the browser with RSA/ECDH before sending them; it adds quantum-breakable crypto and no protection beyond TLS. Keep secrets server-side.
 - Count every origin a page talks to (static host, APIs, auth, third-party scripts) in the inventory; one classical-only API leaves request bodies open to harvest-now-decrypt-later.
+- Always confirm the certificate chain your CDN, host or Node server presents contains no ECDSA P-256 CA key: from March 15, 2027 Chrome intends to stop trusting such CA keys and shows a full-page interstitial, so the whole site breaks for Chrome users. Managed CDN certificates count too; ask the provider.
 - Runtime and proxy detail: the `nodejs`, `nginx` and `aspnet-core` skills; standards: the `pki` and security `overview` skills.
 
-Sources: https://docs.aws.amazon.com/sdkref/latest/guide/pqtls-details.html (fetched 2026-12-04 by an earlier agent); https://support.apple.com/en-gb/122756 (fetched 2026-12-04 by an earlier agent); https://nodejs.org/api/webcrypto.md (fetched 2026-12-04 by an earlier agent).
+Sources: https://docs.aws.amazon.com/sdkref/latest/guide/pqtls-details.html (fetched 2026-12-04 by an earlier agent); https://support.apple.com/en-gb/122756 (fetched 2026-12-04 by an earlier agent); https://nodejs.org/api/webcrypto.md (fetched 2026-12-04 by an earlier agent); https://blog.google/security/keeping-https-connections-safe-in-chrome/ (fetched 2026-12-05).

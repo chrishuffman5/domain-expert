@@ -281,6 +281,7 @@ As of 2026-12, ALB and NLB support hybrid ML-KEM (`X25519MLKEM768`, `SecP256r1ML
 
 - **Always set `ssl_policy` explicitly** (e.g. `ELBSecurityPolicy-TLS13-1-2-Res-PQ-2025-09`, or a `-FIPS-PQ-` variant). Only the console defaults to a PQ policy; CLI/CloudFormation/CDK/Terraform default to classical `ELBSecurityPolicy-2016-08`.
 - **The backend policy follows the listener policy** -- a PQ listener makes ELB offer ML-KEM to HTTPS/TLS targets, but targets must also support it. With NLB TLS passthrough, PQC is entirely the target's job.
+- **Never let a listener certificate (ACM or imported) chain to an ECDSA P-256 CA key after March 15, 2027** -- Chrome intends to stop trusting such CA keys then; check each chain's CA key types and reissue if affected (Google: https://blog.google/security/keeping-https-connections-safe-in-chrome/, fetched 2026-12-05).
 - **Measure before tightening**: ALB connection logs (`tls_keyexchange`) and NLB access logs (`tls_named_group`) show which clients negotiate PQ.
 - For NSS/CNSA 2.0, move to an RFC 9151 interop policy first, then a CNSA 2.0 interop policy (ALB).
 

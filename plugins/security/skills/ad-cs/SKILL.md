@@ -187,6 +187,7 @@ As of 2026-12, AD CS supports pure ML-DSA-44/65/87 CAs and certificates on Windo
 - Always use CNG KSP templates with purpose Signature and no Key Encipherment/Key Agreement/EFS/Secure E-mail; ML-DSA cannot encrypt.
 - Never move NDES/SCEP or third-party relying parties to ML-DSA without testing; NDES does not support it and many apps cannot parse ML-DSA certs.
 - Always remediate ESC1 to ESC16 first; algorithm strength does not fix template abuse.
+- Always check whether any classical CA key is ECDSA_P256 if browsers trust the CA: Chrome intends to stop trusting P-256 CA keys from 2027-03-15 (Google: https://blog.google/security/keeping-https-connections-safe-in-chrome/, fetched 2026-12-05); scope for enterprise-installed roots is [UNVERIFIED]. Use ECDSA_P384 or RSA-3072+ for new classical CAs.
 
 Read `references/encryption.md` for storage and transport encryption, PQ status, actions and sources, and `references/pqc-security.md` for Microsoft prerequisites, template settings, verification with certutil, interim hardening, and gaps.
 

@@ -382,6 +382,7 @@ As of 2026-12, HAProxy Enterprise 3.2+ and Community 3.3+ (HAProxy Technologies 
 - **Always run `haproxy -vv` first.** PQC is decided by the TLS library (AWS-LC or OpenSSL 3.5+), not the HAProxy version alone.
 - **Always set both legs**: `ssl-default-bind-curves X25519MLKEM768:SecP256r1MLKEM768:X25519:P-384:P-256` for clients and `ssl-default-server-curves` with the same list for backends. The backend handshake is independent and stays classical otherwise.
 - **Never deploy CNSA-only `SecP384r1MLKEM1024` globally without staging** -- it has no classical fallback and breaks non-PQ clients.
+- **Never bind a `crt` whose chain contains an ECDSA P-256 CA key after March 15, 2027** -- Chrome intends to stop trusting such CA keys then; reissue from a CA without a P-256 key. CA keys only, not the `P-256` curve list (Google: https://blog.google/security/keeping-https-connections-safe-in-chrome/, fetched 2026-12-05).
 - **Verify** with `bssl s_client -curves SecP256r1MLKEM768 -connect host:443` or `openssl s_client -groups X25519MLKEM768 -tls1_3`.
 
 Read `references/pqc-security.md` for the exposure inventory, version/library matrix, Option A/B configs, per-bind overrides, verification and interim hardening.

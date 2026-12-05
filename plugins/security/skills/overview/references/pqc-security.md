@@ -24,6 +24,7 @@ A cryptographically relevant quantum computer (CRQC) running Shor's algorithm br
   - Operating systems: prefer by 2027, exclusive by 2033
   - Niche equipment, custom and legacy apps: update or replace by 2033
   - All NSS quantum-resistant by 2035
+- **Google Chrome** (announced 2026-12-03): from **2027-03-15** Chrome intends to stop trusting CA keys using ECDSA P-256; sites whose chain contains one get a full-page interstitial. Inventory every TLS chain for P-256 CA keys and replace affected certificates before then (detail and commands in `pki`). Chrome will also support Merkle Tree Certificates, with CA availability targeted for early 2027.
 - **EU**: coordinated roadmap targets high-risk systems by end of 2030 and broad migration by 2035 (as cited by Let's Encrypt, 2026-06).
 - **IETF**: hybrid TLS key exchange `X25519MLKEM768` is the deployed default in major browsers and CDNs; ML-DSA in X.509 is RFC 9881 (details in the `pki` skill).
 
@@ -71,3 +72,4 @@ A cryptographically relevant quantum computer (CRQC) running Shor's algorithm br
 - https://nvlpubs.nist.gov/nistpubs/ir/2026/NIST.IR.8547.pdf (located 2026-12-04 via search; page not fetched)
 - https://csrc.nist.gov/Projects/stateful-hash-based-signatures (located 2026-12-04 via search; page not fetched)
 - https://datatracker.ietf.org/group/lamps/documents/ (fetched 2026-12-04)
+- https://blog.google/security/keeping-https-connections-safe-in-chrome/ (Google, Chrome Security Team, 2026-12-03; fetched 2026-12-05)

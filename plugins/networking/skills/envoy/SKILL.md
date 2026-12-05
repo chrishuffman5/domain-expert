@@ -331,6 +331,7 @@ As of 2026-12, Envoy (BoringSSL and BoringSSL-FIPS builds, observed working in 1
 
 - **Always set `ecdh_curves: ["X25519MLKEM768", "X25519", "P-256"]` explicitly** on both `DownstreamTlsContext` and `UpstreamTlsContext` -- don't rely on defaults, which historically contain no PQ group.
 - **Always pin `tls_maximum_protocol_version: TLSv1_3` on upstream contexts.** Upstream max can default to TLS 1.2, which silently disables PQ groups on the backend/mesh leg.
+- **Never serve `tls_certificates`/SDS chains containing an ECDSA P-256 CA key after March 15, 2027** -- Chrome intends to stop trusting such CA keys then; reissue from a CA without a P-256 key. CA keys only, not the `P-256` ECDH curve (Google: https://blog.google/security/keeping-https-connections-safe-in-chrome/, fetched 2026-12-05).
 - **Never treat accepted config as proof.** Check `ssl.curves.X25519MLKEM768` in `/stats` increases on new connections.
 - With a control plane (Istio, Consul 2.1+, Envoy Gateway, OpenShift Service Mesh), set PQ groups through the control plane, not by patching Envoy -- see the `istio` skill for mesh-wide settings.
 

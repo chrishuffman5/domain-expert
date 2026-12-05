@@ -52,6 +52,7 @@ Check `vcert` flag names against your installed version (`vcert pickup -h`).
 
 - Use discovery (network and CA import) to build a complete certificate inventory with algorithm, owner, and expiry; this is the CBOM base.
 - Enforce maximum validity in policy (align with CA/B: 200 days from 2026-03-15, 47 days by 2029-03-15) and automate renewal/provisioning.
+- Flag every certificate whose chain contains an ECDSA P-256 CA key and replace it before 2027-03-15 (Chrome distrust, Google 2026-12-03); public-CA issuing templates must point at CAs without P-256 keys, and Google advises moving server keys off P-256 too (tighten `Allowed Key Types` beyond `ECDSA P-256+`).
 - Ban new long-lived RSA/ECDSA private roots in policy; require a PQC-capable CA for new private hierarchies.
 - Prefer central key generation in HSMs and short provisioning paths over TLS 1.3.
 
@@ -67,3 +68,4 @@ Check `vcert` flag names against your installed version (`vcert pickup -h`).
 - https://www.cyberark.com/resources/machine-identity-security/cyberark-certificate-manager-saas (located 2026-12-04 via search; not fetched)
 - https://learn.microsoft.com/windows-server/identity/ad-cs/ml-dsa-overview (fetched 2026-12-04)
 - https://docs.keyfactor.com/ejbca/9.6/post-quantum-cryptography-keys-and-signatures (fetched 2026-12-04)
+- https://blog.google/security/keeping-https-connections-safe-in-chrome/ (Google, Chrome Security Team, 2026-12-03; fetched 2026-12-05)

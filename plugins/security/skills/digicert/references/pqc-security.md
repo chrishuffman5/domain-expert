@@ -41,7 +41,7 @@ Standards background is in the `pki` skill's PQC reference.
 
 - **TLM**: create a certificate profile on a Private CA with an ML-DSA (or SLH-DSA) issuing CA, then issue via the "Issue PQC ML-DSA (Dilithium) certificates" workflow (TLM docs). Use batch issuance for fleets.
 - **TrustEdge CLI** for devices: generate an ML-DSA key and CSR on the device and enroll over EST (preferred) or SCEP against the Private CA/TLM profile. Use the command syntax from DigiCert's TrustEdge docs; never guess flag names.
-- **Public TLS**: keep ECDSA P-256/P-384 certs from CertCentral and enable hybrid X25519MLKEM768 on your TLS terminators.
+- **Public TLS**: keep ECDSA certs from CertCentral and enable hybrid X25519MLKEM768 on your TLS terminators. Confirm the issuing CA chain uses no ECDSA P-256 CA key (Chrome distrust from 2027-03-15, Google 2026-12-03) and prefer P-384 leaf keys, as Google advises moving server keys off P-256.
 - **Code signing**: pilot ML-DSA/SLH-DSA signing in Software Trust Manager for internal artifacts; keep classical signatures for public OS trust (Authenticode/Apple/Android verifiers) until they accept PQC [UNVERIFIED for platform acceptance].
 
 ## 4. Verification
@@ -72,3 +72,4 @@ In TLM, inventory views and discovery scans report algorithm per certificate; us
 - https://docs.digicert.com/en/trust-lifecycle-manager/post-quantum-cryptography-pqc.html (fetched 2026-12-04)
 - https://docs.digicert.com/en/trust-lifecycle-manager/post-quantum-cryptography-pqc/issue-pqc-dilithium-certificates.html (located 2026-12-04 via search; not fetched, fetch budget exhausted)
 - https://docs.digicert.com/zf/digicert-private-ca/use-post-quantum-cryptography.html (located 2026-12-04 via search; not fetched)
+- https://blog.google/security/keeping-https-connections-safe-in-chrome/ (Google, Chrome Security Team, 2026-12-03; fetched 2026-12-05)
