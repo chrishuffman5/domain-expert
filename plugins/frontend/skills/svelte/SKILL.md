@@ -17,7 +17,7 @@ This skill covers Svelte 5 and SvelteKit 2, including:
 - SSR and rendering modes: `ssr`, `csr`, `prerender` per route, streaming, selective hydration
 - Adapters: `adapter-auto`, `adapter-node`, `adapter-static`, `adapter-vercel`, `adapter-cloudflare`
 - Hooks: `handle`, `handleError`, `handleFetch` in `hooks.server.js`
-- Environment variables: `$env/static/private`, `$env/static/public`, `$env/dynamic/private`, `$env/dynamic/public`
+- Environment variables: `$app/env/private`, `$app/env/public` (SvelteKit 3); legacy `$env/static/private`, `$env/static/public`, `$env/dynamic/private`, `$env/dynamic/public` (deprecated in SvelteKit 3)
 - Shared state: `.svelte.ts` modules with `$state` for cross-component state
 - Testing: Vitest + `@testing-library/svelte`, load function testing, form action testing
 - Deployment: adapter selection, `ORIGIN` env var, prerendering strategies
@@ -201,21 +201,30 @@ Need `adapter({ fallback: '200.html' })` for SPA-style client routing.
 **10. Store `$` shorthand confusion in runes**
 Auto-subscription `$myStore` works in runes mode but may behave unexpectedly. Prefer `.svelte.ts` module-level `$state` for new shared state.
 
+## Official Vendor Sources
+Cite and fetch only these domains for Svelte / SvelteKit; anything else needs owner vetting.
+- Vendor: Svelte project; SSR runtime for `adapter-node`: Node.js project
+- Domains: `svelte.dev`, `github.com/sveltejs`, `nodejs.org`
+- Key pages: https://svelte.dev/docs/kit/environment-variables, https://svelte.dev/docs/kit/@sveltejs-kit, https://nodejs.org/en/blog/release/v24.9.0
+
 ## Post-Quantum Cryptography (PQC)
 
-As of 2026-12, SvelteKit's PQC posture is its adapter's: `adapter-node` serves through Node's TLS (or the proxy in front), `adapter-vercel`/`adapter-cloudflare` through the platform edge, and `adapter-static` through whatever host serves the files. Current Chrome, Edge, Firefox and Safari 26 already offer hybrid `X25519MLKEM768`.
+As of 2026-12, SvelteKit's PQC posture is its adapter's: `adapter-node` serves through Node's TLS (or the proxy in front), `adapter-vercel`/`adapter-cloudflare` through the platform edge, and `adapter-static` through whatever host serves the files. The browser decides its side of the client leg.
 
-- Always run `adapter-node` on Node 22.20+/24.9+ (bundled OpenSSL 3.5) so the listener and server-side `load`/`+server.js` `fetch` calls both get hybrid ML-KEM; behind nginx, set the group list there.
-- Never put secrets in `$env/static/public` or encrypt them client-side; keep them in `$env/static/private` and server modules.
+- Always run `adapter-node` on Node 22.20.0+/24.9.0+ (bundled OpenSSL 3.5) so the listener and server-side `load`/`+server.js` `fetch` calls both get hybrid ML-KEM; behind nginx, set the group list there.
+- Never mark secrets public or encrypt them client-side; keep them private in `$app/env/private` (SvelteKit 3; the `$env/*` modules are deprecated) or `$env/static/private` (SvelteKit 2) and server modules.
 - Verify the deployed origin, not the Vite dev server: `openssl s_client -groups X25519MLKEM768 -tls1_3 -connect host:443`.
 
-Sources: https://docs.aws.amazon.com/sdkref/latest/guide/pqtls-details.html (fetched 2026-12-04 by an earlier agent); https://support.apple.com/en-gb/122756 (fetched 2026-12-04 by an earlier agent).
+Sources: https://svelte.dev/docs/kit/environment-variables (fetched 2026-12-05); https://nodejs.org/en/blog/release/v24.9.0 (fetched 2026-12-05).
+
+Read `references/encryption.md` for storage and transport encryption, PQ status, actions and sources.
 
 ## Reference Files
 
 - `references/architecture.md` -- Compiler model, runes, SvelteKit routing, load functions, form actions, SSR, adapters. Read for "how does X work" questions.
 - `references/best-practices.md` -- Runes patterns, data flow, deployment, testing. Read for design and quality questions.
 - `references/diagnostics.md` -- Compiler errors, SSR issues, runes migration pitfalls. Read when troubleshooting.
+- `references/encryption.md` -- Env var privacy, cookie defaults, TLS and PQC status, sources. Read for secrets/encryption questions.
 
 ## Configuration References
 

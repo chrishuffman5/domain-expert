@@ -399,6 +399,12 @@ export function middleware(request: NextRequest) {
 
 **5. `route.ts` and `page.tsx` at the same path** -- causes build error. Choose one.
 
+## Official Vendor Sources
+Cite and fetch only these domains for the Next.js App Router; anything else needs owner vetting.
+- Vendor: Vercel (Next.js); React team for RSC primitives; runtime: Node.js
+- Domains: `nextjs.org`, `vercel.com`, `github.com/vercel`, `react.dev`, `nodejs.org`
+- Key pages: https://nextjs.org/docs/app/guides/data-security, https://nextjs.org/docs/app/guides/self-hosting, https://react.dev/reference/rsc/use-server
+
 ## Post-Quantum Cryptography (PQC)
 
 As of 2026-12, App Router features (Server Components, Server Actions, Route Handlers, caching) add no cryptographic surface of their own; quantum exposure sits on the TLS legs browser-to-host and host-to-data-source, decided by the deployment (hosting and Docker pinning are in the `nextjs` skill).
@@ -407,10 +413,11 @@ As of 2026-12, App Router features (Server Components, Server Actions, Route Han
 - Never pass secrets through client component props; read them in modules guarded by `import 'server-only'`.
 - When a Route Handler issues JWTs or verifies webhook signatures with RSA/ECDSA, keep keys rotatable; ML-DSA JOSE (RFC 9964) support in common libraries is unconfirmed.
 
-Sources: https://docs.aws.amazon.com/sdkref/latest/guide/pqtls-details.html (fetched 2026-12-04 by an earlier agent); https://datatracker.ietf.org/doc/rfc9964/ (fetched 2026-12-04 by an earlier agent).
+Last verified 2026-12-05. Sources: https://nextjs.org/docs/app/guides/data-security; https://nodejs.org/en/blog/release/v22.20.0; https://datatracker.ietf.org/doc/rfc9964/ (fetched 2026-12-04 by an earlier agent). Read `references/encryption.md` for storage and transport encryption, PQ status, actions and sources.
 
 ## Reference Files
 
 - `references/routing.md` -- File conventions, dynamic routes, route groups, parallel routes, intercepting routes
 - `references/rendering.md` -- RSC integration, streaming, static/dynamic rendering, Cache Components
 - `references/migration.md` -- Pages Router to App Router step-by-step migration guide
+- `references/encryption.md` -- Client-side secret/token storage, env-var exposure, dev/SSR TLS, post-quantum status, actions and sources. Read for encryption, secrets or PQC questions.

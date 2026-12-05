@@ -206,15 +206,23 @@ Effects that create subscriptions, timers, or fetch calls must clean up. Use `on
 **10. Importing defineProps/defineEmits**
 These are compiler macros, not runtime functions. Never import them -- they are available automatically in `<script setup>`.
 
+## Official Vendor Sources
+Cite and fetch only these domains for Vue; anything else needs owner vetting.
+- Vendor: Vue.js project; SSR runtime: Node.js project
+- Domains: `vuejs.org`, `github.com/vuejs`, `nodejs.org`
+- Key pages: https://vuejs.org/guide/best-practices/security.html, https://nodejs.org/en/blog/release/v24.9.0
+
 ## Post-Quantum Cryptography (PQC)
 
-As of 2026-12, Vue runs in the browser, so a Vue SPA's transport security is the browser's TLS (hybrid `X25519MLKEM768` by default in current Chrome, Edge, Firefox and Safari 26) against your static host and APIs; for SSR, see `nuxt`.
+As of 2026-12, Vue runs in the browser, so a Vue SPA's transport security is the browser's TLS (the browser decides key exchange) against your static host and APIs; for SSR, see `nuxt`.
 
 - Always inventory the API origins called through axios or `fetch` and confirm each terminates TLS on a PQC-capable stack; the browser cannot use hybrid ML-KEM with a server that does not accept it.
 - Never wrap data in RSA inside a composable to "secure" it; browser WebCrypto has no standardized ML-KEM/ML-DSA, and the extra layer is quantum-breakable.
 - Never judge production from the Vite dev server's HTTPS; test the deployed origin.
 
-Sources: https://support.apple.com/en-gb/122756 (fetched 2026-12-04 by an earlier agent).
+Sources: https://vuejs.org/guide/best-practices/security.html (fetched 2026-12-05); https://nodejs.org/en/blog/release/v24.9.0 (fetched 2026-12-05).
+
+Read `references/encryption.md` for storage and transport encryption, PQ status, actions and sources.
 
 ## Version-Specific Guidance
 
@@ -229,6 +237,7 @@ Load these when you need deep knowledge for a specific area:
 - `references/architecture.md` -- Reactivity system internals, VDOM compilation, SFC structure, Composition API lifecycle, Vapor Mode. Read for "how does X work" questions.
 - `references/best-practices.md` -- Composable patterns, Pinia usage, TypeScript integration, performance optimization, testing setup. Read for design and quality questions.
 - `references/diagnostics.md` -- Reactivity pitfalls, template errors, hydration mismatches. Read when troubleshooting errors.
+- `references/encryption.md` -- Client token/secret storage, TLS and PQC status, sources. Read for security/encryption questions.
 
 ## Configuration References
 

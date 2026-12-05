@@ -185,21 +185,30 @@ Loaders automatically re-run after actions on the same route. If data appears st
 **8. clientLoader.hydrate without HydrateFallback**
 Setting `hydrate = true` without exporting `HydrateFallback` causes a flash of missing content.
 
+## Official Vendor Sources
+Cite and fetch only these domains for Remix / React Router; anything else needs owner vetting.
+- Vendor: Remix / React Router (Shopify); SSR runtime: Node.js project
+- Domains: `reactrouter.com`, `remix.run`, `github.com/remix-run`, `nodejs.org`
+- Key pages: https://reactrouter.com/explanation/sessions-and-cookies, https://nodejs.org/en/blog/release/v24.9.0
+
 ## Post-Quantum Cryptography (PQC)
 
 As of 2026-12, loaders and actions run on whichever server adapter you deploy, and that runtime or edge decides PQC; React Router adds none. On Node 22.20+/24.9+ (bundled OpenSSL 3.5) both the listener and loader `fetch` calls offer hybrid `X25519MLKEM768`.
 
 - Always check the adapter target: Node/Express servers inherit Node's OpenSSL or the proxy in front; edge adapters (Cloudflare, Vercel) inherit the platform's TLS, which you test rather than configure.
 - Never add a client-side RSA encryption layer to `<Form>` submissions; progressive-enhancement posts travel over the same TLS connection as the page.
-- Keep cookie session `secrets` long and random; symmetric signing is not the quantum weak spot, TLS key exchange is.
+- Keep cookie session `secrets` long and random and rotate by prepending; cookies are signed, not encrypted, so keep secrets out of session data. Symmetric signing is not the quantum weak spot, TLS key exchange is.
 
-Sources: https://docs.aws.amazon.com/sdkref/latest/guide/pqtls-details.html (fetched 2026-12-04 by an earlier agent).
+Sources: https://reactrouter.com/explanation/sessions-and-cookies (fetched 2026-12-05); https://nodejs.org/en/blog/release/v24.9.0 (fetched 2026-12-05).
+
+Read `references/encryption.md` for storage and transport encryption, PQ status, actions and sources.
 
 ## Reference Files
 
 - `references/architecture.md` -- Nested routes, loaders/actions, progressive enhancement
 - `references/best-practices.md` -- Data flow, form handling, error boundaries, deployment
 - `references/diagnostics.md` -- Route errors, hydration issues, migration problems
+- `references/encryption.md` -- Cookie/session signing, secrets, TLS and PQC status, sources
 
 ## Configuration References
 

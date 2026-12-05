@@ -294,20 +294,29 @@ RSC-like capabilities via loaders and actions. Full RSC support is in active dev
 
 Lightweight RSC framework closer to React primitives. Suitable for learning RSC concepts.
 
+## Official Vendor Sources
+Cite and fetch only these domains for React Server Components; anything else needs owner vetting.
+- Vendor: React team (Meta); Next.js (Vercel) for the App Router integration; SSR runtime: Node.js project
+- Domains: `react.dev`, `github.com/facebook`, `nextjs.org`, `nodejs.org`
+- Key pages: https://react.dev/reference/rsc/use-server, https://nextjs.org/docs/app/guides/data-security, https://nodejs.org/en/blog/release/v24.9.0
+
 ## Post-Quantum Cryptography (PQC)
 
-As of 2026-12, RSC payloads and Server Action calls ride the page's TLS connection, so PQC is decided by the server or edge running the RSC runtime (Node 22.20+/24.9+ negotiate hybrid `X25519MLKEM768` by default) and by that server's own outbound connections.
+As of 2026-12, RSC payloads and Server Action calls ride the page's TLS connection, so PQC is decided by the server or edge running the RSC runtime (Node 22.20.0+/24.9.0+ bundle OpenSSL 3.5.2/3.5.3 and negotiate hybrid `X25519MLKEM768` by default) and by that server's own outbound connections.
 
 - Always cover both legs: browser to RSC server, and RSC server to database/API. `fetch` inside a server component inherits Node's OpenSSL; an older Node line silently falls back to classical key exchange on that leg.
 - Never move a secret into a client component to protect it with browser crypto; keeping it in server components and server-only modules is the safer design RSC already gives you.
-- When server code signs tokens (JWT RS256/ES256), keep keys short-lived and rotatable; ML-DSA for JOSE exists (RFC 9964) but library support is unconfirmed.
+- When server code signs tokens (JWT RS256/ES256), keep keys short-lived and rotatable; ML-DSA for JOSE exists (RFC 9964) but JS library support is [UNVERIFIED].
 
-Sources: https://docs.aws.amazon.com/sdkref/latest/guide/pqtls-details.html (fetched 2026-12-04 by an earlier agent); https://datatracker.ietf.org/doc/rfc9964/ (fetched 2026-12-04 by an earlier agent).
+Sources: https://react.dev/reference/rsc/use-server (fetched 2026-12-05); https://nodejs.org/en/blog/release/v24.9.0 (fetched 2026-12-05); https://datatracker.ietf.org/doc/rfc9964/ (fetched 2026-12-04 by an earlier agent).
+
+Read `references/encryption.md` for storage and transport encryption, PQ status, actions and sources.
 
 ## Reference Files
 
 - `references/architecture.md` -- RSC rendering pipeline, boundary rules, serialization, framework integration
 - `references/patterns.md` -- Data fetching in RSC, composition patterns, "use client" placement, caching
+- `references/encryption.md` -- Secrets/taint/Server Action encryption, TLS and PQC status, sources
 
 ## Quick Reference
 
