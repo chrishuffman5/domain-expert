@@ -221,6 +221,12 @@ Local, offline, read-only — none of them make network calls or need an API key
 
 The corpus behind this skill does not include: OpenAI's error/HTTP status reference; the canonical Responses create-parameter table (`temperature`, `max_output_tokens`, `text.verbosity`, `truncation`, `include` are referenced in guides but were not confirmed against one authoritative schema page); the MCP built-in tool type's dedicated guide; the container-files sub-API paths; the full Realtime event catalog; per-model numeric rate limits; context windows and knowledge cutoffs for anything outside the GPT-5.6 trio; and SDKs other than Python and Node. Treat all of those as unverified and check the docs directly rather than accepting a confident answer.
 
+## Official Vendor Sources
+Cite and fetch only these domains for the OpenAI API; anything else needs owner vetting.
+- Vendor: OpenAI
+- Domains: `developers.openai.com`, `platform.openai.com`, `openai.com`, `trust.openai.com`, `github.com/openai`
+- Key pages: https://developers.openai.com/api/docs/guides/your-data, https://openai.com/enterprise-privacy/, https://developers.openai.com/api/docs/api-reference/responses
+
 ## Post-Quantum Cryptography (PQC)
 
 As of 2026-12, the OpenAI API has no PQC parameter, and no source verified here says `api.openai.com` negotiates hybrid ML-KEM [UNVERIFIED]; the client side is decided by the SDK runtime (Python `ssl` on OpenSSL 3.5+; Node.js v22.20+/v24.9+ bundle OpenSSL 3.5 and prefer `X25519MLKEM768`).
@@ -229,7 +235,7 @@ As of 2026-12, the OpenAI API has no PQC parameter, and no source verified here 
 - Verify rather than assume: `openssl s_client -connect api.openai.com:443 -tls1_3 -groups X25519MLKEM768`.
 - Never pin classical curves in a custom `http_client`/`fetch` passed to the SDK.
 
-Sources: https://docs.aws.amazon.com/sdkref/latest/guide/pqtls-details.html (fetched 2026-12-04 by an earlier agent)
+Sources: https://developers.openai.com/api/docs/guides/your-data (fetched 2026-12-05); https://openai.com/enterprise-privacy/ (fetched 2026-12-05); https://nodejs.org/en/blog/release/v22.20.0 (fetched 2026-12-05); https://nodejs.org/en/blog/release/v24.9.0 (fetched 2026-12-05). Last verified 2026-12-05. Read `references/encryption.md` for storage and transport encryption, PQ status, actions and sources.
 
 ## Sources
 

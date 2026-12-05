@@ -176,13 +176,19 @@ Endpoint types, region lists, auth paths, ID tables and the full gap list: `refe
 - Sizing a 1M-context design without checking the per-vendor long-context meter (Haiku 5.5's 100K step, OpenAI's 272K step), and the 30 MB Google managed payload cap.
 - Answering "which model" without asking about latency budget, context size, and cutoff sensitivity. Those three eliminate more candidates than price does.
 
+## Official Vendor Sources
+Cite each vendor only for its own models and platform; anything else needs owner vetting.
+- Vendors: Anthropic, OpenAI, Google (plus AWS and Microsoft for their cloud catalogs)
+- Domains: `platform.claude.com`, `anthropic.com`, `developers.openai.com`, `openai.com`, `ai.google.dev`, `cloud.google.com`, `docs.cloud.google.com`, `docs.aws.amazon.com`, `learn.microsoft.com`
+- Key pages: https://platform.claude.com/docs/en/models/overview, https://developers.openai.com/api/docs/models, https://ai.google.dev/gemini-api/docs/models, https://developers.openai.com/api/docs/guides/your-data
+
 ## Post-Quantum Cryptography (PQC)
 
 As of 2026-12, PQC is not a model attribute; it is decided by the platform endpoint and client runtime. Of the platforms here, only Google (`*.googleapis.com`, hybrid ML-KEM) states PQ TLS on API endpoints in a source verified here; Anthropic, OpenAI, Bedrock runtime and Azure model endpoints are [UNVERIFIED].
 
 - If PQ transport is a hard requirement, weigh platform choice by verified endpoint support (`openssl s_client -groups X25519MLKEM768`), not by model tier; see `inference-providers`.
 
-Sources: https://cloud.google.com/blog/products/identity-security/pqc-in-plaintext-google-clouds-post-quantum-cryptography-roadmap (fetched 2026-12-04 by an earlier agent)
+Sources: https://cloud.google.com/blog/products/identity-security/pqc-in-plaintext-google-clouds-post-quantum-cryptography-roadmap (fetched 2026-12-04 by an earlier agent; Google claim only). Last verified 2026-12-05. Read `references/encryption.md` for storage and transport encryption, PQ status, actions and sources.
 
 ## Reference files
 
@@ -193,6 +199,7 @@ Load on demand — do not read all of them for a single-model question.
 - `references/gemini-catalog.md` — Read for any Google question (2026-08-05 snapshot): Gemini 3.x and 2.5 model IDs (stable vs preview), per-model limits and thinking support, AI Studio paid-tier and Vertex pricing tables, tier-selection heuristics, image/embedding families.
 - `references/lifecycle-and-deprecations.md` — Read when the question is about retirement dates, notice periods, migration targets, `-latest` vs pinned IDs, or auditing usage of a dying model.
 - `references/cloud-availability.md` — Read when the workload runs on Bedrock (mantle or runtime), Google Cloud (Google or Anthropic managed), Claude Platform on AWS, or Microsoft Foundry, for OpenAI models on those clouds, or when a feature might not exist off the first-party API.
+- `references/encryption.md` — Read when data handling, residency, customer-managed keys or PQ transport is a selection criterion.
 
 ## Diagnostic scripts
 

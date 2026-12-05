@@ -318,16 +318,24 @@ Choose `ai` when the task is how to call Claude from code, which SDK to use, how
 
 Choose `ai` for training, fine-tuning mechanics, benchmark orchestration, or evaluation infrastructure. This skill can suggest what workload to compare, but it does not prescribe a harness implementation.
 
+## Official Vendor Sources
+Cite and fetch only these domains for Claude; anything else needs owner vetting.
+- Vendor: Anthropic
+- Domains: `platform.claude.com`, `docs.claude.com`, `anthropic.com`, `trust.anthropic.com`
+- Key pages: https://platform.claude.com/docs/en/manage-claude/cmek, https://platform.claude.com/docs/en/manage-claude/api-and-data-retention, https://platform.claude.com/docs/en/manage-claude/compliance-security-posture/overview, https://trust.anthropic.com
+
 ## Post-Quantum Cryptography (PQC)
 
-As of 2026-12, PQC for Claude traffic is decided by the access route, not the model: Vertex AI (`aiplatform.googleapis.com`) is covered by Google's statement that googleapis.com endpoints offer hybrid ML-KEM; no PQ statement was found for the Claude API, Bedrock runtime, or Microsoft Foundry endpoints [UNVERIFIED].
+As of 2026-12-05, PQC for Claude traffic is decided by the access route, not the model. Anthropic's retention, CMEK and security-posture pages make no TLS or PQ statement for the Claude API [UNVERIFIED]; cloud-partner routes (Bedrock, Google Cloud, Microsoft Foundry) inherit that provider's endpoint, so take their PQ status from the `amazon-nova`, `gemini` and cloud-platforms skills.
 
 - Always verify the route actually in use: `openssl s_client -connect <api-host>:443 -tls1_3 -groups X25519MLKEM768 </dev/null 2>&1 | grep -i group` (OpenSSL 3.5+ client), with the host taken from the SDK base URL.
-- Always run the client SDK on a runtime that offers the hybrid group (Python linked to OpenSSL 3.5+, Node 22.20+/24.9+, Go 1.24+ with go.mod `go 1.24`+); a PQ-capable server cannot negotiate a group the client never sends.
+- Always run the client SDK on a runtime that offers the hybrid group (Python linked to OpenSSL 3.5+, Node 22.20+, Go 1.24+ with go.mod `go 1.24`+); a PQ-capable server cannot negotiate a group the client never sends.
 - Prefer a route with a documented hybrid ML-KEM endpoint for prompts whose confidentiality must outlast 2030; choosing Opus vs Sonnet vs Haiku changes nothing here.
-- Never assume Windows/.NET clients are PQ: SChannel hybrid groups shipped in 2026 updates but are off by default.
+- Never assume Windows/.NET clients are PQ: SChannel ML-KEM groups are off by default; see the os `windows-server` and `windows-client` skills.
 
-Sources: https://cloud.google.com/blog/products/identity-security/pqc-in-plaintext-google-clouds-post-quantum-cryptography-roadmap (fetched 2026-12-04 by an earlier agent); https://aws.amazon.com/security/post-quantum-cryptography/aws-pq-readiness-confidentiality/ (fetched 2026-12-04 by an earlier agent); https://docs.aws.amazon.com/sdkref/latest/guide/pqtls-details.html (fetched 2026-12-04 by an earlier agent); https://learn.microsoft.com/en-us/windows/win32/secauthn/tls-supported-groups (fetched 2026-12-04 by an earlier agent).
+Sources: https://platform.claude.com/docs/en/manage-claude/api-and-data-retention (fetched 2026-12-05); https://platform.claude.com/docs/en/manage-claude/cmek (fetched 2026-12-05). Last verified: 2026-12-05.
+
+Read `references/encryption.md` for storage and transport encryption, PQ status, actions and sources.
 
 ## Sources
 

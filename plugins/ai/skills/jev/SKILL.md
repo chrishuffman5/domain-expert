@@ -268,6 +268,13 @@ Shapes, verbatim run commands and fallback facts: `references/decision-model-alt
 
 - `scripts/smoke-test.sh direct|cloudflare` sends one three-primitive request (default model `jev-1.14.0`; override with `JEV_MODEL`) and prints the raw body and HTTP status. **Requires `TYPESAFE_API_KEY`, or `CLOUDFLARE_ACCOUNT_ID` + `CLOUDFLARE_API_TOKEN`, and spends real tokens.** Run it first when a user reports auth or shape errors, to separate credential and transport problems from question-design problems.
 
+## Official Vendor Sources
+Cite and fetch only these domains for jev (System One API); anything else needs owner vetting.
+- Vendor: TypeSafe AI
+- Domains: `typesafe.ai`, `docs.typesafe.ai`, `api.typesafe.ai`, `support.typesafe.ai`, `status.typesafe.ai`, `trust.typesafe.ai`, `github.com/typesafe-ai`
+- Key pages: https://typesafe.ai/legal/privacy-policy, https://typesafe.ai/legal/data-processing, https://docs.typesafe.ai/legal, https://trust.typesafe.ai/ (unfetchable)
+- Purchase routes (Cloudflare, Vercel, OpenRouter, ...) are cited only for their own products.
+
 ## Post-Quantum Cryptography (PQC)
 
 As of 2026-12, no PQC statement for the Jev/System One API or its third-party purchase routes was found in a source verified here [UNVERIFIED]; PQC is decided by the SDK runtime (Python `ssl` on OpenSSL 3.5+; Node.js v22.20+/v24.9+) and by whichever route terminates TLS (Cloudflare, Vercel, OpenRouter, ...).
@@ -275,7 +282,7 @@ As of 2026-12, no PQC statement for the Jev/System One API or its third-party pu
 - Always check the runtime first: `node -p process.versions.openssl` or `python3 -c "import ssl; print(ssl.OPENSSL_VERSION)"` must report OpenSSL >= 3.5.
 - Never claim an endpoint or route is quantum-safe without `openssl s_client -connect <host>:443 -tls1_3 -groups X25519MLKEM768` succeeding against that exact host.
 
-Sources: https://docs.aws.amazon.com/sdkref/latest/guide/pqtls-details.html (fetched 2026-12-04 by an earlier agent)
+Sources: https://typesafe.ai/legal/data-processing (fetched 2026-12-05); https://nodejs.org/en/blog/release/v22.20.0 (fetched 2026-12-05); https://nodejs.org/en/blog/release/v24.9.0 (fetched 2026-12-05). Last verified 2026-12-05. Read `references/encryption.md` for storage and transport encryption, PQ status, actions and sources.
 
 ## References
 
@@ -286,6 +293,7 @@ Sources: https://docs.aws.amazon.com/sdkref/latest/guide/pqtls-details.html (fet
 - `references/cloudflare-workers-ai.md`: both Cloudflare cards, binding, REST, AI Gateway, what is not stated.
 - `references/patterns.md`: the six official patterns plus shortlist-then-score, hierarchy fallback and LLM hybrids.
 - `references/limitations-and-security.md`: jaggedness, community calibration data, injection evidence, gating behaviour, privacy, legal, status.
+- `references/encryption.md`: storage and transport encryption, retention and residency, PQ status, actions and sources.
 - `references/pricing-limits-errors.md`: cost math, the full limits table, the unified error table.
 - `references/decision-model-alternatives.md`: wire compatibility, porting between API shapes, local `/v1/systemone` servers and run commands; fallback facts when `ai-models-specialist` is not installed.
 - `references/ecosystem-and-alternatives.md`: integrations, community tools, company news.

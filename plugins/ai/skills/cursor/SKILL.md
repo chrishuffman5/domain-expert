@@ -308,6 +308,12 @@ State these as unknown rather than guessing:
 - **Whether Privacy Mode changes indexing behavior** (e.g. skipping embeddings) is not stated on the indexing page.
 - **IDE Ask mode** has no dedicated docs page; only the CLI `--mode=ask` is documented.
 
+## Official Vendor Sources
+Cite and fetch only these domains for Cursor; anything else needs owner vetting.
+- Vendor: Anysphere (Cursor)
+- Domains: `cursor.com`, `trust.cursor.com`
+- Key pages: https://cursor.com/security, https://cursor.com/privacy, https://trust.cursor.com/faq
+
 ## Post-Quantum Cryptography (PQC)
 
 As of 2026-12, Cursor documents no PQC setting; the editor's traffic is decided by its embedded Chromium/Node TLS stack, and its version and default groups are not confirmed in a source verified here [UNVERIFIED]. Cloud/background agents run on Cursor-managed infrastructure whose TLS termination is not documented here [UNVERIFIED].
@@ -315,6 +321,10 @@ As of 2026-12, Cursor documents no PQC setting; the editor's traffic is decided 
 - Never assume a TLS-inspecting corporate proxy preserves hybrid `X25519MLKEM768`; verify the negotiated group on both legs (see `sandboxing`).
 - Always treat each `.cursor/mcp.json` URL server as its own TLS endpoint to verify; stdio servers have no transport crypto.
 - Verify with `openssl s_client -connect <host>:443 -tls1_3 -groups X25519MLKEM768` (OpenSSL 3.5+).
+
+Sources: https://cursor.com/security (fetched 2026-12-05; no PQC or TLS statement). Last verified 2026-12-05.
+
+Read `references/encryption.md` for storage and transport encryption, PQ status, actions and sources.
 
 ## Reference files
 
@@ -326,6 +336,7 @@ As of 2026-12, Cursor documents no PQC setting; the editor's traffic is decided 
 - `references/enterprise-and-privacy.md` — SSO/SCIM/RBAC, admin controls, Privacy Mode and ZDR, security certifications, privacy policy
 - `references/models-and-pricing.md` — plan tiers, usage pools, third-party rates, Max Mode, Auto modes, Cursor Token Rate
 - `references/versions/3.11.md` — behavior gated on Cursor 3.11+
+- `references/encryption.md` — storage and transport encryption, retention/CMEK, PQ status, actions and sources
 
 ## Diagnostic script
 

@@ -199,15 +199,23 @@ For RAG, assess retrieval relevance and answer grounding in addition to generati
 
 > Source: https://docs.cohere.com/docs/command-a-plus ; https://docs.cohere.com/docs/command-a-reasoning ; https://docs.cohere.com/docs/command-a-vision (inspected 2026-10-16)
 
+## Official Vendor Sources
+Cite and fetch only these domains for Cohere Command; anything else needs owner vetting.
+- Vendor: Cohere (incl. Cohere Labs)
+- Domains: `docs.cohere.com`, `cohere.com`, `huggingface.co/CohereLabs`
+- Key pages: https://cohere.com/enterprise-data-commitments, https://docs.cohere.com/v2/docs/model-vault/encrypted/encryption-key-management, https://docs.cohere.com/v2/docs/model-vault/encrypted/faq, https://docs.cohere.com/docs/models
+
 ## Post-Quantum Cryptography (PQC)
 
-As of 2026-12, Cohere has published no PQC statement for its API [UNVERIFIED]; hosted Command traffic inherits whichever endpoint you use (Cohere API, OCI, Microsoft Foundry, none with a confirmed PQ statement), while the Command A+ W4A4 Hugging Face checkpoint inherits your serving stack.
+As of 2026-12-05, Cohere has published no PQC statement for its API or Model Vault [UNVERIFIED]; hosted Command traffic inherits whichever endpoint you use (Cohere API, Model Vault, OCI, Microsoft Foundry), while the Command A+ W4A4 Hugging Face checkpoint inherits your serving stack. Model Vault Encrypted adds OHTTP end to end into a TEE, with no PQ statement.
 
-- Always test the endpoint in use: `openssl s_client -connect <api-host>:443 -tls1_3 -groups X25519MLKEM768 </dev/null 2>&1 | grep -i group` (OpenSSL 3.5+ client); Python/Node SDK clients need OpenSSL 3.5+ or Node 22.20+/24.9+ to offer the hybrid group.
-- Always put a self-hosted A+ W4A4 server behind a PQ-capable TLS terminator (OpenSSL 3.5+ proxy, Go 1.24+ proxy, or a cloud load balancer with a PQ policy such as ALB `ELBSecurityPolicy-TLS13-*-PQ-2025-09` or Azure Front Door) and keep the inference port off public networks; the model server's own TLS stack decides nothing once a proxy terminates.
+- Always test the endpoint in use: `openssl s_client -connect <api-host>:443 -tls1_3 -groups X25519MLKEM768 </dev/null 2>&1 | grep -i group` (OpenSSL 3.5+ client); Python/Node SDK clients need OpenSSL 3.5+ or Node 22.20+ to offer the hybrid group.
+- Always put a self-hosted A+ W4A4 server behind a PQ-capable TLS terminator (OpenSSL 3.5+ proxy, Go 1.24+ proxy, or a cloud load balancer whose documented TLS policy offers hybrid ML-KEM; see the cloud-platforms skills) and keep the inference port off public networks; the model server's own TLS stack decides nothing once a proxy terminates.
 - Always pin weights by revision and SHA-256 digest and verify before load; hashes survive quantum attack, but publisher signatures (including Sigstore-based OpenSSF `model-signing` [UNVERIFIED]) are classical today, so keep the digests to re-sign with ML-DSA when tooling ships [UNVERIFIED roadmap].
 
-Sources: https://docs.aws.amazon.com/sdkref/latest/guide/pqtls-details.html (fetched 2026-12-04 by an earlier agent); https://docs.aws.amazon.com/elasticloadbalancing/latest/application/describe-ssl-policies.html (fetched 2026-12-04 by an earlier agent); https://docs.azure.cn/en-us/frontdoor/tls-key-exchange-policy (fetched 2026-12-04 by an earlier agent).
+Sources: https://cohere.com/enterprise-data-commitments (fetched 2026-12-05); https://docs.cohere.com/v2/docs/model-vault/encrypted/encryption-key-management (fetched 2026-12-05). Last verified: 2026-12-05.
+
+Read `references/encryption.md` for storage and transport encryption, PQ status, actions and sources.
 
 ## Sources
 

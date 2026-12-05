@@ -181,15 +181,23 @@ Keep a written record of chosen ID, revision, terms, context setting, template, 
 
 > Source: https://huggingface.co/collections/google/gemma-4 ; https://huggingface.co/google/gemma-3n-E4B-it
 
+## Official Vendor Sources
+Cite and fetch only these domains for Gemma; anything else needs owner vetting.
+- Vendor: Google
+- Domains: `ai.google.dev`, `cloud.google.com`, `docs.cloud.google.com`, `huggingface.co/google`, `huggingface.co/collections/google`
+- Key pages: https://ai.google.dev/gemma/terms/, https://ai.google.dev/gemma/docs/core/model_card_4, https://huggingface.co/google/gemma-4-31B-it, https://docs.cloud.google.com/docs/security/encryption-in-transit
+
 ## Post-Quantum Cryptography (PQC)
 
-As of 2026-12, Gemma checkpoints carry no PQC of their own: PQC lives in your serving stack and in artifact integrity. Hosted Gemma on Vertex AI sits on googleapis.com, which Google states offers hybrid ML-KEM.
+As of 2026-12-05, Gemma checkpoints carry no PQC of their own: PQC lives in your serving stack and in artifact integrity. Hosted Gemma on Vertex AI sits on googleapis.com, which Google states offers hybrid ML-KEM.
 
-- Always put Ollama, vLLM, llama.cpp or TGI serving Gemma behind a PQ-capable TLS terminator (OpenSSL 3.5+ proxy, Go 1.24+ proxy, or a cloud load balancer with a PQ policy such as ALB `ELBSecurityPolicy-TLS13-*-PQ-2025-09` or Azure Front Door) and keep the inference port off public networks; the model server's own TLS stack decides nothing once a proxy terminates.
+- Always put Ollama, vLLM, llama.cpp or TGI serving Gemma behind a PQ-capable TLS terminator (OpenSSL 3.5+ proxy, Go 1.24+ proxy, or a Google Cloud load balancer, hybrid ML-KEM by default since Oct 2026) and keep the inference port off public networks; the model server's own TLS stack decides nothing once a proxy terminates.
 - Always pin weights by revision and SHA-256 digest and verify before load; hashes survive quantum attack, but publisher signatures (including Sigstore-based OpenSSF `model-signing` [UNVERIFIED]) are classical today, so keep the digests to re-sign with ML-DSA when tooling ships [UNVERIFIED roadmap].
 - Always fetch gated checkpoints with tooling on OpenSSL 3.5+ (or `huggingface_hub` on such a Python) and test the download host with `openssl s_client -groups X25519MLKEM768`; its PQ status is not documented [UNVERIFIED].
 
-Sources: https://cloud.google.com/blog/products/identity-security/pqc-in-plaintext-google-clouds-post-quantum-cryptography-roadmap (fetched 2026-12-04 by an earlier agent); https://docs.aws.amazon.com/elasticloadbalancing/latest/application/describe-ssl-policies.html (fetched 2026-12-04 by an earlier agent); https://docs.azure.cn/en-us/frontdoor/tls-key-exchange-policy (fetched 2026-12-04 by an earlier agent).
+Sources: https://cloud.google.com/blog/products/identity-security/pqc-in-plaintext-google-clouds-post-quantum-cryptography-roadmap (fetched 2026-12-04 by an earlier agent); https://docs.cloud.google.com/docs/security/encryption-in-transit (verified 2026-12-05). Last verified: 2026-12-05.
+
+Read `references/encryption.md` for storage and transport encryption, PQ status, actions and sources.
 
 ## References to load
 
@@ -197,6 +205,7 @@ Sources: https://cloud.google.com/blog/products/identity-security/pqc-in-plainte
 - `references/versions/gemma-3-27b-it.md` for the exact Gemma 3 27B artifact and its recorded evidence.
 - `references/versions/gemma-3n-e4b-it.md` for Gemma 3n modalities, context tokenization, and adoption proxy.
 - `references/versions/gemma-4-31b-it.md` for Gemma 4 identity, license, context, and adoption evidence.
+- `references/encryption.md` for weight storage, serving transport, PQ status, actions and sources.
 
 Use Google’s current model cards and terms as the authority for changed details. For API mechanics, training, routing, and general evaluation infrastructure, use the existing `ai` skill.
 

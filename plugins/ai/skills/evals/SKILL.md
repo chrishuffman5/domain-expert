@@ -186,12 +186,22 @@ State clearly what is and isn't verified here. Anthropic and OpenAI documentatio
 
 Read `references/model-benchmarks-and-contamination.md` for the `anthropics/evals` dataset collections and the DeepMind Frontier Safety Framework material, including what that source does and does not establish.
 
+## Official Vendor Sources
+Cite and fetch only these domains for evals; each vendor only for its own product, anything else needs owner vetting.
+- Vendors: Anthropic; OpenAI; AWS (Bedrock evaluation jobs); Google DeepMind (FSF)
+- Domains: `platform.claude.com`, `www.anthropic.com`, `github.com/anthropics`, `developers.openai.com`, `platform.openai.com`, `github.com/openai`, `docs.aws.amazon.com`, `deepmind.google`
+- Key pages: https://platform.claude.com/docs/en/test-and-evaluate/develop-tests, https://developers.openai.com/api/docs/guides/evals, https://developers.openai.com/api/docs/guides/your-data, https://docs.aws.amazon.com/bedrock/latest/userguide/data-encryption.html
+
 ## Post-Quantum Cryptography (PQC)
 
 As of 2026-12, evals carry no crypto of their own; PQC is decided by the model API client's runtime TLS (see `claude-api`, `openai-api`) and by where eval datasets and transcripts are stored.
 
 - Always store eval sets, golden answers and graded transcripts encrypted at rest with AES-256; held-out sets are long-lived and harvest-now-decrypt-later exposure also means contamination risk.
 - When you write a PQC-readiness check as a code-graded eval, grade on the negotiated group (`X25519MLKEM768`) reported by `openssl s_client -groups X25519MLKEM768`, never on a model's claim that an endpoint is quantum-safe.
+
+Last verified 2026-12-05.
+
+Read `references/encryption.md` for storage and transport encryption, PQ status, actions and sources.
 
 ## Reference files
 
@@ -202,6 +212,7 @@ As of 2026-12, evals carry no crypto of their own; PQC is decided by the model A
 - `references/openai-evals.md` — Evals API config and graders, Datasets workflow, `openai/evals` OSS framework (templates, registry YAML, `oaieval`, completion functions, custom evals).
 - `references/model-benchmarks-and-contamination.md` — `anthropics/evals` collections, DeepMind FSF capability levels, contamination guidance and its documented limits.
 - `references/versions/openai-hosted-evals-2026.md` — hosted Evals read-only and shutdown dates, what replaces it, what is unaffected.
+- `references/encryption.md` — storage and transport encryption, retention/CMEK, PQ status, actions and sources
 
 ## Scripts
 
