@@ -251,6 +251,9 @@ Configure DAST to auto-create tickets in Jira/GitHub Issues for new findings abo
 
 ---
 
+## Official Vendor Sources
+This is a cross-vendor routing skill: it has no single vendor. Cite each product only from the `## Official Vendor Sources` block of its own technology skill, plus approved standards hosts (`csrc.nist.gov`, `nvlpubs.nist.gov`, `www.nist.gov`, `rfc-editor.org`, `datatracker.ietf.org`, `media.defense.gov`, `www.cisa.gov`, the OWASP family). Anything else needs owner vetting.
+
 ## Post-Quantum Cryptography (PQC)
 
 As of 2026-12, DAST scanners (ZAP, Burp, StackHawk) check TLS protocol versions and cleartext transport but do not report the negotiated TLS 1.3 key-exchange group, so they cannot tell you whether a target uses hybrid ML-KEM.

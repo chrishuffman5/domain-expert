@@ -297,6 +297,12 @@ ORDER (sale_date, region_id);
 | **Schema** | Traditional DDL, indexes, statistics | External tables, views over OPENROWSET |
 | **DML support** | Full INSERT/UPDATE/DELETE/MERGE | Read-only (plus CETAS for write) |
 
+## Official Vendor Sources
+Cite and fetch only these domains for Azure Synapse Analytics; anything else needs owner vetting.
+- Vendor: Microsoft
+- Domains: `learn.microsoft.com`
+- Key pages: https://learn.microsoft.com/en-us/azure/synapse-analytics/guidance/security-white-paper-data-protection, https://learn.microsoft.com/en-us/azure/synapse-analytics/security/workspaces-encryption
+
 ## Post-Quantum Cryptography (PQC)
 
 **Status (vendor docs, 2026-12-04):** No vendor PQ statement. Workspace customer-managed keys are RSA 2048/3072 (asymmetric wrap); double encryption is creation-time only.

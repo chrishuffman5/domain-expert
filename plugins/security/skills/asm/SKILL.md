@@ -119,6 +119,9 @@ When selecting an EASM platform:
 | **Subsidiary/acquisition support** | Can it monitor multiple legal entities? |
 | **Cloud coverage** | Does it discover cloud-specific exposure (public S3, exposed DB)? |
 
+## Official Vendor Sources
+This is a cross-vendor routing skill: it has no single vendor. Cite each product only from the `## Official Vendor Sources` block of its own technology skill, plus approved standards hosts (`csrc.nist.gov`, `nvlpubs.nist.gov`, `www.nist.gov`, `rfc-editor.org`, `datatracker.ietf.org`, `media.defense.gov`, `www.cisa.gov`, the OWASP family). Anything else needs owner vetting.
+
 ## Post-Quantum Cryptography (PQC)
 
 External attack surface data is the quickest way to find internet-facing endpoints that still negotiate classical-only key exchange, which is exactly the traffic exposed to harvest-now-decrypt-later collection.

@@ -163,6 +163,9 @@ This skill is the top-level entry point for all messaging, event streaming, and 
 5. **"Synchronous messaging"** -- Using request/reply over a broker when a direct HTTP call would suffice adds latency and complexity. Use async messaging for decoupling, not for synchronous communication.
 6. **"Breaking schema changes on shared topics"** -- Removing required fields, changing types, or renaming fields breaks all downstream consumers. Use additive-only changes and schema registries.
 
+## Official Vendor Sources
+This is a cross-vendor routing skill: it has no single vendor. Cite each product only from the `## Official Vendor Sources` block of its own technology skill, plus approved standards hosts (`csrc.nist.gov`, `nvlpubs.nist.gov`, `www.nist.gov`, `rfc-editor.org`, `datatracker.ietf.org`, `media.defense.gov`, `www.cisa.gov`, the OWASP family). Anything else needs owner vetting.
+
 ## Post-Quantum Cryptography (PQC)
 
 Message brokers retain data and copy it across networks repeatedly, so they are prime harvest-now-decrypt-later targets. Prioritize them in any PQC migration.

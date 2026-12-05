@@ -276,6 +276,9 @@ For vendor-specific implementation guidance, use:
 - `azure` skill -- Virtual Machines, App Service, Functions, Blob Storage, Azure SQL, Cosmos DB, AKS, Entra ID, networking, cost optimization.
 - `gcp` skill -- Compute Engine, Cloud Run, GKE, Cloud Storage, BigQuery, Cloud SQL, AlloyDB, Spanner, Vertex AI, networking, cost optimization.
 
+## Official Vendor Sources
+This is a cross-vendor routing skill: it has no single vendor. Cite each product only from the `## Official Vendor Sources` block of its own technology skill, plus approved standards hosts (`csrc.nist.gov`, `nvlpubs.nist.gov`, `www.nist.gov`, `rfc-editor.org`, `datatracker.ietf.org`, `media.defense.gov`, `www.cisa.gov`, the OWASP family). Anything else needs owner vetting.
+
 ## Post-Quantum Cryptography (PQC)
 
 As of 2026-12, all three providers terminate hybrid ML-KEM TLS somewhere but default it differently: AWS (KMS/ACM/Secrets Manager endpoints, CloudFront viewers; ALB/NLB opt-in `-PQ-` policies), Google (googleapis.com endpoints; load balancers on by default since October 2026), Azure (Front Door on by default; App Gateway and Key Vault none). AWS KMS and Google Cloud KMS have ML-DSA keys; Azure Key Vault has no PQC key types.

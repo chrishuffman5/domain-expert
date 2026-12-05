@@ -236,6 +236,12 @@ innodb_file_per_table = ON               # each table gets its own .ibd file
 | **MySQL 8.4 LTS** | Premier Support ~Apr 2029 | GTID Tags, auto histograms, dedicated_server ON | `references/versions/8.4.md` |
 | **MySQL 9.x** | Innovation (short-lived) | VECTOR type, JavaScript Stored Programs | `references/versions/9.x.md` |
 
+## Official Vendor Sources
+Cite and fetch only these domains for MySQL; anything else needs owner vetting.
+- Vendor: Oracle Corporation (MySQL)
+- Domains: `dev.mysql.com`
+- Key pages: https://dev.mysql.com/doc/refman/en/innodb-data-encryption.html, https://dev.mysql.com/doc/refman/en/encrypted-connection-protocols-ciphers.html, https://dev.mysql.com/doc/refman/en/post-quantum-crytpography-ssl.html
+
 ## Post-Quantum Cryptography (PQC)
 
 **Status (vendor docs, 2026-12-04):** Documented in the 26.7 manual: with OpenSSL 3.5+, PQ groups are preferred by default with classical fallback (`force_pqc` off). Earlier versions: no PQC statement.

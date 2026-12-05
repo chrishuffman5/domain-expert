@@ -240,6 +240,9 @@ Read these sibling skills for platform-specific expertise:
 | Tines, no-code security automation | `tines` |
 | Torq, hyperautomation, SOC copilot | `torq` |
 
+## Official Vendor Sources
+This is a cross-vendor routing skill: it has no single vendor. Cite each product only from the `## Official Vendor Sources` block of its own technology skill, plus approved standards hosts (`csrc.nist.gov`, `nvlpubs.nist.gov`, `www.nist.gov`, `rfc-editor.org`, `datatracker.ietf.org`, `media.defense.gov`, `www.cisa.gov`, the OWASP family). Anything else needs owner vetting.
+
 ## Post-Quantum Cryptography (PQC)
 
 SIEMs matter for PQC in two ways: as transport (log forwarding and APIs carry sensitive raw events, a prime harvest-now-decrypt-later target) and as the inventory engine for the whole migration.

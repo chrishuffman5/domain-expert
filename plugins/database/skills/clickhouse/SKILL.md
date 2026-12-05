@@ -520,6 +520,12 @@ LIMIT 10;
 
 **Recommendation:** Use the latest LTS version for production (25.12 LTS). Use the latest stable release for development/testing to access the newest features.
 
+## Official Vendor Sources
+Cite and fetch only these domains for ClickHouse; anything else needs owner vetting.
+- Vendor: ClickHouse, Inc.
+- Domains: `clickhouse.com`
+- Key pages: https://clickhouse.com/docs/operations/storing-data, https://clickhouse.com/docs/guides/sre/configuring-ssl, https://clickhouse.com/docs/cloud/security/cmek
+
 ## Post-Quantum Cryptography (PQC)
 
 **Status (vendor docs, 2026-12-04):** No vendor PQ statement; OpenSSL-based, so hybrid needs an OpenSSL 3.5+ build. Encrypted disks default to AES_128_CTR.

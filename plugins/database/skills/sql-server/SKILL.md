@@ -208,6 +208,12 @@ For version-specific expertise, see:
 - `references/versions/2022.md` -- PSP optimization, ledger tables, contained AG
 - `references/versions/2025.md` -- Native vectors, RegEx, JSON index, optimized locking
 
+## Official Vendor Sources
+Cite and fetch only these domains for SQL Server; anything else needs owner vetting.
+- Vendor: Microsoft
+- Domains: `learn.microsoft.com`
+- Key pages: https://learn.microsoft.com/en-us/sql/relational-databases/security/encryption/transparent-data-encryption, https://learn.microsoft.com/en-us/sql/t-sql/statements/create-database-encryption-key-transact-sql, https://learn.microsoft.com/en-us/sql/relational-databases/security/encryption/always-encrypted-cryptography, https://learn.microsoft.com/en-us/sql/relational-databases/security/networking/tls-1-3
+
 ## Post-Quantum Cryptography (PQC)
 
 **Status (vendor docs, 2026-12-04):** No Microsoft statement that SQL Server negotiates PQ key exchange. TDE certificates/EKM keys and Always Encrypted column master keys are RSA: the largest asymmetric storage-path exposure in this plugin.

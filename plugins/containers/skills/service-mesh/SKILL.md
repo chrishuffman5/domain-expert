@@ -160,6 +160,9 @@ All major meshes integrate with the same observability tools:
 5. **Multi-cluster without planning**: Cross-cluster mesh networking is complex. Start with single-cluster and expand deliberately.
 6. **Mixing meshes**: Running multiple meshes in the same cluster causes conflicts (iptables rules, port conflicts). Choose one.
 
+## Official Vendor Sources
+This is a cross-vendor routing skill: it has no single vendor. Cite each product only from the `## Official Vendor Sources` block of its own technology skill, plus approved standards hosts (`csrc.nist.gov`, `nvlpubs.nist.gov`, `www.nist.gov`, `rfc-editor.org`, `datatracker.ietf.org`, `media.defense.gov`, `www.cisa.gov`, the OWASP family). Anything else needs owner vetting.
+
 ## Post-Quantum Cryptography (PQC)
 
 As of 2026-12, all three meshes offer hybrid ML-KEM key exchange for mesh mTLS: Linkerd 2.19+ by default, Istio 1.27+ via `COMPLIANCE_POLICY=pqc`, and Consul 2.1+ via `ECDHCurves`/TLS 1.3 minimums. None offers ML-DSA workload or CA certificates.

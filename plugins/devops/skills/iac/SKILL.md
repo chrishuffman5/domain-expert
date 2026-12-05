@@ -78,6 +78,9 @@ This is the most important distinction in IaC:
 4. **"No remote state"** — Local Terraform state in a team = guaranteed conflicts and data loss.
 5. **"Click-ops then import"** — Creating resources manually then importing into Terraform. Start with IaC from day one.
 
+## Official Vendor Sources
+This is a cross-vendor routing skill: it has no single vendor. Cite each product only from the `## Official Vendor Sources` block of its own technology skill, plus approved standards hosts (`csrc.nist.gov`, `nvlpubs.nist.gov`, `www.nist.gov`, `rfc-editor.org`, `datatracker.ietf.org`, `media.defense.gov`, `www.cisa.gov`, the OWASP family). Anything else needs owner vetting.
+
 ## Post-Quantum Cryptography (PQC)
 
 IaC tools rarely have PQC settings of their own, but they decide PQC for what they deploy and they handle secrets in state.

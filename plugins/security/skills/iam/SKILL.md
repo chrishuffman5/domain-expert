@@ -240,6 +240,9 @@ Best for: SaaS applications, developer-led identity for customer-facing apps
 
 7. **"Skipping access reviews"** -- Access accrues over time. Without periodic certification, users accumulate permissions far beyond what they need. Quarterly reviews minimum for privileged access.
 
+## Official Vendor Sources
+This is a cross-vendor routing skill: it has no single vendor. Cite each product only from the `## Official Vendor Sources` block of its own technology skill, plus approved standards hosts (`csrc.nist.gov`, `nvlpubs.nist.gov`, `www.nist.gov`, `rfc-editor.org`, `datatracker.ietf.org`, `media.defense.gov`, `www.cisa.gov`, the OWASP family). Anything else needs owner vetting.
+
 ## Post-Quantum Cryptography (PQC)
 
 As of 2026-12, none of the IdPs covered here (AD FS, Entra ID, Okta, Auth0, Keycloak, Ping) documents ML-DSA token or SAML signing. RFC 9964 defines ML-DSA for JOSE, but library support is immature. Hybrid ML-KEM TLS on IdP endpoints depends on the vendor or, for self-hosted IdPs, the runtime (SChannel off by default; Java waits on JEP 527, a Candidate with no target release as of 2026-12).

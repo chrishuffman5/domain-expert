@@ -64,6 +64,9 @@ This skill helps determine which streaming or real-time data integration technol
 3. **Ignoring consumer lag** -- Consumer lag is the most critical streaming metric. Unmonitored lag means stale data, backpressure, and potential data loss when topic retention expires.
 4. **No dead letter topic** -- Poison messages (malformed, schema-violating) block the consumer if not routed to a dead letter topic for separate handling.
 
+## Official Vendor Sources
+This is a cross-vendor routing skill: it has no single vendor. Cite each product only from the `## Official Vendor Sources` block of its own technology skill, plus approved standards hosts (`csrc.nist.gov`, `nvlpubs.nist.gov`, `www.nist.gov`, `rfc-editor.org`, `datatracker.ietf.org`, `media.defense.gov`, `www.cisa.gov`, the OWASP family). Anything else needs owner vetting.
+
 ## Post-Quantum Cryptography (PQC)
 
 Streams are long-retained and replicated across sites, so broker, replication and connector TLS are harvest-now-decrypt-later targets. PQC is decided by the runtime: JVM brokers and stream processors (Kafka, Flink, Spark) need a JDK that ships JEP 527 for hybrid `X25519MLKEM768` (not yet targeted to a release as of 2026-12); librdkafka clients need OpenSSL 3.5+; Go clients need Go 1.24+.

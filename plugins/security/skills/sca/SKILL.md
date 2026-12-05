@@ -220,6 +220,9 @@ Not all CVEs need immediate action. Use a risk-based approach:
 
 ---
 
+## Official Vendor Sources
+This is a cross-vendor routing skill: it has no single vendor. Cite each product only from the `## Official Vendor Sources` block of its own technology skill, plus approved standards hosts (`csrc.nist.gov`, `nvlpubs.nist.gov`, `www.nist.gov`, `rfc-editor.org`, `datatracker.ietf.org`, `media.defense.gov`, `www.cisa.gov`, the OWASP family). Anything else needs owner vetting.
+
 ## Post-Quantum Cryptography (PQC)
 
 As of 2026-12, SCA tools report crypto libraries as components but none in this plugin documents a "quantum-vulnerable" policy; CycloneDX 1.6 added `cryptographic-asset` components (CBOM), which SBOM exporters mostly do not populate yet.

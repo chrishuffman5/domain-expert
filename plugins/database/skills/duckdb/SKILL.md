@@ -565,6 +565,21 @@ SELECT * FROM duckdb_indexes();
 
 10. **Not updating extensions** -- After upgrading DuckDB, run `UPDATE EXTENSIONS;` to ensure extension compatibility.
 
+## Official Vendor Sources
+Cite and fetch only these domains for DuckDB; anything else needs owner vetting.
+- Vendor: DuckDB Foundation
+- Domains: `duckdb.org`, `github.com/duckdb`
+- Key pages: https://duckdb.org/docs/2.0/sql/statements/attach.html, https://duckdb.org/docs/2.0/quack/security.html, https://duckdb.org/docs, https://duckdb.org/quack/
+
+## Post-Quantum Cryptography (PQC)
+
+**Status (vendor docs, 2026-12-04):** Not documented. Quack's PQ posture depends on the TLS-terminating proxy and client TLS library.
+
+- Front any Quack server that leaves localhost with an OpenSSL 3.5+ proxy offering hybrid PQ groups.
+- Keep the AES-256-GCM storage-encryption default.
+
+Read `references/encryption.md` for storage encryption, TLS settings, PQ status, actions and sources.
+
 ## Version-specific guidance
 
 | Version | Status | Key Features | Reference |

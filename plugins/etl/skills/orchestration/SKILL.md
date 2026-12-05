@@ -59,6 +59,9 @@ This skill helps determine which data pipeline orchestration technology best mat
 3. **No backfill strategy** -- Building pipelines that only handle "today's data" and have no mechanism for reprocessing historical partitions. Both Airflow and SSIS should parameterize runs by date.
 4. **Hardcoded credentials** -- Connection strings in DAG code or SSIS package configurations. Use Airflow Connections or SSIS catalog environment parameters.
 
+## Official Vendor Sources
+This is a cross-vendor routing skill: it has no single vendor. Cite each product only from the `## Official Vendor Sources` block of its own technology skill, plus approved standards hosts (`csrc.nist.gov`, `nvlpubs.nist.gov`, `www.nist.gov`, `rfc-editor.org`, `datatracker.ietf.org`, `media.defense.gov`, `www.cisa.gov`, the OWASP family). Anything else needs owner vetting.
+
 ## Post-Quantum Cryptography (PQC)
 
 Orchestrators mostly move control, not data, but they hold every pipeline's credentials and their workers often open the data connections. PQC is decided by the worker runtime (Python/OpenSSL 3.5+, Go 1.24+; Java once JEP 527 ships, a Candidate with no target release as of 2026-12), not by the orchestrator.

@@ -72,6 +72,9 @@ This skill helps determine which data transformation technology best matches a g
 3. **Ignoring dbt tests** -- dbt tests are zero-cost to add and catch data quality issues before they propagate to dashboards. Skipping them is technical debt.
 4. **One-size-fits-all tool** -- Using Spark for everything (including 50-row lookup tables) or dbt for everything (including ML feature engineering). Match the tool to the task.
 
+## Official Vendor Sources
+This is a cross-vendor routing skill: it has no single vendor. Cite each product only from the `## Official Vendor Sources` block of its own technology skill, plus approved standards hosts (`csrc.nist.gov`, `nvlpubs.nist.gov`, `www.nist.gov`, `rfc-editor.org`, `datatracker.ietf.org`, `media.defense.gov`, `www.cisa.gov`, the OWASP family). Anything else needs owner vetting.
+
 ## Post-Quantum Cryptography (PQC)
 
 Transformation engines read and write warehouses and lakes, so the exposure is the driver/connector TLS to those systems; PQC is decided by the engine's runtime (Python OpenSSL 3.5+, Go 1.24+; Java once JEP 527 ships, a Candidate with no target release as of 2026-12) or the warehouse vendor, not by the transformation framework.

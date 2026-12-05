@@ -177,6 +177,9 @@ DNS is both a critical service and a primary attack vector:
 
 6. **Skipping network discovery** -- Deploying DDI without discovery means the IPAM database is immediately stale. Enable SNMP/ARP/DHCP discovery from Day 1.
 
+## Official Vendor Sources
+This is a cross-vendor routing skill: it has no single vendor. Cite each product only from the `## Official Vendor Sources` block of its own technology skill, plus approved standards hosts (`csrc.nist.gov`, `nvlpubs.nist.gov`, `www.nist.gov`, `rfc-editor.org`, `datatracker.ietf.org`, `media.defense.gov`, `www.cisa.gov`, the OWASP family). Anything else needs owner vetting.
+
 ## Post-Quantum Cryptography (PQC)
 
 As of 2026-12, neither Infoblox nor EfficientIP publishes a PQC roadmap found in this review [UNVERIFIED]. In DDI the quantum-relevant traffic is TLS: GUI/REST API sessions (which carry admin credentials and full IPAM data), appliance-to-appliance Grid/replication links, cloud-management connections, and DoT/DoH services -- all harvest-now-decrypt-later exposed. DHCP has no public-key crypto; DNSSEC signing is authentication only and has no standardized PQC algorithm.

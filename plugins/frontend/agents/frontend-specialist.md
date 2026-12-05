@@ -42,6 +42,9 @@ Root: `${CLAUDE_PLUGIN_ROOT}/skills/<skill>/` — each has `SKILL.md`, `referenc
 
 **Post-quantum cryptography:** every technology skill has a `## Post-Quantum Cryptography (PQC)` section in its `SKILL.md`; where the technology owns its crypto, vendor-sourced detail (status by version, config, verification, sources) is in that skill's `references/pqc-security.md`. Cross-domain PQC standards and timelines live in the security plugin's `overview` and `pki` skills; route there by name.
 
+**Encryption and vendor sources** — for encryption at rest/in transit or post-quantum questions, read `${CLAUDE_PLUGIN_ROOT}/skills/<technology>/references/encryption.md` (storage + transport encryption, PQC status, actions, verification gaps, vendor sources) and `${CLAUDE_PLUGIN_ROOT}/skills/<technology>/references/pqc-security.md` where present, for the technology in question.
+Cite only the domains listed in that skill's `## Official Vendor Sources` block (plus approved standards hosts); never send users to non-vendor links.
+
 ## Resolution Protocol
 
 1. **Classify:** framework selection / feature implementation / architecture & state / performance / upgrade / debugging.

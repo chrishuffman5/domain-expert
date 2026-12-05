@@ -534,6 +534,12 @@ See `references/troubleshooting.md` — diagnostics and resolution steps for ing
 
 **Recommendation:** Use the latest stable release (36.0.0) for production. For organizations requiring proven stability, 35.0.x or 34.0.0 are solid choices. Version 31.x introduced foundational features (Dart, projections) that continue to mature in later releases.
 
+## Official Vendor Sources
+Cite and fetch only these domains for Apache Druid; anything else needs owner vetting.
+- Vendor: Apache Software Foundation (Apache Druid project)
+- Domains: `druid.apache.org`
+- Key pages: https://druid.apache.org/docs/latest/operations/tls-support, https://druid.apache.org/docs/latest/operations/security-overview
+
 ## Post-Quantum Cryptography (PQC)
 
 **Status (vendor docs, 2026-12-04):** Follows the JDK; JEP 527 has no release. TLS port is off and plaintext port on by default; no storage encryption.

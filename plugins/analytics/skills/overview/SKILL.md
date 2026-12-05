@@ -252,6 +252,9 @@ Route to these technology skills for deep implementation guidance:
 
 6. **"Choosing tools before defining requirements."** "We need Tableau" is not a requirement. "Our 200 regional managers need weekly sales performance dashboards with drill-to-store detail, accessible on tablets, refreshed by 6 AM" is a requirement. Start with the question, the audience, and the data -- then pick the platform.
 
+## Official Vendor Sources
+This is a cross-vendor routing skill: it has no single vendor. Cite each product only from the `## Official Vendor Sources` block of its own technology skill, plus approved standards hosts (`csrc.nist.gov`, `nvlpubs.nist.gov`, `www.nist.gov`, `rfc-editor.org`, `datatracker.ietf.org`, `media.defense.gov`, `www.cisa.gov`, the OWASP family). Anything else needs owner vetting.
+
 ## Post-Quantum Cryptography (PQC)
 
 BI tools inherit PQC rather than implementing it. Hybrid ML-KEM (`X25519MLKEM768`) on the user-facing leg is decided by the SaaS vendor (Tableau/Looker/ThoughtSpot/Qlik Cloud/Power BI Service), the reverse proxy (Superset/Metabase/Grafana), or Windows SChannel (SSAS/SSRS/Power BI gateway; hybrid groups off by default as of 2026).

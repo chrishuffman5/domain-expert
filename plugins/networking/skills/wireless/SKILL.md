@@ -194,6 +194,9 @@ This skill covers all enterprise wireless LAN technologies, providing cross-plat
 | Aruba, AOS 10, Aruba Central, ClearPass, AirMatch, dynamic segmentation | the `aruba-wireless` skill (see `references/versions/10.7.md` for version specifics) |
 | Juniper Mist, Marvis, Mist AI, SLE, Mist Edge, vBLE, Wired Assurance | the `juniper-mist` skill |
 
+## Official Vendor Sources
+This is a cross-vendor routing skill: it has no single vendor. Cite each product only from the `## Official Vendor Sources` block of its own technology skill, plus approved standards hosts (`csrc.nist.gov`, `nvlpubs.nist.gov`, `www.nist.gov`, `rfc-editor.org`, `datatracker.ietf.org`, `media.defense.gov`, `www.cisa.gov`, the OWASP family). Anything else needs owner vetting.
+
 ## Post-Quantum Cryptography (PQC)
 
 As of 2026-12, no IEEE 802.11 post-quantum AKM is standardised [UNVERIFIED]. Cisco's roadmap promises over-the-air PQC options from early 2027 (`cisco-wireless`). Aruba and Mist have published nothing (`aruba-wireless`, `juniper-mist`).

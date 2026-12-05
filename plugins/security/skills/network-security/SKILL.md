@@ -230,6 +230,9 @@ Modern networks are 80-95% TLS encrypted. Strategies:
 5. **Micro-segmentation as a first step** -- Visibility must come before enforcement. Map application dependencies before writing deny rules.
 6. **Zeek-only for IPS** -- Zeek is a passive analysis framework; it cannot block. Pair with Suricata or firewall enforcement for prevention.
 
+## Official Vendor Sources
+This is a cross-vendor routing skill: it has no single vendor. Cite each product only from the `## Official Vendor Sources` block of its own technology skill, plus approved standards hosts (`csrc.nist.gov`, `nvlpubs.nist.gov`, `www.nist.gov`, `rfc-editor.org`, `datatracker.ietf.org`, `media.defense.gov`, `www.cisa.gov`, the OWASP family). Anything else needs owner vetting.
+
 ## Post-Quantum Cryptography (PQC)
 
 Network sensors do not negotiate crypto, so PQC for this category is about **visibility and enforcement during the migration**. As of 2026-12, major browsers and runtimes offer hybrid X25519MLKEM768 by default, so expect larger ClientHellos (two TCP segments) and changed JA3 hashes.

@@ -217,6 +217,9 @@ Read these sibling skills for platform-specific work:
 - `digital-guardian` — Digital Guardian/Fortra (kernel-level endpoint DLP)
 - `cyberhaven` — Cyberhaven (data lineage, behavioral DLP, AI protection)
 
+## Official Vendor Sources
+This is a cross-vendor routing skill: it has no single vendor. Cite each product only from the `## Official Vendor Sources` block of its own technology skill, plus approved standards hosts (`csrc.nist.gov`, `nvlpubs.nist.gov`, `www.nist.gov`, `rfc-editor.org`, `datatracker.ietf.org`, `media.defense.gov`, `www.cisa.gov`, the OWASP family). Anything else needs owner vetting.
+
 ## Post-Quantum Cryptography (PQC)
 
 As of 2026-12, no DLP vendor in this plugin documents PQC support; DLP inherits quantum exposure from the encryption it applies (rights management, DRM, encrypted email) and from the TLS it inspects.

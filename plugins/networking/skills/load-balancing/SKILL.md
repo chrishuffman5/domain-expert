@@ -350,6 +350,9 @@ Client ---[HTTPS/TLS]--> Load Balancer ---[HTTP]--> Backend Server
 | AWS ALB, NLB, GWLB, ELB, target group, AWS load balancer | the `aws-lb` skill |
 | Azure Application Gateway, App Gateway, Azure WAF, WAF v2, V1 EOL | the `azure-appgw` skill |
 
+## Official Vendor Sources
+This is a cross-vendor routing skill: it has no single vendor. Cite each product only from the `## Official Vendor Sources` block of its own technology skill, plus approved standards hosts (`csrc.nist.gov`, `nvlpubs.nist.gov`, `www.nist.gov`, `rfc-editor.org`, `datatracker.ietf.org`, `media.defense.gov`, `www.cisa.gov`, the OWASP family). Anything else needs owner vetting.
+
 ## Post-Quantum Cryptography (PQC)
 
 Load balancers are the main place to deploy hybrid ML-KEM key exchange, because they terminate most client TLS. As of 2026-12, hybrid `X25519MLKEM768` (TLS 1.3 only) is available on NGINX/HAProxy/Envoy (via OpenSSL 3.5+, AWS-LC or BoringSSL), F5 BIG-IP 17.5.1+, and AWS ALB/NLB `*-PQ-*` policies; PQC certificates (ML-DSA) are not yet deployable on any of them.

@@ -167,6 +167,9 @@ All secrets managers should provide:
 | Over-broad IAM policies | Blast radius too wide | Least privilege, per-app credentials |
 | Self-rolled encryption | Crypto errors, key management failures | Use proven KMS/secrets manager |
 
+## Official Vendor Sources
+This is a cross-vendor routing skill: it has no single vendor. Cite each product only from the `## Official Vendor Sources` block of its own technology skill, plus approved standards hosts (`csrc.nist.gov`, `nvlpubs.nist.gov`, `www.nist.gov`, `rfc-editor.org`, `datatracker.ietf.org`, `media.defense.gov`, `www.cisa.gov`, the OWASP family). Anything else needs owner vetting.
+
 ## Post-Quantum Cryptography (PQC)
 
 Secrets managers are harvest-now-decrypt-later (HNDL) targets: every secret fetch crosses TLS, and many stores wrap data keys with public-key crypto. As of 2026-12, PQ support varies widely. Vault, AWS KMS/Secrets Manager, Infisical Cloud, and 1Password negotiate hybrid `X25519MLKEM768` TLS. Azure Key Vault documents no PQ key types or PQ TLS. SOPS is only as strong as its weakest recipient.

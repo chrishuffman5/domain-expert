@@ -167,6 +167,9 @@ This skill covers cross-platform DevOps, CI/CD, Infrastructure as Code, and GitO
 5. **"One pipeline for all environments"** -- Dev, staging, and production have different requirements. Promotion gates, not identical pipelines.
 6. **"Secrets in Git"** -- Even encrypted secrets in Git are risky. Use external secret managers (Vault, AWS Secrets Manager, Azure Key Vault) with runtime injection.
 
+## Official Vendor Sources
+This is a cross-vendor routing skill: it has no single vendor. Cite each product only from the `## Official Vendor Sources` block of its own technology skill, plus approved standards hosts (`csrc.nist.gov`, `nvlpubs.nist.gov`, `www.nist.gov`, `rfc-editor.org`, `datatracker.ietf.org`, `media.defense.gov`, `www.cisa.gov`, the OWASP family). Anything else needs owner vetting.
+
 ## Post-Quantum Cryptography (PQC)
 
 Across DevOps tooling, PQC is mostly inherited: OpenSSH 10.0 (hybrid `mlkem768x25519-sha256` by default), OpenSSL 3.5+, and Go 1.24+ builds provide hybrid ML-KEM key exchange (Java waits on JEP 527, a Candidate with no target release as of 2026-12); tools with their own PKI or transport (Puppet, Chef, Salt, Jenkins) need specific work.

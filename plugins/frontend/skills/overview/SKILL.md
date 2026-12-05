@@ -91,6 +91,9 @@ Gather before recommending: content model (static/dynamic ratio), interactivity 
 - Accessibility is part of correct: interactive elements must be keyboard-operable and labeled.
 - If unsure an API exists at a given version, read the version tree — never invent framework APIs.
 
+## Official Vendor Sources
+This is a cross-vendor routing skill: it has no single vendor. Cite each product only from the `## Official Vendor Sources` block of its own technology skill, plus approved standards hosts (`csrc.nist.gov`, `nvlpubs.nist.gov`, `www.nist.gov`, `rfc-editor.org`, `datatracker.ietf.org`, `media.defense.gov`, `www.cisa.gov`, the OWASP family). Anything else needs owner vetting.
+
 ## Post-Quantum Cryptography (PQC)
 
 As of 2026-12, PQC for a web frontend is decided at the TLS endpoint, never in framework code: current Chrome, Edge and Firefox, and Safari 26, offer hybrid `X25519MLKEM768` by default, and the CDN/edge, reverse proxy or Node SSR server you deploy to decides whether it is accepted.

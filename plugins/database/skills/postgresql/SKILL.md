@@ -274,6 +274,12 @@ effective_io_concurrency = 200     -- for SSDs; default 1
 | **PostgreSQL 15** | Supported | MERGE command, PUBLIC schema changes, pg_stat_io | `references/versions/15.md` |
 | **PostgreSQL 14** | Supported (EOL Nov 2026) | Multirange types, pg_stat_wal | `references/versions/14.md` |
 
+## Official Vendor Sources
+Cite and fetch only these domains for PostgreSQL; anything else needs owner vetting.
+- Vendor: PostgreSQL Global Development Group
+- Domains: `postgresql.org`
+- Key pages: https://www.postgresql.org/docs/current/encryption-options.html, https://www.postgresql.org/docs/current/interactive/runtime-config-connection.html
+
 ## Post-Quantum Cryptography (PQC)
 
 **Status (vendor docs, 2026-12-04):** Docs silent on PQC; hybrid key exchange is settable through `ssl_groups` on 18+ with OpenSSL 3.5+ (AWS lists RDS/Aurora PostgreSQL 18+ as opt-in). No native storage encryption.

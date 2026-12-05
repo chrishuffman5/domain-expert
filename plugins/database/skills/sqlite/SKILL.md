@@ -546,6 +546,12 @@ See `references/advanced-usage.md#ecosystem` — Litestream replication, rqlite 
 
 10. **Running VACUUM on a production database without planning** -- VACUUM rewrites the entire database, doubling disk space temporarily and taking exclusive lock. Consider `PRAGMA auto_vacuum = INCREMENTAL` with `PRAGMA incremental_vacuum` instead.
 
+## Official Vendor Sources
+Cite and fetch only these domains for SQLite; anything else needs owner vetting.
+- Vendor: SQLite project (Hwaci)
+- Domains: `sqlite.org`
+- Key pages: https://sqlite.org/see/doc/release/www/readme.wiki
+
 ## Post-Quantum Cryptography (PQC)
 
 **Status (vendor docs, 2026-12-04):** Not applicable to the in-process engine. Core has no storage encryption; SEE (AES-256 OFB recommended) or SQLCipher provide it.

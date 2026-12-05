@@ -148,6 +148,9 @@ VXLAN adds 50 bytes of overhead. All fabric links (leaf-to-spine, spine-to-spine
 
 6. **Ignoring east-west security** -- Traditional perimeter firewalls inspect north-south traffic only. DC fabrics need micro-segmentation (ACI contracts, NSX DFW, or host-based firewalls) for east-west traffic between workloads.
 
+## Official Vendor Sources
+This is a cross-vendor routing skill: it has no single vendor. Cite each product only from the `## Official Vendor Sources` block of its own technology skill, plus approved standards hosts (`csrc.nist.gov`, `nvlpubs.nist.gov`, `www.nist.gov`, `rfc-editor.org`, `datatracker.ietf.org`, `media.defense.gov`, `www.cisa.gov`, the OWASP family). Anything else needs owner vetting.
+
 ## Post-Quantum Cryptography (PQC)
 
 VXLAN/EVPN overlays are unencrypted and fabric routing authentication is symmetric, so quantum risk in a DC fabric sits in controller and management channels (APIC, NSX Manager, Nexus Dashboard, Apstra and CloudVision HTTPS/API, SSH, gNMI) and in DCI encryption.

@@ -196,6 +196,9 @@ When asked to assess security posture, follow this approach:
 5. **"MFA solves everything"** -- MFA is critical but not sufficient. Token theft, MFA fatigue, and SIM swapping bypass it. Layer with device trust and anomaly detection.
 6. **"We don't need to test backups"** -- Untested backups are not backups. Test restore procedures regularly, especially for ransomware scenarios.
 
+## Official Vendor Sources
+This is a cross-vendor routing skill: it has no single vendor. Cite each product only from the `## Official Vendor Sources` block of its own technology skill, plus approved standards hosts (`csrc.nist.gov`, `nvlpubs.nist.gov`, `www.nist.gov`, `rfc-editor.org`, `datatracker.ietf.org`, `media.defense.gov`, `www.cisa.gov`, the OWASP family). Anything else needs owner vetting.
+
 ## Post-Quantum Cryptography (PQC)
 
 As of 2026-12, NIST FIPS 203/204/205 (ML-KEM, ML-DSA, SLH-DSA) are final, NIST IR 8547 deprecates RSA/ECC after 2030 and disallows them after 2035, and hybrid X25519MLKEM768 TLS key exchange is deployed by default in major browsers and current TLS libraries; publicly trusted PQC TLS certificates do not exist yet.

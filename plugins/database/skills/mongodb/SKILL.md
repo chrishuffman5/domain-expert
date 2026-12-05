@@ -451,6 +451,12 @@ See `references/monitoring.md#monitoring-currentop-serverstatus-profiler` — db
 | **MongoDB 7.0** | Supported | Compound wildcard indexes, Queryable Encryption GA, ShardingReady | `references/versions/7.0.md` |
 | **MongoDB 6.0** | End of Life (projected) | Queryable Encryption preview, cluster-to-cluster sync, time-series improvements | `references/versions/6.0.md` |
 
+## Official Vendor Sources
+Cite and fetch only these domains for MongoDB; anything else needs owner vetting.
+- Vendor: MongoDB, Inc.
+- Domains: `mongodb.com`
+- Key pages: https://www.mongodb.com/docs/manual/core/security-encryption-at-rest/, https://www.mongodb.com/docs/manual/core/security-transport-encryption/, https://www.mongodb.com/docs/manual/tutorial/configure-ssl/
+
 ## Post-Quantum Cryptography (PQC)
 
 **Status (vendor docs, 2026-12-04):** No vendor PQ statement. Linux builds follow OpenSSL (3.5+ needed for hybrid); Windows/macOS follow the OS TLS stack. Storage encryption is Enterprise only.

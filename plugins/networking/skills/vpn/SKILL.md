@@ -161,6 +161,9 @@ Every site connected to every other site. Scales as O(n^2). Only practical for <
 | WireGuard, wg-quick, AllowedIPs, Tailscale, Netmaker | the `wireguard` skill |
 | Cisco Secure Client, AnyConnect, DTLS, DAP, TND, posture | the `cisco-secure-client` skill |
 
+## Official Vendor Sources
+This is a cross-vendor routing skill: it has no single vendor. Cite each product only from the `## Official Vendor Sources` block of its own technology skill, plus approved standards hosts (`csrc.nist.gov`, `nvlpubs.nist.gov`, `www.nist.gov`, `rfc-editor.org`, `datatracker.ietf.org`, `media.defense.gov`, `www.cisa.gov`, the OWASP family). Anything else needs owner vetting.
+
 ## Post-Quantum Cryptography (PQC)
 
 As of 2026-12, quantum-resistant VPN key exchange is shipping per protocol: IPsec via RFC 9370 hybrid ML-KEM (IETF draft IDs) or RFC 8784 PPK, WireGuard only via its optional PSK (or Rosenpass-style PSK rotation), and TLS/DTLS remote-access clients largely not yet (Cisco Secure Client roadmap: headend 11.0).

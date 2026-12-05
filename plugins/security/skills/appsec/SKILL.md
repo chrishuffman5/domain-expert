@@ -156,6 +156,9 @@ Use STRIDE per-component:
 - **Level 2:** Standard security for applications handling sensitive data. Requires manual verification for some controls.
 - **Level 3:** Critical applications (finance, healthcare, safety-critical). Requires penetration testing and architectural review.
 
+## Official Vendor Sources
+This is a cross-vendor routing skill: it has no single vendor. Cite each product only from the `## Official Vendor Sources` block of its own technology skill, plus approved standards hosts (`csrc.nist.gov`, `nvlpubs.nist.gov`, `www.nist.gov`, `rfc-editor.org`, `datatracker.ietf.org`, `media.defense.gov`, `www.cisa.gov`, the OWASP family). Anything else needs owner vetting.
+
 ## Post-Quantum Cryptography (PQC)
 
 As of 2026-12, no AppSec scanner in this plugin ships a vendor-documented "quantum-vulnerable" finding; PQC readiness work in AppSec is a crypto-inventory exercise built from SAST rules, SCA/SBOM data, and TLS probes. Standards and timelines (FIPS 203/204/205, NIST IR 8547 deprecate-2030/disallow-2035) live in the `overview` and `pki` skills.

@@ -341,6 +341,12 @@ Parameter groups control engine configuration. Default parameter groups are read
 | Global Datastore lag high | Cross-region network, heavy writes | `GlobalDatastoreReplicationLag` metric | Reduce write volume, check cross-region connectivity |
 | Cache hit rate low | TTLs too short, wrong caching strategy, key churn | `CacheHitRate` metric, application access patterns | Increase TTLs, review caching strategy, pre-warm cache |
 
+## Official Vendor Sources
+Cite and fetch only these domains for Amazon ElastiCache; anything else needs owner vetting.
+- Vendor: Amazon Web Services (AWS)
+- Domains: `docs.aws.amazon.com`, `aws.amazon.com`
+- Key pages: https://docs.aws.amazon.com/AmazonElastiCache/latest/dg/at-rest-encryption.html, https://docs.aws.amazon.com/AmazonElastiCache/latest/dg/in-transit-encryption.html, https://aws.amazon.com/security/post-quantum-cryptography/aws-pq-readiness-confidentiality/
+
 ## Post-Quantum Cryptography (PQC)
 
 **Status (vendor docs, 2026-12-04):** AWS lists ElastiCache PQ support for the control plane only; client-to-cache traffic is classical TLS. In-transit encryption can now be enabled on existing Valkey 7.2+ / Redis OSS 7+ clusters.

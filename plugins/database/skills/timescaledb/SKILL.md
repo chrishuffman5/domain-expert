@@ -459,6 +459,12 @@ See `references/performance-tuning.md#performance-tuning` — critical PostgreSQ
 | **2.14-2.24** | Older supported | 14-17 (varies) | Multi-node removed (2.14), various compression/cagg improvements | `references/versions/2.x.md` |
 | **< 2.14** | Legacy | 13-15 | Last version with multi-node/distributed hypertables | Upgrade recommended |
 
+## Official Vendor Sources
+Cite and fetch only these domains for TimescaleDB; anything else needs owner vetting.
+- Vendor: TigerData (formerly Timescale)
+- Domains: `tigerdata.com`
+- Key pages: https://www.tigerdata.com/docs/deploy/tiger-cloud/tiger-cloud-aws/security/overview
+
 ## Post-Quantum Cryptography (PQC)
 
 **Status (vendor docs, 2026-12-04):** Inherits PostgreSQL: hybrid key exchange via `ssl_groups` on PostgreSQL 18+. Self-hosted has no native storage encryption; Tiger Cloud encrypts with AES-256 (AWS KMS).

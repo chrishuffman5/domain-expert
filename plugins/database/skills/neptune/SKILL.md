@@ -451,6 +451,12 @@ System:              https://<endpoint>:8182/system
 - Analytics on tabular/columnar data (Redshift, Athena)
 - Your graph fits in memory on a single machine and you want open-source flexibility (Neo4j, JanusGraph)
 
+## Official Vendor Sources
+Cite and fetch only these domains for Amazon Neptune; anything else needs owner vetting.
+- Vendor: Amazon Web Services (AWS)
+- Domains: `docs.aws.amazon.com`
+- Key pages: https://docs.aws.amazon.com/neptune/latest/userguide/encrypt.html, https://docs.aws.amazon.com/neptune/latest/userguide/security-ssl.html
+
 ## Post-Quantum Cryptography (PQC)
 
 **Status (vendor docs, 2026-12-04):** Not listed on AWS's PQ readiness page. Storage encryption only at cluster creation; TLS 1.3 from engine 1.3.2.0.

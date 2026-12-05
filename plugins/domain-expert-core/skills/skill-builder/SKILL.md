@@ -161,3 +161,9 @@ Parent-session context consumed across the entire multi-hour run: the brief, ~7 
 - `references/corpus-format.md` — corpus layout, INDEX.md entry schema, artifact citation format.
 - `scripts/audit_skill.py` — deterministic skill audit; run in Phase 4 and after any manual edit to a generated skill.
 - `assets/skill-template.md` — the SKILL.md skeleton the curator starts from.
+
+## Official Vendor Sources
+Cite and fetch only these domains for Claude Code plugins and skills; anything else needs owner vetting.
+- Vendor: Anthropic
+- Domains: `code.claude.com`, `docs.claude.com`, `platform.claude.com`, `github.com/anthropics`, plus `github.com/chrishuffman5` (this marketplace's own repo; owner-approved)
+- Key pages: https://code.claude.com/docs/en/plugins (not fetched), https://code.claude.com/docs/en/skills (not fetched)

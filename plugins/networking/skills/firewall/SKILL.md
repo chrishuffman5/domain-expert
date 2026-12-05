@@ -218,6 +218,9 @@ Zones are the foundational construct for firewall policy. Every firewall platfor
 | Cisco FTD, Secure Firewall, Snort 3, FMC, CDO, Prefilter | the `cisco-ftd` skill (see `references/versions/7.6.md` for version specifics) |
 | Cisco ASA, ASDM, security contexts, MPF, ASA VPN | the `cisco-asa` skill |
 
+## Official Vendor Sources
+This is a cross-vendor routing skill: it has no single vendor. Cite each product only from the `## Official Vendor Sources` block of its own technology skill, plus approved standards hosts (`csrc.nist.gov`, `nvlpubs.nist.gov`, `www.nist.gov`, `rfc-editor.org`, `datatracker.ietf.org`, `media.defense.gov`, `www.cisa.gov`, the OWASP family). Anything else needs owner vetting.
+
 ## Post-Quantum Cryptography (PQC)
 
 As of 2026-12, NGFW PQC support splits into three areas that mature at different speeds: IPsec VPN key exchange (most vendors ship RFC 9370 hybrid ML-KEM or RFC 8784 PPK), TLS inspection of hybrid ML-KEM traffic (PAN-OS 12.1, FortiOS 7.6.5 flow mode; others detect/block or roadmap), and management-plane TLS (early).

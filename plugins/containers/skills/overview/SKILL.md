@@ -115,6 +115,9 @@ This skill is the top-level entry point for all container and orchestration tech
 5. **"No resource limits"** -- Containers without limits can starve other workloads. Always set requests and limits.
 6. **"Privileged containers"** -- Almost never needed. Use specific capabilities instead of `--privileged`.
 
+## Official Vendor Sources
+This is a cross-vendor routing skill: it has no single vendor. Cite each product only from the `## Official Vendor Sources` block of its own technology skill, plus approved standards hosts (`csrc.nist.gov`, `nvlpubs.nist.gov`, `www.nist.gov`, `rfc-editor.org`, `datatracker.ietf.org`, `media.defense.gov`, `www.cisa.gov`, the OWASP family). Anything else needs owner vetting.
+
 ## Post-Quantum Cryptography (PQC)
 
 As of 2026-12, quantum-safe key exchange in the container stack is mostly inherited. Kubernetes v1.33+, Docker, Podman, containerd, and Helm get hybrid `X25519MLKEM768` from Go 1.24+ `crypto/tls`. Meshes add it explicitly (Linkerd 2.19+ by default, Istio 1.27+ and Consul 2.1+ opt-in), and no component offers ML-DSA certificates yet.

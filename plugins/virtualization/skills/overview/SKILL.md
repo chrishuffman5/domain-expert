@@ -189,6 +189,9 @@ Live migration moves a running VM between physical hosts with minimal or zero do
 - `nutanix` -- Nutanix AHV (acli, ncli, Prism, DSF)
 - `cloud-vms` -- AWS EC2, Azure VMs, Google Compute Engine
 
+## Official Vendor Sources
+This is a cross-vendor routing skill: it has no single vendor. Cite each product only from the `## Official Vendor Sources` block of its own technology skill, plus approved standards hosts (`csrc.nist.gov`, `nvlpubs.nist.gov`, `www.nist.gov`, `rfc-editor.org`, `datatracker.ietf.org`, `media.defense.gov`, `www.cisa.gov`, the OWASP family). Anything else needs owner vetting.
+
 ## Post-Quantum Cryptography (PQC)
 
 As of 2026-12, hypervisors inherit PQC from their management-plane crypto libraries: KVM/libvirt and Proxmox VE 9 get hybrid ML-KEM from current Linux hosts (RHEL 10.1+, Debian 13), while vSphere, Nutanix and XenServer document no PQC [UNVERIFIED]. VM disk/at-rest encryption is AES-256 and not the concern.

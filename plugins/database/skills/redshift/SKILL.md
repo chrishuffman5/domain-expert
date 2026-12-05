@@ -398,6 +398,12 @@ ORDER BY distance_km;
 | **Concurrency scaling** | STL_CONCURRENCY_SCALING_USAGE |
 | **Compilation** | SVL_COMPILE |
 
+## Official Vendor Sources
+Cite and fetch only these domains for Amazon Redshift; anything else needs owner vetting.
+- Vendor: Amazon Web Services (AWS)
+- Domains: `docs.aws.amazon.com`
+- Key pages: https://docs.aws.amazon.com/redshift/latest/mgmt/working-with-db-encryption.html, https://docs.aws.amazon.com/redshift/latest/mgmt/security-encryption-in-transit.html, https://docs.aws.amazon.com/redshift/latest/mgmt/connecting-ssl-support.html
+
 ## Post-Quantum Cryptography (PQC)
 
 **Status (vendor docs, 2026-12-04):** Not listed on AWS's PQ readiness page. `require_SSL` is false by default.

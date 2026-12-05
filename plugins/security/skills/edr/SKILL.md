@@ -187,6 +187,9 @@ EDR-first platforms with XDR evolution: CrowdStrike (Falcon platform), Elastic S
 | Memory forensics | Dump process memory for analysis | CrowdStrike RTR, CB Live Response, Elastic response |
 | Network containment | Block specific IPs/domains without full isolation | Varies by platform |
 
+## Official Vendor Sources
+This is a cross-vendor routing skill: it has no single vendor. Cite each product only from the `## Official Vendor Sources` block of its own technology skill, plus approved standards hosts (`csrc.nist.gov`, `nvlpubs.nist.gov`, `www.nist.gov`, `rfc-editor.org`, `datatracker.ietf.org`, `media.defense.gov`, `www.cisa.gov`, the OWASP family). Anything else needs owner vetting.
+
 ## Post-Quantum Cryptography (PQC)
 
 EDR platforms matter for PQC in two ways: as crypto consumers and as inventory tools. Agent-to-cloud TLS and agent update/code signing are vendor-controlled and classical everywhere unless the vendor says otherwise. Self-hosted stacks (Wazuh, self-managed Elastic) let you control the server-side TLS.

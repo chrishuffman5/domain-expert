@@ -198,6 +198,9 @@ Managed multi-cloud connectivity:
 
 7. **GCP global VPC misconception** -- GCP VPC is global, but subnets are regional. Resources in different regions can communicate within the same VPC without peering, but firewall rules and NAT are still regional.
 
+## Official Vendor Sources
+This is a cross-vendor routing skill: it has no single vendor. Cite each product only from the `## Official Vendor Sources` block of its own technology skill, plus approved standards hosts (`csrc.nist.gov`, `nvlpubs.nist.gov`, `www.nist.gov`, `rfc-editor.org`, `datatracker.ietf.org`, `media.defense.gov`, `www.cisa.gov`, the OWASP family). Anything else needs owner vetting.
+
 ## Post-Quantum Cryptography (PQC)
 
 As of 2026-12, none of the three providers' managed site-to-site VPNs (AWS Site-to-Site VPN, Azure VPN Gateway, GCP Cloud VPN) document ML-KEM, RFC 9370 or RFC 8784 PPK; PQ key exchange in cloud networking comes from the L7 edges and API endpoints (AWS ELB `-PQ-` policies and CloudFront, Azure Front Door, GCP load balancers by default, AWS/Google API endpoints).

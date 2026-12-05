@@ -490,6 +490,12 @@ See `references/operations.md#multi-datacenter-replication` — NetworkTopologyS
 | **Cassandra 4.x** | Supported (4.0: Jul 2021, 4.1: Dec 2022) | Virtual tables, audit logging, incremental repair v2, Java 11 | `references/versions/4.x.md` |
 | **Cassandra 3.11** | EOL (legacy) | Last 3.x release; widely deployed legacy systems | Not covered (upgrade recommended) |
 
+## Official Vendor Sources
+Cite and fetch only these domains for Apache Cassandra; anything else needs owner vetting.
+- Vendor: Apache Software Foundation (Apache Cassandra project)
+- Domains: `cassandra.apache.org`
+- Key pages: https://cassandra.apache.org/doc/latest/cassandra/managing/operating/security.html, https://cassandra.apache.org/doc/latest/cassandra/managing/configuration/cass_yaml_file.html
+
 ## Post-Quantum Cryptography (PQC)
 
 **Status (vendor docs, 2026-12-04):** JVM engine: follows the JDK; OpenJDK JEP 527 (hybrid key exchange) is still Candidate. TDE covers commit logs and hints only, not SSTables. `internode_encryption` defaults to `none`.

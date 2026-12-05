@@ -181,6 +181,9 @@ Unverified backups have unknown recoverability. Verification approaches:
 - Cohesity: DataProtect test failover
 - Commvault: Cleanroom Recovery (automated isolated recovery)
 
+## Official Vendor Sources
+This is a cross-vendor routing skill: it has no single vendor. Cite each product only from the `## Official Vendor Sources` block of its own technology skill, plus approved standards hosts (`csrc.nist.gov`, `nvlpubs.nist.gov`, `www.nist.gov`, `rfc-editor.org`, `datatracker.ietf.org`, `media.defense.gov`, `www.cisa.gov`, the OWASP family). Anything else needs owner vetting.
+
 ## Post-Quantum Cryptography (PQC)
 
 As of 2026-12, backups are the prime harvest-now-decrypt-later target: they hold whole data sets for years, are copied off-site and to cloud over TLS, and their AES-256 data keys are often wrapped by RSA keys or a KMS. All four covered vendors have published PQC material, but support differs by channel and version (see each vendor skill).

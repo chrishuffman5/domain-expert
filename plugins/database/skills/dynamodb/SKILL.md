@@ -390,6 +390,12 @@ This pattern separates metadata (fast DynamoDB lookup) from bulk data (cheap S3 
 9. **Batch operations** -- BatchWriteItem and BatchGetItem reduce per-request overhead
 10. **Enable DynamoDB table class** -- Use STANDARD_INFREQUENT_ACCESS for tables with infrequent reads (up to 60% lower storage cost)
 
+## Official Vendor Sources
+Cite and fetch only these domains for Amazon DynamoDB; anything else needs owner vetting.
+- Vendor: Amazon Web Services (AWS)
+- Domains: `docs.aws.amazon.com`, `aws.amazon.com`
+- Key pages: https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/EncryptionAtRest.html, https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/encryption.howitworks.html, https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/inter-network-traffic-privacy.html, https://aws.amazon.com/security/post-quantum-cryptography/aws-pq-readiness-confidentiality/
+
 ## Post-Quantum Cryptography (PQC)
 
 **Status (vendor docs, 2026-12-04):** Hybrid PQ key exchange is live on non-FIPS endpoints; clients must be updated. FIPS endpoints and DAX are "coming soon".

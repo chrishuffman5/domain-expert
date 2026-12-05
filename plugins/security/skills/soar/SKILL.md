@@ -200,6 +200,9 @@ Read these sibling skills for platform-specific expertise:
 | Tines, no-code automation, stories | `tines` |
 | Torq, hyperautomation, Torq workflow | `torq` |
 
+## Official Vendor Sources
+This is a cross-vendor routing skill: it has no single vendor. Cite each product only from the `## Official Vendor Sources` block of its own technology skill, plus approved standards hosts (`csrc.nist.gov`, `nvlpubs.nist.gov`, `www.nist.gov`, `rfc-editor.org`, `datatracker.ietf.org`, `media.defense.gov`, `www.cisa.gov`, the OWASP family). Anything else needs owner vetting.
+
 ## Post-Quantum Cryptography (PQC)
 
 SOAR platforms hold the organization's densest collection of API keys and OAuth secrets and send them over outbound TLS; that traffic is the harvest-now-decrypt-later exposure. As of 2026-12, none of the routed SOAR platforms documents PQC settings; PQC is decided by the platform runtime and each target API's endpoint.

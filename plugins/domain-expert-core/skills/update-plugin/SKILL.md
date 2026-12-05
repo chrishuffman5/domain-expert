@@ -145,3 +145,9 @@ If the two match for every plugin the user cares about, they are up to date.
 | Wrong plugin id in the update command | Read the exact `<plugin>@domain-expert` id from `installed_plugins.json` — don't assume `domain-expert@domain-expert` still exists post-split. |
 | User asks for a domain-specialist agent or skill that's missing | They likely have `domain-expert-core` but not that domain's plugin — install it with `/plugin install <domain>@domain-expert`. |
 | `installed_plugins.json` still shows `domain-expert@domain-expert` after an update | The rename didn't resolve — do the manual uninstall/install swap described in A2. |
+
+## Official Vendor Sources
+Cite and fetch only these domains for Claude Code plugins and skills; anything else needs owner vetting.
+- Vendor: Anthropic
+- Domains: `code.claude.com`, `docs.claude.com`, `platform.claude.com`, `github.com/anthropics`, plus `github.com/chrishuffman5` (this marketplace's own repo; owner-approved)
+- Key pages: https://code.claude.com/docs/en/plugins (not fetched), https://code.claude.com/docs/en/skills (not fetched)

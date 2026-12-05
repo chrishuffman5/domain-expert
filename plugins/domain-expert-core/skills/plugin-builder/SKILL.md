@@ -191,3 +191,9 @@ This repository is the worked example. A monolithic `domain-expert` plugin was r
 - This repository's conventions: CLAUDE.md, the skill-builder pipeline, and the 2026-07/08 marketplace restructuring.
 
 Fetched: 2026-08-05
+
+## Official Vendor Sources
+Cite and fetch only these domains for Claude Code plugins and skills; anything else needs owner vetting.
+- Vendor: Anthropic
+- Domains: `code.claude.com`, `docs.claude.com`, `platform.claude.com`, `github.com/anthropics`, plus `github.com/chrishuffman5` (this marketplace's own repo; owner-approved)
+- Key pages: https://code.claude.com/docs/en/plugins, https://code.claude.com/docs/en/plugins-reference, https://code.claude.com/docs/en/plugin-marketplaces

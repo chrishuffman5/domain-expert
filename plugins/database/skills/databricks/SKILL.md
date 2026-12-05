@@ -453,6 +453,12 @@ Databricks Connect allows running Spark code from local IDEs (VS Code, IntelliJ,
 5. Identify large or frequently running jobs that could benefit from serverless or spot instances
 6. Solutions: enforce cluster policies, migrate to serverless, set auto-termination, use spot instances
 
+## Official Vendor Sources
+Cite and fetch only these domains for Databricks; anything else needs owner vetting.
+- Vendor: Databricks
+- Domains: `docs.databricks.com`
+- Key pages: https://docs.databricks.com/aws/en/security/keys/, https://docs.databricks.com/aws/en/security/keys/encrypt-otw
+
 ## Post-Quantum Cryptography (PQC)
 
 **Status (vendor docs, 2026-12-04):** No vendor PQ statement. Worker-to-worker traffic is unencrypted by default.

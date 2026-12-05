@@ -545,6 +545,12 @@ Amazon OpenSearch Serverless is a serverless deployment option for OpenSearch on
 
 See `references/troubleshooting.md#troubleshooting-decision-tree` — symptom-first routing tree (cluster health, slow search, memory pressure, indexing throughput, security, ISM, k-NN, ES migration) to the relevant diagnostics/best-practices section.
 
+## Official Vendor Sources
+Cite and fetch only these domains for OpenSearch; anything else needs owner vetting.
+- Vendor: OpenSearch Project (OpenSearch Software Foundation)
+- Domains: `docs.opensearch.org`
+- Key pages: https://docs.opensearch.org/latest/security/configuration/tls/
+
 ## Post-Quantum Cryptography (PQC)
 
 **Status (vendor docs, 2026-12-04):** Follows the JDK; Amazon OpenSearch Service is not listed on AWS's PQ page. REST TLS is optional by default.

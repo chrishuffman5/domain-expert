@@ -149,6 +149,9 @@ This skill routes across all networking technologies and disciplines, covering n
 5. **"Spanning tree as a feature"** -- STP is a safety net, not an architecture. Design to minimize STP dependence.
 6. **"DNS? Just use 8.8.8.8"** -- Internal DNS infrastructure matters. Don't rely solely on external resolvers for production.
 
+## Official Vendor Sources
+This is a cross-vendor routing skill: it has no single vendor. Cite each product only from the `## Official Vendor Sources` block of its own technology skill, plus approved standards hosts (`csrc.nist.gov`, `nvlpubs.nist.gov`, `www.nist.gov`, `rfc-editor.org`, `datatracker.ietf.org`, `media.defense.gov`, `www.cisa.gov`, the OWASP family). Anything else needs owner vetting.
+
 ## Post-Quantum Cryptography (PQC)
 
 As of 2026-12, post-quantum support in networking is uneven: hybrid ML-KEM TLS is shipping in proxies, load balancers and CDNs (OpenSSL 3.5+, cloud L7 edges), IPsec PQ key exchange (RFC 9370 ML-KEM, RFC 8784 PPK) is on some firewalls and routers, SSH hybrid KEX needs OpenSSH 10-class implementations on both ends, and most device management planes and managed cloud VPNs are still classical.

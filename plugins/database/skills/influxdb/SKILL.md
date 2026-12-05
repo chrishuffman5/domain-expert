@@ -27,8 +27,6 @@ This skill covers InfluxDB across all supported versions (2.x OSS/Cloud and 3.x 
 
 ## How to Approach Tasks
 
-When you receive a request:
-
 1. **Classify** the request:
    - **Architecture/internals** -- Load `references/architecture.md`
    - **Performance diagnostics** -- Load `references/diagnostics.md`
@@ -484,6 +482,12 @@ influxdb3 create token --read-db mydb --write-db mydb --description "app token"
 | Second (s) | Low-frequency data, IoT | `precision=s` |
 
 Choose the coarsest precision that meets your needs -- it reduces storage and improves compression.
+
+## Official Vendor Sources
+Cite and fetch only these domains for InfluxDB; anything else needs owner vetting.
+- Vendor: InfluxData
+- Domains: `docs.influxdata.com`
+- Key pages: https://docs.influxdata.com/influxdb3/enterprise/reference/config-options/, https://docs.influxdata.com/influxdb/v2/admin/security/enable-tls/, https://docs.influxdata.com/influxdb3/cloud-dedicated/reference/internals/security/
 
 ## Post-Quantum Cryptography (PQC)
 

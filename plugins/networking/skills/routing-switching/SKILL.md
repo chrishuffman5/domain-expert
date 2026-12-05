@@ -133,6 +133,9 @@ All three platforms support BGP, OSPF, IS-IS, EIGRP (Cisco only), static routing
 5. **No BFD on fabric links** -- Without BFD, BGP/OSPF failover depends on hold timers (seconds to minutes). BFD detects failures in milliseconds.
 6. **EIGRP in multi-vendor** -- EIGRP is Cisco-proprietary. Never use it in a multi-vendor environment. Use OSPF or BGP instead.
 
+## Official Vendor Sources
+This is a cross-vendor routing skill: it has no single vendor. Cite each product only from the `## Official Vendor Sources` block of its own technology skill, plus approved standards hosts (`csrc.nist.gov`, `nvlpubs.nist.gov`, `www.nist.gov`, `rfc-editor.org`, `datatracker.ietf.org`, `media.defense.gov`, `www.cisa.gov`, the OWASP family). Anything else needs owner vetting.
+
 ## Post-Quantum Cryptography (PQC)
 
 Routing and switching data planes and routing-protocol authentication (OSPF/IS-IS HMAC, BGP MD5/TCP-AO, HSRP/VRRP keys) use symmetric crypto and need strong keys, not PQC. The quantum exposure is in the management and transport planes: SSH, NETCONF/RESTCONF/gNMI TLS, IKEv2 IPsec and EAP-TLS-derived MACsec keys.

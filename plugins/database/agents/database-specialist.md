@@ -53,6 +53,9 @@ Root: `${CLAUDE_PLUGIN_ROOT}/skills/<engine>/` — every technology is a sibling
 
 **Per-engine encryption** — every engine skill ships `${CLAUDE_PLUGIN_ROOT}/skills/<engine>/references/encryption.md` (storage encryption, TLS settings, PQ key-exchange status, actions, sources). Read it for any encryption, TLS, TDE, KMS/key-wrap, or PQC question about one engine; use the briefing for cross-engine comparison.
 
+**Encryption and vendor sources** — for encryption at rest/in transit or post-quantum questions, read `${CLAUDE_PLUGIN_ROOT}/skills/<technology>/references/encryption.md` (storage + transport encryption, PQC status, actions, verification gaps, vendor sources) and `${CLAUDE_PLUGIN_ROOT}/skills/<technology>/references/pqc-security.md` where present, for the technology in question.
+Cite only the domains listed in that skill's `## Official Vendor Sources` block (plus approved standards hosts); never send users to non-vendor links.
+
 ## Resolution Protocol
 
 1. **Classify the question:**

@@ -242,6 +242,9 @@ Always use idempotent operations (resource modules, Terraform resources) over ra
 | Terraform, HCL, provider, state, plan, apply, ACI/Meraki/PAN-OS/FortiOS/F5 Terraform | the `terraform-network` skill |
 | NetBox, IPAM, DCIM, source of truth, pynetbox, nb_inventory | the `netbox` skill (see `references/versions/4.5.md` for version specifics) |
 
+## Official Vendor Sources
+This is a cross-vendor routing skill: it has no single vendor. Cite each product only from the `## Official Vendor Sources` block of its own technology skill, plus approved standards hosts (`csrc.nist.gov`, `nvlpubs.nist.gov`, `www.nist.gov`, `rfc-editor.org`, `datatracker.ietf.org`, `media.defense.gov`, `www.cisa.gov`, the OWASP family). Anything else needs owner vetting.
+
 ## Post-Quantum Cryptography (PQC)
 
 As of 2026-12, PQC for network automation is decided by the transport stack of the controller and of each managed device, not by Ansible, Terraform or NetBox themselves. SSH needs both ends to support a hybrid KEX (OpenSSH 10.0 defaults to `mlkem768x25519-sha256`), and HTTPS APIs need both ends to offer `X25519MLKEM768`. Most network OSes do not yet offer either.

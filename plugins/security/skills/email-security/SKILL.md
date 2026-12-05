@@ -253,6 +253,9 @@ Best practice combines both approaches:
 - **SEG or native gateway** (EOP/Defender) as the first layer — blocks known threats at delivery
 - **API-based behavioral layer** (Abnormal, Sublime) as second layer — catches sophisticated BEC and ATO that evades signature-based detection
 
+## Official Vendor Sources
+This is a cross-vendor routing skill: it has no single vendor. Cite each product only from the `## Official Vendor Sources` block of its own technology skill, plus approved standards hosts (`csrc.nist.gov`, `nvlpubs.nist.gov`, `www.nist.gov`, `rfc-editor.org`, `datatracker.ietf.org`, `media.defense.gov`, `www.cisa.gov`, the OWASP family). Anything else needs owner vetting.
+
 ## Post-Quantum Cryptography (PQC)
 
 As of 2026-12, SMTP has no PQC-specific standard: hop-by-hop STARTTLS gets hybrid ML-KEM only when both MTAs' TLS libraries support it (OpenSSL 3.5+ sends X25519MLKEM768 by default; Cloudflare announced PQ key exchange for MX in 2026-08). S/MIME has a path (CA/B Forum ballot SMC-013 passed in 2025 to enable PQC algorithms [UNVERIFIED]; RFC 9629 KEM recipients and RFC 9936 ML-KEM in CMS). DKIM has only drafts.

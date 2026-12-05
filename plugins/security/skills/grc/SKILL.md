@@ -358,6 +358,9 @@ Read these sibling skills for platform-specific work:
 - `servicenow-grc` — ServiceNow GRC (enterprise, ITSM integration)
 - `archer` — Archer/RSA (enterprise, quantitative risk, highly customizable)
 
+## Official Vendor Sources
+This is a cross-vendor routing skill: it has no single vendor. Cite each product only from the `## Official Vendor Sources` block of its own technology skill, plus approved standards hosts (`csrc.nist.gov`, `nvlpubs.nist.gov`, `www.nist.gov`, `rfc-editor.org`, `datatracker.ietf.org`, `media.defense.gov`, `www.cisa.gov`, the OWASP family). Anything else needs owner vetting.
+
 ## Post-Quantum Cryptography (PQC)
 
 As of 2026-12, PQC migration is a dated compliance obligation: NIST IR 8547 (final 2026-10) deprecates RSA/ECC after 2030 and disallows them after 2035; NSA CNSA 2.0 (FAQ v2.1, Dec 2024) requires new National Security System acquisitions to be CNSA 2.0 compliant from 2027-01-01, phases out non-supporting equipment by 2030-12-31, mandates CNSA 2.0 algorithms by 2031-12-31, with all NSS quantum-resistant by 2035 (NSM-10); OMB M-23-02 requires US federal agencies to submit an annual inventory of cryptographic systems; the EU coordinated PQC implementation roadmap (2025-06-23) asks Member States to start transitioning by end of 2026 and move critical infrastructure (high-risk use cases) by end of 2030 [UNVERIFIED]; PCI DSS 4.0 requirement 12.3.3 requires an inventory of cipher suites and protocols reviewed at least every 12 months with a strategy for anticipated changes; DORA's ICT risk-management RTS (Delegated Regulation (EU) 2024/1774, Article 6(4)) requires the encryption policy to provide for updating cryptographic technology "on the basis of developments in cryptanalysis", with mitigation and monitoring where it cannot be updated [UNVERIFIED]. OMB M-23-02 and PCI DSS 12.3.3 wording were not re-fetched on 2026-12-05 [UNVERIFIED].

@@ -447,6 +447,12 @@ For deep diagnostic commands, load `references/diagnostics.md`.
 
 10. **Not enabling the meta protocol on 1.6.x.** Meta commands (`mg`, `ms`, `md`) provide significant advantages over the legacy text protocol: stale-while-revalidate, win flags, inline CAS, and richer responses. Upgrade client libraries to support meta commands.
 
+## Official Vendor Sources
+Cite and fetch only these domains for Memcached; anything else needs owner vetting.
+- Vendor: Memcached project
+- Domains: `docs.memcached.org`
+- Key pages: https://docs.memcached.org/features/tls/
+
 ## Post-Quantum Cryptography (PQC)
 
 **Status (vendor docs, 2026-12-04):** No vendor PQ statement. TLS needs an `--enable-tls` OpenSSL build; client certificate checks are off by default.

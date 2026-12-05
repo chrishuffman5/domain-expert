@@ -187,6 +187,9 @@ Before automating, discover your existing certificate estate:
 - Certificate Policy (CP) and Certification Practice Statement (CPS) required
 - Federal PKI bridge cross-certification for some use cases
 
+## Official Vendor Sources
+This is a cross-vendor routing skill: it has no single vendor. Cite each product only from the `## Official Vendor Sources` block of its own technology skill, plus approved standards hosts (`csrc.nist.gov`, `nvlpubs.nist.gov`, `www.nist.gov`, `rfc-editor.org`, `datatracker.ietf.org`, `media.defense.gov`, `www.cisa.gov`, the OWASP family). Anything else needs owner vetting.
+
 ## Post-Quantum Cryptography (PQC)
 
 As of 2026-12, ML-DSA (RFC 9881), SLH-DSA (RFC 9909), ML-KEM (RFC 9935) and composite ML-DSA (RFC 10073) X.509 profiles are published, private CAs (AD CS on Windows Server 2025, EJBCA 9.1+, DigiCert Private CA/TLM, Venafi) can issue ML-DSA certificates, but the CA/Browser Forum TLS Baseline Requirements permit no PQC algorithm for public TLS certificates.

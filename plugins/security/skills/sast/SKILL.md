@@ -132,6 +132,9 @@ Check specific tool for language support before deployment — depth varies sign
 
 ---
 
+## Official Vendor Sources
+This is a cross-vendor routing skill: it has no single vendor. Cite each product only from the `## Official Vendor Sources` block of its own technology skill, plus approved standards hosts (`csrc.nist.gov`, `nvlpubs.nist.gov`, `www.nist.gov`, `rfc-editor.org`, `datatracker.ietf.org`, `media.defense.gov`, `www.cisa.gov`, the OWASP family). Anything else needs owner vetting.
+
 ## Post-Quantum Cryptography (PQC)
 
 As of 2026-12, SAST engines detect "weak" crypto (MD5, SHA-1, DES, RSA < 2048, CWE-326/327), not quantum vulnerability: RSA-2048 and P-256 pass default rules.

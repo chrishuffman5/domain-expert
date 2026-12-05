@@ -249,6 +249,9 @@ Every mail domain requires a baseline set of DNS records. Missing any of these i
 6. **"Self-signed certs are fine for SMTP"** -- Self-signed certificates break MTA-STS, cause TLS verification failures with major providers (Gmail, M365), and prevent DANE deployment. Use a public CA (Let's Encrypt is free).
 7. **"One admin account for everything"** -- Shared admin credentials with no MFA and no PIM. Use role-based access, per-admin accounts, MFA everywhere, and Just-In-Time privilege elevation.
 
+## Official Vendor Sources
+This is a cross-vendor routing skill: it has no single vendor. Cite each product only from the `## Official Vendor Sources` block of its own technology skill, plus approved standards hosts (`csrc.nist.gov`, `nvlpubs.nist.gov`, `www.nist.gov`, `rfc-editor.org`, `datatracker.ietf.org`, `media.defense.gov`, `www.cisa.gov`, the OWASP family). Anything else needs owner vetting.
+
 ## Post-Quantum Cryptography (PQC)
 
 As of 2026-12, PQC in email means hybrid ML-KEM on each STARTTLS hop, which happens only when both MTAs' TLS stacks support it; there is no SMTP-specific PQC standard and no PQ DKIM standard.

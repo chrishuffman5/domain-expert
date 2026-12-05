@@ -154,6 +154,9 @@ This skill covers cross-platform storage fundamentals: access types (block/file/
 5. **"Cloud storage without egress budgeting"** -- Egress costs from S3/Azure Blob/GCS can dwarf storage costs. Model data movement patterns before committing.
 6. **"Single vendor for everything"** -- Different workloads may need different storage. A best-of-breed approach often outperforms a single-vendor strategy.
 
+## Official Vendor Sources
+This is a cross-vendor routing skill: it has no single vendor. Cite each product only from the `## Official Vendor Sources` block of its own technology skill, plus approved standards hosts (`csrc.nist.gov`, `nvlpubs.nist.gov`, `www.nist.gov`, `rfc-editor.org`, `datatracker.ietf.org`, `media.defense.gov`, `www.cisa.gov`, the OWASP family). Anything else needs owner vetting.
+
 ## Post-Quantum Cryptography (PQC)
 
 Across storage platforms, data at rest is protected by AES-256 (D@RE, SSE, NVE, BitLocker) and needs no PQ change. The quantum (harvest-now-decrypt-later) exposure is in transit: KMIP key retrieval from external key managers, replication links (SnapMirror, Remote Copy, multisite, site replication), object/S3 endpoint TLS, and management TLS/SSH.

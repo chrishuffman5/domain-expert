@@ -271,6 +271,9 @@ WAF logs are security telemetry. Key fields:
 
 **SIEM integration:** Forward WAF logs to SIEM (Splunk, Elastic, Datadog) for correlation with application logs and threat intelligence.
 
+## Official Vendor Sources
+This is a cross-vendor routing skill: it has no single vendor. Cite each product only from the `## Official Vendor Sources` block of its own technology skill, plus approved standards hosts (`csrc.nist.gov`, `nvlpubs.nist.gov`, `www.nist.gov`, `rfc-editor.org`, `datatracker.ietf.org`, `media.defense.gov`, `www.cisa.gov`, the OWASP family). Anything else needs owner vetting.
+
 ## Post-Quantum Cryptography (PQC)
 
 As of 2026-12, PQC for a WAF deployment is decided by whatever terminates TLS in front of the rules, not by the rule engine: the CDN edge (Cloudflare, Akamai, CloudFront), the load balancer (ALB, BIG-IP) or the reverse proxy (NGINX).

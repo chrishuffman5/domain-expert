@@ -243,6 +243,9 @@ For traffic that should be inspected in the cloud:
 | Cisco SD-WAN, vManage, vSmart, OMP, TLOC, Catalyst 8000, AAR | the `cisco-sdwan` skill (see `references/versions/20.15.md` for version specifics) |
 | Fortinet SD-WAN, FortiGate SD-WAN, ADVPN, FortiManager SD-WAN | the `fortinet-sdwan` skill (see `references/versions/7.6.md` for version specifics) |
 
+## Official Vendor Sources
+This is a cross-vendor routing skill: it has no single vendor. Cite each product only from the `## Official Vendor Sources` block of its own technology skill, plus approved standards hosts (`csrc.nist.gov`, `nvlpubs.nist.gov`, `www.nist.gov`, `rfc-editor.org`, `datatracker.ietf.org`, `media.defense.gov`, `www.cisa.gov`, the OWASP family). Anything else needs owner vetting.
+
 ## Post-Quantum Cryptography (PQC)
 
 SD-WAN overlays carry branch traffic over the internet, so their key exchange is a prime harvest-now-decrypt-later target. As of 2026-12, PQ readiness differs by platform:
