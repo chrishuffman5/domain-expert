@@ -305,13 +305,21 @@ gcloud access-context-manager levels create corporate-device \
 6. **No organization policies** -- Without org policies, any project can create public resources, export keys, or deploy in any region.
 7. **VPC Service Controls without dry run** -- Deploying service perimeters without dry run mode can break legitimate access patterns. Always test first.
 
+## Official Vendor Sources
+Cite and fetch only these domains for Google Cloud IAM; anything else needs owner vetting.
+- Vendor: Google
+- Domains: `cloud.google.com`, `docs.cloud.google.com`
+- Key pages: https://docs.cloud.google.com/docs/security/encryption/default-encryption , https://docs.cloud.google.com/docs/security/encryption-in-transit , https://cloud.google.com/blog/products/identity-security/pqc-in-plaintext-google-clouds-post-quantum-cryptography-roadmap
+
 ## Post-Quantum Cryptography (PQC)
 
 As of 2026-12, PQC for Google Cloud IAM is decided by Google's API front ends. Google states that googleapis.com endpoints negotiate hybrid ML-KEM, and these include `iam`, `sts`, and `iamcredentials.googleapis.com`. Google has announced no ML-DSA signing for service-account keys or Google-issued OIDC/ID tokens [UNVERIFIED: absence only].
 
-- Always use client libraries and gcloud on a PQ-capable TLS runtime (Go 1.24+ with go.mod `go` >= 1.24, OpenSSL 3.5+; Java once JEP 527 ships, a Candidate with no target release as of 2026-12), or the hybrid offer falls back to classical.
+- Always use client libraries and gcloud on a PQ-capable TLS runtime (Go 1.24+ with go.mod `go` >= 1.24, OpenSSL 3.5+; Java pending JEP 527 (Candidate, unscheduled as of 2026-12-05)), or the hybrid offer falls back to classical.
 - Prefer Workload Identity Federation and attached service accounts over exported service-account keys. Exported RSA keys are long-lived, while federated tokens are short-lived.
 - Always validate Google-issued tokens against the published JWKS by `kid`, so a future signing-algorithm change does not break workloads.
 - Treat external OIDC/SAML providers in workload and workforce pools as part of your quantum exposure. Their signing keys are your trust root.
 
 Source: https://cloud.google.com/blog/products/identity-security/pqc-in-plaintext-google-clouds-post-quantum-cryptography-roadmap (fetched 2026-12-04, wave-1 research). See the `pki` skill for standards.
+
+Read `references/encryption.md` for storage and transport encryption, PQ status, actions and sources.

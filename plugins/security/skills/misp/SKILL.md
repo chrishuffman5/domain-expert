@@ -428,6 +428,12 @@ python3 -m misp_modules -l 0.0.0.0 -s
 
 Configure in MISP: `Administration > Server Settings > MISP > Plugin` → set misp-modules URL
 
+## Official Vendor Sources
+Cite and fetch only these domains for MISP; anything else needs owner vetting.
+- Vendor: MISP Project (co-maintained by CIRCL)
+- Domains: `misp-project.org`, `github.com/MISP`, `circl.lu`
+- Key pages: https://www.misp-project.org/, https://github.com/MISP/MISP/wiki/Frequently-Asked-Questions, https://www.circl.lu/doc/misp/feed-osint/
+
 ## Post-Quantum Cryptography (PQC)
 
 As of 2026-12-04, MISP's own documentation does not cover PQC [UNVERIFIED: no MISP PQC statement found]. A self-hosted MISP inherits key exchange from its web server (Apache/nginx with the system OpenSSL) for the UI, REST API and instance sync, and from PHP/cURL's TLS library for outbound sync and feed pulls. Its GnuPG/S/MIME email signing and encryption remain classical.
@@ -437,8 +443,11 @@ As of 2026-12-04, MISP's own documentation does not cover PQC [UNVERIFIED: no MI
 - Treat sync links to ISACs and partners as harvest-now-decrypt-later targets; shared intelligence often stays sensitive for years.
 - Never rely on GPG-encrypted alert email for long-term confidentiality; keep sensitive events inside TLS-protected sync and restrict distribution levels.
 
+Read `references/encryption.md` for storage and transport encryption, PQ status, actions and sources.
+
 ## Reference Files
 
 - `references/architecture.md` -- MISP server architecture, database model, correlation engine internals, feed caching mechanism, synchronization protocol, user role model, REST API structure, STIX export pipeline, misp-modules service architecture, and performance tuning guidance.
 - `references/pymisp-examples.md` -- Full PyMISP code examples: creating events/attributes, searching, STIX export, and adding objects.
 - `references/rest-api.md` -- Full MISP REST API endpoint list and an example `restSearch` JSON body.
+- `references/encryption.md` -- Storage and transport encryption, post-quantum status, actions, and vendor sources.

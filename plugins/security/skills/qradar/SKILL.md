@@ -273,6 +273,12 @@ Given IBM's divestiture of QRadar SaaS, many organizations are evaluating migrat
 4. Migrate offense workflows to target incident/notable event model
 5. Parallel run for 30-60 days to validate detection parity
 
+## Official Vendor Sources
+Cite and fetch only these domains for IBM QRadar SIEM; anything else needs owner vetting.
+- Vendor: IBM
+- Domains: `www.ibm.com/docs`, `www.ibm.com/support`
+- Key pages: https://www.ibm.com/docs/SSKMKU/com.ibm.qradar.doc/c_qradar_adm_encryption.html, https://www.ibm.com/docs/en/qradar-common?topic=destinations-configuring-tls-log-source
+
 ## Post-Quantum Cryptography (PQC)
 
 As of 2026-12, no QRadar SIEM PQC support or roadmap was found in IBM documentation (IBM community posts discuss using QRadar to locate quantum risk, not product PQC). Console, TLS syslog (6514), WinCollect and API transport stay classical; PQC is decided by the appliance OS/Java stack IBM ships, so do not hand-edit it.
@@ -282,7 +288,10 @@ As of 2026-12, no QRadar SIEM PQC support or roadmap was found in IBM documentat
 - Never treat classical TLS as an offense; build a reference set of servers that have negotiated hybrid ML-KEM and alert on downgrade.
 - See the `pki` skill for standards and the `splunk` skill's PQC reference for detection logic you can port.
 
+Read `references/encryption.md` for storage and transport encryption, PQ status, actions and sources.
+
 ## Reference Files
 
 Load these for deep knowledge:
 - `references/architecture.md` -- Ariel database internals, event pipeline, DSM architecture, deployment patterns, HA configuration
+- `references/encryption.md` -- Storage and transport encryption baseline, post-quantum status, actions and vendor sources.

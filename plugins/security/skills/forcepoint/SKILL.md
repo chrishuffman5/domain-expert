@@ -375,11 +375,19 @@ Security Manager → Settings → Alerts → Syslog
 3. Check network connectivity from FSM/discovery agent to file server
 4. Review scan log for access denied errors or timeout events
 
+## Official Vendor Sources
+Cite and fetch only these domains for Forcepoint DLP; anything else needs owner vetting.
+- Vendor: Forcepoint
+- Domains: `help.forcepoint.com`, `forcepoint.com`
+- Key pages: https://help.forcepoint.com/dlp/10/dlphelp/ACE65B16-AB06-460B-A213-12AEB212A3C7.html , https://help.forcepoint.com/dlp/10/install/E1F2170D-BBCB-43E8-B1E1-AEDBF665D347.html
+
 ## Post-Quantum Cryptography (PQC)
 
-As of 2026-12-04: No vendor PQC documentation was located in a limited search on 2026-12-04 [UNVERIFIED]. Forcepoint DLP inherits PQC from the TLS-inspecting proxy, the email encryption partner, and the agent/FSM channels.
+As of 2026-12-05: No Forcepoint PQC documentation was found on help.forcepoint.com [UNVERIFIED: absence only]. Forcepoint DLP inherits PQC from the TLS-inspecting proxy, the email encryption partner, and the agent/FSM channels.
 
 - The Encrypt action relies on Forcepoint Email Security encryption or partners (ZixGateway, Proofpoint Encryption); quantum resistance is decided there, and current S/MIME/portal encryption is RSA/ECC based. Never present it as long-term confidentiality.
 - HTTPS break-and-inspect (Forcepoint ONE/Web Security) must parse hybrid ML-KEM ClientHellos (X25519MLKEM768) that browsers send by default; always test before rollout so inspection neither fails open nor forces classical downgrade.
 - Always keep FSM, protector and endpoint channels on TLS 1.2+ with internally issued, short-lived certificates so a later algorithm change is a re-issue.
 - See `dlp` for cross-vendor guidance and the `pki` and `overview` skills for PQC standards.
+
+Read `references/encryption.md` for storage and transport encryption, PQ status, actions and sources.

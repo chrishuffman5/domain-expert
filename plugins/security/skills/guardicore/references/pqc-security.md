@@ -1,8 +1,8 @@
 # Akamai Guardicore Segmentation and Post-Quantum Cryptography
 
-Last verified: 2026-12-04 against vendor documentation. Claims marked [UNVERIFIED] were not confirmed in a vendor source.
+Last verified: 2026-12-05 against vendor documentation. Claims marked [UNVERIFIED] were not confirmed in a vendor source.
 
-Research note: the shared web-fetch budget was exhausted during this pass. Akamai sources were located through search but not fetched: "Akamai enables post-quantum cryptography at the edge" (Aug 2025), "Defend against post-quantum harvest-now-decrypt-later with WAAP" (Nov 2025), "Post-quantum cryptography implementation considerations in TLS", and Guardicore Segmentation product briefs. None of the sources located covers PQC in the Guardicore Segmentation agent, aggregator, or management plane.
+Research note (2026-12-05): Akamai's "Post-Quantum Readiness: What Akamai Has Deployed" page and the Guardicore Segmentation PCI DSS whitepaper were fetched; neither states PQC for Guardicore. Earlier sources located through search but not fetched: "Akamai enables post-quantum cryptography at the edge" (Aug 2025), "Defend against post-quantum harvest-now-decrypt-later with WAAP" (Nov 2025), "Post-quantum cryptography implementation considerations in TLS", and Guardicore Segmentation product briefs. None of the sources located covers PQC in the Guardicore Segmentation agent, aggregator, or management plane.
 
 ## 1. Quantum exposure inventory
 
@@ -18,10 +18,10 @@ Research note: the shared web-fetch budget was exhausted during this pass. Akama
 
 ## 2. Vendor PQC status (as found 2026-12-04)
 
-- **Akamai platform:** Akamai publishes PQC work for its edge (hybrid ML-KEM on client-to-edge and WAAP HNDL protection). Those statements are about the CDN/App & API Protector edge, **not** Guardicore Segmentation's control plane. (Blog titles located via search, not fetched.)
+- **Akamai platform:** Akamai publishes PQC work for its edge (hybrid ML-KEM on client-to-edge and WAAP HNDL protection). Akamai states X25519MLKEM768 is deployed and enabled by default for client-to-edge and internal links, with origin connections needing customer action. Those statements are about the CDN/App & API Protector edge, **not** Guardicore Segmentation's control plane; the readiness page says only that "Segmentation does not change the cryptography a legacy system uses" (fetched 2026-12-05).
 - **Guardicore agent/aggregator/management hybrid ML-KEM:** no documentation found. [UNVERIFIED]
 - **ML-DSA certificates for aggregator/management:** none found. [UNVERIFIED]
-- **Encryption of workload traffic:** Guardicore enforces allow/deny policy. It is not documented as providing PQ-protected encryption of the workload-to-workload data path. [UNVERIFIED]
+- **Encryption of workload traffic:** Guardicore enforces allow/deny policy and does not encrypt the workload-to-workload data path. Akamai's PCI DSS whitepaper marks Requirement 4 (strong cryptography in transmission) N/A and says the product "offers visibility to determine whether the communication is encrypted or not" (fetched 2026-12-05).
 - **SaaS management plane:** whether the Guardicore SaaS console is served through the Akamai edge with hybrid ML-KEM is unconfirmed. [UNVERIFIED] Test it (section 4).
 
 ## 3. Configuration and where PQC is decided
@@ -56,6 +56,8 @@ openssl s_client -connect <aggregator-host>:<agent-port> -tls1_3 -groups X25519M
 
 ## Sources
 
+- https://www.akamai.com/blog/security/post-quantum-readiness-akamai-deployment (fetched 2026-12-05)
+- https://www.akamai.com/site/en/documents/white-paper/2024/pci-whitepaper-akamai-guardicore-segmentation-revision.pdf (fetched 2026-12-05)
 - https://www.akamai.com/blog/security/2025/aug/akamai-enables-post-quantum-cryptography-edge (located via search 2026-12-04, not fetched)
 - https://www.akamai.com/blog/security/2025/nov/defend-post-quantum-harvest-now-decrypt-later-waap (located via search 2026-12-04, not fetched)
 - https://www.akamai.com/blog/security/post-quantum-cryptography-implementation-considerations-tls (located via search 2026-12-04, not fetched)

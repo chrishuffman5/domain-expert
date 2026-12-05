@@ -348,6 +348,12 @@ POST /api/2.0/fo/asset/host/vm/detection/?action=list  # Detections per host
 - Auto-create ServiceNow tickets for new critical findings
 - CI/CD scanning: trigger WAS scan on new app deployment
 
+## Official Vendor Sources
+Cite and fetch only these domains for Qualys; anything else needs owner vetting.
+- Vendor: Qualys, Inc.
+- Domains: `docs.qualys.com`, `notifications.qualys.com`
+- Key pages: https://docs.qualys.com/en/certview/latest/assets_certificates/pqc_details.htm, https://docs.qualys.com/en/scanner/faq/scanner_appliance_security/index.htm, https://notifications.qualys.com/product/2021/05/25/deprecating-dhe-cipher-suites-on-qualys-us-platforms-for-fips-compliance
+
 ## Post-Quantum Cryptography (PQC)
 
 As of 2026-12, Qualys Certificate View (CertView) shows a **PQC Support** status (Supported / Not Supported / Partial Support / Not Applicable) per certificate, asset and host instance, a KEM column listing detected key-exchange algorithms, and a "Post-Quantum Cryptography (PQC) Asset Readiness" dashboard widget. Status comes from QID 38994 in VM, CertView, WAS, EASM and VM_AUTH scans; agent-only and imported certificates show Not Applicable.
@@ -357,7 +363,7 @@ As of 2026-12, Qualys Certificate View (CertView) shows a **PQC Support** status
 - Treat "Partial Support" as a load-balancer or pool inconsistency: some instances behind the same certificate still negotiate classical-only key exchange.
 - Never read "Quantum-Safe Ready" as "certificates are quantum-safe"; the check covers key exchange only, and public TLS certificates remain RSA/ECDSA (see the `pki` skill).
 
-Read `references/pqc-security.md` for the UI paths, widget states, and a PQC inventory workflow.
+Read `references/encryption.md` for storage and transport encryption, PQ status, actions and sources. Read `references/pqc-security.md` for the UI paths, widget states, and a PQC inventory workflow.
 
 ## Reference Files
 
@@ -365,3 +371,4 @@ Load these when you need deep knowledge for a specific area:
 
 - `references/architecture.md` -- Cloud Agent internals, scanner appliance deployment, QQL reference, asset groups, TotalCloud CNAPP architecture.
 - `references/pqc-security.md` -- CertView PQC Support status (QID 38994), PQC Asset Readiness widget, UI paths, PQC inventory workflow and verification.
+- `references/encryption.md` -- Storage and transport encryption baseline, post-quantum status, actions and vendor sources.

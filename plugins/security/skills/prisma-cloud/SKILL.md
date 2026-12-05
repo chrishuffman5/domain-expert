@@ -372,6 +372,12 @@ config where cloud.type = 'aws'
 # Save and enable
 ```
 
+## Official Vendor Sources
+Cite and fetch only these domains for Prisma Cloud / Cortex Cloud; anything else needs owner vetting.
+- Vendor: Palo Alto Networks
+- Domains: `docs.paloaltonetworks.com`, `www.paloaltonetworks.com`
+- Key pages: https://www.paloaltonetworks.com/resources/datasheets/prisma-cloud-privacy, https://docs.paloaltonetworks.com/prisma/prisma-cloud/prisma-cloud-admin-compute/install/getting_started.html, https://docs.paloaltonetworks.com/content/techdocs/en_US/network-security/quantum-security/administration/quantum-security-concepts/support-for-quantum-features.html
+
 ## Post-Quantum Cryptography (PQC)
 
 As of 2026-12, no PQC-specific feature for Prisma Cloud or Cortex Cloud was found in vendor documentation; Palo Alto's Quantum-Safe Security (GA 2026-01-30) builds its CBOM from PAN-OS NGFW and Prisma Access telemetry, not from Prisma Cloud CSPM or Defender data.
@@ -381,9 +387,12 @@ As of 2026-12, no PQC-specific feature for Prisma Cloud or Cortex Cloud was foun
 - Never conflate Quantum-Safe Security (network traffic visibility) with cloud posture; it sees traffic through the firewall, not resource configuration.
 - See the `prisma-access` skill for SASE-side PQC and the `pki` and `overview` skills for standards.
 
+Read `references/encryption.md` for storage and transport encryption, PQ status, actions and sources.
+
 ## Reference Files
 
 Load these when you need deep architectural knowledge:
 
 - `references/architecture.md` -- Prisma Cloud / Cortex Cloud architecture: CSPM data collection, CWPP Defender agent architecture, CIEM analysis engine, code-to-cloud pipeline, AppDNA, Cortex XDR convergence.
 - `references/vulnerability-management.md` -- Vulnerability-management-specific angle: RQL/API examples for vuln prioritization, Bridgecrew/Checkov code security detail. Read when the user's intent is vuln scanning/prioritization rather than CSPM/CNAPP posture.
+- `references/encryption.md` -- Storage and transport encryption baseline, post-quantum status, actions and vendor sources.

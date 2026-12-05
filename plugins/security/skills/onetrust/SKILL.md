@@ -458,6 +458,12 @@ Ethics and compliance use cases:
 2. Reclassify manually if auto-classification is wrong
 3. Document the manual classification reasoning for audit trail
 
+## Official Vendor Sources
+Cite and fetch only these domains for OneTrust; anything else needs owner vetting.
+- Vendor: OneTrust
+- Domains: `onetrust.com`, `my.onetrust.com`
+- Key pages: https://www.onetrust.com/content/dam/onetrust/brand/content/asset/certifications/ot-security-privacy-and-architecture-overview-whitepaper.pdf, https://my.onetrust.com/s/article/UUID-d0a20390-cf02-bb28-7efa-ecddceb15112
+
 ## Post-Quantum Cryptography (PQC)
 
 As of 2026-12, no PQC-specific OneTrust feature or statement was found (research budget limited; re-check). OneTrust is SaaS: PQC on its endpoints is decided by OneTrust's hosting edge, so treat it as a vendor attestation, not a setting.
@@ -465,3 +471,5 @@ As of 2026-12, no PQC-specific OneTrust feature or statement was found (research
 - Always track the cryptographic inventory in Tech Risk Management with a custom assessment template (algorithm, key size, protocol, owner, data retention, PQC target date) and map it to NIST IR 8547, PCI DSS 4.0 req. 12.3.3, DORA and the EU PQC roadmap.
 - Always use the data-mapping inventory to find processing activities whose personal data must stay confidential past ~2030; these carry harvest-now-decrypt-later risk and should be prioritised.
 - Always add PQC questions (hybrid ML-KEM, PQC roadmap, FIPS 203/204 modules) to TPRM questionnaires for critical vendors.
+
+Read `references/encryption.md` for storage and transport encryption, PQ status, actions and sources.

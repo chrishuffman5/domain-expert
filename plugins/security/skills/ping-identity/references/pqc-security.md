@@ -77,5 +77,4 @@ java -version    # on each PingFederate/PingAccess node: native hybrid TLS needs
 - https://www.pingidentity.com/en/resources/blog/post/quantum-threat-us-fed-gov.html (located via search 2026-12-04, not fetched)
 - https://docs.pingidentity.com/pingfederate/13.0/getting_started_with_pingfederate/pf_third_party_cryptogra_solut.html (third-party crypto solutions; located via search 2026-12-04, not fetched)
 - https://openjdk.org/jeps/527 (fetched 2026-12-04, wave-1 research)
-- https://inside.java/2026/05/17/quality-heads-up/ (fetched 2026-12-04, wave-1 research)
 - https://www.rfc-editor.org/rfc/rfc9964 (ML-DSA for JOSE and COSE; confirmed by wave-1 research, not re-fetched)

@@ -385,6 +385,12 @@ const allSecrets = await client.listSecrets({
 });
 ```
 
+## Official Vendor Sources
+Cite and fetch only these domains for Infisical; anything else needs owner vetting.
+- Vendor: Infisical
+- Domains: `infisical.com`, `github.com/Infisical`
+- Key pages: https://infisical.com/docs/internals/security , https://infisical.com/docs/internals/post-quantum , https://infisical.com/docs/self-hosting/guides/production-hardening , https://infisical.com/docs/documentation/platform/pki/reference/pqc-algorithms
+
 ## Post-Quantum Cryptography (PQC)
 
 As of 2026-12, Infisical encrypts data at rest with AES-256-GCM (quantum-resistant). Infisical Cloud (US/EU) and dedicated instances offer hybrid `X25519MLKEM768` TLS, and so does the Infisical CLI. Certificate Manager CAs/certificates and KMS sign/verify keys support ML-DSA-44/65/87 on the Enterprise plan. Legacy E2E projects (X25519-wrapped project keys) are not post-quantum.
@@ -394,4 +400,4 @@ As of 2026-12, Infisical encrypts data at rest with AES-256-GCM (quantum-resista
 - Migrate legacy E2E projects to KMS encryption. Their X25519 key wrapping is harvest-now-decrypt-later exposed.
 - Issue ML-DSA CAs as a parallel hierarchy, and only for relying parties that can verify ML-DSA (for example OpenSSL 3.5+). ML-DSA certificates cannot carry `keyEncipherment`/`keyAgreement`.
 
-Read `references/pqc-security.md` for the exposure inventory, ingress configuration, ML-DSA CA/KMS usage, verification commands, and gaps.
+Read `references/encryption.md` for storage and transport encryption, PQ status, actions and sources, and `references/pqc-security.md` for the exposure inventory, ingress configuration, ML-DSA CA/KMS usage, verification commands, and gaps.

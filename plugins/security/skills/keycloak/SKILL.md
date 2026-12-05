@@ -276,6 +276,12 @@ curl -X POST "https://auth.company.com/admin/realms/my-realm/clients" \
 6. **Custom themes breaking on upgrade** -- Themes that override base templates may break when Keycloak updates templates. Pin to specific versions and test upgrades.
 7. **Session token not including necessary claims** -- Default token content may not include all needed claims. Configure protocol mappers and client scopes.
 
+## Official Vendor Sources
+Cite and fetch only these domains for Keycloak; anything else needs owner vetting.
+- Vendor: Keycloak project (CNCF); JVM TLS: OpenJDK
+- Domains: `www.keycloak.org`, `github.com/keycloak`, `openjdk.org`
+- Key pages: https://www.keycloak.org/server/enabletls, https://www.keycloak.org/server/fips, https://www.keycloak.org/server/caching, https://openjdk.org/jeps/527
+
 ## Post-Quantum Cryptography (PQC)
 
 As of 2026-12, Keycloak publishes no PQC statement and has no ML-DSA realm key provider. TLS comes from the JDK: hybrid `X25519MLKEM768` is pending JEP 527 (still a Candidate with no target release), and JDK 21/25 LTS do not offer it. FIPS mode (Bouncy Castle FIPS) does not get JEP 527.
@@ -285,4 +291,4 @@ As of 2026-12, Keycloak publishes no PQC statement and has no ML-DSA realm key p
 - Never set `jdk.tls.namedGroups` to a classical-only list. It would silently disable hybrid groups on a JDK that ships JEP 527.
 - Always rotate realm keys with active and passive providers, and make clients use the JWKS `kid`, so a future ML-DSA provider becomes a key rollover.
 
-Read `references/pqc-security.md` for the exposure inventory, JVM/proxy configuration, verification commands, and gaps.
+Read `references/encryption.md` for storage and transport encryption, PQ status, actions and sources. Read `references/pqc-security.md` for the exposure inventory, JVM/proxy configuration, verification commands, and gaps.

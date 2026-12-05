@@ -301,11 +301,19 @@ POST /api/user/get-internal-users      # Directory listing
 **Mimecast for Outlook (Outlook plugin):**
 Provides users with: Archive search, spam management, large file send, email signature, and security awareness reporting button — all accessible from within Outlook.
 
+## Official Vendor Sources
+Cite and fetch only these domains for Mimecast; anything else needs owner vetting.
+- Vendor: Mimecast
+- Domains: `mimecast.com`, `www.mimecast.com`
+- Key pages: https://mimecast.com/company/mimecast-trust-center/technical-and-organizational-measures/email-and-web-security-services
+
 ## Post-Quantum Cryptography (PQC)
 
-As of 2026-12-04: No vendor PQC documentation was located in a limited search on 2026-12-04 [UNVERIFIED]. As a SEG, Mimecast terminates inbound and outbound SMTP TLS, so its MTA TLS stack decides whether mail hops get hybrid ML-KEM.
+As of 2026-12-05: no PQC statement in Mimecast's trust center technical and organizational measures (fetched 2026-12-05). As a SEG, Mimecast terminates inbound and outbound SMTP TLS, so its MTA TLS stack decides whether mail hops get hybrid ML-KEM.
 
 - Always test your Mimecast MX and outbound delivery: `openssl s_client -starttls smtp -connect <mimecast-mx>:25 -groups X25519MLKEM768` (OpenSSL 3.5+); a failure means classical key exchange and HNDL exposure for captured mail.
 - Keep enforced TLS policies for sensitive partner domains and publish MTA-STS/DANE; Mimecast DMARC Analyzer helps with DKIM, but DKIM stays RSA/Ed25519 (no PQ DKIM standard).
 - The archive is long-retention data: confirm at-rest encryption is AES-256 and ask Mimecast how archive keys are wrapped and on what PQC roadmap.
 - See `email-security` for SMTP/S/MIME PQC standards and the `pki` and `overview` skills for algorithm detail.
+
+Read `references/encryption.md` for storage and transport encryption, PQ status, actions and sources.

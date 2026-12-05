@@ -288,6 +288,12 @@ Track over time:
 - Azure: Reader + additional read roles for specific services
 - GCP: Custom role with viewer permissions across required APIs
 
+## Official Vendor Sources
+Cite and fetch only these domains for Orca Security; anything else needs owner vetting.
+- Vendor: Orca Security
+- Domains: `orca.security`, `trustcenter.orca.security`
+- Key pages: https://orca.security/wp-content/uploads/2024/11/Orca-SideScanning-Technical-Brief-Digital.pdf, https://trustcenter.orca.security/
+
 ## Post-Quantum Cryptography (PQC)
 
 As of 2026-12, Orca offers a Post-Quantum Cryptography compliance framework (blog 2026-07-10, available to existing customers): an agentless cryptographic asset inventory that finds RSA/ECC use across the cloud estate and prioritizes findings as broken classically today, harvest-now-decrypt-later risk, then longer-term migration, aligned to NIST PQC standards. The vendor page does not say which asset types (certificates, KMS keys, TLS policies, library versions) the framework covers.
@@ -297,8 +303,11 @@ As of 2026-12, Orca offers a Post-Quantum Cryptography compliance framework (blo
 - Always fix HNDL findings on internet-facing endpoints before signature findings.
 - See the `pki` and `overview` skills for standards and migration order.
 
+Read `references/encryption.md` for storage and transport encryption, PQ status, actions and sources.
+
 ## Reference Files
 
 Load this when you need deep architectural knowledge:
 
 - `references/vulnerability-management.md` -- Vulnerability-management-specific angle: Sonar Query Language examples, CNAPP capabilities, and an Orca-vs-Wiz-vs-Prisma-Cloud comparison. Read when the user's intent is vuln scanning/prioritization rather than CSPM/CNAPP posture.
+- `references/encryption.md` -- Storage and transport encryption, post-quantum status, actions, and vendor sources.

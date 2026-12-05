@@ -254,6 +254,12 @@ Free tier for individual use and small teams:
 5. **Parser maintenance** -- Custom parsers need updating when log source formats change. Version-control parsers and test with representative sample data.
 6. **Falcon dependency for full value** -- LogScale works standalone, but the deepest value comes with CrowdStrike Falcon integration. Without Falcon, it's primarily a log analytics platform.
 
+## Official Vendor Sources
+Cite and fetch only these domains for Falcon LogScale; anything else needs owner vetting.
+- Vendor: CrowdStrike (LogScale docs remain on the Humio library site)
+- Domains: `library.humio.com`, `www.crowdstrike.com`
+- Key pages: https://library.humio.com/deployment/configuration-tls.html, https://library.humio.com/deployment/cluster-management-storage-bucket.html
+
 ## Post-Quantum Cryptography (PQC)
 
 As of 2026-12, no PQC support or roadmap was found in Falcon LogScale documentation. Cloud ingestion/API TLS is CrowdStrike-operated; self-hosted LogScale's TLS is decided by its JVM (hybrid ML-KEM TLS is pending JEP 527, a Candidate with no target release as of 2026-12) or by the load balancer/ingress in front of it.
@@ -267,3 +273,5 @@ As of 2026-12, no PQC support or roadmap was found in Falcon LogScale documentat
   ```
 - Never alert on classical TLS as a threat; alert on downgrade of servers previously seen negotiating hybrid ML-KEM.
 - Always scope ingest tokens per source and rotate them; they are bearer secrets in transit.
+
+Read `references/encryption.md` for storage and transport encryption, PQ status, actions and sources.

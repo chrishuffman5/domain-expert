@@ -345,6 +345,12 @@ tail -f /var/log/guardicore/agent.log
 
 5. **Label sprawl** -- Guardicore's flexible label system can lead to too many label keys or inconsistent naming. Establish a labeling taxonomy (maximum 5-8 label keys) before deployment.
 
+## Official Vendor Sources
+Cite and fetch only these domains for Akamai Guardicore Segmentation; anything else needs owner vetting.
+- Vendor: Akamai
+- Domains: `akamai.com`, `techdocs.akamai.com`
+- Key pages: https://www.akamai.com/blog/security/post-quantum-readiness-akamai-deployment , https://www.akamai.com/site/en/documents/white-paper/2024/pci-whitepaper-akamai-guardicore-segmentation-revision.pdf , https://techdocs.akamai.com/guardicore-platform-agent/docs/welcome
+
 ## Post-Quantum Cryptography (PQC)
 
 As of 2026-12, no Akamai documentation confirming hybrid ML-KEM or ML-DSA for Guardicore Segmentation agents, aggregators or the management plane was found. Akamai's published PQC work covers its CDN/WAAP edge, not Guardicore. Guardicore enforces policy; it does not provide PQ encryption of workload traffic.
@@ -353,4 +359,4 @@ As of 2026-12, no Akamai documentation confirming hybrid ML-KEM or ML-DSA for Gu
 - Always get PQ data-in-transit protection from TLS 1.3 hybrid (X25519MLKEM768) or PQ IPsec, and use Guardicore policy to deny cleartext between tiers.
 - Never assume "Akamai supports PQC" covers Guardicore. Test each endpoint with `openssl s_client -groups X25519MLKEM768`.
 
-Read `references/pqc-security.md` for the Guardicore exposure inventory, verification, and interim hardening.
+Read `references/encryption.md` for storage and transport encryption, PQ status, actions and sources, and `references/pqc-security.md` for the Guardicore exposure inventory, verification, and interim hardening.

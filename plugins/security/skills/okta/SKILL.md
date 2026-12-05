@@ -257,6 +257,12 @@ Monitor `X-Rate-Limit-Remaining` headers. Implement exponential backoff in autom
 5. **Not monitoring System Log** -- Okta System Log is the primary security telemetry source. Export to SIEM and alert on critical events.
 6. **Deprovisioning gaps** -- Applications not connected to Lifecycle Management require manual deprovisioning. Audit for coverage.
 
+## Official Vendor Sources
+Cite and fetch only these domains for Okta; anything else needs owner vetting.
+- Vendor: Okta (also owns Auth0, covered in the `auth0` skill)
+- Domains: `okta.com` (incl. `help.okta.com`, `support.okta.com`)
+- Key pages: https://www.okta.com/content/dam/okta---digital/en_us/legal/addendum-to-info-sec-doc-may-06-2025.pdf, https://www.okta.com/blog/product-innovation/quantum-computing-identity-security-risks/
+
 ## Post-Quantum Cryptography (PQC)
 
 As of 2026-12, Okta has published a two-phase PQC roadmap (blog, 2026-08-06). Phase 1 is hybrid key exchange at the edge and in federation. Phase 2 adds admin controls to move tenants to "PQC-ready standards". There are no dates and no algorithm names. Tokens remain RS256, and no ML-DSA signing has been announced.
@@ -266,9 +272,10 @@ As of 2026-12, Okta has published a two-phase PQC roadmap (blog, 2026-08-06). Ph
 - Always validate tokens by JWKS `kid` and give SAML apps the metadata URL, so Okta's eventual algorithm change does not break integrations.
 - Always shorten token lifetimes and prefer FastPass/FIDO2, which shrinks what harvest-now-decrypt-later captures.
 
-Read `references/pqc-security.md` for the exposure inventory, roadmap quotes, verification commands, and gaps.
+Read `references/encryption.md` for storage and transport encryption, PQ status, actions and sources. Read `references/pqc-security.md` for the exposure inventory, roadmap quotes, verification commands, and gaps.
 
 ## Reference Files
 
 Load these for deep knowledge:
 - `references/architecture.md` -- Okta internals: Universal Directory data model, agent architecture, OIN integration patterns, rate limits, high availability, and Okta Expression Language reference.
+- `references/encryption.md` -- Storage and transport encryption, post-quantum status, actions, and vendor sources.

@@ -1,6 +1,6 @@
 # Qualys: Post-Quantum Cryptography Discovery
 
-Last verified: 2026-12-04 against vendor documentation. Claims marked [UNVERIFIED] were not confirmed in a vendor source.
+Last verified: 2026-12-05 against vendor documentation. Claims marked [UNVERIFIED] were not confirmed in a vendor source.
 
 Qualys is a SaaS scanner, so its own PQC posture is inherited from Qualys platform endpoints. Its PQC value lies in **discovering** which of your endpoints negotiate post-quantum key exchange. This file covers that discovery capability. For standards (FIPS 203/204/205, NIST IR 8547, CA/B Forum), see the `pki` and `overview` skills.
 
@@ -68,4 +68,4 @@ openssl s_client -connect host.example.com:443 -groups X25519MLKEM768 -brief </d
 - https://docs.qualys.com/en/certview/latest/assets_certificates/pqc_details.htm (fetched 2026-12-04)
 - https://docs.qualys.com/en/certview/latest/get_started/certview_qids.htm (located via search 2026-12-04, not fetched)
 - https://docs.aws.amazon.com/sdkref/latest/guide/pqtls-details.html (wave 1 verified; ELB PQ policies)
-- https://learn.microsoft.com/en-us/windows/win32/secauthn/tls-supported-groups (wave 1 verified; SChannel hybrid groups off by default)
+- https://learn.microsoft.com/en-us/windows/win32/secauthn/tls-supported-groups-in-windows-11-24h2-and-later (SChannel hybrid groups off by default; replaces the retired tls-supported-groups page)

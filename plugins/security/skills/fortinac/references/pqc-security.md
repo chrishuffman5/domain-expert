@@ -1,8 +1,8 @@
 # FortiNAC and Post-Quantum Cryptography
 
-Last verified: 2026-12-04 against vendor documentation. Claims marked [UNVERIFIED] were not confirmed in a vendor source.
+Last verified: 2026-12-05 against vendor documentation. Claims marked [UNVERIFIED] were not confirmed in a vendor source.
 
-Research note: the shared web-fetch budget was exhausted during this pass. Fortinet sources were located through search but not fetched: FortiNAC-F 7.6.6 release notes, FortiOS 7.6 new-features pages, and press coverage of quantum-safe encryption in FortiOS 7.6. None of the sources located covers PQC in FortiNAC.
+Research note (2026-12-05): the FortiNAC-F 7.6.0 agent release notes overview and 7.6.6 release notes (Agents) were fetched; neither states TLS versions, encryption or PQC. The FortiOS 7.6 new-features page was located through search but not fetched. None of the sources covers PQC in FortiNAC.
 
 ## 1. Quantum exposure inventory
 
@@ -21,7 +21,7 @@ Research note: the shared web-fetch budget was exhausted during this pass. Forti
 
 - **FortiNAC hybrid ML-KEM / ML-DSA:** no FortiNAC documentation found. [UNVERIFIED]
 - **Fortinet platform context:** FortiOS 7.6 added quantum-safe options, including ML-KEM for IPsec [UNVERIFIED in this file; see the FortiGate skill]. That applies to FortiGate, not to the FortiNAC appliance. [UNVERIFIED] for any FortiNAC inheritance.
-- **Agent TLS:** TLS 1.2 is reportedly disabled as of agent version F 7.6.0, which would imply TLS 1.3 between agent and server [UNVERIFIED]. Hybrid groups on that channel: [UNVERIFIED].
+- **Agent TLS:** TLS 1.2 is reportedly disabled as of agent version F 7.6.0, which would imply TLS 1.3 between agent and server [UNVERIFIED: not in the F 7.6.0 agent release notes overview, checked 2026-12-05]. Hybrid groups on that channel: [UNVERIFIED].
 
 ## 3. Configuration and where PQC is decided
 
@@ -56,7 +56,8 @@ ssh -vv -o KexAlgorithms=mlkem768x25519-sha256 admin@switch01 2>&1 | grep -i 'ke
 
 ## Sources
 
-- https://fortinetweb.s3.amazonaws.com/docs.fortinet.com/v2/attachments/b56c3d50-1f21-11f1-b31d-02356ffb40d9/FortiNAC-F_7.6.6-Release_Notes.pdf (located via search 2026-12-04, not fetched)
+- https://docs.fortinet.com/document/fortinac-f/7.6.6/release-notes/676798/agents (fetched 2026-12-05; agent compatibility only, no TLS statement)
+- https://docs.fortinet.com/document/fortinac-f/7.6.0/agent-release-notes/15852/overview-of-version-f-7-6-0 (fetched 2026-12-05; no TLS statement)
 - https://docs.fortinet.com/document/fortigate/7.6.0/new-features/90507 (located via search 2026-12-04, not fetched)
-- https://learn.microsoft.com/en-us/windows/win32/secauthn/tls-supported-groups — SChannel hybrid groups, off by default (fetched 2026-12-04 by a sibling agent)
+- https://learn.microsoft.com/en-us/windows/win32/secauthn/tls-supported-groups-in-windows-11-24h2-and-later — SChannel hybrid groups, off by default (replaces the old .../tls-supported-groups URL, 404 on 2026-12-05)
 - Standards primer: see the `pki` and `overview` skills.

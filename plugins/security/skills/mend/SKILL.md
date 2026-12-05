@@ -399,6 +399,12 @@ curl -X POST https://saas.mend.io/api/v2.0/sbom \
 
 ---
 
+## Official Vendor Sources
+Cite and fetch only these domains for Mend; anything else needs owner vetting.
+- Vendor: Mend.io (also maintains Renovate)
+- Domains: `docs.mend.io`, `www.mend.io`, `docs.renovatebot.com`, `github.com/renovatebot`
+- Key pages: https://docs.mend.io/platform/latest/data-encryption-configuration-guide, https://www.mend.io/data-and-privacy-security/, https://docs.renovatebot.com/self-hosting/
+
 ## Post-Quantum Cryptography (PQC)
 
 As of 2026-12, no Mend documentation for a PQC policy, quantum-vulnerable finding, or CBOM export was found (vendor search 2026-12-04); Mend's PQC value is dependency version tracking and Renovate-driven upgrades.
@@ -406,3 +412,5 @@ As of 2026-12, no Mend documentation for a PQC policy, quantum-vulnerable findin
 - Always add Mend policies (and Renovate rules) that prioritize upgrades of crypto providers to PQC-capable lines: OpenSSL 3.5+, JDK 24+, Go 1.24+, .NET 10, current BouncyCastle and pyca/cryptography.
 - Always request the newest CycloneDX version the SBOM API accepts; CycloneDX 1.6 is the first with `cryptographic-asset` components (Mend 1.6 support is [UNVERIFIED]).
 - Never treat an SBOM as a CBOM; pair with SAST call-site inventory (see the `appsec` skill).
+
+Read `references/encryption.md` for storage and transport encryption, PQ status, actions and sources.
