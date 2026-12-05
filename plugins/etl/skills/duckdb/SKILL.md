@@ -101,12 +101,19 @@ DuckDB integrates cleanly into orchestration frameworks:
 | Cost | Free | Cluster compute (EMR, Dataproc, Databricks) |
 | Team skills | SQL-proficient data engineers | Python/Scala engineers with Spark experience |
 
+## Official Vendor Sources
+Cite and fetch only these domains for DuckDB; anything else needs owner vetting.
+- Vendor: DuckDB project (DuckDB Foundation / DuckDB Labs)
+- Domains: `duckdb.org`, `github.com/duckdb`
+- Key pages: https://duckdb.org/docs/2.0/configuration/secrets_manager.html, https://duckdb.org/docs/2.0/sql/statements/attach.html, https://duckdb.org/docs/2.0/quack/security.html
+
 ## Post-Quantum Cryptography (PQC)
 
-As of 2026-12, no DuckDB PQC statement was confirmed in this pass [UNVERIFIED]. In a pipeline the exposure is `httpfs`/cloud-storage reads and writes (S3, GCS, Azure) and attached remote databases: whatever TLS stack those extensions use decides PQC, and the files themselves sit in object storage under the provider's (symmetric) encryption.
+As of 2026-12-05, DuckDB's docs make no PQC statement (secrets manager, ATTACH encryption and Quack security pages checked). In a pipeline the exposure is `httpfs`/cloud-storage reads and writes (S3, GCS, Azure) and attached remote databases: whatever TLS stack those extensions use decides PQC, and the files themselves sit in object storage under the provider's (symmetric) encryption.
 
 - **Always verify the object-store endpoint and the client side** (`openssl s_client -tls1_3 -groups X25519MLKEM768`) rather than assuming; keep secrets in `CREATE SECRET` with a provider chain, not in pipeline code.
 - For engine-level TLS and extension detail see the `duckdb` skill in the database plugin.
+- Read `references/encryption.md` for storage and transport encryption, PQ status, actions and sources.
 
 ## Cross-References
 

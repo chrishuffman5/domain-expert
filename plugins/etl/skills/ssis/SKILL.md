@@ -235,13 +235,20 @@ SSIS remains fully supported through SQL Server 2025's lifecycle, but Microsoft 
 - Hybrid: use Azure-SSIS IR or Fabric's Invoke SSIS Package while building new workloads on modern platforms
 - Prioritize migrating packages that use removed components (Attunity CDC, Oracle connector, Hadoop tasks)
 
+## Official Vendor Sources
+Cite and fetch only these domains for SSIS; anything else needs owner vetting.
+- Vendor: Microsoft
+- Domains: `learn.microsoft.com`
+- Key pages: https://learn.microsoft.com/en-us/sql/integration-services/security/access-control-for-sensitive-data-in-packages, https://learn.microsoft.com/en-us/sql/integration-services/catalog/ssis-catalog
+
 ## Post-Quantum Cryptography (PQC)
 
-As of 2026-12, no SSIS PQC statement was found [UNVERIFIED: not researched in this pass]. SSIS runs on Windows, so connection-manager TLS (OLE DB/ADO.NET/ODBC to SQL Server and others) uses Schannel, whose hybrid ML-KEM groups (2026 Windows updates) are **off by default**.
+As of 2026-12, no SSIS PQC statement was found in the protection-level or SSISDB docs (checked 2026-12-05). SSIS runs on Windows, so connection-manager TLS (OLE DB/ADO.NET/ODBC to SQL Server and others) uses Schannel, whose hybrid ML-KEM groups (2026 Windows updates) are **off by default**.
 
-- **Always enable a hybrid group on SSIS hosts after patching** (`Enable-TlsEccCurve -Name "X25519_MLKEM768" -Position 0`, keeping `curve25519`/`nistP256` after it); bulk data flows are the harvest-now-decrypt-later exposure. Both ends must support it, so check the SQL Server host too.
+- **Always enable a hybrid group on SSIS hosts after patching** (`Enable-TlsEccCurve -Name "x25519_mlkem768" -Position 0`, keeping `curve25519`/`nistP256` after it); bulk data flows are the harvest-now-decrypt-later exposure. Both ends must support it, so check the SQL Server host too.
 - **Never assume Java-based components (Parquet/ORC via JRE) follow Schannel**; the JRE stays classical until a JDK ships JEP 527 (Candidate, no target release as of 2026-12).
-- **SSISDB `ServerStorage` encryption is symmetric** (database master key); protect the TLS of the connections and keep secrets in SSISDB environments or Key Vault. See the `windows-server` skill (os plugin) for Schannel detail.
+- **SSISDB `ServerStorage` encryption is symmetric** (database master key, `ENCRYPTION_ALGORITHM` default `AES_256`; re-key any DES/3DES catalog); protect the TLS of the connections and keep secrets in SSISDB environments or Key Vault. See the `windows-server` skill (os plugin) for Schannel detail.
+- Read `references/encryption.md` for storage and transport encryption, PQ status, actions and sources.
 
 ## Cross-Domain References
 
@@ -257,6 +264,7 @@ As of 2026-12, no SSIS PQC statement was found [UNVERIFIED: not researched in th
 - `references/architecture.md` -- Buffer management, execution trees, connection managers, expression language, Script Task vs Script Component, error handling mechanics, deployment models, SSISDB structure, Azure integration
 - `references/best-practices.md` -- Package design patterns, data flow optimization, error handling strategy, CI/CD deployment, security, performance tuning, testing, migration patterns to ADF/Fabric/Airflow/dbt
 - `references/diagnostics.md` -- Common errors (type conversion, truncation, connection timeout, lookup failure, validation, 32/64-bit), performance bottlenecks, SSISDB monitoring queries, debugging techniques, Azure-SSIS IR troubleshooting
+- `references/encryption.md` -- Storage (credentials, staging) and transport encryption, post-quantum status, actions and vendor sources
 
 ## Diagnostic Scripts
 

@@ -291,13 +291,21 @@ spark.conf.set("spark.sql.adaptive.coalescePartitions.enabled", "true")
 
 8. **Spark for small data** -- A Spark cluster for datasets under 100 GB adds JVM overhead, cluster management, and cost. Use DuckDB or dbt for small-scale transforms.
 
+## Official Vendor Sources
+Cite and fetch only these domains for Apache Spark; anything else needs owner vetting.
+- Vendor: Apache Software Foundation (Apache Spark); Databricks specifics belong to the database plugin's `databricks` skill
+- Domains: `spark.apache.org`, `github.com/apache/spark`
+- Key pages: https://spark.apache.org/docs/latest/security.html, https://spark.apache.org/security.html
+- Runtime: `openjdk.org` (JEP 527 status) for the JVM TLS stack
+
 ## Post-Quantum Cryptography (PQC)
 
-As of 2026-12, no Apache Spark PQC statement was found [UNVERIFIED: not researched in this pass]. Spark's TLS (`spark.ssl.*` for UI/RPC where enabled, JDBC and object-store connectors) runs on the JVM's JSSE. Spark 4.x requires Java 17 (21 supported), which has no hybrid TLS; hybrid `X25519MLKEM768` is pending JEP 527 (still a Candidate with no target release as of 2026-12).
+As of 2026-12, no Apache Spark PQC statement was found on its security page (checked 2026-12-05). Spark's TLS (`spark.ssl.*` for UI/RPC where enabled, JDBC and object-store connectors) runs on the JVM's JSSE. Spark 4.x requires Java 17 (21 supported), which has no hybrid TLS; hybrid `X25519MLKEM768` is pending JEP 527 (still a Candidate with no target release as of 2026-12).
 
 - **Always treat source/sink connections (JDBC, S3A/ABFS/GCS) as harvest-now-decrypt-later exposed.** Prefer private endpoints or PQ-capable IPsec until the runtime offers hybrid TLS.
 - **For object stores, check the connector's TLS stack**: an SDK using its own TLS (e.g. AWS Java SDK v2 CRT client 2.35.11+) can negotiate hybrid ML-KEM even on older JDKs; JSSE-based clients cannot.
-- **Never enable an unsupported JDK just for PQC**; managed platforms (Databricks, EMR, Glue, Synapse) decide the runtime. `spark.network.crypto` RPC encryption uses AES, but its key-agreement handshake is not documented as quantum-resistant [UNVERIFIED].
+- **Never enable an unsupported JDK just for PQC**; managed platforms (Databricks, EMR, Glue, Synapse) decide the runtime. `spark.network.crypto` RPC encryption uses AES, but the security page does not name its key-exchange algorithm (checked 2026-12-05); treat it as classical and prefer `spark.ssl.rpc.enabled`.
+- Read `references/encryption.md` for storage and transport encryption, PQ status, actions and sources.
 
 ## Cross-Domain References
 
@@ -314,6 +322,7 @@ Load these when you need deep knowledge for a specific area:
 - `references/architecture.md` -- Execution engine (Driver/Executor, DAG, stages, tasks), Catalyst optimizer internals, Tungsten codegen, memory model (unified memory manager, off-heap), AQE mechanics, deployment modes, Data Source API v2
 - `references/best-practices.md` -- Partition strategies (sizing, repartition vs coalesce, pruning), join optimization (broadcast, sort-merge, bucketing), data skew handling (AQE, salting, hot-key isolation), UDF performance hierarchy, resource sizing formulas, pipeline patterns (medallion, CDC, incremental), caching, testing, cost optimization
 - `references/diagnostics.md` -- Spark UI interpretation (Jobs, Stages, SQL, Storage, Executors tabs), common errors (OOM, shuffle fetch failures, serialization, GC pressure, small files, schema drift), performance tuning configs (shuffle, AQE, memory, I/O, timeouts), reading query plans (`explain()`), monitoring (event logs, History Server, Prometheus)
+- `references/encryption.md` -- Storage (credentials, staging) and transport encryption, post-quantum status, actions and vendor sources
 
 ## Diagnostic Scripts
 

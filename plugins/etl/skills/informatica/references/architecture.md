@@ -100,7 +100,7 @@ Filter, Aggregator, Expression, Joiner, Sorter, Union, Lookup (with restrictions
 
 The Secure Agent is a lightweight program installed on customer infrastructure (Windows or Linux) that bridges IDMC cloud services with local data sources.
 
-**Communication model**: Outbound HTTPS only (port 443) from agent to IDMC cloud endpoints. No inbound ports required. Data encryption via 128-bit SSL.
+**Communication model**: Outbound HTTPS only (port 443) from agent to IDMC cloud endpoints. No inbound ports required. Data in transit encrypted with TLS 1.2 or 1.3 (IDMC security docs, checked 2026-12-05).
 
 ### Agent Microservices
 

@@ -258,13 +258,20 @@ Event-driven notifications for job status changes. `job.run.completed` event wit
 
 8. **Premature Mesh adoption** -- Don't split into multiple projects until the single project causes team or performance pain. Governance overhead increases with each project.
 
+## Official Vendor Sources
+Cite and fetch only these domains for dbt Cloud (dbt platform); anything else needs owner vetting.
+- Vendor: dbt Labs
+- Domains: `docs.getdbt.com`, `www.getdbt.com`, `status.getdbt.com`, `github.com/dbt-labs`
+- Key pages: https://docs.getdbt.com/docs/cloud/about-cloud/architecture, https://docs.getdbt.com/docs/build/environment-variables, https://www.getdbt.com/security
+
 ## Post-Quantum Cryptography (PQC)
 
-As of 2026-12, no dbt Labs PQC statement was found [UNVERIFIED: not researched in this pass]. dbt Cloud is SaaS: the TLS of the IDE/API and of dbt Cloud's connections to your warehouse is operated by dbt Labs and the warehouse vendor, so you cannot configure PQC directly.
+As of 2026-12-05, dbt Labs' architecture and trust pages make no PQC statement (they document AES-256 at rest and TLS 1.2). dbt Cloud is SaaS: the TLS of the IDE/API and of dbt Cloud's connections to your warehouse is operated by dbt Labs and the warehouse vendor, so you cannot configure PQC directly.
 
 - **Always test what the warehouse endpoint negotiates** (`openssl s_client -connect <account-host>:443 -tls1_3 -groups X25519MLKEM768 -brief`); the warehouse side is the harvest-now-decrypt-later exposure because query results cross it.
 - **Prefer private connectivity (PrivateLink) between dbt Cloud and the warehouse** where your plan offers it, and short-lived service tokens / key-pair auth with rotation.
 - **Ask dbt Labs for its PQC roadmap** in vendor reviews; record the answer. dbt Core runs on your hosts and inherits Python/OpenSSL instead (see the `dbt-core` skill).
+- Read `references/encryption.md` for storage and transport encryption, PQ status, actions and sources.
 
 ## Cross-Domain References
 
@@ -282,3 +289,4 @@ Load these when you need deep knowledge for a specific area:
 - `references/architecture.md` -- Platform architecture (development surfaces, Fusion engine, environments, job types, scheduler), APIs (Admin, Discovery, Semantic Layer, webhooks), dbt Explorer, dbt Mesh (access modifiers, contracts, versioning, cross-platform), Semantic Layer (MetricFlow, APIs, BI integrations), Git provider integration, warehouse connections
 - `references/best-practices.md` -- Environment strategy (layout, deferral, configuration), CI/CD workflows (Slim CI, Advanced CI, deploy jobs), Semantic Layer best practices (when/how to define metrics, governance, performance), Mesh best practices (when to split, contracts, versioning, cross-project refs), collaboration (PR reviews, documentation, IDE workflows), cost optimization (platform, compute, state-aware orchestration)
 - `references/diagnostics.md` -- Job failure categories (SQL, dependency, schema, resource, compilation), debugging workflow, environment configuration issues, Git sync problems (GitHub, GitLab, Azure DevOps), performance issues (slow jobs, scheduler, warehouse), IDE troubleshooting (Studio, VS Code, CLI), API and webhook errors, platform status monitoring
+- `references/encryption.md` -- AES-256 at rest, `DBT_ENV_SECRET_` variables (KMS-encrypted, scrubbed), TLS 1.2 transport, private connections, PQ status, actions, sources

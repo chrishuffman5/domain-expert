@@ -4,7 +4,7 @@
 
 ## Storage encryption
 
-- **None built in.** Apache Kafka writes log segments, KRaft metadata logs and consumer offsets to local disk unencrypted; at-rest protection comes from the volume/filesystem (LUKS, cloud disk encryption) [UNVERIFIED: Kafka security page not fetched 2026-12-05].
+- **None built in.** Apache Kafka writes log segments, KRaft metadata logs and consumer offsets to local disk unencrypted; at-rest protection comes from the volume/filesystem (LUKS, cloud disk encryption) ("Apache Kafka does not encrypt data at rest", https://kafka.apache.org/44/security/security-model/, fetched 2026-12-05).
 - **Tiered storage** (remote log segments in S3/GCS/Azure Blob): encrypted by the object store's own SSE/CMK settings, not by Kafka.
 - **Secrets in config**: `server.properties`, Connect worker and connector configs hold keystore passwords and SASL/JAAS credentials; use a config provider (file/directory/env) or externalized secrets rather than plaintext files.
 - **SCRAM credentials** are stored as salted hashes in the metadata log; protect the controller quorum like a credential store.

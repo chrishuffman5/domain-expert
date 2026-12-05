@@ -300,13 +300,20 @@ models:
 | **audit-helper** | Compare datasets for migration validation |
 | **dbt-project-evaluator** | Lint project structure against best practices |
 
+## Official Vendor Sources
+Cite and fetch only these domains for dbt Core; anything else needs owner vetting.
+- Vendor: dbt Labs
+- Domains: `docs.getdbt.com`, `www.getdbt.com`, `github.com/dbt-labs`
+- Key pages: https://docs.getdbt.com/docs/core/connect-data-platform/connection-profiles, https://docs.getdbt.com/docs/build/environment-variables
+
 ## Post-Quantum Cryptography (PQC)
 
-As of 2026-12, dbt Core has no PQC setting or statement [UNVERIFIED: not researched in this pass]. dbt only compiles SQL; the adapter's driver opens the warehouse connection, so PQC is decided by that driver's TLS stack: Python `ssl`/OpenSSL (3.5+ offers hybrid `X25519MLKEM768` by default), or a bundled Go/JVM/ODBC driver with its own TLS.
+As of 2026-12-05, dbt Core documents no PQC setting or statement. dbt only compiles SQL; the adapter's driver opens the warehouse connection, so PQC is decided by that driver's TLS stack: Python `ssl`/OpenSSL (3.5+ offers hybrid `X25519MLKEM768` by default), or a bundled Go/JVM/ODBC driver with its own TLS.
 
 - **Always check `python -c "import ssl; print(ssl.OPENSSL_VERSION)"` in the image that runs `dbt build`**, and know which driver each adapter uses (e.g. a Go-based or ODBC driver ignores Python's OpenSSL).
 - **Never treat dbt as moving no data**: query results, seeds and snapshots cross the adapter connection, which is the harvest-now-decrypt-later exposure.
 - **Keep `profiles.yml` secrets in environment variables or a secrets manager**, and prefer key-pair/OAuth auth with rotation. See the `python` skill (cli-scripting plugin) for the OpenSSL matrix.
+- Read `references/encryption.md` for storage and transport encryption, PQ status, actions and sources.
 
 ## Cross-Domain References
 
@@ -324,6 +331,7 @@ Load these when you need deep knowledge for a specific area:
 - `references/architecture.md` -- Execution model (DAG, ref/source, compilation), materializations, Jinja templating (syntax, macros, key functions), adapters (official and community), testing framework (generic, singular, unit), documentation system, packages, dbt Mesh, MetricFlow/Semantic Layer, incremental strategies, snapshots
 - `references/best-practices.md` -- Project structure (staging/intermediate/marts), naming conventions, incremental model selection, testing strategy, performance optimization (partitioning, clustering, query tips), CI/CD workflows (Slim CI, state:modified, --defer), code style guide (SQL formatting, CTE organization, Jinja patterns)
 - `references/diagnostics.md` -- Error categories (runtime, compilation, dependency, database), common errors and solutions, debugging tools (dbt debug, compiled SQL, logs, artifacts), performance diagnostics (slow models, full refresh triggers, warehouse tuning), CI/CD diagnostics (state comparison, environment issues, pipeline failures)
+- `references/encryption.md` -- profiles.yml/.env secret handling, `DBT_ENV_SECRET_`, artifact/log exposure, adapter-driver TLS, PQ status, actions, sources
 
 ## Diagnostic Scripts
 

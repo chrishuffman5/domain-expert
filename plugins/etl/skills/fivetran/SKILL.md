@@ -226,20 +226,28 @@ Fivetran adds system columns to every synced table:
 
 Use `_fivetran_synced` for freshness monitoring and `_fivetran_deleted` in dbt staging models to filter soft-deleted rows.
 
+## Official Vendor Sources
+Cite and fetch only these domains for Fivetran; anything else needs owner vetting.
+- Vendor: Fivetran
+- Domains: `fivetran.com`, `www.fivetran.com`, `trust.fivetran.com`
+- Key pages: https://fivetran.com/docs/core-concepts/data-credential-encryption, https://fivetran.com/docs/using-fivetran/fivetran-dashboard/account-settings/cmk, https://www.fivetran.com/security
+
 ## Post-Quantum Cryptography (PQC)
 
-As of 2026-12, no Fivetran PQC statement was found [UNVERIFIED: not researched in this pass]. Fivetran is SaaS: the TLS legs source-to-Fivetran and Fivetran-to-destination are run by Fivetran and the endpoint vendors; Hybrid Deployment agents and SSH tunnels add legs you operate.
+As of 2026-12, no Fivetran PQC statement was found in its encryption or CMK docs (checked 2026-12-05). Fivetran is SaaS: the TLS legs source-to-Fivetran and Fivetran-to-destination are run by Fivetran and the endpoint vendors; Hybrid Deployment agents and SSH tunnels add legs you operate.
 
 - **Always treat source and destination connections as harvest-now-decrypt-later exposed** (bulk replicated data). Test each endpoint you control with `openssl s_client -tls1_3 -groups X25519MLKEM768 -brief`.
 - **For SSH-tunnel connectors, run the bastion on OpenSSH 10.0+**, whose default KEX is hybrid `mlkem768x25519-sha256`, provided Fivetran's SSH client offers it [UNVERIFIED]; check `ssh -Q kex` on the bastion.
-- **Hybrid Deployment agents** inherit the container runtime's TLS stack; keep the agent image current. Stored credentials are AES-256 at rest (symmetric, not Shor-exposed).
+- **Hybrid Deployment agents** inherit the container runtime's TLS stack; keep the agent image current. Stored credentials and temporary data are encrypted under Fivetran KMS (optionally your CMK, Business Critical); symmetric, not Shor-exposed (AES-256 [UNVERIFIED: cipher not stated in the docs read 2026-12-05]).
 - **Ask Fivetran for its PQC roadmap** in vendor reviews.
+- Read `references/encryption.md` for storage and transport encryption, PQ status, actions and sources.
 
 ## Reference Files
 
 - `references/architecture.md` -- Platform architecture (control plane, data plane, deployment models), connector ecosystem and types, destinations, sync modes, CDC methods, HVR acquisition, schema management, transformations, IaC
 - `references/best-practices.md` -- Connector selection and tiering, sync frequency tuning, schema mapping strategy, cost optimization (MAR management), alerting and monitoring, dbt integration patterns, operational practices
 - `references/diagnostics.md` -- Sync failure triage (authentication, network, rate limiting, schema errors), data discrepancy investigation, schema drift detection and mitigation, performance diagnostics, Fivetran metadata columns
+- `references/encryption.md` -- Storage (credentials, staging) and transport encryption, post-quantum status, actions and vendor sources
 
 ## Cross-References
 

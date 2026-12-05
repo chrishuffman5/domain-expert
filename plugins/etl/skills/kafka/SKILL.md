@@ -289,6 +289,13 @@ End-to-end flow: Consumer reads (read_committed) -> process -> transactional pro
 | `PLAINTEXT` security protocol in production | No encryption, no authentication | Use `SASL_SSL` always |
 | Skipping Schema Registry | Schema drift breaks consumers silently | Use Schema Registry with `BACKWARD` compatibility |
 
+## Official Vendor Sources
+Cite and fetch only these domains for Apache Kafka; anything else needs owner vetting.
+- Vendor: Apache Software Foundation (Apache Kafka)
+- Domains: `kafka.apache.org`, `github.com/apache/kafka`
+- Key pages: https://kafka.apache.org/44/security/security-model/, https://kafka.apache.org/44/security/encryption-and-authentication-using-ssl/
+- Runtime: `openjdk.org` (JEP 527 status) for the JVM TLS stack
+
 ## Post-Quantum Cryptography (PQC)
 
 As of 2026-12, Kafka has no PQC setting; brokers and Kafka Connect workers get hybrid `X25519MLKEM768` TLS only once a JDK ships JEP 527 (still a Candidate with no target release as of 2026-12), configured via `-Djdk.tls.namedGroups`; JDK 17/21/25 stay classical.
@@ -296,6 +303,7 @@ As of 2026-12, Kafka has no PQC setting; brokers and Kafka Connect workers get h
 - **Always cover the pipeline legs, not just the broker**: Connect workers' source/sink connections (JDBC, S3, warehouse) and the Connect REST API each have their own TLS, and connector configs often hold secrets.
 - **Never leave a classical-only `jdk.tls.namedGroups`** in `KAFKA_OPTS`; it silently disables the hybrid. Until a JDK ships JEP 527, use a PQC-capable TLS proxy or tunnel.
 - Read the `kafka` skill in the messaging plugin for the broker exposure inventory, configuration and verification.
+- Read `references/encryption.md` for storage and transport encryption, PQ status, actions and sources.
 
 ## Version-Specific Guidance
 
@@ -317,3 +325,4 @@ As of 2026-12, Kafka has no PQC setting; brokers and Kafka Connect workers get h
 - `references/architecture.md` -- Broker internals, replication mechanics, KRaft consensus, tiered storage, log compaction, Schema Registry, Kafka Connect and Streams deep dive, exactly-once internals
 - `references/best-practices.md` -- Topic design, partition sizing, producer/consumer tuning, exactly-once patterns, schema evolution, security hardening, monitoring, multi-DC replication
 - `references/diagnostics.md` -- Consumer lag, rebalancing storms, under-replicated partitions, performance bottlenecks (network, disk, GC), CLI tools, log compaction issues, partition reassignment, broker failure and recovery
+- `references/encryption.md` -- Storage (credentials, staging) and transport encryption, post-quantum status, actions and vendor sources

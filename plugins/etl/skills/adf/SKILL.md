@@ -190,20 +190,28 @@ The most scalable ADF design pattern -- a single parameterized pipeline handles 
 
 Adding a new source becomes a configuration row, not a pipeline change.
 
+## Official Vendor Sources
+Cite and fetch only these domains for Azure Data Factory; anything else needs owner vetting.
+- Vendor: Microsoft
+- Domains: `learn.microsoft.com`, `support.microsoft.com`
+- Key pages: https://learn.microsoft.com/en-us/azure/data-factory/data-movement-security-considerations, https://learn.microsoft.com/en-us/azure/data-factory/enable-customer-managed-key, https://learn.microsoft.com/en-us/windows/win32/secauthn/tls-supported-groups-in-windows-11-24h2-and-later
+
 ## Post-Quantum Cryptography (PQC)
 
-As of 2026-12, no Azure Data Factory PQC statement was found [UNVERIFIED: not researched in this pass]. PQC is decided per connection leg: Microsoft-managed Azure IR endpoints are Microsoft's TLS stack, while the Self-hosted IR (SHIR) on Windows uses Schannel, whose hybrid ML-KEM groups (`X25519_MLKEM768` etc., 2026 Windows updates) are **off by default**.
+As of 2026-12-05, Microsoft's ADF data-movement security and CMK pages make no PQC statement (they document TLS 1.2 only). PQC is decided per connection leg: Microsoft-managed Azure IR endpoints are Microsoft's TLS stack, while the Self-hosted IR (SHIR) on Windows uses Schannel, whose hybrid ML-KEM groups (`x25519_mlkem768` etc., 2026 Windows updates) are **off by default**.
 
-- **Always treat SHIR links as the harvest-now-decrypt-later (HNDL) exposure**: SHIR moves bulk on-prem data to Azure and to sources over TLS. Patch SHIR hosts to the 2026 Schannel updates and enable a hybrid group first (`Enable-TlsEccCurve -Name "X25519_MLKEM768" -Position 0`), keeping `curve25519`/`nistP256` after it so classical sources still connect.
+- **Always treat SHIR links as the harvest-now-decrypt-later (HNDL) exposure**: SHIR moves bulk on-prem data to Azure and to sources over TLS. Patch SHIR hosts to the 2026 Schannel updates and enable a hybrid group first (`Enable-TlsEccCurve -Name "x25519_mlkem768" -Position 0`), keeping `curve25519`/`nistP256` after it so classical sources still connect.
 - **Never assume the SHIR's Java-based connectors (Parquet/ORC) follow Schannel.** The bundled JRE decides those legs and stays classical until a JDK ships JEP 527 (still a Candidate with no target release as of 2026-12).
-- **Always keep connection secrets in Key Vault-linked services** and record Key Vault RSA CMK wrapping as accepted risk: Azure Key Vault has no PQC key types yet.
+- **Always keep connection secrets in Key Vault-linked services** and record Key Vault RSA CMK wrapping as accepted risk: Azure Key Vault has no PQC key types yet [UNVERIFIED: not checked against Key Vault docs 2026-12-05].
 - Verify any endpoint the SHIR talks to with `openssl s_client -connect host:443 -tls1_3 -groups X25519MLKEM768 -brief`. See the `windows-server` skill (os plugin) for Schannel detail and the `azure` skill (cloud-platforms plugin) for Azure endpoint status.
+- Read `references/encryption.md` for storage and transport encryption, PQ status, actions and sources.
 
 ## Reference Files
 
 - `references/architecture.md` -- IR deep dive (Azure IR auto-resolve vs Managed VNET, SHIR networking, Azure-SSIS IR provisioning), pipeline execution model, data flow Spark backend, managed VNET and private endpoints, connector ecosystem
 - `references/best-practices.md` -- Pipeline design patterns (metadata-driven, parent-child, incremental load), Copy Activity optimization (DIU, parallel copy, staging, partitioning), data flow performance tuning, error handling, CI/CD workflow, security hardening, cost optimization
 - `references/diagnostics.md` -- Connectivity failures, IR troubleshooting (SHIR offline, Azure-SSIS startup), data type mapping errors, Copy/Data Flow performance issues, trigger problems, debugging workflows, cost analysis
+- `references/encryption.md` -- Factory CMK (RSA only, irreversible), linked-service credential encryption (Key Vault, SHIR DPAPI), SHIR/source TLS, PQ status, actions, sources
 
 ## Diagnostic Scripts
 
