@@ -1,6 +1,6 @@
 # AWS Secrets Manager + KMS: Post-Quantum Cryptography (PQC)
 
-Last verified: 2026-12-04 against vendor documentation. Claims marked [UNVERIFIED] were not confirmed in a vendor source.
+Last verified: 2026-12-05 against vendor documentation. Claims marked [UNVERIFIED] were not confirmed in a vendor source.
 
 ## Quantum exposure inventory
 
@@ -127,7 +127,7 @@ openssl s_client -connect secretsmanager.us-east-1.amazonaws.com:443 -tls1_3 \
 
 ## Gaps and roadmap
 
-- FIPS endpoint parity: KMS documents PQ TLS on FIPS endpoints. The 2025 blog scoped Secrets Manager and ACM support to non-FIPS endpoints; current FIPS status for Secrets Manager [UNVERIFIED].
+- FIPS endpoint parity: KMS documents PQ TLS on FIPS endpoints. The 2025 blog scoped Secrets Manager and ACM support to non-FIPS endpoints; current FIPS status for Secrets Manager [UNVERIFIED]; the Secrets Manager PQ TLS page (re-fetched 2026-12-05) says all Regions except China Regions but does not state FIPS endpoint scope.
 - Rotation Lambda to database links depend on the DB engine and runtime; AWS publishes no PQ statement for them [UNVERIFIED].
 - PowerShell, Swift, and SAP SDKs have no planned PQ TLS. Run those workloads through a PQ-capable client or proxy.
 - ACM does not issue ML-DSA public certificates [UNVERIFIED]; AWS Private CA ML-DSA issuance is covered in the `pki` skill.

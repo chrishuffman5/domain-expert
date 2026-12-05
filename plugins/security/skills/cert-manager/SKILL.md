@@ -436,15 +436,21 @@ kubectl annotate certificate api-tls -n production \
 cmctl renew api-tls -n production
 ```
 
+## Official Vendor Sources
+Cite and fetch only these domains for cert-manager; anything else needs owner vetting.
+- Vendor: cert-manager project (CNCF)
+- Domains: `cert-manager.io`, `github.com/cert-manager`
+- Key pages: https://cert-manager.io/docs/installation/best-practice/, https://cert-manager.io/docs/devops-tips/prometheus-metrics/, https://cert-manager.io/docs/reference/api-docs/, https://github.com/cert-manager/cert-manager
+
 ## Post-Quantum Cryptography (PQC)
 
-As of 2026-12, cert-manager's `privateKey.algorithm` offers RSA, ECDSA, and Ed25519 only; PQC certificates depend on both a future PQC key type and a PQC-capable issuer. Hybrid ML-KEM key exchange is decided by the ingress/workload TLS stack, not cert-manager.
+As of 2026-12-05, released cert-manager (1.21) offers RSA, ECDSA, and Ed25519; `privateKey.algorithm: MLDSA` (size 44/65/87) is on main behind the alpha `MLDSAPrivateKeys` feature gate (off by default, targeted at 1.22). PQC certificates also need a PQC-capable issuer. Hybrid ML-KEM key exchange is decided by the ingress/workload TLS stack, not cert-manager.
 
 - Always enable X25519MLKEM768 at the ingress controller or mesh that terminates TLS.
 - Always set short `duration` and `rotationPolicy: Always` so an algorithm switch rolls out on renewal.
 - Always use trust-manager to distribute a future PQC root alongside the classical root during migration.
 
-Read `references/pqc-security.md` for issuer-dependent PQC status, verification, and interim hardening.
+Read `references/encryption.md` for storage and transport encryption, PQ status, actions and sources, and `references/pqc-security.md` for issuer-dependent PQC status, verification, and interim hardening.
 
 ## Reference Files
 
@@ -452,4 +458,5 @@ Load these for deep knowledge on specific topics:
 
 - `references/issuer-examples.md` — Full DNS-01 solver configs (Route 53, Azure DNS, Google Cloud DNS, Cloudflare) and Vault PKI issuer setup.
 - `references/csi-driver.md` — cert-manager CSI driver install and full pod volume spec.
+- `references/encryption.md` — Secrets-at-rest, webhook/metrics/outbound TLS, Go PQ defaults, ML-DSA feature gate, actions and sources.
 - `references/pqc-security.md` — PQC status (key algorithms, issuer dependence), ingress-side ML-KEM, verification, interim hardening.

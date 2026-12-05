@@ -1,6 +1,6 @@
 # Auth0 (Okta Customer Identity): Post-Quantum Cryptography
 
-Last verified: 2026-12-04 against vendor documentation. Claims marked [UNVERIFIED] were not confirmed in a vendor source.
+Last verified: 2026-12-05 against vendor documentation. Claims marked [UNVERIFIED] were not confirmed in a vendor source.
 
 Auth0 is a SaaS (or Okta-operated Private Cloud) identity provider. Endpoint TLS and token-signing algorithms are decided by Auth0, except where you front a custom domain with your own proxy/CDN. Standards primer: `pki` and `overview` skills.
 
@@ -18,7 +18,7 @@ Auth0 is a SaaS (or Okta-operated Private Cloud) identity provider. Endpoint TLS
 
 ## Vendor PQC status (as of 2026-12-04)
 
-- **Auth0 product documentation**: no PQC statement, hybrid ML-KEM support, or ML-DSA (RFC 9964) token signing found [UNVERIFIED: absence only].
+- **Auth0 product documentation**: no PQC statement, hybrid ML-KEM support, or ML-DSA (RFC 9964) token signing found in Auth0 docs (TLS versions/ciphers page, Customer Managed Keys page) as of 2026-12-05.
 - **Parent company roadmap**: Okta's blog (2026-08-06) describes a two-phase roadmap: Phase 1 "Hybrid Key Exchange (HKE)" at the edge and in federation against HNDL, Phase 2 admin controls to move tenants to "PQC-ready standards". The post speaks of Okta; whether it covers the Auth0 platform is not stated [UNVERIFIED]. No dates; forward-looking disclaimer applies.
 - **Actions runtime**: outbound TLS from Actions depends on the Node.js version Auth0 runs; Node 22.20+/24.9+ bundle OpenSSL 3.5 (hybrid X25519MLKEM768 by default). Which exact Node minor Auth0 runs is not documented in sources reviewed [UNVERIFIED].
 
@@ -61,8 +61,8 @@ curl -s https://example.us.auth0.com/.well-known/jwks.json | jq '.keys[] | {kid,
 
 ## Gaps and roadmap
 
-- No Auth0-specific PQC roadmap or dates [UNVERIFIED].
-- No ML-DSA JWT or SAML signing announced [UNVERIFIED].
+- No Auth0-specific PQC roadmap or dates found in Auth0 docs as of 2026-12-05.
+- No ML-DSA JWT or SAML signing found in Auth0 docs as of 2026-12-05.
 - Auth0 Private Cloud PQ TLS options not documented [UNVERIFIED].
 
 ## Sources

@@ -309,10 +309,18 @@ Board-ready metrics:
 
 **Best practice:** Deploy Abnormal alongside EOP/Defender for O365 (or alongside a SEG). The layers complement each other — SEG handles bulk spam, malware, and signature-based phishing; Abnormal handles behavioral BEC, VEC, and ATO that evades signature-based tools.
 
+## Official Vendor Sources
+Cite and fetch only these domains for Abnormal; anything else needs owner vetting.
+- Vendor: Abnormal AI (formerly Abnormal Security)
+- Domains: `abnormal.ai`, `abnormalsecurity.com`, `files.abnormalsecurity.com`
+- Key pages: https://abnormal.ai/trust-center , https://files.abnormalsecurity.com/production/files/Abnormal-AI-Product-Privacy-Guide.pdf
+
 ## Post-Quantum Cryptography (PQC)
 
-As of 2026-12-04: No vendor PQC documentation was located in a limited search on 2026-12-04 [UNVERIFIED]. Abnormal is API-based and carries no SMTP traffic, so PQC is decided by the Microsoft Graph / Gmail API endpoints and Abnormal's own cloud, not by Abnormal policy.
+As of 2026-12-05: No PQC statement in Abnormal's Trust Center or Product Privacy Guide; the guide describes transport as TLS 1.2 with a 2048-bit RSA key (classical). Abnormal is API-based and carries no SMTP traffic, so PQC is decided by the Microsoft Graph / Gmail API endpoints and Abnormal's own cloud, not by Abnormal policy.
 
 - Mail-flow PQC belongs to the mail platform (`defender-o365`) or SEG (`proofpoint`, `mimecast`); Abnormal cannot add or remove it.
 - The OAuth grant and tokens Abnormal holds have read/write mailbox scope; protect them with conditional access and review consent regularly. Token signing is classical everywhere today; forgery is a later, not HNDL, risk.
 - Ask the vendor which key-exchange groups its API connectors and console negotiate (hybrid ML-KEM X25519MLKEM768 or classical) and record it in your crypto inventory.
+
+Read `references/encryption.md` for storage and transport encryption, PQ status, actions and sources.

@@ -1,6 +1,6 @@
 # cert-manager Post-Quantum Cryptography (PQC)
 
-Last verified: 2026-12-04 against vendor documentation. Claims marked [UNVERIFIED] were not confirmed in a vendor source.
+Last verified: 2026-12-05 against vendor documentation. Claims marked [UNVERIFIED] were not confirmed in a vendor source.
 
 cert-manager is an orchestrator: the signing algorithm is decided by the **issuer** (ACME CA, Vault, Venafi/CyberArk, a private CA via an external issuer) and the key algorithm by `spec.privateKey.algorithm`, which cert-manager generates with Go's crypto libraries. Standards background is in the `pki` skill's PQC reference.
 
@@ -17,14 +17,14 @@ cert-manager is an orchestrator: the signing algorithm is decided by the **issue
 
 ## 2. Vendor PQC status
 
-- **Private key algorithms**: the documented `PrivateKeyAlgorithm` values are `RSA`, `ECDSA`, and `Ed25519`. No ML-DSA, SLH-DSA, or ML-KEM option was found in cert-manager documentation as of 2026-12-04 [UNVERIFIED: API reference page could not be re-fetched in this pass; confirm on your version's API docs].
-- No PQC roadmap found in cert-manager documentation as of 2026-12-04.
+- **Private key algorithms**: released v1.21 accepts `RSA`, `ECDSA`, and `Ed25519`. The main branch adds `MLDSA` (FIPS 204; `size` 44/65/87, default 44; always PKCS#8) behind the alpha `MLDSAPrivateKeys` feature gate, off by default, marked "Alpha: v1.22"; enable it on both controller and webhook. No SLH-DSA or ML-KEM key option (verified in source 2026-12-05).
+- Roadmap: ML-DSA private keys design `design/20261007.mldsa-private-keys.md` and GitHub issue #8929 in the cert-manager repo; 1.22 is listed as upcoming (~Nov 2026) on the supported-releases page as of 2026-12-05.
 - **Issuer-dependent PQC**: a PQC certificate requires both a PQC key type in cert-manager and an issuer that signs with ML-DSA. Issuers that can sign ML-DSA today include EJBCA 9.1+, DigiCert Private CA, and Venafi/CyberArk (via their own APIs; integration through cert-manager not confirmed) [UNVERIFIED]. ACME public CAs (Let's Encrypt) issue classical only.
-- **TLS of cert-manager's own components**: built with Go; Go 1.24+ enables X25519MLKEM768 by default when the module's `go.mod` declares 1.24 or later [UNVERIFIED for specific cert-manager releases].
+- **TLS of cert-manager's own components**: built with Go; Go 1.24+ enables X25519MLKEM768 by default when the module's `go.mod` declares 1.24 or later. v1.21.0 declares `go 1.26.0` and main `go 1.27.3`, so controller/webhook TLS offers hybrid ML-KEM by default (verified 2026-12-05).
 
 ## 3. Configuration
 
-Nothing to toggle for PQC certificates today. Do the following:
+Released versions (≤1.21) have nothing to toggle for PQC certificates; the `MLDSA` algorithm needs the alpha `MLDSAPrivateKeys` gate (1.22+, test clusters only). Do the following:
 
 ```yaml
 # Prefer ECDSA and short lifetimes; rotate the key every renewal
@@ -60,12 +60,16 @@ cmctl status certificate api-tls -n production
 
 ## 6. Gaps and roadmap
 
-- No PQC private key types in cert-manager's API; ML-DSA requires Go standard library support for ML-DSA in crypto/x509, which cert-manager depends on [UNVERIFIED].
+- ML-DSA private keys are alpha (feature gate `MLDSAPrivateKeys`, targeted at 1.22); not in released 1.21. Production use waits for the gate to reach beta/GA.
 - Issuer plugins must also support PQC CSR/signing paths.
 
 ## Sources
 
-- https://cert-manager.io/docs/reference/api-docs/ (located 2026-12-04; fetch refused, budget exhausted; enum values from the existing skill content)
+- https://github.com/cert-manager/cert-manager/blob/master/pkg/apis/certmanager/v1/types_certificate.go (read 2026-12-05)
+- https://github.com/cert-manager/cert-manager/blob/master/internal/controller/feature/features.go (read 2026-12-05)
+- https://github.com/cert-manager/cert-manager/blob/v1.21.0/go.mod (read 2026-12-05)
+- https://cert-manager.io/docs/releases/ (read from github.com/cert-manager/website 2026-12-05)
+- https://cert-manager.io/docs/reference/api-docs/ (located 2026-12-04, not fetched)
 - https://docs.keyfactor.com/ejbca/9.6/post-quantum-cryptography-keys-and-signatures (fetched 2026-12-04)
 - https://docs.digicert.com/en/platform-overview/digicert-solutions-for-post-quantum-computing.html (fetched 2026-12-04)
 - https://letsencrypt.org/2026/06/03/pq-certs.html (fetched 2026-12-04)

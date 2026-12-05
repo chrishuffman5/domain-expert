@@ -462,15 +462,24 @@ Configuration change management:
 3. Check if record is in a workflow state that restricts editing to specific roles
 4. Review ACL debugger tool: Administration → Access → Test Access as User
 
+## Official Vendor Sources
+Cite and fetch only these domains for Archer; anything else needs owner vetting.
+- Vendor: Archer (Archer Integrated Risk Management)
+- Domains: `archerirm.com` (incl. `community.archerirm.com`), `help.archerirm.cloud` (Archer Help Center)
+- Key pages: https://help.archerirm.cloud/platform_2025_04/en-us/content/platform/securityconfiguration/host_hardening.htm, https://help.archerirm.cloud/platform_2024_09/en-us/content/platform/fields/fld_data_encrypting.htm, https://help.archerirm.cloud/platform_2024_11/en-us/content/platform/installation/keystore_configuring.htm
+
 ## Post-Quantum Cryptography (PQC)
 
-As of 2026-12, no PQC-specific Archer feature or statement was found (research budget limited; re-check). For Archer SaaS, PQC on the web tier is decided by Archer's hosting edge; on-premises, it is decided by Windows SChannel on IIS (hybrid groups such as X25519_MLKEM768 arrived in 2026 Windows updates and are off by default) and by SQL Server's TLS, both inherited from the OS.
+As of 2026-12-05, no PQC-specific Archer feature or statement was found in the Archer SaaS security terms or Help Center pages read. For Archer SaaS, PQC on the web tier is decided by Archer's hosting edge; on-premises, it is decided by Windows SChannel on IIS (hybrid groups such as X25519_MLKEM768 arrived in 2026 Windows updates and are off by default) and by SQL Server's TLS, both inherited from the OS.
 
 - Always import NIST IR 8547, CNSA 2.0, OMB M-23-02, PCI DSS 4.0 req. 12.3.3 and DORA as Authoritative Sources and map them to one cryptographic-inventory control standard, so a single test covers every citation.
 - Always build the crypto inventory as a custom application (algorithm, key size, protocol, owner, data retention, PQC status, target date) linked to the asset and application records, and report migration progress from it.
 - Always score harvest-now-decrypt-later as an IT risk weighted by data confidentiality lifetime; the FAIR model can quantify it.
 - On-premises, never enable SChannel PQC groups without testing every Archer client, integration and SQL connection; enabling is a Windows change, not an Archer setting.
 
+Read `references/encryption.md` for storage and transport encryption, PQ status, actions and sources.
+
 ## Reference Files
 
 - `references/fair-example.md` — Full worked FAIR (Factor Analysis of Information Risk) ransomware scenario with loss event frequency, loss magnitude, ALE calculation, and control investment ROI, plus the Archer FAIR reporting views.
+- `references/encryption.md` — Storage and transport encryption, post-quantum status, actions and vendor sources.

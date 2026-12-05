@@ -1,6 +1,6 @@
 # AWS Security Hub: PQC Posture Checks
 
-Last verified: 2026-12-04 against vendor documentation. Claims marked [UNVERIFIED] were not confirmed in a vendor source.
+Last verified: 2026-12-05 against vendor documentation. Claims marked [UNVERIFIED] were not confirmed in a vendor source.
 
 Security Hub does not terminate TLS or hold keys; it aggregates findings. PQC work here means surfacing quantum-vulnerable configuration in the AWS estate as findings. The underlying services (ELB, CloudFront, KMS, ACM) decide what is actually negotiated.
 
@@ -23,7 +23,7 @@ Security Hub does not terminate TLS or hold keys; it aggregates findings. PQC wo
 - **ELB.8** (Classic LB) requires `ELBSecurityPolicy-TLS-1-2-2017-01`; no PQ option.
 - **ELB / ALB / NLB:** PQ policies (`-PQ-2025-09`) offer hybrid ML-KEM key exchange and are opt-in via console, CLI or IaC.
 - **KMS / ACM / Secrets Manager endpoints** accept hybrid ML-KEM from up-to-date SDKs; **KMS** offers ML-DSA key specs for signing.
-- **AWS Config:** AWS published a blog on automating PQC readiness with AWS Config (located via search 2026-12-04, not fetched; rule names not confirmed here).
+- **AWS Config:** no managed PQC rules. AWS's PQC-readiness blog (2026-05-14) deploys a conformance pack of four custom Lambda-backed rules: ELB PQ-ready, ELB legacy TLS (1.0/1.1), API Gateway PQ-ready, API Gateway legacy TLS. It does not cover KMS keys or ACM certificates (fetched 2026-12-05).
 
 ## Configuration: posture checks
 
@@ -67,7 +67,7 @@ Flag `RSA_1024` as legacy-urgent. Treat the rest as inventory: public TLS certs 
 aws cloudfront list-distributions \
   --query 'DistributionList.Items[].[Id,ViewerCertificate.MinimumProtocolVersion]' --output text
 ```
-CloudFront supports PQ key exchange for viewers. Whether the selected security policy affects PQ negotiation is [UNVERIFIED]; confirm with the s_client test below.
+CloudFront supports PQ key exchange for viewers: per AWS (2026-05-14), TLS 1.3 hybrid PQ key exchange is automatically enabled across existing CloudFront TLS security policies, so no policy change is needed. Confirm with the s_client test below.
 
 **6. Workloads with OpenSSL < 3.5:** export an Inspector SBOM (`aws inspector2 create-sbom-export --report-format CYCLONEDX_1_4 --s3-destination bucketName=<b>,keyPrefix=<p>,kmsKeyArn=<k>`), then filter components named `openssl` with version below 3.5. Inspector raises CVE findings only; it does not flag missing ML-KEM.
 
@@ -104,7 +104,7 @@ Expect `X25519MLKEM768`. A handshake failure means the endpoint is classical-onl
 
 - No AWS-managed Security Hub control checks for PQ key exchange specifically [as of 2026-12-04].
 - ELB.17 cannot be parameterized to require PQ policies.
-- Whether AWS Config ships managed PQC rules is [UNVERIFIED]; the AWS Config PQC blog was not fetched.
+- AWS Config ships no managed PQC rules as of 2026-12-05; the AWS blog's four custom rules check ELB and API Gateway only.
 
 ## Sources
 
@@ -112,4 +112,4 @@ Expect `X25519MLKEM768`. A handshake failure means the endpoint is classical-onl
 - https://docs.aws.amazon.com/sdkref/latest/guide/pqtls-details.html (verified by wave-1 research, 2026-12-04)
 - https://docs.aws.amazon.com/elasticloadbalancing/latest/application/describe-ssl-policies.html (located via search 2026-12-04, not fetched)
 - https://aws.amazon.com/about-aws/whats-new/2025/11/network-load-balancers-post-quantum-key-exchange-tls (located via search 2026-12-04, not fetched)
-- https://aws.amazon.com/blogs/security/automating-post-quantum-cryptography-readiness-using-aws-config/ (located via search 2026-12-04, not fetched)
+- https://aws.amazon.com/blogs/security/automating-post-quantum-cryptography-readiness-using-aws-config/ (fetched 2026-12-05)

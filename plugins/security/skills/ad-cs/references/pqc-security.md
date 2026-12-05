@@ -1,6 +1,6 @@
 # AD CS Post-Quantum Cryptography (PQC)
 
-Last verified: 2026-12-04 against vendor documentation. Claims marked [UNVERIFIED] were not confirmed in a vendor source.
+Last verified: 2026-12-05 against vendor documentation. Claims marked [UNVERIFIED] were not confirmed in a vendor source.
 
 Standards background (FIPS 204, RFC 9881, CA/B Forum, hierarchy strategy) is in the `pki` skill's PQC reference. This file covers Microsoft AD CS specifics.
 
@@ -22,21 +22,22 @@ Standards background (FIPS 204, RFC 9881, CA/B Forum, hierarchy strategy) is in 
 - **Leaf scenarios**: code signing, TLS server (Web Server template), user and computer authentication (User/Computer templates), and OCSP response signing via Online Responders.
 - **No in-place migration**: "You must newly install ML-DSA CAs." Existing RSA/ECDSA CAs cannot be re-keyed to ML-DSA.
 - **Enrollment**: Certificates MMC snap-in and `certreq.exe` supported; **NDES enrollment is not currently available** for ML-DSA.
-- **Key storage**: CNG Key Storage Provider only; legacy CSPs unsupported. HSM support for ML-DSA CA keys is not stated; depends on the HSM vendor's KSP [UNVERIFIED].
+- **Key storage**: CNG Key Storage Provider only; legacy CSPs unsupported. Microsoft's guides use `Microsoft Software Key Storage Provider`; HSM support for ML-DSA CA keys is not stated in the ML-DSA CA guide as of 2026-12-05 (ask your HSM vendor whether its KSP supports ML-DSA).
 - **ML-KEM / encryption certs**: ML-DSA is signature-only; templates must not include Key Encipherment, Key Agreement, EFS or Secure E-mail. No ML-KEM certificate support documented.
 - **Composite / hybrid certificates**: not documented; Microsoft describes pure mode only.
-- **Autoenrollment**: not documented for ML-DSA templates [UNVERIFIED].
-- Platform crypto: Windows CNG exposes ML-KEM and ML-DSA APIs (Microsoft Security blog, "PQC APIs now generally available", 2025-11) [UNVERIFIED: GA scope and SChannel hybrid TLS status not confirmed in this pass].
-- Drift note: Smallstep's April 2025 blog predicted Microsoft was unlikely to add PQC to AD CS; that is now outdated.
+- **Autoenrollment**: the template guide only says to grant Enroll and Autoenroll permissions on the code-signing template; no explicit autoenrollment support statement as of 2026-12-05.
+- Platform crypto: Windows CNG exposes ML-KEM and ML-DSA APIs (Microsoft, "PQC APIs now generally available", 2025-11). SChannel hybrid ML-KEM TLS groups ship in Windows Server 2025 KB5099536 (2026-07-14), off by default (Windows TLS 1.3 and PQC FAQ); this affects CES/CEP/IIS enrollment transport, not certificates.
 
 ## 3. Configuration
 
 Microsoft's guides: "Configure an ML-DSA certification authority", "Configure ML-DSA certificate templates", and the Online Responder guide (links below).
 
-- Install a **new** CA (root first, then subordinate) on a Windows Server 2025 host patched with KB5087539+, choosing a CNG KSP and an ML-DSA key algorithm in the AD CS configuration wizard (or `Install-AdcsCertificationAuthority` with the corresponding `-CryptoProviderName`/`-KeyLength` values from Microsoft's guide; never guess the provider string).
-- Templates: duplicate a template, set Compatibility to Windows Server 2008+ for both CA and recipient, Cryptography provider category **Key Storage Provider**, algorithm ML-DSA, Request Handling purpose **Signature**, remove Key Encipherment/Key Agreement and EFS/Secure E-mail EKUs.
+- Install a **new** CA (root first, then subordinate) on a Windows Server 2025 host patched with KB5087539+, choosing a CNG KSP and an ML-DSA key algorithm in the AD CS configuration wizard or PowerShell, per Microsoft's guide:
+  `Install-AdcsCertificationAuthority -CAType StandaloneRootCA -CACommonName "<name>" -KeyLength 20736 -HashAlgorithm NoHash -CryptoProviderName "ML-DSA:87#Microsoft Software Key Storage Provider"`.
+  Provider strings are `ML-DSA:44|65|87#Microsoft Software Key Storage Provider`; `-KeyLength` is the public key size in bits (15616 for ML-DSA-65, 20736 for ML-DSA-87); `-HashAlgorithm NoHash` because ML-DSA hashes internally. Microsoft recommends an offline Standalone Root for production. No subordinate-CA PowerShell example is published.
+- Templates: duplicate a template, set Compatibility to Windows Server 2008+ for both CA and recipient, Cryptography provider category **Key Storage Provider**, algorithm ML-DSA, Request Handling purpose **Signature**, exclude EFS/Secure E-mail EKUs and the "Allow key exchange only with key encryption" key usage (Web Server: Server Authentication EKU only). `certreq` INF: `KeyAlgorithm = "ML-DSA:44"`, `ProviderName = "Microsoft Software Key Storage Provider"`, `HashAlgorithm = NoHash`, `Keyspec = AT_SIGNATURE`.
 - Publish the ML-DSA template only on the ML-DSA issuing CA.
-- Keep the classical hierarchy running in parallel; distribute the new ML-DSA root via GPO (Trusted Root Certification Authorities) and the issuing CA to NTAuth only if it will issue logon certs and DCs/clients support it [UNVERIFIED for smart-card logon with ML-DSA].
+- Keep the classical hierarchy running in parallel; distribute the new ML-DSA root via GPO (Trusted Root Certification Authorities) and the issuing CA to NTAuth only if it will issue logon certs and DCs/clients support it; smart-card logon with ML-DSA is not documented in the ML-DSA overview, CA, or template guides as of 2026-12-05.
 
 ## 4. Verification
 
@@ -62,14 +63,15 @@ Test relying parties (IIS, Linux OpenSSL 3.5+, Java, appliances) explicitly: Mic
 
 - No NDES/SCEP, no documented autoenrollment, no composite, no ML-KEM certificates.
 - Requires Windows Server 2025; older CA OS versions have no ML-DSA path.
-- Kerberos PKINIT, smart-card logon, and Intune PKCS/SCEP connector support for ML-DSA are not documented [UNVERIFIED].
+- Kerberos PKINIT, smart-card logon, and Intune PKCS/SCEP connector support for ML-DSA: no statement in the AD CS ML-DSA guides or Microsoft's 2026-10-08 PQ authentication blog as of 2026-12-05.
 
 ## Sources
 
 - https://learn.microsoft.com/windows-server/identity/ad-cs/ml-dsa-overview (fetched 2026-12-04)
-- https://learn.microsoft.com/en-us/Windows-server/identity/ad-cs/configure-ml-dsa-certification-authority (located 2026-12-04 via search; not fetched, fetch budget exhausted)
-- https://learn.microsoft.com/en-us/Windows-server/identity/ad-cs/configure-ml-dsa-certificate-templates (located 2026-12-04 via search; not fetched)
+- https://learn.microsoft.com/en-us/Windows-server/identity/ad-cs/configure-ml-dsa-certification-authority (fetched 2026-12-05)
+- https://learn.microsoft.com/en-us/Windows-server/identity/ad-cs/configure-ml-dsa-certificate-templates (fetched 2026-12-05)
 - https://learn.microsoft.com/en-in/WINDOWS-SERVER/identity/ad-cs/post-quantum-cryptography-overview (located 2026-12-04 via search; not fetched)
-- https://techcommunity.microsoft.com/t5/microsoft-security-community/post-quantum-cryptography-apis-now-generally-available-on/ba-p/4469093 (located 2026-12-04 via search; not fetched)
-- https://smallstep.com/blog/post-quantum-cryptography-at-smallstep/ (fetched 2026-12-04; outdated AD CS prediction)
+- https://techcommunity.microsoft.com/t5/microsoft-security-community/post-quantum-cryptography-apis-now-generally-available-on/ba-p/4469093 (located via search 2026-12-04, not fetched)
+- https://techcommunity.microsoft.com/blog/post-quantum-crypto-tech-blog/windows-tls-1-3-and-post-quantum-crypto-faq/4556389 (fetched 2026-12-05)
+- https://microsoft.com/en-us/security/blog/2026/10/08/post-quantum-authentication-why-organizations-should-start-testing-certificate-ecosystems-now (fetched 2026-12-05)
 - https://www.rfc-editor.org/info/rfc9881 (fetched 2026-12-04)

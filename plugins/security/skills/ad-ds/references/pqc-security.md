@@ -1,6 +1,6 @@
 # AD DS: Post-Quantum Cryptography
 
-Last verified: 2026-12-04 against vendor documentation. Claims marked [UNVERIFIED] were not confirmed in a vendor source.
+Last verified: 2026-12-05 against vendor documentation. Claims marked [UNVERIFIED] were not confirmed in a vendor source.
 
 Standards primer (FIPS 203/204/205, NIST IR 8547, CNSA 2.0, PKI migration order) lives in the `pki` and `overview` security skills. This file covers what is specific to Active Directory Domain Services.
 
@@ -21,14 +21,14 @@ Standards primer (FIPS 203/204/205, NIST IR 8547, CNSA 2.0, PKI migration order)
 
 Takeaway: AD's core protocol is symmetric after the initial key establishment. The public-key exposure is PKINIT, the PKI behind it, and the TLS that protects LDAP and admin channels.
 
-## Vendor PQC status (Microsoft, as of 2026-12-04)
+## Vendor PQC status (Microsoft, as of 2026-12-05)
 
 - **SChannel TLS 1.3 hybrid ML-KEM**: groups `x25519_mlkem768`, `secp256r1_mlkem768`, `secp384r1_mlkem1024` (plus pure `mlkem512/768/1024`) are supported on Windows Server 2025 from the July 14, 2026 update (KB5099536, OS build 26100.33158). They are TLS 1.3 only, not available in legacy FIPS mode, and **disabled by default**. LDAPS on a 2025 DC therefore negotiates classical groups until you enable them. (Microsoft Learn TLS supported groups; Windows TLS 1.3 and PQC FAQ.)
-- **Older DCs (2016/2019/2022)**: no PQC groups documented for SChannel on these releases [UNVERIFIED that no backport exists]. Windows Server 2016/2019 SChannel has no TLS 1.3 at all, so LDAPS on those DCs cannot use hybrid groups.
+- **Older DCs (2016/2019/2022)**: no PQC groups listed for these releases in the Learn supported-groups page or the Windows TLS/PQC FAQ as of 2026-12-05 (both name only Windows 11 and Windows Server 2025). Windows Server 2016/2019 SChannel has no TLS 1.3 at all, so LDAPS on those DCs cannot use hybrid groups.
 - **CNG**: ML-KEM and ML-DSA APIs are generally available (Nov 2025). These are primitives; they do not change Kerberos or LDAP on their own.
 - **AD CS**: ML-DSA CAs and certificates are available (Phase 1) on Windows Server 2025 with KB5087539 (2026-05) or later; clients need Windows 11 24H2/25H2 with KB5067036 or later; CNG KSPs required. Planned Phase 2 (no date): ML-KEM certificates, composite ML-DSA, full CEP/CES/NDES/OCSP.
-- **Kerberos PKINIT / smart-card logon / Windows Hello for Business**: no Microsoft statement found that the KDC or Windows clients accept ML-DSA KDC/user certificates or a PQ key agreement in PKINIT. Treat PKINIT as classical-only [UNVERIFIED: absence only].
-- **Roadmap**: Microsoft Quantum Safe Program goal is to transition products and services to PQC by 2029 (June 30, 2026 update). Microsoft also published (2026-10-08) guidance urging customers to start testing post-quantum certificate ecosystems for authentication; contents not reviewed here [UNVERIFIED].
+- **Kerberos PKINIT / smart-card logon / Windows Hello for Business**: no Microsoft statement found that the KDC or Windows clients accept ML-DSA KDC/user certificates or a PQ key agreement in PKINIT. Treat PKINIT as classical-only (no statement in the AD CS ML-DSA guides, the TLS/PQC FAQ, or the 2026-10-08 PQ authentication blog as of 2026-12-05).
+- **Roadmap**: Microsoft Quantum Safe Program goal is to transition products and services to PQC by 2029 (June 30, 2026 update). Microsoft's 2026-10-08 post-quantum authentication blog says ML-DSA certificates "can also be used with Secure Channel (Schannel) in supported scenarios" on Windows 11 from the July 2026 updates (KB5101681 for 26H1, KB5101684 for 25H2), as a non-production pilot, alongside a PQC TLS Pilot Program for public CAs (launched 2026-08-27). It does not mention AD DS, PKINIT, or smart-card logon.
 
 ## Configuration
 
@@ -82,19 +82,19 @@ Packet capture: Wireshark filter `tls.handshake.extensions_supported_group == 0x
 
 ## Gaps and roadmap
 
-- PQC PKINIT (ML-DSA certificates for KDC/user, ML-KEM key agreement) is not documented by Microsoft or standardized by the IETF as of 2026-12-04 [UNVERIFIED].
-- SChannel uses classical RSA/ECDSA server certificates; ML-DSA TLS certificates are not part of the 2026 SChannel update.
+- PQC PKINIT (ML-DSA certificates for KDC/user, ML-KEM key agreement) is not documented by Microsoft as of 2026-12-05; IETF standardization status not checked in a vendor source [UNVERIFIED].
+- SChannel ML-DSA certificates are a Windows 11 pilot only ("should not be relied upon for production use", 2026-10-08 blog); no Windows Server 2025 DC/LDAPS support statement. Keep RSA/ECDSA DC certificates.
 - Hybrid groups default-on for SChannel: no date announced.
 - Microsoft target: products and services transitioned to PQC by 2029.
 
 ## Sources
 
-- https://learn.microsoft.com/en-us/windows/win32/secauthn/tls-supported-groups-in-windows-11-24h2-and-later (fetched 2026-12-04, wave-1 research)
-- https://techcommunity.microsoft.com/blog/post-quantum-crypto-tech-blog/windows-tls-1-3-and-post-quantum-crypto-faq/4556389 (fetched 2026-12-04, wave-1 research)
+- https://learn.microsoft.com/en-us/windows/win32/secauthn/tls-supported-groups-in-windows-11-24h2-and-later (fetched 2026-12-05; lists groups/defaults, not KB numbers)
+- https://techcommunity.microsoft.com/blog/post-quantum-crypto-tech-blog/windows-tls-1-3-and-post-quantum-crypto-faq/4556389 (KB5099536, build 26100.33158; fetched 2026-12-05)
 - https://techcommunity.microsoft.com/t5/microsoft-security-community/post-quantum-cryptography-apis-now-generally-available-on/ba-p/4469093 (fetched 2026-12-04, wave-1 research)
 - https://learn.microsoft.com/windows-server/identity/ad-cs/ml-dsa-overview (fetched 2026-12-04, wave-1 research)
 - https://learn.microsoft.com/windows-server/identity/ad-cs/post-quantum-cryptography-overview (fetched 2026-12-04, wave-1 research)
 - https://microsoft.com/en-us/security/blog/2026/06/30/microsoft-advances-quantum-safe-security-as-the-risk-timeline-shifts (fetched 2026-12-04, wave-1 research)
-- https://microsoft.com/en-us/security/blog/2026/10/08/post-quantum-authentication-why-organizations-should-start-testing-certificate-ecosystems-now (located via search 2026-12-04, not fetched; fetch budget exhausted)
+- https://microsoft.com/en-us/security/blog/2026/10/08/post-quantum-authentication-why-organizations-should-start-testing-certificate-ecosystems-now (fetched 2026-12-05)
 - https://openjdk.org/jeps/527 (JDK 27 hybrid TLS; fetched 2026-12-04, wave-1 research)
 - https://csrc.nist.gov/pubs/fips/203/final , https://csrc.nist.gov/pubs/fips/204/final (NIST standards; not re-fetched)

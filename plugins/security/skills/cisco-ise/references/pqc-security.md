@@ -1,8 +1,8 @@
 # Cisco ISE and Post-Quantum Cryptography
 
-Last verified: 2026-12-04 against vendor documentation. Claims marked [UNVERIFIED] were not confirmed in a vendor source.
+Last verified: 2026-12-05 against vendor documentation. Claims marked [UNVERIFIED] were not confirmed in a vendor source.
 
-Research note: the shared web-fetch budget was exhausted during this pass. Cisco sources below were located through search but not fetched. They include a Cisco Community "PQC support" thread in the Network Access Control forum, the ISE 3.5 release notes, the "Configure ciphers in ISE 3.3 and later" document, and the Cisco Quantum-Safe Communications roadmap PDF. Treat every ISE-specific PQC statement here as [UNVERIFIED] until you have checked it against those pages.
+Research note (2026-12-05): the ISE 3.5 release notes and the "Configure ciphers in ISE 3.3 and later" guide were fetched; neither mentions ML-KEM, ML-DSA or post-quantum. The Cisco Quantum-Safe Communications roadmap PDF was located but not fetched.
 
 ## 1. Quantum exposure inventory
 
@@ -21,16 +21,16 @@ Research note: the shared web-fetch budget was exhausted during this pass. Cisco
 
 ## 2. Vendor PQC status (as found 2026-12-04)
 
-- **Hybrid ML-KEM key exchange in ISE TLS (admin, portals, EAP, pxGrid):** no Cisco ISE documentation confirming support was found in this pass. [UNVERIFIED]
-- **ML-DSA certificates (system, EAP, pxGrid, internal CA):** no Cisco ISE documentation confirming support was found. [UNVERIFIED]
-- **TLS 1.3:** recent ISE releases support TLS 1.3 for some services, and cipher control is documented for ISE 3.3+ ("Configure ciphers in ISE 3.3 and later", located via search). Which services (admin vs EAP-TLS 1.3 per RFC 9190) is [UNVERIFIED] for your release. Check the release notes for your version.
+- **Hybrid ML-KEM key exchange in ISE TLS (admin, portals, EAP, pxGrid):** No PQC statement found in the ISE 3.5 release notes or 3.3+ cipher guide as of 2026-12-05; no key-exchange group setting is documented.
+- **ML-DSA certificates (system, EAP, pxGrid, internal CA):** No PQC statement found in the same documents as of 2026-12-05; the cipher guide lists only RSA/ECDSA (secp256r1/384r1/521r1) server certificates.
+- **TLS 1.3:** ISE 3.3 added "Allow TLS 1.3" for the Admin GUI and 443 APIs only; "AAA communications and all types of internode communications do not support TLS 1.3". ISE 3.5 adds TLS 1.3 for guest/sponsor/hotspot portals, pxGrid, TACACS+ (TACACS+ over TLS 1.3 to NADs), Catalyst Center, Meraki, Duo, PEAP workflows and posture feed. EAP-TLS 1.3, RADIUS DTLS and inter-node are not listed (verified 2026-12-05).
 - **Cisco-wide roadmap:** Cisco publishes a Quantum-Safe Communications roadmap and product-specific PQC pages (for example, 8000 Secure Router PQC FAQ and the Secure Firewall PQC roadmap). Whether ISE is listed and with what dates is [UNVERIFIED].
-- **FIPS:** ISE has a FIPS mode. FIPS 140-3 validation including ML-KEM/ML-DSA for ISE is [UNVERIFIED].
+- **FIPS:** ISE 3.5 supports FIPS 140-3 mode (release notes, 2026-12-05). Whether its validated module includes ML-KEM/ML-DSA is [UNVERIFIED].
 
 ## 3. Configuration and where PQC is decided
 
 - **EAP tunnels** are negotiated between the PSN's TLS stack and the **supplicant's** TLS stack. Windows native supplicant uses SChannel, which added hybrid groups (`X25519_MLKEM768` etc.) in 2026 updates, **off by default**. macOS/iOS, Android and wpa_supplicant/OpenSSL builds each have their own defaults. Even a PQ-capable PSN negotiates classical ECDHE unless both ends offer the same hybrid group.
-- **Admin/portal/pxGrid TLS** is decided by the ISE appliance's TLS stack (OpenSSL/JSSE inside the ISE release). No user-configurable group list is documented. [UNVERIFIED] Cipher-suite and TLS-version settings live under Administration > System > Settings > Security Settings (cipher selection per the 3.3+ doc).
+- **Admin/portal/pxGrid TLS** is decided by the ISE appliance's TLS stack (CiscoSSL per the 3.5 release notes; pxGrid Cloud uses Go 1.24.x). No user-configurable group list is documented in the 3.3+ cipher guide (checked 2026-12-05). Cipher-suite and TLS-version settings live under Administration > System > Settings > Security Settings.
 - **Front-ending:** for admin GUI/API access you can put a PQ-capable reverse proxy or a ZTNA connector that terminates hybrid ML-KEM in front of the admin interface, and restrict direct access to a management network. Do not proxy EAP or RADIUS this way.
 - **RADIUS transport:** prefer RADIUS over DTLS/RadSec between NADs and PSNs where both support it. Otherwise carry RADIUS/TACACS+ inside a PQ-capable IPsec tunnel (IKEv2 with ML-KEM additional key exchange, RFC 9370) on WAN paths.
 
@@ -55,7 +55,7 @@ openssl s_client -connect ise-pan.corp.local:8910 -tls1_3 -groups X25519MLKEM768
 ## 6. Interim hardening (do now)
 
 - Move users from **PEAP-MSCHAPv2 to EAP-TLS** (or TEAP with EAP-TLS inner). Recorded PEAP tunnels plus a future quantum break expose crackable credential hashes. EAP-TLS exposes no reusable secret.
-- Enable **TLS 1.3** where your ISE release supports it, and disable TLS 1.0/1.1 and non-AEAD ciphers. Prefer AES-256-GCM suites.
+- Enable **TLS 1.3** where your ISE release supports it ("Allow TLS 1.3" for admin/API in 3.3+; more services in 3.5), and disable TLS 1.0/1.1 and non-AEAD ciphers. Prefer AES-256-GCM suites.
 - Enforce **Message-Authenticator** on all RADIUS clients (Blast-RADIUS) and move WAN RADIUS to DTLS/RadSec or IPsec.
 - Keep TACACS+ on an isolated management network, or tunnel it. Do not send it across untrusted links.
 - **Shorten certificate lifetimes** for EAP, admin and pxGrid certificates, automate renewal (SCEP/EST from the enterprise PKI), and avoid long-lived ISE internal CA roots. This makes the later swap to ML-DSA a renewal.
@@ -63,16 +63,15 @@ openssl s_client -connect ise-pan.corp.local:8910 -tls1_3 -groups X25519MLKEM768
 
 ## 7. Gaps and roadmap
 
-- ISE hybrid ML-KEM support, ML-DSA certificates and the ISE internal CA PQC roadmap: none confirmed. [UNVERIFIED]
+- ISE hybrid ML-KEM support, ML-DSA certificates and the ISE internal CA PQC roadmap: none stated in the ISE 3.5 release notes as of 2026-12-05.
 - EAP-TLS 1.3 interop with PQ-enabled supplicants (SChannel opt-in, wpa_supplicant + OpenSSL 3.5): untested in vendor docs. [UNVERIFIED]
-- Re-check the "PQC support" Cisco Community thread and the ISE 3.5+ release notes for current statements.
+- Re-check the ISE 3.5+ release notes and the Cisco Quantum-Safe Communications roadmap for current statements.
 
 ## Sources
 
-- https://community.cisco.com/t5/network-access-control/pqc-support/td-p/5544485 (located via search 2026-12-04, not fetched)
-- https://www.cisco.com/c/ja_jp/td/docs/security/ise/3-5/release_notes/cisco-ise-release-notes-35.html (located via search 2026-12-04, not fetched)
-- https://www.cisco.com/c/ja_jp/support/docs/security/identity-services-engine-33/221570-configure-ciphers-in-ise-3-3-and-later.html (located via search 2026-12-04, not fetched)
+- https://www.cisco.com/c/en/us/td/docs/security/ise/3-5/release_notes/cisco-ise-release-notes-35.html (fetched 2026-12-05)
+- https://www.cisco.com/c/en/us/support/docs/security/identity-services-engine-33/221570-configure-ciphers-in-ise-3-3-and-later.html (fetched 2026-12-05)
 - https://www.cisco.com/c/dam/en_us/about/doing_business/trust-center/docs/quantum-safe-communications-roadmap.pdf (located via search 2026-12-04, not fetched)
-- https://learn.microsoft.com/en-us/windows/win32/secauthn/tls-supported-groups — SChannel hybrid groups, off by default (fetched 2026-12-04 by a sibling agent)
+- https://learn.microsoft.com/en-us/windows/win32/secauthn/tls-supported-groups-in-windows-11-24h2-and-later — SChannel hybrid groups, off by default (fetched 2026-12-04 by a sibling agent; replaces the old tls-supported-groups URL, 404 on 2026-12-05)
 - https://datatracker.ietf.org/doc/draft-ietf-tls-ecdhe-mlkem/05/ (located via search 2026-12-04, not fetched)
 - Standards primer (FIPS 203/204/205, NIST IR 8547, CNSA 2.0): see the `pki` and `overview` skills.

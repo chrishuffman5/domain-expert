@@ -369,6 +369,12 @@ Administration > System > Health Dashboard  -- System metrics
 
 6. **Profiling without understanding probe impact** -- NMAP probe performs active scanning which can trigger IDS alerts or disrupt sensitive OT devices. Understand each probe's impact before enabling.
 
+## Official Vendor Sources
+Cite and fetch only these domains for Cisco ISE; anything else needs owner vetting.
+- Vendor: Cisco Systems
+- Domains: `www.cisco.com` (`/c/en/us/td/docs/security/ise/`, `/c/en/us/support/docs/security/`)
+- Key pages: https://www.cisco.com/c/en/us/support/docs/security/identity-services-engine-33/221570-configure-ciphers-in-ise-3-3-and-later.html, https://www.cisco.com/c/en/us/td/docs/security/ise/3-5/release_notes/cisco-ise-release-notes-35.html, https://www.cisco.com/c/en/us/td/docs/security/ise/3-5/admin_guide/b_ise_admin_3_5/b_ISE_admin_maintain_monitor.html
+
 ## Post-Quantum Cryptography (PQC)
 
 As of 2026-12, no Cisco ISE documentation confirming hybrid ML-KEM key exchange or ML-DSA certificates was found (admin, portals, EAP, pxGrid). EAP tunnels are negotiated with the supplicant's TLS stack, and Windows SChannel ships hybrid groups off by default, so EAP is classical ECDHE in practice.
@@ -378,11 +384,12 @@ As of 2026-12, no Cisco ISE documentation confirming hybrid ML-KEM key exchange 
 - Never pilot ML-DSA EAP certificates without first testing EAP fragmentation and RADIUS timeouts. PQ chains are several KB and multiply Access-Challenge round trips.
 - Always keep admin, ERS and pxGrid access on a management network or behind a PQ-capable proxy, and shorten ISE certificate lifetimes so the later ML-DSA swap becomes a renewal.
 
-Read `references/pqc-security.md` for the ISE exposure inventory, where PQC is decided per interface, EAP sizing, `openssl s_client` verification, and interim hardening.
+Read `references/encryption.md` for storage and transport encryption, PQ status, actions and sources, and `references/pqc-security.md` for the ISE exposure inventory, where PQC is decided per interface, EAP sizing, `openssl s_client` verification, and interim hardening.
 
 ## Reference Files
 
 Load these when you need deep knowledge for a specific area:
 
 - `references/architecture.md` -- ISE node roles (PAN/MnT/PSN), distributed deployment, RADIUS proxy, pxGrid architecture, TrustSec SGT propagation, high availability design. Read for deployment architecture and scaling questions.
+- `references/encryption.md` -- Backup encryption, Security Settings TLS toggles, TLS 1.3 coverage by release, CiscoSSL, PQ status, actions and sources. Read for encryption baseline questions.
 - `references/pqc-security.md` -- Post-quantum exposure of EAP, RADIUS/TACACS+, admin, pxGrid and inter-node TLS; vendor status; verification; interim hardening. Read for quantum-readiness questions.

@@ -289,10 +289,18 @@ AI-powered features in Checkmarx One (2025+):
 
 ---
 
+## Official Vendor Sources
+Cite and fetch only these domains for Checkmarx One; anything else needs owner vetting.
+- Vendor: Checkmarx
+- Domains: `checkmarx.com`, `docs.checkmarx.com`, `github.com/Checkmarx`
+- Key pages: https://checkmarx.com/trust/, https://docs.checkmarx.com/en/34965-477968-source-code-storage-and-retention-policy.html, https://github.com/Checkmarx/ast-cli
+
 ## Post-Quantum Cryptography (PQC)
 
-As of 2026-12, Checkmarx publishes PQC guidance on its Zero blog ("Preparing for the post-quantum cryptography era", located via search 2026-12-04, not fetched) but no Checkmarx One product documentation for a quantum-vulnerable query pack or CBOM export was found [UNVERIFIED].
+As of 2026-12, Checkmarx publishes PQC guidance on its Zero blog ("Preparing for the post-quantum cryptography era", located via search 2026-12-04, not fetched) but no Checkmarx One product documentation for a quantum-vulnerable query pack or CBOM export was found as of 2026-12-05 (Trust Center fetched, docs.checkmarx.com searched).
 
 - Always add custom CxQL queries (or extend the stock "Use of a Broken or Risky Cryptographic Algorithm" / inadequate key size queries) to inventory RSA/ECDSA/DH key generation and signing calls; stock queries do not flag RSA-2048 or P-256.
 - Always use Checkmarx SCA to track crypto-library versions (OpenSSL < 3.5, BouncyCastle, JDK) as the PQC upgrade path.
 - Never rely on a passing Checkmarx policy as PQC evidence; see the `appsec` skill for the inventory workflow.
+
+Read `references/encryption.md` for storage and transport encryption, PQ status, actions and sources.

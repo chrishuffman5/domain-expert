@@ -381,10 +381,18 @@ bash detect.sh \
 
 ---
 
+## Official Vendor Sources
+Cite and fetch only these domains for Black Duck; anything else needs owner vetting.
+- Vendor: Black Duck Software
+- Domains: `docs.blackduck.com`, `blackduck.com`
+- Key pages: https://docs.blackduck.com/r/blackduck/2024.10/black-duck-documentation/configuring-secrets-encryption-in-black-duck.html, https://docs.blackduck.com/r/blackduck/latest/black-duck-documentation/network-requirements.html
+
 ## Post-Quantum Cryptography (PQC)
 
-As of 2026-12, Black Duck identifies components that contain cryptography (see Export Control Compliance above and the "Viewing component versions with encryption" documentation, located via search 2026-12-04, not fetched); no Black Duck PQC policy or CycloneDX 1.6 CBOM export was found [UNVERIFIED].
+As of 2026-12, Black Duck identifies components that contain cryptography (see Export Control Compliance above): the Cryptography tab lists the algorithms per component version with key-length categories and weakness flags, and it must be enabled on the registration key [UNVERIFIED: read on a legacy Synopsys-hosted help page pending vetting]. No PQC/quantum-safe policy or CycloneDX CBOM export is mentioned in Black Duck's Cryptography help as of 2026-12-05.
 
 - Always use the component-encryption data as the starting crypto inventory: it lists which components implement which algorithms (RSA, ECC, AES), which is the dependency half of a CBOM.
 - Always add policy rules that flag crypto libraries below PQC-capable versions (OpenSSL < 3.5, JDK < 24, Go < 1.24, old BouncyCastle) so the upgrade path is tracked.
 - Never treat an EAR/encryption report as a usage inventory: it says a component can do RSA, not that your app calls it. Pair with SAST (see the `appsec` skill).
+
+Read `references/encryption.md` for storage and transport encryption, PQ status, actions and sources.

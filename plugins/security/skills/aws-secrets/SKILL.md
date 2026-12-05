@@ -425,6 +425,12 @@ Use multi-region keys with Secrets Manager multi-region replication so replicas 
 
 For pure configuration that does not require rotation, SSM Parameter Store is more cost-effective. For credentials and secrets requiring lifecycle management, Secrets Manager is appropriate.
 
+## Official Vendor Sources
+Cite and fetch only these domains for AWS Secrets Manager and KMS; anything else needs owner vetting.
+- Vendor: Amazon Web Services
+- Domains: `docs.aws.amazon.com`, `aws.amazon.com`, `github.com/aws`
+- Key pages: https://docs.aws.amazon.com/secretsmanager/latest/userguide/security-encryption.html, https://docs.aws.amazon.com/secretsmanager/latest/userguide/pqtls.html, https://docs.aws.amazon.com/kms/latest/developerguide/pqtls.html
+
 ## Post-Quantum Cryptography (PQC)
 
 As of 2026-12, KMS, ACM, and Secrets Manager endpoints accept hybrid `X25519MLKEM768` TLS (AWS scheduled pre-standard Kyber for removal in 2026). KMS has ML-DSA signing keys and ML-KEM keys. Whether a call is PQ-protected depends on the client: the Workload Credentials Provider 2.0.0+, Lambda extension v19+, CSI provider 2.0.0+, AWS CLI 2.34.54+ on Linux, and the Go, Rust, Node, and Kotlin SDKs on current runtimes prefer it by default. Java CRT before 2.35.11, Python, PHP, and Ruby depend on version and OpenSSL 3.5+.
@@ -434,9 +440,10 @@ As of 2026-12, KMS, ACM, and Secrets Manager endpoints accept hybrid `X25519MLKE
 - Use `ML_DSA_65`/`ML_DSA_87` KMS keys for new long-lived signatures (firmware, release artifacts). Use `EXTERNAL_MU` for messages over 4 KB.
 - Never pin TLS group lists in clients (Go `CurvePreferences`, OpenSSL `Groups`) without `X25519MLKEM768`.
 
-Read `references/pqc-security.md` for the per-SDK version matrix, KMS ML-DSA/ML-KEM CLI, CloudWatch alarm for non-PQ calls, and gaps.
+Read `references/encryption.md` for storage and transport encryption, PQ status, actions and sources. Read `references/pqc-security.md` for the per-SDK version matrix, KMS ML-DSA/ML-KEM CLI, CloudWatch alarm for non-PQ calls, and gaps.
 
 ## Reference Files
 
 - `references/architecture.md` — SM rotation Lambda internals (4-step contract), versioning mechanics, replication architecture, KMS key hierarchy, grants vs. key policies, envelope encryption implementation, multi-region key architecture.
 - `references/pqc-security.md` — Post-quantum exposure inventory, hybrid PQ TLS endpoint and SDK/client version matrix, KMS ML-DSA and ML-KEM keys, CloudTrail verification, interim hardening.
+- `references/encryption.md` — Storage and transport encryption, post-quantum status, actions and vendor sources.

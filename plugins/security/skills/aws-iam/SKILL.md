@@ -271,6 +271,12 @@ aws accessanalyzer validate-policy --policy-type IDENTITY_POLICY --policy-docume
 6. **Confused deputy** -- When allowing cross-account role assumption, always use `ExternalId` condition to prevent confused deputy attacks.
 7. **Not using IAM Identity Center** -- Managing IAM users in each account is unscalable. Use Identity Center for centralized access management.
 
+## Official Vendor Sources
+Cite and fetch only these domains for AWS IAM; anything else needs owner vetting.
+- Vendor: Amazon Web Services
+- Domains: `docs.aws.amazon.com`, `aws.amazon.com`, `github.com/aws`
+- Key pages: https://docs.aws.amazon.com/IAM/latest/UserGuide/data-protection.html, https://docs.aws.amazon.com/rolesanywhere/latest/userguide/data-protection.html, https://docs.aws.amazon.com/sdkref/latest/guide/pqtls-details.html
+
 ## Post-Quantum Cryptography (PQC)
 
 As of 2026-12, most of AWS IAM needs no PQC change. SigV4 request signing is HMAC-SHA256, which is symmetric. The quantum exposure is the TLS to IAM/STS endpoints and certificate-based trust. IAM Roles Anywhere accepts ML-DSA (FIPS 204) trust anchors and end-entity certificates in all Regions (2026-03-09).
@@ -280,4 +286,4 @@ As of 2026-12, most of AWS IAM needs no PQC change. SigV4 request signing is HMA
 - Always keep federation (SAML/OIDC providers, IAM Identity Center) on metadata and short sessions. Signing algorithms there are decided by the external IdP (see `okta`, `entra-id`, `ping-identity`).
 - Prefer short-lived role credentials over long-lived access keys. Shorter credential lifetimes mean captured credentials expire before they can be decrypted.
 
-Sources: https://aws.amazon.com/about-aws/whats-new/2026/03/iam-roles-anywhere-post-quantum-digital-certificates (fetched 2026-12-04); https://docs.aws.amazon.com/sdkref/latest/guide/pqtls-details.html (fetched 2026-12-04). See the `pki` skill for ML-DSA CA design.
+Read `references/encryption.md` for storage and transport encryption, PQ status, actions and sources. See the `pki` skill for ML-DSA CA design.

@@ -355,6 +355,12 @@ Property Manager Rule
 - For known legitimate bots (monitoring, internal automation): add to allowed list by user agent or IP
 - For API clients: configure specific user-agent pattern to bypass bot challenge
 
+## Official Vendor Sources
+Cite and fetch only these domains for Akamai; anything else needs owner vetting.
+- Vendor: Akamai Technologies
+- Domains: `techdocs.akamai.com`, `akamai.com`
+- Key pages: https://techdocs.akamai.com/property-mgr/docs/pqc-client-to-edge , https://techdocs.akamai.com/property-mgr/docs/pqc-origin , https://techdocs.akamai.com/cps/docs/view-edit-network-deploy-settings , https://techdocs.akamai.com/property-mgr/docs/akamai-managed-tls-profile
+
 ## Post-Quantum Cryptography (PQC)
 
 As of 2026-12, the WAF (App & API Protector, Kona Site Defender) does not decide key exchange: Akamai's edge TLS does, per property. Client-to-edge hybrid `X25519MLKEM768` on TLS 1.3 is GA and on by default (Property Manager behavior "Post Quantum Cryptography (PQC) Client to Edge", PAPI `pqcClientToEdge`, Terraform `pqc_client_to_edge { enabled = true }`). Edge-to-origin is GA since June 2026 but off by default (behavior "Post Quantum Cryptography (PQC) to Origin"); Akamai-to-Akamai mid-tier is PQ by default. ML-DSA certificates are roadmap only. Sources (fetched 2026-12-05): https://techdocs.akamai.com/property-mgr/docs/pqc-client-to-edge , https://techdocs.akamai.com/property-mgr/docs/pqc-origin , https://techdocs.akamai.com/terraform/v11.0/docs/pqc-client-to-edge , https://www.akamai.com/blog/security/2026/aug/future-proofing-internet-akamai-achieves-end-to-end-pqc
@@ -363,3 +369,5 @@ As of 2026-12, the WAF (App & API Protector, Kona Site Defender) does not decide
 - Always enable PQC to Origin explicitly (Origin Type "Your Origin", SNI TLS Extension on for TLS 1.3) and run origins on a PQ-capable stack (OpenSSL 3.5+, Go 1.24+, rustls). Non-PQ origins fall back to X25519 at the cost of one HelloRetryRequest round trip; existing persistent connections keep their old setting.
 - Never enable PQC client-to-edge on only some hostnames that share a certificate; clients can reuse a classical connection and bypass PQC.
 - Never assume an Akamai-fronted site is PQ end to end; record the origin leg separately in your crypto inventory. Standards detail lives in the `pki` and `overview` skills.
+
+Read `references/encryption.md` for storage and transport encryption, PQ status, actions and sources.

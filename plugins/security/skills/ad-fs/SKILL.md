@@ -247,6 +247,12 @@ Common AD FS claims rules and their Entra ID equivalents:
 4. **Delaying migration to Entra ID** -- AD FS is in maintenance mode. Every day on AD FS is technical debt. Plan migration proactively.
 5. **Claims rule complexity** -- Complex claims rules are hard to debug. Use the claims rule debugger and test with `Set-AdfsRelyingPartyTrust -IssuanceTransformRulesFile`.
 
+## Official Vendor Sources
+Cite and fetch only these domains for AD FS; anything else needs owner vetting.
+- Vendor: Microsoft
+- Domains: `learn.microsoft.com`, `support.microsoft.com`, `techcommunity.microsoft.com`, `microsoft.com/security/blog`
+- Key pages: https://support.microsoft.com/help/5121391 , https://learn.microsoft.com/en-us/windows/win32/secauthn/tls-supported-groups-in-windows-11-24h2-and-later , https://techcommunity.microsoft.com/blog/post-quantum-crypto-tech-blog/windows-tls-1-3-and-post-quantum-crypto-faq/4556389
+
 ## Post-Quantum Cryptography (PQC)
 
 As of 2026-12, AD FS signs SAML assertions and JWTs with RSA token-signing certificates; Microsoft documents no ML-DSA token signing for AD FS. TLS is inherited from SChannel: Windows Server 2025 (July 2026 update, KB5099536) supports hybrid `x25519_mlkem768` in TLS 1.3, **off by default**.
@@ -256,4 +262,4 @@ As of 2026-12, AD FS signs SAML assertions and JWTs with RSA token-signing certi
 - Never treat encrypted SAML assertions as quantum-safe: RSA key transport is exposed to harvest-now-decrypt-later.
 - Prefer migrating apps to Entra ID (see the `entra-id` skill): the cloud IdP's PQC lands without a farm upgrade.
 
-Read `references/pqc-security.md` for the exposure inventory, SChannel and RP-trust configuration, verification commands, and gaps.
+Read `references/encryption.md` for storage and transport encryption (including the DKM container fix, KB5121391), PQ status, actions and sources, and `references/pqc-security.md` for the exposure inventory, SChannel and RP-trust configuration, verification commands, and gaps.

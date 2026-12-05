@@ -1,8 +1,8 @@
 # ClearPass Policy Manager and Post-Quantum Cryptography
 
-Last verified: 2026-12-04 against vendor documentation. Claims marked [UNVERIFIED] were not confirmed in a vendor source.
+Last verified: 2026-12-05 against vendor documentation. Claims marked [UNVERIFIED] were not confirmed in a vendor source.
 
-Research note: the shared web-fetch budget was exhausted during this pass. HPE Aruba sources were located through search but not fetched: the Airheads threads on TLS 1.3 / EAP-TLS 1.3 in CPPM and the CPPM 6.12/6.14 release announcements. No HPE Aruba PQC statement for ClearPass was found.
+Research note (2026-12-05): the CPPM 6.12.0 new-features release notes and the 6.11 hardening guide were fetched. Neither mentions ML-KEM, ML-DSA or post-quantum.
 
 ## 1. Quantum exposure inventory
 
@@ -20,16 +20,16 @@ Research note: the shared web-fetch budget was exhausted during this pass. HPE A
 
 ## 2. Vendor PQC status (as found 2026-12-04)
 
-- **Hybrid ML-KEM in any CPPM TLS service:** no HPE Aruba documentation found. [UNVERIFIED]
-- **ML-DSA certificates (HTTPS, RADIUS/EAP, RadSec, Onboard CA):** no documentation found. [UNVERIFIED]
-- **TLS 1.3:** community threads discuss TLS 1.3 / EAP-TLS 1.3 support in CPPM 6.12+. Exact per-service support by release is [UNVERIFIED]. Check the release notes for your 6.x build.
-- **FIPS:** CPPM offers a FIPS mode. PQC algorithms in its validated module: [UNVERIFIED].
-- **Roadmap:** none found for ClearPass. [UNVERIFIED] Re-check HPE Aruba Networking security advisories and release notes.
+- **Hybrid ML-KEM in any CPPM TLS service:** No PQC statement found in the 6.12.0 release notes or 6.11 hardening guide as of 2026-12-05.
+- **ML-DSA certificates (HTTPS, RADIUS/EAP, RadSec, Onboard CA):** No PQC statement found in the same documents as of 2026-12-05; only RSA, ECC and RSA-PSS are named.
+- **TLS 1.3:** CPPM 6.12.0 added TLS 1.3 for EAP-TLS and PEAP (RFC 9190) as a BETA feature, not enabled by default for EAP, controlled by "Disable TLSv1.3 support" in Cluster-Wide Parameters > General (options Network, Admin, All, None); EAP-TLS 1.3 needs the "RSA-PSS signature suite in EAP-TLS" RADIUS parameter (verified 2026-12-05). Later 6.x builds may change the default; check your release notes.
+- **FIPS:** CPPM offers a FIPS mode (112-bit minimum strength; enabling it resets the database), per the 6.11 hardening guide. PQC algorithms in its validated module: [UNVERIFIED].
+- **Roadmap:** No PQC roadmap found in ClearPass release notes as of 2026-12-05. Re-check HPE Aruba Networking security advisories and release notes.
 
 ## 3. Configuration and where PQC is decided
 
 - **EAP:** the group is negotiated between CPPM's TLS stack and the supplicant. Windows native supplicant uses SChannel, where hybrid groups (`X25519_MLKEM768`) arrived in 2026 updates **off by default**. Until both sides offer a common hybrid group, every EAP tunnel is classical ECDHE.
-- **HTTPS/RADIUS TLS settings:** CPPM exposes TLS version and cipher settings under Administration > Server Manager > Server Configuration > Service Parameters (per-service, e.g. RADIUS and HTTPS). No key-exchange group setting is documented. [UNVERIFIED]
+- **HTTPS/RADIUS TLS settings:** TLS 1.0/1.1 are disabled per type (Admin/Network/All) with the CLI `crypto disable-tls` on the publisher, and TLS 1.3 per type via "Disable TLSv1.3 support" under Administration > Server Manager > Server Configuration > Cluster-Wide Parameters > General (6.12.0). No key-exchange group setting is documented in the 6.12.0 notes (checked 2026-12-05).
 - **RadSec** between Aruba gateways/controllers and CPPM moves RADIUS off MD5. PQ protection then depends on both ends' TLS stacks. As an alternative on WAN links, carry RADIUS inside IPsec with ML-KEM (IKEv2 RFC 9370) on a PQ-capable firewall.
 - **Admin/API:** restrict to a management network, or front with a PQ-capable reverse proxy/ZTNA connector. Never proxy RADIUS/EAP this way.
 
@@ -60,15 +60,14 @@ openssl s_client -connect cppm.corp.local:2083 -tls1_3 -groups X25519MLKEM768 \
 
 ## 7. Gaps and roadmap
 
-- No ClearPass hybrid KEX, ML-DSA, or PQ roadmap found. [UNVERIFIED]
+- No ClearPass hybrid KEX, ML-DSA, or PQ roadmap found in the 6.12.0 release notes or 6.11 hardening guide as of 2026-12-05.
 - The cluster inter-node transport crypto is not documented in the sources reached. [UNVERIFIED]
 
 ## Sources
 
-- https://airheads.hpe.com/discussion/eap-tls-13-support-cppm (located via search 2026-12-04, not fetched)
-- https://airheads.hpe.com/discussion/clearpass-612-and-tls-13 (located via search 2026-12-04, not fetched)
-- https://airheads.hpe.com/discussion/clearpass-policy-manager-614-release-announcements (located via search 2026-12-04, not fetched)
+- https://arubanetworking.hpe.com/techdocs/ClearPass/CP_ReleaseNotes_6.x.x/Content/ReleaseNotes/NewFeatures/NewFeatures-6.12.0.htm (fetched 2026-12-05)
+- https://arubanetworking.hpe.com/techdocs/ClearPass/6.11/PolicyManager/Content/Hardening/Locking%20Down%20Services.htm (fetched 2026-12-05)
 - https://arubanetworking.hpe.com/techdocs/ArubaDocPortal/content/cons-cp-home.htm — ClearPass documentation portal (located via search 2026-12-04, not fetched)
-- https://learn.microsoft.com/en-us/windows/win32/secauthn/tls-supported-groups — SChannel hybrid groups, off by default (fetched 2026-12-04 by a sibling agent)
+- https://learn.microsoft.com/en-us/windows/win32/secauthn/tls-supported-groups-in-windows-11-24h2-and-later — SChannel hybrid groups, off by default (fetched 2026-12-04 by a sibling agent; replaces the old tls-supported-groups URL, 404 on 2026-12-05)
 - https://datatracker.ietf.org/doc/draft-ietf-tls-ecdhe-mlkem/05/ (located via search 2026-12-04, not fetched)
 - Standards primer: see the `pki` and `overview` skills.

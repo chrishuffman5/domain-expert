@@ -461,6 +461,12 @@ aws securityhub create-automation-rule \
 - Security Hub is best used as the consolidation layer alongside a full CNAPP platform
 - A CNAPP (Wiz, Prisma Cloud, Orca) provides deeper analysis; Security Hub provides the AWS-native aggregation layer
 
+## Official Vendor Sources
+Cite and fetch only these domains for AWS Security Hub; anything else needs owner vetting.
+- Vendor: Amazon Web Services
+- Domains: `docs.aws.amazon.com`, `aws.amazon.com`, `github.com/aws`
+- Key pages: https://docs.aws.amazon.com/securityhub/latest/userguide/data-protection.html, https://docs.aws.amazon.com/securityhub/latest/userguide/elb-controls.html, https://aws.amazon.com/blogs/security/automating-post-quantum-cryptography-readiness-using-aws-config/
+
 ## Post-Quantum Cryptography (PQC)
 
 As of 2026-12, Security Hub has no PQC-specific control or standard. ELB.17 lists the `ELBSecurityPolicy-TLS13-*-PQ-2025-09` policies among its allowed values but also passes classical TLS 1.3 policies, so a passing ELB.17 does not mean hybrid ML-KEM. ELB.8 (Classic LB) pins a TLS 1.2 policy with no PQ option.
@@ -469,7 +475,7 @@ As of 2026-12, Security Hub has no PQC-specific control or standard. ELB.17 list
 - Always use Amazon Inspector SBOM export to find workloads with OpenSSL below 3.5, which cannot negotiate ML-KEM.
 - Never prioritize signature findings (KMS/ACM RSA/ECC) over key-exchange findings on internet-facing listeners; public certificates cannot be PQC yet anyway.
 
-Read `references/pqc-security.md` for CLI posture checks, an ASFF finding template, and verification.
+Read `references/encryption.md` for storage and transport encryption, PQ status, actions and sources. Read `references/pqc-security.md` for CLI posture checks, an ASFF finding template, and verification.
 
 ## Reference Files
 
@@ -477,3 +483,4 @@ Load this when you need deep architectural knowledge:
 
 - `references/vulnerability-management.md` -- Vulnerability-management-specific angle: CLI quick reference and a vuln-prioritization framing of findings management. Read when the user's intent is vuln scanning/prioritization rather than CSPM posture.
 - `references/pqc-security.md` -- PQC posture: ELB.17/ELB.8 limits, CLI checks for ELB/KMS/ACM/CloudFront/OpenSSL, ASFF custom findings, verification.
+- `references/encryption.md` -- Storage and transport encryption, post-quantum status, actions and vendor sources.

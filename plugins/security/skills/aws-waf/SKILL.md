@@ -430,16 +430,25 @@ override_action { none {} }  # Use rule group's default actions (block)
 - `GenericRFI_QueryStringArguments` can trigger on legitimate deep links — tune or exclude
 - `CrossSiteScripting_BODY` can trigger on rich text content — exclude specific paths
 
+## Official Vendor Sources
+Cite and fetch only these domains for AWS WAF; anything else needs owner vetting.
+- Vendor: Amazon Web Services
+- Domains: `docs.aws.amazon.com`, `aws.amazon.com`, `github.com/aws`
+- Key pages: https://docs.aws.amazon.com/waf/latest/developerguide/data-protection.html, https://aws.amazon.com/security/post-quantum-cryptography/aws-pq-readiness-confidentiality/, https://docs.aws.amazon.com/elasticloadbalancing/latest/application/describe-ssl-policies.html
+
 ## Post-Quantum Cryptography (PQC)
 
-As of 2026-12, AWS WAF never terminates TLS; PQC is decided by the resource it is attached to. ALB supports hybrid ML-KEM in TLS 1.3 through the `ELBSecurityPolicy-TLS13-*-PQ-2025-09` policies (console default; CLI/CloudFormation/CDK/Terraform default to classical `ELBSecurityPolicy-2016-08`), and CloudFront viewer connections support `X25519MLKEM768`; CloudFront-to-origin PQ is not documented ([ELB security policies](https://docs.aws.amazon.com/elasticloadbalancing/latest/application/describe-ssl-policies.html), [CloudFront ciphers](https://docs.aws.amazon.com/AmazonCloudFront/latest/DeveloperGuide/secure-connections-supported-viewer-protocols-ciphers.html), fetched 2026-12-04). API Gateway, AppSync, Cognito, App Runner and Verified Access PQ status was not checked [UNVERIFIED].
+As of 2026-12, AWS WAF never terminates TLS; PQC is decided by the resource it is attached to. ALB supports hybrid ML-KEM in TLS 1.3 through the `ELBSecurityPolicy-TLS13-*-PQ-2025-09` policies (console default; CLI/CloudFormation/CDK/Terraform default to classical `ELBSecurityPolicy-2016-08`), and CloudFront viewer connections support `X25519MLKEM768`; CloudFront-to-origin PQ is not documented ([ELB security policies](https://docs.aws.amazon.com/elasticloadbalancing/latest/application/describe-ssl-policies.html), [CloudFront ciphers](https://docs.aws.amazon.com/AmazonCloudFront/latest/DeveloperGuide/secure-connections-supported-viewer-protocols-ciphers.html), fetched 2026-12-04). AWS's PQ readiness page lists PQ-preferring TLS policies for Cognito custom user pool domains, hybrid PQ on the AppSync control plane only, API Gateway REST PQ policies as "coming soon", and nothing for App Runner or Verified Access ([AWS PQ readiness](https://aws.amazon.com/security/post-quantum-cryptography/aws-pq-readiness-confidentiality/), fetched 2026-12-05).
 
 - Always set the ALB `ssl_policy` explicitly to a `-PQ-2025-09` (or `-FIPS-PQ-2025-09`) policy in IaC; adding a WebACL changes nothing about the handshake.
 - Always check the origin/target leg separately; it is classical unless the target also offers ML-KEM.
 - Verify with `openssl s_client -connect host:443 -tls1_3 -groups X25519MLKEM768` and ALB connection logs (`tls_keyexchange`). See the `aws-lb` skill in the networking plugin for the full policy list.
 
+Read `references/encryption.md` for storage and transport encryption, PQ status, actions and sources.
+
 ## Reference Files
 
 Load these for deep knowledge on specific topics:
 
+- `references/encryption.md` — WAF at-rest and API transport encryption, where TLS terminates per attached resource, PQ status by front door, actions and sources.
 - `references/rule-statements.md` — Full Terraform examples for each WAF rule statement type: byte match, geo match, IP set reference, regex pattern set reference, rate-based with custom keys, and AND/OR/NOT compound statements.

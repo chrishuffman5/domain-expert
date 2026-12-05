@@ -447,6 +447,12 @@ kubectl apply -f aqua-webhook.yaml
 # Pod creation blocked if image fails policy
 ```
 
+## Official Vendor Sources
+Cite and fetch only these domains for Aqua Security and Trivy; anything else needs owner vetting.
+- Vendor: Aqua Security (Trivy is an Aqua open-source project)
+- Domains: `aquasec.com` (incl. `support.aquasec.com`, `avd.aquasec.com`), `github.com/aquasecurity`
+- Key pages: https://github.com/aquasecurity/aqua-helm/blob/main/server/README.md, https://www.aquasec.com/trust/security/, https://www.aquasec.com/trust/trust-center/
+
 ## Post-Quantum Cryptography (PQC)
 
 As of 2026-12-04, no PQC support or roadmap was found in Aqua or Trivy documentation; Aqua does not flag quantum-vulnerable cryptography or produce a CBOM. PQC for workloads is decided by the image's TLS library and runtime.
@@ -456,8 +462,11 @@ As of 2026-12-04, no PQC support or roadmap was found in Aqua or Trivy documenta
 - Never treat image signature verification as quantum-safe; current signatures are classical. Track it as a long-term item.
 - See the `container-security`, `pki` and `overview` skills for cross-cutting guidance.
 
+Read `references/encryption.md` for storage and transport encryption, PQ status, actions and sources.
+
 ## Reference Files
 
 Load these when you need deep architectural knowledge:
 
 - `references/architecture.md` -- Aqua platform architecture: Aqua Console deployment, Enforcer DaemonSet details, vShield implementation, DTA sandbox architecture, MicroEnforcer for VM/bare-metal, Aqua Gateway (relay between Enforcer and Console in restricted networks).
+- `references/encryption.md` -- Storage and transport encryption, post-quantum status, actions and vendor sources.

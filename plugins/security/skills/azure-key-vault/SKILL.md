@@ -379,6 +379,12 @@ AzureDiagnostics
 | project TimeGenerated, requestUri_s, identity_claim_oid_g
 ```
 
+## Official Vendor Sources
+Cite and fetch only these domains for Azure Key Vault; anything else needs owner vetting.
+- Vendor: Microsoft
+- Domains: `learn.microsoft.com`, `microsoft.com`, `github.com/Azure`
+- Key pages: https://learn.microsoft.com/en-us/azure/key-vault/keys/about-keys, https://learn.microsoft.com/en-us/azure/key-vault/general/security-features, https://learn.microsoft.com/en-us/azure/key-vault/managed-hsm/mhsm-control-data
+
 ## Post-Quantum Cryptography (PQC)
 
 As of 2026-12, Key Vault and Managed HSM offer no ML-KEM, ML-DSA, or SLH-DSA key types. Microsoft documents oct-HSM AES-256 keys as quantum-resistant, and no hybrid PQ TLS is documented for vault endpoints. Microsoft's roadmap puts key and secret management in phase 2 of its quantum-safe program (early adoption by 2029, complete by 2033).
@@ -387,9 +393,10 @@ As of 2026-12, Key Vault and Managed HSM offer no ML-KEM, ML-DSA, or SLH-DSA key
 - Track RSA-only CMK integrations (Storage, SQL TDE, Disk Encryption Sets) as accepted quantum risk. Never treat a larger RSA key as a PQC fix.
 - Keep client SDK runtimes on PQ-capable TLS stacks (Go 1.24+, OpenSSL 3.5+, .NET 10). Never pin classical-only TLS groups, so clients negotiate hybrid automatically once Azure enables it.
 
-Read `references/pqc-security.md` for the exposure inventory, roadmap citations, verification probe, and interim hardening.
+Read `references/encryption.md` for storage and transport encryption, PQ status, actions and sources. Read `references/pqc-security.md` for the exposure inventory, roadmap citations, verification probe, and interim hardening.
 
 ## Reference Files
 
 - `references/architecture.md` — Key Vault internals: Standard vs. Premium vs. Managed HSM, soft-delete/purge mechanics, RBAC vs. access policy internals, network architecture, BYOK patterns, geo-redundancy, SLA details.
+- `references/encryption.md` — Tier-by-tier key protection and FIPS levels, security domain, TLS 1.2/1.3 (Managed HSM terminates TLS in SGX), PQ status, actions and sources.
 - `references/pqc-security.md` — Post-quantum exposure inventory (RSA wrap, BYOK, security domain), vendor PQC status and roadmap, TLS verification, interim hardening.
