@@ -74,5 +74,5 @@ Only AWS KMS is named explicitly; the post says "multi-cloud" without naming Azu
 - https://wiz.io/blog/wiz-for-pqc-readiness (fetched 2026-12-04)
 - https://wiz.io/academy/cloud-security/post-quantum-cryptography (located via search 2026-12-04, not fetched; educational, not product documentation)
 - https://docs.aws.amazon.com/securityhub/latest/userguide/elb-controls.html (fetched 2026-12-04; PQ ELB policy names)
-- https://learn.microsoft.com/en-us/windows/win32/secauthn/tls-supported-groups (verified by wave-1 research, 2026-12-04)
+- https://learn.microsoft.com/en-us/windows/win32/secauthn/tls-supported-groups-in-windows-11-24h2-and-later (verified by wave-1 research, 2026-12-04)
 - https://docs.cloud.google.com/load-balancing/docs/post-quantum-tls (fetched 2026-12-05; GCP LB PQ default-on since October 2026)

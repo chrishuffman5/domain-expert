@@ -1,6 +1,6 @@
 # HashiCorp Vault: Post-Quantum Cryptography (PQC)
 
-Last verified: 2026-12-04 against vendor documentation. Claims marked [UNVERIFIED] were not confirmed in a vendor source.
+Last verified: 2026-12-05 against vendor documentation. Claims marked [UNVERIFIED] were not confirmed in a vendor source.
 
 ## Quantum exposure inventory
 
@@ -24,7 +24,7 @@ Last verified: 2026-12-04 against vendor documentation. Claims marked [UNVERIFIE
 ## Vendor PQC status
 
 - **TLS key exchange (all editions).** Vault is built with Go, and the listener does not set `CurvePreferences`, so Go's default groups apply. Vault 1.19.4 and 1.20.0 changelogs: "core: support for X25519MLKEM768 (post quantum key agreement) in the Go TLS stack" (GH-30603). The current TCP listener docs state Vault uses hybrid `X25519MLKEM768` for TLS 1.3 when the peer supports it, covering Vault-to-Vault, Vault Agent-to-Vault, external plugins built with Go 1.24+, and any other TLS 1.3 client that offers the group, and falls back to classical X25519 otherwise. "No configuration is required."
-- **Go runtime.** Go 1.24 enabled `X25519MLKEM768` by default (revert with GODEBUG `tlsmlkem=0`). Go derives this default from the `go` line in the main module's `go.mod`, not only from the toolchain: a program declaring `go 1.23` or lower keeps `tlsmlkem=0` even when built with a newer toolchain. Separately, Go 1.26 added `SecP256r1MLKEM768` and `SecP384r1MLKEM1024` (GODEBUG `tlssecpmlkem`). Vault 2.2.2 is built with Go 1.27.4.
+- **Go runtime.** Go 1.24 enabled `X25519MLKEM768` by default (revert with GODEBUG `tlsmlkem=0`). Go derives this default from the `go` line in the main module's `go.mod`, not only from the toolchain: a program declaring `go 1.23` or lower keeps `tlsmlkem=0` even when built with a newer toolchain. Separately, Go 1.26 added `SecP256r1MLKEM768` and `SecP384r1MLKEM1024` (GODEBUG `tlssecpmlkem`). Vault 2.2.2 is built with Go 1.27.4. Upstream `go.mod` on main declares `go 1.26.4` (fetched 2026-12-05), so the ML-KEM default is not suppressed by the go-line rule. The TCP listener page (re-fetched 2026-12-05) still states hybrid `X25519MLKEM768` with "No configuration is required"; `tls_min_version` defaults to `tls12`.
 - **Transit signatures (Enterprise).** Vault 1.19.0: "Experimental support for PQC signatures with ML-DSA in Transit". Vault 1.21.0 adds experimental SLH-DSA. The 1.21.x docs warned "ML-DSA and hybrid schemes are considered experimental functionality and should not be used in production environments". The 2.x docs list `ml-dsa`, `hybrid`, and `slh-dsa` as Enterprise key types without the experimental label. Vault 2.0.1 switched Transit PQC signatures to Trail of Bits libraries; Vault 2.1.0 added SLH-DSA as the PQC half of `hybrid` keys. Transit has no ML-KEM encryption key type.
 - **PKI (2.2.0, released 2026-10-15).** "ML-DSA Support in PKI: Add support for post-quantum signatures with ML-DSA keys in the PKI secrets engine." The release notes list it as an Enterprise feature; the changelog entry carries no "(enterprise)" tag, so confirm for Community builds [UNVERIFIED]. The PKI API uses `key_type=ml-dsa` with `parameter_set` `ml-dsa-44` (default), `ml-dsa-65`, or `ml-dsa-87`. ML-DSA (and Ed25519) CAs are not supported for OCSP requests.
 - **PKI CA key export (Enterprise, 2.2.0).** Wrapping-key types include `ml-kem-768` and `ml-kem-1024`.
@@ -121,13 +121,14 @@ In a packet capture, filter `tls.handshake.extensions_key_share_group == 0x11ec`
 
 ## Sources
 
-- https://developer.hashicorp.com/vault/docs/configuration/listener/tcp (Post-quantum key exchange section; fetched 2026-12-04)
+- https://developer.hashicorp.com/vault/docs/configuration/listener/tcp (Post-quantum key exchange section; fetched 2026-12-04, re-fetched 2026-12-05)
 - https://developer.hashicorp.com/vault/api-docs/secret/transit (fetched 2026-12-04)
 - https://developer.hashicorp.com/vault/docs/secrets/transit (fetched 2026-12-04)
 - https://developer.hashicorp.com/vault/docs/v1.21.x/secrets/transit (experimental warning; fetched 2026-12-04)
 - https://developer.hashicorp.com/vault/api-docs/secret/pki (fetched 2026-12-04)
 - https://developer.hashicorp.com/vault/docs/updates/release-notes (fetched 2026-12-04)
 - https://github.com/hashicorp/vault/blob/main/CHANGELOG.md (1.19.0, 1.19.4, 1.20.0, 1.21.0, 2.0.1, 2.1.0, 2.2.0, 2.2.2 entries; fetched 2026-12-04)
+- https://github.com/hashicorp/vault/blob/main/go.mod (`go 1.26.4`; fetched 2026-12-05)
 - https://github.com/hashicorp/go-secure-stdlib/blob/main/listenerutil/listener.go (no CurvePreferences set; fetched 2026-12-04)
 - https://www.hashicorp.com/en/blog/modernize-pki-improve-crypto-agility-and-prepare-for-post-quantum-readiness (fetched 2026-12-04)
 - https://www.hashicorp.com/en/blog/vault-enterprise-advances-identity-security-pki-and-crypto-agility (fetched 2026-12-04)

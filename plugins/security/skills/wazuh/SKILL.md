@@ -439,15 +439,21 @@ Each compliance dashboard shows:
 - Per-agent compliance posture
 - Trend over time
 
+## Official Vendor Sources
+Cite and fetch only these domains for Wazuh; anything else needs owner vetting.
+- Vendor: Wazuh
+- Domains: `documentation.wazuh.com`, `wazuh.com`, `packages.wazuh.com`
+- Key pages: https://documentation.wazuh.com/4.11/user-manual/reference/ossec-conf/auth.html, https://documentation.wazuh.com/5.0-rc/user-manual/agent/agent-enrollment/security-options/manager-identity-verification.html
+
 ## Post-Quantum Cryptography (PQC)
 
 As of 2026-12, Wazuh documents no PQC support. In self-hosted deployments you own every crypto leg: agent enrollment TLS (authd, 1515), agent-manager messages (1514, symmetric AES with a per-agent pre-shared key), the manager API (55000), Filebeat to indexer, the indexer (OpenSearch/JDK) and the dashboard.
 
 - Always protect enrollment first. The agent key travels over the 1515 TLS session, so a recorded enrollment decrypted later exposes all of that agent's 1514 traffic. Enroll on trusted networks, verify the manager certificate, and rotate agent keys.
-- Always front the dashboard and API with a PQC-capable reverse proxy (OpenSSL 3.5+) when harvest-now-decrypt-later matters. Wazuh's bundled TLS stacks expose no key-exchange group setting [UNVERIFIED].
+- Always front the dashboard and API with a PQC-capable reverse proxy (OpenSSL 3.5+) when harvest-now-decrypt-later matters. authd allows only TLS 1.2 by default and documents no key-exchange group setting (4.11 reference), so enrollment is classical; the API's settings are [UNVERIFIED].
 - Never keep the default demo certificates or long-lived self-signed CAs for the indexer. Reissue them with short lifetimes so the move to an ML-DSA CA is a routine rotation.
 
-Read `references/pqc-security.md` for the per-leg exposure inventory, the config knobs that do exist, verification commands and interim hardening.
+Read `references/pqc-security.md` for the per-leg exposure inventory, the config knobs that do exist, verification commands and interim hardening. Read `references/encryption.md` for storage and transport encryption, PQ status, actions and sources.
 
 ## Reference Files
 
@@ -458,3 +464,4 @@ Load for deep knowledge:
 - `references/rule-examples.md` — Example custom XML rules for PowerShell encoded commands, Office macro execution, and ransomware shadow-copy deletion.
 - `references/active-response.md` — Built-in active response scripts, manager configuration binding, and a custom active response script.
 - `references/pqc-security.md` — Post-quantum exposure of each Wazuh crypto leg (enrollment, agent messages, API, Filebeat, indexer, dashboard), available TLS settings, verification commands, interim hardening.
+- `references/encryption.md` — Storage and transport encryption baseline (at-rest keys, TLS defaults), PQ status summary, actions, vendor sources.

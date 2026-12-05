@@ -409,6 +409,12 @@ jq 'select(.event_type=="fileinfo" and .fileinfo.mimetype=="application/x-dosexe
 
 6. **Writing overly broad PCRE** -- Complex PCRE in rules consumes significant CPU. Anchor with `content` matches before PCRE to limit PCRE evaluation to matching candidates.
 
+## Official Vendor Sources
+Cite and fetch only these domains for Suricata; anything else needs owner vetting.
+- Vendor: Open Information Security Foundation (OISF)
+- Domains: `suricata.io`, `docs.suricata.io`, `github.com/OISF`
+- Key pages: https://docs.suricata.io/en/suricata-8.0.4/_generated/eve-index.html, https://docs.suricata.io/en/latest/rules/tls-keywords.html, https://docs.suricata.io/en/latest/rules/ja-keywords.html
+
 ## Post-Quantum Cryptography (PQC)
 
 As of 2026-12, no OISF documentation of PQC-specific Suricata features was found. Suricata inspects, but does not negotiate, TLS. Hybrid X25519MLKEM768 (group 4588/0x11EC) makes the ClientHello span two TCP segments (several Initial packets in QUIC). It changes JA3, because JA3 includes supported groups, but mostly not JA4.
@@ -418,7 +424,7 @@ As of 2026-12, no OISF documentation of PQC-specific Suricata features was found
 - Always check `tcp.reassembly_gap` and inline-mode drops after browser updates. Two-segment ClientHellos must pass.
 - Always use flowbits/noalert inventory rules to list internal servers that still select classical key exchange (harvest-now-decrypt-later exposure).
 
-Read `references/pqc-security.md` for codepoints and sizes, inventory rules and `jq` queries, verification, and gaps.
+Read `references/encryption.md` for storage and transport encryption, PQ status, actions and sources, and `references/pqc-security.md` for codepoints and sizes, inventory rules and `jq` queries, verification, and gaps.
 
 ## Reference Files
 
@@ -427,3 +433,4 @@ Load these when you need deep knowledge for a specific area:
 - `references/architecture.md` -- Multi-threaded internals, runmodes, capture layer (AF_PACKET/DPDK/PF_RING), EVE JSON schema, rule loading pipeline, packet processing path. Read for architecture and performance questions.
 - `references/best-practices.md` -- Rule writing guidelines, performance tuning, EVE log analysis patterns, threshold configuration, suricata-update workflow, SIEM integration. Read for operational and optimization questions.
 - `references/pqc-security.md` -- Detecting hybrid ML-KEM TLS (codepoints, key share sizes, ja3.string and key_share rules), JA3/JA4 impact, QUIC caveats, EVE-based crypto inventory. Read for post-quantum visibility questions.
+- `references/encryption.md` -- Sensor storage and transport encryption, PQ status, actions and sources. Read for data-protection and crypto-baseline questions.

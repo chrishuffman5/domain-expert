@@ -285,6 +285,12 @@ Immutability period and retention period are separate settings. If immutability 
 
 **Rule:** Immutability period ≥ retention period.
 
+## Official Vendor Sources
+Cite and fetch only these domains for Veeam; anything else needs owner vetting.
+- Vendor: Veeam Software
+- Domains: `helpcenter.veeam.com`, `veeam.com`
+- Key pages: https://helpcenter.veeam.com/docs/backup/vsphere/encryption_hiw.html, https://helpcenter.veeam.com/docs/vbr/userguide/cipher_suites_protocols.html?ver=13, https://helpcenter.veeam.com/docs/vbr/wn/security.html
+
 ## Post-Quantum Cryptography (PQC)
 
 As of 2026-12, Veeam Backup & Replication 13.1 adds "hybrid FIPS + PQC processing": post-quantum algorithms aligned with FIPS 203/204/205 for handshake and key exchange, AES for data encryption; PQC is enabled on existing deployments after upgrade with no data migration, and is automatically disabled when strict FIPS compliance mode is on. Veeam does not name the individual algorithms or groups.
@@ -295,10 +301,11 @@ As of 2026-12, Veeam Backup & Replication 13.1 adds "hybrid FIPS + PQC processin
 - Always verify PQC with a packet capture or `openssl s_client -groups X25519MLKEM768`; Windows gateways inherit SChannel, whose hybrid groups are off by default.
 - Never leave SSH open on hardened repositories; if it must stay, use OpenSSH 10.0+ with `mlkem768x25519-sha256`.
 
-Read `references/pqc-security.md` for the exposure inventory, inherited TLS paths, verification commands and interim hardening.
+Read `references/pqc-security.md` for the exposure inventory, inherited TLS paths, verification commands and interim hardening. Read `references/encryption.md` for storage and transport encryption, PQ status, actions and sources.
 
 ## Reference Files
 
 - `references/pqc-security.md` -- Veeam PQC: exposure inventory (data movers, object storage, KMIP), v13.1 PQC status, inherited TLS paths, verification, interim hardening.
 - `references/architecture.md` -- Veeam component internals: backup server, proxy, repository types, SOBR, WAN accelerator, Enterprise Manager, object storage integration, and data flow during backup and restore operations.
 - `references/best-practices.md` -- Veeam security hardening: immutable backup setup, 4-eyes authorization, encryption, Secure Restore configuration, SureBackup scheduling, capacity tier policies, and ransomware resilience architecture.
+- `references/encryption.md` -- Storage and transport encryption baseline (at-rest keys, TLS defaults), PQ status summary, actions, vendor sources.

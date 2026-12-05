@@ -1,8 +1,8 @@
 # Wazuh: Post-Quantum Cryptography Security
 
-Last verified: 2026-12-04 against vendor documentation. Claims marked [UNVERIFIED] were not confirmed in a vendor source.
+Last verified: 2026-12-05 against vendor documentation. Claims marked [UNVERIFIED] were not confirmed in a vendor source.
 
-Research note: the shared WebFetch budget ran out before any Wazuh page could be fetched. Wazuh-specific option names below come from the existing skill references and from Wazuh documentation pages located via search but not fetched. Check every option against the reference manual for your installed version, especially before upgrading to 5.0, whose reference docs exist as beta/rc and may rename these options.
+Research note: on 2026-12-05 the 4.11 authd reference was fetched and the authd claims below were checked against it (it documents the cipher option as `ciphers`, not `ssl_cipher`, and a TLS 1.2-only default). Other Wazuh-specific option names come from the existing skill references and from Wazuh documentation pages located via search but not fetched. Check every option against the reference manual for your installed version, especially before upgrading to 5.0, whose reference docs exist as beta/rc and may rename these options.
 
 ## Quantum exposure inventory
 
@@ -23,7 +23,7 @@ Priority order: enrollment (1515) first, then the indexer, Filebeat, API and das
 ## Vendor PQC status
 
 - No PQC support, configuration option or roadmap was found in Wazuh documentation as of 2026-12-04 [UNVERIFIED: research was limited by the fetch budget].
-- Wazuh exposes cipher-list settings (TLS 1.2-style `ssl_cipher`/`ssl_ciphers`) but no TLS 1.3 key-exchange group setting on authd or the API [UNVERIFIED]. Whether hybrid groups are offered therefore depends entirely on the OpenSSL default groups of the bundled library.
+- authd (4.11 reference, fetched 2026-12-05): "By default only TLS v1.2 is allowed"; the only TLS knobs are `ciphers` (TLS 1.2-style list) and `ssl_auto_negotiate` (default `no`). No key-exchange group setting is documented. So enrollment on 1515 cannot negotiate hybrid ML-KEM by default, whatever the bundled OpenSSL version; whether `ssl_auto_negotiate yes` enables TLS 1.3 is not stated [UNVERIFIED]. The API's group/version settings were not checked [UNVERIFIED].
 - Which OpenSSL version 4.x bundles is not documented in the sources reviewed [UNVERIFIED]. Only OpenSSL 3.5+ offers X25519MLKEM768 by default.
 - Indexer: OpenSearch has no ML-KEM setting [UNVERIFIED]. Hybrid TLS in Java is pending JEP 527 (still a Candidate with no target release as of 2026-12), so the indexer stays classical until a JDK ships it and Wazuh ships an indexer on that JDK.
 - Filebeat: Wazuh pins filebeat-oss 7.10.2 (see `architecture.md`). That release was built years before Go 1.24, so it cannot negotiate ML-KEM.
@@ -43,7 +43,7 @@ Enrollment server (`/var/ossec/etc/ossec.conf` on the manager):
   <ssl_manager_cert>/var/ossec/etc/sslmanager.cert</ssl_manager_cert>
   <ssl_manager_key>/var/ossec/etc/sslmanager.key</ssl_manager_key>
   <ssl_auto_negotiate>no</ssl_auto_negotiate>
-  <ssl_cipher>HIGH:!ADH:!EXP:!MD5:!RC4:!3DES:!CAMELLIA:@STRENGTH</ssl_cipher>
+  <ciphers>HIGH:!ADH:!EXP:!MD5:!RC4:!3DES:!CAMELLIA:@STRENGTH</ciphers>
 </auth>
 ```
 
@@ -70,7 +70,7 @@ From a host with OpenSSL 3.5+:
 
 ```bash
 # Does the endpoint offer hybrid ML-KEM? Look for "Negotiated TLS1.3 group: X25519MLKEM768"
-openssl s_client -connect wazuh-manager:1515 -tls1_3 -groups X25519MLKEM768 -brief </dev/null
+openssl s_client -connect wazuh-manager:1515 -tls1_3 -groups X25519MLKEM768 -brief </dev/null   # expect failure on 4.11 defaults: authd allows TLS 1.2 only
 openssl s_client -connect wazuh-manager:55000 -tls1_3 -groups X25519MLKEM768 -brief </dev/null
 openssl s_client -connect wazuh-indexer:9200 -tls1_3 -groups X25519MLKEM768 -brief </dev/null
 openssl s_client -connect wazuh-dashboard:443 -tls1_3 -groups X25519MLKEM768 -brief </dev/null
@@ -87,7 +87,7 @@ For a packet capture, `tshark -r cap.pcap -Y tls.handshake.type==2 -T fields -e 
 
 ## Interim hardening
 
-- TLS 1.3 only on the indexer, API and dashboard where every client supports it. Disable `ssl_auto_negotiate` to avoid downgrade on authd.
+- TLS 1.3 only on the indexer, API and dashboard where every client supports it. authd allows only TLS 1.2 by default (4.11); keep `ssl_auto_negotiate` off unless you have tested that it negotiates TLS 1.3 and not older versions.
 - Enroll with manager verification (`server_ca_path`) plus a password or agent certificates. Never leave port 1515 open to the internet.
 - Re-key agents periodically (re-enroll or replace `client.keys` entries) to limit how much traffic one recovered key decrypts.
 - Distribute the cluster `<key>` out of band and rotate it.
@@ -97,16 +97,16 @@ For a packet capture, `tshark -r cap.pcap -Y tls.handshake.type==2 -T fields -e 
 ## Gaps and roadmap
 
 - No published Wazuh PQC roadmap [UNVERIFIED].
-- No key-exchange group setting on authd or API, and the bundled OpenSSL version is undocumented [UNVERIFIED].
+- authd: TLS 1.2-only default and no key-exchange group setting (4.11 reference). API group setting and bundled OpenSSL version undocumented [UNVERIFIED].
 - Indexer is blocked on JDK hybrid TLS (JEP 527, a Candidate with no target release as of 2026-12) and on OpenSearch adopting it.
 - Filebeat 7.10.2 is classical only. Wazuh 5.0 architecture changes may replace this leg, so re-check on upgrade [UNVERIFIED].
 - Repository/package signing is classical.
 
 ## Sources
 
-- Wazuh authd configuration reference (4.11): https://documentation.wazuh.com/4.11/user-manual/reference/ossec-conf/auth.html (located via search 2026-12-04, not fetched)
+- Wazuh authd configuration reference (4.11): https://documentation.wazuh.com/4.11/user-manual/reference/ossec-conf/auth.html (fetched 2026-12-05)
 - Wazuh 5.0-rc authd and manager identity verification: https://documentation.wazuh.com/5.0-rc/user-manual/reference/wazuh-manager-conf/auth.html , https://documentation.wazuh.com/5.0-rc/user-manual/agent/agent-enrollment/security-options/manager-identity-verification.html (located via search 2026-12-04, not fetched)
-- Windows SChannel TLS supported groups (for Windows agents' OS stack): https://learn.microsoft.com/en-us/windows/win32/secauthn/tls-supported-groups (fetched 2026-12-04 by wave 1)
+- Windows SChannel TLS supported groups (for Windows agents' OS stack): https://learn.microsoft.com/en-us/windows/win32/secauthn/tls-supported-groups-in-windows-11-24h2-and-later (fetched 2026-12-04 by wave 1)
 - NIST FIPS 203 ML-KEM: https://csrc.nist.gov/pubs/fips/203/final (standards reference; not fetched in this batch)
 - NIST IR 8547 transition timeline: https://csrc.nist.gov/pubs/ir/8547/ipd (standards reference; not fetched in this batch)
 - IETF RFC 10024, PQ/T hybrid key agreement for TLS 1.3: https://www.rfc-editor.org/rfc/rfc10024 (located via search 2026-12-04, not fetched)

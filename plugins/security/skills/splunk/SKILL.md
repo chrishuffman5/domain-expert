@@ -224,6 +224,12 @@ Multiple apps defining the same field extraction, tag, or event type creates con
 $SPLUNK_HOME/bin/splunk btool props list --debug | grep EXTRACT
 ```
 
+## Official Vendor Sources
+Cite and fetch only these domains for Splunk; anything else needs owner vetting.
+- Vendor: Splunk
+- Domains: `help.splunk.com`, `docs.splunk.com`, `www.splunk.com`
+- Key pages: https://help.splunk.com/en/splunk-enterprise/administer/manage-users-and-security/10.4/install-splunk-enterprise-securely/about-tls-encryption-and-cipher-suites, https://help.splunk.com/en/splunk-enterprise/administer/manage-users-and-security/10.4/secure-splunk-platform-communications-with-transport-layer-security-certificates/post-quantum-cryptography-support-in-splunk-enterprise-10.4
+
 ## Post-Quantum Cryptography (PQC)
 
 As of 2026-12, Splunk Enterprise 10.4+ supports ML-KEM key exchange on TLS 1.3 only (hybrid `X25519MLKEM768`, `SecP256r1MLKEM768`, `SecP384r1MLKEM1024`; pure `MLKEM512/768/1024`) for HEC, S2S, splunkd management and Splunk Web, configured in `server.conf [tls1.3] groups`. Not in FIPS mode, KV Store or CLI; Go sidecars only `X25519MLKEM768`.
@@ -233,7 +239,7 @@ As of 2026-12, Splunk Enterprise 10.4+ supports ML-KEM key exchange on TLS 1.3 o
 - Never enable FIPS mode where PQC is required (and vice versa) until Splunk ships a validated PQC module; record the trade-off.
 - Always measure adoption with Zeek `ssl.log` `curve`/`version` in SPL; TLS 1.2 sessions can never be post-quantum.
 
-Read `references/pqc-security.md` for the component matrix, `server.conf` example, PQC certificate combinations, `openssl s_client` verification, SPL inventory searches and interim hardening.
+Read `references/encryption.md` for storage and transport encryption, PQ status, actions and sources. Read `references/pqc-security.md` for the component matrix, `server.conf` example, PQC certificate combinations, `openssl s_client` verification, SPL inventory searches and interim hardening.
 
 ## Version-Specific Guidance
 
@@ -248,5 +254,6 @@ Load these when you need deep knowledge for a specific area:
 
 - `references/architecture.md` -- Indexer clustering, search head clustering, SmartStore, deployment server, data pipeline internals. Read for "how does Splunk work" or scaling questions.
 - `references/diagnostics.md` -- License usage troubleshooting, search performance issues, forwarder connectivity, indexer bottlenecks, REST API diagnostics. Read when troubleshooting problems.
+- `references/encryption.md` -- Storage and transport encryption (10.4 TLS 1.2+1.3 defaults, cipher/curve defaults, FIPS-approved suites, Splunk Cloud EMEK), PQ status, actions and sources. Read for encryption or TLS baseline questions.
 - `references/pqc-security.md` -- Post-quantum TLS (10.4+ ML-KEM groups, component matrix, FIPS conflict, verification, SPL inventory of negotiated groups). Read for PQC, quantum-safe or TLS group questions.
 - `references/best-practices.md` -- SPL optimization patterns, CIM compliance, data model acceleration, notable event management, ES correlation search tuning. Read for optimization and detection engineering questions.

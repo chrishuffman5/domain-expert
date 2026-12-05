@@ -429,9 +429,17 @@ This sets the minimum severity that breaks the build. `HIGH` means: fail if any 
 
 ---
 
+## Official Vendor Sources
+Cite and fetch only these domains for StackHawk; anything else needs owner vetting.
+- Vendor: StackHawk
+- Domains: `stackhawk.com`, `docs.stackhawk.com`
+- Key pages: https://www.stackhawk.com/security/, https://docs.stackhawk.com/hawkscan/6-0-0/
+
 ## Post-Quantum Cryptography (PQC)
 
 As of 2026-12, no StackHawk documentation on PQC or TLS key-exchange group reporting was found (vendor search 2026-12-04); StackHawk is ZAP-based and tests application-layer issues.
 
 - Always verify PQC at the TLS edge separately: `openssl s_client -connect host:443 -groups X25519MLKEM768` (OpenSSL 3.5+) or a current testssl.sh release, run in the same pipeline as HawkScan.
 - Never read a clean HawkScan as evidence of quantum-safe transport. See the `dast` and `appsec` skills.
+
+Read `references/encryption.md` for storage and transport encryption, PQ status, actions and sources.

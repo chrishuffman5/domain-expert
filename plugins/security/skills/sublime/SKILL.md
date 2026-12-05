@@ -391,11 +391,19 @@ POST /v1/rules                   # Create new rule
 
 **Threat intel feeds:** Sublime can ingest indicator feeds (IPs, domains, URLs) to use in MQL rules via custom variables.
 
+## Official Vendor Sources
+Cite and fetch only these domains for Sublime Security; anything else needs owner vetting.
+- Vendor: Sublime Security
+- Domains: `sublime.security`, `docs.sublime.security`, `trust.sublime.security`, `legal.sublime.security`, `github.com/sublime-security`
+- Key pages: https://trust.sublime.security/controls, https://docs.sublime.security/docs/installation-options
+
 ## Post-Quantum Cryptography (PQC)
 
-As of 2026-12-04: No vendor PQC documentation was located in a limited search on 2026-12-04 [UNVERIFIED]. Sublime is API-based, so PQC is decided by the Microsoft Graph / Gmail API endpoints it calls and, for self-hosted deployments, by the ingress or load balancer you put in front of it.
+As of 2026-12-05: no vendor PQC documentation found in vendor-site searches (2026-12-04 and 2026-12-05; Last verified 2026-12-05). Sublime is API-based, so PQC is decided by the Microsoft Graph / Gmail API endpoints it calls and, for self-hosted deployments, by the ingress or load balancer you put in front of it.
 
 - For self-hosted deployments, terminate TLS on a PQC-capable proxy or load balancer (OpenSSL 3.5+ NGINX/HAProxy, Envoy on BoringSSL, or cloud load balancers with PQ policies) and verify with `openssl s_client -connect <host>:443 -groups X25519MLKEM768`.
 - Always protect the OAuth app credentials and API keys (`/v1/...` API) Sublime uses; they grant mailbox access regardless of transport crypto.
 - MQL `.dkim` verdicts reflect classical RSA/Ed25519 DKIM; there is no PQ DKIM standard, so no rule change is needed yet.
 - See `email-security` for SMTP/S/MIME PQC standards and the `pki` and `overview` skills for algorithm detail.
+
+Read `references/encryption.md` for storage and transport encryption, PQ status, actions and sources.

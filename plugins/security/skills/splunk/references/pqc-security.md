@@ -1,6 +1,6 @@
 # Splunk Enterprise: Post-Quantum Cryptography
 
-Last verified: 2026-12-04 against vendor documentation. Claims marked [UNVERIFIED] were not confirmed in a vendor source.
+Last verified: 2026-12-05 against vendor documentation. Claims marked [UNVERIFIED] were not confirmed in a vendor source.
 
 Scope: self-managed Splunk Enterprise and universal/heavy forwarders, where the customer owns splunkd TLS. Splunk Cloud Platform TLS is operated by Splunk; check its own documentation and your stack's release before assuming the 10.4 behavior applies there [UNVERIFIED]. For algorithm standards and certificate hierarchy strategy, see the `pki` skill.
 
@@ -121,7 +121,7 @@ The string Zeek writes into `curve` for hybrid groups depends on the Zeek versio
 
 ## Interim hardening (pre-10.4, FIPS mode, KV Store, CLI)
 
-- Set `sslVersions = tls1.2, tls1.3` minimum now and move to `tls1.3` as the fleet allows; it is the prerequisite for PQC.
+- Set `sslVersions = tls1.2, tls1.3` minimum now (the 10.4.0 default; earlier releases default to `tls1.2`) and move to `tls1.3` as the fleet allows; it is the prerequisite for PQC.
 - Use AES-256-GCM cipher suites where the cipher list is configurable; Grover's algorithm halves effective symmetric strength.
 - Keep S2S and HEC off untrusted networks where possible; if they must cross the internet, front HEC with a PQC-capable load balancer or proxy (AWS ALB/NLB `ELBSecurityPolicy-TLS13-*-PQ-2025-09`, Cloudflare, Azure Front Door Standard/Premium) and keep the proxy-to-Splunk leg on a private network.
 - Short-lived internal certificates and automated renewal so swapping to PQC certificates is a renewal, not a project.
@@ -140,6 +140,7 @@ The string Zeek writes into `curve` for hybrid groups depends on the Zeek versio
 
 - Splunk, "Post-quantum cryptography support in Splunk Enterprise 10.4": https://help.splunk.com/en/splunk-enterprise/administer/manage-users-and-security/10.4/secure-splunk-platform-communications-with-transport-layer-security-certificates/post-quantum-cryptography-support-in-splunk-enterprise-10.4 (fetched 2026-12-04)
 - Splunk, "Configure TLS protocol version support for secure connections between Splunk platform instances" (10.4): https://help.splunk.com/en/splunk-enterprise/administer/manage-users-and-security/10.4/secure-splunk-platform-communications-with-transport-layer-security-certificates/configure-tls-protocol-version-support-for-secure-connections-between-splunk-platform-instances (located via search 2026-12-04, not fetched)
+- Splunk, "About TLS encryption and cipher suites" (10.4): https://help.splunk.com/en/splunk-enterprise/administer/manage-users-and-security/10.4/install-splunk-enterprise-securely/about-tls-encryption-and-cipher-suites (fetched 2026-12-05)
 - Splunk blog, "Importance of OpenSSL 3.0": https://www.splunk.com/en_us/blog/platform/openssl-3.html (located via search 2026-12-04, not fetched)
 - AWS ELB PQ TLS policies and SDK details: https://docs.aws.amazon.com/sdkref/latest/guide/pqtls-details.html (verified by an earlier agent in this effort)
 - IETF RFC 10024, "PQ/T Hybrids for TLS 1.3" (August 2026): https://www.rfc-editor.org/rfc/rfc10024.html (located via search 2026-12-04, not fetched)

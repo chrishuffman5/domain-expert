@@ -294,6 +294,12 @@ Venafi supports bulk operations via API:
 - Bulk revoke: All certs for a specific CA (e.g., after CA compromise)
 - Bulk move: Move certificates between policy zones after re-org
 
+## Official Vendor Sources
+Cite and fetch only these domains for Venafi; anything else needs owner vetting.
+- Vendor: CyberArk (Venafi); current self-hosted docs are branded Trust Protection Foundation with a Palo Alto Networks copyright
+- Domains: `docs.venafi.com`, `venafi.com`, `docs.cyberark.com`, `cyberark.com`
+- Key pages: https://docs.venafi.com/Docs/current/TopNav/Content/EncryptionKeys/c-encryptionKeys-SystemKeys-Overview.php, https://www.cyberark.com/press/venafi-unveils-new-product-capabilities-to-help-organizations-prepare-for-a-multi-cloud-and-post-quantum-future/
+
 ## Post-Quantum Cryptography (PQC)
 
 As of 2026-12, Venafi (CyberArk) TLS Protect and CodeSign Protect support ML-DSA and SLH-DSA (announced 2024-10-02); actual PQC certificates also depend on the downstream CA, and endpoint TLS key exchange is set on each endpoint, not by Venafi.
@@ -303,4 +309,4 @@ As of 2026-12, Venafi (CyberArk) TLS Protect and CodeSign Protect support ML-DSA
 - Always confine ML-DSA to pilot policy folders backed by a PQC-capable CA; keep public-TLS policy classical.
 - Always enforce short maximum validity and automated provisioning so algorithm changes roll out with renewal.
 
-Read `references/pqc-security.md` for the exposure inventory, policy patterns, vcert verification, and gaps.
+Read `references/pqc-security.md` for the exposure inventory, policy patterns, vcert verification, and gaps. Read `references/encryption.md` for storage and transport encryption, PQ status, actions and sources.

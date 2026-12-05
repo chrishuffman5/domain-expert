@@ -395,12 +395,19 @@ jobs:
 | Losing the age private key | Store in a separate secrets manager (1Password, Vault) |
 | Not rotating after team member leaves | Run `sops rotate` on all encrypted files after key rotation |
 
+## Official Vendor Sources
+Cite and fetch only these domains for SOPS; anything else needs owner vetting.
+- Vendor: SOPS project (CNCF)
+- Domains: `github.com/getsops`
+- Key pages: https://github.com/getsops/sops/blob/main/CHANGELOG.md, https://github.com/getsops/sops/blob/main/azkv/keysource.go
+- Related: AWS KMS (`docs.aws.amazon.com`) for KMS claims. age's upstream repo is under a personal GitHub account (exception pending owner approval): add no new links to it.
+
 ## Post-Quantum Cryptography (PQC)
 
-As of 2026-12, SOPS 3.12.0+ accepts post-quantum age recipients (`age1pq1...`, hybrid ML-KEM-768 + X25519). age v1.4.0 generates them by default and warns on legacy keys. The Azure Key Vault backend always wraps the data key with RSA-OAEP-256, and PGP/SSH recipients are classical.
+As of 2026-12, SOPS 3.12.0+ accepts post-quantum age recipients (`age1pq1...`, hybrid ML-KEM-768 + X25519). age v1.4.0 generates them by default and warns on legacy keys [UNVERIFIED: no approved age source]. The Azure Key Vault backend always wraps the data key with RSA-OAEP-256, and PGP/SSH recipients are classical.
 
 - Treat a SOPS file as only as strong as its weakest master key. Any one wrapped data key decrypts everything, and Git keeps the ciphertext forever (harvest-now-decrypt-later).
 - Always use PQ age recipients and/or symmetric AWS/GCP KMS keys for long-lived secrets. Never keep classical age, SSH, PGP, or `azure_kv` keys on those files.
 - After switching recipients, run `sops updatekeys` and `sops rotate -i`, then rotate the actual credentials. Old commits still hold classically wrapped data keys.
 
-Read `references/pqc-security.md` for the per-backend exposure table, PQ age key generation, `.sops.yaml` examples, CI checks for classical recipients, and gaps.
+Read `references/encryption.md` for storage and transport encryption, PQ status, actions and sources. Read `references/pqc-security.md` for the per-backend exposure table, PQ age key generation, `.sops.yaml` examples, CI checks for classical recipients, and gaps.

@@ -1,8 +1,8 @@
 # Venafi / CyberArk Machine Identity Post-Quantum Cryptography (PQC)
 
-Last verified: 2026-12-04 against vendor documentation. Claims marked [UNVERIFIED] were not confirmed in a vendor source.
+Last verified: 2026-12-05 against vendor documentation. Claims marked [UNVERIFIED] were not confirmed in a vendor source.
 
-Venafi is now part of CyberArk (products rebranded under CyberArk Certificate Manager / machine identity security). Venafi is mainly a control plane: it enforces policy, discovers certificates, and brokers issuance from CAs (DigiCert, Entrust, AD CS, EJBCA, its own built-in CA). PQC certificates therefore also depend on the issuing CA. Standards background is in the `pki` skill's PQC reference.
+Venafi is now part of CyberArk (products rebranded under CyberArk Certificate Manager / machine identity security). As of 2026-12-05 the self-hosted docs on docs.venafi.com (v26.2) call TPP "Trust Protection Foundation" and carry a Palo Alto Networks copyright; the encryption-drivers page read that day did not cover ML-DSA, so the markers below stand. Venafi is mainly a control plane: it enforces policy, discovers certificates, and brokers issuance from CAs (DigiCert, Entrust, AD CS, EJBCA, its own built-in CA). PQC certificates therefore also depend on the issuing CA. Standards background is in the `pki` skill's PQC reference.
 
 ## 1. Quantum exposure inventory
 

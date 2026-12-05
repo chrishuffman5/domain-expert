@@ -234,6 +234,12 @@ Adaptive response actions execute automated responses when correlation searches 
 5. **CIM mapping gaps** -- A field alias that maps the wrong vendor field to a CIM field produces incorrect detection results. Validate CIM compliance with `| datamodel Authentication search | head 10`.
 6. **ES performance** -- ES is resource-intensive. Dedicated search head(s) for ES. Don't share search heads with general user searches.
 
+## Official Vendor Sources
+Cite and fetch only these domains for Splunk Enterprise Security; anything else needs owner vetting.
+- Vendor: Splunk (a Cisco company)
+- Domains: `help.splunk.com`, `docs.splunk.com`, `splunk.com`
+- Key pages: https://help.splunk.com/en/splunk-enterprise/administer/manage-users-and-security/10.4/secure-splunk-platform-communications-with-transport-layer-security-certificates/post-quantum-cryptography-support-in-splunk-enterprise-10.4, https://help.splunk.com/en/splunk-enterprise-security-8/administer/8.7/configuration-and-settings/pair-splunk-enterprise-security-with-splunk-soar, https://www.splunk.com/en_us/legal/splunk-cloud-security-exhibit.html
+
 ## Post-Quantum Cryptography (PQC)
 
 As of 2026-12, ES itself has no PQC settings; transport PQC is decided by the underlying Splunk Enterprise/Cloud platform (Splunk Enterprise 10.4+ supports hybrid ML-KEM on TLS 1.3; see the `splunk` skill). ES's PQC role is detection and inventory content.
@@ -243,7 +249,11 @@ As of 2026-12, ES itself has no PQC settings; transport PQC is decided by the un
 - Never alert on "classical TLS" as a notable: it is a posture metric, not a threat. Do alert on downgrade signals (a server that previously negotiated hybrid ML-KEM now negotiating classical).
 - See the `splunk` skill's `references/pqc-security.md` for ready-to-adapt SPL.
 
+Read `references/encryption.md` for storage and transport encryption, PQ status, actions and sources.
+
 ## Reference Files
+
+- `references/encryption.md` -- Storage/transport encryption, PQ status, actions and sources for ES.
 
 For core Splunk knowledge:
 - `../splunk/references/architecture.md` -- Splunk platform internals

@@ -1,6 +1,6 @@
 # SOPS: Post-Quantum Cryptography (PQC)
 
-Last verified: 2026-12-04 against vendor documentation. Claims marked [UNVERIFIED] were not confirmed in a vendor source.
+Last verified: 2026-12-05 against vendor documentation. Claims marked [UNVERIFIED] were not confirmed in a vendor source.
 
 SOPS encrypts each value with AES-256-GCM under one random data key, then stores one wrapped copy of that data key per master key (age, PGP, AWS KMS, GCP KMS, Azure Key Vault, HashiCorp Vault Transit, HuaweiCloud KMS) in the file's `sops:` metadata. Any single wrapped copy decrypts the whole file. **The file is only as quantum-safe as its weakest master key.** Encrypted SOPS files usually live in Git forever, so this is a pure harvest-now-decrypt-later (HNDL) problem.
 
@@ -25,7 +25,7 @@ SOPS encrypts each value with AES-256-GCM under one random data key, then stores
 - **age v1.4.0:** `age-keygen` generates PQ hybrid keys by default (`-pq=false` for classical X25519). age warns on any use of legacy non-PQ keys, and "Future versions of age will block encrypting with legacy non-PQ keys." age adds `age-inspect` to show recipient types and whether a file "uses post-quantum encryption". [UNVERIFIED]
 - **age library:** recipients carry labels. Encrypting to a mix of `postquantum` and non-PQ recipients in one age operation returns an incompatible-labels error [UNVERIFIED]. SOPS wraps the data key separately per master key, so it does not stop you from mixing PQ age recipients with classical age, PGP, or Azure keys in one file. Mixing is still the weakest-link problem above.
 - **Azure Key Vault backend:** hardcoded `RSA-OAEP-256`, and Azure Key Vault offers no PQC key types as of 2026-12-04 (see the `azure-key-vault` skill). No PQ path exists for this backend.
-- **PGP backend:** no PQC OpenPGP (ML-KEM composite) support found in SOPS docs or changelog [UNVERIFIED].
+- **PGP backend:** no PQC OpenPGP (ML-KEM composite) support in the SOPS CHANGELOG through 3.13.3 (checked 2026-12-05).
 - **KMS transport:** AWS KMS accepts hybrid `X25519MLKEM768` on all endpoints including FIPS (AWS docs). SOPS uses the AWS Go SDK v2 on Go 1.24+, so it offers the hybrid group by default.
 
 ## Configuration
@@ -86,14 +86,14 @@ CloudTrail `tlsDetails.keyExchange` on the KMS `Decrypt` events from your CI rol
 
 ## Gaps and roadmap
 
-- SOPS has no option to refuse classical recipients or enforce "PQ only". Enforce it in CI with the grep check above [UNVERIFIED: no such SOPS flag found].
+- SOPS has no option to refuse classical recipients or enforce "PQ only". Enforce it in CI with the grep check above (no such option in the CHANGELOG through 3.13.3, checked 2026-12-05).
 - The Azure Key Vault backend is RSA-only by design.
-- PGP PQC (OpenPGP ML-KEM) is not available in SOPS [UNVERIFIED].
+- PGP PQC (OpenPGP ML-KEM) is not available in SOPS (CHANGELOG through 3.13.3).
 - age plans to block encryption to legacy keys in a future release. Expect SOPS's age integration to follow the library [UNVERIFIED].
 
 ## Sources
 
-- https://github.com/getsops/sops/blob/main/CHANGELOG.md (3.12.0 "Age: support hybrid post-quantum identities"; fetched 2026-12-04)
+- https://github.com/getsops/sops/blob/main/CHANGELOG.md (3.12.0 "Age: support hybrid post-quantum identities"; latest 3.13.3; re-fetched 2026-12-05)
 - https://github.com/getsops/sops/blob/v3.12.0/age/keysource.go (age1pq1 / AGE-SECRET-KEY-PQ-1 parsing; fetched 2026-12-04)
 - https://github.com/getsops/sops/blob/main/azkv/keysource.go (`EncryptionAlgorithmRSAOAEP256`; fetched 2026-12-04)
 - https://github.com/getsops/sops/blob/main/go.mod (Go 1.25, filippo.io/age v1.3.1; fetched 2026-12-04)
