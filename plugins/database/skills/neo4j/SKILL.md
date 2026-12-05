@@ -500,6 +500,15 @@ driver.close()
 | **Neo4j 5.x LTS** | LTS (supported until Jun 2028) | Composite databases, quantified path patterns, block format | `references/versions/5.x.md` |
 | **Neo4j 2026.x** | Current (CalVer) | Cypher 25 default, GQL compliance, ABAC GA, vector type | `references/versions/2026.x.md` |
 
+## Post-Quantum Cryptography (PQC)
+
+**Status (vendor docs, 2026-12-04):** Follows the JDK (or netty-tcnative); JEP 527 hybrid key exchange has no release yet. No native storage encryption.
+
+- Set `server.bolt.tls_level=REQUIRED`; enable cluster and backup SSL policies.
+- Encrypt volumes.
+
+Read `references/encryption.md` for storage encryption, TLS settings, PQ status, actions and sources.
+
 ## Reference Files
 
 Load these when you need deep knowledge for a specific area:

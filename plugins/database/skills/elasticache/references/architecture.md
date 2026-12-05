@@ -365,13 +365,13 @@ Data tiering extends effective memory by using local NVMe SSD for less-frequentl
 
 **Encryption in transit (TLS):**
 - TLS 1.2/1.3 between clients and nodes, and between nodes (replication)
-- Must be enabled at cluster creation (cannot be enabled later without creating a new cluster)
+- Valkey 7.2+ and Redis OSS 7+: can be enabled on an existing cluster (transit encryption mode `preferred`, migrate clients to TLS, then `required`). Older engines must enable it at creation. Always on for serverless. Minimum TLS 1.2 for Valkey/Redis OSS from April 28, 2026; public endpoints are TLS 1.3 only. No mutual TLS.
 - Certificate: AWS provides managed certificates. Clients must trust the Amazon Root CA.
 - Performance impact: ~25% CPU overhead for TLS termination. More significant on smaller node types.
 - Connection string changes: Use `rediss://` scheme (note the double 's') instead of `redis://`
 
 **Encryption at rest:**
-- Uses AES-256 encryption
+- Cipher not stated in general AWS docs (XTS-AES-256 named for i8ge NVMe); node-based clusters must enable it at creation
 - Key management: AWS-managed key (default) or customer-managed KMS key (CMK)
 - Encrypts: data on disk (snapshots, swap files), replication data in transit to replicas (in addition to TLS)
 - No performance impact (hardware-accelerated AES)

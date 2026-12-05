@@ -1,6 +1,6 @@
 ---
 name: overview
-description: "Cross-engine database expertise for architecture selection, data modeling, and database comparison across all paradigms (RDBMS, document, key-value, wide-column, graph, time-series, search, columnar/OLAP, cloud warehouses, embedded). Use when the question is technology-agnostic: \"which database\", \"database architecture\", \"SQL vs NoSQL\", \"database comparison\", \"choose a database\", \"data modeling\", \"ACID vs BASE\", \"CAP theorem\", \"database paradigm\", \"relational vs document\", \"normalization\", \"indexing strategy\", \"partition strategy\", \"replication topology\"."
+description: "Cross-engine database expertise for architecture selection, data modeling, and database comparison across all paradigms (RDBMS, document, key-value, wide-column, graph, time-series, search, columnar/OLAP, cloud warehouses, embedded). Use when the question is technology-agnostic: \"which database\", \"database architecture\", \"SQL vs NoSQL\", \"database comparison\", \"choose a database\", \"data modeling\", \"ACID vs BASE\", \"CAP theorem\", \"database paradigm\", \"relational vs document\", \"normalization\", \"indexing strategy\", \"partition strategy\", \"replication topology\", \"database encryption comparison\", \"post-quantum database readiness\", \"PQC migration across databases\"."
 license: MIT
 ---
 
@@ -247,3 +247,4 @@ Load these for deep foundational knowledge:
 - `references/paradigm-document.md` -- When and why to choose a document store. Read when evaluating MongoDB, Couchbase, or similar.
 - `references/paradigm-keyvalue.md` -- When and why to choose a key-value store. Read when evaluating Redis, DynamoDB, or similar.
 - `references/paradigm-graph.md` -- When and why to choose a graph database. Read when evaluating Neo4j, Neptune, or similar.
+- `references/encryption-pqc-briefing.md` -- Storage and transport encryption baseline plus post-quantum (PQC) status across all 29 engines, with planning priorities and sources (vendor docs, 2026-12-04). Read for cross-engine encryption comparisons, "which databases support PQ key exchange", or PQC migration planning. For one engine, read that engine skill's `references/encryption.md`.

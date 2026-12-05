@@ -459,6 +459,14 @@ See `references/performance-tuning.md#performance-tuning` — critical PostgreSQ
 | **2.14-2.24** | Older supported | 14-17 (varies) | Multi-node removed (2.14), various compression/cagg improvements | `references/versions/2.x.md` |
 | **< 2.14** | Legacy | 13-15 | Last version with multi-node/distributed hypertables | Upgrade recommended |
 
+## Post-Quantum Cryptography (PQC)
+
+**Status (vendor docs, 2026-12-04):** Inherits PostgreSQL: hybrid key exchange via `ssl_groups` on PostgreSQL 18+. Self-hosted has no native storage encryption; Tiger Cloud encrypts with AES-256 (AWS KMS).
+
+- Self-hosted: apply the PostgreSQL TLS and volume-encryption actions.
+
+Read `references/encryption.md` for storage encryption, TLS settings, PQ status, actions and sources.
+
 ## Reference Files
 
 Load these when you need deep knowledge for a specific area:

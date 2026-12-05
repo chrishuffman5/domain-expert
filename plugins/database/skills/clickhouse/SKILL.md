@@ -519,3 +519,12 @@ LIMIT 10;
 **Version naming convention:** ClickHouse uses `YY.MM` naming (e.g., 24.8 = August 2024 release). LTS releases receive ~2 years of maintenance. Non-LTS releases are supported for approximately 6 months after the next release.
 
 **Recommendation:** Use the latest LTS version for production (25.12 LTS). Use the latest stable release for development/testing to access the newest features.
+
+## Post-Quantum Cryptography (PQC)
+
+**Status (vendor docs, 2026-12-04):** No vendor PQ statement; OpenSSL-based, so hybrid needs an OpenSSL 3.5+ build. Encrypted disks default to AES_128_CTR.
+
+- Set `<algorithm>AES_256_CTR</algorithm>` on encrypted disks.
+- Close plaintext ports and disable TLS below 1.2, including interserver and Keeper.
+
+Read `references/encryption.md` for storage encryption, TLS settings, PQ status, actions and sources.

@@ -208,6 +208,16 @@ For version-specific expertise, see:
 - `references/versions/2022.md` -- PSP optimization, ledger tables, contained AG
 - `references/versions/2025.md` -- Native vectors, RegEx, JSON index, optimized locking
 
+## Post-Quantum Cryptography (PQC)
+
+**Status (vendor docs, 2026-12-04):** No Microsoft statement that SQL Server negotiates PQ key exchange. TDE certificates/EKM keys and Always Encrypted column master keys are RSA: the largest asymmetric storage-path exposure in this plugin.
+
+- Inventory TDE protectors and column master keys (algorithm, size, backup location).
+- Use AES_256 DEKs; re-key AES_128/3DES databases.
+- Move clients to TDS 8.0 (`Encrypt=Strict`) for TLS 1.3 on 2022+.
+
+Read `references/encryption.md` for storage encryption, TLS settings, PQ status, actions and sources.
+
 ## Reference Files
 
 Load these when you need deep knowledge for a specific area:

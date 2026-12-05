@@ -389,3 +389,11 @@ This pattern separates metadata (fast DynamoDB lookup) from bulk data (cheap S3 
 8. **GSI projection** -- Use KEYS_ONLY or INCLUDE (not ALL) to reduce GSI storage and write costs
 9. **Batch operations** -- BatchWriteItem and BatchGetItem reduce per-request overhead
 10. **Enable DynamoDB table class** -- Use STANDARD_INFREQUENT_ACCESS for tables with infrequent reads (up to 60% lower storage cost)
+
+## Post-Quantum Cryptography (PQC)
+
+**Status (vendor docs, 2026-12-04):** Hybrid PQ key exchange is live on non-FIPS endpoints; clients must be updated. FIPS endpoints and DAX are "coming soon".
+
+- Update AWS SDKs/CRT so clients negotiate PQ key exchange.
+
+Read `references/encryption.md` for storage encryption, TLS settings, PQ status, actions and sources.

@@ -376,3 +376,12 @@ The most common Cosmos DB issue. Caused by exceeding provisioned RU/s:
 2. Check partition key statistics in the portal or via REST API
 3. If one partition is much larger or hotter than others, consider hierarchical partition keys or a different partition key
 4. After a split, throughput is automatically redistributed -- monitor for transient 429s during splits
+
+## Post-Quantum Cryptography (PQC)
+
+**Status (vendor docs, 2026-12-04):** No vendor PQ statement. Optional customer-managed key is an RSA key in Key Vault (asymmetric wrap) and must be chosen at account creation.
+
+- Decide on CMK before account creation; use RSA 3072+.
+- Record the CMK in the PQC asymmetric-key inventory.
+
+Read `references/encryption.md` for storage encryption, TLS settings, PQ status, actions and sources.
