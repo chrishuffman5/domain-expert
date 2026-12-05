@@ -480,6 +480,15 @@ LATENCY RESET                              # reset tracking
 | **Redis 7.4** | Supported | Hash field expiration, new cluster commands | `references/versions/7.4.md` |
 | **Redis 7.2** | Supported (EOL Feb 2026) | Client-side caching improvements, WAITAOF, sharded pub/sub | `references/versions/7.2.md` |
 
+## Post-Quantum Cryptography (PQC)
+
+**Status (vendor docs, 2026-12-04):** Not documented. `tls-groups` (8.12+) on an OpenSSL 3.5+ build is the control point. No native storage encryption: RDB/AOF are plaintext.
+
+- Enable TLS on client, replication and cluster bus; set `port 0`.
+- Encrypt the volume holding RDB/AOF.
+
+Read `references/encryption.md` for storage encryption, TLS settings, PQ status, actions and sources.
+
 ## Reference Files
 
 Load these when you need deep knowledge for a specific area:

@@ -450,3 +450,12 @@ System:              https://<endpoint>:8182/system
 - You need a single-server embedded graph (Neo4j Community)
 - Analytics on tabular/columnar data (Redshift, Athena)
 - Your graph fits in memory on a single machine and you want open-source flexibility (Neo4j, JanusGraph)
+
+## Post-Quantum Cryptography (PQC)
+
+**Status (vendor docs, 2026-12-04):** Not listed on AWS's PQ readiness page. Storage encryption only at cluster creation; TLS 1.3 from engine 1.3.2.0.
+
+- Create clusters encrypted with a customer managed KMS key.
+- Run engine 1.3.2.0+ for TLS 1.3.
+
+Read `references/encryption.md` for storage encryption, TLS settings, PQ status, actions and sources.

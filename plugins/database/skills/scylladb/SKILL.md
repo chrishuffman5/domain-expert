@@ -489,6 +489,15 @@ ScyllaDB supports the same consistency levels as Cassandra:
 | **ScyllaDB 2025.1** | Supported LTS | Tablets default, tablet merge, strongly consistent topology/auth/service levels, unified codebase, source-available | `references/versions/2025.1.md` |
 | **ScyllaDB 6.x** | Legacy (open-source EOL) | Tablets introduced (6.0), zero-token nodes (6.2), Alternator RBAC (6.2) | Not covered (upgrade recommended) |
 
+## Post-Quantum Cryptography (PQC)
+
+**Status (vendor docs, 2026-12-04):** No vendor PQ statement. Encryption at rest defaults to AES-128; client encryption is disabled by default.
+
+- Set `secret_key_strength: 256` with a KMS/KMIP key provider.
+- Enable client-to-node and node-to-node TLS.
+
+Read `references/encryption.md` for storage encryption, TLS settings, PQ status, actions and sources.
+
 ## Reference Files
 
 Load these when you need deep knowledge for a specific area:

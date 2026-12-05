@@ -451,6 +451,15 @@ See `references/monitoring.md#monitoring-currentop-serverstatus-profiler` — db
 | **MongoDB 7.0** | Supported | Compound wildcard indexes, Queryable Encryption GA, ShardingReady | `references/versions/7.0.md` |
 | **MongoDB 6.0** | End of Life (projected) | Queryable Encryption preview, cluster-to-cluster sync, time-series improvements | `references/versions/6.0.md` |
 
+## Post-Quantum Cryptography (PQC)
+
+**Status (vendor docs, 2026-12-04):** No vendor PQ statement. Linux builds follow OpenSSL (3.5+ needed for hybrid); Windows/macOS follow the OS TLS stack. Storage encryption is Enterprise only.
+
+- Run `net.tls.mode: requireTLS` on all members.
+- Enterprise on Linux: AES256-GCM with a KMIP master key.
+
+Read `references/encryption.md` for storage encryption, TLS settings, PQ status, actions and sources.
+
 ## Reference Files
 
 Load these when you need deep knowledge for a specific area:

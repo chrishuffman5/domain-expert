@@ -546,6 +546,14 @@ See `references/advanced-usage.md#ecosystem` — Litestream replication, rqlite 
 
 10. **Running VACUUM on a production database without planning** -- VACUUM rewrites the entire database, doubling disk space temporarily and taking exclusive lock. Consider `PRAGMA auto_vacuum = INCREMENTAL` with `PRAGMA incremental_vacuum` instead.
 
+## Post-Quantum Cryptography (PQC)
+
+**Status (vendor docs, 2026-12-04):** Not applicable to the in-process engine. Core has no storage encryption; SEE (AES-256 OFB recommended) or SQLCipher provide it.
+
+- Use SEE or SQLCipher with keys from the platform keystore, never hard-coded.
+
+Read `references/encryption.md` for storage encryption, TLS settings, PQ status, actions and sources.
+
 ## Reference Files
 
 Load these when you need deep knowledge for a specific area:

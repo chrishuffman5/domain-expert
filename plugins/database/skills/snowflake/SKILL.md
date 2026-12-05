@@ -528,3 +528,11 @@ See `references/troubleshooting.md` — diagnostic sequences and fixes for slow 
 | HIPAA/PCI/SOC2/FedRAMP | No | No | Yes |
 | Customer-managed keys (CMK) | No | No | Yes |
 | Private connectivity (AWS PrivateLink, Azure Private Link) | No | No | Yes |
+
+## Post-Quantum Cryptography (PQC)
+
+**Status (vendor docs, 2026-12-04):** No vendor PQ statement (searched). Storage is always-on AES; TLS 1.2 and 1.3.
+
+- Enable periodic rekeying (Enterprise) and Tri-Secret Secure where customer key control is required.
+
+Read `references/encryption.md` for storage encryption, TLS settings, PQ status, actions and sources.

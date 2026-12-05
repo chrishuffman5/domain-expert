@@ -452,3 +452,12 @@ Databricks Connect allows running Spark code from local IDEs (VS Code, IntelliJ,
 4. Check for missing auto-termination on interactive clusters
 5. Identify large or frequently running jobs that could benefit from serverless or spot instances
 6. Solutions: enforce cluster policies, migrate to serverless, set auto-termination, use spot instances
+
+## Post-Quantum Cryptography (PQC)
+
+**Status (vendor docs, 2026-12-04):** No vendor PQ statement. Worker-to-worker traffic is unencrypted by default.
+
+- Enable inter-worker encryption (init script or encrypting instance families).
+- Use customer-managed keys for managed services and workspace storage (Enterprise).
+
+Read `references/encryption.md` for storage encryption, TLS settings, PQ status, actions and sources.

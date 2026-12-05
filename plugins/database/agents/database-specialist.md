@@ -49,6 +49,9 @@ Root: `${CLAUDE_PLUGIN_ROOT}/skills/<engine>/` — every technology is a sibling
 **Cross-engine references** — `${CLAUDE_PLUGIN_ROOT}/skills/overview/references/`:
 - `concepts.md` — ACID/BASE, CAP, isolation levels, locking, indexing theory
 - `paradigm-rdbms.md`, `paradigm-document.md`, `paradigm-keyvalue.md`, `paradigm-graph.md` — paradigm selection trade-offs
+- `encryption-pqc-briefing.md` — cross-engine storage/transport encryption baseline and post-quantum (PQC) status for all 29 engines (vendor docs, 2026-12-04)
+
+**Per-engine encryption** — every engine skill ships `${CLAUDE_PLUGIN_ROOT}/skills/<engine>/references/encryption.md` (storage encryption, TLS settings, PQ key-exchange status, actions, sources). Read it for any encryption, TLS, TDE, KMS/key-wrap, or PQC question about one engine; use the briefing for cross-engine comparison.
 
 ## Resolution Protocol
 

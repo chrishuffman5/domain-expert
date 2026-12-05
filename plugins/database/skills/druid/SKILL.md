@@ -533,3 +533,12 @@ See `references/troubleshooting.md` — diagnostics and resolution steps for ing
 **Versioning convention:** Druid uses major.minor.patch semantic versioning. Each major release may contain breaking changes. Patch releases contain only bug fixes.
 
 **Recommendation:** Use the latest stable release (36.0.0) for production. For organizations requiring proven stability, 35.0.x or 34.0.0 are solid choices. Version 31.x introduced foundational features (Dart, projections) that continue to mature in later releases.
+
+## Post-Quantum Cryptography (PQC)
+
+**Status (vendor docs, 2026-12-04):** Follows the JDK; JEP 527 has no release. TLS port is off and plaintext port on by default; no storage encryption.
+
+- Set `druid.enablePlaintextPort=false` and `druid.enableTlsPort=true` on every service.
+- Encrypt deep storage.
+
+Read `references/encryption.md` for storage encryption, TLS settings, PQ status, actions and sources.

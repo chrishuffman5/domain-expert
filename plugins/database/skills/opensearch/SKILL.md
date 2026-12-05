@@ -544,3 +544,12 @@ Amazon OpenSearch Serverless is a serverless deployment option for OpenSearch on
 ## Troubleshooting Decision Tree
 
 See `references/troubleshooting.md#troubleshooting-decision-tree` — symptom-first routing tree (cluster health, slow search, memory pressure, indexing throughput, security, ISM, k-NN, ES migration) to the relevant diagnostics/best-practices section.
+
+## Post-Quantum Cryptography (PQC)
+
+**Status (vendor docs, 2026-12-04):** Follows the JDK; Amazon OpenSearch Service is not listed on AWS's PQ page. REST TLS is optional by default.
+
+- Enable REST TLS and restrict protocols to TLSv1.3/TLSv1.2.
+- Encrypt manual-snapshot buckets (the service does not).
+
+Read `references/encryption.md` for storage encryption, TLS settings, PQ status, actions and sources.

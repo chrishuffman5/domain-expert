@@ -243,6 +243,15 @@ SELECT /*+ GROUP_INDEX(t1, idx_grp) */ col1, COUNT(*) FROM t1 GROUP BY col1;
 | **MariaDB 10.11** | LTS (EOL Feb 2028) | password_reuse_check, NATURAL_SORT_KEY, perf boost | `references/versions/10.11.md` |
 | **MariaDB 10.6** | LTS (EOL Jul 2026) | Atomic DDL, JSON_TABLE, Oracle compat | `references/versions/10.6.md` |
 
+## Post-Quantum Cryptography (PQC)
+
+**Status (vendor docs, 2026-12-04):** MariaDB docs silent; AWS lists RDS for MariaDB 12.3.3+ as PQ-capable (opt-in). Self-managed PQ depends on an OpenSSL 3.5+ build.
+
+- Check `version_ssl_library` before planning PQC.
+- Encrypt Aria, binlogs and temp files, not only InnoDB.
+
+Read `references/encryption.md` for storage encryption, TLS settings, PQ status, actions and sources.
+
 ## Reference Files
 
 Load these when you need deep knowledge for a specific area:

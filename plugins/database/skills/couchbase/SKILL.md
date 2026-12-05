@@ -425,6 +425,15 @@ EXPLAIN SELECT ...;
 | **Couchbase 7.6** | Supported (EOL Mar 2027) | Change history, Couchstore-to-Magma migration, enhanced FTS | `references/versions/7.x.md` |
 | **Couchbase 7.2** | Supported (EOL Jul 2026) | Time series, cost-based Analytics optimizer, change history | `references/versions/7.x.md` |
 
+## Post-Quantum Cryptography (PQC)
+
+**Status (vendor docs, 2026-12-04):** No vendor PQ statement. Minimum TLS 1.2 by default, 1.3 available; encryption at rest is Enterprise only.
+
+- Set TLS minimum 1.3 and cluster encryption level `strict`.
+- Set the master password or back KEKs with KMS/KMIP.
+
+Read `references/encryption.md` for storage encryption, TLS settings, PQ status, actions and sources.
+
 ## Reference Files
 
 Load these when you need deep knowledge for a specific area:

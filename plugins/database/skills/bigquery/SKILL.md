@@ -490,3 +490,11 @@ PRIMARY KEY (customer_id) NOT ENFORCED;
 2. Common errors: quota exceeded (per-table, per-project), invalid rows (schema mismatch), table not found
 3. For Storage Write API: check connection errors, stream finalization failures, offset issues in exactly-once mode
 4. Solutions: implement exponential backoff, batch rows to reduce API call overhead, switch from legacy inserts to Storage Write API for higher throughput and lower cost
+
+## Post-Quantum Cryptography (PQC)
+
+**Status (vendor docs, 2026-12-04):** Google documents ML-KEM in the internal ALTS handshake; client-to-edge PQ status is not stated. Storage always-on AES; CMEK available.
+
+- Use CMEK with dataset defaults for regulated data.
+
+Read `references/encryption.md` for storage encryption, TLS settings, PQ status, actions and sources.

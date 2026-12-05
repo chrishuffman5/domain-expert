@@ -484,3 +484,12 @@ influxdb3 create token --read-db mydb --write-db mydb --description "app token"
 | Second (s) | Low-frequency data, IoT | `precision=s` |
 
 Choose the coarsest precision that meets your needs -- it reduces storage and improves compression.
+
+## Post-Quantum Cryptography (PQC)
+
+**Status (vendor docs, 2026-12-04):** No vendor PQ statement. InfluxDB 3 has native TLS (`--tls-cert`, `--tls-key`, `--tls-minimum-version`); OSS has no storage encryption.
+
+- Enable native TLS with `tls-1.3` minimum on InfluxDB 3.
+- Encrypt the object store and volumes.
+
+Read `references/encryption.md` for storage encryption, TLS settings, PQ status, actions and sources.

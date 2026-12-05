@@ -236,6 +236,15 @@ innodb_file_per_table = ON               # each table gets its own .ibd file
 | **MySQL 8.4 LTS** | Premier Support ~Apr 2029 | GTID Tags, auto histograms, dedicated_server ON | `references/versions/8.4.md` |
 | **MySQL 9.x** | Innovation (short-lived) | VECTOR type, JavaScript Stored Programs | `references/versions/9.x.md` |
 
+## Post-Quantum Cryptography (PQC)
+
+**Status (vendor docs, 2026-12-04):** Documented in the 26.7 manual: with OpenSSL 3.5+, PQ groups are preferred by default with classical fallback (`force_pqc` off). Earlier versions: no PQC statement.
+
+- Plan 26.x on OpenSSL 3.5+; verify with `SHOW SESSION STATUS LIKE 'Tls_key_exchange_algorithm'`.
+- Enable redo, undo and binlog encryption (off by default).
+
+Read `references/encryption.md` for storage encryption, TLS settings, PQ status, actions and sources.
+
 ## Reference Files
 
 Load these when you need deep knowledge for a specific area:

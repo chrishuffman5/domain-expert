@@ -154,6 +154,15 @@ See the matching version reference for features, migration, and compatibility:
 
 When the user mentions version-specific features, compatibility questions, or migration scenarios, see the matching `references/versions/<v>.md` file. If the version is unknown, ask the user or check `V$VERSION` / `PRODUCT_COMPONENT_VERSION`.
 
+## Post-Quantum Cryptography (PQC)
+
+**Status (vendor docs, 2026-12-04):** Documented for 26ai: ML-KEM and ML-DSA on TLS 1.3, `TLS_KEY_EXCHANGE_GROUPS` defaults to `hybrid`. 19c is classical-only today.
+
+- Keep the 26ai hybrid default; both ends must be 26ai.
+- Retire 3DES168 tablespaces and PKI-based TDE keys (desupported in 23ai).
+
+Read `references/encryption.md` for storage encryption, TLS settings, PQ status, actions and sources.
+
 ## References
 
 - `references/architecture.md` — Deep dive into memory, processes, and storage
