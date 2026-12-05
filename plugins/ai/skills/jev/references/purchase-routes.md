@@ -183,7 +183,9 @@ Not a sales route: Modal ran jev inference for TypeSafe ("served 1 trillion toke
 
 ## Look-alikes to reject
 
-No vendor source covers these look-alikes; the warnings stand, but their details are [UNVERIFIED]. Links to them are deliberately omitted.
+> Source: https://builder.aws.com/content/3K0rpiZCCJzqYrmxpWFuJtGotsx/jev-on-aws-building-fast-ai-decision-layers-with-aws (community)
+
+The AWS Marketplace look-alike listing is not linked; its details are [UNVERIFIED].
 
 - **AWS Marketplace "JEV-27B Decision Model" (seller Warp Drive) is not TypeSafe's Jev.** It is a self-hosted AMI/CloudFormation stack on a g6e GPU in your own account (OpenAI-compatible API plus `/v1/decide`), described as an Apache-2.0 base with a decision LoRA head, priced at a 5-day free trial then $0.02/hour plus AWS infrastructure. The listing never mentions TypeSafe [UNVERIFIED]. Never present it as jev on AWS.
 - **Never use the `jevai[.]info` endpoint.** A community AWS Builder article POSTs to a `/v1/systemone` path on `jevai[.]info`, a non-TypeSafe domain. The official endpoint is `https://api.typesafe.ai`. Sending a key or data there would hand both to an unknown party.
@@ -242,5 +244,6 @@ No vendor source covers these look-alikes; the warnings stand, but their details
 - https://www.baseten.co/library/
 - https://www.edenai.co/docs
 - https://modal.com/blog/typesafeai-case-study
+- https://builder.aws.com/content/3K0rpiZCCJzqYrmxpWFuJtGotsx/jev-on-aws-building-fast-ai-decision-layers-with-aws (community; endpoint NOT to be used)
 
 Fetched: 2026-11-13

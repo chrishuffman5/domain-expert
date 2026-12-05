@@ -62,7 +62,7 @@ if [[ -n "$BREW_PREFIX" ]] && [[ "$ACTUAL_PREFIX" != "$BREW_PREFIX" ]]; then
   warn "Homebrew prefix ($ACTUAL_PREFIX) does not match expected for this arch ($BREW_PREFIX)"
   if [[ "$ARCH" == "arm64" ]] && [[ "$ACTUAL_PREFIX" == "/usr/local" ]]; then
     warn "Intel Homebrew detected on Apple Silicon -- may be a Rosetta 2 install"
-    info "Consider migrating: https://github.com/nicoverbruggen/homebrew-migration-guide"
+    info "Consider migrating to a native arm64 Homebrew under /opt/homebrew"
   fi
 else
   pass "Homebrew prefix matches expected location for $ARCH"

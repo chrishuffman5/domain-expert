@@ -63,7 +63,7 @@ IOS-XE supports three families of YANG models:
 | OpenConfig | Vendor-neutral subset | Multi-vendor environments |
 | IETF | Standards-based minimal | Basic interface/routing state |
 
-Models are published per-release at `github.com/YangModels/yang/tree/master/vendor/cisco/xe`.
+Models are published per-release in the community YangModels `yang` repository under `vendor/cisco/xe` (unofficial community org; vet first) [UNVERIFIED].
 
 ### Programmability Interfaces
 

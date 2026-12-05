@@ -60,11 +60,10 @@ No official LlamaIndex, DSPy, CrewAI, Haystack or Zapier integration was found f
 
 ## Community tools (community tier; never present as TypeSafe-endorsed)
 
-> Source: https://github.com/jkudish/jev-mcp (community)
-> Source: https://github.com/leepokai/jev-guard (community)
+No vendor source covers these tools; every claim below is [UNVERIFIED] and the tools are unvetted. Do not install them without your own review.
 
-- **jev-mcp** (`@jkudish/jev-mcp`, ~578 stars, Node ≥ 22): grew from one tool to 12 (`jev_verify`, `jev_screen`, `jev_noul`, `jev_find`, `jev_rerank`, `jev_classify`, `jev_decide`, `jev_compare`, `jev_extract`, `jev_audit`, `jev_review`, `jev_gate`). Providers: TypeSafe direct, OpenRouter, Cloudflare, Vercel. `jev_screen` is advisory only; HTTP mode needs `JEV_MCP_AUTH_TOKEN` unless loopback. Author calls it early software. For building MCP servers generally, use `mcp`.
-- **jev-guard** (~153 stars): tool-call hook for Claude Code, Codex, Copilot CLI, Gemini CLI, Cursor and others. **Fails open by default** when jev is unreachable (`JEV_GUARD_FAIL_CLOSED` flips it); "a guardrail, not a sandbox".
+- **jev-mcp** (`@jkudish/jev-mcp`, ~578 stars, Node ≥ 22): grew from one tool to 12 (`jev_verify`, `jev_screen`, `jev_noul`, `jev_find`, `jev_rerank`, `jev_classify`, `jev_decide`, `jev_compare`, `jev_extract`, `jev_audit`, `jev_review`, `jev_gate`). Providers: TypeSafe direct, OpenRouter, Cloudflare, Vercel. `jev_screen` is advisory only; HTTP mode needs `JEV_MCP_AUTH_TOKEN` unless loopback. Author calls it early software [UNVERIFIED]. For building MCP servers generally, use `mcp`.
+- **jev-guard** (~153 stars): tool-call hook for Claude Code, Codex, Copilot CLI, Gemini CLI, Cursor and others. **Fails open by default** when jev is unreachable (`JEV_GUARD_FAIL_CLOSED` flips it); "a guardrail, not a sandbox" [UNVERIFIED].
 
 These tools treat jev as an **advisory signal**, never as the enforcement point.
 
@@ -87,7 +86,5 @@ These tools treat jev as an **advisory signal**, never as the enforcement point.
 - https://github.com/typesafe-ai
 - https://github.com/typesafe-ai/skills
 - https://docs.typesafe.ai/agent-skill.md
-- https://github.com/jkudish/jev-mcp (community)
-- https://github.com/leepokai/jev-guard (community)
 
 Fetched: 2026-11-13

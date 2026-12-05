@@ -75,7 +75,7 @@ In code, `ServerConnection::negotiated_key_exchange_group()` exposes the group a
 - https://docs.rs/crate/rustls/latest/source/src/crypto/aws_lc_rs/mod.rs (fetched 2026-12-04)
 - https://docs.rs/crate/rustls/latest/source/src/manual/defaults.rs (fetched 2026-12-04)
 - https://docs.rs/crate/rustls-post-quantum/0.2.4 (fetched 2026-12-04)
-- https://github.com/ctz/rustls/releases (fetched 2026-12-04)
+- https://github.com/rustls/rustls/releases (fetched 2026-12-04)
 - https://docs.aws.amazon.com/sdkref/latest/guide/pqtls-details.html (fetched 2026-12-04)
 - https://aws.amazon.com/blogs/security/aws-lc-fips-3-0-first-cryptographic-library-to-include-ml-kem-in-fips-140-3-validation (fetched 2026-12-04, search listing only)
 - https://datatracker.ietf.org/doc/rfc9964/ (fetched 2026-12-04)

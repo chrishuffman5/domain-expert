@@ -72,7 +72,7 @@ Maintain an audit trail that identifies model checkpoint, package version, featu
 
 ## Licensing, hosting, and price
 
-The official GitHub repository describes the project as open source with a permissive license, and the official Hugging Face model card lists BSD-3-Clause. The inspected repository says there is no hosted inference provider listed for the model card. No public hosted price was found in inspected official pages because no official hosted inference offer was identified there.
+The official GitHub repository describes the project as open source with a permissive license, and the Hugging Face model card (author's personal account) lists BSD-3-Clause [UNVERIFIED]. The inspected repository says there is no hosted inference provider listed for the model card. No public hosted price was found in inspected official pages because no official hosted inference offer was identified there.
 
 Verify license terms for both code and the exact checkpoint distribution before commercial or regulated use. A permissive project description is not a substitute for reading the license file and any separate data, dependency, or checkpoint terms. Recheck the official sources at adoption time.
 
@@ -80,17 +80,15 @@ Local operation shifts cost to infrastructure and maintenance: GPU capacity if n
 
 
 > Source: https://github.com/soda-inria/tabicl/blob/main/LICENSE
-> Source: https://huggingface.co/jingang/TabICL
 
 ## Adoption evidence
 
-The official GitHub repository showed 1.4k stars when inspected on 2026-10-16. This is a cumulative interest/discovery proxy, not a measure of active installations or production inference. The Hugging Face model card says downloads are not tracked and that the model is not deployed by an Inference Provider. The evidence therefore does not support a download-based or hosted-traffic rank.
+The official GitHub repository showed 1.4k stars when inspected on 2026-10-16. This is a cumulative interest/discovery proxy, not a measure of active installations or production inference. The Hugging Face model card says downloads are not tracked and that the model is not deployed by an Inference Provider [UNVERIFIED]. The evidence therefore does not support a download-based or hosted-traffic rank.
 
 TabICLv2 is selected for an open, distinct tabular prediction category with a visible research and implementation ecosystem. Its adoption evidence is weaker and less comparable than direct hosted token/request telemetry. Do not describe it as one of the most-used models on the basis of repository stars.
 
 
 > Source: https://github.com/soda-inria/tabicl
-> Source: https://huggingface.co/jingang/TabICL
 
 ## Alternatives and boundaries
 

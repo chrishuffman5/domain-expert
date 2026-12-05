@@ -37,7 +37,7 @@ Use the exact edition and artifacts that will run in production. A repository li
 ## Verification Procedure
 
 1. Identify every production artifact, transitive image, plugin, and required operational feature.
-2. Verify the license from the upstream repository and the OSI-approved license list. Record mixed-license and open-core directories separately.
+2. Verify the license from the upstream repository and the [OSI license list](https://opensource.org/licenses). Record mixed-license and open-core directories separately.
 3. Verify the supported release and security-advisory channel. Reject end-of-life branches and undocumented binaries.
 4. Review upstream hardening guidance against the proposed topology. Product capability does not prove deployment safety.
 5. Check release provenance, signatures, checksums, SBOM availability, maintainer controls, and repository posture. Treat missing evidence as a risk, not as success.
@@ -103,6 +103,7 @@ Use the exact edition and artifacts that will run in production. A repository li
 - [Linkerd release channels](https://linkerd.io/releases/)
 - [OpenTofu repository and license](https://github.com/opentofu/opentofu)
 - [HashiCorp licensing FAQ](https://www.hashicorp.com/en/bsl)
+- [OSI AGPL-3.0 entry](https://opensource.org/license/agpl-v3)
 - [Apache CloudStack](https://cloudstack.apache.org/)
 - [OpenStack](https://www.openstack.org/)
 

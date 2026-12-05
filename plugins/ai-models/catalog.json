@@ -3218,20 +3218,19 @@
       "limitations": [
         "Not a generalized semantic decision model: it predicts labels/values from structured training and test rows",
         "Requires a suitable labeled dataset and local benchmark validation",
-        "Repository-star count is a weak adoption proxy; the official Hugging Face model card says downloads are not tracked and no inference provider deploys the model",
+        "Repository-star count is a weak adoption proxy; the Hugging Face model card (author's personal account) says downloads are not tracked and no inference provider deploys the model [UNVERIFIED]",
         "Large datasets may require GPU or CPU/disk offloading; the project notes accuracy can degrade at larger sizes"
       ],
       "adoption": {
-        "signal": "Official repository showed 1.4k GitHub stars; official Hugging Face model card states downloads are not tracked",
+        "signal": "Official repository showed 1.4k GitHub stars; Hugging Face model card (author's personal account) states downloads are not tracked [UNVERIFIED]",
         "scope": "Cumulative repository stars are a discovery/interest proxy rather than active deployment; no download telemetry is available on the inspected card",
         "date": "2026-10-16",
-        "source": "https://github.com/soda-inria/tabicl; https://huggingface.co/jingang/TabICL"
+        "source": "https://github.com/soda-inria/tabicl; Hugging Face model card on the author's personal account (URL removed: personal accounts not allowed)"
       },
       "sources": [
         "https://github.com/soda-inria/tabicl",
         "https://github.com/soda-inria/tabicl/releases",
         "https://github.com/soda-inria/tabicl/blob/main/LICENSE",
-        "https://huggingface.co/jingang/TabICL",
         "https://arxiv.org/abs/2602.11139"
       ],
       "retrieved": "2026-10-16",

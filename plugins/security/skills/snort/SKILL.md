@@ -280,8 +280,8 @@ tar -xzf snort3-rules.tar.gz -C /etc/snort/rules/
 
 **pulledpork3 automation:**
 ```bash
-# Install pulledpork3
-git clone https://github.com/shirkdog/pulledpork3.git
+# Install pulledpork3 (community tool, not published by Cisco/Snort; vet its source first)
+git clone <pulledpork3-repo-url> pulledpork3
 cd pulledpork3
 pip3 install -r requirements.txt
 

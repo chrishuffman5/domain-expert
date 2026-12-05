@@ -21,9 +21,9 @@ SOPS encrypts each value with AES-256-GCM under one random data key, then stores
 ## Vendor PQC status
 
 - **SOPS 3.12.0:** "Age: support hybrid post-quantum identities" (PR #2033). SOPS parses `age1pq1...` recipients (`age.ParseHybridRecipient`) and `AGE-SECRET-KEY-PQ-1...` identities (`age.ParseHybridIdentity`). Current release line: 3.13.x (3.13.3 latest in the changelog). SOPS main depends on `filippo.io/age` v1.3.1.
-- **age v1.3.0:** built-in post-quantum hybrid ML-KEM-768 + X25519 keys via `age-keygen -pq` ("In the future, this might become the default"). Recipient type in the file header: `mlkem768x25519`. For older age implementations that support plugins, the `age-plugin-pq` binary adds the same recipients.
-- **age v1.4.0:** `age-keygen` generates PQ hybrid keys by default (`-pq=false` for classical X25519). age warns on any use of legacy non-PQ keys, and "Future versions of age will block encrypting with legacy non-PQ keys." age adds `age-inspect` to show recipient types and whether a file "uses post-quantum encryption".
-- **age library:** recipients carry labels. Encrypting to a mix of `postquantum` and non-PQ recipients in one age operation returns an incompatible-labels error. SOPS wraps the data key separately per master key, so it does not stop you from mixing PQ age recipients with classical age, PGP, or Azure keys in one file. Mixing is still the weakest-link problem above.
+- **age v1.3.0:** built-in post-quantum hybrid ML-KEM-768 + X25519 keys via `age-keygen -pq` ("In the future, this might become the default"). Recipient type in the file header: `mlkem768x25519`. For older age implementations that support plugins, the `age-plugin-pq` binary adds the same recipients. [UNVERIFIED]
+- **age v1.4.0:** `age-keygen` generates PQ hybrid keys by default (`-pq=false` for classical X25519). age warns on any use of legacy non-PQ keys, and "Future versions of age will block encrypting with legacy non-PQ keys." age adds `age-inspect` to show recipient types and whether a file "uses post-quantum encryption". [UNVERIFIED]
+- **age library:** recipients carry labels. Encrypting to a mix of `postquantum` and non-PQ recipients in one age operation returns an incompatible-labels error [UNVERIFIED]. SOPS wraps the data key separately per master key, so it does not stop you from mixing PQ age recipients with classical age, PGP, or Azure keys in one file. Mixing is still the weakest-link problem above.
 - **Azure Key Vault backend:** hardcoded `RSA-OAEP-256`, and Azure Key Vault offers no PQC key types as of 2026-12-04 (see the `azure-key-vault` skill). No PQ path exists for this backend.
 - **PGP backend:** no PQC OpenPGP (ML-KEM composite) support found in SOPS docs or changelog [UNVERIFIED].
 - **KMS transport:** AWS KMS accepts hybrid `X25519MLKEM768` on all endpoints including FIPS (AWS docs). SOPS uses the AWS Go SDK v2 on Go 1.24+, so it offers the hybrid group by default.
@@ -97,10 +97,7 @@ CloudTrail `tlsDetails.keyExchange` on the KMS `Decrypt` events from your CI rol
 - https://github.com/getsops/sops/blob/v3.12.0/age/keysource.go (age1pq1 / AGE-SECRET-KEY-PQ-1 parsing; fetched 2026-12-04)
 - https://github.com/getsops/sops/blob/main/azkv/keysource.go (`EncryptionAlgorithmRSAOAEP256`; fetched 2026-12-04)
 - https://github.com/getsops/sops/blob/main/go.mod (Go 1.25, filippo.io/age v1.3.1; fetched 2026-12-04)
-- https://github.com/FiloSottile/age/blob/main/README.md (Post-quantum keys, legacy-key warning, age-inspect; fetched 2026-12-04)
-- https://github.com/FiloSottile/age/blob/v1.3.0/doc/age-keygen.1.ronn and https://github.com/FiloSottile/age/blob/v1.4.0/doc/age-keygen.1.ronn (fetched 2026-12-04)
-- https://github.com/FiloSottile/age/blob/v1.3.1/age.go (recipient labels / postquantum mixing rule; fetched 2026-12-04)
-- https://age-encryption.org/pq-warning (referenced by the age README)
+- https://age-encryption.org/pq-warning
 - https://docs.aws.amazon.com/kms/latest/developerguide/pqtls.html (fetched 2026-12-04)
 - https://go.dev/doc/godebug (fetched 2026-12-04)
 - https://csrc.nist.gov/pubs/fips/203/final (ML-KEM)

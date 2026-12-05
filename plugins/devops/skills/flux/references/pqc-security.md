@@ -22,7 +22,7 @@ Flux controllers (source-controller, kustomize-controller, helm-controller, noti
 - **Go**: Go 1.24+ offers `X25519MLKEM768` by default when `CurvePreferences` is nil and the main module's `go.mod` `go` line is >= 1.24 (GODEBUG `tlsmlkem`). Mixed Go generations (Go 1.23 draft Kyber vs Go 1.24 ML-KEM) silently fall back to classical. Sources: Go GODEBUG docs, Kubernetes PQC blog.
 - **Flux controllers**: Go version per controller release and whether any controller sets `CurvePreferences` are [UNVERIFIED]. Check the controller release notes or the `go.mod` in each controller repository at the tag you run.
 - **Kubernetes**: v1.33+ API servers are PQ by default. Source: Kubernetes PQC blog.
-- **SOPS**: SOPS 3.12.0 supports hybrid post-quantum age identities (`age1pq1...` recipients, `AGE-SECRET-KEY-PQ-1...` identities); age 1.3.0 added ML-KEM-768 + X25519 keys and age 1.4.0 makes them the default. Whether your Flux kustomize-controller release vendors SOPS 3.12+ and accepts PQ identities in the decryption Secret is [UNVERIFIED]. Sources: SOPS changelog, age README.
+- **SOPS**: SOPS 3.12.0 supports hybrid post-quantum age identities (`age1pq1...` recipients, `AGE-SECRET-KEY-PQ-1...` identities); age 1.3.0 added ML-KEM-768 + X25519 keys and age 1.4.0 makes them the default [UNVERIFIED]. Whether your Flux kustomize-controller release vendors SOPS 3.12+ and accepts PQ identities in the decryption Secret is [UNVERIFIED]. Sources: SOPS changelog.
 - **Cloud KMS for SOPS**: AWS KMS and Google Cloud KMS endpoints accept hybrid ML-KEM TLS; Azure Key Vault has no PQC key types, and SOPS wraps with RSA-OAEP-256 there (stored ciphertext is HNDL). Sources: AWS PQ TLS docs, Google Cloud PQC roadmap, SOPS `azkv` source.
 - **Signatures**: cosign/Sigstore ML-DSA is roadmap/experimental (Sigstore published PQC plans) [UNVERIFIED production support]; no PQ OpenPGP in Flux [UNVERIFIED].
 
@@ -76,7 +76,6 @@ To see what a controller actually offers, capture its ClientHello (for example w
 - Kubernetes blog, "Post-Quantum Cryptography in Kubernetes": https://www.kubernetes.dev/blog/2025/07/18/pqc-in-k8s/ (fetched 2026-12-04 by an earlier agent)
 - SOPS changelog (3.12.0 "Age: support hybrid post-quantum identities"): https://github.com/getsops/sops/blob/main/CHANGELOG.md (fetched 2026-12-04 by an earlier agent)
 - SOPS Azure Key Vault key source (`EncryptionAlgorithmRSAOAEP256`): https://github.com/getsops/sops/blob/main/azkv/keysource.go (fetched 2026-12-04 by an earlier agent)
-- age README (post-quantum keys, `age-inspect`): https://github.com/FiloSottile/age/blob/main/README.md (fetched 2026-12-04 by an earlier agent)
 - AWS KMS hybrid PQ TLS: https://docs.aws.amazon.com/kms/latest/developerguide/pqtls.html (fetched 2026-12-04 by an earlier agent)
 - Google Cloud PQC roadmap: https://cloud.google.com/blog/products/identity-security/pqc-in-plaintext-google-clouds-post-quantum-cryptography-roadmap (fetched 2026-12-04 by an earlier agent)
 - Sigstore blog, "Sigstore & Post-Quantum Cryptography (2025)": https://blog.sigstore.dev/post-quantum-2025/ (listed by an earlier agent; not fetched)
