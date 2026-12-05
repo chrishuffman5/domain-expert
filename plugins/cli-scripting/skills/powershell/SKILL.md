@@ -121,6 +121,12 @@ Without strict mode, typos in variable names silently return `$null`.
 **8. Not handling $LASTEXITCODE for native commands**
 PowerShell cmdlets set `$?` but native executables (git, npm, curl) set `$LASTEXITCODE`. Check both.
 
+## Official Vendor Sources
+Cite and fetch only these domains for PowerShell; anything else needs owner vetting.
+- Vendor: Microsoft
+- Domains: `learn.microsoft.com`, `github.com/PowerShell`
+- Key pages: https://learn.microsoft.com/en-us/powershell/module/microsoft.powershell.security/convertfrom-securestring, https://learn.microsoft.com/en-us/powershell/utility-modules/secretmanagement/overview, https://learn.microsoft.com/en-us/dotnet/core/whats-new/dotnet-10/libraries, https://learn.microsoft.com/en-us/windows/win32/secauthn/tls-supported-groups-in-windows-11-24h2-and-later
+
 ## Post-Quantum Cryptography (PQC)
 
 As of 2026-12, PowerShell inherits TLS and crypto from its .NET runtime and the OS: `Invoke-WebRequest`/`Invoke-RestMethod` use .NET `HttpClient`/`SslStream`, so hybrid `X25519MLKEM768` needs Linux OpenSSL 3.5+ or a Windows build where SChannel ML-KEM groups (`x25519_mlkem768`) are enabled (off by default). .NET 10's `MLKem`/`MLDsa` classes are available to PowerShell on a .NET 10 runtime. Windows PowerShell 5.1 (.NET Framework) relies on SChannel only. AWS Tools for PowerShell has no PQ TLS plans.
@@ -128,6 +134,8 @@ As of 2026-12, PowerShell inherits TLS and crypto from its .NET runtime and the 
 - Always check `$PSVersionTable` and `[System.Runtime.InteropServices.RuntimeInformation]::FrameworkDescription` before assuming PQC APIs exist.
 - Use the Windows TLS cmdlets or the "ECC Curve Order" group policy to enable ML-KEM groups on Windows; never script registry edits to SChannel without testing compatibility.
 - Never force `[Net.ServicePointManager]::SecurityProtocol` to TLS 1.2 only in new scripts; hybrid groups require TLS 1.3.
+
+Read `references/encryption.md` for storage and transport encryption, PQ status, actions and sources.
 
 ## Version-specific guidance
 
@@ -143,6 +151,7 @@ Load these for deep knowledge:
 - `references/language.md` -- Pipeline, variables, types, operators, control flow, functions, error handling, strings, regex, collections. Read for syntax and language questions.
 - `references/modules.md` -- Module lifecycle, PSGallery, common cmdlets by category (filesystem, data conversion, process, networking, registry), remoting (WinRM, SSH). Read for "how do I do X" questions.
 - `references/patterns.md` -- Complete script template, file processing (CSV/JSON/XML/logs), API interaction (auth, pagination, retry), parallel execution, output formatting. Read for scripting patterns and best practices.
+- `references/encryption.md` -- Storage (credential/config caches) and transport (TLS stack) encryption, post-quantum status, actions, vendor sources. **Load when:** encryption at rest, credential storage, TLS, or PQC questions.
 
 ## Example Scripts
 

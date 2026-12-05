@@ -125,15 +125,21 @@ Without timeout, HTTP calls can hang indefinitely. Always set `timeout=10` or si
 **8. Not closing resources**
 Always use `with` statements for files, HTTP sessions, database connections.
 
+## Official Vendor Sources
+Cite and fetch only these domains for Python; anything else needs owner vetting.
+- Vendor: Python Software Foundation; library vendor PyCA (`cryptography`)
+- Domains: `docs.python.org`, `www.python.org`, `github.com/python`, `cryptography.io`
+- Key pages: https://docs.python.org/3.15/library/ssl.html, https://www.python.org/downloads/release/python-3148/, https://cryptography.io/en/latest/hazmat/primitives/asymmetric/mlkem/
+
 ## Post-Quantum Cryptography (PQC)
 
-As of 2026-12, Python's `ssl` (and `requests`, `httpx`, boto3) gets hybrid `X25519MLKEM768` by default when linked against OpenSSL 3.5+ (python.org 3.14.6+ installers bundle 3.5.7; Linux depends on system OpenSSL and crypto policy); Python 3.15 adds `SSLContext.set_groups()`; `cryptography` 48+ provides ML-KEM and ML-DSA on OpenSSL 3.5.
+As of 2026-12, Python's `ssl` (and `requests`, `httpx`, boto3) gets hybrid `X25519MLKEM768` by default when linked against OpenSSL 3.5+ (python.org 3.14.6+ installers bundle 3.5.7, 3.14.8 bundles 3.5.9; Linux depends on system OpenSSL and crypto policy); Python 3.15 adds `SSLContext.set_groups()`; `cryptography` 48+ provides ML-KEM and ML-DSA on OpenSSL 3.5.
 
 - Always check `ssl.OPENSSL_VERSION` (>= 3.5) in the interpreter that actually runs the script.
 - Never call `set_ecdh_curve()` with a classical curve in new code; it pins one group and removes the hybrid.
 - Always encrypt long-lived data with AES-256 rather than RSA key transport; that data is the harvest-now-decrypt-later target.
 
-Read `references/pqc-security.md` for the version matrix, group configuration by Python version, `cryptography` PQC APIs, and verification.
+Read `references/encryption.md` for storage and transport encryption, PQ status, actions and sources. Read `references/pqc-security.md` for the version matrix, group configuration by Python version, `cryptography` PQC APIs, and verification.
 
 ## Version-specific guidance
 
@@ -148,6 +154,7 @@ Read `references/pqc-security.md` for the version matrix, group configuration by
 - `references/patterns.md` -- File ops, subprocess, HTTP/API, logging, argparse, regex. Dense with examples.
 - `references/automation.md` -- System admin (psutil, platform), SSH (paramiko, fabric), email, scheduling, data processing (pandas).
 - `references/pqc-security.md` -- Post-quantum cryptography: quantum exposure inventory, vendor PQC status by version, hybrid ML-KEM TLS configuration, verification commands, interim hardening, sources. **Load when:** PQC, quantum-safe, ML-KEM/ML-DSA, X25519MLKEM768, or TLS hardening questions.
+- `references/encryption.md` -- Storage (credential/config caches) and transport (TLS stack) encryption, post-quantum status, actions, vendor sources. **Load when:** encryption at rest, credential storage, TLS, or PQC questions.
 
 ## Example Scripts
 

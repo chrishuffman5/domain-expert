@@ -82,18 +82,25 @@ public class NotificationService(IHubContext<ChatHub> hubContext) : BackgroundSe
 7. **Blocking hub methods** -- Hub methods block the connection pipeline. Use `async/await` and return quickly.
 8. **Strongly typed hubs with Native AOT** -- `Hub<T>` is not compatible with Native AOT (.NET 9+).
 
+## Official Vendor Sources
+Cite and fetch only these domains for SignalR; anything else needs owner vetting.
+- Vendor: Microsoft (ASP.NET Core SignalR, Azure SignalR Service)
+- Domains: `learn.microsoft.com`, `devblogs.microsoft.com`, `github.com/dotnet`, `github.com/Azure`
+- Key pages: https://learn.microsoft.com/en-us/aspnet/core/signalr/security, https://learn.microsoft.com/en-us/aspnet/core/signalr/redis-backplane, https://learn.microsoft.com/en-us/security/benchmark/azure/baselines/azure-signalr-service-security-baseline, https://learn.microsoft.com/en-us/windows/win32/secauthn/tls-supported-groups-in-windows-11-24h2-and-later
+
 ## Post-Quantum Cryptography (PQC)
 
-As of 2026-12, SignalR inherits PQC from ASP.NET Core: Kestrel/IIS on Windows use SChannel, whose hybrid groups (`X25519_MLKEM768` etc.) are **off by default**; on Linux, .NET uses OpenSSL (3.5+ offers `X25519MLKEM768` by default). Azure SignalR Service PQC status: no statement found [UNVERIFIED].
-- Always enable PQ at the terminator (Azure Front Door, which offers hybrid ML-KEM by default; a PQ proxy; or SChannel hybrids after testing) rather than in SignalR.
+As of 2026-12, SignalR inherits PQC from ASP.NET Core: Kestrel/IIS on Windows use SChannel, whose hybrid groups (`x25519_mlkem768` etc.) are **off by default**; on Linux, .NET uses OpenSSL (3.5+ offers `X25519MLKEM768` by default). Azure SignalR Service PQC status: no statement found [UNVERIFIED].
+- Always enable PQ at the terminator (Azure Front Door, whose hybrid ML-KEM default is not confirmed on Learn [UNVERIFIED]; a PQ proxy; or SChannel hybrids after testing) rather than in SignalR.
 - Keep access tokens (`accessTokenFactory`) short-lived; ML-DSA JWT support in Microsoft.IdentityModel is not announced [UNVERIFIED].
-- See the `aspnet-core` skill in the backend plugin for runtime configuration.
+- See the `aspnet-core` skill in the backend plugin for runtime configuration. Read `references/encryption.md` for storage and transport encryption, PQ status, actions and sources.
 
 ## Reference Files
 
 - `references/architecture.md` -- Hub model, transports, protocols, lifecycle, streaming, groups, strongly-typed hubs, hub filters, client results
 - `references/best-practices.md` -- Authentication (JWT, cookies), Azure SignalR Service, Redis backplane, reconnection, MessagePack, performance, security
 - `references/diagnostics.md` -- Connection failures, transport negotiation issues, auth problems, scaling issues, streaming errors, group management
+- `references/encryption.md` -- Backplane/Azure SignalR Service at-rest, token handling, TLS termination, PQ status, actions, sources
 
 ## Cross-References
 

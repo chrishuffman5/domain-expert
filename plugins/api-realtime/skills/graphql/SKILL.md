@@ -85,18 +85,27 @@ function resolver(parent, args, context, info) { }
 7. **N+1 via nested pagination** -- Paginated connections inside lists are especially vulnerable. Batch at the DataLoader level.
 8. **Returning raw database errors** -- Sanitize errors. Use `extensions.code` for machine-readable error classification.
 
+## Official Vendor Sources
+Cite and fetch only these domains for GraphQL; anything else needs owner vetting.
+- Vendor: GraphQL Foundation (spec and learn docs); Apollo GraphQL for Apollo Server/Client/Router/Federation
+- Domains: `graphql.org`, `spec.graphql.org`, `github.com/graphql`, `www.apollographql.com`
+- Key pages: https://graphql.org/learn/security/, https://spec.graphql.org/, https://www.apollographql.com/docs/apollo-server/performance/apq
+- Other server libraries (Mercurius, Yoga, Strawberry, Hot Chocolate): cite only their own official sites after confirming ownership.
+
 ## Post-Quantum Cryptography (PQC)
 
-As of 2026-12, GraphQL has no PQC aspect of its own: key exchange is decided by the HTTPS/WSS terminator (gateway, router, proxy or the server runtime) and token signatures by the JWT library. ML-DSA for JOSE is standardized (RFC 9964); library support is mostly unconfirmed.
+As of 2026-12, GraphQL has no PQC aspect of its own: key exchange is decided by the HTTPS/WSS terminator (gateway, router, proxy or the server runtime) and token signatures by the JWT library. ML-DSA for JOSE is standardized (RFC 9964, Proposed Standard, May 2026); library support is mostly unconfirmed.
 - Always check both legs in federated setups (client to router, router to each subgraph); every subgraph hop is a separate TLS handshake.
 - Always run subscriptions over `wss://` through the same PQ-capable terminator as queries.
 - Keep JWTs short-lived and keys rotated via JWKS so a later ML-DSA switch is a key rollover. See the `rest` skill for terminator options and verification.
+- Read `references/encryption.md` for storage (APQ/response caches, JWT keys) and transport encryption, PQ status, actions and sources.
 
 ## Reference Files
 
 - `references/architecture.md` -- Type system, execution model, schema design, Relay connections, Federation 2.x architecture, subscription model, server implementations
 - `references/best-practices.md` -- DataLoader pattern, caching (APQ, normalized cache), Federation best practices, security hardening, error handling, schema evolution, performance tuning
 - `references/diagnostics.md` -- N+1 detection, validation errors, null propagation issues, cache problems, subscription failures, Federation composition errors
+- `references/encryption.md` -- Storage and transport encryption, post-quantum status, actions, sources
 
 ## Cross-References
 

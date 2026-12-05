@@ -273,16 +273,22 @@ For larger applications, consider `google/wire` for compile-time DI code generat
 4. **Injecting scoped state into long-lived goroutines** -- Database connections from a request context must not outlive the request.
 5. **Using `gorilla/mux` for new projects** -- Archived since Dec 2022. Use net/http 1.22+, Chi, or Gin instead.
 
+## Official Vendor Sources
+Cite and fetch only these domains for Go web frameworks; anything else needs owner vetting.
+- Vendor: Go project (runtime and net/http); Gin and Echo projects on their official sites
+- Domains: `go.dev`, `pkg.go.dev`, `gin-gonic.com`, `echo.labstack.com`
+- Key pages: https://go.dev/doc/godebug, https://pkg.go.dev/crypto/tls, https://go.dev/doc/go1.26, https://go.dev/doc/go1.27
+
 ## Post-Quantum Cryptography (PQC)
 
 As of 2026-12, every framework here (net/http, Gin, Chi, Echo, Fiber) uses Go's `crypto/tls`, which since Go 1.24 negotiates hybrid `X25519MLKEM768` by default when `tls.Config.CurvePreferences` is nil; Go 1.24 adds `crypto/mlkem` and Go 1.27 adds `crypto/mldsa`. Public ML-DSA TLS certificates are not available.
 
 - Always build with Go 1.24+; PQ TLS comes from the toolchain, so rebuilding is the upgrade.
-- Never hard-code `CurvePreferences: []tls.CurveID{tls.X25519, tls.CurveP256}`; it silently drops the hybrid group. Leave it nil, or put `tls.X25519MLKEM768` first.
+- Never hard-code `CurvePreferences: []tls.CurveID{tls.X25519, tls.CurveP256}`; it silently drops the hybrid group. Leave it nil, or include `tls.X25519MLKEM768` (list order is ignored).
 - Never set `GODEBUG=tlsmlkem=0` globally to work around one broken peer.
 - Keep JWT (`golang-jwt`) signing keys asymmetric, short-lived and rotated; ML-DSA JOSE (RFC 9964) library support is unconfirmed.
 
-Read `references/pqc-security.md` for the exposure inventory, Go version matrix, ML-KEM API usage, and how to log the negotiated group.
+Read `references/encryption.md` for storage and transport encryption, PQ status, actions and sources; `references/pqc-security.md` for the exposure inventory, Go version matrix, ML-KEM API usage, and how to log the negotiated group.
 
 ## Reference Files
 
@@ -291,3 +297,4 @@ Load these for deep knowledge on specific topics:
 - `references/architecture.md` -- ServeMux internals (Go 1.22+ method+wildcard routing), Gin router (httprouter radix tree), Fiber/fasthttp differences, middleware composition pattern, handler patterns (struct-based, closure-based), context.Context propagation, graceful shutdown, HTTP/2. **Load when:** architecture questions, routing issues, middleware ordering, framework internals.
 - `references/best-practices.md` -- Project structure (cmd/internal/pkg), dependency injection (constructor, wire), testing (httptest, table-driven, testcontainers), database patterns (connection pooling, transactions, sqlx/GORM), error handling (custom types, sentinel errors), deployment (static binary, scratch Docker, systemd), performance (pprof, benchmarking), security, common libraries. **Load when:** "how should I structure", testing strategy, deployment setup, performance tuning.
 - `references/pqc-security.md` -- Post-quantum cryptography: quantum exposure inventory, vendor PQC status by version, hybrid ML-KEM TLS configuration, verification commands, interim hardening, sources. **Load when:** PQC, quantum-safe, ML-KEM/ML-DSA, X25519MLKEM768, or TLS hardening questions.
+- `references/encryption.md` -- Storage and transport encryption baseline (framework secrets/credentials, sessions/cookies, password hashing, server and client TLS), post-quantum status, actions, vendor sources. **Load when:** encryption at rest, TLS/HTTPS setup, secrets handling, or security baseline questions.

@@ -1,6 +1,6 @@
 # Spring Boot: Post-Quantum Cryptography (PQC)
 
-Last verified: 2026-12-04 against vendor documentation. Claims marked [UNVERIFIED] were not confirmed in a vendor source.
+Last verified: 2026-12-05 against vendor documentation. Claims marked [UNVERIFIED] were not confirmed in a vendor source.
 
 Spring Boot does not implement TLS. Embedded Tomcat/Jetty/Undertow/Netty and `RestClient`/`WebClient` use **JSSE (SunJSSE) from the JDK** by default, or OpenSSL when Tomcat Native/Netty `netty-tcnative`/`OpenSsl` is configured, or **BouncyCastle BCJSSE** if installed as provider. PQC is decided by the **JDK version** (or the alternate provider), not the Spring Boot version.
 
@@ -20,9 +20,9 @@ Spring Boot does not implement TLS. Embedded Tomcat/Jetty/Undertow/Netty and `Re
 - **JDK 24**: JEP 496 adds ML-KEM (`KeyPairGenerator`/`KEM` algorithm `ML-KEM`, parameter sets ML-KEM-512/768/1024) and JEP 497 adds ML-DSA (`KeyPairGenerator`/`Signature` algorithm `ML-DSA`, ML-DSA-44/65/87). These are primitives only; they did not change TLS. Source: OpenJDK JEP 496, JEP 497.
 - **JEP 527** "Post-Quantum Hybrid Key Exchange for TLS 1.3" is a Candidate with no target release as of 2026-12. It proposes named groups `X25519MLKEM768`, `SecP256r1MLKEM768`, `SecP384r1MLKEM1024`; **`X25519MLKEM768` is first in the default list** (default order: X25519MLKEM768, x25519, secp256r1, secp384r1, secp521r1, x448, ffdhe2048...ffdhe8192). Configure with `jdk.tls.namedGroups` or `SSLParameters.setNamedGroups` once it ships. Source: JEP 527.
 - **Backports** of JEP 527 to LTS lines (21, 25) were not announced in the sources read [UNVERIFIED]. JDK 25 LTS has ML-KEM/ML-DSA APIs but no hybrid TLS key exchange in SunJSSE.
-- **AWS**: the AWS SDK for Java v2 `AwsCrtHttpClient` (v2.35.11+) does PQ TLS on any JDK. JDK-native PQ TLS still waits on JEP 527 (Candidate, no target release as of 2026-12). Source: AWS SDK PQ TLS guide; JEP 527.
-- **BouncyCastle Java 1.79** added NIST PQC standards (ML-KEM, ML-DSA, SLH-DSA); 1.80/1.81 continued PQC work. Hybrid ML-KEM groups in BCJSSE [UNVERIFIED version]. Source: bouncycastle.org release posts (search listing only).
-- **JWT:** ML-DSA for JOSE/COSE is published as RFC 9964. Connect2id published a "Nimbus JOSE+JWT roadmap for 2026 and Beyond"; ML-DSA JWS support status in Nimbus (and therefore Spring Security) not confirmed [UNVERIFIED].
+- **AWS SDK for Java v2 CRT client**: PQ TLS independent of the JDK is an AWS product claim, not documented by Spring or OpenJDK; see the cloud-platforms `aws` skill [UNVERIFIED in this skill's vendor sources]. JDK-native PQ TLS still waits on JEP 527 (Candidate, no target release as of 2026-12). Source: JEP 527.
+- **BouncyCastle Java 1.79** added NIST PQC standards (ML-KEM, ML-DSA, SLH-DSA); 1.80/1.81 continued PQC work. Hybrid ML-KEM groups in BCJSSE [UNVERIFIED version]. Third-party release posts not cited in this skill; whole bullet [UNVERIFIED].
+- **JWT:** ML-DSA for JOSE/COSE is published as RFC 9964. ML-DSA JWS support status in Nimbus JOSE+JWT (and therefore Spring Security) not confirmed [UNVERIFIED].
 
 ## Configuration
 
@@ -82,8 +82,6 @@ openssl s_client -connect host:8443 -groups X25519MLKEM768 -tls1_3 </dev/null 2>
 - https://openjdk.org/jeps/496 (fetched 2026-12-04, search listing only)
 - https://openjdk.org/jeps/497 (fetched 2026-12-04, search listing only)
 - https://openjdk.org/jeps/527 (fetched 2026-12-04)
-- https://docs.aws.amazon.com/sdkref/latest/guide/pqtls-details.html (fetched 2026-12-04)
-- https://bouncycastle.org/resources/latest-nist-pqc-standards-and-more-bouncy-castle-java-1-79/ (fetched 2026-12-04, search listing only)
-- https://connect2id.com/blog/nimbus-jose-jwt-roadmap-2026 (fetched 2026-12-04, search listing only)
+- https://docs.spring.io/spring-boot/reference/features/ssl.html (fetched 2026-12-05)
 - https://datatracker.ietf.org/doc/rfc9964/ (fetched 2026-12-04)
 - https://nvlpubs.nist.gov/nistpubs/ir/2026/NIST.IR.8547.pdf (fetched 2026-12-04)

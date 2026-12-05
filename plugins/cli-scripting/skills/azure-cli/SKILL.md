@@ -168,6 +168,12 @@ Creating an NSG and adding rules is not enough. Use `az network vnet subnet upda
 **10. Not tagging resources**
 Tags enable cost tracking, automation (batch delete by tag), and ownership. Always tag with at least `env` and `owner`.
 
+## Official Vendor Sources
+Cite and fetch only these domains for Azure CLI; anything else needs owner vetting.
+- Vendor: Microsoft
+- Domains: `learn.microsoft.com`
+- Key pages: https://learn.microsoft.com/en-us/cli/azure/msal-based-azure-cli?view=azure-cli-latest, https://learn.microsoft.com/en-us/cli/azure/install-azure-cli-windows?view=azure-cli-latest, https://learn.microsoft.com/en-us/cli/azure/release-notes-azure-cli?view=azure-cli-latest
+
 ## Post-Quantum Cryptography (PQC)
 
 As of 2026-12, no PQC support or roadmap for Azure CLI was found in Microsoft's documentation. `az` is a Python application: its TLS to Azure endpoints comes from the bundled Python's OpenSSL, which negotiates hybrid `X25519MLKEM768` only when that OpenSSL is 3.5+ and the Azure endpoint supports it.
@@ -176,6 +182,8 @@ As of 2026-12, no PQC support or roadmap for Azure CLI was found in Microsoft's 
 - Never pass secrets on the command line or log `--debug` output; that is the larger exposure today.
 - Keep Key Vault keys as the signing/wrapping source so algorithm changes happen server-side; see the `python` skill for how to check the linked OpenSSL.
 
+Read `references/encryption.md` for storage and transport encryption, PQ status, actions and sources.
+
 ## Reference Files
 
 Load these when you need deep knowledge for a specific area:
@@ -183,6 +191,7 @@ Load these when you need deep knowledge for a specific area:
 - `references/core.md` -- Authentication methods, output formats, JMESPath query patterns, configuration, extensions, global flags. Read for auth, querying, and CLI configuration questions.
 - `references/commands.md` -- Complete command reference by service: resource groups, VMs, storage, networking, identity, AKS, App Service, databases, Key Vault, Monitor. Read for specific service commands.
 - `references/patterns.md` -- Scripting patterns: idempotent create, error handling, --no-wait async, batch operations with loops and xargs, cleanup with trap. Read for infrastructure automation scripts.
+- `references/encryption.md` -- Storage (credential/config caches) and transport (TLS stack) encryption, post-quantum status, actions, vendor sources. **Load when:** encryption at rest, credential storage, TLS, or PQC questions.
 
 ## Scripts
 

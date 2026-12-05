@@ -1,10 +1,10 @@
 # Rust Web (Axum / Actix Web): Post-Quantum Cryptography (PQC)
 
-Last verified: 2026-12-04 against vendor documentation. Claims marked [UNVERIFIED] were not confirmed in a vendor source.
+Last verified: 2026-12-05 against vendor documentation. Claims marked [UNVERIFIED] were not confirmed in a vendor source.
 
 Axum (via `axum-server`/`tokio-rustls`/`hyper-rustls`), Actix Web (`rustls` or `openssl` feature), and `reqwest` clients do not implement TLS themselves. PQC is decided by the **TLS backend crate and its crypto provider**:
 
-- **rustls + aws-lc-rs provider** (rustls default provider): hybrid PQ key exchange available and preferred.
+- **rustls + aws-lc-rs provider** (rustls default provider; docs.rs shows 0.23.47 as latest on 2026-12-05): hybrid PQ key exchange available and preferred via the default-on `prefer-post-quantum` feature, which only reorders `DEFAULT_KX_GROUPS`.
 - **rustls + ring provider**: X25519MLKEM768 is documented as available with the aws-lc-rs provider; no ML-KEM in the ring provider found [UNVERIFIED].
 - **native-tls / openssl crate**: inherits the system OpenSSL (3.5+ needed for ML-KEM groups) or SChannel/Security.framework.
 
@@ -24,8 +24,8 @@ Axum (via `axum-server`/`tokio-rustls`/`hyper-rustls`), Actix Web (`rustls` or `
 - **rustls latest 0.23.x (aws-lc-rs provider)**: `DEFAULT_KX_GROUPS = [X25519MLKEM768, SECP384R1, X25519, SECP256R1]` (hybrid first). `ALL_KX_GROUPS` additionally contains `SECP256R1MLKEM768`, `MLKEM768`, `MLKEM1024`. Pure `MLKEM768` is not in the default list ("by default MLKEM768 is only offered in hybrid with X25519"). With the `fips` feature, defaults are filtered to FIPS-approved groups. Source: rustls `src/crypto/aws_lc_rs/mod.rs`.
 - **rustls 0.23.37** added ML-KEM-1024 key exchange. Source: rustls GitHub releases.
 - **rustls 0.23.44** (Sep 2026): ML-DSA certificate verification enabled by default in the aws-lc-rs provider; intended for private PKIs (not in public WebPKI). Source: rustls GitHub releases.
-- **AWS-LC FIPS 3.0** is the first FIPS 140-3 validated module to include ML-KEM, per AWS (relevant when building rustls with `fips`). Source: AWS Security Blog.
-- **AWS SDK for Rust**: service crates published after 2025-08-29 enable and prefer PQ TLS by default. Source: AWS SDK PQ TLS guide.
+- **FIPS**: the off-by-default `fips` feature enables FIPS 140-3-approved cryptography through aws-lc-rs (and changes the `require_ems` default). Whether ML-KEM sits inside the validated AWS-LC module is not stated in rustls docs [UNVERIFIED]. Source: rustls crate docs.
+- AWS SDK for Rust PQ TLS defaults are AWS's product claims; see the cloud-platforms `aws` skill rather than this one.
 - **JWT:** ML-DSA for JOSE/COSE is published as RFC 9964; `jsonwebtoken` ML-DSA support not found [UNVERIFIED].
 
 ## Configuration
@@ -57,7 +57,7 @@ cargo tree -e features -i rustls | grep -E 'aws_lc_rs|ring|prefer-post-quantum'
 openssl s_client -connect host:443 -groups X25519MLKEM768 -tls1_3 </dev/null 2>/dev/null | grep -i 'group\|Temp Key'
 ```
 
-In code, `ServerConnection::negotiated_key_exchange_group()` exposes the group after handshake [UNVERIFIED method name; check docs.rs for your rustls version]. Log it once per connection in staging.
+In code, `negotiated_key_exchange_group()` on `CommonState` (reached from `ServerConnection`/`ClientConnection`) returns `Option<&'static dyn SupportedKxGroup>`: `None` mid-handshake and for resumed TLS 1.2. Source: docs.rs `rustls::CommonState`. Log it once per connection in staging.
 
 ## Interim hardening
 
@@ -76,6 +76,6 @@ In code, `ServerConnection::negotiated_key_exchange_group()` exposes the group a
 - https://docs.rs/crate/rustls/latest/source/src/manual/defaults.rs (fetched 2026-12-04)
 - https://docs.rs/crate/rustls-post-quantum/0.2.4 (fetched 2026-12-04)
 - https://github.com/rustls/rustls/releases (fetched 2026-12-04)
-- https://docs.aws.amazon.com/sdkref/latest/guide/pqtls-details.html (fetched 2026-12-04)
-- https://aws.amazon.com/blogs/security/aws-lc-fips-3-0-first-cryptographic-library-to-include-ml-kem-in-fips-140-3-validation (fetched 2026-12-04, search listing only)
+- https://docs.rs/rustls/latest/rustls/ (fetched 2026-12-05)
+- https://docs.rs/rustls/latest/rustls/struct.CommonState.html (fetched 2026-12-05)
 - https://datatracker.ietf.org/doc/rfc9964/ (fetched 2026-12-04)

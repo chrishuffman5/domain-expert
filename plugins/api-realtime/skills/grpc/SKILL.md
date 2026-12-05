@@ -68,13 +68,21 @@ A channel represents a connection to a gRPC server. Shared by multiple concurren
 7. **No health checks in Kubernetes** -- Kubernetes 1.24+ supports native gRPC probes. Implement `grpc.health.v1.Health`.
 8. **Binary metadata without `-bin` suffix** -- Binary metadata keys must end with `-bin` or values will be corrupted.
 
+## Official Vendor Sources
+Cite and fetch only these domains for gRPC; anything else needs owner vetting.
+- Vendor: gRPC project (CNCF)
+- Domains: `grpc.io`, `github.com/grpc`
+- Runtime vendors for inherited TLS: `go.dev`, `openjdk.org`, `nodejs.org`, `boringssl.googlesource.com`, `openssl-library.org`, `docs.rs` (rustls)
+- Key pages: https://grpc.io/docs/guides/auth/, https://github.com/grpc/grpc-java/blob/master/SECURITY.md, https://github.com/grpc/grpc/releases
+
 ## Post-Quantum Cryptography (PQC)
 
-As of 2026-12, gRPC has no project-level PQC setting; each implementation inherits its TLS stack. grpc-go gets hybrid `X25519MLKEM768` by default on Go 1.24+ (when `go.mod` declares 1.24+), grpc-java on JSSE only once JEP 527 ships (Candidate, no target release as of 2026-12), grpc-js on Node 22.20+/24.9+ (OpenSSL 3.5), tonic/rustls 0.23 with aws-lc-rs by default; grpc-dotnet on Windows needs SChannel hybrids enabled (off by default); C-core and netty-tcnative (BoringSSL) defaults are unverified.
+As of 2026-12, gRPC has no project-level PQC setting; each implementation inherits its TLS stack. grpc-go gets hybrid `X25519MLKEM768` by default on Go 1.24+ (when `go.mod` declares 1.24+), grpc-java on JSSE only once JEP 527 ships (Candidate, no target release as of 2026-12), grpc-js on Node 22.20+ (bundles OpenSSL 3.5.2), tonic/rustls 0.23 with aws-lc-rs by default; grpc-dotnet on Windows needs SChannel hybrids enabled (off by default); C-core defaults to hybrid key exchange from v1.83.0 (BoringSSL builds; OpenSSL builds follow OpenSSL); the netty-tcnative (BoringSSL) default is unverified.
 - Always use TLS 1.3 on channels; PQ groups do not exist in TLS 1.2.
 - Never hard-code a classical-only curve list (e.g. Go `CurvePreferences` without `X25519MLKEM768`); it silently disables PQ.
 - Always check every hop (client, LB/proxy, backend): one classical leg exposes the RPC payload to harvest-now-decrypt-later.
 - Read `references/pqc-security.md` for per-language status, config snippets and verification commands.
+- Read `references/encryption.md` for storage and transport encryption, PQ status, actions and sources.
 
 ## Reference Files
 
@@ -82,6 +90,7 @@ As of 2026-12, gRPC has no project-level PQC setting; each implementation inheri
 - `references/best-practices.md` -- Load balancing, health checks, retry/hedging, service config, proto organization, security, performance tuning, Kubernetes integration
 - `references/diagnostics.md` -- Connection failures, status code debugging, deadline issues, streaming problems, load balancing diagnosis, gRPC-Web troubleshooting
 - `references/pqc-security.md` -- Post-quantum status per gRPC implementation (inherited TLS stacks), hybrid ML-KEM config, verification, interim hardening
+- `references/encryption.md` -- Storage and transport encryption, post-quantum status, actions, sources
 
 ## Cross-References
 

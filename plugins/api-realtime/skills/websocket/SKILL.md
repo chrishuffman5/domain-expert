@@ -80,18 +80,26 @@ Cannot set custom headers from browser. Auth via query string or cookies.
 7. **L4 load balancing** -- WebSocket needs sticky sessions or L7-aware proxies.
 8. **No message size limits** -- Set maximum message size on server to prevent memory exhaustion.
 
+## Official Vendor Sources
+Cite and fetch only these domains for WebSocket; anything else needs owner vetting.
+- Vendor: IETF (RFC 6455, RFC 8441; vendor-neutral protocol) plus runtime vendors for server libraries
+- Domains: `rfc-editor.org`, `datatracker.ietf.org`, `nodejs.org`, `go.dev`, `docs.python.org`
+- Key pages: https://www.rfc-editor.org/rfc/rfc6455.html, https://www.rfc-editor.org/rfc/rfc8441.html
+
 ## Post-Quantum Cryptography (PQC)
 
 As of 2026-12, WebSocket has no PQC setting: `wss://` inherits the TLS handshake of whatever terminates it (browser to proxy/LB, then proxy to app server). Hybrid `X25519MLKEM768` is negotiated when both ends support it, e.g. NGINX/Envoy on OpenSSL 3.5+/BoringSSL, Node 22.20+/24.9+, Go 1.24+.
 - Always use `wss://`; long-lived sockets carry hours of data under one key exchange, which is exactly the harvest-now-decrypt-later target.
 - Always check the proxy-to-backend leg; a PQ edge with a classical internal hop is still exposed.
 - Reconnect logic re-handshakes, so rolling out PQ at the terminator needs no client change.
+- Read `references/encryption.md` for storage and transport encryption, PQ status, actions and sources.
 
 ## Reference Files
 
 - `references/architecture.md` -- RFC 6455 handshake, frame format, opcodes, masking, fragmentation, close codes, extensions, subprotocols, browser API
 - `references/best-practices.md` -- Authentication, reconnection, backpressure, compression, ping/pong, security, proxy configuration, server implementations
 - `references/diagnostics.md` -- Connection failures, close code debugging, proxy issues, performance, memory leaks, cross-origin errors
+- `references/encryption.md` -- wss/TLS requirements, RFC 8441 over HTTP/2, runtime TLS stacks, PQ status, actions, sources
 
 ## Cross-References
 

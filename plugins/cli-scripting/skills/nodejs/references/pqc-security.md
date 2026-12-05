@@ -1,6 +1,6 @@
 # Node.js: Post-Quantum Cryptography (PQC)
 
-Last verified: 2026-12-04 against vendor documentation. Claims marked [UNVERIFIED] were not confirmed in a vendor source.
+Last verified: 2026-12-05 against vendor documentation. Claims marked [UNVERIFIED] were not confirmed in a vendor source.
 
 Node.js statically links its own OpenSSL in official builds. `node:tls`, `node:https`, `fetch` (Undici), and every framework on top (Express, NestJS, Fastify, AWS SDK for JavaScript v3) inherit PQC from **the OpenSSL version bundled with the Node release line**. Distro packages built with `--shared-openssl` inherit the system OpenSSL and its crypto policy instead.
 
@@ -17,10 +17,10 @@ Node.js statically links its own OpenSSL in official builds. `node:tls`, `node:h
 
 ## Vendor PQC status
 
-- **Node.js v22.20 (LTS) and v24.9.0** statically link and bundle **OpenSSL 3.5**, so PQ TLS (`X25519MLKEM768`) is supported and preferred by default. Source: AWS SDK PQ TLS guide (quoting Node's bundling).
-- **Node.js 20** bundles OpenSSL 3.0.x (see `references/versions/20.md`): no ML-KEM groups. Node 20 reached end of life in 2026 [UNVERIFIED date].
+- **Node.js v22.20 (LTS) and v24.9.0** statically link and bundle **OpenSSL 3.5**, so PQ TLS (`X25519MLKEM768`) is supported and preferred by default. Source: nodejs.org v22.20.0 release notes confirm "Node.js now bundles OpenSSL 3.5.2" (24.9.0 [UNVERIFIED on nodejs.org]).
+- **Node.js 20** bundles OpenSSL 3.0.x (see `references/versions/20.md`): no ML-KEM groups. Node 20 is EOL (nodejs.org release table: EOL, last release 2026-03-24).
 - **Node.js v24.7.0** added ML-KEM (`crypto.encapsulate()` / `crypto.decapsulate()`) and ML-DSA (`crypto.sign()` / `crypto.verify()`) in `node:crypto`, plus ML-KEM/ML-DSA in WebCrypto (`crypto.subtle`). Source: Node.js v24.7.0 webcrypto docs (listing).
-- **Node.js 26**: bundled OpenSSL version [UNVERIFIED; check `process.versions.openssl`].
+- **Node.js 26**: bundled OpenSSL version not listed on the nodejs.org v26.0.0 archive page [UNVERIFIED; check `process.versions.openssl`].
 - **FIPS:** `--enable-fips` / `crypto.setFips(true)` requires a FIPS-validated OpenSSL provider; Node's bundled OpenSSL is not itself a validated build [UNVERIFIED].
 - **JWT:** ML-DSA for JOSE/COSE is published as RFC 9964. `jose` / `jsonwebtoken` ML-DSA support not confirmed [UNVERIFIED].
 
@@ -84,8 +84,9 @@ openssl s_client -connect localhost:443 -groups X25519MLKEM768 -tls1_3 </dev/nul
 
 ## Sources
 
-- https://docs.aws.amazon.com/sdkref/latest/guide/pqtls-details.html (fetched 2026-12-04)
 - https://r2.nodejs.org/download/release/v24.7.0/docs/api/webcrypto.html (fetched 2026-12-04, search listing only)
 - https://nodejs.org/api/webcrypto.md (fetched 2026-12-04, search listing only)
 - https://openssl-library.org/news/openssl-3.5-notes (fetched 2026-12-04, search listing only)
+- https://nodejs.org/en/blog/release/v22.20.0 (fetched 2026-12-05)
+- https://nodejs.org/en/about/previous-releases (fetched 2026-12-05)
 - https://datatracker.ietf.org/doc/rfc9964/ (fetched 2026-12-04)

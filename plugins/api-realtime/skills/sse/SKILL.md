@@ -74,17 +74,25 @@ es.close();
 7. **Not flushing response buffers** -- Many frameworks buffer output. Explicit flush is required (Go's `Flusher`, Python's `StreamingResponse`).
 8. **EventSource with custom headers** -- EventSource cannot set custom headers. Use cookies or query-string tokens for auth.
 
+## Official Vendor Sources
+Cite and fetch only these domains for SSE; anything else needs owner vetting.
+- Vendor: WHATWG (HTML Living Standard; vendor-neutral protocol) plus approved standards hosts
+- Domains: `html.spec.whatwg.org`, `rfc-editor.org`
+- Key pages: https://html.spec.whatwg.org/multipage/server-sent-events.html
+
 ## Post-Quantum Cryptography (PQC)
 
 As of 2026-12, SSE has no PQC aspect of its own: it is plain HTTPS, so hybrid ML-KEM is decided by the TLS terminator (proxy, LB, CDN or app runtime).
 - Always serve SSE over HTTPS behind the same PQ-capable terminator as the rest of the site; long-lived streams make the session a harvest-now-decrypt-later target.
 - Always check the proxy-to-origin leg too. See the `rest` skill for terminator options and the verification command.
+- Read `references/encryption.md` for storage and transport encryption, PQ status, actions and sources.
 
 ## Reference Files
 
 - `references/architecture.md` -- Wire format, EventSource API, reconnection, named events, HTTP headers, connection lifecycle
 - `references/best-practices.md` -- Server implementations (Node.js, Python, Go, .NET, Rust), LLM streaming, keepalive, authentication, proxy configuration, HTTP/2
 - `references/diagnostics.md` -- Connection drops, proxy buffering, reconnection failures, memory issues, CDN configuration, performance
+- `references/encryption.md` -- What SSE stores, HTTPS/credentials handling, PQ status, actions, sources
 
 ## Cross-References
 

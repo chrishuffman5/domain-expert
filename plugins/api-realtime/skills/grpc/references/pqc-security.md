@@ -1,8 +1,8 @@
 # gRPC: Post-Quantum Cryptography (PQC)
 
-Last verified: 2026-12-04 against vendor documentation. Claims marked [UNVERIFIED] were not confirmed in a vendor source.
+Last verified: 2026-12-05 against vendor documentation. Claims marked [UNVERIFIED] were not confirmed in a vendor source.
 
-gRPC does not implement TLS itself. Each language implementation hands the handshake to a TLS stack, and that stack (plus its version and defaults) decides whether hybrid ML-KEM key exchange is negotiated. No gRPC-project PQC documentation or roadmap was found as of 2026-12-04; everything below is inherited from the underlying runtime. This file was written without new web fetches; facts are reused from sibling skills whose agents fetched the sources.
+gRPC does not implement TLS itself. Each language implementation hands the handshake to a TLS stack, and that stack (plus its version and defaults) decides whether hybrid ML-KEM key exchange is negotiated. The only gRPC-project PQC statement found (2026-12-05) is the C-core v1.83.0 release note "Default to Post-Quantum Cryptography in TLS key exchange" (grpc/grpc PR #42560); every other implementation inherits its runtime's defaults.
 
 ## Quantum exposure inventory
 
@@ -13,7 +13,7 @@ gRPC does not implement TLS itself. Each language implementation hands the hands
 | Per-RPC credentials (OAuth2/JWT bearer in metadata) | RS256/ES256/EdDSA token signatures | Token forgery later; tokens short-lived | Medium |
 | xDS control plane (proxyless gRPC, Istio/Traffic Director) | TLS/mTLS to the management server | HNDL of config and pushed certificates | High |
 | L7 proxies in the path (Envoy, NGINX, cloud LBs, gRPC-Web proxies) | Separate TLS legs | Each leg negotiates independently; any classical leg is exposed | Urgent per leg |
-| ALTS (Google Cloud internal) | Google-managed handshake | Not covered here [UNVERIFIED] | n/a |
+| ALTS (Google Cloud, GCE/GKE) | Google-managed handshake | Google Cloud documents ALTS as using ML-KEM (see the cloud plugin's GCP skills) | Low |
 
 Key exchange is the urgent item: recorded gRPC traffic is decryptable later if any leg used classical ECDHE. Signatures (certs, JWTs) only matter once a quantum adversary exists, so short lifetimes already limit that risk.
 
@@ -21,15 +21,15 @@ Key exchange is the urgent item: recorded gRPC traffic is decryptable later if a
 
 | Implementation | TLS stack | Hybrid ML-KEM status |
 |---|---|---|
-| **grpc-go** | Go `crypto/tls` | Go 1.24+ enables `X25519MLKEM768` by default when `tls.Config.CurvePreferences` is nil, **only if** the main module's `go.mod` `go` line is >= 1.24 (`GODEBUG=tlsmlkem`). Mixed-version peers fall back to classical. Kubernetes 1.33+ is PQ by default for this reason. |
+| **grpc-go** | Go `crypto/tls` | Go 1.24+ enables `X25519MLKEM768` by default when `tls.Config.CurvePreferences` is nil, **only if** the main module's `go.mod` `go` line is >= 1.24 (`GODEBUG=tlsmlkem`). Mixed-version peers fall back to classical. For Kubernetes control-plane impact see the containers plugin's `kubernetes` skill. |
 | **grpc-java (Netty/OkHttp, JDK provider)** | JSSE from the JDK | JEP 527 proposes `X25519MLKEM768`, `SecP256r1MLKEM768`, `SecP384r1MLKEM1024` with `X25519MLKEM768` first by default; as of 2026-12 it is a Candidate with no target release, so released JDKs are classical only in SunJSSE. JDK 24 (JEP 496/497) adds ML-KEM/ML-DSA APIs, not TLS groups. |
-| **grpc-java with netty-tcnative (BoringSSL)** | BoringSSL statically linked in `netty-tcnative-boringssl-static` | Depends on the BoringSSL revision bundled and whether Netty passes a group list. BoringSSL defines `X25519MLKEM768`; whether the tcnative build offers it by default is [UNVERIFIED]. |
-| **gRPC C-core** (C++, Python `grpcio`, Ruby, PHP, Objective-C) | Bundled BoringSSL (or system OpenSSL when built that way) | BoringSSL knows `X25519MLKEM768`; whether C-core's bundled revision offers it by default, and whether C-core exposes a groups/curves option, is [UNVERIFIED]. Builds linked to system OpenSSL 3.5+ inherit OpenSSL's default `X25519MLKEM768` keyshare [UNVERIFIED for grpcio wheels, which bundle BoringSSL]. |
-| **grpc-dotnet** (Grpc.AspNetCore / Grpc.Net.Client) | Kestrel / `HttpClient` on Windows SChannel or Linux OpenSSL | Windows: SChannel hybrid groups (`X25519_MLKEM768` etc.) arrived in 2026 updates and are **off by default**. Linux: OpenSSL 3.5+ offers `X25519MLKEM768` by default (subject to distro crypto policy). |
-| **@grpc/grpc-js** (Node) | Node `tls` (bundled OpenSSL) | Node 22.20+ and 24.9+ bundle OpenSSL 3.5, which prefers `X25519MLKEM768` by default. |
+| **grpc-java with netty-tcnative (BoringSSL)** | BoringSSL statically linked; `grpc-netty-shaded` uses it automatically and grpc-java's SECURITY.md recommends it for non-Android. Alternatives: Conscrypt (BoringSSL-based JSSE), netty-tcnative on system OpenSSL, JDK JSSE (Java 9+) | Depends on the BoringSSL revision bundled and whether Netty passes a group list. BoringSSL defines `X25519MLKEM768`; whether the tcnative build offers it by default is [UNVERIFIED]. |
+| **gRPC C-core** (C++, Python `grpcio`, Ruby, PHP, Objective-C) | Bundled BoringSSL (or system OpenSSL when built that way) | **v1.83.0+: PQ by default** (release note, PR #42560). Per the PR description: BoringSSL builds offer `X25519MLKEM768` first, then X25519, P-256, P-384, P-521; OpenSSL 3+ builds use OpenSSL's defaults (hybrid on 3.5+); OpenSSL < 3 stays classical. Earlier releases: classical. Whether C-core exposes a public groups option is [UNVERIFIED]. Check the grpcio/grpc gem version in lockfiles. |
+| **grpc-dotnet** (Grpc.AspNetCore / Grpc.Net.Client) | Kestrel / `HttpClient` on Windows SChannel or Linux OpenSSL | Windows: SChannel hybrid groups are **off by default** (group names and enablement: os plugin `windows-server` / `windows-client` skills). Linux: OpenSSL 3.5+ offers `X25519MLKEM768` by default (subject to distro crypto policy). |
+| **@grpc/grpc-js** (Node) | Node `tls` (bundled OpenSSL) | Node 22.20.0 bundles OpenSSL 3.5.2 (nodejs.org release notes), which prefers `X25519MLKEM768` by default; the first 24.x release with OpenSSL 3.5 (24.9+) is [UNVERIFIED]. |
 | **grpc-rust (tonic)** with rustls | rustls | rustls 0.23 with the aws-lc-rs provider offers `X25519MLKEM768` first by default. |
 
-Signatures: no gRPC implementation documents ML-DSA certificates, and the public WebPKI does not allow PQC TLS certificates yet. Private-CA ML-DSA certs depend on the TLS stack, not gRPC. ML-DSA for JOSE/COSE is standardized (RFC 9964); JWT library support for per-RPC tokens is mostly unconfirmed [UNVERIFIED].
+Signatures: no gRPC implementation documents ML-DSA certificates, and the public WebPKI does not allow PQC TLS certificates yet. Private-CA ML-DSA certs depend on the TLS stack, not gRPC. ML-DSA for JOSE/COSE is standardized (RFC 9964, Proposed Standard, May 2026: `ML-DSA-44`, `ML-DSA-65`, `ML-DSA-87`); JWT library support for per-RPC tokens is mostly unconfirmed [UNVERIFIED].
 
 ## Configuration
 
@@ -55,9 +55,9 @@ grpc-java on JSSE (once a JDK ships JEP 527, still a Candidate with no target re
 java -Djdk.tls.namedGroups=X25519MLKEM768,x25519,secp256r1,secp384r1 -jar server.jar
 ```
 
-grpc-dotnet on Windows: enable the SChannel groups system-wide (see the `windows-server` skill), e.g. `Enable-TlsEccCurve -Name "X25519_MLKEM768" -Position 0`. On Linux, use a base image with OpenSSL 3.5+.
+grpc-dotnet on Windows: enable the SChannel hybrid groups system-wide; take the exact group names and commands from the os plugin's `windows-server` / `windows-client` skills. On Linux, use a base image with OpenSSL 3.5+.
 
-grpc-js: run Node 22.20+/24.9+; `tls` uses OpenSSL defaults (`ecdhCurve: 'auto'`). To pin, pass a custom secure context, e.g. `ecdhCurve: 'X25519MLKEM768:X25519:P-256'` [UNVERIFIED that every grpc-js credentials helper forwards this option].
+grpc-js: run Node 22.20+ (24.x: confirm the bundled OpenSSL is 3.5+ with `node -p process.versions.openssl`); `tls` uses OpenSSL defaults (`ecdhCurve: 'auto'`). To pin, pass a custom secure context, e.g. `ecdhCurve: 'X25519MLKEM768:X25519:P-256'` [UNVERIFIED that every grpc-js credentials helper forwards this option].
 
 Behind a proxy (Envoy, NGINX, cloud LB): the client-facing leg is decided by the proxy. Configure it there (Envoy `ecdh_curves`, NGINX `ssl_ecdh_curve`; see the `envoy` and `nginx` skills) and make sure the proxy-to-backend leg is TLS 1.3 with a hybrid group too.
 
@@ -83,14 +83,14 @@ java -version
 ## Interim hardening
 
 - TLS 1.3 only on gRPC listeners and channels (`MinVersion: tls.VersionTLS13`); PQ groups are TLS 1.3 only.
-- Upgrade runtimes rather than gRPC: Go 1.24+ with matching `go.mod`, a JDK that ships JEP 527 (not yet targeted to a release as of 2026-12), Node 22.20+/24.9+, OpenSSL 3.5+ images, Windows with SChannel hybrids enabled.
+- Upgrade runtimes (and C-core to 1.83+ for C++/Python/Ruby/PHP): Go 1.24+ with matching `go.mod`, a JDK that ships JEP 527 (not yet targeted to a release as of 2026-12), Node 22.20+/24.9+, OpenSSL 3.5+ images, Windows with SChannel hybrids enabled.
 - Front classical-only implementations with a PQ-capable proxy (Envoy/NGINX on BoringSSL or OpenSSL 3.5+), and keep the internal hop on a trusted segment or mesh mTLS.
 - Keep mTLS certificate lifetimes short (mesh-issued, hours to days) and keep CA keys in an HSM/KMS so a later move to ML-DSA is a rotation.
 - Keep per-RPC JWTs short-lived with JWKS rotation; HMAC tokens with 256-bit secrets are quantum-acceptable for single-party use.
 
 ## Gaps and roadmap
 
-- No gRPC project statement on PQC found; C-core and netty-tcnative default group lists are [UNVERIFIED].
+- C-core PQ default is documented only by a one-line release note and the PR description; netty-tcnative default group list is [UNVERIFIED].
 - grpc-go inherits Go; mixed Go toolchain/go.mod versions across services silently fall back to classical.
 - Windows SChannel hybrid groups are off by default; grpc-dotnet on Windows stays classical until enabled.
 - ML-DSA certificates for gRPC mTLS: no stack-level support documented for gRPC [UNVERIFIED].
@@ -98,16 +98,20 @@ java -version
 
 ## Sources
 
+- https://grpc.io/docs/guides/auth/ (fetched 2026-12-05) - SSL/TLS, ALTS, token auth
+- https://github.com/grpc/grpc/releases/tag/v1.83.0 (fetched 2026-12-05) - "Default to Post-Quantum Cryptography in TLS key exchange"
+- https://github.com/grpc/grpc/pull/42560 (fetched 2026-12-05) - per-TLS-library default group table
+- https://github.com/grpc/grpc-java/blob/master/SECURITY.md (fetched 2026-12-05) - TLS providers, netty-tcnative BoringSSL
 - https://go.dev/doc/go1.24 (fetched 2026-12-04 by an earlier agent)
-- https://kubernetes.dev/blog/2025/07/18/pqc-in-k8s (fetched 2026-12-04 by an earlier agent, search listing only)
-- https://openjdk.org/jeps/527 (fetched 2026-12-04 by an earlier agent)
-- https://openjdk.org/jeps/496 (fetched 2026-12-04 by an earlier agent, search listing only)
-- https://openjdk.org/jeps/497 (fetched 2026-12-04 by an earlier agent, search listing only)
-- https://learn.microsoft.com/en-us/windows/win32/secauthn/tls-supported-groups (fetched 2026-12-04 by an earlier agent)
-- https://docs.aws.amazon.com/sdkref/latest/guide/pqtls-details.html (fetched 2026-12-04 by an earlier agent) - Node OpenSSL 3.5 bundling, .NET platform TLS
+- https://go.dev/doc/godebug (verified in an earlier round) - `tlsmlkem`
+- https://openjdk.org/jeps/527 (fetched 2026-12-04 by an earlier agent) - Candidate, no target release
+- https://openjdk.org/jeps/496 (search listing 2026-12-04)
+- https://openjdk.org/jeps/497 (search listing 2026-12-04)
+- https://nodejs.org/en/blog/release/v22.20.0 (fetched 2026-12-05) - bundles OpenSSL 3.5.2
+- https://openssl-library.org/news/openssl-3.5-notes (search listing 2026-12-04)
 - https://docs.rs/crate/rustls/latest/source/src/manual/defaults.rs (fetched 2026-12-04 by an earlier agent)
-- https://boringssl.googlesource.com/boringssl.git/+/refs/heads/fips-20260721/docs/tls_named_groups.md (located via search 2026-12-04 by an earlier agent, not fetched)
-- https://openssl-library.org/news/openssl-3.5-notes (fetched 2026-12-04 by an earlier agent, search listing only)
-- https://datatracker.ietf.org/doc/rfc9964/ (fetched 2026-12-04 by an earlier agent) - ML-DSA for JOSE and COSE
+- https://boringssl.googlesource.com/boringssl.git/+/refs/heads/fips-20260721/docs/tls_named_groups.md (located via search 2026-12-04, not fetched)
+- https://docs.cloud.google.com/docs/security/encryption-in-transit (verified in an earlier round) - ALTS uses ML-KEM
+- https://www.rfc-editor.org/info/rfc9964/ (fetched 2026-12-05) - ML-DSA for JOSE and COSE, Proposed Standard
 - https://csrc.nist.gov/pubs/fips/203/final (fetched 2026-12-04 by an earlier agent) - FIPS 203 ML-KEM
 - https://nvlpubs.nist.gov/nistpubs/ir/2026/NIST.IR.8547.pdf (fetched 2026-12-04 by an earlier agent) - NIST IR 8547 transition

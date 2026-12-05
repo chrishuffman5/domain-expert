@@ -74,17 +74,26 @@ $filter=Reviews/all(r: r/Rating ge 4)
 6. **Actions when Functions suffice** -- Side-effect-free operations should be Functions (GET), not Actions (POST).
 7. **Open types without validation** -- Open types accept any property. Validate dynamic properties server-side.
 
+## Official Vendor Sources
+Cite and fetch only these domains for OData; anything else needs owner vetting.
+- Vendor: OASIS OData TC (standard); Microsoft (ASP.NET Core OData, Microsoft Graph)
+- Domains: `docs.oasis-open.org`, `www.odata.org`, `learn.microsoft.com`
+- Key pages: https://docs.oasis-open.org/odata/odata/v4.01/odata-v4.01-part1-protocol.html, https://learn.microsoft.com/en-us/aspnet/core/security/enforcing-ssl
+- SAP Gateway OData: cite SAP's own documentation only.
+
 ## Post-Quantum Cryptography (PQC)
 
-As of 2026-12, OData has no PQC aspect of its own; key exchange is decided by the HTTPS terminator (IIS/Kestrel on Windows SChannel, hybrid groups off by default; SAP or cloud gateways per vendor) and token signatures by the OAuth/JWT stack. ML-DSA for JOSE is standardized (RFC 9964); library support is mostly unconfirmed.
+As of 2026-12, OData has no PQC aspect of its own; key exchange is decided by the HTTPS terminator (IIS/Kestrel on Windows SChannel, hybrid groups off by default; SAP or cloud gateways per vendor) and token signatures by the OAuth/JWT stack. ML-DSA for JOSE is standardized (RFC 9964, Proposed Standard, May 2026); library support is mostly unconfirmed.
 - Always treat bulk `$batch` and Power BI/Excel OData feeds as high-value harvest-now-decrypt-later targets; put them behind a PQ-capable terminator.
 - Always verify with `openssl s_client -tls1_3 -groups X25519MLKEM768`. See the `rest` skill for terminator options.
+- Read `references/encryption.md` for storage and transport encryption, PQ status, actions and sources.
 
 ## Reference Files
 
 - `references/architecture.md` -- EDM, CSDL, entity/complex types, navigation properties, inheritance, URL structure, metadata
 - `references/best-practices.md` -- Query composition, $apply aggregation, batch requests, functions/actions, deep insert, performance, versioning
 - `references/diagnostics.md` -- Query syntax errors, $filter issues, $expand failures, batch errors, metadata problems, performance
+- `references/encryption.md` -- Storage and transport encryption, post-quantum status, actions, sources
 
 ## Cross-References
 
