@@ -407,3 +407,5 @@ certbot certonly --preferred-chain "ISRG Root X1" \
 | ECDSA | P-256 | P-256 or P-384 | P-256 has widest compatibility |
 | Ed25519 | — | Use where supported | Not yet in X.509 for TLS broadly |
 | DSA | Deprecated | Do not use | Vulnerable, removed from TLS 1.3 |
+
+> **ECDSA P-256 caveat (2026-12):** Chrome intends to stop trusting CA keys using ECDSA P-256 from 2027-03-15, and Google advises moving server keys off P-256 too. Never use P-256 for new CA keys; see `pqc-security.md` (Google: https://blog.google/security/keeping-https-connections-safe-in-chrome/, fetched 2026-12-05).

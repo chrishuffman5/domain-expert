@@ -157,6 +157,22 @@ Rocky and AlmaLinux do not require or benefit from Red Hat's subscription-manage
 **8. Mixing Rocky and AlmaLinux repos on the same system**
 Do not add AlmaLinux repos to a Rocky system or vice versa. Package signature conflicts and branding mismatches will cause failures.
 
+## Official Vendor Sources
+Cite and fetch only these domains for Rocky Linux and AlmaLinux; anything else needs owner vetting.
+- Vendor: Rocky Enterprise Software Foundation (Rocky Linux); AlmaLinux OS Foundation; Red Hat for inherited RHEL behavior
+- Domains: `rockylinux.org`, `docs.rockylinux.org`, `github.com/rocky-linux`, `almalinux.org`, `wiki.almalinux.org`, `github.com/AlmaLinux`, `docs.redhat.com`, `access.redhat.com`
+- Key pages: https://rockylinux.org/news/rocky-linux-10-1-ga-release, https://wiki.almalinux.org/release-notes/9.7.html, https://almalinux.org/blog/2025-11-24-almalinux_101_release/
+
+## Post-Quantum Cryptography (PQC)
+
+As of 2026-12, Rocky and AlmaLinux inherit RHEL's PQC unchanged: 10.1+ ships OpenSSL 3.5 (ML-KEM, ML-DSA, SLH-DSA) with hybrid ML-KEM preferred by default for TLS 1.3 and SSH; 9.7 is opt-in (`DEFAULT:PQ`); 10.0 is Technology Preview (`DEFAULT:TEST-PQ`); 8.x has none.
+
+- Always decide PQC by minor release and crypto policy, exactly as on RHEL; never mix RHEL repos in to get newer crypto.
+- Always upgrade 10.0 hosts to 10.1+ before relying on PQC; 10.0 uses pre-standard, non-interoperable names.
+- Never assume the rebuild's own FIPS certificate or repo signing key is post-quantum; neither is announced.
+
+Read `references/encryption.md` for storage and transport encryption, PQ status, actions and sources. Read `references/pqc-security.md` for rebuild-specific exposure (distro signing keys, shims), verification and gaps; use the `rhel` skill for the full algorithm matrix.
+
 ## Version-Specific Guidance
 
 | Version | Reference | What's version-specific |
@@ -172,3 +188,4 @@ Load these when you need deep knowledge for a specific area:
 - `references/architecture.md` -- Rebuild process, governance, RHEL delta, Rocky vs Alma comparison, Secure Boot, GPG keys. Read for "how does X work" questions.
 - `references/diagnostics.md` -- Distro detection, compatibility audit, repo health, migration verification. Read when troubleshooting errors.
 - `references/best-practices.md` -- CentOS migration procedures, repo management, distro selection framework, ELevate usage. Read for design and migration planning.
+- `references/encryption.md` -- Storage and transport encryption, post-quantum status, actions and vendor sources. Read for encryption, TLS or PQC questions.

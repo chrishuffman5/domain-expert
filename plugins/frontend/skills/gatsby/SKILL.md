@@ -96,9 +96,26 @@ Use Slice API for shared components. Reduce page count. Consider migration.
 **4. Security CVE in plugin**
 If unpatched upstream, fork the plugin and apply fix. Or migrate.
 
+## Official Vendor Sources
+Cite and fetch only these domains for Gatsby; anything else needs owner vetting.
+- Vendor: Gatsby (Netlify) (build runtime: Node.js project)
+- Domains: `www.gatsbyjs.com`, `github.com/gatsbyjs`, `nodejs.org`
+- Key pages: https://www.gatsbyjs.com/docs/how-to/local-development/environment-variables/, https://www.gatsbyjs.com/docs/reference/release-notes/v5.16/, https://nodejs.org/en/blog/release/v24.9.0
+
+## Post-Quantum Cryptography (PQC)
+
+As of 2026-12, nothing in Gatsby negotiates TLS for visitors: the site is static output, so PQC is the static host/CDN's job, and Gatsby (maintenance mode, no roadmap) will not add PQC features.
+
+- Always check the CDN in front of `public/`; the browser decides its side, so the host is the half you control.
+- Build-time source plugins fetch CMS/API content over Node's TLS; build on Node 24.9.0+ (bundles OpenSSL 3.5.3; Gatsby 5.16 officially supports Node 24) when that content is sensitive.
+- Treat PQC readiness of SSR/DSG pages as one more reason to migrate (see `astro`, `nextjs`) rather than patch Gatsby.
+
+Read `references/encryption.md` for storage and transport encryption, PQ status, actions and sources.
+
 ## Reference Files
 
 - `references/architecture.md` -- GraphQL data layer, build process, Slice API
+- `references/encryption.md` -- `GATSBY_` env exposure, `.env` files, build-time Node TLS, PQ status, actions and sources
 - `references/migration.md` -- Migration paths to Astro and Next.js
 
 ## Pattern Guides

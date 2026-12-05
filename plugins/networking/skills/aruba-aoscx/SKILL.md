@@ -387,6 +387,23 @@ interface 1/1/49
 5. **EVPN platform limits** -- EVPN-VXLAN is only supported on CX 8000, 9300, and 10000 series. Campus CX 6xxx switches do not support EVPN.
 6. **Dynamic Segmentation UBT requires gateway** -- Centralized enforcement via UBT requires an Aruba gateway/controller as the tunnel endpoint. Cannot use UBT without one.
 
+## Official Vendor Sources
+Cite and fetch only these domains for HPE Aruba Networking AOS-CX; anything else needs owner vetting.
+- Vendor: Hewlett Packard Enterprise (HPE Aruba Networking)
+- Domains: `arubanetworking.hpe.com`
+- Key pages: https://arubanetworking.hpe.com/techdocs/AOS-CX/10.16/PDF/security_5420-6200-6300-6400.pdf, https://arubanetworking.hpe.com/techdocs/AOS-CX/10.16/PDF/security_8100-8360.pdf, https://arubanetworking.hpe.com/techdocs/ArubaDocPortal/content/cons-cp-home.htm
+
+## Post-Quantum Cryptography (PQC)
+
+As of 2026-12, no HPE Aruba Networking statement on PQC for AOS-CX (SSH, REST/Web UI TLS, Central connectivity, firmware signing) was located in this pass; the switch's SSH and TLS behaviour depends on the libraries bundled in each AOS-CX release.
+
+- Always check the SSH KEX offer and the HTTPS group from a client (`ssh -vv`, `openssl s_client -groups X25519MLKEM768`) after each firmware upgrade.
+- Never pin a classical-only SSH key-exchange list from older guides, because it blocks PQ hybrids once they appear.
+- Always keep `ssh server` and HTTPS on the `mgmt` VRF behind a PQ-capable jump host. Raise `ip ssh minimum-hostkey-size` to 3072 or use ECDSA P-384 host keys.
+- Use MACsec with a 256-bit cipher and a high-entropy static CAK. RadSec/EAP-TLS to ClearPass is only as quantum-safe as both TLS stacks (see the `clearpass` skill).
+
+Read `references/encryption.md` for storage and transport encryption, PQ status, actions and sources. Read `references/pqc-security.md` for the exposure inventory, verification commands, interim hardening and questions to raise with HPE.
+
 ## Version-Specific Guidance
 
 | Version | Reference | What's version-specific |
@@ -397,5 +414,6 @@ interface 1/1/49
 
 Load these when you need deep knowledge for a specific area:
 
+- `references/encryption.md` -- Config secret storage, SSH/HTTPS/Central/RADIUS/MACsec transport, PQ status, actions, sources
 - `references/architecture.md` -- Linux/OVSDB, REST API, NAE, VSX, EVPN-VXLAN, Dynamic Segmentation
 - `references/best-practices.md` -- Central management, NAE scripts, VSX design, ClearPass integration

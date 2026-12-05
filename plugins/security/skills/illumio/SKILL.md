@@ -306,8 +306,26 @@ Get-EventLog -LogName Application -Source "Illumio*" -Newest 50
 
 5. **Applying Illumio to legacy systems without testing** -- Legacy Windows or old Linux kernels may have issues with Illumio managing their native firewalls. Test on non-production first.
 
+## Official Vendor Sources
+Cite and fetch only these domains for Illumio; anything else needs owner vetting.
+- Vendor: Illumio
+- Domains: `illumio.com`, `product-docs-repo.illumio.com`, `docs.illumio.com`
+- Key pages: https://product-docs-repo.illumio.com/Tech-Docs/Core/26.1/Admin/out/en/pce-administration/connectivity-settings/secureconnect-setup.html , https://product-docs-repo.illumio.com/Tech-Docs/Core/24.2/Common_Criteria/lllumio_Core_Common_Criteria_Guide_24.2.20.pdf
+
+## Post-Quantum Cryptography (PQC)
+
+As of 2026-12, no Illumio documentation confirming hybrid ML-KEM on VEN-to-PCE/PCE UI TLS, ML-DSA PCE certificates, or a PQ key exchange option for SecureConnect IPsec was found.
+
+- Always treat VEN-to-PCE traffic (8443/8444) as a harvest-now-decrypt-later target, because it carries the full flow map and policy. Keep the PCE on a management network or behind a PQ-capable load balancer for remote VENs.
+- Never rely on SecureConnect for long-term confidentiality until Illumio documents an ML-KEM IKE option. Use certificate-based IKE now and avoid the documented `modp1024`/SHA-1/null-ESP proposals (AES-GCM is not offered; Windows peers use IKEv1), and get PQ protection from TLS 1.3 hybrid or PQ IPsec gateways.
+- Always shorten the PCE certificate lifetime and automate renewal so a future ML-DSA swap is routine.
+
+Read `references/encryption.md` for storage and transport encryption, PQ status, actions and sources, and `references/pqc-security.md` for the Illumio exposure inventory, where PQC is decided, verification, and interim hardening.
+
 ## Reference Files
 
 Load these when you need deep knowledge for a specific area:
 
 - `references/architecture.md` -- PCE internals, VEN architecture, label resolution and policy computation engine, PCE HA deployment, API, Illumio Endpoint (user device segmentation). Read for architecture, PCE deployment, and advanced policy questions.
+- `references/encryption.md` -- Storage and transport encryption (PCE TLS runtime settings, certificates, SecureConnect proposals), PQ status, actions, sources. Read for encryption or hardening questions.
+- `references/pqc-security.md` -- Post-quantum exposure of VEN/PCE TLS, PCE cluster and SecureConnect IPsec; vendor status; verification; interim hardening. Read for quantum-readiness questions.

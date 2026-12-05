@@ -276,6 +276,18 @@ For vendor-specific implementation guidance, use:
 - `azure` skill -- Virtual Machines, App Service, Functions, Blob Storage, Azure SQL, Cosmos DB, AKS, Entra ID, networking, cost optimization.
 - `gcp` skill -- Compute Engine, Cloud Run, GKE, Cloud Storage, BigQuery, Cloud SQL, AlloyDB, Spanner, Vertex AI, networking, cost optimization.
 
+## Official Vendor Sources
+This is a cross-vendor routing skill: it has no single vendor. Cite each product only from the `## Official Vendor Sources` block of its own technology skill, plus approved standards hosts (`csrc.nist.gov`, `nvlpubs.nist.gov`, `www.nist.gov`, `rfc-editor.org`, `datatracker.ietf.org`, `media.defense.gov`, `www.cisa.gov`, the OWASP family). Anything else needs owner vetting.
+
+## Post-Quantum Cryptography (PQC)
+
+As of 2026-12, all three providers terminate hybrid ML-KEM TLS somewhere but default it differently: AWS (KMS/ACM/Secrets Manager endpoints, CloudFront viewers; ALB/NLB opt-in `-PQ-` policies), Google (googleapis.com endpoints; load balancers on by default since October 2026), Azure (Front Door on by default; App Gateway and Key Vault none). AWS KMS and Google Cloud KMS have ML-DSA keys; Azure Key Vault has no PQC key types.
+
+- Always prioritize key exchange on internet-facing edges (load balancers, CDNs, API front doors) over certificates. Why: harvest-now-decrypt-later targets the handshake, and public CAs cannot issue PQC certificates yet.
+- Always check the client side too: SDKs, CLIs and workloads only get ML-KEM on OpenSSL 3.5+, Go 1.24+, Node 22.20+ or .NET 10 runtimes; Java waits on JEP 527 (Candidate, no target release as of 2026-12).
+- Never treat cloud encryption at rest as the risk; AES-256 is fine. The exposure is TLS in transit and RSA-wrapped keys.
+- See the `aws`, `azure`, `gcp` skills' PQC sections for provider status, and the `pki` and `overview` skills in the security plugin for standards and timelines.
+
 ## Reference Files
 
 Load these when you need deep knowledge for a specific area:

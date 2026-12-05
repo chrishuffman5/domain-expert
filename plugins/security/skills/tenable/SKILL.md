@@ -273,9 +273,29 @@ X-ApiKeys: accessKey=ACCESS_KEY; secretKey=SECRET_KEY
 - Confirm outbound connectivity to cloud.tenable.com on port 443
 - Review agent logs: `/opt/nessus_agent/var/nessus/logs/agent.log`
 
+## Official Vendor Sources
+Cite and fetch only these domains for Tenable; anything else needs owner vetting.
+- Vendor: Tenable
+- Domains: `tenable.com`, `docs.tenable.com`
+- Key pages: https://docs.tenable.com/other/service-description-guide/Content/cloudplatform/data.htm , https://www.tenable.com/plugins/nessus/277653 , https://www.tenable.com/vulnerability-management-dashboards/post-quantum-cipher-analysis
+
+## Post-Quantum Cryptography (PQC)
+
+As of 2026-12-05, Tenable ships a post-quantum cryptography inventory plugin set (published 2025-12-08): 277653 "Remote Services Using Post-Quantum Ciphers", 277650 "Remote Services Not Using Post-Quantum Ciphers", 277651 "Post-quantum X509 Signature Algorithms" and 277652 "Target Cipher Inventory". Tenable publishes "Post-Quantum Cipher Analysis" dashboards and reports for Tenable Vulnerability Management and Tenable Security Center. (277653 fetched 2026-12-05: Info severity, reports only that a service offers PQ ciphers, not that it is hardened, and does not name the groups or protocols checked; the other plugins and dashboards were located via search 2026-12-04, not fetched.)
+
+- Always enable these plugins in the policy used for the inventory scan and run it against TLS and SSH services (protocol coverage not stated on the plugin page); they are informational, so they do not show up in severity-filtered views.
+- Always pivot on 277650 (services not using PQ ciphers) for the migration backlog; 277653 is your progress metric.
+- Never treat a missing post-quantum X.509 result as a finding on public endpoints; the CA/Browser Forum does not yet allow PQC TLS certificates (see the `pki` skill).
+- Always rescan after TLS library upgrades; hybrid ML-KEM usually arrives through OpenSSL 3.5+, OpenSSH 10.0+ or Go 1.24+.
+
+Sources: https://www.tenable.com/plugins/nessus/277653 , https://www.tenable.com/plugins/nessus/277650 , https://www.tenable.com/plugins/nessus/277651 , https://www.tenable.com/plugins/nessus/277652 , https://www.tenable.com/vulnerability-management-dashboards/post-quantum-cipher-analysis , https://www.tenable.com/sc-dashboards/post-quantum-ciphers-analysis (located via search 2026-12-04, not fetched).
+
+Read `references/encryption.md` for storage and transport encryption, PQ status, actions and sources.
+
 ## Reference Files
 
 Load these when you need deep knowledge for a specific area:
 
 - `references/architecture.md` -- Scanner architecture, scanner types, cloud agent internals, plugin families, Tenable SC architecture. Read for "how does X work" questions.
 - `references/best-practices.md` -- Scan policies, credentialed scanning setup, compliance auditing workflows, Tenable One exposure management, operational best practices.
+- `references/encryption.md` -- Storage and transport encryption, post-quantum status, actions and vendor sources. Read for encryption, TLS, KMS/BYOK or PQC questions.

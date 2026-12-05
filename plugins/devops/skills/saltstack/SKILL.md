@@ -251,8 +251,27 @@ salt-call state.apply --local
 salt-call grains.items
 ```
 
+## Official Vendor Sources
+Cite and fetch only these domains for Salt; anything else needs owner vetting.
+- Vendor: Broadcom/VMware Salt Project
+- Domains: `docs.saltproject.io`, `saltproject.io`, `github.com/saltstack`
+- Key pages: https://docs.saltproject.io/salt/user-guide/en/latest/topics/security.html, https://docs.saltproject.io/en/3007/topics/transports/ssl.html
+
+## Post-Quantum Cryptography (PQC)
+
+As of 2026-12, Salt has no PQC option. The ZeroMQ transport (4505/4506) relies on Salt's own RSA master/minion keys to distribute symmetric session keys, so recorded traffic, including pillar data, is a harvest-now-decrypt-later target once RSA falls. salt-ssh inherits OpenSSH (10.0 defaults to hybrid `mlkem768x25519-sha256`); salt-api inherits the Python/OpenSSL build.
+
+- Always keep secrets out of pillar data and job arguments where possible; fetch them on the minion at runtime over hybrid TLS (Vault, cloud secret managers).
+- Never expose 4505/4506 beyond a management network; tunnel ZeroMQ over a PQ-capable channel if it crosses untrusted links.
+- Prefer salt-ssh with OpenSSH 10+ on both ends for the most sensitive targets.
+- Never treat GPG-encrypted pillar in Git as quantum-safe; migrate and rotate those secrets.
+
+Read `references/encryption.md` for storage and transport encryption, PQ status, actions and sources. Read `references/pqc-security.md` for the exposure inventory, configuration, and verification commands.
+
 ## Reference Files
 
 - `references/architecture.md` — ZeroMQ transport, event bus, mine system, syndic (multi-master), renderer pipeline, returner system
 - `references/best-practices.md` — State organization, pillar design, formula conventions, targeting strategy, security hardening
 - `references/diagnostics.md` — Minion connectivity, key management, state compilation errors, pillar rendering issues, event bus debugging
+- `references/pqc-security.md` — Post-quantum exposure inventory, inherited PQC status, configuration, verification, interim hardening
+- `references/encryption.md` — Storage and transport encryption baseline, post-quantum status, actions, vendor sources

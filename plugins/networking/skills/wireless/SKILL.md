@@ -176,7 +176,7 @@ This skill covers all enterprise wireless LAN technologies, providing cross-plat
 
 3. **Ignoring client capabilities** -- The AP advertises Wi-Fi 6E/7, but if clients only support Wi-Fi 5/6, those features provide no benefit. Survey your client device fleet before designing.
 
-4. **Deploying 6 GHz without WPA3 readiness** -- 6 GHz requires WPA3. If your RADIUS/NAC infrastructure does not support WPA3-Enterprise (192-bit or SAE), 6 GHz SSIDs will not function.
+4. **Deploying 6 GHz without WPA3 readiness** -- 6 GHz requires WPA3. If your RADIUS/NAC infrastructure does not support WPA3 (SAE for Personal; 802.1X with PMF, optionally 192-bit mode, for Enterprise), 6 GHz SSIDs will not function.
 
 5. **Over-relying on RRM/AirMatch without baseline** -- Automated RF management works best with a proper initial design. Poor AP placement cannot be fixed by software alone.
 
@@ -193,6 +193,19 @@ This skill covers all enterprise wireless LAN technologies, providing cross-plat
 | Cisco 9800, C9800, FlexConnect, Catalyst AP, DNA Spaces, IOS-XE wireless | the `cisco-wireless` skill (see `references/versions/17.15.md` for version specifics) |
 | Aruba, AOS 10, Aruba Central, ClearPass, AirMatch, dynamic segmentation | the `aruba-wireless` skill (see `references/versions/10.7.md` for version specifics) |
 | Juniper Mist, Marvis, Mist AI, SLE, Mist Edge, vBLE, Wired Assurance | the `juniper-mist` skill |
+
+## Official Vendor Sources
+This is a cross-vendor routing skill: it has no single vendor. Cite each product only from the `## Official Vendor Sources` block of its own technology skill, plus approved standards hosts (`csrc.nist.gov`, `nvlpubs.nist.gov`, `www.nist.gov`, `rfc-editor.org`, `datatracker.ietf.org`, `media.defense.gov`, `www.cisa.gov`, the OWASP family). Anything else needs owner vetting.
+
+## Post-Quantum Cryptography (PQC)
+
+As of 2026-12, no IEEE 802.11 post-quantum AKM is standardised [UNVERIFIED]. Cisco's roadmap promises over-the-air PQC options from early 2027 (`cisco-wireless`). Aruba and Mist have published nothing (`aruba-wireless`, `juniper-mist`).
+
+- Prioritise 802.1X/EAP-TLS. A recorded EAP exchange plus 4-way handshake lets a future quantum attacker derive the PMK and decrypt the captured session. The EAP key exchange is negotiated between the RADIUS server and the supplicant (Windows hybrid groups are off by default), not the AP.
+- Never call WPA3-SAE quantum-safe. It is an elliptic-curve PAKE, and recordings become offline-guessable once discrete logs fall. WPA2/WPA3 data ciphers (CCMP/GCMP-256) are symmetric and only need 256-bit keys for margin.
+- Plan for ML-DSA EAP certificates of about 5 KB each, which bring many more EAP fragments and RADIUS round trips. Use RadSec, and carry AP tunnels in IPsec rather than GRE across untrusted links.
+
+See the `cisco-ise`/`clearpass` skills for RADIUS-side PQC and the security plugin's `pki` skill for standards.
 
 ## Reference Files
 

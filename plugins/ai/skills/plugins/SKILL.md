@@ -246,6 +246,21 @@ Read `references/cli-and-debugging.md` for every `claude plugin` subcommand and 
 
 The exact JSON **shape** of `enabledPlugins` and `pluginConfigs` when an administrator writes them directly into managed settings (as opposed to Claude Code writing them via `/plugin install` or the `userConfig` prompt) could not be confirmed against a verbatim source page in this corpus. The object-map forms shown above are confirmed for user/project settings and for values Claude Code writes itself. Verify managed-settings shapes against the live settings reference before deploying policy.
 
+## Official Vendor Sources
+Cite and fetch only these domains for Claude Code plugins; anything else needs owner vetting.
+- Vendor: Anthropic (git-host transport claims: that host's own docs, e.g. GitHub)
+- Domains: `code.claude.com`, `claude.com/docs`, `github.com/anthropics`, `blog.github.com`
+- Key pages: https://code.claude.com/docs/en/plugins/marketplace-reference.md, https://code.claude.com/docs/en/plugins/host-marketplace.md, https://code.claude.com/docs/en/plugins-reference
+
+## Post-Quantum Cryptography (PQC)
+
+As of 2026-12, plugins and marketplaces carry no crypto of their own; PQC for installs is decided by the git/HTTPS host serving the marketplace and the TLS/SSH stack of git and Claude Code. Plugin integrity relies on the source host, commit `sha` pins and `archive` `sha256` pins, not signatures.
+
+- Never ship plugin hooks, MCP configs or `bin/` tools that pin classical TLS curves; they block hybrid `X25519MLKEM768` inherited from the runtime.
+- Always pin plugin versions or SHAs for enterprise rollout; the marketplace reference and hosting docs define no plugin-signing mechanism to migrate to ML-DSA (checked 2026-12-05).
+
+Read `references/encryption.md` for storage and transport encryption, PQ status, actions and sources.
+
 ## Reference files
 
 - `references/plugin-manifest.md` — every `plugin.json` field, path-field semantics, `userConfig`, `channels`, env vars, cache and symlink rules
@@ -256,6 +271,7 @@ The exact JSON **shape** of `enabledPlugins` and `pluginConfigs` when an adminis
 - `references/cli-and-debugging.md` — `claude plugin` CLI reference, `/plugin` UI, auto-update, debugging, validation catalog
 - `references/team-and-enterprise.md` — install scopes, settings keys, `strictKnownMarketplaces` and friends
 - `references/quickstart-and-migration.md` — minimal plugin end-to-end, migrating `.claude/`, official marketplace catalog
+- `references/encryption.md` — plugin cache and secret storage, git/HTTPS fetch transport, integrity pins (no signing), PQC status
 
 ## Diagnostic script
 

@@ -173,7 +173,27 @@ AD CS attack paths (ESC1-ESC16) are critical vulnerabilities. For the full refer
 - **PSPKIAudit** (PowerShell) -- Audit PKI configuration
 - **Locksmith** (PowerShell) -- Comprehensive AD CS auditing
 
+## Official Vendor Sources
+Cite and fetch only these domains for AD CS; anything else needs owner vetting.
+- Vendor: Microsoft
+- Domains: `learn.microsoft.com`, `support.microsoft.com`, `techcommunity.microsoft.com/blog` (not `/t5/` forum boards), `microsoft.com/security/blog`
+- Key pages: https://learn.microsoft.com/windows-server/identity/ad-cs/ml-dsa-overview , https://learn.microsoft.com/en-us/Windows-server/identity/ad-cs/configure-ml-dsa-certification-authority , https://learn.microsoft.com/en-us/Windows-server/identity/ad-cs/configure-ml-dsa-certificate-templates
+
+## Post-Quantum Cryptography (PQC)
+
+As of 2026-12, AD CS supports pure ML-DSA-44/65/87 CAs and certificates on Windows Server 2025 with KB5087539 (2026-05) or later; clients need Windows 11 24H2/25H2 with KB5067036. No in-place CA migration, no NDES, no ML-KEM, no composite certificates.
+
+- Always build a new ML-DSA hierarchy (root first) in parallel; Microsoft requires newly installed ML-DSA CAs and an all-ML-DSA chain for real protection.
+- Always use CNG KSP templates with purpose Signature and no Key Encipherment/Key Agreement/EFS/Secure E-mail; ML-DSA cannot encrypt.
+- Never move NDES/SCEP or third-party relying parties to ML-DSA without testing; NDES does not support it and many apps cannot parse ML-DSA certs.
+- Always remediate ESC1 to ESC16 first; algorithm strength does not fix template abuse.
+- Always check whether any classical CA key is ECDSA_P256 if browsers trust the CA: Chrome intends to stop trusting P-256 CA keys from 2027-03-15 (Google: https://blog.google/security/keeping-https-connections-safe-in-chrome/, fetched 2026-12-05); scope for enterprise-installed roots is [UNVERIFIED]. Use ECDSA_P384 or RSA-3072+ for new classical CAs.
+
+Read `references/encryption.md` for storage and transport encryption, PQ status, actions and sources, and `references/pqc-security.md` for Microsoft prerequisites, template settings, verification with certutil, interim hardening, and gaps.
+
 ## Reference Files
 
 Load these for deep ESC vulnerability knowledge:
 - `references/vulnerabilities.md` -- Complete ESC1-ESC16 attack path documentation: exploitation methods, detection via event logs and tooling, and step-by-step remediation for each vulnerability class.
+- `references/encryption.md` -- CA key storage, CA database/KRA protection, enrollment transport (RPC privacy, HTTPS+EPA), PQ summary, actions.
+- `references/pqc-security.md` -- ML-DSA CA and template requirements, Windows Server 2025 update prerequisites, verification, interim hardening.

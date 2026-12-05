@@ -253,6 +253,21 @@ Best practice combines both approaches:
 - **SEG or native gateway** (EOP/Defender) as the first layer — blocks known threats at delivery
 - **API-based behavioral layer** (Abnormal, Sublime) as second layer — catches sophisticated BEC and ATO that evades signature-based detection
 
+## Official Vendor Sources
+This is a cross-vendor routing skill: it has no single vendor. Cite each product only from the `## Official Vendor Sources` block of its own technology skill, plus approved standards hosts (`csrc.nist.gov`, `nvlpubs.nist.gov`, `www.nist.gov`, `rfc-editor.org`, `datatracker.ietf.org`, `media.defense.gov`, `www.cisa.gov`, the OWASP family). Anything else needs owner vetting.
+
+## Post-Quantum Cryptography (PQC)
+
+As of 2026-12, SMTP has no PQC-specific standard: hop-by-hop STARTTLS gets hybrid ML-KEM only when both MTAs' TLS libraries support it (OpenSSL 3.5+ sends X25519MLKEM768 by default; Cloudflare announced PQ key exchange for MX in 2026-08). S/MIME has a path (CA/B Forum ballot SMC-013 passed in 2025 to enable PQC algorithms [UNVERIFIED]; RFC 9629 KEM recipients and RFC 9936 ML-KEM in CMS). DKIM has only drafts.
+
+- Always prioritize STARTTLS key exchange on MX and outbound relays: SMTP traffic is passively capturable and is the harvest-now-decrypt-later surface. Upgrading the MTA's TLS library (Postfix/Exim on OpenSSL 3.5) is usually the whole change.
+- Always keep MTA-STS or DANE enforcing so a downgrade strips TLS entirely; neither needs PQC certificates now, but public WebPKI permits no PQC TLS certificates yet, so plan DANE TLSA rollover for later algorithm changes.
+- Never assume DKIM can be made quantum-safe today: keep RSA-2048+ (or dual-sign RSA + Ed25519) and rotate selectors regularly; no PQ DKIM standard exists, only drafts. Signature forgery is a later risk, not HNDL.
+- Treat S/MIME/PGP-encrypted archives as HNDL exposure; pilot PQC S/MIME only where both clients support CMS KEM recipients.
+- Vendor specifics: `defender-o365`, `proofpoint`, `mimecast`, `abnormal`, `sublime`; standards: `pki`, `overview`.
+
+Sources: RFC 9936 ML-KEM in CMS: https://datatracker.ietf.org/doc/rfc9936/history/ (located via search 2026-12-04, not fetched); https://datatracker.ietf.org/doc/draft-buck-dkim-pq-dkim1/ and https://datatracker.ietf.org/doc/draft-ietf-dkim-dkim2-spec/08/ (located via search 2026-12-04, not fetched); https://developers.cloudflare.com/changelog/post/2026-08-17-post-quantum-key-exchange-mx/ (located via search 2026-12-04, not fetched).
+
 ## Reference Files
 
 Load these when you need deep conceptual knowledge:

@@ -257,9 +257,28 @@ helm dependency build ./mychart      # rebuild from Chart.lock
 helm dependency list ./mychart       # show dependencies and status
 ```
 
+## Official Vendor Sources
+Cite and fetch only these domains for Helm; anything else needs owner vetting.
+- Vendor: Helm (CNCF project)
+- Domains: `helm.sh`, `github.com/helm`
+- Key pages: https://helm.sh/docs/topics/advanced/ (storage backends), https://helm.sh/docs/topics/provenance/
+
+## Post-Quantum Cryptography (PQC)
+
+As of 2026-12, Helm has no PQC setting or vendor statement. TLS to the Kubernetes API and to registries inherits Go `crypto/tls`, which in Go 1.24+ builds offers hybrid `X25519MLKEM768` by default. Chart provenance (`.prov`) is classical OpenPGP, with no ML-DSA.
+
+- Always run a Go 1.24+ Helm (`helm version`) against Kubernetes v1.33+. Why: a Go 1.23 peer silently downgrades to classical key exchange.
+- Never commit PGP/age-encrypted SOPS values for secrets that must outlive classical crypto. Prefer KMS backends. Why: ciphertext in Git is a harvest-now-decrypt-later target.
+- Always verify provenance (`--verify`) or cosign/Notation signatures with KMS-backed keys, and pin OCI charts by digest. Why: it keeps signing algorithm-agile for an ML-DSA move.
+
+Read `references/encryption.md` for storage and transport encryption, PQ status, actions and sources, and `references/pqc-security.md` for the exposure inventory, verification commands, and interim hardening.
+
 ## Reference Files
 
 Read these for implementation depth:
+
+- `references/encryption.md` -- Storage (etcd/Secrets/registry) and transport (TLS/mTLS) encryption defaults, PQ status, actions, sources. Read for encryption-at-rest, TLS or key-management questions.
+- `references/pqc-security.md` -- Post-quantum TLS inheritance (Go), provenance/OpenPGP and SOPS exposure, verification. Read for PQC/quantum-safe questions.
 
 - `references/architecture.md` -- Chart structure, template engine internals, hooks lifecycle, OCI registry protocol, SSA mechanics. Read for "how does Helm work" questions.
 - `references/best-practices.md` -- Chart design patterns, Helmfile orchestration, helm-secrets, dependency management, CI/CD integration, testing. Read for design and operations questions.

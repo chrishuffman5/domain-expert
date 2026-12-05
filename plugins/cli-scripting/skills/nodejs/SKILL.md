@@ -231,6 +231,22 @@ Always wrap in try/catch or use a safe parse helper. Malformed input will throw 
 **10. Installing packages when built-ins suffice**
 Node 20+ has `fetch`, `parseArgs`, `test runner`, `--watch`. Node 22+ has `glob`, `WebSocket`. Node 24+ has `sqlite`. Node 26+ has `Temporal` (replaces date libs like Luxon/Day.js for most needs). Check built-in availability before adding dependencies.
 
+## Official Vendor Sources
+Cite and fetch only these domains for Node.js; anything else needs owner vetting.
+- Vendor: OpenJS Foundation / Node.js project; embedded runtime vendor OpenSSL
+- Domains: `nodejs.org`, `r2.nodejs.org`, `openssl-library.org`
+- Key pages: https://nodejs.org/en/blog/release/v22.20.0, https://nodejs.org/en/about/previous-releases, https://nodejs.org/api/tls.html, https://nodejs.org/api/webcrypto.md
+
+## Post-Quantum Cryptography (PQC)
+
+As of 2026-12, Node.js v22.20+ (LTS) and v24.9.0+ bundle OpenSSL 3.5, so `tls`/`https`/`fetch` offer and prefer hybrid `X25519MLKEM768` by default; Node 24.7.0 added ML-KEM (`crypto.encapsulate`/`decapsulate`) and ML-DSA in `node:crypto` and WebCrypto. Node 20 (OpenSSL 3.0) has no PQ TLS.
+
+- Always check `process.versions.openssl` (>= 3.5) in CI and container images; distro builds with shared OpenSSL inherit the system version.
+- Never hard-code `ecdhCurve: 'X25519:P-256'`; leave it `'auto'` or list `X25519MLKEM768` first.
+- Always set `minVersion: 'TLSv1.3'` for internal servers you control.
+
+Read `references/encryption.md` for storage and transport encryption, PQ status, actions and sources. Read `references/pqc-security.md` for the exposure inventory, version matrix, ML-KEM/ML-DSA API usage, and verification.
+
 ## Version-specific guidance
 
 | Version | Reference | What's version-specific |
@@ -246,6 +262,8 @@ Load these when you need deep knowledge for a specific area:
 
 - `references/patterns.md` -- File system operations, process/OS, HTTP fetch with retry/pagination, JSON/CSV/YAML data processing, async patterns, stream processing. Read for scripting and data processing questions.
 - `references/cli-tools.md` -- Building CLI tools (bin field, shebang, npm link), argument parsing libraries, output formatting (colors, spinners, tables, progress bars), shell integration (zx, execa, shelljs), npm/npx workflow. Read for CLI tool development questions.
+- `references/pqc-security.md` -- Post-quantum cryptography: quantum exposure inventory, vendor PQC status by version, hybrid ML-KEM TLS configuration, verification commands, interim hardening, sources. **Load when:** PQC, quantum-safe, ML-KEM/ML-DSA, X25519MLKEM768, or TLS hardening questions.
+- `references/encryption.md` -- Storage (credential/config caches) and transport (TLS stack) encryption, post-quantum status, actions, vendor sources. **Load when:** encryption at rest, credential storage, TLS, or PQC questions.
 
 ## Scripts
 

@@ -311,6 +311,25 @@ Get-RscAnomaly | Where-Object { $_.Severity -eq "Critical" } | Select-Object Obj
 New-RscThreatHunt -ObjectIds @($vmId1, $vmId2) -IocHashList @("sha256hash1", "sha256hash2")
 ```
 
+## Official Vendor Sources
+Cite and fetch only these domains for Rubrik; anything else needs owner vetting.
+- Vendor: Rubrik
+- Domains: `www.rubrik.com`, `docs.rubrik.com`
+- Key pages: https://www.rubrik.com/content/dam/rubrik/en/resources/data-sheet/Data-Sheet-Data-Encryption.pdf , https://docs.rubrik.com/en-us/saas/saas/rsc_data_at_rest_encryption.html , https://www.rubrik.com/trust
+
+## Post-Quantum Cryptography (PQC)
+
+As of 2026-12-05, no PQC statement was found on Rubrik's public website or public docs search (release notes on the support portal require login): no confirmed ML-KEM key exchange or ML-DSA certificates for CDM, RBS agents or Rubrik Security Cloud.
+
+- Always rank archive and replication targets by retention; snapshots kept past 2030 over classical TLS are harvest-now-decrypt-later exposed.
+- Always keep AES-256 at rest with an external KMS whose endpoint supports hybrid ML-KEM; AES is not the exposure, key transport is.
+- Always carry replication and archive traffic over private links or a PQC-capable tunnel until Rubrik ships PQC.
+- Always request a written PQC roadmap from Rubrik and test endpoints with `openssl s_client -groups X25519MLKEM768` rather than assuming.
+
+Read `references/encryption.md` for storage and transport encryption, PQ status, actions and sources. Read `references/pqc-security.md` for the exposure inventory, verification commands and interim hardening.
+
 ## Reference Files
 
+- `references/encryption.md` -- Storage and transport encryption baseline, post-quantum status, actions and vendor sources.
+- `references/pqc-security.md` -- Rubrik PQC: exposure inventory (replication, archive, KMS, RSC), status (no PQC found), verification, interim hardening.
 - `references/architecture.md` -- Rubrik cluster internals, CDM architecture, Atlas filesystem, Security Cloud SaaS architecture, Polaris GPS global policy management, immutable filesystem mechanics, anomaly detection ML pipeline, data classification engine, and cloud archival.

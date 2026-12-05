@@ -156,6 +156,22 @@ Use STRIDE per-component:
 - **Level 2:** Standard security for applications handling sensitive data. Requires manual verification for some controls.
 - **Level 3:** Critical applications (finance, healthcare, safety-critical). Requires penetration testing and architectural review.
 
+## Official Vendor Sources
+This is a cross-vendor routing skill: it has no single vendor. Cite each product only from the `## Official Vendor Sources` block of its own technology skill, plus approved standards hosts (`csrc.nist.gov`, `nvlpubs.nist.gov`, `www.nist.gov`, `rfc-editor.org`, `datatracker.ietf.org`, `media.defense.gov`, `www.cisa.gov`, the OWASP family). Anything else needs owner vetting.
+
+## Post-Quantum Cryptography (PQC)
+
+As of 2026-12, no AppSec scanner in this plugin ships a vendor-documented "quantum-vulnerable" finding; PQC readiness work in AppSec is a crypto-inventory exercise built from SAST rules, SCA/SBOM data, and TLS probes. Standards and timelines (FIPS 203/204/205, NIST IR 8547 deprecate-2030/disallow-2035) live in the `overview` and `pki` skills.
+
+Crypto-inventory workflow (outcome: a CycloneDX 1.6 CBOM per application, refreshed in CI):
+1. **Code** -- run SAST crypto rules for RSA/ECDSA/ECDH/DH/DSA key generation, signing and key agreement, hardcoded curves (P-256, secp256k1) and key sizes (see `semgrep`, `sonarqube`, `checkmarx`, `snyk-code`). Classical-but-strong RSA-2048 passes today's "weak crypto" rules, so add custom rules rather than relying on defaults.
+2. **Dependencies** -- use SCA to list crypto libraries and versions (OpenSSL < 3.5, BouncyCastle, pyca/cryptography, Go toolchain < 1.24, JDK < 24) and gate upgrades (see `sca`, `black-duck`, `mend`, `snyk-oss`, `dependabot`).
+3. **Runtime** -- probe every TLS endpoint for the negotiated group with `openssl s_client -groups X25519MLKEM768` or a current testssl.sh; DAST proxies do not report the key-exchange group (see `dast`).
+4. **Record** -- emit findings as CycloneDX 1.6 `cryptographic-asset` components (algorithm, primitive, parameter set, `nistQuantumSecurityLevel`); OSS tooling such as PQCA CBOMkit / sonar-cryptography produces this today.
+
+- Always fix key exchange (harvest-now-decrypt-later) before signatures; prioritize data with long confidentiality life.
+- Never let a crypto-inventory finding gate a build until the rule set is tuned; start as report-only, then ratchet.
+
 ## Reference Files
 
 - `references/concepts.md` -- Deep dive on OWASP Top 10 2021 detail, secure SDLC phases, shift-left patterns, DevSecOps toolchain topology, threat modeling methodologies, ASVS control mapping

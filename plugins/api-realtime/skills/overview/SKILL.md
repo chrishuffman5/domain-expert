@@ -197,6 +197,16 @@ Real-time Push (SSE / WebSocket)     <-- Client notifications
 | API versioning strategy | Load `references/concepts.md` |
 | API gateway design | Load `references/concepts.md` |
 
+## Official Vendor Sources
+This is a cross-vendor routing skill: it has no single vendor. Cite each product only from the `## Official Vendor Sources` block of its own technology skill, plus approved standards hosts (`csrc.nist.gov`, `nvlpubs.nist.gov`, `www.nist.gov`, `rfc-editor.org`, `datatracker.ietf.org`, `media.defense.gov`, `www.cisa.gov`, the OWASP family). Anything else needs owner vetting.
+
+## Post-Quantum Cryptography (PQC)
+
+API protocols do not choose PQC; the TLS terminator and the token library do. Hybrid ML-KEM key exchange (`X25519MLKEM768`) is the urgent, harvest-now-decrypt-later fix and is decided by the gateway/proxy/runtime; ML-DSA token signing (RFC 9964 for JOSE) is less urgent and mostly awaits library support.
+- Always inventory every TLS hop (client, edge, gateway, mesh, backend); one classical hop exposes the payload.
+- Always use TLS 1.3; PQ groups are TLS 1.3 only.
+- See the `grpc` skill (per-language TLS stacks) and the `rest` skill (gateways, JWT); for standards see the security plugin's `pki` skill.
+
 ## Reference Files
 
 - `references/concepts.md` -- API design theory, authentication across protocols, versioning strategies, API gateway patterns, observability, error handling, idempotency, performance patterns. Read for architecture and design questions.

@@ -56,11 +56,29 @@ Messages forwarded after 5-100 delivery attempts. Requires IAM permissions for P
 | Large message retention without monitoring | Storage costs accumulate silently | Set appropriate retention; monitor orphaned subs |
 | Ignoring ack deadline expiration | Messages redelivered; duplicate processing | Match ack deadline to P99 processing time |
 
+## Official Vendor Sources
+Cite and fetch only these domains for Google Cloud Pub/Sub; anything else needs owner vetting.
+- Vendor: Google Cloud
+- Domains: `cloud.google.com`, `docs.cloud.google.com`
+- Key pages: https://docs.cloud.google.com/pubsub/docs/encryption, https://docs.cloud.google.com/docs/security/encryption-in-transit, https://cloud.google.com/blog/products/identity-security/pqc-in-plaintext-google-clouds-post-quantum-cryptography-roadmap
+
+## Post-Quantum Cryptography (PQC)
+
+As of 2026-12, Google states that googleapis.com endpoints (which include `pubsub.googleapis.com`) negotiate hybrid ML-KEM key exchange. Your client must also offer it.
+
+- **Always use client runtimes that offer the hybrid**: gRPC/BoringSSL-based clients and Go 1.24+ (with `go 1.24`+ in `go.mod`) do. JDK-native Java waits on JEP 527 (Candidate, no target release as of 2026-12), and Python/Node need OpenSSL 3.5+ / Node 22.20+.
+- **Never assume push subscriptions are covered.** The push leg is decided by your HTTPS endpoint's TLS, and push auth tokens are RS256-signed JWTs (forgery-later risk only).
+- **Verify** with `openssl s_client -connect pubsub.googleapis.com:443 -tls1_3 -groups X25519MLKEM768`.
+- Source: Google Cloud blog "PQC in plaintext" (https://cloud.google.com/blog/products/identity-security/pqc-in-plaintext-google-clouds-post-quantum-cryptography-roadmap).
+
+Read `references/encryption.md` for storage and transport encryption, PQ status, actions and sources.
+
 ## Reference Files
 
 - `references/architecture.md` -- Topics, subscription types (pull/push/BigQuery/Cloud Storage), ordering keys, exactly-once, DLT, schemas, snapshots/seek, flow control
 - `references/best-practices.md` -- Subscription selection, ordering key design, ack deadline tuning, flow control, retry policies, schema evolution, cost optimization
 - `references/diagnostics.md` -- Unacked message buildup, delivery latency health score, DLT analysis, push endpoint errors, Cloud Monitoring metrics, alerting setup
+- `references/encryption.md` -- Storage (at-rest) and transport encryption baseline, post-quantum status, actions, vendor sources
 
 ## Cross-References
 

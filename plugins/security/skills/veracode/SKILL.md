@@ -322,3 +322,21 @@ Veracode is used extensively for regulatory compliance:
 - Check scan frequency requirement in policy (must scan within N days)
 - Check SLA violations: existing findings past their remediation due date
 - Review "Conditional Pass" grace period expiry
+
+---
+
+## Official Vendor Sources
+Cite and fetch only these domains for Veracode; anything else needs owner vetting.
+- Vendor: Veracode
+- Domains: `docs.veracode.com`, `veracode.com`
+- Key pages: https://docs.veracode.com/r/Customer_managed_encryption_key_CMEK, https://docs.veracode.com/r/c_data_retention
+
+## Post-Quantum Cryptography (PQC)
+
+As of 2026-12, no Veracode documentation for a quantum-vulnerable finding category, PQC policy rule, or CBOM export was found (vendor search 2026-12-04); Veracode SAST reports CWE-326/327 weak crypto, which does not flag RSA-2048 or P-256.
+
+- Always use Veracode SCA's SBOM export plus library versions (OpenSSL < 3.5, BouncyCastle, JDK < 24) as the dependency half of a crypto inventory.
+- Always supplement with a custom-rule SAST tool (Semgrep, CodeQL) for RSA/ECDSA/DH call-site inventory; Veracode SAST is not built around customer-authored detection rules.
+- Never treat a Veracode "Pass" as PQC readiness; see the `appsec` skill for the workflow.
+
+Read `references/encryption.md` for storage and transport encryption, PQ status, actions and sources.

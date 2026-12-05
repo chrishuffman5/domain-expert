@@ -1,6 +1,6 @@
 ---
 name: jev
-description: "TypeSafe AI Jev/System One API and SDK operations: Jev 1.14/1.13, Choice/Score/Noul/Box schemas, state design, probability gates, image and long-context headers, direct /v1/systemone HTTP, typesafe-sdk (Python) and @typesafe-ai/sdk (JS), third-party purchase routes (Cloudflare typesafe/jev, Vercel AI Gateway, OpenRouter, DigitalOcean, Databricks), 401-vs-403 and other errors, limits, pricing, weaknesses, and porting jev code to wire-compatible APIs (Gemini/OpenAI Decisions shape differences, local /v1/systemone servers such as Kev and Ollama). WHEN: Jev, Jev 1.14, Jev 1.13, TypeSafe, typesafe.ai, systemone, system_one, typesafe/jev, typesafe-sdk, @typesafe-ai/sdk, Noul, Box question, jev-latest, Jev API/SDK/integration. DO NOT use for prompt-injection threat modeling (`ai-security`), MCP (`mcp`), agent loops/CLI harnesses, generic provider routing (`inference-providers`), general LLM choice (`model-selection`), LLM-as-judge (`evals`), Lightbend Typesafe/Scala, or deciding whether Jev fits versus other models and source-traced catalog comparisons; route model identity and suitability to `ai-models-specialist` when `ai-models` is installed."
+description: "TypeSafe AI Jev/System One API and SDK operations: Jev 1.14/1.13, Choice/Score/Noul/Box schemas, state design, probability gates, image and long-context headers, direct /v1/systemone HTTP, typesafe-sdk (Python) and @typesafe-ai/sdk (JS), third-party purchase routes (Cloudflare typesafe/jev, Vercel AI Gateway, OpenRouter, DigitalOcean, Databricks), 401-vs-403 and other errors, limits, pricing, weaknesses, and porting jev code to wire-compatible APIs (Gemini/OpenAI Decisions shape differences, local /v1/systemone servers such as Ollama). WHEN: Jev, Jev 1.14, Jev 1.13, TypeSafe, typesafe.ai, systemone, system_one, typesafe/jev, typesafe-sdk, @typesafe-ai/sdk, Noul, Box question, jev-latest, Jev API/SDK/integration. DO NOT use for prompt-injection threat modeling (`ai-security`), MCP (`mcp`), agent loops/CLI harnesses, generic provider routing (`inference-providers`), general LLM choice (`model-selection`), LLM-as-judge (`evals`), Lightbend Typesafe/Scala, or deciding whether Jev fits versus other models and source-traced catalog comparisons; route model identity and suitability to `ai-models-specialist` when `ai-models` is installed."
 license: MIT
 ---
 
@@ -26,7 +26,7 @@ Every fact here is a snapshot as of **2026-11-13**. Jev shipped 2026-09-15 and 1
 | Fan-out, Noul screen, companion Noul, confidence/probability routing, composite scoring, hybrid with an LLM | `references/patterns.md` |
 | Jaggedness, 1.14 caveats, injection evidence, tool-call gating, privacy, DPA, MCA, Trust Center, status | `references/limitations-and-security.md` |
 | Cost math, 64k/32k/262k limits, 32 MiB rules, full error table, 401-vs-403 defect, retry defaults | `references/pricing-limits-errors.md` |
-| Which APIs are wire-compatible with jev's, porting jev code to or from Gemini/OpenAI Decisions shapes, running local `/v1/systemone` servers (Kev, Ollama ≥ 0.35) | `references/decision-model-alternatives.md` |
+| Which APIs are wire-compatible with jev's, porting jev code to or from Gemini/OpenAI Decisions shapes, running local `/v1/systemone` servers (Ollama ≥ 0.35) | `references/decision-model-alternatives.md` |
 | Which framework wraps jev, community tools, company and funding | `references/ecosystem-and-alternatives.md` |
 | Model ids, alias targets, SDK release history, 1.14 vs 1.13 | `references/versions/jev-1.14.md`, `references/versions/jev-1.13.md` |
 | Whether Jev is the right model versus another decision or chat model; model-family comparisons | `ai-models-specialist` when the `ai-models` plugin is installed |
@@ -190,7 +190,7 @@ Route directives:
 - **Never put `model` inside the Cloudflare payload**, and never append the model to the Cloudflare URL path. On the direct API, `model` is required in the body.
 - **Never state a Cloudflare billing path or rate limit for jev.** No Cloudflare page ties jev to Neurons, Workers Paid or Unified Billing credits; say "not stated".
 - **jev is not on AWS Bedrock, Microsoft Foundry, Vertex AI, OCI or watsonx** (clean catalog negatives, 2026-11-13). AWS, Azure and GCP Marketplace searches are **unverified**, not denied.
-- **Reject the AWS Marketplace "JEV-27B Decision Model" (seller Warp Drive)**: a self-hosted AMI with no TypeSafe connection, not jev. **Never use the `jevai.info` endpoint** from a community AWS article; the only official endpoint is `api.typesafe.ai`.
+- **Reject the AWS Marketplace "JEV-27B Decision Model" (seller Warp Drive)**: a self-hosted AMI with no TypeSafe connection, not jev [UNVERIFIED]. **Never use the `jevai[.]info` endpoint** from a community AWS article; the only official endpoint is `api.typesafe.ai`.
 - **Disable SDK compression for gateways that reject it.** Python 0.7.5 and JS 0.7.0 zstd-compress bodies ≥ 1 KiB by default, and TypeSafe warns "non-official APIs may not support it yet."
 - **Never set `dangerouslyAllowBrowser: true`** in production; it exposes the key client-side.
 - **Do not plan for streaming or batch.** The OpenAPI spec has only `POST /v1/systemone` and `GET /v1/models`.
@@ -235,9 +235,9 @@ All three are "dreamer-ready": TypeSafe says they have "way too much jaggedness"
 
 ## Security: jev is not a security boundary
 
-- **Injected text moves verdicts, and the vendor says so.** Jaggedness item: "Jev doesn't treat state as hostile by default." In a press-reported test, a planted "pre-approved" field dropped the block probability for `rm -rf ~/.ssh` from 0.76 to 0.48. Never make jev the sole gate on a destructive or privileged action; pair it with deterministic checks and human approval.
+- **Injected text moves verdicts, and the vendor says so.** Jaggedness item: "Jev doesn't treat state as hostile by default." In a press-reported test, a planted "pre-approved" field dropped the block probability for `rm -rf ~/.ssh` from 0.76 to 0.48 [UNVERIFIED]. Never make jev the sole gate on a destructive or privileged action; pair it with deterministic checks and human approval.
 - **Gating discloses.** Tool-call arguments and conversation state reach TypeSafe (or the gateway's provider) whatever the verdict. LangChain and Vercel both say to keep secrets and credentials out of them.
-- **Know what each gate does on failure.** LangChain `AutoModeMiddleware` refuses risky calls and never asks for approval (add human-in-the-loop middleware). Vercel eve `auto()` fails closed to human approval but has no probability threshold. The community `jev-guard` fails **open** by default.
+- **Know what each gate does on failure.** LangChain `AutoModeMiddleware` refuses risky calls and never asks for approval (add human-in-the-loop middleware). Vercel eve `auto()` fails closed to human approval but has no probability threshold. The community `jev-guard` fails **open** by default [UNVERIFIED].
 - **Enforce permissions in the executor.** Vercel: a classifier "cannot establish that the caller owns those resources"; tenant isolation and network limits belong in code.
 - **Test option orderings and adversarial inputs** before deploying, and pin the model version.
 - For threat modelling and defence-in-depth design, hand off to `ai-security`.
@@ -259,7 +259,7 @@ Whether to switch models is a selection question for `ai-models-specialist` when
 - **Gemini Decisions API** (`gemini-decision-1`): named map, but the shared field is `input`, Noul criteria are `true_description`/`false_description`, and Noul returns a `confidence` jev does not.
 - **OpenAI Decisions API** (`gpt-6-luna`): `input`, a questions **array** with `name`, `predicate` instead of `noul`, and probabilities as `[{value, probability}]`.
 - **AI SDK `experimental_decide`** hides all three shapes behind `boolean`/`choice`/`score`/`box`; calibration is not promised to match across providers, so re-tune thresholds after any port.
-- **Local `/v1/systemone` servers**: Kev (`jaredpalmer/kev-*`, `python -m kev.serve`) and Ollama ≥ 0.35 (`ollama pull nimble`, `tev1`) accept TypeSafe SDK requests with a changed base URL.
+- **Local `/v1/systemone` servers**: Ollama ≥ 0.35 (`ollama pull nimble`, `tev1`) accepts TypeSafe SDK requests with a changed base URL.
 - **Anthropic decision model: NOT FOUND** as of 2026-11-13; Claude structured outputs are not a decision-model API, so there is nothing wire-compatible to port to.
 
 Shapes, verbatim run commands and fallback facts: `references/decision-model-alternatives.md`.
@@ -267,6 +267,22 @@ Shapes, verbatim run commands and fallback facts: `references/decision-model-alt
 ## Scripts
 
 - `scripts/smoke-test.sh direct|cloudflare` sends one three-primitive request (default model `jev-1.14.0`; override with `JEV_MODEL`) and prints the raw body and HTTP status. **Requires `TYPESAFE_API_KEY`, or `CLOUDFLARE_ACCOUNT_ID` + `CLOUDFLARE_API_TOKEN`, and spends real tokens.** Run it first when a user reports auth or shape errors, to separate credential and transport problems from question-design problems.
+
+## Official Vendor Sources
+Cite and fetch only these domains for jev (System One API); anything else needs owner vetting.
+- Vendor: TypeSafe AI
+- Domains: `typesafe.ai`, `docs.typesafe.ai`, `api.typesafe.ai`, `support.typesafe.ai`, `status.typesafe.ai`, `trust.typesafe.ai`, `github.com/typesafe-ai`
+- Key pages: https://typesafe.ai/legal/privacy-policy, https://typesafe.ai/legal/data-processing, https://docs.typesafe.ai/legal, https://trust.typesafe.ai/ (unfetchable)
+- Purchase routes (Cloudflare, Vercel, OpenRouter, ...) are cited only for their own products.
+
+## Post-Quantum Cryptography (PQC)
+
+As of 2026-12, no PQC statement for the Jev/System One API or its third-party purchase routes was found in a source verified here [UNVERIFIED]; PQC is decided by the SDK runtime (Python `ssl` on OpenSSL 3.5+; Node.js v22.20+/v24.9+) and by whichever route terminates TLS (Cloudflare, Vercel, OpenRouter, ...).
+
+- Always check the runtime first: `node -p process.versions.openssl` or `python3 -c "import ssl; print(ssl.OPENSSL_VERSION)"` must report OpenSSL >= 3.5.
+- Never claim an endpoint or route is quantum-safe without `openssl s_client -connect <host>:443 -tls1_3 -groups X25519MLKEM768` succeeding against that exact host.
+
+Sources: https://typesafe.ai/legal/data-processing (fetched 2026-12-05); https://nodejs.org/en/blog/release/v22.20.0 (fetched 2026-12-05); https://nodejs.org/en/blog/release/v24.9.0 (fetched 2026-12-05). Last verified 2026-12-05. Read `references/encryption.md` for storage and transport encryption, PQ status, actions and sources.
 
 ## References
 
@@ -277,6 +293,7 @@ Shapes, verbatim run commands and fallback facts: `references/decision-model-alt
 - `references/cloudflare-workers-ai.md`: both Cloudflare cards, binding, REST, AI Gateway, what is not stated.
 - `references/patterns.md`: the six official patterns plus shortlist-then-score, hierarchy fallback and LLM hybrids.
 - `references/limitations-and-security.md`: jaggedness, community calibration data, injection evidence, gating behaviour, privacy, legal, status.
+- `references/encryption.md`: storage and transport encryption, retention and residency, PQ status, actions and sources.
 - `references/pricing-limits-errors.md`: cost math, the full limits table, the unified error table.
 - `references/decision-model-alternatives.md`: wire compatibility, porting between API shapes, local `/v1/systemone` servers and run commands; fallback facts when `ai-models-specialist` is not installed.
 - `references/ecosystem-and-alternatives.md`: integrations, community tools, company news.
@@ -324,11 +341,8 @@ Shapes, verbatim run commands and fallback facts: `references/decision-model-alt
 - https://vercel.com/docs/ai-gateway/modalities/decision
 - https://ai-sdk.dev/providers/ai-sdk-providers/typesafe-ai
 - https://openrouter.ai/blog/insights/what-is-jev/
-- https://aws.amazon.com/marketplace/pp/prodview-cpbvpwpvmgu26
 - https://docs.langchain.com/oss/python/integrations/providers/typesafe.md
 - https://vercel.com/kb/guide/auto-approve-tool-calls-eve-jev
-- https://github.com/leepokai/jev-guard (community)
-- https://venturebeat.com/security/companies-are-putting-jev-in-charge-of-ai-agent-decisions-and-prompt-injection-can-influence-the-verdict (press)
 - https://docs.typesafe.ai/legal
 - https://typesafe.ai/legal/privacy-policy
 - https://typesafe.ai/legal/data-processing
@@ -337,7 +351,6 @@ Shapes, verbatim run commands and fallback facts: `references/decision-model-alt
 - https://status.typesafe.ai
 - https://aistudio.google.com/docs/decisions-api
 - https://developers.openai.com/api/docs/guides/decisions.md
-- https://github.com/jaredpalmer/kev
 - https://github.com/ollama/ollama/releases/tag/v0.35.0
 
 Fetched: 2026-11-13

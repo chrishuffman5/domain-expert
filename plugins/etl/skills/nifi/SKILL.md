@@ -183,11 +183,29 @@ Flows designed in NiFi deploy to MiNiFi agents via C2 Protocol (Command and Cont
 7. **No TTL on provenance** -- Provenance indexing generates significant I/O. Set retention limits (`nifi.provenance.repository.max.storage.size`, `max.storage.time`) appropriate to compliance needs.
 8. **Polling too frequently when idle** -- Timer-driven processors with 0 sec schedule run as fast as possible. Use longer intervals (1-5 sec) for polling processors to reduce idle CPU overhead.
 
+## Official Vendor Sources
+Cite and fetch only these domains for Apache NiFi; anything else needs owner vetting.
+- Vendor: Apache Software Foundation (Apache NiFi)
+- Domains: `nifi.apache.org`, `github.com/apache/nifi`
+- Key pages: https://nifi.apache.org/nifi-docs/administration-guide.html, https://nifi.apache.org/docs/nifi-docs/html/toolkit-guide.html
+- Runtime: `openjdk.org` (JEP 527 status) for the JVM TLS stack
+
+## Post-Quantum Cryptography (PQC)
+
+As of 2026-12, no Apache NiFi PQC statement was found in the admin guide (checked 2026-12-05). NiFi terminates and initiates TLS itself (UI/API with mTLS, cluster protocol, site-to-site, `SSLContextService` for processors), all through the JVM's JSSE. NiFi 2.x requires Java 21, whose JSSE has no hybrid TLS; hybrid `X25519MLKEM768` (configurable via `jdk.tls.namedGroups`) is pending JEP 527, still a Candidate with no target release as of 2026-12.
+
+- **Always treat site-to-site and cross-site flows as harvest-now-decrypt-later exposed**: they carry bulk content between data centres. Until NiFi supports a JDK with JEP 527, run them over private links or PQ-capable IPsec.
+- **Never run NiFi on an unsupported JDK just to get PQC.** Front the UI/API and listening processors (`ListenHTTP`, `HandleHttpRequest`) with a PQC-capable reverse proxy (OpenSSL 3.5+) where they face untrusted networks.
+- **Keep `tls-toolkit`-generated certificates short-lived and automated** so a later move to PQC certificates is a renewal. The sensitive properties key (flow encryption at rest) is symmetric (AES-GCM [UNVERIFIED: algorithm section not re-read 2026-12-05]) and not Shor-exposed.
+- Verify with `openssl s_client -connect nifi-host:8443 -tls1_3 -groups X25519MLKEM768 -brief`.
+- Read `references/encryption.md` for storage and transport encryption, PQ status, actions and sources.
+
 ## Reference Files
 
 - `references/architecture.md` -- FlowFile model, three-repository design, clustering (ZooKeeper and K8s), back pressure mechanics, security model, NiFi 2.x architectural changes, processor categories
 - `references/best-practices.md` -- Processor selection, connection sizing, process group organization, performance optimization (concurrent tasks, batching, repository configuration), error handling patterns, security, Docker/K8s deployment, NiFi 1.x to 2.x migration
 - `references/diagnostics.md` -- Back pressure troubleshooting, memory pressure (JVM heap, GC), processor errors, clustering issues, performance monitoring (bulletin board, system diagnostics, provenance analysis), flow debugging, connection queue monitoring
+- `references/encryption.md` -- Storage (credentials, staging) and transport encryption, post-quantum status, actions and vendor sources
 
 ## Cross-References
 

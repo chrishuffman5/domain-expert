@@ -212,6 +212,24 @@ Stated plainly rather than guessed:
 - **OpenRouter's margin on standard (non-BYOK) credit usage** is not stated in any fetched page. Only the 5% BYOK fee is documented.
 - Non-Claude per-model detail on every platform (Gemini, GPT, Nova, Llama, Mistral IDs/quotas/parity) is absent.
 
+## Official Vendor Sources
+Cite and fetch only these domains for inference providers; each provider only for its own product, anything else needs owner vetting.
+- Vendors: AWS (Bedrock); Google (Vertex AI); Microsoft (Foundry); OpenRouter; Anthropic (Claude on each cloud)
+- Domains: `docs.aws.amazon.com`, `aws.amazon.com`, `cloud.google.com`, `docs.cloud.google.com`, `learn.microsoft.com`, `openrouter.ai`, `platform.claude.com`
+- Key pages: https://docs.aws.amazon.com/bedrock/latest/userguide/data-encryption.html, https://docs.aws.amazon.com/sdkref/latest/guide/pqtls-details.html, https://docs.cloud.google.com/gemini-enterprise-agent-platform/resources/zero-data-retention, https://openrouter.ai/docs/features/provider-routing
+
+## Post-Quantum Cryptography (PQC)
+
+As of 2026-12, PQC depends on the provider endpoint and your client: Google states `*.googleapis.com` (Vertex AI) offers hybrid ML-KEM; AWS documents PQ TLS for several service endpoints (KMS, ACM, Secrets Manager) and minimum SDK versions, but Bedrock runtime endpoint support is not confirmed in a source verified here [UNVERIFIED]; aggregators (OpenRouter etc.) and Azure-hosted model endpoints are not documented [UNVERIFIED].
+
+- Always use AWS SDK/CLI versions at or above AWS's PQ TLS minimums, and runtimes on OpenSSL 3.5+ (Node.js v22.20+/v24.9+).
+- Never claim a provider endpoint is quantum-safe without `openssl s_client -connect <host>:443 -tls1_3 -groups X25519MLKEM768` succeeding.
+- PrivateLink/VPC endpoints change the network path, not the TLS key exchange; verify the group through them too.
+
+Sources: https://docs.aws.amazon.com/sdkref/latest/guide/pqtls-details.html (fetched 2026-12-05; client minimums only, names no Bedrock endpoint); https://docs.aws.amazon.com/kms/latest/developerguide/pqtls.html (fetched 2026-12-04 by an earlier agent); https://cloud.google.com/blog/products/identity-security/pqc-in-plaintext-google-clouds-post-quantum-cryptography-roadmap (fetched 2026-12-04 by an earlier agent). Last verified 2026-12-05.
+
+Read `references/encryption.md` for storage and transport encryption, PQ status, actions and sources.
+
 ## Sources
 
 - https://docs.aws.amazon.com/bedrock/latest/userguide/conversation-inference.html

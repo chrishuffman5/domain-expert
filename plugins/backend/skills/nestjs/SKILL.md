@@ -341,9 +341,26 @@ Use `@nestjs/swagger` CLI plugin to auto-generate `@ApiProperty` decorators from
 | **Entity exposure** | Never return ORM entities directly -- map to response DTOs |
 | **synchronize: true** | Development only -- use migrations in production |
 
+## Official Vendor Sources
+Cite and fetch only these domains for NestJS; anything else needs owner vetting.
+- Vendor: NestJS project (runtime: Node.js / OpenJS Foundation)
+- Domains: `docs.nestjs.com`, `github.com/nestjs`, `nodejs.org`
+- Key pages: https://docs.nestjs.com/security/encryption-and-hashing, https://nodejs.org/api/tls.html
+
+## Post-Quantum Cryptography (PQC)
+
+As of 2026-12, NestJS has no PQC-specific features; `httpsOptions` on the Express or Fastify adapter pass straight to Node.js TLS, whose bundled OpenSSL 3.5 (Node v22.20+ LTS, v24.9.0+) offers hybrid `X25519MLKEM768` by default.
+
+- Always run a Node line with OpenSSL 3.5+ (`process.versions.openssl`), or terminate TLS at a PQC-capable proxy.
+- Never pin a classical-only `ecdhCurve` in `httpsOptions`.
+- Keep `@nestjs/jwt` signing keys asymmetric, short-lived and rotated; ML-DSA JOSE (RFC 9964) library support is unconfirmed. See the `nodejs` skill in the cli-scripting plugin.
+
+Read `references/encryption.md` for storage and transport encryption, PQ status, actions and sources.
+
 ## Reference Files
 
 Load these for deep knowledge on specific topics:
 
 - `references/architecture.md` -- Module system, DI container, request lifecycle detail, decorator system, platform abstraction, dynamic modules, guards/interceptors/pipes/filters internals, GraphQL, WebSockets, microservices, CQRS, scheduling, queues, caching, health checks. **Load when:** architecture questions, lifecycle ordering, DI issues, integration setup.
 - `references/best-practices.md` -- Testing patterns (TestingModule, mock providers, e2e), authentication (Passport+JWT, refresh tokens, OAuth2, API keys), authorization (RBAC guards, CASL policies), database patterns (TypeORM repository, Prisma service, Mongoose, transactions, migrations), microservices, deployment (Docker, PM2, graceful shutdown), performance (Fastify, caching, lazy modules), observability (Pino, OpenTelemetry, health checks), common anti-patterns. **Load when:** "how should I test", auth setup, database patterns, deployment, performance tuning.
+- `references/encryption.md` -- Storage and transport encryption baseline (framework secrets/credentials, sessions/cookies, password hashing, server and client TLS), post-quantum status, actions, vendor sources. **Load when:** encryption at rest, TLS/HTTPS setup, secrets handling, or security baseline questions.

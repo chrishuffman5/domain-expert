@@ -268,3 +268,20 @@ Logic Apps pricing for playbooks:
 4. **Entity extraction failure** -- Entity extraction returns empty if analytics rules don't have entity mapping configured. Fix at the analytics rule level.
 5. **Cost surprise** -- High-volume incident creation can trigger thousands of playbook executions. Use automation rule conditions to limit when playbooks run.
 6. **Managed identity permissions** -- Forgetting to assign RBAC roles to the Logic App managed identity causes silent failures. Always assign Microsoft Sentinel Responder role at minimum.
+
+## Official Vendor Sources
+Cite and fetch only these domains for Microsoft Sentinel playbooks (Azure Logic Apps); anything else needs owner vetting.
+- Vendor: Microsoft
+- Domains: `learn.microsoft.com`, `microsoft.com`, `github.com/Azure`
+- Key pages: https://learn.microsoft.com/en-us/azure/logic-apps/logic-apps-securing-a-logic-app
+
+## Post-Quantum Cryptography (PQC)
+
+As of 2026-12, no Logic Apps/Sentinel playbook PQC setting is documented; PQC for playbook traffic is decided by the Azure Logic Apps runtime's outbound TLS and by each target API's TLS endpoint, neither of which you configure in the playbook.
+
+- Always prefer managed identity over connector client secrets or API keys stored in the workflow; Key Vault references are next best (Azure Key Vault has no PQC key types, but it keeps secrets out of definitions and run history).
+- Always mark HTTP action inputs/outputs carrying credentials as secure (`runtimeConfiguration.secureData`) so tokens do not persist in run history where they outlive any transport protection.
+- Never call target APIs over plain HTTP or TLS below 1.2: outbound HTTP actions negotiate TLS 1.0 to 1.3, so the target decides. Hybrid ML-KEM on an endpoint helps only if the Logic Apps runtime also offers it, which Microsoft does not state [UNVERIFIED].
+- Always rotate API keys on a schedule; harvested traffic then yields only expired secrets.
+
+Read `references/encryption.md` for storage and transport encryption, PQ status, actions and sources.

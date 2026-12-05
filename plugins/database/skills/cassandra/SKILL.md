@@ -443,8 +443,9 @@ client_encryption_options:
     keystore_password: changeit
     truststore: /etc/cassandra/conf/.truststore
     truststore_password: changeit
-    protocol: TLS
-    cipher_suites: [TLS_RSA_WITH_AES_256_CBC_SHA]
+    accepted_protocols: [TLSv1.3, TLSv1.2]
+    # Forward-secret AEAD suites only; never static-RSA/CBC such as TLS_RSA_WITH_AES_256_CBC_SHA
+    cipher_suites: [TLS_AES_256_GCM_SHA384, TLS_AES_128_GCM_SHA256, TLS_ECDHE_ECDSA_WITH_AES_256_GCM_SHA384, TLS_ECDHE_RSA_WITH_AES_256_GCM_SHA384]
 
 # Node-to-node encryption (internode)
 server_encryption_options:
@@ -488,6 +489,22 @@ See `references/operations.md#multi-datacenter-replication` — NetworkTopologyS
 | **Cassandra 5.0** | Current (Sep 2024) | SAI, UCS, trie indexes, vector search, Java 17 | `references/versions/5.0.md` |
 | **Cassandra 4.x** | Supported (4.0: Jul 2021, 4.1: Dec 2022) | Virtual tables, audit logging, incremental repair v2, Java 11 | `references/versions/4.x.md` |
 | **Cassandra 3.11** | EOL (legacy) | Last 3.x release; widely deployed legacy systems | Not covered (upgrade recommended) |
+
+## Official Vendor Sources
+Cite and fetch only these domains for Apache Cassandra; anything else needs owner vetting.
+- Vendor: Apache Software Foundation (Apache Cassandra project)
+- Domains: `cassandra.apache.org`
+- Key pages: https://cassandra.apache.org/doc/latest/cassandra/managing/operating/security.html, https://cassandra.apache.org/doc/latest/cassandra/managing/configuration/cass_yaml_file.html
+
+## Post-Quantum Cryptography (PQC)
+
+**Status (vendor docs, 2026-12-04):** JVM engine: follows the JDK; OpenJDK JEP 527 (hybrid key exchange) is still Candidate. TDE covers commit logs and hints only, not SSTables. `internode_encryption` defaults to `none`.
+
+- Set `internode_encryption: all` and client encryption `optional: false`.
+- Use ECDHE/TLS 1.3 GCM suites only; never static-RSA or CBC.
+- Encrypt data-directory volumes.
+
+Read `references/encryption.md` for storage encryption, TLS settings, PQ status, actions and sources.
 
 ## Reference Files
 

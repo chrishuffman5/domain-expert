@@ -408,10 +408,28 @@ Charlotte AI is CrowdStrike's AI assistant embedded in the Falcon console (avail
 - "What is the full attack chain for detection ID 12345?"
 - "Which hosts have the most critical detections this week?"
 
+## Official Vendor Sources
+Cite and fetch only these domains for CrowdStrike Falcon; anything else needs owner vetting.
+- Vendor: CrowdStrike
+- Domains: `www.crowdstrike.com`, `developer.crowdstrike.com`, `github.com/CrowdStrike`
+- Key pages: https://www.crowdstrike.com/interconnection-security-agreement/, https://www.crowdstrike.com/en-us/blog/preparing-for-post-quantum-cryptography/
+
+## Post-Quantum Cryptography (PQC)
+
+As of 2026-12, no PQC support or roadmap for Falcon's own channels was found in public CrowdStrike pages (checked 2026-12-05, including the 2026-12-03 "Preparing for Post-Quantum Cryptography" blog). Sensor-to-cloud TLS, sensor update signing and API OAuth2 tokens are vendor-controlled and should be assumed classical (RSA/ECDHE) until CrowdStrike states otherwise.
+
+- Always ask CrowdStrike (account team or the Trust Center) for the sensor-cloud TLS key-exchange groups and the code-signing algorithm before you claim PQC readiness. Customers can neither configure nor inspect them.
+- Always run API clients from a runtime that negotiates hybrid X25519MLKEM768 (OpenSSL 3.5+, Go 1.24+, rustls with aws-lc-rs), with TLS 1.2 minimum (the only version CrowdStrike's public Interconnection Security Agreement names) and 1.3 preferred. The client side of the API connection is the only leg you control.
+- Use Falcon for IT's Certificate Inventory and PQC Readiness content pack to build a CBOM from the existing sensor and find quantum-vulnerable crypto, OpenSSL, OpenSSH and JDK versions that cannot negotiate ML-KEM (CrowdStrike blog, 2026-12-03).
+- Never treat RTR "put" scripts or custom IOA content as signed artifacts. Protect who can upload them with RBAC. See the `pki` and `overview` skills for standards and migration order.
+
+Read `references/encryption.md` for storage and transport encryption, PQ status, actions and sources.
+
 ## Reference Files
 
 Load these for deep knowledge in specific areas:
 
+- `references/encryption.md` — Falcon at-rest and transport encryption (public ISA statements), PQ status, Falcon for IT PQC Readiness, actions, sources.
 - `references/architecture.md` — Falcon sensor architecture, cloud backend, Threat Graph AI, sensor deployment at scale, VDI/cloud workload considerations, kernel driver model
 - `references/best-practices.md` — Prevention policy tuning, RTR operational procedures, IOA rule writing guidelines, CQL hunting playbooks, OverWatch integration workflows
 

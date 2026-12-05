@@ -151,6 +151,7 @@ server {
 - Use `ssl_session_cache shared:SSL:10m` for session resumption across workers
 - Enable HSTS header
 - Redirect HTTP to HTTPS at the server block level
+- Prefer hybrid post-quantum key exchange (`ssl_ecdh_curve X25519MLKEM768:X25519:prime256v1`, needs OpenSSL 3.5+) -- see Post-Quantum Cryptography (PQC) below
 
 ## Rate Limiting
 
@@ -397,6 +398,25 @@ Use for: Database load balancing, MQTT, custom TCP protocols, DNS (UDP).
 
 8. **Using community ingress-nginx in new deployments** -- The community ingress-nginx project was retired in November 2025. Use the official F5 NGINX Ingress Controller for new Kubernetes deployments.
 
+## Official Vendor Sources
+Cite and fetch only these domains for NGINX; anything else needs owner vetting.
+- Vendor: F5 / NGINX (TLS comes from the linked OpenSSL: `openssl-library.org`)
+- Domains: `nginx.org`, `docs.nginx.com`, `blog.nginx.org`, `github.com/nginx`
+- Key pages: https://nginx.org/en/docs/http/ngx_http_ssl_module.html, https://nginx.org/en/docs/http/ngx_http_proxy_module.html, https://blog.nginx.org/blog/pqc-nginx
+
+## Post-Quantum Cryptography (PQC)
+
+As of 2026-12, NGINX negotiates hybrid `X25519MLKEM768` in TLS 1.3 when built against OpenSSL 3.5+ (Debian 13, Ubuntu 26.04, RHEL 10.1, Alpine 3.22+, SLES 16; RHEL 9.8+ after `update-crypto-policies --set DEFAULT:PQ`; Ingress Controller 5.8.1 both images, older releases `-alpine` only; Gateway Fabric 2.2.1+); ML-DSA certificates are not deployable in practice.
+
+- **Always check `nginx -V` first.** PQC is decided by the linked OpenSSL, not the nginx version; OpenSSL 3.0.x builds (Debian 12, Ubuntu 22.04/24.04) cannot negotiate ML-KEM without the OQS provider.
+- **Always set the group list explicitly** on internet-facing servers: `ssl_ecdh_curve X25519MLKEM768:X25519:prime256v1;` -- PQ hybrid first, classical fallback for older clients. Never drop the classical groups unless every client is PQ-capable.
+- **Never forget the upstream leg.** There is no `proxy_ssl_ecdh_curve`; backend TLS uses OpenSSL defaults or `proxy_ssl_conf_command Groups ...`, and the backend must also support ML-KEM or the leg falls back to classical (harvest-now-decrypt-later exposure).
+- **Never serve an `ssl_certificate` chain containing an ECDSA P-256 CA key after March 15, 2027** -- Chrome intends to stop trusting such CA keys then; reissue from a CA without a P-256 key. CA keys only, not `prime256v1` in `ssl_ecdh_curve` (Chrome root-program plan, not an NGINX source; see the security plugin's `pki` skill) [UNVERIFIED here].
+- **Verify, don't assume**: `openssl s_client -groups X25519MLKEM768 -tls1_3 -connect host:443` must print `Negotiated TLS1.3 group: X25519MLKEM768`.
+
+Read `references/pqc-security.md` for the exposure inventory, distro/OpenSSL matrix, upstream configuration, verification and interim hardening.
+Read `references/encryption.md` for storage and transport encryption, PQ status, actions and sources.
+
 ## Version-Specific Guidance
 
 | Version | Reference | What's version-specific |
@@ -409,3 +429,4 @@ Load these when you need deep knowledge:
 
 - `references/architecture.md` -- Master/worker model, event-driven I/O, Plus feature architecture, Ingress Controller internals. Read for "how does X work" questions.
 - `references/best-practices.md` -- Upstream configuration, SSL setup, rate limiting patterns, caching design, Kubernetes patterns. Read for design and configuration questions.
+- `references/encryption.md` -- Storage and transport encryption, PQ status summary, actions and vendor sources. Read for any encryption-at-rest, TLS/IPsec transport or key-management question.

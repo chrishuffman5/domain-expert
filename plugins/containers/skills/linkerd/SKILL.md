@@ -137,24 +137,6 @@ linkerd upgrade --identity-trust-anchors-file=ca.crt | kubectl apply -f -
 
 **Critical**: Trust anchors have a default lifetime of 1 year. Set a calendar reminder to rotate before expiry, or use cert-manager for automatic rotation.
 
-## Post-Quantum Cryptography (Linkerd 2.19+)
-
-Linkerd 2.19 (October 2025) introduced ML-KEM-768 hybrid key exchange for mTLS, making it the first production service mesh with post-quantum cryptography.
-
-### What This Means
-
-- **ML-KEM-768**: NIST-standardized post-quantum Key Encapsulation Mechanism
-- **Hybrid key exchange**: Combines ML-KEM-768 with X25519 (classical). If ML-KEM is broken, X25519 still provides security. If X25519 is broken by quantum computers, ML-KEM provides security.
-- **Forward secrecy**: Protects against "harvest now, decrypt later" attacks
-- **Transparent**: No application changes required. Enabled by default in 2.19+.
-
-### Performance Impact
-
-- Key exchange size increases by ~1 KB per connection
-- Negligible CPU overhead for ML-KEM-768 operations
-- Connection establishment takes ~0.5ms longer
-- Throughput impact: < 1%
-
 ## Traffic Management
 
 ### ServiceProfile (Per-Route Policies)
@@ -361,8 +343,27 @@ kubectl --context=west get svc myapp-east
 6. **Multi-cluster DNS**: Mirrored services use `<service>-<cluster>` naming. Applications must be aware of this naming convention for failover.
 7. **No ambient mode**: Linkerd uses sidecar injection only. There is no sidecar-less option like Istio's ambient mode.
 
+## Official Vendor Sources
+Cite and fetch only these domains for Linkerd; anything else needs owner vetting.
+- Vendor: Linkerd (CNCF project, Buoyant-led); Buoyant for Buoyant Enterprise for Linkerd
+- Domains: `linkerd.io`, `github.com/linkerd`, `buoyant.io`, `docs.buoyant.io`
+- Key pages: https://linkerd.io/2-edge/features/automatic-mtls/, https://linkerd.io/2025/10/31/announcing-linkerd-2.19
+
+## Post-Quantum Cryptography (PQC)
+
+As of 2026-12, Linkerd 2.19+ (October 2025) uses hybrid ML-KEM-768 + X25519 post-quantum key exchange by default for all meshed pod-to-pod mTLS (TLS 1.3), and adds the AES_256_GCM cipher suite (the mTLS feature page lists `AES_128_GCM`). The proxy's crypto module moved from `ring` to `aws-lc`. No configuration is needed, and ML-DSA certificates are not supported (trust anchor and issuer stay ECDSA).
+
+- Always upgrade the control plane and every data-plane proxy to 2.19+. Why: PQ key exchange happens only between 2.19+ proxies, so mixed-version pods silently negotiate classical key exchange [UNVERIFIED that the fallback is classical rather than a failure].
+- Always confirm with the proxy's exported TLS metrics (key exchange, cipher, and signature algorithms). Never infer PQC from the version number alone.
+- Never assume ingress, egress, or the Kubernetes API path is covered. Why: 2.19 PQC applies to the mesh's internal TLS only, and the ingress controller decides its own.
+- Always keep trust-anchor rotation automated (see Certificate Management above). Why: signatures stay classical, so CA agility is the future ML-DSA migration path.
+
+Read `references/encryption.md` for storage and transport encryption, PQ status, actions and sources, and `references/pqc-security.md` for the exposure inventory, verification, FIPS notes, and gaps.
+
 ## Reference Files
 
 Read these for implementation depth:
 
 - `references/architecture.md` -- linkerd2-proxy, control plane components, mTLS, multi-cluster gateway, post-quantum implementation. Read for architecture and internals questions.
+- `references/encryption.md` -- Storage (etcd/Secrets/registry) and transport (TLS/mTLS) encryption defaults, PQ status, actions, sources. Read for encryption-at-rest, TLS or key-management questions.
+- `references/pqc-security.md` -- Post-quantum mTLS in 2.19+ (ML-KEM-768, aws-lc), verification via metrics, FIPS notes, gaps. Read for PQC/quantum-safe questions.

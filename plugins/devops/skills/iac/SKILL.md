@@ -78,6 +78,18 @@ This is the most important distinction in IaC:
 4. **"No remote state"** — Local Terraform state in a team = guaranteed conflicts and data loss.
 5. **"Click-ops then import"** — Creating resources manually then importing into Terraform. Start with IaC from day one.
 
+## Official Vendor Sources
+This is a cross-vendor routing skill: it has no single vendor. Cite each product only from the `## Official Vendor Sources` block of its own technology skill, plus approved standards hosts (`csrc.nist.gov`, `nvlpubs.nist.gov`, `www.nist.gov`, `rfc-editor.org`, `datatracker.ietf.org`, `media.defense.gov`, `www.cisa.gov`, the OWASP family). Anything else needs owner vetting.
+
+## Post-Quantum Cryptography (PQC)
+
+IaC tools rarely have PQC settings of their own, but they decide PQC for what they deploy and they handle secrets in state.
+
+- PQ is opt-in on many cloud resources (for example AWS `ELBSecurityPolicy-TLS13-*-PQ-2025-09` policies); declare it explicitly in code and enforce it with policy-as-code. Where it is on by default (GCP load balancers since October 2026), enforce that no SSL policy sets `post-quantum-key-exchange: DEFERRED`.
+- State and plan files contain secrets: encrypt at rest (symmetric AES-256 is not a quantum priority), restrict access, and keep secrets out of state where the tool allows. OpenTofu has native state encryption; see the `opentofu` skill.
+- Terraform/OpenTofu/Pulumi providers are separate Go binaries; each needs Go 1.24+ (and a matching `go.mod` line) to offer hybrid ML-KEM to cloud APIs. See the `terraform` and `pulumi` skills.
+- Standards and migration planning: the security plugin's `pki` and `overview` skills.
+
 ## Reference Files
 
 - `references/concepts.md` — IaC principles (state management, idempotency, immutable infrastructure, drift detection). Read for foundational or comparison questions.

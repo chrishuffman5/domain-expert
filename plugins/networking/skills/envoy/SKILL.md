@@ -325,8 +325,28 @@ retry_policy:
 
 8. **Filter chain mismatch** -- Listener filter chain matching is exact. A TLS listener will not match non-TLS traffic. Ensure filter chain match criteria align with expected traffic.
 
+## Official Vendor Sources
+Cite and fetch only these domains for Envoy; anything else needs owner vetting.
+- Vendor: Envoy Proxy project (CNCF); embedded TLS library: BoringSSL (Google)
+- Domains: `www.envoyproxy.io`, `github.com/envoyproxy`, `boringssl.googlesource.com`
+- Key pages: https://www.envoyproxy.io/docs/envoy/latest/intro/arch_overview/security/ssl, https://www.envoyproxy.io/docs/envoy/latest/api-v3/extensions/transport_sockets/tls/v3/common.proto, https://www.envoyproxy.io/docs/envoy/v1.40.0/version_history/v1.40/v1.40.0
+- Control planes are cited only for their own products: HashiCorp Consul (`developer.hashicorp.com`), Red Hat OpenShift Service Mesh (`docs.redhat.com`).
+
+## Post-Quantum Cryptography (PQC)
+
+As of 2026-12, Envoy 1.40.0+ (released 2026-10-13) includes hybrid `X25519MLKEM768` in the default `ecdh_curves` for downstream and upstream TLS 1.3, FIPS builds included (revert flag `envoy.reloadable_features.pqc_default_ecdh_curves`); earlier releases negotiate it only when `tls_params.ecdh_curves` lists it. No ML-DSA certificate support is documented.
+
+- **Always set `ecdh_curves: ["X25519MLKEM768", "X25519", "P-256"]` explicitly** on both `DownstreamTlsContext` and `UpstreamTlsContext` on releases before 1.40 (their defaults have no PQ group); on 1.40+ check the runtime flag is not `false`.
+- **Always pin `tls_maximum_protocol_version: TLSv1_3` on upstream contexts.** Current Envoy docs default it to TLSv1_3, but older releases and some control planes cap the upstream leg at TLS 1.2, which silently disables PQ groups.
+- **Never serve `tls_certificates`/SDS chains containing an ECDSA P-256 CA key after March 15, 2027** -- Chrome intends to stop trusting such CA keys then; reissue from a CA without a P-256 key. CA keys only, not the `P-256` ECDH curve (Google Chrome announcement; see the `pki` skill in the security plugin).
+- **Never treat accepted config as proof.** Check `ssl.curves.X25519MLKEM768` in `/stats` increases on new connections.
+- With a control plane (Istio, Consul 2.1+, Envoy Gateway, OpenShift Service Mesh), set PQ groups through the control plane, not by patching Envoy -- see the `istio` skill for mesh-wide settings.
+
+Read `references/encryption.md` for storage and transport encryption, PQ status, actions and sources, and `references/pqc-security.md` for the exposure inventory (incl. xDS/SDS), downstream/upstream YAML, control-plane notes, verification and interim hardening.
+
 ## Reference Files
 
 Load these when you need deep knowledge:
 
+- `references/encryption.md` -- storage/transport encryption baseline, PQ status, actions, sources.
 - `references/architecture.md` -- xDS protocol internals, filter chain processing, WASM runtime, Envoy Gateway architecture, service mesh integration. Read for "how does X work" questions.

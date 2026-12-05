@@ -382,3 +382,20 @@ Administration > Server Manager > Server Configuration
 4. **Guest portal HTTPS redirect** -- Guest portals require valid HTTPS certificates. Self-signed certificates cause browser security warnings that many users cannot bypass, breaking guest access.
 
 5. **API rate limiting** -- ClearPass API has rate limits. Third-party integrations that poll too frequently can hit limits. Use webhooks/subscriptions where available instead of polling.
+
+## Official Vendor Sources
+Cite and fetch only these domains for ClearPass; anything else needs owner vetting.
+- Vendor: HPE Aruba Networking (Hewlett Packard Enterprise)
+- Domains: `arubanetworking.hpe.com`, `support.hpe.com`
+- Key pages: https://arubanetworking.hpe.com/techdocs/ClearPass/6.11/PolicyManager/Content/Hardening/Locking%20Down%20Services.htm, https://arubanetworking.hpe.com/techdocs/ClearPass/CP_ReleaseNotes_6.x.x/Content/ReleaseNotes/NewFeatures/NewFeatures-6.12.0.htm
+
+## Post-Quantum Cryptography (PQC)
+
+As of 2026-12, no HPE Aruba documentation confirming hybrid ML-KEM or ML-DSA certificates in ClearPass (HTTPS, RADIUS/EAP, RadSec, Onboard CA) was found. EAP negotiates with the supplicant's TLS stack, and Windows SChannel hybrid groups are off by default.
+
+- Always move PEAP-MSCHAPv2 and EAP-FAST users to EAP-TLS. Recorded tunnels expose credential hashes once their classical key exchange falls.
+- Always use RadSec or PQ-capable IPsec for RADIUS across untrusted links, and enforce Message-Authenticator.
+- Never extend the Onboard CA's RSA root lifetime. Shorten certificate lifetimes and plan a parallel PQ hierarchy (see the `pki` skill).
+- Always test EAP fragmentation and NAD RADIUS timeouts before piloting ML-DSA server certificates.
+
+Read `references/encryption.md` for storage and transport encryption, PQ status, actions and sources, and `references/pqc-security.md` for the ClearPass exposure inventory, where PQC is decided, verification commands, and interim hardening.

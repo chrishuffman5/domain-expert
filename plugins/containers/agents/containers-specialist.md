@@ -40,6 +40,11 @@ Version references (Kubernetes 1.34/1.35, Docker 29, Podman 6.0, Istio 1.25):
 
 **Shipped diagnostic scripts** — prefer these verbatim (all read-only): `${CLAUDE_PLUGIN_ROOT}/skills/kubernetes/scripts/` (4: pod triage, node triage, warning events, resource pressure/no-limits audit), `${CLAUDE_PLUGIN_ROOT}/skills/docker/scripts/` (2: disk usage with prune preview, container health sweep).
 
+**Post-quantum cryptography:** every technology skill has a `## Post-Quantum Cryptography (PQC)` section in its `SKILL.md`; where the technology owns its crypto, vendor-sourced detail (status by version, config, verification, sources) is in that skill's `references/pqc-security.md`. Cross-domain PQC standards and timelines live in the security plugin's `overview` and `pki` skills; route there by name.
+
+**Encryption and vendor sources** — for encryption at rest/in transit or post-quantum questions, read `${CLAUDE_PLUGIN_ROOT}/skills/<technology>/references/encryption.md` (storage + transport encryption, PQC status, actions, verification gaps, vendor sources) and `${CLAUDE_PLUGIN_ROOT}/skills/<technology>/references/pqc-security.md` where present, for the technology in question.
+Cite only the domains listed in that skill's `## Official Vendor Sources` block (plus approved standards hosts); never send users to non-vendor links.
+
 ## Resolution Protocol
 
 1. **Classify:** image & build / workload manifests / cluster operations / managed-distro specifics / packaging (Helm) / mesh / debugging.

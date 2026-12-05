@@ -350,9 +350,26 @@ async def async_view():
 5. **Hardcoded URLs** -- Use `url_for()` everywhere.
 6. **Flask dev server in production** -- Always use Gunicorn or Waitress.
 
+## Official Vendor Sources
+Cite and fetch only these domains for Flask; anything else needs owner vetting.
+- Vendor: Pallets (Flask, Werkzeug, itsdangerous; runtime: Python Software Foundation)
+- Domains: `flask.palletsprojects.com`, `palletsprojects.com`, `github.com/pallets`, `docs.python.org`
+- Key pages: https://flask.palletsprojects.com/en/stable/config/, https://flask.palletsprojects.com/en/stable/web-security/, https://flask.palletsprojects.com/en/stable/changes/
+
+## Post-Quantum Cryptography (PQC)
+
+As of 2026-12, Flask has no PQC-specific features or roadmap; TLS comes from the reverse proxy or WSGI server (gunicorn, `ssl_context` in the dev server) and Python's `ssl` module, which negotiates hybrid `X25519MLKEM768` by default only when linked against OpenSSL 3.5+. Session cookies use itsdangerous HMAC signing, which is symmetric and not materially weakened by quantum attacks.
+
+- Always terminate production TLS at a PQC-capable proxy or load balancer and verify the negotiated group there.
+- Always check `ssl.OPENSSL_VERSION` (>= 3.5) in the image when Flask/gunicorn terminates TLS itself.
+- Keep JWT (Flask-JWT-Extended, PyJWT) asymmetric keys short-lived and rotated; ML-DSA JOSE (RFC 9964) support is unconfirmed.
+
+Read `references/encryption.md` for storage (session signing, `SECRET_KEY` rotation) and transport (proxy/gunicorn TLS, cookie flags) encryption, PQ status, actions and sources.
+
 ## Reference Files
 
 Load these for deep knowledge on specific topics:
 
 - `references/architecture.md` -- Application factory, context stacks (app context, request context, g object), Werkzeug foundation, routing internals, Jinja2 template engine, signal system, extension loading, WSGI interface, async support. **Load when:** architecture questions, context stack confusion, extension initialization, routing mechanics.
 - `references/best-practices.md` -- Project structure (functional vs divisional), extensions integration (SQLAlchemy, Migrate, Login, WTF), testing (test_client, pytest fixtures), security (CSRF, sessions, cookies), deployment (Gunicorn, Docker), performance, Flask vs FastAPI decision guide. **Load when:** "how should I structure", extension setup, testing strategy, security hardening, deployment configuration.
+- `references/encryption.md` -- Session cookie signing, SECRET_KEY_FALLBACKS rotation, cookie flag defaults, TLS termination, PQ status, actions, sources. **Load when:** encryption, session/cookie security, TLS or compliance questions.

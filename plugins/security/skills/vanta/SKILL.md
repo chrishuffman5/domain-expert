@@ -420,6 +420,24 @@ Vanta → Reports:
 3. Verify the correct frameworks are shared with the auditor
 4. Some auditors prefer PDF export — Vanta → Export → PDF compliance report
 
+## Official Vendor Sources
+Cite and fetch only these domains for Vanta; anything else needs owner vetting.
+- Vendor: Vanta
+- Domains: `vanta.com`, `help.vanta.com`, `developer.vanta.com`
+- Key pages: https://www.vanta.com/company/security , https://www.vanta.com/legal/information-security-addendum
+
+## Post-Quantum Cryptography (PQC)
+
+As of 2026-12-05, Vanta has no built-in PQC framework or test found in vendor documentation, and its security page makes no PQC statement (it documents TLS 1.2+ terminated on AWS Application Load Balancers). Vanta is SaaS: PQC on its endpoints and integration API calls is decided by Vanta's hosting edge and the TLS stacks of the cloud APIs it calls.
+
+- Always build a custom framework (or custom controls) for the cryptographic inventory and PQC migration, citing NIST IR 8547, PCI DSS 4.0 req. 12.3.3 and DORA where they apply, and map it to existing SOC 2 / ISO 27001 encryption controls.
+- Always back the inventory with refreshing evidence: a custom test against cloud resources (for example, load balancer TLS policies that should use a PQ policy) or a recurring CBOM upload.
+- Always add PQC questions (hybrid ML-KEM, PQC roadmap, FIPS 203/204 modules) to VRM questionnaires, and state your own PQC posture in the Trust Center once it is real.
+- Never count "S3 default encryption" tests as PQC coverage; they check AES at rest, not quantum-vulnerable key exchange or key wrapping.
+
+Read `references/encryption.md` for storage and transport encryption, PQ status, actions and sources.
+
 ## Reference Files
 
 - `references/architecture.md` — Vanta platform internals, integration architecture, automated test engine, trust center, AI policy agent, multi-framework mapping
+- `references/encryption.md` -- Storage and transport encryption, post-quantum status, actions and vendor sources. Read for encryption, TLS, KMS/BYOK or PQC questions.

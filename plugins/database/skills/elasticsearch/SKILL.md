@@ -528,6 +528,21 @@ See `references/operations.md#text-search-and-relevance-tuning` — BM25 paramet
 | **Elasticsearch 8.x** | Current GA (8.0-8.17+) | Security by default, kNN vector search, NLP inference, serverless | `references/versions/8.x.md` |
 | **Elasticsearch 9.x** | Latest (2025+) | Lucene 10, logsdb default, TSDB enhancements, breaking changes from 8.x | `references/versions/9.x.md` |
 
+## Official Vendor Sources
+Cite and fetch only these domains for Elasticsearch; anything else needs owner vetting.
+- Vendor: Elastic
+- Domains: `elastic.co`
+- Key pages: https://www.elastic.co/docs/deploy-manage/security, https://www.elastic.co/docs/deploy-manage/security/supported-ssltls-versions-by-jdk-version
+
+## Post-Quantum Cryptography (PQC)
+
+**Status (vendor docs, 2026-12-04):** Follows the bundled JDK; JEP 527 hybrid key exchange has no release yet. Self-managed has no storage encryption.
+
+- Keep auto-configured TLS on HTTP and transport.
+- Encrypt data volumes and snapshot repositories.
+
+Read `references/encryption.md` for storage encryption, TLS settings, PQ status, actions and sources.
+
 ## Reference Files
 
 Load these when you need deep knowledge for a specific area:

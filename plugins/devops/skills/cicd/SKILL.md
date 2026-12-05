@@ -102,6 +102,18 @@ A well-designed pipeline has clear stages:
 5. **No caching** — Downloading dependencies on every run wastes minutes. Cache aggressively.
 6. **Manual approvals as the only gate** — Automated quality gates (tests, scans, coverage thresholds) should be the primary gate.
 
+## Official Vendor Sources
+This is a cross-vendor routing skill: it has no single vendor. Cite each product only from the `## Official Vendor Sources` block of its own technology skill, plus approved standards hosts (`csrc.nist.gov`, `nvlpubs.nist.gov`, `www.nist.gov`, `rfc-editor.org`, `datatracker.ietf.org`, `media.defense.gov`, `www.cisa.gov`, the OWASP family). Anything else needs owner vetting.
+
+## Post-Quantum Cryptography (PQC)
+
+CI/CD platforms rarely expose PQC settings; quantum exposure sits in the runner/agent image, the credentials pipelines hold, and the artifacts they sign.
+
+- Always build runners and job images on OpenSSH 10+ / OpenSSL 3.5+ so `git`, `ssh`, and cloud CLIs negotiate hybrid ML-KEM key exchange; pipeline traffic carrying secrets is a harvest-now-decrypt-later target.
+- Always prefer OIDC/workload identity federation to cloud providers over stored long-lived secrets.
+- Keep artifact signing and provenance (cosign/Sigstore, SLSA attestations, GPG) on KMS-backed or keyless flows; signatures are classical today, so design for an algorithm swap.
+- Self-hosted controllers with their own transport (Jenkins) need the most work; see the `jenkins` skill. Platform-specific notes live in the `github-actions`, `gitlab-ci`, `azure-devops`, and `circleci` skills; standards detail is in the security plugin's `pki` and `overview` skills.
+
 ## Reference Files
 
 - `references/concepts.md` — CI/CD pipeline theory (stages, artifacts, caching, matrix builds, security scanning integration, deployment strategies). Read for architecture and comparison questions.

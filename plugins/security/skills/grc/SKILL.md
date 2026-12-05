@@ -358,6 +358,22 @@ Read these sibling skills for platform-specific work:
 - `servicenow-grc` — ServiceNow GRC (enterprise, ITSM integration)
 - `archer` — Archer/RSA (enterprise, quantitative risk, highly customizable)
 
+## Official Vendor Sources
+This is a cross-vendor routing skill: it has no single vendor. Cite each product only from the `## Official Vendor Sources` block of its own technology skill, plus approved standards hosts (`csrc.nist.gov`, `nvlpubs.nist.gov`, `www.nist.gov`, `rfc-editor.org`, `datatracker.ietf.org`, `media.defense.gov`, `www.cisa.gov`, the OWASP family). Anything else needs owner vetting.
+
+## Post-Quantum Cryptography (PQC)
+
+As of 2026-12, PQC migration is a dated compliance obligation: NIST IR 8547 (final 2026-10) deprecates RSA/ECC after 2030 and disallows them after 2035; NSA CNSA 2.0 (FAQ v2.1, Dec 2024) requires new National Security System acquisitions to be CNSA 2.0 compliant from 2027-01-01, phases out non-supporting equipment by 2030-12-31, mandates CNSA 2.0 algorithms by 2031-12-31, with all NSS quantum-resistant by 2035 (NSM-10); OMB M-23-02 requires US federal agencies to submit an annual inventory of cryptographic systems; the EU coordinated PQC implementation roadmap (2025-06-23) asks Member States to start transitioning by end of 2026 and move critical infrastructure (high-risk use cases) by end of 2030 [UNVERIFIED]; PCI DSS 4.0 requirement 12.3.3 requires an inventory of cipher suites and protocols reviewed at least every 12 months with a strategy for anticipated changes; DORA's ICT risk-management RTS (Delegated Regulation (EU) 2024/1774, Article 6(4)) requires the encryption policy to provide for updating cryptographic technology "on the basis of developments in cryptanalysis", with mitigation and monitoring where it cannot be updated [UNVERIFIED]. OMB M-23-02 and PCI DSS 12.3.3 wording were not re-fetched on 2026-12-05 [UNVERIFIED].
+
+Sources (fetched 2026-12-05): NSA CNSA 2.0 FAQ v2.1 https://media.defense.gov/2022/Sep/07/2003071836/-1/-1/0/CSI_CNSA_2.0_FAQ_.PDF ; NIST IR 8547 final (2026-10-27) https://csrc.nist.gov/news/2026/transition-to-pqc-standards-nist-ir-8547.
+
+- Always model the cryptographic inventory (CBOM) as one control with an owner, an evidence source and a 12-month review, then map it to every framework above. One inventory satisfies PCI 12.3.3, M-23-02 and the EU roadmap's first step; separate copies drift.
+- Always register PQC as a risk with a dated treatment plan, prioritised by how long the protected data must stay confidential. Harvest-now-decrypt-later makes long-retention backups, archives and VPN/TLS key exchange the first targets; signatures (forgery later) come second, except long-lived roots and code/firmware signing.
+- Always add PQC questions to third-party questionnaires: hybrid ML-KEM on the vendor's endpoints, a published PQC roadmap, FIPS 203/204 in validated modules. SaaS vendors inherit PQC from their cloud edge, so their attestation is the evidence.
+- Never accept "AES-256 at rest" as PQC evidence. The quantum exposure is the RSA/ECDH that wraps the keys and protects the transport.
+
+Tool-specific setup is in the PQC section of `servicenow-grc`, `archer`, `onetrust`, `drata` and `vanta`; standards detail is in the `overview` and `pki` skills; backup exposure is in `backup-security`.
+
 ## Reference Files
 
 - `references/concepts.md` — GRC fundamentals: risk registers, control mapping, compliance automation, audit evidence, TPRM, policy lifecycle, SOC 2 readiness, ISO 27001 ISMS

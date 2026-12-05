@@ -1,6 +1,6 @@
 # Ecosystem: integrations, community tools and the company
 
-Read this when a user asks which framework already wraps jev, whether a community tool is trustworthy, or who makes jev. **Competing decision models (Gemini Decisions, OpenAI Decisions, Kev, Ollama and others) moved to `decision-model-alternatives.md`. Purchase routes and gateways are in `purchase-routes.md`.**
+Read this when a user asks which framework already wraps jev, whether a community tool is trustworthy, or who makes jev. **Competing decision models (Gemini Decisions, OpenAI Decisions, Ollama and others) moved to `decision-model-alternatives.md`. Purchase routes and gateways are in `purchase-routes.md`.**
 
 ## Identity
 
@@ -17,12 +17,10 @@ Read this when a user asks which framework already wraps jev, whether a communit
 ## Company news since launch
 
 > Source: https://typesafe.ai/blog/series-ai (vendor blog)
-> Source: https://www.channelinsider.com/ai/news-typesafe-ai-870-million-funding-jev-model/ (press)
-> Source: https://www.implicator.ai/typesafe-ai-raises-870-million-for-jev-as-openai-amazon-and-cloudflare-ship-rivals/ (press)
 
-- **Series A, reported $870M at a $7.5B valuation** (blog body dated 2026-10-09; the post uses a placeholder and the figures come from its footnote and press). Led by Andreessen Horowitz with Sequoia, existing investor DCVC and angels; Martin Casado joins the board.
-- Vendor claim, unverified: a third of the Fortune 500 use jev (press notes the lead investor said 25%). Press reports a claim of profitability after expenses; revenue undisclosed.
-- jev was still described as "early access" in posts through 2026-10-14. Access status is unresolved: the quickstart no longer mentions a waitlist, VentureBeat reported the waitlist dropped with $5 free credit, and a community post said signups were paused on 2026-09-22.
+- **Series A, reported $870M at a $7.5B valuation** (blog body dated 2026-10-09; the post uses a placeholder and the figures come from its footnote). Led by Andreessen Horowitz with Sequoia, existing investor DCVC and angels; Martin Casado joins the board.
+- Vendor claim, unverified: a third of the Fortune 500 use jev. Revenue undisclosed.
+- jev was still described as "early access" in posts through 2026-10-14. Access status is unresolved: the quickstart no longer mentions a waitlist, the waitlist was reportedly dropped with $5 free credit [UNVERIFIED], and a community post said signups were paused on 2026-09-22.
 - Named customer (company-reported): Jack & Jill, 88% candidate-screening cost cut.
 
 ## Integrations (fetched 2026-11-13)
@@ -62,14 +60,10 @@ No official LlamaIndex, DSPy, CrewAI, Haystack or Zapier integration was found f
 
 ## Community tools (community tier; never present as TypeSafe-endorsed)
 
-> Source: https://github.com/jkudish/jev-mcp (community)
-> Source: https://github.com/leepokai/jev-guard (community)
-> Source: https://github.com/topics/typesafe-jev (community)
-> Source: https://github.com/Anil-matcha/awesome-jev-by-typesafe (community)
+No vendor source covers these tools; every claim below is [UNVERIFIED] and the tools are unvetted. Do not install them without your own review.
 
-- **jev-mcp** (`@jkudish/jev-mcp`, ~578 stars, Node ≥ 22): grew from one tool to 12 (`jev_verify`, `jev_screen`, `jev_noul`, `jev_find`, `jev_rerank`, `jev_classify`, `jev_decide`, `jev_compare`, `jev_extract`, `jev_audit`, `jev_review`, `jev_gate`). Providers: TypeSafe direct, OpenRouter, Cloudflare, Vercel. `jev_screen` is advisory only; HTTP mode needs `JEV_MCP_AUTH_TOKEN` unless loopback. Author calls it early software. For building MCP servers generally, use `mcp`.
-- **jev-guard** (~153 stars): tool-call hook for Claude Code, Codex, Copilot CLI, Gemini CLI, Cursor and others. **Fails open by default** when jev is unreachable (`JEV_GUARD_FAIL_CLOSED` flips it); "a guardrail, not a sandbox".
-- The GitHub topic `typesafe-jev` lists 125 repos (community SDKs for Swift and Go, Postgres/DuckDB extensions, visualizers). The awesome list names many more guards and agents; none was individually verified.
+- **jev-mcp** (`@jkudish/jev-mcp`, ~578 stars, Node ≥ 22): grew from one tool to 12 (`jev_verify`, `jev_screen`, `jev_noul`, `jev_find`, `jev_rerank`, `jev_classify`, `jev_decide`, `jev_compare`, `jev_extract`, `jev_audit`, `jev_review`, `jev_gate`). Providers: TypeSafe direct, OpenRouter, Cloudflare, Vercel. `jev_screen` is advisory only; HTTP mode needs `JEV_MCP_AUTH_TOKEN` unless loopback. Author calls it early software [UNVERIFIED]. For building MCP servers generally, use `mcp`.
+- **jev-guard** (~153 stars): tool-call hook for Claude Code, Codex, Copilot CLI, Gemini CLI, Cursor and others. **Fails open by default** when jev is unreachable (`JEV_GUARD_FAIL_CLOSED` flips it); "a guardrail, not a sandbox" [UNVERIFIED].
 
 These tools treat jev as an **advisory signal**, never as the enforcement point.
 
@@ -79,10 +73,6 @@ These tools treat jev as an **advisory signal**, never as the enforcement point.
 - https://typesafe.ai/blog/dont-call-it-a-decision-model (vendor blog)
 - https://typesafe.ai/blog/series-ai (vendor blog)
 - https://typesafe.ai/blog/introducing-system-one-models-and-jev (vendor blog)
-- https://www.channelinsider.com/ai/news-typesafe-ai-870-million-funding-jev-model/ (press)
-- https://www.implicator.ai/typesafe-ai-raises-870-million-for-jev-as-openai-amazon-and-cloudflare-ship-rivals/ (press)
-- https://venturebeat.com/security/companies-are-putting-jev-in-charge-of-ai-agent-decisions-and-prompt-injection-can-influence-the-verdict (press)
-- https://flaviocopes.com/jev/ (community)
 - https://docs.typesafe.ai/introduction/quickstart.md
 - https://docs.langchain.com/oss/python/integrations/providers/typesafe.md
 - https://docs.langchain.com/oss/javascript/integrations/providers/typesafe.md
@@ -96,9 +86,5 @@ These tools treat jev as an **advisory signal**, never as the enforcement point.
 - https://github.com/typesafe-ai
 - https://github.com/typesafe-ai/skills
 - https://docs.typesafe.ai/agent-skill.md
-- https://github.com/jkudish/jev-mcp (community)
-- https://github.com/leepokai/jev-guard (community)
-- https://github.com/topics/typesafe-jev (community)
-- https://github.com/Anil-matcha/awesome-jev-by-typesafe (community)
 
 Fetched: 2026-11-13

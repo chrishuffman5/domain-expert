@@ -13,8 +13,6 @@ Canonical model ID: `kimi-k2.7-code`
 
 > Source: https://platform.moonshot.ai/docs/models
 
-> Source: https://forum.moonshot.ai/c/announcement/5
-
 ## Canonical ID, versions and aliases
 
 - Canonical catalog ID: `kimi-k2.7-code`.
@@ -24,8 +22,6 @@ Canonical model ID: `kimi-k2.7-code`
 - Region-specific IDs: No additional regional ID confirmed in the catalog sources; verify the target region.
 
 > Source: https://platform.moonshot.ai/docs/models
-
-> Source: https://forum.moonshot.ai/c/announcement/5
 
 > Source: https://platform.moonshot.ai/docs/pricing/chat
 
@@ -38,8 +34,6 @@ Canonical model ID: `kimi-k2.7-code`
 
 > Source: https://platform.moonshot.ai/docs/models
 
-> Source: https://forum.moonshot.ai/c/announcement/5
-
 > Source: https://platform.moonshot.ai/docs/pricing/chat
 
 ## Pricing and access
@@ -50,8 +44,6 @@ Canonical model ID: `kimi-k2.7-code`
 
 > Source: https://platform.moonshot.ai/docs/models
 
-> Source: https://forum.moonshot.ai/c/announcement/5
-
 > Source: https://platform.moonshot.ai/docs/pricing/chat
 
 ## License and use
@@ -61,8 +53,6 @@ Canonical model ID: `kimi-k2.7-code`
 - For hosted models, service terms govern access; a weight license applies only where weights are explicitly distributed under it.
 
 > Source: https://platform.moonshot.ai/docs/models
-
-> Source: https://forum.moonshot.ai/c/announcement/5
 
 > Source: https://platform.moonshot.ai/docs/pricing/chat
 
@@ -77,8 +67,6 @@ Canonical model ID: `kimi-k2.7-code`
 
 > Source: https://platform.moonshot.ai/docs/models
 
-> Source: https://forum.moonshot.ai/c/announcement/5
-
 > Source: https://platform.moonshot.ai/docs/pricing/chat
 
 ## Selection guidance
@@ -87,14 +75,11 @@ Use this entry when the task matches its documented strengths: Purpose-specific 
 
 > Source: https://platform.moonshot.ai/docs/models
 
-> Source: https://forum.moonshot.ai/c/announcement/5
-
 > Source: https://platform.moonshot.ai/docs/pricing/chat
 
 ## Sources
 
 - https://platform.moonshot.ai/docs/models
-- https://forum.moonshot.ai/c/announcement/5
 - https://platform.moonshot.ai/docs/pricing/chat
 
 Fetched: 2026-10-16

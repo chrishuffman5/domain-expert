@@ -288,6 +288,21 @@ SECTION APPLICATION;
 
 8. **"No calculation conditions on heavy objects."** Without a calculation condition, every chart calculates against the full dataset on first load. Add conditions like "Select a Region to display data" on expensive objects to prevent unnecessary computation.
 
+## Official Vendor Sources
+Cite and fetch only these domains for Qlik Sense; anything else needs owner vetting.
+- Vendor: Qlik
+- Domains: `help.qlik.com`, `www.qlik.com`
+- Key pages: https://help.qlik.com/en-US/cloud-services/Subsystems/Hub/Content/Sense_Hub/Introduction/tenant-encryption.htm, https://help.qlik.com/en-US/sense-admin/May2026/Subsystems/DeployAdministerQSE/Content/Sense_DeployAdminister/QSEoW/Deploy_QSEoW/server-security-data-encryption.htm
+
+## Post-Quantum Cryptography (PQC)
+
+As of 2026-12, Qlik's tenant-encryption and QSEoW security pages have no PQC statement (fetched 2026-12-05). Qlik Cloud is managed SaaS (customer-managed keys live in AWS KMS), so its client-facing PQC is Qlik's decision; client-managed Enterprise on Windows inherits Windows SChannel, whose hybrid ML-KEM groups are off by default [UNVERIFIED that the Qlik Proxy Service uses SChannel].
+- Always test the hub URL with `openssl s_client -tls1_3 -groups X25519MLKEM768` instead of assuming coverage.
+- On Enterprise on Kubernetes, PQC is decided by the ingress controller (e.g. NGINX on OpenSSL 3.5+); configure it there.
+- Always encrypt data-connection legs (ODBC/REST connectors, Qlik Data Gateway); they carry the raw data and are often the larger exposure.
+- Keep JWT/certificate-based auth keys short-lived and rotated.
+- Read `references/encryption.md` for storage and transport encryption, PQ status, actions and sources.
+
 ## Reference Files
 
 Load these for deep technical detail:
@@ -295,3 +310,4 @@ Load these for deep technical detail:
 - `references/architecture.md` -- QIX engine internals, deployment models (Cloud/Windows/Kubernetes), app model, load scripting, set analysis syntax, embedding frameworks (qlik-embed, nebula.js, enigma.js), Qlik Cloud services
 - `references/best-practices.md` -- Data modeling patterns (star schema, synthetic key resolution), set analysis recipes, app design (DAR pattern, master items), performance optimization, expression tuning, governance (spaces, section access, naming), deployment recommendations
 - `references/diagnostics.md` -- Slow app diagnosis (Data Model Viewer, Performance Profiler), memory issues, reload failures, engine performance (CPU/RAM/disk), connectivity troubleshooting, monitoring checklists (daily/weekly/monthly)
+- `references/encryption.md` -- Storage (stored credentials, extracts/datasets at rest, customer-managed keys) and transport encryption, post-quantum status, actions, vendor sources

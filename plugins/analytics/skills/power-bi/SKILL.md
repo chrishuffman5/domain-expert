@@ -341,11 +341,27 @@ Two embedding scenarios with different authentication and licensing models:
 - `sql-server` skill, database plugin -- SQL Server as common data source; query folding targets SQL
 - `overview` skill, this plugin -- technology comparison and selection guidance across BI tools
 
+## Official Vendor Sources
+Cite and fetch only these domains for Power BI; anything else needs owner vetting.
+- Vendor: Microsoft
+- Domains: `learn.microsoft.com`, `support.microsoft.com`
+- Key pages: https://learn.microsoft.com/en-us/power-bi/guidance/white-paper-powerbi-security, https://learn.microsoft.com/en-us/power-bi/enterprise/service-encryption-byok, https://learn.microsoft.com/en-us/windows/win32/secauthn/tls-supported-groups-in-windows-11-24h2-and-later
+
+## Post-Quantum Cryptography (PQC)
+
+As of 2026-12, the Power BI security white paper has no PQC statement (fetched 2026-12-05). The on-premises data gateway and Power BI Report Server run on Windows and use SChannel, whose hybrid groups (`x25519_mlkem768`, `secp256r1_mlkem768`, `secp384r1_mlkem1024`) are **off by default**; Windows CNG ML-KEM/ML-DSA went GA with KB5068861 (2025-11-11).
+- Always treat the gateway-to-source leg (SQL Server, Oracle, files) as the main harvest-now-decrypt-later exposure for on-prem data; enforce TLS 1.3/encrypted connections there.
+- Enable SChannel hybrid groups on Report Server and gateway hosts only after testing (see the `windows-server` skill); the setting is system-wide.
+- Keep service principals certificate-based with short-lived certs held in Key Vault, so a later algorithm change is a rotation. Power BI BYOK accepts only RSA/RSA-HSM 4096-bit keys (no PQ key option documented).
+- Power BI Service/Fabric endpoints: PQC status is Microsoft's to publish; test with `openssl s_client -tls1_3 -groups X25519MLKEM768` rather than assuming.
+- Read `references/encryption.md` for storage and transport encryption, PQ status, actions and sources.
+
 ## Reference Files
 
 - `references/architecture.md` -- VertiPaq engine internals, DirectQuery mechanics, Direct Lake architecture, Service architecture, Fabric convergence, DAX evaluation engine details
 - `references/best-practices.md` -- Star schema modeling, DAX performance, Power Query optimization, report design, deployment/ALM, security/governance, large dataset strategies
 - `references/diagnostics.md` -- Performance Analyzer workflow, DAX Studio analysis, VertiPaq Analyzer, gateway troubleshooting, capacity management, refresh failure diagnosis
+- `references/encryption.md` -- Storage (stored credentials, extracts/datasets at rest, customer-managed keys) and transport encryption, post-quantum status, actions, vendor sources
 
 ## Diagnostic Scripts
 

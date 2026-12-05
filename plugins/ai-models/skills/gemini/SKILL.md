@@ -249,6 +249,24 @@ Choose `ai` for Gemini API or Vertex AI mechanics, SDKs, tool calls, model routi
 
 For general comparisons spanning several providers, use the ai-models specialist or the family skills for each candidate. Do not rank providers from unlike adoption proxies or isolated benchmark results.
 
+## Official Vendor Sources
+Cite and fetch only these domains for Gemini; anything else needs owner vetting.
+- Vendor: Google
+- Domains: `ai.google.dev`, `cloud.google.com`, `docs.cloud.google.com`
+- Key pages: https://ai.google.dev/gemini-api/docs/zdr, https://docs.cloud.google.com/vertex-ai/generative-ai/docs/vertex-ai-zero-data-retention, https://docs.cloud.google.com/docs/security/encryption-in-transit, https://ai.google.dev/gemini-api/docs/models.md
+
+## Post-Quantum Cryptography (PQC)
+
+As of 2026-12-05, Gemini is served from googleapis.com hosts (Gemini API `generativelanguage.googleapis.com`, Vertex AI `aiplatform.googleapis.com`), and Google states googleapis.com endpoints offer hybrid ML-KEM key exchange; the client decides whether it is used.
+
+- Always confirm from the deployment host: `openssl s_client -connect generativelanguage.googleapis.com:443 -tls1_3 -groups X25519MLKEM768 </dev/null 2>&1 | grep -i group` (OpenSSL 3.5+ client).
+- Always run the client SDK on a runtime that offers the hybrid group (Python linked to OpenSSL 3.5+, Node 22.20+, Go 1.24+ with go.mod `go 1.24`+); a PQ-capable server cannot negotiate a group the client never sends.
+- Never conclude Gemini traffic is PQ from the server statement alone; proxies, TLS-inspecting egress gateways, and older OpenSSL in containers silently downgrade to classical.
+
+Sources: https://cloud.google.com/blog/products/identity-security/pqc-in-plaintext-google-clouds-post-quantum-cryptography-roadmap (fetched 2026-12-04 by an earlier agent); https://docs.cloud.google.com/docs/security/encryption-in-transit (verified 2026-12-05); https://go.dev/doc/godebug (fetched 2026-12-04 by an earlier agent). Last verified: 2026-12-05.
+
+Read `references/encryption.md` for storage and transport encryption, PQ status, actions and sources.
+
 ## Sources
 
 The selected model references carry canonical catalog facts, limitations, adoption evidence, source URLs, and retrieval date. They are the starting point for changing a model choice.

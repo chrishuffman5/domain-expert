@@ -118,3 +118,15 @@ When selecting an EASM platform:
 | **Remediation workflow** | Does it track remediation, integrate with ITSM? |
 | **Subsidiary/acquisition support** | Can it monitor multiple legal entities? |
 | **Cloud coverage** | Does it discover cloud-specific exposure (public S3, exposed DB)? |
+
+## Official Vendor Sources
+This is a cross-vendor routing skill: it has no single vendor. Cite each product only from the `## Official Vendor Sources` block of its own technology skill, plus approved standards hosts (`csrc.nist.gov`, `nvlpubs.nist.gov`, `www.nist.gov`, `rfc-editor.org`, `datatracker.ietf.org`, `media.defense.gov`, `www.cisa.gov`, the OWASP family). Anything else needs owner vetting.
+
+## Post-Quantum Cryptography (PQC)
+
+External attack surface data is the quickest way to find internet-facing endpoints that still negotiate classical-only key exchange, which is exactly the traffic exposed to harvest-now-decrypt-later collection.
+
+- Always add "TLS key exchange is not hybrid ML-KEM" to the external exposure inventory alongside expired certificates and weak ciphers, and prioritize endpoints that carry long-lived confidential data.
+- Always fix at the terminator (CDN, load balancer, reverse proxy) first; one edge change often covers hundreds of hostnames.
+- Never expect ASM to report PQC certificates on public sites; the WebPKI does not allow them yet (see the `pki` skill).
+- As of 2026-12, Qualys EASM feeds the CertView PQC status (see the `qualys` skill). Check the `censys`, `defender-easm` and `xpanse` skills for what each platform does and does not expose.

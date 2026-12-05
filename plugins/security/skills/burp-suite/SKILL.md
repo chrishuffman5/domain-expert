@@ -358,6 +358,22 @@ GET  /api/v1/application-logins       # Auth configs
 
 ---
 
+## Official Vendor Sources
+Cite and fetch only these domains for Burp Suite; anything else needs owner vetting.
+- Vendor: PortSwigger
+- Domains: `portswigger.net`
+- Key pages: https://portswigger.net/burp/documentation/desktop/settings/network/tls, https://portswigger.net/burp/documentation/dast/setup/self-hosted/standard/standard-install-prerequisites
+
+## Post-Quantum Cryptography (PQC)
+
+As of 2026-12, PortSwigger documents no PQC support or TLS key-exchange group reporting for Burp Suite (search 2026-12-04). Burp terminates and re-originates TLS with its bundled Java runtime, so traffic seen through Burp reflects Burp's handshake, not the browser's; hybrid ML-KEM in JDK TLS is pending JEP 527 (still a Candidate with no target release as of 2026-12).
+
+- Always measure PQC outside the proxy: `openssl s_client -connect host:443 -groups X25519MLKEM768` (OpenSSL 3.5+) or a current testssl.sh release against the target.
+- Never conclude a server lacks PQC because Burp's upstream connection is classical; Burp's client may not offer ML-KEM. See the `dast` and `appsec` skills.
+
+Read `references/encryption.md` for storage and transport encryption, PQ status, actions and sources.
+
 ## Reference Files
 
+- `references/encryption.md` — Project-file and DAST database at-rest gaps, upstream TLS settings (Java runtime), DAST front-end TLS, PQ status, actions and sources.
 - `references/architecture.md` — Burp Suite internals: proxy engine, scanner architecture, Intruder mechanics, extension API, Enterprise server architecture, Collaborator server, BCheck runtime

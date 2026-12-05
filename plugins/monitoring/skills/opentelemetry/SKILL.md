@@ -112,6 +112,22 @@ Scrape the Collector's own metrics at `:8888/metrics` to monitor queue sizes, dr
 | High-traffic production | Head 10% + tail sampling | SDK: 10% ratio; Collector: errors + slow + 1% rest |
 | Cost-constrained | Head 1% + tail errors only | SDK: 1%; Collector: errors and latency > 1s only |
 
+## Official Vendor Sources
+Cite and fetch only these domains for OpenTelemetry; anything else needs owner vetting.
+- Vendor: OpenTelemetry project (CNCF)
+- Domains: `opentelemetry.io`, `github.com/open-telemetry`
+- Key pages: https://opentelemetry.io/docs/collector/configuration/, https://github.com/open-telemetry/opentelemetry-collector/blob/main/config/configtls/README.md
+
+## Post-Quantum Cryptography (PQC)
+
+As of 2026-12, the OpenTelemetry project publishes no PQC statement. The Collector is a Go binary, so its OTLP receivers and exporters use Go `crypto/tls` (hybrid `X25519MLKEM768` by default from Go 1.24 when `go.mod` declares `go 1.24`+). SDKs inherit their language runtime: Java once JEP 527 ships (Candidate, no target release as of 2026-12), Node 22.20+/24.9+, Python with OpenSSL 3.5+, .NET with SChannel hybrids enabled, or Go 1.24+.
+
+- **Never set `curve_preferences`** in Collector `tls` settings. The configtls README accepts only `X25519`, `P521`, `P256`, `P384`, so any explicit list replaces Go's hybrid default. Collector core `go.mod` declares `go 1.26.0` (2026-12-05).
+- **Always prioritize the export leg** to a backend or vendor (Datadog, New Relic, Dynatrace, Grafana Cloud). It carries every span, log and metric off-site. Verify it with `openssl s_client -connect <endpoint>:443 -tls1_3 -groups X25519MLKEM768`.
+- Telemetry often contains PII and secrets in attributes. Redact in the Collector (`attributes`/`transform` processors) so less sensitive data is exposed to harvesting.
+
+Read `references/encryption.md` for storage and transport encryption, PQ status, actions and sources.
+
 ## Reference Files
 
 Load these when you need deep knowledge for a specific area:
@@ -119,4 +135,5 @@ Load these when you need deep knowledge for a specific area:
 - `references/architecture.md` -- Three signal types (traces, metrics, logs), Collector components (receivers, processors, exporters, connectors, extensions), OTLP protocol (gRPC, HTTP, JSON), SDK architecture (providers, processors, exporters, propagators, samplers), Resource attributes, auto vs manual instrumentation overview. Read for architecture and design questions.
 - `references/collector.md` -- Receiver configs (OTLP, Prometheus, filelog, hostmetrics, k8s_cluster, journald, Jaeger), processor configs (batch, memory_limiter, attributes, resource, filter, tail_sampling, transform, k8sattributes), exporter configs (OTLP, Prometheus, prometheusremotewrite, Elasticsearch, Loki, debug, file), 5+ complete pipeline examples (basic, K8s, tail sampling, gateway, spanmetrics connector). Read for Collector configuration.
 - `references/instrumentation.md` -- Auto-instrumentation setup (Java agent, Python instrument, Node.js require, .NET, K8s Operator CR), manual span creation (Python, Java, Go), manual metrics recording (Counter, Histogram, Gauge), structured logging with trace context, context propagation (W3C, B3, Baggage), resource detection, sampling strategies. Read for instrumentation questions.
+- `references/encryption.md` -- Storage (persistent queue, secrets, redaction) and transport (configtls defaults, receiver TLS, mTLS) encryption, PQ status, actions, sources. Read for TLS/encryption questions.
 - `references/integrations.md` -- OTel to Prometheus (scrape endpoint, remote write, OTLP push), OTel to Grafana Tempo, OTel to Loki, OTel to Elasticsearch, OTel to Datadog/New Relic/Dynatrace, Kubernetes deployment patterns (DaemonSet agent, Sidecar, Deployment gateway), Collector scaling and security. Read for integration and deployment questions.

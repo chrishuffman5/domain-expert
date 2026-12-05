@@ -123,7 +123,7 @@ resource "aws_lb_listener" "https" {
   load_balancer_arn = aws_lb.app.arn
   port              = 443
   protocol          = "HTTPS"
-  ssl_policy        = "ELBSecurityPolicy-TLS13-1-2-2021-06"
+  ssl_policy        = "ELBSecurityPolicy-TLS13-1-2-Res-PQ-2025-09"  # hybrid ML-KEM (PQ); CLI/IaC default is still ELBSecurityPolicy-2016-08
   certificate_arn   = aws_acm_certificate.app.arn
 
   default_action {
@@ -275,8 +275,27 @@ Traffic Flow:
 
 8. **Ignoring access logs** -- ALB access logs provide essential debugging data (latency, error codes, client IPs). Enable from Day 1 and configure S3 lifecycle for cost management.
 
+## Official Vendor Sources
+Cite and fetch only these domains for AWS Elastic Load Balancing; anything else needs owner vetting.
+- Vendor: Amazon Web Services
+- Domains: `docs.aws.amazon.com`, `aws.amazon.com`
+- Key pages: https://docs.aws.amazon.com/elasticloadbalancing/latest/application/describe-ssl-policies.html, https://docs.aws.amazon.com/elasticloadbalancing/latest/network/describe-ssl-policies.html, https://docs.aws.amazon.com/elasticloadbalancing/latest/application/enable-access-logging.html, https://aws.amazon.com/about-aws/whats-new/2025/11/network-load-balancers-post-quantum-key-exchange-tls
+
+## Post-Quantum Cryptography (PQC)
+
+As of 2026-12, ALB and NLB support hybrid ML-KEM (`X25519MLKEM768`, `SecP256r1MLKEM768`, `SecP384r1MLKEM1024`) in TLS 1.3 via `*-PQ-2025-09` security policies (since Nov 2025); CloudFront viewer TLS supports `X25519MLKEM768`; ELB certificates remain RSA/ECDSA.
+
+- **Always set `ssl_policy` explicitly** (e.g. `ELBSecurityPolicy-TLS13-1-2-Res-PQ-2025-09`, or a `-FIPS-PQ-` variant). Only the console defaults to a PQ policy; CLI/CloudFormation/CDK/Terraform default to classical `ELBSecurityPolicy-2016-08`.
+- **The backend policy follows the listener policy** -- a PQ listener makes ELB offer ML-KEM to HTTPS/TLS targets, but targets must also support it. With NLB TLS passthrough, PQC is entirely the target's job.
+- **Never let a listener certificate (ACM or imported) chain to an ECDSA P-256 CA key after March 15, 2027** -- Chrome intends to stop trusting such CA keys then [UNVERIFIED: no AWS source; Google announcement pending owner vetting]; check each chain's CA key types and reissue if affected.
+- **Measure before tightening**: ALB connection logs (`tls_keyexchange`) and NLB access logs (`tls_named_group`) show which clients negotiate PQ.
+- For NSS/CNSA 2.0, move to an RFC 9151 interop policy first, then a CNSA 2.0 interop policy (ALB).
+
+Read `references/encryption.md` for storage and transport encryption, PQ status, actions and sources. Read `references/pqc-security.md` for the full policy list, backend mapping, CloudFront status, CLI/Terraform, verification and gaps.
+
 ## Reference Files
 
 Load these when you need deep knowledge:
 
+- `references/encryption.md` -- Storage (log bucket) and transport encryption, listener/backend TLS policy defaults, PQ status, actions, sources.
 - `references/architecture.md` -- ALB/NLB/GWLB internals, target group mechanics, health check deep dive, GENEVE protocol, cross-zone behavior, integration patterns. Read for "how does X work" questions.

@@ -68,6 +68,18 @@ All CM tools aim for **convergence** — bringing a system from its current stat
 | **Firewall** | Agent initiates outbound (simpler) | Control node needs inbound SSH |
 | **Overhead** | Agent process on every node | No overhead on managed nodes |
 
+## Official Vendor Sources
+This is a cross-vendor routing skill: it has no single vendor. Cite each product only from the `## Official Vendor Sources` block of its own technology skill, plus approved standards hosts (`csrc.nist.gov`, `nvlpubs.nist.gov`, `www.nist.gov`, `rfc-editor.org`, `datatracker.ietf.org`, `media.defense.gov`, `www.cisa.gov`, the OWASP family). Anything else needs owner vetting.
+
+## Post-Quantum Cryptography (PQC)
+
+Configuration-management transports differ sharply in quantum exposure, because every catalog, state, or module push can carry secrets (harvest-now-decrypt-later).
+
+- SSH-based (Ansible, salt-ssh): inherits OpenSSH; 10.0 defaults to hybrid `mlkem768x25519-sha256`, so upgrading control nodes and targets is the whole fix. See the `ansible` skill.
+- HTTPS agent/server with a private CA (Puppet, Chef): both the server stack (JVM: hybrid TLS pending JEP 527, a Candidate with no target release as of 2026-12; embedded nginx/OpenSSL 3.5+) and the agent's bundled OpenSSL must support hybrid groups, and the tool CAs/request-signing keys are RSA. See the `puppet` and `chef` skills.
+- Salt's ZeroMQ transport uses Salt's own RSA keys with no PQ option; isolate it and keep secrets out of pillar. See the `saltstack` skill.
+- Always prefer runtime secret fetches over hybrid TLS to secrets encrypted to classical public keys in Git (hiera-eyaml, GPG pillar, chef-vault).
+
 ## Reference Files
 
 - `references/concepts.md` — Configuration management theory (convergence, idempotency, desired state, compliance as code, drift remediation)

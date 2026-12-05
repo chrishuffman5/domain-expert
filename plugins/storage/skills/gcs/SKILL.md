@@ -73,8 +73,26 @@ Automatic per-object tiering based on access. Objects start Standard, transition
 - `gcloud storage` (Go-based, recommended, faster)
 - `gsutil` (Python-based, legacy, still supported)
 
+## Official Vendor Sources
+Cite and fetch only these domains for Google Cloud Storage; anything else needs owner vetting.
+- Vendor: Google Cloud
+- Domains: `cloud.google.com`, `docs.cloud.google.com`
+- Key pages: https://docs.cloud.google.com/storage/docs/encryption, https://docs.cloud.google.com/storage/docs/encryption/enforce-encryption-types, https://docs.cloud.google.com/load-balancing/docs/post-quantum-tls, https://docs.cloud.google.com/docs/security/encryption-in-transit
+
+## Post-Quantum Cryptography (PQC)
+
+As of 2026-12, Google says `*.googleapis.com` endpoints (which include `storage.googleapis.com`) negotiate hybrid ML-KEM with clients that offer it. Google publishes no GCS-specific statement. Load balancers in front of backend buckets offer `X25519MLKEM768` by default since October 2026. CMEK and at-rest encryption are symmetric AES-256 and already quantum-resistant.
+
+- Always run clients on OpenSSL 3.5+ (gcloud/Python), Go 1.24+ with go.mod `go` 1.24 or later, or Node 22.20+. Old runtimes silently negotiate classical key exchange.
+- Never pin `CurvePreferences` or OpenSSL `Groups` without `X25519MLKEM768` in custom transports.
+- Never use CSEK for long-lived data. Use CMEK, so keys never cross the wire.
+
+Read `references/encryption.md` for storage and transport encryption, PQ status, actions and sources. Read `references/pqc-security.md` for the exposure inventory, signed URL notes, and verification steps.
+
 ## Reference Files
 
 - `references/architecture.md` -- Buckets, objects, storage classes, Autoclass, locations, lifecycle, versioning, retention, IAM/ACLs, HMAC, Pub/Sub, JSON/XML APIs
 - `references/best-practices.md` -- Bucket design, class selection, security hardening, cost optimization, performance patterns, data lifecycle
 - `references/diagnostics.md` -- Access denied (403/401/412), slow transfers, billing analysis, Cloud Monitoring metrics, audit logs, quota issues, common error codes
+- `references/encryption.md` -- Storage (at-rest, key management) and transport encryption baseline, PQ status summary, actions, vendor sources
+- `references/pqc-security.md` -- Post-quantum exposure inventory, vendor/inherited PQC status, configuration, verification, interim hardening

@@ -271,8 +271,24 @@ explore: orders {
 - `overview` skill, this plugin -- technology comparison and selection guidance across BI tools
 - database plugin -- database-specific optimization (BigQuery partitioning, Snowflake clustering, Redshift sort keys) relevant to Looker query performance
 
+## Official Vendor Sources
+Cite and fetch only these domains for Looker; anything else needs owner vetting.
+- Vendor: Google Cloud
+- Domains: `cloud.google.com/looker`, `docs.cloud.google.com/looker`, `docs.cloud.google.com/docs/security`
+- Key pages: https://docs.cloud.google.com/looker/docs/looker-core-cmek, https://cloud.google.com/looker/product/security, https://docs.cloud.google.com/docs/security/encryption-in-transit
+
+## Post-Quantum Cryptography (PQC)
+
+As of 2026-12, Looker documentation has no PQC statement. Google states its googleapis.com endpoints negotiate hybrid ML-KEM and GCP load balancers offer PQ TLS by default since October 2026; whether Looker (Google Cloud core) instance hostnames do is [UNVERIFIED].
+- Always test the instance URL yourself (`openssl s_client -connect <instance>.looker.app:443 -tls1_3 -groups X25519MLKEM768`) before claiming PQ coverage.
+- Always treat Looker-to-warehouse connections (BigQuery, Snowflake, Postgres, etc.) as the bigger exposure: query results cross that link; enforce TLS on every connection and check the warehouse's own PQC status.
+- Customer-hosted Looker: PQC is decided by the JVM (JDK hybrid TLS is pending JEP 527, a Candidate with no target release as of 2026-12) or by the fronting load balancer/proxy.
+- Keep embed secrets and API credentials short-lived; signed-embed URLs use symmetric HMAC, which is not the urgent quantum target [UNVERIFIED for current Looker embed signing].
+- Read `references/encryption.md` for storage and transport encryption, PQ status, actions and sources.
+
 ## Reference Files
 
 - `references/architecture.md` -- LookML constructs (views, models, Explores, derived tables, refinements, extends), instance architecture, database connections, caching/PDT mechanics, embedding methods, Universal Semantic Layer, Looker Studio comparison, Google Cloud integration
 - `references/best-practices.md` -- Project structure and naming conventions, Explore design (joins, fields, access control), caching/PDT strategy, aggregate awareness, embedded analytics patterns, governance (permissions, code review, content management), version control workflows
 - `references/diagnostics.md` -- Slow Explore diagnosis (bottleneck identification, generated SQL analysis, System Activity), PDT build failures (scratch schema, permissions, event log), connection issues, LookML validation errors (common errors with resolution), query performance monitoring
+- `references/encryption.md` -- Storage (stored credentials, extracts/datasets at rest, customer-managed keys) and transport encryption, post-quantum status, actions, vendor sources

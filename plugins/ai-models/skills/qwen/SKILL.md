@@ -140,6 +140,25 @@ Snapshot is 2026-10-16. Reopen exact model pages, Model Studio lists, pricing, r
 
 > Source: https://help.aliyun.com/en/model-studio/model-pricing
 
+## Official Vendor Sources
+Cite and fetch only these domains for Qwen; anything else needs owner vetting.
+- Vendor: Alibaba Cloud / Qwen team
+- Domains: `help.aliyun.com`, `www.alibabacloud.com/help`, `qwen.ai`, `huggingface.co/Qwen`, `github.com/QwenLM`
+- Key pages: https://help.aliyun.com/en/model-studio/privacy-notice, https://help.aliyun.com/en/model-studio/encrypted-access-to-model-inference, https://huggingface.co/Qwen/Qwen3.8-27B, https://github.com/QwenLM/Qwen3.8
+
+## Post-Quantum Cryptography (PQC)
+
+As of 2026-12-05, Alibaba Cloud Model Studio documents no PQC or TLS-version statement for its Qwen endpoints (privacy notice and encrypted-inference pages checked); its optional payload encryption is RSA + AES-GCM, classical. The downloadable 27B checkpoint inherits your serving stack.
+
+- Always test the regional Model Studio endpoint you will use: `openssl s_client -connect <api-host>:443 -tls1_3 -groups X25519MLKEM768 </dev/null 2>&1 | grep -i group` (OpenSSL 3.5+ client); regions can differ.
+- Always put the self-hosted 27B checkpoint behind a PQ-capable TLS terminator (OpenSSL 3.5+ proxy, Go 1.24+ proxy, or a cloud load balancer whose documented TLS policy offers hybrid ML-KEM; see the cloud-platforms skills) and keep the inference port off public networks; the model server's own TLS stack decides nothing once a proxy terminates.
+- Always pin weights by revision and SHA-256 digest and verify before load; hashes survive quantum attack, but publisher signatures (including Sigstore-based OpenSSF `model-signing` [UNVERIFIED]) are classical today, so keep the digests to re-sign with ML-DSA when tooling ships [UNVERIFIED roadmap].
+
+Sources: https://help.aliyun.com/en/model-studio/privacy-notice (fetched 2026-12-05); https://help.aliyun.com/en/model-studio/encrypted-access-to-model-inference (fetched 2026-12-05). Last verified: 2026-12-05.
+
+Read `references/encryption.md` for storage and transport encryption, PQ status, actions and sources.
+
+
 ## Sources
 
 - https://help.aliyun.com/en/model-studio/qwen3-8-max

@@ -283,6 +283,23 @@ Making layout or provider files Client Components cascades to the entire subtree
 
 For deep RSC coverage, use the `react-server-components` skill: rendering model, client/server boundary, serialization constraints, streaming, Server Actions, composition patterns, framework integration, diagnostics.
 
+## Official Vendor Sources
+Cite and fetch only these domains for React; anything else needs owner vetting.
+- Vendor: Meta / React team; runtime for SSR: Node.js
+- Domains: `react.dev`, `github.com/facebook`, `nodejs.org`
+- Key pages: https://react.dev/reference/rsc/use-server, https://react.dev/reference/react/experimental_taintUniqueValue
+
+## Post-Quantum Cryptography (PQC)
+
+As of 2026-12, React performs no key exchange of its own: a React SPA is protected by whatever TLS the browser negotiates with your static host and API origins. The browser decides; hybrid `X25519MLKEM768` is used only where the server offers it (current browser support is a browser-vendor fact, not stated by React; see the `nextjs` skill for Vercel's documented browser minimums).
+
+- Always check each origin the bundle calls (static host, API, auth provider, analytics); the browser can only use hybrid ML-KEM where the server accepts it.
+- Never ship RSA "encryption" of passwords or tokens in components (JSEncrypt, `crypto.subtle.encrypt` with RSA-OAEP): TLS already protects them, and the extra layer is quantum-breakable.
+- Never assume `window.crypto.subtle` can do ML-KEM/ML-DSA; no cross-browser PQC WebCrypto standard is available yet [UNVERIFIED].
+- Verify in the browser's DevTools Security panel for the page and its API requests: the key exchange should read `X25519MLKEM768`.
+
+Last verified 2026-12-05. Sources: https://react.dev/reference/rsc/use-server; https://nodejs.org/en/blog/release/v22.20.0 (Node SSR). Read `references/encryption.md` for storage and transport encryption, PQ status, actions and sources.
+
 ## Reference Files
 
 Load these when you need deep knowledge for a specific area:
@@ -290,6 +307,7 @@ Load these when you need deep knowledge for a specific area:
 - `references/architecture.md` -- Component model, virtual DOM, Fiber, hooks, concurrent features, Context, error boundaries, rendering environments. Read for "how does X work" questions.
 - `references/best-practices.md` -- Component patterns, performance optimization, accessibility, testing. Read for design and quality questions.
 - `references/diagnostics.md` -- Hydration errors, performance debugging, build/runtime issues. Read when troubleshooting errors.
+- `references/encryption.md` -- Client-side secret/token storage, env-var exposure, dev/SSR TLS, post-quantum status, actions and sources. Read for encryption, secrets or PQC questions.
 
 ## Configuration References
 

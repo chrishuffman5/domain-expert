@@ -394,3 +394,19 @@ curl -H "x-api-key: {api_key}" \
 5. Site is live — admin sees it turn green in CMA
 
 **Configuration push:** All config changes in CMA are pushed to the Socket within seconds. No CLI access to individual Sockets needed for routine operations.
+
+## Official Vendor Sources
+Cite and fetch only these domains for Cato Networks; anything else needs owner vetting.
+- Vendor: Cato Networks
+- Domains: `catonetworks.com`, `support.catonetworks.com`, `knowledge.catonetworks.com`
+- Key pages: https://support.catonetworks.com/hc/en-us/articles/34309562891037, https://support.catonetworks.com/hc/en-us/articles/115005910469-Cipher-Suites-Used-by-the-Cato-Socket-and-SDP-Client, https://www.catonetworks.com/blog/the-joint-statement-and-catos-path-to-post-quantum-readiness/
+
+## Post-Quantum Cryptography (PQC)
+
+As of 2026-12, Cato offers optional PQC for TLS Inspection (disabled by default; enabled on request), set per Inspect rule separately for Client and Server sides with Standard (PQC + hybrid) or Advanced (PQC-only) modes on TLS 1.3. Where enabled, Windows Cato Client v6.0+ negotiates `X25519MLKEM768` over TLS 1.3, and IPsec IKEv2 can use an RFC 8784 PPK. DTLS 1.3 with ML-KEM for Sockets and RFC 9370 for IPsec were announced on 2026-12-03 without dates. Sockets today use DTLS 1.2 with PSK suites.
+
+- Always verify both inspected legs (client-to-PoP and PoP-to-origin); a classical leg silently drops the browser's hybrid ML-KEM. Bypass the most sensitive destinations until both are confirmed.
+- Always prefer Sockets or IKEv2 with AES-256 and DH 20/21 for IPsec sites, and keep private apps on their own TLS 1.3 so site traffic does not depend on tunnel crypto alone.
+- Always upload an inspection CA from your own PKI with a short lifetime (see the `pki` skill).
+
+Read `references/encryption.md` for storage and transport encryption, PQ status, actions and sources. Read `references/pqc-security.md` for the exposure inventory, verification commands and interim hardening.

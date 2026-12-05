@@ -265,6 +265,25 @@ Use the `ai` skill for API mechanics, SDKs, harnesses, eval infrastructure, and 
 
 Use ChatGPT product help for subscription access and model-picker behavior.
 
+## Official Vendor Sources
+Cite and fetch only these domains for OpenAI GPT; anything else needs owner vetting.
+- Vendor: OpenAI
+- Domains: `developers.openai.com`, `platform.openai.com`, `openai.com`, `trust.openai.com`, `learn.chatgpt.com`, `huggingface.co/openai`, `github.com/openai`
+- Key pages: https://developers.openai.com/api/docs/guides/your-data, https://openai.com/enterprise-privacy/, https://developers.openai.com/api/docs/models, https://trust.openai.com
+
+## Post-Quantum Cryptography (PQC)
+
+As of 2026-12-05, PQC for hosted GPT models depends on the endpoint. OpenAI states TLS 1.2+ in transit and AES-256 at rest but makes no PQ statement for the OpenAI API [UNVERIFIED]; cloud routes inherit their provider's endpoint, so take Vertex AI (googleapis.com) status from the `gemini` skill, Bedrock from `amazon-nova`, and Microsoft Foundry from the cloud-platforms `azure` skill.
+
+- Always check the OpenAI or cloud host you call: `openssl s_client -connect <api-host>:443 -tls1_3 -groups X25519MLKEM768 </dev/null 2>&1 | grep -i group` (OpenSSL 3.5+ client).
+- Always run the client SDK on a runtime that offers the hybrid group (Python linked to OpenSSL 3.5+, Node 22.20+/24.9+, Go 1.24+ with go.mod `go 1.24`+); a PQ-capable server cannot negotiate a group the client never sends.
+- Never assume Microsoft Foundry traffic from Windows/.NET clients is PQ; SChannel ML-KEM groups are off by default (see the os `windows-server` and `windows-client` skills).
+- For self-hosted weights, use the `gpt-oss` skill: there PQC lives in your serving stack.
+
+Sources: https://openai.com/enterprise-privacy/ (fetched 2026-12-05); https://developers.openai.com/api/docs/guides/your-data (fetched 2026-12-05). Last verified: 2026-12-05.
+
+Read `references/encryption.md` for storage and transport encryption, PQ status, actions and sources.
+
 ## Sources
 
 - OpenAI API model catalog: https://developers.openai.com/api/docs/models

@@ -268,6 +268,22 @@ Flush traces explicitly wherever the process can exit before the exporter drains
 
 For durability across restarts, serialize `RunState` at approval interruptions and store it; for shared conversation state across workers use `RedisSession`/`SQLAlchemySession`/`MongoDBSession`/`DaprSession` or the server-side Conversations API. Connect MCP servers once at startup via `connectMcpServers()` (default 10s connect/close timeouts, `dropFailed: true`) and retry with `mcpServers.reconnect({ failedOnly: true })` rather than per-request stdio spawns.
 
+## Official Vendor Sources
+Cite and fetch only these domains for the OpenAI Agents SDK; anything else needs owner vetting.
+- Vendor: OpenAI
+- Domains: `openai.github.io`, `github.com/openai`, `raw.githubusercontent.com/openai`, `developers.openai.com`, `platform.openai.com`, `openai.com`, `trust.openai.com`
+- Key pages: https://openai.github.io/openai-agents-python/sessions/encrypted_session/, https://openai.github.io/openai-agents-python/tracing/, https://developers.openai.com/api/docs/guides/your-data, https://openai.com/enterprise-privacy/
+
+## Post-Quantum Cryptography (PQC)
+
+As of 2026-12, the Agents SDK has no PQC setting; TLS to the OpenAI API and to Streamable HTTP MCP servers comes from the runtime (Python `ssl` on OpenSSL 3.5+; Node.js v22.20+/v24.9+ prefer hybrid `X25519MLKEM768` by default). No source verified here says OpenAI endpoints accept hybrid ML-KEM [UNVERIFIED].
+
+- Always check the runtime first: `node -p process.versions.openssl` or `python3 -c "import ssl; print(ssl.OPENSSL_VERSION)"` must report OpenSSL >= 3.5.
+- Never pass a custom HTTP client pinned to classical curves.
+- Encrypt persisted Sessions/RunState with AES-256; stored conversations are harvest-now-decrypt-later data.
+
+Sources: https://openai.github.io/openai-agents-python/sessions/encrypted_session/ (fetched 2026-12-05); https://openai.com/enterprise-privacy/ (fetched 2026-12-05); https://nodejs.org/en/blog/release/v22.20.0 (fetched 2026-12-05); https://nodejs.org/en/blog/release/v24.9.0 (fetched 2026-12-05). Last verified 2026-12-05. Read `references/encryption.md` for storage and transport encryption, PQ status, actions and sources.
+
 ## Reference files
 
 - `references/agents-and-models.md` — full Agent field reference both languages, ModelSettings, model defaults, non-OpenAI providers, lifecycle hooks
@@ -276,6 +292,7 @@ For durability across restarts, serialize `RunState` at approval interruptions a
 - `references/guardrails.md` — input/output/tool guardrails, execution modes, tripwire exceptions, helper functions
 - `references/running-and-streaming.md` — Runner methods, run options and RunConfig, streaming events, error handling and recovery, tracing config
 - `references/sessions-and-state.md` — session backends and protocol, the four state strategies, platform billing/retention
+- `references/encryption.md` — session/RunState storage (`EncryptedSession`), tracing egress, transport, PQ status, actions and sources
 - `references/context-and-structured-outputs.md` — context objects, structured-output schema rules and limits
 - `references/realtime-and-voice.md` — realtime agents (Python/JS transports, ephemeral tokens) and the Python voice pipeline
 - `references/versions/python-0.19.md` — pinned dependency floors, model defaults, and feature gates observed on `main` at 0.19.4

@@ -528,3 +528,17 @@ See `references/troubleshooting.md` — diagnostic sequences and fixes for slow 
 | HIPAA/PCI/SOC2/FedRAMP | No | No | Yes |
 | Customer-managed keys (CMK) | No | No | Yes |
 | Private connectivity (AWS PrivateLink, Azure Private Link) | No | No | Yes |
+
+## Official Vendor Sources
+Cite and fetch only these domains for Snowflake; anything else needs owner vetting.
+- Vendor: Snowflake Inc.
+- Domains: `docs.snowflake.com`
+- Key pages: https://docs.snowflake.com/en/user-guide/security-encryption-manage, https://docs.snowflake.com/en/user-guide/security-encryption-end-to-end, https://docs.snowflake.com/en/release-notes/bcr-bundles/un-bundled/bcr-1727, https://docs.snowflake.com/en/developer-guide/drivers
+
+## Post-Quantum Cryptography (PQC)
+
+**Status (vendor docs, 2026-12-04):** No vendor PQ statement (searched). Storage is always-on AES; TLS 1.2 and 1.3.
+
+- Enable periodic rekeying (Enterprise) and Tri-Secret Secure where customer key control is required.
+
+Read `references/encryption.md` for storage encryption, TLS settings, PQ status, actions and sources.

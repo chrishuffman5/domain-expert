@@ -209,6 +209,22 @@ Create separate layouts for Desktop, Tablet, and Phone. Single URL serves the ap
 
 ## Version Routing
 
+## Official Vendor Sources
+Cite and fetch only these domains for Tableau; anything else needs owner vetting.
+- Vendor: Salesforce (Tableau)
+- Domains: `help.tableau.com`, `www.tableau.com`
+- Key pages: https://help.tableau.com/current/server/en-us/security_secret_storage.htm, https://help.tableau.com/current/server/en-us/security_net.htm, https://help.tableau.com/current/server/en-gb/security_kms_aws.htm
+
+## Post-Quantum Cryptography (PQC)
+
+As of 2026-12, no Tableau PQC statement was found in sources available to this pass [UNVERIFIED]. Tableau Cloud's client-facing TLS is Salesforce's decision; on Tableau Server the Gateway (an Apache httpd-based process [UNVERIFIED]) terminates TLS, so PQC depends on its bundled TLS library, or on an external LB in front.
+- Always test with `openssl s_client -connect tableau:443 -tls1_3 -groups X25519MLKEM768` before claiming PQ coverage; a classical result is expected unless a PQ-capable LB fronts the Gateway.
+- Front Tableau Server with a PQ-capable LB/proxy when HNDL exposure matters (cloud LB PQ policy, or NGINX/HAProxy on OpenSSL 3.5+).
+- Always encrypt live connections and Bridge links to data sources; they carry the data and are separate handshakes. Enable repository SSL too (off by default).
+- Never run Tableau Server without SSL: password exchange then falls back to 1024-bit public-key encryption (classically weak and quantum-vulnerable).
+- Keep Connected Apps secrets and JWT signing keys short-lived and rotated.
+- Read `references/encryption.md` for storage and transport encryption, PQ status, actions and sources.
+
 ## Version-Specific Guidance
 
 | Version | Reference | What's Version-Specific |
@@ -241,6 +257,7 @@ Load these for deep technical detail:
 - `references/architecture.md` -- VizQL engine, data connectivity (live/extract/Bridge), Server components (Gateway, VizQL Server, Backgrounder, Repository), Cloud architecture, Prep flow design, Embedding API v3, Pulse
 - `references/best-practices.md` -- Extract optimization, query performance, LOD expression patterns, visual design, governance (permissions, certification, content lifecycle), extract refresh strategies
 - `references/diagnostics.md` -- Performance Recording, Workbook Optimizer, common issues (slow dashboards, extract failures, connectivity), TSM commands, log analysis, embedding troubleshooting
+- `references/encryption.md` -- Stored-secret and data-at-rest encryption, key hierarchy, transport TLS, post-quantum status, actions, vendor sources
 
 ## Diagnostic Scripts
 

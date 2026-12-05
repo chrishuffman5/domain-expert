@@ -140,12 +140,29 @@ Pods without requests are best-effort and will be evicted first under memory pre
 **10. Not using --field-selector for events**
 `kubectl get events` returns all events. Filter with `--field-selector=involvedObject.name=my-pod`.
 
+## Official Vendor Sources
+Cite and fetch only these domains for kubectl; anything else needs owner vetting.
+- Vendor: Kubernetes (CNCF); runtime vendor Go
+- Domains: `kubernetes.io`, `github.com/kubernetes`, `go.dev`
+- Key pages: https://kubernetes.io/docs/concepts/configuration/organize-cluster-access-kubeconfig/, https://go.dev/doc/go1.24
+
+## Post-Quantum Cryptography (PQC)
+
+As of 2026-12, kubectl and the Kubernetes control plane are Go binaries: builds with Go 1.24+ negotiate hybrid `X25519MLKEM768` by default, but only if both kubectl and the API server (or any proxy in between) are built with Go 1.24+; otherwise the handshake silently falls back to X25519. Client certificates and service-account tokens remain classical (RSA/ECDSA).
+
+- Always check `kubectl version -o json` (`goVersion` for client and server) when auditing PQ readiness.
+- Never assume a managed cluster endpoint is PQ just because kubectl is; the API server endpoint or cloud load balancer decides.
+- Prefer short-lived credentials (exec plugins, OIDC, bound tokens) over long-lived client certificates in kubeconfig.
+
+Read `references/encryption.md` for storage and transport encryption, PQ status, actions and sources.
+
 ## Reference Files
 
 - `references/core.md` -- kubeconfig, contexts, namespaces, output formats (jsonpath, custom-columns, go-template), core verbs. Read for configuration and output questions.
 - `references/commands.md` -- Complete command reference: workloads, config/storage, networking, RBAC, node management. Read for specific resource commands.
 - `references/debugging.md` -- Pod debugging, ImagePullBackOff/CrashLoopBackOff/OOMKilled diagnosis, network debugging, events, explain. Read when troubleshooting.
 - `references/patterns.md` -- Scripting: dry-run, diff, wait, jq integration, batch operations, kustomize, multi-container patterns. Read for automation scripts.
+- `references/encryption.md` -- Storage (credential/config caches) and transport (TLS stack) encryption, post-quantum status, actions, vendor sources. **Load when:** encryption at rest, credential storage, TLS, or PQC questions.
 
 ## Scripts
 

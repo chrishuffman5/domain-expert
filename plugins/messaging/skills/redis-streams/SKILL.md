@@ -81,3 +81,19 @@ XTRIM orders MAXLEN ~ 100000
 - The `redis` skill in the `database` plugin -- full Redis engine expertise
 - The `overview` skill -- messaging domain cross-broker comparisons
 - The `nats` skill -- alternative lightweight messaging
+
+## Official Vendor Sources
+Cite and fetch only these domains for Redis Streams; anything else needs owner vetting.
+- Vendor: Redis Ltd.
+- Domains: `redis.io`, `github.com/redis`
+- Key pages: https://redis.io/docs/latest/operate/oss_and_stack/management/security/encryption/, https://redis.io/docs/latest/develop/data-types/streams/
+
+## Post-Quantum Cryptography (PQC)
+
+As of 2026-12, Redis Streams has no PQC-specific behavior. Stream traffic uses the Redis server's TLS (`tls-port`, OpenSSL-linked), so PQC is decided by the OpenSSL that Redis/Valkey is built against, or by the managed service endpoint (ElastiCache, Azure Cache, Memorystore).
+
+- **Always check the linked OpenSSL.** OpenSSL 3.5+ offers hybrid `X25519MLKEM768` by default in TLS 1.3. OpenSSL 3.0 builds are classical.
+- **Never forget replica and cluster-bus links** (`tls-replication`, `tls-cluster`). Streams are retained logs, so replication traffic is a harvest-now-decrypt-later target.
+- **For managed services**, test the endpoint with `openssl s_client -groups X25519MLKEM768` instead of assuming. See the `redis` skill in the database plugin for TLS configuration.
+
+Read `references/encryption.md` for storage and transport encryption, PQ status, actions and sources.

@@ -250,6 +250,23 @@ Mandiant Academy provides threat intelligence training:
 - GCIA, GCFE, GREM (GIAC certifications offered through Mandiant training)
 - Mandiant certifications in malware analysis and IR
 
+## Official Vendor Sources
+Cite and fetch only these domains for Mandiant; anything else needs owner vetting.
+- Vendor: Google (Mandiant, Google Threat Intelligence, VirusTotal)
+- Domains: `cloud.google.com`, `docs.cloud.google.com`, `gtidocs.virustotal.com`
+- Key pages: https://gtidocs.virustotal.com/docs/google-threat-intelligence-mati-migration, https://docs.cloud.google.com/chronicle/docs/soar/marketplace-integrations/mandiant-asm
+
+## Post-Quantum Cryptography (PQC)
+
+As of 2026-12-04, no Mandiant Advantage PQC feature or PQC-specific Mandiant threat reporting was found in vendor sources [UNVERIFIED]. Platform and API traffic runs on Google endpoints, which use hybrid ML-KEM (googleapis.com), so client-side PQC depends on your integration's TLS library.
+
+- Always run Mandiant and Google SecOps API integrations on runtimes that offer hybrid ML-KEM (OpenSSL 3.5+, Go 1.24+ with go.mod `go` >= 1.24), so they negotiate it with Google endpoints.
+- Use Mandiant ASM's certificate details to inventory the RSA/ECDSA dependencies of external assets; it does not report negotiated key exchange [UNVERIFIED].
+- Never cite a "quantum attack" attribution without a primary Mandiant/GTIG report; route strategic HNDL framing to the `threat-intel` skill.
+
+Read `references/encryption.md` for storage and transport encryption, PQ status, actions and sources.
+
 ## Reference Files
 
 - `references/architecture.md` -- Mandiant Advantage platform architecture, Google SecOps integration, Breach Analytics data flow, Attack Surface Management discovery methodology, Digital Threat Monitoring source coverage, Security Validation execution environment, APT/UNC group tracking database, and intelligence production workflow.
+- `references/encryption.md` -- Storage and transport encryption, PQ status, actions and sources.

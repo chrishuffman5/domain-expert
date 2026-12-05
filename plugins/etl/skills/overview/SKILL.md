@@ -194,6 +194,18 @@ This skill provides cross-platform expertise in data orchestration, transformati
 5. **"Ignoring late-arriving data"** -- Assuming all data arrives within the batch window. Late-arriving facts corrupt aggregations. Design for reprocessing: re-run affected partitions, use watermarks, maintain correction pipelines.
 6. **"Treating the warehouse as the data quality layer"** -- Pushing all validation downstream. By the time analysts find bad data, it has already propagated. Validate at ingestion with data contracts and circuit breakers.
 
+## Official Vendor Sources
+This is a cross-vendor routing skill: it has no single vendor. Cite each product only from the `## Official Vendor Sources` block of its own technology skill, plus approved standards hosts (`csrc.nist.gov`, `nvlpubs.nist.gov`, `www.nist.gov`, `rfc-editor.org`, `datatracker.ietf.org`, `media.defense.gov`, `www.cisa.gov`, the OWASP family). Anything else needs owner vetting.
+
+## Post-Quantum Cryptography (PQC)
+
+ETL/ELT pipelines copy bulk, often long-retained data between systems, so every connection's TLS is a harvest-now-decrypt-later target. As of 2026-12, no ETL tool in this plugin has its own PQC setting: PQC is decided by the runtime (OpenSSL 3.5+ for Python, JVM tools only once a JDK ships JEP 527 (Candidate, no target release as of 2026-12), Go 1.24+, Schannel on Windows with hybrid groups off by default) or by the SaaS vendor and endpoint.
+
+- **Always fix key exchange on data-carrying legs first** (source DB, warehouse, object store, cross-site transfers); signatures and certificates can follow.
+- **Always inventory runtimes per pipeline** (Python OpenSSL version, JDK version, Windows patch level) and verify endpoints with `openssl s_client -tls1_3 -groups X25519MLKEM768`.
+- **Encrypt at rest with symmetric keys (AES-256)**; stored connection credentials should live in a secrets manager reached over PQ-capable TLS.
+- See the technology skills (`spark`, `nifi`, `airflow`, `adf`, `ssis`, ...) and the `pki`/`overview` skills in the security plugin.
+
 ## Reference Files
 
 - `references/concepts.md` -- ETL/ELT fundamentals (batch vs streaming, CDC patterns, SCD types, data quality dimensions, schema evolution, partitioning strategies, error handling). Read for architecture and comparison questions.

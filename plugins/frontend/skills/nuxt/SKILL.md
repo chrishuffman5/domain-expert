@@ -194,6 +194,22 @@ Files must be in scanned directories (`components/`, `composables/`, `utils/`). 
 **10. Deploying to wrong preset**
 Nitro auto-detects some platforms. For explicit control, set `nitro: { preset: 'cloudflare-pages' }`.
 
+## Official Vendor Sources
+Cite and fetch only these domains for Nuxt; anything else needs owner vetting.
+- Vendor: Nuxt (NuxtLabs / Nuxt core team); runtime: Node.js
+- Domains: `nuxt.com`, `github.com/nuxt`, `nodejs.org`
+- Key pages: https://nuxt.com/docs/guide/going-further/runtime-config, https://nuxt.com/docs/guide/recipes/sessions-and-authentication, https://nuxt.com/docs/api/nuxt-config
+
+## Post-Quantum Cryptography (PQC)
+
+As of 2026-12, Nitro's deployment preset decides PQC: Node presets inherit Node's bundled OpenSSL (hybrid `X25519MLKEM768` by default on 22.20+/24.9+), while Vercel, Netlify, Cloudflare and AWS Lambda presets inherit the provider's edge or endpoint TLS.
+
+- Always check both the inbound edge and `$fetch`/`useFetch` calls from server routes to backends; on serverless presets the outbound TLS follows that runtime's Node version.
+- For cloud load balancers or CDNs in front of `.output/`, check PQ policy in the `cloud-platforms:aws`, `cloud-platforms:azure` or `cloud-platforms:gcp` skill.
+- Never put secrets in `runtimeConfig.public` or encrypt them in the browser; keep them in private `runtimeConfig` read by server routes.
+
+Last verified 2026-12-05. Sources: https://nuxt.com/docs/guide/going-further/runtime-config; https://nodejs.org/en/blog/release/v22.20.0; https://nodejs.org/en/blog/release/v24.9.0. Read `references/encryption.md` for storage and transport encryption, PQ status, actions and sources.
+
 ## Version-Specific Guidance
 
 | Version | Reference | What's version-specific |
@@ -206,6 +222,7 @@ Nitro auto-detects some platforms. For explicit control, set `nitro: { preset: '
 - `references/architecture.md` -- Nitro, auto-imports, routing, data fetching, modules, DevTools. Read for "how does X work" questions.
 - `references/best-practices.md` -- Data fetching patterns, server routes, deployment strategies, module development. Read for design and quality questions.
 - `references/diagnostics.md` -- Build errors, hydration mismatches, data fetching gotchas. Read when troubleshooting.
+- `references/encryption.md` -- Client-side secret/token storage, env-var exposure, dev/SSR TLS, post-quantum status, actions and sources. Read for encryption, secrets or PQC questions.
 
 ## Configuration References
 

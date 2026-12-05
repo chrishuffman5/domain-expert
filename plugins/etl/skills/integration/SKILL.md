@@ -65,6 +65,17 @@ This skill helps determine which data integration or Extract-Load technology bes
 3. **NiFi for simple batch loads** -- NiFi's strength is flow-based, record-by-record routing with provenance. For simple scheduled file copies, a cron job or ADF copy activity is simpler.
 4. **Ignoring connector costs** -- Fivetran's per-row pricing and ADF's per-DIU pricing can surprise at scale. Model costs before committing to a tool for high-volume workloads.
 
+## Official Vendor Sources
+This is a cross-vendor routing skill: it has no single vendor. Cite each product only from the `## Official Vendor Sources` block of its own technology skill, plus approved standards hosts (`csrc.nist.gov`, `nvlpubs.nist.gov`, `www.nist.gov`, `rfc-editor.org`, `datatracker.ietf.org`, `media.defense.gov`, `www.cisa.gov`, the OWASP family). Anything else needs owner vetting.
+
+## Post-Quantum Cryptography (PQC)
+
+Integration tools move bulk data, so their quantum exposure is the TLS of every source and destination connection plus stored connection credentials. PQC is almost never an integration-tool setting: it is decided by the runtime (a JDK that ships JEP 527 for JVM tools, not yet targeted to a release as of 2026-12; OpenSSL 3.5+ for Python, Schannel on Windows) or by the SaaS vendor.
+
+- **Always inventory pipelines by data lifetime and connection leg**, and fix the legs carrying long-lived sensitive data first (harvest-now-decrypt-later).
+- **Always ask SaaS vendors for a PQC roadmap** and verify endpoints with `openssl s_client -groups X25519MLKEM768`.
+- See the `adf`, `fivetran`, `informatica`, `nifi`, `talend`, `aws-glue` and `ssis` skills for tool specifics, and the `pki` skill in the security plugin for standards.
+
 ## Reference Files
 
 - The `overview` skill's `references/paradigm-integration.md` -- Integration paradigm fundamentals (managed EL vs visual pipeline vs code-first, common patterns). Read for comparison and architectural questions.

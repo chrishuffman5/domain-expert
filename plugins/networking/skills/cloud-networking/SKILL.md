@@ -198,6 +198,19 @@ Managed multi-cloud connectivity:
 
 7. **GCP global VPC misconception** -- GCP VPC is global, but subnets are regional. Resources in different regions can communicate within the same VPC without peering, but firewall rules and NAT are still regional.
 
+## Official Vendor Sources
+This is a cross-vendor routing skill: it has no single vendor. Cite each product only from the `## Official Vendor Sources` block of its own technology skill, plus approved standards hosts (`csrc.nist.gov`, `nvlpubs.nist.gov`, `www.nist.gov`, `rfc-editor.org`, `datatracker.ietf.org`, `media.defense.gov`, `www.cisa.gov`, the OWASP family). Anything else needs owner vetting.
+
+## Post-Quantum Cryptography (PQC)
+
+As of 2026-12, none of the three providers' managed site-to-site VPNs (AWS Site-to-Site VPN, Azure VPN Gateway, GCP Cloud VPN) document ML-KEM, RFC 9370 or RFC 8784 PPK; PQ key exchange in cloud networking comes from the L7 edges and API endpoints (AWS ELB `-PQ-` policies and CloudFront, Azure Front Door, GCP load balancers by default, AWS/Google API endpoints).
+
+- **Always treat managed cloud VPN and cross-cloud tunnels as classical.** Recorded tunnels are harvest-now-decrypt-later exposed. Carry long-lived sensitive data inside PQ TLS, or terminate IPsec on PQC-capable NVAs you run.
+- **Private connectivity (PrivateLink, Private Endpoints, PSC, Interconnect/ExpressRoute/DX) is not encryption.** PQC still depends on the TLS endpoint and the client stack. Add MACsec on private circuits where offered.
+- **Never assume PQ is on by default at the edge.** AWS ELB (in IaC) is opt-in; GCP load balancers and Azure Front Door are on by default, but a GCP SSL policy can defer it (`post-quantum-key-exchange: DEFERRED`, until October 2027), so verify.
+
+See the `aws-vpc`, `azure-vnet` and `gcp-vpc` skills for per-provider detail, and the `ipsec` and `vpn` skills for PQ IPsec.
+
 ## Reference Files
 
 - `references/concepts.md` -- Shared responsibility model, VPC design patterns, hybrid connectivity fundamentals, security groups vs ACLs. Read for architecture and design questions.

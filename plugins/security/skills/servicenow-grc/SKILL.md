@@ -462,8 +462,7 @@ Performance Analytics (add-on):
 **GRC records not visible to users:**
 1. Check user has appropriate GRC role (sn_risk.reader, sn_compliance.manager, etc.)
 2. Check domain separation (if instance uses domain separation — common in shared instances)
-3. Check ACL rules — may be blocking specific table or field access
-4. Check user's group membership — some ACLs are group-based
+3. Check ACL rules (some are group-based) — may be blocking specific table or field access
 
 **Automated test not running:**
 1. Verify the scheduled job is active: All Schedules → find the GRC test job
@@ -475,10 +474,26 @@ Performance Analytics (add-on):
 1. Verify email notifications are enabled on the instance
 2. Check if the user has a valid email address in their profile
 3. Verify the notification is active: System Notifications → All Notifications
-4. Check spam/junk filters on recipient side
 
 **Heat map not reflecting current risk scores:**
 1. Verify risk scores are calculated (Business Rules should auto-calculate on save)
 2. Trigger recalculation: Risk → [risk record] → recalculate score
 3. Clear cache if display issue: sys_cache.do in browser
 4. Check if likelihood/impact fields are populated on all risk records
+
+## Official Vendor Sources
+Cite and fetch only these domains for ServiceNow GRC / IRM; anything else needs owner vetting (never the `servicenow.com/community` forum).
+- Vendor: ServiceNow
+- Domains: `servicenow.com`, `www.servicenow.com`
+- Key pages: https://www.servicenow.com/content/dam/servicenow-assets/public/en-us/doc-type/resource-center/white-paper/wp-data-encryption-with-servicenow.pdf
+
+## Post-Quantum Cryptography (PQC)
+
+As of 2026-12, no PQC-specific ServiceNow GRC feature or instance PQ TLS statement exists in vendor documentation (Data Encryption white paper, 2026-06; re-checked 2026-12-05). PQC for the instance itself is decided by ServiceNow's hosted TLS edge (TLS 1.2 minimum; 1.3 on Support request); for MID Server it is decided by the bundled Java runtime (hybrid TLS is pending JEP 527, a Candidate with no target release as of 2026-12), and for on-prem targets by their own TLS stacks.
+
+- Always load NIST IR 8547, CNSA 2.0, OMB M-23-02 and PCI DSS 4.0 req. 12.3.3 as authority documents with citations, then link one "cryptographic inventory" control objective and one "PQC migration" policy statement to all of them.
+- Always hold the crypto inventory in the CMDB (custom CI attributes or a related table: algorithm, key size, protocol, owning service, data retention), populated by Discovery or a scanner import, so control scope and indicators derive from it.
+- Always create a risk statement for harvest-now-decrypt-later exposure and drive remediation through tasks against CIs, ordered by data retention.
+- Always ask ServiceNow (via your account team or its trust portal) for its PQC roadmap for instance endpoints and record it as vendor-risk evidence; never assume it.
+
+Read `references/encryption.md` for storage and transport encryption, PQ status, actions and sources.

@@ -20,11 +20,8 @@ When you receive a request:
    - **UEBA** — Behavioral analytics, insider threat, anomaly detection
    - **NewEdge** — Infrastructure, PoP selection, performance
    - **Advanced Analytics** — Reporting, custom dashboards, SIEM integration
-
 2. **Identify the deployment** — Cloud tenant with Netskope Client, IPsec from office, or API-based CASB only.
-
 3. **Load context** — For infrastructure and architecture questions, read `references/architecture.md`.
-
 4. **Recommend** — Provide Netskope-specific guidance with Admin console paths, REST API references, and policy configuration examples.
 
 ## Netskope Platform Overview
@@ -480,8 +477,22 @@ For CASB control of apps without requiring the Netskope Client:
 
 **Use case:** Contractors and BYOD who cannot install the Netskope Client but need controlled access to specific SaaS apps.
 
+## Official Vendor Sources
+Cite and fetch only these domains for Netskope; anything else needs owner vetting.
+- Vendor: Netskope
+- Domains: `docs.netskope.com`, `netskope.com`
+- Key pages: https://docs.netskope.com/en/post-quantum-cryptography-support, https://docs.netskope.com/en/encryption-and-tokenization-features, https://docs.netskope.com/en/ssl-decryption
+
+## Post-Quantum Cryptography (PQC)
+
+As of 2026-12, the Netskope NG-SWG supports hybrid `X25519MLKEM768` in TLS 1.3 (Beta from Release 137) on the client and origin legs, each enabled per tenant by Netskope Support (no UI toggle); ML-DSA certificates are not supported and no PQC statement covers NPA or IKE.
+
+- Always verify both SWG legs (client-to-NewEdge and NewEdge-to-origin); a classical leg silently drops the browser's hybrid ML-KEM. Bypass the most sensitive categories until both are confirmed.
+- Never steer over GRE across untrusted networks, and keep NPA private apps on their own TLS 1.3.
+
+Read `references/encryption.md` for storage and transport encryption, PQ status, actions and sources. Read `references/pqc-security.md` for the exposure inventory, verification commands and interim hardening.
+
 ## Reference Files
 
-Load for infrastructure and architecture details:
-
 - `references/architecture.md` — NewEdge PoP architecture, DTLS tunnel protocol, Netskope Publisher internals, API CASB graph model, UEBA behavioral engine, DLP EDM processing, Cloud Exchange integration platform.
+- `references/encryption.md` -- Storage and transport encryption, post-quantum status, actions, and vendor sources.

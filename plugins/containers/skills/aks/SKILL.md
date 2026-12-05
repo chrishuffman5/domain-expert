@@ -269,6 +269,24 @@ az k8s-configuration flux create \
   --branch main
 ```
 
+## Official Vendor Sources
+Cite and fetch only these domains for AKS; anything else needs owner vetting.
+- Vendor: Microsoft (Azure Kubernetes Service), plus the Kubernetes project for upstream components
+- Domains: `learn.microsoft.com`, `azure.microsoft.com`, `kubernetes.io`, `github.com/kubernetes`
+- Key pages: https://learn.microsoft.com/en-us/azure/aks/kms-data-encryption-concepts, https://learn.microsoft.com/en-us/azure/aks/concepts-security, https://learn.microsoft.com/en-us/azure/aks/enable-fips-nodes
+
+## Post-Quantum Cryptography (PQC)
+
+As of 2026-12, Microsoft has published no AKS-specific PQC documentation for the managed API server endpoint; AKS control planes run upstream Kubernetes, and v1.33+ Go builds negotiate hybrid `X25519MLKEM768` by default (inherited from Go `crypto/tls`), but confirm what the AKS front end negotiates yourself. ML-DSA certificates are not supported.
+
+- Always run AKS 1.33+ and a matching Go 1.24+ kubectl/kubelogin. Why: older clients or servers silently fall back to classical key exchange.
+- Always measure the API endpoint with `openssl s_client -connect <fqdn>:443 -tls1_3 -groups X25519MLKEM768` (OpenSSL 3.5+). Never assume version numbers prove PQC, because the managed front end decides.
+- Always check each ingress hop separately (Application Gateway, Azure Front Door, NGINX/Istio ingress). Why: the component that terminates TLS decides PQC, not AKS.
+- Use FIPS node pools only after confirming their crypto module supports ML-KEM. FIPS modules often lag on PQC groups, and the AKS FIPS doc states nothing on ML-KEM as of 2026-12-05. [UNVERIFIED for AKS FIPS images]
+
+Read `references/encryption.md` for storage and transport encryption, PQ status, actions and sources. See the `kubernetes` skill's PQC section for Go inheritance, etcd, and verification detail.
+
 ## Reference Files
 
 - `references/architecture.md` -- Node pool internals, CNI deep dive, workload identity mechanics, AKS Automatic architecture, storage options, security model. Read for architecture and design questions.
+- `references/encryption.md` -- Storage and transport encryption baseline, PQ status, actions, vendor sources. Read for encryption-at-rest, TLS/mTLS, or quantum-safe questions.

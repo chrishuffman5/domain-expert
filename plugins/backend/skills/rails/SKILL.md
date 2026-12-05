@@ -328,6 +328,22 @@ Read the matching reference when the question involves features introduced in a 
 | Presenters | View-specific formatting logic |
 | ViewComponent | Testable, encapsulated view objects (gem by GitHub) |
 
+## Official Vendor Sources
+Cite and fetch only these domains for Rails; anything else needs owner vetting.
+- Vendor: Ruby on Rails project (runtime: Ruby / openssl gem)
+- Domains: `guides.rubyonrails.org`, `api.rubyonrails.org`, `github.com/rails`, `www.ruby-lang.org`, `github.com/ruby/openssl`
+- Key pages: https://guides.rubyonrails.org/security.html, https://guides.rubyonrails.org/active_record_encryption.html, https://guides.rubyonrails.org/configuring.html
+
+## Post-Quantum Cryptography (PQC)
+
+As of 2026-12, Rails has no PQC-specific features or roadmap in its documentation; TLS is terminated by Puma or (usually) a reverse proxy, and Ruby's `openssl` gem uses the system OpenSSL, which offers hybrid `X25519MLKEM768` by default from OpenSSL 3.5. Rails' own cookie signing/encryption (`secret_key_base`, MessageVerifier/MessageEncryptor) and Active Record Encryption are symmetric and not materially weakened by quantum attacks.
+
+- Always decide PQ TLS at the proxy/load balancer or check `ruby -ropenssl -e 'puts OpenSSL::OPENSSL_LIBRARY_VERSION'` (>= 3.5) where Puma terminates TLS.
+- Never swap symmetric message signing for RSA; keep `secret_key_base` random and rotated.
+- Keep JWT (`ruby-jwt`) asymmetric keys short-lived and rotated; ML-DSA JOSE (RFC 9964) library support is unconfirmed.
+
+Read `references/encryption.md` for storage and transport encryption, PQ status, actions and sources.
+
 ## Cross-Version Feature Matrix
 
 | Feature | 7.2 | 8.0 | 8.1 |
@@ -350,3 +366,4 @@ Load these for deep knowledge on specific topics:
 - `references/architecture.md` -- ActiveRecord internals (associations, query interface, Arel, callbacks lifecycle), Rack middleware stack, routing engine, Action Cable, Turbo/Hotwire (Drive, Frames, Streams, Stimulus), Active Storage, engines. **Load when:** architecture questions, ORM patterns, middleware customization, WebSocket setup, Turbo integration.
 - `references/best-practices.md` -- API mode (jbuilder, Blueprinter, Alba), authentication (Devise, Rails 8 generator, JWT), background jobs (Solid Queue vs Sidekiq), deployment (Kamal 2, Docker), performance (N+1/Bullet, caching, counter_cache), testing (RSpec, FactoryBot, system tests), security, common gems, project conventions. **Load when:** "how should I", best approach, gem selection, deployment, performance optimization, testing strategy.
 - `references/diagnostics.md` -- Common errors (RecordNotFound, migration issues, routing errors, asset pipeline), N+1 detection, query debugging, Kamal deployment troubleshooting, Action Cable debugging. **Load when:** troubleshooting errors, debugging queries, deployment failures, WebSocket issues.
+- `references/encryption.md` -- Storage and transport encryption baseline (framework secrets/credentials, sessions/cookies, password hashing, server and client TLS), post-quantum status, actions, vendor sources. **Load when:** encryption at rest, TLS/HTTPS setup, secrets handling, or security baseline questions.

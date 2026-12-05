@@ -298,6 +298,25 @@ Commvault stores deduplication database (DDB) on the MediaAgent. The DDB is requ
 
 If the DDB is lost and cannot be recovered, all deduplicated backup data on that library is unrestorable.
 
+## Official Vendor Sources
+Cite and fetch only these domains for Commvault; anything else needs owner vetting.
+- Vendor: Commvault
+- Domains: `www.commvault.com`, `documentation.commvault.com`, `docs.commvault.com`
+- Key pages: https://documentation.commvault.com/v11/commcell-console/commvault_management_of_encryption_keys.html, https://documentation.commvault.com/v11/software/enabling_post_quantum_cryptography.html, https://www.commvault.com/news/commvault-unveils-new-post-quantum-cryptography-capabilities-to-help-customers-protect-data-from-a-new-generation-of-security-threats
+
+## Post-Quantum Cryptography (PQC)
+
+As of 2026-12, Commvault supports PQC for CommCell component communication from CPR 2024 (11.36) (CRYSTALS-Kyber, Dilithium, SPHINCS+, FALCON since August 2024; HQC announced 2025-06-09). The documented setup is two CommServe additional settings, `sPostQuantumKEM` = `kyber1024` and `sPostQuantumCerts` = `dilithium3`, supported only on fresh CommCell installations; the default state is not documented.
+
+- Always decide on PQC before building a CommCell: the settings go on the CommServe before any client is installed, and the docs support PQC only on fresh installations. Long-retention copies are the harvest-now-decrypt-later target.
+- Never report Commvault PQC as FIPS 203/204 compliance evidence without vendor confirmation: the documented values are the pre-standard names `kyber1024`/`dilithium3`, and HQC has no final FIPS standard.
+- Always keep AES-256 encryption with keys in an external KMS reachable over hybrid ML-KEM TLS; never keep keys only in the CommServe database.
+- Never treat the vendor announcement as proof; confirm per channel in Commvault logs or a packet capture.
+
+Read `references/encryption.md` for storage and transport encryption (including the RSA-3072 key-wrapping hierarchy), PQ status, actions and sources; read `references/pqc-security.md` for the exposure inventory, configuration order, verification and interim hardening.
+
 ## Reference Files
 
+- `references/encryption.md` -- Software encryption algorithms, DEK/KEK/master-key hierarchy and KMS options, Tomcat and CommCell TLS, PQ status, actions, sources.
+- `references/pqc-security.md` -- Commvault PQC: exposure inventory (CVD traffic, aux copy, cloud libraries, KMS), announced PQC/HQC capabilities, configuration order, verification, interim hardening.
 - `references/architecture.md` -- CommServe internals, MediaAgent data movement, Commvault agent types, Cloud Library configuration, metallic.io SaaS architecture, Unity Platform, HyperScale X, Cloud Rewind cloud infrastructure capture, Cleanroom Recovery provisioning, deduplication architecture, and retention policies.

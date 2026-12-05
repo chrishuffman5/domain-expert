@@ -108,8 +108,8 @@ Remote WAN Edges receive routes, build IPsec tunnels to learned TLOCs
 ### IPsec Tunnel Formation
 
 1. WAN Edge learns remote TLOCs via OMP from vSmart
-2. For each (local-TLOC, remote-TLOC) pair, initiates IKE negotiation
-3. Keys distributed by SD-WAN Manager (no manual PSK or certificate management)
+2. No IKE between WAN Edges: each WAN Edge generates its own AES-256 data-plane key per TLOC and advertises it in OMP (inside the DTLS/TLS control connection) to the SD-WAN Controller (vSmart), which reflects it to the peers (optional IPsec pairwise keys per peer pair); IKE is used only for tunnels to non-SD-WAN peers (SIG, third-party)
+3. Keys rotate automatically on the rekey timer (no manual PSK or certificate management on tunnels)
 4. IPsec ESP tunnel mode established; AES-256-GCM default cipher
 5. BFD probes begin immediately inside the tunnel
 

@@ -354,8 +354,25 @@ Prisma Access streams all logs to Cortex Data Lake for long-term retention and a
 
 **Cortex XDR integration:** Prisma Access network telemetry correlates with Cortex XDR endpoint telemetry for unified threat investigation.
 
+## Official Vendor Sources
+Cite and fetch only these domains for Prisma Access; anything else needs owner vetting.
+- Vendor: Palo Alto Networks
+- Domains: `docs.paloaltonetworks.com`, `www.paloaltonetworks.com`
+- Key pages: https://docs.paloaltonetworks.com/prisma-access/release-notes/6-1/prisma-access-about/new-features, https://docs.paloaltonetworks.com/content/techdocs/en_US/network-security/quantum-security/administration/quantum-security-concepts/support-for-quantum-features.html, https://docs.paloaltonetworks.com/prisma-sd-wan/administration/prisma-sd-wan-sites-and-devices/prisma-sd-wan-ports-and-interfaces/post-quantum-cryptography-overview
+
+## Post-Quantum Cryptography (PQC)
+
+As of 2026-12, Prisma Access supports PQC (hybrid ECC + ML-KEM) TLS 1.3 decryption and inspection (release notes, March 2026, via PAN-OS 12.1 feature support). PAN-OS also has RFC 8784 PPK (11.1+) and RFC 9370 hybrid ML-KEM IKEv2 (11.2+), but Prisma Access release notes do not state these for Remote Network or Service Connection tunnels [UNVERIFIED]; no PQC statement covers GlobalProtect.
+
+- Always check the Prisma Access dataplane version against the PAN-OS PQC matrix before planning; ask Palo Alto support when the UI does not show the option.
+- Always use IKEv2-only gateways with fragmentation for Remote Network and Service Connection tunnels, and add a post-quantum additional key exchange (ML-KEM-768 or higher) or an RFC 8784 PPK where available. These tunnels carry harvest-now-decrypt-later targets.
+- Never block the PQ key share in decryption without recording the downgrade as an accepted risk; exclude high-sensitivity traffic from decryption instead until the dataplane can decrypt PQ.
+
+Read `references/encryption.md` for storage and transport encryption, PQ status, actions and sources. Read `references/pqc-security.md` for the exposure inventory, PAN-OS feature mapping, verification and interim hardening; the `panos` skill in the networking plugin has the full NGFW procedure.
+
 ## Reference Files
 
 Load for architecture details:
 
 - `references/architecture.md` — Prisma Access compute location architecture, GlobalProtect gateway architecture, ZTNA 2.0 policy engine, Prisma SD-WAN ION device internals, Panorama vs. SCM management, Cortex Data Lake log schema.
+- `references/encryption.md` — Storage and transport encryption baseline, post-quantum status, actions and vendor sources.

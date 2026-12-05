@@ -44,7 +44,7 @@ This skill covers all VPN technologies, providing cross-platform expertise in IP
 **Strengths:**
 - Industry standard with widest interoperability (every enterprise firewall supports it)
 - Hardware acceleration on most platforms (FortiASIC, PAN-OS SP, Cisco ASIC)
-- Strong crypto flexibility (AES-GCM, SHA-384, ECP-384, PQC transition path)
+- Strong crypto flexibility (AES-GCM, SHA-384, ECP-384, hybrid ML-KEM via RFC 9370, PPK via RFC 8784)
 - Mature protocol suite with RFC standards (RFC 7296, 4303, 3948)
 - Route-based VPN (VTI) supports dynamic routing protocols over tunnels
 
@@ -115,11 +115,11 @@ This skill covers all VPN technologies, providing cross-platform expertise in IP
 | IPsec Integrity | SHA-256 or SHA-384 (with CBC) | Not used with GCM |
 | PFS | Group 20 (ECP-384) | Always enable PFS on Child SAs |
 
-### Post-Quantum Transition (CNSA 2.0, by 2033)
+### Post-Quantum Transition (CNSA 2.0: VPNs support/prefer by 2026, exclusive by 2030)
 | Component | Algorithm | Notes |
 |---|---|---|
-| Key Exchange | ML-KEM-1024 (FIPS 203) | Hybrid: ML-KEM-1024 + ECP-384 during transition |
-| Digital Signatures | ML-DSA-87 (FIPS 204) | For certificate authentication |
+| Key Exchange | ML-KEM-1024 (FIPS 203) | Hybrid: ECP-384 + ML-KEM as an RFC 9370 additional key exchange; ML-KEM-768 common in commercial use |
+| Digital Signatures | ML-DSA-87 (FIPS 204) | Certificate authentication; IKEv2 PQ auth is still IETF draft |
 | Hash/PRF | SHA-384 | Still compliant |
 
 ### Avoid
@@ -160,6 +160,19 @@ Every site connected to every other site. Scales as O(n^2). Only practical for <
 | IPsec, IKEv2, site-to-site, crypto proposals, DMVPN, VTI | the `ipsec` skill |
 | WireGuard, wg-quick, AllowedIPs, Tailscale, Netmaker | the `wireguard` skill |
 | Cisco Secure Client, AnyConnect, DTLS, DAP, TND, posture | the `cisco-secure-client` skill |
+
+## Official Vendor Sources
+This is a cross-vendor routing skill: it has no single vendor. Cite each product only from the `## Official Vendor Sources` block of its own technology skill, plus approved standards hosts (`csrc.nist.gov`, `nvlpubs.nist.gov`, `www.nist.gov`, `rfc-editor.org`, `datatracker.ietf.org`, `media.defense.gov`, `www.cisa.gov`, the OWASP family). Anything else needs owner vetting.
+
+## Post-Quantum Cryptography (PQC)
+
+As of 2026-12, quantum-resistant VPN key exchange is shipping per protocol: IPsec via RFC 9370 hybrid ML-KEM (IETF draft IDs) or RFC 8784 PPK, WireGuard only via its optional PSK (or Rosenpass-style PSK rotation), and TLS/DTLS remote-access clients largely not yet (Cisco Secure Client roadmap: headend 11.0).
+
+- Always prioritise key exchange over signatures: recorded VPN traffic is harvest-now-decrypt-later exposed today, while certificate forgery needs a live quantum computer.
+- Always choose hybrid (classical + ML-KEM), never PQ-only, for interop and defence in depth, and confirm both ends actually negotiate it; "optional" PQ settings fall back silently.
+- Always inventory every tunnel and client by platform/firmware PQ capability and data lifetime, and upgrade the long-lived-secret paths first.
+
+Route detail to the `ipsec`, `wireguard` and `cisco-secure-client` skills, and to the firewall vendor skills (`panos`, `fortios`, `checkpoint`, `cisco-asa`, `cisco-ftd`, `sophos-firewall`).
 
 ## Reference Files
 

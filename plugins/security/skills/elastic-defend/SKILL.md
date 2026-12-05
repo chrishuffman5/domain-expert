@@ -447,3 +447,20 @@ This allows:
 - Running the stack without vendor lock-in (Elastic License 2.0 for most components)
 
 Note: Some features (ML rules, some response actions) require a paid license even with self-managed deployment.
+
+## Official Vendor Sources
+Cite and fetch only these domains for Elastic Defend; anything else needs owner vetting.
+- Vendor: Elastic
+- Domains: `elastic.co`, `www.elastic.co`
+- Key pages: https://www.elastic.co/docs/reference/fleet/elastic-agent-ssl-configuration, https://www.elastic.co/docs/reference/fleet/_agent_configuration_encryption, https://www.elastic.co/docs/reference/fleet/fleet-server-secrets
+
+## Post-Quantum Cryptography (PQC)
+
+As of 2026-12, Elastic documents no ML-KEM option for Elastic Agent or Fleet Server TLS. The `ssl.curve_types` setting lists classical curves only (P-256, P-384, P-521, X25519). On self-managed deployments the customer owns every TLS leg (agent to Fleet Server, agent to Elasticsearch/Logstash outputs, Kibana, Elasticsearch HTTP/transport), so PQC is decided by each component's runtime: Go crypto/tls for Elastic Agent and Fleet Server, and the bundled JDK (JSSE) for Elasticsearch (https://www.elastic.co/docs/reference/fleet/elastic-agent-ssl-configuration, fetched 2026-12-05).
+
+- Never pin `ssl.curve_types` to classical curves in agent or output policies unless you must. If the agent's Go runtime is 1.24+ and its main module targets `go 1.24`+, leaving the setting unset is the only path to Go's default X25519MLKEM768 [UNVERIFIED for specific Elastic Agent builds].
+- Always set `ssl.supported_protocols: [TLSv1.3]` where every peer supports it, and keep agent and Fleet CA lifetimes short with automated rotation.
+- Always expect Elasticsearch to stay classical until it ships on a JDK with hybrid TLS (OpenJDK JEP 527, still Candidate with no target release as of 2026-12-05). Front Kibana and the Fleet Server HTTPS endpoint with a PQC-capable proxy (OpenSSL 3.5+) if harvest-now-decrypt-later exposure matters before then.
+- Use the Osquery integration to inventory OpenSSL and OpenSSH versions across endpoints. See the `elk` (monitoring) and `elasticsearch` (database) skills for cluster TLS, and the `pki` skill for certificates.
+
+Read `references/encryption.md` for storage and transport encryption, PQ status, actions and sources.

@@ -199,11 +199,28 @@ Each write must update qgroup accounting trees. On systems with 50+ snapshots, c
 **5. Assuming snapshots protect against hardware failure**
 Snapshots reside on the same device. Use `btrfs send/receive` or rsync to separate media for actual backup.
 
+## Official Vendor Sources
+Cite and fetch only these domains for Btrfs and Snapper; anything else needs owner vetting.
+- Vendor: Linux kernel Btrfs project (Btrfs); openSUSE/SUSE (Snapper)
+- Domains: `btrfs.readthedocs.io`, `kernel.org`, `github.com/openSUSE/snapper`, `doc.opensuse.org`, `documentation.suse.com`
+- Key pages: https://www.kernel.org/doc/Documentation/filesystems/fscrypt.rst , https://doc.opensuse.org/documentation/leap/reference/html/book-reference/cha-snapper.html , https://documentation.suse.com/smart/systems-management/html/snapper-basic-concepts/index.html
+
+## Post-Quantum Cryptography (PQC)
+
+As of 2026-12, Btrfs and Snapper have no cryptography of their own and no PQC settings; quantum exposure comes from what snapshots retain and how they are moved.
+
+- Always purge or exclude old private keys after a key rotation: root snapshots of `/etc` keep every retired TLS/SSH key, so replacing classical keys with PQC-protected ones does not remove the old ones until those snapshots expire (`snapper delete`).
+- Always put Btrfs on LUKS2 with AES-256 for at-rest protection; symmetric AES-256 is considered quantum-resistant.
+- Always pipe `btrfs send` over SSH with a hybrid post-quantum KEX (`mlkem768x25519-sha256` where the OpenSSH version supports it); a captured send stream is a harvest-now-decrypt-later target. PQC availability per release is in the `sles` skill.
+
+Read `references/encryption.md` for storage and transport encryption, PQ status, actions and sources.
+
 ## Reference Files
 
 - `references/architecture.md` -- CoW, subvolumes, RAID, compression, qgroups. Read for "how does X work" questions.
 - `references/best-practices.md` -- Snapshot policies, maintenance schedules, backup integration. Read for configuration and planning.
 - `references/diagnostics.md` -- Health monitoring, ENOSPC troubleshooting, fragmentation, qgroup overhead, corruption recovery. Read when troubleshooting.
+- `references/encryption.md` -- Storage (disk/volume) and transport encryption defaults, post-quantum status, actions and vendor sources. Read for encryption-at-rest, TLS/SSH or PQC questions.
 
 ## Diagnostic Scripts
 

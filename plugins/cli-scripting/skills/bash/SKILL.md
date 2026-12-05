@@ -118,6 +118,22 @@ Always use `find -print0 | xargs -0` for safe filename handling.
 **8. Missing `|| true` after optional commands with `set -e`**
 With `set -e`, any command that fails exits the script. Use `command || true` for commands allowed to fail.
 
+## Official Vendor Sources
+Cite and fetch only these domains for Bash; anything else needs owner vetting.
+- Vendor: GNU Project (Bash); embedded-tool vendors OpenSSL, OpenSSH, curl
+- Domains: `www.gnu.org/software/bash`, `openssl-library.org`, `www.openssh.com`, `curl.se`
+- Key pages: https://www.gnu.org/software/bash/manual/, https://openssl-library.org/news/openssl-3.5-notes, https://www.openssh.com/releasenotes.html
+
+## Post-Quantum Cryptography (PQC)
+
+As of 2026-12, Bash itself has no cryptography; scripts inherit PQC from the tools they call: OpenSSL 3.5+ (`openssl`, and `curl`/`wget` built on it) offers hybrid `X25519MLKEM768`, and OpenSSH 10.0+ uses `mlkem768x25519-sha256` as its default key exchange.
+
+- Always verify instead of assuming: `openssl version`, `openssl s_client -connect host:443 -groups X25519MLKEM768 -tls1_3 </dev/null | grep -i group`, `ssh -Q kex | grep -i mlkem`, `ssh -v host 2>&1 | grep 'kex: algorithm'`, `curl -V` (shows the TLS library).
+- Never pin classical-only `KexAlgorithms` in `ssh_config` or classical-only `--curves` in curl in scripts; it removes the hybrid.
+- Always use `openssl enc` only with AES-256 and `-pbkdf2`; prefer `age` or GPG with modern keys for files kept for years.
+
+Read `references/encryption.md` for storage and transport encryption, PQ status, actions and sources.
+
 ## Reference Files
 
 Load these for deep knowledge:
@@ -125,6 +141,7 @@ Load these for deep knowledge:
 - `references/language.md` -- Variables, parameter expansion, quoting, control flow, functions, I/O redirection, strings, error handling. Read for syntax questions.
 - `references/tools.md` -- grep, sed, awk, jq, find, sort, uniq, cut, process management, networking (curl, ssh, rsync). Read for tool usage questions.
 - `references/patterns.md` -- Script template, argument parsing (getopts + manual), logging with colors, file locking (flock), parallel execution. Read for script structure questions.
+- `references/encryption.md` -- Storage (credential/config caches) and transport (TLS stack) encryption, post-quantum status, actions, vendor sources. **Load when:** encryption at rest, credential storage, TLS, or PQC questions.
 
 ## Example Scripts
 

@@ -188,3 +188,15 @@ Live migration moves a running VM between physical hosts with minimal or zero do
 - `citrix` -- Citrix Hypervisor / XenServer (xe, XAPI, XenMotion)
 - `nutanix` -- Nutanix AHV (acli, ncli, Prism, DSF)
 - `cloud-vms` -- AWS EC2, Azure VMs, Google Compute Engine
+
+## Official Vendor Sources
+This is a cross-vendor routing skill: it has no single vendor. Cite each product only from the `## Official Vendor Sources` block of its own technology skill, plus approved standards hosts (`csrc.nist.gov`, `nvlpubs.nist.gov`, `www.nist.gov`, `rfc-editor.org`, `datatracker.ietf.org`, `media.defense.gov`, `www.cisa.gov`, the OWASP family). Anything else needs owner vetting.
+
+## Post-Quantum Cryptography (PQC)
+
+As of 2026-12, hypervisors inherit PQC from their management-plane crypto libraries: KVM/libvirt and Proxmox VE 9 get hybrid ML-KEM from current Linux hosts (RHEL 10.1+, Debian 13), while vSphere, Nutanix and XenServer document no PQC [UNVERIFIED]. VM disk/at-rest encryption is AES-256 and not the concern.
+
+- Always encrypt and isolate live-migration, replication and storage traffic first. Why: these streams carry guest memory and data and are often plaintext today, which is worse than classical TLS.
+- Always route cross-site migration/replication through a PQC-capable VPN or IPsec tunnel where the platform cannot negotiate ML-KEM itself (see the `ipsec` skill).
+- Treat KMIP key-provider links and management UIs as harvest-now-decrypt-later exposure; upgrade platforms on cadence because PQC arrives through library updates.
+- See each sibling skill's PQC section (`vmware`, `proxmox`, `kvm`, `nutanix`, `citrix`, `cloud-vms`) and the security plugin's `pki` and `overview` skills for standards.

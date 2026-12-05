@@ -241,7 +241,7 @@ example.com. IN CAA 0 iodef "mailto:security@example.com"
 1. **Use SANs, not separate certificates**: Multi-SAN certificates reduce cost and management overhead
 2. **Match validation level to use case**: DV for internal/dev, OV for production APIs, EV for payment pages
 3. **Set auto-renewal**: Enable `auto_renew` in API orders (renew X days before expiry)
-4. **Use 2048-bit RSA or P-256 ECDSA**: No benefit to 4096-bit for most use cases; just slower
+4. **Use 2048-bit RSA or P-256 ECDSA**: No benefit to 4096-bit for most use cases; just slower. Caveat: Google advises moving server keys off ECDSA P-256 and Chrome intends to distrust P-256 CA keys from 2027-03-15 (see PQC section).
 
 ### Certificate Lifecycle
 
@@ -257,3 +257,20 @@ example.com. IN CAA 0 iodef "mailto:security@example.com"
 2. **Hardware token or DigiCert KeyLocker**: Required by CA/B Forum since June 2023
 3. **Limit signing to CI/CD pipeline**: Never allow developers to sign with production keys locally
 4. **Timestamp all signatures**: Timestamps extend validity beyond certificate expiry for already-signed code
+
+## Official Vendor Sources
+Cite and fetch only these domains for DigiCert; anything else needs owner vetting.
+- Vendor: DigiCert (Chrome trust-policy claims: Google, `blog.google`)
+- Domains: `digicert.com`, `docs.digicert.com`, `dev.digicert.com`, `knowledge.digicert.com`
+- Key pages: https://docs.digicert.com/en/platform-overview/digicert-solutions-for-post-quantum-computing.html , https://docs.digicert.com/en/trust-lifecycle-manager/post-quantum-cryptography-pqc.html , https://docs.digicert.com/en/digicert-private-ca/set-up-a-private-ca/set-up-hsms-and-keypools/key-management.html , https://www.digicert.com/legal-repository/security
+
+## Post-Quantum Cryptography (PQC)
+
+As of 2026-12, DigiCert issues private ML-DSA, SLH-DSA, and ML-KEM certificates (Private CA; TLM/Device Trust/Software Trust Manager support ML-DSA and SLH-DSA), offers Quantum Central for discovery, and does not issue publicly trusted PQC certificates from CertCentral.
+
+- Always run discovery (TLM or Quantum Central) first to inventory quantum-vulnerable certificates and endpoints.
+- Always pilot ML-DSA in Private CA/TLM for internal mTLS and devices; keep CertCentral public TLS on ECDSA plus hybrid ML-KEM key exchange.
+- Never plan on SLH-DSA outside U.S. data centers; it needs DigiCert's U.S.-only PQC HSM.
+- Always check which issuing CA (intermediate and root) and CA key type each public TLS certificate chains to: Chrome intends to stop trusting ECDSA P-256 CA keys from 2027-03-15 (Google: https://blog.google/security/keeping-https-connections-safe-in-chrome/, fetched 2026-12-05). Reissue affected certificates under a non-P-256 hierarchy before then.
+
+Read `references/encryption.md` for storage and transport encryption, PQ status, actions and sources. Read `references/pqc-security.md` for the per-product algorithm matrix, TLM/TrustEdge workflows, and verification.

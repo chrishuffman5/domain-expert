@@ -108,6 +108,17 @@ The OCI runtime is the low-level component that creates containers. All three en
 4. **Docker Desktop licensing**: Free for small businesses, education, and personal use. Organizations > 250 employees or > $10M revenue require a paid subscription.
 5. **Mixing runtimes on Kubernetes**: Use one CRI implementation per node. Do not mix containerd and CRI-O on the same node.
 
+## Official Vendor Sources
+This is a cross-vendor routing skill: it has no single vendor. Cite each product only from the `## Official Vendor Sources` block of its own technology skill, plus approved standards hosts (`csrc.nist.gov`, `nvlpubs.nist.gov`, `www.nist.gov`, `rfc-editor.org`, `datatracker.ietf.org`, `media.defense.gov`, `www.cisa.gov`, the OWASP family). Anything else needs owner vetting.
+
+## Post-Quantum Cryptography (PQC)
+
+As of 2026-12, container runtimes (Docker, Podman, containerd, CRI-O) are Go programs whose registry and API TLS inherit Go `crypto/tls`. Go 1.24+ builds offer hybrid `X25519MLKEM768` by default. Mirantis Container Runtime 29.6.1+ is the only runtime found with explicit PQC controls (`CC_PQC_TLS_MODE`). Image signatures (DCT, cosign, Notation, GPG) and ocicrypt key wrapping remain classical.
+
+- Always check the runtime's Go version and the registry's TLS front end. Why: both ends must support ML-KEM, or pulls fall back to classical key exchange.
+- Always sign with KMS-backed keys for algorithm agility. Never rely on encrypted images for long-term secrecy.
+- See the PQC sections of the `docker`, `podman`, and `containerd` skills for verification and hardening.
+
 ## Related Skills
 
 Read these for deep implementation expertise:

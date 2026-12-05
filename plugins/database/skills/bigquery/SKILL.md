@@ -10,8 +10,6 @@ This skill covers Google BigQuery, Google Cloud's serverless, petabyte-scale ent
 
 ## How to Approach Tasks
 
-When you receive a request:
-
 1. **Classify** the request:
    - **Architecture/internals** -- Load `references/architecture.md`
    - **Performance diagnostics** -- Load `references/diagnostics.md`
@@ -462,22 +460,18 @@ PRIMARY KEY (customer_id) NOT ENFORCED;
 13. **Monitor with INFORMATION_SCHEMA.JOBS** -- Identify expensive queries and users.
 
 ## Common Troubleshooting Patterns
-
 ### Query Timeout or Exceeds Resources
-
 1. Check execution plan -- look for data skew in JOIN or GROUP BY stages (one slot processing disproportionately more data)
 2. Check for `Resources exceeded` error -- the query's shuffle output exceeded the per-query limit; break the query into stages using temp tables
 3. Check for cross-join or accidental Cartesian product -- JOIN without proper ON clause
 4. Solutions: pre-aggregate data into temp tables, use approximate aggregation functions (`APPROX_COUNT_DISTINCT`, `APPROX_QUANTILES`), partition/cluster source tables, reduce query complexity
 
 ### Slot Contention
-
 1. Query INFORMATION_SCHEMA.JOBS_TIMELINE to correlate slow queries with high concurrent slot demand
 2. Check reservation utilization -- if slots_used consistently equals allocated slots, workloads are contending
 3. Solutions: increase reservation size, use autoscaling, prioritize workloads with separate reservations and assignments, schedule batch jobs during off-peak hours
 
 ### Cost Spikes
-
 1. Query INFORMATION_SCHEMA.JOBS to find queries with highest `total_bytes_billed` in the time period
 2. Check for missing partition filters, `SELECT *`, or unpartitioned tables
 3. Look for repeated queries (dashboards, scheduled queries) that could use materialized views
@@ -485,8 +479,21 @@ PRIMARY KEY (customer_id) NOT ENFORCED;
 5. Solutions: add partition filters, apply custom cost controls, convert high-cost repeated queries to materialized views, implement quotas
 
 ### Streaming Errors
-
 1. Check INFORMATION_SCHEMA.STREAMING_TIMELINE for error rates and throughput
 2. Common errors: quota exceeded (per-table, per-project), invalid rows (schema mismatch), table not found
 3. For Storage Write API: check connection errors, stream finalization failures, offset issues in exactly-once mode
 4. Solutions: implement exponential backoff, batch rows to reduce API call overhead, switch from legacy inserts to Storage Write API for higher throughput and lower cost
+
+## Official Vendor Sources
+Cite and fetch only these domains for BigQuery; anything else needs owner vetting.
+- Vendor: Google (Google Cloud)
+- Domains: `docs.cloud.google.com`
+- Key pages: https://docs.cloud.google.com/bigquery/docs/encryption-at-rest, https://docs.cloud.google.com/docs/security/encryption-in-transit
+
+## Post-Quantum Cryptography (PQC)
+
+**Status (vendor docs, 2026-12-04):** Google documents ML-KEM in the internal ALTS handshake; client-to-edge PQ status is not stated. Storage always-on AES; CMEK available.
+
+- Use CMEK with dataset defaults for regulated data.
+
+Read `references/encryption.md` for storage encryption, TLS settings, PQ status, actions and sources.

@@ -274,7 +274,8 @@ Configure integrations in the Doppler dashboard under Integrations.
 Doppler's EHR is the security mechanism for the secret fetch API:
 - All communication is TLS-encrypted (TLS 1.2+)
 - Service tokens are never logged by Doppler in plaintext
-- Doppler uses zero-knowledge architecture: secrets are encrypted at rest, decrypted only at delivery time
+- Secrets are encrypted at rest with AES-GCM under a per-workplace 256-bit key; workplace keys are wrapped by an HSM-backed GCP KMS key (optionally also by your own KMS key via Enterprise Key Management). Doppler decrypts server-side at delivery time; this is not a zero-knowledge design
+- The dashboard and API are fronted by Cloudflare (minimum TLS 1.2, Full (strict), HSTS preload)
 - SOC 2 Type II certified
 
 ## Access Control
@@ -346,3 +347,19 @@ CMD ["doppler", "run", "--", "node", "server.js"]
 ### Secret Reference vs. Secret Value
 
 Doppler references (similar to AKV references) allow some integrations to reference secret names rather than values, resolving dynamically. Check specific integration docs for support.
+
+## Official Vendor Sources
+Cite and fetch only these domains for Doppler; anything else needs owner vetting.
+- Vendor: Doppler (inherited stacks: Cloudflare `developers.cloudflare.com`, Go `go.dev`)
+- Domains: `docs.doppler.com`, `github.com/DopplerHQ`
+- Key pages: https://docs.doppler.com/docs/security-fact-sheet , https://docs.doppler.com/docs/enterprise-key-management , https://github.com/DopplerHQ/cli/blob/master/go.mod
+
+## Post-Quantum Cryptography (PQC)
+
+As of 2026-12, Doppler publishes no PQC support or roadmap. At-rest encryption (AES-GCM with 256-bit keys) is already quantum-resistant. In transit, hybrid `X25519MLKEM768` is inherited: Cloudflare's edge offers it on TLS 1.3, and the Go-based CLI and operator offer it by default. The Cloudflare-to-origin hop is not documented.
+
+- Always run current CLI and operator builds (Go 1.24+ toolchain) and PQ-capable runtimes for direct API calls (OpenSSL 3.5+). Otherwise secret downloads fall back to classical key exchange and are harvest-now-decrypt-later exposed.
+- Never use `--no-verify-tls` or `GODEBUG=tlsmlkem=0` outside short-lived debugging.
+- Keep service tokens short-lived and scoped, and rotate secret values. A captured token or value stays useful until revoked, whatever the crypto.
+
+Read `references/encryption.md` for storage and transport encryption, PQ status, actions and sources. Read `references/pqc-security.md` for the exposure inventory, inherited status, verification commands, and gaps.

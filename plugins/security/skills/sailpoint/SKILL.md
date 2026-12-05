@@ -294,3 +294,20 @@ GET /v3/sod-violations?identityId=identity-id
 5. **Provisioning without testing** -- Provisioning errors (account creation in wrong OU, wrong attributes) are hard to reverse. Test provisioning policies in a sandbox.
 6. **Ignoring IdentityAI recommendations** -- AI recommendations provide actionable insights. Review outliers and risk scores regularly.
 7. **No authoritative source** -- Without a trusted HR system as the authoritative identity source, JML processes cannot be reliably automated.
+
+## Official Vendor Sources
+Cite and fetch only these domains for SailPoint; anything else needs owner vetting.
+- Vendor: SailPoint Technologies
+- Domains: `documentation.sailpoint.com`, `developer.sailpoint.com/docs`, `docs.sailpoint.com`, `www.sailpoint.com`
+- Key pages: https://docs.sailpoint.com/wp-content/uploads/SailPoint-Innovative-Security-in-the-Cloud.pdf , https://developer.sailpoint.com/docs/connectivity/saas-connectivity/zero-knowledge-encryption/ , https://documentation.sailpoint.com/saas/help/va/config_va.html
+
+## Post-Quantum Cryptography (PQC)
+
+As of 2026-12, no SailPoint PQC statement or roadmap was found in this review [UNVERIFIED: absence only; fetch budget limited the search]. PQC for Identity Security Cloud is decided by SailPoint's SaaS endpoints. For IdentityIQ, it is decided by the JVM and app server you run (JDK hybrid TLS is pending JEP 527, a Candidate with no target release as of 2026-12) or the proxy in front. Connectors use the TLS stack of the virtual appliance or the target system.
+
+- Always verify tenant and VA endpoint key exchange with `openssl s_client -groups X25519MLKEM768` before you report PQC status.
+- Always protect connector traffic carrying credentials (AD/LDAPS, database, SaaS APIs) with TLS 1.3, and enable hybrid groups on the targets (see `ad-ds`). Provisioning traffic is a harvest-now-decrypt-later target.
+- Always front IdentityIQ with a PQC-capable TLS terminator until its supported JDK offers hybrids.
+- Treat SSO into SailPoint (SAML/OIDC) as inheriting the IdP's signing algorithm. See `okta`, `entra-id`, and `ping-identity`.
+
+Read `references/encryption.md` for storage and transport encryption, PQ status, actions and sources.

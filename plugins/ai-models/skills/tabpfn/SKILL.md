@@ -169,6 +169,25 @@ Refresh this record when the checkpoint, package, feature pipeline, population, 
 
 > Source: https://priorlabs.ai/
 
+## Official Vendor Sources
+Cite and fetch only these domains for TabPFN; anything else needs owner vetting.
+- Vendor: Prior Labs
+- Domains: `priorlabs.ai`, `docs.priorlabs.ai`, `huggingface.co/Prior-Labs`, `github.com/PriorLabs`
+- Key pages: https://docs.priorlabs.ai/api-reference/security, https://github.com/PriorLabs/tabpfn, https://priorlabs.ai/pricing, https://github.com/PriorLabs/tabpfn-client
+
+## Post-Quantum Cryptography (PQC)
+
+As of 2026-12-05, Prior Labs' security page states TLS 1.2+ in transit and encryption at rest but makes no PQC statement; PQC is decided by the Python runtime that downloads weights on first use and, for the hosted API, by that endpoint's TLS.
+
+- Always run `tabpfn` on Python linked to OpenSSL 3.5+ (`python -c 'import ssl; print(ssl.OPENSSL_VERSION)'`) so weight downloads and API calls can offer `X25519MLKEM768`.
+- Always pre-fetch and pin the 3.5 checkpoint from `huggingface.co/Prior-Labs` with a recorded SHA-256 instead of first-use download in production; the README documents no checksum or signature verification, so the hash is your integrity control.
+- Always test the hosted API with `openssl s_client -connect <api-host>:443 -tls1_3 -groups X25519MLKEM768 </dev/null 2>&1 | grep -i group` (OpenSSL 3.5+ client) before sending regulated tables.
+
+Sources: https://docs.priorlabs.ai/api-reference/security (fetched 2026-12-05); https://github.com/PriorLabs/tabpfn (fetched 2026-12-05). Last verified: 2026-12-05.
+
+Read `references/encryption.md` for storage and transport encryption, PQ status, actions and sources.
+
+
 ## Sources
 
 - The TabPFN-3.5 identity, license, limits, and official adoption proxy are recorded in the model reference.

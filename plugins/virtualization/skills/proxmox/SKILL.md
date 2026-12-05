@@ -250,6 +250,22 @@ Without the guest agent, vzdump snapshot mode cannot freeze the filesystem. Inst
 **10. Thin provisioning without disk space monitoring**
 LVM-thin, qcow2, and Ceph all allow overcommit. Monitor actual usage; set alerts at 80% to avoid pool exhaustion.
 
+## Official Vendor Sources
+Cite and fetch only these domains for Proxmox VE; anything else needs owner vetting (forum.proxmox.com is a forum: never cite).
+- Vendor: Proxmox Server Solutions (base OS: Debian, for Debian facts only)
+- Domains: `pve.proxmox.com`, `pbs.proxmox.com`, `www.proxmox.com`, `www.debian.org`
+- Key pages: https://pve.proxmox.com/pve-docs/pve-admin-guide.html, https://pve.proxmox.com/wiki/Manual:_datacenter.cfg, https://www.debian.org/releases/stable/release-notes/whats-new.html
+
+## Post-Quantum Cryptography (PQC)
+
+As of 2026-12, Proxmox VE has no PQC setting of its own; it inherits Debian. PVE 9.x (Debian 13) ships OpenSSL 3.5 (hybrid `X25519MLKEM768` TLS 1.3 by default upstream) and OpenSSH 10.0 (`mlkem768x25519-sha256` default KEX); PVE 8.x (Debian 12, OpenSSL 3.0) is classical for TLS. No Proxmox PQC roadmap was located [UNVERIFIED].
+
+- Always upgrade to PVE 9 for PQ key exchange on the web UI, cluster SSH and secure migrations. Why: migration streams over classical SSH are harvest-now-decrypt-later exposed.
+- Never use `migration: insecure` outside an isolated network, and never pin `KexAlgorithms` to classical-only lists.
+- Always enable PBS client-side encryption (AES-256-GCM) and keep the master key offline; any RSA-wrapped key copy is quantum-exposed.
+
+Read `references/encryption.md` for storage and transport encryption, PQ status, actions and sources; read `references/pqc-security.md` for the exposure inventory (pveproxy, SSH, corosync, Ceph, PBS), verification commands, and interim hardening for PVE 8.
+
 ## Version Notes
 
 ### Proxmox VE 8.x (Debian 12 "Bookworm")
@@ -274,7 +290,9 @@ Load these when you need deep knowledge for a specific area:
 
 - `references/architecture.md` -- KVM+LXC internals, storage backends, networking models, clustering, backup. Read for "how does X work" questions.
 - `references/best-practices.md` -- ZFS vs LVM-thin selection, Ceph design, network architecture, HA fencing, resource overcommit. Read for design and operations questions.
+- `references/pqc-security.md` -- Post-quantum exposure and status inherited from Debian (PVE 9 OpenSSL 3.5 / OpenSSH 10.0), migration/PBS guidance, verification. Read for quantum-readiness or TLS/SSH hardening questions.
 - `references/diagnostics.md` -- Web UI monitoring, qm/pct diagnostics, cluster health, Ceph status, log locations. Read when troubleshooting.
+- `references/encryption.md` -- Storage and transport encryption baseline (disk/VM encryption, key providers, management TLS, migration encryption), PQ status, actions and vendor sources. Read for encryption-at-rest, TLS or migration-encryption questions.
 
 ## Script Library
 

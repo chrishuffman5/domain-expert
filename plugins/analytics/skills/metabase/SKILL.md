@@ -261,8 +261,24 @@ Permissions are **group-based** and **additive** (most permissive group wins).
 
 - `overview` skill, this plugin -- technology comparison and selection guidance across BI tools
 
+## Official Vendor Sources
+Cite and fetch only these domains for Metabase; anything else needs owner vetting.
+- Vendor: Metabase
+- Domains: `www.metabase.com`
+- Key pages: https://www.metabase.com/docs/latest/databases/encrypting-details-at-rest, https://www.metabase.com/docs/latest/installation-and-operation/security-best-practices-self-hosting, https://www.metabase.com/security
+
+## Post-Quantum Cryptography (PQC)
+
+As of 2026-12, Metabase publishes no PQC guidance. Metabase is a JVM app (Jetty), so its built-in HTTPS inherits SunJSSE: hybrid `X25519MLKEM768` is pending JEP 527 (still a Candidate with no target release as of 2026-12); the JDK in the official image is [UNVERIFIED]. Most deployments terminate TLS on a reverse proxy, which then decides PQC.
+- Always terminate public TLS on a PQ-capable proxy (NGINX/HAProxy on OpenSSL 3.5+, Envoy, or a cloud LB with a PQ policy) and verify with `openssl s_client -tls1_3 -groups X25519MLKEM768`.
+- Always enforce TLS on database connections (JDBC `ssl=true`/`sslmode`); that leg carries raw query results and is decided by the JVM and the database server.
+- Keep the embedding secret server-side and rotate it; static/guest embed tokens are HMAC-signed JWTs, which are not the urgent quantum risk.
+- Metabase Cloud: the security page (TLS 1.2 or higher) has no PQC statement (fetched 2026-12-05).
+- Read `references/encryption.md` for storage and transport encryption, PQ status, actions and sources.
+
 ## Reference Files
 
 - `references/architecture.md` -- Application server, application database, question types, models, dashboards, embedding methods (static, full-app, SDK), permission model, caching mechanics, database connectivity, REST API
 - `references/best-practices.md` -- Question design (when to use each type), model design and metadata enrichment, dashboard layout and filter patterns, embedding architecture patterns (static, full-app, SDK), permissions and group management, caching strategy, database optimization, performance tuning
 - `references/diagnostics.md` -- Diagnostic tools (built-in diagnostics, server logs, HAR files, JMX), slow query/dashboard diagnosis, connection troubleshooting, permission errors, embedding issues (CORS, JWT, SDK version), sync/scan problems, upgrade procedures and rollback
+- `references/encryption.md` -- Storage (stored credentials, extracts/datasets at rest, customer-managed keys) and transport encryption, post-quantum status, actions, vendor sources

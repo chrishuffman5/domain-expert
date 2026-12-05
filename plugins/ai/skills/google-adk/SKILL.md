@@ -270,6 +270,24 @@ The **1.x line is still maintained in parallel** (v1.37.0 shipped 2026-07-30, sa
 
 Read `references/versions/2.0.md` first whenever a user reports a behavior that "used to work", names a version, or is on Java/Kotlin/TypeScript.
 
+## Official Vendor Sources
+Cite and fetch only these domains for Google ADK; anything else needs owner vetting.
+- Vendor: Google
+- Domains: `adk.dev`, `google.github.io/adk-docs`, `github.com/google`, `cloud.google.com`, `docs.cloud.google.com`; runtimes: `go.dev`, `nodejs.org`
+- Key pages: https://adk.dev/, https://adk.dev/sessions/, https://docs.cloud.google.com/gemini-enterprise-agent-platform/resources/zero-data-retention, https://docs.cloud.google.com/docs/security/encryption-in-transit
+
+## Post-Quantum Cryptography (PQC)
+
+As of 2026-12, ADK has no PQC option; calls to Gemini/Vertex AI go to `*.googleapis.com`, which Google states offers hybrid ML-KEM, so the client side decides: Python needs `ssl` linked to OpenSSL 3.5+, Go 1.24+ defaults to `X25519MLKEM768` only if the main module's `go.mod` `go` line is >= 1.24 (`tlsmlkem` GODEBUG), TypeScript needs Node.js v22.20.0+ (bundles OpenSSL 3.5.2) or a later line that bundles OpenSSL 3.5+ (check `process.versions.openssl`). Java hybrid TLS in the JDK is pending JEP 527 (still a Candidate with no target release as of 2026-12).
+
+- Always check the runtime per language before claiming PQ; Java/Kotlin on current LTS JDKs stay classical.
+- Never set `GODEBUG=tlsmlkem=0` or a classical `CurvePreferences` in Go agents.
+- Treat A2A peers and `McpToolset` HTTP servers as separate TLS endpoints whose PQC is decided by what terminates their HTTPS (Cloud Run/GKE behind a Google Cloud load balancer: PQ TLS is on by default since October 2026; verify the SSL policy does not set `post-quantum-key-exchange: DEFERRED`).
+
+Sources: https://cloud.google.com/blog/products/identity-security/pqc-in-plaintext-google-clouds-post-quantum-cryptography-roadmap (fetched 2026-12-04 by an earlier agent); https://go.dev/doc/godebug (fetched 2026-12-04 by an earlier agent); https://nodejs.org/en/blog/release/v22.20.0 (fetched 2026-12-05). Last verified 2026-12-05.
+
+Read `references/encryption.md` for storage and transport encryption, PQ status, actions and sources.
+
 ## Reference files
 
 - `references/agents-and-workflows.md` — `LlmAgent` parameters, Sequential/Parallel/Loop semantics and per-language constructors, custom agents, collaboration modes
@@ -279,6 +297,7 @@ Read `references/versions/2.0.md` first whenever a user reports a behavior that 
 - `references/evaluation.md` — `adk eval` CLI, evalset/`.test.json` schema, metrics and thresholds, pytest integration
 - `references/deployment-and-a2a.md` — Cloud Run/Agent Runtime/GKE/custom container, A2A, Live streaming
 - `references/versions/2.0.md` — ADK 2.0 graph engine, migration breakages, per-language GA status, recent release history
+- `references/encryption.md` — storage and transport encryption, retention/CMEK, PQ status, actions and sources
 
 ## Diagnostic script
 

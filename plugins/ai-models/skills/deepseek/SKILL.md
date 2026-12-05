@@ -160,6 +160,24 @@ All captured facts are dated 2026-10-16. Reopen official model and pricing pages
 
 > Source: https://openrouter.ai/rankings?benchmark=intelligence
 
+## Official Vendor Sources
+Cite and fetch only these domains for DeepSeek; anything else needs owner vetting.
+- Vendor: DeepSeek
+- Domains: `api-docs.deepseek.com`, `deepseek.com`, `cdn.deepseek.com`, `huggingface.co/deepseek-ai`, `github.com/deepseek-ai`
+- Key pages: https://api-docs.deepseek.com/quick_start/pricing/, https://cdn.deepseek.com/policies/en-US/deepseek-privacy-policy.html, https://huggingface.co/deepseek-ai/DeepSeek-R1
+
+## Post-Quantum Cryptography (PQC)
+
+As of 2026-12-05, DeepSeek has published no PQC or TLS statement for its hosted V4 API [UNVERIFIED]; its privacy policy says data is stored in the PRC. Self-hosted R1 weights from Hugging Face inherit your serving and download stack.
+
+- Always test the hosted API before sending long-lived-sensitive data: `openssl s_client -connect <api-host>:443 -tls1_3 -groups X25519MLKEM768 </dev/null 2>&1 | grep -i group` (OpenSSL 3.5+ client); if `Negotiated TLS1.3 group` is classical, treat prompts as harvest-now-decrypt-later exposed.
+- Always put vLLM/SGLang/TGI serving R1 behind a PQ-capable TLS terminator (OpenSSL 3.5+ proxy, Go 1.24+ proxy, or a cloud load balancer whose documented TLS policy offers hybrid ML-KEM; see the cloud-platforms skills) and keep the inference port off public networks; the model server's own TLS stack decides nothing once a proxy terminates.
+- Always verify R1 shards against the pinned Hugging Face commit and SHA-256 digests; DeepSeek publishes no weight signatures [UNVERIFIED], and any future signing would be classical today.
+
+Sources: https://cdn.deepseek.com/policies/en-US/deepseek-privacy-policy.html (fetched 2026-12-05). Last verified: 2026-12-05.
+
+Read `references/encryption.md` for storage and transport encryption, PQ status, actions and sources.
+
 ## Sources
 
 - https://api-docs.deepseek.com/quick_start/pricing/

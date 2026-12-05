@@ -31,8 +31,6 @@ Canonical model ID: `kimi-k3`
 
 > Source: https://huggingface.co/moonshotai/Kimi-K3/blob/main/LICENSE
 
-> Source: https://forum.moonshot.ai/t/kimi-k3-is-here-our-most-capable-model/480
-
 > Source: https://huggingface.co/moonshotai/Kimi-K3
 
 ## Capabilities and context
@@ -50,7 +48,7 @@ Canonical model ID: `kimi-k3`
 
 ## Pricing and access
 
-- Price: Kimi API announcement listed per 1M tokens: cached input $0.30, uncached input $3.00, output $15.00; check current pricing page for changes and caching terms.
+- Price: Kimi API launch announcement listed per 1M tokens [UNVERIFIED]: cached input $0.30, uncached input $3.00, output $15.00; check current pricing page for changes and caching terms.
 - Recheck live price, account eligibility, service region, context mode and cache/peak conditions before budgeting.
 - Self-host costs are separate from hosted API rates and depend on hardware and workload.
 
@@ -61,8 +59,6 @@ Canonical model ID: `kimi-k3`
 > Source: https://platform.moonshot.ai/docs/pricing/chat
 
 > Source: https://huggingface.co/moonshotai/Kimi-K3/blob/main/LICENSE
-
-> Source: https://forum.moonshot.ai/t/kimi-k3-is-here-our-most-capable-model/480
 
 > Source: https://huggingface.co/moonshotai/Kimi-K3
 
@@ -79,8 +75,6 @@ Canonical model ID: `kimi-k3`
 > Source: https://platform.moonshot.ai/docs/pricing/chat
 
 > Source: https://huggingface.co/moonshotai/Kimi-K3/blob/main/LICENSE
-
-> Source: https://forum.moonshot.ai/t/kimi-k3-is-here-our-most-capable-model/480
 
 > Source: https://huggingface.co/moonshotai/Kimi-K3
 
@@ -101,8 +95,6 @@ Canonical model ID: `kimi-k3`
 
 > Source: https://huggingface.co/moonshotai/Kimi-K3/blob/main/LICENSE
 
-> Source: https://forum.moonshot.ai/t/kimi-k3-is-here-our-most-capable-model/480
-
 > Source: https://huggingface.co/moonshotai/Kimi-K3
 
 ## Selection guidance
@@ -117,8 +109,6 @@ Use this entry when the task matches its documented strengths: Current flagship 
 
 > Source: https://huggingface.co/moonshotai/Kimi-K3/blob/main/LICENSE
 
-> Source: https://forum.moonshot.ai/t/kimi-k3-is-here-our-most-capable-model/480
-
 > Source: https://huggingface.co/moonshotai/Kimi-K3
 
 ## Sources
@@ -127,7 +117,6 @@ Use this entry when the task matches its documented strengths: Current flagship 
 - https://platform.moonshot.ai/docs/models
 - https://platform.moonshot.ai/docs/pricing/chat
 - https://huggingface.co/moonshotai/Kimi-K3/blob/main/LICENSE
-- https://forum.moonshot.ai/t/kimi-k3-is-here-our-most-capable-model/480
 - https://huggingface.co/moonshotai/Kimi-K3
 
 Fetched: 2026-10-16

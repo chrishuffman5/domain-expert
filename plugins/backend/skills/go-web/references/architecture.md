@@ -195,7 +195,8 @@ srv := &http.Server{
 
     TLSConfig: &tls.Config{
         MinVersion:       tls.VersionTLS12,
-        CurvePreferences: []tls.CurveID{tls.X25519, tls.CurveP256},
+        // Leave CurvePreferences nil: Go 1.24+ then offers hybrid post-quantum
+        // X25519MLKEM768 by default. A hand-written list drops it unless included.
     },
 }
 ```

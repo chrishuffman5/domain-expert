@@ -246,8 +246,26 @@ pulumi config get <key>
 pulumi import aws:s3/bucket:Bucket my-bucket my-existing-bucket-name
 ```
 
+## Official Vendor Sources
+Cite and fetch only these domains for Pulumi; anything else needs owner vetting.
+- Vendor: Pulumi
+- Domains: `www.pulumi.com`, `github.com/pulumi`
+- Key pages: https://www.pulumi.com/docs/iac/concepts/secrets/, https://www.pulumi.com/docs/iac/cli/commands/pulumi_stack_change-secrets-provider/
+
+## Post-Quantum Cryptography (PQC)
+
+As of 2026-12, Pulumi has no PQC setting. The engine and providers are Go binaries (hybrid `X25519MLKEM768` by default with Go 1.24+ and a `go.mod` `go` line >= 1.24), while your program's language runtime decides PQC for any calls it makes itself (Node 22.20+/24.9+ bundle OpenSSL 3.5; Python needs OpenSSL 3.5+; Java once JEP 527 ships, a Candidate with no target release as of 2026-12; .NET 10). Secrets in state are encrypted per stack by the secrets provider (service-managed, passphrase, or a cloud KMS); state crossing the network is a harvest-now-decrypt-later target.
+
+- Always use a cloud KMS secrets provider (`awskms://`, `gcpkms://`) or the Pulumi Cloud default for production stacks; AWS KMS and Google Cloud KMS endpoints accept hybrid ML-KEM TLS. Azure Key Vault has no PQC key types.
+- Keep language runtimes current per the list above; a Go program needs `go 1.24`+ in its own `go.mod`.
+- Opt in to PQ TLS policies (for example ALB/NLB `ELBSecurityPolicy-TLS13-*-PQ-2025-09`) in the resources you declare; defaults are classical.
+- Never generate long-lived private keys in program code that lands in state; prefer KMS-held keys.
+
+Read `references/encryption.md` for storage and transport encryption, PQ status, actions and sources.
+
 ## Reference Files
 
 - `references/architecture.md` — Engine internals, provider system, resource lifecycle, Output/Input model, deployment engine, Pulumi Cloud architecture
 - `references/best-practices.md` — Project organization, component design, testing, CI/CD integration, secret management, multi-stack patterns
 - `references/diagnostics.md` — Common errors (Output resolution, provider auth, state conflicts), debugging techniques, migration from Terraform
+- `references/encryption.md` — Storage and transport encryption baseline, post-quantum status, actions, vendor sources

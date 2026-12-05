@@ -183,11 +183,28 @@ Informatica Processing Units (IPU) -- unified consumption-based metric across al
 7. **Ignoring thread statistics** -- Session logs contain thread statistics (reader, transformation, writer busy percentages) that pinpoint the exact bottleneck. The thread with the highest busy percentage is the bottleneck.
 8. **Single Secure Agent with no HA** -- Production environments need multi-agent groups for failover. A single agent is a single point of failure.
 
+## Official Vendor Sources
+Cite and fetch only these domains for Informatica (IDMC); anything else needs owner vetting.
+- Vendor: Informatica
+- Domains: `docs.informatica.com`, `www.informatica.com`
+- Key pages: https://docs.informatica.com/integration-cloud/data-integration/current-version/introduction/introducing-informatica-cloud--data-integration/security.html, https://www.informatica.com/trust-center.html
+- Runtime: `openjdk.org` (JEP 527 status) for the JVM TLS stack
+
+## Post-Quantum Cryptography (PQC)
+
+As of 2026-12, no Informatica PQC statement was found in its IDMC security docs (checked 2026-12-05; IDMC states TLS 1.2/1.3 in transit, AES-256 at rest). Secure Agents are JVM-based: their outbound HTTPS to IDMC and JDBC/connector TLS use the bundled JDK, which offers no hybrid TLS 1.3 (`X25519MLKEM768`) until a JDK ships JEP 527 (still a Candidate with no target release as of 2026-12); the IDMC side is Informatica-operated.
+
+- **Always treat Secure Agent data legs (source/target connections) as harvest-now-decrypt-later exposed.** Prefer private links or PQ-capable IPsec for on-prem to cloud paths.
+- **Never swap the agent's bundled JDK yourself** to get JEP 527 once a JDK ships it; use only Informatica-supported runtimes, and front internal endpoints with a PQC-capable TLS proxy if needed.
+- **Keep connection credentials in a secrets manager integration** and require TLS 1.3 on every connection that allows it.
+- Read `references/encryption.md` for storage and transport encryption, PQ status, actions and sources.
+
 ## Reference Files
 
 - `references/architecture.md` -- CDI mapping model, Secure Agent internals, serverless runtime, CLAIRE AI tiers and agents, taskflow orchestration, connector ecosystem, CDC and mass ingestion, deployment model
 - `references/best-practices.md` -- Mapping design (transformation selection, pushdown configuration, reusable mapplets, parameterization), performance tuning (thread statistics, partitioning, source/target optimization), error handling, CI/CD workflow, security, cost optimization
 - `references/diagnostics.md` -- Secure Agent connectivity, mapping errors, session failures, taskflow failures, performance diagnostics (thread statistics, bottleneck identification, pushdown analysis), monitoring (Activity Monitor, Log Analyzer, alerting), diagnostic workflow
+- `references/encryption.md` -- Storage (credentials, staging) and transport encryption, post-quantum status, actions and vendor sources
 
 ## Cross-References
 

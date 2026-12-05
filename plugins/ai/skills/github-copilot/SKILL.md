@@ -220,6 +220,24 @@ Read `references/admin-and-governance.md` for the policy/subpage index, access-r
 
 - `scripts/01-copilot-inventory.sh` — read-only inventory of a repository's Copilot configuration: instruction files, `applyTo` frontmatter presence, prompt files, `.agent.md` agents, `AGENTS.md` locations, and a `copilot-setup-steps.yml` job-name check. Run it first when "Copilot is ignoring my instructions."
 
+## Official Vendor Sources
+Cite and fetch only these domains for GitHub Copilot; anything else needs owner vetting.
+- Vendor: GitHub (Microsoft for the VS Code editor)
+- Domains: `docs.github.com`, `github.blog`, `resources.github.com`, `github.com/customer-terms`, `code.visualstudio.com`
+- Key pages: https://docs.github.com/en/copilot/reference/ai-models/model-hosting, https://docs.github.com/en/copilot/concepts/agents/cloud-agent/about-cloud-agent, https://github.com/customer-terms/github-copilot-product-specific-terms
+
+## Post-Quantum Cryptography (PQC)
+
+As of 2026-12, GitHub documents no PQC setting for Copilot in a source verified here [UNVERIFIED]; IDE traffic uses the editor's TLS stack and the cloud agent runs on GitHub-hosted runners whose TLS is GitHub's.
+
+- Never assume a TLS-inspecting corporate proxy in front of the IDE preserves hybrid `X25519MLKEM768`; verify the negotiated group (see `sandboxing`).
+- Always treat each MCP URL server as its own TLS endpoint; stdio servers have no transport crypto.
+- On self-hosted runners for the cloud agent, use an OS image whose OpenSSL is 3.5+ so tools the agent runs inherit hybrid key exchange.
+
+Sources: https://docs.github.com/en/copilot/reference/ai-models/model-hosting (fetched 2026-12-05; no PQC or TLS statement). Last verified 2026-12-05.
+
+Read `references/encryption.md` for storage and transport encryption, PQ status, actions and sources.
+
 ## Reference files
 
 - `references/customization-files.md` — instruction/prompt/agent file formats, frontmatter fields, precedence, Spaces
@@ -228,6 +246,7 @@ Read `references/admin-and-governance.md` for the policy/subpage index, access-r
 - `references/ide-and-models.md` — VS Code surfaces and settings keys, agent mode, custom agents/handoffs, model catalog, auto selection
 - `references/admin-and-governance.md` — plans, enterprise/org policies, audit logs, usage dashboards, Spaces
 - `references/versions/2026-08.md` — what was preview vs GA, renamed, or time-limited as of 2026-08-05
+- `references/encryption.md` — storage and transport encryption, retention/CMEK, PQ status, actions and sources
 
 ## Known gaps (unverified — do not fill from memory)
 

@@ -143,7 +143,7 @@ Set `base_url` / `baseURL` (or `TYPESAFE_BASE_URL`) to any server that follows t
 | OpenRouter | `https://openrouter.ai/api` | `OPENROUTER_API_KEY` | `~typesafe/jev-latest` or `typesafe/jev-1.14` |
 | Vercel AI Gateway | `https://ai-gateway.vercel.sh/typesafe` | `AI_GATEWAY_API_KEY` | `typesafe-ai/jev` |
 | Pydantic AI Gateway | `https://gateway-us.pydantic.dev/proxy/typesafe` | `PYDANTIC_AI_GATEWAY_API_KEY` | `jev-latest` |
-| Local System One server (Kev, Ollaya, Ollama, ...) | e.g. `http://localhost:11435` | any non-empty | the server's model name |
+| Local System One server (Ollaya, Ollama, ...; Ollaya is an unvetted community project [UNVERIFIED]) | e.g. `http://localhost:11435` | any non-empty | the server's model name |
 
 If the endpoint rejects compressed bodies, disable SDK compression. Local servers: `decision-model-alternatives.md`.
 
@@ -165,6 +165,5 @@ If the endpoint rejects compressed bodies, disable SDK compression. Local server
 - https://docs.typesafe.ai/sdk/javascript/api/interfaces/TypeSafeClientConfig.md
 - https://docs.typesafe.ai/sdk/javascript/api/interfaces/RetryPolicy.md
 - https://docs.typesafe.ai/sdk/javascript/api/classes/APIPromise.md (2026-09-23)
-- https://github.com/ollaya-dev/ollaya (community)
 
 Fetched: 2026-11-13

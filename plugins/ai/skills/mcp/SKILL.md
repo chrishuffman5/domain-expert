@@ -189,12 +189,30 @@ Work in this order — it isolates the layer before the protocol.
 
 Run `scripts/probe-mcp-http-endpoint.sh <url>` for steps 1–2 in one pass.
 
+## Official Vendor Sources
+Cite and fetch only these domains for MCP; anything else needs owner vetting.
+- Vendor: Model Context Protocol project
+- Domains: `modelcontextprotocol.io`, `github.com/modelcontextprotocol`
+- Key pages: https://modelcontextprotocol.io/specification/2025-11-25/basic/authorization, https://modelcontextprotocol.io/specification/2025-11-25/basic/transports, https://modelcontextprotocol.io/specification/2025-11-25/basic/security_best_practices
+
+## Post-Quantum Cryptography (PQC)
+
+As of 2026-12, the MCP spec defines no PQC requirements. stdio transport has no transport crypto (local pipe); Streamable HTTP inherits TLS from whatever terminates HTTPS for the server (reverse proxy, CDN, cloud load balancer, or the SDK's runtime), so PQC is decided there, not in MCP.
+
+- Always serve remote MCP over TLS 1.3 from a terminator that offers hybrid `X25519MLKEM768` (OpenSSL 3.5+, Node.js v22.20+/v24.9+, Go 1.24+ with `go.mod` >= 1.24); MCP traffic carries tool results and tokens worth harvesting.
+- Never pin a classical curve list in the server's TLS config.
+- OAuth 2.1 access tokens are typically RS256/ES256 JWTs; keep them short-lived. ML-DSA JOSE (RFC 9964) support in authorization servers is not confirmed [UNVERIFIED].
+- Verify with `openssl s_client -connect <host>:443 -tls1_3 -groups X25519MLKEM768`.
+
+Sources: https://modelcontextprotocol.io/specification/2025-11-25/basic/authorization (fetched 2026-12-05); https://modelcontextprotocol.io/specification/2025-11-25/basic/transports (fetched 2026-12-05); https://nodejs.org/en/blog/release/v22.20.0 (fetched 2026-12-05); https://go.dev/doc/godebug (fetched 2026-12-04 by an earlier agent); https://datatracker.ietf.org/doc/rfc9964/ (fetched 2026-12-04 by an earlier agent). Last verified 2026-12-05. Read `references/encryption.md` for storage and transport encryption, PQ status, actions and sources.
+
 ## Reference files
 
 - `references/transports.md` — stdio and Streamable HTTP in full: message flow, SSE rules, multiple connections, resumability, session lifecycle, protocol-version header, backwards compatibility with HTTP+SSE.
 - `references/primitives.md` — tools/resources/prompts with JSON-RPC examples and schemas; elicitation, roots, sampling including the draft MRTR pattern; multi-server composition.
 - `references/authorization.md` — OAuth 2.1 profile: discovery order, CIMD vs DCR, scope selection, `resource` canonical URIs, token usage, status codes, step-up authorization.
 - `references/security.md` — the eight attack classes from the spec's security best practices, each with the vulnerable conditions and required mitigations.
+- `references/encryption.md` — storage (token storage) and transport encryption, PQ status, actions and sources.
 - `references/building-servers.md` — Python and TypeScript quickstarts, the stdout prohibition per language, other-language SDK notes, host config, MCP Inspector.
 - `references/consuming-mcp.md` — Claude Code CLI and scopes, Claude API MCP connector fields and patterns, client-side SDK helpers, OpenAI Responses API MCP tools and connectors.
 - `references/versions/2025-11-25.md` — the stable baseline: what is normative in this revision.

@@ -152,7 +152,7 @@ Cross-region replication for ElastiCache Redis/Valkey (cluster mode enabled):
 - No public internet access by default (and should stay that way)
 
 **Encryption:**
-- **In-transit encryption (TLS)** -- Encrypts data between clients and cache nodes, and between nodes. Enabled at cluster creation, cannot be changed later. Adds ~25% CPU overhead.
+- **In-transit encryption (TLS)** -- Encrypts data between clients and cache nodes, and between nodes. Can be enabled on existing Valkey 7.2+ and Redis OSS 7+ clusters (transit encryption mode `preferred`, migrate clients, then `required`); older engines need it at creation. Always on for serverless. Adds CPU overhead.
 - **At-rest encryption** -- Encrypts data on disk (snapshots, swap, replication data). Uses AWS KMS (default AWS-managed key or customer-managed CMK).
 
 **Authentication:**
@@ -340,3 +340,18 @@ Parameter groups control engine configuration. Default parameter groups are read
 | Cluster mode resharding slow | Large dataset, many keys to migrate | `describe-replication-groups` for resharding status | Allow more time, avoid resharding during peak, plan smaller increments |
 | Global Datastore lag high | Cross-region network, heavy writes | `GlobalDatastoreReplicationLag` metric | Reduce write volume, check cross-region connectivity |
 | Cache hit rate low | TTLs too short, wrong caching strategy, key churn | `CacheHitRate` metric, application access patterns | Increase TTLs, review caching strategy, pre-warm cache |
+
+## Official Vendor Sources
+Cite and fetch only these domains for Amazon ElastiCache; anything else needs owner vetting.
+- Vendor: Amazon Web Services (AWS)
+- Domains: `docs.aws.amazon.com`, `aws.amazon.com`
+- Key pages: https://docs.aws.amazon.com/AmazonElastiCache/latest/dg/at-rest-encryption.html, https://docs.aws.amazon.com/AmazonElastiCache/latest/dg/in-transit-encryption.html, https://aws.amazon.com/security/post-quantum-cryptography/aws-pq-readiness-confidentiality/
+
+## Post-Quantum Cryptography (PQC)
+
+**Status (vendor docs, 2026-12-04):** AWS lists ElastiCache PQ support for the control plane only; client-to-cache traffic is classical TLS. In-transit encryption can now be enabled on existing Valkey 7.2+ / Redis OSS 7+ clusters.
+
+- Enable at-rest encryption at creation (node-based clusters cannot add it later).
+- Move existing clusters to transit encryption mode `required`.
+
+Read `references/encryption.md` for storage encryption, TLS settings, PQ status, actions and sources.

@@ -49,6 +49,12 @@ Root: `${CLAUDE_PLUGIN_ROOT}/skills/<engine>/` — every technology is a sibling
 **Cross-engine references** — `${CLAUDE_PLUGIN_ROOT}/skills/overview/references/`:
 - `concepts.md` — ACID/BASE, CAP, isolation levels, locking, indexing theory
 - `paradigm-rdbms.md`, `paradigm-document.md`, `paradigm-keyvalue.md`, `paradigm-graph.md` — paradigm selection trade-offs
+- `encryption-pqc-briefing.md` — cross-engine storage/transport encryption baseline and post-quantum (PQC) status for all 29 engines (vendor docs, 2026-12-04)
+
+**Per-engine encryption** — every engine skill ships `${CLAUDE_PLUGIN_ROOT}/skills/<engine>/references/encryption.md` (storage encryption, TLS settings, PQ key-exchange status, actions, sources). Read it for any encryption, TLS, TDE, KMS/key-wrap, or PQC question about one engine; use the briefing for cross-engine comparison.
+
+**Encryption and vendor sources** — for encryption at rest/in transit or post-quantum questions, read `${CLAUDE_PLUGIN_ROOT}/skills/<technology>/references/encryption.md` (storage + transport encryption, PQC status, actions, verification gaps, vendor sources) and `${CLAUDE_PLUGIN_ROOT}/skills/<technology>/references/pqc-security.md` where present, for the technology in question.
+Cite only the domains listed in that skill's `## Official Vendor Sources` block (plus approved standards hosts); never send users to non-vendor links.
 
 ## Resolution Protocol
 

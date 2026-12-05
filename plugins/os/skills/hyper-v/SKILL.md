@@ -296,6 +296,22 @@ Defaulting live migration to the management NIC saturates the admin network and 
 **6. AV scanning VHDX files on the host**
 Anti-virus software scanning VHDX files on the host causes significant I/O overhead and can trigger false positives. Configure host-side AV exclusions for all virtual disk file types.
 
+## Official Vendor Sources
+Cite and fetch only these domains for Hyper-V; anything else needs owner vetting.
+- Vendor: Microsoft
+- Domains: `learn.microsoft.com`, `support.microsoft.com`, `techcommunity.microsoft.com/blog`, `microsoft.com`
+- Key pages: https://learn.microsoft.com/en-us/windows-server/virtualization/hyper-v/failover-cluster-network-recommendations , https://learn.microsoft.com/en-us/windows/win32/secauthn/tls-supported-groups-in-windows-11-24h2-and-later , https://support.microsoft.com/en-us/topic/november-11-2025-kb5068861-os-build-26100-7171-24e553d1-2338-433e-9cc3-61733148530c
+
+## Post-Quantum Cryptography (PQC)
+
+As of 2026-12, Hyper-V has no PQC setting of its own; Replica (HTTPS), HGS and WinRM inherit the host's Schannel, where hybrid ML-KEM TLS 1.3 groups are opt-in on Windows Server 2025 (July 2026 update). No PQC support is documented for shielded VM key protectors, HGS guardians or vTPM.
+
+- Always enable the hybrid Schannel group on both ends of Replica/HGS relationships (see the `windows-server` skill); one unpatched partner silently keeps the link classical.
+- Never carry live migration or Kerberos-mode Replica over untrusted networks; wrap it in SMB encryption (AES-256) or IPsec, since recorded traffic is the harvest-now-decrypt-later target.
+- Always keep Replica and guardian certificates in CNG KSPs with short lifetimes so they can be re-keyed when PQC certificates are supported.
+
+Read `references/pqc-security.md` for the Hyper-V exposure inventory, transport hardening commands, and verification steps. Read `references/encryption.md` for storage and transport encryption, PQ status, actions and sources.
+
 ## Reference Files
 
 Load these when you need deep knowledge for a specific area:
@@ -303,6 +319,8 @@ Load these when you need deep knowledge for a specific area:
 - `references/architecture.md` -- Type-1 hypervisor internals, partitions, VMBus, enlightenments, Gen1 vs Gen2, memory architecture, virtual networking (vSwitch, SET, SR-IOV), virtual storage (VHD/VHDX, QoS), integration services. Read for "how does X work" questions.
 - `references/diagnostics.md` -- VM health monitoring, performance diagnostics (CPU/memory/disk/network per VM), troubleshooting workflows (VM won't start, migration failure, slow VM, replication lag). Read when troubleshooting.
 - `references/best-practices.md` -- VM sizing, NUMA placement, memory allocation, disk configuration, checkpoint practices, live migration config, replication setup, host configuration. Read for design and operations questions.
+- `references/pqc-security.md` -- Hyper-V quantum exposure (live migration, Replica, HGS/shielded VMs), inherited Schannel PQC, transport hardening. Read for quantum-safe/PQC questions.
+- `references/encryption.md` -- Storage (disk/volume) and transport encryption defaults, post-quantum status, actions and vendor sources. Read for encryption-at-rest, TLS/SSH or PQC questions.
 
 ## Diagnostic Scripts
 

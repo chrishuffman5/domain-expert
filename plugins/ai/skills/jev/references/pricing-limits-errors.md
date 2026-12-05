@@ -10,7 +10,7 @@ Read this when you are estimating cost, sizing requests, handling failures, or w
 
 - **$0.042 per million input tokens** ($42 per billion) for both `jev-1.14.0` and `jev-1.13.0`. **Output tokens are free** (`usage.output_tokens` is reported but not billed).
 - Long context costs the same per token. Image tokens bill as input at the normal price and count toward context; image-token estimation guidance is "forthcoming".
-- No free tier is documented by TypeSafe (VentureBeat reported $5 free credit when the waitlist dropped; unconfirmed on vendor pages).
+- No free tier is documented by TypeSafe (press reported $5 free credit when the waitlist dropped [UNVERIFIED]).
 - The vendor says pricing may be subsidised and expects it to "go down, not up". Treat current rates as early-access, not a contract.
 - Cost estimate: `usage.input_tokens × 0.042 / 1e6`. State and every question's text count as input, so filtered state and short criteria cut cost directly. In the content-audit demo, 45 questions were about 40% of the $0.10 cost of scoring 279 pages.
 - **Batch questions, not requests.** The parallel-questions cookbook measured one 13-question request as 12.2× cheaper and 11.8× faster than 13 single-question requests over the same ~54,000-character document, with no change in answers, because the state is billed once per request.
@@ -129,6 +129,5 @@ Read this when you are estimating cost, sizing requests, handling failures, or w
 - https://vercel.com/docs/ai-gateway/sdks-and-apis/typesafe
 - https://docs.litellm.ai/docs/pass_through/typesafe
 - https://docs.requesty.ai/features/decisions.md
-- https://venturebeat.com/security/companies-are-putting-jev-in-charge-of-ai-agent-decisions-and-prompt-injection-can-influence-the-verdict (press)
 
 Fetched: 2026-11-13

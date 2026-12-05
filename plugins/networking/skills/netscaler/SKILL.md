@@ -271,8 +271,28 @@ curl -u nsroot:password -X POST \
 
 8. **Ignoring file-based licensing EOL** -- After April 15, 2026, file-based licenses will not be supported. Plan migration well in advance.
 
+## Official Vendor Sources
+Cite and fetch only these domains for NetScaler; anything else needs owner vetting.
+- Vendor: NetScaler (Cloud Software Group; formerly Citrix ADC)
+- Domains: `docs.netscaler.com`, `www.netscaler.com`, `support.citrix.com`, `www.citrix.com`
+- Key pages: https://docs.netscaler.com/en-us/citrix-adc/current-release/ssl/hybrid-pqc.html, https://docs.netscaler.com/en-us/netscaler-adc-secure-deployment/netscaler-secure-deployment-guide.pdf, https://www.netscaler.com/blog/application-and-api-security/leading-the-quantum-ready-transition-how-netscaler-helps-prevent-a-silent-data-breach-decades-in-the-making/
+
+## Post-Quantum Cryptography (PQC)
+
+As of 2026-12, NetScaler ADC 14.1 (and 13.1) documents "Support for Hybrid Post-Quantum Cryptography on the front end" (hybrid ML-KEM in TLS 1.3 on client-facing vServers); back-end PQC and ML-DSA certificates are not documented. Exact curve name and minimum build were not verifiable -- read the vendor page first.
+
+- **Always enable TLS 1.3** on the vServer/profile and bind the hybrid PQ curve first with classical `X_25519`/`P_256` after it -- never PQ-only on public vServers.
+- **Never assume the back-end leg is PQ.** SSL bridging to services stays classical; keep it on trusted segments or front backends with a PQ-capable proxy.
+- **Prioritise Gateway/ICA vServers** -- remote-access sessions are the highest harvest-now-decrypt-later value.
+- **Never bind a certkey whose linked CA chain contains an ECDSA P-256 CA key after March 15, 2027** -- Chrome intends to stop trusting such CA keys then; reissue from a CA without a P-256 key. CA keys only, not the `P_256` curve binding (Chrome root-program plan, not a NetScaler source; see the security plugin's `pki` skill) [UNVERIFIED here].
+- **Verify** with `openssl s_client -groups X25519MLKEM768 -tls1_3 -connect vip:443` (OpenSSL 3.5+).
+
+Read `references/pqc-security.md` for the exposure inventory, configuration pattern, verification (nstrace) and interim hardening.
+Read `references/encryption.md` for storage and transport encryption, PQ status, actions and sources.
+
 ## Reference Files
 
 Load these when you need deep knowledge:
 
 - `references/architecture.md` -- MPX/VPX/CPX/SDX/BLX internals, AppExpert deep dive, GSLB architecture, Kubernetes integration, ADM. Read for "how does X work" questions.
+- `references/encryption.md` -- Storage and transport encryption, PQ status summary, actions and vendor sources. Read for any encryption-at-rest, TLS/IPsec transport or key-management question.

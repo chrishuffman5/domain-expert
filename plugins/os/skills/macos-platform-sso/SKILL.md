@@ -150,6 +150,7 @@ Load these when you need deep knowledge for a specific area:
 
 - `references/architecture.md` -- PSSO protocol, token types, IdP federation, extension architecture. Read for "how does X work" questions.
 - `references/best-practices.md` -- Setup workflow, policies, grace periods, ADE, NFC. Read for configuration and deployment planning.
+- `references/encryption.md` -- Storage and transport encryption, post-quantum status, actions and vendor sources. Read for encryption, TLS or PQC questions.
 
 ## Diagnostic Scripts
 
@@ -239,3 +240,19 @@ sudo defaults read "/Library/Managed Preferences/com.apple.extensiblesso"
 | PSSO at Setup Assistant | macOS 26 Tahoe | ADE + PSSO in one step |
 | NFC Tap-to-Login | macOS 26 Tahoe | IdP extension must support NFC |
 | MDM migration + PSSO | macOS 26 Tahoe | Re-registration after vendor migration |
+
+## Official Vendor Sources
+Cite and fetch only these domains for Platform SSO; anything else needs owner vetting.
+- Vendor: Apple (platform); Microsoft (Entra ID) and Okta for their IdP extensions
+- Domains: `support.apple.com`, `developer.apple.com`, `security.apple.com`, `learn.microsoft.com`, `help.okta.com`
+- Key pages: https://support.apple.com/guide/deployment/platform-sso-for-mac-dep7bbb05313/web, https://learn.microsoft.com/en-us/entra/identity/devices/macos-platform-sso-architecture, https://learn.microsoft.com/en-us/entra/identity/devices/macos-psso
+
+## Post-Quantum Cryptography (PQC)
+
+As of 2026-12, Platform SSO has no PQC option: device and user keys are Secure Enclave-backed classical keys, and Kerberos PKINIT uses the classical device identity certificate; no PQC support is documented by Apple for PSSO. Only transport is covered: on macOS 26 the IdP connection via URLSession uses hybrid `X25519MLKEM768` if the IdP supports it.
+
+- Always verify the IdP endpoints (Entra ID, Okta, Jamf) negotiate hybrid TLS with `nscurl --tls-diagnostics https://<idp-host>`; PQC for token traffic is decided by the IdP, not the Mac.
+- Never treat PSSO tokens or PKINIT as quantum-safe; their signatures and key agreement are classical.
+- See the `macos` skill's PQC reference and the security plugin's IAM skills for IdP-side status.
+
+Read `references/encryption.md` for storage and transport encryption, PQ status, actions and sources.

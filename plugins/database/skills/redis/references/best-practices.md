@@ -591,8 +591,8 @@ rdb := redis.NewClient(&redis.Options{
 
 **Using redis_exporter:**
 ```bash
-# Install redis_exporter
-wget https://github.com/oliver006/redis_exporter/releases/latest/download/redis_exporter-linux-amd64
+# Install redis_exporter (community project, not published by Redis): download the
+# release binary for your platform from the project's releases page after vetting it.
 chmod +x redis_exporter-linux-amd64
 
 # Run (connects to Redis and exposes metrics on :9121)

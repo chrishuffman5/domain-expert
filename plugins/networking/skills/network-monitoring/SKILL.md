@@ -198,6 +198,19 @@ Adapted from Google's SRE golden signals:
 | LibreNMS, Oxidized, auto-discovery, open-source NMS, distributed polling | the `librenms` skill |
 | PRTG, sensor, Paessler, PRTG Hosted Monitor, remote probe | the `prtg` skill |
 
+## Official Vendor Sources
+This is a cross-vendor routing skill: it has no single vendor. Cite each product only from the `## Official Vendor Sources` block of its own technology skill, plus approved standards hosts (`csrc.nist.gov`, `nvlpubs.nist.gov`, `www.nist.gov`, `rfc-editor.org`, `datatracker.ietf.org`, `media.defense.gov`, `www.cisa.gov`, the OWASP family). Anything else needs owner vetting.
+
+## Post-Quantum Cryptography (PQC)
+
+As of 2026-12, none of the NMS platforms covered here (SolarWinds NPM, ThousandEyes, Kentik, LibreNMS, PRTG) document PQC. Their quantum exposure is the TLS of web consoles, APIs and agent/probe links, decided by the OS/web server or the SaaS front end. SNMPv3 USM (HMAC + AES with shared secrets) uses no public-key crypto.
+
+- **Always prioritise TLS links that carry credentials or topology over untrusted networks** (remote probes and pollers, cloud collectors, APIs). They are harvest-now-decrypt-later exposed; front on-prem consoles with a PQC-capable reverse proxy where the platform cannot negotiate ML-KEM.
+- **Always use SNMPv3 authPriv with AES.** Never send v1/v2c communities over untrusted paths. Flow export (NetFlow/IPFIX/sFlow) is unencrypted, so keep it on private paths or inside tunnels.
+- Use synthetic or `openssl s_client -groups X25519MLKEM768` checks to track which of your own endpoints negotiate PQ.
+
+See the `solarwinds-npm`, `thousandeyes`, `kentik`, `librenms` and `prtg` skills for per-platform detail.
+
 ## Reference Files
 
 - `references/concepts.md` -- Monitoring fundamentals: SNMP internals, flow protocol details, synthetic testing, golden signals, alerting theory. Read for "how does X work" or cross-platform architecture questions.

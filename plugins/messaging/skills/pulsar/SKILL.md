@@ -71,11 +71,29 @@ Tenants define auth, allowed clusters. Namespaces define retention, TTL, backlog
 | Single-partition topics for high throughput | Throughput limited to one broker | Use partitioned topics |
 | No retention policy | Messages retained forever | Set namespace retention (size + time limits) |
 
+## Official Vendor Sources
+Cite and fetch only these domains for Apache Pulsar; anything else needs owner vetting.
+- Vendor: Apache Software Foundation (Apache Pulsar); runtime: OpenJDK
+- Domains: `pulsar.apache.org`, `openjdk.org`
+- Key pages: https://pulsar.apache.org/docs/next/security-tls-transport/, https://pulsar.apache.org/docs/next/security-encryption/, https://openjdk.org/jeps/527
+
+## Post-Quantum Cryptography (PQC)
+
+As of 2026-12, Apache Pulsar has no PQC setting of its own; with the default JDK TLS provider, hybrid `X25519MLKEM768` is pending JEP 527 (still a Candidate with no target release as of 2026-12). End-to-end message encryption wraps data keys with RSA/EC only. No Pulsar PQC statement was confirmed.
+
+- **Always set groups on the JVM** (`-Djdk.tls.namedGroups=X25519MLKEM768,x25519,...` in `PULSAR_EXTRA_OPTS`) for brokers, proxies and bookies. Never keep a classical-only list.
+- **Never forget broker-to-bookie, metadata-store and geo-replication links.** They carry every stored entry, and one classical peer keeps that leg classical.
+- **Treat end-to-end-encrypted topics as quantum-exposed at rest.** The RSA/EC-wrapped data key is stored with each message, so limit retention and rotate consumer key pairs.
+
+Read `references/encryption.md` for storage and transport encryption, PQ status, actions and sources, and `references/pqc-security.md` for the exposure inventory, configuration, verification and interim hardening.
+
 ## Reference Files
 
 - `references/architecture.md` -- Broker/BookKeeper layers, multi-tenancy, topics, subscriptions, acknowledgment, batching, chunking, geo-replication, tiered storage, schema registry, transactions, compaction, Pulsar Functions/IO/SQL, KoP
 - `references/best-practices.md` -- Topic design, subscription selection, producer/consumer tuning, namespace policies, geo-replication patterns, security, monitoring
 - `references/diagnostics.md` -- Backlog growth, BookKeeper issues, broker failures, consumer lag, compaction, geo-replication lag, CLI reference (pulsar-admin)
+- `references/pqc-security.md` -- Post-quantum exposure inventory, TLS group configuration, verification, interim hardening
+- `references/encryption.md` -- Storage (at-rest) and transport encryption baseline, post-quantum status, actions, vendor sources
 
 ## Cross-References
 

@@ -197,6 +197,25 @@ Never treat a clean run as proof of quality — it proves shape, not content. Th
 | Great eval numbers, poor production | Serving format differs from training format, or eval set contaminated |
 | Tool calls malformed | Training rows omitted the `tools` column / used a different schema than serving |
 
+## Official Vendor Sources
+Cite and fetch only these domains for training datasets; cite each vendor only for its own platform; anything else needs owner vetting.
+- Vendors: OpenAI; Hugging Face (Hub, `datasets`, TRL); Unsloth; Google (Gemini API, Vertex AI)
+- Domains: `platform.openai.com`, `developers.openai.com`, `openai.com/enterprise-privacy`, `huggingface.co/docs`, `docs.unsloth.ai`, `unsloth.ai`, `ai.google.dev`, `docs.cloud.google.com`, `cloud.google.com`
+- Dataset owners' own Hub orgs (e.g. `huggingface.co/datasets/bigcode`) only for that dataset's terms.
+- Key pages: https://openai.com/enterprise-privacy/, https://huggingface.co/docs/hub/security, https://huggingface.co/docs/datasets/en/about_dataset_load, https://huggingface.co/docs/trl/en/dataset_formats
+
+## Post-Quantum Cryptography (PQC)
+
+As of 2026-12, dataset formats carry no crypto; PQC matters where datasets are stored and moved. Training data is long-lived and a prime harvest-now-decrypt-later target.
+
+- Always encrypt datasets at rest with AES-256 and wrap data keys in a KMS reached over hybrid ML-KEM TLS (Google `*.googleapis.com` endpoints offer it; for other clouds see the `cloud-platforms` skills); never use RSA key transport for archives.
+- Always upload to tuning APIs from runtimes on OpenSSL 3.5+ so the transfer can negotiate `X25519MLKEM768`.
+- Record dataset hashes and keep any signing crypto-agile; ML-DSA dataset-signing tooling is not confirmed [UNVERIFIED] (last verified 2026-12-05).
+
+Sources: https://cloud.google.com/blog/products/identity-security/pqc-in-plaintext-google-clouds-post-quantum-cryptography-roadmap (fetched 2026-12-04 by an earlier agent)
+
+Read `references/encryption.md` for storage and transport encryption, PQ status, actions and sources.
+
 ## Reference files
 
 - `references/formats-openai.md` — OpenAI SFT and DPO JSONL shapes, `beta`, size floors, dataset-focused best practices.
@@ -204,6 +223,7 @@ Never treat a clean run as proof of quality — it proves shape, not content. Th
 - `references/formats-unsloth.md` — Alpaca / ShareGPT / ChatML shapes, chat-template application, sizing and synthetic-data guidance.
 - `references/formats-google.md` — Gemini `Content`/`Part` schema, Gemini API tuning availability, Vertex AI SFT job launch.
 - `references/tooling-quality-licensing.md` — `datasets` operation catalog, dedup/decontamination construction, dataset cards, license identifiers, PII taxonomy.
+- `references/encryption.md` — datasets at rest per platform, download/upload integrity and TLS, PQC status, actions and sources.
 - `references/versions/library-version-gates.md` — minimum library versions and deprecated options that change documented dataset behavior.
 
 ## Sources

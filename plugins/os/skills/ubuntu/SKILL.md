@@ -279,6 +279,22 @@ AppArmor profiles are easier to fix than SELinux policies. Use `aa-complain` for
 **10. Missing cloud-init network disable file**
 cloud-init regenerates `/etc/netplan/50-cloud-init.yaml` on each boot. Manual netplan edits are overwritten unless cloud-init network config is disabled via `/etc/cloud/cloud.cfg.d/99-disable-network-config.cfg`.
 
+## Official Vendor Sources
+Cite and fetch only these domains for Ubuntu; anything else needs owner vetting.
+- Vendor: Canonical
+- Domains: `documentation.ubuntu.com`, `ubuntu.com`, `canonical.com`
+- Key pages: https://documentation.ubuntu.com/release-notes/26.04/summary-for-lts-users/ , https://canonical.com/blog/ubuntu-26-04-lts-security-updates , https://ubuntu.com/security/notices
+
+## Post-Quantum Cryptography (PQC)
+
+As of 2026-12, Ubuntu 26.04 LTS (OpenSSL 3.5, OpenSSH 10.2p1) uses hybrid ML-KEM by default for TLS servers (`X25519MLKEM768`) and SSH (`mlkem768x25519-sha256`) and sshd warns on non-PQ key agreement; 24.04 (OpenSSL 3.0, OpenSSH 9.6p1) has classical-only TLS and the NTRU Prime hybrid `sntrup761x25519-sha512` SSH default.
+
+- Always treat the move to 26.04 LTS as the TLS PQC migration; OpenSSL 3.0 on 22.04/24.04 has no ML-KEM.
+- Never apply hardening profiles or snippets that pin classical-only `KexAlgorithms`/`ssl_ecdh_curve` on 26.04; re-add the hybrid first.
+- Always keep a classical fallback group, and test through middleboxes: larger hybrid ClientHellos broke some (LXD disabled ML-KEM in Go for that reason).
+
+Read `references/pqc-security.md` for the per-release matrix, config snippets, verification commands and gaps; `references/versions/26.04.md` covers the OpenSSH 10.2 changes. Read `references/encryption.md` for storage and transport encryption, PQ status, actions and sources.
+
 ## Version-Specific Guidance
 
 | Version | Reference | What's version-specific |
@@ -296,3 +312,4 @@ Load these when you need deep knowledge for a specific area:
 - `references/diagnostics.md` -- apport, apt troubleshooting, snap debugging, Netplan diagnostics, systemd-resolved DNS, UFW log analysis, performance tools, sosreport. Read when troubleshooting errors.
 - `references/best-practices.md` -- CIS hardening (USG), UFW configuration, unattended-upgrades, AppArmor, Livepatch, snap management, backup/recovery, Landscape. Read for design and operations questions.
 - `references/editions.md` -- Ubuntu variants, flavours, Pro vs free tier, lifecycle, Desktop vs Server, cloud images, Ubuntu Core, edition selection guide. Read for edition and licensing questions.
+- `references/encryption.md` -- Storage (disk/volume) and transport encryption defaults, post-quantum status, actions and vendor sources. Read for encryption-at-rest, TLS/SSH or PQC questions.

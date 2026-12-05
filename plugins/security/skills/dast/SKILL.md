@@ -248,3 +248,16 @@ Configure DAST to auto-create tickets in Jira/GitHub Issues for new findings abo
 - CVSS score and OWASP category
 - Recommended fix
 - DAST tool version and scan date
+
+---
+
+## Official Vendor Sources
+This is a cross-vendor routing skill: it has no single vendor. Cite each product only from the `## Official Vendor Sources` block of its own technology skill, plus approved standards hosts (`csrc.nist.gov`, `nvlpubs.nist.gov`, `www.nist.gov`, `rfc-editor.org`, `datatracker.ietf.org`, `media.defense.gov`, `www.cisa.gov`, the OWASP family). Anything else needs owner vetting.
+
+## Post-Quantum Cryptography (PQC)
+
+As of 2026-12, DAST scanners (ZAP, Burp, StackHawk) check TLS protocol versions and cleartext transport but do not report the negotiated TLS 1.3 key-exchange group, so they cannot tell you whether a target uses hybrid ML-KEM.
+
+- Always pair DAST with a TLS probe: `openssl s_client -connect host:443 -groups X25519MLKEM768` (OpenSSL 3.5+, look for the negotiated group in the output) or a current testssl.sh release, which tests ML-KEM groups (minimum version [UNVERIFIED]; see the OWASP Hamburg 2025-04 testssl.sh "what's new / what is a KEM" slides, located via search 2026-12-04, not fetched).
+- Always run the probe against the real edge (CDN/load balancer), because that is where PQC is decided, not in the app behind it.
+- Never assume a "TLS OK" DAST result means quantum-safe; it means classical TLS is configured acceptably. See the `appsec` skill for the inventory workflow and `pki` for standards.

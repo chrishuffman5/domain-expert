@@ -65,8 +65,27 @@ Pay-per-use. Committed minimum + burst tier. HPE installs, owns, maintains hardw
 | K8s hostname limit | 27 characters | CSI Driver |
 | K8s VolumeAttachments/node | 200 recommended (250 tested) | CSI Driver (iSCSI) |
 
+## Official Vendor Sources
+Cite and fetch only these domains for HPE Alletra; anything else needs owner vetting.
+- Vendor: Hewlett Packard Enterprise (HPE)
+- Domains: `support.hpe.com`, `www.hpe.com`, `github.com/hpe-storage`
+- Key pages: https://www.hpe.com/services/hpe/pdf/a00146015enw, https://support.hpe.com/hpesc/public/docDisplay?docId=sd00003463en_us&page=dom_encrypt_dscc.html&docLocale=en_US
+- Inherited runtime: Go (`go.dev`) for the CSI driver.
+
+## Post-Quantum Cryptography (PQC)
+
+As of 2026-12, no HPE Alletra PQC support or roadmap was confirmed in this review. Data at rest is AES-256 (SED or software) and already quantum-resistant. The exposure is Remote Copy/replication, KMIP, GreenLake/InfoSight connectivity, management TLS/SSH, and X10000 S3.
+
+- Always encrypt inter-site replication, natively or with PQ-capable IPsec/MACsec.
+- Always test management and S3 endpoints with `openssl s_client -groups X25519MLKEM768`. For B10000, the GreenLake control plane's PQ status depends on HPE, so raise it in contract reviews.
+- Run the CSI driver and automation on PQ-capable runtimes (Go 1.24+, OpenSSL 3.5+).
+
+Read `references/encryption.md` for storage and transport encryption, PQ status, actions and sources. Read `references/pqc-security.md` for the exposure inventory, verification steps, and interim hardening.
+
 ## Reference Files
 
 - `references/architecture.md` -- Model architectures, DASE, dHCI, RAID, Peer Persistence, CSI driver, StoreOnce, InfoSight, cloud-native management
 - `references/best-practices.md` -- Volume design, performance policies, replication, snapshot management, InfoSight habits, host tuning, Kubernetes StorageClass, DR testing
 - `references/diagnostics.md` -- InfoSight predictive analytics, array CLI commands (9000/6000/B10000), performance diagnostics, connectivity troubleshooting, support workflow, firmware management
+- `references/encryption.md` -- Storage (at-rest, key management) and transport encryption baseline, PQ status, actions, vendor sources
+- `references/pqc-security.md` -- Post-quantum exposure inventory, vendor/inherited PQC status, configuration, verification, interim hardening

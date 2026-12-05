@@ -251,3 +251,19 @@ debug dot1x events
 4. **FortiGate policy lag** -- Dynamic address object updates from FortiNAC to FortiGate have a small delay (seconds to minutes). Design policies to account for this transition period.
 
 5. **Certificate management for 802.1X** -- If using EAP-TLS, build a certificate renewal process before deployment. Expired certificates will lock out devices and generate help desk tickets.
+
+## Official Vendor Sources
+Cite and fetch only these domains for FortiNAC; anything else needs owner vetting.
+- Vendor: Fortinet
+- Domains: `docs.fortinet.com`, `fortinet.com`
+- Key pages: https://docs.fortinet.com/product/fortinac-f/7.6 , https://docs.fortinet.com/document/fortinac-f/7.6.6/release-notes/676798/agents , https://docs.fortinet.com/document/fortigate/7.6.0/new-features/90507
+
+## Post-Quantum Cryptography (PQC)
+
+As of 2026-12, no FortiNAC documentation confirming hybrid ML-KEM or ML-DSA was found. FortiOS 7.6 quantum-safe IPsec applies to FortiGate, not the FortiNAC appliance. EAP negotiates with the supplicant's TLS stack, which is classical ECDHE by default on Windows.
+
+- Always move PEAP users to EAP-TLS and enforce Message-Authenticator on RADIUS clients.
+- Always carry FortiNAC-to-switch/FortiGate management traffic over PQ-capable FortiGate IPsec when it crosses untrusted networks. Switch SSH and SNMPv3 rarely offer PQ key exchange.
+- Always keep agents on F 7.6.0+ (TLS 1.2 reportedly disabled [UNVERIFIED]) and shorten portal, admin and RADIUS certificate lifetimes.
+
+Read `references/encryption.md` for storage and transport encryption, PQ status, actions and sources, and `references/pqc-security.md` for the FortiNAC exposure inventory, verification commands, and interim hardening.

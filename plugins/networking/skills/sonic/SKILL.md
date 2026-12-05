@@ -265,8 +265,28 @@ Several vendors offer commercially supported SONiC:
 
 7. **Missing ASIC counters in troubleshooting** -- Always check both kernel-level counters (`show interfaces counters`) and SAI-level counters for packet drops. Drops can occur at the SAI/ASIC level without appearing in kernel stats.
 
+## Official Vendor Sources
+Cite and fetch only these domains for SONiC; anything else needs owner vetting.
+- Vendor: SONiC Foundation (Linux Foundation); base OS vendor Debian
+- Domains: `sonicfoundation.dev`, `github.com/sonic-net`, `www.debian.org`
+- Key pages: https://github.com/sonic-net/sonic-buildimage , https://github.com/sonic-net/sonic-gnmi , https://www.debian.org/releases/stable/release-notes/whats-new.html
+- Commercial distributions (Dell, Broadcom, others): cite only the distributor's own docs for its build
+
+## Post-Quantum Cryptography (PQC)
+
+As of 2026-12, SONiC has no project PQC statement located here; SSH and TLS follow the Debian base of the image (bookworm: OpenSSH 9.2 with the `sntrup761x25519` hybrid by default, OpenSSL 3.0 without ML-KEM; trixie: OpenSSH 10.0 `mlkem768x25519-sha256`, OpenSSL 3.5 `X25519MLKEM768`), and sonic-gnmi follows its Go toolchain.
+
+- Always check the base (`cat /etc/debian_version`, `openssl version`, `ssh -V`) and measure the gNMI handshake with `openssl s_client -groups X25519MLKEM768`; never assume a branch is PQ.
+- Never pin `KexAlgorithms` in sshd_config to a classical-only list, because that removes the default PQ hybrid.
+- Always build Go components (sonic-gnmi, mgmt-framework) with Go 1.24+ and a go.mod `go` line >= 1.24 so crypto/tls offers X25519MLKEM768.
+- Use MACsec profiles with `GCM-AES-XPN-256` and high-entropy static CAKs on DCI links.
+
+Read `references/encryption.md` for storage and transport encryption, PQ status, actions and sources. Read `references/pqc-security.md` for the exposure inventory, per-component status, config, verification and interim hardening.
+
 ## Reference Files
 
 Load these when you need deep knowledge:
 
 - `references/architecture.md` -- Redis database architecture, SAI internals, SwSS daemon details, syncd, FRR integration, ConfigDB/YANG models, DASH. Read for "how does X work" questions.
+- `references/encryption.md` -- ConfigDB/config_db.json secrets, SSH, gNMI/RESTCONF TLS, MACsec, image download, Debian-inherited PQ status, actions, sources.
+- `references/pqc-security.md` -- Post-quantum exposure inventory, per-component PQC status, SSH/gNMI/MACsec config, verification, interim hardening.

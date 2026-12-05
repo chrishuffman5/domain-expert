@@ -103,6 +103,17 @@ These topics span multiple orchestration technologies:
 | Monitoring and observability | monitoring domain |
 | Container images and registries | the `runtimes` skill |
 
+## Official Vendor Sources
+This is a cross-vendor routing skill: it has no single vendor. Cite each product only from the `## Official Vendor Sources` block of its own technology skill, plus approved standards hosts (`csrc.nist.gov`, `nvlpubs.nist.gov`, `www.nist.gov`, `rfc-editor.org`, `datatracker.ietf.org`, `media.defense.gov`, `www.cisa.gov`, the OWASP family). Anything else needs owner vetting.
+
+## Post-Quantum Cryptography (PQC)
+
+As of 2026-12, orchestrators inherit PQC from the Go TLS stack they are built with: Kubernetes v1.33+ (Go 1.24) negotiates hybrid `X25519MLKEM768` by default, etcd lags, and no distribution offers ML-DSA cluster certificates.
+
+- Always treat API-server, kubelet, and etcd links as harvest-now-decrypt-later targets, and keep every component and client on the same Go generation. Why: version skew silently falls back to classical key exchange.
+- Always check the hop that terminates TLS (managed endpoint, load balancer, ingress, mesh), because that hop decides PQC.
+- Distribution specifics are in the PQC sections of the `kubernetes`, `openshift` (4.20 control plane, Service Mesh), `rancher`, `eks`, `aks`, `gke`, and `helm` skills. Standards detail is in the security plugin's `pki` skill.
+
 ## Reference Files
 
 - `references/concepts.md` -- Orchestration fundamentals: desired state, reconciliation loops, operators, CRDs, admission control. Load when user needs conceptual understanding.

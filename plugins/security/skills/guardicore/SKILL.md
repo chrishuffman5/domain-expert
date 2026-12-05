@@ -344,3 +344,19 @@ tail -f /var/log/guardicore/agent.log
 4. **Not reviewing process-level data** -- One of Guardicore's key advantages over other tools is process-level visibility. Review which processes are making connections to validate that observed traffic is from legitimate processes, not malware.
 
 5. **Label sprawl** -- Guardicore's flexible label system can lead to too many label keys or inconsistent naming. Establish a labeling taxonomy (maximum 5-8 label keys) before deployment.
+
+## Official Vendor Sources
+Cite and fetch only these domains for Akamai Guardicore Segmentation; anything else needs owner vetting.
+- Vendor: Akamai
+- Domains: `akamai.com`, `techdocs.akamai.com`
+- Key pages: https://www.akamai.com/blog/security/post-quantum-readiness-akamai-deployment , https://www.akamai.com/site/en/documents/white-paper/2024/pci-whitepaper-akamai-guardicore-segmentation-revision.pdf , https://techdocs.akamai.com/guardicore-platform-agent/docs/welcome
+
+## Post-Quantum Cryptography (PQC)
+
+As of 2026-12, no Akamai documentation confirming hybrid ML-KEM or ML-DSA for Guardicore Segmentation agents, aggregators or the management plane was found. Akamai's published PQC work covers its CDN/WAAP edge, not Guardicore. Guardicore enforces policy; it does not provide PQ encryption of workload traffic.
+
+- Always treat agent-to-aggregator and aggregator-to-management channels as high-value harvest-now-decrypt-later targets, because they carry a process-level map of the estate. Keep them on management segments or PQ-capable IPsec.
+- Always get PQ data-in-transit protection from TLS 1.3 hybrid (X25519MLKEM768) or PQ IPsec, and use Guardicore policy to deny cleartext between tiers.
+- Never assume "Akamai supports PQC" covers Guardicore. Test each endpoint with `openssl s_client -groups X25519MLKEM768`.
+
+Read `references/encryption.md` for storage and transport encryption, PQ status, actions and sources, and `references/pqc-security.md` for the Guardicore exposure inventory, verification, and interim hardening.

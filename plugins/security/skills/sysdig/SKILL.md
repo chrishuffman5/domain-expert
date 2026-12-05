@@ -368,8 +368,26 @@ Rules:
 # - Two-way sync: fixing in Jira updates Sysdig status
 ```
 
+## Official Vendor Sources
+Cite and fetch only these domains for Sysdig; anything else needs owner vetting.
+- Vendor: Sysdig, Inc. (Falco is a separate CNCF project: see the `falco` skill)
+- Domains: `docs.sysdig.com`, `sysdig.com`, `go.sysdig.com`
+- Key pages: https://docs.sysdig.com/en/administration/on-prem-architecture/ , https://go.sysdig.com/rs/067-QZT-881/images/Sysdig_SaaS_Agreement.pdf
+
+## Post-Quantum Cryptography (PQC)
+
+As of 2026-12-05, no PQC support or roadmap was found in Sysdig documentation [UNVERIFIED: docs.sysdig.com and sysdig.com encryption searches surfaced no PQC page; the SaaS Agreement names no algorithms]. Agent-to-collector TLS, agent image signing and API tokens are Sysdig-controlled on SaaS and should be assumed classical. On-prem backends terminate TLS on infrastructure you run.
+
+- Always ask Sysdig for the agent-collector TLS groups and the image/package signing algorithm. Customers cannot configure them on SaaS.
+- Always use Sysdig vulnerability scanning and image inventory to find container images that ship OpenSSL earlier than 3.5, Go earlier than 1.24 (or go.mod `go` lines below 1.24) and JDKs without hybrid TLS (pending JEP 527, Candidate, unscheduled). Those workloads cannot negotiate X25519MLKEM768. Sysdig has no native crypto/CBOM inventory [UNVERIFIED].
+- Always verify image signatures in admission control. Cosign/Sigstore signatures are ECDSA (classical), so pair them with digest pinning and short-lived registry credentials.
+- See the `falco` skill for the open-source runtime engine, and the `pki` and `overview` skills for standards.
+
+Read `references/encryption.md` for storage and transport encryption, PQ status, actions and sources.
+
 ## Reference Files
 
 Load these when you need deep architectural knowledge:
 
 - `references/architecture.md` -- Sysdig platform architecture: Sysdig agent deep-dive (kernel module vs. eBPF), Node Analyzer for vulnerability scanning, Sysdig backend pipeline for syscall event processing, Kubernetes audit log integration, CDR data correlation architecture, Rapid Response (live terminal) capability.
+- `references/encryption.md` -- Storage and transport encryption, post-quantum status, actions and vendor sources. Read for encryption, TLS, KMS/BYOK or PQC questions.

@@ -214,11 +214,28 @@ aws glue start-crawler --name my-crawler
 aws glue get-table --database-name my_database --name my_table
 ```
 
+## Official Vendor Sources
+Cite and fetch only these domains for AWS Glue; anything else needs owner vetting.
+- Vendor: Amazon Web Services
+- Domains: `docs.aws.amazon.com`, `aws.amazon.com`
+- Key pages: https://docs.aws.amazon.com/glue/latest/dg/encryption-at-rest.html, https://docs.aws.amazon.com/glue/latest/dg/set-up-encryption.html, https://docs.aws.amazon.com/glue/latest/webapi/API_Connection.html
+
+## Post-Quantum Cryptography (PQC)
+
+As of 2026-12-05, AWS Glue's encryption and connection docs make no PQC statement. AWS service endpoints (KMS, Secrets Manager, ACM) accept hybrid ML-KEM, but PQ is only negotiated when the client offers it. Glue 5.1 runs Spark on Java 17, whose JSSE has no hybrid TLS (JDK hybrid TLS is pending JEP 527, a Candidate with no target release as of 2026-12), so JDBC and Spark-to-endpoint legs are classical unless the client is the Java SDK v2 CRT client (2.35.11+).
+
+- **Always treat JDBC connections to on-prem/other-cloud sources as harvest-now-decrypt-later exposed.** Prefer private connectivity (VPC, Direct Connect, PQ-capable IPsec) for those legs.
+- **Always keep Glue connection credentials in Secrets Manager and encrypt with KMS symmetric keys**: AES-256 at rest is not Shor-exposed.
+- **Python shell jobs inherit the OpenSSL of the Glue Python runtime**; check `ssl.OPENSSL_VERSION` (3.5+ offers `X25519MLKEM768`).
+- See the `aws` skill (cloud-platforms plugin) for SDK minimum versions and endpoint status.
+- Read `references/encryption.md` for storage and transport encryption, PQ status, actions and sources.
+
 ## Reference Files
 
 - `references/architecture.md` -- Data Catalog deep dive, crawler mechanics, ETL engine (Spark/Ray/Shell), DPU and worker types, job bookmarks, Glue Studio, connections, orchestration, security, pricing
 - `references/best-practices.md` -- Job design patterns, DPU sizing strategy, partitioning, Data Catalog organization, crawler management, cost optimization, testing (Docker, pytest, CI/CD), operational practices
 - `references/diagnostics.md` -- OOM debugging (driver vs executor), crawler issues, slow job diagnosis, CloudWatch metrics reference, alarm thresholds, error message lookup, debugging workflow
+- `references/encryption.md` -- Data Catalog metadata and connection-password encryption, security configurations (S3, CloudWatch logs, job bookmarks; symmetric KMS only), `JDBC_ENFORCE_SSL` (default false), PQ status, actions, sources
 
 ## Cross-References
 

@@ -348,9 +348,28 @@ strip = true
 5. **Missing `#[derive(Clone)]` on state** -- Axum's `State<T>` requires `T: Clone`. Wrap in `Arc` if cloning is expensive.
 6. **Actix `Transform` complexity** -- For simple cases, use `wrap_fn` or Axum's `from_fn` instead of implementing the full trait.
 
+## Official Vendor Sources
+Cite and fetch only these domains for Rust web (Axum/Actix) TLS; anything else needs owner vetting.
+- Vendor: rustls project; Tokio project (Tokio, Axum, Hyper); Actix project
+- Domains: `github.com/rustls`, `docs.rs`, `tokio.rs`, `github.com/tokio-rs`, `actix.rs`
+- Key pages: https://docs.rs/rustls/latest/rustls/, https://docs.rs/rustls/latest/rustls/struct.CommonState.html, https://github.com/rustls/rustls/releases
+
+## Post-Quantum Cryptography (PQC)
+
+As of 2026-12, Axum/Actix TLS via rustls 0.23 with the default aws-lc-rs provider prefers hybrid `X25519MLKEM768` (first in `DEFAULT_KX_GROUPS`), and rustls 0.23.44+ verifies ML-DSA certificates by default for private PKI; the ring provider and native-tls/openssl backends do not give you this automatically.
+
+- Always keep rustls on the aws-lc-rs provider and the newest 0.23.x; check `cargo tree -i ring` so no TLS stack silently falls back to ring.
+- Never pass a custom `kx_groups` list that omits `X25519MLKEM768`.
+- With the Actix `openssl` feature, PQ depends on the system OpenSSL being 3.5+.
+- Keep `jsonwebtoken` signing keys short-lived and rotated; ML-DSA JOSE (RFC 9964) library support is unconfirmed.
+
+Read `references/encryption.md` for storage and transport encryption, PQ status, actions and sources; `references/pqc-security.md` for provider details, FIPS builds, configuration snippets, and verification.
+
 ## Reference Files
 
 Load these for deep knowledge on specific topics:
 
 - `references/architecture.md` -- Tower Service/Layer traits, Axum router and handler system, extractors (FromRequest/FromRequestParts), Actix App builder and actor model, Tokio runtime (multi-threaded scheduler, spawn_blocking, JoinSet), Serde derive macros, error handling patterns. **Load when:** architecture questions, extractor issues, middleware implementation, runtime behavior.
 - `references/best-practices.md` -- Project structure, error handling (AppError implementing IntoResponse), testing (reqwest integration, mock services), database patterns (SQLx compile-time queries, connection pools), state management (Arc<AppState>), deployment (musl static binary, scratch Docker), performance (release profile, LTO), common crates. **Load when:** "how should I structure", testing strategy, deployment setup, performance optimization.
+- `references/pqc-security.md` -- Post-quantum cryptography: quantum exposure inventory, vendor PQC status by version, hybrid ML-KEM TLS configuration, verification commands, interim hardening, sources. **Load when:** PQC, quantum-safe, ML-KEM/ML-DSA, X25519MLKEM768, or TLS hardening questions.
+- `references/encryption.md` -- Storage and transport encryption baseline (framework secrets/credentials, sessions/cookies, password hashing, server and client TLS), post-quantum status, actions, vendor sources. **Load when:** encryption at rest, TLS/HTTPS setup, secrets handling, or security baseline questions.

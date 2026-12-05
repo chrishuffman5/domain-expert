@@ -210,11 +210,28 @@ Microsoft provides guided migration tools:
 7. **Using ARM deployment task for Synapse artifacts** -- Synapse artifacts are not ARM resources. Use the Synapse workspace deployment task (`Synapse workspace deployment@2`).
 8. **Ignoring Fabric migration assessment** -- Even if migration is not imminent, run the assessment periodically to understand compatibility and plan the eventual transition.
 
+## Official Vendor Sources
+Cite and fetch only these domains for Synapse Pipelines; anything else needs owner vetting.
+- Vendor: Microsoft
+- Domains: `learn.microsoft.com`
+- Key pages: https://learn.microsoft.com/azure/synapse-analytics/security/workspaces-encryption, https://learn.microsoft.com/azure/data-factory/data-movement-security-considerations, https://learn.microsoft.com/en-us/windows/win32/secauthn/tls-supported-groups-in-windows-11-24h2-and-later
+
+## Post-Quantum Cryptography (PQC)
+
+As of 2026-12, no Synapse Pipelines PQC statement exists in the Microsoft Learn workspace-encryption or data-movement security pages (checked 2026-12-05); data movement documents TLS 1.2. It shares ADF's integration runtime model: the Azure IR is Microsoft-operated, and a Self-hosted IR on Windows uses Schannel, whose hybrid ML-KEM groups are **off by default**.
+
+- **Always patch SHIR hosts and enable `x25519_mlkem768` first in the Schannel group order** (keep classical groups after it); SHIR legs move bulk on-prem data and are the harvest-now-decrypt-later exposure.
+- **Prefer managed private endpoints** for Azure-side legs, and keep secrets in Key Vault (which has no PQC key types; RSA CMK wrapping is accepted risk).
+- See the `adf` skill for the shared IR guidance and the `windows-server` skill (os plugin) for Schannel.
+
+Read `references/encryption.md` for storage and transport encryption, PQ status, actions and sources.
+
 ## Reference Files
 
 - `references/architecture.md` -- Workspace architecture, Synapse vs ADF comparison, IR types, Spark pools (sizing, auto-scale, auto-pause), SQL pools (dedicated and serverless), data flows, triggers, linked services, Synapse Link
 - `references/best-practices.md` -- Pipeline design patterns, Spark pool sizing, SQL pool optimization, security (Managed VNET, DEP, RBAC), cost management, CI/CD with Git
 - `references/diagnostics.md` -- Pipeline failure patterns, Spark job errors (OOM, throttling, library conflicts), SQL pool issues (TempDB, data skew, concurrency), IR connectivity, monitoring (KQL queries, alerting)
+- `references/encryption.md` -- Storage and transport encryption baseline, post-quantum status, actions, vendor sources
 
 ## Cross-References
 

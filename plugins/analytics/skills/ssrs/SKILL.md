@@ -244,6 +244,21 @@ http://<server>/ReportServer?/<folder>/<report>&rs:Format=PDF&Year=2024
 | Single service account for everything | Over-privileged, audit trail unclear | Dedicated service accounts per environment |
 | No encryption key backup | Lost key = irrecoverable encrypted credentials | Back up encryption key after every service account change |
 
+## Official Vendor Sources
+Cite and fetch only these domains for SSRS; anything else needs owner vetting.
+- Vendor: Microsoft
+- Domains: `learn.microsoft.com`, `support.microsoft.com`
+- Key pages: https://learn.microsoft.com/en-us/sql/reporting-services/install-windows/ssrs-encryption-keys-store-encrypted-report-server-data, https://learn.microsoft.com/en-us/sql/reporting-services/install-windows/ssrs-encryption-keys-manage-encryption-keys, https://learn.microsoft.com/en-us/sql/reporting-services/security/configure-ssl-connections-on-a-native-mode-report-server, https://learn.microsoft.com/en-us/windows/win32/secauthn/tls-supported-groups-in-windows-11-24h2-and-later
+
+## Post-Quantum Cryptography (PQC)
+
+As of 2026-12, SSRS has no product-level PQC setting; its HTTPS endpoints use Windows SChannel, so hybrid ML-KEM is decided by the OS. SChannel hybrid groups (`X25519_MLKEM768` etc.) arrived in 2026 Windows updates, are TLS 1.3 only, and are **off by default**.
+- Always run SSRS 2022 (or Power BI Report Server) with TLS 1.3 enabled; earlier releases cannot negotiate PQ groups at all.
+- Enable the hybrid groups host-wide only after testing every client (see the `windows-server` skill), then verify with `openssl s_client -connect rs:443 -tls1_3 -groups X25519MLKEM768`.
+- Always encrypt data-source connections (SQL Server `Encrypt=Strict`); they carry the report data and are a separate handshake.
+- Keep HTTPS certificates on short lifetimes from an internal CA; AD CS ML-DSA CAs exist from KB5087539 (2026-05) but browser/client acceptance of ML-DSA certs is not established.
+- Read `references/encryption.md` for storage and transport encryption, PQ status, actions and sources.
+
 ## Version-Specific Guidance
 
 | Version | Reference | What's Version-Specific |
@@ -257,6 +272,7 @@ http://<server>/ReportServer?/<folder>/<report>&rs:Format=PDF&Year=2024
 - `references/architecture.md` -- Server components, RDL deep dive, data sources, rendering pipeline, subscriptions, deployment topology, configuration files
 - `references/best-practices.md` -- Report design, parameter patterns, performance optimization, subscription management, security, CI/CD
 - `references/diagnostics.md` -- ExecutionLog3 queries, common errors, subscription failures, timeout analysis, configuration diagnostics, migration troubleshooting
+- `references/encryption.md` -- Stored-secret and data-at-rest encryption, key hierarchy, transport TLS, post-quantum status, actions, vendor sources
 
 ## Diagnostic Scripts
 

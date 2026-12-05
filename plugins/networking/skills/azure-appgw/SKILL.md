@@ -360,8 +360,26 @@ Start-AzAppGWMigration -AppGatewayName "v1-appgw" -ResourceGroupName "rg-network
 
 8. **Backend using self-signed certs without root CA upload** -- End-to-end TLS with self-signed backend certs requires uploading the root CA certificate to App Gateway. Without it, backend health probes fail.
 
+## Official Vendor Sources
+Cite and fetch only these domains for Azure Application Gateway; anything else needs owner vetting.
+- Vendor: Microsoft
+- Domains: `learn.microsoft.com`, `azure.github.io`
+- Key pages: https://learn.microsoft.com/azure/application-gateway/application-gateway-ssl-policy-overview, https://learn.microsoft.com/en-us/azure/frontdoor/tls-key-exchange-policy, https://learn.microsoft.com/azure/frontdoor/tls-policy
+
+## Post-Quantum Cryptography (PQC)
+
+As of 2026-12, Application Gateway documents no PQC support or roadmap: its SSL policies (`AppGwSslPolicy20220101S`, CustomV2) offer classical ECDHE only and customers cannot select key exchange groups. Azure Front Door Standard/Premium offers hybrid `X25519MLKEM768` / `SecP256r1MLKEM768` (and `SecP384r1MLKEM1024` via Custom) on the client leg by default.
+
+- **Put Azure Front Door in front** when internet traffic needs PQ key exchange now, and lock App Gateway to Front Door (`X-Azure-FDID` check or Private Link) so clients cannot bypass it.
+- **Always use `AppGwSslPolicy20220101S` or CustomV2 with TLS 1.3** meanwhile -- it is the prerequisite for any hybrid group later.
+- **Never let a listener (or Front Door) certificate chain to an ECDSA P-256 CA key after March 15, 2027** -- reported Chrome plan to stop trusting such CA keys [UNVERIFIED: no Microsoft source; non-vendor lead logged for vetting]; check Key Vault/managed certificate chains and reissue if affected.
+- **Never assume the backend leg is PQ** -- App Gateway-to-backend (and Front Door-to-origin) TLS is classical; keep backends private (VNet, private endpoints).
+
+Read `references/pqc-security.md` for the exposure inventory, Front Door key exchange policy groups, verification and interim hardening. Read `references/encryption.md` for storage and transport encryption, PQ status, actions and sources.
+
 ## Reference Files
 
 Load these when you need deep knowledge:
 
 - `references/architecture.md` -- V2 internals, WAF rule set details, SSL architecture, routing mechanics, V1 migration details. Read for "how does X work" questions.
+- `references/encryption.md` -- Certificate/secret storage, listener and backend TLS defaults, PQ status, actions and sources.

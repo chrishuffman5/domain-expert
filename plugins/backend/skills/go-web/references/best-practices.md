@@ -700,7 +700,8 @@ r.Use(cors.New(cors.Config{
 ```go
 srv.TLSConfig = &tls.Config{
     MinVersion:       tls.VersionTLS12,
-    CurvePreferences: []tls.CurveID{tls.X25519, tls.CurveP256},
+    // Leave CurvePreferences nil so Go 1.24+ negotiates X25519MLKEM768 (hybrid PQ).
+    // If you must pin a list, put tls.X25519MLKEM768 first. See pqc-security.md.
 }
 srv.ListenAndServeTLS("cert.pem", "key.pem")
 ```

@@ -195,6 +195,23 @@ GET  /monitoring/v2/networks         # Network health metrics
 
 8. **Tunneled node switch compatibility** -- Not all Aruba switch models support tunneled node configuration. Verify switch firmware and model support before designing wired segmentation.
 
+## Official Vendor Sources
+Cite and fetch only these domains for HPE Aruba Networking wireless (AOS 8/10, gateways, Central); anything else needs owner vetting.
+- Vendor: Hewlett Packard Enterprise (HPE Aruba Networking)
+- Domains: `arubanetworking.hpe.com`
+- Key pages: https://arubanetworking.hpe.com/techdocs/ArubaDocPortal/content/cons-cp-home.htm
+
+## Post-Quantum Cryptography (PQC)
+
+As of 2026-12, no HPE Aruba Networking PQC support or roadmap was found for AOS 8/10, gateways or Central. Wireless EAP key exchange is decided by ClearPass and the client supplicant. Windows hybrid groups are off by default (see the `windows-client` skill).
+
+- Always prefer WPA3-Enterprise with EAP-TLS and PMF, and retire PEAP-MSCHAPv2. Recorded EAP plus a future quantum break decrypts the captured Wi-Fi session.
+- Never describe WPA3-SAE or MPSK as quantum-safe. Use long random per-device keys.
+- Always carry AP-to-gateway and gateway-to-VPNC traffic in IPsec, never bare GRE, across untrusted networks. Add a PQ-capable underlay for long-lived secrets (see the `ipsec` skill).
+- Always test EAP and RADIUS timers before piloting ML-DSA certificates (~5 KB each). See the `clearpass` skill.
+
+Read `references/encryption.md` for storage and transport encryption, PQ status, actions and sources. Read `references/pqc-security.md` for the exposure inventory, EAP sizing, verification and interim hardening.
+
 ## Version-Specific Guidance
 
 | Version | Reference | What's version-specific |
@@ -204,5 +221,7 @@ GET  /monitoring/v2/networks         # Network health metrics
 ## Reference Files
 
 Load these when you need deep knowledge:
+- `references/encryption.md` -- Config/Central secret storage, over-the-air, EAP, AP-gateway tunnel and Central transport encryption, PQ status, actions, sources.
 - `references/architecture.md` -- AOS 10 architecture, Aruba Central, AP families, AirMatch, ClearPass, dynamic segmentation, gateway deployment. Read for "how does X work" architecture questions.
 - `references/best-practices.md` -- SSID design, segmentation strategy, Central management, ClearPass integration patterns, RF tuning, upgrade procedures. Read for design and operations questions.
+- `references/pqc-security.md` -- Post-quantum exposure inventory, vendor PQC status, configuration, verification, interim hardening. Read for any PQC, ML-KEM, ML-DSA, harvest-now-decrypt-later or CNSA 2.0 question.

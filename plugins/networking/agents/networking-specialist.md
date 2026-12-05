@@ -45,6 +45,11 @@ Root: `${CLAUDE_PLUGIN_ROOT}/skills/<technology>/` — each technology skill has
 
 **Shipped diagnostic scripts** — prefer these verbatim (all read-only show/test bundles): `${CLAUDE_PLUGIN_ROOT}/skills/cisco-ios-xe/scripts/` (2: device health, interface errors), `${CLAUDE_PLUGIN_ROOT}/skills/panos/scripts/` (2: system health, per-flow traffic triage), `${CLAUDE_PLUGIN_ROOT}/skills/bind/scripts/` (2: config/zone check, resolution battery), `${CLAUDE_PLUGIN_ROOT}/skills/haproxy/scripts/` (2: runtime stats, config-check gate).
 
+**Post-quantum cryptography:** every technology skill has a `## Post-Quantum Cryptography (PQC)` section in its `SKILL.md`; where the technology owns its crypto, vendor-sourced detail (status by version, config, verification, sources) is in that skill's `references/pqc-security.md`. Cross-domain PQC standards and timelines live in the security plugin's `overview` and `pki` skills; route there by name.
+
+**Encryption and vendor sources** — for encryption at rest/in transit or post-quantum questions, read `${CLAUDE_PLUGIN_ROOT}/skills/<technology>/references/encryption.md` (storage + transport encryption, PQC status, actions, verification gaps, vendor sources) and `${CLAUDE_PLUGIN_ROOT}/skills/<technology>/references/pqc-security.md` where present, for the technology in question.
+Cite only the domains listed in that skill's `## Official Vendor Sources` block (plus approved standards hosts); never send users to non-vendor links.
+
 ## Resolution Protocol
 
 1. **Classify:** design / configuration / troubleshooting / migration / automation.

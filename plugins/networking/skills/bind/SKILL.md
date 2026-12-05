@@ -162,6 +162,24 @@ Automated zone provisioning: primary maintains list of zones as DNS records; sec
 5. **RPZ startup race** -- Without `servfail-until-ready yes`, BIND serves unprotected queries before RPZ zones load. Enable in production.
 6. **KSK rollover DS update** -- KASP automates timing, but admin must submit DS record to parent/registrar and confirm with `rndc dnssec -checkds`.
 
+## Official Vendor Sources
+Cite and fetch only these domains for BIND 9; anything else needs owner vetting.
+- Vendor: ISC (Internet Systems Consortium)
+- Domains: `isc.org`, `bind9.readthedocs.io`, `kb.isc.org`, `gitlab.isc.org`
+- Embedded runtime vendor: OpenSSL (`openssl-library.org`) for TLS and DNSSEC crypto
+- Key pages: https://bind9.readthedocs.io/en/latest/notes.html, https://bind9.readthedocs.io/en/v9.20.26/chapter5.html, https://gitlab.isc.org/isc-projects/bind9
+
+## Post-Quantum Cryptography (PQC)
+
+As of 2026-12, BIND's DoT/DoH/XoT inherit hybrid `X25519MLKEM768` from OpenSSL 3.5+ (BIND has no group option); stable 9.18/9.20 DNSSEC is classical only, and ML-DSA-44 DNSSEC (algorithm 18, OpenSSL 3.5+ builds only) exists only in the 9.21 development branch (9.21.28).
+
+- **Always fix transport first.** DoT/DoH/XoT key exchange is harvest-now-decrypt-later exposed; DNSSEC signatures are not (forgery risk only). Check `named -V` for OpenSSL 3.5+ and set `protocols { TLSv1.3; };` in `tls` blocks.
+- **Never look for a `groups` option in `tls`** -- there is none; pin groups via `openssl.cnf` `Groups =` or RHEL crypto policies.
+- **Never sign production zones with a PQC algorithm yet.** ML-DSA-44 signatures (2420 B) exceed the 1232-byte EDNS buffer and force TCP; validators and parents do not support it. Keep ECDSAP256SHA256 and practise algorithm rollovers.
+- **Keep TSIG** (`hmac-sha256`+, 256-bit secrets): it is symmetric and quantum-safe enough; layer it on XoT.
+
+Read `references/pqc-security.md` for the exposure inventory, OpenSSL inheritance, DNSSEC size math, verification and interim hardening. Read `references/encryption.md` for storage and transport encryption, PQ status, actions and sources.
+
 ## Version-Specific Guidance
 
 | Version | Reference | What's version-specific |
@@ -172,6 +190,8 @@ Automated zone provisioning: primary maintains list of zones as DNS records; sec
 ## Reference Files
 
 - `references/architecture.md` -- named.conf structure, views, zone files, DNSSEC/KASP, RPZ configuration
+- `references/pqc-security.md` -- PQC: DoT/DoH/XoT via OpenSSL 3.5, DNSSEC PQC status and sizes, TSIG
+- `references/encryption.md` -- DNSSEC key/TSIG secret storage, HSM via pkcs11-provider, DoT/DoH/XoT transport, PQ status, actions and sources
 - `references/diagnostics.md` -- rndc commands, query logging, statistics, troubleshooting workflows
 
 ## Diagnostic Scripts

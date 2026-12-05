@@ -232,3 +232,24 @@ Natural language interface for security operations:
 5. **Flat pricing model** -- Per-user pricing is attractive for high-volume environments but expensive if you have many users with low log volume.
 6. **Limited SOAR** -- Chronicle's built-in SOAR capabilities are less mature than dedicated SOAR platforms. May need supplemental SOAR tooling.
 7. **Regex performance in YARA-L** -- Complex regex patterns across high-volume data can be slow. Use UDM field matching before regex refinement.
+
+## Official Vendor Sources
+Cite and fetch only these domains for Google Security Operations; anything else needs owner vetting.
+- Vendor: Google (Google Cloud)
+- Domains: `docs.cloud.google.com`, `cloud.google.com`
+- Key pages: https://docs.cloud.google.com/chronicle/docs/secops/data-encryption, https://docs.cloud.google.com/chronicle/docs/secops/cmek_for_secops, https://docs.cloud.google.com/chronicle/docs/install/forwarder-configuration-manual
+
+## Post-Quantum Cryptography (PQC)
+
+As of 2026-12, no Chronicle/Google SecOps PQC setting is documented; ingestion and API transport ride Google endpoints (googleapis.com endpoints negotiate hybrid ML-KEM) and the forwarder/Bindplane agent's TLS stack. Chronicle's PQC role is inventory and detection over UDM.
+
+- Always inventory negotiated TLS groups from network telemetry. UDM's `network.tls` holds `version`, `cipher`, `curve` and `server.certificate` fields; whether `curve` is populated depends on the parser (Zeek and Corelight parsers map Zeek's `curve` there [UNVERIFIED]), so confirm with a UDM search first:
+  ```
+  network.tls.version != "" AND NOT network.tls.curve = /mlkem|kyber/ nocase
+  ```
+  Then pivot with a stats search by `network.tls.version` and `network.tls.curve`.
+- Always tag classical/TLS 1.2 servers with entity context (data sensitivity) and prioritize those for hybrid ML-KEM.
+- Never write YARA-L detections that fire on "classical TLS"; detect downgrade (hybrid previously observed, now classical) instead.
+- Always confirm self-hosted forwarders run a current runtime/OpenSSL; old forwarders negotiate classical TLS to Google even though the endpoint supports ML-KEM.
+
+Read `references/encryption.md` for storage and transport encryption, PQ status, actions and sources.

@@ -70,8 +70,26 @@ Active/active synchronous replication. Zero RPO/RTO. Up to 96 km / 5ms RTT. Witn
 - **SupportAssist**: Direct Connect discontinued Dec 2024. All clusters require Secure Connect Gateway (SCG).
 - **Pre-upgrade**: Always run health check package before NDU. Never upgrade with active Critical/Major alerts.
 
+## Official Vendor Sources
+Cite and fetch only these domains for Dell PowerStore; anything else needs owner vetting.
+- Vendor: Dell Technologies
+- Domains: `www.dell.com`, `infohub.delltechnologies.com`
+- Key pages: https://www.dell.com/en-us/infohub/articles/dell-powerstore-cybersecurity-3, https://www.dell.com/en-us/blog/powerstore-advances-pqc-readiness-with-end-to-end-encryption/, https://www.dell.com/en-us/infohub/articles/what-s-new-in-powerstoreos-5-0
+
+## Post-Quantum Cryptography (PQC)
+
+As of 2026-12, PowerStoreOS 5.0 ships PQC-signed firmware. PowerStoreOS 5.1 adds always-on FC data-in-flight encryption (AES-256, with keys negotiated using unnamed NIST PQ algorithms) on Gen 3 FC cards when both ends have EDIF-capable HBAs. Management TLS/SSH, KMIP, SupportAssist, and IP replication have no PQC statement. D@RE (FIPS self-encrypting drives, symmetric; AES-256 [UNVERIFIED]) is not Shor-exposed.
+
+- Prefer FC replication and host links with EDIF HBAs on 5.1 for PQ-protected data in flight. Encrypt IP replication with PQ-capable IPsec/MACsec. KMIP sessions and replication are the harvest-now-decrypt-later targets.
+- Always test PowerStore Manager with `openssl s_client -groups X25519MLKEM768` before you claim PQ protection.
+- Keep KMS, admin hosts, and automation runners on PQ-capable stacks (OpenSSL 3.5+, OpenSSH 10.0+), so sessions upgrade as soon as PowerStoreOS offers hybrid groups.
+
+Read `references/encryption.md` for storage and transport encryption, PQ status, actions and sources. Read `references/pqc-security.md` for the exposure inventory, verification steps, and interim hardening.
+
 ## Reference Files
 
 - `references/architecture.md` -- T/X models, AppsON, NVMe architecture, inline data reduction, Metro Volume, native replication, CSI driver, PowerStore Manager, VASA/VAAI
 - `references/best-practices.md` -- Volume provisioning, performance policies, data protection, VMware integration, migration from Unity/VNX
 - `references/diagnostics.md` -- Performance monitoring, SupportAssist, alert management, health checks, connectivity troubleshooting
+- `references/encryption.md` -- Storage (at-rest, key management) and transport encryption baseline, PQ status summary, actions, vendor sources
+- `references/pqc-security.md` -- Post-quantum exposure inventory, vendor/inherited PQC status, configuration, verification, interim hardening

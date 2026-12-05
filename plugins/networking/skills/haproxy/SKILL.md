@@ -375,6 +375,24 @@ Features:
 
 8. **Zero-downtime reload failure** -- `expose-fd listeners` must be set on the stats socket for seamless listener socket transfer during reload. Without it, reload causes brief connection drops.
 
+## Official Vendor Sources
+Cite and fetch only these domains for HAProxy; anything else needs owner vetting.
+- Vendor: HAProxy Technologies (Community and Enterprise); embedded TLS libraries: AWS-LC (AWS), OpenSSL
+- Domains: `www.haproxy.com`, `cdn.haproxy.com`, `docs.haproxy.org`, `github.com/haproxy`, `aws.amazon.com`, `github.com/aws/aws-lc`, `openssl-library.org`
+- Key pages: https://cdn.haproxy.com/blog/how-to-enable-post-quantum-cryptography-and-tls-termination-with-haproxy, https://docs.haproxy.org/3.2/configuration.html, https://www.haproxy.com/documentation/haproxy-configuration-manual/latest/
+
+## Post-Quantum Cryptography (PQC)
+
+As of 2026-12, HAProxy Enterprise 3.2+ and Community 3.3+ (HAProxy Technologies builds with AWS-LC) negotiate hybrid `X25519MLKEM768` / `SecP256r1MLKEM768` in TLS 1.3; `SecP384r1MLKEM1024` (CNSA 2.0) needs Enterprise 3.4r1+ or AWS-LC 4.0+ packages. ML-DSA certificates are not supported yet.
+
+- **Always run `haproxy -vv` first.** PQC is decided by the TLS library (AWS-LC or OpenSSL 3.5+), not the HAProxy version alone.
+- **Always set both legs**: `ssl-default-bind-curves X25519MLKEM768:SecP256r1MLKEM768:X25519:P-384:P-256` for clients and `ssl-default-server-curves` with the same list for backends. The backend handshake is independent and stays classical otherwise.
+- **Never deploy CNSA-only `SecP384r1MLKEM1024` globally without staging** -- it has no classical fallback and breaks non-PQ clients.
+- **Never bind a `crt` whose chain contains an ECDSA P-256 CA key after March 15, 2027** -- Chrome intends to stop trusting such CA keys then; reissue from a CA without a P-256 key. CA keys only, not the `P-256` curve list (Google Chrome announcement; see the `pki` skill in the security plugin).
+- **Verify** with `bssl s_client -curves SecP256r1MLKEM768 -connect host:443` or `openssl s_client -groups X25519MLKEM768 -tls1_3`.
+
+Read `references/encryption.md` for storage and transport encryption, PQ status, actions and sources, and `references/pqc-security.md` for the exposure inventory, version/library matrix, Option A/B configs, per-bind overrides, verification and interim hardening.
+
 ## Version-Specific Guidance
 
 | Version | Reference | What's version-specific |
@@ -386,6 +404,7 @@ Features:
 Load these when you need deep knowledge:
 
 - `references/architecture.md` -- Frontend/backend model, ACL system, stick table internals, runtime API mechanics, multi-threading. Read for "how does X work" questions.
+- `references/encryption.md` -- Storage/transport encryption baseline (keys, TLS library, both legs, runtime API), PQ status, actions, sources.
 - `references/best-practices.md` -- SSL offload patterns, health check design, rate limiting strategies, K8s integration, performance tuning. Read for design and configuration questions.
 
 ## Diagnostic Scripts

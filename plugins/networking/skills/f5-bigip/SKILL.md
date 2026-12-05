@@ -296,6 +296,25 @@ Collections of floating IPs that move between devices during failover. Optional 
 
 8. **Not using traffic groups for HA** -- Default traffic-group-1 contains all floating IPs. For active-active, create separate traffic groups and assign VIPs appropriately.
 
+## Official Vendor Sources
+Cite and fetch only these domains for F5 BIG-IP; anything else needs owner vetting.
+- Vendor: F5, Inc.
+- Domains: `techdocs.f5.com`, `my.f5.com`, `clouddocs.f5.com`, `www.f5.com`, `cdn.f5.com`
+- Key pages: https://techdocs.f5.com/en-us/bigip-21-1-0/big-ip-system-ssl-administration/integrating-pqc-on-the-client-side.html, https://techdocs.f5.com/en-us/bigip-16-0-0/big-ip-secure-vault-administration/what-is-secure-vault.html, https://techdocs.f5.com/en-us/bigip-21-1-0/big-ip-release-notes/big-ip-new-features.html
+- Forum posts (community.f5.com / DevCentral) are not documentation: don't cite them.
+
+## Post-Quantum Cryptography (PQC)
+
+As of 2026-12, BIG-IP supports hybrid `X25519MLKEM768` in TLS 1.3 on Client SSL profiles from TMOS 17.5.1 (Kyber draft from 17.5.0), and adds `SecP256r1MLKEM768` / `SecP384r1MLKEM1024` (tmsh tokens `P256rMLKEM768` / `P384rMLKEM1024`) for client- and server-side SSL plus SSL Forward Proxy in 21.1; ML-DSA certificates are not supported.
+
+- **Always enable PQC through a cipher rule** (`dh-groups X25519MLKEM768:DEFAULT`) in a cipher group on the Client SSL profile, with TLS 1.3 enabled (remove `no-tlsv1.3`). PQ groups are TLS 1.3 only.
+- **Never assume the pool leg is protected.** Before 21.1 F5 documents PQC only on the client side; plan 21.1 for Server SSL profiles or keep backends on trusted segments.
+- **Migrate off `X25519KYBER768`** -- F5 marks it for deprecation and current browsers negotiate only the ML-KEM group.
+- **Never attach a cert/chain to a Client SSL profile that contains an ECDSA P-256 CA key after March 15, 2027** -- Chrome intends to stop trusting such CA keys then; reissue from a CA without a P-256 key (Google Chrome announcement; see the `pki` skill in the security plugin).
+- **Verify** with `openssl s_client -groups X25519MLKEM768 -tls1_3 -connect vip:443` and `tmsh list ltm cipher rule`.
+
+Read `references/encryption.md` for storage and transport encryption, PQ status, actions and sources, and `references/pqc-security.md` for the exposure inventory, version matrix, tmsh configuration (client and server side), CNSA 2.0 notes, verification and interim hardening.
+
 ## Version-Specific Guidance
 
 | Version | Reference | What's version-specific |
@@ -306,6 +325,7 @@ Collections of floating IPs that move between devices during failover. Optional 
 
 Load these when you need deep knowledge:
 
+- `references/encryption.md` -- Secure Vault, SSL profile transport baseline, PQ status, actions, sources.
 - `references/architecture.md` -- TMM internals, CMP, TMOS, module processing order, HA mechanics, traffic groups. Read for "how does X work" questions.
 - `references/diagnostics.md` -- TMSH show commands, tcpdump, iHealth, pool/node status, connection table, logs. Read when troubleshooting.
 - `references/best-practices.md` -- Virtual server design, iRules patterns, monitor selection, HA deployment, SSL best practices, F5 XC integration. Read for design and operations questions.
