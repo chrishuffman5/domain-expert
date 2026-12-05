@@ -240,14 +240,22 @@ include:
 
 Results appear in the merge request security widget and the security dashboard.
 
+## Official Vendor Sources
+Cite and fetch only these domains for GitLab CI/CD; anything else needs owner vetting.
+- Vendor: GitLab
+- Domains: `docs.gitlab.com`, `about.gitlab.com`, `gitlab.com/gitlab-org`
+- Key pages: https://docs.gitlab.com/administration/backup_restore/backup_gitlab/, https://docs.gitlab.com/development/application_secrets/, https://about.gitlab.com/security/faq/
+
 ## Post-Quantum Cryptography (PQC)
 
-As of 2026-12, no GitLab PQC setting or statement was verified in this pass. GitLab Runner is a Go program, so its TLS to GitLab offers hybrid `X25519MLKEM768` only when built with Go 1.24+ and a `go.mod` `go` line >= 1.24 [UNVERIFIED: runner Go version]; self-managed GitLab terminates HTTPS in its bundled NGINX/OpenSSL and SSH in OpenSSH or `gitlab-sshd` [UNVERIFIED: versions]. Job steps inherit the job image's OpenSSH/OpenSSL.
+As of 2026-12, no GitLab PQC setting or statement was verified in this pass. GitLab Runner is a Go program, so its TLS to GitLab offers hybrid `X25519MLKEM768` when built with Go 1.24+ and a `go.mod` `go` line >= 1.24, which current releases meet (Runner 18.7.0 moved to Go 1.24.11; `main` go.mod is `go 1.26.11`); self-managed GitLab terminates HTTPS in its bundled NGINX/OpenSSL and SSH in OpenSSH or `gitlab-sshd` [UNVERIFIED: versions]. Job steps inherit the job image's OpenSSH/OpenSSL.
 
 - Always check the negotiated group against your instance: `openssl s_client -connect gitlab.example.com:443 -tls1_3 -groups X25519MLKEM768` and `ssh -v -T git@gitlab.example.com 2>&1 | grep 'kex: algorithm'`.
 - For self-managed instances that are not yet PQ, front them with a PQ-capable load balancer or proxy (OpenSSL 3.5+, or a cloud LB PQ policy).
 - Always prefer ID tokens (`id_tokens:` OIDC) over stored CI/CD variables for cloud access; harvested job traffic then yields only short-lived tokens.
 - Build job images on OpenSSH 10+ / OpenSSL 3.5+ bases; signing (cosign, GPG) stays classical until ML-DSA tooling ships.
+
+Read `references/encryption.md` for storage and transport encryption, PQ status, actions and sources.
 
 ## Version-Specific Guidance
 
@@ -262,3 +270,4 @@ As of 2026-12, no GitLab PQC setting or statement was verified in this pass. Git
 - `references/architecture.md` — Runner internals, executor deep dive, pipeline processing, CI/CD variables hierarchy, component catalog architecture
 - `references/best-practices.md` — Pipeline optimization, caching strategies, security scanning integration, monorepo patterns, compliance pipelines
 - `references/diagnostics.md` — Pipeline debugging, runner troubleshooting, YAML validation, cache issues, artifact problems
+- `references/encryption.md` — Storage (secrets at rest) and transport encryption, post-quantum status, actions, vendor sources

@@ -293,16 +293,25 @@ prefix_rules = [
 
 Read `references/enterprise.md` for the full policy schema, the RBAC boundary model, and how the two layers compose.
 
+## Official Vendor Sources
+Cite and fetch only these domains for Codex; anything else needs owner vetting.
+- Vendor: OpenAI
+- Domains: `developers.openai.com`, `learn.chatgpt.com`, `chatgpt.com`, `platform.openai.com`, `openai.com`, `trust.openai.com`, `github.com/openai`
+- Key pages: https://learn.chatgpt.com/docs/auth, https://learn.chatgpt.com/docs/agent-approvals-security, https://openai.com/enterprise-privacy/, https://github.com/openai/codex
+
 ## Post-Quantum Cryptography (PQC)
 
-As of 2026-12, OpenAI documents no PQC setting for Codex; PQC on the CLI's connection to OpenAI and to Streamable HTTP MCP servers is decided by the TLS library the CLI is built with, which is not documented in a source verified here [UNVERIFIED]. No source verified here says OpenAI API endpoints accept hybrid ML-KEM [UNVERIFIED].
+As of 2026-12, OpenAI documents no PQC setting for Codex; PQC on the CLI's connection to OpenAI and to Streamable HTTP MCP servers is decided by the TLS library the Rust CLI is built with. The `codex-rs` workspace pins rustls 0.23 with the aws-lc-rs provider (websocket path), but the `reqwest` HTTPS backend is not determined from the manifest [UNVERIFIED]. No source verified here says OpenAI API endpoints accept hybrid ML-KEM [UNVERIFIED].
 
 - Never assume a corporate TLS-inspecting proxy preserves hybrid key exchange; verify the negotiated group on both legs (see `sandboxing`).
 - Always verify an endpoint before claiming PQ: `openssl s_client -connect <host>:443 -tls1_3 -groups X25519MLKEM768` (OpenSSL 3.5+).
-- Keep credentials and session logs under `~/.codex` out of long-lived backups that are not AES-256 encrypted; they are harvest-now-decrypt-later data.
+- Keep credentials and session logs under `~/.codex` out of long-lived backups that are not AES-256 encrypted; they are harvest-now-decrypt-later data. `auth.json` is plaintext; prefer `cli_auth_credentials_store = "keyring"`.
+
+Sources: https://github.com/openai/codex/blob/main/codex-rs/Cargo.toml (fetched 2026-12-05); https://learn.chatgpt.com/docs/auth (fetched 2026-12-05). Last verified 2026-12-05. Read `references/encryption.md` for storage and transport encryption, PQ status, actions and sources.
 
 ## Reference files
 
+- `references/encryption.md` — credential storage, local state, TLS/CA settings, OpenAI at-rest/in-transit statements, PQ status and actions
 - `references/config-reference.md` — full `config.toml` key catalog, layering and profiles, model providers/proxies, OTel, diagnostics
 - `references/approvals-and-sandbox.md` — approval policies, sandbox modes, OS enforcement, mode-combination recipes
 - `references/agents-md-and-skills.md` — `AGENTS.md` discovery/merge/limits, Codex Skills layout, discovery, activation, progressive disclosure

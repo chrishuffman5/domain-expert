@@ -255,17 +255,26 @@ az bicep decompile --file template.json
 az bicep publish --file module.bicep --target br:myregistry.azurecr.io/bicep/modules/storage:v1.0
 ```
 
+## Official Vendor Sources
+Cite and fetch only these domains for Bicep; anything else needs owner vetting.
+- Vendor: Microsoft
+- Domains: `learn.microsoft.com`, `azure.microsoft.com`
+- Key pages: https://learn.microsoft.com/en-us/azure/azure-resource-manager/bicep/scenarios-secrets, https://learn.microsoft.com/en-us/azure/azure-resource-manager/bicep/linter-rule-secure-secrets-in-parameters, https://learn.microsoft.com/en-us/azure/azure-resource-manager/bicep/key-vault-parameter
+
 ## Post-Quantum Cryptography (PQC)
 
-As of 2026-12, Bicep has no PQC setting; PQC is decided by the Azure resources you declare and by the client you deploy from. Azure Front Door Standard/Premium offers hybrid ML-KEM by default on the client leg; Application Gateway documents none; Azure Key Vault has no PQC key types. Windows clients (Azure CLI/PowerShell on SChannel) need the 2026 hybrid TLS groups enabled; they are off by default.
+As of 2026-12, Bicep has no PQC setting; PQC is decided by the Azure resources you declare and by the client you deploy from. Azure Front Door documents a TLS key exchange policy with hybrid ML-KEM on the client leg (default [UNVERIFIED]); Application Gateway documents none; Azure Key Vault has no PQC key types. Windows clients (Azure CLI/PowerShell on SChannel) need the 2026 hybrid TLS groups enabled; they are off by default.
 
 - Always set `minimumTlsVersion: 'TLS1_2'` or higher as the floor (as in the storage example above) and prefer TLS 1.3 where the resource allows it; hybrid groups exist only in TLS 1.3.
 - Front public endpoints with Azure Front Door when you need PQ key exchange for clients today.
 - Never output secrets or put them in parameters without `@secure()`; deployment history and pipeline logs are long-lived.
 - Keep Key Vault keys RSA-3072+/EC P-384 with rotation policies, and plan for the ML-DSA/ML-KEM migration when Key Vault adds key types.
 
+Read `references/encryption.md` for storage and transport encryption, PQ status, actions and sources.
+
 ## Reference Files
 
 - `references/architecture.md` — Bicep compilation, ARM deployment engine, deployment scopes, template spec and registry architecture, deployment stacks
 - `references/best-practices.md` — Module design, naming conventions, parameter validation, Bicep linting, CI/CD integration, AVM (Azure Verified Modules)
 - `references/diagnostics.md` — Deployment failures, what-if analysis, resource errors, decompilation issues, API version compatibility
+- `references/encryption.md` — Secrets in templates and deployment history, resource TLS floors, PQ status, actions, sources

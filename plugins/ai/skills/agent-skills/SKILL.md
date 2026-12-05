@@ -209,6 +209,12 @@ python3 scripts/validate-skill.py path/to/my-skill
 
 Read-only lint: checks frontmatter presence and field constraints, name/folder agreement, description length and third-person phrasing, body line count against the 500-line target, Windows-style paths, reference nesting depth, and portable-frontmatter compliance for API/claude.ai packaging. It reports; it never edits.
 
+## Official Vendor Sources
+Cite and fetch only these domains for Agent Skills; anything else needs owner vetting.
+- Vendor: Anthropic (format originator, Claude surfaces); Agent Skills open-standard project (spec site, states it was originally developed by Anthropic)
+- Domains: `docs.claude.com`, `platform.claude.com`, `code.claude.com`, `www.anthropic.com`, `github.com/anthropics`, `agentskills.io`, `github.com/agentskills`
+- Key pages: https://docs.claude.com/en/docs/agents-and-tools/agent-skills/overview, https://agentskills.io/specification, https://platform.claude.com/docs/en/manage-claude/api-and-data-retention, https://github.com/anthropics/skills
+
 ## Post-Quantum Cryptography (PQC)
 
 As of 2026-12, skills contain no transport or signing crypto of their own; PQC for skills is decided by whatever downloads and runs them (the harness runtime's TLS, git/HTTPS hosting, package registry).
@@ -217,10 +223,11 @@ As of 2026-12, skills contain no transport or signing crypto of their own; PQC f
 - Always let bundled scripts inherit the runtime's default TLS groups so they pick up hybrid ML-KEM when the interpreter is upgraded.
 - For domain-specific PQC guidance in a skill you write, point to the `pki` and security `overview` skills rather than restating standards.
 
-Sources: https://docs.aws.amazon.com/sdkref/latest/guide/pqtls-details.html (fetched 2026-12-04 by an earlier agent)
+Last verified 2026-12-05. Read `references/encryption.md` for storage and transport encryption, PQ status, actions and sources.
 
 ## Reference files
 
+- `references/encryption.md` — what the format does and doesn't protect, Skills API retention, PQ status. Read for security review of skills.
 - `references/skill-md-format.md` — full frontmatter field tables (spec + Claude Code extensions), portable-field matrix, string substitutions, invocation-control matrix. Read when using any field beyond `name`/`description`.
 - `references/authoring-best-practices.md` — Anthropic's core principles, progressive-disclosure patterns, workflow/feedback-loop patterns, anti-patterns, executable-code guidance, evaluation loop, pre-share checklist. Read when drafting or reviewing a skill body.
 - `references/claude-code-skills.md` — skill locations and precedence, discovery scope, bundled skills, arguments, dynamic context injection, `context: fork`, content lifecycle and compaction, listing budget, sharing. Read for anything Claude-Code-specific.

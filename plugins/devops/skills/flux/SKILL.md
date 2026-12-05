@@ -290,6 +290,12 @@ flux check                            # Verify Flux installation
 flux check --pre                      # Pre-flight checks
 ```
 
+## Official Vendor Sources
+Cite and fetch only these domains for Flux; anything else needs owner vetting.
+- Vendor: Flux project (CNCF); embedded components: SOPS (CNCF), Go
+- Domains: `fluxcd.io`, `github.com/fluxcd`, `github.com/getsops`, `go.dev`
+- Key pages: https://github.com/getsops/sops/blob/main/CHANGELOG.md, https://go.dev/doc/godebug
+
 ## Post-Quantum Cryptography (PQC)
 
 As of 2026-12, Flux has no PQC setting; its controllers are Go clients, so TLS to Git hosts, registries, buckets, and the Kubernetes API offers hybrid `X25519MLKEM768` by default only when built with Go 1.24+ (main module `go.mod` `go` >= 1.24) and when the remote side supports it. SOPS decryption is the biggest exposure: secrets encrypted in Git to classical age/PGP/RSA recipients are harvest-now-decrypt-later targets.
@@ -299,7 +305,7 @@ As of 2026-12, Flux has no PQC setting; its controllers are Go clients, so TLS t
 - Keep Flux, kubectl, and clusters on the same Go generation (Kubernetes v1.33+); mixed versions fall back to classical silently.
 - Verify OCI artifacts with cosign/notation using KMS-backed keys so the signature algorithm can change later; signatures are classical today.
 
-Read `references/pqc-security.md` for the exposure inventory, SOPS migration steps, and verification commands.
+Read `references/encryption.md` for storage and transport encryption, PQ status, actions and sources. Read `references/pqc-security.md` for the exposure inventory, SOPS migration steps, and verification commands.
 
 ## Reference Files
 
@@ -307,3 +313,4 @@ Read `references/pqc-security.md` for the exposure inventory, SOPS migration ste
 - `references/best-practices.md` — Repository structure, Kustomize/Helm patterns, multi-cluster, security, dependency management
 - `references/diagnostics.md` — Reconciliation failures, source errors, Helm release issues, image automation problems
 - `references/pqc-security.md` — Post-quantum exposure inventory, inherited PQC status, configuration, verification, interim hardening
+- `references/encryption.md` — Storage (secrets at rest) and transport encryption, post-quantum status, actions, vendor sources

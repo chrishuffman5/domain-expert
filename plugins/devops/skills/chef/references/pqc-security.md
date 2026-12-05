@@ -1,8 +1,8 @@
 # Chef Infra: Post-Quantum Cryptography (PQC) Security
 
-Last verified: 2026-12-04 against vendor documentation. Claims marked [UNVERIFIED] were not confirmed in a vendor source.
+Last verified: 2026-12-05 against vendor documentation. Claims marked [UNVERIFIED] were not confirmed in a vendor source.
 
-Chef Infra has its own authentication scheme: every chef-client and knife request to Chef Infra Server is **signed with the client's private key** (`client.pem`, an RSA key) and verified against the public key the server stores [UNVERIFIED key type options per release]. The transport is HTTPS: chef-client and knife are Ruby using the OpenSSL in Chef's embedded runtime (`/opt/chef/embedded`), and Chef Infra Server terminates TLS in its bundled nginx front end before Erchef (Erlang). PQC key exchange therefore needs **both** the client's embedded OpenSSL and the server's nginx OpenSSL to support hybrid ML-KEM. No Chef (Progress) PQC statement or roadmap was found as of 2026-12-04 (no web fetch was made in this pass).
+Chef Infra has its own authentication scheme: every chef-client and knife request to Chef Infra Server is **signed with the client's private key** (`client.pem`, an RSA key) and verified against the public key the server stores [UNVERIFIED key type options per release]. The transport is HTTPS: chef-client and knife are Ruby using the OpenSSL in Chef's embedded runtime (`/opt/chef/embedded`), and Chef Infra Server terminates TLS in its bundled nginx front end before Erchef (Erlang). PQC key exchange therefore needs **both** the client's embedded OpenSSL and the server's nginx OpenSSL to support hybrid ML-KEM. No Chef (Progress) PQC statement or roadmap was found as of 2026-12-05.
 
 ## Quantum exposure inventory
 
@@ -10,8 +10,8 @@ Chef Infra has its own authentication scheme: every chef-client and knife reques
 |---|---|---|---|
 | chef-client / knife -> Chef Infra Server (HTTPS 443): node objects, run lists, cookbooks, data bags | TLS (ECDHE) | Harvest-now-decrypt-later (HNDL) of cookbooks, attributes, data bag contents | **Urgent**: key exchange |
 | Request signing (`client.pem`, user keys, validator key) | RSA signatures | Impersonation of nodes/users once a CRQC exists; keys are long-lived | Medium |
-| chef-vault items | Each item key encrypted to each authorized client's **RSA public key**, stored on the server [UNVERIFIED padding details] | **HNDL**: anyone who copies the data bag items (backups, captured API traffic) can decrypt later | **Urgent**: stored ciphertext |
-| Encrypted data bags (shared secret file) | Symmetric AES-256 with a shared secret [UNVERIFIED cipher mode per format version] | Not materially weakened at 256 bits; secret distribution is the risk | Low |
+| chef-vault items | Item encrypted with a shared key; a per-node copy of that key is encrypted with each authorized node's public key (asymmetric) and stored in a keys data bag item on the server (Chef Vault docs; RSA padding details [UNVERIFIED]) | **HNDL**: anyone who copies the data bag items (backups, captured API traffic) can decrypt later | **Urgent**: stored ciphertext |
+| Encrypted data bags (shared secret file) | AES-256-CBC with a shared secret; v1+ random IV per value, v2+ encrypt-then-MAC, v3 can refuse older formats (Chef data bags docs) | Not materially weakened at 256 bits; secret distribution is the risk | Low |
 | knife bootstrap / knife ssh, Test Kitchen, InSpec `-t ssh://` | Ruby SSH library (net-ssh) [UNVERIFIED KEX support] | HNDL of bootstrap secrets (validator key, first run) | Urgent |
 | Chef Server internal links (Erchef <-> PostgreSQL, OpenSearch, bookshelf) | Local or TLS [UNVERIFIED] | HNDL if split across hosts | Medium |
 | Habitat (Builder downloads, supervisor gossip/ring keys, package signing) | TLS; signing keys; symmetric ring key | Forgery later for package signatures | Medium |
@@ -25,13 +25,13 @@ Chef Infra has its own authentication scheme: every chef-client and knife reques
 
 ## Configuration
 
-**1. Front Chef Infra Server with a PQ-capable TLS terminator** if its embedded nginx is older than OpenSSL 3.5: a load balancer with a PQ policy (AWS `ELBSecurityPolicy-TLS13-*-PQ-2025-09`, GCP load balancers by default since October 2026, Azure Front Door default) or an OpenSSL 3.5+ nginx/HAProxy, re-encrypting to the Chef Server on a private network. Chef request signing is header-based, so it survives TLS termination.
+**1. Front Chef Infra Server with a PQ-capable TLS terminator** if its embedded nginx is older than OpenSSL 3.5: a cloud load balancer with a PQ TLS policy (see the `cloud-platforms` plugin's `aws`, `gcp` and `azure` skills) or an OpenSSL 3.5+ nginx/HAProxy, re-encrypting to the Chef Server on a private network. Chef request signing is header-based, so it survives TLS termination.
 
 **2. Allow TLS 1.3 on the server.** `chef-server.rb` exposes `nginx['ssl_protocols']` and `nginx['ssl_ciphers']`; include `TLSv1.3` and run `chef-server-ctl reconfigure`. Hybrid groups exist only in TLS 1.3. A named-group setting for the embedded nginx [UNVERIFIED].
 
 **3. Upgrade clients** to a Chef Infra Client release whose embedded OpenSSL is 3.5+ once one exists; until then the client offers classical groups only, so a PQ-capable server still negotiates classical.
 
-**4. Replace chef-vault for high-value secrets** with runtime retrieval from a secret manager over hybrid TLS (Vault 1.19.4+/1.20+ listener, AWS Secrets Manager/KMS endpoints). Rotate secrets that were ever stored in chef-vault, and treat old server backups as exposed.
+**4. Replace chef-vault for high-value secrets** with runtime retrieval from a secret manager over hybrid TLS (see the `security` plugin's `vault` and `aws-secrets` skills for their PQ TLS status). Rotate secrets that were ever stored in chef-vault, and treat old server backups as exposed.
 
 **5. Bootstrap without the validator key** (validatorless bootstrap via `knife bootstrap` with your user key) so no long-lived shared signing key travels to nodes.
 
@@ -68,9 +68,7 @@ knife vault list 2>/dev/null                                              # chef
 ## Sources
 
 - OpenSSL 3.5 release notes: https://openssl-library.org/news/openssl-3.5-notes (located via search 2026-12-04 by an earlier agent, not fetched)
-- AWS SDK PQ TLS details / ELB PQ policies: https://docs.aws.amazon.com/sdkref/latest/guide/pqtls-details.html (fetched 2026-12-04 by an earlier agent)
-- HashiCorp Vault TCP listener (post-quantum key exchange section): https://developer.hashicorp.com/vault/docs/configuration/listener/tcp (fetched 2026-12-04 by an earlier agent)
-- AWS Secrets Manager hybrid PQ TLS: https://docs.aws.amazon.com/secretsmanager/latest/userguide/pqtls.html (fetched 2026-12-04 by an earlier agent)
-- Cloud Load Balancing, Post-quantum TLS: https://docs.cloud.google.com/load-balancing/docs/post-quantum-tls (fetched 2026-12-05)
+- Chef Infra, About Data Bags (encrypted data bag versions, AES-256-CBC): https://docs.chef.io/client/19/policy/data_bags/ (fetched 2026-12-05)
+- Chef Vault: https://docs.chef.io/workstation/25/tools/chef_vault/ (fetched 2026-12-05)
 - NIST FIPS 203 (ML-KEM): https://csrc.nist.gov/pubs/fips/203/final (standard)
 - NIST IR 8547 (transition timeline): https://nvlpubs.nist.gov/nistpubs/ir/2026/NIST.IR.8547.pdf (fetched 2026-12-04 by an earlier agent)

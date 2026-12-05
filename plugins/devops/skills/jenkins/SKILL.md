@@ -317,6 +317,12 @@ withCredentials([file(
 | **Matrix Authorization** | Per-project permissions |
 | **OWASP Dependency-Check** | Dependency vulnerability scanning |
 
+## Official Vendor Sources
+Cite and fetch only these domains for Jenkins; anything else needs owner vetting.
+- Vendor: Jenkins project; embedded runtime: OpenJDK
+- Domains: `www.jenkins.io`, `github.com/jenkinsci`, `openjdk.org`
+- Key pages: https://www.jenkins.io/doc/developer/security/secrets/, https://openjdk.org/jeps/527
+
 ## Post-Quantum Cryptography (PQC)
 
 As of 2026-12, Jenkins has no PQC setting; the controller's TLS is the JDK's JSSE, which will only negotiate hybrid `X25519MLKEM768` once a JDK ships JEP 527 (still a Candidate with no target release as of 2026-12). SSH agents, the TCP inbound agent port, and plugin/update-center signatures remain classical.
@@ -326,7 +332,7 @@ As of 2026-12, Jenkins has no PQC setting; the controller's TLS is the JDK's JSS
 - Never set `jdk.tls.namedGroups` to a classical-only list; on a JDK that ships JEP 527 it would disable the hybrid.
 - Build agent images on OpenSSH 10+ / OpenSSL 3.5+ so pipeline `git`/`ssh`/`curl` steps negotiate hybrid KEX; prefer short-lived OIDC credentials over stored secrets.
 
-Read `references/pqc-security.md` for the exposure inventory, proxy and JVM configuration, and verification commands.
+Read `references/encryption.md` for storage and transport encryption, PQ status, actions and sources. Read `references/pqc-security.md` for the exposure inventory, proxy and JVM configuration, and verification commands.
 
 ## Reference Files
 
@@ -334,3 +340,4 @@ Read `references/pqc-security.md` for the exposure inventory, proxy and JVM conf
 - `references/best-practices.md` — Pipeline design, security hardening, shared library patterns, administration, backup/restore, upgrade strategy
 - `references/diagnostics.md` — Pipeline debugging, plugin conflicts, agent connectivity, performance issues, Groovy sandbox errors
 - `references/pqc-security.md` — Post-quantum exposure inventory, inherited PQC status, configuration, verification, interim hardening
+- `references/encryption.md` — Storage (secrets at rest) and transport encryption, post-quantum status, actions, vendor sources

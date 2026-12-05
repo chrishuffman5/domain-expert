@@ -1,13 +1,13 @@
 # Puppet: Post-Quantum Cryptography (PQC) Security
 
-Last verified: 2026-12-04 against vendor documentation. Claims marked [UNVERIFIED] were not confirmed in a vendor source.
+Last verified: 2026-12-05 against vendor documentation. Claims marked [UNVERIFIED] were not confirmed in a vendor source.
 
 Puppet runs its **own PKI**: Puppet Server includes a certificate authority that signs every agent certificate, and all agent-to-server traffic (port 8140) is mutual TLS. Two TLS stacks meet on that link:
 
 - **Puppet Server and PuppetDB** run on the JVM, so their TLS is the **JDK's JSSE**. Hybrid ML-KEM in JSSE is pending JEP 527 (still a Candidate with no target release as of 2026-12).
 - **puppet-agent** is Ruby using the `openssl` extension, linked against the OpenSSL bundled in the puppet-agent package [UNVERIFIED which OpenSSL version per release]. OpenSSL 3.5+ offers `X25519MLKEM768` by default.
 
-Both ends must support the same hybrid group or the session is classical. No Puppet (Perforce) PQC statement or roadmap was found as of 2026-12-04 (no web fetch was made in this pass).
+Both ends must support the same hybrid group or the session is classical. No Puppet (Perforce) PQC statement or roadmap was found as of 2026-12-05 (PE SSL protocols page checked; it does not mention PQC or named groups).
 
 ## Quantum exposure inventory
 
@@ -26,8 +26,8 @@ Both ends must support the same hybrid group or the session is classical. No Pup
 - **JSSE (Puppet Server, PuppetDB)**: JEP 527 proposes `X25519MLKEM768`, `SecP256r1MLKEM768`, `SecP384r1MLKEM1024` for JSSE, with `X25519MLKEM768` first by default and `jdk.tls.namedGroups` controlling the list; as of 2026-12 it is a Candidate with no target release. JDK 24's JEP 496/497 add ML-KEM/ML-DSA APIs only, so JDK 17/21/25 servers stay classical in TLS. Sources: JEP 527, JEP 496, JEP 497.
 - **Puppet Server on a JEP 527 JDK**: no JDK ships it yet; check supported Java versions for Puppet Server 8 once one does [UNVERIFIED].
 - **Agent side**: OpenSSL 3.5 adds ML-KEM and `X25519MLKEM768` as a default key share. The puppet-agent package vendors its own OpenSSL, so the agent may lag the OS [UNVERIFIED per release]. Source: OpenSSL 3.5 notes.
-- **Puppet webserver TLS settings**: `webserver.conf` `ssl-protocols` / `cipher-suites` exist for TLS version and ciphers [UNVERIFIED exact keys in your release]; no documented setting for TLS named groups was found, so the JVM default/`jdk.tls.namedGroups` applies.
-- **PQC certificates**: no ML-DSA CA or agent certificates in Puppet [UNVERIFIED]. Public WebPKI does not allow PQC TLS certificates yet, but Puppet's CA is private, so this depends only on Puppet and both TLS stacks.
+- **Puppet webserver TLS settings**: Puppet Enterprise enables TLSv1.3 and TLSv1.2 by default via `puppet_enterprise::master::puppetserver::ssl_protocols` (default `["TLSv1.3", "TLSv1.2"]`); open source `webserver.conf` uses `ssl-protocols` / `cipher-suites` [UNVERIFIED exact keys in your release]. No documented setting for TLS named groups, so the JVM default/`jdk.tls.namedGroups` applies. Source: PE "Configure SSL protocols".
+- **PQC certificates**: no ML-DSA CA or agent certificates in Puppet [UNVERIFIED]. Puppet's CA is private, so PQ certificate support depends only on Puppet and both TLS stacks.
 
 ## Configuration
 
@@ -39,7 +39,7 @@ JAVA_ARGS="... -Djdk.tls.namedGroups=X25519MLKEM768,x25519,secp256r1,secp384r1"
 
 Never set a classical-only `jdk.tls.namedGroups` list; it silently disables the hybrid.
 
-**2. Allow TLS 1.3** in Puppet Server's webserver config (`ssl-protocols: [TLSv1.3, TLSv1.2]` during migration). Hybrid groups do not exist in TLS 1.2.
+**2. Allow TLS 1.3** (PE default; open source `webserver.conf` `ssl-protocols: [TLSv1.3, TLSv1.2]` during migration). Hybrid groups do not exist in TLS 1.2.
 
 **3. Agent side:** upgrade puppet-agent to a release whose bundled OpenSSL is 3.5+ [UNVERIFIED which release].
 
@@ -86,6 +86,6 @@ puppet config print ca_ttl keylength --section server
 - OpenJDK JEP 527, "Post-Quantum Hybrid Key Exchange for TLS 1.3": https://openjdk.org/jeps/527 (fetched 2026-12-04 by an earlier agent)
 - OpenJDK JEP 496 (ML-KEM) and JEP 497 (ML-DSA): https://openjdk.org/jeps/496 , https://openjdk.org/jeps/497 (fetched 2026-12-04 by an earlier agent)
 - OpenSSL 3.5 release notes: https://openssl-library.org/news/openssl-3.5-notes (located via search 2026-12-04 by an earlier agent, not fetched)
-- Let's Encrypt, PQ certificates / Merkle Tree Certificates (WebPKI status): https://letsencrypt.org/2026/06/03/pq-certs.html (fetched 2026-12-04 by an earlier agent)
+- Puppet Enterprise, Configure SSL protocols: https://help.puppet.com/pe/2023.8/topics/configuring_ssl_protocols.htm (fetched 2026-12-05)
 - NIST FIPS 203 (ML-KEM) and FIPS 204 (ML-DSA): https://csrc.nist.gov/pubs/fips/203/final , https://csrc.nist.gov/pubs/fips/204/final (standards)
 - NIST IR 8547 (transition timeline): https://nvlpubs.nist.gov/nistpubs/ir/2026/NIST.IR.8547.pdf (fetched 2026-12-04 by an earlier agent)

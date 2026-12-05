@@ -166,6 +166,12 @@ tofu test              # Run tests
 tofu init -migrate-state    # Enable encryption on existing state
 ```
 
+## Official Vendor Sources
+Cite and fetch only these domains for OpenTofu; anything else needs owner vetting.
+- Vendor: OpenTofu (Linux Foundation)
+- Domains: `opentofu.org`, `github.com/opentofu`
+- Key pages: https://opentofu.org/docs/language/state/encryption, https://opentofu.org/docs/intro/install/
+
 ## Post-Quantum Cryptography (PQC)
 
 As of 2026-12, OpenTofu has no PQC setting. Its client-side state encryption is symmetric (`aes_gcm`), which is not materially weakened by quantum computers at 256-bit keys; the quantum exposure is how the data key is obtained and the TLS to the backend and key provider. The CLI and each provider are Go binaries, so TLS offers hybrid `X25519MLKEM768` only when built with Go 1.24+ and a `go.mod` `go` line >= 1.24, and only if the endpoint supports it (AWS KMS and Google Cloud KMS endpoints accept hybrid ML-KEM).
@@ -175,8 +181,11 @@ As of 2026-12, OpenTofu has no PQC setting. Its client-side state encryption is 
 - Rotate keys with the `fallback` block (see `references/architecture.md`) so a future key-provider or algorithm change is a routine re-encryption.
 - Opt in to PQ TLS policies (for example AWS `ELBSecurityPolicy-TLS13-*-PQ-2025-09`) in the infrastructure you declare; defaults are classical.
 
+Read `references/encryption.md` for storage and transport encryption, PQ status, actions and sources.
+
 ## Reference Files
 
 - `references/architecture.md` — OpenTofu internals, registry architecture, provider compatibility layer, state encryption deep dive, fork divergence tracking
 - `references/best-practices.md` — Migration strategies, provider pinning, state encryption configuration, CI/CD integration, community module usage
 - `references/diagnostics.md` — Provider compatibility issues, state migration errors, encryption key management, registry resolution failures
+- `references/encryption.md` — Storage and transport encryption baseline, post-quantum status, actions, vendor sources

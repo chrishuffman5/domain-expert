@@ -27,6 +27,7 @@ Always re-check the cited source URL before putting a price into a budget, a mod
 | SSE event flow, delta types, mid-stream errors | `references/streaming.md` |
 | `cache_control`, breakpoints, TTLs, minimum cacheable tokens | `references/prompt-caching.md` |
 | Message Batches API, Files API | `references/batches-and-files.md` |
+| Retention, ZDR eligibility, CMEK, TLS, PQ status | `references/encryption.md` |
 | RPM/ITPM/OTPM tiers, response headers, `count_tokens` | `references/rate-limits-and-token-counting.md` |
 | `thinking`, `budget_tokens`, `output_config.effort` | `references/thinking-and-effort.md` |
 | `output_config.format`, JSON Schema support matrix, `strict` | `references/structured-outputs.md` |
@@ -190,6 +191,12 @@ Read-only, safe against a live key.
 
 The corpus behind this skill does not include Anthropic's error/HTTP-status reference, SDK installation guides, the Threads (`store`/`previous_thread_event_id`) API, or Claude Managed Agents beyond the pricing and rate-limit figures cited. Treat anything about those as unverified and check the docs directly.
 
+## Official Vendor Sources
+Cite and fetch only these domains for the Claude API; anything else needs owner vetting.
+- Vendor: Anthropic (Bedrock/Vertex/Foundry claims: that cloud's own docs)
+- Domains: `platform.claude.com`, `docs.claude.com`, `docs.anthropic.com`, `www.anthropic.com`, `trust.anthropic.com`, `github.com/anthropics`
+- Key pages: https://platform.claude.com/docs/en/manage-claude/api-and-data-retention, https://platform.claude.com/docs/en/manage-claude/cmek, https://platform.claude.com/docs/en/about-claude/models/overview
+
 ## Post-Quantum Cryptography (PQC)
 
 As of 2026-12, the Messages API has no PQC parameter; key exchange is negotiated by the client SDK's runtime TLS (Python `ssl` on OpenSSL 3.5+, Node.js v22.20+/v24.9+ bundled OpenSSL 3.5 offer hybrid `X25519MLKEM768` by default). Whether `api.anthropic.com` negotiates hybrid ML-KEM is not documented in a source verified here [UNVERIFIED]; through Vertex AI, Google states `*.googleapis.com` endpoints offer hybrid ML-KEM, and through Bedrock, AWS SDK minimum versions for PQ TLS apply.
@@ -199,6 +206,8 @@ As of 2026-12, the Messages API has no PQC parameter; key exchange is negotiated
 - Never hard-code a classical curve list in a custom `httpx`/undici client passed to the SDK.
 
 Sources: https://docs.aws.amazon.com/sdkref/latest/guide/pqtls-details.html (fetched 2026-12-04 by an earlier agent); https://cloud.google.com/blog/products/identity-security/pqc-in-plaintext-google-clouds-post-quantum-cryptography-roadmap (fetched 2026-12-04 by an earlier agent)
+
+Last verified 2026-12-05. Read `references/encryption.md` for storage and transport encryption, PQ status, actions and sources.
 
 ## Sources
 

@@ -253,6 +253,12 @@ Content logging (`OTEL_LOG_USER_PROMPTS`, `OTEL_LOG_TOOL_CONTENT`, …) is off b
 
 Read `references/monitoring.md` for exporters, events, correlation IDs, mTLS, cardinality control, multi-team attribution, and `otelHeadersHelper`.
 
+## Official Vendor Sources
+Cite and fetch only these domains for Claude Code; anything else needs owner vetting.
+- Vendor: Anthropic (Bedrock/Vertex/Foundry claims: that cloud's own docs)
+- Domains: `code.claude.com`, `platform.claude.com`, `claude.ai`, `www.anthropic.com`, `trust.anthropic.com`, `github.com/anthropics`
+- Key pages: https://code.claude.com/docs/en/security, https://code.claude.com/docs/en/data-usage, https://code.claude.com/docs/en/network-config, https://code.claude.com/docs/en/authentication
+
 ## Post-Quantum Cryptography (PQC)
 
 As of 2026-12, Claude Code exposes no PQC setting; its connections to the API, Bedrock, Vertex, MCP servers and OTel collectors use the TLS stack of the runtime it ships with, and which TLS library and version the native binary bundles is not documented in a source verified here [UNVERIFIED]. On Vertex, `*.googleapis.com` endpoints offer hybrid ML-KEM; on Bedrock, AWS documents SDK/runtime minimums for PQ TLS.
@@ -263,8 +269,11 @@ As of 2026-12, Claude Code exposes no PQC setting; its connections to the API, B
 
 Sources: https://docs.aws.amazon.com/sdkref/latest/guide/pqtls-details.html (fetched 2026-12-04 by an earlier agent); https://cloud.google.com/blog/products/identity-security/pqc-in-plaintext-google-clouds-post-quantum-cryptography-roadmap (fetched 2026-12-04 by an earlier agent)
 
+Last verified 2026-12-05. Read `references/encryption.md` for storage and transport encryption, PQ status, actions and sources.
+
 ## Reference files
 
+- `references/encryption.md` — credential storage, plaintext transcripts, provider at-rest encryption, TLS/CA/mTLS settings, PQ status and actions
 - `references/settings-and-auth.md` — settings key catalog, env-var overrides, managed-only keys, server-managed settings lifecycle, auth precedence and org lockdown
 - `references/permissions.md` — every permission mode in detail, auto-mode classifier rules, protected paths, rule syntax
 - `references/hooks.md` — complete hook event reference, matchers, I/O schemas, exit codes, examples

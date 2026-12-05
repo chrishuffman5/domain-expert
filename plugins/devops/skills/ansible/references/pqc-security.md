@@ -1,6 +1,6 @@
 # Ansible: Post-Quantum Cryptography (PQC) Security
 
-Last verified: 2026-12-04 against vendor documentation. Claims marked [UNVERIFIED] were not confirmed in a vendor source.
+Last verified: 2026-12-05 against vendor documentation. Claims marked [UNVERIFIED] were not confirmed in a vendor source.
 
 Ansible has no cryptographic transport of its own. Linux targets are reached through the **OpenSSH client on the control node** (or paramiko), Windows targets through WinRM/PSRP over HTTPS from Python, and lookups/modules call APIs through Python's `ssl` module (the control node's OpenSSL). PQC is therefore decided by the control node's OpenSSH and OpenSSL, the managed node's `sshd`, and the remote API endpoints. Ansible is also the tool you use to roll PQ settings out across the fleet.
 
@@ -11,7 +11,7 @@ No Ansible- or Red Hat AAP-specific PQC statement was found in vendor documentat
 | Channel | Crypto | Quantum risk | Priority |
 |---|---|---|---|
 | Control node -> Linux/Unix hosts (`ansible_connection: ssh`) | OpenSSH KEX + host/user key signatures | Harvest-now-decrypt-later (HNDL) of everything pushed: modules, templated configs, `no_log` secrets, `become` passwords | **Urgent**: key exchange |
-| `paramiko` connection plugin | Python SSH library KEX | HNDL; PQ KEX support not found [UNVERIFIED] | Urgent: avoid for sensitive hosts |
+| `paramiko` connection plugin | Python SSH library KEX | HNDL; Paramiko 5.1.0+ adds `mlkem768x25519-sha256` (only when the installed `cryptography` exposes ML-KEM); older releases are classical | Urgent: check version before use |
 | WinRM/PSRP over HTTPS (5986) | Python `ssl` (control node OpenSSL) to Windows SChannel | HNDL of credentials and payloads | Urgent; Windows side is off by default (below) |
 | Lookups and modules hitting APIs (`hashi_vault`, `amazon.aws`, `azure.azcollection`, `uri`) | Python TLS via OpenSSL / SDK | HNDL of retrieved secrets | Urgent |
 | AAP Controller UI/API, Automation Hub, Receptor mesh (port 27199, mutual TLS) | TLS / mTLS | HNDL of job output, credentials, inventory | Urgent |
@@ -23,16 +23,17 @@ No Ansible- or Red Hat AAP-specific PQC statement was found in vendor documentat
 
 - **OpenSSH (control node client and target `sshd`)**: OpenSSH 9.0 made the hybrid `sntrup761x25519-sha512` the default KEX; OpenSSH 10.0 made `mlkem768x25519-sha256` (ML-KEM-768 + X25519) the default. Both ends must support the algorithm or the session silently negotiates classical `curve25519-sha256`. Source: OpenSSH release notes.
 - **OpenSSH signatures**: no post-quantum host or user key type is offered by OpenSSH [UNVERIFIED against the newest release notes]. Host keys and `authorized_keys` stay Ed25519/ECDSA/RSA.
-- **Distros**: RHEL 10.1+ puts PQ algorithms in the DEFAULT crypto policy, and RHEL 9.7 offers them opt-in with `DEFAULT:PQ`; Debian 13 and Ubuntu 26.04 [UNVERIFIED for Ubuntu] ship OpenSSL 3.5. Sources: Red Hat PQC page, Debian release notes.
+- **Distros**: RHEL 10.1+ puts PQ algorithms in the DEFAULT crypto policy, and RHEL 9.7 offers them opt-in with `DEFAULT:PQ`; Debian 13 and Ubuntu 26.04 [UNVERIFIED for Ubuntu] ship OpenSSL 3.5 (see the `os` plugin's `debian` and `ubuntu` skills). Source: Red Hat PQC page.
 - **OpenSSL 3.5** (control-node Python, `pywinrm`, SDKs) adds ML-KEM and makes `X25519MLKEM768` a default key share [source located via search by an earlier agent].
-- **Windows targets**: SChannel hybrid groups (`X25519_MLKEM768` etc.) arrived in 2026 updates and are **off by default**. Source: Microsoft TLS supported groups page.
+- **Paramiko**: 5.1.0 (2026-10-17) added `mlkem768x25519-sha256`, enabled automatically when the installed `cryptography` library exposes ML-KEM. Source: Paramiko changelog.
+- **Windows targets**: SChannel hybrid groups are **off by default**; see the `os` plugin's `windows-server` / `windows-client` skills for the group names, patch levels, and Microsoft sources.
 - **AAP**: Receptor is a Go program [UNVERIFIED Go version per AAP release]; Go 1.24+ offers `X25519MLKEM768` by default only when the main module's `go.mod` `go` line is >= 1.24. Controller/Hub TLS is terminated by the platform's web front end on RHEL, so it follows the RHEL crypto policy [UNVERIFIED].
 
 ## Configuration
 
 **1. Upgrade the control node / execution environment first.** The SSH client lives in the EE image when you run under AAP or `ansible-navigator`, so rebuild EEs on a base with OpenSSH 10+ and OpenSSL 3.5+ (for example a RHEL 10.1+, Debian 13, or Ubuntu 26.04 base).
 
-**2. Prefer the `ssh` connection plugin over `paramiko`.**
+**2. Prefer the `ssh` connection plugin over `paramiko`** (if you must use `paramiko`, require 5.1.0+ with an ML-KEM-capable `cryptography`).
 
 **3. Optionally pin PQ KEX in `ansible.cfg`** (only after every target supports it; an unknown name in the client list is a hard error):
 
@@ -71,7 +72,7 @@ ansible_ssh_extra_args: "-o KexAlgorithms=mlkem768x25519-sha256,sntrup761x25519-
 
 On RHEL, prefer the crypto policy over a hand-written `KexAlgorithms` line, because the policy also covers OpenSSL and GnuTLS consumers. The `validate` check catches OpenSSH builds that do not know `mlkem768x25519-sha256` [the exact first OpenSSH release with this algorithm, before 10.0, is UNVERIFIED].
 
-**5. Windows/WinRM**: keep WinRM on HTTPS, and enable SChannel hybrid groups on targets per the Microsoft supported-groups page when the patch level allows. Until then, WinRM key exchange is classical.
+**5. Windows/WinRM**: keep WinRM on HTTPS, and enable SChannel hybrid groups on targets (see the `os` plugin's `windows-server` skill) when the patch level allows. Until then, WinRM key exchange is classical.
 
 ## Verification
 
@@ -101,12 +102,12 @@ A handshake failure with `-groups X25519MLKEM768` alone means the endpoint has n
 - Treat everything Ansible pushes as HNDL-exposed: keep secrets out of templated files where possible and fetch them on the target at runtime, or use short-lived credentials.
 - Use strong Ansible Vault passwords from a secret manager (`--vault-id` with a script), and rotate them; AES-256 itself is fine.
 - Keep host keys Ed25519 and use SSH certificates with short validity where possible, so a future move to PQ signatures is a CA change rather than a key-by-key rollout.
-- Do not use `paramiko` for production hosts unless you have confirmed its KEX list.
+- Do not use `paramiko` for production hosts unless it is 5.1.0+ and `-vvvv` shows `mlkem768x25519-sha256` negotiated.
 
 ## Gaps and roadmap
 
 - No PQ SSH signature keys; host and user authentication remains classical [UNVERIFIED].
-- paramiko and `ansible-pylibssh` PQ KEX support [UNVERIFIED].
+- `ansible-pylibssh` (libssh) PQ KEX support [UNVERIFIED]; paramiko confirmed from 5.1.0.
 - AAP/Receptor PQC status and Go toolchain per release [UNVERIFIED]; no Red Hat AAP PQC roadmap found in this pass.
 - Windows targets need SChannel hybrid groups enabled manually.
 
@@ -114,8 +115,7 @@ A handshake failure with `-groups X25519MLKEM768` alone means the endpoint has n
 
 - OpenSSH release notes (9.0 `sntrup761x25519-sha512` default; 10.0 `mlkem768x25519-sha256` default): https://www.openssh.com/releasenotes.html (fetched 2026-12-04 by an earlier agent)
 - Red Hat, PQC in RHEL: https://access.redhat.com/security/pqc/rhel (fetched 2026-12-04 by an earlier agent)
-- Debian 13 release notes (OpenSSL 3.5): https://www.debian.org/releases/stable/release-notes/whats-new.html (fetched 2026-12-04 by an earlier agent)
-- Microsoft, TLS supported groups (SChannel hybrid groups off by default): https://learn.microsoft.com/en-us/windows/win32/secauthn/tls-supported-groups (fetched 2026-12-04 by an earlier agent)
+- Paramiko changelog (5.1.0 adds `mlkem768x25519-sha256`): https://www.paramiko.org/changelog.html (fetched 2026-12-05)
 - Go GODEBUG history (`tlsmlkem`, go.mod `go` line rule): https://go.dev/doc/godebug (fetched 2026-12-04 by an earlier agent)
 - OpenSSL 3.5 release notes: https://openssl-library.org/news/openssl-3.5-notes (located via search 2026-12-04 by an earlier agent, not fetched)
 - NIST FIPS 203 (ML-KEM): https://csrc.nist.gov/pubs/fips/203/final (standard)

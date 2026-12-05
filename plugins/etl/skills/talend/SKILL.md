@@ -174,19 +174,28 @@ TMC is the cloud-based administration and operations platform:
 7. **Default JVM settings for production** -- Default `-Xms256M -Xmx1024M` is insufficient for production data volumes. Size to 2-8 GB based on workload.
 8. **Full refreshes when incremental is possible** -- Scanning entire source tables every run does not scale. Use timestamp-based watermarks, CDC, or partition-based incremental loading.
 
+## Official Vendor Sources
+Cite and fetch only these domains for Talend; anything else needs owner vetting.
+- Vendor: Qlik (Talend)
+- Domains: `help.qlik.com`, `help.talend.com`, `qlik.com`
+- Key pages: https://help.qlik.com/en-US/evaluation-guides/Content/data-integration/security-governance.htm, https://help.qlik.com/talend/en-US/remote-engine-user-guide-linux/Cloud/advanced-security-setup-for-remote-engine-service
+
 ## Post-Quantum Cryptography (PQC)
 
-As of 2026-12, no Talend/Qlik PQC statement was found [UNVERIFIED: not researched in this pass]. Talend jobs, Remote Engines and Runtime run on Java 17, whose JSSE has no hybrid TLS; hybrid `X25519MLKEM768` is pending JEP 527 (still a Candidate with no target release as of 2026-12).
+As of 2026-12, no Talend/Qlik PQC statement exists in the Qlik Talend security and governance guide (checked 2026-12-05), which documents TLS 1.2/1.3 in transit. Talend jobs, Remote Engines and Runtime run on Java 17, whose JSSE has no hybrid TLS; hybrid `X25519MLKEM768` is pending JEP 527 (still a Candidate with no target release as of 2026-12).
 
 - **Always treat job connections (JDBC, cloud storage, APIs) and Remote Engine links as harvest-now-decrypt-later exposed**; use private links or PQ-capable IPsec until a supported runtime offers hybrid TLS.
 - **Never run an unsupported JDK to get PQC**; track Qlik's supported Java versions instead.
 - **Keep credentials in a vault/secrets manager**, not in context variables, and avoid routines that hard-code RSA for data encryption (use AES-256).
+
+Read `references/encryption.md` for storage and transport encryption, PQ status, actions and sources.
 
 ## Reference Files
 
 - `references/architecture.md` -- Studio IDE, job types and lifecycle, component architecture (1,000+ components), tMap internals, routines, metadata, TMC, Remote Engines (Classic and Gen2), repository and Git integration, CI/CD deployment tiers
 - `references/best-practices.md` -- Modular job design (parent/child, joblets), tMap optimization, performance tuning (bulk loading, parallel execution, JVM sizing), error handling (three-tier model, reject flows, retry), deployment strategy, CI/CD pipeline (Maven, Nexus), reusable components
 - `references/diagnostics.md` -- Job failure categories (compilation, connection, data, resource, Studio-vs-server), performance bottleneck identification (tStatCatcher, database I/O, transformation, parallelization), Remote Engine troubleshooting (Classic and Gen2), memory management (JVM tuning, GC, leak detection), monitoring
+- `references/encryption.md` -- Storage and transport encryption baseline, post-quantum status, actions, vendor sources
 
 ## Cross-References
 

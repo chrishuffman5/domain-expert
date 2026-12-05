@@ -255,20 +255,30 @@ if: ${{ always() }}
 if: ${{ cancelled() }}
 ```
 
+## Official Vendor Sources
+Cite and fetch only these domains for GitHub Actions; anything else needs owner vetting.
+- Vendor: GitHub
+- Domains: `docs.github.com`, `github.blog`, `blog.github.com`, `github.com/github`, `github.com/actions`
+- Key pages: https://docs.github.com/en/actions/concepts/security/secrets, https://docs.github.com/en/rest/guides/encrypting-secrets-for-the-rest-api
+
 ## Post-Quantum Cryptography (PQC)
 
-As of 2026-12, GitHub Actions exposes no PQC setting. PQC is decided by the runner image (its OpenSSH, OpenSSL, language runtimes, and cloud CLIs) for everything your steps do, by GitHub's own endpoints for runner-to-GitHub traffic [UNVERIFIED: GitHub endpoint PQ status], and by the cloud endpoint you deploy to. OIDC tokens, artifact attestations (Sigstore), and commit/tag signatures are classical signatures.
+As of 2026-12, GitHub Actions exposes no PQC setting. PQC is decided by the runner image (its OpenSSH, OpenSSL, language runtimes, and cloud CLIs) for everything your steps do, by GitHub's own endpoints for runner-to-GitHub traffic [UNVERIFIED: GitHub HTTPS endpoint PQ status; GitHub's 2025-09 PQ announcement covers SSH only], and by the cloud endpoint you deploy to. OIDC tokens, artifact attestations (Sigstore), and commit/tag signatures are classical signatures.
 
 - Always run self-hosted runners on an OS with OpenSSH 10+ and OpenSSL 3.5+ (RHEL 10.1+, Debian 13, Ubuntu 26.04), and check `ssh -V` / `openssl version` on hosted images before relying on them.
 - Always prefer OIDC federation to cloud providers over stored long-lived secrets; harvested traffic then yields only short-lived tokens. AWS and Google Cloud API endpoints accept hybrid ML-KEM from current CLIs/SDKs.
 - Keep signing (cosign, `actions/attest-build-provenance`, release signing) on KMS-backed or keyless flows so the algorithm can change when Sigstore ships ML-DSA; treat signatures as classical today.
 - Never pin `KexAlgorithms` or TLS groups to classical-only lists in deploy steps.
 
+Read `references/encryption.md` for storage and transport encryption, PQ status, actions and sources.
+
 ## Reference Files
 
 - `references/architecture.md` — Event system, runner lifecycle, expression engine, action types, workflow dispatch, webhook payloads
 - `references/best-practices.md` — Workflow organization, security hardening (pin actions to SHA), cost optimization, monorepo patterns, reuse strategies
 - `references/diagnostics.md` — Workflow debugging, runner connectivity, permission errors, cache misses, action version conflicts
+- `references/encryption.md` — Storage (secrets at rest) and transport encryption, post-quantum status, actions, vendor sources
+
 
 ## Diagnostic Scripts
 

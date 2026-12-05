@@ -217,19 +217,28 @@ Read `references/hosting-and-cost.md` for session patterns, egress/proxy and Ope
 | Subagent returns "terminated early due to an API error" | API error before it produced any text |
 | Windows subagent invocation fails | 8191-character command-line limit on long prompts |
 
+## Official Vendor Sources
+Cite and fetch only these domains for the Claude Agent SDK; anything else needs owner vetting.
+- Vendor: Anthropic
+- Domains: `code.claude.com`, `platform.claude.com`, `docs.claude.com`, `www.anthropic.com`, `trust.anthropic.com`, `github.com/anthropics`
+- Key pages: https://code.claude.com/docs/en/agent-sdk/overview, https://code.claude.com/docs/en/agent-sdk/hosting, https://code.claude.com/docs/en/data-usage, https://code.claude.com/docs/en/network-config
+
 ## Post-Quantum Cryptography (PQC)
 
-As of 2026-12, the Agent SDK has no PQC setting of its own; its connection to the Claude API (or Bedrock/Vertex) uses the host runtime's TLS. Node.js v22.20+/v24.9+ bundle OpenSSL 3.5 and prefer hybrid `X25519MLKEM768` by default; Python gets it when its `ssl` module is linked against OpenSSL 3.5+. Whether Anthropic's API endpoints accept hybrid ML-KEM is not confirmed here [UNVERIFIED].
+As of 2026-12, the Agent SDK has no PQC setting of its own. API calls (Claude API, Bedrock, Vertex) are made by the bundled Claude Code binary the SDK spawns, so hybrid key exchange on that leg depends on the binary's TLS library, which Anthropic does not document [UNVERIFIED]; your Node/Python runtime's TLS applies to your own custom-tool HTTP calls (Node.js v22.20+/v24.9+ and Python on OpenSSL 3.5+ prefer hybrid `X25519MLKEM768` by default). Whether Anthropic's API endpoints accept hybrid ML-KEM is not stated [UNVERIFIED].
 
-- Always check the runtime first: `node -p process.versions.openssl` or `python3 -c "import ssl; print(ssl.OPENSSL_VERSION)"` must report OpenSSL >= 3.5.
+- Always check custom-tool runtimes: `node -p process.versions.openssl` or `python3 -c "import ssl; print(ssl.OPENSSL_VERSION)"` must report OpenSSL >= 3.5.
 - Never pin a classical curve list in a custom HTTP agent, proxy dispatcher or `SSLContext`; it removes the hybrid group.
 - Always treat remote MCP servers you wire in as separate TLS endpoints; their PQC status is whatever terminates their HTTPS (see `mcp`).
-- Encrypt persisted sessions/transcripts (SessionStore) with AES-256; they are long-lived harvest-now-decrypt-later data.
+- Encrypt persisted sessions/transcripts (SessionStore backend, local `~/.claude/projects/`, which is plaintext) with AES-256; they are long-lived harvest-now-decrypt-later data.
 
-Sources: https://docs.aws.amazon.com/sdkref/latest/guide/pqtls-details.html (fetched 2026-12-04 by an earlier agent)
+Sources: https://code.claude.com/docs/en/data-usage (fetched 2026-12-05); https://code.claude.com/docs/en/network-config (fetched 2026-12-05). Last verified 2026-12-05.
+
+Read `references/encryption.md` for storage and transport encryption, PQ status, actions and sources.
 
 ## Reference files
 
+- `references/encryption.md` — transcript and SessionStore storage, where TLS happens (bundled binary vs your runtime), PQ status and actions.
 - `references/options-reference.md` — complete TS `Options` table, Python `ClaudeAgentOptions` dataclass, `Query`/`ClaudeSDKClient` methods, session module functions, thinking/effort, custom `Transport`.
 - `references/custom-tools-and-mcp.md` — tool definition, annotations, return-block types, external MCP config, connection timing, auth, troubleshooting.
 - `references/permissions-and-hooks.md` — evaluation order, rule syntax, permission modes, full hook event matrix and matcher rules.

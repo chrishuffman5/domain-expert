@@ -189,17 +189,26 @@ on:
 7. **Mixed merge strategies** — Squash for some PRs, merge commits for others — history becomes unreadable. Standardize one.
 8. **Tagging a feature branch** — A tag should point at the commit that actually landed on the release line.
 
+## Official Vendor Sources
+Cite and fetch only these domains for GitHub; anything else needs owner vetting.
+- Vendor: GitHub
+- Domains: `docs.github.com`, `github.blog`, `blog.github.com`, `github.com/github`
+- Key pages: https://blog.github.com/engineering/platform-security/post-quantum-security-for-ssh-access-on-github/, https://docs.github.com/en/enterprise-server@3.21/admin/configuring-settings/hardening-security-for-your-enterprise/configuring-tls-and-ssh-ciphers
+
 ## Post-Quantum Cryptography (PQC)
 
-As of 2026-12, no GitHub PQC statement for git-over-SSH or HTTPS endpoints was verified in this pass. On the client side, OpenSSH 10.0 offers hybrid `mlkem768x25519-sha256` by default and Git over HTTPS inherits the system TLS library (OpenSSL 3.5+ offers `X25519MLKEM768`), so whether PQ is negotiated depends on GitHub's endpoints. Commit and tag signing keys (GPG, SSH, Sigstore/gitsign) are classical; OpenSSH has no PQ signature key type.
+As of 2026-12, github.com (and non-US GHE.com data residency regions) offers hybrid `sntrup761x25519-sha512` SSH key exchange since 2025-09-17 (GHES 3.19+ too) to OpenSSH 9.0+ clients; GitHub names no ML-KEM SSH KEX, and its post says HTTPS is not affected, so HTTPS PQ status is undocumented. Commit and tag signing keys (GPG, SSH, Sigstore/gitsign) are classical; OpenSSH has no PQ signature key type.
 
 - Always generate new SSH signing and auth keys as Ed25519 with expiry/rotation, and prefer short-lived credentials (GitHub Apps, fine-grained tokens) over long-lived PATs.
-- Check what is negotiated with `ssh -v -T git@github.com 2>&1 | grep 'kex: algorithm'` rather than assuming.
+- Check what is negotiated with `ssh -v -T git@github.com 2>&1 | grep 'kex: algorithm'` (expect `sntrup761x25519-sha512`); prefer SSH from OpenSSH 9.0+ for private repositories.
 - Treat private repository contents as harvest-now-decrypt-later exposed if the KEX is classical; never commit secrets, even encrypted to classical keys.
 - Keep release signing on KMS-backed or keyless (Sigstore) flows so it can move to ML-DSA later.
+
+Read `references/encryption.md` for storage and transport encryption, PQ status, actions and sources.
 
 ## Reference Files
 
 - `references/branching.md` — Branching models in depth (trunk-based, GitHub Flow, GitFlow, release branches), diagrams, backport/cherry-pick mechanics, monorepo vs polyrepo, feature-flag-driven integration.
 - `references/pull-requests.md` — PR workflow, review etiquette, CODEOWNERS patterns, branch protection vs rulesets (full rule reference), required status checks, merge queue, stacked PRs, auto-merge.
 - `references/releases.md` — Semantic versioning rules, Conventional Commits spec, annotated tags vs lightweight, GitHub Releases + assets, changelog generation, release automation (release-please, semantic-release, changesets), pre-releases and supported-version strategy.
+- `references/encryption.md` — Storage (secrets at rest) and transport encryption, post-quantum status, actions, vendor sources

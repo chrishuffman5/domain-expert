@@ -1,6 +1,6 @@
 # Jenkins: Post-Quantum Cryptography (PQC) Security
 
-Last verified: 2026-12-04 against vendor documentation. Claims marked [UNVERIFIED] were not confirmed in a vendor source.
+Last verified: 2026-12-05 against vendor documentation. Claims marked [UNVERIFIED] were not confirmed in a vendor source.
 
 Jenkins is a Java application. Every TLS connection the controller terminates or initiates (built-in HTTPS, WebSocket agents, inbound TCP agents, outbound calls to Git hosts, registries, cloud APIs) uses the **JDK's JSSE**, so hybrid ML-KEM TLS depends on the JDK version. SSH-based features use Java SSH libraries bundled by plugins, not the system OpenSSH. Shell steps on agents (`sh 'git ...'`, `ssh`, `curl`) use the agent's OS tools. No Jenkins project PQC statement or roadmap was found as of 2026-12-04 (no web fetch was made in this pass).
 
@@ -14,7 +14,7 @@ Jenkins is a Java application. Every TLS connection the controller terminates or
 | SSH build agents (SSH Build Agents plugin) and Jenkins CLI over SSH | Java SSH libraries in plugins/modules | HNDL; PQ KEX support not found [UNVERIFIED] | Urgent |
 | Pipeline `sh`/`bat` steps (`git`, `ssh`, `scp`, `curl`, cloud CLIs) on agents | Agent OS OpenSSH / OpenSSL / CLI runtimes | HNDL of deploy traffic and secrets | Urgent; fix on agent images |
 | Controller -> SCM, update center, plugin downloads, cloud APIs | JSSE | HNDL of source and tokens | High |
-| Credentials store (`credentials.xml`, `secrets/master.key`, `hudson.util.Secret`) | Symmetric encryption at rest [UNVERIFIED cipher details] | Not a quantum target at 256-bit; theft of `JENKINS_HOME` is the real risk | Low |
+| Credentials store (`credentials.xml`, `secrets/master.key`, `hudson.util.Secret`) | AES-CBC (PKCS#5 padding, random IVs) per confidential key, keys wrapped by an unencrypted `secrets/master.key` (Jenkins "Storing Secrets" docs; key size not stated) | Not a quantum target at 256-bit; theft of `JENKINS_HOME` is the real risk | Low |
 | Update-center metadata and plugin signatures, artifact signing in pipelines (GPG, cosign) | Classical signatures | Forgery later; long-lived supply-chain keys | Medium |
 
 ## Vendor PQC status (inherited)
@@ -22,7 +22,7 @@ Jenkins is a Java application. Every TLS connection the controller terminates or
 - **JEP 527** "Post-Quantum Hybrid Key Exchange for TLS 1.3" proposes `X25519MLKEM768`, `SecP256r1MLKEM768`, `SecP384r1MLKEM1024`, with `X25519MLKEM768` **first in the default named-group list**, configured with the `jdk.tls.namedGroups` system property. As of 2026-12 it is a Candidate with no target release. Source: JEP 527.
 - **JDK 24**: JEP 496 (ML-KEM) and JEP 497 (ML-DSA) add primitive APIs only; JSSE TLS stays classical until a JDK ships JEP 527. JDK 25 LTS therefore does **not** negotiate hybrid TLS. Sources: JEP 496, JEP 497, JEP 527.
 - **Jenkins on a JEP 527 JDK**: no JDK ships JEP 527 yet; once one does, check the Jenkins Java support policy before planning on it [UNVERIFIED]. Realistically, the PQ path for HTTP/WebSocket traffic today is a reverse proxy.
-- **Reverse proxies**: nginx/HAProxy/Apache linked against OpenSSL 3.5+ offer `X25519MLKEM768` by default; AWS LBs need a PQ policy (`ELBSecurityPolicy-TLS13-*-PQ-2025-09`); GCP load balancers (since October 2026) and Azure Front Door are PQ by default. Sources: OpenSSL 3.5 notes, AWS PQ TLS docs, Cloud Load Balancing post-quantum TLS docs.
+- **Reverse proxies**: nginx/HAProxy/Apache linked against OpenSSL 3.5+ offer `X25519MLKEM768` by default; AWS LBs need a PQ policy (`ELBSecurityPolicy-TLS13-*-PQ-2025-09`); GCP load balancers are PQ by default since October 2026; Azure Front Door PQ default [UNVERIFIED: no Microsoft source cited]. Sources: OpenSSL 3.5 notes, AWS PQ TLS docs, Cloud Load Balancing post-quantum TLS docs.
 - **Agents' OS tools**: OpenSSH 10.0 defaults to `mlkem768x25519-sha256`; RHEL 10.1+ includes PQ in the DEFAULT crypto policy, RHEL 9.7 opt-in `DEFAULT:PQ`; Debian 13 / Ubuntu 26.04 [UNVERIFIED for Ubuntu] ship OpenSSL 3.5. Sources: OpenSSH release notes, Red Hat, Debian.
 - **Signatures**: no ML-DSA certificate, update-center signing, or SSH key support in Jenkins [UNVERIFIED roadmap].
 
@@ -96,8 +96,7 @@ sh 'ssh -v -o BatchMode=yes deploy@target true 2>&1 | grep "kex: algorithm"'
 - OpenJDK JEP 527, "Post-Quantum Hybrid Key Exchange for TLS 1.3": https://openjdk.org/jeps/527 (fetched 2026-12-04 by an earlier agent)
 - OpenJDK JEP 496 (ML-KEM) and JEP 497 (ML-DSA): https://openjdk.org/jeps/496 , https://openjdk.org/jeps/497 (fetched 2026-12-04 by an earlier agent)
 - OpenSSH release notes: https://www.openssh.com/releasenotes.html (fetched 2026-12-04 by an earlier agent)
-- Red Hat, PQC in RHEL: https://access.redhat.com/security/pqc/rhel (fetched 2026-12-04 by an earlier agent)
-- AWS SDK PQ TLS details / ELB PQ policies: https://docs.aws.amazon.com/sdkref/latest/guide/pqtls-details.html (fetched 2026-12-04 by an earlier agent)
 - OpenSSL 3.5 release notes: https://openssl-library.org/news/openssl-3.5-notes (located via search 2026-12-04 by an earlier agent, not fetched)
-- Cloud Load Balancing, Post-quantum TLS: https://docs.cloud.google.com/load-balancing/docs/post-quantum-tls (fetched 2026-12-05)
+- Jenkins developer docs, Storing Secrets: https://www.jenkins.io/doc/developer/security/secrets/ (fetched 2026-12-05)
 - NIST FIPS 203 (ML-KEM): https://csrc.nist.gov/pubs/fips/203/final (standard)
+- Platform claims (RHEL crypto policies, AWS ELB and Google Cloud LB post-quantum TLS) are sourced in the os `rhel` and cloud-platforms `aws` / `gcp` skills.
