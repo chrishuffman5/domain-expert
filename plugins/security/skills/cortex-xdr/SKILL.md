@@ -388,11 +388,19 @@ In XSOAR, XDR incidents flow in automatically via the Cortex XDR integration:
 
 For organizations already investing heavily in the Palo Alto platform (NGFW + Prisma), XSIAM provides the most integrated experience. For endpoint-only or mixed-vendor environments, Cortex XDR provides the cross-domain correlation without replacing the SIEM.
 
+## Official Vendor Sources
+Cite and fetch only these domains for Cortex XDR; anything else needs owner vetting.
+- Vendor: Palo Alto Networks
+- Domains: `cortex-docs.paloaltonetworks.com`, `docs-cortex.paloaltonetworks.com`, `www.paloaltonetworks.com`
+- Key pages: https://cortex-docs.paloaltonetworks.com/cortex-xdr-3.x/cortex-xdr-3.x-documentation/onboard-and-configure-cortex-xdr/deployment-steps/step-1-activate-cortex-xdr/enable-access-to-required-panw-resources, https://www.paloaltonetworks.com/resources/datasheets/cortex-xdr-privacy
+
 ## Post-Quantum Cryptography (PQC)
 
-As of 2026-12, no PQC statement specific to Cortex XDR agent-to-tenant communication was found in Palo Alto documentation [UNVERIFIED: the search budget ran out before vendor docs were checked]. Palo Alto's PQC work centres on PAN-OS NGFW and Prisma Access (see the network firewall skills). Agent TLS and content/agent signing are vendor-controlled and should be assumed classical.
+As of 2026-12, no PQC statement specific to Cortex XDR agent-to-tenant communication was found in Cortex XDR documentation searched on 2026-12-05. Palo Alto's PQC work centres on PAN-OS NGFW and Prisma Access (see the network firewall skills). Agent TLS and content/agent signing are vendor-controlled and should be assumed classical.
 
 - Always ask Palo Alto for the agent-tenant TLS groups and the agent/content signing algorithm. Customers cannot configure them.
 - Always run XQL against endpoint software inventory (Host Insights) to find OpenSSL versions earlier than 3.5, OpenSSH earlier than 10.0 and old JDKs, all of which cannot negotiate ML-KEM. Cortex XDR has no native crypto/CBOM inventory [UNVERIFIED].
-- Never assume NGFW decryption or PQC policy covers the Cortex agent. Agent traffic is pinned and usually excluded from SSL decryption.
+- Never assume NGFW decryption or PQC policy covers the Cortex agent. Palo Alto recommends adding the agent FQDNs to the SSL Decryption Exclusion list, so the agent's own TLS is the only protection.
 - See the `pki` and `overview` skills for standards and migration order.
+
+Read `references/encryption.md` for storage and transport encryption, PQ status, actions and sources.

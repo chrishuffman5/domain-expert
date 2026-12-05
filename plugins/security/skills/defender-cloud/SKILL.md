@@ -395,18 +395,27 @@ When secure score is low:
 3. Within each control, use "Fix" button for Quick Fix eligible recommendations
 4. For manual remediations: assign to resource owner via "Assign owner" feature
 
+## Official Vendor Sources
+Cite and fetch only these domains for Microsoft Defender for Cloud; anything else needs owner vetting.
+- Vendor: Microsoft
+- Domains: `learn.microsoft.com`, `aka.ms`, `microsoft.com/security/blog`
+- Key pages: https://learn.microsoft.com/en-us/azure/defender-for-cloud/data-security , https://learn.microsoft.com/en-us/azure/azure-monitor/logs/customer-managed-keys , https://learn.microsoft.com/en-us/windows/win32/secauthn/tls-supported-groups-in-windows-11-24h2-and-later
+
 ## Post-Quantum Cryptography (PQC)
 
-As of 2026-12-04, no PQC-specific recommendation, standard or cryptographic inventory in Defender for Cloud was found in Microsoft documentation. Relevant inherited facts: Windows SChannel hybrid groups (X25519_MLKEM768) arrived in 2026 updates but are off by default; Azure Front Door Standard/Premium offers hybrid ML-KEM by default on the client leg; Application Gateway has no documented PQ TLS; Azure Key Vault has no PQC key types.
+As of 2026-12-05, no PQC-specific recommendation, standard or cryptographic inventory in Defender for Cloud was found in Microsoft documentation. Relevant inherited facts: Windows SChannel hybrid groups (`x25519_mlkem768` and others) are TLS 1.3 only, off by default, and need Windows Server 2025 build 29550+ or Windows 11 26100.8514+ (Learn, fetched 2026-12-05); Azure Front Door Standard/Premium offers hybrid ML-KEM by default on the client leg; Application Gateway has no documented PQ TLS; Azure Key Vault has no PQC key types.
 
 - Always build PQC posture as a custom Azure Policy initiative surfaced as a custom standard: Key Vault RSA/EC keys and certificates, App Gateway listeners (classical only), and VMs whose OS crypto stack lacks ML-KEM.
 - Always use Defender for Servers software inventory to find OpenSSL below 3.5 and Windows builds without the 2026 SChannel/CNG updates.
 - Never read the "latest TLS version" recommendations as PQC; they check protocol version, not key exchange group.
 - See the `pki`, `ad-cs` and `overview` skills for Microsoft PKI and standards.
 
+Read `references/encryption.md` for storage and transport encryption, PQ status, actions and sources.
+
 ## Reference Files
 
 Load these when you need deep architectural knowledge:
 
 - `references/architecture.md` -- Defender for Cloud architecture: CSPM data pipeline, Defender plan agent deployment, MDE integration, Log Analytics workspace relationship, Arc connectivity architecture, regulatory compliance assessment engine.
+- `references/encryption.md` -- Where Defender for Cloud data is stored and how it is encrypted (Log Analytics MMK/CMK, dedicated clusters, double encryption), transport channels, PQ status, actions, sources.
 - `references/vulnerability-management.md` -- Vulnerability-management-specific angle: attack path analysis (Defender CSPM), governance rules, CWPP deep-dive. Read when the user's intent is vuln scanning/prioritization rather than CSPM posture.

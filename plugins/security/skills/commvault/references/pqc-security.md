@@ -18,7 +18,7 @@ Research note (2026-12-05): the Commvault documentation page "Enabling Post Quan
 ## 2. Vendor PQC status
 
 - Commvault published "Future-Proofing Your Data: Post-Quantum Cryptography and Beyond" (blog) and a "post quantum cryptography" explainer page (located via search, not fetched).
-- On 2025-06-09 Commvault announced support for HQC (Hamming Quasi-Cyclic), adding to "CRYSTALS-Kyber, CRYSTALS-Dilithium, SPHINCS+, and FALCON" supported since August 2024 under its crypto-agility framework, "immediately available to all Commvault Cloud customers running software version CPR 2024 (11.36) and later", configured "often using a checkbox configuration", and described as helping "fortify network tunnels" (press release, fetched 2026-12-05) [UNVERIFIED: the release was read on a third-party newswire, not a Commvault-hosted page].
+- On 2025-06-09 Commvault announced support for HQC (Hamming Quasi-Cyclic), adding to "CRYSTALS-Kyber, CRYSTALS-Dilithium, SPHINCS+, and FALCON" supported since August 2024 under its crypto-agility framework, "immediately available to all Commvault Cloud customers running software version CPR 2024 (11.36) and later", configured "often using a checkbox configuration", and described as helping "fortify network tunnels" (Commvault press release on commvault.com, fetched 2026-12-05).
 - The "Enabling Post Quantum Cryptography" doc (fetched 2026-12-05) covers the CommServe, Web Server, MediaAgent and client computers (Windows and Linux) in a CommCell. It documents only `kyber1024` (KEM) and `dilithium3` (certificates); it does not mention ML-KEM, SPHINCS+, FALCON or HQC settings, and it does not state the default (treat it as off until the settings are added). PQC "is supported only for fresh CommCell installations."
 - Algorithm naming: `kyber1024` and `dilithium3` are the pre-standard CRYSTALS names. Whether Commvault's implementation matches final FIPS 203 ML-KEM-1024 / FIPS 204 ML-DSA-65 is not stated, and whether the KEM is used pure or hybrid with a classical exchange is not stated [UNVERIFIED].
 - HQC is a NIST-selected backup KEM (March 2025) with no final FIPS standard as of this writing, so it cannot be FIPS-validated; treat it as defense in depth, not a compliance control [UNVERIFIED: NIST HQC draft standard status as of 2026-12].
@@ -66,6 +66,7 @@ tshark -i eth0 -Y 'tls.handshake.type == 1' -T fields -e ip.dst -e tls.handshake
 ## 7. Sources
 
 - https://documentation.commvault.com/v11/software/enabling_post_quantum_cryptography.html ("Enabling Post Quantum Cryptography", fetched 2026-12-05)
+- https://www.commvault.com/news/commvault-unveils-new-post-quantum-cryptography-capabilities-to-help-customers-protect-data-from-a-new-generation-of-security-threats (2025-06-09 HQC press release, fetched 2026-12-05)
 - https://www.commvault.com/blogs/future-proofing-your-data-post-quantum-cryptography-and-beyond (located via search 2026-12-04, not fetched)
 - https://www.commvault.com/explore/post-quantum-cryptography (located via search 2026-12-04, not fetched)
 - https://docs.aws.amazon.com/sdkref/latest/guide/pqtls-details.html (verified by another agent in this project, 2026-12-04)

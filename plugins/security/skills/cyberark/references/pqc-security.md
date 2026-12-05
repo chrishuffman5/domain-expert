@@ -1,6 +1,6 @@
 # CyberArk PAM and Conjur: Post-Quantum Cryptography (PQC)
 
-Last verified: 2026-12-04 against vendor documentation. Claims marked [UNVERIFIED] were not confirmed in a vendor source.
+Last verified: 2026-12-05 against vendor documentation (docs.cyberark.com was not reachable from this environment on 2026-12-05; CyberArk-specific markers remain). Claims marked [UNVERIFIED] were not confirmed in a vendor source.
 
 No PQC product support or roadmap was found in CyberArk documentation for PAM Self-Hosted, Privilege Cloud, PSM, CPM, Conjur, or Secrets Hub as of 2026-12-04. CyberArk publishes general PQC guidance (blog posts on post-quantum identity security and "building resilience while padlocks still work"), but no product algorithms, versions, or settings. The CyberArk pages could not be retrieved in this pass. Machine-identity and certificate PQC (the former Venafi portfolio) is covered by the `venafi` skill.
 
@@ -11,7 +11,7 @@ This file maps where CyberArk components use public-key crypto, what they inheri
 | Component / link | Public-key crypto used | Quantum risk | Priority |
 |---|---|---|---|
 | PVWA (IIS) to browsers and REST clients | TLS via Windows SChannel | Harvest-now-decrypt-later (HNDL) on credentials retrieved via UI/REST | Urgent |
-| Components (PVWA, CPM, PSM, CP/AAM, PTA) to Digital Vault, port 1858 | CyberArk proprietary protocol; key exchange details not published [UNVERIFIED] | HNDL on every password retrieval and rotation if the key exchange is classical | Urgent |
+| Components (PVWA, CPM, PSM, CP/AAM, PTA) to Digital Vault, port 1858 | CyberArk Vault protocol; CyberArk documents a "Configure TLS protocol for the Vault" procedure (located via search 2026-12-05, not fetched), but the negotiated key exchange is not stated in pages read [UNVERIFIED] | HNDL on every password retrieval and rotation if the key exchange is classical | Urgent |
 | Digital Vault storage | AES-256 per object (Safe key + Server key + Master key chain) | Not quantum-vulnerable at 256 bits | None |
 | Primary Vault to DR Vault replication | CyberArk Vault protocol [UNVERIFIED key exchange] | HNDL on the full encrypted Vault data stream (objects stay AES-256 inside) | Medium |
 | Vault Server/Master keys, often in an HSM or on the Master CD | Symmetric, plus HSM vendor crypto | Low for the AES keys; check the HSM's own PQC status | Low |
@@ -28,7 +28,7 @@ This file maps where CyberArk components use public-key crypto, what they inheri
 ## Vendor and inherited PQC status
 
 - **CyberArk:** no product PQC statement (ML-KEM, ML-DSA, hybrid TLS, PQ SSH) found in documentation.
-- **Windows components (PVWA, CCP, PSM, CPM on Windows Server):** TLS comes from SChannel. Microsoft's quantum-safe program (Aug 2025) said hybrid TLS in SymCrypt-OpenSSL 1.9.0 "will be coming to Windows TLS stack soon". Check the Windows Server build in use for hybrid ML-KEM TLS support before assuming any [UNVERIFIED for specific Windows Server versions].
+- **Windows components (PVWA, CCP, PSM, CPM on Windows Server):** TLS comes from SChannel. Microsoft Learn (fetched 2026-12-05) lists SChannel hybrid groups `x25519_mlkem768`, `secp256r1_mlkem768` and `secp384r1_mlkem1024` (TLS 1.3 only), disabled by default and enabled through the ECC Curve Order policy or the TLS cmdlets. Minimum builds: Windows Server 2025 build 29550 (described as Windows Insider Preview), Windows 11 24H2/25H2 26100.8514. Current production Windows Server builds therefore offer classical groups only unless you are on those builds and enable the groups.
 - **PSMP (Linux):** SSH key exchange comes from the host's OpenSSH, so a PQ KEX (`mlkem768x25519-sha256`, `sntrup761x25519-sha512`) depends on the PSMP host OS and the OpenSSH version CyberArk supports for PSMP [UNVERIFIED: CyberArk PSMP OpenSSH support matrix not checked].
 - **Conjur:** the server image builds on `cyberark/ubuntu-ruby-fips`. NGINX TLS groups follow that image's OpenSSL. PQ hybrid TLS needs OpenSSL 3.5+ in the image and a FIPS provider that permits ML-KEM [UNVERIFIED for current Conjur Enterprise appliance builds]. Conjur access-token signing uses RSA-2048 (Slosilo); no ML-DSA option.
 - **Privilege Cloud / Conjur Cloud / Secrets Hub (SaaS):** endpoint TLS is operated by CyberArk; no PQ TLS statement found [UNVERIFIED].
@@ -75,7 +75,7 @@ ssh -v -p 22 user@psm.example.com 2>&1 | grep 'kex: algorithm'
 - No published CyberArk PQC roadmap for the Vault protocol, PSM/PSMP, Conjur, Privilege Cloud, or Secrets Hub [UNVERIFIED: vendor blog pages not retrievable in this pass].
 - Vault protocol (1858) key-exchange algorithm is not publicly documented.
 - Conjur token signing is RSA-only per the open-source Slosilo implementation.
-- Windows SChannel hybrid TLS availability by Windows Server version decides PVWA/CCP/PSM status.
+- Windows SChannel hybrid TLS availability by Windows Server version decides PVWA/CCP/PSM status (see the Learn page below: off by default, Server 2025 build 29550+).
 
 ## Sources
 
@@ -86,4 +86,6 @@ ssh -v -p 22 user@psm.example.com 2>&1 | grep 'kex: algorithm'
 - https://www.cyberark.com/resources/least-privilege/post-quantum-identity-security-moving-from-risk-to-readiness (vendor general guidance; not retrievable, robots.txt unreachable)
 - https://www.cyberark.com/resources/zero-trust/post-quantum-cryptography-pqc-how-to-build-resilience-while-padlocks-still-work (vendor general guidance; not fetched)
 - https://www.microsoft.com/en-us/security/blog/2025/08/20/quantum-safe-security-progress-towards-next-generation-cryptography/ (Windows TLS / SymCrypt; fetched 2026-12-04)
+- https://learn.microsoft.com/en-us/windows/win32/secauthn/tls-supported-groups-in-windows-11-24h2-and-later (SChannel ML-KEM groups, defaults, minimum builds; fetched 2026-12-05)
+- https://docs.cyberark.com/pam-self-hosted/latest/en/content/pas%20inst/tls-configure-vault.htm (Configure TLS protocol for the Vault; located via search 2026-12-05, not fetched)
 - https://csrc.nist.gov/pubs/fips/203/final, https://csrc.nist.gov/pubs/ir/8547/ipd (standards and transition timeline)

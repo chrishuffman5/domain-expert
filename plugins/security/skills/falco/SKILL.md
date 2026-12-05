@@ -459,36 +459,40 @@ Covers eBPF ring buffer sizing, event drop diagnosis, and rule-condition perform
 
 ```bash
 # Add Falco Helm repo
-helm repo add falcosecurity https://falcosecurity.github.io/charts
-helm repo update
+helm repo add falcosecurity https://falcosecurity.github.io/charts && helm repo update
 
 # Install Falco with modern eBPF driver
 helm install falco falcosecurity/falco \
-  --namespace falco \
-  --create-namespace \
+  --namespace falco --create-namespace \
   --set driver.kind=modern_ebpf \
   --set falcosidekick.enabled=true \
   --set falcosidekick.webui.enabled=true \
   --set collectors.kubernetes.enabled=true  # K8s metadata enrichment
 
-# Verify Falco is running
 kubectl get pods -n falco
 kubectl logs -n falco ds/falco | grep "Falco initialized"
 ```
 
+## Official Vendor Sources
+Cite and fetch only these domains for Falco; anything else needs owner vetting.
+- Vendor: The Falco Project (falcosecurity, CNCF)
+- Domains: `falco.org`, `github.com/falcosecurity`, `falcosecurity.github.io`
+- Key pages: https://falco.org/blog/falco-0-43-0/, https://github.com/falcosecurity/falco/blob/master/falco.yaml
+
 ## Post-Quantum Cryptography (PQC)
 
-As of 2026-12, Falco has no documented PQC configuration. Its TLS surfaces are the embedded webserver (`webserver.ssl_enabled`), `http_output` (with optional mutual TLS) and the gRPC output, which was deprecated in 0.43 (https://falco.org/blog/falco-0-43-0/, located via search 2026-12-04, not fetched). All of them inherit Falco's bundled OpenSSL, so hybrid ML-KEM is possible only if that build is OpenSSL 3.5+ [UNVERIFIED for current release artifacts].
+As of 2026-12, Falco has no documented PQC configuration. Its TLS surfaces are the embedded webserver (`webserver.ssl_enabled`), `http_output` (with optional mutual TLS) and the gRPC output, which was deprecated in 0.43 (https://falco.org/blog/falco-0-43-0/, fetched 2026-12-05). All of them inherit Falco's bundled OpenSSL, so hybrid ML-KEM is possible only if that build is OpenSSL 3.5+ [UNVERIFIED for current release artifacts].
 
 - Always send alerts over `http_output` with mutual TLS to a local Falcosidekick or collector rather than across networks. Falcosidekick is Go, so build it with Go 1.24+ and a go.mod `go` line of 1.24 or higher to get X25519MLKEM768 by default.
 - Never expose the webserver or the deprecated gRPC endpoint beyond the node or pod network. Migrate gRPC consumers to `http_output` or Falcosidekick.
 - Release artifacts and rules are signed with Cosign/Sigstore (ECDSA, classical). Verify the signatures anyway, and treat rule distribution as a classical-trust channel. See the `pki` skill for signature migration.
 
-## Reference Files
+Read `references/encryption.md` for storage and transport encryption, PQ status, actions and sources.
 
-Load these when you need deep architectural knowledge:
+## Reference Files
 
 - `references/architecture.md` -- Falco kernel architecture: eBPF probe design, ring buffer mechanics, Falco rule evaluation pipeline, plugin framework internals, Falcosidekick routing logic, falco-talon response engine, kernel driver compatibility matrix.
 - `references/default-rules.md` -- Full categorized list of Falco's 70+ default rules (container/process, sensitive file access, privilege escalation, Kubernetes, network).
+- `references/encryption.md` -- `falco.yaml` TLS defaults (webserver, `http_output` mTLS), gRPC deprecation, storage, PQ status, actions, sources.
 - `references/plugin-examples.md` -- AWS CloudTrail plugin setup, rule fields, and example rules; Kubernetes Audit plugin example rule.
 - `references/performance-tuning.md` -- eBPF ring buffer tuning, event drop diagnosis, and rule condition performance optimization.

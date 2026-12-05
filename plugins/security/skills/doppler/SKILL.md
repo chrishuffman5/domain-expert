@@ -348,6 +348,12 @@ CMD ["doppler", "run", "--", "node", "server.js"]
 
 Doppler references (similar to AKV references) allow some integrations to reference secret names rather than values, resolving dynamically. Check specific integration docs for support.
 
+## Official Vendor Sources
+Cite and fetch only these domains for Doppler; anything else needs owner vetting.
+- Vendor: Doppler (inherited stacks: Cloudflare `developers.cloudflare.com`, Go `go.dev`)
+- Domains: `docs.doppler.com`, `github.com/DopplerHQ`
+- Key pages: https://docs.doppler.com/docs/security-fact-sheet , https://docs.doppler.com/docs/enterprise-key-management , https://github.com/DopplerHQ/cli/blob/master/go.mod
+
 ## Post-Quantum Cryptography (PQC)
 
 As of 2026-12, Doppler publishes no PQC support or roadmap. At-rest encryption (AES-GCM with 256-bit keys) is already quantum-resistant. In transit, hybrid `X25519MLKEM768` is inherited: Cloudflare's edge offers it on TLS 1.3, and the Go-based CLI and operator offer it by default. The Cloudflare-to-origin hop is not documented.
@@ -356,4 +362,4 @@ As of 2026-12, Doppler publishes no PQC support or roadmap. At-rest encryption (
 - Never use `--no-verify-tls` or `GODEBUG=tlsmlkem=0` outside short-lived debugging.
 - Keep service tokens short-lived and scoped, and rotate secret values. A captured token or value stays useful until revoked, whatever the crypto.
 
-Read `references/pqc-security.md` for the exposure inventory, inherited status, verification commands, and gaps.
+Read `references/encryption.md` for storage and transport encryption, PQ status, actions and sources. Read `references/pqc-security.md` for the exposure inventory, inherited status, verification commands, and gaps.

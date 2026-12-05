@@ -1,6 +1,6 @@
 # EJBCA Post-Quantum Cryptography (PQC)
 
-Last verified: 2026-12-04 against vendor documentation. Claims marked [UNVERIFIED] were not confirmed in a vendor source.
+Last verified: 2026-12-05 against vendor documentation (partial re-check: Chrome P-256 CA distrust announcement). Claims marked [UNVERIFIED] were not confirmed in a vendor source.
 
 Standards background (FIPS 203/204/205, LAMPS RFCs, composite vs dual chain) is in the `pki` skill's PQC reference.
 
@@ -59,7 +59,7 @@ In the Admin UI, Crypto Tokens list the key algorithm per alias; CA Activation /
 
 - Test production-scale CRL generation early: PQC signatures are not hash-and-sign, so large CRLs stream the full data to the HSM and can hit HSM network limits. Partition CRLs or use OCSP.
 - Keep CA keys in HSMs with PQC firmware roadmaps; ask vendors for ML-DSA/SLH-DSA firmware dates.
-- Never create classical CAs on secp256r1 (P-256) keys if browsers trust them: Chrome intends to stop trusting ECDSA P-256 CA keys from 2027-03-15 (Google, 2026-12-03); whether privately installed roots are in scope is [UNVERIFIED]. Use secp384r1 or RSA-3072+.
+- Never create classical CAs on secp256r1 (P-256) keys if browsers trust them: Chrome intends to stop trusting ECDSA P-256 CA keys from 2027-03-15 (Google, 2026-12-03); whether privately installed roots are in scope is not stated by Google [UNVERIFIED]. Use secp384r1 or RSA-3072+.
 - Run a parallel PQC hierarchy; cross-certify or dual-publish for legacy relying parties.
 - Shorten leaf validity in profiles and automate via ACME/EST/CMP.
 - Front admin and enrollment endpoints with TLS 1.3 + hybrid ML-KEM.

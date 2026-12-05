@@ -173,10 +173,18 @@ for asset_id in response['body']['resources']:
     print(details['body']['resources'])
 ```
 
+## Official Vendor Sources
+Cite and fetch only these domains for Falcon Surface; anything else needs owner vetting.
+- Vendor: CrowdStrike
+- Domains: `crowdstrike.com`, `www.crowdstrike.com`, `trust.crowdstrike.com`
+- Key pages: https://crowdstrike.com/products/security-and-it-operations/falcon-surface/faq, https://www.crowdstrike.com/en-us/resources/data-sheets/falcon-surface/, https://trust.crowdstrike.com/
+
 ## Post-Quantum Cryptography (PQC)
 
-As of 2026-12, No PQC support or roadmap was found in vendor documentation as of 2026-12-04 [UNVERIFIED: vendor docs were not checked because the search budget ran out]. Falcon Surface is an external attack surface management (EASM) scanner and holds no customer crypto, so its PQC role is discovery: it finds internet-facing TLS services and certificates (see the TLS/SSL exposure checks above).
+As of 2026-12, no PQC support or roadmap was found on crowdstrike.com or trust.crowdstrike.com (checked 2026-12-05) [UNVERIFIED: absence only; Falcon console docs are behind login]. Falcon Surface is an external attack surface management (EASM) scanner and holds no customer crypto, so its PQC role is discovery: it finds internet-facing TLS services and certificates (see the TLS/SSL exposure checks above).
 
 - Always export the TLS/certificate findings as a starting inventory of public endpoints that need hybrid ML-KEM. Prioritise long-lived data channels: VPN portals, APIs and file transfer.
 - Never read "no weak cipher finding" as "quantum-safe". Whether Falcon Surface reports the negotiated key-exchange group (for example X25519MLKEM768) is not documented [UNVERIFIED]. Confirm it per host with `openssl s_client -connect host:443 -groups X25519MLKEM768 -tls1_3` (OpenSSL 3.5+).
 - See the `pki` skill for certificate migration and the `crowdstrike` skill for internal (sensor-based) inventory.
+
+Read `references/encryption.md` for storage and transport encryption, PQ status, actions and sources.

@@ -258,6 +258,12 @@ example.com. IN CAA 0 iodef "mailto:security@example.com"
 3. **Limit signing to CI/CD pipeline**: Never allow developers to sign with production keys locally
 4. **Timestamp all signatures**: Timestamps extend validity beyond certificate expiry for already-signed code
 
+## Official Vendor Sources
+Cite and fetch only these domains for DigiCert; anything else needs owner vetting.
+- Vendor: DigiCert (Chrome trust-policy claims: Google, `blog.google`)
+- Domains: `digicert.com`, `docs.digicert.com`, `dev.digicert.com`, `knowledge.digicert.com`
+- Key pages: https://docs.digicert.com/en/platform-overview/digicert-solutions-for-post-quantum-computing.html , https://docs.digicert.com/en/trust-lifecycle-manager/post-quantum-cryptography-pqc.html , https://docs.digicert.com/en/digicert-private-ca/set-up-a-private-ca/set-up-hsms-and-keypools/key-management.html , https://www.digicert.com/legal-repository/security
+
 ## Post-Quantum Cryptography (PQC)
 
 As of 2026-12, DigiCert issues private ML-DSA, SLH-DSA, and ML-KEM certificates (Private CA; TLM/Device Trust/Software Trust Manager support ML-DSA and SLH-DSA), offers Quantum Central for discovery, and does not issue publicly trusted PQC certificates from CertCentral.
@@ -267,4 +273,4 @@ As of 2026-12, DigiCert issues private ML-DSA, SLH-DSA, and ML-KEM certificates 
 - Never plan on SLH-DSA outside U.S. data centers; it needs DigiCert's U.S.-only PQC HSM.
 - Always check which issuing CA (intermediate and root) and CA key type each public TLS certificate chains to: Chrome intends to stop trusting ECDSA P-256 CA keys from 2027-03-15 (Google: https://blog.google/security/keeping-https-connections-safe-in-chrome/, fetched 2026-12-05). Reissue affected certificates under a non-P-256 hierarchy before then.
 
-Read `references/pqc-security.md` for the per-product algorithm matrix, TLM/TrustEdge workflows, and verification.
+Read `references/encryption.md` for storage and transport encryption, PQ status, actions and sources. Read `references/pqc-security.md` for the per-product algorithm matrix, TLM/TrustEdge workflows, and verification.

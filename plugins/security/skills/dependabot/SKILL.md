@@ -446,6 +446,12 @@ Expected response time: 48 hours.
 
 ---
 
+## Official Vendor Sources
+Cite and fetch only these domains for Dependabot (GitHub); anything else needs owner vetting.
+- Vendor: GitHub (Dependabot is a GitHub service)
+- Domains: `docs.github.com`, `github.blog`
+- Key pages: https://docs.github.com/en/code-security/how-tos/secure-your-supply-chain/manage-your-dependency-security/configuring-access-to-private-registries-for-dependabot , https://docs.github.com/en/enterprise-cloud@latest/actions/concepts/security/secrets
+
 ## Post-Quantum Cryptography (PQC)
 
 As of 2026-12, Dependabot has no PQC-specific feature; its role is keeping crypto providers current so PQC arrives through upgrades. GitHub's PQC tooling is on the CodeQL side ("Addressing post-quantum cryptography with CodeQL", GitHub blog, located via search 2026-12-04, not fetched).
@@ -453,3 +459,5 @@ As of 2026-12, Dependabot has no PQC-specific feature; its role is keeping crypt
 - Always enable version updates (not only security updates) for crypto providers and toolchains: OpenSSL-bundling images, Go (`go.mod` `go` line >= 1.24 is required for the X25519MLKEM768 default), JDK base images, BouncyCastle, pyca/cryptography, Node 22.20+/24.9+.
 - Always group crypto-library updates so they are reviewed together and never `ignore` majors on them indefinitely.
 - Never rely on Dependabot alerts for PQC; quantum vulnerability is not a CVE. See the `appsec` skill for the inventory workflow.
+
+Read `references/encryption.md` for storage and transport encryption, PQ status, actions and sources.

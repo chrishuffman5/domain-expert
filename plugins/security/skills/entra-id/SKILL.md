@@ -250,6 +250,12 @@ Cloud Infrastructure Entitlement Management:
 6. **Stale guest accounts** -- B2B guests accumulate and are rarely cleaned up. Use access reviews for guest accounts.
 7. **Cloud-only emergency without PHS** -- If using PTA or federation and on-premises goes down, nobody can authenticate. Enable PHS as a backup.
 
+## Official Vendor Sources
+Cite and fetch only these domains for Microsoft Entra ID; anything else needs owner vetting.
+- Vendor: Microsoft
+- Domains: `learn.microsoft.com`, `microsoft.com`, `techcommunity.microsoft.com/blog`
+- Key pages: https://learn.microsoft.com/en-us/entra/fundamentals/data-protection-considerations, https://learn.microsoft.com/troubleshoot/azure/active-directory/enable-support-tls-environment, https://microsoft.com/en-us/security/blog/2026/06/30/microsoft-advances-quantum-safe-security-as-the-risk-timeline-shifts
+
 ## Post-Quantum Cryptography (PQC)
 
 As of 2026-12, Entra ID signs tokens with RS256 and Microsoft has announced no ML-DSA token or SAML signing. Microsoft's Quantum Safe Program targets products and services transitioned to PQC by 2029. Hybrid ML-KEM on Entra sign-in endpoints is not confirmed in Microsoft docs, so test it.
@@ -259,12 +265,14 @@ As of 2026-12, Entra ID signs tokens with RS256 and Microsoft has announced no M
 - Always keep SAML apps on SHA-256 and metadata URLs, and OIDC apps validating by JWKS `kid`, so a future algorithm change is a rollover.
 - Prefer managed identities and workload identity federation over certificate credentials: there is then no private key of yours to migrate.
 
-Read `references/pqc-security.md` for the exposure inventory, client-side configuration, verification commands, and gaps.
+Read `references/encryption.md` for storage and transport encryption, PQ status, actions and sources, and `references/pqc-security.md` for the exposure inventory, client-side configuration, verification commands, and gaps.
 
 ## Reference Files
 
 Load these for deep knowledge:
 - `references/architecture.md` -- Entra ID internals: tenant model, token issuance, directory sync, authentication flows, licensing tiers, and Graph API patterns.
+- `references/encryption.md` -- Microsoft's at-rest algorithms, TLS 1.2/1.3 enforcement, hybrid-agent TLS, PQ status, actions, sources
+- `references/pqc-security.md` -- PQC exposure inventory, client-side configuration, verification
 - `references/best-practices.md` -- Entra ID hardening: CA policy framework (baseline + targeted), PIM configuration, app registration security, B2B governance, monitoring and alerting.
 
 ## Diagnostic Scripts

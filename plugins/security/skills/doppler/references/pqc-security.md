@@ -1,8 +1,8 @@
 # Doppler: Post-Quantum Cryptography (PQC)
 
-Last verified: 2026-12-04 against vendor documentation. Claims marked [UNVERIFIED] were not confirmed in a vendor source.
+Last verified: 2026-12-05 against vendor documentation (Security Fact Sheet re-checked). Claims marked [UNVERIFIED] were not confirmed in a vendor source.
 
-No PQC support or roadmap found in Doppler's documentation as of 2026-12-04 (the Security Fact Sheet does not mention post-quantum cryptography). Doppler still inherits hybrid post-quantum key exchange on parts of the path, from Cloudflare (its edge) and from Go (its CLI and Kubernetes operator). This file covers what is inherited, what is not, and how to check.
+No PQC support or roadmap found in Doppler's documentation as of 2026-12-05 (the Security Fact Sheet does not mention post-quantum cryptography). Doppler still inherits hybrid post-quantum key exchange on parts of the path, from Cloudflare (its edge) and from Go (its CLI and Kubernetes operator). This file covers what is inherited, what is not, and how to check.
 
 ## Quantum exposure inventory
 
@@ -65,7 +65,7 @@ To confirm what your own runtime negotiates, capture a handshake and check the S
 
 ## Sources
 
-- https://docs.doppler.com/docs/security-fact-sheet (fetched 2026-12-04)
+- https://docs.doppler.com/docs/security-fact-sheet (fetched 2026-12-05)
 - https://docs.doppler.com/docs/enterprise-key-management (referenced; not fetched)
 - https://github.com/DopplerHQ/cli/blob/master/go.mod and https://github.com/DopplerHQ/cli/blob/master/pkg/http/http.go (fetched 2026-12-04)
 - https://github.com/DopplerHQ/kubernetes-operator/blob/main/go.mod (fetched 2026-12-04)

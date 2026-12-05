@@ -1,6 +1,6 @@
 # DigiCert Post-Quantum Cryptography (PQC)
 
-Last verified: 2026-12-04 against vendor documentation. Claims marked [UNVERIFIED] were not confirmed in a vendor source.
+Last verified: 2026-12-05 against vendor documentation (partial re-check: Chrome P-256 CA distrust announcement). Claims marked [UNVERIFIED] were not confirmed in a vendor source.
 
 Standards background is in the `pki` skill's PQC reference.
 

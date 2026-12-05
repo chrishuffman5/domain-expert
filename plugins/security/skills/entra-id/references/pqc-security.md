@@ -1,6 +1,6 @@
 # Microsoft Entra ID: Post-Quantum Cryptography
 
-Last verified: 2026-12-04 against vendor documentation. Claims marked [UNVERIFIED] were not confirmed in a vendor source.
+Last verified: 2026-12-05 against vendor documentation. Claims marked [UNVERIFIED] were not confirmed in a vendor source.
 
 Entra ID is a Microsoft-operated SaaS identity provider: key exchange on its endpoints and the token-signing algorithm are Microsoft's decisions. Your levers are the clients and apps you run, the certificates you upload (app credentials, SAML, CBA), and federation partners. Standards primer: `pki` and `overview` skills.
 
@@ -37,7 +37,7 @@ Enable-TlsEccCurve -Name "X25519_MLKEM768" -Position 0   # spelling as Get-TlsEc
 Get-TlsEccCurve
 ```
 
-- MSAL apps inherit the runtime TLS stack: .NET 10 on Windows uses SChannel (enable groups as above), on Linux OpenSSL 3.5+; Java needs JDK 27+ (JEP 527); Go 1.24+ with go.mod `go` >= 1.24; Node 22.20+/24.9+; Python uses the linked OpenSSL (3.5+).
+- MSAL apps inherit the runtime TLS stack: .NET 10 on Windows uses SChannel (enable groups as above), on Linux OpenSSL 3.5+; Java needs a JDK that delivers OpenJDK JEP 527 (still Candidate with no target release as of 2026-12-05); Go 1.24+ with go.mod `go` >= 1.24; Node 22.20+/24.9+; Python uses the linked OpenSSL (3.5+).
 - SAML apps: set signing to SHA-256, shorten SAML signing certificate lifetime when you create or roll a new one, and point the app at the Entra federation metadata URL instead of a pinned certificate so a future algorithm change is a rollover.
 - App credentials: prefer managed identities and workload identity federation over certificate or secret credentials; there is then no long-lived private key of yours to migrate.
 
@@ -79,5 +79,5 @@ A corporate TLS-inspection proxy (Zscaler, Netskope, Defender for Cloud Apps ses
 - https://techcommunity.microsoft.com/blog/post-quantum-crypto-tech-blog/windows-tls-1-3-and-post-quantum-crypto-faq/4556389 (fetched 2026-12-04, wave-1 research)
 - https://learn.microsoft.com/windows-server/identity/ad-cs/ml-dsa-overview (fetched 2026-12-04, wave-1 research)
 - https://docs.aws.amazon.com/sdkref/latest/guide/pqtls-details.html (secondary: runtime PQ TLS minimums for .NET/Node/Java; fetched 2026-12-04, wave-1 research)
-- https://openjdk.org/jeps/527 (fetched 2026-12-04, wave-1 research)
+- https://openjdk.org/jeps/527 (re-fetched 2026-12-05: status Candidate, no release)
 - https://www.rfc-editor.org/rfc/rfc9964 (ML-DSA for JOSE and COSE; confirmed by wave-1 research, not re-fetched)
