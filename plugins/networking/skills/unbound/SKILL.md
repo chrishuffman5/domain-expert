@@ -237,6 +237,13 @@ so-reuseport: yes                          # distribute sockets across threads
 5. **qname-minimisation breaking legacy authoritative servers** -- Some old authoritative servers do not handle minimized queries correctly. Use `qname-minimisation-strict: no` (default) to fall back gracefully.
 6. **OPNsense custom options overwritten on upgrade** -- Custom unbound.conf edits outside the GUI may be overwritten during OPNsense upgrades. Use the GUI "Custom options" field instead.
 
+## Official Vendor Sources
+Cite and fetch only these domains for Unbound; anything else needs owner vetting.
+- Vendor: NLnet Labs
+- Domains: `unbound.docs.nlnetlabs.nl`, `nlnetlabs.nl`, `github.com/NLnetLabs`
+- Key pages: https://unbound.docs.nlnetlabs.nl/en/latest/manpages/unbound.conf.html, https://unbound.docs.nlnetlabs.nl/en/latest/topics/privacy/dns-over-quic.html
+- Embedded runtime: OpenSSL (`openssl-library.org`)
+
 ## Post-Quantum Cryptography (PQC)
 
 As of 2026-12, Unbound has no PQC-specific option or statement; DoT/DoH (incoming and `forward-tls-upstream`) negotiate hybrid `X25519MLKEM768` only when Unbound is linked to OpenSSL 3.5+, and DNSSEC validation supports no PQC algorithm.
@@ -246,9 +253,10 @@ As of 2026-12, Unbound has no PQC-specific option or statement; DoT/DoH (incomin
 - **Always treat the forwarder leg as the priority**: it aggregates every client's queries and is only PQ if the upstream also supports ML-KEM.
 - **Never expect PQC-signed zones to validate**: an unsupported algorithm makes the zone insecure (not bogus), and PQC signatures blow past `edns-buffer-size: 1232`.
 
-Read `references/pqc-security.md` for the exposure inventory, OpenSSL inheritance, DNSSEC size impact, verification and interim hardening.
+Read `references/encryption.md` for storage and transport encryption, PQ status, actions and sources; read `references/pqc-security.md` for the exposure inventory, OpenSSL inheritance, DNSSEC size impact, verification and interim hardening.
 
 ## Reference Files
 
 - `references/architecture.md` -- Recursive resolver architecture, DNSSEC, DoT/DoH, modules, pfSense/OPNsense/Pi-hole
+- `references/encryption.md` -- Storage (cache, keys) and transport (DoT/DoH/DoQ, upstream TLS, unbound-control) encryption, PQ status, actions, sources
 - `references/pqc-security.md` -- PQC: DoT/DoH via OpenSSL 3.5, DNSSEC PQC status and sizes, verification

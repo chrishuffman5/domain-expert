@@ -294,15 +294,21 @@ resource "nsxt_policy_group" "web_servers" {
 
 7. **Ignoring NSX Manager cluster health** -- NSX Manager runs both management and control plane. If the cluster loses quorum, new DFW rules and segment changes cannot be deployed even though existing policies continue to be enforced.
 
+## Official Vendor Sources
+Cite and fetch only these domains for VMware NSX; anything else needs owner vetting.
+- Vendor: Broadcom (VMware)
+- Domains: `techdocs.broadcom.com`, `knowledge.broadcom.com`
+- Key pages: https://techdocs.broadcom.com/us/en/vmware-cis/nsx/vmware-nsx/4-0/administration-guide/virtual-private-network-vpn/adding-profiles/add-ike-profiles.html, https://techdocs.broadcom.com/us/en/vmware-cis/nsx/vmware-nsx/4-2/administration-guide/operations-and-management/managing-the-nsx-manager-cluster/update-api-service-configuration-of-the-nsx-manager-cluster.html
+
 ## Post-Quantum Cryptography (PQC)
 
-As of 2026-12, no NSX PQC support or roadmap was found in vendor documentation. Edge IPsec/L2 VPN, Manager/Federation TLS and NSX ALB use classical key exchange only, and Geneve/RTEP overlay traffic is not encrypted at all.
+As of 2026-12, no NSX PQC support or roadmap was found in Broadcom documentation; IKE profiles offer only classical DH groups (up to 21) and the Manager API service has no key-exchange group setting. Edge IPsec/L2 VPN, Manager/Federation TLS and NSX ALB use classical key exchange only, and Geneve/RTEP overlay traffic is not encrypted at all.
 
 - Always use IKEv2, AES-256-GCM, DH group 20/21, PFS and short SA lifetimes on Edge IPsec profiles. Disable IKEv1.
 - Never send Federation RTEP or L2 VPN traffic across untrusted links without an encrypted underlay. Prefer a PQ-capable IPsec gateway or MACsec beneath it.
 - Terminate inter-site tunnels that need PQ now on a PQ-capable gateway beside the Edge (see the `ipsec` skill), and front Manager API access with a hybrid-TLS proxy or management network.
 
-Read `references/pqc-security.md` for the exposure inventory, verification commands and interim hardening.
+Read `references/encryption.md` for storage and transport encryption, PQ status, actions and sources; read `references/pqc-security.md` for the exposure inventory, verification commands and interim hardening.
 
 ## Version-Specific Guidance
 
@@ -316,4 +322,5 @@ Load these when you need deep knowledge:
 
 - `references/architecture.md` -- Manager cluster internals, transport node lifecycle, DFW pipeline, T0/T1 data path, Federation architecture, N-VDS vs VDS. Read for "how does X work" questions.
 - `references/diagnostics.md` -- Central CLI commands, NSX Manager API debugging, DFW rule statistics, overlay connectivity testing, Edge BGP troubleshooting. Read when troubleshooting.
+- `references/encryption.md` -- Storage and transport encryption (Manager API TLS, IPsec/L2 VPN, overlay), PQ status, actions, sources.
 - `references/pqc-security.md` -- Post-quantum exposure inventory, vendor PQC status, configuration, verification, interim hardening. Read for any PQC, ML-KEM, ML-DSA, harvest-now-decrypt-later or CNSA 2.0 question.

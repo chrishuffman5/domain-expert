@@ -317,6 +317,12 @@ This command was removed in Podman 5.x (RHEL 10). Migrate to Quadlet `.container
 **6. Docker Hub rate limiting**
 Anonymous pulls from Docker Hub are rate-limited. Use `podman login docker.io` or configure a mirror in `registries.conf`.
 
+## Official Vendor Sources
+Cite and fetch only these domains for Podman on RHEL; anything else needs owner vetting.
+- Vendor: Red Hat (Podman and containers are Red Hat-led projects)
+- Domains: `docs.redhat.com`, `access.redhat.com`, `www.redhat.com`, `podman.io`, `docs.podman.io`, `github.com/containers`
+- Key pages: https://docs.podman.io/en/latest/markdown/podman-push.1.html, https://github.com/containers/image/blob/main/docs/containers-registries.conf.5.md, https://access.redhat.com/security/pqc/rhel
+
 ## Post-Quantum Cryptography (PQC)
 
 As of 2026-12, Podman has no PQC settings of its own: registry TLS uses RHEL's Go runtime, which negotiates hybrid ML-KEM out of the box on RHEL 10.1+ (Go 1.26 on 10.2: `X25519MLKEM768`, `SecP256r1MLKEM768`, `SecP384r1MLKEM1024`), and on RHEL 10.2 Red Hat lists Podman image signing as PQ-capable after its signing backend moved to Sequoia-PGP.
@@ -326,6 +332,8 @@ As of 2026-12, Podman has no PQC settings of its own: registry TLS uses RHEL's G
 - Never assume a registry or mirror supports hybrid TLS; verify with `openssl s_client -connect <registry>:443 -groups X25519MLKEM768` and keep a classical fallback.
 - In FIPS mode only NIST-curve hybrids (`SecP256r1MLKEM768`, `SecP384r1MLKEM1024`) are usable.
 
+Read `references/encryption.md` for storage and transport encryption, PQ status, actions and sources.
+
 ## Reference Files
 
 Load these when you need deep knowledge for a specific area:
@@ -333,6 +341,7 @@ Load these when you need deep knowledge for a specific area:
 - `references/architecture.md` -- Daemonless model, rootless containers, storage, networking, pods, registry configuration. Read for "how does X work" questions.
 - `references/diagnostics.md` -- Container troubleshooting, rootless issues, common problems and fixes. Read when troubleshooting.
 - `references/best-practices.md` -- Quadlet, image management, security hardening, auto-update, resources, Podman Machine. Read for configuration and best practices.
+- `references/encryption.md` -- Storage and transport encryption, post-quantum status, actions and vendor sources. Read for encryption, TLS or PQC questions.
 
 ## Diagnostic Scripts
 

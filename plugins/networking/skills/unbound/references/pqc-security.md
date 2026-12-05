@@ -1,6 +1,6 @@
 # Unbound Post-Quantum Cryptography (PQC) Security
 
-Last verified: 2026-12-04 against vendor documentation. Claims marked [UNVERIFIED] were not confirmed in a vendor source.
+Last verified: 2026-12-05 against vendor documentation. Claims marked [UNVERIFIED] were not confirmed in a vendor source.
 
 Unbound is a validating recursive resolver. Its quantum exposure splits in two:
 
@@ -12,7 +12,7 @@ Unbound is a validating recursive resolver. Its quantum exposure splits in two:
 | Use of crypto | Unbound settings | Quantum risk | Urgency |
 |---|---|---|---|
 | Incoming DoT (853) / DoH (443, 1.17+) | `interface: ...@853`, `tls-service-key`, `tls-service-pem`, `https-port`, `http-endpoint` | HNDL of client query streams | **Urgent** for privacy-sensitive resolvers |
-| Incoming DoQ | `quic-port` (needs ngtcp2 build) [UNVERIFIED: version and TLS backend] | HNDL | Urgent where enabled |
+| Incoming DoQ | `quic-port` (downstream DoQ from 1.22.0; libngtcp2 build; 1.22 needed the openssl+quic fork, 1.24.0+ can use OpenSSL 3.5.0+) | HNDL | Urgent where enabled |
 | Outgoing DoT to forwarders | `forward-tls-upstream: yes` / `tls-upstream: yes`, `tls-cert-bundle` | HNDL of the resolver-to-upstream leg (all your clients' queries aggregated) | **Urgent** -- this leg carries everything |
 | Server certificate for DoT/DoH | `tls-service-pem` | Certificate forgery later | Lower; no ML-DSA certs in public PKI yet |
 | DNSSEC validation | `module-config: "validator iterator"`, `auto-trust-anchor-file` | Forged RRsets accepted after a CRQC; root KSK is RSA | Lower; planning item |
@@ -23,7 +23,7 @@ Unbound is a validating recursive resolver. Its quantum exposure splits in two:
 - **No PQC-specific configuration or roadmap found in NLnet Labs documentation as of 2026-12-04.** The `unbound.conf` TLS options are `tls-ciphers` (TLS 1.2 cipher list) and `tls-ciphersuites` (TLS 1.3 suites); there is **no key-exchange group option**. Unbound's TLS setup calls `SSL_CTX_set_ecdh_auto` and otherwise leaves groups to OpenSSL defaults (inferred from `util/net_help.c` in the Unbound source; [UNVERIFIED] by an NLnet Labs statement).
 - Therefore Unbound linked against **OpenSSL 3.5+** offers and accepts hybrid `X25519MLKEM768` on DoT/DoH by default; Unbound on OpenSSL 3.0.x (Debian 12, Ubuntu 22.04/24.04, RHEL 9 default) is classical only. Distributions with OpenSSL 3.5: Debian 13, Ubuntu 26.04, RHEL 10.1+ (see the `debian`, `ubuntu`, `rhel` skills).
 - **pfSense / OPNsense** inherit the appliance's OpenSSL; PQC status depends on the firmware's OpenSSL version [UNVERIFIED: no Netgate/OPNsense PQC statement checked].
-- **DNSSEC**: Unbound validates only algorithms its crypto library supports. Per RFC 4035/6840 a zone signed only with an algorithm the validator does not support is treated as **insecure** (not bogus), so a PQC-only signed zone silently loses DNSSEC protection on Unbound until support lands. No ML-DSA/SLH-DSA DNSSEC validation support found in Unbound docs. BIND 9.21.28 (development) added ML-DSA-44 as DNSSEC algorithm 18 per ISC release notes; IANA/RFC status not confirmed [UNVERIFIED].
+- **DNSSEC**: Unbound validates only algorithms its crypto library supports. Per RFC 4035/6840 a zone signed only with an algorithm the validator does not support is treated as **insecure** (not bogus), so a PQC-only signed zone silently loses DNSSEC protection on Unbound until support lands. No ML-DSA/SLH-DSA DNSSEC validation support found in Unbound docs.
 - **FIPS**: inherited from the OpenSSL FIPS provider on the host.
 
 ### DNSSEC size problem
@@ -59,7 +59,7 @@ Groups = X25519MLKEM768:X25519:secp256r1
 
 On RHEL 9.7 enable PQ with `update-crypto-policies --set DEFAULT:PQ`; RHEL 10.1+ includes it in DEFAULT.
 
-Upstream choice matters: the forwarder leg is only PQ-protected if the upstream resolver also supports ML-KEM (Cloudflare's edge supports hybrid ML-KEM; per-resolver status of 1.1.1.1 DoT/DoQ is [UNVERIFIED]).
+Upstream choice matters: the forwarder leg is only PQ-protected if the upstream resolver also supports ML-KEM (confirm in the upstream operator's own documentation).
 
 ## Verification
 
@@ -85,13 +85,12 @@ For the outgoing leg, capture on port 853 and inspect the ServerHello `key_share
 
 - No Unbound-level key-exchange group setting; no PQC statement from NLnet Labs found.
 - No PQC DNSSEC validation; IETF algorithm work (ML-DSA, SLH-DSA/MTL mode) is still drafts [UNVERIFIED status].
-- DoQ PQC depends on the QUIC/TLS stack Unbound is built with [UNVERIFIED].
+- DoQ PQC depends on the QUIC/TLS stack Unbound is built with: from 1.24.0 DoQ can run on OpenSSL 3.5.0+ (whose default groups include hybrid X25519MLKEM768); the NLnet Labs DoQ page itself says nothing about key-exchange groups (fetched 2026-12-05).
 
 ## Sources
 
 - Unbound source, `doc/unbound.conf.rst` (`tls-ciphers`, `tls-ciphersuites`) and `util/net_help.c` (`SSL_CTX_set_ecdh_auto`), https://github.com/NLnetLabs/unbound (located via GitHub code search 2026-12-04, not fetched)
-- ISC BIND 9.21.28 release notes (ML-DSA-44, algorithm 18), https://gitlab.isc.org/isc-projects/bind9 (located via code search 2026-12-04, not fetched)
+- NLnet Labs, DNS-over-QUIC: https://unbound.docs.nlnetlabs.nl/en/latest/topics/privacy/dns-over-quic.html (fetched 2026-12-05)
 - OpenSSL 3.5 release notes: https://openssl-library.org/news/openssl-3.5-notes (fetched 2026-12-04 by a sibling agent; reused)
-- Cloudflare PQC overview: https://developers.cloudflare.com/ssl/post-quantum-cryptography/ (fetched 2026-12-04 by a sibling agent; reused)
 - NIST FIPS 203/204/205: https://csrc.nist.gov/pubs/fips/203/final , https://csrc.nist.gov/pubs/fips/204/final , https://csrc.nist.gov/pubs/fips/205/final (fetched 2026-12-04 by a sibling agent; reused)
 - IETF draft-ietf-tls-ecdhe-mlkem: https://datatracker.ietf.org/doc/draft-ietf-tls-ecdhe-mlkem/ (fetched 2026-12-04 by a sibling agent; reused)

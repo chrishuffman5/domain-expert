@@ -344,6 +344,13 @@ resource "aci_application_epg" "device_epgs" {
 
 8. **No remote state locking** -- Without locking, concurrent applies corrupt state. Always configure state locking (DynamoDB for S3, blob lease for Azure).
 
+## Official Vendor Sources
+Cite and fetch only these domains for Terraform network automation; anything else needs owner vetting.
+- Vendor: HashiCorp (an IBM company); network providers belong to their device vendors (Cisco, Palo Alto Networks, Fortinet, F5)
+- Domains: `developer.hashicorp.com`, `registry.terraform.io`, `github.com/hashicorp`
+- Embedded runtime: Go (`go.dev`) -- hybrid `X25519MLKEM768` default needs Go 1.24+ and a go.mod `go` line >= 1.24
+- Key pages: https://developer.hashicorp.com/terraform, https://registry.terraform.io/
+
 ## Post-Quantum Cryptography (PQC)
 
 As of 2026-12, PQC in Terraform network workflows is decided by each provider plugin's Go build and by the device API. Go 1.24+ offers `X25519MLKEM768` by default only when the provider's go.mod `go` line is 1.24 or later, so status varies per provider binary [UNVERIFIED per provider]. ACI/PAN-OS/FortiOS/BIG-IP management APIs must also offer ML-KEM, which most do not yet. State is a separate concern: OpenTofu 1.7+ client-side state encryption is symmetric (AES-GCM with keys from PBKDF2 or a cloud KMS key provider); HashiCorp Terraform has no client-side state encryption, so rely on backend encryption.
@@ -352,9 +359,10 @@ As of 2026-12, PQC in Terraform network workflows is decided by each provider pl
 - **Always protect state, which holds device credentials:** a remote backend with KMS-backed encryption at rest (S3 + KMS, azurerm, gcs), TLS to that backend (AWS/Google API endpoints accept hybrid ML-KEM), and OpenTofu state encryption with a KMS key provider where possible.
 - **Keep the Terraform/OpenTofu binary and providers current** so the runner gets Go's PQ defaults. Verify with `openssl s_client -groups X25519MLKEM768 -connect <device-api>:443` whether the device would negotiate it.
 
-See the `terraform` skill (devops plugin) for state and backend detail, and the device vendor skills for API-side status.
+Read `references/encryption.md` for storage and transport encryption, PQ status, actions and sources. See the `terraform` skill (devops plugin) for state and backend detail, and the device vendor skills for API-side status.
 
 ## Reference Files
 
 Load these when you need deep knowledge:
+- `references/encryption.md` -- State and credential storage, provider/backend TLS, PQ status (Go go.mod rule), actions, sources.
 - `references/architecture.md` -- Provider details, state management, plan/apply workflow, modules, NetBox integration patterns. Read for "how does X work" architecture questions.

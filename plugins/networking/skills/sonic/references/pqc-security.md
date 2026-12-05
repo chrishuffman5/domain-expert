@@ -1,8 +1,8 @@
 # SONiC Post-Quantum Cryptography (PQC) Security
 
-Last verified: 2026-12-04 against vendor documentation. Claims marked [UNVERIFIED] were not confirmed in a vendor source.
+Last verified: 2026-12-05 against vendor documentation. Claims marked [UNVERIFIED] were not confirmed in a vendor source.
 
-Research note: the shared web-search and web-fetch budgets were exhausted before any SONiC project source could be retrieved. SONiC builds on Debian, so its SSH/TLS posture follows the Debian release the image is built on; the Debian facts below come from the `debian` skill's verified pass. Which Debian release each SONiC branch uses is marked [UNVERIFIED].
+Research note (2026-12-05): the sonic-net/sonic-buildimage README was fetched. It references `BLDENV=bookworm` and `BLDENV=trixie` build environments, so a trixie build environment exists in the main repository, but the README does not say which Debian release each release branch ships. SONiC builds on Debian, so its SSH/TLS posture follows the Debian release the image is built on; the Debian facts below come from the `debian` skill's verified pass. The README does not mention secure boot or image signing.
 
 ## Quantum exposure inventory
 
@@ -23,7 +23,7 @@ Research note: the shared web-search and web-fetch budgets were exhausted before
 | SONiC project PQC statement or roadmap | None located in this pass [UNVERIFIED] |
 | OpenSSH in the base image | Debian 12 (bookworm) ships OpenSSH 9.2p1, whose upstream default KEX is the PQ hybrid `sntrup761x25519-sha512@openssh.com`; Debian 13 (trixie) ships OpenSSH 10.0p1, default `mlkem768x25519-sha256` (from the `debian` skill) |
 | OpenSSL in the base image | Debian 12: OpenSSL 3.0 (no ML-KEM). Debian 13: OpenSSL 3.5 (ML-KEM, ML-DSA, SLH-DSA, `X25519MLKEM768`) |
-| Debian base per SONiC branch | Recent branches (202405 to 202505) are understood to be bookworm-based; trixie migration status unknown [UNVERIFIED]. Check on the box |
+| Debian base per SONiC branch | sonic-buildimage has both `bookworm` and `trixie` build environments (README, fetched 2026-12-05). Which Debian release each release branch (202405 to 202511) ships is [UNVERIFIED]. Check on the box with `cat /etc/debian_version` |
 | sonic-gnmi TLS | Go crypto/tls: X25519MLKEM768 by default only when built with Go 1.24+ and the main module's go.mod `go` line is >= 1.24 [UNVERIFIED for sonic-gnmi's build] |
 | RESTCONF mgmt-framework TLS | Go-based REST server [UNVERIFIED]; same Go rule applies |
 | Commercial distributions (Enterprise SONiC from Dell, Broadcom-based vendors, Arista/Cisco SONiC offerings) | Vendor-specific; ask the distributor [UNVERIFIED] |
@@ -93,6 +93,6 @@ openssl s_client -connect <switch>:<gnmi-port> -tls1_3 -groups X25519MLKEM768 </
 ## Sources
 
 - https://www.debian.org/releases/stable/release-notes/whats-new.html (fetched 2026-12-04 by the `debian` skill pass; OpenSSL 3.0 to 3.5, OpenSSH 9.2p1 to 10.0p1)
-- No SONiC project source could be fetched in this pass. Start at the sonic-net GitHub organisation (sonic-buildimage, sonic-gnmi) and the SONiC Foundation release notes.
+- https://github.com/sonic-net/sonic-buildimage (README; fetched 2026-12-05)
 - https://csrc.nist.gov/pubs/fips/203/final (NIST)
 - https://media.defense.gov/2022/Sep/07/2003071836/-1/-1/1/CSI_CNSA_2.0_FAQ_.PDF (NSA CNSA 2.0)

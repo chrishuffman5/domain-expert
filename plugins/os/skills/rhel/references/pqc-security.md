@@ -1,6 +1,6 @@
 # RHEL Post-Quantum Cryptography (PQC)
 
-Last verified: 2026-12-04 against vendor documentation. Claims marked [UNVERIFIED] were not confirmed in a vendor source.
+Last verified: 2026-12-05 against vendor documentation. Claims marked [UNVERIFIED] were not confirmed in a vendor source.
 
 RHEL is a crypto provider for everything that runs on it: OpenSSL, GnuTLS, NSS, OpenSSH, libssh, libreswan, Go and Sequoia-PGP are all shipped and policy-controlled by the OS through `update-crypto-policies`. Getting PQC right on RHEL means picking the right minor release and crypto policy, not configuring each application.
 
@@ -26,7 +26,7 @@ RHEL is a crypto provider for everything that runs on it: OpenSSL, GnuTLS, NSS, 
 | 9.0 - 9.6 | No PQC in system crypto libraries found in vendor docs | Interim hardening only |
 | 9.7 | Opt-in only. OpenSSL 3.5 LTS and an updated NSS support hybrid ML-KEM; enable with `DEFAULT:PQ`. OpenSSH in 9.7 does NOT have ML-KEM key exchange. OpenSSL-based components can use hybrid ML-KEM in FIPS mode with a certified module | Red Hat 9.7 blog, Red Hat PQC page |
 | 10.0 | Technology Preview only. ML-KEM in TLS for OpenSSL (via `oqsprovider`), GnuTLS and NSS; `mlkem768x25519-sha256` in OpenSSH; ML-DSA via `oqsprovider` only. Enable with `crypto-policies-pq-preview` + `DEFAULT:TEST-PQ`. Uses non-standard names/formats that do not interoperate with 10.1+ | Red Hat RHEL 10 PQC blog, interoperability KB |
-| 10.1 | Generally available. DEFAULT policy enables and prefers hybrid ML-KEM for TLS 1.3 (OpenSSL 3.5, GnuTLS, NSS, Go) and SSH (OpenSSH 9.9). ML-DSA signatures/certificates supported in OpenSSL, GnuTLS, NSS (not Go). RPM signing is PQ-ready (hybrid ML-DSA-87+Ed448 v6 signatures via Sequoia-PGP). `NO-PQ` subpolicy turns PQC off | Red Hat 10.1 blog, PQC page, security hardening guide |
+| 10.1 | Generally available. PQC enabled by default in all predefined policy levels (Security hardening guide); DEFAULT enables and prefers hybrid ML-KEM for TLS 1.3 (OpenSSL 3.5, GnuTLS, NSS, Go) and SSH (OpenSSH 9.9). ML-DSA signatures/certificates supported in OpenSSL, GnuTLS, NSS (not Go). RPM signing is PQ-ready (hybrid ML-DSA-87+Ed448 v6 signatures via Sequoia-PGP). `NO-PQ` subpolicy turns PQC off | Red Hat 10.1 blog, PQC page, security hardening guide |
 | 10.2 | Adds `mlkem768nistp256-sha256` and `mlkem1024nistp384-sha384` to OpenSSH 9.9p1 (implementation from OpenSSL), PQ key exchange in libreswan IKEv2 initial exchange, Podman image signing PQ-capable via Sequoia-PGP, sealed bootc images (Technology Preview) | Red Hat PQC page, interoperability KB |
 
 **FIPS.** In RHEL 10.1/10.2 the PQC algorithms live in the OpenSSL `default` provider, not the `fips` provider. In FIPS mode only hybrids built on FIPS-approved curves work: `SecP256r1MLKEM768` and `SecP384r1MLKEM1024`. `X25519MLKEM768` and `mlkem768x25519-sha256` are not usable in FIPS mode. FIPS 140-3 validation of the PQC primitives is in progress; until it completes, strict-FIPS customers choose between FIPS and full PQC.
@@ -122,7 +122,8 @@ The bundled script `scripts/versions/10/11-pqc-crypto-audit.sh` automates most o
 
 ## Sources
 
-- https://access.redhat.com/security/pqc/rhel (fetched 2026-12-04)
+- https://access.redhat.com/security/pqc/rhel (fetched 2026-12-04; re-fetched 2026-12-05, consistent)
+- https://docs.redhat.com/en/documentation/red_hat_enterprise_linux/10/html-single/security_hardening/index (fetched 2026-12-05; NO-PQ subpolicy and CURRENT.pol check confirmed)
 - https://www.redhat.com/en/blog/whats-new-post-quantum-cryptography-rhel-101 (fetched 2026-12-04)
 - https://www.redhat.com/en/blog/post-quantum-cryptography-red-hat-enterprise-linux-10 (fetched 2026-12-04)
 - https://www.redhat.com/en/blog/prepare-post-quantum-future-rhel-97 (fetched 2026-12-04)

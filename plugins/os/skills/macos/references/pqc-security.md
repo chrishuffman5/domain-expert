@@ -1,6 +1,6 @@
 # macOS: Post-Quantum Cryptography (PQC)
 
-Last verified: 2026-12-04 against vendor documentation. Claims marked [UNVERIFIED] were not confirmed in a vendor source.
+Last verified: 2026-12-05 against vendor documentation. Claims marked [UNVERIFIED] were not confirmed in a vendor source.
 
 macOS is a crypto provider: apps using URLSession, Network.framework, the built-in VPN client, CryptoKit, and the bundled `ssh` inherit Apple's PQC choices. Apps that ship their own TLS (OpenSSL, BoringSSL in Chrome, NSS in Firefox, Go, Java) do not.
 
@@ -65,7 +65,7 @@ sw_vers                                         # confirm 26.x
 
 ## Sources
 
-- https://support.apple.com/guide/security/secc7c82e533/web (Apple Platform Security, "Quantum-secure cryptography in Apple devices", fetched 2026-12-04)
-- https://support.apple.com/en-gb/122756 ("Prepare your network for quantum-secure encryption in TLS", fetched 2026-12-04)
+- https://support.apple.com/guide/security/secc7c82e533/web (Apple Platform Security, "Quantum-secure cryptography in Apple devices", fetched 2026-12-05)
+- https://support.apple.com/en-gb/122756 ("Prepare your network for quantum-secure encryption in TLS", fetched 2026-12-05)
 - https://developer.apple.com/videos/play/wwdc2025/314/ (WWDC25 "Get ahead with quantum-secure cryptography"; located, not fetched)
 - https://csrc.nist.gov/pubs/fips/203/final , https://csrc.nist.gov/pubs/fips/204/final (NIST standards; not re-fetched)

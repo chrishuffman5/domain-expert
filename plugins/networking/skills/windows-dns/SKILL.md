@@ -137,15 +137,21 @@ Set-DnsServerDiagnostics -Queries $True -Answers $True
 5. **Conditional forwarder not AD-replicated** -- If not using `-ReplicationScope`, conditional forwarders must be configured on each DNS server manually.
 6. **DNSSEC DS record not updated at parent** -- After KSK rollover, the DS record at the parent zone must be updated manually. Failure causes validation failures.
 
+## Official Vendor Sources
+Cite and fetch only these domains for Windows DNS Server; anything else needs owner vetting.
+- Vendor: Microsoft
+- Domains: `learn.microsoft.com`, `support.microsoft.com`, `www.microsoft.com`, `microsoft.com`, `techcommunity.microsoft.com/blog`
+- Key pages: https://learn.microsoft.com/en-us/windows/win32/secauthn/tls-supported-groups-in-windows-11-24h2-and-later, https://support.microsoft.com/en-us/topic/november-11-2025-kb5068861-os-build-26100-7171-24e553d1-2338-433e-9cc3-61733148530c, https://techcommunity.microsoft.com/blog/post-quantum-crypto-tech-blog/windows-tls-1-3-and-post-quantum-crypto-faq/4556389
+
 ## Post-Quantum Cryptography (PQC)
 
-As of 2026-12, Windows DNS Server has no DNS-specific PQC feature; DoH (server preview on 2025, client on 2022+/Windows 11) inherits SChannel, whose hybrid `X25519_MLKEM768` groups exist in 2026 updates but are off by default. DNSSEC supports only RSA/ECDSA.
+As of 2026-12, Windows DNS Server has no DNS-specific PQC feature; DoH (server preview on 2025, client on 2022+/Windows 11) inherits SChannel, whose hybrid `x25519_mlkem768` groups exist in 2026 updates but are off by default. DNSSEC supports only RSA/ECDSA.
 
-- **Always enable hybrid groups in SChannel** (`Enable-TlsEccCurve -Name "X25519_MLKEM768" -Position 0`, or the ECC Curve Order GPO) before relying on DoH for confidentiality; the order is system-wide, so pilot first.
+- **Always enable hybrid groups in SChannel** (`Enable-TlsEccCurve -Name "x25519_mlkem768" -Position 0`, or the ECC Curve Order GPO) before relying on DoH for confidentiality; the order is system-wide, so pilot first.
 - **Never treat forwarder traffic as protected** -- upstream queries are still plaintext port 53; encrypt via a DoT/DoH-capable forwarder if needed.
 - **Never wait on PQC DNSSEC** -- no algorithm is standardized or supported; keep ECDSAP256SHA256 + NSEC3. GSS-TSIG/Kerberos updates are symmetric and low risk.
 
-Read `references/pqc-security.md` for the exposure inventory, SChannel KB levels, verification and interim hardening.
+Read `references/encryption.md` for storage and transport encryption, PQ status, actions and sources; read `references/pqc-security.md` for the exposure inventory, SChannel KB levels, verification and interim hardening.
 
 ## Version-Specific Guidance
 
@@ -158,4 +164,5 @@ Read `references/pqc-security.md` for the exposure inventory, SChannel KB levels
 
 - `references/architecture.md` -- AD-integrated zones, replication, DNS policies, zone scopes, DNSSEC key management
 - `references/best-practices.md` -- Aging/scavenging, forwarder design, split-brain, PowerShell management, secure dynamic updates
+- `references/encryption.md` -- Storage (zones, DNSSEC keys) and transport (DoH, zone transfer, updates) encryption, PQ status, actions, sources
 - `references/pqc-security.md` -- PQC: DoH over SChannel hybrid ML-KEM, DNSSEC status, verification

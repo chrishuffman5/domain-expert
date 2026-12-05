@@ -1,6 +1,6 @@
 # Sophos Firewall Post-Quantum Cryptography (PQC) Security
 
-Last verified: 2026-12-04 against vendor documentation. Claims marked [UNVERIFIED] were not confirmed in a vendor source.
+Last verified: 2026-12-05 against vendor documentation. Claims marked [UNVERIFIED] were not confirmed in a vendor source.
 
 ## Quantum exposure inventory
 
@@ -18,8 +18,8 @@ Last verified: 2026-12-04 against vendor documentation. Claims marked [UNVERIFIE
 |---|---|---|
 | IPS detection and blocking of pure and hybrid ML-KEM key exchange | v22 MR2 | "Detection and control of Post-Quantum Cryptography" |
 | Web Protection prevents sessions from negotiating unsupported PQC algorithms | v22 MR2 | Keeps TLS inspection working by steering clients to classical groups |
-| ML-KEM (or any PQC) in IPsec / IKEv2, RFC 8784 PPK, RFC 9370 | Not documented | No PQC support or roadmap found in vendor documentation as of 2026-12-04 |
-| Hybrid ML-KEM in TLS inspection, SSL VPN, web admin | Not documented | Not mentioned in v22 MR2 or v23 announcements |
+| ML-KEM (or any PQC) in IPsec / IKEv2, RFC 8784 PPK, RFC 9370 | Roadmap: "In progress" | Not shipped as of 2026-12-05; Sophos PQC page lists ML-KEM for IPsec VPN as "In progress" (may require updating VPN profiles) |
+| Hybrid ML-KEM in TLS inspection, SSL VPN, web admin | Roadmap: "In progress" | Sophos PQC page lists hybrid PQ TLS via OpenSSL 3.5+ and Sophos Connect client updates as "In progress"; admin console not mentioned |
 | ML-DSA / SLH-DSA certificates | Not documented | |
 
 Net effect: as of 2026-12, Sophos Firewall can see and control PQC, but does not itself negotiate it. Decrypted web sessions are re-encrypted with classical key exchange on both legs.
@@ -56,11 +56,12 @@ No PQ options exist. Configure the strongest classical profile (Site-to-site VPN
 
 ## Gaps and roadmap
 
-- No published Sophos roadmap for PQC in IPsec, SSL VPN, TLS inspection key exchange, or admin TLS. [UNVERIFIED] whether the strongSwan-based IPsec stack will expose ML-KEM in a future release.
+- Sophos targets "quantum ready by 2029" (NIST PQ or hybrid crypto in supported products); hybrid PQ TLS (OpenSSL 3.5+), ML-KEM for IPsec VPN and Sophos Connect updates are "In progress" with no release named; the admin console is not mentioned (Sophos PQC page, fetched 2026-12-05).
 - Detection/control only; revisit at each MR release note.
 
 ## Sources
 
+- https://www.sophos.com/en-us/trust/post-quantum-cryptography-at-sophos (fetched 2026-12-05; roadmap, quantum ready by 2029)
 - https://www.sophos.com/en-us/blog/sophos-firewall-v22-mr2 (fetched 2026-12-04)
 - https://www.sophos.com/en-us/partner-news/sophos-firewall-v22-mr2-is-now-available (title seen 2026-12-04)
 - https://www.sophos.com/ja-jp/blog/sophos-firewall-v23-now-available (fetched 2026-12-04; no PQC items)

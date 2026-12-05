@@ -1,8 +1,8 @@
 # VMware NSX Post-Quantum Cryptography (PQC) Security
 
-Last verified: 2026-12-04 against vendor documentation. Claims marked [UNVERIFIED] were not confirmed in a vendor source.
+Last verified: 2026-12-05 against vendor documentation. Claims marked [UNVERIFIED] were not confirmed in a vendor source.
 
-Research note: the shared web-search and web-fetch budgets ran out during this pass, so no Broadcom/VMware document was reached. No NSX PQC statement or roadmap could be confirmed. Everything NSX-specific below is either general NSX architecture already in this skill or marked [UNVERIFIED]. Re-check the NSX release notes and Broadcom security advisories for your version.
+Research note (2026-12-05): Broadcom TechDocs IKE profile (NSX 4.0) and API service configuration (NSX 4.2) pages were fetched; neither mentions PQC, PPK, RFC 9370 or ML-KEM. No NSX PQC roadmap was found. Re-check the NSX release notes for your version.
 
 ## Quantum exposure inventory
 
@@ -19,16 +19,16 @@ Research note: the shared web-search and web-fetch budgets ran out during this p
 
 ## Vendor PQC status
 
-- **NSX IPsec VPN ML-KEM / RFC 9370 / RFC 8784 PPK:** no Broadcom documentation found. [UNVERIFIED] NSX IPsec profiles (IKE profile, tunnel profile, DPD profile) expose classical DH groups and AES/SHA choices only, as far as this skill's sources go.
-- **NSX Manager / Federation TLS hybrid ML-KEM:** no documentation found. [UNVERIFIED] The NSX Manager appliance's TLS stack decides this, and no group-list setting is documented.
+- **NSX IPsec VPN ML-KEM / RFC 9370 / RFC 8784 PPK:** not offered. The NSX 4.0 IKE profile lists only classical options: IKEv1/IKEv2/IKE-Flex, AES 128/256 CBC and AES-GCM 128/192/256 (IKEv2 only), SHA1/SHA2-256/384/512, DH groups 2, 5, 14, 15, 16, 19, 20, 21 (Broadcom TechDocs, fetched 2026-12-05).
+- **NSX Manager / Federation TLS hybrid ML-KEM:** not documented. The Manager API service (`/api/v1/cluster/api-service`) exposes only `protocol_versions` and `cipher_suites`; no key-exchange group setting is documented (NSX 4.2 TechDocs, fetched 2026-12-05).
 - **NSX ALB (Avi):** no hybrid ML-KEM SSL profile documented in sources reached. [UNVERIFIED]
 - **VMware Cloud Foundation / vSphere crypto roadmap:** not reached in this pass. [UNVERIFIED]
 
-Short version: as of 2026-12-04, no NSX PQC support or roadmap was found in vendor documentation.
+Short version: as of 2026-12-05, no NSX PQC support or roadmap was found in vendor documentation.
 
 ## Configuration (interim, classical best practice)
 
-- **IKE profile:** use IKEv2, AES-256-GCM (or AES-256 + SHA-384), and DH group 20 or 21. Keep SA lifetimes short (IKE 8 h, tunnel 1 h). Disable IKEv1 and FLEX. [UNVERIFIED exact group list per NSX version]
+- **IKE profile:** use IKEv2, AES-256-GCM (or AES-256 + SHA-384), and DH group 20 or 21. Keep SA lifetimes short (IKE 8 h, tunnel 1 h). Disable IKEv1 and FLEX. The defaults are weaker: `nsx-default-l3vpn-ike-profile` / `nsx-default-l2vpn-ike-profile` use IKEv2, AES-128-CBC, SHA2-256, DH group 14 with a 24 h SA lifetime, so always create custom profiles (NSX 4.0 group list: 2, 5, 14, 15, 16, 19, 20, 21).
 - **Tunnel (IPsec) profile:** enable PFS with group 20/21 and AES-256-GCM.
 - **Peers needing PQ now:** terminate PQ IPsec on a PQ-capable gateway next to or in front of the NSX Edge, such as FortiOS 7.6.1+, PAN-OS 11.2+, IOS XE 26.1+ or strongSwan 6.x (see the `ipsec` skill). Route the inter-site prefixes through it instead of using NSX Edge IPsec.
 - **Federation and RTEP links:** run them over private circuits protected by a PQ-capable IPsec underlay or MACsec. The Geneve RTEP traffic between sites is not encrypted by NSX.
@@ -56,12 +56,12 @@ openssl s_client -connect nsx-mgr.example:443 -tls1_3 -groups X25519MLKEM768 </d
 
 ## Gaps and roadmap
 
-- No NSX PQC support or roadmap was found in vendor documentation as of 2026-12-04 (search budget exhausted, so treat this as unconfirmed absence). [UNVERIFIED]
+- No NSX PQC support or roadmap was found in Broadcom documentation as of 2026-12-05 (IKE profile and API service pages fetched; release notes not exhaustively searched).
 - The NSX ALB (Avi) TLS group configuration for ML-KEM is [UNVERIFIED].
 
 ## Sources
 
-- No Broadcom/VMware page was fetched in this pass (budget exhausted). Start re-verification from the NSX release notes and the NSX Administration Guide "IPsec VPN" and "Certificates" chapters on techdocs.broadcom.com.
+- https://techdocs.broadcom.com/us/en/vmware-cis/nsx/vmware-nsx/4-0/administration-guide/virtual-private-network-vpn/adding-profiles/add-ike-profiles.html (fetched 2026-12-05)
+- https://techdocs.broadcom.com/us/en/vmware-cis/nsx/vmware-nsx/4-2/administration-guide/operations-and-management/managing-the-nsx-manager-cluster/update-api-service-configuration-of-the-nsx-manager-cluster.html (fetched 2026-12-05)
 - https://datatracker.ietf.org/doc/html/draft-ietf-ipsecme-ikev2-mlkem ; https://www.rfc-editor.org/rfc/rfc9370 ; https://www.rfc-editor.org/rfc/rfc8784 (IETF)
-- https://docs.strongswan.org/docs/latest/config/proposals.html (fetched 2026-12-04; PQ-capable IPsec alternative)
 - Standards primer: see the `pki` and `overview` skills in the security plugin.

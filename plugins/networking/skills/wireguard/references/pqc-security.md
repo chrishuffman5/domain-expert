@@ -1,6 +1,6 @@
 # WireGuard Post-Quantum Cryptography (PQC) Security
 
-Last verified: 2026-12-04 against vendor documentation. Claims marked [UNVERIFIED] were not confirmed in a vendor source.
+Last verified: 2026-12-05 against vendor documentation. Claims marked [UNVERIFIED] were not confirmed in a vendor source.
 
 ## Quantum exposure inventory
 
@@ -13,16 +13,16 @@ Last verified: 2026-12-04 against vendor documentation. Claims marked [UNVERIFIE
 | Cookie / DoS (mac1/mac2) | BLAKE2s, XChaCha20-Poly1305 | Symmetric | None |
 | Control planes (Tailscale, Headscale, Netmaker, NetBird, Firezone) | TLS to coordination server, node-key distribution | HNDL on the control channel; key distribution integrity | Inherited from the platform |
 
-WireGuard has no algorithm negotiation: there is no way to add ML-KEM to the protocol itself. PQ protection comes only from a secret PSK, either static or rotated by a PQ key-exchange daemon.
+WireGuard has no algorithm negotiation: the construction is fixed as `Noise_IKpsk2_25519_ChaChaPoly_BLAKE2s`, and wireguard.com mentions no ML-KEM or Kyber; it describes the optional pre-shared key as mixed into the public-key crypto "for, say, post-quantum resistance" (an all-zero 32-byte value when unused). There is no way to add ML-KEM to the protocol itself. PQ protection comes only from a secret PSK, either static or rotated by a PQ key-exchange daemon.
 
 ## Status
 
 | Option | What it gives | Status |
 |---|---|---|
 | Static PSK (`wg genpsk`, `PresharedKey =`) | Handshake secrecy survives a CRQC as long as the PSK stays secret and was distributed out of band | Built into every WireGuard implementation (kernel, wireguard-go, Windows, BoringTun) |
-| Rosenpass | PQ authenticated key exchange in a separate daemon; writes a fresh symmetric key into WireGuard's PSK slot every two minutes; "hybrid security" (no less secure than WireGuard alone) | Open source; symbolic ProVerif analysis, cryptographic proof in progress; uses liboqs |
+| Rosenpass | PQ authenticated key exchange in a separate daemon; writes a fresh symmetric key into WireGuard's PSK slot every two minutes; "hybrid security" (no less secure than WireGuard alone) | Separate community project, not part of WireGuard [UNVERIFIED: project claims; its repository is logged for owner vetting] |
 | Rosenpass algorithms | Classic McEliece (static) + Kyber (ephemeral) per the Rosenpass whitepaper | [UNVERIFIED] not confirmed in a fetched source; check whether the current release has moved from Kyber to ML-KEM |
-| NetBird | Integrates Rosenpass as an opt-in quantum-resistance mode | Vendor docs "Enable Quantum-Resistance" (title seen; flags [UNVERIFIED]) |
+| NetBird | Integrates Rosenpass as an opt-in quantum-resistance mode | [UNVERIFIED: NetBird docs page logged for owner vetting; flags not checked] |
 | Commercial WireGuard VPNs (Mullvad, NordVPN NordLynx, others) | Provider-specific PQ key exchange that feeds the WireGuard PSK | [UNVERIFIED] provider claims, not reviewed here |
 | Tailscale | No PQ handshake or PSK option documented | [UNVERIFIED] |
 | FIPS | WireGuard primitives (Curve25519, ChaCha20, BLAKE2s) are not a FIPS 140-3 validated suite | Use IPsec with ML-KEM where FIPS/CNSA 2.0 compliance is required |
@@ -78,8 +78,6 @@ Rules:
 
 ## Sources
 
-- https://github.com/rosenpass/rosenpass (README fetched 2026-12-04)
-- https://www.wireguard.com/protocol/ (WireGuard protocol and PSK mode; not re-fetched 2026-12-04)
+- https://www.wireguard.com/protocol/ (WireGuard protocol and PSK mode; fetched 2026-12-05)
 - https://www.wireguard.com/papers/wireguard.pdf (WireGuard whitepaper, PSK post-quantum rationale; not re-fetched)
-- https://docs.netbird.io/manage/integrations/enable-post-quantum-cryptography (title seen 2026-12-04)
 - https://csrc.nist.gov/pubs/fips/203/final (NIST FIPS 203)

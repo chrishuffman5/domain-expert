@@ -365,6 +365,13 @@ end
 5. **DNSdist YAML vs Lua confusion** -- DNSdist 2.0 supports both YAML and Lua configuration. Do not mix them in the same deployment. Choose one format and use consistently.
 6. **Recursor YAML migration** -- Recursor 5.2+ recommends YAML but still supports legacy config format. Plan migration to YAML for future compatibility.
 
+## Official Vendor Sources
+Cite and fetch only these domains for PowerDNS; anything else needs owner vetting.
+- Vendor: PowerDNS (Open-Xchange)
+- Domains: `doc.powerdns.com`, `www.dnsdist.org`, `github.com/PowerDNS`
+- Key pages: https://doc.powerdns.com/authoritative/dnssec/profile.html , https://doc.powerdns.com/authoritative/dnssec/pkcs11.html , https://www.dnsdist.org/reference/config.html
+- Embedded TLS library vendor: OpenSSL (`openssl-library.org`)
+
 ## Post-Quantum Cryptography (PQC)
 
 As of 2026-12, PowerDNS publishes no PQC statement; DNSdist DoT/DoH frontends and backends accept an OpenSSL group list (`ecdheCurves` in Lua, `ecdhe_curves` in YAML), so with OpenSSL 3.5+ they can prefer hybrid `X25519MLKEM768`; Auth DNSSEC has no PQC algorithm.
@@ -373,9 +380,10 @@ As of 2026-12, PowerDNS publishes no PQC statement; DNSdist DoT/DoH frontends an
 - **Always encrypt DNSdist-to-backend legs that leave the host** with the same group list.
 - **Never sign zones with a PQC algorithm yet** -- none is supported, PQC signatures exceed the 1232-byte EDNS buffer, and validators treat unknown algorithms as insecure. Keep ECDSA P-256/ED25519; TSIG (HMAC) needs no change.
 
-Read `references/pqc-security.md` for the exposure inventory, DNSdist Lua/YAML config, Recursor/Auth inheritance, verification and interim hardening.
+Read `references/encryption.md` for storage and transport encryption, PQ status, actions and sources. Read `references/pqc-security.md` for the exposure inventory, DNSdist Lua/YAML config, Recursor/Auth inheritance, verification and interim hardening.
 
 ## Reference Files
 
 - `references/architecture.md` -- Auth Server (backends, DNSSEC, API), Recursor (RPZ, Lua), DNSdist (LB, DoH/DoT)
 - `references/pqc-security.md` -- PQC: DNSdist `ecdheCurves` with OpenSSL 3.5, DNSSEC PQC status, verification
+- `references/encryption.md` -- At-rest (backend DB, PKCS#11 DNSSEC keys) and transport (DoT/DoH, API, TSIG) encryption, `minTLSVersion` default, PQ status, sources

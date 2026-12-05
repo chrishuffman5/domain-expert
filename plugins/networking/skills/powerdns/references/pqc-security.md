@@ -1,6 +1,6 @@
 # PowerDNS Post-Quantum Cryptography (PQC) Security
 
-Last verified: 2026-12-04 against vendor documentation. Claims marked [UNVERIFIED] were not confirmed in a vendor source.
+Last verified: 2026-12-05 against vendor documentation. Claims marked [UNVERIFIED] were not confirmed in a vendor source.
 
 PowerDNS has three products with different exposure. **DNSdist** terminates DoT/DoH/DoQ and is where harvest-now-decrypt-later (HNDL) risk concentrates; **Recursor** can speak DoT outbound; **Authoritative** signs DNSSEC (signature/forgery risk only) and exposes an HTTP API. TLS in DNSdist and Recursor comes from OpenSSL (or GnuTLS for DNSdist), so PQC key exchange is inherited from the library.
 
@@ -24,7 +24,7 @@ PowerDNS has three products with different exposure. **DNSdist** terminates DoT/
 - When `ecdheCurves` is unset, OpenSSL defaults apply; OpenSSL 3.5 defaults already offer `X25519MLKEM768` first. OpenSSL 3.0.x builds (Debian 12, Ubuntu 22.04/24.04, RHEL 9 default) are classical only.
 - **GnuTLS provider** (`provider='gnutls'`): PQ group support depends on the GnuTLS version and priority string [UNVERIFIED]. Prefer the OpenSSL provider for PQC.
 - **Recursor outgoing DoT** uses the same TLS I/O layer with OpenSSL defaults [UNVERIFIED: no Recursor group setting documented].
-- **DNSSEC**: Auth supports RSA, ECDSA P-256/P-384, ED25519, ED448 (skill body). No ML-DSA/SLH-DSA algorithm documented. ISC BIND 9.21.28 (development) added ML-DSA-44 as DNSSEC algorithm 18 per ISC release notes; PowerDNS has no equivalent found and the Recursor would treat such zones as insecure (unsupported algorithm, RFC 4035/6840).
+- **DNSSEC**: Auth signs with RSASHA1 (5, 7), RSASHA256 (8), RSASHA512 (10), ECDSA (13, 14), ED25519 (15) and ED448 (16); actual support depends on the crypto library PowerDNS was compiled against (`pdnsutil list-algorithms`). The DNSSEC profile page (fetched 2026-12-05) lists no ML-DSA/SLH-DSA or other post-quantum algorithm, so the Recursor would treat a PQC-signed zone as insecure (unsupported algorithm, RFC 4035/6840). Experimental PQC DNSSEC in other DNS servers is out of scope here; see the `bind` skill.
 - **FIPS**: inherited from the OpenSSL FIPS provider on the host.
 
 ### DNSSEC size problem
@@ -81,7 +81,7 @@ In a packet capture, the ServerHello `key_share` group should be X25519MLKEM768 
 
 ## Interim hardening
 
-- `minTLSVersion='tls1.3'` on all DNSdist TLS frontends; hybrid groups are TLS 1.3 only.
+- `minTLSVersion='tls1.3'` on all DNSdist TLS frontends; the documented default is TLS 1.0, and hybrid groups are TLS 1.3 only.
 - Encrypt DNSdist-to-backend legs that leave the host or trusted segment, with the same `ecdhe_curves`.
 - TSIG with `hmac-sha256` or stronger for AXFR/updates.
 - Rotate DoT/DoH certificates on short lifetimes; keep keys out of world-readable paths.
@@ -95,8 +95,9 @@ In a packet capture, the ServerHello `key_share` group should be X25519MLKEM768 
 
 ## Sources
 
-- PowerDNS source and DNSdist docs: `pdns/dnsdistdist/docs/reference/config.rst` (`ecdheCurves`), `pdns/dnsdistdist/dnsdist-settings-definitions.yml` (`ecdhe_curves`), `pdns/libssl.cc`, `pdns/tcpiohandler.cc`, https://github.com/PowerDNS/pdns (located via GitHub code search 2026-12-04, not fetched); rendered docs: https://www.dnsdist.org/reference/config.html (not fetched)
-- ISC BIND 9.21.28 release notes (ML-DSA-44, algorithm 18), https://gitlab.isc.org/isc-projects/bind9 (located via code search 2026-12-04, not fetched)
+- PowerDNS source and DNSdist docs: `pdns/dnsdistdist/docs/reference/config.rst` (`ecdheCurves`), `pdns/dnsdistdist/dnsdist-settings-definitions.yml` (`ecdhe_curves`), `pdns/libssl.cc`, `pdns/tcpiohandler.cc`, https://github.com/PowerDNS/pdns (located via GitHub code search 2026-12-04, not fetched); rendered docs: https://www.dnsdist.org/reference/config.html (fetched 2026-12-05)
+- https://doc.powerdns.com/authoritative/dnssec/profile.html (supported DNSSEC algorithms; fetched 2026-12-05)
+- https://www.dnsdist.org/reference/config.html (`ecdheCurves`, `minTLSVersion` default TLS 1.0; fetched 2026-12-05)
 - OpenSSL 3.5 release notes: https://openssl-library.org/news/openssl-3.5-notes (fetched 2026-12-04 by a sibling agent; reused)
 - NIST FIPS 203/204/205: https://csrc.nist.gov/pubs/fips/203/final , https://csrc.nist.gov/pubs/fips/204/final , https://csrc.nist.gov/pubs/fips/205/final (fetched 2026-12-04 by a sibling agent; reused)
 - IETF draft-ietf-tls-ecdhe-mlkem: https://datatracker.ietf.org/doc/draft-ietf-tls-ecdhe-mlkem/ (fetched 2026-12-04 by a sibling agent; reused)

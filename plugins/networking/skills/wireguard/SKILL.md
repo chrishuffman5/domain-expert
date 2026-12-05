@@ -163,9 +163,15 @@ Direct peer-to-peer using Tailscale, Headscale, Netmaker, or NetBird. These hand
 | No access control | Firewall rules; per-user subnets; orchestration platforms |
 | Blockable (UDP signature) | wstunnel (WebSocket), domain fronting |
 
+## Official Vendor Sources
+Cite and fetch only these domains for WireGuard; anything else needs owner vetting.
+- Vendor: WireGuard project
+- Domains: `www.wireguard.com`, `wireguard.com`, `git.zx2c4.com`
+- Key pages: https://www.wireguard.com/protocol/, https://www.wireguard.com/papers/wireguard.pdf
+
 ## Post-Quantum Cryptography (PQC)
 
-As of 2026-12, WireGuard has no ML-KEM or algorithm negotiation; its only post-quantum protection is the optional 256-bit PresharedKey mixed into the Noise_IKpsk2 handshake, either static (`wg genpsk`) or rotated every two minutes by a PQ key-exchange daemon such as Rosenpass.
+As of 2026-12, WireGuard has no ML-KEM or algorithm negotiation; its only post-quantum protection is the optional 256-bit PresharedKey mixed into the Noise_IKpsk2 handshake, either static (`wg genpsk`) or rotated by an external PQ key-exchange daemon such as the community project Rosenpass (not part of WireGuard).
 
 ```ini
 [Peer]
@@ -176,9 +182,10 @@ PresharedKey = <wg genpsk output>   # unique per peer pair
 - Never distribute PSKs over a classical-only channel (plain TLS/SSH) or reuse them across pairs; rotate static PSKs on a schedule.
 - Never present a PSK as authentication or as FIPS/CNSA 2.0 compliance; use IPsec with RFC 9370 ML-KEM where standardized PQC is required.
 
-Read `references/pqc-security.md` for Rosenpass operation, orchestration-platform status, verification (`wg show wg0 preshared-keys`) and hardening.
+Read `references/encryption.md` for storage and transport encryption, PQ status, actions and sources; read `references/pqc-security.md` for Rosenpass operation, orchestration-platform status, verification (`wg show wg0 preshared-keys`) and hardening.
 
 ## Reference Files
 
 - `references/architecture.md` -- Noise protocol, cryptographic primitives, handshake flow, DoS protection, key timers, performance benchmarks, container deployment.
+- `references/encryption.md` -- Key storage and tunnel/transport encryption, PQ status (PSK only), actions, sources.
 - `references/pqc-security.md` -- Post-quantum exposure inventory, vendor PQC status by version, configuration, verification, interim hardening. Read for any PQC, ML-KEM, PPK or CNSA 2.0 question.

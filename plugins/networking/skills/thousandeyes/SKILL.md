@@ -218,16 +218,25 @@ GET /internet-insights/outages  # Internet Insights outages
 
 7. **SD-WAN overlay-only monitoring** -- Monitor both overlay AND underlay. Overlay tests show user experience; underlay tests show WAN quality.
 
+## Official Vendor Sources
+Cite and fetch only these domains for ThousandEyes; anything else needs owner vetting.
+- Vendor: Cisco (ThousandEyes)
+- Domains: `docs.thousandeyes.com`
+- Key pages: https://docs.thousandeyes.com/product-documentation/global-vantage-points/enterprise-agents/configuring/secure-access-to-thousandeyes-appliances, https://docs.thousandeyes.com/product-documentation/browser-synthetics/transaction-tests/use-cases/api-monitoring/tls-module
+
 ## Post-Quantum Cryptography (PQC)
 
-As of 2026-12, no PQC statement was found in ThousandEyes documentation. The SaaS portal/API and agent-to-platform TLS are decided by Cisco's front end and the agent build. No HTTP Server or Agent-to-Server test option to pin or report TLS key-exchange groups (e.g. `X25519MLKEM768`) is documented [UNVERIFIED], so ThousandEyes cannot be relied on to prove PQ negotiation.
+As of 2026-12, no PQC statement was found in ThousandEyes documentation. The SaaS portal/API and agent-to-platform TLS are decided by Cisco's front end and the agent build. No HTTP Server or Agent-to-Server test option to pin or report TLS key-exchange groups (e.g. `X25519MLKEM768`) is documented [UNVERIFIED]; the transaction-test `net.connectTls()` page documents no group option or negotiated-group output either (docs.thousandeyes.com, fetched 2026-12-05), so ThousandEyes cannot be relied on to prove PQ negotiation.
 
 - **Verify PQ TLS on your own endpoints with an explicit client** (`openssl s_client -groups X25519MLKEM768 -tls1_3`, OpenSSL 3.5+), for example from an Enterprise Agent host, and use ThousandEyes for availability and path impact after enabling hybrid groups. ML-KEM key shares make ClientHellos larger, so watch for middlebox fragmentation issues.
 - **Keep Enterprise Agents patched** so their TLS stacks pick up hybrid ML-KEM, and restrict agent egress to the documented ThousandEyes endpoints.
 - Treat OAuth bearer tokens for the API as secrets protected only by TLS. Rotate them regularly.
 
+Read `references/encryption.md` for storage and transport encryption, PQ status, actions and sources.
+
 ## Reference Files
 
 Load these when you need deep knowledge:
 
+- `references/encryption.md` -- Storage and transport encryption (SaaS platform, agents, API), PQ status, actions, sources.
 - `references/architecture.md` -- Agent types, test internals, path visualization, Internet Insights, Cisco integrations. Read for "how does X work" questions.

@@ -200,6 +200,12 @@ Config file conflicts during upgrades prompt for resolution. Set `DEBIAN_FRONTEN
 **8. Assuming Ubuntu tooling works on Debian**
 Debian does not ship snap, Netplan, UFW (by default), cloud-init (by default), or Ubuntu Pro. Commands like `snap install`, `netplan apply`, or `pro status` do not exist on stock Debian.
 
+## Official Vendor Sources
+Cite and fetch only these domains for Debian; anything else needs owner vetting.
+- Vendor: Debian Project (packaged upstreams: OpenSSH, OpenSSL)
+- Domains: `debian.org`, `wiki.debian.org`, `security-tracker.debian.org`, `bugs.debian.org`, `lists.debian.org`, `openssh.org`, `openssl-library.org`
+- Key pages: https://www.debian.org/releases/stable/release-notes/whats-new.html , https://security-tracker.debian.org/tracker/ , https://www.openssh.org/releasenotes.html
+
 ## Post-Quantum Cryptography (PQC)
 
 As of 2026-12, Debian 13 trixie ships OpenSSL 3.5 (ML-KEM, ML-DSA, hybrid `X25519MLKEM768` TLS 1.3) and OpenSSH 10.0p1 (default KEX `mlkem768x25519-sha256`); Debian 12 has OpenSSL 3.0 with no ML-KEM in TLS. Debian has no system-wide crypto policy, so upstream defaults apply.
@@ -208,7 +214,7 @@ As of 2026-12, Debian 13 trixie ships OpenSSL 3.5 (ML-KEM, ML-DSA, hybrid `X2551
 - Never carry old hardening snippets that pin `KexAlgorithms`, `ssl_ecdh_curve` or `Groups` without the hybrid; they silently disable PQC.
 - Always keep a classical fallback group/KEX after the hybrid for bookworm and older peers.
 
-Read `references/pqc-security.md` for the per-release matrix, nginx/Apache/OpenSSH config, verification commands and interim hardening.
+Read `references/pqc-security.md` for the per-release matrix, nginx/Apache/OpenSSH config, verification commands and interim hardening. Read `references/encryption.md` for storage and transport encryption, PQ status, actions and sources.
 
 ## Version-Specific Guidance
 
@@ -225,3 +231,4 @@ Load these when you need deep knowledge for a specific area:
 - `references/architecture.md` -- Debian philosophy, release process, package management internals, installer, backports, archive structure. Read for "how does X work" questions.
 - `references/diagnostics.md` -- reportbug, dpkg tools, apt diagnostics, debsecan, security tracking, debootstrap, deborphan. Read when troubleshooting errors.
 - `references/best-practices.md` -- Hardening, backports strategy, release upgrades, debsecan, needrestart, unattended-upgrades, CIS hardening. Read for design and operations questions.
+- `references/encryption.md` -- Storage (disk/volume) and transport encryption defaults, post-quantum status, actions and vendor sources. Read for encryption-at-rest, TLS/SSH or PQC questions.

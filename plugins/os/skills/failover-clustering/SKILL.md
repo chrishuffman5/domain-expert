@@ -293,6 +293,12 @@ If a role fails and recovers repeatedly within the FailoverPeriod, it can exhaus
 **5. MPIO not configured or misconfigured**
 Shared storage without MPIO is a single point of failure. Install `Multipath-IO` on all nodes and configure a load-balance policy (Round Robin or Least Queue Depth) before adding disks to the cluster.
 
+## Official Vendor Sources
+Cite and fetch only these domains for Failover Clustering; anything else needs owner vetting.
+- Vendor: Microsoft
+- Domains: `learn.microsoft.com`, `support.microsoft.com`, `techcommunity.microsoft.com/blog`, `microsoft.com`
+- Key pages: https://learn.microsoft.com/en-us/windows-server/virtualization/hyper-v/failover-cluster-network-recommendations , https://learn.microsoft.com/en-us/windows/win32/secauthn/tls-supported-groups-in-windows-11-24h2-and-later , https://learn.microsoft.com/en-us/previous-versions/windows/desktop/mscs/clusters-securitylevel
+
 ## Post-Quantum Cryptography (PQC)
 
 As of 2026-12, Failover Clustering has no PQC setting of its own; no PQC support or roadmap is documented for cluster communication. PQC is decided by the node OS: Kerberos/SMB 3 (symmetric AES session keys, not directly Shor-exposed) for CSV and cluster traffic, and Schannel for any TLS endpoint (hybrid ML-KEM groups opt-in on Windows Server 2025, see the `windows-server` skill).
@@ -301,6 +307,8 @@ As of 2026-12, Failover Clustering has no PQC setting of its own; no PQC support
 - Always keep cluster and CSV networks non-routed, and set cluster encryption for cross-site or stretched clusters (`(Get-Cluster).SecurityLevel = 2`, CSV/SBL storage-traffic level 2. Microsoft's 2021 clustering blog spells that property `SecurityLevelToStorage`, but users report `SecurityLevelForStorage`, so confirm it with `Get-Cluster | fl *SecurityLevel*` [UNVERIFIED]) so recorded traffic is AES-protected.
 - Never rely on witness or cross-domain certificate auth with long-lived RSA keys; shorten lifetimes so they can be re-keyed to ML-DSA once Windows supports it in this path.
 
+Read `references/encryption.md` for storage and transport encryption, PQ status, actions and sources.
+
 ## Reference Files
 
 Load these when you need deep knowledge for a specific area:
@@ -308,6 +316,7 @@ Load these when you need deep knowledge for a specific area:
 - `references/architecture.md` -- Cluster service internals, CLUSDB, heartbeat mechanism, CSV architecture, quorum models, resource model, cluster networks. Read for "how does X work" questions.
 - `references/diagnostics.md` -- Cluster validation, logging, critical event IDs, troubleshooting workflows for resource failures, unexpected failovers, split-brain, CSV errors, and node isolation. Read when troubleshooting.
 - `references/best-practices.md` -- Cluster design, hardware requirements, network design, storage design, CAU configuration, HA patterns, anti-affinity, node drain procedures, stretch clusters. Read for design and operations questions.
+- `references/encryption.md` -- Storage (disk/volume) and transport encryption defaults, post-quantum status, actions and vendor sources. Read for encryption-at-rest, TLS/SSH or PQC questions.
 
 ## Diagnostic Scripts
 

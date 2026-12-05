@@ -1,6 +1,6 @@
 # Hyper-V: Post-Quantum Cryptography (PQC)
 
-Last verified: 2026-12-04 against vendor documentation. Claims marked [UNVERIFIED] were not confirmed in a vendor source.
+Last verified: 2026-12-05 against vendor documentation. Claims marked [UNVERIFIED] were not confirmed in a vendor source.
 
 Hyper-V has no PQC settings of its own. Every protected channel it uses is provided by the host OS (Schannel, SMB, Kerberos, IPsec, CNG), so its PQC posture is the Windows Server posture. Read the `windows-server` skill's PQC reference for the Schannel group configuration and KB matrix.
 
@@ -8,10 +8,10 @@ Hyper-V has no PQC settings of its own. Every protected channel it uses is provi
 
 | Surface | How it is protected | Exposure | Priority |
 |---|---|---|---|
-| Live migration over TCP (6600) | Kerberos/CredSSP authentication; the memory stream is not TLS-encrypted by the transport [UNVERIFIED] | Plaintext on the wire unless wrapped (SMB encryption, IPsec, isolated network) | High: isolate first |
+| Live migration over TCP (6600) | Kerberos/CredSSP authentication; Microsoft: "live migration traffic isn't encrypted" | Plaintext on the wire unless wrapped (SMB encryption, IPsec, isolated network) | High: isolate first |
 | Live migration / storage migration over SMB (445) | SMB 3 signing/encryption, AES keys from Kerberos session | Symmetric (not Shor-exposed); depends on Kerberos auth path | Medium |
 | Hyper-V Replica, certificate mode (HTTPS 443) | TLS via the host OS stack, RSA/ECDSA certs | Harvest-now-decrypt-later (HNDL) of replicated disks | Urgent for cross-site replica |
-| Hyper-V Replica, Kerberos mode (HTTP 8080) | Kerberos auth; payload encryption not provided by Replica itself [UNVERIFIED] | Plaintext unless IPsec/VPN | High |
+| Hyper-V Replica, Kerberos mode (HTTP 8080) | Kerberos auth; Microsoft: with Kerberos-based authentication "traffic isn't encrypted" | Plaintext unless IPsec/VPN | High |
 | Shielded VMs / Host Guardian Service | HGS attestation over HTTP(S); key protector wraps VM transport keys with guardian certificates (RSA) [UNVERIFIED for exact algorithms]; vTPM + BitLocker in guest | Key protector and HGS signing keys: forgery/decryption later; long-lived guardian keys | Plan now |
 | Remote management (vmms 2179 / WinRM / WAC) | Kerberos, WinRM HTTPS via Schannel | HNDL for HTTPS paths | Medium |
 | Guest OS TLS/SSH | Guest's own stack | Per guest | Per guest |
@@ -19,7 +19,7 @@ Hyper-V has no PQC settings of its own. Every protected channel it uses is provi
 ## Vendor PQC status
 
 - No Hyper-V-specific PQC feature, setting or roadmap found in Microsoft documentation as of 2026-12-04.
-- Inherited from the host: ML-KEM/ML-DSA in CNG (Windows Server 2025, Nov 2025 update [UNVERIFIED]) and opt-in hybrid ML-KEM TLS 1.3 groups in Schannel (Windows Server 2025, July 14, 2026 update KB5099536). Any Hyper-V component that uses Schannel TLS 1.3 (Replica certificate mode, HGS HTTPS, WinRM HTTPS) should pick these up once enabled on both endpoints [UNVERIFIED per component].
+- Inherited from the host: ML-KEM/ML-DSA in CNG and .NET (Windows Server 2025, November 11, 2025 update KB5068861) and opt-in hybrid ML-KEM TLS 1.3 groups in Schannel (Windows Server 2025, July 14, 2026 update KB5099536). Any Hyper-V component that uses Schannel TLS 1.3 (Replica certificate mode, HGS HTTPS, WinRM HTTPS) should pick these up once enabled on both endpoints [UNVERIFIED per component].
 - No PQC support documented for HGS guardian/key-protector certificates or vTPM.
 
 ## Configuration
@@ -57,6 +57,8 @@ Hyper-V has no PQC settings of its own. Every protected channel it uses is provi
 
 ## Sources
 
-- https://learn.microsoft.com/en-us/windows/win32/secauthn/tls-supported-groups-in-windows-11-24h2-and-later (fetched 2026-12-04)
+- https://learn.microsoft.com/en-us/windows-server/virtualization/hyper-v/failover-cluster-network-recommendations (fetched 2026-12-05; live migration and Kerberos-mode Replica not encrypted)
+- https://support.microsoft.com/en-us/topic/november-11-2025-kb5068861-os-build-26100-7171-24e553d1-2338-433e-9cc3-61733148530c (fetched 2026-12-05; CNG/.NET ML-KEM and ML-DSA on Windows Server 2025)
+- https://learn.microsoft.com/en-us/windows/win32/secauthn/tls-supported-groups-in-windows-11-24h2-and-later (fetched 2026-12-05; ML-KEM groups disabled by default)
 - https://techcommunity.microsoft.com/blog/post-quantum-crypto-tech-blog/windows-tls-1-3-and-post-quantum-crypto-faq/4556389 (fetched 2026-12-04)
 - https://microsoft.com/en-us/security/blog/2026/06/30/microsoft-advances-quantum-safe-security-as-the-risk-timeline-shifts (fetched 2026-12-04)

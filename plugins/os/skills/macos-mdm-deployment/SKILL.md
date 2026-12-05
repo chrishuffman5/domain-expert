@@ -225,6 +225,12 @@ Profile-enrolled (non-ADE) devices may fail to escrow the Bootstrap Token if the
 **5. Using legacy MDM commands for DDM-migrated payloads on Tahoe**
 macOS 26 Tahoe deprecates several `com.apple.applicationaccess` keys in favor of DDM declarations. MDM vendors must update payload delivery or restrictions silently fail.
 
+## Official Vendor Sources
+Cite and fetch only these domains for Apple MDM/DDM; anything else needs owner vetting.
+- Vendor: Apple
+- Domains: `support.apple.com`, `developer.apple.com`, `security.apple.com`
+- Key pages: https://support.apple.com/guide/deployment/intro-to-filevault-dep82064ec40/web, https://support.apple.com/guide/security/volume-encryption-with-filevault-sec4c6dc1b6e/web, https://support.apple.com/en-gb/122756
+
 ## Post-Quantum Cryptography (PQC)
 
 As of 2026-12, Apple documents no MDM payload or DDM declaration for PQC: devices on OS 26 advertise hybrid `X25519MLKEM768` in TLS automatically (MDM check-in, APNs, enrollment), and the built-in IKEv2 VPN gains quantum-secure key exchange. Device identities (SCEP/ACME, Secure Enclave-backed) remain classical; no ML-DSA certificate support is documented.
@@ -234,6 +240,8 @@ As of 2026-12, Apple documents no MDM payload or DDM declaration for PQC: device
 - Always keep device identity certificates short-lived (ACME renewal) so the fleet can re-key when PQC certificates arrive.
 - See the `macos` skill's PQC reference for Apple status and sources.
 
+Read `references/encryption.md` for storage and transport encryption, PQ status, actions and sources.
+
 ## Reference Files
 
 Load these when you need deep knowledge for a specific area:
@@ -241,6 +249,7 @@ Load these when you need deep knowledge for a specific area:
 - `references/architecture.md` -- MDM protocol, DDM building blocks, ABM, ADE, certificate identity. Read for "how does X work" questions.
 - `references/best-practices.md` -- Zero-touch deployment, profiles, restrictions, MDM migration. Read for configuration and deployment planning.
 - `references/diagnostics.md` -- Enrollment debugging, profile troubleshooting, log predicates. Read when troubleshooting.
+- `references/encryption.md` -- Storage and transport encryption, post-quantum status, actions and vendor sources. Read for encryption, TLS or PQC questions.
 
 ## Diagnostic Scripts
 
