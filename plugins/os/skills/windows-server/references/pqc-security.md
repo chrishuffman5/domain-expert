@@ -25,7 +25,7 @@ Key exchange is the urgent part (recorded traffic can be decrypted later). Signa
 ## Vendor PQC status
 
 **CNG / SymCrypt APIs**
-- ML-KEM (FIPS 203) and ML-DSA (FIPS 204) are generally available in CNG and the certificate/cryptographic messaging functions on Windows Server 2025 and Windows 11 24H2/25H2 from the November 2025 update (KB5068861, OS build 26100.7171), and in .NET 10. First shipped to Windows Insiders (Canary build 27852+) in May 2025.
+- ML-KEM (FIPS 203) and ML-DSA (FIPS 204) are generally available in CNG and the certificate/cryptographic messaging functions on Windows Server 2025 and Windows 11 24H2/25H2 from the November 2025 update (KB5068861, OS build 26100.7171), and in .NET 10 [UNVERIFIED: GA date, KB and build]. First shipped to Windows Insiders (Canary build 27852+) in May 2025.
 - SLH-DSA is planned; no GA date published.
 
 **Schannel TLS 1.3 hybrid / pure ML-KEM key exchange**
@@ -106,7 +106,6 @@ openssl s_client -connect server:3389 -tls1_3 -brief -groups SecP384r1MLKEM1024:
 - https://learn.microsoft.com/en-us/windows/win32/secauthn/tls-supported-groups-in-windows-11-24h2-and-later (fetched 2026-12-04)
 - https://techcommunity.microsoft.com/blog/post-quantum-crypto-tech-blog/windows-tls-1-3-and-post-quantum-crypto-faq/4556389 (fetched 2026-12-04)
 - https://techcommunity.microsoft.com/blog/post-quantum-crypto-tech-blog/remote-desktop-protocol-and-pqc-tls-1-3-hybrid/4562178 (fetched 2026-12-04)
-- https://techcommunity.microsoft.com/t5/microsoft-security-community/post-quantum-cryptography-apis-now-generally-available-on/ba-p/4469093 (fetched 2026-12-04)
 - https://techcommunity.microsoft.com/blog/microsoft-security-blog/post-quantum-cryptography-comes-to-windows-insiders-and-linux/4413803 (fetched 2026-12-04)
 - https://learn.microsoft.com/windows-server/identity/ad-cs/post-quantum-cryptography-overview (fetched 2026-12-04)
 - https://learn.microsoft.com/windows-server/storage/file-server/smb-over-quic (fetched 2026-12-04)

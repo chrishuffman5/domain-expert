@@ -19,7 +19,7 @@ Server-side detail (AD CS, RDP host, IIS, Quantum Safe Program roadmap) lives in
 
 ## Vendor PQC status
 
-- **CNG APIs**: ML-KEM and ML-DSA GA on Windows 11 24H2/25H2 from the November 2025 update (KB5068861, build 26100.7171), plus .NET 10. No Windows 10 support is mentioned in Microsoft's announcements; treat Windows 10 (including ESU/LTSC) as having no PQC [UNVERIFIED as an explicit Microsoft statement].
+- **CNG APIs**: ML-KEM and ML-DSA GA on Windows 11 24H2/25H2 from the November 2025 update (KB5068861, build 26100.7171), plus .NET 10 [UNVERIFIED: GA date, KB and build]. No Windows 10 support is mentioned in Microsoft's announcements; treat Windows 10 (including ESU/LTSC) as having no PQC [UNVERIFIED as an explicit Microsoft statement].
 - **Schannel TLS 1.3**: hybrid groups `x25519_mlkem768`, `secp256r1_mlkem768`, `secp384r1_mlkem1024` and pure `mlkem512/768/1024` are supported but **disabled by default** (TLS 1.3 only, not in legacy FIPS mode). Windows 11 24H2/25H2 from KB5089573 (May 26, 2026 preview, builds 26100.8524 / 26200.8524); Windows 11 26H1 from KB5095091 (June 23, 2026 preview, build 28000.2340); pure ML-KEM Schannel update KB5120998 (Aug 27, 2026 preview).
 - **ML-DSA certificates**: Windows 11 24H2/25H2 with KB5067036 (2025-10 non-security update) or later is the client requirement for AD CS ML-DSA certificates. ML-DSA TLS client/server certificates in Schannel are not documented.
 - **Intune**: Microsoft said the Certificate Connector is being enhanced for PQC keys/signatures (SCEP and PKCS #12) with no date.
@@ -61,7 +61,6 @@ Get-TlsEccCurve
 
 - https://learn.microsoft.com/en-us/windows/win32/secauthn/tls-supported-groups-in-windows-11-24h2-and-later (fetched 2026-12-04)
 - https://techcommunity.microsoft.com/blog/post-quantum-crypto-tech-blog/windows-tls-1-3-and-post-quantum-crypto-faq/4556389 (fetched 2026-12-04)
-- https://techcommunity.microsoft.com/t5/microsoft-security-community/post-quantum-cryptography-apis-now-generally-available-on/ba-p/4469093 (fetched 2026-12-04)
 - https://techcommunity.microsoft.com/blog/microsoft-security-blog/post-quantum-cryptography-comes-to-windows-insiders-and-linux/4413803 (fetched 2026-12-04)
 - https://learn.microsoft.com/windows-server/identity/ad-cs/post-quantum-cryptography-overview (fetched 2026-12-04)
 - https://microsoft.com/en-us/security/blog/2026/06/30/microsoft-advances-quantum-safe-security-as-the-risk-timeline-shifts (fetched 2026-12-04)

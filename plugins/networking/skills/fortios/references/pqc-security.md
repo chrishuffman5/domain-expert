@@ -17,7 +17,7 @@ Last verified: 2026-12-04 against vendor documentation. Claims marked [UNVERIFIE
 
 | Capability | FortiOS version | Notes |
 |---|---|---|
-| IKEv2 additional key exchanges `addke1`..`addke7` (RFC 9370) with ML-KEM-512/768/1024 | 7.6.1+ | IKEv2 only; also Kyber, FrodoKEM, BIKE, HQC values (non-standard) |
+| IKEv2 additional key exchanges `addke1`..`addke7` (RFC 9370) with ML-KEM-512/768/1024 | 7.6.1+ [UNVERIFIED: first release] | IKEv2 only; also Kyber, FrodoKEM, BIKE, HQC values (non-standard) |
 | Post-quantum preshared key (RFC 8784) `ppk` disable/allow/require | Present in the phase1-interface schema | [UNVERIFIED] first FortiOS release; confirm on your build with `set ppk ?` |
 | QKD key retrieval (ETSI GS QKD 014 API) `qkd` disable/allow/require | 7.4+ (QKD since 7.4 [UNVERIFIED]) | Hybrid QKD + PQC key establishment documented in 7.6.6 admin guide |
 | Hybrid PQC TLS 1.3 in SSL deep inspection, flow mode (X25519MLKEM768 and other ML-KEM groups) | 7.6.5 | Needs the updated IPS engine |
@@ -26,13 +26,13 @@ Last verified: 2026-12-04 against vendor documentation. Claims marked [UNVERIFIE
 | ML-DSA / SLH-DSA certificate authentication for IKEv2 (RFC 7427 digital signature auth, RFC 8420 `identity` hash) | 8.0.0 | ML-DSA-65 and SLH-DSA-SHA2-128f examples |
 | FIPS 140-3 validation of ML-KEM | Not documented | [UNVERIFIED] |
 
-Drift note: earlier notes said "PQC features require 7.6.5 specifically". IPsec ML-KEM (`addke*`) is documented from 7.6.1; 7.6.5 adds the TLS-side features (flow-mode deep inspection, agentless VPN).
+Drift note: earlier notes said "PQC features require 7.6.5 specifically". IPsec ML-KEM (`addke*`) is reported from 7.6.1 [UNVERIFIED; the vendor admin-guide page located is for 7.6.5]; 7.6.5 adds the TLS-side features (flow-mode deep inspection, agentless VPN).
 
 ## Configuration
 
 ### IPsec hybrid ML-KEM (7.6.1+)
 
-`addke*` options only appear after `ike-version 2` is set (otherwise: `command parse error before 'addke1'`).
+`addke*` options only appear after `ike-version 2` is set (otherwise: `command parse error before 'addke1'`) [UNVERIFIED].
 
 ```
 config vpn ipsec phase1-interface
@@ -108,7 +108,6 @@ Upgrade the IPS engine with the firmware; hybrid ML-KEM key shares from clients 
 
 ## Sources
 
-- https://community.fortinet.com/t5/FortiGate/Technical-Tip-Unable-to-configure-enhancing-security-with-Post/ta-p/379968 (fetched 2026-12-04; 7.6.1 addke values, IKEv2 requirement)
 - https://docs.fortinet.com/document/fortigate/7.6.5/administration-guide/229631 ("Post-Quantum Cryptography for IPsec key exchange", title fetched 2026-12-04)
 - https://docs.fortinet.com/document/fortigate/7.6.0/new-features/90507 (hybrid PQC in SSL deep inspection, flow mode, 7.6.5; fetched 2026-12-04)
 - https://docs.fortinet.com/document/fortigate/7.6.5/administration-guide/43632 ("Post-Quantum Cryptography for Agentless VPN", title fetched 2026-12-04)

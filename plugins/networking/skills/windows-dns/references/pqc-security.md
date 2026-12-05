@@ -21,7 +21,7 @@ Windows DNS Server does not ship its own TLS or signature code. Encrypted DNS (s
 
 - **No Windows DNS Server-specific PQC documentation found as of 2026-12-04.** PQC arrives through the platform:
 - **SChannel TLS 1.3 hybrid groups** (`X25519_MLKEM768`, `SecP256r1_MLKEM768`, `SecP384r1_MLKEM1024`, plus pure ML-KEM groups) are available in 2026 Windows updates and are **disabled by default**; Windows Server 2025 support per Microsoft's FAQ from the July 14, 2026 update (KB5099536); Windows 11 24H2/25H2 from KB5089573. Hybrid groups are TLS 1.3 only and unavailable in legacy FIPS mode. (Facts reused from the `windows-server` skill's PQC reference.)
-- **CNG ML-KEM / ML-DSA** are GA from the November 2025 update on Windows Server 2025 / Windows 11 24H2+; AD CS can issue ML-DSA certificates from KB5087539 (2026-05). Public CAs do not issue ML-DSA TLS certificates.
+- **CNG ML-KEM / ML-DSA** are GA from the November 2025 update on Windows Server 2025 / Windows 11 24H2+ [UNVERIFIED]; AD CS can issue ML-DSA certificates from KB5087539 (2026-05). Public CAs do not issue ML-DSA TLS certificates.
 - **DoH server and client use SChannel**, so they follow the system group order [UNVERIFIED: Microsoft does not state this for the DNS DoH components specifically].
 - **DNSSEC**: Windows DNS supports RSA (SHA-1/256/512) and ECDSA P-256/P-384 (recommended: ECDSAP256SHA256 with NSEC3). No PQC DNSSEC algorithm is supported or announced; none is standardized in an RFC. ISC BIND 9.21.28 (development) added ML-DSA-44 as algorithm 18 per ISC release notes [IANA/RFC status UNVERIFIED]; Windows validators would treat zones signed only with an unsupported algorithm as insecure (RFC 4035/6840).
 - **Microsoft Quantum Safe Program** goal: transition products and services to PQC by 2029.
@@ -80,7 +80,6 @@ Wireshark: `tls.handshake.extensions_key_share_group` on the DoH session.
 
 - Microsoft Learn, TLS supported groups: https://learn.microsoft.com/en-us/windows/win32/secauthn/tls-supported-groups (fetched 2026-12-04 by a sibling agent; reused)
 - Microsoft, Windows TLS 1.3 and post-quantum crypto FAQ: https://techcommunity.microsoft.com/blog/post-quantum-crypto-tech-blog/windows-tls-1-3-and-post-quantum-crypto-faq/4556389 (fetched 2026-12-04 by a sibling agent; reused)
-- Microsoft, PQC APIs GA on Windows: https://techcommunity.microsoft.com/t5/microsoft-security-community/post-quantum-cryptography-apis-now-generally-available-on/ba-p/4469093 (fetched 2026-12-04 by a sibling agent; reused)
 - Microsoft, AD CS PQC overview: https://learn.microsoft.com/windows-server/identity/ad-cs/post-quantum-cryptography-overview (fetched 2026-12-04 by a sibling agent; reused)
 - Microsoft Security blog, quantum-safe timeline (2029 goal): https://microsoft.com/en-us/security/blog/2026/06/30/microsoft-advances-quantum-safe-security-as-the-risk-timeline-shifts (fetched 2026-12-04 by a sibling agent; reused)
 - ISC BIND 9.21.28 release notes (ML-DSA-44, algorithm 18), https://gitlab.isc.org/isc-projects/bind9 (located via code search 2026-12-04, not fetched)

@@ -80,6 +80,5 @@ Port 9419 is the v11+ REST API default; adjust for your build. Check object-stor
 - https://www.veeam.com/blog/veeam-data-platform-v13-1-identity-cyber-ai.html (fetched 2026-12-05)
 - https://helpcenter.veeam.com/docs/vbr/userguide/cipher_suites_protocols.html?ver=13 (fetched 2026-12-05; only the TLS-version portion was readable)
 - https://www.veeam.com/solution-briefs/veeam-data-platform-v13-1-federal-agencies_wp.pdf (located via search 2026-12-04, not fetched)
-- https://community.veeam.com/blogs-and-podcasts-57/veeam-data-platform-13-1-why-post-quantum-cryptography-matters-for-the-future-of-data-protection-14201 (community member post, fetched 2026-12-05; names no algorithms)
 - https://learn.microsoft.com/en-us/windows/win32/secauthn/tls-supported-groups (verified by another agent in this project, 2026-12-04)
 - https://nvlpubs.nist.gov/nistpubs/ir/2026/NIST.IR.8547.pdf (standards; see the `overview` skill's PQC reference)

@@ -29,7 +29,7 @@ Last verified: 2026-12-04 against vendor documentation. Claims marked [UNVERIFIE
 
 **Keys and certificates**
 - Key Vault / Managed HSM: no ML-KEM, ML-DSA, SLH-DSA key types; Microsoft documents oct-HSM AES-256 keys as quantum-resistant. No hybrid PQ TLS documented on vault endpoints. [Managed HSM docs]
-- Windows CNG/SymCrypt: ML-KEM and ML-DSA APIs GA (Nov 2025). Schannel hybrid groups (`X25519_MLKEM768`, `SecP256r1_MLKEM768`, `SecP384r1_MLKEM1024`) arrived in 2026 updates and are **off by default** (Windows Server 2025: KB5099536, July 2026). AD CS issues ML-DSA certificates from KB5087539 (2026-05). [Windows docs]
+- Windows CNG/SymCrypt: ML-KEM and ML-DSA APIs GA (Nov 2025) [UNVERIFIED]. Schannel hybrid groups (`X25519_MLKEM768`, `SecP256r1_MLKEM768`, `SecP384r1_MLKEM1024`) arrived in 2026 updates and are **off by default** (Windows Server 2025: KB5099536, July 2026). AD CS issues ML-DSA certificates from KB5087539 (2026-05). [Windows docs]
 - SymCrypt-OpenSSL 1.9.0 added TLS hybrid key exchange for Linux. [Microsoft blog, Aug 2025]
 
 ## Configuration
@@ -93,6 +93,5 @@ az keyvault key list --vault-name MyVault --query "[?kty=='RSA' || kty=='RSA-HSM
 - https://learn.microsoft.com/azure/application-gateway/application-gateway-ssl-policy-overview (fetched 2026-12-04, wave-1 research)
 - https://learn.microsoft.com/azure/key-vault/managed-hsm/about-keys (fetched 2026-12-04, wave-1 research)
 - https://learn.microsoft.com/en-us/windows/win32/secauthn/tls-supported-groups (fetched 2026-12-04, wave-1 research)
-- https://techcommunity.microsoft.com/t5/microsoft-security-community/post-quantum-cryptography-apis-now-generally-available-on/ba-p/4469093 (fetched 2026-12-04, wave-1 research)
 - https://learn.microsoft.com/windows-server/identity/ad-cs/post-quantum-cryptography-overview (fetched 2026-12-04, wave-1 research)
 - https://csrc.nist.gov/pubs/fips/203/final (NIST ML-KEM; not re-fetched)

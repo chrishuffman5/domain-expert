@@ -298,7 +298,6 @@ Error: Invalid or expired token
 - dbt Labs publishes detailed write-ups for major incidents
 - For urgent issues: Enterprise plans have in-app support chat
 - General support: support@getdbt.com
-- Community: discourse.getdbt.com and dbt Slack
 
 ## Debugging Checklist
 

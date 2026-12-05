@@ -23,12 +23,12 @@ BIG-IP implements TLS in TMM (its own SSL stack), so PQC support is decided by t
 | TMOS version | PQC capability | Source |
 |---|---|---|
 | 17.5.0 | Hybrid `X25519KYBER768` (pre-standard Kyber) in TLS 1.3, client side | F5 techdocs 17.5.1 "Integrating PQC" |
-| 17.5.1 | Hybrid `X25519MLKEM768` (FIPS 203 ML-KEM) in TLS 1.3, client side; F5 says `X25519KYBER768` "will be deprecated soon" | F5 techdocs; F5 DevCentral |
+| 17.5.1 | Hybrid `X25519MLKEM768` (FIPS 203 ML-KEM) in TLS 1.3, client side; F5 says `X25519KYBER768` "will be deprecated soon" [UNVERIFIED] | F5 techdocs |
 | 21.0 | Same documentation as 17.5.1 for client-side PQC; no new PQC features announced | F5 techdocs 21.0.0; F5 21.1 GA blog |
 | 21.1 (GA announced 2026-05-06) | New NIST hybrid groups `SecP256r1ML-KEM-768` and `SecP384r1ML-KEM-1024` for **both client- and server-side** connections and SSL Forward Proxy; Zero Trust Access TLS/SSL VPN with X25519 + ML-KEM-768 | F5 BIG-IP v21.1 GA blog |
 
 - PQC on BIG-IP is **TLS 1.3 only** ("PQC implementation is compatible only with the TLS 1.3 protocol"). [F5 techdocs]
-- **Certificates**: server authentication stays RSA/ECDSA; no ML-DSA/SLH-DSA certificate support documented. [F5 DevCentral; UNVERIFIED for 21.1]
+- **Certificates**: server authentication stays RSA/ECDSA; no ML-DSA/SLH-DSA certificate support documented. [UNVERIFIED]
 - **FIPS**: F5 describes 21.1 groups as aligned with FIPS 203; no FIPS 140-3 validation of the ML-KEM implementation is stated. [F5 blog]
 - **IPsec**: quantum-secure IPsec tunnelling for Zero Trust Access is "expected ... in the not-too-distant future". [F5 21.1 blog]
 - Exact tmsh spelling of the 21.1 groups (the blog writes `SecP256r1ML-KEM-768`; other stacks use `SecP256r1MLKEM768`): [UNVERIFIED] -- list the accepted values with tab-completion in tmsh.
@@ -50,9 +50,9 @@ tmsh create ltm profile client-ssl PQC_CSSL defaults-from clientssl cipher-group
 tmsh modify ltm virtual VS_APP profiles add { PQC_CSSL { context clientside } }
 ```
 
-- Make sure TLS 1.3 is enabled: remove the `no-tlsv1.3` option from the profile (the DevCentral walkthrough calls this out).
-- F5's KB-recommended transition string is `X25519MLKEM768:X25519KYBER768:DEFAULT`. Drop `X25519KYBER768` once clients no longer need it; DevCentral reports Chrome 138 did not negotiate `X25519KYBER768` but did negotiate `X25519MLKEM768`.
-- To force classical X25519 (e.g. a client or middlebox that breaks on large ClientHello key shares), use a cipher rule with `dh-groups X25519:DEFAULT` -- DevCentral thread "Force Client-SSL Profile to X25519".
+- Make sure TLS 1.3 is enabled: remove the `no-tlsv1.3` option from the profile.
+- F5's KB-recommended transition string is `X25519MLKEM768:X25519KYBER768:DEFAULT`. Drop `X25519KYBER768` once clients no longer need it; Chrome 138 reportedly did not negotiate `X25519KYBER768` but did negotiate `X25519MLKEM768` [UNVERIFIED].
+- To force classical X25519 (e.g. a client or middlebox that breaks on large ClientHello key shares), use a cipher rule with `dh-groups X25519:DEFAULT` [UNVERIFIED].
 
 ### Server side (21.1+)
 
@@ -67,7 +67,7 @@ tmsh modify ltm virtual VS_APP profiles add { PQC_SSSL { context serverside } }
 
 ### CNSA 2.0 direction
 
-For National Security Systems, CNSA 2.0 calls for ML-KEM-1024; on BIG-IP that maps to `SecP384r1ML-KEM-1024` from 21.1. F5 publishes federal compliance guidance on DevCentral ("Meeting the Federal Quantum Challenge").
+For National Security Systems, CNSA 2.0 calls for ML-KEM-1024; on BIG-IP that maps to `SecP384r1ML-KEM-1024` from 21.1.
 
 ## Verification
 
@@ -106,8 +106,5 @@ Browsers: Chrome/Edge DevTools > Security shows the key exchange as `X25519MLKEM
 - https://techdocs.f5.com/en-us/bigip-17-5-1/big-ip-system-ssl-administration/integrating-pqc-on-the-client-side.html (fetched 2026-12-04)
 - https://techdocs.f5.com/en-us/bigip-21-0-0/big-ip-system-ssl-administration/integrating-pqc-on-the-client-side.html (fetched 2026-12-04)
 - https://www.f5.com/company/blog/f5-big-ip-v21-1-is-now-generally-available-bringing-pqc-and-ai-security-enhancements (fetched 2026-12-04)
-- https://community.f5.com/t/future-proofing-your-network-enabling-quantum-ciphers-on-f5-big-ip-tmos-17-5-1/76360 (fetched 2026-12-04, vendor community article)
-- https://community.f5.com/t/force-client-ssl-profile-to-x25519-instead-of-post-quantum-cryptography/77320 (located 2026-12-04 via search)
-- https://community.f5.com/t/meeting-the-federal-quantum-challenge-how-f5-enables-compliance-with-new-government-mandates/76456 (located 2026-12-04 via search)
 - https://cdn.f5.com/product/bugtracker/ID1517557.html (located 2026-12-04 via search) - "Hybrid X25519_Kyber768 Post Quantum Cryptography Support"
 - https://www.rfc-editor.org/rfc/rfc10024 (located 2026-12-04 via search) - IETF RFC 10024

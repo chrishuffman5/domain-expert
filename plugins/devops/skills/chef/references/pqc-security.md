@@ -71,7 +71,6 @@ knife vault list 2>/dev/null                                              # chef
 - AWS SDK PQ TLS details / ELB PQ policies: https://docs.aws.amazon.com/sdkref/latest/guide/pqtls-details.html (fetched 2026-12-04 by an earlier agent)
 - HashiCorp Vault TCP listener (post-quantum key exchange section): https://developer.hashicorp.com/vault/docs/configuration/listener/tcp (fetched 2026-12-04 by an earlier agent)
 - AWS Secrets Manager hybrid PQ TLS: https://docs.aws.amazon.com/secretsmanager/latest/userguide/pqtls.html (fetched 2026-12-04 by an earlier agent)
-- Ubuntu 26.04 PQ support: https://discourse.ubuntu.com/t/post-quantum-support-in-the-upcoming-26-04-lts/76840 (fetched 2026-12-04 by an earlier agent)
 - Cloud Load Balancing, Post-quantum TLS: https://docs.cloud.google.com/load-balancing/docs/post-quantum-tls (fetched 2026-12-05)
 - NIST FIPS 203 (ML-KEM): https://csrc.nist.gov/pubs/fips/203/final (standard)
 - NIST IR 8547 (transition timeline): https://nvlpubs.nist.gov/nistpubs/ir/2026/NIST.IR.8547.pdf (fetched 2026-12-04 by an earlier agent)

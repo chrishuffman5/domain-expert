@@ -2287,7 +2287,7 @@
         "reasoning"
       ],
       "context": "1,048,576 tokens; 2.8T total parameters and 104B activated parameters per official model card.",
-      "pricing": "Kimi API announcement listed per 1M tokens: cached input $0.30, uncached input $3.00, output $15.00; check current pricing page for changes and caching terms.",
+      "pricing": "Kimi API launch announcement listed per 1M tokens [UNVERIFIED]: cached input $0.30, uncached input $3.00, output $15.00; check current pricing page for changes and caching terms.",
       "availability": [
         "Kimi API",
         "Kimi app and developer products",
@@ -2315,7 +2315,6 @@
         "https://platform.moonshot.ai/docs/models",
         "https://platform.moonshot.ai/docs/pricing/chat",
         "https://huggingface.co/moonshotai/Kimi-K3/blob/main/LICENSE",
-        "https://forum.moonshot.ai/t/kimi-k3-is-here-our-most-capable-model/480",
         "https://huggingface.co/moonshotai/Kimi-K3"
       ],
       "retrieved": "2026-10-16",
@@ -2363,7 +2362,6 @@
       },
       "sources": [
         "https://platform.moonshot.ai/docs/models",
-        "https://forum.moonshot.ai/c/announcement/5",
         "https://platform.moonshot.ai/docs/pricing/chat"
       ],
       "retrieved": "2026-10-16",

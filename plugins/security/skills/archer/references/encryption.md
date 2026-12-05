@@ -36,7 +36,6 @@
 - Field-encryption cipher not stated on the Help Center pages read (2026-12-05).
 - SaaS hosting provider, key management system, BYOK and TLS versions: not stated in the SaaS security terms (2026-12-05).
 - The SQL Server Communication help page requires login and was not read.
-- The "SaaS Security and Trust" community article failed to load.
 
 ## Sources
 
@@ -44,4 +43,3 @@
 - https://help.archerirm.cloud/platform_2024_09/en-us/content/platform/fields/fld_data_encrypting.htm (fetched 2026-12-05)
 - https://help.archerirm.cloud/platform_2024_11/en-us/content/platform/installation/keystore_configuring.htm (fetched 2026-12-05)
 - https://www.archerirm.com/wp-content/uploads/2026/07/4d99d5_150b30d5bb4046f696c990534aee2db9.pdf (Archer SaaS security terms; fetched 2026-12-05)
-- https://community.archerirm.com/hc/en-us/articles/52609946232339-SaaS-Security-and-Trust (located via search 2026-12-05, fetch failed)

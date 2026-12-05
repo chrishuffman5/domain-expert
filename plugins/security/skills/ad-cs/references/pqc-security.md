@@ -26,7 +26,7 @@ Standards background (FIPS 204, RFC 9881, CA/B Forum, hierarchy strategy) is in 
 - **ML-KEM / encryption certs**: ML-DSA is signature-only; templates must not include Key Encipherment, Key Agreement, EFS or Secure E-mail. No ML-KEM certificate support documented.
 - **Composite / hybrid certificates**: not documented; Microsoft describes pure mode only.
 - **Autoenrollment**: the template guide only says to grant Enroll and Autoenroll permissions on the code-signing template; no explicit autoenrollment support statement as of 2026-12-05.
-- Platform crypto: Windows CNG exposes ML-KEM and ML-DSA APIs (Microsoft, "PQC APIs now generally available", 2025-11). SChannel hybrid ML-KEM TLS groups ship in Windows Server 2025 KB5099536 (2026-07-14), off by default (Windows TLS 1.3 and PQC FAQ); this affects CES/CEP/IIS enrollment transport, not certificates.
+- Platform crypto: Windows CNG exposes ML-KEM and ML-DSA APIs, generally available since 2025-11 [UNVERIFIED]. SChannel hybrid ML-KEM TLS groups ship in Windows Server 2025 KB5099536 (2026-07-14), off by default (Windows TLS 1.3 and PQC FAQ); this affects CES/CEP/IIS enrollment transport, not certificates.
 
 ## 3. Configuration
 
@@ -71,7 +71,6 @@ Test relying parties (IIS, Linux OpenSSL 3.5+, Java, appliances) explicitly: Mic
 - https://learn.microsoft.com/en-us/Windows-server/identity/ad-cs/configure-ml-dsa-certification-authority (fetched 2026-12-05)
 - https://learn.microsoft.com/en-us/Windows-server/identity/ad-cs/configure-ml-dsa-certificate-templates (fetched 2026-12-05)
 - https://learn.microsoft.com/en-in/WINDOWS-SERVER/identity/ad-cs/post-quantum-cryptography-overview (located 2026-12-04 via search; not fetched)
-- https://techcommunity.microsoft.com/t5/microsoft-security-community/post-quantum-cryptography-apis-now-generally-available-on/ba-p/4469093 (located via search 2026-12-04, not fetched)
 - https://techcommunity.microsoft.com/blog/post-quantum-crypto-tech-blog/windows-tls-1-3-and-post-quantum-crypto-faq/4556389 (fetched 2026-12-05)
 - https://microsoft.com/en-us/security/blog/2026/10/08/post-quantum-authentication-why-organizations-should-start-testing-certificate-ecosystems-now (fetched 2026-12-05)
 - https://www.rfc-editor.org/info/rfc9881 (fetched 2026-12-04)

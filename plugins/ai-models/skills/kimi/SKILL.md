@@ -155,9 +155,7 @@ Sources: https://docs.aws.amazon.com/sdkref/latest/guide/pqtls-details.html (fet
 - https://platform.moonshot.ai/docs/models
 - https://platform.moonshot.ai/docs/pricing/chat
 - https://huggingface.co/moonshotai/Kimi-K3/blob/main/LICENSE
-- https://forum.moonshot.ai/t/kimi-k3-is-here-our-most-capable-model/480
 - https://huggingface.co/moonshotai/Kimi-K3
-- https://forum.moonshot.ai/c/announcement/5
 
 Fetched: 2026-10-16
 ## Decision checks before selecting a tier

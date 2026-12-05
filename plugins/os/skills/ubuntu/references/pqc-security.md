@@ -2,7 +2,7 @@
 
 Last verified: 2026-12-04 against vendor documentation. Claims marked [UNVERIFIED] were not confirmed in a vendor source.
 
-Ubuntu ships the crypto libraries every service on the host uses (OpenSSL, GnuTLS, libgcrypt, OpenSSH, Go toolchains, rustls). Canonical's stance: hybrid (classical + ML-KEM) key exchange is the default from 25.10 onward; a system-wide PQ-only option is planned but not shipped.
+Ubuntu ships the crypto libraries every service on the host uses (OpenSSL, GnuTLS, libgcrypt, OpenSSH, Go toolchains, rustls). Canonical's stance: hybrid (classical + ML-KEM) key exchange is the default from 25.10 onward; a system-wide PQ-only option is planned but not shipped [UNVERIFIED].
 
 ## Quantum exposure inventory
 
@@ -22,7 +22,7 @@ Ubuntu ships the crypto libraries every service on the host uses (OpenSSL, GnuTL
 | Release | OpenSSL | OpenSSH | PQC position |
 |---|---|---|---|
 | 22.04 | 3.0 | 8.9p1 [UNVERIFIED] | No ML-KEM. OpenSSH may offer `sntrup761x25519-sha512@openssh.com` [UNVERIFIED] |
-| 24.04 | 3.0 | 9.6p1 | TLS negotiates classical `X25519` only. SSH default KEX `sntrup761x25519-sha512` (NTRU Prime hybrid; PQ but not NIST ML-KEM). Canonical stated an intent to try backporting the ML-KEM SSH default to 24.04 after 26.04 shipped [UNVERIFIED whether delivered] |
+| 24.04 | 3.0 | 9.6p1 | TLS negotiates classical `X25519` only. SSH default KEX `sntrup761x25519-sha512` (NTRU Prime hybrid; PQ but not NIST ML-KEM). Canonical reportedly intends to try backporting the ML-KEM SSH default to 24.04 after 26.04 shipped [UNVERIFIED: intent and delivery] |
 | 25.10 | 3.5.3 | 10.0+ | TLS servers negotiate `X25519MLKEM768` by default; SSH default `mlkem768x25519-sha256`. libgcrypt, wolfSSL and rustls ship ML-KEM/ML-DSA |
 | 26.04 LTS | 3.5 series (ML-KEM, ML-DSA, SLH-DSA, QUIC) | 10.2p1 | Hybrid ML-KEM by default for TLS servers and SSH; sshd warns when a non-PQ key agreement is negotiated; DSA removed. Squid accepts ML-DSA/EdDSA certificate keys |
 
@@ -69,14 +69,13 @@ journalctl -u ssh | grep -i 'post-quantum\|not post-quantum'   # 26.04 sshd warn
 
 ## Gaps and roadmap
 
-- System-wide PQ-only (non-hybrid) configuration: planned by Canonical, not shipped.
+- System-wide PQ-only (non-hybrid) configuration: planned by Canonical, not shipped [UNVERIFIED].
 - ML-DSA SSH authentication: not in OpenSSH 10.2.
 - PQ signing for the APT archive, snap store and Secure Boot chain: not announced [UNVERIFIED].
-- Falcon (expected FIPS 206) and HQC (backup KEM) tracked by Canonical; not packaged as defaults.
+- Falcon (expected FIPS 206) and HQC (backup KEM) tracked by Canonical; not packaged as defaults [UNVERIFIED].
 
 ## Sources
 
-- https://discourse.ubuntu.com/t/post-quantum-support-in-the-upcoming-26-04-lts/76840 (fetched 2026-12-04)
 - https://ubuntu.com/blog/ubuntu-26-04-lts-security-updates (fetched 2026-12-04)
 - https://documentation.ubuntu.com/release-notes/26.04/summary-for-lts-users/ (fetched 2026-12-04)
 - https://csrc.nist.gov/pubs/fips/203/final (ML-KEM standard; not re-fetched in this pass)

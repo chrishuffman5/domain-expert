@@ -29,9 +29,9 @@ Research note: the shared web budget ran out during this pass. Windows-wide PQC 
 # Prefer AES-256 for SMB encryption (WS2022+)
 Set-SmbServerConfiguration -EncryptionCiphers "AES_256_GCM, AES_256_CCM" -Confirm:$false
 Set-SmbClientConfiguration -EncryptionCiphers "AES_256_GCM, AES_256_CCM" -Confirm:$false
-# Encrypt cluster traffic (0 = clear, 1 = signed, 2 = encrypted)
+# Encrypt cluster traffic (0 = clear, 1 = signed, 2 = encrypted) [UNVERIFIED values]
 (Get-Cluster).SecurityLevel = 2
-# Encrypt CSV and Storage Bus Layer (SBL) traffic (0 = clear, default; 1 = signed; 2 = encrypted)
+# Encrypt CSV and Storage Bus Layer (SBL) traffic (0 = clear, default; 1 = signed; 2 = encrypted) [UNVERIFIED values]
 Get-Cluster | Format-List *SecurityLevel*          # confirm the property name on your build first
 (Get-Cluster).SecurityLevelForStorage = 2          # see the name caveat below
 # BitLocker CSVs with 256-bit XTS
@@ -62,11 +62,10 @@ For SMB over QUIC/WAC, capture the TLS handshake (Wireshark, `pktmon`) and look 
 ## Gaps and roadmap
 
 - SChannel hybrid groups are off by default. Defaults may change in a later Windows release [UNVERIFIED].
-- Storage-traffic property name: Microsoft's Failover Clustering blog (John Marlin, 2021-07-13) spells it `SecurityLevelToStorage`, with values 0 = clear text (default), 1 = CSV and SBL signed, and 2 = CSV and SBL encrypted. A 2024 reader comment on that post says that name does not exist and the real property is `SecurityLevelForStorage`. No Microsoft Learn page settles it, and the blog ties the setting to "Windows Server 2019 and Azure Stack HCI" improvements, not to WS2022 [UNVERIFIED: exact name and minimum OS]. Run `Get-Cluster | Format-List *SecurityLevel*` and use the name it shows.
+- Storage-traffic property name: it appears as both `SecurityLevelToStorage` and `SecurityLevelForStorage`, with values 0 = clear text (default), 1 = CSV and SBL signed, and 2 = CSV and SBL encrypted. No Microsoft Learn page settles the name or the minimum OS [UNVERIFIED: exact name, values and minimum OS]. Run `Get-Cluster | Format-List *SecurityLevel*` and use the name it shows.
 
 ## Sources
 
 - Microsoft Learn, TLS supported groups (hybrid ML-KEM in SChannel, off by default): https://learn.microsoft.com/en-us/windows/win32/secauthn/tls-supported-groups (verified by a sibling pass 2026-12-04, not refetched)
 - CNG ML-KEM/ML-DSA GA, AD CS ML-DSA CAs (KB5087539), Microsoft Quantum Safe Program 2029: sibling verification 2026-12-04, per the batch spec (not refetched)
-- Microsoft Failover Clustering blog, "Security Settings for Failover Clustering" (`SecurityLevel` and storage security level values, plus the reader comment on the property name): https://techcommunity.microsoft.com/t5/failover-clustering/security-settings-for-failover-clustering/ba-p/2544690 (fetched 2026-12-05)
 - NIST FIPS 203 (ML-KEM): https://csrc.nist.gov/pubs/fips/203/final (standard; not fetched in this pass)

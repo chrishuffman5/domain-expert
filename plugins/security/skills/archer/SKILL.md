@@ -465,7 +465,7 @@ Configuration change management:
 ## Official Vendor Sources
 Cite and fetch only these domains for Archer; anything else needs owner vetting.
 - Vendor: Archer (Archer Integrated Risk Management)
-- Domains: `archerirm.com` (incl. `community.archerirm.com`), `help.archerirm.cloud` (Archer Help Center)
+- Domains: `archerirm.com` (not `community.archerirm.com`: no forum or community links), `help.archerirm.cloud` (Archer Help Center)
 - Key pages: https://help.archerirm.cloud/platform_2025_04/en-us/content/platform/securityconfiguration/host_hardening.htm, https://help.archerirm.cloud/platform_2024_09/en-us/content/platform/fields/fld_data_encrypting.htm, https://help.archerirm.cloud/platform_2024_11/en-us/content/platform/installation/keystore_configuring.htm
 
 ## Post-Quantum Cryptography (PQC)

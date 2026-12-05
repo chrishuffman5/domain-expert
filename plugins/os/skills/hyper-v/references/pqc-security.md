@@ -19,7 +19,7 @@ Hyper-V has no PQC settings of its own. Every protected channel it uses is provi
 ## Vendor PQC status
 
 - No Hyper-V-specific PQC feature, setting or roadmap found in Microsoft documentation as of 2026-12-04.
-- Inherited from the host: ML-KEM/ML-DSA in CNG (Windows Server 2025, Nov 2025 update) and opt-in hybrid ML-KEM TLS 1.3 groups in Schannel (Windows Server 2025, July 14, 2026 update KB5099536). Any Hyper-V component that uses Schannel TLS 1.3 (Replica certificate mode, HGS HTTPS, WinRM HTTPS) should pick these up once enabled on both endpoints [UNVERIFIED per component].
+- Inherited from the host: ML-KEM/ML-DSA in CNG (Windows Server 2025, Nov 2025 update [UNVERIFIED]) and opt-in hybrid ML-KEM TLS 1.3 groups in Schannel (Windows Server 2025, July 14, 2026 update KB5099536). Any Hyper-V component that uses Schannel TLS 1.3 (Replica certificate mode, HGS HTTPS, WinRM HTTPS) should pick these up once enabled on both endpoints [UNVERIFIED per component].
 - No PQC support documented for HGS guardian/key-protector certificates or vTPM.
 
 ## Configuration
@@ -59,5 +59,4 @@ Hyper-V has no PQC settings of its own. Every protected channel it uses is provi
 
 - https://learn.microsoft.com/en-us/windows/win32/secauthn/tls-supported-groups-in-windows-11-24h2-and-later (fetched 2026-12-04)
 - https://techcommunity.microsoft.com/blog/post-quantum-crypto-tech-blog/windows-tls-1-3-and-post-quantum-crypto-faq/4556389 (fetched 2026-12-04)
-- https://techcommunity.microsoft.com/t5/microsoft-security-community/post-quantum-cryptography-apis-now-generally-available-on/ba-p/4469093 (fetched 2026-12-04)
 - https://microsoft.com/en-us/security/blog/2026/06/30/microsoft-advances-quantum-safe-security-as-the-risk-timeline-shifts (fetched 2026-12-04)

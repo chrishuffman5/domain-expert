@@ -2,7 +2,7 @@
 
 Last verified: 2026-12-04 against vendor documentation. Claims marked [UNVERIFIED] were not confirmed in a vendor source.
 
-Research note: the shared web-fetch budget was exhausted during this pass. Fortinet sources were located through search but not fetched: FortiNAC-F 7.6.6 release notes, a Fortinet Community tech tip titled "TLSv1.2 disabled as of agent vF 7.6.0", FortiOS 7.6 new-features pages, and press coverage of quantum-safe encryption in FortiOS 7.6. None of the sources located covers PQC in FortiNAC.
+Research note: the shared web-fetch budget was exhausted during this pass. Fortinet sources were located through search but not fetched: FortiNAC-F 7.6.6 release notes, FortiOS 7.6 new-features pages, and press coverage of quantum-safe encryption in FortiOS 7.6. None of the sources located covers PQC in FortiNAC.
 
 ## 1. Quantum exposure inventory
 
@@ -12,7 +12,7 @@ Research note: the shared web-fetch budget was exhausted during this pass. Forti
 | RADIUS/UDP (switch/AP ↔ FortiNAC) | MD5 shared secret | Not quantum-specific. Classically weak (Blast-RADIUS) | High. Fix classically |
 | Switch/AP control via SSH (VLAN changes) and SNMPv3 | SSH key exchange + host keys | HNDL on switch credentials and config | Medium/high |
 | Admin UI / REST API (HTTPS) | TLS + admin certificate | HNDL on admin sessions and API tokens | Medium |
-| Persistent/dissolvable agent ↔ FortiNAC | TLS (TLS 1.2 disabled from agent F 7.6.0 per the community tech tip title) | HNDL on posture and identity data | Medium |
+| Persistent/dissolvable agent ↔ FortiNAC | TLS (TLS 1.2 disabled from agent F 7.6.0 [UNVERIFIED]) | HNDL on posture and identity data | Medium |
 | Security Fabric (FortiGate, FortiAnalyzer, FortiManager connectors) | TLS + Fabric certificates | HNDL on tags, logs, policy | Medium |
 | HA pair synchronization | TLS/SSH [UNVERIFIED] | HNDL on the full database | Medium |
 | Captive portal | TLS + portal certificate | HNDL on guest credentials | Medium |
@@ -21,7 +21,7 @@ Research note: the shared web-fetch budget was exhausted during this pass. Forti
 
 - **FortiNAC hybrid ML-KEM / ML-DSA:** no FortiNAC documentation found. [UNVERIFIED]
 - **Fortinet platform context:** FortiOS 7.6 added quantum-safe options, including ML-KEM for IPsec [UNVERIFIED in this file; see the FortiGate skill]. That applies to FortiGate, not to the FortiNAC appliance. [UNVERIFIED] for any FortiNAC inheritance.
-- **Agent TLS:** the community tech tip title says TLS 1.2 is disabled as of agent version F 7.6.0, which implies TLS 1.3 between agent and server. Hybrid groups on that channel: [UNVERIFIED].
+- **Agent TLS:** TLS 1.2 is reportedly disabled as of agent version F 7.6.0, which would imply TLS 1.3 between agent and server [UNVERIFIED]. Hybrid groups on that channel: [UNVERIFIED].
 
 ## 3. Configuration and where PQC is decided
 
@@ -45,7 +45,7 @@ ssh -vv -o KexAlgorithms=mlkem768x25519-sha256 admin@switch01 2>&1 | grep -i 'ke
 
 - Move PEAP users to EAP-TLS. Enforce Message-Authenticator on RADIUS clients.
 - Use SSHv2 with modern KEX and SNMPv3 authPriv with AES. Retire SNMPv1/v2c write communities, which are a classical risk in their own right.
-- Keep agents on F 7.6.0+ (TLS 1.3 only per the tech tip title). Disable TLS 1.0/1.1 and non-AEAD ciphers on admin and portal HTTPS.
+- Keep agents on F 7.6.0+ (TLS 1.3 only [UNVERIFIED]). Disable TLS 1.0/1.1 and non-AEAD ciphers on admin and portal HTTPS.
 - Shorten portal, admin and RADIUS certificate lifetimes and automate renewal from the enterprise PKI (see the `pki` skill).
 - Protect Fabric and WAN management links with PQ-capable IPsec on FortiGate.
 
@@ -57,7 +57,6 @@ ssh -vv -o KexAlgorithms=mlkem768x25519-sha256 admin@switch01 2>&1 | grep -i 'ke
 ## Sources
 
 - https://fortinetweb.s3.amazonaws.com/docs.fortinet.com/v2/attachments/b56c3d50-1f21-11f1-b31d-02356ffb40d9/FortiNAC-F_7.6.6-Release_Notes.pdf (located via search 2026-12-04, not fetched)
-- https://community.fortinet.com/fortinac-f-57/technical-tip-tlsv1-2-disabled-as-of-agent-vf-7-6-0-199830 (located via search 2026-12-04, not fetched)
 - https://docs.fortinet.com/document/fortigate/7.6.0/new-features/90507 (located via search 2026-12-04, not fetched)
 - https://learn.microsoft.com/en-us/windows/win32/secauthn/tls-supported-groups — SChannel hybrid groups, off by default (fetched 2026-12-04 by a sibling agent)
 - Standards primer: see the `pki` and `overview` skills.

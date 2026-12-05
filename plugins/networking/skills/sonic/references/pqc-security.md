@@ -93,7 +93,6 @@ openssl s_client -connect <switch>:<gnmi-port> -tls1_3 -groups X25519MLKEM768 </
 ## Sources
 
 - https://www.debian.org/releases/stable/release-notes/whats-new.html (fetched 2026-12-04 by the `debian` skill pass; OpenSSL 3.0 to 3.5, OpenSSH 9.2p1 to 10.0p1)
-- https://discourse.ubuntu.com/t/post-quantum-support-in-the-upcoming-26-04-lts/76840 (fetched 2026-12-04 by the `debian` skill pass; upstream OpenSSL 3.5 / OpenSSH 10.0 PQ defaults, secondary)
 - No SONiC project source could be fetched in this pass. Start at the sonic-net GitHub organisation (sonic-buildimage, sonic-gnmi) and the SONiC Foundation release notes.
 - https://csrc.nist.gov/pubs/fips/203/final (NIST)
 - https://media.defense.gov/2022/Sep/07/2003071836/-1/-1/1/CSI_CNSA_2.0_FAQ_.PDF (NSA CNSA 2.0)

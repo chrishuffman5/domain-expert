@@ -19,7 +19,7 @@ Salt runs its **own key infrastructure and transport**. The master and every min
 ## Vendor PQC status (inherited)
 
 - **ZeroMQ transport**: no PQC option found [UNVERIFIED]. The ZeroMQ channel's protection is Salt's own RSA/AES scheme, not TLS, so OpenSSL upgrades do not change it.
-- **TLS-based paths (salt-api, TCP transport with TLS, HTTP fileserver/ext_pillar backends)**: Python's `ssl` module uses the system OpenSSL. OpenSSL 3.5+ offers `X25519MLKEM768` by default; Debian 13 and Ubuntu 26.04 ship OpenSSL 3.5; RHEL 10.1+ includes PQ in the DEFAULT crypto policy and RHEL 9.7 offers `DEFAULT:PQ`. Onedir Salt packages bundle their own Python/OpenSSL [UNVERIFIED version per release]. Sources: OpenSSL 3.5 notes, Debian, Ubuntu, Red Hat.
+- **TLS-based paths (salt-api, TCP transport with TLS, HTTP fileserver/ext_pillar backends)**: Python's `ssl` module uses the system OpenSSL. OpenSSL 3.5+ offers `X25519MLKEM768` by default; Debian 13 and Ubuntu 26.04 [UNVERIFIED for Ubuntu] ship OpenSSL 3.5; RHEL 10.1+ includes PQ in the DEFAULT crypto policy and RHEL 9.7 offers `DEFAULT:PQ`. Onedir Salt packages bundle their own Python/OpenSSL [UNVERIFIED version per release]. Sources: OpenSSL 3.5 notes, Debian, Red Hat.
 - **salt-ssh**: OpenSSH 10.0 defaults to `mlkem768x25519-sha256`; OpenSSH 9.0+ defaults to `sntrup761x25519-sha512`. Source: OpenSSH release notes.
 - **Signatures/keys**: no PQ key type for master/minion keys [UNVERIFIED].
 
@@ -76,7 +76,6 @@ salt-ssh '*' cmd.run 'ssh -V'
 - OpenSSL 3.5 release notes: https://openssl-library.org/news/openssl-3.5-notes (located via search 2026-12-04 by an earlier agent, not fetched)
 - Red Hat, PQC in RHEL: https://access.redhat.com/security/pqc/rhel (fetched 2026-12-04 by an earlier agent)
 - Debian 13 release notes: https://www.debian.org/releases/stable/release-notes/whats-new.html (fetched 2026-12-04 by an earlier agent)
-- Ubuntu 26.04 PQ support: https://discourse.ubuntu.com/t/post-quantum-support-in-the-upcoming-26-04-lts/76840 (fetched 2026-12-04 by an earlier agent)
 - HashiCorp Vault TCP listener (post-quantum key exchange section): https://developer.hashicorp.com/vault/docs/configuration/listener/tcp (fetched 2026-12-04 by an earlier agent)
 - AWS Secrets Manager hybrid PQ TLS: https://docs.aws.amazon.com/secretsmanager/latest/userguide/pqtls.html (fetched 2026-12-04 by an earlier agent)
 - NIST FIPS 203 (ML-KEM): https://csrc.nist.gov/pubs/fips/203/final (standard)

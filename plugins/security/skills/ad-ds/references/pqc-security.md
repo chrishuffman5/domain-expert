@@ -25,7 +25,7 @@ Takeaway: AD's core protocol is symmetric after the initial key establishment. T
 
 - **SChannel TLS 1.3 hybrid ML-KEM**: groups `x25519_mlkem768`, `secp256r1_mlkem768`, `secp384r1_mlkem1024` (plus pure `mlkem512/768/1024`) are supported on Windows Server 2025 from the July 14, 2026 update (KB5099536, OS build 26100.33158). They are TLS 1.3 only, not available in legacy FIPS mode, and **disabled by default**. LDAPS on a 2025 DC therefore negotiates classical groups until you enable them. (Microsoft Learn TLS supported groups; Windows TLS 1.3 and PQC FAQ.)
 - **Older DCs (2016/2019/2022)**: no PQC groups listed for these releases in the Learn supported-groups page or the Windows TLS/PQC FAQ as of 2026-12-05 (both name only Windows 11 and Windows Server 2025). Windows Server 2016/2019 SChannel has no TLS 1.3 at all, so LDAPS on those DCs cannot use hybrid groups.
-- **CNG**: ML-KEM and ML-DSA APIs are generally available (Nov 2025). These are primitives; they do not change Kerberos or LDAP on their own.
+- **CNG**: ML-KEM and ML-DSA APIs are generally available (Nov 2025) [UNVERIFIED]. These are primitives; they do not change Kerberos or LDAP on their own.
 - **AD CS**: ML-DSA CAs and certificates are available (Phase 1) on Windows Server 2025 with KB5087539 (2026-05) or later; clients need Windows 11 24H2/25H2 with KB5067036 or later; CNG KSPs required. Planned Phase 2 (no date): ML-KEM certificates, composite ML-DSA, full CEP/CES/NDES/OCSP.
 - **Kerberos PKINIT / smart-card logon / Windows Hello for Business**: no Microsoft statement found that the KDC or Windows clients accept ML-DSA KDC/user certificates or a PQ key agreement in PKINIT. Treat PKINIT as classical-only (no statement in the AD CS ML-DSA guides, the TLS/PQC FAQ, or the 2026-10-08 PQ authentication blog as of 2026-12-05).
 - **Roadmap**: Microsoft Quantum Safe Program goal is to transition products and services to PQC by 2029 (June 30, 2026 update). Microsoft's 2026-10-08 post-quantum authentication blog says ML-DSA certificates "can also be used with Secure Channel (Schannel) in supported scenarios" on Windows 11 from the July 2026 updates (KB5101681 for 26H1, KB5101684 for 25H2), as a non-production pilot, alongside a PQC TLS Pilot Program for public CAs (launched 2026-08-27). It does not mention AD DS, PKINIT, or smart-card logon.
@@ -91,7 +91,6 @@ Packet capture: Wireshark filter `tls.handshake.extensions_supported_group == 0x
 
 - https://learn.microsoft.com/en-us/windows/win32/secauthn/tls-supported-groups-in-windows-11-24h2-and-later (fetched 2026-12-05; lists groups/defaults, not KB numbers)
 - https://techcommunity.microsoft.com/blog/post-quantum-crypto-tech-blog/windows-tls-1-3-and-post-quantum-crypto-faq/4556389 (KB5099536, build 26100.33158; fetched 2026-12-05)
-- https://techcommunity.microsoft.com/t5/microsoft-security-community/post-quantum-cryptography-apis-now-generally-available-on/ba-p/4469093 (fetched 2026-12-04, wave-1 research)
 - https://learn.microsoft.com/windows-server/identity/ad-cs/ml-dsa-overview (fetched 2026-12-04, wave-1 research)
 - https://learn.microsoft.com/windows-server/identity/ad-cs/post-quantum-cryptography-overview (fetched 2026-12-04, wave-1 research)
 - https://microsoft.com/en-us/security/blog/2026/06/30/microsoft-advances-quantum-safe-security-as-the-risk-timeline-shifts (fetched 2026-12-04, wave-1 research)

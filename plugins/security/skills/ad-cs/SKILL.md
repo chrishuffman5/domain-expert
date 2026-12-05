@@ -176,7 +176,7 @@ AD CS attack paths (ESC1-ESC16) are critical vulnerabilities. For the full refer
 ## Official Vendor Sources
 Cite and fetch only these domains for AD CS; anything else needs owner vetting.
 - Vendor: Microsoft
-- Domains: `learn.microsoft.com`, `support.microsoft.com`, `techcommunity.microsoft.com`, `microsoft.com/security/blog`
+- Domains: `learn.microsoft.com`, `support.microsoft.com`, `techcommunity.microsoft.com/blog` (not `/t5/` forum boards), `microsoft.com/security/blog`
 - Key pages: https://learn.microsoft.com/windows-server/identity/ad-cs/ml-dsa-overview , https://learn.microsoft.com/en-us/Windows-server/identity/ad-cs/configure-ml-dsa-certification-authority , https://learn.microsoft.com/en-us/Windows-server/identity/ad-cs/configure-ml-dsa-certificate-templates
 
 ## Post-Quantum Cryptography (PQC)

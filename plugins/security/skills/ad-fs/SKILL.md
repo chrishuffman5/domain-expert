@@ -250,7 +250,7 @@ Common AD FS claims rules and their Entra ID equivalents:
 ## Official Vendor Sources
 Cite and fetch only these domains for AD FS; anything else needs owner vetting.
 - Vendor: Microsoft
-- Domains: `learn.microsoft.com`, `support.microsoft.com`, `techcommunity.microsoft.com`, `microsoft.com/security/blog`
+- Domains: `learn.microsoft.com`, `support.microsoft.com`, `techcommunity.microsoft.com/blog` (not `/t5/` forum boards), `microsoft.com/security/blog`
 - Key pages: https://support.microsoft.com/help/5121391 , https://learn.microsoft.com/en-us/windows/win32/secauthn/tls-supported-groups-in-windows-11-24h2-and-later , https://techcommunity.microsoft.com/blog/post-quantum-crypto-tech-blog/windows-tls-1-3-and-post-quantum-crypto-faq/4556389
 
 ## Post-Quantum Cryptography (PQC)

@@ -23,7 +23,7 @@ No Ansible- or Red Hat AAP-specific PQC statement was found in vendor documentat
 
 - **OpenSSH (control node client and target `sshd`)**: OpenSSH 9.0 made the hybrid `sntrup761x25519-sha512` the default KEX; OpenSSH 10.0 made `mlkem768x25519-sha256` (ML-KEM-768 + X25519) the default. Both ends must support the algorithm or the session silently negotiates classical `curve25519-sha256`. Source: OpenSSH release notes.
 - **OpenSSH signatures**: no post-quantum host or user key type is offered by OpenSSH [UNVERIFIED against the newest release notes]. Host keys and `authorized_keys` stay Ed25519/ECDSA/RSA.
-- **Distros**: RHEL 10.1+ puts PQ algorithms in the DEFAULT crypto policy, and RHEL 9.7 offers them opt-in with `DEFAULT:PQ`; Debian 13 and Ubuntu 26.04 ship OpenSSL 3.5. Sources: Red Hat PQC page, Debian and Ubuntu release notes.
+- **Distros**: RHEL 10.1+ puts PQ algorithms in the DEFAULT crypto policy, and RHEL 9.7 offers them opt-in with `DEFAULT:PQ`; Debian 13 and Ubuntu 26.04 [UNVERIFIED for Ubuntu] ship OpenSSL 3.5. Sources: Red Hat PQC page, Debian release notes.
 - **OpenSSL 3.5** (control-node Python, `pywinrm`, SDKs) adds ML-KEM and makes `X25519MLKEM768` a default key share [source located via search by an earlier agent].
 - **Windows targets**: SChannel hybrid groups (`X25519_MLKEM768` etc.) arrived in 2026 updates and are **off by default**. Source: Microsoft TLS supported groups page.
 - **AAP**: Receptor is a Go program [UNVERIFIED Go version per AAP release]; Go 1.24+ offers `X25519MLKEM768` by default only when the main module's `go.mod` `go` line is >= 1.24. Controller/Hub TLS is terminated by the platform's web front end on RHEL, so it follows the RHEL crypto policy [UNVERIFIED].
@@ -115,7 +115,6 @@ A handshake failure with `-groups X25519MLKEM768` alone means the endpoint has n
 - OpenSSH release notes (9.0 `sntrup761x25519-sha512` default; 10.0 `mlkem768x25519-sha256` default): https://www.openssh.com/releasenotes.html (fetched 2026-12-04 by an earlier agent)
 - Red Hat, PQC in RHEL: https://access.redhat.com/security/pqc/rhel (fetched 2026-12-04 by an earlier agent)
 - Debian 13 release notes (OpenSSL 3.5): https://www.debian.org/releases/stable/release-notes/whats-new.html (fetched 2026-12-04 by an earlier agent)
-- Ubuntu, "Post-quantum support in the upcoming 26.04 LTS": https://discourse.ubuntu.com/t/post-quantum-support-in-the-upcoming-26-04-lts/76840 (fetched 2026-12-04 by an earlier agent)
 - Microsoft, TLS supported groups (SChannel hybrid groups off by default): https://learn.microsoft.com/en-us/windows/win32/secauthn/tls-supported-groups (fetched 2026-12-04 by an earlier agent)
 - Go GODEBUG history (`tlsmlkem`, go.mod `go` line rule): https://go.dev/doc/godebug (fetched 2026-12-04 by an earlier agent)
 - OpenSSL 3.5 release notes: https://openssl-library.org/news/openssl-3.5-notes (located via search 2026-12-04 by an earlier agent, not fetched)

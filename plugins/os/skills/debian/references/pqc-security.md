@@ -25,7 +25,7 @@ Debian publishes no PQC-specific statement; status follows the packaged upstream
 |---|---|---|---|
 | 11 bullseye | 1.1.1 | 8.4p1 [UNVERIFIED] | No ML-KEM anywhere. EOL; migrate |
 | 12 bookworm | 3.0 | 9.2p1 | No ML-KEM in TLS. OpenSSH 9.x upstream defaults to the hybrid `sntrup761x25519-sha512@openssh.com` KEX, which is post-quantum (NTRU Prime, not NIST ML-KEM) [UNVERIFIED for Debian's build] |
-| 13 trixie | 3.5 | 10.0p1 | OpenSSL 3.5 brings ML-KEM, ML-DSA, SLH-DSA and the hybrid TLS 1.3 group `X25519MLKEM768`; OpenSSH 10.0 defaults to `mlkem768x25519-sha256` (upstream defaults; same versions verified as PQ-by-default on Ubuntu 25.10) |
+| 13 trixie | 3.5 | 10.0p1 | OpenSSL 3.5 brings ML-KEM, ML-DSA, SLH-DSA and the hybrid TLS 1.3 group `X25519MLKEM768`; OpenSSH 10.0 defaults to `mlkem768x25519-sha256` (upstream defaults [UNVERIFIED]) |
 
 - Debian 12 to 13 is the PQC upgrade for TLS: OpenSSL 3.0 has no ML-KEM.
 - FIPS: Debian ships no FIPS-validated OpenSSL module; no PQC FIPS status applies.
@@ -82,5 +82,4 @@ grep -rn -i 'KexAlgorithms\|ecdh_curve\|Groups' /etc/ssh /etc/nginx /etc/apache2
 ## Sources
 
 - https://www.debian.org/releases/stable/release-notes/whats-new.html (fetched 2026-12-04; OpenSSL 3.0 to 3.5, OpenSSH 9.2p1 to 10.0p1)
-- https://discourse.ubuntu.com/t/post-quantum-support-in-the-upcoming-26-04-lts/76840 (fetched 2026-12-04; secondary for Debian: upstream OpenSSL 3.5 / OpenSSH 10.0 PQ defaults observed on Ubuntu)
 - https://csrc.nist.gov/pubs/fips/203/final (ML-KEM standard; not re-fetched in this pass)

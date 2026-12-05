@@ -19,7 +19,7 @@ Fortinet SD-WAN overlays are FortiOS IPsec tunnels, so the PQC capabilities are 
 
 | Capability | FortiOS version |
 |---|---|
-| IKEv2 additional key exchanges `addke1`..`addke7` with ML-KEM-512/768/1024 (RFC 9370) | 7.6.1+ (IKEv2 only) |
+| IKEv2 additional key exchanges `addke1`..`addke7` with ML-KEM-512/768/1024 (RFC 9370) | 7.6.1+ (IKEv2 only) [UNVERIFIED: first release] |
 | RFC 8784 post-quantum preshared key (`ppk` disable/allow/require) | In the phase1-interface schema; first release [UNVERIFIED] |
 | ML-DSA / SLH-DSA certificate authentication for IKEv2 | 8.0.0 |
 | Hybrid PQC TLS in flow-mode SSL deep inspection; agentless VPN PQC | 7.6.5 |
@@ -93,7 +93,6 @@ diagnose sys sdwan service                       # rules steer to the PQ member
 
 ## Sources
 
-- https://community.fortinet.com/t5/FortiGate/Technical-Tip-Unable-to-configure-enhancing-security-with-Post/ta-p/379968 (fetched 2026-12-04 by a sibling agent for the `fortios` skill: 7.6.1 addke, IKEv2 requirement)
 - https://docs.fortinet.com/document/fortigate/7.6.5/administration-guide/229631 (Post-Quantum Cryptography for IPsec key exchange; title seen 2026-12-04)
 - https://docs.fortinet.com/document/fortigate/8.0.0/new-features/316673 (IKEv2 ML-DSA/SLH-DSA; fetched 2026-12-04 by a sibling agent)
 - https://docs.ansible.com/projects/ansible/latest/collections/fortinet/fortios/fortios_vpn_ipsec_phase1_interface_module.html (addke/ppk schema; fetched 2026-12-04 by a sibling agent)
