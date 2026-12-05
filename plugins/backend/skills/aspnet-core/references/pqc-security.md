@@ -92,4 +92,3 @@ dotnet --info; openssl version
 - https://docs.aws.amazon.com/sdkref/latest/guide/pqtls-details.html (fetched 2026-12-04)
 - https://datatracker.ietf.org/doc/rfc9964/ (ML-DSA for JOSE and COSE) (fetched 2026-12-04)
 - https://nvlpubs.nist.gov/nistpubs/ir/2026/NIST.IR.8547.pdf (NIST IR 8547, PQC transition: quantum-vulnerable algorithms deprecated 2030, disallowed 2035) (fetched 2026-12-04)
-- https://duendesoftware.com/blog/20260514-post-quantum-cryptography-in-dotnet-10 (secondary) (fetched 2026-12-04)

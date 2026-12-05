@@ -179,7 +179,7 @@ Zero-config from Netlify Functions: `@typesafe-ai/sdk` with no key, provider con
 
 **UNVERIFIED, not denied**: AWS Marketplace, Azure Marketplace and Google Cloud Marketplace / Model Garden search pages could not be read (JS-rendered, 403 or header overflow). Say "not in the Bedrock, Foundry or Vertex catalogs as of 2026-11-13; marketplace listings unverified."
 
-Not a sales route: Modal ran jev inference for TypeSafe ("served 1 trillion tokens for Jev within three days of launch") but does not sell it (https://modal.com/blog/typesafeai-case-study).
+Not a sales route: Modal reportedly ran jev inference for TypeSafe but does not sell it [UNVERIFIED: source removed pending vetting].
 
 ## Look-alikes to reject
 
@@ -243,7 +243,6 @@ The AWS Marketplace look-alike listing is not linked; its details are [UNVERIFIE
 - https://docs.fireworks.ai/getting-started/models
 - https://www.baseten.co/library/
 - https://www.edenai.co/docs
-- https://modal.com/blog/typesafeai-case-study
 - https://builder.aws.com/content/3K0rpiZCCJzqYrmxpWFuJtGotsx/jev-on-aws-building-fast-ai-decision-layers-with-aws (community; endpoint NOT to be used)
 
 Fetched: 2026-11-13

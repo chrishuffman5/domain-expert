@@ -8,10 +8,7 @@ Naming note: TypeSafe deliberately calls jev a "System One model", not a "decisi
 
 ## Facts that constrain any comparison
 
-> Source: https://artificialanalysis.ai/articles/decision-index-v2 (press/third-party)
-> Source: https://artificialanalysis.ai/evaluations/artificial-analysis-decision-index (press/third-party)
-
-- **No independent head-to-head numbers for jev vs `gemini-decision-1` vs `gpt-6-luna` (Decisions) are sourceable.** Artificial Analysis Decision Index v2 (2026-11-08) gives no readable index score for Jev, Gemini Decision 1, Microsoft-Decision-1, d1-ultra or Perplexity; its leaderboard values sit in an interactive chart. In the article text, Jev 1.14 appears only with a latency of 92 ms per task. Its top readable entries are language models (Claude Haiku 5.5 (Max) 77, GPT-6 Luna (Max) 76) at far higher cost per task.
+- **No independent head-to-head numbers for jev vs `gemini-decision-1` vs `gpt-6-luna` (Decisions) are cited here.** Every comparative figure in this file is self-reported by a vendor or author.
 - **Anthropic decision model: NOT FOUND** as of 2026-11-13, after two search passes over platform.claude.com release notes, anthropic.com/news, claude.com/blog and the structured-outputs docs. The nearest capability is Claude structured outputs, which is **not** a decision model: schema-constrained JSON, no probabilities or logprobs, and any "confidence" field is model-generated text you define in the schema.
 - Benchmark on your own labelled data before porting production traffic. The AI SDK "does not promise calibration across providers."
 
@@ -46,7 +43,6 @@ Naming note: TypeSafe deliberately calls jev a "System One model", not a "decisi
 | Liquid AI | `d1-ultra` | 2026-10-15 | $0.042 | not stated | text, images | vendor blog |
 | Cloudflare Clef | `@cf/cloudflare/clef`, `@cf/cloudflare/clef-flash` | available 2026-10-01 | $0.24 (clef) | 64 | text, up to 4 images; 65,536 ctx | official |
 | Baseten | `decision-models/baseten-elephant-9b-latest`, `...-mammoth-27b-latest` | available 2026-10-21 | not stated | not stated | not stated | vendor |
-| Parallel Decisions | not stated | not stated (self-reported launch 2026-10-25) | self-reported $1 per 1,000 requests | 100 | text (web-grounded) | vendor docs; pricing competitor-authored |
 
 ### Google: Gemini Decisions API
 
@@ -79,22 +75,18 @@ Naming note: TypeSafe deliberately calls jev a "System One model", not a "decisi
 - `input` may be a string or messages including tool calls and tool outputs. Caching: `prompt_cache_key`, `ttl` `30m`; reusable prefix ≥ 1,024 tokens. Cache writes are billed at standard rates (the beta post said otherwise; the GA guide wins).
 - No rate limits or error codes in the guide. Integrations: LangChain `OpenAIDecisions` (`@langchain/openai` ≥ 1.8.0, beta), Pydantic AI `OpenAIDecisionsModel`, AI SDK `openai.decisionModel('gpt-6-luna')`.
 
-### Others (competitor or press-tier sourcing unless noted)
+### Others (vendor sourcing as noted)
 
 > Source: https://techcommunity.microsoft.com/blog/azure-ai-foundry-blog/introducing-microsoft-decision-1-in-microsoft-foundry-for-decision-and-classific/4562742 (vendor blog)
 > Source: https://www.liquid.ai/blog/d1-ultra (vendor blog)
 > Source: https://developers.cloudflare.com/changelog/post/2026-10-01-clef-workers-ai/
 > Source: https://www.baseten.co/resources/changelog/elephant-1-and-mammoth-1-available-on-baseten/ (vendor)
-> Source: https://docs.parallel.ai/decisions/decisions-quickstart (vendor docs)
-> Source: https://parallel.ai/articles/jev-alternatives.md (competitor-authored)
 
 - **Microsoft-Decision-1**: built on Qwen3.5-9B; `POST {AZURE_ENDPOINT}/providers/microsoft/v1/systemone` with `state` + `questions`. The sample authenticates with an Entra token while the prose mentions `FOUNDRY_API_KEY`; confirm before use. Microsoft does not claim full System One compatibility.
 - **Perplexity**: `POST https://api.perplexity.ai/v1/decisions` (Bearer only). `state` + `questions` map with `noul`, `choice`, `score` and `locate` (text spans, v1.3); optional `mode: "web_grounding"` ($1 per 1,000 searches). 10 req/s per org.
 - **Liquid d1-ultra**: `https://api.liquid.ai/decisions/v1/systemone`. Claims it "outperforms Jev 1.14 across all tasks" and better calibration; the figures are images, so unverifiable. Each question is billed as a separate prompt including its images.
 - **Cloudflare Clef**: 27B (`clef`) and 9B (`clef-flash`); "switch from Jev by changing endpoint and model"; open weights under Apache 2.0 on Hugging Face per the changelog. Called via the `@cf/` path form.
-- **Baseten**: `https://inference.baseten.co/v1/systemone`. Prices and licence appear only on Parallel's competitor page.
-- **Parallel**: `POST https://api.parallel.ai/v1/decisions`, `x-api-key`; web-grounded with citations for the whole call; `refusal` answers are HTTP successes. Its article ranks itself first.
-- Named only on a competitor page (unverified): Upstage Solar Decide, Inception Mercury Decide, Fastino GLiDE, Nace.AI Drex, SubQ Snap.
+- **Baseten**: `https://inference.baseten.co/v1/systemone`. Prices and licence are not stated in the vendor source.
 
 ## Local and open-weight alternatives
 
@@ -209,10 +201,6 @@ Decision-model APIs return a bounded, typed answer with a probability; generativ
 - https://developers.cloudflare.com/changelog/post/2026-10-01-clef-workers-ai/
 - https://developers.cloudflare.com/workers-ai/models/clef/
 - https://www.baseten.co/resources/changelog/elephant-1-and-mammoth-1-available-on-baseten/ (vendor)
-- https://docs.parallel.ai/decisions/decisions-quickstart (vendor)
-- https://parallel.ai/articles/jev-alternatives.md (competitor-authored)
-- https://artificialanalysis.ai/articles/decision-index-v2 (press/third-party)
-- https://artificialanalysis.ai/evaluations/artificial-analysis-decision-index (press/third-party)
 - https://github.com/ollama/ollama/releases/tag/v0.35.0
 - https://github.com/ollama/ollama/releases
 - https://ollama.com/library/nimble
