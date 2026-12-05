@@ -1,8 +1,8 @@
 # AWS Platform: Post-Quantum Cryptography (PQC)
 
-Last verified: 2026-12-04 against vendor documentation. Claims marked [UNVERIFIED] were not confirmed in a vendor source.
+Last verified: 2026-12-05 against vendor documentation. Claims marked [UNVERIFIED] were not confirmed in a vendor source.
 
-> Research note: this file reuses AWS facts verified on 2026-12-04 by other skills in this marketplace (`aws-secrets`, `aws-lb`, `aws-waf`, container skills). New web research was not possible in this pass (shared fetch/search budget exhausted), so anything beyond those facts is marked [UNVERIFIED]. Service-level detail lives in the `aws-secrets` (KMS/Secrets Manager/ACM) and `aws-lb` (ALB/NLB/CloudFront) skills; this file is the platform map.
+> Research note: this file reuses AWS facts verified on 2026-12-04 by other skills in this marketplace (`aws-secrets`, `aws-lb`, `aws-waf`, container skills). Re-checked 2026-12-05 against the AWS PQ readiness page, KMS PQ key docs, the AWS migration-plan post and the Private CA announcement; remaining [UNVERIFIED] markers had no vendor source. Service-level detail lives in the `aws-secrets` (KMS/Secrets Manager/ACM) and `aws-lb` (ALB/NLB/CloudFront) skills; this file is the platform map.
 
 ## Quantum exposure inventory
 
@@ -11,7 +11,7 @@ Last verified: 2026-12-04 against vendor documentation. Claims marked [UNVERIFIE
 | Client/SDK/CLI to AWS service API endpoints (KMS, Secrets Manager, ACM, S3, STS, ECR, ...) | TLS key exchange | Harvest-now-decrypt-later (HNDL): data keys, secrets, object payloads | Urgent |
 | Internet clients to ALB/NLB listeners and CloudFront | TLS key exchange | HNDL | Urgent |
 | ALB/NLB/CloudFront to your targets/origins | TLS key exchange | HNDL across VPCs/internet | High |
-| Site-to-Site VPN, Client VPN, Direct Connect MACsec | IKE / TLS / MKA | HNDL if classical | High [UNVERIFIED PQ status] |
+| Site-to-Site VPN, Client VPN, Direct Connect MACsec | IKE / TLS / MKA | HNDL if classical (S2S VPN: opt-in ML-KEM on IKEv2; Client VPN and MACsec PQ not stated [UNVERIFIED]) | High |
 | SSH to EC2 (OpenSSH, EC2 Instance Connect), Transfer Family SFTP | SSH KEX | HNDL | High (decided by guest OpenSSH / Transfer policy) |
 | KMS asymmetric keys (RSA `ENCRYPT_DECRYPT`, ECC `KEY_AGREEMENT`) | RSA-OAEP / ECDH | HNDL on stored ciphertext | High |
 | KMS symmetric keys, SSE-S3/SSE-KMS, EBS/RDS encryption | AES-256-GCM | Not quantum-vulnerable | None |
@@ -25,7 +25,7 @@ Last verified: 2026-12-04 against vendor documentation. Claims marked [UNVERIFIE
 - KMS, ACM, Secrets Manager: ML-KEM hybrid key agreement on non-FIPS endpoints in all `aws` partition Regions (Security Blog, 2025-04-07). Pre-standard CRYSTALS-Kyber is removed from AWS endpoints in 2026; Kyber-only clients fall back to classical. [AWS Security Blog]
 - ECR control-plane endpoints support hybrid PQ key exchange; AWS keeps the current list on its "post-quantum readiness: confidentiality" page. [AWS PQ readiness page]
 - S3: regional S3, S3 Tables and S3 Express One Zone endpoints support ML-KEM key exchange since 2025-11-19; S3 Vectors and PrivateLink interface endpoints for S3 since 2026-11-17. No server-side configuration: the client must offer it. [S3 What's New]
-- All other service endpoints: check the readiness page per service; do not assume. [UNVERIFIED per service]
+- The readiness page also lists hybrid PQ on STS, IAM, IAM Identity Center, IAM Roles Anywhere, Private CA, Payment Cryptography, Network Firewall, DynamoDB (non-FIPS endpoints only; DAX/FIPS coming soon), CloudHSM (control plane only) and many control-plane endpoints; Cognito custom domains and Transfer Family SFTP are opt-in policies; API Gateway REST is listed "coming soon". Check the page per service; do not assume data-plane coverage. [AWS PQ readiness page, fetched 2026-12-05]
 
 **Load balancing and edge**
 - ALB/NLB: listener policies `ELBSecurityPolicy-TLS13-*-PQ-2025-09` (plus `-FIPS-PQ-2025-09` variants) add hybrid ML-KEM on TLS 1.3. Console-created listeners default to `ELBSecurityPolicy-TLS13-1-2-Res-PQ-2025-09`; CLI/CloudFormation/CDK default to classical `ELBSecurityPolicy-2016-08`. ALB has CNSA 2.0 interop policies offering `MLKEM1024`. [ELB docs, via `aws-lb` skill]
@@ -37,7 +37,7 @@ Last verified: 2026-12-04 against vendor documentation. Claims marked [UNVERIFIE
 
 **Clients (SDKs, CLI)** — PQ is only negotiated when the client offers it. Go SDK (Go 1.24+), Rust SDK (clients after 2025-08-29), Node SDK (Node 22.20+/24.9+), Java SDK v2 CRT client 2.35.11+, Kotlin SDK on Linux 1.5.78+, and AWS CLI v2 on Linux at the versions listed in the SDK reference guide prefer hybrid PQ by default; Python/PHP/Ruby depend on the linked OpenSSL (3.5+). [SDK and Tools Reference Guide]
 
-**Roadmap** — AWS publishes a PQC migration plan on its Security Blog (key exchange first on public endpoints, then PQ signatures/certificates in KMS/ACM/Private CA) [UNVERIFIED: plan not re-fetched in this pass]. ML-DSA certificates from ACM or AWS Private CA [UNVERIFIED]; PQ options for Site-to-Site VPN, Client VPN, Transfer Family SFTP, API Gateway, and IAM Roles Anywhere [UNVERIFIED].
+**Roadmap** — AWS's PQC migration plan (Security Blog, 2024-12-05) runs four workstreams: inventory, hybrid ML-KEM on public endpoints, ML-DSA for long-lived roots of trust (KMS first), then certificates for session authentication once CA/Browser Forum standards allow. AWS states data at rest uses 256-bit symmetric crypto and does not plan to re-encrypt it. [AWS migration plan] AWS Private CA issues ML-DSA CAs, certificates, CRLs and OCSP (2025-11-10; parameter sets not stated in the announcement). [Private CA What's New] IAM Roles Anywhere accepts PQ certificates (What's New 2026-03, located via search, not fetched). Site-to-Site VPN offers opt-in ML-KEM on IKEv2 (methods 35/36/37) since 2026-11-19 [VPN data-protection docs]; Client VPN PQ [UNVERIFIED].
 
 ## Configuration
 
@@ -98,8 +98,8 @@ for k in $(aws kms list-keys --query 'Keys[].KeyId' --output text); do
 
 ## Gaps and roadmap
 
-- PQ status of Site-to-Site VPN (IKEv2), Client VPN, Transfer Family SFTP, API Gateway, AppSync, Cognito endpoints [UNVERIFIED in this pass].
-- No PQ (ML-DSA) certificates from ACM public CA: CA/Browser Forum does not yet allow PQC TLS certificates. AWS Private CA ML-DSA support [UNVERIFIED].
+- Client VPN PQ status not on the readiness page [UNVERIFIED]. API Gateway REST hybrid policies "coming soon"; AppSync listed for control plane only. The readiness page still showed Site-to-Site VPN as "coming soon" on 2026-12-05 while the VPN docs describe the opt-in: test before relying on it.
+- No PQ (ML-DSA) certificates from ACM public CA: CA/Browser Forum does not yet allow PQC TLS certificates. AWS Private CA ML-DSA is for private PKI only.
 - CloudFront-to-origin and ELB-to-target PQ depend on target stacks; CloudFront origin side is not documented.
 - Python/Ruby/PHP SDK PQ depends on the platform OpenSSL; Windows clients need SChannel hybrid groups enabled (off by default).
 
@@ -110,7 +110,11 @@ for k in $(aws kms list-keys --query 'Keys[].KeyId' --output text); do
 - https://docs.aws.amazon.com/sdkref/latest/guide/pqtls-details.html (fetched 2026-12-04, wave-1 research)
 - https://aws.amazon.com/blogs/security/ml-kem-post-quantum-tls-now-supported-in-aws-kms-acm-and-secrets-manager (fetched 2026-12-04, wave-1 research)
 - https://aws.amazon.com/about-aws/whats-new/2025/06/aws-kms-post-quantum-ml-dsa-digital-signatures (fetched 2026-12-04, wave-1 research)
-- https://aws.amazon.com/security/post-quantum-cryptography/aws-pq-readiness-confidentiality/ (fetched 2026-12-04, wave-1 research)
+- https://aws.amazon.com/security/post-quantum-cryptography/aws-pq-readiness-confidentiality/ (fetched 2026-12-05)
+- https://aws.amazon.com/blogs/security/aws-post-quantum-cryptography-migration-plan/ (fetched 2026-12-05)
+- https://aws.amazon.com/about-aws/whats-new/2025/11/aws-private-ca-post-quantum-digital-certificates/ (fetched 2026-12-05)
+- https://aws.amazon.com/about-aws/whats-new/2026/03/iam-roles-anywhere-post-quantum-digital-certificates/ (located via search 2026-12-05, not fetched)
+- https://docs.aws.amazon.com/vpn/latest/s2svpn/data-protection.html (verified in an earlier 2026-12-05 round)
 - https://docs.aws.amazon.com/elasticloadbalancing/latest/application/describe-ssl-policies.html (fetched 2026-12-04, wave-1 research)
 - https://aws.amazon.com/about-aws/whats-new/2025/11/network-load-balancers-post-quantum-key-exchange-tls (fetched 2026-12-04, wave-1 research)
 - https://docs.aws.amazon.com/AmazonCloudFront/latest/DeveloperGuide/secure-connections-supported-viewer-protocols-ciphers.html (fetched 2026-12-04, wave-1 research)

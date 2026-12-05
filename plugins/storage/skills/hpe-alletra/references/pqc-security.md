@@ -19,6 +19,7 @@ Research note: the shared web budget ran out during this pass, and no HPE Alletr
 ## Vendor PQC status
 
 - No HPE Alletra PQC, hybrid ML-KEM, or ML-DSA statement was found in a search of hpe.com and support.hpe.com as of 2026-12-05. The results were data-at-rest encryption docs only (located via search 2026-12-05, not fetched).
+- HPE's MP B10000 security document (fetched 2026-12-05) requires TLS 1.2 or 1.3 for all TLS traffic, uses KMIP over TLS to the EKM, and does not describe Remote Copy encryption. It does not mention PQC.
 - B10000 is GreenLake-managed, so the cloud control-plane TLS is decided by HPE's cloud front end, not by the array. Its PQ status is [UNVERIFIED].
 
 ## Configuration
@@ -54,6 +55,7 @@ A handshake failure on the hybrid-group test means hybrid ML-KEM is not offered.
 
 ## Sources
 
+- HPE, MP B10000 security document: https://www.hpe.com/services/hpe/pdf/a00146015enw (fetched 2026-12-05)
 - NIST FIPS 203 (ML-KEM): https://csrc.nist.gov/pubs/fips/203/final (standard; not fetched in this pass)
 - NIST IR 8547: https://csrc.nist.gov/pubs/ir/8547/ipd (standard; not fetched in this pass)
 - RFC 9370: https://www.rfc-editor.org/rfc/rfc9370 (standard; not fetched in this pass)

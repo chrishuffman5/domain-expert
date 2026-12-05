@@ -19,8 +19,8 @@ Research note: the shared web budget ran out during this pass. Windows-wide PQC 
 
 ## Vendor PQC status
 
-- **SChannel:** hybrid groups (`X25519_MLKEM768` and others) arrived in 2026 Windows updates and are **off by default** (Microsoft Learn, TLS supported groups). They apply to SMB over QUIC, WAC, and WinRM HTTPS once enabled.
-- **CNG:** ML-KEM and ML-DSA reached GA in November 2025. AD CS can issue from ML-DSA CAs from KB5087539 (2026-05). Whether SChannel accepts ML-DSA server certificates for SMB over QUIC is [UNVERIFIED].
+- **SChannel:** hybrid groups (`x25519_mlkem768`, `secp256r1_mlkem768`, `secp384r1_mlkem1024`) are **off by default** (Microsoft Learn, TLS supported groups in Windows 11 24H2 and later). They apply to SMB over QUIC, WAC, and WinRM HTTPS once enabled.
+- **CNG:** ML-KEM and ML-DSA reached GA on Windows Server 2025 / Windows 11 24H2 with KB5068861 (2025-11-11). AD CS can issue from ML-DSA CAs from KB5087539 (2026-05). Whether SChannel accepts ML-DSA server certificates for SMB over QUIC is [UNVERIFIED].
 - **SMB encryption itself** has no PQ dimension. It is already symmetric. Microsoft's Quantum Safe Program targets 2029.
 
 ## Configuration
@@ -62,10 +62,12 @@ For SMB over QUIC/WAC, capture the TLS handshake (Wireshark, `pktmon`) and look 
 ## Gaps and roadmap
 
 - SChannel hybrid groups are off by default. Defaults may change in a later Windows release [UNVERIFIED].
-- Storage-traffic property name: it appears as both `SecurityLevelToStorage` and `SecurityLevelForStorage`, with values 0 = clear text (default), 1 = CSV and SBL signed, and 2 = CSV and SBL encrypted. No Microsoft Learn page settles the name or the minimum OS [UNVERIFIED: exact name, values and minimum OS]. Run `Get-Cluster | Format-List *SecurityLevel*` and use the name it shows.
+- Storage-traffic property name: it appears as both `SecurityLevelToStorage` and `SecurityLevelForStorage`, with values 0 = clear text (default), 1 = CSV and SBL signed, and 2 = CSV and SBL encrypted. Microsoft Learn (What's new in Windows Server 2022, fetched 2026-12-05) confirms that granular encrypt/sign control of CSV and SBL traffic arrived in Windows Server 2022, but gives no property name [UNVERIFIED: exact name and values]. Run `Get-Cluster | Format-List *SecurityLevel*` and use the name it shows.
 
 ## Sources
 
-- Microsoft Learn, TLS supported groups (hybrid ML-KEM in SChannel, off by default): https://learn.microsoft.com/en-us/windows/win32/secauthn/tls-supported-groups (verified by a sibling pass 2026-12-04, not refetched)
-- CNG ML-KEM/ML-DSA GA, AD CS ML-DSA CAs (KB5087539), Microsoft Quantum Safe Program 2029: sibling verification 2026-12-04, per the batch spec (not refetched)
+- Microsoft Learn, TLS supported groups in Windows 11 24H2 and later (hybrid ML-KEM in SChannel, off by default): https://learn.microsoft.com/en-us/windows/win32/secauthn/tls-supported-groups-in-windows-11-24h2-and-later (replaces the old .../tls-supported-groups URL, 404 on 2026-12-05; verified repo-wide, not refetched)
+- Microsoft Support, KB5068861 (CNG ML-KEM/ML-DSA GA): https://support.microsoft.com/en-us/topic/november-11-2025-kb5068861-os-build-26100-7171-24e553d1-2338-433e-9cc3-61733148530c (verified repo-wide, not refetched)
+- Microsoft Learn, What's new in Windows Server 2022 (CSV/SBL encrypt/sign): https://learn.microsoft.com/en-us/windows-server/get-started/whats-new-in-windows-server-2022 (fetched 2026-12-05)
+- AD CS ML-DSA CAs (KB5087539), Microsoft Quantum Safe Program 2029: sibling verification 2026-12-04, per the batch spec (not refetched)
 - NIST FIPS 203 (ML-KEM): https://csrc.nist.gov/pubs/fips/203/final (standard; not fetched in this pass)

@@ -1,8 +1,8 @@
 # Google Cloud Platform: Post-Quantum Cryptography (PQC)
 
-Last verified: 2026-12-04 against vendor documentation. Claims marked [UNVERIFIED] were not confirmed in a vendor source.
+Last verified: 2026-12-05 against vendor documentation. Claims marked [UNVERIFIED] were not confirmed in a vendor source.
 
-> Research note: this file reuses Google Cloud facts verified on 2026-12-04 by other skills in this marketplace (`gke`, `gcp-iam`, `istio`, `helm`), which read Google's roadmap post "PQC in plaintext". New web research was not possible in this pass (shared fetch/search budget exhausted); product details beyond those facts are marked [UNVERIFIED]. Service depth: `gke` (containers plugin), `gcp-iam` (security plugin).
+> Research note: this file reuses Google Cloud facts verified on 2026-12-04 by other skills in this marketplace (`gke`, `gcp-iam`, `istio`, `helm`), which read Google's roadmap post "PQC in plaintext". Re-checked 2026-12-05 against the Cloud KMS algorithms page, the default-encryption page and the encryption-in-transit page; remaining [UNVERIFIED] markers had no vendor source. Service depth: `gke` (containers plugin), `gcp-iam` (security plugin).
 
 ## Quantum exposure inventory
 
@@ -11,18 +11,18 @@ Last verified: 2026-12-04 against vendor documentation. Claims marked [UNVERIFIE
 | Clients/SDKs/gcloud to `*.googleapis.com` (KMS, Secret Manager, Storage, IAM/STS, BigQuery, ...) | TLS key exchange | Harvest-now-decrypt-later (HNDL) | Urgent (server side PQ; client must offer it) |
 | Internet clients to external Application/proxy load balancers, Cloud CDN | TLS key exchange | HNDL | Urgent |
 | Load balancer to backends, Private Service Connect producers | TLS key exchange | HNDL | High |
-| Cloud VPN / HA VPN (IKEv2), Interconnect MACsec | IKE / MKA | HNDL if classical | High [UNVERIFIED PQ status] |
+| Cloud VPN / HA VPN (IKEv2), Interconnect MACsec | IKE / MKA | HNDL: HA VPN is classical-only; Interconnect MACsec PQ not stated [UNVERIFIED] | High |
 | SSH to Compute Engine (`gcloud compute ssh`, OS Login, IAP TCP forwarding) | SSH KEX inside IAP TLS tunnel | HNDL | High (guest OpenSSH decides SSH KEX) |
 | Cloud KMS asymmetric decrypt keys (RSA-OAEP), CMEK wrapping | RSA / symmetric | RSA: HNDL; symmetric AES-256: none | High for RSA |
 | Service-account keys, Google-issued ID tokens, Certificate Authority Service, Binary Authorization attestations | RSA/ECDSA signatures | Forgery later; long-lived roots matter | Medium |
-| Google internal service-to-service (ALTS) | Google-managed | Google-controlled [UNVERIFIED PQ status] | Unknown |
+| Google internal service-to-service (ALTS) | Google-managed | ALTS uses ML-KEM key exchange (Google-controlled) | None for customers |
 
 ## Vendor PQC status
 
 - **API endpoints**: Google states `*.googleapis.com` endpoints offer hybrid ML-KEM key exchange. This includes `iam`, `sts`, and `iamcredentials.googleapis.com`. [Google Cloud roadmap blog]
 - **Load balancing**: Application and proxy Network Load Balancers offer `X25519MLKEM768` (TLS 1.3) **by default since October 2026**. The SSL policy field `post-quantum-key-exchange` set to `DEFERRED` turns it off only until October 2027, after which it is always on. [Cloud Load Balancing post-quantum TLS docs]
-- **Cloud KMS**: quantum-safe keys are GA for ML-KEM (key encapsulation), ML-DSA and SLH-DSA (signatures). [Google Cloud roadmap blog] Exact `--default-algorithm` identifiers per algorithm [UNVERIFIED]; list them from `gcloud kms keys create --help` or the Cloud KMS algorithms page before scripting.
-- **Roadmap**: Google's roadmap lists further products for 2026/2027, including "GKE service mesh" PQC. [Google Cloud roadmap blog] PQ status of Cloud VPN, Certificate Authority Service (ML-DSA CAs), Cloud HSM, and ALTS [UNVERIFIED].
+- **Cloud KMS**: quantum-safe keys are GA for ML-KEM (key encapsulation), ML-DSA and SLH-DSA (signatures). [Google Cloud roadmap blog] Algorithms (gcloud name / REST): `pq-sign-ml-dsa-44|65|87` (`PQ_SIGN_ML_DSA_*`, plus `-external-mu` variants), `pq-sign-slh-dsa-sha2-128s`, `pq-sign-hash-slh-dsa-sha2-128s-sha256` under purpose `asymmetric-signing`; `kem-xwing` (X-Wing = ML-KEM-768 + X25519, marked Recommended), `ml-kem-768`, `ml-kem-1024` under purpose `key-encapsulation`. All are listed for the **SOFTWARE protection level only** (no HSM, single-tenant HSM or EKM). [Cloud KMS algorithms page]
+- **Roadmap**: Google's roadmap lists further products for 2026/2027, including "GKE service mesh" PQC. [Google Cloud roadmap blog] HA VPN is classical-only and ALTS uses ML-KEM [encryption-in-transit doc]; Cloud HSM has no PQ algorithms (KMS algorithms page lists them for SOFTWARE only); Certificate Authority Service ML-DSA CAs [UNVERIFIED].
 - **GKE**: no GKE-specific endpoint statement, but GKE 1.33+ runs Kubernetes built with Go 1.24+, which defaults to `X25519MLKEM768`. [Kubernetes blog; see `gke` skill]
 - **Signatures in identity**: Google has announced no ML-DSA signing for service-account keys or Google-issued OIDC/ID tokens [UNVERIFIED: absence only].
 
@@ -30,9 +30,11 @@ Last verified: 2026-12-04 against vendor documentation. Claims marked [UNVERIFIE
 
 ```bash
 # 1. Cloud KMS: discover the PQ algorithm identifiers your gcloud version knows, then create keys
-gcloud kms keys create --help | grep -iE 'ml-dsa|ml_dsa|slh|ml-kem|ml_kem|kem'
-# gcloud kms keys create release-signing --keyring=kr --location=global \
-#   --purpose=asymmetric-signing --default-algorithm=<ML-DSA algorithm from the list above>
+gcloud kms keys create --help | grep -iE 'ml-dsa|slh-dsa|ml-kem|xwing'   # confirm your gcloud knows them
+gcloud kms keys create release-signing --keyring=kr --location=global \
+  --purpose=asymmetric-signing --default-algorithm=pq-sign-ml-dsa-65 --protection-level=software
+gcloud kms keys create pq-kem --keyring=kr --location=global \
+  --purpose=key-encapsulation --default-algorithm=kem-xwing --protection-level=software
 
 # 2. Load balancers: hybrid ML-KEM is on by default since October 2026. Verify no SSL policy attached
 #    to an HTTPS/SSL proxy sets post-quantum-key-exchange to DEFERRED (honored only until October 2027).
@@ -74,13 +76,15 @@ gcloud iam service-accounts keys list --iam-account=sa@proj.iam.gserviceaccount.
 ## Gaps and roadmap
 
 - Load balancer client-leg PQ is on by default (deferrable until October 2027); backend leg and Cloud CDN origin PQ not documented [UNVERIFIED].
-- Cloud VPN/HA VPN IKEv2 ML-KEM, Certificate Authority Service ML-DSA, Cloud HSM PQ keys [UNVERIFIED].
+- Cloud VPN/HA VPN: classical only (no ML-KEM IKEv2). Cloud HSM/EKM: no PQ algorithms. Certificate Authority Service ML-DSA [UNVERIFIED].
 - GKE service mesh PQC is on the 2026/2027 roadmap, not shipped.
 - No PQC TLS certificates from public CAs (CA/Browser Forum has not allowed them).
 
 ## Sources
 
 - https://cloud.google.com/blog/products/identity-security/pqc-in-plaintext-google-clouds-post-quantum-cryptography-roadmap (fetched 2026-12-04, wave-1 research)
+- https://docs.cloud.google.com/kms/docs/algorithms (fetched 2026-12-05)
+- https://docs.cloud.google.com/docs/security/encryption-in-transit (verified 2026-12-05, earlier round; ALTS ML-KEM, HA VPN classical)
 - https://docs.cloud.google.com/load-balancing/docs/post-quantum-tls (fetched 2026-12-05; LB PQ default-on since October 2026, `DEFERRED` until October 2027)
 - https://www.kubernetes.dev/blog/2025/07/18/pqc-in-k8s/ (fetched 2026-12-04, wave-1 research; Go 1.24 default `X25519MLKEM768`)
 - https://go.dev/doc/godebug (fetched 2026-12-04, wave-1 research; `tlsmlkem` GODEBUG)

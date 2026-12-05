@@ -1,6 +1,6 @@
 # KVM / QEMU / libvirt: Post-Quantum Cryptography (PQC)
 
-Last verified: 2026-12-04 against vendor documentation. Claims marked [UNVERIFIED] were not confirmed in a vendor source.
+Last verified: 2026-12-05 against vendor documentation. Claims marked [UNVERIFIED] were not confirmed in a vendor source.
 
 > Research note: libvirt/QEMU upstream documentation could not be fetched in this pass (shared research budget exhausted). KVM has no crypto of its own: libvirt and QEMU use GnuTLS for TLS and OpenSSH for `qemu+ssh://`, so PQC is decided by the host distribution. Distribution facts below were verified on 2026-12-04 by the `rhel`, `debian`, `ubuntu` and `sles` skills (os plugin).
 
@@ -43,7 +43,7 @@ systemctl restart virtqemud virtproxyd   # or libvirtd on monolithic hosts
 # Always encrypt migration: native TLS (preferred) ...
 virsh migrate --live --tls --verbose myvm qemu+ssh://dest-host/system
 # ... and refuse unencrypted migration host-wide: /etc/libvirt/qemu.conf
-#   migrate_tls_force = 1        [UNVERIFIED option availability on older libvirt]
+#   migrate_tls_force = 1        (documented on libvirt.org/migration.html; introducing release [UNVERIFIED])
 ```
 
 - libvirt and QEMU TLS follow the GnuTLS system priority (`@SYSTEM`, i.e. crypto-policies on RHEL/SLES) unless overridden. Do not set a custom `tls_priority` in `libvirtd.conf`/`virtproxyd.conf` or a `priority=` on QEMU `tls-creds-x509` objects that drops the ML-KEM groups. If you must set one, keep the defaults and add groups explicitly, e.g. `@SYSTEM` or `NORMAL:+GROUP-X25519-MLKEM768` [UNVERIFIED priority-string spelling on non-RHEL GnuTLS].
@@ -92,5 +92,5 @@ grep -iE 'tls|migrate' /var/log/libvirt/qemu/myvm.log | tail
 - https://www.redhat.com/en/blog/prepare-post-quantum-future-rhel-97 (fetched 2026-12-04 by the `rhel` skill)
 - https://www.debian.org/releases/stable/release-notes/whats-new.html (fetched 2026-12-04 by the `debian` skill)
 - https://www.suse.com/c/suse-state-of-and-strategy-for-post-quantum-cryptography-at-the-end-of-2025 (fetched 2026-12-04 by the `sles` skill)
-- libvirt TLS and migration docs (libvirt.org/kbase/tlscerts.html, libvirt.org/migration.html): not fetched in this pass.
+- https://libvirt.org/migration.html (fetched 2026-12-05: confirms `VIR_MIGRATE_TLS` and the `migrate_tls_force` qemu.conf knob; no PQC or GnuTLS group mention). libvirt.org/kbase/tlscerts.html: not fetched.
 - https://csrc.nist.gov/pubs/fips/203/final (NIST ML-KEM; not re-fetched)

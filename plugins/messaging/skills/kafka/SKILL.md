@@ -69,6 +69,12 @@ Ready-made CLI bundles (Kafka distribution tools; add --command-config for SASL/
 - `scripts/02-under-replicated.sh` -- URP / under-min-ISR / offline partition triage (fix order included)
 - `scripts/03-topic-config-audit.sh` -- RF vs min.insync sanity, retention overrides, partition ceilings
 
+## Official Vendor Sources
+Cite and fetch only these domains for Apache Kafka (and Confluent Platform/Cloud where covered); anything else needs owner vetting.
+- Vendor: Apache Software Foundation (Apache Kafka); Confluent; runtime: OpenJDK
+- Domains: `kafka.apache.org`, `docs.confluent.io`, `openjdk.org`, `go.dev`
+- Key pages: https://kafka.apache.org/documentation/#security_ssl, https://openjdk.org/jeps/527
+
 ## Post-Quantum Cryptography (PQC)
 
 As of 2026-12, Apache Kafka has no PQC setting of its own; brokers and Java clients get hybrid `X25519MLKEM768` TLS 1.3 key exchange only once a JDK ships JEP 527 (still a Candidate with no target release as of 2026-12); JDK 17/21/25 stay classical. No Apache Kafka or Confluent PQC statement was confirmed.
@@ -78,4 +84,4 @@ As of 2026-12, Apache Kafka has no PQC setting of its own; brokers and Java clie
 - **Never stop at the client listener.** Inter-broker replication, the KRaft controller quorum and MirrorMaker links stay classical until every JVM on that link is PQ-capable.
 - **Until a JDK ships JEP 527**, front client listeners with a PQC-capable TLS proxy, or tunnel replication links. Make sure librdkafka clients link OpenSSL 3.5+ and Go clients declare `go 1.24`+ in `go.mod`.
 
-Read `references/pqc-security.md` for the exposure inventory, JDK/client matrix, configuration, verification and interim hardening.
+Read `references/encryption.md` for storage and transport encryption, PQ status, actions and sources, and `references/pqc-security.md` for the exposure inventory, JDK/client matrix, configuration, verification and interim hardening.

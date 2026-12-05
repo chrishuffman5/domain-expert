@@ -1,8 +1,8 @@
 # Azure Platform: Post-Quantum Cryptography (PQC)
 
-Last verified: 2026-12-04 against vendor documentation. Claims marked [UNVERIFIED] were not confirmed in a vendor source.
+Last verified: 2026-12-05 against vendor documentation. Claims marked [UNVERIFIED] were not confirmed in a vendor source.
 
-> Research note: this file reuses Microsoft/Azure facts verified on 2026-12-04 by other skills in this marketplace (`azure-appgw`, `azure-key-vault`, `windows-server`, `hyper-v`). New web research was not possible in this pass (shared fetch/search budget exhausted); anything beyond those facts is marked [UNVERIFIED]. Service depth: `azure-key-vault`, `entra-id` (security plugin), `azure-appgw` (networking plugin), `windows-server` (os plugin).
+> Research note: this file reuses Microsoft/Azure facts verified on 2026-12-04 by other skills in this marketplace (`azure-appgw`, `azure-key-vault`, `windows-server`, `hyper-v`). Re-checked 2026-12-05 against the Learn Front Door key exchange policy page, the Azure encryption overview, KB5068861 and the Key Vault AES-KW preview post; remaining [UNVERIFIED] markers had no vendor source. Service depth: `azure-key-vault`, `entra-id` (security plugin), `azure-appgw` (networking plugin), `windows-server` (os plugin).
 
 ## Quantum exposure inventory
 
@@ -22,14 +22,15 @@ Last verified: 2026-12-04 against vendor documentation. Claims marked [UNVERIFIE
 **Microsoft program** — Quantum Safe Program (Aug 2025): early adoption by 2029, completion by 2033, in three phases (foundational components such as SymCrypt; core infrastructure including key and secret management; all services and endpoints). The June 30, 2026 update accelerated the goal to transition products and services to PQC by 2029. [Microsoft Security Blog]
 
 **Edge and web endpoints**
-- Azure Front Door Standard/Premium: TLS key exchange policy (GA [UNVERIFIED]). **Standard** (default for new and existing profiles and `*.azurefd.net`): `SecP256r1MLKEM768`, `X25519MLKEM768`, `prime256v1`, `secp384r1`, `secp521r1`. **Enhanced**: `SecP256r1MLKEM768`, `prime256v1`, `secp384r1`, `secp521r1`. **Custom** may include `SecP384r1MLKEM1024`. Client leg only; origin leg PQ not stated. [Front Door docs]
+- Azure Front Door Standard/Premium: TLS key exchange policy (the Learn page does not state GA or preview; Microsoft's PQC tech blog announces it as supported [UNVERIFIED GA status]). **Standard** (default for new and existing profiles and `*.azurefd.net`): `SecP256r1MLKEM768`, `X25519MLKEM768`, `prime256v1`, `secp384r1`, `secp521r1`. **Enhanced**: `SecP256r1MLKEM768`, `prime256v1`, `secp384r1`, `secp521r1`. **Custom** chooses from those plus `SecP384r1MLKEM1024` and `X25519`; hybrid groups need TLS 1.3, and a policy allowing TLS 1.2 must keep a classical group. Client leg only: the docs state it does not configure the Front Door-to-origin connection. [Front Door docs]
 - App Service / Functions: opportunistic, platform-managed `X25519MLKEM768` for inbound TLS rolling out from late 2026; no customer setting. [App Service blog, 2026-11-09]
 - Application Gateway: no PQC support or roadmap in its SSL policy documentation as of 2026-12-04. [App Gateway docs]
 - API Management, Azure Firewall Premium TLS inspection, VPN Gateway, Azure Bastion, Storage/ARM endpoints: no PQ statement found [UNVERIFIED].
 
 **Keys and certificates**
-- Key Vault / Managed HSM: no ML-KEM, ML-DSA, SLH-DSA key types; Microsoft documents oct-HSM AES-256 keys as quantum-resistant. No hybrid PQ TLS documented on vault endpoints. [Managed HSM docs]
-- Windows CNG/SymCrypt: ML-KEM and ML-DSA APIs GA (Nov 2025) [UNVERIFIED]. Schannel hybrid groups (`X25519_MLKEM768`, `SecP256r1_MLKEM768`, `SecP384r1_MLKEM1024`) arrived in 2026 updates and are **off by default** (Windows Server 2025: KB5099536, July 2026). AD CS issues ML-DSA certificates from KB5087539 (2026-05). [Windows docs]
+- Key Vault / Managed HSM: no ML-KEM, ML-DSA, SLH-DSA key types; Microsoft documents oct-HSM AES-256 keys as quantum-resistant. No hybrid PQ TLS documented on vault endpoints. [Managed HSM docs] Key Vault **Premium** AES keys with AES-KW wrapping are in public preview (Microsoft PQC tech blog, 2026). SQL Database TDE with AES keys is announced GA (Azure SQL blog, located via search 2026-12-05, not fetched).
+- Azure Disk Encryption retires 2028-09-15 and has no planned PQC support; use encryption at host for new VMs. [Azure encryption overview]
+- Windows CNG/SymCrypt: ML-KEM and ML-DSA APIs GA on Windows Server 2025 / Windows 11 24H2 (KB5068861, 2025-11-11). Schannel hybrid groups (`x25519_mlkem768`, `secp256r1_mlkem768`, `secp384r1_mlkem1024`) arrived in 2026 updates and are **off by default** (Windows Server 2025: KB5099536, July 2026). AD CS issues ML-DSA certificates from KB5087539 (2026-05). [Windows docs]
 - SymCrypt-OpenSSL 1.9.0 added TLS hybrid key exchange for Linux. [Microsoft blog, Aug 2025]
 
 ## Configuration
@@ -48,7 +49,7 @@ az keyvault key create --hsm-name MyHSM --name dek-wrap --kty oct-HSM --size 256
 
 ```powershell
 # Windows VMs / self-hosted Windows workloads (Schannel hybrid groups are off by default)
-Enable-TlsEccCurve -Name "X25519_MLKEM768" -Position 0
+Enable-TlsEccCurve -Name "x25519_mlkem768" -Position 0
 Get-TlsEccCurve
 ```
 
@@ -88,10 +89,15 @@ az keyvault key list --vault-name MyVault --query "[?kty=='RSA' || kty=='RSA-HSM
 
 - https://microsoft.com/en-us/security/blog/2026/06/30/microsoft-advances-quantum-safe-security-as-the-risk-timeline-shifts (fetched 2026-12-04, wave-1 research)
 - https://www.microsoft.com/security/blog/2025/08/20/quantum-safe-security-progress-towards-next-generation-cryptography/ (fetched 2026-12-04, wave-1 research)
-- https://docs.azure.cn/en-us/frontdoor/tls-key-exchange-policy (fetched 2026-12-04, wave-1 research; Azure Front Door TLS key exchange policy)
+- https://learn.microsoft.com/en-us/azure/frontdoor/tls-key-exchange-policy (fetched 2026-12-05; replaces the docs.azure.cn mirror)
+- https://learn.microsoft.com/en-us/azure/security/fundamentals/encryption-overview (fetched 2026-12-05)
+- https://techcommunity.microsoft.com/blog/post-quantum-crypto-tech-blog/azure-key-vault-premium-and-aes-kw-post-quantum-resistant-key-wrapping-in-public/4544358 (fetched 2026-12-05; excerpt only)
+- https://techcommunity.microsoft.com/blog/post-quantum-crypto-tech-blog/azure-front-door-now-supports-post-quantum-resilient-hybrid-tls-1-3/4571081 (located via search 2026-12-05, not fetched)
+- https://techcommunity.microsoft.com/blog/azuresqlblog/transparent-data-encryption-in-azure-sql-database-now-supports-aes-keys-generall/4523240 (located via search 2026-12-05, not fetched)
+- https://support.microsoft.com/en-us/topic/november-11-2025-kb5068861-os-build-26100-7171-24e553d1-2338-433e-9cc3-61733148530c (verified 2026-12-05, earlier round)
 - https://azure.github.io/AppService/2026/11/09/post-quantum-tls-app-service-azure-functions.html (fetched 2026-12-04, wave-1 research)
 - https://learn.microsoft.com/azure/application-gateway/application-gateway-ssl-policy-overview (fetched 2026-12-04, wave-1 research)
 - https://learn.microsoft.com/azure/key-vault/managed-hsm/about-keys (fetched 2026-12-04, wave-1 research)
-- https://learn.microsoft.com/en-us/windows/win32/secauthn/tls-supported-groups (fetched 2026-12-04, wave-1 research)
+- https://learn.microsoft.com/en-us/windows/win32/secauthn/tls-supported-groups-in-windows-11-24h2-and-later (replaces the retired .../tls-supported-groups page, 404 on 2026-12-05)
 - https://learn.microsoft.com/windows-server/identity/ad-cs/post-quantum-cryptography-overview (fetched 2026-12-04, wave-1 research)
 - https://csrc.nist.gov/pubs/fips/203/final (NIST ML-KEM; not re-fetched)

@@ -214,6 +214,12 @@ Flow policies should use categories (tag-based VM grouping), not individual VM r
 **10. Ignoring LCM compatibility matrix**
 AOS, AHV, NCC, and Prism Central versions must be compatible. Check the Nutanix compatibility matrix before upgrading any component.
 
+## Official Vendor Sources
+Cite and fetch only these domains for Nutanix; anything else needs owner vetting (next.nutanix.com is a community forum: never cite).
+- Vendor: Nutanix
+- Domains: `portal.nutanix.com`, `www.nutanix.com`
+- Key pages: https://www.nutanix.com/products/security/encryption, https://portal.nutanix.com/page/documents/details?targetId=Nutanix-Security-Guide%3Awc-security-data-encryption-wc-c.html
+
 ## Post-Quantum Cryptography (PQC)
 
 As of 2026-12, no Nutanix PQC feature or roadmap (ML-KEM for Prism/replication, ML-DSA certificates) was located [UNVERIFIED]; treat Prism, KMIP and replication transport as classical. Data at rest (DARE/SED) is AES-256 and not quantum-vulnerable.
@@ -222,7 +228,7 @@ As of 2026-12, no Nutanix PQC feature or roadmap (ML-KEM for Prism/replication, 
 - Always isolate Prism, CVM and KMIP traffic, and pick an external KMS whose KMIP endpoint can move to hybrid ML-KEM TLS.
 - Upgrade AOS/AHV/Prism Central on cadence; PQC will arrive through platform library updates, not configuration.
 
-Read `references/pqc-security.md` for the exposure inventory, verification probes, and interim hardening.
+Read `references/encryption.md` for storage and transport encryption, PQ status, actions and sources; read `references/pqc-security.md` for the exposure inventory, verification probes, and interim hardening.
 
 ## Reference Files
 
@@ -232,3 +238,4 @@ Load these when you need deep knowledge for a specific area:
 - `references/diagnostics.md` -- acli/ncli diagnostic commands, NCC health checks, CVM service management, log locations, common issues table, upgrade troubleshooting. Read when troubleshooting errors or performance.
 - `references/best-practices.md` -- Sizing guidance, RF selection, data locality optimization, NCC usage, upgrade order, container configuration, network design, backup strategy. Read for design and operations questions.
 - `references/pqc-security.md` -- Post-quantum exposure (Prism TLS, replication, KMIP, DARE), vendor status, verification, interim hardening. Read for quantum-readiness questions.
+- `references/encryption.md` -- Storage and transport encryption baseline (disk/VM encryption, key providers, management TLS, migration encryption), PQ status, actions and vendor sources. Read for encryption-at-rest, TLS or migration-encryption questions.

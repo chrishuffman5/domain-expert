@@ -1,6 +1,6 @@
 # VMware vSphere (ESXi / vCenter): Post-Quantum Cryptography (PQC)
 
-Last verified: 2026-12-04 against vendor documentation. Claims marked [UNVERIFIED] were not confirmed in a vendor source.
+Last verified: 2026-12-05 against vendor documentation. Claims marked [UNVERIFIED] were not confirmed in a vendor source.
 
 > Research note: Broadcom/VMware documentation could not be fetched or searched in this pass (shared research budget exhausted). No Broadcom PQC statement for vSphere was located; every vendor-specific claim below is therefore marked [UNVERIFIED]. Re-check the vSphere Security guide and VCF release notes before relying on it.
 
@@ -10,7 +10,7 @@ Last verified: 2026-12-04 against vendor documentation. Claims marked [UNVERIFIE
 |---|---|---|---|
 | vSphere Client / API / PowerCLI to vCenter (443) | TLS key exchange | Harvest-now-decrypt-later (HNDL) of admin sessions and credentials | High |
 | vCenter to ESXi (vpxa/hostd, 443/902) | TLS | HNDL; also carries per-migration vMotion keys [UNVERIFIED] | High |
-| Encrypted vMotion | AES-GCM on the data path; one-time key delivered over the vCenter-to-host TLS channel [UNVERIFIED] | Symmetric data path is fine; exposure is the control-channel TLS | High for cross-site vMotion |
+| Encrypted vMotion (default Opportunistic for unencrypted VMs; always on for encrypted VMs) | AES-GCM on the data path; one-time key delivered over the vCenter-to-host TLS channel [UNVERIFIED] | Symmetric data path is fine; exposure is the control-channel TLS | High for cross-site vMotion |
 | Unencrypted vMotion / vSAN traffic / NFS | None (plaintext) unless vSAN data-in-transit encryption is on | Readable today, quantum or not | Urgent: encrypt or isolate first |
 | Standard Key Provider to KMS (KMIP over TLS) | TLS (mutual) | HNDL of KEK exchange | Urgent |
 | VM Encryption / vSAN encryption (DEKs, XTS-AES-256) | Symmetric | Not quantum-vulnerable | None |
@@ -22,7 +22,7 @@ Last verified: 2026-12-04 against vendor documentation. Claims marked [UNVERIFIE
 
 ## Vendor PQC status
 
-- **TLS profiles**: vSphere 8.0 Update 3 introduced TLS profiles for ESXi and vCenter (`COMPATIBLE` default, `NIST_2024` for TLS 1.2/1.3 with restricted ciphers) [UNVERIFIED in this pass]. No profile documented as offering ML-KEM groups [UNVERIFIED].
+- **TLS profiles**: vSphere 8.0 Update 3 introduced TLS profiles (`COMPATIBLE` default, `MANUAL` for custom ciphers; vCenter profiles API-only) and ESXi 9.0 adds `NIST_2024_TLS_13_ONLY` (Broadcom TechDocs and KB 440138, fetched 2026-12-05). The `NIST_2024` name on 8.0 U3 was not confirmed on the pages read [UNVERIFIED]. No profile documented as offering ML-KEM groups [UNVERIFIED].
 - **vSphere 9 / VCF 9**: no PQC (ML-KEM key exchange, ML-DSA certificates) statement found [UNVERIFIED]. The skill's `versions/9.md` notes ACME certificate support and automated certificate rotation, which make a later certificate-algorithm change cheaper.
 - **Underlying TLS library**: ESXi and vCenter ship VMware-built OpenSSL; whether any release ships OpenSSL 3.5+ with hybrid groups enabled is [UNVERIFIED]. Nothing is inherited from the guest OS.
 - **KMIP / key providers**: no PQ KMIP TLS documented [UNVERIFIED]; the KMS vendor's TLS stack also matters.
@@ -85,6 +85,6 @@ If `X25519MLKEM768` is ever negotiated, record the build that introduced it; unt
 
 ## Sources
 
-- No Broadcom/VMware source could be fetched in this pass (budget exhausted). Start from the vSphere Security guide (TLS profiles, VM Encryption, key providers) on techdocs.broadcom.com.
+- Broadcom pages fetched 2026-12-05 (VM Encryption, encrypted vMotion, Managing vSphere TLS, KB 440138) are listed in `encryption.md`. None mentions ML-KEM, key-exchange groups or PQC.
 - https://csrc.nist.gov/pubs/fips/203/final , https://csrc.nist.gov/pubs/fips/204/final (NIST standards; not re-fetched)
 - https://csrc.nist.gov/pubs/ir/8547/ipd (NIST IR 8547 transition timeline; not re-fetched)

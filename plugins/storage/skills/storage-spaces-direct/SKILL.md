@@ -93,6 +93,12 @@ For cross-platform storage questions, see the `overview` skill.
 - Number of capacity drives must be whole multiple of cache drives
 - All servers: same manufacturer, model, drive configuration
 
+## Official Vendor Sources
+Cite and fetch only these domains for Storage Spaces Direct; anything else needs owner vetting.
+- Vendor: Microsoft
+- Domains: `learn.microsoft.com`, `support.microsoft.com`
+- Key pages: https://learn.microsoft.com/en-us/windows-server/storage/file-server/smb-security, https://learn.microsoft.com/en-us/windows-server/get-started/whats-new-in-windows-server-2022, https://learn.microsoft.com/en-us/windows/win32/secauthn/tls-supported-groups-in-windows-11-24h2-and-later
+
 ## Post-Quantum Cryptography (PQC)
 
 As of 2026-12, S2D east-west SMB 3.1.1 encryption, live migration, and cluster traffic are symmetric (AES with Kerberos-derived keys), so Shor's algorithm does not apply. SMB over QUIC, Windows Admin Center, and WinRM HTTPS use SChannel, whose hybrid ML-KEM groups (2026 updates) are off by default.
@@ -101,13 +107,14 @@ As of 2026-12, S2D east-west SMB 3.1.1 encryption, live migration, and cluster t
 - Always restrict Kerberos to AES-256, and remove RC4/NTLM. SMB session keys are only as strong as the authentication that derives them.
 - Enable the SChannel hybrid groups for SMB over QUIC and WAC once tested. Until then, those TLS sessions are harvest-now-decrypt-later exposed.
 
-Read `references/pqc-security.md` for the exposure inventory, PowerShell configuration, and verification steps.
+Read `references/encryption.md` for storage and transport encryption, PQ status, actions and sources. Read `references/pqc-security.md` for the exposure inventory, verification steps, and interim hardening.
 
 ## Reference Files
 
 - `references/architecture.md` -- Full S2D stack, SBL cache, storage pool, virtual disks, fault domains, SMB Direct/RDMA, ReFS, CSV, Hyper-V integration, Azure Local
 - `references/best-practices.md` -- Hardware selection, network design, cache configuration, volume sizing, fault domain planning, Windows Admin Center monitoring, performance tuning, maintenance
 - `references/diagnostics.md` -- PowerShell diagnostic commands, drive/pool/virtual disk health states, repair workflows, event log analysis, performance counters, common scenarios
+- `references/encryption.md` -- Storage (at-rest, key management) and transport encryption baseline, PQ status, actions, vendor sources
 - `references/pqc-security.md` -- Post-quantum exposure inventory, vendor/inherited PQC status, configuration, verification, interim hardening
 
 ## Diagnostic Scripts

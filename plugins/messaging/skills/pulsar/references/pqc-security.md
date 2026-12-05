@@ -1,6 +1,6 @@
 # Apache Pulsar: Post-Quantum Cryptography
 
-Last verified: 2026-12-04 against vendor documentation. Claims marked [UNVERIFIED] were not confirmed in a vendor source.
+Last verified: 2026-12-05 against vendor documentation. Claims marked [UNVERIFIED] were not confirmed in a vendor source.
 
 Research note: the shared web research budget was exhausted for this pass. JDK facts were verified by earlier agents in this effort against the OpenJDK JEP pages; Pulsar-specific PQC statements could not be checked and are marked accordingly. For algorithm standards and certificate strategy, see the `pki` skill in the security plugin.
 
@@ -25,7 +25,7 @@ End-to-end encryption is the notable Pulsar-specific item: it protects payloads 
 
 - **Apache Pulsar**: no PQC-specific feature, setting or roadmap found in Pulsar documentation as of 2026-12-04 [UNVERIFIED: research budget exhausted].
 - **JVM TLS (default provider)**: JEP 527 proposes TLS 1.3 hybrid named groups `X25519MLKEM768`, `SecP256r1MLKEM768`, `SecP384r1MLKEM1024`, `X25519MLKEM768` first by default, controlled by `jdk.tls.namedGroups`; as of 2026-12 it is a Candidate with no target release. JDK 17/21/25 SunJSSE has no hybrid TLS. Pulsar support for a JDK that ships it is not confirmed [UNVERIFIED].
-- **OpenSSL provider**: Pulsar can use Netty's native TLS (`tlsProvider=OPENSSL`, netty-tcnative) instead of JDK JSSE [UNVERIFIED in this pass]. Whether the bundled netty-tcnative build offers ML-KEM hybrids, and how to set the group list through Pulsar, is not documented [UNVERIFIED].
+- **OpenSSL provider**: Pulsar documents `tlsProvider` = `JDK`, `OPENSSL` or `OPENSSL_REFCNT` (unset = native engine when available, else JDK) and `jsseProvider` (`SunJSSE`, `Conscrypt`, `BCJSSE`). Whether the bundled native build offers ML-KEM hybrids, and how to set the group list through Pulsar, is not documented [UNVERIFIED].
 - **End-to-end encryption**: Pulsar's `CryptoKeyReader` uses RSA or EC keys; no ML-KEM key wrapping found [UNVERIFIED].
 - **Clients**: Java client inherits the JDK; C++/Python clients use OpenSSL (3.5+ needed for hybrids); Go client uses Go `crypto/tls` (Go 1.24+ default `X25519MLKEM768` when `go.mod` `go` >= 1.24); Node client wraps the C++ client.
 
@@ -70,7 +70,7 @@ Also test bookie and metadata-store ports, and the remote cluster's service URL 
 - Keep broker-to-bookie and metadata traffic on private networks.
 - Shorter TTL/retention on sensitive topics, especially end-to-end-encrypted ones whose wrapped keys are stored with the data.
 - Short-lived internal certificates with automated rotation.
-- Envelope-encrypt highly sensitive payloads at the application layer with a KMS whose endpoint accepts hybrid ML-KEM (AWS KMS, Google Cloud KMS).
+- Envelope-encrypt highly sensitive payloads at the application layer with a KMS whose endpoint accepts hybrid ML-KEM (confirm that in the KMS vendor's own documentation).
 
 ## Gaps and roadmap
 
@@ -81,8 +81,8 @@ Also test bookie and metadata-store ports, and the remote cluster's service URL 
 ## Sources
 
 - OpenJDK JEP 527, "Post-Quantum Hybrid Key Exchange for TLS 1.3": https://openjdk.org/jeps/527 (fetched 2026-12-04 by an earlier agent in this effort)
-- Apache Pulsar, TLS encryption docs: https://pulsar.apache.org/docs/next/security-tls-transport/ (not fetched in this pass; budget exhausted)
+- Apache Pulsar, TLS encryption docs: https://pulsar.apache.org/docs/next/security-tls-transport/ (fetched 2026-12-05)
+- Apache Pulsar, end-to-end encryption docs: https://pulsar.apache.org/docs/next/security-encryption/ (fetched 2026-12-05)
 - Go GODEBUG (`tlsmlkem`): https://go.dev/doc/godebug (fetched 2026-12-04 by an earlier agent)
-- AWS post-quantum readiness (KMS endpoints): https://aws.amazon.com/security/post-quantum-cryptography/aws-pq-readiness-confidentiality/ (fetched 2026-12-04 by an earlier agent)
 - NIST FIPS 203 (ML-KEM): https://csrc.nist.gov/pubs/fips/203/final
 - IETF RFC 9964, ML-DSA for JOSE and COSE: https://www.rfc-editor.org/rfc/rfc9964

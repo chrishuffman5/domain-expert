@@ -63,6 +63,12 @@ Producer --> SNS Topic --> SQS Queue A --> Consumer A
 | Ignoring partial batch failures (Lambda) | Entire batch retried including successes | Enable `ReportBatchItemFailures` |
 | Visibility timeout < 6x Lambda timeout | Message reappears before Lambda finishes | Set visibility timeout >= 6x Lambda timeout |
 
+## Official Vendor Sources
+Cite and fetch only these domains for Amazon SQS and SNS; anything else needs owner vetting.
+- Vendor: Amazon Web Services
+- Domains: `docs.aws.amazon.com`
+- Key pages: https://docs.aws.amazon.com/AWSSimpleQueueService/latest/SQSDeveloperGuide/sqs-server-side-encryption.html, https://docs.aws.amazon.com/sns/latest/dg/sns-data-encryption.html, https://docs.aws.amazon.com/sdkref/latest/guide/pqtls-details.html
+
 ## Post-Quantum Cryptography (PQC)
 
 As of 2026-12, AWS has not documented hybrid ML-KEM TLS on SQS/SNS endpoints [UNVERIFIED]. AWS documents it for KMS, ACM and Secrets Manager. PQ TLS is decided by the AWS endpoint and by your SDK/CLI version.
@@ -72,11 +78,14 @@ As of 2026-12, AWS has not documented hybrid ML-KEM TLS on SQS/SNS endpoints [UN
 - **Never treat SNS HTTPS subscriptions as covered.** The delivery leg is decided by the subscriber's endpoint TLS.
 - SSE uses AES-256 data keys (not quantum-weak). Message-signature verification for SNS uses RSA certificates (forgery-later only).
 
+Read `references/encryption.md` for storage and transport encryption, PQ status, actions and sources.
+
 ## Reference Files
 
 - `references/architecture.md` -- Standard/FIFO queues, visibility timeout, DLQ/redrive, SNS topics, subscriptions, filtering, FIFO topics, encryption, resource policies
 - `references/best-practices.md` -- Long polling, FIFO throughput, Lambda integration, CloudFormation/Terraform patterns, SNS filtering, cost optimization
 - `references/diagnostics.md` -- Visibility timeout issues, DLQ analysis, FIFO deduplication, Lambda ESM failures, CloudWatch metrics, throughput troubleshooting
+- `references/encryption.md` -- Storage (at-rest) and transport encryption baseline, post-quantum status, actions, vendor sources
 
 ## Cross-References
 

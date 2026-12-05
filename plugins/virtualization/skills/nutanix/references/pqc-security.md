@@ -1,6 +1,6 @@
 # Nutanix AHV / AOS: Post-Quantum Cryptography (PQC)
 
-Last verified: 2026-12-04 against vendor documentation. Claims marked [UNVERIFIED] were not confirmed in a vendor source.
+Last verified: 2026-12-05 against vendor documentation. Claims marked [UNVERIFIED] were not confirmed in a vendor source.
 
 > Research note: Nutanix documentation could not be fetched or searched in this pass (shared research budget exhausted). No Nutanix PQC statement or roadmap was located; vendor-specific claims below are marked [UNVERIFIED]. Re-check the Nutanix Security Guide and AOS release notes before relying on them.
 
@@ -74,6 +74,6 @@ Expect classical groups today; record the AOS/PC release if `X25519MLKEM768` eve
 
 ## Sources
 
-- No Nutanix source could be fetched in this pass (budget exhausted). Start from the Nutanix Security Guide (portal.nutanix.com) for SCMA, DARE and key management.
+- https://www.nutanix.com/products/security/encryption (fetched 2026-12-05: AES-256 software DARE, SED, dual encryption, native key manager or external EKM; no PQC or data-in-transit statement). portal.nutanix.com Security Guide pages are JavaScript-rendered and did not render for the fetcher; see `encryption.md`.
 - https://csrc.nist.gov/pubs/fips/203/final , https://csrc.nist.gov/pubs/fips/204/final (NIST standards; not re-fetched)
 - https://csrc.nist.gov/pubs/ir/8547/ipd (NIST IR 8547 transition timeline; not re-fetched)

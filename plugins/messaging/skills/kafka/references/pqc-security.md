@@ -86,7 +86,7 @@ Packet capture: the ServerHello `key_share` shows the selected group (`X25519MLK
 - TLS 1.3 everywhere (`ssl.enabled.protocols=TLSv1.3`) once clients allow; TLS 1.2 can never carry the hybrid.
 - Prefer AES-256-GCM suites (`TLS_AES_256_GCM_SHA384`) where policy allows.
 - Keep replication and MirrorMaker traffic on private links, or inside a PQ-capable IPsec/WireGuard tunnel (see the networking plugin's `ipsec` skill) when it must cross untrusted networks.
-- For payloads that must stay confidential for decades, encrypt at the application layer before producing (envelope encryption with a KMS whose endpoint accepts hybrid ML-KEM, e.g. AWS KMS, Google Cloud KMS).
+- For payloads that must stay confidential for decades, encrypt at the application layer before producing (envelope encryption with a KMS whose endpoint accepts hybrid ML-KEM; confirm that in the KMS vendor's own documentation).
 - Short-lived internal certificates with automated rotation, so the later move to PQC certificates is a renewal.
 - Inventory every listener (`listeners`, `advertised.listeners`, `listener.security.protocol.map`) and every JVM's version now.
 
@@ -101,9 +101,7 @@ Packet capture: the ServerHello `key_share` shows the selected group (`X25519MLK
 
 - OpenJDK JEP 527, "Post-Quantum Hybrid Key Exchange for TLS 1.3": https://openjdk.org/jeps/527 (fetched 2026-12-04 by an earlier agent in this effort)
 - OpenJDK JEP 496 (ML-KEM) and JEP 497 (ML-DSA): https://openjdk.org/jeps/496 , https://openjdk.org/jeps/497 (fetched 2026-12-04 by an earlier agent in this effort)
-- Apache Kafka documentation, Security / SSL: https://kafka.apache.org/documentation/#security_ssl (not fetched in this pass; budget exhausted)
+- Apache Kafka documentation, Security / SSL: https://kafka.apache.org/documentation/#security_ssl (fetch attempted 2026-12-05; returned a redirect stub)
 - Go GODEBUG history (`tlsmlkem`, go.mod `go` line semantics): https://go.dev/doc/godebug (fetched 2026-12-04 by an earlier agent in this effort)
-- Kubernetes blog, "Post-Quantum Cryptography in Kubernetes" (Go 1.24 default, version-skew fallback; secondary): https://www.kubernetes.dev/blog/2025/07/18/pqc-in-k8s/ (fetched 2026-12-04 by an earlier agent)
-- AWS post-quantum readiness (KMS endpoints): https://aws.amazon.com/security/post-quantum-cryptography/aws-pq-readiness-confidentiality/ (fetched 2026-12-04 by an earlier agent)
 - NIST FIPS 203 (ML-KEM): https://csrc.nist.gov/pubs/fips/203/final
 - IETF RFC 9964, ML-DSA for JOSE and COSE: https://www.rfc-editor.org/rfc/rfc9964

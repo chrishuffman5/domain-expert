@@ -99,6 +99,12 @@ All new AFF/FAS/ASA systems ship with ONTAP One — a single NLF enabling SnapMi
 | SnapMirror lag | > 2x schedule | Unhealthy | `snapmirror show -fields lag-time` |
 | Spare disk count | < 2 per node | 0 spares | `storage aggregate show-spare-disks` |
 
+## Official Vendor Sources
+Cite and fetch only these domains for NetApp ONTAP; anything else needs owner vetting.
+- Vendor: NetApp
+- Domains: `docs.netapp.com`, `kb.netapp.com`
+- Key pages: https://docs.netapp.com/us-en/ontap-technical-reports/ontap-security-hardening/storage-encryption.html, https://docs.netapp.com/us-en/ontap/networking/configure_network_security_using_federal_information_processing_standards_fips.html, https://docs.netapp.com/us-en/ontap/release-notes/whats-new-9181.html
+
 ## Post-Quantum Cryptography (PQC)
 
 As of 2026-12, ONTAP 9.18.1 adds ML-KEM, ML-DSA, and SLH-DSA for SSL/TLS. They are negotiated in TLS-based features only when SSL FIPS mode is disabled and the peer supports them. NetApp does not document the exact group names. Treat 9.17.1 and earlier as classical. At-rest NVE/NAE/NSE is AES-256 and already quantum-resistant.
@@ -108,7 +114,7 @@ As of 2026-12, ONTAP 9.18.1 adds ML-KEM, ML-DSA, and SLH-DSA for SSL/TLS. They a
 - KMIP to external key managers is the main harvest-now-decrypt-later target. Isolate it, and require hybrid groups on both ONTAP and the KMS when available.
 - Enabling SSL FIPS mode on 9.18.1 disables PQC. Choose FIPS or PQ key exchange deliberately, and re-check `security config show` after changes.
 
-Read `references/pqc-security.md` for the exposure inventory, ONTAP security commands, verification, and gaps.
+Read `references/encryption.md` for storage and transport encryption, PQ status, actions and sources. Read `references/pqc-security.md` for the exposure inventory, verification steps, and interim hardening.
 
 ## Version-specific guidance
 
@@ -125,6 +131,7 @@ Read `references/pqc-security.md` for the exposure inventory, ONTAP security com
 - `references/architecture.md` -- WAFL internals, storage hierarchy, RAID, cluster architecture, multi-protocol, data protection, FabricPool, Trident CSI, StorageGRID
 - `references/best-practices.md` -- Volume design, aggregate layout, data protection strategy, performance tuning, Trident for Kubernetes, FlexGroup, FlexClone, FabricPool tiering
 - `references/diagnostics.md` -- Performance counters, latency analysis, disk failures, SnapMirror lag, network troubleshooting, key CLI command reference, investigation workflow
+- `references/encryption.md` -- Storage (at-rest, key management) and transport encryption baseline, PQ status, actions, vendor sources
 - `references/pqc-security.md` -- Post-quantum exposure inventory, vendor/inherited PQC status, configuration, verification, interim hardening
 
 ## Diagnostic Scripts

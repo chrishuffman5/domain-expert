@@ -1,6 +1,6 @@
 # Citrix Hypervisor / XenServer / XCP-ng: Post-Quantum Cryptography (PQC)
 
-Last verified: 2026-12-04 against vendor documentation. Claims marked [UNVERIFIED] were not confirmed in a vendor source.
+Last verified: 2026-12-05 against vendor documentation. Claims marked [UNVERIFIED] were not confirmed in a vendor source.
 
 > Research note: XenServer/XCP-ng documentation could not be fetched or searched in this pass (shared research budget exhausted). No XenServer PQC statement was located; vendor-specific claims are marked [UNVERIFIED]. Citrix desktop delivery (HDX/ICA, EDT, StoreFront) is outside this skill; for NetScaler Gateway, which documents front-end hybrid PQC, see the `netscaler` skill (networking plugin).
 
@@ -68,5 +68,5 @@ Expect classical results today; treat the management plane as classical until a 
 
 - https://docs.netscaler.com/en-us/citrix-adc/current-release/ssl/hybrid-pqc.html (fetched 2026-12-04 by the `netscaler` skill; metadata only)
 - https://www.citrix.com/blogs/2026-12/the-post-quantum-timeline-just-got-shorter-here-is-how-citrix-can-help-you-prepare-for-the-change (located via search 2026-12-04, not fetched)
-- XenServer documentation (docs.xenserver.com) and XCP-ng docs: not fetched in this pass.
+- XenServer documentation (docs.xenserver.com, Cloud Software Group): certificate-verification and host-certificate pages located via search 2026-12-05, not fetched; see `encryption.md`. XCP-ng docs: not researched.
 - https://csrc.nist.gov/pubs/fips/203/final (NIST ML-KEM; not re-fetched)

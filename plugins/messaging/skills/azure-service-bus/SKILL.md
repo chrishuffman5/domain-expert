@@ -60,19 +60,28 @@ Dedicated compute (1-16 MUs). VNET integration. Messages up to 100 MB (AMQP only
 | Standard tier for predictable latency | Shared infrastructure with throttling risk | Use Premium for production workloads |
 | Large prefetch with slow consumers | Lock expires before processing; messages redelivered | Size prefetch to processable within lock timeout |
 
+## Official Vendor Sources
+Cite and fetch only these domains for Azure Service Bus; anything else needs owner vetting.
+- Vendor: Microsoft
+- Domains: `learn.microsoft.com`, `support.microsoft.com`
+- Key pages: https://learn.microsoft.com/en-us/azure/service-bus-messaging/transport-layer-security-enforce-minimum-version, https://learn.microsoft.com/en-us/windows/win32/secauthn/tls-supported-groups-in-windows-11-24h2-and-later
+
 ## Post-Quantum Cryptography (PQC)
 
 As of 2026-12, no hybrid ML-KEM support is documented for Service Bus endpoints (AMQP 5671/WebSocket 443) [UNVERIFIED]. Azure Front Door is the Azure service with documented hybrid ML-KEM, and it does not front Service Bus. PQC is decided by the Microsoft-operated endpoint and by the client's TLS stack.
 
-- **Always check client stacks**: .NET on Windows uses SChannel, whose hybrid groups (`X25519_MLKEM768`) are off by default. Linux needs OpenSSL 3.5+, Java needs a JDK that ships JEP 527 (Candidate, no target release as of 2026-12), and Go needs 1.24+.
+- **Always check client stacks**: .NET on Windows uses SChannel, whose hybrid groups (`x25519_mlkem768`, `secp256r1_mlkem768`, `secp384r1_mlkem1024`; https://learn.microsoft.com/en-us/windows/win32/secauthn/tls-supported-groups-in-windows-11-24h2-and-later) are off by default. Linux needs OpenSSL 3.5+, Java needs a JDK that ships JEP 527 (Candidate, no target release as of 2026-12), and Go needs 1.24+.
 - **Verify** with `openssl s_client -connect <ns>.servicebus.windows.net:5671 -tls1_3 -groups X25519MLKEM768`.
 - **Interim**: use Private Endpoints so traffic avoids the internet. Keep payload-level encryption (envelope with a KMS) for long-lived sensitive messages, because Azure Key Vault has no PQC key types.
+
+Read `references/encryption.md` for storage and transport encryption, PQ status, actions and sources.
 
 ## Reference Files
 
 - `references/architecture.md` -- Namespace, queues, topics, subscriptions, sessions, filters, transactions, scheduled messages, deferral, auto-forwarding, Premium tier, geo-DR, partitioning, AMQP 1.0
 - `references/best-practices.md` -- Tier selection, connection management, receive modes, prefetch tuning, session design, security, SDK patterns (.NET, Python, Java, JS), Bicep/CLI deployment
 - `references/diagnostics.md` -- Throttling, DLQ investigation, session issues, lock expiration, connectivity, Azure Monitor metrics, Log Analytics queries, cost analysis
+- `references/encryption.md` -- Storage (at-rest) and transport encryption baseline, post-quantum status, actions, vendor sources
 
 ## Cross-References
 

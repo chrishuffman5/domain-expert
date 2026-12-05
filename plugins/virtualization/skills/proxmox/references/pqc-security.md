@@ -1,6 +1,6 @@
 # Proxmox VE: Post-Quantum Cryptography (PQC)
 
-Last verified: 2026-12-04 against vendor documentation. Claims marked [UNVERIFIED] were not confirmed in a vendor source.
+Last verified: 2026-12-05 against vendor documentation. Claims marked [UNVERIFIED] were not confirmed in a vendor source.
 
 > Research note: Proxmox documentation could not be fetched or searched in this pass (shared research budget exhausted). Proxmox VE inherits its crypto from Debian; the Debian facts below were verified on 2026-12-04 by the `debian` skill (os plugin). No Proxmox-specific PQC statement was located [UNVERIFIED].
 
@@ -83,5 +83,5 @@ grep -i '^migration' /etc/pve/datacenter.cfg
 ## Sources
 
 - https://www.debian.org/releases/stable/release-notes/whats-new.html (fetched 2026-12-04 by the `debian` skill; OpenSSL 3.0 to 3.5, OpenSSH 9.2p1 to 10.0p1)
-- Proxmox VE admin guide (pve.proxmox.com/pve-docs) and Proxmox Backup Server docs: not fetched in this pass.
+- https://pve.proxmox.com/wiki/Manual:_datacenter.cfg (fetched 2026-12-05: `migration` and `replication` type default `secure`, i.e. SSH tunnel). Admin guide partly read 2026-12-05 (no PQC mention); Proxmox Backup Server docs not fetched.
 - https://csrc.nist.gov/pubs/fips/203/final (NIST ML-KEM; not re-fetched)
