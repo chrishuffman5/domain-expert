@@ -7,7 +7,7 @@ Canonical model ID: `glm-5.3`
 - Provider: Z.ai.
 - Family: `glm`.
 - Role: code.
-- Status: Current flagship, available from Z.ai API and via open-weight distribution.
+- Status: Previous flagship, superseded by GLM-5.4 (Z.ai overview now lists GLM-5.4 as 'Latest'); still served by Z.ai API, Coding Plan and Model Studio. Open-weight repo zai-org/GLM-5.3 exists.
 - Release: 2026-08-18.
 - Availability: Z.ai API; Z.ai Coding Plan; Alibaba Cloud Model Studio; open-weight repository.
 
@@ -15,17 +15,29 @@ Canonical model ID: `glm-5.3`
 
 > Source: https://docs.z.ai/guides/overview/overview
 
+> Source: https://docs.z.ai/guides/overview/pricing
+
+> Source: https://huggingface.co/zai-org/GLM-5.3
+
+> Source: https://github.com/zai-org/GLM-5
+
+> Source: https://help.aliyun.com/en/model-studio/model-pricing
+
 ## Canonical ID, versions and aliases
 
 - Canonical catalog ID: `glm-5.3`.
 - Display name: GLM-5.3.
 - Version/checkpoint date: 2026-08-18.
-- Alias and region note: Canonical model name: `GLM-5.3`; serving IDs depend on host. Do not infer weight license from repo code.
-- Region-specific IDs: No additional regional ID confirmed in the catalog sources; verify the target region.
+- Callable ID: glm-5.3
+- Identity kind: provider_model_id.
 
 > Source: https://docs.z.ai/guides/llm/glm-5.3
 
 > Source: https://docs.z.ai/guides/overview/overview
+
+> Source: https://docs.z.ai/guides/overview/pricing
+
+> Source: https://huggingface.co/zai-org/GLM-5.3
 
 > Source: https://github.com/zai-org/GLM-5
 
@@ -42,11 +54,17 @@ Canonical model ID: `glm-5.3`
 
 > Source: https://docs.z.ai/guides/overview/overview
 
+> Source: https://docs.z.ai/guides/overview/pricing
+
+> Source: https://huggingface.co/zai-org/GLM-5.3
+
 > Source: https://github.com/zai-org/GLM-5
+
+> Source: https://help.aliyun.com/en/model-studio/model-pricing
 
 ## Pricing and access
 
-- Price: Z.ai API and coding-plan pricing/quota; Alibaba Cloud also lists regional API rates. Check current provider-specific pricing.
+- Price: Z.ai list price USD per 1M tokens: input $1.40, cached input $0.26, output $4.40. Alibaba Model Studio (CNY input/output): Beijing/Global 8/28; US Virginia US scope and Singapore International 10.208/32.084.
 - Recheck live price, account eligibility, service region, context mode and cache/peak conditions before budgeting.
 - Self-host costs are separate from hosted API rates and depend on hardware and workload.
 
@@ -54,13 +72,17 @@ Canonical model ID: `glm-5.3`
 
 > Source: https://docs.z.ai/guides/overview/overview
 
+> Source: https://docs.z.ai/guides/overview/pricing
+
+> Source: https://huggingface.co/zai-org/GLM-5.3
+
 > Source: https://github.com/zai-org/GLM-5
 
 > Source: https://help.aliyun.com/en/model-studio/model-pricing
 
 ## License and use
 
-- License/terms: Weight license not fully confirmed from inspected official license text; do not assume repository-code Apache-2.0 applies to model weights.
+- License/terms: Hugging Face page lists the license as 'glm-5.3' without a resolvable standard identifier; weight license text not confirmed. Do not assume repository-code Apache-2.0 applies to weights.
 - Do not infer weight rights from API availability, code repository license, or the words open weights.
 - For hosted models, service terms govern access; a weight license applies only where weights are explicitly distributed under it.
 
@@ -68,22 +90,28 @@ Canonical model ID: `glm-5.3`
 
 > Source: https://docs.z.ai/guides/overview/overview
 
+> Source: https://docs.z.ai/guides/overview/pricing
+
+> Source: https://huggingface.co/zai-org/GLM-5.3
+
 > Source: https://github.com/zai-org/GLM-5
 
 > Source: https://help.aliyun.com/en/model-studio/model-pricing
 
 ## Adoption evidence and caveats
 
-- Evidence: Z.ai Coding Plan and API availability confirmed; no provider usage count or model downloads found in inspected official sources.
-- Scope: Z.ai platform
-- Date: 2026-10-16
+- Evidence: Hugging Face repo zai-org/GLM-5.3 showed 2.6k likes and 584,755 downloads last month when inspected; platform engagement/distribution proxy, not production usage.
+- Scope: zai-org/GLM-5.3 Hugging Face repository
+- Date: 2026-12-14
 - Repository engagement, routed traffic and API availability have different denominators; none establishes total global use or quality.
 
 > Source: https://docs.z.ai/guides/llm/glm-5.3
 
-> Source: https://docs.z.ai/guides/llm/glm-5.3
-
 > Source: https://docs.z.ai/guides/overview/overview
+
+> Source: https://docs.z.ai/guides/overview/pricing
+
+> Source: https://huggingface.co/zai-org/GLM-5.3
 
 > Source: https://github.com/zai-org/GLM-5
 
@@ -97,6 +125,10 @@ Use this entry when the task matches its documented strengths: Open-weight codin
 
 > Source: https://docs.z.ai/guides/overview/overview
 
+> Source: https://docs.z.ai/guides/overview/pricing
+
+> Source: https://huggingface.co/zai-org/GLM-5.3
+
 > Source: https://github.com/zai-org/GLM-5
 
 > Source: https://help.aliyun.com/en/model-studio/model-pricing
@@ -105,7 +137,10 @@ Use this entry when the task matches its documented strengths: Open-weight codin
 
 - https://docs.z.ai/guides/llm/glm-5.3
 - https://docs.z.ai/guides/overview/overview
+- https://docs.z.ai/guides/overview/pricing
+- https://huggingface.co/zai-org/GLM-5.3
 - https://github.com/zai-org/GLM-5
 - https://help.aliyun.com/en/model-studio/model-pricing
 
 Fetched: 2026-10-16
+Re-verified 2026-12-14: https://docs.z.ai/guides/llm/glm-5.3, https://docs.z.ai/guides/overview/overview, https://docs.z.ai/guides/overview/pricing, https://huggingface.co/zai-org/GLM-5.3, https://help.aliyun.com/en/model-studio/model-pricing

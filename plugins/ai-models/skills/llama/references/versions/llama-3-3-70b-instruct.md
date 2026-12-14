@@ -1,8 +1,8 @@
 # Llama 3.3 70B Instruct
 
-**Canonical checkpoint ID:** `meta-llama/Llama-3.3-70B-Instruct`  
-**Status:** available; gated download; prior-generation, still widely used  
-**Release:** 2024-12-06  
+**Canonical checkpoint ID:** `meta-llama/Llama-3.3-70B-Instruct`
+**Status:** available; gated download; prior-generation, still widely used; no newer Llama release found
+**Release:** 2024-12-06
 **Weight license:** Llama 3.3 Community License (custom terms; not OSI-approved)
 
 ## Intended role and capability boundary
@@ -19,7 +19,7 @@ Older text-only generation; higher memory and serving cost than compact models; 
 
 Treat the parameter label, quantization, or vendor context headline as insufficient evidence for a specific deployment's memory, throughput, or quality. Confirm the exact revision, tokenizer, chat template, serving-engine support, accelerator requirements, and modality preprocessing against the chosen runtime before rollout. No hardware or throughput guarantee is recorded here unless it appears in the official source above.
 
-> Source: https://huggingface.co/meta-llama/Llama-3.3-70B-Instruct, https://huggingface.co/meta-llama/Llama-3.3-70B-Instruct/tree/main
+> Source: https://huggingface.co/meta-llama/Llama-3.3-70B-Instruct, https://ai.meta.com/blog/
 
 ## Availability, license and cost
 
@@ -27,13 +27,13 @@ Availability recorded for this identity: Hugging Face (gated), llama.com, multip
 
 Pricing: No official hosted API rate recorded.
 
-> Source: https://huggingface.co/meta-llama/Llama-3.3-70B-Instruct, https://huggingface.co/meta-llama/Llama-3.3-70B-Instruct/tree/main, https://huggingface.co/meta-llama/collections
+> Source: https://huggingface.co/meta-llama/Llama-3.3-70B-Instruct, https://ai.meta.com/blog/, https://dev.meta.ai/docs/models.md
 
 ## Adoption evidence and interpretation
 
-Official HF card showed 266K downloads and 3.14K likes for repository in the official Meta collection snapshot Scope: Hugging Face official Meta Llama collection; displayed per-model repository metadata. Snapshot date: 2026-10-16. Treat this as the specifically named platform or provider signal; it is not a measure of unique users, production request volume, or model quality unless the source explicitly defines it that way.
+Hugging Face card showed 367,103 downloads last month and about 3.2k likes (HF-defined window, not unique users) Scope: Meta official Hugging Face model card. Snapshot date: 2026-12-14. Treat this as the specifically named platform or provider signal; it is not a measure of unique users, production request volume, or model quality unless the source explicitly defines it that way.
 
-> Source: https://huggingface.co/meta-llama/collections
+> Source: https://huggingface.co/meta-llama/Llama-3.3-70B-Instruct
 
 ## Selection notes
 
@@ -43,12 +43,13 @@ Official HF card showed 266K downloads and 3.14K likes for repository in the off
 
 Start with a workload-specific evaluation. Pin the exact checkpoint revision and use representative prompt lengths, modalities, output formats and concurrency. Compare the selected weight artifact with alternatives under the same runtime and quality criteria. A hosted API price, where one is listed, is a provider service price and does not estimate self-hosted total cost.
 
-> Source: https://huggingface.co/meta-llama/Llama-3.3-70B-Instruct ; https://huggingface.co/meta-llama/Llama-3.3-70B-Instruct/tree/main ; https://huggingface.co/meta-llama/collections
+> Source: https://huggingface.co/meta-llama/Llama-3.3-70B-Instruct ; https://ai.meta.com/blog/ ; https://dev.meta.ai/docs/models.md
 
 ## Sources
 
 - https://huggingface.co/meta-llama/Llama-3.3-70B-Instruct
-- https://huggingface.co/meta-llama/Llama-3.3-70B-Instruct/tree/main
-- https://huggingface.co/meta-llama/collections
+- https://ai.meta.com/blog/
+- https://dev.meta.ai/docs/models.md
 
 Fetched: 2026-10-16
+Re-verified 2026-12-14: https://huggingface.co/meta-llama/Llama-3.3-70B-Instruct, https://ai.meta.com/blog/, https://dev.meta.ai/docs/models.md

@@ -2,6 +2,8 @@
 
 ## Identity and status
 
+Update 2026-12-14: TabPFN-4 (technical report 2026-11-19) is now the hosted-API default and supersedes 3.5 there; TabPFN-3.5 remains the default for the local open-weights `tabpfn` package (10.3.0, 2026-11-26) and the only published open weights on the pricing page. See tabpfn-4.md. Select 3.5 explicitly with `model_path="v3.5_default"` in the API client or `ModelVersion.V3_5` locally.
+
 The official Prior Labs repository describes TabPFN-3.5 as the current default. It states the default package uses TabPFN-3.5 and that the single multitask checkpoint from 3.5 serves both classification and regression. TabPFN-3.5-Fast is a separate smaller/faster variant, not an alias for this catalog identity.
 
 > Source: https://github.com/PriorLabs/tabpfn
@@ -29,6 +31,10 @@ The official repository provides a Python package with local checkpoints downloa
 
 ## Adoption evidence and limits
 
+On 2026-12-14 the homepage showed about 9K GitHub stars and about 5M downloads (per pepy.tech); the GitHub repo page showed 8.6k stars. Same caveats apply.
+
+> Source: https://priorlabs.ai/
+
 Prior Labs' homepage displayed 8K GitHub stars and 4M downloads on 2026-10-16. The page did not define a counter period, unique users, active inference volume, or per-version coverage. These vendor-displayed values are distribution and interest proxies only; they do not measure active deployment or model quality.
 
 > Source: https://priorlabs.ai/
@@ -41,5 +47,8 @@ Prior Labs' homepage displayed 8K GitHub stars and 4M downloads on 2026-10-16. T
 - https://priorlabs.ai/pricing
 - https://github.com/PriorLabs/tabpfn
 - https://huggingface.co/Prior-Labs/TabPFN-v2-clf
+- https://docs.priorlabs.ai/models.md
+- https://github.com/PriorLabs/TabPFN/releases
 
 Fetched: 2026-10-16
+Re-verified 2026-12-14: https://priorlabs.ai/, https://priorlabs.ai/technical-reports, https://priorlabs.ai/pricing, https://github.com/PriorLabs/TabPFN, https://github.com/PriorLabs/TabPFN/releases, https://docs.priorlabs.ai/models.md, https://huggingface.co/Prior-Labs, https://pypi.org/pypi/tabpfn/json. License per docs.priorlabs.ai/models.md: TABPFN-3-5 License v1.0 (non-commercial); code Apache-2.0.

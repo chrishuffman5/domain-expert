@@ -96,6 +96,15 @@ Canonical model ID: `claude-fable-5-1`
 > Source: https://platform.claude.com/docs/en/build-with-claude/claude-platform-on-aws
 > Source: https://platform.claude.com/docs/en/build-with-claude/claude-models-on-google-cloud/google-managed
 
+## Changes since the 2026-11-13 snapshot (re-verified 2026-12-14)
+
+- No new Claude model, no price change and no change to the model's ID, context, output limit or retirement floor in the release notes (newest entry 2026-12-11), models overview, pricing page or deprecations page.
+- Still Active and superseded by Fable 5.2: $10 / $50, cache writes $12.50 (5m) / $20 (1h), cache hit $0.25 (0.025x), Batch $5 / $25; retirement not sooner than 2027-09-01. Cache write prices were "not captured" on 2026-11-13 and are now stated on the pricing page.
+
+> Source: https://platform.claude.com/docs/en/models/overview
+> Source: https://platform.claude.com/docs/en/about-claude/pricing
+> Source: https://platform.claude.com/docs/en/about-claude/model-deprecations
+
 ## Sources
 
 - https://platform.claude.com/docs/en/models/fable-5-1/overview
@@ -107,5 +116,7 @@ Canonical model ID: `claude-fable-5-1`
 - https://platform.claude.com/docs/en/models/fable-5-2/whats-new-fable-5-2
 - https://platform.claude.com/docs/en/build-with-claude/claude-models-on-google-cloud/google-managed
 - https://platform.claude.com/docs/en/build-with-claude/claude-platform-on-aws
+- https://platform.claude.com/docs/en/release-notes/overview
 
 Fetched: 2026-11-13
+Re-verified 2026-12-14: https://platform.claude.com/docs/en/models/overview, https://platform.claude.com/docs/en/about-claude/pricing, https://platform.claude.com/docs/en/about-claude/model-deprecations, https://platform.claude.com/docs/en/release-notes/overview

@@ -7,7 +7,7 @@ Canonical model ID: `DeepSeek-R1`
 - Provider: DeepSeek.
 - Family: `deepseek`.
 - Role: open-weight.
-- Status: Open weights remain downloadable and self-hostable; current hosted API support was not confirmed in the current model list.
+- Status: Open weights remain downloadable and self-hostable; not in the current DeepSeek API model list (list-models shows only deepseek-flash and deepseek-v4-pro). Superseded by V4 hosted models.
 - Release: 2025-01-20.
 - Availability: Official DeepSeek Hugging Face weights; Self-host via vLLM, SGLang, or compatible runtimes.
 
@@ -15,13 +15,19 @@ Canonical model ID: `DeepSeek-R1`
 
 > Source: https://huggingface.co/deepseek-ai/DeepSeek-R1/blob/main/README.md
 
+> Source: https://huggingface.co/deepseek-ai/DeepSeek-R1/blob/main/LICENSE
+
+> Source: https://api-docs.deepseek.com/api/list-models/
+
+> Source: https://huggingface.co/deepseek-ai/DeepSeek-R1
+
 ## Canonical ID, versions and aliases
 
 - Canonical catalog ID: `DeepSeek-R1`.
 - Display name: DeepSeek-R1.
 - Version/checkpoint date: 2025-01-20.
-- Alias and region note: Weights repository: `deepseek-ai/DeepSeek-R1`; current hosted API support was not confirmed.
-- Region-specific IDs: No additional regional ID confirmed in the catalog sources; verify the target region.
+- Callable ID: Host-specific; not established as a current universal API ID.
+- Identity kind: model_release_name.
 
 > Source: https://api-docs.deepseek.com/news/news250120/
 
@@ -45,6 +51,10 @@ Canonical model ID: `DeepSeek-R1`
 > Source: https://huggingface.co/deepseek-ai/DeepSeek-R1/blob/main/README.md
 
 > Source: https://huggingface.co/deepseek-ai/DeepSeek-R1/blob/main/LICENSE
+
+> Source: https://api-docs.deepseek.com/api/list-models/
+
+> Source: https://huggingface.co/deepseek-ai/DeepSeek-R1
 
 ## Pricing and access
 
@@ -80,12 +90,10 @@ Canonical model ID: `DeepSeek-R1`
 
 ## Adoption evidence and caveats
 
-- Evidence: Official Hugging Face card showed 14.4k likes and 244 community discussions when inspected; platform engagement proxy, not downloads or production usage.
+- Evidence: Official Hugging Face card showed about 13.7k likes and roughly 2.08M downloads in the last month when inspected (the earlier snapshot recorded 14.4k likes; the figure is not directly comparable across fetch methods); platform engagement/distribution proxy, not production usage.
 - Scope: deepseek-ai/DeepSeek-R1 Hugging Face repository
-- Date: 2026-10-16
+- Date: 2026-12-14
 - Repository engagement, routed traffic and API availability have different denominators; none establishes total global use or quality.
-
-> Source: https://huggingface.co/deepseek-ai/DeepSeek-R1
 
 > Source: https://api-docs.deepseek.com/news/news250120/
 
@@ -120,3 +128,4 @@ Use this entry when the task matches its documented strengths: Strong reasoning 
 - https://huggingface.co/deepseek-ai/DeepSeek-R1
 
 Fetched: 2026-10-16
+Re-verified 2026-12-14: https://huggingface.co/deepseek-ai/DeepSeek-R1, https://api-docs.deepseek.com/api/list-models/

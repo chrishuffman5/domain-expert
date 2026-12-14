@@ -12,7 +12,7 @@ TabICLv2 is an open tabular foundation model for supervised classification and r
 
 Use it where a structured table, target column, and deployment-like validation split are available. The model can return predictions that downstream systems use, but the application owns thresholds, business policy, and action authorization. Do not infer that an open model's output is inherently transparent or safe.
 
-The catalog entry is TabICLv2. The official repository covers both TabICLv2 and the earlier TabICL project, so distinguish the paper/checkpoint family from the pip package and release tags. The candidate snapshot lists the current v2 line and notes the repository's latest visible package release as v2.2.0; the inspected release listing did not expose a dependable release year. Preserve that uncertainty rather than guessing a date.
+The catalog entry is TabICLv2. The official repository covers both TabICLv2 and the earlier TabICL project, so distinguish the paper/checkpoint family from the pip package and release tags. The candidate snapshot lists the current v2 line and the latest package release is v2.2.1 (PyPI upload 2026-12-04); TabICLv2 itself first shipped as v2.0.0 on 2026-02-12 per PyPI upload dates. No TabICLv3 or newer model exists in the official repository as of 2026-12-14. Pin the package version and checkpoint filename (`tabicl-classifier-v2-20260212.ckpt`, `tabicl-regressor-v2-20260212.ckpt`).
 
 
 > Source: https://github.com/soda-inria/tabicl
@@ -84,7 +84,7 @@ Local operation shifts cost to infrastructure and maintenance: GPU capacity if n
 
 ## Adoption evidence
 
-The official GitHub repository showed 1.4k stars when inspected on 2026-10-16. This is a cumulative interest/discovery proxy, not a measure of active installations or production inference. The Hugging Face model card says downloads are not tracked and that the model is not deployed by an Inference Provider. The evidence therefore does not support a download-based or hosted-traffic rank.
+The official GitHub repository showed 1.4k stars on 2026-10-16 and about 1.5k on 2026-12-14. This is a cumulative interest/discovery proxy, not a measure of active installations or production inference. The Hugging Face model card says downloads are not tracked and that the model is not deployed by an Inference Provider. The evidence therefore does not support a download-based or hosted-traffic rank.
 
 TabICLv2 is selected for an open, distinct tabular prediction category with a visible research and implementation ecosystem. Its adoption evidence is weaker and less comparable than direct hosted token/request telemetry. Do not describe it as one of the most-used models on the basis of repository stars.
 
@@ -150,7 +150,7 @@ Lock dependencies and record checkpoint provenance. Test clean installation and 
 
 ## Project maturity and license checks
 
-Read the exact code license and checkpoint terms. Check third-party dependencies separately; a repository description of “permissive” is not a substitute for legal review. The catalog keeps the release year unknown because the inspected release page did not establish it.
+Read the exact code license and checkpoint terms. Check third-party dependencies separately; a repository description of “permissive” is not a substitute for legal review. The release year (2026) is established from PyPI upload dates, not the GitHub releases page.
 
 Review release activity, issue status, maintainer guidance, and upgrade path during adoption. Repository stars measure interest, not support guarantees or production maturity.
 
@@ -176,3 +176,4 @@ Monitor input drift, missingness, output distribution, review overrides, and sub
 - The exact TabICLv2 identity, task, scale, license, and adoption limits are recorded in the model reference.
 
 Fetched: 2026-10-16
+Re-verified 2026-12-14: https://github.com/soda-inria/tabicl, https://github.com/soda-inria/tabicl/releases, https://pypi.org/pypi/tabicl/json

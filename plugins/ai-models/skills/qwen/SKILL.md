@@ -1,6 +1,6 @@
 ---
 name: qwen
-description: "Qwen model selection across Alibaba hosted Max/Flash tiers and a downloadable 27B multimodal checkpoint. Use for deployment form, tier, context, price, license and regional fit. Do NOT use for AI API/SDK mechanics, harnesses, evaluation infrastructure, inference routing or other families."
+description: "Qwen model selection across Alibaba hosted tiers (Qwen4-Max, qwen3.8-flash, retired preview and superseded qwen3.8-max) and open checkpoints (Qwen4-35B-A3B, Qwen3.8-27B). Use for Qwen4, qwen4-max, qwen4-35b-a3b, deployment form, tier, context, thinking effort, price, license and regional fit. Do NOT use for AI API/SDK mechanics, harnesses, evaluation infrastructure, inference routing or other families."
 license: MIT
 ---
 
@@ -10,7 +10,7 @@ license: MIT
 
 This skill covers Qwen identities, capabilities, service tiers, licensing and model selection. It does not cover API/SDK calls, routing operations, harnesses or evaluations.
 
-> Source: https://help.aliyun.com/en/model-studio/qwen3-8-max
+> Source: https://help.aliyun.com/en/model-studio/qwen4-max
 
 > Source: https://help.aliyun.com/en/model-studio/text-generation-model/
 
@@ -20,11 +20,23 @@ This skill covers Qwen identities, capabilities, service tiers, licensing and mo
 
 | Model | Choose it for | Key constraint | Reference |
 |---|---|---|---|
-| `qwen3.8-max` | Complex hosted reasoning, long documents/video and agent work | Regional and input-length pricing | [version](references/versions/qwen3-8-max.md) |
-| `qwen3.8-flash` | Faster hosted multimodal/coding assistance | Validate vendor speed/cost claims | [version](references/versions/qwen3-8-flash.md) |
-| `Qwen/Qwen3.8-27B` | Local multimodal vision-language tasks | 262K native; 1M requires YaRN | [version](references/versions/qwen3-8-27b.md) |
+| `qwen4-max` | Default hosted Qwen flagship: complex reasoning, coding, agents, image/video input | Hosted only; CNY list price 10 in / 30 out per 1M | [version](references/versions/qwen4-max.md) |
+| `Qwen/Qwen4-35B-A3B` | Self-hosted or cheap hosted (`qwen4-35b-a3b`) multimodal MoE, 3B active, 1M native context | Apache-2.0; full 35B weights must be loaded | [version](references/versions/qwen4-35b-a3b.md) |
+| `qwen3.8-flash` | Lowest-cost hosted tier ('Prioritize cost' on Model Studio) | Previous generation; no Qwen4 Flash was found | [version](references/versions/qwen3-8-flash.md) |
+| `qwen3.8-max` | Existing Qwen3.8-Max workloads only | Superseded by `qwen4-max`; listed under Older models | [version](references/versions/qwen3-8-max.md) |
+| `Qwen/Qwen3.8-27B` | Dense 27B vision-language checkpoint | Previous-generation open weights; 262K native, 1M via YaRN | [version](references/versions/qwen3-8-27b.md) |
 
-> Source: https://help.aliyun.com/en/model-studio/qwen3-8-max
+> Source: https://help.aliyun.com/en/model-studio/qwen4-max
+
+> Source: https://help.aliyun.com/en/model-studio/text-generation-model/
+
+> Source: https://help.aliyun.com/en/model-studio/model-pricing
+
+## Qwen4 generation
+
+Qwen4 was confirmed on Alibaba's own pages: Model Studio lists `qwen4-max-preview` (2026-11-11, retired 2026-11-25 and now routed to `qwen4-max`), `qwen4-max` (2026-11-16) and `qwen4-35b-a3b` (2026-12-04). The Qwen Hugging Face org published Qwen/Qwen4-35B-A3B and an FP8 variant on 2026-12-03. No qwen4-flash, qwen4-plus or larger open Qwen4 checkpoint was found on the pages inspected; do not invent them. Model Studio's own recommendation table pairs `qwen4-max` (quality), `qwen3.7-plus` (balanced) and `qwen3.8-flash` (cost).
+
+> Source: https://help.aliyun.com/en/model-studio/qwen4-max
 
 > Source: https://help.aliyun.com/en/model-studio/text-generation-model/
 
@@ -32,19 +44,29 @@ This skill covers Qwen identities, capabilities, service tiers, licensing and mo
 
 ## Hosted tier distinction
 
-Max is positioned for broad, complex professional tasks. Flash fits speed, cost and concurrency priorities when quality is sufficient. They are hosted identities; do not imply local weights are available for either without explicit evidence.
+Qwen4-Max is the flagship with deep thinking on by default and low/high/xhigh effort. Flash remains the Qwen3.8 identity for cost-first work. Hosted Max has no downloadable weights; the open Qwen4 checkpoint is a separate, smaller model, not the same capability tier.
 
-> Source: https://help.aliyun.com/en/model-studio/qwen3-8-max
+> Source: https://help.aliyun.com/en/model-studio/qwen4-max
 
 > Source: https://help.aliyun.com/en/model-studio/text-generation-model/
 
 > Source: https://help.aliyun.com/en/model-studio/model-pricing
 
-## Open checkpoint
+## Thinking modes
 
-Qwen3.8-27B is a separate 27B dense native vision-language checkpoint. The official card says Apache-2.0. Its native context is 262K; YaRN can extend it to 1M. Keep that distinction visible.
+Qwen4-Max: thinking on by default, effort low/high/xhigh (default high), default thinking budget 131,072 tokens. Qwen4-35B-A3B card: reasoning_effort xhigh/high (default)/low/off, with enable_thinking=False equal to off. Use the thinking-mode sampling defaults from the model page rather than generic ones.
 
-> Source: https://help.aliyun.com/en/model-studio/qwen3-8-max
+> Source: https://help.aliyun.com/en/model-studio/qwen4-max
+
+> Source: https://help.aliyun.com/en/model-studio/text-generation-model/
+
+> Source: https://help.aliyun.com/en/model-studio/model-pricing
+
+## Open checkpoints
+
+Qwen4-35B-A3B: 35B total, 3B activated, hybrid Gated DeltaNet and Qwen Sparse Attention MoE, text/image/video input, 1,048,576 native context, Apache-2.0 per the card. Qwen3.8-27B is the previous-generation dense checkpoint, Apache-2.0, 262K native context with YaRN to 1M. Keep native and extended context distinct.
+
+> Source: https://help.aliyun.com/en/model-studio/qwen4-max
 
 > Source: https://help.aliyun.com/en/model-studio/text-generation-model/
 
@@ -52,9 +74,9 @@ Qwen3.8-27B is a separate 27B dense native vision-language checkpoint. The offic
 
 ## Modality fit
 
-Max covers visual understanding, long document/video parsing, coding and planning. Flash is documented for multimodal inputs, reasoning, coding assistance and agent work. The 27B checkpoint is the self-hostable option when vision and local control are important.
+Qwen4-Max and Qwen4-35B-A3B accept text, image and video and output text only. Qwen3.8-Flash is documented for multimodal input, reasoning and coding. No Qwen4 model here generates images; vision input does not imply image generation.
 
-> Source: https://help.aliyun.com/en/model-studio/qwen3-8-max
+> Source: https://help.aliyun.com/en/model-studio/qwen4-max
 
 > Source: https://help.aliyun.com/en/model-studio/text-generation-model/
 
@@ -62,9 +84,9 @@ Max covers visual understanding, long document/video parsing, coding and plannin
 
 ## Price and region
 
-Model Studio price varies by region, input length and mode. Never present one region’s rates as universal. Check live catalog and availability for the precise service region.
+Model Studio prices are CNY per 1M tokens and vary by region and deployment scope: qwen4-max 10/30 (Beijing and Global scopes) and 10.938/32.813 (Singapore International, US Virginia scope); qwen4-35b-a3b 0.4/2.4 (0.438/2.625 Singapore International); qwen3.8-flash 0.8/2.7 (1.094/3.427 regional); qwen3.8-max 12/36. Never present one region's rates as universal.
 
-> Source: https://help.aliyun.com/en/model-studio/qwen3-8-max
+> Source: https://help.aliyun.com/en/model-studio/qwen4-max
 
 > Source: https://help.aliyun.com/en/model-studio/text-generation-model/
 
@@ -72,9 +94,9 @@ Model Studio price varies by region, input length and mode. Never present one re
 
 ## License boundary
 
-Apache-2.0 applies to the 27B checkpoint as identified by its official card. Max and Flash are hosted services; downloadable weight licenses were not established for those endpoints. Service terms and checkpoint terms must remain separate.
+Apache-2.0 applies to the open checkpoints as identified by their Hugging Face cards. Hosted Max and Flash endpoints carry service terms only. The Model Studio page for qwen4-35b-a3b calls it open-source but names no license; the card is the authority.
 
-> Source: https://help.aliyun.com/en/model-studio/qwen3-8-max
+> Source: https://help.aliyun.com/en/model-studio/qwen4-max
 
 > Source: https://help.aliyun.com/en/model-studio/text-generation-model/
 
@@ -82,9 +104,9 @@ Apache-2.0 applies to the 27B checkpoint as identified by its official card. Max
 
 ## Local deployment
 
-A 27B dense model requires significant compute and memory at full precision. Quantization can alter quality. Verify runtime support and benchmark target quantizations. YaRN extension is a separate configuration, not a native context claim.
+Qwen4-35B-A3B needs the full weights in memory (57B parameters in BF16 per Safetensors metadata, including n-gram embeddings and MTP). An FP8 repo exists. The card lists SGLang, vLLM, TokenSpeed, llama.cpp, Ollama, Unsloth, mlx-vlm and LiteRT-LM. Benchmark any quantization separately.
 
-> Source: https://help.aliyun.com/en/model-studio/qwen3-8-max
+> Source: https://help.aliyun.com/en/model-studio/qwen4-max
 
 > Source: https://help.aliyun.com/en/model-studio/text-generation-model/
 
@@ -92,9 +114,9 @@ A 27B dense model requires significant compute and memory at full precision. Qua
 
 ## Adoption evidence
 
-The HF likes/discussions signal for the 27B model indicates repository engagement only. Hosted endpoints have availability evidence but no comparable model-level usage metric in this evidence set.
+Hugging Face likes and downloads (Qwen4-35B-A3B 9.39k likes, 290,818 downloads last month; Qwen3.8-27B 21.5k likes, 4.04M downloads last month) are engagement and distribution proxies only. Hosted endpoints have availability evidence but no comparable usage metric.
 
-> Source: https://help.aliyun.com/en/model-studio/qwen3-8-max
+> Source: https://help.aliyun.com/en/model-studio/qwen4-max
 
 > Source: https://help.aliyun.com/en/model-studio/text-generation-model/
 
@@ -102,9 +124,9 @@ The HF likes/discussions signal for the 27B model indicates repository engagemen
 
 ## Lifecycle and older lines
 
-Use the selected 3.8 identities where current status is confirmed. If existing workflows use older checkpoints, establish their current status and license from dated official sources before retaining them.
+Model Studio lists qwen3.8-max, qwen3.7 and earlier under Older models, 'no longer the first recommendation', without marking them retired. qwen4-max-preview is retired. Map existing qwen3.8-max usage to qwen4-max after retesting; the price drops from 12/36 to 10/30 in Beijing.
 
-> Source: https://help.aliyun.com/en/model-studio/qwen3-8-max
+> Source: https://help.aliyun.com/en/model-studio/qwen4-max
 
 > Source: https://help.aliyun.com/en/model-studio/text-generation-model/
 
@@ -112,9 +134,9 @@ Use the selected 3.8 identities where current status is confirmed. If existing w
 
 ## Selection workflow
 
-Choose hosted or local first. For hosted, compare Max/Flash quality and the selected region’s actual price. For local, evaluate 27B at native context before enabling YaRN and estimate memory/throughput.
+Choose hosted or local first. For hosted quality, use qwen4-max; for cost, compare qwen3.8-flash and qwen4-35b-a3b on the same task set. For local, evaluate Qwen4-35B-A3B at native context before relying on long inputs.
 
-> Source: https://help.aliyun.com/en/model-studio/qwen3-8-max
+> Source: https://help.aliyun.com/en/model-studio/qwen4-max
 
 > Source: https://help.aliyun.com/en/model-studio/text-generation-model/
 
@@ -122,9 +144,9 @@ Choose hosted or local first. For hosted, compare Max/Flash quality and the sele
 
 ## Long input caveat
 
-Large context does not guarantee accuracy throughout a long prompt. Test document and video retrieval, conflicting references, output caps and billing thresholds on representative inputs.
+Large context does not guarantee accuracy throughout a long prompt. Test retrieval, conflicting references, output caps (input and output cannot both reach maximums) and billing on representative inputs.
 
-> Source: https://help.aliyun.com/en/model-studio/qwen3-8-max
+> Source: https://help.aliyun.com/en/model-studio/qwen4-max
 
 > Source: https://help.aliyun.com/en/model-studio/text-generation-model/
 
@@ -132,9 +154,9 @@ Large context does not guarantee accuracy throughout a long prompt. Test documen
 
 ## Freshness
 
-Snapshot is 2026-10-16. Reopen exact model pages, Model Studio lists, pricing, release lists and card before stating current prices, IDs, lifecycle or license.
+Snapshot is 2026-12-14. Reopen the exact Model Studio pages, pricing, release list and cards before stating current prices, IDs, lifecycle or license.
 
-> Source: https://help.aliyun.com/en/model-studio/qwen3-8-max
+> Source: https://help.aliyun.com/en/model-studio/qwen4-max
 
 > Source: https://help.aliyun.com/en/model-studio/text-generation-model/
 
@@ -142,60 +164,60 @@ Snapshot is 2026-10-16. Reopen exact model pages, Model Studio lists, pricing, r
 
 ## Sources
 
-- https://help.aliyun.com/en/model-studio/qwen3-8-max
+- https://help.aliyun.com/en/model-studio/qwen4-max
+- https://help.aliyun.com/en/model-studio/qwen4-35b-a3b
 - https://help.aliyun.com/en/model-studio/text-generation-model/
 - https://help.aliyun.com/en/model-studio/model-pricing
-- https://github.com/QwenLM/Qwen3.8
 - https://help.aliyun.com/en/model-studio/newly-released-models
+- https://qwen.ai/blog?id=qwen4-max
+- https://huggingface.co/Qwen/Qwen4-35B-A3B
+- https://huggingface.co/api/models/Qwen/Qwen4-35B-A3B
+- https://github.com/QwenLM/Qwen4
+- https://github.com/QwenLM/Qwen3.8
+- https://help.aliyun.com/en/model-studio/qwen3-8-max
 - https://help.aliyun.com/en/model-studio/qwen3-8-flash
 - https://help.aliyun.com/en/model-studio/list-models
 - https://github.com/AlibabaCloud-Official/Qwen3.8-27B
 - https://huggingface.co/Qwen/Qwen3.8-27B
 
 Fetched: 2026-10-16
+Re-verified 2026-12-14: https://help.aliyun.com/en/model-studio/qwen4-max, https://help.aliyun.com/en/model-studio/qwen4-35b-a3b, https://help.aliyun.com/en/model-studio/text-generation-model/, https://help.aliyun.com/en/model-studio/model-pricing, https://help.aliyun.com/en/model-studio/newly-released-models, https://qwen.ai/blog?id=qwen4-max, https://huggingface.co/Qwen/Qwen4-35B-A3B, https://huggingface.co/api/models/Qwen/Qwen4-35B-A3B, https://github.com/QwenLM/Qwen4, https://help.aliyun.com/en/model-studio/qwen3-8-max, https://help.aliyun.com/en/model-studio/qwen3-8-flash, https://huggingface.co/Qwen/Qwen3.8-27B
+
 ## Decision checks before selecting a Qwen tier
 
 - Choose hosted service or downloadable weights before comparing tier names.
-- For complex hosted workflows, compare Max against Flash using the same task set.
-- For local visual understanding, evaluate Qwen3.8-27B rather than assuming Max/Flash weights are downloadable.
-- Keep the 27B model’s native 262K limit distinct from YaRN’s 1M extension.
-- Check region-specific Model Studio prices and exact API availability.
-- Budget by prompt length and mode because service price varies on those dimensions.
-- Verify Apache-2.0 terms for the checkpoint from the model card.
+- For quality-first hosted work, default to qwen4-max and compare against qwen3.8-flash only when cost dominates.
+- For local visual understanding, evaluate Qwen4-35B-A3B; do not assume Max or Flash weights are downloadable.
+- Keep native context (Qwen4-35B 1,048,576; 27B 262K) distinct from YaRN extension.
+- Check region-specific Model Studio prices and deployment scope; Beijing, Global and Singapore International differ.
+- Pick the thinking effort deliberately; Qwen4-Max defaults to thinking on at high effort.
+- Verify Apache-2.0 terms for a checkpoint from its model card.
 - Do not imply hosted API terms apply to local inference.
-- Benchmark full precision and any quantized checkpoint separately.
-- Test long documents and video references at realistic context lengths.
-- Check the release list before keeping a prior generation as a default.
+- Benchmark full precision and quantized checkpoints separately.
+- Replace qwen3.8-max with qwen4-max only after regression testing.
 - Use provider claims as hypotheses for evaluation rather than general performance facts.
 
-> Source: https://help.aliyun.com/en/model-studio/qwen3-8-max
+> Source: https://help.aliyun.com/en/model-studio/qwen4-max
 
 > Source: https://help.aliyun.com/en/model-studio/text-generation-model/
 
 > Source: https://help.aliyun.com/en/model-studio/model-pricing
-
-> Source: https://github.com/QwenLM/Qwen3.8
 
 ## Claims to keep bounded
 
 - Flash speed or price positioning is provider-described and needs workload verification.
-- An HF engagement count is not downloads or production users.
+- An HF engagement count is not production usage.
 - Model Studio prices in one region do not apply to another.
-- YaRN extension is not the native context window.
+- The qwen.ai Qwen4-Max blog page fetched returned only a headline; benchmark claims for it are unverified here.
+- A newly-released-models entry marked Chinese mainland only conflicts with the multi-region model page; check the target region.
 - An Apache-licensed checkpoint does not grant rights to closed hosted endpoints.
-- Hosted product availability does not mean downloadable weights exist.
-- Long context does not ensure accurate use of every passage.
-- Vision input does not establish image generation capability.
-- Benchmark results vary by evaluation setup and should be attributed.
 - Unknown adoption should not be reframed as low usage.
 
-> Source: https://help.aliyun.com/en/model-studio/qwen3-8-max
+> Source: https://help.aliyun.com/en/model-studio/qwen4-max
 
 > Source: https://help.aliyun.com/en/model-studio/text-generation-model/
 
 > Source: https://help.aliyun.com/en/model-studio/model-pricing
-
-> Source: https://github.com/QwenLM/Qwen3.8
 
 ## Review checklist for a recommendation
 
@@ -203,16 +225,11 @@ Fetched: 2026-10-16
 - Include chosen region and price conditions for hosted tiers.
 - Keep native and extended context values separate.
 - Check modality and runtime support on the selected endpoint.
-- Include hardware and quantization implications for local use.
-- Use first-party model card for license wording.
-- Compare representative document, video and coding tasks.
-- Attach current source date to all changing facts.
+- Use the first-party model card for license wording.
+- Attach the source date to all changing facts.
 
-> Source: https://help.aliyun.com/en/model-studio/qwen3-8-max
+> Source: https://help.aliyun.com/en/model-studio/qwen4-max
 
 > Source: https://help.aliyun.com/en/model-studio/text-generation-model/
 
 > Source: https://help.aliyun.com/en/model-studio/model-pricing
-
-> Source: https://github.com/QwenLM/Qwen3.8
-

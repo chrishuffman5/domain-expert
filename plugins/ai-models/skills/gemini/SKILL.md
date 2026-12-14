@@ -1,6 +1,6 @@
 ---
 name: gemini
-description: "Select Google Gemini model endpoints by task, modality, latency, reasoning depth, context, and cost. Covers Gemini 4 Argon, 3.8 Flash, 3.5 Flash-Lite, 3.8 Live, and 3.5 Transcribe. Do NOT use for API/SDK implementation, agent harnesses, provider routing, or evaluation infrastructure; use `ai`. Do NOT use for Claude or other provider families. Do NOT use for Gemma open weights; use `gemma`."
+description: "Select Google Gemini model endpoints by task, modality, latency, reasoning depth, context, and cost. Covers Gemini 4 Carbon, 4 Hydrogen, 4 Live, the deprecated 4 Argon, 3.8 Flash, 3.5 Flash-Lite, 3.8 Live, and 3.5 Transcribe. Do NOT use for API/SDK implementation, agent harnesses, provider routing, or evaluation infrastructure; use `ai`. Do NOT use for Claude or other provider families. Do NOT use for Gemma open weights; use `gemma`."
 license: MIT
 ---
 
@@ -8,7 +8,7 @@ license: MIT
 
 This skill covers Google's hosted Gemini model identities and selection tradeoffs. It distinguishes general reasoning models from low-cost processing and specialist audio endpoints. It does not document API call mechanics.
 
-The selected catalog contains five Gemini identities: Gemini 4 Argon, Gemini 3.8 Flash, Gemini 3.5 Flash-Lite, Gemini 3.8 Live, and Gemini 3.5 Transcribe. It does not include every Google model. Gemma is an open-weight family with a separate selection skill; Gemini and Gemma are not interchangeable deployment choices.
+The selected catalog contains eight Gemini identities: Gemini 4 Carbon, Gemini 4 Hydrogen, Gemini 4 Live, Gemini 4 Argon (deprecated), Gemini 3.8 Flash, Gemini 3.5 Flash-Lite, Gemini 3.8 Live, and Gemini 3.5 Transcribe. It does not include every Google model: `gemini-4-neon` ($3/$15, GA 2026-11-18, thinking up to xhigh), `gemini-transcribe-1` and `gemini-4-live-translate` exist but have no row. Gemma is an open-weight family with a separate selection skill; Gemini and Gemma are not interchangeable deployment choices.
 
 ## Do NOT use
 > Source: https://ai.google.dev/gemini-api/docs/models.md
@@ -28,12 +28,14 @@ The selected catalog contains five Gemini identities: Gemini 4 Argon, Gemini 3.8
 
 | Workload | First candidate | Compare against | Selection reason |
 |---|---|---|---|
-| Hard general reasoning, complex coding, math/science | Gemini 4 Argon | Gemini 3.8 Flash | Argon has the largest shared context and long decode; Flash may meet quality needs at lower cost. |
-| General multimodal knowledge or agentic work | Gemini 3.8 Flash | Gemini 4 Argon | Stable Flash is the general speed/cost option; move up only when task checks justify it. |
+| Hard general reasoning, complex coding, math/science | Gemini 4 Carbon | Gemini 4 Hydrogen (or `gemini-4-neon`) | Google's most capable reasoning model ($4/$20) with long decode to 1M tokens; Hydrogen may meet quality needs at a third of the price. |
+| Everyday coding, agentic or general multimodal work | Gemini 4 Hydrogen | Gemini 4 Carbon, Gemini 3.8 Flash | Google's latest-model page says to start here; $1.50/$7.50 with a free tier and xhigh thinking. |
+| Workload still pinned to Gemini 4 Argon | Migrate to Gemini 4 Carbon | Gemini 4 Hydrogen | Argon is deprecated; requests route to Carbon at Carbon rates from 2026-12-15. |
+| Stable previous-generation Flash | Gemini 3.8 Flash | Gemini 4 Hydrogen | Still Stable at $0.75/$3.75 through 2026-12-31, then $1.50/$7.50 (the same list price as Hydrogen). |
 | High-volume translation or simple structured processing | Gemini 3.5 Flash-Lite | Gemini 3.8 Flash | Lite is provider-positioned for cost-efficient high-volume tasks; check error rates on your own data. |
-| Real-time streaming voice conversation | Gemini 3.8 Live | None in this selection | It is a specialist low-latency Live endpoint with audio input/output. |
-| File-based transcription with speaker and timing annotations | Gemini 3.5 Transcribe | Gemini 3.8 Flash | Transcribe is the specialist endpoint; Flash is a broader multimodal alternative only if task checks support it. |
-| High-precision or expensive decisions | Argon or Flash after evaluation | Other provider families | Select on representative evidence; model family alone does not establish accuracy. |
+| Real-time streaming voice conversation | Gemini 4 Live | Gemini 3.8 Live (superseded) | Specialist Live endpoint with over 3x faster first audio and configurable thinking on one endpoint; token prices match 3.8 Live. |
+| File-based transcription with speaker and timing annotations | Gemini 3.5 Transcribe (or its successor `gemini-transcribe-1`, $1.25/$7.50) | Gemini 3.8 Flash | Transcribe is the specialist endpoint; `gemini-transcribe-1` (2026-12-10) is a drop-in upgrade without a catalog row; Flash is a broader multimodal alternative only if task checks support it. |
+| High-precision or expensive decisions | Carbon or Hydrogen after evaluation | Other provider families | Select on representative evidence; model family alone does not establish accuracy. |
 
 Treat “stable” as a provider lifecycle label, not a guarantee of quality for a particular workload. The catalog contains no comparable public usage metric for most selected Google endpoints; stability and documentation are availability evidence, not adoption measurements.
 
@@ -62,19 +64,24 @@ The list below is a decision aid. It does not set a universal rank or recommend 
 > Source: https://ai.google.dev/gemini-api/docs/models.md
 
 
-### Gemini 4 Argon
-> Source: https://ai.google.dev/gemini-api/docs/models/gemini-4-argon
+### Gemini 4 Carbon
+> Source: https://aistudio.google.com/docs/models/gemini-4-carbon
 
+Use Gemini 4 Carbon for the hardest reasoning, complex software engineering, math/science, high-factuality work, autonomous multi-step agents, and long decode (page wording: "our most capable reasoning model"). It accepts text, image, video, audio, and documents (PDF, Office, OpenDocument) and outputs text only; tools include function calling, code execution, computer use, file search, Search and Maps grounding, structured outputs, and URL context.
 
-Use Gemini 4 Argon for the hardest general reasoning, long decode, complex software engineering, math/science, and multi-step agent work represented in the catalog. Its official model card lists text, image, video, audio, and PDF input; tool capabilities include function calling, code execution, file search, search grounding, and URL context.
+Context is a shared 1,048,576 tokens for input plus output. Synchronous output is capped at 65,536 tokens; long decode reaches 1,048,576. Thinking levels are low, medium, and high. Because input, thinking, and output share the budget, a large source document leaves less room for the answer.
 
-The model has a shared 1,048,576-token input/output context. Synchronous output is capped at 65,536 tokens; long decode can reach 1,048,576. Thinking levels are low, medium, and high. Since input, thinking, and output share the budget, a large source document can leave less room for answer generation.
+Pricing (paid tier only, 2026-12-14): $4 input / $20 output per million tokens Standard, $2/$10 Batch or Flex, $7.20/$36 Priority, implicit cache $0.20. The introductory $2/$10 ended 2026-11-30. Gemini 4 supports implicit caching only; from 2027-01-12 cache writes cost 1.25x the input rate. The page states no knowledge cutoff or rate limits.
 
-As of this catalog snapshot, pricing is introductory through Nov. 30, 2026: $2 per million input tokens and $10 per million output tokens; published prices rise to $4/$20 on Dec. 1. It is paid-only. Implicit cache hits are discounted; explicit caching is unsupported. Recheck the date boundary before making a budget or migration plan.
+### Gemini 4 Hydrogen
+> Source: https://aistudio.google.com/docs/models/gemini-4-hydrogen
 
-Longer thinking can improve hard-problem results at the cost of time and output tokens. Argon requests can take several minutes on demanding prompts. Use background processing or sufficient timeouts as an integration choice; implementation belongs to `ai`.
+Use Gemini 4 Hydrogen as the first candidate for everyday coding, agentic workflows, and multimodal tasks. It shares Carbon's 1M unified context, long decode, modalities, and tool set, adds an `xhigh` thinking level, and costs $1.50 input / $7.50 output Standard ($0.75/$3.75 Batch or Flex, $2.70/$13.50 Priority). It is the only Gemini 4 model with a free tier. Google's pages do not compare it with Carbon or Neon, so compare them on the hard examples from the workload. `gemini-4-neon` ($3/$15, thinking up to xhigh) sits between the two but has no catalog row.
 
-The model supports computer use only as Preview in the inspected model card. Do not treat that as mature or universally enabled. Check account, region, model endpoint, and lifecycle page before relying on a capability.
+### Gemini 4 Argon (deprecated)
+> Source: https://aistudio.google.com/docs/models/gemini-4-argon
+
+Argon (GA 2026-10-13) is deprecated. On 2026-12-15 it stops being selectable in AI Studio and API requests route to `gemini-4-carbon` at Carbon rates; Carbon keeps Argon's API schema, rate limits, and Standard/Batch/Flex/Priority rates but can spend more thinking tokens. No shutdown date is stated. Change the model string to `gemini-4-carbon` (or `gemini-4-neon` for speed) rather than relying on the reroute, and expect the row to disappear from the catalog after the reroute.
 
 ### Gemini 3.8 Flash
 > Source: https://ai.google.dev/gemini-api/docs/models/gemini-3.8-flash
@@ -82,9 +89,9 @@ The model supports computer use only as Preview in the inspected model card. Do 
 
 Use Gemini 3.8 Flash for current stable general work, including long-horizon software engineering, autonomous agents, and multimodal tasks where a Flash cost/speed profile is attractive. Its catalog record lists up to 1,048,576 input tokens and 65,536 output tokens, with text, image, video, audio, and PDF input.
 
-Compare Flash with Argon when task difficulty is uncertain. If Flash meets the quality threshold on challenging examples, it may be the more economical general choice. If it fails, inspect whether the failure requires deeper reasoning, more context, a better prompt, or a different specialist modality before escalating every request.
+Compare Flash with Hydrogen or Carbon when task difficulty is uncertain. If Flash meets the quality threshold on challenging examples, it may be the more economical general choice. If it fails, inspect whether the failure requires deeper reasoning, more context, a better prompt, or a different specialist modality before escalating every request.
 
-The catalog lists standard paid tier pricing of $0.50 per million input and $3 per million output; provider pricing conditions vary by tier and modality. Check current pricing rather than treating the snapshot as timeless.
+Standard pricing is $0.75 input / $3.75 output per million through 2026-12-31 and $1.50/$7.50 from 2027-01-01 (cache $0.075 then $0.15; Priority $1.35/$6.75 then $2.70/$13.50); the earlier $0.50/$3 figure is gone. Google's models page now calls it the previous-generation Flash, still Stable with no deprecation notice; `gemini-2.5-pro` requests route to it from 2026-12-01. Budget for the 2027-01-01 doubling.
 
 ### Gemini 3.5 Flash-Lite
 > Source: https://ai.google.dev/gemini-api/docs/models/gemini-3.8-flash
@@ -100,27 +107,32 @@ A two-stage selection pattern can use a low-cost pass for routine cases and esca
 > Source: https://ai.google.dev/gemini-api/docs/models/gemini-3.8-live
 
 
-### Gemini 3.8 Live
-> Source: https://ai.google.dev/gemini-api/docs/models/gemini-3.8-live
+### Gemini 4 Live
+> Source: https://aistudio.google.com/docs/models/gemini-4-live
+
+Choose Gemini 4 Live (2026-12-02) for real-time voice agents. It is a unified real-time audio model: fast voice by default (time to first audio over 3x faster than Gemini 3.8 Live) and deeper reasoning on the same endpoint when `thinking_level` is LOW, MEDIUM, or HIGH (which requires NON_BLOCKING function declarations). It has 131,072 input and 65,536 output tokens, 2,000+ preset voices, Proactive Video, and the same token pricing as 3.8 Live ($0.75 text in, $3.00 audio in, $4.50 text out, $12.00 audio out per million; free tier available; no Batch, Flex or Priority). `gemini-4-live-translate` is the speech-translation variant (no row).
+
+### Gemini 3.8 Live (superseded)
+> Source: https://aistudio.google.com/docs/models/gemini-3.8-live
 
 
-Choose Gemini 3.8 Live for real-time voice-agent experiences with low latency and streaming audio input/output. Google positions it as the default Live API model for most conversational voice experiences without reasoning-induced delay. Its catalog record lists 131,072 input and 65,536 output tokens.
+Gemini 3.8 Live is superseded by Gemini 4 Live (not deprecated, no shutdown date). Choose it only to keep an existing voice-agent deployment stable; it serves real-time voice-agent experiences with low latency and streaming audio input/output. Google positions it as the default Live API model for most conversational voice experiences without reasoning-induced delay. Its catalog record lists 131,072 input and 65,536 output tokens.
 
 Live is a specialist interface, not simply a general text model that happens to accept audio. Select it when turn-taking, streaming interaction, and audio output are central. Do not choose it for offline transcription merely because it accepts audio; use the transcription endpoint when diarization, timestamps, and custom vocabulary matter.
 
-The catalog does not provide a verified single pricing rate for live audio. Use current modality-specific pricing and confirm audio token accounting, streaming conditions, and any tool charges. Do not estimate from text-only input/output prices.
+Live audio is priced by modality (3.8 Live and 4 Live: audio $3.00 in / $12.00 out per million tokens, about $0.005 and $0.018 per minute). Confirm audio token accounting, streaming conditions, and any tool charges, and do not estimate from text-only prices.
 
-Use the extended-thinking Live sibling only where a requirement justifies higher background reasoning and it is available; it is not one of the selected catalog IDs in this skill. Do not substitute it without checking its own status, limits, and price.
+`gemini-3.8-live-extended-thinking` is replaced by Gemini 4 Live as well; it is not a catalog row. Check its own status before substituting it.
 
 ### Gemini 3.5 Transcribe
 > Source: https://ai.google.dev/gemini-api/docs/models/gemini-3.5-transcribe
 
 
-Choose Gemini 3.5 Transcribe for speech-to-text when automatic language detection, speaker diarization, word timestamps, or custom vocabulary biasing are needed. The inspected provider page describes support for more than 85 languages and code-switching.
+Choose Gemini 3.5 Transcribe (or `gemini-transcribe-1`, its 2026-12-10 drop-in upgrade at $1.25 audio in / $7.50 text out, with pre-recorded audio up to 8 hours and up to 93 languages per the models page, and `gemini-transcribe-live-1` for streaming) for speech-to-text when automatic language detection, speaker diarization, word timestamps, or custom vocabulary biasing are needed. The inspected provider page describes support for more than 85 languages and code-switching.
 
 Check whether the workload is audio-file transcription or bidirectional live transcription. The catalog records the file transcription identity; a separate live ID may exist and is not interchangeable without checking its current endpoint behavior.
 
-The catalog does not record one verified universal price. Consult the audio section of the current Gemini pricing page, including batch conditions. Compare transcription quality on accents, code-switching, noise, speaker overlap, specialized vocabulary, and timestamps that downstream systems consume.
+Gemini 3.5 Transcribe is $2.00 audio in / $12.00 text out per million tokens (about $0.005 per minute blended); the live variant is $3.50/$21.00. File processing runs up to 1 hour (30 minutes with diarization or word timestamps), live sessions 10 minutes, diarization up to 8 speakers, and word timestamps and diarization cannot be combined with custom vocabulary. It is not marked deprecated; `gemini-transcribe-1` is its named replacement. Compare transcription quality on accents, code-switching, noise, speaker overlap, specialized vocabulary, and timestamps that downstream systems consume.
 
 Do not infer transcription accuracy from language-count claims. A language being supported does not establish equal performance across dialects, recording conditions, or domain vocabulary.
 
@@ -130,13 +142,13 @@ Do not infer transcription accuracy from language-count claims. A language being
 
 Use the model-specific reference to distinguish supported modalities from endpoint behavior. A catalog capability does not mean every API method accepts the same input packaging or produces the same response shape.
 
-Gemini 4 Argon’s context is shared across input and output. Keep reserve for reasoning and response generation. For Flash, the catalog separates input and output limits; check current docs for modality-specific tokenization and request limits.
+Gemini 4 context (Carbon, Hydrogen, Neon) is shared across input and output. Keep reserve for reasoning and response generation. For Flash, the catalog separates input and output limits; check current docs for modality-specific tokenization and request limits.
 
 Audio and video tokenization can differ from text. Estimate representative media length, resolution, sample rate, and output form. Include any generated media output because it can dominate cost even when the text prompt is short.
 
 Pricing can vary by free/paid tier, standard/priority/batch inference, cached tokens, long input, modality, and date. The catalog records conditions known on the research date; the official pricing source is the authority for a current spend estimate.
 
-Gemini 4 Argon has implicit caching, while explicit caching is unsupported. Do not carry caching assumptions from older Gemini models into Argon. For all models, verify whether cache charges and discounts cover the actual data pattern.
+Gemini 4 models have implicit caching only (durable up to 12 hours since 2026-12-04), explicit caching is unsupported, and cache writes cost 1.25x input from 2027-01-12. Do not carry caching assumptions from older Gemini models into Gemini 4. For all models, verify whether cache charges and discounts cover the actual data pattern.
 
 Google's model catalog includes stable and preview endpoints. Preview status means greater change risk; do not deploy a preview ID as if it were a stable alias. The selected models here are stable as of the catalog snapshot, but status can change.
 
@@ -144,11 +156,11 @@ Google's model catalog includes stable and preview endpoints. Preview status mea
 > Source: https://ai.google.dev/gemini-api/docs/deprecations
 
 
-Use the exact identifiers in the routing table and linked references. The catalog records stable API names such as `gemini-4-argon` and `gemini-3.8-live`; it does not record a separate pinned version or alias for these entries.
+Use the exact identifiers in the routing table and linked references. The catalog records stable API names such as `gemini-4-carbon` and `gemini-3.8-live`; no `-latest` alias is documented on the models, latest-model or Vertex model-versions pages (2026-12-14); it does not record a separate pinned version or alias for these entries.
 
 Do not invent a version suffix, date-stamped ID, or replacement based on a model’s displayed family name. Consult Google's official model list and version patterns for the endpoint currently offered.
 
-Google’s deprecations page distinguishes a deprecation announcement from shutdown and reports earliest possible shutdown dates. Those dates are not guaranteed exact shutdown dates. Check release notes and current deprecations before selecting an ID for a long-lived deployment.
+Google’s deprecations page distinguishes a deprecation announcement from shutdown and reports earliest possible shutdown dates. Those dates are not guaranteed exact shutdown dates. Deprecated GA IDs are rerouted automatically at the replacement's rates: `gemini-4-argon` to carbon on 2026-12-15, `gemini-2.5-pro` to 3.8 Flash and `gemini-2.5-flash` to 3.5 Flash-Lite since 2026-12-01 (`gemini-2.5-flash-lite` is not deprecated). Vertex AI publishes its own retirement dates, which can differ from the Gemini API. Check release notes and current deprecations before selecting an ID for a long-lived deployment.
 
 Do not confuse Gemini with Gemma. Gemini is a provider-hosted model line; Gemma is a separately documented open-weight line with different distribution, usage terms, and deployment responsibilities. Route local-weight questions to `gemma`.
 
@@ -180,7 +192,7 @@ Re-run comparisons after a material model version, price, endpoint, prompt, or m
 > Source: https://ai.google.dev/gemini-api/docs/models.md
 
 
-For a long PDF, confirm that the endpoint accepts the document form and that the total input fits once instructions, prior turns, and expected output are included. Argon's shared budget means a large input reduces space available to thinking and response tokens.
+For a long PDF, confirm that the endpoint accepts the document form and that the total input fits once instructions, prior turns, and expected output are included. Gemini 4's shared budget means a large input reduces space available to thinking and response tokens.
 
 When a task requires citations from supplied documents, evaluate whether the answer identifies the relevant passages, not just whether it sounds plausible. Grounding features and model selection are related but distinct; configuring a retrieval or URL tool belongs to `ai`.
 
@@ -220,9 +232,9 @@ If the result will trigger downstream actions, validate speaker attribution and 
 > Source: https://ai.google.dev/gemini-api/docs/models.md
 
 
-- A challenging multi-document code analysis with time for longer reasoning can begin with Argon; compare Flash on the same hard examples before deciding whether the premium is needed.
+- A challenging multi-document code analysis with time for longer reasoning can begin with Carbon; compare Hydrogen on the same hard examples before deciding whether the premium is needed.
 - A straightforward language conversion at high volume can begin with Flash-Lite; compare its corrections and review cost against Flash.
-- A spoken dialogue agent with low-latency audio output should use Live as the specialist model-selection starting point.
+- A spoken dialogue agent with low-latency audio output should use Gemini 4 Live as the specialist model-selection starting point.
 - A batch of recordings that needs speaker labels and word timing should use Transcribe as the starting point.
 - A request for a locally hosted Google model belongs to Gemma, not this hosted Gemini family skill.
 - A request for Google model API code belongs to the `ai` integration plugin, not this selection guide.
@@ -233,10 +245,13 @@ If the result will trigger downstream actions, validate speaker attribution and 
 
 | Catalog model | Reference | Use when |
 |---|---|---|
-| Gemini 4 Argon (`gemini-4-argon`) | [version details](references/versions/gemini-4-argon.md) | Hard reasoning, long decode, complex coding, multimodal multi-step work. |
+| Gemini 4 Carbon (`gemini-4-carbon`) | [version details](references/versions/gemini-4-carbon.md) | Hard reasoning, long decode, complex coding, multimodal multi-step work. |
+| Gemini 4 Hydrogen (`gemini-4-hydrogen`) | [version details](references/versions/gemini-4-hydrogen.md) | Everyday coding, agentic and multimodal work with a free tier. |
+| Gemini 4 Argon (`gemini-4-argon`, deprecated) | [version details](references/versions/gemini-4-argon.md) | Only to migrate an existing deployment; routes to Carbon from 2026-12-15. |
 | Gemini 3.8 Flash (`gemini-3.8-flash`) | [version details](references/versions/gemini-3-8-flash.md) | Stable general multimodal, coding, and agentic tasks. |
 | Gemini 3.5 Flash-Lite (`gemini-3.5-flash-lite`) | [version details](references/versions/gemini-3-5-flash-lite.md) | High-volume translation and simple data processing with cost sensitivity. |
-| Gemini 3.8 Live (`gemini-3.8-live`) | [version details](references/versions/gemini-3-8-live.md) | Low-latency real-time voice interaction. |
+| Gemini 4 Live (`gemini-4-live`) | [version details](references/versions/gemini-4-live.md) | Low-latency real-time voice interaction with optional deeper thinking. |
+| Gemini 3.8 Live (`gemini-3.8-live`, superseded) | [version details](references/versions/gemini-3-8-live.md) | Keeping an existing 3.8 voice deployment stable. |
 | Gemini 3.5 Transcribe (`gemini-3.5-transcribe`) | [version details](references/versions/gemini-3-5-transcribe.md) | File transcription with diarization, timestamps, and vocabulary biasing. |
 
 ## Cross-family boundaries
@@ -253,13 +268,19 @@ For general comparisons spanning several providers, use the ai-models specialist
 
 The selected model references carry canonical catalog facts, limitations, adoption evidence, source URLs, and retrieval date. They are the starting point for changing a model choice.
 
+- [Gemini 4 Carbon](references/versions/gemini-4-carbon.md)
+- [Gemini 4 Hydrogen](references/versions/gemini-4-hydrogen.md)
+- [Gemini 4 Live](references/versions/gemini-4-live.md)
 - [Gemini 4 Argon](references/versions/gemini-4-argon.md)
 - [Gemini 3.8 Flash](references/versions/gemini-3-8-flash.md)
 - [Gemini 3.5 Flash-Lite](references/versions/gemini-3-5-flash-lite.md)
 - [Gemini 3.8 Live](references/versions/gemini-3-8-live.md)
 - [Gemini 3.5 Transcribe](references/versions/gemini-3-5-transcribe.md)
-- [Gemini model catalog](https://ai.google.dev/gemini-api/docs/models.md)
-- [Gemini lifecycle](https://ai.google.dev/gemini-api/docs/deprecations)
-- [Gemini API pricing](https://ai.google.dev/gemini-api/docs/pricing.md)
+- [Gemini model catalog](https://ai.google.dev/gemini-api/docs/models.md) (redirects to https://aistudio.google.com/docs/models)
+- [Gemini lifecycle](https://aistudio.google.com/docs/deprecations)
+- [Gemini changelog](https://aistudio.google.com/docs/changelog)
+- [Gemini API pricing](https://aistudio.google.com/docs/pricing)
+- [Latest-model guide](https://aistudio.google.com/docs/latest-model)
 
 Fetched: 2026-10-16
+Re-verified 2026-12-14: https://aistudio.google.com/docs/models/gemini-4-carbon, https://aistudio.google.com/docs/models/gemini-4-hydrogen, https://aistudio.google.com/docs/models/gemini-4-neon, https://aistudio.google.com/docs/models/gemini-4-live, https://aistudio.google.com/docs/models/gemini-4-argon, https://aistudio.google.com/docs/models/gemini-3.8-flash, https://aistudio.google.com/docs/models/gemini-3.5-flash-lite, https://aistudio.google.com/docs/models/gemini-3.8-live, https://aistudio.google.com/docs/models/gemini-3.5-transcribe, https://aistudio.google.com/docs/changelog, https://aistudio.google.com/docs/deprecations. Also re-fetched: https://aistudio.google.com/docs/models, https://aistudio.google.com/docs/latest-model, https://aistudio.google.com/docs/pricing (first 100K characters). Vertex AI statements come from the 2026-12-14 corpus (research/ai-refresh-2026-12/google.md), not re-fetched.

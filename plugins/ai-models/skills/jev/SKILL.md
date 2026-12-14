@@ -190,3 +190,4 @@ This is a task-fit comparison, not an accuracy ranking. A local classifier or de
 - TypeSafe official documentation and release material are cited in the version reference.
 
 Fetched: 2026-11-13
+Re-verified 2026-12-14: https://docs.typesafe.ai/models.md, https://docs.typesafe.ai/changelog.md; no model newer than jev-1.14.0 (PyPI typesafe-sdk 0.7.6, npm @typesafe-ai/sdk 0.7.0).

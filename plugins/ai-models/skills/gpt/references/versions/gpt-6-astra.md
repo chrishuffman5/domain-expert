@@ -8,7 +8,7 @@
 ## Identity and status
 
 - Category: frontier.
-- Status: current.
+- Status: current (superseded by gpt-6.3-astra at a lower price; no deprecation listed; no longer on the OpenAI models index).
 - Release date: 2026-09-29 (OpenAI changelog; Microsoft Foundry lists model version 2026-09-03).
 - Availability: OpenAI API (tool calling requires the Responses API); Microsoft Foundry (model version 2026-09-03); Google Cloud Vertex AI (private preview).
 - License: unknown.
@@ -76,6 +76,16 @@ Use this model when a representative workload demonstrates that its documented s
 
 > Source: https://developers.openai.com/api/docs/models/gpt-6-astra
 
+## Changes since the 2026-11-13 snapshot (re-verified 2026-12-14)
+
+- Model page unchanged: $10 / $1 / $12.50 cache write / $50 per MTok, effort low-max, cutoff Apr 30, 2026, no deprecation notice and no replacement statement.
+- The models index (2026-12-14) now lists gpt-6.3-astra as the flagship ($8/$40) and no longer lists gpt-6-astra; the deprecations page has no gpt-6-astra row.
+- Pricing page: Ultrafast $60/$300 and Flex/Batch $5/$25 still listed.
+
+> Source: https://developers.openai.com/api/docs/models/gpt-6-astra
+> Source: https://developers.openai.com/api/docs/pricing.md
+> Source: https://developers.openai.com/api/docs/deprecations
+
 ## Sources
 
 - https://developers.openai.com/api/docs/models/gpt-6-astra
@@ -86,3 +96,4 @@ Use this model when a representative workload demonstrates that its documented s
 - https://developers.openai.com/api/docs/models
 
 Fetched: 2026-11-13 UTC.
+Re-verified 2026-12-14: https://developers.openai.com/api/docs/models/gpt-6-astra, https://developers.openai.com/api/docs/pricing.md, https://developers.openai.com/api/docs/deprecations, https://developers.openai.com/api/docs/models, https://developers.openai.com/api/docs/changelog

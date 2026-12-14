@@ -1,216 +1,239 @@
 ---
 name: glm
-description: "GLM model selection across current Z.ai text reasoning and multimodal Flash variants. Use for model-level capability, weight terms, lifecycle and task fit. Do NOT use for AI API/SDK mechanics, harnesses, evaluation infrastructure, inference routing or other model families."
+description: "GLM model selection across Z.ai GLM-5.4 (Loop Transformer flagship), GLM-5.3 text reasoning and GLM-5.3-Flash multimodal open-weight variants. Use for model-level capability, weight terms, lifecycle, price and task fit. Do NOT use for AI API/SDK mechanics, harnesses, evaluation infrastructure, inference routing or other model families."
 license: MIT
 ---
 
-# Glm model selection
+# GLM model selection
 
 ## Scope and decision boundary
 
 This skill covers GLM model identities, capability, lifecycle, adoption, weight terms and task selection. It does not provide implementation or evaluation workflows.
 
-> Source: https://docs.z.ai/guides/llm/glm-5.3
+> Source: https://docs.z.ai/guides/llm/glm-5.4
 
 > Source: https://docs.z.ai/guides/overview/overview
 
-> Source: https://github.com/zai-org/GLM-5
+> Source: https://docs.z.ai/guides/overview/pricing
 
 ## Model routing table
 
 | Model | Choose it for | Key constraint | Reference |
 |---|---|---|---|
-| `GLM-5.3` | Text-only difficult coding and long-horizon agent reasoning | Reasoning always on; weight license unconfirmed | [version](references/versions/glm-5-3.md) |
-| `GLM-5.3-Flash` | Visual/document coding and multimodal inputs | 320B total; local serving remains demanding | [version](references/versions/glm-5-3-flash.md) |
+| `glm-5.4` | Newest Z.ai flagship: hard coding, long-horizon agents, image/video/file input | Thinking cannot be disabled; open weights and release date not confirmed | [version](references/versions/glm-5-4.md) |
+| `glm-5.3` | Text-only coding and agents at the same list price; has open weights | Superseded by GLM-5.4; weight license unconfirmed | [version](references/versions/glm-5-3.md) |
+| `glm-5.3-flash` | Cheap multimodal and visual/document coding; MIT weights | 320B total / 18B active; local serving demanding | [version](references/versions/glm-5-3-flash.md) |
 
-> Source: https://docs.z.ai/guides/llm/glm-5.3
+> Source: https://docs.z.ai/guides/llm/glm-5.4
 
 > Source: https://docs.z.ai/guides/overview/overview
 
-> Source: https://github.com/zai-org/GLM-5
+> Source: https://docs.z.ai/guides/overview/pricing
+
+## Newest release check (2026-12-14)
+
+GLM-5.4 is documented on docs.z.ai (model guide, model overview as 'Latest', pricing). Z.ai's release-notes page, as fetched, still ended at GLM-5.3 and does not state a GLM-5.4 date; Alibaba Model Studio lists it on 2026-12-02 and third-party sources report 2026-11-23 (unverified on Z.ai pages). The zai-org Hugging Face org's newest repos remain GLM-5.3 and GLM-5.3-Flash (2026-08-25); no GLM-5.4 weights were found.
+
+> Source: https://docs.z.ai/guides/llm/glm-5.4
+
+> Source: https://docs.z.ai/guides/overview/overview
+
+> Source: https://docs.z.ai/guides/overview/pricing
 
 ## Choose by input type
 
-If screenshots, video or files are inputs, direct model selection toward GLM-5.3-Flash. The captured GLM-5.3 guide describes text input. Do not infer modality from the common GLM brand.
+GLM-5.4 and GLM-5.3-Flash accept text, image, video and file input with text output. Base GLM-5.3 is text-only. Do not infer modality from the GLM brand.
 
-> Source: https://docs.z.ai/guides/llm/glm-5.3
+> Source: https://docs.z.ai/guides/llm/glm-5.4
 
 > Source: https://docs.z.ai/guides/overview/overview
 
-> Source: https://github.com/zai-org/GLM-5
+> Source: https://docs.z.ai/guides/overview/pricing
 
 ## Text reasoning and coding
 
-GLM-5.3 is positioned for complex coding and long-horizon agent tasks. Its reasoning is always enabled, with low, high and max effort levels. Avoid it when disabling reasoning is a requirement; a request attempting to turn reasoning off may fail.
+GLM-5.4 is Z.ai's first Loop Transformer flagship (28 GLM-5 base layers looped twice) with 1M context and 128K output. Thinking is enabled only; use reasoning_effort max for hard work, as the docs recommend. GLM-5.3 reasoning is always on with low/high/max effort. Avoid both when disabling reasoning is a requirement.
 
-> Source: https://docs.z.ai/guides/llm/glm-5.3
+> Source: https://docs.z.ai/guides/llm/glm-5.4
 
 > Source: https://docs.z.ai/guides/overview/overview
 
-> Source: https://github.com/zai-org/GLM-5
+> Source: https://docs.z.ai/guides/overview/pricing
 
 ## Flash fit
 
-GLM-5.3-Flash is documented for text, image, video and file input, tool use and visual coding. FlashX is a faster serving option, not a distinct weight identity. Test the serving tier on the actual workload.
+GLM-5.3-Flash is documented for text, image, video and file input, tool use and visual coding, at $0.15 in / $0.50 out per 1M versus $1.40 / $4.40 for GLM-5.4 and GLM-5.3. FlashX ($0.37 / $1.25) is a faster serving tier, not a distinct weight identity.
 
-> Source: https://docs.z.ai/guides/llm/glm-5.3
+> Source: https://docs.z.ai/guides/llm/glm-5.4
 
 > Source: https://docs.z.ai/guides/overview/overview
 
-> Source: https://github.com/zai-org/GLM-5
+> Source: https://docs.z.ai/guides/overview/pricing
 
 ## Context and output
 
-The catalog records 1M context and 128K maximum output for each selected model. Confirm host-specific limits and whether output includes reasoning tokens before planning long jobs.
+The three selected models each list 1M context and 128K maximum output on Z.ai docs. Confirm host-specific limits and whether output includes reasoning tokens before planning long jobs.
 
-> Source: https://docs.z.ai/guides/llm/glm-5.3
+> Source: https://docs.z.ai/guides/llm/glm-5.4
 
 > Source: https://docs.z.ai/guides/overview/overview
 
-> Source: https://github.com/zai-org/GLM-5
+> Source: https://docs.z.ai/guides/overview/pricing
+
+## Price
+
+Z.ai USD per 1M tokens (input / cached / output): GLM-5.4 $1.40 / $0.26 / $4.40; GLM-5.3 $1.40 / $0.26 / $4.40; GLM-5.3-Flash $0.15 / $0.03 / $0.50. Alibaba Model Studio lists glm-5.4 and glm-5.3 at CNY 8/28 (Beijing, Global) and 10.208/32.084 (Singapore International). Coding Plan quotas: GLM-5.4 is 1.5x the GLM-5.3 quota on weekly-quota plans.
+
+> Source: https://docs.z.ai/guides/llm/glm-5.4
+
+> Source: https://docs.z.ai/guides/overview/overview
+
+> Source: https://docs.z.ai/guides/overview/pricing
 
 ## License boundary
 
-Flash’s official model card identifies MIT terms for its weights. The weight license for GLM-5.3 remains unknown. The repository’s code license does not establish the license for model weights. Hosted access terms are separate from local weight rights.
+Flash's model card identifies MIT for its weights. GLM-5.3's Hugging Face license field reads only 'glm-5.3'; its terms were not confirmed. No GLM-5.4 weight license exists to cite. The repository code license does not establish weight rights.
 
-> Source: https://docs.z.ai/guides/llm/glm-5.3
+> Source: https://docs.z.ai/guides/llm/glm-5.4
 
 > Source: https://docs.z.ai/guides/overview/overview
 
-> Source: https://github.com/zai-org/GLM-5
+> Source: https://docs.z.ai/guides/overview/pricing
 
 ## Serving constraints
 
-Flash is described as 320B total and 18B activated parameters. Sparse activation does not remove the memory demands of loading full weights. Hosted API or FlashX may be more practical where local capacity is limited.
+Flash is 320B total and 18B activated parameters (card lists SGLang, vLLM, Transformers, KTransformers, Unsloth, TokenSpeed). GLM-5.3 shows 753B parameters in Safetensors metadata. Sparse activation does not remove memory demands.
 
-> Source: https://docs.z.ai/guides/llm/glm-5.3
+> Source: https://docs.z.ai/guides/llm/glm-5.4
 
 > Source: https://docs.z.ai/guides/overview/overview
 
-> Source: https://github.com/zai-org/GLM-5
+> Source: https://docs.z.ai/guides/overview/pricing
 
 ## Benchmark and adoption evidence
 
-Z.ai’s claimed improvement over GLM-5.2 on its Code Bench is provider-authored, not independent. OpenRouter public routing usage for Flash is scoped to that router; it excludes direct and private traffic and is not global use or quality.
+Z.ai's claimed gains (GLM-5.3 over GLM-5.2 on Code Bench; Flash approaching Claude Opus 4.8) are provider-authored. OpenRouter usage for Flash is router-scoped. Hugging Face: Flash 3.32k likes and 4.67M downloads last month; GLM-5.3 2.6k likes and 584,755 downloads.
 
-> Source: https://docs.z.ai/guides/llm/glm-5.3
+> Source: https://docs.z.ai/guides/llm/glm-5.4
 
 > Source: https://docs.z.ai/guides/overview/overview
 
-> Source: https://github.com/zai-org/GLM-5
+> Source: https://docs.z.ai/guides/overview/pricing
 
 ## Name and version hygiene
 
-Use the model name GLM-5.3 or GLM-5.3-Flash. Do not treat FlashX as a new model. Where a cloud marketplace exposes a dated ID, preserve it and verify status against that marketplace.
+Use GLM-5.4, GLM-5.3 or GLM-5.3-Flash. Do not treat FlashX or FlashX-Legal as new base models. Preserve marketplace dated IDs and verify them there.
 
-> Source: https://docs.z.ai/guides/llm/glm-5.3
+> Source: https://docs.z.ai/guides/llm/glm-5.4
 
 > Source: https://docs.z.ai/guides/overview/overview
 
-> Source: https://github.com/zai-org/GLM-5
+> Source: https://docs.z.ai/guides/overview/pricing
+
+## Known limitation
+
+The GLM-5.4 page reports a tendency toward very long 'marathon thinking' loops; budget tokens and latency accordingly.
+
+> Source: https://docs.z.ai/guides/llm/glm-5.4
+
+> Source: https://docs.z.ai/guides/overview/overview
+
+> Source: https://docs.z.ai/guides/overview/pricing
 
 ## Selection workflow
 
-Choose text-only versus multimodal first. Then establish local-weight rights and hardware requirements. Evaluate GLM-5.3 at a supported effort level for text/code; evaluate Flash for visual/video/document work or MIT-licensed local deployment.
+Choose text-only versus multimodal first, then establish local-weight rights and hardware. Evaluate GLM-5.4 for hosted frontier work; GLM-5.3-Flash for cheap multimodal or MIT-licensed local use; GLM-5.3 only to keep a text-only workflow stable.
 
-> Source: https://docs.z.ai/guides/llm/glm-5.3
+> Source: https://docs.z.ai/guides/llm/glm-5.4
 
 > Source: https://docs.z.ai/guides/overview/overview
 
-> Source: https://github.com/zai-org/GLM-5
+> Source: https://docs.z.ai/guides/overview/pricing
 
 ## Migration caveats
 
-Always-on reasoning is part of the GLM-5.3 behavior. Verify effort support on the selected host. Marketplace snapshots may differ in endpoint, billing and capabilities from Z.ai direct API.
+Reasoning is always on for 5.3 and 5.4 (thinking.type disabled fails). Verify effort support on the selected host. Marketplace snapshots may differ in endpoint, billing and capabilities.
 
-> Source: https://docs.z.ai/guides/llm/glm-5.3
+> Source: https://docs.z.ai/guides/llm/glm-5.4
 
 > Source: https://docs.z.ai/guides/overview/overview
 
-> Source: https://github.com/zai-org/GLM-5
+> Source: https://docs.z.ai/guides/overview/pricing
 
 ## Freshness
 
-Captured facts are dated 2026-10-16. Reopen Z.ai guides, release notes and the exact model card before quoting current IDs, prices, limits, licenses or lifecycle.
+Facts are dated 2026-12-14. Reopen Z.ai guides, release notes and the exact model card before quoting current IDs, prices, limits, licenses or lifecycle.
 
-> Source: https://docs.z.ai/guides/llm/glm-5.3
+> Source: https://docs.z.ai/guides/llm/glm-5.4
 
 > Source: https://docs.z.ai/guides/overview/overview
 
-> Source: https://github.com/zai-org/GLM-5
+> Source: https://docs.z.ai/guides/overview/pricing
 
 ## Sources
 
+- https://docs.z.ai/guides/llm/glm-5.4
 - https://docs.z.ai/guides/llm/glm-5.3
 - https://docs.z.ai/guides/overview/overview
+- https://docs.z.ai/guides/overview/pricing
+- https://docs.z.ai/guides/vlm/glm-5.3-flash
+- https://docs.z.ai/release-notes/new-released
+- https://huggingface.co/api/models?author=zai-org&sort=createdAt&direction=-1&limit=15
+- https://huggingface.co/zai-org/GLM-5.3
+- https://huggingface.co/zai-org/GLM-5.3-Flash
 - https://github.com/zai-org/GLM-5
 - https://help.aliyun.com/en/model-studio/model-pricing
-- https://docs.z.ai/guides/vlm/glm-5.3-flash
-- https://huggingface.co/zai-org/GLM-5.3-Flash
-- https://docs.z.ai/release-notes/new-released
+- https://help.aliyun.com/en/model-studio/glm
+- https://help.aliyun.com/en/model-studio/newly-released-models
 - https://openrouter.ai/rankings?benchmark=intelligence
 
 Fetched: 2026-10-16
+Re-verified 2026-12-14: https://docs.z.ai/guides/llm/glm-5.4, https://docs.z.ai/guides/llm/glm-5.3, https://docs.z.ai/guides/overview/overview, https://docs.z.ai/guides/overview/pricing, https://docs.z.ai/guides/vlm/glm-5.3-flash, https://docs.z.ai/release-notes/new-released, https://huggingface.co/zai-org/GLM-5.3, https://huggingface.co/zai-org/GLM-5.3-Flash, https://help.aliyun.com/en/model-studio/model-pricing, https://help.aliyun.com/en/model-studio/glm
+
 ## Decision checks before selecting a tier
 
-- Route screenshot, video or document-image work to Flash unless a different current source proves base GLM-5.3 supports it.
-- For text-only complex code, test GLM-5.3 at low effort before using high or max effort.
-- If reasoning must be disabled, do not recommend GLM-5.3 as the only candidate.
-- For local multimodal hosting, check Flash weight size and actual serving hardware first.
-- Use FlashX only when a faster hosted tier fits; keep it attached to the Flash model identity.
-- Check whether the target service exposes the same context and output values as Z.ai direct docs.
-- Use the model-specific license for Flash weights; do not transfer those terms to GLM-5.3.
-- For hosted access, review service terms even when downloadable weights also exist.
-- Confirm whether the required file or video modality is supported by the selected route.
-- Compare provider coding claims with task-specific independent evaluation results.
-- Check the marketplace snapshot date if an intermediary serves the model.
-- Confirm current release notes before migrating from an older GLM version.
+- Route screenshot, video or document-image work to GLM-5.4 or Flash; base GLM-5.3 is text-only.
+- For text-only complex code, test at lower effort before max.
+- If reasoning must be disabled, do not recommend GLM-5.3 or 5.4 as the only candidate.
+- For local multimodal hosting, check Flash weight size first.
+- Use FlashX only when faster hosted serving fits; keep it attached to Flash.
+- Check whether the target service exposes the same limits as Z.ai direct docs.
+- Use the model-specific license; MIT on Flash does not transfer to GLM-5.3 or 5.4.
+- Compare provider coding claims with task-specific evaluation.
+- Confirm current release notes before migrating; the notes page may lag the model guides.
 
-> Source: https://docs.z.ai/guides/llm/glm-5.3
+> Source: https://docs.z.ai/guides/llm/glm-5.4
 
 > Source: https://docs.z.ai/guides/overview/overview
 
-> Source: https://github.com/zai-org/GLM-5
-
-> Source: https://help.aliyun.com/en/model-studio/model-pricing
+> Source: https://docs.z.ai/guides/overview/pricing
 
 ## Claims to keep bounded
 
-- Provider-reported code benchmark improvement is not a cross-provider result.
+- GLM-5.4 release date and open-weight status are not stated by Z.ai pages inspected.
 - An OpenRouter rank is restricted to public traffic routed through OpenRouter.
-- FlashX speed does not establish improved accuracy or a new set of weights.
-- An 18B active count does not state the total memory footprint for local hosting.
-- MIT on Flash weights does not establish the GLM-5.3 license.
-- API access does not imply commercial redistribution rights for weights.
-- One provider’s context documentation may not describe a marketplace deployment.
-- Multimodal input support does not mean the model generates images or video.
-- Always-on reasoning may affect latency and token consumption.
-- Unknown terms should stay unknown until the model card or license is inspected.
+- FlashX speed does not establish improved accuracy or new weights.
+- An 18B active count is not the memory footprint.
+- API access does not imply redistribution rights for weights.
+- Multimodal input does not mean image or video generation.
+- Unknown terms stay unknown until the card or license is inspected.
 
-> Source: https://docs.z.ai/guides/llm/glm-5.3
+> Source: https://docs.z.ai/guides/llm/glm-5.4
 
 > Source: https://docs.z.ai/guides/overview/overview
 
-> Source: https://github.com/zai-org/GLM-5
-
-> Source: https://help.aliyun.com/en/model-studio/model-pricing
+> Source: https://docs.z.ai/guides/overview/pricing
 
 ## Review checklist for a recommendation
 
-- Identify text-only versus multimodal inputs before naming a GLM tier.
-- List supported reasoning efforts and note always-on reasoning for 5.3.
-- Keep FlashX described as a serving option.
+- Identify text-only versus multimodal inputs before naming a tier.
+- Note always-on reasoning for 5.3 and 5.4.
 - Record which service and region expose the chosen model.
-- Check weight-license text before any local or commercial recommendation.
-- Explain the full model-size implication for Flash local hosting.
+- Check weight-license text before local or commercial use.
 - Attribute benchmark claims to Z.ai and usage claims to OpenRouter.
-- Use current release notes to validate lifecycle.
 
-> Source: https://docs.z.ai/guides/llm/glm-5.3
+> Source: https://docs.z.ai/guides/llm/glm-5.4
 
 > Source: https://docs.z.ai/guides/overview/overview
 
-> Source: https://github.com/zai-org/GLM-5
-
-> Source: https://help.aliyun.com/en/model-studio/model-pricing
-
+> Source: https://docs.z.ai/guides/overview/pricing

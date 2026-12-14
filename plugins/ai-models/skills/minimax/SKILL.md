@@ -1,6 +1,6 @@
 ---
 name: minimax
-description: "MiniMax model selection focused on M3 for hosted or downloadable multimodal and agentic workloads. Use for identity, deployment, terms and tradeoffs. Do NOT use for AI API/SDK mechanics, harnesses, evaluation infrastructure, inference routing, or other model families."
+description: "MiniMax model selection across MiniMax-M4 (flagship), MiniMax-M3.1-Flash (low-cost) and legacy MiniMax-M3 for hosted or downloadable multimodal and agentic workloads. Use for M4, M3.1-Flash, M3 identity, price, lifecycle, weights status, terms and tradeoffs. Do NOT use for AI API/SDK mechanics, harnesses, evaluation infrastructure, inference routing, or other model families."
 license: MIT
 ---
 
@@ -8,7 +8,7 @@ license: MIT
 
 ## Scope and decision boundary
 
-This skill covers MiniMax-M3’s model-level capabilities, lifecycle, terms and deployment fit. It excludes API mechanics, evaluation infrastructure and cross-provider routing.
+This skill covers MiniMax M-series model-level capabilities, lifecycle, terms and deployment fit. It excludes API mechanics, evaluation infrastructure and cross-provider routing.
 
 > Source: https://github.com/MiniMax-AI/MiniMax-M3
 
@@ -20,7 +20,9 @@ This skill covers MiniMax-M3’s model-level capabilities, lifecycle, terms and 
 
 | Model | Choose it for | Key constraint | Reference |
 |---|---|---|---|
-| `MiniMax-M3` | General multimodal reasoning, long context, coding and agent tasks | Model-weight license unknown; full local hosting is large | [version](references/versions/minimax-m3.md) |
+| `MiniMax-M4` | Default flagship: hardest agent, coding and reasoning work; `MiniMax-M4-Highspeed` for 2-3x speed | Weights announced but not yet published; thinking cannot be disabled | [version](references/versions/minimax-m4.md) |
+| `MiniMax-M3.1-Flash` | Cheap high-volume multimodal coding/agent work | License tag minimax-community; param-count discrepancy on card | [version](references/versions/minimax-m3-1-flash.md) |
+| `MiniMax-M3` | Existing M3 deployments only | Legacy; superseded by M4 | [version](references/versions/minimax-m3.md) |
 
 > Source: https://github.com/MiniMax-AI/MiniMax-M3
 
@@ -28,9 +30,9 @@ This skill covers MiniMax-M3’s model-level capabilities, lifecycle, terms and 
 
 > Source: https://platform.minimax.io/docs/guides/text-generation
 
-## Current identity
+## Current identity and tiers
 
-MiniMax-M3 is the selected current M-series flagship with hosted API and downloadable weights. Keep this identity separate from MiniMax speech, music, image or video products.
+MiniMax-M4 (released 2026-12-03, 2.74T total / 66B active, 1M context) is the current flagship. The model overview lists M4, M4-Highspeed, M3.1-Flash (released 2026-10-19) as current and M3 (released 2026-06-01) as Legacy. Pay-as-you-go per 1M tokens: M4 $0.80 in / $3.10 out / $0.05 cache read; M4-Highspeed $1.60 / $6.20 / $0.10; M3.1-Flash $0.15 / $0.60 / $0.015; M3 (legacy, 50% off) $0.30 / $1.20 / $0.06 up to 512k input. Always default to M4 for quality and M3.1-Flash for cost. M4 thinking is always on (effort low to max, default max); sending thinking disabled or effort none returns 400. Highspeed is a serving variant, not a separate identity. Keep this identity separate from MiniMax speech, music, image or video products.
 
 > Source: https://github.com/MiniMax-AI/MiniMax-M3
 
@@ -70,7 +72,7 @@ The official repository lists about 428B total and 23B activated parameters. Act
 
 ## License status
 
-Weight license is unknown in inspected sources. Weight distribution does not grant unrestricted use. Do not infer model rights from repository code terms. Obtain and read the actual weight license before commercial deployment or redistribution.
+M3 and M3.1-Flash Hugging Face cards carry the `minimax-community` license tag (text not read; review before commercial use). M4 weights are not published as of 2026-12-14 (GitHub README says weights will be released soon; the Hugging Face repo returned 401), so M4 license is unknown. Weight distribution does not grant unrestricted use. Do not infer model rights from repository code terms. Obtain and read the actual weight license before commercial deployment or redistribution.
 
 > Source: https://github.com/MiniMax-AI/MiniMax-M3
 
@@ -90,7 +92,7 @@ Hosted price varies with token thresholds and priority conditions. Confirm curre
 
 ## Adoption evidence
 
-Repository stars and forks are interest signals, not weight downloads, users or production use. No comparable global usage count was confirmed.
+Hugging Face likes/downloads (M3: 1.33k likes, 395,252 last-month downloads; M3.1-Flash: 593 likes, 135,784) and repository stars are interest signals, not weight downloads, users or production use. No comparable global usage count was confirmed.
 
 > Source: https://github.com/MiniMax-AI/MiniMax-M3
 
@@ -120,7 +122,7 @@ Test images and video, long documents, code edits, tool calling and structured o
 
 ## Lifecycle caution
 
-This catalog selects only M3 in MiniMax. Do not assume another preview or product is equivalent. Check exact status, plan eligibility and retirement terms before replacing it.
+MiniMax H3 (video) and Music/Image models are separate products and not in this catalog. Do not assume another preview or product is equivalent. Check exact status, plan eligibility and retirement terms before replacing it.
 
 > Source: https://github.com/MiniMax-AI/MiniMax-M3
 
@@ -130,7 +132,7 @@ This catalog selects only M3 in MiniMax. Do not assume another preview or produc
 
 ## Freshness
 
-Captured facts date to 2026-10-16. Recheck model overview, text generation, local deployment and model card before quoting price, limits, engines or rights.
+Captured facts date to 2026-12-14 (M4, M3.1-Flash, pricing and lifecycle) with older M3 detail from 2026-10-16. Recheck model overview, text generation, local deployment and model card before quoting price, limits, engines or rights.
 
 > Source: https://github.com/MiniMax-AI/MiniMax-M3
 
@@ -145,10 +147,17 @@ Captured facts date to 2026-10-16. Recheck model overview, text generation, loca
 - https://platform.minimax.io/docs/guides/text-generation
 - https://platform.minimax.io/docs/guides/local-deploy
 - https://huggingface.co/MiniMaxAI/MiniMax-M3
+- https://platform.minimax.io/docs/guides/pricing-paygo
+- https://platform.minimax.io/docs/release-notes/models
+- https://huggingface.co/MiniMaxAI/MiniMax-M3.1-Flash
+- https://github.com/MiniMax-AI/MiniMax-M4
 
 Fetched: 2026-10-16
-## Decision checks before selecting M3
+Re-verified 2026-12-14: https://platform.minimax.io/docs/guides/models-intro, https://platform.minimax.io/docs/guides/text-generation, https://platform.minimax.io/docs/guides/pricing-paygo, https://platform.minimax.io/docs/release-notes/models, https://huggingface.co/MiniMaxAI, https://huggingface.co/MiniMaxAI/MiniMax-M3.1-Flash, https://huggingface.co/MiniMaxAI/MiniMax-M3, https://github.com/MiniMax-AI/MiniMax-M4
+## Decision checks before selecting an M-series model
 
+- Default to M4 unless cost favors M3.1-Flash; do not start new work on legacy M3.
+- Do not plan self-hosting M4 until weights and a LICENSE are actually published.
 - Confirm the task benefits from image or video understanding rather than text-only response.
 - Check whether the workload needs adaptive reasoning or a simpler response mode.
 - Compare hosted API and local deployment using total operating cost.
@@ -193,7 +202,7 @@ Fetched: 2026-10-16
 
 ## Review checklist for a recommendation
 
-- Identify exact M3 model and hosting route.
+- Identify exact M-series model (`MiniMax-M4`, `MiniMax-M3.1-Flash` or `MiniMax-M3`) and hosting route.
 - Confirm image/video need and reasoning mode expectations.
 - Check hosted price conditions or local infrastructure costs.
 - Keep weight license labeled unknown until verified.

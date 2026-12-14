@@ -101,6 +101,17 @@ Canonical model ID: `claude-opus-5-5`
 > Source: https://platform.claude.com/docs/en/build-with-claude/claude-platform-on-aws
 > Source: https://platform.claude.com/docs/en/build-with-claude/claude-models-on-google-cloud/google-managed
 
+## Changes since the 2026-11-13 snapshot (re-verified 2026-12-14)
+
+- No new Claude model, no price change and no change to the model's ID, context, output limit or retirement floor in the release notes (newest entry 2026-12-11), models overview, pricing page or deprecations page.
+- Models overview now labels comparative latency Moderate and states "start with Claude Opus 5.5 for most workloads"; use Fable 5.2 when evals on Opus 5.5 at higher effort still fall short. Default effort medium; cutoff Jun 2026; retirement not sooner than 2027-09-22 (Active).
+- Pricing page: $4 / $20; cache writes $5 / $8, cache hit $0.20 (0.05x); Batch $2 / $10; fast mode $8 / $40; tool-use system prompt 286 tokens; worked Managed Agents example $0.58 ($0.428 with 40K cache reads).
+- Opus 4.8 fast mode was removed 2026-11-30 and Opus 4.5 deprecated 2026-11-23 (retires 2027-01-22, replacement claude-opus-5-5): Opus 5.5 is now the named migration target.
+
+> Source: https://platform.claude.com/docs/en/models/overview
+> Source: https://platform.claude.com/docs/en/about-claude/pricing
+> Source: https://platform.claude.com/docs/en/about-claude/model-deprecations
+
 ## Sources
 
 - https://platform.claude.com/docs/en/models/opus-5-5/overview
@@ -116,3 +127,4 @@ Canonical model ID: `claude-opus-5-5`
 - https://platform.claude.com/docs/en/build-with-claude/claude-models-on-google-cloud/google-managed
 
 Fetched: 2026-11-13
+Re-verified 2026-12-14: https://platform.claude.com/docs/en/models/overview, https://platform.claude.com/docs/en/about-claude/pricing, https://platform.claude.com/docs/en/about-claude/model-deprecations, https://platform.claude.com/docs/en/release-notes/overview

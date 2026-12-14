@@ -7,21 +7,9 @@ Canonical model ID: `glm-5.3-flash`
 - Provider: Z.ai.
 - Family: `glm`.
 - Role: open-weight.
-- Status: Current open-source multimodal Flash model; hosted FlashX is a speed tier, not a separate base model.
+- Status: Current open-weight multimodal Flash model ('Latest' on Z.ai overview alongside GLM-5.4); FlashX is a speed tier, not a separate base model.
 - Release: 2026-08-26.
 - Availability: Z.ai API; GLM Coding Plan; official open-weight repository.
-
-> Source: https://docs.z.ai/guides/vlm/glm-5.3-flash
-
-> Source: https://github.com/zai-org/GLM-5
-
-## Canonical ID, versions and aliases
-
-- Canonical catalog ID: `glm-5.3-flash`.
-- Display name: GLM-5.3-Flash.
-- Version/checkpoint date: 2026-08-26.
-- Alias and region note: Canonical model name: `GLM-5.3-Flash`; FlashX is a serving tier, not separate weights.
-- Region-specific IDs: No additional regional ID confirmed in the catalog sources; verify the target region.
 
 > Source: https://docs.z.ai/guides/vlm/glm-5.3-flash
 
@@ -30,6 +18,28 @@ Canonical model ID: `glm-5.3-flash`
 > Source: https://huggingface.co/zai-org/GLM-5.3-Flash
 
 > Source: https://docs.z.ai/release-notes/new-released
+
+> Source: https://docs.z.ai/guides/overview/pricing
+
+> Source: https://openrouter.ai/rankings?benchmark=intelligence
+
+## Canonical ID, versions and aliases
+
+- Canonical catalog ID: `glm-5.3-flash`.
+- Display name: GLM-5.3-Flash.
+- Version/checkpoint date: 2026-08-26.
+- Callable ID: glm-5.3-flash
+- Identity kind: provider_model_id.
+
+> Source: https://docs.z.ai/guides/vlm/glm-5.3-flash
+
+> Source: https://github.com/zai-org/GLM-5
+
+> Source: https://huggingface.co/zai-org/GLM-5.3-Flash
+
+> Source: https://docs.z.ai/release-notes/new-released
+
+> Source: https://docs.z.ai/guides/overview/pricing
 
 > Source: https://openrouter.ai/rankings?benchmark=intelligence
 
@@ -46,9 +56,15 @@ Canonical model ID: `glm-5.3-flash`
 
 > Source: https://huggingface.co/zai-org/GLM-5.3-Flash
 
+> Source: https://docs.z.ai/release-notes/new-released
+
+> Source: https://docs.z.ai/guides/overview/pricing
+
+> Source: https://openrouter.ai/rankings?benchmark=intelligence
+
 ## Pricing and access
 
-- Price: Hosted API/Coding Plan pricing varies by route and plan; exact API rates not copied here.
+- Price: Z.ai list price USD per 1M tokens: GLM-5.3-Flash input $0.15, cached input $0.03, output $0.50; FlashX (faster serving tier, not separate weights) $0.37 / $0.075 / $1.25. Coding Plan quota 3x GLM-5.3.
 - Recheck live price, account eligibility, service region, context mode and cache/peak conditions before budgeting.
 - Self-host costs are separate from hosted API rates and depend on hardware and workload.
 
@@ -59,6 +75,8 @@ Canonical model ID: `glm-5.3-flash`
 > Source: https://huggingface.co/zai-org/GLM-5.3-Flash
 
 > Source: https://docs.z.ai/release-notes/new-released
+
+> Source: https://docs.z.ai/guides/overview/pricing
 
 > Source: https://openrouter.ai/rankings?benchmark=intelligence
 
@@ -76,16 +94,16 @@ Canonical model ID: `glm-5.3-flash`
 
 > Source: https://docs.z.ai/release-notes/new-released
 
+> Source: https://docs.z.ai/guides/overview/pricing
+
 > Source: https://openrouter.ai/rankings?benchmark=intelligence
 
 ## Adoption evidence and caveats
 
-- Evidence: Observed platform usage: OpenRouter ranked GLM 5.3 Flash third in the displayed tokens-processed table with 12.9T tokens and +26%; usage data was through 2026-10-13.
-- Scope: OpenRouter public-routed traffic, prompt plus completion tokens in UTC buckets. Excludes private traffic and direct/other-router use; tokens are not users, spend, task preference, or quality.
-- Date: 2026-10-16
+- Evidence: Observed platform usage: OpenRouter ranked GLM 5.3 Flash third with 12.9T tokens (+26%), data through 2026-10-13 (earlier snapshot, not re-fetched). HF card also showed about 3.32k likes and 4.67M downloads last month on 2026-12-14.
+- Scope: OpenRouter public-routed traffic (prompt plus completion tokens, UTC buckets; excludes private and direct use) and the zai-org/GLM-5.3-Flash Hugging Face repository
+- Date: 2026-12-14
 - Repository engagement, routed traffic and API availability have different denominators; none establishes total global use or quality.
-
-> Source: https://openrouter.ai/rankings?benchmark=intelligence
 
 > Source: https://docs.z.ai/guides/vlm/glm-5.3-flash
 
@@ -94,6 +112,8 @@ Canonical model ID: `glm-5.3-flash`
 > Source: https://huggingface.co/zai-org/GLM-5.3-Flash
 
 > Source: https://docs.z.ai/release-notes/new-released
+
+> Source: https://docs.z.ai/guides/overview/pricing
 
 > Source: https://openrouter.ai/rankings?benchmark=intelligence
 
@@ -109,6 +129,8 @@ Use this entry when the task matches its documented strengths: Native multimodal
 
 > Source: https://docs.z.ai/release-notes/new-released
 
+> Source: https://docs.z.ai/guides/overview/pricing
+
 > Source: https://openrouter.ai/rankings?benchmark=intelligence
 
 ## Sources
@@ -117,6 +139,8 @@ Use this entry when the task matches its documented strengths: Native multimodal
 - https://github.com/zai-org/GLM-5
 - https://huggingface.co/zai-org/GLM-5.3-Flash
 - https://docs.z.ai/release-notes/new-released
+- https://docs.z.ai/guides/overview/pricing
 - https://openrouter.ai/rankings?benchmark=intelligence
 
 Fetched: 2026-10-16
+Re-verified 2026-12-14: https://docs.z.ai/guides/vlm/glm-5.3-flash, https://huggingface.co/zai-org/GLM-5.3-Flash, https://docs.z.ai/guides/overview/pricing

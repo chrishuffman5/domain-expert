@@ -64,6 +64,16 @@ Use this model when a representative workload demonstrates that its documented s
 
 > Source: https://openai.com/index/introducing-gpt-5-4/
 
+## Changes since the 2026-11-13 snapshot (re-verified 2026-12-14)
+
+- Model page: $2.50 / $0.25 / $15, over 272K 2x input and 1.5x output, context window 1,050,000 and max output 128,000, cutoff Aug 31, 2025, text and image input. The model page does not mention the EU-residency/fast-tier deprecation.
+- Conflict recorded: the 2026-11-13 catalog gives 272K standard context (1M experimental in Codex only); the 2026-12-14 model page states 1,050,000.
+- Deprecations page: a feature entry shuts down GPT-5.2, GPT-5.4 and GPT-5.4 mini with EU data residency and `service_tier: fast`/`priority` on 2027-01-11 (notice 2026-11-18; replacement: the same models on the default tier, or the GPT-6.2 family). gpt-5.4-nano shuts down 2027-04-01 (replacement gpt-6-luna).
+
+> Source: https://developers.openai.com/api/docs/models/gpt-5.4
+> Source: https://developers.openai.com/api/docs/pricing.md
+> Source: https://developers.openai.com/api/docs/deprecations
+
 ## Sources
 
 - https://openai.com/index/introducing-gpt-5-4/
@@ -73,3 +83,4 @@ Use this model when a representative workload demonstrates that its documented s
 - https://developers.openai.com/api/docs/pricing
 
 Fetched: 2026-11-13 UTC.
+Re-verified 2026-12-14: https://developers.openai.com/api/docs/models/gpt-5.4, https://developers.openai.com/api/docs/pricing.md, https://developers.openai.com/api/docs/deprecations, https://developers.openai.com/api/docs/models

@@ -76,6 +76,16 @@ Use this model when a representative workload demonstrates that its documented s
 
 > Source: https://developers.openai.com/api/docs/models/gpt-6.1-terra
 
+## Changes since the 2026-11-13 snapshot (re-verified 2026-12-14)
+
+- Model page ("Latest" badge) unchanged: $1 / $0.05 / $1.25 (30 min) or $2.50 (12 h) / $5; cutoff Jun 1, 2026; effort none-max (default medium); no deprecation notice.
+- Listed on the 2026-12-14 models index as the visual-reasoning/computer-use flagship tier; named replacement for gpt-5-mini (2026-12-11 shutdown, still listed Upcoming).
+- Eligible for the 2-hour/8-hour background windows (30%/40% below Standard); healthcare configuration `gpt-6.1-terra-healthcare` (2026-12-11).
+
+> Source: https://developers.openai.com/api/docs/models/gpt-6.1-terra
+> Source: https://developers.openai.com/api/docs/pricing.md
+> Source: https://developers.openai.com/api/docs/deprecations
+
 ## Sources
 
 - https://developers.openai.com/api/docs/models/gpt-6.1-terra
@@ -85,3 +95,4 @@ Use this model when a representative workload demonstrates that its documented s
 - https://developers.openai.com/api/docs/deprecations
 
 Fetched: 2026-11-13 UTC.
+Re-verified 2026-12-14: https://developers.openai.com/api/docs/models/gpt-6.1-terra, https://developers.openai.com/api/docs/pricing.md, https://developers.openai.com/api/docs/deprecations, https://developers.openai.com/api/docs/models, https://developers.openai.com/api/docs/changelog

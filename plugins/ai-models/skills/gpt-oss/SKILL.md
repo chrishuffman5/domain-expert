@@ -42,7 +42,7 @@ OpenAI has released no new gpt-oss model since the August 2025 pair; both remain
 
 - The OpenAI gpt-oss-120b model page lists Apache 2.0, 117B total / 5.1B active parameters, a 131,072-token context and max output (the release post rounds to 128K), knowledge cutoff 2024-06-01, text only, reasoning effort low/medium/high, and Responses and Batch as its OpenAI API endpoints, with no price listed.
 - Hosted routes for the same weights exist but do not create new catalog identities: Amazon Bedrock `openai.gpt-oss-120b`, and Microsoft Foundry for both sizes in Preview on managed compute (120b needs a Foundry project). The Google Cloud Vertex AI OpenAI partner page does not mention gpt-oss.
-- The gpt-oss-20b model page was not re-fetched in this refresh; its figures still come from the release post.
+- The gpt-oss-20b model page was re-fetched 2026-12-14 (131,072 context and output, cutoff June 1, 2024, Responses and Batch endpoints, Apache 2.0).
 
 > Source: https://developers.openai.com/api/docs/models/gpt-oss-120b
 > Source: https://learn.microsoft.com/en-us/azure/foundry/foundry-models/concepts/models-sold-directly-by-azure
@@ -190,7 +190,7 @@ The model card and release materials provide a baseline, not a substitute for lo
 
 ## Adoption evidence
 
-The catalog marks model-specific adoption as unknown for both gpt-oss entries.
+The catalog now records a Hugging Face download proxy for both gpt-oss entries (2026-12-14): `openai/gpt-oss-20b` 5,498,491 and `openai/gpt-oss-120b` 1,820,930 downloads last month, with 5.33k and 5.51k likes. These are distribution requests on one repository, not users or production use. No newer gpt-oss release exists as of 2026-12-14; the `openai` Hugging Face organization also hosts the gpt-oss-safeguard-120b / -20b safety-reasoning derivatives, which are not catalog rows.
 
 The release and official model card establish availability and technical characteristics, but those are not usage counts.
 
@@ -235,3 +235,4 @@ Choose a specialized decision model when typed decisions or predictive tabular l
 - Google Cloud OpenAI partner models: https://docs.cloud.google.com/vertex-ai/generative-ai/docs/partner-models/openai
 
 Fetched: 2026-11-13 UTC.
+Re-verified 2026-12-14: https://huggingface.co/openai, https://huggingface.co/openai/gpt-oss-120b, https://huggingface.co/openai/gpt-oss-20b, https://developers.openai.com/api/docs/models/gpt-oss-120b, https://developers.openai.com/api/docs/models/gpt-oss-20b, https://developers.openai.com/api/docs/changelog, https://developers.openai.com/api/docs/models, https://developers.openai.com/api/docs/deprecations
