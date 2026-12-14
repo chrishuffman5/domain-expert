@@ -11,7 +11,7 @@ A **Claude Code plugin marketplace** with one plugin per IT domain. Each domain 
 
 Install only the domains you work with. A DBA might install `database` and `os`; a platform team might add `containers`, `devops`, and `monitoring`.
 
-**21 plugins | 20 domains | 468 skills | 210+ version references | ~415 diagnostic scripts | 26 agents**
+**21 plugins | 20 domains | 469 skills | 210+ version references | ~415 diagnostic scripts | 26 agents**
 
 📊 **[Live Evaluation Dashboard](https://chrishuffman5.github.io/domain-expert/)** — per-domain accuracy, script coverage, and agent-vs-baseline results.
 
@@ -68,7 +68,7 @@ Before v1.0 this repository was a single `domain-expert` plugin. The marketplace
 | **security** | 137 | IAM (Entra ID, Okta, AD DS…), EDR (CrowdStrike…), SIEM (Sentinel, Splunk…), secrets (Vault…), AppSec, DLP, GRC, zero trust | security-specialist |
 | **networking** | 68 | Routing/switching, firewalls (PAN-OS, FortiOS…), DNS, load balancing, VPN, SD-WAN, wireless, IPAM, automation | networking-specialist |
 | **devops** | 22 | GitHub Actions, GitLab CI, Jenkins, Terraform, Bicep, Ansible, ArgoCD, Flux, GitHub | devops-specialist |
-| **ai** | 22 | Harnesses (Claude Code, Codex, Copilot, Cursor, pi), agent SDKs (Claude/OpenAI/Google), model APIs + inference providers (Bedrock, Vertex, Azure, OpenRouter), MCP, Agent Skills, plugins, AI security, sandboxing, Unsloth fine-tuning, datasets, evals | ai-specialist |
+| **ai** | 23 | Harnesses (Claude Code, Codex, Copilot, Cursor, pi, Antigravity), agent SDKs (Claude/OpenAI/Google), model APIs + inference providers (Bedrock, Vertex, Azure, OpenRouter), MCP, Agent Skills, plugins, AI security, sandboxing, Unsloth fine-tuning, datasets, evals | ai-specialist |
 | **ai-models** | 23 | [63 model identities](plugins/ai-models/README.md) across frontier, general-purpose, reasoning, coding, open-weight and decision model families; source-traced versions, adoption evidence and selection tradeoffs | ai-models-specialist |
 | **os** | 20 | Windows Server/Client, RHEL, Ubuntu, Debian, SLES, Rocky/Alma, macOS + Hyper-V, SELinux, WSL, failover clustering | os-specialist |
 | **etl** | 19 | Airflow, dbt, Spark, Kafka (pipelines), SSIS, ADF, Glue, Fivetran, NiFi, DuckDB | etl-specialist |

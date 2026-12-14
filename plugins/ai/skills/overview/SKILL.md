@@ -129,7 +129,7 @@ Read `references/context-engineering.md` for the full principles plus how a ship
 
 ## Harness landscape
 
-This section is the comparison grid only. Operational depth for each harness lives in its own skill — `claude-code`, `codex`, `github-copilot`, `cursor`, `pi` — so answer "which one / how do they differ" here and route "how do I configure or run it" there. Gemini CLI has no dedicated skill; its coverage below and in `references/harness-landscape.md` is its only home.
+This section is the comparison grid only. Operational depth for each harness lives in its own skill — `claude-code`, `codex`, `github-copilot`, `cursor`, `pi`, `antigravity` — so answer "which one / how do they differ" here and route "how do I configure or run it" there. Gemini CLI has no dedicated skill; its coverage below and in `references/harness-landscape.md` is its only home. Google's Antigravity CLI (`agy`) is a separate product with its own skill, `antigravity`.
 
 Three major CLI coding-agent harnesses are compared below (grid written 2026-08-05; Codex rows re-checked 2026-12-14; Gemini CLI is now scoped to Gemini Code Assist Standard/Enterprise licenses, with free individual access moved to Google's Antigravity CLI `agy` on 2026-06-18 — see `references/harness-landscape.md`). They have converged on the same shape — a memory/instruction file, a layered config file, MCP for external tools, a sandbox plus approval policy, a headless mode, and admin-managed enterprise overrides — so evaluate on that grid rather than on feature lists.
 

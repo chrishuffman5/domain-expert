@@ -74,6 +74,18 @@
       "should_trigger": false
     },
     {
+      "id": "antigravity-pos",
+      "skill": "antigravity",
+      "prompt": "My agy -p job in GitHub Actions exits 0 but never edits anything, and GEMINI_API_KEY seems to be ignored - how do I set up Antigravity CLI auth and permissions for CI?",
+      "should_trigger": true
+    },
+    {
+      "id": "antigravity-neg",
+      "skill": "antigravity",
+      "prompt": "How do I configure Claude Code's settings.json permissions and hooks so headless claude -p runs work in CI? (near-miss: same headless-CI permissions shape, but this is Claude Code; routes to the `claude-code` sibling)",
+      "should_trigger": false
+    },
+    {
       "id": "claude-agent-sdk-pos",
       "skill": "claude-agent-sdk",
       "prompt": "I'm building a Python service with claude-agent-sdk that runs one agent per customer request. How do I define a custom tool with @tool and create_sdk_mcp_server, pre-approve it so it doesn't hit a permission prompt, and resume the same session after my worker process restarts?",
