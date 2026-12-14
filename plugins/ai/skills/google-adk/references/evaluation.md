@@ -105,8 +105,16 @@ async def test_agent():
 
 For eval methodology that is not ADK-specific — suite design, judge prompts, regression gating, statistical confidence — use the `evals` sibling skill.
 
+## Newer eval features (Python release notes, not yet in the fetched docs)
+
+> Source: https://github.com/google/adk-python/releases
+
+v2.14.0 graduated eval from experimental and added multi-run eval and `ToolArgsMatcher`; v2.15.0 added pass@k and pass^k metrics and partial-credit tool-parameter matching; v2.10.0 added efficiency metrics and made `AgentEvaluator` raise when no cases run. Verify flags on the user's installed version before quoting.
+
 ## Sources
 
+- https://github.com/google/adk-python/releases
 - https://adk.dev/evaluate/
 
 Fetched: 2026-08-05
+Re-verified 2026-12-14: https://github.com/google/adk-python/releases (eval items only; adk.dev/evaluate/ not re-fetched)

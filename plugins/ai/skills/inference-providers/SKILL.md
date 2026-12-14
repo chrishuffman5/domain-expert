@@ -10,7 +10,7 @@ Same weights, different control plane. A cloud or aggregator changes your auth, 
 
 ## Volatility rule — verify before you quote
 
-Model IDs, region availability, per-token rates, premium multipliers, deployment SKU names, and feature-parity lists all move. Every fact here is a snapshot of vendor docs on **2026-08-05**, with exact source URLs at the bottom of each file.
+Model IDs, region availability, per-token rates, premium multipliers, deployment SKU names, and feature-parity lists all move. Every fact here is a snapshot of vendor docs on **2026-08-05** (Bedrock Claude model IDs/endpoints and the FTU rule re-verified **2026-12-14**; other platform sections not yet re-checked unless their file says "Re-verified"), with exact source URLs at the bottom of each file.
 
 Re-check the cited URL before putting a model ID into production config, a price into a budget, or a "not supported on X" claim into a design doc. Never quote a figure for a platform or model this skill does not list — say it is unverified and point at the vendor's page.
 
@@ -81,7 +81,7 @@ Always model reserved capacity as a floor cost, not a discount. Bedrock PT bills
 
 ## Amazon Bedrock in one page
 
-Endpoints: `bedrock-runtime` carries **Converse/ConverseStream** (model-agnostic, recommended for new work) and **InvokeModel/InvokeModelWithResponseStream** (provider-specific JSON bodies). A newer **`bedrock-mantle`** endpoint exposes an OpenAI-style Responses API, Chat Completions, and an Anthropic Messages API directly.
+Endpoints: `bedrock-runtime` carries **Converse/ConverseStream** (model-agnostic, recommended for new work) and **InvokeModel/InvokeModelWithResponseStream** (provider-specific JSON bodies). The **`bedrock-mantle`** endpoint exposes an OpenAI-style Responses API, Chat Completions, and the Anthropic Messages API directly (`https://bedrock-mantle.{region}.api.aws/anthropic/v1/messages`, IDs like `anthropic.claude-opus-5-5`, no inference-profile prefix) and is where most 5.x Claude models live; **Fable 5.2 and Mythos 5.2 are bedrock-runtime only**. AWS now also serves the OpenAI Responses API on `bedrock-runtime` and recommends it for new OpenAI-shaped work.
 
 Directives:
 
@@ -89,9 +89,9 @@ Directives:
 - Converse **rewrites your input into a model-specific prompt template for Mistral and Meta models**. InvokeModel does not. Behavioral differences between the two APIs on those families are expected, not a bug.
 - IAM actions differ per endpoint: `bedrock:InvokeModel*` etc. for `bedrock-runtime`, `bedrock-mantle:CreateInference` etc. for `bedrock-mantle`. `AmazonBedrockFullAccess` does **not** cover mantle — that is `AmazonBedrockMantleInferenceAccess`.
 - Model access is enabled by default now; Bedrock **auto-subscribes** you in AWS Marketplace on first invoke, which can take up to 15 minutes and throws transient `AccessDeniedException` in that window. Do not debug a fresh account's first 401/403 as a policy bug before waiting it out.
-- **Anthropic models require a one-time first-time-use form** per account or Org management account before first invocation. It does not apply on `bedrock-mantle`.
+- **Anthropic models earlier than Claude Opus 4.7 require a one-time first-time-use form** per account or Org management account before first invocation. It does not apply to Opus 4.7 and later, nor on `bedrock-mantle`.
 - To actually block a model, **Deny `bedrock:InvokeModel*` on the foundation-model ARN**. Denying `aws-marketplace:Subscribe` does not work, and `DeleteFoundationModelAgreement` is silently undone by the next invoke.
-- Newer Claude models cannot be called by bare base model ID at all — they require an inference-profile ID (`us.anthropic....`) or ARN, and return an explicit "on-demand throughput isn't supported" error otherwise.
+- On `bedrock-runtime`, newer Claude models cannot be called by bare base model ID at all — they require an inference-profile ID (`global.`/`us.`/`eu.`/`jp.`/`au.anthropic....`) or ARN, and return an explicit "on-demand throughput isn't supported" error otherwise. SDK default API version `2026-10-21` is rejected on Bedrock for models 4.6 and lower — pin the older SDK major for them (details in `references/bedrock.md`).
 - Bedrock caps request payloads at **20 MB**, which large PDFs and image batches hit before any token limit.
 
 Guardrails, PrivateLink, full IAM policy bodies, entitlement API sequence, and the Claude model-ID table are in `references/bedrock.md`.
@@ -106,12 +106,12 @@ POST https://{host}/v1/projects/${PROJECT_ID}/locations/${LOCATION}/publishers/a
 
 Directives:
 
-- The model goes **in the URL path, not the request body**, and `anthropic_version` moves **into the body** with the fixed value `"vertex-2023-10-16"`. Those two edits are the entire porting diff from the first-party Messages API for Claude.
+- The model goes **in the URL path, not the request body**, and `anthropic_version` moves **into the body** with the value `"vertex-2023-10-16"` (Anthropic's 2026-12-14 page also accepts API version `2026-10-21` for raw cURL; SDKs set it for you). Those two edits are the entire porting diff from the first-party Messages API for Claude.
 - **The host changes with the location type** — `aiplatform.googleapis.com` for `global`, `aiplatform.us.rep.googleapis.com` for multi-region, `us-east5-aiplatform.googleapis.com` for regional. Pointing the wrong host at the right location is the most common 404.
-- Vertex model IDs use `@date` snapshot suffixes for older Claude models (`claude-sonnet-4-5@20250929`) and bare names for newer ones (`claude-opus-5`). They match neither Bedrock's ARN-versioned IDs nor always the first-party IDs.
+- Vertex model IDs use `@date` snapshot suffixes for older Claude models (`claude-opus-4-5@20251101`, `claude-haiku-4-5@20251001`) and bare names for newer ones (`claude-opus-5-5`, `claude-sonnet-5-5`). They match neither Bedrock's ARN-versioned IDs nor always the first-party IDs.
 - Payload cap is **30 MB** — larger than Bedrock's 20 MB, so a document pipeline that works on Vertex can fail on Bedrock.
 - Vertex supports the **web search server tool** for Claude; Bedrock does not. This is the one significant parity split between the two clouds.
-- Google is renaming this surface to **Gemini Enterprise Agent Platform**; docs live under both `vertex-ai/` and `gemini-enterprise-agent-platform/` paths and `cloud.google.com` 301s to `docs.cloud.google.com`. Treat the names as the same product.
+- Anthropic now documents two Google Cloud offerings ("Google managed" = this Vertex/Agent Platform path; "Anthropic managed" via `claude.googleapis.com` with `AnthropicGoogleCloud`; see `references/vertex-ai.md`). Google is renaming this surface to **Gemini Enterprise Agent Platform**; docs live under both `vertex-ai/` and `gemini-enterprise-agent-platform/` paths and `cloud.google.com` 301s to `docs.cloud.google.com`. Treat the names as the same product.
 
 Endpoint/host table, model IDs, auth, and parity detail in `references/vertex-ai.md`.
 
@@ -137,13 +137,13 @@ One OpenAI-compatible endpoint — `https://openrouter.ai/api/v1/chat/completion
 
 Directives:
 
-- Distinguish **provider routing** (which host serves a given model) from **model routing** (`openrouter/auto-beta` picking *which model* to use). They are separate features with separate config.
-- Default behavior with no `provider` object is **price-weighted load balancing** across hosts, skipping endpoints unstable in the last 30 seconds. Setting `sort` or `order` **turns that off** — you own routing from then on.
+- Distinguish **provider routing** (which host serves a given model) from **model routing** (`openrouter/auto`, `openrouter/auto-code`, or the experimental `openrouter/auto-beta` picking *which model* to use). They are separate features with separate config.
+- Default behavior with no `provider` object is **weighted load balancing** across hosts (effective price, throughput, latency, 429 rate, reliability, tool-call quality) that sticks to one provider while its prompt cache is warm. Setting `sort`, `order`, a `:nitro`/`:floor` shortcut, or using BYOK **turns that off** — you own routing from then on.
 - Compliance routing is a first-class filter, not an afterthought: `zdr: true` for Zero-Data-Retention endpoints, `data_collection: "deny"` to exclude hosts with non-transient logging, `quantizations` to refuse degraded weights. Set `quantizations` on any eval or production workload where output quality must be stable — silently landing on an int4 host is a real failure mode.
 - Use `require_parameters: true` whenever your request uses non-universal parameters, or a host that ignores them will serve you silently different behavior.
 - Read `model` and `native_finish_reason` off every response. `model` tells you who actually served it; without logging it, you cannot reproduce or attribute a bad output.
-- **BYOK** is the lever for "keep the routing layer, pay vendor rates": your own provider credentials, **5% of the equivalent OpenRouter cost**, waived under 1,000,000 BYOK requests/month. Budget guardrails **exclude BYOK spend by default** — turn inclusion on or your caps do not cap.
-- Rate limits are **account-global**. Minting more API keys or accounts does not raise them. Insufficient balance is **HTTP 402**, not 429.
+- **BYOK** is the lever for "keep the routing layer, pay vendor rates": your own provider credentials, **5% of the equivalent OpenRouter cost**, with a plan-based free allowance measured in inference cost (pay-as-you-go: $25,000/month). Guardrail and workspace budgets **exclude BYOK spend by default** — turn inclusion on or your caps do not cap.
+- Rate limits are **account-global**. Minting more API keys or accounts does not raise them. Insufficient balance is **HTTP 402**, not 429 (read `error.metadata.limit_source`); budget-limit hits are **403**.
 
 Full routing-field table, auto-router mechanics, session stickiness, and free-tier limits in `references/openrouter.md`.
 
@@ -168,20 +168,20 @@ Never quote a per-request cost from a per-token rate alone. Sum:
 4. Batch discount where it applies — 50% on Bedrock batch inference and Foundry `GlobalBatch`/`DataZoneBatch`.
 5. Reserved capacity as a **fixed hourly floor**, not a discount — Bedrock PT bills until deleted.
 6. Platform add-ons metered separately: Bedrock Guardrails (~$0.15/1,000 text units), Bedrock-integrated web search (~$12/1,000 queries), Knowledge Bases storage and retrieval, Foundry Content Safety.
-7. Aggregator margin: OpenRouter BYOK adds 5% above the underlying provider's rate (waived under 1M req/month). Its non-BYOK credit margin is **not documented in the corpus** — treat it as unverified.
+7. Aggregator margin: OpenRouter BYOK adds 5% above the underlying provider's rate (free allowance now plan-based, $25,000/month list-price cost on pay-as-you-go). Its non-BYOK credit margin is **not documented in the corpus** — treat it as unverified.
 
 ## Common failure modes
 
 | Symptom | Cause | Fix |
 |---|---|---|
 | `AccessDeniedException` on a brand-new AWS account's first call | Marketplace auto-subscription still propagating (up to 15 min) | Wait and retry before touching IAM |
-| Anthropic model 403s on Bedrock, IAM looks correct | One-time first-time-use form not submitted for the account/Org | Submit the FTU form, or call via `bedrock-mantle` |
+| Anthropic model (pre-Opus 4.7) 403s on Bedrock, IAM looks correct | One-time first-time-use form not submitted for the account/Org | Submit the FTU form, or call via `bedrock-mantle` |
 | "Invocation of model ID … with on-demand throughput isn't supported" | Called a base model ID for a model that is inference-profile-only | Use the `us.`/`global.` profile ID or ARN |
 | Cross-region request fails despite an allowed source Region | SCP blocks one destination Region in the profile | Allow all destinations; global profiles also need `aws:RequestedRegion: "unspecified"` |
 | Deny on `aws-marketplace:Subscribe` did not block a model | Bedrock auto-subscribes in the background | Deny `bedrock:InvokeModel*` on the model ARN via SCP/IAM |
 | Provisioned Throughput rejected with a cross-region profile | PT and inference profiles are mutually exclusive | Pick one purchase path |
 | 404 on Vertex `rawPredict` | Host does not match the location type | Match host to `global` / multi-region / regional |
-| Vertex 400 on a request that works first-party | `model` still in the body, or `anthropic_version` wrong/missing | Model in the URL; `anthropic_version: "vertex-2023-10-16"` in the body |
+| Vertex 400 on a request that works first-party | `model` still in the body, or `anthropic_version` wrong/missing | Model in the URL; `anthropic_version` in the body (`vertex-2023-10-16` or `2026-10-21`) |
 | Vertex Provisioned Throughput unavailable | Using a global or multi-region endpoint | PT requires a regional endpoint |
 | Foundry 404 with a valid model | Passed the catalog model ID instead of the deployment name | Use the deployment name in `model` |
 | Foundry 403 with a valid key | Missing **Cognitive Services User** (Entra) or RG Contributor/Owner | Grant the role |
@@ -228,7 +228,12 @@ Stated plainly rather than guessed:
 - https://docs.aws.amazon.com/bedrock/latest/userguide/usingVPC.html
 - https://aws.amazon.com/bedrock/pricing/
 - https://platform.claude.com/docs/en/api/claude-on-amazon-bedrock
+- https://platform.claude.com/docs/en/build-with-claude/claude-in-amazon-bedrock
+- https://platform.claude.com/docs/en/build-with-claude/claude-on-amazon-bedrock-legacy
+- https://docs.aws.amazon.com/bedrock/latest/userguide/bedrock-mantle.html
 - https://platform.claude.com/docs/en/api/claude-on-vertex-ai
+- https://platform.claude.com/docs/en/build-with-claude/claude-models-on-google-cloud/google-managed
+- https://platform.claude.com/docs/en/build-with-claude/claude-in-microsoft-foundry
 - https://platform.claude.com/docs/en/about-claude/pricing
 - https://docs.cloud.google.com/vertex-ai/generative-ai/docs/partner-models/use-claude
 - https://docs.cloud.google.com/vertex-ai/generative-ai/docs/model-garden/explore-models
@@ -245,3 +250,4 @@ Stated plainly rather than guessed:
 - https://openrouter.ai/docs/api-reference/limits
 
 Fetched: 2026-08-05
+Re-verified 2026-12-14 (this file edited for Bedrock, Vertex and Foundry Claude details and OpenRouter routing/BYOK/limits; Google Cloud pages not re-checked; OpenRouter pages: https://openrouter.ai/docs/api-reference/limits, .../features/provider-routing, .../features/model-routing, .../use-cases/byok; Claude/AWS/Microsoft pages: https://platform.claude.com/docs/en/build-with-claude/claude-in-amazon-bedrock.md, https://platform.claude.com/docs/en/build-with-claude/claude-on-amazon-bedrock-legacy.md, https://docs.aws.amazon.com/bedrock/latest/userguide/model-access.html, .../bedrock-mantle.html, .../cross-region-inference.html

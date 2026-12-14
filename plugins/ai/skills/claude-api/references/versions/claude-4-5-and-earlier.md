@@ -1,6 +1,6 @@
 # Model Generation: Claude 4.5 and Earlier
 
-Covers Opus 4.5 (`claude-opus-4-5-20251101`), Sonnet 4.5 (`claude-sonnet-4-5-20250929`), Haiku 4.5 (`claude-haiku-4-5-20251001`), and the retired Opus 4.1 / Opus 4 / Sonnet 4 / Haiku 3.5. Read when maintaining an older integration or planning a migration off one.
+Covers Opus 4.5 (`claude-opus-4-5-20251101`), Sonnet 4.5 (`claude-sonnet-4-5-20250929`), Haiku 4.5 (`claude-haiku-4-5-20251001`), and the retired Opus 4.1 / Opus 4 / Sonnet 4 / Haiku 3.5. **Sonnet 4.5 was retired Nov 30, 2026 (except Bedrock `bedrock-runtime`); Opus 4.5 is deprecated with retirement Jan 22, 2027; Opus 4.1 retired Aug 5, 2026.** Read when maintaining an older integration or planning a migration off one.
 
 ## Capability envelope
 
@@ -77,3 +77,4 @@ On 4.5 and earlier, resume an interrupted stream by re-sending the captured part
 - https://platform.claude.com/docs/en/agents-and-tools/tool-use/tool-search-tool
 
 Fetched: 2026-08-05
+Re-verified 2026-12-14: https://platform.claude.com/docs/en/release-notes/overview.md (retirements only; rest of file not re-checked)

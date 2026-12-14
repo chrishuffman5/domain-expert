@@ -188,7 +188,7 @@ If the marketplace is not found: `/plugin marketplace add anthropics/claude-plug
 
 If Claude does not trigger your skill: check that the description includes natural user keywords, verify it appears via "What skills are available?", try rephrasing to match the description, or invoke directly with `/skill-name`. If it triggers too often: make the description more specific or set `disable-model-invocation: true`.
 
-The skill listing (names + descriptions loaded into context) is budgeted at **1% of the model's context window** by default (`skillListingBudgetFraction`, e.g. `0.02` for 2%; or the `SLASH_COMMAND_TOOL_CHAR_BUDGET` env var for a fixed char count). On overflow, descriptions are dropped starting with the least-invoked skills. `/doctor` estimates the listing's context cost. Each entry's combined `description` + `when_to_use` text is separately capped at 1,536 chars (`skillListingMaxDescChars`).
+The skill listing (names + descriptions loaded into context) is budgeted at **1% of the model's context window** by default (`skillListingBudgetFraction`, e.g. `0.02` for 2%; or the `SLASH_COMMAND_TOOL_CHAR_BUDGET` env var for a fixed char count). Set low-priority skills to `"name-only"` in `skillOverrides` to list them without a description, and run `/skill-doctor` to find unused skills. On overflow, descriptions are dropped starting with the least-invoked skills. `/doctor` estimates the listing's context cost. Each entry's combined `description` + `when_to_use` text is separately capped at 1,536 chars (`skillListingMaxDescChars`; configurable).
 
 ## Sharing
 
@@ -203,3 +203,4 @@ The skill listing (names + descriptions loaded into context) is budgeted at **1%
 - https://code.claude.com/docs/en/skills
 
 Fetched: 2026-08-05
+Re-verified 2026-12-14: https://code.claude.com/docs/en/skills.md

@@ -229,3 +229,4 @@ Redact logs with `OPENAI_AGENTS_DONT_LOG_MODEL_DATA=1` and `OPENAI_AGENTS_DONT_L
 - https://raw.githubusercontent.com/openai/openai-agents-js/main/docs/src/content/docs/guides/tracing.mdx
 
 Fetched: 2026-08-05
+Re-verified 2026-12-14: https://openai.github.io/openai-agents-python/running_agents/, https://openai.github.io/openai-agents-python/streaming/, https://raw.githubusercontent.com/openai/openai-agents-js/main/docs/src/content/docs/guides/running-agents.mdx

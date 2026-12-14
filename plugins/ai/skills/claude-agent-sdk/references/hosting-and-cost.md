@@ -55,7 +55,7 @@ async def main():
 
 ### Long-running tools
 
-TypeScript: `streamInput()` adds turns to an active session; `startup()` pre-warms subprocesses ahead of traffic. Python: `ClaudeSDKClient` holds a session open across turns.
+TypeScript: `streamInput()` adds turns to an active session; `startup()` pre-warms subprocesses ahead of traffic, and `prewarm()` does so when the session's cwd is unknown until its first request. Python: `ClaudeSDKClient` holds a session open across turns.
 
 ### Hybrid skeleton
 
@@ -69,7 +69,7 @@ Shutting a container down without a `SessionStore` configured **loses the transc
 
 **Sandboxing providers to evaluate:** Modal Sandbox, Cloudflare Sandboxes, Daytona, E2B, Fly Machines, Vercel Sandbox. Self-hosted: Docker, gVisor, Firecracker.
 
-**Runtime deps:** Python 3.10+ or Node.js 18+. Both SDKs bundle a native Claude Code binary for most installs; that binary is pinned to the SDK package version, so updating the CLI means updating the SDK. Follow semver — take patches continuously, review the changelog before minors.
+**Runtime deps:** Python 3.10+ or Node.js 18.14+. Both SDKs bundle a native Claude Code binary for most installs; that binary is pinned to the SDK package version, so updating the CLI means updating the SDK. Follow semver — take patches continuously, review the changelog before minors.
 
 **Resources:** **1 GiB RAM, 5 GiB disk, 1 CPU per agent** is a reasonable starting point for a freshly started instance. Memory grows with session length and tool activity — size for real concurrency, not idle baseline.
 
@@ -152,7 +152,7 @@ Also apply per-tenant egress rules at the proxy layer — distinct outbound IPs,
 
 - **`query()` call** — one invocation; can span multiple steps; produces one `result` message at the end.
 - **Step** — one request/response cycle within a call; produces assistant messages with token usage.
-- **Session** — multiple `query()` calls linked by `resume`; each call reports cost independently. There is **no built-in session-level total** — accumulate it yourself.
+- **Session** — multiple `query()` calls linked by `resume`. On Claude Code v2.1.277+ the session's totals are saved to the transcript on normal exit and restored on resume/fork, so each resumed call's `total_cost_usd` already includes earlier spend: read the latest result, do not sum (summing double-counts). Before v2.1.277 each call reported only its own cost. Independent calls (no `resume`/`continue`) must still be summed by you.
 
 ### Field names differ by language
 
@@ -183,7 +183,7 @@ Use `modelUsage`/`model_usage` for whole-tree accounting; `usage` undercounts as
 
 ### Per-step usage — dedupe by message ID
 
-Parallel tool calls share one message ID.
+Parallel tool calls share one message ID. Per-step `output_tokens` on assistant messages is a placeholder — read output tokens from the result message's `usage`/`modelUsage`; deduped per-step values are accurate only for input and cache tokens.
 
 ```typescript
 const seenIds = new Set<string>();
@@ -231,7 +231,7 @@ Default cache TTL is **5 minutes** for API-key auth, Bedrock, Vertex, or Foundry
 options = ClaudeAgentOptions(env={"CLAUDE_CODE_USE_BEDROCK": "1", "ENABLE_PROMPT_CACHING_1H": "1"})
 ```
 
-1-hour-TTL cache writes bill at a higher rate than 5-minute writes — it trades write cost for more read hits. Claude subscription users already get the 1-hour TTL automatically.
+1-hour-TTL cache writes bill at a higher rate than 5-minute writes — it trades write cost for more read hits. Claude subscription users already get the 1-hour TTL on their own turns within included usage. For per-bucket control use `CLAUDE_CODE_PROMPT_CACHE_TTL` (main conversation) and `CLAUDE_CODE_SUBAGENT_PROMPT_CACHE_TTL` (everything else), each `5m` or `1h` and taking precedence over `ENABLE_PROMPT_CACHING_1H`. `costUSD`/`total_cost_usd` apply a 1.1x multiplier for `inference_geo: "us"` responses (TS 0.3.239+/Python 0.2.144+).
 
 ### Output-token discrepancies
 
@@ -243,3 +243,4 @@ If the same message ID reports different `output_tokens` values, use the highest
 - https://code.claude.com/docs/en/agent-sdk/cost-tracking
 
 Fetched: 2026-08-05
+Re-verified 2026-12-14: https://code.claude.com/docs/en/agent-sdk/hosting, https://code.claude.com/docs/en/agent-sdk/cost-tracking

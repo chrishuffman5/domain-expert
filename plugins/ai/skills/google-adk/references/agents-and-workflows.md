@@ -179,7 +179,7 @@ A coordinator agent delegates to specialized subagents; **modes** control subage
 
 **Chat mode (default)** — full user interaction permitted, manual return to the parent required, not recommended for structured workflows.
 
-**Task mode** — user interaction limited to clarifications; automatic return when the agent calls `finish_task`; **currently disabled in graph-based workflows** (noted against Python v2.0.0).
+**Task mode** — user interaction limited to clarifications; automatic return when the agent calls `finish_task`; documented as disabled in graph-based workflows when first fetched (2026-08, Python v2.0.0); the 2026-12-14 collaboration page no longer states this and says task/single-turn agents can be workflow graph nodes - verify on your version.
 
 **Single-turn mode** — no user interaction; automatic return immediately after task completion; supports parallel execution of multiple subagents.
 
@@ -200,7 +200,7 @@ coordinator = Agent(
 
 **Context isolation**: each task-mode or single-turn-mode agent operates in its own session branch. Parallel agents cannot observe each other's context; the parent receives aggregated results only.
 
-**Known constraints as of 2026-08-05**: task-mode agents cannot themselves have subagents; task mode is disabled for graph workflows in the current Python release.
+**Known constraints as of 2026-12-14**: task-mode agents must be leaf agents (cannot have subagents); chat and task modes do not support parallel execution; do not set `mode` on a root agent. The earlier "task mode disabled for graph workflows" note is no longer on the docs page.
 
 ## Managed agents
 
@@ -224,3 +224,4 @@ A managed agent is "an agent whose reasoning, tools, and execution environment a
 - https://adk.dev/workflows/collaboration/
 
 Fetched: 2026-08-05
+Re-verified 2026-12-14: https://adk.dev/workflows/collaboration/

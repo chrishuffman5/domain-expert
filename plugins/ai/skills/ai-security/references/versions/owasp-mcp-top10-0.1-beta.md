@@ -6,7 +6,7 @@ Read before reviewing any MCP server deployment, evaluating a third-party server
 
 > Source: https://owasp.org/www-project-mcp-top-10/
 
-As of **2026-08-05** this project is at **Beta Release (Phase 3), Version 0.1**. It is OWASP's first dedicated Top 10 for Model Context Protocol implementations. Identifiers, names, and ordering may change before a stable release — never present `MCP0x` numbering to an auditor as a settled standard the way you would the LLM Top 10. Re-check the live project page before publishing a report that depends on the exact list.
+As of **2026-08-05** this project is at **Beta Release (Phase 3), Version 0.1**. Re-checked 2026-12-14: the page still says Phase 3 "Beta Release and Pilot Testing" (Phase 4 Final Release and Phase 5 Continuous Improvement are listed as upcoming, undated); the page itself no longer shows a "0.1" version string, and entries are labelled `MCP0x:2025`. It is OWASP's first dedicated Top 10 for Model Context Protocol implementations. Identifiers, names, and ordering may change before a stable release — never present `MCP0x` numbering to an auditor as a settled standard the way you would the LLM Top 10. Re-check the live project page before publishing a report that depends on the exact list.
 
 ## The ten categories
 
@@ -19,7 +19,7 @@ As of **2026-08-05** this project is at **Beta Release (Phase 3), Version 0.1**.
 | MCP03 | Tool Poisoning | Adversaries compromise tools/plugins or their outputs by injecting malicious, misleading, or biased context that manipulates model behavior. | Validate tool authenticity, monitor for schema poisoning, detect fake tools. |
 | MCP04 | Software Supply Chain Attacks & Dependency Tampering | Compromised dependencies introduce backdoors and alter agent behavior. | Signed components, dependency monitoring, provenance tracking. |
 | MCP05 | Command Injection & Execution | Agents construct and execute system commands from untrusted input without proper validation. | Sanitize all inputs, sandbox execution, validate command construction. |
-| MCP06 | Intent Flow Subversion | Malicious instructions embedded in context hijack the "Intent Flow," steering the agent toward attacker goals — the MCP framing of confused-deputy attacks. | Separate critical instructions from retrieved context; implement intent verification. |
+| MCP06 | Intent Flow Subversion (the live page now titles it "Prompt Injection via Contextual Payloads"; its URL slug still says Intent-Flow-Subversion) | Malicious instructions embedded in context hijack the "Intent Flow," steering the agent toward attacker goals — the MCP framing of confused-deputy attacks. | Separate critical instructions from retrieved context; implement intent verification. |
 | MCP07 | Insufficient Authentication & Authorization | Weak identity verification and access controls across multi-agent ecosystems expose attack paths. | Strong authentication, role-based access control, identity validation. |
 | MCP08 | Lack of Audit and Telemetry | Limited logging prevents detection and investigation of unauthorized activity. | Detailed logs of tool invocations, context changes, and user-agent interactions. |
 | MCP09 | Shadow MCP Servers | Unapproved MCP server deployments operate outside formal security governance, often with weak credentials. | Discovery controls, governance policies, secure baseline configurations. |
@@ -51,3 +51,4 @@ Community analysis referenced alongside the official project holds that **tool p
 - https://owasp.org/www-project-mcp-top-10/
 
 Fetched: 2026-08-05
+Re-verified 2026-12-14: https://owasp.org/www-project-mcp-top-10/

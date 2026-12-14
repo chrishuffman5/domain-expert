@@ -10,7 +10,7 @@ Jev is TypeSafe AI's hosted "System One" model. You send one `state` plus a map 
 
 ## Volatility rule
 
-Every fact here is a snapshot as of **2026-11-13**. Jev shipped 2026-09-15 and 1.14 followed on 2026-10-14; aliases, prices ("may be subsidized"), per-org rate limits, gateway surfaces (several `alpha`, `experimental` or preview) and competitor products all moved within weeks.
+Every fact here is a snapshot as of **2026-11-13** (model list, aliases, price, and SDK versions re-checked 2026-12-14: still no model newer than `jev-1.14.0`; Python SDK moved to 0.7.6). Jev shipped 2026-09-15 and 1.14 followed on 2026-10-14; aliases, prices ("may be subsidized"), per-org rate limits, gateway surfaces (several `alpha`, `experimental` or preview) and competitor products all moved within weeks.
 - Always re-check the cited URL before committing a model id, price or limit to config.
 - Never state a figure this skill marks **not stated** or **unverified**. Say so and point to the page to check.
 
@@ -179,7 +179,7 @@ The direct provider reads `TYPESAFE_AI_API_KEY` (not `TYPESAFE_API_KEY`). Confid
 | Route | Endpoint / call | Credential | Model id |
 |---|---|---|---|
 | Direct HTTP | `POST https://api.typesafe.ai/v1/systemone` | `Authorization: Bearer $TYPESAFE_API_KEY` | `"model"` **in the body**: `jev-1.14.0`, `jev-latest` |
-| Python | `pip install typesafe-sdk` (0.7.5, Py ≥ 3.10); `TypeSafeClient().system_one(...)` | `TYPESAFE_API_KEY` | default `jev-latest` |
+| Python | `pip install typesafe-sdk` (0.7.6, Py ≥ 3.11 per PyPI metadata); `TypeSafeClient().system_one(...)` | `TYPESAFE_API_KEY` | default `jev-latest` |
 | JS/TS | `npm install @typesafe-ai/sdk` (0.7.0, **Node ≥ 22**); `new TypeSafeClient().systemOne(...)` | `TYPESAFE_API_KEY` | default `jev-latest` |
 | Cloudflare Workers AI | `env.AI.run('typesafe/jev-1.14.0', {...})`; REST `.../ai/run` with model in the body | binding or CF token | `typesafe/jev` = **1.13**, `typesafe/jev-1.14.0` |
 | Vercel AI Gateway | `https://ai-gateway.vercel.sh/typesafe/v1/systemone`, `/v1/decisions`, AI SDK | `AI_GATEWAY_API_KEY` / OIDC | `typesafe-ai/jev`, `typesafe-ai/jev-1.14.0` |
@@ -191,7 +191,7 @@ Route directives:
 - **Never state a Cloudflare billing path or rate limit for jev.** No Cloudflare page ties jev to Neurons, Workers Paid or Unified Billing credits; say "not stated".
 - **jev is not on AWS Bedrock, Microsoft Foundry, Vertex AI, OCI or watsonx** (clean catalog negatives, 2026-11-13). AWS, Azure and GCP Marketplace searches are **unverified**, not denied.
 - **Reject the AWS Marketplace "JEV-27B Decision Model" (seller Warp Drive)**: a self-hosted AMI with no TypeSafe connection, not jev. **Never use the `jevai.info` endpoint** from a community AWS article; the only official endpoint is `api.typesafe.ai`.
-- **Disable SDK compression for gateways that reject it.** Python 0.7.5 and JS 0.7.0 zstd-compress bodies ≥ 1 KiB by default, and TypeSafe warns "non-official APIs may not support it yet."
+- **Disable SDK compression for gateways that reject it.** Python 0.7.5+ and JS 0.7.0 zstd-compress bodies ≥ 1 KiB by default, and TypeSafe warns "non-official APIs may not support it yet."
 - **Never set `dangerouslyAllowBrowser: true`** in production; it exposes the key client-side.
 - **Do not plan for streaming or batch.** The OpenAPI spec has only `POST /v1/systemone` and `GET /v1/models`.
 - **Never assume SDK parity.** Python has `response_model`; JS has none. Score `criteria` is a list in both since 0.6.0.
@@ -341,3 +341,4 @@ Shapes, verbatim run commands and fallback facts: `references/decision-model-alt
 - https://github.com/ollama/ollama/releases/tag/v0.35.0
 
 Fetched: 2026-11-13
+Re-verified 2026-12-14: https://docs.typesafe.ai/models.md, https://docs.typesafe.ai/changelog.md, https://docs.typesafe.ai/llms.txt, https://typesafe.ai/blog, https://pypi.org/pypi/typesafe-sdk/json, https://registry.npmjs.org/@typesafe-ai/sdk, https://docs.typesafe.ai/sdk/python/changelog.md

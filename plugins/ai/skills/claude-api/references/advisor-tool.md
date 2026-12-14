@@ -8,20 +8,20 @@ Read when a cheap executor model needs strategic guidance from a stronger model 
 
 A faster/cheaper **executor** consults a higher-intelligence **advisor** mid-generation, inside one `/v1/messages` request. Good fit: long-horizon agentic work (coding agents, computer use, multistep research) where most turns are mechanical but planning quality decides the outcome. Poor fit: single-turn Q&A, pure pass-through model routing, or workloads where every turn needs full advisor capability — in those cases just run the stronger model.
 
-Beta header as of 2026-08-05: **`advisor-tool-2026-03-01`**.
+Beta header (re-verified 2026-12-14): **`advisor-tool-2026-03-01`**.
 
 ```json
 {
   "model": "claude-sonnet-5",
   "max_tokens": 4096,
-  "tools": [{"type": "advisor_20260301", "name": "advisor", "model": "claude-fable-5"}],
+  "tools": [{"type": "advisor_20260301", "name": "advisor", "model": "claude-opus-5-5"}],
   "messages": [{"role": "user", "content": "Build a concurrent worker pool in Go with graceful shutdown."}]
 }
 ```
 
-With Opus 5, Fable 5, or Mythos 5 as advisor, the result content is `advisor_redacted_result` — encrypted, readable by the executor server-side but not by your client. Use `claude-opus-4-8` as advisor when you need plaintext `advisor_result` for logging or evaluation.
+With Fable/Mythos 5.2, Sonnet 5.5, Opus 5.5, Haiku 5.5, Fable/Mythos 5.1, Opus 5, Fable 5 or Mythos 5 as advisor, the result content is `advisor_redacted_result` — encrypted, readable by the executor server-side but not by your client. Plaintext `advisor_result` comes only from advisors such as Opus 4.8, 4.7, 4.6; those are valid only for executors whose table row lists them (not Opus 5.5 / Fable 5.2 executors).
 
-Availability: beta on the Claude API and Claude Platform on AWS. **Not** on Amazon Bedrock, Google Cloud, or Microsoft Foundry.
+Availability (beta): Claude API, Claude Platform on AWS, and Claude Models on Google Cloud (Anthropic managed). Not on Amazon Bedrock or Microsoft Foundry.
 
 ## Mechanics
 
@@ -61,7 +61,7 @@ Successful response:
 }
 ```
 
-Result variants (discriminated union on `content.type`): `advisor_result` (`text`, `stop_reason`) for plaintext advisors like Opus 4.8; `advisor_redacted_result` (`encrypted_content`, `stop_reason`) for Opus 5 / Fable 5 / Mythos 5. `stop_reason` appears only when the tool definition sets `max_tokens`. Round-trip content verbatim; branch on `content.type` if you swap advisor models mid-conversation.
+Result variants (discriminated union on `content.type`): `advisor_result` (`text`, `stop_reason`) for plaintext advisors like Opus 4.8; `advisor_redacted_result` (`encrypted_content`, `stop_reason`) for Fable/Mythos 5.x, Opus 5.5/5, Sonnet 5.5 and Haiku 5.5 advisors. `stop_reason` appears only when the tool definition sets `max_tokens`. Round-trip content verbatim; branch on `content.type` if you swap advisor models mid-conversation.
 
 Errors do not fail the request — the executor continues without advice: `max_uses_exceeded`, `too_many_requests` (advisor sub-inference throttled), `overloaded`, `prompt_too_long` (transcript exceeded the advisor's context), `execution_time_exceeded`, `unavailable`. A rate limit on the *executor* is different: that fails the whole request with HTTP 429.
 
@@ -73,15 +73,18 @@ The advisor must be Claude Sonnet 4.6 or more capable, and at least as capable a
 
 | Executor | Valid advisors |
 |---|---|
-| Claude Haiku 4.5 | Mythos 5, Fable 5, Opus 5, Opus 4.8, Opus 4.7, Opus 4.6, Sonnet 5, Sonnet 4.6 |
-| Claude Sonnet 4.6 | Mythos 5, Fable 5, Opus 5, Opus 4.8, Opus 4.7, Opus 4.6, Sonnet 5, Sonnet 4.6 |
-| Claude Sonnet 5 | Mythos 5, Fable 5, Opus 5, Opus 4.8, Opus 4.7, Sonnet 5 |
-| Claude Opus 4.6 | Mythos 5, Fable 5, Opus 5, Opus 4.8, Opus 4.7, Opus 4.6, Sonnet 5 |
-| Claude Opus 4.7 | Mythos 5, Fable 5, Opus 5, Opus 4.8, Opus 4.7 |
-| Claude Opus 4.8 | Mythos 5, Fable 5, Opus 5, Opus 4.8, Opus 4.7 |
-| Claude Opus 5 | Mythos 5, Fable 5, Opus 5 |
-| Claude Fable 5 | Fable 5, Opus 5 |
-| Claude Mythos 5 | Mythos 5, Opus 5 |
+| Claude Fable 5.2, Mythos 5.2 | Mythos 5.2, Fable 5.2 |
+| Claude Opus 5.5 | Mythos 5.2, Fable 5.2, Mythos 5.1, Fable 5.1, Mythos 5, Fable 5, Opus 5.5, Opus 5 |
+| Claude Sonnet 5.5 | the Opus 5.5 set plus Sonnet 5.5 |
+| Claude Haiku 5.5 | the Sonnet 5.5 set plus Opus 4.8, Opus 4.7, Sonnet 5, Haiku 5.5 |
+| Claude Fable 5.1, Mythos 5.1 | Mythos 5.2, Fable 5.2, Mythos 5.1, Fable 5.1 |
+| Claude Fable 5, Mythos 5, Opus 5 | Mythos 5.2, Fable 5.2, Mythos 5.1, Fable 5.1, Mythos 5, Fable 5, Opus 5.5, Opus 5 |
+| Claude Opus 4.8, Opus 4.7 | the Fable 5 set plus Opus 4.8, Opus 4.7, Sonnet 5.5 |
+| Claude Opus 4.6 | Mythos 5.2 through Opus 4.7, Opus 4.6, Sonnet 5.5, Sonnet 5, Haiku 5.5 |
+| Claude Sonnet 5 | Mythos 5.2 through Opus 4.7, Sonnet 5.5, Sonnet 5, Haiku 5.5 |
+| Claude Sonnet 4.6, Haiku 4.5 | not visible in the 2026-12-14 fetch (page truncated) — check the source page; the 2026-08-05 snapshot listed Opus/Sonnet 5, Opus 4.8/4.7/4.6 and Sonnet 4.6 |
+
+Rule (2026-12-14): advisor must be Sonnet 4.6 or later and at least as capable as the executor. A Fable 5.2/Mythos 5.2 executor accepts only Fable 5.2/Mythos 5.2 (Fable 5.1 as advisor now 400s). Sonnet 5.5 as an executor does not accept Opus 4.8, Opus 4.7 or Sonnet 5 as advisors.
 
 An invalid pair returns `400 invalid_request_error` naming the combination.
 
@@ -107,7 +110,7 @@ Advisor calls bill at the **advisor model's** rates and appear in `usage.iterati
     "input_tokens": 412, "output_tokens": 531,
     "iterations": [
       {"type": "message", "input_tokens": 412, "output_tokens": 89},
-      {"type": "advisor_message", "model": "claude-fable-5", "input_tokens": 823, "output_tokens": 1612},
+      {"type": "advisor_message", "model": "claude-opus-5-5", "input_tokens": 823, "output_tokens": 1612},
       {"type": "message", "input_tokens": 1348, "cache_read_input_tokens": 412, "output_tokens": 442}
     ]
   }
@@ -129,7 +132,7 @@ Two independent layers:
 
 Caching warning: `clear_thinking` with `keep` set to anything other than `"all"` shifts the advisor's quoted transcript each turn, causing advisor-cache misses (a cost problem, not a quality one). Set `keep: "all"` to keep the advisor cache stable. Default `keep` is `{type: "thinking_turns", value: 1}` on earlier Opus/Sonnet and all Haiku models; Opus 4.5+/Sonnet 4.6+ default to keeping all turns.
 
-**Forcing a consult**: `"tool_choice": {"type": "tool", "name": "advisor"}`. This cannot combine with manual extended thinking (`thinking: {"type": "enabled"}` returns 400); adaptive thinking supports forced tool use.
+**Forcing a consult**: `"tool_choice": {"type": "tool", "name": "advisor"}`. This cannot combine with manual extended thinking (`thinking: {"type": "enabled"}` returns 400); adaptive thinking supports forced tool use — **except** Fable/Mythos 5.2, 5.1, Opus 5.5 and Sonnet 5.5 executors, which reject `tool_choice` types `tool` and `any` outright. Editing `tools` mid-conversation (removing the advisor, changing its `model`/`max_uses`/`max_tokens`/`caching`) can 400 in histories with thinking blocks; set `thinking.block_binding.prefix_mismatch_behavior: "drop_block"` (header `thinking-binding-controls-2026-08-01`) afterwards.
 
 **Trimming output (soft)**: address the advisor directly in a user message — it sees system and user messages as quoted context, so direct address lands better than third-person description: `"(Advisor: please keep your guidance under 80 words — I need a focused starting point, not a comprehensive plan.)"` Ask for ~80% of the true ceiling.
 
@@ -155,3 +158,4 @@ Effort pairing: for coding tasks, a Sonnet executor at `medium` effort plus an O
 - https://platform.claude.com/docs/en/agents-and-tools/tool-use/advisor-tool
 
 Fetched: 2026-08-05
+Re-verified 2026-12-14: https://platform.claude.com/docs/en/agents-and-tools/tool-use/advisor-tool.md

@@ -1,6 +1,6 @@
 ---
 name: openai-api
-description: "OpenAI platform API expert: the Responses API (`POST /v1/responses`) as the primary surface, Chat Completions migration posture and the Assistants API sunset, current model IDs and per-MTok pricing (GPT-5.6 sol/terra/luna, GPT-5.x, GPT-4.1, GPT-4o, o-series, embeddings, realtime, image, Sora), function tools and strict mode, built-in tools (web search, file search, code interpreter, computer use, image generation), Structured Outputs via `text.format`, SSE streaming events, conversation state (`previous_response_id` vs the Conversations API), background mode, the Batch API, prompt caching and its 1.25x write fee on GPT-5.6+, rate-limit tiers and headers, the Files and Vector Stores APIs, and the Realtime API. WHEN: \"Responses API\", \"/v1/responses\", \"api.openai.com\", \"OPENAI_API_KEY\", \"openai-python\", \"openai-node\", \"output_text\", \"instructions parameter\", \"previous_response_id\", \"Conversations API\", \"store: false\", \"background: true\", \"starting_after\", \"sequence_number\", \"gpt-5.6\", \"gpt-5.6-sol\", \"gpt-5.6-terra\", \"gpt-5.6-luna\", \"OpenAI pricing\", \"cached_tokens\", \"cache_write_tokens\", \"prompt_cache_key\", \"prompt_cache_breakpoint\", \"prompt_cache_options\", \"text.format\", \"json_schema\", \"strict: true\", \"Structured Outputs\", \"function_call_output\", \"call_id\", \"tool_choice\", \"allowed_tools\", \"parallel_tool_calls\", \"web_search tool\", \"file_search\", \"vector store\", \"code_interpreter container\", \"computer_call\", \"image_generation tool\", \"response.output_text.delta\", \"Batch API\", \"custom_id\", \"x-ratelimit-remaining-tokens\", \"usage tier\", \"Chat Completions migration\", \"response_format\", \"Assistants API sunset\", \"gpt-realtime\", \"gpt-image-2\". Do NOT use for: choosing between OpenAI/Anthropic/Google models on capability or price tiers — that's `model-selection`; Anthropic Messages API mechanics — that's `claude-api`; running GPT models through Azure AI Foundry, Bedrock, Vertex, or OpenRouter — that's `inference-providers`; building agent loops, handoffs, guardrails, or sessions with the OpenAI Agents SDK — that's `openai-agents-sdk`; the Codex CLI/harness — that's `codex`; training or tuning models beyond the eligible-base-model list — that's `fine-tuning`; grading model output or building graders — that's `evals`; the MCP protocol, transports, or writing MCP servers — that's `mcp`; prompt-injection taxonomy and agent threat modeling — that's `ai-security`; container/VM isolation for tool execution — that's `sandboxing`."
+description: "OpenAI platform API expert: the Responses API (`POST /v1/responses`) as the primary surface, Chat Completions migration posture and the Assistants API shutdown, current model IDs and per-MTok pricing (GPT-6.x astra/sol/terra/luna, GPT-5.x, GPT-4.1, GPT-4o, embeddings, realtime/GPT-Live, image), function tools and strict mode, built-in tools (web search, file search, code interpreter, computer use, image generation), Structured Outputs via `text.format`, SSE streaming events, conversation state (`previous_response_id` vs the Conversations API), background mode, the Batch API, prompt caching and its 1.25x write fee on GPT-5.6+, rate-limit tiers and headers, the Files and Vector Stores APIs, and the Realtime API. WHEN: \"Responses API\", \"/v1/responses\", \"api.openai.com\", \"OPENAI_API_KEY\", \"openai-python\", \"openai-node\", \"output_text\", \"instructions parameter\", \"previous_response_id\", \"Conversations API\", \"store: false\", \"background: true\", \"starting_after\", \"sequence_number\", \"gpt-6.3-astra\", \"gpt-6.2-sol\", \"gpt-6.1-terra\", \"gpt-6-luna\", \"gpt-5.6\", \"OpenAI pricing\", \"cached_tokens\", \"cache_write_tokens\", \"prompt_cache_key\", \"prompt_cache_breakpoint\", \"prompt_cache_options\", \"text.format\", \"json_schema\", \"strict: true\", \"Structured Outputs\", \"function_call_output\", \"call_id\", \"tool_choice\", \"allowed_tools\", \"parallel_tool_calls\", \"web_search tool\", \"file_search\", \"vector store\", \"code_interpreter container\", \"computer_call\", \"image_generation tool\", \"response.output_text.delta\", \"Batch API\", \"custom_id\", \"x-ratelimit-remaining-tokens\", \"usage tier\", \"Chat Completions migration\", \"response_format\", \"Assistants API shutdown\", \"gpt-realtime\", \"gpt-image-2\". Do NOT use for: choosing between OpenAI/Anthropic/Google models on capability or price tiers — that's `model-selection`; Anthropic Messages API mechanics — that's `claude-api`; running GPT models through Azure AI Foundry, Bedrock, Vertex, or OpenRouter — that's `inference-providers`; building agent loops, handoffs, guardrails, or sessions with the OpenAI Agents SDK — that's `openai-agents-sdk`; the Codex CLI/harness — that's `codex`; training or tuning models beyond the eligible-base-model list — that's `fine-tuning`; grading model output or building graders — that's `evals`; the MCP protocol, transports, or writing MCP servers — that's `mcp`; prompt-injection taxonomy and agent threat modeling — that's `ai-security`; container/VM isolation for tool execution — that's `sandboxing`."
 license: MIT
 ---
 
@@ -10,14 +10,15 @@ One endpoint carries almost everything: `POST /v1/responses`. Tools, structured 
 
 ## Volatility rule — verify before you quote
 
-Model IDs, prices, context windows, tier thresholds, deprecation dates, and cache-pricing rules move faster than this skill. Every fact here is a snapshot of OpenAI's docs as of **2026-08-05**, with the exact source URL at the bottom of each file.
+Model IDs, prices, context windows, tier thresholds, deprecation dates, and cache-pricing rules move faster than this skill. Every fact here is a snapshot of OpenAI's docs (corpus 2026-08-05, re-verified 2026-12-14), with the exact source URL at the bottom of each file.
 
 Re-check the cited URL before putting a price into a budget, a model ID into production config, or a deprecation date into a migration plan. Never quote a number for a model this skill does not list — say it is unverified and point at the pricing page.
 
-Two dates are close enough to act on now:
+Lifecycle events that have already happened (verify live before relying on them):
 
-- **Assistants API full sunset: 2026-08-26.** A different, older product than Chat Completions. If a codebase still calls Assistants/Threads/Runs, migration is urgent, not optional.
-- **Evals platform: read-only 2026-10-31, full shutdown 2026-11-30.** Do not build new tooling on `/v1/evals`.
+- **Assistants API shut down 2026-08-26** and is no longer available. Code calling Assistants/Threads/Runs must move to Responses + Conversations.
+- **Evals platform (`/v1/evals`, Datasets, graders), `/v1/prompts` reusable prompts, and Agent Builder shut down 2026-11-30.** Videos API (Sora) shut down 2026-09-24. Self-serve fine-tuning shuts down **2026-12-15**.
+- GPT-5, 5-mini, 5-nano, 5-pro, o3, o3-pro shut down 2026-12-11; GPT-4o / GPT-4.1 families shut down **2027-01-14**. See `references/models-and-pricing.md` for the dated list.
 
 Chat Completions itself is **not** deprecated and has no announced sunset date. Do not tell a user otherwise.
 
@@ -47,7 +48,7 @@ from openai import OpenAI
 client = OpenAI()
 
 response = client.responses.create(
-    model="gpt-5.6",
+    model="gpt-6.2-sol",
     instructions="You are a helpful assistant.",
     input="Write a one-sentence bedtime story about a unicorn.",
 )
@@ -56,7 +57,7 @@ print(response.output_text)
 
 Three input surfaces replace the single `messages` array: `instructions` for system/developer guidance, `input` for the turn (a plain string, or an array of items with `role` in `developer`/`user`/`assistant`), and `output` for typed result items. `output_text` is an SDK convenience accessor that concatenates text items — reach for the typed `output` array whenever tool calls or reasoning items are in play.
 
-Beware a naming inconsistency in OpenAI's own docs: guide examples use the bare `model: "gpt-5.6"` while the models page enumerates `gpt-5.6-sol`, `gpt-5.6-terra`, and `gpt-5.6-luna`. Confirm which exact string your account accepts before shipping config, and pin it explicitly — never build on an assumed evergreen alias.
+Current models are addressed by explicit IDs (`gpt-6.3-astra`, `gpt-6.2-sol`, `gpt-6.1-terra`, `gpt-6-luna`; all 1.05M context, 128K max output). Pin the exact string in config — never build on an assumed evergreen alias. GPT-6 Astra and GPT-6.1 Sol require the Responses API for tool calling, and GPT-6 Astra rejects custom `temperature`/`top_p`, logprobs, and reasoning effort `none`.
 
 ## Responses vs Chat Completions
 
@@ -119,8 +120,8 @@ Keep the active toolset under ~20 functions. Every definition consumes input tok
 | `web_search` | OpenAI-run search with `url_citation` annotations | Inline citations **must** be visible and clickable in your UI |
 | `file_search` | Retrieval over vector stores | Files must reach `completed` status before they are searchable |
 | `code_interpreter` | Sandboxed Python container | Container dies after **20 minutes idle**; data is unrecoverable |
-| `computer` | Screenshot → batched actions loop | Requires `gpt-5.6` (or `gpt-5.4`); send screenshots at `detail: "original"` |
-| `image_generation` | In-conversation image generation/editing | `gpt-image-2` does **not** support transparent backgrounds |
+| `computer` | Screenshot → batched actions loop | Examples use `gpt-6.2-sol`; for GPT-6 Astra the docs recommend code execution instead; send screenshots at `detail: "original"` |
+| `image_generation` | In-conversation image generation/editing | Current models are `gpt-image-2.6-*` / `2.5-*` (`sunburst`/`flare`); `gpt-image-2` shuts down 2027-02-10; transparent-background support is unverified |
 
 Prefer `web_search` over the legacy `web_search_preview` type — the old string still works but misses newer options (`filters`, `search_content_types`, `external_web_access`, `return_token_budget`).
 
@@ -154,17 +155,17 @@ Always map results by `custom_id` — **output order does not match input order*
 
 ## Prompt caching
 
-Caching is automatic on prefix match — the first ~256 tokens select the routing bucket — but it only engages above a **1,024-token minimum on GPT-5.6+** (1,024–2,048 and less consistent on earlier models). Short prompts are simply never cached; there is no error.
+Caching is automatic on prefix match — the first ~256 tokens select the routing bucket — but it only engages above a **1,024 visible-token minimum on GPT-5.6+** (varies with request settings on earlier models). Short prompts are simply never cached; there is no error.
 
-The cost model changed at GPT-5.6 and this catches people: **cache writes now bill at 1.25x the uncached input rate**. On earlier models writes were free. A high-churn prefix that used to be merely useless is now actively more expensive than not caching. Set `prompt_cache_options.mode: "explicit"` with `prompt_cache_breakpoint` markers after stable blocks to stop paying for automatic write attempts you never read back.
+The cost model changed at GPT-5.6 and this catches people: **cache writes now bill at 1.25x the uncached input rate**. On earlier models writes were free. A high-churn prefix that used to be merely useless is now actively more expensive than not caching. `prompt_cache_options.ttl` is `"30m"` (default, writes 1.25x) or `"12h"` (Responses only, writes 2.5x); reads cost 0.1x input, or 0.05x on GPT-6.3 Astra/6.2 Astra/6.2 Sol/6.1 Sol/6.1 Terra. Set `prompt_cache_options.mode: "explicit"` with `prompt_cache_breakpoint` markers after stable blocks to stop paying for automatic write attempts you never read back.
 
 Structure every prompt static-first: instructions, examples, and tool definitions at the front, user-specific content at the end, byte-identical across requests. Set `prompt_cache_key` on requests that share a long prefix to improve routing. Verify with `cached_tokens` and `cache_write_tokens` in usage — never assume.
 
 ## Rate limits
 
-Six tiers by cumulative spend (Free/$5/$50/$100/$250/$1,000 paid) with monthly usage caps from $100 to $200,000. Limits apply across RPM, TPM, RPD, TPD, IPM, and audio-minutes-per-minute — **whichever ceiling is hit first wins**, so 20 tiny requests can exhaust a 20-RPM limit while nowhere near TPM.
+Tiers are Free, Build ($5 cumulative credit purchases), Launch ($100), and Grow ($500), auto-upgraded, with monthly usage caps of $100 / $500 / $5,000 / $200,000 (the older five-tier Tier 1-5 scheme was replaced; changelog dates it 2026-10-06). Limits apply across RPM, TPM, RPD, TPD, IPM, and audio-minutes-per-minute — **whichever ceiling is hit first wins**, so 20 tiny requests can exhaust a 20-RPM limit while nowhere near TPM. Standard RPM/TPM are now published for Astra/Sol/Terra and Luna (see `references/rate-limits.md`). A `slow_down` 429 means traffic ramped too fast, not that a limit was exceeded.
 
-Read `x-ratelimit-remaining-requests`, `x-ratelimit-remaining-tokens`, and the matching `-reset-` headers rather than guessing, and honor `Retry-After` on a 429. Per-model numeric RPM/TPM values are not published on the rate-limits guide — read them from the account dashboard.
+Read `x-ratelimit-remaining-requests`, `x-ratelimit-remaining-tokens`, and the matching `-reset-` headers rather than guessing, and honor `Retry-After` on a 429. Outside the GPT-6 tier table, read per-model numeric limits from the account dashboard.
 
 ## Files and vector stores
 
@@ -178,19 +179,19 @@ Vector store defaults: `auto` chunking at 800 max tokens with 400 overlap; `stat
 
 Three transports: WebRTC for browser/mobile clients capturing audio, WebSocket for server-side pipelines, SIP for telephony. Three session types on distinct paths — voice agents at `/v1/realtime` (full tool-calling), translation at `/v1/realtime/translations`, and transcription-only sessions.
 
-Models: `gpt-realtime-2.1` (voice agents), `gpt-realtime-translate`, `gpt-live-transcribe`. Start sessions at reasoning effort `"low"` in production. Audio tokens are expensive — $32/MTok in, $64/MTok out on `gpt-realtime-2.1` — so budget realtime by audio minutes, not by text-token intuition.
+Models: `gpt-realtime-2.1` (voice agents), `gpt-realtime-translate`, `gpt-live-transcribe`; the separate full-duplex GPT-Live product (`gpt-live-1.1`) bills per minute ($0.05 active / $0.02 standby). Start sessions at reasoning effort `"low"` in production. Audio tokens are expensive — $32/MTok in, $64/MTok out on `gpt-realtime-2.1` — so budget realtime by audio minutes, not by text-token intuition.
 
 ## Cost estimation checklist
 
 Never quote a per-request cost from the input/output columns alone. Sum:
 
 1. Uncached input at the model's rate, plus cache reads at the cached-input rate.
-2. **Cache writes at 1.25x input on GPT-5.6+** (free on earlier models).
+2. **Cache writes at 1.25x input (30m TTL) or 2.5x (12h TTL) on GPT-5.6+** (free on earlier models).
 3. Output tokens **including invisible reasoning tokens**.
 4. Tool definition tokens, charged as input on every request that carries them.
 5. Built-in tool charges — code interpreter memory tiers above `1g`, image generation output tokens by resolution/quality.
 6. For chained conversations: the entire prior input, re-billed each turn under `previous_response_id`.
-7. Multiplier: 0.5x for Batch.
+7. Multiplier: 0.5x for Batch; Fast 2x; Ultrafast up to 6x; background `2h`/`8h` windows 0.7x/0.6x; +10% regional processing on models released since 2026-03-05.
 
 ## Common failure modes
 
@@ -209,6 +210,10 @@ Never quote a per-request cost from the input/output columns alone. Sum:
 | Background stream dies mid-run | No resume cursor tracked | Record `sequence_number`, reconnect with `starting_after` |
 | Conversation cost grows superlinearly | Chained input re-billed every turn | Cache the static prefix, or replay a trimmed transcript |
 
+## New since the 2026-08 snapshot
+
+From the changelog (https://developers.openai.com/api/docs/changelog): Decisions API (beta 2026-10-06, GA 2026-10-22 with GPT-6 Luna; limit 400 questions per request) — no guide was fetched, so details are unverified; Agents API (public beta 2026-09-10); background `2h`/`8h` completion windows; 12-hour prompt cache TTL; Responses WebSocket mode, async tool calling and mid-conversation reasoning-effort changes (2026-09-03); `video_read` tool and persistent-reasoning beta (2026-12-11); error codes `slow_down` (429) and `server_is_overloaded` (503).
+
 ## Diagnostic scripts
 
 Local, offline, read-only — none of them make network calls or need an API key.
@@ -219,7 +224,7 @@ Local, offline, read-only — none of them make network calls or need an API key
 
 ## Not covered here
 
-The corpus behind this skill does not include: OpenAI's error/HTTP status reference; the canonical Responses create-parameter table (`temperature`, `max_output_tokens`, `text.verbosity`, `truncation`, `include` are referenced in guides but were not confirmed against one authoritative schema page); the MCP built-in tool type's dedicated guide; the container-files sub-API paths; the full Realtime event catalog; per-model numeric rate limits; context windows and knowledge cutoffs for anything outside the GPT-5.6 trio; and SDKs other than Python and Node. Treat all of those as unverified and check the docs directly rather than accepting a confident answer.
+The corpus behind this skill does not include: OpenAI's error/HTTP status reference; the canonical Responses create-parameter table (`temperature`, `max_output_tokens`, `text.verbosity`, `truncation`, `include` are referenced in guides but were not confirmed against one authoritative schema page); the MCP built-in tool type's dedicated guide; the container-files sub-API paths; the full Realtime event catalog; per-model numeric rate limits; context windows and knowledge cutoffs for anything outside the four flagship GPT-6 models; and SDKs other than Python and Node. Treat all of those as unverified and check the docs directly rather than accepting a confident answer.
 
 ## Sources
 
@@ -247,5 +252,8 @@ The corpus behind this skill does not include: OpenAI's error/HTTP status refere
 - https://developers.openai.com/api/docs/pricing
 - https://developers.openai.com/api/docs/guides/fine-tuning
 - https://developers.openai.com/api/docs/guides/evals
+- https://developers.openai.com/api/docs/changelog
+- https://developers.openai.com/api/docs/deprecations
 
 Fetched: 2026-08-05
+Re-verified 2026-12-14: https://developers.openai.com/api/docs/models, /pricing, /changelog, /deprecations, /libraries, /api-reference/files, /api-reference/responses (partial), /guides/prompt-caching, /guides/rate-limits, /guides/migrate-to-responses, /guides/conversation-state, /guides/background, /guides/tools-computer-use, /guides/batch, /guides/realtime, /guides/structured-outputs, /guides/function-calling, /guides/image-generation, /guides/tools-code-interpreter, /guides/tools-web-search, /guides/tools-file-search, /guides/streaming-responses (all under developers.openai.com/api/docs)

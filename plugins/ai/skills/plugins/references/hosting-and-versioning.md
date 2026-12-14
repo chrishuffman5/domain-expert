@@ -18,9 +18,9 @@ Read this when publishing a marketplace, wiring private-repo credentials, choosi
 
 Claude Code supports private-repo plugin sources. When distributed via Organization settings > Plugins, your git credentials are not involved. Otherwise:
 
-**Commands you run** (`/plugin marketplace add`, `/plugin install`, `/plugin update`, `/plugin marketplace update`) use your existing git credential helpers — HTTPS via `gh auth login`, macOS Keychain, or `git-credential-store` behaves as in your terminal. SSH works if the host is in `known_hosts` and the key is in `ssh-agent`; interactive SSH prompts for fingerprint or passphrase are suppressed. GitHub `owner/repo` shorthand clones over **SSH by default**; set `CLAUDE_CODE_PLUGIN_PREFER_HTTPS=1` for HTTPS.
+Claude Code runs `git` on the user's machine with interactive prompts off and has no git token of its own; `marketplace.json` has no field for one. Over HTTPS it leaves the credential helper enabled but forbids prompting and does not run askpass programs: a credential the helper already stores works, one it would have to ask for fails (`gh auth login` then `gh auth setup-git` for GitHub). SSH works if the host is in `known_hosts` and the key is in `ssh-agent`. GitHub `owner/repo` shorthand probes `ssh -T git@github.com` and clones over SSH when it succeeds, otherwise HTTPS; set `CLAUDE_CODE_PLUGIN_PREFER_HTTPS=1` to skip the probe.
 
-**Background auto-updates** are the trap: the background refresh **disables git credential helpers** for its `git pull`, so it cannot authenticate to private repos over HTTPS even with a helper configured. SSH remotes with a key in `ssh-agent` still work. On pull failure Claude Code falls back to a full re-clone, which does use stored credentials but can time out on large repos.
+**Background auto-updates** use the configured credential helpers and never prompt. A helper holding a stored credential (Git Credential Manager, macOS Keychain, `git-credential-store`) or an SSH key in `ssh-agent` authenticates; a helper that would have to prompt fails quietly and the existing checkout stays. When the check finds new commits or cannot authenticate, Claude Code re-clones and replaces the checkout (the re-clone can time out on large repos).
 
 Two settings for predictable behavior:
 
@@ -29,7 +29,7 @@ Two settings for predictable behavior:
 
 Setting `GITHUB_TOKEN` alone does **not** enable background auth — tokens work only through a configured credential helper (the `gh` CLI helper reads `GH_TOKEN`/`GITHUB_TOKEN`).
 
-To make the background pull itself authenticate over HTTPS, configure a global git URL rewrite:
+(The URL-rewrite recipe below comes from the earlier 2026-08-05 corpus; the current docs only say to store a credential in a helper. Treat it as optional.) To make the background pull itself authenticate over HTTPS, configure a global git URL rewrite:
 
 ```bash
 git config --global url."https://x-access-token:YOUR_TOKEN@github.com/acme-corp/plugins".insteadOf "https://github.com/acme-corp/plugins"
@@ -155,6 +155,11 @@ Assign via managed `extraKnownMarketplaces`:
 
 The early-access group receives `latest-tools` instead, keyed the same way.
 
+## Version computation (when no `version` is set)
+> Source: https://code.claude.com/docs/en/plugins/loading
+
+Order for every source except `command`: manifest `version`, then marketplace-entry `version`, then by source type: `github`/`url`/`git-subdir` use the source commit SHA shortened to 12 characters (`git-subdir` also hashes the subdirectory path); `archive` uses the 12-char SHA-256 (the `sha256` pin, else the downloaded file's digest); a relative path inside a git-hosted marketplace uses the installed directory's commit SHA; a non-git local directory or `npm` source gives `unknown`. A `command` source always derives the version from a hash of the printed directory (`<manifest version>-<hash>` when the manifest sets one) and ignores the entry's `version`. A relative-path plugin in a marketplace added from a local path loads in place and ignores `version`. Orphaned version directories are removed after 14 days.
+
 ## Rename or remove a plugin
 > Source: https://code.claude.com/docs/en/plugin-marketplaces
 
@@ -176,6 +181,8 @@ Behavior when a user's settings reference the old name:
 - **Points to a new name**: loads under the new name, shows a one-line notice (`Renamed to "code-formatter" in the "acme-tools" marketplace`), and rewrites the old key to the new key in user/project/local settings for both `enabledPlugins` and `pluginConfigs`. The notice appears once.
 - **`null` entry**: drops the old key; the notice reports removal.
 - **Remote source** (`github`, `npm`): Claude Code reports `plugin-cache-miss` after the rename — the user must run `/plugin install` once to fetch under the new name.
+
+To uninstall a removed plugin from users' machines, set top-level `"forceRemoveDeletedPlugins": true`; at next session start Claude Code uninstalls plugins that are neither listed nor renamed from user/project/local scopes (managed-only installs stay) and lists them under **Needs attention** in `/plugin`.
 
 Treat `renames` as **append-only**: keep old entries even after users are presumed migrated. Chains are followed — to rename `code-formatter` → `formatter-pro` later, add a *second* entry rather than editing the first; a user still on the original `formatter` resolves through both hops.
 
@@ -210,5 +217,8 @@ When an administrator allowlists a marketplace via the `pluginSuggestionMarketpl
 - https://code.claude.com/docs/en/plugin-marketplaces
 - https://code.claude.com/docs/en/plugins-reference
 - https://code.claude.com/docs/en/discover-plugins
+- https://code.claude.com/docs/en/plugins/host-marketplace
+- https://code.claude.com/docs/en/plugins/loading
 
 Fetched: 2026-08-05
+Re-verified 2026-12-14: https://code.claude.com/docs/en/plugins/host-marketplace, https://code.claude.com/docs/en/plugins/loading

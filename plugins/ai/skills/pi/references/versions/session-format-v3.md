@@ -72,4 +72,8 @@ Entries form a **tree** through `id`/`parentId`; the current position is the act
 - https://pi.dev/docs/latest/json
 - https://pi.dev/docs/latest/environment-variables
 
+Note (2026-12-14): the header `"version"` is still 3, but the entry-type catalog gained `ContextEditEntry` (`{"type":"context_edit","targetId":...,"replacement":null|content}`, 0.87.0); `buildSessionProjection()` applies the latest `context_edit` per target when reconstructing model context, so an audit tool must handle that entry type.
+- https://docs.pi.dev/latest/session-format
+
 Fetched: 2026-08-05
+Re-verified 2026-12-14: https://docs.pi.dev/latest/session-format (header version 3 still current; ContextEditEntry present)

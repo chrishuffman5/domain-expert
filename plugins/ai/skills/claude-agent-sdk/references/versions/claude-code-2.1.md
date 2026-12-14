@@ -4,6 +4,17 @@ The SDKs bundle a native Claude Code binary pinned to the SDK package version, s
 
 All items below are documented as version-gated on the Agent SDK doc pages fetched 2026-08-05. Any version not listed here is not covered by the corpus — do not infer.
 
+## Behavior defaults and gates added since 2026-08-05
+
+> Sources: https://code.claude.com/docs/en/agent-sdk/permissions, subagents, sessions, cost-tracking, mcp, hosting
+
+- **v2.1.223** — `resume` looks beyond the current project directory for the session ID (before: scoped to the project directory and its git worktrees).
+- **v2.1.267** — a subagent never applies a `"bypassPermissions"` `AgentDefinition.permissionMode`.
+- **v2.1.277** — resumed/forked sessions restore their cost totals, so `total_cost_usd` includes earlier spend.
+- **v2.1.274** — `CLAUDE_CODE_MCP_STARTUP_WAIT_MS` available; **v2.1.284** — naming a server in `allowedTools` affects the first-turn wait.
+- **v2.1.302** — an omitted permission mode starts in `default`; Claude can start `fork` subagents with no configuration.
+- **v2.1.259** — `permissionPrompts: 'none'` option; **v2.1.246** — partial-output marking for subagents stopped at `maxTurns`.
+
 ## Tool naming
 
 > Source: https://code.claude.com/docs/en/agent-sdk/subagents
@@ -62,3 +73,4 @@ Default maximum layers below the main agent; override with `CLAUDE_CODE_MAX_SUBA
 - https://code.claude.com/docs/en/agent-sdk/hosting
 
 Fetched: 2026-08-05
+Re-verified 2026-12-14: https://code.claude.com/docs/en/agent-sdk/permissions, https://code.claude.com/docs/en/agent-sdk/subagents, https://code.claude.com/docs/en/agent-sdk/sessions, https://code.claude.com/docs/en/agent-sdk/cost-tracking, https://code.claude.com/docs/en/agent-sdk/mcp, https://code.claude.com/docs/en/agent-sdk/hooks

@@ -140,7 +140,7 @@ Push the model's `output` items back **unchanged** before appending your outputs
 ```javascript
 // 1. Initial request
 response = await openai.responses.create({
-  model: "gpt-5.6",
+  model: "gpt-6.2-sol",
   tools: tools,
   input: [{ role: "user", content: "What's the weather in Paris?" }]
 });
@@ -155,7 +155,7 @@ for (const item of response.output) {
 }
 
 // 5. Final response
-response = await openai.responses.create({ model: "gpt-5.6", tools: tools, input: input });
+response = await openai.responses.create({ model: "gpt-6.2-sol", tools: tools, input: input });
 ```
 
 ## Best practices
@@ -175,3 +175,4 @@ Point 4 is also a security property: a parameter the model cannot influence is a
 - https://developers.openai.com/api/docs/guides/function-calling
 
 Fetched: 2026-08-05
+Re-verified 2026-12-14: https://developers.openai.com/api/docs/guides/function-calling

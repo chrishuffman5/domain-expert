@@ -258,7 +258,9 @@ For first-party connectors:
 
 When approval is required the API returns an `mcp_approval_request` output item. The developer responds via `previous_response_id` with an `mcp_approval_response` input containing `approval_request_id` and `approve` (boolean). By default OpenAI requests approval before any data is shared with a connector or remote MCP server.
 
-### First-party connectors (8 available as of 2026-08-05)
+### First-party connectors (8 available as of 2026-12-14)
+
+> `connector_id` is **deprecated for models released after 2026-09-01** (existing models keep connector support); use `server_url` for remote servers or `tunnel_id` for private/on-prem servers via Secure MCP Tunnel. `defer_loading: true` can defer loading an MCP server's functions when using tool search.
 
 Dropbox, Gmail, Google Calendar, Google Drive, Microsoft Teams, Outlook Calendar, Outlook Email, SharePoint. Each connector's exposed tools depend on the OAuth scopes granted (for example Dropbox exposes `search`, `fetch`, `list_recent_files`).
 
@@ -290,3 +292,4 @@ Flagged risks: prompt injection via user-supplied content, data exposure to untr
 - https://modelcontextprotocol.io/docs/concepts/tools
 
 Fetched: 2026-08-05
+Re-verified 2026-12-14: https://developers.openai.com/api/docs/guides/tools-connectors-mcp, https://platform.claude.com/docs/en/agents-and-tools/mcp-connector.md (beta header `mcp-client-2025-11-20` and ZDR not-eligible unchanged), https://code.claude.com/docs/en/mcp.md (first ~100k chars)

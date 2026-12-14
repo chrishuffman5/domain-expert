@@ -1,6 +1,6 @@
 ---
 name: overview
-description: "Cross-technology entry point for agentic AI: choosing the implementation layer (harness vs Agent SDK vs raw model API vs managed agents), workflow-vs-agent architecture and the five workflow patterns, multi-agent orchestration, context engineering, comparing the coding-agent harness landscape (Claude Code, OpenAI Codex, GitHub Copilot, Cursor, pi, Google Gemini CLI), and enterprise agent rollout. WHEN: \"how should we build this agent\", \"agent or workflow\", \"agent architecture\", \"prompt chaining\", \"orchestrator-workers\", \"evaluator-optimizer\", \"multi-agent orchestration\", \"handoffs vs agents-as-tools\", \"context engineering\", \"context rot\", \"compaction\", \"Claude Code vs Codex vs Copilot vs Cursor vs Gemini CLI\", \"which coding agent should we standardize on\", \"rolling out AI agents across the enterprise\". NOT for operating or configuring any one harness — Claude Code (claude-code), OpenAI Codex (codex), GitHub Copilot (github-copilot), Cursor (cursor), pi (pi). NOT for building on a specific agent SDK — Claude Agent SDK (claude-agent-sdk), OpenAI Agents SDK (openai-agents-sdk), Google ADK (google-adk). NOT for Messages API mechanics (claude-api), the MCP spec or servers (mcp), authoring SKILL.md files (agent-skills), picking a model (model-selection), prompt injection and AI governance (ai-security), isolation/egress mechanics (sandboxing), model tuning or datasets (fine-tuning, training-datasets), or eval harnesses (evals)."
+description: "Cross-technology entry point for agentic AI: choosing the implementation layer (harness vs Agent SDK vs raw model API vs managed agents), workflow-vs-agent architecture and the five workflow patterns, multi-agent orchestration, context engineering, comparing the coding-agent harness landscape (Claude Code, OpenAI Codex, GitHub Copilot, Cursor, pi, Google Gemini CLI and its Antigravity CLI successor), and enterprise agent rollout. WHEN: \"how should we build this agent\", \"agent or workflow\", \"agent architecture\", \"prompt chaining\", \"orchestrator-workers\", \"evaluator-optimizer\", \"multi-agent orchestration\", \"handoffs vs agents-as-tools\", \"context engineering\", \"context rot\", \"compaction\", \"Claude Code vs Codex vs Copilot vs Cursor vs Gemini CLI\", \"which coding agent should we standardize on\", \"rolling out AI agents across the enterprise\". NOT for operating or configuring any one harness — Claude Code (claude-code), OpenAI Codex (codex), GitHub Copilot (github-copilot), Cursor (cursor), pi (pi). NOT for building on a specific agent SDK — Claude Agent SDK (claude-agent-sdk), OpenAI Agents SDK (openai-agents-sdk), Google ADK (google-adk). NOT for Messages API mechanics (claude-api), the MCP spec or servers (mcp), authoring SKILL.md files (agent-skills), picking a model (model-selection), prompt injection and AI governance (ai-security), isolation/egress mechanics (sandboxing), model tuning or datasets (fine-tuning, training-datasets), or eval harnesses (evals)."
 license: MIT
 ---
 
@@ -23,6 +23,9 @@ Always answer the layer and workflow-vs-agent questions first, then hand off to 
 | Building an agent on the OpenAI Agents SDK (Python `openai-agents` / TS `@openai/agents`) | `openai-agents-sdk` |
 | Building an agent on Google ADK (LlmAgent, workflow agents, tools, sessions) | `google-adk` |
 | Raw Messages API — model IDs, tool use, streaming, caching, batches, structured outputs | `claude-api` |
+| OpenAI platform API — Responses API, Chat Completions, hosted tools | `openai-api` |
+| Running models through Bedrock, Vertex, Azure AI Foundry, OpenRouter | `inference-providers` |
+| Claude Code plugins and marketplaces (`plugin.json`, `marketplace.json`) | `plugins` |
 | MCP itself — spec, transports, primitives, OAuth, writing or consuming servers | `mcp` |
 | Writing a `SKILL.md`, progressive disclosure, skill authoring | `agent-skills` |
 | Which frontier model / capability tier across Anthropic, OpenAI, Google | `model-selection` |
@@ -43,7 +46,7 @@ Always name the layer explicitly before designing anything. Four layers exist; t
 | Interactive development, one-off terminal tasks, a human in the loop | **CLI harness** (Claude Code, Codex CLI, Gemini CLI) | Batteries-included agent loop, filesystem config, zero code to write |
 | You want an agent but not to implement the tool loop | **Agent SDK** (Claude Agent SDK, OpenAI Agents SDK) | The harness's loop, tools, context management, and guardrails embedded in your own process |
 | You need full manual control of every model call and tool execution | **Raw model API** (Anthropic Client SDK / Messages API, OpenAI Responses API) | Bespoke orchestration that doesn't fit an agent-loop's assumptions |
-| Long-running or async agents, and you don't want to run sandbox/session infra | **Managed Agents** (Anthropic-hosted REST API) | Anthropic runs the agent and the sandbox |
+| Long-running or async agents, and you don't want to run the agent-loop infra | **Managed Agents** (Anthropic-hosted; OpenAI's counterpart is the **Agents API**) | The vendor hosts the agent harness; Anthropic's sandbox is Anthropic-managed cloud or self-hosted on your own infrastructure |
 
 Directives:
 
@@ -128,14 +131,14 @@ Read `references/context-engineering.md` for the full principles plus how a ship
 
 This section is the comparison grid only. Operational depth for each harness lives in its own skill — `claude-code`, `codex`, `github-copilot`, `cursor`, `pi` — so answer "which one / how do they differ" here and route "how do I configure or run it" there. Gemini CLI has no dedicated skill; its coverage below and in `references/harness-landscape.md` is its only home.
 
-Three major CLI coding-agent harnesses are compared below as of 2026-08-05. They have converged on the same shape — a memory/instruction file, a layered config file, MCP for external tools, a sandbox plus approval policy, a headless mode, and admin-managed enterprise overrides — so evaluate on that grid rather than on feature lists.
+Three major CLI coding-agent harnesses are compared below (grid written 2026-08-05; Codex rows re-checked 2026-12-14; Gemini CLI is now scoped to Gemini Code Assist Standard/Enterprise licenses, with free individual access moved to Google's Antigravity CLI `agy` on 2026-06-18 — see `references/harness-landscape.md`). They have converged on the same shape — a memory/instruction file, a layered config file, MCP for external tools, a sandbox plus approval policy, a headless mode, and admin-managed enterprise overrides — so evaluate on that grid rather than on feature lists.
 
 | Axis | Claude Code | OpenAI Codex CLI | Google Gemini CLI |
 |---|---|---|---|
 | Instruction file | `CLAUDE.md` + auto memory | `AGENTS.md` / `AGENTS.override.md` | `GEMINI.md` (filenames configurable, incl. `AGENTS.md`) |
 | Config | `settings.json` (user / project / local / managed) | `config.toml` (user / project / system, plus profiles) | `settings.json` (system / workspace / user / defaults) |
 | MCP config | `claude mcp add`, `.mcp.json`, scoped local/project/user | `[mcp_servers.<name>]` in `config.toml`, `codex mcp add` | `mcpServers` in `settings.json` |
-| Safety model | Permission modes + hooks | `sandbox_mode` × `approval_policy` | `GEMINI_SANDBOX` mechanism + approval mode |
+| Safety model | Permission modes + hooks | `sandbox_mode` × `approval_policy` (`on-request` / `never`; `untrusted` is retired) | `GEMINI_SANDBOX` mechanism + approval mode |
 | Headless | `claude -p` (JSON output) | `codex exec --json` | `gemini -p` |
 | Enterprise | Managed settings, managed MCP | `requirements.toml` (enforced) + `managed_config.toml` (defaults) | System `settings.json` + policy engine + wrapper script |
 
@@ -212,5 +215,7 @@ Read `references/enterprise-adoption.md` before advising on rollout governance; 
 - https://github.com/google-gemini/gemini-cli/blob/main/docs/tools/mcp-server.md
 - https://github.com/google-gemini/gemini-cli/blob/main/docs/cli/sandbox.md
 - https://github.com/google-gemini/gemini-cli/blob/main/docs/cli/enterprise.md
+- https://claude.dev/blog/a-harness-for-every-task-dynamic-workflows-in-claude-code/ (the claude.com URL now 308-redirects here)
 
 Fetched: 2026-08-05
+Re-verified 2026-12-14: https://code.claude.com/docs/en/overview.md, https://code.claude.com/docs/en/agent-sdk/overview.md, https://code.claude.com/docs/en/sub-agents.md, https://code.claude.com/docs/en/skills.md, https://www.anthropic.com/engineering/building-effective-agents, https://www.anthropic.com/engineering/effective-context-engineering-for-ai-agents, https://claude.dev/blog/a-harness-for-every-task-dynamic-workflows-in-claude-code/, https://claude.com/blog/building-ai-agents-for-the-enterprise, https://developers.openai.com/api/docs/guides/agents, https://developers.openai.com/api/docs/guides/agents/orchestration, https://developers.openai.com/api/docs/guides/tools-local-shell, https://learn.chatgpt.com/docs/config-file/config-basic, https://learn.chatgpt.com/docs/developer-commands?surface=cli, https://learn.chatgpt.com/docs/non-interactive-mode, https://learn.chatgpt.com/docs/agent-approvals-security, https://learn.chatgpt.com/docs/agent-configuration/agents-md, https://learn.chatgpt.com/docs/extend/mcp?surface=cli, https://github.com/google-gemini/gemini-cli (+ docs/cli/settings.md, sandbox.md, enterprise.md)

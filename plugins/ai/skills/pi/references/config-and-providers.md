@@ -29,7 +29,7 @@ Common top-level properties:
 ```json
 {
   "defaultProvider": "anthropic",
-  "defaultModel": "claude-sonnet-4-20250514",
+  "defaultModel": "claude-haiku-5-5",
   "defaultThinkingLevel": "medium",
   "theme": "dark",
   "compaction": {
@@ -89,7 +89,7 @@ Thinking levels: models supporting extended thinking define a `thinkingLevelMap`
 
 Composition order, quoted: "Pi composes `models.json` overrides above registered native providers" — so a `models.json` entry takes precedence over a provider registered natively or via an extension's `pi.registerProvider()`.
 
-**Unverified:** the fetched pages do not publish a field-by-field JSON schema for `models.json` (required vs optional fields beyond the above, validation rules). The `custom-provider` page emphasizes programmatic `pi.registerProvider()` registration instead. Do not assert field requirements that are not shown here.
+Since 1.4.0 (2026-10-21) the field-by-field reference lives at `https://docs.pi.dev/latest/models-configuration` (providers, models, `modelOverrides`, input limits, per-API `compat`) and a `$schema` (`https://pi.dev/schemas/models.schema.json`) is published; `samplingParamsByThinkingLevel` (1.0.2) sets sampling per thinking level. Use that reference for required vs optional fields instead of the August "no schema" caveat. The provider ID `azure-openai-responses` was renamed `azure` in 1.0.3 (update `auth.json`, `models.json`, `settings.json` keys).
 
 ## Environment variables
 
@@ -114,7 +114,7 @@ Composition order, quoted: "Pi composes `models.json` overrides above registered
 | `PI_PACKAGE_DIR` | Override the package directory |
 | `PI_OFFLINE` | Disable startup network operations, including update checks |
 | `PI_SKIP_VERSION_CHECK` | Disable version-check requests |
-| `PI_TELEMETRY` | Override telemetry settings |
+| `PI_SELF_UPDATE_COMMAND` | Custom self-update command (also `selfUpdateCommand` setting) |
 | `PI_CACHE_RETENTION` | `long` enables extended provider prompt caching |
 | `PI_SHARE_VIEWER_URL` | Override the base URL used by `/share` |
 | `PI_HARDWARE_CURSOR` | `1` shows the hardware cursor |
@@ -123,13 +123,13 @@ Composition order, quoted: "Pi composes `models.json` overrides above registered
 
 **Process marker:** `PI_CODING_AGENT` is set to `true` by the CLI/RPC so a script can detect it is running inside pi.
 
-For restricted networks, combine `HTTPS_PROXY` with `PI_OFFLINE`. `PI_TELEMETRY` is documented only as "override telemetry settings" — the accepted values and what is collected were not on the fetched pages; treat specifics as unverified.
+For restricted networks, combine `HTTPS_PROXY` with `PI_OFFLINE`. `PI_TELEMETRY` and the `enableInstallTelemetry` setting were **removed** in 1.7.0 (2026-11-27) together with install telemetry reporting; the current environment-variables page no longer lists them.
 
 ## Providers
 
 > Source: https://pi.dev/docs/latest/providers
 
-Enumerated on the providers page: Anthropic, OpenAI, Azure OpenAI, DeepSeek, NVIDIA NIM, Google Gemini, Amazon Bedrock, Mistral, Groq, Cerebras, Cloudflare (AI Gateway & Workers AI), xAI, OpenRouter, Hugging Face, Fireworks, Together AI — plus regional providers Qwen, Xiaomi, MiniMax, Kimi. The GitHub README's "40+ supported providers" counts individual regional/local variants; prefer this enumerated list when answering "is X supported".
+The providers page (2026-12-14) lists, with API-key variables: Anthropic, Ant Ling, OpenAI, DeepSeek, NVIDIA NIM, Google Gemini, GitHub Copilot (`COPILOT_GITHUB_TOKEN`), Mistral, Groq, Cerebras, xAI, OpenRouter, Vercel AI Gateway (`AI_GATEWAY_API_KEY`), ZAI Coding Plan, OpenCode Zen/Go, Radius (`RADIUS_API_KEY`), TypeSafe (`TYPESAFE_API_KEY`, decision models), Hugging Face (`HF_TOKEN`), Fireworks, Together AI, Baseten, Kimi For Coding, Meta (`META_API_KEY`), MiniMax, Moonshot AI, Qwen Token Plan, Xiaomi MiMo; plus Provider Specific Config sections for Radius, OpenRouter, Azure OpenAI, Amazon Bedrock, Cloudflare AI Gateway/Workers AI and Google Vertex AI. pi.dev markets "15+ providers, hundreds of models"; prefer the doc table when answering "is X supported".
 
 Documented API-key environment variables:
 
@@ -137,7 +137,7 @@ Documented API-key environment variables:
 |---|---|
 | Anthropic | `ANTHROPIC_API_KEY` |
 | OpenAI | `OPENAI_API_KEY` |
-| Azure OpenAI | `AZURE_OPENAI_API_KEY` |
+| Azure OpenAI (provider ID `azure`) | `AZURE_OPENAI_API_KEY` plus `AZURE_OPENAI_BASE_URL` or resource name |
 | DeepSeek | `DEEPSEEK_API_KEY` |
 | Google Gemini | `GEMINI_API_KEY` |
 | Amazon Bedrock | `AWS_BEARER_TOKEN_BEDROCK` |
@@ -147,7 +147,7 @@ Documented API-key environment variables:
 
 Variables for the providers not listed here were not documented on the fetched page — check `/login` or the provider's own docs rather than guessing.
 
-Subscription logins (Claude Pro/Max, ChatGPT Plus/Pro, GitHub Copilot) go through `/login` and are stored in `~/.pi/agent/auth.json`.
+Subscription logins (the Subscriptions page lists ChatGPT plan, GitHub Copilot, Google AI Ultra, Kimi Code, Meta Muse, SuperGrok/X Premium, OpenCode Go, Z.AI GLM, Qwen, Xiaomi; Claude Pro/Max is no longer listed) go through `/login` and are stored in `~/.pi/agent/auth.json`.
 
 ## Adding a custom provider
 
@@ -168,7 +168,7 @@ Use method 1 whenever the endpoint is API-compatible; it is declarative and requ
 |---|---|
 | TUI | `/model`, `/login <provider>`, `/logout` |
 | CLI | `--provider`, `--model <provider/id:thinking>`, `--thinking`, `--models` (Ctrl+P cycle set) |
-| RPC | `{"type":"set_model","provider":"anthropic","modelId":"claude-sonnet-4-20250514"}` |
+| RPC | `{"type":"set_model","provider":"anthropic","modelId":"claude-haiku-5-5"}` |
 | SDK | `session.setModel()`, `session.cycleModel()` |
 
 Model switches are recorded in the session file as a `ModelChangeEntry`, so a transcript shows exactly which model produced which turn.
@@ -182,5 +182,9 @@ Model switches are recorded in the session file as a `ModelChangeEntry`, so a tr
 - https://pi.dev/docs/latest/providers
 - https://pi.dev/docs/latest/quickstart
 - https://pi.dev/docs/latest/session-format
+- https://docs.pi.dev/latest/models-configuration
+- https://docs.pi.dev/latest/subscriptions
+- https://docs.pi.dev/latest/providers
 
 Fetched: 2026-08-05
+Re-verified 2026-12-14: https://docs.pi.dev/latest/settings (defaults for compaction/retry/defaultThinkingLevel confirmed), /environment-variables, /providers, /subscriptions, /models-configuration, changelog 1.0.3 (azure rename), 1.7.0 (telemetry removal). Mid-session switching mechanics (/model, --provider/--model) confirmed via /cli

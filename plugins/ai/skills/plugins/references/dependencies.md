@@ -23,7 +23,7 @@ When you install a plugin declaring dependencies, Claude Code resolves and insta
 }
 ```
 
-A bare string is a plugin name at any version the marketplace provides. The object form:
+A bare string is a plugin name at any version the marketplace provides; `"name@marketplace"` resolves it in another marketplace (allowlist rules apply). The object form:
 
 | Field | Type | Description |
 |---|---|---|
@@ -102,7 +102,9 @@ A local-folder marketplace resolves tags the same way if the folder is a git rep
 
 The resolved tag's semver is recorded separately from `plugin.json`'s `version`, so constraint checks use the fetched tag even if `plugin.json` at that commit is stale. Cache directory names for tag-resolved installs include a 12-character commit-SHA suffix, so force-moving a tag to a different commit produces a fresh cache directory instead of reusing stale content.
 
-**npm marketplace sources**: tag-based resolution does not apply (git-backed sources only). The constraint is still checked at load time — a mismatched installed version disables the dependent plugin with `dependency-version-unsatisfied`.
+**npm, `archive`, and `command` plugin sources**: tag-based resolution does not apply (git-backed sources only). The constraint is still checked at load time against the `version` in the dependency's `plugin.json` (a manifest with no version satisfies no constraint) — a mismatch disables the dependent plugin. Claude Code never installs a `command`-source dependency itself, nor one whose entry sets a `headersHelper`; users install those first.
+
+Operations that also install a missing declared dependency: `/reload-plugins`, auto-update of the dependent's marketplace, re-running `claude plugin install`, `claude plugin update` (v2.1.319+, unless non-essential traffic is off), and `claude plugin marketplace add`. `claude plugin uninstall --prune` removes auto-installed dependencies nothing else needs.
 
 ## How multiple constraints combine
 > Source: https://code.claude.com/docs/en/plugin-dependencies
@@ -165,5 +167,7 @@ Errors appear as descriptive messages (not literal codes) in `claude plugin list
 ## Sources
 
 - https://code.claude.com/docs/en/plugin-dependencies
+- https://code.claude.com/docs/en/plugins/dependencies
 
 Fetched: 2026-08-05
+Re-verified 2026-12-14: https://code.claude.com/docs/en/plugins/dependencies

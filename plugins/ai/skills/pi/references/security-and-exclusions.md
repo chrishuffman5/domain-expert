@@ -41,7 +41,7 @@ Project trust controls whether pi loads local configuration and extensions from 
 
 Mechanics (see also the context-files section of the main SKILL.md): decisions are saved in `~/.pi/agent/trust.json`; `/trust` saves interactively; `-a`/`--approve` trusts project-local files for one invocation; `-na`/`--no-approve` ignores them.
 
-Trust gates `.pi/settings.json` plus project-local skills, prompts, themes, and extensions. It does **not** gate what the model does with repository *content* it reads.
+Trust gates `.pi/settings.json`, `.pi/mcp.json`, project-local skills (including project `.agents/skills`), prompts, themes, extensions, and `.pi/SYSTEM.md`/`APPEND_SYSTEM.md`. `AGENTS.md`/`AGENTS.override.md`/`CLAUDE.md` load **regardless of trust**, and the project `sessionDir` setting is read before the trust decision. It does **not** gate what the model does with repository *content* it reads. Without a prompt (print/JSON/RPC), the global `defaultProjectTrust` (`"ask"` default, `"always"`, `"never"`) applies unless `--approve`/`--no-approve` or an extension handling `project_trust` decides. Docs also say pi does not ask before every tool call and extensions/package installers run with the full user permissions.
 
 ## Recommended containment for untrusted code
 
@@ -117,7 +117,7 @@ pi's philosophy per the README: aggressive extensibility over baked-in features,
 
 | Excluded | Documented alternatives |
 |---|---|
-| **MCP** | "Build CLI tools with READMEs (see Skills), or build an extension that adds MCP support" |
+| ~~**MCP**~~ | **No longer excluded**: pi.dev now says "MCP is built in, and Codemode lets agents compose tool calls in a JavaScript sandbox" (0.99.0, 2026-09-29). August 2026 text said "Build CLI tools with READMEs, or build an extension that adds MCP support". |
 | **Sub-agents** | Spawn separate pi instances via tmux; build sub-agent orchestration in an extension; or install a community package that already does this |
 | **Plan mode** | Write plans to files (e.g. a PLAN.md); build a custom plan mode via an extension; or install an existing community package |
 | **Permission popups** | Run in containers; or build a custom confirmation flow via an extension |
@@ -129,7 +129,7 @@ How to present this to an evaluator, without editorializing beyond the sources:
 - The exclusions are principled and stated up front, not oversights.
 - Every alternative shifts work and risk to the operator. "Build an extension" means shipping in-process code with full user privileges; "install a community package" means executing third-party code that the docs explicitly say is unsandboxed.
 - The controls an enterprise usually asks for — centrally enforced policy, an audited denylist, a review gate that cannot be turned off locally — have no documented equivalent in pi. The containment story is external: containers, VMs, restricted credentials, network policy.
-- Conversely, the small surface is itself a security property: fewer built-in integrations, no MCP client, no background processes, an explicit `--ignore-scripts` install, and a plain JSONL session file that is trivially auditable.
+- Conversely, the small surface is itself a security property: fewer built-in integrations (an MCP client now exists, trust-gated at project level), no background processes, an explicit `--ignore-scripts` install, and a plain JSONL session file that is trivially auditable.
 
 ## Package execution risk
 
@@ -141,7 +141,7 @@ How to present this to an evaluator, without editorializing beyond the sources:
 
 - No dedicated long-form design-philosophy page exists under `/docs/latest/` (a `/docs/latest/design`-style URL returned 404). The exclusions list above comes from the GitHub README rendering, the most detailed documented source found as of 2026-08-05.
 - The README was retrieved via markdown conversion rather than a raw file read, so exact literal wording beyond the quoted phrases is not independently verified.
-- No audit-logging, telemetry-schema, or centrally-managed-policy documentation was found; `PI_TELEMETRY` is described only as "override telemetry settings".
+- No audit-logging or centrally-managed-policy documentation was found; install telemetry (`PI_TELEMETRY`) was removed in 1.7.0.
 
 ## Sources
 
@@ -151,5 +151,8 @@ How to present this to an evaluator, without editorializing beyond the sources:
 - https://pi.dev/docs/latest/usage
 - https://pi.dev/docs/latest/environment-variables
 - https://github.com/earendil-works/pi/tree/main/packages/coding-agent
+- https://docs.pi.dev/latest/mcp
+- https://pi.dev
 
 Fetched: 2026-08-05
+Re-verified 2026-12-14: https://docs.pi.dev/latest/security, /containerization (Gondolin Node >= 23.6 + QEMU, node:24-bookworm-slim Dockerfile, OpenShell gateway commands: confirmed), /how-pi-works, https://pi.dev (exclusion list), github packages/coding-agent README

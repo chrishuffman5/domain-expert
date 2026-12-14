@@ -91,3 +91,4 @@ The docs explicitly discourage merging to 4-bit for general deployment: "I highl
 - https://docs.unsloth.ai/basics/inference-and-deployment/saving-to-ollama
 
 Fetched: 2026-08-05
+Re-verified 2026-12-14: https://unsloth.ai/docs/basics/inference-and-deployment/saving-to-gguf, https://unsloth.ai/docs/basics/inference-and-deployment/vllm-guide, https://unsloth.ai/docs/basics/inference-and-deployment/saving-to-ollama.md (quant methods, maximum_memory_usage default 0.75/advise 0.5, merged_16bit / lora / merged_4bit_forced, Modelfile auto-creation, manual llama.cpp convert_hf_to_gguf.py all confirmed)

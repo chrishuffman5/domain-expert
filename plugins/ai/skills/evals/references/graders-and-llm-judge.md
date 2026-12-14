@@ -204,7 +204,7 @@ Three categories:
 
 Key recommendations:
 
-- Start with stronger models (for example gpt-5.6) as the judge model.
+- Start with stronger models (for example gpt-6.3-astra, the example the page now names) as the judge model.
 - Control for response-length bias in judge models.
 - Prefer pass/fail scoring over fine-grained numeric scales "for more reliability."
 - Keep eval rubrics clear and detailed.
@@ -240,3 +240,4 @@ Key recommendations:
 - https://developers.openai.com/api/docs/guides/evaluation-getting-started
 
 Fetched: 2026-08-05
+Re-verified 2026-12-14: https://platform.claude.com/docs/en/test-and-evaluate/develop-tests.md (the examples now use model `claude-opus-5-5`; the code blocks below say `claude-opus-5`, so treat the ID as a placeholder and look up the current ID in `claude-api` / `model-selection`; the five grading methods and test-set sizes are confirmed), https://developers.openai.com/api/docs/guides/evaluation-best-practices

@@ -55,9 +55,11 @@ Declarative rules also live in `.claude/settings.json`, loaded when the `project
 | `plan` | Planning | Explores and plans without editing; file edits always prompt via `canUseTool` |
 | `auto` | Model-classified | A model classifier approves or denies prompts |
 
-`acceptEdits` auto-approved filesystem commands: `mkdir`, `touch`, `rm`, `rmdir`, `mv`, `cp`, `sed` — plus the Edit/Write tools. Scoped to the working directory and `additionalDirectories`; outside or protected paths still prompt.
+`acceptEdits` auto-approved filesystem commands: `mkdir`, `touch`, `rm`, `rmdir`, `mv`, `cp`, `sed` — plus the Edit/Write tools (the permissions page still lists `mv`; the TypeScript changelog for 0.3.340 says `acceptEdits` no longer covers `mv` — treat `mv` as needing an explicit `Bash(mv *)` allow rule). Scoped to the working directory and `additionalDirectories`; outside or protected paths still prompt; `rm`/`rmdir` of recognized critical paths and `touch` with options, globs, or prefixes also still prompt.
 
-**Subagent inheritance:** subagents inherit the parent's permission mode. `AgentDefinition.permissionMode` can override it — **except** when the parent uses `bypassPermissions`, `acceptEdits`, or `auto`, which always apply to every subagent and cannot be overridden per-subagent.
+With Claude Code v2.1.302 or later an omitted mode starts in `default` (or `permissions.defaultMode` from loaded settings). `bypassPermissions` refuses to start as root/`sudo` on Linux/macOS outside a recognized sandbox. In the TypeScript SDK, `askWhenAutoModeCannotCheck` (v0.3.339+) routes actions auto mode cannot check to `canUseTool`, and `permissionPrompts: 'none'` (Claude Code v2.1.259+) stops `canUseTool` being called.
+
+**Subagent inheritance:** a subagent inherits `plan`, `acceptEdits`, `auto`, or `bypassPermissions` from the main session and `AgentDefinition.permissionMode` cannot override it (a plan-mode parent keeps even an `acceptEdits` subagent in plan mode). Under a `default`- or `dontAsk`-mode parent the subagent runs in the mode you set — but Claude Code never applies a `"bypassPermissions"` value there (requires v2.1.267+) and applies `"auto"` only when auto mode is available to that subagent.
 
 ### Change mode mid-session
 
@@ -131,7 +133,9 @@ const protectEnvFiles: HookCallback = async (input, toolUseID, { signal }) => {
 | `PreCompact` | Yes | Yes | Compaction requested |
 | `PostCompact` | No | Yes | Compaction completes |
 | `PermissionRequest` | Yes | Yes | Tool call needs a permission decision |
-| `PermissionDenied` | No | Yes | Auto-mode classifier denies a call |
+| `PermissionDenied` | No | Yes | Auto mode denies a call, including denials without a classifier verdict |
+| `Interrupt` | No | Yes | An interrupt ends the main conversation's turn |
+| `PreModelSwitch` / `PostModelSwitch` | No | Yes | A model switch is requested (can block) / the model changes, incl. automatic fallback |
 | `SessionStart` | No | Yes | Session init (Python: only via settings-file shell hooks) |
 | `SessionEnd` | No | Yes | Session termination (Python: only via settings-file shell hooks) |
 | `Notification` | Yes | Yes | Agent status messages |
@@ -159,7 +163,7 @@ const protectEnvFiles: HookCallback = async (input, toolUseID, { signal }) => {
 - `StopFailure` and `FileChanged` use a narrower exact-match set (letters/digits/`_`/`|` only); only `|` separates alternatives.
 - `*`, an empty string, or an omitted matcher matches every occurrence.
 
-`HookMatcher` fields: `matcher` (pattern string), `hooks` (`HookCallback[]`, required), `timeout` (seconds; default 600s for most events, 30s for `UserPromptSubmit`, 10s for `MessageDisplay`, ~1.5s budget for `SessionEnd`).
+`HookMatcher` fields: `matcher` (pattern string), `hooks` (`HookCallback[]`, required), `timeout` (seconds; default 600s for most events, 30s for `UserPromptSubmit`/`Interrupt`/`PreModelSwitch`/`PostModelSwitch`, 10s for `MessageDisplay`, 1.5s budget for `SessionEnd`), `onFailure` (`"continue"` default or `"block"`; Python `on_failure`, Python SDK 0.2.177+).
 
 ### Callback inputs and outputs
 
@@ -224,3 +228,4 @@ Hooks may not fire when the agent hits `max_turns`, because the session ends bef
 - https://code.claude.com/docs/en/agent-sdk/hooks
 
 Fetched: 2026-08-05
+Re-verified 2026-12-14: https://code.claude.com/docs/en/agent-sdk/permissions, https://code.claude.com/docs/en/agent-sdk/hooks, https://raw.githubusercontent.com/anthropics/claude-agent-sdk-typescript/main/CHANGELOG.md, https://raw.githubusercontent.com/anthropics/claude-agent-sdk-python/main/CHANGELOG.md

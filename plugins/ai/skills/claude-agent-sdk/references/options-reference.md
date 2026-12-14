@@ -15,7 +15,8 @@ function query({ prompt, options }: {
 interface Query extends AsyncGenerator<SDKMessage, void> {
   interrupt(): Promise<SDKControlInterruptResponse | undefined>;
   rewindFiles(userMessageId: string, options?: { dryRun?: boolean }): Promise<RewindFilesResult>;
-  setPermissionMode(mode: PermissionMode): Promise<void>;
+  setPermissionMode(mode: PermissionMode): Promise<void>; // TS changelog 0.3.332: now resolves { mode } | undefined
+  updateSettings(source: 'localSettings' | 'userSettings', settings): Promise<void>;
   setModel(model?: string): Promise<void>;
   setMaxThinkingTokens(maxThinkingTokens: number | null): Promise<void>;
   applyFlagSettings(settings: { [K in keyof Settings]?: Settings[K] | null }): Promise<void>;
@@ -25,7 +26,11 @@ interface Query extends AsyncGenerator<SDKMessage, void> {
   supportedModels(): Promise<ModelInfo[]>;
   supportedAgents(): Promise<AgentInfo[]>;
   mcpServerStatus(): Promise<McpServerStatus[]>;
-  getContextUsage(): Promise<SDKControlGetContextUsageResponse>;
+  getContextUsage(opts?): Promise<SDKControlGetContextUsageResponse>;
+  readFile(path, options?): Promise<SDKControlReadFileResponse | null>;
+  reloadPlugins(options?) / reloadSkills() / reloadOutputStyles(): Promise<...>;
+  readMcpResource(serverName: string, uri: string): Promise<SDKControlMcpReadResourceResponse>;
+  backgroundTasks(toolUseId?: string): Promise<boolean>;
   accountInfo(): Promise<AccountInfo>;
   reconnectMcpServer(serverName: string): Promise<void>;
   toggleMcpServer(serverName: string, enabled: boolean): Promise<void>;
@@ -87,7 +92,13 @@ interface WarmQuery extends AsyncDisposable {
 | `onElicitation` | `(request, options: {signal}) => Promise<ElicitationResult>` | `undefined` | MCP elicitation handler |
 | `outputFormat` | `{ type: 'json_schema', schema: JSONSchema }` | `undefined` | Structured outputs |
 | `pathToClaudeCodeExecutable` | `string` | auto-resolved | Path to Claude Code binary |
-| `permissionMode` | `PermissionMode` | `'default'` | Permission mode |
+| `permissionMode` | `PermissionMode` | `undefined` | Permission mode; omitted starts in `default` (Claude Code v2.1.302+) unless settings `permissions.defaultMode` sets one |
+| `permissionPrompts` | `'host' \| 'none'` | `'host'` | `'none'` stops `canUseTool` being called (Claude Code v2.1.259+) |
+| `askWhenAutoModeCannotCheck` | `boolean` | `false` | Route actions auto mode cannot check to `canUseTool` (v0.3.339+) |
+| `settingsDelivery` | `'argv' \| 'initialize'` | `'argv'` | How inline `settings`/`sandbox` reach Claude Code (v0.3.345+); the default is deprecated and a future release defaults to `'initialize'` (needs Claude Code 2.1.327+) |
+| `projectConfigRoot` | `string` | `undefined` | Requires Claude Code v2.1.275+ |
+| `resumeDropsTurn` | `string` | `undefined` | See the TypeScript reference |
+| `verbatimPrompts` | `boolean` | `false` | v0.3.280+ |
 | `permissionPromptToolName` | `string` | `undefined` | MCP tool used for permission prompts |
 | `persistSession` | `boolean` | `true` | Persist session to disk (TS-only field; Python always persists) |
 | `planModeInstructions` | `string` | `undefined` | Custom plan-mode workflow text |
@@ -116,9 +127,7 @@ interface WarmQuery extends AsyncDisposable {
 ### Related TypeScript types
 
 ```typescript
-type PermissionMode = 'default' | 'plan' | 'dontAsk' | 'bypassPermissions';
-// 'acceptEdits' and 'auto' are documented on the permissions page for both languages —
-// see the cross-language discrepancy note below.
+type PermissionMode = 'default' | 'acceptEdits' | 'bypassPermissions' | 'plan' | 'dontAsk' | 'auto';
 
 type CanUseTool = (request: PermissionRequest, options: { signal: AbortSignal }) => Promise<PermissionResponse>;
 
@@ -220,7 +229,11 @@ class ClaudeAgentOptions:
     user: str | None = None
     include_partial_messages: bool = False
     include_hook_events: bool = False
+    forward_subagent_text: bool = False
+    verbatim_prompts: bool = False
     fork_session: bool = False
+    resume_session_at: str | None = None
+    resume_drops_turn: str | None = None
     agents: dict[str, AgentDefinition] | None = None
     setting_sources: list[SettingSource] | None = None
     skills: list[str] | Literal["all"] | None = None
@@ -260,6 +273,7 @@ class ClaudeSDKClient:
     async def set_model(self, model: str | None = None) -> None
     async def rewind_files(self, user_message_id: str) -> None   # requires enable_file_checkpointing=True
     async def get_mcp_status(self) -> McpStatusResponse
+    async def get_context_usage(self) -> ContextUsageResponse
     async def reconnect_mcp_server(self, server_name: str) -> None
     async def toggle_mcp_server(self, server_name: str, enabled: bool) -> None
     async def stop_task(self, task_id: str) -> None
@@ -269,19 +283,15 @@ class ClaudeSDKClient:
 
 Supports `async with ClaudeSDKClient() as client: ...`.
 
-## Cross-language `PermissionMode` discrepancy
+## `PermissionMode` (both languages)
 
 > Source: https://code.claude.com/docs/en/agent-sdk/python and https://code.claude.com/docs/en/agent-sdk/typescript and https://code.claude.com/docs/en/agent-sdk/permissions
-
-Python declares six literals:
 
 ```python
 PermissionMode = Literal["default", "acceptEdits", "plan", "dontAsk", "bypassPermissions", "auto"]
 ```
 
-The TypeScript reference page declares four: `'default' | 'plan' | 'dontAsk' | 'bypassPermissions'`.
-
-The permissions page documents all six modes without language qualification, and the TypeScript quickstart passes `permissionMode: "acceptEdits"`. Treat all six as runtime-valid in both languages and the narrower TS union as documentation lag. Whether a specific TypeScript SDK build type-errors on `"acceptEdits"`/`"auto"` is **unverified**; if a build rejects them, set the mode at runtime with `query.setPermissionMode(mode)`.
+As of 2026-12-14 the TypeScript reference declares the same six members (the earlier four-member union was a documentation lag). In TypeScript, switching a session that starts in `plan` to `bypassPermissions` later needs `allowDangerouslySkipPermissions` set from the start.
 
 ## Thinking and effort (Python)
 
@@ -302,7 +312,7 @@ ThinkingConfig = ThinkingConfigAdaptive | ThinkingConfigEnabled | ThinkingConfig
 options = ClaudeAgentOptions(thinking={"type": "enabled", "budget_tokens": 10000, "display": "summarized"})
 ```
 
-Note the field-name difference: TypeScript's `ThinkingConfig` enabled variant uses `maxTokens`; Python uses `budget_tokens`.
+Note the field-name difference: TypeScript's `ThinkingConfig` enabled variant uses `maxTokens`; Python uses `budget_tokens`. On Claude Opus 4.7 and later the API default for `display` is `"omitted"`; set `"summarized"` to receive thinking content. `setMaxThinkingTokens()` is deprecated in favor of the `thinking` option.
 
 ## System prompt configuration (Python)
 
@@ -412,3 +422,4 @@ class Transport(ABC):
 - https://code.claude.com/docs/en/agent-sdk/permissions
 
 Fetched: 2026-08-05
+Re-verified 2026-12-14: https://code.claude.com/docs/en/agent-sdk/typescript (first ~200k chars), https://code.claude.com/docs/en/agent-sdk/python (first 100k chars), https://code.claude.com/docs/en/agent-sdk/permissions, https://raw.githubusercontent.com/anthropics/claude-agent-sdk-typescript/main/CHANGELOG.md

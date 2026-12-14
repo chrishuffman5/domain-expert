@@ -11,7 +11,7 @@ Read when the response must be machine-parseable, or when tool inputs must valid
 
 Use the first when you want data back; use the second when you want a reliable call into your own code. They compose.
 
-Supported models: `claude-opus-5`, `claude-opus-4-8`, `claude-opus-4-7`, `claude-opus-4-6`, `claude-sonnet-5`, `claude-sonnet-4-6`, `claude-sonnet-4-5-20250929`, `claude-haiku-4-5-20251001`, `claude-mythos-5`, `claude-mythos-preview`, `claude-opus-4-5-20251101`. Available on the Claude API, Claude Platform on AWS, Amazon Bedrock, Google Cloud, and Microsoft Foundry — notably broader platform coverage than the server tools.
+Supported models (re-verified 2026-12-14): `claude-fable-5-2`, `claude-mythos-5-2`, `claude-fable-5-1`, `claude-mythos-5-1`, `claude-fable-5`, `claude-mythos-5`, `claude-mythos-preview`, `claude-opus-5-5`, `claude-opus-5`, `claude-sonnet-5-5`, `claude-sonnet-5`, `claude-haiku-5-5`, `claude-haiku-4-5-20251001`, `claude-opus-4-8`, `claude-opus-4-7`, `claude-opus-4-6`, `claude-sonnet-4-6`, `claude-opus-4-5-20251101` (Sonnet 4.5 is no longer listed; it is retired). On models that reject forced `tool_choice` (Opus 5.5, Sonnet 5.5, Fable/Mythos 5.1/5.2) structured outputs and strict tool use are the replacement. Available on the Claude API, Claude Platform on AWS, Amazon Bedrock, Google Cloud, and Microsoft Foundry — notably broader platform coverage than the server tools.
 
 ## JSON output
 
@@ -91,3 +91,4 @@ Schema-grammar compilation is cached automatically for **24 hours**, so repeated
 - https://platform.claude.com/docs/en/agents-and-tools/tool-use/tool-search-tool
 
 Fetched: 2026-08-05
+Re-verified 2026-12-14: https://platform.claude.com/docs/en/build-with-claude/structured-outputs.md (supported-model list only, first 100k chars)

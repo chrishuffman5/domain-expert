@@ -7,14 +7,17 @@ Read before writing or debugging any hook. Covers every event, matcher semantics
 > Source: https://code.claude.com/docs/en/hooks.md
 
 - **Once per session**: `SessionStart`, `SessionEnd`
-- **Once per turn**: `UserPromptSubmit`, `Stop`, `StopFailure`
+- **Once per turn**: `UserPromptSubmit`, `Stop`, `StopFailure`, `Interrupt` (matcher `user` | `session` | `system`; no decision control)
 - **Per tool call (agentic loop)**: `PreToolUse`, `PostToolUse`, `PostToolUseFailure`, `PostToolBatch`
 - **Async/standalone**: `WorktreeCreate`, `WorktreeRemove`, `FileChanged`, `DirectoryAdded`, `CwdChanged`, `ConfigChange`, `InstructionsLoaded`, `Notification`, `MessageDisplay`
 - **Permission & MCP**: `PermissionRequest`, `PermissionDenied`, `Elicitation`, `ElicitationResult`
 - **Agent/team**: `SubagentStart`, `SubagentStop`, `TeammateIdle`, `TaskCreated`, `TaskCompleted`
 - **Compaction**: `PreCompact`, `PostCompact`
 - **Setup**: `Setup` (one-time, CLI-flag-triggered)
-- **User commands**: `UserPromptExpansion` (slash command expansion, can block)
+- **User commands**: `UserPromptExpansion` (slash command expansion, can block), `PreSkillShellCommand` (matcher `Bash` | `PowerShell`; can block a skill/command's inline shell commands as it loads; `prompt`/`agent` handlers cannot run here and block every matching command)
+- **Model switching**: `PreModelSwitch` (matcher model name; can block via `permissionDecision` or `decision: "block"`), `PostModelSwitch` (context only)
+
+`onFailure: "block"` (v2.1.295+, v2.1.328+ for `mcp_tool`) on a handler makes any hook failure (cannot start, exit other than 0/2, non-2xx HTTP, MCP error, timeout, invalid JSON) act like exit 2; it has no effect on `Stop`, `SubagentStop`, `TaskCompleted`, `TeammateIdle`, or async hooks.
 
 ## Config format
 
@@ -115,7 +118,7 @@ Tool text output is treated like stdout; valid JSON is parsed as decisions. A di
 ### `prompt`
 
 ```json
-{ "type": "prompt", "prompt": "Is this command safe to run? Command: $ARGUMENTS", "model": "claude-3-5-sonnet-20241022" }
+{ "type": "prompt", "prompt": "Is this command safe to run? Command: $ARGUMENTS", "model": "claude-haiku-5-5" }
 ```
 
 `$ARGUMENTS` is the hook input JSON as text. Default timeout 30s. The model returns a yes/no decision as JSON.
@@ -320,3 +323,4 @@ Scoped to the component, run only while it is active, cleaned up on finish. Proj
 - https://code.claude.com/docs/en/hooks.md
 
 Fetched: 2026-08-05
+Re-verified 2026-12-14: https://code.claude.com/docs/en/hooks.md, https://code.claude.com/docs/en/model-config.md, https://raw.githubusercontent.com/anthropics/claude-code/main/CHANGELOG.md

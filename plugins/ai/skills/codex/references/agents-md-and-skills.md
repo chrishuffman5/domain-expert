@@ -86,9 +86,9 @@ Two modes:
 
 Because implicit selection reads only the description, a vague description is the usual cause of a skill that "never triggers".
 
-### Progressive disclosure and the 8,000-character budget
+### Progressive disclosure and the skills-list budget
 
-Codex initially loads only each skill's **name and description**, capped at **8,000 characters total across all listed skills**, and loads the full `SKILL.md` body only once a skill is selected or invoked.
+Codex initially loads only each skill's **name and description**, capped at **2% of the model context window (8,000 characters when the window is unknown; `skills.max_context_tokens` raises it, max 10,000 tokens)**, and loads the full `SKILL.md` body only once a skill is selected or invoked.
 
 This makes descriptions a shared, finite resource. When a team adds skills and older ones stop being selected, that budget is the first thing to check — trim descriptions rather than adding more.
 
@@ -110,3 +110,4 @@ The full `agents/openai.yaml` schema beyond MCP dependency declaration is **not 
 - https://learn.chatgpt.com/docs/config-file/config-advanced
 
 Fetched: 2026-08-05
+Re-verified 2026-12-14: https://learn.chatgpt.com/docs/build-skills, https://learn.chatgpt.com/docs/agent-configuration/agents-md

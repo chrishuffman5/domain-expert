@@ -1,4 +1,4 @@
-# The agent-harness landscape (2026-08-05)
+# The agent-harness landscape (2026-08-05; re-verified 2026-12-14, see per-section notes)
 
 Read this when selecting, comparing, or migrating between coding-agent harnesses.
 
@@ -10,7 +10,7 @@ Read this when selecting, comparing, or migrating between coding-agent harnesses
 - Cursor (editor and its agents) → `cursor`
 - pi (pi.dev) → `pi`
 
-Google's Gemini CLI has no dedicated skill by maintainer decision — the Gemini CLI material in this file is its only coverage, so keep it here.
+Google's Gemini CLI has no dedicated skill by maintainer decision — the Gemini CLI material in this file is its only coverage, so keep it here. **2026-12-14 status:** the Gemini CLI README now says it is "Designed for Gemini Code Assist Standard / Enterprise licenses", that free individual access and Google AI Pro/Ultra moved to the **Antigravity CLI (`agy`)** on 2026-06-18, that it is "Not optimized for Gemini 4+" and not for benchmarking, and lists the Gemini API CLI (`gemini-api`) as another successor tool. Antigravity CLI's own docs were not fetched (UNVERIFIED); do not describe its config or flags from memory. For the Gemini model catalog see `model-selection`.
 
 ## What "agent harness" means here
 
@@ -37,7 +37,7 @@ irm https://claude.ai/install.ps1 | iex
 curl -fsSL https://claude.ai/install.cmd -o install.cmd && install.cmd && del install.cmd
 ```
 
-Also available via Homebrew (`brew install --cask claude-code`, or `claude-code@latest` for the bleeding-edge channel) and WinGet (`winget install Anthropic.ClaudeCode`). Homebrew and WinGet installs do **not** auto-update; native installs auto-update in the background.
+Also available via Homebrew (`brew install --cask claude-code` tracks the stable channel, about a week behind; `claude-code@latest` receives releases as soon as they ship), WinGet (`winget install Anthropic.ClaudeCode`), and apt/dnf/apk on Debian, Fedora, RHEL and Alpine (2026-12-14). Homebrew and WinGet installs do **not** auto-update; native installs auto-update in the background. Git for Windows is recommended on native Windows; without it Claude Code uses PowerShell as its shell tool. The Desktop app (macOS, Windows x64/ARM64, Ubuntu/Debian beta) includes Claude Code and adds scheduled tasks and cloud sessions. Other surfaces now listed: Remote Control, Channels, cloud and Desktop scheduled tasks, `/loop`, GitHub Code Review, Claude Tag (Slack, Team/Enterprise), Chrome.
 
 Start in any project with `claude`. First run prompts login unless `ANTHROPIC_API_KEY` is set, in which case it asks you to approve the key instead.
 
@@ -80,15 +80,15 @@ Platform archives are on the latest GitHub Release (e.g. `codex-aarch64-apple-da
 > Source: https://learn.chatgpt.com/docs/config-file/config-basic
 > Source: https://learn.chatgpt.com/docs/config-file/config-advanced
 
-Layered file locations: user `~/.codex/config.toml`; project `.codex/config.toml` (loaded only when the project is trusted); system `/etc/codex/config.toml` (Unix only). Precedence, highest first: CLI flags / `--config` overrides → project config (closest to cwd wins) → profile files (`~/.codex/<profile>.config.toml`, via `--profile`) → user config → system config → built-in defaults.
+Layered file locations: user `~/.codex/config.toml`; project `.codex/config.toml` (loaded only when the project is trusted); system `/etc/codex/config.toml` (Unix only). Precedence, highest first: CLI flags / `--config` overrides → project config (trusted projects only; closest to cwd wins) → profile files (`~/.codex/<profile>.config.toml`, via `--profile`) → user config → cloud-managed config (when delivered for the signed-in workspace; new 2026-12-14) → system config → built-in defaults.
 
 ```toml
-model = "gpt-5.6"
-approval_policy = "on-request"   # untrusted | on-request | never
+model = "gpt-6.1-sol"            # the id used in the current config-basic example
+approval_policy = "on-request"   # on-request | never ("untrusted" is retired and can stop the client from starting)
 sandbox_mode = "workspace-write" # read-only | workspace-write | danger-full-access
 web_search = "cached"            # cached | indexed | live | disabled
 model_reasoning_effort = "high"
-personality = "friendly"         # friendly | pragmatic | none
+personality = "none"             # "none" removes the personality section; "friendly"/"pragmatic" no longer select a style (2026-12-14)
 
 [shell_environment_policy]
 inherit = "core"
@@ -113,7 +113,7 @@ Other keys: `model_provider` + `[model_providers.<id>]` (proxy base URL, env key
 
 Global flags: `--json` (newline-delimited JSON events), `--ignore-user-config`, `--ignore-rules`, `--sandbox <mode>`, `--ask-for-approval`/`-a <mode>`, and `--dangerously-bypass-approvals-and-sandbox` / `--yolo` (only inside an externally hardened environment).
 
-Core commands: `codex exec` (non-interactive execution), `codex sandbox` (run arbitrary commands inside the provided macOS/Linux/Windows sandboxes; aliases `codex sandbox seatbelt`, `codex sandbox landlock`), `codex debug prompt-input` (render the exact model-visible prompt input as JSON), `codex review` (non-interactive review of uncommitted changes, a base-branch diff, or a commit), `codex mcp-server` (run Codex itself as an MCP server over stdio).
+Core commands: `codex exec` (non-interactive execution; default sandbox read-only, `--full-auto` no longer supported), `codex sandbox` (run commands inside Codex-provided sandboxes; the 2026-12-14 page was truncated before its subcommands, so the older `seatbelt`/`landlock` aliases are UNVERIFIED), `codex debug prompt-input` (render the exact model-visible prompt input as JSON), `codex review` (non-interactive review of uncommitted changes, a base-branch diff, or a commit), `codex mcp-server` (the 2026-12-14 CLI page says this command has been removed in favor of `codex app-server`; the older text follows: run Codex itself as an MCP server over stdio).
 
 ```bash
 codex exec "task prompt"
@@ -135,12 +135,12 @@ Automation auth: set `CODEX_API_KEY` inline for single invocations only — neve
 
 Sandbox modes: `read-only` (inspect files; no edits or commands without approval), `workspace-write` (default for local dev — read, edit within the workspace, run routine local commands inside that boundary), `danger-full-access` (no filesystem or network restrictions; "no sandbox, no approvals").
 
-Enforcement: **macOS** uses native Seatbelt (`sandbox-exec` with a profile matching the mode); **Linux/WSL2** uses `bubblewrap` (first `bwrap` on `PATH`, falling back to a bundled helper requiring unprivileged user namespaces), with Landlock as a compatibility fallback and seccomp also applied; **Windows** uses a native sandbox implementation, while WSL2 uses the Linux one. Network access is enforced through the sandbox layer plus `[sandbox_workspace_write].network_access`.
+Enforcement: **macOS** uses native Seatbelt (`sandbox-exec` with a profile matching the mode); **Linux/WSL2** uses `bwrap` plus seccomp by default (the 2026-12-14 page no longer names Landlock; WSL1 unsupported from 0.115); **Windows** prefers MXC when `prefer_mxc = true` (`elevated`/`unelevated` are legacy fallbacks), while WSL2 uses the Linux sandbox. Network access is enforced through the sandbox layer plus `[sandbox_workspace_write].network_access`.
 
-Approval policies: `on-request` (approval required to edit outside the workspace or access network), `never` (no prompts; autonomy still bounded by the sandbox), `untrusted` (only known-safe read operations run automatically). A granular form exists:
+Approval policies: `on-request` (approval required to edit outside the workspace or access network), `never` (no prompts; autonomy still bounded by the sandbox). `untrusted` is **retired** ("Codex and ChatGPT Work no longer support `approval_policy = "untrusted"`"; remove it from configs, profiles, scripts and managed defaults). `approvals_reviewer = "auto_review"` routes eligible approval requests to a reviewer agent first (default `user`). A granular form exists:
 
 ```toml
-approval_policy = { granular = { sandbox_approval = true, rules = true, mcp_elicitations = true } }
+approval_policy = { granular = { sandbox_approval = true, rules = true, mcp_elicitations = true, request_permissions = true, skill_approval = true } }
 ```
 
 The interaction to remember: **sandbox mode determines what is technically possible; approval policy determines when the agent must ask first.** Actions inside sandbox boundaries proceed automatically under permissive approval policies.
@@ -203,15 +203,15 @@ npm install -g @google/gemini-cli
 brew install gemini-cli
 ```
 
-Release channels: `@preview` (weekly), `@latest` (stable, weekly), `@nightly` (daily). Basic usage: `gemini`, `gemini --include-directories ../lib,../docs`, `gemini -m gemini-2.5-flash`, `gemini -p "prompt"` (non-interactive single prompt, then exit).
+Release channels: `@preview` (weekly, Tuesdays 23:59 UTC), `@latest` (stable, weekly, Tuesdays 20:00 UTC, a promotion of the prior week's preview), `@nightly` (daily). Also installable via `sudo port install gemini-cli` and conda-provided Node. Basic usage: `gemini`, `gemini --include-directories ../lib,../docs`, `gemini -m gemini-2.5-flash`, `gemini -p "prompt"` (non-interactive single prompt, then exit).
 
 ### Authentication
 
 > Source: https://github.com/google-gemini/gemini-cli/blob/main/docs/get-started/authentication.mdx
 
-1. **Sign in with Google (OAuth)** — credentials cache locally; for individual Google accounts and AI Pro/Ultra subscribers. No GCP project needed except for Workspace/school accounts or Gemini Code Assist licenses.
+1. **Sign in with Google (OAuth)** — as of 2026-12-14 the README lists this for paid Gemini Code Assist licenses (set `GOOGLE_CLOUD_PROJECT`); individual/AI Pro/Ultra access moved to Antigravity CLI. The 2026-08-05 text said no GCP project was needed for individual accounts.
 2. **Gemini API key** — `export GEMINI_API_KEY=...` from Google AI Studio; no GCP requirement.
-3. **Vertex AI** — requires `GOOGLE_CLOUD_PROJECT` and `GOOGLE_CLOUD_LOCATION`, then Application Default Credentials (`gcloud auth application-default login`), a service-account JSON key with the "Vertex AI User" role via `GOOGLE_APPLICATION_CREDENTIALS`, or a Google Cloud API key via `GOOGLE_API_KEY`.
+3. **Vertex AI** — README (2026-12-14): `GOOGLE_API_KEY` and `GOOGLE_GENAI_USE_VERTEXAI=true`. Earlier text: requires `GOOGLE_CLOUD_PROJECT` and `GOOGLE_CLOUD_LOCATION`, then Application Default Credentials (`gcloud auth application-default login`), a service-account JSON key with the "Vertex AI User" role via `GOOGLE_APPLICATION_CREDENTIALS`, or a Google Cloud API key via `GOOGLE_API_KEY`.
 
 ### settings.json
 
@@ -227,7 +227,7 @@ Locations: user `~/.gemini/settings.json`; workspace `<project>/.gemini/settings
 }
 ```
 
-`defaultApprovalMode`: `default` (prompt for approval), `auto_edit` (auto-approve edit tools), `plan` (read-only). Edit the files directly or use `/settings`.
+`defaultApprovalMode`: `default` (prompt for approval), `auto_edit` (auto-approve edit tools), `plan` (read-only); YOLO mode can only be enabled from the command line. `security.toolSandboxing` (default `false`) isolates individual tools rather than the whole CLI. Edit the files directly or use `/settings`.
 
 ### GEMINI.md and built-in tools
 
@@ -264,7 +264,7 @@ Other keys: `timeout` (ms, default 600000), `trust` (default false — bypasses 
 
 > Source: https://github.com/google-gemini/gemini-cli/blob/main/docs/cli/sandbox.md
 
-`GEMINI_SANDBOX` selects the mechanism: `docker`, `podman`, `sandbox-exec` (macOS Seatbelt, lightweight/built-in), `runsc` (gVisor, Linux only, strongest isolation), `lxc` (Linux only, experimental). macOS Seatbelt profiles via `SEATBELT_PROFILE`: `permissive-open` (default), `permissive-proxied`, `restrictive-open`, `restrictive-proxied`, `strict-open`, `strict-proxied` — the `-proxied` variants route network through a proxy. Docker sandboxing defaults to `ghcr.io/google/gemini-cli:latest`; a project image comes from `.gemini/sandbox.Dockerfile` built with `BUILD_SANDBOX=1 GEMINI_SANDBOX=docker gemini -p "…"`. Enablement precedence: `-s`/`--sandbox` flag → `GEMINI_SANDBOX` env var → `{"tools": {"sandbox": true}}`.
+`GEMINI_SANDBOX` selects the mechanism: `true`, `docker`, `podman`, `sandbox-exec` (macOS Seatbelt, lightweight/built-in), `runsc` (gVisor, Linux only, strongest isolation, set explicitly), `lxc` (Linux only, experimental). The page also now documents tool-level sandboxing, per-run sandbox expansion prompts, `SANDBOX_MOUNTS`, `SANDBOX_FLAGS`, `BUILD_SANDBOX` and a Windows native sandbox (icacls Low Mandatory Level). macOS Seatbelt profiles via `SEATBELT_PROFILE`: `permissive-open` (default), `permissive-proxied`, `restrictive-open`, `restrictive-proxied`, `strict-open`, `strict-proxied` — the `-proxied` variants route network through a proxy. Docker sandboxing defaults to `ghcr.io/google/gemini-cli:latest`; a project image comes from `.gemini/sandbox.Dockerfile` built with `BUILD_SANDBOX=1 GEMINI_SANDBOX=docker gemini -p "…"`. Enablement precedence: `-s`/`--sandbox` flag → `GEMINI_SANDBOX` env var → `{"tools": {"sandbox": true}}`.
 
 Known limitation (from issue tracking, not the sandbox doc — treat as unverified): when sandboxing, MCP servers must be reachable from inside the sandboxed environment or they fail to start. Likewise, MCP availability and read-only tool restriction under `gemini -p` were only visible in GitHub issue discussion (#4372, #10177, #15338), not canonical docs — treat as evolving.
 
@@ -275,7 +275,7 @@ Known limitation (from issue tracking, not the sandbox doc — treat as unverifi
 System settings paths: Linux `/etc/gemini-cli/settings.json`, Windows `C:\ProgramData\gemini-cli\settings.json`, macOS `/Library/Application Support/GeminiCli/settings.json`; overridable with `GEMINI_CLI_SYSTEM_SETTINGS_PATH`. Precedence, highest first: System Overrides → Workspace Settings → User Settings → System Defaults (`system-defaults.json`); array and object settings merge across levels rather than being replaced.
 
 ```json
-{ "tools": { "core": ["ReadFileTool", "GlobTool", "ShellTool(ls)"] } }   // allowlist beats denylist
+{ "tools": { "core": ["ReadFileTool", "GlobTool", "ShellTool(ls)"] } }   // allowlist beats denylist; tools.exclude is deprecated in favor of the Policy Engine
 { "security": { "disableYoloMode": true } }
 { "tools": { "sandbox": "docker" } }
 { "mcp": { "allowed": ["corp-data-api", "source-code-analyzer"] } }
@@ -295,7 +295,7 @@ Admins can also deploy a wrapper script at `/usr/local/bin/gemini` that sets `GE
 | MCP config | `claude mcp add`, `.mcp.json` | `[mcp_servers.<name>]` in `config.toml` | `mcpServers` in `settings.json` |
 | Isolation | permission modes + hooks | `sandbox_mode` × `approval_policy`, OS-native enforcement | `GEMINI_SANDBOX` (docker/podman/seatbelt/gVisor/LXC) |
 | Headless | `claude -p --output-format json` | `codex exec --json` | `gemini -p` |
-| Self-as-MCP-server | — | `codex mcp-server` | — |
+| Self-as-MCP-server | — | `codex mcp-server` (removed per the 2026-12-14 CLI page; `codex app-server` instead) | — |
 | Enforced enterprise policy | managed settings | `requirements.toml` | system `settings.json` + policy engine |
 
 ## Sources
@@ -322,3 +322,4 @@ Admins can also deploy a wrapper script at `/usr/local/bin/gemini` that sets `GE
 - https://github.com/google-gemini/gemini-cli/blob/main/docs/cli/enterprise.md
 
 Fetched: 2026-08-05
+Re-verified 2026-12-14: https://code.claude.com/docs/en/overview.md, https://learn.chatgpt.com/docs/config-file/config-basic, https://learn.chatgpt.com/docs/developer-commands?surface=cli, https://learn.chatgpt.com/docs/non-interactive-mode, https://learn.chatgpt.com/docs/agent-approvals-security, https://learn.chatgpt.com/docs/agent-configuration/agents-md, https://learn.chatgpt.com/docs/extend/mcp?surface=cli, https://github.com/google-gemini/gemini-cli, https://github.com/google-gemini/gemini-cli/blob/main/docs/cli/settings.md, https://github.com/google-gemini/gemini-cli/blob/main/docs/cli/sandbox.md, https://github.com/google-gemini/gemini-cli/blob/main/docs/cli/enterprise.md. Not re-confirmed: Codex managed-configuration page (requirements.toml keys, managed_config.toml paths, MDM keys), Gemini authentication.mdx, gemini-md.md, mcp-server.md, Codex config-advanced, claude_code_docs_map.md. Confirmed unchanged: Codex AGENTS.md discovery, 32 KiB `project_doc_max_bytes`, MCP keys and timeouts (10 s / 60 s), `codex exec --json/--output-schema/-o/--ephemeral`, `CODEX_API_KEY` guidance, `openai/codex-action@v1`, Gemini approval modes, SEATBELT_PROFILE values, GEMINI_CLI_SYSTEM_SETTINGS_PATH paths.

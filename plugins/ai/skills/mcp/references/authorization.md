@@ -1,4 +1,6 @@
-# MCP Authorization — the OAuth 2.1 profile (spec 2025-11-25)
+# MCP Authorization — the OAuth 2.1 profile (spec 2025-11-25; 2026-07-28 deltas noted below)
+
+> 2026-07-28 (current) keeps this profile and adds: RFC 9207 `iss` validation (clients MUST validate a present `iss` against the issuer recorded from AS metadata before redeeming the code; reject a missing `iss` when the AS advertises `authorization_response_iss_parameter_supported: true`); Dynamic Client Registration is now **deprecated** (CIMD preferred; DCR kept for compatibility; clients MUST set `application_type`); client credentials are keyed by issuer and must not be reused across authorization servers; challenged `scope` is authoritative and re-authorization should union it with previously granted scopes; servers SHOULD list all scopes needed for an operation in a single challenge. A draft after 2026-07-28 pins CIMD to `draft-ietf-oauth-client-id-metadata-document-03`.
 
 Read this when implementing or reviewing auth on an HTTP MCP server or client: discovery, client registration, scopes, tokens, and step-up.
 
@@ -216,3 +218,4 @@ Optional, additive, composable, independently-versioned extensions to core auth 
 - https://github.com/modelcontextprotocol/ext-auth
 
 Fetched: 2026-08-05
+Re-verified 2026-12-14: https://modelcontextprotocol.io/specification/2026-07-28/basic/authorization.md, https://modelcontextprotocol.io/specification/draft/changelog.md

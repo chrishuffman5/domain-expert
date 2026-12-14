@@ -61,7 +61,7 @@ docker run \
   --network none \
   --memory 2g \
   --cpus 2 \
-  --pids-limit 100 \
+  --pids-limit 600 \
   --user 1000:1000 \
   -v /path/to/code:/workspace:ro \
   -v /var/run/proxy.sock:/var/run/proxy.sock:ro \
@@ -77,7 +77,7 @@ docker run \
 | `--tmpfs /tmp:...` | Writable temp dir cleared on container stop |
 | `--network none` | Removes all network interfaces — only path out is the mounted Unix socket |
 | `--memory 2g` | Caps memory to prevent resource exhaustion |
-| `--pids-limit 100` | Caps process count to prevent fork bombs |
+| `--pids-limit 600` | Caps process/thread count to prevent fork bombs (was 100 in the 2026-08-05 snapshot; the docs now show 600, and an extra `--tmpfs /home/agent:rw,noexec,nosuid,size=500m`) |
 | `--user 1000:1000` | Non-root |
 | `-v code:/workspace:ro` | Read-only code mount — **avoid mounting `~/.ssh`, `~/.aws`, `~/.config`** |
 | `-v proxy.sock:...` | Unix socket to a proxy running **outside** the container |
@@ -200,10 +200,13 @@ Allowlist these in proxy/firewall rules, especially in containerized or restrict
 | `api.anthropic.com` | Claude API requests including WebFetch domain-safety check, feature-flag fetches, telemetry logging |
 | `claude.ai` | claude.ai account authentication |
 | `claude.com` | Sign-in browser redirect target; pre-approved WebFetch doc lookups |
+| `sso.claude.com` | Browser sign-in flow for SSO organizations — blocking it can break those sign-ins |
+| `hcaptcha.com`, `*.hcaptcha.com`, `challenges.cloudflare.com` | Browser-side checks during claude.ai / Console sign-in (blocking breaks sign-in with "couldn't verify your browser" / "Incompatible browser extension") |
+| `github.com`, `api.github.com` | Plugin marketplace clones; PR status and auto mode repo-visibility check (api.github.com optional) |
 | `platform.claude.com` | Anthropic Console auth; OAuth token exchange/refresh/revocation for claude.ai accounts too |
 | `mcp-proxy.anthropic.com` | MCP connectors from claude.ai (default-on; disable via `ENABLE_CLAUDEAI_MCP_SERVERS=false` or `disableClaudeAiConnectors`) |
 | `downloads.claude.ai` | Plugin downloads; native installer/auto-updater |
-| `storage.googleapis.com` | Install counts/plugin metadata for `/plugin`; artifact upload fallback; native installer pre-v2.1.116 |
+| `storage.googleapis.com` | Install counts/plugin metadata for `/plugin`; native installer pre-v2.1.116 (the 2026-12-14 table no longer lists an artifact-upload fallback; it adds `*.frame.claudeusercontent.com` for artifact reads, only needed when the Artifact tool is available) |
 | `bridge.claudeusercontent.com` | Claude in Chrome extension WebSocket bridge |
 | `raw.githubusercontent.com` | Changelog feed for `/release-notes` |
 | `http-intake.logs.us5.datadoghq.com` | Operational telemetry (direct Anthropic API only, never Bedrock/Vertex/Foundry) — optional |
@@ -276,3 +279,4 @@ Warning from the doc: sandbox isolation reduces breach impact but does not elimi
 - https://code.claude.com/docs/en/sandbox-environments
 
 Fetched: 2026-08-05
+Re-verified 2026-12-14: https://code.claude.com/docs/en/network-config.md, https://code.claude.com/docs/en/agent-sdk/secure-deployment.md, https://code.claude.com/docs/en/sandbox-environments.md

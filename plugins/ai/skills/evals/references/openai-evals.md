@@ -1,6 +1,6 @@
 # OpenAI eval surfaces: Evals API, Datasets, and the `openai/evals` framework
 
-Read when choosing or operating an OpenAI-side eval harness. Check `versions/openai-hosted-evals-2026.md` first — the hosted Evals platform has a published sunset.
+Read when choosing or operating an OpenAI-side eval harness. **Status 2026-12-14: the hosted Evals API, dashboard and Datasets shut down on 2026-11-30 (see `versions/openai-hosted-evals-2026.md`); the Evals API and Datasets sections below are historical (as of 2026-08-05). OpenAI's replacement is Promptfoo.** The `openai/evals` OSS section is separate.
 
 ## Evals API — creating and running an eval
 
@@ -79,7 +79,7 @@ curl https://api.openai.com/v1/evals \
 
 ### Run configuration and test-data format
 
-A run executes a prompt against the test data. Configuration includes `model` (e.g. `"gpt-5.6"`), `input_messages` (template-based developer/user messages referencing `{{ item.* }}`), and `source` (an uploaded test-data file `file_id`).
+A run executes a prompt against the test data. Configuration includes `model` (e.g. `"gpt-5.6"` in the 2026-08-05 text; current OpenAI IDs are in `model-selection`), `input_messages` (template-based developer/user messages referencing `{{ item.* }}`), and `source` (an uploaded test-data file `file_id`).
 
 Test data is JSONL, one item per line wrapped in an `item` key:
 
@@ -252,3 +252,4 @@ Key modules: `evals/api.py` (sampling utilities), `evals/record.py` (result logg
 - https://github.com/openai/evals/blob/main/docs/completion-fns.md
 
 Fetched: 2026-08-05
+Re-verified 2026-12-14: https://developers.openai.com/api/docs/guides/evals (now titled "Migrate from OpenAI Evals"), https://developers.openai.com/api/docs/guides/evaluation-getting-started, https://developers.openai.com/api/docs/deprecations.md, https://github.com/openai/evals (no archive banner; README says Python 3.9+, `pip install evals`, and that it is not accepting evals with custom code; README top note still says Evals can be configured in the OpenAI Dashboard, now stale). Not re-fetched: the openai/evals docs/*.md pages.

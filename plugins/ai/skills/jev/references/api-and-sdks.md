@@ -30,12 +30,12 @@ curl --fail-with-body -sS https://api.typesafe.ai/v1/systemone \
 - `GET /v1/models` returns `{models: [{name, description, release_date}]}` and currently lists the aliases. Issue #7 notes `release_date` is a full timestamp though the schema says `YYYY-MM-DD`.
 - No server-side configuration exists beyond the account key; everything is per request.
 
-## Python SDK `typesafe-sdk` (0.7.5)
+## Python SDK `typesafe-sdk` (0.7.6)
 
 > Source: https://docs.typesafe.ai/sdk/python.md
 > Source: https://docs.typesafe.ai/sdk/python/usage/basic.md
 
-`pip install typesafe-sdk` or `uv add typesafe-sdk`; Python ≥ 3.10. Extras: `zstd` (needed below Python 3.14 for compression), `http2`, `pil`.
+`pip install typesafe-sdk` or `uv add typesafe-sdk`; Python ≥ 3.11 per PyPI metadata for 0.7.6 (earlier releases declared ≥ 3.10). Extras: `zstd` (needed below Python 3.14 for compression), `http2`, `pil`.
 
 ```python
 from typesafe_sdk import Choice, Noul, Score, TypeSafeClient
@@ -168,3 +168,4 @@ If the endpoint rejects compressed bodies, disable SDK compression. Local server
 - https://github.com/ollaya-dev/ollaya (community)
 
 Fetched: 2026-11-13
+Re-verified 2026-12-14: https://pypi.org/pypi/typesafe-sdk/json, https://docs.typesafe.ai/sdk/python/changelog.md, https://registry.npmjs.org/@typesafe-ai/sdk (JS still 0.7.0, Node >= 22)

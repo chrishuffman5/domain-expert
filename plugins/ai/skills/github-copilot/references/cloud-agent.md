@@ -19,7 +19,9 @@ Best fit: **low-to-medium complexity tasks in well-tested codebases**. A reposit
 
 > Source: https://docs.github.com/en/copilot/concepts/agents/cloud-agent/about-cloud-agent
 
-- **59 minutes maximum execution time per session**, cannot be extended.
+Since 2026-10-28 docs distinguish **GitHub Actions-based** sessions from **cloud sandbox** sessions ("Copilot in the cloud"). Cloud is the default where an environment is offered; sandboxes have no one-hour limit, can span repositories, and honor repo/org firewall allowlists but do not support custom compute, `copilot-setup-steps.yml`, or self-hosted runners; chat data retention is the account lifetime (28 days for the older Actions-based chat). Sandbox compute draws on a shared dollar-based Actions entitlement (billing from 2026-11-23). Limits below are for Actions-based sessions unless noted.
+
+- **59 minutes maximum execution time per Actions-based session**, cannot be extended.
 - Changes only in the repository specified when the task starts — **no cross-repository modifications** in one run.
 - Single branch, **exactly one pull request per task**.
 - Context access limited to the specified repository by default; broader access requires MCP configuration.
@@ -245,5 +247,8 @@ The docs also carry a dedicated `troubleshoot-cloud-agent` how-to page under `/e
 - https://docs.github.com/en/copilot/how-tos/copilot-on-github/copilot-for-github-tasks/use-copilot-to-create-or-update-issues
 - https://github.blog/ai-and-ml/github-copilot/assigning-and-completing-issues-with-coding-agent-in-github-copilot/
 - https://github.blog/news-insights/product-news/github-copilot-meet-the-new-coding-agent/
+- https://github.blog/changelog/2026-10-28-work-from-anywhere-with-a-new-connected-copilot-cloud-experience/
+- https://github.blog/changelog/2026-08-28-upcoming-changes-to-github-copilot-policies-and-billing/
 
 Fetched: 2026-08-05
+Re-verified 2026-12-14: https://docs.github.com/en/copilot/concepts/agents/cloud-agent/about-cloud-agent (59 min, one branch/PR, repo rules, GitHub-hosted only: confirmed), https://docs.github.com/en/copilot/how-tos/use-copilot-agents/cloud-agent/customize-the-agent-environment (job name, 59 timeout, firewall hosts, self-hosted/Windows incompatibility, checkout@v6/setup-node@v7: confirmed), https://docs.github.com/en/copilot/how-tos/use-copilot-agents/cloud-agent/configuring-agent-settings (now also documents .github/copilot/settings.json plugins; the two toggles were not re-confirmed on the fetched text); entry points, automations, JetBrains/VS Code IDE pages not re-fetched

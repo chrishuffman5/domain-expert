@@ -72,6 +72,10 @@ The SDKs ship a **Tool Runner** helper that executes your tools and returns resu
 | `{"type":"tool","name":"..."}` | Force a specific tool |
 | `{"type":"none"}` | No tool calls |
 
+**Forced tool use is rejected on newer models.** `{"type":"any"}` and `{"type":"tool",...}` return **400** on Fable 5.2, Mythos 5.2, Fable 5.1, Mythos 5.1, **Opus 5.5 and Sonnet 5.5** (also under manual extended thinking everywhere). Use `auto` plus `strict: true` tools, or structured outputs, and steer with the prompt. `auto` and `none` always work. Where forcing is accepted (e.g. Opus 5, Haiku 5.5 with adaptive thinking) the response starts with the tool call and has no thinking block. Changing `tool_choice` between requests invalidates cached message blocks.
+
+**Async tools** (Messages API, 2026-12-09 release notes): answer a slow tool call with a `tool_result` whose `status` is `"running"` and send the real result later; declare the `wait_20261101` tool in `tools`. Check `capabilities.async_tools.supported` in the Models API (400 when unsupported, or with HIPAA readiness).
+
 `disable_parallel_tool_use: true` restricts Claude to at most one tool call per turn. Note that `any`/`tool` raise the tool-use system-prompt overhead (see `models-and-pricing.md`).
 
 Steer frequency through the system prompt, not the schema: "Use the tools to investigate before responding" nudges calls up; "Use your judgment about whether to call a tool" keeps them conservative.
@@ -167,5 +171,8 @@ Every referenced tool still needs a full definition in the top-level `tools` arr
 - https://platform.claude.com/docs/en/agents-and-tools/tool-use/overview
 - https://platform.claude.com/docs/en/agents-and-tools/tool-use/tool-search-tool
 - https://platform.claude.com/docs/en/about-claude/pricing
+- https://platform.claude.com/docs/en/agents-and-tools/tool-use/define-tools
+- https://platform.claude.com/docs/en/release-notes/overview
 
 Fetched: 2026-08-05
+Re-verified 2026-12-14: https://platform.claude.com/docs/en/agents-and-tools/tool-use/define-tools.md, https://platform.claude.com/docs/en/release-notes/overview.md, https://platform.claude.com/docs/en/about-claude/models/overview.md

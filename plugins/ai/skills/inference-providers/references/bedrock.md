@@ -16,7 +16,9 @@ Bedrock exposes four families of inference operations on `bedrock-runtime`, plus
 |---|---|---|
 | `Converse` / `ConverseStream` | One model-agnostic request/response for every model that supports "messages"; model-specific params via `additionalModelRequestFields` | Default for new conversational apps. Tool use and Guardrails are implemented here. |
 | `InvokeModel` / `InvokeModelWithResponseStream` | Provider-specific JSON body per model family (Nova, Titan, Anthropic, AI21, Cohere, DeepSeek, Luma, Meta, Mistral, OpenAI, Stability, TwelveLabs, Writer Palmyra) | You need control Converse does not expose, or a feature Converse has not surfaced yet |
-| `bedrock-mantle` endpoint | OpenAI-style **Responses API**, **Chat Completions API**, and an **Anthropic Messages API** served directly | Porting OpenAI- or Anthropic-shaped code with minimal edits |
+| `bedrock-mantle` endpoint | OpenAI-style **Responses API**, **Chat Completions API**, and an **Anthropic Messages API** served directly | Porting OpenAI- or Anthropic-shaped code with minimal edits; Mantle-only features (Responses API for GPT OSS, background inference, server-side tools) |
+
+> 2026-12-14: AWS now serves the OpenAI **Responses API on `bedrock-runtime` too** (`https://bedrock-runtime.{region}.amazonaws.com/openai/v1`) and recommends it for new applications; use `bedrock-mantle` (`https://bedrock-mantle.{region}.api.aws/v1`, some models under `/openai/v1`) only when a model/capability needs it. On runtime the Responses API is synchronous only (`background=true` -> 400), `model` is required on every request, no server-side tools except web search on supported models, default Project only, no application inference profiles, and closed-weight OpenAI models need a system inference profile (`us.openai.gpt-5.6-sol`, `global.openai.gpt-5.6-sol`); `GET /models` is not implemented on runtime. Stored responses are kept 30 days unless `store=false`. Source: https://docs.aws.amazon.com/bedrock/latest/userguide/bedrock-mantle.html
 
 AWS's own guidance: "write code once, use it with different models" — Converse first, InvokeModel as the escape hatch.
 
@@ -109,7 +111,7 @@ Mechanics that cause real incidents:
 
 - **Auto-subscription**: the first invocation of a third-party model in an account starts the AWS Marketplace subscription in the background. It can take **up to 15 minutes**, during which calls transiently succeed or fail with `AccessDeniedException`. Wait it out before rewriting IAM.
 - **Prerequisites**: the calling role needs `aws-marketplace:Subscribe`, `aws-marketplace:Unsubscribe`, `aws-marketplace:ViewSubscriptions`; the account needs a valid Marketplace payment method.
-- **Anthropic models require a one-time first-time-use (FTU) use-case form** per account, or per AWS Organization management account — company name, website, intended users, industry, use-case description — before first invocation. It does **not** apply to Anthropic models reached via `bedrock-mantle`.
+- **Anthropic models earlier than Claude Opus 4.7 require a one-time first-time-use (FTU) use-case form** (AWS: "starting with Claude Opus 4.7, Anthropic models don't require the FTU form"; still required for e.g. Sonnet 4.6, Opus 4.6, Haiku 4.5, Claude 3.x) per account, or per AWS Organization management account (opt-in Regions need it again) — company name, website, intended users, industry, use-case description — before first invocation. It does **not** apply to Anthropic models reached via `bedrock-mantle`.
 - **EULA by invocation**: first use of a third-party model implicitly accepts that provider's EULA. Organizations that must review EULAs first should block via SCP/IAM, review, then unblock.
 - Models from **Amazon, DeepSeek, Mistral AI, Meta, Qwen, and OpenAI are not sold through AWS Marketplace** and have no product IDs, so you cannot scope `aws-marketplace:Subscribe` conditions to them. Use `bedrock:*` deny policies on the model ARN instead.
 
@@ -241,112 +243,89 @@ Deeper VPC design, PrivateLink topology, and org-wide networking belong to the `
 
 ## Claude on Bedrock
 
-> Source: https://platform.claude.com/docs/en/api/claude-on-amazon-bedrock
+> Source: https://platform.claude.com/docs/en/build-with-claude/claude-in-amazon-bedrock (bedrock-mantle)
+> Source: https://platform.claude.com/docs/en/build-with-claude/claude-on-amazon-bedrock-legacy (bedrock-runtime)
 
-Anthropic documents **three** distinct ways Claude reaches AWS:
+Anthropic documents **three** ways Claude reaches AWS (re-verified 2026-12-14; the older single page `claude-on-amazon-bedrock` was split):
 
-1. **Legacy Bedrock integration** — `InvokeModel`/`Converse` with ARN-versioned model IDs (`anthropic.claude-opus-4-6-v1`) and AWS event-stream encoding.
-2. **Messages-API Bedrock endpoint** ("Claude in Amazon Bedrock") — the native Messages API at `/anthropic/v1/messages` with SSE streaming. The newest models (Fable 5, Opus 5, Sonnet 5, Opus 4.8/4.7) use this; they are reachable through `InvokeModel` on `bedrock-runtime` served by the same infrastructure, but have **no ARN-versioned model ID**.
-3. **Claude Platform on AWS** — Anthropic-operated, billed via AWS Marketplace in Claude Consumption Units, typically gets new features same-day.
+1. **Claude in Amazon Bedrock (`bedrock-mantle`)** - native Messages API at `https://bedrock-mantle.{region}.api.aws/anthropic/v1/messages`, SSE streaming, AWS-managed infrastructure with zero Anthropic operator access. Model IDs are `anthropic.<model>` with **no ARN version suffix** (e.g. `anthropic.claude-opus-5-5`); the example request uses `anthropic-version: 2026-10-21`. Use this for every 5.x model **except Fable 5.2 and Mythos 5.2**.
+2. **Claude on Amazon Bedrock (`bedrock-runtime`)** - `InvokeModel`/`Converse` with AWS event-stream encoding, inference-profile IDs (`global.`/`us.`/`eu.`/`jp.`/`au.` + base ID). The **only** endpoint for Fable 5.2 and Mythos 5.2.
+3. **Claude Platform on AWS** - Anthropic-operated, billed via AWS Marketplace in Claude Consumption Units, typically same-day features.
 
-### Setup
+### bedrock-mantle (Claude in Amazon Bedrock)
 
-1. AWS CLI ≥ 2.13.23, configured, verified with `aws sts get-caller-identity`.
-2. SDK: `pip install -U "anthropic[bedrock]"`, `npm install @anthropic-ai/bedrock-sdk`, `dotnet add package Anthropic.Bedrock`, `go get github.com/anthropics/anthropic-sdk-go/bedrock`, Maven/Gradle `com.anthropic:anthropic-java-bedrock` — or `boto3 >= 1.28.59` directly.
-3. Request Anthropic model access in Console → Bedrock → Model access, subject to regional availability.
+- **Auth (three paths):** Bedrock service role (recommended; admin grants `iam:PassRole`), IAM assumed roles (12-hour max session; permission `bedrock-mantle:CreateInference` on model ARNs), or bearer tokens (Bedrock API keys; least preferred; short-term up to 12 h or long-term). A bearer token needs `bedrock-mantle:CallWithBearerToken` + `bedrock-mantle:CreateInference`; send via `AWS_BEARER_TOKEN_BEDROCK`, `x-api-key`, or `Authorization: Bearer`. Block long-term tokens with a Deny on `bedrock-mantle:CallWithBearerToken` (condition key `bedrock-mantle:bearerTokenType` = `LONG_TERM`) and, for the other endpoint, `bedrock:CallWithBearerToken` / `bedrock:bearerTokenType`.
+- **SDK:** `AnthropicBedrockMantle` (Python `pip install -U "anthropic[bedrock]"`; TypeScript `AnthropicBedrockMantle` from `@anthropic-ai/bedrock-sdk`; Go `bedrock.NewMantleClient`; Java `BedrockMantleBackend`). The plain client with `base_url=https://bedrock-mantle.{region}.api.aws/anthropic` works for bearer tokens only. The `ant` CLI does not sign mantle requests.
+- **Model IDs:**
 
-### Model IDs
+| Model | ID | Access |
+|---|---|---|
+| Claude Fable 5.1 | `anthropic.claude-fable-5-1` | Open |
+| Claude Mythos 5.1 (limited availability) | `anthropic.claude-mythos-5-1` | Verification required |
+| Claude Fable 5 | `anthropic.claude-fable-5` | Open |
+| Claude Mythos 5 (limited availability) | `anthropic.claude-mythos-5` | Verification required |
+| Claude Opus 5.5 | `anthropic.claude-opus-5-5` | Check console model access |
+| Claude Opus 5 | `anthropic.claude-opus-5` | Check console model access |
+| Claude Opus 4.8 / 4.7 | `anthropic.claude-opus-4-8` / `anthropic.claude-opus-4-7` | Open |
+| Claude Sonnet 5.5 | `anthropic.claude-sonnet-5-5` | Check console model access |
+| Claude Sonnet 5 | `anthropic.claude-sonnet-5` | Open |
+| Claude Haiku 5.5 | `anthropic.claude-haiku-5-5` | Check console model access |
+| Claude Haiku 4.5 | `anthropic.claude-haiku-4-5` | Open |
 
-Newer Claude models are offered **only via cross-region inference profiles**. Calling a base model ID fails with:
+- **Endpoints:** global (no premium; available for all models above) and regional (**10% premium**); inference profiles US/EU/JP/AU span multiple regions in a geography; regions marked "In-region only" support direct single-region routing. 27 regions listed (e.g. `us-east-1`, `us-east-2`, `us-west-2`, `eu-west-1`, `ap-northeast-1`).
+- **Quota:** default 2M input TPM; request up to 5M input TPM and 500k output TPM without extra Anthropic approval; AWS enforces RPM (contact AWS Support).
+- **Supported:** Messages API, prompt caching, thinking, tool use (Bash, browser use, computer use, memory, text editor), citations, structured outputs, and **Claude Managed Agents** (own client/setup; available in 14 listed regions). **Not supported:** URL sources / Files API; server-side tools (code execution, web search, web fetch, advisor); Agent Skills, MCP connector, programmatic tool calling; Message Batches / Models / Admin / Compliance / Usage-Cost endpoints; server-side `fallbacks` (use client-side fallback).
+- Logs go to CloudWatch and CloudTrail; Anthropic recommends >=30-day rolling retention.
 
-```
-Invocation of model ID anthropic.claude-sonnet-4-5-20250929-v1:0 with on-demand throughput isn't supported.
-Retry your request with the ID or ARN of an inference profile that contains this model.
-```
+### bedrock-runtime (InvokeModel / Converse)
 
-Profile ID = geography prefix + base model ID (`us.anthropic.claude-sonnet-4-5-20250929-v1:0`), or the full ARN `arn:aws:bedrock:{region}:{account-id}:inference-profile/{inference-profile-id}`.
+Newer Claude models are offered **only via inference profiles**. Calling a base model ID fails with an HTTP 400 such as `Invocation of model ID anthropic.claude-opus-5 with on-demand throughput isn't supported. Retry your request with the ID or ARN of an inference profile that contains this model.` Profile ID = prefix + base ID (`global.anthropic.claude-opus-5-5`), or the ARN `arn:aws:bedrock:{region}:{account-id}:inference-profile/{inference-profile-id}`. Prefixes are `global`, `us`, `eu`, `jp`, `au` (the page's column is `au`, not `apac`).
 
-| Model | Base Bedrock model ID | global | us | eu | jp | apac |
+| Model | Base ID | global | us | eu | jp | au |
 |---|---|---|---|---|---|---|
-| Claude Opus 4.6 | `anthropic.claude-opus-4-6-v1` | Yes | Yes | Yes | Yes | Yes |
-| Claude Sonnet 4.6 | `anthropic.claude-sonnet-4-6` | Yes | Yes | Yes | Yes | No |
-| Claude Sonnet 4.5 | `anthropic.claude-sonnet-4-5-20250929-v1:0` | Yes | Yes | Yes | Yes | No |
-| Claude Sonnet 4 (deprecated) | `anthropic.claude-sonnet-4-20250514-v1:0` | Yes | Yes | Yes | No | Yes |
-| Claude Sonnet 3.7 (retired) | `anthropic.claude-3-7-sonnet-20250219-v1:0` | No | No | No | No | No |
-| Claude Opus 4.5 | `anthropic.claude-opus-4-5-20251101-v1:0` | Yes | Yes | Yes | No | No |
-| Claude Opus 4.1 (deprecated) | `anthropic.claude-opus-4-1-20250805-v1:0` | No | Yes | No | No | No |
-| Claude Opus 4 (retired) | `anthropic.claude-opus-4-20250514-v1:0` | No | No | No | No | No |
-| Claude Haiku 4.5 | `anthropic.claude-haiku-4-5-20251001-v1:0` | Yes | Yes | Yes | No | No |
-| Claude Haiku 3.5 (deprecated) | `anthropic.claude-3-5-haiku-20241022-v1:0` | No | Yes | No | No | No |
+| Fable 5.2 | `anthropic.claude-fable-5-2` | Yes | Yes | No | No | No |
+| Mythos 5.2 (limited) | `anthropic.claude-mythos-5-2` | Yes | Yes | No | No | No |
+| Fable 5.1 | `anthropic.claude-fable-5-1` | Yes | Yes | No | No | No |
+| Mythos 5.1 (limited) | `anthropic.claude-mythos-5-1` | Yes | Yes | No | No | No |
+| Fable 5 | `anthropic.claude-fable-5` | Yes | Yes | No | No | No |
+| Opus 5.5 | `anthropic.claude-opus-5-5` | Yes | Yes | Yes | Yes | Yes |
+| Opus 5 | `anthropic.claude-opus-5` | Yes | Yes | Yes | No | Yes |
+| Opus 4.8 | `anthropic.claude-opus-4-8` | Yes | Yes | Yes | Yes | Yes |
+| Opus 4.7 | `anthropic.claude-opus-4-7` | Yes | Yes | Yes | Yes | Yes |
+| Opus 4.6 | `anthropic.claude-opus-4-6-v1` | Yes | Yes | Yes | No | Yes |
+| Opus 4.5 (deprecated) | `anthropic.claude-opus-4-5-20251101-v1:0` | Yes | Yes | Yes | No | No |
+| Opus 4.1 (deprecated) | `anthropic.claude-opus-4-1-20250805-v1:0` | No | Yes | No | No | No |
+| Sonnet 5.5 | `anthropic.claude-sonnet-5-5` | Yes | Yes | Yes | Yes | Yes |
+| Sonnet 5 | `anthropic.claude-sonnet-5` | Yes | Yes | Yes | No | Yes |
+| Sonnet 4.6 | `anthropic.claude-sonnet-4-6` | Yes | Yes | Yes | Yes | Yes |
+| Sonnet 4.5 (deprecated) | `anthropic.claude-sonnet-4-5-20250929-v1:0` | Yes | Yes | Yes | Yes | Yes |
+| Haiku 5.5 | `anthropic.claude-haiku-5-5` | Yes | Yes | Yes | Yes | Yes |
+| Haiku 4.5 | `anthropic.claude-haiku-4-5-20251001-v1:0` | Yes | Yes | Yes | Yes | Yes |
 
-Claude Fable 5, Opus 5, Sonnet 5, Opus 4.8, and Opus 4.7 have **no ARN-versioned IDs**; call them via `InvokeModel` on `bedrock-runtime` using the Messages-API request shape.
+Claude Sonnet 4, Sonnet 3.7, Opus 4, and Haiku 3.5 no longer appear in Anthropic's current table (earlier snapshot listed them as deprecated/retired); AWS sets its own lifecycle dates - check https://docs.aws.amazon.com/bedrock/latest/userguide/model-lifecycle.html (not re-fetched).
 
-Enumerate live: `aws bedrock list-foundation-models --region=us-west-2 --by-provider anthropic --query "modelSummaries[*].modelId"`, or `bedrock_client.list_foundation_models(byProvider="anthropic")`.
+**API version warning:** the latest Anthropic SDKs send API version `2026-10-21` by default, including through Bedrock; **models numbered 4.6 or lower do not support it on Bedrock** and requests can return 400. For them pin the older SDK major (`pip install -U "anthropic[bedrock]<2"`, `npm install @anthropic-ai/bedrock-sdk@0`, `dotnet add package Anthropic.Bedrock --version 0.14.1`, Go `github.com/anthropics/anthropic-sdk-go/bedrock`, Java `2.+`, PHP `<1.0`, Ruby `~> 1.0`). With raw boto3 `InvokeModel` you set `anthropic_version` (`bedrock-2023-05-31` in the Anthropic example) in the body yourself.
 
-**Model lifecycle dates on Bedrock are set by AWS**, independently of Anthropic's own deprecation schedule. Never plan a Bedrock migration off the first-party deprecation calendar.
-
-### Making requests
+Enumerate live: `aws bedrock list-foundation-models --region=us-west-2 --by-provider anthropic --query "modelSummaries[*].modelId"` and `aws bedrock list-inference-profiles --region us-west-2`. Anthropic's page lists AWS CLI >= 2.13.23 and `boto3 >= 1.28.59`.
 
 ```python
-from anthropic import AnthropicBedrock
-
-client = AnthropicBedrock(
-    aws_access_key="<access key>",
-    aws_secret_key="<secret key>",
-    aws_session_token="<session_token>",   # optional, temp creds
-    aws_region="us-west-2",                # SDK does NOT read ~/.aws/config for region
-)
+from anthropic import AnthropicBedrock   # for 4.6-and-lower models pin anthropic<2
+client = AnthropicBedrock(aws_region="us-west-2")  # pass the region explicitly
 message = client.messages.create(
-    model="global.anthropic.claude-opus-4-6-v1",
-    max_tokens=256,
+    model="global.anthropic.claude-opus-4-6-v1", max_tokens=256,
     messages=[{"role": "user", "content": "Hello, world"}],
 )
 ```
 
-`AnthropicBedrock` **does not read the region from `~/.aws/config`** — pass `aws_region` explicitly or requests go to the wrong place.
+Bearer tokens work on `bedrock-runtime` too (`AWS_BEARER_TOKEN_BEDROCK` or `api_key=`); cURL against `InvokeModel` otherwise needs SigV4 signing. The `ant` CLI reaches bedrock-runtime when `ANTHROPIC_BEDROCK_REGION` is set (or `--bedrock-region`); leave `ANTHROPIC_API_KEY`, `ANTHROPIC_AUTH_TOKEN`, profiles, and WIF variables unset or they take precedence.
 
-Raw boto3:
+**Global vs regional:** `global.` = dynamic routing, **no premium**, recommended; regional prefixes carry a **10% premium** on Claude 4.5 and later (outside AWS GovCloud) - switching is a prefix swap.
 
-```python
-import boto3, json
-bedrock = boto3.client(service_name="bedrock-runtime")
-body = json.dumps({
-    "max_tokens": 256,
-    "messages": [{"role": "user", "content": "Hello, world"}],
-    "anthropic_version": "bedrock-2023-05-31",
-})
-response = bedrock.invoke_model(body=body, modelId="global.anthropic.claude-opus-4-6-v1")
-```
+**Not supported on bedrock-runtime** (re-verified 2026-12-14): URL sources / Files API; server-side tools (code execution, web search, web fetch, advisor); Agent Skills, MCP connector, programmatic tool calling; Message Batches / Models / Admin / Compliance / Usage-Cost endpoints; **Claude Managed Agents** (use mantle); server-side `fallbacks`; **automatic prompt caching** (top-level `cache_control` - use explicit breakpoints). **Supported:** Messages API, prompt caching, token counting on select models via Bedrock `CountTokens`, thinking, tool use, citations, structured outputs, PDF support via Converse and InvokeModel, `computer_toolset_20260801` / `browser_toolset_20260801` on select models via InvokeModel (no beta header), mid-conversation system messages via InvokeModel on select models (not Sonnet 5).
 
-cURL against `InvokeModel` requires **SigV4 signing**, not a bearer token. The SDKs handle it.
+**Context window:** on bedrock-runtime, Claude 4.6 and later have 1M tokens; Opus 4.5, Opus 4.1, Sonnet 4.5, and Haiku 4.5 have 200k. **Request payload caps at 20 MB** regardless of token limit.
 
-**Bearer-token alternative** for teams that cannot manage IAM credentials: set `AWS_BEARER_TOKEN_BEDROCK`, or pass `api_key=` to `AnthropicBedrock`.
-
-### Global vs regional endpoints
-
-From Claude Sonnet 4.5 onward:
-
-- **Global endpoints** (`global.` prefix) — dynamic routing for max availability, **no pricing premium**, recommended default.
-- **Regional endpoints (CRIS)** (`us.`, `eu.`, `jp.`, `apac.`) — guaranteed geography routing for data residency, **10% pricing premium**.
-
-Switching is a prefix swap: `global.anthropic.claude-opus-4-6-v1` → `us.anthropic.claude-opus-4-6-v1`. The premium structure applies only to Sonnet 4.5 and later; earlier models keep prior pricing.
-
-### Feature parity vs the first-party API
-
-**Supported on Bedrock**: Messages API, prompt caching, extended thinking, tool use (Bash, Computer use, Memory, Text editor), citations, structured outputs.
-
-**Not supported on Bedrock** as of 2026-08-05:
-
-- Input sources: URL sources for images/documents, Files API
-- Server-side tools: code execution, web search, web fetch, advisor
-- Agent infrastructure: Agent Skills, MCP connector, programmatic tool calling
-- Endpoints: Message Batches, Models, Admin, Compliance, Usage and Cost
-- Claude Managed Agents
-- Server-side fallback (`fallbacks` parameter) — implement client-side fallback instead
-
-**Context window**: Fable 5, Opus 5, Opus 4.8/4.7/4.6, Sonnet 5, and Sonnet 4.6 get the full **1M-token window** on Bedrock. Sonnet 4.5 and Sonnet 4 cap at 200k. **Request payload caps at 20 MB** regardless of token limit.
-
-**Activity logging**: Bedrock invocation logging can capture prompts and completions; Anthropic recommends at least a 30-day rolling log for misuse investigation. Enabling it does not give AWS or Anthropic access to your content.
+**Activity logging:** Bedrock invocation logging can capture prompts and completions; Anthropic recommends a 30-day rolling log. Enabling it does not give AWS or Anthropic access to your content.
 
 ## Sources
 
@@ -354,6 +333,7 @@ Switching is a prefix swap: `global.anthropic.claude-opus-4-6-v1` → `us.anthro
 - https://docs.aws.amazon.com/bedrock/latest/userguide/model-parameters.html
 - https://docs.aws.amazon.com/bedrock/latest/userguide/inference.html
 - https://docs.aws.amazon.com/bedrock/latest/userguide/model-access.html
+- https://docs.aws.amazon.com/bedrock/latest/userguide/bedrock-mantle.html
 - https://docs.aws.amazon.com/bedrock/latest/userguide/security-iam.html
 - https://docs.aws.amazon.com/bedrock/latest/userguide/security_iam_id-based-policy-examples.html
 - https://docs.aws.amazon.com/bedrock/latest/userguide/models-supported.html
@@ -364,5 +344,8 @@ Switching is a prefix swap: `global.anthropic.claude-opus-4-6-v1` → `us.anthro
 - https://docs.aws.amazon.com/bedrock/latest/userguide/usingVPC.html
 - https://aws.amazon.com/bedrock/pricing/
 - https://platform.claude.com/docs/en/api/claude-on-amazon-bedrock
+- https://platform.claude.com/docs/en/build-with-claude/claude-in-amazon-bedrock
+- https://platform.claude.com/docs/en/build-with-claude/claude-on-amazon-bedrock-legacy
 
 Fetched: 2026-08-05
+Re-verified 2026-12-14: https://platform.claude.com/docs/en/build-with-claude/claude-in-amazon-bedrock.md, https://platform.claude.com/docs/en/build-with-claude/claude-on-amazon-bedrock-legacy.md (the "Claude on Bedrock" section was rewritten; also https://docs.aws.amazon.com/bedrock/latest/userguide/model-access.html, .../bedrock-mantle.html, .../cross-region-inference.html; the AWS userguide sections above it were NOT re-verified)

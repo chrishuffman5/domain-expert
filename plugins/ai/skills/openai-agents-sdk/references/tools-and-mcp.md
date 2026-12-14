@@ -37,7 +37,7 @@ Behavior options:
 | `allowed_callers=["programmatic"]` | tool is invocable only by model-generated programs (Programmatic Tool Calling), not by direct model calls |
 | `needs_approval` | human-in-the-loop gate (below) |
 
-> Unverified: whether `@function_tool` still exists as a separate, more configurable decorator alongside `@tool`. Both names appear across the SDK's documentation history; the corpus could not confirm the current package's exports. Do not tell a user `@function_tool` is removed.
+> The 2026-12-14 tools page says `@tool` (or `@function_tool`) behave the same but shows only `from agents.decorators import tool` (top-level `function_tool` import unverified). Earlier note: whether `@function_tool` still exists as a separate, more configurable decorator alongside `@tool`. Both names appear across the SDK's documentation history; the corpus could not confirm the current package's exports. Do not tell a user `@function_tool` is removed.
 
 ### Hosted tools (Python)
 
@@ -97,7 +97,7 @@ The JS SDK groups tools into seven categories: hosted OpenAI tools, built-in exe
 
 ### Built-in execution tools
 
-- **Computer use** — implement the `Computer` interface, pass to `computerTool()`, and use a computer-capable model such as `gpt-5.4`. GA computer calls batch `actions[]` into one `computer_call`; the SDK executes them in order, evaluates `needsApproval` per action, and returns the final screenshot as the tool output. `onSafetyCheck` acknowledges or rejects pending safety checks.
+- **Computer use** — implement the `Computer` interface, pass to `computerTool()`, and use a computer-capable model (the Python docs' examples use `gpt-6.2-sol`; the SDK default `gpt-5.6-luna` is named as computer-capable). GA computer calls batch `actions[]` into one `computer_call`; the SDK executes them in order, evaluates `needsApproval` per action, and returns the final screenshot as the tool output. `onSafetyCheck` acknowledges or rejects pending safety checks.
 - **Shell** — `shellTool()` in local mode (`shell` plus optional `environment: { type: 'local', skills }`, `needsApproval`, `onApproval`) or hosted container mode (`environment.type: 'container_auto' | 'container_reference'` with `networkPolicy`, `fileIds`, `memoryLimit`, `skills`). Hosted mode does **not** accept `shell`/`needsApproval`/`onApproval`.
 - **Apply patch** — implement `Editor`, pass to `applyPatchTool()`; supports `needsApproval`/`onApproval`.
 - **Sandbox capability tools** — `shell()`, `filesystem()`, `skills()`, `memory()`, `compaction()` on a `SandboxAgent`, scoped to the live sandbox session.
@@ -237,3 +237,4 @@ Common across transports: approval policies via `require_approval` (`always`/`ne
 - https://raw.githubusercontent.com/openai/openai-agents-js/main/docs/src/content/docs/guides/mcp.mdx
 
 Fetched: 2026-08-05
+Re-verified 2026-12-14: https://openai.github.io/openai-agents-python/tools/, https://openai.github.io/openai-agents-python/mcp/

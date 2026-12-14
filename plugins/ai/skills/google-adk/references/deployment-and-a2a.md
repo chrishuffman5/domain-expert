@@ -105,7 +105,7 @@ go build ./cmd/adkgo
   --proxy_port=8081 --server_port=8080 -e ./main.go --a2a --api --webui
 ```
 
-**Java** — `pom.xml` dependency `com.google.adk:google-adk:1.6.0`; the Dockerfile builds via Maven (`mvn compile exec:java ...`); deploy with the same `gcloud run deploy --source .` pattern as Python.
+**Java** — `pom.xml` dependency `com.google.adk:google-adk:1.14.0` (version per the install docs, 2026-12-14); the Dockerfile builds via Maven (`mvn compile exec:java ...`); deploy with the same `gcloud run deploy --source .` pattern as Python.
 
 **Smoke-testing a deployed agent**:
 
@@ -137,7 +137,7 @@ This "packages your code, builds it into a container, and deploys it to the mana
 
 **Prerequisites**: Agent Platform API enabled, Cloud Resource Manager API enabled, `gcloud auth login` plus `gcloud auth application-default login`, and a project folder containing `agent.py` and its dependencies.
 
-**Language support as of 2026-08-05: Python and Go v1.2.0+.** For Python, the deployed package does **not** include the ADK API server or ADK web UI libraries; for Go, it **does** include the dedicated ADK API server. Set expectations accordingly — a Python Agent Runtime deployment has no `adk web`.
+**Language support as of 2026-12-14: Python and Go v1.2.0+.** For Python, the deployed package does **not** include the ADK API server or ADK web UI libraries; for Go, it **does** include the dedicated ADK API server. Set expectations accordingly — a Python Agent Runtime deployment has no `adk web`.
 
 Access a deployed agent via the Vertex AI SDK:
 
@@ -267,3 +267,4 @@ Sitemap sub-pages under `/live/`: configuration, streaming-tools, dev guides, ge
 - https://adk.dev/live/
 
 Fetched: 2026-08-05
+Re-verified 2026-12-14: https://adk.dev/get-started/installation/, https://adk.dev/deploy/agent-runtime/deploy/

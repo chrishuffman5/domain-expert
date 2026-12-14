@@ -12,7 +12,7 @@ Read when building voice agents, live translation, or streaming transcription. T
 | **WebSocket** | Server-side audio pipelines, call systems, worker processes |
 | **SIP** | Telephony voice agents |
 
-Pick by where the audio physically lives. WebRTC handles jitter, packet loss, and echo control for client-captured audio; a WebSocket carrying raw audio from a browser makes those your problem. SIP model support "requires confirmation per model" — verify before committing to a telephony design.
+Pick by where the audio physically lives. WebRTC handles jitter, packet loss, and echo control for client-captured audio; a WebSocket carrying raw audio from a browser makes those your problem. SIP model support "requires confirmation per model" — verify before committing to a telephony design. On the 2026-12-14 realtime page SIP is not mentioned (unverified); the changelog adds outbound SIP calling for GPT-Live (2026-11-02). GA sessions set `session.type`; `POST /v1/realtime/client_secrets` mints ephemeral credentials and `/v1/realtime/calls` establishes WebRTC sessions. `gpt-realtime-2` and `gpt-live-1` shut down 2027-06-01; GPT-Live (`gpt-live-1.1`) is a separate full-duplex product with its own guide and per-minute billing.
 
 ## Model IDs
 
@@ -65,3 +65,4 @@ Note that audio and its transcript arrive as **separate delta streams** — rend
 - https://developers.openai.com/api/docs/pricing
 
 Fetched: 2026-08-05
+Re-verified 2026-12-14: https://developers.openai.com/api/docs/guides/realtime, https://developers.openai.com/api/docs/deprecations, https://developers.openai.com/api/docs/changelog

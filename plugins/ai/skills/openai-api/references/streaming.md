@@ -10,7 +10,7 @@ Read when building or debugging an SSE consumer for the Responses API, or when p
 from openai import OpenAI
 client = OpenAI()
 stream = client.responses.create(
-    model="gpt-5.6",
+    model="gpt-6.2-sol",
     input=[{"role": "user", "content": "Your prompt here"}],
     stream=True,
 )
@@ -22,7 +22,7 @@ for event in stream:
 import { OpenAI } from "openai";
 const client = new OpenAI();
 const stream = await client.responses.create({
-  model: "gpt-5.6",
+  model: "gpt-6.2-sol",
   input: [{ role: "user", content: "Your prompt here" }],
   stream: true,
 });
@@ -108,3 +108,4 @@ Per-event JSON payload schemas (the exact fields on, say, `response.output_text.
 - https://developers.openai.com/api/docs/guides/background
 
 Fetched: 2026-08-05
+Re-verified 2026-12-14: https://developers.openai.com/api/docs/guides/streaming-responses

@@ -13,7 +13,7 @@ Codex cloud runs coding tasks in parallel, isolated cloud environments so work c
 3. **Monitoring** — watch logs live, or let the task run fully in the background.
 4. **Review & action** — inspect the summary and diff, request a follow-up, or open a pull request.
 
-Delegation entry points: the ChatGPT web and desktop apps, the CLI (`codex cloud-tasks`), a **GitHub pull request**, a **Linear issue**, or a **Slack channel**.
+Delegation entry points: the ChatGPT web and desktop apps, a **GitHub pull request**, or **Slack**. The 2026-08 corpus also listed a `codex cloud-tasks` CLI command and a Linear issue entry point; neither appears on the 2026-12-14 CLI command list or cloud page (the environments page calls "Codex Cloud (Legacy)" the home of Code Review plus Linear/GitHub integrations) — unverified.
 
 The Linear and Slack integration pages were **not fetched into this corpus**. Their setup, permissions, and behavior are unverified here — send the user to the live `/codex/third-party/linear` and `/codex/third-party/slack` docs rather than describing them.
 
@@ -59,7 +59,7 @@ Three layers of control:
 1. **Toggle** — `Off` (blocks everything) or `On` (allows access under the restrictions below).
 2. **Domain allowlist**
    - `None` — empty; every domain must be added manually.
-   - `Common dependencies` — a preset of **89 domains** spanning package managers (npm, PyPI, Maven), version-control hosts (GitHub, GitLab), container registries (Docker, GHCR), and language-specific repos (Rust, Go, Ruby). The verbatim domain list is not published on the fetched page.
+   - `Common dependencies` — a preset of **71 domains** spanning package managers (npm, PyPI, Maven), version-control hosts (GitHub, GitLab), container registries (Docker, GHCR), and language-specific repos (Rust, Go, Ruby). The verbatim domain list is not published on the fetched page.
    - `All (unrestricted)` — permits every domain.
 3. **HTTP method restrictions** — optionally limit outbound requests to `GET`, `HEAD`, and `OPTIONS`, blocking `POST`/`PUT`/`PATCH`/`DELETE` and other mutating verbs.
 
@@ -100,3 +100,4 @@ Key terms: **Local checkout** (your primary repo), **Worktree** (created from Lo
 - https://learn.chatgpt.com/docs/environments/git-worktrees
 
 Fetched: 2026-08-05
+Re-verified 2026-12-14: https://learn.chatgpt.com/docs/cloud, https://learn.chatgpt.com/docs/cloud/internet-access, https://learn.chatgpt.com/docs/environments/cloud-environment, https://learn.chatgpt.com/docs/environments/git-worktrees

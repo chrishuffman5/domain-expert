@@ -58,7 +58,7 @@ Read when choosing between LoRA/QLoRA/full fine-tuning, setting or debugging hyp
 
 ### Practical signals
 
-- Training only on completions (masking prompt/input tokens out of the loss) "increases accuracy by quite a bit."
+- Training only on completions (masking prompt/input tokens out of the loss; `train_on_responses_only` with the model's instruction/response markers) — 2026-12-14 wording: the QLoRA paper suggests ~1% accuracy gain, larger for multi-turn chats (2026-08-05 wording: "increases accuracy by quite a bit").
 - Training loss below 0.2 is a signal the run is likely overfitting.
 
 ## Data-quality checks for an in-flight tuning run
@@ -84,3 +84,4 @@ This page is scoped to optimizing a fine-tuning run already underway; it does no
 - https://platform.openai.com/docs/guides/fine-tuning-best-practices
 
 Fetched: 2026-08-05
+Re-verified 2026-12-14: https://unsloth.ai/docs/get-started/fine-tuning-llms-guide/lora-hyperparameters-guide (defaults/ranges unchanged: LR 2e-4 / 5e-6 RL, 1-3 epochs, r 8-128, alpha r or 2r, dropout 0, wd 0.01, batch 2 x accum 8, all 7 target modules, loss <0.2)

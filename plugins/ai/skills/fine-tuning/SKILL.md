@@ -48,13 +48,13 @@ Quote this table before recommending a model size — most "it OOM'd" tickets ar
 
 Rules of thumb from the docs: for reasoning/RL work, parameter count in billions ≈ VRAM in GB; a free 16 GB Colab GPU comfortably handles GRPO up to roughly 16B. Colab's free tier is 15 GB VRAM.
 
-Hardware floor: NVIDIA CUDA Capability 7.0+ (2018 and newer), through Blackwell RTX 50. Confirmed working: V100, T4, Titan V, RTX 20/50 series, A100, H100, L40. GTX 1070/1080 run but are slow. AMD and Intel GPUs have platform-specific install guides. Apple Silicon/MLX was in development, not GA, at fetch date — never state it as supported.
+Hardware floor: NVIDIA CUDA Capability 7.0+ (2018 and newer), through Blackwell RTX 50. Confirmed working: V100, T4, Titan V, RTX 20/50 series, A100, H100, L40. GTX 1070/1080 run but are slow. AMD and Intel GPUs have platform-specific install guides. Apple Silicon/MLX: as of 2026-12-14 the requirements page says Unsloth Studio supports "Training, MLX and GGUF inference" on macOS while the Core line still says "Apple/Silicon/MLX is in the works" — the page contradicts itself, so confirm for the exact product (Core vs Studio/Desktop) before promising it.
 
 When OOM hits, cut batch size first. Unsloth names batch size set too high as the explicit common cause.
 
 ## Choose the base model
 
-Unsloth has dedicated support for Qwen (2 through 3.6), Llama (2 through 4), Gemma (2, 3, 3n, 4), DeepSeek (V3, V3.1, R1 and distills), Mistral (Small, Large, NeMo, Magistral, Devstral, Pixtral, Mixtral), GLM (4.5–5), Phi (3, 3.5, 4), Kimi (K2 through K3), plus NVIDIA Nemotron, gpt-oss, MiniMax, TinyLlama, and SmolLM. Sizes run 270M to 675B, but the practical working range is 3B–70B — anchor recommendations there unless the VRAM table says otherwise.
+Unsloth has dedicated support for Qwen (2 through 3.8, plus Qwen4 35B-A3B per the 2026-12-14 catalog), Llama (2 through 4), Gemma (2, 3, 3n, 4), DeepSeek (V3, V3.1, R1 and distills; V4.1 Flash listed), Mistral (Small, Large — Large 4 is listed at 1T-A52B —, NeMo, Magistral, Devstral, Pixtral, Mixtral, Ministral 3), GLM (4.5–5.3), Phi (3, 3.5, 4), Kimi (K2 through K3), plus NVIDIA Nemotron (3.5 listed), gpt-oss, MiniMax (H3 listed), Inkling 2 Mini, TinyLlama, and SmolLM. The catalog now lists sizes up to 2.4T-A95B MoEs; the 2026-08-05 range was 270M to 675B, but the practical working range is 3B–70B — anchor recommendations there unless the VRAM table says otherwise.
 
 Each model ships in three shapes: GGUF (llama.cpp / Unsloth Studio), 4-bit safetensors (inference or QLoRA training), and 16-bit instruct/base weights. Pick the 4-bit safetensors for a QLoRA run and the 16-bit weights for LoRA.
 
@@ -69,6 +69,8 @@ uv pip install unsloth --torch-backend=auto     # recommended; auto-detects CUDA
 pip install unsloth                             # plain pip
 uv pip install unsloth vllm --torch-backend=auto  # add vLLM for fast RL rollouts
 ```
+
+Besides the Python package (Unsloth Core), Unsloth now ships **Unsloth Studio** (web UI; `curl -fsSL https://unsloth.ai/install.sh | sh`, `irm https://unsloth.ai/install.ps1 | iex`, Homebrew cask, WinGet, Docker `unsloth/unsloth`) and **Unsloth Desktop** (native app). Studio training works on NVIDIA, AMD, MLX and Intel; Python 3.11–3.13 required for Studio training. The code-first path below is Unsloth Core.
 
 Requirements: Linux/WSL (Ubuntu 20.04+), Windows 10/11 64-bit, or macOS 12+; Python ≥3.11 and <3.14 (3.13 supported); CUDA Toolkit 12.4+ (12.8+ on Blackwell); Git, CMake, a C++ compiler, and an env manager. Core deps: torch, xformers, bitsandbytes, triton.
 
@@ -98,7 +100,7 @@ Start here, change one thing at a time, and justify every deviation.
 
 Update math: standard LoRA is `W' = W + (α/rank)·A·B`. Rank-stabilized LoRA is `W' = W + (α/√rank)·A·B`, enabled with `use_rslora=True`.
 
-Always train on completions only (mask prompt tokens out of the loss) — the docs report it "increases accuracy by quite a bit."
+Always train on completions only (mask prompt tokens out of the loss, `train_on_responses_only`) — the 2026-12-14 hyperparameter guide cites the QLoRA paper for roughly 1% accuracy gain, larger on multi-turn chats (the 2026-08-05 wording was "increases accuracy by quite a bit").
 
 **Read `references/lora-hyperparameters.md`** before tuning LR, rank, or alpha beyond the defaults, or when a run under- or over-fits.
 
@@ -153,9 +155,9 @@ Never merge to 4-bit for general deployment — the docs explicitly discourage i
 
 Reach for hosted tuning when you want no GPU ops and accept vendor lock-in and per-token training bills.
 
-**OpenAI** — as of 2026-08-05 the fine-tuning platform is being wound down: closed to new users, existing users can create jobs "for the coming months," and already-tuned models stay servable until their base model is deprecated. Never recommend it as a greenfield path without stating this. Flow: upload JSONL (`purpose="fine-tune"`, chat-format lines, 10-line hard floor, 50+ recommended) → `POST /v1/fine_tuning/jobs` → poll → read `fine_tuned_model`.
+**OpenAI** — the fine-tuning platform is being wound down: closed to new users; the fine-tuning guide (re-fetched 2026-12-14) says eligible existing customers can create jobs "until December 15, 2026, unless the base model shuts down earlier" (the pricing page still says "for the coming months"). Tuned models stay servable until their base model shuts down: gpt-4.1-nano-2025-04-14 on 2026-10-23 (already past), gpt-4.1 and gpt-4.1-mini on 2027-01-14. Supported SFT bases on the guide: gpt-4.1 and gpt-4.1-mini. Never recommend it as a greenfield path without stating this. Flow: upload JSONL (`purpose="fine-tune"`, chat-format lines, 10-line hard floor, 50+ recommended) → `POST /v1/fine_tuning/jobs` → poll → read `fine_tuned_model`.
 
-**Vertex AI (Gemini SFT)** — JSONL with `role: user` / `role: model` (not `assistant`). Knobs: `epochs`, `learning_rate_multiplier`, `adapter_size` (Vertex's LoRA-rank equivalent); **default values and allowed ranges were not resolved from the fetched docs — unverified, check live**. Training billed as dataset tokens × epochs per 1M tokens; a tuned endpoint's inference price equals the base model's, with no premium.
+**Vertex AI (Gemini SFT)** — JSONL with `role: user` / `role: model` (not `assistant`; the 2026-12-14 SFT pages do not restate roles — **unverified**, see `training-datasets`). Knobs: `epochCount`, `learningRateMultiplier` (console default 1), `adapterSize` (Vertex's LoRA-rank equivalent; allowed 1/2/4/8/16, 1/2/4/8 for Gemini 2.5 Pro; no default stated) — leave epochs unset to get a dataset-size-based default. Supported: Gemini 3.8 Flash, 3.5 Flash, 3.5 Flash-Lite, 3.1 Flash-Lite, 2.5 Pro/Flash/Flash-Lite; the console is for Gemini 2.5 and earlier only (3.x via SDK `client.tunings.tune`). Training billed as dataset tokens × epochs per 1M tokens; a tuned endpoint's inference price equals the base model's, with no premium.
 
 **Read `references/hosted-tuning.md`** for endpoints, the OpenAI pricing table, Vertex surfaces and pricing, and the explicit list of unresolved gaps.
 
@@ -163,11 +165,11 @@ Reach for hosted tuning when you want no GPU ops and accept vendor lock-in and p
 
 | | Unsloth (self-host) | OpenAI | Vertex AI |
 |---|---|---|---|
-| Cost shape | GPU time you own or rent | Per training token, except o4-mini at $100/hour | Per 1M training tokens = dataset tokens × epochs |
+| Cost shape | GPU time you own or rent | Per training token (the o4-mini $100/hour row is no longer on the pricing page) | Per 1M training tokens = dataset tokens × epochs |
 | Inference premium | None — you serve the weights | Per-token rates above base tiers | None; tuned endpoint prices equal the base model |
 | Weights | Yours; exportable to GGUF/vLLM/Ollama | Vendor-held, callable by model ID only | Vendor-held, served on a Vertex endpoint |
 | Data-format schema | Your choice of chat template | `role: user` / `assistant` | `role: user` / `model` |
-| Availability | Open | Winding down; closed to new users | Open |
+| Availability | Open | Winding down; closed to new users; job creation ends 2026-12-15 | Open |
 
 Choose self-host whenever weight portability, on-prem inference, or GRPO-style RL matters — hosted tuning offers none of those in these sources.
 
@@ -205,6 +207,7 @@ Choose self-host whenever weight portability, on-prem inference, or GRPO-style R
 - https://docs.unsloth.ai/get-started/install-and-update
 - https://docs.unsloth.ai/get-started/unsloth-model-catalog
 - https://docs.unsloth.ai/get-started/unsloth-notebooks
+- https://unsloth.ai/docs/get-started/install/pip-install.md
 - https://docs.unsloth.ai/get-started/fine-tuning-llms-guide
 - https://docs.unsloth.ai/get-started/fine-tuning-llms-guide/lora-hyperparameters-guide
 - https://docs.unsloth.ai/get-started/fine-tuning-for-beginners
@@ -222,3 +225,4 @@ Choose self-host whenever weight portability, on-prem inference, or GRPO-style R
 - https://cloud.google.com/vertex-ai/generative-ai/pricing
 
 Fetched: 2026-08-05
+Re-verified 2026-12-14: https://developers.openai.com/api/docs/guides/supervised-fine-tuning, https://developers.openai.com/api/docs/pricing, https://unsloth.ai/docs/get-started/fine-tuning-for-beginners/unsloth-requirements, https://unsloth.ai/docs/get-started/install/pip-install.md, https://unsloth.ai/docs/get-started/unsloth-model-catalog, https://unsloth.ai/docs/get-started/unsloth-notebooks, https://unsloth.ai/docs/get-started/fine-tuning-llms-guide/lora-hyperparameters-guide, https://unsloth.ai/docs/get-started/reinforcement-learning-rl-guide/tutorial-train-your-own-reasoning-model-with-grpo, https://unsloth.ai/docs/basics/inference-and-deployment/saving-to-gguf, https://unsloth.ai/docs/basics/inference-and-deployment/vllm-guide, https://unsloth.ai/docs/basics/inference-and-deployment/saving-to-ollama.md, https://docs.cloud.google.com/vertex-ai/generative-ai/docs/models/gemini-supervised-tuning, https://docs.cloud.google.com/vertex-ai/generative-ai/docs/models/gemini-use-supervised-tuning, https://docs.cloud.google.com/vertex-ai/generative-ai/docs/model-reference/tuning

@@ -1,6 +1,6 @@
 ---
 name: ai-security
-description: "Security engineering for LLM applications and AI agents: OWASP Top 10 for LLM Applications (2025), OWASP MCP Top 10 (Beta v0.1), prompt-injection and jailbreak defense, agent threat patterns (lethal trifecta, tool poisoning, confused deputy, exfiltration via tool results), the Claude Code trust/permission model, vendor guardrail and moderation options, and governance frameworks (Google SAIF, NIST AI RMF). WHEN: \"prompt injection\", \"indirect prompt injection\", \"jailbreak\", \"OWASP LLM Top 10\", \"LLM01\", \"excessive agency\", \"OWASP MCP Top 10\", \"tool poisoning\", \"rug pull\", \"shadow MCP server\", \"lethal trifecta\", \"confused deputy\", \"agent data exfiltration\", \"is this MCP server safe\", \"AI red teaming\", \"guardrails\", \"moderation API\", \"Model Armor\", \"SAIF\", \"NIST AI RMF\", \"AI risk assessment\", \"agent threat model\". Do NOT use for sandbox/egress implementation mechanics (gVisor, bubblewrap, Seatbelt, network allowlisting) — that is the `sandboxing` skill; for Claude Code permission/hook/settings syntax — `claude-code`; for MCP spec, transports, primitives, or OAuth — `mcp`; for building safety graders and regression suites — `evals`; for SIEM/EDR/WAF/SAST platform tooling — the marketplace `security` plugin; for container/Kubernetes runtime isolation — the `containers` plugin."
+description: "Security engineering for LLM applications and AI agents: OWASP Top 10 for LLM Applications (2025, plus the renumbered 2026 edition), OWASP Top 10 for Agentic Applications 2026, OWASP MCP Top 10 (Beta), prompt-injection and jailbreak defense, agent threat patterns (lethal trifecta, tool poisoning, confused deputy, exfiltration via tool results), the Claude Code trust/permission model, vendor guardrail and moderation options, and governance frameworks (Google SAIF, NIST AI RMF). WHEN: \"prompt injection\", \"indirect prompt injection\", \"jailbreak\", \"OWASP LLM Top 10\", \"OWASP Agentic Top 10\", \"ASI01\", \"LLM01\", \"excessive agency\", \"OWASP MCP Top 10\", \"tool poisoning\", \"rug pull\", \"shadow MCP server\", \"lethal trifecta\", \"confused deputy\", \"agent data exfiltration\", \"is this MCP server safe\", \"AI red teaming\", \"guardrails\", \"moderation API\", \"Model Armor\", \"SAIF\", \"NIST AI RMF\", \"AI risk assessment\", \"agent threat model\". Do NOT use for sandbox/egress implementation mechanics (gVisor, bubblewrap, Seatbelt, network allowlisting) — that is the `sandboxing` skill; for Claude Code permission/hook/settings syntax — `claude-code`; for MCP spec, transports, primitives, or OAuth — `mcp`; for building safety graders and regression suites — `evals`; for SIEM/EDR/WAF/SAST platform tooling — the marketplace `security` plugin; for container/Kubernetes runtime isolation — the `containers` plugin."
 license: MIT
 ---
 
@@ -53,7 +53,7 @@ This is the commonly cited **lethal trifecta**. No memory-safety bug is required
 Two threat models, different defenses. Getting them backwards produces useless controls.
 
 **Direct injection / jailbreak — the user is the adversary.**
-- Pre-screen input with a cheap classifier (a small model such as Claude Haiku 4.5) constrained to a JSON schema like `{"is_harmful": boolean}` before it reaches the main conversation.
+- Pre-screen input with a cheap classifier (a small model such as Claude Haiku 5.5; its safety classifiers can decline the screening call itself, so treat `stop_reason: "refusal"` as a harmful verdict) constrained to a JSON schema like `{"is_harmful": boolean}` before it reaches the main conversation.
 - Filter known injection patterns; cap input length and output tokens; prefer dropdowns and enums over freeform text where the UX allows.
 - State boundaries and the exact refusal behavior in the system prompt — but never as the only control.
 - Throttle or ban repeat offenders; require login and pass a hashed user identifier so abuse is attributable.
@@ -136,13 +136,13 @@ Isolation implementation details — gVisor, Seatbelt, bubblewrap, egress proxie
 
 Answer "can we allow this" with these facts, then hand configuration syntax to `claude-code`:
 
-- **Read-only by default.** Edits and system-modifying commands require explicit approval; a fixed set of read-only commands runs unprompted.
-- **Write boundary is the startup directory** and its subfolders. Reads outside it require an approval prompt.
-- **Trust verification** gates first-time codebases and first-time MCP servers — and is **disabled under non-interactive `-p`**, which is the detail that matters for CI review. Started directly in the home directory, trust acceptance is session-only.
-- **Network-fetching commands are not auto-approved.** `curl`/`wget` prompt individually even when other bash is allow-listed; block outright via `permissions.deny`.
-- **Web fetch runs in an isolated context window** so fetched content cannot inject into the main agent context.
-- **Fail-closed matching** — unmatched commands default to manual approval; suspicious commands re-prompt even if previously allow-listed.
-- **Cloud sessions** run in isolated Anthropic-managed VMs with default-limited network, audit logging, branch-restricted pushes, and a credential proxy that keeps the real GitHub token out of the sandbox.
+- **Check the permission mode first.** As of 2026-12-14 **Auto mode** (a separate classifier reviews actions) is the starting mode for interactive terminal/VS Code sessions; **Manual mode** is the read-only-by-default one (edits and system-modifying commands need approval; a fixed read-only command set runs unprompted).
+- **Working-directory boundary is a permission prompt, not OS enforcement.** File tools ask before reading or writing outside the startup directory, but an approved Bash command can still write anywhere the user can; enable sandboxing for OS-level restriction.
+- **Trust verification** gates first-time codebases and first-time `.mcp.json` servers — and **a `-p` session shows neither prompt**, which is the detail that matters for CI review. Started directly in the home directory, trust acceptance is session-only.
+- **Network-fetching commands prompt by default in Manual mode.** `curl`/`wget` need approval or an allow rule; block via `permissions.deny` (matches command text as written) or use sandbox network isolation for text-independent enforcement.
+- **Web fetch goes through a separate model call** that summarizes the page, so Claude usually sees the summary rather than raw page content.
+- **Fail-closed matching** — in Manual mode unmatched commands default to manual approval; commands Claude Code cannot fully analyze prompt even if a partial allow rule matches.
+- **Cloud sessions** run in isolated Anthropic-managed VMs with default-limited network, audit logging, branch-restricted pushes, and a credential proxy that keeps the real GitHub token out of the VM (self-hosted environments run on your own infrastructure and isolation is then your responsibility).
 - **Windows caveat:** do not enable WebDAV or grant access to `\\*` paths — it can let Claude Code trigger remote network requests, **bypassing the permission system**.
 - Governance levers: managed settings, version-controlled permission configs, OpenTelemetry monitoring, `ConfigChange` hooks to audit or block in-session settings changes.
 
@@ -153,7 +153,7 @@ Full detail including cloud/Remote Control differences and Anthropic's own discl
 | Need | Option | Notes |
 |---|---|---|
 | Harmful-content classification, text + image | OpenAI Moderation API (`omni-moderation-latest`) | Free; 13 categories with 0–1 scores; images to 20 MB; no audio |
-| Harmfulness or injection screen on a Claude stack | Build-your-own classifier call (Claude Haiku 4.5 + JSON schema output) | Anthropic ships no standalone moderation endpoint; this is the documented pattern |
+| Harmfulness or injection screen on a Claude stack | Build-your-own classifier call (Claude Haiku 5.5 + JSON schema output; handle `refusal` stop reason) | Anthropic ships no standalone moderation endpoint; this is the documented pattern |
 | Model-agnostic prompt/response firewall | Google Cloud Model Armor | Blocks prompt injection and jailbreaks, sensitive-data leakage, malicious URLs, unsafe content; REST API; free tier |
 | Injection detection on screenshots during computer use | Anthropic first-party classifiers | Built into the tool, not separately callable |
 
@@ -163,9 +163,9 @@ Categories, schemas, code, and limitations: `references/guardrail-apis.md`.
 
 ## Governance mapping
 
-- **NIST AI RMF 1.0** (Jan 2023, voluntary, sector-agnostic) organizes work into four functions — **Govern, Map, Measure, Manage** — used cyclically. The **Generative AI Profile, NIST AI 600-1** (July 2024) is the GenAI companion. Use RMF as the reporting spine for executives and auditors; use OWASP as the engineering checklist underneath it.
+- **NIST AI RMF 1.0** (Jan 2023, voluntary, sector-agnostic; NIST's page announced a draft 2.0 update on 2026-12-09, comments due 2027-02-08 -- see `references/governance-frameworks.md`) organizes work into four functions — **Govern, Map, Measure, Manage** — used cyclically. The **Generative AI Profile, NIST AI 600-1** (July 2024) is the GenAI companion. Use RMF as the reporting spine for executives and auditors; use OWASP as the engineering checklist underneath it.
 - **Google SAIF** externalizes Google's internal AI security framework: a lifecycle **SAIF Map**, **15 risks** (data poisoning through rogue actions), and a dedicated agent-security track with an Agent Risk Self Assessment. Each risk is examined by where it is *introduced*, *exposed*, and *mitigated* — useful when you need to assign a control to a team rather than a document.
-- **OWASP Top 10 for LLM Applications 2025** is the practitioner list: Prompt Injection at #1 for the second consecutive edition, Sensitive Information Disclosure risen from 6th to 2nd.
+- **OWASP Top 10 for LLM Applications 2025** is the practitioner list used by the `LLM0x` ids in this skill: Prompt Injection at #1 for the second consecutive edition, Sensitive Information Disclosure risen from 6th to 2nd. A **2026 edition** (published 2026-10-27) renumbers it (e.g. Excessive Agency becomes LLM03:2026) and the **OWASP Top 10 for Agentic Applications 2026** (ASI01-ASI10) targets agents; cite the edition with every id (mapping in `references/versions/owasp-llm-top10-2025.md`).
 
 Framework detail and known documentation gaps: `references/governance-frameworks.md`.
 
@@ -188,14 +188,14 @@ Turning items 4 and 10 into an automated regression suite is the `evals` skill's
 
 ## Honest limits to state in every assessment
 
-- Prompt injection is unsolved. Anthropic's measured attack success rate against Claude Opus 4.5 using an internal Best-of-N adaptive attacker (100 attempts per environment) is **~1%** as of 2026-08-05 — a large improvement, and still described as "meaningful risk."
+- Prompt injection is unsolved. Anthropic's measured attack success rate against Claude Opus 4.5 using an internal Best-of-N adaptive attacker (100 attempts per environment) is **~1.4%** with improved safeguards (8.0% model-only) in Anthropic's 2025-11-24 write-up; that page has no newer-model figures as of 2026-12-14 — a large improvement, and still described as "meaningful risk."
 - Model-layer defenses collapse when the adversary is the user. Design for the case where the screen fails.
 - Isolation can cost you visibility: VM isolation has blocked EDR software from monitoring guest activity, creating enterprise compliance gaps. Budget for agent-native telemetry rather than assuming existing tooling sees inside.
 - Emerging and not yet well-defended: persistent memory poisoning across sessions, multi-agent trust escalation, and agent identity/cross-platform authorization.
 
 ## Reference files
 
-- `references/versions/owasp-llm-top10-2025.md` — LLM01–LLM10 with per-risk mitigations and edition history. Read for any `LLM0x` citation or app-level coverage review.
+- `references/versions/owasp-llm-top10-2025.md` — LLM01–LLM10 (2025) with per-risk mitigations, edition history, the 2026 renumbering and Agentic Top 10 ids. Read for any `LLM0x` citation or app-level coverage review.
 - `references/versions/owasp-mcp-top10-0.1-beta.md` — MCP01–MCP10 table, sub-techniques, Beta-status caveat. Read before any MCP deployment review.
 - `references/prompt-injection-defense.md` — Anthropic and OpenAI defensive patterns, system-prompt policy text, tool-output screening, measured effectiveness. Read when designing or reviewing guardrails.
 - `references/agent-threat-patterns.md` — lethal trifecta, confused deputy, tool poisoning, containment tiers, disclosed vulnerability case studies. Read for agent architecture threat models.
@@ -208,6 +208,8 @@ Turning items 4 and 10 into an automated regression suite is the `evals` skill's
 - https://genai.owasp.org/llm-top-10/
 - https://genai.owasp.org/resource/owasp-top-10-for-llm-applications-2025/
 - https://owasp.org/www-project-mcp-top-10/
+- https://genai.owasp.org/top-10-for-llm-applications-2026/
+- https://genai.owasp.org/top-10-for-agentic-applications-2026/
 - https://platform.claude.com/docs/en/test-and-evaluate/strengthen-guardrails/mitigate-jailbreaks
 - https://www.anthropic.com/research/prompt-injection-defenses
 - https://www.anthropic.com/engineering/how-we-contain-claude
@@ -222,3 +224,4 @@ Turning items 4 and 10 into an automated regression suite is the `evals` skill's
 - https://www.nist.gov/publications/artificial-intelligence-risk-management-framework-generative-artificial-intelligence
 
 Fetched: 2026-08-05
+Re-verified 2026-12-14: https://genai.owasp.org/llm-top-10/, https://genai.owasp.org/top-10-for-llm-applications-2026/, https://genai.owasp.org/top-10-for-agentic-applications-2026/, https://owasp.org/www-project-mcp-top-10/, https://code.claude.com/docs/en/security, https://platform.claude.com/docs/en/test-and-evaluate/strengthen-guardrails/mitigate-jailbreaks, https://www.anthropic.com/research/prompt-injection-defenses, https://www.anthropic.com/engineering/how-we-contain-claude, https://developers.openai.com/api/docs/guides/moderation, https://developers.openai.com/api/docs/guides/agent-builder-safety, https://saif.google/secure-ai-framework/saif-map, https://www.nist.gov/itl/ai-risk-management-framework

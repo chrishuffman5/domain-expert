@@ -121,6 +121,9 @@ Only these numbers are vendor-documented — use them as floors, not targets.
 | OpenAI SFT | 10 examples (hard minimum to submit a job) | Start at 50; visible improvement reported at 50–100 |
 | OpenAI DPO | No documented minimum | Treat the SFT floor as a practical floor; prefer far more, DPO is noise-sensitive |
 | Unsloth | 100 rows for reasonable results | Over 1,000 preferred |
+| Vertex AI Gemini SFT | Not stated | "At least 100 to 500 examples" (2026-12-14); per-example limit 131,072 tokens, 1 GB JSONL |
+
+OpenAI fine-tuning is winding down: closed to new users, and existing users can create SFT/DPO jobs only until 2026-12-15 (gpt-4.1 / gpt-4.1-mini bases); see `references/formats-openai.md` before planning an OpenAI-bound dataset.
 
 Always determine "enough data" empirically rather than by rule of thumb: train on the full dataset and on half of it, compare eval performance, and if the full run is meaningfully better, doubling again is likely to keep helping. This halving experiment is the only documented sizing method and it beats any guessed row count.
 
@@ -222,6 +225,7 @@ Never treat a clean run as proof of quality — it proves shape, not content. Th
 - https://docs.unsloth.ai/basics/datasets-guide
 - https://unsloth.ai/docs/get-started/fine-tuning-llms-guide/datasets-guide
 - https://ai.google.dev/gemini-api/docs/model-tuning
+- https://aistudio.google.com/docs/model-tuning
 - https://ai.google.dev/api/generate-content
 - https://ai.google.dev/api/caching
 - https://docs.cloud.google.com/vertex-ai/generative-ai/docs/samples/generativeaionvertexai-tuning-basic
@@ -231,3 +235,4 @@ Never treat a clean run as proof of quality — it proves shape, not content. Th
 - https://huggingface.co/datasets/bigcode/bigcode-pii-dataset
 
 Fetched: 2026-08-05
+Re-verified 2026-12-14: https://huggingface.co/docs/trl/en/dataset_formats, https://huggingface.co/docs/trl/en/sft_trainer, https://huggingface.co/docs/trl/en/dpo_trainer, https://developers.openai.com/api/docs/guides/supervised-fine-tuning, https://developers.openai.com/api/docs/guides/direct-preference-optimization, https://unsloth.ai/docs/get-started/fine-tuning-llms-guide/datasets-guide, https://aistudio.google.com/docs/model-tuning

@@ -42,6 +42,9 @@ The first form is the one that matters in CI: pipe the failing tool's output in 
 | `--output-schema <path>` | Constrain the final response to a JSON schema |
 | `-o` / `--output-last-message <path>` | Write the final message to a file |
 | `--skip-git-repo-check` | Run outside a Git repository |
+| `--approve-for-me` | Route approvals through automatic review with `workspace-write` |
+| `--trust` | Persist project trust so project config / MCP servers load (incompatible with `--ignore-user-config`) |
+| `--full-auto` | **No longer supported** — use `--sandbox workspace-write` |
 | `-m` / `--model <id>` | Override the model for this run |
 | `--strict-config` | Unrecognized config keys become errors |
 
@@ -64,7 +67,8 @@ With `--json`, each line is a single event object. Observed types:
 |---|---|
 | `thread.started` | `thread_id` — log this for correlating a CI run back to a Codex session |
 | `turn.started` / `turn.completed` | Token usage on completion: `input_tokens`, `cached_input_tokens`, `output_tokens` |
-| `item.*` | Commands, file changes, MCP calls, messages |
+| `turn.failed`, `error` | Failure events |
+| `item.*` | Commands, file changes, MCP calls, messages, reasoning, web searches, plan updates |
 
 Parse `turn.completed` for cost telemetry; `cached_input_tokens` versus `input_tokens` is the cache-hit signal worth graphing when a pipeline's cost rises.
 
@@ -119,3 +123,4 @@ Set `required = true` on any `[mcp_servers.*]` entry a pipeline depends on. Othe
 - https://learn.chatgpt.com/docs/pricing
 
 Fetched: 2026-08-05
+Re-verified 2026-12-14: https://learn.chatgpt.com/docs/non-interactive-mode

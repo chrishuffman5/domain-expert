@@ -35,7 +35,7 @@ Response shape:
 
 ```python
 response = client.responses.create(
-    model="gpt-5.6",
+    model="gpt-6.2-sol",
     tools=[{"type": "web_search"}],
     input="What was a positive news story from today?"
 )
@@ -100,7 +100,7 @@ Language support: Python is primary; the tool also processes documents, images, 
 
 ```javascript
 const resp = await client.responses.create({
-  model: "gpt-5.6",
+  model: "gpt-6.2-sol",
   tools: [{ type: "code_interpreter", container: { type: "auto", memory_limit: "4g" } }],
   input: "solve the equation 3x + 11 = 14"
 });
@@ -112,7 +112,7 @@ const resp = await client.responses.create({
 
 > Source: https://developers.openai.com/api/docs/guides/tools-computer-use
 
-**Tool type:** `computer`. **Required model:** `gpt-5.6`, or `gpt-5.4` for earlier support. Other models will not drive this loop.
+**Tool type:** `computer`. The page gives no complete model list (check the model's Tools section); its examples use `gpt-6.2-sol`. For GPT-6 Astra it recommends code execution, with `computer` remaining supported as an alternative. `computer-use-preview` shut down 2026-07-23.
 
 The loop:
 
@@ -128,7 +128,7 @@ Supported actions: `click`, `double_click`, `drag` (path array), `move`, `scroll
 
 ```javascript
 const response = await client.responses.create({
-  model: "gpt-5.6",
+  model: "gpt-6.2-sol",
   tools: [{ type: "computer" }],
   input: "Check if Filters panel is open. Click Show filters if needed."
 });
@@ -147,7 +147,7 @@ Two paths:
 - **Image API** — standalone generation/editing endpoints. Best for single-image workflows.
 - **Responses API `image_generation` tool** — image generation inside conversational/agentic flows, with multi-turn editing.
 
-Models: `gpt-image-2` (latest), `gpt-image-1.5`, `gpt-image-1`, `gpt-image-1-mini`. **Organization verification may be required.**
+Models (2026-12-14 guide): `gpt-image-2.6-sunburst` / `gpt-image-2.6-flare` (SVG and animated GIF output via the Image API, markup-guided edits, `complexity` low/medium/high defaulting to high) and `gpt-image-2.5-sunburst` / `gpt-image-2.5-flare`; `gpt-image-2` variants shut down 2027-02-10. In the Responses `image_generation` tool, pick a mainline model at top level and the image model in the tool `model` field; `action` is `auto`/`generate`/`edit`. Use `safety_identifier` instead of the deprecated `user`. The 2026-08 corpus listed `gpt-image-1.5`/`-1`/`-1-mini` and said organization verification may be required; neither re-verified.
 
 Capabilities: text-to-image generation; editing via new prompts or mask-based partial edits; image references as input; multi-turn iterative refinement via `previous_response_id` or image ids; streaming with `partial_images` set to 0–3.
 
@@ -157,11 +157,11 @@ Capabilities: text-to-image generation; editing via new prompts or mask-based pa
 | quality | `low` / `medium` / `high` / `auto` |
 | format | PNG (default) / JPEG / WebP |
 | compression | 0–100% for JPEG/WebP |
-| background | opaque or automatic — **transparent background is not supported on `gpt-image-2`** |
+| background | opaque or automatic; the changelog (2026-08-20) says transparent backgrounds (PNG/WebP) entered preview for `gpt-image-2` — support on the 2.5/2.6 models is unverified |
 
-If a design requires transparency, `gpt-image-2` is the wrong model; that constraint drives model choice, not a post-processing step.
+If a design requires transparency, confirm current support on the model you pin before committing; do not assume.
 
-Pricing: `gpt-image-2` bills by output tokens based on resolution and quality; older models used per-image pricing. Text prompts and reference images consume input tokens. Rates in `models-and-pricing.md`.
+Pricing: current image models bill by output tokens based on resolution and quality; older models used per-image pricing. Text prompts and reference images consume input tokens. Rates in `models-and-pricing.md`.
 
 ## Gaps — do not fill from memory
 
@@ -177,3 +177,4 @@ Pricing: `gpt-image-2` bills by output tokens based on resolution and quality; o
 - https://developers.openai.com/api/docs/guides/image-generation
 
 Fetched: 2026-08-05
+Re-verified 2026-12-14: https://developers.openai.com/api/docs/guides/tools-computer-use, https://developers.openai.com/api/docs/guides/image-generation, https://developers.openai.com/api/docs/guides/tools-code-interpreter, https://developers.openai.com/api/docs/guides/tools-web-search, https://developers.openai.com/api/docs/changelog

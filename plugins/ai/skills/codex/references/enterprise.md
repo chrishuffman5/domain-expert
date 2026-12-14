@@ -80,7 +80,7 @@ File locations:
 - Network access allow/deny domain lists
 - Filesystem deny-read patterns
 - Appshots and device remote-control toggles
-- `allow_managed_hooks_only = true` — restricts user/project hook configs to managed hooks only. **Supported only in `requirements.toml`**, per `docs/config.md`.
+- `allow_managed_hooks_only = true` — claimed in the 2026-08 corpus (per `docs/config.md`); **not found on the 2026-12-14 managed-configuration page** (unverified). That page instead says to pin `[features].hooks = true` in `requirements.toml`. Other documented keys: `allowed_approvals_reviewers`, `allowed_web_search_modes`, `allowed_permission_profiles`, `[network_proxy]`, `[browser_use]`, `[computer_use]`. Windows requirements path: `%ProgramData%\OpenAI\Codex\requirements.toml`.
 
 ```toml
 # requirements.toml
@@ -134,3 +134,4 @@ Note that a client-side policy file is not a hard security boundary on a machine
 - https://learn.chatgpt.com/docs/config-file/config-basic
 
 Fetched: 2026-08-05
+Re-verified 2026-12-14: https://learn.chatgpt.com/docs/enterprise/managed-configuration

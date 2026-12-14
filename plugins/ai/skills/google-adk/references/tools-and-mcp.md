@@ -91,7 +91,7 @@ def get_stock_price(symbol: str):
         print(f"Error retrieving stock price for {symbol}: {e}")
         return None
 
-agent = Agent(model='gemini-2.0-flash', tools=[get_stock_price])
+agent = Agent(model='gemini-flash-latest', tools=[get_stock_price])
 ```
 
 ## MCP tools
@@ -176,3 +176,4 @@ The `/grounding/` page covers three grounding approaches:
 - https://adk.dev/grounding/
 
 Fetched: 2026-08-05
+Re-verified 2026-12-14: https://aistudio.google.com/docs/models

@@ -92,3 +92,4 @@ Tracing note: audio spans include base64 PCM by default. Disable with `VoicePipe
 - https://raw.githubusercontent.com/openai/openai-agents-js/main/docs/src/content/docs/guides/voice-agents/quickstart.mdx
 
 Fetched: 2026-08-05
+Re-verified 2026-12-14: https://openai.github.io/openai-agents-python/realtime/quickstart/

@@ -11,7 +11,7 @@ Read when composing a `responses.create` call, deciding how to carry conversatio
 
 | Parameter | Type | Notes |
 |---|---|---|
-| `model` | string | e.g. `"gpt-5.6"` |
+| `model` | string | e.g. `"gpt-6.2-sol"`; GPT-6 Astra and GPT-6.1 Sol require Responses for tool calling |
 | `input` | string \| array | Plain string, or array of message items with `role` (`developer`, `user`, `assistant`) and `content` |
 | `instructions` | string | System/developer-level instructions, e.g. `"Talk like a pirate."` |
 | `reasoning` | object | e.g. `{ "effort": "low" }` — reasoning-model effort control |
@@ -58,7 +58,7 @@ Always branch on `status` and `incomplete_details` before reading `output_text`.
 
 ```python
 response = client.responses.create(
-    model="gpt-5.6",
+    model="gpt-6.2-sol",
     input="Write a one-sentence bedtime story about a unicorn.",
 )
 print(response.output_text)
@@ -66,7 +66,7 @@ print(response.output_text)
 
 ```javascript
 const response = await client.responses.create({
-  model: "gpt-5.6",
+  model: "gpt-6.2-sol",
   input: "Write a one-sentence bedtime story about a unicorn.",
 });
 console.log(response.output_text);
@@ -90,7 +90,7 @@ WebSocket-mode nuance: the connection-local cache holds only the most recent res
 conversation = openai.conversations.create()
 
 response = openai.responses.create(
-    model="gpt-5.6",
+    model="gpt-6.2-sol",
     input=[{"role": "user", "content": "Your question"}],
     conversation=conversation.id,
 )
@@ -116,15 +116,17 @@ The context window is "the total tokens that can be used for both input and outp
 
 > Source: https://developers.openai.com/api/docs/guides/background
 
-Set `"background": true` to run long tasks (documented in the context of models like GPT-5.2 and GPT-5.2 Pro) without client timeout concerns: OpenAI "kicks off these tasks asynchronously, and developers can poll response objects to check status over time."
+Set `"background": true` to run long tasks without client timeout concerns: OpenAI "kicks off these tasks asynchronously, and developers can poll response objects to check status over time."
 
 ```python
-resp = client.responses.create(model="gpt-5.6", input="...", background=True)
+resp = client.responses.create(model="gpt-6.2-sol", input="...", background=True)
 # poll roughly every 2s while status is "queued" or "in_progress"
 result = client.responses.retrieve(resp.id)
 ```
 
-Terminal states end polling: `completed`, `failed`, `cancelled`, `incomplete`.
+Terminal states end polling: completed, failed, incomplete, canceled (the page does not list the exact status strings; `queued` and `in_progress` are the non-terminal ones). A `response.completed` webhook can replace polling.
+
+**Completion windows (public beta on GPT-6.3 Astra, GPT-6.2 Astra, GPT-6.2 Sol, GPT-6.1 Terra, GPT-6 Luna):** `soonest` (default, no discount), `2h` (30% below Standard), `8h` (40% below Standard). Discounted windows need `service_tier` Standard (`default`), do not stream (omit `stream` or set false), share the Batch/Background queued-token rate limit, and cannot reuse or share prompt-cache entries with Standard requests.
 
 ### Streaming a background response
 
@@ -132,7 +134,7 @@ Set both `background: true` and `stream: true` to receive events immediately whi
 
 ### Zero Data Retention
 
-ZDR projects automatically force `store=false` for background responses. Data is held on disk roughly 10 minutes, solely to support polling. Design ZDR background flows to consume results immediately — nothing is retrievable later.
+Background mode temporarily stores response data even with `store: false` or ZDR (encrypted at rest). The 2026-08 corpus said ~10 minutes and forced `store=false`; the 2026-12-14 page does not state a duration (unverified). Design ZDR background flows to consume results immediately.
 
 ## SDK setup
 
@@ -164,7 +166,13 @@ const client = new OpenAI();
 
 Both clients read `OPENAI_API_KEY` from the environment automatically.
 
-**Unverified:** SDK version numbers and changelogs were not on the fetched libraries page, and SDKs for languages other than Python and Node were not confirmed today. Do not assert that a Go/Java/.NET/Ruby SDK exists or what it is called without checking.
+Other official SDKs (libraries page, 2026-12-14): .NET `OpenAI`, Java `com.openai:openai-java` (v5, separate migration guide from v4), Go `github.com/openai/openai-go/v3`, Ruby `openai` gem (Ruby 3.3.0+). Per the changelog, Go SDK 4.0 / Java SDK 5.0 / Ruby SDK 1.0 removed retired APIs (December/November 2026); version numbers beyond that are unverified.
+
+## State and context additions
+
+> Source: https://developers.openai.com/api/docs/guides/conversation-state
+
+Server-side compaction uses `context_management` with `compact_threshold` on `/responses`; `/responses/compact` is the standalone endpoint. For stateless reasoning-model requests preserve every `output` item (including reasoning items and assistant `phase` values); models that persist reasoning accept `reasoning.context: "all_turns"`. Responses also has a WebSocket mode (incremental inputs via `previous_response_id`, `stream_id` lanes). A persistent-reasoning beta (up to 24 hours per turn, 2026-12-11) and `video_read` video understanding tool exist per the changelog; neither has a fetched guide.
 
 ## Sources
 
@@ -175,3 +183,4 @@ Both clients read `OPENAI_API_KEY` from the environment automatically.
 - https://developers.openai.com/api/docs/libraries
 
 Fetched: 2026-08-05
+Re-verified 2026-12-14: https://developers.openai.com/api/docs/guides/background, https://developers.openai.com/api/docs/guides/conversation-state, https://developers.openai.com/api/docs/libraries, https://developers.openai.com/api/docs/changelog

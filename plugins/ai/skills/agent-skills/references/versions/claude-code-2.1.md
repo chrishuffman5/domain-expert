@@ -13,6 +13,8 @@ Read before relying on any Claude-Code-specific skill feature: behavior below is
 | v2.1.196+ | `${CLAUDE_PROJECT_DIR}` substitution in skills; `disable-model-invocation: true` also blocking scheduled-task firing |
 | v2.1.202+ | Re-invoking a skill with identical rendered content adds a short "already loaded" note instead of duplicating the content in context |
 | v2.1.215+ | `/verify` and `/code-review` run only on explicit invocation, not automatically |
+| v2.1.233+ | `claude plugin validate <dir>` run on a skills directory (e.g. `.claude/skills`, `~/.claude/skills`) to find SKILL.md files whose frontmatter doesn't parse |
+| v2.1.340+ | Skills, commands, and agents from a project or plugin do not load if their frontmatter exceeds 64 KB (`/status` names the file) |
 | v2.1.218+ | Boolean frontmatter fields accept `yes`/`no`/`on`/`off`/`1`/`0` in any case (earlier: `true`/`false` only); `background: false` with `context: fork` to wait for the result in the invoking turn |
 
 ## Practical guidance
@@ -24,5 +26,7 @@ Read before relying on any Claude-Code-specific skill feature: behavior below is
 ## Sources
 
 - https://code.claude.com/docs/en/skills
+- https://raw.githubusercontent.com/anthropics/claude-code/main/CHANGELOG.md
 
 Fetched: 2026-08-05
+Re-verified 2026-12-14: https://code.claude.com/docs/en/skills.md, https://raw.githubusercontent.com/anthropics/claude-code/main/CHANGELOG.md (first ~100k chars only, v2.1.336-2.1.346 range)

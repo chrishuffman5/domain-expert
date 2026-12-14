@@ -39,7 +39,7 @@ network_access = false
 | Platform | Mechanism |
 |---|---|
 | macOS | Native Seatbelt framework — `sandbox-exec` with a profile matching the selected mode |
-| Linux / WSL2 | `bubblewrap` (`bwrap`, user-namespace isolation). Codex uses the first `bwrap` on `PATH`, falling back to a bundled helper that requires unprivileged user-namespace support. Landlock is available as a compatibility fallback path; seccomp is also used |
+| Linux / WSL2 | `bubblewrap` (`bwrap`, user-namespace isolation). Codex uses the first `bwrap` on `PATH`, falling back to a bundled helper that requires unprivileged user-namespace support. seccomp filtering is also used (Landlock is no longer mentioned on the sandboxing page) |
 | Windows | Native Windows sandbox implementation when running natively; WSL2 uses the Linux implementation |
 
 Two operational consequences on Linux: a hardened distro with unprivileged user namespaces disabled breaks the bundled fallback, and a shadowed or unexpected `bwrap` earlier on `PATH` changes which implementation actually runs. Check both before concluding the sandbox is misbehaving.
@@ -52,11 +52,11 @@ Two operational consequences on Linux: a hardened distro with unprivileged user 
 
 | Value | Behavior |
 |---|---|
-| `untrusted` | Only known-safe read operations run automatically; anything that can mutate state requires approval |
+| `untrusted` | **Retired** — Codex and ChatGPT Work no longer support it; it can prevent startup. Remove from configs |
 | `on-request` | Codex requires approval to edit outside the workspace or to access the network |
 | `never` | Disables approval prompts entirely; autonomy is still governed by sandbox settings |
 
-Granular form, for controlling the individual approval channels:
+`approvals_reviewer = "auto_review"` (default `user`) sends eligible requests to a reviewer agent first (the "Approve for me" preset = `workspace-write` + `on-request` + `auto_review`); critical-risk actions are denied and failures fail closed; it adds model calls. Granular form, keeping selected categories (sandbox approvals, execpolicy rules, MCP prompts, `request_permissions`, skill-script approvals) interactive:
 
 ```toml
 approval_policy = { granular = {
@@ -101,7 +101,7 @@ For unattended CI, the safe shape is a restrictive sandbox plus `approval_policy
 
 > Source: https://learn.chatgpt.com/docs/developer-commands?surface=cli
 
-`codex sandbox` runs an arbitrary command inside the Codex-provided sandbox via permission profiles, with platform aliases `codex sandbox seatbelt` and `codex sandbox landlock` (also surfaced as `codex debug`). Use it to confirm a build or test command still works under the restrictions you intend to enforce, before rolling that mode out to a team or a CI job.
+`codex sandbox -- <command>` runs an arbitrary command inside the Codex-provided sandbox via permission profiles (`--permission-profile/-P`, `--profile/-p`, `-C`; macOS adds `--log-denials`). Use it to confirm a build or test command still works under the restrictions you intend to enforce, before rolling that mode out to a team or a CI job.
 
 `/status` reports the active approval policy and writable roots for the running session; `/debug-config` shows which layer set them and whether a managed requirement is responsible.
 
@@ -122,3 +122,4 @@ Admins can enforce allowed sandbox modes and approval policies fleet-wide via `r
 - https://learn.chatgpt.com/docs/config-file/config-advanced
 
 Fetched: 2026-08-05
+Re-verified 2026-12-14: https://learn.chatgpt.com/docs/sandboxing, https://learn.chatgpt.com/docs/agent-approvals-security, https://learn.chatgpt.com/docs/developer-commands?surface=cli

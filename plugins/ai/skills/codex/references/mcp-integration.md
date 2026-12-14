@@ -32,6 +32,10 @@ MY_ENV_VAR = "MY_ENV_VALUE"
 | `required` | bool | false | If `true` and the server fails to initialize, `codex exec` **exits with an error** instead of continuing without it |
 | `enabled` | bool | true | `false` disables the server without deleting its config |
 | `startup_timeout_sec` | number | 10 | Time allowed for initialization |
+| `enabled_tools` / `disabled_tools` | array | — | Tool allow / deny lists (deny applied after allow) |
+| `default_tools_approval_mode` | string | — | `auto`, `prompt`, `writes`, `approve`; per-tool `tools.<tool>.approval_mode` |
+| `startup_readiness` | string | `"connection"` | Alternative `"catalog"` |
+| `url`, `auth`, `bearer_token_env_var`, `http_headers` | — | `auth` = `oauth` | Streamable HTTP servers (`auth` may also be `chatgpt`) |
 | `tool_timeout_sec` | number | 60 | Per-tool-call timeout |
 
 Set `required = true` on any server whose absence would let a CI run finish successfully with a wrong result — the default is to continue silently without it, which is the failure mode most likely to go unnoticed.
@@ -47,17 +51,17 @@ A server that is slow to start on a cold cache needs `startup_timeout_sec` raise
 ```bash
 codex mcp add <server-name> -- <stdio-command>   # register a server
 codex mcp list                                   # what is configured
-codex mcp login <server-name>                    # OAuth flow for servers that need it
+codex mcp login <server-name>                    # OAuth flow (--scopes, --no-browser)
 codex mcp --help
 ```
 
 `--` separates Codex's own flags from the server command and its arguments.
 
-## Codex as an MCP server
+## Codex as an MCP server (removed)
 
 > Source: https://learn.chatgpt.com/docs/developer-commands?surface=cli
 
-`codex mcp-server` runs Codex itself as an MCP server over stdio, so another agent can drive it as a tool. This is the supported way to nest Codex inside a different harness or orchestrator without shelling out to `codex exec` and parsing text.
+**Removed.** The 2026-12-14 CLI reference states the `codex mcp-server` command and standalone `codex-mcp-server` binary have been removed; use the Codex app server (`codex app-server`, experimental) instead. Do not recommend `codex mcp-server`.
 
 ## Security posture
 
@@ -78,3 +82,4 @@ For prompt-injection and tool-poisoning threat modeling, use the `ai-security` s
 - https://learn.chatgpt.com/docs/enterprise/managed-configuration
 
 Fetched: 2026-08-05
+Re-verified 2026-12-14: https://learn.chatgpt.com/docs/extend/mcp?surface=cli, https://learn.chatgpt.com/docs/developer-commands?surface=cli

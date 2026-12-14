@@ -11,7 +11,7 @@ Requests are routed to machines by hashing the prompt prefix — roughly the **f
 - **Cache hit** — the cached computation for the matching prefix is reused.
 - **Cache miss** — the full prompt is processed; eligible prefixes may then be cached for later requests.
 
-Set `prompt_cache_key` to influence routing and improve hit rates across requests that share a long common prefix. Without it, requests sharing a prefix can land on different machines and miss.
+On earlier models `prompt_cache_key` influences routing and improves hit rates for requests sharing a long prefix (no guarantee); on GPT-5.6+ it separates cache accounting, e.g. per customer. Without it, requests sharing a prefix can land on different machines and miss.
 
 ## Minimum token threshold
 
@@ -20,7 +20,7 @@ Set `prompt_cache_key` to influence routing and improve hit rates across request
 | Model generation | Minimum |
 |---|---|
 | GPT-5.6 and later | strict **1,024 tokens** |
-| GPT-5.5 and earlier | 1,024–2,048; behavior near 1,024 is less consistent |
+| GPT-5.5 and earlier | varies with tools, images, output schemas, reasoning effort, verbosity (the page no longer gives a 1,024-2,048 range) |
 
 Below the minimum, nothing is cached and nothing is reported as wrong. `cached_tokens` appears in usage details on every request regardless of prompt length — it is simply 0.
 
@@ -28,9 +28,9 @@ Below the minimum, nothing is cached and nothing is reported as wrong. `cached_t
 
 > Source: https://developers.openai.com/api/docs/guides/prompt-caching
 
-**GPT-5.6+:** controlled via `prompt_cache_options.ttl`. Only `"30m"` is currently supported as the default, though actual retention may exceed that minimum in practice.
+**GPT-5.6+:** controlled via `prompt_cache_options.ttl`: `"30m"` (default, 30-minute minimum lifetime) or `"12h"` (12-hour minimum; Responses API only). Cache-read rates are the same for both; OpenAI may keep entries longer. `prompt_cache_options` also takes `mode` (`implicit`/`explicit`) and `prewarm` (true prepares the cache without generating output); `prompt_cache_breakpoint` can override `ttl` per breakpoint (`30m` or `12h`).
 
-**Earlier models:** the deprecated `prompt_cache_retention` field.
+**Earlier models:** `prompt_cache_retention` (default `24h` without ZDR, `in_memory` with ZDR; GPT-5.5 and 5.5 Pro support only `24h`).
 
 - `"in_memory"` policy — typical inactivity eviction in 5–10 minutes, up to 1 hour maximum.
 - Extended **24h** retention — available for GPT-5.5, GPT-5.4, GPT-5.2, GPT-5.1 variants, GPT-5, and GPT-4.1.
@@ -41,7 +41,7 @@ The 24h option existing only on the deprecated field and older models is a genui
 
 > Source: https://developers.openai.com/api/docs/guides/prompt-caching
 
-Works on "gpt-4o and newer." GPT-5.6 adds improved reliability and explicit breakpoint control.
+GPT-5.6 and later: implicit and explicit caching with `prompt_cache_options` / `prompt_cache_breakpoint`. GPT-5.5 / 5.5 Pro: implicit breakpoints at 2,048-token intervals only. Other earlier models: implicit only, model-dependent intervals.
 
 ## Pricing impact
 
@@ -50,11 +50,11 @@ Works on "gpt-4o and newer." GPT-5.6 adds improved reliability and explicit brea
 | Generation | Cache write cost | Cache read cost |
 |---|---|---|
 | Before GPT-5.6 | **no additional fee** | discounted (cached-input rate) |
-| GPT-5.6+ | **1.25x the uncached input-token rate** | discounted (cached-input rate) |
+| GPT-5.6+ | **1.25x** uncached input for a `30m` TTL, **2.5x** for `12h` | 0.1x input, or 0.05x on GPT-6.3 Astra, GPT-6.2 Astra, GPT-6.2 Sol, GPT-6.1 Sol, GPT-6.1 Terra |
 
 This is the most important change in this file. On pre-5.6 models a low-hit-rate cache was merely useless; on GPT-5.6+ it is **actively more expensive than not caching at all**, because every miss now pays a 1.25x write. Teams that upgrade without revisiting cache strategy see costs go up, not down.
 
-Token accounting: `cache_write_tokens` tracks writes, `cached_tokens` tracks reads. Compare the two — a healthy cache reads far more than it writes. Roughly, writes must be amortized over more than a handful of reads before the 1.25x premium pays back at the per-model cached-input rate (see `models-and-pricing.md`).
+Token accounting: `usage.input_tokens_details.cache_write_tokens` tracks writes (split into `cache_write_tokens_details.ttl_30m_tokens` / `ttl_12h_tokens`), `cached_tokens` tracks billed reads (excluding write-charged tokens). Prompt Cache Diagnostics (GA 2026-09-08 for GPT-5.6 and later) and the Prompt Caching dashboard help debug misses. Compare the two — a healthy cache reads far more than it writes. Roughly, writes must be amortized over more than a handful of reads before the 1.25x premium pays back at the per-model cached-input rate (see `models-and-pricing.md`).
 
 ## Prompt structuring strategy
 
@@ -76,3 +76,4 @@ For GPT-5.6+, place explicit `prompt_cache_breakpoint` markers after stable cont
 - https://developers.openai.com/api/docs/guides/conversation-state
 
 Fetched: 2026-08-05
+Re-verified 2026-12-14: https://developers.openai.com/api/docs/guides/prompt-caching, https://developers.openai.com/api/docs/guides/conversation-state

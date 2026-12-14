@@ -85,3 +85,4 @@ say "  Codex resolved config: run '/status' or '/debug-config' inside a session.
 #   https://github.com/google-gemini/gemini-cli/blob/main/docs/cli/gemini-md.md
 #   https://github.com/google-gemini/gemini-cli/blob/main/docs/cli/enterprise.md
 # Fetched: 2026-08-05
+# Re-verified 2026-12-14: https://learn.chatgpt.com/docs/config-file/config-basic, https://learn.chatgpt.com/docs/agent-configuration/agents-md, https://github.com/google-gemini/gemini-cli/blob/main/docs/cli/settings.md, https://github.com/google-gemini/gemini-cli/blob/main/docs/cli/enterprise.md (paths unchanged; Gemini CLI is now Code Assist-scoped and free users moved to Antigravity CLI `agy`, which this script does not inventory; Codex cloud-managed config has no on-disk path)

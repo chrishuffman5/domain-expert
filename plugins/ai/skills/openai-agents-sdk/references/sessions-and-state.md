@@ -134,3 +134,4 @@ Cost and lifetime facts that change design decisions:
 - https://developers.openai.com/api/docs/guides/conversation-state
 
 Fetched: 2026-08-05
+Re-verified 2026-12-14: https://openai.github.io/openai-agents-python/sessions/

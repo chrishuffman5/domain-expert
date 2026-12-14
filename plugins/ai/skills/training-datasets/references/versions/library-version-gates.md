@@ -22,7 +22,13 @@ Mixing text-only and vision-language rows within one dataset requires `transform
 > Source: https://huggingface.co/docs/trl/en/sft_trainer
 > Source: https://huggingface.co/docs/trl/en/dpo_trainer
 
-`truncation_mode="keep_start"` is the only supported value for both `SFTTrainer` and `DPOTrainer` configs; `"keep_end"` is deprecated. Datasets whose important content sits at the end of the sequence must be restructured or chunked rather than relying on end-preserving truncation.
+`truncation_mode="keep_start"` is the only supported value for both `SFTTrainer` and `DPOTrainer` configs; `"keep_end"` is deprecated and, per the TRL v1.20.0 docs, will be removed in v2.0.0. Datasets whose important content sits at the end of the sequence must be restructured or chunked rather than relying on end-preserving truncation.
+
+## `transformers` >= 5.18.0 — assistant-only loss on vision datasets (added 2026-12-14)
+
+> Source: https://huggingface.co/docs/trl/en/sft_trainer
+
+With a vision dataset, `assistant_only_loss` requires `transformers>=5.18.0` and a conversational language-modeling dataset. The TRL docs now served at `/docs/trl/en/` are v1.20.0 (transformers v5.27, datasets v5.2 links); the 4.7.0 / 4.57.0 gates above are unchanged on the re-fetched dataset_formats page.
 
 ## Chat-template Jinja keywords for assistant-only loss
 
@@ -36,9 +42,9 @@ Mixing text-only and vision-language rows within one dataset requires `transform
 
 Some base models ship a tokenizer chat template whose end token differs from the tokenizer's default EOS. Documented example: for `Qwen/Qwen2.5-1.5B`, set `eos_token="<|im_end|>"`. Symptom is a tuned model that never stops generating.
 
-## Gemini API / AI Studio fine-tuning removed (May 2025)
+## Gemini API / AI Studio fine-tuning removed (May 2025; still true 2026-12-14)
 
-> Source: https://ai.google.dev/gemini-api/docs/model-tuning
+> Source: https://ai.google.dev/gemini-api/docs/model-tuning (redirects to https://aistudio.google.com/docs/model-tuning)
 
 With the deprecation of Gemini 1.5 Flash-001 in May 2025, no model supporting fine-tuning remains in the Gemini API or AI Studio. Gemini tuning moved to the Gemini Enterprise Agent Platform / Vertex AI tuning surface. Any older guide describing `tunedModels` creation through the Gemini API no longer applies.
 
@@ -47,6 +53,7 @@ With the deprecation of Gemini 1.5 Flash-001 in May 2025, no model supporting fi
 > Source: https://developers.openai.com/api/docs/guides/supervised-fine-tuning
 > Source: https://unsloth.ai/docs/get-started/fine-tuning-llms-guide/datasets-guide
 
+- OpenAI fine-tuning job creation ends 2026-12-15 (see `../formats-openai.md`).
 - `platform.openai.com/docs/guides/*` 301-redirects to `developers.openai.com/api/docs/guides/*`.
 - `docs.unsloth.ai/*` 301-redirects to the equivalent path under `unsloth.ai/docs/*`.
 
@@ -64,3 +71,4 @@ Both redirect targets are the vendors' own current canonical locations; cite eit
 - https://docs.unsloth.ai/basics/datasets-guide
 
 Fetched: 2026-08-05
+Re-verified 2026-12-14: https://huggingface.co/docs/trl/en/dataset_formats, https://huggingface.co/docs/trl/en/sft_trainer, https://huggingface.co/docs/trl/en/dpo_trainer, https://aistudio.google.com/docs/model-tuning, https://developers.openai.com/api/docs/guides/supervised-fine-tuning, https://unsloth.ai/docs/get-started/fine-tuning-llms-guide/datasets-guide
