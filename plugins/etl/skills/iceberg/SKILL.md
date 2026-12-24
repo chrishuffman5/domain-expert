@@ -1,6 +1,6 @@
 ---
 name: iceberg
-description: "Apache Iceberg open table format (spec v1-v3; Java 1.12, PyIceberg 0.12): metadata tree, commit conflicts, isolation, copy-on-write vs merge-on-read, deletion vectors, hidden partitioning, branches and WAP, REST/Polaris/Glue/Hive/JDBC/Nessie catalogs, credential vending, maintenance, Hive and Delta migration, engine support, table encryption. WHEN: \"Iceberg\", \"PyIceberg\", \"Polaris\", \"expire_snapshots\", \"remove_orphan_files\", \"rewrite_data_files\", \"metadata.json\", \"format-version 3\", \"equality deletes\", \"Iceberg REST catalog\". Do NOT use for Spark job tuning (spark), Glue jobs (aws-glue), stream design (streaming), S3 buckets or S3 Tables (storage aws-s3), Delta Lake (database databricks), or a warehouse's own Iceberg tables (database snowflake, bigquery, redshift, duckdb)."
+description: "Apache Iceberg open table format: commits and isolation, copy-on-write vs merge-on-read, partition evolution, catalogs, table maintenance, Hive and Delta migration, engine support, encryption. WHEN: \"Iceberg\", \"PyIceberg\", \"Polaris catalog\", \"expire_snapshots\", \"remove_orphan_files\", \"rewrite_data_files\". Do NOT use for Spark tuning (spark), Delta Lake (database databricks), or a warehouse's own Iceberg tables (database snowflake, bigquery)."
 license: MIT
 ---
 

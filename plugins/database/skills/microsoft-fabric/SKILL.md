@@ -1,6 +1,6 @@
 ---
 name: microsoft-fabric
-description: "Microsoft Fabric as a data platform: workload choice, OneLake and shortcuts, mirroring, Fabric Data Warehouse T-SQL limits, snapshot isolation, statistics, capacity smoothing and throttling, OneLake security, CMK, Git/deployment pipelines, and the `fab` CLI. WHEN: \"Microsoft Fabric\", \"OneLake\", \"Fabric Warehouse\", \"SQL analytics endpoint\", \"SQL database in Fabric\", \"Eventhouse\", \"Fabric mirroring\", \"CapacityLimitExceeded\", \"error 24556\", \"error 24801\", \"F64\", \"Capacity Metrics app\", \"fab deploy\", \"migrate Synapse to Fabric\". Do NOT use for running existing Synapse pools (synapse), Databricks (databricks), box SQL Server (sql-server), Azure Cosmos DB (cosmosdb), DAX, semantic models or reports (analytics:power-bi), Azure Data Factory (etl:adf), Synapse Pipelines (etl:synapse-pipelines), or general Spark code (etl:spark)."
+description: "Microsoft Fabric data platform: workload choice, OneLake, mirroring, Warehouse T-SQL and isolation, capacity throttling, security, deployment pipelines, the fab CLI, and Synapse migration. WHEN: \"Microsoft Fabric\", \"OneLake\", \"Fabric Warehouse\", \"Fabric Lakehouse\", \"Eventhouse\", \"Fabric capacity\", \"Fabric CLI\". Do NOT use for existing Synapse pools (synapse), DAX or reports (analytics power-bi), or Azure Data Factory (etl adf)."
 license: MIT
 ---
 

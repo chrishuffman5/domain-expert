@@ -1,6 +1,6 @@
 ---
 name: local-inference
-description: "Running LLMs on your own hardware with Ollama, vLLM or llama.cpp: choosing a server, VRAM sizing (including 24 GB laptop GPUs), context length, KV cache, keep_alive, concurrency, GPU offload, GGUF quantization, OpenAI and Anthropic compatible endpoints, Windows and PowerShell use, safe exposure, metrics, OOM and CPU fallback. WHEN: \"ollama serve\", \"ollama ps\", \"Modelfile\", \"OLLAMA_HOST\", \"num_ctx\", \"vllm serve\", \"--gpu-memory-utilization\", \"--tool-call-parser\", \"llama-server\", \"-ngl\", \"GGUF\", \"will this model fit in VRAM\", \"self-host an LLM\", \"model running on CPU\". Do NOT use for hosted model APIs (inference-providers), choosing a model (model-selection), facts about one model (ai-models plugin), training or adapter export (fine-tuning), isolating agents (sandboxing), general Docker or Kubernetes work (containers plugin), or prompt-injection threat modeling (ai-security)."
+description: "Running LLMs on your own hardware with Ollama, vLLM or llama.cpp: server choice, VRAM and context sizing, quantization, GPU offload, API compatibility, safe exposure, out-of-memory and slow CPU fallback. WHEN: \"Ollama\", \"vLLM\", \"llama.cpp\", \"llama-server\", \"GGUF\", \"Modelfile\", \"self-host an LLM\", \"will this model fit in VRAM\". Do NOT use for hosted model APIs (inference-providers), choosing a model (model-selection), or training (fine-tuning)."
 license: MIT
 ---
 

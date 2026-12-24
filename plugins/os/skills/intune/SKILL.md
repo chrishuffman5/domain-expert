@@ -1,6 +1,6 @@
 ---
 name: intune
-description: "Microsoft Intune endpoint management: enrollment, Windows Autopilot vs device preparation, settings catalog and baselines, compliance, assignment filters, Win32 app packaging and detection, IME, platform scripts, remediations, app protection (MAM), update rings, EPM, Cloud PKI, RBAC, Multi Admin Approval, Graph PowerShell automation. WHEN: \"Intune\", \"intunewin\", \"IntuneWinAppUtil\", \"detection rule\", \"IntuneManagementExtension.log\", \"AppWorkload.log\", \"Company Portal\", \"Autopilot\", \"ESP\", \"device not compliant\", \"assignment filter\", \"remediation script\", \"mdmdiagnosticstool\", \"update ring\". Do NOT use for Windows OS internals (windows-client), Apple MDM protocol or other MDMs (macos-mdm-deployment), Platform SSO (macos-platform-sso), Conditional Access policy design (entra-id), Defender tuning (defender-endpoint), M365 services (m365), or general PowerShell (powershell)."
+description: "Microsoft Intune endpoint management: enrollment, Autopilot, configuration and compliance policies, assignment filters, Win32 app packaging and detection, scripts, remediations, app protection, update rings, Graph automation. WHEN: \"Intune\", \"Autopilot\", \"intunewin\", \"Win32 app detection rule\", \"Company Portal\", \"device not compliant\". Do NOT use for Windows internals (windows-client), other Apple MDMs (macos-mdm-deployment), or Conditional Access design (security entra-id)."
 license: MIT
 ---
 

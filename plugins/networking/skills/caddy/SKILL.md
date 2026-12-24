@@ -1,6 +1,6 @@
 ---
 name: caddy
-description: "Caddy 2.x web server and reverse proxy: Caddyfile and JSON config, directive ordering, handle/handle_path/route, reverse_proxy load balancing and health checks, trusted_proxies, forward_auth, php_fastcgi, file_server, automatic HTTPS, certificate storage, on-demand TLS, local CA, ECH, HTTP/3, the admin API, xcaddy plugin builds, Docker/systemd/Windows operation, and nginx-to-Caddy migration. WHEN: \"Caddy\", \"Caddyfile\", \"caddy reload\", \"caddy validate\", \"xcaddy\", \"handle_path\", \"on_demand_tls\", \"tls internal\", \"caddy trust\", \"localhost:2019\", \"caddy-dns\", \"convert nginx.conf to a Caddyfile\". Do NOT use for NGINX, HAProxy or Envoy config (`nginx`, `haproxy`, `envoy`), choosing between load balancers (`load-balancing`), or, in other plugins, certbot and ACME in general (`lets-encrypt`), Kubernetes certificates (`cert-manager`) or CA design (`pki`)."
+description: "Caddy web server and reverse proxy: Caddyfile and JSON config, directive ordering, reverse_proxy, trusted proxies, automatic HTTPS, on-demand TLS, the admin API, plugin builds, nginx migration. WHEN: \"Caddy\", \"Caddyfile\", \"xcaddy\", \"nginx to Caddy\". Do NOT use for NGINX, HAProxy or Envoy config (nginx, haproxy, envoy), comparing load balancers (load-balancing), or ACME in general (security lets-encrypt)."
 license: MIT
 ---
 

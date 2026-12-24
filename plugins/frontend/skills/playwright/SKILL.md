@@ -1,6 +1,6 @@
 ---
 name: playwright
-description: "Playwright browser automation and end-to-end testing: @playwright/test runner, locators, auto-waiting, web-first assertions, fixtures, projects, auth state reuse, network mocking, API and component testing, visual and ARIA snapshots, traces, sharding, flake diagnosis, Docker, Playwright CLI, MCP server and Test Agents, plus Python, .NET and Java bindings. WHEN: \"Playwright\", \"playwright.config.ts\", \"getByRole\", \"strict mode violation\", \"storageState\", \"toHaveScreenshot\", \"flaky e2e test\", \"show-trace\", \"playwright-cli\", \"@playwright/mcp\", \"pytest-playwright\". Do NOT use for MCP servers in general (ai mcp), vulnerability scanning (security dast, zap, burp-suite), pipeline YAML (devops github-actions), or component code (react, vue, angular and other framework skills)."
+description: "Playwright browser automation and end-to-end testing: locators, fixtures, auth state, network mocking, traces, flaky tests, CI and Docker, and the Playwright CLI and MCP server for agents. WHEN: \"Playwright\", \"end-to-end test\", \"flaky browser test\", \"playwright-cli\", \"Playwright MCP\". Do NOT use for MCP servers in general (ai mcp), web vulnerability scanning (security dast), or component code (the framework skills)."
 license: MIT
 ---
 

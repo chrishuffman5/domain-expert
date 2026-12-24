@@ -1,6 +1,6 @@
 ---
 name: gateway-api
-description: "Kubernetes Gateway API v1.5-v1.7 and migration off Ingress and the retired ingress-nginx controller: GatewayClass, Gateway, HTTPRoute, GRPCRoute, TLSRoute, ListenerSet, ReferenceGrant, BackendTLSPolicy, CRD channels and upgrades, conformance, status debugging, ingress2gateway. WHEN: \"Gateway API\", \"HTTPRoute\", \"migrate from ingress-nginx\", \"ingress-nginx retirement\", \"ingress2gateway\", \"nginx.ingress.kubernetes.io annotation\", \"NotAllowedByListeners\", \"RefNotPermitted\", \"route has no status\", \"ReferenceGrant\", \"InferencePool\". Do NOT use for general Kubernetes (kubernetes), mesh operations (istio, linkerd, service-mesh), managed clusters (aks, eks, gke), proxy configuration itself (networking envoy, nginx, load-balancing), or certificate issuance (security cert-manager)."
+description: "Kubernetes Gateway API and migration off Ingress and the retired ingress-nginx controller: Gateways, routes, listeners, TLS, CRD channels and upgrades, status debugging. WHEN: \"Gateway API\", \"HTTPRoute\", \"GRPCRoute\", \"ReferenceGrant\", \"migrate from ingress-nginx\", \"ingress2gateway\". Do NOT use for general Kubernetes (kubernetes), mesh operations (istio, linkerd), or standalone proxy configuration (networking nginx, envoy)."
 license: MIT
 ---
 
