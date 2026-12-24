@@ -27,14 +27,14 @@ client_encryption_options:
 
 ## Post-quantum status
 
-- JVM engine: key exchange comes from the JDK. OpenJDK JEP 527 (hybrid X25519MLKEM768 as preferred default group) is still Candidate with no delivery release. One third-party test reported Amazon Corretto 27 negotiating X25519MLKEM768; treat JVM PQ support as unconfirmed until your JDK vendor documents it.
+- JVM engine: key exchange comes from the JDK. OpenJDK JEP 527 (hybrid `X25519MLKEM768` as the preferred default group) shipped in JDK 27 (2026-09-15) and was backported to OpenJDK 25.0.5 (2026-10-20), on by default in both. JDK 21 and 17 have no hybrid TLS in current releases (Oracle plans backports for the first half of 2027).
 
 ## Actions
 
 1. Turn on internode encryption (`all`); it is off by default.
 2. Encrypt the volumes for data directories; TDE does not cover SSTables.
 3. Remove static-RSA/CBC suites from `cipher_suites`.
-4. Track your JDK vendor for hybrid key exchange.
+4. For hybrid key exchange, run a Cassandra-supported JDK that has it (27+ or 25.0.5+); otherwise terminate or tunnel TLS outside the JVM.
 
 ## Sources
 

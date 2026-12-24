@@ -19,7 +19,7 @@
 
 ## Post-quantum status
 
-- googleapis.com endpoints (including `iam`, `sts`, `iamcredentials`) offer hybrid ML-KEM; the client runtime decides whether it is used (Go 1.24+ with go.mod `go` >= 1.24, OpenSSL 3.5+; Java pending JEP 527, Candidate and unscheduled).
+- googleapis.com endpoints (including `iam`, `sts`, `iamcredentials`) offer hybrid ML-KEM; the client runtime decides whether it is used (Go 1.24+ with go.mod `go` >= 1.24, OpenSSL 3.5+; Java on JDK 27+ or 25.0.5+ (JEP 527)).
 - No ML-DSA signing announced for service-account keys or Google-issued ID/OIDC tokens [UNVERIFIED: absence only].
 - Google co-designed FIPS 205 (SLH-DSA), has rolled PQC out to its internal transport security protocol, and ships experimental PQ algorithms in Tink (default-encryption page).
 

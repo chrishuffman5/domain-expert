@@ -120,9 +120,9 @@ Cite and fetch only these domains for OpenTelemetry; anything else needs owner v
 
 ## Post-Quantum Cryptography (PQC)
 
-As of 2026-12, the OpenTelemetry project publishes no PQC statement. The Collector is a Go binary, so its OTLP receivers and exporters use Go `crypto/tls` (hybrid `X25519MLKEM768` by default from Go 1.24 when `go.mod` declares `go 1.24`+). SDKs inherit their language runtime: Java once JEP 527 ships (Candidate, no target release as of 2026-12), Node 22.20+/24.9+, Python with OpenSSL 3.5+, .NET with SChannel hybrids enabled, or Go 1.24+.
+As of 2026-12, the OpenTelemetry project publishes no PQC statement. The Collector is a Go binary, so its OTLP receivers and exporters use Go `crypto/tls` (hybrid `X25519MLKEM768` by default from Go 1.24 when `go.mod` declares `go 1.24`+). SDKs inherit their language runtime: Java on JDK 27+ or 25.0.5+ (JEP 527), Node 22.20+/24.9+, Python with OpenSSL 3.5+, .NET with SChannel hybrids enabled, or Go 1.24+.
 
-- **Never set `curve_preferences`** in Collector `tls` settings. The configtls README accepts only `X25519`, `P521`, `P256`, `P384`, so any explicit list replaces Go's hybrid default. Collector core `go.mod` declares `go 1.26.0` (2026-12-05).
+- **Never set `curve_preferences`** in Collector `tls` settings. An explicit list without `X25519MLKEM768` drops the hybrid default; if you must set it, put `X25519MLKEM768` first (accepted by non-FIPS builds, though the configtls README omits it). Collector core `go.mod` declares `go 1.26.0` (2026-12-05).
 - **Always prioritize the export leg** to a backend or vendor (Datadog, New Relic, Dynatrace, Grafana Cloud). It carries every span, log and metric off-site. Verify it with `openssl s_client -connect <endpoint>:443 -tls1_3 -groups X25519MLKEM768`.
 - Telemetry often contains PII and secrets in attributes. Redact in the Collector (`attributes`/`transform` processors) so less sensitive data is exposed to harvesting.
 

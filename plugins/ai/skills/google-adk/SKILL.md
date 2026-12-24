@@ -278,9 +278,9 @@ Cite and fetch only these domains for Google ADK; anything else needs owner vett
 
 ## Post-Quantum Cryptography (PQC)
 
-As of 2026-12, ADK has no PQC option; calls to Gemini/Vertex AI go to `*.googleapis.com`, which Google states offers hybrid ML-KEM, so the client side decides: Python needs `ssl` linked to OpenSSL 3.5+, Go 1.24+ defaults to `X25519MLKEM768` only if the main module's `go.mod` `go` line is >= 1.24 (`tlsmlkem` GODEBUG), TypeScript needs Node.js v22.20.0+ (bundles OpenSSL 3.5.2) or a later line that bundles OpenSSL 3.5+ (check `process.versions.openssl`). Java hybrid TLS in the JDK is pending JEP 527 (still a Candidate with no target release as of 2026-12).
+As of 2026-12, ADK has no PQC option; calls to Gemini/Vertex AI go to `*.googleapis.com`, which Google states offers hybrid ML-KEM, so the client side decides: Python needs `ssl` linked to OpenSSL 3.5+, Go 1.24+ defaults to `X25519MLKEM768` only if the main module's `go.mod` `go` line is >= 1.24 (`tlsmlkem` GODEBUG), TypeScript needs Node.js v22.20.0+ (bundles OpenSSL 3.5.2) or a later line that bundles OpenSSL 3.5+ (check `process.versions.openssl`). Java hybrid TLS in the JDK is on by default in JDK 27+ and 25.0.5+ (JEP 527).
 
-- Always check the runtime per language before claiming PQ; Java/Kotlin on current LTS JDKs stay classical.
+- Always check the runtime per language before claiming PQ; Java/Kotlin stay classical before JDK 25.0.5.
 - Never set `GODEBUG=tlsmlkem=0` or a classical `CurvePreferences` in Go agents.
 - Treat A2A peers and `McpToolset` HTTP servers as separate TLS endpoints whose PQC is decided by what terminates their HTTPS (Cloud Run/GKE behind a Google Cloud load balancer: PQ TLS is on by default since October 2026; verify the SSL policy does not set `post-quantum-key-exchange: DEFERRED`).
 

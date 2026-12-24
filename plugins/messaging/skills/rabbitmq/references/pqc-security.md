@@ -25,7 +25,7 @@ The inter-node link is the most commonly forgotten one: without distribution TLS
 - **RabbitMQ series vs OTP** (which-erlang matrix, fetched 2026-12-05): 4.4.x and 4.3.7+ support OTP 27.0 to 29.x; 4.3.6 supports up to 28.x; 4.3.3 to 4.3.5 and 4.2.9 cap at 27.x (OTP 28 only for brand-new clusters, Khepri rolling-upgrade issue); 4.2.0 to 4.3.2 and 4.1.x cap at 27.x. OTP 26 is end of life and unsupported.
 - **Erlang/OTP `ssl`**: ssl 11.4 added ML-KEM key exchange and ML-DSA signatures; ssl 11.5 added the TLS 1.3 hybrids `x25519mlkem768`, `secp384r1mlkem1024` and `secp256r1mlkem768` (OTP 28 ssl release notes). The OTP 29 `ssl` reference also lists pure `mlkem512/768/1024` groups and says ML-DSA works since 28.1 and SLH-DSA since 28.3, TLS 1.3 only. OTP 27 and earlier have no ML-KEM groups (ML-KEM first appears in ssl 11.4).
 - **Defaults**: the OTP 29 TLS hardening guide says that of the hybrid groups, "only x25519mlkem768 is offered" by default. `ssl:groups(default)` returns the default list, which is filtered by the installed crypto library. Whether OTP 28.x offers the hybrid by default is not stated [UNVERIFIED]; the minimum linked OpenSSL version for ML-KEM is not stated [UNVERIFIED].
-- **Clients** inherit their own stacks: Java client (hybrids pending JEP 527, a Candidate with no target release as of 2026-12), .NET client (SChannel hybrid groups are off by default on Windows: see the `windows-server` / `windows-client` skills in the os plugin; OpenSSL 3.5+ on Linux), Python pika / Node amqplib (linked OpenSSL; OpenSSL 3.5+ sends `X25519MLKEM768` by default; Node release lines that bundle 3.5 [UNVERIFIED]), Go amqp091-go (Go 1.24+ default `X25519MLKEM768` when `go.mod` `go` >= 1.24).
+- **Clients** inherit their own stacks: Java client (hybrids in JDK 27+ and 25.0.5+ (JEP 527)), .NET client (SChannel hybrid groups are off by default on Windows: see the `windows-server` / `windows-client` skills in the os plugin; OpenSSL 3.5+ on Linux), Python pika / Node amqplib (linked OpenSSL; OpenSSL 3.5+ sends `X25519MLKEM768` by default; Node release lines that bundle 3.5 [UNVERIFIED]), Go amqp091-go (Go 1.24+ default `X25519MLKEM768` when `go.mod` `go` >= 1.24).
 
 ## Configuration
 
@@ -95,7 +95,7 @@ For inter-node TLS, confirm with a packet capture of port 25672 (ServerHello `ke
 - Erlang/OTP `ssl` reference (OTP 29.1.3): https://www.erlang.org/doc/apps/ssl/ssl.html (fetched 2026-12-05)
 - Erlang/OTP SSL release notes (OTP 28): https://www.erlang.org/docs/28/apps/ssl/notes.html (fetched 2026-12-05)
 - Erlang/OTP TLS hardening guide: https://www.erlang.org/doc/apps/ssl/ssl_hardening.html (fetched 2026-12-05)
-- OpenJDK JEP 527 (Java client hybrid TLS; Candidate, no target release): https://openjdk.org/jeps/527 (fetched 2026-12-04 by an earlier agent in this effort)
+- https://openjdk.org/jeps/527 (JEP 527). Delivery checked 2026-12-24 in the OpenJDK source: https://github.com/openjdk/jdk/blob/jdk-27-ga/src/java.base/share/classes/sun/security/ssl/NamedGroup.java and https://github.com/openjdk/jdk25u/blob/jdk-25.0.5-ga/src/java.base/share/classes/sun/security/ssl/NamedGroup.java
 - Go GODEBUG (`tlsmlkem`): https://go.dev/doc/godebug (fetched 2026-12-04 by an earlier agent)
 - OpenSSL 3.5 release notes (ML-KEM, hybrid default keyshare): https://openssl-library.org/news/openssl-3.5-notes (fetched 2026-12-04 by an earlier agent)
 - NIST FIPS 203 (ML-KEM): https://csrc.nist.gov/pubs/fips/203/final

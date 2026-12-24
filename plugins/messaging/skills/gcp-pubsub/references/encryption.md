@@ -22,7 +22,7 @@
 ## Post-quantum status
 
 - Google states that Google Cloud API endpoints, including `*.googleapis.com`, have implemented NIST ML-KEM (FIPS 203) in hybrid mode; Pub/Sub API traffic gets it when the client offers `X25519MLKEM768`.
-- Clients must negotiate it: Go 1.24+ with `go 1.24`+ in `go.mod`, Node 22.20+/24.9+, Python/C++ on OpenSSL 3.5+ (or BoringSSL-based gRPC); JDK-native Java waits for JEP 527 (Candidate, no target release as of 2026-12).
+- Clients must negotiate it: Go 1.24+ with `go 1.24`+ in `go.mod`, Node 22.20+/24.9+, Python/C++ on OpenSSL 3.5+ (or BoringSSL-based gRPC); JDK-native Java needs JDK 27+ or 25.0.5+ (JEP 527).
 - Google-internal ALTS already has PQ confidentiality. Cloud KMS offers ML-KEM, ML-DSA and SLH-DSA keys (GA) for application-level use; CMEK KEKs for Pub/Sub are symmetric.
 - Push endpoints are outside this: their PQ status is your server's TLS stack.
 
@@ -46,4 +46,4 @@
 - https://cloud.google.com/blog/products/identity-security/pqc-in-plaintext-google-clouds-post-quantum-cryptography-roadmap (fetched 2026-12-05)
 - https://docs.cloud.google.com/docs/security/encryption-in-transit (verified by an earlier round: GCP LBs hybrid ML-KEM default since Oct 2026, ALTS ML-KEM)
 - https://cloud.google.com/pubsub/docs/cmek (located via search 2026-12-05, not fetched)
-- https://openjdk.org/jeps/527 (JEP 527 status per round facts 2026-12-05)
+- https://openjdk.org/jeps/527 (JEP 527). Delivery checked 2026-12-24 in the OpenJDK source: https://github.com/openjdk/jdk/blob/jdk-27-ga/src/java.base/share/classes/sun/security/ssl/NamedGroup.java and https://github.com/openjdk/jdk25u/blob/jdk-25.0.5-ga/src/java.base/share/classes/sun/security/ssl/NamedGroup.java

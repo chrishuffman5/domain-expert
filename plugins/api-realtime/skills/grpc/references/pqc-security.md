@@ -22,7 +22,7 @@ Key exchange is the urgent item: recorded gRPC traffic is decryptable later if a
 | Implementation | TLS stack | Hybrid ML-KEM status |
 |---|---|---|
 | **grpc-go** | Go `crypto/tls` | Go 1.24+ enables `X25519MLKEM768` by default when `tls.Config.CurvePreferences` is nil, **only if** the main module's `go.mod` `go` line is >= 1.24 (`GODEBUG=tlsmlkem`). Mixed-version peers fall back to classical. For Kubernetes control-plane impact see the containers plugin's `kubernetes` skill. |
-| **grpc-java (Netty/OkHttp, JDK provider)** | JSSE from the JDK | JEP 527 proposes `X25519MLKEM768`, `SecP256r1MLKEM768`, `SecP384r1MLKEM1024` with `X25519MLKEM768` first by default; as of 2026-12 it is a Candidate with no target release, so released JDKs are classical only in SunJSSE. JDK 24 (JEP 496/497) adds ML-KEM/ML-DSA APIs, not TLS groups. |
+| **grpc-java (Netty/OkHttp, JDK provider)** | JSSE from the JDK | JEP 527 adds `X25519MLKEM768`, `SecP256r1MLKEM768`, `SecP384r1MLKEM1024` with `X25519MLKEM768` first by default. It shipped in JDK 27 (2026-09-15) and was backported to OpenJDK 25.0.5 (2026-10-20), on by default in both. JDK 21 and 17 have no hybrid TLS in current releases (Oracle plans backports for the first half of 2027). JDK 24 (JEP 496/497) adds ML-KEM/ML-DSA APIs, not TLS groups. |
 | **grpc-java with netty-tcnative (BoringSSL)** | BoringSSL statically linked; `grpc-netty-shaded` uses it automatically and grpc-java's SECURITY.md recommends it for non-Android. Alternatives: Conscrypt (BoringSSL-based JSSE), netty-tcnative on system OpenSSL, JDK JSSE (Java 9+) | Depends on the BoringSSL revision bundled and whether Netty passes a group list. BoringSSL defines `X25519MLKEM768`; whether the tcnative build offers it by default is [UNVERIFIED]. |
 | **gRPC C-core** (C++, Python `grpcio`, Ruby, PHP, Objective-C) | Bundled BoringSSL (or system OpenSSL when built that way) | **v1.83.0+: PQ by default** (release note, PR #42560). Per the PR description: BoringSSL builds offer `X25519MLKEM768` first, then X25519, P-256, P-384, P-521; OpenSSL 3+ builds use OpenSSL's defaults (hybrid on 3.5+); OpenSSL < 3 stays classical. Earlier releases: classical. Whether C-core exposes a public groups option is [UNVERIFIED]. Check the grpcio/grpc gem version in lockfiles. |
 | **grpc-dotnet** (Grpc.AspNetCore / Grpc.Net.Client) | Kestrel / `HttpClient` on Windows SChannel or Linux OpenSSL | Windows: SChannel hybrid groups are **off by default** (group names and enablement: os plugin `windows-server` / `windows-client` skills). Linux: OpenSSL 3.5+ offers `X25519MLKEM768` by default (subject to distro crypto policy). |
@@ -49,7 +49,7 @@ creds := credentials.NewTLS(tlsCfg)
 
 Never hard-code a classical-only `CurvePreferences` copied from old hardening guides; it silently disables PQ.
 
-grpc-java on JSSE (once a JDK ships JEP 527, still a Candidate with no target release as of 2026-12; to pin):
+grpc-java on JSSE (on JDK 27+ or 25.0.5+ (JEP 527); to pin):
 
 ```bash
 java -Djdk.tls.namedGroups=X25519MLKEM768,x25519,secp256r1,secp384r1 -jar server.jar
@@ -83,7 +83,7 @@ java -version
 ## Interim hardening
 
 - TLS 1.3 only on gRPC listeners and channels (`MinVersion: tls.VersionTLS13`); PQ groups are TLS 1.3 only.
-- Upgrade runtimes (and C-core to 1.83+ for C++/Python/Ruby/PHP): Go 1.24+ with matching `go.mod`, a JDK that ships JEP 527 (not yet targeted to a release as of 2026-12), Node 22.20+/24.9+, OpenSSL 3.5+ images, Windows with SChannel hybrids enabled.
+- Upgrade runtimes (and C-core to 1.83+ for C++/Python/Ruby/PHP): Go 1.24+ with matching `go.mod`, JDK 27+ or 25.0.5+ (JEP 527), Node 22.20+/24.9+, OpenSSL 3.5+ images, Windows with SChannel hybrids enabled.
 - Front classical-only implementations with a PQ-capable proxy (Envoy/NGINX on BoringSSL or OpenSSL 3.5+), and keep the internal hop on a trusted segment or mesh mTLS.
 - Keep mTLS certificate lifetimes short (mesh-issued, hours to days) and keep CA keys in an HSM/KMS so a later move to ML-DSA is a rotation.
 - Keep per-RPC JWTs short-lived with JWKS rotation; HMAC tokens with 256-bit secrets are quantum-acceptable for single-party use.
@@ -104,7 +104,7 @@ java -version
 - https://github.com/grpc/grpc-java/blob/master/SECURITY.md (fetched 2026-12-05) - TLS providers, netty-tcnative BoringSSL
 - https://go.dev/doc/go1.24 (fetched 2026-12-04 by an earlier agent)
 - https://go.dev/doc/godebug (verified in an earlier round) - `tlsmlkem`
-- https://openjdk.org/jeps/527 (fetched 2026-12-04 by an earlier agent) - Candidate, no target release
+- https://openjdk.org/jeps/527 (JEP 527). Delivery checked 2026-12-24 in the OpenJDK source: https://github.com/openjdk/jdk/blob/jdk-27-ga/src/java.base/share/classes/sun/security/ssl/NamedGroup.java and https://github.com/openjdk/jdk25u/blob/jdk-25.0.5-ga/src/java.base/share/classes/sun/security/ssl/NamedGroup.java
 - https://openjdk.org/jeps/496 (search listing 2026-12-04)
 - https://openjdk.org/jeps/497 (search listing 2026-12-04)
 - https://nodejs.org/en/blog/release/v22.20.0 (fetched 2026-12-05) - bundles OpenSSL 3.5.2

@@ -24,7 +24,7 @@
 
 1. Decide on Mend-managed vs customer-managed keys; if customer-managed, generate and store the key material in your KMS/HSM before upload.
 2. Keep Mend API/user keys in CI secret stores and rotate them.
-3. Run the Unified Agent on a current JDK so it negotiates TLS 1.3 (and hybrid ML-KEM once the JDK ships JEP 527, Candidate, unscheduled).
+3. Run the Unified Agent on a current JDK so it negotiates TLS 1.3 (and hybrid ML-KEM on JDK 27+ or 25.0.5+, JEP 527).
 4. Add Renovate/Mend policies that upgrade OpenSSL, JDK, Go, .NET, BouncyCastle and pyca/cryptography to PQC-capable versions.
 
 ## Verification gaps

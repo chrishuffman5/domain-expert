@@ -536,7 +536,7 @@ Cite and fetch only these domains for Elasticsearch; anything else needs owner v
 
 ## Post-Quantum Cryptography (PQC)
 
-**Status (vendor docs, 2026-12-04):** Follows the bundled JDK; JEP 527 hybrid key exchange has no release yet. Self-managed has no storage encryption.
+**Status (vendor docs, 2026-12-04):** Follows the bundled JDK; hybrid key exchange (JEP 527) is on by default in JDK 27+ and 25.0.5+. Self-managed has no storage encryption.
 
 - Keep auto-configured TLS on HTTP and transport.
 - Encrypt data volumes and snapshot repositories.

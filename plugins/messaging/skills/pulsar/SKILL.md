@@ -79,7 +79,7 @@ Cite and fetch only these domains for Apache Pulsar; anything else needs owner v
 
 ## Post-Quantum Cryptography (PQC)
 
-As of 2026-12, Apache Pulsar has no PQC setting of its own; with the default JDK TLS provider, hybrid `X25519MLKEM768` is pending JEP 527 (still a Candidate with no target release as of 2026-12). End-to-end message encryption wraps data keys with RSA/EC only. No Pulsar PQC statement was confirmed.
+As of 2026-12, Apache Pulsar has no PQC setting of its own; with the default JDK TLS provider, hybrid `X25519MLKEM768` is on by default in JDK 27+ and 25.0.5+ (JEP 527). End-to-end message encryption wraps data keys with RSA/EC only. No Pulsar PQC statement was confirmed.
 
 - **Always set groups on the JVM** (`-Djdk.tls.namedGroups=X25519MLKEM768,x25519,...` in `PULSAR_EXTRA_OPTS`) for brokers, proxies and bookies. Never keep a classical-only list.
 - **Never forget broker-to-bookie, metadata-store and geo-replication links.** They carry every stored entry, and one classical peer keeps that leg classical.

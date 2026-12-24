@@ -182,7 +182,7 @@ Cite and fetch only these domains for Talend; anything else needs owner vetting.
 
 ## Post-Quantum Cryptography (PQC)
 
-As of 2026-12, no Talend/Qlik PQC statement exists in the Qlik Talend security and governance guide (checked 2026-12-05), which documents TLS 1.2/1.3 in transit. Talend jobs, Remote Engines and Runtime run on Java 17, whose JSSE has no hybrid TLS; hybrid `X25519MLKEM768` is pending JEP 527 (still a Candidate with no target release as of 2026-12).
+As of 2026-12, no Talend/Qlik PQC statement exists in the Qlik Talend security and governance guide (checked 2026-12-05), which documents TLS 1.2/1.3 in transit. Talend jobs, Remote Engines and Runtime run on Java 17, whose JSSE has no hybrid TLS; hybrid `X25519MLKEM768` is on by default in JDK 27+ and 25.0.5+ (JEP 527).
 
 - **Always treat job connections (JDBC, cloud storage, APIs) and Remote Engine links as harvest-now-decrypt-later exposed**; use private links or PQ-capable IPsec until a supported runtime offers hybrid TLS.
 - **Never run an unsupported JDK to get PQC**; track Qlik's supported Java versions instead.

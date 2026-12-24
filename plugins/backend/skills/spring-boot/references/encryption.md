@@ -22,14 +22,14 @@ Read this for: SSL bundles, property encryption, password encoding, embedded ser
 
 ## Post-quantum status
 
-- Spring Boot inherits PQ from the TLS provider. JDK 24 added ML-KEM/ML-DSA APIs (JEP 496/497); hybrid TLS 1.3 key exchange is pending JEP 527 (Candidate, unscheduled), so no released SunJSSE negotiates `X25519MLKEM768`.
+- Spring Boot inherits PQ from the TLS provider. JDK 24 added ML-KEM/ML-DSA APIs (JEP 496/497); hybrid TLS 1.3 key exchange is on by default in JDK 27+ and 25.0.5+ (JEP 527), and older SunJSSE releases stay classical.
 - With Tomcat/Netty on OpenSSL, PQ comes from the linked OpenSSL 3.5+. Otherwise terminate TLS at a PQC-capable proxy.
 - Never set `jdk.tls.namedGroups` to a classical-only list. bcrypt and AES are not materially weakened; RS256/ES256 JWTs (Nimbus) are exposed.
 - Details: `pqc-security.md`.
 
 ## Actions
 
-1. Terminate public TLS at an OpenSSL 3.5+ proxy/LB until a JDK ships JEP 527; verify the negotiated group there.
+1. Terminate public TLS at an OpenSSL 3.5+ proxy/LB until the app runs on JDK 27+ or 25.0.5+ (JEP 527); verify the negotiated group there.
 2. Move keystores and passwords into SSL bundles fed from Vault/env; enable `reload-on-update` for PEM certs.
 3. Use `DelegatingPasswordEncoder` (bcrypt or argon2) and upgrade legacy hashes on login.
 4. Do not rely on Spring Boot to encrypt properties; use Spring Cloud Vault or a secret manager.

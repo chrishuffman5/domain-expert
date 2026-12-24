@@ -20,7 +20,7 @@
 ## Post-quantum status
 
 - No Apache NiFi PQC statement on the pages read (fetched 2026-12-05).
-- Java 21 JSSE has no hybrid TLS; hybrid `X25519MLKEM768` (configurable via `jdk.tls.namedGroups`) is pending JEP 527 (Candidate, no target release as of 2026-12).
+- Java 21 JSSE has no hybrid TLS; hybrid `X25519MLKEM768` (configurable via `jdk.tls.namedGroups`) is on by default in JDK 27+ and 25.0.5+ (JEP 527).
 - Site-to-site and cross-site flows carry bulk content: the main harvest-now-decrypt-later exposure. The sensitive properties key is symmetric and not Shor-exposed.
 
 ## Actions
@@ -29,7 +29,7 @@
 2. Run HTTPS only, with `nifi.remote.input.secure=true` for site-to-site and clusters; restrict cipher suites.
 3. Encrypt the FlowFile, content and provenance repository volumes.
 4. Require TLS (`SSLContextService`) on every processor connection to sources and sinks.
-5. Front untrusted-facing UI/API and listening processors with a PQC-capable reverse proxy (OpenSSL 3.5+) until a NiFi-supported JDK ships JEP 527.
+5. Front untrusted-facing UI/API and listening processors with a PQC-capable reverse proxy (OpenSSL 3.5+) until the service runs on JDK 27+ or 25.0.5+ (JEP 527).
 
 ## Verification gaps
 
@@ -40,4 +40,4 @@
 - https://nifi.apache.org/nifi-docs/administration-guide.html (fetched 2026-12-05, partial)
 - https://nifi.apache.org/docs/nifi-docs/html/toolkit-guide.html (located via search 2026-12-05, not fetched)
 - https://nifi.apache.org/components/org.apache.nifi.processors.pgp.EncryptContentPGP/ (located via search 2026-12-05, not fetched)
-- https://openjdk.org/jeps/527 (status per round facts 2026-12-05: Candidate, no target release)
+- https://openjdk.org/jeps/527 (JEP 527). Delivery checked 2026-12-24 in the OpenJDK source: https://github.com/openjdk/jdk/blob/jdk-27-ga/src/java.base/share/classes/sun/security/ssl/NamedGroup.java and https://github.com/openjdk/jdk25u/blob/jdk-25.0.5-ga/src/java.base/share/classes/sun/security/ssl/NamedGroup.java

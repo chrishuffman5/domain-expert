@@ -20,7 +20,7 @@
 ## Post-quantum status
 
 - No InsightVM/Nexpose check or Exposure Command feature detecting ML-KEM key exchange, and no Rapid7 platform PQC statement, found as of 2026-12-05 [UNVERIFIED: absence only].
-- Console TLS follows its bundled JDK: JDK hybrid TLS is pending JEP 527 (Candidate, unscheduled). Agent and cloud-endpoint PQC are Rapid7's to ship.
+- Console TLS follows its bundled JDK: JDK hybrid TLS is on by default in JDK 27+ and 25.0.5+ (JEP 527). Agent and cloud-endpoint PQC are Rapid7's to ship.
 - Use InsightVM's classical TLS/SSH/certificate findings as the PQC inventory baseline (see SKILL.md PQC section).
 
 ## Actions

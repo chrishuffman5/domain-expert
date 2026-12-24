@@ -460,7 +460,7 @@ As of 2026-12, Elastic documents no ML-KEM option for Elastic Agent or Fleet Ser
 
 - Never pin `ssl.curve_types` to classical curves in agent or output policies unless you must. If the agent's Go runtime is 1.24+ and its main module targets `go 1.24`+, leaving the setting unset is the only path to Go's default X25519MLKEM768 [UNVERIFIED for specific Elastic Agent builds].
 - Always set `ssl.supported_protocols: [TLSv1.3]` where every peer supports it, and keep agent and Fleet CA lifetimes short with automated rotation.
-- Always expect Elasticsearch to stay classical until it ships on a JDK with hybrid TLS (OpenJDK JEP 527, still Candidate with no target release as of 2026-12-05). Front Kibana and the Fleet Server HTTPS endpoint with a PQC-capable proxy (OpenSSL 3.5+) if harvest-now-decrypt-later exposure matters before then.
+- Always check the bundled JDK: hybrid TLS (JEP 527) needs JDK 27+ or 25.0.5+. Elasticsearch 9.5.5+ and 9.6, and the current 9.4.10 and 8.19.27, bundle JDK 27 (Elastic source, checked 2026-12-24), so they inherit the hybrid default; 9.5.0 to 9.5.4 bundle JDK 26 and stay classical. Verify with `GET /_nodes/jvm`. On older versions, front Kibana and the Fleet Server HTTPS endpoint with a PQC-capable proxy (OpenSSL 3.5+) if harvest-now-decrypt-later exposure matters before then.
 - Use the Osquery integration to inventory OpenSSL and OpenSSH versions across endpoints. See the `elk` (monitoring) and `elasticsearch` (database) skills for cluster TLS, and the `pki` skill for certificates.
 
 Read `references/encryption.md` for storage and transport encryption, PQ status, actions and sources.

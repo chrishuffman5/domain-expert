@@ -204,7 +204,7 @@ Desktop Experience adds hundreds of components, each a potential vulnerability. 
 SMBv1 is the attack vector for EternalBlue/WannaCry. Disable it on every server: `Set-SmbServerConfiguration -EnableSMB1Protocol $false -Force`. Verify with `Get-SmbServerConfiguration | Select EnableSMB1Protocol`.
 
 **3. Ignoring TLS hardening**
-Disable TLS 1.0 and 1.1 on all servers. Server 2022+ disables them by default, but 2016 and 2019 require manual configuration via Schannel registry keys. Use the IISCrypto tool or deploy via Group Policy.
+Disable TLS 1.0 and 1.1 on all servers, including Server 2022 and 2025: Microsoft lists both as still enabled by default there. Configure this via Schannel registry keys. Use the IISCrypto tool or deploy via Group Policy.
 
 **4. Not sizing Event Logs**
 Default log sizes are too small for production. Security log at 196 MB minimum, System and Application at 32 MB minimum. Small logs lose critical forensic data during incidents.

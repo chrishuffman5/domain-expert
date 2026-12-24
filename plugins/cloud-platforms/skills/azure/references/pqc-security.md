@@ -53,7 +53,7 @@ Enable-TlsEccCurve -Name "x25519_mlkem768" -Position 0
 Get-TlsEccCurve
 ```
 
-Inherited client stacks: .NET 10 (Windows Schannel once enabled; OpenSSL 3.5+ on Linux), Go 1.24+ (Azure SDK for Go, Terraform azurerm provider, `azcopy`), OpenSSL 3.5+ (Python/Node/az CLI on Linux; Node 22.20+/24.9+ bundles it), Java once JEP 527 ships (Candidate, no target release as of 2026-12). Never pin classical-only group lists in clients.
+Inherited client stacks: .NET 10 (Windows Schannel once enabled; OpenSSL 3.5+ on Linux), Go 1.24+ (Azure SDK for Go, Terraform azurerm provider, `azcopy`), OpenSSL 3.5+ (Python/Node/az CLI on Linux; Node 22.20+/24.9+ bundles it), Java on JDK 27+ or 25.0.5+ (JEP 527). Never pin classical-only group lists in clients.
 
 ## Verification
 

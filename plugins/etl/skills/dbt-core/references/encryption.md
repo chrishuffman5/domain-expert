@@ -19,7 +19,7 @@
 ## Post-quantum status
 
 - No dbt Labs PQC statement on the pages read (2026-12-05).
-- PQ key exchange is decided per adapter driver: OpenSSL 3.5+ offers hybrid `X25519MLKEM768` by default; OpenSSL 3.0, JDK JSSE (pending JEP 527) and ODBC drivers on other stacks are classical unless their own docs say otherwise.
+- PQ key exchange is decided per adapter driver: OpenSSL 3.5+ offers hybrid `X25519MLKEM768` by default; OpenSSL 3.0, JDK JSSE (needs JDK 27+ or 25.0.5+, JEP 527) and ODBC drivers on other stacks are classical unless their own docs say otherwise.
 - The warehouse connection carries query results, seeds and snapshots: that is the harvest-now-decrypt-later exposure.
 
 ## Actions

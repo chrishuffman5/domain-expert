@@ -489,7 +489,7 @@ Cite and fetch only these domains for ServiceNow GRC / IRM; anything else needs 
 
 ## Post-Quantum Cryptography (PQC)
 
-As of 2026-12, no PQC-specific ServiceNow GRC feature or instance PQ TLS statement exists in vendor documentation (Data Encryption white paper, 2026-06; re-checked 2026-12-05). PQC for the instance itself is decided by ServiceNow's hosted TLS edge (TLS 1.2 minimum; 1.3 on Support request); for MID Server it is decided by the bundled Java runtime (hybrid TLS is pending JEP 527, a Candidate with no target release as of 2026-12), and for on-prem targets by their own TLS stacks.
+As of 2026-12, no PQC-specific ServiceNow GRC feature or instance PQ TLS statement exists in vendor documentation (Data Encryption white paper, 2026-06; re-checked 2026-12-05). PQC for the instance itself is decided by ServiceNow's hosted TLS edge (TLS 1.2 minimum; 1.3 on Support request); for MID Server it is decided by the bundled Java runtime (hybrid TLS is on by default in JDK 27+ and 25.0.5+ (JEP 527)), and for on-prem targets by their own TLS stacks.
 
 - Always load NIST IR 8547, CNSA 2.0, OMB M-23-02 and PCI DSS 4.0 req. 12.3.3 as authority documents with citations, then link one "cryptographic inventory" control objective and one "PQC migration" policy statement to all of them.
 - Always hold the crypto inventory in the CMDB (custom CI attributes or a related table: algorithm, key size, protocol, owning service, data retention), populated by Discovery or a scanner import, so control scope and indicators derive from it.

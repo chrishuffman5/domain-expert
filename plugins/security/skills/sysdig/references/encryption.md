@@ -19,7 +19,7 @@
 ## Post-quantum status
 
 - No Sysdig PQC statement found in docs.sysdig.com or sysdig.com searches on 2026-12-05. Assume classical (ECDHE) key exchange on agent and API links until Sysdig states otherwise.
-- Workload-side: use Sysdig image scanning to find images with pre-3.5 OpenSSL, pre-1.24 Go, or JDKs pending JEP 527 (Candidate, unscheduled); those cannot negotiate X25519MLKEM768.
+- Workload-side: use Sysdig image scanning to find images with pre-3.5 OpenSSL, pre-1.24 Go, or JDKs older than 27 / 25.0.5; those cannot negotiate X25519MLKEM768.
 - On-prem: hybrid ML-KEM on the collector depends on the ingress/proxy you put in front of it.
 
 ## Actions

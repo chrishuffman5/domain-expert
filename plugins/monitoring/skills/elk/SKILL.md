@@ -109,9 +109,9 @@ Cite and fetch only these domains for the Elastic Stack; anything else needs own
 
 ## Post-Quantum Cryptography (PQC)
 
-As of 2026-12, Elastic publishes no PQC statement. PQC is inherited from each component's runtime. Elasticsearch and Logstash use the bundled JDK, so hybrid TLS in the JDK is pending JEP 527 (still a Candidate with no target release as of 2026-12). Kibana uses Node.js (Node 22.20+/24.9+ bundle OpenSSL 3.5). Beats, Elastic Agent and Fleet Server use Go `crypto/tls` (Go 1.24+ prefers `X25519MLKEM768`). Elastic Cloud endpoints are Elastic-operated.
+As of 2026-12, Elastic publishes no PQC statement. PQC is inherited from each component's runtime. Elasticsearch and Logstash use the bundled JDK, so hybrid TLS in the JDK is on by default in JDK 27+ and 25.0.5+ (JEP 527). Kibana uses Node.js (Node 22.20+/24.9+ bundle OpenSSL 3.5). Beats, Elastic Agent and Fleet Server use Go `crypto/tls` (Go 1.24+ prefers `X25519MLKEM768`). Elastic Cloud endpoints are Elastic-operated.
 
-- **Always check the bundled JDK**: `GET /_nodes/jvm`. Never set a classical-only `jdk.tls.namedGroups` in `jvm.options`, because it disables the hybrid once the JDK supports it.
+- **Always check the bundled JDK**: `GET /_nodes/jvm`. Never set a classical-only `jdk.tls.namedGroups` in `jvm.options`, because it disables the hybrid on JDK 27+ and 25.0.5+.
 - **Prioritize Beats/Agent-to-Logstash/Elasticsearch and cross-cluster replication.** They ship raw logs (harvest-now-decrypt-later). Until Elasticsearch is PQ-capable, front Kibana and Fleet Server HTTPS with a PQC-capable proxy.
 - **Verify** with `openssl s_client -connect <host>:9200 -tls1_3 -groups X25519MLKEM768`.
 

@@ -21,7 +21,7 @@ ADK is a framework; it stores what its pluggable services store.
 ## Post-quantum status
 
 - ADK has no PQC option. `*.googleapis.com` and Google Cloud load balancers negotiate hybrid ML-KEM by default (since Oct 2026, deferrable to Oct 2027); ALTS uses ML-KEM; HA VPN is classical only.
-- Client side: Python needs `ssl` linked to OpenSSL 3.5+. Go needs Go 1.24+ **and** a `go.mod` `go` line >= 1.24. Node.js v22.20.0+ bundles OpenSSL 3.5.2. Java waits on JEP 527 (Candidate, unscheduled).
+- Client side: Python needs `ssl` linked to OpenSSL 3.5+. Go needs Go 1.24+ **and** a `go.mod` `go` line >= 1.24. Node.js v22.20.0+ bundles OpenSSL 3.5.2. Java needs JDK 27+ or 25.0.5+ (JEP 527).
 
 ## Actions
 

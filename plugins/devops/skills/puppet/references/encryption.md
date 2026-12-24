@@ -21,7 +21,7 @@ Read this for: where Puppet keeps secrets (catalogs, Hiera, PuppetDB, CA), agent
 
 ## Post-quantum status
 
-- No Puppet PQC statement as of 2026-12-05. Server/PuppetDB TLS waits on hybrid ML-KEM in JSSE: pending JEP 527 (Candidate, unscheduled). The agent needs bundled OpenSSL 3.5+ [UNVERIFIED per release]. Both ends must agree, so treat 8140 as classical.
+- No Puppet PQC statement as of 2026-12-05. Server/PuppetDB TLS gets hybrid ML-KEM only on JDK 27+ or 25.0.5+ (JEP 527); which JDK Puppet supports was not checked [UNVERIFIED]. The agent needs bundled OpenSSL 3.5+ [UNVERIFIED per release]. Both ends must agree, so treat 8140 as classical.
 - The Puppet CA issues classical certificates; no ML-DSA CA.
 - Full inventory, configuration and verification commands: `references/pqc-security.md`.
 

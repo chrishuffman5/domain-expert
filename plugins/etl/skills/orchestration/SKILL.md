@@ -64,7 +64,7 @@ This is a cross-vendor routing skill: it has no single vendor. Cite each product
 
 ## Post-Quantum Cryptography (PQC)
 
-Orchestrators mostly move control, not data, but they hold every pipeline's credentials and their workers often open the data connections. PQC is decided by the worker runtime (Python/OpenSSL 3.5+, Go 1.24+; Java once JEP 527 ships, a Candidate with no target release as of 2026-12), not by the orchestrator.
+Orchestrators mostly move control, not data, but they hold every pipeline's credentials and their workers often open the data connections. PQC is decided by the worker runtime (Python/OpenSSL 3.5+, Go 1.24+; Java on JDK 27+ or 25.0.5+ (JEP 527)), not by the orchestrator.
 
 - **Always protect the secrets backend and metadata DB connections first**, then the worker-to-source legs that carry data (harvest-now-decrypt-later).
 - **Always check the runtime of the worker image**, not the scheduler; see the `airflow`, `adf` and `dbt-cloud` skills for tool specifics and the `pki` skill in the security plugin for standards.

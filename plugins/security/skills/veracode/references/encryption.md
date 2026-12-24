@@ -15,7 +15,7 @@
 ## Transport encryption
 
 - Uploads, API calls, Pipeline Scan and SCA agent traffic go over HTTPS to Veracode endpoints; supported TLS versions, cipher suites and the platform's TLS stack are not stated in the pages read [UNVERIFIED].
-- The client-side TLS stack is the wrapper's runtime (Java for the API wrapper and Pipeline Scan JAR, OS stack for curl/CLI). Hybrid key exchange on Java clients waits on JEP 527 (Candidate, unscheduled).
+- The client-side TLS stack is the wrapper's runtime (Java for the API wrapper and Pipeline Scan JAR, OS stack for curl/CLI). Hybrid key exchange on Java clients needs JDK 27+ or 25.0.5+ (JEP 527).
 - DAST scans reach your targets over the target's TLS; that leg is your configuration.
 
 ## Post-quantum status

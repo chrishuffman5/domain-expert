@@ -24,14 +24,14 @@ End-to-end encryption is the notable Pulsar-specific item: it protects payloads 
 ## Vendor PQC status
 
 - **Apache Pulsar**: no PQC-specific feature, setting or roadmap found in Pulsar documentation as of 2026-12-04 [UNVERIFIED: research budget exhausted].
-- **JVM TLS (default provider)**: JEP 527 proposes TLS 1.3 hybrid named groups `X25519MLKEM768`, `SecP256r1MLKEM768`, `SecP384r1MLKEM1024`, `X25519MLKEM768` first by default, controlled by `jdk.tls.namedGroups`; as of 2026-12 it is a Candidate with no target release. JDK 17/21/25 SunJSSE has no hybrid TLS. Pulsar support for a JDK that ships it is not confirmed [UNVERIFIED].
+- **JVM TLS (default provider)**: JEP 527 adds TLS 1.3 hybrid named groups `X25519MLKEM768`, `SecP256r1MLKEM768`, `SecP384r1MLKEM1024`, `X25519MLKEM768` first by default, controlled by `jdk.tls.namedGroups`. It shipped in JDK 27 (2026-09-15) and was backported to OpenJDK 25.0.5 (2026-10-20), on by default in both. JDK 21 and 17 have no hybrid TLS in current releases (Oracle plans backports for the first half of 2027). Pulsar support for a JDK that ships it is not confirmed [UNVERIFIED].
 - **OpenSSL provider**: Pulsar documents `tlsProvider` = `JDK`, `OPENSSL` or `OPENSSL_REFCNT` (unset = native engine when available, else JDK) and `jsseProvider` (`SunJSSE`, `Conscrypt`, `BCJSSE`). Whether the bundled native build offers ML-KEM hybrids, and how to set the group list through Pulsar, is not documented [UNVERIFIED].
 - **End-to-end encryption**: Pulsar's `CryptoKeyReader` uses RSA or EC keys; no ML-KEM key wrapping found [UNVERIFIED].
 - **Clients**: Java client inherits the JDK; C++/Python clients use OpenSSL (3.5+ needed for hybrids); Go client uses Go `crypto/tls` (Go 1.24+ default `X25519MLKEM768` when `go.mod` `go` >= 1.24); Node client wraps the C++ client.
 
 ## Configuration
 
-Brokers, proxies and bookies once on a JDK that ships JEP 527 (none as of 2026-12):
+Brokers, proxies and bookies on JDK 27+ or 25.0.5+ (JEP 527):
 
 ```properties
 # broker.conf / proxy.conf
@@ -48,7 +48,7 @@ Rules:
 
 - Pulsar has no named-groups setting of its own; the JVM property is the control on the JDK provider. Never leave a classical-only `jdk.tls.namedGroups` from older hardening guides; it disables the JEP 527 hybrids.
 - Upgrade brokers, bookies, proxies and the remote geo-replication cluster together; any classical peer keeps that leg classical.
-- Until a JDK ships JEP 527, terminate client TLS on the Pulsar proxy fronted by a PQC-capable TLS proxy (OpenSSL 3.5+/BoringSSL), or carry geo-replication inside a PQ-capable IPsec/WireGuard tunnel.
+- Until the JVM runs on JDK 27+ or 25.0.5+ (JEP 527), terminate client TLS on the Pulsar proxy fronted by a PQC-capable TLS proxy (OpenSSL 3.5+/BoringSSL), or carry geo-replication inside a PQ-capable IPsec/WireGuard tunnel.
 - For end-to-end encryption, treat the consumer key pair as a long-lived secret; rotate it and limit retention of encrypted topics until a PQ key-wrapping option exists.
 
 ## Verification
@@ -80,7 +80,7 @@ Also test bookie and metadata-store ports, and the remote cluster's service URL 
 
 ## Sources
 
-- OpenJDK JEP 527, "Post-Quantum Hybrid Key Exchange for TLS 1.3": https://openjdk.org/jeps/527 (fetched 2026-12-04 by an earlier agent in this effort)
+- https://openjdk.org/jeps/527 (JEP 527). Delivery checked 2026-12-24 in the OpenJDK source: https://github.com/openjdk/jdk/blob/jdk-27-ga/src/java.base/share/classes/sun/security/ssl/NamedGroup.java and https://github.com/openjdk/jdk25u/blob/jdk-25.0.5-ga/src/java.base/share/classes/sun/security/ssl/NamedGroup.java
 - Apache Pulsar, TLS encryption docs: https://pulsar.apache.org/docs/next/security-tls-transport/ (fetched 2026-12-05)
 - Apache Pulsar, end-to-end encryption docs: https://pulsar.apache.org/docs/next/security-encryption/ (fetched 2026-12-05)
 - Go GODEBUG (`tlsmlkem`): https://go.dev/doc/godebug (fetched 2026-12-04 by an earlier agent)

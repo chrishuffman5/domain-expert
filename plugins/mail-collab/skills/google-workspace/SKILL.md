@@ -202,7 +202,7 @@ Cite and fetch only these domains for Google Workspace; anything else needs owne
 
 As of 2026-12, Google states that its googleapis.com endpoints negotiate hybrid ML-KEM, which covers the Admin SDK, Gmail API and Drive API calls that GAM, GCDS and scripts make; admins have no PQC setting, and Gmail's MX-to-MX STARTTLS behaviour was not confirmed [UNVERIFIED].
 
-- Always run API clients on a PQ-capable runtime, or the client leg stays classical: Python/OpenSSL 3.5+ for GAM [UNVERIFIED for packaged GAM builds], Java tools such as GCDS stay classical pending JEP 527 (Candidate, unscheduled), Node only on a release that bundles OpenSSL 3.5 [UNVERIFIED which], Go 1.24+ with `go.mod` `go` >= 1.24.
+- Always run API clients on a PQ-capable runtime, or the client leg stays classical: Python/OpenSSL 3.5+ for GAM [UNVERIFIED for packaged GAM builds], Java tools such as GCDS need JDK 27+ or 25.0.5+ (JEP 527), Node only on a release that bundles OpenSSL 3.5 [UNVERIFIED which], Go 1.24+ with `go.mod` `go` >= 1.24.
 - Always test inbound mail yourself: `openssl s_client -starttls smtp -connect aspmx.l.google.com:25 -groups X25519MLKEM768`.
 - Treat hosted S/MIME and client-side encryption (CSE) as classical key wrapping; the CSE admin page (2026-12-05) states no key algorithm and no PQC, so long-retention encrypted mail and Drive files are harvest-now-decrypt-later exposed.
 - Keep DKIM at RSA-2048; no PQ DKIM standard exists (see `email-security`).

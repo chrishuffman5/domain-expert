@@ -23,7 +23,7 @@ Read this for: SaaS at-rest encryption and key rotation, OneAgent/ActiveGate/clu
 ## Post-quantum status
 
 - No Dynatrace PQC statement found [UNVERIFIED]; the data-security and cipher pages read do not mention PQC or named groups.
-- ActiveGate: hybrid TLS in the JDK is pending JEP 527 (Candidate, unscheduled). Do not set a classical-only `jdk.tls.namedGroups` that would block it later.
+- ActiveGate: hybrid TLS in the JDK is on by default in JDK 27+ and 25.0.5+ (JEP 527). Do not set a classical-only `jdk.tls.namedGroups` that would disable it.
 - At rest: AES-256 is symmetric and needs no PQ migration.
 - Harvest-now-decrypt-later exposure: OneAgent and ActiveGate links carrying traces, logs and captured request data.
 
@@ -44,4 +44,4 @@ Read this for: SaaS at-rest encryption and key rotation, OneAgent/ActiveGate/clu
 - https://docs.dynatrace.com/docs/manage/data-privacy-and-security/data-security/data-security-controls (fetched 2026-12-05)
 - https://docs.dynatrace.com/docs/ingest-from/dynatrace-activegate/configuration/how-to-configure-ciphers-on-activegate (fetched 2026-12-05)
 - https://docs.dynatrace.com/docs/ingest-from/dynatrace-activegate/activegate-fips-compliance (located via search 2026-12-05, not fetched)
-- https://openjdk.org/jeps/527 (JEP 527 status, verified repo-wide 2026-12-05)
+- https://openjdk.org/jeps/527 (JEP 527). Delivery checked 2026-12-24 in the OpenJDK source: https://github.com/openjdk/jdk/blob/jdk-27-ga/src/java.base/share/classes/sun/security/ssl/NamedGroup.java and https://github.com/openjdk/jdk25u/blob/jdk-25.0.5-ga/src/java.base/share/classes/sun/security/ssl/NamedGroup.java

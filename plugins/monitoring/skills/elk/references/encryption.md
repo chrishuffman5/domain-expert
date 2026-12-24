@@ -25,7 +25,7 @@ Read this for: at-rest encryption per deployment type (Cloud Hosted, Serverless,
 ## Post-quantum status
 
 - No Elastic PQC statement found on the pages read. PQ is inherited per component runtime:
-  - Elasticsearch and Logstash (bundled JDK): pending JEP 527 (Candidate, unscheduled).
+  - Elasticsearch and Logstash (bundled JDK): hybrid by default on JDK 27+ and 25.0.5+ (JEP 527). Elasticsearch 9.5.5+ and 9.6, and the current 9.4.10 and 8.19.27, bundle JDK 27 (Elastic source, checked 2026-12-24), so they inherit the hybrid default; 9.5.0 to 9.5.4 bundle JDK 26 and stay classical. Verify with `GET /_nodes/jvm`. Check Logstash's bundled JDK separately (21.x is classical).
   - Kibana: Node 22.20+/24.9+ bundle OpenSSL 3.5, which offers `X25519MLKEM768` by default; check the Node version Kibana ships.
   - Beats/Elastic Agent/Fleet Server: Go 1.24+ with go.mod `go` >= 1.24 offers hybrid by default.
 - Elastic Cloud endpoint PQ support is not documented. At-rest encryption is symmetric.
@@ -49,4 +49,4 @@ Read this for: at-rest encryption per deployment type (Cloud Hosted, Serverless,
 - https://www.elastic.co/docs/deploy-manage/security/encrypt-deployment-with-customer-managed-encryption-key (fetched 2026-12-05)
 - https://www.elastic.co/docs/deploy-manage/security/supported-ssltls-versions-by-jdk-version (fetched 2026-12-05)
 - https://www.elastic.co/guide/en/elasticsearch/reference/current/security-settings.html (located via search 2026-12-05, not fetched)
-- https://openjdk.org/jeps/527 (JEP 527 status, verified repo-wide 2026-12-05)
+- https://openjdk.org/jeps/527 (JEP 527). Delivery checked 2026-12-24 in the OpenJDK source: https://github.com/openjdk/jdk/blob/jdk-27-ga/src/java.base/share/classes/sun/security/ssl/NamedGroup.java and https://github.com/openjdk/jdk25u/blob/jdk-25.0.5-ga/src/java.base/share/classes/sun/security/ssl/NamedGroup.java

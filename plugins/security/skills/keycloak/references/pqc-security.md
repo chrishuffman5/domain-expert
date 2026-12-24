@@ -22,9 +22,9 @@ Keycloak runs on Quarkus on the JVM. Its TLS (inbound HTTPS, outbound LDAP/broke
 - **Keycloak project**: no PQC statement, roadmap item, ML-DSA key provider, or RFC 9964 ML-DSA JWS algorithm found; the Keycloak TLS and FIPS guides (fetched 2026-12-05) mention no PQC, ML-KEM, ML-DSA, or named groups. Release notes not re-checked. Token signing stays RSA/ECDSA (and EdDSA where your version offers it).
 - **TLS key exchange comes from the JDK**:
   - JDK 24 added ML-KEM (JEP 496) and ML-DSA (JEP 497) as JCA primitives; they do not change TLS.
-  - JEP 527 proposes TLS 1.3 hybrid groups `X25519MLKEM768`, `SecP256r1MLKEM768`, `SecP384r1MLKEM1024`, with `X25519MLKEM768` first in the default list; as of 2026-12 it is a Candidate with no target release.
-  - JDK 21 and 25 LTS have no hybrid TLS in SunJSSE; LTS backport not announced [UNVERIFIED].
-  - So a Keycloak server negotiates hybrid PQ TLS only once a JDK ships JEP 527 **and** Keycloak supports that JDK. Check the supported Java versions in the Keycloak release notes before running on a non-default JDK.
+  - JEP 527 adds TLS 1.3 hybrid groups `X25519MLKEM768`, `SecP256r1MLKEM768`, `SecP384r1MLKEM1024`, with `X25519MLKEM768` first in the default list. It shipped in JDK 27 (2026-09-15) and was backported to OpenJDK 25.0.5 (2026-10-20), on by default in both. JDK 21 and 17 have no hybrid TLS in current releases (Oracle plans backports for the first half of 2027).
+  - JDK 25 has it from 25.0.5. JDK 21 and 17 have no hybrid TLS in current releases (Oracle plans backports for the first half of 2027).
+  - So a Keycloak server negotiates hybrid PQ TLS only when it runs on JDK 27+ or 25.0.5+ (JEP 527) **and** Keycloak supports that JDK. Check the supported Java versions in the Keycloak release notes before running on a non-default JDK.
 - **FIPS mode** (`--features=fips`, `--fips-mode=strict`) uses Bouncy Castle FIPS (`bc-fips`, `bctls-fips`) instead of SunJSSE; JEP 527 does not apply there, and the Keycloak FIPS guide (fetched 2026-12-05) documents no PQC TLS. It is tested with OpenJDK 25, but OpenJDK 21 is the recommendation for FIPS 140-2 compliance.
 - **Red Hat build of Keycloak**: inherits the same JDK dependency; Red Hat's RHEL 10.1+ crypto policies enable PQ for OpenSSL/GnuTLS, not for Java SunJSSE [UNVERIFIED for the Java policy back end].
 
@@ -39,7 +39,7 @@ bin/kc.sh start --hostname=https://sso.example.com --proxy-headers=xforwarded --
 # keep re-encryption to Keycloak on a private network, or enable HTTPS on Keycloak too
 ```
 
-Keycloak terminating TLS itself, once on a JDK that ships JEP 527 (none as of 2026-12; the hybrid would be default, so only set the property if you have a list from old hardening guides):
+Keycloak terminating TLS itself, on JDK 27+ or 25.0.5+ (JEP 527):
 
 ```bash
 export JAVA_OPTS_APPEND="-Djdk.tls.namedGroups=X25519MLKEM768,x25519,secp256r1,secp384r1"
@@ -72,7 +72,7 @@ JAVA_OPTS_APPEND="-Djavax.net.debug=ssl:handshake" bin/kc.sh start ...   # look 
 - Front Keycloak with a PQC-capable proxy now; do not wait for the JDK upgrade.
 - Short access-token and SSO session lifetimes; rotate realm keys on a schedule using active/passive providers.
 - Prefer signed-only SAML over TLS 1.3; treat encrypted SAML assertions and RSA-OAEP JWE as HNDL-exposed.
-- LDAP federation: use LDAPS to DCs that have SChannel hybrid groups enabled (see `ad-ds`), and run Keycloak on a JDK that ships JEP 527, once one exists, to offer them.
+- LDAP federation: use LDAPS to DCs that have SChannel hybrid groups enabled (see `ad-ds`), and run a Keycloak release that supports JDK 27+ or 25.0.5+ (JEP 527) on that JDK, to offer them.
 - Inventory clients that pin realm public keys instead of using JWKS.
 
 ## Gaps and roadmap

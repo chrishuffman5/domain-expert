@@ -498,7 +498,7 @@ Cite and fetch only these domains for Apache Cassandra; anything else needs owne
 
 ## Post-Quantum Cryptography (PQC)
 
-**Status (vendor docs, 2026-12-04):** JVM engine: follows the JDK; OpenJDK JEP 527 (hybrid key exchange) is still Candidate. TDE covers commit logs and hints only, not SSTables. `internode_encryption` defaults to `none`.
+**Status (vendor docs, 2026-12-04):** JVM engine: follows the JDK; hybrid key exchange (JEP 527) is on by default in JDK 27+ and 25.0.5+. TDE covers commit logs and hints only, not SSTables. `internode_encryption` defaults to `none`.
 
 - Set `internode_encryption: all` and client encryption `optional: false`.
 - Use ECDHE/TLS 1.3 GCM suites only; never static-RSA or CBC.

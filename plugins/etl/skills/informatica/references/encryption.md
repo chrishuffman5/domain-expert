@@ -19,7 +19,7 @@
 ## Post-quantum status
 
 - No Informatica PQC statement on the pages read (fetched 2026-12-05).
-- The Secure Agent is JVM-based: it gets hybrid `X25519MLKEM768` only once a JDK ships JEP 527 (Candidate, no target release as of 2026-12) and Informatica supports that runtime. The IDMC side is Informatica-operated.
+- The Secure Agent is JVM-based: it gets hybrid `X25519MLKEM768` only when Informatica ships it on JDK 27+ or 25.0.5+ (JEP 527). The IDMC side is Informatica-operated.
 - AES-256 at rest is symmetric and not Shor-exposed.
 
 ## Actions
@@ -40,4 +40,4 @@
 - https://docs.informatica.com/integration-cloud/cloud-data-integration-for-powercenter/current-version/installation-guide-for-informatica-data-quality--modernization-/installing-secure-agents/configure-tls-for-the-secure-agent.html (fetched 2026-12-05)
 - https://www.informatica.com/trust-center.html (located via search 2026-12-05, not fetched)
 - https://docs.informatica.com/cloud-common-services/administrator/current-version/advanced-clusters/advanced-configurations/local-cluster-advanced-configuration/data-encryption.html (located via search 2026-12-05, not fetched)
-- https://openjdk.org/jeps/527 (status per round facts 2026-12-05: Candidate, no target release)
+- https://openjdk.org/jeps/527 (JEP 527). Delivery checked 2026-12-24 in the OpenJDK source: https://github.com/openjdk/jdk/blob/jdk-27-ga/src/java.base/share/classes/sun/security/ssl/NamedGroup.java and https://github.com/openjdk/jdk25u/blob/jdk-25.0.5-ga/src/java.base/share/classes/sun/security/ssl/NamedGroup.java

@@ -20,7 +20,7 @@
 ## Post-quantum status
 
 - No PQC statement in the LogScale TLS or bucket storage docs (2026-12-05).
-- Self-hosted hybrid ML-KEM on the JVM needs JEP 527 (Candidate, unscheduled); put a PQC-capable proxy or ingress in front instead. Bucket AES-256 is not Shor-exposed.
+- Self-hosted hybrid ML-KEM on the JVM needs JDK 27+ or 25.0.5+ (JEP 527); otherwise put a PQC-capable proxy or ingress in front. Bucket AES-256 is not Shor-exposed.
 
 ## Actions
 

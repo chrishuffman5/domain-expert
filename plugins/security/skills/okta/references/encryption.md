@@ -20,7 +20,7 @@
 ## Post-quantum status
 
 - Okta blog (2026-08-06): two-phase roadmap, hybrid key exchange at the edge/federation, then tenant admin controls. No dates, no algorithm names, forward-looking disclaimer.
-- Whether `*.okta.com` negotiates `X25519MLKEM768` today is unconfirmed; tokens remain classical (RS256). Java agents wait on JEP 527 (Candidate, no target release).
+- Whether `*.okta.com` negotiates `X25519MLKEM768` today is unconfirmed; tokens remain classical (RS256). Java agents need JDK 27+ or 25.0.5+ (JEP 527).
 - Full inventory, verification commands and gaps: `pqc-security.md`.
 
 ## Actions

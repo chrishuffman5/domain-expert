@@ -20,7 +20,7 @@
 ## Post-quantum status
 
 - No Wazuh PQC statement. Because authd allows only TLS 1.2 by default, enrollment cannot negotiate hybrid ML-KEM groups (TLS 1.3 only) unless the version policy changes; whether `ssl_auto_negotiate yes` yields TLS 1.3 is not stated [UNVERIFIED].
-- Indexer waits on JDK hybrid TLS (JEP 527, Candidate, unscheduled); Filebeat 7.10.2 predates Go ML-KEM. Details: `pqc-security.md`.
+- Indexer gets hybrid TLS only on JDK 27+ or 25.0.5+ (JEP 527); check its bundled JDK; Filebeat 7.10.2 predates Go ML-KEM. Details: `pqc-security.md`.
 
 ## Actions
 

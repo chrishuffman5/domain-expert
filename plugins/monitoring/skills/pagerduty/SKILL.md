@@ -167,7 +167,7 @@ Cite and fetch only these domains for PagerDuty; anything else needs owner vetti
 
 As of 2026-12-05, PagerDuty's mutual-TLS and enterprise-class platform pages make no PQC statement. PagerDuty is SaaS: TLS on the Events/REST APIs is decided by PagerDuty's endpoints and your client stack.
 
-- **Always test the API endpoint**: `openssl s_client -connect events.pagerduty.com:443 -tls1_3 -groups X25519MLKEM768`. Make sure integrations run on PQ-capable runtimes (Go 1.24+, Node 22.20+, OpenSSL 3.5+; Java only once JEP 527 ships, a Candidate with no target release as of 2026-12).
+- **Always test the API endpoint**: `openssl s_client -connect events.pagerduty.com:443 -tls1_3 -groups X25519MLKEM768`. Make sure integrations run on PQ-capable runtimes (Go 1.24+, Node 22.20+, OpenSSL 3.5+; Java on JDK 27+ or 25.0.5+ (JEP 527)).
 - **Webhook delivery supports only TLS 1.2** (PagerDuty mutual-TLS docs), and ML-KEM hybrids are TLS 1.3 only, so the webhook leg stays classical whatever the receiver supports. Enable webhook mTLS. Webhook signatures are HMAC-SHA256, which is symmetric and not quantum-weak. Keep the signing secret rotated.
 - Keep secrets and PII out of alert payloads. Incident data is retained and forwarded to many tools.
 

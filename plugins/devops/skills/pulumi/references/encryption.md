@@ -21,7 +21,7 @@ Read this for: secrets providers and what they encrypt, state storage in Pulumi 
 
 ## Post-quantum status
 
-- The secrets docs do not mention PQC (checked 2026-12-05). Go binaries offer hybrid `X25519MLKEM768` only with Go 1.24+ **and** a `go.mod` `go` line >= 1.24; language runtimes decide for program-initiated calls (Java: pending JEP 527, Candidate, unscheduled).
+- The secrets docs do not mention PQC (checked 2026-12-05). Go binaries offer hybrid `X25519MLKEM768` only with Go 1.24+ **and** a `go.mod` `go` line >= 1.24; language runtimes decide for program-initiated calls (Java: JDK 27+ or 25.0.5+, JEP 527).
 - Secrets-provider encryption is symmetric/KMS-wrapped; state and secrets crossing the network are the harvest-now-decrypt-later exposure. See the PQC section of `SKILL.md`.
 
 ## Actions
