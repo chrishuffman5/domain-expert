@@ -76,7 +76,7 @@ def audit(skill_dir):
         if n > DESC_CEILING:
             warns.append(f"description {n} chars -- over the {DESC_CEILING} ceiling; trim unless overlap disambiguation truly demands it")
         elif n > DESC_SOFT:
-            warns.append(f"description {n} chars -- over the ~{DESC_SOFT} soft budget (repo p90)")
+            warns.append(f"description {n} chars -- over the ~{DESC_SOFT} budget")
         if not re.search(r"\bNOT\b", desc) and not re.search(r"[Dd]o not use", desc):
             warns.append("description has no `Do NOT use` clause -- required if any overlapping skill exists")
 
