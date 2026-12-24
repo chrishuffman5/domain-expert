@@ -233,6 +233,22 @@ When a parallel route slot has no matching route for the current URL, Next.js re
 
 For deep routing expertise, use the `nextjs-app-router` skill: complete routing model, layouts, parallel routes, intercepting routes, data fetching patterns, authentication, internationalization, Pages Router to App Router migration, routing diagnostics.
 
+## Official Vendor Sources
+Cite and fetch only these domains for Next.js; anything else needs owner vetting.
+- Vendor: Vercel (Next.js); runtime: Node.js (nodejs.org)
+- Domains: `nextjs.org`, `vercel.com`, `github.com/vercel`, `nodejs.org`
+- Key pages: https://nextjs.org/docs/app/guides/data-security, https://nextjs.org/docs/app/guides/self-hosting, https://vercel.com/docs/cdn-security/encryption
+
+## Post-Quantum Cryptography (PQC)
+
+As of 2026-12, Next.js has no PQC settings: on Vercel the edge offers hybrid `X25519MLKEM768` (Chrome 131+, Firefox 132+, Safari 26+ negotiate it automatically); when self-hosting (`next start`, standalone output, Docker) the Node.js runtime decides, and Node 22.20+/24.9+ (bundled OpenSSL 3.5) negotiate hybrid `X25519MLKEM768` by default.
+
+- Always pin the standalone/Docker base image to `node:22` >= 22.20 or `node:24` >= 24.9, or terminate TLS at a PQC-capable proxy in front (see `networking:nginx`).
+- Always include outbound calls from Route Handlers, Server Actions and `proxy.ts` in the check; they use the same Node TLS stack. v15 Edge Runtime middleware uses the hosting platform's isolate networking, which you test rather than configure [UNVERIFIED per host].
+- Never verify only from your own browser; probe the deployed origin: `openssl s_client -groups X25519MLKEM768 -tls1_3 -connect your.site:443`.
+
+Last verified 2026-12-05. Sources: https://vercel.com/docs/cdn-security/encryption; https://nodejs.org/en/blog/release/v22.20.0; https://nodejs.org/en/blog/release/v24.9.0. Read `references/encryption.md` for storage and transport encryption, PQ status, actions and sources.
+
 ## Reference Files
 
 Load these when you need deep knowledge for a specific area:
@@ -240,6 +256,7 @@ Load these when you need deep knowledge for a specific area:
 - `references/architecture.md` -- App Router model, rendering pipeline, caching layers, Server Actions, middleware, data fetching, Turbopack, metadata. Read for "how does X work" questions.
 - `references/best-practices.md` -- Image/font optimization, self-hosting, project organization, performance optimization, instrumentation. Read for design and optimization questions.
 - `references/diagnostics.md` -- Build errors, caching gotchas, hydration issues, bundle analysis, Core Web Vitals. Read when troubleshooting.
+- `references/encryption.md` -- Client-side secret/token storage, env-var exposure, dev/SSR TLS, post-quantum status, actions and sources. Read for encryption, secrets or PQC questions.
 
 ## Configuration References
 

@@ -262,6 +262,22 @@ Universal Binaries, Rosetta 2, and native arm64 can coexist. Use `file` or `lipo
 **10. Forgetting that macOS terminal apps open login shells**
 Terminal.app and iTerm2 open login shells, sourcing `~/.zprofile` on every window. Most Linux terminals open non-login shells. Put environment setup in `~/.zprofile` (not just `~/.bashrc` or `~/.zshrc`).
 
+## Official Vendor Sources
+Cite and fetch only these domains for macOS; anything else needs owner vetting.
+- Vendor: Apple
+- Domains: `support.apple.com`, `developer.apple.com`, `security.apple.com`
+- Key pages: https://support.apple.com/guide/security/volume-encryption-with-filevault-sec4c6dc1b6e/web , https://support.apple.com/guide/security/secc7c82e533/web , https://support.apple.com/en-gb/122756
+
+## Post-Quantum Cryptography (PQC)
+
+As of 2026-12, macOS Tahoe 26 advertises hybrid `X25519MLKEM768` in TLS 1.3 by default for URLSession/Network.framework, adds quantum-secure key exchange to the built-in IKEv2 VPN and SSH, and exposes ML-KEM-768/1024 and ML-DSA-65/87 in CryptoKit; iMessage uses PQ3 since macOS 14.4. No ML-DSA certificates or admin toggle are documented.
+
+- Always upgrade to macOS 26 for PQC; macOS 14/15 negotiate classical TLS key exchange.
+- Always test servers Macs depend on with `nscurl --tls-diagnostics https://host` (macOS 26+); legacy servers that cannot parse large ClientHellos fail outright.
+- Never assume third-party browsers, Homebrew OpenSSL, Go, or Java apps follow the system TLS behavior; they use their own stacks.
+
+Read `references/pqc-security.md` for the exposure inventory, per-feature Apple status, SSH/TLS verification, and gaps. Read `references/encryption.md` for storage and transport encryption, PQ status, actions and sources.
+
 ## Version-Specific Guidance
 
 | Version | Reference | What's version-specific |
@@ -280,3 +296,5 @@ Load these when you need deep knowledge for a specific area:
 - `references/diagnostics.md` -- Unified logging, Console.app, crash reports, performance tools, disk diagnostics, network diagnostics, crash/hang analysis. Read when troubleshooting errors.
 - `references/best-practices.md` -- CIS hardening, Homebrew management, Time Machine, FileVault, software updates, security best practices, shell configuration. Read for design and operations questions.
 - `references/hardware.md` -- Apple Silicon vs Intel feature matrix, chip capabilities (M1 through M4), Rosetta 2 status, hardware-gated features, T2 vs Secure Enclave. Read for hardware compatibility questions.
+- `references/pqc-security.md` -- macOS 26 hybrid TLS, VPN/SSH PQ key exchange, CryptoKit ML-KEM/ML-DSA, verification with nscurl/ssh, gaps. Read for quantum-safe/PQC questions.
+- `references/encryption.md` -- Storage (disk/volume) and transport encryption defaults, post-quantum status, actions and vendor sources. Read for encryption-at-rest, TLS/SSH or PQC questions.

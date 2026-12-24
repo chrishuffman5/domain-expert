@@ -178,7 +178,7 @@ Before automating, discover your existing certificate estate:
 - CAA DNS records checked at issuance
 - CT log submission required
 - OCSP stapling recommended
-- Moving toward 90-day maximum (2024 ballot), and Apple/Google pushing shorter
+- Ballot SC-081v3 (April 2025) cuts maximum validity to 200 days (2026-03-15), 100 days (2027-03-15), and 47 days (2029-03-15)
 
 ### US Federal / FedRAMP
 
@@ -187,6 +187,25 @@ Before automating, discover your existing certificate estate:
 - Certificate Policy (CP) and Certification Practice Statement (CPS) required
 - Federal PKI bridge cross-certification for some use cases
 
+## Official Vendor Sources
+This is a cross-vendor routing skill: it has no single vendor. Cite each product only from the `## Official Vendor Sources` block of its own technology skill, plus approved standards hosts (`csrc.nist.gov`, `nvlpubs.nist.gov`, `www.nist.gov`, `rfc-editor.org`, `datatracker.ietf.org`, `media.defense.gov`, `www.cisa.gov`, the OWASP family). Anything else needs owner vetting.
+
+## Post-Quantum Cryptography (PQC)
+
+As of 2026-12, ML-DSA (RFC 9881), SLH-DSA (RFC 9909), ML-KEM (RFC 9935) and composite ML-DSA (RFC 10073) X.509 profiles are published, private CAs (AD CS on Windows Server 2025, EJBCA 9.1+, DigiCert Private CA/TLM, Venafi) can issue ML-DSA certificates, but the CA/Browser Forum TLS Baseline Requirements permit no PQC algorithm for public TLS certificates.
+
+- Always fix key exchange first: enable hybrid X25519MLKEM768 on TLS terminators. Harvest-now-decrypt-later targets the handshake, not the certificate.
+- Always migrate signatures root-first by building a parallel PQC hierarchy; a PQC leaf under an RSA/ECDSA root gives no quantum protection, and AD CS cannot migrate a CA in place.
+- Never issue new long-lived (15+ year) classical roots; NIST IR 8547 deprecates RSA/ECDSA after 2030 and disallows them after 2035.
+- Always automate renewal and shorten lifetimes now; with 47-day public certs by 2029 the algorithm swap becomes a renewal, not a project.
+- Never deploy stateful LMS/XMSS keys outside an HSM that enforces one-time state; never use FALCON in production.
+- Always inventory every TLS chain you serve for ECDSA P-256 (secp256r1) CA keys and replace affected certificates before 2027-03-15: Chrome intends to stop trusting P-256 CA keys then (full-page interstitial). Google advises a CA without a P-256 key (ideally CNSA 1.0-compliant), moving server keys off P-256, and hybrid X25519MLKEM768. Scope for enterprise-installed private roots is [UNVERIFIED].
+
+Read `references/pqc-security.md` for standards status (FIPS 203/204/205, SP 800-208, LAMPS RFCs, CA/B Forum), pure vs composite vs dual-chain strategy, migration order, verification commands, and CBOM inventory. Vendor specifics live in each CA/CLM skill's PQC section.
+
+Source for the Chrome P-256 CA deadline: https://blog.google/security/keeping-https-connections-safe-in-chrome/ (fetched 2026-12-05).
+
 ## Reference Files
 
+- `references/pqc-security.md` — PQC migration for PKI: standards, LAMPS RFCs, CA/B Forum position, hierarchy strategy, migration order, verification.
 - `references/concepts.md` — PKI fundamentals: X.509 certificate structure, certificate chains, CRL/OCSP, CT logs, ACME protocol detail, challenge types, rate limits. Load for foundational questions.

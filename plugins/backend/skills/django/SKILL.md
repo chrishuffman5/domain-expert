@@ -312,6 +312,22 @@ async def article_list(request):
     return render(request, "list.html", {"articles": articles})
 ```
 
+## Official Vendor Sources
+Cite and fetch only these domains for Django; anything else needs owner vetting.
+- Vendor: Django Software Foundation (runtime: Python Software Foundation)
+- Domains: `docs.djangoproject.com`, `www.djangoproject.com`, `github.com/django`, `docs.python.org`
+- Key pages: https://docs.djangoproject.com/en/6.0/topics/security/, https://docs.djangoproject.com/en/6.0/howto/deployment/checklist/, https://docs.djangoproject.com/en/6.0/topics/signing/, https://docs.djangoproject.com/en/6.0/topics/http/sessions/
+
+## Post-Quantum Cryptography (PQC)
+
+As of 2026-12, Django has no PQC-specific features or roadmap in its documentation; TLS is terminated by the reverse proxy or ASGI/WSGI server, and outbound TLS uses Python's `ssl` (hybrid `X25519MLKEM768` by default only when linked against OpenSSL 3.5+). Django's own signing (`SECRET_KEY`, sessions, `signing`) is HMAC-based and not materially weakened by quantum attacks at its key size.
+
+- Always decide PQ TLS at the proxy/load balancer (OpenSSL 3.5+ nginx, cloud LB PQ policy); see the `python` skill in the cli-scripting plugin for the interpreter side.
+- Always keep `SECRET_KEY` long and random; never replace HMAC signing with RSA "for strength".
+- Keep JWT (SimpleJWT, PyJWT) signing keys short-lived and rotated; ML-DSA JOSE (RFC 9964) library support is unconfirmed.
+
+Read `references/encryption.md` for storage (signing, sessions, password hashers) and transport (proxy TLS, HTTPS settings) encryption, PQ status, actions and sources.
+
 ## Version-specific guidance
 
 Read the matching reference when the question involves features from a specific Django release:
@@ -348,6 +364,7 @@ Load these for deep knowledge on specific topics:
 - `references/architecture.md` -- ORM internals (QuerySet evaluation, lazy loading, select_related/prefetch_related), middleware pipeline, template engine, admin internals, auth system, signals, forms, management commands. **Load when:** architecture questions, ORM behavior, middleware ordering, auth model design.
 - `references/best-practices.md` -- DRF patterns (serializers, viewsets, permissions), testing (TestCase, pytest-django, factory_boy), deployment (Gunicorn/Uvicorn, WhiteNoise, collectstatic), security (CSRF, HSTS, CSP), performance (N+1 fixes, caching, connection pooling), project structure. **Load when:** "how should I structure", deployment, security review, performance optimization.
 - `references/diagnostics.md` -- Common errors (ImproperlyConfigured, FieldError, migration conflicts, circular imports), ORM debugging (django-debug-toolbar, explain(), query logging), performance profiling, async pitfalls. **Load when:** troubleshooting errors, debugging queries, performance problems.
+- `references/encryption.md` -- SECRET_KEY signing and rotation, session storage, password hashers, HTTPS/proxy settings, PQ status, actions, sources. **Load when:** encryption, signing, cookie/session security, TLS or compliance questions.
 
 ## Diagnostic Scripts
 

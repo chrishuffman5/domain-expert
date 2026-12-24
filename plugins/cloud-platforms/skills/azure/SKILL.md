@@ -163,6 +163,22 @@ Front Door Premium (~$330/mo) -> AKS Standard (~$73/mo control plane) -> 3x D4sv
 ### Enterprise Hub-Spoke Infrastructure (~$1,200/month before workloads)
 Hub VNet: Azure Firewall Standard (~$912/mo) + VPN Gateway VpnGw1AZ (~$140/mo) + Bastion Basic (~$140/mo) + Private DNS Zones (~$5/mo). Spokes: Peering (free same-region) + NSGs (free) + Private Endpoints (~$7.30/mo each).
 
+## Official Vendor Sources
+Cite and fetch only these domains for Azure; anything else needs owner vetting.
+- Vendor: Microsoft
+- Domains: `learn.microsoft.com`, `azure.microsoft.com`, `techcommunity.microsoft.com/blog`, `support.microsoft.com`, `www.microsoft.com`, `azure.github.io`
+- Key pages: https://learn.microsoft.com/en-us/azure/security/fundamentals/encryption-overview, https://learn.microsoft.com/en-us/azure/frontdoor/tls-key-exchange-policy, https://learn.microsoft.com/azure/key-vault/managed-hsm/about-keys, https://learn.microsoft.com/en-us/windows/win32/secauthn/tls-supported-groups-in-windows-11-24h2-and-later
+
+## Post-Quantum Cryptography (PQC)
+
+As of 2026-12, Azure Front Door Standard/Premium offers hybrid `X25519MLKEM768`/`SecP256r1MLKEM768` by default on the client leg, App Service/Functions are rolling out opportunistic `X25519MLKEM768`, Application Gateway documents no PQC, and Key Vault/Managed HSM have no PQC key types. Microsoft's Quantum Safe Program targets PQC across products and services by 2029.
+
+- Always put internet-facing web workloads behind Front Door and lock origins to it (Private Link or `X-Azure-FDID`). Why: it is the only documented PQ key exchange in front of App Gateway, APIM and VMs.
+- Prefer oct-HSM AES-256 key wrapping; track RSA-only CMK integrations (Storage, SQL TDE, Disk Encryption Sets) as accepted harvest-now-decrypt-later risk. Never treat larger RSA as a PQC fix.
+- Always enable Schannel hybrid groups on Windows VMs you operate (off by default) and keep Linux/SDK clients on OpenSSL 3.5+/Go 1.24+/.NET 10. See the `azure-key-vault` and `windows-server` skills.
+
+Read `references/encryption.md` for storage and transport encryption, PQ status, actions and sources; read `references/pqc-security.md` for the platform exposure inventory, per-service status, Front Door key exchange policies, verification probes, and gaps (VPN Gateway, APIM, ARM endpoints).
+
 ## Reference Files
 
 Load these when you need deep knowledge for a specific area:
@@ -173,6 +189,8 @@ Load these when you need deep knowledge for a specific area:
 - `references/networking.md` -- VNet hub-spoke, Private Endpoints vs Service Endpoints, NSGs/ASGs, Application Gateway vs Front Door vs Traffic Manager, ExpressRoute vs VPN, DDoS Protection, DNS. Read for network architecture.
 - `references/security.md` -- Entra ID (tiers, Conditional Access, managed identities, PIM), Key Vault (SKUs, best practices, references), Defender for Cloud (plans, JIT access), Azure Policy (effects, initiatives, Management Groups), RBAC (custom roles, best practices), Bastion, Sentinel. Read for security architecture.
 - `references/data-platform.md` -- Data Factory (pricing, integration runtimes), Synapse Analytics (Dedicated vs Serverless SQL, Spark pools), Event Hubs vs Service Bus vs Event Grid (selection criteria, pricing). Read for data pipeline and messaging decisions.
+- `references/encryption.md` -- Platform at-rest defaults, CMK/BYOK/HYOK and Key Vault key types, MACsec and endpoint TLS, Front Door PQ policy, VPN/ExpressRoute, PQ client runtimes, actions.
+- `references/pqc-security.md` -- Post-quantum status across Azure (Front Door key exchange policies, App Service, Key Vault, Schannel), verification probes, interim hardening. Read for quantum-readiness questions.
 - `references/cost.md` -- Cost Management tools, Reserved Instances vs Savings Plans, Azure Hybrid Benefit, Dev/Test pricing, common cost traps with $ impact, monthly optimization checklist, tagging strategy. Read for cost optimization guidance.
 
 ## Diagnostic Scripts

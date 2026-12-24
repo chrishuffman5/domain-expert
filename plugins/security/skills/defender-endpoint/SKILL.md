@@ -460,9 +460,27 @@ DeviceTvmSoftwareVulnerabilities
 | top 50 by CriticalVulns
 ```
 
+## Official Vendor Sources
+Cite and fetch only these domains for Microsoft Defender for Endpoint; anything else needs owner vetting.
+- Vendor: Microsoft
+- Domains: `learn.microsoft.com`, `aka.ms`, `microsoft.com/security/blog`, `packages.microsoft.com`
+- Key pages: https://learn.microsoft.com/en-us/defender-endpoint/data-storage-privacy , https://learn.microsoft.com/en-us/defender-endpoint/configure-environment , https://learn.microsoft.com/defender-vulnerability-management/tvm-certificate-inventory , https://learn.microsoft.com/en-us/windows/win32/secauthn/tls-supported-groups-in-windows-11-24h2-and-later
+
+## Post-Quantum Cryptography (PQC)
+
+As of 2026-12, Microsoft does not document PQC for the MDE sensor-to-cloud channel. On Windows the sensor's TLS is inherited from SChannel, where the hybrid groups (`x25519_mlkem768`, `secp256r1_mlkem768`, `secp384r1_mlkem1024`; TLS 1.3 only) are OFF by default and need Windows 11 26100.8514+ or Windows Server 2025 build 29550+ (https://learn.microsoft.com/en-us/windows/win32/secauthn/tls-supported-groups-in-windows-11-24h2-and-later, fetched 2026-12-05). Whether the Microsoft cloud endpoints accept them for MDE traffic is [UNVERIFIED].
+
+- Always use Defender Vulnerability Management (DVM) **certificate inventory** to find RSA/ECDSA certificates, weak key sizes and long expiries on onboarded devices. It needs DVM Standalone or the DVM add-on for MDE Plan 2, and covers only the Windows local machine store (https://learn.microsoft.com/defender-vulnerability-management/tvm-certificate-inventory, fetched 2026-12-05). In advanced hunting, summarize `DeviceTvmCertificateInfo` by `SignatureAlgorithm` and `KeySize` (both string columns; https://learn.microsoft.com/en-us/defender-xdr/advanced-hunting-devicetvmcertificateinfo-table, fetched 2026-12-05).
+- Always use DVM software inventory and vulnerable-components views (`DeviceTvmSoftwareInventory`) to find OpenSSL builds older than 3.5 and OpenSSH older than 10.0, which cannot negotiate ML-KEM by default (https://learn.microsoft.com/defender-vulnerability-management/tvm-vulnerable-components, located via search, not fetched).
+- Never enable the SChannel hybrid groups fleet-wide through policy without a pilot ring. Larger ClientHello messages break some middleboxes and TLS-inspecting proxies, and that includes the MDE connectivity path.
+- Microsoft's PQC authentication guidance (https://microsoft.com/en-us/security/blog/2026/10/08/post-quantum-authentication-why-organizations-should-start-testing-certificate-ecosystems-now, located via search, not fetched) and the `pki` skill cover ML-DSA certificate testing. Sensor and platform update signing remains classical (Authenticode RSA) unless Microsoft states otherwise.
+
+Read `references/encryption.md` for storage and transport encryption, PQ status, actions and sources.
+
 ## Reference Files
 
 Load these for deep knowledge in specific areas:
 
 - `references/architecture.md` — MDE architecture, onboarding methods in depth, ASR rule internals, device groups, integration with Intune, Sentinel, and Defender XDR suite
+- `references/encryption.md` — MDE data storage geography/retention, sensor transport and TLS-inspection exclusions, PQ status, DVM certificate inventory actions, sources.
 - `references/best-practices.md` — KQL query library, ASR tuning guidance, AIR configuration, vulnerability management workflows, threat analytics usage

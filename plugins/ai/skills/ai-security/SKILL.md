@@ -193,8 +193,29 @@ Turning items 4 and 10 into an automated regression suite is the `evals` skill's
 - Isolation can cost you visibility: VM isolation has blocked EDR software from monitoring guest activity, creating enterprise compliance gaps. Budget for agent-native telemetry rather than assuming existing tooling sees inside.
 - Emerging and not yet well-defended: persistent memory poisoning across sessions, multi-agent trust escalation, and agent identity/cross-platform authorization.
 
+## Official Vendor Sources
+Vendor-neutral skill: cite only standards and government hosts for cross-vendor claims; product claims belong in each product's skill.
+- Vendor: none (vendor-neutral; OWASP, NIST, CISA, NSA)
+- Domains: `genai.owasp.org`, `owasp.org`, `cheatsheetseries.owasp.org`, `www.nist.gov`, `csrc.nist.gov`, `nvlpubs.nist.gov`, `www.cisa.gov`, `media.defense.gov`
+- Key pages: https://genai.owasp.org/llm-top-10/, https://owasp.org/www-project-mcp-top-10/, https://www.nist.gov/itl/ai-risk-management-framework, https://nvlpubs.nist.gov/nistpubs/ir/2026/NIST.IR.8547.pdf
+
+## Post-Quantum Cryptography (PQC)
+
+As of 2026-12, PQC on model-provider API endpoints is decided per provider; this vendor-neutral skill makes no provider claim (see each product skill). Quantum risk in AI systems is decided by the TLS stacks, KMS and signing tools around the model. Standards detail lives in the security plugin's `pki` and `overview` skills.
+
+- Always include AI pipelines in the crypto inventory: SDK-to-API TLS, remote MCP (Streamable HTTP) links, vector-DB and object-store connections, model-registry and dataset storage keys, and artifact/model signing keys.
+- Treat long-lived training data, fine-tuning corpora, embeddings and conversation logs as harvest-now-decrypt-later targets: encrypt at rest with AES-256 and wrap data keys in a KMS whose endpoints and key types you have checked for PQ support.
+- Always sign model weights and agent artifacts with keys you can rotate; ML-DSA signing for model/artifact provenance tooling is not confirmed [UNVERIFIED], so keep signing crypto-agile and short-lived rather than pinned to one algorithm.
+- Never assume a TLS-inspecting egress proxy preserves hybrid key exchange; verify the negotiated group on both legs (see `sandboxing`).
+- Plan to NIST IR 8547: quantum-vulnerable public-key algorithms deprecated 2030, disallowed 2035.
+
+Sources: https://nvlpubs.nist.gov/nistpubs/ir/2026/NIST.IR.8547.pdf (fetched 2026-12-04 by an earlier agent). Last verified 2026-12-05.
+
+Read `references/encryption.md` for storage and transport encryption, PQ status, actions and sources.
+
 ## Reference files
 
+- `references/encryption.md` — vendor-neutral at-rest/in-transit inventory for AI systems, PQ planning and actions. Read for crypto inventory or HNDL questions.
 - `references/versions/owasp-llm-top10-2025.md` — LLM01–LLM10 with per-risk mitigations and edition history. Read for any `LLM0x` citation or app-level coverage review.
 - `references/versions/owasp-mcp-top10-0.1-beta.md` — MCP01–MCP10 table, sub-techniques, Beta-status caveat. Read before any MCP deployment review.
 - `references/prompt-injection-defense.md` — Anthropic and OpenAI defensive patterns, system-prompt policy text, tool-output screening, measured effectiveness. Read when designing or reviewing guardrails.

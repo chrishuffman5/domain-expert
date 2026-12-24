@@ -338,5 +338,22 @@ example.com. CAA 0 issuewild "letsencrypt.org"  # for wildcard
 - [ ] Monitor certificate expiry independently (external monitoring, not just certbot)
 - [ ] Set up CAA DNS records
 - [ ] Configure OCSP stapling in web server
-- [ ] Test HTTPS with `https://www.ssllabs.com/ssltest/`
+- [ ] Test the HTTPS endpoint externally (`openssl s_client -connect <host>:443 -status`, or a TLS scanner your organization has vetted)
 - [ ] Set up alerts for renewal failures (email or monitoring integration)
+
+## Official Vendor Sources
+Cite and fetch only these domains for Let's Encrypt; anything else needs owner vetting.
+- Vendor: ISRG (Let's Encrypt); Certbot client: EFF; Chrome root policy: Google
+- Domains: `letsencrypt.org`, `issuance-limit-requests.letsencrypt.org`, `eff-certbot.readthedocs.io`, `certbot.eff.org`, `github.com/certbot`, `blog.google`
+- Key pages: https://letsencrypt.org/certificates/, https://letsencrypt.org/2026/06/03/pq-certs.html, https://eff-certbot.readthedocs.io/en/stable/using.html
+
+## Post-Quantum Cryptography (PQC)
+
+As of 2026-12, Let's Encrypt issues only RSA/ECDSA certificates; it plans Merkle Tree Certificates for post-quantum Web PKI, targeting staging in late 2026 and production in 2027. CA/Browser Forum rules permit no PQC in public TLS certs yet.
+
+- Always enable hybrid X25519MLKEM768 on your web server or load balancer; that is the quantum protection available today and it is independent of the certificate.
+- Always prefer ECDSA certificate keys and fully automated renewal so a future MTC/PQ profile is a client-config change. Google advises moving server keys off P-256, so prefer P-384 leaf keys (`certbot --key-type ecdsa --elliptic-curve secp384r1`; certbot 2.0+ defaults to P-256).
+- Always check which key types the CA certificates (intermediate and root) in your Let's Encrypt chain use (`openssl s_client -showcerts`): Chrome intends to stop trusting ECDSA P-256 CA keys from 2027-03-15 (Google: https://blog.google/security/keeping-https-connections-safe-in-chrome/, fetched 2026-12-05). LE's current roots and intermediates are RSA or ECDSA P-384, not P-256 (https://letsencrypt.org/certificates/, fetched 2026-12-05). See `pki`.
+- Never wait for PQC certificates before fixing key exchange; harvest-now-decrypt-later applies now.
+
+Read `references/encryption.md` for storage and transport encryption, PQ status, actions and sources. Read `references/pqc-security.md` for the MTC plan, server-side ML-KEM config, and verification.

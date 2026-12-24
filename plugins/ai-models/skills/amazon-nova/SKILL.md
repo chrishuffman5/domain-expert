@@ -197,6 +197,24 @@ If one candidate cannot accept the required modality or latency pattern, exclude
 
 > Source: https://docs.aws.amazon.com/nova/latest/nova2-userguide/on-demand-inference.html ; https://docs.aws.amazon.com/nova/latest/nova2-userguide/using-multimodal-models.html (inspected 2026-10-16)
 
+## Official Vendor Sources
+Cite and fetch only these domains for Amazon Nova; anything else needs owner vetting.
+- Vendor: Amazon Web Services (AWS)
+- Domains: `docs.aws.amazon.com`, `aws.amazon.com`
+- Key pages: https://docs.aws.amazon.com/bedrock/latest/userguide/data-protection.html, https://docs.aws.amazon.com/bedrock/latest/userguide/data-retention.html, https://docs.aws.amazon.com/bedrock/latest/userguide/encryption-custom-job.html, https://aws.amazon.com/security/post-quantum-cryptography/aws-pq-readiness-confidentiality/
+
+## Post-Quantum Cryptography (PQC)
+
+As of 2026-12-05, Nova is reached only through Amazon Bedrock, so PQC is decided by the Bedrock endpoint TLS and the calling AWS SDK. AWS's readiness page lists "Nova" among control-plane services with hybrid ML-KEM but does not list Amazon Bedrock, so `bedrock-runtime` inference is [UNVERIFIED]. Bedrock requires TLS 1.2 and recommends TLS 1.3.
+
+- Always call Bedrock from an AWS SDK/CLI version at or above the PQ TLS minimums in the SDK reference guide (boto3 depends on OpenSSL 3.5+); the client must offer the hybrid group.
+- Always test the Region you use: `openssl s_client -connect bedrock-runtime.<region>.amazonaws.com:443 -tls1_3 -groups X25519MLKEM768 </dev/null 2>&1 | grep -i group` (OpenSSL 3.5+ client).
+- Always encrypt invocation logs, custom models and stored outputs with symmetric KMS keys (AES-256); never use RSA key transport for data that must stay confidential past 2030.
+
+Sources: https://docs.aws.amazon.com/sdkref/latest/guide/pqtls-details.html (fetched 2026-12-04 by an earlier agent); https://aws.amazon.com/security/post-quantum-cryptography/aws-pq-readiness-confidentiality/ (fetched 2026-12-05); https://docs.aws.amazon.com/bedrock/latest/userguide/data-protection.html (fetched 2026-12-05). Last verified: 2026-12-05.
+
+Read `references/encryption.md` for storage and transport encryption, PQ status, actions and sources.
+
 ## Sources
 
 - https://docs.aws.amazon.com/nova/latest/nova2-userguide/core-inference.html

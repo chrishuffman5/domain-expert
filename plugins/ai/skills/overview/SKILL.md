@@ -168,6 +168,17 @@ Read `references/enterprise-adoption.md` before advising on rollout governance; 
 - Relying on a subagent's report being trustworthy: reports can carry untrusted text from files, web pages, and command output. Restrict what a subagent can reach; see `ai-security` for injection handling.
 - Fixed iteration counts where explicit stop conditions belong.
 
+## Official Vendor Sources
+This is a cross-vendor routing skill: it has no single vendor. Cite each product only from the `## Official Vendor Sources` block of its own technology skill, plus approved standards hosts (`csrc.nist.gov`, `nvlpubs.nist.gov`, `www.nist.gov`, `rfc-editor.org`, `datatracker.ietf.org`, `media.defense.gov`, `www.cisa.gov`, the OWASP family). Anything else needs owner vetting.
+
+## Post-Quantum Cryptography (PQC)
+
+As of 2026-12, PQC in agentic AI systems is never decided by the model or harness itself: it is decided by runtime TLS (OpenSSL 3.5+, Go 1.24+, Node.js v22.20+/v24.9+), the endpoint terminator, egress proxies, and how data and artifacts are encrypted and signed.
+
+- Always inventory every hop (client to model API, remote MCP, vector/object stores, egress proxy) and verify each with `openssl s_client -groups X25519MLKEM768`.
+- Treat stored transcripts, datasets and weights as harvest-now-decrypt-later data.
+- See `ai-security` for AI-pipeline crypto inventory, `mcp` for transport, `sandboxing` for proxies, and the security plugin's `pki`/`overview` skills for standards.
+
 ## Reference files
 
 - `references/layer-selection.md` — harness vs Agent SDK vs Client SDK vs Managed Agents; OpenAI's Responses-API-vs-Agents-SDK split; the five agent primitives; SDK licensing/branding constraints. Read for "what should we build on?"

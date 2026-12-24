@@ -194,7 +194,7 @@ forward . 8.8.8.8 1.1.1.1 {
     max_concurrent 1000                    # concurrent queries per upstream
     policy round_robin                     # round_robin | random | sequential
     health_check 5s                        # upstream health check interval
-    tls_servername dns.google              # for DNS over TLS
+    tls_servername dns.google              # only applies to tls:// upstreams (DoT)
     force_tcp                              # force TCP transport
     expire 10s                             # connection expiry
 }
@@ -258,6 +258,24 @@ Compile: `go generate && go build`
 5. **Cache TTL too high for dynamic environments** -- Default 30s cache is fine for stable services. For rapidly changing endpoints (canary, blue-green), reduce or disable cache for specific zones.
 6. **Missing `fallthrough` on kubernetes plugin** -- Without `fallthrough`, reverse DNS queries for non-Kubernetes IPs return NXDOMAIN instead of forwarding to upstream. Add `fallthrough in-addr.arpa ip6.arpa`.
 
+## Official Vendor Sources
+Cite and fetch only these domains for CoreDNS; anything else needs owner vetting.
+- Vendor: CoreDNS project (CNCF); Go project for the embedded `crypto/tls`; Kubernetes project for the NodeLocal DNSCache addon
+- Domains: `coredns.io`, `github.com/coredns`, `go.dev`, `raw.githubusercontent.com/kubernetes`
+- Key pages: https://coredns.io/plugins/tls/, https://github.com/coredns/coredns, https://go.dev/doc/godebug
+
+## Post-Quantum Cryptography (PQC)
+
+As of 2026-12, CoreDNS has no PQC option or statement; its DoT/DoH/DoQ listeners and `forward . tls://` upstreams use Go `crypto/tls` defaults (CurvePreferences left nil), so hybrid `X25519MLKEM768` is negotiated when the binary is built with Go 1.24+ and a go.mod `go` line >= 1.24. DNSSEC signing is classical only.
+
+- **Always check the binary, not the Corefile**: `go version -m /coredns` must show go1.24+ and no `tlsmlkem=0` default; otherwise rebuild or set `GODEBUG=tlsmlkem=1`.
+- **Always encrypt legs that leave the cluster** (`forward . tls://...` with `tls_servername`) and choose PQ-capable upstreams; this is the harvest-now-decrypt-later exposure.
+- **Never plan PQC DNSSEC in the `dnssec` plugin yet** -- it has no ML-DSA-44 (algorithm 18) support; keep ECDSA P-256/ED25519 keys.
+
+Read `references/encryption.md` for storage and transport encryption, PQ status, actions and sources, and `references/pqc-security.md` for the exposure inventory, Go inheritance details, verification and interim hardening.
+
 ## Reference Files
 
 - `references/architecture.md` -- Plugin architecture, Corefile, Kubernetes DNS, NodeLocal DNSCache
+- `references/encryption.md` -- Secrets/keys at rest, tls plugin (TLS 1.2 minimum, client_auth), DoT/DoH/gRPC upstreams, PQ status, actions, sources
+- `references/pqc-security.md` -- PQC: Go crypto/tls inheritance, GODEBUG tlsmlkem, DoT/DoH verification, DNSSEC status

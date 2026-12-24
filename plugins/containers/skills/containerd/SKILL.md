@@ -310,8 +310,26 @@ nerdctl is the recommended CLI for:
 5. **Registry config path**: containerd 2.x uses `/etc/containerd/certs.d/` for registry mirrors, not inline config in config.toml.
 6. **Schema 1 images**: Extremely old images will fail to pull on containerd 2.1+. Re-push in modern format.
 
+## Official Vendor Sources
+Cite and fetch only these domains for containerd; anything else needs owner vetting.
+- Vendor: containerd project (CNCF); Go toolchain (go.dev) for inherited TLS behavior
+- Domains: `containerd.io`, `github.com/containerd`, `go.dev`
+- Key pages: https://github.com/containerd/containerd/blob/main/docs/hosts.md, https://github.com/containerd/containerd/blob/main/go.mod
+
+## Post-Quantum Cryptography (PQC)
+
+As of 2026-12, containerd has no PQC setting or vendor statement. Registry pulls/pushes inherit Go `crypto/tls`, which in Go 1.24+ builds offers hybrid `X25519MLKEM768` by default. ocicrypt encrypted images wrap layer keys with RSA/EC/PGP only, and signatures stay classical.
+
+- Always run Go 1.24+ containerd builds on every node, and verify registry endpoints with OpenSSL 3.5+ `s_client -groups X25519MLKEM768`. Why: older builds or registries silently fall back to classical key exchange.
+- Never use `skip_verify` or `http://` mirrors in `hosts.toml`. Front non-PQC registries with a PQC-capable pull-through proxy.
+- Never rely on ocicrypt image encryption for long-lived secrecy. Why: stored ciphertext is a direct harvest-now-decrypt-later target.
+
+Read `references/encryption.md` for storage and transport encryption, PQ status, actions and sources. Read `references/pqc-security.md` for the exposure inventory, verification, and interim hardening.
+
 ## Reference Files
 
 Read these for implementation depth:
 
 - `references/architecture.md` -- CRI internals, snapshotter details, NRI, namespaces, nerdctl, containerd 2.x changes. Read for architecture and Kubernetes integration questions.
+- `references/pqc-security.md` -- Post-quantum TLS inheritance (Go) for registry pulls, ocicrypt exposure, verification. Read for PQC/quantum-safe questions.
+- `references/encryption.md` -- Storage and transport encryption baseline, PQ status, actions, vendor sources. Read for encryption-at-rest, TLS/mTLS, or quantum-safe questions.

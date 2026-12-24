@@ -133,6 +133,19 @@ All three platforms support BGP, OSPF, IS-IS, EIGRP (Cisco only), static routing
 5. **No BFD on fabric links** -- Without BFD, BGP/OSPF failover depends on hold timers (seconds to minutes). BFD detects failures in milliseconds.
 6. **EIGRP in multi-vendor** -- EIGRP is Cisco-proprietary. Never use it in a multi-vendor environment. Use OSPF or BGP instead.
 
+## Official Vendor Sources
+This is a cross-vendor routing skill: it has no single vendor. Cite each product only from the `## Official Vendor Sources` block of its own technology skill, plus approved standards hosts (`csrc.nist.gov`, `nvlpubs.nist.gov`, `www.nist.gov`, `rfc-editor.org`, `datatracker.ietf.org`, `media.defense.gov`, `www.cisa.gov`, the OWASP family). Anything else needs owner vetting.
+
+## Post-Quantum Cryptography (PQC)
+
+Routing and switching data planes and routing-protocol authentication (OSPF/IS-IS HMAC, BGP MD5/TCP-AO, HSRP/VRRP keys) use symmetric crypto and need strong keys, not PQC. The quantum exposure is in the management and transport planes: SSH, NETCONF/RESTCONF/gNMI TLS, IKEv2 IPsec and EAP-TLS-derived MACsec keys.
+
+- Always prioritise key exchange (harvest-now-decrypt-later) on SSH, management TLS and IPsec over signatures. NSA CNSA 2.0 expects networking equipment to support and prefer quantum-resistant algorithms by 2026 and use them exclusively by 2030.
+- Always verify each platform's actual handshake after upgrades and never pin classical-only SSH/TLS algorithm lists.
+- Prefer MACsec with 256-bit ciphers and static CAKs for link encryption, and hybrid ML-KEM or RFC 8784 PPK for IPsec.
+
+Platform status lives in the `cisco-ios-xe` (IKEv2 ML-KEM in 26.1+), `cisco-nxos`, `juniper-junos` (PPK/QKD on SRX), `arista-eos`, `aruba-aoscx`, `sonic` and `dent` skills; IPsec design is in the `ipsec` skill.
+
 ## Reference Files
 
 - `references/concepts.md` -- BGP path selection, OSPF areas/LSA types, STP variants, VLAN design, ECMP, VRF, EVPN-VXLAN fundamentals. Read for cross-platform architecture and protocol questions.

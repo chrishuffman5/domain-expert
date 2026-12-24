@@ -223,6 +223,6 @@ SecureXL is the acceleration layer that offloads established sessions from the f
 - MFA via RADIUS/LDAP/SAML
 
 ### Post-Quantum VPN (R82)
-- Hybrid Kyber (ML-KEM / CRYSTALS-Kyber) + classical IKE
-- NIST-certified algorithms
-- Backward compatible with non-PQC peers
+- Quantum Safe Key Exchange: classical DH + additional PQ key exchange (RFC 9370/9242), IKEv2 only
+- Kyber at R82 GA; NIST-standard ML-KEM (FIPS 203) from R82 Jumbo HFA Take 41
+- Falls back to classical with non-PQC peers unless PQC-only mode is set; see `pqc-security.md`

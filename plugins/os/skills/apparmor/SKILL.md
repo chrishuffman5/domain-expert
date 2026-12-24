@@ -298,6 +298,21 @@ For environments also running RHEL with SELinux, see the `selinux` skill for the
 | Container integration | Snap profiles, LXD namespaces | container-selinux, MCS, udica |
 | Boolean toggles | Not applicable | setsebool for policy features |
 
+## Official Vendor Sources
+Cite and fetch only these domains for AppArmor; anything else needs owner vetting.
+- Vendor: AppArmor project (Canonical-maintained upstream)
+- Domains: `apparmor.net`, `wiki.apparmor.net`, `gitlab.com/apparmor`, `documentation.ubuntu.com`
+- Key pages: https://apparmor.net/ , https://apparmor.net/reference/profiles-quick-reference/ , https://documentation.ubuntu.com/server/how-to/security/apparmor/ , https://documentation.ubuntu.com/security/security-features/privilege-restriction/apparmor/
+
+## Post-Quantum Cryptography (PQC)
+
+As of 2026-12, AppArmor performs no cryptography and has no PQC settings; PQC on AppArmor hosts is decided by the distro's OpenSSL/OpenSSH versions (Ubuntu 26.04 and Debian 13 default to hybrid ML-KEM; see the `ubuntu`, `debian` and `sles` skills). Profiles shipped in packages or snaps are trusted through APT/snap signatures; no post-quantum APT or snap signing has been announced [UNVERIFIED].
+
+- Always ship profiles via signed packages rather than copying them onto hosts, so profile integrity follows the vendor signing chain.
+- When rotating to new key/cert material for PQC, update profile file rules (e.g. the `ssl_certs` abstraction paths or custom key paths) instead of switching the profile to complain mode.
+
+Read `references/encryption.md` for storage and transport encryption, PQ status, actions and sources.
+
 ## Reference Files
 
 Load these when you need deep knowledge for a specific area:
@@ -305,6 +320,7 @@ Load these when you need deep knowledge for a specific area:
 - `references/architecture.md` -- LSM framework, profile modes, profile structure, abstractions, tunables, snap integration, user namespace restrictions. Read for "how does X work" questions.
 - `references/diagnostics.md` -- Denial analysis, troubleshooting workflows, common issues and fixes. Read when troubleshooting.
 - `references/best-practices.md` -- aa-genprof/aa-logprof workflows, profile management, common profiles, local additions, unprivileged namespace configuration. Read for configuration and profile development.
+- `references/encryption.md` -- Storage (disk/volume) and transport encryption defaults, post-quantum status, actions and vendor sources. Read for encryption-at-rest, TLS/SSH or PQC questions.
 
 ## Diagnostic Scripts
 

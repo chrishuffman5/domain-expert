@@ -393,3 +393,20 @@ Enrichment: Pull user/device context from DG into incident
 - Verify agent service is running and cloud endpoint is reachable
 - ARC event latency: typically 5-15 minutes; up to 60 minutes under high load
 - Check ARC ingestion health dashboard for pipeline errors
+
+## Official Vendor Sources
+Cite and fetch only these domains for Digital Guardian (Fortra DLP); anything else needs owner vetting.
+- Vendor: Fortra (Digital Guardian is now Fortra DLP); Windows SChannel claims: Microsoft (`learn.microsoft.com`)
+- Domains: `fortra.com`, `static.fortra.com`, `digitalguardian.com`
+- Key pages: https://www.fortra.com/digital-guardian , https://static.fortra.com/digital-guardian/pdfs/white-paper/dg-platform-technical-overview-wp.pdf
+
+## Post-Quantum Cryptography (PQC)
+
+As of 2026-12-05: No PQC statement found in Fortra/Digital Guardian public documentation (platform technical overview and Fortra DLP pages). PQC is decided by the agent-to-cloud TLS stack (Windows SChannel on Windows agents), the ARC cloud endpoints, and any DRM partner used by the Encrypt action.
+
+- The Encrypt action requires DRM integration; the DRM product's RSA key wrapping, not DG, determines quantum exposure of protected files. Treat exfiltrated encrypted files as harvest-now-decrypt-later targets.
+- On Windows agents, SChannel hybrid groups (X25519_MLKEM768) arrived in 2026 updates and are off by default (https://learn.microsoft.com/en-us/windows/win32/secauthn/tls-supported-groups-in-windows-11-24h2-and-later); agent telemetry stays classical until both the OS and the DG cloud endpoint support them.
+- Always keep the corporate certificate used for console trust internally issued and short-lived, and prefer TLS 1.3 to the cloud connector.
+- Never classify certificate/key files (.pfx) as low sensitivity; leaked classical private keys are the forgery and decryption risk PQC migration addresses.
+
+Read `references/encryption.md` for storage and transport encryption, PQ status, actions and sources.

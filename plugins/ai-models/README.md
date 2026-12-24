@@ -197,7 +197,7 @@ Rows are grouped by family. The catalog ID is the exact identity recorded for ea
 
 | Model | Catalog ID | Role | Status | Adoption evidence | Family reference |
 |---|---|---|---|---|---|
-| TabICLv2 | `TabICLv2` | predictive-tabular | current release in official repository; v2.2.0 is listed as latest release | Repo: 1.4k GitHub stars; official Hugging Face model card states downloads are not tracked | [details](skills/tabicl/references/versions/tabiclv2.md) |
+| TabICLv2 | `TabICLv2` | predictive-tabular | current release in official repository; v2.2.0 is listed as latest release | Repo: 1.4k GitHub stars; Hugging Face model card (author's personal account) states downloads are not tracked [UNVERIFIED] | [details](skills/tabicl/references/versions/tabiclv2.md) |
 
 ### tabpfn
 

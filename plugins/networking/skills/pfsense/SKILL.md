@@ -252,8 +252,28 @@ All ship pre-loaded with pfSense Plus; Netgate Global Support available.
 
 8. **pfBlockerNG DNSBL with non-Unbound DNS** -- DNSBL requires Unbound as the DNS resolver. If using DNS Forwarder (dnsmasq), DNSBL will not function.
 
+## Official Vendor Sources
+Cite and fetch only these domains for pfSense; anything else needs owner vetting.
+- Vendor: Netgate (pfSense Plus and pfSense CE)
+- Domains: `docs.netgate.com`, `www.netgate.com`
+- Key pages: https://docs.netgate.com/pfsense/en/latest/vpn/ipsec/configure-p1.html , https://docs.netgate.com/pfsense/en/latest/releases/2-9-0.html
+- Embedded IKE daemon vendor: strongSwan (`docs.strongswan.org`)
+
+## Post-Quantum Cryptography (PQC)
+
+As of 2026-12, Netgate has published no PQC statement for pfSense Plus or CE. The IPsec GUI offers classical DH groups only, as far as verified. strongSwan itself supports ML-KEM via `ke1_mlkem768` proposals, but pfSense regenerates `swanctl.conf` from `config.xml`, so there is no supported way to add them. OpenVPN can negotiate `X25519MLKEM768` only with OpenSSL 3.5+ (pfSense CE 2.9.0 ships OpenSSL 3.5.7 and OpenSSH 10.3p1). WireGuard has PSKs only.
+
+- Always check `swanctl --list-algs | grep -i mlkem` and `openssl version` before claiming any PQ capability. Never hand-edit `/var/etc/ipsec/swanctl.conf`.
+- Always set the WireGuard peer **Pre-shared Key** and enable OpenVPN `tls-crypt`. These symmetric layers are the only harvest-now-decrypt-later protection available in the GUI today.
+- For OpenVPN on OpenSSL 3.5+ builds, add `tls-groups X25519MLKEM768:X25519:secp384r1` in Custom Options, and keep the classical fallbacks until every client is upgraded.
+- Terminate tunnels that need PQ now on a PQ-capable device (FortiOS 7.6.1+, PAN-OS 11.2+, IOS XE 26.1+, strongSwan 6.x; see the `ipsec` skill).
+
+Read `references/encryption.md` for storage and transport encryption, PQ status, actions and sources. Read `references/pqc-security.md` for the exposure inventory, configuration, verification commands and interim hardening.
+
 ## Reference Files
 
 Load these when you need deep knowledge:
 
 - `references/architecture.md` -- FreeBSD, pf internals, packages, CARP HA, ALTQ, Netgate hardware. Read for "how does X work" questions.
+- `references/pqc-security.md` -- Post-quantum exposure inventory, vendor PQC status, configuration, verification, interim hardening. Read for any PQC, ML-KEM, ML-DSA, harvest-now-decrypt-later or CNSA 2.0 question.
+- `references/encryption.md` -- Storage (config.xml, backups) and transport (WebGUI, IPsec, OpenVPN, WireGuard, SSH) encryption, PQ status, actions, sources.

@@ -193,3 +193,20 @@ Pre-built workflow templates:
 4. **Workflow complexity** -- Start with simple, focused workflows. Complex end-to-end workflows are harder to debug and maintain.
 5. **Trigger flood** -- High-volume SIEM alerts can trigger thousands of workflow executions. Implement deduplication and rate limiting at the trigger level.
 6. **Testing in production** -- Use Torq's test mode to validate workflows with sample data before connecting to production alert sources.
+
+## Official Vendor Sources
+Cite and fetch only these domains for Torq; anything else needs owner vetting.
+- Vendor: Torq
+- Domains: `torq.io`, `kb.torq.io`, `securitytrust.torq.io`
+- Key pages: https://securitytrust.torq.io/ , https://kb.torq.io/en/articles/9142412-custom-secrets-protect-sensitive-data
+
+## Post-Quantum Cryptography (PQC)
+
+As of 2026-12-05, no PQC support or roadmap was found in Torq documentation. Torq is SaaS: platform TLS and outbound integration TLS are vendor-operated; self-hosted Torq runners inherit TLS from their container runtime and host.
+
+- Always keep integration secrets in Torq's secrets store and reference them; never paste keys into workflow steps or step outputs.
+- Always prefer short-lived OAuth tokens over static API keys, and rotate static keys on a schedule.
+- Always keep self-hosted runners on current images so their TLS clients can negotiate hybrid ML-KEM where target APIs offer it.
+- Never disable certificate verification on HTTP steps.
+
+Read `references/encryption.md` for storage and transport encryption, PQ status, actions and sources.

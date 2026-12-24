@@ -158,6 +158,18 @@ No single finding is critical alone, but together they represent a complete atta
 | Sysdig Secure, Falco-based runtime, CDR | `sysdig` |
 | Falco, eBPF, syscall rules, Falcosidekick | `falco` |
 
+## Official Vendor Sources
+This is a cross-vendor routing skill: it has no single vendor. Cite each product only from the `## Official Vendor Sources` block of its own technology skill, plus approved standards hosts (`csrc.nist.gov`, `nvlpubs.nist.gov`, `www.nist.gov`, `rfc-editor.org`, `datatracker.ietf.org`, `media.defense.gov`, `www.cisa.gov`, the OWASP family). Anything else needs owner vetting.
+
+## Post-Quantum Cryptography (PQC)
+
+As of 2026-12, PQC readiness is a posture problem in cloud estates: Wiz (PQC Readiness, GA May 2026) and Orca (PQC compliance framework, Jul 2026) ship cryptographic inventory features; Prisma Cloud/Cortex Cloud, Defender for Cloud, Aqua and AWS Security Hub ship no PQC-specific feature found in vendor documentation as of 2026-12-04.
+
+- Always prioritize key exchange on internet-facing endpoints (load balancer listeners, CDN viewer policies, API gateways) over certificates; harvest-now-decrypt-later targets the TLS/SSH handshake, while public WebPKI does not yet allow PQC certificates.
+- Always inventory cryptography as four asset classes: endpoint TLS/SSH policies, KMS/HSM asymmetric keys, certificates (RSA/ECDSA), and workload crypto libraries (OpenSSL below 3.5 has no ML-KEM).
+- Never treat a passing CSPM TLS control as PQC-ready; e.g. Security Hub ELB.17 also passes classical TLS 1.3 policies.
+- Route tool-specific checks to `wiz`, `orca`, `prisma-cloud`, `defender-cloud`, `aws-security-hub`; standards, migration order and certificate strategy live in the `pki` and `overview` skills.
+
 ## Reference Files
 
 Load these when you need deep conceptual knowledge:

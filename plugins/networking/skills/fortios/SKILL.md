@@ -168,15 +168,34 @@ Zero Trust Network Access replaces broad VPN with per-application access:
 
 8. **Firmware version selection**: Community guidance often recommends specific patch builds (e.g., 7.4.11+). Check the Fortinet community and release notes, not just the latest available build.
 
+## Official Vendor Sources
+Cite and fetch only these domains for FortiOS (FortiGate); anything else needs owner vetting.
+- Vendor: Fortinet
+- Domains: `docs.fortinet.com`
+- Key pages: https://docs.fortinet.com/document/fortigate/7.6.5/administration-guide/229631, https://docs.fortinet.com/document/fortigate/7.6.0/new-features/90507, https://docs.fortinet.com/document/fortigate/8.0.0/new-features/316673
+- Forum posts (community.fortinet.com) and the Ansible collection docs on docs.ansible.com are not Fortinet documentation: don't cite them.
+
+## Post-Quantum Cryptography (PQC)
+
+As of 2026-12, FortiOS supports hybrid ML-KEM for IKEv2 via `addke1`..`addke7` (RFC 9370, from 7.6.1), RFC 8784 post-quantum PPK (`ppk`), QKD key retrieval, hybrid X25519MLKEM768 in flow-mode SSL deep inspection and PQC for agentless VPN (7.6.5), and ML-DSA/SLH-DSA IKEv2 certificate authentication (8.0).
+
+- Always set `ike-version 2` first; `addke*` and `ppk` do not exist for IKEv1, and IKEv1 tunnels have no PQ path.
+- Always choose `ml-kem-768`/`ml-kem-1024` for `addke*`; never use `kyber*`, `frodo-*`, `bike-*` or `hqc*` with third-party peers (pre-standard IDs will not interoperate).
+- Always upgrade to 7.6.5+ (with its IPS engine) before relying on flow-mode deep inspection; older engines break connections to PQC-only servers.
+
+Read `references/encryption.md` for storage and transport encryption, PQ status, actions and sources, and `references/pqc-security.md` for CLI, verification (`diagnose vpn ike gateway list`, `diagnose ips ssl status`) and interim hardening.
+
 ## Version-Specific Guidance
 
 | Version | Reference | What's version-specific |
 |---|---|---|
 | 7.4 | `references/versions/7.4.md` | Hybrid Mesh Firewall, ZTNA enhancements, Multi-Instance 3100, OT/ICS security |
-| 7.6 | `references/versions/7.6.md` | FortiAI, 20+ SD-WAN features, ADVPN 2.0, ZTNA UDP/QUIC, PQC, Wi-Fi 7 MLO |
+| 7.6 | `references/versions/7.6.md` | FortiAI, 20+ SD-WAN features, ADVPN 2.0, ZTNA UDP/QUIC, PQC (IPsec ML-KEM 7.6.1, TLS inspection/agentless VPN 7.6.5), Wi-Fi 7 MLO |
 
 ## Reference Files
 
 - `references/architecture.md` -- FortiASIC (NP7, SP5), packet flow, VDOMs, Security Fabric, HA (FGCP/FGSP), VXLAN, SD-WAN architecture. Read for "how does X work" questions.
 - `references/diagnostics.md` -- diagnose commands, debug flow, session table, sniffer, routing, VPN, HA, NP offload, SD-WAN health checks. Read when troubleshooting.
 - `references/best-practices.md` -- Policy design, SSL inspection, firmware lifecycle, HA deployment, logging, FortiManager ADOM design, performance tuning, security hardening. Read for design and operations.
+- `references/encryption.md` -- Storage/transport encryption baseline, PQ status, actions, sources.
+- `references/pqc-security.md` -- Post-quantum exposure inventory, vendor PQC status by version, configuration, verification, interim hardening. Read for any PQC, ML-KEM, PPK or CNSA 2.0 question.

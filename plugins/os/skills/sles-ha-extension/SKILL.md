@@ -265,11 +265,28 @@ Default stickiness of 0 causes resources to move back to the original node after
 **5. Running cluster operations without understanding the transition graph**
 Use `crm_simulate` to preview what the cluster will do before making changes. Unexpected constraint interactions can cause cascading resource movements.
 
+## Official Vendor Sources
+Cite and fetch only these domains for SLES HA; anything else needs owner vetting.
+- Vendor: SUSE
+- Domains: `documentation.suse.com`, `www.suse.com`
+- Key pages: https://documentation.suse.com/sle-ha/15-SP7/html/SLE-HA-all/cha-ha-ycluster.html , https://documentation.suse.com/releasenotes/sles/html/releasenotes_sles_16.0/
+
+## Post-Quantum Cryptography (PQC)
+
+As of 2026-12, the SLES HA stack has no PQC settings or roadmap of its own: Corosync/knet traffic is symmetric (cipher + hash keyed from the shared `authkey`), while crmsh bootstrap/authkey distribution (SSH) and Hawk2 (HTTPS 7630) inherit PQC from the SLES base, where SLES 16.0's default crypto policy enables hybrid `mlkem768x25519-sha256` SSH key exchange (release notes) and SLES 15 does not.
+
+- Always run Corosync with `crypto_cipher: aes256` and a strong `crypto_hash`; never `none`.
+- Always treat the SSH sessions that distribute `authkey` and join nodes as the real quantum exposure: a recorded session reveals all future cluster traffic. Keep hybrid PQ KEX first and bootstrap only on a trusted management network.
+- Rotate the Corosync authkey after rebuilds or suspected exposure, and keep Hawk2 certificates short-lived.
+
+Read `references/pqc-security.md` for the channel inventory, config, verification commands and gaps. Read `references/encryption.md` for storage and transport encryption, PQ status, actions and sources.
+
 ## Reference Files
 
 - `references/architecture.md` -- Corosync, Pacemaker, resource types, fencing, quorum. Read for "how does X work" questions.
 - `references/best-practices.md` -- Cluster design, resource configuration, maintenance, SAP HA, HAWK. Read for design and operations.
 - `references/diagnostics.md` -- crm_mon, logs, crm_report, troubleshooting workflows. Read when troubleshooting.
+- `references/encryption.md` -- Storage (disk/volume) and transport encryption defaults, post-quantum status, actions and vendor sources. Read for encryption-at-rest, TLS/SSH or PQC questions.
 
 ## Diagnostic Scripts
 

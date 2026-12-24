@@ -57,11 +57,14 @@ Provides: confidentiality (encryption), authentication, integrity, anti-replay.
 |---|---|---|---|
 | 14 | MODP-2048 | 2048-bit | Acceptable (transition) |
 | 19 | ECP-256 (P-256) | 256-bit | CNSA 1.0 minimum |
-| 20 | ECP-384 (P-384) | 384-bit | CNSA 1.0/2.0 preferred |
+| 20 | ECP-384 (P-384) | 384-bit | CNSA 1.0 preferred; classical half of CNSA 2.0 hybrid |
 | 21 | ECP-521 (P-521) | 521-bit | Highest classic security |
 | 31 | Curve25519 | 256-bit | Widely used; not NSA Suite B |
-| mlkem768 | ML-KEM-768 | Post-quantum | CNSA 2.0 transition |
-| mlkem1024 | ML-KEM-1024 | Post-quantum | CNSA 2.0 (256-bit PQ) |
+| 35 | ML-KEM-512 | Post-quantum KEM | Draft IDs (draft-ietf-ipsecme-ikev2-mlkem); use as RFC 9370 additional key exchange |
+| 36 | ML-KEM-768 | Post-quantum KEM | Common commercial choice; hybrid with group 19/20/31 |
+| 37 | ML-KEM-1024 | Post-quantum KEM | CNSA 2.0 requirement; hybrid with group 20 |
+
+ML-KEM is not a DH group: it is negotiated as an Additional Key Exchange (RFC 9370, ADDKE1..7) in an IKE_INTERMEDIATE exchange (RFC 9242) so its large payloads can be fragmented. RFC 8784 post-quantum preshared keys (PPK) are the alternative for peers without ML-KEM.
 
 ## Perfect Forward Secrecy (PFS)
 

@@ -210,6 +210,24 @@ show run tunnel-group <name>       # Tunnel group config
 4. **Always-On with captive portals**: Configure CaptivePortalRemediationBrowserFailover to allow hotel/airport captive portal access.
 5. **ARM64 Windows 11**: Web deploy from 5.1.0.x fails on ARM64. Use pre-deploy or upgrade to 5.1.1+.
 
+## Official Vendor Sources
+Cite and fetch only these domains for Cisco Secure Client; anything else needs owner vetting.
+- Vendor: Cisco
+- Domains: `www.cisco.com`, `blogs.cisco.com`, `sec.cloudapps.cisco.com`, `github.com/CiscoDevNet`
+- Key pages: https://www.cisco.com/c/en/us/td/docs/security/vpn_client/anyconnect/Cisco-Secure-Client-5/release/notes/release-notes-cisco-secure-client-5-1.html, https://blogs.cisco.com/security/preparing-for-post-quantum-cryptography-the-secure-firewall-roadmap
+
+## Post-Quantum Cryptography (PQC)
+
+As of 2026-12, Secure Client has no PQC key exchange in TLS, DTLS or IKEv2; Cisco's roadmap places ML-KEM/ML-DSA for remote-access TLS/DTLS on ASA/FTD 11.0 (2H 2027), with DTLS gated on DTLS 1.3 in OpenSSL.
+
+- Always treat SSL/DTLS and IKEv2 remote-access sessions as harvest-now-decrypt-later exposed today; route the highest-value data over paths that already negotiate hybrid ML-KEM.
+- Always harden the headend now (TLS 1.2+ / 1.3, AES-256-GCM, group 20+, short-lived ECDSA P-384 certs) so PQC is an additive change later.
+- Never claim PQC protection from the client version alone; the headend decides what is negotiated.
+
+Read `references/encryption.md` for storage and transport encryption (config secrets, key stores, TLS/SSH/IPsec), PQ status, actions and sources; read `references/pqc-security.md` for the exposure inventory, verification (DART, `show vpn-sessiondb`) and interim hardening.
+
 ## Reference Files
 
 - `references/architecture.md` -- Module details, VPN protocols (SSL/DTLS/IKEv2), deployment methods, SAML config, DAP, split tunneling, TND, posture, platform support, version reference.
+- `references/pqc-security.md` -- Post-quantum exposure inventory, vendor PQC status by version, configuration, verification, interim hardening. Read for any PQC, ML-KEM, PPK or CNSA 2.0 question.
+- `references/encryption.md` -- Config/secret storage encryption (master key, password types), transport encryption (TLS/SSH/IPsec), post-quantum status, actions, vendor sources. Read for any encryption, FIPS or hardening-of-crypto question.

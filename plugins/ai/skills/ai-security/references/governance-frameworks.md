@@ -50,7 +50,7 @@ The SAIF Map organizes these across the AI lifecycle with a three-part lens per 
 - Developed through a consensus-driven, open, transparent process with input from **240+ contributing organizations** across private industry, academia, civil society, and government.
 - **Four core functions**, presented as a circular/cyclical model: **Govern, Map, Measure, Manage**.
 - **Gap:** the fetched pages did not enumerate sub-category detail for each function. Do not invent sub-categories — consult the AI RMF Playbook and Crosswalk resources directly when a control-level mapping is required.
-- Supporting resources: **AI RMF Playbook**, **AI RMF Roadmap**, **AI RMF Crosswalk**, various "Perspectives," and the **NIST AI Resource Center (AIRC)**, launched March 30, 2023 at `airc.nist.gov`.
+- Supporting resources: **AI RMF Playbook**, **AI RMF Roadmap**, **AI RMF Crosswalk**, various "Perspectives," and the **NIST AI Resource Center (AIRC)**, launched March 30, 2023.
 - **April 7, 2026:** NIST released a concept note for an **AI RMF Profile on Trustworthy AI in Critical Infrastructure**, guiding critical-infrastructure operators on risk-management practices for AI-enabled capabilities — the framework is still actively being extended as of 2026-08-05.
 
 ### Generative AI Profile (NIST AI 600-1)
@@ -60,7 +60,7 @@ The SAIF Map organizes these across the AI lifecycle with a three-part lens per 
 - Published **July 26, 2024** as **NIST.AI.600-1**, a cross-sectoral profile of and companion resource to AI RMF 1.0 specifically for **Generative AI**, developed pursuant to US Executive Order 14110.
 - Purpose: help organizations identify risks unique to generative AI and propose risk-management actions aligned with their own goals and priorities.
 - Addresses AI lifecycle considerations and integration of trustworthiness into design, development, use, and evaluation for GenAI systems.
-- **Gap:** the specific enumerated GenAI risk list and detailed recommended actions inside AI 600-1 were not retrievable from the fetched summary page (the PDF/DOI at `https://doi.org/10.6028/NIST.AI.600-1` was not fetched). Treat the contents as unverified rather than paraphrasing from memory — cite the document and fetch it before enumerating its risks.
+- **Gap:** the specific enumerated GenAI risk list and detailed recommended actions inside AI 600-1 were not retrievable from the fetched summary page (the PDF, DOI 10.6028/NIST.AI.600-1, was not fetched). Treat the contents as unverified rather than paraphrasing from memory — cite the document and fetch it before enumerating its risks.
 
 ## Using the frameworks together
 

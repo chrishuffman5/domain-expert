@@ -81,8 +81,27 @@ Enabled by hierarchical namespace (HNS) on GPv2 or Premium block blob account. A
 - Minimum TLS 1.2
 - Soft delete for blobs and containers
 
+## Official Vendor Sources
+Cite and fetch only these domains for Azure Blob Storage; anything else needs owner vetting.
+- Vendor: Microsoft
+- Domains: `learn.microsoft.com`, `github.com/Azure`
+- Key pages: https://learn.microsoft.com/en-us/azure/storage/common/storage-service-encryption, https://learn.microsoft.com/en-us/azure/storage/common/customer-managed-keys-overview, https://learn.microsoft.com/en-us/azure/storage/common/transport-layer-security-configure-minimum-version, https://learn.microsoft.com/en-us/windows/win32/secauthn/tls-supported-groups-in-windows-11-24h2-and-later
+
+## Post-Quantum Cryptography (PQC)
+
+As of 2026-12, Azure Storage supports TLS 1.3, but its documentation makes no PQC statement and TLS 1.3 cannot be set as the minimum. Current AzCopy (Go 1.25) offers hybrid ML-KEM. Windows SChannel hybrid groups exist but are off by default, and Key Vault has no PQC key types, so CMK wrapping stays RSA. At-rest AES-256 is already quantum-resistant.
+
+- Always test `<acct>.blob.core.windows.net` with `openssl s_client -groups X25519MLKEM768` before you claim PQ protection. Assume classical until proven otherwise.
+- Never use customer-provided keys (CPK) for long-lived data. The key travels in a request header that only TLS protects. Use CMK or encryption scopes.
+- Front public/static blob content with Azure Front Door Standard/Premium, which offers hybrid ML-KEM on the client leg.
+- For data that must stay confidential for 10+ years, encrypt it client-side with AES-256 before upload.
+
+Read `references/encryption.md` for storage and transport encryption, PQ status, actions and sources. Read `references/pqc-security.md` for the exposure inventory, client-side TLS library status (SChannel, OpenSSL, Go/AzCopy), and verification steps.
+
 ## Reference Files
 
 - `references/architecture.md` -- Account types, blob types, access tiers, redundancy, ADLS Gen2, NFS/SFTP, lifecycle, object replication, immutability, private endpoints, scalability
 - `references/best-practices.md` -- Account design, tier optimization, security hardening, networking, cost management, data lifecycle patterns, operational practices
 - `references/diagnostics.md` -- Azure Monitor metrics, diagnostic logging, KQL queries, connectivity issues, throttling, replication status, cost analysis, alerts, Defender for Storage
+- `references/encryption.md` -- Storage (at-rest, key management) and transport encryption baseline, PQ status summary, actions, vendor sources
+- `references/pqc-security.md` -- Post-quantum exposure inventory, vendor/inherited PQC status, configuration, verification, interim hardening

@@ -139,15 +139,32 @@ Snapshot date is 2026-10-16. Recheck Moonshot model and pricing pages before quo
 
 > Source: https://platform.moonshot.ai/docs/pricing/chat
 
+## Official Vendor Sources
+Cite and fetch only these domains for Kimi; anything else needs owner vetting.
+- Vendor: Moonshot AI
+- Domains: `platform.moonshot.ai`, `www.moonshot.ai`, `huggingface.co/moonshotai`, `github.com/MoonshotAI`
+- Key pages: https://platform.moonshot.ai/docs/models, https://platform.moonshot.ai/docs/pricing/chat, https://huggingface.co/moonshotai/Kimi-K3
+- Note: `platform.moonshot.ai/docs` 302-redirects to `platform.kimi.ai` (2026-12-05); that host is pending owner vetting.
+
+## Post-Quantum Cryptography (PQC)
+
+As of 2026-12, Moonshot has published no PQC statement for the Kimi platform API [UNVERIFIED]; PQC is decided by that endpoint's TLS and your client runtime.
+
+- Always test before production: `openssl s_client -connect api.moonshot.ai:443 -tls1_3 -groups X25519MLKEM768 </dev/null 2>&1 | grep -i group` (OpenSSL 3.5+ client; host from Moonshot's documented base URL `https://api.moonshot.ai/v1`, swap in your region's host).
+- Always use OpenAI-compatible SDKs on a PQ-capable runtime (Python with OpenSSL 3.5+, Node 22.20.0+/24.9.0+, Go 1.24+); otherwise the client stays classical even if the server is ready.
+- If you self-host published Kimi weights, PQC moves to your proxy in front of the inference server, and integrity rests on pinned SHA-256 digests (signatures are classical today).
+
+Sources: https://nodejs.org/en/blog/release/v22.20.0 and https://nodejs.org/en/blog/release/v24.9.0 (verified 2026-12-05); https://go.dev/doc/godebug (fetched 2026-12-04 by an earlier agent). Last verified: 2026-12-05.
+
+Read `references/encryption.md` for storage and transport encryption, PQ status, actions and sources.
+
 ## Sources
 
 - https://platform.moonshot.ai/docs/guide/kimi-k3-quickstart
 - https://platform.moonshot.ai/docs/models
 - https://platform.moonshot.ai/docs/pricing/chat
 - https://huggingface.co/moonshotai/Kimi-K3/blob/main/LICENSE
-- https://forum.moonshot.ai/t/kimi-k3-is-here-our-most-capable-model/480
 - https://huggingface.co/moonshotai/Kimi-K3
-- https://forum.moonshot.ai/c/announcement/5
 
 Fetched: 2026-10-16
 ## Decision checks before selecting a tier

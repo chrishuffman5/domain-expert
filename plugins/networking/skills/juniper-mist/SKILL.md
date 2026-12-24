@@ -260,7 +260,26 @@ POST /api/v1/sites/{site_id}/devices/claim           # Claim device
 
 8. **Cloud connectivity requirements** -- Mist requires outbound HTTPS (port 443) from APs to Mist cloud. Ensure firewall rules permit this. If internet fails, APs continue forwarding but lose management, monitoring, and Marvis AI.
 
+## Official Vendor Sources
+Cite and fetch only these domains for Juniper Mist; anything else needs owner vetting.
+- Vendor: Juniper Networks (an HPE company)
+- Domains: `www.juniper.net`, `support.juniper.net`, `supportportal.juniper.net`, `www.mist.com`
+- Key pages: https://support.juniper.net/support/pdf/guidelines/mist-ai-cloud-service-description.pdf, https://www.mist.com/documentation/tls-protocol-mist-use/, https://www.juniper.net/documentation/us/en/software/mist/mist-access/topics/concept/mist-nac-architecture.html
+
+## Post-Quantum Cryptography (PQC)
+
+As of 2026-12, no Juniper Mist PQC support or roadmap was found for the Mist cloud, APs, Mist Edge or Access Assurance. PQ changes arrive only through cloud and firmware updates. EAP key exchange depends on the RADIUS server and the client supplicant.
+
+- Always prefer WPA3-Enterprise with EAP-TLS and PMF. Recorded EAP plus a future quantum break decrypts the captured Wi-Fi session.
+- Never describe WPA3-SAE or multi-PSK as quantum-safe. Use long random keys.
+- Always choose IPsec over GRE for Mist Edge tunnels on untrusted paths, and use the RadSec proxy instead of UDP RADIUS across the WAN.
+- Always protect the Mist org with SSO and MFA and scoped, rotated API tokens. The cloud holds every PSK and RADIUS secret.
+
+Read `references/encryption.md` for storage and transport encryption, PQ status, actions and sources. Read `references/pqc-security.md` for the exposure inventory, EAP sizing, verification and interim hardening.
+
 ## Reference Files
 
 Load these when you need deep knowledge:
 - `references/architecture.md` -- Mist AI cloud, Marvis AI/Minis, AP families, Mist Edge, Wired/WAN Assurance, SLEs, BLE/vBLE. Read for "how does X work" architecture questions.
+- `references/encryption.md` -- Mist cloud at-rest and transport encryption, PQ status, actions, sources.
+- `references/pqc-security.md` -- Post-quantum exposure inventory, vendor PQC status, configuration, verification, interim hardening. Read for any PQC, ML-KEM, ML-DSA, harvest-now-decrypt-later or CNSA 2.0 question.

@@ -360,7 +360,7 @@ Use the diamond model to track threat actors over time:
 - Dwell time: Months to years (extremely patient)
 - TTPs: Supply chain attacks (SolarWinds), spearphishing, living-off-the-land
 - Notable: SolarWinds/SUNBURST (2020), Microsoft/HPE (2024)
-- ATT&CK Groups page: https://attack.mitre.org/groups/G0016/
+- MITRE ATT&CK group ID: G0016
 
 **Lazarus Group — North Korea (RGB)**
 - Motivation: Financial (cryptocurrency theft, bank heists), espionage

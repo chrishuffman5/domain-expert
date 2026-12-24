@@ -228,6 +228,21 @@ Work this order: is the project trusted (`~/.pi/agent/trust.json`, `/trust`, `-a
 - `/share` gist retention, expiry, and visibility options beyond "private" are undocumented.
 - Platform-setup pages (Windows, Termux, tmux, shell aliases), `keybindings.json`, and the development guide were not fetched — treat as unverified here.
 
+## Official Vendor Sources
+Cite and fetch only these domains for pi; anything else needs owner vetting.
+- Vendor: Earendil Inc. (pi coding agent)
+- Domains: `pi.dev`, `docs.pi.dev`, `earendil.com`, `github.com/earendil-works`
+- Key pages: https://docs.pi.dev/latest/security, https://docs.pi.dev/latest/providers, https://github.com/earendil-works/pi/tree/main/packages/coding-agent
+
+## Post-Quantum Cryptography (PQC)
+
+As of 2026-12, pi has no PQC setting; it runs on Node.js, so provider and extension HTTPS inherit the Node release's bundled OpenSSL: v22.20+/v24.9+ ship OpenSSL 3.5 and prefer hybrid `X25519MLKEM768` by default. Provider endpoint support varies and is mostly unverified (see `inference-providers`).
+
+- Always check `node -p process.versions.openssl` (>= 3.5) in the environment pi runs in, including the Docker image (`node:24-bookworm-slim` needs 24.9+).
+- Never hard-code `ecdhCurve` in extensions or custom providers; leave it `'auto'`.
+
+Sources: https://docs.pi.dev/latest/providers (fetched 2026-12-05); https://docs.pi.dev/latest/security (fetched 2026-12-05); https://nodejs.org/en/blog/release/v22.20.0 (fetched 2026-12-05); https://nodejs.org/en/blog/release/v24.9.0 (fetched 2026-12-05). Last verified 2026-12-05. Read `references/encryption.md` for storage and transport encryption, PQ status, actions and sources.
+
 ## Reference files
 
 - `references/modes-and-cli.md` — full CLI flag reference, JSON event stream, RPC protocol, SDK API
@@ -236,6 +251,7 @@ Work this order: is the project trusted (`~/.pi/agent/trust.json`, `/trust`, `-a
 - `references/resources-and-packages.md` — skills, prompt templates, themes, package manifest and install
 - `references/sessions-and-compaction.md` — session tree, commands, sharing, compaction algorithm
 - `references/security-and-exclusions.md` — permission model, containment patterns, exclusions and alternatives
+- `references/encryption.md` — credential and session storage, transport, PQ status, actions and sources
 - `references/versions/session-format-v3.md` — the `"version": 3` session JSONL entry schema
 
 ## Diagnostic script

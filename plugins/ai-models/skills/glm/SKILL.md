@@ -139,6 +139,24 @@ Captured facts are dated 2026-10-16. Reopen Z.ai guides, release notes and the e
 
 > Source: https://github.com/zai-org/GLM-5
 
+## Official Vendor Sources
+Cite and fetch only these domains for GLM; anything else needs owner vetting.
+- Vendor: Zhipu AI (Z.ai)
+- Domains: `docs.z.ai`, `z.ai`, `bigmodel.cn`, `huggingface.co/zai-org`, `github.com/zai-org`
+- Key pages: https://docs.z.ai/legal-agreement/privacy-policy, https://docs.z.ai/guides/llm/glm-5.3, https://huggingface.co/zai-org/GLM-5.3-Flash, https://github.com/zai-org/GLM-5
+
+## Post-Quantum Cryptography (PQC)
+
+As of 2026-12-05, Z.ai has published no PQC statement for its hosted API [UNVERIFIED]; its privacy policy names no TLS version or algorithm. GLM-5.3-Flash weights (MIT, safetensors on Hugging Face `zai-org`) inherit your serving stack.
+
+- Always run `openssl s_client -connect <api-host>:443 -tls1_3 -groups X25519MLKEM768 </dev/null 2>&1 | grep -i group` (OpenSSL 3.5+ client) against the Z.ai or marketplace endpoint you actually use; marketplace hosts differ from Z.ai's own.
+- Always put self-hosted GLM Flash behind a PQ-capable TLS terminator (OpenSSL 3.5+ proxy, Go 1.24+ proxy with go.mod `go 1.24`+, or a cloud load balancer with a PQ policy; see the cloud-platforms `aws`, `azure` and `gcp` skills) and keep the inference port off public networks; the model server's own TLS stack decides nothing once a proxy terminates.
+- Always pin weights by revision and SHA-256 digest and verify before load: the Z.ai model card publishes no checksum or signature. Hashes survive quantum attack, but publisher signatures (including Sigstore-based OpenSSF `model-signing` [UNVERIFIED]) are classical today, so keep the digests to re-sign with ML-DSA when tooling ships [UNVERIFIED roadmap].
+
+Sources: https://docs.z.ai/legal-agreement/privacy-policy (fetched 2026-12-05); https://huggingface.co/zai-org/GLM-5.3-Flash (fetched 2026-12-05). Last verified: 2026-12-05.
+
+Read `references/encryption.md` for storage and transport encryption, PQ status, actions and sources.
+
 ## Sources
 
 - https://docs.z.ai/guides/llm/glm-5.3

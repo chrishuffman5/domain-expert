@@ -5,7 +5,7 @@
 # Purpose : Audit PQC availability in OpenSSL and OpenSSH, test ML-KEM
 #           and ML-DSA key generation, check FIPS mode interaction with
 #           PQC, and report crypto policy PQC sub-policy status.
-# Version : 1.0.0
+# Version : 1.1.0
 # Targets : RHEL 10.x
 # Safety  : Read-only. No modifications to system configuration.
 #           Temporary test keys created in /tmp and removed immediately.
@@ -50,7 +50,7 @@ if command -v openssl &>/dev/null; then
     if openssl list -providers 2>/dev/null | grep -qi 'oqs\|quantum'; then
         ok "OQS (Open Quantum Safe) provider detected"
     else
-        info "OQS provider not detected -- PQC may be in default provider (OpenSSL 3.x)"
+        info "OQS provider not detected -- expected on 10.1+ where ML-KEM/ML-DSA are in the OpenSSL 3.5 default provider"
     fi
 else
     fail "OpenSSL not found"
@@ -152,8 +152,8 @@ if [[ -f /proc/sys/crypto/fips_enabled ]]; then
     FIPS_VAL=$(cat /proc/sys/crypto/fips_enabled)
     if [[ "$FIPS_VAL" == "1" ]]; then
         ok "FIPS mode: ENABLED"
-        warn "PQC FIPS validation: CMVP validation for ML-KEM/ML-DSA may be pending"
-        info "Check Red Hat security advisories for FIPS 140-3 PQC certification status"
+        warn "PQC primitives are in the OpenSSL default provider, not the fips provider (not yet FIPS 140-3 validated)"
+        info "In FIPS mode only SecP256r1MLKEM768 / SecP384r1MLKEM1024 hybrids work; X25519MLKEM768 and mlkem768x25519-sha256 do not"
     else
         info "FIPS mode: DISABLED"
         info "PQC algorithms available without FIPS restriction"
@@ -170,17 +170,24 @@ fi
 section "6. Crypto Policy PQC Sub-Policy"
 
 if command -v update-crypto-policies &>/dev/null; then
-    ok "Current crypto policy: $(update-crypto-policies --show 2>/dev/null)"
+    CUR_POLICY=$(update-crypto-policies --show 2>/dev/null)
+    ok "Current crypto policy: $CUR_POLICY"
 
-    if ls /usr/share/crypto-policies/policies/modules/ 2>/dev/null | grep -qi 'pq\|quantum'; then
-        ok "PQ crypto policy module available"
-        info "Available PQ modules:"
-        ls /usr/share/crypto-policies/policies/modules/ 2>/dev/null | grep -iE 'pq|quantum' | sed 's/^/    /'
-        info "Enable: update-crypto-policies --set DEFAULT:PQ"
+    if grep -qE 'MLKEM|MLDSA|KEM-ECDH' /etc/crypto-policies/state/CURRENT.pol 2>/dev/null; then
+        ok "Active policy contains PQC algorithms (MLKEM/MLDSA/KEM-ECDH)"
     else
-        warn "PQ crypto policy module not found"
-        info "Install crypto-policies-pqc package if available"
+        warn "Active policy contains no PQC algorithms"
+        if [[ "$CUR_POLICY" == *NO-PQ* ]]; then
+            info "NO-PQ subpolicy is set -- PQC deliberately disabled"
+        fi
+        info "RHEL 10.1+: PQC is in DEFAULT; remove NO-PQ or custom overrides"
+        info "RHEL 10.0 (Tech Preview): dnf install crypto-policies-pq-preview; update-crypto-policies --set DEFAULT:TEST-PQ"
     fi
+
+    info "PQ-related policy modules shipped:"
+    ls /usr/share/crypto-policies/policies/modules/ 2>/dev/null | grep -iE 'pq' | sed 's/^/    /' || \
+        info "  none found"
+
 else
     warn "update-crypto-policies not found"
 fi
@@ -188,7 +195,7 @@ fi
 # ── Section 7: PQC Package Inventory ────────────────────────────────────────
 section "7. PQC-Related Package Inventory"
 
-PQC_PKGS=(openssl oqs-provider liboqs openssh openssh-server crypto-policies)
+PQC_PKGS=(openssl gnutls nss openssh openssh-server libssh crypto-policies crypto-policies-pq-preview oqsprovider)
 for pkg in "${PQC_PKGS[@]}"; do
     if rpm -q "$pkg" &>/dev/null; then
         VER=$(rpm -q --queryformat '%{VERSION}-%{RELEASE}' "$pkg" 2>/dev/null)
@@ -205,16 +212,16 @@ section "Summary"
 if [[ "$PQC_KEM_FOUND" == "true" ]] && [[ "$PQC_SIG_FOUND" == "true" ]]; then
     ok "PQC algorithms (ML-KEM + ML-DSA) are available on this system"
     info "Recommended next steps:"
-    info "  1. Enable PQC crypto sub-policy: update-crypto-policies --set DEFAULT:PQ"
-    info "  2. Configure SSH KexAlgorithms to prefer hybrid PQC+classical"
-    info "  3. Monitor Red Hat advisories for FIPS 140-3 PQC certification"
+    info "  1. 10.1+: keep DEFAULT (PQC on); 10.0: DEFAULT:TEST-PQ is Tech Preview -- upgrade to 10.1+"
+    info "  2. Remove per-service KexAlgorithms/Groups overrides that drop mlkem768x25519-sha256 / X25519MLKEM768"
+    info "  3. Monitor Red Hat advisories for FIPS 140-3 validation of PQC primitives"
     info "  4. Evaluate long-lived TLS certificates for PQC migration timeline"
 elif [[ "$PQC_KEM_FOUND" == "true" ]] || [[ "$PQC_SIG_FOUND" == "true" ]]; then
     warn "Partial PQC support -- some algorithms available, others missing"
-    info "Check OpenSSL provider configuration and oqs-provider package"
+    info "10.0: ML-DSA in OpenSSL needs the oqsprovider package (Tech Preview); 10.1+: native in OpenSSL 3.5"
 else
     fail "No PQC algorithms detected"
-    info "Ensure openssl >= 3.x and oqs-provider are installed"
+    info "Native PQC requires OpenSSL 3.5 (RHEL 10.1+ / 9.7); RHEL 10.0 needs oqsprovider (Tech Preview)"
 fi
 
 echo ""

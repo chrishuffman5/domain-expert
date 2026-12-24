@@ -209,8 +209,26 @@ Body: ["N:123", "2026-04-08T12:00:00", "2026-04-08T14:00:00", false]
 
 7. **Ignoring PerfStack** -- PerfStack is the most powerful Orion feature for cross-domain troubleshooting. Train teams to use it.
 
+## Official Vendor Sources
+Cite and fetch only these domains for SolarWinds NPM; anything else needs owner vetting.
+- Vendor: SolarWinds
+- Domains: `documentation.solarwinds.com`, `support.solarwinds.com`
+- Key pages: https://documentation.solarwinds.com/en/success_center/orionplatform/content/core-secure-configuration.htm , https://documentation.solarwinds.com/en/success_center/orionplatform/content/core-encrypt-database-connections-with-ssl.htm
+- Not citable: THWACK community (forum)
+
+## Post-Quantum Cryptography (PQC)
+
+As of 2026-12, no PQC statement was found in SolarWinds documentation. The Orion Web Console (IIS), SWIS API (17778) and polling-engine links run on Windows, so SChannel decides key exchange. Windows hybrid groups (`X25519_MLKEM768` and others) arrived in 2026 updates and are off by default, so expect classical ECDHE. SNMPv3 polling is symmetric.
+
+- **Never enable Windows hybrid groups on Orion servers without testing.** SolarWinds has not documented support, and agents, additional polling engines and browsers must all interoperate.
+- **Put a PQC-capable reverse proxy in front of the web console** if it is exposed beyond the management network. Keep APE, agent and SQL Server traffic on private networks.
+- **Always use SNMPv3 authPriv (AES).** Keep TLS 1.2+ only on IIS, prefer AES-256-GCM suites, and track Windows Server and SolarWinds releases for PQ support.
+
+Read `references/encryption.md` for storage and transport encryption, PQ status, actions and sources.
+
 ## Reference Files
 
 Load these when you need deep knowledge:
 
 - `references/architecture.md` -- Orion platform, polling engines, modules, NetPath, PerfStack, SQL schema. Read for "how does X work" questions.
+- `references/encryption.md` -- SQL Server at rest (TDE), Web Console HTTPS, database SSL, FIPS mode, SChannel TLS, PQ status, actions, sources.

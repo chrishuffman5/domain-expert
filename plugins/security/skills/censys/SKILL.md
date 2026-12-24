@@ -300,3 +300,20 @@ parsed.subject.organization: "ACME Corp" AND
 parsed.validity.start:[* TO 2025-01-01] AND
 NOT parsed.issuer.organization: "ACME Corp"
 ```
+
+## Official Vendor Sources
+Cite and fetch only these domains for Censys; anything else needs owner vetting.
+- Vendor: Censys, Inc.
+- Domains: `censys.com`, `docs.censys.com`, `trust.censys.com`, `search.censys.io`
+- Key pages: https://trust.censys.com/controls, https://docs.censys.com/docs/platform-host-dataset, https://docs.censys.com/docs/platform-certificate-dataset
+
+## Post-Quantum Cryptography (PQC)
+
+As of 2026-12-05, Censys Platform labels a TLS service `PQC` when it supports X25519MLKEM768, SecP256r1MLKEM768, SecP384r1MLKEM1024 or MLKEM1024; query `host.services.labels.value = "PQC"` (Censys blog, 2026-12-03). Censys certificate data covers public key and signature algorithms.
+
+- Always use Censys certificate data to inventory the key algorithms (RSA vs ECDSA, key sizes) and issuers of your internet-facing certificates; this is the signature side of the PQC migration plan.
+- Always use the `PQC` service label for ML-KEM inventory; never guess other field names (e.g. a negotiated-group field) without checking the current data definitions.
+- Always verify key exchange directly against your own hosts: `openssl s_client -connect host:443 -groups X25519MLKEM768` (OpenSSL 3.5+).
+- Never expect PQC (ML-DSA) certificates on public hosts yet; the CA/Browser Forum does not allow them (see the `pki` skill).
+
+Read `references/encryption.md` for storage and transport encryption, PQ status, actions and sources.

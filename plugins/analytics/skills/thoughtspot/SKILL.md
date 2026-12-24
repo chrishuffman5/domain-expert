@@ -264,6 +264,21 @@ Delivery: email, in-app notifications. TML support for export/import as code.
 
 8. **"Using cookie-based auth in embedded contexts."** Modern browsers block third-party cookies. Use cookieless trusted authentication for embedded deployments to avoid silent authentication failures.
 
+## Official Vendor Sources
+Cite and fetch only these domains for ThoughtSpot; anything else needs owner vetting.
+- Vendor: ThoughtSpot
+- Domains: `docs.thoughtspot.com`, `www.thoughtspot.com`
+- Key pages: https://docs.thoughtspot.com/cloud/26.9.0.cl/byok-aws, https://docs.thoughtspot.com/software/latest/admin-portal-ssl-configure, https://docs.thoughtspot.com/cloud/26.10.0.cl/editions-security
+
+## Post-Quantum Cryptography (PQC)
+
+As of 2026-12, no ThoughtSpot PQC statement was found in sources available to this pass [UNVERIFIED]. ThoughtSpot Cloud's client TLS is the vendor's decision; live query sends every search to the cloud warehouse, so the ThoughtSpot-to-warehouse leg is usually the bigger exposure.
+- Always check the warehouse endpoints' PQC status (e.g. BigQuery via googleapis.com, which uses hybrid ML-KEM; Snowflake/Databricks/Redshift per vendor) and enforce TLS on every connection.
+- Always test the instance URL with `openssl s_client -tls1_3 -groups X25519MLKEM768` rather than assuming.
+- ThoughtSpot Software: PQC is decided by the fronting proxy/LB; configure it there.
+- Keep trusted-auth secrets and embed tokens short-lived and rotated.
+- Read `references/encryption.md` for storage and transport encryption, PQ status, actions and sources.
+
 ## Reference Files
 
 Load these for deep technical detail:
@@ -271,3 +286,5 @@ Load these for deep technical detail:
 - `references/architecture.md` -- Search-token engine, Sage search, Falcon in-memory engine (columnar storage, column indexing), SpotIQ algorithms and ML integration, Models vs Worksheets, TML configuration-as-code, ThoughtSpot Everywhere (Visual Embed SDK, REST API v2.0, authentication, multi-tenancy), cloud data warehouse connectivity (Snowflake, BigQuery, Databricks), SpotCache (DuckDB-based), Spotter Semantics and MCP server
 - `references/best-practices.md` -- Model design (architecture, dimensions, measures, joins, Spotter optimization), search optimization (indexing, naming, keywords), embedding patterns (authentication, SDK components, multi-tenancy, custom actions, security), TML management (version control, CI/CD, FQN, packages), security/governance (RLS, CLS, sharing, SpotCache security, warehouse credentials), performance optimization (warehouse tuning, SpotCache strategy, Liveboard complexity)
 - `references/diagnostics.md` -- Search performance (slow queries, poor relevance, token errors), data connectivity (Snowflake, BigQuery, Databricks connection issues, data sync), embedding issues (render failures, auth failures, styling, custom actions), SpotIQ tuning (low-quality insights, performance, learning), cluster health (on-prem: memory, node failures, data loading, logs), cloud diagnostics (AI/BI Stats, SpotCache monitoring)
+- `references/encryption.md` -- Stored-secret and data-at-rest encryption, key hierarchy, transport TLS, post-quantum status, actions, vendor sources
+

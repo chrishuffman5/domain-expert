@@ -170,13 +170,32 @@ New-JournalRule -Name "Legal Journal" -Recipient cfo@contoso.com `
     -JournalEmailAddress journal@archive.com -Scope Internal -Enabled $true
 ```
 
+## Official Vendor Sources
+Cite and fetch only these domains for Exchange; anything else needs owner vetting.
+- Vendor: Microsoft
+- Domains: `learn.microsoft.com`, `support.microsoft.com`, `techcommunity.microsoft.com/blog`, `www.microsoft.com`, `aka.ms`
+- Key pages: https://learn.microsoft.com/en-us/exchange/plan-and-deploy/post-installation-tasks/security-best-practices/exchange-tls-configuration, https://learn.microsoft.com/en-us/purview/exchange-online-uses-tls-to-secure-email-connections, https://learn.microsoft.com/en-us/exchange/security-and-compliance/how-dane-secures-email, https://learn.microsoft.com/en-us/purview/customer-key-overview
+
+## Post-Quantum Cryptography (PQC)
+
+As of 2026-12, Exchange has no PQC setting of its own: on-premises SMTP, OWA/EWS/MAPI and Edge Transport TLS come from Windows SChannel, whose hybrid ML-KEM groups (`X25519_MLKEM768` and others, TLS 1.3 only) arrived in 2026 Windows updates and are **off by default**. Exchange Online's TLS documentation does not mention PQC; Microsoft's goal is PQC across products and services by 2029.
+
+- Always treat port 25 on Edge/Mailbox servers and hybrid connectors to EXO as the harvest-now-decrypt-later surface. Hybrid groups need TLS 1.3, and Exchange's TLS 1.3 support (2019 CU15 / SE on Windows Server 2022/2025) excludes SMTP, so on-premises SMTP stays classical even with SChannel hybrids enabled; only HTTPS client protocols (OWA/EWS/MAPI) can benefit, on Windows Server 2025 with the groups enabled.
+- Never enable SChannel hybrid groups (`Enable-TlsEccCurve`, see `windows-server`) on Exchange servers without a test window: the order is system-wide and Exchange's TLS configuration guidance does not mention PQC groups (Learn, checked 2026-12-05).
+- S/MIME and OME/RMS-protected mail rely on RSA key transport, so encrypted archives are HNDL-exposed; PQC S/MIME (RFC 9936 ML-KEM in CMS) needs Outlook support Microsoft has not documented [UNVERIFIED].
+- Keep DKIM classical (2048-bit keys, regular selector rotation); no PQ DKIM standard exists.
+
+Read `references/encryption.md` for storage and transport encryption, PQ status, actions and sources.
+
+Sources: https://learn.microsoft.com/en-us/exchange/plan-and-deploy/post-installation-tasks/security-best-practices/exchange-tls-configuration (fetched 2026-12-05); https://learn.microsoft.com/en-us/windows/win32/secauthn/tls-supported-groups-in-windows-11-24h2-and-later (fetched 2026-12-04 by an earlier agent); https://techcommunity.microsoft.com/blog/post-quantum-crypto-tech-blog/windows-tls-1-3-and-post-quantum-crypto-faq/4556389 (fetched 2026-12-04 by an earlier agent); https://learn.microsoft.com/en-us/purview/exchange-online-uses-tls-to-secure-email-connections (fetched 2026-12-04 by an earlier agent); https://microsoft.com/en-us/security/blog/2026/06/30/microsoft-advances-quantum-safe-security-as-the-risk-timeline-shifts (fetched 2026-12-04 by an earlier agent); https://datatracker.ietf.org/doc/rfc9936/history/ (located via search 2026-12-04 by an earlier agent, not fetched).
+
 ## Version Matrix
 
 | Feature | Exchange 2019 | Exchange SE | Exchange Online |
 |---|---|---|---|
 | Support status | ESU (end-of-support Oct 2025) | Active (subscription) | Active |
 | OS support | WS 2019, WS 2022 | WS 2019, 2022, 2025 | N/A (cloud) |
-| TLS | 1.2 (1.0/1.1 disableable) | 1.2 and 1.3 only | 1.2+ |
+| TLS | 1.2 (1.0/1.1 off by default); 1.3 from CU15 on WS 2022/2025, not SMTP | 1.2; 1.3 on WS 2022/2025, not SMTP | 1.2+ |
 | Unified Messaging | Removed | Removed | N/A |
 | Hybrid Modern Auth | Yes (Classic Hybrid) | Yes | N/A |
 | Max DB copies | 16 | 16 | N/A |
@@ -194,4 +213,5 @@ New-JournalRule -Name "Legal Journal" -Recipient cfo@contoso.com `
 
 - `references/architecture.md` -- Transport pipeline internals, DAG mechanics, client access proxy, MCDB storage, Edge Transport, Exchange Online architecture. **Load when:** architecture questions, DAG design, transport troubleshooting, storage planning.
 - `references/best-practices.md` -- Deployment patterns, hybrid configuration, migration strategies, security hardening, performance tuning, backup. **Load when:** deployment planning, hybrid setup, migration execution, security review.
+- `references/encryption.md` -- Storage (EDB volumes, EXO BitLocker/DKM, Customer Key) and transport (SChannel TLS, opportunistic/forced TLS, DANE, MTA-STS) encryption, PQ status, actions, sources. **Load when:** encryption, TLS, DANE, Customer Key, PQC questions.
 - `references/diagnostics.md` -- Common errors, transport failures, database copy issues, hybrid troubleshooting, migration errors, EOP/Defender issues. **Load when:** troubleshooting errors, diagnosing mail flow problems, fixing hybrid connectivity.

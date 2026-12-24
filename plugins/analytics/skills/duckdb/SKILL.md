@@ -98,3 +98,17 @@ DuckDB excels at these common analytics patterns (see the database plugin's `duc
 | DuckDB for ETL / data transformation | `duckdb` skill, etl plugin |
 | BI tool selection (which tool, not which engine) | `overview` skill, this plugin |
 | Data pipeline feeding DuckDB analytics | etl plugin |
+
+## Official Vendor Sources
+Cite and fetch only these domains for DuckDB; anything else needs owner vetting.
+- Vendor: DuckDB Foundation / DuckDB Labs
+- Domains: `duckdb.org`
+- Key pages: https://duckdb.org/docs/2.0/sql/statements/attach.html, https://duckdb.org/docs/2.0/operations_manual/securing_duckdb/overview, https://duckdb.org/docs/2.0/core_extensions/httpfs/https.html
+
+## Post-Quantum Cryptography (PQC)
+
+As of 2026-12, DuckDB has no PQC documentation; remote reads over `httpfs` (S3/GCS/Azure/HTTPS) use whatever TLS library the DuckDB build links (bundled OpenSSL in the httpfs extension [UNVERIFIED]), so hybrid ML-KEM depends on that library's version.
+- Always treat the object-store leg as the harvest-now-decrypt-later exposure for remote Parquet: keep `s3_use_ssl` on and prefer endpoints that already accept hybrid ML-KEM (AWS S3/KMS endpoints per the AWS SDK PQ TLS guide; googleapis.com).
+- Never assume the BI tool's own TLS covers DuckDB's outbound fetches; they are a separate client handshake.
+- For engine-level TLS, extensions and the Quack remote protocol, see the `duckdb` skill in the database plugin.
+- Read `references/encryption.md` for storage and transport encryption, PQ status, actions and sources.

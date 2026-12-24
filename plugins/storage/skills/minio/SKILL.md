@@ -92,8 +92,28 @@ Client HTTP/S -> TLS -> Auth (IAM) -> S3 API Handler -> ObjectLayer
 
 The archived community repository remains functional but receives no patches.
 
+## Official Vendor Sources
+Cite and fetch only these domains for MinIO / AIStor; anything else needs owner vetting.
+- Vendor: MinIO, Inc.
+- Domains: `docs.min.io`, `min.io/docs`, `github.com/minio`, `raw.githubusercontent.com/minio`
+- Key pages: https://docs.min.io/community/minio-object-store/operations/server-side-encryption.html, https://docs.min.io/community/minio-object-store/operations/network-encryption.html, https://github.com/minio/minio/blob/master/internal/crypto/crypto.go
+- Inherited runtime: Go (`go.dev`).
+
+## Post-Quantum Cryptography (PQC)
+
+As of 2026-12, MinIO inherits PQ from Go `crypto/tls`. MinIO pins `CurvePreferences` in source. From `RELEASE.2025-07-23T15-54-02Z` the list starts with hybrid `X25519MLKEM768`. Earlier releases pin a classical-only list. No MinIO or AIStor PQC documentation exists. At-rest SSE (AES-256-GCM via KES) is already quantum-resistant.
+
+- Always verify the S3 API, KES, and replication targets with `openssl s_client -groups X25519MLKEM768`. Any release before 2025-07-23 is classical.
+- Never set `GODEBUG=tlsmlkem=0`. Never leave internode or site-replication traffic unencrypted.
+- Use SSE-KMS through KES, not SSE-C, so data keys never travel in requests.
+- If the binary is classical, terminate TLS on a PQ-capable proxy (OpenSSL 3.5+, Go 1.24+, AWS-LC).
+
+Read `references/encryption.md` for storage and transport encryption, PQ status, actions and sources. Read `references/pqc-security.md` for the exposure inventory, verification steps, and interim hardening.
+
 ## Reference Files
 
 - `references/architecture.md` -- Erasure coding, storage hierarchy, request pipeline, KES, site replication, Operator, notifications, ILM, IAM
 - `references/best-practices.md` -- Hardware sizing, EC selection, bucket design, security hardening, K8s deployment, performance tuning, backup strategy
 - `references/diagnostics.md` -- mc admin commands, health checks, drive failures, healing, performance benchmarks, network diagnostics, common issues
+- `references/encryption.md` -- Storage (at-rest, key management) and transport encryption baseline, PQ status, actions, vendor sources
+- `references/pqc-security.md` -- Post-quantum exposure inventory, vendor/inherited PQC status, configuration, verification, interim hardening

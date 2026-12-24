@@ -418,6 +418,26 @@ Get-DlpEdmSchema
 3. Verify the inspected content format matches what was indexed
 4. Check token boundaries (EDM matches whole tokens, not substrings)
 
+## Official Vendor Sources
+Cite and fetch only these domains for Microsoft Purview DLP / Information Protection; anything else needs owner vetting.
+- Vendor: Microsoft
+- Domains: `learn.microsoft.com`, `microsoft.com`
+- Key pages: https://learn.microsoft.com/purview/rights-management-how-does-it-work, https://learn.microsoft.com/purview/rights-management-byok, https://learn.microsoft.com/en-us/purview/encryption
+
+## Post-Quantum Cryptography (PQC)
+
+As of 2026-12-05, Microsoft documents no PQC for Purview Information Protection / Azure Rights Management: protected content is AES-encrypted, but the tenant root key that wraps it (Microsoft-managed or BYOK in Azure Key Vault, which has no PQC key types) is RSA-2048, and Microsoft's company-wide goal for PQC in its products and services is 2029.
+
+- Always rank label-encrypted files and OME/RMS-protected mail as harvest-now-decrypt-later exposure: ciphertext leaves the tenant with the document, and its protection is only as strong as the RSA tenant key. Never promise users that "encrypted" labels stay confidential for 10+ years.
+- Never assume BYOK or Double Key Encryption adds quantum resistance; both still rely on RSA keys. They change who holds the key, not the algorithm.
+- Always keep AES-256 (the current Purview default) and watch Message Center/Quantum Safe Program updates for RMS algorithm changes; plan to re-protect long-retention content when PQC wrapping ships.
+- Endpoint DLP inspects in the OS/browser before TLS, so hybrid ML-KEM handshakes do not blind it; Windows SChannel hybrid groups (X25519_MLKEM768) arrived in 2026 updates and are off by default, so Microsoft 365 client traffic from Windows apps stays classical until you enable them.
+
+Sources: https://learn.microsoft.com/purview/rights-management-how-does-it-work (fetched 2026-12-05: AES-128/256 content keys, RSA-2048 tenant key) and https://learn.microsoft.com/purview/rights-management-byok (located via search 2026-12-04, not fetched); https://microsoft.com/en-us/security/blog/2026/06/30/microsoft-advances-quantum-safe-security-as-the-risk-timeline-shifts (fetched 2026-12-04); https://learn.microsoft.com/en-us/windows/win32/secauthn/tls-supported-groups-in-windows-11-24h2-and-later (replaces the retired tls-supported-groups page). See the `pki` and `overview` skills for standards.
+
+Read `references/encryption.md` for storage and transport encryption, PQ status, actions and sources.
+
 ## Reference Files
 
 - `references/architecture.md` — Purview DLP architecture, data flow, SIT engine, endpoint DLP agent, Adaptive Protection, AI Hub, Activity Explorer deep reference
+- `references/encryption.md` — Storage and transport encryption baseline, post-quantum status, actions and vendor sources.

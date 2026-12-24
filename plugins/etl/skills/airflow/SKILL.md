@@ -327,11 +327,28 @@ Typical stack: Airflow -> StatsD -> Prometheus -> Grafana -> Alertmanager.
 7. **Hardcoded connections** -- Credentials in DAG code. Use Airflow Connections with secrets backends.
 8. **Ignoring metadata DB growth** -- Never cleaning the metadata database. Run `airflow db clean` regularly to prevent scheduler performance degradation.
 
+## Official Vendor Sources
+Cite and fetch only these domains for Apache Airflow; anything else needs owner vetting.
+- Vendor: Apache Software Foundation (Apache Airflow project)
+- Domains: `airflow.apache.org`, `github.com/apache/airflow`
+- Key pages: https://airflow.apache.org/docs/apache-airflow/stable/security/secrets/fernet.html, https://airflow.apache.org/docs/apache-airflow/stable/configurations-ref.html, https://airflow.apache.org/docs/apache-airflow/stable/howto/run-with-self-signed-certificate.html
+
+## Post-Quantum Cryptography (PQC)
+
+As of 2026-12-05, Apache Airflow documents no PQC setting or statement (Fernet, configuration reference and TLS how-to checked). Every connection a task or provider hook opens uses the Python `ssl` module, so PQC is decided by the OpenSSL the interpreter links: OpenSSL 3.5+ offers hybrid `X25519MLKEM768` by default; OpenSSL 3.0 stays classical.
+
+- **Always check `python -c "import ssl; print(ssl.OPENSSL_VERSION)"` in the worker/scheduler image.** Workers carry the bulk data (database, warehouse, object-store hooks), so they are the harvest-now-decrypt-later exposure, not the scheduler UI.
+- **Never pin a single curve** (`set_ecdh_curve`) or a classical-only OpenSSL `Groups` list in custom hooks; it removes the hybrid group. Explicit group lists need Python 3.15+ `SSLContext.set_groups()`.
+- **The Fernet key protecting connections/variables in the metadata DB is symmetric** (Airflow docs: "symmetric ... authenticated cryptography"; AES-128-CBC + HMAC per the Fernet spec) and not Shor-exposed; prioritise the TLS of the metadata DB connection and of secrets-backend calls (Vault, AWS Secrets Manager, Azure Key Vault) instead.
+- Java/Go/Spark jobs launched by Airflow inherit their own runtimes, not Airflow's. See the `python` skill (cli-scripting plugin) for the OpenSSL/Python matrix.
+- Read `references/encryption.md` for storage and transport encryption, PQ status, actions and sources.
+
 ## Reference Files
 
 - `references/architecture.md` -- Scheduler loop, executor internals, metadata DB schema, DAG parsing, task lifecycle, trigger rules, timetables, data-aware scheduling, security model
 - `references/best-practices.md` -- DAG design patterns, TaskFlow API vs operators, XCom patterns, testing strategies, dynamic DAGs, monitoring, connection management, performance tuning, code organization
 - `references/diagnostics.md` -- Zombie tasks, scheduler delays, DAG parsing errors, import errors, executor-specific issues, database maintenance, migration troubleshooting
+- `references/encryption.md` -- Fernet key and rotation, secrets backends, API server/Execution API TLS (`[api] ssl_cert`), metadata DB TLS, PQ status, actions, sources
 
 ## Diagnostic Scripts
 

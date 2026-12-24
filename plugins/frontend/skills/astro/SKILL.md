@@ -197,6 +197,22 @@ Node.js APIs used in client code. Move to server-only context or use `import.met
 **8. Server Islands on static pages without adapter**
 Server Islands require an SSR adapter even if the rest of the site is static.
 
+## Official Vendor Sources
+Cite and fetch only these domains for Astro; anything else needs owner vetting.
+- Vendor: Astro (SSR runtime for `@astrojs/node`: Node.js project)
+- Domains: `docs.astro.build`, `astro.build`, `github.com/withastro`, `nodejs.org`
+- Key pages: https://docs.astro.build/en/guides/environment-variables/, https://docs.astro.build/en/guides/sessions/, https://nodejs.org/en/blog/release/v22.20.0
+
+## Post-Quantum Cryptography (PQC)
+
+As of 2026-12, a static Astro build has no server crypto at all: PQC is whatever the CDN or static host negotiates with the browser. On-demand rendering, Server Islands and Actions run on the adapter's runtime (`@astrojs/node` inherits Node's OpenSSL; Vercel/Netlify/Cloudflare adapters inherit the platform edge).
+
+- Always test the deployed host rather than Astro config: `openssl s_client -groups X25519MLKEM768 -tls1_3 -connect host:443`. Hybrid support is the host's feature; check its own docs (see the `cloud-platforms` skills).
+- With `@astrojs/node` standalone, run Node 22.20.0+/24.9.0+ (bundled OpenSSL 3.5.2/3.5.3) or front it with a PQC-capable proxy.
+- Never hydrate an island just to RSA-encrypt form data in the browser; TLS already protects the submission, and browser WebCrypto has no standardized ML-KEM yet.
+
+Read `references/encryption.md` for storage and transport encryption, PQ status, actions and sources.
+
 ## Version-Specific Guidance
 
 | Version | Reference | What's version-specific |
@@ -207,6 +223,7 @@ Server Islands require an SSR adapter even if the rest of the site is static.
 
 - `references/architecture.md` -- Islands, Server Islands, Content Layer, multi-framework, rendering modes
 - `references/best-practices.md` -- Content collections, island strategy, SSR adapters, images
+- `references/encryption.md` -- `PUBLIC_`/`astro:env` secret exposure, sessions, adapter TLS, PQ status, actions and sources
 - `references/diagnostics.md` -- Build errors, hydration issues, content layer debugging
 
 ## Configuration References

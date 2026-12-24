@@ -138,6 +138,24 @@ Captured facts date to 2026-10-16. Recheck model overview, text generation, loca
 
 > Source: https://platform.minimax.io/docs/guides/text-generation
 
+## Official Vendor Sources
+Cite and fetch only these domains for MiniMax; anything else needs owner vetting.
+- Vendor: MiniMax
+- Domains: `www.minimax.io`, `platform.minimax.io`, `huggingface.co/MiniMaxAI`, `github.com/MiniMax-AI`
+- Key pages: https://platform.minimax.io/docs/guides/models-intro, https://platform.minimax.io/protocol/privacy-policy, https://platform.minimax.io/docs/guides/local-deploy, https://huggingface.co/MiniMaxAI/MiniMax-M3
+
+## Post-Quantum Cryptography (PQC)
+
+As of 2026-12, MiniMax has published no PQC statement for its hosted API [UNVERIFIED]; downloaded MiniMax-M3 weights inherit your serving stack.
+
+- Always check the hosted endpoint: `openssl s_client -connect <api-host>:443 -tls1_3 -groups X25519MLKEM768 </dev/null 2>&1 | grep -i group` (OpenSSL 3.5+ client).
+- Always put self-hosted M3 behind a PQ-capable TLS terminator (OpenSSL 3.5+ proxy, Go 1.24+ proxy, or a cloud load balancer whose documented TLS policy offers hybrid ML-KEM; see the cloud-platforms skills) and keep the inference port off public networks; the model server's own TLS stack decides nothing once a proxy terminates.
+- Always verify M3 weight files against pinned revision digests from the official repository; publisher signing, if any, is classical [UNVERIFIED].
+
+Sources: https://platform.minimax.io/protocol/privacy-policy (fetched 2026-12-05; no text rendered). Last verified: 2026-12-05.
+
+Read `references/encryption.md` for storage and transport encryption, PQ status, actions and sources.
+
 ## Sources
 
 - https://github.com/MiniMax-AI/MiniMax-M3
