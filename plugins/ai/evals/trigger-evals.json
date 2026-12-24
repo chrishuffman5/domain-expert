@@ -303,6 +303,7 @@
     },
 
     {"id": "local-inference-pos", "skill": "local-inference", "prompt": "ollama ps shows 48%/52% CPU/GPU for a 32B Q4_K_M model on my 24 GB Windows laptop. How do I get it fully on the GPU, and how much context can I keep?", "should_trigger": true},
-    {"id": "local-inference-neg", "skill": "local-inference", "prompt": "Our Llama calls on Amazon Bedrock fail with 'on-demand throughput isn't supported'. Which inference profile ID should we use?", "should_trigger": false}
+    {"id": "local-inference-neg", "skill": "local-inference", "prompt": "Our Llama calls on Amazon Bedrock fail with 'on-demand throughput isn't supported'. Which inference profile ID should we use?", "should_trigger": false},
+    {"id": "local-inference-agent-pos", "skill": "local-inference", "prompt": "I need to add a docker-compose service that serves an open-weight model behind an OpenAI-compatible endpoint on our own GPU box.", "should_trigger": true}
   ]
 }

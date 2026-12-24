@@ -95,6 +95,7 @@
     {"id": "snowflake-neg", "skill": "snowflake", "prompt": "BigQuery slot contention is causing query queueing during peak hours, how do I manage reservations?", "should_trigger": false},
 
     {"id": "microsoft-fabric-pos", "skill": "microsoft-fabric", "prompt": "Two of our Fabric Warehouse procedures update different rows in the same table and one keeps failing with error 24556. How do I fix this?", "should_trigger": true},
-    {"id": "microsoft-fabric-neg", "skill": "microsoft-fabric", "prompt": "Our Azure Synapse dedicated SQL pool has heavy data skew on a hash-distributed fact table. How do I pick a better distribution key?", "should_trigger": false}
+    {"id": "microsoft-fabric-neg", "skill": "microsoft-fabric", "prompt": "Our Azure Synapse dedicated SQL pool has heavy data skew on a hash-distributed fact table. How do I pick a better distribution key?", "should_trigger": false},
+    {"id": "microsoft-fabric-agent-pos", "skill": "microsoft-fabric", "prompt": "I need to create a warehouse table and load it with COPY INTO from parquet files in OneLake for this Fabric workspace.", "should_trigger": true}
   ]
 }

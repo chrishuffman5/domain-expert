@@ -1,6 +1,6 @@
 ---
 name: gcloud
-description: "Google Cloud CLI (gcloud) commands and scripting: login vs Application Default Credentials, impersonation, Workload Identity Federation, configurations, output filtering, CI use, gsutil migration. WHEN: \"gcloud\", \"application-default login\", \"gcloud config\", \"gsutil to gcloud storage\". Do NOT use for choosing or designing GCP services (cloud-platforms gcp), GCE VM work (virtualization cloud-vms), or BigQuery and bq (database bigquery)."
+description: "Google Cloud CLI (gcloud) commands, one-liners and scripts for listing and managing resources across projects: login vs Application Default Credentials, impersonation, Workload Identity Federation, configurations, output filtering, failed gcloud commands and permission errors, CI use, gsutil migration. WHEN: \"gcloud\", \"application-default login\", \"gcloud config\", \"gsutil to gcloud storage\". Do NOT use for choosing or designing GCP services (cloud-platforms gcp), VM sizing and images (virtualization cloud-vms), or BigQuery and bq (database bigquery)."
 license: MIT
 ---
 

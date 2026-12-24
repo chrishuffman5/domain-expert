@@ -21,8 +21,7 @@ from pathlib import Path
 
 BODY_TARGET = (200, 500)
 BODY_HARD_MAX = 1000
-DESC_SOFT = 500     # descriptions load into every session
-DESC_CEILING = 1500
+DESC_PLATFORM_MAX = 1024  # Agent Skills limit; length is otherwise judged by trigger vetting
 
 
 def parse_frontmatter(text):
@@ -73,10 +72,8 @@ def audit(skill_dir):
         fails.append("frontmatter missing `description`")
     else:
         n = len(desc)
-        if n > DESC_CEILING:
-            warns.append(f"description {n} chars -- over the {DESC_CEILING} ceiling; trim unless overlap disambiguation truly demands it")
-        elif n > DESC_SOFT:
-            warns.append(f"description {n} chars -- over the ~{DESC_SOFT} budget")
+        if n > DESC_PLATFORM_MAX:
+            warns.append(f"description {n} chars -- over the {DESC_PLATFORM_MAX} Agent Skills limit; some surfaces reject it")
         if not re.search(r"\bNOT\b", desc) and not re.search(r"[Dd]o not use", desc):
             warns.append("description has no `Do NOT use` clause -- required if any overlapping skill exists")
 

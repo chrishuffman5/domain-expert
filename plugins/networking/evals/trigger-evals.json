@@ -819,6 +819,7 @@
     },
 
     {"id": "caddy-pos", "skill": "caddy", "prompt": "My Caddyfile has try_files {path} /index.html and reverse_proxy /api/* app:8080, but every /api call returns index.html. How do I fix it?", "should_trigger": true},
-    {"id": "caddy-neg", "skill": "caddy", "prompt": "Our nginx.conf reverse proxy returns 502s from one upstream. How should I set max_fails and proxy_read_timeout?", "should_trigger": false}
+    {"id": "caddy-neg", "skill": "caddy", "prompt": "Our nginx.conf reverse proxy returns 502s from one upstream. How should I set max_fails and proxy_read_timeout?", "should_trigger": false},
+    {"id": "caddy-agent-pos", "skill": "caddy", "prompt": "I need to add a new subdomain that proxies to the metrics service; the config file is deploy/Caddyfile.", "should_trigger": true}
   ]
 }

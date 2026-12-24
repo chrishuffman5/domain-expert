@@ -26,6 +26,9 @@
     {"id": "kubectl-neg", "skill": "kubectl", "prompt": "How many nodes and what instance types should we size our new EKS cluster with?", "should_trigger": false},
 
     {"id": "gcloud-pos", "skill": "gcloud", "prompt": "gcloud commands work fine on my laptop but my Python script using the Google client library gets a 403. How do I fix the login without downloading a service account key?", "should_trigger": true},
-    {"id": "gcloud-neg", "skill": "gcloud", "prompt": "Should we run this API on Cloud Run or GKE Autopilot, and which is cheaper at 200 requests per second?", "should_trigger": false}
+    {"id": "gcloud-neg", "skill": "gcloud", "prompt": "Should we run this API on Cloud Run or GKE Autopilot, and which is cheaper at 200 requests per second?", "should_trigger": false},
+    {"id": "gcloud-agent-pos", "skill": "gcloud", "prompt": "I need to add a step to scripts/deploy.sh that pushes the image to Artifact Registry and deploys it to Cloud Run from the command line, non-interactively.", "should_trigger": true},
+    {"id": "gcloud-vm-list-pos", "skill": "gcloud", "prompt": "need a one liner to list every vm across all our google projects with external ips", "should_trigger": true},
+    {"id": "gcloud-vm-sizing-neg", "skill": "gcloud", "prompt": "which machine family should we use on google cloud for a memory heavy java app, n4 or c4?", "should_trigger": false}
   ]
 }

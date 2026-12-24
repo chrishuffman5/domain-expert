@@ -82,9 +82,9 @@ FRONTMATTER:
 - The description is the trigger surface, loaded into every session whether or not the skill
   fires. Structure: WHAT it covers (dense noun phrases) + WHEN (quoted trigger terms a user
   would actually type) + Do NOT clause naming each overlapping skill from the brief and where
-  to route instead. One paragraph. Stay under 500 characters; go over only for
-  overlap Do NOT clauses (1,500 hard ceiling). No error numbers, SKU names, flags, config keys
-  or log-file names as trigger terms.
+  to route instead. One paragraph. No fixed length, but every phrase must help
+  a person or an agent reach the skill or keep them out of it. Do not list individual error
+  numbers, SKU names, flags or log-file names.
   Sell the routing decision, not the technology — no marketing adjectives.
 
 BODY:

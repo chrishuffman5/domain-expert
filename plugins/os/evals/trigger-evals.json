@@ -62,6 +62,7 @@
     {"id": "wsl-neg", "skill": "wsl", "prompt": "Need to enable BitLocker with TPM+PIN on a fleet of Windows 11 laptops managed through Intune.", "should_trigger": false},
 
     {"id": "intune-pos", "skill": "intune", "prompt": "Our Win32 app installs fine but Intune keeps reporting it as failed and reinstalling it every day. The detection script exits 0 when I run it by hand.", "should_trigger": true},
-    {"id": "intune-neg", "skill": "intune", "prompt": "Windows 11 keeps asking for the BitLocker recovery key at boot after a BIOS update on one laptop, how do I find out why and fix it locally?", "should_trigger": false}
+    {"id": "intune-neg", "skill": "intune", "prompt": "Windows 11 keeps asking for the BitLocker recovery key at boot after a BIOS update on one laptop, how do I find out why and fix it locally?", "should_trigger": false},
+    {"id": "intune-agent-pos", "skill": "intune", "prompt": "I need to package this MSI as a .intunewin with install/uninstall commands and a detection rule for deployment to managed Windows devices.", "should_trigger": true}
   ]
 }

@@ -47,6 +47,7 @@
     { "id": "htmx-neg", "skill": "htmx", "prompt": "How would I structure a React Server Components app to avoid shipping JS for a mostly-static product page?", "should_trigger": false },
 
     {"id": "playwright-pos", "skill": "playwright", "prompt": "My Playwright test passes locally but fails in CI with a strict mode violation: getByRole('button', { name: 'Save' }) resolved to 2 elements. How do I fix the locator, and how do I get a trace of the failed run?", "should_trigger": true},
-    {"id": "playwright-neg", "skill": "playwright", "prompt": "Set up an authenticated OWASP ZAP baseline scan against our staging site and fail the build on high-risk alerts.", "should_trigger": false}
+    {"id": "playwright-neg", "skill": "playwright", "prompt": "Set up an authenticated OWASP ZAP baseline scan against our staging site and fail the build on high-risk alerts.", "should_trigger": false},
+    {"id": "playwright-agent-pos", "skill": "playwright", "prompt": "I need to add an end-to-end test covering the checkout flow to this repo; the config file is playwright.config.ts.", "should_trigger": true}
   ]
 }

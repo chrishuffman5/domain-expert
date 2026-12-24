@@ -98,8 +98,8 @@ Spawn exactly **one** Opus curator with the brief, the index, and the corpus pat
 **Frontmatter.** `name` (= folder name), `description`, `license: MIT`. The description is the trigger surface — it loads into every session's system context whether or not the skill fires, so every clause pays cache rent:
 
 - Structure: WHAT the skill covers (dense noun phrases, no marketing adjectives) + WHEN to use it (quoted trigger terms a user would actually type) + a **Do NOT use** clause naming each overlapping skill from the Phase 0 survey and where to go instead.
-- Budget: stay under 500 characters. Go over only when a skill needs extra Do NOT use clauses to separate it from overlapping skills; 1,500 is the hard ceiling. One paragraph, no line breaks.
-- Trigger terms are the names people type to reach the skill: the product, its main components, its CLI. Leave out error numbers, SKU names, flags, config keys and log-file names; they belong in the body.
+- Length: no fixed limit. Every phrase must help a person or an agent reach this skill, or keep them out of it. Cut any phrase whose removal does not change the trigger test in Phase 4. One paragraph, no line breaks.
+- Trigger terms are the names people and agents use to reach the skill: the product, its main components, its CLI, its distinctive files. Do not list individual error numbers, SKU names, flags or log-file names; they belong in the body.
 - The description sells the *routing decision*, not the technology. "PostgreSQL technology expert covering ALL versions … WHEN: 'psql', 'VACUUM', 'pg_stat' …" triggers; "comprehensive guide to the world's most advanced open-source database" does not.
 
 **Body.** 200–500 lines is the target; 1,000 is a hard fail. Directives over essays ("Always X. Never Y." + one-line why). Outcomes and constraints over rigid step lists. No filler a competent agent would already know. A routing table near the top pointing each request type at the right `references/` file — depth lives there, loaded on demand, never in the body.
@@ -112,9 +112,9 @@ Curator return contract: file tree with per-file line counts, description charac
 
 ## Phase 4 — Verify and Integrate
 
-1. **Deterministic audit:** run `scripts/audit_skill.py <skill-dir>` — it checks frontmatter fields, name/folder match, line counts, description budget, references presence, nested-SKILL.md violations, and Sources/Fetched footers. Fix failures before proceeding; warnings need a reason to ignore.
+1. **Deterministic audit:** run `scripts/audit_skill.py <skill-dir>` — it checks frontmatter fields, name/folder match, line counts, description platform limit, references presence, nested-SKILL.md violations, and Sources/Fetched footers. Fix failures before proceeding; warnings need a reason to ignore.
 2. **Claim spot-check:** spawn a Sonnet verifier that samples ~10 factual claims from the new SKILL.md and traces each back to a corpus artifact and its source URL. Any untraceable claim goes back to the curator via SendMessage. This is the anti-hallucination gate.
-3. **Trigger evals:** add the curator's positive and near-miss prompts to the plugin's `evals/trigger-evals.json`.
+3. **Trigger vetting (required before release):** prove the description's wording causes the right invocation. Follow `references/trigger-vetting.md`: blind prompts in human and agent wording plus near-misses, routed against the descriptions of every skill in the marketplace. Fix the description and re-run until every positive lands on this skill and every near-miss lands elsewhere. Then add the prompts that carried information to the plugin's `evals/trigger-evals.json`.
 4. **Release mechanics:** bump the plugin's `version` in `plugin.json` (users never receive unbumped updates), then `claude plugin validate .` and `claude plugin validate ./plugins/<domain>`.
 5. **Report:** skill path, SKILL.md line count, reference/script inventory, source count, and the corpus location kept for future refreshes. Findings live in the skill; keep the report to logistics.
 
@@ -160,5 +160,6 @@ Parent-session context consumed across the entire multi-hour run: the brief, ~7 
 
 - `references/agent-prompts.md` — full prompt templates: researcher, gap auditor, curator, claim verifier. Read before spawning each role.
 - `references/corpus-format.md` — corpus layout, INDEX.md entry schema, artifact citation format.
+- `references/trigger-vetting.md` — how to test that a description triggers for people and agents. Read before Phase 4 step 3 and before changing any description.
 - `scripts/audit_skill.py` — deterministic skill audit; run in Phase 4 and after any manual edit to a generated skill.
 - `assets/skill-template.md` — the SKILL.md skeleton the curator starts from.
