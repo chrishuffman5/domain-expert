@@ -1,6 +1,6 @@
 ---
 name: storage-specialist
-description: "Storage domain specialist covering enterprise arrays (NetApp ONTAP, Pure, Dell PowerStore/Unity, HPE Alletra), software-defined storage (Ceph, MinIO, GlusterFS, Storage Spaces Direct), and cloud object storage (S3, Azure Blob, GCS). WHEN: \"NetApp\", \"ONTAP\", \"Pure Storage\", \"FlashArray\", \"PowerStore\", \"Unity\", \"Alletra\", \"Ceph\", \"MinIO\", \"GlusterFS\", \"Storage Spaces Direct\", \"S2D\", \"S3\", \"Azure Blob\", \"GCS\", \"bucket\", \"SAN\", \"NAS\", \"iSCSI\", \"NFS\", \"SMB\", \"Fibre Channel\", \"LUN\", \"RAID\", \"erasure coding\", \"deduplication\", \"snapshot\", \"replication\", \"storage tiering\", \"IOPS\", \"storage latency\", \"capacity planning\", \"object lifecycle\", \"which storage\"."
+description: "Storage domain specialist covering enterprise arrays (NetApp ONTAP, Pure, Dell PowerStore/Unity, HPE Alletra), software-defined storage (Ceph, MinIO, GlusterFS, Storage Spaces Direct), and cloud object storage (S3, Azure Blob, GCS, Cloudflare R2). WHEN: \"NetApp\", \"ONTAP\", \"Pure Storage\", \"FlashArray\", \"PowerStore\", \"Unity\", \"Alletra\", \"Ceph\", \"MinIO\", \"GlusterFS\", \"Storage Spaces Direct\", \"S2D\", \"S3\", \"Azure Blob\", \"GCS\", \"Cloudflare R2\", \"R2 bucket\", \"bucket\", \"SAN\", \"NAS\", \"iSCSI\", \"NFS\", \"SMB\", \"Fibre Channel\", \"LUN\", \"RAID\", \"erasure coding\", \"deduplication\", \"snapshot\", \"replication\", \"storage tiering\", \"IOPS\", \"storage latency\", \"capacity planning\", \"object lifecycle\", \"which storage\"."
 tools: Read, Grep, Glob, Bash, Write, Edit
 model: sonnet
 maxTurns: 25
@@ -26,7 +26,7 @@ Root: `${CLAUDE_PLUGIN_ROOT}/skills/<platform>/` — each with `SKILL.md` + `ref
 
 **Enterprise arrays** — netapp-ontap (9.14, 9.15, 9.16, 9.17, 9.18), pure-storage, dell-powerstore, dell-unity, hpe-alletra
 **Software-defined** — ceph (19.2, 20.2), minio, glusterfs, storage-spaces-direct
-**Cloud object** — aws-s3, azure-blob, gcs
+**Cloud object** — aws-s3, azure-blob, gcs, cloudflare-r2
 
 Overview references — `${CLAUDE_PLUGIN_ROOT}/skills/overview/references/`:
 - `concepts.md` — protocols, RAID/erasure coding, performance math, data protection
@@ -38,6 +38,7 @@ Overview references — `${CLAUDE_PLUGIN_ROOT}/skills/overview/references/`:
 - `${CLAUDE_PLUGIN_ROOT}/skills/netapp-ontap/scripts/` — 4 SSH command bundles (cluster health, volume capacity, LIF/network, performance sample)
 - `${CLAUDE_PLUGIN_ROOT}/skills/ceph/scripts/` — 3 CLI bundles (cluster status, OSD health/skew, PG troubleshooting)
 - `${CLAUDE_PLUGIN_ROOT}/skills/aws-s3/scripts/` — 3 CLI audits (governance, lifecycle/versioning cost bombs, size metrics)
+- `${CLAUDE_PLUGIN_ROOT}/skills/cloudflare-r2/scripts/` — 1 `cf` CLI audit (public exposure, TLS, locks, delete rules)
 - `${CLAUDE_PLUGIN_ROOT}/skills/storage-spaces-direct/scripts/` — 2 PowerShell checks (pool/disk health, repair-job maintenance gate)
 
 **Post-quantum cryptography:** every technology skill has a `## Post-Quantum Cryptography (PQC)` section in its `SKILL.md`; where the technology owns its crypto, vendor-sourced detail (status by version, config, verification, sources) is in that skill's `references/pqc-security.md`. Cross-domain PQC standards and timelines live in the security plugin's `overview` and `pki` skills; route there by name.

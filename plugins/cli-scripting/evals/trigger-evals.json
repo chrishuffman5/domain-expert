@@ -23,6 +23,8 @@
     {"id": "azure-cli-neg", "skill": "azure-cli", "prompt": "What's the recommended landing zone architecture for a new Azure enterprise deployment?", "should_trigger": false},
 
     {"id": "kubectl-pos", "skill": "kubectl", "prompt": "My kubectl logs --previous shows nothing for a CrashLoopBackOff pod, what jsonpath do I use to check the last state?", "should_trigger": true},
-    {"id": "kubectl-neg", "skill": "kubectl", "prompt": "How many nodes and what instance types should we size our new EKS cluster with?", "should_trigger": false}
+    {"id": "kubectl-neg", "skill": "kubectl", "prompt": "How many nodes and what instance types should we size our new EKS cluster with?", "should_trigger": false},
+    {"id": "cf-cli-pos", "skill": "cf-cli", "prompt": "I need a GitHub Actions step that uses Cloudflare's cf command to update a DNS record without prompting, and which token variables does it read?", "should_trigger": true},
+    {"id": "cf-cli-neg", "skill": "cf-cli", "prompt": "How do I use cf push and cf target to deploy my app to a different org and space in Cloud Foundry?", "should_trigger": false}
   ]
 }
