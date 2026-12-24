@@ -1,6 +1,6 @@
 ---
 name: cf-cli
-description: "Cloudflare's CLI (`cf`) 1.x: sign-in and API tokens, account and zone targeting, JSON output, scripting DNS/R2/D1/KV/Workers, cloudflare.config.ts projects, CI, and moving from Wrangler. WHEN: \"cf CLI\", \"Cloudflare command line\", \"cf deploy\", \"cf migrate\", \"wrangler\", \"wrangler.jsonc\". Do NOT use for Cloud Foundry's cf (cf push, orgs and spaces), choosing Cloudflare products (cloudflare), DNS design (cloudflare-dns), or WAF and Access policy (cloudflare-waf, cloudflare-zt)."
+description: "Cloudflare's CLI (`cf`) 1.x: sign-in and API tokens, account and zone targeting, JSON output, scripts for bulk Cloudflare changes (DNS records, R2, D1, KV, Workers) from any shell, building and deploying cloudflare.config.ts projects locally or from any CI pipeline, and moving from Wrangler. WHEN: \"cf CLI\", \"Cloudflare command line\", \"cf deploy\", \"cf migrate\", \"wrangler\", \"wrangler.jsonc\". Do NOT use for Cloud Foundry's cf (cf push, orgs and spaces), choosing Cloudflare products (cloudflare), DNS design (cloudflare-dns), or WAF and Access policy (cloudflare-waf, cloudflare-zt)."
 license: MIT
 ---
 

@@ -1,6 +1,6 @@
 ---
 name: cloudflare
-description: "Architecture and product selection on Cloudflare's developer platform: Workers, Pages, Containers, Durable Objects, KV, D1, Hyperdrive, Queues, Workflows, Vectorize, Workers AI, AI Gateway, with limits, pricing and data residency. WHEN: \"Cloudflare Workers\", \"build on Cloudflare\", \"KV vs D1\", \"Workers or Pages\", \"Workers pricing\". Do NOT use for cf or Wrangler commands (cf-cli), R2 in depth (cloudflare-r2), DNS (cloudflare-dns), WAF and rate limiting (cloudflare-waf), or Access, Gateway and WARP (cloudflare-zt)."
+description: "Architecture and product selection on Cloudflare's developer platform: Workers, Pages, Containers, Durable Objects, KV, D1, Hyperdrive, Queues, Workflows, Vectorize, Workers AI, AI Gateway, with limits, pricing, data residency and how each service compares with its AWS, Azure or GCP equivalent. WHEN: \"Cloudflare Workers\", \"build on Cloudflare\", \"Workers vs Lambda\", \"KV vs D1\", \"Workers or Pages\", \"Workers pricing\". Do NOT use for cf or Wrangler commands (cf-cli), R2 storage, S3 egress savings or S3-to-R2 moves (cloudflare-r2), DNS (cloudflare-dns), WAF and rate limiting (cloudflare-waf), or Access, Gateway and WARP (cloudflare-zt)."
 license: MIT
 ---
 
