@@ -1,6 +1,6 @@
 ---
 name: cloudflare-r2
-description: "Cloudflare R2 object storage administration and design: S3 API compatibility gaps, consistency, Standard and Infrequent Access classes, lifecycle rules, bucket locks, API tokens, temporary credentials, presigned URLs, public buckets and custom domains, jurisdictions, caching, event notifications, Super Slurper and Sippy migration, pricing. Use for \"Cloudflare R2\", \"R2 bucket\", \"r2.dev\", \"r2.cloudflarestorage.com\", \"S3 to R2\", \"Super Slurper\", \"Sippy\", \"R2 lifecycle\", \"bucket lock\", \"R2 presigned URL\", \"R2 pricing\", \"zero egress storage\". Do NOT use for choosing between Cloudflare products (cloudflare in cloud-platforms), cf or Wrangler command usage (cf-cli in cli-scripting), Amazon S3 (aws-s3), Google Cloud Storage (gcs), Azure Blob (azure-blob), self-hosted S3 (minio), or DNS and WAF rules (cloudflare-dns in networking, cloudflare-waf in security)."
+description: "Cloudflare R2 object storage: S3 API compatibility gaps, storage classes, lifecycle rules, bucket locks, access tokens, presigned URLs, public buckets, jurisdictions, event notifications, migration and pricing. WHEN: \"Cloudflare R2\", \"R2 bucket\", \"r2.dev\", \"S3 to R2\", \"Super Slurper\", \"Sippy\", \"zero egress storage\". Do NOT use for choosing between Cloudflare products (cloudflare), cf or Wrangler commands (cf-cli), or other object stores (aws-s3, gcs, azure-blob, minio)."
 license: MIT
 ---
 
