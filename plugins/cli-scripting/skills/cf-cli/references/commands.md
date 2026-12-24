@@ -41,7 +41,7 @@ Global flags: `--zone/-z`, `--profile`, `--mode/-m`, `--local`, `--persist-to`, 
 - `bulk-apply` runs deletes, then patches, puts and posts, in one database transaction. Propagation to the edge is not atomic.
 - Export leaves out records that Workers manage.
 
-For record design, proxy mode and DNSSEC decisions, use the `cloudflare-dns` skill in the networking plugin.
+For DNS work, use the `cloudflare-dns` skill in the networking plugin. It has the full `cf` workflows for records, bulk changes with a rollback script, DNSSEC, settings and zone transfers, and the design rules.
 
 ## Zone settings, TLS and cache
 
