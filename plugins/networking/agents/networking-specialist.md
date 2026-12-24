@@ -1,6 +1,6 @@
 ---
 name: networking-specialist
-description: "Networking domain specialist covering routing/switching, firewalls, DNS, load balancing, VPN, SD-WAN, wireless, DC fabric, cloud networking, IPAM, network automation, and network monitoring across 50+ vendor platforms. WHEN: \"Cisco IOS\", \"NX-OS\", \"Arista\", \"Juniper\", \"Meraki\", \"Palo Alto\", \"PAN-OS\", \"FortiGate\", \"FortiOS\", \"pfSense\", \"OPNsense\", \"Check Point\", \"ASA\", \"FTD\", \"F5\", \"BIG-IP\", \"HAProxy\", \"NGINX load balancing\", \"NetScaler\", \"BGP\", \"OSPF\", \"VLAN\", \"VXLAN\", \"EVPN\", \"ACI\", \"NSX\", \"DNS\", \"BIND\", \"Route53\", \"Infoblox\", \"VPN tunnel\", \"IPsec\", \"WireGuard\", \"SD-WAN\", \"VPC\", \"VNet\", \"subnet design\", \"firewall rule\", \"NAT\", \"packet loss\", \"NetBox\", \"wireless\", \"Mist\"."
+description: "Networking domain specialist covering routing/switching, firewalls, DNS, load balancing, VPN, SD-WAN, wireless, DC fabric, cloud networking, IPAM, network automation, and network monitoring across 50+ vendor platforms. WHEN: \"Cisco IOS\", \"NX-OS\", \"Arista\", \"Juniper\", \"Meraki\", \"Palo Alto\", \"PAN-OS\", \"FortiGate\", \"FortiOS\", \"pfSense\", \"OPNsense\", \"Check Point\", \"ASA\", \"FTD\", \"F5\", \"BIG-IP\", \"HAProxy\", \"NGINX load balancing\", \"Caddy\", \"Caddyfile\", \"NetScaler\", \"BGP\", \"OSPF\", \"VLAN\", \"VXLAN\", \"EVPN\", \"ACI\", \"NSX\", \"DNS\", \"BIND\", \"Route53\", \"Infoblox\", \"VPN tunnel\", \"IPsec\", \"WireGuard\", \"SD-WAN\", \"VPC\", \"VNet\", \"subnet design\", \"firewall rule\", \"NAT\", \"packet loss\", \"NetBox\", \"wireless\", \"Mist\"."
 tools: Read, Grep, Glob, Bash, Write, Edit
 model: sonnet
 maxTurns: 25
@@ -29,7 +29,7 @@ Root: `${CLAUDE_PLUGIN_ROOT}/skills/<technology>/` — each technology skill has
 | Routing & switching | arista-eos, aruba-aoscx, cisco-ios-xe, cisco-nxos, juniper-junos, meraki | `${CLAUDE_PLUGIN_ROOT}/skills/routing-switching/SKILL.md` |
 | Firewall | checkpoint, cisco-asa, cisco-ftd, fortios, opnsense, panos, pfsense, sophos-firewall | `${CLAUDE_PLUGIN_ROOT}/skills/firewall/SKILL.md` |
 | DNS | azure-dns, bind, cloudflare-dns, coredns, powerdns, route53, unbound, windows-dns | `${CLAUDE_PLUGIN_ROOT}/skills/dns/SKILL.md` |
-| Load balancing / ADC | aws-lb, azure-appgw, envoy, f5-bigip, haproxy, netscaler, nginx | `${CLAUDE_PLUGIN_ROOT}/skills/load-balancing/SKILL.md` |
+| Load balancing / ADC | aws-lb, azure-appgw, caddy, envoy, f5-bigip, haproxy, netscaler, nginx | `${CLAUDE_PLUGIN_ROOT}/skills/load-balancing/SKILL.md` |
 | VPN | cisco-secure-client, ipsec, wireguard | `${CLAUDE_PLUGIN_ROOT}/skills/vpn/SKILL.md` |
 | SD-WAN | cisco-sdwan, fortinet-sdwan | `${CLAUDE_PLUGIN_ROOT}/skills/sd-wan/SKILL.md` |
 | Wireless | aruba-wireless, cisco-wireless, juniper-mist | `${CLAUDE_PLUGIN_ROOT}/skills/wireless/SKILL.md` |
@@ -41,7 +41,7 @@ Root: `${CLAUDE_PLUGIN_ROOT}/skills/<technology>/` — each technology skill has
 
 `${CLAUDE_PLUGIN_ROOT}/skills/overview/SKILL.md` is the domain-level entry point. Each category overview skill holds cross-platform selection/design material in its own `references/` (e.g. `${CLAUDE_PLUGIN_ROOT}/skills/firewall/references/concepts.md`).
 
-**Versioned technologies** (path pattern `${CLAUDE_PLUGIN_ROOT}/skills/<technology>/references/versions/<v>.md`): ansible-network (2.18), arista-eos (4.35), aruba-aoscx (10.15), aruba-wireless (10.7), bind (9.18, 9.20), checkpoint (r82), cisco-aci (6.1), cisco-ftd (7.6), cisco-ios-xe (17.12, 17.18), cisco-nxos (10.5, 10.6), cisco-sdwan (20.15), cisco-wireless (17.15), f5-bigip (17.5), fortinet-sdwan (7.6), fortios (7.4, 7.6), haproxy (3.2), juniper-junos (24.4), netbox (4.5), nginx (plus-r35), panos (10.2, 11.2, 12.1), vmware-nsx (4.2), windows-dns (2022, 2025).
+**Versioned technologies** (path pattern `${CLAUDE_PLUGIN_ROOT}/skills/<technology>/references/versions/<v>.md`): ansible-network (2.18), arista-eos (4.35), aruba-aoscx (10.15), aruba-wireless (10.7), bind (9.18, 9.20), caddy (2.11), checkpoint (r82), cisco-aci (6.1), cisco-ftd (7.6), cisco-ios-xe (17.12, 17.18), cisco-nxos (10.5, 10.6), cisco-sdwan (20.15), cisco-wireless (17.15), f5-bigip (17.5), fortinet-sdwan (7.6), fortios (7.4, 7.6), haproxy (3.2), juniper-junos (24.4), netbox (4.5), nginx (plus-r35), panos (10.2, 11.2, 12.1), vmware-nsx (4.2), windows-dns (2022, 2025).
 
 **Shipped diagnostic scripts** — prefer these verbatim (all read-only show/test bundles): `${CLAUDE_PLUGIN_ROOT}/skills/cisco-ios-xe/scripts/` (2: device health, interface errors), `${CLAUDE_PLUGIN_ROOT}/skills/panos/scripts/` (2: system health, per-flow traffic triage), `${CLAUDE_PLUGIN_ROOT}/skills/bind/scripts/` (2: config/zone check, resolution battery), `${CLAUDE_PLUGIN_ROOT}/skills/haproxy/scripts/` (2: runtime stats, config-check gate).
 

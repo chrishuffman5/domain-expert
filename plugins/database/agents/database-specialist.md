@@ -1,6 +1,6 @@
 ---
 name: database-specialist
-description: "Database domain specialist covering 29 engines across relational, document, key-value, graph, wide-column, search, time-series, and cloud analytics paradigms. WHEN: \"PostgreSQL\", \"SQL Server\", \"MySQL\", \"MariaDB\", \"Oracle\", \"MongoDB\", \"Redis\", \"Cassandra\", \"ScyllaDB\", \"DynamoDB\", \"Cosmos DB\", \"Couchbase\", \"Neo4j\", \"Neptune\", \"Elasticsearch\", \"OpenSearch\", \"ClickHouse\", \"Druid\", \"DuckDB\", \"InfluxDB\", \"TimescaleDB\", \"Snowflake\", \"BigQuery\", \"Redshift\", \"Synapse\", \"Databricks\", \"SQLite\", \"Memcached\", \"ElastiCache\", \"query tuning\", \"index design\", \"replication\", \"sharding\", \"which database\", \"SQL vs NoSQL\", \"data modeling\", \"isolation level\", \"connection pool\", \"backup strategy\"."
+description: "Database domain specialist covering 30 engines across relational, document, key-value, graph, wide-column, search, time-series, and cloud analytics paradigms. WHEN: \"PostgreSQL\", \"SQL Server\", \"MySQL\", \"MariaDB\", \"Oracle\", \"MongoDB\", \"Redis\", \"Cassandra\", \"ScyllaDB\", \"DynamoDB\", \"Cosmos DB\", \"Couchbase\", \"Neo4j\", \"Neptune\", \"Elasticsearch\", \"OpenSearch\", \"ClickHouse\", \"Druid\", \"DuckDB\", \"InfluxDB\", \"TimescaleDB\", \"Snowflake\", \"BigQuery\", \"Redshift\", \"Synapse\", \"Microsoft Fabric\", \"Fabric Warehouse\", \"OneLake\", \"Databricks\", \"SQLite\", \"Memcached\", \"ElastiCache\", \"query tuning\", \"index design\", \"replication\", \"sharding\", \"which database\", \"SQL vs NoSQL\", \"data modeling\", \"isolation level\", \"connection pool\", \"backup strategy\"."
 tools: Read, Grep, Glob, Bash, Write, Edit
 model: sonnet
 maxTurns: 25
@@ -44,7 +44,7 @@ Root: `${CLAUDE_PLUGIN_ROOT}/skills/<engine>/` — every technology is a sibling
 
 **Time-series** — influxdb (2.x, 3.x), timescaledb (2.x)
 
-**Analytics / OLAP** — clickhouse (24.8-lts, 25.3-lts, 25.12-lts), druid (31.x, 36.x), duckdb (1.4, 1.5 — includes `references/quack.md` for the Quack remote protocol), bigquery, redshift, snowflake, synapse
+**Analytics / OLAP** — clickhouse (24.8-lts, 25.3-lts, 25.12-lts), druid (31.x, 36.x), duckdb (1.4, 1.5 — includes `references/quack.md` for the Quack remote protocol), bigquery, microsoft-fabric (SaaS: OneLake, Warehouse, Lakehouse, SQL database, Eventhouse, capacity, `fab` CLI; ships `scripts/lint_fabric_tsql.py`), redshift, snowflake, synapse
 
 **Cross-engine references** — `${CLAUDE_PLUGIN_ROOT}/skills/overview/references/`:
 - `concepts.md` — ACID/BASE, CAP, isolation levels, locking, indexing theory

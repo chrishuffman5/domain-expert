@@ -23,6 +23,9 @@
     {"id": "azure-cli-neg", "skill": "azure-cli", "prompt": "What's the recommended landing zone architecture for a new Azure enterprise deployment?", "should_trigger": false},
 
     {"id": "kubectl-pos", "skill": "kubectl", "prompt": "My kubectl logs --previous shows nothing for a CrashLoopBackOff pod, what jsonpath do I use to check the last state?", "should_trigger": true},
-    {"id": "kubectl-neg", "skill": "kubectl", "prompt": "How many nodes and what instance types should we size our new EKS cluster with?", "should_trigger": false}
+    {"id": "kubectl-neg", "skill": "kubectl", "prompt": "How many nodes and what instance types should we size our new EKS cluster with?", "should_trigger": false},
+
+    {"id": "gcloud-pos", "skill": "gcloud", "prompt": "gcloud commands work fine on my laptop but my Python script using the Google client library gets a 403. How do I fix the login without downloading a service account key?", "should_trigger": true},
+    {"id": "gcloud-neg", "skill": "gcloud", "prompt": "Should we run this API on Cloud Run or GKE Autopilot, and which is cheaper at 200 requests per second?", "should_trigger": false}
   ]
 }

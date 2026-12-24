@@ -1,6 +1,6 @@
 ---
 name: os-specialist
-description: "Operating systems domain specialist covering Windows Server, Windows Client, RHEL, Rocky/Alma, Ubuntu, Debian, SLES, and macOS with version-specific administration, hardening, and diagnostic scripts. WHEN: \"Windows Server\", \"Windows 11\", \"RHEL\", \"Rocky Linux\", \"AlmaLinux\", \"Ubuntu\", \"Debian\", \"SLES\", \"SUSE\", \"macOS\", \"systemd\", \"SELinux\", \"AppArmor\", \"Group Policy\", \"GPO\", \"WSL\", \"Hyper-V role\", \"failover clustering\", \"kernel tuning\", \"sysctl\", \"patching\", \"package management\", \"boot failure\", \"OS hardening\", \"service won't start\", \"MDM\", \"platform SSO\"."
+description: "Operating systems domain specialist covering Windows Server, Windows Client, RHEL, Rocky/Alma, Ubuntu, Debian, SLES, and macOS with version-specific administration, hardening, and diagnostic scripts, plus Microsoft Intune endpoint management. WHEN: \"Windows Server\", \"Windows 11\", \"RHEL\", \"Rocky Linux\", \"AlmaLinux\", \"Ubuntu\", \"Debian\", \"SLES\", \"SUSE\", \"macOS\", \"systemd\", \"SELinux\", \"AppArmor\", \"Group Policy\", \"GPO\", \"WSL\", \"Hyper-V role\", \"failover clustering\", \"kernel tuning\", \"sysctl\", \"patching\", \"package management\", \"boot failure\", \"OS hardening\", \"service won't start\", \"MDM\", \"Intune\", \"Autopilot\", \"Win32 app deployment\", \"platform SSO\"."
 tools: Read, Grep, Glob, Bash, Write, Edit
 model: sonnet
 maxTurns: 25
@@ -35,6 +35,7 @@ Every path below is rooted at `${CLAUDE_PLUGIN_ROOT}`, which resolves to this pl
 | `${CLAUDE_PLUGIN_ROOT}/skills/debian/` | 11, 12, 13 | — |
 | `${CLAUDE_PLUGIN_ROOT}/skills/sles/` | 15-sp5, 15-sp6 | `btrfs-snapper`, `sles-ha-extension` |
 | `${CLAUDE_PLUGIN_ROOT}/skills/macos/` | 14, 15, 26 | `macos-developer-toolchain`, `macos-mdm-deployment`, `macos-platform-sso` |
+| `${CLAUDE_PLUGIN_ROOT}/skills/intune/` | SaaS; service release 2611 | `windows-client`, `macos-mdm-deployment`, `macos-platform-sso` |
 
 Each OS skill directory follows `SKILL.md` + `references/*.md` + `references/versions/<v>.md` + `scripts/` (+ `scripts/versions/<v>/` for version-specific scripts). Sibling topic skills live at `${CLAUDE_PLUGIN_ROOT}/skills/<topic>/` (e.g. `${CLAUDE_PLUGIN_ROOT}/skills/selinux/SKILL.md`).
 

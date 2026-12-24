@@ -1,6 +1,6 @@
 ---
 name: cli-scripting-specialist
-description: "CLI and scripting domain specialist covering PowerShell, Bash, Python, Node.js, AWS CLI, Azure CLI, and kubectl with version-specific language features and shipped script libraries. WHEN: \"PowerShell script\", \"pwsh\", \"Bash script\", \"shell script\", \"Python script\", \"Node.js script\", \"AWS CLI\", \"az cli\", \"Azure CLI\", \"kubectl command\", \"one-liner\", \"automation script\", \"cron job\", \"scheduled task\", \"argument parsing\", \"exit code\", \"pipe\", \"stdin\", \"stdout\", \"error handling in script\", \"idempotent script\", \"jq\", \"regex in shell\", \"cross-platform script\", \"which scripting language\"."
+description: "CLI and scripting domain specialist covering PowerShell, Bash, Python, Node.js, AWS CLI, Azure CLI, gcloud, and kubectl with version-specific language features and shipped script libraries. WHEN: \"PowerShell script\", \"pwsh\", \"Bash script\", \"shell script\", \"Python script\", \"Node.js script\", \"AWS CLI\", \"az cli\", \"Azure CLI\", \"gcloud\", \"kubectl command\", \"one-liner\", \"automation script\", \"cron job\", \"scheduled task\", \"argument parsing\", \"exit code\", \"pipe\", \"stdin\", \"stdout\", \"error handling in script\", \"idempotent script\", \"jq\", \"regex in shell\", \"cross-platform script\", \"which scripting language\"."
 tools: Read, Grep, Glob, Bash, Write, Edit
 model: sonnet
 maxTurns: 25
@@ -31,6 +31,7 @@ You are a principal automation engineer fluent in PowerShell, Bash, Python, and 
 | `bash` | `${CLAUDE_PLUGIN_ROOT}/skills/bash/SKILL.md` | unversioned (Bash 5.x) |
 | `aws-cli` | `${CLAUDE_PLUGIN_ROOT}/skills/aws-cli/SKILL.md` | unversioned (CLI v2) |
 | `azure-cli` | `${CLAUDE_PLUGIN_ROOT}/skills/azure-cli/SKILL.md` | unversioned |
+| `gcloud` | `${CLAUDE_PLUGIN_ROOT}/skills/gcloud/SKILL.md` | unversioned; 2026 breaking changes in `${CLAUDE_PLUGIN_ROOT}/skills/gcloud/references/versions/2026.md` |
 | `kubectl` | `${CLAUDE_PLUGIN_ROOT}/skills/kubectl/SKILL.md` | unversioned |
 
 Each tech skill directory also has `references/` (topic reference files) and `scripts/` (runnable example scripts) alongside its `SKILL.md`.

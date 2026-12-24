@@ -59,6 +59,9 @@
     {"id": "apparmor-neg", "skill": "apparmor", "prompt": "Getting AVC denials in the audit log for httpd on RHEL 9, need to fix the SELinux context.", "should_trigger": false},
 
     {"id": "wsl-pos", "skill": "wsl", "prompt": "WSL2 mirrored networking mode keeps dropping DNS resolution inside Ubuntu after the Windows 11 24H2 update.", "should_trigger": true},
-    {"id": "wsl-neg", "skill": "wsl", "prompt": "Need to enable BitLocker with TPM+PIN on a fleet of Windows 11 laptops managed through Intune.", "should_trigger": false}
+    {"id": "wsl-neg", "skill": "wsl", "prompt": "Need to enable BitLocker with TPM+PIN on a fleet of Windows 11 laptops managed through Intune.", "should_trigger": false},
+
+    {"id": "intune-pos", "skill": "intune", "prompt": "Our Win32 app installs fine but Intune keeps reporting it as failed and reinstalling it every day. The detection script exits 0 when I run it by hand.", "should_trigger": true},
+    {"id": "intune-neg", "skill": "intune", "prompt": "Windows 11 keeps asking for the BitLocker recovery key at boot after a BIOS update on one laptop, how do I find out why and fix it locally?", "should_trigger": false}
   ]
 }

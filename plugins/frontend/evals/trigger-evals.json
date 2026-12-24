@@ -44,6 +44,9 @@
     { "id": "gatsby-neg", "skill": "gatsby", "prompt": "We're starting a brand new content site from scratch -- is Gatsby a good choice in 2026?", "should_trigger": false },
 
     { "id": "htmx-pos", "skill": "htmx", "prompt": "My hx-swap-oob element never updates even though the response includes an element with the matching id -- what could cause the OOB swap to silently fail?", "should_trigger": true },
-    { "id": "htmx-neg", "skill": "htmx", "prompt": "How would I structure a React Server Components app to avoid shipping JS for a mostly-static product page?", "should_trigger": false }
+    { "id": "htmx-neg", "skill": "htmx", "prompt": "How would I structure a React Server Components app to avoid shipping JS for a mostly-static product page?", "should_trigger": false },
+
+    {"id": "playwright-pos", "skill": "playwright", "prompt": "My Playwright test passes locally but fails in CI with a strict mode violation: getByRole('button', { name: 'Save' }) resolved to 2 elements. How do I fix the locator, and how do I get a trace of the failed run?", "should_trigger": true},
+    {"id": "playwright-neg", "skill": "playwright", "prompt": "Set up an authenticated OWASP ZAP baseline scan against our staging site and fail the build on high-risk alerts.", "should_trigger": false}
   ]
 }

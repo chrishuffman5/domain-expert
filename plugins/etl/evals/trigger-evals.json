@@ -56,6 +56,9 @@
     {"id": "synapse-pipelines-neg", "skill": "synapse-pipelines", "prompt": "Is Synapse Pipelines basically the same as ADF, or are there features we'd lose by using it inside our Synapse workspace instead?", "should_trigger": false},
 
     {"id": "talend-pos", "skill": "talend", "prompt": "Our Talend tMap component is running out of memory doing a 'Load All' lookup against a 50 million row reference table -- how do we fix this without a full redesign?", "should_trigger": true},
-    {"id": "talend-neg", "skill": "talend", "prompt": "We're migrating off Talend Open Studio since it was discontinued -- should we move to Fivetran or rebuild in ADF?", "should_trigger": false}
+    {"id": "talend-neg", "skill": "talend", "prompt": "We're migrating off Talend Open Studio since it was discontinued -- should we move to Fivetran or rebuild in ADF?", "should_trigger": false},
+
+    {"id": "iceberg-pos", "skill": "iceberg", "prompt": "Our nightly rewrite_data_files on an Iceberg table keeps failing validation while a MERGE job runs, and storage never shrinks afterwards. What order should compaction, expire_snapshots and remove_orphan_files run in, and is a 1-hour older_than safe?", "should_trigger": true},
+    {"id": "iceberg-neg", "skill": "iceberg", "prompt": "My PySpark job spills to disk on a skewed join between two Parquet datasets. How should I tune AQE and shuffle partitions?", "should_trigger": false}
   ]
 }

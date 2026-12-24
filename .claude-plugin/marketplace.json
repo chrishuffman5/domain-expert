@@ -9,14 +9,14 @@
     {
       "name": "database",
       "source": "./plugins/database",
-      "description": "29 database engines — PostgreSQL, SQL Server, Oracle, MySQL, MongoDB, Redis, Snowflake, DuckDB, and more — with version-specific references and a database-specialist agent.",
+      "description": "30 database engines — PostgreSQL, SQL Server, Oracle, MySQL, MongoDB, Redis, Snowflake, Microsoft Fabric, DuckDB, and more — with version-specific references and a database-specialist agent.",
       "category": "data",
       "keywords": ["database", "sql", "nosql", "postgresql", "sql-server", "mongodb", "redis"]
     },
     {
       "name": "os",
       "source": "./plugins/os",
-      "description": "Operating systems — Windows Server/Client, RHEL, Ubuntu, Debian, SLES, Rocky/Alma, macOS — plus Hyper-V, failover clustering, SELinux, WSL, and an os-specialist agent.",
+      "description": "Operating systems — Windows Server/Client, RHEL, Ubuntu, Debian, SLES, Rocky/Alma, macOS — plus Hyper-V, failover clustering, SELinux, WSL, Intune, and an os-specialist agent.",
       "category": "infrastructure",
       "keywords": ["windows-server", "linux", "rhel", "ubuntu", "macos", "selinux", "hyper-v"]
     },
@@ -44,7 +44,7 @@
     {
       "name": "containers",
       "source": "./plugins/containers",
-      "description": "Kubernetes and managed K8s (EKS/AKS/GKE), Helm, OpenShift, Docker, Podman, containerd, and service mesh (Istio, Linkerd, Consul), with a containers-specialist agent.",
+      "description": "Kubernetes and managed K8s (EKS/AKS/GKE), Helm, OpenShift, Docker, Podman, containerd, Gateway API, and service mesh (Istio, Linkerd, Consul), with a containers-specialist agent.",
       "category": "infrastructure",
       "keywords": ["kubernetes", "docker", "helm", "istio", "containers", "openshift"]
     },
@@ -58,7 +58,7 @@
     {
       "name": "frontend",
       "source": "./plugins/frontend",
-      "description": "Frontend frameworks — React, Next.js, Vue, Nuxt, Angular, Svelte, Astro, Blazor, and more — with version-specific references and a frontend-specialist agent.",
+      "description": "Frontend frameworks — React, Next.js, Vue, Nuxt, Angular, Svelte, Astro, Blazor, and more, plus Playwright testing — with version-specific references and a frontend-specialist agent.",
       "category": "development",
       "keywords": ["react", "nextjs", "vue", "angular", "svelte", "frontend"]
     },
@@ -93,7 +93,7 @@
     {
       "name": "cli-scripting",
       "source": "./plugins/cli-scripting",
-      "description": "CLI tools and scripting — PowerShell, Bash, Python, Node.js, AWS/Azure CLI, kubectl — with version-specific references and a cli-scripting-specialist agent.",
+      "description": "CLI tools and scripting — PowerShell, Bash, Python, Node.js, AWS/Azure CLI, gcloud, kubectl — with version-specific references and a cli-scripting-specialist agent.",
       "category": "development",
       "keywords": ["powershell", "bash", "python", "nodejs", "cli", "scripting", "kubectl"]
     },
@@ -135,7 +135,7 @@
     {
       "name": "ai",
       "source": "./plugins/ai",
-      "description": "AI engineering, vendor-balanced — harnesses (Claude Code, Codex, Copilot, Cursor, pi), agent SDKs (Claude/OpenAI/Google), model APIs and inference providers (Bedrock, Vertex, Azure, OpenRouter), TypeSafe Jev, MCP, Agent Skills, plugins/marketplaces, AI security, sandboxing, Unsloth fine-tuning, datasets, and evals — with an ai-specialist agent.",
+      "description": "AI engineering, vendor-balanced — harnesses (Claude Code, Codex, Copilot, Cursor, pi), agent SDKs (Claude/OpenAI/Google), model APIs and inference providers (Bedrock, Vertex, Azure, OpenRouter), local inference (Ollama, vLLM, llama.cpp), TypeSafe Jev, MCP, Agent Skills, plugins/marketplaces, AI security, sandboxing, Unsloth fine-tuning, datasets, and evals — with an ai-specialist agent.",
       "category": "development",
       "keywords": ["ai", "agents", "claude-code", "codex", "copilot", "cursor", "mcp", "llm-security", "sandboxing", "fine-tuning", "evals", "inference"]
     },
