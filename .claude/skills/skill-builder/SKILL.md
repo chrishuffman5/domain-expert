@@ -98,7 +98,8 @@ Spawn exactly **one** Opus curator with the brief, the index, and the corpus pat
 **Frontmatter.** `name` (= folder name), `description`, `license: MIT`. The description is the trigger surface — it loads into every session's system context whether or not the skill fires, so every clause pays cache rent:
 
 - Structure: WHAT the skill covers (dense noun phrases, no marketing adjectives) + WHEN to use it (quoted trigger terms a user would actually type) + a **Do NOT use** clause naming each overlapping skill from the Phase 0 survey and where to go instead.
-- Budget: repo median is ~530 characters, p90 ~890. Stay under ~900 unless overlap disambiguation genuinely demands more; treat 1,500 as the ceiling. One paragraph, no line breaks.
+- Budget: stay under 500 characters. Go over only when a skill needs extra Do NOT use clauses to separate it from overlapping skills; 1,500 is the hard ceiling. One paragraph, no line breaks.
+- Trigger terms are the names people type to reach the skill: the product, its main components, its CLI. Leave out error numbers, SKU names, flags, config keys and log-file names; they belong in the body.
 - The description sells the *routing decision*, not the technology. "PostgreSQL technology expert covering ALL versions … WHEN: 'psql', 'VACUUM', 'pg_stat' …" triggers; "comprehensive guide to the world's most advanced open-source database" does not.
 
 **Body.** 200–500 lines is the target; 1,000 is a hard fail. Directives over essays ("Always X. Never Y." + one-line why). Outcomes and constraints over rigid step lists. No filler a competent agent would already know. A routing table near the top pointing each request type at the right `references/` file — depth lives there, loaded on demand, never in the body.

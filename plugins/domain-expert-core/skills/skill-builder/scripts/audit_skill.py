@@ -21,7 +21,7 @@ from pathlib import Path
 
 BODY_TARGET = (200, 500)
 BODY_HARD_MAX = 1000
-DESC_SOFT = 900     # repo p90 is ~890 chars
+DESC_SOFT = 500     # descriptions load into every session
 DESC_CEILING = 1500
 
 
