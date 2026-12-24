@@ -117,8 +117,8 @@ Defensive countermeasure knowledge graph that maps to ATT&CK:
 | RSA | 2048+ | Current (3072+ recommended) | TLS, code signing, email encryption |
 | ECDSA (P-256/P-384) | 256/384-bit | Current standard | TLS, SSH, code signing |
 | Ed25519 | 256-bit | Current standard | SSH keys, modern signatures |
-| ML-KEM (Kyber) | N/A | Post-quantum (NIST standardized 2024) | Future TLS, hybrid key exchange |
-| ML-DSA (Dilithium) | N/A | Post-quantum (NIST standardized 2024) | Future digital signatures |
+| ML-KEM (Kyber) | 512/768/1024 | Post-quantum (FIPS 203, Aug 2024) | Hybrid TLS key exchange (X25519MLKEM768), deployed now |
+| ML-DSA (Dilithium) | 44/65/87 | Post-quantum (FIPS 204, Aug 2024) | Signatures, PQC certificates (RFC 9881); see `pqc-security.md` |
 
 ### Hashing
 

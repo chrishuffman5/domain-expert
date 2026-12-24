@@ -1189,7 +1189,7 @@ ls /data/db/diagnostic.data/
 
 # Use ftdc tool (part of MongoDB tools) or upload to Atlas for analysis
 # Or use third-party tools like keyhole:
-# go install github.com/simagix/keyhole@latest
+# go install <keyhole-module-path>@latest   # community tool, not published by MongoDB; vet first
 # keyhole --ftdc /data/db/diagnostic.data/
 
 # Export FTDC to JSON for analysis

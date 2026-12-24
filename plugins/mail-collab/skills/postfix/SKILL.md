@@ -180,6 +180,23 @@ non_smtpd_milters = inet:127.0.0.1:8891
 # 8891 = OpenDKIM, 8893 = OpenDMARC, 11332 = Rspamd
 ```
 
+## Official Vendor Sources
+Cite and fetch only these domains for Postfix; anything else needs owner vetting. TLS is inherited from OpenSSL (runtime vendor).
+- Vendor: Postfix project (Wietse Venema); runtime: OpenSSL
+- Domains: `www.postfix.org`, `openssl-library.org`
+- Key pages: https://www.postfix.org/TLS_README.html, https://www.postfix.org/postconf.5.html, https://openssl-library.org/news/openssl-3.5-notes
+
+## Post-Quantum Cryptography (PQC)
+
+As of 2026-12, Postfix negotiates hybrid `X25519MLKEM768` on STARTTLS (TLS 1.3) when linked against OpenSSL 3.5+ (Debian 13, Ubuntu 26.04, RHEL 10.1+; RHEL 9.7 via `DEFAULT:PQ`) and the peer MTA supports it. Postfix itself has no PQC feature; PQC certificates and PQ DKIM are not deployable.
+
+- Always check the linked OpenSSL first (`ldd $(postconf -h daemon_directory)/smtpd | grep ssl`, `openssl version`); on OpenSSL 3.0.x the fix is an OS upgrade or rebuild, not main.cf.
+- Never pin a classical-only list in Postfix's (EC)DHE group parameters (`tls_eecdh_auto_curves` [UNVERIFIED name/defaults]); it can strip the hybrid group OpenSSL would offer. Put `X25519MLKEM768` first and keep classical fallbacks.
+- Always keep TLS 1.3 allowed and DANE/MTA-STS enforcing: port 25 is the harvest-now-decrypt-later surface. Keep DKIM RSA-2048+.
+- Verify: `openssl s_client -starttls smtp -connect mx.example.com:25 -groups X25519MLKEM768 -tls1_3 -brief`.
+
+Read `references/encryption.md` for storage and transport encryption, PQ status, actions and sources. Read `references/pqc-security.md` for the exposure inventory, distro matrix, group-parameter checks, verification and interim hardening.
+
 ## Version Differences
 
 | Feature | Postfix 3.9 | Postfix 3.10 |
@@ -203,6 +220,8 @@ non_smtpd_milters = inet:127.0.0.1:8891
 - `references/architecture.md` -- Daemon model, mail flow internals, queue system, milter interface, virtual domain classes, lookup tables, master.cf service definitions. **Load when:** architecture questions, daemon troubleshooting, virtual domain design.
 - `references/best-practices.md` -- TLS configuration (server/client, DANE, MTA-STS), SASL setup, anti-spam pipeline (postscreen, OpenDKIM, OpenDMARC, Rspamd, ClamAV), performance tuning, Dovecot integration. **Load when:** security hardening, anti-spam setup, performance optimization.
 - `references/diagnostics.md` -- Queue issues, TLS handshake failures, relay denied errors, milter failures, delivery failures, log analysis, common error messages. **Load when:** troubleshooting mail flow, diagnosing delivery problems, interpreting log entries.
+- `references/encryption.md` -- Storage (queue, keys, SASL maps) and transport (smtpd/smtp TLS levels, DANE, MTA-STS, protocols) encryption baseline, PQ status, actions, sources. **Load when:** encryption or TLS posture review.
+- `references/pqc-security.md` -- Post-quantum TLS for smtpd/smtp: quantum exposure inventory, OpenSSL 3.5 / distro matrix, group-parameter checks, `openssl s_client -starttls smtp` verification, interim hardening, DKIM/DANE notes. **Load when:** PQC, ML-KEM, quantum-safe mail transport questions.
 
 ## Diagnostic Scripts
 

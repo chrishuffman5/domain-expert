@@ -300,3 +300,20 @@ Defender EASM pricing (as of 2024):
 - Regularly review and "Dismiss" assets that aren't yours
 - Archive decommissioned assets rather than leaving as "Confirmed"
 - Set budget alerts in Azure Cost Management
+
+## Official Vendor Sources
+Cite and fetch only these domains for Microsoft Defender EASM; anything else needs owner vetting.
+- Vendor: Microsoft
+- Domains: `learn.microsoft.com`, `microsoft.com/security/blog`
+- Key pages: https://learn.microsoft.com/en-us/azure/external-attack-surface-management/overview , https://learn.microsoft.com/en-us/azure/external-attack-surface-management/understanding-asset-details , https://learn.microsoft.com/en-us/azure/external-attack-surface-management/ssl-certificate-asset-filters
+
+## Post-Quantum Cryptography (PQC)
+
+As of 2026-12-05, no Defender EASM insight, data field or query for post-quantum key exchange was found in Microsoft documentation; asset details and SSL certificate filters cover certificate key algorithm, key size and signature algorithm only (fetched 2026-12-05). Microsoft's Quantum Safe Program covers Windows (CNG ML-KEM/ML-DSA, SChannel hybrid groups off by default) and Azure Front Door (hybrid ML-KEM on the client leg), not EASM.
+
+- Always use EASM's SSL certificate inventory (`Cert Key Algorithm`, `Cert Key Size`, `Cert Signature Algorithm` filters) as the baseline for which external hosts still depend on RSA/ECDSA. EASM does not document negotiated TLS versions or cipher suites; scan those separately.
+- Always verify key exchange directly against your own hosts (`openssl s_client -groups X25519MLKEM768`); EASM findings do not show the negotiated group.
+- Always fix Azure-fronted endpoints at Azure Front Door first, which already offers hybrid ML-KEM; Application Gateway has no documented PQC support.
+- See the `pki` and `overview` skills for migration order.
+
+Read `references/encryption.md` for storage and transport encryption, PQ status, actions and sources.

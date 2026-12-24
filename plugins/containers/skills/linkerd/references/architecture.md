@@ -165,7 +165,7 @@ ML-KEM-768 key encapsulation:
 - Public key: 1184 bytes (vs X25519's 32 bytes)
 - Ciphertext: 1088 bytes
 - Shared secret: 32 bytes
-- Performance: ~0.5ms additional connection setup time
+- Performance: extra handshake bytes and CPU per new connection; no vendor-published latency figure [UNVERIFIED]. See `references/pqc-security.md`.
 
 ## Traffic Interception
 

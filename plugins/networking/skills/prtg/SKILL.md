@@ -287,3 +287,20 @@ GET /api/setobjectproperty.htm?id=2001&name=interval&value=300&apitoken=xxx
 7. **Flow sensor licensing** -- NetFlow/IPFIX/sFlow sensors count toward sensor limit AND may require additional flow sensor license tier. Verify licensing before deploying flow sensors.
 
 8. **Single Core Server** -- PRTG on-premises has no native Core Server HA. Plan for server-level HA (VM HA, clustering) or use PRTG Hosted Monitor for managed availability.
+
+## Official Vendor Sources
+Cite and fetch only these domains for PRTG; anything else needs owner vetting.
+- Vendor: Paessler
+- Domains: `www.paessler.com`
+- Key pages: https://www.paessler.com/manuals/prtg/system_website_settings , https://www.paessler.com/manuals/prtg/probes_settings , https://www.paessler.com/manuals/prtg/remote_probes_and_multiple_probes
+- Not citable: `kb.paessler.com` (question-and-answer knowledge base; treated as a forum)
+
+## Post-Quantum Cryptography (PQC)
+
+As of 2026-12, no PQC statement was found in Paessler PRTG documentation. Quantum exposure is the TLS of the web interface/API and of remote probe connections to the Core Server (port 23560). The TLS library behind these is not documented [UNVERIFIED], so assume classical key exchange. SNMPv3 polling is symmetric. PRTG Hosted Monitor's front end is vendor-controlled.
+
+- **Always treat remote probe links over the internet as harvest-now-decrypt-later exposed.** Run them over a site-to-site VPN or private WAN, ideally one with PQ IPsec (see the `ipsec` skill).
+- **Front the PRTG web interface with a PQC-capable reverse proxy** (OpenSSL 3.5+ nginx/HAProxy) if it must be reachable beyond the management network. Use SNMPv3 authPriv with AES.
+- Check with `openssl s_client -groups X25519MLKEM768 -connect <prtg-host>:443` after each PRTG upgrade to detect when PQ arrives.
+
+Read `references/encryption.md` for storage and transport encryption, PQ status, actions and sources.

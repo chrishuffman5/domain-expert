@@ -84,11 +84,30 @@ Transitions are one-way within a lifecycle rule.
 - **VPC Gateway Endpoints** for private S3 access (free)
 - **GuardDuty S3 Protection** and **Amazon Macie** for threat/data discovery
 
+## Official Vendor Sources
+Cite and fetch only these domains for Amazon S3; anything else needs owner vetting.
+- Vendor: Amazon Web Services
+- Domains: `docs.aws.amazon.com`, `aws.amazon.com`
+- Key pages: https://docs.aws.amazon.com/AmazonS3/latest/userguide/serv-side-encryption.html, https://docs.aws.amazon.com/AmazonS3/latest/userguide/security-best-practices.html, https://aws.amazon.com/about-aws/whats-new/2026/11/amazon-s3-post-quantum-tls-key-exchange-support/, https://docs.aws.amazon.com/sdkref/latest/guide/pqtls-details.html
+
+## Post-Quantum Cryptography (PQC)
+
+As of 2026-12, AWS SDKs and the CLI offer hybrid `X25519MLKEM768` from documented minimum versions (CLI 2.34.54 on Linux, Go 1.24, Node 22.20, Java CRT 2.35.11). Regional S3, S3 Tables, and S3 Express One Zone endpoints have accepted ML-KEM key exchange since 2025-11, and S3 Vectors and PrivateLink endpoints since 2026-11, with no server-side setting. The client decides. At-rest SSE-S3/SSE-KMS (AES-256) is already quantum-resistant.
+
+- Always confirm the negotiated group from your actual client (`openssl s_client -groups X25519MLKEM768`, SDK debug logs). Never assume S3 traffic is PQ-protected: an old client still negotiates classical ECDHE, which is harvest-now-decrypt-later exposed.
+- Never use SSE-C for long-lived secrets. The data key travels in a header that only TLS protects. Use SSE-KMS.
+- Always upgrade CLI/SDK runtimes (OpenSSL 3.5+, Go 1.24+), since they decide whether PQ is negotiated. Enforce `aws:SecureTransport`, and use `s3:TlsVersion` 1.3 once all clients support it.
+- Front public download paths with CloudFront, which offers hybrid PQ TLS to viewers.
+
+Read `references/encryption.md` for storage and transport encryption, PQ status, actions and sources. Read `references/pqc-security.md` for the exposure inventory, the SDK minimum-version table, bucket-policy guardrails, and verification steps.
+
 ## Reference Files
 
 - `references/architecture.md` -- Storage classes, versioning, lifecycle, replication, event notifications, access points, Express One Zone, S3 Select, Object Lambda, Object Lock
 - `references/best-practices.md` -- Security hardening (10-point checklist), lifecycle design, cost optimization, performance patterns, encryption strategy, monitoring
 - `references/diagnostics.md` -- Access denied troubleshooting, slow transfer diagnosis, replication lag, cost analysis, CloudWatch metrics, Storage Lens, diagnostic toolkit
+- `references/encryption.md` -- Storage (at-rest, key management) and transport encryption baseline, PQ status summary, actions, vendor sources
+- `references/pqc-security.md` -- Post-quantum exposure inventory, vendor/inherited PQC status, configuration, verification, interim hardening
 
 ## Diagnostic Scripts
 

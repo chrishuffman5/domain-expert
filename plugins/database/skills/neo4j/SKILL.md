@@ -500,6 +500,21 @@ driver.close()
 | **Neo4j 5.x LTS** | LTS (supported until Jun 2028) | Composite databases, quantified path patterns, block format | `references/versions/5.x.md` |
 | **Neo4j 2026.x** | Current (CalVer) | Cypher 25 default, GQL compliance, ABAC GA, vector type | `references/versions/2026.x.md` |
 
+## Official Vendor Sources
+Cite and fetch only these domains for Neo4j; anything else needs owner vetting.
+- Vendor: Neo4j, Inc.
+- Domains: `neo4j.com`
+- Key pages: https://neo4j.com/docs/operations-manual/current/security/ssl-framework/, https://neo4j.com/docs/operations-manual/current/security/checklist/
+
+## Post-Quantum Cryptography (PQC)
+
+**Status (vendor docs, 2026-12-04):** Follows the JDK (or netty-tcnative); hybrid key exchange (JEP 527) is on by default in JDK 27+ and 25.0.5+. No native storage encryption.
+
+- Set `server.bolt.tls_level=REQUIRED`; enable cluster and backup SSL policies.
+- Encrypt volumes.
+
+Read `references/encryption.md` for storage encryption, TLS settings, PQ status, actions and sources.
+
 ## Reference Files
 
 Load these when you need deep knowledge for a specific area:

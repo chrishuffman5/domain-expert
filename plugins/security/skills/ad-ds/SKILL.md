@@ -202,6 +202,23 @@ setspn -S HTTP/webapp.example.com serviceaccount
 5. **Not monitoring AdminSDHolder changes** -- Attackers modify AdminSDHolder to persist admin access. Monitor Event ID 4780.
 6. **Unconstrained delegation** -- Allows a service to impersonate any user to any service. Extremely dangerous. Audit with: `Get-ADComputer -Filter {TrustedForDelegation -eq $true}`.
 
+## Official Vendor Sources
+Cite and fetch only these domains for AD DS; anything else needs owner vetting.
+- Vendor: Microsoft
+- Domains: `learn.microsoft.com`, `support.microsoft.com`, `techcommunity.microsoft.com/blog` (not `/t5/` forum boards), `microsoft.com/security/blog`
+- Key pages: https://learn.microsoft.com/en-us/windows-server/identity/ad-ds/plan/security-best-practices/securing-domain-controllers-against-attack , https://learn.microsoft.com/en-us/windows/win32/secauthn/tls-supported-groups-in-windows-11-24h2-and-later , https://techcommunity.microsoft.com/blog/post-quantum-crypto-tech-blog/windows-tls-1-3-and-post-quantum-crypto-faq/4556389
+
+## Post-Quantum Cryptography (PQC)
+
+As of 2026-12, Kerberos tickets are symmetric (AES) and need no PQC change, but PKINIT (smart cards, Windows Hello for Business certificate trust), KDC certificates, and LDAPS are public-key. Windows Server 2025 SChannel supports hybrid `x25519_mlkem768` for TLS 1.3 from the July 2026 update (KB5099536), **off by default**; Microsoft documents no PQC for PKINIT.
+
+- Always enforce AES-256 Kerberos etypes and remove RC4/DES. Symmetric Kerberos is the quantum-resistant core of AD; keep it strong.
+- Always enable hybrid groups on 2025 DCs (`Enable-TlsEccCurve` or the ECC Curve Order GPO, never both) to protect LDAPS against harvest-now-decrypt-later. 2016/2019 DCs have no TLS 1.3, so they cannot offer hybrids.
+- Never publish an ML-DSA CA to NTAuth for logon until Microsoft documents PQC PKINIT. Build the parallel AD CS hierarchy in a lab (see the `pki` skill).
+- Always shorten KDC and smart-card certificate lifetimes and automate autoenrollment, so the algorithm swap becomes a template change.
+
+Read `references/encryption.md` for storage and transport encryption, PQ status, actions and sources, and `references/pqc-security.md` for the AD exposure inventory, SChannel configuration, verification commands, and gaps.
+
 ## Version-Specific Guidance
 
 | Version | Reference | What's version-specific |
@@ -217,6 +234,7 @@ Load these when you need deep knowledge for a specific area:
 
 - `references/architecture.md` -- AD DS internals: NTDS.dit, ESE database, replication protocols, partitions, FSMO mechanics, sites and subnets, Global Catalog, schema, trust authentication flow. Read for "how does X work" questions.
 - `references/diagnostics.md` -- Troubleshooting playbooks: repadmin commands, dcdiag tests, critical event IDs, replication failure resolution, DNS issues, authentication failures, GPO troubleshooting. Read when diagnosing issues.
+- `references/encryption.md` -- DC volume encryption (BitLocker), backups, LDAP/LDAPS/Kerberos/replication transport, SChannel PQ groups, actions. Read for encryption or crypto-inventory questions.
 - `references/best-practices.md` -- Hardening and operational guidance: tiered administration, GPO security baselines, LAPS deployment, PAW architecture, monitoring and alerting, backup/recovery, DC placement. Read for design and operations questions.
 
 ## Diagnostic Scripts

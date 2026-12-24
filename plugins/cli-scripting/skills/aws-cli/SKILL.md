@@ -159,6 +159,22 @@ Or omit the version flag and let the service pick its current default. EKS minor
 13. **A hardcoded AZ suffix targets the wrong zone** — AZ letters map to different physical zones per account → discover with `aws ec2 describe-availability-zones`.
 14. **Secrets land in plaintext** — use `--type SecureString` for SSM parameters, and never commit `~/.aws/credentials`; the shared credentials file stores keys unencrypted.
 
+## Official Vendor Sources
+Cite and fetch only these domains for AWS CLI; anything else needs owner vetting.
+- Vendor: Amazon Web Services
+- Domains: `docs.aws.amazon.com`, `aws.amazon.com`
+- Key pages: https://docs.aws.amazon.com/cli/latest/userguide/data-protection.html, https://docs.aws.amazon.com/sdkref/latest/guide/pqtls-details.html, https://docs.aws.amazon.com/cli/latest/userguide/cli-configure-files.html
+
+## Post-Quantum Cryptography (PQC)
+
+As of 2026-12, AWS CLI v2.34.54+ Linux installers bundle OpenSSL 3.5.6, so hybrid PQ TLS (`X25519MLKEM768`) to AWS endpoints is enabled and preferred by default; on macOS it requires a Homebrew-installed CLI with Homebrew OpenSSL 3.5+. AWS KMS, ACM, and Secrets Manager endpoints accept ML-KEM hybrid TLS. AWS Tools for PowerShell has no PQ TLS plans (AWS SDK reference guide).
+
+- Always upgrade the CLI (`aws --version`) on hosts that fetch secrets or keys; those calls are the harvest-now-decrypt-later target.
+- Never assume a pip-installed or v1 CLI gets PQ TLS; it uses whatever OpenSSL the local Python links.
+- Use KMS-held keys for signing and envelope encryption so algorithm migration happens server-side.
+
+Read `references/encryption.md` for storage and transport encryption, PQ status, actions and sources.
+
 ## Scripts
 
 - `scripts/01-aws-provision.sh` — end-to-end VPC / subnets / IGW / route table / security group / EC2 provisioning with tag-driven teardown. Demonstrates pager safety, AZ discovery, AMI discovery, and waiter usage. Run with `--cleanup` to tear down.
@@ -170,6 +186,7 @@ Or omit the version flag and let the service pick its current default. EKS minor
 - `references/core.md` — output formats, JMESPath catalog, pagination, pager, waiters, retry modes and scripting-relevant config settings.
 - `references/commands.md` — per-service command reference with verified flags and defaults.
 - `references/patterns.md` — idempotent create, batch operations, provisioning and cleanup patterns.
+- `references/encryption.md` — Storage (credential/config caches) and transport (TLS stack) encryption, post-quantum status, actions, vendor sources. **Load when:** encryption at rest, credential storage, TLS, or PQC questions.
 
 ## Sources
 

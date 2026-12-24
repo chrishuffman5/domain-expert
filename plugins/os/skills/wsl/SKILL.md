@@ -317,8 +317,25 @@ Run these for rapid WSL assessment:
 | `scripts/01-wsl-health.ps1` | WSL version, distros, kernel, WSLg, systemd, VHD sizes, .wslconfig |
 | `scripts/02-wsl-network.ps1` | Networking mode, DNS, port forwarding, firewall, VPN detection, connectivity |
 
+## Official Vendor Sources
+Cite and fetch only these domains for WSL; anything else needs owner vetting.
+- Vendor: Microsoft
+- Domains: `learn.microsoft.com`, `github.com/microsoft`
+- Key pages: https://learn.microsoft.com/en-us/windows/wsl/ , https://learn.microsoft.com/en-us/windows/security/operating-system-security/data-protection/bitlocker/
+
+## Post-Quantum Cryptography (PQC)
+
+As of 2026-12, WSL has no PQC setting of its own: TLS and SSH inside a distro use the distro's OpenSSL/OpenSSH (hybrid `X25519MLKEM768` from OpenSSL 3.5, `mlkem768x25519-sha256` default KEX from OpenSSH 10.0), while Windows-side tools (`curl.exe`, `winget`, browsers, `ssh.exe`) use Windows Schannel or their own stacks.
+
+- Always check the distro, not Windows: `openssl version`, `ssh -Q kex | grep mlkem`, then `openssl s_client -connect host:443 -groups X25519MLKEM768 -brief`.
+- Never assume enabling hybrid groups in Windows Schannel (`Enable-TlsEccCurve`) affects Linux tools in WSL, or vice versa.
+- Always prefer distro releases that ship OpenSSL 3.5+/OpenSSH 10+ for workloads that need PQC; older LTS images negotiate classical key exchange only.
+
+Read `references/encryption.md` for storage and transport encryption, PQ status, actions and sources.
+
 ## Reference Files
 
 Load these for deep knowledge:
 - `references/architecture.md` -- WSL1 vs WSL2 internals, filesystem, networking, GPU-PV, WSLg, systemd
 - `references/best-practices.md` -- .wslconfig/wsl.conf tuning, distro management, memory, dev workflows, enterprise deployment
+- `references/encryption.md` -- Storage (disk/volume) and transport encryption defaults, post-quantum status, actions and vendor sources. Read for encryption-at-rest, TLS/SSH or PQC questions.

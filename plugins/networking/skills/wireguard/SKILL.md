@@ -13,7 +13,7 @@ This skill covers WireGuard VPN. Areas of expertise include:
 - Fixed cryptography (Curve25519, ChaCha20-Poly1305, BLAKE2s, HKDF)
 - wg-quick configuration and systemd integration
 - AllowedIPs routing logic (outbound: routing table; inbound: source filter)
-- PSK for post-quantum protection
+- PresharedKey as a post-quantum hedge (static or Rosenpass-rotated)
 - Kernel module (Linux 5.6+) vs userspace implementations (wireguard-go, BoringTun)
 - Deployment patterns: point-to-point, hub-spoke, site-to-site, mesh
 - Management platforms: Tailscale, Headscale, Netmaker, Firezone, NetBird
@@ -63,7 +63,7 @@ No negotiation. All primitives are hardcoded:
 ```bash
 wg genkey > private.key
 wg pubkey < private.key > public.key
-wg genpsk > preshared.key              # PSK for post-quantum protection
+wg genpsk > preshared.key              # PSK: post-quantum hedge, see PQC section
 ```
 
 ### Server Configuration (`/etc/wireguard/wg0.conf`)
@@ -142,12 +142,6 @@ Direct peer-to-peer using Tailscale, Headscale, Netmaker, or NetBird. These hand
 | **Firezone** | Web UI; SSO (OIDC/SAML); per-user policies | Open source |
 | **NetBird** | Zero-config mesh; STUN/TURN NAT traversal; SSO | Open source |
 
-## PSK for Post-Quantum Protection
-```ini
-PresharedKey = <wg genpsk output>
-```
-Adds 256-bit symmetric key into handshake derivation. Even if Curve25519 is broken by quantum computers, the attacker still needs the PSK. Recommended for sensitive deployments now as a quantum hedge.
-
 ## Common Pitfalls
 
 1. **AllowedIPs overlap**: Two peers cannot have overlapping AllowedIPs -- WireGuard cannot route to both. Ensure each peer has unique IP ranges.
@@ -169,6 +163,29 @@ Adds 256-bit symmetric key into handshake derivation. Even if Curve25519 is brok
 | No access control | Firewall rules; per-user subnets; orchestration platforms |
 | Blockable (UDP signature) | wstunnel (WebSocket), domain fronting |
 
+## Official Vendor Sources
+Cite and fetch only these domains for WireGuard; anything else needs owner vetting.
+- Vendor: WireGuard project
+- Domains: `www.wireguard.com`, `wireguard.com`, `git.zx2c4.com`
+- Key pages: https://www.wireguard.com/protocol/, https://www.wireguard.com/papers/wireguard.pdf
+
+## Post-Quantum Cryptography (PQC)
+
+As of 2026-12, WireGuard has no ML-KEM or algorithm negotiation; its only post-quantum protection is the optional 256-bit PresharedKey mixed into the Noise_IKpsk2 handshake, either static (`wg genpsk`) or rotated by an external PQ key-exchange daemon such as the community project Rosenpass (not part of WireGuard).
+
+```ini
+[Peer]
+PresharedKey = <wg genpsk output>   # unique per peer pair
+```
+
+- Always set a unique PSK on every peer; without it a recorded handshake is decryptable by a future quantum computer (harvest-now-decrypt-later).
+- Never distribute PSKs over a classical-only channel (plain TLS/SSH) or reuse them across pairs; rotate static PSKs on a schedule.
+- Never present a PSK as authentication or as FIPS/CNSA 2.0 compliance; use IPsec with RFC 9370 ML-KEM where standardized PQC is required.
+
+Read `references/encryption.md` for storage and transport encryption, PQ status, actions and sources; read `references/pqc-security.md` for Rosenpass operation, orchestration-platform status, verification (`wg show wg0 preshared-keys`) and hardening.
+
 ## Reference Files
 
 - `references/architecture.md` -- Noise protocol, cryptographic primitives, handshake flow, DoS protection, key timers, performance benchmarks, container deployment.
+- `references/encryption.md` -- Key storage and tunnel/transport encryption, PQ status (PSK only), actions, sources.
+- `references/pqc-security.md` -- Post-quantum exposure inventory, vendor PQC status by version, configuration, verification, interim hardening. Read for any PQC, ML-KEM, PPK or CNSA 2.0 question.

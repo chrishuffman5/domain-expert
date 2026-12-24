@@ -385,8 +385,27 @@ for vuln in vulns:
 - Archive old scan data: Administration > Maintenance > Data Cleanup
 - Scale: use distributed scan engines to reduce load on console
 
+## Official Vendor Sources
+Cite and fetch only these domains for Rapid7 InsightVM / Nexpose; anything else needs owner vetting.
+- Vendor: Rapid7
+- Domains: `docs.rapid7.com`, `www.rapid7.com`
+- Key pages: https://docs.rapid7.com/insightvm/tls-10-and-11-support-for-insight-solutions-end-of-life-announcement/ , https://docs.rapid7.com/insight-agent/data-collected/
+
+## Post-Quantum Cryptography (PQC)
+
+As of 2026-12-04, no InsightVM/Nexpose check or Exposure Command feature for detecting post-quantum (ML-KEM) key exchange was found in Rapid7 documentation [UNVERIFIED: searched, not exhaustively verified].
+
+- Always use InsightVM's existing TLS/SSH cipher and certificate checks to build the classical-crypto baseline (RSA/ECDSA keys, TLS versions, weak ciphers); that baseline is the start of the PQC migration inventory.
+- Always confirm hybrid key exchange outside the scanner until Rapid7 ships a check: `openssl s_client -connect host:443 -groups X25519MLKEM768` (OpenSSL 3.5+) and `ssh -Q kex` / `ssh -vv` for `mlkem768x25519-sha256`.
+- Never report "no PQC finding" as quantum-safe; the absence of a check is not evidence of support.
+- Always check Rapid7 release notes each quarter for a PQC check, and route inventory questions to the `vulnerability-management` and `pki` skills.
+
+Read `references/encryption.md` for storage and transport encryption, PQ status, actions and sources.
+
+
 ## Reference Files
 
 Load these when you need deep knowledge for a specific area:
 
+- `references/encryption.md` -- Storage and transport encryption baseline, post-quantum status, actions and vendor sources.
 - `references/architecture.md` -- Console architecture, distributed scan engines, Insight Agent internals, Active Risk Score computation, InsightConnect SOAR integration patterns.

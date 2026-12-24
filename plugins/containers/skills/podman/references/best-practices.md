@@ -351,7 +351,7 @@ podman run --security-opt seccomp=/path/to/profile.json myimage
   "default": [{"type": "reject"}],
   "transports": {
     "docker": {
-      "registry.example.com": [{"type": "sigstoreSigned", "keyPath": "/etc/pki/rpm-gpg/RPM-GPG-KEY-myorg"}],
+      "registry.example.com": [{"type": "sigstoreSigned", "keyPath": "/etc/containers/cosign.pub"}],
       "docker.io/library": [{"type": "insecureAcceptAnything"}]
     }
   }

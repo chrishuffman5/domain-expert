@@ -184,6 +184,23 @@ DO peer-to-peer traffic can saturate LAN segments. Monitor with `Get-DeliveryOpt
 **10. Deploying LTSC as a general-purpose desktop**
 LTSC is designed for fixed-function devices (kiosks, medical, industrial). It lacks Store, Edge (in 2019), and annual feature updates. Using LTSC for general knowledge workers creates app compatibility and user experience gaps.
 
+## Official Vendor Sources
+Cite and fetch only these domains for Windows client; anything else needs owner vetting.
+- Vendor: Microsoft
+- Domains: `learn.microsoft.com`, `support.microsoft.com`, `techcommunity.microsoft.com/blog`, `microsoft.com`
+- Key pages: https://learn.microsoft.com/en-us/windows/security/operating-system-security/data-protection/bitlocker/ , https://learn.microsoft.com/en-us/windows/win32/secauthn/tls-supported-groups-in-windows-11-24h2-and-later , https://support.microsoft.com/en-us/topic/november-11-2025-kb5068861-os-build-26100-7171-24e553d1-2338-433e-9cc3-61733148530c
+
+## Post-Quantum Cryptography (PQC)
+
+As of 2026-12, Windows 11 24H2/25H2 has ML-KEM/ML-DSA in CNG (KB5068861, Nov 2025) and opt-in hybrid ML-KEM TLS 1.3 groups in Schannel (`x25519_mlkem768` etc., KB5089573, May 2026), **disabled by default**; Windows 10 has no announced PQC support.
+
+- Always pilot `Enable-TlsEccCurve -Name "x25519_mlkem768" -Position 0` (or the ECC Curve Order policy via GPO/Intune) in a ring before fleet rollout; the setting is system-wide and some legacy servers reject the larger ClientHello.
+- Never assume browsers follow Schannel policy; Edge/Chrome/Firefox negotiate with their own TLS stacks.
+- Always prioritize retiring Windows 10 (including ESU) for PQC-sensitive users; it has no published PQC path.
+- Always use `XtsAes256` for BitLocker; AES-256 data at rest is not the quantum risk, key exchange in transit is.
+
+Read `references/pqc-security.md` for the client exposure inventory, KB/build minimums, fleet configuration and verification. Read `references/encryption.md` for storage and transport encryption, PQ status, actions and sources.
+
 ## Version-Specific Guidance
 
 | Version | Reference | What's version-specific |
@@ -199,3 +216,5 @@ Load these when you need deep knowledge for a specific area:
 - `references/best-practices.md` -- CIS desktop hardening, Intune/MDM setup, update management, BitLocker deployment, application management. Read for design and operations questions.
 - `references/diagnostics.md` -- SFC/DISM, Reliability Monitor, driver diagnostics, startup/performance tools, storage cleanup. Read when troubleshooting.
 - `references/editions.md` -- Edition feature matrices (Win10 + Win11), hardware limits, upgrade paths, LTSC details. Read for edition selection and licensing questions.
+- `references/pqc-security.md` -- Client PQC status (CNG, Schannel hybrid groups, Windows 10 gap), fleet rollout and verification. Read for quantum-safe/PQC questions.
+- `references/encryption.md` -- Storage (disk/volume) and transport encryption defaults, post-quantum status, actions and vendor sources. Read for encryption-at-rest, TLS/SSH or PQC questions.

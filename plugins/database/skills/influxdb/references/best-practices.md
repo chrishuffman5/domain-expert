@@ -636,7 +636,7 @@ cp /var/lib/influxdb3/catalog.sqlite /backup/influxdb3/catalog-$(date +%Y%m%d).s
 ### Security Hardening
 
 1. **Network:**
-   - Run InfluxDB behind a reverse proxy (nginx, HAProxy) with TLS termination
+   - Enable native TLS (2.x and 3.x both support `--tls-cert`/`--tls-key`); a reverse proxy is optional
    - Restrict API access to known IP ranges
    - Use private networking between Telegraf agents and InfluxDB
 
@@ -661,16 +661,10 @@ cp /var/lib/influxdb3/catalog.sqlite /backup/influxdb3/catalog-$(date +%Y%m%d).s
 # 2.x: Enable TLS
 influxd --tls-cert /path/to/cert.pem --tls-key /path/to/key.pem
 
-# 3.x: Use reverse proxy for TLS
-# nginx example:
-# server {
-#   listen 443 ssl;
-#   ssl_certificate /path/to/cert.pem;
-#   ssl_certificate_key /path/to/key.pem;
-#   location / {
-#     proxy_pass http://localhost:8181;
-#   }
-# }
+# 3.x: native TLS (INFLUXDB3_TLS_CERT / INFLUXDB3_TLS_KEY / INFLUXDB3_TLS_MINIMUM_VERSION)
+influxdb3 serve --tls-cert /path/to/cert.pem --tls-key /path/to/key.pem \
+  --tls-minimum-version tls-1.3   # default tls-1.2
+# A reverse proxy is optional (e.g. for central certificate management), not required.
 ```
 
 ---

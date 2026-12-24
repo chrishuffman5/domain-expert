@@ -226,6 +226,25 @@ SmartFiles turns Cohesity backup storage into a file services platform (NAS on t
 - DataLock available for SmartFiles shares (WORM file services)
 - Classification scans can run against SmartFiles data (not just backups)
 
+## Official Vendor Sources
+Cite and fetch only these domains for Cohesity; anything else needs owner vetting.
+- Vendor: Cohesity (includes NetBackup since the Veritas merger)
+- Domains: `www.cohesity.com`, `docs.cohesity.com`
+- Key pages: https://www.cohesity.com/trust/, https://www.cohesity.com/blogs/the-cohesity-post-quantum-cryptography-strategy/, https://docs.cohesity.com/docs/netbackup/11.2/25074086-172090016-0/v168536229-172090016
+
+## Post-Quantum Cryptography (PQC)
+
+As of 2026-12, Cohesity has a published PQC strategy (monitor, extend with 4096-bit RSA/DH, adopt PQC, wait) and NetBackup 11 ships "quantum-resistant encryption"; NetBackup 11.2 MSDP WORM storage servers have an opt-in PQC mode (`setting PQC enable`, TLS 1.3 hybrid key exchange via the OQS provider, only with FIPS mode off). No PQC feature statement was found for DataProtect (SpanFS), FortKnox or Helios in Cohesity's PQC strategy blog as of 2026-12-05.
+
+- Never assume NetBackup PQC features apply to DataProtect clusters; they are separate products.
+- Always treat replication, FortKnox and CloudArchive legs as the first harvest-now-decrypt-later targets; they carry full data sets with multi-year retention.
+- Always keep AES-256 at rest with customer-managed keys in an external KMS; protect the KMS channel, since it is the quantum-exposed part.
+- Always prove what the source cluster offers with a packet capture; a server-side `openssl s_client` test only shows what the far end accepts.
+
+Read `references/encryption.md` for storage and transport encryption, PQ status, actions and sources; read `references/pqc-security.md` for the exposure inventory, NetBackup PQC pointers, verification and interim hardening.
+
 ## Reference Files
 
+- `references/encryption.md` -- At-rest (AES-256, KMS options, FIPS module) and transport (TLS 1.2/mTLS) encryption, PQ status, actions, sources.
+- `references/pqc-security.md` -- Cohesity PQC: exposure inventory (replication, FortKnox, CloudArchive, KMS), NetBackup 11 PQC mode pointers, DataProtect status, verification, interim hardening.
 - `references/architecture.md` -- Cohesity cluster hardware and software architecture, SpanFS internals, DataLock mechanics, FortKnox technical architecture, DataHawk components, Helios management plane, instant mass restore mechanics, and cloud integration.

@@ -316,3 +316,21 @@ ignore:
 **Slow CI scans:**
 - Use `--detection-depth` to limit recursive directory scanning
 - Exclude test directories: add `--exclude=test,spec,__tests__` to avoid scanning test code
+
+---
+
+## Official Vendor Sources
+Cite and fetch only these domains for Snyk Code; anything else needs owner vetting.
+- Vendor: Snyk
+- Domains: `docs.snyk.io`, `snyk.io`, `static.snyk.io`, `security.snyk.io`
+- Key pages: https://docs.snyk.io/snyk-data-and-governance/how-snyk-handles-your-data, https://docs.snyk.io/developer-tools/snyk-cli/security-concept-of-operations-for-snyk/securing-data-at-rest
+
+## Post-Quantum Cryptography (PQC)
+
+As of 2026-12, Snyk Code's crypto rules cover broken algorithms, insufficient key size and insecure randomness (CWE-327/326/338); no quantum-vulnerable rule or CBOM output was found in Snyk documentation (vendor search 2026-12-04).
+
+- Always treat RSA/ECDSA/ECDH/DH call sites as inventory items even when Snyk Code reports nothing; default rules pass RSA-2048 and P-256.
+- Always build the call-site inventory with Snyk Code custom rules (Enterprise) or a Semgrep/CodeQL ruleset and record it as CycloneDX 1.6 cryptographic assets; see the `semgrep` and `appsec` skills.
+- Never "fix" a weak-crypto finding by moving to another quantum-vulnerable algorithm without noting it for PQC migration (e.g. RSA-1024 to ECDSA P-256 is still harvestable later).
+
+Read `references/encryption.md` for storage and transport encryption, PQ status, actions and sources.

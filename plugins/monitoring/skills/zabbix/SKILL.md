@@ -132,10 +132,27 @@ Classic agent requires UserParameters and external scripts for database and cont
 **6. Passive proxy mode in firewalled environments**
 Passive proxy requires the server to initiate connections to the proxy. Active proxy mode is preferred since only the proxy needs outbound access.
 
+## Official Vendor Sources
+Cite and fetch only these domains for Zabbix; anything else needs owner vetting.
+- Vendor: Zabbix LLC
+- Domains: `www.zabbix.com`
+- Key pages: https://www.zabbix.com/documentation/current/en/manual/encryption, https://www.zabbix.com/documentation/current/en/manual/security/using_pre_shared_keys, https://www.zabbix.com/documentation/current/en/manual/config/secrets
+
+## Post-Quantum Cryptography (PQC)
+
+As of 2026-12, Zabbix publishes no PQC statement. Server, proxy and agent encryption (`TLSConnect`/`TLSAccept` = `cert` or `psk`) uses the OpenSSL or GnuTLS that Zabbix was built with (Zabbix 8.0 docs list OpenSSL up to 3.5.x and TLS 1.2/1.3 depending on the library; default is unencrypted). An OpenSSL 3.5+ build offers hybrid `X25519MLKEM768` by default in TLS 1.3 for certificate mode [UNVERIFIED for Zabbix builds]. The frontend is decided by its web server, and the Java gateway by its JDK.
+
+- **Always check the linked library** (`ldd $(command -v zabbix_server) | grep -Ei 'ssl|gnutls'`) on server, proxies and agents. One old agent or proxy keeps its link classical.
+- **Use PSK mode with random 256-bit keys for WAN proxy-to-server links if the build is classical.** A recorded PSK session stays protected as long as the PSK remains secret. Certificate mode relies on (EC)DHE key exchange and needs the hybrid to resist harvesting.
+- **Never leave `TLSConnect=unencrypted`** on links that cross untrusted networks. Plaintext is a bigger risk today.
+
+Read `references/encryption.md` for storage and transport encryption, PQ status, actions and sources.
+
 ## Reference Files
 
 Load these when you need deep knowledge for a specific area:
 
 - `references/architecture.md` -- Server, proxy (active/passive, proxy groups), Agent vs Agent2, frontend, database backends (PostgreSQL + TimescaleDB, MySQL), monitoring methods (SNMP, IPMI, HTTP, JMX, trapper, Prometheus), HA cluster, security hardening. Read for deployment and architecture questions.
 - `references/features.md` -- Templates (inheritance, groups, export/import), items (types, keys, preprocessing, history/trends), triggers (expressions, severity, dependencies, correlation), LLD (discovery rules, prototypes, filters, overrides, lifetime), dashboards (widgets, network maps, host groups, SLA). Read for configuration and feature questions.
+- `references/encryption.md` -- Storage (plaintext PSKs/keys, DB, vaults), transport (cert/PSK modes, libraries, unencrypted default, frontend HTTPS), PQ status, actions, sources. Read for encryption questions.
 - `references/diagnostics.md` -- Performance tuning (server processes, cache sizes, item intervals, database tuning), housekeeping, monitoring scale reference, common issues, maintenance windows, internal monitoring. Read for troubleshooting and optimization.

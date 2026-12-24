@@ -253,6 +253,17 @@ Specify `encoding="utf-8"` explicitly in Python file operations. In PowerShell, 
 **6. Running destructive operations without dry-run mode**
 Always implement `--dry-run` / `-WhatIf` for scripts that modify, delete, or move files.
 
+## Official Vendor Sources
+This is a cross-vendor routing skill: it has no single vendor. Cite each product only from the `## Official Vendor Sources` block of its own technology skill, plus approved standards hosts (`csrc.nist.gov`, `nvlpubs.nist.gov`, `www.nist.gov`, `rfc-editor.org`, `datatracker.ietf.org`, `media.defense.gov`, `www.cisa.gov`, the OWASP family). Anything else needs owner vetting.
+
+## Post-Quantum Cryptography (PQC)
+
+As of 2026-12, scripting languages and CLIs inherit PQC from their runtime's TLS/SSH stack: OpenSSL 3.5+ (Python, Node.js, curl, Ruby), Go 1.24+ (kubectl, many cloud CLIs), .NET/SChannel (PowerShell), and OpenSSH 10.0+ (ssh, scp, rsync over ssh).
+
+- Always check the linked library version in the environment that runs the script, not on your laptop.
+- Never hard-code classical-only curve/group/KEX lists in scripts; they silently disable hybrid ML-KEM.
+- See the `python`, `nodejs`, `bash`, `powershell`, `aws-cli`, `azure-cli`, and `kubectl` skills for per-tool checks; standards detail lives in the security plugin's `overview` and `pki` skills.
+
 ## Technology Skills
 
 For deep expertise in a specific technology, read:

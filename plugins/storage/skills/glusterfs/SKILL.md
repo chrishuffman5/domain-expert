@@ -78,8 +78,28 @@ Application -> VFS -> FUSE -> [Client: DHT -> AFR/EC -> Protocol/Client]
 - **Brick order matters** in distributed-replicated volumes -- bricks grouped sequentially into replica sets
 - **Never place two bricks of the same replica set on the same server**
 
+## Official Vendor Sources
+Cite and fetch only these domains for GlusterFS; anything else needs owner vetting.
+- Vendor: Gluster project
+- Domains: `docs.gluster.org`, `github.com/gluster`
+- Key pages: https://docs.gluster.org/en/latest/Administrator-Guide/SSL/, https://github.com/gluster/glusterfs/blob/devel/rpc/rpc-transport/socket/src/socket.c
+- Inherited runtimes: OpenSSL (`github.com/openssl`), OpenSSH (`www.openssh.com`) for geo-replication.
+
+## Post-Quantum Cryptography (PQC)
+
+As of 2026-12, there is no GlusterFS PQC support or roadmap. I/O and management TLS are classical even on OpenSSL 3.5, because GlusterFS pins one ECDH curve (`ssl.ec-curve`, default `prime256v1`) through `SSL_CTX_set_tmp_ecdh()`. Geo-replication inherits OpenSSH.
+
+- Always enable `client.ssl`/`server.ssl` and management `secure-access`. GlusterFS is plaintext by default, which is exposed now, not only to future quantum attackers.
+- Never assume crypto-policies `DEFAULT:PQ` reaches GlusterFS. The pinned curve overrides it. Verify bricks with `openssl s_client -groups X25519MLKEM768`, and expect a failure.
+- Run geo-replication nodes on OpenSSH 10.0+ (`mlkem768x25519-sha256`).
+- If PQ TLS cannot be negotiated, isolate brick traffic, or wrap it in IPsec with ML-KEM. Treat migration off GlusterFS as part of crypto agility.
+
+Read `references/encryption.md` for storage and transport encryption, PQ status, actions and sources. Read `references/pqc-security.md` for the exposure inventory, verification steps, and interim hardening.
+
 ## Reference Files
 
 - `references/architecture.md` -- TSP, bricks, volume types, translators, FUSE mount, NFS/SMB gateways, geo-replication, self-heal, network ports
 - `references/best-practices.md` -- Volume design, brick layout, performance tuning, monitoring with Prometheus, geo-rep setup, Kubernetes integration
 - `references/diagnostics.md` -- Heal status, split-brain resolution, brick failures, performance profiling, log analysis, common error patterns
+- `references/encryption.md` -- Storage (at-rest, key management) and transport encryption baseline, PQ status, actions, vendor sources
+- `references/pqc-security.md` -- Post-quantum exposure inventory, vendor/inherited PQC status, configuration, verification, interim hardening

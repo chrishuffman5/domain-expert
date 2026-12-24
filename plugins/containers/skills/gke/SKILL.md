@@ -306,6 +306,23 @@ gcloud container binauthz policy import policy.yaml
 
 Only allows images signed by trusted attestors. Prevents deploying unscanned or unsigned images.
 
+## Official Vendor Sources
+Cite and fetch only these domains for GKE; anything else needs owner vetting.
+- Vendor: Google Cloud (Google Kubernetes Engine), plus the Kubernetes project for upstream components
+- Domains: `cloud.google.com`, `docs.cloud.google.com`, `kubernetes.io`, `github.com/kubernetes`
+- Key pages: https://docs.cloud.google.com/kubernetes-engine/docs/concepts/control-plane-security, https://docs.cloud.google.com/kubernetes-engine/docs/how-to/encrypting-secrets, https://docs.cloud.google.com/docs/security/encryption-in-transit
+
+## Post-Quantum Cryptography (PQC)
+
+As of 2026-12, Google states `*.googleapis.com` endpoints offer hybrid ML-KEM key exchange, Application/proxy load balancers offer `X25519MLKEM768` for TLS 1.3 by default since October 2026, Cloud KMS has GA ML-KEM/ML-DSA/SLH-DSA keys, and "GKE service mesh" PQC is on the 2026/2027 roadmap. No GKE-specific statement covers the cluster API endpoint, but GKE 1.33+ runs Go 1.24+ Kubernetes, which defaults to `X25519MLKEM768`.
+
+- Always verify the cluster endpoint with `openssl s_client -connect <endpoint>:443 -tls1_3 -groups X25519MLKEM768` (OpenSSL 3.5+), and keep gcloud/kubectl on current Go 1.24+ builds. Why: mixed versions silently fall back to classical key exchange.
+- Always verify GKE Gateway/Ingress load balancers are not deferring post-quantum TLS. Why: it is on by default, but an SSL policy with `post-quantum-key-exchange: DEFERRED` turns it off until October 2027.
+- Prefer Cloud KMS-backed application-layer Secrets encryption. Binary Authorization PKIX attestors accept `ML_DSA_65` (v1 API `SignatureAlgorithm`, checked 2026-12-05), so plan ML-DSA KMS keys for attestors once your signing tooling produces them.
+
+Read `references/encryption.md` for storage and transport encryption, PQ status, actions and sources. See the `kubernetes` skill's PQC section for Go inheritance, etcd, and verification detail.
+
 ## Reference Files
 
 - `references/architecture.md` -- Autopilot internals, Standard mode details, Config Sync architecture, Policy Controller deep dive, multi-cluster networking, storage, security model. Read for architecture and design questions.
+- `references/encryption.md` -- Storage and transport encryption baseline, PQ status, actions, vendor sources. Read for encryption-at-rest, TLS/mTLS, or quantum-safe questions.

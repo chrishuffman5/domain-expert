@@ -316,6 +316,26 @@ Workflow for RF alerts in SOC:
 4. If actionable: Create SOC ticket with RF context attached; proceed to investigation
 5. If not actionable (false positive, out of scope): Dismiss; provide feedback to RF (improves model)
 
+## Official Vendor Sources
+Cite and fetch only these domains for Recorded Future; anything else needs owner vetting.
+- Vendor: Recorded Future
+- Domains: `www.recordedfuture.com`, `support.recordedfuture.com`, `go.recordedfuture.com`, `assets.recordedfuture.com`
+- Key pages: https://www.recordedfuture.com/legal/faq , https://www.recordedfuture.com/research/quantum-risk-explained
+
+## Post-Quantum Cryptography (PQC)
+
+As of 2026-12-04, Recorded Future (Insikt Group) publishes strategic research on quantum risk ("Quantum Risk Explained: What, When, How?", located via search, not fetched). No PQC-specific product feature or platform PQC transport statement was found; the security FAQ (https://www.recordedfuture.com/legal/faq, fetched 2026-12-05) states TLS 1.2 in transit and does not mention quantum. API and portal traffic inherits PQC from Recorded Future's endpoints and your client's TLS library.
+
+- Always use Recorded Future's quantum-risk research for board and strategic briefings on harvest-now-decrypt-later, and cite it as vendor analysis, not as a timeline fact.
+- Always run integrations (SIEM/SOAR connectors, API scripts) on runtimes that offer hybrid ML-KEM (OpenSSL 3.5+, Go 1.24+, Python on OpenSSL 3.5) so they benefit when the endpoint does.
+- See the `threat-intel` skill for CTI framing and the `pki` skill for standards.
+
+Source: https://www.recordedfuture.com/research/quantum-risk-explained (located via search 2026-12-05, not fetched).
+
+Read `references/encryption.md` for storage and transport encryption, PQ status, actions and sources.
+
+
 ## Reference Files
 
+- `references/encryption.md` -- Storage and transport encryption baseline, post-quantum status, actions and vendor sources.
 - `references/architecture.md` -- Recorded Future Intelligence Cloud architecture, data collection pipeline, AI/NLP processing, Collective Insights mechanism, Intelligence Graph entity relationships, risk scoring algorithm, and integration architecture with SIEM/SOAR platforms.

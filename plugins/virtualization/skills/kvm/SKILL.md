@@ -292,13 +292,31 @@ echo 0 > /proc/sys/net/bridge/bridge-nf-call-iptables
 **10. Not testing migration compatibility before production**
 CPU feature mismatches between hosts cause migration failures. Use `cpu mode='host-model'` for migration safety, or ensure identical CPU generations.
 
+## Official Vendor Sources
+Cite and fetch only these domains for KVM/QEMU/libvirt; anything else needs owner vetting.
+- Vendor: KVM, QEMU and libvirt projects; Red Hat for RHEL hosts (Debian and SUSE only for their own distributions)
+- Domains: `linux-kvm.org`, `www.qemu.org`, `libvirt.org`, `access.redhat.com`, `docs.redhat.com`, `www.redhat.com`, `www.debian.org`, `www.suse.com`
+- Key pages: https://libvirt.org/migration.html, https://www.libvirt.org/manpages/virsh.html, https://access.redhat.com/security/pqc/rhel
+
+## Post-Quantum Cryptography (PQC)
+
+As of 2026-12, KVM/libvirt/QEMU have no PQC settings of their own: `qemu+tls://` and `virsh migrate --tls` use the host's GnuTLS, `qemu+ssh://` uses OpenSSH. RHEL 10.1+ hosts negotiate hybrid ML-KEM by default (TLS and SSH), RHEL 9.7 needs `DEFAULT:PQ`, Debian 13/Ubuntu 25.10+ get `mlkem768x25519-sha256` SSH; GnuTLS PQ on Debian/Ubuntu is [UNVERIFIED].
+
+- Always encrypt live migration (`--tls` or SSH-tunnelled). Why: default TCP migration sends guest memory, including secrets and keys, in plaintext.
+- Never set `tls_priority`, QEMU `priority=` or SSH `KexAlgorithms` overrides that drop ML-KEM groups; let crypto-policies/upstream defaults decide.
+- Always upgrade migration peers together; a PQ host paired with an older one silently negotiates classical key exchange.
+
+Read `references/encryption.md` for storage and transport encryption, PQ status, actions and sources; read `references/pqc-security.md` for the per-distribution matrix, GnuTLS group names, verification commands, and interim hardening.
+
 ## Reference Files
 
 Load these when you need deep knowledge for a specific area:
 
 - `references/architecture.md` -- KVM kernel module, QEMU emulation, libvirt daemons, storage pools, networking models, XML domain definition. Read for "how does X work" questions.
 - `references/best-practices.md` -- VirtIO configuration, hugepages, CPU pinning, NUMA tuning, cache modes, I/O threads, security. Read for design and operations questions.
+- `references/pqc-security.md` -- Post-quantum status inherited from host GnuTLS/OpenSSH, migration and remote-access encryption, verification. Read for quantum-readiness or migration/TLS hardening questions.
 - `references/diagnostics.md` -- virt-top monitoring, domstats, KVM debugfs, QEMU logs, troubleshooting common failures. Read when troubleshooting.
+- `references/encryption.md` -- Storage and transport encryption baseline (disk/VM encryption, key providers, management TLS, migration encryption), PQ status, actions and vendor sources. Read for encryption-at-rest, TLS or migration-encryption questions.
 
 ## Script Library
 

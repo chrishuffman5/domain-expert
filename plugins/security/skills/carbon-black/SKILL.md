@@ -370,3 +370,20 @@ Broadcom acquired VMware (and Carbon Black) in November 2023. Key considerations
 - **Support**: Support is now through Broadcom support channels
 
 For new EDR deployments, compare CB against CrowdStrike Falcon, SentinelOne, or Microsoft Defender for Endpoint with explicit attention to vendor stability and roadmap.
+
+## Official Vendor Sources
+Cite and fetch only these domains for Carbon Black; anything else needs owner vetting.
+- Vendor: Broadcom (Carbon Black)
+- Domains: `techdocs.broadcom.com`, `knowledge.broadcom.com`, `docs.broadcom.com`, `developer.carbonblack.com`
+- Key pages: https://techdocs.broadcom.com/us/en/carbon-black/cloud/carbon-black-cloud-sensors/index/cbc-sensor-installation-guide-tile/GUID-8DD05446-4094-4019-AA0C-D2ED1CB15FC0-en/GUID-E304D9FC-8B74-4139-BA11-1825B07F4CC2-en.html, https://knowledge.broadcom.com/external/article/288254/edr-is-the-solr-data-at-rest-encrypted.html
+
+## Post-Quantum Cryptography (PQC)
+
+As of 2026-12, Broadcom's Carbon Black Cloud Cryptographic Protocol Requirements list TLS 1.2/1.3 suites with ECDHE key exchange only and no PQC statement (fetched 2026-12-05), so sensor-to-cloud TLS is classical. Sensor signing is Broadcom-controlled; no PQC statement was found for it. On-prem EDR servers terminate TLS on infrastructure you run.
+
+- Always confirm the sensor-backend TLS groups and code-signing algorithm with Broadcom support. Treat this as part of the roadmap-uncertainty review below.
+- For self-hosted Carbon Black EDR servers, always enforce TLS 1.3 and put a PQC-capable reverse proxy or OS crypto policy in front of the console where supported. The server's bundled TLS stack decides whether ML-KEM is possible [UNVERIFIED].
+- Use Live Query (osquery) to inventory OpenSSL and OpenSSH package versions on endpoints that cannot negotiate ML-KEM. Carbon Black has no native crypto/CBOM inventory [UNVERIFIED].
+- See the `pki` skill for certificate migration.
+
+Read `references/encryption.md` for storage and transport encryption, PQ status, actions and sources.

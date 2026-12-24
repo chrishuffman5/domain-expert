@@ -411,3 +411,21 @@ In Snyk Web UI → Reports:
 - Limit depth: `--detection-depth=4`
 - Exclude directories: `--exclude=node_modules,vendor,build`
 - Specify target file directly for critical paths
+
+---
+
+## Official Vendor Sources
+Cite and fetch only these domains for Snyk Open Source; anything else needs owner vetting.
+- Vendor: Snyk
+- Domains: `docs.snyk.io`, `snyk.io`, `static.snyk.io`, `security.snyk.io`
+- Key pages: https://docs.snyk.io/snyk-data-and-governance/how-snyk-handles-your-data, https://docs.snyk.io/developer-tools/snyk-cli/snyk-cli/commands/sbom
+
+## Post-Quantum Cryptography (PQC)
+
+As of 2026-12, Snyk Open Source has no documented PQC policy or CBOM output (vendor search 2026-12-04); its value for PQC is dependency version tracking.
+
+- Always flag crypto-provider versions that predate PQC: OpenSSL < 3.5, Go toolchain < 1.24, JDK < 24, Node < 22.20 / 24.9 (bundled OpenSSL 3.5), .NET < 10, and old BouncyCastle/pyca/cryptography lines.
+- Always export SBOMs in the newest CycloneDX format your CLI supports; CycloneDX 1.6 is the first version with `cryptographic-asset` components (the examples above use `cyclonedx1.4+json`; prefer `cyclonedx1.6+json`, supported by `snyk sbom` on Enterprise plans, CLI 1.1071.0+, per Snyk docs 2026-12-05).
+- Never expect an SBOM to show which algorithms are used; pair with SAST inventory (see the `appsec` skill).
+
+Read `references/encryption.md` for storage and transport encryption, PQ status, actions and sources.

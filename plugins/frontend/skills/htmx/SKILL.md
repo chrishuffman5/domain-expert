@@ -183,10 +183,27 @@ Use `htmx:afterSwap` event to reinitialize date pickers, tooltips, etc.
 **10. Response not HTML**
 If server returns JSON, HTMX inserts raw text. Verify Content-Type is `text/html`.
 
+## Official Vendor Sources
+Cite and fetch only these domains for htmx; anything else needs owner vetting.
+- Vendor: htmx project (Big Sky Software)
+- Domains: `htmx.org`, `github.com/bigskysoftware`
+- Key pages: https://htmx.org/docs/#security, https://htmx.org/reference/
+
+## Post-Quantum Cryptography (PQC)
+
+As of 2026-12, HTMX issues ordinary browser requests to your server, so its PQC posture is the browser's (the browser decides its side) plus whatever backend or proxy terminates TLS for the hypermedia endpoints.
+
+- Always include every origin `hx-get`/`hx-post` reach, plus SSE and WebSocket extension endpoints (`wss://` uses the same TLS handshake), in the check.
+- Put PQC work in the backend runtime or reverse proxy (see `nginx`); there is nothing to configure in HTMX.
+- Never add RSA encryption of fields in `htmx:configRequest` handlers; TLS already covers the request.
+
+Read `references/encryption.md` for storage and transport encryption, PQ status, actions and sources.
+
 ## Reference Files
 
 - `references/architecture.md` -- Attributes, swap strategies, OOB, request/response model, extensions
 - `references/best-practices.md` -- Progressive enhancement, backend integration, scripting companions, security
+- `references/encryption.md` -- History cache in localStorage, CSRF headers, `selfRequestsOnly`, TLS/PQ ownership, actions and sources
 - `references/diagnostics.md` -- Request debugging, swap issues, extension conflicts
 
 ## Pattern Guides

@@ -169,6 +169,23 @@ Manual forwarder configuration does not scale. Use Deployment Server with server
 | Pricing | Per-GB ingest or workload | Per-GB/day license |
 | Apps | Splunk-vetted only | Any app |
 
+## Official Vendor Sources
+Cite and fetch only these domains for Splunk; anything else needs owner vetting.
+- Vendor: Splunk, a Cisco company
+- Domains: `help.splunk.com`, `docs.splunk.com`, `www.splunk.com`
+- Key pages: https://help.splunk.com/en/splunk-enterprise/administer/manage-users-and-security/10.4/install-splunk-enterprise-securely/about-tls-encryption-and-cipher-suites, https://www.splunk.com/en_us/legal/splunk-observability-security-exhibit.html
+
+## Post-Quantum Cryptography (PQC)
+
+As of 2026-12, Splunk Enterprise 10.4+ supports ML-KEM key exchange on TLS 1.3 only. It offers hybrid `X25519MLKEM768`, `SecP256r1MLKEM768` and `SecP384r1MLKEM1024`, plus pure `MLKEM*` groups, for HEC, S2S forwarding, Splunk Web and the management port. Exceptions: not in FIPS mode, KV Store or the CLI. Splunk 10.0 to 10.3 is classical. No Splunk Cloud Platform PQC statement was found.
+
+- **Always set it explicitly** in `server.conf`: `[sslConfig] sslVersions = tls1.3` and `[tls1.3] groups = X25519MLKEM768, SecP256r1MLKEM768, X25519`. Keep one classical group during migration.
+- **Always upgrade both ends.** A 10.4 indexer with a pre-10.4 forwarder negotiates classical. S2S and HEC carry raw events, so they are the top harvest-now-decrypt-later priority.
+- **Never enable FIPS mode where PQC is required** until Splunk ships a validated PQC-capable module. Document the trade-off.
+- **Verify**: `openssl s_client -connect idx:9997 -tls1_3 -groups X25519MLKEM768`. The `splunk` skill in the security plugin covers configuration and detection content in depth. Source: Splunk docs, "Post-quantum cryptography support in Splunk Enterprise 10.4" (help.splunk.com).
+
+Read `references/encryption.md` for storage and transport encryption, PQ status, actions and sources.
+
 ## Reference Files
 
 Load these when you need deep knowledge for a specific area:
@@ -176,4 +193,5 @@ Load these when you need deep knowledge for a specific area:
 - `references/architecture.md` -- Core components (Search Head, Indexer, Forwarder), distributed architecture (Indexer Cluster, SHC), data pipeline (input/parsing/indexing/search), bucket lifecycle, SmartStore, Splunk Cloud vs Enterprise. Read for deployment and architecture questions.
 - `references/spl.md` -- SPL command reference (streaming, transforming, generating, orchestrating), subsearch, macros, and 15+ real-world SPL examples covering error analysis, anomaly detection, log correlation, regex extraction, and SLA calculation. Read for query construction.
 - `references/features.md` -- Data ingestion (monitor inputs, HEC, syslog/SC4S, scripted/modular inputs, props.conf, transforms.conf), dashboards (SimpleXML, Dashboard Studio, tokens, drilldown), alerting (saved searches, types, actions, throttling), ITSI (services, KPIs, Glass Tables, Episode Review, Adaptive Thresholds). Read for feature and configuration questions.
+- `references/encryption.md` -- Storage (Enterprise, Observability Cloud AES-256), transport (10.4 TLS defaults, Observability TLS 1.2+), PQ status, actions, sources. Read for encryption questions.
 - `references/cost.md` -- License model (GB/day), forwarder filtering, summary indexing, data model acceleration, SmartStore, tiered retention, volume monitoring queries. Read for cost and license optimization.

@@ -243,7 +243,8 @@ Encrypt sensitive values with SOPS:
 
 ```bash
 # Install plugin
-helm plugin install https://github.com/jkroepke/helm-secrets
+# helm-secrets is a community plugin, not published by the Helm project; vet its source first
+helm plugin install <helm-secrets-plugin-repo-url>
 
 # Encrypt a values file
 helm secrets enc secrets.yaml

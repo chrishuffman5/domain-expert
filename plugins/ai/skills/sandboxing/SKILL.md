@@ -193,12 +193,30 @@ Only the built-in Bash sandbox is enforceable by Claude Code itself, via managed
 
 Boolean keys are managed-wins. **Array keys merge across scopes**, so developers can still widen `excludedCommands`, `allowRead`, and `allowedDomains` unless you set the `allowManaged*Only` locks — and `excludedCommands` has no such lock at all, so keep that list short. Containers and VMs are enforced only by device management/software allowlisting, never by the CLI. Scope managed sandbox config to macOS/Linux; native Windows fleets need WSL2 or a container.
 
+## Official Vendor Sources
+Cite and fetch only these domains for agent sandboxing; cite each vendor only for its own product; anything else needs owner vetting.
+- Vendors: Anthropic (Claude Code sandbox, `srt`, dev container); OpenAI (Codex sandbox); Dev Containers spec (`devcontainer.json`)
+- Domains: `code.claude.com`, `www.anthropic.com/engineering`, `github.com/anthropic-experimental`, `github.com/anthropics`, `learn.chatgpt.com`, `containers.dev`
+- Key pages: https://code.claude.com/docs/en/sandboxing, https://code.claude.com/docs/en/agent-sdk/secure-deployment, https://github.com/anthropic-experimental/sandbox-runtime, https://learn.chatgpt.com/docs/agent-approvals-security
+
+## Post-Quantum Cryptography (PQC)
+
+As of 2026-12, sandboxes add no crypto, but egress proxies decide PQC for everything inside: a CONNECT-only `HTTPS_PROXY` keeps end-to-end TLS (client and server negotiate the group), while a TLS-terminating proxy (credential injection, `tlsTerminate`, mitmproxy/Envoy/Squid bump) re-terminates both legs and its own TLS library chooses the groups.
+
+- Always verify a terminating proxy offers hybrid `X25519MLKEM768` on both the agent leg and the upstream leg; an older proxy build silently downgrades every agent to classical key exchange.
+- Prefer CONNECT tunnels when no inspection is needed; they leave PQ negotiation to the agent runtime (OpenSSL 3.5+; Node.js per the `cli-scripting:nodejs` skill; Go 1.24+ with `go.mod` `go` >= 1.24).
+- Treat the proxy's interception CA as a long-lived, high-value signing key: short lifetime, restricted scope, rotation plan.
+- Verify from inside the sandbox: `openssl s_client -connect <host>:443 -tls1_3 -groups X25519MLKEM768`; a failure inside but success outside means the proxy is stripping the hybrid group.
+
+Read `references/encryption.md` for storage and transport encryption, PQ status, actions and sources.
+
 ## Reference files
 
 - `references/bash-sandbox-config.md` — full `sandbox.*` settings schema: filesystem prefix and precedence rules, `filesystem.disabled`, credential deny/mask (`extract`, `injectHosts`, `onExtractNoMatch`), network options, escape hatch, troubleshooting table. Read before writing any sandbox settings block.
 - `references/sandbox-runtime.md` — `srt` install/CLI/library use, complete config schema, Seatbelt vs bubblewrap vs Windows WFP mechanics, dual-proxy egress design, documented limitations. Read when isolating MCP servers/hooks or when a container is not an option.
 - `references/devcontainer-isolation.md` — devcontainer.json security properties, auth persistence, org policy delivery, and `init-firewall.sh` rule-by-rule. Read when building or reviewing a containerized dev environment.
 - `references/egress-and-secrets.md` — hardened `docker run` flags, gVisor/Firecracker/cloud topology, credential-injection proxy patterns, the full Claude Code egress domain table, proxy/CA/mTLS env vars. Read for any network-policy or secrets question.
+- `references/encryption.md` — secrets exposure inside each boundary, egress proxy TLS (CONNECT vs `tlsTerminate`), PQC status, actions and sources.
 - `references/codex-sandbox.md` — OpenAI Codex CLI sandbox modes, approval policy interaction, and managed `requirements.toml`. Read for cross-vendor or multi-agent fleet questions; for Codex operation beyond isolation, go to the `codex` skill.
 - `references/versions/claude-code-2.1.md` — which sandbox feature landed in which Claude Code 2.1.x release. Read before recommending a feature to a pinned fleet.
 

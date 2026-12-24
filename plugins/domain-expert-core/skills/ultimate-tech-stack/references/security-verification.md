@@ -52,9 +52,7 @@ Use the exact edition and artifacts that will run in production. A repository li
 - [NIST Contingency Planning Guide (SP 800-34 Rev. 1)](https://csrc.nist.gov/pubs/sp/800/34/r1/upd1/final)
 - [NIST Incident Response Recommendations (SP 800-61 Rev. 3)](https://csrc.nist.gov/pubs/sp/800/61/r3/final)
 - [NIST Key Management Recommendations (SP 800-57 Part 1 Rev. 5)](https://csrc.nist.gov/pubs/sp/800/57/pt1/r5/final)
-- [SLSA supply-chain framework](https://slsa.dev/)
 - [OpenSSF Scorecard](https://scorecard.dev/)
-- [CycloneDX specification](https://cyclonedx.org/specification/overview/)
 - [Sigstore Cosign documentation](https://docs.sigstore.dev/cosign/)
 
 ### Application and identity
@@ -105,7 +103,6 @@ Use the exact edition and artifacts that will run in production. A repository li
 - [Linkerd release channels](https://linkerd.io/releases/)
 - [OpenTofu repository and license](https://github.com/opentofu/opentofu)
 - [HashiCorp licensing FAQ](https://www.hashicorp.com/en/bsl)
-- [GNU Affero General Public License text](https://www.gnu.org/licenses/agpl-3.0.en.html)
 - [OSI AGPL-3.0 entry](https://opensource.org/license/agpl-v3)
 - [Apache CloudStack](https://cloudstack.apache.org/)
 - [OpenStack](https://www.openstack.org/)

@@ -229,6 +229,24 @@ ansible-playbook site.yml --vault-id dev@prompt --vault-id prod@/path/to/prod_pa
 | `ansible.builtin.command` / `shell` | Run commands | **Use as last resort** — not idempotent |
 | `ansible.builtin.debug` | Debugging | Print variables, messages |
 
+## Official Vendor Sources
+Cite and fetch only these domains for Ansible; anything else needs owner vetting.
+- Vendor: Red Hat (Ansible project and Ansible Automation Platform)
+- Domains: `docs.ansible.com`, `docs.redhat.com`, `access.redhat.com`, `github.com/ansible`
+- Embedded runtimes: `www.openssh.com`, `www.paramiko.org`, `openssl-library.org`
+- Key pages: https://docs.ansible.com/projects/ansible/latest/vault_guide/vault_using_encrypted_content.html, https://docs.ansible.com/ansible/latest/vault_guide/vault_encrypting_content.html, https://access.redhat.com/security/pqc/rhel
+
+## Post-Quantum Cryptography (PQC)
+
+As of 2026-12, Ansible has no PQC setting of its own: SSH key exchange is decided by the control node's (or execution environment's) OpenSSH client and each target's `sshd` (OpenSSH 10.0 defaults to hybrid `mlkem768x25519-sha256`), and WinRM/API traffic by the control node's OpenSSL (3.5+ offers `X25519MLKEM768`). SSH host/user keys and Ansible collection signatures stay classical; Ansible Vault is symmetric AES-256 and not a quantum priority.
+
+- Always build control nodes and EEs on OpenSSH 10+ / OpenSSL 3.5+ (RHEL 10.1+, Debian 13, Ubuntu 26.04); pushed modules and `become` secrets are harvest-now-decrypt-later targets.
+- Always use the `ssh` connection plugin for sensitive hosts; `paramiko` offers PQ KEX only from 5.1.0 with an ML-KEM-capable `cryptography`.
+- Use Ansible itself to roll out PQ policy fleet-wide (`update-crypto-policies --set DEFAULT:PQ` on RHEL 9.7, validated `sshd` `KexAlgorithms` drop-ins), and verify with `-vvvv` (`kex: algorithm`).
+- Windows targets: SChannel hybrid groups are off by default; WinRM stays classical until enabled (see the `os` plugin's `windows-server` skill).
+
+Read `references/pqc-security.md` for the exposure inventory, `ansible.cfg`/inventory KEX pinning, rollout playbook, and verification commands. Read `references/encryption.md` for storage and transport encryption, PQ status, actions and sources.
+
 ## Version-Specific Guidance
 
 | Version | Reference | What's new |
@@ -243,6 +261,8 @@ ansible-playbook site.yml --vault-id dev@prompt --vault-id prod@/path/to/prod_pa
 - `references/best-practices.md` — Playbook organization, idempotency patterns, performance tuning, security hardening, testing with Molecule
 - `references/diagnostics.md` — Connection failures (SSH, WinRM), module errors, variable resolution issues, performance debugging
 - `references/aap-platform.md` — Ansible Automation Platform (AAP) / Tower platform management: Controller, Private Automation Hub, EDA, Receptor mesh, Execution Environments, RBAC, workflows, credentials, API usage, backup/restore, upgrades, and troubleshooting
+- `references/pqc-security.md` — Post-quantum exposure inventory, inherited PQC status, configuration, verification, interim hardening
+- `references/encryption.md` — Vault cipher/KDF, transport channels (SSH, WinRM, AAP), PQ status, actions, sources
 
 ## Diagnostic Scripts
 

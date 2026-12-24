@@ -296,3 +296,18 @@ ORDER (sale_date, region_id);
 | **Data format** | Internal columnstore | Parquet, Delta Lake, CSV, JSON in ADLS Gen2 |
 | **Schema** | Traditional DDL, indexes, statistics | External tables, views over OPENROWSET |
 | **DML support** | Full INSERT/UPDATE/DELETE/MERGE | Read-only (plus CETAS for write) |
+
+## Official Vendor Sources
+Cite and fetch only these domains for Azure Synapse Analytics; anything else needs owner vetting.
+- Vendor: Microsoft
+- Domains: `learn.microsoft.com`
+- Key pages: https://learn.microsoft.com/en-us/azure/synapse-analytics/guidance/security-white-paper-data-protection, https://learn.microsoft.com/en-us/azure/synapse-analytics/security/workspaces-encryption
+
+## Post-Quantum Cryptography (PQC)
+
+**Status (vendor docs, 2026-12-04):** No vendor PQ statement. Workspace customer-managed keys are RSA 2048/3072 (asymmetric wrap); double encryption is creation-time only.
+
+- Choose double encryption and an RSA 3072 CMK at workspace creation.
+- Inventory TDE protectors and workspace CMKs.
+
+Read `references/encryption.md` for storage encryption, TLS settings, PQ status, actions and sources.

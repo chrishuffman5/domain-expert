@@ -10,11 +10,12 @@
 - IPsec: AES-256-GCM-16 (ESP)
 - PFS: Always enable; DH Group 20
 
-### CNSA 2.0 (Post-Quantum, Transition by 2033)
-- Key Exchange: ML-KEM-1024 (FIPS 203) -- hybrid with ECP-384 during transition
-- Digital Signatures: ML-DSA-87 (FIPS 204)
-- Hash/PRF: SHA-384 (still compliant)
-- StrongSwan 6.x adds ML-KEM support
+### CNSA 2.0 (Post-Quantum; NSA dates for VPN equipment: support/prefer by 2026, exclusive by 2030)
+- Key Exchange: ML-KEM-1024 (FIPS 203) -- hybrid with ECP-384 via RFC 9370 additional key exchange during transition
+- Digital Signatures: ML-DSA-87 (FIPS 204) -- IKEv2 PQ authentication is still IETF draft
+- Hash/PRF: SHA-384 (still compliant); AES-256 symmetric
+- Interim: RFC 8784 post-quantum preshared keys (PPK) where peers lack ML-KEM
+- Details, vendor matrix and config: `pqc-security.md`
 
 ### Deprecated (Do Not Use)
 - DH Groups 1-5, 22-24

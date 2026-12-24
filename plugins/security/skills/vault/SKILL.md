@@ -223,7 +223,7 @@ vault write transit/rewrap/my-key ciphertext="vault:v1:..."
 vault write transit/keys/my-key/config min_decryption_version=2
 ```
 
-Key types: `aes256-gcm96` (default), `aes128-gcm96`, `chacha20-poly1305`, `rsa-2048`, `rsa-4096`, `ecdsa-p256`, `ed25519`.
+Key types: `aes256-gcm96` (default), `aes128-gcm96`, `chacha20-poly1305`, `rsa-2048`, `rsa-4096`, `ecdsa-p256`, `ed25519`; post-quantum signing (Enterprise): `ml-dsa`, `slh-dsa`, `hybrid` (see Post-Quantum Cryptography below).
 
 ### AWS, Azure, GCP Secret Engines
 
@@ -427,6 +427,23 @@ Audit logs are HMAC-hashed (salted). Sensitive values are hashed, not plaintext.
 | **HSM Auto-Unseal** | PKCS#11 HSM for root key protection |
 | **FIPS 140-3** | FIPS-compliant build |
 
+## Official Vendor Sources
+Cite and fetch only these domains for HashiCorp Vault; anything else needs owner vetting.
+- Vendor: HashiCorp (an IBM company); Go runtime facts from the Go project
+- Domains: `developer.hashicorp.com`, `hashicorp.com`, `github.com/hashicorp`, `go.dev`
+- Key pages: https://developer.hashicorp.com/vault/docs/internals/security, https://developer.hashicorp.com/vault/docs/concepts/seal, https://developer.hashicorp.com/vault/docs/configuration/listener/tcp, https://developer.hashicorp.com/vault/api-docs/secret/pki
+
+## Post-Quantum Cryptography (PQC)
+
+As of 2026-12, Vault's TLS listeners negotiate hybrid `X25519MLKEM768` on TLS 1.3 with no configuration (Go TLS stack; since 1.19.4/1.20.0), Transit offers Enterprise `ml-dsa`, `slh-dsa`, and `hybrid` signing keys (experimental in 1.19 to 1.21), and the PKI engine issues ML-DSA certificates from 2.2.0. Transit has no ML-KEM encryption keys.
+
+- Always set `tls_min_version = "tls13"` on listeners where clients allow it. Hybrid ML-KEM groups exist only in TLS 1.3, and TLS 1.2 sessions stay harvest-now-decrypt-later exposed.
+- Never set `GODEBUG=tlsmlkem=0` on Vault, Agent, or VSO except as a temporary middlebox workaround. It silently turns off PQ key exchange for the whole process.
+- Always keep Transit encryption on `aes256-gcm96`. Never encrypt long-lived data with `rsa-*` Transit keys, because RSA-OAEP ciphertext can be decrypted later.
+- Run ML-DSA PKI as a parallel issuer or mount, not a replacement. Most relying parties cannot validate ML-DSA chains yet, and Vault does not serve OCSP for ML-DSA issuers.
+
+Read `references/pqc-security.md` for the exposure inventory, Transit/PKI PQC commands, version history, verification commands, and gaps. Read `references/encryption.md` for storage and transport encryption, PQ status, actions and sources.
+
 ## Reference Files
 
 Load these for deep knowledge on specific topics:
@@ -435,7 +452,9 @@ Load these for deep knowledge on specific topics:
 - `references/best-practices.md` — Secret engine patterns, auth method selection guide, policy design, audit compliance, dynamic secrets patterns, PKI engine deployment, Transit engine usage, Vault Agent templates, VSO patterns.
 - `references/pki-engine.md` — Full PKI secret engine walkthrough: root/intermediate CA generation, URL config, roles, and certificate issuance.
 - `references/vault-agent.md` — Full Vault Agent HCL configuration example and template syntax.
+- `references/pqc-security.md` — Post-quantum status by version, hybrid TLS listener behaviour, Transit ML-DSA/SLH-DSA/hybrid keys, PKI ML-DSA issuers, verification and interim hardening.
 - `references/vso-examples.md` — Full Vault Secrets Operator manifests (VaultAuth, VaultStaticSecret, VaultDynamicSecret).
+- `references/encryption.md` — Storage and transport encryption baseline (at-rest keys, TLS defaults), PQ status summary, actions, vendor sources.
 
 ## Diagnostic Scripts
 

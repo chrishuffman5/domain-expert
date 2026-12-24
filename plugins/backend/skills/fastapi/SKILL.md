@@ -322,6 +322,22 @@ async def validation_handler(request, exc):
 4. **`response_model` with ORM objects + missing `from_attributes=True`** -- Results in empty responses or validation errors.
 5. **Overly deep dependency chains** -- FastAPI resolves the full graph per request. Keep dependency depth under 4-5 levels.
 
+## Official Vendor Sources
+Cite and fetch only these domains for FastAPI; anything else needs owner vetting.
+- Vendor: FastAPI (runtime: Python Software Foundation)
+- Domains: `fastapi.tiangolo.com`, `github.com/fastapi`, `docs.python.org`
+- Key pages: https://fastapi.tiangolo.com/deployment/https/, https://fastapi.tiangolo.com/deployment/concepts/, https://fastapi.tiangolo.com/deployment/docker/
+
+## Post-Quantum Cryptography (PQC)
+
+As of 2026-12, FastAPI has no PQC-specific features; TLS is terminated by uvicorn/hypercorn (Python `ssl`) or a reverse proxy, and hybrid `X25519MLKEM768` is negotiated only when the interpreter links OpenSSL 3.5+. Outbound `httpx` calls inherit the same OpenSSL.
+
+- Always verify PQ TLS where it terminates: the proxy/LB in production, `ssl.OPENSSL_VERSION` in the container when uvicorn serves `--ssl-certfile` directly.
+- Keep OAuth2/JWT (PyJWT) signing keys asymmetric, short-lived, and rotated via JWKS; ML-DSA JOSE (RFC 9964) library support is unconfirmed.
+- See the `python` skill in the cli-scripting plugin for `ssl` group configuration and the `cryptography` package's ML-KEM/ML-DSA support.
+
+Read `references/encryption.md` for storage (secrets, sessions) and transport (TLS termination proxy, forwarded headers, outbound) encryption, PQ status, actions and sources.
+
 ## Reference Files
 
 Load these for deep knowledge on specific topics:
@@ -329,3 +345,4 @@ Load these for deep knowledge on specific topics:
 - `references/architecture.md` -- ASGI internals, Starlette foundation, Pydantic v2 (BaseModel, Field, validators, discriminated unions), dependency injection (Depends, yield, sub-dependencies, override), request lifecycle, OpenAPI generation, response model handling. **Load when:** architecture questions, Pydantic model design, DI mechanics, OpenAPI customization.
 - `references/best-practices.md` -- Project structure, repository/service pattern, auth flows (JWT, OAuth2 scopes), database patterns (async SQLAlchemy, session management, Alembic), testing (TestClient, dependency overrides, database isolation), deployment (Uvicorn, Gunicorn workers, Docker), caching, background tasks, error handling. **Load when:** "how should I structure", auth implementation, database setup, testing strategy, deployment configuration.
 - `references/diagnostics.md` -- Common errors (422 validation, Pydantic v1-to-v2 migration, async pitfalls, dependency resolution), debugging techniques, performance profiling, async database issues. **Load when:** troubleshooting errors, debugging validation failures, diagnosing performance problems.
+- `references/encryption.md` -- TLS termination proxy, forwarded headers, secret/session handling, outbound TLS, PQ status, actions, sources. **Load when:** encryption, HTTPS deployment, TLS or compliance questions.

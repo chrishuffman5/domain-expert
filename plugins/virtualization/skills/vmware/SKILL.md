@@ -288,6 +288,22 @@ vDS provides NetIOC, LACP, port mirroring, and centralized management. There is 
 **10. Not testing backup restores**
 VADP backups with CBT can have silent integrity issues. Regularly test full VM restores in an isolated environment.
 
+## Official Vendor Sources
+Cite and fetch only these domains for VMware vSphere; anything else needs owner vetting.
+- Vendor: Broadcom (VMware by Broadcom)
+- Domains: `techdocs.broadcom.com`, `knowledge.broadcom.com`, `blogs.vmware.com`
+- Key pages: https://techdocs.broadcom.com/us/en/vmware-cis/vsphere/vsphere/8-0/vsphere-security/virtual-machine-encryption/how-vmcrypt-protects-your-environment.html, https://techdocs.broadcom.com/us/en/vmware-cis/vsphere/vsphere/8-0/vsphere-security/virtual-machine-encryption/encrypted-vsphere-vmotion.html, https://techdocs.broadcom.com/us/en/vmware-cis/vsphere/vsphere/8-0/vsphere-security/managing-tls-protocol-configuration-with-the-tls-reconfiguration-utility/managing-vsphere-tls.html
+
+## Post-Quantum Cryptography (PQC)
+
+As of 2026-12, no Broadcom statement of ML-KEM key exchange or ML-DSA certificates for ESXi, vCenter, KMIP key providers or VCF was located [UNVERIFIED]; treat the management plane as classical TLS. Data paths can already be made symmetric (encrypted vMotion, vSAN data-in-transit encryption, XTS-AES-256 VM encryption), which leaves TLS control channels and KMIP as the harvest-now-decrypt-later exposure.
+
+- Always set encrypted vMotion to `required` for sensitive VMs and enable vSAN data-in-transit encryption. Why: plaintext vMotion/vSAN traffic is readable today, quantum or not.
+- Always isolate management, vMotion, vSAN and KMIP networks, and carry cross-site vMotion/replication over a PQC-capable IPsec tunnel (see the `ipsec` skill) until vSphere offers hybrid key exchange.
+- Apply the strictest TLS profile (`NIST_2024` on 8.0 U3+ [UNVERIFIED]) and prefer TLS 1.3; never leave ESXi SSH enabled.
+
+Read `references/encryption.md` for storage and transport encryption, PQ status, actions and sources; read `references/pqc-security.md` for the exposure inventory, KMIP/key-provider guidance, verification probes, and gaps.
+
 ## Version-specific guidance
 
 | Version | Reference | What's version-specific |
@@ -301,7 +317,9 @@ Load these when you need deep knowledge for a specific area:
 
 - `references/architecture.md` -- ESXi internals, VM architecture, vMotion, HA/FT/DRS, networking, storage, vSAN. Read for "how does X work" questions.
 - `references/best-practices.md` -- VM sizing, NUMA alignment, DRS tuning, HA configuration, snapshot management, hardening, backup strategy. Read for design and operations questions.
+- `references/pqc-security.md` -- Post-quantum exposure (management TLS, vMotion, vSAN, KMIP key providers, VMCA), vendor status, verification, interim hardening. Read for quantum-readiness or TLS/encryption hardening questions.
 - `references/diagnostics.md` -- esxtop panels and thresholds, vm-support bundles, PSOD analysis, vMotion failure troubleshooting, storage latency diagnosis, HA failover debugging. Read when troubleshooting performance or errors.
+- `references/encryption.md` -- Storage and transport encryption baseline (disk/VM encryption, key providers, management TLS, migration encryption), PQ status, actions and vendor sources. Read for encryption-at-rest, TLS or migration-encryption questions.
 
 ## Script Library
 

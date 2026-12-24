@@ -87,11 +87,26 @@ Restores socket ID, rooms, and missed packets after brief disconnection.
 7. **Using `forceNew: true` unnecessarily** -- Disables multiplexing, creating separate WebSocket connections per namespace.
 8. **No adapter for multi-server** -- Without an adapter, broadcasts only reach clients on the local server.
 
+## Official Vendor Sources
+Cite and fetch only these domains for Socket.IO; anything else needs owner vetting.
+- Vendor: Socket.IO project (runtime: Node.js / OpenJS Foundation)
+- Domains: `socket.io`, `github.com/socketio`, `nodejs.org`
+- Key pages: https://socket.io/docs/v4/server-initialization/, https://socket.io/docs/v4/redis-adapter/, https://socket.io/docs/v4/redis-streams-adapter/, https://socket.io/docs/v4/connection-state-recovery, https://nodejs.org/api/tls.html
+
+## Post-Quantum Cryptography (PQC)
+
+As of 2026-12, Socket.IO inherits PQC from Node.js TLS or from the fronting proxy: Node 22.20+/24.9+ bundle OpenSSL 3.5, which prefers hybrid `X25519MLKEM768` by default; older Node is classical only.
+- Always run Node 22.20+/24.9+ when Node terminates TLS itself; check with `node -p process.versions.openssl` (need >= 3.5.0).
+- Behind NGINX/HAProxy/an LB, PQC is decided there; verify the edge with `openssl s_client -tls1_3 -groups X25519MLKEM768`.
+- Always check the Redis/adapter and proxy-to-Node legs; they carry the same messages (adapters do not encrypt or sign packets).
+- Read `references/encryption.md` for storage and transport encryption, PQ status, actions and sources.
+
 ## Reference Files
 
 - `references/architecture.md` -- Engine.IO transport, namespaces, rooms, events, acknowledgements, binary, connection state recovery, middleware
 - `references/best-practices.md` -- Adapter selection, scaling patterns, sticky sessions, TypeScript typing, Admin UI, room management patterns, authentication
 - `references/diagnostics.md` -- Connection failures, room broadcast issues, adapter problems, sticky session errors, performance, upgrade issues
+- `references/encryption.md` -- Adapter/Redis storage, HTTPS and mTLS setup, Node OpenSSL PQ status, actions, sources
 
 ## Cross-References
 

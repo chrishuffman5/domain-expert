@@ -140,6 +140,25 @@ Facts were captured on 2026-10-16. Recheck ByteDance, Volcano Engine, BytePlus a
 
 > Source: https://seed.bytedance.com/en/blog/seed-2-0-official-launch
 
+## Official Vendor Sources
+Cite and fetch only these domains for Seed; anything else needs owner vetting.
+- Vendor: ByteDance (Seed team; Volcano Engine in China, BytePlus internationally)
+- Domains: `seed.bytedance.com`, `www.volcengine.com`, `docs.volcengine.com`, `ai.byteplus.com`, `research.doubao.com`, `huggingface.co/ByteDance-Seed`
+- Key pages: https://seed.bytedance.com/en/models, https://www.volcengine.com/docs/6360/1381349, https://huggingface.co/ByteDance-Seed/Seed-OSS-36B-Instruct, https://ai.byteplus.com/ark/region:ap-southeast-1/docs/model-list
+
+## Post-Quantum Cryptography (PQC)
+
+As of 2026-12-05, Volcano Engine's Ark security write-up names HTTPS, mTLS and per-instance session encryption but no PQC; BytePlus ModelArk was not checked and has no known PQC statement [UNVERIFIED]. Seed-OSS-36B-Instruct weights inherit your serving stack.
+
+- Always test each market endpoint separately (Volcano Engine and BytePlus are distinct hosts): `openssl s_client -connect <api-host>:443 -tls1_3 -groups X25519MLKEM768 </dev/null 2>&1 | grep -i group` (OpenSSL 3.5+ client).
+- Always put self-hosted Seed-OSS-36B behind a PQ-capable TLS terminator (OpenSSL 3.5+ proxy, Go 1.24+ proxy, or a cloud load balancer whose documented TLS policy offers hybrid ML-KEM; see the cloud-platforms skills) and keep the inference port off public networks; the model server's own TLS stack decides nothing once a proxy terminates.
+- Always verify Seed-OSS shards against the pinned Hugging Face revision digests; no PQ signing exists for them [UNVERIFIED].
+
+Sources: https://www.volcengine.com/docs/6360/1381349 (redirects to docs.volcengine.com; fetched 2026-12-05). Last verified: 2026-12-05.
+
+Read `references/encryption.md` for storage and transport encryption, PQ status, actions and sources.
+
+
 ## Sources
 
 - https://seed.bytedance.com/en/seed2_1

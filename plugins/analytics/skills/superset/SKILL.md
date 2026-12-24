@@ -326,6 +326,20 @@ Active proposal for deeper semantic layer integration with external tools (Cube,
 
 8. **"No Gunicorn worker recycling."** Gunicorn workers can grow in memory over time due to Python memory fragmentation. Set `--max-requests=1000 --max-requests-jitter=50` to periodically respawn workers.
 
+## Official Vendor Sources
+Cite and fetch only these domains for Apache Superset; anything else needs owner vetting.
+- Vendor: Apache Software Foundation (Apache Superset project)
+- Domains: `superset.apache.org`, `github.com/apache/superset`
+- Key pages: https://superset.apache.org/admin-docs/security/securing_superset/, https://superset.apache.org/admin-docs/configuration/configuring-superset/
+
+## Post-Quantum Cryptography (PQC)
+
+As of 2026-12, Apache Superset has no PQC guidance; Superset runs behind a reverse proxy or load balancer (NGINX/ALB), and that terminator decides hybrid ML-KEM, not Superset.
+- Always terminate TLS on a PQ-capable proxy: NGINX on OpenSSL 3.5+ (`ssl_ecdh_curve X25519MLKEM768:X25519:prime256v1`) or an AWS ALB with an `ELBSecurityPolicy-TLS13-*-PQ-2025-09` policy (opt-in). See the `nginx`/`aws-lb` skills.
+- Always enforce TLS on database connections (SQLAlchemy URI `sslmode=require`/driver equivalent) and on Redis/Celery links; driver PQC follows the linked OpenSSL (3.5+ for `X25519MLKEM768`).
+- Keep `SECRET_KEY` and guest-token secrets long and rotated; they are symmetric and not the urgent quantum target.
+- Read `references/encryption.md` for storage and transport encryption, PQ status, actions and sources.
+
 ## Reference Files
 
 Load these for deep technical detail:
@@ -333,3 +347,4 @@ Load these for deep technical detail:
 - `references/architecture.md` -- Flask/React stack, SQL Lab (async queries, Jinja templating), chart types (ECharts plugin), dashboards (native filters, cross-filtering), database connectivity (SQLAlchemy, drivers), caching (Redis multi-tier, GAQ), security (RBAC, RLS, OAuth/LDAP), embedding (SDK, guest tokens), deployment architecture (Kubernetes Helm chart)
 - `references/best-practices.md` -- Dashboard design (layout, filter strategy, cross-filtering), SQL Lab usage (virtual datasets, parameterized queries), chart performance, database optimization (connection pools, data modeling), caching strategy (timeouts, warm-up, Redis config), Kubernetes deployment at scale (Helm values, HPA, HA), security configuration (production hardening, authentication, RLS), monitoring (StatsD, logging)
 - `references/diagnostics.md` -- Slow query diagnosis (EXPLAIN ANALYZE, query patterns), dashboard loading issues (filter bottlenecks, frontend profiling), caching problems (Redis connectivity, GAQ debugging), database connection troubleshooting (drivers, SSL, pool health), Celery worker issues (OOMKilled, stuck tasks, pool selection), memory management (Gunicorn, Celery, Kubernetes resources)
+- `references/encryption.md` -- Stored-secret and data-at-rest encryption, key hierarchy, transport TLS, post-quantum status, actions, vendor sources

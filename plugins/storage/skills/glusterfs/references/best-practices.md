@@ -111,7 +111,7 @@ Best practices: dedicated network interface, use checkpoints before maintenance,
 
 ```bash
 kubectl create namespace kadalu
-kubectl apply -f https://github.com/kadalu/kadalu/releases/latest/download/operator.yaml
+kubectl apply -f <kadalu-operator-manifest-url>   # Kadalu is a separate community project, not Gluster; vet first
 ```
 
 Supports internal (operator-managed) and external (pre-existing) GlusterFS clusters. CSI driver with dynamic PV provisioning. PV resize support.

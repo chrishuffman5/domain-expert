@@ -15,25 +15,22 @@ The repository documents supervised classification and regression, pip installat
 
 ## License, availability, and price
 
-The official GitHub project describes a permissive license; the official Hugging Face card lists BSD-3-Clause. The code and weights are publicly available for local Python use. The inspected model card says the checkpoint is not deployed by any Inference Provider. No public hosted inference price was found in inspected pages.
+The official GitHub project describes a permissive license; the Hugging Face card (author's personal account) lists BSD-3-Clause [UNVERIFIED]. The code and weights are publicly available for local Python use. The inspected model card says the checkpoint is not deployed by any Inference Provider [UNVERIFIED]. No public hosted inference price was found in inspected pages.
 
 > Source: https://github.com/soda-inria/tabicl
 > Source: https://github.com/soda-inria/tabicl/blob/main/LICENSE
-> Source: https://huggingface.co/jingang/TabICL
 
 ## Adoption evidence and unknowns
 
-The official repository displayed 1.4k stars on 2026-10-16. Stars indicate cumulative project interest, not active deployments or prediction volume. The Hugging Face card states downloads are not tracked and no inference provider deploys the model. No direct usage telemetry was identified.
+The official repository displayed 1.4k stars on 2026-10-16. Stars indicate cumulative project interest, not active deployments or prediction volume. The Hugging Face card states downloads are not tracked and no inference provider deploys the model [UNVERIFIED]. No direct usage telemetry was identified.
 
 > Source: https://github.com/soda-inria/tabicl
-> Source: https://huggingface.co/jingang/TabICL
 
 ## Sources
 
 - https://github.com/soda-inria/tabicl
 - https://github.com/soda-inria/tabicl/releases
 - https://github.com/soda-inria/tabicl/blob/main/LICENSE
-- https://huggingface.co/jingang/TabICL
 - https://arxiv.org/abs/2602.11139
 
 Fetched: 2026-10-16
