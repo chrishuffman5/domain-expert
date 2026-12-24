@@ -21,7 +21,7 @@
 ## Post-quantum status
 
 - Ping (blog 2026-06-30) "continues to evaluate" NIST PQC standards; no product setting, no dates.
-- JDK hybrid `X25519MLKEM768` is pending JEP 527 (Candidate, unscheduled); no Ping-supported JDK has it. Front PingFederate/PingAccess with a PQC-capable terminator.
+- JDK hybrid `X25519MLKEM768` is on by default in JDK 27+ and 25.0.5+ (JEP 527); whether Ping supports those JDKs was not checked [UNVERIFIED]. Until then, front PingFederate/PingAccess with a PQC-capable terminator.
 - Full inventory, JVM settings and verification: `pqc-security.md`.
 
 ## Actions
@@ -30,7 +30,7 @@
 2. Enable cluster encryption and authentication between PingFederate nodes.
 3. Restrict runtime, admin and LDAPS listeners to TLS 1.2+ (1.3 where clients allow) with the cipher-suite settings.
 4. Protect configuration archives and the configuration encryption keys; rotate keys per Ping's procedure.
-5. Terminate client TLS on a PQC-capable load balancer until a Ping-supported JDK ships JEP 527.
+5. Terminate client TLS on a PQC-capable load balancer until you run a Ping-supported JDK 27+ or 25.0.5+.
 
 ## Verification gaps
 

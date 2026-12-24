@@ -31,7 +31,7 @@
 - **OpenRouter:** `openrouter.ai/api` over HTTPS. TLS versions not stated on the pages read.
 - **Client runtime decides the client offer:**
   - AWS publishes per-SDK PQ TLS minimums: Node.js v22.20/v24.9, AWS CLI v2.34.54 (Linux), Boto3 via Python linked to OpenSSL 3.5+ with a PQ-enabled crypto policy on Linux, Go 1.24.
-  - For Java, hybrid TLS in the JDK is pending JEP 527 (Candidate, unscheduled). The AWS CRT HTTP client (SDK v2.35.11+) is the documented path.
+  - For Java, hybrid TLS in the JDK is on by default in JDK 27+ and 25.0.5+ (JEP 527). The AWS CRT HTTP client (SDK v2.35.11+) is the documented path.
 
 ## Post-quantum status
 

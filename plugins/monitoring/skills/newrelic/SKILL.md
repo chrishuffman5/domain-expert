@@ -195,7 +195,7 @@ Cite and fetch only these domains for New Relic; anything else needs owner vetti
 
 ## Post-Quantum Cryptography (PQC)
 
-As of 2026-12, no New Relic PQC statement was found [UNVERIFIED]. Agent-to-collector TLS is decided by each agent's runtime and by New Relic's ingest endpoints. The infrastructure agent is Go, so Go 1.24+ offers hybrid `X25519MLKEM768` by default. APM agents inherit their language runtime: Java once JEP 527 ships (Candidate, no target release as of 2026-12), Node 22.20+/24.9+, Python/Ruby/PHP with OpenSSL 3.5+, or .NET with SChannel hybrids enabled.
+As of 2026-12, no New Relic PQC statement was found [UNVERIFIED]. Agent-to-collector TLS is decided by each agent's runtime and by New Relic's ingest endpoints. The infrastructure agent is Go, so Go 1.24+ offers hybrid `X25519MLKEM768` by default. APM agents inherit their language runtime: Java on JDK 27+ or 25.0.5+ (JEP 527), Node 22.20+/24.9+, Python/Ruby/PHP with OpenSSL 3.5+, or .NET with SChannel hybrids enabled.
 
 - **Always test the ingest endpoint** you use (US/EU, OTLP or agent): `openssl s_client -connect <endpoint>:443 -tls1_3 -groups X25519MLKEM768`.
 - **Never assume an outbound proxy is PQ-capable.** It decides the leg to New Relic.

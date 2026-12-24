@@ -22,7 +22,7 @@
 ## Post-quantum status
 
 - No Metabase PQC statement (security page and self-hosting guide fetched 2026-12-05).
-- Built-in Jetty HTTPS inherits the JDK: hybrid ML-KEM is pending JEP 527 (Candidate, unscheduled). The JDK in the official image is [UNVERIFIED].
+- Built-in Jetty HTTPS inherits the JDK: hybrid ML-KEM is on by default in JDK 27+ and 25.0.5+ (JEP 527). The JDK in the official image is [UNVERIFIED].
 - Put a PQ-capable proxy (OpenSSL 3.5+, which offers X25519MLKEM768 by default) in front for the browser leg. JDBC legs stay classical until the JDK and the database both support hybrid groups.
 - At-rest AES256 is symmetric (not the urgent quantum target).
 

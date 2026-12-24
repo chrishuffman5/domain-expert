@@ -300,7 +300,7 @@ Cite and fetch only these domains for Apache Spark; anything else needs owner ve
 
 ## Post-Quantum Cryptography (PQC)
 
-As of 2026-12, no Apache Spark PQC statement was found on its security page (checked 2026-12-05). Spark's TLS (`spark.ssl.*` for UI/RPC where enabled, JDBC and object-store connectors) runs on the JVM's JSSE. Spark 4.x requires Java 17 (21 supported), which has no hybrid TLS; hybrid `X25519MLKEM768` is pending JEP 527 (still a Candidate with no target release as of 2026-12).
+As of 2026-12, no Apache Spark PQC statement was found on its security page (checked 2026-12-05). Spark's TLS (`spark.ssl.*` for UI/RPC where enabled, JDBC and object-store connectors) runs on the JVM's JSSE. Spark 4.x requires Java 17 (21 supported), which has no hybrid TLS; hybrid `X25519MLKEM768` is on by default in JDK 27+ and 25.0.5+ (JEP 527).
 
 - **Always treat source/sink connections (JDBC, S3A/ABFS/GCS) as harvest-now-decrypt-later exposed.** Prefer private endpoints or PQ-capable IPsec until the runtime offers hybrid TLS.
 - **For object stores, check the connector's TLS stack**: an SDK using its own TLS (e.g. AWS Java SDK v2 CRT client 2.35.11+) can negotiate hybrid ML-KEM even on older JDKs; JSSE-based clients cannot.

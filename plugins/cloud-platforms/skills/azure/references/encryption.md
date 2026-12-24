@@ -24,7 +24,7 @@ Read this for: platform-wide at-rest defaults, Key Vault/Managed HSM key types, 
 - Front Door is the only documented hybrid ML-KEM edge (on by default); App Service is rolling out; everything else is classical or undocumented.
 - Keys: no PQ key types in Key Vault/Managed HSM; prefer AES wrapping where offered.
 - Windows: CNG ML-KEM/ML-DSA GA (KB5068861, Nov 2025); SChannel hybrid groups `x25519_mlkem768`, `secp256r1_mlkem768`, `secp384r1_mlkem1024` are off by default.
-- Client runtimes: .NET 10 (Windows SChannel once enabled; OpenSSL 3.5+ on Linux), Go 1.24+ with go.mod `go` >= 1.24 (Azure SDK for Go, Terraform azurerm, azcopy), OpenSSL 3.5+ (Python/az CLI on Linux), Node 22.20+/24.9+; Java pending JEP 527 (Candidate, unscheduled).
+- Client runtimes: .NET 10 (Windows SChannel once enabled; OpenSSL 3.5+ on Linux), Go 1.24+ with go.mod `go` >= 1.24 (Azure SDK for Go, Terraform azurerm, azcopy), OpenSSL 3.5+ (Python/az CLI on Linux), Node 22.20+/24.9+; Java on JDK 27+ or 25.0.5+ (JEP 527).
 - Program: Microsoft Quantum Safe Program targets PQC across products and services by 2029. Detail: `references/pqc-security.md`.
 
 ## Actions

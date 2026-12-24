@@ -285,7 +285,7 @@ This is a cross-vendor routing skill: it has no single vendor. Cite each product
 As of 2026-12, all three providers terminate hybrid ML-KEM TLS somewhere but default it differently: AWS (KMS/ACM/Secrets Manager endpoints, CloudFront viewers; ALB/NLB opt-in `-PQ-` policies), Google (googleapis.com endpoints; load balancers on by default since October 2026), Azure (Front Door on by default; App Gateway and Key Vault none). AWS KMS and Google Cloud KMS have ML-DSA keys; Azure Key Vault has no PQC key types.
 
 - Always prioritize key exchange on internet-facing edges (load balancers, CDNs, API front doors) over certificates. Why: harvest-now-decrypt-later targets the handshake, and public CAs cannot issue PQC certificates yet.
-- Always check the client side too: SDKs, CLIs and workloads only get ML-KEM on OpenSSL 3.5+, Go 1.24+, Node 22.20+ or .NET 10 runtimes; Java waits on JEP 527 (Candidate, no target release as of 2026-12).
+- Always check the client side too: SDKs, CLIs and workloads only get ML-KEM on OpenSSL 3.5+, Go 1.24+, Node 22.20+ or .NET 10 runtimes; Java needs JDK 27+ or 25.0.5+ (JEP 527).
 - Never treat cloud encryption at rest as the risk; AES-256 is fine. The exposure is TLS in transit and RSA-wrapped keys.
 - See the `aws`, `azure`, `gcp` skills' PQC sections for provider status, and the `pki` and `overview` skills in the security plugin for standards and timelines.
 

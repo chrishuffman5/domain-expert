@@ -16,7 +16,7 @@
 
 - Browser/API to instance: TLS 1.2 minimum by default; **TLS 1.3 requires a ServiceNow Support request**.
 - Outbound integrations (LDAP, SMTP, SFTP) can be configured for TLS 1.2; check each IntegrationHub spoke / REST message endpoint uses HTTPS with certificate validation.
-- MID Server: listed as shared responsibility; no TLS version stated. Its TLS comes from the bundled Java runtime and host. Hybrid ML-KEM in Java is pending JEP 527 (Candidate, unscheduled).
+- MID Server: listed as shared responsibility; no TLS version stated. Its TLS comes from the bundled Java runtime and host. Hybrid ML-KEM in Java is on by default in JDK 27+ and 25.0.5+ (JEP 527).
 
 ## Post-quantum status
 

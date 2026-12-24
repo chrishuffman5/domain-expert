@@ -23,7 +23,7 @@ Read this for: New Relic at-rest encryption and key options, ingest TLS, FIPS av
 
 - No New Relic PQC statement found [UNVERIFIED]; the data-encryption page does not mention PQC.
 - Infrastructure agent: Go 1.24+ with go.mod `go` >= 1.24 offers `X25519MLKEM768` by default (agent build Go version not checked).
-- APM agents: Java pending JEP 527 (Candidate, unscheduled); Node 22.20+/24.9+; Python/Ruby/PHP on OpenSSL 3.5+; .NET on Windows needs SChannel ML-KEM groups enabled (off by default; see the os plugin's Windows skills).
+- APM agents: Java on JDK 27+ or 25.0.5+ (JEP 527); Node 22.20+/24.9+; Python/Ruby/PHP on OpenSSL 3.5+; .NET on Windows needs SChannel ML-KEM groups enabled (off by default; see the os plugin's Windows skills).
 - Ingest endpoint hybrid support is not documented; test it. At rest is AES-256 (symmetric).
 
 ## Actions
@@ -45,4 +45,4 @@ Read this for: New Relic at-rest encryption and key options, ingest TLS, FIPS av
 - https://docs.newrelic.com/whats-new/2023/02/what-new-02-01-tls-eol/ (located via search 2026-12-05, not fetched)
 - https://docs.newrelic.com/docs/infrastructure/host-integrations/installation/secrets-management/ (located via search 2026-12-05, not fetched)
 - https://docs.newrelic.com/docs/security/security-privacy/compliance/fedramp-compliant-endpoints/ (located via search 2026-12-05, not fetched)
-- https://openjdk.org/jeps/527 (JEP 527 status, verified repo-wide 2026-12-05)
+- https://openjdk.org/jeps/527 (JEP 527). Delivery checked 2026-12-24 in the OpenJDK source: https://github.com/openjdk/jdk/blob/jdk-27-ga/src/java.base/share/classes/sun/security/ssl/NamedGroup.java and https://github.com/openjdk/jdk25u/blob/jdk-25.0.5-ga/src/java.base/share/classes/sun/security/ssl/NamedGroup.java

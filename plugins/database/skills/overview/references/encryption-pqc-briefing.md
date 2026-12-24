@@ -20,7 +20,7 @@
 3. **Asymmetric keys sit in the storage path mainly in the Microsoft stack.** SQL Server protects the TDE database encryption key with a certificate or asymmetric key. Always Encrypted wraps column keys with RSA-OAEP. Cosmos DB and Synapse customer-managed keys are RSA keys in Azure Key Vault. Elsewhere, the key hierarchies that state a key type are symmetric (MySQL, MariaDB, Oracle, and the AWS services that name one).
 4. **TLS 1.2 is the common floor. TLS 1.3 is widely available but is rarely the enforced minimum.** Several engines still ship with encryption off for some traffic: Druid (TLS port off, plaintext port on), Cassandra (internode encryption `none`), Redshift (`require_SSL` false), Databricks (worker-to-worker traffic), and DuckDB Quack on local URIs.
 5. **Post-quantum key exchange is documented today for a short list:** MySQL 26.7, Oracle AI Database 26ai, and DynamoDB endpoints. PostgreSQL 18+ and MariaDB 12.3.3+ are listed by AWS as PQ-capable on RDS. Google documents ML-KEM inside its internal service-to-service layer. No vendor statement was found for the other engines.
-6. **The TLS stack decides each engine's upgrade path.** OpenSSL-based engines (PostgreSQL, MySQL, MariaDB, MongoDB on Linux, Redis, Memcached, ClickHouse, DuckDB httpfs) can pick up hybrid key exchange once built against OpenSSL 3.5+, subject to each engine's own group settings. JVM-based engines (Cassandra, Elasticsearch, OpenSearch, Druid, Neo4j) depend on the JDK, and the OpenJDK proposal for hybrid key exchange (JEP 527) is still listed as Candidate. The rest are provider-managed.
+6. **The TLS stack decides each engine's upgrade path.** OpenSSL-based engines (PostgreSQL, MySQL, MariaDB, MongoDB on Linux, Redis, Memcached, ClickHouse, DuckDB httpfs) can pick up hybrid key exchange once built against OpenSSL 3.5+, subject to each engine's own group settings. JVM-based engines (Cassandra, Elasticsearch, OpenSearch, Druid, Neo4j) depend on the JDK: hybrid key exchange (JEP 527) is on by default in JDK 27+ and 25.0.5+. The rest are provider-managed.
 
 ## Table 1: Storage encryption
 
@@ -97,7 +97,7 @@
 3. **Inventory the asymmetric key wraps.** SQL Server TDE certificates, Always Encrypted column master keys, and Azure customer-managed keys are RSA or other asymmetric keys. An attacker who holds a backup, its wrapped key, and the matching public key could unwrap it once a capable quantum computer exists. No post-quantum replacement is documented for these yet.
 4. **Raise the AES-128 defaults.** ScyllaDB and ClickHouse encrypted disks default to 128-bit keys. Both support 256.
 5. **Add volume encryption where the engine has none.** PostgreSQL, Redis, Neo4j, Druid, InfluxDB OSS, self-managed Elasticsearch and OpenSearch, and Cassandra SSTables.
-6. **Track the JDK for the JVM engines.** Cassandra, Elasticsearch, OpenSearch, Druid, and Neo4j inherit key exchange from Java. JEP 527 would add X25519MLKEM768 as the preferred default group, but it has no delivery release yet.
+6. **Track the JDK for the JVM engines.** Cassandra, Elasticsearch, OpenSearch, Druid, and Neo4j inherit key exchange from Java. JEP 527 makes X25519MLKEM768 the preferred default group in JDK 27 (2026-09) and OpenJDK 25.0.5 (2026-10). Move these engines to a supported JDK that has it.
 
 ## Verification gaps
 
@@ -157,4 +157,4 @@ Still open:
 
 **Cross-cutting**
 - AWS post-quantum readiness by service (updated 2026-11-24): https://aws.amazon.com/security/post-quantum-cryptography/aws-pq-readiness-confidentiality/
-- OpenJDK JEP 527: https://openjdk.org/jeps/527
+- https://openjdk.org/jeps/527 (JEP 527). Delivery checked 2026-12-24 in the OpenJDK source: https://github.com/openjdk/jdk/blob/jdk-27-ga/src/java.base/share/classes/sun/security/ssl/NamedGroup.java and https://github.com/openjdk/jdk25u/blob/jdk-25.0.5-ga/src/java.base/share/classes/sun/security/ssl/NamedGroup.java

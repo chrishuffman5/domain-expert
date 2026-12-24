@@ -20,7 +20,7 @@
 
 - No ThreatConnect PQC statement found (searches of threatconnect.com and knowledge.threatconnect.com, 2026-12-05).
 - SaaS TLS is vendor-controlled. On-prem, PQ key exchange depends on the fronting proxy/load balancer (OpenSSL 3.5+ for X25519MLKEM768).
-- The Java Environment Server cannot negotiate hybrid ML-KEM until its JDK does (pending JEP 527, Candidate, unscheduled); Python apps follow their OpenSSL build.
+- The Java Environment Server cannot negotiate hybrid ML-KEM until its JDK does (needs JDK 27+ or 25.0.5+, JEP 527); Python apps follow their OpenSSL build.
 
 ## Actions
 

@@ -22,7 +22,7 @@
 ## Post-quantum status
 
 - No SQS/SNS statement on hybrid ML-KEM endpoints found [UNVERIFIED]. The client side is documented: AWS SDKs offer `X25519MLKEM768` by default on Go 1.24+, Node.js 22.20+/24.9+, AWS CLI v2.34.54+ on Linux, Rust crates after 2025-08-29, Kotlin 1.5.78+ (Linux) and the Java `AwsCrtHttpClient` 2.35.11+; others depend on system OpenSSL 3.5+.
-- Default JDK HTTP clients wait for a JDK that ships JEP 527 (Candidate, no target release as of 2026-12).
+- Default JDK HTTP clients need JDK 27+ or 25.0.5+ (JEP 527).
 - SSE-KMS queues/topics call KMS on your behalf; producer/consumer KMS calls inherit your SDK's PQ TLS.
 - See SKILL.md `## Post-Quantum Cryptography (PQC)` for actions.
 

@@ -21,7 +21,7 @@
 ## Post-quantum status
 
 - No Apache Kafka PQC statement; the SSL page does not mention named groups or quantum (fetched 2026-12-05).
-- Brokers, Connect workers and Java connectors get hybrid `X25519MLKEM768` only once a JDK ships JEP 527 (Candidate, no target release as of 2026-12). Connectors using a native or SDK TLS stack may differ: check each.
+- Brokers, Connect workers and Java connectors get hybrid `X25519MLKEM768` on JDK 27+ or 25.0.5+ (JEP 527). Connectors using a native or SDK TLS stack may differ: check each.
 - CDC topics and long-retention sink buffers are the harvest-now-decrypt-later exposure. See the messaging `kafka` skill's `pqc-security.md` for the broker inventory and JVM configuration.
 
 ## Actions
@@ -31,7 +31,7 @@
 3. Secure the Connect REST API (TLS + authentication) and restrict who can create connectors.
 4. Require TLS in every source/sink connection string (JDBC `ssl`/`sslmode` options, cloud endpoints).
 5. Encrypt broker and Connect worker volumes; envelope-encrypt sensitive CDC payloads with long retention.
-6. Never pin a classical-only `jdk.tls.namedGroups`; front external legs with a PQC-capable proxy until JEP 527 ships.
+6. Never pin a classical-only `jdk.tls.namedGroups`; front external legs with a PQC-capable proxy until the service runs on JDK 27+ or 25.0.5+ (JEP 527).
 
 ## Verification gaps
 
@@ -43,4 +43,4 @@
 - https://kafka.apache.org/44/security/security-model/ (fetched 2026-12-05)
 - https://kafka.apache.org/44/security/encryption-and-authentication-using-ssl/ (fetched 2026-12-05)
 - https://kafka.apache.org/43/configuration/kafka-connect-configs/ (located via search 2026-12-05, not fetched)
-- https://openjdk.org/jeps/527 (status per round facts 2026-12-05: Candidate, no target release)
+- https://openjdk.org/jeps/527 (JEP 527). Delivery checked 2026-12-24 in the OpenJDK source: https://github.com/openjdk/jdk/blob/jdk-27-ga/src/java.base/share/classes/sun/security/ssl/NamedGroup.java and https://github.com/openjdk/jdk25u/blob/jdk-25.0.5-ga/src/java.base/share/classes/sun/security/ssl/NamedGroup.java

@@ -19,7 +19,7 @@
 ## Post-quantum status
 
 - No Apache Spark PQC statement; the security page does not mention quantum and does not name the RPC key-exchange algorithm (fetched 2026-12-05).
-- JSSE-based TLS (RPC, UI, JDBC) gets hybrid `X25519MLKEM768` only once a JDK ships JEP 527 (Candidate, no target release as of 2026-12). SDKs with their own TLS stack may negotiate hybrid groups earlier; check per connector.
+- JSSE-based TLS (RPC, UI, JDBC) gets hybrid `X25519MLKEM768` on JDK 27+ or 25.0.5+ (JEP 527). SDKs with their own TLS stack may negotiate hybrid groups earlier; check per connector.
 - Local storage encryption and AES RPC are symmetric; shuffle/spill keys are not Shor-exposed, but treat the undocumented AES RPC key exchange as classical.
 
 ## Actions
@@ -38,4 +38,4 @@
 
 - https://spark.apache.org/docs/latest/security.html (fetched 2026-12-05; Spark 4.3.0)
 - https://spark.apache.org/security.html (located via search 2026-12-05, not fetched)
-- https://openjdk.org/jeps/527 (status per round facts 2026-12-05: Candidate, no target release)
+- https://openjdk.org/jeps/527 (JEP 527). Delivery checked 2026-12-24 in the OpenJDK source: https://github.com/openjdk/jdk/blob/jdk-27-ga/src/java.base/share/classes/sun/security/ssl/NamedGroup.java and https://github.com/openjdk/jdk25u/blob/jdk-25.0.5-ga/src/java.base/share/classes/sun/security/ssl/NamedGroup.java

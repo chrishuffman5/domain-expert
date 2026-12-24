@@ -24,7 +24,7 @@ Read this for: platform-wide at-rest defaults and key hierarchy, Cloud KMS key t
 
 - googleapis.com, external LBs (default since Oct 2026) and ALTS use hybrid ML-KEM; HA VPN is classical; GKE service mesh PQ is on the 2026/2027 roadmap.
 - Cloud KMS ML-DSA, SLH-DSA, ML-KEM and X-Wing keys are GA (SOFTWARE level).
-- Client runtimes decide: Go 1.24+ with go.mod `go` >= 1.24 (Go client libraries, Terraform google provider), OpenSSL 3.5+ (gcloud/Python on Linux), Node 22.20+/24.9+, .NET 10; Java pending JEP 527 (Candidate, unscheduled). Windows SChannel hybrid groups are off by default (see the os plugin's `windows-server` skill).
+- Client runtimes decide: Go 1.24+ with go.mod `go` >= 1.24 (Go client libraries, Terraform google provider), OpenSSL 3.5+ (gcloud/Python on Linux), Node 22.20+/24.9+, .NET 10; Java on JDK 27+ or 25.0.5+ (JEP 527). Windows SChannel hybrid groups are off by default (see the os plugin's `windows-server` skill).
 - Chrome distrusts CA ECDSA P-256 keys from 2027-03-15: plan private CA (CAS) roots on P-384 or RSA.
 - Detail and probes: `references/pqc-security.md`.
 

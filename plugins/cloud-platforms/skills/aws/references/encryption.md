@@ -25,7 +25,7 @@ Read this for: platform-wide at-rest defaults, KMS key types (including ML-DSA/M
 
 - Endpoints and CloudFront viewers: hybrid ML-KEM available now; ALB/NLB and VPN need explicit opt-in; API Gateway and CloudFront origins pending.
 - KMS: ML-DSA signing and ML-KEM keys GA; symmetric AES-256 needs no migration.
-- Client runtimes decide: Go 1.24+ with go.mod `go` >= 1.24, OpenSSL 3.5+ (Python/Ruby/PHP SDKs, CLI on Linux), Node 22.20+/24.9+, Java SDK v2 CRT client 2.35.11+ (JDK-native hybrid TLS pending JEP 527, Candidate, unscheduled), Rust SDK after 2025-08-29. Windows SChannel hybrid groups are off by default (see the os plugin's `windows-server` skill).
+- Client runtimes decide: Go 1.24+ with go.mod `go` >= 1.24, OpenSSL 3.5+ (Python/Ruby/PHP SDKs, CLI on Linux), Node 22.20+/24.9+, Java SDK v2 CRT client 2.35.11+ (JDK-native hybrid TLS in JDK 27+ and 25.0.5+ (JEP 527)), Rust SDK after 2025-08-29. Windows SChannel hybrid groups are off by default (see the os plugin's `windows-server` skill).
 - Full inventory, CLI/IaC and CloudTrail checks: `references/pqc-security.md`.
 
 ## Actions

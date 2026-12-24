@@ -20,7 +20,7 @@
 ## Post-quantum status
 
 - No Glue PQC statement on the pages read (2026-12-05).
-- AWS endpoints Glue jobs call (S3 since 2025-11-19; KMS, Secrets Manager per the `aws` skill) accept hybrid ML-KEM when the client offers it. JDK 17 JSSE does not (JDK hybrid TLS pending JEP 527: Candidate, no target release), so JDBC and Spark legs are classical.
+- AWS endpoints Glue jobs call (S3 since 2025-11-19; KMS, Secrets Manager per the `aws` skill) accept hybrid ML-KEM when the client offers it. JDK 17 JSSE does not (it needs JDK 27+ or 25.0.5+, JEP 527), so JDBC and Spark legs are classical.
 - Note: Glue's custom JDBC cert check only permits RSA signatures, so ML-DSA or ECDSA database certificates need `SKIP_CUSTOM_JDBC_CERT_VALIDATION` or a different trust path.
 - At-rest encryption is KMS symmetric (AES-256), not Shor-exposed.
 

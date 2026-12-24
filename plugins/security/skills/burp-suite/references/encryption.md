@@ -18,7 +18,7 @@
 ## Post-quantum status
 
 - PortSwigger states no PQC support and does not report named groups or key exchange in its TLS settings, as of 2026-12-05.
-- Burp's upstream handshake reflects the bundled JDK. Hybrid ML-KEM in JDK TLS is pending JEP 527 (still a Candidate with no target release as of 2026-12), so Burp's client may not offer ML-KEM. Never use Burp to judge a server's PQ support.
+- Burp's upstream handshake reflects the bundled JDK. Hybrid ML-KEM in JDK TLS is on by default in JDK 27+ and 25.0.5+ (JEP 527); on an older bundled JDK, Burp's client does not offer ML-KEM. Never use Burp to judge a server's PQ support.
 
 ## Actions
 
@@ -38,4 +38,4 @@
 - https://portswigger.net/burp/documentation/desktop/settings/network/tls (fetched 2026-12-05)
 - https://portswigger.net/burp/documentation/dast/setup/self-hosted/standard/standard-install-prerequisites (fetched 2026-12-05)
 - https://portswigger.net/burp/documentation/enterprise/setup/standard/setup-external-database (located via search 2026-12-05, not fetched)
-- https://openjdk.org/jeps/527 (JDK hybrid TLS; cited repo-wide, not re-fetched)
+- https://openjdk.org/jeps/527 (JEP 527). Delivery checked 2026-12-24 in the OpenJDK source: https://github.com/openjdk/jdk/blob/jdk-27-ga/src/java.base/share/classes/sun/security/ssl/NamedGroup.java and https://github.com/openjdk/jdk25u/blob/jdk-25.0.5-ga/src/java.base/share/classes/sun/security/ssl/NamedGroup.java

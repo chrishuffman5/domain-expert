@@ -269,7 +269,7 @@ Cite and fetch only these domains for Elastic Security; anything else needs owne
 
 ## Post-Quantum Cryptography (PQC)
 
-As of 2026-12, Elastic publishes no PQC statement for Elastic Security. Stack transport PQC is inherited: Elasticsearch/Logstash TLS comes from the bundled JDK (hybrid ML-KEM TLS needs OpenJDK JEP 527, still Candidate with no target release as of 2026-12-05), Kibana from Node.js (Node 22.20+/24.9+ bundles OpenSSL 3.5), Elastic Agent/Beats from Go `crypto/tls` (Go 1.24+ prefers `X25519MLKEM768`). Elastic Cloud endpoints are Elastic-operated.
+As of 2026-12, Elastic publishes no PQC statement for Elastic Security. Stack transport PQC is inherited: Elasticsearch/Logstash TLS comes from the bundled JDK (hybrid ML-KEM TLS needs JDK 27+ or 25.0.5+, JEP 527; Elasticsearch 9.5.5+ and 9.6 bundle JDK 27), Kibana from Node.js (Node 22.20+/24.9+ bundles OpenSSL 3.5), Elastic Agent/Beats from Go `crypto/tls` (Go 1.24+ prefers `X25519MLKEM768`). Elastic Cloud endpoints are Elastic-operated.
 
 - Always inventory PQC adoption with ECS TLS fields (`tls.version`, `tls.cipher`, `tls.curve`, `tls.established`, `tls.server.x509.public_key_algorithm`, `tls.server.x509.signature_algorithm`); `tls.curve` is populated by the Zeek integration, not by most firewall integrations. ES|QL:
   ```

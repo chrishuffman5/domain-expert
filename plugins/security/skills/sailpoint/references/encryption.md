@@ -21,7 +21,7 @@
 
 - No SailPoint PQC statement or roadmap found as of 2026-12-05 [UNVERIFIED: absence only].
 - VA credential encryption is RSA-2048 per the 2018 paper: quantum-vulnerable for stored credentials over the long term; ask SailPoint for its migration plan.
-- IdentityIQ inherits the JDK: JDK hybrid TLS is pending JEP 527 (Candidate, unscheduled); front it with a PQC-capable TLS terminator.
+- IdentityIQ inherits the JDK: JDK hybrid TLS is on by default in JDK 27+ and 25.0.5+ (JEP 527); on older JDKs front it with a PQC-capable TLS terminator.
 
 ## Actions
 

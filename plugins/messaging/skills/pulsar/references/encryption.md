@@ -22,7 +22,7 @@
 
 ## Post-quantum status
 
-- No Pulsar PQC statement found. With `tlsProvider=JDK` and SunJSSE, hybrid `X25519MLKEM768` waits for a JDK that ships JEP 527 (Candidate, no target release as of 2026-12).
+- No Pulsar PQC statement found. With `tlsProvider=JDK` and SunJSSE, hybrid `X25519MLKEM768` needs JDK 27+ or 25.0.5+ (JEP 527).
 - The `OPENSSL` provider and alternative `jsseProvider` values are the documented hooks for a non-JDK TLS stack; whether any bundled build offers ML-KEM groups, and how to set groups through Pulsar, is not documented [UNVERIFIED].
 - E2EE wraps session keys with RSA/EC only: retained encrypted messages are quantum-exposed.
 - Read `pqc-security.md` for the exposure inventory, configuration, verification and interim hardening.
@@ -44,4 +44,4 @@
 
 - https://pulsar.apache.org/docs/next/security-tls-transport/ (fetched 2026-12-05)
 - https://pulsar.apache.org/docs/next/security-encryption/ (fetched 2026-12-05)
-- https://openjdk.org/jeps/527 (status per round facts 2026-12-05: Candidate, no target release)
+- https://openjdk.org/jeps/527 (JEP 527). Delivery checked 2026-12-24 in the OpenJDK source: https://github.com/openjdk/jdk/blob/jdk-27-ga/src/java.base/share/classes/sun/security/ssl/NamedGroup.java and https://github.com/openjdk/jdk25u/blob/jdk-25.0.5-ga/src/java.base/share/classes/sun/security/ssl/NamedGroup.java

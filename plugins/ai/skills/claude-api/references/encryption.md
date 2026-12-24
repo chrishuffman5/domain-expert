@@ -19,7 +19,7 @@
 ## Post-quantum status
 
 - No PQC parameter in the Messages API and no Anthropic statement on hybrid ML-KEM at `api.anthropic.com` [UNVERIFIED].
-- Client side: Node.js v22.20+/v24.9+ (OpenSSL 3.5) and Python linked to OpenSSL 3.5+ offer `X25519MLKEM768` by default; Go needs 1.24+ with `go.mod` `go` >= 1.24; Java waits on JEP 527 (Candidate, unscheduled).
+- Client side: Node.js v22.20+/v24.9+ (OpenSSL 3.5) and Python linked to OpenSSL 3.5+ offer `X25519MLKEM768` by default; Go needs 1.24+ with `go.mod` `go` >= 1.24; Java needs JDK 27+ or 25.0.5+ (JEP 527).
 - Vertex/Agent Platform: Google states `*.googleapis.com` offers hybrid ML-KEM. Bedrock: AWS PQ TLS SDK minimums apply.
 
 ## Actions

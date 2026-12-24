@@ -19,9 +19,9 @@ Jenkins is a Java application. Every TLS connection the controller terminates or
 
 ## Vendor PQC status (inherited)
 
-- **JEP 527** "Post-Quantum Hybrid Key Exchange for TLS 1.3" proposes `X25519MLKEM768`, `SecP256r1MLKEM768`, `SecP384r1MLKEM1024`, with `X25519MLKEM768` **first in the default named-group list**, configured with the `jdk.tls.namedGroups` system property. As of 2026-12 it is a Candidate with no target release. Source: JEP 527.
-- **JDK 24**: JEP 496 (ML-KEM) and JEP 497 (ML-DSA) add primitive APIs only; JSSE TLS stays classical until a JDK ships JEP 527. JDK 25 LTS therefore does **not** negotiate hybrid TLS. Sources: JEP 496, JEP 497, JEP 527.
-- **Jenkins on a JEP 527 JDK**: no JDK ships JEP 527 yet; once one does, check the Jenkins Java support policy before planning on it [UNVERIFIED]. Realistically, the PQ path for HTTP/WebSocket traffic today is a reverse proxy.
+- **JEP 527** "Post-Quantum Hybrid Key Exchange for TLS 1.3" adds `X25519MLKEM768`, `SecP256r1MLKEM768`, `SecP384r1MLKEM1024`, with `X25519MLKEM768` **first in the default named-group list**, configured with the `jdk.tls.namedGroups` system property. It shipped in JDK 27 (2026-09-15) and was backported to OpenJDK 25.0.5 (2026-10-20), on by default in both. JDK 21 and 17 have no hybrid TLS in current releases (Oracle plans backports for the first half of 2027). Source: JEP 527.
+- **JDK 24**: JEP 496 (ML-KEM) and JEP 497 (ML-DSA) add primitive APIs only; JSSE TLS stays classical until JDK 27+ or 25.0.5+ (JEP 527). JDK 25 before 25.0.5 therefore does **not** negotiate hybrid TLS. Sources: JEP 496, JEP 497, JEP 527.
+- **Jenkins on a JEP 527 JDK**: JDK 27+ and 25.0.5+ have it; check the Jenkins Java support policy before planning on it [UNVERIFIED]. Realistically, the PQ path for HTTP/WebSocket traffic today is a reverse proxy.
 - **Reverse proxies**: nginx/HAProxy/Apache linked against OpenSSL 3.5+ offer `X25519MLKEM768` by default; AWS LBs need a PQ policy (`ELBSecurityPolicy-TLS13-*-PQ-2025-09`); GCP load balancers are PQ by default since October 2026; Azure Front Door PQ default [UNVERIFIED: no Microsoft source cited]. Sources: OpenSSL 3.5 notes, AWS PQ TLS docs, Cloud Load Balancing post-quantum TLS docs.
 - **Agents' OS tools**: OpenSSH 10.0 defaults to `mlkem768x25519-sha256`; RHEL 10.1+ includes PQ in the DEFAULT crypto policy, RHEL 9.7 opt-in `DEFAULT:PQ`; Debian 13 / Ubuntu 26.04 [UNVERIFIED for Ubuntu] ship OpenSSL 3.5. Sources: OpenSSH release notes, Red Hat, Debian.
 - **Signatures**: no ML-DSA certificate, update-center signing, or SSH key support in Jenkins [UNVERIFIED roadmap].
@@ -49,7 +49,7 @@ server {
 
 **2. Prefer WebSocket agents over the TCP agent port** (`java -jar agent.jar -url https://jenkins.example.com -secret ... -name ... -webSocket`), and disable the TCP inbound port (*Manage Jenkins > Security > Agents*) when no agent needs it. The WebSocket leg then inherits the proxy's hybrid TLS.
 
-**3. If the controller itself runs on a JDK that ships JEP 527** (none as of 2026-12; when supported), leave `jdk.tls.namedGroups` unset or put the hybrid first:
+**3. If the controller itself runs on JDK 27+ or 25.0.5+ (JEP 527)**, leave `jdk.tls.namedGroups` unset or put the hybrid first:
 
 ```bash
 JAVA_OPTS="$JAVA_OPTS -Djdk.tls.namedGroups=X25519MLKEM768,x25519,secp256r1,secp384r1"
@@ -87,13 +87,13 @@ sh 'ssh -v -o BatchMode=yes deploy@target true 2>&1 | grep "kex: algorithm"'
 
 ## Gaps and roadmap
 
-- JSSE hybrid TLS waits on JEP 527 (Candidate, no target release as of 2026-12); Jenkins support for such a JDK [UNVERIFIED].
+- JSSE hybrid TLS needs JDK 27+ or 25.0.5+ (JEP 527); Jenkins support for such a JDK [UNVERIFIED].
 - Inbound TCP agent protocol and SSH agent/CLI KEX remain classical [UNVERIFIED].
 - No PQ signatures for update-center metadata or plugins [UNVERIFIED].
 
 ## Sources
 
-- OpenJDK JEP 527, "Post-Quantum Hybrid Key Exchange for TLS 1.3": https://openjdk.org/jeps/527 (fetched 2026-12-04 by an earlier agent)
+- https://openjdk.org/jeps/527 (JEP 527). Delivery checked 2026-12-24 in the OpenJDK source: https://github.com/openjdk/jdk/blob/jdk-27-ga/src/java.base/share/classes/sun/security/ssl/NamedGroup.java and https://github.com/openjdk/jdk25u/blob/jdk-25.0.5-ga/src/java.base/share/classes/sun/security/ssl/NamedGroup.java
 - OpenJDK JEP 496 (ML-KEM) and JEP 497 (ML-DSA): https://openjdk.org/jeps/496 , https://openjdk.org/jeps/497 (fetched 2026-12-04 by an earlier agent)
 - OpenSSH release notes: https://www.openssh.com/releasenotes.html (fetched 2026-12-04 by an earlier agent)
 - OpenSSL 3.5 release notes: https://openssl-library.org/news/openssl-3.5-notes (located via search 2026-12-04 by an earlier agent, not fetched)

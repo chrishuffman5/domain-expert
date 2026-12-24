@@ -14,12 +14,12 @@
 - `configtls` defaults: `min_version` 1.2; `max_version` unset (currently TLS 1.3 via `crypto/tls`). Client side: "By default, TLS is enabled with server certificate verification using the system root CAs." `insecure: true` turns TLS off entirely; `insecure_skip_verify: true` keeps TLS but skips chain verification. Never set either on an export leg.
 - Receivers serve TLS only when `cert_file`/`key_file` are configured; a receiver with no `tls` block (the documented `otlp/notls` example) listens in plaintext. Always configure TLS on any OTLP receiver reachable off-host.
 - mTLS: `client_ca_file` on a receiver enables `RequireAndVerifyClientCert` (`client_ca_file_reload` optional). Exporters present `cert_file`/`key_file`. `reload_interval` rotates certificates; `tpm.enabled` loads the key from a TPM (TSS2 only).
-- `curve_preferences` accepts only `X25519`, `P521`, `P256`, `P384` per the configtls README. Setting it removes Go's hybrid default.
+- `curve_preferences`: the configtls README lists `X25519`, `P521`, `P256`, `P384`, but the code also accepts `X25519MLKEM768` in non-FIPS builds (`curves_nofips.go`, checked 2026-12-24). Setting it without `X25519MLKEM768` removes the hybrid default. FIPS builds allow only the P-curves, so they stay classical.
 
 ## Post-quantum status
 
-- No OpenTelemetry PQC statement. Collector core `go.mod` declares `go 1.26.0` (main, 2026-12-05), so official builds get Go's default hybrid `X25519MLKEM768` when `curve_preferences` is unset. Custom/vendor distributions must be checked with `go version -m`.
-- SDK legs follow their runtime: Java pending JEP 527 (Candidate, unscheduled); Node 22.20+/24.9+; Python with OpenSSL 3.5+; .NET via SChannel (ML-KEM groups off by default; see the `os` plugin's Windows skills); Go 1.24+.
+- No OpenTelemetry PQC statement. Collector core `go.mod` declares `go 1.26.0` (main, 2026-12-05), so official non-FIPS builds offer hybrid `X25519MLKEM768` when `curve_preferences` is unset. Custom/vendor distributions must be checked with `go version -m`.
+- SDK legs follow their runtime: Java on JDK 27+ or 25.0.5+ (JEP 527); Node 22.20+/24.9+; Python with OpenSSL 3.5+; .NET via SChannel (ML-KEM groups off by default; see the `os` plugin's Windows skills); Go 1.24+.
 
 ## Actions
 

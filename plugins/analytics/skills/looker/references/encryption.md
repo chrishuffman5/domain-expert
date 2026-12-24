@@ -24,7 +24,7 @@
 
 - No Looker PQC statement on the pages read.
 - Google Cloud core: PQ on the browser leg depends on the Google front end; test the instance URL directly.
-- Customer-hosted: JDK hybrid TLS is pending JEP 527 (Candidate, unscheduled); use a PQ-capable proxy instead.
+- Customer-hosted: JDK hybrid TLS is on by default in JDK 27+ and 25.0.5+ (JEP 527); on older JDKs use a PQ-capable proxy.
 - CMEK keys are symmetric (not the urgent quantum target).
 
 ## Actions

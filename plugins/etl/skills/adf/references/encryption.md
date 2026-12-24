@@ -24,7 +24,7 @@
 
 - No ADF PQC statement on the pages read (2026-12-05).
 - SHIR legs follow Schannel: hybrid groups `x25519_mlkem768`, `secp256r1_mlkem768`, `secp384r1_mlkem1024` exist on Windows 11 24H2 / Server 2025 builds with recent updates but are **off by default**. CNG ML-KEM/ML-DSA GA came with KB5068861 (2025-11-11).
-- SHIR Java connectors stay classical until a JDK ships hybrid TLS (JEP 527: Candidate, no target release).
+- SHIR Java connectors stay classical unless the JRE is JDK 27+ or 25.0.5+ (JEP 527).
 - CMK wrapping is RSA only (classical); factory data itself is symmetric-encrypted.
 
 ## Actions

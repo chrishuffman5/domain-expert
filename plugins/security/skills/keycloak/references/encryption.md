@@ -23,7 +23,7 @@
 ## Post-quantum status
 
 - No Keycloak PQC statement and no ML-DSA realm key provider (TLS and FIPS guides checked 2026-12-05).
-- Hybrid `X25519MLKEM768` on Keycloak's own listener needs a JDK with JEP 527, still a Candidate with no target release; JDK 21/25 LTS do not offer it. FIPS mode (BCFIPS) gets nothing from JEP 527.
+- Hybrid `X25519MLKEM768` on Keycloak's own listener needs JDK 27+ or 25.0.5+ (JEP 527); JDK 21 and older 25 updates do not offer it. FIPS mode (BCFIPS) gets nothing from JEP 527.
 - Fastest route today is a PQC-capable reverse proxy with `--proxy-headers`. Details: `references/pqc-security.md`.
 
 ## Actions
@@ -45,4 +45,4 @@
 - https://www.keycloak.org/server/enabletls (fetched 2026-12-05)
 - https://www.keycloak.org/server/fips (fetched 2026-12-05)
 - https://www.keycloak.org/server/caching (fetched 2026-12-05)
-- https://openjdk.org/jeps/527 (JEP 527 Candidate status; verified repo-wide 2026-12-05)
+- https://openjdk.org/jeps/527 (JEP 527). Delivery checked 2026-12-24 in the OpenJDK source: https://github.com/openjdk/jdk/blob/jdk-27-ga/src/java.base/share/classes/sun/security/ssl/NamedGroup.java and https://github.com/openjdk/jdk25u/blob/jdk-25.0.5-ga/src/java.base/share/classes/sun/security/ssl/NamedGroup.java

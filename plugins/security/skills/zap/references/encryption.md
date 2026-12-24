@@ -20,7 +20,7 @@
 ## Post-quantum status
 
 - No ZAP documentation reports the negotiated TLS key-exchange group or PQC. The HTTPS Info add-on (DeepViolet library, re-released 2026) shows negotiated cipher suites, strength ratings and the certificate chain; named groups and ML-KEM are not mentioned.
-- Hybrid ML-KEM in JDK TLS is pending JEP 527 (Candidate, unscheduled), so ZAP cannot be assumed to negotiate or observe ML-KEM. Probe PQC with `openssl s_client -groups X25519MLKEM768` (OpenSSL 3.5+).
+- Hybrid ML-KEM in JDK TLS is on by default in JDK 27+ and 25.0.5+ (JEP 527), so on an older JDK ZAP cannot negotiate or observe ML-KEM. Probe PQC with `openssl s_client -groups X25519MLKEM768` (OpenSSL 3.5+).
 
 ## Actions
 
@@ -39,4 +39,4 @@
 - https://www.zaproxy.org/docs/desktop/addons/network/options/servercertificates/ (fetched 2026-12-05)
 - https://www.zaproxy.org/docs/desktop/addons/network/options/ (fetched 2026-12-05)
 - https://www.zaproxy.org/blog/2026-03-19-introducing-deepviolet/ (fetched 2026-12-05)
-- https://openjdk.org/jeps/527 (not fetched; Candidate/unscheduled status per repo-wide correction 2026-12-05; OpenJDK is the runtime ZAP runs on)
+- https://openjdk.org/jeps/527 (JEP 527). Delivery checked 2026-12-24 in the OpenJDK source: https://github.com/openjdk/jdk/blob/jdk-27-ga/src/java.base/share/classes/sun/security/ssl/NamedGroup.java and https://github.com/openjdk/jdk25u/blob/jdk-25.0.5-ga/src/java.base/share/classes/sun/security/ssl/NamedGroup.java

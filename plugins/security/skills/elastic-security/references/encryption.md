@@ -19,7 +19,7 @@
 
 ## Post-quantum status
 
-- Elastic publishes no PQC statement for Elastic Security. Each leg inherits its runtime: JDK (OpenJDK JEP 527 hybrid TLS is still Candidate, no target release), Node.js (22.20+/24.9+ bundle OpenSSL 3.5; the Node version per Kibana release was not checked), Go (1.24+ default X25519MLKEM768 subject to the go.mod `go` line).
+- Elastic publishes no PQC statement for Elastic Security. Each leg inherits its runtime: JDK (hybrid TLS needs JDK 27+ or 25.0.5+, JEP 527; Elasticsearch 9.5.5+ and 9.6 bundle JDK 27), Node.js (22.20+/24.9+ bundle OpenSSL 3.5; the Node version per Kibana release was not checked), Go (1.24+ default X25519MLKEM768 subject to the go.mod `go` line).
 - Elastic Agent's `ssl.curve_types` lists only classical curves, so ML-KEM cannot be pinned there.
 - The SKILL.md PQC section has the ECS/ES|QL inventory query for observing PQ adoption across monitored TLS traffic.
 

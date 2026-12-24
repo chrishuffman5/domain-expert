@@ -19,7 +19,7 @@
 ## Post-quantum status
 
 - The MCP spec defines no PQC requirements in revision 2025-11-25.
-- Hybrid ML-KEM on Streamable HTTP depends on the terminator: OpenSSL 3.5+ (default list includes `X25519MLKEM768`), Node.js official builds v22.20+/v24.9+ (bundled OpenSSL 3.5), Go 1.24+ with `go.mod` `go` >= 1.24. Java waits on JEP 527 (Candidate, unscheduled).
+- Hybrid ML-KEM on Streamable HTTP depends on the terminator: OpenSSL 3.5+ (default list includes `X25519MLKEM768`), Node.js official builds v22.20+/v24.9+ (bundled OpenSSL 3.5), Go 1.24+ with `go.mod` `go` >= 1.24. Java needs JDK 27+ or 25.0.5+ (JEP 527).
 - OAuth tokens are typically RS256/ES256 JWTs; ML-DSA JOSE support in authorization servers is not confirmed [UNVERIFIED]. Short token lifetimes limit the value of harvested tokens.
 
 ## Actions

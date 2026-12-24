@@ -508,7 +508,7 @@ Cite and fetch only these domains for Neo4j; anything else needs owner vetting.
 
 ## Post-Quantum Cryptography (PQC)
 
-**Status (vendor docs, 2026-12-04):** Follows the JDK (or netty-tcnative); JEP 527 hybrid key exchange has no release yet. No native storage encryption.
+**Status (vendor docs, 2026-12-04):** Follows the JDK (or netty-tcnative); hybrid key exchange (JEP 527) is on by default in JDK 27+ and 25.0.5+. No native storage encryption.
 
 - Set `server.bolt.tls_level=REQUIRED`; enable cluster and backup SSL policies.
 - Encrypt volumes.

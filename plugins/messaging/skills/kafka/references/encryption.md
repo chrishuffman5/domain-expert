@@ -20,8 +20,8 @@
 
 ## Post-quantum status
 
-- No Apache Kafka or Confluent PQC statement confirmed. Brokers and Java clients get hybrid `X25519MLKEM768` only once a JDK ships JEP 527 (Candidate, no target release as of 2026-12); JDK 17/21/25 stay classical.
-- librdkafka on OpenSSL 3.5+ and Go clients on Go 1.24+ (with `go 1.24`+ in `go.mod`) can offer the hybrid now, but a JSSE broker will still negotiate classical.
+- No Apache Kafka or Confluent PQC statement confirmed. Brokers and Java clients get hybrid `X25519MLKEM768` on JDK 27+ or 25.0.5+ (JEP 527); JDK 17 and 21, and 25 before 25.0.5, stay classical.
+- librdkafka on OpenSSL 3.5+ and Go clients on Go 1.24+ (with `go 1.24`+ in `go.mod`) can offer the hybrid now, but a JSSE broker on an older JDK negotiates classical.
 - Read `pqc-security.md` for the exposure inventory, JVM configuration, verification and interim hardening.
 
 ## Actions
@@ -40,5 +40,5 @@
 ## Sources
 
 - https://kafka.apache.org/documentation/#security_ssl (fetch attempted 2026-12-05, returned redirect stub)
-- https://openjdk.org/jeps/527 (status per round facts 2026-12-05: Candidate, no target release)
+- https://openjdk.org/jeps/527 (JEP 527). Delivery checked 2026-12-24 in the OpenJDK source: https://github.com/openjdk/jdk/blob/jdk-27-ga/src/java.base/share/classes/sun/security/ssl/NamedGroup.java and https://github.com/openjdk/jdk25u/blob/jdk-25.0.5-ga/src/java.base/share/classes/sun/security/ssl/NamedGroup.java
 - https://go.dev/doc/godebug (fetched 2026-12-04 by an earlier agent; `tlsmlkem` and `go.mod` semantics)

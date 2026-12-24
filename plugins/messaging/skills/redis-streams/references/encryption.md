@@ -19,7 +19,7 @@
 ## Post-quantum status
 
 - Redis documents no PQC feature. On an OpenSSL 3.5+ build, OpenSSL's default already offers hybrid `X25519MLKEM768` in TLS 1.3; on 8.12+ an explicit `tls-groups` list must include it or it is removed.
-- Stream consumers' client libraries negotiate with their own TLS stacks (Go 1.24+ with `go.mod` `go` >= 1.24, OpenSSL 3.5+, JDK pending JEP 527).
+- Stream consumers' client libraries negotiate with their own TLS stacks (Go 1.24+ with `go.mod` `go` >= 1.24, OpenSSL 3.5+, JDK 27+ or 25.0.5+).
 
 ## Actions
 

@@ -377,7 +377,7 @@ Cite and fetch only these domains for ThreatConnect; anything else needs owner v
 
 ## Post-Quantum Cryptography (PQC)
 
-As of 2026-12-05, no ThreatConnect PQC statement was found in threatconnect.com or knowledge.threatconnect.com searches [UNVERIFIED]. The Java Environment Server follows its JDK (hybrid ML-KEM pending JEP 527, Candidate, unscheduled). SaaS tenants inherit TLS key exchange from ThreatConnect's endpoints. On-premises or dedicated deployments inherit it from the fronting web server or load balancer and its TLS library.
+As of 2026-12-05, no ThreatConnect PQC statement was found in threatconnect.com or knowledge.threatconnect.com searches [UNVERIFIED]. The Java Environment Server follows its JDK (hybrid ML-KEM in JDK 27+ and 25.0.5+ (JEP 527)). SaaS tenants inherit TLS key exchange from ThreatConnect's endpoints. On-premises or dedicated deployments inherit it from the fronting web server or load balancer and its TLS library.
 
 - Always terminate on-prem ThreatConnect behind a proxy or load balancer that offers hybrid X25519MLKEM768 (OpenSSL 3.5+, or a cloud LB PQ policy), with TLS 1.3 only.
 - Always run Playbook apps and API clients on runtimes that offer hybrid ML-KEM, so that outbound integrations to feeds and SIEMs benefit where the peer supports it.

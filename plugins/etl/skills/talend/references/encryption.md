@@ -20,7 +20,7 @@ Read this for: Qlik Talend Cloud at-rest and in-transit statements, gateway and 
 ## Post-quantum status
 
 - The Qlik security/governance page does not mention PQC (checked 2026-12-05).
-- Jobs, Remote Engines and Runtime use JSSE: hybrid `X25519MLKEM768` is pending JEP 527 (Candidate, unscheduled), so job connections from the JVM are classical.
+- Jobs, Remote Engines and Runtime use JSSE: hybrid `X25519MLKEM768` is on by default in JDK 27+ and 25.0.5+ (JEP 527); on Java 17, job connections from the JVM are classical.
 - Harvest-now-decrypt-later exposure: job data connections and engine links. See the PQC section in `SKILL.md`.
 
 ## Actions

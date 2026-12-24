@@ -21,7 +21,7 @@
 
 - No hybrid ML-KEM statement for Service Bus endpoints found [UNVERIFIED]. The TLS 1.3 default on public endpoints is a prerequisite: TLS 1.2 can never carry ML-KEM.
 - Windows SChannel groups `x25519_mlkem768`, `secp256r1_mlkem768`, `secp384r1_mlkem1024` exist on Windows 11 24H2 / Server 2025 but are off by default; CNG ML-KEM/ML-DSA reached GA in KB5068861 (2025-11-11).
-- Java clients wait for a JDK that ships JEP 527 (Candidate, no target release as of 2026-12); Linux clients need OpenSSL 3.5+; Go clients need Go 1.24+ and `go 1.24`+ in `go.mod`.
+- Java clients need JDK 27+ or 25.0.5+ (JEP 527); Linux clients need OpenSSL 3.5+; Go clients need Go 1.24+ and `go 1.24`+ in `go.mod`.
 
 ## Actions
 
@@ -43,4 +43,4 @@
 - https://learn.microsoft.com/en-us/azure/service-bus-messaging/transport-layer-security-configure-minimum-version (located via search 2026-12-05, not fetched)
 - https://learn.microsoft.com/en-us/windows/win32/secauthn/tls-supported-groups-in-windows-11-24h2-and-later (verified by an earlier round; SChannel groups off by default)
 - https://support.microsoft.com/en-us/topic/november-11-2025-kb5068861-os-build-26100-7171-24e553d1-2338-433e-9cc3-61733148530c (verified by an earlier round)
-- https://openjdk.org/jeps/527 (JEP 527 status per round facts 2026-12-05)
+- https://openjdk.org/jeps/527 (JEP 527). Delivery checked 2026-12-24 in the OpenJDK source: https://github.com/openjdk/jdk/blob/jdk-27-ga/src/java.base/share/classes/sun/security/ssl/NamedGroup.java and https://github.com/openjdk/jdk25u/blob/jdk-25.0.5-ga/src/java.base/share/classes/sun/security/ssl/NamedGroup.java

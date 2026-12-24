@@ -542,7 +542,7 @@ Cite and fetch only these domains for Apache Druid; anything else needs owner ve
 
 ## Post-Quantum Cryptography (PQC)
 
-**Status (vendor docs, 2026-12-04):** Follows the JDK; JEP 527 has no release. TLS port is off and plaintext port on by default; no storage encryption.
+**Status (vendor docs, 2026-12-04):** Follows the JDK; hybrid key exchange (JEP 527) is on by default in JDK 27+ and 25.0.5+. TLS port is off and plaintext port on by default; no storage encryption.
 
 - Set `druid.enablePlaintextPort=false` and `druid.enableTlsPort=true` on every service.
 - Encrypt deep storage.

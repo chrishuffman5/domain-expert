@@ -21,7 +21,7 @@
 
 - C-core v1.83.0 release note: "Default to Post-Quantum Cryptography in TLS key exchange" (PR #42560). Per the PR: BoringSSL builds prefer `X25519MLKEM768`; OpenSSL 3+ builds follow OpenSSL (hybrid on 3.5+); OpenSSL < 3 stays classical.
 - grpc-go: hybrid by default on Go 1.24+ only when the main module's `go.mod` `go` line is >= 1.24. grpc-js: Node 22.20.0+ (bundles OpenSSL 3.5.2). tonic/rustls 0.23 (aws-lc-rs): hybrid by default.
-- grpc-java on JSSE: classical until JEP 527 ships (Candidate, no target release). netty-tcnative BoringSSL default groups: [UNVERIFIED].
+- grpc-java on JSSE: hybrid by default on JDK 27+ and 25.0.5+ (JEP 527). netty-tcnative BoringSSL default groups: [UNVERIFIED].
 - grpc-dotnet on Windows: SChannel hybrid groups off by default (see os plugin `windows-server` / `windows-client` skills).
 - ALTS: Google Cloud documents ML-KEM in ALTS (cloud plugin GCP skills). Per-RPC JWTs: ML-DSA for JOSE is RFC 9964 (Proposed Standard, May 2026); library support [UNVERIFIED].
 

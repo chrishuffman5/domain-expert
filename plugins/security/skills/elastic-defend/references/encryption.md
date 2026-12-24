@@ -27,7 +27,7 @@
 ## Post-quantum status
 
 - Elastic documents no ML-KEM option for Elastic Agent or Fleet Server. The only route to hybrid key exchange is Go's default (Go 1.24+ prefers X25519MLKEM768 when the main module's `go` line is >= 1.24) with `ssl.curve_types` left unset; which Go version and go.mod line each Elastic Agent build uses is not stated [UNVERIFIED].
-- Elasticsearch TLS comes from the bundled JDK. OpenJDK JEP 527 (hybrid X25519MLKEM768 for TLS 1.3, preferred by default) is still Candidate with no target release, so expect classical key exchange on the cluster leg.
+- Elasticsearch TLS comes from the bundled JDK. OpenJDK JEP 527 (hybrid X25519MLKEM768 for TLS 1.3, preferred by default) is in JDK 27+ and 25.0.5+. Elasticsearch 9.5.5+ and 9.6, and the current 9.4.10 and 8.19.27, bundle JDK 27 (Elastic source, checked 2026-12-24), so they inherit the hybrid default; 9.5.0 to 9.5.4 bundle JDK 26 and stay classical. Verify with `GET /_nodes/jvm`.
 - See the PQC section in `SKILL.md` for actions.
 
 ## Actions
