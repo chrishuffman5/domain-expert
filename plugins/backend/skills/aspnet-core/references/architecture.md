@@ -444,11 +444,11 @@ App runs in separate `dotnet.exe`. Kestrel is the server. IIS forwards requests.
 
 In both IIS models, requests pass through HTTP.sys and IIS before they reach your app. Windows Update patches those components. A new .NET runtime or hosting bundle does not.
 
-Three flaws that Microsoft published in December 2026 matter on these servers:
+Three flaws matter on these servers (checked December 2026):
 
 | CVE | Component | Relevance to ASP.NET Core |
 |---|---|---|
-| [CVE-2026-142748](https://msrc.microsoft.com/update-guide/vulnerability/CVE-2026-142748) ("NemesIIS") | Runtime compilation in ASP.NET on .NET Framework 3.5 and 4.x | Microsoft describes it as a .NET Framework flaw, not an ASP.NET Core one. Exploited remote code execution, so a classic ASP.NET app on the same server puts the whole server at risk |
+| [CVE-2026-142748](https://msrc.microsoft.com/update-guide/vulnerability/CVE-2026-142748) ("NemesIIS") | Runtime compilation in ASP.NET on .NET Framework 3.5 and 4.x | Microsoft describes it as a .NET Framework flaw. Exploited remote code execution, so a classic ASP.NET app on the same server puts the whole server at risk |
 | CVE-2026-105519 | IIS on supported Windows versions | Patch every IIS host. The fix is a separate out-of-band update from 2026-12-10 |
 | [CVE-2026-145705](https://msrc.microsoft.com/update-guide/en-US/advisory/CVE-2026-145705) | HTTP.sys, information disclosure | Check the CVE page for affected versions and updates. HTTP.sys is in front of IIS, and is also the server when you call `UseHttpSys()` |
 

@@ -232,7 +232,7 @@ Read the matching reference when the question involves features introduced in a 
 
 **Docker default port changed to 8080 in .NET 8** (non-root). Use `ASPNETCORE_HTTP_PORTS=8080`.
 
-**IIS hosts need Windows updates too.** Updating the .NET runtime does not patch IIS, HTTP.sys, or .NET Framework. For the December 2026 IIS flaws, read "Patching IIS Hosts" in `references/architecture.md`.
+**IIS hosts need Windows updates too.** Updating the .NET runtime does not patch IIS, HTTP.sys, or .NET Framework. For recent IIS flaws, read "Patching IIS Hosts" in `references/architecture.md`.
 
 ## Official Vendor Sources
 Cite and fetch only these domains for ASP.NET Core; anything else needs owner vetting.
