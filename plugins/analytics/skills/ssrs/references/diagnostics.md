@@ -31,14 +31,15 @@ The primary diagnostic tool for report performance and execution analysis.
 | `Status` | rsSuccess, rsProcessingAborted, rrRenderingError, etc. |
 | `ByteCount` | Size of the rendered report |
 | `RowCount` | Number of rows returned from queries |
-| `Source` | How served: Live, Cache, Snapshot, History |
+| `Source` | How served: Live, Cache, Snapshot, History, AdHoc, Session, or RDCE |
 
-**Configuration** (in `rsreportserver.config`):
+**Configuration** (server system properties, set in SSMS > Server Properties or with `SetSystemProperties`; not `rsreportserver.config`):
 
-```xml
-<Add Key="ExecutionLogLevel" Value="verbose" />  <!-- verbose or normal -->
-<Add Key="ExecutionLogDaysKept" Value="60" />     <!-- days to retain; 0 = unlimited -->
-```
+| Property | Default | Notes |
+|---|---|---|
+| `EnableExecutionLogging` | -- | Turns execution logging on or off (Logging page) |
+| `ExecutionLogLevel` | `normal` | `normal` or `verbose` |
+| `ExecutionLogDaysKept` | `60` | Days to retain; `-1` = never delete |
 
 Entries exceeding the retention period are removed daily at 2:00 AM.
 
@@ -110,7 +111,9 @@ ORDER BY AVG(TimeDataRetrieval + TimeProcessing + TimeRendering) DESC;
 
 Location:
 ```
-%ProgramFiles%\Microsoft SQL Server\MSRS<version>.<instance>\Reporting Services\LogFiles\
+SSRS 2017+:  %ProgramFiles%\Microsoft SQL Server Reporting Services\SSRS\LogFiles\
+SSRS 2016:   %ProgramFiles%\Microsoft SQL Server\MSRS13.<instance>\Reporting Services\LogFiles\
+PBIRS:       under %ProgramFiles%\Microsoft Power BI Report Server\PBIRS\
 ```
 
 Files:
@@ -182,7 +185,7 @@ ORDER BY s.LastRunTime DESC;
 1. **Report Execution Timeout** -- How long Report Server waits for processing
    - Site-wide: Site Settings > Report Execution Timeout
    - Per-report: Report Properties > Execution > Override site-level timeout
-   - Default: No timeout (dangerous for production)
+   - Default: 1800 seconds (`SystemReportTimeout`; `-1` = no timeout)
 
 2. **Query Timeout** -- How long data source waits for query completion
    - Set in dataset properties > Query timeout
@@ -190,7 +193,7 @@ ORDER BY s.LastRunTime DESC;
 
 3. **Session Timeout** -- How long an interactive session remains active
    - Default: 600 seconds (10 minutes)
-   - Configured in rsreportserver.config: `<SessionTimeout>600</SessionTimeout>`
+   - Server system property `SessionTimeout` (seconds)
 
 **Resolution approach**:
 
@@ -230,17 +233,15 @@ GROUP BY Type
 ORDER BY ItemCount DESC;
 ```
 
-Snapshot storage:
+Report history snapshot counts (catalog tables are internal and undocumented; verify on your build):
 
 ```sql
 SELECT c.Name, c.Path,
-    COUNT(h.SnapshotDataID) AS SnapshotCount,
-    SUM(DATALENGTH(sd.Content)) / 1024 / 1024 AS TotalSizeMB
+    COUNT(h.SnapshotDataID) AS SnapshotCount
 FROM dbo.History h
 JOIN dbo.Catalog c ON h.ReportID = c.ItemID
-JOIN dbo.SnapshotData sd ON h.SnapshotDataID = sd.SnapshotDataID
 GROUP BY c.Name, c.Path
-ORDER BY TotalSizeMB DESC;
+ORDER BY SnapshotCount DESC;
 ```
 
 ## Memory and Resource Issues
@@ -306,8 +307,9 @@ rskeymgmt -a -f <backup_file.snk> -p <password>
 | Issue | Versions Affected | Resolution |
 |-------|------------------|------------|
 | Mobile reports removed | Upgrading to 2022 | Migrate to Power BI mobile reports before upgrade |
-| Comments disabled | Upgrading to 2022 | Set `EnableCommentsOnReports=true` after upgrade |
-| Pin to Power BI removed | Upgrading to 2022 | Use Power BI Service direct integration |
+| Comments disabled | May 2025 updates and later (2019 15.0.1104.39+, 2022 16.0.1117.43+) | Set `EnableCommentsOnReports=true` if needed; comments are deprecated and announced for removal in 2026 |
+| XLS/DOC export and Atom feed removed | Upgrading to 2022 | Move subscriptions and integrations to XLSX/DOCX and OData |
+| Pin to Power BI removed | Upgrading to 2022 | Publish paginated reports to the Power BI service instead |
 | Custom extensions incompatible | Any major upgrade | Recompile against new SSRS assemblies |
 | Encryption key mismatch | Any migration | Back up key before migration; restore on new server |
 | ReportServer database schema | Any upgrade | Run SSRS setup to upgrade schema; always back up first |
@@ -330,7 +332,7 @@ No automated migration tool exists. Manual process:
 1. Back up ReportServer and ReportServerTempDB databases
 2. Back up encryption key
 3. Document custom extensions (authentication, delivery, rendering)
-4. Inventory reports using deprecated features (mobile reports, Pin to Power BI)
+4. Inventory reports using removed features (mobile reports, Pin to Power BI; gone from PBIRS since September 2022)
 5. Verify RDL compatibility (most reports work without modification)
 6. Test custom code assemblies (may need recompilation)
 

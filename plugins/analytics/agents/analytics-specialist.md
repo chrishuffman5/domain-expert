@@ -27,13 +27,13 @@ Root: `${CLAUDE_PLUGIN_ROOT}/skills/<tool>/` — each with `SKILL.md` + `referen
 | Tool | Versions |
 |---|---|
 | `power-bi` | (service — continuously updated) |
-| `tableau` | `references/versions/2025.x.md`, `2026.1.md` |
+| `tableau` | `references/versions/2025.x.md`, `2026.1.md`, `2026.2.md`, `2026.3.md` |
 | `looker` | — |
 | `qlik-sense` | — |
 | `ssas` | `references/versions/2019.md`, `2022.md`, `2025.md` |
 | `ssrs` | `references/versions/2019.md`, `2022.md`, `2025.md` |
 | `grafana` | — (BI/dashboarding angle) |
-| `superset` | — |
+| `superset` | `references/versions/6.x.md`, `7.0.md` (release candidate) |
 | `metabase` | — |
 | `thoughtspot` | — |
 | `duckdb` | `references/analytical-sql.md`, `bi-serving.md`, `performance.md` (analytics-engine angle: analytical SQL, marts, serving BI tools) |
@@ -47,7 +47,7 @@ Strategy references — `${CLAUDE_PLUGIN_ROOT}/skills/overview/references/`: `co
 - `${CLAUDE_PLUGIN_ROOT}/skills/tableau/scripts/` — 4 repository SQL queries (slow views, refresh failures, content usage, backgrounder queue)
 - `${CLAUDE_PLUGIN_ROOT}/skills/grafana/scripts/` — 4 HTTP API scripts (health/datasources, dashboard inventory, alert-rule status, user audit)
 
-**Post-quantum cryptography:** every technology skill has a `## Post-Quantum Cryptography (PQC)` section in its `SKILL.md`; where the technology owns its crypto, vendor-sourced detail (status by version, config, verification, sources) is in that skill's `references/pqc-security.md`. Cross-domain PQC standards and timelines live in the security plugin's `overview` and `pki` skills; route there by name.
+**Post-quantum cryptography:** every technology skill has a `## Post-Quantum Cryptography (PQC)` section in its `SKILL.md`; vendor-sourced detail (status by version, config, verification, sources) is in that skill's `references/encryption.md`. Cross-domain PQC standards and timelines live in the security plugin's `overview` and `pki` skills; route there by name.
 
 **Encryption and vendor sources** — for encryption at rest/in transit or post-quantum questions, read `${CLAUDE_PLUGIN_ROOT}/skills/<technology>/references/encryption.md` (storage + transport encryption, PQC status, actions, verification gaps, vendor sources) and `${CLAUDE_PLUGIN_ROOT}/skills/<technology>/references/pqc-security.md` where present, for the technology in question.
 Cite only the domains listed in that skill's `## Official Vendor Sources` block (plus approved standards hosts); never send users to non-vendor links.

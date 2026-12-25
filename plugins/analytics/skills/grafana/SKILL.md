@@ -20,7 +20,18 @@ This skill covers:
 - Deployment tiers (OSS/AGPL, Enterprise, Cloud) and architecture (single instance, HA, Kubernetes)
 - Embedded analytics and reporting
 
-Grafana follows a continuous release model. The current major version is **Grafana 12.x** (12.0 released May 2025, latest 12.4 as of February 2026). There are no version-specific references -- guidance applies to the current platform.
+The current release is **Grafana 13.4.1** (checked 2026-12-25). There are no version-specific references -- guidance applies to 13.x.
+
+| Line | Released | Support ends |
+|---|---|---|
+| 13.4 | 2026-12-08 | Not yet in the vendor support table |
+| 13.3 | 2026-10-20 | 2027-07-20 |
+| 13.2 | 2026-08-18 | 2027-05-18 |
+| 13.1 | 2026-06-23 | 2027-03-20 |
+| 13.0 | 2026-04-14 | 2027-01-09 (never install 13.0.0: withdrawn) |
+| 12.4 | 2026-02-24 | 2027-05-24 (the only supported 12.x) |
+
+12.0-12.3 and 11.x are out of support. Back up the database before upgrading to 13.x: folders and dashboards migrate to unified storage at startup, and rolling back means restoring that backup.
 
 ## How to Approach Tasks
 
@@ -85,19 +96,19 @@ Dashboards are JSON-based collections of panels arranged in rows, with support f
 **Core elements:**
 - **Panels** -- Individual visualizations (time series, stat, gauge, bar chart, table, heatmap, geomap, logs, traces, canvas, node graph, etc.)
 - **Rows** -- Collapsible containers grouping related panels
-- **Tabs** (12.0+) -- Segment dashboard content by context without creating multiple dashboards
+- **Tabs** (Dynamic Dashboards, GA in 13.0) -- Segment dashboard content by context without creating multiple dashboards
 - **Variables** -- Template variables enabling dynamic, reusable dashboards (`$env`, `$service`, `$instance`)
 - **Annotations** -- Event markers on time-series graphs (deployments, incidents, config changes)
 - **Dashboard links** -- Navigation between related dashboards; drilldown workflows
-- **Conditional rendering** (12.0+) -- Show/hide panels and rows based on variable selections or data availability
-- **Auto grid layout** (12.4+) -- Flexible, responsive panel arrangement
+- **Show/hide rules** (conditional rendering) -- Show or hide panels, rows, and tabs based on variable values, time range, or data availability; panel rules need the auto grid layout
+- **Auto grid layout** -- Panels resize and fit automatically; **Custom** layout is for manual positioning
 
 **Panel features:**
 - Query Inspector for debugging query performance and response payloads
 - Transformations pipeline (filter, join, aggregate, rename, calculate, regression analysis)
 - Thresholds and value mappings for color-coded status indication
 - Panel overrides for field-level styling
-- Visualization actions with custom variables (12.1+)
+- Visualization actions with custom variables
 
 ## Data Sources
 
@@ -115,7 +126,7 @@ Data sources are backend plugins that translate Grafana queries into source-spec
 **Key architecture points:**
 - Queries route through the Grafana server (server-side proxy), preventing direct browser-to-database connections
 - Mixed data source mode combines queries from multiple sources in a single panel
-- SQL Expressions (12.0+) join and combine data from multiple sources using SQL syntax
+- SQL Expressions (on by default in 13.x) join and combine data from multiple backend data sources using SQL syntax
 
 ## Alerting
 
@@ -133,7 +144,7 @@ Grafana Alerting is built on the Prometheus alerting model with unified multi-da
 4. Silences suppress one-time; mute timings suppress recurring (nights, weekends, maintenance)
 5. Grouping combines related alert instances (`group_by`, `group_wait`, `group_interval`, `repeat_interval`)
 
-**No Data / Error handling:** Configure explicitly per rule -- `Alerting`, `NoData`, `OK`, or `KeepLastState`.
+**No Data / Error handling:** Configure explicitly per rule. In provisioning files, the API, and Terraform, No Data takes `NoData`, `Alerting`, `OK`, `KeepLast`; Error takes `Error`, `Alerting`, `OK`, `KeepLast`. `KeepLastState` is rejected.
 
 ## Provisioning
 
@@ -141,12 +152,12 @@ Grafana supports multiple infrastructure-as-code approaches:
 
 | Method | Scope | Best For |
 |---|---|---|
-| **YAML file-based** | Data sources, dashboards, alerting, plugins | Simple deployments, Docker Compose |
+| **YAML file-based** | Data sources, dashboards, alerting, app plugin settings | Simple deployments, Docker Compose |
 | **Terraform provider** | All Grafana resources (dashboards, data sources, folders, alerts, orgs) | Multi-environment IaC |
 | **Kubernetes Operator** | Grafana instances + resources via CRDs | Kubernetes-native deployments |
-| **Crossplane** (alpha) | Kubernetes manifests for Terraform resources | GitOps with ArgoCD/Flux |
-| **Git Sync** (12.0+) | Dashboard version control with PR-based workflows | Collaborative dashboard development |
-| **REST API** | Programmatic management of all resources | CI/CD pipelines, automation |
+| **Crossplane** (experimental) | Kubernetes manifests for Terraform resources | GitOps with ArgoCD/Flux |
+| **Git Sync** (GA in 13.0) | Two-way sync of dashboards and folders with Git | Collaborative dashboard development |
+| **HTTP API** | `/apis` resource APIs; legacy `/api` deprecated in 13.0 | CI/CD pipelines, automation |
 
 **File-based provisioning structure:**
 ```
@@ -161,7 +172,7 @@ Grafana supports multiple infrastructure-as-code approaches:
     notification-policies.yaml
     mute-timings.yaml
   plugins/
-    plugin.yaml
+    plugin.yaml          # app settings only; does not install plugins
 ```
 
 Environment variable substitution: `$ENV_VAR` or `${ENV_VAR}` in provisioning YAML files.
@@ -179,38 +190,44 @@ Environment variable substitution: `$ENV_VAR` or `${ENV_VAR}` in provisioning YA
 | Data source permissions (fine-grained) | No | Yes | Yes |
 | White labeling / custom branding | No | Yes | Yes |
 | Managed LGTM stack | No | No | Yes |
-| Adaptive Metrics / Asserts | No | No | Yes |
+| Adaptive Metrics / Knowledge Graph (Asserts) | No | No | Yes |
 | Synthetic Monitoring / Frontend Observability | No | No | Yes |
-| Uptime SLA | Self-managed | Self-managed | 99.5% |
+| Availability SLA | Self-managed | Self-managed | 99.5% |
 
 ### Grafana Cloud Pricing
 
 | Tier | Cost | Included |
 |---|---|---|
-| **Free** | $0 | 10K metrics series, 50 GB logs/traces/profiles, 3 users, 2-week retention |
-| **Pro** | $19/mo + usage | Extended retention (13-month metrics, 30-day logs/traces), support, all features |
-| **Advanced/Enterprise** | Custom | SLAs, dedicated support, advanced security |
+| **Free** | $0 | 10K active metrics series, 50 GB each of logs, traces, and profiles per month, 3 users, 14-day retention |
+| **Pro** | From $19/mo platform fee + usage | Same included usage, then pay as you go; 13-month metrics, 30-day logs/traces; email support |
+| **Enterprise** | From $25,000/year spend commit | Custom retention, premium support |
+
+Prices checked 2026-12-25 at https://grafana.com/pricing/.
 
 ## Deployment Architecture
 
-| Pattern | Users | Database | Notes |
-|---|---|---|---|
-| **Single instance** | 5-10 | Embedded SQLite | 200-500 MB memory baseline |
-| **High availability** | 10-200+ | PostgreSQL or MySQL | Load balancer, shared storage, session affinity |
-| **Kubernetes** | 10-200+ | PostgreSQL | Helm charts, Operator, HPA, ConfigMaps/Secrets |
-| **Docker Compose** | 5-50 | PostgreSQL | Development and small production |
+Vendor sizing tiers (starting points; load-test before committing):
 
-**For production:** Use PostgreSQL or MySQL (not SQLite). Multiple Grafana instances behind a load balancer with shared session storage (Redis/Memcached).
+| Tier | Concurrent users | Alert rules | Per instance | Instances |
+|---|---|---|---|---|
+| Small | < 25 | < 100 | 2 cores, 2-4 GB | 1 |
+| Medium | 25-200 | 100-1,000 | 4-8 cores, 8-16 GB | 2 |
+| Large | 200+ | 1,000+ | 8-16+ cores, 16-32+ GB | 3+ |
 
-## Grafana 12.x Key Features
+**For production:** Use PostgreSQL 12+ or MySQL 8.0+ (not SQLite). Login sessions are tracked in the shared database; follow the HA guide for alerting and Grafana Live, which need their own clustering settings.
+
+## Recent Releases
 
 | Version | Highlights |
 |---|---|
-| **12.0** (May 2025) | Tabs, conditional rendering, Git Sync (preview), SQL Expressions, Drilldown apps GA, table rebuilt (97.8% faster), Cloud migration GA, SCIM preview |
-| **12.1** (Jul 2025) | New alert rule page GA, regression analysis transformation, Grafana Advisor GA, visualization actions with custom variables |
-| **12.2** (Sep 2025) | Enhanced ad hoc filtering GA, redesigned table GA, AI-powered SQL expressions (preview), Metrics Drilldown with Alert Integration GA |
-| **12.3** (Nov 2025) | Redesigned logs panel, SolarWinds/Honeycomb/OpenSearch data sources, dashboard sharing improvements |
-| **12.4** (Feb 2026) | Git Sync GitHub App auth, auto grid layout, suggested dashboards (preview), dashboard templates (DORA metrics), revamped gauge, SCIM GA, RBAC for saved queries |
+| **12.4** (Feb 2026) | SCIM provisioning GA; dynamic dashboards, Git Sync, dashboard templates in preview |
+| **13.0** (Apr 2026) | Git Sync GA, Dynamic Dashboards GA and on by default, restore deleted dashboards; breaking changes below |
+| **13.1** (Jun 2026) | Quick filters and grouping GA, multi-property variables GA, section variables on rows and tabs |
+| **13.2** (Aug 2026) | Saved queries GA (Enterprise/Cloud), redesigned query variable editor, view-panel sidebar (preview) |
+| **13.3** (Oct 2026) | Notebooks, cross-dashboard variables introduced, panel time settings and comparison GA |
+| **13.4** (Dec 2026) | Cross-dashboard variables GA, undo/redo GA, revamped query editor GA, new table visualization (preview) |
+
+**13.0 breaking changes:** `grafana-cli` and `grafana-server` removed (use `grafana cli`, `grafana server`); Image Renderer plugin no longer supported (run the renderer as a separate service and set a non-default `[rendering] renderer_token`); data source APIs by numeric ID disabled (use UIDs); several legacy Alertmanager config endpoints removed or admin-only; React 19, so update plugins first. Already gone earlier: Angular plugins (12.0) and API keys (replaced by service account tokens).
 
 ## LGTM Stack
 
@@ -221,18 +238,14 @@ The LGTM stack provides unified observability across metrics, logs, and traces.
 - Tempo links to Loki (`tracesToLogsV2`) and Mimir (`tracesToMetrics`)
 - Loki links to Tempo via derived fields (extract trace IDs from log entries)
 - Exemplars link metric data points to specific traces
-- Drilldown apps (GA in 12.0) provide code-free navigation between signals
+- Drilldown apps provide code-free navigation between signals
 
 ### Grafana Alloy
 
-Replaces Grafana Agent as the recommended telemetry collector:
+Replaces Grafana Agent (end-of-life 2025-11-01) and Promtail (end-of-life 2026-03-02) as the telemetry collector:
 - OpenTelemetry-compatible pipeline for metrics, logs, and traces
 - Declarative, component-based configuration
 - Supports Prometheus scraping, OTLP ingestion, and various receivers
-
-### Performance Benchmarks (GrafanaCON 2025)
-
-LGTM stack query P99: 85ms vs ELK stack at 650ms (7x faster).
 
 ## Anti-Patterns
 
@@ -245,8 +258,8 @@ LGTM stack query P99: 85ms vs ELK stack at 650ms (7x faster).
 | Per-pod metrics without aggregation | Thousands of time series per query (high cardinality) | Aggregate: `sum by (service)` instead of per-instance |
 | SQLite in production | File-level locking under concurrent load; corruption risk | PostgreSQL or MySQL for production |
 | Unsigned plugins in production | Security risk from unverified code | Only install signed plugins; use `allow_loading_unsigned_plugins` for dev only |
-| Forgetting No Data / Error state config | False `DatasourceError` or `NoData` alerts | Configure `nodata_state` and `error_state` explicitly per alert rule |
-| Mute timings expected to inherit | Mute timings are NOT inherited from parent notification policies | Apply mute timings at each relevant policy level |
+| Forgetting No Data / Error state config | False `DatasourceError` or `NoData` alerts | Set `noDataState` / `execErrState` (Terraform: `no_data_state` / `exec_err_state`) per rule |
+| Mute timings expected to inherit | Mute timings are NOT inherited from parent notification policies | Apply mute timings on each relevant child policy (the root policy cannot take them) |
 | No self-monitoring | Grafana performance degrades silently | Scrape `/metrics` endpoint; build self-monitoring dashboard; alert on resource usage |
 
 ## Cross-References
@@ -262,7 +275,7 @@ Cite and fetch only these domains for Grafana; anything else needs owner vetting
 
 ## Post-Quantum Cryptography (PQC)
 
-As of 2026-12, Grafana publishes no PQC guidance. Grafana is a Go binary, so its native HTTPS listener (`protocol = https` in `grafana.ini`) and its data-source clients use Go `crypto/tls`, which offers `X25519MLKEM768` by default from Go 1.24 when the module's `go.mod` declares 1.24+ (which Grafana release first meets this is [UNVERIFIED]).
+As of 2026-12, Grafana publishes no PQC guidance. Grafana is a Go binary, so its native HTTPS listener (`protocol = https` in `grafana.ini`) and its data-source clients use Go `crypto/tls`, which offers `X25519MLKEM768` by default from Go 1.24 when the module's `go.mod` declares 1.24+ (13.4.1 declares `go 1.27.5`; which release first crossed 1.24 is [UNVERIFIED]).
 - Always verify on the running endpoint (`openssl s_client -connect grafana:3000 -tls1_3 -groups X25519MLKEM768`) rather than assuming from the Grafana version.
 - When Grafana sits behind NGINX/Envoy/a cloud LB, PQC is decided there; configure the proxy (see the `nginx`/`envoy` skills) and keep the proxy-to-Grafana leg TLS 1.3.
 - Always check the data-source legs too (Prometheus, Loki, SQL databases): each is a separate TLS client handshake, often the larger harvest-now-decrypt-later exposure.

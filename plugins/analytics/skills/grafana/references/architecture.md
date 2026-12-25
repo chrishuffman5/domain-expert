@@ -19,7 +19,7 @@ Dashboard
 ├── Settings (title, description, tags, time range, refresh interval)
 ├── Variables (template variables, ad hoc filters)
 ├── Annotations (event markers from data sources or manual)
-├── Tabs (12.0+, segment content by context)
+├── Tabs (13.0 GA, segment content by context)
 ├── Rows (collapsible groupings)
 │   ├── Panel 1 (query + visualization + transformations)
 │   ├── Panel 2
@@ -47,8 +47,8 @@ Variables enable dynamic, reusable dashboards:
 | **Constant** | Fixed value, hidden from user | API endpoint, schema name |
 | **Data source** | Selects between configured data sources | Switch between prod/staging Prometheus |
 | **Interval** | Auto-resolution intervals | `$__interval`, `$__rate_interval` |
-| **Ad hoc filters** (GA 12.2) | Dynamic key-value filtering on the fly | User adds arbitrary label filters |
-| **Multi-property** (12.4) | Map multiple identifiers to a single variable | One variable controlling multiple labels |
+| **Filters** (formerly ad hoc filters; "Filter and Group by" since 13.1) | Dynamic key-value filtering on the fly | User adds arbitrary label filters |
+| **Multi-property** (GA 13.1) | Map multiple identifiers to a single variable | One variable controlling multiple labels |
 
 **Built-in variables:**
 - `$__interval` -- Auto-calculated step interval based on time range and panel width
@@ -56,23 +56,17 @@ Variables enable dynamic, reusable dashboards:
 - `$__from` / `$__to` -- Start/end of the current time range (epoch milliseconds)
 - `$__timeFilter(column)` -- SQL-compatible time range filter
 
-### Conditional Rendering (12.0+)
+### Dynamic Dashboards (GA 13.0)
 
-- Show or hide panels and rows based on variable selections or data conditions
-- Reduces visual noise by hiding panels without relevant data
-- Combined with tabs, allows building context-aware dashboards that adapt to user roles
+- **Layouts:** Auto grid (panels size themselves) or Custom (manual position and size), per dashboard, row, or tab
+- **Show/hide rules:** on panels, rows, and tabs, from variable values, time range, or data. Panel rules are not supported in the Custom layout
+- **Schema:** the v2 resource (`dashboard.grafana.app/v2`) models layouts separately from panels (`elements` + `layout`). The legacy `/api/dashboards` endpoints return a down-converted view, so read and write v2 dashboards through `/apis`
 
-### Auto Grid Layout (12.4+)
+### Git Sync (GA 13.0)
 
-Flexible panel arrangement with automatic sizing, replacing manual row/column configuration for responsive layouts.
-
-### Git Sync (12.0+, Public Preview)
-
-- Native GitHub integration for dashboard version control
-- GitHub App authentication (12.4)
-- PR-based review workflow for dashboard changes
-- Audit trail via Git commit history
-- Enables collaborative dashboard development with standard code review practices
+- Two-way sync of dashboards and folders with a Git repository: any Git provider, with richer integration for GitHub, GitHub Enterprise, GitLab, and Bitbucket
+- UI saves can commit directly or go through a pull request; Git changes are pulled by polling (60 s default) or webhooks
+- Covers dashboards and folders only; provision data sources and alerting another way
 
 ---
 
@@ -104,18 +98,18 @@ All data source queries route through the Grafana server:
 Combine queries from multiple data sources in a single panel:
 - Each query targets a different data source
 - Results are merged in the panel using transformations
-- SQL Expressions (12.0+) can join cross-source data using SQL syntax
+- SQL Expressions can join cross-source data using SQL syntax
 
-### SQL Expressions (12.0+)
+### SQL Expressions
 
-Join and combine data from any data source using SQL syntax:
+On by default in 13.x. Join and combine data from backend data sources (not frontend-only ones) using SQL syntax:
 - Removes limitations on cross-data-source data manipulation
 - Enables complex data transformations without backend changes
-- AI-powered SQL generation (12.2, preview) creates queries from natural language
+- AI-assisted SQL generation creates queries from natural language (check availability for your edition)
 
 ### Connection Configuration
 
-- **Authentication**: Service accounts, API keys, OAuth tokens, basic auth, TLS certificates
+- **Authentication**: Whatever the backend supports (basic auth, tokens, OAuth, cloud IAM, TLS client certificates)
 - **Proxy**: Forward proxy support for data sources behind corporate proxies
 - **Timeouts**: Configurable per data source (default 30s)
 - **Max data points**: Limit per query to prevent excessive memory usage
@@ -130,10 +124,10 @@ Join and combine data from any data source using SQL syntax:
 | Category | Types |
 |---|---|
 | **Time-based** | Time series (line, bar, points), State timeline, Status history |
-| **Single value** | Stat (with sparkline), Gauge (arc, circular -- revamped 12.4) |
+| **Single value** | Stat (with sparkline), Gauge (arc, circular -- revamped, GA 13.0) |
 | **Categorical** | Bar chart, Pie chart, Histogram |
-| **Tabular** | Table (rebuilt 12.x, 97.8% faster CPU), Logs |
-| **Spatial** | Geomap (significantly faster in 12.x), Node graph |
+| **Tabular** | Table (updated version in preview in 13.4, toggle `table.refresh`), Logs |
+| **Spatial** | Geomap, Node graph |
 | **Analytical** | Heatmap, Flame graph, Traces, Canvas (freeform) |
 | **Informational** | Alert list, Dashboard list, News, Text |
 
@@ -144,7 +138,7 @@ Transformations process query results before visualization:
 - Join/merge multiple queries
 - Aggregate, group by, or calculate new fields
 - Rename fields or convert types
-- Regression analysis (12.1): predict future values or estimate missing data points
+- Regression analysis: predict future values or estimate missing data points
 - Sort, limit, or organize results
 
 ### Panel Features
@@ -153,7 +147,7 @@ Transformations process query results before visualization:
 - **Thresholds**: Color-coded boundaries for status indication (green/yellow/red)
 - **Value mappings**: Map specific values to display text or colors
 - **Field overrides**: Per-field styling (color, unit, decimals, display name)
-- **Visualization actions** (12.1): Custom actions with user-defined variables, triggered from panel interactions
+- **Visualization actions**: Custom actions with user-defined variables, triggered from panel interactions
 
 ---
 
@@ -171,7 +165,7 @@ Evaluation Engine (periodic execution)
   └── Data source-managed rules (evaluated by Prometheus/Mimir/Loki ruler)
   │
   ▼
-Alert State (Normal, Pending, Firing, Inactive, NoData, Error)
+Alert State (Normal, Pending, Firing, Recovering, NoData, Error)
   │
   ▼
 Notification Policies (tree-structured routing)
@@ -193,7 +187,7 @@ Silences / Mute Timings (suppression)
 |---|---|---|
 | **Grafana-managed** | Grafana alerting engine | Any data source; centralized evaluation |
 | **Data source-managed** | Prometheus, Mimir, or Loki ruler | Offload evaluation to the data source |
-| **Recording rules** | Prometheus/Mimir | Pre-compute expensive queries; results stored as new time series |
+| **Recording rules** | Grafana (any alerting data source) or the Prometheus/Mimir/Loki ruler | Pre-compute expensive queries; results stored as new time series |
 
 ### Evaluation
 
@@ -201,8 +195,8 @@ Silences / Mute Timings (suppression)
 - A rule can produce multiple alert instances (one per unique label set / time series)
 - `for` duration: alert must be firing for this duration before transitioning to `Firing` state (avoids transient spikes)
 - Configurable evaluation timeout (default 30s) and max attempts (default 3)
-- **No Data handling**: `Alerting`, `NoData`, `OK`, or `KeepLastState`
-- **Error handling**: `Alerting`, `Error`, `OK`, or `KeepLastState`
+- **No Data handling**: `NoData` (default), `Alerting`, `OK`, or `KeepLast`
+- **Error handling**: `Error`, `Alerting`, `OK`, or `KeepLast` (UI labels: Normal, Keep Last State)
 
 ### Notification Policies
 
@@ -227,7 +221,7 @@ Each contact point can have multiple integrations:
 
 - **Silences**: One-time suppression matching specific label sets (e.g., during a maintenance window)
 - **Mute timings**: Recurring suppression schedules (e.g., nights, weekends)
-- **Important**: Mute timings are NOT inherited from parent notification policies; configure on each policy level
+- **Important**: Mute timings can only be set on child policies (not the root) and are NOT inherited; configure on each one
 
 ---
 
@@ -246,11 +240,11 @@ YAML configuration files placed in provisioning directories:
 - `datasources/` -- Data source connection parameters, auth, defaults
 - `dashboards/` -- Dashboard JSON models loaded from file system or external sources
 - `alerting/` -- Alert rules, notification policies, contact points, mute timings
-- `plugins/` -- Plugin installation and configuration
+- `plugins/` -- Settings for already-installed app plugins (install with `grafana cli` or `[plugins] preinstall`)
 
 **Features:**
 - Environment variable substitution: `$ENV_VAR` or `${ENV_VAR}`
-- Automatic reload on file changes (configurable interval)
+- Dashboard providers re-read files (`updateIntervalSeconds`); data source, alerting, and plugin files need a restart or `POST /api/admin/provisioning/<type>/reload`
 - Provisioned resources can be marked read-only (prevents UI modification)
 
 ### Terraform Provider
@@ -258,7 +252,7 @@ YAML configuration files placed in provisioning directories:
 ```hcl
 resource "grafana_dashboard" "example" {
   config_json = file("dashboards/example.json")
-  folder      = grafana_folder.team.id
+  folder      = grafana_folder.team.uid
 }
 
 resource "grafana_data_source" "prometheus" {
@@ -279,17 +273,17 @@ Manages dashboards, data sources, folders, alert rules, notification policies, c
 ### Kubernetes Operator
 
 Custom Resources for managing Grafana instances and resources:
-- `GrafanaDashboard`, `GrafanaDataSource`, `GrafanaFolder` CRDs
+- `Grafana`, `GrafanaDashboard`, `GrafanaDatasource`, `GrafanaFolder` CRDs
 - Reconciliation loop ensures desired state matches actual state
-- Supports GrafanaOrg, GrafanaAlertRuleGroup, etc.
+- Alerting resources (for example `GrafanaAlertRuleGroup`) have CRDs too
 
-### REST API
+### HTTP API
 
-Full programmatic management of all Grafana resources:
-- Service accounts with fine-grained RBAC for automation
-- Dashboard CRUD: `GET/POST/PUT/DELETE /api/dashboards/db`
-- Data source management: `GET/POST/PUT/DELETE /api/datasources`
-- Alerting: `GET/POST/PUT/DELETE /api/v1/provisioning/alert-rules`
+- Authenticate automation with service account tokens (API keys are gone)
+- Prefer the versioned `/apis/<group>/<version>/namespaces/<ns>/<resource>` APIs (for example `dashboard.grafana.app/v2`, `folder.grafana.app/v1`); legacy `/api` is deprecated since 13.0 but still served
+- Legacy dashboards: `POST /api/dashboards/db`; `GET/DELETE /api/dashboards/uid/<uid>`
+- Legacy data sources: `/api/datasources` and `/api/datasources/uid/<uid>`
+- Legacy alert provisioning: `/api/v1/provisioning/alert-rules`
 
 ---
 
@@ -303,11 +297,11 @@ Full programmatic management of all Grafana resources:
 
 ### Plugin Management
 
-- **Plugin catalog**: 200+ community and official plugins
-- **CLI installation**: `grafana-cli plugins install <plugin-id>`
-- **Provisioning**: Via YAML configuration files
+- **Plugin catalog**: community and official plugins
+- **CLI installation**: `grafana cli plugins install <plugin-id>` (`grafana-cli` was removed in 13.0)
+- **Declarative installation**: `[plugins] preinstall` (or `GF_PLUGINS_PREINSTALL`); provisioning YAML only configures app plugins
 - **Signed verification**: Plugins are signed for security; unsigned plugins blocked by default
-- **Grafana Advisor** (12.1 GA): Automated detection of plugin, data source, and SSO configuration issues
+- **Grafana Advisor**: Automated detection of plugin, data source, and SSO configuration issues
 
 ### Plugin Development
 
@@ -344,10 +338,9 @@ Adds over OSS:
 
 Fully managed SaaS by Grafana Labs:
 - Includes full LGTM stack: Grafana + Mimir + Loki + Tempo
-- 99.5% uptime SLA; automatic upgrades and security patches
-- Scales to 1B+ active metric series
-- Retention: 13-month metrics, 30-day logs/traces (expandable)
-- **Cloud-exclusive**: Adaptive Metrics, Asserts, Synthetic Monitoring, Frontend Observability, k6 Cloud, Incident/On-call (IRM), Secrets management
+- 99.5% availability SLA; automatic upgrades and security patches
+- Retention: 14 days on Free; 13-month metrics and 30-day logs/traces on Pro
+- **Cloud-exclusive**: Adaptive Metrics, Knowledge Graph (Asserts), Synthetic Monitoring, Frontend Observability, k6, Incident/On-call (IRM), Secrets management
 
 ---
 
@@ -368,7 +361,8 @@ Fully managed SaaS by Grafana Labs:
 - Trace-to-logs linking via `tracesToLogsV2` with Loki
 - Trace-to-metrics linking via `tracesToMetrics` with Mimir
 - Service graph generation for topology visualization
-- Grafana Traces Drilldown (GA 12.0) for deep-dive analysis
+- Grafana Traces Drilldown for deep-dive analysis
+- Tempo 3.0 changed the architecture (live-stores and block-builders replace ingesters): plan the migration before upgrading from 2.x
 
 ### Mimir (Metrics)
 
@@ -376,12 +370,12 @@ Fully managed SaaS by Grafana Labs:
 - Drop-in Prometheus replacement with full PromQL compatibility
 - Multi-tenant architecture with per-tenant limits
 - Native Prometheus alerting and recording rules via built-in ruler
-- 13-month retention in Grafana Cloud
-- Supports push (Alloy/OTLP) and pull (remote_write) ingestion
+- 13-month retention in Grafana Cloud Pro
+- Ingestion is push: Prometheus `remote_write` or OTLP
 
 ### Grafana Alloy (Telemetry Collector)
 
-- Replaces Grafana Agent as the recommended collector
+- Replaces Grafana Agent (EOL 2025-11-01) and Promtail (EOL 2026-03-02); `alloy convert` migrates existing configs
 - OpenTelemetry-compatible pipeline for metrics, logs, and traces
 - Declarative configuration with component-based architecture
 - Supports Prometheus scraping, OTLP ingestion, and various receivers
@@ -392,14 +386,14 @@ Fully managed SaaS by Grafana Labs:
 - **Tempo -> Mimir**: `tracesToMetrics` links traces to metric time series
 - **Loki -> Tempo**: Derived fields extract trace IDs from log lines and link to Tempo
 - **Exemplars**: Link metric data points to specific traces for drill-down
-- **Drilldown apps**: GA in 12.0; code-free navigation between metrics, logs, and traces
+- **Drilldown apps**: code-free navigation between metrics, logs, and traces
 
 ### Deployment Modes
 
 | Mode | Scaling | Use Case |
 |---|---|---|
-| **Monolithic** | Single binary per component | Development, small scale |
-| **Microservices** | Separate read, write, backend paths | Production; horizontal scaling |
+| **Monolithic** | All of a backend's components in one process | Development, small scale |
+| **Microservices** | Each component scaled separately | Production; horizontal scaling |
 | **Grafana Cloud** | Fully managed, automatic scaling | Managed SaaS |
 
 ### Deployment Methods
@@ -412,19 +406,18 @@ Fully managed SaaS by Grafana Labs:
 
 ## Deployment Architecture
 
+Vendor sizing tiers: Small (< 25 concurrent users, < 100 alert rules): 1 instance, 2 cores, 2-4 GB. Medium (25-200): 2 instances, 4-8 cores, 8-16 GB each. Large (200+): 3+ instances, 8-16+ cores, 16-32+ GB each.
+
 ### Single Instance
 
-- Suitable for 5-10 users
-- Embedded SQLite database for configuration storage
-- Memory baseline: 200-500 MB
+- Small tier; embedded SQLite works for development and evaluation, not recommended for production
 - Simplest deployment; no HA
 
 ### High Availability
 
-- External database (PostgreSQL or MySQL) for configuration storage
+- External database (PostgreSQL 12+ or MySQL 8.0+) for configuration storage
 - Multiple Grafana instances behind a load balancer
-- Shared file system or object storage for provisioned dashboards
-- Session affinity or shared session storage (Redis/Memcached)
+- Login sessions live in the database; configure alerting HA and Grafana Live HA (Redis or gossip) separately
 
 ### Kubernetes
 
@@ -432,11 +425,7 @@ Fully managed SaaS by Grafana Labs:
 - Grafana Operator for declarative management via CRDs
 - Horizontal pod autoscaling based on CPU/memory metrics
 - ConfigMaps and Secrets for provisioning configuration
-- Resource recommendations:
-  - Small: 200-500 MB memory, 0.5 CPU
-  - Medium: 500 MB-2 GB, 1-2 CPU
-  - Large: 2-4 GB, 2-4 CPU
-  - Enterprise: 4-8+ GB, 4+ CPU
+- Size from the vendor tiers above
 
 ### Docker Compose
 

@@ -24,7 +24,7 @@ Key characteristics:
 ## Avoid Operational Analytics When
 
 - **The use case is traditional business intelligence** -- Star schemas, governed metrics, self-service report building. Grafana lacks a semantic layer and dimensional modeling. ThoughtSpot can do this but at a high price point.
-- **Pixel-perfect formatted reports are needed** -- Neither Grafana nor ThoughtSpot produces paginated, print-ready output. Use SSRS or Looker.
+- **Pixel-perfect formatted reports are needed** -- Neither Grafana nor ThoughtSpot produces paginated, print-ready output. Use Power BI paginated reports, Power BI Report Server or SSRS.
 - **The primary audience is business executives** -- Executives expect polished, branded dashboards with drill-through storytelling. Power BI or Tableau is a better fit.
 - **Complex data transformations are required before visualization** -- Operational tools query data as-is. If significant modeling or transformation is needed, add a warehouse + dbt layer first.
 
@@ -33,11 +33,11 @@ Key characteristics:
 | Feature | Grafana | ThoughtSpot |
 |---|---|---|
 | **Primary model** | Dashboard builder with federated data sources | Search-based analytics with AI-driven insights |
-| **Query interface** | Per-data-source query editors (PromQL, LogQL, SQL, Flux) | Natural-language search bar, SpotIQ AI analysis |
+| **Query interface** | Per-data-source query editors (PromQL, LogQL, SQL, Flux) | Search bar, Spotter AI assistant, SpotIQ analysis |
 | **Data sources** | 100+ plugins: Prometheus, InfluxDB, Elasticsearch, Loki, PostgreSQL, MySQL, CloudWatch, Tempo, Graphite | Cloud warehouses: Snowflake, BigQuery, Redshift, Databricks, Azure Synapse |
-| **Visualization** | Time-series panels, heatmaps, stat panels, logs, traces, node graphs | Charts, tables, Liveboards, pinboards, SpotIQ insights |
-| **Alerting** | Unified alerting (Grafana 9+): threshold, multi-dimensional, contact points (email, Slack, PagerDuty, OpsGenie) | Monitor alerts on saved searches, threshold-based |
-| **AI/ML** | Anomaly detection via ML plugins, Grafana Machine Learning (commercial) | SpotIQ: automated anomaly detection, trend analysis, change point detection |
+| **Visualization** | Time-series panels, heatmaps, stat panels, logs, traces, node graphs | Charts, tables, Liveboards, SpotIQ insights |
+| **Alerting** | Unified alerting (Grafana 9+): threshold, multi-dimensional, contact points (email, Slack, PagerDuty, Teams, webhooks) | Monitor alerts on saved searches, threshold-based |
+| **AI/ML** | Grafana Machine Learning (Grafana Cloud) | Spotter (conversational) and SpotIQ (outliers, trends, cross-correlation, change analysis) |
 | **Deployment** | Self-hosted (Docker, Kubernetes, binary) or Grafana Cloud (managed) | ThoughtSpot Cloud (managed) or ThoughtSpot Software (on-prem) |
 | **Embedding** | iFrame, Grafana embedding (auth proxy or anonymous), Grafana Scenes (React SDK) | ThoughtSpot Everywhere: Visual Embed SDK, REST API |
 | **Licensing** | OSS (AGPL), Grafana Cloud Free/Pro/Enterprise | Commercial (per-user subscription, enterprise pricing) |
@@ -71,7 +71,7 @@ Dashboard: "Production Overview"
 1. Define alert rules with conditions (e.g., `avg(cpu_usage) > 80% for 5 minutes`)
 2. Alert rules evaluate on a configurable schedule (default: every 1 minute)
 3. Firing alerts route through notification policies (label-based routing)
-4. Contact points deliver to Slack, PagerDuty, OpsGenie, email, webhooks, Microsoft Teams
+4. Contact points deliver to Slack, PagerDuty, email, webhooks, Microsoft Teams
 5. Silences and mute timings suppress alerts during maintenance windows
 
 **Grafana dashboard design for operations:**
@@ -84,7 +84,7 @@ Dashboard: "Production Overview"
 - No semantic layer, no dimensional modeling, no star schema awareness
 - Every panel runs a raw query -- no shared metric definitions
 - Visualization types are optimized for time-series; treemaps, waterfall charts, and Sankey diagrams are plugins with varying quality
-- User management is basic; row-level security does not exist in the data layer
+- No row-level security for SQL data sources in Grafana itself; enforce it in the database
 
 ### ThoughtSpot: AI-Driven Search Analytics
 
@@ -96,15 +96,21 @@ Dashboard: "Production Overview"
 
 **ThoughtSpot Everywhere (embedded analytics):**
 ```javascript
-// Embed a Liveboard in a React application
-import { LiveboardEmbed } from '@thoughtspot/visual-embed-sdk';
+// Embed a Liveboard (plain JavaScript; React wrappers are in '@thoughtspot/visual-embed-sdk/react')
+import { init, AuthType, LiveboardEmbed, RuntimeFilterOp } from '@thoughtspot/visual-embed-sdk';
+
+init({
+  thoughtSpotHost: 'https://<your-instance>.thoughtspot.cloud',
+  authType: AuthType.TrustedAuthTokenCookieless,
+  getAuthToken: () => fetch('/api/ts-token').then((r) => r.text())
+});
 
 const embed = new LiveboardEmbed('#embed-container', {
   liveboardId: 'abc-123-def',
   frameParams: { height: '800px' },
   runtimeFilters: [{
     columnName: 'Region',
-    operator: 'EQ',
+    operator: RuntimeFilterOp.EQ,
     values: ['North America']
   }]
 });
@@ -112,13 +118,13 @@ embed.render();
 ```
 
 **SpotIQ capabilities:**
-- **Change analysis:** Detects when a metric shifted significantly and identifies contributing dimensions
-- **Trend detection:** Identifies upward/downward trends, seasonality patterns
+- **Change analysis:** Explains the difference between two or more selected data points
+- **Trend detection:** Identifies upward and downward trends
 - **Anomaly detection:** Flags data points that deviate from historical patterns
-- **What-if analysis:** Scenario modeling on selected metrics
+- **Cross-correlation:** Finds measures that move together
 
 **Limitations:**
-- Expensive -- enterprise pricing is not competitive with open-source or even Power BI Pro
+- Expensive -- an enterprise platform; compare total cost with open-source tools and Power BI Pro before choosing it
 - The search paradigm is powerful for known-question analytics but frustrating for open-ended exploration
 - Requires well-modeled warehouse tables; performs poorly on raw, unnormalized data
 - SpotIQ insights are useful but can produce false positives that erode user trust if not tuned
@@ -129,8 +135,8 @@ embed.render();
 |---|---|---|
 | **Alert types** | Threshold, multi-condition, query-based (any data source) | Threshold on saved searches, SpotIQ anomaly alerts |
 | **Evaluation** | Server-side, configurable interval (1m-24h) | SpotIQ scheduled analysis, monitor-based |
-| **Routing** | Label-based routing to contact points (Slack, PD, email) | Email notifications, webhook actions |
-| **Anomaly detection** | ML plugin (Grafana Enterprise), or external (Prometheus Anomaly Detection) | SpotIQ built-in (statistical, ML-based) |
+| **Routing** | Label-based routing to contact points (Slack, PD, email) | Email, webhooks; Slack in early access |
+| **Anomaly detection** | Grafana Machine Learning (Grafana Cloud), or external | SpotIQ built-in (statistical, ML-based) |
 | **Maintenance windows** | Silences and mute timings (time-based, label-based) | Not built-in -- suppress via external workflow |
 
 ### When to Use Both

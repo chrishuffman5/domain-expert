@@ -14,7 +14,7 @@
 1. **Identify the slow query**
    - Open the chart in Explore view and click "View Query" to see the generated SQL
    - In SQL Lab, check query history for execution times
-   - Review Superset logs for queries exceeding `SQLLAB_TIMEOUT`
+   - Review Superset logs for queries exceeding `SQLLAB_TIMEOUT` (synchronous SQL Lab)
 
 2. **Analyze the query plan**
    ```sql
@@ -46,20 +46,18 @@
 ### Configuration Tuning
 
 ```python
-# Increase query timeout for long-running queries
-SQLLAB_TIMEOUT = 300  # seconds (default: 30)
-SUPERSET_WEBSERVER_TIMEOUT = 300
+# Timeouts
+SQLLAB_TIMEOUT = 300                 # synchronous SQL Lab, seconds (default 30)
+SQLLAB_ASYNC_TIME_LIMIT_SEC = 21600  # async SQL Lab (default 6 h)
+SUPERSET_WEBSERVER_TIMEOUT = 300     # default 60; keep Gunicorn and proxy timeouts in step
 
-# Limit result set sizes
+# Result size limits (defaults shown)
 ROW_LIMIT = 50000          # Default row limit for charts
 SQL_MAX_ROW = 100000       # Maximum rows SQL Lab can return
 SAMPLES_ROW_LIMIT = 1000   # Row limit for data samples
-
-# Enable async queries for SQL Lab
-FEATURE_FLAGS = {
-    "GLOBAL_ASYNC_QUERIES": True,
-}
 ```
+
+Async SQL Lab needs Celery, `RESULTS_BACKEND`, and "allow asynchronous query execution" on the database. It does not need `GLOBAL_ASYNC_QUERIES`, which is for charts and dashboards.
 
 ## Dashboard Loading Issues
 
@@ -98,7 +96,6 @@ FEATURE_FLAGS = {
 | Slow filter initialization | Pre-filter values with SQL, index filter columns |
 | Large unoptimized charts | Reduce data volume, simplify queries |
 | Browser memory exhaustion | Enable `DASHBOARD_VIRTUALIZATION` feature flag |
-| Cascading re-renders | Update to 6.0+ for Redux memoization improvements |
 | Embedded dashboard slow | Check cross-origin settings, reduce iframe overhead |
 
 ### Frontend Performance Tuning
@@ -106,11 +103,10 @@ FEATURE_FLAGS = {
 ```python
 FEATURE_FLAGS = {
     "DASHBOARD_VIRTUALIZATION": True,      # Virtual scrolling
-    "DASHBOARD_CROSS_FILTERS": True,       # Enable selectively
-    "CLIENT_CACHE": True,                  # Browser-side caching
+    "DASHBOARD_VIRTUALIZATION_DEFER_DATA": True,  # Defer off-screen chart queries (default False)
 }
 
-DEFAULT_SQLLAB_LIMIT = 1000
+DEFAULT_SQLLAB_LIMIT = 1000  # default
 ```
 
 ## Caching Issues
@@ -140,7 +136,7 @@ DEFAULT_SQLLAB_LIMIT = 1000
 2. **Inspect cache keys**
    ```bash
    # List Superset cache keys
-   redis-cli keys "superset_*" | head -20
+   redis-cli --scan --pattern "superset_*" | head -20   # avoid KEYS in production; add -n <db>
 
    # Check specific key TTL
    redis-cli ttl "superset_data_<key>"
@@ -154,7 +150,7 @@ DEFAULT_SQLLAB_LIMIT = 1000
 4. **Check for GAQ-specific issues**
    - GAQ does NOT work with in-memory caching; Redis is required
    - Verify `RESULTS_BACKEND` points to a shared Redis or S3 backend
-   - Check that Celery workers have `superset.tasks.async_queries` in imports
+   - Check `GLOBAL_ASYNC_QUERIES_CACHE_BACKEND`, the JWT secret (32+ bytes) and that workers are consuming the queue
 
 ### Solutions
 
@@ -163,8 +159,8 @@ DEFAULT_SQLLAB_LIMIT = 1000
 | Cache never hit | Verify `CACHE_DEFAULT_TIMEOUT > 0`, check Redis connectivity |
 | Stale data | Reduce cache timeout, implement cache invalidation strategy |
 | Inconsistent data | Ensure all processes use the same Redis instance |
-| Cache warm-up fails | Verify Celery Beat is running and task is scheduled |
-| GAQ stuck loading | Check Redis backend, WebSocket server, Celery worker imports |
+| Cache warm-up fails | Verify Beat is running, `superset.tasks.cache` is imported, and `CACHE_WARMUP_EXECUTORS` resolves to a real user |
+| GAQ stuck loading | Check Redis backend, Celery workers, and the WebSocket server if `ws` transport |
 | Redis OOM | Configure `maxmemory` and `maxmemory-policy allkeys-lru` |
 | Key serialization mismatch | Ensure consistent `CACHE_KEY_PREFIX` across all configs |
 
@@ -226,31 +222,28 @@ assert cache_manager.cache.get("test_key") == "test_value"
 |---|---|
 | Connection refused | Verify host/port, firewall rules, database is running |
 | Connection timeout | Check network path, increase `connect_timeout` in extras |
-| Too many connections | Tune `pool_size` and `max_overflow`, add connection recycling |
+| Too many connections | Limit Gunicorn/Celery concurrency or add an external pooler; Superset does not pool analytical connections |
 | SSL errors | Verify cert paths, ensure CA certificates are mounted |
 | Authentication failure | Verify credentials, check for password special characters |
 | DNS resolution failure | Use IP address directly, verify DNS config |
-| Intermittent drops | Add `pool_recycle=3600` to recycle stale connections |
+| Intermittent drops | Check idle timeouts on firewalls, poolers and the database; connections are opened per query |
 | Driver not found | Install the appropriate PyPI package for the database |
 
-### Connection Pool Configuration
+### Engine Parameters
 
 ```python
-# Database connection extra settings (in DB connection UI)
+# Database connection "Extra" (in DB connection UI)
 {
     "engine_params": {
         "connect_args": {
             "connect_timeout": 10,
             "sslmode": "require"
-        },
-        "pool_size": 10,
-        "max_overflow": 20,
-        "pool_timeout": 30,
-        "pool_recycle": 3600,
-        "pool_pre_ping": true
+        }
     }
 }
 ```
+
+`connect_args` are driver-specific (these are PostgreSQL). Do not add `pool_size`, `max_overflow` or `pool_timeout`: Superset uses `NullPool` here and the connection test fails with "Invalid argument(s) ... sent to create_engine()".
 
 ## Celery Worker Issues
 
@@ -273,21 +266,22 @@ assert cache_manager.cache.get("test_key") == "test_value"
    # Check registered tasks
    celery -A superset.tasks.celery_app inspect registered
 
-   # Monitor queue lengths
+   # Tasks prefetched but not yet started
    celery -A superset.tasks.celery_app inspect reserved
 
-   # Check for stuck tasks
+   # Queues each worker consumes
    celery -A superset.tasks.celery_app inspect active_queues
    ```
 
 2. **Verify Celery configuration**
    ```python
-   # Ensure these imports are present
-   CELERY_CONFIG.imports = (
+   # Inside your CeleryConfig class
+   imports = (
        "superset.sql_lab",
        "superset.tasks.scheduler",
        "superset.tasks.thumbnails",
-       "superset.tasks.async_queries",  # Required for GAQ
+       "superset.tasks.cache",    # cache warm-up
+       "superset.tasks.slack",
    )
    ```
 
@@ -296,9 +290,8 @@ assert cache_manager.cache.get("test_key") == "test_value"
    # Verify broker connectivity
    redis-cli -h <broker-host> ping
 
-   # Check queue lengths
+   # Queue length (default queue is "celery"; add -n <broker db>)
    redis-cli llen celery
-   redis-cli llen default
    ```
 
 4. **Review worker logs**
@@ -312,7 +305,7 @@ assert cache_manager.cache.get("test_key") == "test_value"
 |---|---|
 | Tasks not picked up | Verify worker is running and connected to correct broker |
 | Tasks stuck pending | Check imports in `CELERY_CONFIG`, restart workers |
-| Worker OOMKilled | Increase memory limits, use `--pool solo`, limit concurrency |
+| Worker OOMKilled | Set `--concurrency`, increase memory limits |
 | Beat not scheduling | Verify `celery beat` process is running, check schedule config |
 | Task retry loops | Check for transient errors, increase retry delays |
 | Queue backlog | Add more workers, implement task priority routing |
@@ -320,35 +313,25 @@ assert cache_manager.cache.get("test_key") == "test_value"
 
 ### Kubernetes-Specific Celery Issues
 
-The default Celery `prefork` pool spawns child processes that can exceed Kubernetes pod memory limits:
+The default Celery `prefork` pool starts one child per detected CPU, which can exceed pod memory limits:
 
-```python
-# Option 1: Use solo pool (recommended for K8s)
-# celery worker --pool solo --concurrency 1
-
-# Option 2: Use gevent pool (requires gevent installed)
-# celery worker --pool gevent --concurrency 100
-
-# Option 3: Increase memory limits in Helm values
-# supersetWorker:
-#   resources:
-#     limits:
-#       memory: "8Gi"
+```bash
+# Superset docs example: bound the children
+celery --app=superset.tasks.celery_app:app worker --pool=prefork -O fair -c 4
+# Alternative: one process per pod, scale by replicas
+celery --app=superset.tasks.celery_app:app worker --pool=solo
+# --pool=gevent needs gevent added to the image
 ```
 
 ### Worker Health Configuration
 
 ```python
-# Task time limits
-CELERY_CONFIG.task_time_limit = 600      # Hard time limit (seconds)
-CELERY_CONFIG.task_soft_time_limit = 500  # Soft limit (raises exception)
-
-# Task result expiration
-CELERY_CONFIG.result_expires = 86400  # 24 hours
-
-# Enable task events for monitoring
-CELERY_CONFIG.worker_send_task_events = True
-CELERY_CONFIG.task_send_sent_event = True
+# Add inside your CeleryConfig class
+task_time_limit = 600           # Hard time limit (seconds)
+task_soft_time_limit = 500      # Soft limit (raises exception)
+result_expires = 86400          # 24 hours
+worker_send_task_events = True  # Events for monitoring
+task_send_sent_event = True
 ```
 
 ## Memory Issues
@@ -404,14 +387,9 @@ gunicorn \
 ### Celery Worker Memory Management
 
 ```python
-# Restart workers after processing N tasks to free leaked memory
-CELERY_CONFIG.worker_max_tasks_per_child = 100
-
-# Limit prefork pool memory
-CELERY_CONFIG.worker_max_memory_per_child = 400000  # 400MB in KB
-
-# Use solo pool to avoid subprocess memory multiplication
-# celery worker --pool solo
+# Inside your CeleryConfig class (both apply to prefork children)
+worker_max_tasks_per_child = 100
+worker_max_memory_per_child = 400000  # KiB, about 400 MB
 ```
 
 ### Client-Side Solutions
@@ -439,10 +417,10 @@ supersetWorker:
       memory: "2Gi"
     limits:
       memory: "8Gi"    # Workers need more memory for query processing
-
-podDisruptionBudget:
-  enabled: true
-  minAvailable: 1
+  podDisruptionBudget:           # per component in the chart
+    enabled: true
+    minAvailable: 1
+    maxUnavailable: null         # set only one of the two
 ```
 
 ## General Diagnostic Tools
@@ -451,12 +429,12 @@ podDisruptionBudget:
 
 ```python
 # superset_config.py logging configuration
+import logging
 ENABLE_TIME_ROTATE = True
 FILENAME = "/var/log/superset/superset.log"
 TIME_ROTATE_LOG_LEVEL = "INFO"  # Set to DEBUG for troubleshooting
 
 # Per-module debug logging
-import logging
 logging.getLogger("superset.sql_lab").setLevel(logging.DEBUG)
 logging.getLogger("superset.security").setLevel(logging.DEBUG)
 logging.getLogger("flask_caching").setLevel(logging.DEBUG)
@@ -468,8 +446,9 @@ logging.getLogger("celery").setLevel(logging.DEBUG)
 | Endpoint | Purpose |
 |---|---|
 | `/health` | Basic application health check |
-| `/healthcheck` | Alias for health check |
-| `/api/v1/database/test_connection` | Test database connectivity |
+| `/healthcheck`, `/ping` | Aliases for health check |
+| `POST /api/v1/database/test_connection/` | Test database connectivity (authenticated, CSRF token) |
+| `/version` | Running version |
 
 ### StatsD Metrics
 
@@ -482,11 +461,7 @@ STATS_LOGGER = StatsdStatsLogger(
 )
 ```
 
-Key metrics:
-- `superset.query.time`: Query execution duration
-- `superset.cache.hit` / `superset.cache.miss`: Cache effectiveness
-- `superset.error`: Error count by type
-- `superset.dashboard.load_time`: Dashboard rendering time
+The release image lacks the `statsd` package: add it, or startup fails on this config. Metric examples: `superset.<RestApiClass>.<method>.success|error|time`, `superset.loaded_from_cache`, `superset.loaded_from_source`, `superset.sqllab.query.time_executing_query`.
 
 ### Memory Monitoring Checklist
 

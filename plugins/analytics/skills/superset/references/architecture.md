@@ -23,7 +23,7 @@ The frontend is a single-page application (SPA) built with:
 - **React**: Core UI framework
 - **Redux**: State management
 - **Ant Design (v5 as of 6.0)**: UI component library
-- **Apache ECharts**: Primary charting library (replaced NVD3 and deck.gl as the default)
+- **Apache ECharts**: Primary charting library (deck.gl remains for geospatial layers)
 - **Webpack**: Module bundling and build system
 
 The frontend is compiled as static assets and served by the Flask backend or a reverse proxy (Nginx).
@@ -45,7 +45,7 @@ SQL Lab is Superset's integrated SQL IDE providing:
 - **Async query execution** via Celery for long-running queries
 - **Query cost estimation** (supported databases)
 - **Virtual dataset creation** from SQL queries
-- **Parameter support** via Jinja templating
+- **Parameter support** via Jinja templating (`ENABLE_TEMPLATE_PROCESSING`)
 
 SQL Lab supports both synchronous and asynchronous query modes. When async is enabled, queries are dispatched to Celery workers and results are stored in a configurable results backend.
 
@@ -61,13 +61,18 @@ Superset supports **Jinja2 templating** in SQL queries, enabling dynamic and par
 | `{{ current_user_id() }}` | Currently logged-in user ID |
 | `{{ current_user_email() }}` | Currently logged-in user email |
 | `{{ url_param('key') }}` | URL parameter value |
-| `{{ cache_key_wrapper('value') }}` | Cache key generation helper |
+| `{{ current_user_roles() }}` | Current user's role names |
+| `{{ current_user_rls_rules() }}` | RLS clauses applying to the current user |
+| `{{ cache_key_wrapper('value') }}` | Add a value to the query cache key |
 | `{{ filter_values('column') }}` | Active filter values for a column |
-| `{{ from_dttm }}` | Start of time range filter |
-| `{{ to_dttm }}` | End of time range filter |
-| `{{ columns }}` | List of requested columns |
-| `{{ groupby }}` | List of group-by columns |
-| `{{ metrics }}` | List of requested metrics |
+| `{{ get_filters('column') }}` | Active filters with operators |
+| `{{ get_time_filter('col') }}` | Time range as SQL expressions (`.from_expr`, `.to_expr`; do not quote) |
+| `{{ dataset(id) }}` | SQL of a dataset, already wrapped and aliased |
+| `{{ metric('key', dataset_id) }}` | SQL of a saved metric |
+| `{{ from_dttm }}` / `{{ to_dttm }}` | Time range bounds. Deprecated since 5.0 (use `get_time_filter`), removed in 7.0 |
+| `{{ columns }}`, `{{ metrics }}`, `{{ groupby }}` | Requested columns/metrics in virtual datasets (`groupby` deprecated) |
+
+`from_dttm`, `to_dttm`, `columns` and similar exist only when a chart or dashboard supplies them; in plain SQL Lab they are undefined and the query fails.
 
 **Parameter Support:**
 
@@ -94,22 +99,22 @@ Superset ships with **40+ pre-installed visualization types** via a plugin archi
 |---|---|
 | **Time Series** | Line, Area, Bar, Scatter, Smooth Line, Step Line |
 | **Categorical** | Bar Chart, Pie, Donut, Sunburst, Treemap |
-| **Distribution** | Histogram, Box Plot, Violin Plot |
+| **Distribution** | Histogram, Box Plot |
 | **Correlation** | Scatter Plot, Bubble Chart, Heatmap |
 | **Geospatial** | World Map, Country Map, deck.gl layers (Arc, Hex, Path, Polygon, Scatter, Grid, Heatmap, Contour) |
 | **Table** | Table, Pivot Table, Time-series Table |
-| **Flow** | Sankey, Chord Diagram |
+| **Flow / relationship** | Sankey, Chord Diagram, Graph, Tree, Gantt |
 | **Composition** | Treemap, Sunburst, Partition |
 | **Statistical** | Big Number, Big Number with Trendline |
-| **Text/Markup** | Handlebars, Markdown |
-| **Other** | Calendar Heatmap, Word Cloud, Funnel, Gauge, Radar, Waterfall, Mixed Timeseries |
+| **Text/Markup** | Handlebars (Markdown is a dashboard component, not a chart) |
+| **Other** | Calendar Heatmap, Word Cloud, Funnel, Gauge, Radar, Waterfall, Bullet, Mixed Timeseries |
 
 ### Plugin Architecture
 
 Charts are implemented as **npm packages** following a plugin interface:
 - Custom chart development and registration
 - Third-party visualization plugins
-- Per-chart ECharts theme customization (as of 6.0)
+- Theme-level ECharts overrides, global or per chart type (`echartsOptionsOverrides`, `echartsOptionsOverridesByChartType`, 6.0+)
 
 ## Dashboards
 
@@ -123,7 +128,7 @@ Dashboards are composed of charts/slices, filters, tabs, markdown, dividers, and
 - **Periodic refresh**: Auto-refresh at configurable intervals
 - **Dashboard-level caching** with warm-up support
 - **Embedding**: Embed in external applications via iframe with guest tokens
-- **Export/Import**: JSON-based dashboard export for version control and migration
+- **Export/Import**: ZIP bundles of YAML (UI, API, `superset export-dashboards` / `import-dashboards`)
 - **Dark mode support** (6.0): Full dark theme across all visualizations
 - **Tabs and nested tabs** for content organization
 - **Markdown components** for text, images, and HTML
@@ -140,7 +145,7 @@ Dashboards are composed of charts/slices, filters, tabs, markdown, dividers, and
 
 ## Database Connectivity
 
-Superset connects to analytical databases via **SQLAlchemy** and database-specific drivers. It does not ship bundled with drivers -- they must be installed separately.
+Superset connects to analytical databases via **SQLAlchemy** (1.4 in 6.x) and database-specific drivers. The 6.x release image ships no drivers, so add them in a derived image.
 
 ### Supported Databases (50+)
 
@@ -152,17 +157,17 @@ Superset connects to analytical databases via **SQLAlchemy** and database-specif
 | **RDBMS** | PostgreSQL, MySQL, SQL Server, Oracle, DB2, MariaDB, CockroachDB |
 | **Embedded** | DuckDB, SQLite |
 | **Search/NoSQL** | Elasticsearch, Apache Kylin |
-| **File-based** | Google Sheets, Excel (via Shillelagh) |
+| **Files / sheets** | Google Sheets (via Shillelagh); CSV, Excel and columnar files are uploaded into a database |
 
 ### Connection Configuration
 
 Each database connection is configured with:
 - SQLAlchemy URI (connection string): `dialect+driver://user:password@host:port/database`
-- Optional SSH tunnel parameters
+- Optional SSH tunnel parameters (`SSH_TUNNELING` flag, default `False`)
 - Schema-level permissions
 - Query cost estimation settings
 - Async query support toggle
-- Connection pool settings (`pool_size`, `max_overflow`, `pool_timeout`, `pool_recycle`)
+- Engine parameters (`engine_params.connect_args` in Extra). Superset opens analytical connections with SQLAlchemy `NullPool`, so `pool_size`, `max_overflow` and `pool_timeout` are rejected
 - Impersonation configuration
 
 ### Common Driver Packages
@@ -177,9 +182,9 @@ Each database connection is configured with:
 | Trino | `trino` |
 | Presto | `pyhive` |
 | Redshift | `sqlalchemy-redshift` |
-| Databricks | `databricks-sql-connector` |
+| Databricks | `databricks-sql-connector` + `databricks-sqlalchemy` |
 | SQL Server | `pymssql` |
-| Oracle | `cx_Oracle` |
+| Oracle | `cx_Oracle` (the 6.x `oracle` extra) |
 | DuckDB | `duckdb-engine` |
 
 ## Caching Layer
@@ -202,14 +207,16 @@ Superset implements a **multi-tier caching architecture** using Flask-Caching.
 - **Redis** (recommended for production): Most common, supports distributed deployments
 - **Memcached**: Alternative in-memory cache
 - **FileSystem**: Local file-based caching
+- **SupersetMetastoreCache**: Metadata database; default for filter state and explore form data
 - **SimpleCache**: In-memory, single-process only (development)
-- **S3**: For SQL Lab result storage at scale
+- **S3**: For SQL Lab result storage (`RESULTS_BACKEND`, needs a cachelib-compatible S3 class)
 
 ### Cache Warm-Up
 
 Superset supports scheduled cache warm-up to pre-populate dashboard caches, typically run via Celery beat:
 
 ```python
+# Inside CeleryConfig; needs "superset.tasks.cache" in imports
 beat_schedule = {
     "cache-warmup": {
         "task": "cache-warmup",
@@ -217,6 +224,7 @@ beat_schedule = {
         "kwargs": {
             "strategy_name": "top_n_dashboards",
             "top_n": 10,
+            "since": "7 days ago",
         },
     },
 }
@@ -231,7 +239,7 @@ Superset uses **Celery** for asynchronous task processing.
 - **Celery Workers**: Execute async tasks (queries, reports, alerts, thumbnails)
 - **Celery Beat**: Cron-based task scheduler
 - **Message Broker**: Redis or RabbitMQ
-- **Results Backend**: Redis or S3 for task results
+- **Results backends**: Celery `result_backend` for task state; `RESULTS_BACKEND` for SQL Lab result sets
 
 ### Task Types
 
@@ -245,6 +253,8 @@ Superset uses **Celery** for asynchronous task processing.
 ### Celery Configuration
 
 ```python
+from celery.schedules import crontab
+
 class CeleryConfig:
     broker_url = "redis://redis:6379/0"
     result_backend = "redis://redis:6379/1"
@@ -252,7 +262,8 @@ class CeleryConfig:
         "superset.sql_lab",
         "superset.tasks.scheduler",
         "superset.tasks.thumbnails",
-        "superset.tasks.async_queries",
+        "superset.tasks.cache",
+        "superset.tasks.slack",
     )
     task_annotations = {
         "sql_lab.get_sql_results": {"rate_limit": "100/s"},
@@ -271,13 +282,17 @@ class CeleryConfig:
 CELERY_CONFIG = CeleryConfig
 ```
 
+Defining your own class replaces the built-in one (which uses SQLite as broker), so keep every import and schedule you need. Other built-in pruning tasks to schedule: `prune_query`, `prune_logs`, `prune_tasks`.
+
 ### Global Async Queries (GAQ)
 
-GAQ enables async chart rendering on dashboards (not just SQL Lab):
-- Requires Redis, Celery, and a WebSocket server
-- Uses JWT tokens for secure async result delivery
-- Charts poll for completion or receive WebSocket notifications
-- Enable via `GLOBAL_ASYNC_QUERIES` feature flag
+GAQ enables async chart rendering on dashboards (not just SQL Lab). In 6.x:
+- Requires Redis and Celery workers; still marked "testing"
+- `GLOBAL_ASYNC_QUERIES_TRANSPORT` is `"polling"` by default; `"ws"` adds the `superset-websocket` Node server
+- Set `GLOBAL_ASYNC_QUERIES_CACHE_BACKEND` (Redis) and a `GLOBAL_ASYNC_QUERIES_JWT_SECRET` of at least 32 bytes
+- Enable via the `GLOBAL_ASYNC_QUERIES` feature flag
+
+7.0 replaces this mechanism and removes these settings; see `versions/7.0.md`.
 
 ## Security Model
 
@@ -287,9 +302,10 @@ GAQ enables async chart rendering on dashboards (not just SQL Lab):
 |---|---|---|
 | Database | `AUTH_DB` | Built-in username/password (default) |
 | LDAP | `AUTH_LDAP` | LDAP/Active Directory integration |
-| OAuth 2.0 | `AUTH_OAUTH` | OAuth providers (Google, GitHub, Azure AD, Okta, Keycloak) |
-| OpenID Connect | `AUTH_OID` | OIDC protocol |
+| OAuth 2.0 | `AUTH_OAUTH` | OAuth providers (Google, GitHub, Microsoft Entra ID, Okta, Keycloak) |
 | Remote User | `AUTH_REMOTE_USER` | Header-based SSO (behind a proxy) |
+
+OIDC providers are configured through `AUTH_OAUTH`; the old `AUTH_OID` type is gone since 6.0.
 
 ### RBAC
 
@@ -299,16 +315,18 @@ GAQ enables async chart rendering on dashboards (not just SQL Lab):
 | **Alpha** | All data sources, create charts/dashboards, no admin |
 | **Gamma** | Only explicitly granted data sources |
 | **sql_lab** | SQL Lab access (combinable with other roles) |
-| **Public** | Unauthenticated users (disabled by default) |
+| **Public** | Unauthenticated users; no permissions by default |
 
-**Group-Based Access Control** (6.0): Assign roles to user groups; group-based access for databases, datasources, and schemas.
+**Group-Based Access Control** (6.0): Assign roles to user groups; members inherit the roles' database, dataset and schema grants.
 
 ### Row-Level Security (RLS)
 
-SQL filter clauses applied per role or user to restrict data visibility:
-```python
-# RLS Rule: department_id = {{ current_user_id() }}
+SQL filter clauses attached to datasets and roles to restrict data visibility:
+```sql
+owner_email = '{{ current_user_email() }}'
 ```
+
+SQL Lab queries are only filtered with the `RLS_IN_SQLLAB` flag (default `False`, testing).
 
 ### OAuth Role Mapping
 
@@ -328,7 +346,7 @@ AUTH_ROLES_SYNC_AT_LOGIN = True
 - JavaScript SDK (`@superset-ui/embedded-sdk`) for iframe-based embedding
 - Guest tokens with configurable permissions and Row-Level Security
 - Custom styling via CSS overrides
-- Domain whitelisting for security
+- Domain allow-list per dashboard (checked against the Referer of the embedded page); flag `EMBEDDED_SUPERSET`
 
 ### Embedding Architecture
 
@@ -357,21 +375,24 @@ AUTH_ROLES_SYNC_AT_LOGIN = True
 
 ### Kubernetes Deployment
 
-The official **Helm chart** deploys a minimum of 5 workloads:
+(checked 2026-12-25)
 
-1. **Superset Web Server** (Gunicorn/uWSGI): Serves the Flask app and API
-2. **Celery Worker(s)**: Execute async tasks
-3. **Celery Beat**: Task scheduler
-4. **WebSocket Server** (Node.js): Real-time async query notifications
-5. **Init Job**: Database migration and initialization
+- The **Apache Superset Kubernetes Operator** is the officially supported path for new deployments. Its API is `v1alpha1` (kind `Superset`, group `superset.apache.org`), so CRDs may still change between releases.
+- The **Helm chart** (`helm/superset`) is **deprecated**. Keep existing installs working and plan a migration.
 
-Each component can scale independently via Kubernetes HPA.
+Workloads in a full deployment:
 
-### Distributed Coordination (6.0)
+1. **Web server** (Gunicorn): Flask app and API
+2. **Celery worker(s)**: async tasks
+3. **Celery Beat**: scheduler (Helm: off by default; needed for alerts/reports)
+4. **WebSocket server** (Node.js): only for GAQ with `ws` transport (Helm: off by default)
+5. **Init job**: `superset db upgrade`, `superset fab create-admin`, `superset init`
 
+### Distributed Coordination (6.1)
+
+- Configured with `DISTRIBUTED_COORDINATION_CONFIG` (default `None`)
 - **Distributed locking via Redis**: Moves lock operations from metadata database to Redis
 - **Real-time event notifications**: Pub/sub messaging for task abort and completion
-- **WebSocket Server**: Real-time communication for async query completion
 
 ## Semantic Layer
 
@@ -383,11 +404,11 @@ Two dataset types:
 
 Each dataset defines metrics (aggregation expressions), calculated columns (SQL-derived), column metadata (types, descriptions, groupability, filterability), and certification status.
 
-### SIP-182 (Proposed Enhancement)
+### SIP-182 (Emerging)
 
 - "Explorable" Python protocol for external semantic layer integration
 - New connection class for semantic layers and data modeling systems
-- Integration with Cube, dbt Semantic Layer, Metricflow
+- Not usable in 6.1; 7.0.0rc3 has a `SEMANTIC_LAYERS` flag (default `False`)
 
 ## Superset 6.0 Key Features
 
@@ -400,15 +421,15 @@ Each dataset defines metrics (aggregation expressions), calculated columns (SQL-
 - Semantic token system replacing hardcoded colors
 - Theme management UI: create, edit, import, export, apply
 - System-wide or per-dashboard themes
-- Full dark theme across all 80+ chart types
+- Dark theme via `THEME_DARK`; admins manage themes in the UI (`ENABLE_UI_THEME_ADMINISTRATION`, default `True`)
 
 ### URL Prefix Deployment
-- Deploy at paths like `/analytics` or `/superset`
+- Deploy at paths like `/analytics` with `SUPERSET_APP_ROOT` or `APPLICATION_ROOT`
 - Critical for reverse proxy deployments and multi-tenant setups
 
 ### Hierarchical Folder System for Datasets
 - Organize metrics and columns into logical groups within Explore view
-- Addresses the previous 50-item display limitation
+- Behind the `DATASET_FOLDERS` flag (default `False`, still in development in 6.1)
 
 ### Group-Based Access Control
 - Assign roles to user groups
@@ -418,7 +439,8 @@ Each dataset defines metrics (aggregation expressions), calculated columns (SQL-
 ## Alerting and Reporting
 
 ### Scheduled Reports
-- Schedule dashboard or chart snapshots via email or Slack
+- Schedule dashboard or chart snapshots via email or Slack (flag `ALERT_REPORTS`, default `False`)
+- Screenshots need a headless browser (Playwright or a webdriver), which the lean release image does not include
 - Cron-based scheduling via Celery Beat
 - PDF, PNG, or CSV attachment formats
 - Owner and recipient management
@@ -426,5 +448,5 @@ Each dataset defines metrics (aggregation expressions), calculated columns (SQL-
 ### Data Alerts
 - SQL-based alert conditions
 - Threshold monitoring with configurable operators
-- Notification channels: email, Slack
+- Notification channels: email, Slack, webhook (6.1, `ALERT_REPORT_WEBHOOK` flag)
 - Alert history and log tracking

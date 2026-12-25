@@ -2,7 +2,7 @@
 # Purpose:        List provisioned alert rules and currently firing alerts - verify alerting actually works before you need it
 # Applies to:     Grafana 9+ unified alerting via HTTP API
 # Read-only:      yes
-# Inputs:         __GRAFANA_URL__ and __API_TOKEN__ (service account token; Editor role needed for provisioning API)
+# Inputs:         __GRAFANA_URL__ and __API_TOKEN__ (service account token; Viewer could read all three on OSS 13.4.1, custom RBAC may require more)
 # Prereqs:        curl, jq
 # Interpretation: Rules in "error" or "nodata" health are silently broken monitors - a datasource change or label drift
 #                 usually caused it. Firing alerts nobody acknowledged = notification-policy routing gap. Zero rules on a

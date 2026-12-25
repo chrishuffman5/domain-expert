@@ -1,12 +1,12 @@
 ---
 name: qlik-sense
-description: "Expert coverage of Qlik Sense across all deployment models (Cloud, Enterprise on Windows, Enterprise on Kubernetes). Provides deep expertise in the QIX Associative Engine, data modeling (star schema, synthetic keys, circular references), set analysis, load scripting, app design (DAR pattern), Insight Advisor, Qlik Answers, Qlik Predict, embedding (qlik-embed, nebula.js, enigma.js), section access, governance, and performance optimization. WHEN: \"Qlik\", \"Qlik Sense\", \"QIX Engine\", \"Qlik Cloud\", \"Qlik Associative Engine\", \"set analysis\", \"QVD\", \"Qlik load script\", \"Qlik NPrinting\", \"Qlik Automate\", \"Qlik Reporting Service\", \"Insight Advisor\", \"Qlik Answers\", \"Qlik Predict\", \"qlik-embed\", \"nebula.js\", \"enigma.js\", \"master items\", \"section access\", \"Qlik Talend\", \".qvf\", \"synthetic key\", \"associative model\"."
+description: "Expert coverage of Qlik Sense across all deployment models (Cloud and client-managed Enterprise on Windows). Provides deep expertise in the QIX Associative Engine, data modeling (star schema, synthetic keys, circular references), set analysis, load scripting, app design (DAR pattern), Insight Advisor, Qlik Answers, Qlik Predict, embedding (qlik-embed, nebula.js, enigma.js), section access, governance, and performance optimization. WHEN: \"Qlik\", \"Qlik Sense\", \"QIX Engine\", \"Qlik Cloud\", \"Qlik Associative Engine\", \"set analysis\", \"QVD\", \"Qlik load script\", \"Qlik NPrinting\", \"Qlik Automate\", \"Qlik Reporting Service\", \"Insight Advisor\", \"Qlik Answers\", \"Qlik Predict\", \"qlik-embed\", \"nebula.js\", \"enigma.js\", \"master items\", \"section access\", \"Qlik Talend\", \".qvf\", \"synthetic key\", \"associative model\"."
 license: MIT
 ---
 
 # Qlik Sense
 
-This skill covers Qlik Sense across all supported deployment models -- Qlik Cloud (SaaS), Qlik Sense Enterprise on Windows (client-managed), and Qlik Sense Enterprise on Kubernetes:
+This skill covers Qlik Sense across its current deployment models -- Qlik Cloud (SaaS) and Qlik Sense Enterprise on Windows (client-managed). Qlik Sense Enterprise on Kubernetes is legacy (see below):
 
 - QIX Associative Engine internals (symbol tables, data tables, state space, in-memory columnar storage)
 - Data modeling: star schemas, synthetic key resolution, circular reference elimination, link tables
@@ -14,7 +14,7 @@ This skill covers Qlik Sense across all supported deployment models -- Qlik Clou
 - Set analysis: identifiers, operators, modifiers, element functions (P/E), alternate states
 - App design: DAR pattern (Dashboard/Analysis/Reporting), master items, bookmarks, stories
 - Qlik Cloud architecture (Kubernetes microservices, MongoDB metadata, NGINX ingress, auto-scaling)
-- Enterprise on Windows (Engine Service, Repository, Proxy, Scheduler, shared persistence, RIM nodes)
+- Enterprise on Windows (Engine Service, Repository, Proxy, Scheduler, shared persistence, rim nodes)
 - AI features: Insight Advisor (search, chat, associative insights), Qlik Answers (agentic AI), Qlik Predict (AutoML)
 - Embedding: qlik-embed web components, nebula.js, enigma.js, Capability APIs, iframe/Single Integration API
 - Governance: spaces (personal, shared, managed, data), section access (RLS), security rules, content lifecycle
@@ -52,7 +52,7 @@ When a question relates to Qlik Cloud vs. client-managed differences, clarify th
    - **AI features** -- Load `references/architecture.md` for Insight Advisor, Qlik Answers, Qlik Predict
    - **Governance / security** -- Load `references/best-practices.md` for spaces, section access, naming conventions, development lifecycle
 
-2. **Identify deployment model** -- Determine whether the user runs Qlik Cloud (SaaS) or client-managed (Enterprise on Windows/Kubernetes). Features like Qlik Answers, Qlik Predict, and managed spaces are Cloud-only. Security rules and QMC are client-managed only. Streams exist only on client-managed; Cloud uses spaces.
+2. **Identify deployment model** -- Determine whether the user runs Qlik Cloud (SaaS) or client-managed (Enterprise on Windows). Features like Qlik Answers, Qlik Predict, and managed spaces are Cloud-only. Security rules and QMC are client-managed only. Streams exist only on client-managed; Cloud uses spaces.
 
 3. **Load context** -- Read the relevant reference file for deep technical detail.
 
@@ -60,7 +60,7 @@ When a question relates to Qlik Cloud vs. client-managed differences, clarify th
 
 5. **Recommend** -- Provide actionable guidance with load script examples, set analysis expressions, configuration steps, or design patterns.
 
-6. **Verify** -- Suggest validation steps (Data Model Viewer for model health, Performance Profiler for expression timing, Operations Monitor for system metrics).
+6. **Verify** -- Suggest validation steps (Data Model Viewer for model health, app performance evaluation for load and object calculation times, Operations Monitor for system metrics).
 
 ## Product Suite Overview
 
@@ -68,37 +68,49 @@ When a question relates to Qlik Cloud vs. client-managed differences, clarify th
 
 **Qlik Sense** -- Enterprise analytics platform built on the Qlik Associative Engine (QIX Engine). Differentiates from SQL-based BI tools through dynamic in-memory data association. Every data point is associated with every other data point; selections instantly reveal related (white), selected (green), and excluded (gray) values across the entire data model.
 
-**Qlik Cloud** -- Fully managed SaaS deployment on AWS. Container-based microservices on Kubernetes with MongoDB metadata, NGINX ingress, horizontal auto-scaling, and zero-downtime deployments. Continuous updates (~every 5 days). Performance-tested for 10,000+ users/hour.
+**Qlik Cloud** -- Fully managed SaaS deployment on AWS. Container-based microservices on Kubernetes with MongoDB metadata, NGINX ingress, horizontal auto-scaling, and zero-downtime deployments. Continuously updated.
 
-**Qlik Sense Enterprise on Windows** -- Self-managed on-premises deployment with shared persistence architecture. Components: Engine Service, Repository Service (PostgreSQL), Proxy Service, Scheduler Service, Printing Service. Multi-node via Central + RIM nodes.
+**Qlik Sense Enterprise on Windows** -- Self-managed on-premises deployment with shared persistence architecture. Components: Engine Service, Repository Service (PostgreSQL), Proxy Service, Scheduler Service, Printing Service. Multi-node via central and rim nodes.
 
-**Qlik Sense Enterprise on Kubernetes** -- Containerized private cloud deployment using the same microservices architecture as Qlik Cloud within the customer's Kubernetes cluster.
+**Qlik Sense Enterprise on Kubernetes (legacy)** -- Containerized customer-cluster deployment. Qlik staff stated on Qlik Community that development was paused in 2020, and it is not a current option. Do not plan new deployments on it. (No formal end-of-life notice was located, checked 2026-12-25.)
+
+### Client-Managed Releases (checked 2026-12-25)
+
+Major releases ship twice a year (May and November); each is generally supported for two years. The latest is **November 2026**.
+
+| Release | End of support |
+|---|---|
+| November 2026 | confirm on the Qlik product lifecycle page |
+| May 2026 | 2028-05-19 |
+| November 2025 | 2027-11-05 |
+| May 2025 | 2027-05-07 |
+| November 2024 and older | ended (November 2024 on 2026-11-26) |
 
 ### AI and Augmented Analytics
 
 **Insight Advisor** -- AI-powered analytics assistant with search-based visual discovery (NLP to auto-generated visualizations), conversational analytics (chat with follow-ups), and associative insights (automated pattern detection). Learns from user behavior and a configurable business logic layer.
 
-**Qlik Answers** -- Agentic AI assistant (GA 2025-2026) combining structured analytics and unstructured data (documents, knowledge bases) with LLMs. Discovery Agent (GA March 2026) enables autonomous data exploration. Supports MCP integration for third-party AI assistants.
+**Qlik Answers** -- Agentic AI assistant combining structured analytics and unstructured data (documents, knowledge bases) with LLMs. The agentic experience is generally available, as is the **Qlik MCP Server** for third-party AI assistants; Discovery Agent adds autonomous data exploration. The earlier knowledge-base assistant is documented as the legacy experience.
 
 **Qlik Predict** -- Automated ML (formerly AutoML). No-code classification and regression model building with automated feature engineering, model selection, hyperparameter tuning. Prediction results flow into Qlik visualizations and set analysis expressions.
 
 ### Data Integration
 
-**Qlik Talend Cloud** -- Unified data integration and quality platform providing ELT/ETL pipelines, change data capture (CDC), data quality profiling/cleansing, and a data catalog. Supports Open Lakehouse (managed Apache Iceberg, announced 2025).
+**Qlik Talend Cloud** -- Unified data integration and quality platform providing ELT/ETL pipelines, change data capture (CDC), data quality profiling/cleansing, and a data catalog. Includes Qlik Open Lakehouse (managed Apache Iceberg, generally available, with streaming ingestion).
 
 ### Automation and Reporting
 
-**Qlik Automate** -- No-code workflow automation with 400+ connectors (Slack, Teams, Jira, Salesforce, email). Trigger-based flows, data-driven actions, template library.
+**Qlik Automate** -- No-code workflow automation with connectors for Slack, Teams, Jira, Salesforce, email and more. Trigger-based flows, data-driven actions, template library. In the API and qlik-cli, the `automations` commands are deprecated in favor of `workflows`.
 
-**Qlik Reporting Service** -- Pixel-perfect PDF/PowerPoint report generation with scheduled distribution and burst reporting. Cloud-native replacement for NPrinting.
+**Qlik Reporting Service** -- Pixel-perfect PDF/PowerPoint report generation with scheduled distribution and burst reporting. The cloud-native counterpart to NPrinting.
 
-**Qlik NPrinting** -- Client-managed report generation for on-premises deployments (Word, Excel, PowerPoint, PDF, HTML).
+**Qlik NPrinting** -- Client-managed report generation for on-premises deployments (Word, Excel, PowerPoint, PDF, HTML). Has its own release and lifecycle track; the May 2026 line is current (checked 2026-12-25).
 
 ### Licensing
 
 | Deployment | License Model |
 |---|---|
-| Qlik Cloud | Capacity-based (consumption units) or per-user |
+| Qlik Cloud | Starter ($300/month, 10 users, fixed 10 GB), then Standard, Premium and Enterprise by data capacity (list price checked 2026-12-25, billed annually) |
 | Enterprise on Windows | Token-based or per-user (Professional, Analyzer) |
 | OEM/Embedded | Per-user or capacity-based, white-label support |
 
@@ -118,7 +130,7 @@ The QIX (Qlik Indexing) Engine is the computational core. It dynamically indexes
 
 - 64-bit, multi-threaded, exploits all available CPU cores
 - No pre-aggregation required -- all calculations at query time
-- Columnar compression ratios often 10:1 or better
+- Columnar symbol/pointer storage; compression depends heavily on field cardinality
 - Automatic data association based on matching field names
 - Built-in expression result caching
 
@@ -150,7 +162,7 @@ Circular references create ambiguity in the associative model. The engine breaks
 // Standard data load
 SQL SELECT CustomerID, Name, Region FROM Customers;
 
-// QVD optimized load (no transformations = 10-100x faster)
+// QVD optimized load (no transformations = much faster)
 LOAD * FROM [lib://DataFiles/Customers.qvd] (qvd);
 
 // Preceding load (stacked transformation in one pass)
@@ -170,17 +182,15 @@ LOAD
   ApplyMap('RegionMap', RegionID, 'Unknown') as RegionName
 FROM Orders;
 
-// Incremental load pattern
-QVD:
+// Incremental load pattern (insert and update)
+Orders:
+SQL SELECT * FROM Orders WHERE ModifiedDate >= '$(vLastLoad)';
+
+CONCATENATE(Orders)
 LOAD * FROM [lib://QVD/Orders.qvd] (qvd)
 WHERE NOT EXISTS(OrderID);
 
-SQL SELECT * FROM Orders WHERE ModifiedDate >= '$(vLastLoad)';
-
-CONCATENATE(QVD)
-LOAD * RESIDENT NewOrders;
-
-STORE QVD INTO [lib://QVD/Orders.qvd] (qvd);
+STORE Orders INTO [lib://QVD/Orders.qvd] (qvd);
 ```
 
 ## Set Analysis
@@ -223,7 +233,7 @@ Sum({$<Product={"=Sum(Sales)>1000"}>} Sales)
 
 ### Set Analysis vs If()
 
-Set analysis is evaluated before aggregation, making it significantly faster than equivalent `If()` conditions inside aggregations. Always prefer set analysis for conditional aggregation.
+Set analysis is evaluated before aggregation, so it is usually much faster than equivalent `If()` conditions inside aggregations. Prefer set analysis for conditional aggregation.
 
 ## Embedding
 
@@ -231,16 +241,19 @@ Set analysis is evaluated before aggregation, making it significantly faster tha
 
 | Framework | Use Case | Status |
 |---|---|---|
-| **qlik-embed** | Modern web apps (React, Svelte, HTML); handles auth and rendering | Primary recommended |
-| **nebula.js** | Custom visualization development and integration | Active |
+| **qlik-embed** (`@qlik/embed-web-components` 1.7.5, `@qlik/embed-react`, `@qlik/embed-svelte`) | Modern web apps (React, Svelte, HTML); handles auth and rendering | Primary recommended |
+| **nebula.js** (`@nebula.js/stardust` 7.10.0) | Custom visualization development and integration | Active |
 | **iframe / Single Integration API** | Quick embedding with minimal code | Active |
 | **Capability APIs** | Full programmatic control of embedded objects | Legacy |
-| **enigma.js** | Low-level WebSocket communication with QIX engine | Active (advanced) |
+| **enigma.js** (2.15.0) | Low-level WebSocket communication with QIX engine | Active (advanced) |
+
+For REST/QIX from JavaScript use `@qlik/api` (2.37.1); for scripting tenant administration use `qlik-cli` (4.1.0). Versions checked 2026-12-25.
 
 ### Authentication for Embedding
 
-- **Qlik Cloud**: OAuth 2.0, JWT, API keys via qlik-embed configuration
-- **Client-managed**: Virtual proxy with SAML, OIDC, JWT, or header-based authentication
+- **Qlik Cloud**: qlik-embed `authType` of `oauth2`, `cookie` (web integration ID) or `apikey`. There is no `jwt` authType. Prefer `oauth2`; `cookie` depends on cross-site cookies.
+- **Client-managed with qlik-embed**: `windowscookie`
+- **Client-managed identity**: Virtual proxy with SAML, OIDC, JWT, or header-based authentication
 - **OEM/white-label**: Multi-tenant with per-user or capacity licensing, custom branding, allowed origins
 
 ## Governance
@@ -261,14 +274,20 @@ Row-level and field-level data security defined within the load script. Controls
 ```
 SECTION ACCESS;
 LOAD * INLINE [
-  ACCESS, USERID, REDUCTION
-  USER, DOMAIN\user1, Region1
-  USER, DOMAIN\user2, Region2
-  ADMIN, DOMAIN\admin1, *
+  ACCESS, USERID, REGION
+  USER, DOMAIN\USER1, NORTH
+  USER, DOMAIN\USER2, SOUTH
+  ADMIN, DOMAIN\ADMIN1, *
 ];
 
 SECTION APPLICATION;
+// the data model must contain REGION with uppercase values, e.g. Upper(region) AS REGION
 ```
+
+- Section access converts its field names and values to uppercase, so the reduction field must be uppercase in the data too.
+- In Qlik Cloud use `USER.EMAIL` (or `USERID` with the identity provider subject) instead of `DOMAIN\user`.
+- `*` means every value listed in the table for that field, not every value in the data.
+- Anyone not listed cannot open the app. Keep a backup copy before the first reload: a wrong table locks out the owner as well.
 
 ## Anti-Patterns
 
@@ -276,7 +295,7 @@ SECTION APPLICATION;
 
 2. **"Circular references in the data model."** Circular references create loosely coupled tables (dotted lines in the model viewer). The engine's association logic becomes ambiguous, producing incorrect or inconsistent calculations. Restructure with link tables or remove redundant join paths.
 
-3. **"If() instead of set analysis."** Using `If(Year=2024, Sales)` inside an aggregation forces row-by-row evaluation. The equivalent `Sum({$<Year={2024}>} Sales)` applies the filter before aggregation. Set analysis is always faster for conditional measures.
+3. **"If() instead of set analysis."** Using `If(Year=2024, Sales)` inside an aggregation forces row-by-row evaluation. The equivalent `Sum({$<Year={2024}>} Sales)` applies the filter before aggregation, which is usually faster for conditional measures.
 
 4. **"Loading all data when subsets suffice."** Loading full transactional history when only the last 2 years is needed wastes memory and slows reloads. Filter at the source (SQL WHERE clause) or use QVD segmentation by time period.
 
@@ -284,7 +303,7 @@ SECTION APPLICATION;
 
 6. **"Nested Aggr() functions."** `Aggr()` forces row-level recalculation within an aggregation. Nesting them compounds the cost. Simplify by pre-calculating in the load script or restructuring the expression.
 
-7. **"Skipping QVD intermediate layer."** Loading directly from source databases on every reload is slow and stresses source systems. Structure pipelines as Source -> QVD layer -> Application load. QVD reads are 10-100x faster than database queries.
+7. **"Skipping QVD intermediate layer."** Loading directly from source databases on every reload is slow and stresses source systems. Structure pipelines as Source -> QVD layer -> Application load. QVD reads are much faster than database queries.
 
 8. **"No calculation conditions on heavy objects."** Without a calculation condition, every chart calculates against the full dataset on first load. Add conditions like "Select a Region to display data" on expensive objects to prevent unnecessary computation.
 
@@ -294,11 +313,19 @@ Cite and fetch only these domains for Qlik Sense; anything else needs owner vett
 - Domains: `help.qlik.com`, `www.qlik.com`
 - Key pages: https://help.qlik.com/en-US/cloud-services/Subsystems/Hub/Content/Sense_Hub/Introduction/tenant-encryption.htm, https://help.qlik.com/en-US/sense-admin/May2026/Subsystems/DeployAdministerQSE/Content/Sense_DeployAdminister/QSEoW/Deploy_QSEoW/server-security-data-encryption.htm
 
+Additional pages (located 2026-12-25):
+- https://help.qlik.com/en-US/sense/November2026/Content/Sense_Helpsites/WhatsNew/What-is-new-Nov2026.htm
+- https://help.qlik.com/en-US/cloud-services/Subsystems/Hub/Content/Sense_Hub/Admin/large-app-support.htm
+- https://help.qlik.com/en-US/cloud-services/Subsystems/Hub/Content/Sense_Hub/Apps/app-performance-evaluation.htm
+- https://help.qlik.com/en-US/cloud-services/Subsystems/Hub/Content/Sense_Hub/QlikAnswers/Qlik-Answers.htm
+- https://www.qlik.com/us/news/company/press-room/press-releases/qlik-brings-agentic-analytics-to-general-availability-and-launches-mcp-server-for-third-party-assistants
+- https://www.qlik.com/us/news/company/press-room/press-releases/qlik-open-lakehouse-now-generally-available
+
 ## Post-Quantum Cryptography (PQC)
 
 As of 2026-12, Qlik's tenant-encryption and QSEoW security pages have no PQC statement (fetched 2026-12-05). Qlik Cloud is managed SaaS (customer-managed keys live in AWS KMS), so its client-facing PQC is Qlik's decision; client-managed Enterprise on Windows inherits Windows SChannel, whose hybrid ML-KEM groups are off by default [UNVERIFIED that the Qlik Proxy Service uses SChannel].
 - Always test the hub URL with `openssl s_client -tls1_3 -groups X25519MLKEM768` instead of assuming coverage.
-- On Enterprise on Kubernetes, PQC is decided by the ingress controller (e.g. NGINX on OpenSSL 3.5+); configure it there.
+- On legacy Enterprise on Kubernetes, PQC is decided by the ingress controller (e.g. NGINX on OpenSSL 3.5+); configure it there.
 - Always encrypt data-connection legs (ODBC/REST connectors, Qlik Data Gateway); they carry the raw data and are often the larger exposure.
 - Keep JWT/certificate-based auth keys short-lived and rotated.
 - Read `references/encryption.md` for storage and transport encryption, PQ status, actions and sources.
@@ -307,7 +334,7 @@ As of 2026-12, Qlik's tenant-encryption and QSEoW security pages have no PQC sta
 
 Load these for deep technical detail:
 
-- `references/architecture.md` -- QIX engine internals, deployment models (Cloud/Windows/Kubernetes), app model, load scripting, set analysis syntax, embedding frameworks (qlik-embed, nebula.js, enigma.js), Qlik Cloud services
+- `references/architecture.md` -- QIX engine internals, deployment models (Cloud, Windows, legacy Kubernetes), app model, load scripting, set analysis syntax, embedding frameworks (qlik-embed, nebula.js, enigma.js), Qlik Cloud services
 - `references/best-practices.md` -- Data modeling patterns (star schema, synthetic key resolution), set analysis recipes, app design (DAR pattern, master items), performance optimization, expression tuning, governance (spaces, section access, naming), deployment recommendations
-- `references/diagnostics.md` -- Slow app diagnosis (Data Model Viewer, Performance Profiler), memory issues, reload failures, engine performance (CPU/RAM/disk), connectivity troubleshooting, monitoring checklists (daily/weekly/monthly)
+- `references/diagnostics.md` -- Slow app diagnosis (Data Model Viewer, app performance evaluation), memory issues, reload failures, engine performance (CPU/RAM/disk), connectivity troubleshooting, monitoring checklists (daily/weekly/monthly)
 - `references/encryption.md` -- Storage (stored credentials, extracts/datasets at rest, customer-managed keys) and transport encryption, post-quantum status, actions, vendor sources

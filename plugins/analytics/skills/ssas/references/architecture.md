@@ -21,7 +21,7 @@ Storage cost is driven primarily by the number of distinct values (cardinality),
 VertiPaq applies compression algorithms per column based on data distribution:
 - **Value encoding** -- When all values in a segment are integers within a narrow range, stores as (value - minimum) using fewer bits
 - **Hash encoding** -- Assigns integer codes to distinct values via the dictionary
-- **Run-length encoding (RLE)** -- Compresses consecutive repeated values. Sort order matters: VertiPaq tries different sort orders (up to ~10 seconds per million rows during processing) to maximize RLE effectiveness
+- **Run-length encoding (RLE)** -- Compresses consecutive repeated values. Sort order matters: VertiPaq picks a sort order during processing to maximize RLE effectiveness
 
 ### Segments
 
@@ -52,7 +52,7 @@ Each column partition is divided into segments of approximately 8 million rows. 
 - Dictionary size is proportional to column cardinality
 - Monitor via VertiPaq Analyzer (DAX Studio > Advanced > View Metrics)
 - Columns with >1M distinct values are candidates for optimization or removal
-- Splitting a datetime column into separate date and time columns can reduce combined cardinality by 90%+
+- Splitting a datetime column into separate date and time columns usually reduces combined cardinality sharply
 
 ## Storage Modes
 
@@ -72,9 +72,9 @@ No data imported. DAX queries translated to SQL at runtime.
 - No VertiPaq compression benefits
 - DAX function support is more limited (some functions cannot be translated to SQL)
 
-### Tabular: Dual (Composite Models)
+### Dual and Composite Models (Power BI Semantic Models)
 
-Tables can be individually set to Import or DirectQuery within the same model:
+Per-table Import, DirectQuery, and Dual storage modes are a Power BI/Fabric modeling feature; do not assume them on SSAS or AAS:
 - Dimension tables in Import mode for fast filtering
 - Large or frequently changing fact tables in DirectQuery for freshness
 - The engine chooses the optimal mode per query based on which tables are involved
@@ -144,9 +144,9 @@ Source Database
 3. Builds dictionaries, encodes, compresses
 4. Builds all indexes
 5. Evaluates all calculated columns
-6. Object is unavailable during processing (unless using SSAS 2019+ online attach)
+6. Processing is transactional; long refreshes can still block queries at commit (check `DISCOVER_LOCKS`)
 
-**Process Data + Process Index (recommended):**
+**Process Data + Process Index (recommended for Multidimensional; Tabular uses `dataOnly` then `calculate`):**
 1. Process Data: reads source data, builds dictionaries, encodes, compresses
 2. Data becomes available for queries (without indexes)
 3. Process Index: builds indexes in a separate step
@@ -205,7 +205,7 @@ XMLA is the universal protocol for SSAS communication:
 Security principals that define access:
 - A user's effective permissions are the union of all roles they belong to
 - Roles can be defined for read, read and process, or administrator access
-- Roles contain Windows users/groups or Azure AD identities (depending on platform)
+- Roles contain Windows users/groups or Microsoft Entra identities (depending on platform)
 
 ### Row-Level Security (RLS)
 
@@ -223,7 +223,7 @@ DAX filter expressions on tables within roles that restrict visible rows:
 4. Manage access by updating data, not roles
 5. Scales to thousands of users with distinct access patterns
 
-### Object-Level Security (OLS) -- 2022+
+### Object-Level Security (OLS) -- 2017+ (compatibility 1400)
 
 - Restricts visibility of entire tables or columns for specific roles
 - Role members cannot see restricted objects in any tool or query
@@ -268,11 +268,11 @@ DAX filter expressions on tables within roles that restrict visible rows:
 |---------|---------|---------|
 | `Memory\LowMemoryLimit` | 65% | SSAS starts clearing caches |
 | `Memory\TotalMemoryLimit` | 80% | Hard cap; may reject new requests |
-| `Memory\HardMemoryLimit` | 80% | Absolute limit; operations fail |
+| `Memory\HardMemoryLimit` | See memory properties doc | Upper limit above which SSAS cancels work |
 | `Memory\VertiPaqPagingPolicy` | 1 | 0 = no paging (fail on OOM); 1 = page to disk |
 
 **Sizing guidance:**
 - All active models should fit in memory with 20-30% headroom
 - Budget 1.5-2x model size during processing for workspace memory
 - Monitor paging: if VertiPaq data pages to disk, queries degrade by orders of magnitude
-- Standard edition limits a single model to 16 GB; Enterprise is unlimited
+- Standard edition limits memory per instance to 16 GB (Tabular) or 64 GB (MOLAP); Enterprise uses the OS maximum

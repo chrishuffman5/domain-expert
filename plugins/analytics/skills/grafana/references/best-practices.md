@@ -7,8 +7,7 @@
 **Follow the Z-Pattern Layout:**
 - Arrange panels following natural left-to-right, top-to-bottom reading patterns
 - Place the most critical metrics (golden signals) in the top-left area
-- Use consistent spacing: 20px margins between rows, 10px gaps between panels
-- Z-pattern layouts reduce cognitive load by approximately 40% compared to random arrangements
+- Keep panel sizes and alignment consistent
 
 **Use the RED Method for Service Dashboards:**
 - Request rate and error rate on the left side of each row
@@ -18,8 +17,8 @@
 **Dashboard Hierarchy:**
 - Create a tiered structure: overview > service-level > component-level
 - Use dashboard links and drilldown navigation to connect tiers
-- Keep overview dashboards to 10-15 panels maximum
-- Use Grafana 12 tabs to segment complex dashboards by context instead of creating multiple dashboards
+- Keep overview dashboards to 10-15 panels maximum (rule of thumb)
+- Use tabs to segment complex dashboards by context instead of creating multiple dashboards
 
 **Audience-Specific Dashboards:**
 
@@ -44,7 +43,7 @@
 | Trends over time | Time series (line) | Pie chart, gauge |
 | Current value / KPI | Stat panel (with sparkline) | Full time series chart |
 | Value within known range | Gauge (CPU %, memory %, SLO %) | Table |
-| Multi-dimensional comparison | Table (redesigned 12.x) | Multiple stat panels |
+| Multi-dimensional comparison | Table | Multiple stat panels |
 | Distribution patterns | Heatmap | Bar chart |
 | Latency percentiles | Heatmap | Line chart (too many lines) |
 | Geographic data | Geomap | Table with location columns |
@@ -52,9 +51,9 @@
 ### Variable Usage
 
 - Use template variables for environment, region, service, and instance selection
-- Limit the number of variables to 5-7 maximum to avoid cognitive overload
-- Use ad hoc filters (GA in 12.2) for dynamic filtering without predefined variables
-- Multi-property variables (12.4) allow mapping multiple identifiers to a single variable
+- Limit the number of variables to about 5-7 to avoid cognitive overload (rule of thumb)
+- Use the Filters variable (formerly ad hoc filters) for dynamic filtering without predefined variables
+- Multi-property variables (GA 13.1) allow mapping multiple identifiers to a single variable
 
 **Variable best practices:**
 - Set sensible defaults so dashboards load meaningful data immediately
@@ -62,9 +61,9 @@
 - Chain variables with dependent queries for cascading dropdowns
 - Hide variables that are only used for internal calculations
 
-### Conditional Rendering (12.0+)
+### Show/Hide Rules (Dynamic Dashboards)
 
-- Hide panels that have no data to reduce visual noise
+- Hide panels that have no data to reduce visual noise (panel rules need the auto grid layout)
 - Show/hide sections based on variable selections (e.g., show debug panels only when `$env = "dev"`)
 - Use tabs to organize related but distinct views within a single dashboard
 
@@ -126,7 +125,7 @@ topk(10, sum by (service) (rate(http_requests_total[$__rate_interval])))
 
 - Always include at least one label filter before line filters
 - Use structured metadata labels for fine-grained filtering
-- Use log volume API for overview before drilling into specific logs
+- Use the log volume histogram for an overview before drilling into specific logs
 
 **Recording Rules:**
 - Pre-compute expensive aggregations as recording rules in Prometheus/Mimir
@@ -156,7 +155,7 @@ topk(10, sum by (service) (rate(http_requests_total[$__rate_interval])))
 - Enable query caching in Grafana Enterprise/Cloud for frequently accessed dashboards
 - Use external caching (reverse proxy, data source-side caching) in OSS
 - Configure cache TTLs based on data freshness requirements
-- Prometheus-side: use `--query.lookback-delta` and recording rules to reduce repeated computation
+- Prometheus-side: use recording rules to reduce repeated computation
 
 ---
 
@@ -173,13 +172,13 @@ topk(10, sum by (service) (rate(http_requests_total[$__rate_interval])))
 - Use `for` duration to avoid alerting on transient spikes (e.g., `for: 5m`)
 - Set meaningful thresholds based on historical data and SLO targets
 - Use percentage-based thresholds rather than absolute values when possible
-- Configure No Data behavior explicitly: `Alerting`, `NoData`, `OK`, or `KeepLastState`
+- Configure No Data behavior explicitly: No Data, Alerting, Normal, or Keep Last State (`NoData`, `Alerting`, `OK`, `KeepLast` in files and Terraform)
 - Configure Error state behavior to avoid false `DatasourceError` alerts during transient failures
 
 **Multi-Signal Alerting:**
 - Combine metrics from multiple data sources using SQL Expressions
 - Correlate metrics with log patterns for more context-aware alerts
-- Use Metrics Drilldown with Alert Integration (12.2) to discover and convert queries to alerts
+- Use Metrics Drilldown to discover and convert queries to alerts
 
 **Alert Rule Organization:**
 - Group related alert rules into folders with meaningful names
@@ -223,7 +222,7 @@ Root Policy (default)
 
 - **Mute timings**: Use for recurring quiet periods (nights, weekends, maintenance windows)
 - **Silences**: Use for one-time suppression (planned deployments, known issues)
-- **Important**: Mute timings are NOT inherited from parent policies; configure on each level that needs them
+- **Important**: Mute timings can only be set on child policies and are NOT inherited; configure on each one that needs them
 - Document the reason for every silence for audit purposes
 - Set expiration times on silences to prevent indefinite suppression
 
@@ -246,7 +245,7 @@ Root Policy (default)
     notification-policies.yaml
     mute-timings.yaml
   plugins/
-    plugin.yaml              # Plugin installation
+    plugin.yaml              # App plugin settings (not installation)
 ```
 
 **Best Practices:**
@@ -278,14 +277,14 @@ resource "grafana_folder" "platform" {
 
 resource "grafana_dashboard" "service_overview" {
   config_json = file("dashboards/service-overview.json")
-  folder      = grafana_folder.platform.id
+  folder      = grafana_folder.platform.uid
 }
 
 resource "grafana_contact_point" "slack" {
   name = "Platform Slack"
   slack {
     url = var.slack_webhook_url
-    channel = "#platform-alerts"
+    recipient = "#platform-alerts"
   }
 }
 ```
@@ -299,28 +298,26 @@ resource "grafana_contact_point" "slack" {
 ### Kubernetes-Native Provisioning
 
 **Grafana Operator:**
-- Custom Resources: `GrafanaDashboard`, `GrafanaDataSource`, `GrafanaFolder`
+- Custom Resources: `GrafanaDashboard`, `GrafanaDatasource`, `GrafanaFolder`
 - Reconciliation loop ensures desired state matches actual state
 - GitOps-compatible with ArgoCD and Flux
 
-**Crossplane Provider (Alpha):**
+**Crossplane Provider (Experimental):**
 - Kubernetes manifests for all Grafana Terraform resources
-- Not recommended for production (alpha stage)
+- Experimental stage: evaluate carefully before production use
 
-### Git Sync (12.0+)
+### Git Sync (GA 13.0)
 
-- Native GitHub integration for dashboard version control
-- GitHub App authentication (12.4)
-- PR-based review workflow for dashboard changes
-- Audit trail via Git commit history
-- Enables collaborative dashboard development with standard code review practices
+- Two-way sync of dashboards and folders with any Git provider (richer integration for GitHub, GitHub Enterprise, GitLab, Bitbucket)
+- UI saves commit directly or open a pull request; webhooks or polling (60 s default) bring Git changes in
+- Never use 13.0.0 with Git Sync (withdrawn: upgrade could lose dashboards)
 
 ### CI/CD Integration
 
-- Validate dashboard JSON with `grafana-dashboard-linter` or custom schema validation
+- Validate dashboard JSON with Grafana's `dashboard-linter` or custom schema validation
 - Run `terraform plan` in CI for Grafana resource changes
 - Use Grafana API for smoke testing dashboards after deployment
-- Automate plugin updates through provisioning pipelines
+- Automate plugin updates through your deployment pipeline
 
 ---
 
@@ -335,10 +332,10 @@ resource "grafana_contact_point" "slack" {
 
 ### Installation and Updates
 
-- Use provisioning for consistent plugin management across environments
+- Install declaratively (`[plugins] preinstall` or `GF_PLUGINS_PREINSTALL`) for consistency across environments
 - Pin plugin versions for reproducible deployments
 - Update plugins during maintenance windows; test after updates
-- Use Grafana Advisor (12.1 GA) for automated plugin health checks
+- Use Grafana Advisor for automated plugin health checks
 
 ### Security
 

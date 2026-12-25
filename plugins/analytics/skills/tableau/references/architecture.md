@@ -18,7 +18,7 @@ VizQL (Visual Query Language) is Tableau's proprietary engine that translates vi
 - **Query optimization**: VizQL generates efficient queries tailored to each data source's dialect (T-SQL, PL/SQL, HiveQL, etc.)
 - **Rendering pipeline**: Handles layout computation, mark rendering, color encoding, and interactivity
 - **Session management**: VizQL Server maintains session state and caches for interactive exploration
-- **VizQL Data Service** (2025+): API enabling programmatic access to published data sources for custom applications, bypassing visualization rendering entirely
+- **VizQL Data Service** (2025.1+): API enabling programmatic access to published data sources for custom applications, bypassing visualization rendering entirely
 
 ## Data Connectivity
 
@@ -140,8 +140,8 @@ VizQL (Visual Query Language) is Tableau's proprietary engine that translates vi
 
 ### Data Management
 
-- **Prep Conductor**: Schedules and automates Prep flow execution on Cloud (included with Enterprise/Tableau+ licenses)
-- **Data Management Add-on**: Provides Catalog (data lineage, impact analysis), Prep Conductor, and virtual connections
+- **Prep Conductor**: Schedules and automates Prep flow execution on Cloud (part of Data Management, included in Enterprise and higher editions)
+- **Data Management**: Provides Catalog (data lineage, impact analysis), Prep Conductor, and virtual connections
 - **Virtual Connections**: Centralized, governed connection points shared across content; define once, use everywhere
 
 ### Cloud-Specific Features
@@ -149,7 +149,7 @@ VizQL (Visual Query Language) is Tableau's proprietary engine that translates vi
 - Automatic software updates managed by Tableau (no maintenance windows)
 - Built-in high availability and disaster recovery
 - Tableau Bridge integration for private network data
-- IP Filtering for access control (self-service in 2026.1)
+- IP Filtering for access control (self-service since 2026.1)
 - SCIM support for user provisioning (SAML and OIDC)
 
 ## Data Model: Relationships vs Joins
@@ -183,7 +183,7 @@ VizQL (Visual Query Language) is Tableau's proprietary engine that translates vi
 
 - **Relationships**: Multi-table models, different granularities, many-to-many, normalized data. Default for new models.
 - **Joins**: Explicit join type needed, single logical table construction, pre-2020.2 compatibility, deterministic queries.
-- **Data blending** (legacy): Cross-database relationships; being replaced by cross-database relationships in the logical layer.
+- **Data blending** (older approach): links a primary and secondary data source; prefer cross-database relationships in the logical layer where possible.
 
 ## Calculations
 
@@ -235,7 +235,7 @@ Flows are built left-to-right with connected steps:
 - Available on Server (2019.1+) and Cloud (2019.3+)
 - Schedules Prep flows for automated execution
 - Monitors flow runs and sends failure notifications
-- Included with Enterprise and Tableau+ licenses
+- Part of Data Management (included in Enterprise and higher editions)
 
 ## Embedding
 
@@ -243,7 +243,7 @@ Flows are built left-to-right with connected steps:
 
 - JavaScript library for embedding Tableau views in web applications
 - Web component-based: `<tableau-viz>` and `<tableau-authoring-viz>` elements
-- CDN-hosted: `https://embedding.tableauusercontent.com/tableau.embedding.3.x.min.js`
+- CDN-hosted: `https://embedding.tableauusercontent.com/tableau.embedding.3.x.min.js` (`3.x` = minor version matching the Tableau release); for Cloud/Public prefer loading from the Tableau server itself. Also on npm as `@tableau/embedding-api`
 - Supports: interactive filtering, event listeners, toolbar customization, responsive sizing
 
 ### Authentication for Embedding
@@ -251,8 +251,8 @@ Flows are built left-to-right with connected steps:
 | Method | How It Works | Introduced |
 |---|---|---|
 | Connected Apps (Direct Trust) | JWT-based authentication using shared secret | 2021.4 |
-| Connected Apps (OAuth 2.0 Trust) | External authorization server issues JWTs | Enterprise SSO |
-| Unified Access Tokens (UATs) | JWT-based via Tableau Cloud Manager; controls view/project access | 2025.3 |
+| Connected Apps (OAuth 2.0 Trust) | External authorization server issues JWTs | See vendor docs |
+| Unified Access Tokens (UATs) | JWT trust configured in Tableau Cloud Manager; also authenticates the TCM and Tableau REST APIs | 2025.3, Cloud only |
 | SAML / OpenID Connect | Redirect-based SSO for embedded views | All versions |
 | Trusted Authentication | Legacy server-to-server token exchange | Legacy |
 
@@ -262,6 +262,7 @@ Flows are built left-to-right with connected steps:
 - CDN-hosted library avoids CORS issues (local hosting can cause problems)
 - Use `resize()` method on Viz/AuthoringViz objects after container size changes
 - Connected Apps control which content can be embedded and where
+- Embedding JWTs need a scope claim, e.g. `"scp": ["tableau:views:embed"]` (`tableau:insights:embed` for `<tableau-pulse>`); pass the JWT in the component's `token` attribute
 
 ## Tableau Pulse
 
@@ -278,15 +279,15 @@ AI-driven insights platform delivering personalized metrics and natural language
 
 ### Key Features (2025-2026)
 
-- Enhanced Q&A (Tableau+ exclusive): Ask natural language questions across multiple metrics
-- Q&A Discover: Grouped insights across multiple KPIs without manual exploration
-- Multi-language support: Insights delivered in all Tableau-supported languages
-- Pulse on Dashboards (2026.1): Embed Pulse insights directly within traditional Tableau dashboards
-- Bi-weekly release cadence independent of major Tableau releases
+- Tableau Agent in Pulse (renamed from Enhanced Q&A, July 2026; premium editions): natural language questions across multiple metrics
+- Multilingual insights (2025.1)
+- Pulse Metric dashboard object: add a Pulse metric card to a Tableau dashboard (Tableau Cloud only; metrics must use the workbook's published data sources)
+- 2026.2: point-in-time metrics, mobile widget
+- 2026.3: metric tags, Microsoft Teams digests and alerts, data-based actions, Slack link unfurling
 
 ### Tableau Semantics
 
-- Semantic layer for consistent metric definitions across the organization
+- Semantic layer for consistent metric definitions across the organization, part of Tableau Next
 - Pre-built metrics for Salesforce data
 - AI-driven tools for semantic layer management
-- Generally available since February 2025
+- Semantic definitions are also usable from Tableau Server/Cloud/Desktop through the Tableau Semantics connector

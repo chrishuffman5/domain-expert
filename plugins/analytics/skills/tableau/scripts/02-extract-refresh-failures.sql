@@ -4,8 +4,8 @@
 -- Inputs:         connect: psql -h __TABLEAU_HOST__ -p 8060 -U readonly workgroup
 -- How to run:     any PostgreSQL client against the repository
 -- Interpretation: finish_code: 0 = success, 1 = failure, 2 = cancelled. Repeated failures with the same title = a broken
---                 credential or unreachable source; Tableau suspends schedules after 5 consecutive failures, so fix before
---                 users notice week-old data. notes carries the source error text.
+--                 credential or unreachable source; by default a refresh task stops running after 5 consecutive failures
+--                 (backgrounder.failure_threshold_for_run_prevention), so fix before users notice week-old data. notes carries the source error text.
 -- Next step:      Fix the data source auth/connectivity, then trigger a manual refresh to confirm; 04-background-job-queue.sql if failures are timeouts
 
 SELECT

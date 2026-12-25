@@ -68,7 +68,7 @@ Comprehensive best practices for report design, parameter patterns, performance 
 - Pre-execute reports on a schedule and serve from snapshot for expensive queries
 - Configure cache expiration based on data freshness requirements
 - Use null delivery subscriptions to pre-populate cache for high-traffic reports
-- Always set `Report Execution Timeout` -- default is no timeout
+- Review `Report Execution Timeout` (default 1800 seconds) and set dataset query timeouts (default 0, none)
 
 ### Report Rendering
 
@@ -147,7 +147,7 @@ Comprehensive best practices for report design, parameter patterns, performance 
 
 - Always use HTTPS for both Report Server web service and web portal
 - SSL must be configured in two places: Report Server URL and Web Portal URL (via Reporting Services Configuration Manager)
-- TLS 1.3 supported in SSRS 2022; disable older TLS versions (1.0, 1.1) for compliance
+- TLS 1.3 supported in SSRS 2022 (build 16.0.1115.92+); disable older TLS versions (1.0, 1.1) for compliance
 - Enforce HTTPS by removing HTTP bindings in production
 
 ## Deployment and CI/CD

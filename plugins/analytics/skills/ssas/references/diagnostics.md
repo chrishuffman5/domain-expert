@@ -34,7 +34,7 @@ Lightweight event tracing system, recommended over SQL Server Profiler for produ
 | `ResourceUsage` | Memory and CPU consumption per query |
 | `Error` | Processing and query errors |
 
-SSAS 2025 exposes execution metrics via XEvents for detailed query-level performance analysis and better visibility into execution plans.
+SSAS 2025 exposes execution metrics via XEvents and Profiler traces for query performance analysis.
 
 **Profiler (legacy):**
 - Captures SSAS trace events: query begin/end, process begin/end, errors
@@ -52,11 +52,21 @@ DMVs provide metadata and runtime information about the SSAS instance. Query via
 | `$SYSTEM.DISCOVER_SESSIONS` | Active sessions and resource usage |
 | `$SYSTEM.DISCOVER_COMMANDS` | Currently executing commands |
 | `$SYSTEM.DISCOVER_CONNECTIONS` | Active connections to the server |
-| `SYSTEMRESTRICTSCHEMA($SYSTEM.DISCOVER_STORAGE_TABLE_COLUMNS)` | Column-level storage statistics (cardinality, size, encoding) |
-| `SYSTEMRESTRICTSCHEMA($SYSTEM.DISCOVER_STORAGE_TABLES)` | Table-level storage statistics |
+| `$SYSTEM.DISCOVER_STORAGE_TABLE_COLUMNS` | Column storage, including `DICTIONARY_SIZE` (bytes) |
+| `$SYSTEM.DISCOVER_STORAGE_TABLE_COLUMN_SEGMENTS` | Segment sizes (`USED_SIZE`, bytes) |
+| `$SYSTEM.DISCOVER_STORAGE_TABLES` | Table and partition row counts (no size column) |
 | `$SYSTEM.DISCOVER_OBJECT_MEMORY_USAGE` | Memory consumption by object |
 | `$SYSTEM.DISCOVER_PERFORMANCE_COUNTERS` | Performance counter values |
 | `$SYSTEM.MDSCHEMA_MEASUREGROUP_DIMENSIONS` | Measure group and dimension relationships (Multidimensional) |
+
+DMV queries use a restricted SQL syntax: no JOIN, GROUP BY, or aggregates, so sum sizes client-side. To restrict a rowset to one database:
+
+```sql
+SELECT * FROM SYSTEMRESTRICTSCHEMA
+($SYSTEM.DISCOVER_STORAGE_TABLE_COLUMN_SEGMENTS, [DATABASE_NAME] = '<model name>')
+```
+
+Model size is roughly the sum of `DICTIONARY_SIZE` plus the sum of segment `USED_SIZE`. SSAS 2025 also exposes TMSCHEMA metadata as DAX `INFO` functions.
 
 ### VertiPaq Analyzer
 
@@ -139,7 +149,7 @@ Specialized analysis of VertiPaq storage structures.
 |---------|---------|---------|
 | `Memory\LowMemoryLimit` | 65% | SSAS starts clearing caches |
 | `Memory\TotalMemoryLimit` | 80% | Hard cap; may reject requests |
-| `Memory\HardMemoryLimit` | 80% | Absolute limit; operations fail |
+| `Memory\HardMemoryLimit` | See memory properties doc | Upper limit above which SSAS cancels work |
 | `Memory\VertiPaqPagingPolicy` | 1 | 0 = fail on OOM; 1 = page to disk |
 
 **Recommendations:**
@@ -218,13 +228,12 @@ Specialized analysis of VertiPaq storage structures.
 - Performs scans, filters, and simple aggregations
 - Results cached and reusable across queries
 - Cache invalidated on model processing
-- Warm-cache queries can be 10-100x faster than cold-cache
+- Warm-cache queries are often much faster than cold-cache
 
 **Formula Engine (FE):**
 - Single-threaded
 - Performs complex calculations, iterations, context transitions
 - Orchestrates SE queries and combines results
-- Flat cache limited to 10% of TotalMemoryLimit, plus calculated data cache
 - Warm-cache benefit is minimal for FE-bound queries
 
 ### Cache Behavior
@@ -233,11 +242,10 @@ Specialized analysis of VertiPaq storage structures.
 - Caches results of SE queries (subcube requests)
 - Shared across all users and queries
 - Cleared on model processing or memory pressure eviction
-- Warm-cache can be 10-100x faster
+- Warm-cache is often much faster
 
 **Formula Engine Cache:**
 - Caches flat data and calculated results
-- Flat cache limited to 10% of TotalMemoryLimit
 - Reusable across users with the same calculation context
 - Less impactful than SE cache for optimization
 

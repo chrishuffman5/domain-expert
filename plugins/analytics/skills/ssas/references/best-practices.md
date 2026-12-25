@@ -29,8 +29,9 @@ Design every Tabular model as a star schema: fact tables surrounded by dimension
 
 ### Partition Strategy
 
+- Multiple partitions per table need Enterprise (or Azure AS / Power BI); Standard edition allows one
 - Partition large fact tables by time period (monthly or yearly)
-- Target ~100K-500K rows per partition for optimal processing speed
+- Avoid partitions much smaller than one segment (about 8 million rows); many tiny partitions hurt compression (rule of thumb)
 - Separate "hot" (frequently changing) from "cold" (static) data
 - Historical partitions rarely need reprocessing -- focus refresh on current/recent periods
 - Automate partition management with TMSL scripts or Tabular Editor
@@ -48,7 +49,6 @@ Design every Tabular model as a star schema: fact tables surrounded by dimension
 - The most optimized aggregation function in DAX
 - Power BI uses it internally to populate visuals
 - Outperforms combinations of SUMMARIZE + ADDCOLUMNS + GROUPBY
-- Before SSAS 2025, could not be used inside measures (only as a top-level query function)
 
 ### Avoiding Nested Iterators
 
@@ -79,7 +79,7 @@ Nested iterators create Cartesian product explosions:
 
 ### Processing Strategy
 
-- **Separate Process Data and Process Index:** Faster than Process Full. Data becomes available for queries sooner, and index building runs independently
+- **Separate the load from the rebuild:** Multidimensional uses Process Data then Process Index; Tabular uses a `dataOnly` refresh then `calculate`
 - **Process Add for append-only data:** Only loads new rows. Requires no overlap with existing data
 - **Incremental refresh:** Process only partitions containing changed data
 
@@ -109,8 +109,8 @@ Nested iterators create Cartesian product explosions:
 ### VertiPaq Compression Optimization
 
 - **Reduce column cardinality** -- The single most impactful optimization. Fewer distinct values = better compression
-- **Split datetime columns** -- Separate date and time components can reduce cardinality by 90%+
-- **Split high-cardinality keys** -- A 100M-row TransactionID column can go from ~3 GB to ~200 MB by splitting into two lower-cardinality columns
+- **Split datetime columns** -- Separate date and time components usually reduce cardinality sharply
+- **Split high-cardinality keys** -- If a large transaction ID must stay, splitting it into two lower-cardinality columns can shrink dictionaries; measure with VertiPaq Analyzer
 - **Remove unnecessary columns** -- Every column consumes memory even if never queried
 - **Use appropriate data types** -- Integers compress better than strings; avoid storing numbers as text
 
@@ -126,7 +126,7 @@ Nested iterators create Cartesian product explosions:
 |---------|---------|----------|
 | LowMemoryLimit | 65% | SSAS starts clearing caches. Increase if caches are frequently evicted |
 | TotalMemoryLimit | 80% | Hard cap on SSAS memory. Set based on other services sharing the server |
-| HardMemoryLimit | 80% | Absolute limit. Operations fail above this |
+| HardMemoryLimit | See memory properties doc | Upper limit above which SSAS cancels work |
 | VertiPaqPagingPolicy | 1 | Set to 0 in production if you prefer fast failure over degraded paged performance |
 
 - Size servers so all active models fit in memory with 20-30% headroom
@@ -149,7 +149,7 @@ Nested iterators create Cartesian product explosions:
 - Avoid calculated columns in RLS expressions
 - Ensure proper relationships exist to avoid complex DAX in the filter
 
-### OLS (SSAS 2022+)
+### OLS (SSAS 2017+, compatibility 1400)
 
 - Use to hide entire tables or columns from specific roles
 - Useful for sensitive financial columns, HR data, audit fields

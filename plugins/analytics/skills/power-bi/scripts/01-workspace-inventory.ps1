@@ -1,5 +1,5 @@
 # Purpose:        Tenant-wide inventory of workspaces with dataset/report counts - the starting map for any governance or capacity review
-# Applies to:     Power BI Service (requires Power BI Administrator or Fabric Administrator role)
+# Applies to:     Power BI Service (requires Fabric Administrator (formerly Power BI Administrator) role)
 # Read-only:      yes
 # Inputs:         none (interactive login prompt)
 # Prereqs:        Install-Module MicrosoftPowerBIMgmt; Connect-PowerBIServiceAccount is called below

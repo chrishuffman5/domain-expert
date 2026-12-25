@@ -6,7 +6,7 @@ license: MIT
 
 # SSRS
 
-This skill covers SQL Server Reporting Services (SSRS) across all supported versions (2019 and 2022) and the transition to Power BI Report Server (PBIRS) in SQL Server 2025:
+This skill covers SQL Server Reporting Services (SSRS) across supported versions (2017, 2019, and 2022; SQL Server 2016 reached end of support in July 2026) and the transition to Power BI Report Server (PBIRS) from SQL Server 2025. SSRS 2022 is the last SSRS version; the latest PBIRS release is September 2026 (checked 2026-12-25):
 
 - Report Definition Language (RDL) -- XML-based report schema, expressions, data regions, parameters
 - Report Server architecture -- engine, catalog databases, rendering pipeline, web portal
@@ -26,14 +26,14 @@ When a question is version-specific, read the matching file under `references/ve
    - **Troubleshooting** -- Load `references/diagnostics.md` for ExecutionLog3 queries, common errors, subscription failures, timeout analysis
    - **Best practices** -- Load `references/best-practices.md` for performance, parameter design, security, CI/CD, subscription management
    - **Architecture / deployment** -- Load `references/architecture.md` for server components, scale-out, high availability, configuration files
-   - **Migration** -- Identify source and target, load both `references/diagnostics.md` (migration diagnostics) and version agents as needed
+   - **Migration** -- Identify source and target, load `references/diagnostics.md` (migration diagnostics) and the version references as needed
 
 2. **Identify version** -- Determine which SSRS version the user runs. Key version-gated features:
    - Angular web portal (2022+)
-   - TLS 1.3 support (2022+)
-   - Mobile reports (removed in 2022)
-   - Full-screen report view (2022+)
-   - Azure AD Application Proxy guidance (2019+)
+   - TLS 1.3 support (2022 build 16.0.1115.92+, May 2024)
+   - Mobile reports and Pin to Power BI (removed in 2022)
+   - XLS/DOC render formats and Atom data feed (removed in SSRS 2022)
+   - Full-screen RDL report view (2022 build 16.0.1115.61+, January 2024)
    - If version is unclear, ask.
 
 3. **Load context** -- Read the relevant reference file for deep technical detail.
@@ -128,6 +128,8 @@ Credential options: prompt, stored (encrypted), Windows Integrated (Kerberos), n
 | TIFF | TIFF | Image archival, faxing |
 | MHTML | Web Archive | Email embedding |
 
+SSRS 2022 removed the legacy XLS and DOC renderers and the Atom data feed; use XLSX, DOCX, or OData on shared datasets.
+
 ## Report Design Essentials
 
 ### Layout Rules
@@ -150,7 +152,7 @@ Credential options: prompt, stored (encrypted), Windows Integrated (Kerberos), n
 2. **Avoid subreports in detail rows** -- Each instance fires a separate query (N+1 problem)
 3. **Use stored procedures** -- Execution plan caching, easier tuning, parameterized by default
 4. **Aggregate in SQL** -- Database servers handle `SUM`/`COUNT` more efficiently than the Report Server
-5. **Set execution timeouts** -- Default is no timeout; always configure appropriate limits
+5. **Set execution timeouts** -- Report processing defaults to 1800 seconds, but dataset query timeout defaults to 0 (none); set both deliberately
 
 ## SSRS vs Power BI Report Server (PBIRS)
 
@@ -158,10 +160,10 @@ Credential options: prompt, stored (encrypted), Windows Integrated (Kerberos), n
 |--------|------|-------|
 | Paginated reports (RDL) | Yes | Yes (full compatibility) |
 | Power BI reports (.pbix) | No | Yes |
-| Update cadence | Tied to SQL Server releases | Roughly every 4 months |
-| Data-driven subscriptions | Enterprise only | Yes |
+| Update cadence | No new versions; servicing updates for existing ones | New releases about every 4 months (January, May, September) |
+| Data-driven subscriptions | Enterprise only | Enterprise only |
 | Licensing (pre-2025) | Included with SQL Server | Enterprise + SA only |
-| Licensing (SQL Server 2025+) | No new version | Any paid SQL Server edition |
+| Licensing (SQL Server 2025+) | No new version | SQL Server 2025 Enterprise or Standard |
 
 **PBIRS is a superset of SSRS.** All RDL report assets transfer with minimal or no modification. PBIRS adds Power BI interactive report hosting, DAX data models, and DirectQuery support.
 
@@ -170,8 +172,8 @@ Credential options: prompt, stored (encrypted), Windows Integrated (Kerberos), n
 **SSRS 2022 is the final standalone SSRS release.** Starting with SQL Server 2025, Microsoft has consolidated all on-premises reporting under Power BI Report Server:
 
 - No new SSRS version ships with SQL Server 2025
-- SSRS 2022 receives security patches through January 2033
-- PBIRS is now available with any paid SQL Server edition (previously Enterprise + SA only)
+- SSRS 2022 receives security updates and support through January 11, 2033
+- PBIRS is included with SQL Server 2025 Enterprise and Standard; for SQL Server 2022 and earlier it still requires Enterprise core licenses with active Software Assurance
 - Migration from SSRS to PBIRS is low-complexity (database backup/restore preserves reports, subscriptions, security)
 
 Organizations should plan PBIRS migration timelines. For details, see `references/versions/2025.md`.
@@ -217,7 +219,7 @@ WHERE ManagerID = @UserID
 
 ### SSL/TLS
 
-Always configure HTTPS for both the Report Server web service and web portal. SSL must be configured in two places via Reporting Services Configuration Manager. TLS 1.3 is supported in SSRS 2022.
+Always configure HTTPS for both the Report Server web service and web portal. SSL must be configured in two places via Reporting Services Configuration Manager. TLS 1.3 is supported in SSRS 2022 from build 16.0.1115.92 (May 2024).
 
 ## URL Access
 
@@ -263,8 +265,8 @@ As of 2026-12, SSRS has no product-level PQC setting; its HTTPS endpoints use Wi
 
 | Version | Reference | What's Version-Specific |
 |---|---|---|
-| SSRS 2019 | `references/versions/2019.md` | Azure AD Application Proxy, accessibility improvements |
-| SSRS 2022 | `references/versions/2022.md` | Angular portal, TLS 1.3, mobile reports removed, final standalone release |
+| SSRS 2019 | `references/versions/2019.md` | Power BI dataset support, custom headers, TDE, Entra application proxy |
+| SSRS 2022 | `references/versions/2022.md` | Angular portal, TLS 1.3, removed features, final standalone release |
 | SQL Server 2025 / PBIRS | `references/versions/2025.md` | SSRS replaced by PBIRS, migration guidance, licensing changes |
 
 ## Reference Files

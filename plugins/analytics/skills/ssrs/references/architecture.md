@@ -132,7 +132,7 @@ When SSRS uses Windows Integrated Security to connect to a remote SQL Server, th
 
 - Use stored credentials with a dedicated service account (recommended)
 - Configure Kerberos constrained delegation on the SSRS service account
-- Use Azure AD Application Proxy (SSRS 2019+) to avoid the delegation chain
+- Publish through Microsoft Entra application proxy for external access (it still needs Kerberos constrained delegation from the connector to SSRS)
 
 ## Rendering Pipeline
 
@@ -140,7 +140,7 @@ When SSRS uses Windows Integrated Security to connect to a remote SQL Server, th
 
 | Format | Extension | Notes |
 |--------|-----------|-------|
-| HTML 5 | HTML | Default for web portal; HTML 4.0 renderer deprecated in 2022 |
+| HTML 5 | HTML | Default for web portal; HTML 4.0 renderer discontinued in SSRS 2019 |
 | PDF | PDF | Print-ready, archival |
 | Excel | XLSX | Data analysis; preserves tablix structure as worksheets |
 | Word | DOCX | Editable documents |
@@ -149,7 +149,9 @@ When SSRS uses Windows Integrated Security to connect to a remote SQL Server, th
 | XML | XML | Structured data interchange |
 | TIFF | TIFF | Image archival, faxing |
 | MHTML | Web Archive | Single-file web archive for email embedding |
-| Data Feed | Atom | Data feed consumers |
+| Data Feed | Atom | Discontinued in SSRS 2022; use OData on shared datasets |
+
+SSRS 2022 also discontinued the XLS and DOC renderers (use XLSX and DOCX).
 
 Rendering extensions are configurable in `RSReportServer.config`. Custom rendering extensions can be developed using the SSRS extensibility framework.
 
@@ -207,7 +209,7 @@ Parameter prefixes:
 - ASP.NET server control for embedding SSRS reports in web applications
 - **Remote mode** -- Connects to SSRS Report Server for processing
 - **Local mode** -- Processes `.rdlc` files client-side without a Report Server
-- Available as NuGet package for ASP.NET Web Forms
+- Available as NuGet packages for ASP.NET Web Forms and Windows Forms
 - No official ReportViewer for ASP.NET Core / Blazor (third-party alternatives exist)
 
 ## Deployment Topology
@@ -233,7 +235,7 @@ Report Server, ReportServer databases, and web portal on one machine. Most commo
 
 | Aspect | Native Mode | SharePoint Integrated Mode |
 |--------|-------------|---------------------------|
-| **Status** | Active (current) | Deprecated after SQL Server 2016 |
+| **Status** | Active (current) | Not available after SQL Server 2016 |
 | **Storage** | ReportServer database | SharePoint Content Database |
 | **Portal** | Web Portal | SharePoint document libraries |
 | **Security** | SSRS role-based | SharePoint permissions |
@@ -250,12 +252,15 @@ Primary configuration file. Key sections:
 - Rendering extension configuration
 - Delivery extension configuration (SMTP, file share)
 - Data extension configuration
-- Execution log settings (`ExecutionLogLevel`, `ExecutionLogDaysKept`)
 - Memory management (`WorkingSetMaximum`, `WorkingSetMinimum`)
+
+Execution log and session settings (`ExecutionLogLevel`, `ExecutionLogDaysKept`, `SessionTimeout`, `SystemReportTimeout`) are server system properties (SSMS > Server Properties, or `SetSystemProperties`), not file keys.
 
 Location:
 ```
-%ProgramFiles%\Microsoft SQL Server\MSRS<version>.<instance>\Reporting Services\ReportServer\rsreportserver.config
+SSRS 2017+:  %ProgramFiles%\Microsoft SQL Server Reporting Services\SSRS\ReportServer\rsreportserver.config
+PBIRS:       %ProgramFiles%\Microsoft Power BI Report Server\PBIRS\ReportServer\rsreportserver.config
+SSRS 2016:   %ProgramFiles%\Microsoft SQL Server\MSRS13.<instance>\Reporting Services\ReportServer\rsreportserver.config
 ```
 
 ### RSReportDesigner.config
@@ -270,6 +275,6 @@ Configuration for Report Designer in Visual Studio.
 
 | Tool | Audience | Capabilities |
 |------|----------|-------------|
-| **Report Builder** | Power users, analysts | ClickOnce app from web portal; wizard-driven; shared datasets from server |
+| **Microsoft Report Builder** | Power users, analysts | Installed app, startable from the web portal; wizard-driven; shared datasets from server |
 | **SSDT / Visual Studio** | Developers | Full IDE; project-based; source control; build/deploy pipelines; local preview |
-| **Power BI Report Builder** | Modern authoring | Standalone tool for creating paginated reports for PBIRS or Power BI Service |
+| **Power BI Report Builder** | Power BI service authors | Standalone tool for creating paginated reports for the Power BI service |

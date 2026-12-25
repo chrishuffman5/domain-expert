@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Purpose:        Check Grafana health and test every data source's connectivity - first stop when "dashboards show no data"
-# Applies to:     Grafana 9+ (OSS/Enterprise/Cloud) via HTTP API
+# Applies to:     Grafana 9+ (OSS/Enterprise/Cloud) via the legacy /api (deprecated in 13.0, still served; run on 13.4.1)
 # Read-only:      yes
 # Inputs:         __GRAFANA_URL__ (e.g. https://grafana.example.com) and __API_TOKEN__ (service account token, Viewer role suffices)
 # Prereqs:        curl, jq

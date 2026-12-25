@@ -7,16 +7,16 @@ Metabase is a Java application built in Clojure running on the JVM.
 ### Runtime
 
 - **Language**: Clojure (JVM-based)
-- **JDK requirement**: JDK 21 or higher (as of 2025+)
+- **Java requirement**: Java 25; earlier versions are not supported (64 and later docs, checked 2026-12-25). Temurin JRE recommended
 - **Deployment artifacts**: Single JAR file or Docker container (`metabase/metabase`)
-- **Configuration**: Environment variables, `metabase.db` settings, Admin UI settings
+- **Configuration**: Environment variables, config file (Pro/Enterprise), Admin UI settings
 
 ### Deployment Methods
 
 | Method | Image/Artifact | Notes |
 |---|---|---|
 | **Docker** | `metabase/metabase` (OSS), `metabase/metabase-enterprise` (Pro/Enterprise) | Recommended for self-hosted production |
-| **JAR** | `metabase.jar` | Requires JDK 21+; `java -jar metabase.jar` |
+| **JAR** | `metabase.jar` | Requires Java 25; `java -jar metabase.jar` |
 | **Metabase Cloud** | Managed by Metabase | Zero DevOps; automatic upgrades |
 
 ### Scaling
@@ -41,8 +41,8 @@ The application database stores all Metabase configuration, NOT business data:
 | Database | Use Case | Critical Notes |
 |---|---|---|
 | **H2** | Development/demo only | Default, embedded, file-based. NOT for production -- corruption risk, file-level locking, no concurrent access |
-| **PostgreSQL** | Production (recommended) | Best performance and reliability; required for cluster deployments |
-| **MySQL/MariaDB** | Production (alternative) | Fully supported; PostgreSQL still preferred |
+| **PostgreSQL** (14+) | Production (recommended) | Best performance and reliability |
+| **MySQL** (8.4.0+) / **MariaDB** (10.6.0+) | Production (alternative) | Fully supported; PostgreSQL still preferred; `utf8mb4` required |
 
 ### Migration Path
 
@@ -56,8 +56,8 @@ export MB_DB_USER=metabase
 export MB_DB_PASS=<password>
 export MB_DB_HOST=localhost
 
-# Run migration
-java -jar metabase.jar load-from-h2 /path/to/metabase.db
+# Stop Metabase first; use the same Metabase version that last wrote the H2 file
+java -jar metabase.jar load-from-h2 /path/to/metabase.db   # omit the .mv.db suffix
 ```
 
 ---
@@ -86,9 +86,9 @@ java -jar metabase.jar load-from-h2 /path/to/metabase.db
 - **Field filters**: `{{filter_column}}` for smart filter widgets tied to database columns
 - **Template tags**: Control query structure based on user input
 - **SQL snippets**: Reusable query fragments; parameterizable as of v57 (snippet variables, snippet-to-snippet references)
-- **Metabot AI** (v59+): Single-prompt natural language to SQL conversion
+- **Metabot AI**: Natural language to SQL, inline SQL editing and error fixes (all plans, your own model provider or the Metabase AI service)
 
-**Important**: Native SQL questions do NOT support drill-through. Use the query builder when drill-through is required.
+**Important**: Native SQL questions have only limited drill-through (filter by clicking, time/map zoom, some column actions; no drill to records, granularity change or break out). Use the query builder when drill-through is required.
 
 ---
 
@@ -115,19 +115,22 @@ Models are curated datasets that serve as the semantic layer.
 | **Visibility** | Control which columns appear | Hide internal/technical columns |
 | **Display format** | Text or clickable URL | Make URL columns clickable |
 
-### Segments and Measures (v59+)
+### Segments and Measures
 
-- **Segments**: Reusable predefined filters ("Active Users", "Enterprise Customers", "Last 30 Days")
-- **Measures**: Reusable aggregation definitions ("Total Revenue", "Average Order Value", "Customer Count")
-- Both are defined in the model metadata and available in the query builder
+- **Segments**: Saved filters ("Active Users", "Enterprise Customers", "Last 30 Days")
+- **Measures** (v59+): Saved aggregations ("Total Revenue", "Average Order Value", "Customer Count")
+- Both are defined on tables (not on models) in Data Studio > Connected data and appear in the query builder
+- **Metrics** are saved standalone calculations that can be curated in the Library
 
-### Transforms (v59+, replacing Model Persistence)
+### Transforms (v59+)
 
-- SQL or Python transformations of raw data into analytics-ready tables
+- SQL, query builder or Python transforms that write analytics-ready tables back to the database
 - Built-in Metabot AI assistance for code generation
-- Dependency graph visualization showing entity relationships
-- Intended to replace model persistence (which stores model results in the data warehouse)
-- Require writable database connections
+- Scheduled with tags and jobs; admins can bulk-convert models to transforms
+- Preferred over model persistence, which will be deprecated
+- Databases: BigQuery, ClickHouse, MongoDB (Python only), MotherDuck, MySQL/MariaDB, PostgreSQL, Redshift, Snowflake, SQL Server
+- The database user needs create/drop/write privileges; a separate writable connection (Pro/Enterprise) is recommended
+- Python transforms need the Advanced transforms add-on and, when self-hosted, a Python runner with S3-compatible storage
 
 ### Version History
 
@@ -147,7 +150,8 @@ Models are curated datasets that serve as the semantic layer.
 | **Text cards** | Markdown-formatted text; support variables wired to dashboard filters |
 | **Link cards** | Navigation links to other dashboards, questions, or external URLs |
 | **Heading cards** | Section headers for visual organization |
-| **Action cards** | Buttons triggering database write operations (v57+) |
+| **Iframe cards** | Embedded external pages (domains must be allowed) |
+| **Action buttons** | Run model actions (database writes); Data Studio data actions cannot be added to dashboards |
 
 ### Filters
 
@@ -163,7 +167,7 @@ Models are curated datasets that serve as the semantic layer.
 - Navigate to other dashboards, saved questions, or external URLs
 - Pass clicked values as filter parameters to the destination
 - Update dashboard filters from click actions
-- Open modals, new tabs, or custom routes (v57+ SDK)
+- External URLs open in a new tab or window; SDK apps can customize behavior with plugins
 
 ### Tabs
 
@@ -175,72 +179,75 @@ Models are curated datasets that serve as the semantic layer.
 
 - Schedule dashboard delivery via email or Slack
 - Frequency: hourly, daily, weekly, monthly
-- Formats: inline visualizations, CSV/XLSX attachments
-- Conditional delivery based on filter results
+- Formats: inline visualizations, CSV/XLSX attachments, PDF of the dashboard
+- Can skip sending when there are no results; per-subscription filter values are Pro/Enterprise
 - Available in Modular Embedding (Pro/Enterprise, v58+)
 
 ### Auto-Refresh
 
 - Configurable automatic refresh intervals
-- Available in embedded dashboards (v59+)
+- Embedded dashboards: `auto-refresh-interval` (web component) or `autoRefreshInterval` (SDK)
 
 ---
 
 ## Embedding Architecture
 
-### Static Embedding / Guest Embeds
+Metabase groups embedding into **modular embedding** (components, with guest or SSO authentication) and **full app embedding**. Static embedding is deprecated in favor of guest embeds.
+
+### Guest Embeds (all plans, v58+)
 
 ```
 Your App                          Metabase
   │                                  │
-  ├── User requests dashboard ──────►│
+  ├── Server signs JWT               │
+  │   (shared secret; resource,      │
+  │    params, exp)                  │
   │                                  │
-  ├── Server generates JWT ─────────►│
-  │   (signed with shared secret)    │
-  │   (locked params for security)   │
+  ├── Page loads /app/embed.js ─────►│
+  ├── <metabase-dashboard token> ───►│
   │                                  │
-  ├── Signed iframe URL ◄───────────│
-  │                                  │
-  └── User sees embedded content ◄──│
+  └── Component renders ◄───────────┘
 ```
 
-- JWT token signed with a shared secret between your app and Metabase
-- **Locked parameters**: Restrict data per user/tenant (e.g., `customer_id=123`)
-- **Editable parameters**: Interactive filters requiring server-side URL re-signing
-- Limitations: no drill-through, no user sessions, no row/column security
-- Shows "Powered by Metabase" badge on OSS/Starter plans
-- **Guest Embeds** (v58+): Successor to static embedding with enhanced theming (Pro/Enterprise)
+- **Locked parameters**: Set in the signed token; restrict data per user/tenant (e.g., `customer_id=123`). An empty list turns the filter off and shows every row, so check before signing
+- **Editable parameters**: Viewers change them in the widget; no re-signing needed
+- **Disabled** is the default parameter state
+- View-only: no drill-through, query builder, user sessions, or row/column security
+- "Powered by Metabase" banner on OSS/Starter
+- Legacy static embeds (`/embed/dashboard/<token>` iframes) use the same secret and payload and keep working
+- `MB_ENABLE_EMBEDDING_MODULAR=true` enables modular and guest embeds; Metabase 66 refuses to start if the deprecated `MB_ENABLE_EMBEDDING_STATIC` is also set
 
-### Full-App Embedding (Pro/Enterprise)
+### Full App Embedding (Pro/Enterprise)
 
 Embeds entire Metabase application in an iframe:
 - SSO integration: JWT (recommended), SAML, LDAP
-- Full permissions and data sandboxing support
+- Full permissions and row and column security
 - Customizable UI: show/hide navigation, headers, action bars
 - PostMessage communication for location tracking and frame sizing
-- Multi-tenant support with per-tenant group permissions (Tenants feature, v58+)
-- Session management with configurable duration (default: 2 weeks, via MAX_SESSION_AGE)
+- Multi-tenant support with tenant groups (Tenants, v58+)
+- Session lifetime via `MAX_SESSION_AGE` (minutes; default 20160 = 2 weeks); inactivity timeout via `MB_SESSION_TIMEOUT`
+- Enable with `MB_ENABLE_EMBEDDING_INTERACTIVE` and `MB_EMBEDDING_APP_ORIGINS_INTERACTIVE`; cross-domain needs session cookie SameSite `none`
 
-### Modular Embedding SDK (Pro/Enterprise)
+### Modular Embedding with SSO (Pro/Enterprise)
 
-React SDK for embedding individual Metabase components:
+Web components (no build step, any framework) or the React SDK.
 
-**Available components:** Charts, dashboards, query builder, AI chat, collections
+**Available components:** Questions, dashboards, query builder, AI chat, collection browser, data apps (v66+)
 
-**Requirements:**
-- React 18/19
+**SDK requirements:**
+- React 19.2 or later per the 66 docs (the 66 release post says 19.0/19.1 only warn until 67; React 18 errors, so stay on 64 LTS)
 - Node.js 20.x+
 - Metabase 1.52+
-- **SDK version must match Metabase instance version exactly** (e.g., `@metabase/embedding-sdk-react@56-stable`)
+- Install the dist-tag matching the instance major (e.g., `@metabase/embedding-sdk-react@66-stable`). Since 57 the npm package is a bootstrapper that loads the SDK bundle from your instance; on 56 and earlier the majors must match
+- Metabase Cloud pins SDK users' versions; request the upgrade from support
 
 **Configuration:**
-- CORS origins must be configured in Metabase admin
-- SSR not supported (auto-skipped as of v57)
-- Next.js compatible
-- Hosted SDK bundles available for automatic version compatibility (v57+)
+- CORS origins in Embedding hub > Security (or `MB_EMBEDDING_APP_ORIGINS_SDK`)
+- Components skip SSR automatically (v57+); the Next.js SSR compatibility layer is deprecated
+- API keys are for local evaluation only; production needs JWT or SAML SSO
 
 **Theming:**
-- Advanced appearance customization (colors, fonts, spacing)
+- Advanced appearance customization (colors, fonts, spacing) and saved themes
 - White-labeling support (Pro/Enterprise)
 - Component-level interactivity management
 
@@ -260,9 +267,9 @@ React SDK for embedding individual Metabase components:
 
 | Level | Description | Plan |
 |---|---|---|
-| **Can view** | Full access to all data | All |
+| **Can view** | Full access to all data | All (the only value in OSS) |
 | **Granular** | Per-table or per-schema configuration | Pro/Enterprise |
-| **Sandboxed** (row/column security) | Row/column restrictions based on user attributes | Pro/Enterprise |
+| **Row and column security** (formerly sandboxing) | Row/column restrictions based on user attributes | Pro/Enterprise |
 | **Impersonated** | Uses database roles for access control | Pro/Enterprise |
 | **Blocked** | No access regardless of collection permissions | Pro/Enterprise |
 
@@ -274,7 +281,7 @@ React SDK for embedding individual Metabase components:
 | **Query builder only** | Visual query creation only (no SQL) |
 | **Granular** | Per-schema or per-table configuration |
 
-**Critical**: If any table is blocked or sandboxed, native query access is automatically disabled for the entire database. This prevents SQL queries from bypassing row/column security.
+**Critical**: If a group has Blocked or row and column security on any table, native query access is automatically disabled for that group on the entire database. This prevents SQL queries from bypassing row/column security.
 
 ### Collection Permissions
 
@@ -290,14 +297,16 @@ React SDK for embedding individual Metabase components:
 | Limited | 10,000 rows |
 | Full | 1,000,000 rows |
 
-Native query downloads require full-database download permissions.
+Download limits are Pro/Enterprise and can be set per table or schema (Granular).
+
+Native query downloads are capped at the lowest download level the group has on any table in the database.
 
 ### Additional Permission Types
 
 - **Manage table metadata**: Control data model editing
 - **Manage database**: Connection settings and schema syncing
 - **Transform**: Control who manages database transforms (v59+)
-- **Application permissions**: Access to Metabase admin features
+- **Application permissions** (Pro/Enterprise): Settings, monitoring, and subscriptions/alerts access for non-admins
 - **Snippet folder permissions**: Organize and restrict SQL snippet access
 - **Notification permissions**: Dashboard subscription and alert access
 
@@ -309,7 +318,7 @@ Native query downloads require full-database download permissions.
 
 | Policy | How It Works | Plan |
 |---|---|---|
-| **Duration** | Cache for N hours | Pro/Enterprise |
+| **Duration** | Cache for seconds, minutes, hours, or days | Pro/Enterprise |
 | **Schedule** | Invalidate hourly, daily, weekly, or monthly | Pro/Enterprise |
 | **Adaptive** | Duration = avg query execution time x configurable multiplier | All |
 | **Don't cache** | Disable caching | All |
@@ -321,6 +330,8 @@ Priority (highest to lowest):
 2. **Dashboard-level** policy
 3. **Database-level** policy
 4. **Default site-wide** policy
+
+Database, dashboard and question policies are Pro/Enterprise.
 
 ### Automatic Cache Refresh (Pro/Enterprise)
 
@@ -335,14 +346,15 @@ Caches results for up to 10 most frequently used parameter value combinations du
 ### Cache Storage
 
 - **Self-hosted**: Stored in the application database
-- **Metabase Cloud**: Stored on Metabase servers (US region)
+- **Metabase Cloud**: Stored on Metabase servers, in the region hosting your instance
 
-### Model Persistence (being replaced by Transforms)
+### Model Persistence (to be deprecated; prefer Transforms)
 
 - Stores model results as tables in the data warehouse
-- Configured via cron schedule in Admin > Settings > Caching > Models
+- Configured in Admin > Performance > Model persistence (preset interval or cron)
+- PostgreSQL, MySQL, Redshift only; not with row/column security or impersonation
 - Reduces query load on source databases
-- Being phased out in favor of Transforms (v59+)
+- Still supported in 66
 
 ---
 
@@ -350,7 +362,9 @@ Caches results for up to 10 most frequently used parameter value combinations du
 
 ### Officially Supported Databases
 
-Athena, BigQuery, ClickHouse, Databricks, Druid, MariaDB, MongoDB, MySQL, Oracle, PostgreSQL, Presto, Redshift, Snowflake, SparkSQL, SQL Server, SQLite, Starburst, Vertica
+Athena, BigQuery, ClickHouse, Databricks, Druid, MariaDB, MongoDB, MotherDuck, MySQL, Oracle, PostgreSQL, Presto, Redshift, Snowflake, SparkSQL, SQL Server, SQLite, Starburst, Vertica
+
+H2 is not available as a data source.
 
 ### Community Drivers
 
@@ -363,7 +377,7 @@ Additional databases supported via community-maintained drivers (not officially 
 | **SSH Tunneling** | Connect through SSH bastion hosts for databases behind firewalls |
 | **SSL/TLS** | Automatic SSL-first connection attempts; manual configuration available |
 | **Truststores/Keystores** | Supported for PostgreSQL, Oracle, and other databases |
-| **AWS IAM Authentication** | Supported for Aurora PostgreSQL and MySQL (v58+) |
+| **AWS IAM Authentication** | RDS and Aurora PostgreSQL/MySQL; Pro/Enterprise self-hosted |
 
 ### Connection Features
 
@@ -380,7 +394,7 @@ Additional databases supported via community-maintained drivers (not officially 
 
 | Method | Header | Notes |
 |---|---|---|
-| **API Keys** | `x-api-key` | Preferred for programmatic access; introduced v0.47 |
+| **API Keys** | `x-api-key` | Preferred for programmatic access; permissions come from the assigned group |
 | **Session Tokens** | `X-Metabase-Session` | From `POST /api/session`; expires; requires re-auth |
 
 ### Key Endpoint Categories
@@ -397,9 +411,11 @@ Additional databases supported via community-maintained drivers (not officially 
 
 ### API Characteristics
 
-- Not versioned; endpoints rarely change and almost never removed
+- Not versioned; endpoints rarely change and are almost never removed. Check the API changelog before upgrading; each instance serves its docs at `/api/docs`
 - Complete REST interface for all major Metabase features
-- **Agent API** (v59+): Programmatic semantic layer access for automation and integration
+- **MCP server** at `/api/metabase-mcp` for AI clients (all plans; on by default)
+- **Agent API** (`/api/agent`): deprecated in 66, off by default, removed in 67
+- **Serialization** (Pro/Enterprise): `java -jar metabase.jar export <path>` / `import <path>`, or `POST /api/ee/serialization/export` and `/import` (the only route on Cloud). Users, groups, permissions, alerts and subscriptions are not exported
 
 ### Pre-warming Caches
 

@@ -6,15 +6,15 @@
 
 - **Filter early**: Reduce extract size by filtering at the data source level; only include rows needed for analysis
 - **Hide unused fields**: Remove columns not used in any visualization to shrink extract size and speed up refresh
-- **Aggregate extracts**: Use "Aggregate data for visible dimensions" to pre-aggregate; e.g., replacing 50M rows with 50K summaries dramatically reduces refresh time and query load
-- **Incremental refresh**: Configure based on timestamp or auto-incrementing ID columns; achieves 80-95% reduction in refresh time vs full refresh
+- **Aggregate extracts**: Use "Aggregate data for visible dimensions" to pre-aggregate; for example, replacing detail rows with summaries reduces refresh time and query load
+- **Incremental refresh**: Configure based on timestamp or auto-incrementing ID columns; processes only new rows, so it is usually much faster than a full refresh
 - **Materialized calculations**: Add calculated fields to the extract to avoid repeated computation at query time
 
 ### Query Performance
 
-- **Use Performance Recording**: Help > Performance Recording > Start/Stop; analyze the resulting workbook to identify slow queries, rendering, and layout bottlenecks
+- **Use Performance Recording**: Help > Settings and Performance > Start/Stop Performance Recording; analyze the resulting workbook to identify slow queries, rendering, and layout bottlenecks
 - **Run Workbook Optimizer**: Server > Run Optimizer (2022.1+); examines calculations against best practices and suggests improvements
-- **Minimize marks**: Reduce the number of marks rendered; high mark counts (>10,000) slow rendering significantly
+- **Minimize marks**: Reduce the number of marks rendered; high mark counts slow rendering (rule of thumb: investigate above about 10,000)
 - **Reduce filters**: Each quick filter generates a separate query; use action filters or parameters instead where possible
 - **Avoid COUNTD on large datasets**: Count distinct is expensive; consider pre-aggregating in the data source
 - **Use context filters**: Promote frequently used filters to context to reduce the working dataset for subsequent filters and to make FIXED LODs respect those filters
@@ -36,7 +36,7 @@
 
 **Incremental refresh:**
 - Appends only new rows based on a timestamp or auto-incrementing ID column
-- 80-95% faster than full refresh
+- Usually much faster than full refresh
 - Requires a reliable incremental key in the source data
 - Pair with periodic full refresh (e.g., weekly) to catch updates and deletes
 
@@ -44,7 +44,7 @@
 - Off-peak hours (2-6 AM) for non-time-sensitive refreshes
 - Stagger start times to avoid backgrounder contention
 - Monitor backgrounder queue depth; add backgrounder processes if queue grows
-- Set reasonable timeouts; default 7200 seconds (2 hours)
+- Set reasonable timeouts; `backgrounder.querylimit` defaults to 7200 seconds (2 hours)
 - Use subscriptions to notify users when refreshes complete
 - Enable parallel backgrounder processing for multiple simultaneous refreshes
 
@@ -69,7 +69,7 @@
 ### Data Blending (Legacy)
 
 - Cross-database linking using a primary and secondary data source
-- Being replaced by cross-database relationships in the logical layer
+- Prefer cross-database relationships in the logical layer where possible
 - Still useful when: combining data from incompatible sources, quick ad-hoc analysis
 - Limitations: secondary source is always aggregated, limited calculation support
 - Best practice: migrate to relationships/cross-database joins when possible
@@ -177,7 +177,7 @@ Extract filters / Data source filters
 - Limit palette to 4 primary colors maximum
 - Use gradients/saturation for intensity within the same measure
 - Avoid red-green scales (color blindness); use orange-blue or icons instead
-- AI-assisted palettes (2026.1) can generate accessible themes from text prompts
+- AI-assisted palettes (2026.1+, Desktop signed in to a Tableau Agent-enabled site) generate color themes from text prompts; check contrast yourself
 - Use consistent color encoding across dashboard views (same color = same meaning)
 
 ### Layout Principles

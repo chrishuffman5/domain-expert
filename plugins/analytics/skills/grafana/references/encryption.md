@@ -21,7 +21,7 @@
 ## Post-quantum status
 
 - No Grafana Labs PQC statement on the pages read.
-- Go 1.24+ offers hybrid `X25519MLKEM768` by default only when the binary's go.mod `go` line is >= 1.24; which Grafana release first meets that is [UNVERIFIED]; check with `go version -m <grafana-binary>`.
+- Go 1.24+ offers hybrid `X25519MLKEM768` by default only when the binary's go.mod `go` line is >= 1.24; 13.4.1 declares `go 1.27.5`, the first release at 1.24+ is [UNVERIFIED]; check with `go version -m <grafana-binary>`.
 - Behind a proxy, the proxy decides the browser leg; Grafana Cloud endpoint PQ support is not documented.
 
 ## Actions

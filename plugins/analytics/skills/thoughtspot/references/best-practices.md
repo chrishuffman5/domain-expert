@@ -5,7 +5,7 @@
 ### Model Architecture
 
 - **Use Models as the primary semantic layer**: connect Answers and Liveboards only to Models, not directly to Tables or Views. Models provide governed dimensions, measures, business logic, and a single reference point for maintenance.
-- **One Model per Liveboard**: use a single Model for all visualizations on a Liveboard to ensure consistent joins and avoid cross-model conflicts.
+- **Prefer one Model per Liveboard** (rule of thumb): joins and filters stay consistent. If you use several, link filter columns and parameters at the Liveboard level.
 - **Meaningful naming conventions**: use business-friendly names for columns, measures, and dimensions that align with how users naturally search (e.g., "Total Revenue" not "sum_amt_01").
 - **Column descriptions**: add descriptions to every column to improve search relevance and help users understand available data.
 - **Synonyms**: define synonyms for columns to accommodate different terminology across business units (e.g., "revenue" = "sales" = "income").
@@ -27,11 +27,11 @@
 
 ### Spotter Optimization
 
-- **Enable Spotter optimization**: use the Spotter optimization tab when editing Models/Worksheets.
+- **Enable Spotter optimization**: use the Spotter optimization tab when editing Models.
 - **Index key columns**: enable indexing on frequently searched columns for faster auto-suggestions (product names, regions, categories).
 - **Validate date formats**: ensure date values are stored in the correct format for temporal analysis.
 - **Optimize column types**: review and correct column type classifications (measure vs. attribute) to improve search accuracy.
-- **Avoid over-indexing**: do not index high-cardinality columns (transaction IDs, raw timestamps) -- wastes memory without improving search.
+- **Avoid over-indexing**: do not index high-cardinality columns (transaction IDs, raw timestamps) -- adds index load without improving search.
 
 ## Search Optimization
 
@@ -46,8 +46,8 @@
 
 - **Limit result set size**: use filters and top/bottom constraints to reduce returned data volumes.
 - **Optimize warehouse queries**: ensure underlying data warehouse tables have appropriate indexes, partitions, and clustering.
-- **Monitor query performance**: use the Performance Tracking Liveboard and AI/BI Stats data model to identify slow queries.
-- **Use SpotCache for repeated queries**: cache frequently accessed datasets to reduce warehouse compute costs and improve response times.
+- **Monitor query performance**: use the Performance Tracking Liveboard and TS: AI and BI Stats Model to identify slow queries.
+- **Cache repeated queries** (Cloud): turn on Data Cache for eligible Models to reduce warehouse compute and latency.
 
 ### User Adoption
 
@@ -61,7 +61,7 @@
 ### Authentication Strategy
 
 - **Use Trusted Authentication for production**: provides the most seamless SSO experience for embedded deployments.
-- **Implement cookieless authentication**: preferred for modern applications to avoid third-party cookie restrictions from browsers.
+- **Use `AuthType.TrustedAuthTokenCookieless`**: avoids third-party cookie restrictions.
 - **Use SAML/OIDC SSO with popup mode**: set `inPopup: true` to avoid full-page redirects in embedded contexts.
 - **Token management**: implement token refresh logic to maintain sessions without user interruption.
 
@@ -74,26 +74,26 @@
   - `SearchBarEmbed` for search-only integration
   - `AppEmbed` for full application embedding
 - **Use prefetch for performance**: call the SDK's `prefetch` method before `init` to cache static assets early.
-- **Implement event handlers**: listen for ThoughtSpot events (data changes, drill-downs, custom action triggers) to integrate with host application workflows.
-- **Apply CSS customization**: use `customCssUrl` or inline styles to match the embedded content with the host application's design system.
+- **Implement event handlers**: listen for `EmbedEvent`s (`Data`, `Drilldown`, `CustomAction`) to integrate with host application workflows.
+- **Apply CSS customization**: use `customizations.style.customCSSUrl` or `customizations.style.customCSS` (the old `customCssUrl` parameter is gone) to match the embedded content with the host application's design system.
 
 ### Multi-Tenancy with Orgs
 
 - **Create an Org per tenant**: isolate content, users, and data access for each customer/tenant.
 - **Use Org-level administration**: manage users, groups, and content within each Org independently.
-- **Automate Org provisioning**: use REST API v2.0 to programmatically create Orgs, users, and assign content.
+- **Automate Org provisioning**: use REST API v2.0 to programmatically create Orgs, users, and assign content. From 27.1.0.cl the Orgs search endpoint pages results (default 10); request every page.
 - **Consistent Models across Orgs**: deploy standardized TML packages across Orgs for consistent analytics experiences.
 
 ### Custom Actions
 
-- **Callback actions for workflows**: trigger host application workflows when users interact with data (e.g., create a support ticket from an anomaly insight).
-- **URL actions for integrations**: pass ThoughtSpot data to external systems via parameterized URLs.
-- **Context-aware actions**: configure actions to appear only on specific visualizations or data types.
-- **Test in Playground first**: use the Developer Portal Playground to validate custom action configurations before deploying.
+- **Define actions in code** (`customActions` in the embed view config) and handle `EmbedEvent.CustomAction` (e.g., create a support ticket from an anomaly).
+- **Migrate legacy actions** created in the UI or REST API before June 2027 (deprecated in 26.12.0.cl).
+- **Context-aware actions**: scope actions to specific visualizations, Models, or users.
+- **Test in the Visual Embed Playground** before deploying.
 
 ### Security in Embedded Contexts
 
-- **Apply RLS consistently**: ensure row-level security rules are applied on Models used in embedded contexts.
+- **Apply RLS consistently**: define rules on the tables under every embedded Model, and confirm RLS is not bypassed on the Model.
 - **Map host app users to ThoughtSpot users**: synchronize user identity between the host application and ThoughtSpot.
 - **Limit exposed functionality**: use SDK parameters to control which features are available (hide menus, disable downloads, restrict sharing).
 - **Audit embedded usage**: monitor API calls and user activity in embedded deployments.
@@ -109,22 +109,22 @@
 
 ### CI/CD Pipeline
 
-- **Automate TML deployment**: use REST API TML import/export endpoints in CI/CD pipelines.
+- **Automate TML deployment**: use REST API v2.0 `metadata/tml/export` and `metadata/tml/import` (or `async/import`) in CI/CD pipelines.
 - **Environment promotion**: maintain separate ThoughtSpot environments (dev, staging, production) and promote TML through the pipeline.
-- **Validate before import**: use the TML validation API to check for errors before importing.
-- **Handle FQN references**: always include `fqn` parameters in TML to avoid ambiguous object references. Import fails without FQN when multiple connections or tables share names.
+- **Validate before import**: run the TML import endpoint with `import_policy` `VALIDATE_ONLY` before importing.
+- **Use stable identifiers**: set `obj_id` on supported objects for cross-Org promotion; add `fqn` where connection or table names are not unique, or import fails.
 
 ### Package Management
 
 - **Deploy related objects together**: create and upload packages of related TML objects (Model + dependent Answers + Liveboards) as a unit.
 - **Use unique names within packages**: even though ThoughtSpot does not enforce uniqueness, unique names prevent import ambiguity.
 - **Document dependencies**: maintain documentation of which objects depend on which Models and Tables.
-- **Use the Python TML library**: leverage `thoughtspot-tml` (PyPI) for programmatic TML manipulation, transformation, and validation.
+- **Use the Python TML library**: leverage `thoughtspot_tml` (PyPI) to load, transform, and dump TML; validation happens on the server at import.
 
 ### Migration and Refactoring
 
-- **Convert Worksheets to Models**: follow ThoughtSpot's migration guide for transitioning from Worksheets to Models.
-- **Update dependent objects**: when renaming columns or tables in TML, ThoughtSpot automatically updates dependents on import.
+- **Worksheets are gone**: they were migrated to Models automatically; update pipelines, TML files, and API calls that still expect Worksheets.
+- **Update dependent objects**: after renaming columns or tables in TML, validate dependent objects.
 - **Test thoroughly after changes**: verify that renaming or restructuring TML does not break dependent Answers or Liveboards.
 - **Maintain backward compatibility**: when making breaking changes, communicate with content consumers and coordinate migration.
 
@@ -133,6 +133,7 @@
 ### Row-Level Security (RLS)
 
 - **Start restrictive, expand as needed**: begin with minimal access and broaden permissions over time.
+- **Define rules on tables**: RLS cannot be set on Models; define table joins first.
 - **Keep rules simple**: complex RLS rules can impact system performance.
 - **Use Access Control Lists (ACLs)**: for complex RLS, use an ACL table mapping users/groups to data value combinations.
 - **Separate RLS groups from sharing groups**: create dedicated groups for RLS that do not appear in the Share dialog (mark as NOT SHAREABLE).
@@ -141,7 +142,7 @@
 ### Column-Level Security (CLS)
 
 - Control visibility of specific columns per user/group.
-- Apply CLS at the Model level for consistent enforcement.
+- Protect columns on the underlying tables; consider opt-in column security rules (CSR), which separate protection from sharing and support attribute-based rules (26.12.0.cl).
 - Use for sensitive fields (PII, salary, SSN) that should be hidden from certain user groups.
 
 ### Sharing and Access Control
@@ -151,12 +152,11 @@
 - **Minimize admin accounts**: restrict admin privileges to necessary personnel only.
 - **Document sharing policies**: maintain governance documentation on what content is shared with which groups.
 
-### SpotCache Security
+### Cache Security
 
-- **Apply security controls manually**: SpotCache does not inherit security controls from the source warehouse.
-- **Configure RLS and CLS on cached data**: set up row-level and column-level security on SpotCache datasets.
-- **Maintain audit trails**: monitor and log access to cached data.
-- **Review cached datasets periodically**: ensure cached data remains current and security policies are up to date.
+- **Data Cache** applies ThoughtSpot RLS and CLS to cached results; no separate rules needed.
+- **SpotCache datasets** (Analyst Studio) are copies: verify sharing, row, and column access on the published data before release.
+- **Review cached data periodically**: confirm refreshes succeed and the data set is still needed.
 
 ### Data Warehouse Security
 
@@ -176,7 +176,7 @@
 
 ### ThoughtSpot Configuration
 
-- **Use SpotCache strategically**: cache high-frequency, high-cost datasets while keeping real-time data on live connections.
+- **Cache strategically**: use Data Cache or SpotCache for high-frequency, high-cost data; keep real-time needs on live queries.
 - **Optimize Models for query patterns**: structure Models to align with common query paths for efficient SQL generation.
 - **Limit Liveboard complexity**: keep Liveboards focused with a manageable number of visualizations to avoid slow load times.
 - **Schedule data refreshes appropriately**: balance data freshness with warehouse cost.
@@ -184,7 +184,7 @@
 ### Monitoring and Diagnostics
 
 - **Use System Liveboards**: monitor cluster health, query performance, and user activity through built-in dashboards.
-- **Create custom monitoring Answers**: leverage the AI/BI Stats data model for tailored performance monitoring.
+- **Create custom monitoring Answers**: leverage the TS: AI and BI Stats Model for tailored performance monitoring.
 - **Set up Monitor alerts**: configure threshold and anomaly alerts on key performance metrics.
 - **Review Performance Tracking Liveboard**: regularly check cluster performance metrics and query execution times.
 
@@ -196,7 +196,7 @@
 - Place the most important KPIs and metrics at the top.
 - Use cross-filtering to create interactive exploration without overwhelming the user with controls.
 - Limit the number of visualizations to maintain fast load times.
-- Use scheduling to distribute Liveboard snapshots (PDF/CSV) via email for stakeholders who do not log in.
+- Use scheduling to distribute Liveboard snapshots via email for stakeholders who do not log in (minimum frequency is hourly since 26.8.0.cl).
 
 ### Visualization Selection
 

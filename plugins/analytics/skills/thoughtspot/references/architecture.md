@@ -2,7 +2,7 @@
 
 ## Platform Overview
 
-ThoughtSpot is an AI-driven analytics platform built around search-based data exploration. Founded in 2012, it has evolved from a search-driven BI tool into an agentic analytics platform combining natural language search, AI-powered insights, and embedded analytics capabilities.
+ThoughtSpot is an AI-driven analytics platform built around search-based data exploration. It has evolved from a search-driven BI tool into an agentic analytics platform combining natural language search, AI-powered insights, and embedded analytics capabilities.
 
 ## Search-Based Analytics Engine
 
@@ -18,15 +18,9 @@ ThoughtSpot's core innovation is its patented search-token architecture that par
 
 This hybrid approach provides accuracy guardrails while supporting conversational interaction. Every query produces traceable, governed SQL tied to the semantic model.
 
-### Sage Search Engine
+### Sage (retired)
 
-ThoughtSpot Sage integrates generative AI (GPT-based models) with the search-token architecture:
-
-- Supplements LLM algorithms with metadata: attribute columns, synonyms, indexed values, formulas, join paths, analytical keywords
-- When questions are typed, ThoughtSpot's data model provides guardrails, security controls, and physical table knowledge to the LLM
-- Produces accurate, business-ready SQL statements executed against the relational schema
-- Provides explanations of how queries were interpreted
-- Understands complex, multi-step analytical questions
+Sage and Ask Sage were removed from Cloud (10.15.0.cl); Spotter replaces them. Software log bundles and SQL comments may still use `SAGE_*` names for search indexing internals.
 
 ### Search Features
 
@@ -34,14 +28,12 @@ ThoughtSpot Sage integrates generative AI (GPT-based models) with the search-tok
 - **Token-based parsing**: queries parsed into structured tokens mapped to the semantic model
 - **Formula support**: search queries can include calculated fields, aggregations, and filters
 - **Keyword vocabulary**: "top", "bottom", "growth", "vs", "by", "daily", "monthly", "quarterly", "yearly"
-- **Search assist**: guided search experience for unfamiliar users
-- **Smart search**: global search across all fields in the semantic model
 
 ## Falcon In-Memory Calculation Engine
 
 ### Core Architecture
 
-Falcon is ThoughtSpot's proprietary in-memory database and calculation engine, purpose-built for speed at scale:
+Falcon is ThoughtSpot's proprietary in-memory database and calculation engine, used by ThoughtSpot Software (Cloud queries the cloud warehouse, or a cache of it):
 
 - Automatically performs integration, sorting, filtering, and aggregation across datasets
 - Joins relevant datasets across different sources and runs calculations in-memory for sub-second search performance
@@ -52,9 +44,9 @@ Falcon is ThoughtSpot's proprietary in-memory database and calculation engine, p
 
 - ThoughtSpot indexes columns for fast search experiences
 - Indexed values are used by the search engine for auto-suggestions and token validation
-- Indexing strategy affects both search performance and memory consumption
+- Indexing strategy affects search suggestions, index build load, and (on Falcon) memory
 - Index frequently searched columns (product names, regions, categories)
-- Avoid indexing high-cardinality columns (transaction IDs, timestamps) -- wastes memory without improving search quality
+- Avoid indexing high-cardinality columns (transaction IDs, timestamps) -- adds index load without improving search quality
 
 ## SpotIQ AI Engine
 
@@ -62,24 +54,20 @@ Falcon is ThoughtSpot's proprietary in-memory database and calculation engine, p
 
 SpotIQ automatically delivers personalized insights using machine learning and generative AI.
 
-### Algorithm Suite
+### Analysis Types
 
-SpotIQ executes dozens of insight-detection algorithms in parallel:
-
-| Algorithm Type | Methods |
+| Type | Methods |
 |---|---|
-| **Anomaly Detection** | z-scores, median z-scores, Seasonal Hybrid ESD, Linear Regression |
-| **Trend Analysis** | trend identification, seasonality detection, change point detection |
-| **Comparative Analysis** | cross-dimensional comparisons to surface interesting patterns |
-| **Clustering** | groups data points based on similarity |
-| **Correlation Detection** | identifies relationships between measures |
+| **Outlier** | z-scores or median z-scores, Seasonal Hybrid ESD, Linear Regression |
+| **Trend** | trend and seasonality detection |
+| **Cross-correlation** | relationships between measures, with lag |
+| **Change** | explains differences between selected data points |
+| **Forecasting** | optional; restricts a run to one analysis type |
 
-### Machine Learning Integration
+### Feedback
 
-- Uses ThoughtSpot's parallel in-memory calculation engine to analyze billions of rows
-- **Usage-based ranking ML algorithm** and reinforcement learning to find related data
-- Supervised learning understands what types of insights a user prefers
-- **Thumbs-up/thumbs-down feedback** on insights is factored into subsequent analyses
+- Like/dislike feedback is applied to the same user's future analyses; disliked insight types are pushed down
+- It does not affect other users
 
 ### Customization Parameters
 
@@ -94,30 +82,29 @@ SpotIQ executes dozens of insight-detection algorithms in parallel:
 | Restrict to current result | Analyze current view vs. full dataset |
 | Auto-tune date boundaries | Automatic temporal scope adjustment |
 
-## Worksheets and Models
+## Models
 
-### Worksheets (Legacy)
+### Worksheets (Removed)
 
-- Traditional semantic layer abstraction in ThoughtSpot
-- Define logical views over physical tables with business-friendly column names, descriptions, and formulas
-- Support joins between multiple tables with defined relationships
-- Being migrated toward the newer Models construct
+- Deprecated in 10.4.0.cl and removed in 10.12.0.cl (Cloud) and 26.3.0.sw (Software)
+- Existing Worksheets are migrated to Models automatically on upgrade
+- Update scripts and docs that still create or import Worksheet TML
 
 ### Models (Current)
 
-- Next-generation semantic layer replacing Worksheets
-- Define dimensions, measures, relationships, and business logic in a governed, reusable structure
+- Semantic layer defining dimensions, measures, relationships, and business logic in a governed, reusable structure
 - Best practice: connect Answers and Liveboards only to Models (not directly to Tables or Views)
 - Simplifies TML management since a single Model reference is easier to update than multiple table references
-- Best practice: use one Model per Liveboard for all visualizations
+- A Liveboard can use several Models; link filter columns or parameters at Liveboard level
 
 ### Spotter Optimization
 
-When editing a Worksheet or Model with Spotter enabled, a Spotter optimization tab appears:
+When editing a Model with Spotter enabled, a Spotter optimization tab appears:
 - Enable indexing on frequently searched columns
 - Validate date format correctness
 - Optimize column types (measure vs. attribute classification)
-- Requires edit access to the Worksheet or Model
+- Generate AI context; generate Spotter memory from Liveboards
+- Requires edit access to the Model
 
 ## ThoughtSpot Everywhere (Embedding)
 
@@ -132,16 +119,18 @@ JavaScript/TypeScript library (`@thoughtspot/visual-embed-sdk`) for embedding Th
 | **SearchEmbed** | Embed the full ThoughtSpot Search page |
 | **SearchBarEmbed** | Embed only the search bar component |
 | **AppEmbed** | Embed the complete ThoughtSpot application |
+| **SpotterAgentEmbed** / **BodylessConversation** | Spotter conversation without the full Spotter UI |
+| **DataAppEmbed** | Embed a ThoughtSpot App (26.12.0.cl) |
 
 ### Authentication for Embedding
 
-| Method | Description | Use Case |
+| Method (`AuthType`) | Description | Use Case |
 |---|---|---|
-| **Trusted Authentication** | Host app authenticates, passes details to token service; cookie-based and cookieless modes | Production SSO (recommended) |
-| **SAML SSO** | IdP integration via SAML; `inPopup: true` for popup-based auth in iframes | Enterprise SSO |
-| **OIDC SSO** | OpenID Connect authentication flow | Modern IdP integration |
-| **Embedded SSO** | Leverages existing IdP with seamless redirect within iframe | Existing SSO setups |
-| **Basic Auth** | Username/password | Development only |
+| **`TrustedAuthTokenCookieless`** | Token service issues bearer tokens; no third-party cookies | Recommended trusted auth |
+| **`TrustedAuthToken`** | Cookie-based trusted authentication | Where cookies are allowed |
+| **`EmbeddedSSO`** | SAML/OIDC configured on ThoughtSpot, IdP redirect inside the iframe | IdP that allows iframing |
+| **`SAMLRedirect` / `OIDCRedirect`** | Redirect SSO; `inPopup: true` for a popup | IdP that cannot be framed |
+| **`Basic`** | Username/password | Development only |
 
 ### Performance Optimization for Embedding
 
@@ -157,22 +146,22 @@ JavaScript/TypeScript library (`@thoughtspot/visual-embed-sdk`) for embedding Th
 
 ### REST API v2.0
 
-- Comprehensive API covering all ThoughtSpot operations
+- The current API; REST API v1 is deprecated (26.12.0.cl) with support ending March 2027
+- Comprehensive coverage of ThoughtSpot operations
 - Interactive Playground for testing endpoints
-- SDKs available in multiple programming languages
+- TypeScript SDK: `@thoughtspot/rest-api-sdk`
+- Spotter endpoints live under `/api/rest/2.0/ai/`; some are deprecated from 27.1.0.cl, so check the deprecation list before building on them
 - Supports automation of content management, user provisioning, and deployments
 
 ### Custom Actions
 
-- **Callback actions**: trigger events to the host application with data payloads
-- **URL actions**: invoke external URLs with ThoughtSpot data parameters
-- Available on visualizations, answers, and Liveboards
-- Register and test via the Developer Portal
+- **Code-based** actions: `customActions` in the embed view config, handled with `EmbedEvent.CustomAction`
+- **Legacy** callback/URL actions created in the UI or REST API: deprecated in 26.12.0.cl; the UI pages are gone; existing ones work until June 2027
 
-### Developer Portal
+### Develop Tab and Visual Embed Playground
 
 - Explore Visual Embed SDK and REST API SDK
-- Interactive Playground for API experimentation
+- REST API v2.0 and Visual Embed Playgrounds for experimentation
 - Customize and rebrand UI elements
 - Configure security and authentication settings
 - Preview embedding experiences before deployment
@@ -183,29 +172,31 @@ JavaScript/TypeScript library (`@thoughtspot/visual-embed-sdk`) for embedding Th
 
 ThoughtSpot uses a cloud-native live query architecture that queries the data warehouse directly without moving or copying data:
 
-| Warehouse | Features |
+| Warehouse | Notes |
 |---|---|
-| **Snowflake** | Full support, OAuth, AWS PrivateLink, multiple configurations per connection |
-| **Google BigQuery** | Native connector, multiple configuration support |
-| **Databricks** | Native connector, PrivateLink, multiple configurations |
-| **Amazon Redshift** | Supported connection |
+| **Snowflake** | OAuth options, AWS PrivateLink, multiple configurations per connection; Data Cache eligible |
+| **Google BigQuery** | Native connector |
+| **Databricks** | Native connector, PrivateLink, multiple configurations; Data Cache eligible |
+| **Amazon Redshift** | Native connector, PrivateLink |
+
+Cloud also connects to Aurora/RDS MySQL and PostgreSQL, Synapse, SQL Server, ClickHouse, Denodo, Dremio, AlloyDB, Cloud SQL, Iomete, Looker, MySQL, PostgreSQL, Oracle, Presto, SAP HANA, SingleStore, Starburst, Teradata, Trino, and Generic JDBC. Joins across connections are not supported (use Analyst Studio data mashup). Falcon is not in the Cloud connection list.
 
 ### Connection Benefits
 
 - No ETL pipelines needed for analysis
 - Centralized data management and governance in the source warehouse
 - Service account or OAuth credentials for authentication
-- External OAuth support (Azure AD, Okta) for Snowflake
+- External OAuth support (Microsoft Entra ID, Okta) for Snowflake
 
 ### Multiple Configuration Management
 
 - Route different queries to different warehouse configurations (e.g., different compute sizes)
-- Supported for Snowflake, Databricks, BigQuery
+- Documented for Snowflake and Databricks connections
 - Enables cost optimization by matching compute to query complexity
 
 ### dbt Integration
 
-Certified for Amazon Redshift, Databricks, Google BigQuery, and Snowflake connections. Allows leveraging dbt models as ThoughtSpot data sources.
+Certified for Amazon Redshift, Databricks, Google BigQuery, Snowflake, and Teradata connections. Allows leveraging dbt models as ThoughtSpot data sources.
 
 ## TML (ThoughtSpot Modeling Language)
 
@@ -213,83 +204,82 @@ Certified for Amazon Redshift, Databricks, Google BigQuery, and Snowflake connec
 
 YAML-based language for defining and managing all ThoughtSpot analytics objects:
 
-- All objects (Tables, Models, Worksheets, Answers, Liveboards, Monitor alerts) can be exported/imported as TML
+- Connections, Tables, Models, Views, Answers, Liveboards, and Monitor alerts can be exported/imported as TML
 - Enables version control, CI/CD pipelines, and programmatic management
-- Python library: `thoughtspot-tml` (PyPI) for programmatic TML manipulation
+- Python library: `thoughtspot_tml` (PyPI) for programmatic TML manipulation
 
-### FQN References
+### Object ID and FQN References
 
-- The `fqn` (Fully Qualified Name) parameter disambiguates objects with the same name
-- Required when multiple connections or tables share names; import fails without it
-- Best practice: always add FQN before importing TML objects
+- `obj_id`: user-defined ID that survives rename, export/import, and moves between Orgs and instances; recommended for CI/CD. Import resolves `obj_id` first, then `guid`, then name/FQN
+- The `fqn` parameter identifies a source table or connection by GUID; needed when names are not unique, otherwise import fails
+- Not every object type supports `obj_id` (for example, visualizations, tabs, parameters)
 
 ### Package Management
 
 - Deploy related objects as packages uploaded together
 - Give data objects unique names within a package
-- Changing TML elements (column/table names) automatically updates dependents on import
+- After renaming columns or tables, validate dependents before publishing
 
 ### TML API Deployment
 
 - REST APIs support TML export, import, and validation
 - Enables automated deployment pipelines across environments (dev, staging, production)
 
-## SpotCache
+## Caching (Cloud)
 
-### Overview
+### Data Cache (GA 26.11.0.cl)
 
-- Caching layer built on **DuckDB** (open-source columnar database) running in ThoughtSpot's cloud
-- Reduces cost impact of repeated AI-driven queries against cloud data warehouses
-- Maintains prepared datasets queryable without additional warehouse consumption charges
-- Fixed-cost analytics for AI workloads regardless of query volume
+- Enabled per Model (Caching tab) after Support enables it for the cluster; no TML, SQL, or Liveboard changes
+- Refresh hourly, daily, weekly, or monthly, plus manual full reload; queries outside the cached window or using unsupported constructs run live
+- Prerequisites: Snowflake or Databricks connection, service-account auth, no custom calendar
+- RLS and CLS apply to cached results
 
-### Configuration
+### SpotCache (Analyst Studio)
 
-- Dataset size limited to specified tiers; customers choose which datasets to cache
-- Supports role-based access controls, row-level security, and column-level security
-- **Security controls must be applied manually** -- not inherited from source warehouse
-- Configurable refresh schedules for cache freshness
+- Encrypted dataset tables in ThoughtSpot, refreshed on a user-defined schedule
+- Publish to the Data workspace for Liveboards and Spotter; enables cross-warehouse and flat-file joins
 
-## Spotter Semantics (March 2026)
+## Spotter Semantics (announced 2026)
 
 ### AI-Native Semantic Layer
 
-- Enterprise semantic layer acting as a governed translation engine between raw data and AI agents
-- Built on ThoughtSpot's patented search-token architecture and TML
-- Transforms raw, fragmented data into governed business context
+- Governed semantic foundation that grounds natural-language questions in approved business definitions
+- Built on Models, AI context, and the search-token architecture (deterministic query generation)
 
-### MCP Server
+### Spotter MCP Server
 
-- Model Context Protocol (MCP) server connects external AI agents to ThoughtSpot's semantic layer
-- Bridges disparate data sources and external tools with a single version of truth
-- Enables enterprises to use preferred AI technology stacks while maintaining governed data access
+- ThoughtSpot-hosted remote MCP server for MCP clients and custom agents; add-on for Enterprise Edition and ThoughtSpot Embedded
+- Tools cover questions, data from existing Answers/Liveboards, Liveboard creation and editing (SpotterViz), and Model building
+- Version with `?api-version=YYYY-MM-DD`; unpinned or `latest` clients get breaking changes automatically
 
-## Spotter Agents (GA Early 2026)
+## Spotter Versions and Agents
 
-### SpotterModel
+| Version | State (checked 2026-12-25) |
+|---|---|
+| Spotter 3 | Current; Early Access 26.2.0.cl, GA 26.6.0.cl; data is always shared with the LLM |
+| Spotter 2 (Spotter Agent) | Deprecation April 2027 |
+| Spotter 1 (Spotter Classic) | Deprecation March 2027 |
 
-- Data modeling assistant interpreting natural language to generate governed semantic models
-- Maps relationships, dimensions, and measures with human-in-the-loop validation
-- Transforms raw data into AI-ready models in minutes rather than days
+### SpotterModel (GA 26.8.0.cl)
+
+- Generates Models from natural language: table selection, joins, columns, with user review
 
 ### SpotterViz
 
-- Dashboarding agent converting data into complete Liveboards from a single prompt
-- Plans the data story, generates the right answers, builds the Liveboard automatically
-- Handles structure, layout, and styling end-to-end
+- Creates and revises Liveboards from prompts; an administrator enables it
+- 26.11.0.cl: insight tiles and file upload (Tableau workbook, image, PDF) GA, both opt-in
 
 ### SpotterCode
 
-- AI-assisted coding agent integrated into developer IDEs
-- Generates ThoughtSpot embedding code, TML definitions, and API integrations from natural language
-- Accelerates ThoughtSpot Everywhere implementations
+- AI coding assistant backed by a ThoughtSpot-hosted MCP server: IDEs (Cursor, VS Code with GitHub Copilot, Claude Code), Visual Embed Playground, developer docs site
+- Generates embed code and REST API workflows
 
-## Analyst Studio (February 2026)
+## Analyst Studio
 
-- Native spreadsheet interface: governed, scalable data preparation
-- Data mashups: combine data from multiple sources within ThoughtSpot
-- Data prep agent: AI-assisted data preparation workflows
-- SpotCache integration for cost-controlled analytics
+- SQL and Python analysis with reusable SpotCache datasets
+- Spreadsheet view: governed spreadsheet transformation, publishable to the Data workspace (2026)
+- Data mashup: SQL joins across cloud warehouses and flat files (2026)
+- Publish/Republish flow with schema-change detection; users and groups sync from ThoughtSpot
 
 ## Monitor (Alerts)
 
@@ -301,6 +291,6 @@ YAML-based language for defining and managing all ThoughtSpot analytics objects:
 | **Threshold alerts** | KPIs cross defined conditions (above, below, equals) |
 | **Scheduled notifications** | Recurring on hourly/daily/weekly/monthly schedules |
 
-- Email and in-app notification delivery
+- Email delivery; Slack (Early Access) and webhooks
 - Time zone support for scheduling
 - TML support for export/import as code
