@@ -1,101 +1,69 @@
-// Annotated Angular Workspace Configuration
-// This file configures the Angular CLI build system, dev server, and code generation.
-// File: angular.json (root of workspace)
-//
-// NOTES:
-// - Angular 19/20 use @angular-devkit/build-angular:application (esbuild)
-// - Angular 21 uses @angular/build:application (same esbuild, new package name)
-// - Vite powers the dev server for both builders
-// - SSR is configured via "server" and "ssr" options in the build target
-
+// Annotated Angular 22 workspace configuration (file: angular.json, workspace root).
+// Based on the output of `ng new my-app --ssr --style=css` with CLI 22.3 plus `ng add angular-eslint`.
+// - All builders come from @angular/build (esbuild; Vite dev server).
+// - Projects upgraded from older versions may still name @angular-devkit/build-angular builders.
+// - Zoneless is the default: there is no `polyfills: ["zone.js"]` entry.
+// - CSR-only app: delete "server", "ssr", "outputMode" and "security".
 {
   "$schema": "./node_modules/@angular/cli/lib/config/schema.json",
   "version": 1,
+  "cli": {
+    "packageManager": "npm",
+    "schematicCollections": ["angular-eslint"]
+  },
+  "newProjectRoot": "projects",
   "projects": {
     "my-app": {
       "projectType": "application",
-      "architect": {
+      "root": "",
+      "sourceRoot": "src",
+      "prefix": "app",
 
-        // ─── BUILD ─────────────────────────────────────────────────────────────
+      // Defaults for `ng generate`. Standalone and OnPush are already the framework defaults.
+      "schematics": {
+        "@schematics/angular:component": {
+          "style": "css"
+        }
+      },
+
+      "architect": {
         "build": {
-          // v19/v20: "@angular-devkit/build-angular:application"
-          // v21:     "@angular/build:application"
           "builder": "@angular/build:application",
           "options": {
-            "outputPath": "dist/my-app",
-            "index": "src/index.html",
-
-            // Entry point for the browser bundle
             "browser": "src/main.ts",
-
-            // SSR entry point (omit if no SSR)
-            "server": "src/main.server.ts",
-
-            // Polyfills array:
-            // - Angular 19/20 with Zone.js: ["zone.js"]
-            // - Angular 20 zoneless / Angular 21 default: []
-            "polyfills": [],
-
             "tsConfig": "tsconfig.app.json",
-
-            "assets": [
-              {
-                "glob": "**/*",
-                "input": "public"
-              }
-            ],
-
-            // Global styles — Tailwind directives go in styles.css for v21
+            "assets": [{ "glob": "**/*", "input": "public" }],
             "styles": ["src/styles.css"],
 
-            "scripts": [],
-
-            // SSR configuration (omit entire block if CSR-only)
-            "ssr": {
-              "entry": "src/server.ts"
+            // SSR / prerendering. Render modes per route live in app.routes.server.ts.
+            "server": "src/main.server.ts",
+            // "server" = prerender plus a Node server; "static" = prerendered files only.
+            "outputMode": "server",
+            "security": {
+              // Host names the SSR server accepts. List your real hosts before deploying.
+              "allowedHosts": []
             },
-
-            // Enable prerendering (SSG) for routes marked RenderMode.Prerender
-            "prerender": true
+            "ssr": { "entry": "src/server.ts" }
           },
           "configurations": {
             "production": {
-              "optimization": true,
-              "outputHashing": "all",
-              "sourceMap": false,
-
-              // Budget warnings help catch bundle size regressions
               "budgets": [
-                {
-                  "type": "initial",
-                  "maximumWarning": "500kB",
-                  "maximumError": "1MB"
-                },
-                {
-                  "type": "anyComponentStyle",
-                  "maximumWarning": "4kB",
-                  "maximumError": "8kB"
-                }
-              ]
+                { "type": "initial", "maximumWarning": "500kB", "maximumError": "1MB" },
+                { "type": "anyComponentStyle", "maximumWarning": "4kB", "maximumError": "8kB" }
+              ],
+              "outputHashing": "all"
             },
             "development": {
               "optimization": false,
               "extractLicenses": false,
               "sourceMap": true
             }
-          }
+          },
+          "defaultConfiguration": "production"
         },
 
-        // ─── DEV SERVER ────────────────────────────────────────────────────────
         "serve": {
-          // v19/v20: "@angular-devkit/build-angular:dev-server"
-          // v21:     "@angular/build:dev-server"
           "builder": "@angular/build:dev-server",
-          "options": {
-            // HMR is enabled by default in v19+
-            // Set to false if HMR causes issues during development
-            // "hmr": false
-          },
           "configurations": {
             "production": { "buildTarget": "my-app:build:production" },
             "development": { "buildTarget": "my-app:build:development" }
@@ -103,34 +71,18 @@
           "defaultConfiguration": "development"
         },
 
-        // ─── TEST ──────────────────────────────────────────────────────────────
+        // Vitest is the default runner; jsdom or happy-dom must be installed.
+        // Options include "browsers", "coverage", "setupFiles", "providersFile", "runnerConfig".
         "test": {
-          // v19/v20: "@angular-devkit/build-angular:karma"
-          // v21:     "@angular/build:unit-test" (Vitest)
-          "builder": "@angular/build:unit-test",
+          "builder": "@angular/build:unit-test"
+        },
+
+        // Added by `ng add angular-eslint`.
+        "lint": {
+          "builder": "@angular-eslint/builder:lint",
           "options": {
-            "buildTarget": "my-app:build",
-            "runner": "vitest"
-            // Uncomment for experimental Playwright browser-mode testing:
-            // "browser": true
+            "lintFilePatterns": ["src/**/*.ts", "src/**/*.html"]
           }
-        }
-
-      },
-
-      // ─── SCHEMATICS DEFAULTS ───────────────────────────────────────────────
-      // Configure ng generate defaults for the project
-      "schematics": {
-        "@schematics/angular:component": {
-          "style": "scss",
-          "standalone": true,
-          "changeDetection": "OnPush"
-        },
-        "@schematics/angular:pipe": {
-          "standalone": true
-        },
-        "@schematics/angular:directive": {
-          "standalone": true
         }
       }
     }

@@ -1,6 +1,6 @@
 # Vue.js Architecture Reference
 
-> Covers Vue 3.4, 3.5 (stable), and 3.6 Vapor Mode (beta). Last updated: 2026-04.
+> Covers Vue 3.5 (stable, 3.5.48) and the 3.6 release candidate. Checked 2026-12-25.
 
 ---
 
@@ -39,8 +39,8 @@ watchEffect(() => {
 
 ### Dependency Tracking Internals
 
-- **Track:** On reactive `get`, Vue records the current active effect into the dependency set of that property (stored in a `WeakMap<target, Map<key, Set<effect>>>`).
-- **Trigger:** On reactive `set`, Vue iterates the dependency set and schedules each effect.
+- **Track:** On reactive `get`, Vue links the active subscriber to the dependency for that property (`WeakMap<target, Map<key, Dep>>`; 3.5 links deps and subscribers with a doubly-linked list, the 3.6 RC uses an alien-signals port).
+- **Trigger:** On reactive `set`, Vue notifies the dependency's subscribers and schedules them.
 - **Effect scope:** `effectScope()` groups effects for bulk disposal (used internally by components).
 
 ### Effect Scheduling
@@ -56,10 +56,9 @@ await nextTick()      // DOM is now updated
 
 ### Vue 3.5 Reactivity Performance
 
-Vue 3.5 ships a rewritten reactivity engine:
-- **56% reduction** in memory usage for reactive objects.
-- **~10x faster** array mutation tracking (`push`, `pop`, `splice`, `sort`, `reverse`).
-- Achieved via a doubly-linked list for dependency tracking (no Set allocations per-effect per-dep).
+The Vue team reports for the 3.5 refactor:
+- **56% less** memory use.
+- **Up to 10x faster** tracking for large, deeply reactive arrays, in some cases.
 
 ---
 
@@ -95,8 +94,8 @@ The compiler emits **patch flags** (integers) on VNodes:
 | `8` | Dynamic props (named) |
 | `16` | Dynamic props (any) |
 | `32` | Hydration event handlers |
-| `-1` | Static (never diffed) |
-| `-2` | `v-once` subtree (hoisted once) |
+| `-1` | `CACHED`: cached static node (never diffed) |
+| `-2` | `BAIL`: exit optimized diffing |
 
 **Static hoisting:** Nodes with no dynamic bindings are created once outside the render function and reused across renders, reducing VNode allocation.
 
@@ -267,42 +266,22 @@ export const ThemeKey: InjectionKey<Ref<string>> = Symbol('theme')
 
 ---
 
-## 5. Vapor Mode (3.6 Beta)
+## 5. Vapor Mode (3.6 RC)
 
-Vapor Mode is an opt-in compilation target that eliminates the Virtual DOM entirely for maximum performance.
+Vapor Mode is an opt-in compilation target without a Virtual DOM. It ships only in the 3.6 release candidate; the Vue team calls it feature-complete and recommends it for parts of existing apps or small new apps.
 
-### How It Works
-
-Instead of creating VNodes and diffing them, the Vapor compiler generates direct DOM manipulation code. Reactive bindings map directly to DOM property updates via fine-grained effects. Uses the **Alien Signals** reactivity engine (a rewrite of `@vue/reactivity`) for even faster signal propagation.
-
-### Requirements
-
-- Component must use `<script setup>` (Composition API).
-- Opt in per-component with the `vapor` compiler option.
-- Not all Vue features are supported yet (complex slots, some directives in beta).
-
-### Trade-offs
+- The compiler emits direct DOM operations driven by fine-grained reactive effects.
+- Opt in per SFC with `<script setup vapor>`, or project-wide with `vue({ features: { vapor: true } })` in `@vitejs/plugin-vue` 6.
+- `createVaporApp()` mounts a pure Vapor app. `app.use(vaporInteropPlugin)` mixes Vapor and VDOM components.
 
 | | VDOM Mode | Vapor Mode |
 |---|---|---|
-| Bundle size | Slightly larger (runtime diff) | Smaller per-component |
-| First paint | Fast | Faster |
-| Update performance | Batch + diff | Fine-grained, no diff |
-| Compatibility | Full Vue API | Composition API + script setup required |
-| Status | Stable | 3.6 Beta |
+| Baseline bundle | Includes VDOM runtime | Smaller in pure Vapor apps |
+| Updates | Patch with compiler hints | Fine-grained, no diff |
+| Compatibility | Full Vue API | Subset; no Options API |
+| Status | Stable | Release candidate |
 
-### Usage (when stable)
-
-```ts
-// vite.config.ts (future API -- subject to change)
-import vue from '@vitejs/plugin-vue'
-export default {
-  plugins: [vue({ vapor: true })]   // enable globally
-}
-
-// Per-component opt-in (proposed):
-// <script setup vapor>
-```
+See `references/versions/3.6.md`.
 
 ---
 
@@ -310,7 +289,7 @@ export default {
 
 ### Server-Side Rendering
 
-Vue supports streaming SSR via `renderToString` and `renderToNodeStream` (or `renderToWebStream`). Frameworks like Nuxt handle this automatically.
+`vue/server-renderer` provides `renderToString`, plus `renderToNodeStream`, `pipeToNodeWritable`, `renderToWebStream` and `pipeToWebWritable` for streaming. Frameworks like Nuxt handle this automatically.
 
 ```ts
 import { createSSRApp } from 'vue'
@@ -399,6 +378,21 @@ const router = useRouter()        // programmatic navigation
 
 ---
 
+### Vue Router 5
+
+- Current: vue-router 5 (5.7.7). From Router 4 without `unplugin-vue-router` there are no breaking changes except that the IIFE build no longer includes `@vue/devtools-api`.
+- File-based routing (formerly `unplugin-vue-router`) is built in: add `VueRouter()` from `vue-router/vite` **before** `Vue()`, and take `routes` from `vue-router/auto-routes`. Remove `unplugin-vue-router`.
+- Data loaders are experimental (`vue-router/experimental`).
+- Vue Router 6 is announced as ESM-only with deprecated APIs removed; fix deprecations now.
+
+```ts
+// vite.config.ts
+import VueRouter from 'vue-router/vite'
+export default defineConfig({ plugins: [VueRouter({ dts: 'src/route-map.d.ts' }), vue()] })
+```
+
+---
+
 ## 8. Vue DevTools
 
 ### Features
@@ -412,6 +406,6 @@ const router = useRouter()        // programmatic navigation
 ### Configuration
 
 ```ts
-// main.ts -- DevTools is automatically available in development
+// main.ts -- DevTools hooks are enabled in development builds
 app.config.performance = true    // enable performance timing in DevTools
 ```

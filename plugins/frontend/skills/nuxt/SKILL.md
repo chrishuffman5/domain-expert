@@ -1,21 +1,28 @@
 ---
 name: nuxt
-description: "Covers Nuxt across supported versions (3.x and 4.x): the Nitro server engine, auto-imports, file-based routing, data fetching (useFetch, useAsyncData, $fetch), hybrid rendering (SSR/SSG/ISR/SPA), modules ecosystem, server routes with H3, runtime config, TypeScript, Nuxt DevTools, and migration strategies. Use for \"Nuxt\", \"nuxt\", \"Nitro\", \"useFetch\", \"useAsyncData\", \"Nuxt 3\", \"Nuxt 4\", \"nuxt.config\", \"Nuxt modules\", \"server routes Nuxt\" questions."
+description: "Covers Nuxt 4 (plus end-of-life 3 and the 5 alpha): the Nitro server engine, auto-imports, file-based routing, data fetching (useFetch, useAsyncData, $fetch), hybrid rendering (SSR/SSG/ISR/SPA), modules ecosystem, server routes with H3, runtime config, TypeScript, Nuxt DevTools, and migration strategies. Use for \"Nuxt\", \"nuxt\", \"Nitro\", \"useFetch\", \"useAsyncData\", \"Nuxt 3\", \"Nuxt 4\", \"Nuxt 5\", \"nuxt.config\", \"Nuxt modules\", \"server routes Nuxt\" questions."
 license: MIT
 ---
 
 # Nuxt
 
-This skill covers Nuxt across all supported versions (3.x and 4.x), including:
+As of 2026-12-25:
+
+- **Nuxt 4.7.1** is current. Node `^22.22.3 || ^24.15.0 || >=26.0.0`. Ships Vite 8, Vue 3.5, vue-router 5, Nitro 2.
+- **Nuxt 3 reached end of life on 2026-07-31** (extended from 2026-01-31). No more bug or security fixes; upgrade.
+- **Nuxt 5 is alpha** (5.0.0-alpha.1, npm tag `alpha`). Do not recommend it for production.
+- **Nitro 2** (`nitropack`) is the default. **Nitro 3** (`nitro`) is a release candidate, opt-in from Nuxt 4.7 and highly experimental.
+
+This skill covers Nuxt 4.x, migration from 3.x, and Nuxt 5 preparation, including:
 
 - Nitro server engine: H3 event handlers, server routes, server middleware, deployment presets (15+ targets), `routeRules` for hybrid rendering
 - Auto-imports: components, composables, utils, Vue core, Nuxt core -- scan directories, extend/disable
-- File-based routing: dynamic params, catch-all, optional, route groups (v4), nested layouts, route middleware
-- Data fetching: `useFetch`, `useAsyncData`, `$fetch`, SSR deduplication, `pick`/`transform`, lazy mode, parallel fetches
-- Hybrid rendering: SSR, SSG (`nuxi generate`), ISR, SPA mode, per-route `routeRules`
+- File-based routing: dynamic params, catch-all, optional, route groups, nested layouts, route middleware
+- Data fetching: `useFetch`, `useAsyncData`, `$fetch`, SSR deduplication, `pick`/`transform`, lazy mode, `enabled`, custom factories, parallel fetches
+- Hybrid rendering: SSR, SSG (`nuxt generate`), ISR, SPA mode, per-route `routeRules`
 - Modules ecosystem: `@nuxt/image`, `@nuxt/content`, `@nuxt/ui`, `@pinia/nuxt`, `@nuxtjs/i18n`, `defineNuxtModule`
 - Runtime config: server-only vs public, environment variables, type safety
-- TypeScript: strict mode, auto-generated types, separate tsconfig (v4)
+- TypeScript: strict mode, auto-generated types, separate tsconfig projects
 - Nuxt DevTools: pages, components, imports, payload, runtime config, performance panels
 - SSR: streaming, hydration, `<ClientOnly>`, `useState` for SSR-safe state
 - Deployment: Node.js, Docker, Vercel, Netlify, Cloudflare, AWS Lambda, Deno, Bun
@@ -34,15 +41,15 @@ When you receive a request:
    - **Deployment / Performance** -- Load `references/best-practices.md`
    - **Configuration** -- Reference `assets/nuxt.config.ts`
 
-2. **Identify version** -- Determine whether the user is on Nuxt 3.x or 4.x. Key differences: `app/` directory structure, `shared/` folder, `shallowRef` default, separate TypeScript configs. If unclear, ask.
+2. **Identify version** -- Check the installed `nuxt` version: many features are minor-gated (see `references/versions/4.md`). On 3.x, say it is end of life. If unclear, ask.
 
 3. **Load context** -- Read the relevant reference file for deep knowledge.
 
 4. **Analyze** -- Apply Nuxt-specific reasoning. Consider SSR implications, auto-import behavior, Nitro server context, and hybrid rendering modes.
 
-5. **Recommend** -- Provide actionable guidance with code examples. Prefer idiomatic Nuxt patterns (`useFetch` over raw `$fetch` in setup, `useState` over `ref` for SSR state).
+5. **Recommend** -- Provide actionable guidance with code examples. Prefer idiomatic Nuxt patterns (`useFetch` over raw `$fetch` in setup, `useState` over module-level `ref` for shared SSR state).
 
-6. **Verify** -- Suggest validation steps (Nuxt DevTools payload panel, `nuxi prepare`, build logs).
+6. **Verify** -- Suggest validation steps (Nuxt DevTools payload panel, `nuxt prepare`, `nuxt typecheck`, build logs).
 
 ## Core Expertise
 
@@ -52,12 +59,13 @@ Nitro compiles server code into a single deployable output with zero external ru
 
 ```ts
 // server/api/hello.get.ts
-export default defineEventHandler(async (event) => {
+export default defineEventHandler((event) => {
   const query = getQuery(event)
-  const body = await readBody(event)
   return { message: `Hello ${query.name}` }
 })
 ```
+
+These auto-imported helpers are h3 v1 (Nitro 2). From Nuxt 4.6, code that must also run on Nuxt 5 can import explicitly from `nuxt/server` (see `references/patterns/server-routes.md`).
 
 Server routes are auto-registered from `server/api/` and `server/routes/`. HTTP method is inferred from filename suffix (`.get.ts`, `.post.ts`, `.delete.ts`).
 
@@ -68,7 +76,7 @@ Mix SSR, SSG, ISR, and SPA per route:
 ```ts
 routeRules: {
   '/':             { prerender: true },      // SSG at build time
-  '/blog/**':      { isr: 60 },              // ISR every 60 seconds
+  '/blog/**':      { swr: 60 },              // stale-while-revalidate (isr: CDN cache on Vercel/Netlify)
   '/dashboard/**': { ssr: true },            // always SSR
   '/account/**':   { ssr: false },           // SPA (client-only)
   '/api/**':       { cors: true, headers: { 'cache-control': 's-maxage=60' } },
@@ -82,8 +90,8 @@ Nuxt scans specific directories and makes exports globally available:
 | Source | What is imported |
 |---|---|
 | `components/` | Vue SFCs as components |
-| `composables/` | All named/default exports |
-| `utils/` | All named/default exports |
+| `app/composables/`, `app/utils/` | Exports of top-level files (and `*/index`) |
+| `shared/utils/`, `shared/types/` | Available in app and server |
 | Nuxt core | `useFetch`, `useState`, `useRoute`, `navigateTo`, etc. |
 | Vue core | `ref`, `reactive`, `computed`, `watch`, `onMounted`, etc. |
 
@@ -96,22 +104,21 @@ Three options with different SSR behaviors:
 | | `useFetch` | `useAsyncData` | `$fetch` |
 |---|---|---|---|
 | SSR dedup | Yes | Yes | No |
-| Reactive key | URL string (auto) | Explicit key arg | N/A |
+| Key | Auto per call site, or `key` | Auto per call site, or explicit | N/A |
 | Best for | Simple URL fetches | Custom async logic | Mutations, event handlers |
 
 ```ts
-// useFetch -- simple, SSR-safe
+// useFetch -- simple, SSR-safe. Refs in URL/query/body are watched automatically
 const { data, status, error, refresh } = await useFetch('/api/users', {
-  pick: ['id', 'name'],
+  query: { page: currentPage },           // pass the ref, not .value
   transform: (res) => res.users,
-  watch: [currentPage],
 })
+// data and error default to undefined; data is a shallowRef
 
-// useAsyncData -- custom logic, explicit key
+// useAsyncData -- custom logic; a getter key refetches when it changes
 const { data: user } = await useAsyncData(
-  'user-profile',
-  () => $fetch(`/api/users/${userId.value}`),
-  { watch: [userId] }
+  () => `user-${userId.value}`,
+  (_nuxtApp, { signal }) => $fetch(`/api/users/${userId.value}`, { signal })
 )
 
 // $fetch -- event handlers and mutations only
@@ -123,7 +130,7 @@ async function submitForm() {
 ### File-Based Routing
 
 ```
-pages/
+app/pages/
   index.vue              -> /
   about.vue              -> /about
   blog/[slug].vue        -> /blog/:slug
@@ -133,9 +140,9 @@ pages/
 
 Route middleware:
 ```ts
-// middleware/auth.ts
+// app/middleware/auth.ts
 export default defineNuxtRouteMiddleware((to) => {
-  const user = useSupabaseUser()
+  const user = useState('user')
   if (!user.value) return navigateTo('/login')
 })
 ```
@@ -145,36 +152,36 @@ export default defineNuxtRouteMiddleware((to) => {
 ```ts
 // nuxt.config.ts
 runtimeConfig: {
-  databaseUrl: process.env.DATABASE_URL,     // server-only
-  jwtSecret: process.env.JWT_SECRET,
-  public: {                                  // exposed to client
-    apiBase: process.env.NUXT_PUBLIC_API_BASE || '/api',
+  databaseUrl: '',          // server-only; set NUXT_DATABASE_URL at runtime
+  jwtSecret: '',            // NUXT_JWT_SECRET
+  public: {                 // exposed to client
+    apiBase: '/api',        // NUXT_PUBLIC_API_BASE
   }
 }
 
 // Usage in composable
 const config = useRuntimeConfig()
-config.databaseUrl        // server-only (throws on client)
+config.databaseUrl        // server-only (undefined on client)
 config.public.apiBase     // available everywhere
 ```
 
 ### Nuxt DevTools
 
-Enable with `devtools: { enabled: true }`. Panels: Pages, Components, Imports, Payload, Runtime Config, Performance, Terminal. Component inspector overlay shows source file, props, and slots on hover.
+Enable with `devtools: { enabled: true }`. It shows pages, components, imports, payload and runtime config, and has a component inspector.
 
 ## Common Pitfalls
 
 **1. Double-fetch in SSR**
-Using `$fetch` in `onMounted` fetches on server AND client. Always use `useFetch`/`useAsyncData` in `<script setup>` for SSR-safe data.
+Using bare `$fetch` at the top of `<script setup>` fetches on server AND client. Always use `useFetch`/`useAsyncData` in `<script setup>` for SSR-safe data.
 
 **2. Using `ref` instead of `useState` for SSR state**
 `ref` initializes independently on server and client. `useState` transfers state via SSR payload, preventing hydration mismatches.
 
-**3. Key collisions in useAsyncData**
-Two calls with the same key share data (intentional for caching, bug if accidental). Use unique keys.
+**3. Key collisions**
+Calls with the same key share `data`, `error` and `status`. Use unique keys, and keep `handler`, `deep`, `transform`, `pick`, `getCachedData` and `default` identical for a shared key.
 
-**4. Pending forever with server: false + lazy: false**
-`lazy: false` blocks SSR; `server: false` means no server fetch. Together they block indefinitely. Use `lazy: true` with `server: false`.
+**4. `server: false` data is not there in setup**
+The request runs only after hydration, even if you `await` it. Render from `status`; add `lazy: true`.
 
 **5. Body in GET requests**
 `readBody` is for POST/PUT/PATCH. Use `getQuery` for GET parameters.
@@ -183,22 +190,26 @@ Two calls with the same key share data (intentional for caching, bug if accident
 `Date.now()`, `localStorage`, `window` in `<script setup>` cause mismatches. Wrap in `onMounted` or `if (import.meta.client)`.
 
 **7. Missing auto-imports**
-Files must be in scanned directories (`components/`, `composables/`, `utils/`). Run `nuxi prepare` to regenerate `.nuxt/types/`.
+Files must be in scanned directories (`components/`, `composables/`, `utils/`). Only top-level files of `composables/` and `utils/` are scanned. Run `nuxt prepare` to regenerate types.
 
 **8. Static definePageMeta**
 `definePageMeta` is hoisted and statically analyzed at build time. Avoid dynamic values (computed refs, conditionals). Use `useRoute()` at runtime.
 
-**9. Stale data on re-navigation**
-`useFetch` with a static key does not re-fetch by default. Add `watch` option or call `refresh()`.
+**9. Non-reactive fetch options**
+`query: { page: page.value }` is a snapshot and never refetches. Pass the ref or a getter URL.
 
-**10. Deploying to wrong preset**
-Nitro auto-detects some platforms. For explicit control, set `nitro: { preset: 'cloudflare-pages' }`.
+**10. Forcing the wrong preset**
+Nitro auto-detects major hosts. Force one only when needed (`NITRO_PRESET` or `nitro.preset`).
+
+**11. `process.env` in `runtimeConfig`**
+It is read at build time and baked into the output. Use empty defaults and `NUXT_*` at runtime.
 
 ## Official Vendor Sources
 Cite and fetch only these domains for Nuxt; anything else needs owner vetting.
 - Vendor: Nuxt (NuxtLabs / Nuxt core team); runtime: Node.js
 - Domains: `nuxt.com`, `github.com/nuxt`, `nodejs.org`
-- Key pages: https://nuxt.com/docs/guide/going-further/runtime-config, https://nuxt.com/docs/guide/recipes/sessions-and-authentication, https://nuxt.com/docs/api/nuxt-config
+- Also: `nitro.build`
+- Key pages: https://nuxt.com/docs/getting-started/upgrade, https://nuxt.com/docs/community/roadmap, https://nuxt.com/docs/guide/going-further/experimental-features, https://nuxt.com/docs/guide/going-further/runtime-config, https://nuxt.com/docs/guide/recipes/sessions-and-authentication, https://nuxt.com/docs/api/nuxt-config
 
 ## Post-Quantum Cryptography (PQC)
 
@@ -212,10 +223,11 @@ Last verified 2026-12-05. Sources: https://nuxt.com/docs/guide/going-further/run
 
 ## Version-Specific Guidance
 
-| Version | Reference | What's version-specific |
-|---|---|---|
-| 3 | `references/versions/3.md` | Nuxt 3 features, compatibility version flag, migration to 4 |
-| 4 | `references/versions/4.md` | `app/` directory, `shared/` folder, separate TypeScript configs, `shallowRef` default, useId, useRouteAnnouncer |
+| Version | Status (2026-12-25) | Reference | What's version-specific |
+|---|---|---|---|
+| 5 | Alpha, not for production | `references/versions/5.md` | Nitro 3, `nuxt/server`, changed defaults |
+| 4 | Current (4.7.1) | `references/versions/4.md` | `app/`, data layer changes, features 4.1-4.7, experimental flags |
+| 3 | End of life 2026-07-31 | `references/versions/3.md` | Migration to 4 |
 
 ## Reference Files
 
@@ -226,7 +238,7 @@ Last verified 2026-12-05. Sources: https://nuxt.com/docs/guide/going-further/run
 
 ## Configuration References
 
-- `assets/nuxt.config.ts` -- Annotated Nuxt 4 configuration with all major options
+- `assets/nuxt.config.ts` -- Annotated Nuxt 4 configuration
 
 ## Pattern Guides
 

@@ -7,7 +7,7 @@
 - Angular stores nothing server-side and has no at-rest encryption feature. Its security guide states it does not cover authentication or authorization, so token storage is the app's choice.
 - Everything in the built bundle (including `environment.ts` values) is public. Never put API keys, client secrets or private keys there.
 - Prefer server-set `HttpOnly; Secure; SameSite` session cookies over tokens in `localStorage`/`sessionStorage`, which any XSS can read. [Guidance, not stated on angular.dev]
-- `HttpClient` XSRF: reads cookie `XSRF-TOKEN` and sends header `X-XSRF-TOKEN` on mutating same-origin requests; rename with `withXsrfConfiguration({ cookieName, headerName })`, disable with `withNoXsrfProtection()`. The backend must set the cookie or the protection is ineffective.
+- `HttpClient` XSRF: reads cookie `XSRF-TOKEN` and sends header `X-XSRF-TOKEN` on mutating same-origin requests; rename with `withXsrfConfiguration({ cookieName, headerName })`, disable with `withNoXsrfProtection()`. The backend must set the cookie or the protection is ineffective. On Angular before 21.2.19 or 22.1.0, the root-provided `HttpClient` (no `provideHttpClient()` call) has no XSRF protection: upgrade, or call `provideHttpClient()`.
 - Reduce XSS (the main token-theft path) with CSP nonces (`ngCspNonce` or `CSP_NONCE`), `security.autoCsp` for static hosting, and Trusted Types (`trusted-types angular; require-trusted-types-for 'script'`).
 
 ## Transport encryption

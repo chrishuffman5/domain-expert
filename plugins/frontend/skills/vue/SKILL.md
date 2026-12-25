@@ -1,23 +1,26 @@
 ---
 name: vue
-description: "Covers Vue.js across supported versions (3.4, 3.5, and upcoming 3.6 Vapor Mode): the Proxy-based reactivity system, virtual DOM with patch flags, Single-File Components, Composition API, composables, Pinia state management, TypeScript integration, SSR/hydration, Vue DevTools, and Vapor Mode. Use for \"Vue\", \"vue\", \"Vue.js\", \"Composition API\", \"Pinia\", \"ref\", \"reactive\", \"computed Vue\", \"defineProps\", \"defineEmits\", \"Vue 3\", \"Vapor Mode\", \"SFC\" questions."
+description: "Covers Vue.js across supported versions (3.5, and the 3.6 release candidate with Vapor Mode): the Proxy-based reactivity system, virtual DOM with patch flags, Single-File Components, Composition API, composables, Pinia state management, TypeScript integration, SSR/hydration, Vue DevTools, and Vapor Mode. Use for \"Vue\", \"vue\", \"Vue.js\", \"Composition API\", \"Pinia\", \"ref\", \"reactive\", \"computed Vue\", \"defineProps\", \"defineEmits\", \"Vue 3\", \"Vapor Mode\", \"SFC\" questions."
 license: MIT
 ---
 
 # Vue.js
 
-This skill covers Vue.js across all supported versions (3.4, 3.5, and upcoming 3.6 with Vapor Mode), including:
+Current stable release as of 2026-12-25: **Vue 3.5.48**. **Vue 3.6 is a release candidate only** (3.6.0-rc.20, npm tag `rc`). Never call Vapor Mode or the alien-signals reactivity stable, and never put 3.6 in production advice without saying it is an RC.
+
+This skill covers Vue 3.5 and the 3.6 RC (plus older 3.x code you will meet), including:
 
 - Proxy-based reactivity system: `ref`, `reactive`, `computed`, `watch`, `watchEffect`, effect scheduling, dependency tracking internals
 - Virtual DOM: template compilation to render functions, patch flags, static hoisting, `v-once`, `v-memo`, keyed diffing
 - Single-File Components (SFCs): `<script setup>`, compiler macros (`defineProps`, `defineEmits`, `defineModel`, `defineExpose`, `defineSlots`), scoped styles (`:deep`, `:slotted`, `:global`)
 - Composition API: lifecycle hooks, composable design patterns, `provide`/`inject`, `effectScope`
-- Vapor Mode (3.6 beta): no-VDOM compilation, fine-grained DOM updates, Alien Signals engine
+- Vapor Mode (3.6 RC): no-VDOM compilation, fine-grained DOM updates, alien-signals reactivity core
 - Pinia state management: setup stores, `storeToRefs`, SSR hydration, DevTools integration
-- TypeScript: generic components, typed props/emits/model, `InjectionKey`, vue-tsc, Volar
+- TypeScript: generic components, typed props/emits/model, `InjectionKey`, vue-tsc, Vue - Official extension
 - Performance: `shallowRef`/`shallowReactive`, lazy hydration strategies, computed caching, `v-memo`
 - SSR and hydration: streaming, `data-allow-mismatch`, `useId()`, `ClientOnly` patterns
 - Vue Router: route guards, lazy loading, nested routes, typed routes
+- Toolchain (2026-12): create-vue (`npm create vue@latest`, Node `^22.18.0 || >=24.12.0`), Vite 8 (Rolldown), Vitest 5, vue-tsc 3 on TypeScript 6 (not plain 7)
 - Testing: Vitest + `@vue/test-utils`, composable testing, Pinia test setup
 - DevTools: component inspector, reactivity graph, Pinia timeline, performance profiling
 
@@ -36,7 +39,7 @@ When you receive a request:
    - **TypeScript** -- Load `references/patterns/typescript.md`
    - **Configuration** -- Reference `assets/tsconfig.json` or `assets/vite.config.ts`
 
-2. **Identify version** -- Determine whether the user is on Vue 3.4, 3.5, or 3.6 beta. If unclear, ask. Version matters for reactive props destructure, `useTemplateRef`, `useId`, lazy hydration, and Vapor Mode.
+2. **Identify version** -- Determine whether the user is on Vue 3.5, a 3.6 RC, or an older 3.x (3.4 or earlier: no reactive props destructure by default). If unclear, ask. Version matters for reactive props destructure, `useTemplateRef`, `useId`, lazy hydration, and Vapor Mode.
 
 3. **Load context** -- Read the relevant reference file for deep knowledge.
 
@@ -79,15 +82,15 @@ watchEffect(() => {
 
 Effects are batched into a microtask queue. Multiple mutations in the same synchronous block produce one re-render. Use `nextTick()` to await DOM updates.
 
-Vue 3.5 ships a new reactivity engine with 56% memory reduction and ~10x faster array mutation tracking via a doubly-linked list for dependency tracking.
+Vue 3.5 refactored reactivity: the Vue team reports 56% less memory use and up to 10x faster tracking for large, deeply reactive arrays. The 3.6 RC replaces the core again, based on alien-signals.
 
 ### Virtual DOM and Template Compilation
 
 Templates compile to render functions with optimized patch flags. The compiler emits integer flags telling the runtime exactly what can change per VNode, skipping full diffing.
 
 ```ts
-// Patch flags: 1=TEXT, 2=CLASS, 4=STYLE, 8=PROPS, -1=STATIC, -2=V_ONCE
-// Static nodes are hoisted outside render functions and reused across renders
+// Patch flags: 1=TEXT, 2=CLASS, 4=STYLE, 8=PROPS, -1=CACHED, -2=BAIL (leave optimized mode)
+// Static nodes are hoisted or cached and reused across renders
 ```
 
 `v-once` renders subtrees once and excludes them from future diffs. `v-memo` re-renders only when listed deps change -- critical for optimizing large `v-for` lists.
@@ -120,7 +123,7 @@ defineExpose({ focus, reset })
 
 ### Composition API
 
-Composables are the primary reuse pattern, replacing mixins and the Options API. A composable is a function using Composition API internals, conventionally prefixed with `use`.
+Composables are the primary reuse pattern and replace mixins. The Options API is still supported. A composable is a function using Composition API internals, conventionally prefixed with `use`.
 
 ```ts
 export function useFetch<T>(url: MaybeRefOrGetter<string>) {
@@ -148,6 +151,8 @@ Key principles: return refs (not raw values) so callers can destructure without 
 
 ### Pinia State Management
 
+Current: **Pinia 4** (4.1.1). It is ESM only and `@vue/devtools-api` is a peer dependency: `npm i pinia @vue/devtools-api`. Vue Router is at **5** (5.7); details in `references/patterns/pinia.md` and `references/architecture.md`.
+
 ```ts
 import { defineStore } from 'pinia'
 import { ref, computed } from 'vue'
@@ -166,13 +171,13 @@ const { count, doubled } = storeToRefs(store)
 const { increment } = store
 ```
 
-### Vapor Mode (3.6 Beta)
+### Vapor Mode (3.6 RC, not stable)
 
-Opt-in compilation target that eliminates the Virtual DOM. The Vapor compiler generates direct DOM manipulation code with fine-grained reactive effects. Requires `<script setup>` (Composition API). Uses the Alien Signals reactivity engine.
+Opt-in compilation without a Virtual DOM. Mark an SFC with `<script setup vapor>` (or `<template vapor>` for template-only). Mount a pure Vapor app with `createVaporApp()`; to mix Vapor and VDOM components install `vaporInteropPlugin`. No Options API, `v-memo`, `app.config.globalProperties`, or `getCurrentInstance()`. Read `references/versions/3.6.md` before writing any Vapor code.
 
 ### TypeScript Integration
 
-Vue has first-class TypeScript support via `vue-tsc` and Volar. Generic components (`<script setup lang="ts" generic="T">`), typed injection keys (`InjectionKey<T>`), and typed template refs (`useTemplateRef<T>`) provide end-to-end type safety.
+Vue has first-class TypeScript support via `vue-tsc` and the Vue - Official editor extension. `vue-tsc` needs the TypeScript 6 API; a plain TypeScript 7 install breaks it (see `references/patterns/typescript.md`). Generic components (`<script setup lang="ts" generic="T">`), typed injection keys (`InjectionKey<T>`), and typed template refs (`useTemplateRef<T>`) provide end-to-end type safety.
 
 ## Common Pitfalls
 
@@ -198,7 +203,7 @@ Composition API with `<script setup>` is the recommended standard. Options API i
 Props are read-only in children. Use `defineEmits` or `defineModel` for parent-child communication.
 
 **8. Watchers without cleanup**
-Effects that create subscriptions, timers, or fetch calls must clean up. Use `onWatcherCleanup()` (3.5) or the return value from `watchEffect`.
+Effects that create subscriptions, timers, or fetch calls must clean up. Use `onWatcherCleanup()` (3.5) or the `onCleanup` argument of `watch`/`watchEffect`. The value `watchEffect` returns is the stop handle, not a cleanup hook.
 
 **9. Hydration mismatches in SSR**
 `Date.now()`, `Math.random()`, and browser APIs during SSR cause mismatches. Defer client-only content to `onMounted` or use `data-allow-mismatch` (3.5).
@@ -210,7 +215,8 @@ These are compiler macros, not runtime functions. Never import them -- they are 
 Cite and fetch only these domains for Vue; anything else needs owner vetting.
 - Vendor: Vue.js project; SSR runtime: Node.js project
 - Domains: `vuejs.org`, `github.com/vuejs`, `nodejs.org`
-- Key pages: https://vuejs.org/guide/best-practices/security.html, https://nodejs.org/en/blog/release/v24.9.0
+- Also: `pinia.vuejs.org`, `router.vuejs.org`, `vite.dev`, `blog.vuejs.org`
+- Key pages: https://vuejs.org/guide/best-practices/security.html, https://github.com/vuejs/core/blob/minor/CHANGELOG.md, https://router.vuejs.org/guide/migration/v4-to-v5.html, https://nodejs.org/en/blog/release/v24.9.0
 
 ## Post-Quantum Cryptography (PQC)
 
@@ -226,26 +232,28 @@ Read `references/encryption.md` for storage and transport encryption, PQ status,
 
 ## Version-Specific Guidance
 
-| Version | Reference | What's version-specific |
-|---|---|---|
-| 3.5 | `references/versions/3.5.md` | Reactive Props Destructure, `useTemplateRef`, `useId`, lazy hydration strategies, `defineModel` enhancements, deferred Teleport, `onWatcherCleanup`, `data-allow-mismatch`, reactivity performance improvements, Vapor Mode preview |
+| Version | Status (2026-12-25) | Reference | What's version-specific |
+|---|---|---|---|
+| 3.6 | Release candidate (rc.20), not stable | `references/versions/3.6.md` | Vapor Mode, alien-signals reactivity, opt-in event delegation |
+| 3.5 | Current stable (3.5.48) | `references/versions/3.5.md` | Reactive Props Destructure, `useTemplateRef`, `useId`, lazy hydration, deferred Teleport, `onWatcherCleanup`, `data-allow-mismatch` |
+| 2.x | End of life 2023-12-31 | none | Plan a migration to Vue 3 |
 
 ## Reference Files
 
 Load these when you need deep knowledge for a specific area:
 
-- `references/architecture.md` -- Reactivity system internals, VDOM compilation, SFC structure, Composition API lifecycle, Vapor Mode. Read for "how does X work" questions.
+- `references/architecture.md` -- Reactivity system internals, VDOM compilation, SFC structure, Composition API lifecycle, Vapor Mode (RC), Vue Router 5. Read for "how does X work" questions.
 - `references/best-practices.md` -- Composable patterns, Pinia usage, TypeScript integration, performance optimization, testing setup. Read for design and quality questions.
 - `references/diagnostics.md` -- Reactivity pitfalls, template errors, hydration mismatches. Read when troubleshooting errors.
 - `references/encryption.md` -- Client token/secret storage, TLS and PQC status, sources. Read for security/encryption questions.
 
 ## Configuration References
 
-- `assets/tsconfig.json` -- Annotated TypeScript configuration for Vue 3.5 projects with Volar
-- `assets/vite.config.ts` -- Annotated Vite configuration with Vue plugin, path aliases, and SCSS
+- `assets/tsconfig.json` -- Annotated TypeScript configuration for Vue 3.5 apps (TypeScript 6 API, `vue-tsc`)
+- `assets/vite.config.ts` -- Annotated Vite 8 configuration with Vue plugin, path aliases, chunk groups and SCSS
 
 ## Pattern Guides
 
 - `references/patterns/composition-api.md` -- Composable design, ref vs reactive, provide/inject, effectScope
-- `references/patterns/pinia.md` -- Store patterns, SSR hydration, DevTools, testing
+- `references/patterns/pinia.md` -- Store patterns, Pinia 4, SSR hydration, DevTools, testing
 - `references/patterns/typescript.md` -- Typed props/emits/model, generic components, injection keys

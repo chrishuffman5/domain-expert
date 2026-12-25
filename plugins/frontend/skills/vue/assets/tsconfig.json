@@ -1,36 +1,36 @@
 {
+  // App tsconfig for Vue 3.5 + Vite 8, checked 2026-12-25 with vue-tsc 3.4 on TypeScript 6.0.
+  // vue-tsc needs the TypeScript 6 API. It does not run on a plain TypeScript 7 install;
+  // see references/patterns/typescript.md. create-vue splits this into
+  // tsconfig.app.json / tsconfig.node.json / tsconfig.vitest.json and extends @vue/tsconfig.
   "compilerOptions": {
-    // Vue 3.5 + Vite recommended settings
-    "target": "ESNext",              // modern output; Vite handles downleveling
-    "module": "ESNext",              // ESM -- required for Vite
-    "moduleResolution": "Bundler",   // Vite/bundler resolution (not Node16)
-    "lib": ["ESNext", "DOM", "DOM.Iterable"],
+    "target": "ESNext",              // Vite does the downleveling
+    "module": "ESNext",
+    "moduleResolution": "bundler",
+    "lib": ["ES2022", "DOM", "DOM.Iterable"],
 
-    // Required for Vue SFC type checking
-    "strict": true,                  // enables all strict checks
+    "strict": true,
     "noUnusedLocals": true,
     "noUnusedParameters": true,
-    "exactOptionalPropertyTypes": true,
+    // "exactOptionalPropertyTypes": true,  // opt-in; often conflicts with third-party types
 
-    // JSX -- Vue uses its own transform, not React
-    "jsx": "preserve",               // leave JSX for Vite to handle
-    "jsxImportSource": "vue",        // optional -- for <script lang="tsx">
+    // Vue JSX/TSX
+    "jsx": "preserve",
+    "jsxImportSource": "vue",
 
-    // Path aliases (mirror vite.config.ts resolve.alias)
-    "baseUrl": ".",
+    // Path aliases (mirror vite.config.ts resolve.alias).
+    // No "baseUrl": TypeScript 6 deprecates it and 7 removes it.
     "paths": {
-      "@/*": ["src/*"]
+      "@/*": ["./src/*"]
     },
 
-    // SFC support -- vue-tsc uses this
-    "verbatimModuleSyntax": true,    // enforce import type for type-only imports
-    "isolatedModules": true,         // required for Vite/esbuild single-file transform
+    "types": ["vite/client"],        // TS 6+ defaults to [], so list global types
+    "verbatimModuleSyntax": true,    // import type for type-only imports
+    "moduleDetection": "force",
+    "resolveJsonModule": true,
 
-    // Output
-    "outDir": "dist",
-    "sourceMap": true,
-    "declaration": true,
-    "skipLibCheck": true             // skip .d.ts checks in node_modules
+    "noEmit": true,                  // Vite builds; vue-tsc only checks
+    "skipLibCheck": true
   },
   "include": [
     "src/**/*.ts",

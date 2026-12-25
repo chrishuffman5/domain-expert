@@ -1,6 +1,6 @@
 # Next.js Architecture Reference
 
-Cross-version reference covering Next.js 15 and 16.
+Cross-version reference covering Next.js 15 and 16 (as of 2026-12-25). Examples use Next.js 16; differences in 15 are labelled.
 
 ---
 
@@ -22,7 +22,7 @@ The App Router (stable since Next.js 13.4, fully featured in v15/v16) is the pri
 | `template.tsx` | Like layout but re-mounts on every navigation (no state persistence) |
 | `default.tsx` | Fallback UI for parallel routes that have no active state |
 | `route.ts` | API endpoint (Route Handler); cannot coexist with `page.tsx` in same folder |
-| `middleware.ts` | Edge/Node middleware (project root or `src/`); not inside `app/` |
+| `proxy.ts` (15: `middleware.ts`) | Runs before routing (project root or `src/`); not inside `app/` |
 
 ### Composition Order (Outermost to Innermost)
 
@@ -167,13 +167,15 @@ Each Suspense boundary streams independently -- fast components appear while slo
 
 **Static rendering** (default for most routes): Pages rendered at build time and cached. Best for content that does not change per request.
 
+With `cacheComponents` (16), a route is not wholly static or dynamic: a static shell is prerendered and uncached parts stream inside `<Suspense>`. Segment configs below are then build errors.
+
 **Dynamic rendering**: Pages rendered per request. Triggered automatically when a component uses:
 - `cookies()`, `headers()` -- reading request data
 - `searchParams` -- reading URL query string
-- `noStore()` -- explicit opt-out
+- `connection()` -- explicit opt-out
 - Uncached data fetches
 
-**Route segment config overrides:**
+**Route segment config overrides** (without `cacheComponents`):
 
 ```ts
 export const dynamic = "force-static";    // always render at build time
@@ -188,9 +190,9 @@ export const revalidate = 3600;           // ISR with revalidation interval
 ### Layer 1: Request Memoization
 
 **Scope**: Single request lifecycle.
-**Purpose**: Deduplicates identical `fetch()` calls within one render tree.
+**Purpose**: Deduplicates identical `GET` `fetch()` calls within one render tree.
 **Behavior**: If two Server Components in the same request fetch the same URL with the same options, only one network request is made. React memoizes the result for the duration of that request.
-**Opt out**: Automatic, no configuration needed.
+**Note**: Automatic, no configuration needed.
 
 ### Layer 2: Data Cache
 
@@ -222,10 +224,10 @@ fetch(url, { next: { tags: ["products"] } });  // tag-based invalidation
 
 | Behavior | v14 | v15+ |
 |---|---|---|
-| `fetch()` default | `force-cache` | `no-store` |
+| `fetch()` default | `force-cache` | not cached ("auto no cache") |
 | GET Route Handlers | Cached | Not cached |
 | Client Router Cache (dynamic) | 30s staleness | 0s (always revalidates) |
-| Client Router Cache (static) | 5min staleness | 0s (always revalidates) |
+| Client Router Cache (static) | 5min staleness | 5min staleness |
 
 ### On-Demand Revalidation
 
@@ -234,7 +236,7 @@ import { revalidateTag, revalidatePath } from "next/cache";
 
 export async function POST(request: Request) {
   const { tag, path } = await request.json();
-  if (tag) revalidateTag(tag);
+  if (tag) revalidateTag(tag, "max"); // 15: revalidateTag(tag)
   if (path) revalidatePath(path);
   return Response.json({ revalidated: true });
 }
@@ -255,7 +257,7 @@ export async function getProduct(id: string) {
 }
 ```
 
-Replaces route-level static/dynamic choice with per-function/per-component caching. Enabled via `cacheComponents: true` in `next.config.ts`.
+Replaces route-level static/dynamic choice with per-function/per-component caching. Enabled via `cacheComponents: true` (plus `partialPrefetching: true`) in `next.config.ts`. Details: `versions/16.md`.
 
 ---
 
@@ -302,12 +304,12 @@ When `<form action={serverAction}>` is used, forms work without JavaScript. The 
 
 ```ts
 "use server";
-import { revalidatePath, revalidateTag } from "next/cache";
+import { revalidatePath, updateTag } from "next/cache";
 import { redirect } from "next/navigation";
 
 export async function updateProduct(id: string, data: FormData) {
   await db.products.update(id, data);
-  revalidateTag("products");
+  updateTag("products"); // 15: revalidateTag("products")
   revalidatePath("/products");
   redirect("/products");
 }
@@ -316,7 +318,7 @@ export async function updateProduct(id: string, data: FormData) {
 ### Security Considerations
 
 - Server Actions are POST endpoints -- validate and authenticate inputs
-- Use `server-only` package to ensure action files are never bundled for client
+- Put database and secret access in a data access layer marked with `server-only`, and call it from actions
 - Action IDs are cryptographically unpredictable but actions are still publicly callable -- always authorize within the action body
 - v15+ uses dead code elimination: unused Server Actions are removed from the client bundle entirely
 
@@ -326,17 +328,16 @@ export async function updateProduct(id: string, data: FormData) {
 
 ### Overview
 
-Middleware runs before route matching and before the cache is checked. Use for authentication, redirects, header injection, A/B testing, geolocation.
+Proxy (15: middleware) runs after `headers` and `redirects` from `next.config` and before filesystem routes. Use for redirects, rewrites, header changes, A/B testing, optimistic auth checks. It is not an authorization boundary.
 
 ### v15 vs v16 Runtime
 
 | Version | Runtime | File |
 |---|---|---|
-| v15 | Edge Runtime (V8 isolates) | `middleware.ts` (project root or `src/`) |
-| v16 | Node.js Runtime | `proxy.ts` (project root) |
+| v15 | Edge by default; Node.js optional since 15.5 | `middleware.ts` |
+| v16 | Node.js, not configurable | `proxy.ts` (`middleware.ts` deprecated, Edge only) |
 
-Edge Runtime: runs in V8 isolates globally distributed; 30s timeout; no Node.js APIs.
-Node.js Runtime (v16): full Node.js API access; longer timeout; runs at origin only.
+Both files live in the project root or `src/`.
 
 ### Matcher Configuration
 
@@ -401,8 +402,9 @@ export async function generateStaticParams() {
 ### ISR (Incremental Static Regeneration)
 
 ```ts
+// Without cacheComponents. Pick one:
 export const revalidate = 3600;       // time-based: every hour
-export const revalidate = false;      // on-demand only via revalidateTag/revalidatePath
+// export const revalidate = false;   // on-demand only via revalidateTag/revalidatePath
 ```
 
 ### Route Handlers
@@ -447,19 +449,18 @@ Rust-based incremental bundler embedded in Next.js as the successor to webpack.
 
 | Version | Dev | Production |
 |---|---|---|
-| Next.js 15 | Stable (`--turbo` flag) | Alpha |
+| Next.js 15 | Stable (`--turbopack` flag) | Alpha in 15.3, beta in 15.5 |
 | Next.js 16 | Stable (default) | Stable (default) |
 
 ### Performance
 
-- Cold start: significantly faster than webpack for large projects (often 10x+)
-- HMR: near-instant updates -- only changed modules recompiled
-- Incremental computation: work cached and reused across builds
-- File System Caching (v16 beta): persists to disk across dev server restarts
+- Incremental computation: only changed work is redone
+- File system cache: on by default for dev (16.1+) and build (16.3+); garbage collected by default (16.5)
+- webpack support is removed in Next.js 17 (announced for early 2027)
 
 ### Webpack Compatibility
 
-- Does not run webpack plugins or loaders directly
+- Runs many webpack loaders through `turbopack.rules`; does not run webpack plugins
 - Most common use cases covered by built-in transforms
 - `webpack()` customizations in next.config.js may need migration to `turbopack` config section
 
@@ -473,7 +474,7 @@ turbopack: {
     },
   },
   resolveAlias: {
-    "@/lib": "./src/lib",
+    "@utils": "./src/utils",
   },
 }
 ```
@@ -505,10 +506,11 @@ export const metadata: Metadata = {
 
 ```tsx
 export async function generateMetadata(
-  { params }: { params: { slug: string } },
+  { params }: { params: Promise<{ slug: string }> },
   parent: ResolvingMetadata
 ): Promise<Metadata> {
-  const post = await fetch(`https://api.example.com/posts/${params.slug}`).then(r => r.json());
+  const { slug } = await params;
+  const post = await fetch(`https://api.example.com/posts/${slug}`).then(r => r.json());
   return {
     title: post.title,
     description: post.excerpt,

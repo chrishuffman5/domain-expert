@@ -35,7 +35,7 @@ Key rules:
 
 ---
 
-## Server Islands (v5)
+## Server Islands (5+)
 
 Solve the CDN caching problem: cache the page at the edge while rendering personalized parts on-demand.
 
@@ -63,7 +63,7 @@ import CartBadge from './CartBadge.astro';
 **Encrypted props:** Props passed to `server:defer` components are serialized and encrypted. For rolling deployments, set a stable key:
 
 ```bash
-astro generate-key
+astro create-key
 ASTRO_KEY=<generated-value>
 ```
 
@@ -73,12 +73,13 @@ ASTRO_KEY=<generated-value>
 
 ---
 
-## Content Layer API (v5)
+## Content Layer API (5+)
 
 Replaced the legacy `type: 'content'`/`type: 'data'` system. All collections use a `loader`. Config in `src/content.config.ts` (v5 change from `src/content/config.ts`).
 
 ```typescript
-import { defineCollection, z } from 'astro:content';
+import { defineCollection } from 'astro:content';
+import { z } from 'astro/zod';
 import { glob, file } from 'astro/loaders';
 
 const blog = defineCollection({
@@ -122,7 +123,8 @@ const { Content, headings } = await render(post);
 **Cross-collection references:**
 
 ```typescript
-import { defineCollection, reference, z } from 'astro:content';
+import { defineCollection, reference } from 'astro:content';
+import { z } from 'astro/zod';
 
 const blog = defineCollection({
   loader: glob({ pattern: '**/*.md', base: './src/content/blog' }),
@@ -134,6 +136,8 @@ const blog = defineCollection({
 ```
 
 **Custom loaders** for CMS, REST, or GraphQL sources. Support incremental sync via `meta` for tracking last-fetched timestamps.
+
+**Live collections** (6+) fetch at request time: `src/live.config.ts`, `defineLiveCollection()`, a loader with `loadCollection`/`loadEntry`, and `getLiveCollection()`/`getLiveEntry()`, which return `{ entries | entry, error }`. There are no built-in live loaders.
 
 ---
 
@@ -166,7 +170,6 @@ import VueAccordion from '../components/Accordion.vue';
 |---|---|---|
 | `'static'` (default) | All pages pre-rendered at build | `export const prerender = false` |
 | `'server'` | All pages SSR on-demand | `export const prerender = true` |
-| `'hybrid'` | Alias for `'static'` since v5 | Same as static |
 
 ```astro
 ---
@@ -174,11 +177,13 @@ export const prerender = false;
 ---
 ```
 
+`'hybrid'` was removed in Astro 5; `'static'` now covers it.
+
 SSR requires an adapter:
 ```bash
 npx astro add node        # Self-hosted Node.js
 npx astro add vercel      # Vercel
-npx astro add cloudflare  # Cloudflare Workers/Pages
+npx astro add cloudflare  # Cloudflare Workers (Pages removed in adapter 13)
 npx astro add netlify     # Netlify
 ```
 
@@ -213,7 +218,7 @@ export const server = {
   subscribe: defineAction({
     accept: 'json',
     input: z.object({
-      email: z.string().email(),
+      email: z.email(), // Astro 6+ (Zod 4)
       plan: z.enum(['free', 'pro']),
     }),
     handler: async ({ email, plan }) => {
@@ -228,6 +233,15 @@ export const server = {
 Call from React: `const { data, error } = await actions.subscribe({ email, plan: 'pro' })`.
 
 Call from Astro form (progressive enhancement): `<form method="POST" action={actions.contactForm}>`.
+
+---
+
+## Sessions, Fonts, CSP, Route Caching
+
+- **Sessions** (5.7+, on-demand pages): `await Astro.session?.get(key)` / `.set(key, value)`. Node, Cloudflare and Netlify adapters set a driver; others need `session.driver: sessionDrivers.<name>()`. `session: false` disables them (7.2).
+- **Fonts** (6+): `fonts: [{ provider: fontProviders.local() | .fontsource() | .google(), name, cssVariable }]` plus `<Font cssVariable="..." />` from `astro:assets`.
+- **CSP** (6+): `security.csp` emits hashes in a `<meta>` tag. Not supported in `dev`, with `<ClientRouter />`, or with Shiki.
+- **Route caching** (7+): `cache` / `routeRules` config and `Astro.cache`; adapters supply CDN providers.
 
 ---
 

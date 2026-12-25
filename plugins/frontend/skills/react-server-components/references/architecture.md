@@ -62,20 +62,20 @@ Client:
 ```
 Server Component -> can import and render Server Components (default)
 Server Component -> can import and render Client Components (allowed)
-Client Component -> CANNOT import Server Components (build error)
+Client Component -> CANNOT import a component and keep it on the server (the import makes it client code)
 Client Component -> CAN receive Server Components as children/props (composition)
 ```
 
-**Why no import of Server Components into Client Components:**
-- Client modules are bundled for the browser
-- Server Components may contain server-only code (DB queries, secrets)
-- The bundler statically enforces this at build time
+**Why:**
+- Everything a client module imports is bundled for the browser
+- Async components and server code (DB queries, secrets) do not work there
+- Guard server modules with `import 'server-only'` so a client import fails the build
 
 **Composition escape hatch:**
 ```tsx
 // WRONG: direct import
 // ClientWrapper.tsx ("use client")
-import ServerChild from './ServerChild'; // Build error
+import ServerChild from './ServerChild'; // becomes client code; fails if it is async or server-only
 
 // CORRECT: passed as children
 // page.tsx (Server Component)
@@ -101,23 +101,22 @@ Props crossing the Server->Client boundary must be wire-safe.
 
 ### Serializable (can cross)
 
-- Primitives: `string`, `number`, `boolean`, `null`, `undefined`
+- Primitives: `string`, `number`, `bigint`, `boolean`, `null`, `undefined`, symbols from `Symbol.for`
 - `Date` objects
-- `TypedArray` (`Uint8Array`, `Int32Array`, etc.)
+- `ArrayBuffer` and `TypedArray` (`Uint8Array`, `Int32Array`, etc.)
 - `Map` and `Set`
 - Plain objects (no class instances, no prototype chains)
-- Arrays
+- Arrays and other iterables
+- Server Functions
 - React elements (JSX)
 - `Promise` -- enables streaming; Client Components can `use(promise)`
 
 ### Not Serializable (cannot cross)
 
 - Functions / closures (except Server Actions)
-- Class instances (custom classes with methods)
-- Symbols
-- Circular references
-- `RegExp`
-- DOM nodes
+- Classes and class instances (including `RegExp`, DOM nodes)
+- Null-prototype objects
+- Symbols not registered with `Symbol.for`
 
 ### Design Implications
 
@@ -200,10 +199,10 @@ export async function updateUser(id: string, data: FormData) {
 
 ### Internal Mechanism
 
-- Bundler assigns each action a hashed action ID
+- The bundler or framework assigns each function a reference ID
 - Client sends POST with action ID + serialized arguments
 - Server looks up, executes, returns result
-- Unused actions are tree-shaken from the server bundle
+- Next.js removes unused actions at build time (framework behavior, not a React guarantee)
 
 ### Progressive Enhancement
 
@@ -211,7 +210,7 @@ export async function updateUser(id: string, data: FormData) {
 
 ### Security Model
 
-- Server Actions are public HTTP endpoints
+- Server Actions are public HTTP endpoints; keep React and the framework patched (see `versions/19.md`)
 - Always validate session/authentication at the top of every action
 - Authorize the specific resource being mutated
 - Validate all `FormData` with Zod or similar
@@ -237,26 +236,20 @@ app/
   route.ts        -> API route handler
 ```
 
-**Caching layers:**
-
-| Cache | Stores | Invalidated By |
-|---|---|---|
-| Request Memoization | `fetch` deduplication | Request ends |
-| Data Cache | `fetch` responses | `revalidateTag`, `no-store` |
-| Full Route Cache | RSC payload + HTML | Revalidation, redeploy |
-| Router Cache | Client-side RSC payload | Navigation, `router.refresh()` |
+**Caching (Next.js 16):** with `cacheComponents: true`, mark cached functions or components with `'use cache'` and set `cacheLife` / `cacheTag`. `fetch` is not cached by default; identical `GET` requests are memoized within one render pass. The older four-layer model (Request Memoization, Data Cache, Full Route Cache, Router Cache) applies to apps without Cache Components.
 
 **Metadata:**
 ```tsx
 export async function generateMetadata({ params }) {
-  const post = await fetchPost(params.slug);
+  const { slug } = await params;          // params is a Promise since Next.js 15, sync access removed in 16
+  const post = await fetchPost(slug);
   return { title: post.title, description: post.excerpt };
 }
 ```
 
-### React Router v7 / Remix
+### React Router 8
 
-Loaders and actions serve a similar role. Full RSC support is in active development.
+RSC modes are unstable and use the experimental `@vitejs/plugin-rsc`. Loaders and actions serve a similar role without RSC.
 
 ### Waku
 

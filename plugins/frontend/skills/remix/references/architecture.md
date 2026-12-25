@@ -1,4 +1,4 @@
-# Remix / React Router v7 Architecture Reference
+# React Router Framework Mode Architecture (v8 and v7)
 
 Deep reference for nested routes, loaders, actions, progressive enhancement, and the data flow model.
 
@@ -6,7 +6,7 @@ Deep reference for nested routes, loaders, actions, progressive enhancement, and
 
 ## Nested Routes
 
-React Router v7 builds a route tree from `app/routes.ts` (or file system convention). Every route module can export `loader`, `action`, `ErrorBoundary`, `HydrateFallback`, and a default component.
+React Router builds a route tree from `app/routes.ts` (or file system convention). Every route module can export `loader`, `action`, `ErrorBoundary`, `HydrateFallback`, and a default component.
 
 Parent layouts render `<Outlet />` to inject matched children.
 
@@ -34,30 +34,29 @@ app/
 ### Server Loader (GET)
 
 ```typescript
-import { type LoaderFunctionArgs } from "react-router";
+import type { Route } from "./+types/products.$id";
 
-export async function loader({ params, request }: LoaderFunctionArgs) {
+export async function loader({ params, request }: Route.LoaderArgs) {
   const product = await db.product.findUnique({ where: { id: params.id } });
   if (!product) throw new Response("Not Found", { status: 404 });
   return { product };
 }
 
-export default function ProductPage() {
-  const { product } = useLoaderData<typeof loader>();
-  return <h1>{product.name}</h1>;
+export default function ProductPage({ loaderData }: Route.ComponentProps) {
+  return <h1>{loaderData.product.name}</h1>;
 }
 ```
 
 - `params` -- dynamic segments (`$id` maps to `params.id`)
 - `request` -- full Web `Request`; get search params via `new URL(request.url).searchParams`
-- Throw a `Response` to trigger the nearest `ErrorBoundary`
+- Throw `data()` or a `Response` to trigger the nearest `ErrorBoundary`
 
 ### Server Action (POST/PUT/DELETE)
 
 ```typescript
-import { type ActionFunctionArgs, redirect } from "react-router";
+import { redirect } from "react-router";
 
-export async function action({ request, params }: ActionFunctionArgs) {
+export async function action({ request, params }: Route.ActionArgs) {
   const formData = await request.formData();
   const name = String(formData.get("name"));
   await db.product.update({ where: { id: params.id }, data: { name } });
@@ -68,14 +67,14 @@ export async function action({ request, params }: ActionFunctionArgs) {
 ### clientLoader / clientAction
 
 ```typescript
-export async function clientLoader({ serverLoader }: ClientLoaderFunctionArgs) {
+export async function clientLoader({ serverLoader }: Route.ClientLoaderArgs) {
   const cached = sessionStorage.getItem("product");
   if (cached) return JSON.parse(cached);
   const data = await serverLoader();
   sessionStorage.setItem("product", JSON.stringify(data));
   return data;
 }
-clientLoader.hydrate = true;
+clientLoader.hydrate = true as const;
 
 export function HydrateFallback() { return <Spinner />; }
 ```
@@ -111,23 +110,9 @@ export default function ContactPage() {
 
 Without JS: plain HTML form POST, full page reload. With JS: fetch-based, no full reload. Same URL, same action handler.
 
-### Streaming with defer()
+### Streaming
 
-```typescript
-export async function loader() {
-  const fastData = await getFastData();
-  const slowPromise = getSlowData();
-  return defer({ fastData, slowPromise });
-}
-```
-
-```tsx
-<Suspense fallback={<p>Loading...</p>}>
-  <Await resolve={slowPromise} errorElement={<p>Failed.</p>}>
-    {(data) => <ReviewList reviews={data} />}
-  </Await>
-</Suspense>
-```
+Return unawaited promises from a loader and render them with `<Suspense>` and `<Await>` (see `patterns/data-loading.md`).
 
 ---
 
@@ -147,7 +132,7 @@ export function ErrorBoundary() {
 Recovery rules:
 - Always provide a navigation link (do not rely on browser back).
 - Re-throw errors the boundary does not understand.
-- Root `ErrorBoundary` renders a complete `<html>` document.
+- The root `Layout` export supplies the `<html>` document around the root `ErrorBoundary`.
 
 ---
 
@@ -163,16 +148,22 @@ export default defineConfig({
 });
 ```
 
-The `reactRouter()` plugin generates route manifests, per-route type declarations, and enables React Fast Refresh. Webpack is not supported -- Vite is the only bundler.
+The `reactRouter()` plugin generates route manifests, per-route type declarations, and enables React Fast Refresh. Framework mode needs Vite (7 or 8 for v8).
 
 ---
 
 ## Deployment Adapters
 
-| Adapter | Package | Use Case |
-|---|---|---|
-| Node.js | `@react-router/node` | Express, Fastify, bare Node |
-| Cloudflare Workers | `@react-router/cloudflare` | Edge, Pages Functions |
-| Express | `@react-router/express` | Existing Express apps |
-| Zero-config server | `@react-router/serve` | Standalone Node |
-| Deno | `@react-router/deno` | Deno Deploy |
+| Package | Use |
+|---|---|
+| `@react-router/serve` | Ready-made Node server |
+| `@react-router/express` | Express apps |
+| `@react-router/node` | Custom Node servers |
+| `@react-router/cloudflare` | Cloudflare Workers |
+| `@react-router/architect` | AWS Lambda via Architect |
+
+There is no `@react-router/deno` package on npm.
+
+## Modes
+
+React Router has three modes: declarative (`<BrowserRouter>`), data (`createBrowserRouter`) and framework (the Vite plugin, described here). React Server Components support is still `unstable_` in 8.5.

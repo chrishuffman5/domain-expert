@@ -8,7 +8,7 @@ Troubleshooting guide for common Blazor issues across render modes.
 
 ### "Attempting to reconnect" banner appears frequently
 
-- Check server memory -- circuits consume RAM. Scale or tune `DisconnectedCircuitMaxRetained`.
+- Check server memory and restarts -- circuits consume RAM. Scale out, or pause idle circuits (.NET 10+).
 - Verify sticky sessions (load balancer affinity) are configured.
 - Check SignalR WebSocket upgrade: proxy must not strip `Upgrade: websocket` headers.
 - Enable detailed logging: `builder.Logging.SetMinimumLevel(LogLevel.Debug)` (dev only).
@@ -26,7 +26,7 @@ Troubleshooting guide for common Blazor issues across render modes.
 ### Circuit disconnects under load
 
 - Each circuit holds the full component tree in memory. Monitor with `dotnet-counters`.
-- Configure Azure SignalR Service backplane for multi-instance deployments.
+- For multi-instance deployments keep session affinity; Azure SignalR Service can carry the connections.
 - Reduce circuit memory by using `ShouldRender` and avoiding large collections in component state.
 
 ---
@@ -37,41 +37,44 @@ Troubleshooting guide for common Blazor issues across render modes.
 
 ```bash
 dotnet publish -c Release
-du -sh wwwroot/_framework/
+du -sh bin/Release/net*/publish/wwwroot/_framework/
 ```
 
-- Use browser DevTools Network tab, filter by `.wasm` and `.dll` -- look for unintended large assemblies.
-- Enable trimmer warnings via `<TrimmerRootDescriptor>`.
+- Use browser DevTools Network tab, filter by `.wasm` (assemblies ship as Webcil `.wasm`) -- look for unintended large assemblies.
+- Show trimmer warnings with `<SuppressTrimAnalysisWarnings>false</SuppressTrimAnalysisWarnings>`.
 - Use lazy loading for assemblies not needed on startup.
 
 ### Trimming breaks functionality
 
 - Reflection-heavy code (Newtonsoft.Json, EF Core) may fail after trimming.
-- Annotate with `[DynamicDependency]` or `[RequiresUnreferencedCode]`.
+- Keep members with `[DynamicDependency]` or a `<TrimmerRootDescriptor Include="ILLink.Descriptors.xml" />` item.
 - Set `<TrimMode>partial</TrimMode>` for less aggressive trimming.
 
 ### AOT build fails or takes too long
 
-- AOT requires the Emscripten toolchain (installed automatically).
-- Build times: 10-30 minutes for typical apps. CI may need larger runners.
+- AOT requires `dotnet workload install wasm-tools` (`wasm-tools-net9`/`-net8` for older targets on newer SDKs).
+- AOT publishing is much slower than interpreted publishing; size CI runners and timeouts for it.
 - Validate with `dotnet publish -c Release -p:RunAOTCompilation=true`.
 
 ---
 
 ## Render Mode Conflicts
 
-### "Cannot use interactive render mode" error
+### Interactive render mode fails at runtime
 
-- Interactive modes require `AddInteractiveServerComponents()` / `AddInteractiveWebAssemblyComponents()` in `Program.cs`.
-- Components in Static SSR pages using `@rendermode` must be isolated from the static tree.
+- Interactive modes require `AddInteractiveServerComponents()` / `AddInteractiveWebAssemblyComponents()` and the matching `Add...RenderMode()` in `Program.cs`.
 
-### Child cannot be more interactive than parent
+### "has a fixed rendermode ... not valid to specify any rendermode"
 
-- A component rendered inside a Static SSR parent cannot declare `@rendermode InteractiveServer` in its own `.razor` file. The parent must apply the render mode at the usage site: `<Child @rendermode="InteractiveServer" />`.
+- The component declares `@rendermode` and the usage site also sets one. Keep one of the two.
+
+### Child needs a different mode than its parent
+
+- A static parent can host interactive children, declared at the usage site or in the child's file. An interactive parent cannot host a child with a different interactive mode.
 
 ### Mixed mode state sharing
 
-- Components in different render modes cannot share state via DI (they run in different processes).
+- Server and WebAssembly components cannot share DI state (different processes).
 - Use APIs, browser storage, or server-side persistence for cross-mode communication.
 
 ---
@@ -81,7 +84,7 @@ du -sh wwwroot/_framework/
 ### Data fetched during prerender disappears
 
 - Root cause: prerender runs in a temporary DI scope that is discarded.
-- Fix: use `PersistentComponentState` (.NET 8/9) or `[PersistentState]` (.NET 10).
+- Fix: use `[PersistentState]` on a public property (.NET 10+) or `PersistentComponentState` (.NET 8/9).
 
 ### API called twice on load
 
@@ -94,8 +97,12 @@ du -sh wwwroot/_framework/
 
 ### Form submission causes full page reload
 
-- Ensure `data-enhance` attribute is on the `<form>`.
-- Verify `app.UseAntiforgery()` is in the middleware pipeline.
+- Add `Enhance` to `EditForm`, or `data-enhance` to a `<form>`.
+
+### Form post returns 400
+
+- Plain `<form>` posts need `<AntiforgeryToken />` when `app.UseAntiforgery()` is used (required on .NET 8-10).
+- On .NET 11, a cross-origin post is rejected by automatic CSRF protection; allow the origin with CORS rather than disabling the check.
 
 ### Navigation breaks after swap
 
@@ -109,7 +116,8 @@ du -sh wwwroot/_framework/
 ### Browser Console
 
 ```javascript
-Blazor.start({ logLevel: 4 });  // verbose Blazor logs
+// script tag needs autostart="false"
+Blazor.start({ circuit: { configureSignalR: b => b.configureLogging("debug") } });
 ```
 
 ### Server-Side Profiling
@@ -123,8 +131,6 @@ dotnet-counters monitor --process-id <PID>  # real-time metrics
 
 Add health checks for circuit and SignalR hub monitoring in production.
 
-### WASM Binary Inspection
+### WebAssembly Diagnostics
 
-```bash
-dotnet-wasm-tools  # global tool for inspecting WASM binary sections
-```
+.NET 10+ adds performance profiling and diagnostic counters for the browser developer tools and EventPipe. See `learn.microsoft.com/en-us/aspnet/core/blazor/performance/`.

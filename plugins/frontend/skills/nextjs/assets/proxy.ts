@@ -1,21 +1,18 @@
-// proxy.ts — Annotated Next.js 16 Proxy Configuration
+// proxy.ts: annotated Next.js 16 Proxy configuration
 //
-// Replaces middleware.ts in Next.js 16.
-// Location: project root (same location as middleware.ts was).
-// Runtime: Node.js (NOT Edge) — full Node.js APIs available.
+// Replaces middleware.ts in Next.js 16. Location: project root, or src/.
+// Runtime: Node.js. It cannot be changed: a `runtime` export here is an error.
+// Edge runtime code must stay in middleware.ts (deprecated).
 //
-// Key difference from middleware.ts:
-//   - middleware.ts ran on V8 isolate (Edge Runtime) — no Node.js APIs
-//   - proxy.ts runs on Node.js — crypto, fs, net, etc. all available
-//   - Third-party Node.js libraries with native bindings work here
-//   - Longer timeout (no 30-second Edge limit)
-//   - Runs at origin only (not globally distributed like Edge)
-//
-// Note: middleware.ts is deprecated in v16 but not yet removed.
-// Edge-specific use cases can still use middleware.ts during the deprecation window.
+// Proxy is NOT an authorization boundary. Use it for redirects based on a quick
+// cookie check, then verify the session again next to the data (data access
+// layer, Server Components, Server Actions, Route Handlers). Vercel no longer
+// classifies Proxy bypasses as vulnerabilities (December 2026).
+// Server Functions are POSTs to the route that uses them, so a matcher that
+// excludes a path also skips the Server Function calls on that path.
 
 import { NextRequest, NextResponse } from "next/server";
-import { jwtVerify } from "jose"; // Node.js-native JWT library — works in proxy.ts
+import { jwtVerify } from "jose"; // npm install jose
 
 // ─── Matcher Config ───────────────────────────────────────────────────────────
 // Same syntax as middleware.ts matcher — unchanged in v16.
@@ -44,12 +41,9 @@ export async function proxy(request: NextRequest) {
     return NextResponse.next();
   }
 
-  // ─── Auth Check ─────────────────────────────────────────────────────────────
-  // In middleware.ts (Edge), jose had to be used carefully due to Edge constraints.
-  // In proxy.ts (Node.js), any JWT library works without restriction:
-  //   - jsonwebtoken (with native bindings)
-  //   - jose (pure JS, also works)
-  //   - passport (full Express-compatible auth)
+  // ─── Optimistic Auth Check ─────────────────────────────────────────────────
+  // Verify the signed cookie only. No database lookups: Proxy also runs on
+  // prefetches.
   const token = request.cookies.get("session")?.value;
 
   if (!token) {
@@ -60,9 +54,11 @@ export async function proxy(request: NextRequest) {
   }
 
   try {
-    // Verify JWT — full Node.js crypto available
+    // Verify the JWT signature and expiry
     const secret = new TextEncoder().encode(process.env.JWT_SECRET!);
-    const { payload } = await jwtVerify(token, secret);
+    const { payload } = await jwtVerify(token, secret, {
+      algorithms: ["HS256"],
+    });
 
     // ─── Role-Based Access Control ──────────────────────────────────────────
     // Check user role for protected sections
@@ -70,16 +66,9 @@ export async function proxy(request: NextRequest) {
       return NextResponse.redirect(new URL("/unauthorized", request.url));
     }
 
-    // ─── Inject User Context into Request Headers ───────────────────────────
-    // Pass verified user info to downstream route handlers and Server Components.
-    // This avoids re-verifying the JWT in every route.
-    const requestHeaders = new Headers(request.headers);
-    requestHeaders.set("x-user-id", payload.sub as string);
-    requestHeaders.set("x-user-role", payload.role as string);
-
-    return NextResponse.next({
-      request: { headers: requestHeaders },
-    });
+    // Do not pass identity to the app in request headers: clients can send the
+    // same headers to any path the matcher skips. Read the cookie again instead.
+    return NextResponse.next();
 
   } catch {
     // Token invalid or expired — clear the session cookie and redirect to login
@@ -102,11 +91,6 @@ export async function proxy(request: NextRequest) {
 //   response.headers.set("x-ab-bucket", bucket);
 //   return response;
 //
-// Rate limiting (possible in proxy.ts because Node.js APIs are available):
-//   import { rateLimit } from "@/lib/rate-limit";
-//   const limiter = rateLimit({ interval: 60_000, uniqueTokenPerInterval: 500 });
-//   try {
-//     await limiter.check(10, request.ip ?? "anonymous");
-//   } catch {
-//     return new NextResponse("Too Many Requests", { status: 429 });
-//   }
+// Rate limiting: keep counters in a shared store, not in module memory.
+// NextRequest has no `ip` property (removed in v15); read the header your
+// trusted proxy sets, for example x-forwarded-for.

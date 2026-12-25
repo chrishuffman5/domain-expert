@@ -1,6 +1,6 @@
 # Data Fetching Patterns
 
-Comprehensive patterns for data fetching in Next.js 15 and 16 App Router.
+Comprehensive patterns for data fetching in Next.js 15 and 16 App Router (as of 2026-12-25). Examples use 16; the exported `revalidate`/`dynamic` configs shown below apply only without `cacheComponents`.
 
 ---
 
@@ -13,7 +13,7 @@ The primary data fetching pattern. Server Components are async by default and ca
 ```tsx
 // app/products/page.tsx (Server Component by default)
 export default async function ProductsPage() {
-  // v15+ default: not cached (no-store)
+  // v15+ default: not cached
   const products = await fetch("https://api.example.com/products").then(r => r.json());
   return <ProductList items={products} />;
 }
@@ -46,12 +46,12 @@ Next.js automatically deduplicates `fetch()` calls with the same URL and options
 ```tsx
 // Both components share one network request within the same render
 async function Header() {
-  const user = await fetch("/api/user").then(r => r.json());
+  const user = await fetch("https://api.example.com/user").then(r => r.json());
   return <nav>{user.name}</nav>;
 }
 
 async function Sidebar() {
-  const user = await fetch("/api/user").then(r => r.json()); // deduplicated
+  const user = await fetch("https://api.example.com/user").then(r => r.json()); // deduplicated
   return <aside>{user.avatar}</aside>;
 }
 ```
@@ -97,7 +97,7 @@ Async functions marked with `"use server"` for mutations and form handling.
 // app/actions.ts
 "use server";
 
-import { revalidatePath, revalidateTag } from "next/cache";
+import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 
 export async function createPost(formData: FormData) {
@@ -143,11 +143,11 @@ export function CreateButton() {
 
 ```ts
 "use server";
-import { revalidatePath, revalidateTag } from "next/cache";
+import { revalidatePath, updateTag } from "next/cache";
 
 export async function updateProduct(id: string, data: FormData) {
   await db.products.update(id, data);
-  revalidateTag("products");           // invalidate tagged fetches
+  updateTag("products");               // 15: revalidateTag("products")
   revalidatePath("/products");         // invalidate the page cache
   revalidatePath("/products/[id]", "page"); // invalidate dynamic page
 }
@@ -181,7 +181,7 @@ import { cacheTag, cacheLife } from "next/cache";
 export async function getProduct(id: string) {
   "use cache";
   cacheTag(`product-${id}`);   // tag for targeted invalidation
-  cacheLife("hours");           // cache for up to 1 hour
+  cacheLife("hours");           // revalidate hourly, expire after 1 day
   const res = await fetch(`https://api.example.com/products/${id}`);
   return res.json();
 }
@@ -214,7 +214,7 @@ import { revalidateTag } from "next/cache";
 
 export async function updateProduct(id: string, data: Partial<Product>) {
   await db.products.update(id, data);
-  revalidateTag(`product-${id}`, "hours"); // v16: profile argument required
+  revalidateTag(`product-${id}`, "max"); // stale-while-revalidate; v16 requires the argument
 }
 ```
 
@@ -226,7 +226,7 @@ import { updateTag } from "next/cache";
 
 export async function publishProduct(id: string) {
   await db.products.publish(id);
-  updateTag(`product-${id}`); // current request immediately sees fresh data
+  updateTag(`product-${id}`); // the response re-renders with fresh data
 }
 ```
 
@@ -247,16 +247,31 @@ export async function getInventory(sku: string) {
 ```tsx
 import { getProduct } from "@/lib/products";       // has "use cache"
 import { getLiveStock } from "@/lib/stock";         // no "use cache" — dynamic
+import { Suspense } from "react";
 
-export default async function ProductPage({ params }) {
+async function Stock({ id }: { id: string }) {
+  const stock = await getLiveStock(id);   // fresh every request
+  return <p>In stock: {stock.quantity}</p>;
+}
+
+async function Product({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
-  const product = await getProduct(id);  // cached: fast
-  const stock = await getLiveStock(id);   // dynamic: fresh every request
+  const product = await getProduct(id);   // cached
   return (
-    <div>
+    <>
       <h1>{product.name}</h1>
-      <p>In stock: {stock.quantity}</p>
-    </div>
+      <Suspense fallback={<p>Checking stock...</p>}>
+        <Stock id={id} />
+      </Suspense>
+    </>
+  );
+}
+
+export default function ProductPage(props: PageProps<"/products/[id]">) {
+  return (
+    <Suspense fallback={<p>Loading...</p>}>
+      <Product params={props.params} />
+    </Suspense>
   );
 }
 ```
@@ -291,7 +306,7 @@ export async function POST(request: Request) {
     return new Response("Unauthorized", { status: 401 });
   }
 
-  if (tag) revalidateTag(tag);
+  if (tag) revalidateTag(tag, { expire: 0 }); // 15: revalidateTag(tag)
   if (path) revalidatePath(path);
 
   return Response.json({ revalidated: true, now: Date.now() });
@@ -359,9 +374,9 @@ export async function GET(
 
 ```ts
 // v15+: GET Route Handlers are NOT cached by default
-// Opt in to caching:
-export const dynamic = "force-static";
-export const revalidate = 3600; // or time-based
+// Opt in to caching (with cacheComponents, use a `use cache` helper instead):
+export const dynamic = "force-static"; // cache
+export const revalidate = 3600;        // optional: refresh hourly
 
 export async function GET() {
   const data = await fetchFromDB();

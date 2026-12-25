@@ -1,7 +1,7 @@
-// app/routes.ts -- Annotated React Router v7 Route Configuration
+// app/routes.ts -- React Router framework mode route configuration (v7 and v8)
 import {
   type RouteConfig,
-  route,     // route(path, file, children?) -- creates a URL segment
+  route,     // route(path, file, children?) -- adds a URL segment
   index,     // index(file) -- matches parent path exactly (no extra segment)
   layout,    // layout(file, children) -- no URL segment, wraps children in shared UI
   prefix,    // prefix(path, children) -- groups routes without a layout wrapper
@@ -36,18 +36,20 @@ export default [
 
 
 // -- Alternative: File-System Convention --------------------------------------
-// Uncomment to use Remix-style filename scanning instead of explicit config.
+// Needs `npm i @react-router/fs-routes`. Replaces the default export above.
 // import { flatRoutes } from "@react-router/fs-routes";
-// export default flatRoutes();
+// export default flatRoutes() satisfies RouteConfig;
 //
-// File naming conventions:
+// File names under app/routes/ (same convention as Remix v2):
+//   _index.tsx             -> /
 //   products.$id.tsx       -> /products/:id
-//   _layout.tsx            -> layout (no segment)
-//   ($optional).tsx        -> optional segment
+//   _auth.login.tsx        -> /login inside the pathless layout _auth.tsx
+//   ($lang).about.tsx      -> /:lang?/about
 //   $.tsx                  -> splat/catch-all
 
 
-// -- Alternative: Remix v1 Convention -----------------------------------------
-// For migrating from Remix v1 file conventions:
-// import { remixRoutesOptionAdapter } from "@remix-run/v1-route-convention";
-// export default remixRoutesOptionAdapter({ ignoredRouteFiles: ["**/*.css"] });
+// -- Alternative: Remix v1 folder convention ----------------------------------
+// Needs @react-router/remix-routes-option-adapter and @remix-run/v1-route-convention.
+// import { remixRoutesOptionAdapter } from "@react-router/remix-routes-option-adapter";
+// import { createRoutesFromFolders } from "@remix-run/v1-route-convention";
+// export default remixRoutesOptionAdapter(createRoutesFromFolders) satisfies RouteConfig;

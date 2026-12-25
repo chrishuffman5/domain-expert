@@ -10,9 +10,13 @@ Step-by-step migration guide from Zone.js to zoneless change detection, and patt
 
 The migration is incremental. The goal is to make every component self-sufficient about when it needs to re-render, rather than relying on Zone.js to trigger checks globally.
 
+### Step 0: Check the Version
+
+Zoneless is the default from v21 and `OnPush` from v22. On those versions the work is removing `provideZoneChangeDetection()`, the `zone.js` polyfill and `ChangeDetectionStrategy.Eager`.
+
 ### Step 1: Adopt OnPush Everywhere
 
-Before touching Zone.js, convert all components to `ChangeDetectionStrategy.OnPush`. This forces you to find places where change detection is relied upon implicitly.
+Before touching Zone.js, convert all components to `ChangeDetectionStrategy.OnPush` (v22 components without a setting already are). This forces you to find places where change detection is relied upon implicitly.
 
 ```typescript
 @Component({
@@ -20,11 +24,7 @@ Before touching Zone.js, convert all components to `ChangeDetectionStrategy.OnPu
 })
 ```
 
-Use the Angular schematic:
-
-```bash
-ng generate @angular/core:use-change-detection-on-push
-```
+There is no `ng generate` schematic for this. The CLI MCP server (`ng mcp`) offers an `onpush_zoneless_migration` tool that returns a step-by-step plan.
 
 ### Step 2: Replace Imperative State with Signals
 
@@ -73,12 +73,13 @@ Mitigation:
 
 ```typescript
 // app.config.ts
-provideZonelessChangeDetection()
+// v20: provideZonelessChangeDetection()
+// v21+: nothing to add; remove provideZoneChangeDetection()
 ```
 
 ### Step 6: Remove zone.js
 
-In `angular.json`, remove `zone.js` from polyfills. Uninstall:
+In `angular.json`, remove `zone.js` and `zone.js/testing` from the `build` and `test` polyfills. Uninstall:
 
 ```bash
 npm uninstall zone.js
@@ -86,32 +87,29 @@ npm uninstall zone.js
 
 ### Step 7: Run Tests
 
-Update TestBed to use zoneless:
+v21+ TestBed is zoneless by default; in v20 add the provider:
 
 ```typescript
 TestBed.configureTestingModule({
-  providers: [provideZonelessChangeDetection()]
+  providers: [provideZonelessChangeDetection()],
 });
 
-fixture.detectChanges();
-await fixture.whenStable();
+await fixture.whenStable();   // prefer over fixture.detectChanges()
 ```
 
-### Step 8: Use the v21 Migration Schematic
+`fakeAsync`/`tick` depend on Zone.js; use the test runner's fake timers.
+
+### Step 8: Run the Signal Migrations
 
 ```bash
-ng generate @angular/core:onpush_zoneless_migration
+ng generate @angular/core:signals   # inputs, outputs and queries
 ```
 
-This schematic:
-- Adds `ChangeDetectionStrategy.OnPush` to all components
-- Converts `@Input()`/`@Output()` to `input()`/`output()` where straightforward
-- Updates `angular.json` to remove `zone.js` polyfill
-- Adds `provideZonelessChangeDetection()` to app config
+Also replace `NgZone.onStable`/`onMicrotaskEmpty` with `afterNextRender`/`afterEveryRender`, and report SSR async work with `PendingTasks`.
 
 ### Hybrid Mode (Transition Period)
 
-During migration, `provideZoneChangeDetection()` and OnPush components coexist. Zone.js still runs, but OnPush components only update when explicitly triggered. Migrate component by component.
+During migration, `provideZoneChangeDetection()` and OnPush components coexist. Zone.js still runs, but OnPush components only update when marked dirty. Migrate component by component.
 
 ---
 
@@ -122,13 +120,13 @@ During migration, `provideZoneChangeDetection()` and OnPush components coexist. 
 Zone.js monkey-patches browser APIs at load time: `setTimeout`, `Promise.then`, `addEventListener`, `fetch`, `requestAnimationFrame`. Every patched async operation notifies Angular, triggering full-tree change detection.
 
 **Costs:**
-- ~25-30KB added to bundle
+- Extra polyfill in the bundle
 - CD runs on every timer tick, event, or HTTP response -- even unrelated ones
 - Third-party timers trigger Angular checks unexpectedly
 
 ### Zoneless Model
 
-With `provideZonelessChangeDetection()`, Angular's scheduler runs change detection only when something explicitly signals a change:
+In zoneless mode, Angular's scheduler runs change detection only when something explicitly signals a change:
 
 | Trigger | How Angular Knows |
 |---|---|
@@ -136,7 +134,8 @@ With `provideZonelessChangeDetection()`, Angular's scheduler runs change detecti
 | Component event handler fires | Framework wraps event dispatch |
 | `markForCheck()` called | Explicit opt-in |
 | `async` pipe emits | Pipe calls `markForCheck()` internally |
-| `resource()`/`rxResource()` resolves | Internal notification |
+| `resource()`/`rxResource()` resolves | Its signals change |
+| `ComponentRef.setInput()` | Explicit API |
 
 No polling. No monkey-patching. Change detection is surgical.
 
@@ -182,7 +181,7 @@ results$ = toObservable(this.query).pipe(
 );
 ```
 
-Emits current value immediately on subscription, then on every signal change. Uses an `effect()` internally.
+Emits current value immediately on subscription, then on every signal change. Uses an `effect()` internally; values are replayed through a `ReplaySubject`, so intermediate synchronous writes are skipped.
 
 ### Bridging Patterns
 
@@ -241,7 +240,7 @@ export class FilterComponent {
 ### Shared Service State
 
 ```typescript
-@Injectable({ providedIn: 'root' })
+@Service() // v21 and earlier: @Injectable({ providedIn: 'root' })
 export class CartService {
   private _items = signal<CartItem[]>([]);
   readonly items = this._items.asReadonly();

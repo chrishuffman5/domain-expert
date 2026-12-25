@@ -1,5 +1,5 @@
-// Annotated vite.config.ts for Vue 3.5
-// Production-ready configuration with common options explained
+// Annotated vite.config.ts for Vue 3.5 on Vite 8 (checked 2026-12-25)
+// Vite 8 bundles with Rolldown. Node ^20.19.0 || >=22.12.0 (create-vue projects ask for ^22.18.0 || >=24.12.0).
 
 import { defineConfig } from "vite";
 import vue from "@vitejs/plugin-vue";
@@ -8,15 +8,7 @@ import { fileURLToPath, URL } from "node:url";
 export default defineConfig({
   plugins: [
     vue({
-      // --- Script Setup Options ---
-      script: {
-        // defineModel() -- stable in 3.4, on by default in 3.5
-        defineModel: true,
-        // Reactive props destructure -- stable in 3.5, on by default
-        propsDestructure: true,
-      },
-
-      // --- Template Compiler Options ---
+      // Reactive props destructure and defineModel need no options on Vue 3.5.
       template: {
         compilerOptions: {
           // Treat components starting with 'Ion' as custom elements (Ionic)
@@ -34,18 +26,23 @@ export default defineConfig({
   },
 
   build: {
-    // Minimum target for Proxy support (Vue 3 requirement)
-    target: "es2015",
+    // Leave build.target unset: the default is Vite's "Baseline Widely Available" browser set.
 
-    // Enable source maps in production builds
-    // Set to false to reduce build size if not using error tracking
-    sourcemap: true,
+    // "hidden" writes source maps for an error tracker without linking them from the bundle.
+    // Do not serve the .map files publicly.
+    sourcemap: "hidden",
 
-    // Rollup chunk splitting
-    rollupOptions: {
+    // Vite 8: build.rolldownOptions replaces build.rollupOptions.
+    // The object form of output.manualChunks is not supported.
+    rolldownOptions: {
       output: {
-        manualChunks: {
-          "vendor-vue": ["vue", "vue-router", "pinia"],
+        codeSplitting: {
+          groups: [
+            {
+              name: "vendor-vue",
+              test: /node_modules[\\/](@vue|vue|vue-router|pinia)[\\/]/,
+            },
+          ],
         },
       },
     },
@@ -68,12 +65,13 @@ export default defineConfig({
     },
   },
 
-  // CSS preprocessor options
+  // CSS preprocessor options. Needs `npm i -D sass-embedded` (or sass) and src/styles/_variables.scss.
+  // Delete this block if the project does not use SCSS.
   css: {
     preprocessorOptions: {
       scss: {
         // Inject global SCSS variables into every component
-        additionalData: `@use "@/styles/variables" as *;`,
+        additionalData: `@use "@/styles/variables" as *;\n`,
       },
     },
   },

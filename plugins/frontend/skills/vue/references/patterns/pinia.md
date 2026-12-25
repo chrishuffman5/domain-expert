@@ -1,6 +1,16 @@
 # Pinia State Management Patterns
 
-> Store patterns, SSR hydration, DevTools integration, testing. Last updated: 2026-04.
+> Store patterns, SSR hydration, DevTools integration, testing. Pinia 4 (4.1.1), checked 2026-12-25.
+
+---
+
+## 0. Pinia 4
+
+- Install both packages: `npm i pinia @vue/devtools-api` (required peer dependency since 4.0; yarn does not add peers for you).
+- ESM only: `require('pinia')` setups must move to ESM.
+- Peers: Vue `^3.5.11`, TypeScript `>=5.6` if used. `@pinia/nuxt` 1.x and `@pinia/testing` 2.x require Pinia `>=4.1.1`.
+- 4.1 adds `getStores()`.
+- Coming from 3.x: the breaking changes are the two above; store APIs are the same.
 
 ---
 
@@ -145,36 +155,35 @@ export const useCartStore = defineStore('cart', () => {
 
 ## 4. SSR Hydration
 
+Never interpolate `JSON.stringify(state)` into a `<script>` tag: a `</script>` inside user data is XSS. Pinia's SSR guide recommends `devalue`, whose output is already safe in a script tag.
+
 ### Server Side
 
 ```ts
-import { createPinia } from 'pinia'
+import { stringify } from 'devalue'
 
 const pinia = createPinia()
 app.use(pinia)
-
-// After SSR rendering, serialize state
-const piniaState = JSON.stringify(pinia.state.value)
-// Inject into HTML: <script>window.__PINIA_STATE__ = ${piniaState}</script>
+// after rendering:
+const state = stringify(pinia.state.value)
+// HTML: <script type="application/json" id="pinia-state">${state}</script>
 ```
 
 ### Client Side
 
 ```ts
+import { parse } from 'devalue'
+
 const pinia = createPinia()
-
-// Hydrate before app.mount
-if (window.__PINIA_STATE__) {
-  pinia.state.value = JSON.parse(window.__PINIA_STATE__)
-}
-
 app.use(pinia)
+const el = document.getElementById('pinia-state')
+if (el) pinia.state.value = parse(el.textContent!)   // before any useStore() call
 app.mount('#app')
 ```
 
 ### Nuxt Integration
 
-With `@pinia/nuxt` module, SSR hydration is automatic. No manual serialization needed.
+With the `@pinia/nuxt` module, SSR hydration is automatic (`npm i pinia @pinia/nuxt`). No manual serialization needed.
 
 ```ts
 // nuxt.config.ts
@@ -190,6 +199,7 @@ export default defineNuxtConfig({
 ### Persistence Plugin
 
 ```ts
+// npm i pinia-plugin-persistedstate (third party)
 import { createPinia } from 'pinia'
 import piniaPluginPersistedstate from 'pinia-plugin-persistedstate'
 
@@ -197,11 +207,11 @@ const pinia = createPinia()
 pinia.use(piniaPluginPersistedstate)
 
 // In store definition
-export const useAuthStore = defineStore('auth', () => {
-  const token = ref<string | null>(null)
-  return { token }
+export const usePrefsStore = defineStore('prefs', () => {
+  const theme = ref('light')
+  return { theme }
 }, {
-  persist: true,   // persists to localStorage by default
+  persist: true,   // persists to localStorage by default; never persist auth tokens
 })
 ```
 
@@ -209,7 +219,7 @@ export const useAuthStore = defineStore('auth', () => {
 
 ```ts
 pinia.use(({ store }) => {
-  // Add $log action to every store
+  // Add $log to every store (TypeScript: augment PiniaCustomProperties)
   store.$log = () => console.log(JSON.stringify(store.$state, null, 2))
 
   // Subscribe to all mutations
@@ -294,7 +304,8 @@ const wrapper = mount(ProductList, {
       initialState: {
         products: { items: [{ id: 1, name: 'Test', price: 5, category: 'x' }] }
       },
-      stubActions: false,   // false = run real actions; true = stub all
+      stubActions: false,   // default is true (all actions stubbed)
+      createSpy: vi.fn,     // required unless Vitest `globals: true`
     })],
   },
 })

@@ -63,7 +63,7 @@ const ExpensiveList = React.memo(function ExpensiveList({ items }) {
 });
 ```
 
-Use only when profiling confirms unnecessary re-renders cause measurable slowness. With React Compiler (19), manual `memo` is rarely needed.
+Use only when profiling confirms unnecessary re-renders cause measurable slowness. With React Compiler, manual `memo` is rarely needed.
 
 ### Code Splitting with React.lazy
 
@@ -137,7 +137,7 @@ Prefer `<nav>`, `<main>`, `<section>`, `<header>`, `<footer>`, `<article>`, `<as
 
 ### Testing for Accessibility
 
-- `eslint-plugin-jsx-a11y` -- static linting for common ARIA mistakes
+- `eslint-plugin-jsx-a11y` -- static linting for common ARIA mistakes (6.10.2 declares ESLint 9 at most as a peer, as of 2026-12-25)
 - `axe-core` / `jest-axe` -- automated accessibility rule checking in tests
 - Screen reader testing: NVDA + Firefox (Windows), VoiceOver + Safari (macOS)
 

@@ -1,12 +1,12 @@
 ---
 name: astro
-description: "Covers Astro across supported versions: the islands architecture (selective hydration with client:load, client:idle, client:visible, client:media, client:only), Server Islands (server:defer for on-demand rendering in cached pages), Content Layer API (collections, loaders, Zod schemas, cross-references), multi-framework support (React, Vue, Svelte, Solid, Preact on the same page), rendering modes (static, server, per-page prerender), View Transitions (ClientRouter), Actions (type-safe server mutations with Zod), astro:env (type-safe environment variables), image optimization (astro:assets), SSR adapters (Node, Vercel, Cloudflare, Netlify), and nanostores for cross-island state. Use for \"Astro\", \"astro\", \"islands architecture\", \"client:load\", \"client:visible\", \"server:defer\", \"Content Collections\", \"astro.config\", \"Astro actions\", \"multi-framework\" questions."
+description: "Covers Astro 7 (and 6, 5): the islands architecture (selective hydration with client:load, client:idle, client:visible, client:media, client:only), Server Islands (server:defer for on-demand rendering in cached pages), Content Layer API (collections, loaders, Zod schemas, cross-references), multi-framework support (React, Vue, Svelte, Solid, Preact on the same page), rendering modes (static, server, per-page prerender), View Transitions (ClientRouter), Actions (type-safe server mutations with Zod), astro:env (type-safe environment variables), image optimization (astro:assets), SSR adapters (Node, Vercel, Cloudflare, Netlify), and nanostores for cross-island state. Use for \"Astro\", \"astro\", \"islands architecture\", \"client:load\", \"client:visible\", \"server:defer\", \"Content Collections\", \"astro.config\", \"Astro actions\", \"multi-framework\" questions."
 license: MIT
 ---
 
 # Astro
 
-This skill covers Astro across all supported versions, including:
+This skill covers Astro 7, with 6 (security fixes only) and 5 (end of life) for existing sites:
 
 - Islands architecture: static HTML by default, selective hydration with `client:*` directives
 - Server Islands: `server:defer` for on-demand server rendering in CDN-cached pages
@@ -19,9 +19,18 @@ This skill covers Astro across all supported versions, including:
 - Image optimization: `<Image />` and `<Picture />` from `astro:assets`
 - SSR adapters: Node.js, Vercel, Cloudflare, Netlify
 - Cross-island state: nanostores for sharing state between React, Vue, Svelte islands
-- Markdown and MDX: Shiki syntax highlighting, remark/rehype plugins
+- Markdown and MDX: Sätteri or unified processor, Shiki highlighting
+- Live content collections, Fonts API, CSP, sessions, route caching
 
-When a question is version-specific, read the matching file under `references/versions/`.
+## Versions (as of 2026-12-25)
+
+| Major | Latest | Support | Node | Reference |
+|---|---|---|---|---|
+| 7 | 7.5.3 | current | 22.23.4+ (from 7.4.2) | `references/versions/7.md` |
+| 6 | 6.4.8 | security fixes only | 22.12.0+ | `references/versions/6.md` |
+| 5 | 5.18.2 | end of life | -- | `references/versions/5.md` |
+
+When a question is version-specific, read the matching file.
 
 ## How to Approach Tasks
 
@@ -36,7 +45,7 @@ When you receive a request:
    - **Multi-framework** -- Load `references/patterns/multi-framework.md`
    - **Configuration** -- Reference `assets/astro.config.mjs`
 
-2. **Identify version** -- Determine whether the user is on Astro 4 or 5. If unclear, assume 5. Version matters for Content Layer API (v5), Server Islands (v5), `astro:env` (v5), and `ClientRouter` naming (v5).
+2. **Identify version** -- Read `package.json`. If unclear, assume 7. Version matters for legacy collections, `Astro.glob()` and `<ViewTransitions />` (removed in 6), Zod imports (6), and the Markdown processor and compiler (7).
 
 3. **Load context** -- Read the relevant reference file for deep knowledge.
 
@@ -72,7 +81,7 @@ import SvelteMenu from './SvelteMenu.svelte';
 
 A component without `client:*` renders as static HTML only -- no event handlers, no state, no JS.
 
-### Server Islands (v5)
+### Server Islands (5+)
 
 Solve the CDN caching problem: cache the page at the edge, render personalized parts on-demand.
 
@@ -87,15 +96,16 @@ import UserGreeting from './UserGreeting.astro';
 </header>
 ```
 
-The page serves from cache immediately. The browser fetches each `server:defer` component via GET. Props are encrypted to prevent leakage. Use `ASTRO_KEY` for stable encryption across deployments.
+The page serves from cache immediately. The browser fetches each `server:defer` component via GET. Props are encrypted to prevent leakage. For rolling or multi-region deployments, generate a key with `astro create-key` and set `ASTRO_KEY` at build time.
 
-### Content Layer API (v5)
+### Content Layer API (5+)
 
 All collections use a `loader`. Config in `src/content.config.ts`.
 
 ```typescript
-import { defineCollection, z } from 'astro:content';
-import { glob, file } from 'astro/loaders';
+import { defineCollection } from 'astro:content';
+import { z } from 'astro/zod';
+import { glob } from 'astro/loaders';
 
 const blog = defineCollection({
   loader: glob({ pattern: '**/*.{md,mdx}', base: './src/content/blog' }),
@@ -110,7 +120,9 @@ const blog = defineCollection({
 export const collections = { blog };
 ```
 
-Query with `getCollection()` and `getEntry()` from `astro:content`.
+Query with `getCollection()` and `getEntry()` from `astro:content`; render with `render(entry)`.
+
+For request-time data, define live collections in `src/live.config.ts` with `defineLiveCollection()` and a custom loader, and read them with `getLiveCollection()` / `getLiveEntry()` (6+, on-demand rendering required).
 
 ### Multi-Framework
 
@@ -162,7 +174,7 @@ import { z } from 'astro/zod';
 export const server = {
   subscribe: defineAction({
     accept: 'json',
-    input: z.object({ email: z.string().email() }),
+    input: z.object({ email: z.email() }), // Astro 6+ (Zod 4)
     handler: async ({ email }) => {
       await db.users.create({ email });
       return { success: true };
@@ -179,8 +191,8 @@ Component renders as static HTML with no interactivity. Add the appropriate `cli
 **2. Islands too large**
 Hydrating entire page sections wastes JS. Keep islands small and focused.
 
-**3. Content config in wrong location**
-Astro 5 uses `src/content.config.ts` (not `src/content/config.ts` from v4).
+**3. Legacy content collections**
+Astro 6 removed them. Use `src/content.config.ts` with a `loader` per collection, `entry.id`, and `render(entry)`.
 
 **4. Props not serializable for islands**
 Functions and class instances cannot be passed as props to client islands. Use plain objects, arrays, and primitives.
@@ -197,18 +209,27 @@ Node.js APIs used in client code. Move to server-only context or use `import.met
 **8. Server Islands on static pages without adapter**
 Server Islands require an SSR adapter even if the rest of the site is static.
 
+**9. Upgrade to 7 changes output silently**
+The default `compressHTML: 'jsx'` can drop spaces between inline elements, and remark/rehype plugins need `@astrojs/markdown-remark`.
+
+**10. CSP with `<ClientRouter />` or Shiki**
+`security.csp` supports neither.
+
+**11. Removed or deprecated APIs**
+`Astro.glob()` and `<ViewTransitions />` are gone (use `import.meta.glob()` and `<ClientRouter />`). `@astrojs/db` is deprecated and removed in 7. `@astrojs/tailwind` stops at Astro 5 (use `@tailwindcss/vite`).
+
 ## Official Vendor Sources
 Cite and fetch only these domains for Astro; anything else needs owner vetting.
 - Vendor: Astro (SSR runtime for `@astrojs/node`: Node.js project)
 - Domains: `docs.astro.build`, `astro.build`, `github.com/withastro`, `nodejs.org`
-- Key pages: https://docs.astro.build/en/guides/environment-variables/, https://docs.astro.build/en/guides/sessions/, https://nodejs.org/en/blog/release/v22.20.0
+- Key pages: https://docs.astro.build/en/guides/environment-variables/, https://docs.astro.build/en/guides/sessions/, https://docs.astro.build/en/upgrade-astro/, https://docs.astro.build/en/guides/upgrade-to/v7/, https://docs.astro.build/en/guides/upgrade-to/v6/, https://nodejs.org/en/blog/release/v22.20.0
 
 ## Post-Quantum Cryptography (PQC)
 
 As of 2026-12, a static Astro build has no server crypto at all: PQC is whatever the CDN or static host negotiates with the browser. On-demand rendering, Server Islands and Actions run on the adapter's runtime (`@astrojs/node` inherits Node's OpenSSL; Vercel/Netlify/Cloudflare adapters inherit the platform edge).
 
 - Always test the deployed host rather than Astro config: `openssl s_client -groups X25519MLKEM768 -tls1_3 -connect host:443`. Hybrid support is the host's feature; check its own docs (see the `cloud-platforms` skills).
-- With `@astrojs/node` standalone, run Node 22.20.0+/24.9.0+ (bundled OpenSSL 3.5.2/3.5.3) or front it with a PQC-capable proxy.
+- With `@astrojs/node` standalone, run Node 22.23.4+ (Astro 7) or 24.9.0+ (both bundle OpenSSL 3.5) or front it with a PQC-capable proxy.
 - Never hydrate an island just to RSA-encrypt form data in the browser; TLS already protects the submission, and browser WebCrypto has no standardized ML-KEM yet.
 
 Read `references/encryption.md` for storage and transport encryption, PQ status, actions and sources.
@@ -217,6 +238,8 @@ Read `references/encryption.md` for storage and transport encryption, PQ status,
 
 | Version | Reference | What's version-specific |
 |---|---|---|
+| 7 | `references/versions/7.md` | Rust compiler, Sätteri, route caching, breaking changes, integration majors |
+| 6 | `references/versions/6.md` | CSP, Fonts API, live collections, Zod 4, removals |
 | 5 | `references/versions/5.md` | Server Islands, Content Layer API, `astro:env`, `ClientRouter`, Actions |
 
 ## Reference Files
@@ -228,7 +251,7 @@ Read `references/encryption.md` for storage and transport encryption, PQ status,
 
 ## Configuration References
 
-- `assets/astro.config.mjs` -- Annotated configuration file
+- `assets/astro.config.mjs` -- Annotated Astro 7 configuration
 
 ## Pattern Guides
 

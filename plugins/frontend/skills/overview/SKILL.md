@@ -27,12 +27,13 @@ This skill covers cross-framework frontend expertise: rendering models, reactivi
 | Vue | `vue` | — |
 | Nuxt | `nuxt` | — |
 | Angular | `angular` | `angular-signals` |
-| Svelte | `svelte` | — (Svelte 5 runes era) |
+| Svelte / SvelteKit | `svelte` | — |
 | Astro | `astro` | — |
-| Remix | `remix` | — |
+| React Router framework mode, Remix | `remix` | — |
 | Blazor | `blazor` | — |
 | Gatsby | `gatsby` | — |
 | htmx | `htmx` | — |
+| Playwright (browser tests) | `playwright` | — |
 
 **Directory conventions within each framework skill:**
 - `references/patterns/` — how to structure and implement (composition, data fetching, forms, routing patterns)
@@ -50,8 +51,29 @@ Pick the directory type matching the question; read the narrowest file that answ
    - **Framework-specific implementation** — use that framework's skill, its `references/patterns/`, at the user's version
    - **Build/tooling** — use that framework's skill, its `assets/`
    - **Performance** — demand measurements first (Lighthouse, bundle analysis, profiler), then route
-2. **Pin the version** from `package.json` — idioms flip between majors (React 18→19, Angular NgModules→standalone, Vue Options→Composition, Svelte 4 stores→5 runes)
+2. **Pin the version** from `package.json` — idioms flip between majors (React 18→19, Angular 21→22 `OnPush` default, SvelteKit 2→3 config, htmx 2→4 inheritance, Svelte 4 stores→5 runes)
 3. **Recommend** with trade-offs and the conditions under which the recommendation changes
+
+## Current Versions
+
+As of 2026-12-25. These move monthly: confirm the patch number with `npm view <package> version` before quoting it, and read the skill's `references/versions/` for details.
+
+| Technology | Current | Older lines | Watch for |
+|---|---|---|---|
+| React | 19.3.1 | 18: no new features | RSC packages below 19.0.9 / 19.1.10 / 19.2.9 / 19.3.1 have a critical flaw |
+| Next.js | 16.5.3 | 15: security fixes to 2027-01-31 | Run 16.5.2+ or 15.5.31+; Proxy is not an authorization boundary |
+| Vue | 3.5.48 | 2: end of life | 3.6 (Vapor Mode) is a release candidate |
+| Nuxt | 4.7.1 | 3: ended 2026-07-31 | 5 is alpha |
+| Angular | 22.3.4 | 21: LTS to June 2027; 20 and older ended | `OnPush` is the default; needs TypeScript 6.0 |
+| Svelte / SvelteKit | 5.63.0 / 3.7.0 | SvelteKit 2: previous major | Kit 3 configures in `vite.config.ts` |
+| Astro | 7.5.3 | 6: security fixes only; 5 ended | Needs Node 22.23.4+ |
+| React Router | 8.5.5 | 7: supported; Remix 2 ended | Remix 3 is a separate, non-React framework |
+| Blazor | .NET 11.0.1 | 10: LTS; 8 and 9 ended 2026-11-10 | |
+| Gatsby | 5.16.2 | | Limited development; not for new projects |
+| htmx | 4.0.2 | 2.0.11: supported, still npm `latest` | Pin the version; 4 and 2 behave differently |
+| Playwright | 1.66.1 | | |
+
+Tooling that crosses frameworks: Vite is at 8.4, and TypeScript at 7.1. Check tool support before moving to TypeScript 7: Angular 22, `vue-tsc` and `typescript-eslint` still need TypeScript 6.
 
 ## Cross-Framework Fundamentals
 
@@ -60,11 +82,11 @@ Pick the directory type matching the question; read the narrowest file that answ
 | Model | How it works | Best for | Framework support |
 |---|---|---|---|
 | CSR (SPA) | Ship JS, render in browser | Auth-gated apps, dashboards | All |
-| SSR | Render per-request on server, hydrate | Dynamic + SEO-critical | Next.js, Nuxt, Angular SSR, SvelteKit, Remix |
+| SSR | Render per-request on server, hydrate | Dynamic + SEO-critical | Next.js, Nuxt, Angular SSR, SvelteKit, React Router |
 | SSG | Render at build time | Content that changes on deploy | Next.js, Astro, Gatsby, Nuxt |
 | ISR / on-demand | Static + revalidation | Large content sets, mostly static | Next.js, Nuxt |
 | Islands | Static HTML, hydrate only interactive islands | Content-heavy, low interactivity | Astro |
-| RSC | Components run on server, no client JS shipped for them | Data-heavy React apps | React 19 + Next.js App Router |
+| RSC | Components run on server, no client JS shipped for them | Data-heavy React apps | React 19 + Next.js App Router (React Router support is unstable) |
 | Hypermedia | Server returns HTML fragments over the wire | Server-rendered apps, minimal JS teams | htmx |
 
 The decision drivers: content-to-interactivity ratio, SEO requirement, data freshness, and infrastructure (static host vs. server runtime).
@@ -73,9 +95,9 @@ The decision drivers: content-to-interactivity ratio, SEO requirement, data fres
 
 | System | Mechanism | Frameworks |
 |---|---|---|
-| Virtual DOM diffing | Re-run render, diff, patch | React, (Vue partially) |
+| Virtual DOM diffing | Re-run render, diff, patch | React; Vue 3.5 for rendering |
 | Signals | Fine-grained dependency tracking, targeted updates | Angular 17+, Svelte 5 runes, SolidJS-style |
-| Proxy-based | Track property access on reactive objects | Vue 3 |
+| Proxy-based | Track property access on reactive objects | Vue 3, Svelte 5 `$state` objects |
 | Compiler-driven | Reactivity resolved at build time | Svelte |
 
 Practical consequence: VDOM frameworks need memoization discipline to avoid over-rendering; signal frameworks need dependency-tracking discipline (reading signals in the right scope).

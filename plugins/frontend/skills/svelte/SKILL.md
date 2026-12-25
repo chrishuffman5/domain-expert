@@ -1,27 +1,33 @@
 ---
 name: svelte
-description: "Covers Svelte 5 and SvelteKit 2: the compiler model (no virtual DOM), runes reactivity system ($state, $derived, $effect, $props, $bindable), SvelteKit routing (+page, +layout, +server, load functions, form actions), SSR/hydration, adapters, snippets, testing, and migration from Svelte 4. Use for \"Svelte\", \"svelte\", \"SvelteKit\", \"runes\", \"$state\", \"$derived\", \"$effect\", \"$props\", \"Svelte 5\", \"+page.svelte\", \"load function Svelte\", \"form actions Svelte\" questions."
+description: "Covers Svelte 5 and SvelteKit 3 (and 2): the compiler model (no virtual DOM), runes reactivity system ($state, $derived, $effect, $props, $bindable), SvelteKit routing (+page, +layout, +server, load functions, form actions, remote functions), attachments, async Svelte, SSR/hydration, adapters, snippets, testing, and migration from Svelte 4 or SvelteKit 2. Use for \"Svelte\", \"svelte\", \"SvelteKit\", \"runes\", \"$state\", \"$derived\", \"$effect\", \"$props\", \"Svelte 5\", \"+page.svelte\", \"load function Svelte\", \"form actions Svelte\" questions."
 license: MIT
 ---
 
 # Svelte / SvelteKit
 
-This skill covers Svelte 5 and SvelteKit 2, including:
+This skill covers Svelte 5 and SvelteKit 3, with SvelteKit 2 for existing apps.
 
-- Compiler model: no virtual DOM, build-time compilation to surgical DOM updates, fine-grained reactivity via compiler analysis
-- Runes system (Svelte 5): `$state`, `$derived`, `$effect`, `$props`, `$bindable`, `$inspect`, `$state.raw`
-- Snippets: `{@render children()}` replacing `<slot />`, reusable template fragments
-- SvelteKit routing: filesystem-based with `+page.svelte`, `+layout.svelte`, `+server.js`, `+error.svelte`
-- Load functions: universal (`+page.js`) and server-only (`+page.server.js`), data flow, typed `PageData`
-- Form actions: server-side form handling, `use:enhance` for progressive enhancement, `fail()` for validation
-- SSR and rendering modes: `ssr`, `csr`, `prerender` per route, streaming, selective hydration
-- Adapters: `adapter-auto`, `adapter-node`, `adapter-static`, `adapter-vercel`, `adapter-cloudflare`
-- Hooks: `handle`, `handleError`, `handleFetch` in `hooks.server.js`
-- Environment variables: `$app/env/private`, `$app/env/public` (SvelteKit 3); legacy `$env/static/private`, `$env/static/public`, `$env/dynamic/private`, `$env/dynamic/public` (deprecated in SvelteKit 3)
-- Shared state: `.svelte.ts` modules with `$state` for cross-component state
-- Testing: Vitest + `@testing-library/svelte`, load function testing, form action testing
-- Deployment: adapter selection, `ORIGIN` env var, prerendering strategies
-- Migration: Svelte 4 to 5 runes conversion (`let` to `$state`, `$:` to `$derived`/`$effect`, `<slot>` to snippets)
+## Versions (as of 2026-12-25)
+
+| Package | Latest | Notes | File |
+|---|---|---|---|
+| `svelte` | 5.63.0 | current major; runes | `references/versions/svelte-5.md` |
+| `@sveltejs/kit` | 3.7.0 | 3.0 released 2026-10-01; Node 22.17+, Svelte 5.57.1+, Vite 8.0.12+, TypeScript 6 or 7.1+ | `references/versions/sveltekit-3.md` |
+| `@sveltejs/kit` 2.x | 2.70.4 | previous major; no published end date | `references/versions/sveltekit-2.md` |
+
+Feature stability:
+
+| Feature | Status |
+|---|---|
+| Runes, snippets, attachments (`{@attach}`, 5.29+) | stable |
+| Actions (`use:`), `class:`, legacy (non-runes) mode | deprecated since Svelte 5.62 |
+| `await` in components (`compilerOptions.experimental.async`) | experimental until Svelte 6 |
+| Remote functions (`experimental.remoteFunctions`) | experimental |
+
+Check the project's installed majors first. Kit 2 and 3 differ in config file, import paths and adapter versions.
+
+Areas covered: runes, snippets, attachments, routing, load functions, form actions, remote functions, rendering modes, adapters, hooks, environment variables, testing, deployment, migration.
 
 ## How to Approach Tasks
 
@@ -34,7 +40,8 @@ When you receive a request:
    - **Architecture / Design** -- Load `references/architecture.md`
    - **Deployment** -- Load `references/patterns/deployment.md`
    - **Best Practices** -- Load `references/best-practices.md`
-   - **Configuration** -- Reference `assets/svelte.config.js` or `assets/vite.config.ts`
+   - **Configuration** -- `assets/vite.config.ts` (Kit 3) or `assets/svelte.config.js` (Kit 2)
+   - **Upgrade / version question** -- Load the matching file in `references/versions/`
 
 2. **Identify context** -- Determine if the question is about Svelte components, SvelteKit routing/data, or server-side features. These have different APIs and patterns.
 
@@ -72,7 +79,7 @@ Runes are `$`-prefixed compiler directives that declare reactivity.
   // $state.raw -- opt out of deep reactivity
   let data = $state.raw(hugeArray);
 
-  // $derived -- computed values (lazy, cached)
+  // $derived -- computed values (lazy, cached; may be reassigned temporarily)
   let doubled = $derived(count * 2);
   let label = $derived.by(() => count > 10 ? 'high' : 'low');
 
@@ -117,8 +124,10 @@ src/routes/
 
 ```js
 // +page.server.js -- server only (has access to cookies, locals, DB)
+import { redirect } from '@sveltejs/kit';
+
 export async function load({ params, locals, cookies }) {
-  if (!locals.user) throw redirect(302, '/login');
+  if (!locals.user) redirect(302, '/login');
   return { stats: await db.getUserStats(locals.user.id) };
 }
 ```
@@ -126,8 +135,8 @@ export async function load({ params, locals, cookies }) {
 ```svelte
 <!-- +page.svelte -->
 <script lang="ts">
-  import type { PageData } from './$types';
-  let { data }: { data: PageData } = $props();
+  import type { PageProps } from './$types';
+  let { data }: PageProps = $props();
 </script>
 <h1>{data.stats.title}</h1>
 ```
@@ -136,13 +145,15 @@ export async function load({ params, locals, cookies }) {
 
 ```js
 // +page.server.js
+import { fail, redirect } from '@sveltejs/kit';
+
 export const actions = {
   default: async ({ request }) => {
     const data = await request.formData();
     const email = data.get('email');
     if (!email) return fail(422, { missing: true });
     await sendEmail(email);
-    throw redirect(303, '/success');
+    redirect(303, '/success');
   }
 };
 ```
@@ -153,7 +164,8 @@ export const actions = {
   let { form } = $props();
 </script>
 
-<form method="POST" use:enhance>
+<!-- Kit 3.7+. Older versions: <form method="POST" use:enhance> -->
+<form method="POST" {@attach enhance()}>
   <input name="email" value={form?.email ?? ''} />
   <button>Send</button>
 </form>
@@ -184,7 +196,7 @@ Reading and writing the same `$state` in a `$effect` creates an infinite loop. U
 Parent `bind:value` requires child to declare `let { value = $bindable() } = $props()`.
 
 **5. `window`/`document` in SSR**
-These globals do not exist on the server. Use `$effect` (browser-only) or `import { browser } from '$app/environment'`.
+These globals do not exist on the server. Use `$effect` (browser-only) or `import { browser } from '$app/env'` (Kit 2: `$app/environment`).
 
 **6. Browser-only libraries**
 Dynamic import inside `onMount`: `onMount(async () => { const lib = await import('lib'); })`.
@@ -193,19 +205,25 @@ Dynamic import inside `onMount`: `onMount(async () => { const lib = await import
 After adding/changing load functions, restart dev server or run `npx svelte-kit sync`.
 
 **8. CSRF error on form POST**
-SvelteKit validates `Origin` header. Set `ORIGIN` env var in production. Disable in test: `csrf: { checkOrigin: false }`.
+SvelteKit validates the `Origin` header. Behind a proxy, set `paths.origin` (Kit 3) or `ORIGIN` (adapter-node). Allow other origins with `csrf.trustedOrigins`; `checkOrigin` is deprecated in Kit 2 and removed in Kit 3.
 
 **9. 404 on direct URL access (static adapter)**
-Need `adapter({ fallback: '200.html' })` for SPA-style client routing.
+Prerender the routes, or for SPA mode set `adapter({ fallback: '200.html' })`.
 
 **10. Store `$` shorthand confusion in runes**
-Auto-subscription `$myStore` works in runes mode but may behave unexpectedly. Prefer `.svelte.ts` module-level `$state` for new shared state.
+`$myStore` auto-subscription works in runes mode. Prefer `.svelte.ts` `$state` objects or classes for new shared state.
+
+**11. Exporting reassigned or derived state**
+A module cannot export a `$derived` value or a `$state` variable it reassigns (compile error). Export an object, a class instance or a getter function.
+
+**12. `svelte.config.js` in a Kit 3 project**
+The build fails. Move the options into `sveltekit({...})` in `vite.config.ts`.
 
 ## Official Vendor Sources
 Cite and fetch only these domains for Svelte / SvelteKit; anything else needs owner vetting.
 - Vendor: Svelte project; SSR runtime for `adapter-node`: Node.js project
 - Domains: `svelte.dev`, `github.com/sveltejs`, `nodejs.org`
-- Key pages: https://svelte.dev/docs/kit/environment-variables, https://svelte.dev/docs/kit/@sveltejs-kit, https://nodejs.org/en/blog/release/v24.9.0
+- Key pages: https://svelte.dev/docs/kit/environment-variables, https://svelte.dev/docs/kit/@sveltejs-kit, https://svelte.dev/docs/kit/migrating-to-sveltekit-3, https://svelte.dev/docs/kit/remote-functions, https://svelte.dev/docs/svelte/await-expressions, https://nodejs.org/en/blog/release/v24.9.0
 
 ## Post-Quantum Cryptography (PQC)
 
@@ -226,10 +244,16 @@ Read `references/encryption.md` for storage and transport encryption, PQ status,
 - `references/diagnostics.md` -- Compiler errors, SSR issues, runes migration pitfalls. Read when troubleshooting.
 - `references/encryption.md` -- Env var privacy, cookie defaults, TLS and PQC status, sources. Read for secrets/encryption questions.
 
+## Version Files
+
+- `references/versions/svelte-5.md` -- Svelte 5 minors, attachments, async Svelte, 5.62 deprecations
+- `references/versions/sveltekit-3.md` -- Kit 3 requirements, breaking changes, migration, remote functions, adapter majors
+- `references/versions/sveltekit-2.md` -- Kit 2 adapter versions, feature history, idioms that differ
+
 ## Configuration References
 
-- `assets/svelte.config.js` -- Annotated SvelteKit configuration with adapter, preprocessing, and compiler options
-- `assets/vite.config.ts` -- Annotated Vite configuration with SvelteKit plugin and test setup
+- `assets/vite.config.ts` -- SvelteKit 3 configuration (all options live here) with Vitest setup
+- `assets/svelte.config.js` -- SvelteKit 2 only
 
 ## Pattern Guides
 

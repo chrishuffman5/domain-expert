@@ -1,4 +1,4 @@
-# Remix / React Router v7 Form Patterns
+# React Router Framework Mode Form Patterns (v8 and v7)
 
 Patterns for actions, Zod validation, and progressive enhancement.
 
@@ -7,10 +7,10 @@ Patterns for actions, Zod validation, and progressive enhancement.
 ## Basic Form with Action
 
 ```tsx
-import { Form, useActionData, useNavigation, redirect, data } from "react-router";
-import type { ActionFunctionArgs } from "react-router";
+import { Form, useNavigation, redirect, data } from "react-router";
+import type { Route } from "./+types/subscribe";
 
-export async function action({ request }: ActionFunctionArgs) {
+export async function action({ request }: Route.ActionArgs) {
   const formData = await request.formData();
   const email = String(formData.get("email"));
 
@@ -22,8 +22,7 @@ export async function action({ request }: ActionFunctionArgs) {
   return redirect("/thank-you");
 }
 
-export default function SubscribePage() {
-  const actionData = useActionData<typeof action>();
+export default function SubscribePage({ actionData }: Route.ComponentProps) {
   const { state } = useNavigation();
 
   return (
@@ -44,6 +43,8 @@ Without JavaScript: plain HTML form POST. With JavaScript: fetch-based, no full 
 
 ## Zod Validation Pattern
 
+Zod 4 syntax. On Zod 3 use `result.error.flatten().fieldErrors`.
+
 ```typescript
 import { z } from "zod";
 import { data, redirect } from "react-router";
@@ -54,14 +55,14 @@ const ProductSchema = z.object({
   category: z.enum(["electronics", "clothing", "food"]),
 });
 
-export async function action({ request }: ActionFunctionArgs) {
+export async function action({ request }: Route.ActionArgs) {
   const result = ProductSchema.safeParse(
     Object.fromEntries(await request.formData())
   );
 
   if (!result.success) {
     return data(
-      { errors: result.error.flatten().fieldErrors },
+      { errors: z.flattenError(result.error).fieldErrors },
       { status: 422 }
     );
   }
@@ -74,8 +75,7 @@ export async function action({ request }: ActionFunctionArgs) {
 Display errors:
 
 ```tsx
-const actionData = useActionData<typeof action>();
-
+// actionData comes from Route.ComponentProps
 <input name="name" />
 {actionData?.errors?.name && <p>{actionData.errors.name[0]}</p>}
 ```
@@ -95,7 +95,7 @@ Use the `intent` pattern to distinguish between different form actions:
 ```
 
 ```typescript
-export async function action({ request }: ActionFunctionArgs) {
+export async function action({ request }: Route.ActionArgs) {
   const formData = await request.formData();
   const intent = formData.get("intent");
 
@@ -138,5 +138,5 @@ function DeleteButton({ itemId }: { itemId: string }) {
 2. **Always include `name` on inputs** -- FormData requires it.
 3. **Always redirect after success** -- PRG pattern prevents double submission.
 4. **Show pending state** -- Use `useNavigation().state` for full-page forms, `fetcher.state` for inline.
-5. **Return 422 for validation errors** -- Return errors with `data()`, not redirect.
+5. **Return a 4xx status for validation errors** -- Use `data(errors, { status: 422 })`, not a redirect. A 4xx action result skips loader revalidation.
 6. **Test without JavaScript** -- Disable JS in DevTools and verify the form still works.

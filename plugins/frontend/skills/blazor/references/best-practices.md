@@ -95,7 +95,7 @@ builder.Services.AddScoped<AppState>();
 }
 ```
 
-### PersistentComponentState (Prerender Handoff)
+### PersistentComponentState (.NET 8/9, or imperative control)
 
 Prevents double-fetching during prerender-to-interactive transition:
 
@@ -116,15 +116,15 @@ private Task Persist()
 }
 ```
 
-### [PersistentState] (.NET 10)
+### [PersistentState] (.NET 10+, preferred)
 
-Declarative replacement for PersistentComponentState boilerplate:
+Declarative replacement for the boilerplate above. Public properties only.
 
 ```csharp
-[PersistentState] private WeatherData[]? forecasts;
+[PersistentState] public WeatherData[]? Forecasts { get; set; }
 
 protected override async Task OnInitializedAsync()
-    => forecasts ??= await WeatherService.GetForecastAsync();
+    => Forecasts ??= await WeatherService.GetForecastAsync();
 ```
 
 ### Cascading Values
@@ -154,16 +154,20 @@ private IJSObjectReference? _module;
 protected override async Task OnAfterRenderAsync(bool firstRender)
 {
     if (firstRender)
+    {
         _module = await JS.InvokeAsync<IJSObjectReference>(
             "import", "./js/myComponent.js");
+        await _module.InvokeVoidAsync("init", elementRef);
+    }
 }
-
-await _module!.InvokeVoidAsync("init", elementRef);
 
 public async ValueTask DisposeAsync()
 {
     if (_module is not null)
-        await _module.DisposeAsync();
+    {
+        try { await _module.DisposeAsync(); }
+        catch (JSDisconnectedException) { }   // circuit already gone
+    }
 }
 ```
 
@@ -192,15 +196,16 @@ if (JS is IJSInProcessRuntime inProcess)
 
 | | IL Interpretation | AOT |
 |---|---|---|
-| Download | Smaller (~4-6 MB) | Larger (~8-15 MB) |
+| Download | Smaller | Larger |
 | Startup | Faster download | Slower download |
-| Runtime | Slower execution | 2-5x faster |
+| Runtime | Slower execution | Faster for CPU-bound code |
+| Requires | Nothing extra | `wasm-tools` workload |
 | Build time | Fast | Much slower |
 | Use case | Most apps | Compute-heavy apps |
 
 ### IL Trimming
 
-Enabled by default for WASM Release builds. Reduces download 30-50%. Test thoroughly -- reflection-heavy code may break. Use `[DynamicDependency]` annotations.
+Enabled by default when publishing WASM. Test the published app -- reflection-heavy code may break. Use `[DynamicDependency]` annotations.
 
 ### Virtualization
 
@@ -232,12 +237,12 @@ Prefer `EventCallback` over `Action` -- `EventCallback` auto-calls `StateHasChan
 Defer heavy assemblies (PDF generators, chart libraries) until first use:
 
 ```xml
-<BlazorWebAssemblyLazyLoad Include="HeavyChartLib.dll" />
+<BlazorWebAssemblyLazyLoad Include="HeavyChartLib.wasm" />
 ```
 
 ### Compression
 
-Brotli compression enabled by default for WASM publish. Ensure server serves `.br` files.
+Publish produces compressed assets by default. Ensure the server sends the `.br` files (`MapStaticAssets` does on .NET 9+).
 
 ---
 
@@ -276,7 +281,7 @@ builder.Services.AddAuthentication(...)
 
 - **Static SSR**: Standard ASP.NET Core auth. `HttpContext` available. Cookies and redirects work.
 - **Interactive Server**: `HttpContext` not available. Use `AuthenticationStateProvider`.
-- **Interactive WASM**: Auth state serialized from server. Use `PersistentAuthenticationStateProvider` (.NET 8) or simplified serialization (.NET 9+).
+- **Interactive WASM**: Auth state serialized from server with `AddAuthenticationStateSerialization` (.NET 9+). .NET 8 templates used a hand-written `PersistentAuthenticationStateProvider`.
 
 ```csharp
 // .NET 9+ simplified auth serialization

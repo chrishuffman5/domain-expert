@@ -1,7 +1,9 @@
 
 # Blazor .NET 8
 
-This reference covers Blazor on .NET 8 (LTS, supported until November 2026). .NET 8 unified Blazor Server and Blazor WebAssembly into a single Blazor Web App programming model. The headline change is the render mode system.
+**Out of support since 2026-11-10** (LTS, released 2023-11-14, final patch 8.0.34). Upgrade to .NET 10 (LTS) or 11; use this file only to maintain or migrate existing apps.
+
+.NET 8 unified Blazor Server and Blazor WebAssembly into a single Blazor Web App programming model. The headline change is the render mode system.
 
 ## Render Mode System
 
@@ -69,38 +71,37 @@ Disable selectively: `[StreamRendering(enabled: false)]`. Integrates with enhanc
 
 **Enhanced navigation** updates only changed DOM regions on navigation instead of a full page reload, giving Static SSR apps a SPA-like feel. Enabled automatically when `blazor.web.js` is loaded. Opt out per link: `data-enhance-nav="false"`.
 
-**Enhanced form handling** allows `<form>` elements to submit without full page reloads:
+**Enhanced form handling** posts forms with `fetch` and patches the DOM. Use `Enhance` on `EditForm` or `data-enhance` on a `<form>`:
 
 ```razor
-<form method="post" @formname="contact" @onsubmit="Submit" data-enhance>
-    <input name="email" type="email" />
+<EditForm Model="Model" FormName="contact" OnValidSubmit="Submit" Enhance>
+    <DataAnnotationsValidator />
+    <InputText @bind-Value="Model!.Email" />
     <button type="submit">Send</button>
-</form>
+</EditForm>
 
 @code {
     [SupplyParameterFromForm] private ContactModel? Model { get; set; }
 
-    private async Task Submit()
-    {
-        await EmailService.SendAsync(Model!.Email);
-    }
+    protected override void OnInitialized() => Model ??= new();
+    private async Task Submit() => await EmailService.SendAsync(Model!.Email);
 }
 ```
 
-`[SupplyParameterFromForm]` binds form data to component properties. `data-enhance` attribute enables AJAX submission.
+A plain `<form method="post" @formname="...">` needs `<AntiforgeryToken />` inside it (`EditForm` adds the token itself). `Input*` components work only inside `EditForm`.
 
 ---
 
 ## QuickGrid Component
 
-First-party virtualized data grid. Supports sorting, paging, and virtualization. Works with `IQueryable<T>` and async `GridItemsProvider<T>`.
+First-party data grid with sorting, paging and virtualization. Works with `IQueryable<T>` and async `GridItemsProvider<T>`.
 
 ```bash
 dotnet add package Microsoft.AspNetCore.Components.QuickGrid
 ```
 
 ```razor
-<QuickGrid Items="@people.AsQueryable()" Pagination="@pagination" Virtualize="true">
+<QuickGrid Items="@people.AsQueryable()" Pagination="@pagination">
     <PropertyColumn Property="@(p => p.Name)" Sortable="true" />
     <PropertyColumn Property="@(p => p.Age)" Sortable="true" />
     <TemplateColumn Title="Actions">
@@ -114,7 +115,7 @@ dotnet add package Microsoft.AspNetCore.Components.QuickGrid
 }
 ```
 
-`PropertyColumn` auto-generates from property expression. `TemplateColumn` allows custom cell content. `Virtualize="true"` renders only visible rows.
+`PropertyColumn` auto-generates from property expression. `TemplateColumn` allows custom cell content. For large sets without a paginator, set `Virtualize="true"` instead to render only visible rows.
 
 ---
 
@@ -142,8 +143,10 @@ Pages project content into named slots defined in layouts -- without cascading p
 Prevents double-fetching during prerender-to-interactive transition:
 
 ```csharp
+@implements IDisposable
 @inject PersistentComponentState AppState
 
+@code {
 private WeatherData[]? forecasts;
 private PersistingComponentStateSubscription _subscription;
 
@@ -161,6 +164,7 @@ private Task Persist()
 }
 
 public void Dispose() => _subscription.Dispose();
+}
 ```
 
 ---
@@ -177,25 +181,6 @@ protected override async Task OnInitializedAsync()
 }
 ```
 
-### Static SSR with Enhanced Interactivity
-
-Combine Static SSR pages with Enhanced Forms and `[StreamRendering]` for server-rendered apps that feel responsive without any interactive runtime:
-
-```razor
-@page "/contact"
-@attribute [StreamRendering]
-
-<form method="post" @formname="contact" @onsubmit="Submit" data-enhance>
-    <InputText @bind-Value="Model!.Email" />
-    <button type="submit">Send</button>
-</form>
-
-@code {
-    [SupplyParameterFromForm] private ContactModel? Model { get; set; }
-    private async Task Submit() { /* ... */ }
-}
-```
-
 ---
 
 ## Migration Notes
@@ -206,3 +191,12 @@ Combine Static SSR pages with Enhanced Forms and `[StreamRendering]` for server-
 - `@rendermode` directive is new -- all components are Static SSR by default.
 - `Program.cs` uses `AddRazorComponents()` chain instead of `AddServerSideBlazor()`.
 - Enhanced navigation replaces manual SPA routing for static pages.
+
+## Upgrading off .NET 8
+
+Follow `dotnet-10.md` (LTS) or `dotnet-11.md`; read each intermediate migration step. `MapStaticAssets`, constructor injection and `RendererInfo` do not exist on .NET 8.
+
+## Sources
+
+- https://github.com/dotnet/core/blob/main/releases.md and release-notes/releases-index.json. Fetched 2026-12-25.
+- https://learn.microsoft.com/en-us/aspnet/core/blazor/forms/. Fetched 2026-12-25.

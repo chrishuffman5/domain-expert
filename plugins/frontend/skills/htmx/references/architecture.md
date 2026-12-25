@@ -1,6 +1,6 @@
 # HTMX Architecture Reference
 
-Deep reference for HTMX 2.x attributes, swap strategies, out-of-band swaps, request/response model, and extensions.
+Attributes, swap strategies, out-of-band swaps, request/response model and extensions. Shown for htmx 4; **2.x** marks differences. Full lists: `versions/4.md`, `versions/2.md`.
 
 ---
 
@@ -18,7 +18,7 @@ When activated, HTMX sends the HTTP request and swaps the response HTML into the
 
 ### hx-trigger
 
-Controls what event initiates the request. Default: `click` for most elements, `change` for inputs, `submit` for forms.
+Controls what event initiates the request. Default: `change` for inputs, textareas and selects, `submit` for forms, `click` otherwise.
 
 **Event-based:**
 ```html
@@ -34,10 +34,11 @@ hx-trigger="click changed"                <!-- only if value changed -->
 hx-trigger="keyup delay:300ms"            <!-- debounce 300ms -->
 hx-trigger="keyup changed delay:300ms"    <!-- debounce + only if changed -->
 hx-trigger="click throttle:2s"            <!-- at most once per 2s -->
-hx-trigger="click queue:last"             <!-- queue only the last request -->
+hx-trigger="click queue:last"             <!-- 2.x only; on 4 use hx-sync="this:queue last" -->
 hx-trigger="click from:document"          <!-- listen on different element -->
 hx-trigger="click consume"                <!-- stop event propagation -->
 hx-trigger="click target:.btn"            <!-- filter by target selector -->
+hx-trigger="keyup from:'closest form'"    <!-- 4 quotes selectors with spaces -->
 ```
 
 **Special triggers:**
@@ -57,7 +58,7 @@ hx-trigger="keyup, change"               <!-- keyup OR change -->
 
 ### hx-target
 
-Specifies which element receives swapped content. Default: the element itself.
+Specifies which element receives swapped content. Default: the element itself. Children inherit it only with `hx-target:inherited` on 4.
 
 ```html
 hx-target="#result"                <!-- CSS ID selector -->
@@ -83,6 +84,7 @@ hx-swap="beforeend"       <!-- insert as last child (append) -->
 hx-swap="afterend"        <!-- insert after target -->
 hx-swap="delete"          <!-- delete target, ignore response -->
 hx-swap="none"            <!-- no DOM change -->
+hx-swap="innerMorph"      <!-- 4: morph children; also outerMorph, textContent -->
 ```
 
 **Modifiers:**
@@ -91,7 +93,7 @@ hx-swap="innerHTML swap:500ms"                <!-- wait before swapping -->
 hx-swap="innerHTML settle:300ms"              <!-- wait before removing settling class -->
 hx-swap="innerHTML scroll:top"                <!-- scroll target to top -->
 hx-swap="outerHTML transition:true"           <!-- use View Transitions API -->
-hx-swap="beforeend scroll:#container:bottom"  <!-- combined modifiers -->
+hx-swap="beforeend scroll:bottom scrollTarget:#container"  <!-- 2.x: scroll:#container:bottom -->
 ```
 
 ### CSS Lifecycle Classes
@@ -130,34 +132,32 @@ hx-swap-oob="afterbegin"    <!-- prepends to element -->
 
 ## Request/Response Model
 
-### Request Headers (sent by HTMX)
+### Request Headers
 
-| Header | Value | Description |
+| Header | htmx 4 | 2.x |
 |---|---|---|
-| `HX-Request` | `true` | Always sent; detect HTMX requests server-side |
-| `HX-Trigger` | element ID | ID of triggering element |
-| `HX-Trigger-Name` | name attr | Name attribute of triggering element |
-| `HX-Target` | element ID | ID of target element |
-| `HX-Current-URL` | URL | Current browser URL |
-| `HX-Boosted` | `true` | Request via hx-boost |
+| `HX-Request` | `true` | `true` |
+| `HX-Current-URL` | current URL | same |
+| `HX-Boosted` | on boosted requests | same |
+| Source element | `HX-Source: button#save` | `HX-Trigger` (ID), `HX-Trigger-Name` |
+| `HX-Target` | `div#results` | ID only |
+| `HX-Request-Type` | `full` or `partial` | not sent |
+| `HX-History-Restore-Request` | on history refetch | on history cache miss |
 
-### Response Headers (sent by server)
+### Response Headers
 
-| Header | Value | Effect |
-|---|---|---|
-| `HX-Trigger` | event name or JSON | Fire client-side event after swap |
-| `HX-Trigger-After-Settle` | event name or JSON | Fire event after settle phase |
-| `HX-Trigger-After-Swap` | event name or JSON | Fire event after swap phase |
-| `HX-Redirect` | URL | Client-side redirect (no swap) |
-| `HX-Reswap` | swap strategy | Override hx-swap for this response |
-| `HX-Retarget` | CSS selector | Override hx-target for this response |
-| `HX-Push-Url` | URL or `false` | Push URL to browser history |
-| `HX-Replace-Url` | URL or `false` | Replace URL in browser history |
-| `HX-Refresh` | `true` | Force full page refresh |
+| Header | Effect |
+|---|---|
+| `HX-Trigger` | Fire client events (name or JSON) |
+| `HX-Location` | Client-side navigation without full reload |
+| `HX-Redirect` | Full redirect |
+| `HX-Refresh: true` | Reload the page |
+| `HX-Retarget` / `HX-Reswap` / `HX-Reselect` | Override target, swap, selection |
+| `HX-Push-Url` / `HX-Replace-Url` | Update history |
+| `HX-Trigger-After-Swap` / `-After-Settle` | 2.x only |
 
-HTTP 204 No Content: HTMX performs no swap.
+204 and 304 do not swap. 4xx/5xx swap on 4, not on 2.x.
 
-**HX-Trigger with JSON (multiple events with data):**
 ```
 HX-Trigger: {"itemAdded": {"id": 42, "name": "Widget"}, "cartUpdated": true}
 ```
@@ -166,55 +166,25 @@ HX-Trigger: {"itemAdded": {"id": 42, "name": "Widget"}, "cartUpdated": true}
 
 ## Extensions
 
-Extensions are separate scripts. Include after htmx, activate with `hx-ext`.
+Include the script after htmx. 4 needs nothing else; **2.x** also needs `hx-ext`.
 
-**SSE (Server-Sent Events):**
+| Need | htmx 4 | 2.x |
+|---|---|---|
+| Server-Sent Events | `hx-sse:connect="/s"` (`ext/hx-sse.min.js`) | `hx-ext="sse" sse-connect="/s" sse-swap="update"` |
+| WebSockets | `hx-ws:connect`, `hx-ws:send` | `hx-ext="ws" ws-connect`, `ws-send` |
+| Morphing | built in | `idiomorph`, `hx-ext="morph"` |
+| Per-status targets | `hx-status:422="target:#e"` (core) | `response-targets`, `hx-target-422` |
+| Preload | `hx-preload` | `hx-ext="preload"`, `preload` |
+| Head merging | `hx-head` | `head-support` |
+| Loading UI | `hx-indicator`, `hx-disable`, `hx-pending` | `loading-states` |
+
 ```html
-<script src="https://unpkg.com/htmx-ext-sse@2.2.1/sse.js"></script>
-<div hx-ext="sse" sse-connect="/stream" sse-swap="update">
-  <div id="live-data">Waiting...</div>
+<!-- htmx 2.x -->
+<script src="https://cdn.jsdelivr.net/npm/htmx-ext-sse@2.2.4/dist/sse.min.js"></script>
+<div hx-ext="sse" sse-connect="/stream" sse-swap="update">Waiting...</div>
+
+<div hx-ext="response-targets">
+  <button hx-get="/data" hx-target="#success" hx-target-422="#error-msg">Load</button>
+  <div id="success"></div><div id="error-msg"></div>
 </div>
-```
-
-**WebSocket:**
-```html
-<div hx-ext="ws" ws-connect="/ws/chat">
-  <div id="chat-messages"></div>
-  <form ws-send>
-    <input name="message" />
-    <button type="submit">Send</button>
-  </form>
-</div>
-```
-
-**Idiomorph (morphing):** Intelligent DOM merging preserving focus, scroll, input values, animations:
-```html
-<script src="https://unpkg.com/idiomorph/dist/idiomorph-ext.min.js"></script>
-<div hx-get="/component" hx-swap="morph:innerHTML">
-```
-
-**response-targets:** Map HTTP status codes to different targets:
-```html
-<div hx-ext="response-targets"
-     hx-get="/data"
-     hx-target="#success"
-     hx-target-422="#error-msg"
-     hx-target-500="#server-error">
-```
-
-**preload:** Preload links on mouseenter:
-```html
-<body hx-ext="preload">
-<a href="/page" preload>Fast link</a>
-```
-
-**loading-states:** Manage loading UI:
-```html
-<button hx-ext="loading-states" hx-post="/submit"
-        data-loading-disable>Submit</button>
-```
-
-**head-support:** Merge `<head>` content from responses:
-```html
-<body hx-ext="head-support">
 ```

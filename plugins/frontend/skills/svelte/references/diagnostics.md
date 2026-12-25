@@ -1,19 +1,31 @@
 # Svelte/SvelteKit Diagnostics Reference
 
-> Troubleshooting guide for compiler errors, SSR issues, and runes migration. Last updated: 2026-04.
+> Troubleshooting guide for compiler errors, SSR issues, and runes migration. Last updated: 2026-12-25. Codes are linkable as `https://svelte.dev/e/<code>`.
 
 ---
 
-## 1. Compiler Errors
+## 1. Compiler and Runtime Errors
 
-| Error | Cause | Fix |
+| Code | Cause | Fix |
 |---|---|---|
-| "Rune-like symbol outside runes mode" | `$state`/`$derived` used without runes enabled | Enable globally: `compilerOptions: { runes: true }` in `svelte.config.js`, or per-file: `<svelte:options runes={true} />` |
-| "Cannot use $props() outside component initialization" | `$props()` called inside function or conditional | Move to top level of `<script>` |
-| "bind: on non-bindable prop" | Parent uses `bind:value` but child lacks `$bindable` | Declare `let { value = $bindable() } = $props()` in child |
-| Snippet/slot confusion | Mixing Svelte 4 `<slot />` with runes mode | Use `{@render children()}` instead of `<slot />` |
-| "Cannot import $env/static/private in client code" | Private env imported in browser-accessible module | Move import to `+page.server.js` or `src/lib/server/` |
-| "Component not found" | Missing or misspelled import | Check import path; SvelteKit does not auto-import components |
+| `rune_outside_svelte` | rune in a plain `.js`/`.ts` file | rename to `.svelte.js`/`.svelte.ts` |
+| `legacy_export_invalid`, `legacy_reactive_statement_invalid` | `export let` or `$:` in runes mode | `$props()`, `$derived`, `$effect` |
+| `props_invalid_placement` | `$props()` not at component top level | move it |
+| `bind_not_bindable` (runtime) | parent binds a prop the child did not mark | `let { value = $bindable() } = $props()` |
+| `slot_snippet_conflict` | `<slot>` and `{@render}` in one component | use `{@render}` |
+| `derived_invalid_export`, `state_invalid_export` | module exports derived or reassigned state | export an object, class instance or getter |
+| `experimental_async` | `await` in markup or script without the flag | enable `compilerOptions.experimental.async`, or use a load function |
+| `state_unsafe_mutation` | state written inside `$derived` or markup | move the write to an event handler |
+| `effect_update_depth_exceeded` | effect reads and writes the same state | use `$derived` |
+
+Deprecation warnings since 5.62 (`action_deprecated`, `legacy_mode_deprecated`, `const_tag_deprecated` and others) do not fail builds; see `references/versions/svelte-5.md`.
+
+### SvelteKit 3 build errors after an upgrade
+
+| Code | Fix |
+|---|---|
+| `config_file_unsupported` | delete `svelte.config.js`; pass options to `sveltekit()` |
+| `config_option_removed_check_origin` | use `csrf.trustedOrigins` |
 
 ---
 
@@ -25,7 +37,7 @@ These globals do not exist in Node.js:
 
 ```svelte
 <script>
-  import { browser } from '$app/environment';
+  import { browser } from '$app/env'; // Kit 2: $app/environment
 
   // Safe: $effect runs only in browser
   $effect(() => {
@@ -59,7 +71,7 @@ Dynamic import inside `onMount`:
 
 ### Hydration Mismatches
 
-Logged as `"hydration mismatch"`. Common causes:
+Logged as `hydration_mismatch`. Common causes:
 - `Date.now()` / `Math.random()` during render
 - Browser extension DOM modifications
 - Different locale formatting on server vs client
@@ -144,10 +156,10 @@ Auto-subscription `$myStore` still works but may not behave as expected inside r
 | Issue | Cause | Fix |
 |---|---|---|
 | 404 on direct URL access (static) | No HTML file for client route | `adapter({ fallback: '200.html' })` |
-| CSRF error on form POST | Origin header validation | Set `ORIGIN` env var; or disable in test config |
+| CSRF error on form POST | Origin mismatch, often behind a proxy | `paths.origin` or `ORIGIN`; `csrf.trustedOrigins` for other callers |
 | Stale `PageData` types | Generated types out of date | Restart dev server or `npx svelte-kit sync` |
 | Load not re-running | Params/URL unchanged | Use `depends()` + `invalidate()`, or `invalidateAll()` |
-| Server code leaking to client | Import from `$lib/server/` in client | Move import to server-only module |
+| "Cannot import server-only module" | client code imports a `server` module | move the import into a load function, action or endpoint |
 | `fetch` relative URL in server load | Server has no origin context | Use absolute URL or SvelteKit's `fetch` argument |
 
 ### Error Pages
@@ -155,16 +167,16 @@ Auto-subscription `$myStore` still works but may not behave as expected inside r
 ```svelte
 <!-- src/routes/+error.svelte -->
 <script>
-  import { page } from '$app/stores';
+  import { page } from '$app/state'; // $app/stores is removed in Kit 3
 </script>
 
-<h1>{$page.status}</h1>
-<p>{$page.error?.message}</p>
+<h1>{page.status}</h1>
+<p>{page.error?.message}</p>
 ```
 
 ### Debug Techniques
 
-1. **Compiler warnings:** Check terminal output during dev for Svelte warnings
+1. **Compiler warnings:** (`npx svelte-check` in CI) Check terminal output during dev for Svelte warnings
 2. **Type generation:** Run `npx svelte-kit sync` to refresh `./$types`
 3. **SSR output:** View page source to verify server-rendered HTML
 4. **Network tab:** Check that load data arrives as JSON payload, not full page reload

@@ -11,7 +11,7 @@ Guidelines for progressive enhancement, backend integration, scripting companion
 Apply `hx-boost="true"` to `<body>` or a container. All `<a>` and `<form>` elements within scope use HTMX AJAX, swapping only the `<body>` and updating the URL via pushState. The page works without JavaScript.
 
 ```html
-<body hx-boost="true">
+<body hx-boost:inherited="true">  <!-- 2.x: hx-boost="true" -->
   <a href="/about">About</a>          <!-- AJAX navigation -->
   <form method="post" action="/save">  <!-- AJAX submit -->
     <input name="title" />
@@ -71,7 +71,7 @@ Structure templates so a partial can be rendered standalone or embedded in a ful
 </ul>
 ```
 
-The view checks `HX-Request` and returns the partial or the full page.
+The view checks `HX-Request` and returns the partial or the full page. Send `Vary: HX-Request`. On 4 use `HX-Request-Type` (`full` for body-level requests such as boosted links). On 2.x set `htmx.config.historyRestoreAsHxRequest = false` so history restores get the full page.
 
 ### Response Headers for Server-Driven Control
 
@@ -93,14 +93,16 @@ Return 204 No Content when the server processes a request but no DOM change is n
 def delete_item(request, pk):
     item = get_object_or_404(Item, pk=pk)
     item.delete()
-    return HttpResponse(status=204)  # hx-swap="delete" handles removal
+    return HttpResponse("")  # 200 and empty, so hx-swap="delete" runs
 ```
+
+A 204 skips the swap entirely, so never use it when the client must remove an element.
 
 ---
 
 ## Scripting Companions
 
-### Alpine.js (Recommended)
+### Alpine.js
 
 Alpine handles client-only state (dropdowns, toggles, form validation) without server round-trips. Complementary to HTMX:
 
@@ -115,7 +117,7 @@ Alpine handles client-only state (dropdowns, toggles, form validation) without s
 
 ### Hyperscript
 
-Authored by the HTMX team. Readable event/behavior DSL in HTML attributes:
+From the htmx project. Readable event/behavior DSL in HTML attributes:
 
 ```html
 <button _="on click toggle .hidden on #menu">Toggle</button>
@@ -125,13 +127,18 @@ Authored by the HTMX team. Readable event/behavior DSL in HTML attributes:
 ### Vanilla JS + HTMX Events
 
 ```javascript
-// Re-initialize third-party libraries after swap
-document.addEventListener("htmx:afterSwap", function(evt) {
-  initDatePickers(evt.detail.target);
-  initTooltips(evt.detail.target);
+// Initialize third-party libraries on new content (both lines)
+htmx.onLoad(function(elt) {
+  initDatePickers(elt);
+  initTooltips(elt);
 });
 
-// Add custom headers to all requests
+// Add custom headers to all requests: htmx 4
+document.addEventListener("htmx:config:request", function(evt) {
+  evt.detail.ctx.request.headers["X-Custom-Header"] = "value";
+});
+
+// htmx 2.x
 document.addEventListener("htmx:configRequest", function(evt) {
   evt.detail.headers["X-Custom-Header"] = "value";
 });
@@ -143,57 +150,45 @@ document.addEventListener("htmx:configRequest", function(evt) {
 
 ### CSRF Tokens
 
-HTMX sends cookies automatically but CSRF tokens from meta tags must be forwarded:
+htmx sends cookies automatically; the token must be added. On 4 an attribute on `<body>` reaches child elements only with `:inherited`.
 
-**Django (global via hx-headers on body):**
+**Django:**
 ```html
-<body hx-headers='{"X-CSRFToken": "{{ csrf_token }}"}'>
+<body hx-headers:inherited='{"X-CSRFToken": "{{ csrf_token }}"}'>   <!-- 2.x: hx-headers -->
 ```
 
 **Rails:**
 ```html
-<body hx-headers='{"X-CSRF-Token": "<%= form_authenticity_token %>"}'>
+<body hx-headers:inherited='{"X-CSRF-Token": "<%= form_authenticity_token %>"}'>
 ```
 
-**ASP.NET (per-form, token in form field):**
+**ASP.NET (token in a form field):**
 ```html
 <form hx-post="/save">@Html.AntiForgeryToken()<button>Save</button></form>
 ```
 
-**Meta-tag approach (any backend):**
-```html
-<meta name="csrf-token" content="{{ csrf_token }}">
-<script>
-  document.body.setAttribute("hx-headers",
-    JSON.stringify({"X-CSRFToken": document.querySelector('meta[name="csrf-token"]').content}));
-</script>
-```
+`hx-delete` on 4 does not send the form's fields, so send the token as a header for deletes.
 
-### selfRequestsOnly (HTMX 2.0 Default)
+### Request origins
 
-HTMX 2.0 blocks cross-origin AJAX requests by default. Enable for APIs on other origins:
+| | htmx 4 | htmx 2.x |
+|---|---|---|
+| Default | `htmx.config.mode = "same-origin"` | `htmx.config.selfRequestsOnly = true` |
+| Allow cross-origin | `htmx.config.mode = "cors"` | `selfRequestsOnly = false`, filter in `htmx:validateUrl` |
 
-```javascript
-htmx.config.selfRequestsOnly = false;
-htmx.config.allowedHosts = ["api.example.com"];
-```
+Pair either with CSP `connect-src`.
 
-### Content Security Policy
+### Content injection and CSP
 
-HTMX executes no `eval`. A strict CSP is compatible as long as the HTMX script is allowed (via hash or nonce). `hx-on` handlers execute within the page's existing JS context.
+- Escape all user content. Wrap untrusted HTML in `hx-ignore` (**2.x:** `hx-disable`).
+- `hx-on`, `js:` values and trigger filters use `Function`/`eval`. Under a CSP without `unsafe-eval` they do not run; plain requests still work. On 4 the `hx-csp` extension offers a nonce-based alternative. On 2.x set `allowEval = false` and `allowScriptTags = false` when unused.
 
 ### Auth Token Forwarding
 
+Prefer `HttpOnly` cookies. If a header is required:
+
 ```html
 <div hx-headers='{"Authorization": "Bearer token-here"}' hx-get="/api/data">
-```
-
-Or globally via event listener:
-```javascript
-document.addEventListener("htmx:configRequest", function(evt) {
-  const token = localStorage.getItem("authToken");
-  if (token) evt.detail.headers["Authorization"] = `Bearer ${token}`;
-});
 ```
 
 ---
@@ -219,4 +214,4 @@ The `htmx-indicator` class hides the element by default and shows it during requ
 
 ### Avoid Deep Nesting of hx- Attributes
 
-Keep HTMX attributes close to the triggering element. Inheritance via `hx-target` on ancestors is convenient but can be confusing. Be explicit when clarity matters.
+Keep HTMX attributes close to the triggering element. Use `:inherited` (implicit on 2.x) only to remove real duplication.

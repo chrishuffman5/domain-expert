@@ -69,18 +69,18 @@ public void Dispose() => _subscription.Dispose();
 
 ---
 
-## [PersistentState] Attribute (.NET 10)
+## [PersistentState] Attribute (.NET 10+, preferred)
 
-Declarative shorthand replacing the PersistentComponentState boilerplate:
+Declarative replacement for the boilerplate above. It works on public properties only and has no key parameter (use `@key` on repeated components).
 
 ```csharp
-[PersistentState] private WeatherData[]? forecasts;
+[PersistentState] public WeatherData[]? Forecasts { get; set; }
 
 protected override async Task OnInitializedAsync()
-    => forecasts ??= await WeatherService.GetForecastAsync();
+    => Forecasts ??= await WeatherService.GetForecastAsync();
 ```
 
-Multiple `[PersistentState]` fields coexist in one component. Custom key: `[PersistentState(Key = "my-key")]`.
+From .NET 10 the same attribute also restores data when an Interactive Server circuit is paused or lost (`../versions/dotnet-10.md`).
 
 ---
 
@@ -124,7 +124,7 @@ Or use Blazored.LocalStorage for a typed, injectable abstraction.
 
 | Render Mode | Scoped Service Scope | Persistence Strategy |
 |---|---|---|
-| Static SSR | Per HTTP request | Enhanced Forms, URL state |
-| Interactive Server | Per circuit | Scoped services, PersistentComponentState |
+| Static SSR | Per HTTP request | Forms, URL state; TempData and session (.NET 11) |
+| Interactive Server | Per circuit | Scoped services, `[PersistentState]` |
 | Interactive WASM | Per session (singleton) | Scoped services, localStorage |
-| Interactive Auto | Per circuit then per session | PersistentComponentState for handoff |
+| Interactive Auto | Per circuit then per session | `[PersistentState]` for handoff |

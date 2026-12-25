@@ -1,6 +1,19 @@
 # Nuxt Data Fetching Patterns
 
-> useFetch vs useAsyncData vs $fetch decision tree and SSR patterns. Last updated: 2026-04.
+> useFetch vs useAsyncData vs $fetch decision tree and SSR patterns. Checked 2026-12-25 (Nuxt 4.7.1).
+
+---
+
+## 0. Semantics (Nuxt 4)
+
+- `data` is a `shallowRef` (`deep: true` to opt in). `data` and `error` default to `undefined`.
+- `status`: `idle | pending | success | error`. `pending` is true only while `status` is `pending`.
+- Auto keys are per call site: the same URL in two components is two requests. Pass `key` to share.
+- Same key shares `data`/`error`/`status`; data is dropped when the last user unmounts.
+- Refs or getters in URL, `query`, `body` or key refetch automatically (`watch: false` disables).
+- `dedupe` is `'cancel'` (default) or `'defer'`.
+- Version-gated options: `timeout` (4.2), `enabled` (4.5), `serialize` (4.6), factory addons (4.6).
+- `await` blocks client navigation until resolved. SSR waits for the data with or without it.
 
 ---
 
@@ -10,7 +23,7 @@
 Is this a simple HTTP fetch to a known URL?
 |
 +- YES -> Does the URL have reactive params?
-|         +- YES -> useFetch('/api/path', { query: reactiveRef, watch: [reactiveRef] })
+|         +- YES -> useFetch('/api/path', { query: { q: reactiveRef } })
 |         +- NO  -> useFetch('/api/path')
 |
 +- NO -> Is the source non-HTTP (DB, file, complex logic)?
@@ -22,7 +35,7 @@ Is this a simple HTTP fetch to a known URL?
 USE $fetch ONLY in:
   - Event handlers (button click, form submit)
   - server/api/ route handlers
-  - onMounted with { server: false }
+  - client-only callbacks (onMounted, watchers)
 
 ADD lazy: true when data is not critical for initial render.
 ADD pick/transform when API returns large objects (reduces HTML payload).
@@ -44,10 +57,10 @@ const { data, status, error, refresh } = await useFetch('/api/users')
 ```ts
 const { data } = await useFetch('/api/products', {
   method: 'GET',
-  query: { page: currentPage.value, limit: 20 },
+  query: { page: currentPage, limit: 20 },  // pass the ref so it refetches
   pick: ['id', 'title', 'price'],     // reduce payload
   transform: (res) => res.products,    // unwrap response
-  watch: [currentPage],               // re-fetch on change
+  enabled: () => currentPage.value > 0,   // 4.5+
   lazy: false,                         // block navigation (default)
   server: true,                        // run on server (default)
 })
@@ -59,7 +72,7 @@ const { data } = await useFetch('/api/products', {
 interface User { id: number; name: string; email: string }
 
 const { data } = await useFetch<User[]>('/api/users')
-// data.value is Ref<User[] | null>
+// data is Ref<User[] | undefined>
 ```
 
 ### Conditional Fetch
@@ -135,15 +148,15 @@ const [{ data: user }, { data: posts }, { data: comments }] = await Promise.all(
 ### Client-Side
 
 ```ts
-const { data, error } = await useFetch('/api/users')
+const { data, error, refresh } = await useFetch('/api/users')
 
-// error.value shape: { statusCode, statusMessage, data }
+// error.value: { status, statusText, data } or undefined
 ```
 
 ```vue
 <template>
   <div v-if="error" class="error">
-    <p>{{ error.statusCode }}: {{ error.statusMessage }}</p>
+    <p>{{ error.status }}: {{ error.statusText }}</p>
     <button @click="refresh()">Retry</button>
   </div>
   <div v-else-if="data">
@@ -160,8 +173,8 @@ export default defineEventHandler(async () => {
   const users = await db.users.findMany()
   if (!users.length) {
     throw createError({
-      statusCode: 404,
-      statusMessage: 'No users found',
+      status: 404,
+      statusText: 'No users found',
       data: { hint: 'Check your database connection' }
     })
   }
@@ -192,8 +205,19 @@ const { data } = await useAsyncData(
   () => `products-${category.value}-${page.value}`,
   () => $fetch('/api/products', { query: { category: category.value, page: page.value } })
 )
-// New key = new fetch; old cache entry kept until garbage collected
+// New key = new fetch; the old entry is dropped when nothing uses it
 ```
+
+---
+
+## Custom instances (4.4+)
+
+```ts
+// app/composables/useApiFetch.ts
+export const useApiFetch = createUseFetch({ baseURL: '/api' })
+```
+
+Use `createUseFetch` / `createUseAsyncData`; do not write a wrapper function named `useFetch`.
 
 ---
 

@@ -1,6 +1,6 @@
 # Composition API Patterns
 
-> Composable design, ref vs reactive, provide/inject, effectScope. Last updated: 2026-04.
+> Composable design, ref vs reactive, provide/inject, effectScope. Checked 2026-12-25 against Vue 3.5.
 
 ---
 
@@ -190,7 +190,7 @@ const { notify } = inject(NotificationKey)!
 Groups reactive effects for bulk disposal. Used internally by components but useful for non-component contexts (testing, libraries).
 
 ```ts
-import { effectScope, ref, watchEffect } from 'vue'
+import { effectScope, ref, watch, watchEffect } from 'vue'
 
 const scope = effectScope()
 
@@ -257,6 +257,7 @@ export function useFetch<T>(url: MaybeRefOrGetter<string>) {
 ### With watch + Abort (Explicit Source)
 
 ```ts
+// import { ref, watch, onWatcherCleanup, type Ref } from 'vue'
 export function useFetchExplicit<T>(url: Ref<string>) {
   const data = ref<T | null>(null)
   const loading = ref(false)

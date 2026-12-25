@@ -6,7 +6,11 @@ license: MIT
 
 # React
 
-This skill covers React across all supported versions (18 and 19), including:
+This skill covers React 18 and 19.
+
+**Current stable: React 19.3.1 (as of 2026-12-25).** 19.3.0 shipped 2026-09-09; the last 18.x release is 18.3.1 (2024-04-26). React publishes no end-of-life dates.
+
+Topics:
 
 - Function components, JSX compilation, pure rendering model, and composition patterns
 - Hooks system: rules, core hooks, custom hooks, dependency arrays, stale closures
@@ -16,7 +20,8 @@ This skill covers React across all supported versions (18 and 19), including:
 - Context API: creating/consuming context, performance implications, selectors
 - Error boundaries (class-only API) and React 19 improved error reporting
 - Rendering environments: client (`createRoot`), server (streaming SSR), static (`prerender`), hydration
-- React Compiler (React 19): automatic memoization, opt-in/out directives, ESLint plugin
+- React Compiler 1.0 (React 17+): automatic memoization, directives, lint rules
+- React 19.2/19.3: `<Activity>`, `useEffectEvent`, `<ViewTransition>`, Fragment Refs, `browser()`, Performance Tracks
 - Actions (React 19): `useActionState`, `useOptimistic`, `useFormStatus`, form actions
 - Server Components: RSC model, `"use client"` / `"use server"` directives, serialization, Server Actions
 - Document metadata (React 19): `<title>`, `<meta>`, `<link>` hoisting, stylesheet precedence, resource preloading
@@ -39,7 +44,9 @@ When you receive a request:
    - **Server Components** -- Use the `react-server-components` skill
    - **Configuration** -- Reference `assets/tsconfig.json` or `assets/vite.config.ts`
 
-2. **Identify version** -- Determine whether the user is on React 18 or 19. If unclear, ask. Version matters for available hooks, Compiler support, Server Component stability, and API shape.
+2. **Identify version** -- Determine the major and, on 19, the minor and patch. If unclear, ask. Version matters for available APIs (19.2, 19.3), Server Component security, and API shape. The Compiler also runs on 17 and 18.
+
+   Always check the RSC patch level on any app using a framework or bundler with Server Components: require 19.0.9, 19.1.10, 19.2.9 or 19.3.1 or later (critical RCE fixed 2026-10-14). See the `react-server-components` skill.
 
 3. **Load context** -- Read the relevant reference file for deep knowledge.
 
@@ -70,7 +77,7 @@ Class components are supported but only recommended for error boundaries (the on
 
 JSX compiles to `jsx()` calls via the automatic runtime (React 17+). No `import React` needed in every file when using `"jsx": "react-jsx"` in tsconfig.
 
-React assumes a pure rendering model: same props + state = same output. React Compiler (19) enforces purity automatically. StrictMode double-invokes render functions in development to surface violations.
+React assumes a pure rendering model: same props + state = same output. React Compiler relies on purity; it skips code its analysis shows breaks the Rules of React, but cannot detect every violation. StrictMode double-invokes render functions in development to surface violations.
 
 Composition over inheritance: components compose by nesting, passing components as props, or using render props. Inheritance is not a React pattern.
 
@@ -88,7 +95,19 @@ Priority lanes (bit flags) classify updates: Sync (discrete input), Default (nor
 
 **Core hooks:** `useState`, `useReducer`, `useEffect`, `useLayoutEffect`, `useContext`, `useRef`, `useMemo`, `useCallback`, `useImperativeHandle`, `useDebugValue`, `useSyncExternalStore`, `useId`, `useTransition`, `useDeferredValue`.
 
-**React 19 hooks:** `useActionState`, `useOptimistic`, `useFormStatus`, `use()`.
+**React 19 hooks:** `useActionState`, `useOptimistic`, `useFormStatus`, `use()`; **19.2** adds `useEffectEvent`.
+
+Use `useEffectEvent` (19.2+) for event-like logic inside an Effect that must read the latest props or state without re-running the Effect. Call it only from Effects, never list it in dependencies, and never use it to silence the lint rule.
+
+```tsx
+const onConnected = useEffectEvent(() => showNotification('Connected', theme));
+useEffect(() => {
+  const connection = createConnection(roomId);
+  connection.on('connected', () => onConnected());
+  connection.connect();
+  return () => connection.disconnect();
+}, [roomId]); // theme changes do not reconnect
+```
 
 **Dependency arrays:** `useEffect`, `useMemo`, `useCallback` re-run when deps change (shallow `Object.is`). Missing deps cause stale closures -- the most common React bug.
 
@@ -154,6 +173,13 @@ function SearchPage() {
 
 `useDeferredValue` defers re-rendering of expensive children. Suspense catches promises and shows fallback UI. Automatic batching applies to all state updates regardless of origin (setTimeout, fetch, native events). `flushSync` opts out of batching.
 
+### Activity, View Transitions, Fragment Refs
+
+- `<Activity mode="visible" | "hidden">` (19.2) hides children with `display: none`, keeps their state, destroys their Effects and renders updates at low priority. Use it instead of `{cond && <Page />}` when state must survive or the next screen should pre-render.
+- `<ViewTransition>` and `addTransitionType` (19.3, DOM only) animate updates made in Transitions, `useDeferredValue` updates and Suspense reveals. Urgent updates do not animate.
+- `<Fragment ref={ref}>` (19.3) gives a `FragmentInstance` (events, focus, observers) without a wrapper element.
+- `use(browser())` from `react-dom` (19.3) inside `<Suspense>` renders the fallback on the server and the component only in the browser. Prefer it to a `mounted` state set in an Effect.
+
 ### Context API
 
 ```tsx
@@ -162,7 +188,7 @@ const ThemeContext = createContext('light');
 // React 18
 <ThemeContext.Provider value="dark"><Page /></ThemeContext.Provider>
 
-// React 19 (simplified)
+// React 19 (.Provider still works; a future version will deprecate it)
 <ThemeContext value="dark"><Page /></ThemeContext>
 ```
 
@@ -175,10 +201,12 @@ Use context for low-frequency data (theme, locale, auth). Use external managers 
 Class-only API. `getDerivedStateFromError` + `componentDidCatch` catch render errors in the subtree.
 
 ```tsx
-class ErrorBoundary extends React.Component {
+type Props = { fallback?: React.ReactNode; children: React.ReactNode };
+
+class ErrorBoundary extends React.Component<Props, { hasError: boolean }> {
   state = { hasError: false };
-  static getDerivedStateFromError(error) { return { hasError: true }; }
-  componentDidCatch(error, info) { logErrorToService(error, info.componentStack); }
+  static getDerivedStateFromError() { return { hasError: true }; }
+  componentDidCatch(error: unknown, info: React.ErrorInfo) { logErrorToService(error, info.componentStack); }
   render() {
     if (this.state.hasError) return this.props.fallback ?? <h2>Something went wrong.</h2>;
     return this.props.children;
@@ -200,7 +228,8 @@ Does not catch event handler errors, async errors outside rendering, or errors i
 | Client | `createRoot` / `hydrateRoot` | Concurrent mode enabled |
 | Streaming SSR (Node) | `renderToPipeableStream` | Streams HTML with Suspense boundaries |
 | Streaming SSR (Edge) | `renderToReadableStream` | Web Streams for Deno/CF Workers/Bun |
-| Static (React 19) | `prerender` / `prerenderToNodeStream` | Waits for all data before emitting HTML |
+| Static (React 19) | `prerender` / `prerenderToNodeStream` (`react-dom/static`) | Waits for all data before emitting HTML |
+| Partial pre-rendering (19.2) | `prerender` + `resume` / `resumeToPipeableStream` / `resumeAndPrerender` | Abort the prerender, store `postponed`, resume later |
 
 Streaming SSR sends the HTML shell immediately. Suspense fallbacks appear first; resolved content streams in with inline `<script>` tags.
 
@@ -238,7 +267,7 @@ Key rules: Server Components cannot use hooks or browser APIs. Client Components
 
 ### React DevTools
 
-Component tree inspector with props/state/context. Profiler with flame chart (render duration) and ranked chart (sort by time). "Why did this render?" toggle. Highlight updates flashes borders on re-rendering components. Hooks inspector shows current values.
+Component tree inspector with props/state/context. React 19.2 also adds Scheduler and Components tracks to the Chrome Performance panel (development and profiling builds). Profiler with flame chart (render duration) and ranked chart (sort by time). "Why did this render?" toggle. Highlight updates flashes borders on re-rendering components. Hooks inspector shows current values.
 
 ## Common Pitfalls
 
@@ -252,7 +281,7 @@ Effects that create subscriptions, timers, or event listeners must return a clea
 Callbacks capture state/props at creation time. If dependency arrays are incomplete, the callback holds old values. Use the `react-hooks/exhaustive-deps` ESLint rule. Use functional updaters for state that changes frequently.
 
 **4. Object/array literals in JSX props**
-`<Comp style={{ color: 'red' }} />` creates a new object every render, defeating `React.memo`. Hoist stable values to module scope or `useMemo`. React Compiler (19) handles this automatically.
+`<Comp style={{ color: 'red' }} />` creates a new object every render, defeating `React.memo`. Hoist stable values to module scope or `useMemo`. React Compiler handles this automatically.
 
 **5. Unstable keys on lists**
 Using array index as key on reorderable lists causes incorrect reconciliation. Use stable, unique identifiers (database IDs, slugs).
@@ -277,17 +306,24 @@ Making layout or provider files Client Components cascades to the entire subtree
 | Version | Reference | What's version-specific |
 |---|---|---|
 | 18 | `references/versions/18.md` | Concurrent rendering, Suspense, streaming SSR, automatic batching, new hooks (`useId`, `useSyncExternalStore`, `useInsertionEffect`), Strict Mode changes, migration to React 19 |
-| 19 | `references/versions/19.md` | Actions, React Compiler 1.0, new hooks (`useActionState`, `useOptimistic`, `useFormStatus`, `use`), ref-as-prop, document metadata, Context as Provider, custom elements, removed APIs |
+| 19 | `references/versions/19.md` | 19.0 to 19.3: Actions, new hooks, Activity, `useEffectEvent`, View Transitions, React Compiler 1.0 setup, removed APIs, security patch levels |
 
 ## Sibling Skill
 
 For deep RSC coverage, use the `react-server-components` skill: rendering model, client/server boundary, serialization constraints, streaming, Server Actions, composition patterns, framework integration, diagnostics.
 
+## Toolchain (as of 2026-12-25)
+
+- Vite 8.4 with `@vitejs/plugin-react` 6.4. The plugin no longer bundles Babel; run React Compiler 1.0 through `@rolldown/plugin-babel` with `reactCompilerPreset()` (see `assets/vite.config.ts`). Its `compiler: true` option (Rust port) is experimental.
+- Lint with `eslint-plugin-react-hooks` 7: `reactHooks.configs.flat.recommended` or `.flat['recommended-latest']`. It replaces `eslint-plugin-react-compiler`.
+- TypeScript 7.1 type-checks React with `@types/react` 19. `typescript-eslint` 8.77 accepts only TypeScript below 6.1: stay on 6.0 where you need type-aware linting.
+- State: TanStack Query 5, Zustand 5, Jotai 3 (ESM only, React 18+, Node 22.12+).
+
 ## Official Vendor Sources
 Cite and fetch only these domains for React; anything else needs owner vetting.
 - Vendor: Meta / React team; runtime for SSR: Node.js
-- Domains: `react.dev`, `github.com/facebook`, `nodejs.org`
-- Key pages: https://react.dev/reference/rsc/use-server, https://react.dev/reference/react/experimental_taintUniqueValue
+- Domains: `react.dev`, `github.com/facebook`, `github.com/vitejs`, `vite.dev`, `github.com/pmndrs`, `nodejs.org`
+- Key pages: https://react.dev/blog/2026/09/09/react-19-3, https://react.dev/blog/2025/10/01/react-19-2, https://react.dev/learn/react-compiler/installation, https://github.com/facebook/react/security/advisories, https://react.dev/reference/rsc/use-server, https://react.dev/reference/react/experimental_taintUniqueValue
 
 ## Post-Quantum Cryptography (PQC)
 
@@ -312,7 +348,7 @@ Load these when you need deep knowledge for a specific area:
 ## Configuration References
 
 - `assets/tsconfig.json` -- Annotated TypeScript configuration for React 19 projects
-- `assets/vite.config.ts` -- Annotated Vite configuration with React plugin and Compiler integration
+- `assets/vite.config.ts` -- Annotated Vite 8 configuration with React plugin and Compiler integration
 
 ## Pattern Guides
 

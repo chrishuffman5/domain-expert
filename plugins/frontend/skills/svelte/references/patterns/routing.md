@@ -1,6 +1,6 @@
 # SvelteKit Routing Patterns
 
-> +page, +layout, +server, load functions, form actions, hooks. Last updated: 2026-04.
+> +page, +layout, +server, load functions, form actions, hooks. Last updated: 2026-12-25. SvelteKit 3 idioms; Kit 2 differences are in `../versions/sveltekit-2.md`.
 
 ---
 
@@ -50,7 +50,7 @@ import { error } from '@sveltejs/kit';
 
 export async function load({ params, fetch }) {
   const res = await fetch(`/api/posts/${params.slug}`);
-  if (!res.ok) throw error(404, 'Post not found');
+  if (!res.ok) error(404, 'Post not found');
   const post = await res.json();
   return { post };
 }
@@ -65,7 +65,7 @@ Has access to `cookies`, `locals`, `platform`. Use for DB queries and auth:
 import { redirect } from '@sveltejs/kit';
 
 export async function load({ locals, depends }) {
-  if (!locals.user) throw redirect(302, '/login');
+  if (!locals.user) redirect(302, '/login');
 
   depends('app:dashboard');   // tag for selective invalidation
 
@@ -150,7 +150,7 @@ export const actions = {
     if (!message) return fail(422, { errors: { message: 'Required' }, email, message });
 
     await sendEmail(email, message);
-    throw redirect(303, '/contact/success');
+    redirect(303, '/contact/success');
   }
 };
 ```
@@ -163,7 +163,7 @@ export const actions = {
     const data = await request.formData();
     // ... authenticate
     cookies.set('session', token, { path: '/', httpOnly: true });
-    throw redirect(303, '/dashboard');
+    redirect(303, '/dashboard');
   },
   register: async ({ request }) => {
     // ... create account
@@ -186,7 +186,8 @@ export const actions = {
   let submitting = $state(false);
 </script>
 
-<form method="POST" use:enhance={() => {
+<!-- Kit 3.7+; earlier: use:enhance={...} -->
+<form method="POST" {@attach enhance(() => {
   submitting = true;
   return async ({ update, result }) => {
     submitting = false;
@@ -195,7 +196,7 @@ export const actions = {
     }
     await update();   // default behavior: update form prop
   };
-}}>
+})}>
   <input name="email" value={form?.email ?? ''}
     aria-invalid={!!form?.errors?.email} />
   {#if form?.errors?.email}
@@ -213,25 +214,25 @@ export const actions = {
 
 ```js
 // src/routes/api/items/+server.js
-import { json, error } from '@sveltejs/kit';
+import { error } from '@sveltejs/kit';
 
 export async function GET({ url, locals }) {
   const page = Number(url.searchParams.get('page') ?? '1');
   const items = await db.items.findMany({
     skip: (page - 1) * 20, take: 20
   });
-  return json(items);
+  return Response.json(items);
 }
 
 export async function POST({ request, locals }) {
-  if (!locals.user) throw error(401, 'Unauthorized');
+  if (!locals.user) error(401, 'Unauthorized');
   const body = await request.json();
   const item = await db.items.create({ data: body });
-  return json(item, { status: 201 });
+  return Response.json(item, { status: 201 });
 }
 
 export async function DELETE({ params, locals }) {
-  if (!locals.user) throw error(401);
+  if (!locals.user) error(401);
   await db.items.delete({ where: { id: params.id } });
   return new Response(null, { status: 204 });
 }
@@ -260,10 +261,10 @@ export async function handle({ event, resolve }) {
   return resolve(event);
 }
 
-export function handleError({ error, event }) {
-  console.error(error);
-  // Return safe error for client
-  return { message: 'Internal server error' };
+// Kit 3 also passes expected errors (404s, error()) here; see `kind`.
+export function handleError({ error, kind }) {
+  if (kind === 'unknown') console.error(error);
+  // returning nothing keeps the safe default body
 }
 ```
 
@@ -287,14 +288,14 @@ export const handle = sequence(
 
 ```svelte
 <script>
-  import { invalidate, invalidateAll } from '$app/navigation';
+  import { invalidate, refreshAll } from '$app/navigation';
 
   async function refresh() {
     await invalidate('app:dashboard');   // re-run loads with depends('app:dashboard')
   }
 
-  async function refreshAll() {
-    await invalidateAll();               // re-run all load functions
+  async function refreshEverything() {
+    await refreshAll();                  // re-run all loads and queries (Kit 2: invalidateAll)
   }
 </script>
 ```
@@ -316,7 +317,7 @@ export async function load({ depends }) {
   import { goto } from '$app/navigation';
 
   async function navigate() {
-    await goto('/dashboard', { replaceState: true });
+    await goto('/dashboard', { replace: true }); // Kit 2: replaceState
   }
 </script>
 ```

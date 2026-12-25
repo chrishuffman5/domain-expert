@@ -8,7 +8,7 @@ Route-level render modes, incremental hydration, and event replay for Angular SS
 
 Each route independently chooses its rendering strategy. Eliminates the all-or-nothing tradeoff between SSR and SSG.
 
-**Status:** Developer preview in v19, stable in v20+.
+**Status:** Developer preview in v19, stable in v20+. Code below is v20+; v19 used `provideServerRouting(serverRoutes)`.
 
 ### Configuration
 
@@ -44,16 +44,16 @@ export const serverRoutes: ServerRoute[] = [
 
 ```typescript
 // app.config.server.ts
-import { mergeApplicationConfig } from '@angular/core';
-import { provideServerRouting } from '@angular/ssr';
+import { ApplicationConfig, mergeApplicationConfig } from '@angular/core';
+import { provideServerRendering, withRoutes } from '@angular/ssr';
 import { appConfig } from './app.config';
 import { serverRoutes } from './app.routes.server';
 
-export const config = mergeApplicationConfig(appConfig, {
-  providers: [
-    provideServerRouting(serverRoutes),
-  ],
-});
+const serverConfig: ApplicationConfig = {
+  providers: [provideServerRendering(withRoutes(serverRoutes))],
+};
+
+export const config = mergeApplicationConfig(appConfig, serverConfig);
 ```
 
 ### Render Mode Summary
@@ -76,19 +76,19 @@ export const config = mergeApplicationConfig(appConfig, {
 
 Defers hydration of SSR-rendered content until a trigger fires. The server renders full HTML; the client selectively hydrates subtrees on demand.
 
-**Status:** Developer preview in v19, stable in v20+.
+**Status:** Developer preview in v19, stable in v20+, default from v22.
 
 ### Setup
 
 ```typescript
-// app.config.ts
-import { provideClientHydration, withIncrementalHydration } from '@angular/platform-browser';
+// v22: on by default
+providers: [provideClientHydration()]
 
-export const appConfig: ApplicationConfig = {
-  providers: [
-    provideClientHydration(withIncrementalHydration()),
-  ],
-};
+// v20-21: opt in
+providers: [provideClientHydration(withIncrementalHydration())]
+
+// v22: opt out (re-add event replay if wanted)
+providers: [provideClientHydration(withNoIncrementalHydration(), withEventReplay())]
 ```
 
 ### Usage with @defer
@@ -139,7 +139,7 @@ export const appConfig: ApplicationConfig = {
 
 ### Performance Impact
 
-Incremental hydration improves LCP by 40-50% in benchmarks by reducing the JavaScript that must execute before the page becomes interactive.
+It reduces the JavaScript that has to load and execute before the page is interactive. Measure the effect on your own app.
 
 ### Available Hydration Triggers
 
@@ -157,70 +157,40 @@ Incremental hydration improves LCP by 40-50% in benchmarks by reducing the JavaS
 
 ## Event Replay
 
-Captures user interactions that happen during the hydration window and replays them once hydration completes. Eliminates the "dead zone" problem where early clicks are silently dropped.
+Captures user events before hydration finishes and replays them afterwards.
 
-**Status:** Opt-in in v18, default in v19+.
+**Status:** Developer preview in v18, stable in v19+. It is enabled by incremental hydration, so v22 `provideClientHydration()` includes it. On v19-21 without incremental hydration, add `withEventReplay()`.
 
-### Setup
-
-Event replay is included automatically with `provideClientHydration()` in v19+. No additional configuration required.
-
-```typescript
-// Event replay is implicit -- no extra call needed
-provideClientHydration()
-```
-
-### How It Works
-
-1. A small inline script in the SSR output captures DOM events during the hydration window
-2. Events are queued in order (clicks, keypresses, form inputs)
-3. After client bootstrap completes, the queue replays in order
-4. Works across all standard DOM events
-
-### When to Disable
-
-Event replay is rarely problematic, but can be disabled if it causes issues with specific event handlers:
-
-```typescript
-provideClientHydration(withNoEventReplay())
-```
+To run without it on v22, use `withNoIncrementalHydration()` and do not add `withEventReplay()`. There is no `withNoEventReplay()`.
 
 ---
 
-## Complete SSR Configuration Example
+## Complete SSR Configuration Example (v22)
 
 ```typescript
 // app.config.ts
 import { ApplicationConfig } from '@angular/core';
 import { provideRouter, withViewTransitions } from '@angular/router';
-import { provideClientHydration, withIncrementalHydration } from '@angular/platform-browser';
-import { provideHttpClient, withFetch } from '@angular/common/http';
-import { provideZonelessChangeDetection } from '@angular/core';
+import { provideClientHydration } from '@angular/platform-browser';
 import { routes } from './app.routes';
 
 export const appConfig: ApplicationConfig = {
   providers: [
-    provideZonelessChangeDetection(),
     provideRouter(routes, withViewTransitions()),
-    provideClientHydration(withIncrementalHydration()),
-    provideHttpClient(withFetch()),
+    provideClientHydration(), // incremental hydration + event replay
   ],
 };
 ```
 
-```typescript
-// app.config.server.ts
-import { mergeApplicationConfig } from '@angular/core';
-import { provideServerRouting } from '@angular/ssr';
-import { appConfig } from './app.config';
-import { serverRoutes } from './app.routes.server';
+Zoneless is the default and `HttpClient` needs no provider (and uses fetch). The server config is shown under Wiring Up. In v20 also add `provideZonelessChangeDetection()`; in v20-21 add `withIncrementalHydration()` and `provideHttpClient(withFetch())`.
 
-export const config = mergeApplicationConfig(appConfig, {
-  providers: [
-    provideServerRouting(serverRoutes),
-  ],
-});
-```
+### Deployment Settings
+
+- `outputMode` in `angular.json`: `server` (prerender plus a Node server) or `static`.
+- `security.allowedHosts` must list your host names.
+- Configure `trustProxyHeaders` on `AngularNodeAppEngine` only for headers your proxy sets.
+- Responses fetched during SSR are limited to 1 MB by default (`maxResponseBodySize`).
+- Never use `withXhr()` with SSR.
 
 ---
 
@@ -229,7 +199,7 @@ export const config = mergeApplicationConfig(appConfig, {
 | Issue | Solution |
 |---|---|
 | Hydration mismatch (server/client differ) | Use `afterNextRender()` for client-only content; check timezone-dependent formatting |
-| `@defer` content not server-rendered | Ensure `withIncrementalHydration()` is configured |
-| Event handlers not working after SSR | Verify event replay is enabled (default in v19+) |
+| `hydrate` trigger ignored | Check incremental hydration is enabled (default in v22) |
+| Events lost before hydration | Event replay is off: see above |
 | Window/document not available in SSR | Guard with `afterNextRender()` or `isPlatformBrowser()` |
-| SSR build fails with third-party library | Use dynamic imports or conditional loading with `isPlatformBrowser()` |
+| Page serialized before data arrives (zoneless) | Register custom async work with `PendingTasks` |

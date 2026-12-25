@@ -1,6 +1,6 @@
 # Next.js Best Practices Reference
 
-Optimization, project organization, and deployment guidance for Next.js 15 and 16.
+Optimization, project organization, and deployment guidance for Next.js 15 and 16 (as of 2026-12-25).
 
 ---
 
@@ -20,7 +20,7 @@ export function Hero() {
     <Image
       src={heroImage}
       alt="Hero image"
-      priority          // Load eagerly (above the fold)
+      preload           // LCP image (16; in 15 use `priority`)
       placeholder="blur" // Show blurred version while loading
     />
   );
@@ -42,9 +42,10 @@ export function Avatar({ src }: { src: string }) {
 
 ### Key Features
 
-- **Lazy loading**: off-screen images deferred by default; use `priority` for LCP images
+- **Lazy loading**: off-screen images deferred by default; use `preload` or `fetchPriority="high"` for LCP images (`priority` is deprecated in 16)
 - **Responsive sizes**: `sizes` prop maps viewport widths to image sizes for srcset generation
-- **Formats**: automatically serves AVIF (then WebP) when browser supports it
+- **Formats**: serves WebP by default; add AVIF with `images.formats: ["image/avif", "image/webp"]`
+- **Qualities (16)**: only `[75]` unless `images.qualities` lists more
 - **Blur placeholder**: `placeholder="blur"` shows low-quality image during load
 - **CDN support**: works with any CDN via `loader` prop or `loaderFile` config
 
@@ -66,11 +67,7 @@ images: {
 
 ### sharp for Self-Hosting
 
-In v15+, `sharp` is automatically detected when available. For Docker images:
-
-```dockerfile
-RUN npm install --platform=linux --arch=x64 sharp
-```
+`sharp` is an optional dependency of `next` and is used automatically. Do not install it by hand in Docker unless optional dependencies are skipped. On glibc Linux, tune the memory allocator as the sharp docs describe.
 
 ---
 
@@ -123,7 +120,7 @@ const myFont = localFont({
 ### How It Works
 
 1. At build time, Next.js downloads Google Fonts and bundles them into static output
-2. Font CSS is inlined in `<head>` with `font-display: optional` or `swap`
+2. `font-display` defaults to `swap`; set `display` to change it
 3. Font files served from your own domain -- GDPR friendly, no Google tracking
 
 ### Variable Fonts
@@ -131,7 +128,7 @@ const myFont = localFont({
 Single file, multiple weights/styles -- fully supported:
 
 ```tsx
-const inter = Inter({ subsets: ["latin"] }); // Inter is a variable font -- all weights included
+const inter = Inter({ subsets: ["latin"] }); // variable font: no weight needed
 ```
 
 ---
@@ -150,12 +147,12 @@ Produces `/.next/standalone/` -- a minimal Node.js server with only required dep
 ### Docker Configuration
 
 ```dockerfile
-FROM node:20-alpine AS builder
+FROM node:24-alpine AS builder
 WORKDIR /app
 COPY . .
 RUN npm ci && npm run build
 
-FROM node:20-alpine AS runner
+FROM node:24-alpine AS runner
 WORKDIR /app
 COPY --from=builder /app/.next/standalone ./
 COPY --from=builder /app/.next/static ./.next/static
@@ -176,7 +173,7 @@ cacheMaxMemorySize: 0, // Disable in-memory caching (use Redis etc.)
 
 ```ts
 // next.config.ts
-expireTime: 3600, // ISR pages expire after 1 hour (default: 1 year)
+expireTime: 3600, // `expire` used in Cache-Control for ISR pages (default: 1 year)
 ```
 
 ### Cache-Control Headers
@@ -286,10 +283,9 @@ export default function Page() {
 
 ```ts
 export const dynamic = "force-static";  // or "force-dynamic", "auto", "error"
-export const revalidate = 3600;          // ISR interval in seconds
+export const revalidate = 3600;          // ISR interval in seconds (not with cacheComponents)
 export const fetchCache = "force-cache"; // Override fetch cache defaults
-export const runtime = "edge";           // "nodejs" (default) or "edge"
-export const preferredRegion = "auto";   // Vercel region selection
+export const maxDuration = 30;           // platform function time limit
 ```
 
 ### Instrumentation and Monitoring
@@ -321,39 +317,25 @@ export function WebVitals() {
 
 | Metric | Description | Next.js Lever |
 |---|---|---|
-| LCP | Largest Contentful Paint | `priority` on hero image, reduce TTFB with static rendering |
+| LCP | Largest Contentful Paint | `preload` on hero image, reduce TTFB with static rendering |
 | CLS | Cumulative Layout Shift | `next/image` with dimensions, `next/font` |
 | INP | Interaction to Next Paint | Minimize client JS, defer non-critical scripts |
-| TTFB | Time to First Byte | Static rendering, CDN, edge deployment |
+| TTFB | Time to First Byte | Static rendering or static shell, CDN, region close to data |
 
 ---
 
 ## Build Output Analysis
 
-`next build` prints route sizes and First Load JS. Targets:
-- Green: < 130 kB First Load JS
-- Yellow: 130-200 kB
-- Red: > 200 kB (investigate with bundle analyzer)
+Next.js 16 no longer prints Size or First Load JS in `next build` (15 does). Measure with the Turbopack Bundle Analyzer and Lighthouse or field data.
 
 ### Bundle Analyzer
 
 ```bash
-npm install @next/bundle-analyzer
+npx next build --analyze            # 16.5+: report during the build
+npx next experimental-analyze       # 16.1+: without building
 ```
 
-```ts
-// next.config.ts
-const withBundleAnalyzer = require("@next/bundle-analyzer")({
-  enabled: process.env.ANALYZE === "true",
-});
-module.exports = withBundleAnalyzer({ /* next config */ });
-```
-
-```bash
-ANALYZE=true npm run build
-```
-
-Opens interactive treemap of client bundle. Look for unexpectedly large dependencies or server-only modules in the client bundle.
+`@next/bundle-analyzer` is for webpack builds only (`next build --webpack`). Look for unexpectedly large dependencies or server-only modules in the client bundle.
 
 ### ISR Build Verification
 

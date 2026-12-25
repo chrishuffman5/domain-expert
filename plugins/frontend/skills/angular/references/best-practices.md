@@ -39,9 +39,9 @@ export class UserListComponent {
 
 Use `ng-content` slots to build generic layout components (cards, dialogs, panels) without coupling to specific content.
 
-### Always Use OnPush
+### Keep OnPush
 
-Set `ChangeDetectionStrategy.OnPush` by default. Configure ng generate to apply OnPush automatically:
+From v22 `OnPush` is the default: do not set it, and treat `ChangeDetectionStrategy.Eager` as migration debt. In v21 and earlier, set `OnPush` explicitly and configure the CLI:
 
 ```json
 "schematics": {
@@ -80,7 +80,7 @@ For new code, prefer `input()` over `@Input()`, `output()` over `@Output()`, `vi
 |---|---|
 | Single component | Local signals or class fields |
 | Shared between sibling components | Shared service with signals |
-| Feature-level state | NgRx ComponentStore or NgRx Signal Store |
+| Feature-level state | NgRx SignalStore (ComponentStore in existing code) |
 | App-wide complex state | NgRx Store (Redux pattern) |
 
 ### Service with Signals (Recommended for Most Cases)
@@ -122,10 +122,11 @@ export class AuthService {
 
 ### NgRx Signal Store (v18+)
 
-Signal-native alternative to classic NgRx Store:
+Signal-native alternative to classic NgRx Store. Use `@ngrx/signals` with the same major as Angular (22.x for Angular 22).
 
 ```typescript
-import { signalStore, withState, withComputed, withMethods } from '@ngrx/signals';
+import { computed } from '@angular/core';
+import { signalStore, withState, withComputed, withMethods, patchState } from '@ngrx/signals';
 
 export const CartStore = signalStore(
   { providedIn: 'root' },
@@ -149,7 +150,7 @@ Appropriate when: multiple developers, complex state interactions, time-travel d
 
 ### OnPush Everywhere
 
-The single highest-impact optimization. Reduces the number of components checked per change detection cycle dramatically.
+Fewer components are checked per cycle. It is the default from v22.
 
 ### track in @for (Mandatory)
 
@@ -188,8 +189,7 @@ provideRouter(routes, withPreloading(PreloadAllModules))
 ### Bundle Analysis
 
 ```bash
-ng build --stats-json
-npx source-map-explorer dist/my-app/browser/*.js
+ng build --stats-json   # esbuild metafiles: dist/my-app/browser-stats.json and server-stats.json
 ```
 
 ### Tree-Shaking
@@ -204,7 +204,7 @@ npx source-map-explorer dist/my-app/browser/*.js
 <img ngSrc="hero.jpg" width="800" height="600" priority />
 ```
 
-`NgOptimizedImage` adds `fetchpriority`, lazy loading, and size attributes automatically.
+Import `NgOptimizedImage` from `@angular/common`. It lazy-loads by default; `priority` sets `fetchpriority="high"` and eager loading.
 
 ### runOutsideAngular (Zone.js Apps)
 
@@ -252,6 +252,7 @@ import { provideHttpClient } from '@angular/common/http';
 
 beforeEach(() => {
   TestBed.configureTestingModule({
+    // v21+: provideHttpClient() is only needed to add features; keep it before the testing provider
     providers: [provideHttpClient(), provideHttpClientTesting()],
   });
   httpTesting = TestBed.inject(HttpTestingController);
@@ -276,12 +277,10 @@ TestBed.configureTestingModule({
 
 ### Testing Zoneless Components
 
-```typescript
-TestBed.configureTestingModule({
-  providers: [provideZonelessChangeDetection()]
-});
+v21+ tests are zoneless with no extra provider (in v20 add `provideZonelessChangeDetection()`). Let Angular schedule rendering:
 
-fixture.detectChanges();
+```typescript
+component.increment();
 await fixture.whenStable();
 ```
 
@@ -298,14 +297,14 @@ await button.click();
 
 Harnesses provide a stable API decoupled from internal DOM structure.
 
-### Vitest (v21 Default)
+### Vitest (default from v21)
 
 ```typescript
 import { vi } from 'vitest';
 
 it('debounces search input', () => {
   vi.useFakeTimers();
-  const fixture = TestBed.createComponent(SearchComponent);
+  const component = TestBed.createComponent(SearchComponent).componentInstance;
   component.onInput('angular');
   vi.advanceTimersByTime(300);
   expect(component.searchTerm()).toBe('angular');
@@ -313,4 +312,4 @@ it('debounces search input', () => {
 });
 ```
 
-Vitest features: fake timers, import mocking, snapshot testing, parallel execution, no browser launch required.
+Run with `ng test` (`--no-watch` in CI). `fakeAsync`/`tick` need Zone.js; use Vitest fake timers. Vitest runs in jsdom or happy-dom unless `browsers` is configured.

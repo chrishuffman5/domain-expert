@@ -1,6 +1,6 @@
 # SvelteKit Deployment Patterns
 
-> Adapter selection, environment variables, prerendering strategies. Last updated: 2026-04.
+> Adapter selection, environment variables, prerendering strategies. Last updated: 2026-12-25. SvelteKit 3; for Kit 2 put the same adapter call under `kit.adapter` in `svelte.config.js` and use the adapter majors in `../versions/sveltekit-2.md`.
 
 ---
 
@@ -12,105 +12,75 @@
 | `adapter-node` | `@sveltejs/adapter-node` | Node.js server, Docker, VPS, Railway |
 | `adapter-static` | `@sveltejs/adapter-static` | Fully static site, all routes prerendered |
 | `adapter-vercel` | `@sveltejs/adapter-vercel` | Vercel with Edge/Serverless fine control |
-| `adapter-cloudflare` | `@sveltejs/adapter-cloudflare` | Cloudflare Pages + Workers |
+| `adapter-cloudflare` | `@sveltejs/adapter-cloudflare` | Cloudflare Workers (no Pages) |
 | `adapter-netlify` | `@sveltejs/adapter-netlify` | Netlify Functions |
+| `adapter-bun` | `@sveltejs/adapter-bun` | Bun 1.4+ server |
 
 ### Node.js / Docker
 
-```js
-// svelte.config.js
+```ts
+// vite.config.ts
 import adapter from '@sveltejs/adapter-node';
+import { sveltekit } from '@sveltejs/kit/vite';
+import { defineConfig } from 'vite';
 
-const config = {
-  kit: {
-    adapter: adapter({
-      out: 'build',          // output directory
-      precompress: true,     // generate .gz and .br files
-    })
-  }
-};
+export default defineConfig({
+  plugins: [sveltekit({ adapter: adapter({ out: 'build', precompress: true }) })]
+});
 ```
 
 ```bash
-# Production start
-ORIGIN=https://myapp.com PORT=3000 node build
+# Production start (.env files are not loaded unless asked)
+ORIGIN=https://example.com PORT=3000 node --env-file=.env build
 ```
 
 ### Docker
 
 ```dockerfile
-FROM node:20-alpine AS build
+FROM node:24-alpine AS build
 WORKDIR /app
-COPY package*.json .
+COPY package*.json ./
 RUN npm ci
 COPY . .
-RUN npm run build
+RUN npm run build && npm prune --omit=dev
 
-FROM node:20-alpine
+FROM node:24-alpine
 WORKDIR /app
 COPY --from=build /app/build build/
 COPY --from=build /app/package.json .
 COPY --from=build /app/node_modules node_modules/
 ENV PORT=3000
-ENV ORIGIN=https://myapp.com
 EXPOSE 3000
+USER node
 CMD ["node", "build"]
 ```
 
+Pass `ORIGIN` and secrets at run time, not in the image.
+
 ### Static Site
 
-```js
+```ts
+// vite.config.ts
 import adapter from '@sveltejs/adapter-static';
+import { sveltekit } from '@sveltejs/kit/vite';
+import { defineConfig } from 'vite';
 
-const config = {
-  kit: {
-    adapter: adapter({
-      pages: 'build',
-      assets: 'build',
-      fallback: '200.html',  // for SPA-style client routing
-      precompress: true,
-    })
-  }
-};
+export default defineConfig({
+  plugins: [sveltekit({ adapter: adapter({ pages: 'build', assets: 'build', fallback: '200.html', precompress: true }) })]
+});
 ```
 
-All routes must be prerenderable or have `export const prerender = false` with a fallback page.
+Set `export const prerender = true` in the root layout. Use `fallback` only for SPA mode; without it every page and endpoint must prerender (or set `strict: false`).
 
 ---
 
 ## 2. Environment Variables
 
-### Module Types
+Kit 3: declare in `src/env.ts` with `defineEnvVars`, import from `$app/env/private` or `$app/env/public`. Values are read at run time unless `static: true`. See `../architecture.md` section 10. `$env/*` is Kit 2 and deprecated in 3.
 
-| Module | Visible to browser | When resolved |
-|---|---|---|
-| `$env/static/private` | No | Build time |
-| `$env/static/public` | Yes | Build time (`PUBLIC_` prefix) |
-| `$env/dynamic/private` | No | Runtime |
-| `$env/dynamic/public` | Yes | Runtime (`PUBLIC_` prefix) |
+### ORIGIN
 
-### Usage
-
-```ts
-// Server-only (hooks.server.js, +page.server.js, +server.js)
-import { DATABASE_URL, JWT_SECRET } from '$env/static/private';
-import { DATABASE_URL as RUNTIME_DB } from '$env/dynamic/private';
-
-// Client-safe (any file)
-import { PUBLIC_API_URL } from '$env/static/public';
-import { env } from '$env/dynamic/public';
-const apiUrl = env.PUBLIC_API_URL;
-```
-
-### ORIGIN Variable
-
-SvelteKit validates `Origin` header on POST requests for CSRF protection. In production, set `ORIGIN`:
-
-```bash
-ORIGIN=https://myapp.com node build
-```
-
-Without `ORIGIN`, form submissions and fetch POST requests from the browser may be rejected with a 403.
+`adapter-node` derives the origin from the `Host` header (assuming `https`). Behind a proxy that changes it, set `paths.origin` at build time (wins), or `ORIGIN`, or `PROTOCOL_HEADER`/`HOST_HEADER` behind a trusted proxy. A wrong origin gives 403 "Cross-site POST form submissions are forbidden".
 
 ---
 
@@ -146,17 +116,13 @@ export function entries() {
 
 ### Crawler-Based Discovery
 
-```js
-// svelte.config.js
-const config = {
-  kit: {
-    prerender: {
-      crawl: true,              // follow <a> links to discover pages
-      entries: ['/', '/sitemap.xml'],  // starting points
-      handleHttpError: 'warn',  // don't fail build on 404 links
-    }
-  }
-};
+```ts
+// inside sveltekit({ ... }) in vite.config.ts
+prerender: {
+  crawl: true,                       // follow links to discover pages
+  entries: ['*', '/sitemap.xml'],    // '*' = all non-dynamic routes
+  handleHttpError: 'fail'            // 'warn' or 'ignore' hides broken links
+}
 ```
 
 ### Layout-Level Prerendering
@@ -202,48 +168,45 @@ export const ssr = false;
 
 ### Vercel
 
-```js
-// svelte.config.js
+```ts
+// vite.config.ts
 import adapter from '@sveltejs/adapter-vercel';
+import { sveltekit } from '@sveltejs/kit/vite';
+import { defineConfig } from 'vite';
 
-const config = {
-  kit: {
-    adapter: adapter({
-      runtime: 'nodejs20.x',   // or 'edge'
-    })
-  }
-};
+export default defineConfig({
+  plugins: [sveltekit({ adapter: adapter({ runtime: 'nodejs24.x' }) })]
+});
 ```
 
-Per-route edge:
+Per route:
 ```js
 // src/routes/fast/+page.server.js
-export const config = { runtime: 'edge' };
+export const config = { split: true };
 ```
 
-### Cloudflare
+The `edge` runtime is not supported by adapter 7 (Kit 3).
 
-```js
+### Cloudflare (Workers)
+
+```ts
+// vite.config.ts
 import adapter from '@sveltejs/adapter-cloudflare';
+import { sveltekit } from '@sveltejs/kit/vite';
+import { defineConfig } from 'vite';
 
-const config = {
-  kit: {
-    adapter: adapter({
-      routes: {
-        include: ['/*'],
-        exclude: ['<all>']     // exclude static assets
-      }
-    })
-  }
-};
+export default defineConfig({
+  plugins: [sveltekit({ adapter: adapter() })]
+});
 ```
 
-Access `platform.env` bindings in server load:
+Adapter 10 reads `cloudflare.config.ts` (not `wrangler.jsonc`). Preview with `vite preview`, deploy with `npx cf deploy`. Bindings come from `cloudflare:workers`; `platform.env` is gone:
+
 ```js
-export async function load({ platform }) {
-  const kv = platform.env.MY_KV;
-  const value = await kv.get('key');
-  return { value };
+import { env } from 'cloudflare:workers';
+
+export async function load() {
+  return { value: await env.MY_KV.get('key') };
 }
 ```
 
@@ -256,7 +219,7 @@ export async function load({ platform }) {
 3. Enable `precompress: true` for gzip/brotli static assets
 4. Prerender all static pages (marketing, docs, blog)
 5. Set `export const ssr = false` for client-only sections
-6. Keep secrets in `$env/static/private` or `$env/dynamic/private`
+6. Keep secrets private: `$app/env/private` (Kit 2: `$env/*/private`)
 7. Test with `npm run preview` before deploying
 8. Configure error pages (`+error.svelte`) for production
 9. Set up `handleError` hook for error logging

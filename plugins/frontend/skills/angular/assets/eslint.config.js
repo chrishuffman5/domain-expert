@@ -1,23 +1,18 @@
-// Annotated ESLint Flat Config for Angular
+// Annotated ESLint Flat Config for Angular (angular-eslint 22, ESLint 9 or 10)
 // File: eslint.config.js (root of workspace)
 //
-// Angular 17+ uses ESLint flat config format.
-// Install: ng add @angular-eslint/schematics
+// Install: ng add angular-eslint@22   (match the angular-eslint major to the Angular major)
 // Run: ng lint
 //
-// Packages required:
-//   @angular-eslint/eslint-plugin
-//   @angular-eslint/eslint-plugin-template
-//   @angular-eslint/template-parser
-//   @typescript-eslint/eslint-plugin
-//   @typescript-eslint/parser
+// Dev dependencies added by ng add: angular-eslint, typescript-eslint, eslint, @eslint/js
 
 // @ts-check
 const eslint = require("@eslint/js");
+const { defineConfig } = require("eslint/config");
 const tseslint = require("typescript-eslint");
 const angular = require("angular-eslint");
 
-module.exports = tseslint.config(
+module.exports = defineConfig([
   // ─── GLOBAL IGNORES ──────────────────────────────────────────────────────
   {
     ignores: ["dist/", "node_modules/", ".angular/"],
@@ -28,9 +23,9 @@ module.exports = tseslint.config(
     files: ["**/*.ts"],
     extends: [
       eslint.configs.recommended,
-      ...tseslint.configs.recommended,
-      ...tseslint.configs.stylistic,
-      ...angular.configs.tsRecommended,
+      tseslint.configs.recommended,
+      tseslint.configs.stylistic,
+      angular.configs.tsRecommended,
     ],
     processor: angular.processInlineTemplates,
     rules: {
@@ -56,10 +51,10 @@ module.exports = tseslint.config(
         },
       ],
 
-      // Prefer standalone components (v17+)
+      // Flag NgModule-declared (non-standalone) declarations
       "@angular-eslint/prefer-standalone": "warn",
 
-      // Prefer OnPush change detection strategy
+      // Flag components that opt out of OnPush (ChangeDetectionStrategy.Eager)
       "@angular-eslint/prefer-on-push-component-change-detection": "warn",
 
       // Ensure components have proper lifecycle interface implementation
@@ -68,7 +63,7 @@ module.exports = tseslint.config(
       // Disallow empty lifecycle methods
       "@angular-eslint/no-empty-lifecycle-method": "error",
 
-      // Prefer output() over @Output() decorator
+      // Require output() and @Output() members to be readonly
       "@angular-eslint/prefer-output-readonly": "warn",
 
       // ── TypeScript rules ────────────────────────────────────────────────
@@ -91,8 +86,8 @@ module.exports = tseslint.config(
   {
     files: ["**/*.html"],
     extends: [
-      ...angular.configs.templateRecommended,
-      ...angular.configs.templateAccessibility,
+      angular.configs.templateRecommended,
+      angular.configs.templateAccessibility,
     ],
     rules: {
       // Accessibility: require alt text on images
@@ -107,8 +102,8 @@ module.exports = tseslint.config(
       // Accessibility: require valid ARIA attributes
       "@angular-eslint/template/valid-aria": "error",
 
-      // Performance: prefer @for track expression over trackBy
+      // Require @if/@for/@switch instead of structural directives
       "@angular-eslint/template/prefer-control-flow": "warn",
     },
   }
-);
+]);

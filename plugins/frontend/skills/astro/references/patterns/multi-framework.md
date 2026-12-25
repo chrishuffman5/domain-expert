@@ -44,7 +44,7 @@ A `.jsx` file cannot import a `.svelte` component. Cross-framework composition h
 Use nanostores -- a framework-agnostic reactive store:
 
 ```bash
-npm install nanostores @nanostores/react @nanostores/vue @nanostores/svelte
+npm install nanostores @nanostores/react @nanostores/vue   # Svelte reads nanostores with $ directly
 ```
 
 ### Define the Store

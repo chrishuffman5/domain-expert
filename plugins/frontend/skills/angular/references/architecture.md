@@ -1,6 +1,6 @@
 # Angular Architecture Reference
 
-Deep reference for Angular's core architectural concepts. Covers components, dependency injection, change detection, modules vs standalone, routing, template syntax, RxJS integration, build system, and forms.
+Deep reference for Angular's core architectural concepts. Idioms are Angular 22 unless labelled. Covers components, dependency injection, change detection, modules vs standalone, routing, template syntax, RxJS integration, build system, and forms.
 
 ---
 
@@ -11,16 +11,15 @@ Angular components are the primary UI building block. Since v17, **standalone co
 ### Standalone Component (Default)
 
 ```typescript
-import { Component, ChangeDetectionStrategy } from '@angular/core';
-import { CommonModule } from '@angular/common';
+import { Component, input, output } from '@angular/core';
+import { RouterLink } from '@angular/router';
 
 @Component({
   selector: 'app-user-card',
-  standalone: true,
-  imports: [CommonModule],
+  imports: [RouterLink],
   templateUrl: './user-card.component.html',
   styleUrl: './user-card.component.scss',
-  changeDetection: ChangeDetectionStrategy.OnPush,
+  // v22: OnPush is the default. In v21 and earlier add changeDetection: ChangeDetectionStrategy.OnPush
 })
 export class UserCardComponent {
   name = input.required<string>();
@@ -30,10 +29,11 @@ export class UserCardComponent {
 
 ### Key Decorators
 
-- `@Component` -- declares a component: `selector`, `template`/`templateUrl`, `styles`/`styleUrl`, `standalone`, `imports`, `changeDetection`, `encapsulation`, `providers`
+- `@Component` -- declares a component: `selector`, `template`/`templateUrl`, `styles`/`styleUrl`, `standalone`, `imports`, `changeDetection`, `encapsulation`, `providers`, `host`
 - `@Directive` -- attaches behavior to a DOM element (structural or attribute)
 - `@Pipe` -- transforms values in templates; add `pure: false` for impure pipes
-- `@Injectable` -- marks a class as injectable; use `providedIn: 'root'` for singleton services
+- `@Service` (v22) -- root singleton by default; dependencies via `inject()` only
+- `@Injectable` -- still supported; needed for constructor injection, `providedIn` values other than the default, and v21 and earlier
 
 ### View Encapsulation
 
@@ -45,8 +45,8 @@ export class UserCardComponent {
 
 ### Change Detection Strategies
 
-- **Default** -- checks the entire component tree on every async event (zone-driven)
-- **OnPush** -- only checks when: `@Input` reference changes, an event originates in the component, `markForCheck()` is called, or an `async` pipe emits
+- **OnPush** (default from v22) -- checked when an input reference changes, an event handler in its view fires, a signal read in its template changes, `markForCheck()` is called or an `async` pipe emits
+- **Eager** (v21.2+; `Default` before, the default through v21) -- checked whenever change detection traverses it
 
 ### Lifecycle Hooks
 
@@ -108,6 +108,19 @@ export class AuthService {
 
 Tree-shakeable: if `AuthService` is never injected, the bundler removes it.
 
+### @Service (v22)
+
+```typescript
+import { Service, inject } from '@angular/core';
+
+@Service()
+export class AuthService {
+  private http = inject(HttpClient);
+}
+```
+
+`@Service({ autoProvided: false })` opts out of root registration.
+
 ### inject() Function (Preferred)
 
 ```typescript
@@ -164,58 +177,42 @@ Creates a new instance per component -- useful for component-scoped state.
 
 ## 3. Change Detection
 
-### Zone.js Model (Default through v20)
+### Zoneless (default from v21)
 
-Zone.js monkey-patches browser async APIs (`setTimeout`, `Promise`, `fetch`, `addEventListener`). After any async operation, Angular's `NgZone` triggers change detection from the root down.
+No Zone.js. Change detection is scheduled by:
 
-**Flow:**
-1. User clicks / timer fires / HTTP response arrives
-2. Zone.js intercepts and notifies Angular
-3. Angular calls `ApplicationRef.tick()` -- traverses all components top-down
-4. Each component's view is checked; DOM is updated if bindings changed
+- a signal read in a template changing
+- template or host listener callbacks
+- `ChangeDetectorRef.markForCheck()` (the `async` pipe calls it)
+- `ComponentRef.setInput()`, or attaching a dirty view
 
-**Drawback:** Every async event triggers a full tree check, including unrelated mouse moves and WebSocket messages.
+History: experimental in 18, developer preview in 20.0, stable in 20.2 (`provideZonelessChangeDetection()`), default in 21.
 
-### OnPush Strategy
+### Zone.js (default through v20, opt-in since)
 
-Limits when a component is checked:
-- A bound `@Input()` receives a new object reference
-- An event handler fires within the component or its children
-- An Observable/signal emits and the `async` pipe is used
-- `ChangeDetectorRef.markForCheck()` is explicitly called
+```typescript
+providers: [provideZoneChangeDetection({ eventCoalescing: true })]
+```
+
+Also add `zone.js` to `polyfills`. Zone.js patches browser async APIs and triggers change detection after each async task.
+
+### OnPush
 
 ```typescript
 export class MyComponent {
-  private cdr = inject(ChangeDetectorRef);
+  readonly data = signal<Data | null>(null);   // preferred: the write schedules the check
 
-  loadData() {
-    this.dataService.fetch().subscribe(data => {
-      this.data = data;
-      this.cdr.markForCheck();
+  private cdr = inject(ChangeDetectorRef);
+  legacy?: Data;
+
+  load() {
+    this.dataService.fetch().subscribe((d) => {
+      this.legacy = d;
+      this.cdr.markForCheck();                  // required for plain fields
     });
   }
 }
 ```
-
-### Zoneless Model (v18+ experimental, v20 developer preview, v21 default)
-
-Removes Zone.js entirely. Change detection is driven by signals and explicit scheduling.
-
-```typescript
-export const appConfig: ApplicationConfig = {
-  providers: [
-    provideZonelessChangeDetection(),
-  ]
-};
-```
-
-**Zoneless triggers:**
-- Signal read in template changes value
-- `ChangeDetectorRef.markForCheck()` called
-- `ApplicationRef.tick()` called manually
-- `async` pipe emits
-
-**Benefits:** Smaller bundles (~25-30KB saved), fewer unnecessary checks, cleaner stack traces, better SSR hydration performance.
 
 ---
 
@@ -233,17 +230,18 @@ export const appConfig: ApplicationConfig = {
 export class UserModule {}
 ```
 
-### Standalone Components (Default since v17)
+### Standalone Components (CLI default since v17, framework default since v19)
 
 ```typescript
 @Component({
-  standalone: true,
+  selector: 'app-user-list',
+  template: '',
   imports: [RouterLink, AsyncPipe, UserCardComponent],
 })
 export class UserListComponent {}
 ```
 
-Standalone components import what they need directly. In v19+, `standalone: true` is implicit for new generated code.
+Standalone components import what they need directly. From v19 `standalone` defaults to `true`.
 
 ### Migration
 
@@ -269,7 +267,7 @@ Runs in three passes: migrate components, remove unnecessary NgModules, bootstra
 export const appConfig: ApplicationConfig = {
   providers: [
     provideRouter(routes, withPreloading(PreloadAllModules), withViewTransitions()),
-    provideHttpClient(withInterceptorsFromDi()),
+    provideHttpClient(withInterceptors([authInterceptor])), // HttpClient itself needs no provider from v21
   ]
 };
 ```
@@ -312,6 +310,10 @@ export const authGuard: CanActivateFn = (route, state) => {
 
 - `loadComponent` -- lazy load a single standalone component
 - `loadChildren` -- lazy load a child route array (creates a child environment injector)
+
+### Component Input Binding
+
+`withComponentInputBinding()` binds params, query params and resolved data to inputs. From v22 parameters of all parent routes are inherited (`paramsInheritanceStrategy: 'always'`).
 
 ### Reading Route Parameters
 
@@ -389,10 +391,7 @@ Conditions: `on idle`, `on viewport`, `on interaction`, `on hover`, `on immediat
 ```html
 <ng-template #loadingTpl><app-spinner /></ng-template>
 
-<ng-container *ngIf="user">
-  <h2>{{ user.name }}</h2>
-  <p>{{ user.email }}</p>
-</ng-container>
+<ng-container *ngTemplateOutlet="loadingTpl" />
 ```
 
 ---
@@ -483,8 +482,8 @@ searchQuery$ = toObservable(this.searchSignal);
 
 Angular CLI switched from Webpack to esbuild, with Vite powering the dev server. Key benefits: dramatically faster builds, smaller output.
 
-**Builder:** `@angular-devkit/build-angular:application` (esbuild, v19) / `@angular/build:application` (v21)
-**Legacy builder:** `@angular-devkit/build-angular:browser` (Webpack) -- still available
+**Builder:** `@angular/build:application` in new projects. Projects created on 19 or earlier may still use `@angular-devkit/build-angular:application`.
+**Legacy:** `@angular-devkit/build-angular:browser` (Webpack); migrate with the `use-application-builder` migration.
 
 ### Angular CLI Commands
 
@@ -497,7 +496,7 @@ ng test                                  # run unit tests
 ng generate component path/to/comp       # generate component
 ng generate service path/to/service      # generate service
 ng generate guard path/to/guard          # generate functional guard
-ng lint                                  # lint with ESLint
+ng lint                                  # after: ng add angular-eslint
 ```
 
 ### Schematics
@@ -506,7 +505,7 @@ Code-generation transformations used by `ng generate` and `ng update`. Third-par
 
 ```bash
 ng add @angular/material        # runs material schematic
-ng update @angular/core@21      # runs update schematics for migrations
+ng update @angular/core@22 @angular/cli@22   # runs update migrations
 ```
 
 ---
@@ -574,21 +573,28 @@ emailAvailability(): AsyncValidatorFn {
 }
 ```
 
-### Signal Forms (Experimental, v21)
+### Signal Forms (stable in v22, experimental in v21)
 
 ```typescript
-import { formGroup, formField, Validators } from '@angular/forms/experimental';
+import { signal } from '@angular/core';
+import { form, FormField, required, email } from '@angular/forms/signals';
 
-form = formGroup({
-  name: formField('', { validators: [Validators.required] }),
-  email: formField('', { validators: [Validators.required, Validators.email] }),
+model = signal({ name: '', email: '' });
+f = form(this.model, (p) => {
+  required(p.name, { message: 'Name is required' });
+  required(p.email);
+  email(p.email);
 });
-
-// Validation state is a computed signal
-nameError = computed(() =>
-  this.form.fields.name.errors()?.['required'] ? 'Name is required' : null
-);
 ```
+
+```html
+<input [formField]="f.name" />
+@if (f.name().touched() && f.name().invalid()) {
+  @for (error of f.name().errors(); track error) { <span>{{ error.message }}</span> }
+}
+```
+
+Import `FormField` in the component. See the `angular-signals` skill for submission, async validation and interop with Reactive Forms.
 
 ---
 
@@ -606,7 +612,7 @@ import { ReactiveFormsModule, FormBuilder, FormGroup, Validators } from '@angula
 import { FormsModule } from '@angular/forms';
 
 // Common directives and pipes
-import { NgClass, NgStyle, AsyncPipe, DatePipe, CurrencyPipe } from '@angular/common';
+import { AsyncPipe, DatePipe, CurrencyPipe } from '@angular/common'; // prefer [class]/[style] over NgClass/NgStyle
 
 // DI utilities
 import { inject, Injectable, InjectionToken, signal, computed, effect } from '@angular/core';

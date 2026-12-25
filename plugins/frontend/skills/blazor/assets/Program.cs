@@ -1,58 +1,56 @@
-// Program.cs -- Blazor Web App (.NET 8/9/10)
-// Supports Static SSR + Interactive Server + Interactive WebAssembly (Auto mode)
+// Program.cs -- Blazor Web App server project, .NET 11 (notes for 8, 9, 10)
+// Static SSR + Interactive Server + Interactive WebAssembly (Auto).
+// App, IWeatherService, ApiClient and BlazorApp.Client are placeholders for your own types.
+// Packages: Microsoft.AspNetCore.Components.WebAssembly.Server,
+//           Microsoft.AspNetCore.Authentication.OpenIdConnect
+
+using BlazorApp.Components;
+using Microsoft.AspNetCore.Components.Server;
 
 var builder = WebApplication.CreateBuilder(args);
 
-// -- Core Razor / Blazor setup -------------------------------------------------
-builder.Services.AddRazorComponents()                // Enables Razor component rendering
-    .AddInteractiveServerComponents()                // Enables @rendermode InteractiveServer
-    .AddInteractiveWebAssemblyComponents();          // Enables @rendermode InteractiveWebAssembly
-    // Omit either line to disable that render mode.
-    // Server-only: .AddInteractiveServerComponents() alone
-    // WASM-only: .AddInteractiveWebAssemblyComponents() alone
+// -- Razor components ----------------------------------------------------------
+builder.Services.AddRazorComponents()
+    .AddInteractiveServerComponents(options =>           // @rendermode InteractiveServer
+    {
+        // Circuit state persistence is on by default (.NET 10+); in memory unless HybridCache is registered.
+        options.PersistedCircuitInMemoryMaxRetained = 1000;                  // .NET 10+, default 1,000
+        options.PersistedCircuitInMemoryRetentionPeriod = TimeSpan.FromHours(2); // .NET 10+, default 2 h
+        options.DisconnectedCircuitRetentionPeriod = TimeSpan.FromMinutes(3);
+    })
+    .AddHubOptions(options =>                            // SignalR limits for the Blazor hub only
+    {
+        options.MaximumReceiveMessageSize = 32 * 1024;   // default 32 KB; raising it widens DoS exposure
+        options.ClientTimeoutInterval = TimeSpan.FromSeconds(30);
+    })
+    .AddInteractiveWebAssemblyComponents()               // @rendermode InteractiveWebAssembly
+    .AddAuthenticationStateSerialization();              // .NET 9+: auth state to the WASM client
+
+// Multi-server circuit persistence: register HybridCache with a distributed backend, e.g.
+// builder.Services.AddStackExchangeRedisCache(o => o.Configuration = "...");
+// builder.Services.AddHybridCache();                   // see references/versions/dotnet-10.md
 
 // -- Authentication ------------------------------------------------------------
-builder.Services.AddCascadingAuthenticationState();  // Provides AuthenticationState cascade
+builder.Services.AddCascadingAuthenticationState();
 builder.Services.AddAuthentication(options =>
 {
     options.DefaultScheme = "Cookies";
     options.DefaultChallengeScheme = "oidc";
 })
-    .AddCookie()
+    .AddCookie("Cookies")
     .AddOpenIdConnect("oidc", options =>
     {
-        // Configure OIDC provider (Azure AD, Auth0, Keycloak, etc.)
+        // Configure the provider (Entra ID, Auth0, Keycloak, ...). Read secrets from configuration.
     });
-
-// -- Auth state serialization (.NET 9+) ----------------------------------------
-// Automates sharing ClaimsPrincipal across prerender/WASM boundary
-// builder.Services.AddRazorComponents()
-//     .AddInteractiveWebAssemblyComponents()
-//     .AddAuthenticationStateSerialization();
+builder.Services.AddAuthorization();
 
 // -- Application services ------------------------------------------------------
-builder.Services.AddScoped<IWeatherService, WeatherService>();  // per-circuit (Server)
-builder.Services.AddHttpClient<ApiClient>(client =>             // Typed HttpClient for WASM
+builder.Services.AddScoped<IWeatherService, WeatherService>();   // per circuit / per request
+builder.Services.AddHttpClient<ApiClient>(client =>              // server-side calls to a backend API
     client.BaseAddress = new Uri(builder.Configuration["ApiBase"]!));
 
-// -- SignalR tuning (Interactive Server) ----------------------------------------
-builder.Services.Configure<HubOptions>(options =>
-{
-    options.MaximumReceiveMessageSize = 32 * 1024;   // 32 KB max message
-    options.ClientTimeoutInterval = TimeSpan.FromSeconds(30);
-});
-
-// -- Circuit persistence (.NET 10) ----------------------------------------------
-// Serialize/resume circuit state after disconnect
-// builder.Services.AddRazorComponents()
-//     .AddInteractiveServerComponents(options =>
-//     {
-//         options.CircuitPersistence.Enabled = true;
-//         options.CircuitPersistence.StorageProvider = CircuitPersistenceStorage.DistributedCache;
-//     });
-
-// -- Azure SignalR backplane (multi-server deployments) -------------------------
-// builder.Services.AddSignalR().AddAzureSignalR(connectionString);
+// -- Azure SignalR Service (package Microsoft.Azure.SignalR) -------------------
+// builder.Services.AddSignalR().AddAzureSignalR();
 
 var app = builder.Build();
 
@@ -63,22 +61,22 @@ if (!app.Environment.IsDevelopment())
     app.UseHsts();
 }
 
+app.UseStatusCodePagesWithReExecute("/not-found", createScopeForStatusCodePages: true); // .NET 10+ template
 app.UseHttpsRedirection();
 
-// .NET 8: app.UseStaticFiles();
-// .NET 9+: prefer MapStaticAssets for fingerprinted URLs and aggressive caching
-app.MapStaticAssets();         // .NET 9+; falls back to UseStaticFiles on .NET 8
-
-app.UseAntiforgery();          // Required for Enhanced Form Handling (POST forms)
 app.UseAuthentication();
 app.UseAuthorization();
+// Required on .NET 8-10 (after authentication/authorization). Optional on .NET 11: automatic
+// CSRF protection covers Blazor SSR forms and the template no longer calls it.
+app.UseAntiforgery();
+
+app.MapStaticAssets();                                   // .NET 9+; on .NET 8 use app.UseStaticFiles()
 
 // -- Blazor endpoint mapping ---------------------------------------------------
-app.MapRazorComponents<App>()  // Root component (App.razor)
-    .AddInteractiveServerRenderMode()            // Wire up SignalR hub
-    .AddInteractiveWebAssemblyRenderMode()       // Wire up WASM loading
-    .AddAdditionalAssemblies(                    // Include components from class libraries
-        typeof(SharedLib.Components._Imports).Assembly);
+app.MapRazorComponents<App>()
+    .AddInteractiveServerRenderMode()
+    .AddInteractiveWebAssemblyRenderMode()
+    .AddAdditionalAssemblies(typeof(BlazorApp.Client._Imports).Assembly);  // routable components in the client
 
 // -- Additional API endpoints --------------------------------------------------
 app.MapGet("/api/weather", async (IWeatherService svc) =>

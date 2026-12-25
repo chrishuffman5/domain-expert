@@ -1,12 +1,12 @@
 # Pages Router to App Router Migration
 
-Step-by-step guide for incrementally migrating from the Next.js Pages Router to the App Router.
+Step-by-step guide for incrementally migrating from the Next.js Pages Router to the App Router (Next.js 16, as of 2026-12-25). The Pages Router is still supported. Upgrade to the current major first, then move routers.
 
 ---
 
 ## Overview
 
-The App Router and Pages Router coexist in the same project. `app/` takes priority over `pages/` for the same routes. Migration can be done incrementally -- one page at a time.
+The App Router and Pages Router coexist in the same project, but not on the same path: that fails the build. Migration can be done incrementally -- one page at a time.
 
 ---
 
@@ -22,7 +22,7 @@ project/
   next.config.ts
 ```
 
-Both routers work simultaneously. Routes in `app/` take precedence over the same routes in `pages/`.
+Both routers work simultaneously. If `app/` and `pages/` both define a path, `next build` fails with "App Router and Pages Router both match path".
 
 ---
 
@@ -74,7 +74,9 @@ For each page, create the equivalent in `app/` and delete the `pages/` version.
 | `getServerSideProps` | `async` Server Component (fetch data directly) |
 | `getStaticProps` | `async` Server Component + `cache: "force-cache"` |
 | `getStaticPaths` | `generateStaticParams` |
-| `getInitialProps` | `async` Server Component or Server Action |
+| `getInitialProps` | `async` Server Component |
+
+With `cacheComponents`, do not use `export const revalidate` or `dynamic`: cache with `"use cache"` + `cacheLife` and put uncached reads inside `<Suspense>`. Migrate routers first, then enable it.
 
 ### getServerSideProps -> Server Component
 
@@ -93,7 +95,8 @@ export default function Dashboard({ data }) {
 ```tsx
 // AFTER -- app/dashboard/page.tsx
 export default async function Dashboard() {
-  const data = await fetchDashboardData(); // runs on every request
+  await connection(); // import { connection } from "next/server"; without it a DB read may be prerendered once at build
+  const data = await fetchDashboardData();
   return <DashboardContent data={data} />;
 }
 ```
@@ -171,6 +174,7 @@ export async function POST(request: Request) {
 - Each HTTP method is a separate named export
 - No default export
 - Use `NextRequest`/`NextResponse` for convenience helpers (cookies, headers, redirect)
+- `GET` handlers are not cached by default (15+)
 
 ---
 
@@ -349,8 +353,11 @@ Key change: `useRouter` comes from `next/navigation` (not `next/router`). The AP
 | Issue | Cause | Fix |
 |---|---|---|
 | Full page reload navigating from pages/ to app/ | Cross-router navigation | Move both routes to app/ |
+| Build error: both match path | Same route in `pages/` and `app/` | Delete the `pages/` file |
 | `useRouter` import error | Wrong import path | Use `next/navigation` (not `next/router`) |
 | Context providers not working | Missing Client Component wrapper | Create `providers.tsx` with `"use client"` |
 | `router.query` not available | API change in app router | Use `useSearchParams()` and `useParams()` |
 | CSS modules not applying | Different loading behavior | Ensure styles are imported in the right component |
 | `getServerSideProps` data not available | Not migrated to Server Component | Fetch data directly in the async component |
+
+Sources (fetched 2026-12-25): https://nextjs.org/docs/app/guides/migrating/app-router-migration, https://nextjs.org/docs/app/guides/upgrading/version-16

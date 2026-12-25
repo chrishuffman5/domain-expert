@@ -23,12 +23,12 @@
 
 1. Declare secrets with `access: "secret"`, `context: "server"`; never prefix secrets with `PUBLIC_`.
 2. Point sessions at a driver whose backend encrypts at rest and uses TLS.
-3. Run `@astrojs/node` on Node 22.20.0+/24.9.0+ or behind a PQC-capable proxy.
+3. Run `@astrojs/node` on Node 22.23.4+ (Astro 7) or 24.9.0+, or behind a PQC-capable proxy.
 4. Test the deployed host: `openssl s_client -groups X25519MLKEM768 -tls1_3 -connect host:443`.
 
 ## Verification gaps
 
-- Session cookie attributes (`HttpOnly`/`Secure`/`SameSite`) and session-data encryption not stated on the sessions page (2026-12-05).
+- Session cookie attributes and session-data encryption are not stated on the sessions page. Observed on 7.5.3 with `@astrojs/node` 11.2.2 (2026-12-25): `astro-session` set with `HttpOnly; Secure; SameSite=Lax`.
 
 ## Sources
 

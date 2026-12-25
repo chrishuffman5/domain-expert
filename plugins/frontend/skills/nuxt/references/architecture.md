@@ -1,6 +1,6 @@
 # Nuxt Architecture Reference
 
-> Covers Nuxt 3.x and 4.x. Last updated: 2026-04.
+> Covers Nuxt 4.x (4.7.1) with Nitro 2. Checked 2026-12-25. Paths under `app/` are Nuxt 4 layout.
 
 ---
 
@@ -14,14 +14,15 @@ Every handler is an H3 event handler:
 
 ```ts
 // server/api/hello.get.ts
-export default defineEventHandler(async (event) => {
+export default defineEventHandler((event) => {
   const query = getQuery(event)
-  const body = await readBody(event)
   return { message: `Hello ${query.name}` }
 })
 ```
 
 Key H3 utilities: `getQuery`, `readBody`, `getHeaders`, `getCookie`, `setCookie`, `sendRedirect`, `createError`, `setResponseStatus`.
+
+Nitro 2 uses h3 v1; Nitro 3 (opt-in, RC) uses h3 v2 with a different event shape.
 
 ### Server Routes
 
@@ -47,7 +48,7 @@ server/
 export default defineEventHandler((event) => {
   const token = getHeader(event, 'Authorization')
   if (!token && event.path.startsWith('/api/protected')) {
-    throw createError({ statusCode: 401, statusMessage: 'Unauthorized' })
+    throw createError({ status: 401, statusText: 'Unauthorized' })
   }
 })
 ```
@@ -56,21 +57,19 @@ Prefix with numbers for deterministic order: `01.log.ts`, `02.auth.ts`.
 
 ### Deployment Presets
 
-| Preset | Notes |
+| Preset (`NITRO_PRESET`) | Notes |
 |---|---|
-| `node` | Default Node.js server |
-| `vercel` / `vercel-edge` | Auto-detected on Vercel |
-| `cloudflare-pages` | CF Pages + Workers |
-| `netlify` / `netlify-edge` | Auto-detected on Netlify |
-| `aws-lambda` | AWS Lambda |
-| `azure-functions` | Azure |
-| `deno-server` | Deno runtime |
-| `bun` | Bun runtime |
-| `static` | Pre-rendered static files |
+| `node-server` | Default Node.js server |
+| `node-cluster` | Multi-process Node |
+| `vercel` | Auto-detected on Vercel |
+| `netlify` / `netlify-edge` | Netlify functions / edge |
+| `cloudflare-module` | Cloudflare Workers |
+| `cloudflare-pages` | Cloudflare Pages |
+| `aws-lambda`, `azure-swa` | AWS Lambda, Azure Static Web Apps |
+| `deno-server`, `bun` | Deno, Bun runtimes |
+| `static` | Pre-rendered files |
 
-```ts
-nitro: { preset: 'cloudflare-pages' }
-```
+Leave the preset unset where the host is auto-detected.
 
 ### routeRules -- Hybrid Rendering
 
@@ -79,7 +78,7 @@ Mix SSR, SSG, ISR, and SPA per route:
 ```ts
 routeRules: {
   '/':             { prerender: true },
-  '/blog/**':      { isr: 60 },
+  '/blog/**':      { swr: 60 },
   '/dashboard/**': { ssr: true },
   '/account/**':   { ssr: false },
   '/api/**':       { cors: true, headers: { 'cache-control': 's-maxage=60' } },
@@ -87,7 +86,7 @@ routeRules: {
 }
 ```
 
-`isr` requires a compatible preset (Vercel, Cloudflare, Netlify).
+`swr` works on a Node server; `isr` adds CDN caching on platforms that support it (Vercel, Netlify). Route rules are not a security boundary. `appLayout` (4.3) and `appMiddleware` apply inside the Vue app.
 
 ---
 
@@ -98,8 +97,7 @@ Nuxt scans specific directories and makes exports globally available -- no `impo
 | Source | What is imported |
 |---|---|
 | `components/` | Vue SFCs as components |
-| `composables/` | All named/default exports |
-| `utils/` | All named/default exports |
+| `app/composables/`, `app/utils/` | Exports of top-level files (and `*/index`) |
 | Nuxt core | `useFetch`, `useState`, `useRoute`, `navigateTo`, etc. |
 | Vue core | `ref`, `reactive`, `computed`, `watch`, `onMounted`, etc. |
 
@@ -108,12 +106,12 @@ Nuxt scans specific directories and makes exports globally available -- no `impo
 **Extend or disable:**
 ```ts
 imports: {
-  dirs: ['stores/**'],   // add extra scan paths
-  autoImport: false      // disable globally
+  dirs: ['composables/**'],  // also scan nested files
+  // autoImport: false       // disable globally
 }
 ```
 
-Run `nuxi prepare` to regenerate `.nuxt/types/` for IDE auto-completion.
+Run `nuxt prepare` to regenerate `.nuxt/types/` for IDE auto-completion.
 
 ---
 
@@ -131,19 +129,19 @@ pages/
 
 **Nested Layouts:**
 ```vue
-<!-- pages/dashboard.vue -->
+<!-- app/pages/dashboard.vue -->
 <script setup>
 definePageMeta({ layout: 'admin' })
 </script>
 ```
 ```vue
-<!-- layouts/admin.vue -->
+<!-- app/layouts/admin.vue -->
 <template>
   <div class="admin-shell"><AdminSidebar /><slot /></div>
 </template>
 ```
 
-**Route Groups (v4):** Wrap directory in parentheses to group without affecting URL:
+**Route Groups** (exposed as `route.meta.groups` from 4.3): Wrap directory in parentheses to group without affecting URL:
 ```
 pages/(marketing)/index.vue   -> /
 pages/(app)/dashboard.vue     -> /dashboard
@@ -151,9 +149,9 @@ pages/(app)/dashboard.vue     -> /dashboard
 
 **Route Middleware:**
 ```ts
-// middleware/auth.ts
+// app/middleware/auth.ts
 export default defineNuxtRouteMiddleware((to) => {
-  const user = useSupabaseUser()
+  const user = useState('user')
   if (!user.value) return navigateTo('/login')
 })
 ```
@@ -168,7 +166,7 @@ Apply with `definePageMeta({ middleware: ['auth'] })`. Global middleware: suffix
 | | `useFetch` | `useAsyncData` | `$fetch` |
 |---|---|---|---|
 | SSR dedup | Yes | Yes | No |
-| Reactive key | URL string (auto) | Explicit key arg | N/A |
+| Key | Auto per call site, or `key` | Auto per call site, or explicit | N/A |
 | Best for | Simple URL fetches | Custom async logic | Mutations, event handlers |
 
 ### useFetch
@@ -176,12 +174,11 @@ Apply with `definePageMeta({ middleware: ['auth'] })`. Global middleware: suffix
 ```ts
 const { data, status, error, refresh } = await useFetch('/api/users', {
   method: 'GET',
-  query: { page: 1 },
+  query: { page: currentPage },   // a ref here is watched automatically
   lazy: false,
   server: true,
   pick: ['id', 'name'],
   transform: (res) => res.users,
-  watch: [currentPage]
 })
 ```
 
@@ -246,8 +243,8 @@ export default defineNuxtModule<ModuleOptions>({
 |---|---|---|
 | Image | `@nuxt/image` | Responsive images, multi-provider optimization |
 | Content | `@nuxt/content` | File-based CMS with MDC and querying |
-| UI | `@nuxt/ui` | Component library (Tailwind + Radix) |
-| Auth | `@sidebase/nuxt-auth` | Auth.js integration |
+| UI | `@nuxt/ui` | Component library (Tailwind CSS + Reka UI) |
+| Auth | `nuxt-auth-utils` | Sessions and OAuth (used by the Nuxt auth recipe) |
 | i18n | `@nuxtjs/i18n` | Internationalization with Vue I18n |
 | Pinia | `@pinia/nuxt` | State management |
 | Color Mode | `@nuxtjs/color-mode` | Dark/light mode, no flash |
@@ -259,10 +256,10 @@ export default defineNuxtModule<ModuleOptions>({
 ```ts
 // nuxt.config.ts
 runtimeConfig: {
-  databaseUrl: process.env.DATABASE_URL,   // server-only
-  jwtSecret: process.env.JWT_SECRET,
+  databaseUrl: '',                          // server-only; NUXT_DATABASE_URL
+  jwtSecret: '',                            // NUXT_JWT_SECRET
   public: {
-    apiBase: process.env.NUXT_PUBLIC_API_BASE || '/api',
+    apiBase: '/api',                        // NUXT_PUBLIC_API_BASE
     appTitle: 'My App'
   }
 }
@@ -276,19 +273,7 @@ Environment variables prefixed with `NUXT_` override matching `runtimeConfig` ke
 
 ## 7. Nuxt DevTools
 
-Enable: `devtools: { enabled: true }`. Appears at bottom of browser in dev mode.
-
-| Panel | Purpose |
-|---|---|
-| Pages | All routes, middleware, layout assignments |
-| Components | Inspector overlay -- hover to see source, props, slots |
-| Imports | All auto-imports: name, source, used/unused status |
-| Payload | SSR payload: `useAsyncData` keys and serialized values |
-| Runtime Config | View/edit `runtimeConfig` live |
-| Performance | Component render times, hydration cost |
-| Terminal | Embedded nuxi command runner |
-
-Set `NUXT_DEVTOOLS_OPEN_IN_EDITOR=vscode` in `.env` for one-click "open in editor".
+Enable: `devtools: { enabled: true }`. Use it to inspect pages and middleware, components, auto-imports, the SSR payload and runtime config. Panel names differ between DevTools major versions; DevTools 4 is current.
 
 ---
 

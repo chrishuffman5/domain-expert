@@ -1,6 +1,20 @@
 # Vue TypeScript Patterns
 
-> Typed props, emits, model, generic components, injection keys. Last updated: 2026-04.
+> Typed props, emits, model, generic components, injection keys. Checked 2026-12-25 (Vue 3.5, vue-tsc 3.4).
+
+---
+
+## Toolchain: vue-tsc and TypeScript 7
+
+`vue-tsc` 3.4 drives the TypeScript 6 JavaScript API. TypeScript 7 (7.1.2 is npm `latest`) does not export it, so `vue-tsc` crashes with `ERR_PACKAGE_PATH_NOT_EXPORTED` on a plain `typescript@7` install. create-vue pins `typescript: ~6.0.0`; do the same. Never upgrade a Vue project to `typescript@latest` blindly.
+
+To run TypeScript 7 for plain `.ts` next to `vue-tsc`, alias the packages (tested: `vue-tsc` then checks with 6.0, `tsc` is 7.1):
+
+```bash
+npm i -D typescript@npm:@typescript/typescript6@^6 @typescript/native@npm:typescript@^7
+```
+
+TypeScript 6 also deprecates `baseUrl` (removed in 7) and defaults `types` to `[]`: use `"paths": { "@/*": ["./src/*"] }` and list global types.
 
 ---
 

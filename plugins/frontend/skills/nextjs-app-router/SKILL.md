@@ -6,7 +6,11 @@ license: MIT
 
 # Next.js App Router
 
-This skill covers the Next.js App Router (stable since Next.js 13.4, fully featured in v15/v16), including:
+This skill covers the Next.js App Router (stable since Next.js 13.4).
+
+**Current (as of 2026-12-25):** Next.js 16.5.3 (examples use 16). 15.5.31 gets security releases until 2027-01-31.
+
+It includes:
 
 - File-system routing model (special files, composition order, colocation)
 - Dynamic routes (single, catch-all, optional catch-all, generateStaticParams)
@@ -17,11 +21,11 @@ This skill covers the Next.js App Router (stable since Next.js 13.4, fully featu
 - Loading and error states (Suspense boundaries, Error Boundaries)
 - Streaming (progressive HTML delivery, RSC payload)
 - Data fetching (Server Components, Server Actions, Route Handlers)
-- Authentication patterns (middleware/proxy, layout, page, action cascading)
-- Internationalization (locale segments, middleware detection)
+- Authentication patterns (data access layer, page, action checks; optimistic proxy redirects)
+- Internationalization (locale segments, proxy detection)
 - Pages Router to App Router migration
 
-For version-specific behavior (caching defaults, async APIs, Turbopack), see the `nextjs` skill's `references/versions/15.md` and `references/versions/16.md`. For React core concepts, see the `react` skill.
+For version-specific behavior (caching defaults, async APIs, Turbopack), see the `nextjs` skill's `references/versions/15.md` (Maintenance LTS) and `references/versions/16.md` (current). For React core concepts, see the `react` skill.
 
 ## How to Approach Tasks
 
@@ -53,6 +57,7 @@ The App Router uses a file-system-based router rooted at `app/`. Each folder rep
 | `loading.tsx` | Instant Suspense fallback while page loads |
 | `error.tsx` | Error Boundary (must be Client Component) |
 | `not-found.tsx` | Rendered when `notFound()` is called |
+| `proxy.ts` (15: `middleware.ts`) | Runs before routing; project root or `src/`, not in `app/` |
 | `template.tsx` | Like layout but re-mounts on every navigation |
 | `default.tsx` | Fallback for parallel route slots with no active match |
 | `route.ts` | API endpoint (Route Handler); no UI |
@@ -63,7 +68,8 @@ layout.tsx
   template.tsx (if present)
     error.tsx (Error Boundary)
       loading.tsx (Suspense)
-        page.tsx (or nested layout)
+        not-found.tsx
+          page.tsx (or nested layout)
 ```
 
 **Colocation**: Non-special files (components, utils, styles) inside `app/` are NOT exposed as routes. Only `page.tsx` and `route.ts` make a segment publicly routable. A `route.ts` and `page.tsx` cannot coexist at the same path.
@@ -95,7 +101,8 @@ export async function generateStaticParams() {
   return posts.map((post) => ({ slug: post.slug }));
 }
 
-// dynamicParams controls unlisted param behavior:
+// Without cacheComponents, dynamicParams controls unlisted params.
+// With cacheComponents it is a build error and generateStaticParams must return at least one entry.
 export const dynamicParams = true;  // default: generate on-demand, cache
 // export const dynamicParams = false; // 404 for unlisted params
 ```
@@ -196,7 +203,7 @@ export default function Layout({
 }
 ```
 
-**`default.tsx` is required** for slots that may not match the current URL:
+**`default.tsx` is required** for named slots that may not match the current URL (16 fails the build without it):
 ```tsx
 // app/@team/default.tsx
 export default function Default() {
@@ -204,7 +211,7 @@ export default function Default() {
 }
 ```
 
-Without `default.tsx`, a 404 is rendered for the entire page when the slot has no match.
+In 15 a missing file renders a 404 instead. Return `null`, or call `notFound()` to keep the 404. The implicit `children` slot still 404s without one.
 
 Use cases:
 - Dashboards with independent data panels
@@ -227,9 +234,10 @@ Capture navigation to a route and show it within the current layout (soft nav), 
 ```
 app/
   feed/
+    layout.tsx                       <- receives { children, modal }
     page.tsx                         <- feed page
     @modal/
-      (.)photos/[id]/
+      (..)photos/[id]/
         page.tsx                     <- intercepted: photo in modal overlay
       default.tsx                    <- null (no modal open)
   photos/
@@ -238,6 +246,7 @@ app/
 ```
 
 - **Soft navigation** (clicking photo in feed): intercepted route renders modal over feed
+- The prefix counts route segments, not folders: `@modal` is not a segment, so from `feed/@modal` the `/photos` route is one level up, `(..)`
 - **Hard navigation** (paste URL, refresh): original full-page route renders
 
 ### Loading and Error States
@@ -257,21 +266,22 @@ Shown immediately on navigation. Each segment can have its own `loading.tsx`.
 
 export default function Error({
   error,
-  reset,
+  retry, // 16.3+; before that use `reset`
 }: {
   error: Error & { digest?: string };
-  reset: () => void;
+  retry: () => void;
 }) {
   return (
     <div>
       <h2>Something went wrong</h2>
-      <button onClick={reset}>Try again</button>
+      <button onClick={() => retry()}>Try again</button>
     </div>
   );
 }
 ```
 
-- Errors bubble up to the nearest `error.tsx`
+- `retry()` re-fetches and re-renders the segment; `reset()` only clears the error state
+- Errors bubble up to the nearest `error.tsx`; it does not catch errors from the layout of its own segment
 - `app/global-error.tsx` catches root layout errors (must include `<html>` and `<body>`)
 - `error.digest` is a server-side hash for log correlation
 
@@ -311,7 +321,7 @@ export default function Dashboard() {
 
 ### Data Fetching
 
-**Server Components** fetch data directly (async/await):
+**Server Components** fetch data directly (async/await). Not cached by default; with `cacheComponents`, put uncached reads inside `<Suspense>` or cache them with `"use cache"`:
 ```tsx
 export default async function ProductsPage() {
   const products = await fetch("https://api.example.com/products").then(r => r.json());
@@ -342,10 +352,10 @@ See the `nextjs` skill's `references/patterns/data-fetching.md` for comprehensiv
 
 ### Authentication
 
-**Cascading pattern** (recommended):
-1. Middleware/Proxy -- broad route protection
-2. Layout -- session validation for subtree
-3. Page -- resource-level permission checks
+**Always** check authorization next to the data (data access layer, Server Actions, Route Handlers). Layered:
+1. Proxy (15: middleware) -- optional optimistic redirect, never the boundary
+2. Data access layer -- verify session and permissions on every read and write
+3. Page -- redirect near the data; layouts do not re-run on client navigation
 4. Server Actions -- re-validate on every mutation
 
 See the `nextjs` skill's `references/patterns/authentication.md` for full patterns.
@@ -373,11 +383,15 @@ export default async function LocaleLayout({ children, params }) {
 }
 ```
 
-**Middleware/proxy locale detection:**
-```tsx
-export function middleware(request: NextRequest) {
-  const pathname = request.nextUrl.pathname;
-  const locales = ["en", "fr", "de"];
+**Proxy locale detection** (15: `middleware.ts`, function `middleware`):
+```ts
+// proxy.ts
+import { NextRequest, NextResponse } from "next/server";
+
+const locales = ["en", "fr", "de"];
+
+export function proxy(request: NextRequest) {
+  const { pathname } = request.nextUrl;
   const hasLocale = locales.some(l => pathname.startsWith(`/${l}/`) || pathname === `/${l}`);
 
   if (!hasLocale) {
@@ -385,25 +399,29 @@ export function middleware(request: NextRequest) {
     return NextResponse.redirect(new URL(`/${locale}${pathname}`, request.url));
   }
 }
+
+export const config = { matcher: ["/((?!_next|api|favicon.ico).*)"] };
 ```
+
+In 16.3+, when `[locale]` is above the root layout, Server Components can read it with `import { locale } from "next/root-params"`.
 
 ## Common Pitfalls
 
-**1. Missing `default.tsx` in parallel route slots** -- causes 404 for the entire page when a slot has no match.
+**1. Missing `default.tsx` in parallel route slots** -- build error in 16, 404 in 15.
 
 **2. Intercepting route not working on refresh** -- expected behavior. Interceptions only apply to soft (client-side) navigation. Hard navigation renders the original route.
 
 **3. Layout re-rendering on navigation** -- likely using `template.tsx` instead of `layout.tsx`. Templates re-mount by design.
 
-**4. Server Component imported into Client Component tree** -- silently becomes a Client Component. Pass as `children` props instead.
+**4. Server Component imported into Client Component tree** -- becomes part of the client bundle. Pass as `children` props instead.
 
 **5. `route.ts` and `page.tsx` at the same path** -- causes build error. Choose one.
 
 ## Official Vendor Sources
 Cite and fetch only these domains for the Next.js App Router; anything else needs owner vetting.
 - Vendor: Vercel (Next.js); React team for RSC primitives; runtime: Node.js
-- Domains: `nextjs.org`, `vercel.com`, `github.com/vercel`, `react.dev`, `nodejs.org`
-- Key pages: https://nextjs.org/docs/app/guides/data-security, https://nextjs.org/docs/app/guides/self-hosting, https://react.dev/reference/rsc/use-server
+- Domains: `nextjs.org`, `github.com/nodejs`, `vercel.com`, `github.com/vercel`, `react.dev`, `nodejs.org`
+- Key pages: https://nextjs.org/docs/app/api-reference/file-conventions, https://nextjs.org/docs/app/guides/data-security, https://nextjs.org/docs/app/guides/self-hosting, https://react.dev/reference/rsc/use-server
 
 ## Post-Quantum Cryptography (PQC)
 

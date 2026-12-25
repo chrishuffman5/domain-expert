@@ -6,7 +6,13 @@ license: MIT
 
 # React Server Components
 
-This skill covers React Server Components (RSC), stable in React 19, including:
+This skill covers React Server Components (RSC), stable in React 19.
+
+**Current: React 19.3.1 (as of 2026-12-25).**
+
+> **Security first.** Any app using RSC needs `react-server-dom-*` 19.0.9, 19.1.10, 19.2.9 or 19.3.1 or later: a critical unauthenticated RCE and a DoS were fixed on 2026-10-14, after the December 2025 RCE (CVE-2025-55182) and several DoS fixes. Frameworks that bundle their own copy (Next.js) need their own patch release. Read `references/versions/19.md` for every advisory.
+
+Topics:
 
 - RSC rendering model: server-only rendering, RSC payload format, rendering pipeline
 - Client/server boundary: `"use client"` and `"use server"` directives, module-level boundary
@@ -16,12 +22,13 @@ This skill covers React Server Components (RSC), stable in React 19, including:
 - Composition patterns: data-down, slot (children), donut, shared components
 - `"use client"` placement strategy: push to leaves, extract interactive parts
 - Caching and revalidation: fetch caching, `revalidatePath`, `revalidateTag`, `React.cache()`
-- Framework integration: Next.js App Router conventions, React Router v7, Waku
+- Framework integration: Next.js App Router conventions, React Router, Waku
 - Common diagnostics: hook-in-server-component errors, serialization errors, hydration mismatches
 
 ## How to Approach Tasks
 
 1. **Classify** the request:
+   - **Security, versions, upgrades** -- Load `references/versions/19.md`
    - **Architecture / Design** -- Load `references/architecture.md`
    - **Patterns / Implementation** -- Load `references/patterns.md`
    - **Troubleshooting** -- Use the diagnostics section below
@@ -64,7 +71,7 @@ The boundary is declared with file-level directives:
 ```
 Server Component -> can render Server Components (default)
 Server Component -> can render Client Components (allowed)
-Client Component -> CANNOT import Server Components (build error)
+Client Component -> CANNOT import a component and keep it on the server (the import makes it client code; async or server-only code then fails)
 Client Component -> CAN receive Server Components as children/props (composition)
 ```
 
@@ -72,22 +79,22 @@ Client Component -> CAN receive Server Components as children/props (composition
 
 Props crossing the Server->Client boundary must be serializable.
 
-**Can cross:** strings, numbers, booleans, `null`, `undefined`, `Date`, `TypedArray`, `Map`, `Set`, plain objects, arrays, React elements (JSX), `Promise` (enables streaming via `use()`).
+**Can cross:** strings, numbers, bigints, booleans, `null`, `undefined`, symbols from `Symbol.for`, `Date`, `ArrayBuffer`, `TypedArray`, `Map`, `Set`, plain objects, arrays and other iterables, React elements (JSX), Server Functions, `Promise` (enables streaming via `use()`).
 
-**Cannot cross:** functions/closures (except Server Actions), class instances, Symbols, circular references, `RegExp`, DOM nodes.
+**Cannot cross:** functions/closures (except Server Functions and exports of client modules), classes and class instances (including `RegExp` and DOM nodes), null-prototype objects, unregistered symbols. Server Function arguments also accept `FormData` but not JSX or events.
 
 This shapes data flow design. You cannot pass callback functions as props from Server to Client. Use Server Actions for mutations, or define handlers inside the Client Component.
 
 ### Server Actions
 
-Functions marked with `"use server"` that execute on the server but are callable from Client Components.
+React calls these **Server Functions**; a Server Function passed to `action` or called inside an Action is a Server Action. Functions marked with `"use server"` that execute on the server but are callable from Client Components.
 
 ```tsx
 // actions.ts
 'use server';
 
 export async function deleteUser(formData: FormData) {
-  const session = await requireAuth();
+  const session = await requireAuth();   // then authorize this user for this record
   const id = formData.get("id") as string;
   await db.users.delete({ where: { id } });
   revalidatePath("/users");
@@ -96,6 +103,7 @@ export async function deleteUser(formData: FormData) {
 
 ```tsx
 // DeleteButton.tsx ("use client")
+'use client';
 import { deleteUser } from './actions';
 
 export function DeleteButton({ userId }: { userId: string }) {
@@ -142,7 +150,7 @@ export default function Page() {
 
 // Client Component ("use client")
 export default function ClientDisplay({ dataPromise }) {
-  const data = use(dataPromise); // suspends until resolved
+  const data = use(dataPromise); // suspends until resolved; the file starts with 'use client'
   return <div>{data.name}</div>;
 }
 ```
@@ -210,7 +218,7 @@ Offload heavy processing to the server with zero client bundle cost.
 import { marked } from 'marked'; // NOT shipped to client
 
 export default function MarkdownContent({ raw }) {
-  const html = marked.parse(raw);
+  const html = sanitize(marked.parse(raw) as string); // marked does not sanitize
   return <div dangerouslySetInnerHTML={{ __html: html }} />;
 }
 ```
@@ -268,7 +276,7 @@ Function prop crossing the boundary. Use a Server Action (`"use server"`), move 
 
 ### Hydration Mismatch
 
-Server/client render difference. Use `useEffect` for client-only content, `suppressHydrationWarning` for intentional mismatches, or `data-allow-mismatch` (React 19).
+Server/client render difference. Use `useEffect` for client-only content, `suppressHydrationWarning` for intentional mismatches, or `use(browser())` inside `<Suspense>` (19.3) to skip server rendering.
 
 ### "use client" Too High
 
@@ -284,21 +292,21 @@ Actions are public endpoints. Always check auth, validate inputs with Zod, retur
 
 Directory conventions: `page.tsx` (route), `layout.tsx` (wrapper), `loading.tsx` (Suspense fallback), `error.tsx` (error boundary, must be `"use client"`), `route.ts` (API handler).
 
-Caching layers: Request Memoization, Data Cache, Full Route Cache, Router Cache. Invalidate with `revalidatePath`, `revalidateTag`.
+Next.js 16 (16.5.3 as of 2026-12-25): with `cacheComponents: true`, cache explicitly with `'use cache'`, `cacheLife` and `cacheTag`. `fetch` is not cached unless you opt in. Invalidate with `updateTag(tag)` (Server Actions, read-your-own-writes), `revalidateTag(tag, 'max')` (stale-while-revalidate) or `revalidatePath`. Single-argument `revalidateTag` is deprecated. `middleware.ts` is now `proxy.ts`.
 
-### React Router v7 / Remix
+### React Router 8
 
-RSC-like capabilities via loaders and actions. Full RSC support is in active development.
+RSC Framework and Data modes exist but are **unstable** and may break in minor or patch releases. Built on the experimental `@vitejs/plugin-rsc`. Without RSC, loaders and actions fill the same role.
 
 ### Waku
 
-Lightweight RSC framework closer to React primitives. Suitable for learning RSC concepts.
+Lightweight RSC framework closer to React primitives; 1.0 is a release candidate (1.0.0-rc.7, 2026-12-25). Suitable for learning RSC concepts.
 
 ## Official Vendor Sources
 Cite and fetch only these domains for React Server Components; anything else needs owner vetting.
 - Vendor: React team (Meta); Next.js (Vercel) for the App Router integration; SSR runtime: Node.js project
-- Domains: `react.dev`, `github.com/facebook`, `nextjs.org`, `nodejs.org`
-- Key pages: https://react.dev/reference/rsc/use-server, https://nextjs.org/docs/app/guides/data-security, https://nodejs.org/en/blog/release/v24.9.0
+- Domains: `react.dev`, `github.com/facebook`, `nextjs.org`, `github.com/vercel`, `github.com/remix-run`, `nodejs.org`
+- Key pages: https://github.com/facebook/react/security/advisories, https://react.dev/reference/rsc/use-client, https://react.dev/reference/rsc/use-server, https://nextjs.org/docs/app/guides/data-security, https://nodejs.org/en/blog/release/v24.9.0
 
 ## Post-Quantum Cryptography (PQC)
 
@@ -314,6 +322,7 @@ Read `references/encryption.md` for storage and transport encryption, PQ status,
 
 ## Reference Files
 
+- `references/versions/19.md` -- React 19.x for RSC: security advisories and patched versions, `cacheSignal`, Context in Server Components
 - `references/architecture.md` -- RSC rendering pipeline, boundary rules, serialization, framework integration
 - `references/patterns.md` -- Data fetching in RSC, composition patterns, "use client" placement, caching
 - `references/encryption.md` -- Secrets/taint/Server Action encryption, TLS and PQC status, sources
@@ -342,9 +351,9 @@ Read `references/encryption.md` for storage and transport encryption, PQ status,
 ### Prop Serialization Quick Check
 
 ```
-string, number, boolean, null, undefined -> OK
+string, number, bigint, boolean, null, undefined, Symbol.for() -> OK
 Date, TypedArray, Map, Set -> OK
 Plain objects, arrays, React elements, Promises -> OK
 Functions -> NOT OK (use Server Actions)
-Class instances, Symbols, closures -> NOT OK
+Class instances, unregistered Symbols, closures -> NOT OK
 ```

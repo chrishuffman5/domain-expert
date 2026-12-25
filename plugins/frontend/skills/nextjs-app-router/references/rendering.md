@@ -1,6 +1,6 @@
 # App Router Rendering Reference
 
-Server Components, Client Components, streaming, and the rendering pipeline in the Next.js App Router.
+Server Components, Client Components, streaming, and the rendering pipeline in the Next.js App Router (15 and 16, as of 2026-12-25).
 
 ---
 
@@ -185,7 +185,7 @@ Each Suspense boundary streams independently -- whichever resolves first is sent
 
 Pages rendered at build time and cached. Best for content that does not change per request (marketing pages, blog posts, documentation).
 
-Routes are static by default unless they use dynamic APIs.
+Routes are static by default unless they use request-time APIs. This section describes 15, and 16 without `cacheComponents`; with it, see Cache Components below.
 
 ### Dynamic Rendering
 
@@ -193,7 +193,7 @@ Pages rendered per request. Triggered automatically when a component uses:
 
 - `cookies()`, `headers()` -- reading request-specific data
 - `searchParams` -- reading URL query string
-- `noStore()` -- explicit opt-out of caching
+- `connection()` -- explicit opt-out of prerendering
 - Uncached data fetches
 
 ### Route Segment Config
@@ -225,6 +225,9 @@ The `"use cache"` directive replaces route-level static/dynamic with function-le
 ### Philosophy
 
 - No code is cached unless marked with `"use cache"`
+- A static shell is prerendered; uncached and request-time reads must be inside `<Suspense>` or the build fails
+- Segment configs `dynamic`, `revalidate`, `fetchCache` are build errors
+- Navigated-away routes stay mounted in `<Activity>`, keeping their state
 - Individual functions or components can be cached independently
 - The same page can mix cached and uncached data
 
@@ -256,11 +259,30 @@ async function ProductCard({ id }: { id: string }) {
 ### Mixed Page
 
 ```tsx
-export default async function Page({ params }) {
+import { Suspense } from "react";
+
+async function Stock({ id }: { id: string }) {
+  const stock = await getLiveStock(id);    // dynamic, fresh every request
+  return <span>{stock.quantity} in stock</span>;
+}
+
+async function Product({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
   const product = await getProduct(id);    // cached via "use cache"
-  const stock = await getLiveStock(id);     // dynamic, fresh every request
-  return <div>{product.name}: {stock.quantity} in stock</div>;
+  return (
+    <div>
+      {product.name}:{" "}
+      <Suspense fallback="..."><Stock id={id} /></Suspense>
+    </div>
+  );
+}
+
+export default function Page(props: PageProps<"/products/[id]">) {
+  return (
+    <Suspense fallback={<p>Loading...</p>}>
+      <Product params={props.params} />
+    </Suspense>
+  );
 }
 ```
 
@@ -268,10 +290,11 @@ export default async function Page({ params }) {
 
 ```ts
 // next.config.ts
-cacheComponents: true
+cacheComponents: true,
+partialPrefetching: true, // 16.3+
 ```
 
-Replaces `experimental.dynamicIO` and `experimental.ppr` from v15.
+Replaces `experimental.dynamicIO`, `experimental.useCache` and `experimental.ppr`. Both options become the only behaviour in Next.js 17.
 
 ---
 
@@ -286,16 +309,16 @@ Wraps the segment in a React Error Boundary. Must be a Client Component:
 
 export default function Error({
   error,
-  reset,
+  retry, // 16.3+; before that use `reset`
 }: {
   error: Error & { digest?: string };
-  reset: () => void;
+  retry: () => void;
 }) {
   return (
     <div>
       <h2>Something went wrong</h2>
       <p>{error.message}</p>
-      <button onClick={reset}>Try again</button>
+      <button onClick={() => retry()}>Try again</button>
     </div>
   );
 }
@@ -303,10 +326,12 @@ export default function Error({
 
 ### Behavior
 
-- `reset()` re-renders the segment (re-attempts the failed render)
+- `retry()` re-fetches and re-renders the boundary's children (16.3+)
+- `reset()` clears the error state and re-renders without re-fetching
+- `catchError` from `next/error` (16.3+) creates component-level boundaries
 - `error.digest` is a server-side hash for log correlation (actual message not sent to client in production)
 - Errors propagate up to the nearest `error.tsx`
-- Root-level `app/error.tsx` catches everything not caught by nested boundaries
+- Root-level `app/error.tsx` catches what nested boundaries miss, except errors in the root layout
 - `app/global-error.tsx` catches errors in the root layout itself
 
 ### not-found.tsx

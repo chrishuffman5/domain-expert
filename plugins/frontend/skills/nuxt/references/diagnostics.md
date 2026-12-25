@@ -1,6 +1,6 @@
 # Nuxt Diagnostics Reference
 
-> Troubleshooting guide for build errors, hydration mismatches, and data fetching issues. Last updated: 2026-04.
+> Troubleshooting guide for build errors, hydration mismatches, and data fetching issues. Checked 2026-12-25. Nuxt 4.5+ prints codes such as `NUXT_E1001` with a fix; look them up under https://nuxt.com/docs.
 
 ---
 
@@ -8,22 +8,24 @@
 
 | Error | Fix |
 |---|---|
-| `Cannot find module` | Run `nuxi prepare` to regenerate `.nuxt/types/` |
-| Unknown composable/component | Ensure file is in scanned directory; run `nuxi dev` |
+| `Cannot find module` | Run `nuxt prepare` to regenerate types |
+| Unknown composable/component | Ensure file is in scanned directory; run `nuxt dev` |
 | Circular dependency | Break cycle -- move shared logic to a third file |
 | Vite plugin conflict | Check module order; use `nuxt.hook('vite:extendConfig')` |
-| `TypeScript error in .vue file` | Run `nuxi typecheck`; ensure vue-tsc is installed |
+| `TypeScript error in .vue file` | Run `nuxt typecheck` with `vue-tsc` and `typescript@~6.0` (vue-tsc does not run on plain TypeScript 7) |
+| `appSecret is not set` when using `nuxt/server` sessions | Set `NUXT_APP_SECRET` (32+ characters) |
+| `Nuxt Content requires better-sqlite3` | Install it, or configure the native SQLite connector |
 | Module compatibility error | Check module supports your Nuxt version; update module |
 
-### nuxi prepare
+### nuxt prepare
 
-Always run `nuxi prepare` after:
+Run `nuxt prepare` after:
 - Adding/removing files in scanned directories
 - Changing `nuxt.config.ts` module list
 - Updating Nuxt or module versions
 - Changing TypeScript configuration
 
-This regenerates `.nuxt/types/` which powers auto-import IntelliSense.
+This regenerates the types in `.nuxt/` which power auto-import IntelliSense.
 
 ---
 
@@ -59,11 +61,11 @@ This regenerates `.nuxt/types/` which powers auto-import IntelliSense.
 
 | Issue | Cause | Fix |
 |---|---|---|
-| Stale data on re-navigation | `useFetch` static key no re-fetch | Add `watch` or call `refresh()` |
-| Key collision | Two `useAsyncData` same key share data | Use unique keys |
-| Pending forever | `server: false` + `lazy: false` | Use `lazy: true` with `server: false` |
+| Data never refetches | Option passed as `ref.value` | Pass the ref, or a getter URL |
+| Key collision | Same key in two calls | Use unique keys |
+| `data` undefined in setup | `server: false` fetches after hydration | Render from `status` |
 | Body in GET | `readBody` on GET handler | Use `getQuery` for GET params |
-| Double fetch | `$fetch` in setup + `onMounted` | Replace with `useFetch` |
+| Double fetch | Bare `$fetch` in setup | Replace with `useFetch` |
 | Type errors on data | Missing generic type | `useFetch<MyType>('/api/...')` |
 
 ### Common Patterns
@@ -89,7 +91,7 @@ const { data } = await useFetch('/api/user', {
 | Error | Cause | Fix |
 |---|---|---|
 | `useState` key mismatch | Different keys on server/client | Ensure consistent key strings |
-| `navigateTo` in setup fails | Called before route is ready | Use in middleware or event handler |
+| Redirect ignored in middleware | `navigateTo` result not returned | `return navigateTo(...)` |
 | Module `setup()` error | Module throws during initialization | Check module logs; update module |
 | `createError` not caught | Missing error boundary | Add `error.vue` page |
 
@@ -104,7 +106,7 @@ const handleClear = () => clearError({ redirect: '/' })
 
 <template>
   <div>
-    <h1>{{ error.statusCode }}</h1>
+    <h1>{{ error.status }}</h1>
     <p>{{ error.message }}</p>
     <button @click="handleClear">Go Home</button>
   </div>
@@ -116,6 +118,7 @@ const handleClear = () => clearError({ redirect: '/' })
 - `createError` -- throw in server routes for HTTP errors
 - `showError` -- trigger error page from client-side code
 - `clearError` -- dismiss error and optionally redirect
+- Inside `<NuxtErrorBoundary>`, the slot prop is `clearBoundaryError` from 4.7 (`clearError` there is the old name)
 
 ---
 
@@ -124,7 +127,7 @@ const handleClear = () => clearError({ redirect: '/' })
 | Issue | Fix |
 |---|---|
 | Missing env vars in production | Use `NUXT_*` prefix for runtime override |
-| Wrong preset auto-detected | Set `nitro: { preset: 'node' }` explicitly |
+| Wrong preset auto-detected | Set `NITRO_PRESET` (for example `node-server`) |
 | Static assets 404 | Check `app.baseURL` in config |
 | Edge runtime incompatible code | Avoid Node.js-only APIs (fs, path) in server routes |
 | Large `.output` size | Enable `nitro: { minify: true, compressPublicAssets: true }` |

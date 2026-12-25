@@ -6,7 +6,7 @@ Common errors, build issues, and performance debugging techniques for Angular ap
 
 ## 1. Common Errors
 
-### ExpressionChangedAfterItHasBeenCheckedError
+### NG0100: ExpressionChangedAfterItHasBeenCheckedError
 
 **Cause:** A binding value changed after Angular completed its change detection pass. Angular detects this in development mode with a second verification pass and throws.
 
@@ -64,10 +64,6 @@ Angular DI throws if Service A depends on Service B and Service B depends on Ser
 - Use `forwardRef(() => ServiceB)` if one is defined after the other in the file
 - Refactor responsibilities to break the cycle
 
-### NG0100: Expression has changed after it was checked
-
-Same root cause as ExpressionChangedAfterItHasBeenCheckedError. In Angular 14+, the error code is NG0100. Solutions are identical.
-
 ### NG0200: Circular dependency in DI
 
 The injector detected a circular reference. Review the dependency chain and introduce an intermediary service or use `forwardRef()`.
@@ -83,8 +79,7 @@ The injector detected a circular reference. Review the dependency chain and intr
 ### Bundle Size Analysis
 
 ```bash
-ng build --stats-json
-npx source-map-explorer "dist/my-app/browser/*.js"
+ng build --stats-json   # dist/my-app/browser-stats.json (esbuild metafile)
 ```
 
 Look for: duplicate dependencies, entire library imported when only part is needed, polyfills included unnecessarily.
@@ -107,22 +102,22 @@ Common culprits:
 - Barrel module re-exporting everything from Angular Material
 - Services without `providedIn: 'root'` that are always provided
 
-### AOT Compilation Errors
+### Template Type Errors
 
-Production builds always use AOT. If a template error only appears on `ng build` and not `ng serve`, the dev server may be using JIT.
+`ng serve` and `ng build` both compile AOT. `strictTemplates` is the default from v22; `ng update` writes `false` into projects that had not set it.
 
-```bash
-ng serve --aot   # catch AOT errors during development
-```
+### Errors After Upgrading to 22
 
-Common AOT-only errors:
-- Dynamic component creation patterns not AOT-compatible
-- Template type errors that TypeScript misses in JIT mode
-- Arrow functions in decorator metadata (use regular functions)
+| Symptom | Cause / fix |
+|---|---|
+| View no longer refreshes | Component is `OnPush` by default; use signals or set `Eager` |
+| NG8023 duplicate selector | Two components match one element |
+| Upload progress missing | Fetch backend is the default; add `withXhr()` (browser only) |
+| `ComponentFactoryResolver` not found | Removed; pass the class to `createComponent` |
 
 ### Ivy Compatibility
 
-Since v9, Angular uses the Ivy compiler. All third-party packages must be Ivy-compatible. If a package causes build errors, check for an updated version or community fork.
+Angular libraries must ship Ivy partial compilation. ngcc was removed in v16, so View Engine-only packages do not work.
 
 ---
 
@@ -140,10 +135,8 @@ Since v9, Angular uses the Ivy compiler. All third-party packages must be Ivy-co
 - See which components triggered CD and how long each took
 - Identify components that check unnecessarily (candidates for OnPush)
 
-**Signal Inspector (v17+):**
-- View all signals in a selected component
-- Visualize dependency graph between signals and computeds
-- Track effect execution timing
+**Signal graph:**
+- Shows signals, computeds, effects and their dependencies for a selected component or directive
 
 ### Chrome DevTools Performance Tab
 
@@ -211,7 +204,7 @@ In zoneless mode, if the UI does not update after an action:
 ### SSR Hydration Mismatches
 
 When server-rendered HTML does not match client render:
-- Use `useEffect`-equivalent (`afterNextRender`) for client-only content
+- Use `afterNextRender` for client-only content
 - Check for timezone-dependent formatting (dates, currencies)
-- Verify `@defer` blocks with hydrate triggers have `provideClientHydration(withIncrementalHydration())` configured
+- `hydrate` triggers need incremental hydration: on by default with `provideClientHydration()` in v22; add `withIncrementalHydration()` in v20-21
 - Use Angular DevTools to identify hydration error locations

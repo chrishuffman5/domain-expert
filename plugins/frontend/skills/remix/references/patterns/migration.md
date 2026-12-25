@@ -1,6 +1,12 @@
-# Remix v2 to React Router v7 Migration
+# Remix v2 to React Router Migration
 
-Step-by-step guide for migrating from Remix v2 to React Router v7.
+Migrate in two steps: Remix v2 to React Router 7, then 7 to 8 (`references/versions/react-router-8.md`). The vendor's Remix upgrade guide targets v7. Do not migrate to the `remix` 3 package by changing versions; it is a rewrite.
+
+Before starting, enable all Remix v2 `v3_*` future flags. The codemod does most of the package and import changes:
+
+```bash
+npx codemod remix/2/react-router/upgrade
+```
 
 ---
 
@@ -14,6 +20,10 @@ Step-by-step guide for migrating from Remix v2 to React Router v7.
 | `@remix-run/express` | `@react-router/express` |
 | `@remix-run/serve` | `@react-router/serve` |
 | `@remix-run/dev` | `@react-router/dev` |
+| `@remix-run/server-runtime`, `@remix-run/testing` | `react-router` |
+| `@remix-run/architect` | `@react-router/architect` |
+| `@remix-run/fs-routes` | `@react-router/fs-routes` |
+| `@remix-run/route-config` | `@react-router/dev` |
 
 ```typescript
 // Before
@@ -28,18 +38,24 @@ import { useLoaderData, Form, type LoaderFunctionArgs } from "react-router";
 
 ## Configuration Changes
 
-| Old | New |
+| Remix v2 | React Router 7 |
 |---|---|
-| `remix.config.js` | `react-router.config.ts` |
-| File routes by default | Explicit `routes.ts` (file routes opt-in) |
-| `"dev": "remix dev"` | `"dev": "react-router dev"` |
-| `"build": "remix build"` | `"build": "react-router build"` |
+| Options passed to the `remix()` Vite plugin | `react-router.config.ts` |
+| File routes by default | `app/routes.ts` (file routes opt-in) |
+| `remix vite:dev` | `react-router dev` |
+| `remix vite:build` | `react-router build` |
+| `remix-serve build/server/index.js` | `react-router-serve build/server/index.js` |
+| `tsc` | `react-router typegen && tsc` |
+| `<RemixServer>` (`entry.server`) | `<ServerRouter>` from `react-router` |
+| `<RemixBrowser>` (`entry.client`) | `<HydratedRouter>` from `react-router/dom` |
+
+A Remix app still on the classic compiler (`remix.config.js`) must move to Remix's Vite plugin first.
 
 ### Vite Config
 
 ```typescript
 // Before
-import { remix } from "@remix-run/dev";
+import { vitePlugin as remix } from "@remix-run/dev";
 export default defineConfig({ plugins: [remix()] });
 
 // After
@@ -76,18 +92,13 @@ import { flatRoutes } from "@react-router/fs-routes";
 export default flatRoutes();
 ```
 
-This preserves Remix v2 file naming conventions.
+This preserves Remix v2 file naming conventions. Install `@react-router/fs-routes`.
 
 ---
 
 ## Type Generation
 
-React Router v7 adds per-route type generation:
-
-```bash
-npx react-router typegen        # one-time generation
-npx react-router typegen --watch # watch mode
-```
+React Router generates per-route types into `.react-router/` (git-ignore it). In `tsconfig.json` add `.react-router/types/**/*` to `include` and set `"rootDirs": [".", "./.react-router/types"]`.
 
 ```typescript
 // routes/products.$id.tsx
@@ -98,7 +109,7 @@ export async function loader({ params }: Route.LoaderArgs) {
 }
 
 export default function Product({ loaderData }: Route.ComponentProps) {
-  // loaderData is fully typed from loader return
+  // loaderData is typed from the loader return
 }
 ```
 
@@ -108,11 +119,13 @@ export default function Product({ loaderData }: Route.ComponentProps) {
 
 - [ ] Replace `@remix-run/*` with `react-router` / `@react-router/*` in `package.json`
 - [ ] Delete `node_modules` and reinstall
-- [ ] Rename `remix.config.js` to `react-router.config.ts`
+- [ ] Move plugin options into `react-router.config.ts`
 - [ ] Create `app/routes.ts` (or use `flatRoutes()` for file-convention compatibility)
 - [ ] Update `vite.config.ts`: use `reactRouter()` from `@react-router/dev/vite`
 - [ ] Find/replace all `@remix-run/react` imports with `react-router`
-- [ ] Find/replace all `@remix-run/node` imports with `@react-router/node`
+- [ ] Move shared APIs imported from `@remix-run/node` (`redirect`, types) to `react-router`; keep only runtime APIs on `@react-router/node`
+- [ ] Remove `json()` and `defer()` calls
+- [ ] Rename entry components to `ServerRouter` / `HydratedRouter`
 - [ ] Run `npx react-router typegen`; adopt `Route.*` types
 - [ ] Update `package.json` scripts: `react-router dev` / `react-router build`
 - [ ] Test all routes, loaders, actions, and error boundaries
@@ -120,8 +133,13 @@ export default function Product({ loaderData }: Route.ComponentProps) {
 
 ---
 
-## What Stays the Same
+## What Stays and What Changes
 
-The core API is identical. These all work without changes:
+These carry over: `loader`, `action`, `clientLoader`, `clientAction`, `<Form>`, `useFetcher`, `useNavigation`, `useLoaderData`, `<Await>`, `ErrorBoundary`, `HydrateFallback`, `<Outlet>`, and the Web APIs.
 
-`loader`, `action`, `clientLoader`, `clientAction`, `<Form>`, `useFetcher`, `useNavigation`, `useLoaderData`, `defer()`, `<Await>`, `ErrorBoundary`, `HydrateFallback`, `<Outlet>`, all Web standard APIs (`Request`, `Response`, `FormData`, `Headers`).
+Removed in v7: `json`, `defer`, `unstable_composeUploadHandlers`, `unstable_createMemoryUploadHandler`, `unstable_parseMultipartFormData`, and the `installGlobals` polyfill.
+
+## Sources
+
+- https://reactrouter.com/upgrading/remix (v7 docs, `v7` branch of `remix-run/react-router`). Fetched 2026-12-25.
+- https://github.com/remix-run/react-router/blob/main/CHANGELOG.md (v7.0.0). Fetched 2026-12-25.

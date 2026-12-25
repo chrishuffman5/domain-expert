@@ -1,6 +1,6 @@
 # HTMX Backend Integration Patterns
 
-Patterns for integrating HTMX with Django, Flask, Rails, ASP.NET, Go, and FastAPI.
+Patterns for integrating htmx with Django, Flask, Rails, ASP.NET, Go, and FastAPI. Return 200 with an empty body from deletes: a 204 skips `hx-swap="delete"`. Validation responses with 422 swap on htmx 4; 2.x needs `responseHandling` or `response-targets`.
 
 ---
 
@@ -13,6 +13,7 @@ if HX-Request header present:
     return rendered HTML partial (fragment)
 else:
     return full page (layout + content)
+Send: Vary: HX-Request
 ```
 
 ---
@@ -38,10 +39,10 @@ def create_item(request):
 def delete_item(request, pk):
     item = get_object_or_404(Item, pk=pk)
     item.delete()
-    return HttpResponse(status=204)
+    return HttpResponse("")
 ```
 
-**CSRF:** `<body hx-headers='{"X-CSRFToken": "{{ csrf_token }}"}'>`
+**CSRF:** `<body hx-headers:inherited='{"X-CSRFToken": "{{ csrf_token }}"}'>`
 
 ---
 
@@ -67,7 +68,7 @@ def delete_item(pk):
     item = Item.query.get_or_404(pk)
     db.session.delete(item)
     db.session.commit()
-    return Response(status=204)
+    return Response("", status=200)
 ```
 
 ---
@@ -97,12 +98,12 @@ class ItemsController < ApplicationController
 
   def destroy
     Item.find(params[:id]).destroy
-    head :no_content
+    head :ok
   end
 end
 ```
 
-**CSRF:** `<body hx-headers='{"X-CSRF-Token": "<%= form_authenticity_token %>"}'>`
+**CSRF:** `<body hx-headers:inherited='{"X-CSRF-Token": "<%= form_authenticity_token %>"}'>`
 
 ---
 
@@ -125,20 +126,22 @@ public IActionResult DeleteItem(int id)
     if (item == null) return NotFound();
     _db.Items.Remove(item);
     _db.SaveChanges();
-    return NoContent();
+    return Content("", "text/html");
 }
 ```
 
-**CSRF:** Use `@Html.AntiForgeryToken()` inside forms, or set `hx-headers` with the token.
+**CSRF:** Use `@Html.AntiForgeryToken()` inside forms. For a button outside a form, send the request token from `IAntiforgery.GetAndStoreTokens(HttpContext).RequestToken` as a header.
 
 ```html
 <button hx-delete="/items/@item.Id"
         hx-target="closest li"
         hx-swap="delete"
-        hx-headers='{"RequestVerificationToken": "@GetAntiForgeryToken()"}'>
+        hx-headers='{"RequestVerificationToken": "@requestToken"}'>
   Delete
 </button>
 ```
+
+`requestToken` is a view variable holding that `RequestToken` value.
 
 ---
 
@@ -157,7 +160,7 @@ func itemsHandler(w http.ResponseWriter, r *http.Request) {
 func deleteHandler(w http.ResponseWriter, r *http.Request) {
     id := chi.URLParam(r, "id")
     db.Delete(id)
-    w.WriteHeader(http.StatusNoContent)
+    w.WriteHeader(http.StatusOK)
 }
 ```
 
@@ -166,7 +169,7 @@ func deleteHandler(w http.ResponseWriter, r *http.Request) {
 ## FastAPI
 
 ```python
-from fastapi import FastAPI, Request, Header
+from fastapi import FastAPI, Request, Header, Response
 from fastapi.responses import HTMLResponse
 from fastapi.templating import Jinja2Templates
 
@@ -176,16 +179,15 @@ templates = Jinja2Templates(directory="templates")
 @app.get("/items", response_class=HTMLResponse)
 async def items(request: Request, hx_request: str | None = Header(default=None)):
     items = await Item.objects.all()
-    if hx_request:
-        return templates.TemplateResponse(
-            "partials/item_list.html", {"request": request, "items": items}
-        )
-    return templates.TemplateResponse("items.html", {"request": request, "items": items})
+    name = "partials/item_list.html" if hx_request else "items.html"
+    return templates.TemplateResponse(
+        request, name, {"items": items}, headers={"Vary": "HX-Request"}
+    )
 
 @app.delete("/items/{pk}")
 async def delete_item(pk: int):
     await Item.objects.filter(id=pk).delete()
-    return Response(status_code=204)
+    return Response(status_code=200)
 ```
 
 ---
@@ -202,7 +204,7 @@ response["HX-Trigger"] = '{"itemAdded": {"id": 42}}'     # event with data
 ### Redirect After Mutation
 
 ```python
-response["HX-Redirect"] = "/items"    # client-side redirect, no swap
+response["HX-Redirect"] = "/items"    # full client redirect, no swap
 ```
 
 ### Dynamic Swap Override

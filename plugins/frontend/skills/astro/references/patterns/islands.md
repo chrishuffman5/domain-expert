@@ -84,7 +84,7 @@ import MapWidget from '../components/react/MapWidget.jsx';
 
 ---
 
-## Server Islands (v5)
+## Server Islands (5+)
 
 ### Basic Pattern
 

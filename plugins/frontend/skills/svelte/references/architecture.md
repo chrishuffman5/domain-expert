@@ -1,6 +1,6 @@
 # Svelte/SvelteKit Architecture Reference
 
-> Covers Svelte 5 and SvelteKit 2. Last updated: 2026-04.
+> Covers Svelte 5 and SvelteKit 3; Kit 2 differences are marked. Last updated: 2026-12-25.
 
 ---
 
@@ -14,7 +14,7 @@ The compiler traces which reactive values flow into which DOM expressions and ge
 - `.svelte` -- component files compiled by `@sveltejs/vite-plugin-svelte`
 - `.svelte.ts` / `.svelte.js` -- non-component modules that can use runes (shared reactive state)
 
-**Compiler output targets:** `dom` (default, browser JS), `ssr` (server rendering), `css: 'injected'` (library builds)
+**Compiler outputs:** `generate: 'client'` (default) or `'server'`; `css: 'injected'` puts styles in the JavaScript.
 
 ---
 
@@ -63,7 +63,7 @@ Lazily computed and cached. Re-runs only when reactive dependencies change. Neve
 </script>
 ```
 
-Runs **after** DOM update. Dependencies auto-tracked. `$effect.pre` runs before DOM update (like `useLayoutEffect`).
+Runs **after** DOM update. Dependencies auto-tracked. `$effect.pre` runs before the DOM update.
 
 ### $props -- Component Props
 
@@ -87,12 +87,15 @@ Spread `...rest` captures forwarded attributes.
 <!-- Parent: <Child bind:value={myVar} /> -->
 ```
 
-Without `$bindable`, `bind:` on a prop throws a compile error.
+Without `$bindable`, `bind:` on a prop throws `bind_not_bindable` at runtime.
 
 ### Other Runes
 
 - **$inspect(value)** -- dev-only console logging when value changes (stripped in production)
 - **$host()** -- accesses host element in custom element mode
+- **$state.deep / $derived.deep** (5.63) -- explicit deep proxy
+
+Attachments (`{@attach fn}`) replace actions (`use:`, deprecated in 5.62); see `references/versions/svelte-5.md`.
 
 ---
 
@@ -102,7 +105,7 @@ Svelte 5 replaces `<slot />` with snippets and `{@render}`:
 
 ```svelte
 <!-- Child.svelte -->
-<script>
+<script lang="ts">
   let { children, header }: {
     children: () => any;
     header?: () => any;
@@ -153,7 +156,7 @@ src/routes/
   (group)/admin/+page.svelte       -> /admin                 (no URL segment)
 ```
 
-**Route matchers:** `src/params/integer.js` exports `match(value)` function, used as `[id=integer]`.
+**Route matchers:** used as `[id=integer]`. Kit 3: `src/params.ts` exports `params = defineParams({ integer: ... })` from `@sveltejs/kit/params`. Kit 2: `src/params/integer.js` exports `match(value)`.
 
 ---
 
@@ -168,7 +171,7 @@ import { error } from '@sveltejs/kit';
 
 export async function load({ params, fetch }) {
   const res = await fetch(`/api/posts/${params.slug}`);
-  if (!res.ok) throw error(404, 'Post not found');
+  if (!res.ok) error(404, 'Post not found');
   return { post: await res.json() };
 }
 ```
@@ -181,7 +184,7 @@ Has access to `cookies`, `locals`, `platform`, `request`:
 import { redirect } from '@sveltejs/kit';
 
 export async function load({ locals }) {
-  if (!locals.user) throw redirect(302, '/login');
+  if (!locals.user) redirect(302, '/login');
   return { stats: await db.getUserStats(locals.user.id) };
 }
 ```
@@ -191,8 +194,8 @@ export async function load({ locals }) {
 ```svelte
 <!-- +page.svelte -->
 <script lang="ts">
-  import type { PageData } from './$types';
-  let { data }: { data: PageData } = $props();
+  import type { PageProps } from './$types';
+  let { data }: PageProps = $props();
 </script>
 <h1>{data.post.title}</h1>
 ```
@@ -227,7 +230,7 @@ export const actions = {
     const email = data.get('email');
     if (!email) return fail(422, { missing: true });
     await sendEmail(email);
-    throw redirect(303, '/success');
+    redirect(303, '/success');
   },
   subscribe: async ({ request }) => {
     /* named action: <form action="?/subscribe"> */
@@ -242,16 +245,18 @@ export const actions = {
   let submitting = $state(false);
 </script>
 
-<form method="POST" use:enhance={() => {
+<form method="POST" {@attach enhance(() => {
   submitting = true;
   return async ({ update }) => { submitting = false; await update(); };
-}}>
+})}>
   <input name="email" value={form?.email ?? ''} />
   <button disabled={submitting}>{submitting ? 'Sending...' : 'Send'}</button>
 </form>
 ```
 
-`use:enhance` intercepts submit, posts via `fetch`, updates page without full reload. Without JS: standard HTML POST.
+`enhance` intercepts submit, posts via `fetch`, updates the page without a full reload. Without JS: standard HTML POST. The attachment form needs Kit 3.7; earlier versions use `use:enhance`.
+
+Remote `form` functions are the experimental alternative; see `references/versions/sveltekit-3.md`.
 
 ---
 
@@ -277,16 +282,17 @@ export function entries() {
 
 ## 8. Adapters
 
-Set in `svelte.config.js`. Transforms the build for a specific deployment target.
+Set in `sveltekit({ adapter })` in `vite.config.ts` (Kit 2: `svelte.config.js`). Transforms the build for a specific deployment target.
 
 | Adapter | Package | Use |
 |---|---|---|
 | `adapter-auto` | `@sveltejs/adapter-auto` | Auto-detect Vercel/Netlify/Cloudflare |
 | `adapter-node` | `@sveltejs/adapter-node` | Node.js / Docker |
 | `adapter-static` | `@sveltejs/adapter-static` | Fully static; all routes prerendered |
-| `adapter-vercel` | `@sveltejs/adapter-vercel` | Vercel Edge + Serverless |
-| `adapter-cloudflare` | `@sveltejs/adapter-cloudflare` | Cloudflare Pages + Workers |
+| `adapter-vercel` | `@sveltejs/adapter-vercel` | Vercel functions (edge runtime: Kit 2 only) |
+| `adapter-cloudflare` | `@sveltejs/adapter-cloudflare` | Cloudflare Workers (Pages support removed in adapter 9) |
 | `adapter-netlify` | `@sveltejs/adapter-netlify` | Netlify Functions |
+| `adapter-bun` | `@sveltejs/adapter-bun` | Bun 1.4+ server (Kit 3) |
 
 ---
 
@@ -300,24 +306,40 @@ export async function handle({ event, resolve }) {
   return resolve(event);
 }
 
-export function handleError({ error, event }) {
-  console.error(error);
-  return { message: 'Internal error' };
+// Kit 3 passes every error here. Return nothing to keep the safe default body.
+export function handleError({ error, kind }) {
+  if (kind === 'unknown') console.error(error);
 }
 ```
 
 ### Client Hooks (hooks.client.js)
 
 ```js
-export function handleError({ error }) {
-  console.error(error);
-  return { message: 'Something went wrong' };
+export function handleError({ error, kind }) {
+  if (kind === 'unknown') console.error(error);
 }
 ```
 
 ---
 
 ## 10. Environment Variables
+
+**Kit 3:** declare variables in `src/env.ts`; private unless `public: true`; `static: true` inlines at build time.
+
+```ts
+// src/env.ts
+import { defineEnvVars } from '@sveltejs/kit/env';
+import * as v from 'valibot';
+
+export const variables = defineEnvVars({
+  DATABASE_URL: {},
+  PUBLIC_API_URL: { public: true, schema: v.pipe(v.string(), v.url()) }
+});
+```
+
+Import from `$app/env/private` (server only) or `$app/env/public`.
+
+**Kit 2** (deprecated in 3, removed in 4):
 
 | Module | Visible to browser | Build-time? |
 |---|---|---|
@@ -326,4 +348,4 @@ export function handleError({ error }) {
 | `$env/dynamic/private` | No | No (runtime) |
 | `$env/dynamic/public` | Yes | No (runtime) |
 
-Never import `$env/static/private` or `$env/dynamic/private` from client code -- compile error.
+Importing a private module into client code fails the build.

@@ -59,7 +59,7 @@ function UserProfile({ userPromise }: { userPromise: Promise<User> }) {
 }
 
 function App() {
-  const userPromise = fetchUser(userId); // create outside component
+  const userPromise = fetchUserCached(userId); // same promise for the same id
   return (
     <Suspense fallback={<Spinner />}>
       <UserProfile userPromise={userPromise} />
@@ -68,7 +68,7 @@ function App() {
 }
 ```
 
-**Important:** Create the promise outside the component or in a parent. Creating it inside the component that calls `use()` would create a new promise on every render.
+**Important:** Pass a cached promise: from a Server Component, a framework loader or a data library. A promise created during a Client Component's render (the component calling `use()` or a parent such as `App` above) is new on every render; keep it in a cache or state.
 
 ### Reading Context Conditionally
 
