@@ -135,7 +135,7 @@ Keep a task-specific quality test set and rerun it when the underlying snapshot 
 
 ## Freshness
 
-Facts were captured on 2026-10-16 and re-verified on 2026-12-14 (Volcano Engine catalog only; BytePlus pages returned no model rows). Recheck ByteDance, Volcano Engine, BytePlus and Hugging Face sources before stating current price, ID, context, availability or license.
+Facts were captured on 2026-10-16 and re-verified on 2026-12-14 (Volcano Engine catalog only). On 2026-12-25 the BytePlus model list again showed `dola-seed-2-1-turbo-260628` (256K context and output) and the Seed site showed Seed2.1 as the newest general line; Volcano Engine, Hugging Face and all prices were not re-checked that day. Recheck ByteDance, Volcano Engine, BytePlus and Hugging Face sources before stating current price, ID, context, availability or license.
 
 > Source: https://seed.bytedance.com/en/seed2_1
 
@@ -245,4 +245,4 @@ Re-verified 2026-12-14: https://docs.volcengine.com/docs/82379/1330310, https://
 > Source: https://seed.bytedance.com/en/blog/seed-2-0-official-launch
 
 > Source: https://seed.bytedance.com/en/models
-
+Re-verified 2026-12-25: https://ai.byteplus.com/ark/region:ap-southeast-1/docs/model-list ; https://seed.bytedance.com/en/models

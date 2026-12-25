@@ -1,6 +1,6 @@
 # Amazon Nova 2 Sonic (`us.amazon.nova-2-sonic-v1:0`)
 
-Status: active. Release date: Dec 2, 2025 (Bedrock model card launch date; this resolves the earlier unknown). Canonical ID shown here is the US inference profile; `global.amazon.nova-2-sonic-v1:0` is also documented. These profile forms route to the same family model and are not separate identities.
+Status: active at the last check of its card (2026-12-14); superseded for new work by [Nova 2.5 Sonic](amazon-nova-2-5-sonic.md) (2026-10-05). Release date: Dec 2, 2025 (Bedrock model card launch date; this resolves the earlier unknown). Canonical ID shown here is the US inference profile; `global.amazon.nova-2-sonic-v1:0` is also documented. These profile forms route to the same family model and are not separate identities.
 
 ## Modality and use
 
@@ -56,3 +56,4 @@ AWS documents a voice-agent use case and an Amazon Nova Sonic workshop, but did 
 
 Fetched: 2026-10-16
 Re-verified 2026-12-14: https://docs.aws.amazon.com/bedrock/latest/userguide/model-card-amazon-nova-2-sonic.html ; https://docs.aws.amazon.com/nova/latest/nova2-userguide/core-inference.html ; https://docs.aws.amazon.com/nova/latest/nova2-userguide/what-is-nova-2.html
+Re-verified 2026-12-25: https://docs.aws.amazon.com/bedrock/latest/userguide/model-card-amazon-nova-2-5-sonic.html

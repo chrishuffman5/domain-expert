@@ -32,7 +32,7 @@ Docs host note: xAI's developer docs now live at `docs.grok.com`; `docs.x.ai` UR
 
 Both accept text and images, return text, and support function calling, structured outputs and reasoning. Above 200K prompt tokens the higher rate applies to every token in the request ($4.00/$1.00/$12.00 for 4.7; $2.50/$0.40/$5.00 for 4.3).
 
-The catalog lists other text models that are not selected rows: `grok-4.6`, `grok-4.5` (500K context, priced like 4.7 aside from cached input) and the `grok-4.20-0309` reasoning, non-reasoning and multi-agent models (1M context, 4.3 pricing). Treat them as older generations of the same tiers; select 4.7 or 4.3 unless a user is pinned to one. Image, video and voice models (`grok-imagine-*`, `grok-voice-3.0`) are separate modalities outside this family selection.
+On 2026-12-14 the catalog page also listed other text models that are not selected rows (the 2026-12-25 read surfaced only `grok-4.7`, though the `grok-4.3` model page is still live; no retirement notice for the others was found): `grok-4.6`, `grok-4.5` (500K context, priced like 4.7 aside from cached input) and the `grok-4.20-0309` reasoning, non-reasoning and multi-agent models (1M context, 4.3 pricing). Treat them as older generations of the same tiers; select 4.7 or 4.3 unless a user is pinned to one. Image, video and voice models (`grok-imagine-*`, `grok-voice-3.0`) are separate modalities outside this family selection.
 
 > Source: https://docs.x.ai/developers/models ; https://docs.x.ai/developers/models/grok-4.7 ; https://docs.x.ai/developers/models/grok-4.3 (inspected 2026-12-14)
 
@@ -108,7 +108,7 @@ If the user asks how to make an API call, configure a key, stream a response or 
 
 - Aliases follow xAI's documented pattern: `<model>` points to the latest stable version, `<model>-latest` to the newest, `<model>-<date>` to a fixed release. The models page lists no specific mappings, so log both the requested alias and the canonical ID.
 - Pin the canonical ID when reproducibility matters. xAI retires models with release-note notice only (`grok-build-0.1` EOL 2026-11-19; `grok-voice-transcribe-1.0` EOL 2026-10-02; `grok-imagine-image-quality` retired 2026-11-02). Subscribe to the release notes for any production dependency.
-- Release dates: the model pages state none. The release notes place Grok 4.5 in July, Grok 4.6 in August and Grok 4.7 in September 2026; Grok 4.3's release is not covered by the fetched notes. Do not promote a page-update date to a launch date.
+- Release dates: the model pages state none. The release notes date Grok 4.5 to 2026-07-08, Grok 4.6 to 2026-08-12 and Grok 4.7 to 2026-09-21; they never mention Grok 4.3, so its date is unknown. Do not promote a page-update date to a launch date.
 - Adoption: xAI publishes no model-level usage or download figures. Do not substitute X audience size.
 
 > Source: https://docs.x.ai/developers/models ; https://docs.x.ai/developers/release-notes (inspected 2026-12-14)
@@ -172,3 +172,4 @@ Read `references/encryption.md` for storage and transport encryption, PQ status,
 
 Fetched: 2026-10-16
 Re-verified 2026-12-14: https://docs.x.ai/developers/models ; https://docs.x.ai/developers/models/grok-4.7 ; https://docs.x.ai/developers/models/grok-4.3 ; https://docs.x.ai/developers/release-notes ; https://docs.x.ai/ ; https://docs.x.ai/build
+Re-verified 2026-12-25: https://docs.x.ai/developers/models ; https://docs.x.ai/developers/models/grok-4.3 ; https://docs.x.ai/developers/release-notes

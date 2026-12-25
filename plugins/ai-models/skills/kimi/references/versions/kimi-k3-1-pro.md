@@ -8,7 +8,7 @@ Canonical model ID: `kimi-k3.1-pro`
 - Family: `kimi`.
 - Role: frontier.
 - Status: Current flagship (first model of the K3.1 series); hosted API and open weights on Hugging Face. A faster serving variant `kimi-k3.1-pro-highspeed` exists and is not counted as a separate identity.
-- Release: unknown.
+- Release: unknown (vendor pages state no date; Hugging Face repository created 2026-11-02, which is not necessarily the release date).
 - Availability: Kimi API (platform.kimi.ai); Kimi app, Kimi Code and developer products; Hugging Face open weights moonshotai/Kimi-K3.1-Pro.
 
 > Source: https://platform.moonshot.ai/docs/models
@@ -101,7 +101,7 @@ Canonical model ID: `kimi-k3.1-pro`
 
 ## Selection guidance
 
-Choose `kimi-k3.1-pro` as the default Kimi model for new work needing multimodal reasoning, 1M context and agentic coding; choose the highspeed variant only when latency matters and double the price is acceptable. Release date is not stated on official pages (secondary reports say late October 2026); treat as unknown. K3 remains served but the docs call it the previous-generation flagship.
+Choose `kimi-k3.1-pro` as the default Kimi model for new work needing multimodal reasoning, 1M context and agentic coding; choose the highspeed variant only when latency matters and double the price is acceptable. Release date is not stated on official pages; treat as unknown. K3 remains served but the docs call it the previous-generation flagship.
 
 > Source: https://platform.moonshot.ai/docs/models
 
@@ -122,3 +122,4 @@ Choose `kimi-k3.1-pro` as the default Kimi model for new work needing multimodal
 - https://huggingface.co/moonshotai/Kimi-K3.1-Pro/blob/main/LICENSE
 
 Fetched: 2026-12-14
+Re-verified 2026-12-25: https://platform.moonshot.ai/docs/models, https://platform.moonshot.ai/docs/pricing/chat (read at platform.kimi.ai; price tables were empty), https://huggingface.co/moonshotai (stored copy of 2026-12-25)

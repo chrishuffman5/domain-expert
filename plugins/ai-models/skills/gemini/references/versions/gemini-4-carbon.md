@@ -7,7 +7,7 @@ Canonical model ID: `gemini-4-carbon`
 - Provider: Google.
 - Family: `gemini`.
 - Catalog role: frontier, reasoning, coding, agentic.
-- Status: stable (GA; Google's "most capable reasoning model"; reroute target of gemini-4-argon from 2026-12-15).
+- Status: stable (GA; Google's "most capable reasoning model"; reroute target of the deprecated gemini-4-argon).
 - Release: 2026-11-10.
 - License/serving model: proprietary hosted model.
 - Availability: Gemini API; Google AI Studio (paid tier only); Vertex AI (Gemini Enterprise Agent Platform) lists gemini-4-carbon, released Nov 10 2026 (Vertex page via the 2026-12-14 corpus).
@@ -47,7 +47,7 @@ Canonical model ID: `gemini-4-carbon`
 
 ### Strengths
 - Google's most capable reasoning model: complex software engineering, math and science, high factual accuracy, autonomous multi-step agents, long decode up to 1M tokens
-- Same API schema, rate limits and rates as gemini-4-argon, which now routes to it
+- Same API schema, rate limits and rates as gemini-4-argon, whose existing-project requests are now routed to it
 
 ### Limitations and unknowns
 - Costs 2.7x gemini-4-hydrogen and 1.3x gemini-4-neon at list; paid tier only
@@ -63,7 +63,7 @@ Canonical model ID: `gemini-4-carbon`
 ## Lifecycle and verification
 
 - GA 2026-11-10 at introductory $2/$10 through 2026-11-30; list $4/$20 since 2026-12-01 (changelog).
-- gemini-4-argon is deprecated and API requests to it route to gemini-4-carbon at Carbon rates from 2026-12-15 (deprecations page).
+- gemini-4-argon is deprecated and existing projects' requests to it are routed to gemini-4-carbon at Carbon rates (announced for 2026-12-15; confirmed on https://ai.google.dev/gemini-api/docs/whats-new-gemini-4-carbon on 2026-12-25).
 - Dec 3 2026: mid-conversation system instructions (Interactions API, preview) support carbon, neon and hydrogen. Dec 4: durable implicit caching up to 12 hours. Dec 11: Gemini 4 cache writes cost 1.25x base input from 2027-01-12 (5-minute default TTL; read rate stays 0.05x).
 - Latest update shown on the model page: November 2026. No deprecation notice for carbon.
 - Recheck the exact model ID, access scope, caps, pricing tier and retirement schedule on the platform that will serve requests; Vertex retirement dates can differ from the Gemini API.
@@ -73,6 +73,7 @@ Canonical model ID: `gemini-4-carbon`
 
 ## Sources
 
+- https://ai.google.dev/gemini-api/docs/whats-new-gemini-4-carbon
 - https://aistudio.google.com/docs/models/gemini-4-carbon
 - https://aistudio.google.com/docs/models
 - https://aistudio.google.com/docs/latest-model
@@ -82,3 +83,4 @@ Canonical model ID: `gemini-4-carbon`
 
 Fetched: 2026-12-14
 Re-verified 2026-12-14: https://aistudio.google.com/docs/changelog, https://aistudio.google.com/docs/deprecations, https://aistudio.google.com/docs/latest-model, https://aistudio.google.com/docs/models, https://aistudio.google.com/docs/models/gemini-4-carbon, https://aistudio.google.com/docs/pricing, 
+Re-verified 2026-12-25: https://aistudio.google.com/docs/whats-new-gemini-4-carbon, https://aistudio.google.com/docs/latest-model (price, thinking levels, routing)

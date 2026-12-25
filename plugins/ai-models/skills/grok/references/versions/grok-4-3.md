@@ -1,6 +1,6 @@
 # Grok 4.3 (`grok-4.3`)
 
-Status: active, listed in the xAI text-model catalog as of 2026-12-14; the model page does not state a lifecycle status. Release date: not stated on the fetched pages (the release notes fetched cover only May-November 2026 and do not mention Grok 4.3). Canonical API ID: `grok-4.3`; alias `grok-4.3-latest`. It is an older generation than `grok-4.7` (4.5, 4.6 and 4.7 were released later) but remains the cheapest long-context Grok text tier.
+Status: active, listed in the xAI text-model catalog as of 2026-12-14; the model page does not state a lifecycle status. Release date: not stated on the fetched pages (the release notes, re-read 2026-12-25, do not mention Grok 4.3). Canonical API ID: `grok-4.3`; alias `grok-4.3-latest`. It is an older generation than `grok-4.7` (4.5, 4.6 and 4.7 were released later) but remains the cheapest long-context Grok text tier.
 
 ## Capability and limits
 
@@ -39,3 +39,4 @@ Pin the canonical ID. xAI aliases follow the pattern `<model>` = latest stable, 
 - https://docs.x.ai/developers/release-notes
 
 Fetched: 2026-12-14
+Re-verified 2026-12-25: https://docs.x.ai/developers/release-notes ; https://docs.x.ai/developers/models/grok-4.3

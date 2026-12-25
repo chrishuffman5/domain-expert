@@ -42,7 +42,7 @@ Read this alongside the provider's current pricing page and model availability b
 - Reasoning effort: none, low, medium (default), high, xhigh, max.
 - Endpoints: Chat Completions, Responses, Batch; not Realtime, fine-tuning or embeddings. Responses tools include web and file search, image generation, code interpreter, hosted shell, apply patch, skills, computer use, MCP and tool search.
 - Standard rate limits: Build 5,000 RPM / 1M TPM; Launch 10,000 / 4M; Grow 15,000 / 40M.
-- Named replacement for gpt-5-mini, which shuts down 2026-12-11.
+- Named replacement for gpt-5-mini, which shut down 2026-12-11.
 
 > Source: https://developers.openai.com/api/docs/models/gpt-6.1-terra
 > Source: https://developers.openai.com/api/docs/changelog
@@ -79,7 +79,7 @@ Use this model when a representative workload demonstrates that its documented s
 ## Changes since the 2026-11-13 snapshot (re-verified 2026-12-14)
 
 - Model page ("Latest" badge) unchanged: $1 / $0.05 / $1.25 (30 min) or $2.50 (12 h) / $5; cutoff Jun 1, 2026; effort none-max (default medium); no deprecation notice.
-- Listed on the 2026-12-14 models index as the visual-reasoning/computer-use flagship tier; named replacement for gpt-5-mini (2026-12-11 shutdown, still listed Upcoming).
+- Listed on the 2026-12-14 models index as the visual-reasoning/computer-use flagship tier; named replacement for gpt-5-mini (shut down 2026-12-11; the deprecations page lists it under Past deprecations).
 - Eligible for the 2-hour/8-hour background windows (30%/40% below Standard); healthcare configuration `gpt-6.1-terra-healthcare` (2026-12-11).
 
 > Source: https://developers.openai.com/api/docs/models/gpt-6.1-terra
@@ -96,3 +96,4 @@ Use this model when a representative workload demonstrates that its documented s
 
 Fetched: 2026-11-13 UTC.
 Re-verified 2026-12-14: https://developers.openai.com/api/docs/models/gpt-6.1-terra, https://developers.openai.com/api/docs/pricing.md, https://developers.openai.com/api/docs/deprecations, https://developers.openai.com/api/docs/models, https://developers.openai.com/api/docs/changelog
+Re-verified 2026-12-25: https://developers.openai.com/api/docs/pricing.md, https://developers.openai.com/api/docs/deprecations, https://developers.openai.com/api/docs/models (price and lifecycle check; stored copies dated 2026-12-23/24).

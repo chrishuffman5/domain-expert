@@ -30,15 +30,15 @@ A permissive license does not remove security, privacy, safety, or governance ob
 
 | Need | Start with | Why | Main tradeoff |
 |---|---|---|---|
-| Local or self-managed inference with more capacity | [gpt-oss-120b](references/versions/gpt-oss-120b.md) | The release describes near-parity with OpenAI o4-mini on core reasoning benchmarks and efficient operation on one 80 GB GPU | Requires substantial accelerator memory and serving capacity |
+| Local or self-managed inference with more capacity | [gpt-oss-120b](references/versions/gpt-oss-120b.md) | The release describes near-parity with OpenAI o4-mini (shut down in the API 2026-10-23) on core reasoning benchmarks and efficient operation on one 80 GB GPU | Requires substantial accelerator memory and serving capacity |
 | Smaller deployment or edge-oriented use | [gpt-oss-20b](references/versions/gpt-oss-20b.md) | The release says it can run with 16 GB memory and reports competitive common-benchmark results | Lower capability ceiling and still requires deployment expertise |
 
 These are separate model identities, not quantizations or endpoints of one hosted API model. Use the model card and release source for the selected identity rather than transferring details from one size to the other.
 
-## Status as of 2026-11-13
+## Status as of 2026-12-25
 > Source: https://developers.openai.com/api/docs/models/all
 
-OpenAI has released no new gpt-oss model since the August 2025 pair; both remain listed under "Open-weight models" on the OpenAI models index with no deprecation row. The newer OpenAI releases (GPT-6.1 Terra, GPT-6 Sol, and others) are hosted API models and belong to `gpt`.
+No gpt-oss model newer than the August 2025 pair was found; OpenAI's gpt-oss repository README (opened 2026-12-25) still names only 120b and 20b. Both were listed under "Open-weight models" on the OpenAI models index with no deprecation row (checked 2026-12-14). The newer OpenAI releases (GPT-6.3 Astra, GPT-6.2 Sol, and others) are hosted API models and belong to `gpt`.
 
 - The OpenAI gpt-oss-120b model page lists Apache 2.0, 117B total / 5.1B active parameters, a 131,072-token context and max output (the release post rounds to 128K), knowledge cutoff 2024-06-01, text only, reasoning effort low/medium/high, and Responses and Batch as its OpenAI API endpoints, with no price listed.
 - Hosted routes for the same weights exist but do not create new catalog identities: Amazon Bedrock `openai.gpt-oss-120b`, and Microsoft Foundry for both sizes in Preview on managed compute (120b needs a Foundry project). The Google Cloud Vertex AI OpenAI partner page does not mention gpt-oss.
@@ -76,7 +76,7 @@ It has 128 experts with four active experts per token and 36 layers.
 
 OpenAI says it can run efficiently on one 80 GB GPU.
 
-The release reports near-parity with o4-mini on core reasoning benchmarks and strong tool use.
+The release reports near-parity with o4-mini on core reasoning benchmarks and strong tool use (vendor-reported; o4-mini has since shut down in the OpenAI API, so it is no longer a baseline you can run).
 
 This makes it the larger option to test when task quality matters and infrastructure supports it.
 
@@ -254,3 +254,4 @@ Read `references/encryption.md` for storage and transport encryption, PQ status,
 
 Fetched: 2026-11-13 UTC.
 Re-verified 2026-12-14: https://huggingface.co/openai, https://huggingface.co/openai/gpt-oss-120b, https://huggingface.co/openai/gpt-oss-20b, https://developers.openai.com/api/docs/models/gpt-oss-120b, https://developers.openai.com/api/docs/models/gpt-oss-20b, https://developers.openai.com/api/docs/changelog, https://developers.openai.com/api/docs/models, https://developers.openai.com/api/docs/deprecations
+Re-verified 2026-12-25: https://github.com/openai/gpt-oss, https://developers.openai.com/api/docs/deprecations (stored copy 2026-12-24, o4-mini shutdown only). The Hugging Face organization listing returned a copy dated 2026-10-11 and is not counted as a check.

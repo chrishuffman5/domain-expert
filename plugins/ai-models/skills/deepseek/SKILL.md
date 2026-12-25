@@ -1,6 +1,6 @@
 ---
 name: deepseek
-description: "DeepSeek model selection across current hosted V4 endpoints (deepseek-flash V4.1-Flash-1017, deepseek-v4-pro V4-Pro-0813) and downloadable R1 weights. Use for task-fit, lifecycle, aliases, peak/off-peak pricing, licensing and identity comparisons. Do NOT use for AI API or SDK mechanics, harnesses, evaluation infrastructure, inference routing, or choosing other model families."
+description: "DeepSeek model selection across current hosted V4 endpoints (deepseek-flash V4.1-Flash-1214, deepseek-v4-pro V4-Pro-0813) and downloadable R1 weights. Use for task-fit, lifecycle, aliases, peak/off-peak pricing, licensing and identity comparisons. Do NOT use for AI API or SDK mechanics, harnesses, evaluation infrastructure, inference routing, or choosing other model families."
 license: MIT
 ---
 
@@ -20,7 +20,7 @@ This skill owns DeepSeek model identity, model-level capability, lifecycle, pric
 
 | Model | Choose it for | Key constraint | Reference |
 |---|---|---|---|
-| `deepseek-flash` - V4.1-Flash-1017 | Low-cost hosted reasoning, image input, tools, long context | Peak/off-peak and cache pricing; input-only vision | [version](references/versions/deepseek-flash.md) |
+| `deepseek-flash` - V4.1-Flash-1214 | Low-cost hosted reasoning, image input, tools, long context | Peak/off-peak and cache pricing; input-only vision | [version](references/versions/deepseek-flash.md) |
 | `deepseek-v4-pro` - V4-Pro-0813 | Hosted text reasoning and coding when Flash is insufficient | Higher price; no image input | [version](references/versions/deepseek-v4-pro.md) |
 | `DeepSeek-R1` | Open-weight reasoning research or self-hosting | 671B total parameters; not in the current API model list | [version](references/versions/deepseek-r1.md) |
 
@@ -30,9 +30,9 @@ This skill owns DeepSeek model identity, model-level capability, lifecycle, pric
 
 > Source: https://api-docs.deepseek.com/updates/
 
-## Newest release check (2026-12-14)
+## Newest release check (2026-12-25)
 
-The DeepSeek changelog's newest entry is 2026-11-13 (application APIs, search/fetch, OCR, ASR, TTS opened for deepseek-flash). The API model list returns only `deepseek-flash` and `deepseek-v4-pro`. The deepseek-ai Hugging Face org's newest model repos are V4.1-Flash-1017 (created 2026-10-17); no V4.2, V5 or R2 was found. Third-party chatter about a V5 is not evidence of a release.
+The DeepSeek changelog's newest entry is 2026-12-14: DeepSeek-V4.1-Flash-1214, served as `deepseek-flash` at unchanged price, with better long-horizon agent work, parallel tool calls and improved computer use (vendor-reported). The deepseek-ai Hugging Face org's newest model repo is V4.1-Flash-1214 (page copy of 2026-12-21); no V4.2, V5 or R2 was found.
 
 > Source: https://api-docs.deepseek.com/quick_start/pricing/
 
@@ -42,7 +42,7 @@ The DeepSeek changelog's newest entry is 2026-11-13 (application APIs, search/fe
 
 ## Choosing among the three
 
-First decide whether you need hosted service or downloadable weights. The official current API list contains Flash and Pro. R1 is a separately distributed checkpoint. Do not use the historical R1 launch API mention as proof of a current hosted endpoint. The Hugging Face repos for V4.1-Flash-1017 and V4-Pro-0813 state MIT for repository and weights; the API docs do not discuss weights.
+First decide whether you need hosted service or downloadable weights. The official current API list contains Flash and Pro. R1 is a separately distributed checkpoint. Do not use the historical R1 launch API mention as proof of a current hosted endpoint. The Hugging Face repos for V4.1-Flash-1214 and V4-Pro-0813 state MIT for repository and weights; the API docs do not discuss weights.
 
 > Source: https://api-docs.deepseek.com/quick_start/pricing/
 
@@ -92,7 +92,7 @@ Prices are USD per million tokens, split into cache-hit input, cache-miss input 
 
 ## Identity and aliases
 
-Use `deepseek-flash` for V4.1-Flash; it resolves to V4.1-Flash-1017. Legacy `deepseek-v4-flash` and `deepseek-v4-flash-vision-exp` are retired names routed to it and billed at Flash price. Do not count them as distinct identities. Pro is API ID `deepseek-v4-pro`, version V4-Pro-0813. `deepseek-chat` and `deepseek-reasoner` were scheduled for discontinuation on 2026-07-24.
+Use `deepseek-flash` for V4.1-Flash; it resolves to V4.1-Flash-1214; -1017 is no longer what the hosted ID serves. Legacy `deepseek-v4-flash` and `deepseek-v4-flash-vision-exp` are retired names routed to it and billed at Flash price. Do not count them as distinct identities. Pro is API ID `deepseek-v4-pro`, version V4-Pro-0813. `deepseek-chat` and `deepseek-reasoner` were scheduled for discontinuation on 2026-07-24.
 
 > Source: https://api-docs.deepseek.com/quick_start/pricing/
 
@@ -122,7 +122,7 @@ Full R1 weights require substantial infrastructure and are older than the V4 hos
 
 ## Adoption evidence
 
-Flash has a dated OpenRouter public-routing token signal (excludes direct and private traffic; not users, spend or quality). Hugging Face signals are engagement/distribution proxies: R1 about 13.7k likes and 2.08M downloads last month, V4-Pro-0813 887 likes, V4.1-Flash-1017 5.92k likes and 508,849 downloads.
+Flash has a dated OpenRouter public-routing token signal (excludes direct and private traffic; not users, spend or quality). Hugging Face signals are engagement/distribution proxies: R1 about 13.7k likes and 2.08M downloads last month, V4-Pro-0813 887 likes, V4.1-Flash-1214 4.93k likes and 195,267 downloads last month (read 2026-12-24).
 
 > Source: https://api-docs.deepseek.com/quick_start/pricing/
 
@@ -152,7 +152,7 @@ Very high output caps increase cost and latency. Validate structured output with
 
 ## Freshness
 
-Facts are dated 2026-12-14. Reopen official model, pricing and changelog pages before quoting current IDs, price schedules, output limits or alias behavior.
+Facts are dated 2026-12-25 for Flash and Pro (R1 and the model-list page: 2026-12-14). Reopen official model, pricing and changelog pages before quoting current IDs, price schedules, output limits or alias behavior.
 
 > Source: https://api-docs.deepseek.com/quick_start/pricing/
 
@@ -186,6 +186,7 @@ Read `references/encryption.md` for storage and transport encryption, PQ status,
 - https://huggingface.co/deepseek-ai
 - https://huggingface.co/api/models?author=deepseek-ai&sort=createdAt&direction=-1&limit=15
 - https://huggingface.co/deepseek-ai/DeepSeek-V4.1-Flash-1017
+- https://huggingface.co/deepseek-ai/DeepSeek-V4.1-Flash-1214
 - https://huggingface.co/deepseek-ai/DeepSeek-V4-Pro-0813
 - https://huggingface.co/deepseek-ai/DeepSeek-R1
 - https://help.aliyun.com/en/model-studio/model-pricing
@@ -196,6 +197,7 @@ Read `references/encryption.md` for storage and transport encryption, PQ status,
 
 Fetched: 2026-10-16
 Re-verified 2026-12-14: https://api-docs.deepseek.com/quick_start/pricing/, https://api-docs.deepseek.com/api/list-models/, https://api-docs.deepseek.com/updates/, https://huggingface.co/deepseek-ai, https://huggingface.co/deepseek-ai/DeepSeek-V4.1-Flash-1017, https://huggingface.co/deepseek-ai/DeepSeek-V4-Pro-0813, https://huggingface.co/deepseek-ai/DeepSeek-R1, https://help.aliyun.com/en/model-studio/model-pricing
+Re-verified 2026-12-25: https://api-docs.deepseek.com/updates/ (stored copy of 2026-12-24), https://api-docs.deepseek.com/quick_start/pricing/ (stored copy of 2026-12-24), https://huggingface.co/deepseek-ai (stored copy of 2026-12-21), https://huggingface.co/deepseek-ai/DeepSeek-V4.1-Flash-1214 (stored copy of 2026-12-24)
 
 ## Decision checks before selecting a tier
 

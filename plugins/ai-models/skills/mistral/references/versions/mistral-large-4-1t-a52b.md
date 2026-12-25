@@ -54,3 +54,4 @@ Start with a workload-specific evaluation. Pin the exact checkpoint revision and
 - https://docs.mistral.ai/getting-started/models/models_overview/
 
 Fetched: 2026-12-14
+Re-verified 2026-12-25: https://docs.mistral.ai/getting-started/models/models_overview/ ; https://docs.mistral.ai/inference/pricing

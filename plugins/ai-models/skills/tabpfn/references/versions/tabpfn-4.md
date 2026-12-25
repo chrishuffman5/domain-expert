@@ -44,3 +44,4 @@ Prior Labs' homepage showed about 9K GitHub stars and about 5M downloads (per pe
 - https://github.com/PriorLabs/TabPFN
 
 Fetched: 2026-12-14
+Re-verified 2026-12-25: https://docs.priorlabs.ai/models.md (TabPFN-4 still the API default; no TabPFN-4 weights or license listed), https://github.com/PriorLabs/TabPFN (local default still TabPFN-3.5). tabpfn-client latest is 0.11.6 (https://pypi.org/pypi/tabpfn-client/json).

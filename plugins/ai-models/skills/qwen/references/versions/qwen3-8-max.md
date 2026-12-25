@@ -129,3 +129,4 @@ Use this entry when the task matches its documented strengths: Flagship closed h
 
 Fetched: 2026-10-16
 Re-verified 2026-12-14: https://help.aliyun.com/en/model-studio/qwen3-8-max, https://help.aliyun.com/en/model-studio/text-generation-model/, https://help.aliyun.com/en/model-studio/model-pricing, https://help.aliyun.com/en/model-studio/newly-released-models
+Re-verified 2026-12-25: https://help.aliyun.com/en/model-studio/model-pricing, https://help.aliyun.com/en/model-studio/newly-released-models (stored copy of 2026-12-24)

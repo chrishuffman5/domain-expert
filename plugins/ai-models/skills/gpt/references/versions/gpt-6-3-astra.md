@@ -89,3 +89,4 @@ Use this model when a representative workload demonstrates that its documented s
 - https://developers.openai.com/api/docs/models
 
 Fetched: 2026-12-14 UTC.
+Re-verified 2026-12-25: https://developers.openai.com/api/docs/pricing.md, https://developers.openai.com/api/docs/deprecations, https://developers.openai.com/api/docs/models, https://developers.openai.com/api/docs/models/gpt-6.3-astra, https://developers.openai.com/api/docs/changelog (price and lifecycle check; stored copies dated 2026-12-23/24).

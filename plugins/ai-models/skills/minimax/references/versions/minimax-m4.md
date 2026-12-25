@@ -7,7 +7,7 @@ Canonical model ID: `MiniMax-M4`
 - Provider: MiniMax.
 - Family: `minimax`.
 - Role: frontier.
-- Status: Current flagship of the M-series, listed as 'Current flagship' on the MiniMax model overview; hosted API. Open weights announced but not yet published as of 2026-12-14 (GitHub README: 'We will release the weights soon'; Hugging Face repo returned 401). `MiniMax-M4-Highspeed` is a serving variant, not counted separately.
+- Status: Current flagship of the M-series, listed as 'Current flagship' on the MiniMax model overview; hosted API. Open weights announced but not yet published as of 2026-12-25 (GitHub README: 'We will release the weights soon'; no M4 repo on the MiniMaxAI Hugging Face page). `MiniMax-M4-Highspeed` is a serving variant, not counted separately.
 - Release: 2026-12-03.
 - Availability: MiniMax API; MiniMax paid plans; open weights promised, not yet released.
 
@@ -68,6 +68,8 @@ Canonical model ID: `MiniMax-M4`
 
 ## License and use
 
+> Source: https://huggingface.co/MiniMaxAI
+
 - License/terms: Unknown: weights not yet published, no license file found. Do not assume the M3 'minimax-community' license applies.
 - Do not infer weight rights from API availability, code repository license, or the words open weights.
 - For hosted models, service terms govern access; a weight license applies only where weights are explicitly distributed under it.
@@ -120,5 +122,7 @@ Choose `MiniMax-M4` for new hosted MiniMax work that needs the strongest model; 
 - https://platform.minimax.io/docs/guides/pricing-paygo
 - https://platform.minimax.io/docs/release-notes/models
 - https://github.com/MiniMax-AI/MiniMax-M4
+- https://huggingface.co/MiniMaxAI
 
 Fetched: 2026-12-14
+Re-verified 2026-12-25: https://github.com/MiniMax-AI/MiniMax-M4, https://platform.minimax.io/docs/release-notes/models, https://huggingface.co/MiniMaxAI (stored copy of 2026-12-21) (prices not rechecked)

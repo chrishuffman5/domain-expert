@@ -1,7 +1,7 @@
 # Phi-4
 
 **Canonical checkpoint ID:** `microsoft/phi-4`
-**Status:** available
+**Status:** available as downloadable weights; Microsoft Foundry hosted deployment retires 2027-01-17 (replacement: `microsoft--phi-4` on Foundry Managed Compute)
 **Release:** 2024-12-12
 **Weight license:** MIT
 
@@ -45,10 +45,17 @@ Start with a workload-specific evaluation. Pin the exact checkpoint revision and
 
 > Source: https://huggingface.co/microsoft/phi-4 ; https://azure.microsoft.com/en-us/products/phi
 
+## Hosted lifecycle
+
+Microsoft Foundry lists this model as GA with retirement date 2027-01-17 (stored copy of 2026-12-23). This applies to the Foundry hosted route, not to the MIT weights.
+
+> Source: https://learn.microsoft.com/en-us/azure/foundry/openai/concepts/model-retirement-schedule
+
 ## Sources
 
 - https://huggingface.co/microsoft/phi-4
 - https://azure.microsoft.com/en-us/products/phi
+- https://learn.microsoft.com/en-us/azure/foundry/openai/concepts/model-retirement-schedule
 
 Fetched: 2026-10-16
 Re-verified 2026-12-14: https://huggingface.co/microsoft/phi-4, https://azure.microsoft.com/en-us/products/phi

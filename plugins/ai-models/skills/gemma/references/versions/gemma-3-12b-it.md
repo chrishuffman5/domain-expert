@@ -19,7 +19,7 @@ Custom usage restrictions; quantization/runtime support can affect multimodal be
 
 Treat the parameter label, quantization, or vendor context headline as insufficient evidence for a specific deployment's memory, throughput, or quality. Confirm the exact revision, tokenizer, chat template, serving-engine support, accelerator requirements, and modality preprocessing against the chosen runtime before rollout. No hardware or throughput guarantee is recorded here unless it appears in the official source above.
 
-> Source: https://huggingface.co/google/gemma-3-12b-it, https://gemma.ai/models/releases/
+> Source: https://huggingface.co/google/gemma-3-12b-it, https://ai.google.dev/gemma/docs/releases
 
 ## Availability, license and cost
 
@@ -27,7 +27,7 @@ Availability recorded for this identity: Hugging Face (terms acceptance), Kaggle
 
 Pricing: No official hosted API price captured.
 
-> Source: https://huggingface.co/google/gemma-3-12b-it, https://gemma.ai/models/releases/
+> Source: https://huggingface.co/google/gemma-3-12b-it, https://ai.google.dev/gemma/docs/releases
 
 ## Adoption evidence and interpretation
 
@@ -43,12 +43,12 @@ Hugging Face card showed 321,158 downloads last month and 955 likes (HF-defined 
 
 Start with a workload-specific evaluation. Pin the exact checkpoint revision and use representative prompt lengths, modalities, output formats and concurrency. Compare the selected weight artifact with alternatives under the same runtime and quality criteria. A hosted API price, where one is listed, is a provider service price and does not estimate self-hosted total cost.
 
-> Source: https://huggingface.co/google/gemma-3-12b-it ; https://gemma.ai/models/releases/
+> Source: https://huggingface.co/google/gemma-3-12b-it ; https://ai.google.dev/gemma/docs/releases
 
 ## Sources
 
 - https://huggingface.co/google/gemma-3-12b-it
-- https://gemma.ai/models/releases/
+- https://ai.google.dev/gemma/docs/releases
 
 Fetched: 2026-10-16
-Re-verified 2026-12-14: https://huggingface.co/google/gemma-3-12b-it, https://gemma.ai/models/releases/
+Re-verified 2026-12-14: https://huggingface.co/google/gemma-3-12b-it, https://ai.google.dev/gemma/docs/releases

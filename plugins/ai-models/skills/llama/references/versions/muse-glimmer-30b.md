@@ -1,7 +1,7 @@
 # Muse Glimmer 30B
 
 **Canonical checkpoint ID:** `meta-models/Muse-Glimmer-30B`
-**Status:** available; open weights (Apache 2.0), distilled from Muse Spark; self-hosted only
+**Status:** available; superseded by [Muse Glimmer 1.5](muse-glimmer-1-5-30b.md), 1.0 remains available (Meta model list, 2026-12-25); self-hosted only
 **Release:** 2026-08
 **Weight license:** Apache 2.0
 
@@ -52,3 +52,4 @@ Start with a workload-specific evaluation. Pin the exact checkpoint revision and
 - https://dev.meta.ai/docs/models.md
 
 Fetched: 2026-12-14
+Re-verified 2026-12-25: https://dev.meta.ai/docs/models.md

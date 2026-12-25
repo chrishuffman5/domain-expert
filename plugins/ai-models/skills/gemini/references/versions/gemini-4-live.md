@@ -79,3 +79,5 @@ Canonical model ID: `gemini-4-live`
 
 Fetched: 2026-12-14
 Re-verified 2026-12-14: https://aistudio.google.com/docs/changelog, https://aistudio.google.com/docs/deprecations, https://aistudio.google.com/docs/models, https://aistudio.google.com/docs/models/gemini-4-live, https://aistudio.google.com/docs/pricing, 
+Note 2026-12-25: the latest-model page now lists `gemini-live-1` and `gemini-live-duplex-1` as live voice models and does not list `gemini-4-live`, while Google's cookbook still uses `gemini-4-live`. No deprecation notice for `gemini-4-live` was found; check the models page before a new voice deployment.
+Re-verified 2026-12-25: https://aistudio.google.com/docs/latest-model, https://github.com/google-gemini/cookbook/blob/main/quickstarts/Get_started_LiveAPI.ipynb

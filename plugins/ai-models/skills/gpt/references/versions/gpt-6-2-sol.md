@@ -8,7 +8,7 @@
 ## Identity and status
 
 - Category: frontier.
-- Status: current (OpenAI's default starting point per its model-selection guide).
+- Status: current ("go-to for everyday work" on the OpenAI models index; model-selection guide names it the default starting point as of 2026-12-14).
 - Release date: 2026-11-17.
 - Availability: OpenAI API (Chat Completions, Responses, Batch; tool calling requires Responses); Microsoft Foundry (`gpt-6.2-sol`, version 2026-11-17, per the Azure models page); Google Cloud (model page lists `gpt-6.2-sol`); Amazon Bedrock: no ID found.
 - License: unknown.
@@ -44,7 +44,7 @@ Read this alongside the provider's current pricing page and model availability b
 - Endpoints: Chat Completions, Responses, Batch. Responses features include web search, computer use and the Multi-agent beta (delegating work to subagents).
 - Standard $2 / $0.10 / $10; cache writes $2.50 (30 min) and $5 (12 h); over 272K input rates double and output is 1.5x. Batch 50%; Fast 2x; Ultrafast 3x Standard through Feb 28, 2027 and 6x from Mar 1, 2027 (Pacific time).
 - Conflict recorded: the pricing page says its rates apply only to the Batch API and that Flex is unsupported; the model page lists Chat Completions and Responses endpoints.
-- The deprecations page names gpt-6.2-sol as the replacement for gpt-5, gpt-5-2025-08-07, gpt-5-pro, o3 and o3-pro (shutdown 2026-12-11; the page still lists them under Upcoming on 2026-12-14), and for gpt-5.3-codex and gpt-5.1 (shutdown 2027-04-01). Healthcare configuration `gpt-6.2-sol-healthcare` exists (changelog 2026-11-24).
+- The deprecations page names gpt-6.2-sol as the replacement for gpt-5, gpt-5-2025-08-07, gpt-5-pro, o3 and o3-pro (shutdown 2026-12-11; the page lists them under Past deprecations on 2026-12-24), and for gpt-5.3-codex and gpt-5.1 (shutdown 2027-04-01). Healthcare configuration `gpt-6.2-sol-healthcare` exists (changelog 2026-11-24).
 
 > Source: https://developers.openai.com/api/docs/models/gpt-6.2-sol
 > Source: https://developers.openai.com/api/docs/changelog
@@ -89,3 +89,4 @@ Use this model when a representative workload demonstrates that its documented s
 - https://learn.microsoft.com/en-us/azure/foundry/foundry-models/concepts/models-sold-directly-by-azure
 
 Fetched: 2026-12-14 UTC.
+Re-verified 2026-12-25: https://developers.openai.com/api/docs/pricing.md, https://developers.openai.com/api/docs/deprecations, https://developers.openai.com/api/docs/models (price and lifecycle check; stored copies dated 2026-12-23/24).

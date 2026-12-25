@@ -1,6 +1,6 @@
 # Grok 4.7 (`grok-4.7`)
 
-Status: active and xAI's current flagship in the model catalog as of 2026-12-14. Launch: the xAI release notes list Grok 4.7 (`grok-4.7`) under September 2026 (exact day not stated; the model page gives no release date). Canonical API ID: `grok-4.7`; alias `grok-4.7-latest`. xAI docs moved from docs.x.ai to docs.grok.com (301 redirect); the docs.x.ai URLs below redirect there.
+Status: active and xAI's current flagship in the model catalog as of 2026-12-14. Released 2026-09-21 per the xAI release notes (re-read 2026-12-25; the model page gives no release date). Canonical API ID: `grok-4.7`; alias `grok-4.7-latest`. xAI docs moved from docs.x.ai to docs.grok.com (301 redirect); the docs.x.ai URLs below redirect there.
 
 ## Capability and limits
 
@@ -27,7 +27,7 @@ License: proprietary hosted API; no public weights or self-hosting license were 
 
 ## Selection guidance
 
-Choose Grok 4.7 when the workload needs a general-capability xAI model with image input, tool use and configurable reasoning. It is the broader option against the code-specialist Grok Code Fast 1. Select effort intentionally: higher effort can be useful for difficult work but is not a guarantee of correctness or an accuracy score. For source-grounded current facts, pair it with a retrieval/search design and verify citations rather than assuming model knowledge is live.
+Choose Grok 4.7 when the workload needs a general-capability xAI model with image input, tool use and configurable reasoning. It is also the coding choice: the former coding IDs (`grok-build-0.1`, `grok-code-fast-1`) are retired. Select effort intentionally: higher effort can be useful for difficult work but is not a guarantee of correctness or an accuracy score. For source-grounded current facts, pair it with a retrieval/search design and verify citations rather than assuming model knowledge is live.
 
 Before budgeting, estimate request length and check whether any request crosses 200K. Include cached input, output, selected cluster and tool charges separately. Confirm rate-limit eligibility for the account. Batch requests get a 20% discount per the model page.
 
@@ -51,3 +51,4 @@ Use the pinned canonical ID when reproducibility matters. The catalog may evolve
 
 Fetched: 2026-10-16
 Re-verified 2026-12-14: https://docs.x.ai/developers/models ; https://docs.x.ai/developers/models/grok-4.7 ; https://docs.x.ai/developers/release-notes ; https://docs.x.ai/ (Grok Build overview names `grok-4.7` as its coding model)
+Re-verified 2026-12-25: https://docs.x.ai/developers/release-notes ; https://docs.x.ai/developers/models

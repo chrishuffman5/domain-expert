@@ -7,7 +7,7 @@ Canonical model ID: `claude-sonnet-5-5`
 - Provider: Anthropic.
 - Family: `claude`.
 - Catalog role: general, coding, agentic.
-- Status: active (latest Sonnet tier).
+- Status: active (superseded by claude-sonnet-5-6 on 2026-12-21; retirement not sooner than 2027-09-28).
 - Release: 2026-09-28.
 - License/serving model: proprietary API model.
 - Availability: Claude API; Amazon Bedrock (bedrock-mantle `anthropic.claude-sonnet-5-5`; access gated per account); Google Cloud (Google managed and Anthropic managed): `claude-sonnet-5-5`; Microsoft Foundry (Azure-hosted and Anthropic-hosted); Claude Platform on AWS: `claude-sonnet-5-5`.
@@ -112,6 +112,15 @@ Canonical model ID: `claude-sonnet-5-5`
 > Source: https://platform.claude.com/docs/en/about-claude/pricing
 > Source: https://platform.claude.com/docs/en/about-claude/model-deprecations
 
+## Update 2026-12-25
+
+Sonnet 5.6 replaced this model as the latest Sonnet tier at the same price. Sonnet 5.5 stays Active. Keep it where up-front thinking must stay off (`between_tools`), or where 300K batch output or an EU, Japan or Australia Bedrock profile is needed. On Bedrock it is now also on bedrock-runtime, with `global.`, `us.`, `eu.`, `jp.` and `au.` prefixes.
+
+> Source: https://platform.claude.com/docs/en/build-with-claude/claude-on-amazon-bedrock-legacy
+
+> Source: https://platform.claude.com/docs/en/models/overview
+> Source: https://platform.claude.com/docs/en/release-notes/overview
+
 ## Sources
 
 - https://platform.claude.com/docs/en/models/sonnet-5-5/overview
@@ -127,3 +136,4 @@ Canonical model ID: `claude-sonnet-5-5`
 
 Fetched: 2026-11-13
 Re-verified 2026-12-14: https://platform.claude.com/docs/en/models/overview, https://platform.claude.com/docs/en/about-claude/pricing, https://platform.claude.com/docs/en/about-claude/model-deprecations, https://platform.claude.com/docs/en/release-notes/overview
+Re-verified 2026-12-25: https://platform.claude.com/docs/en/models/overview, https://platform.claude.com/docs/en/about-claude/pricing, https://platform.claude.com/docs/en/about-claude/model-deprecations, https://platform.claude.com/docs/en/release-notes/overview

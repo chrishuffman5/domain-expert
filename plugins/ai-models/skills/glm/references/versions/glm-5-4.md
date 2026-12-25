@@ -7,9 +7,9 @@ Canonical model ID: `glm-5.4`
 - Provider: Z.ai.
 - Family: `glm`.
 - Role: code.
-- Status: Current Z.ai flagship ('Latest' on the Z.ai model overview) with hosted API; available to all GLM Coding Plan users. Open weights not confirmed (no GLM-5.4 repo in the zai-org Hugging Face listing inspected).
-- Release: unknown (Z.ai docs do not state it; Alibaba Model Studio newly-released list shows 2026-12-02; third-party reports say 2026-11-23, not verified on Z.ai pages).
-- Availability: Z.ai API; GLM Coding Plan; Alibaba Cloud Model Studio (glm-5.4).
+- Status: Current Z.ai flagship with hosted API and open weights (zai-org/GLM-5.4, with FP8 and BF16 repos); available to all GLM Coding Plan users.
+- Release: unknown (Z.ai pages read state no date; Alibaba Model Studio newly-released list shows 2026-12-02 for ZHIPU/GLM-5.4 and 2026-12-04 for glm-5.4).
+- Availability: Z.ai API; GLM Coding Plan; Alibaba Cloud Model Studio (glm-5.4); Hugging Face open weights zai-org/GLM-5.4.
 
 > Source: https://docs.z.ai/guides/llm/glm-5.4
 
@@ -25,7 +25,7 @@ Canonical model ID: `glm-5.4`
 
 - Canonical catalog ID: `glm-5.4`.
 - Display name: GLM-5.4.
-- Version/checkpoint date: unknown (Z.ai docs do not state it; Alibaba Model Studio newly-released list shows 2026-12-02; third-party reports say 2026-11-23, not verified on Z.ai pages).
+- Version/checkpoint date: unknown (Z.ai pages read state no date; Alibaba Model Studio newly-released list shows 2026-12-02 for ZHIPU/GLM-5.4 and 2026-12-04 for glm-5.4).
 - Callable ID: glm-5.4
 - Identity kind: provider_model_id.
 
@@ -42,9 +42,9 @@ Canonical model ID: `glm-5.4`
 ## Capabilities and context
 
 - Capabilities: text, image, video and file input; text output; thinking mode (type enabled only) with reasoning_effort, recommended max; function calling, context caching, structured output, tool streaming; coding including video/game/3D/CAD generation examples.
-- Context/output: 1M tokens; max output 128K; input video, image, text, file; Loop Transformer architecture (28 GLM-5 base layers looped twice).
-- Strengths: Z.ai's newest flagship with 1M context and multimodal input; Same list price as GLM-5.3; Reasoning efforts up to max; streaming up to 200 tokens/s off-peak per the docs.
-- Limitations: The page states a known issue of overly long 'marathon thinking' loops; Thinking cannot be disabled (type accepts only enabled); No numeric benchmark table on the model page; release date and open-weight status not stated by Z.ai pages inspected; Z.ai release-notes page fetched still ended at GLM-5.3 (possibly stale).
+- Context/output: 1M tokens; max output 128K; input video, image, text, file; Loop Transformer architecture (28 GLM-5 base layers looped twice). Weights: 744B-A40B per the GitHub README (Hugging Face shows 754B); main repo is MXFP8.
+- Strengths: Z.ai's newest flagship with 1M context and multimodal input; Open weights with hosted option; Same list price as GLM-5.3; Reasoning efforts up to max; streaming up to 200 tokens/s off-peak per the docs.
+- Limitations: The page states a known issue of overly long 'marathon thinking' loops; Thinking cannot be disabled (type accepts only enabled); No numeric benchmark table on the model page; release date not stated; Weight license is custom and was not read; 744B total / 40B active (README) makes self-hosting demanding.
 
 > Source: https://docs.z.ai/guides/llm/glm-5.4
 
@@ -74,7 +74,11 @@ Canonical model ID: `glm-5.4`
 
 ## License and use
 
-- License/terms: Not stated: no weight license identified for GLM-5.4; hosted terms apply.
+> Source: https://huggingface.co/zai-org/GLM-5.4
+
+> Source: https://github.com/zai-org/GLM-5
+
+- License/terms: Open weights on Hugging Face with license tag 'other' (license text not read); hosted terms apply to the API.
 - Do not infer weight rights from API availability, code repository license, or the words open weights.
 - For hosted models, service terms govern access; a weight license applies only where weights are explicitly distributed under it.
 
@@ -90,9 +94,9 @@ Canonical model ID: `glm-5.4`
 
 ## Adoption evidence and caveats
 
-- Evidence: Z.ai API, Coding Plan and Model Studio availability confirmed; no usage count or downloads found in inspected official sources.
-- Scope: Z.ai platform
-- Date: 2026-12-14
+- Evidence: Hugging Face repo zai-org/GLM-5.4 showed 804 likes and 4,275 downloads last month when inspected, shortly after publication; engagement/distribution proxy, not production usage.
+- Scope: zai-org/GLM-5.4 Hugging Face repository
+- Date: 2026-12-25
 - Repository engagement, routed traffic and API availability have different denominators; none establishes total global use or quality.
 
 > Source: https://docs.z.ai/guides/llm/glm-5.4
@@ -107,7 +111,7 @@ Canonical model ID: `glm-5.4`
 
 ## Selection guidance
 
-Use this entry when the task matches its documented strengths: Z.ai's newest flagship with 1M context and multimodal input; Same list price as GLM-5.3; Reasoning efforts up to max; streaming up to 200 tokens/s off-peak per the docs. Compare other entries in the family on modality, price, reasoning, context, terms and hosting. Confirm the exact model string and live lifecycle before use.
+Use this entry when the task matches its documented strengths: Z.ai's newest flagship with 1M context and multimodal input; Open weights with hosted option; Same list price as GLM-5.3; Reasoning efforts up to max; streaming up to 200 tokens/s off-peak per the docs. Compare other entries in the family on modality, price, reasoning, context, terms and hosting. Confirm the exact model string and live lifecycle before use.
 
 > Source: https://docs.z.ai/guides/llm/glm-5.4
 
@@ -126,5 +130,9 @@ Use this entry when the task matches its documented strengths: Z.ai's newest fla
 - https://docs.z.ai/guides/overview/pricing
 - https://help.aliyun.com/en/model-studio/model-pricing
 - https://help.aliyun.com/en/model-studio/glm
+- https://huggingface.co/zai-org/GLM-5.4
+- https://github.com/zai-org/GLM-5
+- https://help.aliyun.com/en/model-studio/newly-released-models
 
 Fetched: 2026-12-14
+Re-verified 2026-12-25: https://github.com/zai-org/GLM-5, https://huggingface.co/zai-org/GLM-5.4 (stored copy of 2026-12-25), https://docs.z.ai/release-notes/new-released, https://help.aliyun.com/en/model-studio/newly-released-models (stored copy of 2026-12-24)

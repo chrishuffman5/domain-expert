@@ -105,6 +105,13 @@ Canonical model ID: `claude-fable-5-1`
 > Source: https://platform.claude.com/docs/en/about-claude/pricing
 > Source: https://platform.claude.com/docs/en/about-claude/model-deprecations
 
+## Update 2026-12-25
+
+Still Active with unchanged price, limits and retirement floor. Opus 5.6 and Sonnet 5.6 (2026-12-21) are now the current Opus and Sonnet tiers; compare against those rather than the 5.5 models.
+
+> Source: https://platform.claude.com/docs/en/models/overview
+> Source: https://platform.claude.com/docs/en/release-notes/overview
+
 ## Sources
 
 - https://platform.claude.com/docs/en/models/fable-5-1/overview
@@ -120,3 +127,4 @@ Canonical model ID: `claude-fable-5-1`
 
 Fetched: 2026-11-13
 Re-verified 2026-12-14: https://platform.claude.com/docs/en/models/overview, https://platform.claude.com/docs/en/about-claude/pricing, https://platform.claude.com/docs/en/about-claude/model-deprecations, https://platform.claude.com/docs/en/release-notes/overview
+Re-verified 2026-12-25: https://platform.claude.com/docs/en/models/overview, https://platform.claude.com/docs/en/about-claude/pricing, https://platform.claude.com/docs/en/about-claude/model-deprecations, https://platform.claude.com/docs/en/release-notes/overview

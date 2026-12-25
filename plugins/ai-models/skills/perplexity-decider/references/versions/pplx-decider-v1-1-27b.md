@@ -71,3 +71,4 @@ The catalog sources do not establish a context limit, a retirement date or first
 
 Fetched: 2026-10-16
 Re-verified 2026-12-14: https://docs.perplexity.ai/docs/resources/changelog ; https://docs.perplexity.ai/docs/getting-started/pricing ; https://docs.perplexity.ai/docs/decisions/quickstart ; https://docs.perplexity.ai/docs/decisions/decisions ; https://huggingface.co/perplexity-ai (v1.1 repo listed, 3.85k downloads, 185 likes). The OpenRouter rankings page was not re-fetched; the 184B-token adoption observation is the 2026-10-16 snapshot.
+Re-verified 2026-12-25: https://docs.perplexity.ai/docs/decisions/decisions (still listed as a supported previous version) ; https://docs.perplexity.ai/docs/getting-started/pricing

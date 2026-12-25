@@ -42,7 +42,7 @@ MiniMax-M4 (released 2026-12-03, 2.74T total / 66B active, 1M context) is the cu
 
 ## Capability fit
 
-M3 is documented for text, image and video understanding, agentic reasoning, coding and cowork. Reasoning may be enabled, adaptive or disabled. Validate tools and multimodal behavior on the exact service route.
+M4 and M3.1-Flash take image and video input and use effort-controlled thinking that cannot be disabled on M4. Legacy M3 is documented for text, image and video understanding, agentic reasoning, coding and cowork, with reasoning enabled, adaptive or disabled. Validate tools and multimodal behavior on the exact service route.
 
 > Source: https://github.com/MiniMax-AI/MiniMax-M3
 
@@ -62,7 +62,7 @@ The catalog records 1M context. Long-context capacity does not guarantee reliabl
 
 ## Architecture and deployment
 
-The official repository lists about 428B total and 23B activated parameters. Active parameter count is not total memory requirement. Full-weight local serving is demanding; evaluate hardware, supported engine, throughput and operations.
+M4 is documented at 2.74T total / 66B active parameters; M3 and M3.1-Flash at about 428B total and 23B activated. Active parameter count is not total memory requirement. Full-weight local serving is demanding; evaluate hardware, supported engine, throughput and operations.
 
 > Source: https://github.com/MiniMax-AI/MiniMax-M3
 
@@ -72,7 +72,7 @@ The official repository lists about 428B total and 23B activated parameters. Act
 
 ## License status
 
-M3 and M3.1-Flash Hugging Face cards carry the `minimax-community` license tag (text not read; review before commercial use). M4 weights are not published as of 2026-12-14 (GitHub README says weights will be released soon; the Hugging Face repo returned 401), so M4 license is unknown. Weight distribution does not grant unrestricted use. Do not infer model rights from repository code terms. Obtain and read the actual weight license before commercial deployment or redistribution.
+M3 and M3.1-Flash Hugging Face cards carry the `minimax-community` license tag (text not read; review before commercial use). M4 weights are not published as of 2026-12-25 (the GitHub README calls M4 open-weight but says weights will be released soon; no M4 repo is on the MiniMaxAI Hugging Face page), so M4 license is unknown. Weight distribution does not grant unrestricted use. Do not infer model rights from repository code terms. Obtain and read the actual weight license before commercial deployment or redistribution.
 
 > Source: https://github.com/MiniMax-AI/MiniMax-M3
 
@@ -102,7 +102,7 @@ Hugging Face likes/downloads (M3: 1.33k likes, 395,252 last-month downloads; M3.
 
 ## Selection workflow
 
-Use M3 if its multimodal, long-context and agent behavior matches the workload. Settle hosted versus local only after reviewing terms, region, privacy, hardware and throughput requirements.
+Start with M4, or M3.1-Flash when cost leads; keep M3 only for existing deployments or where disabling reasoning matters. Settle hosted versus local only after reviewing terms, region, privacy, hardware and throughput requirements.
 
 > Source: https://github.com/MiniMax-AI/MiniMax-M3
 
@@ -132,7 +132,7 @@ MiniMax H3 (video) and Music/Image models are separate products and not in this 
 
 ## Freshness
 
-Captured facts date to 2026-12-14 (M4, M3.1-Flash, pricing and lifecycle) with older M3 detail from 2026-10-16. Recheck model overview, text generation, local deployment and model card before quoting price, limits, engines or rights.
+Captured facts date to 2026-12-14 (M4, M3.1-Flash, pricing and lifecycle) with older M3 detail from 2026-10-16; on 2026-12-25 the release notes and M4 weight status were rechecked. Recheck model overview, text generation, local deployment and model card before quoting price, limits, engines or rights.
 
 > Source: https://github.com/MiniMax-AI/MiniMax-M3
 
@@ -169,9 +169,11 @@ Read `references/encryption.md` for storage and transport encryption, PQ status,
 - https://platform.minimax.io/docs/release-notes/models
 - https://huggingface.co/MiniMaxAI/MiniMax-M3.1-Flash
 - https://github.com/MiniMax-AI/MiniMax-M4
+- https://huggingface.co/MiniMaxAI
 
 Fetched: 2026-10-16
 Re-verified 2026-12-14: https://platform.minimax.io/docs/guides/models-intro, https://platform.minimax.io/docs/guides/text-generation, https://platform.minimax.io/docs/guides/pricing-paygo, https://platform.minimax.io/docs/release-notes/models, https://huggingface.co/MiniMaxAI, https://huggingface.co/MiniMaxAI/MiniMax-M3.1-Flash, https://huggingface.co/MiniMaxAI/MiniMax-M3, https://github.com/MiniMax-AI/MiniMax-M4
+Re-verified 2026-12-25: https://github.com/MiniMax-AI/MiniMax-M4, https://platform.minimax.io/docs/release-notes/models, https://huggingface.co/MiniMaxAI (stored copy of 2026-12-21)
 ## Decision checks before selecting an M-series model
 
 - Default to M4 unless cost favors M3.1-Flash; do not start new work on legacy M3.

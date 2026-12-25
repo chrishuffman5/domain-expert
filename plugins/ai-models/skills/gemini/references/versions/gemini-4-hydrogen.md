@@ -7,7 +7,7 @@ Canonical model ID: `gemini-4-hydrogen`
 - Provider: Google.
 - Family: `gemini`.
 - Catalog role: general, coding, agentic, cost-efficient.
-- Status: stable (GA; free tier available; "start with" model on the latest-model page).
+- Status: stable (GA; free tier available); succeeded by gemini-helium as the everyday default; no deprecation notice found.
 - Release: 2026-11-12.
 - License/serving model: proprietary hosted model.
 - Availability: Gemini API (free and paid tiers); Google AI Studio; Vertex AI (Gemini Enterprise Agent Platform) lists gemini-4-hydrogen, released Nov 12 2026 (Vertex page via the 2026-12-14 corpus).
@@ -47,7 +47,7 @@ Canonical model ID: `gemini-4-hydrogen`
 
 ### Strengths
 - Everyday coding and agentic workflows at $1.50/$7.50 with the same 1M unified context and long decode as the larger Gemini 4 models
-- Only Gemini 4 model with a free tier; adds an xhigh thinking level; default model in Antigravity per the 2026-11-12 changelog
+- Free tier (Neon, Carbon are paid); adds an xhigh thinking level; default model in Antigravity per the 2026-11-12 changelog
 
 ### Limitations and unknowns
 - Model page does not compare it with carbon or neon; test hard reasoning against gemini-4-carbon
@@ -62,6 +62,10 @@ Canonical model ID: `gemini-4-hydrogen`
 
 ## Lifecycle and verification
 
+- Google's cookbook (opened 2026-12-25) calls Hydrogen the earlier daily driver and says Helium succeeds it at the same $1.50/$7.50.
+
+> Source: https://github.com/google-gemini/cookbook/blob/main/quickstarts/Get_started.ipynb
+
 - GA 2026-11-12 on the free and paid tiers at $1.50/$7.50; adds an xhigh thinking level (changelog). Antigravity default model per the same entry.
 - Latest update shown on the model page: November 2026. No deprecation notice.
 - Dec 3 2026 mid-conversation system instructions (preview), Dec 4 durable implicit caching up to 12 hours, and the Jan 12 2027 cache-write charge apply to Gemini 4 models including hydrogen.
@@ -72,6 +76,7 @@ Canonical model ID: `gemini-4-hydrogen`
 
 ## Sources
 
+- https://github.com/google-gemini/cookbook/blob/main/quickstarts/Get_started.ipynb
 - https://aistudio.google.com/docs/models/gemini-4-hydrogen
 - https://aistudio.google.com/docs/models
 - https://aistudio.google.com/docs/latest-model
@@ -80,3 +85,4 @@ Canonical model ID: `gemini-4-hydrogen`
 
 Fetched: 2026-12-14
 Re-verified 2026-12-14: https://aistudio.google.com/docs/changelog, https://aistudio.google.com/docs/deprecations, https://aistudio.google.com/docs/latest-model, https://aistudio.google.com/docs/models, https://aistudio.google.com/docs/models/gemini-4-hydrogen, https://aistudio.google.com/docs/pricing, 
+Re-verified 2026-12-25: https://github.com/google-gemini/cookbook/blob/main/quickstarts/Get_started.ipynb, https://aistudio.google.com/docs/latest-model

@@ -2,7 +2,7 @@
 
 ## Identity and status
 
-Update 2026-12-14: TabPFN-4 (technical report 2026-11-19) is now the hosted-API default and supersedes 3.5 there; TabPFN-3.5 remains the default for the local open-weights `tabpfn` package (10.3.0, 2026-11-26) and the only published open weights on the pricing page. See tabpfn-4.md. Select 3.5 explicitly with `model_path="v3.5_default"` in the API client or `ModelVersion.V3_5` locally.
+Update 2026-12-14: TabPFN-4 (technical report 2026-11-19) is now the hosted-API default and supersedes 3.5 there; TabPFN-3.5 remains the default for the local open-weights `tabpfn` package (10.5.0, 2026-12-16) and the only published open weights on the pricing page. See tabpfn-4.md. Select 3.5 explicitly with `model_path="v3.5_default"` in the API client or `ModelVersion.V3_5` locally.
 
 The official Prior Labs repository describes TabPFN-3.5 as the current default. It states the default package uses TabPFN-3.5 and that the single multitask checkpoint from 3.5 serves both classification and regression. TabPFN-3.5-Fast is a separate smaller/faster variant, not an alias for this catalog identity.
 
@@ -52,3 +52,4 @@ Prior Labs' homepage displayed 8K GitHub stars and 4M downloads on 2026-10-16. T
 
 Fetched: 2026-10-16
 Re-verified 2026-12-14: https://priorlabs.ai/, https://priorlabs.ai/technical-reports, https://priorlabs.ai/pricing, https://github.com/PriorLabs/TabPFN, https://github.com/PriorLabs/TabPFN/releases, https://docs.priorlabs.ai/models.md, https://huggingface.co/Prior-Labs, https://pypi.org/pypi/tabpfn/json. License per docs.priorlabs.ai/models.md: TABPFN-3-5 License v1.0 (non-commercial); code Apache-2.0.
+Re-verified 2026-12-25: https://docs.priorlabs.ai/models.md, https://github.com/PriorLabs/TabPFN, https://pypi.org/pypi/tabpfn/json

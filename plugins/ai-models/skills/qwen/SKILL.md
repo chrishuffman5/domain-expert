@@ -72,6 +72,16 @@ Qwen4-35B-A3B: 35B total, 3B activated, hybrid Gated DeltaNet and Qwen Sparse At
 
 > Source: https://help.aliyun.com/en/model-studio/model-pricing
 
+## Other open checkpoints
+
+The Qwen org also publishes Qwen/Qwen3.8-2.4T-A95B (repository created 2026-08-08, the large Qwen3.8 MoE) and Qwen/Qwen3.8-Flash-Next (2026-08-24, a multimodal MoE described as an early preview of the Qwen4 architecture), each with an FP8 repo. Both are tagged license `other`, not Apache-2.0: read the license file before use. They are not in this catalog; consider the 2.4T checkpoint only when the task needs a very large downloadable Qwen and the hardware exists.
+
+> Source: https://github.com/QwenLM/Qwen3.8
+
+> Source: https://github.com/QwenLM/Qwen4
+
+> Source: https://huggingface.co/api/models?author=Qwen&sort=createdAt&direction=-1&limit=20
+
 ## Modality fit
 
 Qwen4-Max and Qwen4-35B-A3B accept text, image and video and output text only. Qwen3.8-Flash is documented for multimodal input, reasoning and coding. No Qwen4 model here generates images; vision input does not imply image generation.
@@ -94,7 +104,7 @@ Model Studio prices are CNY per 1M tokens and vary by region and deployment scop
 
 ## License boundary
 
-Apache-2.0 applies to the open checkpoints as identified by their Hugging Face cards. Hosted Max and Flash endpoints carry service terms only. The Model Studio page for qwen4-35b-a3b calls it open-source but names no license; the card is the authority.
+Apache-2.0 applies to Qwen4-35B-A3B and Qwen3.8-27B as identified by their Hugging Face cards; other open Qwen repos can carry a different license. Hosted Max and Flash endpoints carry service terms only. The Model Studio page for qwen4-35b-a3b calls it open-source but names no license; the card is the authority.
 
 > Source: https://help.aliyun.com/en/model-studio/qwen4-max
 
@@ -154,7 +164,7 @@ Large context does not guarantee accuracy throughout a long prompt. Test retriev
 
 ## Freshness
 
-Snapshot is 2026-12-14. Reopen the exact Model Studio pages, pricing, release list and cards before stating current prices, IDs, lifecycle or license.
+Snapshot is 2026-12-14; on 2026-12-25 the release list, the Qwen4-Max, Qwen3.8-Max and Qwen3.8-Flash (Beijing) prices, and the newest Hugging Face repos were rechecked, with no newer Qwen text model found. Reopen the exact Model Studio pages, pricing, release list and cards before stating current prices, IDs, lifecycle or license.
 
 > Source: https://help.aliyun.com/en/model-studio/qwen4-max
 
@@ -165,7 +175,7 @@ Snapshot is 2026-12-14. Reopen the exact Model Studio pages, pricing, release li
 ## Official Vendor Sources
 Cite and fetch only these domains for Qwen; anything else needs owner vetting.
 - Vendor: Alibaba Cloud / Qwen team
-- Domains: `help.aliyun.com`, `www.alibabacloud.com/help`, `qwen.ai`, `huggingface.co/Qwen`, `github.com/QwenLM`
+- Domains: `help.aliyun.com`, `www.alibabacloud.com/help`, `qwen.ai`, `huggingface.co/Qwen`, `github.com/QwenLM`, `github.com/AlibabaCloud-Official`
 - Key pages: https://help.aliyun.com/en/model-studio/privacy-notice, https://help.aliyun.com/en/model-studio/encrypted-access-to-model-inference, https://huggingface.co/Qwen/Qwen3.8-27B, https://github.com/QwenLM/Qwen3.8
 
 ## Post-Quantum Cryptography (PQC)
@@ -198,9 +208,11 @@ Read `references/encryption.md` for storage and transport encryption, PQ status,
 - https://help.aliyun.com/en/model-studio/list-models
 - https://github.com/AlibabaCloud-Official/Qwen3.8-27B
 - https://huggingface.co/Qwen/Qwen3.8-27B
+- https://huggingface.co/api/models?author=Qwen&sort=createdAt&direction=-1&limit=20
 
 Fetched: 2026-10-16
 Re-verified 2026-12-14: https://help.aliyun.com/en/model-studio/qwen4-max, https://help.aliyun.com/en/model-studio/qwen4-35b-a3b, https://help.aliyun.com/en/model-studio/text-generation-model/, https://help.aliyun.com/en/model-studio/model-pricing, https://help.aliyun.com/en/model-studio/newly-released-models, https://qwen.ai/blog?id=qwen4-max, https://huggingface.co/Qwen/Qwen4-35B-A3B, https://huggingface.co/api/models/Qwen/Qwen4-35B-A3B, https://github.com/QwenLM/Qwen4, https://help.aliyun.com/en/model-studio/qwen3-8-max, https://help.aliyun.com/en/model-studio/qwen3-8-flash, https://huggingface.co/Qwen/Qwen3.8-27B
+Re-verified 2026-12-25: https://help.aliyun.com/en/model-studio/model-pricing, https://help.aliyun.com/en/model-studio/newly-released-models (stored copy of 2026-12-24), https://huggingface.co/api/models?author=Qwen&sort=createdAt&direction=-1&limit=20 (stored copy of 2026-12-24), https://github.com/QwenLM/Qwen3.8, https://github.com/QwenLM/Qwen4
 
 ## Decision checks before selecting a Qwen tier
 

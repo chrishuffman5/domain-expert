@@ -12,7 +12,7 @@ TabICLv2 is an open tabular foundation model for supervised classification and r
 
 Use it where a structured table, target column, and deployment-like validation split are available. The model can return predictions that downstream systems use, but the application owns thresholds, business policy, and action authorization. Do not infer that an open model's output is inherently transparent or safe.
 
-The catalog entry is TabICLv2. The official repository covers both TabICLv2 and the earlier TabICL project, so distinguish the paper/checkpoint family from the pip package and release tags. The candidate snapshot lists the current v2 line and the latest package release is v2.2.1 (PyPI upload 2026-12-04); TabICLv2 itself first shipped as v2.0.0 on 2026-02-12 per PyPI upload dates. No TabICLv3 or newer model exists in the official repository as of 2026-12-14. Pin the package version and checkpoint filename (`tabicl-classifier-v2-20260212.ckpt`, `tabicl-regressor-v2-20260212.ckpt`).
+The catalog entry is TabICLv2. The official repository covers both TabICLv2 and the earlier TabICL project, so distinguish the paper/checkpoint family from the pip package and release tags. The candidate snapshot lists the current v2 line and the latest package release is v2.2.1 (PyPI upload 2026-12-04); TabICLv2 itself first shipped as v2.0.0 on 2026-02-12 per PyPI upload dates. No TabICLv3 or newer model was found in the official repository as of 2026-12-25. Pin the package version and checkpoint filename (`tabicl-classifier-v2-20260212.ckpt`, `tabicl-regressor-v2-20260212.ckpt`).
 
 
 > Source: https://github.com/soda-inria/tabicl
@@ -72,7 +72,7 @@ Maintain an audit trail that identifies model checkpoint, package version, featu
 
 ## Licensing, hosting, and price
 
-The official GitHub repository describes the project as open source with a permissive license, and the Hugging Face model card (author's personal account) lists BSD-3-Clause [UNVERIFIED]. The inspected repository says there is no hosted inference provider listed for the model card. No public hosted price was found in inspected official pages because no official hosted inference offer was identified there.
+The official repository's LICENSE file is BSD 3-Clause (Soda team, Inria); code under `src/tabicl/forecast` is Apache-2.0, derived from TabPFN-TS. The inspected repository says there is no hosted inference provider listed for the model card. No public hosted price was found in inspected official pages because no official hosted inference offer was identified there.
 
 Verify license terms for both code and the exact checkpoint distribution before commercial or regulated use. A permissive project description is not a substitute for reading the license file and any separate data, dependency, or checkpoint terms. Recheck the official sources at adoption time.
 
@@ -193,3 +193,4 @@ Read `references/encryption.md` for storage and transport encryption, PQ status,
 
 Fetched: 2026-10-16
 Re-verified 2026-12-14: https://github.com/soda-inria/tabicl, https://github.com/soda-inria/tabicl/releases, https://pypi.org/pypi/tabicl/json
+Re-verified 2026-12-25: https://github.com/soda-inria/tabicl (README), https://github.com/soda-inria/tabicl/blob/main/LICENSE, https://pypi.org/pypi/tabicl/json.

@@ -144,3 +144,4 @@ Use this entry when the task matches its documented strengths: Lower tier option
 
 Fetched: 2026-10-16
 Re-verified 2026-12-14: https://docs.volcengine.com/docs/82379/1330310 (Mainland doubao-seed-2-1-turbo-260628 listed as Recommended, 256K); BytePlus pages did not return model rows, BytePlus ID/price not re-verified
+Re-verified 2026-12-25: https://ai.byteplus.com/ark/region:ap-southeast-1/docs/model-list (ID, 256K context and output confirmed; price not re-checked)

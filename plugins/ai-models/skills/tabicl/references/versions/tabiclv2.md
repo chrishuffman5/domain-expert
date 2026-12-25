@@ -16,7 +16,7 @@ The repository documents supervised classification and regression, pip installat
 
 ## License, availability, and price
 
-The official GitHub project describes a permissive license; the Hugging Face card (author's personal account) lists BSD-3-Clause [UNVERIFIED]. The code and weights are publicly available for local Python use. The inspected model card says the checkpoint is not deployed by any Inference Provider [UNVERIFIED]. No public hosted inference price was found in inspected pages.
+The repository LICENSE file is BSD 3-Clause; `src/tabicl/forecast` is Apache-2.0 (derived from TabPFN-TS). Separate checkpoint terms were not checked. The code and weights are publicly available for local Python use. The inspected model card says the checkpoint is not deployed by any Inference Provider [UNVERIFIED]. No public hosted inference price was found in inspected pages.
 
 > Source: https://github.com/soda-inria/tabicl
 > Source: https://github.com/soda-inria/tabicl/blob/main/LICENSE
@@ -37,3 +37,4 @@ The official repository displayed 1.4k stars on 2026-10-16 and about 1.5k on 202
 
 Fetched: 2026-10-16
 Re-verified 2026-12-14: https://github.com/soda-inria/tabicl, https://github.com/soda-inria/tabicl/releases, https://pypi.org/pypi/tabicl/json (release year 2026-02-12, latest v2.2.1 on 2026-12-04, license BSD-3-Clause for the main package; src/tabicl/forecast is Apache-2.0 derived from TabPFN-TS). Hugging Face card and arXiv paper not re-fetched.
+Re-verified 2026-12-25: https://github.com/soda-inria/tabicl, https://github.com/soda-inria/tabicl/blob/main/LICENSE, https://pypi.org/pypi/tabicl/json (latest still v2.2.1)

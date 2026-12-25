@@ -1,6 +1,6 @@
 ---
 name: claude
-description: "Select among Anthropic Claude model identities by workload, reasoning depth, latency, token budget, lifecycle, and access. Use for Claude Fable 5.2, Opus 5.5, Sonnet 5.5, Haiku 5.5, and Fable 5.1 model suitability, version tradeoffs, lifecycle and deprecations, limited-access Mythos models, and per-cloud Claude model IDs. Do NOT use for model APIs, SDKs, agents/harnesses, routing, training, or evaluation infrastructure; use `ai`. Do NOT use for Gemini or any other provider family; use its family skill."
+description: "Select among Anthropic Claude model identities by workload, reasoning depth, latency, token budget, lifecycle, and access. Use for Claude Fable 5.2, Opus 5.6, Sonnet 5.6, Haiku 5.5, and older 5.x model suitability, version tradeoffs, lifecycle and deprecations, limited-access Mythos models, and per-cloud Claude model IDs. Do NOT use for model APIs, SDKs, agents/harnesses, routing, training, or evaluation infrastructure; use `ai`. Do NOT use for Gemini or any other provider family; use its family skill."
 license: MIT
 ---
 
@@ -8,7 +8,7 @@ license: MIT
 
 This skill covers Claude model identity and suitability. It helps choose a Claude family member, distinguish provider model IDs and versions, and reason about capability, context, cost, and lifecycle. It does not teach API implementation.
 
-Claude is a family, not a single interchangeable endpoint. The catalog has five selected identities: Fable 5.2 (newest, released 2026-11-09), Opus 5.5, Sonnet 5.5, Haiku 5.5, and Fable 5.1 (superseded by Fable 5.2 but still Active). Limited-access models such as Mythos 5.2 have no catalog rows; see the limited-access section. Their release status, API ID, context, prices, limitations, and source links are in the linked reference files. Check a reference before relying on a volatile number.
+Claude is a family, not a single interchangeable endpoint. The catalog has seven selected identities. Current: Fable 5.2 (2026-11-09), Opus 5.6 and Sonnet 5.6 (both 2026-12-21), and Haiku 5.5. Superseded but still Active: Opus 5.5, Sonnet 5.5 and Fable 5.1. Limited-access models such as Mythos 5.2 have no catalog rows; see the limited-access section. Their release status, API ID, context, prices, limitations, and source links are in the linked reference files. Check a reference before relying on a volatile number.
 
 ## Do NOT use
 > Source: https://platform.claude.com/docs/en/models/overview
@@ -27,13 +27,14 @@ Claude is a family, not a single interchangeable endpoint. The catalog has five 
 
 | Workload | First candidate | Compare against | Why |
 |---|---|---|---|
-| General knowledge work or coding | Claude Opus 5.5 | Sonnet 5.5 | Anthropic's models overview (2026-12-14) says to start with Opus 5.5 for most workloads; Sonnet trades some headroom for speed and lower token price. |
-| High-throughput classification, routing, extraction | Claude Haiku 5.5 | Sonnet 5.5 | Haiku is the low-cost, latency-sensitive tier; measure quality on representative examples. |
-| Long-running coding agent or knowledge workflow | Claude Opus 5.5 | Fable 5.2 | Start with Opus; move to the more expensive Fable only if evaluation at higher Opus effort falls short. |
-| Demanding multistep reasoning or research | Claude Fable 5.2 | Opus 5.5 | Fable is positioned for harder reasoning and long-horizon work; compare quality gain against latency and cost. |
+| General knowledge work or coding | Claude Opus 5.6 | Sonnet 5.6 | Anthropic's models overview (2026-12-25) says to start with Opus 5.6 for most workloads; Sonnet trades some headroom for speed and lower token price. |
+| High-throughput classification, routing, extraction | Claude Haiku 5.5 | Sonnet 5.6 | Haiku is the low-cost, latency-sensitive tier; measure quality on representative examples. |
+| Long-running coding agent or knowledge workflow | Claude Opus 5.6 | Fable 5.2 | Start with Opus; move to the more expensive Fable only if evaluation at higher Opus effort falls short. |
+| Demanding multistep reasoning or research | Claude Fable 5.2 | Opus 5.6 | Fable is positioned for harder reasoning and long-horizon work; compare quality gain against latency and cost. |
 | Existing workload validated on Fable 5.1 | Claude Fable 5.2 | Fable 5.1 | Fable 5.2 is cheaper ($8/$40 vs $10/$50) and newer; re-run the workload because thinking-block, tool-choice and computer-use behavior changed. |
-| Budget-constrained task with quality tolerance | Haiku 5.5 | Sonnet 5.5 | Validate the failure cost; the cheapest model is unsuitable when errors have expensive consequences. |
-| Multi-modal document work | Opus 5.5 or Sonnet 5.5 | Haiku 5.5 | All listed models support text/image input; compare extraction accuracy and context usage on the actual document set. |
+| Zero data retention, or Bedrock in the EU, Japan or Australia | Opus 5.5 or Sonnet 5.5 | Haiku 5.5 | Opus 5.6 requires 30-day retention unless eligible, and neither 5.6 model has those Bedrock profiles. |
+| Budget-constrained task with quality tolerance | Haiku 5.5 | Sonnet 5.6 | Validate the failure cost; the cheapest model is unsuitable when errors have expensive consequences. |
+| Multi-modal document work | Opus 5.6 or Sonnet 5.6 | Haiku 5.5 | All listed models support text/image input; compare extraction accuracy and context usage on the actual document set. |
 
 These are starting points, not a leaderboard. The catalog contains no comparable public usage metric for these models. Provider recommendation labels describe intended fit, not independent performance evidence.
 
@@ -63,31 +64,34 @@ Avoid routing based only on prompt length. A short question may require difficul
 > Source: https://platform.claude.com/docs/en/models/overview
 
 
-### Opus 5.5
+### Opus 5.6
+> Source: https://platform.claude.com/docs/en/models/opus-5-6/overview
+
+Choose Opus 5.6 (`claude-opus-5-6`, released 2026-12-21) for long-running agentic coding and knowledge work. It is Anthropic's documented first choice for most workloads: 1M context, 128K output, $4 input / $20 output per million tokens, cache read $0.20. Adaptive thinking is always on and `effort` (default `medium`) controls its depth.
+
+Check two things before choosing it over Opus 5.5:
+
+- **Retention:** it requires 30-day data retention unless the organization is eligible for zero data retention on this model. Unqualified requests fail.
+- **Platform:** Bedrock offers only `global.` and `us.` profiles, Foundry only the Anthropic-hosted option, and fast mode exists only on Google Cloud.
+
+Editing the system prompt, tools or earlier turns while replaying thinking blocks now returns an error by default, and its thinking blocks cannot be read by other models. See the version reference for the full list of breaking changes.
+
+### Opus 5.5 (superseded)
 > Source: https://platform.claude.com/docs/en/models/opus-5-5/overview
 
+Opus 5.5 stays Active at the same $4/$20 with retirement not sooner than 2027-09-22. Keep it when Opus 5.6's retention rule or platform limits rule it out, when fast mode ($8/$40) is needed on the Claude API or Foundry (`claude-opus-5-5-fast`), or when batch output above 128K is needed. Do not start new work on it otherwise.
 
-Choose Opus 5.5 for long-running agentic coding and knowledge work, and as Anthropic’s documented first choice for most workloads. Its reference lists a 1M-token context window and 128K max output. Its listed base rate is $4 per million input tokens and $20 per million output tokens.
+### Sonnet 5.6
+> Source: https://platform.claude.com/docs/en/models/sonnet-5-6/overview
 
-Adaptive thinking is always on. The `effort` setting controls thinking depth; greater effort can change latency and token use. The default effort is medium. Account for thinking tokens in output consumption and set an output ceiling appropriate to the task.
+Choose Sonnet 5.6 (`claude-sonnet-5-6`, released 2026-12-21) for well-scoped coding, agent and enterprise work where speed matters. It has 1M context, 128K output, $2 input / $10 output per million tokens and cache read $0.10. Anthropic positions it as its best combination of speed and intelligence.
 
-Opus 5.5 is more expensive than Sonnet 5.5. Keep it when evaluation shows a meaningful quality or completion advantage on difficult work. Consider Sonnet for routine high-volume work where the quality difference does not justify Opus cost.
+Thinking is always on and cannot be disabled; use `low` effort instead. The default effort is `medium`, so set `high` explicitly for workloads that relied on Sonnet 5.5's default. Compare it with Opus 5.6 on the hard tail rather than assuming the tier name predicts your result.
 
-Opus 5.5 changes behavior from Opus 5. Forced tool use can error, thinking blocks are tied to model and conversation, and the older computer-use tool is not accepted on some listed platforms. Review the version reference and test migration-sensitive workflows before switching.
-
-Fast mode for Opus 5.5 left research preview on 2026-10-15 (no beta header) at $8/$40 per million tokens and is available on Microsoft Foundry (`claude-opus-5-5-fast`) and Google Cloud (Anthropic managed). Choose it when latency matters more than the 2x token price. Opus 5.5 is also the named migration target for Opus 4.8 fast mode, which is removed on 2026-11-30.
-
-### Sonnet 5.5
+### Sonnet 5.5 (superseded)
 > Source: https://platform.claude.com/docs/en/models/sonnet-5-5/overview
 
-
-Choose Sonnet 5.5 when a balanced speed/intelligence profile matters. Anthropic positions it as its best combination of speed and intelligence. The selected reference lists 1M context, 128K maximum output, and base rates of $2 input / $10 output per million tokens.
-
-Sonnet 5.5 was released 2026-09-28. Its cache read price fell from $0.20 to $0.10 per million tokens on 2026-10-07 (cache writes $2.50 for 5 minutes, $4 for 1 hour), which matters for repeated long system prompts. Default effort is `high`; thinking cannot be set to `disabled` (use `between_tools` at high effort or below).
-
-Use Sonnet as a practical comparator for Opus on coding, analysis, and agentic tasks. Test the quality gap on the hard tail; do not assume a model name or family tier predicts your own workload result.
-
-Sonnet 5.5 has breaking differences from Sonnet 5 in thinking, tool-use, computer-use compatibility, and advisor-tool acceptance. Recheck prior conversation replay, tool constraints, and outputs between tool calls when migrating.
+Sonnet 5.5 stays Active at the same price with retirement not sooner than 2027-09-28. Its default effort is `high`. Keep it when up-front thinking must stay off (`between_tools`), or when a Bedrock profile in the EU, Japan or Australia is required.
 
 ### Haiku 5.5
 > Source: https://platform.claude.com/docs/en/models/haiku-5-5/overview
@@ -107,9 +111,9 @@ Haiku 5.5 (released 2026-10-07) returns 400 for `budget_tokens`, sampling parame
 > Source: https://platform.claude.com/docs/en/models/fable-5-2/overview
 
 
-Choose Fable 5.2 (`claude-fable-5-2`, released 2026-11-09) for demanding reasoning and long-horizon agentic work when Opus 5.5 at higher effort still misses the acceptance bar. It is Anthropic's newest model and replaces Fable 5.1 at a lower price: $8 input / $40 output per million tokens (Fable 5.1 is $10/$50), cache read $0.20, batch 50% off, fast mode $16/$80. It is still twice Opus 5.5's token rate, so keep a measured quality gate.
+Choose Fable 5.2 (`claude-fable-5-2`, released 2026-11-09) for demanding reasoning and long-horizon agentic work when Opus 5.6 at higher effort still misses the acceptance bar. It replaces Fable 5.1 at a lower price: $8 input / $40 output per million tokens (Fable 5.1 is $10/$50), cache read $0.20, batch 50% off, fast mode $16/$80. It is still twice Opus 5.6's token rate, so keep a measured quality gate.
 
-Adaptive thinking is always on with default effort `high`. Fable 5.2 returns 400 for thinking enabled/disabled, forced `tool_choice`, sampling parameters, and `computer_20251124` (except on Bedrock). It enforces a thinking-block prefix check: replaying a thinking block after editing earlier system, tool, or message content fails. Only Fable 5.2 and Mythos 5.2 can read its thinking blocks, so a mid-conversation switch to another model drops them.
+Adaptive thinking is always on with default effort `high`. Fable 5.2 returns 400 for thinking enabled/disabled, forced `tool_choice`, sampling parameters, and `computer_20251124` (except on Bedrock). It enforces a thinking-block prefix check: replaying a thinking block after editing earlier system, tool, or message content fails. Opus 5.6 can read its thinking blocks; Opus 5.5 cannot, so a switch to that model drops them.
 
 Fable 5.2 requires 30-day data retention and is not available under zero data retention unless expressly authorized; check this before choosing it for regulated workloads. Anthropic's announcement reports faster output than Fable 5.1 and benchmark gains over Opus 5.5; those figures are vendor-reported, not independent evidence.
 
@@ -144,7 +148,7 @@ The `anthropic-version` header `2026-10-21` is the default for the latest SDK ma
 - `temperature`, `top_p`, and `top_k` return 400 even at default values. Models that still accept other values (for example Sonnet 4.6) lose the ability to lower temperature under this version, with no replacement. If a workload depends on low temperature, keep those requests on `2023-06-01` or move the control into prompt design and evaluation.
 - `document` blocks directly in assistant messages and `citations` on user-message text blocks return 400.
 - Bedrock models 4.6 and lower do not support `2026-10-21`; they need the older SDK major.
-- Separately from the version, Fable 5.2, Opus 5.5, Sonnet 5.5, and Haiku 5.5 reject sampling parameters and forced `tool_choice` at the model level; Fable 5.2 and Opus 5.5 also reject thinking enabled/disabled; Sonnet 5.5 rejects thinking disabled; Haiku 5.5 also rejects prefill and `budget_tokens`.
+- Separately from the version, the 5.5 and 5.6 models and Fable 5.2 reject sampling parameters and forced `tool_choice` at the model level; Fable 5.2, Opus 5.6 and Opus 5.5 also reject thinking enabled/disabled; Sonnet 5.6 rejects both `disabled` and `between_tools`; Sonnet 5.5 rejects `disabled`; Haiku 5.5 also rejects prefill and `budget_tokens`.
 
 Selection consequence: do not choose a current Claude model on the assumption that you can tune randomness per request. Measure output variance in evaluation instead. SDK upgrade steps belong to the `ai` plugin.
 
@@ -168,9 +172,9 @@ If a model is used for high-impact outputs, include a human review path or a sep
 > Source: https://platform.claude.com/docs/en/models/overview
 
 
-Use the exact canonical IDs in the table and reference files. The catalog records un-dated current aliases such as `claude-opus-5-5`; do not silently replace them with a guessed date-stamped ID. This selected catalog does not record separate snapshot IDs or alternate aliases.
+Use the exact canonical IDs in the table and reference files. The catalog records un-dated current aliases such as `claude-opus-5-6`; do not silently replace them with a guessed date-stamped ID.
 
-Anthropic documents model IDs, aliases, and pinned snapshots separately. If reproducibility requires a pinned version, locate the actual identifier in current official docs and record it explicitly in deployment configuration. Do not infer a snapshot from the model’s release date.
+Anthropic documents model IDs, aliases, and pinned snapshots separately. From the 4.6 generation on, the dateless ID is itself the pinned snapshot, so recording `claude-opus-5-6` is enough for reproducibility. Older models have a separate dated ID.
 
 Status can differ between Anthropic-operated API and partner-operated platforms. Anthropic's deprecation page says lifecycle dates apply to Anthropic-operated surfaces; Bedrock and Google Cloud maintain their own schedules. Recheck the exact serving platform before migration.
 
@@ -178,20 +182,22 @@ Anthropic says it notifies customers with active deployments at least 60 days be
 
 The catalog is a dated selection snapshot. An `active` status is not a promise of future availability. Revalidate status, ID, price, context, region, and account eligibility for any new production choice.
 
-### Deprecations, retirements, and replacements (as of 2026-12-14)
+### Deprecations, retirements, and replacements (as of 2026-12-25)
 > Source: https://platform.claude.com/docs/en/about-claude/model-deprecations
 
 
 | Model or feature | Status | Date | Replacement |
 |---|---|---|---|
-| `claude-sonnet-4-5-20250929` | Retired on Anthropic-operated platforms | Retired 2026-11-30 (still available as deprecated on Bedrock bedrock-runtime) | `claude-sonnet-5-5` |
+| `claude-sonnet-4-5-20250929` | Retired on Anthropic-operated platforms | Retired 2026-11-30 (still available as deprecated on Bedrock bedrock-runtime) | `claude-sonnet-5-6` |
 | Opus 4.8 fast mode (`speed: "fast"`) | Removed | Removed 2026-11-30 (requests now error); the model itself stays Active, not sooner than 2027-05-28 | Opus 5.5 fast mode |
 | `claude-opus-4-1-20250805` | Retired on the Claude API | 2026-08-05 | `claude-opus-4-8` (release notes recommend Opus 5); still listed on Bedrock and Google managed |
-| `claude-haiku-4-5-20251001` | Active | Not sooner than 2026-10-15 (passed; still Active on 2026-12-14, no retirement announced) | Plan for `claude-haiku-5-5` |
-| `claude-opus-4-5-20251101` (also `claude-opus-4-5`) | Deprecated 2026-11-23 | Retires 2027-01-22 on the Claude API (at least 60 days notice) | `claude-opus-5-5` |
+| `claude-haiku-4-5-20251001` | Active | Not sooner than 2026-10-15 (passed; no retirement announced as of 2026-12-25) | Plan for `claude-haiku-5-5` |
+| `claude-opus-4-5-20251101` (also `claude-opus-4-5`) | Deprecated 2026-11-23 | Retires 2027-01-22 on the Claude API (at least 60 days notice) | `claude-opus-5-6`, or `claude-opus-5-5` where the retention rule does not fit |
+| `claude-opus-5-5` | Active, superseded 2026-12-21 | Not sooner than 2027-09-22 | `claude-opus-5-6` |
+| `claude-sonnet-5-5` | Active, superseded 2026-12-21 | Not sooner than 2027-09-28 | `claude-sonnet-5-6` |
 | `claude-fable-5-1` | Active, superseded | Not sooner than 2027-09-01 | `claude-fable-5-2` |
 
-Retirement floors for the catalog models: Fable 5.2 2027-11-09, Haiku 5.5 2027-10-07, Sonnet 5.5 2027-09-28, Opus 5.5 2027-09-22, Fable 5.1 2027-09-01. Sonnet 5 kept its $2/$10 price: the increase to $3/$15 scheduled for 2026-09-01 was cancelled on 2026-08-10.
+Retirement floors for the catalog models: Opus 5.6 and Sonnet 5.6 2027-12-21, Fable 5.2 2027-11-09, Haiku 5.5 2027-10-07, Sonnet 5.5 2027-09-28, Opus 5.5 2027-09-22, Fable 5.1 2027-09-01. Sonnet 5 kept its $2/$10 price: the increase to $3/$15 scheduled for 2026-09-01 was cancelled on 2026-08-10.
 
 ### Cloud model IDs
 > Source: https://platform.claude.com/docs/en/build-with-claude/claude-in-amazon-bedrock
@@ -202,12 +208,14 @@ Model IDs differ by serving surface. This table is identity information for sele
 | Model | Claude API, Claude Platform on AWS, Google Cloud | Amazon Bedrock | Microsoft Foundry |
 |---|---|---|---|
 | Fable 5.2 | `claude-fable-5-2` (Google managed and Anthropic managed) | bedrock-runtime only: `global.anthropic.claude-fable-5-2`, `us.anthropic.claude-fable-5-2` | Anthropic-hosted only; fast `claude-fable-5-2-fast` |
-| Opus 5.5 | `claude-opus-5-5` | bedrock-mantle `anthropic.claude-opus-5-5` (access gated) | Azure-hosted and Anthropic-hosted; fast `claude-opus-5-5-fast` |
-| Sonnet 5.5 | `claude-sonnet-5-5` | bedrock-mantle `anthropic.claude-sonnet-5-5` (access gated) | Azure-hosted and Anthropic-hosted |
-| Haiku 5.5 | `claude-haiku-5-5` | bedrock-mantle `anthropic.claude-haiku-5-5` (access gated) | Azure-hosted and Anthropic-hosted |
-| Fable 5.1 | `claude-fable-5-1` (Google managed; not in the models overview's Anthropic managed column) | bedrock-mantle `anthropic.claude-fable-5-1` (open access) | Anthropic-hosted only |
+| Opus 5.6 | `claude-opus-5-6` | bedrock-runtime only: `global.anthropic.claude-opus-5-6`, `us.anthropic.claude-opus-5-6` | Anthropic-hosted only |
+| Sonnet 5.6 | `claude-sonnet-5-6` | bedrock-runtime only: `global.anthropic.claude-sonnet-5-6`, `us.anthropic.claude-sonnet-5-6` | Azure-hosted and Anthropic-hosted |
+| Opus 5.5 | `claude-opus-5-5` | bedrock-mantle `anthropic.claude-opus-5-5` (access gated); bedrock-runtime with `global.`, `us.`, `eu.`, `jp.` or `au.` prefix | Azure-hosted and Anthropic-hosted; fast `claude-opus-5-5-fast` |
+| Sonnet 5.5 | `claude-sonnet-5-5` | bedrock-mantle `anthropic.claude-sonnet-5-5` (access gated); bedrock-runtime with `global.`, `us.`, `eu.`, `jp.` or `au.` prefix | Azure-hosted and Anthropic-hosted |
+| Haiku 5.5 | `claude-haiku-5-5` | bedrock-mantle `anthropic.claude-haiku-5-5` (access gated); bedrock-runtime with `global.`, `us.`, `eu.`, `jp.` or `au.` prefix | Azure-hosted and Anthropic-hosted |
+| Fable 5.1 | `claude-fable-5-1` (Google managed; not in the models overview's Anthropic managed column) | bedrock-mantle `anthropic.claude-fable-5-1` (open access); bedrock-runtime `global.` or `us.` | Anthropic-hosted only |
 
-- Bedrock has two endpoints: bedrock-mantle (Messages API) and bedrock-runtime (InvokeModel/Converse). Fable 5.2 and Mythos 5.2 are only on bedrock-runtime; the other 5.x models use the mantle table. Regional endpoints cost 10% more than global.
+- Bedrock has two endpoints: bedrock-mantle (Messages API) and bedrock-runtime (InvokeModel/Converse). Fable 5.2, Mythos 5.2, Opus 5.6 and Sonnet 5.6 are only on bedrock-runtime; the other cataloged models are on both. Regional endpoints cost 10% more than global.
 - Google Cloud has two offerings: Google managed (formerly Vertex AI; Google sets prices and lifecycle dates) and Anthropic managed (same IDs as the Claude API; Google Cloud credentials only, no API keys; billed through Google Cloud Marketplace).
 - Claude Platform on AWS uses Claude API IDs with no `anthropic.` prefix, follows Anthropic lifecycle, and offers no fast mode or Mythos models; HIPAA readiness is available with a private offer (2026-12-14 corpus of the Claude Platform on AWS page, not re-fetched).
 - Foundry follows the Claude API lifecycle and has no Message Batches or Models API.
@@ -242,9 +250,9 @@ A successful model migration is measured by the end-to-end task: quality, comple
 > Source: https://platform.claude.com/docs/en/models/overview
 
 
-For a small patch with clear acceptance tests, begin by comparing Sonnet 5.5 and Opus 5.5. The difference in token price is material across large call volumes, so measure whether Opus meaningfully reduces incomplete changes or review time.
+For a small patch with clear acceptance tests, begin by comparing Sonnet 5.6 and Opus 5.6. The difference in token price is material across large call volumes, so measure whether Opus meaningfully reduces incomplete changes or review time.
 
-For a repository-wide change with multiple interacting components, start with Opus 5.5. Compare Fable 5.2 only if Opus still fails the required reasoning or planning checks. Fable's higher cost should be justified by a repeatable quality gain, not a single impressive example.
+For a repository-wide change with multiple interacting components, start with Opus 5.6. Compare Fable 5.2 only if Opus still fails the required reasoning or planning checks. Fable's higher cost should be justified by a repeatable quality gain, not a single impressive example.
 
 For code review, separate defect discovery from explanation quality. A verbose review is not necessarily more accurate. Include seeded defects, clean code, and misleading comments in the evaluation set.
 
@@ -291,6 +299,7 @@ Recheck the pricing page after a release, contract change, platform migration, o
 - Assuming a model can preserve tool-state or prior thinking blocks across every model switch.
 - Treating an API alias as an immutable snapshot without checking the versioning documentation.
 - Keeping Fable 5.1 for new work after Fable 5.2 shipped at a lower price.
+- Moving to Opus 5.6 without checking its 30-day retention requirement.
 - Planning on `temperature` or `top_p` control with a current Claude model or API version `2026-10-21`.
 - Assuming a Claude model has the same ID, endpoint, or feature set on Bedrock, Google Cloud, and Foundry.
 - Treating an unknown adoption field as no usage or as a negative recommendation.
@@ -302,8 +311,10 @@ Recheck the pricing page after a release, contract change, platform migration, o
 
 | Catalog model | Reference | Use when |
 |---|---|---|
-| Claude Opus 5.5 (`claude-opus-5-5`) | [version details](references/versions/claude-opus-5-5.md) | Default starting point for demanding general, coding, or long-running agentic work. |
-| Claude Sonnet 5.5 (`claude-sonnet-5-5`) | [version details](references/versions/claude-sonnet-5-5.md) | Speed/intelligence balance for general and coding tasks. |
+| Claude Opus 5.6 (`claude-opus-5-6`) | [version details](references/versions/claude-opus-5-6.md) | Default starting point for demanding general, coding, or long-running agentic work. |
+| Claude Sonnet 5.6 (`claude-sonnet-5-6`) | [version details](references/versions/claude-sonnet-5-6.md) | Speed/intelligence balance for general and coding tasks. |
+| Claude Opus 5.5 (`claude-opus-5-5`) | [version details](references/versions/claude-opus-5-5.md) | Superseded; for workloads that Opus 5.6's retention rule or platform limits exclude. |
+| Claude Sonnet 5.5 (`claude-sonnet-5-5`) | [version details](references/versions/claude-sonnet-5-5.md) | Superseded; for workloads that need up-front thinking off or regional Bedrock profiles. |
 | Claude Haiku 5.5 (`claude-haiku-5-5`) | [version details](references/versions/claude-haiku-5-5.md) | Latency-sensitive, high-volume classification, extraction, and routing. |
 | Claude Fable 5.2 (`claude-fable-5-2`) | [version details](references/versions/claude-fable-5-2.md) | Higher-effort reasoning and long-horizon tasks that justify higher cost; newest Claude model. |
 | Claude Fable 5.1 (`claude-fable-5-1`) | [version details](references/versions/claude-fable-5-1.md) | Superseded; keep only for validated existing workloads or routes without Fable 5.2. |
@@ -321,7 +332,7 @@ Choose `ai` for training, fine-tuning mechanics, benchmark orchestration, or eva
 ## Official Vendor Sources
 Cite and fetch only these domains for Claude; anything else needs owner vetting.
 - Vendor: Anthropic
-- Domains: `platform.claude.com`, `docs.claude.com`, `anthropic.com`, `trust.anthropic.com`
+- Domains: `platform.claude.com`, `docs.claude.com`, `anthropic.com`, `trust.anthropic.com`, `www.anthropic.com`
 - Key pages: https://platform.claude.com/docs/en/manage-claude/cmek, https://platform.claude.com/docs/en/manage-claude/api-and-data-retention, https://platform.claude.com/docs/en/manage-claude/compliance-security-posture/overview, https://trust.anthropic.com
 
 ## Post-Quantum Cryptography (PQC)
@@ -341,6 +352,8 @@ Read `references/encryption.md` for storage and transport encryption, PQ status,
 
 The model-specific references below carry the catalog claims, limitations, adoption evidence, official URLs, and retrieval date for each selected model. Use them as the source set for model-specific decisions.
 
+- [Claude Opus 5.6](references/versions/claude-opus-5-6.md)
+- [Claude Sonnet 5.6](references/versions/claude-sonnet-5-6.md)
 - [Claude Opus 5.5](references/versions/claude-opus-5-5.md)
 - [Claude Sonnet 5.5](references/versions/claude-sonnet-5-5.md)
 - [Claude Haiku 5.5](references/versions/claude-haiku-5-5.md)
@@ -362,6 +375,11 @@ The model-specific references below carry the catalog claims, limitations, adopt
 - [Claude on Google Cloud, Anthropic managed](https://platform.claude.com/docs/en/build-with-claude/claude-models-on-google-cloud/anthropic-managed)
 - [Claude in Microsoft Foundry](https://platform.claude.com/docs/en/build-with-claude/claude-in-microsoft-foundry)
 - [Claude Platform on AWS](https://platform.claude.com/docs/en/build-with-claude/claude-platform-on-aws)
+- https://platform.claude.com/docs/en/models/opus-5-6/overview
+- https://platform.claude.com/docs/en/models/opus-5-6/whats-new-opus-5-6
+- https://platform.claude.com/docs/en/models/sonnet-5-6/overview
+- https://platform.claude.com/docs/en/models/sonnet-5-6/whats-new-sonnet-5-6
 
 Fetched: 2026-11-13
 Re-verified 2026-12-14: https://platform.claude.com/docs/en/models/overview, https://platform.claude.com/docs/en/about-claude/pricing, https://platform.claude.com/docs/en/about-claude/model-deprecations, https://platform.claude.com/docs/en/release-notes/overview (first 100K characters). Cloud-platform statements come from the 2026-12-14 corpus (research/ai-refresh-2026-12/anthropic.md), not re-fetched. No new Claude model since 2026-11-13.
+Re-verified 2026-12-25: https://platform.claude.com/docs/en/models/overview, https://platform.claude.com/docs/en/about-claude/pricing, https://platform.claude.com/docs/en/about-claude/model-deprecations, https://platform.claude.com/docs/en/release-notes/overview

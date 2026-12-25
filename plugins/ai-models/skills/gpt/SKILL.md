@@ -28,8 +28,8 @@ Do not use broad benchmark rank as a substitute for testing the user’s workloa
 
 | Need | Start with | Why | Main tradeoff |
 |---|---|---|---|
-| Hardest current reasoning or coding | [GPT-6.3 Astra](references/versions/gpt-6-3-astra.md) | OpenAI flagship (2026-12-11) at $8/$40; adds audio input, `video_read` and persistent reasoning beta | Premium over Sol; no Ultrafast; the pricing page calls it Batch-only/no Flex |
-| Default for everyday coding and agents | [GPT-6.2 Sol](references/versions/gpt-6-2-sol.md) | OpenAI's stated default starting point at $2/$10; replacement for gpt-5, gpt-5-pro, o3, o3-pro | API rejects `none` effort; tool calling requires Responses |
+| Hardest current reasoning or coding | [GPT-6.3 Astra](references/versions/gpt-6-3-astra.md) | OpenAI flagship (2026-12-11) at $8/$40, recommended on the models index if unsure; adds audio input, `video_read` and persistent reasoning beta | Premium over Sol; no Ultrafast; the pricing page calls it Batch-only/no Flex |
+| Default for everyday coding and agents | [GPT-6.2 Sol](references/versions/gpt-6-2-sol.md) | The models index calls it the go-to for everyday work, at $2/$10; replacement for gpt-5, gpt-5-pro, o3, o3-pro | API rejects `none` effort; tool calling requires Responses |
 | Existing workload validated on GPT-6 Astra | [GPT-6 Astra](references/versions/gpt-6-astra.md) | Still served, no deprecation row | Superseded by 6.3 Astra, which is cheaper ($8/$40 vs $10/$50) |
 | Existing workload validated on GPT-6.1 Sol | [GPT-6.1 Sol](references/versions/gpt-6-1-sol.md) | Still served at the same $2/$10 | Superseded by 6.2 Sol; no longer on the models index |
 | Visual reasoning, computer use, natural writing at mid cost | [GPT-6.1 Terra](references/versions/gpt-6-1-terra.md) | Current Terra tier (2026-10-26) at $1/$5, listed on the 2026-12-14 models index; replacement for gpt-5-mini | No Realtime, fine-tuning or embeddings endpoint |
@@ -61,9 +61,9 @@ If a higher tier reduces costly human review or failure recovery, measure that d
 
 Do not infer a model’s latency from price or from a different family tier.
 
-A release post’s launch price can become stale after price changes. The 2026-12-14 references carry current pricing-page rates; the GPT-5.6 Sol $4/$20 promotion ended 2026-11-30 and the page now shows $5/$30. A new promotion applies to Ultrafast on GPT-6.2 Astra and Sol: 3x Standard through 2027-02-28 (Pacific), then 6x.
+A release post’s launch price can become stale after price changes. Rates were rechecked on a 2026-12-24 copy of the pricing page; the GPT-5.6 Sol $4/$20 promotion ended 2026-11-30 and the page now shows $5/$30. A new promotion applies to Ultrafast on GPT-6.2 Astra and Sol: 3x Standard through 2027-02-28 (Pacific), then 6x.
 
-Price modifiers that change model choice (OpenAI pricing page, 2026-12-14):
+Price modifiers that change model choice (OpenAI pricing page, 2026-12-24):
 
 - Prompts over 272K tokens bill the whole request at a higher rate; for GPT-6 models this is 2x input and cache, 1.5x output.
 - Batch about 50% off; Fast 2x; Flex equals Batch on older models, but gpt-6.3-astra, gpt-6.2-astra and gpt-6.2-sol do not support Flex (new models will not; Flex is winding down with no date). Ultrafast is offered for gpt-6.2-astra and gpt-6.2-sol (3x through 2027-02-28, 6x after), gpt-6-astra and gpt-6.1-sol; gpt-6.3-astra does not support it.
@@ -174,7 +174,7 @@ GPT-5.4 Pro and GPT-5.4 are distinct catalog model identities.
 
 GPT-5.6 Sol, Terra, and Luna have separate tier identities within one family.
 
-GPT-6.3 Astra, GPT-6.2 Sol, GPT-6.1 Terra, and GPT-6 Luna are the four tiers on the 2026-12-14 OpenAI models index. GPT-6 Astra, GPT-6.1 Sol, and GPT-6 Sol are older, superseded identities that are still served with no deprecation row; none is an alias of its successor. GPT-6.2 Astra (2026-11-17, same $8/$40 as 6.3 Astra) is also served but has no catalog row because 6.3 Astra supersedes it.
+GPT-6.3 Astra, GPT-6.2 Sol, GPT-6.1 Terra, and GPT-6 Luna are the four flagship models on the OpenAI models index (2026-12-24). GPT-6 Astra, GPT-6.1 Sol, and GPT-6 Sol are older, superseded identities that are still served with no deprecation row; none is an alias of its successor. GPT-6.2 Astra (2026-11-17, same $8/$40 as 6.3 Astra) is also served but has no catalog row because 6.3 Astra supersedes it.
 
 GPT-6 Astra's release date conflicts by source: the OpenAI changelog says 2026-09-29, Microsoft Foundry lists version 2026-09-03. The catalog uses the first-party date.
 
@@ -212,32 +212,35 @@ It is not a typed semantic decision model. Compare Jev or Perplexity Decider thr
 
 These models have no catalog rows: they are restricted, or they serve a modality other than general text reasoning. Mention them only when the requester's workload and access fit.
 
-- **Cyber (trusted access):** `gpt-6-cyber` (2026-11-05) needs Daybreak Red access and approval; 1.05M context, 128K output; $20 input / $2 cached / $25 cache write / $100 output per MTok up to 272K ($40/$4/$150 above). Earlier: `gpt-5.6-cyber`, `gpt-daybreak-blue-latest` and `gpt-daybreak-red-latest` (2026-08-07; red needs separate approval). `gpt-5.5-cyber-preview` shuts down 2027-02-01; `gpt-5.4-cyber` shut down 2026-10-01.
+- **Cyber (trusted access):** `gpt-6.2-cyber` (changelog 2026-12-21, Responses API, approved organizations; check your access before switching from GPT-6 Cyber; price not captured). `gpt-6-cyber` (2026-11-05) needs Daybreak Red access and approval; 1.05M context, 128K output; $20 input / $2 cached / $25 cache write / $100 output per MTok up to 272K ($40/$4/$150 above). Earlier: `gpt-5.6-cyber`, `gpt-daybreak-blue-latest` and `gpt-daybreak-red-latest` (2026-08-07; red needs separate approval). `gpt-5.5-cyber-preview` shuts down 2027-02-01; `gpt-5.4-cyber` shut down 2026-10-01.
+- **Domain configurations:** healthcare configurations of GPT-6.3 Astra, GPT-6.1 Terra and GPT-6 Luna for eligible customers (changelog 2026-12-11); OpenAI's Python SDK also lists `gpt-6.3-astra-law` (3.70.0, 2026-12-16), with no price or access terms captured.
 - **Life sciences (trusted access):** `gpt-6-rosalind` (changelog 2026-10-30) at $15 / $1.50 cached / $75 on 2026-11-13 (the 2026-12-14 corpus of the pricing page shows $10 / $1 / $50); `gpt-rosalind-research` (GA 2026-09-08, billed from 2026-10-05) and `gpt-rosalind-discovery` (release date not found) at $5 / $0.50 / $25. Per-model pages return 404; the models index shows one GPT-Rosalind entry.
 - **Image generation:** `gpt-image-2.6-sunburst` (detailed visual work) and `gpt-image-2.6-flare` (interactive, fast) from 2026-11-04 add adjustable complexity, SVG and animated GIF output; text input $5 (cached $1.25), image input $8 (cached $2), image output $30 per MTok; images endpoints only. `gpt-image-2.5-sunburst` and `-flare` shipped 2026-09-08. `gpt-image-2` and `gpt-image-2-2026-04-21` shut down 2027-02-10 (replacement: the 2.6 models). Azure lists image models through 2.5.
-- **Voice and realtime:** `gpt-live-1.1` (changelog 2026-11-19) and `gpt-live-1` (GA 2026-09-10) are full-duplex voice models at $0.05 per minute active ($0.02 standby for 1.1) on `v1/live/sessions`; the 2026-12-14 corpus records `gpt-live-1` and `gpt-realtime-2` shutting down 2027-06-01 in favor of `gpt-live-1.1` and `gpt-realtime-2.1`. `gpt-realtime-2.1` costs audio $32/$64, text $4/$24, image input $5 per MTok; `gpt-realtime-2.1-mini` audio $10/$20, text $0.60/$2.40; `gpt-realtime-2`, `gpt-realtime-translate`, and `gpt-realtime-1.5` are also listed.
+- **Voice and realtime:** `gpt-live-1.2` (changelog 2026-12-18) adds live video input during voice conversations on `v1/live/sessions`; price not captured. `gpt-live-1.1` (changelog 2026-11-19) and `gpt-live-1` (GA 2026-09-10) are full-duplex voice models at $0.05 per minute active ($0.02 standby for 1.1) on `v1/live/sessions`; the deprecations page lists `gpt-live-1` and `gpt-realtime-2` shutting down 2027-06-01 in favor of `gpt-live-1.1` and `gpt-realtime-2.1`. `gpt-realtime-2.1` costs audio $32/$64, text $4/$24, image input $5 per MTok; `gpt-realtime-2.1-mini` audio $10/$20, text $0.60/$2.40; `gpt-realtime-2`, `gpt-realtime-translate`, and `gpt-realtime-1.5` are also listed.
 - **Transcription:** `gpt-transcribe` $0.0045 per minute; `gpt-live-transcribe` and `gpt-realtime-whisper` $0.017 per minute. Release dates were not stated.
 
 > Source: https://developers.openai.com/api/docs/pricing.md
 > Source: https://developers.openai.com/api/docs/models/gpt-6-cyber
 > Source: https://developers.openai.com/api/docs/models/gpt-image-2.6-sunburst
 > Source: https://developers.openai.com/api/docs/models/gpt-live-1
+> Source: https://github.com/openai/openai-python/blob/main/CHANGELOG.md
 
 ## Deprecations and shutdowns
 > Source: https://developers.openai.com/api/docs/deprecations
 
-OpenAI's notice policy is at least 6 months for GA models, 3 months for specialised variants, and about 2 weeks for previews. None of the cataloged GPT-5.4, GPT-5.5, GPT-5.6, or GPT-6 models has a model deprecation row as of 2026-12-14. GPT-5.4 (with GPT-5.2 and GPT-5.4 mini) loses EU data residency and `service_tier` fast/priority on 2027-01-11, and the self-serve fine-tuning API shuts down 2026-12-15.
+OpenAI's notice policy is at least 6 months for GA models, 3 months for specialised variants, and about 2 weeks for previews. None of the cataloged GPT-5.4, GPT-5.5, GPT-5.6, or GPT-6 models has a model deprecation row as of 2026-12-24. GPT-5.4 (with GPT-5.2 and GPT-5.4 mini) loses EU data residency and `service_tier` fast/priority on 2027-01-11, and the self-serve fine-tuning API shut down on 2026-12-15 (existing fine-tuned models still serve inference until their base models shut down).
 
 | Shutdown | Models | Replacement |
 |---|---|---|
-| 2026-10-23 (notice 2026-04-22) | gpt-3.5-turbo, gpt-4, gpt-4-turbo, gpt-4-1106-preview, gpt-4.1-nano, gpt-4o-2024-05-13, o1, o1-pro, o3-mini | gpt-5.6-terra / -sol / -luna. The date has passed; the page files these under "Past deprecations" without a post-shutdown confirmation |
-| 2026-12-11 (notice 2026-06-11; date passed, page still lists these under Upcoming with no post-shutdown confirmation) | gpt-5, gpt-5-pro, o3, o3-pro | gpt-6.2-sol (pro variants via `reasoning.mode: pro`) |
+| 2026-10-23 (notice 2026-04-22) | gpt-3.5-turbo, gpt-4, gpt-4-turbo, gpt-4-1106-preview, gpt-4.1-nano, gpt-4o-2024-05-13, o1, o1-pro, o3-mini, o4-mini | gpt-5.6-terra / -sol / -luna (listed under Past deprecations) |
+| 2026-12-11 (notice 2026-06-11; listed under Past deprecations) | gpt-5, gpt-5-pro, o3, o3-pro | gpt-6.2-sol (pro variants via `reasoning.mode: pro`) |
 | 2026-12-11 | gpt-5-mini | gpt-6.1-terra |
 | 2026-12-11 | gpt-5-nano | gpt-6-luna |
 | 2027-01-11 (notice 2026-11-18) | GPT-5.2, GPT-5.4, GPT-5.4 mini with EU data residency and fast/priority tier (feature) | Same models on the default tier, or the GPT-6.2 family |
 | 2027-01-14 | gpt-4o, gpt-4o-mini, gpt-4.1, gpt-4.1-mini dated snapshots | gpt-6-luna |
 | 2027-04-01 | gpt-5.1, gpt-5.3-codex | gpt-6.2-sol |
 | 2027-04-01 | gpt-5.4-nano | gpt-6-luna |
+| 2027-06-01 (notice 2026-12-01) | gpt-live-1, gpt-realtime-2 | gpt-live-1.1, gpt-realtime-2.1 |
 | 2027-01-06 / 01-20 / 02-26 | tts-1, tts-1-hd, gpt-4o-mini-tts (to gpt-realtime-2.1-mini); older realtime/audio models; whisper-1 and gpt-4o transcribe models | See the specialist section |
 
 The Assistants API shut down on 2026-08-26.
@@ -320,3 +323,4 @@ Read `references/encryption.md` for storage and transport encryption, PQ status,
 
 Fetched: 2026-11-13 UTC.
 Re-verified 2026-12-14: https://developers.openai.com/api/docs/models, https://developers.openai.com/api/docs/models/gpt-6.3-astra, https://developers.openai.com/api/docs/models/gpt-6.2-sol, https://developers.openai.com/api/docs/models/gpt-6-astra, https://developers.openai.com/api/docs/models/gpt-6.1-sol, https://developers.openai.com/api/docs/models/gpt-6-sol, https://developers.openai.com/api/docs/models/gpt-6.1-terra, https://developers.openai.com/api/docs/models/gpt-6-luna, https://developers.openai.com/api/docs/models/gpt-5.5, https://developers.openai.com/api/docs/models/gpt-5.4, https://developers.openai.com/api/docs/models/gpt-5.6-terra, https://developers.openai.com/api/docs/models/gpt-5.6-sol, https://developers.openai.com/api/docs/changelog, https://developers.openai.com/api/docs/deprecations, https://developers.openai.com/api/docs/pricing.md. Cloud rows rely on the Azure models page and Google Cloud model-page listings as relayed in the 2026-12-14 corpus.
+Re-verified 2026-12-25: https://developers.openai.com/api/docs/models, https://developers.openai.com/api/docs/models/gpt-6.3-astra, https://developers.openai.com/api/docs/changelog, https://developers.openai.com/api/docs/deprecations, https://developers.openai.com/api/docs/pricing.md (stored copies dated 2026-12-23 to 2026-12-25), https://github.com/openai/openai-python/blob/main/CHANGELOG.md. Other model pages and cloud listings were not reopened.

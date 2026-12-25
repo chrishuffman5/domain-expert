@@ -1,18 +1,20 @@
 ---
 name: mistral
-description: "Select Mistral AI downloadable checkpoints across Large 4, Large 3, Ministral 3, and Small 4 for open-weight general, vision, reasoning, agentic, or coding workloads. Use for exact Mistral Hugging Face IDs, Mistral-Large-4-1T-A52B, Apache-2.0 and Mistral Ecosystem Open-Weight licenses, Large 3 deprecation,  Mistral family selection, or hosted-price versus self-host-cost comparisons. Do NOT use for AI fine-tuning/training, generic model API/SDK mechanics, agent harness/tool integration, inference routing, or evaluation infrastructure; use the `ai` skill. Do NOT use for Meta Llama, Google Gemma, IBM Granite, NVIDIA Nemotron, or Microsoft Phi; use their family skills."
+description: "Select Mistral AI downloadable checkpoints across Mistral 5 Nano/Flash, Large 4, Large 3, Ministral 3, and Small 4 for open-weight general, vision, reasoning, agentic, or coding workloads. Use for exact Mistral Hugging Face IDs, Mistral-Large-4-1T-A52B, Apache-2.0 and Mistral Ecosystem Open-Weight licenses, Large 3 deprecation, Mistral family selection, or hosted-price versus self-host-cost comparisons. Do NOT use for AI fine-tuning/training, generic model API/SDK mechanics, agent harness/tool integration, inference routing, or evaluation infrastructure; use the `ai` skill. Do NOT use for Meta Llama, Google Gemma, IBM Granite, NVIDIA Nemotron, or Microsoft Phi; use their family skills."
 license: MIT
 ---
 
 # Mistral AI open-weight models
 
-This family skill covers four selected Mistral checkpoint identities with different scale and capability profiles: Large 4, Large 3, Ministral 3 14B, and Small 4. Large 3, Ministral 3 and Small 4 are Apache 2.0; Large 4 uses the Mistral Ecosystem Open-Weight License (modified MIT, separate commercial license for Model-as-a-Service businesses). The hosted Mistral API rates listed for some models are separate service prices; they do not price self-hosted use.
+This family skill covers six selected Mistral identities: Mistral 5 Flash and Mistral 5 Nano (public previews, 2026-12-17, the newest releases), Large 4, Large 3, Ministral 3 14B, and Small 4. Large 3, Ministral 3 and Small 4 are Apache 2.0; Large 4 uses the Mistral Ecosystem Open-Weight License (modified MIT, separate commercial license for Model-as-a-Service businesses). The hosted Mistral API rates listed for some models are separate service prices; they do not price self-hosted use.
 
 ## Select by capacity and task
 
 | Checkpoint | Role | Main deployment tradeoff |
 |---|---|---|
-| `mistralai/Mistral-Large-4-1T-A52B` | Current flagship: about 1T total / 52B active MoE, 1M context, text+image input, reasoning effort control | Multi-GPU serving (card examples use 8-way tensor parallelism); custom license restricts Model-as-a-Service; API price $0.7/$0.07/$2.1 per M tokens |
+| [`mistralai/NemoChonk-Flash-422B-A24B-Preview`](references/versions/nemochonk-flash-422b-a24b-preview.md) (API `mistral-5-flash`) | Newest, preview: 422B total / 24B active, 1M context, text+image; $0.21/$0.025/$0.60 per M tokens | Preview; multi-GPU; Mistral 5 license with Model-as-a-Service and $1B-revenue conditions |
+| [`mistral-5-nano`](references/versions/mistral-5-nano.md) | Newest small, preview: 95B total / 7B active, 1M context; $0.105/$0.0125/$0.30 | Preview; Hugging Face repository ID not confirmed |
+| `mistralai/Mistral-Large-4-1T-A52B` | Largest GA model: about 1T total / 52B active MoE, 1M context, text+image input, reasoning effort control | Multi-GPU serving (card examples use 8-way tensor parallelism); custom license restricts Model-as-a-Service; API price $0.7/$0.07/$2.1 per M tokens |
 | `mistralai/Mistral-Large-3-675B-Instruct-2512` | Deprecated on the API (2026-10-31); high-capacity general multimodal MoE, 41B active / 675B total | Large total expert artifact; Transformers support was not integrated on the card at publication; official card recommends vLLM |
 | `mistralai/Ministral-3-14B-Instruct-2512` | Smaller general assistant with vision | Lower scale than Large 3, but 14B still requires meaningful memory, especially with long context and images |
 | `mistralai/Mistral-Small-4-119B-2603` | General, reasoning, coding and image input in a hybrid MoE | 6.5B active / 119B total; lower active count does not remove expert-weight storage needs |
@@ -22,6 +24,12 @@ Choose Large 4 for new flagship-tier work (agentic coding, cybersecurity, financ
 Do not choose solely from active parameter count. An MoE can activate fewer parameters per token while still requiring storage and distribution of its experts. Total memory also depends on precision, engine, KV cache, batch size, and prompt lengths.
 
 > Source: https://docs.mistral.ai/models/mistral-small-4-0-26-03 ; https://huggingface.co/mistralai/Mistral-Large-3-675B-Instruct-2512 ; https://huggingface.co/mistralai/Ministral-3-14B-Instruct-2512
+
+## Mistral 5 Flash and Nano (preview)
+
+Always label these as previews. Mistral announced them on 2026-12-17 with 1M context, 256K max output, text and image input and reasoning. Use them for evaluation or cost-sensitive work that tolerates change; keep a GA model as the production default. Do not rank them above Large 4 from vendor benchmarks alone.
+
+> Source: https://mistral.ai/news/mistral-5/ ; https://docs.mistral.ai/resources/release-notes/2026-12-17-mistral-5-nano-and-flash-public-preview ; https://docs.mistral.ai/inference/pricing ; https://huggingface.co/mistralai/NemoChonk-Flash-422B-A24B-Preview
 
 ## Mistral Large 4
 
@@ -145,7 +153,7 @@ Do not promise that local serving is cheaper based only on rate-card comparison.
 
 ## Lifecycle distinctions
 
-At the 2026-12-14 re-check, Large 4 is the current GA flagship, Small 4 and Ministral 3 14B are GA, and Large 3 is deprecated on the API (since 2026-10-31, retirement 2027-04-30 per the models overview) while its weights remain downloadable. Check the official Mistral model page before a new deployment because status, framework support, and previews can change.
+At the 2026-12-25 re-check, Mistral 5 Nano and Flash are public previews, Large 4 is the largest GA model, Small 4 and Ministral 3 14B are GA, and Large 3 is deprecated on the API (since 2026-10-31, retirement 2027-04-30 per the models overview) while its weights remain downloadable. Check the official Mistral model page before a new deployment because status, framework support, and previews can change.
 
 A retired or deprecated hosted API is not necessarily the same thing as a downloadable checkpoint's lifecycle. Likewise, a public preview is not equivalent to a generally available weight artifact. Verify exact distribution and endpoint independently.
 
@@ -170,7 +178,7 @@ For Small 4, include both reasoning and non-reasoning tasks if your application 
 | Pitfall | Why it matters | Action |
 |---|---|---|
 | Treat active MoE parameters as total memory | Experts still occupy weight storage | Check artifact size and runtime memory |
-| Treat all four checkpoints as one family alias | Architecture and scale differ | Pin the exact canonical ID |
+| Treat the checkpoints as one family alias | Architecture and scale differ | Pin the exact canonical ID |
 | Assume Transformers support from other Mistral models | Model support may be incomplete or change over time | Check the exact current model card and engine docs |
 | Assume vision works in every serving stack | Vision adapters and preprocessing differ | Verify and test the selected pathway |
 | Apply hosted token prices to local weights | The cost basis is different | Compare the full deployment model |
@@ -257,3 +265,4 @@ Do not treat the active expert count as a memory estimate.
 
 Fetched: 2026-10-16
 Re-verified 2026-12-14: https://docs.mistral.ai/getting-started/models/models_overview/, https://docs.mistral.ai/inference/pricing, https://docs.mistral.ai/models/mistral-large-4-0, https://docs.mistral.ai/models/mistral-large-3-25-12, https://docs.mistral.ai/models/ministral-3-14b-25-12, https://docs.mistral.ai/models/mistral-small-4-0-26-03, https://mistral.ai/news, https://mistral.ai/news/mistral-large-4, https://huggingface.co/mistralai/Mistral-Large-4-1T-A52B, https://huggingface.co/mistralai/Mistral-Large-3-675B-Instruct-2512
+Re-verified 2026-12-25: https://docs.mistral.ai/getting-started/models/models_overview/ ; https://docs.mistral.ai/inference/pricing ; https://docs.mistral.ai/resources/release-notes/2026-12-17-mistral-5-nano-and-flash-public-preview ; https://mistral.ai/news/mistral-5/ ; https://huggingface.co/mistralai/NemoChonk-Flash-422B-A24B-Preview

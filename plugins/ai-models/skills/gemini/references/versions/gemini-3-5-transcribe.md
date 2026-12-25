@@ -75,6 +75,12 @@ Canonical model ID: `gemini-3.5-transcribe`
 > Source: https://aistudio.google.com/docs/models
 > Source: https://aistudio.google.com/docs/pricing
 
+## Successor
+
+`gemini-transcribe-1` is served as Stable at $1.25 audio input / $7.50 text output; see [gemini-transcribe-1](gemini-transcribe-1.md). No shutdown date for 3.5 Transcribe was found.
+
+> Source: https://ai.google.dev/gemini-api/docs/models/gemini-transcribe-1
+
 ## Sources
 
 - https://ai.google.dev/gemini-api/docs/models/gemini-3.5-transcribe

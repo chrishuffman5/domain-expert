@@ -1,7 +1,7 @@
 ---
 name: amazon-nova
 license: MIT
-description: "Select active Amazon first-party model identities (Nova 2 Lite, Nova 2 Sonic, Amazon Ergo) for Bedrock text, agentic coding, multimodal document/video or voice workloads. WHEN: Nova 2 Lite vs Nova 2 Sonic vs Ergo, amazon.ergo-1.0, open-weight Amazon model, context, supported inputs, region-profile or cost constraints. Do NOT use for Cohere Command or other model families, Bedrock/API/SDK mechanics, inference routing, agent harnesses, training, or eval infrastructure; use the relevant family skill or existing `ai` plugin."
+description: "Select active Amazon first-party model identities (Nova 2 Lite, Nova 2.5 Sonic, Nova 2 Sonic, Amazon Ergo) for Bedrock text, agentic coding, multimodal document/video or voice workloads. WHEN: Nova 2 Lite vs Nova 2.5 Sonic vs Ergo, amazon.ergo-1.0, open-weight Amazon model, context, supported inputs, region-profile or cost constraints. Do NOT use for Cohere Command or other model families, Bedrock/API/SDK mechanics, inference routing, agent harnesses, training, or eval infrastructure; use the relevant family skill or existing `ai` plugin."
 ---
 
 # Amazon Nova model selection
@@ -13,7 +13,8 @@ This family skill compares the selected Amazon Nova model identities and their w
 | Need | Read |
 |---|---|
 | Multimodal text generation, document/video understanding, configured reasoning | [`Amazon Nova 2 Lite`](references/versions/us-amazon-nova-2-lite-v1-0.md) |
-| Streaming speech/text voice interaction | [`Amazon Nova 2 Sonic`](references/versions/us-amazon-nova-2-sonic-v1-0.md) |
+| Streaming speech/text voice interaction | [`Amazon Nova 2.5 Sonic`](references/versions/amazon-nova-2-5-sonic.md) |
+| Existing Nova 2 Sonic deployment | [`Amazon Nova 2 Sonic`](references/versions/us-amazon-nova-2-sonic-v1-0.md) |
 | Agentic coding, long-running text agents, 1M context, open weights | [`Amazon Ergo-1.0`](references/versions/us-amazon-ergo-1-0.md) |
 | Bedrock model APIs, IAM, inference profiles, endpoint operations and SDKs | Existing `ai` plugin's `inference-providers` and API guidance |
 | Compare Nova with Google, OpenAI, Cohere, xAI or open weights | `ai-models-specialist`, then read the other selected family references |
@@ -25,7 +26,8 @@ This family skill compares the selected Amazon Nova model identities and their w
 | Model | Exact documented ID | Role | Status | Reference |
 |---|---|---|---|---|
 | Amazon Nova 2 Lite | `us.amazon.nova-2-lite-v1:0` | General multimodal text-output model | Active; release 2025-12-02 | [version reference](references/versions/us-amazon-nova-2-lite-v1-0.md) |
-| Amazon Nova 2 Sonic | `us.amazon.nova-2-sonic-v1:0` | Speech/text input and output for live voice | Active; release 2025-12-02 | [version reference](references/versions/us-amazon-nova-2-sonic-v1-0.md) |
+| Amazon Nova 2.5 Sonic | `amazon.nova-2-5-sonic` | Current live-voice model; 256K context, 64K output; in-Region only | Active; release 2026-10-05 | [version reference](references/versions/amazon-nova-2-5-sonic.md) |
+| Amazon Nova 2 Sonic | `us.amazon.nova-2-sonic-v1:0` | Earlier live-voice model | Superseded by 2.5 Sonic for new work; release 2025-12-02 | [version reference](references/versions/us-amazon-nova-2-sonic-v1-0.md) |
 | Amazon Ergo-1.0 | `us.amazon.ergo-1.0` | Text-only agentic coding/software-engineering model, open weights | Active; release 2026-12-01 | [version reference](references/versions/us-amazon-ergo-1-0.md) |
 
 AWS also documents `global.amazon.nova-2-lite-v1:0`, `global.amazon.nova-2-sonic-v1:0` (but see the Sonic reference: the Bedrock model card says Sonic has no Geo/Global profile) and `global.amazon.ergo-1.0`. The prefixes identify inference profiles/region routing. They are deployment forms of these same selected identities, not additional model candidates. Verify current profile names and supported regions before use.
@@ -44,10 +46,16 @@ This catalog subset does not include the older Nova Premier/Pro/Lite/Micro line,
 
 > Source: https://docs.aws.amazon.com/bedrock/latest/userguide/model-card-amazon-ergo-1-0.html ; https://docs.aws.amazon.com/bedrock/latest/userguide/model-card-amazon-nova-2-lite.html ; https://docs.aws.amazon.com/bedrock/latest/userguide/model-card-amazon-nova-2-sonic.html ; https://docs.aws.amazon.com/bedrock/latest/userguide/model-lifecycle.html ; https://docs.aws.amazon.com/nova/latest/nova2-userguide/whats-new.html (inspected 2026-12-14)
 
+## Nova 2.5 Sonic (2026-10-05)
+
+Always start new speech-to-speech work with `amazon.nova-2-5-sonic`. AWS states it improves reasoning, instruction following and tool calling over Nova 2 Sonic with lower latency (vendor claim). It is in-Region only (us-east-1, us-west-2, eu-north-1, ap-northeast-1), with no Geo or Global profile. The Sonic guidance below was written for Nova 2 Sonic; re-check limits on the 2.5 card before applying it.
+
+> Source: https://docs.aws.amazon.com/bedrock/latest/userguide/model-card-amazon-nova-2-5-sonic.html ; https://aws.amazon.com/nova/models/
+
 ## Choose the model by modality
 
 - Choose **Nova 2 Lite** for text, images, video and document input with text output; it is positioned for high-volume, cost/latency-sensitive processing.
-- Choose **Nova 2 Sonic** for real-time bidirectional speech/text interaction, such as voice assistants or customer-service agents.
+- Choose **Nova 2.5 Sonic** for real-time bidirectional speech/text interaction, such as voice assistants or customer-service agents.
 - Choose **Ergo-1.0** for text-only coding agents and long-horizon agentic work where cost, 1M context or self-hostable weights matter.
 - Do not choose Sonic for a batch of PDFs merely because it is in the same Nova family. Its focus is speech interaction.
 - Do not choose Lite when the core requirement is a low-latency speech-to-speech loop; use Sonic and evaluate turn-taking.
@@ -213,7 +221,7 @@ If one candidate cannot accept the required modality or latency pattern, exclude
 ## Official Vendor Sources
 Cite and fetch only these domains for Amazon Nova; anything else needs owner vetting.
 - Vendor: Amazon Web Services (AWS)
-- Domains: `docs.aws.amazon.com`, `aws.amazon.com`
+- Domains: `docs.aws.amazon.com`, `aws.amazon.com`, `huggingface.co/Amazon-FMR`, `www.aboutamazon.com`
 - Key pages: https://docs.aws.amazon.com/bedrock/latest/userguide/data-protection.html, https://docs.aws.amazon.com/bedrock/latest/userguide/data-retention.html, https://docs.aws.amazon.com/bedrock/latest/userguide/encryption-custom-job.html, https://aws.amazon.com/security/post-quantum-cryptography/aws-pq-readiness-confidentiality/
 
 ## Post-Quantum Cryptography (PQC)
@@ -245,3 +253,4 @@ Read `references/encryption.md` for storage and transport encryption, PQ status,
 
 Fetched: 2026-10-16
 Re-verified 2026-12-14: https://docs.aws.amazon.com/bedrock/latest/userguide/model-card-amazon-ergo-1-0.html ; https://docs.aws.amazon.com/bedrock/latest/userguide/model-card-amazon-nova-2-lite.html ; https://docs.aws.amazon.com/bedrock/latest/userguide/model-card-amazon-nova-2-sonic.html ; https://docs.aws.amazon.com/bedrock/latest/userguide/model-lifecycle.html ; https://docs.aws.amazon.com/nova/latest/nova2-userguide/what-is-nova-2.html ; https://docs.aws.amazon.com/nova/latest/nova2-userguide/whats-new.html ; https://docs.aws.amazon.com/nova/latest/nova2-userguide/core-inference.html ; https://aws.amazon.com/nova/ ; https://huggingface.co/Amazon-FMR/Ergo ; https://www.aboutamazon.com/amazon-ergo
+Re-verified 2026-12-25: https://docs.aws.amazon.com/bedrock/latest/userguide/model-card-amazon-nova-2-5-sonic.html ; https://aws.amazon.com/nova/models/

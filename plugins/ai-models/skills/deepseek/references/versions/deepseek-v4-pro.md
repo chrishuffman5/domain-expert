@@ -129,3 +129,4 @@ Use this entry when the task matches its documented strengths: Current higher-ca
 
 Fetched: 2026-10-16
 Re-verified 2026-12-14: https://api-docs.deepseek.com/quick_start/pricing/, https://api-docs.deepseek.com/api/list-models/, https://api-docs.deepseek.com/updates/, https://huggingface.co/deepseek-ai/DeepSeek-V4-Pro-0813, https://help.aliyun.com/en/model-studio/model-pricing
+Re-verified 2026-12-25: https://api-docs.deepseek.com/updates/ (stored copy of 2026-12-24), https://api-docs.deepseek.com/quick_start/pricing/ (stored copy of 2026-12-24)

@@ -7,7 +7,7 @@ Canonical model ID: `gemini-4-argon`
 - Provider: Google.
 - Family: `gemini`.
 - Catalog role: frontier, reasoning, coding, agentic.
-- Status: deprecated (effective 2026-12-15 it is no longer selectable in AI Studio and API requests route to gemini-4-carbon at Carbon rates).
+- Status: deprecated; no longer available in AI Studio; existing projects' requests are routed to gemini-4-carbon at Carbon rates and new projects cannot call it (announced for 2026-12-15).
 - Release: 2026-10-13.
 - License/serving model: proprietary hosted model.
 - Availability: Gemini API, Google AI Studio; no free tier / Google AI Pro.
@@ -67,6 +67,14 @@ Canonical model ID: `gemini-4-argon`
 
 > Source: https://ai.google.dev/gemini-api/docs/pricing.md
 
+## Status on 2026-12-25
+
+- Google's "What's new" page for Carbon says Argon is deprecated, no longer available in AI Studio, and automatically routed to gemini-4-carbon for existing projects; new projects cannot call it. The page gives no date.
+- Conflicts: the cookbook still lists Argon as selectable, and the Vertex AI lifecycle table (copy of 2026-12-24) lists gemini-4-argon with retirement October 13, 2027 or later. Check the platform that serves your requests.
+
+> Source: https://ai.google.dev/gemini-api/docs/whats-new-gemini-4-carbon
+> Source: https://docs.cloud.google.com/gemini-enterprise-agent-platform/models/model-versions
+
 ## Changes since the 2026-11-13 snapshot (re-verified 2026-12-14)
 
 - Deprecated: the deprecations page and the 2026-12-01 changelog entry say gemini-4-argon will no longer be selectable in AI Studio on 2026-12-15 and that API requests will automatically route to gemini-4-carbon at Carbon rates (same API schema, rate limits and Standard/Batch/Flex/Priority rates; Carbon can spend more thinking tokens). Google suggests gemini-4-neon for faster responses. No shutdown date is stated.
@@ -79,9 +87,12 @@ Canonical model ID: `gemini-4-argon`
 
 ## Sources
 
+- https://ai.google.dev/gemini-api/docs/whats-new-gemini-4-carbon
+- https://docs.cloud.google.com/gemini-enterprise-agent-platform/models/model-versions
 - https://ai.google.dev/gemini-api/docs/models/gemini-4-argon
 - https://ai.google.dev/gemini-api/docs/latest-model
 - https://ai.google.dev/gemini-api/docs/pricing.md
 
 Fetched: 2026-10-16
 Re-verified 2026-12-14: https://aistudio.google.com/docs/models/gemini-4-argon, https://aistudio.google.com/docs/deprecations, https://aistudio.google.com/docs/changelog, https://aistudio.google.com/docs/models
+Re-verified 2026-12-25: https://aistudio.google.com/docs/whats-new-gemini-4-carbon, https://docs.cloud.google.com/gemini-enterprise-agent-platform/models/model-versions

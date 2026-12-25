@@ -1,6 +1,6 @@
 ---
 name: kimi
-description: "Kimi model selection across Moonshot’s K3.1 Pro flagship (kimi-k3.1-pro, highspeed variant), the superseded K3, and the retiring K2.7 Code endpoint. Use for Kimi K3.1, K3, K2.7 identity, lifecycle and retirement dates, terms, modality, context, price and task fit. Do NOT use for AI API/SDK mechanics, harnesses, evaluation infrastructure, inference routing, or other families."
+description: "Kimi model selection across Moonshot’s K3.1 Pro flagship (kimi-k3.1-pro, highspeed variant), K3.2 Flash (not yet generally available), the superseded K3, and the retiring K2.7 Code endpoint. Use for Kimi K3.2, K3.1, K3, K2.7 identity, lifecycle and retirement dates, terms, modality, context, price and task fit. Do NOT use for AI API/SDK mechanics, harnesses, evaluation infrastructure, inference routing, or other families."
 license: MIT
 ---
 
@@ -21,6 +21,7 @@ This family skill explains Kimi model-level fit, lifecycle, weight terms and sel
 | Model | Choose it for | Key constraint | Reference |
 |---|---|---|---|
 | `kimi-k3.1-pro` | Default Kimi flagship: multimodal reasoning, 1M context, agentic coding; `kimi-k3.1-pro-highspeed` for 2-3x speed at 2x price | 2.8T weights; custom K3.1-Pro license; thinking always on | [version](references/versions/kimi-k3-1-pro.md) |
+| `kimi-k3.2-flash` | Low-cost tier ($0.30 / $1.20) with 1M context and image/video input | Not yet on the API platform; access via sales | [version](references/versions/kimi-k3-2-flash.md) |
 | `kimi-k3` | Existing K3 deployments; previous-generation flagship, still served | Superseded; higher list price than K3.1 Pro | [version](references/versions/kimi-k3.md) |
 | `kimi-k2.7-code` | Legacy coding endpoint only for accounts registered before 2026-11-01 | Retirement planned end of December 2026 | [version](references/versions/kimi-k2-7-code.md) |
 
@@ -32,13 +33,21 @@ This family skill explains Kimi model-level fit, lifecycle, weight terms and sel
 
 ## Default pick and supersession
 
-Always default to `kimi-k3.1-pro` for new work. It is a post-trained successor to K3 with the same 1M context and 2.8T/104B architecture, listed at $2.00 input / $10.00 output / $0.20 cached per MTok versus K3 at $3.00 / $15.00 / $0.30 (column order inferred from the pricing table; verify live). Use `kimi-k3.1-pro-highspeed` ($4.00 / $20.00 / $0.20) only when latency justifies double price. Official pages state no K3.1 Pro release date; secondary reports say late October 2026, so treat the date as unverified. Never assume K3.1 Pro behavior equals K3 without a trace test.
+Always default to `kimi-k3.1-pro` for new work. It is a post-trained successor to K3 with the same 1M context and 2.8T/104B architecture, listed at $2.00 input / $10.00 output / $0.20 cached per MTok versus K3 at $3.00 / $15.00 / $0.30 (column order inferred from the pricing table; verify live). Use `kimi-k3.1-pro-highspeed` ($4.00 / $20.00 / $0.20) only when latency justifies double price. Official pages state no K3.1 Pro release date (its Hugging Face repository was created 2026-11-02). Never assume K3.1 Pro behavior equals K3 without a trace test.
 
 > Source: https://platform.moonshot.ai/docs/models
 
 > Source: https://platform.moonshot.ai/docs/pricing/chat
 
 > Source: https://platform.moonshot.ai/docs/guide/kimi-k3-1-pro-quickstart
+
+## Low-cost tier
+
+Moonshot documents `kimi-k3.2-flash` at $0.30 input / $1.20 output / $0.006 cached per MTok, with 1M context and always-on reasoning. It is not yet available on the Kimi API Platform and needs a sales contact, so do not plan a deployment on it without confirmed access.
+
+> Source: https://platform.moonshot.ai/docs/guide/kimi-k3-2-flash-quickstart
+
+> Source: https://platform.moonshot.ai/docs/pricing/chat
 
 ## Flagship fit
 
@@ -52,7 +61,7 @@ K3 and K3.1 Pro are the broadest models in this selected family: text, image and
 
 ## Coding specialist fit
 
-Do not start new work on K2.7 Code. Moonshot marks `kimi-k2.7-code` and its highspeed variant deprecated (restricted): unavailable to users registered after 2026-10-31, with retirement planned by end of December 2026. K2-series context is 262,144 tokens; K2.7 Code is priced at $0.95 input / $4.00 output / $0.19 cached per MTok. Migrate coding agents to `kimi-k3.1-pro` per Moonshot's migration guide and retest.
+Do not start new work on K2.7 Code. Moonshot marks `kimi-k2.7-code` and its highspeed variant deprecated (restricted): unavailable to users registered after 2026-10-31, with retirement planned by end of December 2026. K2-series context is 262,144 tokens; K2.7 Code is priced at $0.95 input / $4.00 output / $0.19 cached per MTok. Migrate coding agents to `kimi-k3.1-pro` per Moonshot's migration guide and retest. The retirement concerns the hosted API; K2.7 Code weights are on Hugging Face (license tag `other`, text not read).
 
 > Source: https://platform.moonshot.ai/docs/guide/kimi-k3-quickstart
 
@@ -142,7 +151,7 @@ Do not substitute a retired Kimi alias for a current ID. Verify the exact servic
 
 ## Freshness
 
-Snapshot date is 2026-12-14 (K3.1 Pro, pricing and lifecycle re-verified; earlier K3 facts dated 2026-10-16). Recheck Moonshot model and pricing pages before quoting context, rates, availability or retirement status.
+Snapshot date is 2026-12-25 for the model list, lifecycle and K3.2 Flash; K3-series and K2.7 prices are from 2026-12-14 (the pricing tables did not render on 2026-12-25). Recheck Moonshot model and pricing pages before quoting context, rates, availability or retirement status.
 
 > Source: https://platform.moonshot.ai/docs/guide/kimi-k3-quickstart
 
@@ -180,9 +189,11 @@ Read `references/encryption.md` for storage and transport encryption, PQ status,
 - https://huggingface.co/moonshotai/Kimi-K3.1-Pro
 - https://huggingface.co/moonshotai/Kimi-K3.1-Pro/blob/main/LICENSE
 - https://huggingface.co/moonshotai
+- https://platform.moonshot.ai/docs/guide/kimi-k3-2-flash-quickstart
 
 Fetched: 2026-10-16
 Re-verified 2026-12-14: https://platform.moonshot.ai/docs/models, https://platform.moonshot.ai/docs/pricing/chat, https://platform.moonshot.ai/docs/guide/kimi-k3-1-pro-quickstart, https://huggingface.co/moonshotai/Kimi-K3.1-Pro, https://huggingface.co/moonshotai/Kimi-K3.1-Pro/blob/main/LICENSE
+Re-verified 2026-12-25: https://platform.moonshot.ai/docs/models, https://platform.moonshot.ai/docs/pricing/chat (read at platform.kimi.ai; price tables were empty), https://huggingface.co/moonshotai (stored copy of 2026-12-25), https://platform.moonshot.ai/docs/guide/kimi-k3-2-flash-quickstart (read at platform.kimi.ai)
 ## Decision checks before selecting a tier
 
 - Use K3.1 Pro when broad multimodal reasoning, long context or agentic coding are central; keep K3 only for existing deployments.
@@ -229,7 +240,7 @@ Re-verified 2026-12-14: https://platform.moonshot.ai/docs/models, https://platfo
 
 ## Review checklist for a recommendation
 
-- Name `kimi-k3.1-pro`, `kimi-k3` or `kimi-k2.7-code` exactly.
+- Name `kimi-k3.1-pro`, `kimi-k3.2-flash`, `kimi-k3` or `kimi-k2.7-code` exactly.
 - Note retired aliases if the user currently relies on one.
 - Separate hosted availability from downloadable weights.
 - Summarize custom K3 restrictions before commercial deployment.

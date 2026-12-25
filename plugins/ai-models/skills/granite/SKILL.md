@@ -6,7 +6,7 @@ license: MIT
 
 # IBM Granite
 
-This skill covers three selected Granite language-model identities: `ibm-granite/granite-4.2-30b` and `ibm-granite/granite-4.2-8b` (current generation, released 2026-08-25) and the older `ibm-granite/granite-4.0-h-small`. It does not imply that every IBM Granite modality or release is covered: Granite 4.2 3B, Granite Switch 4.1, Granite Vision 5.0, Granite Speech 5.0 and docling checkpoints exist on Hugging Face but are not catalogued. IBM's granite4-2 docs page mentions no Granite 5 language model; the ibm.com Granite page only shows a "Granite 5.0" image alt text, so do not assume a Granite 5 language model exists.
+This skill covers three selected Granite language-model identities: `ibm-granite/granite-4.2-30b` and `ibm-granite/granite-4.2-8b` (current generation, released 2026-08-25) and the older `ibm-granite/granite-4.0-h-small`. It does not imply that every IBM Granite modality or release is covered: Granite 4.2 3B, Granite Switch 4.1, Granite Vision 5.0, Granite Speech 5.0 and docling checkpoints exist on Hugging Face but are not catalogued. Granite 5.0 exists for Vision and Speech (Hugging Face `ibm-granite`), and IBM's trust page applies its "v5.0 or later" signature method to such artifacts. No Granite 5.x language model was found (2026-12-25), so do not assume one exists.
 
 ## Granite 4.2 (current)
 
@@ -29,11 +29,11 @@ Choose this model when provenance, enterprise workflow orientation, the Apache w
 | Requirement | Evidence-based Granite guidance |
 |---|---|
 | Commercial-friendly weight terms | Catalog lists Apache 2.0 for this artifact; still check code and dependencies separately |
-| Long prompts | Described as long-context, but exact numeric context is unknown in this catalog |
+| Long prompts | Card lists a 128K sequence length; validate on the serving engine |
 | Text and enterprise workflow use | Primary intended selection profile in the model card |
 | Tool calling | Supported in the model family/card; verify exact engine's template and parser |
 | Public hosted price | Unknown; no official rate captured for this checkpoint |
-| Popularity | Unknown; deployment documentation is not usage telemetry |
+| Popularity | HF download/like proxy only; no usage telemetry |
 
 > Source: https://huggingface.co/ibm-granite/granite-4.0-h-small ; https://www.ibm.com/granite/docs/models/granite4-0
 
@@ -103,7 +103,7 @@ This skill helps choose the model identity and understand its documented tradeof
 7. Build tool-call permission checks and output validation into the application.
 8. Record an immutable model and runtime revision for reproducibility.
 9. Treat the hosted price as unknown until an official endpoint-specific rate is found.
-10. Treat model-level adoption as unknown unless a source gives a dated, scoped measurement.
+10. Treat model-level production usage as unknown unless a source gives a dated, scoped measurement.
 
 Do not invent hardware requirements or throughput from the 32B parameter label. Weight precision, runtime implementation, batching, context length, and accelerator all affect deployment behavior.
 
@@ -111,7 +111,7 @@ Do not invent hardware requirements or throughput from the 32B parameter label. 
 
 ## Adoption interpretation
 
-The inspected official card documents serving options but does not provide a captured usage or download count. IBM's deployment documentation establishes ecosystem support, not the number of active users or production requests.
+No production usage count is captured. IBM's deployment documentation establishes ecosystem support, not the number of active users or production requests.
 
 On 2026-12-14 the Granite 4.0 H Small card showed 23,592 downloads last month and 313 likes (HF-defined window; not usage). If a later source publishes a count, record the platform, measurement window, retrieval date, whether it is downloads or active usage, and limitations. Do not compare a download count directly with API token totals or treat a card's likes as quality.
 
@@ -213,7 +213,7 @@ For comparisons, make sure alternatives are tested on the same input content, da
 - Does Apache 2.0 cover the intended weight use, and what licenses cover the rest of the stack?
 - What is known about price and adoption, and what remains unknown?
 
-When some answers are unavailable, make that uncertainty explicit. For Granite 4.0 H Small this snapshot records no official hosted rate, no numeric context cap, and no comparable public usage count. Avoid treating these gaps as zeros or as proof of superiority over another model.
+When some answers are unavailable, make that uncertainty explicit. For Granite 4.0 H Small this snapshot records no official hosted rate and no comparable public usage count; its 128K card figure is not a validated runtime limit. Avoid treating these gaps as zeros or as proof of superiority over another model.
 
 Escalate missing license interpretation, privacy obligations, or security review to the organization's responsible owners before deployment.
 
@@ -252,3 +252,4 @@ Read `references/encryption.md` for storage and transport encryption, PQ status,
 
 Fetched: 2026-10-16
 Re-verified 2026-12-14: https://huggingface.co/ibm-granite/granite-4.2-30b, https://huggingface.co/ibm-granite/granite-4.2-8b, https://huggingface.co/ibm-granite/granite-4.2-3b, https://huggingface.co/ibm-granite/granite-4.0-h-small, https://www.ibm.com/granite/docs/models/granite4-2, https://www.ibm.com/granite, https://github.com/ibm-granite, https://github.com/ibm-granite/granite-4.2-language-models
+Re-verified 2026-12-25: https://github.com/ibm-granite/granite-4.2-language-models (README), https://www.ibm.com/granite/trust (stored copy of 2026-12-15). Model cards were not reopened.

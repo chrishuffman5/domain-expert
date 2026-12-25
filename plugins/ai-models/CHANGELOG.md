@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.3.0 — 2026-12-25
+
+- Fold the unreleased 1.2.0 refresh below into main's encryption work, and check every family again for newer releases. The catalog goes from 88 to 103 model identities (16 added, 1 removed); evidence split is 5 observed / 45 proxy / 53 unknown.
+- Added: `claude-opus-5-6`, `claude-sonnet-5-6`, `gemini-helium`, `gemini-4-neon`, `gemini-transcribe-1`, `mistral-5-nano`, `mistralai/NemoChonk-Flash-422B-A24B-Preview` (API `mistral-5-flash`), `muse-wonder-1.0`, `muse-spark-1.3`, `muse-ember-1.1`, `meta-models/Muse-Glimmer-1.5-30B`, `amazon.nova-2-5-sonic`, `kimi-k3.2-flash`, `jev-1.16.0`, `nvidia/NVIDIA-Nemotron-3.5-Decision-8B-BF16` and `guardian-1-decider`.
+- Removed: `gemini-4-argon`, which Google now routes to `gemini-4-carbon`. Its version file stays as a lifecycle note.
+- Status and fact changes: Opus 5.5 and Sonnet 5.5 are superseded; `deepseek-flash` now serves V4.1-Flash-1214; GLM-5.4 weights are published; the December 11 OpenAI shutdowns and the fine-tuning API shutdown are recorded as done; Phi-4 and Phi-4 Multimodal leave Foundry hosting on 2027-01-17.
+- Vendor forum links and a personal Hugging Face account from the 1.2.0 refresh are left out. Kimi and Grok pages keep the vetted `platform.moonshot.ai` and `docs.x.ai` hosts, which redirect to the vendors' new hosts.
+- Generate the README catalog tables from `catalog.json`, fixing role cells that printed as Python lists.
+
 ## 1.2.0 — 2026-12-14
 
 - Re-verify all 23 families against official sources and raise the catalog from 63 to 88 model identities (28 added, 3 removed). `validate_catalog.py` and its regression test now expect 88 rows; evidence split is 5 observed / 41 proxy / 42 unknown. Catalog `as_of` is 2026-12-14.

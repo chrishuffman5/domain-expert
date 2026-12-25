@@ -86,3 +86,4 @@ Use this model when a representative workload demonstrates that its documented s
 
 Fetched: 2026-11-13 UTC.
 Re-verified 2026-12-14: https://developers.openai.com/api/docs/models/gpt-5.6-terra, https://developers.openai.com/api/docs/pricing.md, https://developers.openai.com/api/docs/deprecations, https://developers.openai.com/api/docs/models
+Re-verified 2026-12-25: https://developers.openai.com/api/docs/pricing.md, https://developers.openai.com/api/docs/deprecations, https://developers.openai.com/api/docs/models (price and lifecycle check; stored copies dated 2026-12-23/24).

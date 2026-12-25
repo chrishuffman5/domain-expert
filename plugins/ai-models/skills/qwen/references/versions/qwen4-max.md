@@ -143,3 +143,4 @@ Use this entry when the task matches its documented strengths: Alibaba's current
 - https://huggingface.co/Qwen/Qwen4-35B-A3B
 
 Fetched: 2026-12-14
+Re-verified 2026-12-25: https://help.aliyun.com/en/model-studio/model-pricing, https://help.aliyun.com/en/model-studio/newly-released-models (stored copy of 2026-12-24)

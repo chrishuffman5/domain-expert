@@ -1,8 +1,133 @@
 {
   "schema_version": 1,
-  "as_of": "2026-12-14",
-  "selection_policy": "Curated, popularity-weighted coverage of 88 distinct model identities, not an asserted exact global ranking. Prefer recent active models with dated first-party or transparent platform usage signals; treat open-weight downloads and repository engagement as scoped proxies; keep unavailable adoption explicitly unknown. Resolve aliases, endpoints, quantizations, and same-weight variants to one underlying identity; preserve a deliberate specialist reserve for typed semantic and tabular decision models, including Jev. Select across language, reasoning, code, multimodal understanding, open-weight, and decision categories for capability breadth without treating release novelty or benchmarks as popularity. Platform counters cover only their stated scope, and unlike tokens, downloads, and stars are not numerically compared.",
+  "as_of": "2026-12-25",
+  "selection_policy": "Curated, popularity-weighted coverage of 103 distinct model identities, not an asserted exact global ranking. Prefer recent active models with dated first-party or transparent platform usage signals; treat open-weight downloads and repository engagement as scoped proxies; keep unavailable adoption explicitly unknown. Resolve aliases, endpoints, quantizations, and same-weight variants to one underlying identity; preserve a deliberate specialist reserve for typed semantic and tabular decision models, including Jev. Select across language, reasoning, code, multimodal understanding, open-weight, and decision categories for capability breadth without treating release novelty or benchmarks as popularity. Platform counters cover only their stated scope, and unlike tokens, downloads, and stars are not numerically compared.",
   "models": [
+    {
+      "id": "claude-opus-5-6",
+      "name": "Claude Opus 5.6",
+      "provider": "Anthropic",
+      "category": [
+        "frontier",
+        "general",
+        "coding",
+        "agentic"
+      ],
+      "status": "active (latest Opus tier)",
+      "release": "2026-12-21",
+      "capabilities": [
+        "text and image input",
+        "text output",
+        "adaptive thinking",
+        "tool use",
+        "1M context"
+      ],
+      "context": "1M tokens; 128K max output",
+      "pricing": "$4/MTok input, $20/MTok output; cache writes $5/$8 (5m/1h), read $0.20; batch 50% discount; fast mode only on Google Cloud ($8/$40 on Anthropic managed)",
+      "availability": [
+        "Claude API",
+        "Amazon Bedrock (bedrock-runtime `global.anthropic.claude-opus-5-6`, `us.anthropic.claude-opus-5-6`)",
+        "Google Cloud (Google managed and Anthropic managed): `claude-opus-5-6`",
+        "Microsoft Foundry (Anthropic-hosted only)",
+        "Claude Platform on AWS: `claude-opus-5-6`"
+      ],
+      "license": "proprietary API model",
+      "strengths": [
+        "long-running agentic coding and knowledge work",
+        "Anthropic recommends it as the starting point for most workloads",
+        "knowledge cutoff October 2026"
+      ],
+      "limitations": [
+        "requires 30-day data retention unless the organization is eligible for zero data retention",
+        "editing earlier turns while replaying thinking blocks returns 400",
+        "no EU, Japan or Australia Bedrock profile; no Azure hosting on Foundry",
+        "no 300K batch output; retirement not sooner than 2027-12-21"
+      ],
+      "adoption": {
+        "signal": "Unknown; no comparable public usage/adoption metric inspected",
+        "scope": "Anthropic model API",
+        "date": "2026-12-25"
+      },
+      "sources": [
+        "https://platform.claude.com/docs/en/models/opus-5-6/overview",
+        "https://platform.claude.com/docs/en/models/opus-5-6/whats-new-opus-5-6",
+        "https://platform.claude.com/docs/en/models/overview",
+        "https://platform.claude.com/docs/en/about-claude/pricing",
+        "https://platform.claude.com/docs/en/about-claude/model-deprecations",
+        "https://platform.claude.com/docs/en/release-notes/overview",
+        "https://platform.claude.com/docs/en/build-with-claude/claude-on-amazon-bedrock-legacy",
+        "https://platform.claude.com/docs/en/build-with-claude/claude-in-microsoft-foundry"
+      ],
+      "retrieved": "2026-12-25",
+      "family": "claude",
+      "reference": "skills/claude/references/versions/claude-opus-5-6.md",
+      "evidence_class": "unknown",
+      "selection_reason": "Included for a current, distinct frontier, general, coding product tier/capability in the curated catalog; public comparable adoption was not established, so current availability and capability coverage substitute where usage is unavailable.",
+      "identity_kind": "provider_model_id",
+      "callable_id": "claude-opus-5-6"
+    },
+    {
+      "id": "claude-sonnet-5-6",
+      "name": "Claude Sonnet 5.6",
+      "provider": "Anthropic",
+      "category": [
+        "general",
+        "coding",
+        "agentic"
+      ],
+      "status": "active (latest Sonnet tier)",
+      "release": "2026-12-21",
+      "capabilities": [
+        "text and image input",
+        "text output",
+        "adaptive thinking",
+        "tool use",
+        "1M context"
+      ],
+      "context": "1M tokens; 128K max output",
+      "pricing": "$2/MTok input, $10/MTok output; cache writes $2.50/$4 (5m/1h), read $0.10; batch 50% discount",
+      "availability": [
+        "Claude API",
+        "Amazon Bedrock (bedrock-runtime `global.anthropic.claude-sonnet-5-6`, `us.anthropic.claude-sonnet-5-6`)",
+        "Google Cloud (Google managed and Anthropic managed): `claude-sonnet-5-6`",
+        "Microsoft Foundry (Azure-hosted and Anthropic-hosted)",
+        "Claude Platform on AWS: `claude-sonnet-5-6`"
+      ],
+      "license": "proprietary API model",
+      "strengths": [
+        "provider-described best speed/intelligence combination",
+        "well-scoped coding, agent and enterprise work",
+        "knowledge cutoff October 2026"
+      ],
+      "limitations": [
+        "thinking cannot be disabled; default effort is medium (Sonnet 5.5 defaulted to high)",
+        "editing earlier turns while replaying thinking blocks returns 400",
+        "no EU, Japan or Australia Bedrock profile; no 300K batch output",
+        "retirement not sooner than 2027-12-21"
+      ],
+      "adoption": {
+        "signal": "Unknown; no comparable public usage/adoption metric inspected",
+        "scope": "Anthropic model API",
+        "date": "2026-12-25"
+      },
+      "sources": [
+        "https://platform.claude.com/docs/en/models/sonnet-5-6/overview",
+        "https://platform.claude.com/docs/en/models/sonnet-5-6/whats-new-sonnet-5-6",
+        "https://platform.claude.com/docs/en/models/overview",
+        "https://platform.claude.com/docs/en/about-claude/pricing",
+        "https://platform.claude.com/docs/en/about-claude/model-deprecations",
+        "https://platform.claude.com/docs/en/release-notes/overview",
+        "https://platform.claude.com/docs/en/build-with-claude/claude-on-amazon-bedrock-legacy",
+        "https://platform.claude.com/docs/en/build-with-claude/claude-in-microsoft-foundry"
+      ],
+      "retrieved": "2026-12-25",
+      "family": "claude",
+      "reference": "skills/claude/references/versions/claude-sonnet-5-6.md",
+      "evidence_class": "unknown",
+      "selection_reason": "Included for a current, distinct general, coding, agentic product tier/capability in the curated catalog; public comparable adoption was not established, so current availability and capability coverage substitute where usage is unavailable.",
+      "identity_kind": "provider_model_id",
+      "callable_id": "claude-sonnet-5-6"
+    },
     {
       "id": "claude-opus-5-5",
       "name": "Claude Opus 5.5",
@@ -13,7 +138,7 @@
         "coding",
         "agentic"
       ],
-      "status": "active (latest Opus tier)",
+      "status": "active (superseded by claude-opus-5-6 on 2026-12-21; retirement not sooner than 2027-09-22)",
       "release": "2026-09-22",
       "capabilities": [
         "text and image input",
@@ -34,8 +159,8 @@
       "license": "proprietary API model",
       "strengths": [
         "long-running agentic coding and knowledge work",
-        "Anthropic recommends Opus 5.5 as the starting point for most workloads; Sonnet 5.5 is its speed/intelligence-balance choice",
-        "Latency label Moderate (models overview 2026-12-14); named replacement for the retiring Opus 4.5 (2027-01-22)"
+        "keeps options Opus 5.6 lacks: no 30-day retention requirement, Azure hosting on Foundry, EU/Japan/Australia Bedrock profiles, wider fast mode",
+        "Latency label Moderate; alternative replacement for the retiring Opus 4.5 (2027-01-22)"
       ],
       "limitations": [
         "adaptive thinking always on; effort controls depth (default medium); thinking enabled/disabled, forced tool_choice and temperature/top_p/top_k return 400",
@@ -57,7 +182,7 @@
         "https://platform.claude.com/docs/en/build-with-claude/claude-in-microsoft-foundry",
         "https://platform.claude.com/docs/en/about-claude/model-deprecations"
       ],
-      "retrieved": "2026-12-14",
+      "retrieved": "2026-12-25",
       "family": "claude",
       "reference": "skills/claude/references/versions/claude-opus-5-5.md",
       "evidence_class": "unknown",
@@ -74,7 +199,7 @@
         "coding",
         "agentic"
       ],
-      "status": "active (latest Sonnet tier)",
+      "status": "active (superseded by claude-sonnet-5-6 on 2026-12-21; retirement not sooner than 2027-09-28)",
       "release": "2026-09-28",
       "capabilities": [
         "text and image input",
@@ -94,9 +219,9 @@
       ],
       "license": "proprietary API model",
       "strengths": [
-        "provider-described best speed/intelligence combination",
+        "same price as Sonnet 5.6, with up-front thinking that can be turned off",
         "software engineering and agentic workflow usability",
-        "Latency label Fast (models overview 2026-12-14); replacement for the retired Sonnet 4.5"
+        "Latency label Fast; earlier replacement for the retired Sonnet 4.5"
       ],
       "limitations": [
         "breaking differences from Sonnet 5 include tool-use, thinking-block and computer-use behavior; test migration",
@@ -116,7 +241,7 @@
         "https://platform.claude.com/docs/en/release-notes/overview",
         "https://platform.claude.com/docs/en/about-claude/model-deprecations"
       ],
-      "retrieved": "2026-12-14",
+      "retrieved": "2026-12-25",
       "family": "claude",
       "reference": "skills/claude/references/versions/claude-sonnet-5-5.md",
       "evidence_class": "unknown",
@@ -175,7 +300,7 @@
         "https://platform.claude.com/docs/en/models/overview",
         "https://platform.claude.com/docs/en/about-claude/model-deprecations"
       ],
-      "retrieved": "2026-12-14",
+      "retrieved": "2026-12-25",
       "family": "claude",
       "reference": "skills/claude/references/versions/claude-haiku-5-5.md",
       "evidence_class": "unknown",
@@ -240,7 +365,7 @@
         "https://platform.claude.com/docs/en/about-claude/model-deprecations",
         "https://platform.claude.com/docs/en/release-notes/overview"
       ],
-      "retrieved": "2026-12-14",
+      "retrieved": "2026-12-25",
       "family": "claude",
       "reference": "skills/claude/references/versions/claude-fable-5-2.md",
       "evidence_class": "unknown",
@@ -299,72 +424,13 @@
         "https://platform.claude.com/docs/en/build-with-claude/claude-in-microsoft-foundry",
         "https://platform.claude.com/docs/en/release-notes/overview"
       ],
-      "retrieved": "2026-12-14",
+      "retrieved": "2026-12-25",
       "family": "claude",
       "reference": "skills/claude/references/versions/claude-fable-5-1.md",
       "evidence_class": "unknown",
       "selection_reason": "Retained as a superseded row in the 2026-11-13 refresh: still Active on the Claude API (retirement not sooner than 2027-09-01) and the direct comparison point for its replacement claude-fable-5-2; public comparable adoption was not established.",
       "identity_kind": "provider_model_id",
       "callable_id": "claude-fable-5-1"
-    },
-    {
-      "id": "gemini-4-argon",
-      "name": "Gemini 4 Argon",
-      "provider": "Google",
-      "category": [
-        "frontier",
-        "reasoning",
-        "coding",
-        "agentic"
-      ],
-      "status": "deprecated (effective 2026-12-15 requests route to gemini-4-carbon at Carbon rates; not selectable in AI Studio)",
-      "release": "2026-10-13",
-      "capabilities": [
-        "text/image/video/audio/PDF input",
-        "text output",
-        "tool use",
-        "thinking low/medium/high",
-        "1M context and long decode",
-        "search grounding",
-        "code execution"
-      ],
-      "context": "1,048,576 shared input/output tokens; max output 65,536 synchronous and up to 1,048,576 long decode",
-      "pricing": "Standard $4/1M input, $20/1M output (introductory $2/$10 ended 2026-11-30); Batch/Flex $2/$10; Priority $7.20/$36; implicit cache $0.20; no free tier",
-      "availability": [
-        "Gemini API",
-        "Google AI Studio; no free tier / Google AI Pro"
-      ],
-      "license": "proprietary hosted model",
-      "strengths": [
-        "hard software engineering, math/science and multi-step agent work",
-        "supports multimodal inputs and up to 1M long decode"
-      ],
-      "limitations": [
-        "Deprecated: from 2026-12-15 API requests route to gemini-4-carbon at Carbon rates; migrate the model string to gemini-4-carbon (or gemini-4-neon for speed)",
-        "explicit caching unsupported; sampling params ignored",
-        "shared context budget includes input, thought and output tokens"
-      ],
-      "adoption": {
-        "signal": "New release; public usage metric unknown",
-        "scope": "Gemini API",
-        "date": "2026-10-16"
-      },
-      "sources": [
-        "https://ai.google.dev/gemini-api/docs/models/gemini-4-argon",
-        "https://ai.google.dev/gemini-api/docs/latest-model",
-        "https://ai.google.dev/gemini-api/docs/pricing.md",
-        "https://aistudio.google.com/docs/models/gemini-4-argon",
-        "https://aistudio.google.com/docs/deprecations",
-        "https://aistudio.google.com/docs/changelog",
-        "https://aistudio.google.com/docs/models"
-      ],
-      "retrieved": "2026-12-14",
-      "family": "gemini",
-      "reference": "skills/gemini/references/versions/gemini-4-argon.md",
-      "evidence_class": "unknown",
-      "selection_reason": "Included for a current, distinct frontier, reasoning, coding product tier/capability in the curated catalog; public comparable adoption was not established, so current availability and capability coverage substitute where usage is unavailable.",
-      "identity_kind": "provider_model_id",
-      "callable_id": "gemini-4-argon"
     },
     {
       "id": "gemini-3.8-flash",
@@ -593,7 +659,7 @@
         "coding",
         "agentic"
       ],
-      "status": "stable (GA; Google's \"most capable reasoning model\"; reroute target of gemini-4-argon from 2026-12-15)",
+      "status": "stable (GA; strongest reasoning model; requests to the deprecated gemini-4-argon are routed to it)",
       "release": "2026-11-10",
       "capabilities": [
         "text/image/video/audio/documents (PDF, Office, OpenDocument) input",
@@ -638,9 +704,10 @@
         "https://aistudio.google.com/docs/latest-model",
         "https://aistudio.google.com/docs/pricing",
         "https://aistudio.google.com/docs/changelog",
-        "https://aistudio.google.com/docs/deprecations"
+        "https://aistudio.google.com/docs/deprecations",
+        "https://ai.google.dev/gemini-api/docs/whats-new-gemini-4-carbon"
       ],
-      "retrieved": "2026-12-14",
+      "retrieved": "2026-12-25",
       "family": "gemini",
       "reference": "skills/gemini/references/versions/gemini-4-carbon.md",
       "evidence_class": "unknown",
@@ -658,7 +725,7 @@
         "agentic",
         "cost-efficient"
       ],
-      "status": "stable (GA; free tier available; \"start with\" model on the latest-model page)",
+      "status": "stable (GA; free tier; succeeded by gemini-helium as the everyday default; no deprecation notice found)",
       "release": "2026-11-12",
       "capabilities": [
         "text/image/video/audio/documents (PDF, Office, OpenDocument) input",
@@ -682,8 +749,8 @@
       ],
       "license": "proprietary hosted model",
       "strengths": [
-        "Everyday coding and agentic workflows at $1.50/$7.50 with the same 1M unified context and long decode as the larger Gemini 4 models",
-        "Only Gemini 4 model with a free tier; adds an xhigh thinking level; default model in Antigravity per the 2026-11-12 changelog"
+        "Everyday coding and agentic workflows at $1.50/$7.50 with 1M shared context and long decode",
+        "Free tier; xhigh thinking level"
       ],
       "limitations": [
         "Model page does not compare it with carbon or neon; test hard reasoning against gemini-4-carbon",
@@ -702,9 +769,10 @@
         "https://aistudio.google.com/docs/models",
         "https://aistudio.google.com/docs/latest-model",
         "https://aistudio.google.com/docs/pricing",
-        "https://aistudio.google.com/docs/changelog"
+        "https://aistudio.google.com/docs/changelog",
+        "https://github.com/google-gemini/cookbook/blob/main/quickstarts/Get_started.ipynb"
       ],
-      "retrieved": "2026-12-14",
+      "retrieved": "2026-12-25",
       "family": "gemini",
       "reference": "skills/gemini/references/versions/gemini-4-hydrogen.md",
       "evidence_class": "unknown",
@@ -772,6 +840,165 @@
       "callable_id": "gemini-4-live"
     },
     {
+      "id": "gemini-helium",
+      "name": "Gemini Helium",
+      "provider": "Google",
+      "category": [
+        "general",
+        "coding",
+        "agentic",
+        "cost-efficient"
+      ],
+      "status": "stable (Google's recommended starting point; successor of gemini-4-hydrogen)",
+      "release": "unknown",
+      "capabilities": [
+        "multimodal input including video and PDF",
+        "text output",
+        "computer use and built-in tools",
+        "thinking minimal/low/medium/high/xhigh",
+        "1M shared context and long decode"
+      ],
+      "context": "1,048,576 shared input/output tokens; long decode up to 1,048,576 minus input; interactive requests capped at 65,536; knowledge cutoff unknown",
+      "pricing": "Standard $1.50/1M input, $7.50/1M output; free tier available; other service tiers unknown",
+      "availability": [
+        "Gemini API (free and paid tiers)",
+        "Google AI Studio"
+      ],
+      "license": "proprietary hosted model",
+      "strengths": [
+        "fast, cost-efficient default for coding, subagents and everyday tasks (vendor-reported)"
+      ],
+      "limitations": [
+        "explicit caching unsupported",
+        "release date and non-Standard rates unknown"
+      ],
+      "adoption": {
+        "signal": "New release; public usage metric unknown",
+        "scope": "Gemini API",
+        "date": "2026-12-25",
+        "source": "https://ai.google.dev/gemini-api/docs/latest-model",
+        "note": "No comparable official usage telemetry found in inspected sources."
+      },
+      "sources": [
+        "https://ai.google.dev/gemini-api/docs/latest-model",
+        "https://github.com/google-gemini/cookbook/blob/main/quickstarts/Get_started.ipynb",
+        "https://github.com/google-gemini/cookbook/blob/main/README.md",
+        "https://github.com/googleapis/python-genai/blob/main/CHANGELOG.md"
+      ],
+      "retrieved": "2026-12-25",
+      "family": "gemini",
+      "reference": "skills/gemini/references/versions/gemini-helium.md",
+      "evidence_class": "unknown",
+      "selection_reason": "Added 2026-12-25: Google's recommended starting model; public comparable adoption was not established, so current availability and capability coverage substitute where usage is unavailable.",
+      "identity_kind": "provider_model_id",
+      "callable_id": "gemini-helium"
+    },
+    {
+      "id": "gemini-4-neon",
+      "name": "Gemini 4 Neon",
+      "provider": "Google",
+      "category": [
+        "frontier",
+        "reasoning",
+        "coding",
+        "agentic"
+      ],
+      "status": "stable",
+      "release": "2026-11-18",
+      "capabilities": [
+        "thinking low/medium/high/xhigh",
+        "1M shared context and long decode",
+        "built-in tools",
+        "text output"
+      ],
+      "context": "1,048,576 shared input/output tokens; 64K default max output, up to 1M with long decode; knowledge cutoff unknown",
+      "pricing": "Standard $3/1M input, $15/1M output; other service tiers unknown",
+      "availability": [
+        "Gemini API (paid tier)",
+        "Google AI Studio"
+      ],
+      "license": "proprietary hosted model",
+      "strengths": [
+        "frontier-level intelligence with fast end-to-end task completion (vendor-reported)"
+      ],
+      "limitations": [
+        "paid tier",
+        "explicit caching unsupported"
+      ],
+      "adoption": {
+        "signal": "New release; public usage metric unknown",
+        "scope": "Gemini API",
+        "date": "2026-12-25",
+        "source": "https://ai.google.dev/gemini-api/docs/latest-model",
+        "note": "No comparable official usage telemetry found in inspected sources."
+      },
+      "sources": [
+        "https://ai.google.dev/gemini-api/docs/latest-model",
+        "https://github.com/google-gemini/cookbook/blob/main/quickstarts/Get_started.ipynb"
+      ],
+      "retrieved": "2026-12-25",
+      "family": "gemini",
+      "reference": "skills/gemini/references/versions/gemini-4-neon.md",
+      "evidence_class": "unknown",
+      "selection_reason": "Added 2026-12-25: selectable Gemini 4 tier between Helium and Carbon; public comparable adoption was not established, so current availability and capability coverage substitute where usage is unavailable.",
+      "identity_kind": "provider_model_id",
+      "callable_id": "gemini-4-neon"
+    },
+    {
+      "id": "gemini-transcribe-1",
+      "name": "Gemini Transcribe 1",
+      "provider": "Google",
+      "category": [
+        "audio",
+        "speech-to-text"
+      ],
+      "status": "stable (successor of gemini-3.5-transcribe)",
+      "release": "2026-12-10",
+      "capabilities": [
+        "speech transcription",
+        "up to 93 languages",
+        "language detection",
+        "speaker diarization",
+        "word timestamps",
+        "custom vocabulary",
+        "Smart transcription"
+      ],
+      "context": "1,048,576 input tokens; 262,144 output tokens; audio up to 8 hours per request (15 minutes with diarization)",
+      "pricing": "$1.25/1M audio input (about $0.0019/min), $7.50/1M text output; free tier available; no Batch, Flex or Priority",
+      "availability": [
+        "Gemini API",
+        "Google AI Studio"
+      ],
+      "license": "proprietary hosted model",
+      "strengths": [
+        "long-form transcription at lower rates than gemini-3.5-transcribe"
+      ],
+      "limitations": [
+        "speech-to-text only",
+        "streaming uses gemini-transcribe-live-1",
+        "timestamps and diarization require verbatim mode"
+      ],
+      "adoption": {
+        "signal": "New release; public usage metric unknown",
+        "scope": "Gemini API",
+        "date": "2026-12-25",
+        "source": "https://ai.google.dev/gemini-api/docs/models/gemini-transcribe-1",
+        "note": "No comparable official usage telemetry found in inspected sources."
+      },
+      "sources": [
+        "https://ai.google.dev/gemini-api/docs/models/gemini-transcribe-1",
+        "https://docs.cloud.google.com/gemini/platform/models/gemini/transcribe-1",
+        "https://github.com/googleapis/python-genai/blob/main/CHANGELOG.md"
+      ],
+      "retrieved": "2026-12-25",
+      "family": "gemini",
+      "reference": "skills/gemini/references/versions/gemini-transcribe-1.md",
+      "evidence_class": "unknown",
+      "selection_reason": "Added 2026-12-25: current speech-to-text model; public comparable adoption was not established, so current availability and capability coverage substitute where usage is unavailable.",
+      "identity_kind": "provider_model_id",
+      "callable_id": "gemini-transcribe-1"
+    },
+    {
       "id": "gpt-6-astra",
       "name": "GPT-6 Astra",
       "provider": "OpenAI",
@@ -820,7 +1047,7 @@
         "https://developers.openai.com/api/docs/pricing.md",
         "https://developers.openai.com/api/docs/deprecations"
       ],
-      "retrieved": "2026-12-14",
+      "retrieved": "2026-12-24",
       "family": "gpt",
       "reference": "skills/gpt/references/versions/gpt-6-astra.md",
       "evidence_class": "unknown",
@@ -878,7 +1105,7 @@
         "https://developers.openai.com/api/docs/deprecations",
         "https://developers.openai.com/api/docs/models"
       ],
-      "retrieved": "2026-12-14",
+      "retrieved": "2026-12-24",
       "family": "gpt",
       "reference": "skills/gpt/references/versions/gpt-6-1-terra.md",
       "evidence_class": "unknown",
@@ -936,7 +1163,7 @@
         "https://developers.openai.com/api/docs/pricing.md",
         "https://developers.openai.com/api/docs/deprecations"
       ],
-      "retrieved": "2026-12-14",
+      "retrieved": "2026-12-24",
       "family": "gpt",
       "reference": "skills/gpt/references/versions/gpt-6-luna.md",
       "evidence_class": "observed",
@@ -990,7 +1217,7 @@
         "https://developers.openai.com/api/docs/deprecations",
         "https://developers.openai.com/api/docs/models"
       ],
-      "retrieved": "2026-12-14",
+      "retrieved": "2026-12-24",
       "family": "gpt",
       "reference": "skills/gpt/references/versions/gpt-5-6-sol.md",
       "evidence_class": "unknown",
@@ -1041,7 +1268,7 @@
         "https://developers.openai.com/api/docs/deprecations",
         "https://developers.openai.com/api/docs/models"
       ],
-      "retrieved": "2026-12-14",
+      "retrieved": "2026-12-24",
       "family": "gpt",
       "reference": "skills/gpt/references/versions/gpt-5-6-terra.md",
       "evidence_class": "unknown",
@@ -1091,7 +1318,7 @@
         "https://developers.openai.com/api/docs/deprecations",
         "https://developers.openai.com/api/docs/models"
       ],
-      "retrieved": "2026-12-14",
+      "retrieved": "2026-12-24",
       "family": "gpt",
       "reference": "skills/gpt/references/versions/gpt-5-6-luna.md",
       "evidence_class": "observed",
@@ -1144,7 +1371,7 @@
         "https://developers.openai.com/api/docs/models/gpt-5.5",
         "https://developers.openai.com/api/docs/models"
       ],
-      "retrieved": "2026-12-14",
+      "retrieved": "2026-12-24",
       "family": "gpt",
       "reference": "skills/gpt/references/versions/gpt-5-5.md",
       "evidence_class": "unknown",
@@ -1192,7 +1419,7 @@
         "https://developers.openai.com/api/docs/deprecations",
         "https://developers.openai.com/api/docs/models"
       ],
-      "retrieved": "2026-12-14",
+      "retrieved": "2026-12-24",
       "family": "gpt",
       "reference": "skills/gpt/references/versions/gpt-5-5-pro.md",
       "evidence_class": "unknown",
@@ -1246,7 +1473,7 @@
         "https://developers.openai.com/api/docs/models/gpt-5.4",
         "https://developers.openai.com/api/docs/models"
       ],
-      "retrieved": "2026-12-14",
+      "retrieved": "2026-12-24",
       "family": "gpt",
       "reference": "skills/gpt/references/versions/gpt-5-4.md",
       "evidence_class": "unknown",
@@ -1293,7 +1520,7 @@
         "https://developers.openai.com/api/docs/deprecations",
         "https://developers.openai.com/api/docs/models"
       ],
-      "retrieved": "2026-12-14",
+      "retrieved": "2026-12-24",
       "family": "gpt",
       "reference": "skills/gpt/references/versions/gpt-5-4-pro.md",
       "evidence_class": "unknown",
@@ -1306,7 +1533,7 @@
       "name": "GPT-6.3 Astra",
       "provider": "OpenAI",
       "category": "frontier",
-      "status": "current (flagship; \"Latest\" on the OpenAI models index)",
+      "status": "current (flagship; \"Latest\" on its model page; recommended if unsure on the OpenAI models index)",
       "release": "2026-12-11",
       "capabilities": [
         "text",
@@ -1348,7 +1575,7 @@
         "https://developers.openai.com/api/docs/pricing.md",
         "https://developers.openai.com/api/docs/models"
       ],
-      "retrieved": "2026-12-14",
+      "retrieved": "2026-12-24",
       "family": "gpt",
       "reference": "skills/gpt/references/versions/gpt-6-3-astra.md",
       "evidence_class": "unknown",
@@ -1361,7 +1588,7 @@
       "name": "GPT-6.2 Sol",
       "provider": "OpenAI",
       "category": "frontier",
-      "status": "current (OpenAI's default starting point per its model-selection guide)",
+      "status": "current (\"go-to for everyday work\" on the OpenAI models index)",
       "release": "2026-11-17",
       "capabilities": [
         "text",
@@ -1405,7 +1632,7 @@
         "https://developers.openai.com/api/docs/models",
         "https://learn.microsoft.com/en-us/azure/foundry/foundry-models/concepts/models-sold-directly-by-azure"
       ],
-      "retrieved": "2026-12-14",
+      "retrieved": "2026-12-24",
       "family": "gpt",
       "reference": "skills/gpt/references/versions/gpt-6-2-sol.md",
       "evidence_class": "unknown",
@@ -1723,7 +1950,7 @@
       "name": "Muse Glimmer 30B",
       "provider": "Meta",
       "category": "open-weight, multimodal, small-model, on-device, agentic",
-      "status": "available; open weights (Apache 2.0), distilled from Muse Spark; self-hosted only",
+      "status": "available; superseded by Muse Glimmer 1.5 (1.0 remains available per Meta's model list); open weights (Apache 2.0), self-hosted",
       "release": "2026-08",
       "capabilities": [
         "text generation",
@@ -1759,13 +1986,191 @@
         "https://dev.meta.ai/docs/muse-glimmer",
         "https://dev.meta.ai/docs/models.md"
       ],
-      "retrieved": "2026-12-14",
+      "retrieved": "2026-12-25",
       "family": "llama",
       "reference": "skills/llama/references/versions/muse-glimmer-30b.md",
       "evidence_class": "proxy",
       "selection_reason": "Included as a current open-weight, multimodal, small-model, on-device, agentic identity with a visible ecosystem/distribution proxy. The recorded proxy (Hugging Face card showed 158,178 downloads last month and 2.16k likes (GGUF sibling 153,360); HF-defined window, not unique users) is not equivalent to active usage or quality.",
       "identity_kind": "checkpoint_repository_id",
       "callable_id": "Not itself a universal API ID; use the named repository/checkpoint with a compatible runtime or a separately documented provider endpoint."
+    },
+    {
+      "id": "meta-models/Muse-Glimmer-1.5-30B",
+      "name": "Muse Glimmer 1.5 30B",
+      "provider": "Meta",
+      "category": "open-weight, small-model, agentic",
+      "status": "available; latest Muse Glimmer version per Meta's model list (1.0 remains available)",
+      "release": "2026-12 (model card; exact day not stated)",
+      "capabilities": [
+        "text, image and video input",
+        "text output",
+        "self-hosted open weights"
+      ],
+      "context": "1M+ tokens (model card); about 29.6B parameters",
+      "pricing": "No Meta-hosted rate recorded (self-hosted)",
+      "availability": [
+        "Hugging Face (meta-models org)",
+        "self-host"
+      ],
+      "license": "Apache 2.0",
+      "strengths": [
+        "newest Muse Glimmer",
+        "Apache 2.0 weights",
+        "video input and longer context than 1.0"
+      ],
+      "limitations": [
+        "no audio input listed",
+        "memory needed for the full context not recorded"
+      ],
+      "adoption": {
+        "signal": "Hugging Face showed 54,301 downloads last month and 1.79k likes; distribution proxy, not production use",
+        "scope": "meta-models/Muse-Glimmer-1.5-30B repository",
+        "date": "2026-12-25",
+        "source": "https://huggingface.co/meta-models/Muse-Glimmer-1.5-30B"
+      },
+      "sources": [
+        "https://dev.meta.ai/docs/models.md",
+        "https://huggingface.co/meta-models/Muse-Glimmer-1.5-30B"
+      ],
+      "retrieved": "2026-12-25",
+      "family": "llama",
+      "reference": "skills/llama/references/versions/muse-glimmer-1-5-30b.md",
+      "evidence_class": "proxy",
+      "selection_reason": "Included as the latest small open-weight Muse model, with a Hugging Face download and like proxy.",
+      "identity_kind": "checkpoint_repository_id",
+      "callable_id": "Not an API ID; use the checkpoint with a compatible runtime"
+    },
+    {
+      "id": "muse-wonder-1.0",
+      "name": "Muse Wonder 1.0 (preview)",
+      "provider": "Meta",
+      "category": "frontier, coding, agentic",
+      "status": "preview; Meta describes it as its most capable model",
+      "release": "unknown",
+      "capabilities": [
+        "complex software engineering",
+        "long-horizon agentic work"
+      ],
+      "context": "1,048,576 tokens; max output unknown",
+      "pricing": "$4.00/M input, $0.20/M cached input, $20.00/M output (USD, Standard mode)",
+      "availability": [
+        "Meta Model API"
+      ],
+      "license": "Hosted service; no weights",
+      "strengths": [
+        "vendor positions it as most capable Muse model",
+        "1M context, no long-context premium"
+      ],
+      "limitations": [
+        "preview",
+        "highest Muse price",
+        "input modalities not confirmed"
+      ],
+      "adoption": {
+        "signal": "unknown",
+        "scope": "No model-level usage or download figure on the pages fetched",
+        "date": "2026-12-25",
+        "source": "https://dev.meta.ai/docs/models.md"
+      },
+      "sources": [
+        "https://dev.meta.ai/docs/models.md",
+        "https://dev.meta.ai/docs/pricing-rate-limits"
+      ],
+      "retrieved": "2026-12-25",
+      "family": "llama",
+      "reference": "skills/llama/references/versions/muse-wonder-1-0.md",
+      "evidence_class": "unknown",
+      "selection_reason": "Meta's top hosted tier; no GA version exists.",
+      "identity_kind": "provider_model_id",
+      "callable_id": "muse-wonder-1.0"
+    },
+    {
+      "id": "muse-spark-1.3",
+      "name": "Muse Spark 1.3",
+      "provider": "Meta",
+      "category": "general, coding, agentic",
+      "status": "available; Meta's recommended Muse Spark version (1.2 and 1.1 still listed)",
+      "release": "unknown",
+      "capabilities": [
+        "agentic work at scale",
+        "coding"
+      ],
+      "context": "1,048,576 tokens; max output unknown",
+      "pricing": "$1.25/M input, $0.15/M cached input, $4.25/M output (USD, Standard mode)",
+      "availability": [
+        "Meta Model API"
+      ],
+      "license": "Hosted service; no weights",
+      "strengths": [
+        "1M context, no long-context premium",
+        "mid-priced Muse tier"
+      ],
+      "limitations": [
+        "release date and input modalities not confirmed",
+        "hosted only (open-weight sibling is Muse Spark Open)"
+      ],
+      "adoption": {
+        "signal": "unknown",
+        "scope": "No model-level usage or download figure on the pages fetched",
+        "date": "2026-12-25",
+        "source": "https://dev.meta.ai/docs/models.md"
+      },
+      "sources": [
+        "https://dev.meta.ai/docs/models.md",
+        "https://dev.meta.ai/docs/pricing-rate-limits"
+      ],
+      "retrieved": "2026-12-25",
+      "family": "llama",
+      "reference": "skills/llama/references/versions/muse-spark-1-3.md",
+      "evidence_class": "unknown",
+      "selection_reason": "Meta's recommended hosted general and coding model.",
+      "identity_kind": "provider_model_id",
+      "callable_id": "muse-spark-1.3"
+    },
+    {
+      "id": "muse-ember-1.1",
+      "name": "Muse Ember 1.1",
+      "provider": "Meta",
+      "category": "general, small-model, multimodal",
+      "status": "available; recommended Muse Ember version (1.0 still listed); Standard mode only",
+      "release": "2026-12-07",
+      "capabilities": [
+        "text, image, audio and video input",
+        "high-volume work",
+        "tool workflows"
+      ],
+      "context": "unknown (the pages fetched state no limit for 1.1)",
+      "pricing": "$0.07/M input, $0.002/M cached input, $0.35/M output (USD); no long-context premium",
+      "availability": [
+        "Meta Model API"
+      ],
+      "license": "Hosted service; no weights",
+      "strengths": [
+        "lowest-priced Muse text model",
+        "vendor says about 30% cheaper than 1.0 with better multi-step tool use"
+      ],
+      "limitations": [
+        "context limit not stated",
+        "quality claims are vendor-reported"
+      ],
+      "adoption": {
+        "signal": "unknown",
+        "scope": "No model-level usage or download figure on the pages fetched",
+        "date": "2026-12-25",
+        "source": "https://dev.meta.ai/docs/models.md"
+      },
+      "sources": [
+        "https://dev.meta.ai/docs/models.md",
+        "https://dev.meta.ai/docs/pricing-rate-limits",
+        "https://dev.meta.ai/resources/blog/build-with-muse-ember-1-1"
+      ],
+      "retrieved": "2026-12-25",
+      "family": "llama",
+      "reference": "skills/llama/references/versions/muse-ember-1-1.md",
+      "evidence_class": "unknown",
+      "selection_reason": "Meta's current high-volume hosted model.",
+      "identity_kind": "provider_model_id",
+      "callable_id": "muse-ember-1.1"
     },
     {
       "id": "mistralai/Mistral-Large-3-675B-Instruct-2512",
@@ -1810,7 +2215,7 @@
         "https://docs.mistral.ai/getting-started/models/models_overview/",
         "https://docs.mistral.ai/inference/pricing"
       ],
-      "retrieved": "2026-12-14",
+      "retrieved": "2026-12-25",
       "family": "mistral",
       "reference": "skills/mistral/references/versions/mistral-large-3-675b-instruct-2512.md",
       "evidence_class": "proxy",
@@ -1859,7 +2264,7 @@
         "https://docs.mistral.ai/getting-started/models/models_overview/",
         "https://docs.mistral.ai/inference/pricing"
       ],
-      "retrieved": "2026-12-14",
+      "retrieved": "2026-12-25",
       "family": "mistral",
       "reference": "skills/mistral/references/versions/ministral-3-14b-instruct-2512.md",
       "evidence_class": "proxy",
@@ -1872,7 +2277,7 @@
       "name": "Mistral Small 4 119B A6B",
       "provider": "Mistral AI",
       "category": "open-weight, general, reasoning, code, multimodal",
-      "status": "available (GA on Mistral API); open-weight hybrid model; Mistral Large 4 is the larger current flagship",
+      "status": "available (GA on Mistral API); open-weight hybrid model; Mistral Large 4 is larger and Mistral 5 Flash/Nano are newer previews",
       "release": "2026-03-06",
       "capabilities": [
         "general instruction following",
@@ -1911,7 +2316,7 @@
         "https://docs.mistral.ai/getting-started/models/models_overview/",
         "https://docs.mistral.ai/inference/pricing"
       ],
-      "retrieved": "2026-12-14",
+      "retrieved": "2026-12-25",
       "family": "mistral",
       "reference": "skills/mistral/references/versions/mistral-small-4-119b-2603.md",
       "evidence_class": "proxy",
@@ -1924,7 +2329,7 @@
       "name": "Mistral Large 4 1T A52B",
       "provider": "Mistral AI",
       "category": "open-weight, general, reasoning, code, multimodal, agentic, flagship",
-      "status": "available; current Mistral flagship (GA on Mistral API as mistral-large-4, v26.10); open weights under Mistral Ecosystem Open-Weight License",
+      "status": "available; largest GA Mistral model (API mistral-large-4, v26.10); open weights under Mistral Ecosystem Open-Weight License; Mistral 5 Nano/Flash are newer previews",
       "release": "2026-10-06",
       "capabilities": [
         "general instruction following",
@@ -1967,13 +2372,114 @@
         "https://docs.mistral.ai/inference/pricing",
         "https://docs.mistral.ai/getting-started/models/models_overview/"
       ],
-      "retrieved": "2026-12-14",
+      "retrieved": "2026-12-25",
       "family": "mistral",
       "reference": "skills/mistral/references/versions/mistral-large-4-1t-a52b.md",
       "evidence_class": "proxy",
       "selection_reason": "Included as a current open-weight, general, reasoning, code, multimodal, agentic, flagship identity with a visible ecosystem/distribution proxy. The recorded proxy (Hugging Face card showed 331,422 downloads last month and 1.69k likes; HF-defined window, not unique users) is not equivalent to active usage or quality.",
       "identity_kind": "checkpoint_repository_id",
       "callable_id": "Not itself a universal API ID; use the named repository/checkpoint with a compatible runtime or a separately documented provider endpoint."
+    },
+    {
+      "id": "mistralai/NemoChonk-Flash-422B-A24B-Preview",
+      "name": "Mistral 5 Flash (preview)",
+      "provider": "Mistral AI",
+      "category": "open-weight, general, reasoning, code, multimodal, agentic",
+      "status": "public preview (Mistral's newest release); no GA date stated",
+      "release": "2026-12-17",
+      "capabilities": [
+        "text and image input, text output",
+        "reasoning",
+        "coding",
+        "agentic use"
+      ],
+      "context": "1M tokens; max output 256K (Mistral release note)",
+      "pricing": "Mistral API: $0.21/M input, $0.025/M cached input, $0.60/M output (USD)",
+      "availability": [
+        "Mistral API (mistral-5-flash)",
+        "Hugging Face",
+        "Mistral Vibe (paid users)"
+      ],
+      "license": "Mistral 5 Ecosystem Open-Weight License (modified MIT; separate agreement for Model-as-a-Service businesses or organizations above $1B annual revenue)",
+      "strengths": [
+        "422B total / 24B active MoE with 1M context",
+        "API output price equal to Small 4 and well below Large 4",
+        "developed with NVIDIA (vendor statement)"
+      ],
+      "limitations": [
+        "preview; behavior may change",
+        "card lists 8xH100, 4xH200, 2xB200 or 2xB300 and recommends a Mistral-maintained vLLM fork",
+        "benchmarks are vendor-reported"
+      ],
+      "adoption": {
+        "signal": "Hugging Face card showed 6,537 downloads last month and 770 likes (HF-defined window, not unique users; stored copy)",
+        "scope": "Mistral official Hugging Face model card",
+        "date": "2026-12-21",
+        "source": "https://huggingface.co/mistralai/NemoChonk-Flash-422B-A24B-Preview"
+      },
+      "sources": [
+        "https://huggingface.co/mistralai/NemoChonk-Flash-422B-A24B-Preview",
+        "https://mistral.ai/news/mistral-5/",
+        "https://docs.mistral.ai/resources/release-notes/2026-12-17-mistral-5-nano-and-flash-public-preview",
+        "https://docs.mistral.ai/inference/pricing"
+      ],
+      "retrieved": "2026-12-25",
+      "family": "mistral",
+      "reference": "skills/mistral/references/versions/nemochonk-flash-422b-a24b-preview.md",
+      "evidence_class": "proxy",
+      "selection_reason": "Newest Mistral general model; no GA version exists yet.",
+      "identity_kind": "checkpoint_repository_id",
+      "callable_id": "mistral-5-flash (Mistral API)"
+    },
+    {
+      "id": "mistral-5-nano",
+      "name": "Mistral 5 Nano (preview)",
+      "provider": "Mistral AI",
+      "category": "open-weight, general, reasoning, code, multimodal, agentic",
+      "status": "public preview (Mistral's newest release); no GA date stated",
+      "release": "2026-12-17",
+      "capabilities": [
+        "text and image input, text output",
+        "reasoning",
+        "coding",
+        "agentic use"
+      ],
+      "context": "1M tokens; max output 256K (Mistral release note)",
+      "pricing": "Mistral API: $0.105/M input, $0.0125/M cached input, $0.30/M output (USD)",
+      "availability": [
+        "Mistral API (mistral-5-nano)",
+        "Hugging Face (repository ID not confirmed)",
+        "Mistral Vibe (paid users)"
+      ],
+      "license": "Mistral Ecosystem Open-Weight 5 per the announcement (modified MIT with commercial thresholds)",
+      "strengths": [
+        "95B total / 7B active MoE",
+        "runs on a single NVIDIA Hopper GPU (vendor statement)",
+        "low API price ($0.105/$0.30 per M tokens)"
+      ],
+      "limitations": [
+        "preview; behavior may change",
+        "Hugging Face repository ID not confirmed",
+        "benchmarks are vendor-reported"
+      ],
+      "adoption": {
+        "signal": "unknown",
+        "scope": "No model-level usage or download figure on the pages fetched",
+        "date": "2026-12-25",
+        "source": "https://mistral.ai/news/mistral-5/"
+      },
+      "sources": [
+        "https://mistral.ai/news/mistral-5/",
+        "https://docs.mistral.ai/resources/release-notes/2026-12-17-mistral-5-nano-and-flash-public-preview",
+        "https://docs.mistral.ai/inference/pricing"
+      ],
+      "retrieved": "2026-12-25",
+      "family": "mistral",
+      "reference": "skills/mistral/references/versions/mistral-5-nano.md",
+      "evidence_class": "unknown",
+      "selection_reason": "Newest small Mistral general model; no GA version exists yet.",
+      "identity_kind": "provider_model_id",
+      "callable_id": "mistral-5-nano"
     },
     {
       "id": "google/gemma-3-12b-it",
@@ -2014,7 +2520,7 @@
       },
       "sources": [
         "https://huggingface.co/google/gemma-3-12b-it",
-        "https://gemma.ai/models/releases/"
+        "https://ai.google.dev/gemma/docs/releases"
       ],
       "retrieved": "2026-12-14",
       "family": "gemma",
@@ -2065,8 +2571,8 @@
       },
       "sources": [
         "https://huggingface.co/google/gemma-4-31B-it",
-        "https://gemma.ai/models/gemma-4/model-card/",
-        "https://gemma.ai/models/releases/"
+        "https://ai.google.dev/gemma/docs/core/model_card_4",
+        "https://ai.google.dev/gemma/docs/releases"
       ],
       "retrieved": "2026-12-14",
       "family": "gemma",
@@ -2117,7 +2623,7 @@
       },
       "sources": [
         "https://huggingface.co/google/gemma-3-27b-it",
-        "https://gemma.ai/models/releases/"
+        "https://ai.google.dev/gemma/docs/releases"
       ],
       "retrieved": "2026-12-14",
       "family": "gemma",
@@ -2166,7 +2672,7 @@
       },
       "sources": [
         "https://huggingface.co/google/gemma-3n-E4B-it",
-        "https://gemma.ai/models/releases/"
+        "https://ai.google.dev/gemma/docs/releases"
       ],
       "retrieved": "2026-12-14",
       "family": "gemma",
@@ -2217,8 +2723,8 @@
       },
       "sources": [
         "https://huggingface.co/google/gemma-4-12B-it",
-        "https://gemma.ai/models/gemma-4/model-card/",
-        "https://gemma.ai/models/releases/"
+        "https://ai.google.dev/gemma/docs/core/model_card_4",
+        "https://ai.google.dev/gemma/docs/releases"
       ],
       "retrieved": "2026-12-14",
       "family": "gemma",
@@ -2268,8 +2774,8 @@
       },
       "sources": [
         "https://huggingface.co/google/gemma-4-26B-A4B-it",
-        "https://gemma.ai/models/gemma-4/model-card/",
-        "https://gemma.ai/models/releases/"
+        "https://ai.google.dev/gemma/docs/core/model_card_4",
+        "https://ai.google.dev/gemma/docs/releases"
       ],
       "retrieved": "2026-12-14",
       "family": "gemma",
@@ -2319,8 +2825,8 @@
       },
       "sources": [
         "https://huggingface.co/google/gemma-4-E4B-it",
-        "https://gemma.ai/models/gemma-4/model-card/",
-        "https://gemma.ai/models/releases/"
+        "https://ai.google.dev/gemma/docs/core/model_card_4",
+        "https://ai.google.dev/gemma/docs/releases"
       ],
       "retrieved": "2026-12-14",
       "family": "gemma",
@@ -2475,6 +2981,51 @@
       "reference": "skills/nemotron/references/versions/nvidia-nemotron-3-5-super-vl-120b-a12b-nvfp4.md",
       "evidence_class": "proxy",
       "selection_reason": "Included as a current open-weight, multimodal, reasoning, agentic, MoE identity with a visible ecosystem/distribution proxy. The recorded proxy (Hugging Face card showed 334 likes; the HF API listed 105,505 downloads for the repo (HF-defined window, not unique users)) is not equivalent to active usage or quality.",
+      "identity_kind": "checkpoint_repository_id",
+      "callable_id": "Not itself a universal API ID; use the named repository/checkpoint with a compatible runtime or a separately documented provider endpoint."
+    },
+    {
+      "id": "nvidia/NVIDIA-Nemotron-3.5-Decision-8B-BF16",
+      "name": "Nemotron 3.5 Decision 8B BF16",
+      "provider": "NVIDIA",
+      "category": "open-weight, decision",
+      "status": "available; NVIDIA's Nemotron 3.5 decision model (v1.0)",
+      "release": "2026-12-15",
+      "capabilities": [
+        "choice, noul (yes/no) and score decisions with probabilities",
+        "text or JSON state and questions"
+      ],
+      "context": "Up to 131,072 tokens per model read; longer inputs are rejected.",
+      "pricing": "No hosted rate captured; self-host cost depends on accelerator.",
+      "availability": [
+        "Hugging Face",
+        "NVIDIA API Catalog",
+        "Transformers 5.23.0+, vLLM, SGLang"
+      ],
+      "license": "OpenMDW License Agreement, version 1.1",
+      "strengths": [
+        "8.49B parameters, about 17 GB BF16 weights",
+        "several typed questions per request"
+      ],
+      "limitations": [
+        "not a chat model",
+        "confidence is not a calibrated probability of correctness (card)",
+        "vendor benchmark is for the NVFP4 variant"
+      ],
+      "adoption": {
+        "signal": "Hugging Face card: 7,108 downloads last month, 297 likes (not unique users)",
+        "scope": "NVIDIA official model card",
+        "date": "2026-12-21",
+        "source": "https://huggingface.co/nvidia/NVIDIA-Nemotron-3.5-Decision-8B-BF16"
+      },
+      "sources": [
+        "https://huggingface.co/nvidia/NVIDIA-Nemotron-3.5-Decision-8B-BF16"
+      ],
+      "retrieved": "2026-12-21",
+      "family": "nemotron",
+      "reference": "skills/nemotron/references/versions/nvidia-nemotron-3-5-decision-8b-bf16.md",
+      "evidence_class": "proxy",
+      "selection_reason": "Newly released NVIDIA decision model; download/like proxy only, not usage.",
       "identity_kind": "checkpoint_repository_id",
       "callable_id": "Not itself a universal API ID; use the named repository/checkpoint with a compatible runtime or a separately documented provider endpoint."
     },
@@ -2637,7 +3188,7 @@
       "name": "Phi-4",
       "provider": "Microsoft",
       "category": "open-weight, general, reasoning, small",
-      "status": "available",
+      "status": "available as downloadable weights; Microsoft Foundry hosted deployment retires 2027-01-17 (replacement microsoft--phi-4 on Foundry Managed Compute)",
       "release": "2024-12-12",
       "capabilities": [
         "text generation",
@@ -2671,9 +3222,10 @@
       },
       "sources": [
         "https://huggingface.co/microsoft/phi-4",
-        "https://azure.microsoft.com/en-us/products/phi"
+        "https://azure.microsoft.com/en-us/products/phi",
+        "https://learn.microsoft.com/en-us/azure/foundry/openai/concepts/model-retirement-schedule"
       ],
-      "retrieved": "2026-12-14",
+      "retrieved": "2026-12-23",
       "family": "phi",
       "reference": "skills/phi/references/versions/phi-4.md",
       "evidence_class": "proxy",
@@ -2686,7 +3238,7 @@
       "name": "Phi-4 Multimodal Instruct",
       "provider": "Microsoft",
       "category": "open-weight, multimodal, small",
-      "status": "available",
+      "status": "available as downloadable weights; Microsoft Foundry hosted deployment retires 2027-01-17 (replacement microsoft--phi-4 on Foundry Managed Compute)",
       "release": "2025-02-26",
       "capabilities": [
         "text",
@@ -2721,9 +3273,10 @@
       },
       "sources": [
         "https://huggingface.co/microsoft/Phi-4-multimodal-instruct",
-        "https://azure.microsoft.com/en-us/products/phi"
+        "https://azure.microsoft.com/en-us/products/phi",
+        "https://learn.microsoft.com/en-us/azure/foundry/openai/concepts/model-retirement-schedule"
       ],
-      "retrieved": "2026-12-14",
+      "retrieved": "2026-12-23",
       "family": "phi",
       "reference": "skills/phi/references/versions/phi-4-multimodal-instruct.md",
       "evidence_class": "proxy",
@@ -2783,8 +3336,8 @@
       "name": "DeepSeek-V4.1-Flash",
       "provider": "DeepSeek",
       "category": "reasoning",
-      "status": "Current hosted API model (resolves to DeepSeek-V4.1-Flash-1017); legacy deepseek-v4-flash and deepseek-v4-flash-vision-exp names route to it. No V4.2/V5 listed as of 2026-12-14.",
-      "release": "2026-09-10 (DeepSeek-V4.1-Flash); upgraded in place to DeepSeek-V4.1-Flash-1017 on 2026-10-17 at unchanged price and API name",
+      "status": "Current hosted API model (resolves to DeepSeek-V4.1-Flash-1214); legacy deepseek-v4-flash and deepseek-v4-flash-vision-exp names route to it. No V4.2/V5 found in the changelog or Hugging Face org as checked 2026-12-25.",
+      "release": "2026-09-10 (DeepSeek-V4.1-Flash); upgraded in place to -1017 on 2026-10-17 and to DeepSeek-V4.1-Flash-1214 on 2026-12-14, both at unchanged price and API name",
       "capabilities": [
         "text and image input",
         "thinking and non-thinking modes",
@@ -2793,12 +3346,12 @@
         "FIM completion in non-thinking mode"
       ],
       "context": "1,048,576 tokens (list-models) / 1M (pricing page); max output 393,216 (384K); thinking effort low/high/max (default high); concurrency limit 2,500.",
-      "pricing": "USD per 1M tokens: cache-hit input $0.003 off-peak / $0.006 peak; cache-miss input $0.15 / $0.30; output $0.60 / $1.20. Peak is 01:00-04:00 and 06:00-10:00 UTC Mon-Fri excluding Chinese public holidays; all else off-peak (half price). On Alibaba Model Studio (CNY, input/output): deepseek-v4.1-flash Beijing 2/8 busy, 1/4 idle.",
+      "pricing": "USD per 1M tokens: cache-hit input $0.003 off-peak / $0.006 peak; cache-miss input $0.15 / $0.30; output $0.60 / $1.20. Peak is 01:00-04:00 and 06:00-10:00 UTC Mon-Fri excluding Chinese public holidays; all else off-peak (half price). On Alibaba Model Studio (CNY, input/output): deepseek-v4.1-flash Beijing 2/8 busy, 1/4 idle. The Alibaba rate was read 2026-12-14; Alibaba lists deepseek-v4.1-flash-1214 from 2026-12-15, whose rate was not read.",
       "availability": [
         "DeepSeek API",
         "OpenAI-compatible and Anthropic-compatible API"
       ],
-      "license": "Hosted API terms apply; the Hugging Face repository deepseek-ai/DeepSeek-V4.1-Flash-1017 states the repository and model weights are MIT-licensed.",
+      "license": "Hosted API terms apply; the Hugging Face repository deepseek-ai/DeepSeek-V4.1-Flash-1214 is MIT-licensed (763B model size shown).",
       "strengths": [
         "Current low-cost multimodal DeepSeek offering",
         "Long context and unusually high output ceiling",
@@ -2810,7 +3363,7 @@
         "Legacy model IDs may obscure that old V4-Flash variants are retired and routed here"
       ],
       "adoption": {
-        "signal": "Observed platform usage: OpenRouter ranked DeepSeek V4.1 Flash first in the displayed tokens-processed table with 40.5T tokens and +37%; usage data was through 2026-10-13. The selected current API ID aliases to this release per DeepSeek docs.",
+        "signal": "Observed platform usage: OpenRouter ranked DeepSeek V4.1 Flash first in the displayed tokens-processed table with 40.5T tokens and +37%; usage data was through 2026-10-13. The reading predates the -1214 upgrade that the deepseek-flash ID now serves.",
         "scope": "OpenRouter public-routed traffic, prompt plus completion tokens in UTC buckets. Excludes private traffic and direct/other-router use; tokens are not users, spend, task preference, or quality.",
         "date": "2026-10-16",
         "source": "https://openrouter.ai/rankings?benchmark=intelligence"
@@ -2820,10 +3373,11 @@
         "https://api-docs.deepseek.com/api/list-models/",
         "https://api-docs.deepseek.com/updates/",
         "https://huggingface.co/deepseek-ai/DeepSeek-V4.1-Flash-1017",
+        "https://huggingface.co/deepseek-ai/DeepSeek-V4.1-Flash-1214",
         "https://help.aliyun.com/en/model-studio/model-pricing",
         "https://openrouter.ai/rankings?benchmark=intelligence"
       ],
-      "retrieved": "2026-12-14",
+      "retrieved": "2026-12-24",
       "family": "deepseek",
       "reference": "skills/deepseek/references/versions/deepseek-flash.md",
       "evidence_class": "observed",
@@ -2875,7 +3429,7 @@
         "https://huggingface.co/deepseek-ai/DeepSeek-V4-Pro-0813",
         "https://help.aliyun.com/en/model-studio/model-pricing"
       ],
-      "retrieved": "2026-12-14",
+      "retrieved": "2026-12-24",
       "family": "deepseek",
       "reference": "skills/deepseek/references/versions/deepseek-v4-pro.md",
       "evidence_class": "proxy",
@@ -2977,7 +3531,7 @@
         "https://help.aliyun.com/en/model-studio/newly-released-models",
         "https://github.com/QwenLM/Qwen3.8"
       ],
-      "retrieved": "2026-12-14",
+      "retrieved": "2026-12-25",
       "family": "qwen",
       "reference": "skills/qwen/references/versions/qwen3-8-max.md",
       "evidence_class": "unknown",
@@ -3028,7 +3582,7 @@
         "https://help.aliyun.com/en/model-studio/text-generation-model/",
         "https://help.aliyun.com/en/model-studio/newly-released-models"
       ],
-      "retrieved": "2026-12-14",
+      "retrieved": "2026-12-25",
       "family": "qwen",
       "reference": "skills/qwen/references/versions/qwen3-8-flash.md",
       "evidence_class": "unknown",
@@ -3139,7 +3693,7 @@
         "https://qwen.ai/blog?id=qwen4-max",
         "https://huggingface.co/Qwen/Qwen4-35B-A3B"
       ],
-      "retrieved": "2026-12-14",
+      "retrieved": "2026-12-25",
       "family": "qwen",
       "reference": "skills/qwen/references/versions/qwen4-max.md",
       "evidence_class": "unknown",
@@ -3227,7 +3781,7 @@
       ],
       "license": "Kimi K3 License (custom permissive terms with conditions for large Model-as-a-Service businesses and very large commercial products; not an unqualified OSI license).",
       "strengths": [
-        "Current flagship with open weights and hosted option",
+        "Open weights plus hosted option",
         "Very long context and native visual input",
         "Designed for coding, knowledge work, and reasoning"
       ],
@@ -3263,7 +3817,7 @@
       "name": "Kimi K2.7 Code",
       "provider": "Moonshot AI",
       "category": "code",
-      "status": "Deprecated (restricted): not available to users registered after 2026-10-31 (docs say users registered before November 1 can continue); Moonshot plans to retire all K2-series models by the end of December 2026. High-speed variant kimi-k2.7-code-highspeed carries the same restriction.",
+      "status": "Deprecated (restricted): not available to users registered after 2026-10-31 (users registered before November 1 can continue); Moonshot plans to retire all K2-series models by the end of December 2026 (not yet shown as retired on 2026-12-25). High-speed variant kimi-k2.7-code-highspeed carries the same restriction.",
       "release": "2026-06-16",
       "capabilities": [
         "coding",
@@ -3271,12 +3825,13 @@
         "higher-speed code generation variant"
       ],
       "context": "262,144 tokens (pricing page states this for all K2-series models).",
-      "pricing": "Kimi API pricing page per MTok: uncached input $0.95, output $4.00, cached input $0.19 (column order inferred); kimi-k2.7-code-highspeed $1.90 / $8.00 / $0.38.",
+      "pricing": "Kimi API pricing page per MTok: uncached input $0.95, output $4.00, cached input $0.19 (column order inferred); kimi-k2.7-code-highspeed $1.90 / $8.00 / $0.38. Last read 2026-12-14; the pricing tables were empty on 2026-12-25.",
       "availability": [
         "Kimi API",
-        "Kimi Code"
+        "Kimi Code",
+        "Hugging Face open weights moonshotai/Kimi-K2.7-Code"
       ],
-      "license": "Hosted API; downloadable model license not confirmed.",
+      "license": "Hosted API terms; open weights are published as moonshotai/Kimi-K2.7-Code on Hugging Face (license tag 'other'; text not read).",
       "strengths": [
         "Purpose-specific coding model",
         "Official model list separates its use case from general Kimi flagship",
@@ -3295,9 +3850,10 @@
       },
       "sources": [
         "https://platform.moonshot.ai/docs/models",
-        "https://platform.moonshot.ai/docs/pricing/chat"
+        "https://platform.moonshot.ai/docs/pricing/chat",
+        "https://huggingface.co/moonshotai"
       ],
-      "retrieved": "2026-12-14",
+      "retrieved": "2026-12-25",
       "family": "kimi",
       "reference": "skills/kimi/references/versions/kimi-k2-7-code.md",
       "evidence_class": "unknown",
@@ -3311,7 +3867,7 @@
       "provider": "Moonshot AI",
       "category": "frontier",
       "status": "Current flagship (first model of the K3.1 series); hosted API and open weights on Hugging Face. A faster serving variant `kimi-k3.1-pro-highspeed` exists and is not counted as a separate identity.",
-      "release": "unknown",
+      "release": "unknown (vendor pages state no date; Hugging Face repository created 2026-11-02, which is not necessarily the release date)",
       "capabilities": [
         "text, image, and video input",
         "long-horizon coding",
@@ -3352,13 +3908,63 @@
         "https://huggingface.co/moonshotai/Kimi-K3.1-Pro",
         "https://huggingface.co/moonshotai/Kimi-K3.1-Pro/blob/main/LICENSE"
       ],
-      "retrieved": "2026-12-14",
+      "retrieved": "2026-12-25",
       "family": "kimi",
       "reference": "skills/kimi/references/versions/kimi-k3-1-pro.md",
       "evidence_class": "proxy",
       "selection_reason": "Included as the current Moonshot flagship superseding kimi-k3, with a Hugging Face download/engagement proxy (162,313 downloads last month, 2.2k likes; distribution requests, not users or quality).",
       "identity_kind": "provider_model_id",
       "callable_id": "kimi-k3.1-pro"
+    },
+    {
+      "id": "kimi-k3.2-flash",
+      "name": "Kimi K3.2 Flash",
+      "provider": "Moonshot AI",
+      "category": "efficient",
+      "status": "Announced in Moonshot docs; not yet available on the Kimi API Platform (access through sales). Not yet listed on the model list page.",
+      "release": "unknown",
+      "capabilities": [
+        "native image and video input",
+        "reasoning always on (reasoning_effort low/medium/high/xhigh/max, default max)",
+        "tool calls and dynamic tool loading",
+        "strict JSON Schema structured output",
+        "partial mode",
+        "context caching (5m default or 1h TTL)"
+      ],
+      "context": "1,048,576 tokens; max_completion_tokens default 131,072, settable up to 1,048,576.",
+      "pricing": "Per MTok: uncached input $0.30, output $1.20, cached input $0.006 (quickstart page); flat across the context window.",
+      "availability": [
+        "Kimi API Platform on request via sales (general availability not yet)"
+      ],
+      "license": "Hosted service terms; no downloadable weights found (none on the moonshotai Hugging Face page checked 2026-12-25).",
+      "strengths": [
+        "Much lower list price than Kimi K3.1 Pro",
+        "1M context with image and video input"
+      ],
+      "limitations": [
+        "Not generally available on the API platform",
+        "Thinking cannot be turned off; Moonshot warns it overthinks at max and suggests low to high",
+        "Sampling parameters are fixed; images must be base64 or ms:// file IDs",
+        "Benchmark figures are vendor-reported"
+      ],
+      "adoption": {
+        "signal": "No usage figure found; the model is not yet generally available on the API platform.",
+        "scope": "Kimi API Platform",
+        "date": "2026-12-25",
+        "source": "https://platform.moonshot.ai/docs/guide/kimi-k3-2-flash-quickstart"
+      },
+      "sources": [
+        "https://platform.moonshot.ai/docs/guide/kimi-k3-2-flash-quickstart",
+        "https://platform.moonshot.ai/docs/pricing/chat",
+        "https://huggingface.co/moonshotai"
+      ],
+      "retrieved": "2026-12-25",
+      "family": "kimi",
+      "reference": "skills/kimi/references/versions/kimi-k3-2-flash.md",
+      "evidence_class": "unknown",
+      "selection_reason": "Included as the newest Kimi model and its low-cost tier; no adoption evidence, so tier coverage substitutes.",
+      "identity_kind": "provider_model_id",
+      "callable_id": "kimi-k3.2-flash"
     },
     {
       "id": "glm-5.3",
@@ -3473,51 +4079,56 @@
       "name": "GLM-5.4",
       "provider": "Z.ai",
       "category": "code",
-      "status": "Current Z.ai flagship ('Latest' on the Z.ai model overview) with hosted API; available to all GLM Coding Plan users. Open weights not confirmed (no GLM-5.4 repo in the zai-org Hugging Face listing inspected).",
-      "release": "unknown (Z.ai docs do not state it; Alibaba Model Studio newly-released list shows 2026-12-02; third-party reports say 2026-11-23, not verified on Z.ai pages)",
+      "status": "Current Z.ai flagship with hosted API and open weights (zai-org/GLM-5.4, with FP8 and BF16 repos); available to all GLM Coding Plan users.",
+      "release": "unknown (Z.ai pages read state no date; Alibaba Model Studio newly-released list shows 2026-12-02 for ZHIPU/GLM-5.4 and 2026-12-04 for glm-5.4)",
       "capabilities": [
         "text, image, video and file input; text output",
         "thinking mode (type enabled only) with reasoning_effort, recommended max",
         "function calling, context caching, structured output, tool streaming",
         "coding including video/game/3D/CAD generation examples"
       ],
-      "context": "1M tokens; max output 128K; input video, image, text, file; Loop Transformer architecture (28 GLM-5 base layers looped twice).",
+      "context": "1M tokens; max output 128K; input video, image, text, file; Loop Transformer architecture (28 GLM-5 base layers looped twice). Weights: 744B-A40B per the GitHub README (Hugging Face shows 754B); main repo is MXFP8.",
       "pricing": "Z.ai list price USD per 1M tokens: input $1.40, cached input $0.26, output $4.40 (same as GLM-5.3). Alibaba Model Studio glm-5.4 (CNY input/output): Beijing and Global scopes 8/28; Singapore International 10.208/32.084. Coding Plan weekly-quota plans get 1.5x the GLM-5.3 quota.",
       "availability": [
         "Z.ai API",
         "GLM Coding Plan",
-        "Alibaba Cloud Model Studio (glm-5.4)"
+        "Alibaba Cloud Model Studio (glm-5.4)",
+        "Hugging Face open weights zai-org/GLM-5.4"
       ],
-      "license": "Not stated: no weight license identified for GLM-5.4; hosted terms apply.",
+      "license": "Open weights on Hugging Face with license tag 'other' (license text not read); hosted terms apply to the API.",
       "strengths": [
         "Z.ai's newest flagship with 1M context and multimodal input",
+        "Open weights with hosted option",
         "Same list price as GLM-5.3",
         "Reasoning efforts up to max; streaming up to 200 tokens/s off-peak per the docs"
       ],
       "limitations": [
         "The page states a known issue of overly long 'marathon thinking' loops",
         "Thinking cannot be disabled (type accepts only enabled)",
-        "No numeric benchmark table on the model page; release date and open-weight status not stated by Z.ai pages inspected",
-        "Z.ai release-notes page fetched still ended at GLM-5.3 (possibly stale)"
+        "No numeric benchmark table on the model page; release date not stated",
+        "Weight license is custom and was not read; 744B total / 40B active (README) makes self-hosting demanding"
       ],
       "adoption": {
-        "signal": "Z.ai API, Coding Plan and Model Studio availability confirmed; no usage count or downloads found in inspected official sources.",
-        "scope": "Z.ai platform",
-        "date": "2026-12-14",
-        "source": "https://docs.z.ai/guides/llm/glm-5.4"
+        "signal": "Hugging Face repo zai-org/GLM-5.4 showed 804 likes and 4,275 downloads last month when inspected, shortly after publication; engagement/distribution proxy, not production usage.",
+        "scope": "zai-org/GLM-5.4 Hugging Face repository",
+        "date": "2026-12-25",
+        "source": "https://huggingface.co/zai-org/GLM-5.4"
       },
       "sources": [
         "https://docs.z.ai/guides/llm/glm-5.4",
         "https://docs.z.ai/guides/overview/overview",
         "https://docs.z.ai/guides/overview/pricing",
         "https://help.aliyun.com/en/model-studio/model-pricing",
-        "https://help.aliyun.com/en/model-studio/glm"
+        "https://help.aliyun.com/en/model-studio/glm",
+        "https://huggingface.co/zai-org/GLM-5.4",
+        "https://github.com/zai-org/GLM-5",
+        "https://help.aliyun.com/en/model-studio/newly-released-models"
       ],
-      "retrieved": "2026-12-14",
+      "retrieved": "2026-12-25",
       "family": "glm",
       "reference": "skills/glm/references/versions/glm-5-4.md",
-      "evidence_class": "unknown",
-      "selection_reason": "Included as the new Z.ai flagship that supersedes GLM-5.3 on the Z.ai overview; no comparable public usage signal was established, so tier coverage substitutes.",
+      "evidence_class": "proxy",
+      "selection_reason": "Included as the Z.ai flagship that supersedes GLM-5.3, with open weights; the Hugging Face likes/downloads are early engagement proxies.",
       "identity_kind": "provider_model_id",
       "callable_id": "glm-5.4"
     },
@@ -3581,7 +4192,7 @@
       "name": "MiniMax-M4",
       "provider": "MiniMax",
       "category": "frontier",
-      "status": "Current flagship of the M-series, listed as 'Current flagship' on the MiniMax model overview; hosted API. Open weights announced but not yet published as of 2026-12-14 (GitHub README: 'We will release the weights soon'; Hugging Face repo returned 401). `MiniMax-M4-Highspeed` is a serving variant, not counted separately.",
+      "status": "Current flagship of the M-series, listed as 'Current flagship' on the MiniMax model overview; hosted API. Open weights announced but not yet published as of 2026-12-25 (GitHub README: 'We will release the weights soon'; no M4 repo on the MiniMaxAI Hugging Face page). `MiniMax-M4-Highspeed` is a serving variant, not counted separately.",
       "release": "2026-12-03",
       "capabilities": [
         "natively multimodal (text/image/video input per M-series docs)",
@@ -3619,9 +4230,10 @@
         "https://platform.minimax.io/docs/guides/text-generation",
         "https://platform.minimax.io/docs/guides/pricing-paygo",
         "https://platform.minimax.io/docs/release-notes/models",
-        "https://github.com/MiniMax-AI/MiniMax-M4"
+        "https://github.com/MiniMax-AI/MiniMax-M4",
+        "https://huggingface.co/MiniMaxAI"
       ],
-      "retrieved": "2026-12-14",
+      "retrieved": "2026-12-25",
       "family": "minimax",
       "reference": "skills/minimax/references/versions/minimax-m4.md",
       "evidence_class": "unknown",
@@ -3742,7 +4354,7 @@
       "name": "Dola Seed 2.1 Turbo (Seed2.1 Turbo)",
       "provider": "ByteDance Seed",
       "category": "general",
-      "status": "Current hosted Turbo tier in the Seed2.1 family.",
+      "status": "Current hosted Turbo tier in the Seed2.1 family; still listed on BytePlus ModelArk.",
       "release": "2026-06-23",
       "capabilities": [
         "general agents",
@@ -3753,7 +4365,7 @@
         "office productivity"
       ],
       "context": "256K tokens; max input 256K and max output (including chain-of-thought) 256K per BytePlus ModelArk catalog.",
-      "pricing": "BytePlus ModelArk standard online pricing is USD 0.50/M uncached input and USD 2.50/M output for prompts up to 256K; cached input USD 0.10/M. Flex prices are approximately half standard for input/output.",
+      "pricing": "BytePlus ModelArk standard online pricing (last verified 2026-10-16) is USD 0.50/M uncached input and USD 2.50/M output for prompts up to 256K; cached input USD 0.10/M. Flex prices are approximately half standard for input/output.",
       "availability": [
         "BytePlus ModelArk API, ap-southeast-1 region"
       ],
@@ -3784,7 +4396,7 @@
         "https://ai.byteplus.com/ark/region:ap-southeast-1/docs/model-pricing",
         "https://ai.byteplus.com/ark/region:ap-southeast-1/docs/quick-start"
       ],
-      "retrieved": "2026-10-16",
+      "retrieved": "2026-12-25",
       "family": "seed",
       "reference": "skills/seed/references/versions/dola-seed-2-1-turbo-260628.md",
       "evidence_class": "unknown",
@@ -3832,8 +4444,7 @@
       "sources": [
         "https://seed.bytedance.com/en/blog/seed-oss-open-source-models-release",
         "https://huggingface.co/ByteDance-Seed/Seed-OSS-36B-Instruct",
-        "https://research.doubao.com/en/models",
-        "https://huggingface.co/ByteDance-Seed/Seed-OSS-36B-Instruct"
+        "https://research.doubao.com/en/models"
       ],
       "retrieved": "2026-10-16",
       "family": "seed",
@@ -3896,7 +4507,7 @@
       "provider": "xAI",
       "category": "frontier",
       "status": "active",
-      "release": "unknown (xAI release notes list Grok 4.7 under September 2026; exact day not stated)",
+      "release": "2026-09-21",
       "capabilities": [
         "text",
         "image input",
@@ -3930,7 +4541,7 @@
         "https://docs.x.ai/developers/models/grok-4.7",
         "https://docs.x.ai/developers/release-notes"
       ],
-      "retrieved": "2026-12-14",
+      "retrieved": "2026-12-25",
       "family": "grok",
       "reference": "skills/grok/references/versions/grok-4-7.md",
       "evidence_class": "unknown",
@@ -3977,7 +4588,7 @@
         "https://docs.x.ai/developers/models/grok-4.3",
         "https://docs.x.ai/developers/release-notes"
       ],
-      "retrieved": "2026-12-14",
+      "retrieved": "2026-12-24",
       "family": "grok",
       "reference": "skills/grok/references/versions/grok-4-3.md",
       "evidence_class": "unknown",
@@ -4039,7 +4650,7 @@
       "name": "Amazon Nova 2 Sonic",
       "provider": "Amazon",
       "category": "multimodal",
-      "status": "active",
+      "status": "active as of last card check 2026-12-14; superseded for new work by Amazon Nova 2.5 Sonic (launched 2026-10-05); no legacy notice seen",
       "release": "2025-12-02 (Bedrock model card launch date)",
       "capabilities": [
         "speech and text input/output",
@@ -4134,6 +4745,52 @@
       "selection_reason": "Added as Amazon's newest first-party model (launched 2026-12-01) and its only agentic-coding tier; scoped Hugging Face download signal plus Bedrock availability.",
       "identity_kind": "bedrock_inference_profile_id",
       "callable_id": "us.amazon.ergo-1.0"
+    },
+    {
+      "id": "amazon.nova-2-5-sonic",
+      "name": "Amazon Nova 2.5 Sonic",
+      "provider": "Amazon",
+      "category": "voice, multimodal",
+      "status": "active",
+      "release": "2026-10-05 (Bedrock model card launch date)",
+      "capabilities": [
+        "speech and text input and output",
+        "real-time bidirectional streaming",
+        "tool use, including asynchronous tool calling",
+        "seven languages (AWS product page)"
+      ],
+      "context": "256K tokens; max output 64K",
+      "pricing": "Not on the model card; see Amazon Bedrock pricing",
+      "availability": [
+        "Amazon Bedrock InvokeModelWithBidirectionalStream, in-Region only: us-east-1, us-west-2, eu-north-1, ap-northeast-1"
+      ],
+      "license": "Proprietary hosted service",
+      "strengths": [
+        "vendor states better reasoning, instruction following and tool calling than Nova 2 Sonic, with lower latency",
+        "EOL no sooner than 2027-10-05 with at least 6 months legacy period"
+      ],
+      "limitations": [
+        "no Geo or Global inference profile",
+        "context 256K, smaller than the 1M on the Nova 2 Sonic card",
+        "default quota 20 concurrent sessions per account per Region"
+      ],
+      "adoption": {
+        "signal": "unknown",
+        "scope": "No model-level usage or download figure on the pages fetched",
+        "date": "2026-12-17",
+        "source": "https://docs.aws.amazon.com/bedrock/latest/userguide/model-card-amazon-nova-2-5-sonic.html"
+      },
+      "sources": [
+        "https://docs.aws.amazon.com/bedrock/latest/userguide/model-card-amazon-nova-2-5-sonic.html",
+        "https://aws.amazon.com/nova/models/"
+      ],
+      "retrieved": "2026-12-17",
+      "family": "amazon-nova",
+      "reference": "skills/amazon-nova/references/versions/amazon-nova-2-5-sonic.md",
+      "evidence_class": "unknown",
+      "selection_reason": "Current Amazon speech-to-speech model.",
+      "identity_kind": "provider_model_id",
+      "callable_id": "amazon.nova-2-5-sonic"
     },
     {
       "id": "command-a-plus-05-2026",
@@ -4285,7 +4942,7 @@
       "name": "Perplexity Decider 27B",
       "provider": "Perplexity",
       "category": "decision",
-      "status": "superseded",
+      "status": "superseded; still supported as a legacy alias of pplx-decider-v1-27b",
       "release": "2026-10 (v1.1 listed in October 2026 changelog; exact release day unknown)",
       "capabilities": [
         "multimodal state input (text, JSON, images)",
@@ -4324,7 +4981,7 @@
         "https://openrouter.ai/rankings?benchmark=intelligence",
         "https://docs.perplexity.ai/docs/decisions/decisions"
       ],
-      "retrieved": "2026-12-14",
+      "retrieved": "2026-12-25",
       "family": "perplexity-decider",
       "reference": "skills/perplexity-decider/references/versions/pplx-decider-v1-1-27b.md",
       "evidence_class": "observed",
@@ -4347,7 +5004,7 @@
         "locate (verbatim span extraction with offsets)",
         "optional web grounding"
       ],
-      "context": "256K tokens; request body 32 MiB; up to 8 images per question; 10 requests/s per organization; 15M tokens/min",
+      "context": "256K tokens; request body 32 MiB; up to 8 images per request; 10 requests/s per organization; 15M tokens/min; Batch API supported",
       "pricing": "$0.02/M input tokens; output tokens free; no per-request fee; web grounding $0.001 per search, $0.0005 per URL fetch",
       "availability": [
         "Perplexity Decisions API",
@@ -4378,7 +5035,7 @@
         "https://huggingface.co/perplexity-ai/pplx-decider-v1.3",
         "https://openrouter.ai/perplexity"
       ],
-      "retrieved": "2026-12-14",
+      "retrieved": "2026-12-25",
       "family": "perplexity-decider",
       "reference": "skills/perplexity-decider/references/versions/pplx-decider-v1-3.md",
       "evidence_class": "proxy",
@@ -4401,7 +5058,7 @@
         "locate (verbatim span extraction with offsets)",
         "optional web grounding"
       ],
-      "context": "256K tokens; request body 32 MiB; up to 8 images per question; 10 requests/s per organization; 4M tokens/min",
+      "context": "256K tokens; request body 32 MiB; more than 8 images per request (number not stated); 10 requests/s per organization; 4M tokens/min; no Batch API",
       "pricing": "$0.01/M input tokens; output tokens free; no per-request fee; web grounding $0.001 per search, $0.0005 per URL fetch",
       "availability": [
         "Perplexity Decisions API",
@@ -4432,7 +5089,7 @@
         "https://huggingface.co/perplexity-ai/pplx-decider-flash-v1.3",
         "https://openrouter.ai/perplexity"
       ],
-      "retrieved": "2026-12-14",
+      "retrieved": "2026-12-25",
       "family": "perplexity-decider",
       "reference": "skills/perplexity-decider/references/versions/pplx-decider-flash-v1-3.md",
       "evidence_class": "proxy",
@@ -4441,11 +5098,58 @@
       "callable_id": "pplx-decider-flash-v1.3"
     },
     {
+      "id": "guardian-1-decider",
+      "name": "Guardian 1 Decider",
+      "provider": "Perplexity",
+      "category": "decision, cybersecurity",
+      "status": "active",
+      "release": "2026-12-15",
+      "capabilities": [
+        "noul, choice and score decisions for security detection",
+        "text, JSON and image state"
+      ],
+      "context": "262,144 tokens (state plus one question); up to 8 images per request; Batch API supported",
+      "pricing": "$0.02/M input tokens; output tokens free; no per-request fee",
+      "availability": [
+        "Perplexity Decisions API and Batch API",
+        "OpenRouter (perplexity/guardian-1-decider, per vendor announcement)"
+      ],
+      "license": "Proprietary hosted API; no open weights or weight license stated",
+      "strengths": [
+        "specialized for prompt injection, agent sessions, audit logs and phishing"
+      ],
+      "limitations": [
+        "no locate questions",
+        "benchmarks are vendor-reported, including an internal one",
+        "calibrate thresholds on own data"
+      ],
+      "adoption": {
+        "signal": "unknown; no usage figure captured",
+        "scope": "none",
+        "date": "2026-12-25",
+        "source": "https://www.perplexity.ai/hub/blog/perplexity-guardian-1-decider-for-cybersecurity"
+      },
+      "sources": [
+        "https://docs.perplexity.ai/docs/decisions/guardian",
+        "https://docs.perplexity.ai/docs/decisions/decisions",
+        "https://docs.perplexity.ai/docs/getting-started/pricing",
+        "https://docs.perplexity.ai/docs/resources/changelog",
+        "https://www.perplexity.ai/hub/blog/perplexity-guardian-1-decider-for-cybersecurity"
+      ],
+      "retrieved": "2026-12-25",
+      "family": "perplexity-decider",
+      "reference": "skills/perplexity-decider/references/versions/guardian-1-decider.md",
+      "evidence_class": "unknown",
+      "selection_reason": "New selectable Perplexity decision model for a distinct cybersecurity role.",
+      "identity_kind": "provider_model_id",
+      "callable_id": "guardian-1-decider"
+    },
+    {
       "id": "jev-1.14.0",
       "name": "Jev 1.14",
       "provider": "TypeSafe AI",
       "category": "decision",
-      "status": "Newest and current Jev release; per docs.typesafe.ai/models.md on 2026-11-13 and re-confirmed 2026-12-14 both `jev-latest` and `jev-preview` resolve to jev-1.14.0 (alias move date undocumented). jev-1.13.0 remains available; the vendor blog promises 60 days notice before it is deprecated.",
+      "status": "available; `jev-latest` target; superseded as newest by jev-1.16.0 (2026-12-16); vendor expects a deprecation notice within about a month of 2026-12-16",
       "release": "2026-10-14 (official model changelog; jev-1.14.0 first shipped under `jev-preview` per the vendor blog).",
       "capabilities": [
         "typed Choice over caller-defined options",
@@ -4501,9 +5205,10 @@
         "https://typesafe.ai/blog/series-ai",
         "https://typesafe.ai/blog/jack-jill-jev-case-study",
         "https://pypi.org/pypi/typesafe-sdk/json",
-        "https://registry.npmjs.org/@typesafe-ai/sdk"
+        "https://registry.npmjs.org/@typesafe-ai/sdk",
+        "https://typesafe.ai/blog/jev-1-16"
       ],
-      "retrieved": "2026-12-14",
+      "retrieved": "2026-12-25",
       "family": "jev",
       "reference": "skills/jev/references/versions/jev-1-14-0.md",
       "evidence_class": "unknown",
@@ -4512,11 +5217,59 @@
       "callable_id": "jev-1.14.0"
     },
     {
+      "id": "jev-1.16.0",
+      "name": "Jev 1.16",
+      "provider": "TypeSafe AI",
+      "category": "decision",
+      "status": "newest release; LTSafe (supported through at least 2028-12-16); `jev-preview` target while `jev-latest` still resolves to jev-1.14.0",
+      "release": "2026-12-16",
+      "capabilities": [
+        "typed Choice, Score and Noul answers with probabilities",
+        "Box (beta): bounding box in a supplied image",
+        "PNG/JPEG image input (beta)"
+      ],
+      "context": "64k tokens per request / 32k per question by default; 262k with `TypeSafe-Danger-Zone-Long-Context: true` (beta).",
+      "pricing": "$0.042 per million input tokens, output free; introductory $0.021 through 2026-12-31 (UTC); US-only endpoint 1.1x.",
+      "availability": [
+        "TypeSafe hosted API at https://api.typesafe.ai/v1/systemone",
+        "official SDKs and browser Playground documented by TypeSafe"
+      ],
+      "license": "Hosted commercial service; no downloadable model-weight license documented on the inspected official pages.",
+      "strengths": [
+        "long-term support with at least 12 months notice before retirement",
+        "vendor-stated better numerical verification, injection resistance and long-context detail tracking"
+      ],
+      "limitations": [
+        "not the `jev-latest` target yet; pin the ID",
+        "images, Box and long context are danger-zone features",
+        "no published benchmarks; recalibrate thresholds tuned on older versions"
+      ],
+      "adoption": {
+        "signal": "unknown; no public usage telemetry",
+        "scope": "none",
+        "date": "2026-12-25",
+        "source": "https://typesafe.ai/blog/jev-1-16"
+      },
+      "sources": [
+        "https://docs.typesafe.ai/models.md",
+        "https://docs.typesafe.ai/changelog.md",
+        "https://typesafe.ai/blog/jev-1-16",
+        "https://docs.typesafe.ai/images"
+      ],
+      "retrieved": "2026-12-25",
+      "family": "jev",
+      "reference": "skills/jev/references/versions/jev-1-16-0.md",
+      "evidence_class": "unknown",
+      "selection_reason": "Newest TypeSafe release; kept for typed-decision coverage, not popularity.",
+      "identity_kind": "versioned_hosted_model_id",
+      "callable_id": "jev-1.16.0"
+    },
+    {
       "id": "TabPFN-3.5",
       "name": "TabPFN-3.5",
       "provider": "Prior Labs",
       "category": "predictive-tabular",
-      "status": "superseded on the hosted API by TabPFN-4 (report 2026-11-19); still the default of the local open-weights `tabpfn` package (10.3.0) and the only published open weights",
+      "status": "superseded on the hosted API by TabPFN-4; still the default of the local open-weights `tabpfn` package (10.5.0, 2026-12-16) and the newest published open weights",
       "release": "2026-09-15 (official TabPFN-3.5 technical reports page)",
       "capabilities": [
         "supervised tabular classification",
@@ -4559,7 +5312,7 @@
         "https://docs.priorlabs.ai/models.md",
         "https://github.com/PriorLabs/TabPFN/releases"
       ],
-      "retrieved": "2026-12-14",
+      "retrieved": "2026-12-25",
       "family": "tabpfn",
       "reference": "skills/tabpfn/references/versions/tabpfn-3-5.md",
       "evidence_class": "proxy",
@@ -4572,7 +5325,7 @@
       "name": "TabPFN-4",
       "provider": "Prior Labs",
       "category": "predictive-tabular",
-      "status": "newest TabPFN generation and hosted-API default (report 2026-11-19); API-only at launch, open weights and private cloud announced as coming soon",
+      "status": "newest TabPFN generation and hosted-API default; no downloadable TabPFN-4 weights as of 2026-12-25",
       "release": "2026-11-19 (Prior Labs technical reports page; docs changelog gives no date)",
       "capabilities": [
         "supervised tabular classification",
@@ -4618,7 +5371,7 @@
         "https://docs.priorlabs.ai/api/metering.md",
         "https://github.com/PriorLabs/TabPFN"
       ],
-      "retrieved": "2026-12-14",
+      "retrieved": "2026-12-25",
       "family": "tabpfn",
       "reference": "skills/tabpfn/references/versions/tabpfn-4.md",
       "evidence_class": "proxy",
@@ -4647,7 +5400,7 @@
         "official GitHub repository and released checkpoints",
         "no hosted inference provider listed on the inspected Hugging Face model card"
       ],
-      "license": "BSD-3-Clause for the main package per PyPI and the Hugging Face card; src/tabicl/forecast is Apache-2.0 (derived from TabPFN-TS). Verify checkpoint terms.",
+      "license": "BSD 3-Clause (repository LICENSE); src/tabicl/forecast is Apache-2.0",
       "strengths": [
         "Open, reproducible predictive model with official code, checkpoints, training scripts, and published evaluation",
         "Useful to include as a distinct tabular predictor for classification/regression, including medium-to-large tables",
@@ -4672,7 +5425,7 @@
         "https://arxiv.org/abs/2602.11139",
         "https://pypi.org/pypi/tabicl/json"
       ],
-      "retrieved": "2026-12-14",
+      "retrieved": "2026-12-25",
       "family": "tabicl",
       "reference": "skills/tabicl/references/versions/tabiclv2.md",
       "evidence_class": "proxy",

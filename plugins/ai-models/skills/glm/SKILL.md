@@ -1,6 +1,6 @@
 ---
 name: glm
-description: "GLM model selection across Z.ai GLM-5.4 (Loop Transformer flagship), GLM-5.3 text reasoning and GLM-5.3-Flash multimodal open-weight variants. Use for model-level capability, weight terms, lifecycle, price and task fit. Do NOT use for AI API/SDK mechanics, harnesses, evaluation infrastructure, inference routing or other model families."
+description: "GLM model selection across Z.ai GLM-5.4 (Loop Transformer flagship), GLM-5.3 text reasoning and GLM-5.3-Flash multimodal, all with downloadable weights. Use for model-level capability, weight terms, lifecycle, price and task fit. Do NOT use for AI API/SDK mechanics, harnesses, evaluation infrastructure, inference routing or other model families."
 license: MIT
 ---
 
@@ -20,7 +20,7 @@ This skill covers GLM model identities, capability, lifecycle, adoption, weight 
 
 | Model | Choose it for | Key constraint | Reference |
 |---|---|---|---|
-| `glm-5.4` | Newest Z.ai flagship: hard coding, long-horizon agents, image/video/file input | Thinking cannot be disabled; open weights and release date not confirmed | [version](references/versions/glm-5-4.md) |
+| `glm-5.4` | Newest Z.ai flagship: hard coding, long-horizon agents, image/video/file input | Thinking cannot be disabled; custom weight license; release date not stated | [version](references/versions/glm-5-4.md) |
 | `glm-5.3` | Text-only coding and agents at the same list price; has open weights | Superseded by GLM-5.4; weight license unconfirmed | [version](references/versions/glm-5-3.md) |
 | `glm-5.3-flash` | Cheap multimodal and visual/document coding; MIT weights | 320B total / 18B active; local serving demanding | [version](references/versions/glm-5-3-flash.md) |
 
@@ -30,9 +30,9 @@ This skill covers GLM model identities, capability, lifecycle, adoption, weight 
 
 > Source: https://docs.z.ai/guides/overview/pricing
 
-## Newest release check (2026-12-14)
+## Newest release check (2026-12-25)
 
-GLM-5.4 is documented on docs.z.ai (model guide, model overview as 'Latest', pricing). Z.ai's release-notes page, as fetched, still ended at GLM-5.3 and does not state a GLM-5.4 date; Alibaba Model Studio lists it on 2026-12-02 and third-party sources report 2026-11-23 (unverified on Z.ai pages). The zai-org Hugging Face org's newest repos remain GLM-5.3 and GLM-5.3-Flash (2026-08-25); no GLM-5.4 weights were found.
+GLM-5.4 is the newest GLM model found. Its weights are published as zai-org/GLM-5.4, with FP8 and BF16 repos, per the zai-org/GLM-5 README. Z.ai's release-notes page still ends at GLM-5.3 and states no GLM-5.4 date; Alibaba Model Studio lists it on 2026-12-02 (ZHIPU/GLM-5.4) and 2026-12-04 (glm-5.4).
 
 > Source: https://docs.z.ai/guides/llm/glm-5.4
 
@@ -92,7 +92,7 @@ Z.ai USD per 1M tokens (input / cached / output): GLM-5.4 $1.40 / $0.26 / $4.40;
 
 ## License boundary
 
-Flash's model card identifies MIT for its weights. GLM-5.3's Hugging Face license field reads only 'glm-5.3'; its terms were not confirmed. No GLM-5.4 weight license exists to cite. The repository code license does not establish weight rights.
+Flash's model card identifies MIT for its weights. GLM-5.3's Hugging Face license field reads only 'glm-5.3'; its terms were not confirmed. GLM-5.4 weights carry the Hugging Face license tag `other`; read the license file before use. The repository code license does not establish weight rights.
 
 > Source: https://docs.z.ai/guides/llm/glm-5.4
 
@@ -102,7 +102,7 @@ Flash's model card identifies MIT for its weights. GLM-5.3's Hugging Face licens
 
 ## Serving constraints
 
-Flash is 320B total and 18B activated parameters (card lists SGLang, vLLM, Transformers, KTransformers, Unsloth, TokenSpeed). GLM-5.3 shows 753B parameters in Safetensors metadata. Sparse activation does not remove memory demands.
+Flash is 320B total and 18B activated parameters (card lists SGLang, vLLM, Transformers, KTransformers, Unsloth, TokenSpeed). GLM-5.4 is 744B total / 40B active per the GitHub README (Hugging Face shows 754B). GLM-5.3 shows 753B parameters in Safetensors metadata. Sparse activation does not remove memory demands.
 
 > Source: https://docs.z.ai/guides/llm/glm-5.4
 
@@ -112,7 +112,7 @@ Flash is 320B total and 18B activated parameters (card lists SGLang, vLLM, Trans
 
 ## Benchmark and adoption evidence
 
-Z.ai's claimed gains (GLM-5.3 over GLM-5.2 on Code Bench; Flash approaching Claude Opus 4.8) are provider-authored. OpenRouter usage for Flash is router-scoped. Hugging Face: Flash 3.32k likes and 4.67M downloads last month; GLM-5.3 2.6k likes and 584,755 downloads.
+Z.ai's claimed gains (GLM-5.3 over GLM-5.2 on Code Bench; Flash approaching Claude Opus 4.8) are provider-authored. OpenRouter usage for Flash is router-scoped. Hugging Face: GLM-5.4 804 likes and 4,275 downloads shortly after publication (2026-12-25); Flash 3.32k likes and 4.67M downloads last month; GLM-5.3 2.6k likes and 584,755 downloads.
 
 > Source: https://docs.z.ai/guides/llm/glm-5.4
 
@@ -142,7 +142,7 @@ The GLM-5.4 page reports a tendency toward very long 'marathon thinking' loops; 
 
 ## Selection workflow
 
-Choose text-only versus multimodal first, then establish local-weight rights and hardware. Evaluate GLM-5.4 for hosted frontier work; GLM-5.3-Flash for cheap multimodal or MIT-licensed local use; GLM-5.3 only to keep a text-only workflow stable.
+Choose text-only versus multimodal first, then establish local-weight rights and hardware. Evaluate GLM-5.4 for frontier work, hosted or self-hosted where its license and hardware needs are acceptable; GLM-5.3-Flash for cheap multimodal or MIT-licensed local use; GLM-5.3 only to keep a text-only workflow stable.
 
 > Source: https://docs.z.ai/guides/llm/glm-5.4
 
@@ -162,7 +162,7 @@ Reasoning is always on for 5.3 and 5.4 (thinking.type disabled fails). Verify ef
 
 ## Freshness
 
-Facts are dated 2026-12-14. Reopen Z.ai guides, release notes and the exact model card before quoting current IDs, prices, limits, licenses or lifecycle.
+Facts are dated 2026-12-25 for GLM-5.4 weights and the release notes; Z.ai prices and limits are from 2026-12-14. Reopen Z.ai guides, release notes and the exact model card before quoting current IDs, prices, limits, licenses or lifecycle.
 
 > Source: https://docs.z.ai/guides/llm/glm-5.4
 
@@ -198,6 +198,7 @@ Read `references/encryption.md` for storage and transport encryption, PQ status,
 - https://docs.z.ai/release-notes/new-released
 - https://huggingface.co/api/models?author=zai-org&sort=createdAt&direction=-1&limit=15
 - https://huggingface.co/zai-org/GLM-5.3
+- https://huggingface.co/zai-org/GLM-5.4
 - https://huggingface.co/zai-org/GLM-5.3-Flash
 - https://github.com/zai-org/GLM-5
 - https://help.aliyun.com/en/model-studio/model-pricing
@@ -207,6 +208,7 @@ Read `references/encryption.md` for storage and transport encryption, PQ status,
 
 Fetched: 2026-10-16
 Re-verified 2026-12-14: https://docs.z.ai/guides/llm/glm-5.4, https://docs.z.ai/guides/llm/glm-5.3, https://docs.z.ai/guides/overview/overview, https://docs.z.ai/guides/overview/pricing, https://docs.z.ai/guides/vlm/glm-5.3-flash, https://docs.z.ai/release-notes/new-released, https://huggingface.co/zai-org/GLM-5.3, https://huggingface.co/zai-org/GLM-5.3-Flash, https://help.aliyun.com/en/model-studio/model-pricing, https://help.aliyun.com/en/model-studio/glm
+Re-verified 2026-12-25: https://github.com/zai-org/GLM-5, https://huggingface.co/zai-org/GLM-5.4 (stored copy of 2026-12-25), https://docs.z.ai/release-notes/new-released, https://help.aliyun.com/en/model-studio/newly-released-models (stored copy of 2026-12-24)
 
 ## Decision checks before selecting a tier
 
@@ -228,7 +230,7 @@ Re-verified 2026-12-14: https://docs.z.ai/guides/llm/glm-5.4, https://docs.z.ai/
 
 ## Claims to keep bounded
 
-- GLM-5.4 release date and open-weight status are not stated by Z.ai pages inspected.
+- GLM-5.4's release date is not stated by Z.ai pages inspected.
 - An OpenRouter rank is restricted to public traffic routed through OpenRouter.
 - FlashX speed does not establish improved accuracy or new weights.
 - An 18B active count is not the memory footprint.
