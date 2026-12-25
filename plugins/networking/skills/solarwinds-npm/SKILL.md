@@ -1,14 +1,18 @@
 ---
 name: solarwinds-npm
-description: "Expert coverage of SolarWinds Network Performance Monitor on the Orion platform: SNMP/WMI/ICMP polling, Orion architecture, polling engines, NetPath, PerfStack, NTA flow analysis, NCM config management, custom alerts, SWQL queries, and Orion SDK automation. Use for \"SolarWinds\", \"NPM\", \"Orion\", \"NetPath\", \"PerfStack\", \"SWQL\", \"NTA\", \"NCM\", \"SAM\", \"Orion SDK\", \"polling engine\". Do NOT use for cross-vendor comparison, platform selection, or category-wide architecture -- use the `network-monitoring` skill."
+description: "Expert coverage of SolarWinds Network Performance Monitor on the SolarWinds (Orion) Platform: SNMP/WMI/ICMP polling, Orion architecture, polling engines, NetPath, PerfStack, NTA flow analysis, NCM config management, custom alerts, SWQL queries, and Orion SDK automation. Use for \"SolarWinds\", \"NPM\", \"Orion\", \"NetPath\", \"PerfStack\", \"SWQL\", \"NTA\", \"NCM\", \"SAM\", \"Orion SDK\", \"polling engine\". Do NOT use for cross-vendor comparison, platform selection, or category-wide architecture -- use the `network-monitoring` skill."
 license: MIT
 ---
 
 # SolarWinds NPM
 
-This skill covers SolarWinds Network Performance Monitor (NPM) on the Orion platform, including all current versions through 2025.2. Areas of expertise include:
+This skill covers SolarWinds Network Performance Monitor (NPM) on the SolarWinds Platform (formerly the Orion Platform; "Orion" survives in SWIS entity names).
 
-- Orion platform architecture (Web Console, SQL Server, polling engines)
+**Current release (as of December 2026):** SolarWinds Platform and NPM 2026.4.1, released October 27, 2026. The bundled suite is **SolarWinds Observability Self-Hosted** (formerly Hybrid Cloud Observability). SolarWinds has been owned by Turn/River Capital since 2025 ([announcement](https://www.solarwinds.com/company/newsroom/press-releases/turnriver-completes-acquisition-of-solarwinds)).
+
+Areas of expertise include:
+
+- SolarWinds Platform architecture (Web Console, SQL Server, polling engines)
 - SNMP v1/v2c/v3 polling, WMI, ICMP monitoring
 - Additional Polling Engines (APE) for distributed monitoring
 - NetPath hop-by-hop path analysis
@@ -17,7 +21,7 @@ This skill covers SolarWinds Network Performance Monitor (NPM) on the Orion plat
 - NCM (Network Configuration Manager) for config backup and compliance
 - Custom alert engine with multi-condition logic
 - SWQL (SolarWinds Query Language) for ad-hoc data queries
-- Orion SDK (REST API) for automation and integration
+- Orion SDK and SWIS REST API for automation and integration
 
 ## How to Approach Tasks
 
@@ -28,11 +32,11 @@ This skill covers SolarWinds Network Performance Monitor (NPM) on the Orion plat
    - **Reporting** -- PerfStack, custom reports, SWQL queries
    - **Automation** -- Orion SDK, REST API, SWQL
 
-2. **Identify NPM version** -- Feature availability varies by version (2025.2 adds thin AP management, L2/L3 topology widgets, Aruba Central API).
+2. **Identify NPM version and license** -- Features vary by release, and Observability Self-Hosted tiers bundle different modules than standalone module licenses.
 
 3. **Load context** -- Read the reference file for deep knowledge.
 
-4. **Analyze** -- Apply SolarWinds-specific reasoning. Understand the Orion module model (NPM, NTA, NCM, SAM are separate licenses on one platform).
+4. **Analyze** -- Apply SolarWinds-specific reasoning. Understand the licensing model (standalone modules such as NPM, NTA, NCM and SAM, or an Observability Self-Hosted tier that bundles them).
 
 5. **Recommend** -- Provide guidance with Web Console paths, SWQL queries, or SDK examples.
 
@@ -56,6 +60,14 @@ This skill covers SolarWinds Network Performance Monitor (NPM) on the Orion plat
 | IPAM | IP address tracking, DHCP/DNS integration, subnet management |
 | UDT | User Device Tracker (switch port mapping) |
 
+### Licensing
+- **Observability Self-Hosted** is node-based. ICMP-only monitoring does not consume a license; polling interfaces or adding monitors does.
+  - **Essentials**: NPM, SAM, Log Analyzer, IPAM, UDT, VNQM and more
+  - **Advanced**: adds NTA, NCM, VMAN, SCM, ML anomaly-based alerting and a security vulnerability dashboard
+  - **Premier**: adds SRM, WPM and SaaS observability options
+  - **Enterprise**: available from 500 nodes, required above 1,500; adds polling engines, High Availability and Enterprise Operations Console
+- **Standalone modules** are still sold individually with their own charge metrics ([licensing model](https://documentation.solarwinds.com/en/success_center/orionplatform/content/orion_platform_licensing_model.htm)).
+
 ### Polling Methods
 - **SNMP v1/v2c/v3** -- Primary device polling; configurable interval (60s default); bulk OID walks
 - **WMI** -- Windows monitoring (CPU, memory, processes, events) without agent
@@ -64,12 +76,17 @@ This skill covers SolarWinds Network Performance Monitor (NPM) on the Orion plat
 - **Syslog** -- Inbound message collection and alerting
 - **SNMP Trap** -- Trap collection; triggers alerts and logs
 
-## NPM 2025.2 Features
+## Release 2026.4.1 Highlights
 
-- **Thin AP Management** -- Discover and manage individual thin APs as separate SNMP nodes (previously WLC-level only)
-- **L2/L3 Metrics** -- IP assignment, STP topology, VLAN config, ARP mapping across multi-vendor switches
-- **Interactive Topology Widgets** -- VLAN membership maps, STP root/blocked port visualization, MAC address drill-down
-- **Aruba Central API** -- Monitor Aruba Central-managed switches and APs via API
+- **API authentication** -- OAuth for on-premises connectors and SWQL Studio, plus user API tokens
+- **Network discovery** -- Redesigned workflow (SD-WAN devices still need the legacy wizard)
+- **SLA Mute** -- Maintenance state that keeps polling but excludes the period from SLA calculations
+- **Coverage** -- F5 VELOS and rSeries monitoring, Versa SD-WAN, improved Cisco Catalyst SD-WAN vEdge dashboards
+- **Platform** -- Services run on .NET 10 and .NET Framework 4.8; deployments without High Availability move from RabbitMQ to the SolarWinds Message Bus
+- **Security** -- Fixes CVE-2026-28328 (broken authorization, 8.8), CVE-2026-28329 (SSRF) and CVE-2026-28330 (stored XSS), plus third-party CVEs. Upgrade to 2026.4.1 or later
+- **Removed/deprecated** -- SQL Server 2016 blocks installs and upgrades. Windows Server 2016, the Unmanage Scheduling Utility (use Manage Schedules) and Network Atlas (use Intelligent Maps) are deprecated
+
+Release notes: https://documentation.solarwinds.com/en/success_center/orionplatform/content/release_notes/solarwinds_platform_2026-4-1_release_notes.htm
 
 ## NetPath
 
@@ -133,10 +150,10 @@ FROM Orion.Nodes
 WHERE CPULoad > 80
 ORDER BY CPULoad DESC
 
--- Recent alerts
-SELECT AlertName, ObjectName, TriggeredDateTime, Severity
-FROM Orion.AlertStatus
-WHERE TriggeredDateTime > ADDDAY(-1, GETUTCDATE())
+-- Unacknowledged active alerts
+SELECT TOP 20 AlertObjectID, TriggeredDateTime
+FROM Orion.AlertActive
+WHERE ISNULL(Acknowledged,0)!=1
 ORDER BY TriggeredDateTime DESC
 
 -- Custom property filter
@@ -147,14 +164,14 @@ WHERE CustomProperties.Site = 'New York'
 
 ### SWQL Access
 - **SWQL Studio** -- Desktop application for interactive queries (part of Orion SDK)
-- **REST API** -- `GET /SolarWinds/InformationService/v3/Json/Query?query=<SWQL>`
+- **REST API** -- `GET /SolarWinds/InformationService/v3/Json/Query?query=<SWQL>` (or `POST` with a JSON body holding `query` and `parameters`)
 - **Web Console** -- Custom report builder uses SWQL under the hood
 
 ## Orion SDK / REST API
 
 ### Authentication
-- Windows authentication or Orion account credentials
-- Base URL: `https://<orion-server>:17778/SolarWinds/InformationService/v3/Json/`
+- Windows authentication or Orion account credentials; 2026.4 adds OAuth and user API tokens
+- Base URL: `https://<orion-server>:17774/SolarWinds/InformationService/v3/Json/` (port 17778 is the legacy REST port)
 
 ### Common Operations
 ```
@@ -166,12 +183,12 @@ POST /Create/Orion.Nodes
 Body: {"Caption": "switch01", "IPAddress": "10.1.1.1", ...}
 
 # Update node
-POST /Orion.Nodes/NodeID=123/CustomProperties
+POST /swis://localhost/Orion/Orion.Nodes/NodeID=123/CustomProperties
 Body: {"Site": "New York"}
 
 # Invoke action (unmanage node)
 POST /Invoke/Orion.Nodes/Unmanage
-Body: ["N:123", "2026-04-08T12:00:00", "2026-04-08T14:00:00", false]
+Body: ["N:123", "2027-01-08T12:00:00Z", "2027-01-08T14:00:00Z", false]
 ```
 
 ### Use Cases
@@ -183,9 +200,8 @@ Body: ["N:123", "2026-04-08T12:00:00", "2026-04-08T14:00:00", false]
 ## Capacity Planning
 
 ### Polling Engine Sizing
-- Single polling engine: ~500-1,200 nodes with standard polling
-- Additional Polling Engines for: >1,200 nodes, remote sites, WAN-separated networks
-- SQL Server: size based on data retention and module count
+- Size by monitored elements. SolarWinds states that extra polling engines for capacity are only relevant above 12,000 elements; also use them for remote sites and WAN-separated networks
+- SQL Server 2017, 2019, 2022 (CU1 or later) or 2025; Express is for evaluation only. Server and polling engines run on Windows Server 2016 (deprecated) through 2025 ([system requirements](https://documentation.solarwinds.com/en/success_center/orionplatform/content/system_requirements/solarwinds_platform_2026-4_system_requirements.htm))
 - Disk I/O is the most common bottleneck (SQL writes during polling)
 
 ### Data Retention
@@ -205,14 +221,14 @@ Body: ["N:123", "2026-04-08T12:00:00", "2026-04-08T14:00:00", false]
 
 5. **NetPath agent placement** -- NetPath measures path from the probe location. Place agents at the source of user traffic, not at the data center.
 
-6. **Module licensing confusion** -- NPM, NTA, NCM, SAM are separate licenses. NTA requires flow-exporting devices. NCM requires SSH/Telnet access to devices.
+6. **Module licensing confusion** -- NPM, NTA, NCM, SAM are separate licenses unless bought as an Observability Self-Hosted tier. NTA requires flow-exporting devices. NCM requires SSH/Telnet access to devices.
 
 7. **Ignoring PerfStack** -- PerfStack is the most powerful Orion feature for cross-domain troubleshooting. Train teams to use it.
 
 ## Official Vendor Sources
 Cite and fetch only these domains for SolarWinds NPM; anything else needs owner vetting.
 - Vendor: SolarWinds
-- Domains: `documentation.solarwinds.com`, `support.solarwinds.com`
+- Domains: `documentation.solarwinds.com`, `support.solarwinds.com`, `www.solarwinds.com`, `github.com/solarwinds`
 - Key pages: https://documentation.solarwinds.com/en/success_center/orionplatform/content/core-secure-configuration.htm , https://documentation.solarwinds.com/en/success_center/orionplatform/content/core-encrypt-database-connections-with-ssl.htm
 - Not citable: THWACK community (forum)
 

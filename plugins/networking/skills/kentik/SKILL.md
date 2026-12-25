@@ -1,12 +1,16 @@
 ---
 name: kentik
-description: "Expert coverage of Kentik network observability platform: large-scale flow analytics, BGP monitoring, DDoS detection and mitigation, Kentik NMS, Kentik Map, AI-powered insights, natural language queries, and REST API automation. Use for \"Kentik\", \"flow analytics\", \"NetFlow analyzer\", \"Kentik NMS\", \"Kentik Map\", \"DDoS detection\", \"BGP monitoring\", \"Kentik API\", \"network observability\". Do NOT use for cross-vendor comparison, platform selection, or category-wide architecture -- use the `network-monitoring` skill."
+description: "Expert coverage of Kentik network observability platform: large-scale flow analytics, BGP monitoring, DDoS detection and mitigation, Kentik NMS, Kentik Map, AI Advisor natural language investigation, and API automation. Use for \"Kentik\", \"flow analytics\", \"NetFlow analyzer\", \"Kentik NMS\", \"Kentik Map\", \"DDoS detection\", \"BGP monitoring\", \"Kentik API\", \"network observability\". Do NOT use for cross-vendor comparison, platform selection, or category-wide architecture -- use the `network-monitoring` skill."
 license: MIT
 ---
 
 # Kentik
 
-This skill covers the Kentik network observability platform. Areas of expertise include:
+This skill covers the Kentik network observability platform.
+
+**Current state (as of December 2026):** SaaS. Main product areas are Traffic (Data Explorer), NMS, Synthetics, Alerting/DDoS, Cloud, and the AI Advisor assistant; collection runs through the Universal Agent and Kentik agents. APIs are at generation v6; Kentik lists v5 as deprecated/discontinued since January 2025. Monthly release notes are on kb.kentik.com ([September 2026](https://kb.kentik.com/docs/september-2026.md)).
+
+Areas of expertise include:
 
 - Large-scale flow analytics (NetFlow v5/v9, IPFIX, sFlow, VPC Flow Logs, eBPF)
 - Flow enrichment with BGP AS path, GeoIP, RPKI, custom tags
@@ -15,9 +19,9 @@ This skill covers the Kentik network observability platform. Areas of expertise 
 - BGP route monitoring, hijack detection, and route leak alerting
 - Kentik NMS (SNMP device monitoring integrated with flow data)
 - Kentik Map (automated topology from flow + BGP + SNMP)
-- AI Insights ("What Changed?" analysis, natural language queries)
+- AI Advisor (natural-language investigation and runbooks)
 - Synthetic monitoring (built-in active probing)
-- REST API, webhooks, Python SDK, Terraform provider
+- v6 gRPC/REST APIs, webhooks, Terraform providers
 
 ## How to Approach Tasks
 
@@ -26,7 +30,7 @@ This skill covers the Kentik network observability platform. Areas of expertise 
    - **DDoS** -- Detection tuning, mitigation integration, alert configuration
    - **BGP** -- Route monitoring, hijack detection, path analysis
    - **Infrastructure** -- Kentik NMS SNMP polling, Kentik Map topology
-   - **Automation** -- REST API, webhooks, Terraform, Python SDK
+   - **Automation** -- v6 APIs, webhooks, Terraform
 
 2. **Identify data sources** -- Which flow protocols are available (NetFlow, sFlow, IPFIX, VPC Flow Logs)? Are BGP feeds configured? Is SNMP polling enabled?
 
@@ -84,8 +88,8 @@ Flow Record = {
 ### Automated Mitigation
 - **RTBH (Remote Triggered Black Hole)**: Announce /32 route to null via BGP community
 - **Flowspec**: BGP Flowspec rules for granular traffic filtering
-- **A10 Networks**: API integration for scrubbing center activation
-- **Radware DefensePro**: API-triggered mitigation
+- **Adaptive Flowspec**: Flowspec rules adapted to the observed attack
+- **Third-party platforms**: for example A10, Radware and Cloudflare ([mitigation overview](https://kb.kentik.com/v4/Ga10.htm))
 - **Custom webhook**: Trigger any external system via HTTP POST
 
 ### Mitigation Workflow
@@ -124,7 +128,9 @@ SNMP-based device monitoring integrated with flow analytics:
 - **SNMP polling**: Device CPU, memory, interface utilization, error counters
 - **Auto-discovery**: Discover devices and interfaces via SNMP walk
 - **Correlation**: Overlay device metrics on flow analytics dashboards
-- **IP address search**: Find IP assignments across devices (2025 feature)
+- **IP address search**: Find IP assignments across devices
+- **Traps, syslog and configuration backup**: Traps and syslog appear in Device Details; config backup covers a growing set of platforms
+- **Retention**: NMS data is kept 390 days by default
 - **Kentik Map**: Automated network topology from SNMP + flow + BGP data
 
 ### Kentik Map
@@ -134,22 +140,12 @@ SNMP-based device monitoring integrated with flow analytics:
 - Device health overlay from SNMP polling
 - Interactive: click device for drill-down to flow analytics
 
-## AI Insights
+## AI Advisor
 
-### "What Changed?" Analysis
-- ML-powered root cause analysis for traffic anomalies
-- Automatically identifies top contributing dimensions to any anomaly:
-  - Which ASN contributed the most change?
-  - Which source/destination prefix?
-  - Which application/port?
-  - Which device/interface?
-- Reduces mean time to identify (MTTI) from hours to seconds
-
-### Natural Language Queries
-- AI-powered conversational interface for flow data
-- Example: "Show me top talkers to AWS from the New York site in the last hour"
-- Translates to optimized flow queries behind the scenes
-- Accessible from dashboard and API
+- Conversational assistant for investigating network data in natural language, with chat history and shareable answer links
+- Runbooks capture repeatable investigations, with role-based access control
+- Available programmatically through the v6 AI Advisor API (`/ai_advisor/v202511/chat`)
+- Treat its answers as leads: confirm root cause in Data Explorer before acting
 
 ### Saved Queries and Dashboards
 - Save complex queries as reusable views
@@ -159,65 +155,38 @@ SNMP-based device monitoring integrated with flow analytics:
 
 ## Synthetic Monitoring
 
-- Built-in active probing capability (added alongside flow analytics)
-- HTTP, TCP, ICMP synthetic tests
-- Agent-based (deploy Kentik agents at sites)
-- Correlate synthetic results with flow analytics
-- Measure: latency, jitter, packet loss, availability
+- Active testing from Kentik-managed global agents and customer-deployed private agents
+- API test types: IP, hostname, network grid, network mesh, agent-to-agent (with throughput), URL (HTTP/API), page load, DNS server, DNS grid and flow-based autonomous tests
+- BGP monitoring has its own API
+- Correlate synthetic results with flow analytics: latency, jitter, packet loss, availability
 
 ## API
 
-### REST API
-- Base URL: `https://api.kentik.com/api/v5/`
-- Authentication: API token in `X-CH-Auth-Email` and `X-CH-Auth-API-Token` headers
+### Versions
+- **v6** -- Current generation: gRPC with REST/JSON equivalents. Schemas and OpenAPI files are at https://github.com/kentik/api-schema-public
+- **v5** -- Legacy REST API (`https://api.kentik.com/api/v5/`, EU `https://api.kentik.eu/api/v5/`), listed as deprecated/discontinued since January 2025. Do not build new integrations on it
+- **v6 base URL** -- `https://grpc.api.kentik.com` (EU: `https://grpc.api.kentik.eu`)
+- **Authentication** -- `X-CH-Auth-Email` and `X-CH-Auth-API-Token` headers
+- **Rate limits** -- Separate limits for query and non-query calls; over the hard limit returns HTTP 429 ([API overview](https://kb.kentik.com/docs/apis-overview.md))
 
-### Key Endpoints
-```
-GET  /devices              # List monitored devices
-POST /query/topXdata       # Ad-hoc flow query
-GET  /alerting/policies    # List alert policies
-POST /alerting/policies    # Create alert policy
-GET  /bgp/routes           # BGP route data
-GET  /synthetics/tests     # Synthetic test list
-POST /tags                 # Manage custom tags
-```
+Each v6 service carries its own version in the path (`v<YYYYMM>`, optionally `alpha`/`beta`). Never use alpha APIs in production.
 
-### Query API
-The query API is the core power of Kentik:
-```json
-POST /query/topXdata
-{
-  "queries": [{
-    "query": {
-      "metric": "bytes",
-      "dimension": ["src_ip", "dst_ip"],
-      "filters": {
-        "connector": "All",
-        "filterGroups": [{
-          "connector": "All",
-          "filters": [{
-            "filterField": "dst_port",
-            "operator": "=",
-            "filterValue": "443"
-          }]
-        }]
-      },
-      "lookback_seconds": 3600,
-      "topx": 20
-    }
-  }]
-}
+### Example v6 REST Paths
+```
+GET  /device/v202504beta2/device          # List devices
+GET  /synthetics/v202309/tests            # Synthetic tests
+GET  /bgp_monitoring/v202210/monitors     # BGP monitors
+GET  /flow_tag/v202404alpha1/tag          # Flow tags
+GET  /label/v202210/labels                # Labels
+POST /ai_advisor/v202511/chat             # AI Advisor
 ```
 
-### Terraform Provider
-- `kentik/kentik` provider on Terraform Registry
-- Manage: devices, tags, alert policies, synthetic tests
-- State-based management for IaC workflows
+### Flow Queries
+The public v6 schema repository has no flow query service. Existing ad-hoc queries use the legacy v5 `POST /query/topXdata`; confirm the supported path with Kentik before building on it, and consider Kentik Firehose for full data extraction.
 
-### Python SDK
-- `kentik-api` package on PyPI
-- Wraps REST API with Python objects
-- Use cases: automated device onboarding, custom reporting, alert integration
+### Infrastructure as Code and SDKs
+- Terraform providers published by Kentik include `kentik/kentik-cloudexport` (cloud exports) and `kentik/kentik-synthetics` (synthetic tests and agents). Check their release dates before adopting them
+- The `kentik-api` package on PyPI (1.0.7, released 2023) predates the current APIs
 
 ## Common Pitfalls
 
@@ -229,7 +198,7 @@ POST /query/topXdata
 
 4. **DDoS thresholds too tight** -- Initial baseline period needs 2+ weeks of data. Tight thresholds during learning cause false positives.
 
-5. **Not using "What Changed?"** -- Manual query iteration is slow. Use AI Insights first to identify the dominant dimension, then drill down.
+5. **Manual-only triage** -- Query-by-query iteration is slow. Start with AI Advisor to find the dominant dimension, then verify in Data Explorer.
 
 6. **VPC Flow Log gaps** -- Cloud flow logs may have sampling, delay, or missing fields depending on provider. Verify completeness before relying for billing or security.
 
@@ -238,12 +207,12 @@ POST /query/topXdata
 ## Official Vendor Sources
 Cite and fetch only these domains for Kentik; anything else needs owner vetting.
 - Vendor: Kentik
-- Domains: `kb.kentik.com`, `www.kentik.com`, `trust.kentik.com`
+- Domains: `kb.kentik.com`, `www.kentik.com`, `trust.kentik.com`, `github.com/kentik`
 - Key pages: https://kb.kentik.com/docs/security-overview, https://kb.kentik.com/v1/docs/credentials-vault, https://kb.kentik.com/v1/docs/kentik-proxy-agent
 
 ## Post-Quantum Cryptography (PQC)
 
-As of 2026-12, no PQC statement was found in Kentik documentation. Kentik is SaaS, so PQC for the portal and `api.kentik.com` is decided by Kentik's TLS front end. Agents (kproxy, synthetics agents) use their own TLS stacks. NetFlow/IPFIX/sFlow export from devices is unencrypted UDP, and SNMPv3 polling uses symmetric crypto only.
+As of 2026-12, no PQC statement was found in Kentik documentation. Kentik is SaaS, so PQC for the portal and `api.kentik.com` is decided by Kentik's TLS front end. Agents (Universal Agent, kproxy, synthetics agents) use their own TLS stacks. NetFlow/IPFIX/sFlow export from devices is unencrypted UDP, and SNMPv3 polling uses symmetric crypto only.
 
 - **Check the endpoints yourself:** `openssl s_client -groups X25519MLKEM768 -tls1_3 -connect api.kentik.com:443` (OpenSSL 3.5+) shows whether hybrid ML-KEM is negotiated.
 - **Keep flow export on private paths** or send it through a local kproxy, so only the kproxy-to-Kentik TLS link crosses the internet. Keep agents updated so they pick up newer TLS stacks.

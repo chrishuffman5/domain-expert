@@ -6,7 +6,11 @@ license: MIT
 
 # PRTG Network Monitor
 
-This skill covers PRTG Network Monitor by Paessler. Areas of expertise include:
+This skill covers PRTG Network Monitor by Paessler.
+
+**Current release (as of December 2026):** PRTG 26.4.126 on the stable channel (build 26.4.126.1836, released November 23, 2026). PRTG is sold as a subscription by sensor count. Check the [stable release notes](https://www.paessler.com/prtg/history/stable) before quoting a version.
+
+Areas of expertise include:
 
 - Sensor-based monitoring model and licensing
 - Auto-discovery and device templates
@@ -44,15 +48,20 @@ Everything monitored in PRTG is a **sensor**. One sensor monitors one metric on 
 - 1 NetFlow receiver = monitors flow data from 1 source = 1 sensor
 
 ### Licensing Tiers
-| Tier | Sensors | Use Case |
+Paid licenses are subscriptions, billed annually. Get current prices from the [pricing page](https://www.paessler.com/pricing).
+
+| License | Sensors | Notes |
 |---|---|---|
-| Free | 100 | Small network, evaluation |
-| 500 | 500 | Small business |
-| 1,000 | 1,000 | SMB |
-| 2,500 | 2,500 | Mid-market |
-| 5,000 | 5,000 | Enterprise |
-| XL1 / XL5 | 10,000 / 50,000 | Large enterprise |
-| Unlimited | No cap | Largest deployments |
+| Freeware Edition | 100 | About 10 devices |
+| Trial Edition | Unrestricted | 30 days |
+| PRTG 500 | 500 | About 50 devices |
+| PRTG 1000 | 1,000 | About 100 devices |
+| PRTG 2500 | 2,500 | About 250 devices |
+| PRTG 5000 | 5,000 | About 500 devices |
+| PRTG 10000 | 10,000 | About 1,000 devices |
+| PRTG Enterprise Monitor | Separate edition | For more than 1,000 devices |
+
+Paessler also lists PRTG MSP and PRTG OT editions.
 
 ### Sensor Count Optimization
 - Disable auto-discovered sensors you don't need (each interface is a sensor)
@@ -121,7 +130,7 @@ Pre-defined sensor configurations for common device types:
 |---|---|
 | HTTP | URL availability and response time |
 | HTTP Advanced | Response content verification (regex) |
-| HTTP Full Web Page | Full page load time (all resources) |
+| HTTP Full Web Page | Full page load time (all resources). Deprecated in 26.3; do not use for new deployments |
 | SSL Certificate | Certificate expiry and validity |
 | REST Custom | REST API endpoint with assertions |
 
@@ -137,9 +146,10 @@ Pre-defined sensor configurations for common device types:
 ## Architecture
 
 ### On-Premises
-- **Core Server** -- Windows Server (2016/2019/2022); runs PRTG Core Service
+- **Core Server** -- Windows Server 2016/2019/2022/2025 or Windows 10/11 (Server Core and Minimal Server Interface are not officially supported); runs PRTG Core Service
 - **Local Probe** -- Runs on Core Server; monitors local network
-- **Remote Probes** -- Windows agents deployed at remote sites; connect to Core Server over TLS
+- **Remote Probes** -- Classic remote probes are Windows services at remote sites that connect to the Core Server (TCP 23560). The separate multi-platform probe connects over QUIC or TCP (port 23563) and cannot join a cluster
+- **Failover Cluster** -- Built-in active-active clustering of up to five core servers (one master, four failover nodes; TCP 23570). Not available in PRTG Hosted Monitor
 - **Database** -- Embedded database (proprietary); no external SQL required
 - **Web Interface** -- Built-in web server; HTTPS
 
@@ -237,7 +247,7 @@ Level 4: Not acknowledged in 60 minutes --> Email to IT director
 ## API
 
 ### HTTP API
-PRTG provides an HTTP-based API for automation:
+PRTG provides an HTTP-based API for automation. A newer API v2 is shipped alongside it; several v2 endpoints were removed and replaced in 26.4.126, so check the release notes before upgrading v2 clients.
 
 ```
 # Get sensor details
@@ -252,8 +262,11 @@ GET /api/pause.htm?id=2001&action=1&apitoken=xxx
 # Get sensor data (historic)
 GET /api/historicdata.json?id=2001&avg=3600&sdate=2026-04-01&edate=2026-04-08&apitoken=xxx
 
-# Add sensor (clone from template)
-GET /api/duplicateobject.htm?id=2001&name=NewSensor&host=DeviceID&apitoken=xxx
+# Add sensor (clone an existing one onto a target device; clones start paused)
+GET /api/duplicateobject.htm?id=2001&name=NewSensor&targetid=3001&apitoken=xxx
+
+# Pause for a fixed number of minutes
+GET /api/pauseobjectfor.htm?id=2001&pausemsg=Maintenance&duration=60&apitoken=xxx
 
 # Set object property
 GET /api/setobjectproperty.htm?id=2001&name=interval&value=300&apitoken=xxx
@@ -276,7 +289,7 @@ GET /api/setobjectproperty.htm?id=2001&name=interval&value=300&apitoken=xxx
 
 2. **WMI performance** -- WMI polling is resource-intensive on both PRTG and the target Windows host. Prefer SNMP for network devices; use WMI only for Windows-specific metrics.
 
-3. **Remote probe connectivity** -- Remote probes need outbound TLS (port 23560) to Core Server. Firewalls blocking this port cause probe disconnection and data gaps.
+3. **Remote probe connectivity** -- Classic remote probes need to reach TCP 23560 on the Core Server. Firewalls blocking this port cause probe disconnection and data gaps.
 
 4. **Polling interval too aggressive** -- Default 60-second interval is unnecessary for most sensors. Use 5-minute intervals for capacity metrics, 60 seconds only for critical availability.
 
@@ -284,14 +297,14 @@ GET /api/setobjectproperty.htm?id=2001&name=interval&value=300&apitoken=xxx
 
 6. **Map performance** -- Maps with hundreds of live sensor overlays can be slow. Break large networks into multiple focused maps.
 
-7. **Flow sensor licensing** -- NetFlow/IPFIX/sFlow sensors count toward sensor limit AND may require additional flow sensor license tier. Verify licensing before deploying flow sensors.
+7. **Deprecated sensors** -- HTTP Full Web Page and SSH Disk Free are deprecated and Common SaaS is discontinued as of 26.3. Replace them before they are removed.
 
-8. **Single Core Server** -- PRTG on-premises has no native Core Server HA. Plan for server-level HA (VM HA, clustering) or use PRTG Hosted Monitor for managed availability.
+8. **Cluster sizing** -- Each failover cluster node monitors independently, so target load multiplies. As a rule of thumb each added node halves the usable sensor count, and more than 5,000 sensors per cluster is not officially supported. Make configuration changes on the primary master only.
 
 ## Official Vendor Sources
 Cite and fetch only these domains for PRTG; anything else needs owner vetting.
 - Vendor: Paessler
-- Domains: `www.paessler.com`
+- Domains: `www.paessler.com`, `manuals.paessler.com`
 - Key pages: https://www.paessler.com/manuals/prtg/system_website_settings , https://www.paessler.com/manuals/prtg/probes_settings , https://www.paessler.com/manuals/prtg/remote_probes_and_multiple_probes
 - Not citable: `kb.paessler.com` (question-and-answer knowledge base; treated as a forum)
 
