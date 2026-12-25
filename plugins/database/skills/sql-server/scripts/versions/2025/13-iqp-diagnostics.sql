@@ -64,7 +64,7 @@ ORDER BY name;
 
 /*------------------------------------------------------------------------------
   Section 2: Memory Grant Feedback Analysis
-  Plans with memory grant feedback (feature_id = 1).
+  Plans with memory grant feedback (feature_id = 2).
 ------------------------------------------------------------------------------*/
 SELECT
     pf.plan_id,
@@ -85,7 +85,7 @@ INNER JOIN sys.query_store_query_text AS qsqt
     ON qsq.query_text_id = qsqt.query_text_id
 LEFT JOIN sys.query_store_runtime_stats AS qsrs
     ON qsp.plan_id = qsrs.plan_id
-WHERE pf.feature_id = 1                             -- Memory Grant Feedback
+WHERE pf.feature_id = 2                             -- Memory Grant Feedback
 ORDER BY pf.plan_id;
 
 /*------------------------------------------------------------------------------
@@ -117,7 +117,7 @@ ORDER BY pf.plan_id;
 
 /*------------------------------------------------------------------------------
   Section 4: CE Feedback Analysis
-  Plans with cardinality estimation feedback (feature_id = 2).
+  Plans with cardinality estimation feedback (feature_id = 1).
   NEW in 2025: CE Feedback for Expressions (calculated columns, conversions).
 ------------------------------------------------------------------------------*/
 SELECT
@@ -139,7 +139,7 @@ INNER JOIN sys.query_store_query_text AS qsqt
     ON qsq.query_text_id = qsqt.query_text_id
 LEFT JOIN sys.query_store_runtime_stats AS qsrs
     ON qsp.plan_id = qsrs.plan_id
-WHERE pf.feature_id = 2                             -- CE Feedback
+WHERE pf.feature_id = 1                             -- CE Feedback
 ORDER BY pf.plan_id;
 
 /*------------------------------------------------------------------------------
@@ -252,7 +252,7 @@ INNER JOIN sys.query_store_query AS qsq
     ON qsp.query_id = qsq.query_id
 INNER JOIN sys.query_store_query_text AS qsqt
     ON qsq.query_text_id = qsqt.query_text_id
-WHERE qsp.has_batch_mode_operator = 1
+WHERE TRY_CAST(qsp.query_plan AS NVARCHAR(MAX)) LIKE N'%EstimatedExecutionMode="Batch"%'
 ORDER BY qsrs.avg_duration DESC;
 
 /*------------------------------------------------------------------------------

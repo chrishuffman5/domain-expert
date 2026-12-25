@@ -111,7 +111,7 @@ BEGIN
             p.plan_id                               AS dispatcher_plan_id,
             p.query_id                              AS dispatcher_query_id,
             qt.query_sql_text                       AS dispatcher_sql_text,
-            p.plan_type_desc                        AS plan_type,               -- NEW in 2022: 'Dispatcher' vs 'Variant'
+            p.plan_type_desc                        AS plan_type,               -- NEW in 2022: 'Dispatcher Plan' vs 'Query Variant Plan'
             COUNT(DISTINCT qv.query_variant_query_id) AS variant_count
         FROM sys.query_store_plan AS p
         INNER JOIN sys.query_store_query AS q
@@ -120,7 +120,7 @@ BEGIN
             ON q.query_text_id = qt.query_text_id
         LEFT JOIN sys.query_store_query_variant AS qv                           -- NEW in 2022
             ON qv.parent_query_id = q.query_id
-        WHERE p.plan_type_desc = 'Dispatcher'                                   -- NEW in 2022
+        WHERE p.plan_type_desc = 'Dispatcher Plan'                                   -- NEW in 2022
         GROUP BY p.plan_id, p.query_id, qt.query_sql_text, p.plan_type_desc
     )
     SELECT

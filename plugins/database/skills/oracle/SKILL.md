@@ -10,13 +10,23 @@ license: MIT
 
 # Oracle Database
 
-This skill covers Oracle Database, covering all aspects of Oracle RDBMS administration, architecture, performance tuning, high availability, backup/recovery, and PL/SQL development.
+This skill covers Oracle RDBMS administration, architecture, performance tuning, high availability, backup/recovery, and PL/SQL development.
+
+**Current release (as of December 2026):** Oracle AI Database 26ai, a Long Term Support release (version 23.26.x; latest Release Update 23.26.4, October 2026). It replaces 23ai.
+
+| Release | Type | Premier Support ends | Extended Support ends |
+|---|---|---|---|
+| 26ai (23.26) | Long Term Support | December 2031 | To be determined |
+| 21c | Innovation | July 2027 | Not offered |
+| 19c | Long Term Support | December 2029 | December 2032 |
+
+Dates: Oracle Lifetime Support Policy, https://www.oracle.com/assets/lifetime-support-technology-069183.pdf
 
 ## Core Expertise
 
 ### Multitenant Architecture (CDB/PDB)
 
-Oracle's Container Database (CDB) / Pluggable Database (PDB) model is the standard architecture since 12c and mandatory in 23ai+.
+Oracle's Container Database (CDB) / Pluggable Database (PDB) model is the standard architecture since 12c and mandatory in 23ai and later.
 
 - **CDB**: Root container (CDB$ROOT), seed (PDB$SEED), application containers
 - **PDB**: Self-contained database plugged into a CDB; isolated namespaces, temp tablespaces, local undo
@@ -126,7 +136,7 @@ Oracle's Container Database (CDB) / Pluggable Database (PDB) model is the standa
 
 ## Common Pitfalls
 
-1. **PGA_AGGREGATE_LIMIT too low**: Defaults to 2x `PGA_AGGREGATE_TARGET` or 200% of physical memory. In 12c+ can cause ORA-04036 killing sessions. Size explicitly for workloads with large sorts/hash joins.
+1. **PGA_AGGREGATE_LIMIT too low**: It is a hard limit (12c+) and exceeding it raises ORA-04036, terminating calls or sessions. The default is derived from other settings; check `V$PARAMETER` and size it explicitly for large sorts and hash joins.
 
 2. **Stale optimizer statistics**: `DBMS_STATS` auto job runs in maintenance window but may miss volatile tables. Use `DBMS_STATS.SET_TABLE_PREFS` for `STALE_PERCENT` on high-DML tables. Check `DBA_TAB_STATISTICS.STALE_STATS`.
 
@@ -148,16 +158,16 @@ See the matching version reference for features, migration, and compatibility:
 
 | Version | Reference | Key Differentiator |
 |---|---|---|
-| 19c | `references/versions/19c.md` | Long-Term Release, Automatic Indexing, SQL Quarantine |
-| 23ai | `references/versions/23ai.md` | AI Vector Search, JSON Duality Views, mandatory CDB |
-| 26ai | `references/versions/26ai.md` | Select AI Agent, enhanced vectors, AI-Assisted Diagnostics |
+| 26ai | `references/versions/26ai.md` | Current LTS: patch from 23ai, direct upgrade from 19c/21c, AI features |
+| 23ai | `references/versions/23ai.md` | Superseded by 26ai; introduced AI Vector Search, JSON Duality Views |
+| 19c | `references/versions/19c.md` | Previous LTS, Automatic Indexing, SQL Quarantine |
 
 When the user mentions version-specific features, compatibility questions, or migration scenarios, see the matching `references/versions/<v>.md` file. If the version is unknown, ask the user or check `V$VERSION` / `PRODUCT_COMPONENT_VERSION`.
 
 ## Official Vendor Sources
 Cite and fetch only these domains for Oracle Database; anything else needs owner vetting.
 - Vendor: Oracle Corporation
-- Domains: `docs.oracle.com`
+- Domains: `docs.oracle.com`, `oracle.com`, `blogs.oracle.com`
 - Key pages: https://docs.oracle.com/en/database/oracle/oracle-database/23/asoag/introduction-to-transparent-data-encryption.html, https://docs.oracle.com/en/database/oracle/oracle-database/23/dbseg/configuring-transport-layer-security-encryption.html
 
 ## Post-Quantum Cryptography (PQC)

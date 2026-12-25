@@ -172,7 +172,7 @@ aws elasticache describe-cache-engine-versions --engine memcached
 ```bash
 aws elasticache describe-cache-engine-versions \
   --engine valkey \
-  --engine-version 7.2 \
+  --engine-version 9.0 \
   --query 'CacheEngineVersions[].{Version:EngineVersion,Family:CacheParameterGroupFamily}'
 ```
 
@@ -219,7 +219,7 @@ aws elasticache describe-cache-parameters \
 ```bash
 # Get default values
 aws elasticache describe-cache-parameters \
-  --cache-parameter-group-name default.valkey8.0 \
+  --cache-parameter-group-name default.valkey8 \
   --query 'Parameters[].{Name:ParameterName,Value:ParameterValue}' \
   --output json > /tmp/defaults.json
 
@@ -1315,7 +1315,7 @@ aws elasticache describe-reserved-cache-nodes-offerings \
 
 ```bash
 aws memorydb describe-reserved-nodes \
-  --query 'ReservedNodes[].{ID:ReservedNodeId,NodeType:NodeType,Count:NodeCount,Duration:Duration,Offering:OfferingType,State:State}' \
+  --query 'ReservedNodes[].{ID:ReservationId,NodeType:NodeType,Count:NodeCount,Duration:Duration,Offering:OfferingType,State:State}' \
   --output table
 ```
 

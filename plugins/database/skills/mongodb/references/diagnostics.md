@@ -61,8 +61,8 @@ db.serverBuildInfo()
 // Feature compatibility version (FCV) -- determines available features
 db.adminCommand({ getParameter: 1, featureCompatibilityVersion: 1 })
 
-// Set FCV (required step during upgrade)
-db.adminCommand({ setFeatureCompatibilityVersion: "7.0" })
+// Set FCV after every member runs the new binaries (7.0+ requires confirm: true)
+db.adminCommand({ setFeatureCompatibilityVersion: "9.0", confirm: true })
 ```
 
 ### 1.4 Database Statistics
@@ -89,8 +89,12 @@ db.stats(1024 * 1024)  // sizes in MB
 
 ### 1.5 Collection Statistics
 
+The `collStats` command and `db.collection.stats()` are deprecated since 6.2; prefer the `$collStats` stage for new tooling.
+
 ```javascript
-// Detailed collection stats
+db.orders.aggregate([{ $collStats: { storageStats: {}, latencyStats: {} } }])
+
+// Shell helper (deprecated, still works)
 db.orders.stats()
 
 // Specific fields
@@ -102,7 +106,7 @@ db.orders.stats().totalIndexSize  // Total index size
 db.orders.stats().indexSizes      // Size per index
 
 // All collections sorted by size
-db.getCollectionNames().forEach(c => {
+db.getCollectionInfos({ type: "collection" }, { nameOnly: true }).map(i => i.name).filter(n => !n.startsWith("system.")).forEach(c => {
   const s = db.getCollection(c).stats();
   print(`${c}: docs=${s.count}, dataSize=${(s.size/1024/1024).toFixed(1)}MB, storageSize=${(s.storageSize/1024/1024).toFixed(1)}MB, indexes=${s.nindexes}, indexSize=${(s.totalIndexSize/1024/1024).toFixed(1)}MB`);
 })
@@ -321,18 +325,17 @@ rs.status().members.filter(m => m.stateStr === "SECONDARY").forEach(m => {
 
 ```javascript
 // Oplog details
-use local
-db.oplog.rs.stats()
+const local = db.getSiblingDB("local");
 
 // Oplog size in MB
-const oplogStats = db.oplog.rs.stats();
+const oplogStats = local.oplog.rs.stats();
 print(`Oplog size: ${(oplogStats.maxSize / 1024 / 1024).toFixed(0)} MB`);
 print(`Oplog used: ${(oplogStats.size / 1024 / 1024).toFixed(0)} MB`);
 
 // First and last oplog entries (oplog time window)
-const first = db.oplog.rs.find().sort({ $natural: 1 }).limit(1).next();
-const last = db.oplog.rs.find().sort({ $natural: -1 }).limit(1).next();
-const windowHours = (last.ts.getTime() - first.ts.getTime()) / 3600;
+const first = local.oplog.rs.find().sort({ $natural: 1 }).limit(1).next();
+const last = local.oplog.rs.find().sort({ $natural: -1 }).limit(1).next();
+const windowHours = (last.ts.t - first.ts.t) / 3600;
 print(`Oplog window: ${windowHours.toFixed(1)} hours`);
 
 // Resize oplog at runtime (3.6+)
@@ -372,11 +375,11 @@ rs.freeze(300)  // freeze for 300 seconds
 ```javascript
 // Replication-specific server status
 db.serverStatus().repl
-// { setName, ismaster, secondary, primary, hosts, me, electionId, ... }
+// { setName, isWritablePrimary, secondary, primary, hosts, me, electionId, ... }
 
-// Replication buffer (oplog fetcher)
+// Replication buffers (8.0+ reports separate write and apply buffers)
 db.serverStatus().metrics.repl.buffer
-// { count, maxSizeBytes, sizeBytes }
+// { write: { count, sizeBytes, maxSizeBytes }, apply: { count, sizeBytes, maxSizeBytes } }
 
 // Replication apply batch stats
 db.serverStatus().metrics.repl.apply
@@ -388,7 +391,7 @@ db.serverStatus().metrics.repl.network
 ```
 
 **Look for:**
-- `buffer.sizeBytes` near `buffer.maxSizeBytes`: secondary cannot apply ops fast enough
+- `buffer.apply.sizeBytes` near `buffer.apply.maxSizeBytes`: secondary cannot apply ops fast enough
 - `apply.batches.totalMillis / apply.batches.num` increasing: apply getting slower
 
 ---
@@ -404,15 +407,15 @@ sh.status()
 // Verbose (shows chunk distribution)
 sh.status(true)
 
-// JSON format with more detail
+// Balancer mode and current round
 db.adminCommand({ balancerStatus: 1 })
 ```
 
 ### 4.2 Balancer Status
 
 ```javascript
-// Is the balancer running?
-sh.balancerStatus()
+// Run against mongos
+db.adminCommand({ balancerStatus: 1 })
 
 // Balancer state (on/off)
 sh.getBalancerState()
@@ -432,35 +435,33 @@ db.getSiblingDB("config").settings.updateOne(
 )
 ```
 
-### 4.3 Chunk Distribution
+### 4.3 Data Distribution
+
+`config.chunks` is keyed by collection UUID, not namespace. The balancer balances data size, not chunk count (6.0.3+), so check size per shard first.
 
 ```javascript
-// Chunk count per shard for each collection
-db.getSiblingDB("config").chunks.aggregate([
-  { $group: { _id: { ns: "$ns", shard: "$shard" }, count: { $sum: 1 } } },
-  { $sort: { "_id.ns": 1, "_id.shard": 1 } }
+// Size and orphan counts per shard
+db.getSiblingDB("admin").aggregate([
+  { $shardedDataDistribution: {} },
+  { $match: { ns: "mydb.orders" } }
 ])
 
-// Chunk count per shard for a specific collection
+// Chunk ranges and counts for one collection
+const uuid = db.getSiblingDB("config").collections.findOne({ _id: "mydb.orders" }).uuid;
 db.getSiblingDB("config").chunks.aggregate([
-  { $match: { ns: "mydb.orders" } },
+  { $match: { uuid: uuid } },
   { $group: { _id: "$shard", count: { $sum: 1 } } },
   { $sort: { count: -1 } }
 ])
+db.getSiblingDB("config").chunks.find({ uuid: uuid }, { min: 1, max: 1, shard: 1, _id: 0 }).sort({ min: 1 })
 
-// Find jumbo chunks (cannot be split)
+// Jumbo chunks
 db.getSiblingDB("config").chunks.find({ jumbo: true })
-
-// Chunk ranges for a collection
-db.getSiblingDB("config").chunks.find(
-  { ns: "mydb.orders" },
-  { min: 1, max: 1, shard: 1, _id: 0 }
-).sort({ min: 1 })
 ```
 
 **Concern if:**
-- One shard has significantly more chunks than others (imbalanced distribution)
-- Jumbo chunks exist (indicates low-cardinality shard key or data skew)
+- Shards differ by more than three times the range size (384MB at the 128MB default) for a collection and the balancer is not moving data
+- Jumbo chunks exist (low-cardinality shard key or data skew)
 
 ### 4.4 Migration Activity
 
@@ -482,16 +483,14 @@ db.getSiblingDB("config").changelog.find(
 ### 4.5 Orphaned Documents
 
 ```javascript
-// Check for orphaned documents on a shard (run on each shard)
-// Orphans are documents left behind after a failed migration
-db.orders.find().hint({ _id: 1 }).count()  // All documents on this shard
-// Compare with expected count from config.chunks ranges
+// Orphaned documents per shard (run on mongos)
+db.getSiblingDB("admin").aggregate([
+  { $shardedDataDistribution: {} },
+  { $match: { ns: "mydb.orders" } },
+  { $project: { "shards.shardName": 1, "shards.numOrphanedDocs": 1 } }
+])
 
-// Shard-level stats
-db.orders.stats().shards  // Per-shard counts for sharded collections
-
-// Clean up orphans (4.4+, runs automatically via range deleter)
-db.adminCommand({ cleanupOrphaned: "mydb.orders" })
+// The range deleter removes orphans automatically; cleanupOrphaned is deprecated (8.0).
 ```
 
 ### 4.6 Shard Key Analysis
@@ -644,8 +643,8 @@ db.adminCommand({ getLog: "global" }).log.filter(entry => {
   } catch(e) { return false; }
 }).slice(-20).forEach(entry => print(entry))
 
-// Set slow query threshold (default: 100ms)
-db.adminCommand({ setParameter: 1, slowOpThresholdMs: 50 })
+// Set slow query threshold (default: 100ms) without enabling the profiler
+db.setProfilingLevel(0, { slowms: 50 })
 
 // Set per-component log verbosity
 db.adminCommand({ setParameter: 1, logComponentVerbosity: {
@@ -684,7 +683,7 @@ db.adminCommand({
 db.orders.getIndexes()
 
 // All indexes in the database
-db.getCollectionNames().forEach(c => {
+db.getCollectionInfos({ type: "collection" }, { nameOnly: true }).map(i => i.name).filter(n => !n.startsWith("system.")).forEach(c => {
   const indexes = db.getCollection(c).getIndexes();
   print(`\n=== ${c} (${indexes.length} indexes) ===`);
   indexes.forEach(idx => print(`  ${idx.name}: ${JSON.stringify(idx.key)}`));
@@ -708,7 +707,7 @@ db.orders.aggregate([{ $indexStats: {} }]).forEach(idx => {
 })
 
 // Find unused indexes across all collections
-db.getCollectionNames().forEach(c => {
+db.getCollectionInfos({ type: "collection" }, { nameOnly: true }).map(i => i.name).filter(n => !n.startsWith("system.")).forEach(c => {
   db.getCollection(c).aggregate([{ $indexStats: {} }]).forEach(idx => {
     if (idx.accesses.ops === 0 && idx.name !== "_id_") {
       print(`UNUSED: ${c}.${idx.name}`);
@@ -729,7 +728,7 @@ Object.entries(stats.indexSizes).forEach(([name, size]) => {
 })
 
 // All collection index sizes
-db.getCollectionNames().forEach(c => {
+db.getCollectionInfos({ type: "collection" }, { nameOnly: true }).map(i => i.name).filter(n => !n.startsWith("system.")).forEach(c => {
   const s = db.getCollection(c).stats();
   if (s.totalIndexSize > 1024 * 1024) {  // > 1MB
     print(`${c}: indexSize=${(s.totalIndexSize/1024/1024).toFixed(1)}MB, dataSize=${(s.size/1024/1024).toFixed(1)}MB, ratio=${(s.totalIndexSize/Math.max(s.size,1)).toFixed(2)}`);
@@ -772,7 +771,7 @@ function findRedundantIndexes(collection) {
     });
   });
 }
-db.getCollectionNames().forEach(c => findRedundantIndexes(c));
+db.getCollectionInfos({ type: "collection" }, { nameOnly: true }).map(i => i.name).filter(n => !n.startsWith("system.")).forEach(c => findRedundantIndexes(c));
 ```
 
 ### 6.6 Missing Index Suggestions
@@ -821,11 +820,8 @@ print(`Utilization: ${(conn.current / (conn.current + conn.available) * 100).toF
 ### 7.2 Connection Details by Client
 
 ```javascript
-// Connections grouped by client application/IP
-db.currentOp({ active: false, op: "" }).inprog  // idle connections
-
-// Active connections by client IP
-db.aggregate([
+// Connections (including idle) by client address
+db.getSiblingDB("admin").aggregate([
   { $currentOp: { allUsers: true, idleConnections: true } },
   { $group: { _id: "$client", count: { $sum: 1 } } },
   { $sort: { count: -1 } },
@@ -833,7 +829,7 @@ db.aggregate([
 ])
 
 // Connections by application name
-db.aggregate([
+db.getSiblingDB("admin").aggregate([
   { $currentOp: { allUsers: true, idleConnections: true } },
   { $group: { _id: "$appName", count: { $sum: 1 }, active: { $sum: { $cond: ["$active", 1, 0] } } } },
   { $sort: { count: -1 } }
@@ -847,8 +843,8 @@ db.aggregate([
 db.serverStatus().network
 // { bytesIn, bytesOut, numRequests, ... }
 
-// Service executor stats (thread pool)
-db.serverStatus().network.serviceExecutorTaskStats
+// Service executor stats (threads)
+db.serverStatus().network.serviceExecutors
 ```
 
 ---
@@ -859,7 +855,7 @@ db.serverStatus().network.serviceExecutorTaskStats
 
 ```javascript
 // Compression ratio analysis per collection
-db.getCollectionNames().forEach(c => {
+db.getCollectionInfos({ type: "collection" }, { nameOnly: true }).map(i => i.name).filter(n => !n.startsWith("system.")).forEach(c => {
   const s = db.getCollection(c).stats();
   if (s.size > 0) {
     const ratio = s.size / s.storageSize;
@@ -920,9 +916,9 @@ db.serverStatus().wiredTiger
 db.serverStatus().wiredTiger["block-manager"]
 // { "blocks read", "blocks written", "bytes read", "bytes written" }
 
-// Concurrency control
-db.serverStatus().wiredTiger.concurrentTransactions
-// { write: { out, available, totalTickets }, read: { out, available, totalTickets } }
+// Concurrency control (execution tickets; wiredTiger.concurrentTransactions before 8.0)
+db.serverStatus().queues.execution
+// { read: { out, available, totalTickets, ... }, write: { ... } }
 
 // Transaction stats
 db.serverStatus().wiredTiger.transaction
@@ -946,7 +942,7 @@ print(`Cache dirty: ${(cache["tracked dirty bytes in the cache"] / 1024/1024).to
 print(`Cache dirty %: ${(cache["tracked dirty bytes in the cache"] / cache["maximum bytes configured"] * 100).toFixed(2)}%`);
 print(`Pages read into cache: ${cache["pages read into cache"]}`);
 print(`Pages written from cache: ${cache["pages written from cache"]}`);
-print(`Pages evicted by app threads: ${cache["pages evicted by application threads"]}`);
+print(`Page evict attempts by app threads: ${cache["page evict attempts by application threads"]}`);
 print(`Unmodified pages evicted: ${cache["unmodified pages evicted"]}`);
 print(`Modified pages evicted: ${cache["modified pages evicted"]}`);
 ```
@@ -956,7 +952,7 @@ print(`Modified pages evicted: ${cache["modified pages evicted"]}`);
 |---|---|---|---|
 | Cache utilization | > 80% | > 95% | Working set exceeds cache; eviction under pressure |
 | Cache dirty % | > 10% | > 20% | Writes faster than checkpoints can flush |
-| Pages evicted by app threads | > 0 sustained | > 100/s | Application threads doing eviction work (latency impact) |
+| Page evict attempts by app threads | rising | rising quickly | Application threads doing eviction work (latency impact) |
 
 ### 9.2 WiredTiger Cache Pressure Over Time
 
@@ -969,7 +965,7 @@ function cacheSample() {
     usedGB: (c["bytes currently in the cache"] / 1024/1024/1024).toFixed(2),
     dirtyMB: (c["tracked dirty bytes in the cache"] / 1024/1024).toFixed(1),
     utilPct: (c["bytes currently in the cache"] / c["maximum bytes configured"] * 100).toFixed(1),
-    appEvict: c["pages evicted by application threads"],
+    appEvict: c["page evict attempts by application threads"],
     pagesIn: c["pages read into cache"],
     pagesOut: c["pages written from cache"]
   };
@@ -981,21 +977,21 @@ printjson(cacheSample());
 
 ```javascript
 // Read/write ticket availability
-const tickets = db.serverStatus().wiredTiger.concurrentTransactions;
+const tickets = db.serverStatus().queues.execution;
 print(`Read tickets: ${tickets.read.out} used / ${tickets.read.totalTickets} total (${tickets.read.available} available)`);
 print(`Write tickets: ${tickets.write.out} used / ${tickets.write.totalTickets} total (${tickets.write.available} available)`);
 ```
 
 **Concern if:**
-- Available tickets near 0: WiredTiger is at maximum concurrency; operations are queueing
-- Default tickets: 128 read, 128 write. If consistently exhausted, investigate slow operations consuming tickets
+- Available tickets near 0 with a growing queue: operations are waiting for execution tickets
+- Since 7.0 the server adjusts the ticket count dynamically (up to 128 read and 128 write by default); investigate slow operations before changing it
 
 ### 9.4 Memory Consumption Analysis
 
 ```javascript
 // Memory reported by server
 db.serverStatus().mem
-// { bits: 64, resident: MB, virtual: MB, supported: true }
+// { bits: 64, resident: MB, virtual: MB, supported: true, ... }
 
 // tcmalloc stats (memory allocator details)
 db.serverStatus().tcmalloc
@@ -1088,7 +1084,7 @@ print(`Total requests: ${net.numRequests}`);
 
 ```javascript
 // Connections with long-running operations (potential slow clients)
-db.aggregate([
+db.getSiblingDB("admin").aggregate([
   { $currentOp: { allUsers: true, idleConnections: false } },
   { $match: { secs_running: { $gte: 30 } } },
   { $project: { client: 1, appName: 1, ns: 1, op: 1, secs_running: 1 } },
@@ -1177,32 +1173,26 @@ db.adminCommand({ getParameter: 1, diagnosticDataCollectionDirectorySizeMB: 1 })
 db.adminCommand({ getParameter: 1, diagnosticDataCollectionFileSizeMB: 1 })
 db.adminCommand({ getParameter: 1, diagnosticDataCollectionPeriodMillis: 1 })
 
-// Default: 200MB directory limit, 10MB per file, 1-second interval
+// Defaults: 10MB per file, 1-second interval; directory limit 500MB in 8.3+ (250MB observed on 8.0.40)
 ```
 
 ### 13.2 FTDC Analysis
 
 ```bash
-# Decode FTDC data using mongod (command line)
-# FTDC files are in dbpath/diagnostic.data/
+# FTDC files are binary, under dbpath/diagnostic.data/
 ls /data/db/diagnostic.data/
 
-# Use ftdc tool (part of MongoDB tools) or upload to Atlas for analysis
-# Or use third-party tools like keyhole:
-# go install <keyhole-module-path>@latest   # community tool, not published by MongoDB; vet first
-# keyhole --ftdc /data/db/diagnostic.data/
-
-# Export FTDC to JSON for analysis
-mongod --ftdcDecode /data/db/diagnostic.data/metrics.2025-03-15T00-00-00Z > ftdc_output.json
+# MongoDB ships no public decoder in mongod. Send diagnostic.data to MongoDB
+# Support, or vet a third-party FTDC reader before using it.
 ```
 
 ### 13.3 FTDC in Atlas
 
-In Atlas, FTDC data is available in the Performance Advisor and Real-Time Performance panel. Use Atlas CLI:
+Download Atlas logs and diagnostics with the Atlas CLI:
 
 ```bash
-# Download FTDC data from Atlas
-atlas logs download <hostname> --type ftdc --output ftdc_data.tar.gz
+# Download database logs (mongodb.gz, mongos.gz, or the audit log variants)
+atlas logs download <hostname> mongodb.gz
 ```
 
 ---
@@ -1219,7 +1209,7 @@ atlas clusters describe myCluster
 atlas clusters list
 
 # Cluster metrics
-atlas metrics processes myCluster --period P1D --granularity PT1M --type CONNECTIONS
+atlas metrics processes <hostname:port> --period P1D --granularity PT1M --type CONNECTIONS
 
 # Available metric types:
 # CONNECTIONS, OPCOUNTER_CMD, OPCOUNTER_QUERY, OPCOUNTER_INSERT, OPCOUNTER_UPDATE,
@@ -1234,13 +1224,13 @@ atlas metrics processes myCluster --period P1D --granularity PT1M --type CONNECT
 
 ```bash
 # Get performance advisor slow query logs
-atlas performanceAdvisor slowQueryLogs list --clusterName myCluster --since 2025-03-15T00:00:00Z
+atlas performanceAdvisor slowQueryLogs list --processName <hostname:port> --duration 3600000
 
 # Get suggested indexes from Performance Advisor
-atlas performanceAdvisor suggestedIndexes list --clusterName myCluster
+atlas performanceAdvisor suggestedIndexes list --processName <hostname:port>
 
 # Get namespace suggestions
-atlas performanceAdvisor namespaces list --clusterName myCluster
+atlas performanceAdvisor namespaces list --processName <hostname:port>
 ```
 
 ### 14.3 Atlas Alerts
@@ -1281,7 +1271,7 @@ function healthCheck() {
   if (status.repl) {
     print(`\n--- Replication ---`);
     print(`Set: ${status.repl.setName}`);
-    print(`Is Primary: ${status.repl.ismaster}`);
+    print(`Is Primary: ${status.repl.isWritablePrimary}`);
     try {
       const rsStatus = rs.status();
       rsStatus.members.forEach(m => {
@@ -1296,7 +1286,7 @@ function healthCheck() {
   const cacheUsedPct = (cache["bytes currently in the cache"] / cache["maximum bytes configured"] * 100);
   const cacheDirtyPct = (cache["tracked dirty bytes in the cache"] / cache["maximum bytes configured"] * 100);
   print(`Cache: ${cacheUsedPct.toFixed(1)}% used, ${cacheDirtyPct.toFixed(2)}% dirty`);
-  print(`App evictions: ${cache["pages evicted by application threads"]}`);
+  print(`App evict attempts: ${cache["page evict attempts by application threads"]}`);
   if (cacheUsedPct > 90) print("  WARNING: Cache usage above 90%!");
   if (cacheDirtyPct > 15) print("  WARNING: Dirty cache above 15%!");
 
@@ -1321,7 +1311,7 @@ function healthCheck() {
 
   // 7. Tickets
   print(`\n--- WiredTiger Tickets ---`);
-  const tickets = status.wiredTiger.concurrentTransactions;
+  const tickets = status.queues.execution;
   print(`Read: ${tickets.read.out}/${tickets.read.totalTickets} used`);
   print(`Write: ${tickets.write.out}/${tickets.write.totalTickets} used`);
 
@@ -1368,7 +1358,7 @@ checkReplicationLag(10, 60);
 // Index Efficiency Report -- identify optimization opportunities
 function indexEfficiencyReport() {
   print("=== Index Efficiency Report ===");
-  db.getCollectionNames().forEach(collName => {
+  db.getCollectionInfos({ type: "collection" }, { nameOnly: true }).map(i => i.name).filter(n => !n.startsWith("system.")).forEach(collName => {
     const stats = db.getCollection(collName).stats();
     if (stats.count < 100) return;  // Skip small collections
 
@@ -1397,7 +1387,7 @@ indexEfficiencyReport();
 function connectionLeakCheck(threshold) {
   threshold = threshold || 50;
   print("=== Connection Leak Check ===");
-  const results = db.aggregate([
+  const results = db.getSiblingDB("admin").aggregate([
     { $currentOp: { allUsers: true, idleConnections: true } },
     { $group: {
       _id: { client: "$client_s", appName: "$appName" },
@@ -1439,7 +1429,7 @@ function prometheusMetrics() {
   metrics.push(`mongodb_wt_cache_bytes_used ${cache["bytes currently in the cache"]}`);
   metrics.push(`mongodb_wt_cache_bytes_max ${cache["maximum bytes configured"]}`);
   metrics.push(`mongodb_wt_cache_dirty_bytes ${cache["tracked dirty bytes in the cache"]}`);
-  metrics.push(`mongodb_wt_cache_evictions_app ${cache["pages evicted by application threads"]}`);
+  metrics.push(`mongodb_wt_cache_evict_attempts_app ${cache["page evict attempts by application threads"]}`);
   metrics.push(`mongodb_mem_resident_mb ${status.mem.resident}`);
   metrics.push(`mongodb_mem_virtual_mb ${status.mem.virtual}`);
 
@@ -1540,7 +1530,7 @@ Symptoms: mongod killed by OOM killer, or resident memory growing unbounded
 
 3. Check for large sorts/aggregations:
    db.currentOp({ active: true, op: "command" })
-   → Aggregation pipelines can use 100MB per stage
+   → Each stage can use 100MB before spilling; 9.0 caps the whole operation
 
 4. Check history store size:
    db.serverStatus().wiredTiger["history store"]
@@ -1553,7 +1543,7 @@ Symptoms: mongod killed by OOM killer, or resident memory growing unbounded
 Fix:
 - Reduce cacheSizeGB to leave more room for OS and application
 - Reduce maxIncomingConnections
-- Add allowDiskUse: true to large aggregations
+- Check allowDiskUseByDefault and, on 9.0, the per-operation memory limit
 - Kill long-running transactions
 - Investigate and fix long-running snapshots / cursors
 ```
@@ -1564,10 +1554,9 @@ Fix:
 Symptoms: One shard receiving majority of traffic, uneven latency
 
 1. Check chunk distribution:
-   db.getSiblingDB("config").chunks.aggregate([
-     { $match: { ns: "mydb.collection" } },
-     { $group: { _id: "$shard", count: { $sum: 1 } } },
-     { $sort: { count: -1 } }
+   db.getSiblingDB("admin").aggregate([
+     { $shardedDataDistribution: {} },
+     { $match: { ns: "mydb.collection" } }
    ])
 
 2. Check if monotonic shard key:
@@ -1575,20 +1564,20 @@ Symptoms: One shard receiving majority of traffic, uneven latency
    → If shard key is { _id: 1 } or { timestamp: 1 }, all new inserts go to last chunk
 
 3. Check for jumbo chunks:
-   db.getSiblingDB("config").chunks.find({ ns: "mydb.collection", jumbo: true })
+   db.getSiblingDB("config").chunks.find({ jumbo: true })
 
 4. Check balancer activity:
    sh.isBalancerRunning()
-   sh.balancerStatus()
+   db.adminCommand({ balancerStatus: 1 })
 
 5. Check shard-level operation distribution:
    // On each shard:
    db.serverStatus().opcounters
 
 Fix:
-- Migrate to hashed shard key (requires re-sharding with reshardCollection in 5.0+)
+- Change to a hashed or better-distributed shard key with reshardCollection (5.0+)
 - Use compound shard key with better distribution prefix
-- For jumbo chunks: increase chunkSize temporarily, or use clearJumboFlag (4.4+)
+- For jumbo chunks: refine or reshard the key, or split and use clearJumboFlag
 - Enable zone-based sharding to manually distribute hot ranges
 ```
 
@@ -1767,7 +1756,7 @@ db.orders.validate()
 db.orders.validate({ full: true })
 
 // Validate all collections
-db.getCollectionNames().forEach(c => {
+db.getCollectionInfos({ type: "collection" }, { nameOnly: true }).map(i => i.name).filter(n => !n.startsWith("system.")).forEach(c => {
   const result = db.getCollection(c).validate();
   print(`${c}: valid=${result.valid}, errors=${result.errors.length}, warnings=${result.warnings.length}`);
   if (!result.valid) printjson(result.errors);
@@ -1784,8 +1773,7 @@ db.orders.validate().indexDetails  // Per-index validation results
 db.orders.dropIndex("idx_name")
 db.orders.createIndex({ field: 1 }, { name: "idx_name" })
 
-// Rebuild all indexes (takes exclusive lock)
-db.orders.reIndex()
+// reIndex() is deprecated and runs only on a standalone; on a replica set use a rolling index rebuild
 ```
 
 ### 20.3 dbCheck (Background Consistency Check, 4.0+)

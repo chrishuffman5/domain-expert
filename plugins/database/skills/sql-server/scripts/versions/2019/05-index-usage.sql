@@ -210,10 +210,9 @@ SELECT
     pi.index_id,
     pi.partition_id,
     pi.page_type_desc                       AS page_type,            -- [NEW]
-    pi.allocated_page_iam_file_id,
-    pi.is_mixed_page_allocation,
+    pi.is_iam_page,
+    pi.is_mixed_extent,
     pi.page_level,
-    pi.is_page_compressed,
     pi.has_ghost_records
 FROM LatchWaiters AS lw
 OUTER APPLY sys.dm_db_page_info(                                     -- [NEW]

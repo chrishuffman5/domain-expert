@@ -193,26 +193,7 @@ PRINT '';
 
 -- Automatic tuning (FORCE_LAST_GOOD_PLAN) requires Query Store to be enabled
 -- and in READ_WRITE mode.
-SELECT
-    d.name                                          AS [Database Name],
-    d.is_query_store_on                             AS [Query Store Enabled],
-    ato.desired_state_desc                          AS [Desired Tuning State],
-    ato.actual_state_desc                           AS [Actual Tuning State],
-    ato.reason_desc                                 AS [Reason if Different]
-FROM sys.databases d
-CROSS APPLY (
-    SELECT
-        desired_state_desc,
-        actual_state_desc,
-        reason_desc
-    FROM sys.dm_db_tuning_recommendations
-    WHERE name = 'FORCE_LAST_GOOD_PLAN'
-    -- This DMV is database-scoped; we query the current DB context
-) ato
-WHERE d.database_id > 4;
-
--- Alternative: check sys.database_automatic_tuning_options for each database
--- (This is the reliable catalog view approach)
+-- sys.database_automatic_tuning_options is per database (current context)
 PRINT '';
 PRINT '--- Automatic Tuning Options per User Database ---';
 PRINT '';

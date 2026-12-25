@@ -44,8 +44,11 @@ SELECT
 FROM sys.dm_exec_requests blocked
 JOIN sys.dm_exec_sessions blocker_session
     ON blocked.blocking_session_id = blocker_session.session_id
+LEFT JOIN sys.dm_exec_connections blocker_connection
+    ON blocker_session.session_id = blocker_connection.session_id
+   AND blocker_connection.parent_connection_id IS NULL
 CROSS APPLY sys.dm_exec_sql_text(blocked.sql_handle) blocked_text
-OUTER APPLY sys.dm_exec_sql_text(blocker_session.most_recent_sql_handle) blocker_text
+OUTER APPLY sys.dm_exec_sql_text(blocker_connection.most_recent_sql_handle) blocker_text
 WHERE blocked.blocking_session_id > 0
 ORDER BY blocked.wait_time DESC;
 
@@ -80,7 +83,7 @@ PRINT '';
     -- Recursive: sessions blocked by someone in our chain
     SELECT
         r.session_id,
-        r.blocking_session_id,
+        CAST(r.blocking_session_id AS INT),
         bc.chain_level + 1,
         CAST(bc.chain_path + ' -> ' + CAST(r.session_id AS VARCHAR(10)) AS VARCHAR(MAX))
     FROM sys.dm_exec_requests r
@@ -102,9 +105,12 @@ SELECT
     st.text                                         AS [Last/Current Query]
 FROM BlockingChain bc
 JOIN sys.dm_exec_sessions es ON bc.session_id = es.session_id
+LEFT JOIN sys.dm_exec_connections ec
+    ON es.session_id = ec.session_id
+   AND ec.parent_connection_id IS NULL
 LEFT JOIN sys.dm_exec_requests er ON bc.session_id = er.session_id
 OUTER APPLY sys.dm_exec_sql_text(
-    ISNULL(er.sql_handle, es.most_recent_sql_handle)) st
+    ISNULL(er.sql_handle, ec.most_recent_sql_handle)) st
 ORDER BY bc.chain_level, bc.session_id;
 
 -- ============================================================================
@@ -184,12 +190,15 @@ JOIN sys.dm_tran_session_transactions tst
     ON tat.transaction_id = tst.transaction_id
 JOIN sys.dm_exec_sessions es
     ON tst.session_id = es.session_id
+LEFT JOIN sys.dm_exec_connections ec
+    ON es.session_id = ec.session_id
+   AND ec.parent_connection_id IS NULL
 LEFT JOIN sys.dm_exec_requests er
     ON tst.session_id = er.session_id
 LEFT JOIN sys.dm_tran_database_transactions tdt
     ON tat.transaction_id = tdt.transaction_id
 OUTER APPLY sys.dm_exec_sql_text(
-    ISNULL(er.sql_handle, es.most_recent_sql_handle)) st
+    ISNULL(er.sql_handle, ec.most_recent_sql_handle)) st
 WHERE tat.transaction_type <> 2  -- Exclude read-only
   AND DATEDIFF(SECOND, tat.transaction_begin_time, GETDATE()) > 30  -- > 30 seconds
 ORDER BY tat.transaction_begin_time;

@@ -25,7 +25,7 @@ SELECT
     ag.failure_condition_level,
     ag.health_check_timeout,
     ag.automated_backup_preference_desc     AS backup_preference,
-    ag.dtc_support_desc                     AS dtc_support,
+    ag.dtc_support,
     ag.cluster_type_desc                    AS cluster_type,
     ag.required_synchronized_secondaries_to_commit AS required_sync_secondaries,
     agcs.primary_replica,

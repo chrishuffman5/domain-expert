@@ -8,6 +8,8 @@
 -- Set max server memory (leave 4-8 GB for OS on dedicated servers)
 -- Formula: Total RAM - 4GB (for OS) - 1GB per 4GB above 16GB (for thread stacks, CLR, etc.)
 -- Example for 64 GB server: 64 - 4 - ((64-16)/4) = 48 GB
+EXEC sp_configure 'show advanced options', 1;  -- needed once for the advanced settings below
+RECONFIGURE;
 EXEC sp_configure 'max server memory (MB)', 49152;
 RECONFIGURE;
 
@@ -230,7 +232,7 @@ DENY ALTER ON SCHEMA::[dbo] TO [AppRole];
 
 | Feature | Protects | Performance Impact | Version |
 |---|---|---|---|
-| TDE | Data at rest (files, backups) | 3-5% | 2008+ (Enterprise), 2019+ (all editions) |
+| TDE | Data at rest (files, backups) | Workload-dependent | 2008+ Enterprise; Standard from 2019; not Express |
 | Always Encrypted | Column-level, client-side | Query limitations | 2016+ |
 | TLS | Data in transit | Minimal | All versions |
 | Backup encryption | Backup files | Minimal | 2014+ |

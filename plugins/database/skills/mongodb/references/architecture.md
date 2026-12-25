@@ -84,8 +84,8 @@ Total server RAM
 │   └── Session-level allocations
 ├── MongoDB memory (connections, aggregation pipelines, sort buffers)
 │   ├── Per-connection overhead (~1MB each)
-│   ├── In-memory sort buffer (100MB limit per sort without allowDiskUse)
-│   └── Aggregation pipeline stage memory (100MB limit per stage)
+│   ├── Sort buffers (100MB per sort before spilling to disk)
+│   └── Pipeline stage memory (100MB per stage; 9.0 adds a per-operation cap)
 ├── Operating system page cache (filesystem cache)
 │   └── Compressed WiredTiger pages read from disk
 └── OS and other processes
@@ -126,7 +126,7 @@ The journal uses a group commit model -- multiple concurrent writes are batched 
 
 **Journal files:**
 - Stored in `dbpath/journal/`
-- Each file is ~100MB
+- Each file is up to 100MB
 - Files are rotated; old files are deleted after the data is included in a checkpoint
 - With `journalCompressor: snappy` (default), journal writes are compressed
 
@@ -134,14 +134,14 @@ The journal uses a group commit model -- multiple concurrent writes are batched 
 
 A checkpoint is a consistent, durable snapshot of all data:
 
-1. WiredTiger creates a new checkpoint every **60 seconds** (default) or when the **journal reaches 2GB**
+1. WiredTiger creates a new checkpoint every **60 seconds** (default)
 2. During a checkpoint, all dirty pages are written to their data files on disk
 3. The checkpoint metadata records which pages are part of this consistent snapshot
 4. After a successful checkpoint, the old journal entries are no longer needed
 
 **Checkpoint I/O pattern:** Checkpoints cause a burst of write I/O every 60 seconds. On systems with slow storage, this can cause latency spikes. Solutions:
 - Use faster storage (NVMe)
-- Increase `checkpointDelaySecs` (available via wiredTigerEngineRuntimeConfig, but use with caution as it increases recovery time)
+- Lengthening the interval (`storage.syncPeriodSecs`) is not recommended; fix I/O capacity instead
 - Ensure sufficient I/O headroom
 
 ### History Store
@@ -203,14 +203,13 @@ The oplog is a capped collection (`local.oplog.rs`) on each replica set member t
 
 ### Elections
 
-Elections use the Raft-inspired protocol (since MongoDB 3.6):
+Elections use replication protocol version 1, a Raft-based protocol:
 
 1. A member detects the primary is unreachable (no heartbeat for `electionTimeoutMillis`, default 10s)
 2. The detecting member increments its election term and requests votes from other members
 3. Members vote for the candidate if:
    - The candidate's oplog is at least as up-to-date as the voter's
    - The voter has not already voted in this term
-   - The candidate has the highest priority among eligible candidates
 4. If the candidate receives votes from a majority of voting members, it becomes primary
 5. The new primary begins accepting writes
 
@@ -261,9 +260,8 @@ Chunk 3: { customer_id: "C999", order_date: MinKey } -> { customer_id: MaxKey, o
 ```
 
 **Chunk properties:**
-- Default maximum chunk size: **128MB** (configurable via `chunksize` setting)
-- When a chunk exceeds the maximum, the balancer splits it into two
-- Split points are chosen at the median shard key value within the chunk
+- Default range (chunk) size: **128MB** (configurable via the `chunksize` setting)
+- Automatic splitting no longer happens (6.0.3+); ranges are split when the balancer needs to migrate them
 - An "indivisible" (jumbo) chunk cannot be split because all documents share the same shard key value -- this is why high cardinality is critical for shard keys
 
 ### Balancer
@@ -271,9 +269,9 @@ Chunk 3: { customer_id: "C999", order_date: MinKey } -> { customer_id: MaxKey, o
 The balancer runs on the config server primary and moves chunks between shards to achieve even distribution:
 
 **Balancing algorithm:**
-1. Calculate the chunk count per shard for each sharded collection
-2. If the difference between the shard with the most chunks and the shard with the fewest exceeds the migration threshold (8 chunks for < 20 total, 4 for 20-79, 2 for 80+), initiate migrations
-3. Move one chunk at a time from the most-loaded shard to the least-loaded
+1. Measure each sharded collection's data size per shard (since 6.0.3, not chunk count)
+2. Migrate only when the difference between shards is at least three times the range size (384MB at 128MB)
+3. Move ranges from the most-loaded shard to the least-loaded
 4. The balancer respects balancer windows, zones, and concurrent migration limits
 
 **Chunk migration process:**
@@ -299,7 +297,6 @@ Config servers store the authoritative sharding metadata in the `config` databas
 | `config.chunks` | Chunk ranges and their assigned shard |
 | `config.tags` | Zone definitions (shard key range -> zone name) |
 | `config.settings` | Cluster settings (chunk size, balancer state) |
-| `config.locks` | Distributed locks for balancer and migrations |
 | `config.migrations` | Active migration tracking |
 | `config.changelog` | History of metadata changes |
 
@@ -322,7 +319,7 @@ The mongos router determines which shard(s) to target for each operation:
 
 **Broadcast operations (always all shards):**
 - `$group` without shard key prefix
-- `$lookup` where the "from" collection is sharded (6.0+)
+- `$lookup` into a sharded "from" collection without the shard key in the join
 - Aggregation pipelines without an initial `$match` on shard key
 
 ## Query Planner Internals
@@ -366,7 +363,7 @@ db.orders.getPlanCache().clearPlansByQuery(
 | `COLLSCAN` | Full collection scan | Bad for large collections; read every document |
 | `IXSCAN` | Index scan (B-tree traversal) | Efficient; reads only matching index entries |
 | `FETCH` | Retrieve full document from collection using _id from index | Required unless index covers all projected fields |
-| `SORT` | In-memory sort | 100MB limit without allowDiskUse; check sort memory usage |
+| `SORT` | Blocking sort | Spills to disk past 100MB (6.0+ default); check sort memory usage |
 | `SORT_KEY_GENERATOR` | Compute sort keys | Precedes SORT stage |
 | `PROJECTION` | Apply projection to remove unnecessary fields | Reduces network transfer |
 | `LIMIT` | Limit result count | Combined with SORT for top-N optimization |
@@ -464,6 +461,7 @@ try {
 - Writes in the transaction are buffered in the WiredTiger cache and become visible to other sessions only after commit
 - On commit, all writes are atomically applied to the oplog as a single `applyOps` entry
 - Default transaction lifetime: 60 seconds (`transactionLifetimeLimitSeconds`)
+- 9.0 limits concurrently open multi-document transactions from external clients (`maxConcurrentMultiDocumentTransactions`, default 10000)
 - Maximum transaction size: limited by oplog entry size (16MB for a single oplog entry; transactions spanning multiple oplog entries use a different format in 4.2+)
 
 **Distributed transactions (sharded, 4.2+):**

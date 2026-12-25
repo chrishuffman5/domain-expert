@@ -19,6 +19,7 @@
 ```bash
 couchbase-cli setting-security -c localhost -u Administrator -p '***' \
   --set --tls-min-version tlsv1.3
+# node-to-node --enable fails while auto-failover is on: disable it, then re-enable afterwards
 couchbase-cli node-to-node-encryption -c localhost -u Administrator -p '***' --enable
 couchbase-cli setting-security -c localhost -u Administrator -p '***' \
   --set --cluster-encryption-level strict

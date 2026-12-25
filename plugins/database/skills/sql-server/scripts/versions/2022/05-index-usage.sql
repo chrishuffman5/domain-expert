@@ -273,7 +273,7 @@ ORDER BY total_size_mb DESC;
                  THEN CAST(ic.column_id AS VARCHAR(10))
                  ELSE NULL
             END, ','
-        ) WITHIN GROUP (ORDER BY ic.column_id)      AS include_columns
+        ) WITHIN GROUP (ORDER BY ic.key_ordinal, ic.index_column_id) AS include_columns
     FROM sys.index_columns AS ic
     GROUP BY ic.object_id, ic.index_id
 )

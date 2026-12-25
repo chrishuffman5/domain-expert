@@ -9,7 +9,7 @@
  * MAJOR ENHANCEMENTS for 2022:
  *   - PSP Optimization Analysis (dispatcher + variant plans)
  *   - Plan Feedback Tracking (CE, DOP, Memory Grant Percentile)
- *   - Query Store Hints (sys.query_store_hints)
+ *   - Query Store Hints (sys.query_store_query_hints)
  *   - Optimized Plan Forcing
  *   - Query Store on Secondary Replica Status
  *
@@ -171,7 +171,7 @@ BEGIN
         ON q.query_text_id = qt.query_text_id
     LEFT JOIN sys.query_store_query_variant AS qv                               -- NEW in 2022
         ON qv.parent_query_id = q.query_id
-    WHERE p.plan_type_desc = 'Dispatcher'                                       -- NEW in 2022
+    WHERE p.plan_type_desc = 'Dispatcher Plan'                                       -- NEW in 2022
     GROUP BY p.query_id, p.plan_id, p.plan_type_desc, qt.query_sql_text
     ORDER BY variant_count DESC;
 
@@ -264,7 +264,7 @@ BEGIN
         ON q.query_text_id = qt.query_text_id
     LEFT JOIN sys.query_store_runtime_stats AS rs
         ON rs.plan_id = p.plan_id
-    WHERE pf.feature_desc = 'CE'                                                -- NEW in 2022
+    WHERE pf.feature_desc = 'CE Feedback'                                                -- NEW in 2022
     ORDER BY pf.last_updated_time DESC;
 
     -- 6c. DOP Feedback details
@@ -290,7 +290,7 @@ BEGIN
         ON q.query_text_id = qt.query_text_id
     LEFT JOIN sys.query_store_runtime_stats AS rs
         ON rs.plan_id = p.plan_id
-    WHERE pf.feature_desc = 'DOP'                                               -- NEW in 2022
+    WHERE pf.feature_desc = 'DOP Feedback'                                               -- NEW in 2022
     ORDER BY pf.last_updated_time DESC;
 
     -- 6d. Memory Grant Percentile Feedback details
@@ -315,7 +315,7 @@ BEGIN
         ON q.query_text_id = qt.query_text_id
     LEFT JOIN sys.query_store_runtime_stats AS rs
         ON rs.plan_id = p.plan_id
-    WHERE pf.feature_desc = 'MGF_PERCENTILE'                                    -- NEW in 2022
+    WHERE pf.feature_desc = 'Memory Grant Feedback'                                    -- NEW in 2022
     ORDER BY pf.last_updated_time DESC;
 END
 ELSE
@@ -327,7 +327,7 @@ END;
   Section 7: Query Store Hints — NEW in 2022
 ──────────────────────────────────────────────────────────────────────────────*/
 IF EXISTS (
-    SELECT 1 FROM sys.all_objects WHERE name = 'query_store_hints'
+    SELECT 1 FROM sys.all_objects WHERE name = 'query_store_query_hints'
 )
 BEGIN
     SELECT
@@ -339,7 +339,7 @@ BEGIN
         qsh.query_hint_failure_count                AS failure_count,           -- NEW in 2022
         qsh.comment                                 AS hint_comment,            -- NEW in 2022
         LEFT(qt.query_sql_text, 300)                AS sql_text_preview
-    FROM sys.query_store_hints AS qsh                                           -- NEW in 2022
+    FROM sys.query_store_query_hints AS qsh                                           -- NEW in 2022
     INNER JOIN sys.query_store_query AS q
         ON qsh.query_id = q.query_id
     INNER JOIN sys.query_store_query_text AS qt
@@ -348,7 +348,7 @@ BEGIN
 END
 ELSE
 BEGIN
-    SELECT 'Query Store hints require sys.query_store_hints (SQL Server 2022+).' AS info_message;
+    SELECT 'Query Store hints require sys.query_store_query_hints (SQL Server 2022+).' AS info_message;
 END;
 
 /*──────────────────────────────────────────────────────────────────────────────
@@ -365,7 +365,7 @@ SELECT
     p.is_optimized_plan_forcing_disabled,                                       -- NEW in 2022
     rs.count_executions                             AS recent_exec_count,
     rs.avg_duration / 1000.0                        AS avg_duration_ms,
-    rs.avg_compile_duration / 1000.0                AS avg_compile_duration_ms,
+    p.avg_compile_duration / 1000.0                AS avg_compile_duration_ms,
     LEFT(qt.query_sql_text, 300)                    AS sql_text_preview
 FROM sys.query_store_plan AS p
 INNER JOIN sys.query_store_query AS q

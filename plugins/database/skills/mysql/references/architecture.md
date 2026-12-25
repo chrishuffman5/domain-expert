@@ -15,7 +15,7 @@ InnoDB uses a modified LRU (Least Recently Used) algorithm:
 
 ### Buffer Pool Instances
 
-- Controlled by `innodb_buffer_pool_instances` (default 8 when buffer pool >= 1GB)
+- Controlled by `innodb_buffer_pool_instances` (8.0: default 8 when the pool is at least 1GB; 8.4+: computed from pool size and CPU count)
 - Each instance has its own LRU list, free list, flush list, and mutex
 - Reduces contention on the buffer pool mutex under concurrent workloads
 - Total buffer pool size is divided evenly across instances
@@ -85,7 +85,7 @@ The undo log stores old versions of rows for MVCC (Multi-Version Concurrency Con
 
 ### Undo Tablespaces
 
-- Default: 2 undo tablespaces (`innodb_undo_001`, `innodb_undo_002`)
+- Default: 2 undo tablespaces (the `innodb_undo_tablespaces` variable is removed in 9.7) (`innodb_undo_001`, `innodb_undo_002`)
 - Additional undo tablespaces can be created: `CREATE UNDO TABLESPACE ts_name ADD DATAFILE 'file.ibu'`
 - Minimum 2 undo tablespaces required for automatic truncation
 
@@ -109,17 +109,19 @@ The doublewrite buffer protects against partial (torn) page writes during a cras
 
 ## Change Buffer
 
+Defaults differ by series: `innodb_change_buffering` is `all` in 8.0, `none` in 8.4, `all` in 9.7 and 26.10; `innodb_change_buffer_max_size` is 25 in 8.0 and 8.4, 5 in 9.7+. Check the running server.
+
 The change buffer caches modifications to secondary index pages that are not currently in the buffer pool.
 
 - Applies to INSERT, UPDATE, DELETE operations on non-unique secondary indexes
 - Changes are merged when the affected page is later read into the buffer pool, or by a background merge thread
 - Reduces random I/O for write-heavy workloads with many secondary indexes
-- Controlled by `innodb_change_buffer_max_size` (default 25, percentage of buffer pool)
+- Size capped by `innodb_change_buffer_max_size` (percentage of buffer pool)
 - Can be disabled (`innodb_change_buffering=none`) for read-heavy workloads where the overhead is not beneficial
 
 ## Adaptive Hash Index (AHI)
 
-InnoDB monitors index searches and automatically builds a hash index on frequently accessed index pages.
+The adaptive hash index is off by default from 8.4. When `innodb_adaptive_hash_index=ON`, InnoDB monitors index searches and automatically builds a hash index on frequently accessed index pages.
 
 - Provides O(1) lookups for equality searches on hot pages
 - Maintained automatically; no DDL required
@@ -149,7 +151,7 @@ InnoDB monitors index searches and automatically builds a hash index on frequent
 
 - `ibdata1` only grows, never shrinks (unless you rebuild)
 - Keep the system tablespace small by using file-per-table and separate undo tablespaces
-- In pre-8.0, the system tablespace contained the data dictionary; 8.0+ uses a transactional data dictionary in `.sdi` files within tablespaces
+- In pre-8.0, the system tablespace contained the data dictionary; 8.0+ uses a transactional data dictionary in `mysql.ibd`, with serialized copies (SDI) stored inside tablespaces
 
 ## InnoDB Row Format
 

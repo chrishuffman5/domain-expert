@@ -51,29 +51,28 @@ ORDER BY d.name;
 =============================================================================*/
 SELECT
     DB_NAME(pvs.database_id)                AS database_name,
-    pvs.pvs_page_count,
-    (pvs.pvs_page_count * 8)               AS pvs_size_kb,
-    (pvs.pvs_page_count * 8) / 1024        AS pvs_size_mb,
-    CAST((pvs.pvs_page_count * 8) / 1048576.0
+    pvs.persistent_version_store_size_kb AS pvs_size_kb,
+    (pvs.persistent_version_store_size_kb) / 1024        AS pvs_size_mb,
+    CAST((pvs.persistent_version_store_size_kb) / 1048576.0
          AS DECIMAL(12,2))                  AS pvs_size_gb,
     pvs.online_index_version_store_size_kb,
     pvs.online_index_version_store_size_kb / 1024
                                             AS online_idx_pvs_mb,
     pvs.current_aborted_transaction_count   AS aborted_txn_count,
-    pvs.oldest_active_transaction_tsn       AS oldest_active_tsn,
-    pvs.oldest_aborted_transaction_tsn      AS oldest_aborted_tsn,
+    pvs.oldest_active_transaction_id        AS oldest_active_xact_id,
+    pvs.oldest_aborted_transaction_id       AS oldest_aborted_xact_id,
     /* Size assessments */
     CASE
-        WHEN pvs.pvs_page_count * 8 / 1024 > 51200
+        WHEN pvs.persistent_version_store_size_kb / 1024 > 51200
         THEN 'CRITICAL: PVS > 50 GB — immediate investigation needed'
-        WHEN pvs.pvs_page_count * 8 / 1024 > 10240
+        WHEN pvs.persistent_version_store_size_kb / 1024 > 10240
         THEN 'WARNING: PVS > 10 GB — check for long-running transactions'
-        WHEN pvs.pvs_page_count * 8 / 1024 > 1024
+        WHEN pvs.persistent_version_store_size_kb / 1024 > 1024
         THEN 'MONITOR: PVS > 1 GB — normal for active workloads'
         ELSE 'OK: PVS within normal range'
     END                                     AS pvs_size_assessment,
     /* Compare PVS to database size */
-    CAST(pvs.pvs_page_count * 8.0
+    CAST(pvs.persistent_version_store_size_kb * 1.0
          / NULLIF((
              SELECT SUM(mf.size) * 8
              FROM sys.master_files AS mf
@@ -81,7 +80,7 @@ SELECT
                AND mf.type = 0
          ), 0) * 100 AS DECIMAL(5,2))       AS pvs_pct_of_data_files
 FROM sys.dm_tran_persistent_version_store_stats AS pvs
-ORDER BY pvs.pvs_page_count DESC;
+ORDER BY pvs.persistent_version_store_size_kb DESC;
 
 /*=============================================================================
   Section 3 — PVS Cleanup Status & Health                              [NEW]
@@ -104,7 +103,7 @@ SELECT
         ISNULL(pvs.aborted_version_cleaner_end_time, GETDATE())
     )                                       AS cleanup_duration_sec,
     pvs.current_aborted_transaction_count   AS aborted_txn_count,
-    pvs.oldest_aborted_transaction_tsn      AS oldest_aborted_tsn,
+    pvs.oldest_aborted_transaction_id       AS oldest_aborted_xact_id,
     CASE
         WHEN pvs.current_aborted_transaction_count > 100
         THEN 'WARNING: High aborted transaction count — cleanup may be lagging'
@@ -143,10 +142,10 @@ UNION ALL
 SELECT
     'In-Database PVS'                       AS store_location,
     'Persistent Version Store (ADR)'        AS store_type,
-    (pvs.pvs_page_count * 8) / 1024        AS size_mb,
+    (pvs.persistent_version_store_size_kb) / 1024        AS size_mb,
     DB_NAME(pvs.database_id)                AS database_name
 FROM sys.dm_tran_persistent_version_store_stats AS pvs
-WHERE pvs.pvs_page_count > 0
+WHERE pvs.persistent_version_store_size_kb > 0
 
 ORDER BY size_mb DESC;
 
@@ -156,14 +155,14 @@ ORDER BY size_mb DESC;
 SELECT
     DB_NAME(pvs.database_id)                AS database_name,
     pvs.current_aborted_transaction_count   AS aborted_count,
-    pvs.oldest_aborted_transaction_tsn      AS oldest_aborted_tsn,
-    pvs.oldest_active_transaction_tsn       AS oldest_active_tsn,
-    pvs.pvs_page_count,
-    (pvs.pvs_page_count * 8) / 1024        AS pvs_mb,
+    pvs.oldest_aborted_transaction_id       AS oldest_aborted_xact_id,
+    pvs.oldest_active_transaction_id        AS oldest_active_xact_id,
+    pvs.persistent_version_store_size_kb,
+    (pvs.persistent_version_store_size_kb) / 1024        AS pvs_mb,
     /* Active transactions preventing PVS cleanup */
     CASE
-        WHEN pvs.oldest_active_transaction_tsn IS NOT NULL
-             AND pvs.oldest_active_transaction_tsn < pvs.oldest_aborted_transaction_tsn
+        WHEN pvs.oldest_active_transaction_id  IS NOT NULL
+             AND pvs.oldest_active_transaction_id  < pvs.oldest_aborted_transaction_id 
         THEN 'Active transaction blocking PVS cleanup'
         ELSE 'No active transaction blocking cleanup'
     END                                     AS active_txn_impact
@@ -261,8 +260,8 @@ SELECT
     d.recovery_model_desc                   AS recovery_model,
     d.log_reuse_wait_desc                   AS log_reuse_wait,
     mf_log.size * 8 / 1024                 AS log_size_mb,
-    pvs.pvs_page_count,
-    ISNULL((pvs.pvs_page_count * 8) / 1024, 0)
+    pvs.persistent_version_store_size_kb,
+    ISNULL((pvs.persistent_version_store_size_kb) / 1024, 0)
                                             AS pvs_mb,
     CASE
         WHEN d.is_accelerated_database_recovery_on = 1
@@ -295,21 +294,21 @@ ORDER BY d.name;
 =============================================================================*/
 SELECT
     DB_NAME(pvs.database_id)                AS database_name,
-    (pvs.pvs_page_count * 8) / 1024        AS pvs_mb,
+    (pvs.persistent_version_store_size_kb) / 1024        AS pvs_mb,
     pvs.current_aborted_transaction_count   AS aborted_count,
     CASE
-        WHEN pvs.pvs_page_count * 8 / 1024 > 5120
+        WHEN pvs.persistent_version_store_size_kb / 1024 > 5120
              OR pvs.current_aborted_transaction_count > 50
         THEN 'EXEC sys.sp_persistent_version_cleanup @dbname = N'''
              + DB_NAME(pvs.database_id) + ''';'
         ELSE 'No cleanup needed at this time'
     END                                     AS cleanup_command,
     CASE
-        WHEN pvs.pvs_page_count * 8 / 1024 > 5120
+        WHEN pvs.persistent_version_store_size_kb / 1024 > 5120
         THEN 'PVS exceeds 5 GB threshold'
         WHEN pvs.current_aborted_transaction_count > 50
         THEN 'High aborted transaction count'
         ELSE 'Within normal parameters'
     END                                     AS cleanup_reason
 FROM sys.dm_tran_persistent_version_store_stats AS pvs
-ORDER BY pvs.pvs_page_count DESC;
+ORDER BY pvs.persistent_version_store_size_kb DESC;

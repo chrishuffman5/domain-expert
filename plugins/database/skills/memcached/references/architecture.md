@@ -24,10 +24,10 @@ Total memory (-m flag, e.g., 4096 MB)
  |    +-- Page 0 (1 MB) -> 6,898 chunks
  |    +-- ...
  |
- +-- ... (up to ~42 classes with default growth factor 1.25)
+ +-- ... (39 classes with default growth factor 1.25; hard limit 63)
  |
- +-- Slab Class 42 (chunk size: 1,048,576 bytes = 1 MB)
-      +-- Page 0 (1 MB) -> 1 chunk
+ +-- Slab Class 39 (chunk size: 524,288 bytes)
+      +-- Page 0 (1 MB) -> 2 chunks; larger items span several chunks
 ```
 
 **Page allocation:**
@@ -74,13 +74,12 @@ Total item overhead: ~48 bytes (without CAS) or ~56 bytes (with CAS). The key an
 
 The growth factor (`-f`) controls how rapidly chunk sizes increase between slab classes:
 
-| Growth Factor | Classes (up to 1 MB) | Avg Internal Waste | Use Case |
-|---|---|---|---|
-| 1.05 | ~200 | ~2.5% | Very uniform item sizes, memory-critical |
-| 1.10 | ~100 | ~5% | Low waste, many classes |
-| 1.25 (default) | ~42 | ~12.5% | Good balance for mixed workloads |
-| 1.50 | ~25 | ~25% | Fewer classes, higher waste |
-| 2.00 | ~20 | ~50% | Maximum waste, few classes |
+| Growth Factor | Classes (1.6.47) | Trade-off |
+|---|---|---|
+| 1.05 | 63 (the maximum) | Fine steps at small sizes, then a large jump to the last class |
+| 1.25 (default) | 39 | Good balance for mixed workloads |
+| 1.50 | 22 | Fewer classes, more waste |
+| 2.00 | 13 | Most waste |
 
 **Waste calculation:** An item of size S placed in a chunk of size C wastes `(C - S) / C` on average. With factor 1.25, the worst case for any single item is ~20% waste (item is just larger than the previous class's chunk).
 
@@ -95,9 +94,9 @@ Without slab reassignment, slab classes accumulate pages permanently. This cause
 4. The page is reassigned to the requesting class
 
 **Slab automove algorithm (`-o slab_automove=1`):**
-- Every 10 seconds, checks eviction rates across all slab classes
+- Evaluates classes over a sampling window (`slab_automove_window`, default 10)
 - If one class has a significantly higher eviction rate than others, moves a page from the class with the most free pages
-- `slab_automove=2`: aggressive mode -- moves pages immediately when evictions occur, can cause thrashing
+- `slab_automove=2`: aggressive mode, can cause thrashing
 
 ### Hash Table
 
@@ -198,7 +197,7 @@ CLOSE            -> connection closed
 
 ### Segmented LRU Details
 
-Each slab class maintains four independent LRU queues (doubly-linked lists):
+Each slab class maintains HOT, WARM and COLD queues, plus TEMP when `temporary_ttl` is enabled:
 
 ```
 Slab Class N:
@@ -209,7 +208,7 @@ Slab Class N:
 ```
 
 **Item lifecycle:**
-1. **New item** (SET/ADD): inserted at HOT head (or TEMP head if TTL <= temporary_ttl)
+1. **New item** (set/add): inserted at HOT head (or TEMP head if TEMP is enabled and the TTL is below `temporary_ttl`)
 2. **HOT aging**: LRU maintainer moves items from HOT tail to WARM head (if recently accessed) or COLD head (if not)
 3. **WARM promotion**: On access (GET), item is bumped to WARM head. WARM tail items move to COLD.
 4. **COLD eviction**: When the slab class needs a chunk, it evicts from COLD tail
@@ -339,8 +338,9 @@ Flags:
   s     - return size (bytes)
   O<token> - opaque token (echoed back, for pipelining)
   N<ttl> - vivify on miss (create with TTL if not found)
-  R<ttl> - recache (bump TTL if item is close to expiring)
-  u     - mark stale (for stale-while-revalidate)
+  R<ttl> - win the recache (W flag) if remaining TTL is below this
+  T<ttl> - update the TTL on hit
+  u     - do not bump the item in the LRU
 
 Response:
   VA <size> <response_flags>\r\n<data>\r\n   (hit with value)
@@ -356,11 +356,12 @@ Flags:
   T<ttl>   - set TTL
   F<flags> - set client flags
   C<cas>   - CAS operation (set only if CAS matches)
-  N<ttl>   - create-only (like ADD) with TTL
+  N<ttl>   - in append/prepend mode, vivify on miss with this TTL
   q        - quiet mode (no response on success)
-  M<mode>  - mode: E=set, A=add, R=replace, P=append, X=prepend
+  M<mode>  - mode: S=set (default), E=add, A=append, P=prepend, R=replace
   O<token> - opaque token
-  W        - win flag: returns whether this SET "won" a race
+  c, k     - return CAS / key
+  I        - with C: store as stale if the CAS is older
 ```
 
 **Meta delete (`md`):**
@@ -368,25 +369,24 @@ Flags:
 md <key> [flags]\r\n
 
 Flags:
-  T<ttl>   - invalidate: mark stale for TTL seconds instead of deleting
-  I        - invalidate mode (works with stale-while-revalidate)
+  I        - mark stale instead of deleting
+  T<ttl>   - with I: how long the stale item lives
+  x        - drop the value but keep the item
   q        - quiet mode
   O<token> - opaque token
 ```
 
+**Response flags:** `W` this client won the recache, `Z` another client already has, `X` the item is stale.
+
 **Stale-while-revalidate pattern with meta commands:**
 ```
-1. Client A: mg mykey t v
-   -> VA 100 t=5 ...   (TTL remaining: 5 seconds, getting close)
-
-2. Client A: ms mykey 100 T3600 W   (attempt recache, "win" flag)
-   -> HD W              ("won" the race to recache)
-   or -> NS W           ("lost", another client is already recaching)
-
-3. Meanwhile, Client B: mg mykey t v u
-   -> VA 100 t=-1 X ... (stale data, marked with X flag)
-   Client B uses stale data while A recaches
+1. Writer:   md mykey I T30          -> HD      (mark stale, keep for 30s)
+2. Client A: mg mykey t v            -> VA 100 t29 X W   (stale, A must recache)
+3. Client B: mg mykey t v            -> VA 100 t29 X Z   (stale, serve it; A is on it)
+4. Client A: ms mykey 100 T3600      -> HD
 ```
+
+For refresh-before-expiry, readers send `mg mykey t v R30`; only one receives `W` once the TTL drops below 30 seconds.
 
 This pattern prevents cache stampedes without external locking.
 
@@ -529,20 +529,15 @@ Slab Class 1: chunk = 96B, items/page = 10,922
 Slab Class 5: chunk = 240B, items/page = 4,369
   Item capacity: key + value <= 184 bytes
   
-Slab Class 10: chunk = 736B, items/page = 1,424
-  Item capacity: key + value <= 680 bytes
-  
-Slab Class 15: chunk = 2,272B, items/page = 461
-  Item capacity: key + value <= 2,216 bytes
-  
-Slab Class 20: chunk = 6,944B, items/page = 150
-  Item capacity: key + value <= 6,888 bytes
-  
-Slab Class 30: chunk = 65,632B, items/page = 15
-  Item capacity: key + value <= 65,576 bytes
-  
-Slab Class 42: chunk = 1,048,576B (1 MB), items/page = 1
-  Item capacity: key + value <= 1,048,520 bytes
+Slab Class 10: chunk = 752B, items/page = 1,394
+
+Slab Class 15: chunk = 2,320B, items/page = 451
+
+Slab Class 20: chunk = 7,104B, items/page = 147
+
+Slab Class 30: chunk = 66,232B, items/page = 15
+
+Slab Class 39: chunk = 524,288B, items/page = 2
 ```
 
 **Capacity estimation formula:**

@@ -112,7 +112,7 @@ SELECT
     )                                       AS query_text,
     qp.query_plan                           AS estimated_plan,
     -- NEW 2019: Last actual execution plan via lightweight profiling
-    lps.last_known_actual_plan              AS last_actual_plan     -- [NEW]
+    lps.query_plan                          AS last_actual_plan     -- [NEW]
 FROM TopIO AS ti
 CROSS APPLY sys.dm_exec_sql_text(ti.sql_handle) AS st
 OUTER APPLY sys.dm_exec_query_plan(ti.plan_handle) AS qp
@@ -166,7 +166,7 @@ SELECT
             ELSE tp.statement_end_offset
          END - tp.statement_start_offset) / 2 + 1
     )                                       AS query_text,
-    lps.last_known_actual_plan              AS last_actual_plan     -- [NEW]
+    lps.query_plan                          AS last_actual_plan     -- [NEW]
 FROM TopPhysical AS tp
 CROSS APPLY sys.dm_exec_sql_text(tp.sql_handle) AS st
 OUTER APPLY sys.dm_exec_query_plan_stats(tp.plan_handle) AS lps   -- [NEW]
@@ -226,7 +226,7 @@ SELECT
             ELSE ts.statement_end_offset
          END - ts.statement_start_offset) / 2 + 1
     )                                       AS query_text,
-    lps.last_known_actual_plan              AS last_actual_plan     -- [NEW]
+    lps.query_plan                          AS last_actual_plan     -- [NEW]
 FROM TopSpills AS ts
 CROSS APPLY sys.dm_exec_sql_text(ts.sql_handle) AS st
 OUTER APPLY sys.dm_exec_query_plan_stats(ts.plan_handle) AS lps   -- [NEW]

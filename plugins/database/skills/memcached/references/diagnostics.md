@@ -4,7 +4,7 @@
 
 ### telnet / nc (netcat)
 
-The primary diagnostic interface for Memcached is the text protocol over TCP:
+The primary diagnostic interface for Memcached is the text protocol over TCP. Memcached keeps the connection open, so if `nc` does not exit after the reply, add `-w 1` to the one-liners below.
 
 ```bash
 # Connect with telnet
@@ -41,7 +41,8 @@ memcached-tool localhost:11211 settings
 # Move slabs (manual rebalance)
 memcached-tool localhost:11211 move <src_class> <dst_class>
 
-# Dump keys from a slab class (debugging)
+# List keys / dump keys and values (debugging only)
+memcached-tool localhost:11211 keys
 memcached-tool localhost:11211 dump
 ```
 
@@ -148,7 +149,7 @@ echo "stats" | nc localhost 11211
 
 ### Computed Metrics from stats
 
-```bash
+```text
 # Hit ratio calculation
 HIT_RATIO = get_hits / (get_hits + get_misses) * 100
 
@@ -188,7 +189,7 @@ Output format: `STAT items:<slab_class>:<stat_name> <value>`
 | `number_hot` | Items in HOT LRU queue | Recently written |
 | `number_warm` | Items in WARM LRU queue | Actively accessed |
 | `number_cold` | Items in COLD LRU queue | Eviction candidates |
-| `number_temp` | Items in TEMP LRU queue | Short-TTL items |
+| `number_temp` | Items in TEMP LRU queue | Only when `temporary_ttl` is enabled |
 | `age_hot` | Age of oldest HOT item (seconds) | -- |
 | `age_warm` | Age of oldest WARM item (seconds) | -- |
 | `age` | Age of oldest item in class (seconds) | Low age = high eviction rate |
@@ -249,7 +250,6 @@ Output format: `STAT <slab_class>:<stat_name> <value>` plus global stats.
 | `cas_hits` | CAS hits in this class | -- |
 | `cas_badval` | CAS failures in this class | Contention per class |
 | `touch_hits` | TOUCH hits in this class | -- |
-| `mem_requested` | Actual bytes requested | Less than `used_chunks * chunk_size` (waste) |
 
 **Global slab stats:**
 | Stat | Meaning |
@@ -259,8 +259,8 @@ Output format: `STAT <slab_class>:<stat_name> <value>` plus global stats.
 
 **Slab analysis commands:**
 ```bash
-# Calculate waste per slab class
-echo "stats slabs" | nc localhost 11211
+# Calculate waste per slab class (mem_requested comes from "stats items")
+printf 'stats slabs\r\nstats items\r\n' | nc -w 1 localhost 11211
 # Waste = (used_chunks * chunk_size) - mem_requested
 
 # Find classes with most free chunks (over-provisioned)
@@ -279,16 +279,11 @@ echo "stats slabs" | nc localhost 11211 | grep "total_malloced"
 ## Stats Sizes -- Item Size Distribution
 
 ```bash
-# Enable size tracking (has performance impact; off by default)
-echo "stats sizes_enable" | nc localhost 11211
-
+# Size tracking is off by default; enable it at startup with -o track_sizes
 # Get size distribution
 echo "stats sizes" | nc localhost 11211
 # Output: STAT <size_bucket> <count>
 # Shows how many items fall into each 32-byte size bucket
-
-# Disable size tracking
-echo "stats sizes_disable" | nc localhost 11211
 ```
 
 **Output example:**
@@ -302,7 +297,7 @@ END
 
 **Use case:** Determine optimal growth factor (`-f`) by analyzing the actual distribution of item sizes. If items cluster around specific sizes, a smaller growth factor reduces waste.
 
-**WARNING:** `stats sizes` was historically a blocking operation that locked the cache. In Memcached 1.6.x, it uses a separate tracking mechanism that must be explicitly enabled with `stats sizes_enable`. Still, enabling it adds overhead per SET operation.
+The runtime `stats sizes_enable`/`sizes_disable` commands were removed after 1.6.24. On a running server without `track_sizes`, build a histogram from `lru_crawler metadump all`.
 
 ## Stats Cachedump -- Dump Keys from a Slab Class
 
@@ -320,12 +315,12 @@ echo "stats cachedump 5 100" | nc localhost 11211
 ```
 
 **Output format:** `ITEM <key> [<size> b; <exptime> s]`
-- `size`: item size in bytes
+- `size`: value size in bytes
 - `exptime`: Unix timestamp of expiration (0 = never)
 
 **Limitations:**
 - Only returns keys from the specified slab class
-- Limited to `CRAWLER_MAX_KEYS` per call (default ~200)
+- Output is capped at about 2 MB per call
 - Does not return values, only keys and metadata
 - Intended for debugging, not production use
 - Use `lru_crawler metadump` for more comprehensive key inspection
@@ -351,22 +346,22 @@ echo "stats settings" | nc localhost 11211
 | `growth_factor` | Slab growth factor | 1.25 |
 | `chunk_size` | Minimum chunk size | 48 |
 | `num_threads` | Worker threads | 4 |
-| `num_threads_per_udp` | UDP threads | 0 |
+| `num_threads_per_udp` | UDP threads | equals num_threads |
 | `stat_key_prefix` | Prefix for stats detail | : |
 | `detail_enabled` | Whether per-prefix stats are active | no |
 | `reqs_per_event` | Max requests per event loop | 20 |
 | `cas_enabled` | CAS support | yes |
 | `tcp_backlog` | TCP listen backlog | 1024 |
-| `binding_protocol` | Protocol (auto/ascii/binary) | auto |
+| `binding_protocol` | Protocol | auto-negotiate |
 | `auth_enabled_sasl` | SASL enabled | no (or yes if -S) |
 | `item_size_max` | Max item size in bytes | 1048576 (1 MB) |
 | `maxconns_fast` | Fast maxconns rejection | yes |
 | `hashpower_init` | Initial hash power | 0 (auto) |
-| `slab_reassign` | Slab reassignment enabled | yes (with modern) |
+| `slab_reassign` | Slab reassignment enabled | yes |
 | `slab_automove` | Slab automove mode | 1 (conservative) |
 | `slab_automove_ratio` | Automove trigger ratio | 0.80 |
-| `slab_automove_window` | Automove sample window | 30 |
-| `slab_chunk_max` | Max bytes per slab page | 524288 |
+| `slab_automove_window` | Automove sample window | 10 |
+| `slab_chunk_max` | Largest chunk size; bigger items span chunks | 524288 |
 | `lru_maintainer_thread` | LRU maintainer enabled | yes |
 | `lru_crawler` | LRU crawler enabled | yes |
 | `lru_segmented` | Segmented LRU enabled | yes |
@@ -374,16 +369,16 @@ echo "stats settings" | nc localhost 11211
 | `warm_lru_pct` | % of slab memory for WARM queue | 40 |
 | `hot_max_factor` | Max HOT/WARM ratio | 0.20 |
 | `warm_max_factor` | Max WARM/COLD ratio | 2.00 |
-| `temp_lru` | Temporary LRU enabled | yes |
+| `temp_lru` | Temporary LRU enabled | no |
 | `temporary_ttl` | Max TTL for TEMP queue | 61 |
 | `idle_timeout` | Idle connection timeout | 0 (disabled) |
 | `watcher_logbuf_size` | Logger buffer size | 262144 |
 | `worker_logbuf_size` | Per-worker logger buffer | 65536 |
 | `track_sizes` | Size tracking enabled | no |
-| `inline_ascii_response` | Inline ASCII optimization | yes |
+| `ssl_enabled` / `ssl_min_version` | TLS state and minimum protocol | no / tlsv1.2 |
 | `ext_path` | Extstore path | (empty if not used) |
-| `ext_item_size` | Extstore min item size | 0 |
-| `ext_item_age` | Extstore min item age | 0 |
+| `ext_item_size` | Extstore min item size | 512 |
+| `ext_item_age` | Extstore min item age (large value = no limit) | 4294967295 |
 | `ext_low_ttl` | Extstore low-TTL threshold | 0 |
 | `ext_wbuf_size` | Extstore write buffer | 4194304 |
 
@@ -407,7 +402,7 @@ Output format: `STAT <fd>:<stat_name> <value>`
 echo "stats conns" | nc localhost 11211 | grep "secs_since_last_cmd" | awk -F'[ :]' '{if ($NF > 300) print}'
 
 # Count connections by client IP
-echo "stats conns" | nc localhost 11211 | grep ":addr " | awk '{print $3}' | cut -d: -f1 | sort | uniq -c | sort -rn
+echo "stats conns" | nc localhost 11211 | grep ":addr " | awk '{print $3}' | cut -d: -f2 | sort | uniq -c | sort -rn
 
 # Count connections in each state
 echo "stats conns" | nc localhost 11211 | grep ":state " | awk '{print $3}' | sort | uniq -c | sort -rn
@@ -456,7 +451,7 @@ echo "stats detail dump" | nc localhost 11211 | awk '{
 ### Crawler Control
 
 ```bash
-# Enable the LRU crawler
+# Enable the LRU crawler (on by default; errors if already running)
 echo "lru_crawler enable" | nc localhost 11211
 
 # Disable the LRU crawler
@@ -501,7 +496,8 @@ key=other exp=-1 la=1699998000 cas=12346 fetch=no cls=3 size=152
 | `cas` | CAS token |
 | `fetch` | Whether item was ever fetched (yes/no) |
 | `cls` | Slab class ID |
-| `size` | Chunk size (not item size) |
+| `size` | Total item size in bytes, including overhead |
+| `flags` | Client flags |
 
 **Analysis examples:**
 ```bash
@@ -515,7 +511,7 @@ echo "lru_crawler metadump all" | nc localhost 11211 | grep "fetch=no" | wc -l
 NOW=$(date +%s)
 HOUR_LATER=$((NOW + 3600))
 echo "lru_crawler metadump all" | nc localhost 11211 | awk -v now="$NOW" -v later="$HOUR_LATER" '
-  /exp=[0-9]/ { match($0, /exp=([0-9]+)/, a); if (a[1] > now && a[1] < later) print }'
+  match($0, /exp=[0-9]+/) { e = substr($0, RSTART+4, RLENGTH-4) + 0; if (e > now+0 && e < later+0) print }'
 
 # Find items with no expiration
 echo "lru_crawler metadump all" | nc localhost 11211 | grep "exp=-1" | wc -l
@@ -534,26 +530,19 @@ echo "stats slabs" | nc localhost 11211
 
 # Step 2: For each class, calculate:
 # allocated = total_chunks * chunk_size
-# requested = mem_requested
+# requested = mem_requested (from "stats items")
 # waste = allocated - requested
 # waste_pct = waste / allocated * 100
 
-# One-liner to calculate waste per class:
-echo "stats slabs" | nc localhost 11211 | paste - - - - - - - - - - - - - - - - | awk '
-{
-  for (i=1; i<=NF; i++) {
-    split($i, a, " ");
-    if (a[2] ~ /chunk_size/) chunk=a[3];
-    if (a[2] ~ /used_chunks/) used=a[3];
-    if (a[2] ~ /mem_requested/) req=a[3];
-  }
-  if (used > 0 && chunk > 0) {
-    alloc = used * chunk;
-    waste = alloc - req;
-    pct = (waste / alloc) * 100;
-    printf "Allocated: %10d  Requested: %10d  Waste: %10d (%.1f%%)\n", alloc, req, waste, pct;
-  }
-}'
+# Waste per class (mem_requested is reported by "stats items", the rest by "stats slabs"):
+printf 'stats slabs\r\nstats items\r\n' | nc -w 1 localhost 11211 | tr -d '\r' | awk '
+  { n = split($2, k, ":") }
+  n == 2 && k[2] == "chunk_size"                        { chunk[k[1]] = $3 }
+  n == 2 && k[2] == "used_chunks"                       { used[k[1]] = $3 }
+  n == 3 && k[1] == "items" && k[3] == "mem_requested"  { req[k[2]] = $3 }
+  END { for (c in used) if (used[c] > 0 && (c in req)) {
+          a = used[c] * chunk[c]
+          printf "class %s allocated %d requested %d waste %.1f%%\n", c, a, req[c], (a - req[c]) * 100 / a } }'
 ```
 
 ### Memory Utilization Summary
@@ -563,7 +552,7 @@ echo "stats slabs" | nc localhost 11211 | paste - - - - - - - - - - - - - - - - 
 echo "stats" | nc localhost 11211 | grep -E "bytes |limit_maxbytes|curr_items|total_items|evictions"
 
 # Detailed: memory by slab class
-echo "stats slabs" | nc localhost 11211 | grep -E "total_pages|chunk_size|used_chunks|free_chunks|mem_requested"
+echo "stats slabs" | nc localhost 11211 | grep -E "total_pages|chunk_size|used_chunks|free_chunks"
 
 # Free memory remaining
 # free_memory = limit_maxbytes - bytes - connection_overhead
@@ -579,13 +568,13 @@ HOST="${1:-localhost}"
 PORT="${2:-11211}"
 
 echo "=== Slab Utilization Report ==="
-echo "stats slabs" | nc -w 2 "$HOST" "$PORT" | awk '
+printf 'stats slabs\r\nstats items\r\n' | nc -w 2 "$HOST" "$PORT" | tr -d '\r' | awk '
 /^STAT [0-9]+:chunk_size/ { split($2, a, ":"); cls=a[1]; chunk[cls]=$3 }
 /^STAT [0-9]+:total_pages/ { split($2, a, ":"); cls=a[1]; pages[cls]=$3 }
 /^STAT [0-9]+:total_chunks/ { split($2, a, ":"); cls=a[1]; total[cls]=$3 }
 /^STAT [0-9]+:used_chunks/ { split($2, a, ":"); cls=a[1]; used[cls]=$3 }
-/^STAT [0-9]+:free_chunks/ { split($2, a, ":"); cls=a[1]; free[cls]=$3 }
-/^STAT [0-9]+:mem_requested/ { split($2, a, ":"); cls=a[1]; req[cls]=$3 }
+/^STAT [0-9]+:free_chunks / { split($2, a, ":"); cls=a[1]; free[cls]=$3 }
+/^STAT items:[0-9]+:mem_requested/ { split($2, a, ":"); req[a[2]]=$3 }
 END {
   printf "%-5s %-10s %-8s %-10s %-10s %-10s %-8s %-12s\n",
     "Class", "ChunkSize", "Pages", "TotalChk", "UsedChk", "FreeChk", "Util%", "MemRequested"
@@ -694,25 +683,25 @@ done
 ```bash
 # Which slab classes are evicting?
 echo "stats items" | nc localhost 11211 | grep ":evicted " | awk -F'[: ]' '{
-  cls=$3; evicted=$4;
+  cls=$3; evicted=$5;
   if (evicted > 0) printf "Class %s: %s evictions\n", cls, evicted
 }' | sort -t: -k2 -n -r
 
 # Are items being evicted before being read?
 echo "stats items" | nc localhost 11211 | grep "evicted_unfetched" | awk -F'[: ]' '{
-  cls=$3; unfetched=$4;
+  cls=$3; unfetched=$5+0;
   if (unfetched > 0) printf "Class %s: %s evicted-unfetched (wasted)\n", cls, unfetched
 }'
 
 # How old are evicted items?
 echo "stats items" | nc localhost 11211 | grep "evicted_time" | awk -F'[: ]' '{
-  cls=$3; age=$4;
+  cls=$3; age=$5+0;
   if (age > 0) printf "Class %s: evicted items were %s seconds old\n", cls, age
 }'
 
 # Items evicted with remaining TTL (forced out)
 echo "stats items" | nc localhost 11211 | grep "evicted_nonzero" | awk -F'[: ]' '{
-  cls=$3; count=$4;
+  cls=$3; count=$5+0;
   if (count > 0) printf "Class %s: %s items evicted with remaining TTL\n", cls, count
 }'
 ```
@@ -742,7 +731,7 @@ echo "=== Connection Analysis ==="
 
 CONNS=$(echo "stats conns" | nc -w 2 "$HOST" "$PORT")
 
-echo "$CONNS" | grep ":addr " | awk '{print $3}' | cut -d: -f1 | sort | uniq -c | sort -rn | head -20 > /tmp/mc_conn_ips
+echo "$CONNS" | grep ":addr " | awk '{print $3}' | cut -d: -f2 | sort | uniq -c | sort -rn | head -20 > /tmp/mc_conn_ips
 
 echo "Top 20 client IPs by connection count:"
 cat /tmp/mc_conn_ips
@@ -935,29 +924,29 @@ echo -e "cas testkey 0 300 5 12345\r\nworld\r" | nc -w 2 localhost 11211
 ### Meta Commands for Debugging (1.6.x)
 
 ```bash
-# Meta get with all flags
+# Meta get with common flags
 echo "mg testkey t v f c l h k s" | nc -w 2 localhost 11211
-# Response: VA <size> t=<ttl> f<flags> c<cas> la=<last_access> h=<hit> k=<key> s=<size>
+# Response: VA <size> t<ttl> f<flags> c<cas> l<secs_since_access> h<0|1> k<key> s<size>
 
-# Meta get -- check if key exists without fetching value
+# Check existence without fetching the value
 echo "mg testkey h" | nc -w 2 localhost 11211
-# Response: HD h1 (exists) or EN (not found)
+# Response: HD h0 or HD h1 (hit), EN (miss)
 
-# Meta get -- get TTL remaining
+# TTL remaining (-1 = no expiry)
 echo "mg testkey t" | nc -w 2 localhost 11211
-# Response: HD t=3200 (TTL remaining) or EN (not found)
+# Response: HD t3200
 
-# Meta set with win flag
-echo -e "ms testkey 5 T3600 W\r\nhello\r" | nc -w 2 localhost 11211
-# Response: HD W (won the set)
+# Meta set with a TTL
+echo -e "ms testkey 5 T3600\r\nhello\r" | nc -w 2 localhost 11211
+# Response: HD
 
-# Meta delete with invalidation (stale-while-revalidate)
-echo "md testkey T30 I" | nc -w 2 localhost 11211
-# Marks item as stale for 30 seconds instead of deleting
+# Mark stale instead of deleting (stale-while-revalidate)
+echo "md testkey I T30" | nc -w 2 localhost 11211
 
 # Meta arithmetic
-echo "ma counter D+" | nc -w 2 localhost 11211  # increment
-echo "ma counter D- J5" | nc -w 2 localhost 11211  # decrement, initial value 5 if not exists
+echo "ma counter v" | nc -w 2 localhost 11211             # increment by 1
+echo "ma counter MD D2 v" | nc -w 2 localhost 11211       # decrement by 2
+echo "ma counter N60 J5 v" | nc -w 2 localhost 11211      # create with 5 if missing
 
 # Meta noop (pipeline separator)
 echo "mn" | nc -w 2 localhost 11211
@@ -1072,13 +1061,13 @@ END {
 
 echo ""
 echo "--- Slab Utilization ---"
-echo "stats slabs" | $NC | awk '
+printf 'stats slabs\r\nstats items\r\n' | $NC | tr -d '\r' | awk '
 /^STAT [0-9]+:chunk_size/ { split($2, a, ":"); cls=a[1]; chunk[cls]=$3 }
 /^STAT [0-9]+:total_pages/ { split($2, a, ":"); cls=a[1]; pages[cls]=$3 }
 /^STAT [0-9]+:total_chunks/ { split($2, a, ":"); cls=a[1]; total[cls]=$3 }
 /^STAT [0-9]+:used_chunks/ { split($2, a, ":"); cls=a[1]; used[cls]=$3 }
-/^STAT [0-9]+:free_chunks/ { split($2, a, ":"); cls=a[1]; free[cls]=$3 }
-/^STAT [0-9]+:mem_requested/ { split($2, a, ":"); cls=a[1]; req[cls]=$3 }
+/^STAT [0-9]+:free_chunks / { split($2, a, ":"); cls=a[1]; free[cls]=$3 }
+/^STAT items:[0-9]+:mem_requested/ { split($2, a, ":"); req[a[2]]=$3 }
 END {
   printf "%-5s %-10s %-6s %-8s %-8s %-8s %-6s %-12s\n",
     "Class", "ChunkSize", "Pages", "Total", "Used", "Free", "Util%", "MemReq"
@@ -1094,7 +1083,7 @@ END {
 echo ""
 echo "--- Eviction Analysis (per class) ---"
 echo "stats items" | $NC | grep -E "evicted |evicted_unfetched|evicted_time|evicted_nonzero" | awk -F'[: ]' '{
-  if ($4 > 0) printf "  Class %-3s: %-20s = %s\n", $3, $2, $4
+  if ($5+0 > 0) printf "  Class %-3s: %-20s = %d\n", $3, $4, $5
 }'
 
 echo ""

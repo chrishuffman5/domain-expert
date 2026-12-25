@@ -40,7 +40,7 @@ SELECT
                                             AS implementation_script,
     tr.is_revertable_action,
     tr.is_executable_action,
-    JSON_VALUE(tr.score, '$.currentValue')  AS improvement_score,
+    tr.score  AS improvement_score,
     tr.execute_action_start_time,
     tr.execute_action_duration,
     tr.execute_action_initiated_by,
@@ -141,7 +141,7 @@ ORDER BY mpq.plan_count DESC;
 SELECT
     JSON_VALUE(tr.state, '$.currentValue')  AS recommendation_state,
     COUNT(*)                                AS recommendation_count,
-    AVG(CAST(JSON_VALUE(tr.score, '$.currentValue') AS FLOAT))
+    AVG(CAST(tr.score AS FLOAT))
                                             AS avg_improvement_score
 FROM sys.dm_db_tuning_recommendations AS tr
 GROUP BY JSON_VALUE(tr.state, '$.currentValue');

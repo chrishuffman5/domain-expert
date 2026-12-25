@@ -9,7 +9,10 @@ SELECT extversion FROM pg_extension WHERE extname = 'timescaledb';
 
 ### 2. TimescaleDB Detailed Version Info
 ```sql
-SELECT * FROM timescaledb_information.license;
+SHOW timescaledb.license;
+SELECT extversion, default_version
+FROM pg_extension e JOIN pg_available_extensions a ON a.name = e.extname
+WHERE e.extname = 'timescaledb';
 ```
 
 ### 3. PostgreSQL Version
@@ -57,30 +60,21 @@ ORDER BY hypertable_size(format('%I.%I', hypertable_schema, hypertable_name)::re
 
 ### 9. Detailed Hypertable Size Breakdown
 ```sql
-SELECT *,
-       pg_size_pretty(total_bytes) AS total,
-       pg_size_pretty(data_bytes) AS data,
-       pg_size_pretty(index_bytes) AS indexes,
-       pg_size_pretty(toast_bytes) AS toast
-FROM (
-    SELECT ht.schema_name AS table_schema,
-           ht.table_name,
-           hypertable_detailed_size(format('%I.%I', ht.schema_name, ht.table_name)::regclass) AS sizes
-    FROM _timescaledb_catalog.hypertable ht
-) sub
-CROSS JOIN LATERAL (
-    SELECT (sizes).total_bytes,
-           (sizes).data_bytes,
-           (sizes).index_bytes,
-           (sizes).toast_bytes
-) details
-ORDER BY total_bytes DESC;
+SELECT h.hypertable_schema, h.hypertable_name,
+       pg_size_pretty(s.total_bytes) AS total,
+       pg_size_pretty(s.table_bytes) AS data,
+       pg_size_pretty(s.index_bytes) AS indexes,
+       pg_size_pretty(s.toast_bytes) AS toast
+FROM timescaledb_information.hypertables h
+CROSS JOIN LATERAL hypertable_detailed_size(
+    format('%I.%I', h.hypertable_schema, h.hypertable_name)::regclass) s
+ORDER BY s.total_bytes DESC;
 ```
 
 ### 10. Hypertable Approximate Row Counts
 ```sql
 SELECT hypertable_schema, hypertable_name,
-       hypertable_approximate_row_count(format('%I.%I', hypertable_schema, hypertable_name)::regclass) AS approx_rows
+       approximate_row_count(format('%I.%I', hypertable_schema, hypertable_name)::regclass) AS approx_rows
 FROM timescaledb_information.hypertables
 ORDER BY approx_rows DESC;
 ```
@@ -190,7 +184,7 @@ WHERE hypertable_name = 'sensor_data'
 -- Preview which chunks would be dropped
 SELECT * FROM show_chunks('sensor_data', older_than => INTERVAL '90 days');
 
--- Actually drop them
+-- Actually drop them (permanent data loss)
 SELECT drop_chunks('sensor_data', older_than => INTERVAL '90 days');
 ```
 
@@ -237,29 +231,22 @@ ORDER BY hypertable_schema, hypertable_name, orderby_column_index, segmentby_col
 ```sql
 SELECT chunk_schema, chunk_name,
        compression_status,
-       uncompressed_total_bytes,
-       compressed_total_bytes,
-       pg_size_pretty(uncompressed_total_bytes) AS uncompressed_size,
-       pg_size_pretty(compressed_total_bytes) AS compressed_size,
-       CASE WHEN uncompressed_total_bytes > 0
-            THEN round((1 - compressed_total_bytes::numeric / uncompressed_total_bytes) * 100, 1)
-            ELSE 0 END AS compression_ratio_pct
-FROM timescaledb_information.chunks
-WHERE hypertable_name = 'sensor_data'
-  AND compression_status IS NOT NULL
-ORDER BY range_start DESC;
+       pg_size_pretty(before_compression_total_bytes) AS before,
+       pg_size_pretty(after_compression_total_bytes) AS after,
+       round((1 - after_compression_total_bytes::numeric
+                  / NULLIF(before_compression_total_bytes, 0)) * 100, 1) AS ratio_pct
+FROM chunk_columnstore_stats('sensor_data')
+ORDER BY chunk_name;
 ```
 
 ### 27. Hypertable Compression Statistics
 ```sql
-SELECT hypertable_schema, hypertable_name,
-       number_compressed_chunks,
+SELECT total_chunks, number_compressed_chunks,
        pg_size_pretty(before_compression_total_bytes) AS before_compression,
        pg_size_pretty(after_compression_total_bytes) AS after_compression,
-       CASE WHEN before_compression_total_bytes > 0
-            THEN round((1 - after_compression_total_bytes::numeric / before_compression_total_bytes) * 100, 1)
-            ELSE 0 END AS compression_ratio_pct
-FROM hypertable_compression_stats('sensor_data');
+       round((1 - after_compression_total_bytes::numeric
+                  / NULLIF(before_compression_total_bytes, 0)) * 100, 1) AS ratio_pct
+FROM hypertable_columnstore_stats('sensor_data');
 ```
 
 ### 28. Overall Compression Ratio Across All Hypertables
@@ -291,10 +278,10 @@ ORDER BY range_start;
 
 ### 30. Chunks with Uncompressed Staging Data (Need Recompression)
 ```sql
-SELECT chunk_schema, chunk_name, hypertable_name,
-       compression_status
+SELECT chunk_schema, chunk_name, hypertable_name
 FROM timescaledb_information.chunks
-WHERE compression_status = 'Partially compressed'
+WHERE 'PARTIAL' = ANY (_timescaledb_functions.chunk_status_text(
+          format('%I.%I', chunk_schema, chunk_name)::regclass))
 ORDER BY hypertable_name, range_start;
 ```
 
@@ -332,8 +319,8 @@ ORDER BY hypertable_schema, hypertable_name;
 ```sql
 SELECT view_schema, view_name, view_owner,
        materialization_hypertable_schema, materialization_hypertable_name,
-       view_definition,
-       finalized
+       materialized_only, compression_enabled,
+       view_definition
 FROM timescaledb_information.continuous_aggregates
 ORDER BY view_name;
 ```
@@ -412,8 +399,7 @@ ORDER BY job_id;
 SELECT js.job_id, j.proc_name, j.hypertable_name,
        js.last_run_status, js.last_run_started_at,
        js.last_run_duration, js.next_start,
-       js.total_runs, js.total_successes, js.total_failures,
-       js.consecutive_failures
+       js.total_runs, js.total_successes, js.total_failures
 FROM timescaledb_information.job_stats js
 JOIN timescaledb_information.jobs j ON js.job_id = j.job_id
 ORDER BY js.job_id;
@@ -422,13 +408,12 @@ ORDER BY js.job_id;
 ### 42. Failed Jobs
 ```sql
 SELECT js.job_id, j.proc_name, j.hypertable_name,
-       js.last_run_status, js.total_failures, js.consecutive_failures,
-       js.last_run_started_at, js.last_run_duration
+       js.last_run_status, js.last_run_started_at, js.last_successful_finish,
+       js.total_failures
 FROM timescaledb_information.job_stats js
 JOIN timescaledb_information.jobs j ON js.job_id = j.job_id
 WHERE js.last_run_status = 'Failed'
-   OR js.consecutive_failures > 0
-ORDER BY js.consecutive_failures DESC;
+ORDER BY js.total_failures DESC;
 ```
 
 ### 43. Job Error Details
@@ -444,11 +429,11 @@ LIMIT 50;
 ### 44. Job History (Recent Executions)
 ```sql
 SELECT job_id, proc_schema, proc_name,
-       started_at, finished_at,
-       (finished_at - started_at) AS duration,
+       start_time, finish_time,
+       (finish_time - start_time) AS duration,
        succeeded, config
 FROM timescaledb_information.job_history
-ORDER BY finished_at DESC
+ORDER BY finish_time DESC
 LIMIT 50;
 ```
 
@@ -577,6 +562,8 @@ WHERE time > NOW() - INTERVAL '30 days'
 ```
 
 ### 57. Slow Queries from pg_stat_statements
+Requires `pg_stat_statements` in `shared_preload_libraries` and `CREATE EXTENSION pg_stat_statements`.
+
 ```sql
 SELECT queryid, query,
        calls, mean_exec_time, total_exec_time,
@@ -758,11 +745,10 @@ SELECT pg_current_wal_lsn() AS current_lsn;
 
 ### 72. Checkpoint Activity
 ```sql
-SELECT checkpoints_timed, checkpoints_req,
-       checkpoint_write_time, checkpoint_sync_time,
-       buffers_checkpoint, buffers_clean, buffers_backend,
-       maxwritten_clean, buffers_alloc
-FROM pg_stat_bgwriter;
+-- PostgreSQL 17+ (on 16 use checkpoints_timed/checkpoints_req from pg_stat_bgwriter)
+SELECT num_timed, num_requested, buffers_written,
+       round((write_time / 1000)::numeric, 1) AS write_time_sec
+FROM pg_stat_checkpointer;
 ```
 
 ### 73. Autovacuum Activity on Chunks
@@ -891,8 +877,7 @@ SELECT
     COUNT(*) AS total_jobs,
     COUNT(*) FILTER (WHERE js.last_run_status = 'Success') AS succeeded,
     COUNT(*) FILTER (WHERE js.last_run_status = 'Failed') AS failed,
-    COUNT(*) FILTER (WHERE js.consecutive_failures > 0) AS currently_failing,
-    COUNT(*) FILTER (WHERE js.consecutive_failures > 5) AS critically_failing
+    COUNT(*) FILTER (WHERE js.total_failures > 0) AS ever_failed
 FROM timescaledb_information.job_stats js;
 ```
 
@@ -1008,7 +993,7 @@ WHERE datname = current_database();
 ### 92. Playbook: Slow Queries on Recent Data
 ```sql
 -- Step 1: Verify chunk exclusion
-EXPLAIN (ANALYZE, BUFFERS) SELECT ... FROM hypertable WHERE time > NOW() - INTERVAL '1 hour';
+EXPLAIN (ANALYZE, BUFFERS) SELECT * FROM sensor_data WHERE time > NOW() - INTERVAL '1 hour';
 -- Look for "Chunks excluded" count
 
 -- Step 2: Check if the recent chunk is compressed (shouldn't be for hot data)
@@ -1065,7 +1050,7 @@ LIMIT 1;
 ```sql
 -- Step 1: Check refresh job status
 SELECT j.job_id, js.last_run_status, js.last_run_duration,
-       js.consecutive_failures, js.total_failures
+       js.total_failures
 FROM timescaledb_information.jobs j
 JOIN timescaledb_information.job_stats js ON j.job_id = js.job_id
 WHERE j.proc_name = 'policy_refresh_continuous_aggregate'
@@ -1112,11 +1097,13 @@ FROM timescaledb_information.dimensions
 WHERE num_partitions IS NOT NULL;
 
 -- Step 4: Increase chunk interval for future chunks
-SELECT set_chunk_time_interval('sensor_data', INTERVAL '7 days');
+SELECT set_partitioning_interval('sensor_data', INTERVAL '7 days');
 
--- Step 5: Merge old small chunks via compression (compressed chunks are single files)
--- Or drop old chunks via retention policy
-SELECT add_retention_policy('sensor_data', INTERVAL '365 days');
+-- Step 5: Merge existing small chunks (adjacent chunks; take names from show_chunks)
+-- CALL merge_chunks('_timescaledb_internal._hyper_1_1_chunk',
+--                   '_timescaledb_internal._hyper_1_2_chunk');
+-- A retention policy also reduces chunk count but permanently deletes data:
+-- SELECT add_retention_policy('sensor_data', INTERVAL '365 days');
 ```
 
 ### 96. Playbook: High Memory Usage
@@ -1150,8 +1137,8 @@ SELECT * FROM pg_locks WHERE NOT granted AND locktype = 'relation';
 -- Step 2: Check WAL generation rate
 SELECT pg_size_pretty(pg_wal_lsn_diff(pg_current_wal_lsn(), '0/0')) AS total_wal;
 
--- Step 3: Check if INSERTs are hitting compressed chunks (slow path)
-SELECT chunk_name, is_compressed, compression_status
+-- Step 3: Check if recent INSERT targets are compressed chunks
+SELECT chunk_name, is_compressed
 FROM timescaledb_information.chunks
 WHERE hypertable_name = 'sensor_data'
 ORDER BY range_start DESC LIMIT 5;
@@ -1165,10 +1152,8 @@ WHERE schemaname = '_timescaledb_internal'
 ORDER BY n_dead_tup DESC;
 
 -- Step 5: Check checkpoint frequency (too frequent = write amplification)
-SELECT checkpoints_timed, checkpoints_req,
-       checkpoint_write_time / 1000 AS write_time_sec,
-       buffers_checkpoint
-FROM pg_stat_bgwriter;
+SELECT num_timed, num_requested, write_time / 1000 AS write_time_sec, buffers_written
+FROM pg_stat_checkpointer;   -- PostgreSQL 17+; pg_stat_bgwriter on 16
 ```
 
 ### 98. Playbook: Query Not Using Indexes
@@ -1222,8 +1207,8 @@ JOIN _timescaledb_catalog.hypertable h ON d.hypertable_id = h.id;
 
 ### 101. Internal Catalog: Chunk Details
 ```sql
-SELECT c.id, h.table_name AS hypertable, c.schema_name, c.table_name,
-       c.compressed_chunk_id, c.dropped, c.status,
+SELECT c.id, h.table_name AS hypertable, c.relid AS chunk,
+       _timescaledb_functions.chunk_status_text(c.relid::regclass) AS status,
        c.osm_chunk  -- object storage manager (tiered chunk)
 FROM _timescaledb_catalog.chunk c
 JOIN _timescaledb_catalog.hypertable h ON c.hypertable_id = h.id
@@ -1247,10 +1232,9 @@ LIMIT 50;
 
 ### 103. Internal Catalog: Compression Settings
 ```sql
-SELECT h.table_name, cs.segmentby_column_index, cs.segmentby_column_name,
-       cs.orderby_column_index, cs.orderby_column_name, cs.orderby_asc, cs.orderby_nullsfirst
-FROM _timescaledb_catalog.compression_settings cs
-JOIN _timescaledb_catalog.hypertable h ON cs.relid = format('%I.%I', h.schema_name, h.table_name)::regclass;
+-- One row per relation: segmentby and orderby are arrays
+SELECT relid, compress_relid, segmentby, orderby, orderby_desc, orderby_nullsfirst, index
+FROM _timescaledb_catalog.compression_settings;
 ```
 
 ### 104. Internal Catalog: Background Job Configuration
@@ -1264,36 +1248,31 @@ ORDER BY id;
 
 ### 105. Check for Orphaned Chunks (Catalog Mismatch)
 ```sql
--- Chunks in catalog but table doesn't exist
-SELECT c.schema_name, c.table_name
+-- Chunk catalog rows whose table no longer exists
+SELECT c.id, c.hypertable_id, c.relid::oid
 FROM _timescaledb_catalog.chunk c
-WHERE NOT c.dropped
-  AND NOT EXISTS (
-    SELECT 1 FROM pg_class cl
-    JOIN pg_namespace ns ON cl.relnamespace = ns.oid
-    WHERE ns.nspname = c.schema_name AND cl.relname = c.table_name
-  );
+WHERE NOT EXISTS (SELECT 1 FROM pg_class cl WHERE cl.oid = c.relid);
 ```
 
 ### 106. Check for Tables Not in Catalog (Orphaned Tables)
 ```sql
--- Tables in _timescaledb_internal that are not tracked in catalog
+-- Chunk-named tables in _timescaledb_internal that the catalog does not track
+-- (compressed companion tables are tracked in compression_settings)
 SELECT n.nspname, c.relname
 FROM pg_class c
 JOIN pg_namespace n ON c.relnamespace = n.oid
 WHERE n.nspname = '_timescaledb_internal'
   AND c.relkind = 'r'
-  AND c.relname LIKE '_hyper_%'
-  AND NOT EXISTS (
-    SELECT 1 FROM _timescaledb_catalog.chunk ch
-    WHERE ch.schema_name = n.nspname AND ch.table_name = c.relname
-  );
+  AND c.relname LIKE '\_hyper\_%'
+  AND NOT EXISTS (SELECT 1 FROM _timescaledb_catalog.chunk ch WHERE ch.relid = c.oid)
+  AND NOT EXISTS (SELECT 1 FROM _timescaledb_catalog.compression_settings cs
+                  WHERE cs.compress_relid = c.oid);
 ```
 
 ### 107. TimescaleDB Telemetry Status
 ```sql
 SHOW timescaledb.telemetry_level;
--- Values: off, basic, full
+-- Values: off, no_functions, basic
 ```
 
 ### 108. Check Chunk Append Settings
@@ -1305,7 +1284,8 @@ SHOW timescaledb.enable_constraint_aware_append;
 
 ### 109. Check Compression GUC Settings
 ```sql
-SHOW timescaledb.enable_transparent_decompression;
+SHOW timescaledb.debug_enable_columnarscan;   -- debugging only; leave on
+SHOW timescaledb.enable_vectorized_aggregation;
 SHOW timescaledb.enable_decompression_sorted_merge;
 ```
 
@@ -1363,7 +1343,8 @@ LIMIT 20;
 SELECT hypertable_name,
        COUNT(*) FILTER (WHERE is_compressed) AS compressed,
        COUNT(*) FILTER (WHERE NOT is_compressed) AS uncompressed,
-       COUNT(*) FILTER (WHERE compression_status = 'Partially compressed') AS partially_compressed
+       COUNT(*) FILTER (WHERE 'PARTIAL' = ANY (_timescaledb_functions.chunk_status_text(
+          format('%I.%I', chunk_schema, chunk_name)::regclass))) AS partially_compressed
 FROM timescaledb_information.chunks
 GROUP BY hypertable_name
 ORDER BY hypertable_name;

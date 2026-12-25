@@ -17,11 +17,10 @@ max_worker_processes = 16           # must be high enough for background workers
 
 # TimescaleDB-specific
 timescaledb.max_background_workers = 8
-timescaledb.max_insert_batch_size = 1000
 
 # Planner
-enable_chunk_append = on            # (default) enables chunk-aware append
-enable_parallel_chunk_append = on   # (default) parallel scans across chunks
+timescaledb.enable_chunk_append = on            # (default) chunk-aware append
+timescaledb.enable_parallel_chunk_append = on   # (default) parallel scans across chunks
 
 # Write-ahead log (for high ingest)
 wal_level = replica
@@ -42,5 +41,5 @@ SELECT * FROM sensor_data WHERE sensor_id = 42;
 -- Verify chunk exclusion in EXPLAIN
 EXPLAIN (ANALYZE, BUFFERS) SELECT * FROM sensor_data
 WHERE time > NOW() - INTERVAL '1 hour';
--- Look for: "Chunks excluded: N" in the output
+-- Look for: "Chunks excluded during startup/runtime: N" under ChunkAppend
 ```

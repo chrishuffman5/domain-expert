@@ -33,15 +33,15 @@ Redis processes commands in a single-threaded event loop. This is the most impor
 
 ### I/O Threading (Redis 6.0+)
 
-Redis 6.0 introduced I/O threading for reading client commands and writing responses, while command execution remains single-threaded:
+Redis 6.0 introduced I/O threading, and Redis 8.0 replaced the implementation. Command execution remains single-threaded:
 
 ```
-io-threads 4                    # 1 main thread + 3 I/O threads
-io-threads-do-reads yes         # also parallelize reading (not just writing)
+io-threads 4                    # default 1 (disabled); cannot be changed at runtime
+io-threads-do-reads yes         # 7.x and earlier only; 8.x always threads reads and writes
 ```
 
 **How I/O threading works:**
-1. Main thread accepts connections and assigns clients to I/O threads in round-robin
+1. Main thread accepts connections and assigns clients to I/O threads
 2. I/O threads read data from sockets and parse commands (in parallel)
 3. Main thread executes all commands (single-threaded, sequential)
 4. I/O threads write responses to sockets (in parallel)
@@ -50,7 +50,7 @@ io-threads-do-reads yes         # also parallelize reading (not just writing)
 - High throughput workloads (>100K ops/sec)
 - Multi-core machines where network I/O is the bottleneck
 - Not beneficial for small deployments or CPU-bound workloads (command execution is the bottleneck)
-- Typical recommendation: set io-threads to number of CPU cores / 2, minimum 2, maximum 8
+- redis.conf guidance: use only with 4 or more cores and leave at least one spare (3 threads on 4 cores, 7 on 8)
 
 **Thread safety guarantee:** Command execution is always single-threaded. I/O threads only handle socket reads/writes and protocol parsing. No data structure access occurs outside the main thread.
 
@@ -123,7 +123,7 @@ Used by: Hashes (small), Sets (small), Sorted Sets (small), Streams (inside radi
 
 **Conversion thresholds:**
 ```
-hash-max-listpack-entries 128     # fields > 128 --> hashtable
+hash-max-listpack-entries 512     # fields > 512 --> hashtable
 hash-max-listpack-value 64        # field/value > 64 bytes --> hashtable
 zset-max-listpack-entries 128     # members > 128 --> skiplist
 zset-max-listpack-value 64        # member > 64 bytes --> skiplist
@@ -229,7 +229,7 @@ Radix tree (indexed by stream entry ID):
 
 **RDB file format:**
 ```
-[REDIS magic "REDIS0011"] [AUX fields: redis-ver, redis-bits, ctime, used-mem]
+[REDIS magic "REDIS" + 4-digit RDB version: 0011 = 7.2, 0012 = 7.4 to 8.4, 0017 = 8.12] [AUX fields: redis-ver, redis-bits, ctime, used-mem]
 [DB selector 0]
   [TYPE] [KEY] [VALUE] [EXPIRE if set]
   [TYPE] [KEY] [VALUE]

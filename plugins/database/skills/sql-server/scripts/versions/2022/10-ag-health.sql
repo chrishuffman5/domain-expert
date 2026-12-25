@@ -48,12 +48,11 @@ BEGIN
         ag.cluster_type_desc                        AS cluster_type,
         ag.is_distributed                           AS is_distributed_ag,
         ag.sequence_number,
-        agc.replica_id                              AS config_replica_id
+        agl.dns_name                                AS listener_name,
+        agl.port                                    AS listener_port
     FROM sys.availability_groups AS ag
     LEFT JOIN sys.availability_group_listeners AS agl
-        ON ag.group_id = agl.group_id
-    LEFT JOIN sys.availability_group_listener_ip_addresses AS agc
-        ON agl.listener_id = agc.listener_id;
+        ON ag.group_id = agl.group_id;
 
     -- Cluster node information
     SELECT
@@ -182,20 +181,27 @@ BEGIN
     SELECT
         ag.name                                     AS ag_name,
         ar.replica_server_name,
-        hps.current_state                           AS seeding_state,
-        hps.completion_percentage                   AS completion_pct,
-        hps.number_of_attempts,
-        hps.start_time_utc                          AS seeding_start,
-        hps.end_time_utc                            AS seeding_end,
-        hps.failure_message,
-        hps.performed_seeding,
-        hps.is_compression_enabled
-    FROM sys.dm_hadr_physical_seeding_stats AS hps
-    INNER JOIN sys.availability_replicas AS ar
-        ON hps.remote_machine_name = ar.replica_server_name
+        adc.database_name,
+        s.current_state                             AS seeding_state,
+        s.performed_seeding,
+        s.number_of_attempts,
+        s.failure_state_desc,
+        s.start_time                                AS seeding_start,
+        s.completion_time                           AS seeding_end,
+        CAST(p.transferred_size_bytes * 100.0
+             / NULLIF(p.database_size_bytes, 0) AS DECIMAL(5,2)) AS transferred_pct,
+        p.is_compression_enabled
+    FROM sys.dm_hadr_automatic_seeding AS s
     INNER JOIN sys.availability_groups AS ag
-        ON ar.group_id = ag.group_id
-    ORDER BY hps.start_time_utc DESC;
+        ON s.ag_id = ag.group_id
+    INNER JOIN sys.availability_replicas AS ar
+        ON s.ag_remote_replica_id = ar.replica_id
+    LEFT JOIN sys.availability_databases_cluster AS adc
+        ON s.ag_db_id = adc.group_database_id
+    LEFT JOIN sys.dm_hadr_physical_seeding_stats AS p      -- rows exist only while a transfer runs
+        ON p.local_database_name = adc.database_name
+       AND p.remote_machine_name = ar.replica_server_name
+    ORDER BY s.start_time DESC;
 END;
 
 /*──────────────────────────────────────────────────────────────────────────────

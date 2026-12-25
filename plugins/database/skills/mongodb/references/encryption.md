@@ -29,7 +29,7 @@
 
 ## Verification gaps
 
-- TLS 1.3 support not stated on the pages read. Docs read are 9.0 current; this skill's version files cover 6.0 to 8.0.
+- TLS 1.3 support not stated on the pages read. Docs read are 9.0 current.
 
 ## Sources
 

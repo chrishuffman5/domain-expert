@@ -121,18 +121,17 @@ FROM sys.dm_exec_query_resource_semaphores AS rs;
 =============================================================================*/
 SELECT
     DB_NAME(pvs.database_id)                AS database_name,
-    pvs.pvs_page_count,
-    (pvs.pvs_page_count * 8)               AS pvs_size_kb,
-    (pvs.pvs_page_count * 8) / 1024        AS pvs_size_mb,
+    pvs.persistent_version_store_size_kb AS pvs_size_kb,
+    (pvs.persistent_version_store_size_kb) / 1024        AS pvs_size_mb,
     pvs.online_index_version_store_size_kb / 1024
                                             AS online_idx_pvs_mb,
     pvs.current_aborted_transaction_count   AS aborted_txn_count,
     pvs.aborted_version_cleaner_start_time  AS cleanup_start,
     pvs.aborted_version_cleaner_end_time    AS cleanup_end,
     CASE
-        WHEN pvs.pvs_page_count * 8 / 1024 > 10240
+        WHEN pvs.persistent_version_store_size_kb / 1024 > 10240
         THEN 'WARNING: PVS > 10 GB — investigate long-running transactions'
-        WHEN pvs.pvs_page_count * 8 / 1024 > 1024
+        WHEN pvs.persistent_version_store_size_kb / 1024 > 1024
         THEN 'MONITOR: PVS > 1 GB — check for version store growth'
         ELSE 'OK'
     END                                     AS pvs_health_assessment,
@@ -140,7 +139,7 @@ SELECT
 FROM sys.dm_tran_persistent_version_store_stats AS pvs
 INNER JOIN sys.databases AS d
     ON pvs.database_id = d.database_id
-ORDER BY pvs.pvs_page_count DESC;
+ORDER BY pvs.persistent_version_store_size_kb DESC;
 
 /*=============================================================================
   Section 6 — Tempdb Version Store vs PVS Comparison                   [NEW]
@@ -162,10 +161,10 @@ WHERE database_id = 2;
 SELECT
     DB_NAME(pvs.database_id)                AS database_name,
     'In-Database PVS (ADR)'                 AS version_store_location,
-    (pvs.pvs_page_count * 8) / 1024        AS pvs_size_mb,
+    (pvs.persistent_version_store_size_kb) / 1024        AS pvs_size_mb,
     pvs.current_aborted_transaction_count   AS aborted_txn_count
 FROM sys.dm_tran_persistent_version_store_stats AS pvs
-WHERE pvs.pvs_page_count > 0;
+WHERE pvs.persistent_version_store_size_kb > 0;
 
 /*=============================================================================
   Section 7 — Memory Grant Feedback Tracking                           [NEW]

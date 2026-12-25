@@ -104,13 +104,13 @@ redis-cli TIME
 
 ```bash
 redis-cli DEBUG OBJECT mykey
-# Value at:0x7f1234 refcount:1 encoding:ziplist serializedlength:45 lru:1234567 lru_seconds_idle:100
-# WARNING: DEBUG commands may be restricted in production (ACLs, rename-command)
+# Value at:0x7f1234 refcount:1 encoding:listpack serializedlength:45 lru:1234567 lru_seconds_idle:100
+# DEBUG is disabled by default (enable-debug-command no) since 7.0
 ```
 
 **Prefer these safer alternatives:**
 ```bash
-redis-cli OBJECT ENCODING mykey      # encoding type (ziplist, listpack, skiplist, etc.)
+redis-cli OBJECT ENCODING mykey      # encoding type (listpack, listpackex, skiplist, etc.)
 redis-cli OBJECT REFCOUNT mykey      # reference count
 redis-cli OBJECT IDLETIME mykey      # seconds since last access (LRU policy)
 redis-cli OBJECT FREQ mykey          # access frequency counter (LFU policy)
@@ -222,8 +222,11 @@ redis-cli --memkeys
 # Like --bigkeys but reports memory usage per key
 # Slower: runs MEMORY USAGE on each key
 
-# Combined: big keys with memory stats, sample 100 keys
+# Sample 100 nested elements per key when sizing
 redis-cli --memkeys --memkeys-samples 100
+
+# Recent redis-cli: --bigkeys and --memkeys combined, with distributions
+redis-cli --keystats
 
 # Manual big key detection with SCAN + MEMORY USAGE
 redis-cli SCAN 0 COUNT 1000 TYPE string
@@ -250,6 +253,8 @@ redis-cli SLOWLOG GET 10          # last 10 entries
 # 4) Command + arguments
 # 5) Client IP:port
 # 6) Client name (if set)
+# 7) Total argument count (8.10+)
+# 8) CPU time of the command (8.12+; controlled by off-cpu-tracking)
 
 # Count entries
 redis-cli SLOWLOG LEN
@@ -283,7 +288,8 @@ redis-cli LATENCY LATEST
 # aof-write           -- AOF fsync latency
 # aof-fsync-always    -- fsync latency with appendfsync always
 # aof-write-pending-fsync -- write while fsync pending
-# aof-rewrite-diff-write -- writing AOF diff during rewrite
+# aof-rename          -- renaming the temporary file after BGREWRITEAOF
+# active-defrag-cycle -- active defragmentation cycle
 # expire-cycle        -- active expiry cycle
 # eviction-cycle      -- eviction cycle
 # eviction-del        -- lazy deletion during eviction
@@ -407,8 +413,8 @@ redis-cli CLIENT KILL ID 12345
 # Kill by address
 redis-cli CLIENT KILL ADDR 192.168.1.100:6379
 
-# Kill all clients from a specific IP
-redis-cli CLIENT KILL LADDR 192.168.1.100
+# Kill all clients connected to a given local (server-side) ip:port
+redis-cli CLIENT KILL LADDR 192.168.1.100:6379
 
 # Kill by user
 redis-cli CLIENT KILL USER appuser
@@ -445,8 +451,8 @@ redis-cli INFO clients
 | `blocked_clients` | Clients in blocking command | > 0 for extended time |
 | `tracking_clients` | Clients using client-side caching | -- |
 | `clients_in_timeout_table` | Clients with timeout pending | -- |
-| `total_blocking_clients` | Total blocking clients across all reasons | -- |
-| `total_blocking_clients_on_nokey` | Blocking clients waiting on non-existing keys | -- |
+| `total_blocking_keys` | Number of keys that clients are blocked on | -- |
+| `total_blocking_keys_on_nokey` | Blocked-on keys that unblock if the key is deleted | -- |
 
 ## Replication Diagnostics
 
@@ -579,7 +585,7 @@ redis-cli -c CLUSTER NODES
 | `noaddr` | No address known | Node configuration issue |
 | `noflags` | No flags | Should not appear normally |
 
-### CLUSTER SLOTS -- Slot Mapping
+### CLUSTER SLOTS -- Slot Mapping (deprecated since 7.0; use CLUSTER SHARDS)
 
 ```bash
 redis-cli -c CLUSTER SLOTS
@@ -880,6 +886,7 @@ redis-cli --memkeys
 # Hot key detection (requires LFU eviction policy)
 redis-cli --hotkeys
 # Reports most frequently accessed keys
+# 8.6+ also has the server-side HOTKEYS command, which does not need LFU
 ```
 
 ### Key Pattern Analysis Script
@@ -1095,7 +1102,8 @@ redis-cli ACL LOG RESET  # clear the log
 redis-cli ACL CAT
 # Lists all command categories: read, write, set, sortedset, list, hash, string,
 # bitmap, hyperloglog, geo, stream, pubsub, admin, fast, slow, blocking,
-# dangerous, connection, transaction, scripting, keyspace, server
+# dangerous, connection, transaction, scripting, keyspace
+# 8.x adds: search, json, timeseries, bloom, cuckoo, cms, topk, tdigest, array (8.8+)
 
 redis-cli ACL CAT dangerous
 # Lists commands in the 'dangerous' category: FLUSHALL, FLUSHDB, DEBUG, KEYS, etc.
@@ -1129,10 +1137,12 @@ redis-cli ACL LOAD    # reload ACL config from file
 ```bash
 redis-cli MODULE LIST
 # Returns: name, version, path for each loaded module
-# Common modules: RedisJSON, RediSearch, RedisTimeSeries, RedisBloom, RedisGraph
+# 8.x builds list the bundled search, ReJSON, timeseries, bf and vectorset modules
 ```
 
 ### MODULE LOADEX -- Load Module with Arguments
+
+Runtime module commands are disabled by default since 7.0 (`enable-module-command no`).
 
 ```bash
 redis-cli MODULE LOADEX /path/to/module.so ARGS arg1 arg2 CONFIG name value

@@ -102,7 +102,7 @@ SELECT
     )                                       AS query_text,
     qp.query_plan                           AS estimated_plan,
     -- NEW 2019: Last actual execution plan via lightweight profiling
-    lps.last_known_actual_plan              AS last_actual_plan     -- [NEW]
+    lps.query_plan                          AS last_actual_plan     -- [NEW]
 FROM TopCPU AS tc
 CROSS APPLY sys.dm_exec_sql_text(tc.sql_handle) AS st
 OUTER APPLY sys.dm_exec_query_plan(tc.plan_handle) AS qp
@@ -144,7 +144,7 @@ SELECT
     st.text                                 AS full_batch_text,
     qp.query_plan                           AS estimated_plan,
     -- NEW 2019: Last actual plan
-    lps.last_known_actual_plan              AS last_actual_plan     -- [NEW]
+    lps.query_plan                          AS last_actual_plan     -- [NEW]
 FROM sys.dm_exec_requests AS r
 CROSS APPLY sys.dm_exec_sql_text(r.sql_handle) AS st
 OUTER APPLY sys.dm_exec_query_plan(r.plan_handle) AS qp

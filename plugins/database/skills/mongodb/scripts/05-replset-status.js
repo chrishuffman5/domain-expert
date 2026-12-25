@@ -1,5 +1,5 @@
 // Purpose:        Replica set health - member states, replication lag, oplog window
-// Applies to:     MongoDB 6.0+ replica sets (run in mongosh; requires clusterMonitor)
+// Applies to:     MongoDB 7.0+ replica sets (run in mongosh; requires clusterMonitor)
 // Read-only:      yes
 // Inputs:         none
 // Interpretation: Lag over a few seconds sustained = secondary falling behind (undersized, index builds, or network) -
@@ -29,4 +29,4 @@ print("\n== Oplog window");
 const ol = db.getSiblingDB("local").oplog.rs;
 const first = ol.find().sort({ $natural: 1 }).limit(1).next().ts;
 const last  = ol.find().sort({ $natural: -1 }).limit(1).next().ts;
-print("window_hours=" + Math.round((last.getTime() - first.getTime()) / 3600 * 10) / 10);
+print("window_hours=" + Math.round((last.t - first.t) / 3600 * 10) / 10);

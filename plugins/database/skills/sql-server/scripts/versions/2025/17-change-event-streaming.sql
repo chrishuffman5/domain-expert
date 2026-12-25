@@ -2,29 +2,30 @@
  * SQL Server 2025 (Compatibility Level 170) - Change Event Streaming (CES)
  *
  * Purpose : Monitor Change Event Streaming configuration, health, latency,
- *           and errors -- entirely NEW in SQL Server 2025.
+ *           and errors -- NEW in SQL Server 2025.
  * Version : 2025.1.0
  * Targets : SQL Server 2025+ (build 17.x)
  * Safety  : Read-only. No modifications to data or configuration.
  *
- * CES streams data changes to Azure Event Hubs in near real-time via AMQP
- * or Apache Kafka protocol. Requires FULL recovery model.
+ * CES streams data changes to Azure Event Hubs (AMQP or Apache Kafka
+ * protocol) or Fabric Eventstream. Preview in SQL Server 2025: needs the
+ * PREVIEW_FEATURES database scoped configuration. Requires FULL recovery.
  *
  * Key stored procedures (configuration):
- *   sys.sp_enable_event_stream          - Enable CES on database
- *   sys.sp_create_event_stream_group    - Create stream group
- *   sys.sp_add_object_to_event_stream_group - Add table to group
- *   sys.sp_disable_event_stream         - Disable CES
- *   sys.sp_drop_event_stream_group      - Drop stream group
- *   sys.sp_remove_object_from_event_stream_group - Remove table
+ *   sys.sp_enable_change_event_stream   - Enable CES on database
+ *   sys.sp_create_change_event_stream_group- Create stream group
+ *   sys.sp_add_object_to_change_event_stream_group - Add table to group
+ *   sys.sp_disable_change_event_stream  - Disable CES
+ *   sys.sp_drop_change_event_stream_group- Drop stream group
+ *   sys.sp_remove_object_from_change_event_stream_group - Remove table
  *
  * Key DMVs (monitoring):
- *   sys.dm_change_feed_log_scan_sessions - Log scan activity
- *   sys.dm_change_feed_errors            - Delivery errors
- *   sp_help_change_feed_settings         - Current CES settings
- *   sp_help_change_feed                  - Current configuration
- *   sp_help_change_feed_table_groups     - Stream group metadata
- *   sp_help_change_feed_table            - Table metadata
+ *   sys.dm_change_event_stream_log_scan_sessions - Log scan activity
+ *   sys.dm_change_event_stream_errors            - Delivery errors
+ *   sys.sp_help_change_event_stream_settings         - Current CES settings
+ *   sys.sp_help_change_event_stream                  - Current configuration
+ *   sys.sp_help_change_event_stream_groups     - Stream group metadata
+ *   sys.sp_help_change_event_stream_tables            - Table metadata
  *
  * Sections:
  *   1. CES-Enabled Databases
@@ -74,25 +75,27 @@ ORDER BY d.is_event_stream_enabled DESC, d.name;
 
 /*------------------------------------------------------------------------------
   Section 2: CES Configuration Overview -- NEW in 2025
-  Uses sp_help_change_feed_settings to retrieve current CES settings.
+  Uses sys.sp_help_change_event_stream_settings to retrieve current CES settings.
   This procedure returns status and configuration details.
   Run in the context of a CES-enabled database.
 ------------------------------------------------------------------------------*/
 -- Note: This proc returns results only when CES is enabled on the current DB
-EXEC sp_help_change_feed_settings;
+IF (SELECT is_event_stream_enabled FROM sys.databases WHERE database_id = DB_ID()) = 1
+    EXEC sys.sp_help_change_event_stream_settings;
 
 /*------------------------------------------------------------------------------
   Section 3: Stream Group Metadata -- NEW in 2025
-  Uses sp_help_change_feed_table_groups to list configured stream groups.
+  Uses sys.sp_help_change_event_stream_groups to list configured stream groups.
   Each stream group defines a destination, credentials, and partitioning.
 ------------------------------------------------------------------------------*/
-EXEC sp_help_change_feed_table_groups;
+IF (SELECT is_event_stream_enabled FROM sys.databases WHERE database_id = DB_ID()) = 1
+    EXEC sys.sp_help_change_event_stream_groups;
 
 /*------------------------------------------------------------------------------
   Section 4: Streamed Tables -- NEW in 2025
   Identifies tables configured for CES.
   sys.tables.is_replicated = 1 indicates a table is streamed by CES.
-  sp_help_change_feed_table provides detailed metadata.
+  sys.sp_help_change_event_stream_tables provides detailed metadata.
 ------------------------------------------------------------------------------*/
 -- 4a. Tables with CES streaming
 SELECT
@@ -111,7 +114,7 @@ ORDER BY schema_name, t.name;
 
 /*------------------------------------------------------------------------------
   Section 5: Log Scan Session Activity -- NEW in 2025
-  sys.dm_change_feed_log_scan_sessions tracks log reader activity.
+  sys.dm_change_event_stream_log_scan_sessions tracks log reader activity.
   Monitors how CES reads the transaction log to capture changes.
 ------------------------------------------------------------------------------*/
 SELECT
@@ -120,9 +123,9 @@ SELECT
     end_time,
     DATEDIFF(SECOND, start_time, COALESCE(end_time, GETDATE()))
                                                     AS duration_seconds,
-    scan_phase,
+    batch_processing_phase,
     error_count,
-    scan_count,
+    tran_count,
     command_count,
     latency,
     empty_scan_count,
@@ -135,12 +138,12 @@ SELECT
         THEN 'RUNNING: Active log scan session'
         ELSE 'COMPLETED'
     END                                             AS session_status
-FROM sys.dm_change_feed_log_scan_sessions
+FROM sys.dm_change_event_stream_log_scan_sessions
 ORDER BY start_time DESC;
 
 /*------------------------------------------------------------------------------
   Section 6: CES Delivery Errors -- NEW in 2025
-  sys.dm_change_feed_errors captures errors during event delivery.
+  sys.dm_change_event_stream_errors captures errors during event delivery.
   Persistent errors prevent log truncation and cause log growth.
 ------------------------------------------------------------------------------*/
 SELECT
@@ -158,7 +161,7 @@ SELECT
         THEN 'WARNING: Moderate severity'
         ELSE 'INFO: Low severity'
     END                                             AS severity_level
-FROM sys.dm_change_feed_errors
+FROM sys.dm_change_event_stream_errors
 ORDER BY entry_time DESC;
 
 /*------------------------------------------------------------------------------
@@ -176,7 +179,7 @@ SELECT
     ls.used_log_space_pct,
     CASE
         WHEN d.is_event_stream_enabled = 1
-         AND d.log_reuse_wait_desc IN ('REPLICATION', 'CHANGE_EVENT_STREAMING')
+         AND d.log_reuse_wait_desc = 'REPLICATION'
         THEN 'WARNING: CES preventing log truncation'
         WHEN d.is_event_stream_enabled = 1
          AND ls.used_log_space_pct > 80
@@ -229,17 +232,17 @@ SELECT
                                                     AS errors_last_hour,
     COUNT(CASE WHEN DATEDIFF(HOUR, entry_time, GETDATE()) <= 24 THEN 1 END)
                                                     AS errors_last_24h
-FROM sys.dm_change_feed_errors;
+FROM sys.dm_change_event_stream_errors;
 
 -- Latest log scan session performance
 SELECT TOP (5)
     session_id,
     start_time,
     end_time,
-    scan_count,
+    tran_count,
     command_count,
     log_record_count,
     error_count,
     latency
-FROM sys.dm_change_feed_log_scan_sessions
+FROM sys.dm_change_event_stream_log_scan_sessions
 ORDER BY start_time DESC;

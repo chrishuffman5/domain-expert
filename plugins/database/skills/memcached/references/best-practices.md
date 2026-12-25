@@ -15,8 +15,6 @@ memcached \
   -p 11211                    # TCP port (default 11211)
   -l 10.0.0.1                 # Listen address (bind to specific interface)
   -P /var/run/memcached.pid   # PID file
-  -o slab_reassign,slab_automove=1,lru_maintainer,lru_crawler \
-  -o modern                   # Enable all modern defaults (1.6.x)
   -v                          # Verbose logging (use -vv or -vvv for debugging only)
 ```
 
@@ -61,7 +59,7 @@ Subtract connection buffer overhead from `-m` when planning usable cache capacit
 - 8 cores: `-t 8` (for >100K ops/sec)
 - 16+ cores: `-t 16` (for >500K ops/sec)
 - Beyond 16 threads: diminishing returns due to lock contention
-- Monitor with `stats` -> `threads` and per-thread stats via `stats conns`
+- Confirm with `stats` -> `threads`, and watch `conn_yields` and CPU per thread
 
 ### Growth Factor Tuning
 
@@ -77,7 +75,7 @@ Subtract connection buffer overhead from `-m` when planning usable cache capacit
 ```
 
 **Choosing a growth factor:**
-1. Profile your item size distribution: `stats sizes_enable` then `stats sizes`
+1. Profile item sizes: start with `-o track_sizes` and run `stats sizes`, or build a histogram from `lru_crawler metadump all` on a running server
 2. If sizes cluster around a few values: lower factor (1.05-1.10)
 3. If sizes are uniformly distributed: default 1.25 is fine
 4. If you only store one size: minimize waste with precise `-n` and `-f 1.01`
@@ -88,28 +86,19 @@ Subtract connection buffer overhead from `-m` when planning usable cache capacit
 # Default: 1 MB
 -I 1m
 
-# Increase for larger objects (max 128 MB, but not recommended)
+# Increase for larger objects (max 1 GB and at most half of -m)
 -I 10m
 
 # Considerations for large items:
-# - Each large item consumes an entire page (1 MB) or more
+# - Items over 512 KB are split across several chunks
 # - Fewer items fit in cache
 # - Network transfer time increases
 # - Better to compress values or split into chunks
 ```
 
-### Modern Defaults (`-o modern`)
+### Defaults in 1.6.x
 
-In Memcached 1.6.x, the `-o modern` flag enables a set of recommended defaults:
-- `slab_reassign` -- Enable slab page rebalancing
-- `slab_automove=1` -- Conservative automatic rebalancing
-- `lru_maintainer` -- Background LRU management thread
-- `lru_crawler` -- Background expired-item reclamation
-- `hash_algorithm=murmur3` -- Modern hash function
-- `maxconns_fast=1` -- Immediately reject connections beyond limit (no queuing)
-- `tail_repair_time=1` -- Repair LRU tail corruption after 1 second
-
-**Always use `-o modern` in production.** It enables critical stability and performance features.
+Slab reassignment, `slab_automove=1`, the LRU maintainer, the LRU crawler, `maxconns_fast` and the murmur3 hash are all on by default. `-o modern` currently enables nothing extra, and `-o no_modern` restores 1.4-era behaviour. Leave `tail_repair_time` disabled (the default).
 
 ## Consistent Hashing Setup
 
@@ -306,10 +295,10 @@ def get_with_early_recompute(key, compute_fn, ttl=3600, beta=1.0):
 **Pattern 3: Stale-while-revalidate (meta commands, 1.6.x)**
 ```
 # Client library uses meta commands:
-# mg key v t N30    -> GET with vivify: if miss, create empty item with 30s TTL
-# ms key <size> T3600 W -> SET with win flag: only one client "wins" the race
-
-# Stale reads served via X flag while winner recaches
+# mg key v t N30 R30 -> on miss, or when TTL < 30s, exactly one client gets W and recaches
+#                       others get Z (someone already won)
+# ms key <size> T3600 -> winner stores the fresh value
+# md key I T30        -> mark stale instead of deleting; readers see X and can serve it
 ```
 
 ### TTL Strategies
@@ -522,7 +511,7 @@ cache_pool:
 ```
 Minimum: 1 (no redundancy, acceptable for pure caching)
 Recommended: 2-3 (distributes load, survives one node failure)
-Maximum: 300 nodes per cluster
+1-40 nodes per Memcached cluster (more by limit-increase request)
 ```
 
 **Usable memory per node:**
@@ -533,22 +522,7 @@ Usable cache memory = node_memory * 0.85 to 0.90
 
 ### Auto Discovery
 
-ElastiCache provides an auto-discovery endpoint that clients use to discover all nodes:
-
-```python
-# Python with pymemcache and elasticache-auto-discovery
-from pymemcache.client.hash import HashClient
-import elasticache_auto_discovery
-
-# Configuration endpoint (not a data endpoint)
-config_endpoint = "my-cluster.cfg.use1.cache.amazonaws.com:11211"
-
-# Discover nodes
-nodes = elasticache_auto_discovery.discover(config_endpoint)
-# Returns: [("10.0.0.1", 11211), ("10.0.0.2", 11211), ("10.0.0.3", 11211)]
-
-client = HashClient(nodes, use_pooling=True, max_pool_size=25)
-```
+ElastiCache provides an auto-discovery configuration endpoint. Prefer a client with Auto Discovery support (the ElastiCache Cluster Client libraries, or your client's AWS integration).
 
 **Auto-discovery protocol:**
 ```bash
@@ -564,9 +538,9 @@ Key parameters to configure via ElastiCache parameter groups:
 ```
 chunk_size_growth_factor = 1.25        # Slab growth factor
 max_item_size = 1048576                 # Max item size (1 MB default)
-maxconns = 65000                        # Max connections per node
+max_simultaneous_connections = 65000    # Max connections per node
 binding_protocol = auto                 # auto, ascii, or binary
-slab_automove = 1                       # Enable slab rebalancing
+slab_automove = 1                       # Enable slab rebalancing (1.4.24+ parameter groups)
 lru_maintainer = yes                    # Background LRU management
 lru_crawler = yes                       # Expired item reclamation
 hash_algorithm = murmur3                # Hash function
@@ -584,7 +558,7 @@ Essential CloudWatch metrics for ElastiCache Memcached:
 | `CurrConnections` | > 80% of maxconns | Increase maxconns or add nodes |
 | `NewConnections` | Sustained spike | Connection pool leak in application |
 | `BytesUsedForCacheItems` | > 90% of node memory | Scale up or add nodes |
-| `CacheHitRate` | < 80% | Review cache strategy, TTLs, key distribution |
+| `GetHits` / (`GetHits` + `GetMisses`) | < 80% | Review cache strategy, TTLs, key distribution |
 | `CurrItems` | Declining unexpectedly | Check eviction rate |
 | `UnusedMemory` | Consistently low | Scale up |
 
@@ -622,50 +596,41 @@ iptables -A INPUT -p tcp --dport 11211 -j DROP
 ### SASL Authentication
 
 ```bash
-# Enable SASL
-memcached -S -o sasl_env_file=/etc/memcached/sasl.env
+# Enable SASL (Cyrus SASL configuration is found via SASL_CONF_PATH)
+memcached -S -B binary
 
-# /etc/memcached/sasl.env contains:
-# MEMCACHED_SASL_PWDB=/etc/memcached/sasldb2
-
-# Create SASL user:
+# Create a SASL user
 saslpasswd2 -a memcached -c username
 ```
 
 **Limitations:**
-- Requires binary protocol (text protocol does not support SASL)
-- Only PLAIN mechanism widely supported
-- No encryption (passwords sent in cleartext over binary protocol)
-- Combine with TLS proxy (stunnel, HAProxy) for encryption
+- Requires the binary protocol
+- Needs a build with `--enable-sasl`
+- SASL does not encrypt traffic; use TLS as well
 
-### TLS via Proxy
+### Native TLS
 
-Since Memcached does not natively support TLS, use a sidecar proxy:
+Memcached has had native TLS since 1.5.13 (OpenSSL 1.1.1+, `./configure --enable-tls`):
 
 ```bash
-# stunnel configuration for TLS termination
-[memcached]
-accept = 0.0.0.0:11212
-connect = 127.0.0.1:11211
-cert = /etc/stunnel/server.pem
-key = /etc/stunnel/server.key
-CAfile = /etc/stunnel/ca.pem
-verify = 2
+memcached -Z -o ssl_chain_cert=/etc/memcached/chain.pem,ssl_key=/etc/memcached/key.pem,ssl_ca_cert=/etc/memcached/ca.pem,ssl_verify_mode=2
 ```
+
+`ssl_verify_mode=2` requires a client certificate; the default 0 does not check. `-l notls:<host>:<port>` leaves a listener in plaintext; `refresh_certs` reloads certificates without a restart.
 
 ### VPC Security (AWS)
 
 For ElastiCache:
 - Deploy in a private subnet (no public IP)
 - Use VPC security groups to restrict access to application subnets only
-- No SASL support in ElastiCache Memcached -- VPC isolation is the only access control
-- Enable encryption in transit (available in newer ElastiCache versions via TLS)
+- No SASL in ElastiCache for Memcached
+- Enable encryption in transit (engine 1.6.12+)
 
 ## Monitoring Setup
 
 ### Prometheus Exporter
 
-**memcached_exporter (official Prometheus exporter):**
+**memcached_exporter (published by the Prometheus project):**
 ```bash
 # Install and run
 memcached_exporter --memcached.address=localhost:11211 --web.listen-address=:9150
@@ -806,7 +771,7 @@ echo "stats slabs" | nc localhost 11211
 **Remediation:**
 1. **Add memory** (`-m`): most direct solution
 2. **Add nodes**: distribute data across more servers
-3. **Enable slab rebalancing**: `-o slab_reassign,slab_automove=1`
+3. **Confirm slab rebalancing is on** (`stats settings`: `slab_reassign yes`, `slab_automove 1`)
 4. **Reduce item sizes**: compress values (gzip, snappy, lz4)
 5. **Review TTLs**: shorter TTLs reduce the working set
 6. **Check for unnecessary caching**: some data may not benefit from caching
@@ -825,7 +790,7 @@ echo "stats items" | nc localhost 11211 | grep evicted
 ```
 
 **Remediation:**
-1. Enable `slab_reassign` and `slab_automove=1` (if not already)
+1. Confirm `slab_reassign` and `slab_automove=1` (defaults)
 2. Manual rebalance: `stats slabs` to identify, then `slabs reassign <src> <dst>` via admin interface
 3. Restart Memcached (clears all slabs, starts fresh -- acceptable since it is a cache)
 4. Tune growth factor (`-f`) to better match item size distribution
@@ -924,7 +889,7 @@ After=network.target
 Type=simple
 User=memcached
 Group=memcached
-ExecStart=/usr/bin/memcached -m 4096 -c 10000 -t 8 -l 10.0.0.1 -p 11211 -o modern
+ExecStart=/usr/bin/memcached -m 4096 -c 10000 -t 8 -l 10.0.0.1 -p 11211
 LimitNOFILE=65535
 LimitCORE=infinity
 Restart=always

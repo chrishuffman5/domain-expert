@@ -438,8 +438,8 @@ SELECT @forced_sql = @forced_sql +
                 AS DECIMAL(18,2))                   AS [Avg CPU Ms],
             CASE
                 WHEN p.force_failure_count > 0
-                THEN 'WARNING -- Plan forcing has failures. Review and unforce if needed.'
-                ELSE 'OK'
+                THEN ''WARNING -- Plan forcing has failures. Review and unforce if needed.''
+                ELSE ''OK''
             END                                     AS [Status],
             SUBSTRING(qt.query_sql_text, 1, 200)    AS [Query Text]
         FROM sys.query_store_plan p

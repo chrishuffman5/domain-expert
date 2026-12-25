@@ -2,7 +2,7 @@
 
 ## Performance Schema
 
-Performance Schema provides low-level instrumentation of the server:
+Performance Schema provides low-level instrumentation of the server. It is off by default in MariaDB; set `performance_schema=ON` at startup.
 
 ```sql
 -- Check if enabled

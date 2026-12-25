@@ -1,5 +1,5 @@
 // Purpose:        Per-index usage counts via $indexStats - find dead indexes burning write throughput
-// Applies to:     MongoDB 6.0+ (run in mongosh; 'use __DATABASE__' first). On clusters, run against each shard/replica set member serving reads - stats are per-node since last restart
+// Applies to:     MongoDB 7.0+ (run in mongosh; 'use __DATABASE__' first). On clusters, run against each shard/replica set member serving reads - stats are per-node since last restart
 // Read-only:      yes
 // Inputs:         none
 // Interpretation: ops = 0 since 'since' on every read-serving node = a drop candidate - every write pays for that
@@ -8,7 +8,8 @@
 //                 (month-end reports) before dropping.
 // Next step:      db.collection.dropIndex() for confirmed dead ones - with user signoff and after a full-cycle check
 
-db.getCollectionNames().sort().forEach(name => {
+db.getCollectionInfos({ type: { $ne: "view" } }, { nameOnly: true })
+    .map(c => c.name).filter(n => !n.startsWith("system.")).sort().forEach(name => {
     try {
         db.getCollection(name).aggregate([{ $indexStats: {} }]).forEach(ix => {
             print([
@@ -17,5 +18,5 @@ db.getCollectionNames().sort().forEach(name => {
                 "since=" + ix.accesses.since.toISOString()
             ].join("  "));
         });
-    } catch (e) { /* views and special collections have no $indexStats */ }
+    } catch (e) { print(name + ": " + e.message); }
 });

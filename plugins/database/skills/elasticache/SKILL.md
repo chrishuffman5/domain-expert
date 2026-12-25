@@ -6,6 +6,8 @@ license: MIT
 
 # Amazon ElastiCache and MemoryDB
 
+**Current engine versions (as of December 2026):** ElastiCache for Valkey up to **9.2** (node-based; also 9.1, 9.0, 8.2, 8.1, 8.0, 7.2), for Redis OSS up to **7.1** (ElastiCache does not offer Redis 7.2+ or Redis 8), and for Memcached up to **1.6.22**. Confirm per Region with `aws elasticache describe-cache-engine-versions`. Notable 2026 changes: Valkey 9.0 (May 2026: full-text and hybrid search, hash field expiration, multiple databases in cluster mode) and optional durability for ElastiCache for Valkey (June 2026).
+
 This skill covers Amazon ElastiCache and Amazon MemoryDB with deep knowledge of managed in-memory caching and database services. It covers ElastiCache for Redis/Valkey (cluster mode enabled/disabled, replication groups, Global Datastore), ElastiCache for Memcached (auto-discovery, multi-node), ElastiCache Serverless, MemoryDB for Redis/Valkey (durable in-memory database with Multi-AZ transaction log), Valkey engine support, caching architecture patterns, node sizing, security configuration, and operational tuning.
 
 ## How to Approach Tasks
@@ -34,28 +36,37 @@ AWS offers multiple managed in-memory data services, each with distinct trade-of
 
 | Service | Engine(s) | Durability | Use Case |
 |---|---|---|---|
-| **ElastiCache for Redis** | Redis OSS 6.2, 7.0, 7.1 | Snapshots + replication (not durable by default) | Caching, session store, pub/sub, leaderboards |
-| **ElastiCache for Valkey** | Valkey 7.2, 8.0 | Snapshots + replication (not durable by default) | Caching, session store -- Redis-compatible, open-source |
-| **ElastiCache for Memcached** | Memcached 1.6.x | None (pure cache) | Simple key-value caching, multi-threaded |
-| **ElastiCache Serverless** | Redis OSS, Valkey | Snapshots + replication | Auto-scaling cache with no node management |
-| **MemoryDB for Redis** | Redis OSS 6.2, 7.0, 7.1 | Multi-AZ transaction log (durable) | Primary database workloads requiring in-memory speed |
-| **MemoryDB for Valkey** | Valkey 7.2, 8.0 | Multi-AZ transaction log (durable) | Primary database workloads, Redis-compatible, open-source |
+| **ElastiCache for Redis OSS** | Redis OSS 4.0.10, 5.0.6, 6.0, 6.2, 7.0, 7.1 | Snapshots + replication | Existing Redis OSS caches, session stores, pub/sub |
+| **ElastiCache for Valkey** | Valkey 7.2, 8.0, 8.1, 8.2, 9.0, 9.1, 9.2 | Snapshots + replication; optional durability (sync/async) | Default choice for new caches |
+| **ElastiCache for Memcached** | Memcached 1.4.5 to 1.6.22 | None (pure cache) | Simple key-value caching, multi-threaded |
+| **ElastiCache Serverless** | Valkey, Redis OSS, Memcached | Managed replication | Auto-scaling cache with no node management |
+| **MemoryDB** | Valkey, Redis OSS (list with `aws memorydb describe-engine-versions`) | Multi-AZ transaction log (durable) | Primary database workloads requiring in-memory speed |
+
+### Version Support and Extended Support
+
+| Redis OSS version | End of standard support | End of Extended Support (EOL) |
+|---|---|---|
+| 4 and 5 | 31 Jan 2026 | 31 Jan 2029 |
+| 6 | **31 Jan 2027** | 31 Jan 2030 |
+| 2 and 3 | -- | Already EOL (2023) |
+
+- After standard support ends, clusters on these versions are in paid Extended Support; the premium steps up in years 1, 2 and 3. It applies to the latest patch of each major version (4.0.10, 5.0.6).
+- Plan Redis OSS 6 upgrades now; upgrade to Valkey or Redis OSS 7.x.
+- The AWS schedule lists no end dates for Redis OSS 7.x, Valkey or Memcached. Source: https://docs.aws.amazon.com/AmazonElastiCache/latest/dg/extended-support-versions.html
 
 ### Valkey -- The Open-Source Redis Fork
 
-Following the Redis Ltd. license change from BSD to dual RSALv2/SSPLv1 in March 2024, AWS and the Linux Foundation launched **Valkey** as an open-source fork (BSD-3-Clause license). Key points:
+Valkey is a BSD-3-Clause, Linux Foundation project forked from Redis OSS 7.2.4 after Redis moved to RSALv2/SSPLv1 in March 2024 (Redis 8 later added AGPLv3 as a third option).
 
-- **Valkey 7.2** -- Initial release, wire-protocol compatible with Redis 7.2 OSS. Drop-in replacement for Redis OSS workloads.
-- **Valkey 8.0** -- Adds multi-threaded I/O (significant throughput improvement), RDMA support, per-slot dictionary, improved memory efficiency, and enhanced cluster operations.
-- **AWS native support** -- Both ElastiCache and MemoryDB support Valkey as a first-class engine choice. AWS recommends Valkey for new deployments.
-- **Migration path** -- In-place engine upgrade from Redis OSS to Valkey is supported for compatible versions.
-- **Command compatibility** -- Valkey maintains full compatibility with the Redis command set, client libraries, and RESP protocol.
+- **Compatibility** -- Compatible with Redis OSS 7.2 and earlier commands, clients and RESP. Redis Community Edition 7.4+ features and data files are not compatible.
+- **Valkey 8.0** -- Rewritten, much faster I/O threading; command execution stays single-threaded.
+- **Migration path** -- In-place engine upgrade from Redis OSS to Valkey is supported.
 
 ### ElastiCache for Redis/Valkey -- Cluster Mode Disabled
 
 A replication group with a single shard containing one primary node and up to five read replicas:
 
-- **Maximum data capacity** -- Limited to the memory of a single node (up to ~635 GB on cache.r7g.16xlarge)
+- **Maximum data capacity** -- Limited to the memory of a single node (see the supported node types list)
 - **Read scaling** -- Up to 5 read replicas serve read traffic. Application uses the reader endpoint.
 - **Failover** -- Automatic failover promotes a replica to primary (typically 15-30 seconds with Multi-AZ enabled). DNS endpoint updates automatically.
 - **Endpoints** -- Primary endpoint (writes), reader endpoint (reads, round-robin across replicas)
@@ -64,11 +75,11 @@ A replication group with a single shard containing one primary node and up to fi
 
 ### ElastiCache for Redis/Valkey -- Cluster Mode Enabled
 
-A replication group with multiple shards (1-500), each containing a primary and up to 5 replicas:
+A replication group with multiple shards (up to 90 by default; up to 500 with a limit increase on Valkey or Redis OSS 5.0.6+), each containing a primary and up to 5 replicas:
 
 - **Data partitioning** -- 16,384 hash slots distributed across shards. Keys are assigned to slots via CRC16(key) mod 16384.
 - **Horizontal scaling** -- Online resharding (add/remove shards) and online vertical scaling (change node type). Scale out for more write throughput and data capacity.
-- **Maximum capacity** -- Up to 500 shards x node memory. Theoretical maximum ~317 TB with cache.r7g.16xlarge nodes.
+- **Maximum capacity** -- Shard count x node memory. The default ceiling is 90 nodes per cluster (90 shards with no replicas, or 15 shards with 5 replicas each).
 - **Endpoints** -- Configuration endpoint (returns cluster topology to clients that support cluster mode). Clients must use a cluster-aware driver.
 - **Multi-slot operations** -- Commands operating on multiple keys (MGET, MSET, pipeline) require all keys in the same hash slot. Use hash tags `{tag}` to co-locate keys: `user:{12345}:profile`, `user:{12345}:sessions`.
 - **Slot migration** -- Online resharding moves slots between shards with minimal impact. MIGRATE command handles key transfer.
@@ -76,11 +87,11 @@ A replication group with multiple shards (1-500), each containing a primary and 
 
 ### ElastiCache for Memcached
 
-A cluster of 1-40 Memcached nodes with no replication or persistence:
+A cluster of 1-40 Memcached nodes (more by limit-increase request) with no replication or persistence:
 
 - **Auto-discovery** -- Clients use the configuration endpoint to discover all nodes automatically. AWS provides the ElastiCache Cluster Client (Java, .NET, PHP) that handles auto-discovery.
 - **Multi-threaded** -- Memcached is multi-threaded, so each node can saturate multiple CPU cores (unlike single-threaded Redis).
-- **Simple data model** -- Key-value only. Maximum key size 250 bytes, maximum value size 1 MB (default, configurable up to 128 MB with `slab-chunk-max` parameter).
+- **Simple data model** -- Key-value only. Maximum key size 250 bytes, maximum value size 1 MB by default (raise it with the `max_item_size` parameter).
 - **No persistence** -- Node failure means data loss for that node's portion. Application must handle cache misses gracefully.
 - **Consistent hashing** -- Clients distribute keys across nodes using consistent hashing. Adding or removing nodes only redistributes ~1/N of keys.
 - **Use when** -- Simple caching, no persistence needed, need multi-threaded per-node performance, Memcached protocol compatibility required
@@ -89,10 +100,11 @@ A cluster of 1-40 Memcached nodes with no replication or persistence:
 
 Fully managed serverless caching with automatic scaling and no capacity planning:
 
-- **Engines** -- Redis OSS and Valkey supported
+- **Engines** -- Valkey, Redis OSS and Memcached
 - **Scaling** -- Automatically scales compute and memory based on demand. No node selection or cluster management.
 - **Pricing** -- Pay for data stored (per GB-hour) and ElastiCache Processing Units (ECPUs) consumed. No upfront node costs.
-- **Limits** -- Maximum 5 TB data storage, 30,000 ECPUs/second sustained throughput per cache
+- **Limits** -- Set minimum and maximum data storage (GB) and ECPUs/second per cache with `CacheUsageLimits`; check Service Quotas for ceilings
+- **Public endpoints** -- `ConnectionType=public` requires Valkey 9 or later and is fixed at creation; TLS 1.3 only (default is VPC)
 - **Availability** -- Multi-AZ by default, automatic failover
 - **Endpoints** -- Single endpoint. Supports cluster mode protocol transparently.
 - **Use when** -- Unpredictable or spiky workloads, want to avoid capacity planning, rapid prototyping, cost optimization for variable loads
@@ -106,27 +118,32 @@ A durable in-memory database that can serve as a primary database:
 - **Consistency** -- Strongly consistent reads from the primary node. Eventually consistent reads from replicas.
 - **Performance** -- Single-digit millisecond read latency, single-digit millisecond write latency (slightly higher than ElastiCache due to transaction log commit).
 - **API compatibility** -- Full Redis/Valkey API compatibility. Existing Redis clients work unmodified.
-- **Cluster architecture** -- Always uses cluster mode (sharded). 1-500 shards, each with 1 primary + up to 5 replicas.
+- **Cluster architecture** -- Always uses cluster mode (sharded). Each shard has 1 primary and up to 5 replicas.
 - **Snapshots** -- Point-in-time snapshots stored in S3. Can restore to a new cluster.
+- **Multi-Region** -- MemoryDB multi-Region clusters replicate across Regions (`create-multi-region-cluster`)
 - **Use when** -- Need Redis-compatible API as a primary database (not just a cache), need durability guarantees, microservices data store, session store that must survive failures
-- **MemoryDB vs. ElastiCache** -- MemoryDB is for durable database workloads; ElastiCache is for caching layers in front of another database. MemoryDB write latency is slightly higher (~5-10ms vs. sub-ms) due to transaction log.
+- **MemoryDB vs. ElastiCache** -- MemoryDB is durable by design. ElastiCache is primarily a cache; its optional Valkey durability setting narrows the gap, so compare both for durable workloads.
+
+### ElastiCache Durability (Valkey)
+
+- Set `Durability` on the replication group to `default`, `sync`, `async` or `disabled` (API and CLI); read the resolved value from `EffectiveDurability`. It can be changed on an existing group.
+- Check supported versions, node types and limitations before recommending it: https://docs.aws.amazon.com/AmazonElastiCache/latest/dg/durability.html and https://docs.aws.amazon.com/AmazonElastiCache/latest/dg/Durability.Limitations.html
 
 ### Node Types and Sizing
 
 ElastiCache and MemoryDB use EC2-based node types:
 
-| Family | Examples | CPU | Memory Range | Network | Use Case |
-|---|---|---|---|---|---|
-| **r7g** (Graviton3) | cache.r7g.large - 16xlarge | ARM64 | 13.07 - 635.61 GB | Up to 30 Gbps | Memory-optimized, best price/performance |
-| **r6g** (Graviton2) | cache.r6g.large - 16xlarge | ARM64 | 13.07 - 635.61 GB | Up to 25 Gbps | Previous-gen memory-optimized |
-| **r7gd** (Graviton3 + NVMe) | cache.r7gd.xlarge - 16xlarge | ARM64 | 26.32 - 635.61 GB | Up to 30 Gbps | Data tiering (hot data in memory, warm data on SSD) |
-| **m7g** (Graviton3) | cache.m7g.large - 16xlarge | ARM64 | 6.38 - 507.09 GB | Up to 30 Gbps | General purpose, balanced compute/memory |
-| **m6g** (Graviton2) | cache.m6g.large - 16xlarge | ARM64 | 6.38 - 507.09 GB | Up to 25 Gbps | Previous-gen general purpose |
-| **c7gn** (Graviton3) | cache.c7gn.large - 16xlarge | ARM64 | 3.09 - 507.09 GB | Up to 200 Gbps | Network-intensive workloads |
-| **t4g** (Graviton2) | cache.t4g.micro - medium | ARM64 | 0.5 - 3.09 GB | Up to 5 Gbps | Dev/test, burstable, low cost |
-| **t3** (Intel) | cache.t3.micro - medium | x86_64 | 0.5 - 3.09 GB | Up to 5 Gbps | Dev/test, burstable |
+| Family | CPU | Use Case |
+|---|---|---|
+| **r7g**, **r6g** | Graviton3 / Graviton2 | Memory-optimized default |
+| **r6gd** | Graviton2 + NVMe | Data tiering |
+| **m7g**, **m6g** | Graviton3 / Graviton2 | General purpose |
+| **c7gn** | Graviton3 | Network-intensive workloads |
+| **t4g**, **t3** | Graviton2 / Intel | Dev/test, burstable |
 
-**Data tiering (r7gd nodes):** Automatically moves less-frequently-accessed data to local NVMe SSD while keeping hot data in DRAM. Extends effective memory capacity at lower cost. Supported for Redis 7.0+ and Valkey.
+Node families, sizes and Region availability change often; check the supported node types page (newer generations may be listed) and `list-allowed-node-type-modifications` before choosing.
+
+**Data tiering:** Moves less-frequently-accessed values to local NVMe SSD while keeping hot data in DRAM. The ElastiCache and MemoryDB APIs document it for r6gd nodes.
 
 **Sizing guidelines:**
 - **Reserved memory** -- ElastiCache reserves 25% of node memory for Redis overhead (replication buffer, connection buffers, copy-on-write during BGSAVE). Usable memory is ~75% of advertised memory.
@@ -136,13 +153,13 @@ ElastiCache and MemoryDB use EC2-based node types:
 
 ### Global Datastore
 
-Cross-region replication for ElastiCache Redis/Valkey (cluster mode enabled):
+Cross-region replication for ElastiCache Valkey/Redis OSS replication groups:
 
 - **Architecture** -- One primary region (read/write) and up to two secondary regions (read-only). Asynchronous replication.
 - **Replication lag** -- Typically under 1 second cross-region, but can spike under heavy write load or network issues.
 - **Failover** -- Manual promotion of a secondary region to primary. Not automatic. RPO depends on replication lag at time of failure.
 - **Use cases** -- Disaster recovery, read-local-write-global patterns, geographic read latency reduction
-- **Limitations** -- Only supported for cluster mode enabled with Redis 6.2+ or Valkey. Maximum 2 secondary regions. Certain commands restricted in secondary regions.
+- **Limitations** -- Works with cluster mode enabled or disabled (supported node types and versions are restricted). Maximum 2 secondary regions. Certain commands restricted in secondary regions.
 
 ### Security Model
 
@@ -160,7 +177,7 @@ Cross-region replication for ElastiCache Redis/Valkey (cluster mode enabled):
 - **Redis/Valkey ACLs** -- Fine-grained access control with users, passwords, and command/key permissions. Supported on Redis 6.0+ and Valkey.
 - **IAM authentication** -- ElastiCache supports IAM-based authentication for Redis 7.0+ and Valkey. Clients generate a short-lived IAM auth token instead of a static password. Integrates with IAM roles and policies.
 - **MemoryDB ACLs** -- Always uses ACLs (mandatory). Define users, access strings, and associate with clusters.
-- **Memcached** -- No built-in authentication. Rely on VPC security groups and network controls.
+- **Memcached** -- No password authentication in ElastiCache. Rely on VPC security groups and network controls.
 
 **Compliance:** ElastiCache and MemoryDB support HIPAA eligibility, PCI DSS, SOC 1/2/3, ISO 27001, FedRAMP.
 
@@ -269,14 +286,14 @@ Parameter groups control engine configuration. Default parameter groups are read
 
 ### Cost Optimization
 
-**Reserved nodes** -- 1-year or 3-year reservations for 30-60% savings over on-demand pricing. Best for stable, predictable workloads. Available for ElastiCache and MemoryDB.
+**Reserved nodes** -- 1-year or 3-year reservations for 30-60% savings over on-demand pricing. Best for stable, predictable workloads. Available for ElastiCache and MemoryDB. Also check whether Database Savings Plans (https://aws.amazon.com/savingsplans/database-pricing/) fit better.
 
 **Right-sizing strategies:**
 - Monitor `DatabaseMemoryUsagePercentage` -- if consistently below 50%, consider downsizing
 - Monitor `EngineCPUUtilization` -- if consistently below 20%, consider smaller node types
 - Use CloudWatch metrics to identify over-provisioned replicas with low read traffic
 
-**Data tiering** -- Use r7gd nodes to extend memory capacity with NVMe SSD. Up to 5x more data capacity at lower cost for workloads with skewed access patterns (hot/cold data).
+**Data tiering** -- Use r6gd (NVMe) nodes to extend capacity at lower cost for workloads with skewed access patterns (hot/cold data).
 
 **ElastiCache Serverless** -- Cost-effective for variable workloads. No idle node costs during low-traffic periods. Compare ECPU pricing against provisioned node costs for your workload pattern.
 
@@ -297,7 +314,7 @@ Parameter groups control engine configuration. Default parameter groups are read
 |---|---|---|
 | `CPUUtilization` | > 90% sustained | Scale up node type or scale out (more shards) |
 | `EngineCPUUtilization` | > 80% sustained | Scale up or optimize hot commands |
-| `DatabaseMemoryUsagePercentage` | > 80% | Scale up memory, add shards, enable data tiering, or optimize data |
+| `DatabaseMemoryUsagePercentage` | > 80% | Scale up memory, add shards, use data tiering, or optimize data |
 | `CurrConnections` | > 60,000 | Implement connection pooling, check for connection leaks |
 | `NewConnections` | Spikes > 1000/min | Connection storm -- check application restart or pooling issues |
 | `Evictions` | > 0 sustained | Memory pressure -- scale up, increase TTL discipline, check memory policy |
@@ -320,13 +337,13 @@ Parameter groups control engine configuration. Default parameter groups are read
 
 ### Anti-Patterns
 
-- **Using ElastiCache as a primary database** -- ElastiCache is not durable. Use MemoryDB if you need durability with Redis API.
+- **Using ElastiCache as a primary database without durability** -- Snapshots and replicas can lose recent writes. Use MemoryDB, or ElastiCache for Valkey with durability enabled.
 - **No TTL on keys** -- Leads to unbounded memory growth and evictions of important data.
 - **Storing large values (> 100 KB)** -- Causes latency spikes, blocks the event loop, increases serialization cost. Break into smaller keys or compress.
 - **Using KEYS command in production** -- Blocks the event loop scanning all keys. Use SCAN with COUNT parameter instead.
 - **Single massive cluster for unrelated workloads** -- Isolate workloads with separate clusters for independent scaling and failure domains.
 - **Ignoring connection management** -- Not using connection pooling leads to connection storms during application restarts.
-- **Skipping encryption** -- Enabling TLS after cluster creation requires creating a new cluster and migrating data.
+- **Skipping encryption** -- Older engines (before Valkey 7.2 / Redis OSS 7) cannot enable TLS after creation; newer ones migrate via `preferred` then `required`.
 
 ## Troubleshooting Quick Reference
 

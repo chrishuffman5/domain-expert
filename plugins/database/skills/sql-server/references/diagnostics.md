@@ -146,8 +146,10 @@ SELECT
     blocker.program_name AS blocker_program
 FROM sys.dm_exec_requests blocked
 JOIN sys.dm_exec_sessions blocker ON blocked.blocking_session_id = blocker.session_id
+LEFT JOIN sys.dm_exec_connections blocker_conn
+    ON blocker_conn.session_id = blocker.session_id AND blocker_conn.parent_connection_id IS NULL
 CROSS APPLY sys.dm_exec_sql_text(blocked.sql_handle) blocked_text
-OUTER APPLY sys.dm_exec_sql_text(blocker.most_recent_sql_handle) blocker_text
+OUTER APPLY sys.dm_exec_sql_text(blocker_conn.most_recent_sql_handle) blocker_text
 WHERE blocked.blocking_session_id > 0
 ORDER BY blocked.wait_time DESC;
 ```
@@ -174,7 +176,7 @@ SELECT * FROM BlockingChain ORDER BY level, session_id;
 Deadlock information is captured by:
 1. **System health session** (Extended Events, always on):
 ```sql
-SELECT XEvent.query('(event/data/value/deadlock)[1]') AS deadlock_graph
+SELECT XEvent.query('(data/value/deadlock)[1]') AS deadlock_graph
 FROM (
     SELECT CAST(target_data AS XML) AS TargetData
     FROM sys.dm_xe_session_targets st
@@ -281,7 +283,7 @@ ORDER BY improvement_measure DESC;
 SELECT
     ag.name AS ag_name,
     ar.replica_server_name,
-    drs.database_name,
+    DB_NAME(drs.database_id) AS database_name,
     drs.synchronization_state_desc,
     drs.synchronization_health_desc,
     drs.log_send_queue_size,
@@ -291,7 +293,7 @@ SELECT
 FROM sys.dm_hadr_database_replica_states drs
 JOIN sys.availability_replicas ar ON drs.replica_id = ar.replica_id
 JOIN sys.availability_groups ag ON ar.group_id = ag.group_id
-ORDER BY ag.name, ar.replica_server_name, drs.database_name;
+ORDER BY ag.name, ar.replica_server_name, database_name;
 ```
 
 ## Query Store Reference

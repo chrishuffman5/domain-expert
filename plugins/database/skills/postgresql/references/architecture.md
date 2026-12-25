@@ -27,7 +27,9 @@ postmaster (PID 1)
 ├── WAL receiver           -- on standby only
 ├── logical replication launcher
 │   └── logical replication worker
-├── stats collector (pre-15) / stats activity (15+)
+├── stats collector          -- before 15 only
+├── io workers               -- 18+, io_method = worker
+├── walsummarizer            -- 17+, summarize_wal = on
 └── archiver               -- if archive_mode = on
 ```
 
@@ -53,7 +55,8 @@ Each client connection gets a dedicated backend process:
 | **Checkpointer** | Performs checkpoints (full flush of dirty buffers) | Triggered by time (checkpoint_timeout) or WAL volume (max_wal_size) |
 | **WAL Writer** | Flushes WAL buffers to disk | Runs every wal_writer_delay (200ms default) |
 | **Autovacuum Launcher** | Spawns autovacuum workers as needed | Checks every autovacuum_naptime (1min default) |
-| **Stats Collector** | Collects activity statistics | Pre-15: separate process with UDP. 15+: shared memory based |
+| **Stats Collector** | Collects activity statistics | Before 15 only (UDP); 15+ keeps statistics in shared memory |
+| **I/O Worker** | Performs asynchronous I/O | 18+ with `io_method = worker`; 19 scales the count automatically |
 | **Archiver** | Archives completed WAL segments | Calls archive_command or archive_library for each segment |
 | **WAL Sender** | Sends WAL to standby servers | One per replication connection |
 | **WAL Receiver** | Receives WAL from primary (standby only) | Writes received WAL to standby's pg_wal |
@@ -160,7 +163,7 @@ When an UPDATE does not modify any indexed column and the new tuple fits on the 
 ### TOAST (The Oversized-Attribute Storage Technique)
 
 For values exceeding ~2KB (1/4 of page size):
-1. **Compression** (PGLZ or LZ4 in PG 14+): attempted first
+1. **Compression** (pglz, or lz4 in PG 14+; lz4 is the default in 19): attempted first
 2. **Out-of-line storage**: if still too large, value is chunked and stored in a separate TOAST table
 3. Each main table with TOAST-able columns has an associated `pg_toast.pg_toast_{oid}` table
 
@@ -210,7 +213,7 @@ After a checkpoint, the first modification to any page writes the **entire page*
 - Prevents torn-page problems (partial write during OS crash)
 - Controlled by `full_page_writes` (should always be ON)
 - Causes WAL volume spike immediately after checkpoint
-- `wal_compression` (PG 15+: LZ4/zstd) reduces FPI size significantly
+- `wal_compression` (LZ4/zstd in PG 15+) shrinks FPIs
 
 ## Checkpoint Mechanism
 
@@ -233,7 +236,7 @@ checkpoint_completion_target = 0.9   -- spread writes over 90% of the interval
 min_wal_size = 1GB                   -- minimum WAL to retain (avoid segment recycling churn)
 ```
 
-**Tuning goal:** Checkpoints should be triggered by timeout, not WAL volume. If `pg_stat_bgwriter.checkpoints_req` (requested/forced checkpoints) is high relative to `checkpoints_timed`, increase `max_wal_size`.
+**Tuning goal:** Checkpoints should be triggered by timeout, not WAL volume. If `pg_stat_checkpointer.num_requested` (PG 17+; `pg_stat_bgwriter.checkpoints_req` before) is high relative to timed checkpoints, increase `max_wal_size`.
 
 ### Recovery
 
@@ -259,10 +262,11 @@ FROM pg_database
 ORDER BY xid_age DESC;
 
 -- Check per table
-SELECT schemaname, relname, age(relfrozenxid) AS xid_age
-FROM pg_stat_user_tables
+SELECT oid::regclass AS table_name, age(relfrozenxid) AS xid_age
+FROM pg_class
+WHERE relkind IN ('r', 'm', 't')
 ORDER BY xid_age DESC
 LIMIT 20;
 ```
 
-**Critical alert:** If `age(datfrozenxid)` approaches 1 billion, you have a wraparound emergency. The database will shut down to prevent data corruption when it reaches 2 billion.
+**Critical alert:** Investigate well before `age(datfrozenxid)` reaches 1 billion. Close to the 2 billion limit the server refuses commands that need a new transaction ID until vacuum freezes old rows. PostgreSQL 19 starts warning with 100 million transactions left (40 million before).

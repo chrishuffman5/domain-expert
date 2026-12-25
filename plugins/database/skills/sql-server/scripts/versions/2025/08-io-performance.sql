@@ -92,14 +92,14 @@ INNER JOIN sys.master_files AS mf
     ON vfs.database_id = mf.database_id
    AND vfs.file_id     = mf.file_id
 WHERE vfs.num_of_reads + vfs.num_of_writes > 0
-ORDER BY avg_io_latency_ms DESC;
+ORDER BY vfs.io_stall * 1.0 / NULLIF(vfs.num_of_reads + vfs.num_of_writes, 0) DESC;
 
 /*------------------------------------------------------------------------------
   Section 3: Pending I/O Requests
   Shows in-flight I/O operations.
 ------------------------------------------------------------------------------*/
 SELECT
-    DB_NAME(pio.io_handle_database_id)              AS database_name,
+    DB_NAME(vfs.database_id)                        AS database_name,
     mf.name                                         AS logical_file_name,
     mf.physical_name,
     mf.type_desc                                    AS file_type,
@@ -150,30 +150,28 @@ ORDER BY object_name, counter_name, instance_name;
 ------------------------------------------------------------------------------*/
 ;WITH autogrow AS (
     SELECT
-        DB_NAME(dbe.database_id)                    AS database_name,
-        dbe.file_name                               AS logical_file_name,
-        dbe.event_class,
-        CASE dbe.event_class
+        DB_NAME(dbe.DatabaseID)                    AS database_name,
+        dbe.FileName                               AS logical_file_name,
+        dbe.EventClass,
+        CASE dbe.EventClass
             WHEN 92 THEN 'Data File Auto Grow'
             WHEN 93 THEN 'Log File Auto Grow'
             ELSE 'Unknown'
         END                                         AS event_type,
-        dbe.duration / 1000                         AS duration_ms,
-        dbe.start_time,
-        dbe.integer_data * 8 / 1024                 AS growth_mb
+        dbe.Duration / 1000                         AS duration_ms,
+        dbe.StartTime,
+        dbe.IntegerData * 8 / 1024                 AS growth_mb
     FROM (
         SELECT
-            database_id,
-            [file_name],
-            event_class,
-            duration,
-            start_time,
-            integer_data
+            DatabaseID,
+            FileName,
+            EventClass,
+            Duration,
+            StartTime,
+            IntegerData
         FROM sys.fn_trace_gettable(
-            (SELECT REVERSE(SUBSTRING(REVERSE(path),
-                CHARINDEX(N'\', REVERSE(path)), 260)) + N'log.trc'
-             FROM sys.traces WHERE is_default = 1), DEFAULT)
-        WHERE event_class IN (92, 93)
+            (SELECT path FROM sys.traces WHERE is_default = 1), DEFAULT)
+        WHERE EventClass IN (92, 93)
     ) AS dbe
 )
 SELECT TOP (50)
@@ -182,9 +180,9 @@ SELECT TOP (50)
     event_type,
     duration_ms,
     growth_mb,
-    start_time
+    StartTime                                       AS start_time
 FROM autogrow
-ORDER BY start_time DESC;
+ORDER BY StartTime DESC;
 
 /*------------------------------------------------------------------------------
   Section 6: Volume-Level Space Summary

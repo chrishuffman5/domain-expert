@@ -141,7 +141,7 @@ Top queries by total latency (wraps `events_statements_summary_by_digest`):
 ```sql
 SELECT query, exec_count, total_latency, avg_latency,
        rows_examined, rows_examined_avg, rows_sent, rows_sent_avg,
-       tmp_disk_tables, full_scans
+       tmp_disk_tables, full_scan
 FROM sys.statement_analysis
 LIMIT 20;
 ```
@@ -215,10 +215,12 @@ FROM sys.schema_redundant_indexes;
 
 | Format | Syntax | Best For |
 |---|---|---|
-| **Traditional** | `EXPLAIN SELECT ...` | Quick tabular overview |
+| **Traditional** | `EXPLAIN FORMAT=TRADITIONAL SELECT ...` | Quick tabular overview |
 | **JSON** | `EXPLAIN FORMAT=JSON SELECT ...` | Maximum detail; cost estimates, attached conditions |
 | **Tree** | `EXPLAIN FORMAT=TREE SELECT ...` (8.0.16+) | Readable iterator-based plan; shows data flow |
 | **EXPLAIN ANALYZE** | `EXPLAIN ANALYZE SELECT ...` (8.0.18+) | Actual execution with per-iterator timing and row counts |
+
+`explain_format` sets what plain `EXPLAIN` returns: `TRADITIONAL` by default in 8.0 and 8.4, `TREE` from 9.7.
 
 ### EXPLAIN Traditional Columns
 
