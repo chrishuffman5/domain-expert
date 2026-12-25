@@ -52,7 +52,7 @@ Test relying parties (IIS, Linux OpenSSL 3.5+, Java, appliances) explicitly: Mic
 
 ## 5. Interim hardening
 
-- Always fix ESC1 to ESC16 first; a quantum-safe CA with ESC misconfigurations is still trivially abusable (see `references/vulnerabilities.md`).
+- Always fix ESC1 to ESC17 first; a quantum-safe CA with ESC misconfigurations is still trivially abusable (see `references/vulnerabilities.md`).
 - Do not renew existing classical roots with a fresh 20-year validity; plan for ML-DSA replacement before 2030 (NIST IR 8547).
 - Use RSA-3072+/ECDSA P-384 and SHA-384 for any classical CA you must stand up now, and keep CA keys in FIPS 140-3 HSMs. Never ECDSA_P256: Chrome intends to stop trusting P-256 CA keys from 2027-03-15 (Google, 2026-12-03); check existing CAs with `certutil -cainfo` / `certutil -dump`. Whether enterprise-installed roots are in scope is [UNVERIFIED].
 - Shorten leaf validity in templates and rely on autoenrollment so re-issuance is routine.

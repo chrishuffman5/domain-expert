@@ -8,6 +8,10 @@ license: MIT
 
 This skill covers Infisical, the open-source secrets management platform. It has deep knowledge of Infisical's architecture, self-hosted deployment, dynamic secrets, PKI capabilities, Kubernetes integration, and developer tooling.
 
+## Current Releases (as of December 2026)
+
+Platform v0.167.31 (images tagged `infisical/infisical:vX.Y.Z`), CLI 0.46.4, Kubernetes operator chart 0.11.22, Terraform provider 0.20.37. The self-hosted backend needs PostgreSQL and Redis. The `v1beta1` operator CRDs are current; `v1alpha1` (including `InfisicalSecret`) is deprecated.
+
 ## How to Approach Tasks
 
 When you receive a request:
@@ -24,7 +28,7 @@ When you receive a request:
 
 2. **Identify deployment model** — Infisical Cloud vs. self-hosted.
 
-3. **Identify feature tier** — MIT core (free self-hosted) vs. Enterprise (SSO, SCIM, audit, dynamic secrets on self-hosted).
+3. **Identify feature tier** — Code outside `ee/` directories is MIT. A self-hosted instance without a license includes users, projects, secret versioning, most secret syncs, built-in roles, PAM, Agent Vault, and certificate management with one CA. Dynamic secrets, secret rotation, point-in-time recovery, custom roles, approval workflows, SAML/OIDC SSO, LDAP, SCIM, audit logs, gateways, external KMS/HSM, and KMIP require a license.
 
 ## Core Concepts
 
@@ -66,9 +70,10 @@ infisical run -- python app.py
 infisical run --env staging -- node server.js
 
 # Export secrets
-infisical export --format dotenv > .env
-infisical export --format json > secrets.json
-infisical export --format yaml > secrets.yaml
+# (`infisical export` is the older name and still works)
+infisical secrets-manager secrets export --format dotenv > .env
+infisical secrets-manager secrets export --format json > secrets.json
+infisical secrets-manager secrets export --format yaml > secrets.yaml
 
 # Get a specific secret
 infisical secrets get DB_PASSWORD
@@ -84,37 +89,27 @@ infisical secrets delete DB_PASSWORD
 
 Machine identities replace service tokens for application authentication. They use Universal Auth (client credentials) or platform-specific auth (AWS IAM, GCP, Kubernetes).
 
+Create the identity, its Universal Auth client ID and client secret, and its project role in the dashboard or through the API.
+
 ```bash
-# Create a machine identity (dashboard or CLI)
-infisical identity create --name "production-api"
-
-# Create a client credential for Universal Auth
-infisical identity universal-auth create-client-secret \
-    --identity-id <identity-id>
-# Returns: clientId + clientSecret
-
 # Authenticate (application side)
 curl -X POST https://app.infisical.com/api/v1/auth/universal-auth/login \
     -H "Content-Type: application/json" \
     -d '{"clientId":"...","clientSecret":"..."}'
 # Returns: accessToken (short-lived JWT)
 
-# Use access token to read secrets
+# Or with the CLI
+export INFISICAL_TOKEN=$(infisical login --method=universal-auth \
+    --client-id=<client-id> --client-secret=<client-secret> --silent --plain)
+
+# Use the access token to read secrets
 curl -H "Authorization: Bearer <accessToken>" \
-    "https://app.infisical.com/api/v3/secrets/raw?environment=production&workspaceSlug=backend-api"
+    "https://app.infisical.com/api/v4/secrets?projectId=<project-id>&environment=production"
 ```
 
 ### Kubernetes Native Auth
 
-```yaml
-# Machine identity auth via Kubernetes service account
-# No credentials needed in pod — uses projected SA token
-infisical identity kubernetes-auth create \
-    --identity-id <identity-id> \
-    --kubernetes-host https://kubernetes.default.svc \
-    --allowed-namespaces production \
-    --allowed-service-account-names myapp-sa
-```
+Attach Kubernetes Auth to the identity (dashboard or API) and restrict it to the allowed namespaces and service account names. Pods then authenticate with a service account token, with no static credential.
 
 ## Dynamic Secrets
 
@@ -135,8 +130,10 @@ curl -X POST https://app.infisical.com/api/v1/dynamic-secrets \
         "projectSlug": "backend-api",
         "environmentSlug": "production",
         "name": "postgres-dynamic",
-        "type": "postgresql",
-        "inputs": {
+        "provider": {
+          "type": "sql-database",
+          "inputs": {
+            "client": "postgres",
             "host": "db.example.com",
             "port": 5432,
             "database": "mydb",
@@ -144,6 +141,7 @@ curl -X POST https://app.infisical.com/api/v1/dynamic-secrets \
             "password": "vault_pass",
             "creationStatement": "CREATE ROLE \"{{username}}\" WITH LOGIN PASSWORD '\''{{password}}'\'' VALID UNTIL '\''{{expiration}}'\''; GRANT SELECT ON ALL TABLES IN SCHEMA public TO \"{{username}}\";",
             "revocationStatement": "REVOKE ALL ON ALL TABLES IN SCHEMA public FROM \"{{username}}\"; DROP ROLE IF EXISTS \"{{username}}\";"
+          }
         },
         "defaultTTL": "1h",
         "maxTTL": "24h"
@@ -162,74 +160,79 @@ curl -X DELETE https://app.infisical.com/api/v1/dynamic-secrets/leases/<leaseId>
 
 ## Secret Rotation
 
-Infisical provides built-in rotation for:
-- PostgreSQL/MySQL/MSSQL passwords
-- AWS IAM access keys (rotate via IAM API)
-- Sendgrid API keys
-- Twilio API keys
-- Custom providers via webhook
+Built-in rotation covers database credentials (PostgreSQL, MySQL, MSSQL, Oracle, MongoDB, Redis, ClickHouse), cloud keys (AWS IAM, Azure client secret, GCP service account), SaaS API keys, LDAP passwords, and local Unix/Windows accounts. Self-hosted instances need a license.
 
-```bash
-# Configure rotation via dashboard:
-# Project → Secret Rotation → New Rotation
-
-# Rotation runs on schedule (cron) or manually triggered
-# On rotation:
-#   1. New credential generated/fetched
-#   2. Secret updated in Infisical project/environment
-#   3. Previous value retained as PREVIOUS_<KEY>
-#   4. Downstream sync (operators, CI/CD) picks up new value
-```
+Configure it under the project's Secret Rotation settings. Most providers use dual-phase rotation: the previous credential set stays valid until the next rotation, so consumers have time to pick up the new one. Providers limited to single-phase rotation invalidate the old credential immediately; rotate those manually in a maintenance window.
 
 ## Kubernetes Operator
 
 ```bash
 # Install via Helm
 helm repo add infisical-helm-charts https://dl.cloudsmith.io/public/infisical/helm-charts/helm/charts/
-helm install infisical-operator infisical-helm-charts/infisical-agent \
+helm install infisical-secrets-operator infisical-helm-charts/secrets-operator \
     --namespace infisical \
     --create-namespace
 ```
 
 ```yaml
-# InfisicalSecret resource
-apiVersion: secrets.infisical.com/v1alpha1
-kind: InfisicalSecret
+apiVersion: secrets.infisical.com/v1beta1
+kind: InfisicalConnection
+metadata:
+  name: infisical-connection
+  namespace: production
+spec:
+  address: https://app.infisical.com
+---
+apiVersion: secrets.infisical.com/v1beta1
+kind: InfisicalAuth
+metadata:
+  name: infisical-auth
+  namespace: production
+spec:
+  infisicalConnectionRef:
+    name: infisical-connection
+    namespace: production
+  method: universal
+  universal:
+    clientIdRef:
+      name: universal-auth-credentials
+      namespace: production
+      key: clientId
+    clientSecretRef:
+      name: universal-auth-credentials
+      namespace: production
+      key: clientSecret
+---
+apiVersion: secrets.infisical.com/v1beta1
+kind: InfisicalStaticSecret
 metadata:
   name: myapp-secrets
   namespace: production
 spec:
-  authentication:
-    universalAuth:
-      secretsScope:
-        projectSlug: backend-api
-        envSlug: production
-        secretsPath: "/"
-        recursive: false
-      credentials:
-        existingSecret:
-          name: infisical-credentials  # K8s secret with clientId + clientSecret
-          clientIdKey: clientId
-          clientSecretKey: clientSecret
-  
-  managedSecretReference:
-    secretName: myapp-k8s-secret
-    secretNamespace: production
-    creationPolicy: Orphan  # or Owner (deletes K8s secret if InfisicalSecret deleted)
-  
-  resyncInterval: 60  # seconds
+  infisicalAuthRef:
+    name: infisical-auth
+    namespace: production
+  syncOptions:
+    refreshInterval: 60s
+  sources:
+    - projectId: <project-id>
+      environmentSlug: production
+      secretPath: /
+  targets:
+    - name: myapp-k8s-secret
+      namespace: production
+      kind: Secret
+      creationPolicy: Orphan  # or Owner (deletes the Secret with the resource)
 ```
 
 ### Auto-Restart on Secret Change
 
-Annotate deployments to trigger rolling restart on secret update:
+Annotate a Deployment, StatefulSet, or DaemonSet that consumes the managed Secret:
 
 ```yaml
-spec:
-  template:
-    metadata:
-      annotations:
-        infisical.com/auto-reload: "true"
+metadata:
+  annotations:
+    secrets.infisical.com/auto-reload: "true"
 ```
 
 ## Internal PKI
@@ -237,23 +240,25 @@ spec:
 Infisical includes a built-in Certificate Authority for internal services:
 
 ```bash
-# Create a Private CA
-# Dashboard: PKI → Certificate Authorities → New CA
+# Create the CA and a certificate profile in Certificate Manager (dashboard or API)
 
-# Issue a certificate
-curl -X POST https://app.infisical.com/api/v1/pki/certificates/issue \
+# Issue a certificate against a profile
+curl -X POST https://app.infisical.com/api/v1/cert-manager/certificates \
     -H "Authorization: Bearer <token>" \
+    -H "Content-Type: application/json" \
     -d '{
-        "caId": "<ca-id>",
-        "commonName": "api.internal.example.com",
-        "ttl": "720h",
-        "altNames": "api.internal.example.com,api-v2.internal.example.com"
-    }'
-# Returns: certificate, privateKey, issuingCaCertificate
-
-# Certificate templates (roles) define allowed domains, TTLs
-# Similar to Vault PKI roles
+        "profileId": "<certificate-profile-id>",
+        "attributes": {
+          "commonName": "api.internal.example.com",
+          "ttl": "30d",
+          "keyAlgorithm": "RSA_2048",
+          "altNames": [{ "type": "DNS", "value": "api.internal.example.com" }]
+        }
+      }'
+# Returns: certificate, certificateChain, privateKey, serialNumber
 ```
+
+Certificate profiles and policies constrain what can be issued, similar to Vault PKI roles.
 
 ## Terraform Provider
 
@@ -262,90 +267,78 @@ terraform {
   required_providers {
     infisical = {
       source  = "infisical/infisical"
-      version = ">= 0.11.0"
+      version = "~> 0.20"
     }
   }
 }
 
 provider "infisical" {
-  host          = "https://app.infisical.com"  # or self-hosted URL
-  service_token = var.infisical_service_token
+  host = "https://app.infisical.com"  # or self-hosted URL
+  auth = {
+    universal = {
+      client_id     = var.infisical_client_id
+      client_secret = var.infisical_client_secret
+    }
+  }
 }
 
-# Read a secret
-data "infisical_secrets" "app_secrets" {
-  env_slug     = "production"
-  workspace_id = "workspace-id"
+# Ephemeral read: not saved in plan or state
+ephemeral "infisical_secret" "db_password" {
+  name         = "DB_PASSWORD"
+  env_slug     = "prod"
+  workspace_id = "<project-id>"
   folder_path  = "/"
 }
 
-# Use in resource
 resource "aws_db_instance" "main" {
-  password = data.infisical_secrets.app_secrets.secrets["DB_PASSWORD"].value
+  # ...
+  password_wo         = ephemeral.infisical_secret.db_password.value
+  password_wo_version = 1
 }
 ```
+
+The `infisical_secrets` data source also works, but its values are stored in Terraform state in plain text.
 
 ## Self-Hosted Deployment
 
 ### Docker Compose
 
-```yaml
-# docker-compose.yml (minimal)
-version: "3"
-services:
-  infisical:
-    image: infisical/infisical:latest
-    environment:
-      - ENCRYPTION_KEY=<32-byte-random-key>
-      - AUTH_SECRET=<32-byte-random-secret>
-      - MONGO_URL=mongodb://mongo:27017/infisical
-      - SITE_URL=https://infisical.example.com
-      - SMTP_HOST=smtp.example.com
-      - SMTP_PORT=587
-      - SMTP_USERNAME=noreply@example.com
-      - SMTP_PASSWORD=<smtp-password>
-      - SMTP_FROM_ADDRESS=noreply@example.com
-    ports:
-      - "80:8080"
-    depends_on:
-      - mongo
-      - redis
+Use the vendor's `docker-compose.prod.yml` and `.env.example` from the repository (backend, PostgreSQL, Redis). Pin the image tag instead of `latest`. Required variables:
 
-  mongo:
-    image: mongo:6
-    volumes:
-      - mongo_data:/data/db
-
-  redis:
-    image: redis:7
-    volumes:
-      - redis_data:/data
+```bash
+ENCRYPTION_KEY=$(openssl rand -base64 32)   # 256-bit format needs v0.167.18+; never change it in place on an existing install
+AUTH_SECRET=$(openssl rand -base64 32)
+DB_CONNECTION_URI=postgresql://<user>:<password>@<host>:5432/infisical
+REDIS_URL=redis://<host>:6379
+SITE_URL=https://infisical.example.com
 ```
 
 ### Kubernetes Helm
 
 ```bash
 helm repo add infisical-helm-charts https://dl.cloudsmith.io/public/infisical/helm-charts/helm/charts/
-helm install infisical infisical-helm-charts/infisical \
+
+kubectl create secret generic infisical-secrets --namespace infisical \
+    --from-literal=AUTH_SECRET="$(openssl rand -base64 32)" \
+    --from-literal=ENCRYPTION_KEY="$(openssl rand -base64 32)" \
+    --from-literal=SITE_URL="https://infisical.example.com"
+
+helm upgrade --install infisical infisical-helm-charts/infisical-standalone \
     --namespace infisical \
-    --create-namespace \
-    --set infisical.autoDatabaseSchemaMigration=true \
-    --set mongodb.enabled=true \
-    --set redis.enabled=true \
-    --set infisical.config.ENCRYPTION_KEY="<key>" \
-    --set infisical.config.AUTH_SECRET="<secret>" \
-    --set infisical.config.SITE_URL="https://infisical.example.com"
+    --values values.yaml
 ```
+
+The chart runs in-cluster PostgreSQL and Redis by default, for testing only. In production add `DB_CONNECTION_URI` and `REDIS_URL` to the secret and set `postgresql.enabled: false` and `redis.enabled: false`. Store `ENCRYPTION_KEY` outside the cluster.
 
 ## RBAC
 
 Infisical uses role-based access control at both organization and project levels:
 
-**Organization roles**:
-- Owner, Admin, Member, No Access
+**Organization roles** (built-in):
+- Admin, Member, No Access
 
-**Project roles** (custom or built-in):
-- Admin, Developer, Viewer, plus custom roles with granular permissions
+**Project roles** (built-in):
+- Admin, Member, Viewer, No Access, plus custom roles with granular permissions (paid plan or license)
 
 **Custom role permissions** (project level):
 ```
@@ -364,22 +357,24 @@ Permissions:
 ## SDK Integration (Node.js example)
 
 ```typescript
-import { InfisicalClient } from "@infisical/sdk";
+import { InfisicalSDK } from "@infisical/sdk";  // 5.x, Node.js 20+
 
-const client = new InfisicalClient({
-  clientId: process.env.INFISICAL_CLIENT_ID,
-  clientSecret: process.env.INFISICAL_CLIENT_SECRET,
+const client = new InfisicalSDK();  // pass { siteUrl } for EU or self-hosted
+
+await client.auth().universalAuth.login({
+  clientId: process.env.INFISICAL_CLIENT_ID!,
+  clientSecret: process.env.INFISICAL_CLIENT_SECRET!,
 });
 
 // Get a single secret
-const dbPassword = await client.getSecret({
+const dbPassword = await client.secrets().getSecret({
   secretName: "DB_PASSWORD",
   projectId: "project-id",
   environment: "production",
 });
 
 // Get all secrets
-const allSecrets = await client.listSecrets({
+const allSecrets = await client.secrets().listSecrets({
   projectId: "project-id",
   environment: "production",
 });

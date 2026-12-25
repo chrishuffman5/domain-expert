@@ -1,8 +1,10 @@
 # PyMISP Common Operations
 
+PyMISP 3.0.0 (December 2026) targets MISP 3.0 and requires Python 3.11+.
+
 **Create an event:**
 ```python
-from pymisp import MISPEvent, MISPAttribute
+from pymisp import MISPEvent
 
 event = MISPEvent()
 event.info = "LockBit 3.0 campaign against healthcare"
@@ -10,13 +12,14 @@ event.threat_level_id = 1  # High
 event.analysis = 1  # Ongoing
 event.distribution = 1  # This Community
 
-# Add attribute
-attribute = MISPAttribute()
-attribute.type = "ip-dst"
-attribute.value = "198.51.100.42"
-attribute.comment = "LockBit 3.0 C2 server"
-attribute.to_ids = True
-event.add_attribute("Network activity", attribute)
+# Add attribute: add_attribute(type, value, **fields); category defaults from the type
+event.add_attribute(
+    "ip-dst",
+    "198.51.100.42",
+    category="Network activity",
+    comment="LockBit 3.0 C2 server",
+    to_ids=True,
+)
 
 # Add tag
 event.add_tag("tlp:amber")
@@ -28,6 +31,7 @@ result = misp.add_event(event)
 ```python
 # Search by attribute value
 results = misp.search(
+    controller="attributes",       # include_correlations is attribute-search only
     value="198.51.100.42",
     type_attribute="ip-dst",
     to_ids=True,
@@ -45,10 +49,12 @@ results = misp.search(timestamp=int(yesterday.timestamp()))
 
 **Export as STIX:**
 ```python
-stix_bundle = misp.get_stix(
-    event_id=1234,
-    misp_stix_format="stix20"  # or "stix21"
-)
+stix_bundle = misp.search(return_format="stix2", eventid=1234)
+```
+
+**Import STIX:**
+```python
+misp.upload_stix(path="bundle.json", version="2")
 ```
 
 **Add object to event:**

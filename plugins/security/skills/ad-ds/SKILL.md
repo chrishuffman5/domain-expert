@@ -6,7 +6,20 @@ license: MIT
 
 # Active Directory Domain Services
 
-This skill covers Active Directory Domain Services (AD DS) across all supported Windows Server versions (2016 through 2025). It has deep knowledge of:
+This skill covers Active Directory Domain Services (AD DS) across all supported Windows Server versions (2016 through 2025).
+
+**Current release, as of December 2026:** Windows Server 2025 (LTSC, available 2024-11-01) is the newest generally available release. Windows Server 2028 is in preview only; never design production around it. The newest functional level is Windows Server 2025 (`DomainLevel 10` / `ForestLevel 10`); Server 2019 and 2022 have none of their own and use 2016.
+
+| Release | Mainstream support ends | Extended support ends |
+|---|---|---|
+| Server 2025 | 2029-11-13 | 2034-11-14 |
+| Server 2022 | ended (2026-10-13) | 2031-10-14 |
+| Server 2019 | ended | 2029-01-09 |
+| Server 2016 | ended | **2027-01-12** (then paid ESU, up to three years) |
+
+Treat any remaining 2016 DC as an urgent upgrade. Dates: https://learn.microsoft.com/en-us/windows/release-health/windows-server-release-info
+
+It has deep knowledge of:
 
 - AD DS architecture (NTDS.dit, replication, sites and subnets, partitions)
 - FSMO roles and their operational impact
@@ -154,6 +167,10 @@ setspn -X
 setspn -S HTTP/webapp.example.com serviceaccount
 ```
 
+**RC4 is no longer a default.** Updates since April 2026 make the KDC assume AES-SHA1 only (`0x18`) for accounts with no explicit `msDS-SupportedEncryptionTypes`; updates from July 2026 remove the `RC4DefaultDisablementPhase` rollback. Server 2025 KDCs also never issue RC4 TGTs. Watch System log `Kdcsvc` events 201-209 and reset passwords on accounts that have no AES keys. https://support.microsoft.com/help/5073381
+
+**NTLM:** NTLMv1 is removed in Windows Server 2025 and later. NTLMv2 is deprecated but still works; audit and reduce it now.
+
 **Common Kerberos issues:**
 - Duplicate SPNs: `KRB_AP_ERR_MODIFIED` -- use `setspn -X` to find duplicates
 - Clock skew: `KRB_AP_ERR_SKEW` -- sync time via NTP hierarchy (PDC Emulator is authoritative)
@@ -186,7 +203,7 @@ setspn -S HTTP/webapp.example.com serviceaccount
 **Key hardening controls:**
 - **Protected Users group** -- Prevents NTLM authentication, Kerberos delegation, and DES/RC4 encryption for members. Add all privileged accounts.
 - **Authentication Policies and Silos** -- Restrict where privileged accounts can authenticate (2012 R2+). Enforce Tier 0 accounts can only authenticate to Tier 0 devices.
-- **LAPS (Local Administrator Password Solution)** -- Randomizes and rotates local admin passwords. Windows LAPS (built into Windows 11/Server 2019+) replaces legacy Microsoft LAPS.
+- **LAPS (Local Administrator Password Solution)** -- Randomizes and rotates local admin passwords. Windows LAPS (built in since the April 2023 update on Server 2019+ and supported Windows clients) replaces legacy Microsoft LAPS, which is deprecated and blocked from installing on Windows 11 23H2 and later.
 - **Credential Guard** -- Virtualizes LSA process to prevent credential theft (Mimikatz, Pass-the-Hash). Requires Secure Boot, UEFI.
 - **Privileged Access Workstations (PAWs)** -- Dedicated admin workstations for Tier 0 administration. No internet, no email, no general-purpose use.
 - **gMSA (Group Managed Service Accounts)** -- Automatic password rotation for service accounts. 240-character random password, rotated every 30 days.
@@ -223,10 +240,10 @@ Read `references/encryption.md` for storage and transport encryption, PQ status,
 
 | Version | Reference | What's version-specific |
 |---|---|---|
-| Windows Server 2016 | `references/versions/2016.md` | Functional level 2016, Privileged Access Management, MIM integration, temporal group memberships |
-| Windows Server 2019 | `references/versions/2019.md` | Same functional level as 2016; hybrid identity improvements, security defaults, Windows Admin Center |
-| Windows Server 2022 | `references/versions/2022.md` | TLS 1.3 for LDAPS, Kerberos AES-256 improvements, security baseline updates |
-| Windows Server 2025 | `references/versions/2025.md` | Functional level 10 (first new FL since 2016), 32K database pages, NTLM deprecation, Kerberos with certificate trust |
+| Windows Server 2016 | `references/versions/2016.md` | Functional level 2016, Privileged Access Management, temporal group memberships, end of support |
+| Windows Server 2019 | `references/versions/2019.md` | Functional level 2016, hybrid identity, Windows LAPS via update |
+| Windows Server 2022 | `references/versions/2022.md` | Functional level 2016, TLS 1.3 in SChannel, Secured-core |
+| Windows Server 2025 | `references/versions/2025.md` | Functional level 2025, optional 32K database pages, LDAP signing and TLS 1.3, Kerberos RC4 changes, dMSA |
 
 ## Reference Files
 

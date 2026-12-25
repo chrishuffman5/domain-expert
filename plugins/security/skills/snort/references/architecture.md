@@ -19,7 +19,7 @@ Snort 3 is a complete rewrite of Snort 2, addressing fundamental architectural l
 NIC/DAQ Input
      |
      v
-[DAQ Module]      -- Kernel packet capture (AF_PACKET, DPDK, NFQ, PCAP)
+[DAQ Module]      -- Kernel packet capture (AF_PACKET, netmap, NFQ, PCAP)
      |
      v
 [Codec Layer]     -- Protocol decoding (Ethernet > IP > TCP > etc.)
@@ -47,8 +47,9 @@ The DAQ layer abstracts packet capture from the detection engine. This allows Sn
 | `afpacket` | Linux high-performance capture | passive, inline |
 | `pcap` | Standard libpcap (testing, low throughput) | passive, read-file |
 | `nfq` | Linux netfilter queue (iptables integration) | inline |
-| `dpdk` | DPDK for 10-100+ Gbps | passive, inline |
-| `fst` | File-based offline analysis | read-file |
+| `netmap` | netmap capture | passive, inline |
+| `savefile` | PCAP file replay | read-file |
+| `divert` | BSD divert sockets | inline |
 | `gwlb` | AWS Gateway Load Balancer (cloud IPS) | inline |
 
 **DAQ configuration in Lua:**
@@ -60,9 +61,8 @@ daq = {
             name = 'afpacket',
             mode = 'passive',
             variables = {
-                fanout_type = 'hash',  -- Flow-based distribution across threads
-                fanout_flag = '',
-                use_tx_ring = 'yes'
+                'fanout_type=hash',  -- Flow-based distribution across threads
+                'use_tx_ring'
             }
         }
     },
@@ -115,15 +115,11 @@ stream = {
 }
 
 stream_tcp = {
-    policy = 'windows',       -- OS policy for TCP normalization
-    session_timeout = 180,
+    policy = 'windows',       -- OS policy for TCP reassembly
+    idle_timeout = 3600,
     max_pdu = 16384,
-    reassemble_async = true,
-    ignore_any_rules = false
+    reassemble_async = true
 }
-
--- TCP policy options:
--- 'bsd', 'linux', 'macos', 'solaris', 'irix', 'hpux', 'windows', 'vista', 'first', 'last'
 ```
 
 ### Inspectors (Replacing Preprocessors)
@@ -137,34 +133,29 @@ Inspectors are Snort 3's replacement for Snort 2's preprocessors. They parse app
 
 **Key inspectors:**
 
-*http_inspect (HTTP/1.x and HTTP/2):*
+*http_inspect (HTTP/1.x; HTTP/2 also needs `http2_inspect`):*
 ```lua
 http_inspect = {
-    request_depth = 1460,       -- Max bytes of request body to inspect
-    response_depth = 65535,     -- Max bytes of response body
+    request_depth = -1,         -- Max request body bytes to inspect, -1 = no limit
+    response_depth = -1,
     normalize_utf = true,
     decompress_pdf = false,
     decompress_swf = false,
     script_detection = false,
-    max_header_line_length = 0,
-    max_headers = 200,
-    max_uri_length = 2048
+    maximum_headers = 200
 }
 ```
 
 *DNS inspector:*
 ```lua
-dns = {
-    max_rdata_len = 255,
-    enable_rdata_overflow = false
-}
+dns = {}
 ```
 
 *TLS/SSL inspector:*
 ```lua
 ssl = {
-    max_heartbeat_length = 0,   -- 0 = unlimited
-    trust_servers = false        -- Don't trust server-side certificates by default
+    max_heartbeat_length = 0,
+    trust_servers = false
 }
 ```
 
@@ -172,7 +163,6 @@ ssl = {
 ```lua
 appid = {
     app_detector_dir = '/usr/lib/snort/appid',
-    app_stats_filename = '/var/log/snort/appid-stats.log',
     log_stats = false,
     list_odp_detectors = false
 }
@@ -206,93 +196,32 @@ OpenAppID provides application identification beyond port-based protocol detecti
 3. **Pattern matching** -- ODP scripts match application-specific patterns (headers, handshakes)
 4. **Service confirmation** -- AppID finalizes the application identity
 
-**App detector structure (ODP Lua script):**
-```lua
--- Example: simplified detector for a custom app
-AppIdDetector = {}
-
-function AppIdDetector:init()
-    -- Declare patterns this detector uses
-    self.ptype = DC.prototype.HTTP
-    self.pname = "MyCustomApp"
-    self.appid = 10001  -- Must be unique ID
-    
-    -- HTTP patterns to match
-    self:addHttpPattern(DC.HTTP.HTTP_HEADER_CONTENT_TYPE, 
-                        "application/x-mycustomapp")
-end
-
-function AppIdDetector:getPacketSize()
-    return 1000  -- Inspect first 1000 bytes
-end
-
-function AppIdDetector:validate(pkt, context)
-    -- Custom Lua detection logic
-    local header = pkt:getHttpHeader("User-Agent")
-    if header and header:find("MyCustomApp/") then
-        self:addApp(DC.ipProtocol.TCP, DC.prototype.HTTP, self.appid, self.appid)
-        return DC.confidence.HIGHEST
-    end
-    return DC.confidence.NONE
-end
-```
+**Custom detectors** are Lua files placed under `<app_detector_dir>/custom/`; installing ODP does not touch that directory. Follow the detector format in the Snort 3 AppID manual and the shipped ODP detectors.
 
 ### Lua Scripting in Rules
 
 Snort 3 supports Lua scripts embedded in rules for detection logic that cannot be expressed in the rule DSL:
 
-**Lua detection function:**
+A LuaJIT rule option is a script plugin:
+
 ```lua
--- /etc/snort/lua/detect_custom.lua
-function init(args)
-    -- Called once per rule initialization
-    local required_args = { "threshold" }
-    for _, arg in ipairs(required_args) do
-        if not args[arg] then
-            return "Missing argument: " .. arg
-        end
-    end
-    return nil  -- no error
+-- /etc/snort/scripts/repeat_run.lua  (structure only)
+plugin = { type = "ips_option", name = "repeat_run", version = 1 }
+
+function init()
+    return true
 end
 
-function eval(pkt, args)
-    local threshold = tonumber(args.threshold) or 100
-    local payload = pkt:get_payload()
-    
-    if not payload then
-        return false
-    end
-    
-    -- Example: detect if payload contains more than threshold repeated characters
-    local max_run = 0
-    local current_run = 1
-    local prev_char = nil
-    
-    for i = 1, #payload do
-        local char = payload:sub(i, i)
-        if char == prev_char then
-            current_run = current_run + 1
-            if current_run > max_run then
-                max_run = current_run
-            end
-        else
-            current_run = 1
-        end
-        prev_char = char
-    end
-    
-    return max_run >= threshold
+function eval()
+    return false   -- return true to match
 end
 ```
 
-**Rule using Lua:**
+```bash
+snort -c snort.lua --script-path /etc/snort/scripts
 ```
-alert tcp any any -> any any (
-    msg:"Custom Lua Detection - Repeated Character Sequence";
-    luajit:/etc/snort/lua/detect_custom.lua,init,eval,threshold=50;
-    sid:1000100; rev:1;
-)
-```
+
+The plugin name becomes a rule option (`repeat_run:...;`), and the option arguments are exposed to the script in the `args` table. See https://github.com/snort3/snort3_extra for working samples, including buffer access.
 
 ## Detection Engine
 
@@ -307,10 +236,10 @@ Snort 3 uses a multi-pattern matching algorithm to efficiently evaluate thousand
 5. **Rule evaluation** -- Full rule option chain is evaluated for candidate rules
 
 **Hyperscan vs. Aho-Corasick:**
-- Hyperscan (Intel) -- SIMD-accelerated; 2-5x faster than Aho-Corasick for large rulesets
+- Hyperscan (Intel) -- SIMD-accelerated
 - Aho-Corasick -- Software-only; available everywhere; good performance for smaller rulesets
-- Enable hyperscan: `detection = { hyperscan_literals = true }`
-- Verify with: `snort --version` (shows `Hyperscan version X.X`)
+- Enable hyperscan: `search_engine = { search_method = 'hyperscan' }` (default is `ac_bnfa`); `detection = { hyperscan_literals = true }` for literals
+- Verify with: `snort -V` (shows `Hyperscan version X.X`)
 
 ### Rule Groups
 
@@ -318,7 +247,7 @@ Snort 3 organizes rules into groups for efficient evaluation. Rules are grouped 
 - Protocol (tcp, udp, icmp, http, dns, etc.)
 - Direction (to_server, to_client, both)
 - Port (specific port groups)
-- Service (OpenAppID-identified application)
+- Service (detected by the wizard, inspectors or AppID)
 
 This means rules for `http` protocol are never evaluated against DNS traffic, dramatically reducing evaluation scope.
 
@@ -342,7 +271,7 @@ This means rules for `http` protocol are never evaluated against DNS traffic, dr
 **Automated migration tool:**
 Cisco provides `snort2lua` to convert snort.conf files to snort.lua format:
 ```bash
-snort2lua -c /etc/snort/snort.conf -r /etc/snort/rules/ -o snort.lua
+snort2lua -c /etc/snort/snort.conf -o snort.lua -r converted.rules
 
 # Review the output and warnings
 # Some preprocessor configs require manual adjustment
@@ -350,22 +279,13 @@ snort2lua -c /etc/snort/snort.conf -r /etc/snort/rules/ -o snort.lua
 
 ### Rule Migration
 
-Most Snort 2 rules are compatible with Snort 3 but some syntax changes are required:
+Convert rules with `snort2lua`, then review and test them:
 
-**Changed syntax:**
-```
-# Snort 2: flags:S+
-alert tcp any any -> any any (flags:S+; sid:1;)
-
-# Snort 3: flags:S (the + modifier was removed)
-alert tcp any any -> any any (flags:S; sid:1;)
-```
-
-**Deprecated keywords removed from Snort 3:**
-- `resp` (active response) -- Use `react` inspector instead
-- `tag` (packet tagging) -- Removed
-- `threshold` in rule body -- Use suppression configuration
-- `detection_filter` -- Use rate filter
+- All buffers are sticky; Snort 2 content modifiers (`content:"x"; http_uri;`) are rewritten to buffer-first order.
+- `urilen` is replaced by the generic `bufferlen`.
+- Rule-body and config `threshold` become `event_filter`. `detection_filter` still exists.
+- Active responses use the `react`, `reject` and `rewrite` IPS actions.
+- `drop` discards the current packet only; use `block` to stop the flow.
 
 **Testing rule compatibility:**
 ```bash
@@ -375,7 +295,7 @@ snort -c snort.lua -T --rule-path /etc/snort/rules/ 2>&1 | grep -E "ERROR|WARNIN
 
 ### Output Migration
 
-Snort 2 unified2 binary format is still supported but deprecated:
+The Snort 2 unified2 binary format is still supported:
 ```lua
 -- Unified2 (backward compatible with Barnyard2)
 unified2 = {
@@ -395,41 +315,31 @@ alert_json = {
 
 ### Multi-Threading Configuration
 
+Packet threads are set on the command line (`-z` / `--max-packet-threads`; 0 = one per CPU). CPU pinning is configured in Lua:
+
 ```lua
--- Configure thread count
--- threads = number of packet processing threads
--- Default: auto (one per CPU core)
-snort = {
-    -- Most threading settings are CLI flags:
-    -- --max-pkt-threads N
+process = {
+    threads = {
+        { thread = 0, cpuset = '0' },
+        { thread = 1, cpuset = '1' }
+    }
 }
 ```
 
 **CLI thread options:**
 ```bash
 # Set number of packet threads
-snort -c snort.lua -i eth0 --max-pkt-threads 8
-
-# Bind threads to CPUs
-snort -c snort.lua -i eth0 --max-pkt-threads 8 --thread-affinity 0:0,1:1,2:2,3:3
+snort -c snort.lua -i eth0 --max-packet-threads 8
 ```
 
 ### Performance Monitoring
 
 ```lua
 perf_monitor = {
-    modules = {
-        base = {
-            perf_flags = 0x3f,   -- Enable all base stats
-            pkt_cnt = 10000
-        },
-        flow = {
-            max_port_to_track = 1024
-        }
-    },
-    format = 'csv',              -- 'text' or 'csv'
-    output = 'file',             -- 'stdout' or 'file'
-    filename = '/var/log/snort/perf.csv'
+    base = true,
+    flow = true,
+    format = 'csv',              -- csv | text | json
+    output = 'file'              -- file | console
 }
 ```
 

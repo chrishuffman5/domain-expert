@@ -1,6 +1,6 @@
 # Zeek Encryption and Post-Quantum Status
 
-> Baseline from vendor documentation 2026-12-05 (Zeek docs located via search; budget did not allow fetching every page). Documentation baseline, not a runtime audit: verify against the running Zeek version (LTS docs are 9.0.x).
+> Baseline from vendor documentation 2026-12-05 (Zeek docs located via search; budget did not allow fetching every page). Documentation baseline, not a runtime audit: verify against the running Zeek version (LTS is 9.0.x).
 
 ## Storage encryption
 
@@ -10,8 +10,8 @@
 
 ## Transport encryption
 
-- **Cluster (Broker):** manager, logger, proxy and worker nodes communicate over Broker. TLS between nodes is enabled with Broker SSL options (certificate, key, CA file) [UNVERIFIED: confirm option names and the no-certificate default in your version's Broker docs]. Without TLS, isolate cluster traffic on a management VLAN or IPsec.
-- Broker's TLS comes from the OpenSSL Zeek is built against.
+- **Cluster:** ZeroMQ is the zeekctl default since 8.1. It is cleartext in 8.1; 8.2 added CURVE encryption (`cluster_backend_zeromq.use_curve_encryption`, default `auto`, which zeekctl enables for multi-node clusters). CURVE is elliptic-curve cryptography, not post-quantum.
+- The deprecated Broker backend uses TLS from the OpenSSL Zeek is built against, configured with Broker SSL options.
 - **Log shipping:** Kafka, syslog-TLS, Filebeat/Fluent Bit or a SIEM forwarder inherit the shipper's TLS stack; require TLS 1.2+ (prefer 1.3) there.
 - Zeek observes traffic passively; it does not decrypt TLS without keys.
 
@@ -22,18 +22,19 @@
 
 ## Actions
 
-1. Enable Broker TLS or isolate cluster traffic; build Zeek against OpenSSL 3.5+.
+1. Encrypt multi-host cluster traffic (CURVE) and isolate it; tunnel it over a PQ-capable VPN where harvest-now-decrypt-later matters.
 2. Encrypt sensor and logger volumes and archive storage; restrict read access to logs and extracted files.
 3. Ship logs over TLS 1.3 from a current shipper.
 4. Deploy the PQC inventory script from `pqc-security.md` and track classical-only servers as a KPI.
 
 ## Verification gaps
 
-- Broker SSL option names and behaviour when no certificates are configured; ssl-log-ext key-share field names (LTS page fetched twice but the field list was not in the returned text): not confirmed as of 2026-12-05.
+- Broker SSL option names and behaviour when no certificates are configured: not confirmed.
 
 ## Sources
 
 - https://docs.zeek.org/en/lts/scripts/policy/protocols/ssl/ssl-log-ext.zeek.html (fetched 2026-12-05; navigation only, field list not returned; Zeek 9.0.x LTS)
 - https://docs.zeek.org/en/lts/logs/ssl.html (located via search 2026-12-04, not fetched)
 - https://docs.zeek.org/en/master/scripts/base/protocols/ssl/main.zeek.html (located via search 2026-12-05, not fetched)
-- https://github.com/zeek/zeek/blob/master/scripts/policy/protocols/ssl/ssl-log-ext.zeek (located via search 2026-12-05, not fetched)
+- https://github.com/zeek/zeek/blob/v9.0.2/scripts/policy/protocols/ssl/ssl-log-ext.zeek
+- https://github.com/zeek/zeek/blob/master/NEWS

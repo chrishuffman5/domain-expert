@@ -1,12 +1,12 @@
 # IBM QRadar SIEM Encryption and Post-Quantum Status
 
-> Baseline from vendor documentation fetched 2026-12-05. Documentation baseline, not a runtime audit: verify against your QRadar version (7.5.x appliances, software installs, or QRadar on Cloud). IBM publishes few crypto specifics; much below is a gap.
+> Baseline from vendor documentation fetched 2026-12-05. Documentation baseline, not a runtime audit: verify against your QRadar version (7.5.x or 7.6.0 appliances and software installs). IBM publishes few crypto specifics; much below is a gap.
 
 ## Storage encryption
 
 - **Ariel event/flow data, PostgreSQL config DB, offense data, backups:** no built-in at-rest encryption setting found in IBM docs read as of 2026-12-05 [UNVERIFIED]. Use self-encrypting drives, LUKS/dm-crypt below the OS, or encrypted SAN/cloud volumes, and encrypt backup targets.
 - **Credentials** stored for log source protocols, scanners and apps sit in the Console configuration; the protection algorithm is not stated in pages read.
-- **QRadar on Cloud (SaaS):** at-rest statement not read this round [UNVERIFIED]; request it from IBM.
+- **SaaS:** QRadar SaaS assets passed to Palo Alto Networks in September 2024; request the at-rest statement from whoever operates your service [UNVERIFIED].
 
 ## Transport encryption
 
@@ -33,7 +33,7 @@
 
 ## Verification gaps
 
-- TLS versions/ciphers for Console, API and TLS Syslog, and FIPS mode availability in 7.5.x: not stated in pages read as of 2026-12-05.
+- TLS versions/ciphers for Console, API and TLS Syslog, and FIPS mode availability in 7.5.x and 7.6.0: not stated in pages read as of 2026-12-05.
 - Built-in at-rest encryption for Ariel/PostgreSQL and QRadar on Cloud at-rest statement: not found.
 - OpenSSH tunnel algorithms (KEX/ciphers) on managed hosts: not documented in pages read.
 

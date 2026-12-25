@@ -20,8 +20,9 @@ Get-MgIdentityConditionalAccessPolicy -All | ForEach-Object {
     [pscustomobject]@{
         Policy       = $_.DisplayName
         State        = $_.State
-        RequiresMfa  = ($grants -match 'mfa')
+        RequiresMfa  = ($grants -match 'mfa') -or [bool]$_.GrantControls.AuthenticationStrength.Id
         Grants       = $grants
+        AuthStrength = $_.GrantControls.AuthenticationStrength.DisplayName
         UsersInclude = ($_.Conditions.Users.IncludeUsers -join ',')
         UsersExclude = ($_.Conditions.Users.ExcludeUsers.Count)
         Apps         = ($_.Conditions.Applications.IncludeApplications -join ',')

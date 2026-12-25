@@ -74,7 +74,7 @@ If dedicated PAWs are not feasible, use hardened jump servers:
 
 ## LAPS (Local Administrator Password Solution)
 
-### Windows LAPS (Built-in, Server 2019+ / Windows 10 21H2+)
+### Windows LAPS (Built-in: Server 2019+ and supported Windows clients with the April 2023 update or later)
 
 ```powershell
 # Configure Windows LAPS via GPO or Intune
@@ -84,8 +84,8 @@ If dedicated PAWs are not feasible, use hardened jump servers:
 # - Password complexity (uppercase, lowercase, digits, special)
 # - Password length (14+ characters recommended, max 64)
 # - Password age (30 days recommended)
-# - Password storage: AD or Azure AD (Entra ID)
-# - Encryption: enabled (requires 2016+ domain functional level)
+# - Password storage: AD or Microsoft Entra ID
+# - Encryption: enabled (AES-256; requires 2016+ domain functional level)
 # - Post-authentication actions: reset password + logoff
 
 # Retrieve password
@@ -101,7 +101,7 @@ Get-LapsADPassword -Identity "WORKSTATION01" | Select-Object Account, PasswordUp
 - GPO-based configuration
 - Passwords stored in `ms-Mcs-AdmPwd` attribute (cleartext in AD, ACL-protected)
 - No encryption (unlike Windows LAPS)
-- Migrate to Windows LAPS when possible
+- Deprecated; Windows 11 23H2 and later block installing it. Migrate to Windows LAPS
 
 ---
 
@@ -111,8 +111,8 @@ gMSAs provide automatic password management for service accounts:
 
 ```powershell
 # Create KDS root key (one-time, forest-wide)
-# Production (wait 10 hours for replication):
-Add-KdsRootKey -EffectiveImmediately  # Actually waits 10 hours
+# Production: allow time for the key to replicate to all DCs before creating gMSAs
+Add-KdsRootKey -EffectiveImmediately  # Usable at once on the target DC only
 
 # Lab only (immediate, skip replication wait):
 Add-KdsRootKey -EffectiveTime ((Get-Date).AddHours(-10))
@@ -206,7 +206,7 @@ Add-ADFineGrainedPasswordPolicySubject -Identity "Admin-Password-Policy" -Subjec
 | 4720 + Privileged OU | Critical | Account created in admin OU |
 | 4768 with RC4 encryption | Medium | Potential AS-REP roasting |
 | 4769 with RC4 encryption | Medium | Potential Kerberoasting |
-| 8222 (DS Access) | High | Shadow credentials (Key Trust) modification |
+| 5136 on `msDS-KeyCredentialLink` | High | Shadow credentials (key trust) modification; requires a SACL on the attribute |
 | Directory Service 1644 | Medium | Expensive LDAP query (performance issue or reconnaissance) |
 | replication failure > 1 hour | High | Replication broken |
 | FSMO role seizure | Critical | Unplanned role seizure |
@@ -302,7 +302,7 @@ NTLM is a legacy authentication protocol that should be minimized:
 
 ### NTLM Reduction Steps
 
-1. **Audit** -- Enable NTLM auditing, collect data for 30+ days
+1. **Audit** -- Enable NTLM auditing, collect data for 30+ days (NTLMv1 is gone on Server 2025; NTLMv2 is deprecated)
 2. **Identify** -- List applications/services using NTLM
 3. **Remediate** -- Fix applications (add SPNs, update configs for Kerberos)
 4. **Exception** -- Add remaining NTLM-dependent systems to exception list

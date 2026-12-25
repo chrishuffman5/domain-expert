@@ -8,6 +8,14 @@ license: MIT
 
 This skill covers AWS Secrets Manager and AWS Key Management Service (KMS). It has deep knowledge of secret lifecycle management, automated rotation, KMS key types and hierarchy, IAM integration, and multi-region patterns.
 
+## Current Packaging and Limits (as of December 2026)
+
+- **Pricing:** $0.40 per secret per month plus $0.05 per 10,000 API calls; check the pricing page for free-tier credits.
+- **Limits:** secret value 65,536 bytes; `BatchGetSecretValue` returns up to 20 secrets per call; about 100 recent versions are kept (plus all created in the last 24 hours), so do not call `PutSecretValue` more than once every 10 minutes on a sustained basis.
+- **Client agent:** the Secrets Manager Agent is now the **AWS Workload Credentials Provider** (4.0.1, `github.com/aws/aws-workload-credentials-provider`), a local HTTP cache for Lambda, ECS, EKS, and EC2. Its default cache TTL is 300 seconds, cached values are not encrypted, and it can also export ACM certificates.
+- **Kubernetes:** AWS Secrets Store CSI Driver provider 2.1.1.
+- **Recent features:** managed external secrets (managed rotation for supported third-party partners' credentials) and cross-account replica secrets.
+
 ## How to Approach Tasks
 
 When you receive a request:
@@ -81,22 +89,26 @@ aws secretsmanager tag-resource \
 
 ### Automatic Rotation
 
-#### Native Rotation (RDS, Redshift, DocumentDB)
+#### Managed Rotation (no Lambda)
 
-For supported database services, enable single-click rotation:
+Secrets owned by an AWS service, such as RDS master user secrets, support managed rotation: the service rotates them without a function in your account. Omit `--rotation-lambda-arn` for these.
 
 ```bash
-# Enable rotation for RDS (native, no Lambda needed for supported engines)
 aws secretsmanager rotate-secret \
-    --secret-id prod/myapp/rds-creds \
-    --rotation-rules AutomaticallyAfterDays=30
+    --secret-id <managed-secret-arn> \
+    --rotation-rules ScheduleExpression="rate(10 days)"
+```
 
-# For secrets linked to RDS (using master user secret for rotation)
+Secrets you create yourself (for example application database users) need a Lambda rotation function:
+
+```bash
 aws secretsmanager rotate-secret \
     --secret-id prod/myapp/rds-creds \
     --rotation-lambda-arn arn:aws:lambda:us-east-1:123456789:function:SecretsManagerRDSPostgreSQLRotation \
     --rotation-rules AutomaticallyAfterDays=30
 ```
+
+Schedules accept `cron()` or `rate()` expressions, as often as every four hours, with an optional `Duration` rotation window.
 
 #### Lambda-Based Rotation
 
@@ -168,7 +180,7 @@ The Lambda must allow Secrets Manager to invoke it:
       "Service": "secretsmanager.amazonaws.com"
     },
     "Action": "lambda:InvokeFunction",
-    "FunctionName": "arn:aws:lambda:us-east-1:123456789:function:my-rotation-fn",
+    "Resource": "arn:aws:lambda:us-east-1:123456789:function:my-rotation-fn",
     "Condition": {
       "StringEquals": {
         "AWS:SourceAccount": "123456789"
@@ -198,7 +210,7 @@ aws secretsmanager remove-regions-from-replication \
     --remove-replica-regions eu-west-1
 ```
 
-**Important**: Each replica uses the default KMS key in that region or a specified CMK. Cross-region CMK replication must be configured separately via KMS multi-region keys.
+**Important**: Each replica is re-encrypted under a KMS key in its own Region (`aws/secretsmanager` unless you name one). A cross-account replica needs a customer managed key whose policy allows the primary account `kms:Encrypt`.
 
 ### Resource-Based Policies
 
@@ -258,7 +270,7 @@ Use tags for attribute-based access control:
 |---|---|---|
 | Symmetric (default) | AES-256-GCM | Envelope encryption, data encryption, SM, S3, EBS, RDS |
 | RSA 2048/3072/4096 | RSA-OAEP, RSASSA-PSS, RSASSA-PKCS1-v1_5 | Asymmetric encrypt/decrypt, signing |
-| ECC P-256/P-384/P-521/K-256 | ECDSA | Digital signing (code, documents) |
+| ECC P-256/P-384/P-521/K-256, Ed25519 | ECDSA, EdDSA | Digital signing (code, documents) |
 | HMAC (224/256/384/512) | HMAC-SHA2 | Verifiable message authentication |
 | ML-DSA (`ML_DSA_44`/`65`/`87`) | `ML_DSA_SHAKE_256` | Post-quantum signing (`SIGN_VERIFY`) |
 | ML-KEM (`ML_KEM_512`/`768`/`1024`) | `Encapsulate`/`Decapsulate` | Post-quantum key establishment (`ENCAPSULATE_DECAPSULATE`) |
@@ -349,7 +361,7 @@ aws kms decrypt \
 
 ### Key Rotation
 
-**Automatic rotation**: Enabled for CMKs; rotates annually (365 days) by default:
+**Automatic rotation**: Optional for symmetric customer managed keys; the period defaults to 365 days and can be set from 90 to 2560 days (`--rotation-period-in-days`):
 
 ```bash
 aws kms enable-key-rotation --key-id alias/prod-secrets
@@ -407,7 +419,7 @@ aws kms replicate-key \
 # Replica: arn:aws:kms:eu-west-1:123456789:key/mrk-abc123
 ```
 
-Use multi-region keys with Secrets Manager multi-region replication so replicas can be decrypted in the target region without calling back to the primary region's KMS.
+Secrets Manager replication does not require multi-Region keys, because each replica is encrypted under a key in its own Region. Use them when applications themselves must decrypt the same ciphertext in several Regions.
 
 ---
 
@@ -415,7 +427,7 @@ Use multi-region keys with Secrets Manager multi-region replication so replicas 
 
 | Feature | Secrets Manager | SSM Parameter Store |
 |---|---|---|
-| Cost | $0.40/secret/month + $0.05/10k API | Free (Standard), $0.05/10k API (Advanced) |
+| Cost | $0.40/secret/month + $0.05/10k API | Standard parameters free; Advanced parameters billed (see SSM pricing) |
 | Automatic rotation | Yes (native + Lambda) | No (manual or custom Lambda) |
 | Cross-region replication | Yes (native) | No (manual copy) |
 | Secret size | 65,536 bytes | 4KB (Standard), 8KB (Advanced) |

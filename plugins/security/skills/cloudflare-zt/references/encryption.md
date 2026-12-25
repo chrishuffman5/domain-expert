@@ -12,7 +12,7 @@
 ## Transport encryption
 
 - Browser to Access apps: Cloudflare edge TLS (zone Minimum TLS / TLS 1.3 settings; see the `cloudflare-waf` skill's `references/encryption.md`).
-- Cloudflare One Client (WARP): MASQUE over TLS 1.3 (PQ) or WireGuard (classical).
+- Cloudflare One Client (formerly WARP): MASQUE (default) over TLS 1.3 (PQ) or WireGuard (classical).
 - Cloudflare Tunnel: "All tunnel connections use TLS 1.3 and post-quantum encryption by default."
 - Cloudflare WAN: IPsec (IKEv2, optional ML-KEM additional key exchange); GRE is unencrypted.
 - Access for Infrastructure SSH: `mlkem768x25519-sha256` on both legs by default.

@@ -1,12 +1,16 @@
 ---
 name: doppler
-description: "Expert agent for Doppler SaaS secrets manager. Covers project/environment/config hierarchy, CLI integration, service tokens, EHR (Encrypted HTTP Relay), Kubernetes operator, native sync integrations (AWS, Vercel, GitHub), and audit logging. WHEN: \"Doppler\", \"Doppler CLI\", \"Doppler project\", \"Doppler service token\", \"Doppler sync\", \"Doppler Kubernetes\", \"Doppler environment\", \"doppler run\"."
+description: "Expert agent for Doppler SaaS secrets manager. Covers project/environment/config hierarchy, CLI integration, service tokens, Kubernetes operator, native sync integrations (AWS, Vercel, GitHub), and audit logging. WHEN: \"Doppler\", \"Doppler CLI\", \"Doppler project\", \"Doppler service token\", \"Doppler sync\", \"Doppler Kubernetes\", \"Doppler environment\", \"doppler run\"."
 license: MIT
 ---
 
 # Doppler
 
 This skill covers Doppler, the SaaS secrets management platform. It has deep knowledge of Doppler's hierarchy model, access controls, integrations, CLI tooling, and Kubernetes patterns.
+
+## Current Releases (as of December 2026)
+
+Doppler is a SaaS secrets manager. Client components: Doppler CLI 3.77.1, Kubernetes operator 1.7.6 (Helm chart `doppler-kubernetes-operator` 1.7.6), `dopplerhq/cli-action@v4`.
 
 ## How to Approach Tasks
 
@@ -88,14 +92,14 @@ doppler run -- npm start
 # Run with specific project/config (overrides .doppler.yaml)
 doppler run --project backend-api --config staging -- node server.js
 
-# Print secrets as environment variable export statements
+# Print secrets to stdout in .env format (nothing written to disk)
 doppler secrets download --no-file --format env
 
 # Download secrets to a .env file
 doppler secrets download --format env --no-file > .env
 
-# Download as JSON
-doppler secrets download --format json > secrets.json
+# Download as JSON (without --no-file, the CLI saves an encrypted file instead)
+doppler secrets download --format json --no-file > secrets.json
 ```
 
 ### Managing Secrets
@@ -110,8 +114,8 @@ doppler secrets get DB_PASSWORD
 # Set a secret
 doppler secrets set DB_PASSWORD="new-password"
 
-# Set multiple secrets from stdin (JSON)
-echo '{"DB_PASSWORD":"s3cr3t","API_KEY":"abc123"}' | doppler secrets upload
+# Set multiple secrets from a .env or JSON file
+doppler secrets upload secrets.json
 
 # Delete a secret
 doppler secrets delete DEPRECATED_KEY
@@ -123,7 +127,7 @@ doppler secrets --config staging
 
 ## Service Tokens
 
-Service tokens are non-expiring (or optionally expiring) credentials that grant read access to a specific config. Use for applications and CI/CD pipelines.
+Service tokens are credentials scoped to a single config. Access is read-only by default (`--access read/write` widens it) and they do not expire unless created with `--max-age`. Use for applications and CI/CD pipelines.
 
 ```bash
 # Generate a service token
@@ -139,7 +143,7 @@ doppler run -- node server.js
 ```
 
 **Token types**:
-- **Service token**: Read-only, scoped to a single config. For applications.
+- **Service token**: Scoped to a single config, read-only by default. For applications.
 - **Personal token**: Read/write, scoped to user permissions. For developer tooling.
 - **Service account token**: Tied to a service account (not a user). For CI/CD.
 - **CLI token**: Interactive login token stored in `~/.doppler`.
@@ -193,29 +197,6 @@ spec:
         secrets.doppler.com/reload: "true"
 ```
 
-### CSI Driver Alternative
-
-Use the Secrets Store CSI Driver with Doppler provider for direct volume mounting:
-
-```bash
-helm install doppler-csi-driver doppler/doppler-csi-driver \
-    --namespace kube-system
-```
-
-```yaml
-apiVersion: secrets-store.csi.x-k8s.io/v1
-kind: SecretProviderClass
-metadata:
-  name: doppler-secrets
-spec:
-  provider: doppler
-  parameters:
-    serviceToken: <base64-encoded-token>
-    config: production
-    project: backend-api
-    format: env
-```
-
 ## CI/CD Integrations
 
 ### GitHub Actions
@@ -229,10 +210,10 @@ jobs:
   deploy:
     runs-on: ubuntu-latest
     steps:
-    - uses: actions/checkout@v3
+    - uses: actions/checkout@v4
     
     - name: Install Doppler CLI
-      uses: dopplerhq/cli-action@v3
+      uses: dopplerhq/cli-action@v4
     
     - name: Deploy with Doppler secrets
       run: doppler run -- ./deploy.sh
@@ -269,9 +250,7 @@ Doppler can push secrets to cloud-native stores and platforms:
 
 Configure integrations in the Doppler dashboard under Integrations.
 
-## EHR (Encrypted HTTP Relay)
-
-Doppler's EHR is the security mechanism for the secret fetch API:
+## Transport and Storage Security
 - All communication is TLS-encrypted (TLS 1.2+)
 - Service tokens are never logged by Doppler in plaintext
 - Secrets are encrypted at rest with AES-GCM under a per-workplace 256-bit key; workplace keys are wrapped by an HSM-backed GCP KMS key (optionally also by your own KMS key via Enterprise Key Management). Doppler decrypts server-side at delivery time; this is not a zero-knowledge design
@@ -302,16 +281,7 @@ Doppler supports SCIM for automated user provisioning with Okta, Azure AD, and o
 
 ## Audit Logs
 
-All secret access and modifications are logged:
-
-```
-Audit log events:
-  SECRET_READ: who read which secret, when, from which token
-  SECRET_UPDATE: who changed a secret value
-  TOKEN_CREATED: new service token created
-  CONFIG_CLONED: config was duplicated
-  INTEGRATION_SYNCED: sync to external system completed
-```
+Activity logs record changes to the workplace: secret updates, token creation, configuration changes, and integration syncs.
 
 Access audit logs via Dashboard → Workplace → Audit Logs, or via API:
 

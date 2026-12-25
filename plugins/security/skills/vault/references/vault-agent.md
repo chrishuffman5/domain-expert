@@ -28,16 +28,9 @@ template {
   destination = "/vault/secrets/config.txt"
   command     = "sh -c 'kill -HUP $(cat /app/app.pid)'"  # reload app on change
 }
-
-cache {
-  use_auto_auth_token = true
-}
-
-listener "tcp" {
-  address     = "127.0.0.1:8200"
-  tls_disable = true
-}
 ```
+
+Built-in API proxy support in Vault Agent is deprecated (removal was scheduled for CY2026 Q2). Use Vault Proxy (`vault proxy` with `api_proxy` and `listener` stanzas) when applications need a local API endpoint.
 
 Template syntax (uses Go templates with Vault functions):
 

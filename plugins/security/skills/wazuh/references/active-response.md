@@ -1,14 +1,18 @@
-# Wazuh Active Response Details
+# Wazuh Active Response Details (4.14)
+
+Wazuh 5.0 configures active response from the dashboard and ships different scripts; see `versions/5.0.md`.
 
 ### Built-in Active Response Scripts
 
 | Script | Platform | Function |
 |---|---|---|
-| `firewall-drop` | Linux | Block IP with iptables |
-| `host-deny` | Linux | Add to /etc/hosts.deny |
-| `disable-account` | Windows | Disable user account |
-| `netsh` | Windows | Block IP with Windows firewall |
-| `route-null` | Linux | Null route an IP |
+| `firewall-drop` | Linux/Unix | Add an IP to the iptables deny list |
+| `firewalld-drop` | Linux | Add an IP to the firewalld drop list |
+| `host-deny` | Linux/Unix | Add to /etc/hosts.deny |
+| `disable-account` | Linux/Unix | Disable a user account |
+| `route-null` | Linux/Unix, Windows (`route-null.exe`) | Null route an IP |
+| `netsh.exe` | Windows | Block an IP with netsh |
+| `restart-wazuh` | All | Restart the agent or manager |
 
 ### Configuring Active Response (Manager ossec.conf)
 
@@ -31,22 +35,24 @@
 
 ### Custom Active Response Script
 
+The script receives one JSON message on STDIN, not positional arguments. `command` is `add` or `delete`, and the alert is under `parameters.alert`. Stateful scripts must also implement the `check_keys` exchange; start from the sample in the vendor documentation.
+
 ```bash
 #!/bin/bash
-# /var/ossec/active-response/bin/custom_block.sh
-# Must be executable: chmod +x /var/ossec/active-response/bin/custom_block.sh
+# /var/ossec/active-response/bin/custom_block.sh (stateless example; requires jq)
 
-ACTION=$1        # add or delete
-USER=$2
-IP=$3
-ALERT_ID=$4
-RULE_ID=$5
+read -r INPUT_JSON
+ACTION=$(echo "$INPUT_JSON" | jq -r .command)
+IP=$(echo "$INPUT_JSON" | jq -r .parameters.alert.data.srcip)
+RULE_ID=$(echo "$INPUT_JSON" | jq -r .parameters.alert.rule.id)
+
+# Validate input before using it: alert fields can carry attacker-controlled text
+[[ "$IP" =~ ^[0-9]+\.[0-9]+\.[0-9]+\.[0-9]+$ ]] || exit 1
 
 if [ "$ACTION" = "add" ]; then
     iptables -I INPUT -s "$IP" -j DROP
-    logger "Wazuh Active Response: Blocked IP $IP for rule $RULE_ID"
-elif [ "$ACTION" = "delete" ]; then
-    iptables -D INPUT -s "$IP" -j DROP
-    logger "Wazuh Active Response: Unblocked IP $IP"
+    logger "Wazuh Active Response: blocked $IP for rule $RULE_ID"
 fi
 ```
+
+Source: https://documentation.wazuh.com/4.14/user-manual/capabilities/active-response/custom-active-response-scripts.html

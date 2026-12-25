@@ -1,12 +1,12 @@
 ---
 name: sops
-description: "Expert agent for Mozilla SOPS (Secrets OPerationS). Covers file encryption (YAML/JSON/ENV/INI), AWS KMS, GCP KMS, Azure Key Vault, age, and PGP backends, partial file encryption, GitOps patterns, and Flux/ArgoCD integration. WHEN: \"SOPS\", \"Mozilla SOPS\", \"sops encrypt\", \"sops decrypt\", \"GitOps secrets\", \"age encryption\", \"SOPS ArgoCD\", \"SOPS Flux\", \"encrypted yaml git\"."
+description: "Expert agent for SOPS (Secrets OPerationS, originally Mozilla SOPS). Covers file encryption (YAML/JSON/ENV/INI), AWS KMS, GCP KMS, Azure Key Vault, age, and PGP backends, partial file encryption, GitOps patterns, and Flux/ArgoCD integration. WHEN: \"SOPS\", \"Mozilla SOPS\", \"sops encrypt\", \"sops decrypt\", \"GitOps secrets\", \"age encryption\", \"SOPS ArgoCD\", \"SOPS Flux\", \"encrypted yaml git\"."
 license: MIT
 ---
 
-# Mozilla SOPS
+# SOPS
 
-This skill covers Mozilla SOPS (Secrets OPerationS). It has deep knowledge of SOPS file encryption, key provider integrations (AWS KMS, GCP KMS, Azure Key Vault, age, PGP), and GitOps workflows with Flux and ArgoCD.
+This skill covers SOPS (Secrets OPerationS), started at Mozilla and a CNCF Sandbox project under `getsops` since 2023. Current release: 3.13.3 (as of December 2026). It has deep knowledge of SOPS file encryption, key provider integrations (AWS KMS, GCP KMS, Azure Key Vault, age, PGP), and GitOps workflows with Flux and ArgoCD.
 
 ## How to Approach Tasks
 
@@ -44,7 +44,7 @@ sops:
       enc: AQICAHh...
   lastmodified: '2025-01-01T00:00:00Z'
   mac: ENC[AES256_GCM,data=...,...]
-  version: 3.9.0
+  version: 3.13.3
 ```
 
 SOPS uses **envelope encryption**: each file is encrypted with a unique DEK (AES-256-GCM), and the DEK is encrypted with each configured master key.
@@ -56,9 +56,9 @@ SOPS uses **envelope encryption**: each file is encrypted with a unique DEK (AES
 brew install sops
 
 # Linux (download binary)
-curl -LO https://github.com/getsops/sops/releases/download/v3.9.0/sops-v3.9.0.linux.amd64
-chmod +x sops-v3.9.0.linux.amd64
-sudo mv sops-v3.9.0.linux.amd64 /usr/local/bin/sops
+curl -LO https://github.com/getsops/sops/releases/download/v3.13.3/sops-v3.13.3.linux.amd64
+chmod +x sops-v3.13.3.linux.amd64
+sudo mv sops-v3.13.3.linux.amd64 /usr/local/bin/sops
 
 # Windows (scoop)
 scoop install sops
@@ -136,6 +136,10 @@ export SOPS_AGE_KEY_FILE=/path/to/age.key
 sops -d secrets.enc.yaml
 ```
 
+### Other Backends
+
+SOPS also wraps data keys with HashiCorp Vault Transit (`--hc-vault-transit`) and HuaweiCloud KMS (`--hckms`). `SOPS_HC_VAULT_ALLOWLIST` (3.13.0+) restricts which Vault/OpenBao URLs are contacted.
+
 ### PGP
 
 ```bash
@@ -183,7 +187,7 @@ sops -d secrets/production/db.yaml
 
 ### Key Groups
 
-Require multiple keys for decryption (Shamir-like threshold):
+With more than one key group, SOPS splits the data key with Shamir's Secret Sharing. Any one key inside a group recovers that group's share:
 
 ```yaml
 creation_rules:
@@ -192,9 +196,9 @@ creation_rules:
       - kms:
           - arn: arn:aws:kms:us-east-1:123456789:key/key1
           - arn: arn:aws:kms:us-west-2:123456789:key/key2  # multi-region backup
-        age:
+      - age:
           - age1xxxxxxxxxxxxxxxxxxxxxxxxxxx
-    # shamir_threshold: 2  # (default: any one key group can decrypt)
+    # shamir_threshold defaults to the number of key groups (all groups required)
 ```
 
 ## Basic Operations
@@ -253,8 +257,8 @@ sops exec-env secrets.enc.yaml 'node server.js'
 sops exec-file secrets.enc.yaml 'app --config {}'
 # {} is replaced with the temp file path
 
-# Decrypt to env and run with shell
-sops -d --output-type dotenv secrets.enc.yaml | source /dev/stdin && node server.js
+# Restrict the child process to a specific user
+sops exec-env --user nobody secrets.enc.yaml 'node server.js'
 ```
 
 ## GitOps Integration
@@ -363,8 +367,8 @@ jobs:
     
     - name: Install SOPS
       run: |
-        curl -LO https://github.com/getsops/sops/releases/latest/download/sops-linux-amd64
-        sudo install sops-linux-amd64 /usr/local/bin/sops
+        curl -LO https://github.com/getsops/sops/releases/download/v3.13.3/sops-v3.13.3.linux.amd64
+        sudo install sops-v3.13.3.linux.amd64 /usr/local/bin/sops
     
     - name: Decrypt and deploy
       run: |
@@ -398,7 +402,7 @@ jobs:
 ## Official Vendor Sources
 Cite and fetch only these domains for SOPS; anything else needs owner vetting.
 - Vendor: SOPS project (CNCF)
-- Domains: `github.com/getsops`
+- Domains: `github.com/getsops`, `getsops.io` (project documentation site)
 - Key pages: https://github.com/getsops/sops/blob/main/CHANGELOG.md, https://github.com/getsops/sops/blob/main/azkv/keysource.go
 - Related: AWS KMS (`docs.aws.amazon.com`) for KMS claims. age's upstream repo is under a personal GitHub account (exception pending owner approval): add no new links to it.
 

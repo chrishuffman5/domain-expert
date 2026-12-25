@@ -49,7 +49,7 @@ index=_internal source=*license_usage.log type=Usage
 1. Identify the top consumers by sourcetype and index (search above)
 2. Check for duplicate inputs: `| rest /services/data/inputs/all | search disabled=0`
 3. Add data volume alerts: schedule a search on license_usage.log with threshold
-4. Splunk allows 5 license warnings in a 30-day rolling window before violation
+4. Apply the violation rule for the license type: Enterprise stacks under 100 GB/day lose search after 45 warnings in a rolling 60 days; stacks of 100 GB/day or more keep searching; Trial and Dev/Test allow 5 in 30 days; Free allows 3 in 30 days. Indexing continues. Source: https://help.splunk.com/en/data-management/splunk-enterprise-admin-manual/10.4/manage-splunk-licenses/about-license-violations
 
 ### License Pool Management
 

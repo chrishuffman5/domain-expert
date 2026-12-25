@@ -37,7 +37,7 @@ Research note: Cloudflare's edge and origin PQ behaviour below was read from Clo
 ## Configuration
 
 - **Access (clientless).** Nothing to enable; the edge offers `X25519MLKEM768` on TLS 1.3. Set the zone's minimum TLS version and enable TLS 1.3 (SSL/TLS > Edge Certificates) so PQ-capable clients can use it.
-- **Cloudflare One Client (WARP).** Set the device profile's tunnel protocol to MASQUE (Settings > WARP Client > Device settings > profile) and keep clients at or above desktop 2025.5.893.0 / iOS 1.11 / Android 2.4.2; MDM deployments can force PQ with `enable_post_quantum` set to true. PQ is documented only for MASQUE, so treat WireGuard-mode devices as classical.
+- **Cloudflare One Client (WARP).** Set the device profile's tunnel protocol to MASQUE (Team & Resources > Devices, device profile; MASQUE is the default) and keep clients at or above desktop 2025.5.893.0 / iOS 1.11 / Android 2.4.2; MDM deployments can force PQ with `enable_post_quantum` set to true. PQ is documented only for MASQUE, so treat WireGuard-mode devices as classical.
 - **Gateway TLS decryption.** Keep inspection enabled for policy. The client leg is only as PQ as the on-ramp (use MASQUE or Cloudflare IPsec; PAC/proxy-endpoint on-ramps are not covered in the PQC docs); the origin leg is PQ only if the origin offers `X25519MLKEM768`.
 - **Cloudflare Tunnel.** Tunnel connections are PQ by default; nothing to enable. Keep `cloudflared` current (minimum PQ-default version is not stated in the docs read).
 - **Origins.** Run TLS 1.3 with an OpenSSL 3.5+, BoringSSL, AWS-LC, Go 1.24+ or rustls stack on origins so Cloudflare's automatic PQ-to-origin can negotiate `X25519MLKEM768`.

@@ -10,6 +10,11 @@ This skill covers Zeek (formerly Bro), the open-source network analysis framewor
 
 **Important distinction:** Zeek is NOT a traditional IDS. It does not use alert rules like Suricata/Snort. It is a passive network analysis framework that generates rich structured metadata about all network activity. Pair Zeek with Suricata for both metadata and signature-based detection.
 
+**Current releases (as of December 2026):** 9.0 is the long-term support (LTS) line, latest 9.0.2 (2 December 2026). The previous LTS, 8.0.x (8.0.12), stops receiving updates when 9.1 ships. LTS releases are `X.0.z`; feature releases `X.Y.z` come about every four months and are maintained only until the next one. Recommend 9.0.x for production, and apply 9.0.2 or later: it fixes critical memory-safety flaws. Changes that matter on upgrade:
+- ZeroMQ replaced Broker as the zeekctl default cluster backend (8.1); Broker is deprecated.
+- `dpd.log` is replaced by `analyzer.log` (8.0).
+- The Management Framework is discontinued (9.0). Use ZeekControl or `zeek.conf` with `zeek-systemd-generator`.
+
 ## How to Approach Tasks
 
 When you receive a request:
@@ -88,10 +93,10 @@ ts          uid       note              msg                                  src
 | `ntlm.log` | NTLM authentication exchanges |
 | `kerberos.log` | Kerberos authentication events |
 | `ftp.log` | FTP sessions |
-| `ssh.log` | SSH connections (includes hassh fingerprints) |
+| `ssh.log` | SSH connections and negotiated algorithms (HASSH needs a package) |
 | `smtp.log` | Email transactions |
 | `tunnel.log` | Tunneled traffic detection |
-| `dpd.log` | Dynamic Protocol Detection failures |
+| `analyzer.log` | Protocol, file and packet analyzer confirmations and failures (replaced `dpd.log`) |
 | `capture_loss.log` | Packet loss indicators |
 | `reporter.log` | Zeek internal messages |
 | `pe.log` | Portable Executable (Windows binary) metadata |
@@ -123,10 +128,10 @@ cat conn.log | zeek-cut uid id.orig_h id.resp_h service duration | grep $UID
 cat conn.log | zeek-cut ts id.orig_h id.resp_h id.resp_p proto service duration
 
 # Filter with awk
-cat conn.log | zeek-cut id.orig_h id.resp_h id.resp_p bytes | awk '$4 > 1000000'
+cat conn.log | zeek-cut id.orig_h id.resp_h id.resp_p orig_bytes | awk '$4 > 1000000'
 
 # Count connections by destination
-cat conn.log | zeek-cut id.resp_h id.resp_p | sort | uniq -c | sort -rn | head 20
+cat conn.log | zeek-cut id.resp_h id.resp_p | sort | uniq -c | sort -rn | head -20
 
 # Convert epoch timestamps to human-readable
 cat conn.log | zeek-cut -d ts id.orig_h id.resp_h
@@ -282,20 +287,19 @@ redef Intel::read_files += {
 The Zeek Package Manager (`zkg`) installs community packages:
 
 ```bash
-# Install package manager (usually bundled with Zeek)
-pip3 install zkg
+# zkg is included in the Zeek installation
 
 # Refresh package list
 zkg refresh
 
 # Search for packages
-zkg search zeek-long-connections
+zkg search long-connections
 zkg search dns-tunneling
 
 # Install packages
-zkg install zeek-long-connections
-zkg install corelight/bro-sysmon
-zkg install zeek/packages/ja3
+zkg install corelight/zeek-long-connections
+zkg install salesforce/ja3
+zkg install ncsa/bro-simple-scan
 
 # List installed
 zkg list installed
@@ -305,12 +309,13 @@ echo "@load packages" >> /etc/zeek/site/local.zeek
 ```
 
 **Essential packages:**
-- `zeek/zeek-ja3` -- JA3 TLS fingerprinting (adds ja3 hash to ssl.log)
-- `corelight/zeek-community-id` -- Community ID flow hashing (links Zeek, Suricata, Elastic)
-- `zeek/zeek-long-connections` -- Detects unusually long connections (beaconing)
-- `corelight/bro-simple-scan` -- Port scan detection
-- `zeek/zeek-EternalSafety` -- EternalBlue/MS17-010 detection
+- `salesforce/ja3` -- JA3 TLS fingerprinting; `foxio/ja4` -- JA4+ (check the FoxIO license)
+- `corelight/zeek-long-connections` -- Detects unusually long connections
+- `ncsa/bro-simple-scan` -- Port scan detection
+- `0xl3x1/zeek-EternalSafety` -- EternalBlue/MS17-010 detection
 - `mitre-attack/bzar` -- MITRE ATT&CK-based detection scripts
+
+Community ID flow hashing is built in: `@load policy/protocols/conn/community-id-logging` (links Zeek, Suricata and Elastic).
 
 ## Threat Hunting with Zeek Logs
 
@@ -329,7 +334,7 @@ cat conn.log | zeek-cut id.orig_h id.resp_h id.resp_p duration orig_bytes \
 **DNS with high NX domain rate (potential DGA):**
 ```bash
 cat dns.log | zeek-cut id.orig_h query rcode \
-  | awk '$3 == 3' \  # NXDOMAIN = rcode 3
+  | awk '$3 == 3' \
   | awk '{print $1}' \
   | sort | uniq -c | sort -rn \
   | awk '$1 > 50'    # More than 50 NX domains from single host
@@ -338,8 +343,8 @@ cat dns.log | zeek-cut id.orig_h query rcode \
 **Large outbound file transfers:**
 ```bash
 cat conn.log | zeek-cut ts id.orig_h id.resp_h service orig_bytes resp_bytes \
-  | awk '$5 > 10000000' \  # Originator sent > 10MB (potential exfil)
-  | awk '!($4 == "http" || $4 == "ssl")' \ # Exclude normal web traffic
+  | awk '$5 > 10000000' \
+  | awk '!($4 == "http" || $4 == "ssl")' \
   | sort -k5 -rn
 ```
 
@@ -355,14 +360,14 @@ cat conn.log | zeek-cut ts id.orig_h id.resp_h id.resp_p service \
 **SMB lateral movement:**
 ```bash
 cat smb_mapping.log | zeek-cut ts id.orig_h id.resp_h share path \
-  | grep -E "\\\\(C|ADMIN|IPC)\$" \  # Admin share access
+  | grep -E "\\\\(C|ADMIN|IPC)\$" \
   | sort
 ```
 
 **Kerberoasting detection:**
 ```bash
 cat kerberos.log | zeek-cut ts id.orig_h request_type service cipher error_msg \
-  | awk '$2 == "TGS" && $4 == "rc4-hmac"' \  # RC4 encryption for service tickets = Kerberoasting
+  | awk '$2 == "TGS" && $4 == "rc4-hmac"' \
   | sort | uniq -c | sort -rn
 ```
 
@@ -384,15 +389,15 @@ cat kerberos.log | zeek-cut ts id.orig_h request_type service cipher error_msg \
 Cite and fetch only these domains for Zeek; anything else needs owner vetting.
 - Vendor: Zeek Project
 - Domains: `zeek.org`, `docs.zeek.org`, `github.com/zeek`
-- Key pages: https://docs.zeek.org/en/lts/logs/ssl.html , https://docs.zeek.org/en/lts/scripts/policy/protocols/ssl/ssl-log-ext.zeek.html , https://docs.zeek.org/en/master/scripts/base/protocols/ssl/main.zeek.html
+- Key pages: https://github.com/zeek/zeek/wiki/Release-Cadence , https://github.com/zeek/zeek/blob/master/NEWS , https://docs.zeek.org/en/lts/logs/ssl.html , https://docs.zeek.org/en/lts/scripts/policy/protocols/ssl/ssl-log-ext.zeek.html , https://docs.zeek.org/en/master/scripts/base/protocols/ssl/main.zeek.html
 
 ## Post-Quantum Cryptography (PQC)
 
-As of 2026-12, no Zeek documentation of PQC-specific features was found. Zeek is still the best passive crypto-inventory source. In ssl.log, `curve` shows the TLS 1.3 group the server selected (X25519MLKEM768 is codepoint 4588; it may print as `unknown-4588` on versions without a name mapping). ssh.log `kex_alg` shows `mlkem768x25519-sha256` or `sntrup761x25519-sha512@openssh.com` for PQ-hybrid SSH.
+As of December 2026, Zeek names the ML-KEM groups (8.0 and later) but has no dedicated PQC feature. Zeek is the best passive crypto-inventory source. In ssl.log, `curve` shows the TLS 1.3 group the server selected (X25519MLKEM768 is codepoint 4588; versions before 8.0 print it as `unknown-4588`). ssh.log `kex_alg` shows `mlkem768x25519-sha256` or `sntrup761x25519-sha512@openssh.com` for PQ-hybrid SSH.
 
 - Always load `protocols/ssl/ssl-log-ext` or hook `ssl_extension_key_share` to record both the offered and the selected groups. "Offered but not selected" identifies the servers to upgrade.
 - Always match both the group name and the numeric code (4587/4588/4589) in queries. Name mapping varies by Zeek version.
-- Always enable Broker TLS (or isolate cluster traffic), and build Zeek against OpenSSL 3.5+, so cluster links can benefit from hybrid key exchange.
+- Always encrypt or isolate cluster traffic on multi-host clusters. ZeroMQ encryption (8.2+) uses CurveZMQ, which is elliptic-curve and not post-quantum; use a PQ-capable tunnel where recorded cluster traffic matters.
 
 Read `references/encryption.md` for storage and transport encryption, PQ status, actions and sources. Read `references/pqc-security.md` for codepoints and sizes, a PQC inventory script, `zeek-cut` queries, verification, and gaps.
 

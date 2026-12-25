@@ -1,26 +1,28 @@
 ---
 name: aws-waf
-description: "Expert agent for AWS WAF v2. Covers WebACLs, rule groups, managed rule groups (AWS + marketplace), rate-based rules, IP sets, regex pattern sets, Bot Control, Fraud Control ATP, and integration with ALB, CloudFront, API Gateway, and AppSync. WHEN: \"AWS WAF\", \"WebACL\", \"AWS managed rules\", \"WAF rule group\", \"Bot Control\", \"ATP\", \"AWS Shield\", \"waf.tf\", \"aws_wafv2\", \"WAF ALB\", \"WAF CloudFront\"."
+description: "Expert agent for AWS WAF v2. Covers web ACLs (protection packs), rule groups, managed rule groups (AWS + marketplace), rate-based rules, IP sets, regex pattern sets, Bot Control, Fraud Control ATP, Anti-DDoS, and integration with ALB, CloudFront, API Gateway, and AppSync. WHEN: \"AWS WAF\", \"WebACL\", \"AWS managed rules\", \"WAF rule group\", \"Bot Control\", \"ATP\", \"AWS Shield\", \"waf.tf\", \"aws_wafv2\", \"WAF ALB\", \"WAF CloudFront\"."
 license: MIT
 ---
 
 # AWS WAF
 
-This skill covers AWS WAF v2 (WAFv2), AWS's managed web application firewall service. It covers WebACL configuration, managed rule groups, custom rules, Bot Control, Fraud Control, and integration with AWS services (ALB, CloudFront, API Gateway, AppSync, Cognito).
+This skill covers AWS WAF v2 (WAFv2), AWS's managed web application firewall service. It covers web ACL configuration, managed rule groups, custom rules, Bot Control, Fraud Control, and integration with AWS services (ALB, CloudFront, API Gateway, AppSync, Cognito).
+
+**Product state (as of December 2026):** managed service with no version to pick. The current console calls a web ACL a **protection pack (web ACL)**; APIs, IaC and `aws_wafv2_*` resources are unchanged. Recent additions: Anti-DDoS rule group (June 2025), API Security and AI Security rule groups (November 2026). **Pricing changes on February 1, 2027** (see below). The Terraform AWS provider is on 6.x.
 
 ## How to Approach Tasks
 
 1. **Identify the protected resource type:**
    - **CloudFront distribution** -- Global scope WebACL (us-east-1 region)
    - **ALB / API Gateway / AppSync** -- Regional scope WebACL (same region as resource)
-   - **Cognito User Pool** -- Regional scope
+   - **Cognito User Pool, App Runner, Verified Access, Amplify, Elastic Load Balancing for Envoy, Bedrock AgentCore Gateway** -- also supported; check each association type
 2. **Identify the concern:**
    - **Setup** -- Creating and associating WebACL
    - **Rule management** -- Managed vs. custom rules, rule priority
    - **Bot protection** -- Bot Control managed rule group
    - **Fraud prevention** -- Account takeover protection (ATP)
    - **Infrastructure as code** -- Terraform, CloudFormation
-3. **Consider cost** -- AWS WAF charges per WebACL, per rule group, and per million requests processed.
+3. **Consider cost** -- the pricing model changes on February 1, 2027; see Pricing.
 
 ## AWS WAF Architecture
 
@@ -47,7 +49,7 @@ Rules are evaluated in priority order (0 = first evaluated, highest priority). T
 
 ### Console
 
-AWS Console → WAF & Shield → Web ACLs → Create web ACL
+AWS Console → AWS WAF → create a protection pack (web ACL)
 
 ### Terraform
 
@@ -152,17 +154,29 @@ resource "aws_wafv2_web_acl_association" "alb" {
 
 ---
 
+## Limits and Pricing
+
+**Limits:** 5,000 WCUs per web ACL and per rule group (fixed); 10 rate-based rules per web ACL (fixed); 10,000 CIDRs per IP set; 100 web ACLs per account per Region (adjustable). Body inspection defaults to 8 KB on ALB and 16 KB elsewhere and can be raised to 64 KB (AppSync 8 KB, AgentCore Gateway 16 KB).
+
+**Pricing through January 31, 2027:** $5 per web ACL per month, $1 per rule or managed rule group per month, $0.60 per million requests. WCUs above 1,500 and body inspection above the default cost extra per million requests. Bot Control, ATP and ACFP add subscription and request fees.
+
+**Pricing from February 1, 2027:** $0.01 per protected resource per hour, $0.60 per million requests, and $5 per million premium requests (for example Targeted Bot Control, ATP, ACFP, API Security, AI Security). No web ACL, rule or rule group fees; up to 2,500 WCUs per web ACL included; Common Bot Control and Anti-DDoS included. Shield Advanced customers have different premium add-on rates.
+
+Always confirm on https://aws.amazon.com/waf/pricing/ before estimating.
+
+---
+
 ## AWS Managed Rule Groups
 
 AWS provides maintained rule groups covering common attack patterns.
 
-### Free Managed Rule Groups (AWS)
+### Baseline and Use-Case Rule Groups (no extra subscription)
 
 | Rule Group | Protects Against | Size |
 |---|---|---|
 | `AWSManagedRulesCommonRuleSet` | OWASP Top 10, common exploits | 700 WCU |
 | `AWSManagedRulesAdminProtectionRuleSet` | Admin interface exploitation | 100 WCU |
-| `AWSManagedRulesKnownBadInputsRuleSet` | Log4SHELL, SSRF, malformed bodies | 200 WCU |
+| `AWSManagedRulesKnownBadInputsRuleSet` | Log4Shell, Java deserialization, other known exploit patterns | 200 WCU |
 | `AWSManagedRulesSQLiRuleSet` | SQL injection (comprehensive) | 200 WCU |
 | `AWSManagedRulesLinuxRuleSet` | Linux-specific OS attacks | 200 WCU |
 | `AWSManagedRulesUnixRuleSet` | POSIX/Unix-specific attacks | 100 WCU |
@@ -172,33 +186,21 @@ AWS provides maintained rule groups covering common attack patterns.
 | `AWSManagedRulesAmazonIpReputationList` | AWS-detected malicious IPs | 25 WCU |
 | `AWSManagedRulesAnonymousIpList` | Tor, VPNs, proxies | 50 WCU |
 
-**WCU (Web ACL Capacity Units):** Each rule consumes WCU. WebACL default limit: 5,000 WCU.
+**WCU (web ACL capacity units):** each rule consumes WCUs.
 
-### Paid Managed Rule Groups
+Managed groups release versioned updates often (CRS 1.24 and Known bad inputs 1.30 in December 2026). New rules frequently start in Count. Watch the AWS Managed Rules changelog and SNS notifications, and pin a static version where change control requires it.
 
-**Bot Control** (additional charges):
-- `AWSManagedRulesBotControlRuleSet`
-- Classifies bots by type (search engine, scraper, tool, etc.)
-- Common mode vs. Targeted mode (uses JavaScript fingerprinting, CAPTCHA)
+### Additional-Charge and Special-Purpose Rule Groups
 
-**Fraud Control - ATP (Account Takeover Prevention)**:
-- `AWSManagedRulesATPRuleSet`
-- Detects credential stuffing on login pages
-- Compares credentials against known-breached credential databases
-- Requires JavaScript integration on the login page
-
-**Fraud Control - ACFP (Account Creation Fraud Prevention)**:
-- `AWSManagedRulesACFPRuleSet`
-- Detects fraudulent account creation
-- Identifies fake accounts, referral fraud
+- **Bot Control** `AWSManagedRulesBotControlRuleSet`: Common level (self-identifying bots) and Targeted level (browser interrogation, behavioral and confidence-level detection). Supports Web Bot Auth.
+- **ATP** `AWSManagedRulesATPRuleSet`: account takeover; inspects login attempts and checks for stolen credentials. Use the application integration SDK on login pages.
+- **ACFP** `AWSManagedRulesACFPRuleSet`: fraudulent account creation.
+- **Anti-DDoS** `AWSManagedRulesAntiDDoSRuleSet`: application-layer DDoS.
+- **API Security** `AWSManagedRulesAPISecurityRuleSet` and **AI Security** `AWSManagedRulesAISecurityRuleSet`: AI Security sends assessed operations to Amazon Bedrock Guardrails, so review the data flow first.
 
 ### Marketplace Managed Rule Groups
 
-Third-party providers offer specialized rule groups:
-- **Fortinet:** FortiWeb managed rules
-- **F5:** F5 Rules for AWS WAF
-- **Trend Micro:** Cloud One Application Security
-- **Cyber Security Cloud:** WafCharm automatic tuning
+AWS Marketplace sellers offer additional rule groups; check each listing for price, WCUs and update policy.
 
 ---
 
@@ -246,8 +248,8 @@ Bot Control classifies bot traffic into categories and allows action per categor
 
 | Mode | Detection Method | Cost |
 |---|---|---|
-| Common | Rule-based bot signatures | Lower |
-| Targeted | JS fingerprinting + CAPTCHA + behavioral | Higher |
+| Common | Static analysis of self-identifying bots | Lower |
+| Targeted | Token-based browser interrogation and behavioral analysis | Higher |
 
 ### Bot Control Rule Labels
 
@@ -323,7 +325,7 @@ resource "aws_wafv2_web_acl_logging_configuration" "main" {
 }
 ```
 
-**Log destinations:** Kinesis Firehose (→ S3/ES/Splunk), CloudWatch Logs, S3.
+**Log destinations:** Amazon Data Firehose, CloudWatch Logs, S3.
 
 ### CloudWatch Metrics
 
@@ -424,6 +426,7 @@ override_action { none {} }  # Use rule group's default actions (block)
 - Check rule priority order — earlier rules may be allowing traffic before later rules evaluate
 - Verify scope matches resource type (CLOUDFRONT vs. REGIONAL)
 - Check that default action is appropriate (Allow + specific block rules vs. Block + specific allow rules)
+- With CloudFront, WAF evaluates the viewer request before viewer-request edge functions run
 
 **High false positive rate on CommonRuleSet:**
 - `SizeRestrictions_BODY` frequently false positives for file upload endpoints — override to count

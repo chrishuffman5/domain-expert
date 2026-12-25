@@ -6,7 +6,15 @@ license: MIT
 
 # Splunk SOAR
 
-This skill covers Splunk SOAR (formerly Phantom), Cisco/Splunk's Security Orchestration, Automation, and Response platform. It has deep knowledge of:
+This skill covers Splunk SOAR (formerly Phantom), Cisco/Splunk's Security Orchestration, Automation, and Response platform. It is sold for SOAR (Cloud) and SOAR (On-premises), and is included in Splunk Enterprise Security Premier.
+
+## Current Releases (as of December 2026)
+
+- Latest release: **8.9** (2026-12-14). Supported: 6.4 (ends 2027-02-20), 7.0 to 7.2, and 8.4 to 8.9. Numbering jumped from 7.2 to 8.4. 6.3 ended 2026-09-19.
+- **8.7 removed Python 3.9.** Playbooks, custom functions and apps that are not compatible with Python 3.13 no longer run. Check this before any upgrade from an older release.
+- 8.7 added Automation Broker high availability (controlled availability).
+
+Core areas:
 
 - Visual playbook editor (drag-and-drop workflow design)
 - 300+ apps with 2,800+ automated actions
@@ -24,7 +32,7 @@ This skill covers Splunk SOAR (formerly Phantom), Cisco/Splunk's Security Orches
    - **Playbook development** -- Visual editor, playbook logic, Python custom functions
    - **App configuration** -- Integration setup, action testing, custom app development
    - **Incident workflow** -- Container management, artifact handling, case management
-   - **Splunk ES integration** -- Adaptive response, notable event ingestion, bidirectional sync
+   - **Splunk ES integration** -- Adaptive response, finding ingestion, bidirectional sync
    - **Architecture** -- Deployment, clustering, performance tuning
 
 2. **Gather context** -- SOAR version, deployment model, Splunk ES integration status, existing apps
@@ -112,7 +120,9 @@ Decision: Is URL malicious?
 
 ### Custom App Development
 
-Apps are Python packages that define actions:
+Prefer the official Splunk SOAR SDK for new apps (`splunk-soar-sdk` on PyPI, `github.com/phantomcyber/splunk-soar-sdk`; version 10.1.2 as of December 2026). It requires Python 3.13 or 3.15 and SOAR 6.4.0 or later. Its `soarapps` CLI creates a project (`soarapps init`) and converts a `BaseConnector` app (`soarapps convert <app_dir>`); converted action code must be re-implemented. SDK apps can also create ES findings with `soar.create_finding()`.
+
+Existing apps use the classic `BaseConnector` style:
 
 ```python
 # app.py - Custom integration
@@ -185,10 +195,10 @@ class MyAppConnector(BaseConnector):
 
 Bidirectional integration between Splunk SOAR and Enterprise Security:
 
-- **Adaptive response** -- ES correlation searches trigger SOAR playbooks via adaptive response actions
-- **Notable event ingestion** -- SOAR ingests notable events as containers with artifacts
-- **Bidirectional status sync** -- Status changes in SOAR update notable events in ES
-- **Context enrichment** -- SOAR enrichment results written back to ES notable events
+- **Adaptive response** -- ES detections trigger SOAR playbooks via adaptive response actions
+- **Finding ingestion** -- SOAR ingests ES findings (notable events in ES 7.x) as containers with artifacts
+- **Bidirectional status sync** -- Status changes in SOAR update findings in ES
+- **Context enrichment** -- SOAR enrichment results written back to ES findings
 - **Custom response actions** -- Define SOAR playbooks as adaptive response actions available in ES
 
 ### Custom Functions
@@ -196,6 +206,9 @@ Bidirectional integration between Splunk SOAR and Enterprise Security:
 Python functions that run within playbooks:
 
 ```python
+import json
+import phantom.rules as phantom
+
 def custom_risk_scoring(container=None, **kwargs):
     """Calculate composite risk score from enrichment data."""
     artifacts = phantom.get_artifacts(container_id=container["id"])
@@ -233,8 +246,8 @@ def custom_risk_scoring(container=None, **kwargs):
 ## Official Vendor Sources
 Cite and fetch only these domains for Splunk SOAR; anything else needs owner vetting.
 - Vendor: Splunk (a Cisco company)
-- Domains: `help.splunk.com`, `docs.splunk.com`, `splunk.com`
-- Key pages: https://help.splunk.com/en/splunk-soar/soar-on-premises/administer-soar-on-premises/6.4.1/introduction-to-splunk-soar-on-premises/splunk-soar-on-premises-security-information, https://docs.splunk.com/Documentation/SOAR/current/Admin/SecurityInformation
+- Domains: `help.splunk.com`, `docs.splunk.com`, `splunk.com`, `github.com/phantomcyber/splunk-soar-sdk`
+- Key pages: https://www.splunk.com/en_us/legal/splunk-software-support-policy.html, https://help.splunk.com/en/splunk-soar/soar-on-premises/release-notes/8.7.0/splunk-soar-on-premises-release-notes/welcome-to-splunk-soar-on-premises, https://github.com/phantomcyber/splunk-soar-sdk, https://help.splunk.com/en/splunk-soar/soar-on-premises/administer-soar-on-premises/6.4.1/introduction-to-splunk-soar-on-premises/splunk-soar-on-premises-security-information, https://docs.splunk.com/Documentation/SOAR/current/Admin/SecurityInformation
 
 ## Post-Quantum Cryptography (PQC)
 

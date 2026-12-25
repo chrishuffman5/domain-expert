@@ -74,7 +74,7 @@ index=auth | stats latest(_time) as _time, latest(_raw) as _raw by user
 
 - **Inline extractions** (`EXTRACT-` in props.conf) run on every event. Keep them simple.
 - **Report-based extractions** (`REPORT-` + transforms.conf) are preferred for complex regex.
-- **Use `SHOULD_RUN` conditionals** (props.conf) to skip extractions when field not needed.
+- **Scope extractions** to the sourcetype that needs them so they do not run on unrelated data.
 - **Calculated fields** (`EVAL-` in props.conf) run after extraction. Keep eval expressions simple.
 - **Automatic lookups** run on every event. Use only for fields that are always needed.
 
@@ -155,7 +155,9 @@ Settings > Data Models > <model> > Accelerate
 - Acceleration lag: summary may be 5-15 minutes behind real-time
 - Disable acceleration for data models you don't query
 
-## Notable Event Management (Enterprise Security Context)
+## Finding (Notable Event) Management (Enterprise Security Context)
+
+ES 8 calls correlation searches "detections" and notable events "findings". ES 7.x uses the older names. See the `splunk-es` skill.
 
 ### Alert Tuning Workflow
 

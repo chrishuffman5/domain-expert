@@ -5,6 +5,7 @@
 ```
 GET /events  -- List events
 POST /events/add  -- Create event
+POST /events/upload_stix/2  -- Import STIX 2.x (without /2: STIX 1)
 GET /events/{id}  -- Get event
 PUT /events/{id}  -- Update event
 DELETE /events/{id}  -- Delete event
@@ -24,6 +25,8 @@ POST /feeds/fetchFromFeed/{feed_id}  -- Fetch feed now
 
 GET /warninglists  -- List warninglists
 ```
+
+Full specification: https://www.misp-project.org/openapi/
 
 ### REST Search Body
 

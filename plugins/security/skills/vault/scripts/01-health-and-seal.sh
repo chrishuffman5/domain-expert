@@ -7,7 +7,7 @@
 #                 this; manual unseal needs the key-holder quorum). standby with no active leader = HA cluster lost
 #                 quorum (Raft: check peer set). ha_enabled true with a leader_address is healthy. Version drift across
 #                 nodes = a stuck rolling upgrade. This endpoint is unauthenticated by design - safe to poll.
-# Next step:      02-token-and-lease-audit.sh once healthy; if sealed, follow the auto-unseal/KMS path, not manual keys, if configured
+# Next step:      02-auth-and-policy-audit.sh once healthy; if sealed, follow the auto-unseal/KMS path, not manual keys, if configured
 
 set -euo pipefail
 : "${VAULT_ADDR:?set VAULT_ADDR}"

@@ -1,8 +1,10 @@
 # Wazuh: Post-Quantum Cryptography Security
 
-Last verified: 2026-12-05 against vendor documentation. Claims marked [UNVERIFIED] were not confirmed in a vendor source.
+Last verified: December 2026 against vendor documentation and source. Claims marked [UNVERIFIED] were not confirmed in a vendor source.
 
-Research note: on 2026-12-05 the 4.11 authd reference was fetched and the authd claims below were checked against it (it documents the cipher option as `ciphers`, not `ssl_cipher`, and a TLS 1.2-only default). Other Wazuh-specific option names come from the existing skill references and from Wazuh documentation pages located via search but not fetched. Check every option against the reference manual for your installed version, especially before upgrading to 5.0, whose reference docs exist as beta/rc and may rename these options.
+**Wazuh 5.0** changes the agent legs: agents connect and enroll over HTTPS on 1517 (TLS 1.3 minimum), and `<remote><https><groups>` accepts `X25519MLKEM768`, `SecP256r1MLKEM768`, `SecP384r1MLKEM1024`, `MLKEM512`, `MLKEM768` and `MLKEM1024`. Unset, the TLS library's default groups apply. The 5.0.0 source builds against OpenSSL 3.6, whose defaults include a hybrid group; confirm with the verification command below. There is no Filebeat leg. Legacy 4.x agents still use 1514/1515. Source: https://documentation.wazuh.com/current/user-manual/reference/wazuh-manager-conf/remote.html
+
+**The rest of this file describes 4.14** unless it says otherwise.
 
 ## Quantum exposure inventory
 
@@ -22,8 +24,8 @@ Priority order: enrollment (1515) first, then the indexer, Filebeat, API and das
 
 ## Vendor PQC status
 
-- No PQC support, configuration option or roadmap was found in Wazuh documentation as of 2026-12-04 [UNVERIFIED: research was limited by the fetch budget].
-- authd (4.11 reference, fetched 2026-12-05): "By default only TLS v1.2 is allowed"; the only TLS knobs are `ciphers` (TLS 1.2-style list) and `ssl_auto_negotiate` (default `no`). No key-exchange group setting is documented. So enrollment on 1515 cannot negotiate hybrid ML-KEM by default, whatever the bundled OpenSSL version; whether `ssl_auto_negotiate yes` enables TLS 1.3 is not stated [UNVERIFIED]. The API's group/version settings were not checked [UNVERIFIED].
+- The 4.14 documentation reviewed shows no PQC option. 5.0 documents the hybrid and ML-KEM groups listed above for the 1517 listener.
+- authd (4.14 reference): "By default only TLS v1.2 is allowed"; the only TLS knobs are `ciphers` (TLS 1.2-style list) and `ssl_auto_negotiate` (default `no`). No key-exchange group setting is documented. So enrollment on 1515 cannot negotiate hybrid ML-KEM by default, whatever the bundled OpenSSL version; whether `ssl_auto_negotiate yes` enables TLS 1.3 is not stated [UNVERIFIED]. The API's group/version settings were not checked [UNVERIFIED].
 - Which OpenSSL version 4.x bundles is not documented in the sources reviewed [UNVERIFIED]. Only OpenSSL 3.5+ offers X25519MLKEM768 by default.
 - Indexer: OpenSearch has no ML-KEM setting [UNVERIFIED]. Hybrid TLS in Java is on by default in JDK 27+ and 25.0.5+ (JEP 527), so the indexer stays classical until Wazuh ships it on one of those JDKs.
 - Filebeat: Wazuh pins filebeat-oss 7.10.2 (see `architecture.md`). That release was built years before Go 1.24, so it cannot negotiate ML-KEM.
@@ -43,7 +45,7 @@ Enrollment server (`/var/ossec/etc/ossec.conf` on the manager):
   <ssl_manager_cert>/var/ossec/etc/sslmanager.cert</ssl_manager_cert>
   <ssl_manager_key>/var/ossec/etc/sslmanager.key</ssl_manager_key>
   <ssl_auto_negotiate>no</ssl_auto_negotiate>
-  <ciphers>HIGH:!ADH:!EXP:!MD5:!RC4:!3DES:!CAMELLIA:@STRENGTH</ciphers>
+  <ciphers>HIGH:!ADH:!EXP:!MD5:!RC4:!3DES:!CAMELLIA:!kRSA:@STRENGTH</ciphers>
 </auth>
 ```
 
@@ -70,7 +72,8 @@ From a host with OpenSSL 3.5+:
 
 ```bash
 # Does the endpoint offer hybrid ML-KEM? Look for "Negotiated TLS1.3 group: X25519MLKEM768"
-openssl s_client -connect wazuh-manager:1515 -tls1_3 -groups X25519MLKEM768 -brief </dev/null   # expect failure on 4.11 defaults: authd allows TLS 1.2 only
+openssl s_client -connect wazuh-manager:1517 -tls1_3 -groups X25519MLKEM768 -brief </dev/null   # 5.0 agent listener
+openssl s_client -connect wazuh-manager:1515 -tls1_3 -groups X25519MLKEM768 -brief </dev/null   # expect failure on 4.14 defaults: authd allows TLS 1.2 only
 openssl s_client -connect wazuh-manager:55000 -tls1_3 -groups X25519MLKEM768 -brief </dev/null
 openssl s_client -connect wazuh-indexer:9200 -tls1_3 -groups X25519MLKEM768 -brief </dev/null
 openssl s_client -connect wazuh-dashboard:443 -tls1_3 -groups X25519MLKEM768 -brief </dev/null
@@ -87,7 +90,7 @@ For a packet capture, `tshark -r cap.pcap -Y tls.handshake.type==2 -T fields -e 
 
 ## Interim hardening
 
-- TLS 1.3 only on the indexer, API and dashboard where every client supports it. authd allows only TLS 1.2 by default (4.11); keep `ssl_auto_negotiate` off unless you have tested that it negotiates TLS 1.3 and not older versions.
+- TLS 1.3 only on the indexer, API and dashboard where every client supports it. authd allows only TLS 1.2 by default (4.14); keep `ssl_auto_negotiate` off unless you have tested that it negotiates TLS 1.3 and not older versions.
 - Enroll with manager verification (`server_ca_path`) plus a password or agent certificates. Never leave port 1515 open to the internet.
 - Re-key agents periodically (re-enroll or replace `client.keys` entries) to limit how much traffic one recovered key decrypts.
 - Distribute the cluster `<key>` out of band and rotate it.
@@ -97,17 +100,17 @@ For a packet capture, `tshark -r cap.pcap -Y tls.handshake.type==2 -T fields -e 
 ## Gaps and roadmap
 
 - No published Wazuh PQC roadmap [UNVERIFIED].
-- authd: TLS 1.2-only default and no key-exchange group setting (4.11 reference). API group setting and bundled OpenSSL version undocumented [UNVERIFIED].
+- authd: TLS 1.2-only default and no key-exchange group setting (4.14 reference). API group setting and bundled OpenSSL version undocumented [UNVERIFIED].
 - Indexer hybrid TLS depends on Wazuh bundling JDK 27+ or 25.0.5+ (JEP 527); bundled version not checked [UNVERIFIED].
-- Filebeat 7.10.2 is classical only. Wazuh 5.0 architecture changes may replace this leg, so re-check on upgrade [UNVERIFIED].
+- Filebeat 7.10.2 is classical only. Wazuh 5.0 removes Filebeat.
 - Repository/package signing is classical.
 
 ## Sources
 
-- Wazuh authd configuration reference (4.11): https://documentation.wazuh.com/4.11/user-manual/reference/ossec-conf/auth.html (fetched 2026-12-05)
-- Wazuh 5.0-rc authd and manager identity verification: https://documentation.wazuh.com/5.0-rc/user-manual/reference/wazuh-manager-conf/auth.html , https://documentation.wazuh.com/5.0-rc/user-manual/agent/agent-enrollment/security-options/manager-identity-verification.html (located via search 2026-12-04, not fetched)
-- Windows SChannel TLS supported groups (for Windows agents' OS stack): https://learn.microsoft.com/en-us/windows/win32/secauthn/tls-supported-groups-in-windows-11-24h2-and-later (fetched 2026-12-04 by wave 1)
-- NIST FIPS 203 ML-KEM: https://csrc.nist.gov/pubs/fips/203/final (standards reference; not fetched in this batch)
-- NIST IR 8547 transition timeline: https://csrc.nist.gov/pubs/ir/8547/ipd (standards reference; not fetched in this batch)
-- IETF RFC 10024, PQ/T hybrid key agreement for TLS 1.3: https://www.rfc-editor.org/rfc/rfc10024 (located via search 2026-12-04, not fetched)
-- Go 1.24+ X25519MLKEM768 default, OpenSSH 10.0 default `mlkem768x25519-sha256`, JEP 527 in JDK 27 and 25.0.5 (OpenJDK source, checked 2026-12-24): verified (see the `pki` and `overview` skills)
+- https://documentation.wazuh.com/4.14/user-manual/reference/ossec-conf/auth.html
+- https://documentation.wazuh.com/current/user-manual/reference/wazuh-manager-conf/auth.html
+- https://documentation.wazuh.com/current/user-manual/reference/wazuh-manager-conf/remote.html
+- https://github.com/wazuh/wazuh/tree/v5.0.0
+- https://csrc.nist.gov/pubs/fips/203/final
+- https://csrc.nist.gov/pubs/ir/8547/ipd
+- https://www.rfc-editor.org/rfc/rfc10024

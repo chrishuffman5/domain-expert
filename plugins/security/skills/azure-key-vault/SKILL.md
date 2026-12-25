@@ -8,6 +8,8 @@ license: MIT
 
 This skill covers Azure Key Vault and Azure Managed HSM. It has deep knowledge of Key Vault object types, access models, lifecycle management, networking, and integration patterns across Azure services.
 
+**Current service, as of December 2026:** Azure Key Vault (Standard, Premium) and Azure Key Vault Managed HSM. The stable control-plane API is `2026-02-01`, where **new vaults default to Azure RBAC**; existing vaults keep their access model. All control-plane API versions before `2026-02-01` retire on **February 27, 2027**: update SDKs, ARM/Bicep/Terraform, and use Azure CLI 2.90.0+ or Az PowerShell 16.3.0+. Set `enableRbacAuthorization` explicitly in templates. https://learn.microsoft.com/en-us/azure/key-vault/general/access-control-default
+
 ## How to Approach Tasks
 
 When you receive a request:
@@ -36,14 +38,14 @@ Cryptographic keys used for encrypt, decrypt, sign, verify, wrap, unwrap operati
 | Type | Algorithms | Use Cases |
 |---|---|---|
 | RSA 2048/3072/4096 | RSA-OAEP, RSA-OAEP-256, PS256/384/512, RS256/384/512 | TDE, envelope encryption, signing |
-| EC P-256/P-384/P-521/K-256 | ES256, ES384, ES521 | ECDSA signing, ECDH key agreement |
-| oct-HSM (Premium/MHSM only) | AES-128/192/256-KW | Symmetric key wrapping |
+| EC P-256/P-384/P-521/P-256K | ES256, ES384, ES512, ES256K | ECDSA signing |
+| oct-HSM (Premium/MHSM only) | AES-KW, AES-GCM, AES-CBC, HS256/384/512 (128/192/256-bit keys) | Wrapping, encryption, HMAC |
 
-**Software-protected** (Standard tier): Key operations performed in software; key material can be exported (if allowed).
+**Software-protected** (Standard and Premium): FIPS 140-2 Level 1.
 
-**HSM-protected** (Premium tier): Key material generated and stored in shared HSM pool; FIPS 140-3 Level 3.
+**HSM-protected** (Premium): shared HSM pool. New keys and versions use HSM Platform 2 (FIPS 140-3 Level 3); older versions may still be Platform 1 (FIPS 140-2 Level 2). Check the key's `hsmPlatform` attribute.
 
-**Managed HSM**: Dedicated single-tenant HSM pool; FIPS 140-3 Level 3; keys never leave HSM.
+**Managed HSM**: Dedicated single-tenant HSM pool; FIPS 140-3 Level 3; HSM-protected keys only.
 
 ```bash
 # Create RSA key (software)
@@ -73,7 +75,7 @@ az keyvault secret set \
     --vault-name MyVault \
     --name api-key \
     --value "abc123" \
-    --expires "2025-12-31T00:00:00Z" \
+    --expires "2027-12-31T00:00:00Z" \
     --content-type "application/json"
 
 # Get a secret
@@ -158,20 +160,24 @@ az keyvault secret show --vault-name MyVault --name my-cert --query value
 
 ### RBAC (Recommended)
 
-Azure RBAC is the recommended access model. Roles are assigned at vault, resource group, or subscription scope.
+Azure RBAC is the recommended access model and the default for new vaults from API `2026-02-01`. Assign roles at vault scope (one vault per application per environment). Resource group and subscription scope inherit; individual secret, key, or certificate scope is possible but only for exceptions such as a secret shared between applications.
 
 **Built-in roles**:
 
 | Role | Permissions |
 |---|---|
-| Key Vault Administrator | All data plane + management plane |
+| Key Vault Administrator | All data plane operations; cannot manage the vault resource or role assignments |
 | Key Vault Certificates Officer | Certificates CRUD |
 | Key Vault Crypto Officer | Keys CRUD + operations |
 | Key Vault Crypto User | Key operations only (no CRUD) |
 | Key Vault Secrets Officer | Secrets CRUD |
 | Key Vault Secrets User | Secret get only (read value) |
 | Key Vault Reader | Read metadata, no data access |
-| Key Vault Crypto Service Encryption User | get, wrapKey, unwrapKey only (for Azure services) |
+| Key Vault Crypto Service Encryption User | Read key metadata, wrapKey, unwrapKey (for Azure services) |
+| Key Vault Certificate User | Read full certificate contents, including private key portion |
+| Key Vault Purge Operator | Permanently delete soft-deleted vaults |
+| Key Vault Data Access Administrator | Manage Key Vault data role assignments, constrained by ABAC condition |
+| Key Vault Contributor | Control plane only; no data access, but can grant itself access on access-policy vaults |
 
 ```bash
 # Enable RBAC on vault
@@ -225,7 +231,7 @@ az keyvault secret purge --vault-name MyVault --name my-secret
 
 ### Purge Protection
 
-When enabled, purge operations are blocked for the full retention period — neither you nor Microsoft Support can purge. Required for BYOK and some compliance mandates.
+When enabled, purge operations are blocked for the full retention period — neither you nor Microsoft Support can purge. Required by many customer-managed-key integrations and compliance mandates.
 
 ```bash
 # Enable purge protection (cannot be disabled)

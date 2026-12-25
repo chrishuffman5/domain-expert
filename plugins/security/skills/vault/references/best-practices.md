@@ -17,7 +17,7 @@ Operational patterns for secret engines, auth method selection, policy design, a
 | GCP credentials | gcp | Dynamic service accounts |
 | SSH access | ssh | Signed SSH certificates (OTP or CA mode) |
 | TOTP tokens | totp | Second-factor generation |
-| Active Directory | ad | Service account password rotation |
+| Active Directory / LDAP | ldap | Service account password rotation |
 
 ### KV v2 Best Practices
 
@@ -236,11 +236,11 @@ vault secrets enable -path=pki_int pki
 vault secrets tune -max-lease-ttl=43800h pki_int  # 5 years max
 
 # 2. Generate CSR (Vault holds the private key)
-vault write pki_int/intermediate/generate/internal \
+vault write -format=json pki_int/intermediate/generate/internal \
     common_name="My Intermediate CA 2025" \
     key_type="rsa" \
     key_bits=4096 \
-    -format=json | jq -r '.data.csr' > intermediate.csr
+    | jq -r '.data.csr' > intermediate.csr
 
 # 3. Sign with offline Root CA (offline step)
 # openssl ca -config root-ca.conf -in intermediate.csr -out intermediate.crt
@@ -258,22 +258,22 @@ vault write pki_int/config/urls \
 ### PKI Roles for Different Certificate Types
 
 ```bash
-# TLS server certificates (internal services)
+# TLS server certificates (internal services), 30-day maximum
 vault write pki_int/roles/internal-tls \
     allowed_domains="internal.example.com,svc.cluster.local" \
     allow_subdomains=true \
     allow_bare_domains=false \
-    max_ttl=720h \    # 30 days
+    max_ttl=720h \
     key_type=rsa \
     key_bits=2048 \
     server_flag=true \
     client_flag=false
 
-# mTLS client certificates
+# mTLS client certificates, short-lived
 vault write pki_int/roles/mtls-client \
     allowed_domains="clients.internal.example.com" \
     allow_subdomains=true \
-    max_ttl=24h \     # Short-lived for mTLS
+    max_ttl=24h \
     server_flag=false \
     client_flag=true
 
@@ -287,7 +287,7 @@ vault write pki_int/config/acme enabled=true
 
 ### Required for Compliance
 
-Enable at least two audit devices so Vault doesn't block if one fails (Vault requires all audit devices to succeed):
+Enable at least two audit devices. Vault must record each request to at least one enabled device, and refuses requests when it cannot write to any of them:
 
 ```bash
 # Primary: file audit
@@ -295,10 +295,9 @@ vault audit enable file file_path=/vault/logs/audit.log log_raw=false
 
 # Secondary: syslog to SIEM
 vault audit enable -path=syslog syslog tag=vault
-
-# If using only one device, use 'fallback' mode
-vault audit enable -options=fallback=true file file_path=/vault/logs/audit.log
 ```
+
+Vault Enterprise audit filtering (`filter` option) can leave gaps: when filtering, always configure one `fallback=true` device to catch unmatched entries.
 
 ### Log Format
 
@@ -349,7 +348,7 @@ Alert on:
 # pod spec with Vault Agent sidecar
 initContainers:
 - name: vault-agent-init
-  image: hashicorp/vault:1.17
+  image: hashicorp/vault:2.2.3
   args: ["agent", "-config=/vault/config/vault-agent.hcl", "-exit-after-auth"]
   volumeMounts:
   - name: vault-config
@@ -366,7 +365,7 @@ containers:
     readOnly: true
 
 - name: vault-agent
-  image: hashicorp/vault:1.17
+  image: hashicorp/vault:2.2.3
   args: ["agent", "-config=/vault/config/vault-agent.hcl"]
   volumeMounts:
   - name: vault-config
@@ -398,8 +397,7 @@ VSO is GitOps-compatible: define VaultStaticSecret/VaultDynamicSecret resources 
 ```
 Vault nodes (Raft cluster):
   Port 8200: API + UI (HTTPS)
-  Port 8201: Cluster replication (internal, TLS)
-  Port 8300: Raft RPC (internal)
+  Port 8201: Cluster traffic: request forwarding, Raft, replication (internal, TLS)
 ```
 
 Load balancer should:

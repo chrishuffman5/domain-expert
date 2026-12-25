@@ -8,6 +8,17 @@ license: MIT
 
 This skill covers 1Password Secrets Automation for developer and infrastructure workflows. It has deep knowledge of service accounts, 1Password Connect, SDKs, the `op` CLI, and Kubernetes/CI/CD integrations.
 
+## Current Releases (as of December 2026)
+
+| Component | Current version |
+|---|---|
+| `op` CLI | 2.44.0 (2.45 in beta) |
+| Connect Server | 1.8.5 (Helm chart `connect` 2.4.4) |
+| Kubernetes operator | 1.12.1 |
+| SDKs | JavaScript 0.6.0, Python 0.5.0, Go 0.5.0 |
+| Terraform provider `1Password/onepassword` | 3.5.0 |
+| `load-secrets-action` | v5 (5.0.2) |
+
 ## How to Approach Tasks
 
 When you receive a request:
@@ -15,7 +26,7 @@ When you receive a request:
 1. **Classify** the request:
    - **Service account setup** — Service account creation and token management
    - **Connect Server** — Self-hosted bridge deployment and configuration
-   - **SDK integration** — Node.js, Python, Go, Ruby SDK patterns
+   - **SDK integration** — JavaScript/Node.js, Python, Go SDK patterns
    - **CLI usage** — `op` CLI scripting and automation
    - **CI/CD** — GitHub Actions, GitLab, Jenkins integration
    - **Kubernetes** — 1Password operator patterns
@@ -66,7 +77,7 @@ Connect is a self-hosted HTTP API server that acts as a proxy between your infra
 - Deploy in your infrastructure (Docker, Kubernetes)
 - Applications call Connect's REST API instead of 1Password cloud API
 - Connect uses a Connect token (different from service account token)
-- Enables air-gapped or compliance-restricted environments
+- Keeps a local encrypted cache and serves requests inside your network; it still syncs with 1Password.com, so it is not an air-gapped solution
 
 ```
 Application → Connect Server (on-prem/cloud) → 1Password Cloud
@@ -81,7 +92,7 @@ Application → Connect Server (on-prem/cloud) → 1Password Cloud
 brew install 1password-cli
 
 # Linux
-curl -sSfo op.zip https://cache.agilebits.com/dist/1P/op2/pkg/v2.30.0/op_linux_amd64_v2.30.0.zip
+curl -sSfo op.zip https://cache.agilebits.com/dist/1P/op2/pkg/v2.44.0/op_linux_amd64_v2.44.0.zip
 unzip op.zip -d /usr/local/bin/
 
 # Windows (scoop)
@@ -169,7 +180,7 @@ const client = await createClient({
 const secret = await client.secrets.resolve("op://Production/MyApp Config/db_password");
 
 // List vaults
-const vaults = await client.vaults.listAll();
+const vaults = await client.vaults.list();
 
 // Get item
 const item = await client.items.get("vault-id", "item-id");
@@ -178,19 +189,21 @@ const item = await client.items.get("vault-id", "item-id");
 ### Python
 
 ```python
-import onepassword
+import os
+from onepassword.client import Client
 
-client = onepassword.Client(
+# Run inside an async function
+client = await Client.authenticate(
     auth=os.environ["OP_SERVICE_ACCOUNT_TOKEN"],
     integration_name="My App",
     integration_version="v1.0.0",
 )
 
 # Resolve a secret reference
-password = client.secrets.resolve("op://Production/DB Credentials/password")
+password = await client.secrets.resolve("op://Production/DB Credentials/password")
 
 # Get a full item
-item = client.items.get(vault_id="vault-id", item_id="item-id")
+item = await client.items.get("vault-id", "item-id")
 ```
 
 ### Go
@@ -204,7 +217,7 @@ client, err := onepassword.NewClient(
     onepassword.WithIntegrationInfo("My App", "v1.0.0"),
 )
 
-secret, err := client.Secrets.Resolve(ctx, "op://Production/MyApp Config/db_password")
+secret, err := client.Secrets().Resolve(ctx, "op://Production/MyApp Config/db_password")
 ```
 
 ## Connect Server Deployment
@@ -213,23 +226,23 @@ secret, err := client.Secrets.Resolve(ctx, "op://Production/MyApp Config/db_pass
 
 ```yaml
 # docker-compose.yml
-version: "3.8"
 services:
   connect-api:
-    image: 1password/connect-api:latest
+    image: 1password/connect-api:1.8.5
     ports:
       - "8080:8080"
     volumes:
-      - /path/to/credentials.json:/home/opuser/.op/1password-credentials.json
-    environment:
-      OP_SESSION: <connect-credentials-file-token>
+      - ./1password-credentials.json:/home/opuser/.op/1password-credentials.json
+      - data:/home/opuser/.op/data
 
   connect-sync:
-    image: 1password/connect-sync:latest
+    image: 1password/connect-sync:1.8.5
     volumes:
-      - /path/to/credentials.json:/home/opuser/.op/1password-credentials.json
-    environment:
-      OP_SESSION: <connect-credentials-file-token>
+      - ./1password-credentials.json:/home/opuser/.op/1password-credentials.json
+      - data:/home/opuser/.op/data
+
+volumes:
+  data:
 ```
 
 ### Kubernetes
@@ -284,12 +297,12 @@ jobs:
   deploy:
     runs-on: ubuntu-latest
     steps:
-    - uses: actions/checkout@v3
+    - uses: actions/checkout@v4
     
     - name: Load secrets from 1Password
-      uses: 1password/load-secrets-action@v2
+      uses: 1password/load-secrets-action@v5
       with:
-        export-env: true
+        export-env: true   # default is false; otherwise read step outputs
       env:
         OP_SERVICE_ACCOUNT_TOKEN: ${{ secrets.OP_SERVICE_ACCOUNT_TOKEN }}
         DB_PASSWORD: op://Production/DB Credentials/password
@@ -306,7 +319,7 @@ terraform {
   required_providers {
     onepassword = {
       source  = "1Password/onepassword"
-      version = "~> 2.0"
+      version = "~> 3.5"
     }
   }
 }
@@ -316,13 +329,14 @@ provider "onepassword" {
   service_account_token = var.op_service_account_token
   
   # Or Connect Server auth
-  # url   = "https://connect.example.com"
-  # token = var.op_connect_token
+  # connect_url   = "https://connect.example.com"
+  # connect_token = var.op_connect_token
 }
 
+# `vault` takes the vault UUID
 # Read an item
 data "onepassword_item" "db_credentials" {
-  vault = "Production"
+  vault = var.production_vault_uuid
   title = "DB Credentials"
 }
 
@@ -332,17 +346,19 @@ resource "aws_db_instance" "main" {
   password = data.onepassword_item.db_credentials.password
 }
 
-# Read specific field by reference
+# Read a custom field in a section
 data "onepassword_item" "api_key" {
-  vault = "Production"
+  vault = var.production_vault_uuid
   title = "API Keys"
 }
 
 output "stripe_key" {
-  value     = data.onepassword_item.api_key.section["Payment"].field["stripe_key"].value
+  value     = data.onepassword_item.api_key.section_map["Payment"].field_map["stripe_key"].value
   sensitive = true
 }
 ```
+
+Values read by data sources are stored in Terraform state; protect the state. Version 3.0.0 and later take `connect_url`/`connect_token` (`url`/`token` are set for deprecation), and the Linux binaries need glibc (add `gcompat` on Alpine).
 
 ## Access Control and Best Practices
 

@@ -25,7 +25,7 @@ Secret (logical container)
 2. Old `AWSCURRENT` becomes `AWSPREVIOUS`
 3. Old `AWSPREVIOUS` label is removed (version retained, just no staging label)
 
-Versions without staging labels are retained for 24 hours by default, then deleted during cleanup.
+Versions without staging labels are deprecated and eligible for cleanup. Secrets Manager keeps about 100 of the most recent versions and all versions created in the last 24 hours.
 
 ### Encryption at Rest
 
@@ -182,7 +182,7 @@ If any step throws an exception:
 
 ```
 AWS KMS Root Keys (HSM-backed, never leave AWS KMS)
-  └── Customer Master Key (CMK) — logical key you manage
+  └── KMS key (customer managed) — logical key you manage
         ├── Key Material (active) — used for new encryptions
         ├── Key Material (rotated v1) — retained for decryption
         └── Key Material (rotated v2) — retained for decryption
@@ -233,8 +233,8 @@ With this in the key policy, IAM policies attached to users/roles control access
 | Auditability | Policy version history in CloudTrail | Each grant is a CloudTrail event |
 | Use when | Persistent, broad access (services, admins) | Temporary, delegation, automated processes |
 
-**Grants for Secrets Manager rotation**:
-When SM rotates a secret, it creates a temporary grant allowing the rotation Lambda's execution role to use the key. The grant is retired after rotation completes.
+**Rotation functions and customer managed keys**:
+Give the rotation function's execution role `kms:Decrypt` and `kms:GenerateDataKey` on the key, through its IAM policy and the key policy.
 
 ### ViaService Condition
 
@@ -288,24 +288,9 @@ When you rotate the primary key:
 - New material is replicated to all replica regions
 - Old material is retained in all regions for decryption
 
-### Secrets Manager + Multi-Region Keys Pattern
+### Secrets Manager Replication and KMS Keys
 
-```
-us-east-1:
-  Secret: prod/myapp/db-creds (primary)
-  Encrypted with: mrk-abc123 (primary key)
-
-eu-west-1:
-  Secret: prod/myapp/db-creds (replica)
-  Encrypted with: mrk-abc123 (replica key)
-  
-Application in eu-west-1:
-  → GetSecretValue → calls eu-west-1 SM endpoint
-  → SM calls kms:Decrypt → eu-west-1 KMS (local, low latency)
-  → No cross-region calls needed
-```
-
-Without multi-region keys, the replica SM would call back to the primary region's KMS for decryption — adding latency and creating a cross-region dependency.
+A replica secret is decrypted in the primary Region and re-encrypted under a KMS key in the replica Region, so reads in the replica Region use local KMS. Multi-Region keys are not required for this.
 
 ---
 

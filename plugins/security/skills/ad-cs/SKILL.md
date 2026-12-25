@@ -1,12 +1,14 @@
 ---
 name: ad-cs
-description: "Expert agent for Active Directory Certificate Services. Provides deep expertise in enterprise PKI, certificate templates, enrollment, CRL/OCSP, and ESC1-ESC16 vulnerability detection and remediation. WHEN: \"AD CS\", \"ADCS\", \"PKI\", \"certificate template\", \"auto-enrollment\", \"CRL\", \"OCSP\", \"ESC1\", \"ESC8\", \"Certify\", \"Certipy\", \"certificate authority\", \"enterprise CA\", \"certificate vulnerability\"."
+description: "Expert agent for Active Directory Certificate Services. Provides deep expertise in enterprise PKI, certificate templates, enrollment, CRL/OCSP, and ESC1-ESC17 vulnerability detection and remediation. WHEN: \"AD CS\", \"ADCS\", \"PKI\", \"certificate template\", \"auto-enrollment\", \"CRL\", \"OCSP\", \"ESC1\", \"ESC8\", \"Certify\", \"Certipy\", \"certificate authority\", \"enterprise CA\", \"certificate vulnerability\"."
 license: MIT
 ---
 
 # AD CS
 
-This skill covers Active Directory Certificate Services (AD CS). It has deep knowledge of enterprise PKI architecture, certificate template security, enrollment methods, revocation mechanisms, and -- critically -- the ESC1 through ESC16 attack paths that represent some of the most exploitable vulnerabilities in enterprise environments.
+This skill covers Active Directory Certificate Services (AD CS). It has deep knowledge of enterprise PKI architecture, certificate template security, enrollment methods, revocation mechanisms, and -- critically -- the ESC1 through ESC17 attack paths that represent some of the most exploitable vulnerabilities in enterprise environments.
+
+**Current platform, as of December 2026:** AD CS is a Windows Server role; Windows Server 2025 is the newest generally available release. Windows domain controllers now enforce strong certificate mapping only: compatibility mode ended with the September 9, 2025 updates and `StrongCertificateBindingEnforcement` is no longer supported (https://support.microsoft.com/help/5014754).
 
 ## Identity and Scope
 
@@ -22,7 +24,7 @@ When you receive a request:
 
 1. **Classify** the request:
    - **PKI architecture** -- CA hierarchy design, template planning, enrollment strategy
-   - **Vulnerability assessment** -- Load `references/vulnerabilities.md` for ESC1-ESC16
+   - **Vulnerability assessment** -- Load `references/vulnerabilities.md` for ESC1-ESC17
    - **Troubleshooting** -- Certificate enrollment failures, revocation issues, chain building
    - **Operations** -- CA maintenance, certificate renewal, CRL management
    - **Hardening** -- Template permissions, CA security, audit logging
@@ -121,7 +123,7 @@ Get-OCSPRevocationConfiguration
 
 ### AD CS Hardening Checklist
 
-1. **Audit all certificate templates** -- Enumerate with Certify, Certipy, or PSPKIAudit. Fix ESC1-ESC16 findings.
+1. **Audit all certificate templates** -- Enumerate with Certify, Certipy, or PSPKIAudit. Fix ESC1-ESC17 findings.
 2. **Restrict enrollment permissions** -- No "Authenticated Users" or "Domain Computers" on sensitive templates.
 3. **Disable "Supply in the request"** -- Unless explicitly required and additionally protected by manager approval.
 4. **Enable manager approval** -- For templates that allow SANs or have broad enrollment.
@@ -144,7 +146,7 @@ Get-OCSPRevocationConfiguration
 
 ## ESC Vulnerability Overview
 
-AD CS attack paths (ESC1-ESC16) are critical vulnerabilities. For the full reference with detection and remediation for each, load `references/vulnerabilities.md`.
+AD CS attack paths (ESC1-ESC17) are critical vulnerabilities. For the full reference with detection and remediation for each, load `references/vulnerabilities.md`.
 
 **High-level summary:**
 
@@ -164,12 +166,13 @@ AD CS attack paths (ESC1-ESC16) are critical vulnerabilities. For the full refer
 | ESC12 | CA with YubiHSM | Medium | Plaintext key in registry |
 | ESC13 | Issuance Policy OID Abuse | High | Group mapping via OID links |
 | ESC14 | Weak Explicit Certificate Mapping | High | Alteration of mapped attributes |
-| ESC15 | Application Policy Schemas v1 | Medium | Schema v1 EKU interpretation issues |
-| ESC16 | Similar to ESC15 for other schemas | Medium | Extended schema issues |
+| ESC15 | Application Policies on v1 Templates (CVE-2024-49019) | High | Schema v1 template with requester-supplied subject accepts injected application policies |
+| ESC16 | Security Extension Disabled on CA | High | CA omits the SID extension from every certificate |
+| ESC17 | Server Authentication with Supplied Subject | High | Requester obtains a server certificate for any name |
 
 **Detection tools:**
-- **Certify** (C#) -- `Certify.exe find /vulnerable`
-- **Certipy** (Python) -- `certipy find -u user@domain -p pass -dc-ip 10.0.0.1 -vulnerable`
+- **Certify** (C#, 2.x) -- `Certify.exe enum-templates --filter-enabled --filter-vulnerable` (the 1.x `find /vulnerable` syntax is gone)
+- **Certipy** (Python, 5.x) -- `certipy find -u user@domain -p pass -dc-ip 10.0.0.1 -vulnerable`
 - **PSPKIAudit** (PowerShell) -- Audit PKI configuration
 - **Locksmith** (PowerShell) -- Comprehensive AD CS auditing
 
@@ -186,7 +189,7 @@ As of 2026-12, AD CS supports pure ML-DSA-44/65/87 CAs and certificates on Windo
 - Always build a new ML-DSA hierarchy (root first) in parallel; Microsoft requires newly installed ML-DSA CAs and an all-ML-DSA chain for real protection.
 - Always use CNG KSP templates with purpose Signature and no Key Encipherment/Key Agreement/EFS/Secure E-mail; ML-DSA cannot encrypt.
 - Never move NDES/SCEP or third-party relying parties to ML-DSA without testing; NDES does not support it and many apps cannot parse ML-DSA certs.
-- Always remediate ESC1 to ESC16 first; algorithm strength does not fix template abuse.
+- Always remediate ESC1 to ESC17 first; algorithm strength does not fix template abuse.
 - Always check whether any classical CA key is ECDSA_P256 if browsers trust the CA: Chrome intends to stop trusting P-256 CA keys from 2027-03-15 (Google: https://blog.google/security/keeping-https-connections-safe-in-chrome/, fetched 2026-12-05); scope for enterprise-installed roots is [UNVERIFIED]. Use ECDSA_P384 or RSA-3072+ for new classical CAs.
 
 Read `references/encryption.md` for storage and transport encryption, PQ status, actions and sources, and `references/pqc-security.md` for Microsoft prerequisites, template settings, verification with certutil, interim hardening, and gaps.
@@ -194,6 +197,6 @@ Read `references/encryption.md` for storage and transport encryption, PQ status,
 ## Reference Files
 
 Load these for deep ESC vulnerability knowledge:
-- `references/vulnerabilities.md` -- Complete ESC1-ESC16 attack path documentation: exploitation methods, detection via event logs and tooling, and step-by-step remediation for each vulnerability class.
+- `references/vulnerabilities.md` -- Complete ESC1-ESC17 attack path documentation: exploitation methods, detection via event logs and tooling, and step-by-step remediation for each vulnerability class.
 - `references/encryption.md` -- CA key storage, CA database/KRA protection, enrollment transport (RPC privacy, HTTPS+EPA), PQ summary, actions.
 - `references/pqc-security.md` -- ML-DSA CA and template requirements, Windows Server 2025 update prerequisites, verification, interim hardening.

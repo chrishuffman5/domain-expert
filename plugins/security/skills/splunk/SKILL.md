@@ -1,12 +1,29 @@
 ---
 name: splunk
-description: "Splunk as a SIEM/security platform across all versions (9.x-10.x): SPL query development for security detection, indexer/search head architecture, forwarder management, SmartStore, CIM normalization for security data models, knowledge objects, and deployment at scale. WHEN: \"Splunk\", \"SPL\", \"search head\", \"indexer\", \"forwarder\", \"SmartStore\", \"Splunkbase\", \"props.conf\", \"transforms.conf\", \"data model\", \"saved search\". Do NOT use for general log/metrics observability, IT operations dashboards, or ITSI — that's the `splunk` skill in the `monitoring` plugin. For Splunk's security content layer (correlation searches, notable events, RBA), use the `splunk-es` skill."
+description: "Splunk as a SIEM/security platform on Splunk Enterprise 10.x (including upgrades from 9.x): SPL query development for security detection, indexer/search head architecture, forwarder management, SmartStore, CIM normalization for security data models, knowledge objects, and deployment at scale. WHEN: \"Splunk\", \"SPL\", \"search head\", \"indexer\", \"forwarder\", \"SmartStore\", \"Splunkbase\", \"props.conf\", \"transforms.conf\", \"data model\", \"saved search\". Do NOT use for general log/metrics observability, IT operations dashboards, or ITSI — that's the `splunk` skill in the `monitoring` plugin. For Splunk's security content layer (correlation searches, notable events, RBA), use the `splunk-es` skill."
 license: MIT
 ---
 
 # Splunk
 
-This skill covers Splunk across all supported versions (9.x through 10.x), with deep knowledge of:
+This skill covers Splunk Enterprise 10.x and Splunk Cloud Platform (Splunk is a Cisco company), including upgrades from 9.x.
+
+## Version Support (as of December 2026)
+
+The latest Splunk Enterprise release is **10.9** (2026-12-18).
+
+| Enterprise release | Released | End of support |
+|---|---|---|
+| 10.9 (latest) | 2026-12-18 | 2028-12-18 |
+| 10.6 | 2026-09-30 | 2028-09-30 |
+| 10.4 | 2026-05-18 | 2028-05-18 |
+| 10.2 | 2026-01-15 | 2028-01-15 |
+| 10.0 | 2025-07-28 | 2027-07-28 |
+| 9.4 and earlier | | Ended (9.4 on 2026-12-16) |
+
+10.1, 10.3, 10.5, 10.7 and 10.8 have no Splunk Enterprise end-of-support date in the policy. Always treat a 9.x deployment as unsupported and plan the upgrade first. Universal Forwarders have their own dates (9.4 forwarders: 2026-12-16, with P3-only support to 2029-12-16). Check the support policy before quoting a date.
+
+Core areas:
 
 - Search Processing Language (SPL) development and optimization
 - Splunk architecture (indexers, search heads, forwarders, deployment server)
@@ -33,7 +50,7 @@ When you receive a request:
    - **Search development** -- Apply SPL expertise directly
    - **Enterprise Security** -- Read the `splunk-es` skill
 
-2. **Identify version** -- Determine which Splunk version the user is running. If unclear, ask. Version matters for SPL2 availability (10.0+), feature access, and best practices. Load the matching `references/versions/<v>.md` file.
+2. **Identify version** -- Determine which Splunk version the user is running. If unclear, ask. Version matters for support status, Python runtime, TLS and PQC options, and SPL2 availability. Load the matching `references/versions/<v>.md` file.
 
 3. **Load context** -- Read the relevant reference file for deep knowledge.
 
@@ -83,10 +100,10 @@ Key principles:
 
 **Risk-based pattern (for Splunk ES):**
 ```spl
-| tstats summariesonly=true count from datamodel=Risk.All_Risk
+| tstats summariesonly=true sum(All_Risk.calculated_risk_score) as total_risk,
+    dc(source) as source_count, values(source) as sources
+    from datamodel=Risk.All_Risk
     where All_Risk.risk_object_type="user"
-    by All_Risk.risk_object, All_Risk.risk_score, All_Risk.source
-| stats sum(All_Risk.risk_score) as total_risk, dc(All_Risk.source) as source_count, values(All_Risk.source) as sources
     by All_Risk.risk_object
 | where total_risk > 100 AND source_count > 3
 ```
@@ -205,6 +222,7 @@ Every event indexed counts toward your license. Duplicate inputs (e.g., forwarde
 ```spl
 index=_internal source=*license_usage.log type=Usage | stats sum(b) as bytes by s, st | eval GB=round(bytes/1024/1024/1024,2) | sort -GB
 ```
+Violation rules for ingest licenses: an Enterprise stack under 100 GB/day loses search after 45 warnings in a rolling 60 days; stacks of 100 GB/day or more keep searching; Trial and Dev/Test allow 5 in 30 days, Free 3 in 30 days. Indexing continues in all cases.
 
 **2. Search head memory exhaustion**
 Searches that return millions of rows without aggregation consume search head memory. Always use `stats`, `timechart`, or `head` to limit results.
@@ -226,9 +244,9 @@ $SPLUNK_HOME/bin/splunk btool props list --debug | grep EXTRACT
 
 ## Official Vendor Sources
 Cite and fetch only these domains for Splunk; anything else needs owner vetting.
-- Vendor: Splunk
+- Vendor: Splunk, a Cisco company
 - Domains: `help.splunk.com`, `docs.splunk.com`, `www.splunk.com`
-- Key pages: https://help.splunk.com/en/splunk-enterprise/administer/manage-users-and-security/10.4/install-splunk-enterprise-securely/about-tls-encryption-and-cipher-suites, https://help.splunk.com/en/splunk-enterprise/administer/manage-users-and-security/10.4/secure-splunk-platform-communications-with-transport-layer-security-certificates/post-quantum-cryptography-support-in-splunk-enterprise-10.4
+- Key pages: https://www.splunk.com/en_us/legal/splunk-software-support-policy.html, https://help.splunk.com/en/splunk-enterprise/release-notes-and-updates/release-notes/10.9/whats-new/welcome-to-splunk-enterprise-10.9, https://help.splunk.com/en/splunk-enterprise/release-notes-and-updates/release-notes/10.9/deprecated-features/deprecated-and-removed-in-version-10.9, https://help.splunk.com/en/data-management/splunk-enterprise-admin-manual/10.4/manage-splunk-licenses/about-license-violations, https://help.splunk.com/en/splunk-enterprise/administer/manage-users-and-security/10.4/install-splunk-enterprise-securely/about-tls-encryption-and-cipher-suites, https://help.splunk.com/en/splunk-enterprise/administer/manage-users-and-security/10.4/secure-splunk-platform-communications-with-transport-layer-security-certificates/post-quantum-cryptography-support-in-splunk-enterprise-10.4
 
 ## Post-Quantum Cryptography (PQC)
 
@@ -245,8 +263,12 @@ Read `references/encryption.md` for storage and transport encryption, PQ status,
 
 | Version | Reference | What's version-specific |
 |---|---|---|
-| Splunk 9.4.x | `references/versions/9.4.md` | Federated search improvements, Dashboard Studio maturity, ingest actions, security hardening defaults |
-| Splunk 10.0 | `references/versions/10.0.md` | SPL2, Edge Processor, FIPS 140-3, dataset catalog, Ingest Processor, pipe-first syntax |
+| Splunk 10.9 (latest) | `references/versions/10.9.md` | Python 3.9 removed, no root on Linux, upgrade checks |
+| Splunk 10.4 | `references/versions/10.4.md` | Post-quantum TLS, TLS 1.3 by default, KV Store on MongoDB 8.0 |
+| Splunk 10.0 | `references/versions/10.0.md` | First 10.x release, SPL2 guidance |
+| Splunk 9.4.x (out of support) | `references/versions/9.4.md` | Upgrade planning |
+
+10.2 and 10.6 have no dedicated file; read their release notes. Skip Universal Forwarder 10.6.0 (use 10.6.1 or later) and 10.4.2 (use 10.4.3 or later).
 
 ## Reference Files
 

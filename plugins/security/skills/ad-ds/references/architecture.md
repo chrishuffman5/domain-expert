@@ -29,7 +29,7 @@ NTDS.dit contains several logical tables:
 
 ### Database Size and Performance
 
-- Default page size: 8KB (pre-2025). 32KB in Server 2025 (functional level 10).
+- Page size: 8KB before Server 2025. Server 2025 installs a 32k-capable database that runs in 8k mode until the forest enables the optional 32K pages feature (functional level 2025); in-place upgraded DCs stay 8k.
 - Typical database size: 1-10 GB for most organizations (millions of objects).
 - ESE uses a buffer pool (database cache) in RAM. Size is auto-tuned but can be constrained via `dsamain` registry settings.
 - Transaction logs are 10 MB each. Circular logging is NOT used -- logs are truncated after checkpoint advance and backup.
@@ -245,4 +245,4 @@ dfsrmig /setglobalstate 2  # Redirect
 dfsrmig /setglobalstate 3  # Eliminate
 ```
 
-**Important:** FRS-to-DFSR migration must be completed before raising functional level to 2016+.
+**Important:** Domains at the 2016 or later functional level must use DFSR for SYSVOL. Windows Server 2016 is the last release that supports FRS.

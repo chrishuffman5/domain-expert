@@ -1,6 +1,6 @@
 ---
 name: cloudflare-waf
-description: "Expert agent for Cloudflare WAF. Covers managed rulesets, custom rules (Firewall Rules/WAF Rules), rate limiting, bot management, API Shield, Workers for custom logic, zone configuration, and Cloudflare's edge security platform. WHEN: \"Cloudflare WAF\", \"Cloudflare firewall\", \"Cloudflare managed rules\", \"Cloudflare rate limiting\", \"Cloudflare bot management\", \"API Shield\", \"Cloudflare Workers security\", \"Cloudflare zone\", \"Cloudflare transform rules\"."
+description: "Expert agent for Cloudflare WAF. Covers managed rulesets, custom rules (formerly Firewall Rules), rate limiting, bot management, API Shield, Workers for custom logic, zone configuration, and Cloudflare's edge security platform. WHEN: \"Cloudflare WAF\", \"Cloudflare firewall\", \"Cloudflare managed rules\", \"Cloudflare rate limiting\", \"Cloudflare bot management\", \"API Shield\", \"Cloudflare Workers security\", \"Cloudflare zone\", \"Cloudflare transform rules\"."
 license: MIT
 ---
 
@@ -8,14 +8,16 @@ license: MIT
 
 This skill covers Cloudflare's Web Application Firewall and security platform. It covers Cloudflare WAF (managed rulesets and custom rules), Rate Limiting, Bot Management, API Shield, DDoS Protection, and Cloudflare Workers for custom security logic.
 
+**Product state (as of December 2026):** SaaS, so there is no version to pick. WAF features live in the application security dashboard: **Security > Settings** (turn detections and managed rulesets on), **Security > Security rules** (custom, rate limiting, managed rules), **Security > Web Assets** (API operations and schemas), **Security > Analytics** (events). Firewall Rules is deprecated (migrated to WAF custom rules), the previous rate limiting product is no longer available, and Exposed Credentials Check is deprecated in favor of leaked credentials detection. The Terraform provider is on major version 5 (5.30.0); WAF rules are `cloudflare_ruleset` resources.
+
 ## How to Approach Tasks
 
 1. **Identify the plan tier** -- Free, Pro, Business, Enterprise. Feature availability varies significantly.
 2. **Identify the concern:**
-   - **Managed rulesets** -- Cloudflare OWASP, Cloudflare Managed, attack campaign rulesets
+   - **Managed rulesets** -- Cloudflare Managed, Cloudflare OWASP, Free Managed
    - **Custom rules** -- WAF rules using Wireshark-style expression language
    - **Rate limiting** -- Per-IP, per-user, per-endpoint rate limits
-   - **Bot management** -- Bot Fight Mode vs. Bot Management (Enterprise)
+   - **Bot management** -- Bot Fight Mode, Super Bot Fight Mode, Bot Management (Enterprise)
    - **API Shield** -- API schema validation, JWT validation, rate limiting
    - **Workers** -- Custom security logic at the edge
 
@@ -28,14 +30,14 @@ Internet → Cloudflare Edge (WAF + DDoS + Bot + CDN) → Origin Server
 ```
 
 **Processing order (important for rule interaction):**
-1. DDoS protection (Magic Transit / HTTP DDoS)
-2. Custom WAF rules (Firewall Rules / WAF Rules)
-3. Rate limiting rules
-4. Managed rulesets (Cloudflare OWASP, Cloudflare Managed)
-5. Bot Management score evaluation
-6. API Shield validation
-7. Cache layer
-8. Origin request
+1. IP Access rules (evaluated outside the Ruleset Engine)
+2. HTTP DDoS protection
+3. Custom rules (`http_request_firewall_custom`)
+4. Rate limiting rules (`http_ratelimit`)
+5. Managed Rules (`http_request_firewall_managed`)
+6. Super Bot Fight Mode (`http_request_sbfm`)
+
+A terminating action (Block, any Challenge) stops later phases. Detections (bot score, attack score, leaked credentials, schema profiles) only score requests; act on them in custom or rate limiting rules.
 
 ---
 
@@ -45,59 +47,34 @@ Cloudflare provides managed rule sets maintained by Cloudflare's security team.
 
 ### Available Managed Rulesets
 
-**Cloudflare Managed Ruleset (Free+):**
-- Core protection against common web vulnerabilities
-- SQL injection, XSS, RCE, local file inclusion
-- Automatically updated by Cloudflare
+| Ruleset | Plans | Notes |
+|---|---|---|
+| Cloudflare Managed Ruleset | Pro+ | Cloudflare-maintained signatures for known attacks and zero-days |
+| Cloudflare OWASP Core Ruleset | Pro+ | Score-based implementation of OWASP CRS |
+| Cloudflare Free Managed Ruleset | All | High-impact vulnerabilities; redundant if Managed Ruleset is deployed |
+| Exposed Credentials Check | Pro+ | Deprecated; use leaked credentials detection |
+| Sensitive Data Detection | Enterprise | Response-phase ruleset |
 
-**Cloudflare OWASP Core Rule Set (Pro+):**
-- Based on OWASP ModSecurity CRS
-- Anomaly scoring approach (accumulate points, block at threshold)
-- Configurable paranoia level and anomaly score threshold
-
-**Cloudflare Free Managed Ruleset:**
-- Subset of protection for Free tier
-- Cannot configure individual rules
-
-**Exposed Credential Checks (Pro+):**
-- Compares credentials against known-breached credential databases
-- Flags requests using compromised username/password pairs
-
-**Cloudflare Leaked Credentials Ruleset:**
-- Detects leaked credentials in real-time on login endpoints
+Leaked credentials detection is a traffic detection, not a ruleset: use `cf.waf.credential_check.password_leaked` and related fields in custom or rate limiting rules (all plans, fewer fields on Free).
 
 ### Configuring OWASP Ruleset
 
-```
-Security → WAF → Managed rules → Cloudflare OWASP Core Ruleset
-```
+Turn on in **Security > Settings** (filter by Web application exploits), then tune from **Security rules**.
 
-**Key settings:**
-- **Paranoia Level:** PL1 (default) → PL2 → PL3 → PL4 (most aggressive)
-- **Score threshold:** Tolerate (score > 25), Block (score > 20), Challenge (score > 15)
-- **Action:** Log, Challenge, Block
+- **CRS version:** Cloudflare implements OWASP CRS 3.3.0. The upstream CRS project is on 4.x (4.32.0 tag as of December 2026), so do not assume upstream 4.x rules or tuning guides apply.
+- **Paranoia level:** PL1 (default) to PL4; each level includes the lower ones.
+- **Score threshold:** Low = 60 and higher, Medium = 40 (default), High = 25. A lower number is stricter.
+- **Action:** Log, Block, or a challenge (Non-Interactive, Managed, Interactive).
 
-**Recommendation:** Start at PL1 with score threshold 25. Review logs, then adjust.
+Start at PL1 and the default threshold, review Security Events, then tighten.
 
 ### Rule-Level Configuration
 
-Override specific rules within managed rulesets:
+Override at ruleset, tag or rule level. To skip rules for part of the traffic, create a **WAF exception**: a `skip` rule in `http_request_firewall_managed` with an expression such as `http.request.uri.path eq "/api/search"`, listed before the `execute` rule it skips. Rules are identified by Cloudflare rule IDs; pick them in the rule browser.
 
-```
-Security → WAF → Managed rules → Cloudflare OWASP → Browse rules
-  → Find rule by ID
-  → Override: Disable, Log, Challenge, Block, Skip
-```
+Prefer targeted exceptions to disabling a whole ruleset.
 
-Use rule overrides to disable specific rules generating false positives instead of disabling the entire ruleset.
-
-**Rule exception syntax (expression-based):**
-```
-# Exception: skip OWASP rule 942100 for /api/search endpoint
-# In "Exceptions" tab under managed ruleset configuration
-http.request.uri.path eq "/api/search"
-  → Skip rules: 942100
-```
+**Body inspection:** managed rules inspect the body only up to a plan limit (128 KB on Enterprise). Check `http.request.body.truncated` in custom rules to handle oversized requests.
 
 ---
 
@@ -112,16 +89,16 @@ Custom WAF Rules use Cloudflare's Wireshark-style expression language (Ruleset E
 http.request.uri.path         # URL path
 http.request.uri.query        # Query string
 http.request.headers          # All headers as map
-http.request.headers["X-Custom-Header"]  # Specific header value
+http.request.headers["x-custom-header"]  # Header values (lowercase name)
 http.request.body.raw         # Raw request body
 http.request.body.form        # Form data map
-http.request.body.json        # JSON body
+http.request.body.truncated   # Body exceeded the inspection limit
 http.request.method           # GET, POST, etc.
 http.host                     # Hostname
 ip.src                        # Source IP
-ip.geoip.country              # Country code (US, CN, RU)
+ip.src.country                # Country code (US, CN, RU)
 cf.bot_management.score       # Bot score (1-99, lower = more bot-like)
-cf.threat_score               # Cloudflare threat score
+cf.waf.score                  # WAF attack score (1 = likely malicious)
 
 # Operators
 eq, ne, lt, gt, le, ge        # Comparison
@@ -143,11 +120,11 @@ url_decode(field)             # URL decode
 
 **Block requests from specific countries:**
 ```
-ip.geoip.country in {"CN" "RU" "KP" "IR"}
+ip.src.country in {"CN" "RU" "KP" "IR"}
   → Action: Block
 ```
 
-**Rate limit login endpoint:**
+**Rate limit login endpoint** (a rate limiting rule, not a custom rule):
 ```
 http.request.uri.path eq "/api/v1/auth/login" and http.request.method eq "POST"
   → Rate Limit: 10 requests per minute per IP → Block
@@ -162,11 +139,13 @@ http.user_agent matches "(?i)(scanner|exploit|attack)"
   → Action: Block
 ```
 
-**Challenge suspicious traffic:**
+**Challenge likely attacks** (attack score: Business has one field, Enterprise all):
 ```
-cf.threat_score ge 10 and not ip.src in {203.0.113.0/24}  # Exclude trusted range
-  → Action: Managed Challenge (JS challenge)
+cf.waf.score lt 20 and not ip.src in {203.0.113.0/24}  # Exclude trusted range
+  → Action: Managed Challenge
 ```
+
+Do not write rules on `cf.threat_score`; it is no longer populated and is always 0.
 
 **Protect admin path:**
 ```
@@ -178,30 +157,32 @@ not ip.src in $trusted_ips_list   # IP List reference
 **Skip WAF for trusted monitoring:**
 ```
 ip.src in {1.2.3.4 5.6.7.8}   # Monitoring service IPs
-  → Action: Skip (bypass all WAF rules)
+  → Action: Skip (select the remaining rules and phases to bypass)
 ```
 
 ### Custom Rules Actions
 
 | Action | Behavior |
 |---|---|
-| Block | Return 403 (or custom error page) |
-| Challenge (Managed) | Cloudflare JS/CAPTCHA challenge |
-| JS Challenge | JavaScript challenge (less friction than CAPTCHA) |
-| Log | Record in logs, allow request |
-| Skip | Bypass specific rulesets or all rules |
-| Interactive Challenge | CAPTCHA challenge |
-| Rewrite | Rewrite request URL or headers |
-| Redirect | Redirect to URL |
+| Block | Return 403 or a custom response |
+| Managed Challenge | Cloudflare picks the challenge type |
+| Non-Interactive Challenge (`js_challenge`) | Browser solves it automatically |
+| Interactive Challenge (`challenge`) | Visitor must interact |
+| Skip | Bypass remaining rules, phases or specific products |
+| Log | Record and continue (Enterprise only) |
+
+Rewrites and redirects are Rules products (Transform Rules, Redirect Rules), not custom rule actions.
+
+Custom rule limits: Free 5, Pro 20, Business 100, Enterprise 1,000. Regex (`matches`) needs Business or higher.
 
 ---
 
 ## Rate Limiting
 
-### Rate Limiting v2 (Current)
+### Rate Limiting Rules
 
 ```
-Security → WAF → Rate limiting rules → Create rule
+Security > Security rules > Create rule > Rate limiting rules
 ```
 
 **Rule configuration:**
@@ -210,68 +191,55 @@ Name: Login brute force protection
 Match: http.request.uri.path eq "/api/auth/login"
        AND http.request.method eq "POST"
 Rate: 5 requests / 1 minute
-Characteristics:
-  - IP address (per source IP)
-  - [optional] Header value (cf-connecting-ip for behind-proxy scenarios)
+Characteristics: IP
 Action: Block
-Duration: 10 minutes (block duration after threshold)
+Duration: 10 minutes
 ```
 
-**Counting characteristics:**
-- `IP`: Per source IP (default)
-- `IP with NAT support`: Uses cf-connecting-ip when behind NAT
-- `Header`: Per specific header value (e.g., per API key)
-- `Cookie`: Per session cookie value
-- `Query parameter`: Per specific query string value
-- `AS number`: Per autonomous system (ISP-level)
-- `Country`: Per country code
-- `JA3 fingerprint`: Per TLS fingerprint (catches rotating IPs with same TLS client)
+**Plan limits** (check before designing):
 
-**Mitigation timeout:** How long to block after threshold exceeded (60 seconds to 1 day).
+| | Free | Pro | Business | Enterprise (app security) |
+|---|---|---|---|---|
+| Rules | 1 | 2 | 5 | per contract (up to 100) |
+| Counting period | 10 s | up to 1 min | up to 10 min | up to 65,535 s |
+| Mitigation timeout | 10 s | up to 1 h | up to 1 day | up to 1 day |
+| Expression fields | Path, Verified Bot | adds Host, URI, Full URI, Query | adds Method, IP, User Agent | request and header fields |
+| Characteristics | IP | IP | IP, IP with NAT support | IP, IP with NAT support; more with Advanced Rate Limiting |
+
+Advanced Rate Limiting (paid add-on) adds header, cookie, query, ASN, country, path, JA3/JA4, JSON/body/form values, custom expressions and complexity-based (score) limiting.
+
+Counters are kept per data center (`cf.colo.id` is implicit), and enforcement can lag a few seconds, so limits are not exact.
 
 ---
 
 ## Bot Management
 
-### Bot Fight Mode (Free - Business)
+### Bot Fight Mode (Free)
 
-Simple bot protection using Cloudflare's ML classification:
-- Blocks known bad bots
-- Challenges suspected automated traffic with JS challenges
-- No configuration options — on/off per zone
+On/off toggle that issues computationally expensive challenges to traffic matching known bot patterns. It runs outside the Ruleset Engine, so custom rules cannot skip it.
 
-Enable: Security → Bots → Bot Fight Mode → On
+### Super Bot Fight Mode (Pro, Business, Enterprise without Bot Management)
 
-### Bot Management (Enterprise)
+Configurable actions for definitely automated, likely automated and verified bot traffic. Exempt traffic with a custom rule using Skip > Super Bot Fight Mode. If you use Cloudflare Tunnel, keep Definitely Automated set to Allow or tunnels might fail.
 
-Full-featured bot protection with:
-- **Bot score (1-99):** ML-based score. 1 = definitely bot, 99 = definitely human.
-- **Verified bots:** Known good bots (Googlebot, etc.) are pre-verified
-- **Bot tags:** Category labels (search engine crawler, marketing bot, AI scraper, etc.)
+### Bot Management (Enterprise add-on)
 
-**Using bot score in WAF rules:**
+- **Bot score (1-99):** 1 = likely a bot, 99 = likely human.
+- **Verified bots:** known good bots; `cf.bot_management.verified_bot`, category in `cf.verified_bot_category`.
+
+**Using bot score in WAF rules** (put the verified bot exception first):
 ```
-# Block low-score bots
+cf.bot_management.verified_bot
+  → Action: Skip
+
 cf.bot_management.score lt 10
   → Action: Block
 
-# Challenge borderline traffic
 cf.bot_management.score lt 30 and cf.bot_management.score ge 10
   → Action: Managed Challenge
-
-# Allow verified bots (search engines)
-cf.bot_management.verified_bot eq true
-  → Action: Skip
 ```
 
-**AI scraper blocking:**
-```
-# Block AI scrapers (OpenAI, Common Crawl, etc.)
-cf.bot_management.ja3_hash in $known_ai_scrapers or
-http.user_agent contains "GPTBot" or
-http.user_agent contains "CCBot"
-  → Action: Block
-```
+**AI crawlers and agents:** use the AI bot policies in Security Settings (separate actions for Search, Agent and Training behaviors) instead of hand-maintained user agent lists.
 
 ---
 
@@ -279,57 +247,36 @@ http.user_agent contains "CCBot"
 
 API Shield provides API-specific security for Cloudflare zones.
 
+Most API Shield features need the paid add-on on an Enterprise plan. Schema validation is also available with limits on every plan (Free: 100 saved endpoints, 5 schemas, Block only).
+
 ### Schema Validation
 
-Upload OpenAPI schema → Cloudflare validates all API requests against schema:
-
-```
-Security → API Shield → Schema Validation → Add Schema
-  → Upload openapi.yaml
-  → Select API base path: /api/v1
-  → Validation action: Log (initially) → Block (after tuning)
-```
-
-**Validation checks:**
-- Request path matches defined endpoints
-- HTTP method allowed for endpoint
-- Required parameters present
-- Parameter values match defined types/formats
-- Body schema conforms to defined structure
+Upload an OpenAPI schema under **Security > Web Assets > Schema validation**. Version 2.0 is current. It adds an always-on detection (`cf.schema_validation.uploaded.violated`) that does not mitigate by itself: review in Profile Analysis, then enforce with a custom rule (Log first, then Block).
 
 ### JWT Validation
 
-Validate JWTs at the edge before requests reach origin:
+Add a token configuration in **Security > Settings** (filter API abuse): token location (header or cookie) and the issuer's verification keys (JWKS). Then act on the result with a WAF custom rule, for example require a valid token:
 
 ```
-Security → API Shield → JWT Validation → Add configuration
-  → Token locations: Header (Authorization: Bearer), Cookie, Query parameter
-  → JWKS endpoint: https://auth.example.com/.well-known/jwks.json
-  → Required claims: exp, iss (https://auth.example.com)
-  → Action: Block (if invalid) / Log (if expired)
+not any(cf.api_gateway.tokens.valid[*] == "<TOKEN_CONFIGURATION_ID>")
+  → Action: Block
 ```
 
-**Benefits:** Offload JWT validation from application servers. Invalid/expired tokens blocked at edge without hitting backend.
+Keys are not fetched from a JWKS URL automatically. Update the configuration on key rotation, or sync it with a Worker.
 
-### API Rate Limiting via API Shield
+### Per-Endpoint Rate Limits
 
-Configure per-endpoint, per-authenticated-user rate limits:
-
-```
-Security → API Shield → API Rate Limiting
-  → Endpoint: POST /api/v1/orders
-  → Threshold: 100 requests per minute
-  → Identifier: JWT sub claim (per user)
-```
+**Volumetric Abuse Detection** recommends a per-session rate limit for each API operation; review the recommendations under **Security > Web Assets > Operations** and enforce them with rate limiting rules.
 
 ### mTLS (Mutual TLS)
 
 Require client certificates for API-to-API or IoT-to-cloud communication:
 
+Issue client certificates under **SSL/TLS > Client Certificates**, enable mTLS for the hostname, and enforce with a rule; without the rule nothing is blocked:
+
 ```
-SSL/TLS → Client Certificates → Enable mTLS
-  → Generate or upload CA certificate
-  → Apply to hostname/path: *.api.example.com
+http.host eq "api.example.com" and not cf.tls_client_auth.cert_verified
+  → Action: Block
 ```
 
 ---
@@ -414,16 +361,9 @@ export default {
 
 ## Zone Configuration for Security
 
-### Security Level
+### Under Attack Mode
 
-Security → Settings → Security Level:
-- **Essentially Off:** Only block explicitly defined threats
-- **Low:** Less aggressive (more legitimate traffic, some bots pass)
-- **Medium:** Default protection
-- **High:** Aggressive (more challenges, some legitimate traffic challenged)
-- **I'm Under Attack!:** Maximum protection (all visitors get JS challenge)
-
-Use "I'm Under Attack!" mode during active DDoS incidents. Returns to normal after attack subsides.
+Security Level no longer has selectable Low/Medium/High tiers. It is now only used to turn **Under Attack mode** (a Managed Challenge for visitors) on or off, via the new dashboard, API or Terraform. Enable it only during an L7 DDoS attack; scope it with a configuration rule so APIs are not challenged.
 
 ### HTTPS / TLS Settings
 
@@ -431,7 +371,7 @@ SSL/TLS → Overview:
 - **Flexible:** Cloudflare to origin is HTTP (do not use — insecure)
 - **Full:** Cloudflare to origin is HTTPS with any certificate (use if self-signed)
 - **Full (Strict):** Cloudflare to origin requires valid certificate (recommended)
-- **Strict:** Cloudflare to origin requires Cloudflare-issued or CA-trusted cert
+- **Strict (SSL-Only Origin Pull):** Enterprise; always connects to the origin over HTTPS, even for HTTP visitor requests
 
 **Minimum TLS version:** SSL/TLS → Edge Certificates → Minimum TLS Version → TLS 1.2
 
@@ -442,26 +382,20 @@ SSL/TLS → Overview:
 ## Common Issues
 
 **False positives from managed rulesets:**
-- Review blocked requests in Security → Events
-- Filter by: Rule ID that triggered
-- Create exception in Managed Ruleset: Rules → Exceptions → Add exception based on expression
-- Use targeted exceptions (specific path + rule) not global rule disable
+- Review blocked requests in Security Events and filter by rule ID
+- Add a WAF exception (expression + specific rules) rather than disabling the ruleset
 
 **WAF rules not triggering for API traffic:**
-- API requests with `Content-Type: application/json` — ensure body inspection is enabled
-- For JSON body scanning: enable `cf.waf.payload_encoding.json` in ruleset settings
-- Verify request is matching the expected URI path expression
+- Confirm the expression matches the path (field values are case-sensitive for `eq`)
+- Check `http.request.body.truncated` for large bodies
+- Same-zone Worker or Snippet subrequests are not evaluated by custom or managed rules
 
-**Bot Management interfering with legitimate automation:**
-- Add exceptions for known good automation: ip.src in {automation_ip_list}
-- For API tokens: check cf.bot_management.score threshold — automation often scores low
-- Use JA3 fingerprint to allowlist specific TLS client signatures
-- Enable Verified Bots exceptions: cf.bot_management.verified_bot eq true → Skip
+**Bot protection interfering with legitimate automation:**
+- Bot Management / SBFM: add a Skip rule for known sources (IP list, mTLS, verified bots); automation often scores low
+- Bot Fight Mode cannot be skipped: turn it off or move to Super Bot Fight Mode
 
-**Rate limiting incorrectly counting behind load balancers:**
-- If origin servers are behind load balancer, source IPs may be load balancer IPs
-- Use `cf-connecting-ip` header characteristic instead of `IP`
-- Or use customer-facing IP from X-Forwarded-For header
+**Rate limiting behind a proxy in front of Cloudflare:**
+- `ip.src` is then the proxy address; count on a header or another characteristic (Advanced Rate Limiting)
 
 ## Official Vendor Sources
 Cite and fetch only these domains for Cloudflare WAF; anything else needs owner vetting.

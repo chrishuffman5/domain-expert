@@ -10,7 +10,7 @@ Deep technical reference for Microsoft Entra ID internals, authentication flows,
 
 An Entra ID tenant is an isolated instance of the directory:
 - **Isolation boundary** -- Each tenant is fully isolated. No data leakage between tenants.
-- **Object limit** -- 50,000 objects by default (extendable to 300,000+ with custom domain verification, or unlimited with P1/P2)
+- **Object limit** -- 50,000 directory objects without a verified domain, 300,000 with one; more requires a support request. New tenants are capped at 600 objects for the first two days
 - **Multi-geo** -- Tenant data location determined at creation. Data residency options for EU, US, and other regions.
 - **Initial domain** -- `<tenantname>.onmicrosoft.com` (cannot be changed after creation)
 - **Tenant ID** -- Immutable GUID assigned at creation
@@ -61,7 +61,7 @@ Client --> Entra ID /authorize
   |-- Tokens issued
 ```
 
-Password Hash Sync: Entra Connect syncs a SHA-256 hash of the MD4 hash of the password. The original password never leaves on-premises. Sync interval: every 2 minutes.
+Password Hash Sync: the agent salts the MD4 hash and runs PBKDF2 with 1,000 iterations of HMAC-SHA256 before sending it. Neither the password nor the raw MD4 hash leaves on-premises. Sync interval: every 2 minutes.
 
 ### Hybrid Authentication with PTA
 
@@ -92,10 +92,10 @@ For domain-joined devices using PHS or PTA:
 
 | Token | Format | Lifetime | Storage |
 |---|---|---|---|
-| **ID Token** | JWT | 1 hour (not configurable) | In-memory (SPA) or session cookie (web app) |
-| **Access Token** | JWT (v1 or v2) | Default 60-90 min (configurable via token lifetime policy) | In-memory or cache |
-| **Refresh Token** | Opaque | 90 days (sliding window, revoked on password change) | Secure storage (MSAL cache) |
-| **Primary Refresh Token (PRT)** | Opaque | 14 days | Device-bound, TPM-protected |
+| **ID Token** | JWT | 1 hour by default | In-memory (SPA) or session cookie (web app) |
+| **Access Token** | JWT (v1 or v2) | Random 60-90 min by default (2 hours for Teams/Microsoft 365 clients in tenants without CA) | In-memory or cache |
+| **Refresh Token** | Opaque | 90 days; 24 hours for SPA redirect URIs and email OTP; some federated sign-ins 12 hours. Not configurable, revocable | Secure storage (MSAL cache) |
+| **Primary Refresh Token (PRT)** | Opaque | 90 days, renewed while the device is in use | Device-bound, TPM-protected |
 
 ### Primary Refresh Token (PRT)
 
@@ -114,7 +114,7 @@ CAE enables near-real-time token revocation:
 - Resource providers (Exchange, SharePoint, Teams, Graph) subscribe to critical events from Entra ID
 - Events: user disabled, password changed, MFA requirement added, admin revoke
 - Resource provider rejects current access tokens when critical events occur
-- CAE-capable tokens have a 24-hour lifetime (instead of 60-90 min) but can be revoked instantly
+- CAE sessions use long-lived access tokens, up to 28 hours, revoked on critical events; configurable token lifetime policy is not honored for them
 
 ---
 
@@ -149,18 +149,25 @@ The source anchor is the immutable identifier linking on-prem AD objects to Entr
 - **Legacy:** `objectGUID` (direct use, older deployments)
 - **Cannot be changed** after initial sync without recreating the object
 
-### Cloud Sync vs. Entra Connect
+### Cloud Sync vs. Entra Connect Sync
 
-| Capability | Entra Connect | Cloud Sync |
+| Capability | Connect Sync | Cloud Sync |
 |---|---|---|
 | Architecture | On-premises server | Lightweight cloud-managed agent |
-| Multi-forest | Supported (complex) | Supported (simplified) |
-| Filtering | OU, domain, attribute, group | OU, attribute |
-| Password writeback | Supported | Supported |
-| Device writeback | Supported | Not supported |
-| Exchange hybrid | Supported | Limited |
-| Custom sync rules | Full rule editor | Scoping filters, attribute mapping |
-| HA | Staging server | Multiple agents (active-active) |
+| Disconnected forests | No | Yes |
+| Device sync for hybrid join | Yes | Yes (enable separately) |
+| Password hash sync / writeback | Yes | Yes |
+| Device writeback | Yes | No (use cloud Kerberos trust) |
+| Exchange hybrid attributes | Yes | Yes |
+| Cloud-to-AD group provisioning | No | Yes |
+| Custom sync rules | Full rule editor | Expression builder |
+| Attribute-based filtering | Full | Limited |
+| Cross-forest references, merging attributes across sources | Yes | No |
+| Scale per domain | No stated limit | 150,000 objects |
+| Group members synced | 250,000 | 50,000 |
+| HA | Staging server | Multiple active agents |
+
+Source: https://learn.microsoft.com/en-us/entra/identity/hybrid/cloud-sync/connect-to-cloud-sync-decision-guide
 
 ---
 
@@ -218,18 +225,14 @@ GET /identityProtection/riskDetections
 
 ## Licensing Tiers
 
-| Feature | Free | P1 | P2 | Governance |
+| Feature | Free | P1 | P2 | ID Governance / Suite |
 |---|---|---|---|---|
-| SSO (unlimited apps) | Yes | Yes | Yes | Yes |
 | MFA (security defaults) | Yes | Yes | Yes | Yes |
 | Conditional Access | No | Yes | Yes | Yes |
+| Dynamic groups, application proxy, Connect Health, password writeback | No | Yes | Yes | Yes |
 | PIM | No | No | Yes | Yes |
-| Identity Protection | No | No | Yes | Yes |
-| Access Reviews | No | No | Yes | Yes |
-| Entitlement Management | No | No | Yes | Yes |
-| Lifecycle Workflows | No | No | No | Yes |
-| Dynamic Groups | No | Yes | Yes | Yes |
-| Application Proxy | No | Yes | Yes | Yes |
-| Entra Connect Health | No | Yes | Yes | Yes |
-| Self-Service Password Reset | Limited | Yes | Yes | Yes |
-| Password Writeback | No | Yes | Yes | Yes |
+| ID Protection risk policies | No | No | Yes | Suite (ID Governance alone: see licensing docs) |
+| Access reviews and entitlement management (core) | No | No | Yes | Yes |
+| Advanced access reviews and entitlement management, Lifecycle Workflows | No | No | No | Yes |
+
+ID Governance and Suite are add-ons with their own prerequisites. Microsoft 365 E3 includes P1; E5 includes P2; E7 includes the Entra Suite. Agent identity features may require Microsoft Agent 365. Check https://learn.microsoft.com/en-us/entra/fundamentals/licensing before quoting entitlements.

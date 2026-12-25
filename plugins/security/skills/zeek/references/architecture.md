@@ -65,11 +65,15 @@ Zeek identifies protocols dynamically without relying solely on port numbers. DP
 3. When a signature matches, the corresponding protocol analyzer is activated
 4. Once the protocol is identified, the analyzer generates protocol-specific events
 
-**Why this matters:** A web server running on port 8888 is detected as HTTP. SSH on a non-standard port is identified as SSH. DPD failures are logged to `dpd.log`.
+**Why this matters:** A web server running on port 8888 is detected as HTTP. SSH on a non-standard port is identified as SSH. Analyzer confirmations and violations are logged to `analyzer.log` (which replaced `dpd.log` in 8.0).
 
 ## Cluster Deployment
 
 For high-throughput environments, Zeek supports a cluster architecture that distributes load across multiple processes.
+
+**Cluster backend:** zeekctl uses ZeroMQ by default since 8.1. Broker is deprecated (`ClusterBackend = Broker` still selects it in `zeekctl.cfg`). ZeroMQ traffic is encrypted with CURVE from 8.2: zeekctl sets up keys automatically for multi-node clusters, and `cluster_backend_zeromq.use_curve_encryption = 1` forces it on. In 8.1 it is cleartext.
+
+On Linux, 9.0 also offers a declarative `zeek.conf` with `zeek-systemd-generator` as an alternative to zeekctl.
 
 ### Cluster Node Types
 
@@ -233,7 +237,6 @@ Zeek loads scripts in this order:
 # /etc/zeek/site/local.zeek
 
 # Load all default scripts
-@load misc/scan
 @load misc/detect-traceroute
 @load misc/find-checksum-offloading
 @load frameworks/software/vulnerable
@@ -300,12 +303,12 @@ NOTICE([$note=Notice::Policy,        # Notice type (required)
 
 **Notice suppression (deduplication):**
 ```zeek
-# Suppress same notice+identifier for 1 hour
-redef Notice::policy += {
-    [$pred(n: Notice::Info) = { return n$note == MyDetections::Suspicious_DNS_Query; },
-     $action = Notice::ACTION_LOG,
-     $suppress_for = 1hr]
-};
+# Suppress the same notice+identifier for 1 hour
+hook Notice::policy(n: Notice::Info)
+{
+    if ( n$note == MyDetections::Suspicious_DNS_Query )
+        n$suppress_for = 1hr;
+}
 ```
 
 ## Log Rotation and Management
@@ -371,7 +374,8 @@ type Header = unit {
 import CustomProto;
 
 protocol analyzer CustomProto over TCP:
-    parse with CustomProto::Message;
+    parse with CustomProto::Message,
+    port 9999/tcp;
 
 on CustomProto::Message -> event custom_proto_message(
     $conn,
@@ -407,20 +411,23 @@ spicyz -o custom_proto.hlto custom_proto.spicy custom_proto.evt
 ```yaml
 # filebeat.yml
 filebeat.inputs:
-  - type: log
+  - type: filestream        # the older `log` input is deprecated
+    id: zeek-logs
     paths:
       - /var/log/zeek/current/conn.log
       - /var/log/zeek/current/dns.log
       - /var/log/zeek/current/http.log
       - /var/log/zeek/current/ssl.log
       - /var/log/zeek/current/files.log
-    json.keys_under_root: true
-    json.add_error_key: true
+    parsers:
+      - ndjson:
+          target: ""
+          add_error_key: true
     fields:
       source: zeek
       environment: production
 
-# Use Zeek module for automatic parsing
+# Alternative: the Zeek module for automatic parsing (use this or the input above, not both)
 filebeat.modules:
   - module: zeek
     connection: { enabled: true }
@@ -491,17 +498,10 @@ tail /var/log/zeek/current/reporter.log
 ```zeek
 # local.zeek performance tuning
 
-# Reduce maximum payload analysis for non-critical protocols
-redef HTTP::max_response_body_size = 1024 * 100;   # 100KB max HTTP body
-redef HTTP::max_request_body_size = 1024 * 100;
-
 # Disable file extraction for all files (enable only for specific MIME types)
 # Do not load frameworks/files/hash-all-files on high-throughput links
 
-# Increase connection table size
-redef Connection::max_entries = 5000000;
-
-# Reduce TCP content gap logging (reduce noise on high-loss segments)
+# Only when checksum offloading on the capture NIC produces bad checksums
 redef ignore_checksums = T;   # Skip checksum validation
 ```
 
@@ -518,12 +518,13 @@ ps aux | grep zeek | awk '{print $6, $11}'
 # - Script-level global table sizes
 ```
 
-## Zeek 6.x Features (Current)
+## Zeek 9.0 Changes (current LTS)
 
-- **Improved cluster communication** -- More efficient inter-node messaging
-- **Enhanced Spicy integration** -- More stable and production-ready custom parsers
-- **WebSocket support** -- Native WebSocket protocol analysis
-- **Improved HTTP/2** -- Better coverage of HTTP/2 protocol features
-- **JA4 support** -- JA4 TLS fingerprinting (via package or built-in in newer versions)
-- **Improved DNS** -- Better handling of DNS-over-HTTPS detection indicators
-- **OpenTelemetry** -- Optional metrics export for observability
+- ZeroMQ is the default cluster backend; Broker is deprecated, and Broker's legacy WebSocket server is removed (use `Cluster::listen_websocket()`).
+- New UDP packet source for VXLAN/GENEVE mirror traffic (`zeek -i udp::0.0.0.0:4789:vxlan`).
+- `zeek.conf` and `zeek-systemd-generator` for systemd-managed single- and multi-host deployments.
+- New `ntp_control.log`, `ntp_private.log` and `multicast_participants.log`; a ZIP analyzer (not registered by default).
+- New TLS events for Encrypted Client Hello and `signature_algorithms_cert`.
+- The Management Framework is discontinued; official FreeBSD support is reduced to community patches.
+
+Source: https://github.com/zeek/zeek/blob/master/NEWS

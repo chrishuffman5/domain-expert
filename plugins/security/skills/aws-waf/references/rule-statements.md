@@ -76,11 +76,15 @@ statement {
 ```
 
 **Rate-based rule with custom key:**
+
+Minimum `limit` is 10. `evaluation_window_sec` accepts 60, 120, 300 (default) or 600.
+
 ```hcl
 statement {
   rate_based_statement {
-    limit              = 100
-    aggregate_key_type = "CUSTOM_KEYS"
+    limit                 = 100
+    evaluation_window_sec = 300
+    aggregate_key_type    = "CUSTOM_KEYS"
     
     custom_key {
       header {
@@ -96,7 +100,10 @@ statement {
       byte_match_statement {
         search_string         = "/api/"
         field_to_match { uri_path {} }
-        text_transformation { priority = 0; type = "NONE" }
+        text_transformation {
+          priority = 0
+          type     = "NONE"
+        }
         positional_constraint = "STARTS_WITH"
       }
     }

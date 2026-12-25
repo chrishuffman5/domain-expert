@@ -222,22 +222,20 @@ Local Ariel storage (if distributed search enabled)
 
 ### High Availability
 
-QRadar HA provides failover for the Console component:
+QRadar HA pairs a primary host with a secondary host that takes over on failure:
 
-- **Active/Passive** -- Primary Console and standby Console
-- **Shared IP** -- Virtual IP address fails over with the Console
-- **Data replication** -- Ariel data, configuration, and offense state replicated
-- **Automatic failover** -- Detects primary failure and promotes standby
-- **Manual failback** -- Requires admin intervention to restore primary
+- **Active/Passive** -- The secondary stands by while the primary runs
+- **Virtual IP** -- The cluster address moves with the active host
+- **Data replication** -- Data and configuration are kept in sync between the pair
+- **Manual failback** -- Plan the administrator steps to restore the primary
 
-**HA does NOT cover:**
-- Event Processors (deploy multiple EPs for redundancy)
-- Flow Processors (deploy multiple FPs)
-- Data Nodes (use Ariel distributed search for redundancy)
+Confirm in the IBM HA guide for your release which appliance types can be paired. Data Nodes add capacity and search performance; do not treat them as backups.
 
 ## Capacity Planning
 
 ### EPS Sizing
+
+Appliance models and ratings change between hardware generations and releases. Treat these figures as rough orientation and size from IBM's current appliance specifications.
 
 | Component | Max EPS (approximate) |
 |---|---|
