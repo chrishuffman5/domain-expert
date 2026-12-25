@@ -299,7 +299,7 @@ Run `terraform refresh` when moving from `nios` 1.x to 2.x so state picks up UUI
 ## Official Vendor Sources
 Cite and fetch only these domains for Infoblox; anything else needs owner vetting.
 - Vendor: Infoblox
-- Domains: `docs.infoblox.com`, `devdocs.infoblox.com`, `www.infoblox.com`
+- Domains: `docs.infoblox.com`, `devdocs.infoblox.com`, `www.infoblox.com`, `github.com/infobloxopen`
 - Key pages: https://docs.infoblox.com/space/nios90/280266998/SSL+and+TLS+Protocols, https://docs.infoblox.com/space/nios91x/2397471417/set+ssl_tls_protocols, https://docs.infoblox.com/download/attachments/15433773/Infoblox%20NIOS%20WAPI%209.x%20Reference%20Guide.pdf
 
 ## Post-Quantum Cryptography (PQC)

@@ -171,7 +171,7 @@ DENT platforms and software power networking for Amazon's Just Walk Out Technolo
 ## Official Vendor Sources
 Cite and fetch only these domains for DENT; anything else needs owner vetting.
 - Vendor: DENT project (Linux Foundation)
-- Domains: `dent.dev`, `docs.dent.dev`
+- Domains: `dent.dev`, `docs.dent.dev`, `www.debian.org` (base OS)
 - Key pages: https://docs.dent.dev/, https://docs.dent.dev/PlatformConfigurations/POEManagement.html, https://docs.dent.dev/PlatformConfigurations/IEEE802.1xPortBasedAuthentication.html, https://dent.dev/category/announcements/
 
 ## Post-Quantum Cryptography (PQC)

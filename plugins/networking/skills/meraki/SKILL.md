@@ -13,7 +13,7 @@ This skill covers Cisco Meraki cloud-managed networking across all product famil
 | Item | Current | Source |
 |---|---|---|
 | Dashboard API | v1; OpenAPI spec release 1.77.0 (2 December 2026) | https://github.com/meraki/openapi |
-| Python SDK `meraki` | 4.7.0 stable on PyPI, Python 3.11+; 4.8.0 betas tagged | https://pypi.org/project/meraki/ |
+| Python SDK `meraki` | 4.7.0 stable on PyPI, Python 3.11+; 4.8.0 betas tagged | https://github.com/meraki/dashboard-api-python/tags |
 | MR firmware | Recommended Release MR 32.2.6 (default for new networks); Generally Available (newest) MR 33.1.4 | https://documentation.meraki.com/Wireless/Product_Information/Compatibility_and_Firmware/MR_Firmware_Release_Status_and_Nomenclature |
 | MX firmware | The API documents MX 26.2 features (such as eBGP options). Read the recommended build from Organization > Firmware Upgrades | https://github.com/meraki/openapi |
 
@@ -417,7 +417,7 @@ Check which model the organization uses (Organization > License Info) before quo
 ## Official Vendor Sources
 Cite and fetch only these domains for Cisco Meraki; anything else needs owner vetting.
 - Vendor: Cisco Meraki (Cisco Systems)
-- Domains: `documentation.meraki.com`, `developer.cisco.com/meraki`, `meraki.cisco.com`, `www.cisco.com`, `blogs.cisco.com`
+- Domains: `documentation.meraki.com`, `developer.cisco.com/meraki`, `meraki.cisco.com`, `www.cisco.com`, `blogs.cisco.com`, `github.com/meraki`
 - Key pages: https://documentation.meraki.com/Platform_Management/Dashboard_Administration/Design_and_Configure/Architectures_and_Best_Practices/Cisco_Meraki_Best_Practice_Design/Meraki_Cloud_Architecture, https://documentation.meraki.com/Platform_Management/Product_Information/Compatibility_and_Firmware/Firmware_Upgrades/Meraki_Device-to-Cloud_Connectivity_-_FIPS, https://www.cisco.com/c/dam/en_us/about/doing_business/trust-center/docs/quantum-safe-communications-roadmap.pdf
 
 ## Post-Quantum Cryptography (PQC)

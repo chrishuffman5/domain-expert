@@ -198,7 +198,7 @@ Key modules: `eos_command`, `eos_config`, `eos_facts`, `eos_vlans`, `eos_bgp_glo
 ## Official Vendor Sources
 Cite and fetch only these domains for Arista EOS; anything else needs owner vetting.
 - Vendor: Arista Networks
-- Domains: `www.arista.com`, `arista.com`
+- Domains: `www.arista.com`, `arista.com`, `github.com/aristanetworks`
 - Key pages: https://www.arista.com/en/um-eos/eos-user-security, https://www.arista.com/en/um-eos/eos-session-management-commands, https://www.arista.com/en/um-eos/eos-control-plane-security
 
 ## Post-Quantum Cryptography (PQC)

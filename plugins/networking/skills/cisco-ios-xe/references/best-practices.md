@@ -98,13 +98,18 @@ interface range GigabitEthernet1/0/25 - 48
 5. `show redundancy states` -- verify SSO state
 6. `show switch` -- stack health (stacked switches)
 
-### ISSU (Stacked Switches)
+### Install-Mode Upgrade
 ```
-request platform software package install switch all file flash:<image>.bin
-show install log detail
+install add file flash:<image>.bin activate commit
 show install summary
-install commit
 ```
+The switch reloads. The older `request platform software package install` commands are deprecated since 16.10.1.
+
+### ISSU (Dual Supervisors, Install Mode Only)
+```
+install add file bootflash:<image>.bin activate issu commit
+```
+Catalyst 9200 and 9300 do not support ISSU, so plan a reload window for stacks.
 
 ### Post-Upgrade Verification
 ```

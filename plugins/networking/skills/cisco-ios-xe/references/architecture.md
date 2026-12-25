@@ -100,7 +100,7 @@ telemetry ietf subscription 101
 | Plane | Technology | Function |
 |---|---|---|
 | Management | Catalyst Center | Intent, automation, assurance |
-| Control | LISP (RFC 6830) | EID-to-RLOC mapping database |
+| Control | LISP (RFC 9300) | EID-to-RLOC mapping database |
 | Data | VXLAN (RFC 7348) | Overlay encapsulation (UDP 4789) |
 | Policy | CTS/TrustSec (SGT) | Group-based policy enforcement |
 

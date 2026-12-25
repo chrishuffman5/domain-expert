@@ -425,7 +425,7 @@ Use for: Database load balancing, MQTT, custom TCP protocols, DNS (UDP).
 ## Official Vendor Sources
 Cite and fetch only these domains for NGINX; anything else needs owner vetting.
 - Vendor: F5 / NGINX (TLS comes from the linked OpenSSL: `openssl-library.org`)
-- Domains: `nginx.org`, `docs.nginx.com`, `blog.nginx.org`, `github.com/nginx`
+- Domains: `nginx.org`, `docs.nginx.com`, `blog.nginx.org`, `github.com/nginx`, `github.com/kubernetes/ingress-nginx` (the separate community controller)
 - Key pages: https://nginx.org/en/docs/http/ngx_http_ssl_module.html, https://nginx.org/en/docs/http/ngx_http_proxy_module.html, https://blog.nginx.org/blog/pqc-nginx
 
 ## Post-Quantum Cryptography (PQC)

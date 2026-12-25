@@ -333,7 +333,7 @@ retry_policy:
 ## Official Vendor Sources
 Cite and fetch only these domains for Envoy; anything else needs owner vetting.
 - Vendor: Envoy Proxy project (CNCF); embedded TLS library: BoringSSL (Google)
-- Domains: `www.envoyproxy.io`, `github.com/envoyproxy`, `boringssl.googlesource.com`
+- Domains: `www.envoyproxy.io`, `github.com/envoyproxy`, `boringssl.googlesource.com`, `docs.aws.amazon.com` (App Mesh end of support only)
 - Key pages: https://www.envoyproxy.io/docs/envoy/latest/intro/arch_overview/security/ssl, https://www.envoyproxy.io/docs/envoy/latest/api-v3/extensions/transport_sockets/tls/v3/common.proto, https://www.envoyproxy.io/docs/envoy/v1.40.0/version_history/v1.40/v1.40.0
 - Control planes are cited only for their own products: HashiCorp Consul (`developer.hashicorp.com`), Red Hat OpenShift Service Mesh (`docs.redhat.com`).
 
