@@ -224,6 +224,9 @@ NTLM is weaker than Kerberos. Audit it with the Group Policy settings "Network s
 **9. Ignoring driver and firmware updates**
 Third-party drivers are the leading cause of BSODs. Keep storage controller, NIC, and GPU drivers current. Verify HVCI compatibility before enabling VBS.
 
+**10. Leaving IIS or ASP.NET servers on pre-December 2026 updates**
+CVE-2026-142748 (.NET Framework, actively exploited) and CVE-2026-105519 (IIS) need two separate updates and a full reboot. Replace ASP.NET machine keys if compromise is suspected. Read the IIS section of `references/best-practices.md` before advising on any IIS server.
+
 **10. Not testing patch rollbacks**
 Always test cumulative updates in a pilot ring before production deployment. Maintain a documented rollback procedure using `wusa /uninstall /kb:XXXXXXX` or DISM.
 
@@ -269,7 +272,7 @@ Load these when you need deep knowledge for a specific area:
 
 - `references/architecture.md` -- NT kernel internals, boot process, registry, storage stack, networking stack, security architecture. Read for "how does X work" questions.
 - `references/diagnostics.md` -- Event log analysis, performance counters, Get-Counter, WinRM, packet capture, BSOD analysis, DTrace. Read when troubleshooting performance or errors.
-- `references/best-practices.md` -- CIS/STIG hardening, Group Policy design, patching strategy, backup procedures, monitoring setup. Read for design and operations questions.
+- `references/best-practices.md` -- CIS/STIG hardening, December 2026 IIS/ASP.NET flaws, Group Policy design, patching strategy, backup procedures, monitoring setup. Read for design and operations questions.
 - `references/editions.md` -- Standard vs Datacenter vs Azure Edition feature gates, hardware limits, licensing model, upgrade paths. Read for edition selection and licensing questions.
 - `references/pqc-security.md` -- Post-quantum exposure inventory, CNG/Schannel/AD CS PQC status by KB, hybrid ML-KEM group config, verification, roadmap. Read for quantum-safe/PQC questions.
 - `references/encryption.md` -- Storage (disk/volume) and transport encryption defaults, post-quantum status, actions and vendor sources. Read for encryption-at-rest, TLS/SSH or PQC questions.
