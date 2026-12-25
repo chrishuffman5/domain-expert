@@ -1,6 +1,6 @@
 # InfluxDB Diagnostics Reference
 
-100+ CLI and API diagnostic commands organized by category. Commands are grouped by InfluxDB version where applicable.
+100+ CLI and API diagnostic commands organized by category. Commands are grouped by InfluxDB version where applicable. 2.x commands were checked against OSS 2.10.3 and 3.x commands against 3 Core 3.12.4 (December 2026); Enterprise-only forms follow the vendor CLI reference.
 
 **Conventions:**
 - `$INFLUX_HOST_2X` = InfluxDB 2.x host (default: `http://localhost:8086`)
@@ -21,9 +21,9 @@ curl -s "$INFLUX_HOST_2X/health" | jq .
 
 ### 2. Health Check (3.x)
 ```bash
-curl -s "$INFLUX_HOST_3X/health"
+curl -s "$INFLUX_HOST_3X/health" -H "Authorization: Bearer $INFLUX_TOKEN"
 ```
-**Expected response:** `OK`. Any other response indicates a problem.
+**Expected response:** `OK`. The token is required unless the server disables authentication for health checks. `/ping` returns the version and build (`x-influxdb-version`, `x-influxdb-build`).
 
 ### 3. Readiness Check (2.x)
 ```bash
@@ -62,11 +62,11 @@ curl -s "$INFLUX_HOST_2X/api/v2/config" \
 ```
 Returns the active server configuration as JSON.
 
-### 9. Debug Variables (2.x)
+### 9. Instance Info Metrics (2.x)
 ```bash
-curl -s "$INFLUX_HOST_2X/debug/vars" | jq .
+curl -s "$INFLUX_HOST_2X/metrics" | grep -E "^influxdb_(info|uptime_seconds|buckets_total|tokens_total)"
 ```
-Returns internal Go runtime variables including memory stats, goroutine counts, and database metrics.
+Shows the server build, uptime, and resource counts.
 
 ### 10. Debug Pprof Index (2.x)
 ```bash
@@ -99,39 +99,39 @@ Returns all Prometheus-format metrics. Pipe to `grep` for specific metrics.
 
 ### 14. Full Metrics Dump (3.x)
 ```bash
-curl -s "$INFLUX_HOST_3X/metrics"
+curl -s "$INFLUX_HOST_3X/metrics" -H "Authorization: Bearer $INFLUX_TOKEN"
 ```
 Returns all Prometheus-format metrics for InfluxDB 3.x.
 
 ### 15. Write Request Rate (2.x)
 ```bash
-curl -s "$INFLUX_HOST_2X/metrics" | grep "influxdb_write_requests_total"
+curl -s "$INFLUX_HOST_2X/metrics" | grep "http_write_request_count"
 ```
-**Concerning:** Rate of increase dropping (write saturation) or error counter rising.
+Write requests by org, endpoint, and status. **Concerning:** rising non-2xx statuses.
 
-### 16. Write Points Total (2.x)
+### 16. Points Written (2.x)
 ```bash
-curl -s "$INFLUX_HOST_2X/metrics" | grep "influxdb_write_points_total"
+curl -s "$INFLUX_HOST_2X/metrics" | grep -E "storage_writer_(req|ok)_points"
 ```
-Running total of points written. Track rate of change for throughput monitoring.
+Points requested and written. Track rate of change for throughput monitoring.
 
 ### 17. Write Errors (2.x)
 ```bash
-curl -s "$INFLUX_HOST_2X/metrics" | grep "influxdb_write_errors_total"
+curl -s "$INFLUX_HOST_2X/metrics" | grep -E "storage_writer_(err|dropped)_points|storage_shard_write_err"
 ```
-**Concerning:** Any non-zero rate of increase. Check for type conflicts, auth errors, or back-pressure.
+**Concerning:** any non-zero rate of increase. Check for type conflicts or back-pressure.
 
 ### 18. Query Duration (2.x)
 ```bash
-curl -s "$INFLUX_HOST_2X/metrics" | grep "influxdb_query_request_duration_seconds"
+curl -s "$INFLUX_HOST_2X/metrics" | grep -E "qc_all_duration_seconds|influxql_service_executing_duration_seconds|http_api_request_duration_seconds"
 ```
-Histogram of query durations. Check p99 for latency outliers.
+Histograms of Flux, InfluxQL, and HTTP request durations.
 
 ### 19. TSM Compaction Metrics (2.x)
 ```bash
-curl -s "$INFLUX_HOST_2X/metrics" | grep "influxdb_tsm_compaction"
+curl -s "$INFLUX_HOST_2X/metrics" | grep "storage_compactions"
 ```
-Shows active compactions, queued compactions, duration, and errors.
+Shows queued compactions, durations, and planner calls.
 
 ### 20. Go Memory Stats (2.x/3.x)
 ```bash
@@ -141,15 +141,16 @@ curl -s "$INFLUX_HOST_2X/metrics" | grep "go_memstats"
 
 ### 21. HTTP API Latency (3.x)
 ```bash
-curl -s "$INFLUX_HOST_3X/metrics" | grep "http_api_request_duration"
+curl -s "$INFLUX_HOST_3X/metrics" -H "Authorization: Bearer $INFLUX_TOKEN" | grep "http_request_duration_seconds"
 ```
-Shows request duration histogram by endpoint and method.
+Request duration histogram.
 
-### 22. WAL Flush Metrics (3.x)
+### 22. Write and Query Metrics (3.x)
 ```bash
-curl -s "$INFLUX_HOST_3X/metrics" | grep "influxdb3_wal"
+curl -s "$INFLUX_HOST_3X/metrics" -H "Authorization: Bearer $INFLUX_TOKEN" \
+  | grep -E "influxdb3_write_(lines|bytes|lines_rejected)_total|query_datafusion_query_execution_ooms_total"
 ```
-Shows WAL flush duration, flush count, and any WAL errors.
+Lines and bytes written, rejected lines, and queries that ran out of memory.
 
 ---
 
@@ -211,11 +212,11 @@ influxdb3 create database mydb --host "$INFLUX_HOST_3X" --token "$INFLUX_TOKEN"
 ```
 Creates a new database.
 
-### 30. Delete Database (3.x)
+### 30. Delete Database (3.x, destructive)
 ```bash
 influxdb3 delete database mydb --host "$INFLUX_HOST_3X" --token "$INFLUX_TOKEN"
 ```
-Deletes a database and all its data.
+Deletes a database and all its data after a confirmation prompt.
 
 ### 31. List Tables (3.x)
 ```bash
@@ -346,14 +347,14 @@ gzip -c data.lp | curl -s -XPOST "$INFLUX_HOST_3X/api/v3/write_lp?db=mydb" \
   --data-binary @-
 ```
 
-### 46. Test Write Parse (Dry Run with Verbose)
+### 46. Verbose Test Write (2.x)
 ```bash
 curl -v -XPOST "$INFLUX_HOST_2X/api/v2/write?org=$INFLUX_ORG&bucket=monitoring" \
   -H "Authorization: Token $INFLUX_TOKEN" \
   -H "Content-Type: text/plain" \
   --data-binary 'test,tag=value field=1.0'
 ```
-Use `-v` to see full HTTP exchange including error details.
+This writes a real point. Use `-v` to see the full HTTP exchange including error details.
 
 ### 47. Check Write Precision Formats
 ```bash
@@ -505,14 +506,13 @@ influxdb3 query --database mydb --host "$INFLUX_HOST_3X" --token "$INFLUX_TOKEN"
 
 ## Cardinality Diagnostics (10 commands)
 
-### 63. Show Series Cardinality (2.x via InfluxQL)
+### 63. Series Cardinality (2.x)
 ```bash
-curl -s -G "$INFLUX_HOST_2X/query" \
-  --data-urlencode "db=monitoring" \
-  --data-urlencode "q=SHOW SERIES CARDINALITY" \
-  -H "Authorization: Token $INFLUX_TOKEN"
+influx query --org "$INFLUX_ORG" --host "$INFLUX_HOST_2X" --token "$INFLUX_TOKEN" \
+  'import "influxdata/influxdb"
+   influxdb.cardinality(bucket: "monitoring", start: -30d)'
 ```
-Returns total number of unique series across all measurements.
+Total series in the bucket. The InfluxQL compatibility API requires a `FROM` clause on `SHOW SERIES CARDINALITY` (see 64).
 
 ### 64. Show Series Cardinality per Measurement (2.x)
 ```bash
@@ -531,13 +531,11 @@ curl -s -G "$INFLUX_HOST_2X/query" \
 ```
 Shows the number of unique values for a specific tag key.
 
-### 66. Show Measurement Cardinality (2.x)
+### 66. TSI Cardinality Report (2.x)
 ```bash
-curl -s -G "$INFLUX_HOST_2X/query" \
-  --data-urlencode "db=monitoring" \
-  --data-urlencode "q=SHOW MEASUREMENT CARDINALITY" \
-  -H "Authorization: Token $INFLUX_TOKEN"
+influxd inspect report-tsi --bucket-id <bucket-id>
 ```
+Run on the server host. Reports series cardinality from the TSI files. `SHOW MEASUREMENT CARDINALITY` is not implemented in the 2.x compatibility API.
 
 ### 67. Estimate Series Count via Flux (2.x)
 ```bash
@@ -592,7 +590,7 @@ influxdb3 query --database mydb --host "$INFLUX_HOST_3X" --token "$INFLUX_TOKEN"
 ```bash
 influx task list --host "$INFLUX_HOST_2X" --token "$INFLUX_TOKEN" --org "$INFLUX_ORG"
 ```
-Shows all tasks with ID, name, status (active/inactive), every/cron, and organization.
+Shows tasks with ID, name, status, and every/cron.
 
 ### 74. Show Task Runs (2.x)
 ```bash
@@ -616,47 +614,47 @@ influx task run retry --task-id <task-id> --run-id <run-id> \
 
 ### 77. List Triggers (3.x)
 ```bash
-influxdb3 show triggers --database mydb --host "$INFLUX_HOST_3X" --token "$INFLUX_TOKEN"
+influxdb3 query --database mydb --host "$INFLUX_HOST_3X" --token "$INFLUX_TOKEN" \
+  "SELECT * FROM system.processing_engine_triggers"
+
+# Plugin log output
+influxdb3 query --database mydb --host "$INFLUX_HOST_3X" --token "$INFLUX_TOKEN" \
+  "SELECT * FROM system.processing_engine_logs ORDER BY time DESC LIMIT 20"
 ```
-Shows all processing engine triggers in a database.
+Triggers with their specification, state, and error behavior.
 
 ### 78. Create WAL Trigger (3.x)
 ```bash
+# The server needs --plugin-dir; --path is relative to it (or add --upload)
 influxdb3 create trigger \
   --database mydb \
-  --trigger-name my_transform \
-  --plugin-file /path/to/plugin.py \
+  --path plugin.py \
   --trigger-spec "all_tables" \
-  --host "$INFLUX_HOST_3X" \
-  --token "$INFLUX_TOKEN"
+  --host "$INFLUX_HOST_3X" --token "$INFLUX_TOKEN" \
+  my_transform
 ```
 
 ### 79. Create Scheduled Trigger (3.x)
 ```bash
+# cron: takes six fields, starting with seconds; every: takes a duration
 influxdb3 create trigger \
   --database mydb \
-  --trigger-name hourly_rollup \
-  --plugin-file /path/to/rollup.py \
-  --trigger-spec "schedule:*/60 * * * * *" \
-  --host "$INFLUX_HOST_3X" \
-  --token "$INFLUX_TOKEN"
+  --path rollup.py \
+  --trigger-spec "cron:0 0 * * * *" \
+  --host "$INFLUX_HOST_3X" --token "$INFLUX_TOKEN" \
+  hourly_rollup
 ```
 
 ### 80. Enable/Disable Trigger (3.x)
 ```bash
-# Disable
-influxdb3 disable trigger --database mydb --trigger-name my_transform \
-  --host "$INFLUX_HOST_3X" --token "$INFLUX_TOKEN"
-
-# Enable
-influxdb3 enable trigger --database mydb --trigger-name my_transform \
-  --host "$INFLUX_HOST_3X" --token "$INFLUX_TOKEN"
+influxdb3 disable trigger --database mydb --host "$INFLUX_HOST_3X" --token "$INFLUX_TOKEN" my_transform
+influxdb3 enable trigger --database mydb --host "$INFLUX_HOST_3X" --token "$INFLUX_TOKEN" my_transform
 ```
 
 ### 81. Delete Trigger (3.x)
 ```bash
-influxdb3 delete trigger --database mydb --trigger-name my_transform \
-  --host "$INFLUX_HOST_3X" --token "$INFLUX_TOKEN"
+# --force deletes an active trigger
+influxdb3 delete trigger --database mydb --force --host "$INFLUX_HOST_3X" --token "$INFLUX_TOKEN" my_transform
 ```
 
 ### 82. Install Python Package for Processing Engine (3.x)
@@ -674,26 +672,24 @@ influxdb3 install package requests \
 influxdb3 create last_cache \
   --database mydb \
   --table cpu \
-  --cache-name cpu_latest \
   --key-columns host,region \
   --value-columns usage_user,usage_system \
   --count 1 \
-  --host "$INFLUX_HOST_3X" --token "$INFLUX_TOKEN"
+  --host "$INFLUX_HOST_3X" --token "$INFLUX_TOKEN" \
+  cpu_latest
 ```
+The cache holds values written after it is created. Default TTL is 4 hours.
 
 ### 84. Query Last Value Cache (3.x)
 ```bash
 influxdb3 query --database mydb --host "$INFLUX_HOST_3X" --token "$INFLUX_TOKEN" \
-  "SELECT * FROM last_cache('cpu_latest')"
+  "SELECT * FROM last_cache('cpu', 'cpu_latest')"
 ```
+Arguments are the table name, then the optional cache name.
 
 ### 85. Delete Last Value Cache (3.x)
 ```bash
-influxdb3 delete last_cache \
-  --database mydb \
-  --table cpu \
-  --cache-name cpu_latest \
-  --host "$INFLUX_HOST_3X" --token "$INFLUX_TOKEN"
+influxdb3 delete last_cache --database mydb --table cpu --host "$INFLUX_HOST_3X" --token "$INFLUX_TOKEN" cpu_latest
 ```
 
 ### 86. Create Distinct Value Cache (3.x)
@@ -701,38 +697,30 @@ influxdb3 delete last_cache \
 influxdb3 create distinct_cache \
   --database mydb \
   --table cpu \
-  --cache-name cpu_hosts \
   --columns host,region \
-  --host "$INFLUX_HOST_3X" --token "$INFLUX_TOKEN"
+  --host "$INFLUX_HOST_3X" --token "$INFLUX_TOKEN" \
+  cpu_hosts
 ```
 
 ### 87. Query Distinct Value Cache (3.x)
 ```bash
 influxdb3 query --database mydb --host "$INFLUX_HOST_3X" --token "$INFLUX_TOKEN" \
-  "SELECT * FROM distinct_cache('cpu_hosts')"
+  "SELECT * FROM distinct_cache('cpu', 'cpu_hosts')"
 ```
 
 ### 88. Delete Distinct Value Cache (3.x)
 ```bash
-influxdb3 delete distinct_cache \
-  --database mydb \
-  --table cpu \
-  --cache-name cpu_hosts \
-  --host "$INFLUX_HOST_3X" --token "$INFLUX_TOKEN"
+influxdb3 delete distinct_cache --database mydb --table cpu --host "$INFLUX_HOST_3X" --token "$INFLUX_TOKEN" cpu_hosts
 ```
 
 ### 89. Show All Last Value Caches (3.x)
 ```bash
-influxdb3 show system table --database mydb \
-  --table last_caches \
-  --host "$INFLUX_HOST_3X" --token "$INFLUX_TOKEN"
+influxdb3 show system --database mydb --host "$INFLUX_HOST_3X" --token "$INFLUX_TOKEN" table last_caches
 ```
 
 ### 90. Show All Distinct Value Caches (3.x)
 ```bash
-influxdb3 show system table --database mydb \
-  --table distinct_caches \
-  --host "$INFLUX_HOST_3X" --token "$INFLUX_TOKEN"
+influxdb3 show system --database mydb --host "$INFLUX_HOST_3X" --token "$INFLUX_TOKEN" table distinct_caches
 ```
 
 ---
@@ -759,9 +747,9 @@ Enables debug logging during the test run.
 
 ### 94. Validate Configuration File
 ```bash
-telegraf --config /etc/telegraf/telegraf.conf --test --once 2>&1 | head -20
+telegraf --config /etc/telegraf/telegraf.conf config check
 ```
-Validates the configuration and runs one collection cycle. Configuration errors appear immediately.
+Loads the plugins and reports configuration errors without collecting metrics.
 
 ### 95. Run Telegraf Once (Single Collection)
 ```bash
@@ -771,19 +759,19 @@ Runs one full collection cycle (input -> process -> aggregate -> output) then ex
 
 ### 96. List Available Input Plugins
 ```bash
-telegraf --input-list
+telegraf plugins inputs
 ```
 Lists all compiled-in input plugins.
 
 ### 97. List Available Output Plugins
 ```bash
-telegraf --output-list
+telegraf plugins outputs
 ```
-Lists all compiled-in output plugins.
+Lists all compiled-in output plugins, including `outputs.influxdb_v3`.
 
 ### 98. Generate Sample Config for Specific Plugins
 ```bash
-telegraf --input-filter cpu:mem:disk --output-filter influxdb_v2 config > telegraf_sample.conf
+telegraf --input-filter cpu:mem:disk --output-filter influxdb_v3 config > telegraf_sample.conf
 ```
 Generates a config file with only the specified plugins.
 
@@ -791,10 +779,11 @@ Generates a config file with only the specified plugins.
 ```bash
 telegraf version
 ```
+Latest release: 1.41.0 (as of December 2026).
 
 ### 100. Run with Specific Input Filter
 ```bash
-telegraf --config /etc/telegraf/telegraf.conf --input-filter cpu:mem --output-filter influxdb_v2
+telegraf --config /etc/telegraf/telegraf.conf --input-filter cpu:mem --output-filter influxdb_v3
 ```
 Runs Telegraf with only the specified input and output plugins active.
 
@@ -850,32 +839,33 @@ influx auth delete --id <token-id> \
   --host "$INFLUX_HOST_2X" --token "$INFLUX_TOKEN"
 ```
 
-### 107. Create Admin Token (3.x)
+### 107. Create Named Admin Token (3.x)
 ```bash
-influxdb3 create token --admin \
+influxdb3 create token --admin --name ci-admin --expiry 90d \
+  --host "$INFLUX_HOST_3X" --token "$INFLUX_TOKEN"
+```
+The first `influxdb3 create token --admin` creates the operator token. Core has admin tokens only.
+
+### 108. Create Database-Scoped Token (3.x Enterprise)
+```bash
+influxdb3 create token \
+  --permission "db:mydb:read,write" \
+  --name app-token \
+  --expiry 1y \
   --host "$INFLUX_HOST_3X" --token "$INFLUX_TOKEN"
 ```
 
-### 108. Create Database-Scoped Token (3.x)
+### 109. Create Read-Only Token (3.x Enterprise)
 ```bash
 influxdb3 create token \
-  --read-db mydb \
-  --write-db mydb \
-  --description "Application token" \
-  --host "$INFLUX_HOST_3X" --token "$INFLUX_TOKEN"
-```
-
-### 109. Create Read-Only Token (3.x)
-```bash
-influxdb3 create token \
-  --read-db mydb \
-  --description "Dashboard read-only" \
+  --permission "db:mydb:read" \
+  --name dashboard-ro \
   --host "$INFLUX_HOST_3X" --token "$INFLUX_TOKEN"
 ```
 
 ### 110. Delete Token (3.x)
 ```bash
-influxdb3 delete token <token-id> \
+influxdb3 delete token --token-name app-token \
   --host "$INFLUX_HOST_3X" --token "$INFLUX_TOKEN"
 ```
 
@@ -923,17 +913,15 @@ influx user password --name newuser \
 
 ### 117. List System Tables (3.x)
 ```bash
-influxdb3 show system table-list --database mydb \
-  --host "$INFLUX_HOST_3X" --token "$INFLUX_TOKEN"
+influxdb3 show system --database mydb --host "$INFLUX_HOST_3X" --token "$INFLUX_TOKEN" table-list
 ```
-Lists all available system tables (parquet_files, last_caches, distinct_caches, etc.).
+Lists the system tables and their columns.
 
 ### 118. Query Parquet Files System Table (3.x)
 ```bash
-influxdb3 show system table --database mydb --table parquet_files \
-  --host "$INFLUX_HOST_3X" --token "$INFLUX_TOKEN"
+influxdb3 show system --database mydb --host "$INFLUX_HOST_3X" --token "$INFLUX_TOKEN" table parquet_files
 ```
-Shows all Parquet files: path, size, row count, min/max time, partition.
+Columns: `table_name`, `path`, `size_bytes`, `row_count`, `min_time`, `max_time`. Empty until data is persisted to Parquet.
 
 ### 119. Query Information Schema Tables (3.x)
 ```bash
@@ -950,32 +938,35 @@ influxdb3 query --database mydb --host "$INFLUX_HOST_3X" --token "$INFLUX_TOKEN"
    ORDER BY table_name, ordinal_position"
 ```
 
-### 121. Show All Databases via System (3.x)
+### 121. List All Databases (3.x)
 ```bash
-influxdb3 query --database mydb --host "$INFLUX_HOST_3X" --token "$INFLUX_TOKEN" \
-  "SHOW DATABASES"
+influxdb3 show databases --host "$INFLUX_HOST_3X" --token "$INFLUX_TOKEN"
+
+# InfluxQL also works; SQL SHOW DATABASES does not
+influxdb3 query --database mydb --language influxql --host "$INFLUX_HOST_3X" --token "$INFLUX_TOKEN" "SHOW DATABASES"
 ```
 
 ### 122. Show All Tables with Row Counts (3.x)
 ```bash
 influxdb3 query --database mydb --host "$INFLUX_HOST_3X" --token "$INFLUX_TOKEN" \
-  "SELECT table_name FROM information_schema.tables WHERE table_schema = 'public'"
+  "SELECT table_name FROM information_schema.tables WHERE table_schema = 'iox'"
 # Then for each table:
 influxdb3 query --database mydb --host "$INFLUX_HOST_3X" --token "$INFLUX_TOKEN" \
   "SELECT COUNT(*) FROM cpu"
 ```
 
-### 123. Query WAL System Table (3.x)
+### 123. Database Catalog Details (3.x)
 ```bash
-influxdb3 show system table --database mydb --table wal_files \
-  --host "$INFLUX_HOST_3X" --token "$INFLUX_TOKEN"
+influxdb3 query --database _internal --host "$INFLUX_HOST_3X" --token "$INFLUX_TOKEN" \
+  "SELECT * FROM system.databases"
 ```
+Shows retention, soft-delete state, and hard-delete time. Requires an admin token.
 
-### 124. Show All System Metadata (3.x)
+### 124. Query Log (3.x)
 ```bash
-influxdb3 show system table --database mydb --table queries \
-  --host "$INFLUX_HOST_3X" --token "$INFLUX_TOKEN"
+influxdb3 show system --database mydb --host "$INFLUX_HOST_3X" --token "$INFLUX_TOKEN" table queries
 ```
+Recent queries with phase, type, text, and durations.
 
 ---
 
@@ -1016,54 +1007,61 @@ influx restore /path/to/backup/ \
   --host "$INFLUX_HOST_2X" --token "$INFLUX_TOKEN"
 ```
 
-### 130. Backup InfluxDB 3.x Data Directory
+### 130. Back Up InfluxDB 3 Core Data (local file store)
 ```bash
-# For local file object store -- stop writes or accept brief inconsistency
-rsync -av --progress /var/lib/influxdb3/ /backup/influxdb3-$(date +%Y%m%d)/
+# Copy in this order; prefer downtime or low load
+NODE=/var/lib/influxdb3/node01
+DEST=/backup/influxdb3-$(date +%Y%m%d)
+mkdir -p "$DEST"
+for d in snapshots dbs wal catalog; do cp -r "$NODE/$d" "$DEST/"; done
 ```
+Core has no built-in backup command. Directories appear only after the server writes them.
 
-### 131. Backup InfluxDB 3.x Catalog
+### 131. Back Up and Restore (3.x Enterprise)
 ```bash
-# The catalog file is critical for metadata recovery
-cp /var/lib/influxdb3/catalog.sqlite /backup/catalog-$(date +%Y%m%d).sqlite
+# Upgraded storage engine only (default for new clusters)
+influxdb3 create backup --name base
 ```
+Parquet-engine clusters use the manual object-storage procedure.
 
 ### 132. Export Data as Line Protocol (2.x)
 ```bash
-influx query --org "$INFLUX_ORG" --host "$INFLUX_HOST_2X" --token "$INFLUX_TOKEN" \
-  --raw \
-  'from(bucket: "monitoring")
-   |> range(start: -24h)
-   |> filter(fn: (r) => r._measurement == "cpu")' > cpu_export.csv
+influxd inspect export-lp \
+  --bucket-id <bucket-id> \
+  --engine-path /var/lib/influxdb2/engine \
+  --output-path cpu_export.lp \
+  --measurement cpu
 ```
+Run on the server host. Writes line protocol that can be loaded into another instance.
+
 
 ---
 
 ## Storage Diagnostics (8 commands)
 
-### 133. Inspect TSM Files (2.x)
+### 133. TSM Report (2.x)
 ```bash
-influx inspect report-tsm --data-path /var/lib/influxdb/engine/data
+influxd inspect report-tsm --data-path /var/lib/influxdb2/engine/data
 ```
-Reports on TSM file sizes, block counts, compression ratios, and series counts.
+Run on the server host. Reports TSM files and series cardinality. Adjust the path: the Docker image uses `/var/lib/influxdb2/engine`; the default is `~/.influxdbv2/engine`.
 
 ### 134. Dump TSM File Contents (2.x)
 ```bash
-influx inspect dump-tsm --file-path /var/lib/influxdb/engine/data/<bucket>/<shard>/000000001-000000001.tsm
+influxd inspect dump-tsm --index --file-path <path-to-file.tsm>
 ```
-Shows the contents of a specific TSM file.
+Shows the index of a TSM file. Add `--blocks` or `--all` for block data.
 
 ### 135. Check Shard Disk Usage (2.x)
 ```bash
-du -sh /var/lib/influxdb/engine/data/*/*/
+du -sh /var/lib/influxdb2/engine/data/*/*/*/
 ```
-Shows disk usage per shard. Large shards may indicate cardinality issues or missing compaction.
+Disk usage per shard (bucket/retention-policy/shard). Large shards may indicate high cardinality or missing compaction.
 
 ### 136. Check WAL Disk Usage (2.x)
 ```bash
-du -sh /var/lib/influxdb/engine/wal/*/*/
+du -sh /var/lib/influxdb2/engine/wal/*/*/*/
 ```
-Shows WAL disk usage per shard. Growing WAL indicates writes outpacing snapshots.
+Growing WAL indicates writes outpacing snapshots.
 
 ### 137. Check Object Store Size (3.x -- local file)
 ```bash
@@ -1169,33 +1167,36 @@ influxdb3 serve \
   --aws-secret-access-key "$AWS_SECRET_ACCESS_KEY"
 ```
 
-### 149. Start with Memory Pool Configuration
+### 149. Start with Query Memory Configuration
 ```bash
+# --exec-mem-pool-size defaults to 20% of memory
 influxdb3 serve \
+  --node-id node01 \
   --object-store file \
   --data-dir /var/lib/influxdb3 \
-  --memory-pool-size 70%
+  --exec-mem-pool-size 40%
 ```
 
-### 150. Start Enterprise Writer Node
+### 150. Start Enterprise Ingest Node
 ```bash
 influxdb3 serve \
-  --node-id writer01 \
-  --mode writer \
+  --node-id ingest01 \
+  --mode ingest \
   --object-store s3 \
   --bucket influxdb-data \
   --cluster-id my-cluster
 ```
 
-### 151. Start Enterprise Reader Node
+### 151. Start Enterprise Query Node
 ```bash
 influxdb3 serve \
-  --node-id reader01 \
-  --mode reader \
+  --node-id query01 \
+  --mode query \
   --object-store s3 \
   --bucket influxdb-data \
   --cluster-id my-cluster
 ```
+Other modes: `compact`, `process`, and `all` (default).
 
 ### 152. Docker Quick Start (3.x Core)
 ```bash

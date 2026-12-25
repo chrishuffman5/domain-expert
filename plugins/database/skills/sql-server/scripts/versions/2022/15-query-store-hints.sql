@@ -30,16 +30,16 @@ BEGIN
 END;
 
 IF NOT EXISTS (
-    SELECT 1 FROM sys.all_objects WHERE name = 'query_store_hints'
+    SELECT 1 FROM sys.all_objects WHERE name = 'query_store_query_hints'
 )
 BEGIN
-    SELECT 'sys.query_store_hints not available. Requires SQL Server 2022+.' AS info_message;
+    SELECT 'sys.query_store_query_hints not available. Requires SQL Server 2022+.' AS info_message;
 END;
 
 /*──────────────────────────────────────────────────────────────────────────────
   Section 1: Query Store Hints Overview — NEW in 2022
 ──────────────────────────────────────────────────────────────────────────────*/
-IF EXISTS (SELECT 1 FROM sys.all_objects WHERE name = 'query_store_hints')
+IF EXISTS (SELECT 1 FROM sys.all_objects WHERE name = 'query_store_query_hints')
 AND EXISTS (SELECT 1 FROM sys.database_query_store_options WHERE actual_state IN (1,2))
 BEGIN
     -- Summary counts
@@ -55,13 +55,13 @@ BEGIN
             ELSE 0
         END)                                        AS hints_with_failures,
         SUM(query_hint_failure_count)               AS total_failure_count
-    FROM sys.query_store_hints;                                                 -- NEW in 2022
+    FROM sys.query_store_query_hints;                                                 -- NEW in 2022
 END;
 
 /*──────────────────────────────────────────────────────────────────────────────
   Section 2: All Active Hints with Query Context — NEW in 2022
 ──────────────────────────────────────────────────────────────────────────────*/
-IF EXISTS (SELECT 1 FROM sys.all_objects WHERE name = 'query_store_hints')
+IF EXISTS (SELECT 1 FROM sys.all_objects WHERE name = 'query_store_query_hints')
 AND EXISTS (SELECT 1 FROM sys.database_query_store_options WHERE actual_state IN (1,2))
 BEGIN
     SELECT
@@ -78,7 +78,7 @@ BEGIN
         q.last_compile_start_time,
         q.last_execution_time,
         LEFT(qt.query_sql_text, 400)                AS sql_text_preview
-    FROM sys.query_store_hints AS qsh                                           -- NEW in 2022
+    FROM sys.query_store_query_hints AS qsh                                           -- NEW in 2022
     INNER JOIN sys.query_store_query AS q
         ON qsh.query_id = q.query_id
     INNER JOIN sys.query_store_query_text AS qt
@@ -91,12 +91,12 @@ END;
   Compare performance metrics for queries that have hints applied.
   Compares the most recent stats interval against earlier intervals.
 ──────────────────────────────────────────────────────────────────────────────*/
-IF EXISTS (SELECT 1 FROM sys.all_objects WHERE name = 'query_store_hints')
+IF EXISTS (SELECT 1 FROM sys.all_objects WHERE name = 'query_store_query_hints')
 AND EXISTS (SELECT 1 FROM sys.database_query_store_options WHERE actual_state IN (1,2))
 BEGIN
     ;WITH hint_queries AS (
         SELECT DISTINCT query_id
-        FROM sys.query_store_hints
+        FROM sys.query_store_query_hints
     ),
     recent_perf AS (
         SELECT
@@ -162,7 +162,7 @@ BEGIN
     FROM recent_perf AS rp
     INNER JOIN historical_perf AS hp
         ON rp.query_id = hp.query_id
-    INNER JOIN sys.query_store_hints AS qsh
+    INNER JOIN sys.query_store_query_hints AS qsh
         ON rp.query_id = qsh.query_id
     INNER JOIN sys.query_store_query AS q
         ON rp.query_id = q.query_id
@@ -180,7 +180,7 @@ END;
 /*──────────────────────────────────────────────────────────────────────────────
   Section 4: Hint Failures & Error Analysis — NEW in 2022
 ──────────────────────────────────────────────────────────────────────────────*/
-IF EXISTS (SELECT 1 FROM sys.all_objects WHERE name = 'query_store_hints')
+IF EXISTS (SELECT 1 FROM sys.all_objects WHERE name = 'query_store_query_hints')
 AND EXISTS (SELECT 1 FROM sys.database_query_store_options WHERE actual_state IN (1,2))
 BEGIN
     SELECT
@@ -191,7 +191,7 @@ BEGIN
         qsh.last_query_hint_failure_reason_desc     AS last_failure_reason,
         qsh.source_desc                             AS hint_source,
         LEFT(qt.query_sql_text, 300)                AS sql_text_preview
-    FROM sys.query_store_hints AS qsh                                           -- NEW in 2022
+    FROM sys.query_store_query_hints AS qsh                                           -- NEW in 2022
     INNER JOIN sys.query_store_query AS q
         ON qsh.query_id = q.query_id
     INNER JOIN sys.query_store_query_text AS qt
@@ -204,7 +204,7 @@ BEGIN
         last_query_hint_failure_reason_desc          AS failure_reason,
         COUNT(*)                                    AS hint_count,
         SUM(query_hint_failure_count)               AS total_failures
-    FROM sys.query_store_hints
+    FROM sys.query_store_query_hints
     WHERE query_hint_failure_count > 0
     GROUP BY last_query_hint_failure_reason_desc
     ORDER BY total_failures DESC;
@@ -215,7 +215,7 @@ END;
   Identifies hints applied to queries that are also PSP dispatcher queries.
   This combination may cause unexpected behavior.
 ──────────────────────────────────────────────────────────────────────────────*/
-IF EXISTS (SELECT 1 FROM sys.all_objects WHERE name = 'query_store_hints')
+IF EXISTS (SELECT 1 FROM sys.all_objects WHERE name = 'query_store_query_hints')
 AND EXISTS (SELECT 1 FROM sys.all_objects WHERE name = 'query_store_query_variant')
 AND EXISTS (SELECT 1 FROM sys.database_query_store_options WHERE actual_state IN (1,2))
 BEGIN
@@ -223,16 +223,16 @@ BEGIN
         qsh.query_hint_id,
         qsh.query_id,
         qsh.query_hint_text                         AS applied_hint,
-        p.plan_type_desc,                           -- 'Dispatcher' indicates PSP
+        p.plan_type_desc,                           -- 'Dispatcher Plan' indicates PSP
         COUNT(DISTINCT qv.query_variant_query_id)   AS variant_count,
         qsh.query_hint_failure_count                AS hint_failures,
         CASE
-            WHEN p.plan_type_desc = 'Dispatcher'
+            WHEN p.plan_type_desc = 'Dispatcher Plan'
             THEN 'WARNING: Hint applied to PSP dispatcher query — hint may not propagate to all variants'
             ELSE 'OK'
         END                                         AS conflict_assessment,
         LEFT(qt.query_sql_text, 300)                AS sql_text_preview
-    FROM sys.query_store_hints AS qsh                                           -- NEW in 2022
+    FROM sys.query_store_query_hints AS qsh                                           -- NEW in 2022
     INNER JOIN sys.query_store_query AS q
         ON qsh.query_id = q.query_id
     INNER JOIN sys.query_store_query_text AS qt
@@ -241,7 +241,7 @@ BEGIN
         ON p.query_id = qsh.query_id
     LEFT JOIN sys.query_store_query_variant AS qv                               -- NEW in 2022
         ON qv.parent_query_id = qsh.query_id
-    WHERE p.plan_type_desc = 'Dispatcher'                                       -- PSP dispatcher plan
+    WHERE p.plan_type_desc = 'Dispatcher Plan'                                       -- PSP dispatcher plan
     GROUP BY
         qsh.query_hint_id,
         qsh.query_id,
@@ -259,7 +259,7 @@ BEGIN
         qsh.query_hint_text                         AS hint_on_variant,
         'Hint applied directly to PSP variant query' AS note,
         LEFT(qt.query_sql_text, 300)                AS sql_text_preview
-    FROM sys.query_store_hints AS qsh
+    FROM sys.query_store_query_hints AS qsh
     INNER JOIN sys.query_store_query_variant AS qv
         ON qsh.query_id = qv.query_variant_query_id
     INNER JOIN sys.query_store_query AS q
@@ -270,7 +270,7 @@ BEGIN
 END
 ELSE
 BEGIN
-    SELECT 'PSP hint conflict analysis requires both query_store_hints and query_store_query_variant (SQL Server 2022+).' AS info_message;
+    SELECT 'PSP hint conflict analysis requires both query_store_query_hints and query_store_query_variant (SQL Server 2022+).' AS info_message;
 END;
 
 /*──────────────────────────────────────────────────────────────────────────────
@@ -278,7 +278,7 @@ END;
   Hints for queries that no longer exist in Query Store
   (dropped queries, evicted by cleanup, etc.)
 ──────────────────────────────────────────────────────────────────────────────*/
-IF EXISTS (SELECT 1 FROM sys.all_objects WHERE name = 'query_store_hints')
+IF EXISTS (SELECT 1 FROM sys.all_objects WHERE name = 'query_store_query_hints')
 AND EXISTS (SELECT 1 FROM sys.database_query_store_options WHERE actual_state IN (1,2))
 BEGIN
     SELECT
@@ -292,7 +292,7 @@ BEGIN
         'EXEC sp_query_store_clear_hints @query_id = '
             + CAST(qsh.query_id AS VARCHAR(20)) + ';'
                                                     AS cleanup_command
-    FROM sys.query_store_hints AS qsh                                           -- NEW in 2022
+    FROM sys.query_store_query_hints AS qsh                                           -- NEW in 2022
     LEFT JOIN sys.query_store_query AS q
         ON qsh.query_id = q.query_id
     WHERE q.query_id IS NULL;
@@ -307,7 +307,7 @@ BEGIN
                                                     AS days_since_last_exec,
         'STALE — Query has not executed in 30+ days' AS status,
         LEFT(qt.query_sql_text, 300)                AS sql_text_preview
-    FROM sys.query_store_hints AS qsh
+    FROM sys.query_store_query_hints AS qsh
     INNER JOIN sys.query_store_query AS q
         ON qsh.query_id = q.query_id
     INNER JOIN sys.query_store_query_text AS qt
@@ -319,7 +319,7 @@ END;
 /*──────────────────────────────────────────────────────────────────────────────
   Section 7: Hint Coverage Summary — NEW in 2022
 ──────────────────────────────────────────────────────────────────────────────*/
-IF EXISTS (SELECT 1 FROM sys.all_objects WHERE name = 'query_store_hints')
+IF EXISTS (SELECT 1 FROM sys.all_objects WHERE name = 'query_store_query_hints')
 AND EXISTS (SELECT 1 FROM sys.database_query_store_options WHERE actual_state IN (1,2))
 BEGIN
     -- How many of the most resource-intensive queries have hints?
@@ -343,7 +343,7 @@ BEGIN
         SUM(CASE WHEN qsh.query_id IS NOT NULL THEN 1 ELSE 0 END)
                                                     AS hinted_query_count
     FROM top_queries AS tq
-    LEFT JOIN sys.query_store_hints AS qsh
+    LEFT JOIN sys.query_store_query_hints AS qsh
         ON tq.query_id = qsh.query_id;
 
     -- Hint type breakdown (parse common hint patterns)
@@ -365,7 +365,7 @@ BEGIN
         END                                         AS hint_category,
         COUNT(*)                                    AS hint_count,
         SUM(query_hint_failure_count)               AS total_failures
-    FROM sys.query_store_hints
+    FROM sys.query_store_query_hints
     GROUP BY
         CASE
             WHEN query_hint_text LIKE '%RECOMPILE%'         THEN 'RECOMPILE'

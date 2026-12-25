@@ -6,7 +6,7 @@ license: MIT
 
 # OpenSearch
 
-This skill covers OpenSearch across all supported versions (2.x maintenance through 3.x active). It covers Lucene internals, distributed cluster architecture, full-text search and relevance tuning, Query DSL, k-NN vector search, neural/hybrid search, security plugin configuration, Index State Management, observability, and operational tuning. OpenSearch was forked from Elasticsearch 7.10.2 in 2021 under the Apache 2.0 license. For version-specific detail, see the matching file under `references/versions/`.
+As of December 2026 the current release is **OpenSearch 3.10.1** (Lucene 10.6); **2.19** (2.19.9) is in maintenance until 4.0 is released, and 1.x is end of life (2025-05-06). This skill covers 2.x and 3.x: Lucene internals, distributed cluster architecture, full-text search and relevance tuning, Query DSL, k-NN vector search, neural/hybrid search, security plugin configuration, Index State Management, observability, and operational tuning. OpenSearch was forked from Elasticsearch 7.10.2 in 2021 under the Apache 2.0 license. For version-specific detail, see the matching file under `references/versions/`.
 
 ## When to Use This Skill vs. Version-Specific Guidance
 
@@ -21,8 +21,7 @@ This skill covers OpenSearch across all supported versions (2.x maintenance thro
 **See the matching version reference when the question is version-specific:**
 - "OpenSearch 2.x segment replication" --> `references/versions/2.x.md`
 - "OpenSearch 3.x agentic search" --> `references/versions/3.x.md`
-- "Migrate from OpenSearch 2.x to 3.x" --> `references/versions/3.x.md`
-- "OpenSearch 3.0 Lucene 10 breaking changes" --> `references/versions/3.x.md`
+- "Migrate from 2.x to 3.x", "3.x breaking changes" --> `references/versions/3.x.md`
 
 ## How to Approach Tasks
 
@@ -35,7 +34,7 @@ When you receive a request:
    - **Version-specific feature** -- See the matching `references/versions/<v>.md` file
    - **Comparison with other databases** -- see the `overview` skill
 
-2. **Determine version** -- Ask if unclear. Behavior differs significantly across versions (e.g., Lucene 10 only in 3.0+, agentic search only in 3.3+, NMSLIB deprecated in 3.0+).
+2. **Determine version** -- Ask if unclear. Behavior differs significantly across versions (e.g., Lucene 10 only in 3.0+, agentic search only in 3.2+, no new NMSLIB indices in 3.0+).
 
 3. **Analyze** -- Apply OpenSearch-specific reasoning. Reference Lucene internals, shard mechanics, relevance scoring, plugin architecture, and cluster state as relevant.
 
@@ -52,7 +51,7 @@ OpenSearch was forked from Elasticsearch 7.10.2 by Amazon in January 2021 after 
 - **Fork point:** Elasticsearch 7.10.2 (the last Apache 2.0 release)
 - **Licensing:** OpenSearch is fully Apache 2.0 licensed
 - **API compatibility:** OpenSearch maintains broad API compatibility with ES 7.10.2. Applications built for ES 7.x generally work with OpenSearch with minimal changes.
-- **Divergence since fork:** OpenSearch has added significant features not in Elasticsearch: ISM (vs ILM), security plugin bundled (vs X-Pack), k-NN plugin with multiple engines (Faiss, Lucene, NMSLIB), neural search, anomaly detection, alerting, observability, PPL query language, and agentic search.
+- **Divergence since fork:** the two now differ in APIs and features: ISM (vs ILM), a bundled security plugin, a k-NN plugin with Faiss and Lucene engines, PPL, and agentic search. Never assume an API from one works on the other.
 - **Terminology changes:** "master node" became "cluster manager node" in OpenSearch. Index State Management (ISM) replaces Index Lifecycle Management (ILM). Kibana equivalent is OpenSearch Dashboards.
 - **Plugin architecture:** OpenSearch bundles security, alerting, anomaly detection, k-NN, ML, and other features as plugins rather than X-Pack modules. All plugins are Apache 2.0 licensed.
 
@@ -68,14 +67,14 @@ An OpenSearch index is a logical namespace that maps to one or more **primary sh
 - **Flush** -- Commits the Lucene segments to disk and clears the translog. Ensures durability.
 - **Translog** -- Write-ahead log per shard. Every indexing operation is written to the translog before being acknowledged.
 
-**Key implication:** Too many shards causes overhead (each shard consumes memory, file descriptors, and CPU for segment merging). Too few shards limits parallelism. Target 10-50GB per shard, and avoid exceeding 20 shards per GB of heap.
+**Key implication:** Too many shards causes overhead (each shard consumes memory, file descriptors, and CPU for segment merging). Too few shards limits parallelism. Target 10-50GB per shard, and size the cluster against `cluster.max_shards_per_node` (default 1,000).
 
 ### Mapping and Analysis
 
 Mappings define how documents and their fields are stored and indexed:
 
 - **Dynamic mapping** -- OpenSearch auto-detects field types. Convenient but often wrong (strings become both `text` and `keyword` by default). Always define explicit mappings for production.
-- **Field types** -- `text` (analyzed, full-text search), `keyword` (exact match, aggregations, sorting), `integer`/`long`/`float`/`double`, `date`, `boolean`, `object`, `nested`, `geo_point`, `geo_shape`, `knn_vector`, `ip`, `completion`, `flat_object` (2.x+), `semantic` (3.1+).
+- **Field types** -- `text` (analyzed, full-text search), `keyword` (exact match, aggregations, sorting), `integer`/`long`/`float`/`double`, `date`, `boolean`, `object`, `nested`, `geo_point`, `geo_shape`, `knn_vector`, `ip`, `completion`, `flat_object` (2.7+), `semantic` (3.1+).
 - **Multi-fields** -- A single source field indexed multiple ways:
 
 ```json
@@ -220,7 +219,7 @@ OpenSearch provides approximate k-nearest neighbor (k-NN) search via the k-NN pl
 **Engines:**
 - **Faiss** (Facebook AI Similarity Search) -- Best for large-scale deployments. Supports HNSW and IVF algorithms. Includes advanced encoders (fp16, SQ, PQ).
 - **Lucene** -- Native Lucene HNSW implementation. Good for smaller deployments. Supports smart filtering (auto-selects pre-filter, post-filter, or exact k-NN).
-- **NMSLIB** -- Deprecated in 3.0. Legacy HNSW implementation. Migrate to Faiss or Lucene.
+- **NMSLIB** -- Deprecated; 3.0+ rejects new NMSLIB indices (existing ones still load). Faiss is the default engine (2.18+). Migrate to Faiss or Lucene.
 
 **HNSW index creation:**
 ```json
@@ -261,7 +260,7 @@ POST /my-knn-index/_search
   "query": {
     "knn": {
       "my_vector": {
-        "vector": [0.1, 0.2, ...],
+        "vector": [0.1, 0.2],
         "k": 10
       }
     }
@@ -302,14 +301,14 @@ POST /my-index/_search?search_pipeline=hybrid-pipeline
     "hybrid": {
       "queries": [
         { "match": { "text": "search query" } },
-        { "knn": { "embedding": { "vector": [0.1, 0.2, ...], "k": 10 } } }
+        { "knn": { "embedding": { "vector": [0.1, 0.2], "k": 10 } } }
       ]
     }
   }
 }
 ```
 
-Normalization techniques: `min_max`, `l2`. Combination techniques: `arithmetic_mean`, `geometric_mean`, `harmonic_mean`.
+Normalization techniques: `min_max`, `l2`, `z_score` (arithmetic mean only). Combination techniques: `arithmetic_mean`, `geometric_mean`, `harmonic_mean`; `score-ranker-processor` does reciprocal rank fusion. 3.10+ can also declare `fusion` inside the `hybrid` query, with no pipeline.
 
 ### Index State Management (ISM)
 
@@ -326,7 +325,7 @@ PUT _plugins/_ism/policies/log-rotation
       {
         "name": "hot",
         "actions": [
-          { "rollover": { "min_index_age": "1d", "min_size": "50gb" } }
+          { "rollover": { "min_index_age": "1d", "min_primary_shard_size": "50gb" } }
         ],
         "transitions": [
           { "state_name": "warm", "conditions": { "min_index_age": "7d" } }
@@ -426,17 +425,9 @@ PUT _plugins/_security/api/rolesmapping/log_reader
 - `action_groups.yml` -- Named groups of permissions
 - `tenants.yml` -- Tenant definitions for multi-tenancy in Dashboards
 
-### Anomaly Detection
+### Anomaly Detection, Alerting, Observability
 
-See `references/observability.md#anomaly-detection` — RCF-based detector configuration and pairing with alerting.
-
-### Alerting
-
-See `references/observability.md#alerting` — monitor types, monitor definitions, trigger conditions, and notification actions.
-
-### Observability
-
-See `references/observability.md#observability` — trace analytics, PPL, SQL, notebooks, event analytics, and metrics.
+See `references/observability.md` — RCF detectors, monitors and notification actions, trace analytics, PPL, SQL, and metrics.
 
 ### Snapshot and Restore
 
@@ -526,20 +517,23 @@ POST /local-index,cluster-b:remote-index/_search
 
 Amazon OpenSearch Serverless is a serverless deployment option for OpenSearch on AWS:
 
-- **Collections** -- Logical groupings of indices. Three types: search, time-series, vector search.
-- **OCUs (OpenSearch Compute Units)** -- Each OCU = 1 vCPU + 6 GiB RAM + 120 GiB storage. Minimum 2 OCUs (dev/test without redundancy) or 4 OCUs (production with redundancy).
-- **Auto-scaling** -- Scales OCUs based on indexing and search workload. Configurable min/max limits.
-- **Capacity limits** -- Up to 1 TiB per index (search/vector), 100 TiB per index (time-series).
-- **Security** -- Encryption policies, network policies, and data access policies (instead of security plugin).
-- **Limitations** -- No ISM, no alerting, no anomaly detection, no cross-cluster operations. Subset of OpenSearch APIs.
+- **Collections and collection groups** -- Collection types: search, time series, vector search. Every collection belongs to a group; a group holds one type and sets minimum and maximum OCUs for indexing and search separately.
+- **OCUs** -- Each has 6 GiB of memory plus matching vCPU (Classic OCUs also 120 GiB of hot ephemeral storage). Group minimums can be 0 (scale to zero); the per-group maximum is 1,700 each for indexing and search.
+- **Capacity limits** -- Up to 1,000 indexes per collection. NextGen collections hold up to 10 TiB (search, vector) or 100 TiB (time series).
+- **Security** -- Encryption, network and data access policies instead of the security plugin.
+- **API surface** -- A subset of OpenSearch APIs and plugins; check the AWS supported-operations page before assuming a feature (ISM, alerting, cross-cluster features) exists.
+
+Managed Amazon OpenSearch Service domains trail upstream (AWS release notes list up to 3.7, July 2026). Source: https://docs.aws.amazon.com/opensearch-service/latest/developerguide/serverless-scaling.html
 
 ## Version Summary
 
-| Version | Status | Lucene | Java | Key Features |
+| Version | Status (December 2026) | Lucene | Java | Key Features |
 |---------|--------|--------|------|-------------|
-| 1.x | Deprecated (May 2025) | 8.x | 11+ | Initial fork from ES 7.10 |
-| 2.x | Maintenance | 9.x | 11+ | Neural search, k-NN improvements, search pipelines, segment replication, flat_object |
-| 3.x | Active (current) | 10.x | 21+ | Agentic search, gRPC transport, GPU acceleration, workspaces, HTTP/3 |
+| 3.x | Current; 3.10.1 latest | 10.x | 21+ | Agentic search, gRPC, GPU index builds, star-tree, hybrid fusion (`references/versions/3.x.md`) |
+| 2.x | Maintenance until 4.0 GA; 2.19.9 latest | 9.x | 11+ | Neural and hybrid search, search pipelines, segment replication (`references/versions/2.x.md`) |
+| 1.x | End of life 2025-05-06 | 8.x | 11+ | Fork of ES 7.10.2 |
+
+Releases and maintenance policy: https://opensearch.org/releases/ -- Version history: https://docs.opensearch.org/latest/version-history/
 
 ## Troubleshooting Decision Tree
 
@@ -548,7 +542,7 @@ See `references/troubleshooting.md#troubleshooting-decision-tree` — symptom-fi
 ## Official Vendor Sources
 Cite and fetch only these domains for OpenSearch; anything else needs owner vetting.
 - Vendor: OpenSearch Project (OpenSearch Software Foundation)
-- Domains: `docs.opensearch.org`
+- Domains: `docs.opensearch.org`, `opensearch.org` (release schedule), `docs.aws.amazon.com` (AWS managed service)
 - Key pages: https://docs.opensearch.org/latest/security/configuration/tls/
 
 ## Post-Quantum Cryptography (PQC)

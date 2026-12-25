@@ -163,7 +163,7 @@ SELECT
     pior.scheduler_address
 FROM sys.dm_io_pending_io_requests AS pior
 INNER JOIN sys.dm_io_virtual_file_stats(NULL, NULL) AS vfs
-    ON pior.io_handle = vfs.io_handle
+    ON pior.io_handle = vfs.file_handle
 INNER JOIN sys.master_files AS mf
     ON vfs.database_id = mf.database_id
     AND vfs.file_id = mf.file_id
@@ -216,15 +216,15 @@ ORDER BY dio.total_io_stall_ms DESC;
 =============================================================================*/
 SELECT
     DB_NAME(pvs.database_id)                AS database_name,
-    pvs.pvs_page_count,
-    (pvs.pvs_page_count * 8) / 1024        AS pvs_size_mb,
+    pvs.persistent_version_store_size_kb,
+    (pvs.persistent_version_store_size_kb) / 1024        AS pvs_size_mb,
     pvs.online_index_version_store_size_kb / 1024
                                             AS online_idx_pvs_mb,
     pvs.current_aborted_transaction_count   AS aborted_txn_count,
     d.is_accelerated_database_recovery_on   AS adr_enabled,
     CASE
         WHEN d.is_accelerated_database_recovery_on = 1
-             AND pvs.pvs_page_count * 8 / 1024 > 5120
+             AND pvs.persistent_version_store_size_kb / 1024 > 5120
         THEN 'WARNING: PVS > 5 GB — may increase I/O overhead'
         WHEN d.is_accelerated_database_recovery_on = 1
         THEN 'ADR active — PVS I/O overhead expected'
@@ -233,4 +233,4 @@ SELECT
 FROM sys.dm_tran_persistent_version_store_stats AS pvs
 INNER JOIN sys.databases AS d
     ON pvs.database_id = d.database_id
-ORDER BY pvs.pvs_page_count DESC;
+ORDER BY pvs.persistent_version_store_size_kb DESC;

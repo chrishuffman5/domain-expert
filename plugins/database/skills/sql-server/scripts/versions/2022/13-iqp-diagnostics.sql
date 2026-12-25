@@ -216,7 +216,7 @@ BEGIN
         pf.plan_feedback_id,
         pf.plan_id,
         p.query_id,
-        pf.feature_desc,                                                        -- 'DOP' for DOP feedback
+        pf.feature_desc,                                                        -- 'DOP Feedback'
         pf.feedback_data,                           -- Contains the adjusted DOP
         pf.state_desc                               AS feedback_state,
         pf.create_time,
@@ -236,7 +236,7 @@ BEGIN
         ON q.query_text_id = qt.query_text_id
     LEFT JOIN sys.query_store_runtime_stats AS rs
         ON rs.plan_id = p.plan_id
-    WHERE pf.feature_desc = 'DOP'                                               -- NEW in 2022
+    WHERE pf.feature_desc = 'DOP Feedback'                                               -- NEW in 2022
     ORDER BY pf.last_updated_time DESC;
 END
 ELSE
@@ -255,7 +255,7 @@ BEGIN
         pf.plan_feedback_id,
         pf.plan_id,
         p.query_id,
-        pf.feature_desc,                                                        -- 'CE' for CE feedback
+        pf.feature_desc,                                                        -- 'CE Feedback'
         pf.feedback_data,                           -- Contains CE model adjustment
         pf.state_desc                               AS feedback_state,
         pf.create_time,
@@ -275,7 +275,7 @@ BEGIN
         ON q.query_text_id = qt.query_text_id
     LEFT JOIN sys.query_store_runtime_stats AS rs
         ON rs.plan_id = p.plan_id
-    WHERE pf.feature_desc = 'CE'                                                -- NEW in 2022
+    WHERE pf.feature_desc = 'CE Feedback'                                                -- NEW in 2022
     ORDER BY rs.count_executions DESC;
 END
 ELSE
@@ -302,7 +302,7 @@ BEGIN
         p.last_force_failure_reason_desc,
         rs.count_executions,
         rs.avg_duration / 1000.0                    AS avg_duration_ms,
-        rs.avg_compile_duration / 1000.0            AS avg_compile_ms,
+        p.avg_compile_duration / 1000.0            AS avg_compile_ms,
         LEFT(qt.query_sql_text, 300)                AS sql_text_preview
     FROM sys.query_store_plan AS p
     INNER JOIN sys.query_store_query AS q
@@ -354,7 +354,7 @@ BEGIN
         ON pf.plan_id = p.plan_id
     LEFT JOIN sys.query_store_runtime_stats AS rs
         ON rs.plan_id = p.plan_id
-    WHERE pf.feature_desc IN ('MGF_PERCENTILE', 'MGF_ROW')                      -- NEW in 2022
+    WHERE pf.feature_desc = 'Memory Grant Feedback'                      -- NEW in 2022
     GROUP BY pf.feature_desc, pf.state_desc
     ORDER BY pf.feature_desc, pf.state_desc;
 
@@ -375,7 +375,7 @@ BEGIN
             ON pf.plan_id = p.plan_id
         LEFT JOIN sys.query_store_runtime_stats AS rs
             ON rs.plan_id = p.plan_id
-        WHERE pf.feature_desc IN ('MGF_PERCENTILE', 'MGF_ROW')
+        WHERE pf.feature_desc = 'Memory Grant Feedback'
     )
     SELECT TOP (50)
         mq.query_id,

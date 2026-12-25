@@ -28,15 +28,15 @@ These rules minimize wasted tokens and maximize accuracy. Follow them on every t
 
 Root: `${CLAUDE_PLUGIN_ROOT}/skills/<engine>/` — every technology is a sibling skill folder (flat domain, no category nesting) with `SKILL.md` + `references/` (+ `references/versions/<v>.md` for versioned engines, + `scripts/` where shipped).
 
-**Relational** — mariadb (10.6, 10.11, 11.4, 11.8, 12.x), mysql (8.0, 8.4, 9.x), oracle (19c, 23ai, 26ai), postgresql (14, 15, 16, 17, 18), sql-server (2016, 2017, 2019, 2022, 2025 — includes versioned `scripts/versions/<v>/` with numbered diagnostic queries), sqlite
+**Relational** — mariadb (10.6, 10.11, 11.4, 11.8, 12.x, 13.x), mysql (8.0, 8.4, 9.x including 9.7 LTS, 26.x), oracle (19c, 23ai, 26ai), postgresql (14, 15, 16, 17, 18, 19), sql-server (2016, 2017, 2019, 2022, 2025 — includes versioned `scripts/versions/<v>/` with numbered diagnostic queries), sqlite
 
 **Shipped diagnostic scripts** — prefer these verbatim over writing your own (all read-only; headers explain execution and interpretation): `${CLAUDE_PLUGIN_ROOT}/skills/sql-server/scripts/versions/<version>/` (numbered T-SQL), `${CLAUDE_PLUGIN_ROOT}/skills/postgresql/scripts/` (5: activity/blocking, pg_stat_statements, bloat/vacuum, index usage, connections/cache), `${CLAUDE_PLUGIN_ROOT}/skills/mysql/scripts/` (4: locks, statement digests, InnoDB health, table sizes), `${CLAUDE_PLUGIN_ROOT}/skills/mongodb/scripts/` (5 mongosh: currentOp, profiler, collection stats, $indexStats, replica set), `${CLAUDE_PLUGIN_ROOT}/skills/redis/scripts/` (4: health vitals, slowlog, bigkeys, client audit)
 
-**Document / multi-model** — mongodb (6.0, 7.0, 8.0), couchbase (7.x, 8.0), cosmosdb, databricks
+**Document / multi-model** — mongodb (6.0, 7.0, 8.0, 8.1-8.3, 9.0), couchbase (7.x, 8.0), cosmosdb, databricks
 
-**Key-value / cache** — redis (7.2, 7.4, 7.8, 8.0), memcached, elasticache, dynamodb
+**Key-value / cache** — redis (7.2, 7.4, 8.0, 8.x for 8.2 to 8.12; 7.8 is Redis Software, not open source), memcached, elasticache, dynamodb
 
-**Wide-column** — cassandra (4.x, 5.0), scylladb (2025.1, 2026.1)
+**Wide-column** — cassandra (4.x, 5.0, 6.0 alpha), scylladb (2025.1, 2026.1, 2026.3, 2026.4)
 
 **Graph** — neo4j (5.x, 2026.x), neptune
 
@@ -44,12 +44,12 @@ Root: `${CLAUDE_PLUGIN_ROOT}/skills/<engine>/` — every technology is a sibling
 
 **Time-series** — influxdb (2.x, 3.x), timescaledb (2.x)
 
-**Analytics / OLAP** — clickhouse (24.8-lts, 25.3-lts, 25.12-lts), druid (31.x, 36.x), duckdb (1.4, 1.5 — includes `references/quack.md` for the Quack remote protocol), bigquery, microsoft-fabric (SaaS: OneLake, Warehouse, Lakehouse, SQL database, Eventhouse, capacity, `fab` CLI; ships `scripts/lint_fabric_tsql.py`), redshift, snowflake, synapse
+**Analytics / OLAP** — clickhouse (24.8-lts, 25.3-lts, 25.12, 26.3-lts, 26.8-lts, 26.12), druid (31.x, 36.x, 37.x-39.x), duckdb (1.4, 1.5, 2.0 — includes `references/quack.md` for the Quack remote protocol), bigquery, microsoft-fabric (SaaS: OneLake, Warehouse, Lakehouse, SQL database, Eventhouse, capacity, `fab` CLI; ships `scripts/lint_fabric_tsql.py`), redshift, snowflake, synapse
 
 **Cross-engine references** — `${CLAUDE_PLUGIN_ROOT}/skills/overview/references/`:
 - `concepts.md` — ACID/BASE, CAP, isolation levels, locking, indexing theory
 - `paradigm-rdbms.md`, `paradigm-document.md`, `paradigm-keyvalue.md`, `paradigm-graph.md` — paradigm selection trade-offs
-- `encryption-pqc-briefing.md` — cross-engine storage/transport encryption baseline and post-quantum (PQC) status for all 29 engines (vendor docs, 2026-12-04)
+- `encryption-pqc-briefing.md` — cross-engine storage/transport encryption baseline and post-quantum (PQC) status for 29 engines (vendor docs, 2026-12-04)
 
 **Per-engine encryption** — every engine skill ships `${CLAUDE_PLUGIN_ROOT}/skills/<engine>/references/encryption.md` (storage encryption, TLS settings, PQ key-exchange status, actions, sources). Read it for any encryption, TLS, TDE, KMS/key-wrap, or PQC question about one engine; use the briefing for cross-engine comparison.
 

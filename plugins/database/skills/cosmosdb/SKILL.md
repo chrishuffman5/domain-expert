@@ -6,7 +6,17 @@ license: MIT
 
 # Azure Cosmos DB
 
-This skill covers Azure Cosmos DB, Microsoft's globally distributed, multi-model database service. It covers all supported APIs (NoSQL, MongoDB, Cassandra, Gremlin, Table), partitioning internals, consistency models, Request Unit economics, global distribution, change feed, and operational tuning. Cosmos DB is a fully managed service with no user-facing version numbers -- all accounts run the latest platform release.
+This skill covers Azure Cosmos DB, Microsoft's globally distributed, multi-model database service. It covers all supported APIs (NoSQL, MongoDB, Cassandra, Gremlin, Table), partitioning internals, consistency models, Request Unit economics, global distribution, change feed, and operational tuning. Cosmos DB is a fully managed service; accounts have no engine version to upgrade except the API for MongoDB server version.
+
+## Current State (as of December 2026)
+
+- **SDKs (latest stable):** .NET `Microsoft.Azure.Cosmos` 3.65.0, Java `azure-cosmos` 4.83.0, Python `azure-cosmos` 4.17.2, JavaScript `@azure/cosmos` 4.10.4.
+- **Management API:** latest stable Resource Provider version is 2026-07-15; partition merge and throughput redistribution commands need the `cosmosdb-preview` CLI extension.
+- **API for MongoDB (RU):** selectable server versions 3.2, 3.6, 4.0, 4.2, 5.0, 6.0, 7.0.
+- **Azure DocumentDB** is the new name of vCore-based Azure Cosmos DB for MongoDB: a separate service supporting MongoDB 4.0-8.0. Existing clusters and connection strings are unchanged. Do not confuse it with the 2014-2017 DocumentDB that became Cosmos DB.
+- **Azure Cosmos DB for PostgreSQL** is on a retirement path and not recommended for new projects. Use Elastic Clusters in Azure Database for PostgreSQL.
+- **Synapse Link** is not supported for new projects. Use Cosmos DB mirroring in Microsoft Fabric.
+- **Per-partition automatic failover** is available for NoSQL (single write region plus at least one read region, provisioned throughput, Direct mode, not with Bounded Staleness). Minimum SDKs: .NET 3.62.0, Java 4.79.0, Python 4.16.0, Node.js 4.7.0.
 
 ## How to Approach Tasks
 
@@ -35,7 +45,7 @@ Cosmos DB exposes multiple wire-protocol-compatible APIs. Each API stores data i
 | API | Data Model | Wire Protocol | Best For |
 |---|---|---|---|
 | **NoSQL (Core SQL)** | JSON documents | REST / SQL-like query | New applications, full Cosmos DB feature access, flexible schema |
-| **MongoDB** | BSON documents | MongoDB wire protocol (v4.2/5.0/6.0/7.0) | Lift-and-shift from MongoDB, existing MongoDB drivers |
+| **MongoDB** | BSON documents | MongoDB wire protocol (RU: server 3.2-7.0) | Lift-and-shift from MongoDB, existing MongoDB drivers |
 | **Cassandra** | Wide-column | CQL wire protocol | Lift-and-shift from Apache Cassandra |
 | **Gremlin** | Graph (vertices/edges) | Apache TinkerPop Gremlin | Relationship-heavy data, graph traversals |
 | **Table** | Key-value (schemaless) | Azure Table Storage protocol | Simple key-value, migration from Azure Table Storage |
@@ -68,14 +78,15 @@ Cosmos DB offers five consistency levels, from strongest to weakest:
 
 | Level | Guarantee | Read Latency | Write Latency | RU Cost (reads) | Use Case |
 |---|---|---|---|---|---|
-| **Strong** | Linearizability. Reads return the most recent committed write. | Higher (quorum read from multiple regions) | Higher | 2x | Financial transactions, inventory counts |
+| **Strong** | Linearizability. Reads return the most recent committed write. | Moderate (two local replicas) | Highest (global majority commit) | 2x | Financial transactions, inventory counts |
 | **Bounded Staleness** | Reads lag behind writes by at most K versions or T seconds. | Moderate | Moderate | 2x | Leaderboards, near-real-time analytics |
 | **Session** | Within a session: read-your-writes, monotonic reads, monotonic writes. Across sessions: consistent prefix. | Low | Low | 1x | Default. Best for most applications. User-facing apps. |
 | **Consistent Prefix** | Reads never see out-of-order writes. No staleness bound. | Low | Low | 1x | Social feeds, event sourcing where order matters |
 | **Eventual** | No ordering guarantee. Reads may see any committed write. | Lowest | Lowest | 1x | Counters, likes, non-critical aggregations |
 
 **Key trade-offs:**
-- Strong and Bounded Staleness cost 2x RUs for reads (quorum reads)
+- Strong and Bounded Staleness cost 2x RUs for reads (two of four local replicas)
+- Bounded Staleness minimums: 10 writes or 5 s (single region); 100,000 writes or 300 s (multi-region)
 - Strong consistency is not available with multi-region writes
 - Session consistency is the default and recommended for most workloads
 - The consistency level is set at the account level but can be relaxed per-request (never strengthened)
@@ -105,9 +116,11 @@ Every Cosmos DB operation consumes Request Units. An RU is a blended measure of 
 |---|---|---|---|
 | **Provisioned throughput** | Pre-allocate fixed RU/s per container or database. Billed hourly. | Predictable, sustained workloads | Min 400 RU/s per container |
 | **Autoscale** | Automatically scales between 10% and 100% of configured max RU/s. | Variable workloads with predictable peaks | Min max-RU/s: 1,000 |
-| **Serverless** | Pay per RU consumed. No pre-provisioning. | Dev/test, sporadic traffic, low-throughput apps | Max 5,000 RU/s burst, 1 TB storage, single region only |
+| **Serverless** | Pay per RU consumed. No pre-provisioning. | Dev/test, sporadic traffic, low-throughput apps | Single region only; 20 GB per logical partition; throughput ceiling depends on physical partition count (check the serverless docs) |
 
-**Provisioned throughput** can be set at the database level (shared across containers) or at the container level (dedicated). Database-level throughput distributes RU/s across containers with a minimum of 100 RU/s per container.
+**Provisioned throughput** can be set at the database level (shared across containers) or at the container level (dedicated). A shared database holds up to 25 containers; its minimum is 400 RU/s (manual) or 1,000 max RU/s (autoscale).
+
+**Throughput controls (account or container features):** priority-based execution (`--enable-pbe`), burst capacity (`--enable-burst-capacity`), per-region per-partition autoscale (`--enable-prpp-autoscale`), and throughput buckets (GA in current SDKs).
 
 ### Change Feed
 
@@ -190,7 +203,7 @@ Cosmos DB replicates data across Azure regions with single-digit-millisecond lat
 ### Backup and Restore
 
 - **Continuous backup (PITR):** Point-in-time restore to any second within the retention window. Two tiers:
-  - **7-day retention** (continuous7days): Default for new accounts
+  - **7-day retention** (continuous7days)
   - **30-day retention** (continuous30days): Extended retention
 - **Periodic backup:** Legacy mode. Full backup snapshots at configured intervals (1-24 hours). Retention of 2+ copies. Restore requires support ticket.
 - **Restore:** Creates a new account from the backup. You cannot restore into an existing account.
@@ -198,12 +211,12 @@ Cosmos DB replicates data across Azure regions with single-digit-millisecond lat
 ### Cost Optimization Strategies
 
 1. **Right-size throughput:** Use autoscale for variable workloads, provisioned for steady workloads, serverless for dev/test
-2. **Reserved capacity:** 1-year or 3-year reservations for 20-65% discount on provisioned throughput
+2. **Reserved capacity:** 1-year or 3-year reservations for up to 63% discount on provisioned throughput
 3. **Optimize partition key:** Avoid hot partitions that force over-provisioning
 4. **Tune indexing policy:** Exclude paths not used in queries to reduce write RU cost and index storage
 5. **Use point reads over queries:** 1 RU vs potentially hundreds
 6. **Minimize document size:** Shorter property names, remove unused fields
-7. **TTL (Time to Live):** Automatically expire old data at no extra RU cost (delete operations consume no RUs when driven by TTL)
+7. **TTL (Time to Live):** Expire old data automatically in a background task instead of issuing your own deletes
 8. **Use integrated cache:** For read-heavy workloads with dedicated gateway, reduces RU consumption for repeated reads
 9. **Analyze with Azure Monitor:** Identify containers with low utilization or high 429 rates
 
@@ -284,26 +297,37 @@ FROM c
 ORDER BY VectorDistance(c.embedding, [0.1, 0.2, ...])
 ```
 
-## Analytical Store (Azure Synapse Link)
+## Full-Text and Hybrid Search
 
-Cosmos DB offers an auto-synced column store for analytics:
+Define a full-text policy (`az cosmosdb sql container create --full-text-policy`) and a full-text index, then rank with BM25. Combine with vector search using Reciprocal Rank Fusion.
 
-- Transactional data is automatically synced to the analytical store (no ETL)
-- Analytical store is column-oriented, optimized for aggregation queries
-- Queryable from Azure Synapse Analytics (Spark, SQL serverless)
-- No impact on transactional workload RU consumption
-- Separate TTL for analytical store (can retain longer than transactional TTL)
-
-Enable analytical store on a container:
-```bash
-az cosmosdb sql container create \
-  --account-name mycosmosaccount \
-  --resource-group myrg \
-  --database-name mydatabase \
-  --name mycontainer \
-  --partition-key-path "/tenantId" \
-  --analytical-storage-ttl -1
+```json
+{ "defaultLanguage": "en-US", "fullTextPaths": [{ "path": "/text", "language": "en-US" }] }
 ```
+```json
+{ "fullTextIndexes": [{ "path": "/text" }] }
+```
+```sql
+SELECT TOP 10 c.id FROM c ORDER BY RANK FullTextScore(c.text, ['bicycle'])
+
+SELECT TOP 10 c.id FROM c
+ORDER BY RANK RRF(FullTextScore(c.text, ['bicycle']), VectorDistance(c.embedding, [0.1, 0.2, 0.3]))
+```
+
+## Analytics: Fabric Mirroring
+
+Use Cosmos DB mirroring in Microsoft Fabric (GA) for analytics without ETL or RU consumption:
+
+- API for NoSQL accounts only; not available in sovereign clouds.
+- Requires continuous backup (7-day or 30-day) on the account.
+- Data lands in OneLake as Delta tables with a read-only SQL analytics endpoint.
+
+Do not enable Synapse Link / analytical store for new work. For existing deployments, plan migration to mirroring. Cosmos DB in Microsoft Fabric is a separate offering: the NoSQL engine provisioned inside Fabric.
+
+## Local Development: Emulator
+
+- vNext Linux emulator: `mcr.microsoft.com/cosmosdb/linux/azure-cosmos-emulator:vnext-preview`. Serves NoSQL over HTTP on 8081 unless configured otherwise. The `latest` tag is a different image.
+- Do not treat it as proof of service behavior. Validate full-text search, indexing requirements and RU charges against a real account.
 
 ## Data Modeling Guidelines
 
@@ -367,7 +391,7 @@ The most common Cosmos DB issue. Caused by exceeding provisioned RU/s:
 1. Check if the query includes a partition key filter -- without it, query fans out to all partitions
 2. Add a composite index for ORDER BY queries spanning multiple fields
 3. Consider data model redesign to co-locate frequently joined data
-4. Use `FeedOptions.PartitionKey` in SDK to force single-partition execution when possible
+4. Use `QueryRequestOptions.PartitionKey` in the .NET SDK to force single-partition execution when possible
 5. Monitor `x-ms-documentdb-query-metrics` for per-partition RU breakdown
 
 ### Partition Splits and Data Skew
@@ -385,7 +409,7 @@ Cite and fetch only these domains for Azure Cosmos DB; anything else needs owner
 
 ## Post-Quantum Cryptography (PQC)
 
-**Status (vendor docs, 2026-12-04):** No vendor PQ statement. Optional customer-managed key is an RSA key in Key Vault (asymmetric wrap) and must be chosen at account creation.
+**Status (vendor docs, 2026-12-04):** No vendor PQ statement. Optional customer-managed key is an RSA key in Key Vault (asymmetric wrap); choose it at account creation where possible.
 
 - Decide on CMK before account creation; use RSA 3072+.
 - Record the CMK in the PQC asymmetric-key inventory.

@@ -76,8 +76,8 @@ ORDER BY d.database_id;
 =============================================================================*/
 SELECT
     DB_NAME(pvs.database_id)                AS database_name,
-    pvs.pvs_page_count,
-    (pvs.pvs_page_count * 8) / 1024        AS pvs_size_mb,
+    pvs.persistent_version_store_size_kb,
+    (pvs.persistent_version_store_size_kb) / 1024        AS pvs_size_mb,
     pvs.online_index_version_store_size_kb / 1024 AS online_idx_pvs_mb,
     pvs.current_aborted_transaction_count   AS aborted_txn_count,
     pvs.aborted_version_cleaner_start_time  AS last_cleanup_start,
@@ -92,9 +92,10 @@ FROM sys.dm_tran_persistent_version_store_stats AS pvs;
 /*=============================================================================
   Section 4 — Intelligent Query Processing (IQP) Feature Status        [NEW]
   These database-scoped configs control 2019 IQP features.
+  Scoped configurations are per database: run in each database of interest.
 =============================================================================*/
 SELECT
-    DB_NAME(dsc.database_id)                AS database_name,
+    DB_NAME()                               AS database_name,
     dsc.name                                AS config_name,
     dsc.value                               AS current_value,
     dsc.value_for_secondary                 AS secondary_value,
@@ -129,18 +130,18 @@ WHERE dsc.name IN (
     'LIGHTWEIGHT_QUERY_PROFILING',
     'LAST_QUERY_PLAN_STATS'
 )
-ORDER BY dsc.database_id, dsc.name;
+ORDER BY dsc.name;
 
 /*=============================================================================
   Section 5 — All Database-Scoped Configurations (2019 additions)      [NEW]
 =============================================================================*/
 SELECT
-    DB_NAME(dsc.database_id)                AS database_name,
+    DB_NAME()                               AS database_name,
     dsc.name                                AS config_name,
     dsc.value                               AS current_value,
     dsc.value_for_secondary                 AS value_for_secondary
 FROM sys.database_scoped_configurations AS dsc
-ORDER BY dsc.database_id, dsc.name;
+ORDER BY dsc.name;
 
 /*=============================================================================
   Section 6 — Server-Level Configuration Checks
@@ -197,13 +198,5 @@ ORDER BY mf.type, mf.file_id;
 /*=============================================================================
   Section 8 — Error Log Summary (recent)
 =============================================================================*/
-SELECT TOP 25
-    el.LogDate                              AS log_date,
-    el.ProcessInfo                          AS process_info,
-    el.Text                                 AS message
-FROM (
-    SELECT LogDate, ProcessInfo, [Text]
-    FROM sys.dm_exec_errorlog
-    WHERE LogDate >= DATEADD(HOUR, -24, GETDATE())
-) AS el
-ORDER BY el.LogDate DESC;
+-- Current error log, read-only (requires securityadmin or VIEW ANY ERROR LOG on 2022+)
+EXEC sys.sp_readerrorlog 0, 1;

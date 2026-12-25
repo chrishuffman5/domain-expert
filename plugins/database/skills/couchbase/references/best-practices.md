@@ -124,7 +124,7 @@ couchbase-cli collection-manage -c localhost:8091 -u Administrator -p password \
 
 **TTL best practices:**
 - Set TTL at the collection or document level, not the bucket level, when different data types need different lifetimes
-- Use expiry pager to clean up expired documents (runs every 60 minutes by default)
+- Use expiry pager to clean up expired documents (runs every 10 minutes by default)
 - Expired documents are not immediately removed; they are lazily cleaned up on access or by the expiry pager
 
 ### Compression
@@ -172,20 +172,22 @@ ON `travel-sample`.inventory.hotel(city, rating, name);
 
 ```sql
 -- For queries using ANY ... SATISFIES
--- Query: SELECT * FROM bucket WHERE ANY r IN reviews SATISFIES r.rating > 4 END
+-- Query: SELECT * FROM `travel-sample`.inventory.hotel
+--        WHERE ANY r IN reviews SATISFIES r.ratings.Overall > 4 END
 CREATE INDEX idx_reviews_rating
-ON bucket(DISTINCT ARRAY r.rating FOR r IN reviews END);
+ON `travel-sample`.inventory.hotel(DISTINCT ARRAY r.ratings.Overall FOR r IN reviews END);
 
--- Flattened array index (7.6+) for nested arrays
+-- FLATTEN_KEYS indexes several fields of each array element
 CREATE INDEX idx_nested
-ON bucket(DISTINCT ARRAY FLATTEN_KEYS(r.rating, r.author) FOR r IN reviews END);
+ON `travel-sample`.inventory.hotel(
+    DISTINCT ARRAY FLATTEN_KEYS(r.ratings.Overall, r.author) FOR r IN reviews END);
 ```
 
 ### Adaptive Indexes
 
 ```sql
 -- Index all fields dynamically (useful for ad-hoc queries)
-CREATE INDEX idx_adaptive ON bucket(DISTINCT PAIRS(self));
+CREATE INDEX idx_adaptive ON `travel-sample`.inventory.hotel(DISTINCT PAIRS(self));
 
 -- Selective adaptive index
 CREATE INDEX idx_adaptive_hotel ON `travel-sample`.inventory.hotel(
@@ -197,10 +199,10 @@ CREATE INDEX idx_adaptive_hotel ON `travel-sample`.inventory.hotel(
 
 ```sql
 -- Create index with replica
-CREATE INDEX idx_city ON bucket(city) WITH {"num_replica": 1};
+CREATE INDEX idx_city ON `travel-sample`.inventory.hotel(city) WITH {"num_replica": 1};
 
 -- Specify node placement
-CREATE INDEX idx_city ON bucket(city) WITH {"nodes": ["10.0.0.2:8091", "10.0.0.3:8091"]};
+CREATE INDEX idx_city ON `travel-sample`.inventory.hotel(city) WITH {"nodes": ["10.0.0.2:8091", "10.0.0.3:8091"]};
 ```
 
 ## N1QL / SQL++ Best Practices
@@ -239,26 +241,26 @@ LIMIT 20 OFFSET 100;
 
 ```sql
 -- BAD: SELECT * (fetches all fields; prevents covering index)
-SELECT * FROM bucket WHERE city = "X";
+SELECT * FROM `travel-sample`.inventory.hotel WHERE city = "X";
 
 -- GOOD: Select only needed fields
-SELECT name, city, rating FROM bucket WHERE city = "X";
+SELECT name, city, rating FROM `travel-sample`.inventory.hotel WHERE city = "X";
 
 -- BAD: LIKE with leading wildcard (no index scan possible)
-SELECT * FROM bucket WHERE name LIKE "%hotel%";
+SELECT * FROM `travel-sample`.inventory.hotel WHERE name LIKE "%hotel%";
 
 -- GOOD: Use FTS for text search, or prefix LIKE
-SELECT * FROM bucket WHERE name LIKE "Hotel%";
+SELECT * FROM `travel-sample`.inventory.hotel WHERE name LIKE "Hotel%";
 
 -- BAD: Functions on indexed fields (prevents index pushdown)
-SELECT * FROM bucket WHERE LOWER(city) = "san francisco";
+SELECT * FROM `travel-sample`.inventory.hotel WHERE LOWER(city) = "san francisco";
 
 -- GOOD: Index on the expression
-CREATE INDEX idx_lower_city ON bucket(LOWER(city));
-SELECT * FROM bucket WHERE LOWER(city) = "san francisco";
+CREATE INDEX idx_lower_city ON `travel-sample`.inventory.hotel(LOWER(city));
+SELECT * FROM `travel-sample`.inventory.hotel WHERE LOWER(city) = "san francisco";
 
 -- BAD: Large IN lists (generates many index spans)
-SELECT * FROM bucket WHERE city IN ["city1", "city2", ..., "city500"];
+SELECT * FROM `travel-sample`.inventory.hotel WHERE city IN ["city1", "city2", ..., "city500"];
 
 -- GOOD: Use JOIN with a lookup array or UNNEST
 ```
@@ -286,19 +288,20 @@ JOIN `travel-sample`.inventory.airline a USE HASH(BUILD) ON ...;
 ### Transactions
 
 ```sql
--- N1QL transaction block
+-- Transaction block: run each statement with the same txid
+-- (cbq and the Query Workbench handle this; `bank` keyspaces are placeholders)
 BEGIN WORK;
 
-UPDATE `bucket`.`scope`.`accounts` SET balance = balance - 100 WHERE id = "acct_123";
-UPDATE `bucket`.`scope`.`accounts` SET balance = balance + 100 WHERE id = "acct_456";
+UPDATE `bank`.`core`.`accounts` SET balance = balance - 100 WHERE id = "acct_123";
+UPDATE `bank`.`core`.`accounts` SET balance = balance + 100 WHERE id = "acct_456";
 
-INSERT INTO `bucket`.`scope`.`ledger` (KEY, VALUE)
+INSERT INTO `bank`.`core`.`ledger` (KEY, VALUE)
     VALUES (UUID(), {"from": "acct_123", "to": "acct_456", "amount": 100, "ts": NOW_STR()});
 
 SAVEPOINT before_notification;
 
--- If notification fails, rollback to savepoint
-INSERT INTO `bucket`.`scope`.`notifications` (KEY, VALUE)
+-- If the next statement fails: ROLLBACK TO SAVEPOINT before_notification;
+INSERT INTO `bank`.`core`.`notifications` (KEY, VALUE)
     VALUES (UUID(), {"account": "acct_456", "message": "Credit received"});
 
 COMMIT WORK;
@@ -331,10 +334,9 @@ Timestamp (LWW):
   - More intuitive "last write wins" behavior
   - Risk of clock skew causing unexpected resolution
 
-Custom conflict resolution (7.2+):
-  - Eventing function handles merge logic
-  - Most flexible but adds complexity
-  - Use for: merging counters, union of arrays, domain-specific logic
+The method is chosen when the bucket is created and cannot be changed.
+Eventing functions do not resolve XDCR conflicts. In 8.0+, conflict logging
+records concurrent conflicts so the application can reconcile them.
 ```
 
 ### Monitoring XDCR Health
@@ -383,12 +385,12 @@ cbbackupmgr backup -c http://localhost:8091 -u Administrator -p password \
 cbbackupmgr backup -c http://localhost:8091 -u Administrator -p password \
   --archive /backup/couchbase --repo my-cluster
 
-# List backups
-cbbackupmgr list --archive /backup/couchbase --repo my-cluster
+# List backups and repository contents
+cbbackupmgr info --archive /backup/couchbase --repo my-cluster
 
-# Examine backup contents
+# Retrieve one document from the backups
 cbbackupmgr examine --archive /backup/couchbase --repo my-cluster \
-  --backup 2025-10-15T10_00_00 --collection travel-sample.inventory.hotel
+  --collection-string travel-sample.inventory.hotel --key hotel_123
 
 # Restore from backup
 cbbackupmgr restore -c http://localhost:8091 -u Administrator -p password \
@@ -416,29 +418,26 @@ cbbackupmgr backup -c http://localhost:8091 -u Administrator -p password \
 
 ```bash
 # Via REST API
-# Create backup plan
-curl -s -u Administrator:password -X POST http://localhost:8097/api/v1/cluster/plan \
+# Create backup plan (the plan name is part of the URL)
+curl -s -u Administrator:password -X POST http://localhost:8097/api/v1/plan/daily-backup \
   -H "Content-Type: application/json" \
   -d '{
     "name": "daily-backup",
     "description": "Daily full backup at 2 AM",
+    "services": ["data"],
     "tasks": [{
         "name": "daily_full",
         "task_type": "BACKUP",
-        "schedule": {"job_type": "BACKUP", "frequency": 1, "period": "DAILY", "start_now": false, "start_time": "02:00"}
+        "full_backup": true,
+        "schedule": {"job_type": "BACKUP", "frequency": 1, "period": "DAYS", "time": "02:00"}
     }]
   }'
 
-# Create repository
+# Create repository (the repository id is part of the URL)
 curl -s -u Administrator:password -X POST \
-  http://localhost:8097/api/v1/cluster/self/repository/active \
+  http://localhost:8097/api/v1/cluster/self/repository/active/my-repo \
   -H "Content-Type: application/json" \
-  -d '{
-    "id": "my-repo",
-    "plan_name": "daily-backup",
-    "archive": "/backup/couchbase",
-    "bucket_name": "travel-sample"
-  }'
+  -d '{"plan": "daily-backup", "archive": "/backup/couchbase", "bucket_name": "travel-sample"}'
 ```
 
 ### Backup Best Practices
@@ -450,7 +449,7 @@ curl -s -u Administrator:password -X POST \
 4. Retain at least 7 days of backups; 30 days for compliance
 5. Monitor backup duration and size trends
 6. Use managed Backup Service (7.0+) for automated scheduling
-7. In 8.0, use configurable retention periods for automatic pruning
+7. In 8.0+, use configurable retention periods for automatic pruning
 ```
 
 ## Security Hardening
@@ -485,10 +484,12 @@ couchbase-cli setting-password-policy -c localhost:8091 -u Administrator -p pass
 
 ```bash
 # Enable TLS for client-to-node communication
+# client-auth.json (state: disable | enable | hybrid | mandatory):
+#   {"state":"enable","prefixes":[{"path":"subject.cn","prefix":"","delimiter":""}]}
 couchbase-cli ssl-manage -c localhost:8091 -u Administrator -p password \
-  --set-client-auth mandatory --set-client-auth-type cert
+  --set-client-auth client-auth.json
 
-# Enable node-to-node encryption
+# Enable node-to-node encryption (disable auto-failover first; re-enable afterwards)
 couchbase-cli node-to-node-encryption -c localhost:8091 -u Administrator -p password \
   --enable
 
@@ -496,9 +497,11 @@ couchbase-cli node-to-node-encryption -c localhost:8091 -u Administrator -p pass
 couchbase-cli setting-security -c localhost:8091 -u Administrator -p password \
   --set --tls-min-version tlsv1.2
 
-# Enable encryption at rest (8.0 Enterprise)
+# Encryption at rest (8.0+ Enterprise) is set per data type (config, log, audit)
 couchbase-cli setting-encryption -c localhost:8091 -u Administrator -p password \
-  --set --data-at-rest-encryption 1
+  --set --target log --type master-password
+# For buckets: create a key (--add-key ... --all-bucket-usage), then
+# couchbase-cli bucket-edit ... --encryption-key <key-id>
 ```
 
 ### Audit
@@ -506,20 +509,20 @@ couchbase-cli setting-encryption -c localhost:8091 -u Administrator -p password 
 ```bash
 # Enable auditing
 couchbase-cli setting-audit -c localhost:8091 -u Administrator -p password \
-  --set-audit-enabled 1 \
+  --set --audit-enabled 1 \
   --audit-log-path /opt/couchbase/var/lib/couchbase/logs \
   --audit-log-rotate-interval 86400 \
   --audit-log-rotate-size 524288000
 
-# Audit events are in JSON format in audit.log
+# Audit events are in JSON format in current-audit.log
 # Key event IDs:
 # 8192: login success
 # 8193: login failure
 # 8194: delete user
-# 8195: create/update user
-# 8257-8259: bucket operations
-# 28672-28689: query events
-# 32768+: data access events
+# 8195: user credentials change
+# 8201-8204: bucket create/modify/delete/flush
+# 28672+: Query and Index service statements
+# 32768+: Eventing function events
 ```
 
 ### Network Security
@@ -568,11 +571,10 @@ cbstats localhost:11210 all -u Administrator -p password -b <bucket> | grep -E "
 # Low water mark: 75% of bucket quota (default)
 # Eviction starts at high_wat, continues until low_wat
 
-# For write-heavy workloads, lower the gap between high and low:
-# This triggers eviction earlier and more gradually
-# Adjust via internal settings (advanced)
-curl -s -u Administrator:password -X POST http://localhost:8091/internalSettings \
-  -d "memHighWatPct=80" -d "memLowWatPct=70"
+# 8.0+: set per bucket through REST (percent of quota)
+curl -s -u Administrator:password -X POST \
+  http://localhost:8091/pools/default/buckets/<bucket> \
+  -d "memoryHighWatermark=80" -d "memoryLowWatermark=70"
 ```
 
 ## Operational Procedures
@@ -655,51 +657,54 @@ curl -s -u Administrator:password http://localhost:8091/settings/autoCompaction 
 ### Expiry Pager Tuning
 
 ```bash
-# The expiry pager runs periodically to clean up expired documents
-# Default interval: 3600 seconds (1 hour)
+# The expiry pager removes expired documents. Default interval: 600 seconds.
 
 # View current setting
-cbstats localhost:11210 all -u Administrator -p password -b <bucket> | grep exp_pager_stime
+cbstats localhost:11210 all -u Administrator -p password -b <bucket> | grep ep_exp_pager_stime
 
-# Adjust via bucket settings (in seconds)
-# Lower values clean up expired docs faster but consume more CPU
+# 8.0+: set per bucket (seconds). Shorter intervals reclaim sooner but use more CPU.
 curl -s -u Administrator:password -X POST \
   http://localhost:8091/pools/default/buckets/<bucket> \
-  -d "expPagerSleeptime=600"  # 10 minutes
+  -d "expiryPagerSleepTime=600"
 ```
 
 ## Couchbase Mobile Best Practices
 
 ### Sync Gateway Configuration
 
+Sync Gateway (current line: 4.x, as of December 2026) separates node startup config from
+database config. Startup config holds connection settings only; a `databases` block there
+stops the node from starting.
+
+`bootstrap.json`:
+
 ```json
 {
   "bootstrap": {
-    "server": "couchbase://localhost",
+    "server": "couchbases://cb-node1",
     "username": "sync_gateway",
-    "password": "password",
-    "use_tls_server": false
-  },
-  "databases": {
-    "travel": {
-      "bucket": "travel-sample",
-      "scopes": {
-        "inventory": {
-          "collections": {
-            "hotel": {
-              "sync": "function(doc, oldDoc) { channel(doc.channels); access(doc.owner, doc.channels); }",
-              "import_filter": "function(doc) { return doc.type == 'hotel'; }"
-            }
-          }
-        }
-      },
-      "num_index_replicas": 0,
-      "enable_shared_bucket_access": true,
-      "import_docs": true
-    }
+    "password": "password"
   }
 }
 ```
+
+Create each database on the Admin REST API (port 4985):
+
+```bash
+curl -s -u Administrator:password -X PUT http://localhost:4985/travel/ \
+  -H "Content-Type: application/json" \
+  -d '{
+    "bucket": "travel-sample",
+    "scopes": {"inventory": {"collections": {"hotel": {
+        "sync": "function(doc, oldDoc) { channel(doc.channels); access(doc.owner, doc.channels); }",
+        "import_filter": "function(doc) { return doc.type == \"hotel\"; }"
+    }}}},
+    "index": {"num_replicas": 0},
+    "import_docs": true
+  }'
+```
+
+Use `num_replicas: 0` only on a single Index node.
 
 ### Channel Design
 
@@ -732,7 +737,7 @@ curl -s -u Administrator:password -X POST \
    - Managed Sync Gateway; no infrastructure to maintain
    - Automatic scaling and HA
 
-4. Capella Columnar for analytics:
+4. Analytics (Capella Columnar, then Capella Analytics, now Operational Insights Capella):
    - Zero-ETL from operational clusters
    - Independent compute scaling
    - SQL++ compatibility

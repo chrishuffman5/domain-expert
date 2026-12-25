@@ -144,13 +144,16 @@ IF EXISTS (
 BEGIN
     SELECT
         event_time,
-        oom_cause                                   AS oom_cause,
-        oom_action                                  AS action_taken,
-        pool_id,
-        clerk_type,
-        clerk_name,
-        consumed_memory_kb / 1024                   AS consumed_memory_mb,
-        target_memory_kb / 1024                     AS target_memory_mb
+        oom_cause_desc,
+        oom_factor_desc,
+        available_physical_memory_mb,
+        process_memory_usage_mb,
+        committed_memory_mb,
+        committed_memory_target_mb,
+        oom_resource_pools,
+        top_memory_clerks,
+        top_resource_pools,
+        possible_leaked_memory_clerks
     FROM sys.dm_os_out_of_memory_events                                         -- NEW in 2022
     ORDER BY event_time DESC;
 END
@@ -193,7 +196,7 @@ BEGIN
         ON q.query_text_id = qt.query_text_id
     LEFT JOIN sys.query_store_runtime_stats AS rs
         ON rs.plan_id = p.plan_id
-    WHERE pf.feature_desc = 'MGF_PERCENTILE'                                    -- NEW in 2022
+    WHERE pf.feature_desc = 'Memory Grant Feedback'                                    -- NEW in 2022
     ORDER BY pf.last_updated_time DESC;
 END
 ELSE

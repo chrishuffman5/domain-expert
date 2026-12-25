@@ -34,7 +34,7 @@ client_encryption_options:
 1. Turn on internode encryption (`all`); it is off by default.
 2. Encrypt the volumes for data directories; TDE does not cover SSTables.
 3. Remove static-RSA/CBC suites from `cipher_suites`.
-4. For hybrid key exchange, run a Cassandra-supported JDK that has it (27+ or 25.0.5+); otherwise terminate or tunnel TLS outside the JVM.
+4. No Cassandra release supports a JDK with hybrid key exchange (5.0 runs on JDK 11/17; 6.0 alpha adds 21). If hybrid key exchange is required, terminate or tunnel TLS outside the JVM.
 
 ## Sources
 

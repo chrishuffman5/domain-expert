@@ -6,7 +6,9 @@ license: MIT
 
 # PostgreSQL
 
-This skill covers PostgreSQL across all supported versions (14 through 18). It covers PostgreSQL internals, query optimization, operational tuning, and the extension ecosystem. For version-specific detail, see the matching file under `references/versions/`.
+This skill covers PostgreSQL internals, query optimization, operational tuning, and the extension ecosystem. For version-specific detail, see the matching file under `references/versions/`.
+
+**Current versions (as of December 2026):** PostgreSQL 19 (19.0) is the newest major. Supported: 19.0, 18.7, 17.12, 16.16, 15.20. PostgreSQL 14 reached end of life on November 12, 2026 (final release 14.25). From February 2027, minor releases ship on the second Thursday of every even-numbered month.
 
 ## When to Use This Skill vs. Version-Specific Guidance
 
@@ -18,6 +20,7 @@ This skill covers PostgreSQL across all supported versions (14 through 18). It c
 - "Best practices for postgresql.conf tuning"
 
 **See the matching version reference when the question is version-specific:**
+- "PostgreSQL 19 REPACK" --> `references/versions/19.md`
 - "PostgreSQL 18 virtual generated columns" --> `references/versions/18.md`
 - "PostgreSQL 17 incremental backup" --> `references/versions/17.md`
 - "PostgreSQL 16 logical replication from standby" --> `references/versions/16.md`
@@ -35,7 +38,7 @@ When you receive a request:
    - **Version-specific feature** -- See the matching `references/versions/<v>.md` file
    - **Comparison with other databases** -- see the `overview` skill
 
-2. **Determine version** -- Ask if unclear. Behavior differs significantly across versions (e.g., pg_stat_io exists only in 16+, MERGE only in 15+).
+2. **Determine version** -- Ask if unclear. Behavior differs significantly across versions (e.g., pg_stat_io exists only in 16+, REPACK only in 19+).
 
 3. **Analyze** -- Apply PostgreSQL-specific reasoning. Reference MVCC, the query planner, WAL mechanics, and extension capabilities as relevant.
 
@@ -70,7 +73,7 @@ Critical autovacuum parameters:
 autovacuum_vacuum_scale_factor = 0.1     -- default 0.2; lower for large tables
 autovacuum_vacuum_threshold = 50         -- minimum dead tuples before vacuum
 autovacuum_vacuum_cost_delay = 2ms       -- default 2ms; lower = faster vacuum
-autovacuum_max_workers = 3               -- increase for many tables
+autovacuum_max_workers = 3               -- increase for many tables (runtime-adjustable in 18+)
 autovacuum_naptime = 15s                 -- how often autovacuum checks for work
 ```
 
@@ -108,10 +111,12 @@ PostgreSQL's extension model is a major differentiator:
 | **pg_cron** | Job scheduling inside PostgreSQL | Periodic maintenance, ETL |
 | **pg_trgm** | Trigram-based text similarity | Fuzzy text search, LIKE optimization |
 | **hstore** | Key-value pairs in a column | Simple key-value storage |
-| **uuid-ossp** / **pgcrypto** | UUID generation | Primary key generation |
+| **pgcrypto** | Cryptographic functions | Column encryption, hashing (UUIDs are built in: `gen_random_uuid()`, `uuidv7()` in 18+) |
 | **pg_partman** | Automated partition management | Time-series partitioning |
 | **pgBackRest** | Advanced backup/restore | Enterprise backup strategy |
-| **pg_repack** | Online table repack (no locks) | Bloat removal without VACUUM FULL |
+| **pg_repack** | Online table repack (brief locks) | Bloat removal without VACUUM FULL (19+ has `REPACK (CONCURRENTLY)`) |
+
+pgvector 1.0.0 (December 2026) supports PostgreSQL 15+; it turns HNSW iterative index scans on by default and changes the IVFFlat default `probes` to `sqrt(lists)`.
 
 ### JSONB
 
@@ -180,8 +185,10 @@ CREATE TABLE orders_eu PARTITION OF orders FOR VALUES IN ('EU');
 PostgreSQL forks a new process per connection. At high concurrency, use PgBouncer:
 
 - **Session pooling** -- Connection assigned for the full client session. Safest.
-- **Transaction pooling** -- Connection returned after each transaction. Most efficient. Cannot use session-level features (PREPARE, SET, advisory locks).
+- **Transaction pooling** -- Connection returned after each transaction. Most efficient. Session state (SQL `PREPARE`, `SET`, session advisory locks) does not carry over. Protocol-level prepared statements work (PgBouncer 1.21+, `max_prepared_statements`, default 200).
 - **Statement pooling** -- Connection returned after each statement. Rarely used.
+
+Run PgBouncer 1.26.2 or later: it fixes authentication bypass vulnerabilities in earlier releases.
 
 Typical PgBouncer settings for transaction pooling:
 ```ini
@@ -203,8 +210,10 @@ server_idle_timeout = 300
 Always use `EXPLAIN (ANALYZE, BUFFERS, FORMAT TEXT)` for real execution plans:
 
 ```sql
-EXPLAIN (ANALYZE, BUFFERS, FORMAT TEXT) SELECT ...;
+EXPLAIN (ANALYZE, BUFFERS, FORMAT TEXT) SELECT ...;   -- 18+ includes BUFFERS with ANALYZE
 ```
+
+`ANALYZE` executes the statement: wrap writes in `BEGIN; ... ROLLBACK;`.
 
 Key metrics to examine:
 - **Actual time** vs **estimated rows** -- Large discrepancies indicate stale statistics (run ANALYZE)
@@ -220,7 +229,7 @@ work_mem = 64MB                    -- per-sort/hash operation; start at 64MB, ad
 effective_cache_size = 24GB        -- ~75% of total RAM; tells planner how much data is cached
 random_page_cost = 1.1             -- for SSDs (default 4.0 is for spinning disks)
 seq_page_cost = 1.0                -- baseline; rarely changed
-effective_io_concurrency = 200     -- for SSDs; default 1
+effective_io_concurrency = 200     -- for SSDs; default 16 (18+), 1 before
 ```
 
 ### Index Types
@@ -241,7 +250,8 @@ effective_io_concurrency = 200     -- for SSDs; default 1
 | `pg_stat_activity` | Current sessions, queries, wait events | Blocking, long queries, connection count |
 | `pg_stat_user_tables` | Table-level seq scans, index scans, dead tuples, vacuum times | Missing indexes, vacuum health |
 | `pg_stat_user_indexes` | Index usage (scans, tuples read/fetched) | Unused indexes (candidates for removal) |
-| `pg_stat_bgwriter` | Checkpoint and background writer statistics | Checkpoint frequency tuning |
+| `pg_stat_checkpointer` (17+) | Checkpoint statistics | Checkpoint frequency tuning |
+| `pg_stat_bgwriter` | Background writer (and, before 17, checkpoint) statistics | Buffer write tuning |
 | `pg_stat_io` (16+) | I/O statistics by backend type and object | I/O bottleneck analysis |
 | `pg_stat_wal` (14+) | WAL generation statistics | WAL volume analysis |
 | `pg_stat_statements` | Query-level statistics (calls, time, rows) | Top-N slow queries, query patterns |
@@ -260,19 +270,20 @@ effective_io_concurrency = 200     -- for SSDs; default 1
 
 6. **Not running ANALYZE after bulk loads** -- The planner relies on statistics. After COPY or large INSERT batches, run `ANALYZE table_name` to update statistics.
 
-7. **Overusing VACUUM FULL** -- VACUUM FULL takes an exclusive lock and rewrites the table. Use `pg_repack` for online bloat removal instead.
+7. **Overusing VACUUM FULL** -- VACUUM FULL takes an exclusive lock and rewrites the table. Use `REPACK (CONCURRENTLY)` (19+) or `pg_repack` for online bloat removal instead.
 
 8. **Default random_page_cost on SSDs** -- The default of 4.0 heavily penalizes index scans. Set to 1.1 on SSD storage.
 
 ## Version-specific guidance
 
-| Version | Status | Key Feature | Reference |
+| Version | Status (Dec 2026) | Key Feature | Reference |
 |---|---|---|---|
-| **PostgreSQL 18** | Current (Sep 2025) | Async I/O, UUIDv7, virtual generated columns, OAuth | `references/versions/18.md` |
-| **PostgreSQL 17** | Supported | Incremental backup, JSON_TABLE, MERGE RETURNING | `references/versions/17.md` |
-| **PostgreSQL 16** | Supported | Logical replication from standby, SQL/JSON constructors | `references/versions/16.md` |
-| **PostgreSQL 15** | Supported | MERGE command, PUBLIC schema changes, pg_stat_io | `references/versions/15.md` |
-| **PostgreSQL 14** | Supported (EOL Nov 2026) | Multirange types, pg_stat_wal | `references/versions/14.md` |
+| **PostgreSQL 19** | Newest, 19.0 (Nov 2026); ends Nov 2031 | REPACK, plan advice, sequence replication | `references/versions/19.md` |
+| **PostgreSQL 18** | 18.7; ends Nov 2030 | Async I/O, uuidv7(), virtual generated columns, OAuth | `references/versions/18.md` |
+| **PostgreSQL 17** | 17.12; ends Nov 2029 | Incremental backup, JSON_TABLE, MERGE RETURNING | `references/versions/17.md` |
+| **PostgreSQL 16** | 16.16; ends Nov 2028 | Logical decoding on standby, pg_stat_io, SQL/JSON constructors | `references/versions/16.md` |
+| **PostgreSQL 15** | 15.20; ends Nov 2027 | MERGE, PUBLIC schema changes, row filters | `references/versions/15.md` |
+| **PostgreSQL 14** | **End of life** Nov 12, 2026 (14.25) | Multirange types, pg_stat_wal | `references/versions/14.md` |
 
 ## Official Vendor Sources
 Cite and fetch only these domains for PostgreSQL; anything else needs owner vetting.
@@ -300,7 +311,7 @@ Load these when you need deep knowledge for a specific area:
 
 ## Diagnostic Scripts
 
-Ready-made SQL in `scripts/` (version-agnostic, PostgreSQL 14+), numbered by investigation order. All read-only; run as a role with pg_read_all_stats.
+Ready-made SQL in `scripts/` (version-agnostic, runs on PostgreSQL 14 through 19), numbered by investigation order. All read-only; run as a role with pg_read_all_stats.
 
 - `scripts/01-activity-and-blocking.sql` -- Current activity with blocking chains (pg_blocking_pids)
 - `scripts/02-slow-queries.sql` -- Top statements from pg_stat_statements with cache hit ratios

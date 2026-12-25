@@ -9,7 +9,7 @@ Databricks runs a two-plane architecture across all three major cloud providers 
 The control plane is hosted in Databricks' own cloud account and manages:
 
 - **Workspace UI and API endpoints:** The web application, REST APIs, and Databricks CLI communicate with the control plane
-- **Job scheduler and orchestrator:** Manages Workflows job scheduling, task dependencies, and retry logic
+- **Job scheduler and orchestrator:** Manages Lakeflow Jobs scheduling, task dependencies, and retry logic
 - **Cluster manager:** Provisions and deprovisions cloud VMs in the customer's cloud account via cloud provider APIs
 - **Unity Catalog metadata store:** Stores all catalog, schema, table, view, function, model, and volume metadata centrally
 - **Notebook service:** Stores and executes notebook code; manages revision history and collaboration
@@ -23,7 +23,7 @@ The data plane runs in the customer's own cloud subscription/account:
 - **Compute resources:** VMs (EC2/Azure VMs/GCE) running Spark clusters, SQL warehouses, or serverless containers
 - **Cloud object storage:** S3 buckets, ADLS Gen2 containers, or GCS buckets holding all data files (Delta tables, raw data, checkpoints)
 - **Network infrastructure:** VPCs/VNets configured by the customer with optional private endpoints, NSGs, and firewall rules
-- **DBFS (Databricks File System):** A FUSE-mounted abstraction over cloud storage; legacy -- Unity Catalog volumes are the recommended replacement
+- **DBFS (Databricks File System):** A FUSE-mounted abstraction over cloud storage; legacy -- DBFS root and mounts are unavailable in new workspaces; use Unity Catalog volumes
 
 **Serverless data plane (managed by Databricks):** For serverless compute (SQL warehouses, serverless jobs, model serving), Databricks manages the data plane infrastructure in its own account. Data is accessed via secure network connectivity to the customer's storage.
 
@@ -64,7 +64,7 @@ table_root/
 - `commitInfo`: Audit information (timestamp, operation, user, notebook, cluster)
 - `domainMetadata`: Domain-specific metadata extensions (used by Liquid Clustering, UniForm, etc.)
 
-**Checkpoint files (.checkpoint.parquet):** Every 10 commits (configurable), a checkpoint file is written that contains the aggregate state of the table (all active `add` actions, current metadata, current protocol). This enables fast state reconstruction without replaying the entire log.
+**Checkpoint files (.checkpoint.parquet):** Periodically (`delta.checkpointInterval`; 10 commits in the listing above), a checkpoint file is written that contains the aggregate state of the table (all active `add` actions, current metadata, current protocol). This enables fast state reconstruction without replaying the entire log.
 
 **Log replay algorithm:**
 1. Read `_last_checkpoint` to find the latest checkpoint version
@@ -105,7 +105,7 @@ Delta Lake maintains per-file statistics to enable data-skipping:
 - Data-skipping is most effective when:
   - Data is sorted or clustered by the filtered column (Liquid Clustering, Z-ORDER)
   - Column has high cardinality with natural ordering (timestamps, IDs)
-- String columns: statistics only track the first 32 characters by default (`delta.dataSkippingStatsColumns`)
+- `delta.dataSkippingStatsColumns` names the columns to collect statistics for, overriding the first-32 rule
 
 ### Deletion Vectors
 
@@ -116,7 +116,7 @@ Deletion vectors represent a lightweight mechanism for marking rows as deleted w
 - During reads, the engine merges data files with their deletion vectors to filter out deleted rows
 - DELETE, UPDATE, and MERGE operations can use deletion vectors instead of copy-on-write
 - Dramatically reduces write amplification for targeted deletes/updates on large tables
-- Enabled by default on new tables (requires reader/writer protocol v3)
+- Controlled by `delta.enableDeletionVectors`; requires reader version 3 and writer version 7
 - Merge-on-read strategy: slightly slower reads (must check DV bitmap), but much faster writes
 
 ### Liquid Clustering Internals
@@ -124,16 +124,16 @@ Deletion vectors represent a lightweight mechanism for marking rows as deleted w
 Liquid Clustering replaces both Hive-style partitioning and Z-ORDER with an adaptive, incremental approach:
 
 **How it works:**
-1. Data is organized using space-filling curves (Hilbert curves) based on the specified clustering columns
-2. Each file tracks its own clustering "quality" -- how well its data matches the target clustering
-3. OPTIMIZE evaluates each file's clustering quality and only rewrites files below a threshold
-4. New data ingested may be unclustered; subsequent OPTIMIZE incrementally clusters it
-5. No fixed partition boundaries -- clustering adapts to actual data distributions
+1. Data is co-located by up to four clustering keys (manual, or chosen automatically with predictive optimization)
+2. Some writes cluster on write; data that is not clustered is handled by the next OPTIMIZE
+3. OPTIMIZE is incremental and rewrites only what needs clustering
+4. `OPTIMIZE ... FULL` (DBR 16.0+) reclusters all data, for example after changing keys
+5. No fixed partition boundaries
 
 **Advantages over Hive partitioning:**
 - No small-file problem from over-partitioning (e.g., partitioning by date + hour + region creates thousands of tiny partitions)
 - Clustering columns can be changed with `ALTER TABLE ... CLUSTER BY` without rewriting all data
-- Multi-dimensional clustering is native (Hilbert curves), not hacked via Z-ORDER
+- Multi-column clustering is built in, without a separate Z-ORDER step
 - Incremental OPTIMIZE avoids rewriting already-well-clustered files
 
 **Advantages over Z-ORDER:**
@@ -152,13 +152,14 @@ UniForm enables Delta tables to be simultaneously readable as Apache Iceberg or 
 - The Delta transaction log remains the source of truth; Iceberg metadata is a read-only projection
 
 **Supported formats:**
-- Delta -> Iceberg: Generally available
-- Delta -> Hudi: Public preview
+- Delta -> Iceberg: Iceberg reads of Delta tables
+- Delta -> Hudi: preview in open-source Delta Lake
 
-**Requirements:**
-- Requires Delta reader version 3 and writer version 7
-- Deletion vectors must be enabled
-- Column mapping must be enabled
+**Requirements for Iceberg reads (IcebergCompatV2):**
+- Column mapping enabled
+- Minimum reader version 2 and writer version 7
+- `delta.enableIcebergCompatV2 = true`
+- Deletion vectors disabled (run `REORG TABLE ... APPLY (PURGE)` first if the table has them)
 
 ## Photon Engine Architecture
 
@@ -261,14 +262,14 @@ Unity Catalog uses a hierarchical permission model with inheritance:
 
 ```
 Metastore (account-level admin)
-  └── Catalog (USAGE, CREATE SCHEMA, ALL PRIVILEGES)
-        └── Schema (USAGE, CREATE TABLE/VIEW/FUNCTION/MODEL/VOLUME, ALL PRIVILEGES)
+  └── Catalog (USE CATALOG, CREATE SCHEMA, ALL PRIVILEGES)
+        └── Schema (USE SCHEMA, CREATE TABLE/VIEW/FUNCTION/MODEL/VOLUME, ALL PRIVILEGES)
               └── Object (SELECT, MODIFY, REFRESH, ALL PRIVILEGES)
 ```
 
 **Permission resolution:**
-- To access a table, a principal needs `USAGE` on the catalog, `USAGE` on the schema, and `SELECT` (or `MODIFY`) on the table
-- `USAGE` does not cascade -- it only grants the right to traverse that level. It does not grant read access to objects within.
+- To access a table, a principal needs `USE CATALOG` on the catalog, `USE SCHEMA` on the schema, and `SELECT` (or `MODIFY`) on the table
+- `USE CATALOG` and `USE SCHEMA` only grant the right to traverse that level, not to read objects within. (`USAGE` is the legacy Hive metastore privilege name.)
 - `ALL PRIVILEGES` grants all current and future privileges at that level
 - Ownership: the creator of an object is its owner. Ownership grants full control and can be transferred.
 
@@ -278,7 +279,7 @@ Unity Catalog automatically captures column-level lineage:
 
 - When a notebook, job, or SQL query reads from table A and writes to table B, Unity Catalog records the lineage edge: A -> B
 - Lineage is captured at the column level (which columns in A flow to which columns in B)
-- Lineage is captured for: notebooks, Workflows jobs, DLT pipelines, SQL queries in Databricks SQL
+- Lineage is captured for: notebooks, Lakeflow Jobs, Lakeflow pipelines, SQL queries in Databricks SQL
 - Lineage data is stored in `system.access.table_lineage` and `system.access.column_lineage`
 
 ### System Tables
@@ -288,20 +289,24 @@ Unity Catalog provides system tables for observability and governance:
 | System Table | Purpose |
 |---|---|
 | `system.billing.usage` | DBU consumption by workspace, SKU, cluster, user |
-| `system.billing.list_prices` | Public list prices for all DBU SKUs |
-| `system.access.audit` | Audit log of all actions (workspace, Unity Catalog, account level) |
-| `system.access.table_lineage` | Table-level lineage edges |
-| `system.access.column_lineage` | Column-level lineage edges |
-| `system.compute.clusters` | Cluster metadata (configuration, creator, state transitions) |
-| `system.compute.node_types` | Available VM types and their specs |
-| `system.compute.warehouse_events` | SQL warehouse scaling events |
-| `system.storage.predictive_optimization_operations_history` | Predictive optimization run history |
-| `system.lakeflow.job_run_timeline` | Job and task run history and metrics |
-| `system.lakeflow.pipeline_event_log` | DLT pipeline events |
-| `system.information_schema.*` | Standard SQL information_schema tables |
-| `system.query.history` | Query execution history and performance |
+| `system.billing.list_prices` | List prices for DBU SKUs |
+| `system.access.audit` | Audit events (Public Preview) |
+| `system.access.table_lineage` | Table-level lineage |
+| `system.access.column_lineage` | Column-level lineage |
+| `system.compute.clusters` | Cluster configuration history |
+| `system.compute.node_types` | Node types and their resources |
+| `system.compute.node_timeline` | Node utilization over time |
+| `system.compute.warehouses` | SQL warehouse configuration |
+| `system.compute.warehouse_events` | SQL warehouse start, stop, and scaling events |
+| `system.storage.predictive_optimization_operations_history` | Predictive optimization runs (Public Preview) |
+| `system.lakeflow.jobs`, `job_tasks` | Job and task definitions |
+| `system.lakeflow.job_run_timeline`, `job_task_run_timeline` | Job and task runs |
+| `system.lakeflow.pipelines`, `pipeline_update_timeline` | Pipelines and their updates |
+| `system.lakeflow.pipeline_events` | Pipeline events (formerly `system.lakeflow_pipeline_events_preview.pipeline_events`) |
+| `system.information_schema.*` | Unity Catalog information schema |
+| `system.query.history` | Query history for SQL warehouses and serverless compute |
 
-## Workflows Architecture
+## Lakeflow Jobs Architecture
 
 ### Job Execution Model
 
@@ -312,22 +317,22 @@ Unity Catalog provides system tables for observability and governance:
    - **Job cluster:** Ephemeral cluster created at task start, terminated at task end. Cheapest per-DBU rate.
    - **Shared job cluster:** One cluster shared by multiple tasks in the job. Reduces startup overhead.
    - **Existing all-purpose cluster:** Runs on an already-running interactive cluster. No startup wait. Highest DBU rate.
-   - **Serverless:** Databricks-managed infrastructure, sub-second startup.
+   - **Serverless:** Databricks-managed infrastructure with fast startup.
 5. **Task result propagation:** Tasks can pass output values to downstream tasks via task values (`dbutils.jobs.taskValues`)
 
-### Delta Live Tables Pipeline Architecture
+### Lakeflow Pipelines Architecture (formerly Delta Live Tables)
 
-DLT pipelines run as managed Spark clusters with additional framework features:
+Pipelines run as managed Spark clusters with additional framework features:
 
-- **Declaration:** Users declare tables and views as Python functions or SQL queries; DLT resolves the DAG
-- **Materialized views:** DLT computes and incrementally maintains materialized views. Full refresh on schema change or user request.
+- **Declaration:** Users declare tables and views as Python functions (`pyspark.pipelines`) or SQL queries; the engine resolves the DAG
+- **Materialized views:** The pipeline computes and incrementally maintains materialized views. Full refresh on schema change or user request.
 - **Streaming tables:** Tables that process data incrementally using Structured Streaming checkpoints
 - **Expectations (data quality):** Declarative quality constraints on every record:
   - `expect`: Log violations but keep all records
   - `expect_or_drop`: Drop records that violate the constraint
   - `expect_or_fail`: Fail the pipeline if any record violates
-- **Enhanced autoscaling:** DLT's autoscaler is streaming-aware -- it scales based on backlog rather than CPU, avoiding oscillation
-- **Maintenance:** DLT automatically runs OPTIMIZE and VACUUM on managed tables
+- **Enhanced autoscaling:** The pipeline autoscaler is streaming-aware and takes backlog into account
+- **Maintenance:** Predictive optimization runs OPTIMIZE and VACUUM on managed tables
 
 ## Structured Streaming Internals
 
@@ -389,7 +394,7 @@ Every streaming query maintains a checkpoint directory with:
 |---|---|
 | OAuth (U2M) | Interactive user access via browser SSO |
 | OAuth (M2M) | Service principals for automation (client_id + client_secret) |
-| Personal Access Tokens (PATs) | Legacy; being replaced by OAuth M2M |
+| Personal Access Tokens (PATs) | Use only where OAuth is not possible; prefer OAuth M2M for automation |
 | SCIM provisioning | Sync users and groups from IdP (Okta, Azure AD, etc.) |
 | Azure Managed Identity | Azure-native workload identity |
 | Instance profiles (AWS) | EC2 instance-based access to S3 |
@@ -405,4 +410,4 @@ Every streaming query maintains a checkpoint directory with:
 - **VPC peering / VNet peering:** Connect Databricks VPC to corporate networks
 - **Private Link / Private Endpoints:** Remove public internet exposure for both workspace UI and backend connectivity
 - **No public IP (NPIP):** Cluster nodes use only private IPs; all egress goes through NAT or private endpoints
-- **Unity Catalog network policies:** Restrict which networks can access specific catalogs or shares
+- **Network policies and context-based ingress policies:** Control serverless egress and inbound access to workspaces

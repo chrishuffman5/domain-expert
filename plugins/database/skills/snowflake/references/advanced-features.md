@@ -42,7 +42,7 @@ from snowflake.snowpark.functions import col, sum as sum_, avg, count
 session = Session.builder.configs({
     "account": "myaccount",
     "user": "myuser",
-    "password": "mypassword",
+    "private_key_file": "/path/to/rsa_key.p8",   # or "authenticator": "externalbrowser"
     "warehouse": "compute_wh",
     "database": "analytics",
     "schema": "public"
@@ -88,28 +88,23 @@ def daily_aggregation(session: Session, target_date: str) -> str:
 
 ## Snowflake Cortex (AI/ML)
 
-Snowflake Cortex provides built-in AI/ML functions that run directly on your data:
+Snowflake Cortex provides built-in AI/ML functions that run directly on your data. Use the `AI_*` functions for new code; model availability changes monthly and by region, so check the function's model list before pinning a model name.
 
 ```sql
--- LLM functions (no model deployment needed)
-SELECT SNOWFLAKE.CORTEX.COMPLETE('mistral-large2', 'Summarize this text: ' || review_text) AS summary
+-- LLM completion (no model deployment needed)
+SELECT AI_COMPLETE('mistral-large2', 'Summarize this text: ' || review_text) AS summary
 FROM product_reviews LIMIT 10;
 
--- Sentiment analysis
-SELECT review_text,
-       SNOWFLAKE.CORTEX.SENTIMENT(review_text) AS sentiment_score
+-- Sentiment analysis (returns an object with sentiment categories)
+SELECT review_text, AI_SENTIMENT(review_text) AS sentiment
 FROM product_reviews;
 
--- Text summarization
-SELECT SNOWFLAKE.CORTEX.SUMMARIZE(article_body) AS summary
-FROM news_articles;
-
 -- Translation
-SELECT SNOWFLAKE.CORTEX.TRANSLATE(description, 'en', 'es') AS spanish_desc
+SELECT AI_TRANSLATE(description, 'en', 'es') AS spanish_desc
 FROM products;
 
 -- Embeddings for semantic search
-SELECT SNOWFLAKE.CORTEX.EMBED_TEXT_768('snowflake-arctic-embed-m-v1.5', description)
+SELECT AI_EMBED('snowflake-arctic-embed-l-v2.0', description)
 FROM products;
 
 -- Cortex Search (RAG-based search over your data)
@@ -208,6 +203,7 @@ EXTERNAL_VOLUME = 'my_external_volume'
 BASE_LOCATION = 'events/';
 
 -- Externally managed Iceberg table (read from external Iceberg catalog)
+-- (AWS Glue catalog integration; other catalog types take different parameters)
 CREATE ICEBERG TABLE ext_iceberg_table
   CATALOG = 'my_glue_catalog'
   EXTERNAL_VOLUME = 'my_external_volume'
@@ -250,3 +246,81 @@ ALTER WAREHOUSE analytics_wh SET RESOURCE_MONITOR = daily_monitor;
 - Reduce Time Travel retention for non-critical tables
 - Drop unused clones and historical data
 - Monitor Time Travel and Fail-Safe storage growth
+
+## Security Model
+
+**Role-Based Access Control (RBAC):**
+```sql
+-- Hierarchy: ACCOUNTADMIN > SECURITYADMIN > SYSADMIN > custom roles > PUBLIC
+CREATE ROLE analyst_role;
+GRANT USAGE ON DATABASE analytics TO ROLE analyst_role;
+GRANT USAGE ON SCHEMA analytics.public TO ROLE analyst_role;
+GRANT SELECT ON ALL TABLES IN SCHEMA analytics.public TO ROLE analyst_role;
+GRANT USAGE ON WAREHOUSE analyst_wh TO ROLE analyst_role;
+GRANT ROLE analyst_role TO USER jane;
+```
+
+**Column-level security (Enterprise+):**
+```sql
+-- Masking policy
+CREATE MASKING POLICY pii_mask AS (val STRING)
+  RETURNS STRING ->
+  CASE
+    WHEN CURRENT_ROLE() IN ('PII_ADMIN') THEN val
+    ELSE '***MASKED***'
+  END;
+
+ALTER TABLE customers MODIFY COLUMN email SET MASKING POLICY pii_mask;
+
+-- Row access policy (Enterprise+)
+CREATE ROW ACCESS POLICY region_policy AS (region_val VARCHAR)
+  RETURNS BOOLEAN ->
+  CURRENT_ROLE() = 'ADMIN' OR region_val = CURRENT_SESSION()::VARCHAR;
+
+ALTER TABLE orders ADD ROW ACCESS POLICY region_policy ON (region);
+```
+
+**Network policies and private connectivity:**
+```sql
+CREATE NETWORK POLICY office_only
+  ALLOWED_IP_LIST = ('203.0.113.0/24', '198.51.100.0/24')
+  BLOCKED_IP_LIST = ();
+
+ALTER ACCOUNT SET NETWORK_POLICY = office_only;
+```
+
+## Semi-Structured Data
+
+Snowflake natively handles JSON, Avro, Parquet, and ORC via the VARIANT type:
+
+```sql
+-- Load JSON into VARIANT
+CREATE TABLE raw_events (
+    src VARIANT,
+    loaded_at TIMESTAMP_LTZ DEFAULT CURRENT_TIMESTAMP()
+);
+
+-- Query nested JSON
+SELECT
+    src:user_id::INTEGER AS user_id,
+    src:event_type::STRING AS event_type,
+    src:properties:page_url::STRING AS page_url,
+    src:timestamp::TIMESTAMP_NTZ AS event_time
+FROM raw_events;
+
+-- FLATTEN for arrays
+SELECT
+    r.src:user_id::INTEGER AS user_id,
+    f.value:item_id::STRING AS item_id,
+    f.value:quantity::INTEGER AS quantity
+FROM raw_events r,
+LATERAL FLATTEN(input => r.src:items) f;
+
+-- OBJECT_CONSTRUCT and ARRAY_AGG for building JSON
+SELECT OBJECT_CONSTRUCT(
+    'user_id', user_id,
+    'total_orders', count(*),
+    'regions', ARRAY_AGG(DISTINCT region)
+) AS user_summary
+FROM orders GROUP BY user_id;
+```

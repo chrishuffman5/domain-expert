@@ -29,7 +29,7 @@ tls-groups X25519MLKEM768:X25519
 
 ## Post-quantum status
 
-- Not documented. `tls-groups` (8.12+) on an OpenSSL 3.5+ build is the control point for hybrid key exchange. This skill's version files cover up to 8.0.
+- Not documented. `tls-groups` (8.12+) on an OpenSSL 3.5+ build is the control point for hybrid key exchange. The directive is new in 8.12.
 
 ## Actions
 

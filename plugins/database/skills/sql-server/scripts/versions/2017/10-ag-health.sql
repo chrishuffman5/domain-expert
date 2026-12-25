@@ -96,7 +96,7 @@ BEGIN
     SELECT
         ag.name                                     AS [AG Name],
         ar.replica_server_name                      AS [Replica Server],
-        drs.database_name                           AS [Database],
+        DB_NAME(drs.database_id)                    AS [Database],
         drs.synchronization_state_desc              AS [Sync State],
         drs.synchronization_health_desc             AS [Sync Health],
         drs.is_suspended                            AS [Is Suspended],
@@ -140,7 +140,7 @@ BEGIN
         ON drs.replica_id = ar.replica_id
     JOIN sys.availability_groups ag
         ON ar.group_id = ag.group_id
-    ORDER BY ag.name, ar.replica_server_name, drs.database_name;
+    ORDER BY ag.name, ar.replica_server_name, DB_NAME(drs.database_id);
 END;
 
 -- ============================================================================
@@ -157,7 +157,7 @@ BEGIN
     SELECT
         ag.name                                     AS [AG Name],
         ar.replica_server_name                      AS [Target Replica],
-        asd.database_name                           AS [Database],
+        adc.database_name                           AS [Database],
         asd.start_time                              AS [Seed Start Time],
         asd.completion_time                         AS [Completion Time],
         asd.current_state                           AS [Current State],
@@ -175,9 +175,11 @@ BEGIN
         END                                         AS [Status]
     FROM sys.dm_hadr_automatic_seeding asd
     JOIN sys.availability_replicas ar
-        ON asd.remote_machine_name = ar.replica_server_name
+        ON asd.ag_remote_replica_id = ar.replica_id
     JOIN sys.availability_groups ag
-        ON ar.group_id = ag.group_id
+        ON asd.ag_id = ag.group_id
+    LEFT JOIN sys.availability_databases_cluster adc
+        ON asd.ag_db_id = adc.group_database_id
     ORDER BY asd.start_time DESC;
 
     -- Seeding stats summary
@@ -187,20 +189,17 @@ BEGIN
         ag.name                                     AS [AG Name],
         ar.replica_server_name                      AS [Replica],
         ar.seeding_mode_desc                        AS [Seeding Mode],
-        hss.number_of_attempts                      AS [Seeding Attempts],
-        hss.number_of_success                       AS [Successful Seeds],
-        CASE
-            WHEN hss.number_of_attempts > 0
-             AND hss.number_of_success < hss.number_of_attempts
-            THEN 'WARNING -- Not all seeding attempts succeeded'
-            ELSE 'OK'
-        END                                         AS [Assessment]
+        COUNT(asd.operation_id)                     AS [Seeding Operations],
+        SUM(CASE WHEN asd.current_state = 'COMPLETED' THEN 1 ELSE 0 END)
+                                                    AS [Successful Seeds],
+        SUM(CASE WHEN asd.current_state = 'FAILED' THEN 1 ELSE 0 END)
+                                                    AS [Failed Seeds]
     FROM sys.availability_replicas ar
     JOIN sys.availability_groups ag
         ON ar.group_id = ag.group_id
-    LEFT JOIN sys.dm_hadr_physical_seeding_stats hss
-        ON ar.replica_id = hss.remote_machine_name
-    WHERE ar.seeding_mode_desc = 'AUTOMATIC'
+    LEFT JOIN sys.dm_hadr_automatic_seeding asd
+        ON asd.ag_remote_replica_id = ar.replica_id
+    GROUP BY ag.name, ar.replica_server_name, ar.seeding_mode_desc
     ORDER BY ag.name, ar.replica_server_name;
 END;
 

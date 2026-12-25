@@ -51,7 +51,7 @@ A single-shard replication group consisting of one primary node and up to five r
 
 ### Cluster Topology -- Cluster Mode Enabled
 
-A multi-shard replication group where data is partitioned across 1-500 shards:
+A multi-shard replication group where data is partitioned across shards (90 nodes per cluster by default, up to 500 with a limit increase):
 
 ```
         +------------------------------------+
@@ -144,8 +144,8 @@ Serverless caching removes node management entirely:
 **Scaling behavior:**
 - **Scale up:** Automatic within seconds to minutes when demand increases
 - **Scale down:** Automatic when demand decreases. More conservative to avoid thrashing.
-- **Maximum:** 5 TB data, 30,000 ECPUs/second sustained
-- **Minimum:** Billed for at least 1 GB of data storage when a cache exists
+- **Bounds:** Configurable minimum and maximum for data storage and ECPUs/second (`CacheUsageLimits`)
+- **Minimum charge:** A per-engine minimum storage charge applies; check the pricing page
 
 **Limitations:**
 - Cannot customize most parameter group settings
@@ -198,7 +198,7 @@ MemoryDB combines the Redis/Valkey in-memory data model with a durable Multi-AZ 
 **Durability guarantees:**
 - Every acknowledged write is durably stored in the transaction log across multiple AZs
 - Data survives: node failures, process crashes, full cluster restart, AZ failure
-- Data does NOT survive: intentional cluster deletion, region-wide failure (no cross-region replication for MemoryDB)
+- Data does NOT survive: intentional cluster deletion, region-wide failure unless the cluster is part of a MemoryDB multi-Region cluster
 
 **Performance characteristics compared to ElastiCache:**
 - Read latency: Equivalent to ElastiCache (sub-millisecond to low single-digit ms)
@@ -207,7 +207,7 @@ MemoryDB combines the Redis/Valkey in-memory data model with a durable Multi-AZ 
 
 ### Global Datastore Architecture
 
-Cross-region replication for ElastiCache Redis/Valkey cluster mode enabled:
+Cross-region replication for ElastiCache Valkey/Redis OSS (cluster mode enabled shown):
 
 ```
     Region: us-east-1 (Primary)          Region: eu-west-1 (Secondary)
@@ -244,13 +244,12 @@ Cross-region replication for ElastiCache Redis/Valkey cluster mode enabled:
 
 **Limitations:**
 - Manual failover only (no automatic cross-region failover)
-- Requires cluster mode enabled
-- Supported on Redis 6.2+ and Valkey
+- Works with cluster mode enabled or disabled; supported node types and versions are restricted
 - Maximum 2 secondary regions
 - Some commands are blocked on secondary regions (e.g., write commands, FLUSHALL)
 - Active-active (multi-writer) is not supported. Only one region is writable at a time.
 
-### Data Tiering Architecture (r7gd Nodes)
+### Data Tiering Architecture (r6gd Nodes)
 
 Data tiering extends effective memory by using local NVMe SSD for less-frequently-accessed data:
 
@@ -276,15 +275,15 @@ Data tiering extends effective memory by using local NVMe SSD for less-frequentl
 - Access latency for SSD-tiered values is higher (~100-250 microseconds) compared to DRAM (~1-10 microseconds), but still fast
 
 **Configuration:**
-- Enabled automatically when using r7gd node types
+- Set `--data-tiering-enabled` when creating a replication group on r6gd nodes
 - No application code changes required
 - Works with cluster mode enabled or disabled
-- Supported for Redis 7.0+ and Valkey engines
+- Check supported engine versions in the data tiering documentation
 
 **Capacity planning:**
 - DRAM holds hot data + all key metadata (~70 bytes per key overhead)
 - SSD provides additional capacity for cold values
-- Example: cache.r7gd.4xlarge has ~52 GB DRAM + ~190 GB SSD
+- Take DRAM and SSD sizes per node type from the pricing page
 - Monitor `DatabaseMemoryUsagePercentage` for DRAM utilization
 - Monitor data tiering metrics to understand the ratio of hot vs. cold data
 
@@ -324,11 +323,11 @@ Data tiering extends effective memory by using local NVMe SSD for less-frequentl
 - Active connections with large buffers can consume more (client-output-buffer-limit)
 - Connection establishment: TCP handshake + optional TLS handshake + optional AUTH + optional SELECT (database)
 
-**Valkey 8.0 multi-threaded I/O:**
+**Valkey I/O threading (rewritten in 8.0):**
 - Read and write I/O operations are offloaded to I/O threads
 - Command execution remains single-threaded (atomicity preserved)
 - Significant throughput improvement for I/O-bound workloads
-- Automatically enabled in ElastiCache/MemoryDB for Valkey 8.0
+- Managed by the service; not a user-set parameter
 
 **Client output buffer limits (Redis/Valkey):**
 - `client-output-buffer-limit normal 0 0 0` -- Normal clients: no limit (dangerous if client reads slowly)
@@ -359,7 +358,7 @@ Data tiering extends effective memory by using local NVMe SSD for less-frequentl
 - Snapshots are stored in S3 (managed by AWS, not visible in your S3 console)
 - Snapshot size is approximately equal to the used memory of the dataset
 - Snapshot creation for cluster mode enabled takes a snapshot of each shard in parallel
-- Cross-region snapshot copy is supported for disaster recovery
+- Snapshots can be exported to an S3 bucket in the same Region (`copy-snapshot --target-bucket`); use Global Datastore for cross-region DR
 
 ### Security Architecture
 
@@ -378,7 +377,7 @@ Data tiering extends effective memory by using local NVMe SSD for less-frequentl
 
 **IAM authentication (Redis 7.0+, Valkey):**
 - Clients authenticate using a short-lived IAM auth token instead of a static password
-- The token is generated by calling the `ElastiCacheServerlessConnectUser` or `ElastiCacheConnectUser` IAM actions
+- The token is a SigV4 presigned `connect` request; the caller's IAM policy must allow connecting to the cache as that user
 - Token validity: 15 minutes (auto-renewed by supported clients)
 - Integrates with IAM roles, policies, and identity federation
 - Eliminates the need to manage and rotate static AUTH tokens

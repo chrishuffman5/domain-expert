@@ -14,20 +14,19 @@ neo4j-admin database import full neo4j \
 
 **LOAD CSV (online, incremental):**
 ```cypher
--- Load nodes from CSV
+// Load nodes from CSV
 LOAD CSV WITH HEADERS FROM 'file:///people.csv' AS row
 MERGE (p:Person {id: row.id})
 SET p.name = row.name, p.age = toInteger(row.age);
 
--- Load relationships from CSV
+// Load relationships from CSV
 LOAD CSV WITH HEADERS FROM 'file:///knows.csv' AS row
 MATCH (a:Person {id: row.from}), (b:Person {id: row.to})
 MERGE (a)-[:KNOWS {since: date(row.since)}]->(b);
 
--- For large CSV files, use periodic commit or CALL IN TRANSACTIONS
+// For large CSV files, use CALL IN TRANSACTIONS (implicit transaction; :auto in Browser)
 LOAD CSV WITH HEADERS FROM 'file:///large.csv' AS row
-CALL {
-  WITH row
+CALL (row) {
   MERGE (p:Person {id: row.id})
   SET p.name = row.name
 } IN TRANSACTIONS OF 10000 ROWS;
@@ -35,12 +34,12 @@ CALL {
 
 **APOC import (flexible, multiple formats):**
 ```cypher
--- JSON import
+// JSON import (APOC Core; needs apoc.import.file.enabled=true for files)
 CALL apoc.load.json('file:///data.json') YIELD value
 UNWIND value.items AS item
 MERGE (n:Item {id: item.id}) SET n += item;
 
--- JDBC import from relational database
+// JDBC import from a relational database (APOC Extended, plus the JDBC driver jar)
 CALL apoc.load.jdbc('jdbc:postgresql://host/db', 'SELECT * FROM users') YIELD row
 MERGE (u:User {id: row.id}) SET u.name = row.name;
 ```

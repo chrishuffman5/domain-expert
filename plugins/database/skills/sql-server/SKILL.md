@@ -6,7 +6,21 @@ license: MIT
 
 # SQL Server
 
-This skill covers Microsoft SQL Server across all supported versions (2016 through 2025). It covers:
+This skill covers Microsoft SQL Server 2016 through 2025. **SQL Server 2025 (17.x) is the latest release** (as of December 2026).
+
+| Version | Compat | Latest cumulative update (as of December 2026) | Support status |
+|---|---|---|---|
+| 2025 (17.x) | 170 | CU11 | Mainstream to January 2031 |
+| 2022 (16.x) | 160 | CU28 | Mainstream to January 2028 |
+| 2019 (15.x) | 150 | CU32 (last) | Extended to January 2030 |
+| 2017 (14.x) | 140 | CU31 (last) | Extended to October 12, 2027 |
+| 2016 (13.x) | 130 | SP3 plus security updates | Ended July 14, 2026; paid ESU to July 17, 2029 |
+
+Security fixes (GDR) ship on top of these: confirm the exact build against https://support.microsoft.com/en-us/servicing/sql/kb321185-download-and-install-latest-updates before quoting it.
+
+Current Microsoft client drivers (December 2026): Microsoft.Data.SqlClient 8.0.0 (LTS line 6.1.8), ODBC Driver 18.7.1.1, OLE DB Driver 19.4.4, JDBC 13.6.3. Release notes live under https://learn.microsoft.com/en-us/sql/connect/. SQL Server Management Studio is at 22.13.2 (December 16, 2026): https://learn.microsoft.com/en-us/ssms/release-notes-22.
+
+It covers:
 
 - T-SQL language and query development
 - Query optimization, execution plans, and the cardinality estimator
@@ -96,7 +110,7 @@ Key operational concerns:
 SQL Server uses a layered security model: Login -> User -> Schema -> Permissions.
 
 - **Principle of least privilege** -- Use database roles, not sysadmin for applications
-- **Transparent Data Encryption (TDE)** -- Encrypts data at rest. Performance impact: ~3-5%
+- **Transparent Data Encryption (TDE)** -- Encrypts data at rest. Enterprise and Standard editions (Standard from 2019); not Express
 - **Always Encrypted** -- Client-side encryption for sensitive columns. Limits queryability.
 - **Row-Level Security (RLS)** -- Filter predicates per user. Added in 2016.
 - **Dynamic Data Masking** -- Obfuscates data in query results. Not a security boundary -- privileged users can unmask.
@@ -151,7 +165,7 @@ ORDER BY rs.count_executions DESC;
 ```
 
 **Mitigation strategies (least to most invasive):**
-1. **Query Store hints** (2022+) -- Force plan without code changes
+1. **Query Store hints** (2022+) -- Apply query hints without code changes
 2. **PSP optimization** (2022+) -- Multiple plans for different parameter ranges
 3. **OPTIMIZE FOR UNKNOWN** -- Uses average density instead of sniffed values
 4. **OPTION (RECOMPILE)** -- Fresh plan every execution. CPU cost per call.
@@ -173,7 +187,10 @@ WHERE varchar_column = CAST(@nvarchar_param AS VARCHAR(100))
 ```
 Check for these in execution plans (yellow warning triangles) or:
 ```sql
-SELECT * FROM sys.dm_exec_query_plan_stats  -- look for CONVERT_IMPLICIT
+SELECT qs.query_hash, p.query_plan
+FROM sys.dm_exec_query_stats AS qs
+CROSS APPLY sys.dm_exec_query_plan(qs.plan_handle) AS p
+WHERE CAST(p.query_plan AS NVARCHAR(MAX)) LIKE N'%CONVERT_IMPLICIT%';
 ```
 
 **3. Cursor overuse**
@@ -212,6 +229,7 @@ For version-specific expertise, see:
 Cite and fetch only these domains for SQL Server; anything else needs owner vetting.
 - Vendor: Microsoft
 - Domains: `learn.microsoft.com`
+- Also: `support.microsoft.com/en-us/servicing/sql` (cumulative update list)
 - Key pages: https://learn.microsoft.com/en-us/sql/relational-databases/security/encryption/transparent-data-encryption, https://learn.microsoft.com/en-us/sql/t-sql/statements/create-database-encryption-key-transact-sql, https://learn.microsoft.com/en-us/sql/relational-databases/security/encryption/always-encrypted-cryptography, https://learn.microsoft.com/en-us/sql/relational-databases/security/networking/tls-1-3
 
 ## Post-Quantum Cryptography (PQC)

@@ -6,7 +6,7 @@ license: MIT
 
 # Memcached
 
-This skill covers Memcached (current stable: 1.6.x). It covers Memcached internals -- slab allocation, LRU eviction, consistent hashing, multi-threaded architecture, protocol details, proxy layers (mcrouter, twemproxy), managed services (AWS ElastiCache for Memcached), and operational tuning. Memcached is a single-version-line technology; there are no version subdirectories.
+This skill covers Memcached (current release as of December 2026: **1.6.47**, 12 December 2026; 1.6 is the only maintained release line). It covers Memcached internals -- slab allocation, LRU eviction, consistent hashing, multi-threaded architecture, protocol details, proxy layers (mcrouter, twemproxy), managed services (AWS ElastiCache for Memcached), and operational tuning. Memcached is a single-version-line technology; there are no version subdirectories.
 
 ## When to Use This Skill
 
@@ -48,9 +48,10 @@ Memcached pre-allocates memory into **slab classes** to eliminate malloc fragmen
 
 - Memory is divided into **pages** (default 1 MB each)
 - Each page belongs to a **slab class** with a fixed **chunk size**
-- Chunk sizes grow by a **growth factor** (`-f`, default 1.25)
+- Chunk sizes grow by a **growth factor** (`-f`, default 1.25), up to 63 classes
 - Items are stored in the smallest chunk that fits (key + value + metadata ~56 bytes overhead)
-- Once a page is assigned to a slab class, it cannot be reassigned (unless using `slab_reassign`)
+- Pages move between classes through slab reassignment (on by default)
+- Items larger than half a page (512 KB) are split across chunks
 
 **Default slab class progression (factor 1.25):**
 ```
@@ -60,7 +61,7 @@ Class  3: chunk size    152 bytes
 Class  4: chunk size    192 bytes
 Class  5: chunk size    240 bytes
 ...
-Class 42: chunk size 1048576 bytes (1 MB, the max item size)
+Class 39: chunk size 524288 bytes (largest class; bigger items span chunks)
 ```
 
 **Key parameters:**
@@ -68,7 +69,7 @@ Class 42: chunk size 1048576 bytes (1 MB, the max item size)
 -m 4096          # Maximum memory in MB (default 64)
 -f 1.25          # Growth factor (smaller = more classes, less waste per item)
 -n 48            # Minimum space for key+value+flags (chunk overhead added on top)
--I 1m            # Maximum item size (default 1 MB; can increase up to 128 MB)
+-I 1m            # Maximum item size (default 1 MB; max 1 GB and at most half of -m)
 -C               # Disable CAS (compare-and-swap) to save 8 bytes per item
 ```
 
@@ -76,10 +77,10 @@ Class 42: chunk size 1048576 bytes (1 MB, the max item size)
 - Over time, traffic patterns change but slab pages are permanently assigned
 - Class A may have 80% of pages but only 20% of traffic
 - Class B may have 5% of pages but 50% of traffic, causing evictions
-- Solution: enable `slab_reassign` and `slab_automove` (default in 1.6.x)
+- Solution: `slab_reassign` and `slab_automove`, both on by default in 1.6.x
 
 ```bash
-# Enable automatic slab rebalancing
+# Defaults shown; no need to set them
 -o slab_reassign,slab_automove=1
 # slab_automove=0: disabled
 # slab_automove=1: slow, conservative rebalancing (recommended)
@@ -92,18 +93,15 @@ Memcached 1.4.24+ uses a **segmented LRU** with separate queues per slab class:
 
 | Queue | Purpose | Behavior |
 |---|---|---|
-| **HOT** | Recently written items | New items land here. Items age out to WARM on access or to COLD on timeout. |
+| **HOT** | Recently written items | New items land here. Items that were accessed move to WARM; others move to COLD. |
 | **WARM** | Actively accessed items | Items promoted from HOT or re-promoted from COLD. Eviction candidates age to COLD. |
 | **COLD** | Eviction candidates | Least recently used items. Evictions happen from the tail of COLD. |
-| **TEMP** | Short-TTL items (<61s by default) | Items with very short TTLs that should not pollute other queues. Never promoted. |
+| **TEMP** | Short-TTL items; off unless `temporary_ttl` is set | Items with very short TTLs that should not pollute other queues. Never promoted. |
 
 **LRU crawler and maintainer:**
 ```bash
-# Enable the background LRU maintainer thread (default in 1.6.x)
--o lru_maintainer
-# Enable the LRU crawler to reclaim expired items proactively
--o lru_crawler
-# Tune TEMP queue TTL threshold (items with TTL <= this go to TEMP)
+# LRU maintainer and crawler are on by default (disable: no_lru_maintainer, no_lru_crawler)
+# Enable the TEMP queue for items with a TTL under this many seconds
 -o temporary_ttl=61
 ```
 
@@ -168,7 +166,7 @@ Memcached supports several caching patterns at the application level:
 ```
 1. Application: GET key from Memcached
 2. Cache miss: query database, compute result
-3. Application: SET key result EX ttl
+3. Application: set key result with a TTL
 4. Next request: cache hit (fast path)
 ```
 
@@ -192,7 +190,7 @@ Memcached supports several caching patterns at the application level:
 ```
 # Problem: popular key expires, 100 threads all query the database
 # Solution 1: Locking (use ADD as a lock)
-ADD lock:key 1 EX 10 NR        # Only one thread wins
+add lock:key 0 10 1            # then the data line; only one client gets STORED
 # Winner: fetches from DB, sets cache, deletes lock
 # Losers: retry after short sleep
 
@@ -243,7 +241,7 @@ ms mykey 5 T3600 F0\r\nhello\r\n
 md mykey
 
 # Meta arithmetic
-ma mykey D+       # increment; D- for decrement
+ma mykey           # increment by 1; MD decrements, D<n> sets the delta
 
 # Meta noop (pipeline flush)
 mn
@@ -253,20 +251,20 @@ Meta commands provide richer semantics: win-flag for race prevention, CAS tokens
 
 ### SASL Authentication
 
-Memcached supports SASL (Simple Authentication and Security Layer) over the binary protocol:
+Memcached supports SASL over the binary protocol when built with `--enable-sasl`:
 
 ```bash
 # Enable SASL authentication at startup
--S                        # Enable SASL
--o sasl_env_file=/path/to/envfile  # Specify credentials file (1.6.x+)
+-S                        # Enable SASL (configured through Cyrus SASL; see SASL_CONF_PATH)
+-Y /path/to/authfile      # Alternative: experimental ASCII-protocol auth (user:password lines)
 ```
 
 **SASL mechanisms supported:** PLAIN (username/password over binary protocol). Requires clients to use the binary protocol.
 
 **Limitations:**
-- No TLS built-in (use stunnel, sidecar proxy, or VPC networking for encryption)
+- SASL does not encrypt; add TLS (`-Z`, native since 1.5.13, needs an `--enable-tls` build)
 - No per-key ACLs (authenticated or not, full access)
-- AWS ElastiCache Memcached does not support SASL; it relies on VPC security groups
+- ElastiCache for Memcached: no SASL; use VPC security groups, plus TLS on 1.6.12+
 
 ### Memcached vs Redis -- Decision Criteria
 
@@ -276,7 +274,7 @@ Memcached supports SASL (Simple Authentication and Security Layer) over the bina
 | **Threading** | Multi-threaded (scales with cores) | Single-threaded command execution (I/O threads in 6.0+) |
 | **Memory efficiency** | Slab allocator, predictable overhead | jemalloc, encoding-dependent overhead |
 | **Persistence** | None (pure cache) | RDB, AOF, hybrid |
-| **Max item size** | 1 MB default (configurable to 128 MB) | 512 MB |
+| **Max item size** | 1 MB default (configurable to 1 GB) | 512 MB per string |
 | **Clustering** | Client-side or proxy (mcrouter/twemproxy) | Built-in Redis Cluster (hash slots) |
 | **Pub/Sub** | No | Yes (channels, patterns, streams) |
 | **Scripting** | No | Lua scripting, Functions (7.0+) |
@@ -299,7 +297,9 @@ Memcached supports SASL (Simple Authentication and Security Layer) over the bina
 - Need atomic operations beyond CAS (Lua scripting)
 - Need built-in clustering
 
-### Proxy Layer: mcrouter and twemproxy
+### Proxy Layer: built-in proxy, mcrouter and twemproxy
+
+**Built-in proxy (1.6.23+):** memcached itself can run as a routing proxy (basic and meta text protocols, Lua-configured pools and routes). It is not enabled in default builds; compile with proxy support. Consider it first for new proxy tiers: https://docs.memcached.org/features/proxy/
 
 **mcrouter (Facebook/Meta):**
 - Full Memcached protocol proxy
@@ -307,7 +307,7 @@ Memcached supports SASL (Simple Authentication and Security Layer) over the bina
 - Connection pooling (reduces connections to backend servers)
 - Prefix-based routing (different pools for different key namespaces)
 - Cold cache warm-up (reads from old pool, writes to new pool during migration)
-- Used at massive scale (trillions of requests/day at Meta)
+- Built for very large fleets
 
 ```
 # mcrouter configuration example
@@ -357,23 +357,13 @@ memcache_pool:
 
 ### AWS ElastiCache for Memcached
 
-**Node types and sizing:**
-- cache.t4g.* (burstable, dev/test), cache.m7g.* (general purpose), cache.r7g.* (memory-optimized)
-- Memory available for caching = node memory minus OS/Memcached overhead (~10-15%)
-- Up to 300 nodes per cluster (across up to 20 shards for cluster mode)
-
-**Auto Discovery:**
-- ElastiCache provides a **configuration endpoint** that returns the list of all cache nodes
-- Client libraries (e.g., `elasticache-cluster-config-net`, PHP auto-discovery) query this endpoint
-- When nodes are added/removed, clients automatically discover the new topology
-- Polling interval configurable; default varies by client library
-
-**Key ElastiCache considerations:**
-- No SASL authentication (rely on VPC security groups and subnet groups)
-- Parameter groups control Memcached configuration (chunk_size_growth_factor, max_item_size, etc.)
-- Maintenance windows for patching (choose low-traffic periods)
-- CloudWatch metrics: CPUUtilization, SwapUsage, Evictions, CurrConnections, NewConnections, BytesUsedForCache
-- Scaling: vertical (change node type) or horizontal (add nodes, requires client rehashing)
+- Latest engine version 1.6.22 (as of December 2026), behind upstream 1.6.47.
+- Node families include cache.t4g.*, cache.m7g.*, cache.r7g.*; node memory is not all usable for items (`reserved` overhead depends on node size).
+- 1-40 nodes per Memcached cluster; request a limit increase for more.
+- **Auto Discovery:** clients query the configuration endpoint (`config get cluster`) to learn the current node list.
+- No SASL; TLS in transit is available from engine 1.6.12.
+- Parameter groups set engine options (`chunk_size_growth_factor`, `max_item_size`, `max_simultaneous_connections`, ...).
+- ElastiCache Serverless also offers Memcached (1.6). For details use the `elasticache` skill.
 
 ### Client Libraries
 
@@ -404,7 +394,7 @@ Memcached exposes rich statistics via the `stats` protocol command:
 stats                  # General server statistics
 stats items            # Per-slab-class item statistics
 stats slabs            # Per-slab-class memory statistics
-stats sizes            # Item size distribution (locks cache briefly; use stats sizes_enable)
+stats sizes            # Item size histogram (start with -o track_sizes)
 stats cachedump <class> <count>  # Dump keys from a slab class (debugging only)
 stats settings         # Server configuration parameters
 stats conns            # Per-connection details
@@ -429,11 +419,11 @@ For deep diagnostic commands, load `references/diagnostics.md`.
 
 1. **Treating Memcached as persistent storage.** Memcached is a cache. Any restart, eviction, or node failure means data loss. Always have a backing data store and handle cache misses gracefully.
 
-2. **Ignoring slab calcification.** Without `slab_reassign` and `slab_automove`, slab classes become imbalanced over time. This leads to evictions in one class while another has free space. Always enable slab rebalancing in production.
+2. **Ignoring slab calcification.** If `slab_reassign` or `slab_automove` are turned off (both default on), classes become imbalanced and one class evicts while another has free space.
 
 3. **Not using consistent hashing.** Simple modulo distribution (key % N) remaps nearly all keys when a server is added or removed. Always use consistent hashing (ketama) for production deployments.
 
-4. **Storing items larger than the chunk size.** Items that do not fit in any slab class are rejected. If you need items > 1 MB, increase `-I` (max item size). But very large items reduce cache efficiency -- consider splitting them.
+4. **Storing items larger than the item size limit.** Sets above `-I` are rejected. If you need items > 1 MB, increase `-I`. But very large items reduce cache efficiency -- consider splitting them.
 
 5. **Cache stampede on popular keys.** When a hot key expires, many threads simultaneously miss and hit the database. Use locking (ADD as mutex), early recomputation, or stale-while-revalidate patterns.
 
@@ -450,7 +440,7 @@ For deep diagnostic commands, load `references/diagnostics.md`.
 ## Official Vendor Sources
 Cite and fetch only these domains for Memcached; anything else needs owner vetting.
 - Vendor: Memcached project
-- Domains: `docs.memcached.org`
+- Domains: `docs.memcached.org`, `github.com/memcached`
 - Key pages: https://docs.memcached.org/features/tls/
 
 ## Post-Quantum Cryptography (PQC)

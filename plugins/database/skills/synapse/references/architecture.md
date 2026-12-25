@@ -11,7 +11,6 @@ Synapse Workspace
 ├── Dedicated SQL pools (MPP data warehouse)
 ├── Serverless SQL pool (built-in, always available)
 ├── Apache Spark pools (big data compute)
-├── Data Explorer pools (Kusto/ADX engine)
 ├── Synapse Pipelines (data integration/orchestration)
 ├── Synapse Link (HTAP connectors)
 ├── Managed VNet (network isolation)
@@ -27,8 +26,7 @@ A critical architectural feature: Spark pools and serverless SQL pools share a H
 Shared metadata rules:
 - Spark databases map to serverless SQL pool databases
 - Spark Parquet tables map to external tables in serverless SQL pool
-- Spark Delta Lake tables are queryable via serverless SQL pool with full Delta semantics
-- Spark CSV tables are NOT shared (only Parquet and Delta)
+- Querying Spark Delta tables from serverless SQL pool is preview and not production ready; serverless reads Delta reader version 1 only
 - Dedicated SQL pools do NOT participate in shared metadata -- they maintain their own catalog
 
 ## Dedicated SQL Pool Architecture
@@ -115,7 +113,7 @@ Dedicated SQL pools store data in clustered columnstore indexes (CCI) by default
 **Row group quality matters:**
 - Ideal: Every row group has close to 1,048,576 rows
 - Poor: Many row groups with far fewer rows (e.g., 10,000 rows) -- caused by small batch inserts, partition switching of small datasets, or excessive delete operations
-- Diagnosis: `sys.dm_pdw_nodes_column_store_row_groups` shows row group state and row counts
+- Diagnosis: `sys.dm_pdw_nodes_db_column_store_row_group_physical_stats` shows row group state, row counts, and trim reason
 - Fix: `ALTER INDEX ALL ON table REBUILD` to recompress with optimal row groups
 
 ### Partition Architecture
@@ -161,9 +159,6 @@ The query optimizer relies on statistics to estimate cardinalities and choose op
 CREATE STATISTICS stat_customer_region
 ON dbo.fact_sales (customer_id, region_id)
 WITH FULLSCAN;
-
--- Update all statistics in the database after a load
-EXEC sp_updatestats;
 
 -- Update statistics on a specific table
 UPDATE STATISTICS dbo.fact_sales;
@@ -242,7 +237,7 @@ Each Spark pool is an auto-managed Spark cluster:
 
 - **Driver node** -- Coordinates Spark jobs, maintains SparkContext
 - **Executor nodes** -- Run tasks in parallel, cache data
-- **Node sizes** -- Small (4 vCores, 32 GB), Medium (8 vCores, 64 GB), Large (16 vCores, 128 GB), XLarge (32 vCores, 256 GB), XXLarge (64 vCores, 512 GB)
+- **Node sizes** -- Small (4 vCores, 32 GB) up to XXLarge (64 vCores, 432 GB); XXX Large (80 vCores, 504 GB) with isolated compute
 - **Auto-scale** -- Scales between configured min and max nodes based on workload
 - **Auto-pause** -- Shuts down the cluster after configurable idle period (5-60 minutes)
 - **Dynamic resource allocation** -- Spark can dynamically adjust executor count within the auto-scale range
@@ -251,10 +246,10 @@ Each Spark pool is an auto-managed Spark cluster:
 
 Synapse Spark supports multiple Apache Spark runtimes:
 
-| Runtime | Spark Version | Scala | Python | Java | Delta Lake | Status |
-|---|---|---|---|---|---|---|
-| Apache Spark 3.4 | 3.4.x | 2.12 | 3.10 | 1.8/11 | 2.4 | GA |
-| Apache Spark 3.5 | 3.5.x | 2.12 | 3.11 | 1.8/11 | 3.x | GA |
+| Runtime | Scala | Python | Java | Delta Lake | Status (December 2026) |
+|---|---|---|---|---|---|
+| Apache Spark 3.5 | 2.12.18 | 3.11 | 17 | 3.2 | GA; no end-of-support date announced |
+| Apache Spark 3.4 | 2.12 | 3.10 | 11 | 2.4 | End of support 2026-03-31; phased disablement |
 
 ### Storage Integration
 
@@ -264,6 +259,8 @@ Synapse Spark supports multiple Apache Spark runtimes:
 - Spark tables registered in the shared metastore are accessible from serverless SQL pool
 
 ## Synapse Link Architecture
+
+Synapse Link for Cosmos DB is not supported for new projects, and Microsoft directs SQL users to Fabric mirroring. Use this section for existing deployments.
 
 ### Cosmos DB Analytical Store
 
@@ -278,12 +275,12 @@ Synapse Link for Cosmos DB enables near-real-time analytics without impacting tr
 └──────────────────────┘                     │  - Schema inference   │
                                              └──────────┬───────────┘
                                                         │
-                                          ┌─────────────┼─────────────┐
-                                          ▼             ▼             ▼
-                                   ┌───────────┐ ┌───────────┐ ┌───────────┐
-                                   │ Serverless│ │  Spark    │ │ Dedicated │
-                                   │ SQL Pool  │ │  Pool     │ │ SQL Pool  │
-                                   └───────────┘ └───────────┘ └───────────┘
+                                          ┌─────────────┤
+                                          ▼             ▼
+                                   ┌───────────┐ ┌───────────┐
+                                   │ Serverless│ │  Spark    │
+                                   │ SQL Pool  │ │  Pool     │
+                                   └───────────┘ └───────────┘
 ```
 
 - Analytical store is a fully isolated column-oriented store within Cosmos DB
@@ -295,11 +292,11 @@ Synapse Link for Cosmos DB enables near-real-time analytics without impacting tr
 
 ### SQL Server / Azure SQL Link
 
-Synapse Link for SQL captures changes from SQL Server or Azure SQL Database:
+Synapse Link for SQL captures changes from SQL Server 2022 or Azure SQL Database (not SQL Server 2025):
 
 - Uses change feed technology to capture inserts, updates, deletes
 - Landing zone in ADLS Gen2 stores changes in Parquet format
-- Changes are applied to dedicated SQL pool or Spark pool tables
+- Changes are applied to dedicated SQL pool tables
 - Supports initial snapshot + incremental sync
 - Self-hosted integration runtime required for on-premises SQL Server
 
@@ -352,20 +349,19 @@ When enabled, managed private endpoints can only connect to approved Microsoft E
 
 - Cached in local SSD storage on the control node
 - Cache key = query text hash + database + schema + user security context
-- Maximum cache size: 1 TB per dedicated SQL pool
-- Entries expire after 48 hours or when underlying data changes
+- Results over 10 GB or with rows over 64 KB are not cached
+- Entries are reused only while the underlying data and schema are unchanged
 - Cache is invalidated per-table when DML operations modify the table
 - Only the first execution incurs compute cost; subsequent cache hits return in milliseconds
-- Disabled by default; enable per database: `ALTER DATABASE mypool SET RESULT_SET_CACHING ON`
+- Disabled by default; enable per database from `master`: `ALTER DATABASE mypool SET RESULT_SET_CACHING ON`
 - Check cache hit/miss: `sys.dm_pdw_exec_requests.result_cache_hit`
 
 ### Materialized View Auto-Refresh
 
 - Materialized views are stored as columnstore segments within the distribution
-- When base table data changes, the materialized view is marked stale
-- Automatic refresh occurs on next query that benefits from the view (lazy maintenance)
+- Maintenance is automatic and synchronous: base tables and views are updated in the same transaction
 - The optimizer may rewrite queries to use materialized views even if not explicitly referenced
-- Monitor staleness: `sys.dm_pdw_exec_requests` shows whether MV was used; `DBCC PDW_SHOWMATERIALIZEDVIEWOVERHEAD` shows overhead
+- Check use with `EXPLAIN`; `DBCC PDW_SHOWMATERIALIZEDVIEWOVERHEAD` shows accumulated change overhead
 
 ## Resource Governance
 
@@ -378,19 +374,18 @@ Resources are allocated at the DWU level:
 | DW100c | 60 | 4 | 4 |
 | DW200c | 120 | 8 | 8 |
 | DW500c | 300 | 20 | 20 |
-| DW1000c | 600 | 32 | 32 |
-| DW1500c | 900 | 32 | 32 |
-| DW2000c | 1200 | 48 | 48 |
-| DW3000c | 1800 | 64 | 64 |
-| DW6000c | 3600 | 128 | 128 |
-| DW30000c | 18000 | 128 | 128 |
+| DW1000c | 600 | 40 | 32 |
+| DW1500c | 900 | 60 | 32 |
+| DW2000c | 1200 | 80 | 48 |
+| DW3000c | 1800 | 120 | 64 |
+| DW6000c | 3600 | 240 | 128 |
+| DW30000c | 18000 | 1200 | 128 |
 
 Each query consumes concurrency slots based on its resource class or workload group assignment. When all slots are consumed, queries queue.
 
 ### Serverless SQL Pool Resource Limits
 
 - No provisioning -- resources are automatically allocated per query
-- Maximum data processed per query: 10 TB (soft limit, adjustable via support)
 - Maximum concurrent queries: scales automatically
 - Maximum result size: limited by output format and client
 - Cost control: daily/weekly/monthly data processed limits via `sp_set_data_processed_limit`

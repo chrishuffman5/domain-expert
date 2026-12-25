@@ -81,17 +81,25 @@ ORDER BY pg_relation_size(indexrelid) DESC;
 
 ### pg_stat_bgwriter -- Checkpoint and Background Writer
 
+PostgreSQL 17+ splits checkpoint counters into `pg_stat_checkpointer`:
+
 ```sql
+-- PostgreSQL 17+
+SELECT c.num_timed, c.num_requested, c.buffers_written,
+       b.buffers_clean, b.maxwritten_clean, b.buffers_alloc
+FROM pg_stat_checkpointer c, pg_stat_bgwriter b;
+```
+
+```
+-- PostgreSQL 16 and earlier
 SELECT checkpoints_timed, checkpoints_req,
-       buffers_checkpoint, buffers_clean, buffers_backend,
-       maxwritten_clean,
-       round(100.0 * buffers_backend / NULLIF(buffers_checkpoint + buffers_clean + buffers_backend, 0), 1) AS backend_write_pct
+       buffers_checkpoint, buffers_clean, buffers_backend, maxwritten_clean
 FROM pg_stat_bgwriter;
 ```
 
 **Red flags:**
-- `checkpoints_req` >> `checkpoints_timed`: increase `max_wal_size`
-- `buffers_backend` high: backends writing dirty buffers themselves (increase shared_buffers or improve checkpoint/bgwriter throughput)
+- Requested checkpoints (`num_requested` / `checkpoints_req`) high relative to timed: increase `max_wal_size`
+- Client backends writing many buffers (`pg_stat_io` `writes` for `client backend` on 16+, `buffers_backend` before 17): increase shared_buffers or tune the background writer
 - `maxwritten_clean` > 0: background writer hitting `bgwriter_lru_maxpages` limit
 
 ### pg_stat_io (PostgreSQL 16+)
@@ -109,6 +117,8 @@ WHERE reads > 0 OR writes > 0
 ORDER BY backend_type, object;
 ```
 
+PostgreSQL 18 adds `read_bytes`, `write_bytes`, `extend_bytes` and WAL rows (`object = 'wal'`).
+
 ### pg_stat_wal (PostgreSQL 14+)
 
 WAL generation statistics:
@@ -116,11 +126,12 @@ WAL generation statistics:
 ```sql
 SELECT wal_records, wal_fpi, wal_bytes,
        pg_size_pretty(wal_bytes) AS wal_human,
-       wal_buffers_full, wal_write, wal_sync,
+       wal_buffers_full,
        stats_reset
 FROM pg_stat_wal;
 ```
 
+- WAL write and sync counts: `pg_stat_io WHERE object = 'wal'` on 18+ (timings need `track_wal_io_timing`); `wal_write`/`wal_sync` in this view before 18
 - `wal_fpi` (full page images): high values may indicate too-frequent checkpoints
 - `wal_buffers_full`: if > 0, consider increasing `wal_buffers`
 
@@ -204,7 +215,7 @@ WHERE cardinality(pg_blocking_pids(pid)) > 0;
 | RowShareLock | ExclusiveLock, AccessExclusiveLock | SELECT FOR UPDATE/SHARE |
 | RowExclusiveLock | ShareLock, ShareRowExclusiveLock, ExclusiveLock, AccessExclusiveLock | INSERT, UPDATE, DELETE |
 | ShareLock | RowExclusiveLock, ShareUpdateExclusiveLock, ShareRowExclusiveLock, ExclusiveLock, AccessExclusiveLock | CREATE INDEX (non-concurrent) |
-| AccessExclusiveLock | ALL | ALTER TABLE, DROP TABLE, VACUUM FULL, REINDEX |
+| AccessExclusiveLock | ALL | ALTER TABLE (most forms), DROP TABLE, TRUNCATE, VACUUM FULL, REINDEX (on the index) |
 
 **Key insight:** `ALTER TABLE ... ADD COLUMN` with a default value acquires AccessExclusiveLock. In PG 11+, adding a column with a non-volatile default is instant (metadata-only change), but it still briefly holds AccessExclusiveLock.
 
@@ -267,7 +278,7 @@ Execution Time: 6.1 ms
 
 ## auto_explain
 
-Automatically logs execution plans for slow queries:
+Automatically logs execution plans for slow queries. `log_analyze` adds timing overhead to every statement; enable it deliberately in production.
 
 ```sql
 -- Enable in postgresql.conf or per-session
@@ -315,7 +326,7 @@ log_line_prefix = '%t [%p]: user=%u,db=%d,app=%a,client=%h '
 |---|---|---|
 | `LOG: checkpoints are occurring too frequently` | WAL volume exceeds max_wal_size | Increase max_wal_size |
 | `LOG: temporary file: path "...", size ...` | Query spilling sort/hash to disk | Increase work_mem for that query |
-| `FATAL: remaining connection slots are reserved` | max_connections nearly exhausted | Use PgBouncer; reduce connection count |
+| `FATAL: remaining connection slots are reserved ...` | max_connections nearly exhausted | Use PgBouncer; reduce connection count |
 | `LOG: process ... still waiting for ShareLock` | Lock contention | Check pg_locks for blocking sessions |
 | `WARNING: oldest xmin is far in the past` | Long-running transaction preventing vacuum | Kill idle-in-transaction sessions |
 | `LOG: automatic vacuum of table ...` | Autovacuum ran | Monitor duration and pages processed |

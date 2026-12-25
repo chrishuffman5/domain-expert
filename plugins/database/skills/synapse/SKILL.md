@@ -6,7 +6,21 @@ license: MIT
 
 # Azure Synapse Analytics
 
-This skill covers Azure Synapse Analytics, Microsoft's unified analytics platform that brings together enterprise data warehousing (dedicated SQL pools), on-demand data lake querying (serverless SQL pools), Apache Spark big data processing, data integration pipelines, and operational analytics via Synapse Link. It covers MPP architecture, distribution strategies, PolyBase, OPENROWSET, CETAS, workload management, result set caching, materialized views, Synapse Link for HTAP, security, monitoring, and cost optimization. Synapse Analytics is a fully managed service -- features are rolled out continuously by Microsoft with no user-managed versioning.
+This skill covers Azure Synapse Analytics, Microsoft's unified analytics platform that brings together enterprise data warehousing (dedicated SQL pools), on-demand data lake querying (serverless SQL pools), Apache Spark big data processing, data integration pipelines, and operational analytics via Synapse Link. It covers MPP architecture, distribution strategies, PolyBase, OPENROWSET, CETAS, workload management, result set caching, materialized views, Synapse Link for HTAP, security, monitoring, and cost optimization. Synapse Analytics is a managed service; only Spark runtimes are versioned by the user.
+
+## Status (as of December 2026)
+
+| Item | State |
+|---|---|
+| Azure Synapse Analytics | No retirement announced. Microsoft Fabric is the strategic platform for new analytics work; dedicated SQL pools have a Fabric Migration Assistant |
+| Spark 3.5 runtime | GA, current (Java 17, Scala 2.12, Python 3.11, Delta Lake 3.2); no end-of-support date announced |
+| Spark 3.4 runtime | End of support 2026-03-31; job disablement is phased. Move to 3.5 or Fabric |
+| Spark 3.3 and earlier | End of support (3.3: 2025-03-31) |
+| Data Explorer pools | Retired 2025-10-07; use Fabric Eventhouse |
+| Synapse Link for Cosmos DB | Not supported for new projects; use Cosmos DB mirroring in Fabric |
+| Synapse Link for SQL | Microsoft directs users to Fabric mirroring; not supported on SQL Server 2025 |
+
+Recommend Fabric for new greenfield warehousing; do not tell existing Synapse users that a retirement date exists.
 
 ## How to Approach Tasks
 
@@ -36,17 +50,16 @@ Azure Synapse Analytics is a unified analytics workspace containing multiple com
 |---|---|---|---|
 | **Dedicated SQL pool** | MPP columnar (evolved from SQL Data Warehouse) | DWU-hours (provisioned) | Large-scale enterprise warehousing, complex joins, sub-second interactive queries on structured data |
 | **Serverless SQL pool** | Distributed query processing on data lake files | Per-TB scanned ($5/TB) | Ad hoc exploration of Parquet/CSV/JSON in data lake, logical data warehouse, CETAS transformations |
-| **Apache Spark pool** | Apache Spark (Spark 3.x) | vCore-hours (auto-pause capable) | Big data transformations, ML training, streaming, complex ETL in Python/Scala/R/SparkSQL |
+| **Apache Spark pool** | Apache Spark 3.5 | vCore-hours (auto-pause capable) | Big data transformations, ML training, streaming, complex ETL in Python/Scala/R/SparkSQL |
 | **Synapse Pipelines** | ADF-compatible orchestration | Activity runs + data movement units | ETL/ELT orchestration, data integration, scheduled workflows |
-| **Data Explorer pool** | Kusto (ADX) engine | Compute-hours | Time-series, log, and telemetry analytics |
-| **Synapse Link** | Change feed connectors | Per-source pricing | Near-real-time HTAP from Cosmos DB, SQL Server, Dataverse |
+| **Synapse Link** | Change feed connectors | Per-source pricing | Existing HTAP feeds from SQL, Cosmos DB, Dataverse (see status above) |
 
 ### Dedicated SQL Pool (MPP Architecture)
 
 The dedicated SQL pool is a massively parallel processing engine evolved from Azure SQL Data Warehouse:
 
 - **Control node** -- Single node that receives client connections, parses T-SQL, generates distributed query plans, and coordinates 60 distributions. Does not store user data.
-- **Compute nodes** -- Store and process data. The number of compute nodes depends on the DWU level (1 to 60 nodes). Each compute node runs one or more of the 60 distributions.
+- **Compute nodes** -- Store and process data. The number of compute nodes depends on the DWU level (1 to 60 nodes; size by cDWU, not node count). Each compute node runs one or more of the 60 distributions.
 - **60 distributions** -- Data is always distributed across exactly 60 distributions, regardless of DWU level. At DW100c, one compute node handles all 60 distributions. At DW6000c, 60 compute nodes each handle one distribution.
 - **Data Movement Service (DMS)** -- Moves data between distributions during query execution to satisfy joins and aggregations. Minimizing DMS operations is the primary performance optimization goal.
 - **Columnstore storage** -- Tables are stored as compressed columnstore segments by default (clustered columnstore index). Each segment contains approximately 1 million rows per distribution.
@@ -98,7 +111,7 @@ Serverless SQL pool enables querying data lake files (Parquet, Delta Lake, CSV, 
 - **External tables** -- Schema-on-read table definitions over data lake files. Created with `CREATE EXTERNAL TABLE`.
 - **CETAS** -- `CREATE EXTERNAL TABLE AS SELECT` transforms and persists query results as new Parquet/CSV files in the data lake.
 - **Pay-per-query** -- Billed at $5 per TB of data processed. No provisioning required.
-- **Delta Lake support** -- Native reading of Delta Lake format including time travel, schema evolution, and partition pruning.
+- **Delta Lake support** -- Read-only, Delta reader version 1: no time travel, and deletion vectors are ignored (deleted rows are returned).
 - **Logical data warehouse** -- Create databases, schemas, views, and external tables to build a metadata layer over the data lake without moving data.
 
 ```sql
@@ -126,10 +139,10 @@ GROUP BY region, product_category;
 
 Apache Spark pools provide big data processing capability within the Synapse workspace:
 
-- **Spark versions** -- Synapse supports Spark 3.4 and 3.5 runtimes (as of 2026). Runtime selection is per-pool.
+- **Spark versions** -- Use the 3.5 runtime (see status above). Runtime selection is per-pool.
 - **Auto-pause** -- Spark pools can automatically pause after a configurable idle timeout (5-60 minutes) to save cost.
 - **Auto-scale** -- Pools dynamically scale between min and max node counts based on workload.
-- **Notebook integration** -- Synapse Studio notebooks support PySpark, Scala, SparkSQL, R, and .NET Spark.
+- **Notebook integration** -- Synapse Studio notebooks support PySpark, Scala, SparkSQL, and R.
 - **Shared metadata** -- Spark databases and Parquet/Delta tables are automatically visible to the serverless SQL pool (shared metastore).
 - **Data lake integration** -- Primary storage is ADLS Gen2, with native connectors for Cosmos DB, Azure SQL, and other sources.
 
@@ -149,17 +162,17 @@ Synapse Link provides near-real-time analytical access to operational data witho
 
 | Source | Mechanism | Latency | Destination |
 |---|---|---|---|
-| **Cosmos DB** | Analytical store (column-based auto-sync) | ~2 minutes | Serverless SQL pool, Spark pool |
-| **SQL Server / Azure SQL** | Change feed with landing zone | ~minutes | Dedicated SQL pool, Spark pool |
+| **Cosmos DB** (existing only) | Analytical store (column-based auto-sync) | ~2 minutes | Serverless SQL pool, Spark pool |
+| **SQL Server 2022 / Azure SQL Database** | Change feed with landing zone | near real time | Dedicated SQL pool |
 | **Dataverse** | Direct link to Dataverse tables | Near-real-time | Serverless SQL pool, Spark pool |
 
 ### PolyBase and External Data
 
 PolyBase enables querying external data sources as if they were local tables:
 
-- **Supported sources** -- ADLS Gen2, Azure Blob Storage, SQL Server, Oracle, Teradata, MongoDB, Hadoop (HDFS), S3-compatible storage.
+- **Sources in Synapse** -- Azure Storage (ADLS Gen2, Blob). Connectors for other databases belong to SQL Server PolyBase, not Synapse; ingest those with pipelines.
 - **External tables** -- Define schema over external data with `CREATE EXTERNAL TABLE` (requires external data source + external file format).
-- **OPENROWSET** -- Ad hoc file reading without pre-defining external tables (serverless SQL pool primary pattern; also available in dedicated with limitations).
+- **OPENROWSET** -- Ad hoc file reading without pre-defining external tables (serverless SQL pool only; dedicated SQL pool does not support it).
 - **COPY INTO** -- The preferred bulk loading method for dedicated SQL pools. Faster and more flexible than PolyBase for loading from data lake files.
 
 ```sql
@@ -191,7 +204,7 @@ Workload management controls resource allocation for concurrent queries:
 - **Workload groups** -- Define resource limits (min/max percentage of resources, max concurrency, importance, query timeout).
 - **Workload classifiers** -- Route queries to workload groups based on user, role, session label, or application name.
 - **Importance** -- Five levels (low, below_normal, normal, above_normal, high) control queue priority.
-- **Concurrency slots** -- At DW1000c, 32 concurrency slots are available. Resource class determines slots consumed per query (smallrc = 1, mediumrc = 4, largerc = 8, xlargerc = 16).
+- **Concurrency slots** -- DW1000c has 40 slots and runs at most 32 queries. Dynamic classes at DW1000c use smallrc = 1, mediumrc = 4, largerc = 8, xlargerc = 28 slots.
 - **Resource classes** -- Static (fixed resources) and dynamic (scale with DWU). Workload groups are the modern replacement.
 
 ```sql
@@ -199,7 +212,6 @@ Workload management controls resource allocation for concurrent queries:
 CREATE WORKLOAD GROUP wg_etl
 WITH (
     MIN_PERCENTAGE_RESOURCE = 25,
-    MAX_PERCENTAGE_RESOURCE = 50,
     REQUEST_MIN_RESOURCE_GRANT_PERCENT = 5,
     CAP_PERCENTAGE_RESOURCE = 50,
     QUERY_EXECUTION_TIMEOUT_SEC = 7200
@@ -216,14 +228,14 @@ WITH (
 
 ### Performance Features
 
-- **Result set caching** -- Caches query results for identical queries. Dramatically reduces latency for repeated dashboard queries. Cached results expire after 48 hours or when underlying data changes.
+- **Result set caching** -- Caches query results for identical queries. Dramatically reduces latency for repeated dashboard queries. Cached results are reused only for an exact query match while data and schema are unchanged.
 - **Materialized views** -- Precomputed aggregations stored as columnstore with automatic maintenance. The query optimizer can use them for query rewriting even when not explicitly referenced.
 - **Ordered clustered columnstore index (OCCI)** -- Enables segment elimination by sorting data within columnstore segments. Critical for range-scan workloads (date filters, partition pruning).
 - **Adaptive query processing** -- Runtime adjustments to memory grants, join strategies, and degree of parallelism.
-- **Statistics** -- Manual or auto-created statistics guide the query optimizer. Dedicated pools support auto-create statistics. Serverless pools auto-generate statistics on Parquet columns.
+- **Statistics** -- Dedicated and serverless pools both create statistics automatically; dedicated pool statistics still need manual updates after loads.
 
 ```sql
--- Enable result set caching
+-- Enable result set caching (run while connected to master)
 ALTER DATABASE mypool SET RESULT_SET_CACHING ON;
 
 -- Create a materialized view
@@ -264,7 +276,7 @@ ORDER (sale_date, region_id);
 ### Monitoring
 
 - **Synapse Studio Monitor Hub** -- View running/queued/completed queries, Spark applications, pipeline runs, and data flow executions.
-- **DMVs (dedicated SQL pool)** -- `sys.dm_pdw_exec_requests`, `sys.dm_pdw_waits`, `sys.dm_pdw_sql_requests`, `sys.dm_pdw_nodes`, `sys.dm_pdw_node_status`, `sys.dm_pdw_request_steps`.
+- **DMVs (dedicated SQL pool)** -- `sys.dm_pdw_exec_requests`, `sys.dm_pdw_waits`, `sys.dm_pdw_sql_requests`, `sys.dm_pdw_nodes`, `sys.dm_pdw_request_steps`, `sys.dm_pdw_dms_workers`.
 - **Azure Monitor** -- Metrics for DWU usage, connections, query execution, tempdb utilization. Diagnostic logs for SQL requests, waits, and DMS operations.
 - **Log Analytics** -- KQL queries against `SynapseSqlPoolExecRequests`, `SynapseSqlPoolRequestSteps`, `SynapseSqlPoolDmsWorkers`, `SynapseIntegrationPipelineRuns`.
 - **Serverless SQL pool** -- `sys.dm_exec_requests`, `sys.dm_exec_sessions`, `sys.dm_exec_query_stats` (standard SQL Server DMVs, not PDW variants).

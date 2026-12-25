@@ -29,7 +29,7 @@ active-defrag-cycle-max 25
 ```
 Required memory = dataset_size * 1.5 (fragmentation headroom)
                 + fork_overhead (dataset_size * write_rate_during_save)
-                + replication_backlog (256mb default)
+                + replication_backlog (repl-backlog-size; default 1mb)
                 + client_output_buffers (depends on client count)
                 + lua_scripts_cache
 ```
@@ -54,9 +54,9 @@ tcp-keepalive 300
 # Maximum simultaneous clients
 maxclients 10000
 
-# I/O threads (Redis 6.0+; set to cores/2 for high-throughput)
+# I/O threads (default 1 = off; needs 4+ cores, leave one spare; restart to change)
 # io-threads 4
-# io-threads-do-reads yes
+# io-threads-do-reads yes   # 7.x only; removed in 8.0
 ```
 
 ### Persistence Configuration
@@ -134,8 +134,7 @@ replica-read-only yes
 # Diskless replication (faster for slow-disk setups)
 repl-diskless-sync yes
 repl-diskless-sync-delay 5
-repl-diskless-sync-period 0
-repl-diskless-load on-empty-db    # disabled | on-empty-db | swapdb
+repl-diskless-load disabled       # disabled (default) | on-empty-db | swapdb | flushdb (8.6+)
 
 # Backlog size (larger = more tolerance for disconnections)
 repl-backlog-size 256mb
@@ -194,9 +193,8 @@ vm.overcommit_memory = 1
 | CPU | 1 core per Redis process + cores for I/O threads if enabled |
 
 **Resharding bandwidth:**
-- Slot migration moves keys one at a time (MIGRATE command)
-- For large slots (>1M keys): migration takes minutes
-- Use `--cluster-pipeline` during reshard for bulk migration
+- 8.4+ has atomic slot migration (`CLUSTER MIGRATION`); `redis-cli --cluster reshard` and `rebalance` use it from 8.10
+- Earlier versions move keys with `MIGRATE`; `--cluster-pipeline` sets the keys per batch
 - Plan resharding during maintenance windows for production
 
 ### When to Scale Out vs. Scale Up
@@ -321,7 +319,7 @@ port 0                                    # disable non-TLS port
 tls-cert-file /etc/redis/tls/redis.crt
 tls-key-file /etc/redis/tls/redis.key
 tls-ca-cert-file /etc/redis/tls/ca.crt
-tls-auth-clients optional                # or 'yes' for mutual TLS
+tls-auth-clients yes                     # default (mutual TLS); 'optional' or 'no' relaxes it
 tls-replication yes                      # encrypt replication traffic
 tls-cluster yes                          # encrypt cluster bus traffic
 
@@ -701,7 +699,7 @@ redis-cli CONFIG SET maxmemory 12gb
 **Root cause analysis:**
 1. Check `evicted_keys` -- if 0 and policy is noeviction, expected behavior
 2. Check `mem_fragmentation_ratio` -- if > 1.5, fragmentation is the issue, not data volume
-3. Check for big keys: `redis-cli --bigkeys --memkeys`
+3. Check for big keys: `redis-cli --keystats    # recent redis-cli: combines --bigkeys and --memkeys`
 4. Check for missing TTLs: `redis-cli --scan --pattern '*' | head -100 | xargs -I{} redis-cli TTL {}`
 5. Check client output buffers: `redis-cli CLIENT LIST` (look at `omem` column)
 
@@ -806,5 +804,5 @@ redis-cli CLIENT LIST | awk '{print $2}' | sort | uniq -c | sort -rn | head
 1. Increase `maxclients` if the server can handle it
 2. Set `timeout 300` to close idle connections
 3. Fix application connection pool leaks (not closing connections)
-4. Use connection pooling (PgBouncer equivalent: use client library pools)
+4. Use the client library's connection pool
 5. Rate-limit new connections at the load balancer level

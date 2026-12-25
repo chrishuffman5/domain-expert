@@ -13,10 +13,10 @@ Client Connection
 Connection Handler (thread pool or one-thread-per-connection)
     |
     v
-Parser --> Query Cache (deprecated/removed in 10.1.7+)
+Parser --> Query Cache (present, off by default)
     |
     v
-Optimizer (cost-based in 11.4+, rule-based elements in older)
+Optimizer (new cost model from 11.0)
     |
     v
 Executor
@@ -33,16 +33,16 @@ InnoDB / Aria / ColumnStore / Spider / S3 / CONNECT
 InnoDB is the primary transactional engine:
 
 **In-Memory Structures:**
-- **Buffer Pool**: Caches data and index pages in memory. Sized with `innodb_buffer_pool_size` (target ~80% RAM for dedicated servers). Divided into instances (`innodb_buffer_pool_instances`) to reduce contention.
-- **Change Buffer**: Caches changes to secondary index pages when those pages are not in the buffer pool. Merged later during reads or background operations. Removed in MariaDB 11.4+.
-- **Adaptive Hash Index**: Automatically builds hash indexes on hot B-tree pages for faster equality lookups. Can be disabled (`innodb_adaptive_hash_index=OFF`) if lock contention is observed.
+- **Buffer Pool**: Caches data and index pages in memory. Sized with `innodb_buffer_pool_size` (target ~80% RAM for dedicated servers). A single instance (`innodb_buffer_pool_instances` was removed in 10.6).
+- **Change Buffer**: Caches changes to secondary index pages when those pages are not in the buffer pool. 10.6 and 10.11 only, default `innodb_change_buffering=none`; removed in 11.0.
+- **Adaptive Hash Index**: Optional hash indexes on hot B-tree pages for equality lookups; OFF by default (`innodb_adaptive_hash_index`).
 - **Log Buffer**: Buffers redo log writes before flushing to disk (`innodb_log_buffer_size`).
 
 **On-Disk Structures:**
 - **System Tablespace** (`ibdata1`): Contains the data dictionary, doublewrite buffer, change buffer, and undo logs (unless moved to separate files).
 - **File-Per-Table Tablespaces** (default): Each table stored in its own `.ibd` file.
-- **Redo Log** (`ib_logfile0`/`ib_logfile1` or unified `ib_redo`): Write-ahead log for crash recovery.
-- **Undo Tablespaces**: Store undo logs for MVCC. Configurable via `innodb_undo_tablespaces`.
+- **Redo Log** (a single `ib_logfile0`): Write-ahead log for crash recovery.
+- **Undo Tablespaces**: Store undo logs for MVCC. Configurable via `innodb_undo_tablespaces` (default 0 up to 10.11, 3 from 11.0).
 - **Doublewrite Buffer**: Pages written to a doublewrite area before their final location to prevent partial page writes.
 
 ### Aria Architecture
@@ -130,7 +130,7 @@ The Write Set Replication (WSREP) API is the interface between MariaDB and the G
 MariaDB Server
     |
     v
-WSREP API (wsrep_provider = libgalera_smm.so)
+WSREP API (wsrep_provider = libgalera_smm.so; 12.3+ needs mariadb-server-galera)
     |
     v
 Galera Library

@@ -10,7 +10,7 @@ Druid processes are organized into three logical server types for deployment:
 - Can be co-located on the same JVM using `druid.coordinator.asOverlord.enabled=true`
 - Manages cluster state, segment assignment, and ingestion tasks
 - Lightweight CPU/memory requirements; primary concern is metadata store connectivity
-- Recommended: 2 nodes for HA (leader election via ZooKeeper)
+- Recommended: 2 nodes for HA (leader election via ZooKeeper by default)
 
 **Query Server (Broker + Router):**
 - Broker handles query parsing, routing, result merging
@@ -34,7 +34,7 @@ Coordinator Process
   │   ├── Balance segments across Historical tier groups
   │   ├── Enforce retention rules (load rules, drop rules)
   │   └── Manage segment replication factor
-  ├── Compaction Scheduler
+  ├── Coordinator-run Auto-compaction (native engine; prefer Overlord compaction supervisors)
   │   ├── Monitor segment sizes and count per interval
   │   ├── Submit compaction tasks to Overlord
   │   └── Track compaction progress and debt
@@ -51,7 +51,6 @@ Coordinator Process
 druid.coordinator.period=PT30S                          # Coordination run interval
 druid.coordinator.period.indexingPeriod=PT1800S          # Compaction check interval
 druid.coordinator.startDelay=PT300S                     # Delay before first run
-druid.coordinator.compaction.maxCompactionTaskSlots=0.1  # Fraction of total slots for compaction
 druid.coordinator.load.timeout=PT15M                    # Segment load timeout
 druid.coordinator.kill.on=true                          # Enable kill task for unused segments
 druid.coordinator.kill.period=P1D                       # Kill task interval
@@ -67,7 +66,7 @@ Overlord Process
   │   ├── Task lifecycle management
   │   └── Task locking (time chunk locks, segment locks)
   ├── Supervisor Management
-  │   ├── Kafka/Kinesis supervisor lifecycle
+  │   ├── Kafka/Kinesis and compaction supervisor lifecycle
   │   ├── Offset tracking and checkpointing
   │   ├── Task group management (replicas)
   │   └── Supervisor state machine (RUNNING, SUSPENDED, etc.)
@@ -79,9 +78,8 @@ Overlord Process
 
 **Key Overlord properties:**
 ```properties
-druid.indexer.runner.type=remote                        # Use remote runners (MiddleManagers)
+druid.indexer.runner.type=httpRemote                    # Default; MiddleManagers over HTTP ("remote" removed in 38)
 druid.indexer.queue.startDelay=PT30S                    # Queue startup delay
-druid.indexer.runner.maxZnodeBytes=524288               # Max task payload size in ZK
 druid.indexer.storage.type=metadata                     # Task storage in metadata store
 ```
 
@@ -123,7 +121,7 @@ Historical Process
   │   ├── Download segments from deep storage
   │   ├── Cache segments on local disk
   │   ├── Memory-map segment files for query access
-  │   └── Announce loaded segments to ZooKeeper
+  │   └── Serve its segment inventory to Coordinator and Brokers over HTTP
   ├── Query Execution
   │   ├── Process subqueries from Broker
   │   ├── Scan relevant segments
@@ -131,9 +129,8 @@ Historical Process
   │   ├── Compute partial aggregations
   │   └── Stream results back to Broker
   ├── Segment Cache Management
-  │   ├── LRU eviction when cache is full
-  │   ├── Track segment usage for eviction priority
-  │   └── Configurable cache size
+  │   ├── Holds the segments the Coordinator assigns (no LRU eviction)
+  │   └── Capacity set by druid.server.maxSize and segmentCache.locations
   └── Tiering
       ├── Multiple tier groups (hot, warm, cold)
       └── Load rules determine tier assignment
@@ -144,7 +141,7 @@ Historical Process
 druid.server.maxSize=500000000000                       # Max segment cache size (500GB)
 druid.segmentCache.locations=[{"path":"/data/druid/segment-cache","maxSize":500000000000}]
 druid.server.tier=_default_tier                         # Tier name for load rules
-druid.server.priority=0                                 # Higher priority = loads first
+druid.server.priority=0                                 # Higher priority = preferred for queries
 druid.processing.buffer.sizeBytes=536870912             # 512MB processing buffer
 druid.processing.numThreads=7                           # Processing threads (cores - 1)
 druid.processing.numMergeBuffers=2                      # Merge buffers for groupBy
@@ -161,7 +158,7 @@ MiddleManager Process
       ├── druid.worker.capacity = N (max concurrent tasks)
       └── Each slot = 1 Peon JVM
 
-Indexer Process (alternative, single JVM)
+Indexer Process (optional, experimental alternative; single JVM)
   ├── Thread-based task execution
   │   ├── Tasks run as threads, not separate JVMs
   │   ├── Lower overhead, shared heap
@@ -207,19 +204,9 @@ Special encoding: delta + LZ4 for monotonic timestamps
 Always present, always the first column
 ```
 
-### V9 vs. V10 Segment Format
+### Segment Format Version
 
-**V9 (default through Druid 35.x):**
-- Production-stable format used since Druid 0.9
-- Smooshed file format (multiple logical files in one physical file)
-- Dictionary-encoded strings with bitmap indexes
-- Compressed numeric columns
-
-**V10 (experimental in 36.x):**
-- Enabled via `druid.indexer.task.buildV10=true`
-- Improved compression for complex metric columns
-- Better handling of wide segments (many columns)
-- Not backward-compatible with pre-31.x releases
+The documented segment format is V9 (smoosh files, dictionary-encoded strings, bitmap indexes, compressed numeric columns). 36 added an undocumented, experimental V10 writer (`druid.indexer.task.buildV10`); do not use it for production data.
 
 ### Partitioning and Sharding
 
@@ -357,40 +344,27 @@ MSQ Task (Overlord)
 | Latency | Sub-second to seconds | Minutes to hours |
 | Data volume | Bounded by memory | Disk-based shuffle, unbounded |
 | Joins | Hash join (right side in memory) | Disk-based sort-merge joins |
-| Window functions | Limited | Full support (31+) |
+| Window functions | Supported | Supported |
 | INSERT/REPLACE | Not supported | Supported |
 
-### Dart Query Engine (31+)
+### Dart Query Engine (Experimental)
 
-Dart (Distributed Asynchronous Runtime Topology) is designed for complex analytical queries:
-
-**How Dart differs from native queries:**
-- Uses multi-threaded workers on Historical nodes
-- Supports in-memory shuffles between stages
-- Accesses locally cached segment data directly (no deep storage reads)
-- Supports complex joins, subqueries, and CTEs
-- Lower latency than MSQ for complex queries
+Dart is an MSQ profile: Brokers act as controllers and Historicals as workers, for SELECT queries without launching tasks. Off by default (`druid.msq.dart.enabled=true` in `common.runtime.properties`); first shipped in 31.
 
 **When to use Dart:**
-- Complex joins between large datasources
-- High-cardinality GROUP BY queries
-- Queries with multiple subqueries or CTEs
-- Ad-hoc analytical workloads that need interactive latency
+- Large joins (parallel sort-merge)
+- High-cardinality exact GROUP BY or exact COUNT(DISTINCT)
 
 ```sql
--- Enable Dart for a query
-SET queryEngine = 'dart';
+SET engine = 'msq-dart';
 
 SELECT
-  e.event_type,
-  l.country_name,
-  COUNT(*) AS events,
-  APPROX_COUNT_DISTINCT_DS_HLL(e.user_id) AS unique_users
-FROM events e
-JOIN country_lookup l ON e.country_code = l.country_code
-WHERE e.__time >= CURRENT_TIMESTAMP - INTERVAL '7' DAY
-GROUP BY 1, 2
-ORDER BY events DESC
+  country,
+  COUNT(DISTINCT user_id) AS unique_users
+FROM events
+WHERE __time >= CURRENT_TIMESTAMP - INTERVAL '7' DAY
+GROUP BY 1
+ORDER BY unique_users DESC
 LIMIT 1000;
 ```
 
@@ -557,35 +531,7 @@ druid.server.maxSize=20000000000000   # 20TB
 
 ## ZooKeeper Usage
 
-### ZNode Structure
-
-```
-/druid/
-  ├── announcements/          # Service announcements
-  │   ├── broker_host:8082
-  │   ├── historical_host:8083
-  │   └── middlemanager_host:8091
-  ├── coordinator/
-  │   └── _LEADER            # Coordinator leader election
-  ├── overlord/
-  │   └── _LEADER            # Overlord leader election
-  ├── segments/               # Segment load/drop protocol
-  │   └── historical_host:8083/
-  │       ├── _loadqueue      # Segments to load
-  │       └── _dropqueue      # Segments to drop
-  ├── discovery/              # Service discovery
-  └── internal-discovery/     # Internal service discovery
-```
-
-### Reducing ZooKeeper Dependency
-
-Recent Druid versions support HTTP-based segment management as an alternative:
-```properties
-druid.serverview.type=http
-druid.coordinator.loadqueuepeon.type=http
-```
-
-This reduces ZooKeeper load for large clusters by moving segment load/drop coordination to direct HTTP calls.
+ZooKeeper covers Coordinator and Overlord leader election and service (node) announcement and discovery. Segment loading, segment discovery and Overlord-to-MiddleManager task management run over HTTP. The ZooKeeper versions of those paths were removed in 38, and `druid.serverview.type` may only be `http`.
 
 ## Extensions Architecture
 
@@ -596,7 +542,6 @@ Druid's functionality is extended through a pluggable extension system:
 - `druid-kinesis-indexing-service` -- Kinesis streaming ingestion
 - `druid-datasketches` -- HLL, Theta, Quantiles, Tuple sketches
 - `druid-bloom-filter` -- Bloom filter for queries and ingestion
-- `druid-multi-stage-query` -- MSQ engine for SQL-based ingestion
 - `druid-s3-extensions` -- S3 deep storage
 - `druid-hdfs-storage` -- HDFS deep storage
 - `druid-google-extensions` -- GCS deep storage
@@ -609,7 +554,7 @@ Druid's functionality is extended through a pluggable extension system:
 **Loading extensions:**
 ```properties
 # common.runtime.properties
+# MSQ is part of core since 35: do not list druid-multi-stage-query
 druid.extensions.loadList=["druid-kafka-indexing-service","druid-datasketches",
-  "druid-multi-stage-query","druid-s3-extensions","druid-lookups-cached-global",
-  "druid-bloom-filter"]
+  "druid-s3-extensions","druid-lookups-cached-global","druid-bloom-filter"]
 ```

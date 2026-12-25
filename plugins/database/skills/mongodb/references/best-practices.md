@@ -7,9 +7,13 @@
 ```
 # System settings (Linux)
 
-# Disable Transparent Huge Pages (THP) -- causes latency spikes with WiredTiger
-echo never > /sys/kernel/mm/transparent_hugepage/enabled
-echo never > /sys/kernel/mm/transparent_hugepage/defrag
+# Transparent Huge Pages (THP)
+# MongoDB 8.0+ (x86_64, ARM64): ENABLE THP; the upgraded TCMalloc is built for it
+echo always > /sys/kernel/mm/transparent_hugepage/enabled
+echo defer+madvise > /sys/kernel/mm/transparent_hugepage/defrag
+# MongoDB 7.0 and earlier (and ppc64le/s390x): disable instead
+# echo never > /sys/kernel/mm/transparent_hugepage/enabled
+# Persist with a boot-time service; see the vendor TCMalloc performance page
 
 # Set readahead to 8-32 sectors for WiredTiger (default 256 is too high)
 blockdev --setrahead 32 /dev/sda
@@ -49,8 +53,6 @@ echo 300 > /proc/sys/net/ipv4/tcp_keepalive_time
 # mongod.conf
 storage:
   dbPath: /data/db          # SSD or NVMe -- primary data files
-  journal:
-    enabled: true
   wiredTiger:
     engineConfig:
       journalCompressor: snappy
@@ -67,7 +69,7 @@ systemLog:
 
 **Rule of thumb for WiredTiger cache:**
 ```
-cacheSizeGB = min(totalRAM * 0.5, totalRAM - 4GB)
+default cache = max(256MB, 50% of (totalRAM - 1GB)); set cacheSizeGB only to leave room for other processes
 ```
 
 Reserve at least:
@@ -87,7 +89,7 @@ Filesystem cache: ~33.5GB (caches compressed pages, boosting effective memory)
 - If the working set (frequently accessed data + indexes) fits in the WiredTiger cache, reads are served from memory
 - If the working set exceeds the cache, WiredTiger evicts pages and reads from disk (via OS cache)
 - Monitor `wiredTiger.cache.bytes currently in the cache` vs. `wiredTiger.cache.maximum bytes configured`
-- Monitor `wiredTiger.cache.pages evicted by application threads` -- non-zero indicates cache pressure
+- Monitor `wiredTiger.cache.page evict attempts by application threads` -- a rising value indicates cache pressure
 
 ## Replica Set Configuration
 
@@ -291,7 +293,6 @@ Additional network security:
 - Use firewall rules to restrict port 27017 to application servers and replica set members only
 - Use VPN or VPC peering for cross-datacenter replication
 - Never expose MongoDB to the public internet
-- Disable HTTP interface and REST API (deprecated and removed in 3.6+)
 - Use SCRAM-SHA-256 (not SCRAM-SHA-1) for authentication
 
 ### Auditing (Enterprise)
@@ -389,7 +390,7 @@ mongorestore --drop --gzip /backup/20250315_120000
 Best for: Large databases where mongodump is too slow.
 
 ```bash
-# Step 1: Ensure journaling is enabled (default since 2.6)
+# Step 1: Journaling is always on (storage.journal.enabled was removed in 6.1)
 # Step 2: Lock the database to ensure consistency
 mongosh --eval 'db.fsyncLock()'
 
@@ -422,11 +423,12 @@ Atlas provides fully managed backups:
 
 ```bash
 # Atlas CLI: list backup snapshots
-atlas backups snapshots list --clusterName myCluster --projectId <projectId>
+atlas backups snapshots list myCluster --projectId <projectId>
 
 # Restore from snapshot
-atlas backups restores start --clusterName myCluster \
-  --snapshotId <snapshotId> --targetClusterName myCluster-restored
+atlas backups restores start automated --clusterName myCluster \
+  --snapshotId <snapshotId> --targetClusterName myCluster-restored \
+  --targetProjectId <projectId>   # overwrites data on the target cluster
 ```
 
 ## Monitoring Setup
@@ -465,7 +467,7 @@ atlas backups restores start --clusterName myCluster \
 | Disk space used % | OS metrics | > 75% | > 90% |
 | WiredTiger cache usage % | `db.serverStatus().wiredTiger.cache` | > 80% | > 95% |
 | WiredTiger dirty cache % | `wiredTiger.cache.tracked dirty bytes in the cache` / `maximum bytes configured` | > 10% | > 20% |
-| Page evictions by app threads | `wiredTiger.cache.pages evicted by application threads` | > 0 sustained | > 100/s |
+| Page evictions by app threads | `wiredTiger.cache.page evict attempts by application threads` | rising | rising quickly |
 
 **Category: Cursors and Operations**
 
@@ -482,7 +484,7 @@ Use `mongodb_exporter` for Prometheus metrics:
 ```yaml
 # docker-compose.yml snippet for mongodb_exporter
 mongodb-exporter:
-  image: percona/mongodb_exporter:0.40
+  image: percona/mongodb_exporter:<pinned-version>   # third-party exporter; vet and pin
   environment:
     MONGODB_URI: "mongodb://monitor:password@mongo1:27017/admin?replicaSet=rs0"
   ports:
@@ -629,10 +631,10 @@ db.orders.find().forEach(order => {
 ### Index Build Best Practices
 
 ```javascript
-// Background index builds (default since 4.2; all builds are "background")
+// Since 4.2 there is one optimized build process; the background option is ignored
 db.orders.createIndex(
   { customer_id: 1, order_date: -1 },
-  { name: "idx_customer_date", background: true }  // background is default in 4.2+
+  { name: "idx_customer_date" }
 )
 
 // Partial index (index only active orders)
@@ -671,8 +673,7 @@ db.orders.getIndexes().forEach(idx => {
   print(`${idx.name}: ${JSON.stringify(idx.key)}`)
 })
 
-// Rebuild indexes (rarely needed; use only after significant document deletions)
-db.orders.reIndex()  // Takes exclusive lock; prefer rolling rebuild on replica set
+// reIndex is deprecated and standalone-only; on replica sets use a rolling index rebuild
 ```
 
 ## Connection String Best Practices
@@ -693,7 +694,7 @@ mongodb://user:password@mongos1:27017,mongos2:27017/mydb?w=majority&readPreferen
 
 | Option | Default | Recommendation | Why |
 |---|---|---|---|
-| `w` | 1 | `"majority"` | Durable writes; prevents data loss on primary failure |
+| `w` | server default (`"majority"` for most topologies since 5.0) | `"majority"` | Durable writes; prevents data loss on primary failure |
 | `readPreference` | `primary` | `primaryPreferred` or `secondaryPreferred` | Read availability during failover |
 | `retryWrites` | true | true | Automatic retry on transient errors |
 | `retryReads` | true | true | Automatic retry on transient errors |

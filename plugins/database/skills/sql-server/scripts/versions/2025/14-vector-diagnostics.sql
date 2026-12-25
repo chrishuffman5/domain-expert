@@ -2,7 +2,9 @@
  * SQL Server 2025 (Compatibility Level 170) - Vector Diagnostics
  *
  * Purpose : Comprehensive diagnostics for the native VECTOR data type and
- *           DiskANN vector indexes -- entirely NEW in SQL Server 2025.
+ *           DiskANN vector indexes -- NEW in SQL Server 2025.
+ * Note    : Vector indexes and VECTOR_SEARCH are preview in SQL Server 2025 and need
+ *           the PREVIEW_FEATURES database scoped configuration.
  * Version : 2025.1.0
  * Targets : SQL Server 2025+ (build 17.x)
  * Safety  : Read-only. No modifications to data or configuration.
@@ -54,11 +56,8 @@ SELECT
     OBJECT_NAME(c.object_id)                        AS table_name,
     c.name                                          AS vector_column,
     c.max_length                                    AS max_length_bytes,
-    -- Vector dimensions can be inferred from max_length:
-    --   float32: max_length / 4 dimensions
-    --   float16: max_length / 2 dimensions
-    c.max_length / 4                                AS estimated_dimensions_f32,
-    c.max_length / 2                                AS estimated_dimensions_f16,
+    c.vector_dimensions,
+    c.vector_base_type_desc,
     -- Check if column has a vector index
     CASE
         WHEN EXISTS (
@@ -120,9 +119,12 @@ ORDER BY schema_name, table_name;
 /*------------------------------------------------------------------------------
   Section 4: DiskANN Index Health & Staleness -- NEW in 2025
   Uses sys.dm_db_vector_indexes for real-time health metrics.
-  approximate_staleness_percent indicates pending DML changes not yet
+  graph_catchup_pending_percent indicates pending DML changes not yet
   incorporated into the DiskANN graph structure.
 ------------------------------------------------------------------------------*/
+-- sys.dm_db_vector_indexes is not present in every build (absent from SQL Server 2025 CU11)
+IF OBJECT_ID(N'sys.dm_db_vector_indexes') IS NOT NULL
+    EXEC sys.sp_executesql N'
 SELECT
     DB_NAME()                                       AS database_name,
     OBJECT_SCHEMA_NAME(dvi.object_id)               AS schema_name,
@@ -130,19 +132,19 @@ SELECT
     i.name                                          AS index_name,
     vi.vector_index_type,
     vi.distance_metric,
-    dvi.approximate_staleness_percent,
+    dvi.graph_catchup_pending_percent,
     dvi.quantized_keys_used_percent,
     -- Health classification
     CASE
         WHEN dvi.last_background_task_succeeded = 0
-        THEN 'CRITICAL: Last maintenance task FAILED'
-        WHEN dvi.approximate_staleness_percent > 15.0
-        THEN 'WARNING: High staleness (>15%) - reduced recall likely'
-        WHEN dvi.approximate_staleness_percent > 5.0
-        THEN 'MONITOR: Moderate staleness (5-15%)'
-        ELSE 'HEALTHY: Staleness < 5%'
+        THEN ''CRITICAL: Last maintenance task FAILED''
+        WHEN dvi.graph_catchup_pending_percent > 15.0
+        THEN ''WARNING: Graph catch-up backlog > 15% pending''
+        WHEN dvi.graph_catchup_pending_percent > 5.0
+        THEN ''MONITOR: Graph catch-up backlog 5-15%''
+        ELSE ''HEALTHY: Backlog < 5%''
     END                                             AS health_status,
-    dvi.last_background_task_time,
+    dvi.last_background_task_execution_time,
     dvi.last_background_task_succeeded,
     dvi.last_background_task_duration_seconds,
     dvi.last_background_task_processed_inserts,
@@ -155,16 +157,21 @@ INNER JOIN sys.indexes AS i
 LEFT JOIN sys.vector_indexes AS vi
     ON dvi.object_id = vi.object_id
    AND dvi.index_id  = vi.index_id
-ORDER BY dvi.approximate_staleness_percent DESC;
+ORDER BY dvi.graph_catchup_pending_percent DESC;';
+ELSE
+    SELECT 'sys.dm_db_vector_indexes is not available on this build.' AS info_message;
 
 /*------------------------------------------------------------------------------
   Section 5: Vector Index Maintenance History -- NEW in 2025
   Summary of background maintenance task performance.
 ------------------------------------------------------------------------------*/
+-- sys.dm_db_vector_indexes is not present in every build (absent from SQL Server 2025 CU11)
+IF OBJECT_ID(N'sys.dm_db_vector_indexes') IS NOT NULL
+    EXEC sys.sp_executesql N'
 SELECT
     OBJECT_NAME(dvi.object_id)                      AS table_name,
     i.name                                          AS index_name,
-    dvi.last_background_task_time                   AS last_maintenance,
+    dvi.last_background_task_execution_time                   AS last_maintenance,
     dvi.last_background_task_duration_seconds        AS duration_sec,
     dvi.last_background_task_processed_inserts       AS inserts_processed,
     dvi.last_background_task_processed_deletes       AS deletes_processed,
@@ -183,7 +190,9 @@ FROM sys.dm_db_vector_indexes AS dvi
 INNER JOIN sys.indexes AS i
     ON dvi.object_id = i.object_id
    AND dvi.index_id  = i.index_id
-ORDER BY dvi.last_background_task_time DESC;
+ORDER BY dvi.last_background_task_execution_time DESC;';
+ELSE
+    SELECT 'sys.dm_db_vector_indexes is not available on this build.' AS info_message;
 
 /*------------------------------------------------------------------------------
   Section 6: Vector Search Query Performance (Query Store) -- NEW in 2025

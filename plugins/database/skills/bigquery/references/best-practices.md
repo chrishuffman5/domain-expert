@@ -153,7 +153,7 @@ WHERE event_date >= '2026-01-01' AND event_date < '2027-01-01';  -- Pruning work
 1. **Place the largest table first** (left side of JOIN). BigQuery uses the right side as the build side for hash joins.
 2. **Filter before joining** -- Apply WHERE filters before the JOIN, or use subqueries/CTEs to pre-filter.
 3. **Avoid cross-joins** unless intentional and with small tables.
-4. **Use broadcast joins** for small-to-large joins. BigQuery automatically broadcasts small tables (<~10 MB), but you can hint with JOIN EACH for hash distribution.
+4. **Use broadcast joins** for small-to-large joins. BigQuery chooses broadcast automatically when one side is small.
 5. **Avoid joining on skewed keys** -- Pre-filter or salt skewed keys.
 
 ```sql
@@ -317,9 +317,6 @@ CALL project.dataset.refresh_summary('2026-04-01');
 -- Set maximum bytes billed per query
 -- In bq CLI:
 -- bq query --maximum_bytes_billed=10000000000 'SELECT ...'
-
--- In SQL (session level):
-SET @@dataset_id = 'my_dataset';
 ```
 
 **Project-level quotas:**
@@ -389,7 +386,7 @@ SELECT
   job_id,
   query,
   total_bytes_billed,
-  ROUND(total_bytes_billed / POW(2,40) * 6.25, 2) AS estimated_cost_usd,
+  ROUND(total_bytes_billed / POW(2,40) * 6.25, 2) AS estimated_cost_usd,  -- US on-demand rate per TiB
   total_slot_ms,
   creation_time
 FROM `region-us`.INFORMATION_SCHEMA.JOBS
@@ -459,7 +456,7 @@ ORDER BY estimated_cost_usd DESC;
 4. Use connection pooling for high-throughput pipelines
 5. Monitor with INFORMATION_SCHEMA.STREAMING_TIMELINE
 
-**Legacy streaming inserts:**
+**Storage Write API (REST), formerly legacy streaming inserts:**
 1. Batch up to 500 rows per insertAll request (max 10 MB per request)
 2. Use `insertId` for best-effort deduplication (dedup window is a few minutes)
 3. Implement exponential backoff for 429 (quota exceeded) and 500/503 (server errors)
@@ -507,7 +504,7 @@ GROUP BY hour, event_type;
 
 1. Grant `roles/bigquery.dataViewer` for read-only access to specific datasets
 2. Use authorized views to share computed results without exposing source tables
-3. Use column-level security to mask sensitive columns (PII, financial data)
+3. Use column-level security and data masking to protect sensitive columns (PII, financial data)
 4. Use row-level access policies to limit data visibility by user/group
 5. Avoid granting `roles/bigquery.admin` broadly -- use targeted roles
 
@@ -524,8 +521,10 @@ SELECT
 FROM project.raw_dataset.customers;
 
 -- 2. Authorize the view to access the source dataset
--- (via bq CLI)
--- bq update --view_uris=project:shared_dataset.customer_summary project:raw_dataset
+-- (via bq CLI): export the source dataset definition, add a view entry to "access", apply it
+-- bq show --format=prettyjson project:raw_dataset > raw_dataset.json
+--   add: {"view": {"projectId": "project", "datasetId": "shared_dataset", "tableId": "customer_summary"}}
+-- bq update --source raw_dataset.json project:raw_dataset
 
 -- 3. Grant users access to the shared_dataset only
 -- They can query the view but cannot access raw_dataset directly
@@ -533,7 +532,7 @@ FROM project.raw_dataset.customers;
 
 ### Column-Level Security
 
-1. Create a Data Catalog taxonomy and policy tags (via Console or API)
+1. Create a taxonomy and policy tags (via Console or API)
 2. Assign policy tags to sensitive columns
 3. Grant `roles/datacatalog.categoryFineGrainedReader` to users who should see the data
 4. Users without the role receive masked or null values (with data masking) or an access denied error
@@ -541,7 +540,7 @@ FROM project.raw_dataset.customers;
 ### Data Masking
 
 ```sql
--- Dynamic data masking is configured via Data Catalog policy tags
+-- Dynamic data masking is configured via policy tags
 -- Example masking rules:
 -- - Email: user@example.com -> u***@example.com
 -- - Phone: 555-123-4567 -> XXX-XXX-4567
@@ -632,3 +631,77 @@ WHERE event_date = '2026-04-06';
 - Key metric paths: `bigquery.googleapis.com/query/count`, `bigquery.googleapis.com/slots/total_available`, `bigquery.googleapis.com/storage/stored_bytes`
 - Create alerting policies for slot saturation, error spikes, and cost anomalies
 - Use Cloud Monitoring dashboards for real-time visibility
+
+## Data Governance
+
+**Column-level security:**
+- Apply policy tags to columns from a taxonomy (formerly Data Catalog, now Knowledge Catalog)
+- IAM policies control who can read/write tagged columns
+- Queries from unauthorized users receive an access denied error for restricted columns
+
+**Row-level access policies:**
+- CREATE ROW ACCESS POLICY grants row-level visibility based on the querying user's identity
+- Multiple policies on a table are combined with OR logic (user sees a row if any policy grants access)
+
+```sql
+CREATE ROW ACCESS POLICY region_filter
+ON project.dataset.sales
+GRANT TO ("user:analyst@company.com", "group:us-team@company.com")
+FILTER USING (region = 'US');
+```
+
+**Dynamic data masking:**
+- Mask column values based on user identity and policy tags
+- Masking rules: default masking (NULL/zero/hash), SHA256, date year extraction, email masking, custom
+
+**Authorized views and datasets:**
+- Authorized views can query source data without granting users direct access to underlying tables
+- Authorized datasets extend this to all views/routines in a dataset
+- Essential pattern for data sharing while maintaining least-privilege access
+
+## Semi-Structured Data
+
+BigQuery supports semi-structured data natively:
+
+- **JSON type:** Native JSON column type with JSONPath extraction functions (`JSON_VALUE`, `JSON_QUERY`, `JSON_EXTRACT_SCALAR`)
+- **STRUCT:** Named fields with typed values -- ideal for nested records
+- **ARRAY:** Ordered lists of values -- use UNNEST to flatten in queries
+- **RECORD (nested and repeated):** Schema-defined nested structures -- BigQuery stores nested fields in columnar format for efficient querying
+
+```sql
+-- JSON column with extraction
+SELECT
+  JSON_VALUE(payload, '$.user.email') AS email,
+  JSON_VALUE(payload, '$.event.type') AS event_type
+FROM project.dataset.raw_events
+WHERE JSON_VALUE(payload, '$.event.type') = 'purchase';
+
+-- UNNEST arrays
+SELECT
+  order_id,
+  item.product_id,
+  item.quantity
+FROM project.dataset.orders,
+UNNEST(line_items) AS item
+WHERE item.quantity > 5;
+```
+
+## Change Data Capture (CDC)
+
+BigQuery supports upsert/delete operations for CDC pipelines using the Storage Write API:
+
+- Use the default stream with `UPSERT` or `DELETE` row operations
+- Requires the target table to have a primary key defined
+- Automatically deduplicates and applies changes
+- Integrates with Datastream for real-time CDC from operational databases (MySQL, PostgreSQL, Oracle, SQL Server, AlloyDB) to BigQuery
+
+```sql
+-- Table with primary key for CDC
+CREATE TABLE project.dataset.customers (
+  customer_id INT64,
+  name STRING,
+  email STRING,
+  updated_at TIMESTAMP
+)
+PRIMARY KEY (customer_id) NOT ENFORCED;
+```

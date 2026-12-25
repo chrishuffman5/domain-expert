@@ -156,8 +156,6 @@ bq load --source_format=PARQUET \
   --hive_partitioning_source_uri_prefix=gs://bucket/data/ \
   my_dataset.table gs://bucket/data/*.parquet
 
-# Dry run a load job (check without executing)
-bq load --dry_run --source_format=PARQUET my_dataset.table gs://bucket/data.parquet
 ```
 
 ### bq query -- Execute Queries
@@ -307,7 +305,9 @@ bq update --reservation --project_id=admin-project --location=us --slots=300 ana
 bq update --default_table_expiration=2592000 my_dataset
 
 # Authorize a view on a source dataset
-bq update --source_dataset=raw_dataset --view=project:shared_dataset.my_view my_dataset
+# (export, add a {"view": {...}} entry to "access", re-apply)
+bq show --format=prettyjson raw_dataset > raw_dataset.json
+bq update --source raw_dataset.json raw_dataset
 ```
 
 ### bq head -- Preview Table Data
@@ -319,8 +319,8 @@ bq head my_dataset.my_table
 # Preview specific number of rows
 bq head -n 20 my_dataset.my_table
 
-# Preview selected columns
-bq head -s "name,email,created_at" my_dataset.my_table
+# Preview selected columns (-s is the start row, not a column list)
+bq head -c "name,email,created_at" my_dataset.my_table
 
 # Preview a specific partition
 bq head 'my_dataset.events$20260401'
@@ -622,13 +622,15 @@ ORDER BY day, slot_hours DESC;
 
 ### STREAMING_TIMELINE
 
+One row per minute, table and `error_code`. `error_code` is NULL for successful requests, so errors are counted from `total_requests`. Confirm the columns with `SELECT * ... LIMIT 1` in your region first.
+
 ```sql
 -- 20. Streaming throughput over time
 SELECT
   start_timestamp,
   SUM(total_rows) AS rows_ingested,
   SUM(total_input_bytes) AS bytes_ingested,
-  SUM(error_count) AS errors
+  SUM(IF(error_code IS NOT NULL, total_requests, 0)) AS failed_requests
 FROM `region-us`.INFORMATION_SCHEMA.STREAMING_TIMELINE
 WHERE start_timestamp > TIMESTAMP_SUB(CURRENT_TIMESTAMP(), INTERVAL 24 HOUR)
 GROUP BY start_timestamp
@@ -636,16 +638,15 @@ ORDER BY start_timestamp;
 
 -- 21. Streaming errors by table
 SELECT
-  table_schema,
-  table_name,
-  SUM(total_rows) AS total_rows,
-  SUM(error_count) AS total_errors,
-  SAFE_DIVIDE(SUM(error_count), SUM(total_rows)) AS error_rate
+  dataset_id,
+  table_id,
+  error_code,
+  SUM(total_requests) AS failed_requests
 FROM `region-us`.INFORMATION_SCHEMA.STREAMING_TIMELINE
 WHERE start_timestamp > TIMESTAMP_SUB(CURRENT_TIMESTAMP(), INTERVAL 24 HOUR)
-GROUP BY table_schema, table_name
-HAVING SUM(error_count) > 0
-ORDER BY total_errors DESC;
+  AND error_code IS NOT NULL
+GROUP BY dataset_id, table_id, error_code
+ORDER BY failed_requests DESC;
 
 -- 22. Streaming bytes ingested per hour
 SELECT
@@ -659,14 +660,14 @@ ORDER BY hour;
 
 -- 23. Active streaming tables
 SELECT
-  table_schema,
-  table_name,
+  dataset_id,
+  table_id,
   SUM(total_rows) AS rows_last_24h,
   ROUND(SUM(total_input_bytes) / POW(2,30), 2) AS gb_last_24h,
   MAX(start_timestamp) AS last_activity
 FROM `region-us`.INFORMATION_SCHEMA.STREAMING_TIMELINE
 WHERE start_timestamp > TIMESTAMP_SUB(CURRENT_TIMESTAMP(), INTERVAL 24 HOUR)
-GROUP BY table_schema, table_name
+GROUP BY dataset_id, table_id
 ORDER BY rows_last_24h DESC;
 ```
 
@@ -689,15 +690,15 @@ FROM `region-us`.INFORMATION_SCHEMA.TABLE_STORAGE
 ORDER BY total_logical_bytes DESC
 LIMIT 50;
 
--- 25. Storage cost estimate by table
+-- 25. Storage cost estimate by table (US logical-billing list rates)
 SELECT
   table_schema,
   table_name,
-  ROUND(active_logical_bytes / POW(2,30) * 0.02, 2) AS active_monthly_cost_usd,
-  ROUND(long_term_logical_bytes / POW(2,30) * 0.01, 2) AS long_term_monthly_cost_usd,
+  ROUND(active_logical_bytes / POW(2,30) * 0.023, 2) AS active_monthly_cost_usd,
+  ROUND(long_term_logical_bytes / POW(2,30) * 0.016, 2) AS long_term_monthly_cost_usd,
   ROUND(
-    (active_logical_bytes / POW(2,30) * 0.02) +
-    (long_term_logical_bytes / POW(2,30) * 0.01),
+    (active_logical_bytes / POW(2,30) * 0.023) +
+    (long_term_logical_bytes / POW(2,30) * 0.016),
     2
   ) AS total_monthly_cost_usd
 FROM `region-us`.INFORMATION_SCHEMA.TABLE_STORAGE
@@ -1564,7 +1565,7 @@ SELECT
   TIMESTAMP_TRUNC(start_timestamp, HOUR) AS hour,
   SUM(total_rows) AS rows,
   ROUND(SUM(total_input_bytes) / POW(2,30), 2) AS gb_ingested,
-  ROUND(SUM(total_input_bytes) / POW(2,30) * 0.05, 4) AS streaming_cost_usd
+  ROUND(SUM(total_input_bytes) / POW(2,30) * 0.05, 4) AS est_rest_insert_cost_usd  -- US REST rate; ignores the per-row minimum and gRPC pricing
 FROM `region-us`.INFORMATION_SCHEMA.STREAMING_TIMELINE
 WHERE DATE(start_timestamp) = '2026-04-07'
 GROUP BY hour
@@ -1629,23 +1630,24 @@ ORDER BY queue_time_sec DESC;
 ```sql
 -- 106. Step 1: Current streaming health
 SELECT
-  table_schema,
-  table_name,
+  dataset_id,
+  table_id,
   start_timestamp,
+  error_code,
+  total_requests,
   total_rows,
-  total_input_bytes,
-  error_count
+  total_input_bytes
 FROM `region-us`.INFORMATION_SCHEMA.STREAMING_TIMELINE
 WHERE start_timestamp > TIMESTAMP_SUB(CURRENT_TIMESTAMP(), INTERVAL 1 HOUR)
-  AND error_count > 0
+  AND error_code IS NOT NULL
 ORDER BY start_timestamp DESC;
 
 -- 107. Step 2: Error rate trend
 SELECT
   TIMESTAMP_TRUNC(start_timestamp, MINUTE) AS minute,
-  SUM(total_rows) AS rows_attempted,
-  SUM(error_count) AS errors,
-  ROUND(SAFE_DIVIDE(SUM(error_count), SUM(total_rows)) * 100, 2) AS error_pct
+  SUM(total_requests) AS requests,
+  SUM(IF(error_code IS NOT NULL, total_requests, 0)) AS failed_requests,
+  ROUND(SAFE_DIVIDE(SUM(IF(error_code IS NOT NULL, total_requests, 0)), SUM(total_requests)) * 100, 2) AS error_pct
 FROM `region-us`.INFORMATION_SCHEMA.STREAMING_TIMELINE
 WHERE start_timestamp > TIMESTAMP_SUB(CURRENT_TIMESTAMP(), INTERVAL 6 HOUR)
 GROUP BY minute
@@ -1653,16 +1655,16 @@ ORDER BY minute;
 
 -- 108. Step 3: Per-table streaming volume
 SELECT
-  table_schema,
-  table_name,
+  dataset_id,
+  table_id,
   SUM(total_rows) AS total_rows,
   ROUND(SUM(total_input_bytes) / POW(2,30), 2) AS gb_ingested,
-  SUM(error_count) AS total_errors,
+  SUM(IF(error_code IS NOT NULL, total_requests, 0)) AS failed_requests,
   MIN(start_timestamp) AS first_activity,
   MAX(start_timestamp) AS last_activity
 FROM `region-us`.INFORMATION_SCHEMA.STREAMING_TIMELINE
 WHERE start_timestamp > TIMESTAMP_SUB(CURRENT_TIMESTAMP(), INTERVAL 24 HOUR)
-GROUP BY table_schema, table_name
+GROUP BY dataset_id, table_id
 ORDER BY total_rows DESC;
 ```
 
@@ -1713,10 +1715,9 @@ ORDER BY day;
 
 -- 111. BI Engine statistics (if BI Engine is enabled)
 SELECT
-  project_id,
-  project_number,
-  bi_engine_mode,
-  bi_engine_reasons
+  job_id,
+  bi_engine_statistics.bi_engine_mode,
+  bi_engine_statistics.bi_engine_reasons
 FROM `region-us`.INFORMATION_SCHEMA.JOBS
 WHERE creation_time > TIMESTAMP_SUB(CURRENT_TIMESTAMP(), INTERVAL 24 HOUR)
   AND bi_engine_statistics IS NOT NULL
@@ -1789,8 +1790,9 @@ gcloud config list
 # 117. Set default project
 gcloud config set project my-project
 
-# 118. Set default BigQuery location
-bq --location=US query 'SELECT 1'
+# 118. Set a default BigQuery location: add this global flag to ~/.bigqueryrc
+#   --location=US
+bq --location=US query 'SELECT 1'  # per-command form
 
 # 119. Authenticate with service account
 gcloud auth activate-service-account --key-file=key.json
@@ -1808,6 +1810,7 @@ gcloud alpha bq tables describe my_table --dataset=my_dataset
 bq cancel job_id_here
 
 # 124. Cancel all running jobs for current project
+# DESTRUCTIVE: stops every running job listed, including other users' jobs (-a). Review the list first.
 bq ls --jobs --all --max_results=100 --format=json | python3 -c "
 import json, sys, subprocess
 jobs = json.load(sys.stdin)

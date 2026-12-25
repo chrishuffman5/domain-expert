@@ -38,21 +38,24 @@ INNER JOIN sys.indexes AS i
 ORDER BY schema_name, table_name;
 
 -- 1b. Vector index health and maintenance status
+-- sys.dm_db_vector_indexes is not present in every build (absent from SQL Server 2025 CU11)
+IF OBJECT_ID(N'sys.dm_db_vector_indexes') IS NOT NULL
+    EXEC sys.sp_executesql N'
 SELECT
     DB_NAME()                                       AS database_name,
     OBJECT_SCHEMA_NAME(dvi.object_id)               AS schema_name,
     OBJECT_NAME(dvi.object_id)                      AS table_name,
     i.name                                          AS index_name,
-    dvi.approximate_staleness_percent,                                         -- NEW in 2025
+    dvi.graph_catchup_pending_percent,                                         -- NEW in 2025
     CASE
-        WHEN dvi.approximate_staleness_percent > 15.0
-        THEN 'HIGH - investigate maintenance'
-        WHEN dvi.approximate_staleness_percent > 5.0
-        THEN 'MODERATE - monitor'
-        ELSE 'OK'
+        WHEN dvi.graph_catchup_pending_percent > 15.0
+        THEN ''HIGH - investigate maintenance''
+        WHEN dvi.graph_catchup_pending_percent > 5.0
+        THEN ''MODERATE - monitor''
+        ELSE ''OK''
     END                                             AS staleness_status,
     dvi.quantized_keys_used_percent,                                           -- NEW in 2025
-    dvi.last_background_task_time,
+    dvi.last_background_task_execution_time,
     dvi.last_background_task_succeeded,
     dvi.last_background_task_duration_seconds        AS last_task_duration_sec,
     dvi.last_background_task_processed_inserts       AS last_inserts_processed,
@@ -62,7 +65,9 @@ FROM sys.dm_db_vector_indexes AS dvi
 INNER JOIN sys.indexes AS i
     ON dvi.object_id = i.object_id
    AND dvi.index_id  = i.index_id
-ORDER BY dvi.approximate_staleness_percent DESC;
+ORDER BY dvi.graph_catchup_pending_percent DESC;';
+ELSE
+    SELECT 'sys.dm_db_vector_indexes is not available on this build.' AS info_message;
 
 /*------------------------------------------------------------------------------
   Section 2: JSON Index Usage -- NEW in 2025

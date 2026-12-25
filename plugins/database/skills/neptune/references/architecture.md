@@ -53,7 +53,10 @@ Neptune offers several instance families optimized for different workloads:
 | **db.r6g** | Memory-optimized, Graviton2 (ARM) | ~20% better price-performance over r5 |
 | **db.r6i** | Memory-optimized, 3rd gen Intel Xeon | High memory bandwidth workloads |
 | **db.x2g** | Extra-large memory, Graviton2 | Very large graphs that benefit from maximum buffer cache |
-| **db.x2iedn** | Extreme memory (up to 4 TB RAM) | Largest possible in-memory graph caching |
+| **db.r7g / db.r8g** | Graviton3 / Graviton4; r8g up to 48xlarge | Current-generation Graviton |
+| **db.r7i** | 4th-gen Intel Xeon | Current-generation Intel |
+| **db.r5d / db.x2iedn** | Local NVMe for the lookup cache | Lookup-heavy workloads; x2iedn for the most memory per vCPU |
+| **db.x2iezn** | High-frequency Intel, high memory | CPU-bound, memory-heavy queries |
 | **db.serverless** | Auto-scaling NCU-based | Variable workloads, dev/test |
 | **db.t3/t4g** | Burstable | Development, testing (not for production) |
 
@@ -75,12 +78,12 @@ The buffer pool is the primary in-memory cache on each Neptune instance:
 - Bytecode-based execution (TinkerPop bytecode format)
 - String-based Gremlin (Groovy script) also supported but bytecode is preferred for security and performance
 - Query optimizer converts traversals into internal execution plans
-- Supports `explain` (static plan) and `profile` (executed plan with runtime stats)
+- Plan inspection through the `/gremlin/explain` (static) and `/gremlin/profile` (executed) endpoints
 
 **openCypher query engine:**
 - Neptune's native openCypher implementation (not a Gremlin translation layer)
 - Query planner generates optimized execution plans
-- Supports `EXPLAIN` for query plan inspection
+- Supports plan inspection with the `explain` request parameter (`static`, `dynamic`, `details`)
 - Pattern matching compiled into efficient index lookups and traversal operations
 
 **SPARQL query engine:**
@@ -121,7 +124,7 @@ Neptune maintains three statement indexes for RDF triples:
 
 These cover the most common SPARQL access patterns. An optional fourth index (OSGP) can be enabled for queries that look up triples by object value:
 
-- Enable via parameter group: `neptune_enable_osgp_index = 1` (disabled by default to save storage)
+- Enable with `ObjectIndex=enabled` in the `neptune_lab_mode` cluster parameter, on a new, empty cluster only (off by default; re-enabling it later does not rebuild the index)
 - Required for efficient reverse lookups: `SELECT ?s WHERE { ?s ?p <specific-object> }`
 - Increases storage by approximately 20-25%
 
@@ -175,15 +178,12 @@ These cover the most common SPARQL access patterns. An optional fourth index (OS
 
 Neptune Analytics is architecturally distinct from Neptune Database:
 
-- **Serverless compute:** No instances to manage. You specify a memory size (in GB).
-- **In-memory graph:** The entire graph is loaded into memory for fast analytical processing.
-- **Provisioned graph memory:** You choose the memory size when creating a graph. The graph must fit in memory.
-- **Data loading:** Load from Neptune Database snapshots, S3 (CSV, Parquet), or via openCypher queries.
-- **Query engine:** Optimized for analytical workloads (full graph scans, algorithm execution, vector search).
-- **Algorithm library:** Built-in graph algorithms executed as openCypher procedure calls (CALL neptune.algo.*).
-- **Vector search:** Store and query vector embeddings alongside graph data. Supports KNN queries.
-- **No SPARQL support:** Neptune Analytics only supports openCypher (not Gremlin or SPARQL).
-- **No write transactions:** Neptune Analytics graphs are primarily read-optimized. You can add/modify data via openCypher mutations, but the engine is optimized for analytical reads.
+- **No instances to manage:** choose a provisioned graph (m-NCUs, minimum 16) or an on-demand graph session.
+- **In-memory graph:** built for fast full-graph analysis, algorithms and vector search.
+- **Replicas:** 0 to 2 in other AZs (default 1), billed at the graph's m-NCUs each.
+- **Data loading:** Amazon S3 (CSV, openCypher CSV, Parquet, N-Triples), Neptune Database clusters and snapshots, or openCypher writes.
+- **Algorithm library:** `CALL neptune.algo.*` procedures.
+- **openCypher only:** no Gremlin or SPARQL.
 
 ### Neptune ML Architecture
 
@@ -194,7 +194,7 @@ Neptune ML integrates graph neural networks into Neptune queries:
 2. **Data processing:** SageMaker Processing job converts graph CSVs into DGL (Deep Graph Library) training data
 3. **Model training:** SageMaker Training job trains a GNN model
    - Supports R-GCN (Relational Graph Convolutional Network) for heterogeneous graphs
-   - Supports GraphSAGE for homogeneous graphs
+   - Supports knowledge-graph embedding models (TransE, DistMult, RotatE) for link prediction
    - Custom model architectures supported via user-provided training scripts
 4. **Model deployment:** Trained model deployed to SageMaker endpoint
 5. **Inference integration:** Neptune query engine routes ML predicates to the SageMaker endpoint
@@ -235,7 +235,7 @@ Neptune clusters are deployed exclusively within a VPC:
 
 - **Subnet group:** Spans at least 2 AZs (recommended 3)
 - **Security groups:** Control inbound/outbound traffic to Neptune instances on port 8182
-- **No public IP:** Neptune instances do not have public endpoints
+- **Private by default:** instances get public endpoints only if `PubliclyAccessible` is enabled
 - **Access patterns:**
   - EC2 instances in the same VPC (most common)
   - Lambda functions in the VPC (requires NAT gateway for internet access)
@@ -247,13 +247,13 @@ Neptune clusters are deployed exclusively within a VPC:
 
 ### Engine Versioning
 
-Neptune uses engine versions (e.g., 1.2.1.0, 1.3.0.0):
+Neptune engine versions have four parts (for example 1.4.8.1 or 1.5.0.1); the current releases and end-of-life dates are in SKILL.md:
 
 - **Major.Minor versions:** Introduce new features and capabilities
 - **Patch versions:** Bug fixes and security patches
 - **Auto-minor version upgrade:** Can be enabled for automatic patching during maintenance windows
-- **Blue/green deployments:** Supported for major version upgrades with zero downtime
-- **Parameter groups:** Configuration parameters grouped by engine version family (neptune1.2, neptune1.3)
+- **Blue/green upgrades:** Use a parallel cluster to reduce downtime for major upgrades
+- **Parameter groups:** Configuration parameters grouped by engine version family (one per engine family; custom groups must match the target family when upgrading)
 
 ### Performance Characteristics
 
@@ -283,9 +283,9 @@ Neptune uses engine versions (e.g., 1.2.1.0, 1.3.0.0):
 | Storage | Distributed, auto-scaling to 128 TB | In-memory |
 | Query languages | Gremlin, openCypher, SPARQL | openCypher only |
 | Algorithms | None built-in (use Gremlin traversals) | PageRank, Louvain, shortest path, etc. |
-| Vector search | No | Yes (KNN) |
-| Transactions | Full ACID | Limited (read-optimized) |
+| Vector search | No | Yes (top-K) |
+| Transactions | ACID | openCypher reads and writes; optimized for analytics |
 | Use case | OLTP graph queries | OLAP graph analytics |
 | Data loading | Bulk loader, live queries | S3, Neptune snapshots, openCypher |
-| Availability | Multi-AZ, 15 replicas, Global Database | Single-region |
+| Availability | Multi-AZ, 15 replicas, Global Database | Single-region, up to 2 replicas |
 | Pricing | Per instance-hour + storage + I/O | Per provisioned-memory-hour |

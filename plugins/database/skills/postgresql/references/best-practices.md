@@ -48,7 +48,7 @@ checkpoint_completion_target = 0.9
 # Checkpoint interval (raise to reduce checkpoint frequency)
 checkpoint_timeout = 15min
 
-# WAL compression (PG 15+): lz4 or zstd
+# WAL compression of full-page images; lz4 and zstd need PG 15+
 wal_compression = lz4
 
 # WAL buffers (auto-sized is usually fine)
@@ -88,7 +88,7 @@ random_page_cost = 1.1
 seq_page_cost = 1.0
 
 # SSD I/O concurrency
-effective_io_concurrency = 200
+effective_io_concurrency = 200     # default 16 on 18+
 maintenance_io_concurrency = 200
 ```
 
@@ -153,12 +153,13 @@ host    all       all          0.0.0.0/0        reject
 
 | Method | Security | Use Case |
 |---|---|---|
-| `scram-sha-256` | High | Default for password auth (PG 10+) |
+| `scram-sha-256` | High | Password auth; default hashing since PG 14 |
+| `oauth` | High | OAuth bearer tokens (PG 18+) |
 | `cert` | High | Client certificate authentication |
 | `gss` / `sspi` | High | Kerberos / Windows domain auth |
 | `ldap` | Medium | LDAP directory authentication |
 | `peer` | High (local only) | Unix socket, OS user = PG user |
-| `md5` | Low | Legacy password hashing; use scram-sha-256 instead |
+| `md5` | Low | Deprecated since PG 18 (19 warns at login); use scram-sha-256 |
 | `password` | None | Plaintext password; NEVER use in production |
 | `trust` | None | No authentication; NEVER use except local dev |
 
@@ -179,8 +180,11 @@ ALTER USER appuser WITH PASSWORD 'new_secure_password';
 ### pg_dump / pg_dumpall (Logical Backup)
 
 ```bash
-# Single database (custom format, compressed, parallel)
-pg_dump -Fc -j 4 -f mydb.dump mydb
+# Single database (custom format, compressed)
+pg_dump -Fc -f mydb.dump mydb
+
+# Parallel dump requires directory format
+pg_dump -Fd -j 4 -f mydb.dir mydb
 
 # Restore
 pg_restore -d mydb -j 4 mydb.dump
@@ -220,7 +224,7 @@ archive_mode = on
 archive_command = 'cp %p /archive/%f'         # simple local copy
 # archive_command = 'aws s3 cp %p s3://wal-archive/%f'  # S3
 
-# Recovery target (in recovery.conf / postgresql.conf PG 12+)
+# Recovery settings (postgresql.conf, plus an empty recovery.signal file in the data directory)
 restore_command = 'cp /archive/%f %p'
 recovery_target_time = '2025-06-15 14:30:00'
 recovery_target_action = 'promote'
@@ -307,7 +311,8 @@ LIMIT 20;
 -- Autovacuum currently running
 SELECT pid, relid::regclass AS table_name,
        phase, heap_blks_total, heap_blks_scanned, heap_blks_vacuumed,
-       index_vacuum_count, max_dead_tuples
+       index_vacuum_count,
+       max_dead_tuple_bytes, dead_tuple_bytes   -- PG 16 and earlier: max_dead_tuples, num_dead_tuples
 FROM pg_stat_progress_vacuum;
 ```
 
@@ -354,7 +359,8 @@ SELECT * FROM pgstattuple('my_table');
 |---|---|---|---|
 | Regular VACUUM | None | ShareUpdateExclusiveLock (minimal) | Routine maintenance |
 | VACUUM FULL | Yes | AccessExclusiveLock | Last resort, small tables |
-| pg_repack | None | Brief AccessExclusiveLock at end | Online bloat removal |
+| pg_repack | None | Brief AccessExclusiveLock at start and end | Online bloat removal |
+| REPACK (CONCURRENTLY) | None | Brief AccessExclusiveLock at end | Built-in online rewrite (PG 19+) |
 | CLUSTER | Yes | AccessExclusiveLock | Physically reorder by index |
 
 ```bash
@@ -409,7 +415,8 @@ CREATE POLICY tenant_isolation ON tenant_data
 ### Auditing
 
 ```sql
--- pg_audit extension for compliance
+-- pgaudit extension for compliance: install the package and add it to
+-- shared_preload_libraries before CREATE EXTENSION
 CREATE EXTENSION pgaudit;
 
 -- postgresql.conf
@@ -428,7 +435,7 @@ password_encryption = 'scram-sha-256'
 # PostgreSQL has no built-in password policy; enforce at application/LDAP level
 
 # Password expiration
-ALTER ROLE appuser VALID UNTIL '2026-01-01';
+ALTER ROLE appuser VALID UNTIL '2027-06-30';   -- a past date blocks password logins immediately
 ```
 
 ### File and OS Security

@@ -14,7 +14,7 @@ DynamoDB distributes data across partitions. Each partition is a unit of storage
 
 ### Partition Allocation
 
-DynamoDB allocates partitions based on:
+A rough planning model (not a contract; DynamoDB manages partitions itself):
 
 1. **Storage:** ceil(Total table size / 10 GB)
 2. **Throughput:** ceil((RCU / 3000) + (WCU / 1000))
@@ -85,7 +85,7 @@ Table metadata is stored in a highly available metadata service:
 - Consumes full RCU (1 RCU = 1 strongly consistent read for items up to 4 KB)
 - Higher latency than eventually consistent reads (must read from leader)
 - Not available on GSIs (GSIs are always eventually consistent)
-- Not available across regions in global tables
+- In global tables, MREC strong reads reflect only writes replicated to that Region; MRSC strong reads are current in every replica
 
 ### Transactional Consistency
 
@@ -102,7 +102,7 @@ DynamoDB transactions use a variant of **two-phase commit** with optimistic conc
 - Two transactions touching the same item will conflict
 - One succeeds, the other receives `TransactionCanceledException`
 - Conflicts are detected at the item level (not attribute level)
-- The DynamoDB SDK automatically retries with exponential backoff (configurable)
+- Retry canceled transactions in application code with exponential backoff and jitter
 
 **Idempotency tokens:**
 - `ClientRequestToken` parameter ensures at-most-once execution
@@ -118,7 +118,7 @@ Adaptive capacity automatically distributes throughput capacity to partitions th
 1. **Baseline allocation:** Each partition initially gets an equal share of the table's total capacity. For a table with 1,000 WCU and 10 partitions, each partition gets 100 WCU baseline.
 2. **Traffic monitoring:** DynamoDB continuously monitors per-partition traffic
 3. **Capacity redistribution:** When a partition receives more traffic than its baseline, DynamoDB borrows unused capacity from other partitions
-4. **Instant activation:** Adaptive capacity kicks in within 1-5 minutes of detecting an imbalance
+4. **Automatic:** Adaptive capacity needs no configuration
 5. **Table-level limit:** Total consumption across all partitions cannot exceed the table's provisioned capacity
 
 **Example scenario:**
@@ -209,6 +209,7 @@ DynamoDB Streams uses a Kinesis-like architecture:
   - `LATEST` -- Start from the most recent record
   - `AT_SEQUENCE_NUMBER` -- Start at a specific sequence number
   - `AFTER_SEQUENCE_NUMBER` -- Start after a specific sequence number
+  - `AT_TIMESTAMP` -- Start at a point in time
 
 ### Lambda Integration
 
@@ -228,38 +229,24 @@ As an alternative to DynamoDB Streams, you can replicate changes to Amazon Kines
 
 - **Longer retention** -- Up to 365 days (vs. 24 hours for DynamoDB Streams)
 - **Enhanced fan-out** -- Multiple consumers with dedicated throughput
-- **Kinesis ecosystem** -- Kinesis Data Analytics, Kinesis Data Firehose, Kinesis Client Library
+- **Kinesis ecosystem** -- Amazon Managed Service for Apache Flink, Amazon Data Firehose, Kinesis Client Library
 - **No additional DynamoDB Streams charges** -- You pay for Kinesis Data Streams capacity
 
 ## Global Tables Architecture
 
 ### Multi-Region Replication
 
-Global tables use DynamoDB Streams to replicate changes across regions:
+Version 2019.11.21 (current). `CreateGlobalTable` and the other `*GlobalTable*` APIs belong to the legacy 2017.11.29 version.
 
-1. Application writes to a table in Region A
-2. DynamoDB Streams captures the change
-3. A replication Lambda (managed by DynamoDB) reads the stream and writes to replica tables in Region B, C, etc.
-4. Replicated writes are tagged to prevent replication loops
+- **MREC (default):** An application writes to a replica; DynamoDB replicates the item asynchronously to the others.
+- **MRSC:** A write succeeds only after it is stored in at least one other Region. Three Regions: three replicas, or two replicas plus a witness that stores change data and serves no reads or writes.
+- **Multi-account:** Replicas in different accounts and Regions (MREC only). Each replica's resource policy must let `replication.dynamodb.amazonaws.com` read and write.
 
 ### Conflict Resolution
 
-Global tables use **last-writer-wins** conflict resolution:
-
-- Each write carries a timestamp (`aws:rep:updatetime`)
-- If two regions write to the same item concurrently, the write with the later timestamp wins
-- Conflict resolution is at the item level (not attribute level)
-- **No application-level conflict detection** -- The "losing" write is silently overwritten
-- **Design implication:** For use cases requiring conflict detection (e.g., inventory counts), use conditional writes or route all writes for a given entity to a single region
-
-### Replication Attributes
-
-Global tables add system attributes to each item:
-- `aws:rep:deleting` -- Marks items being deleted across regions
-- `aws:rep:updatetime` -- Timestamp used for conflict resolution
-- `aws:rep:updateregion` -- Region where the most recent write occurred
-
-These attributes are reserved and should not be used by application logic.
+- **MREC** uses **last-writer-wins** by timestamp at item level. The losing write is silently overwritten and not logged. Route writes for one entity to one Region when lost updates matter (counters, inventory).
+- **MRSC** rejects a write to an item being modified in another Region with `ReplicatedWriteConflictException`. Retry it.
+- Do not build application logic on `aws:rep:*` attributes.
 
 ## DAX Architecture
 
@@ -272,7 +259,6 @@ DAX runs as an in-VPC cluster:
 - **Endpoint types:**
   - **Cluster endpoint** -- Routes reads to replicas and writes to the primary (recommended)
   - **Node endpoints** -- Direct connection to individual nodes (for debugging)
-  - **Reader endpoint** -- Routes reads to replica nodes only
 - **Failover** -- If the primary fails, a read replica is automatically promoted (typically within ~10 seconds)
 
 ### Cache Behavior
@@ -296,7 +282,7 @@ DAX runs as an in-VPC cluster:
 **Cache eviction:**
 - LRU (Least Recently Used) eviction when memory is full
 - TTL-based eviction for stale entries
-- Explicit eviction not directly supported via API (but you can write a dummy item to force item cache invalidation)
+- No explicit eviction API; a write through DAX refreshes that key in the item cache, writes that bypass DAX do not
 
 ### DAX vs. ElastiCache
 
@@ -316,7 +302,7 @@ DAX runs as an in-VPC cluster:
 All DynamoDB tables are encrypted at rest. Three key options:
 
 1. **AWS owned key (DEFAULT):** DynamoDB manages the key entirely. No KMS charges. No customer visibility into key rotation.
-2. **AWS managed key (`aws/dynamodb`):** Key managed in your AWS KMS account. Automatic annual rotation. You can audit key usage via CloudTrail. Free KMS charges for DynamoDB operations.
+2. **AWS managed key (`aws/dynamodb`):** Key managed in your AWS KMS account. Automatic annual rotation. You can audit key usage via CloudTrail. KMS charges apply.
 3. **Customer managed key (CMK):** You create and manage the key in KMS. You control rotation, policies, and grants. KMS charges apply. Required for cross-account access or custom key policies.
 
 ### Encryption in Transit
@@ -340,7 +326,7 @@ Table class can be changed at any time with no downtime or performance impact.
 
 On-demand mode uses an adaptive algorithm:
 
-1. **Initial capacity:** New on-demand tables start with capacity to handle up to 40,000 read/write request units per second
+1. **Initial capacity:** New tables start with a default warm throughput, visible in `describe-table`; raise it before large launches
 2. **Traffic tracking:** DynamoDB continuously monitors request rates
 3. **Previous peak tracking:** DynamoDB remembers the table's previous traffic peak
 4. **Instant scaling:** The table can instantly accommodate up to double the previous peak
@@ -367,7 +353,7 @@ Export uses PITR (Point-in-Time Recovery) data:
 1. DynamoDB reads from PITR backup storage (no impact on live table performance)
 2. Data is written to your S3 bucket in the specified format (DynamoDB JSON or Amazon Ion)
 3. Export runs as a background job (can take minutes to hours depending on table size)
-4. Supports full export or incremental export (changes since last export)
+4. Supports full, incremental (changes in a time window) and filtered exports
 5. Exported data can be queried with Athena, Redshift Spectrum, EMR, or Glue
 
 ### Import from S3

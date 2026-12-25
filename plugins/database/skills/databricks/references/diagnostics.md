@@ -9,10 +9,10 @@
 databricks workspace list /Users/user@company.com
 
 # Export a notebook
-databricks workspace export /Users/user@company.com/my_notebook --format SOURCE -o my_notebook.py
+databricks workspace export /Users/user@company.com/my_notebook --format SOURCE --file my_notebook.py
 
 # Import a notebook
-databricks workspace import my_notebook.py /Users/user@company.com/my_notebook --language PYTHON --overwrite
+databricks workspace import /Users/user@company.com/my_notebook --file my_notebook.py --format SOURCE --language PYTHON --overwrite
 
 # Get workspace status (notebook metadata)
 databricks workspace get-status /Users/user@company.com/my_notebook
@@ -25,19 +25,19 @@ databricks workspace get-status /Users/user@company.com/my_notebook
 databricks clusters list --output JSON
 
 # Get cluster details
-databricks clusters get --cluster-id 0407-123456-abc123
+databricks clusters get 0407-123456-abc123
 
 # Get cluster events (start, terminate, resize, etc.)
-databricks clusters events --cluster-id 0407-123456-abc123
+databricks clusters events 0407-123456-abc123
 
 # Start a terminated cluster
-databricks clusters start --cluster-id 0407-123456-abc123
+databricks clusters start 0407-123456-abc123
 
 # Terminate a running cluster
-databricks clusters delete --cluster-id 0407-123456-abc123
+databricks clusters delete 0407-123456-abc123
 
-# Permanently delete a cluster
-databricks clusters permanent-delete --cluster-id 0407-123456-abc123
+# Permanently delete a cluster (irreversible: configuration cannot be recovered)
+databricks clusters permanent-delete 0407-123456-abc123
 
 # List available Spark versions
 databricks clusters spark-versions
@@ -46,87 +46,82 @@ databricks clusters spark-versions
 databricks clusters list-node-types
 
 # Get cluster Spark configuration
-databricks clusters get --cluster-id 0407-123456-abc123 | jq '.spark_conf'
+databricks clusters get 0407-123456-abc123 -o json | jq '.spark_conf'
 
-# Check cluster driver logs (last 1MB)
-databricks clusters get --cluster-id 0407-123456-abc123 | jq '.cluster_log_conf'
+# Show where driver and executor logs are delivered
+databricks clusters get 0407-123456-abc123 -o json | jq '.cluster_log_conf'
 ```
 
-### Jobs and Workflows
+### Lakeflow Jobs
 
 ```bash
 # List all jobs
 databricks jobs list --output JSON
 
 # Get job definition
-databricks jobs get --job-id 12345
+databricks jobs get 12345
 
 # List runs for a job
 databricks jobs list-runs --job-id 12345 --output JSON
 
 # Get a specific run
-databricks jobs get-run --run-id 67890
+databricks jobs get-run 67890
 
-# Get run output
-databricks jobs get-run-output --run-id 67890
+# Get output of a task run (use the task run ID for multi-task jobs)
+databricks jobs get-run-output 67890
 
 # Trigger a job run
-databricks jobs run-now --job-id 12345
+databricks jobs run-now 12345
 
 # Trigger a job run with parameters
-databricks jobs run-now --job-id 12345 --notebook-params '{"date": "2026-04-07"}'
+databricks jobs run-now --json '{"job_id": 12345, "job_parameters": {"date": "2026-12-01"}}'
 
 # Cancel a running job run
-databricks jobs cancel-run --run-id 67890
+databricks jobs cancel-run 67890
 
 # Repair a failed run (re-run only failed tasks)
-databricks jobs repair-run --run-id 67890 --rerun-tasks '["task_name_1", "task_name_2"]'
+databricks jobs repair-run 67890 --json '{"run_id": 67890, "rerun_tasks": ["task_key_1", "task_key_2"]}'
 
 # Export a job definition
-databricks jobs get --job-id 12345 > job_definition.json
+databricks jobs get 12345 -o json | jq '.settings' > job_definition.json
 
 # Create a job from definition
 databricks jobs create --json @job_definition.json
 
-# Reset (update) a job
-databricks jobs reset --job-id 12345 --json @updated_job.json
+# Reset replaces all job settings; the file holds {"job_id": 12345, "new_settings": {...}}
+databricks jobs reset --json @updated_job.json
 ```
 
 ### Unity Catalog
 
 ```bash
 # List catalogs
-databricks unity-catalog catalogs list
+databricks catalogs list
 
 # Get catalog details
-databricks unity-catalog catalogs get --name my_catalog
+databricks catalogs get my_catalog
 
-# List schemas in a catalog
-databricks unity-catalog schemas list --catalog-name my_catalog
+# List and get schemas
+databricks schemas list my_catalog
+databricks schemas get my_catalog.my_schema
 
-# Get schema details
-databricks unity-catalog schemas get --full-name my_catalog.my_schema
+# List and get tables
+databricks tables list my_catalog my_schema
+databricks tables get my_catalog.my_schema.my_table
 
-# List tables in a schema
-databricks unity-catalog tables list --catalog-name my_catalog --schema-name my_schema
+# External locations
+databricks external-locations list
+databricks external-locations get my_location
 
-# Get table details
-databricks unity-catalog tables get --full-name my_catalog.my_schema.my_table
+# Storage credentials
+databricks storage-credentials list
 
-# List external locations
-databricks unity-catalog external-locations list
+# Grants on an object (direct, then including inherited)
+databricks grants get table my_catalog.my_schema.my_table
+databricks grants get-effective table my_catalog.my_schema.my_table
 
-# Get external location details
-databricks unity-catalog external-locations get --name my_location
-
-# List storage credentials
-databricks unity-catalog storage-credentials list
-
-# Get grants on an object
-databricks unity-catalog permissions get securable-type TABLE --full-name my_catalog.my_schema.my_table
-
-# List metastore summary
-databricks unity-catalog metastores summary
+# Metastore summary
+databricks metastores summary
 ```
 
 ### Secrets
@@ -135,20 +130,20 @@ databricks unity-catalog metastores summary
 # List secret scopes
 databricks secrets list-scopes
 
-# List secrets in a scope (names only -- values are never exposed)
-databricks secrets list --scope my_scope
+# List secrets in a scope (metadata only)
+databricks secrets list-secrets my_scope
 
-# Put a secret
-databricks secrets put --scope my_scope --key my_secret --string-value "secret_value"
+# Put a secret (prompts or reads stdin; keeps the value out of shell history)
+databricks secrets put-secret my_scope my_secret
 
 # Delete a secret
-databricks secrets delete --scope my_scope --key my_secret
+databricks secrets delete-secret my_scope my_secret
 
-# Get secret scope ACLs
-databricks secrets get-acl --scope my_scope --principal "user@company.com"
+# Get a principal's ACL on a scope
+databricks secrets get-acl my_scope user@company.com
 
 # List all ACLs for a scope
-databricks secrets list-acls --scope my_scope
+databricks secrets list-acls my_scope
 ```
 
 ### SQL Warehouses
@@ -158,18 +153,16 @@ databricks secrets list-acls --scope my_scope
 databricks warehouses list --output JSON
 
 # Get warehouse details
-databricks warehouses get --id abc123def456
+databricks warehouses get abc123def456
 
 # Start a warehouse
-databricks warehouses start --id abc123def456
+databricks warehouses start abc123def456
 
 # Stop a warehouse
-databricks warehouses stop --id abc123def456
+databricks warehouses stop abc123def456
 
-# Get warehouse query history (via REST API)
-curl -X GET "https://<workspace>/api/2.0/sql/history/queries" \
-  -H "Authorization: Bearer <token>" \
-  -d '{"filter_by": {"warehouse_ids": ["abc123def456"]}, "max_results": 50}'
+# Recent query history
+databricks query-history list --max-results 50 --include-metrics
 ```
 
 ## Delta Lake Diagnostic SQL
@@ -190,7 +183,7 @@ Key output fields:
 | `sizeInBytes` | Total data size | Compare against expected |
 | `partitionColumns` | Hive partition columns | Non-empty for Hive-partitioned tables |
 | `clusteringColumns` | Liquid Clustering columns | Empty if clustering not configured |
-| `minReaderVersion` / `minWriterVersion` | Delta protocol version | v3/v7 needed for UniForm and DV |
+| `minReaderVersion` / `minWriterVersion` | Delta protocol version | Deletion vectors need 3/7; UniForm Iceberg needs writer 7 |
 | `properties` | Table properties | Check for CDF, auto-optimize settings |
 
 ### DESCRIBE HISTORY -- Transaction History
@@ -241,24 +234,18 @@ SHOW TBLPROPERTIES my_catalog.my_schema.my_table ('delta.deletedFileRetentionDur
 SHOW TBLPROPERTIES my_catalog.my_schema.my_table ('delta.enableDeletionVectors');
 SHOW TBLPROPERTIES my_catalog.my_schema.my_table ('delta.universalFormat.enabledFormats');
 SHOW TBLPROPERTIES my_catalog.my_schema.my_table ('delta.columnMapping.mode');
-SHOW TBLPROPERTIES my_catalog.my_schema.my_table ('delta.feature.liquidClustering');
+SHOW TBLPROPERTIES my_catalog.my_schema.my_table ('delta.feature.clustering');
 ```
 
 ### Delta Table Health Check
 
-```sql
--- File count and size distribution
-SELECT
-  COUNT(*) AS num_files,
-  SUM(size) / (1024*1024*1024) AS total_size_gb,
-  AVG(size) / (1024*1024) AS avg_file_size_mb,
-  MIN(size) / (1024*1024) AS min_file_size_mb,
-  MAX(size) / (1024*1024) AS max_file_size_mb,
-  PERCENTILE(size, 0.5) / (1024*1024) AS median_file_size_mb,
-  COUNT(CASE WHEN size < 1048576 THEN 1 END) AS files_under_1mb,
-  COUNT(CASE WHEN size < 10485760 THEN 1 END) AS files_under_10mb,
-  COUNT(CASE WHEN size > 1073741824 THEN 1 END) AS files_over_1gb
-FROM (DESCRIBE DETAIL my_catalog.my_schema.my_table);
+`DESCRIBE DETAIL` returns one row per table, so only an average file size can be derived from it:
+
+```python
+d = spark.sql("DESCRIBE DETAIL my_catalog.my_schema.my_table").first()
+print(f"files={d.numFiles} size_gb={d.sizeInBytes / 1024**3:.2f} "
+      f"avg_file_mb={d.sizeInBytes / max(d.numFiles, 1) / 1024**2:.1f} "
+      f"clustering={d.clusteringColumns}")
 ```
 
 ### OPTIMIZE Monitoring
@@ -273,17 +260,13 @@ OPTIMIZE my_catalog.my_schema.my_table;
 -- OPTIMIZE with Z-ORDER (legacy tables)
 OPTIMIZE my_catalog.my_schema.my_table ZORDER BY (user_id, event_type);
 
--- Check last OPTIMIZE operation from history
-SELECT version, timestamp, operation, operationMetrics
-FROM (DESCRIBE HISTORY my_catalog.my_schema.my_table)
-WHERE operation = 'OPTIMIZE'
-ORDER BY version DESC
-LIMIT 5;
+-- Check OPTIMIZE runs in the history output
+DESCRIBE HISTORY my_catalog.my_schema.my_table LIMIT 20;
 
--- OPTIMIZE metrics to look for:
--- operationMetrics.numFilesAdded: new compacted files
--- operationMetrics.numFilesRemoved: old small files removed
--- operationMetrics.numBatches: number of compaction batches
+-- OPTIMIZE rows: check numAddedFiles and numRemovedFiles in operationMetrics
+
+-- Recluster everything after enabling or changing clustering keys (DBR 16.0+)
+OPTIMIZE my_catalog.my_schema.my_table FULL;
 ```
 
 ### VACUUM Monitoring
@@ -295,15 +278,11 @@ VACUUM my_catalog.my_schema.my_table DRY RUN;
 -- Run VACUUM with default retention (7 days)
 VACUUM my_catalog.my_schema.my_table;
 
--- Run VACUUM with custom retention
+-- Custom retention (DBR 17.3 LTS and earlier; on 18+ set delta.deletedFileRetentionDuration)
 VACUUM my_catalog.my_schema.my_table RETAIN 168 HOURS;
 
--- Check last VACUUM from history
-SELECT version, timestamp, operation, operationMetrics
-FROM (DESCRIBE HISTORY my_catalog.my_schema.my_table)
-WHERE operation = 'VACUUM END' OR operation = 'VACUUM START'
-ORDER BY version DESC
-LIMIT 10;
+-- VACUUM runs appear as VACUUM START / VACUUM END
+DESCRIBE HISTORY my_catalog.my_schema.my_table LIMIT 50;
 ```
 
 ### Time Travel and RESTORE
@@ -448,7 +427,7 @@ SELECT current_user(), is_account_group_member('admins');
 ```sql
 -- Recent audit events (last 24 hours)
 SELECT
-  event_time, event_type, action_name,
+  event_time, service_name, action_name,
   request_params, response, user_identity.email
 FROM system.access.audit
 WHERE event_time > DATEADD(HOUR, -24, CURRENT_TIMESTAMP())
@@ -565,7 +544,8 @@ JOIN system.billing.list_prices p
   ON u.cloud = p.cloud
   AND u.sku_name = p.sku_name
   AND u.usage_unit = p.usage_unit
-  AND u.usage_date BETWEEN p.price_start_time AND COALESCE(p.price_end_time, '2099-12-31')
+  AND u.usage_end_time >= p.price_start_time
+  AND (p.price_end_time IS NULL OR u.usage_end_time < p.price_end_time)
 WHERE u.usage_date >= DATEADD(DAY, -30, CURRENT_DATE())
 GROUP BY u.usage_date, u.sku_name
 ORDER BY u.usage_date DESC, estimated_list_cost DESC;
@@ -630,44 +610,39 @@ ORDER BY sku_name;
 
 ### system.compute.clusters
 
+The table keeps one row per configuration change. Take the latest row per cluster.
+
 ```sql
--- All clusters with metadata
-SELECT
-  cluster_id, cluster_name, cluster_source,
-  creator, single_user_name,
-  driver_node_type, worker_node_type,
-  autoscale_min_workers, autoscale_max_workers,
-  num_workers,
-  autotermination_minutes,
-  spark_version,
-  state, state_message,
-  start_time, terminated_time
-FROM system.compute.clusters
-ORDER BY start_time DESC
-LIMIT 50;
+-- Current configuration of clusters that still exist
+WITH latest AS (
+  SELECT * FROM system.compute.clusters
+  QUALIFY row_number() OVER (PARTITION BY workspace_id, cluster_id ORDER BY change_time DESC) = 1
+)
+SELECT cluster_id, cluster_name, owned_by, cluster_source,
+       driver_node_type, worker_node_type, worker_count,
+       min_autoscale_workers, max_autoscale_workers,
+       auto_termination_minutes, dbr_version, create_time
+FROM latest
+WHERE delete_time IS NULL
+ORDER BY create_time DESC;
 
--- Long-running interactive clusters (cost concern)
-SELECT
-  cluster_id, cluster_name, creator,
-  start_time,
-  TIMESTAMPDIFF(HOUR, start_time, COALESCE(terminated_time, CURRENT_TIMESTAMP())) AS hours_running,
-  autotermination_minutes
-FROM system.compute.clusters
-WHERE cluster_source = 'UI' OR cluster_source = 'API'
-AND (terminated_time IS NULL OR TIMESTAMPDIFF(HOUR, start_time, terminated_time) > 8)
-AND start_time >= DATEADD(DAY, -7, CURRENT_TIMESTAMP())
-ORDER BY hours_running DESC;
+-- Interactive clusters without auto-termination
+SELECT cluster_id, cluster_name, owned_by, auto_termination_minutes
+FROM (
+  SELECT * FROM system.compute.clusters
+  QUALIFY row_number() OVER (PARTITION BY workspace_id, cluster_id ORDER BY change_time DESC) = 1
+)
+WHERE delete_time IS NULL
+  AND cluster_source IN ('UI', 'API')
+  AND coalesce(auto_termination_minutes, 0) = 0;
 
--- Clusters without auto-termination
-SELECT cluster_id, cluster_name, creator, autotermination_minutes
-FROM system.compute.clusters
-WHERE autotermination_minutes IS NULL OR autotermination_minutes = 0;
-
--- Cluster configurations using expensive instance types
-SELECT cluster_id, cluster_name, driver_node_type, worker_node_type, num_workers
-FROM system.compute.clusters
-WHERE worker_node_type LIKE '%gpu%' OR worker_node_type LIKE '%metal%'
-ORDER BY start_time DESC;
+-- Node utilization over the last day
+SELECT cluster_id,
+       avg(cpu_user_percent + cpu_system_percent) AS avg_cpu,
+       max(mem_used_percent) AS peak_mem
+FROM system.compute.node_timeline
+WHERE start_time >= DATEADD(DAY, -1, CURRENT_TIMESTAMP())
+GROUP BY cluster_id;
 ```
 
 ### system.compute.warehouse_events
@@ -686,8 +661,8 @@ SELECT
   warehouse_id,
   COUNT(CASE WHEN event_type = 'STARTING' THEN 1 END) AS start_count,
   COUNT(CASE WHEN event_type = 'STOPPED' THEN 1 END) AS stop_count,
-  COUNT(CASE WHEN event_type = 'SCALING_UP' THEN 1 END) AS scale_up_count,
-  COUNT(CASE WHEN event_type = 'SCALING_DOWN' THEN 1 END) AS scale_down_count
+  COUNT(CASE WHEN event_type = 'SCALED_UP' THEN 1 END) AS scale_up_count,
+  COUNT(CASE WHEN event_type = 'SCALED_DOWN' THEN 1 END) AS scale_down_count
 FROM system.compute.warehouse_events
 WHERE event_time >= DATEADD(DAY, -7, CURRENT_TIMESTAMP())
 GROUP BY warehouse_id;
@@ -699,128 +674,92 @@ GROUP BY warehouse_id;
 
 ```sql
 -- Slowest queries (last 24 hours)
-SELECT
-  query_id, query_text, user_name,
-  warehouse_id,
-  execution_status,
-  total_duration_ms,
-  rows_produced,
-  bytes_read,
-  bytes_written
+SELECT statement_id, statement_text, executed_by,
+       compute.warehouse_id, total_duration_ms,
+       produced_rows, read_bytes, spilled_local_bytes
 FROM system.query.history
 WHERE start_time >= DATEADD(HOUR, -24, CURRENT_TIMESTAMP())
-AND execution_status = 'FINISHED'
+  AND execution_status = 'FINISHED'
 ORDER BY total_duration_ms DESC
 LIMIT 20;
 
 -- Failed queries (last 24 hours)
-SELECT
-  query_id, query_text, user_name,
-  error_message,
-  start_time
+SELECT statement_id, statement_text, executed_by, error_message, start_time
 FROM system.query.history
 WHERE start_time >= DATEADD(HOUR, -24, CURRENT_TIMESTAMP())
-AND execution_status = 'FAILED'
+  AND execution_status = 'FAILED'
 ORDER BY start_time DESC
 LIMIT 20;
 
 -- Query volume by user
-SELECT
-  user_name,
-  COUNT(*) AS query_count,
-  AVG(total_duration_ms) AS avg_duration_ms,
-  SUM(bytes_read) / (1024*1024*1024) AS total_gb_read
+SELECT executed_by,
+       COUNT(*) AS query_count,
+       AVG(total_duration_ms) AS avg_duration_ms,
+       SUM(read_bytes) / (1024*1024*1024) AS total_gb_read
 FROM system.query.history
 WHERE start_time >= DATEADD(DAY, -7, CURRENT_TIMESTAMP())
-GROUP BY user_name
+GROUP BY executed_by
 ORDER BY query_count DESC;
 
 -- Query volume by warehouse
-SELECT
-  warehouse_id,
-  COUNT(*) AS query_count,
-  AVG(total_duration_ms) AS avg_duration_ms,
-  PERCENTILE(total_duration_ms, 0.95) AS p95_duration_ms,
-  SUM(bytes_read) / (1024*1024*1024) AS total_gb_read
+SELECT compute.warehouse_id AS warehouse_id,
+       COUNT(*) AS query_count,
+       PERCENTILE(total_duration_ms, 0.95) AS p95_duration_ms,
+       SUM(waiting_at_capacity_duration_ms) AS queued_ms
 FROM system.query.history
 WHERE start_time >= DATEADD(DAY, -7, CURRENT_TIMESTAMP())
-AND execution_status = 'FINISHED'
-GROUP BY warehouse_id
+  AND compute.warehouse_id IS NOT NULL
+GROUP BY compute.warehouse_id
 ORDER BY query_count DESC;
 ```
 
-## Workflow Monitoring
+## Lakeflow Monitoring
 
 ### system.lakeflow.job_run_timeline
 
+Runs longer than one hour are split into several rows with the same `run_id`, and `result_state` is set only on the final row. Aggregate by run.
+
 ```sql
--- Recent job runs
-SELECT
-  job_id, run_id, run_name,
-  result_state, start_time, end_time,
-  TIMESTAMPDIFF(SECOND, start_time, end_time) AS duration_seconds
+-- Runs from the last day
+SELECT workspace_id, job_id, run_id,
+       MIN(period_start_time) AS start_time,
+       MAX(period_end_time) AS end_time,
+       MAX(result_state) AS result_state,
+       TIMESTAMPDIFF(SECOND, MIN(period_start_time), MAX(period_end_time)) AS duration_seconds
 FROM system.lakeflow.job_run_timeline
-WHERE start_time >= DATEADD(DAY, -1, CURRENT_TIMESTAMP())
+WHERE period_start_time >= DATEADD(DAY, -1, CURRENT_TIMESTAMP())
+GROUP BY workspace_id, job_id, run_id
 ORDER BY start_time DESC
 LIMIT 50;
 
--- Failed job runs (last 7 days)
-SELECT
-  job_id, run_id, run_name,
-  result_state, start_time,
-  TIMESTAMPDIFF(SECOND, start_time, end_time) AS duration_seconds
+-- Unsuccessful runs (last 7 days)
+SELECT workspace_id, job_id, run_id, result_state, termination_code, period_end_time
 FROM system.lakeflow.job_run_timeline
-WHERE result_state IN ('FAILED', 'TIMED_OUT', 'CANCELED')
-AND start_time >= DATEADD(DAY, -7, CURRENT_TIMESTAMP())
-ORDER BY start_time DESC;
+WHERE result_state IN ('FAILED', 'ERROR', 'TIMED_OUT', 'CANCELLED')
+  AND period_end_time >= DATEADD(DAY, -7, CURRENT_TIMESTAMP())
+ORDER BY period_end_time DESC;
 
--- Job duration trends (avg duration over time)
-SELECT
-  job_id,
-  DATE(start_time) AS run_date,
-  COUNT(*) AS run_count,
-  AVG(TIMESTAMPDIFF(SECOND, start_time, end_time)) AS avg_duration_sec,
-  MAX(TIMESTAMPDIFF(SECOND, start_time, end_time)) AS max_duration_sec
+-- Failure rate by job
+SELECT workspace_id, job_id,
+       COUNT(result_state) AS finished_runs,
+       COUNT_IF(result_state IN ('FAILED', 'ERROR', 'TIMED_OUT')) AS failed_runs
 FROM system.lakeflow.job_run_timeline
-WHERE result_state = 'SUCCESS'
-AND start_time >= DATEADD(DAY, -30, CURRENT_TIMESTAMP())
-GROUP BY job_id, DATE(start_time)
-ORDER BY job_id, run_date DESC;
-
--- Most frequently failing jobs
-SELECT
-  job_id,
-  COUNT(*) AS total_runs,
-  COUNT(CASE WHEN result_state = 'FAILED' THEN 1 END) AS failed_runs,
-  ROUND(COUNT(CASE WHEN result_state = 'FAILED' THEN 1 END) * 100.0 / COUNT(*), 1) AS failure_rate_pct
-FROM system.lakeflow.job_run_timeline
-WHERE start_time >= DATEADD(DAY, -7, CURRENT_TIMESTAMP())
-GROUP BY job_id
-HAVING COUNT(CASE WHEN result_state = 'FAILED' THEN 1 END) > 0
-ORDER BY failure_rate_pct DESC;
+WHERE period_end_time >= DATEADD(DAY, -7, CURRENT_TIMESTAMP())
+GROUP BY workspace_id, job_id
+HAVING failed_runs > 0
+ORDER BY failed_runs DESC;
 ```
 
-### Delta Live Tables Pipeline Events
+### Lakeflow Pipeline Events
 
 ```sql
--- DLT pipeline events (last 24 hours)
-SELECT
-  id, event_type, timestamp, message, level,
-  maturity_level, error
-FROM system.lakeflow.pipeline_event_log
-WHERE timestamp >= DATEADD(HOUR, -24, CURRENT_TIMESTAMP())
-ORDER BY timestamp DESC
-LIMIT 100;
+-- Pipeline events system table
+SELECT * FROM system.lakeflow.pipeline_events LIMIT 100;
+```
 
--- DLT data quality expectation results
-SELECT
-  timestamp, dataset, name AS expectation_name,
-  passed_records, failed_records,
-  ROUND(failed_records * 100.0 / (passed_records + failed_records), 2) AS failure_rate_pct
-FROM system.lakeflow.pipeline_event_log
-WHERE event_type = 'flow_progress'
-AND timestamp >= DATEADD(DAY, -7, CURRENT_TIMESTAMP())
-ORDER BY timestamp DESC;
+```bash
+# Events for one pipeline, including expectation results in flow_progress events
+databricks pipelines list-pipeline-events <pipeline-id> -o json
 ```
 
 ## Performance Tuning Queries
@@ -867,6 +806,8 @@ SELECT
 
 ### AQE and Shuffle Diagnostics
 
+Many Spark configurations cannot be read or set on SQL warehouses and serverless compute; run these on classic compute.
+
 ```sql
 -- Check AQE settings (run in notebook)
 SET spark.sql.adaptive.enabled;
@@ -908,6 +849,8 @@ SET spark.sql.adaptive.advisoryPartitionSizeInBytes;
 
 ### Spark UI Metrics (via UI or REST API)
 
+`sparkContext` and the py4j JVM bridge used below need classic compute with dedicated access; they are not available through Spark Connect.
+
 ```python
 # Access Spark UI metrics programmatically from a notebook
 spark_ui_url = spark.sparkContext.uiWebUrl
@@ -945,19 +888,17 @@ print(f"JVM Max:   {runtime.maxMemory() / 1024 / 1024:.0f} MB")
 print(f"JVM Used:  {(runtime.totalMemory() - runtime.freeMemory()) / 1024 / 1024:.0f} MB")
 ```
 
-### Ganglia Metrics
+### Compute Metrics
 
-Ganglia is available on classic clusters (non-serverless) via the cluster UI > Metrics tab:
+Use the Metrics tab of classic compute, or `system.compute.node_timeline`:
 
-Key metrics to monitor:
 | Metric | What It Shows | Concerning Values |
 |---|---|---|
-| CPU usage (%) | Overall CPU utilization across all nodes | Sustained > 90% (compute-bound), < 10% (idle/IO-bound) |
-| Memory usage | JVM heap and off-heap usage | Near max (OOM risk), consistently low (over-provisioned) |
-| Network I/O | Bytes sent/received per node | Spikes during shuffle; sustained high = shuffle bottleneck |
-| Disk I/O | Read/write throughput per node | High write = shuffle spill to disk (needs more memory) |
-| GC time | JVM garbage collection time | > 10% of total time = memory pressure |
-| Shuffle read/write | Bytes shuffled | Large shuffle = consider repartitioning or broadcast joins |
+| CPU usage (%) | CPU utilization across nodes | Sustained > 90% (compute-bound), < 10% (idle/IO-bound) |
+| Memory usage | Node memory in use | Near max (OOM risk), consistently low (over-provisioned) |
+| Network I/O | Bytes sent/received per node | Sustained high during shuffle = shuffle bottleneck |
+| GC time (Spark UI) | JVM garbage collection time | > 10% of task time = memory pressure |
+| Shuffle read/write and spill (Spark UI) | Bytes shuffled and spilled | Large shuffle or spill = repartition, broadcast, or add memory |
 
 ## REST API Diagnostic Endpoints
 
@@ -965,43 +906,38 @@ Key metrics to monitor:
 
 ```bash
 # Get cluster details
-curl -X GET "https://<workspace>/api/2.0/clusters/get" \
+curl -G "https://<workspace>/api/2.1/clusters/get" \
   -H "Authorization: Bearer <token>" \
-  -d '{"cluster_id": "0407-123456-abc123"}'
+  --data-urlencode "cluster_id=0407-123456-abc123"
 
 # List cluster events
-curl -X POST "https://<workspace>/api/2.0/clusters/events" \
+curl -X POST "https://<workspace>/api/2.1/clusters/events" \
   -H "Authorization: Bearer <token>" \
   -d '{"cluster_id": "0407-123456-abc123", "limit": 50}'
-
-# Get cluster Spark logs
-curl -X GET "https://<workspace>/api/2.0/clusters/get" \
-  -H "Authorization: Bearer <token>" \
-  -d '{"cluster_id": "0407-123456-abc123"}' | jq '.driver_logs'
 ```
 
 ### Jobs API
 
 ```bash
 # List all runs for a job
-curl -X GET "https://<workspace>/api/2.1/jobs/runs/list" \
+curl -G "https://<workspace>/api/2.2/jobs/runs/list" \
   -H "Authorization: Bearer <token>" \
-  -d '{"job_id": 12345, "limit": 25}'
+  --data-urlencode "job_id=12345" --data-urlencode "limit=25"
 
-# Get run details including task outputs
-curl -X GET "https://<workspace>/api/2.1/jobs/runs/get" \
+# Get run details
+curl -G "https://<workspace>/api/2.2/jobs/runs/get" \
   -H "Authorization: Bearer <token>" \
-  -d '{"run_id": 67890}'
+  --data-urlencode "run_id=67890"
 
-# Get run output (for notebook tasks)
-curl -X GET "https://<workspace>/api/2.1/jobs/runs/get-output" \
+# Get run output (task run ID)
+curl -G "https://<workspace>/api/2.2/jobs/runs/get-output" \
   -H "Authorization: Bearer <token>" \
-  -d '{"run_id": 67890}'
+  --data-urlencode "run_id=67890"
 
-# Export run (get the full run with all task results)
-curl -X GET "https://<workspace>/api/2.1/jobs/runs/export" \
+# Export a run
+curl -G "https://<workspace>/api/2.2/jobs/runs/export" \
   -H "Authorization: Bearer <token>" \
-  -d '{"run_id": 67890}'
+  --data-urlencode "run_id=67890"
 ```
 
 ### SQL Statement Execution API
@@ -1039,11 +975,6 @@ curl -X GET "https://<workspace>/api/2.1/unity-catalog/tables/my_catalog.my_sche
 # List grants on a table
 curl -X GET "https://<workspace>/api/2.1/unity-catalog/permissions/table/my_catalog.my_schema.my_table" \
   -H "Authorization: Bearer <token>"
-
-# Get lineage for a table
-curl -X GET "https://<workspace>/api/2.0/lineage-tracking/table-lineage" \
-  -H "Authorization: Bearer <token>" \
-  -d '{"table_name": "my_catalog.my_schema.my_table"}'
 ```
 
 ### Serving Endpoints API
@@ -1103,7 +1034,7 @@ curl -X POST "https://<workspace>/serving-endpoints/<endpoint_name>/invocations"
    -> Find the task that failed with OOM
    -> Check input data size for that task vs others (data skew?)
 
-2. Check Ganglia metrics
+2. Check compute metrics
    -> Memory usage trend: gradual increase = memory leak / unbounded state
    -> GC time: high GC = heap too small
 
@@ -1167,7 +1098,7 @@ curl -X POST "https://<workspace>/serving-endpoints/<endpoint_name>/invocations"
 
 ```
 1. Identify the error:
-   -> "User does not have USAGE on catalog X" -> missing USAGE grant
+   -> "User does not have USE CATALOG on catalog X" -> missing USE CATALOG grant
    -> "User does not have SELECT on table X" -> missing SELECT grant
    -> "ACCESS_DENIED on external location" -> missing storage permission
 
@@ -1189,10 +1120,10 @@ curl -X POST "https://<workspace>/serving-endpoints/<endpoint_name>/invocations"
    -> Look for row_filter and column_mask in output
 
 6. Remediation:
-   a. Grant USAGE on each level: GRANT USAGE ON CATALOG ... TO ...
+   a. Grant traversal: GRANT USE CATALOG ON CATALOG ... / GRANT USE SCHEMA ON SCHEMA ...
    b. Grant specific privilege: GRANT SELECT ON TABLE ... TO ...
    c. Grant external location access: GRANT READ FILES ON EXTERNAL LOCATION ... TO ...
-   d. Add user to appropriate group: databricks groups add-member ...
+   d. Add the user to the right account group (IdP/SCIM or account console)
 ```
 
 ### Playbook: Cost Spike Investigation
@@ -1214,19 +1145,16 @@ curl -X POST "https://<workspace>/serving-endpoints/<endpoint_name>/invocations"
    ORDER BY dbus DESC
    LIMIT 20;
 
-3. Check for idle interactive clusters:
-   SELECT cluster_id, cluster_name, creator,
-          TIMESTAMPDIFF(HOUR, start_time, COALESCE(terminated_time, CURRENT_TIMESTAMP())) AS hours
-   FROM system.compute.clusters
-   WHERE start_time >= DATEADD(DAY, -14, CURRENT_TIMESTAMP())
-   AND cluster_source IN ('UI', 'API')
-   ORDER BY hours DESC;
+3. Check for interactive clusters without auto-termination:
+   (see the system.compute.clusters queries above)
 
-4. Check for jobs on expensive compute:
-   SELECT job_id, run_id, cluster_type, compute_type
-   FROM system.lakeflow.job_run_timeline
-   WHERE start_time >= '<spike_date>'
-   AND compute_type = 'ALL_PURPOSE';
+4. Check for jobs running on all-purpose compute:
+   SELECT usage_metadata.job_id, sku_name, SUM(usage_quantity) AS dbus
+   FROM system.billing.usage
+   WHERE usage_date >= '<spike_date>'
+     AND usage_metadata.job_id IS NOT NULL
+     AND sku_name LIKE '%ALL_PURPOSE%'
+   GROUP BY usage_metadata.job_id, sku_name;
 
 5. Remediation:
    a. Enforce auto-termination via cluster policies
@@ -1246,26 +1174,16 @@ curl -X POST "https://<workspace>/serving-endpoints/<endpoint_name>/invocations"
 SELECT
   catalog_name, schema_name, table_name,
   operation_type, operation_status,
-  start_time, end_time,
-  metrics
+  start_time, end_time
 FROM system.storage.predictive_optimization_operations_history
 WHERE start_time >= DATEADD(DAY, -7, CURRENT_TIMESTAMP())
 ORDER BY start_time DESC;
 
--- Tables that haven't been optimized recently
-SELECT
-  t.table_catalog, t.table_schema, t.table_name
-FROM system.information_schema.tables t
-LEFT JOIN (
-  SELECT catalog_name, schema_name, table_name, MAX(start_time) AS last_optimize
-  FROM system.storage.predictive_optimization_operations_history
-  WHERE operation_type = 'OPTIMIZE'
-  GROUP BY catalog_name, schema_name, table_name
-) o ON t.table_catalog = o.catalog_name
-  AND t.table_schema = o.schema_name
-  AND t.table_name = o.table_name
-WHERE t.table_type = 'MANAGED'
-AND (o.last_optimize IS NULL OR o.last_optimize < DATEADD(DAY, -7, CURRENT_TIMESTAMP()));
+-- Last operation of each type per table
+SELECT catalog_name, schema_name, table_name, operation_type, MAX(start_time) AS last_run
+FROM system.storage.predictive_optimization_operations_history
+GROUP BY catalog_name, schema_name, table_name, operation_type
+ORDER BY last_run;
 ```
 
 ### dbutils File System Diagnostics

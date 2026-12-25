@@ -6,7 +6,9 @@ license: MIT
 
 # MariaDB
 
-This skill covers MariaDB across all supported versions (10.6 through 12.x). It covers MariaDB internals, storage engines, Galera Cluster, MaxScale, query optimization, and operational tuning. For version-specific detail, see the matching file under `references/versions/`.
+**As of December 2026:** the newest LTS is **12.3** (12.3.4, maintained to June 2029); **11.8** (11.8.10), **11.4** (11.4.14) and **10.11** (10.11.20) are also maintained; the current rolling release is **13.1** (13.1.2), with 13.2 at release candidate. **10.6 reached end of life in July 2026.** Galera is 26.4.29; MaxScale is 26.10.1.
+
+This skill covers MariaDB internals, storage engines, Galera Cluster, MaxScale, query optimization, and operational tuning. For version-specific detail, see the matching file under `references/versions/`.
 
 ## When to Use This Skill vs. Version-Specific Guidance
 
@@ -18,7 +20,8 @@ This skill covers MariaDB across all supported versions (10.6 through 12.x). It 
 - "Best practices for mariadb server configuration"
 
 **See the matching version reference when the question is version-specific:**
-- "MariaDB 12.x optimizer hints" --> `references/versions/12.x.md`
+- "MariaDB 13.0 / 13.1", "DENY", "UPDATE ... RETURNING" --> `references/versions/13.x.md`
+- "MariaDB 12.3 LTS", "12.x optimizer hints" --> `references/versions/12.x.md`
 - "MariaDB 11.8 VECTOR data type" --> `references/versions/11.8.md`
 - "MariaDB 11.4 cost-based optimizer changes" --> `references/versions/11.4.md`
 - "MariaDB 10.11 password_reuse_check" --> `references/versions/10.11.md`
@@ -35,7 +38,7 @@ When you receive a request:
    - **Version-specific feature** -- See the matching `references/versions/<v>.md` file
    - **Comparison with other databases** -- see the `overview` skill
 
-2. **Determine version** -- Ask if unclear. Behavior differs significantly across versions (e.g., cost-based optimizer rewrite in 11.4+, VECTOR type only in 11.8+).
+2. **Determine version** -- Ask if unclear. Behavior differs significantly across versions (e.g., cost-based optimizer rewrite in 11.4+, VECTOR type only in 11.7+).
 
 3. **Analyze** -- Apply MariaDB-specific reasoning. Reference storage engines, the query optimizer, Galera mechanics, and replication topology as relevant.
 
@@ -66,8 +69,8 @@ InnoDB is the default and recommended engine for virtually all OLTP workloads:
 - Clustered index on the primary key (data stored in PK order)
 - Buffer pool caches data and index pages (size with `innodb_buffer_pool_size`)
 - Doublewrite buffer prevents partial page writes on crash
-- Change buffer defers secondary index updates for non-unique indexes
-- Redo log (ib_logfile0/1 or ib_redo in newer versions) for crash recovery
+- No change buffer from 11.0 (on 10.6/10.11 it exists but defaults to `none`)
+- Redo log (a single `ib_logfile0`) for crash recovery
 - Undo logs for MVCC snapshots and rollback
 
 ### Aria (Crash-Safe MyISAM Replacement)
@@ -105,6 +108,7 @@ Galera provides synchronous multi-master replication via the WSREP API:
 - **Quorum**: Cluster requires a majority of nodes to operate (3 nodes tolerate 1 failure)
 - **SST (State Snapshot Transfer)**: Full data copy to a joining node (mariabackup, rsync, mysqldump)
 - **IST (Incremental State Transfer)**: Partial transfer of missed writesets from GCache
+- **Packaging**: from 12.3, install `mariadb-server-galera` (pulls `galera-4`); Galera support is no longer in the base server package
 - **GCache**: Ring buffer on each node storing recent writesets for IST
 - **Flow Control**: Throttles the cluster when a node falls behind (monitored via `wsrep_flow_control_paused`)
 - **Certification**: Deterministic conflict detection; all nodes independently reach the same commit/abort decision
@@ -127,6 +131,7 @@ MaxScale is MariaDB's intelligent database proxy:
 - **Query filtering**: Masking, firewall, tee (duplicate queries)
 - **Monitoring**: Health checks for Galera, replication, and server states
 - Key routers: ReadWriteSplit, ReadConnRoute, SchemaRouter
+- **MaxScale 26.10 does not start without a license key** (`license_key` under `[maxscale]`); read its upgrade notes before upgrading from 25.10 or earlier
 
 ## Key Differences from MySQL
 
@@ -140,7 +145,7 @@ Understanding these differences is critical when migrating from MySQL or working
 | **System versioning** | Native temporal tables (`WITH SYSTEM VERSIONING`) | Not available natively |
 | **Oracle compatibility** | SQL_MODE=ORACLE for PL/SQL syntax, ROWNUM, sequences | Limited Oracle compatibility |
 | **Binary log encryption** | Uses its own encryption format; not compatible with MySQL | Different encryption format |
-| **Authentication** | Default: unix_socket + ed25519/mysql_native_password | Default: caching_sha2_password (8.0+) |
+| **Authentication** | Default: unix_socket / mysql_native_password; ed25519, PARSEC and caching_sha2_password are optional plugins | Default: caching_sha2_password (8.0+) |
 | **Optimizer** | Truly cost-based (11.4+), rule-based elements in older versions | Cost-based with heuristics |
 | **CHECK constraints** | Enforced (10.2+) | Enforced (8.0.16+), ignored in earlier versions |
 
@@ -165,16 +170,15 @@ SELECT * FROM products FOR SYSTEM_TIME ALL;
 
 MariaDB has been transitioning command-line tool names from `mysql*` to `mariadb*`:
 
-| Old Name | New Name | Status |
-|---|---|---|
-| `mysql` | `mariadb` | Symlinked; prefer `mariadb` |
-| `mysqldump` | `mariadb-dump` | Symlinked; prefer `mariadb-dump` |
-| `mysqladmin` | `mariadb-admin` | Symlinked; prefer `mariadb-admin` |
-| `mysqlbackup` | `mariadb-backup` | Different tool (Percona XtraBackup fork) |
-| `mysql_upgrade` | `mariadb-upgrade` | Symlinked |
-| `mysqld` | `mariadbd` | Symlinked |
+| Old Name | New Name |
+|---|---|
+| `mysql` | `mariadb` |
+| `mysqldump` | `mariadb-dump` |
+| `mysqladmin` | `mariadb-admin` |
+| `mysql_upgrade` | `mariadb-upgrade` |
+| `mysqld` | `mariadbd` |
 
-The old names remain as symlinks but may be removed in future versions. Always use the `mariadb*` names in new scripts and documentation.
+`mariadb-backup` is MariaDB's own physical backup tool (forked from Percona XtraBackup). Old `mysql*` names are symlinks that newer packaging no longer installs by default (current 11.8 and 12.3 container images have none; RPM systems offer `MariaDB-client-compat`). Always use the `mariadb*` names.
 
 ## Query Optimization
 
@@ -195,9 +199,9 @@ Key fields in the output:
 
 Compare `rows` (estimated) with `r_rows` (actual) to detect stale statistics.
 
-### Optimizer Hints (12.x+)
+### Optimizer Hints (12.0+)
 
-MariaDB 12.x introduces MySQL-compatible optimizer hints:
+MariaDB added MySQL-compatible optimizer hints in 12.0 and 12.1, so 12.3 is the first LTS with them:
 
 ```sql
 SELECT /*+ JOIN_INDEX(t1, idx_col1) */ * FROM t1 WHERE col1 = 1;
@@ -213,7 +217,7 @@ SELECT /*+ GROUP_INDEX(t1, idx_grp) */ col1, COUNT(*) FROM t1 GROUP BY col1;
 | **Hash** | Equality lookups in MEMORY engine | MEMORY only (InnoDB uses adaptive hash internally) |
 | **R-tree** | Spatial data (GEOMETRY types) | InnoDB (limited), MyISAM |
 | **Full-text** | Natural language text search | InnoDB (10.0.15+), Aria, MyISAM |
-| **VECTOR** | Vector similarity search (11.8+) | InnoDB |
+| **VECTOR** | Vector similarity search (11.7+; in LTS from 11.8) | InnoDB and other engines |
 
 ## Common Pitfalls
 
@@ -221,27 +225,28 @@ SELECT /*+ GROUP_INDEX(t1, idx_grp) */ col1, COUNT(*) FROM t1 GROUP BY col1;
 
 2. **GTID incompatibility** -- MariaDB and MySQL GTIDs are completely different formats. You cannot use MySQL GTID-based replication to replicate to/from MariaDB. Plan for a clean cutover.
 
-3. **Config variable cleanup on upgrades** -- Removed variables in newer versions cause startup failures. Always review release notes before upgrading. Run `mariadbd --help --verbose 2>&1 | grep -i warning` after upgrade to find deprecated variables.
+3. **Config variable cleanup on upgrades** -- Removed variables in newer versions cause startup failures. Always review release notes before upgrading. Unknown options stop startup; many retired ones only log a "was removed" warning and do nothing. Run `mariadbd --help --verbose 2>&1 | grep -i warning` with the new binary and clean both up.
 
 4. **Galera: Missing primary keys** -- Tables without a primary key cause performance degradation and unpredictable behavior in Galera Cluster. Always define explicit primary keys.
 
 5. **Thread pool misconfiguration** -- Setting `thread_pool_size` too high negates the benefit. Keep it at or near CPU core count. Setting `thread_pool_stall_limit` too low causes unnecessary thread creation.
 
-6. **Not running ANALYZE TABLE** -- The optimizer relies on index statistics. After bulk loads or significant data changes, run `ANALYZE TABLE` to update cardinality estimates. This is especially critical after upgrading to 11.4+ due to the optimizer rewrite.
+6. **Not running ANALYZE TABLE** -- The optimizer relies on index statistics. After bulk loads or significant data changes, run `ANALYZE TABLE` to update cardinality estimates. This is especially critical after upgrading to 11.0+ (new cost model).
 
 7. **Large transactions in Galera** -- Transactions modifying more than ~128K rows generate large writesets that stall the entire cluster during certification. Break large operations into batches.
 
-8. **Assuming MySQL documentation applies** -- MariaDB has diverged significantly from MySQL since 5.5. Always reference MariaDB Knowledge Base (mariadb.com/kb) rather than MySQL documentation for features introduced after the fork.
+8. **Assuming MySQL documentation applies** -- MariaDB has diverged significantly from MySQL since 5.5. Always reference the MariaDB documentation (mariadb.com/docs) rather than MySQL documentation for features introduced after the fork.
 
 ## Version-specific guidance
 
-| Version | Status | Key Feature | Reference |
+| Version | Status (Dec 2026) | Key Feature | Reference |
 |---|---|---|---|
-| **MariaDB 12.x** | Rolling release (current) | Optimizer hints, Oracle syntax, rolling model | `references/versions/12.x.md` |
-| **MariaDB 11.8** | LTS (3-year, EOL ~Jun 2028) | VECTOR type, Y2038 fix, utf8mb4 default | `references/versions/11.8.md` |
-| **MariaDB 11.4** | LTS (5-year, EOL Jan 2033) | Cost-based optimizer rewrite, JSON_SCHEMA_VALID | `references/versions/11.4.md` |
-| **MariaDB 10.11** | LTS (EOL Feb 2028) | password_reuse_check, NATURAL_SORT_KEY, perf boost | `references/versions/10.11.md` |
-| **MariaDB 10.6** | LTS (EOL Jul 2026) | Atomic DDL, JSON_TABLE, Oracle compat | `references/versions/10.6.md` |
+| **MariaDB 13.x** | Rolling (13.1 GA, 13.2 RC) | UPDATE ... RETURNING, DENY, `utf8` = utf8mb4 (13.1) | `references/versions/13.x.md` |
+| **MariaDB 12.3** | LTS to June 2029 | XMLTYPE, caching_sha2_password, optimizer hints | `references/versions/12.x.md` |
+| **MariaDB 11.8** | LTS to June 2028 | VECTOR, TIMESTAMP to 2106, utf8mb4 default | `references/versions/11.8.md` |
+| **MariaDB 11.4** | LTS to May 2029 | New cost model (11.0), JSON_SCHEMA_VALID, auto TLS | `references/versions/11.4.md` |
+| **MariaDB 10.11** | LTS to February 2028 | NATURAL_SORT_KEY, GRANT TO PUBLIC | `references/versions/10.11.md` |
+| **MariaDB 10.6** | EOL July 2026 (final 10.6.28) | Atomic DDL, JSON_TABLE | `references/versions/10.6.md` |
 
 ## Official Vendor Sources
 Cite and fetch only these domains for MariaDB; anything else needs owner vetting.
@@ -251,7 +256,7 @@ Cite and fetch only these domains for MariaDB; anything else needs owner vetting
 
 ## Post-Quantum Cryptography (PQC)
 
-**Status (vendor docs, 2026-12-04):** MariaDB docs silent; AWS lists RDS for MariaDB 12.3.3+ as PQ-capable (opt-in). Self-managed PQ depends on an OpenSSL 3.5+ build.
+**Status (vendor docs, December 2026):** MariaDB docs silent; AWS lists RDS for MariaDB 12.3.3+ as PQ-capable (opt-in). Self-managed PQ depends on an OpenSSL 3.5+ build.
 
 - Check `version_ssl_library` before planning PQC.
 - Encrypt Aria, binlogs and temp files, not only InnoDB.

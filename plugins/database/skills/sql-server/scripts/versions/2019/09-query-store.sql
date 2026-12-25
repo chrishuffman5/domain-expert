@@ -46,7 +46,7 @@ FROM sys.database_query_store_options AS qso;
 =============================================================================*/
 ;WITH RecentStats AS (
     SELECT
-        qrs.query_id,
+        qsp.query_id,
         qrs.plan_id,
         qrs.runtime_stats_interval_id,
         qrs.avg_cpu_time,
@@ -60,13 +60,15 @@ FROM sys.database_query_store_options AS qso;
         rsi.start_time                      AS interval_start,
         rsi.end_time                        AS interval_end,
         ROW_NUMBER() OVER (
-            PARTITION BY qrs.query_id, qrs.plan_id
+            PARTITION BY qsp.query_id, qrs.plan_id
             ORDER BY rsi.start_time DESC
         )                                   AS recent_rank
     FROM sys.query_store_runtime_stats AS qrs
+    INNER JOIN sys.query_store_plan AS qsp
+        ON qrs.plan_id = qsp.plan_id
     INNER JOIN sys.query_store_runtime_stats_interval AS rsi
         ON qrs.runtime_stats_interval_id = rsi.runtime_stats_interval_id
-    WHERE rsi.start_time >= DATEADD(DAY, -7, GETDATE())
+    WHERE rsi.start_time >= DATEADD(DAY, -7, SYSUTCDATETIME())
 )
 SELECT TOP 30
     q.query_id,

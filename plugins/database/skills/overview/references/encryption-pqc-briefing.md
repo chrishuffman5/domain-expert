@@ -18,7 +18,7 @@
 1. **Storage encryption is AES everywhere. Mode and key length vary.** Two documented defaults are below AES-256: ScyllaDB (AES-128, CBC) and ClickHouse encrypted disks (AES-128, CTR). DuckDB is the only engine here whose documented default for file encryption is an authenticated mode (AES-256-GCM). MongoDB offers GCM on Linux only.
 2. **In the documentation read, nine engines have no native storage encryption:** PostgreSQL core, self-hosted TimescaleDB, Redis, Neo4j, self-managed Elasticsearch, self-managed OpenSearch, Druid, InfluxDB (OSS v2 and InfluxDB 3), and the SQLite core. Memcached is in-memory. Cassandra's transparent data encryption covers only commit logs and hints, not SSTables. All of these depend on volume or cloud-storage encryption.
 3. **Asymmetric keys sit in the storage path mainly in the Microsoft stack.** SQL Server protects the TDE database encryption key with a certificate or asymmetric key. Always Encrypted wraps column keys with RSA-OAEP. Cosmos DB and Synapse customer-managed keys are RSA keys in Azure Key Vault. Elsewhere, the key hierarchies that state a key type are symmetric (MySQL, MariaDB, Oracle, and the AWS services that name one).
-4. **TLS 1.2 is the common floor. TLS 1.3 is widely available but is rarely the enforced minimum.** Several engines still ship with encryption off for some traffic: Druid (TLS port off, plaintext port on), Cassandra (internode encryption `none`), Redshift (`require_SSL` false), Databricks (worker-to-worker traffic), and DuckDB Quack on local URIs.
+4. **TLS 1.2 is the common floor. TLS 1.3 is widely available but is rarely the enforced minimum.** Several engines still ship with encryption off for some traffic: Druid (TLS port off, plaintext port on), Cassandra (internode encryption `none`), Databricks (worker-to-worker traffic), and DuckDB Quack on local URIs.
 5. **Post-quantum key exchange is documented today for a short list:** MySQL 26.7, Oracle AI Database 26ai, and DynamoDB endpoints. PostgreSQL 18+ and MariaDB 12.3.3+ are listed by AWS as PQ-capable on RDS. Google documents ML-KEM inside its internal service-to-service layer. No vendor statement was found for the other engines.
 6. **The TLS stack decides each engine's upgrade path.** OpenSSL-based engines (PostgreSQL, MySQL, MariaDB, MongoDB on Linux, Redis, Memcached, ClickHouse, DuckDB httpfs) can pick up hybrid key exchange once built against OpenSSL 3.5+, subject to each engine's own group settings. JVM-based engines (Cassandra, Elasticsearch, OpenSearch, Druid, Neo4j) depend on the JDK: hybrid key exchange (JEP 527) is on by default in JDK 27+ and 25.0.5+. The rest are provider-managed.
 
@@ -86,7 +86,7 @@
 | **InfluxDB** | InfluxDB 3: minimum `tls-1.2` (default) or `tls-1.3`. Cloud Dedicated: minimum 1.2 | `--tls-cert`, `--tls-key` | TLS must be enabled on OSS | None found |
 | **Snowflake** | TLS 1.2 (strong suites) and 1.3 | Drivers support 1.2 to 1.3 | | None found |
 | **BigQuery** | Not stated on page read | Google edge uses BoringSSL. Internal traffic uses ALTS, AES-128-GCM by default | | Internal ALTS handshake uses a combined elliptic-curve and quantum-safe exchange, ML-KEM among the algorithms. Client-to-edge not stated on page |
-| **Redshift** | Not stated | ACM certificates. ECDHE supported. FIPS mode via `use_fips_ssl` | **`require_SSL` is false by default** | Not listed by AWS |
+| **Redshift** | Not stated | ACM certificates. ECDHE supported. FIPS mode via `use_fips_ssl` | `require_ssl` is true by default in new default parameter groups; check existing clusters | Not listed by AWS |
 | **Synapse** | Minimum TLS 1.2; 1.3 not mentioned | TDS over TLS | | None found |
 | **Databricks** | Not stated | Optional init script: AES-256 over TLS 1.3 between workers. Listed instance families encrypt automatically | **Worker-to-worker traffic unencrypted by default** | None found |
 
@@ -110,13 +110,6 @@
 - **Databricks:** the encryption overview page says the worker init script uses AES-128; the dedicated page says AES-256. The dedicated page is used here.
 - **Java:** one third-party test reported Amazon Corretto 27 negotiating X25519MLKEM768, while the JEP page lists no release. Treat JVM support as unconfirmed.
 - **"None found" for PQ status** means no statement on the pages read. A dedicated vendor search was run only for AWS, Oracle, Snowflake, and DuckDB.
-
-## Observations about the `database` plugin (at time of writing)
-
-Resolved in the same change that added this file: ElastiCache in-transit claim, Cassandra static-RSA cipher example, InfluxDB 3 native TLS, and a per-engine `references/encryption.md` for every engine skill. DuckDB 1.4 LTS status is corrected by the DuckDB 2.0 refresh (PR #39).
-
-Still open:
-- **Version coverage trails current vendor docs** for PostgreSQL (plugin 14 to 18; docs now 19), MySQL (8.0, 8.4, 9.x; manual now 26.x), MongoDB (6.0 to 8.0; docs now 9.0), ScyllaDB (2025.1, 2026.1; docs now 2026.4), and Redis (up to 8.0; docs reference 8.12).
 
 ## Sources
 

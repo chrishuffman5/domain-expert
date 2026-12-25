@@ -40,7 +40,7 @@ ALTER DATABASE OPEN;
 ### PGA Sizing
 
 - `PGA_AGGREGATE_TARGET`: Advisory target — Oracle distributes among work areas
-- `PGA_AGGREGATE_LIMIT`: Hard ceiling (default 2x PGA_AGGREGATE_TARGET or 200% physical memory)
+- `PGA_AGGREGATE_LIMIT`: Hard ceiling; set explicitly rather than relying on the derived default
 - Monitor: `V$PGA_TARGET_ADVICE` — look for "optimal" executions vs. "one-pass"/"multi-pass"
 - Target >95% optimal executions in `V$PGASTAT`
 - For large ETL/sort workloads, explicitly size higher
@@ -69,7 +69,7 @@ Unified Auditing consolidates all audit trails into a single `UNIFIED_AUDIT_TRAI
 - Create policies: `CREATE AUDIT POLICY`, `AUDIT POLICY ... BY ...`
 - Built-in policies: `ORA_SECURECONFIG`, `ORA_LOGON_FAILURES`
 - Purge old records: `DBMS_AUDIT_MGMT.CLEAN_AUDIT_TRAIL`
-- Traditional auditing is desupported in 23ai
+- Traditional auditing is desupported from 23ai (including 26ai)
 
 ## Optimizer Statistics (DBMS_STATS)
 
@@ -170,5 +170,5 @@ END;
 ```
 
 - View baselines: `DBA_SQL_PLAN_BASELINES`
-- SPM supersedes stored outlines (deprecated) and SQL profiles
+- SPM supersedes stored outlines (deprecated)
 - Combine with SQL Quarantine (19c+) to block known-bad plans

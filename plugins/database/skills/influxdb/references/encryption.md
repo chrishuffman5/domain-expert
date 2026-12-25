@@ -10,7 +10,7 @@
 ## Transport encryption
 
 - **InfluxDB 3: native TLS** via `--tls-cert` / `--tls-key` (`INFLUXDB3_TLS_CERT`, `INFLUXDB3_TLS_KEY`), and `--tls-minimum-version` `tls-1.2` (default) or `tls-1.3`. A reverse proxy is no longer required.
-- OSS v2: `--tls-cert` / `--tls-key`, plus `tls-min-version` and `tls-strict-ciphers`.
+- OSS v2: `--tls-cert` / `--tls-key`, plus `tls-min-version` (default `1.2`) and `tls-strict-ciphers`.
 - TLS must be enabled on OSS; it is off unless configured. Cloud Dedicated: minimum TLS 1.2.
 
 ```bash
@@ -29,7 +29,7 @@ influxdb3 serve --tls-cert /etc/influxdb3/cert.pem --tls-key /etc/influxdb3/key.
 
 ## Verification gaps
 
-- TLS library not confirmed. OSS v2 `tls-min-version` / `tls-strict-ciphers` defaults not retrieved.
+- TLS library not confirmed.
 
 ## Sources
 

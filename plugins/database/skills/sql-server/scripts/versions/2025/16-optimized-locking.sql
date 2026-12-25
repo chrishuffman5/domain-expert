@@ -371,11 +371,11 @@ ORDER BY total_wait_ms DESC;
 SELECT
     'LAQ Feedback Summary'                          AS section,
     COUNT(*)                                        AS total_laq_feedback_plans,
-    SUM(CASE WHEN pf.state_desc = 'ACTIVE' THEN 1 ELSE 0 END)
+    SUM(CASE WHEN pf.state_desc IN ('FEEDBACK_VALID', 'VERIFICATION_PASSED') THEN 1 ELSE 0 END)
                                                     AS active_count,
-    SUM(CASE WHEN pf.state_desc = 'PENDING' THEN 1 ELSE 0 END)
+    SUM(CASE WHEN pf.state_desc IN ('PENDING_VALIDATION', 'IN_VALIDATION') THEN 1 ELSE 0 END)
                                                     AS pending_count,
-    SUM(CASE WHEN pf.state_desc = 'REVERTED' THEN 1 ELSE 0 END)
+    SUM(CASE WHEN pf.state_desc IN ('FEEDBACK_INVALID', 'VERIFICATION_REGRESSED') THEN 1 ELSE 0 END)
                                                     AS reverted_count
 FROM sys.query_store_plan_feedback AS pf
 WHERE pf.feature_id = 4;

@@ -192,6 +192,18 @@ SELECT create_hypertable('high_volume_metrics', 'time',
 
 ## Compression Configuration
 
+The columnstore (hypercore) API replaced the compression API in TimescaleDB 2.18; the old names below still work.
+
+| Old | Current |
+|---|---|
+| `timescaledb.compress` | `timescaledb.enable_columnstore` |
+| `timescaledb.compress_segmentby` / `compress_orderby` | `timescaledb.segmentby` / `timescaledb.orderby` |
+| `add_compression_policy()` | `CALL add_columnstore_policy(..., after => ...)` |
+| `compress_chunk()` / `decompress_chunk()` | `CALL convert_to_columnstore()` / `CALL convert_to_rowstore()` |
+| `hypertable_compression_stats()` | `hypertable_columnstore_stats()` |
+
+Hypertables created with `CREATE TABLE ... WITH (timescaledb.hypertable)` get the columnstore and a policy automatically; check `timescaledb_information.jobs` before adding another.
+
 ### Segment-By Selection
 
 **Rule: Choose segment-by columns that appear in your most common WHERE clauses.**
@@ -240,8 +252,8 @@ SELECT add_compression_policy('readings', INTERVAL '30 days');   -- conservative
 **Timing considerations:**
 - Compress after the "write window" closes (no more INSERTs/UPDATEs expected)
 - Compression locks the chunk during the operation (brief, but blocks writes to that chunk)
-- If you INSERT into compressed chunks (2.11+), data goes to a staging area and recompression is needed later
-- Policy runs every 12 hours by default; adjust with `alter_job`
+- Rows inserted into a compressed chunk stay in rowstore until the policy recompresses it
+- Adjust the policy schedule with `alter_job`
 
 ### Verifying Compression Ratios
 
@@ -275,7 +287,7 @@ ORDER BY chunk_name;
 ```sql
 -- Aggressive refresh (low latency, higher resource usage)
 SELECT add_continuous_aggregate_policy('sensor_hourly',
-    start_offset    => INTERVAL '2 hours',   -- re-materialize last 2 hours
+    start_offset    => INTERVAL '3 hours',   -- window must span at least two buckets
     end_offset      => INTERVAL '30 minutes', -- don't touch very recent data
     schedule_interval => INTERVAL '30 minutes');
 
@@ -289,7 +301,7 @@ SELECT add_continuous_aggregate_policy('sensor_hourly',
 **Parameter guidance:**
 | Parameter | Purpose | Guidance |
 |---|---|---|
-| `start_offset` | How far back to look for changes | >= 2x the time_bucket size; wider if late data arrives |
+| `start_offset` | How far back to look for changes | `start_offset - end_offset` must cover at least two buckets; wider for late data |
 | `end_offset` | Don't materialize data newer than this | >= 1 time_bucket; prevents materializing incomplete buckets |
 | `schedule_interval` | How often the refresh job runs | Trade-off between freshness and resource usage |
 
@@ -460,22 +472,20 @@ ALTER TABLE readings SET (
 timescaledb.max_background_workers = 8  # default 16; set based on policy count
 
 # Telemetry (optional, disable in air-gapped environments)
-timescaledb.telemetry_level = 'basic'   # off | basic | full
+timescaledb.telemetry_level = 'basic'   # off | no_functions | basic
 
 # License
-timescaledb.license = 'timescale'       # 'apache' for OSS-only features
-
-# Insert batch size (for COPY-like performance on multi-row INSERTs)
-timescaledb.max_insert_batch_size = 1000
+timescaledb.license = 'timescale'       # 'apache' disables TSL features (columnstore, caggs, policies)
 ```
 
 ### Connection Pooling
 
-TimescaleDB background workers consume connections. Account for them in max_connections and pool sizing:
+TimescaleDB background workers come out of `max_worker_processes`, not the client connection pool. Size both:
 
 ```
 # Total connections needed:
-# application_connections + timescaledb.max_background_workers + superuser_reserved + monitoring
+# application_connections + superuser_reserved + monitoring
+# max_worker_processes >= timescaledb.max_background_workers + max_parallel_workers + other workers
 max_connections = 200
 
 # Use pgBouncer or pgpool-II for connection pooling
@@ -602,7 +612,7 @@ psql -c "\COPY readings FROM 'data.csv' CSV HEADER"
 |---|---|---|
 | Chunk count per hypertable | `timescaledb_information.chunks` | > 5,000 |
 | Compression ratio | `hypertable_compression_stats()` | < 50% |
-| Job failure count | `timescaledb_information.job_stats` | consecutive_failures > 3 |
+| Job failures | `timescaledb_information.job_stats` | `last_run_status = 'Failed'` or rising `total_failures` |
 | Data freshness | Latest chunk range_end | > 2x expected ingest interval |
 | Disk usage growth | `pg_database_size()` over time | > 80% disk capacity |
 | Connection count | `pg_stat_activity` | > 80% max_connections |
@@ -630,7 +640,7 @@ GROUP BY hypertable_name;
 -- Job health
 SELECT NOW() AS time,
        j.proc_name, j.hypertable_name,
-       js.last_run_status, js.consecutive_failures
+       js.last_run_status, js.total_failures
 FROM timescaledb_information.job_stats js
 JOIN timescaledb_information.jobs j ON js.job_id = j.job_id;
 ```
@@ -669,18 +679,24 @@ GRANT EXECUTE ON ALL FUNCTIONS IN SCHEMA public TO tsdb_admin;
 
 ### Row-Level Security
 
-```sql
--- Multi-tenant isolation using RLS
-ALTER TABLE readings ENABLE ROW LEVEL SECURITY;
+Row security and the columnstore are mutually exclusive on a hypertable: `ENABLE ROW LEVEL SECURITY` fails when the columnstore is enabled, and the reverse. `CREATE TABLE ... WITH (timescaledb.hypertable)` enables the columnstore by default. Use RLS only on rowstore-only hypertables:
 
-CREATE POLICY tenant_isolation ON readings
+```sql
+-- Multi-tenant isolation on a hypertable without columnstore
+CREATE TABLE tenant_readings (
+    time TIMESTAMPTZ NOT NULL, tenant_id INTEGER NOT NULL, value DOUBLE PRECISION
+);
+SELECT create_hypertable('tenant_readings', by_range('time'));
+ALTER TABLE tenant_readings ENABLE ROW LEVEL SECURITY;
+
+CREATE POLICY tenant_isolation ON tenant_readings
     USING (tenant_id = current_setting('app.tenant_id')::integer);
 
--- Application sets tenant context per connection
 SET app.tenant_id = '42';
-SELECT * FROM readings WHERE time > NOW() - INTERVAL '1 hour';
--- Only returns rows where tenant_id = 42
+SELECT * FROM tenant_readings WHERE time > NOW() - INTERVAL '1 hour';
 ```
+
+When you need both, isolate tenants with views or separate schemas.
 
 ### SSL/TLS
 
@@ -707,7 +723,7 @@ wal_level = replica
 max_wal_senders = 5
 wal_keep_size = '1GB'     # PG 13+
 
-# Standby: recovery.conf / postgresql.conf (PG 12+)
+# Standby: postgresql.conf plus an empty standby.signal file
 primary_conninfo = 'host=primary_ip port=5432 user=replicator'
 hot_standby = on
 ```
@@ -758,14 +774,16 @@ pgbackrest --stanza=timescale restore \
 ### pg_dump Considerations
 
 - `pg_dump` includes all chunk data and TimescaleDB catalog tables
-- Compressed chunks are dumped in compressed form (efficient)
-- On restore, TimescaleDB extension must be created first
-- Large databases: use `pg_dump -j <workers>` for parallel dump
+- Compressed chunks are dumped without decompressing them first
+- On restore, create the extension, then run `timescaledb_pre_restore()` before and `timescaledb_post_restore()` after `pg_restore`
+- Never use `pg_restore -j`: it does not restore the TimescaleDB catalogs correctly (`pg_dump -j` is fine)
 
 ```bash
 # Parallel dump (8 workers)
 pg_dump -Fd -j 8 -f /backup/timescale_dump mydb
 
-# Restore
-pg_restore -d mydb -j 8 /backup/timescale_dump
+# Restore (single-threaded)
+psql -d mydb -c "CREATE EXTENSION IF NOT EXISTS timescaledb;" -c "SELECT timescaledb_pre_restore();"
+pg_restore -d mydb -Fd /backup/timescale_dump
+psql -d mydb -c "SELECT timescaledb_post_restore();"
 ```

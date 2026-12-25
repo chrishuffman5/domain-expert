@@ -88,27 +88,21 @@ BEGIN
 END;
 
 /*──────────────────────────────────────────────────────────────────────────────
-  Section 3: Ledger Table Column Mappings — NEW in 2022
-  Shows the system-generated columns for ledger tracking.
+  Section 3: Ledger Column History and Hidden Ledger Columns — NEW in 2022
+  sys.ledger_column_history records column creation and drops on ledger tables.
 ──────────────────────────────────────────────────────────────────────────────*/
-IF EXISTS (SELECT 1 FROM sys.all_objects WHERE name = 'ledger_table_history' AND type = 'V')
+IF EXISTS (SELECT 1 FROM sys.all_objects WHERE name = 'ledger_column_history' AND type = 'V')
 BEGIN
     SELECT
         OBJECT_SCHEMA_NAME(lc.object_id)            AS schema_name,
         OBJECT_NAME(lc.object_id)                   AS table_name,
-        c.name                                      AS column_name,
-        lc.column_type_desc                         AS ledger_column_type,      -- NEW in 2022
-        TYPE_NAME(c.user_type_id)                   AS data_type,
-        c.is_hidden                                 AS is_hidden_column
+        lc.column_name,
+        lc.operation_type_desc,
+        lc.transaction_id,
+        lc.sequence_number
     FROM sys.ledger_column_history AS lc                                        -- NEW in 2022
-    INNER JOIN sys.columns AS c
-        ON lc.object_id = c.object_id
-       AND lc.column_id = c.column_id
-    ORDER BY schema_name, table_name, lc.column_type_desc;
-END
-ELSE
-BEGIN
-    -- Alternative: check for ledger-related hidden columns
+    ORDER BY schema_name, table_name, lc.transaction_id, lc.sequence_number;
+
     SELECT
         OBJECT_SCHEMA_NAME(c.object_id)             AS schema_name,
         OBJECT_NAME(c.object_id)                    AS table_name,
@@ -119,8 +113,7 @@ BEGIN
     FROM sys.columns AS c
     INNER JOIN sys.tables AS t
         ON c.object_id = t.object_id
-    WHERE c.is_hidden = 1
-      AND t.ledger_type IS NOT NULL
+    WHERE c.generated_always_type_desc <> 'NOT_APPLICABLE'
       AND t.ledger_type > 0
     ORDER BY schema_name, table_name, c.column_id;
 END;
@@ -136,7 +129,7 @@ BEGIN
     SELECT TOP (100)
         transaction_id,
         block_id,
-        transact_id,
+        transaction_ordinal,
         commit_time,
         principal_name                              AS committed_by,
         table_hashes                                AS table_hashes_json
@@ -172,11 +165,10 @@ BEGIN
         block_size,
         transactions_root_hash,
         previous_block_hash,
-        block_hash,
         CASE
             WHEN previous_block_hash IS NOT NULL THEN 'Chained'
             WHEN block_id = 0                    THEN 'Genesis block'
-            ELSE 'Unchained (investigate)'
+            ELSE 'No previous hash (investigate unless first block)'
         END                                         AS chain_status
     FROM sys.database_ledger_blocks                                             -- NEW in 2022
     ORDER BY block_id DESC;

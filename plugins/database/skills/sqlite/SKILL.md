@@ -1,12 +1,28 @@
 ---
 name: sqlite
 description: "SQLite technology expert. Deep expertise in embedded database design, WAL mode, FTS5, JSON support, window functions, virtual tables, and application integration. WHEN: \"SQLite\", \"sqlite3\", \".sqlite\", \"WAL mode\", \"FTS5\", \"PRAGMA\", \"sqlite3_\", \"ATTACH DATABASE\", \"virtual table\", \"SQLite JSON\", \"STRICT tables\", \"SQLite WASM\", \"litestream\", \"rqlite\"."
-license: Public Domain
+license: MIT
 ---
 
 # SQLite
 
-This skill covers SQLite, the most widely deployed database engine in the world. It covers SQLite internals, B-tree storage, WAL mode, the PRAGMA system, FTS5 full-text search, JSON functions, virtual tables, STRICT tables, and embedded deployment across every major platform. The current stable release is **SQLite 3.51.3** (2026-03-13). Version 3.52.0 was withdrawn for backwards-compatibility rework and will be replaced by 3.53.0.
+This skill covers SQLite, the most widely deployed database engine in the world. It covers SQLite internals, B-tree storage, WAL mode, the PRAGMA system, FTS5 full-text search, JSON functions, virtual tables, STRICT tables, and embedded deployment across every major platform. 
+
+**Current release: SQLite 3.55.0 (2026-12-07), as of December 2026.** Check the running library with `SELECT sqlite_version();` because operating systems and language runtimes often bundle much older builds.
+
+**WAL-reset corruption bug:** 3.7.0 through 3.51.2 can corrupt a WAL database when two or more connections write or checkpoint at the same instant. Upgrade to 3.51.3 or later, or to the 3.44.6 or 3.50.7 backports (https://sqlite.org/wal.html).
+
+## Recent Changes (3.50 to 3.55)
+
+| Version | Notable changes |
+|---|---|
+| **3.55.0** (2026-12-07) | `SQLITE_LIMIT_CTES`; JSON accepts integers too large for 64 bits (read as floating point); `integrity_check`/`quick_check` catch more damage; default `SQLITE_MAX_MMAP_SIZE` raised to 64 GiB; setting FTS5 `secure-delete` on a `contentless_delete` table is now an error; CLI `.safe` mode and new `.check` options |
+| **3.54.0** (2026-10-09) | CLI shows column headers by default and drops the `go` and `/` terminators; `.diskused` added, `sqlite3_analyzer` deprecated; more date `end of` modifiers; Windows Vista or later required (3.54.1 fixes a 32-bit heap overflow) |
+| **3.53.0** (2026-04-09) | `ALTER TABLE` can add/remove `NOT NULL` and `CHECK` constraints; `REINDEX EXPRESSIONS`; `json_array_insert()`; reworked CLI `.mode`; floating-point text conversion now rounds to 17 significant digits (was 15) |
+| **3.51.0** (2025-11-04) | `jsonb_each`/`jsonb_tree`; `PRAGMA wal_checkpoint=NOOP`; `carray` and `percentile` in the amalgamation (disabled by default); CLI timer shows microseconds |
+| **3.50.0** (2025-05-29) | `unistr()`, `sqlite3_setlk_timeout()`, `sqlite3_rsync` no longer requires WAL mode |
+
+3.52.0 was withdrawn; do not target it. Full log: https://sqlite.org/changes.html
 
 ## How to Approach Tasks
 
@@ -75,7 +91,7 @@ SQLite supports two journaling approaches for crash recovery and concurrency:
 - Before modifying a page, the original content is copied to a separate journal file
 - On COMMIT, the journal is deleted (or truncated/zeroed depending on `journal_mode`)
 - On crash, the journal is replayed to restore the original database
-- Readers block writers, writers block readers
+- Readers and a committing writer block each other
 
 **Write-Ahead Log (WAL):**
 - New versions of modified pages are appended to a WAL file (`database-wal`)
@@ -88,9 +104,6 @@ SQLite supports two journaling approaches for crash recovery and concurrency:
 ```sql
 -- Enable WAL mode (persistent -- survives close/reopen)
 PRAGMA journal_mode = WAL;
-
--- Enable WAL2 mode (experimental, reduces checkpoint stalls)
--- PRAGMA journal_mode = WAL2;
 
 -- Check current journal mode
 PRAGMA journal_mode;
@@ -106,10 +119,10 @@ PRAGMA wal_autocheckpoint = 1000;
 ```
 
 **WAL mode tradeoffs:**
-- Requires shared-memory support (not available on all network filesystems)
+- Requires shared memory, so WAL does not work over a network filesystem
 - WAL file can grow large under sustained write load without checkpointing
 - Slightly slower for write-heavy workloads on a single connection
-- Not suitable for read-only media or network filesystems without POSIX advisory locking
+- Restricted on read-only media
 
 ### Locking Model
 
@@ -202,18 +215,18 @@ PRAGMA foreign_key_check;       -- verify referential integrity
 PRAGMA cache_size = -64000;     -- 64MB page cache (negative = KB)
 PRAGMA mmap_size = 268435456;   -- memory-map up to 256MB
 PRAGMA temp_store = MEMORY;     -- temporary tables in memory
-PRAGMA synchronous = NORMAL;    -- safe with WAL mode (default FULL)
+PRAGMA synchronous = NORMAL;    -- WAL: no corruption, but power loss can drop recent commits (default FULL)
 PRAGMA journal_mode = WAL;      -- write-ahead logging
 PRAGMA busy_timeout = 5000;     -- wait up to 5 seconds on lock
 PRAGMA foreign_keys = ON;       -- enforce foreign key constraints
-PRAGMA optimize;                -- run ANALYZE on tables that need it
+PRAGMA optimize;                -- run ANALYZE where useful (long-lived: optimize=0x10002 at open)
 PRAGMA analysis_limit = 1000;   -- limit ANALYZE sampling
 ```
 
 **Compile-time options:**
 ```sql
 PRAGMA compile_options;         -- list compile-time options
--- Common options: ENABLE_FTS5, ENABLE_JSON1, ENABLE_RTREE, THREADSAFE
+-- Common options: ENABLE_FTS5, ENABLE_RTREE, ENABLE_DBSTAT_VTAB, THREADSAFE
 ```
 
 ### FTS5 Full-Text Search
@@ -300,8 +313,9 @@ SELECT * FROM json_tree('{"a":{"b":1}}');                            -- recursiv
 -- JSONB (binary JSON, 3.45+) -- faster for repeated access
 SELECT jsonb('{"name":"Alice"}');                                    -- binary representation
 SELECT jsonb_extract(jsonb_col, '$.name') FROM t;                   -- extract from JSONB
-SELECT * FROM jsonb_each(jsonb_col);                                 -- iterate JSONB (3.51+)
-SELECT * FROM jsonb_tree(jsonb_col);                                 -- recursive JSONB (3.51+)
+SELECT j.* FROM t, jsonb_each(t.jsonb_col) AS j;                     -- like json_each, containers as JSONB (3.51+)
+SELECT j.* FROM t, jsonb_tree(t.jsonb_col) AS j;                     -- recursive form (3.51+)
+SELECT json_array_insert('[1,3]', '$[1]', 2);                        -- '[1,2,3]' (3.53+)
 
 -- JSON validation
 SELECT json_valid('{"a":1}');                                        -- 1 (valid)
@@ -309,155 +323,15 @@ SELECT json_valid('not json');                                       -- 0 (inval
 SELECT json_type('{"a":1}', '$.a');                                  -- 'integer'
 ```
 
-### Window Functions
+### Window Functions, CTEs, STRICT Tables, Generated Columns, RETURNING
 
-SQLite supports all standard SQL window functions (since 3.25.0):
-
-```sql
--- Row numbering
-SELECT name, dept, salary,
-       row_number() OVER (PARTITION BY dept ORDER BY salary DESC) AS rn,
-       rank() OVER (PARTITION BY dept ORDER BY salary DESC) AS rnk,
-       dense_rank() OVER (PARTITION BY dept ORDER BY salary DESC) AS drnk,
-       ntile(4) OVER (ORDER BY salary DESC) AS quartile
-FROM employees;
-
--- Aggregate window functions
-SELECT name, dept, salary,
-       sum(salary) OVER (PARTITION BY dept) AS dept_total,
-       avg(salary) OVER (PARTITION BY dept) AS dept_avg,
-       count(*) OVER (PARTITION BY dept) AS dept_count,
-       min(salary) OVER () AS global_min,
-       max(salary) OVER () AS global_max
-FROM employees;
-
--- Running totals and moving averages
-SELECT date, amount,
-       sum(amount) OVER (ORDER BY date) AS running_total,
-       avg(amount) OVER (ORDER BY date ROWS BETWEEN 6 PRECEDING AND CURRENT ROW) AS moving_avg_7d
-FROM transactions;
-
--- Lead/Lag for comparing rows
-SELECT date, value,
-       lag(value, 1) OVER (ORDER BY date) AS prev_value,
-       lead(value, 1) OVER (ORDER BY date) AS next_value,
-       value - lag(value, 1) OVER (ORDER BY date) AS change
-FROM metrics;
-
--- First/Last/Nth value
-SELECT name, dept, salary,
-       first_value(name) OVER w AS highest_paid,
-       last_value(name) OVER w AS lowest_paid,
-       nth_value(name, 2) OVER w AS second_highest
-FROM employees
-WINDOW w AS (PARTITION BY dept ORDER BY salary DESC
-             ROWS BETWEEN UNBOUNDED PRECEDING AND UNBOUNDED FOLLOWING);
-
--- Percent rank and cumulative distribution
-SELECT name, salary,
-       percent_rank() OVER (ORDER BY salary) AS pct_rank,
-       cume_dist() OVER (ORDER BY salary) AS cume_dist
-FROM employees;
-```
-
-### CTEs and Recursive Queries
+See `references/sql-features.md` when writing analytic queries, recursive CTEs or schema with type enforcement. In short: window functions since 3.25, `RETURNING` since 3.35, `STRICT` tables since 3.37. Since 3.53 constraints can be changed in place:
 
 ```sql
--- Standard CTE
-WITH recent_orders AS (
-    SELECT * FROM orders WHERE order_date > date('now', '-30 days')
-)
-SELECT customer_id, count(*) AS cnt FROM recent_orders GROUP BY customer_id;
-
--- Multiple CTEs
-WITH
-  active AS (SELECT * FROM users WHERE active = 1),
-  orders AS (SELECT * FROM orders WHERE created > date('now', '-90 days'))
-SELECT a.name, count(o.id) FROM active a JOIN orders o ON a.id = o.user_id GROUP BY a.name;
-
--- Recursive CTE: hierarchical traversal
-WITH RECURSIVE ancestors(id, name, parent_id, depth) AS (
-    SELECT id, name, parent_id, 0 FROM categories WHERE id = 42
-    UNION ALL
-    SELECT c.id, c.name, c.parent_id, a.depth + 1
-    FROM categories c JOIN ancestors a ON c.id = a.parent_id
-)
-SELECT * FROM ancestors;
-
--- Recursive CTE: generate a series
-WITH RECURSIVE cnt(x) AS (
-    SELECT 1
-    UNION ALL
-    SELECT x + 1 FROM cnt WHERE x < 100
-)
-SELECT x FROM cnt;
-
--- Recursive CTE: date series
-WITH RECURSIVE dates(d) AS (
-    SELECT date('2026-01-01')
-    UNION ALL
-    SELECT date(d, '+1 day') FROM dates WHERE d < '2026-12-31'
-)
-SELECT d FROM dates;
-```
-
-### STRICT Tables
-
-STRICT tables enforce type checking at insertion time (since 3.37.0):
-
-```sql
--- STRICT table: type enforcement
-CREATE TABLE measurements (
-    id INTEGER PRIMARY KEY,
-    sensor_name TEXT NOT NULL,
-    value REAL NOT NULL,
-    reading_time TEXT NOT NULL,
-    raw_data BLOB,
-    flags ANY                    -- ANY type allows any value in STRICT mode
-) STRICT;
-
--- Attempting to insert wrong types raises an error
-INSERT INTO measurements (sensor_name, value, reading_time)
-VALUES (123, 'not a number', 45.6);  -- ERROR: type mismatch
-
--- Allowed types in STRICT tables: INT, INTEGER, REAL, TEXT, BLOB, ANY
-```
-
-### Generated Columns
-
-```sql
--- Stored generated column (computed at write time, stored on disk)
-CREATE TABLE products (
-    price REAL,
-    quantity INTEGER,
-    total REAL GENERATED ALWAYS AS (price * quantity) STORED
-);
-
--- Virtual generated column (computed at read time, not stored)
-CREATE TABLE people (
-    first_name TEXT,
-    last_name TEXT,
-    full_name TEXT GENERATED ALWAYS AS (first_name || ' ' || last_name) VIRTUAL
-);
-
--- Generated columns can be indexed
-CREATE INDEX idx_total ON products(total);
-```
-
-### RETURNING Clause
-
-```sql
--- INSERT with RETURNING (since 3.35.0)
-INSERT INTO users (name, email) VALUES ('Alice', 'alice@example.com')
-RETURNING id, name, created_at;
-
--- UPDATE with RETURNING
-UPDATE products SET price = price * 1.1 WHERE category = 'electronics'
-RETURNING id, name, price AS new_price;
-
--- DELETE with RETURNING
-DELETE FROM sessions WHERE expires < datetime('now')
-RETURNING user_id, session_id;
+ALTER TABLE t ALTER COLUMN c SET NOT NULL;
+ALTER TABLE t ALTER COLUMN c DROP NOT NULL;
+ALTER TABLE t ADD CONSTRAINT c_positive CHECK (c > 0);
+ALTER TABLE t DROP CONSTRAINT c_positive;
 ```
 
 ### Virtual Tables
@@ -478,15 +352,17 @@ CREATE VIRTUAL TABLE locations USING rtree(
 SELECT id FROM locations WHERE min_lat >= 40.0 AND max_lat <= 41.0
                            AND min_lon >= -74.0 AND max_lon <= -73.0;
 
--- CSV virtual table (query CSV files as tables)
-CREATE VIRTUAL TABLE csv_data USING csv(filename='data.csv', header=yes);
+-- CSV virtual table: a loadable extension (ext/misc/csv.c), not built in.
+-- Build it and .load it first, or use the CLI's .import --csv instead.
+.load ./csv
+CREATE VIRTUAL TABLE temp.csv_data USING csv(filename='data.csv', header=yes);
 SELECT * FROM csv_data WHERE column1 > 100;
 
 -- dbstat virtual table (page-level storage analysis)
 CREATE VIRTUAL TABLE IF NOT EXISTS temp.stat USING dbstat(main);
 SELECT name, sum(pgsize) AS size FROM temp.stat GROUP BY name ORDER BY size DESC;
 
--- generate_series (built-in since 3.46.0)
+-- generate_series (in the sqlite3 CLI; a library build may need the series extension)
 SELECT value FROM generate_series(1, 100);
 SELECT value FROM generate_series(1, 100, 5);  -- step by 5
 ```
@@ -501,7 +377,7 @@ See `references/advanced-usage.md#sqlite-wasm` — @sqlite.org/sqlite-wasm usage
 
 ### Ecosystem
 
-See `references/advanced-usage.md#ecosystem` — Litestream replication, rqlite distributed SQLite, Turso/libSQL, Cloudflare D1, and the sqlite3/sqlite3_analyzer/sqldiff/sqlite3_rsync tooling.
+See `references/advanced-usage.md#ecosystem` — Litestream replication, rqlite distributed SQLite, Turso/libSQL, Cloudflare D1, and the sqlite3/sqldiff/sqlite3_rsync tooling.
 
 ## When to Use SQLite
 
@@ -526,7 +402,7 @@ See `references/advanced-usage.md#ecosystem` — Litestream replication, rqlite 
 
 ## Common Pitfalls
 
-1. **Not enabling WAL mode** -- Default rollback journal blocks readers during writes. Always use `PRAGMA journal_mode = WAL` for concurrent read/write workloads.
+1. **Not enabling WAL mode** -- Default rollback journal blocks readers while a writer commits. Always use `PRAGMA journal_mode = WAL` for concurrent read/write workloads.
 
 2. **Not setting busy_timeout** -- Without a timeout, the second writer gets SQLITE_BUSY immediately. Set `PRAGMA busy_timeout = 5000` (or higher) in every connection.
 
@@ -534,7 +410,7 @@ See `references/advanced-usage.md#ecosystem` — Litestream replication, rqlite 
 
 4. **Using SQLite over a network filesystem** -- Network filesystems (NFS, SMB) often have broken locking semantics. SQLite databases should live on local storage.
 
-5. **Not running PRAGMA optimize** -- Run `PRAGMA optimize` when closing long-lived connections or periodically in applications to keep query planner statistics current.
+5. **Not running PRAGMA optimize** -- Short-lived connections: run `PRAGMA optimize` before closing. Long-lived: run `PRAGMA optimize=0x10002` at open, then `PRAGMA optimize` periodically (for example daily).
 
 6. **Holding transactions open too long** -- Long write transactions in WAL mode prevent checkpointing and cause WAL file growth. Keep transactions short.
 
@@ -550,7 +426,7 @@ See `references/advanced-usage.md#ecosystem` — Litestream replication, rqlite 
 Cite and fetch only these domains for SQLite; anything else needs owner vetting.
 - Vendor: SQLite project (Hwaci)
 - Domains: `sqlite.org`
-- Key pages: https://sqlite.org/see/doc/release/www/readme.wiki
+- Key pages: https://sqlite.org/changes.html, https://sqlite.org/wal.html, https://sqlite.org/pragma.html, https://sqlite.org/see/doc/release/www/readme.wiki
 
 ## Post-Quantum Cryptography (PQC)
 
@@ -565,5 +441,7 @@ Read `references/encryption.md` for storage encryption, TLS settings, PQ status,
 Load these when you need deep knowledge for a specific area:
 
 - `references/architecture.md` -- B-tree internals, page format, WAL implementation, locking protocol, type affinity system, query planner, extension architecture. Read for "how does SQLite work internally" questions.
+- `references/sql-features.md` -- Window functions, CTEs, recursive queries, STRICT tables, generated columns, RETURNING.
+- `references/advanced-usage.md` -- ATTACH DATABASE, SQLite WASM, ecosystem tools.
 - `references/diagnostics.md` -- 100+ diagnostic commands covering PRAGMA inspection, sqlite3 CLI commands, EXPLAIN QUERY PLAN analysis, performance profiling, storage analysis, FTS5 diagnostics, lock debugging, corruption detection, and tool usage. Read when troubleshooting or investigating database state.
 - `references/best-practices.md` -- PRAGMA tuning recipes, WAL mode configuration, connection management, backup strategies, migration patterns, security hardening, schema design, and real-world troubleshooting playbooks for SQLITE_BUSY, corruption, WAL growth, and slow writes. Read for configuration and operational guidance.

@@ -6,7 +6,11 @@ license: MIT
 
 # TimescaleDB
 
-This skill covers TimescaleDB across all supported versions (2.x, currently 2.26.x). It covers hypertable architecture, chunk management, continuous aggregates, native compression (columnstore), data retention policies, time_bucket and hyperfunctions, background job scheduling, data tiering, and performance tuning. TimescaleDB is a PostgreSQL extension -- all PostgreSQL features, extensions, tooling, and ecosystem compatibility apply fully. For version-specific detail, see the matching file under `references/versions/`.
+This skill covers TimescaleDB 2.x. It covers hypertable architecture, chunk management, continuous aggregates, the columnstore (compression), data retention policies, time_bucket and hyperfunctions, background job scheduling, data tiering, and performance tuning. TimescaleDB is a PostgreSQL extension -- all PostgreSQL features, extensions, tooling, and ecosystem compatibility apply fully. For version-specific detail, see the matching file under `references/versions/`.
+
+**Current version (as of December 2026):** TimescaleDB 2.32.3 (December 10, 2026), on PostgreSQL 16, 17 and 18. PostgreSQL 15 ended with the 2.28 series; PostgreSQL 19 is not yet listed as supported. Upgrade TimescaleDB (2.32.1+, or the fixed patch of your series) before taking PostgreSQL 18.7/17.12/16.16, or every background job fails.
+
+**Editions:** hypertables are in the Apache 2 edition; columnstore, continuous aggregates and most policies need the Community edition under the Timescale License (TSL), which is free to self-host but may not be offered as a service.
 
 **Company context:** Timescale Inc. rebranded to TigerData in June 2025. The open-source extension remains named TimescaleDB. The managed cloud offering is now called Tiger Cloud (formerly Timescale Cloud).
 
@@ -22,8 +26,8 @@ This skill covers TimescaleDB across all supported versions (2.x, currently 2.26
 - "Compare TimescaleDB vs InfluxDB for time-series"
 
 **See the matching version reference when the question is version-specific:**
-- "TimescaleDB 2.25+ ColumnarIndexScan fast paths" --> `references/versions/2.x.md`
-- "TimescaleDB 2.26 vectorized time_bucket in columnar pipeline" --> `references/versions/2.x.md`
+- "What changed in TimescaleDB 2.27-2.32?" --> `references/versions/2.x.md`
+- "Upgrade from 2.28 on PostgreSQL 15" --> `references/versions/2.x.md`
 - "Migrating from multi-node (pre-2.14) to single-node" --> `references/versions/2.x.md`
 
 ## How to Approach Tasks
@@ -37,7 +41,7 @@ When you receive a request:
    - **Version-specific feature** -- See the matching `references/versions/<v>.md` file
    - **Comparison with other databases** -- see the `overview` skill
 
-2. **Determine version** -- Ask if unclear. Behavior differs across versions (e.g., real-time aggregates default changed in 2.13, multi-node removed in 2.14, ColumnarIndexScan in 2.25+).
+2. **Determine version** -- Ask if unclear. Behavior differs across versions (e.g., real-time aggregates default changed in 2.13, multi-node removed in 2.14, columnstore API names in 2.18, PostgreSQL 15 dropped in 2.29).
 
 3. **Analyze** -- Apply TimescaleDB-specific reasoning. Reference the chunk-based partitioning model, compression mechanics, continuous aggregate refresh behavior, and PostgreSQL query planner integration.
 
@@ -53,30 +57,28 @@ A hypertable is TimescaleDB's core abstraction -- a virtual table that is automa
 
 **Creating hypertables:**
 ```sql
--- Create a regular table first
+-- Declarative form: also enables the columnstore and adds a policy
 CREATE TABLE sensor_data (
     time        TIMESTAMPTZ NOT NULL,
     sensor_id   INTEGER NOT NULL,
     temperature DOUBLE PRECISION,
     humidity    DOUBLE PRECISION
+) WITH (
+    timescaledb.hypertable,                 -- tsdb. is an accepted prefix
+    timescaledb.partition_column = 'time',
+    timescaledb.segmentby = 'sensor_id',
+    timescaledb.orderby = 'time DESC'
 );
 
--- Convert to hypertable, partitioning by 'time'
-SELECT create_hypertable('sensor_data', 'time');
-
--- With explicit chunk interval (default is 7 days)
-SELECT create_hypertable('sensor_data', 'time',
-    chunk_time_interval => INTERVAL '1 day');
-
--- With space partitioning (hash partitioning on sensor_id)
-SELECT create_hypertable('sensor_data', 'time',
-    partitioning_column => 'sensor_id',
-    number_partitions => 4);
-
--- If table already has data, use migrate_data
-SELECT create_hypertable('sensor_data', 'time',
+-- Convert an existing table (migrate_data moves existing rows)
+SELECT create_hypertable('existing_table', by_range('time', INTERVAL '1 day'),
     migrate_data => true);
+
+-- Optional hash dimension
+SELECT add_dimension('existing_table', by_hash('sensor_id', 4));
 ```
+
+The older `create_hypertable('t', 'time', chunk_time_interval => ...)` signature still works. Default chunk interval: 7 days.
 
 **Chunk architecture:**
 - Each chunk is a standard PostgreSQL table stored in the `_timescaledb_internal` schema
@@ -98,7 +100,7 @@ SELECT create_hypertable('sensor_data', 'time',
 **Changing chunk intervals:**
 ```sql
 -- Change for future chunks (does NOT affect existing chunks)
-SELECT set_chunk_time_interval('sensor_data', INTERVAL '1 day');
+SELECT set_partitioning_interval('sensor_data', INTERVAL '1 day');   -- set_chunk_time_interval() is deprecated
 ```
 
 ### Continuous Aggregates
@@ -135,7 +137,7 @@ CALL refresh_continuous_aggregate('sensor_hourly',
 **Real-time aggregates:**
 - When enabled, queries combine materialized data with unmaterialized raw data from the source hypertable
 - Provides up-to-date results at the cost of some query overhead
-- **Default changed in TimescaleDB 2.13:** real-time aggregates are DISABLED by default (previously enabled)
+- **Since TimescaleDB 2.13:** real-time aggregates are disabled by default (previously enabled)
 - Toggle with: `ALTER MATERIALIZED VIEW sensor_hourly SET (timescaledb.materialized_only = false);`
 
 **Hierarchical continuous aggregates (2.9+):**
@@ -161,32 +163,33 @@ SELECT add_continuous_aggregate_policy('sensor_daily',
 ```
 
 **Hierarchical cagg constraints:**
-- The time bucket of the outer cagg must be >= and a multiple of the inner cagg bucket
+- The outer cagg's bucket must be a multiple of the inner cagg's bucket
 - Aggregation functions must be re-aggregatable (SUM, MIN, MAX, COUNT work; AVG of AVG is lossy -- use SUM(sum_val)/SUM(count_val) for exact averages)
 - Reduces computation: aggregate thousands of hourly rows instead of millions of raw rows
 
-### Compression (Columnstore)
+### Columnstore (Compression)
 
-TimescaleDB converts row-oriented PostgreSQL heap storage into a column-oriented compressed format within individual chunks. This typically achieves 90-95% compression ratios.
+The hypercore engine keeps recent data in rowstore and converts older chunks to a compressed columnstore. Since 2.18 the columnstore names below replace the compression API (`timescaledb.compress*`, `add_compression_policy`, `compress_chunk`, `decompress_chunk`); the old names remain supported.
 
-**Enabling compression:**
 ```sql
--- Enable compression on a hypertable
+-- Enable on an existing hypertable
 ALTER TABLE sensor_data SET (
-    timescaledb.compress,
-    timescaledb.compress_segmentby = 'sensor_id',
-    timescaledb.compress_orderby = 'time DESC'
+    timescaledb.enable_columnstore,
+    timescaledb.segmentby = 'sensor_id',
+    timescaledb.orderby = 'time DESC'
 );
 
--- Add automatic compression policy (compress chunks older than 7 days)
-SELECT add_compression_policy('sensor_data', INTERVAL '7 days');
+-- Convert chunks older than 7 days automatically (skip if a policy exists)
+CALL add_columnstore_policy('sensor_data', after => INTERVAL '7 days', if_not_exists => true);
 
--- Manually compress a specific chunk
-SELECT compress_chunk('_timescaledb_internal._hyper_1_42_chunk');
+-- Convert one chunk by hand, or bring it back to rowstore
+CALL convert_to_columnstore('_timescaledb_internal._hyper_1_42_chunk');
+CALL convert_to_rowstore('_timescaledb_internal._hyper_1_42_chunk');
 
--- Decompress a chunk (e.g., to INSERT/UPDATE/DELETE old data)
-SELECT decompress_chunk('_timescaledb_internal._hyper_1_42_chunk');
+SELECT * FROM hypertable_columnstore_stats('sensor_data');
 ```
+
+Row-level security cannot be combined with the columnstore.
 
 **Segment-by columns:**
 - Determines the primary access key for compressed data
@@ -209,9 +212,11 @@ SELECT decompress_chunk('_timescaledb_internal._hyper_1_42_chunk');
 | Text, other | Dictionary + LZ4 |
 | Columns with many NULLs | Run-length encoding |
 
+Adaptive Integer Compression is on by default from 2.32.
+
 **INSERT/UPDATE/DELETE on compressed data:**
-- INSERT into compressed chunks: supported since TimescaleDB 2.11 (creates a staging area in uncompressed format, merged on next recompression)
-- UPDATE/DELETE on compressed chunks: supported since TimescaleDB 2.11 (decompresses affected segments transparently)
+- INSERT into columnstore chunks works (since 2.3); new rows sit in rowstore until recompression
+- UPDATE/DELETE work since 2.11, decompressing only affected batches; `timescaledb.max_tuples_decompressed_per_dml_transaction` defaults to 100000
 - Bulk modifications on compressed chunks are slower than on uncompressed chunks
 
 ### Data Retention
@@ -239,19 +244,16 @@ SELECT remove_retention_policy('sensor_data');
 - `DELETE` creates dead tuples requiring VACUUM and causes table bloat
 - Chunk drops are O(number of chunks dropped), not O(number of rows)
 
-### Data Tiering (Tiger Cloud / Timescale Cloud)
+### Data Tiering (Tiger Cloud only)
 
-Data tiering moves older chunks from high-performance storage to cheaper object storage (S3-compatible) while keeping them queryable:
+Tiered storage moves older chunks to low-cost object storage while keeping them queryable. It is available on the Scale and Enterprise plans and is enabled per service in Tiger Console; these functions do not exist in self-hosted builds.
 
-```sql
--- Add tiering policy (move chunks older than 30 days to object storage)
+```
 SELECT add_tiering_policy('sensor_data', INTERVAL '30 days');
-
--- Manually tier a specific chunk
-SELECT tier_chunk('_timescaledb_internal._hyper_1_42_chunk');
-
--- Untier a chunk back to local storage
-SELECT untier_chunk('_timescaledb_internal._hyper_1_42_chunk');
+SELECT tier_chunk('_timescaledb_internal._hyper_1_42_chunk');   -- queue one chunk
+CALL untier_chunk('_hyper_1_42_chunk');
+SELECT * FROM timescaledb_osm.tiered_chunks;
+SET timescaledb.enable_tiered_reads = true;                     -- include tiered data in queries
 ```
 
 **Combined lifecycle strategy:**
@@ -316,7 +318,7 @@ GROUP BY bucket;
 
 -- Counter aggregates (for monotonically increasing counters like network bytes)
 SELECT time_bucket('1 hour', time) AS bucket,
-       delta(counter_agg(time, bytes_sent)) AS bytes_per_hour
+       delta(counter_agg(time, bytes_sent::double precision)) AS bytes_per_hour
 FROM network_stats
 GROUP BY bucket;
 
@@ -329,7 +331,7 @@ GROUP BY bucket;
 
 -- Approximate count distinct (HyperLogLog)
 SELECT time_bucket('1 day', time) AS bucket,
-       approx_count_distinct(hyperloglog(64, user_id)) AS unique_users
+       distinct_count(hyperloglog(32768, user_id)) AS unique_users
 FROM events
 GROUP BY bucket;
 
@@ -354,7 +356,7 @@ SELECT * FROM timescaledb_information.job_stats;
 
 -- View job history (successes and failures)
 SELECT * FROM timescaledb_information.job_history
-ORDER BY execution_finish DESC LIMIT 20;
+ORDER BY finish_time DESC LIMIT 20;
 
 -- View job errors
 SELECT * FROM timescaledb_information.job_errors
@@ -399,13 +401,13 @@ SELECT add_job('custom_data_quality_check', '1 hour',
 
 TimescaleDB is a PostgreSQL extension, not a separate database. This means:
 
-- **All SQL features work:** JOINs, CTEs, window functions, subqueries, foreign keys, triggers, stored procedures
+- **SQL features work:** JOINs, CTEs, window functions, subqueries, foreign keys, triggers, stored procedures
 - **All PostgreSQL extensions work:** PostGIS (geospatial time-series), pgvector (vector search), pg_stat_statements, pgcrypto, pg_partman, etc.
 - **All PostgreSQL tooling works:** pg_dump/pg_restore, pg_basebackup, logical replication, pgBouncer, pgAdmin, psql, any PostgreSQL driver
 - **All PostgreSQL HA solutions work:** Patroni, pgpool-II, repmgr, streaming replication, logical replication
 - **PostgreSQL EXPLAIN ANALYZE works:** with chunk exclusion details shown in query plans
 - **pg_stat_statements works:** for tracking query performance across hypertables
-- **PostgreSQL roles and permissions work:** GRANT/REVOKE on hypertables, row-level security
+- **PostgreSQL roles and permissions work:** GRANT/REVOKE on hypertables; row-level security only without the columnstore
 
 **Example: TimescaleDB + PostGIS:**
 ```sql
@@ -438,11 +440,11 @@ See `references/performance-tuning.md#performance-tuning` — critical PostgreSQ
 
 2. **Missing time predicates in queries** -- Without a WHERE clause on the time column, TimescaleDB must scan all chunks. Always include time-range filters, especially on large hypertables.
 
-3. **Wrong segment-by columns for compression** -- Choosing segment-by columns that do not appear in query WHERE clauses forces full-segment scans. Analyze your query patterns before configuring compression.
+3. **Wrong segmentby columns** -- Choosing segment-by columns that do not appear in query WHERE clauses forces full-segment scans. Analyze your query patterns before configuring compression.
 
 4. **Continuous aggregate refresh lag** -- If the refresh policy window is too narrow or schedule_interval too long, the cagg falls behind. Monitor with `timescaledb_information.job_stats`.
 
-5. **Forgetting that compressed chunks are slow to UPDATE/DELETE** -- While supported since 2.11, bulk modifications on compressed data decompress and recompress segments. Schedule bulk updates before compression runs.
+5. **Forgetting that compressed chunks are slow to UPDATE/DELETE** -- While supported, bulk modifications on compressed data decompress and recompress segments. Schedule bulk updates before compression runs.
 
 6. **Using DELETE instead of drop_chunks** -- DELETE leaves dead tuples, wastes space, and triggers expensive VACUUM. Use `drop_chunks()` or retention policies for time-based data removal.
 
@@ -452,18 +454,19 @@ See `references/performance-tuning.md#performance-tuning` — critical PostgreSQ
 
 ## Version-specific guidance
 
-| Version | Status | PostgreSQL | Key Features | Reference |
+| Version | Status (Dec 2026) | PostgreSQL | Key Features | Reference |
 |---|---|---|---|---|
-| **2.26.x** | Current (Mar 2026) | 15 (deprecated Jun 2026), 16, 17, 18 | Vectorized time_bucket in columnar pipeline, ColumnarIndexScan default on, 3.5x analytical perf | `references/versions/2.x.md` |
-| **2.25.x** | Supported (Jan 2026) | 15 (deprecated), 16, 17, 18 | ColumnarIndexScan, MIN/MAX/FIRST/LAST fast paths (289x faster), COUNT(*) skip-scan (50x faster) | `references/versions/2.x.md` |
-| **2.14-2.24** | Older supported | 14-17 (varies) | Multi-node removed (2.14), various compression/cagg improvements | `references/versions/2.x.md` |
-| **< 2.14** | Legacy | 13-15 | Last version with multi-node/distributed hypertables | Upgrade recommended |
+| **2.32.x** | Current (2.32.3) | 16, 17, 18 | Adaptive integer compression by default, security fixes | `references/versions/2.x.md` |
+| **2.29-2.31** | Older | 16, 17, 18 | PG 15 removed, compaction, DeferredChunkAppend, vectorized DML | `references/versions/2.x.md` |
+| **2.23-2.28** | Older | 15, 16, 17, 18 | PG 18 support, columnstore speedups | `references/versions/2.x.md` |
+| **< 2.23** | Old; upgrade | 17 and earlier | 2.14 removed multi-node | `references/versions/2.x.md` |
 
 ## Official Vendor Sources
 Cite and fetch only these domains for TimescaleDB; anything else needs owner vetting.
 - Vendor: TigerData (formerly Timescale)
 - Domains: `tigerdata.com`
-- Key pages: https://www.tigerdata.com/docs/deploy/tiger-cloud/tiger-cloud-aws/security/overview
+- Key pages: https://www.tigerdata.com/docs/get-started/timescaledb-supported-platforms, https://www.tigerdata.com/docs/deploy/tiger-cloud/tiger-cloud-aws/security/overview
+- Vendor GitHub: https://github.com/timescale/timescaledb/blob/main/CHANGELOG.md
 
 ## Post-Quantum Cryptography (PQC)
 

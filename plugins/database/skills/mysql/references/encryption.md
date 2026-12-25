@@ -24,7 +24,7 @@ SHOW SESSION STATUS LIKE 'Tls_key_exchange_algorithm';
 SHOW SESSION STATUS LIKE 'Ssl_version';
 ```
 
-- 8.0, 8.4 and 9.x: no PQC statement in docs read. The plugin's version files cover 8.0, 8.4 and 9.x; 26.x is newer than this skill's version coverage.
+- 8.0, 8.4 and 9.x: no PQC statement in docs read. See `versions/26.x.md` for the 26.x PQC variables.
 
 ## Actions
 

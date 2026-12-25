@@ -232,7 +232,7 @@ var response = await container.ReadItemAsync<MyItem>("id", new PartitionKey("pk"
 ### Multi-Region Consistency Considerations
 
 - **Strong:** Only available with single-region writes. Reads are served from the write region (higher latency from remote read regions). Use only when absolutely necessary.
-- **Bounded Staleness:** Good compromise for multi-region. Set staleness bounds based on your replication lag tolerance (e.g., K=100000, T=300 seconds).
+- **Bounded Staleness:** Good compromise for multi-region. Set staleness bounds based on your replication lag tolerance (multi-region minimum: K=100,000, T=300 seconds).
 - **Session:** Best default for multi-region. Ensure session tokens are propagated if the same user's requests hit different app instances.
 
 ## Capacity Planning
@@ -260,9 +260,9 @@ With 25% headroom: 4,625 RU/s → provision 5,000 RU/s
 |---|---|---|---|
 | Traffic pattern | Steady, predictable | Variable with known peaks | Sporadic, low volume |
 | Cost optimization | Reserved capacity discounts | Pay for actual usage (min 10% of max) | Pay per operation |
-| Max throughput | Unlimited (scale out partitions) | Unlimited (configure max) | 5,000 RU/s burst |
+| Max throughput | Unlimited (scale out partitions) | Unlimited (configure max) | Bounded by physical partition count |
 | Multi-region | Yes | Yes | No (single region) |
-| SLA | 99.999% (multi-region) | 99.999% (multi-region) | No SLA |
+| SLA | 99.999% with multi-region writes | 99.999% with multi-region writes | Single-region SLA terms |
 | Best for | Production workloads | Production with variable traffic | Dev/test, prototyping |
 
 ### Database vs Container Throughput
@@ -271,7 +271,7 @@ With 25% headroom: 4,625 RU/s → provision 5,000 RU/s
 - Use when you have many small containers with similar access patterns
 - Throughput is dynamically allocated to containers based on demand
 - Maximum 25 containers per shared-throughput database (extendable via support)
-- Minimum throughput: 100 RU/s per container
+- Minimum: 400 RU/s (manual) or 1,000 max RU/s (autoscale) for the database, covering the first 25 containers
 - Good for: microservices with many collections, multi-tenant with container-per-tenant
 
 **Container-level (dedicated) throughput:**
@@ -285,18 +285,17 @@ With 25% headroom: 4,625 RU/s → provision 5,000 RU/s
 ### Reserved Capacity
 
 Purchase reserved RU/s for significant discounts:
-- **1-year reservation:** ~20% discount
-- **3-year reservation:** ~30-65% discount (varies by region and commitment size)
+- 1-year and 3-year terms; up to 63% discount (varies by term and commitment size)
 - Reservations apply automatically to provisioned throughput across all accounts in the enrollment
 - Does not apply to serverless consumption
 - Calculate your steady-state baseline and reserve that amount; use autoscale for peaks above the reservation
 
 ### TTL for Automatic Data Expiry
 
-Set Time-to-Live to automatically delete old data without consuming write RUs:
+Set Time-to-Live to delete old data automatically in a background task:
 
 ```json
-// Container-level default TTL (seconds): -1 = off, 0 = never expire, N = expire after N seconds
+// Container defaultTtl (seconds): absent = TTL off, -1 = on with no default expiry, N = expire after N seconds
 // Set on container:
 { "defaultTtl": 2592000 }  // 30 days
 
@@ -335,7 +334,7 @@ Configure alerts on these metrics (all available in Azure Monitor with Cosmos DB
 | `TotalRequestUnits` | Baseline deviation | Unexpected spike in RU consumption |
 | `TotalRequests` (status 429) | > 0 sustained | Throttling occurring; increase throughput or fix hot partitions |
 | `TotalRequests` (status 503) | > 0 | Service unavailability; check Azure status |
-| `ServerSideLatency` (P99) | > 10ms (point reads) | Higher than expected latency |
+| `ServerSideLatencyDirect` / `ServerSideLatencyGateway` (P99) | > 10ms (point reads) | Higher than expected latency |
 | `DataUsage` | > 80% of limit | Approaching storage limits |
 | `IndexUsage` | Increasing unexpectedly | Index bloat from unoptimized policy |
 | `ProvisionedThroughput` | Sudden changes | Unexpected scaling events |
@@ -396,11 +395,13 @@ az cosmosdb sql role assignment create \
 
 ### Disable Key-Based Authentication (When Ready)
 
+`--disable-local-auth` turns off key authentication (API for NoSQL; move every client to Entra ID first). `--disable-key-based-metadata-write-access` is narrower: it only blocks management writes made with keys.
+
 ```bash
 az cosmosdb update \
   --name mycosmosaccount \
   --resource-group myrg \
-  --disable-key-based-metadata-write-access true
+  --disable-local-auth true
 ```
 
 ### Enable Private Endpoints

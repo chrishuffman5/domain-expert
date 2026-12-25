@@ -40,7 +40,7 @@ Every bucket is divided into 1024 virtual buckets (vBuckets) in standard configu
 vBucket_id = CRC32(document_key) mod num_vBuckets
 ```
 
-The cluster map contains a vBucket map: an array of 1024 entries where each entry lists the node holding the active copy and the nodes holding replicas:
+The cluster map contains a vBucket map: an array with one entry per vBucket (1024, or 128) where each entry lists the node holding the active copy and the nodes holding replicas:
 
 ```json
 {
@@ -178,7 +178,7 @@ Magma is a high-data-density storage engine designed for datasets much larger th
 - **Block compression** -- LZ4 compression at block level (more efficient than per-document)
 - **Memory:data ratio** -- Approximately 1% (10x more efficient than Couchstore)
 - **Compaction** -- Concurrent, incremental. Key index and object store compact independently. No 2x disk space requirement.
-- **Write amplification** -- Lower than Couchstore for large datasets (3.2x less than RocksDB in benchmarks)
+- **Write amplification** -- Lower than Couchstore for large datasets
 
 **When to choose Magma:**
 - Data-to-RAM ratio > 10:1
@@ -216,8 +216,7 @@ Data node (vBucket active)
     └──→ DCP stream ──→ Index node 2 (indexes C, D)
 ```
 
-- **Index storage** -- Indexes use a purpose-built storage engine (forestdb in older versions, plasma in 7.x+)
-- **Plasma storage** -- LSM-based storage engine optimized for index workloads. Supports both standard and memory-optimized modes.
+- **Index storage** -- Two modes, standard or memory-optimized, chosen for the whole cluster. Standard uses Plasma in Enterprise Edition and ForestDB in Community Edition.
 - **Memory-optimized indexes (MOI)** -- Indexes stored entirely in RAM using a skiplist. Fastest scan performance. No persistence (rebuilt on restart from DCP). Enterprise Edition only.
 - **Standard indexes** -- Persisted to disk using Plasma. Can handle indexes larger than available RAM.
 
@@ -226,7 +225,7 @@ Data node (vBucket active)
 Partitioned indexes distribute index data across multiple Index nodes:
 
 ```sql
-CREATE INDEX idx_orders ON bucket(order_date, customer_id)
+CREATE INDEX idx_orders ON `travel-sample`.inventory.hotel(city, name)
 PARTITION BY HASH(META().id)
 WITH {"num_partition": 8};
 ```
@@ -239,7 +238,7 @@ Benefits:
 ### Index Replicas
 
 ```sql
-CREATE INDEX idx_orders ON bucket(order_date) WITH {"num_replica": 1};
+CREATE INDEX idx_orders ON `travel-sample`.inventory.hotel(country) WITH {"num_replica": 1};
 ```
 
 Index replicas provide:
@@ -363,7 +362,8 @@ Source cluster                              Target cluster
 |---|---|---|
 | **Sequence number** (default) | Highest revision wins (mutation count) | Most workloads; deterministic |
 | **Timestamp** (LWW) | Latest timestamp wins | When wall-clock ordering matters |
-| **Custom** (7.2+) | Eventing function resolves | Complex merge logic needed |
+
+The method is set per bucket at creation. Eventing functions do not resolve XDCR conflicts; 8.0+ can log them (conflict logging).
 
 ### XDCR Tuning Parameters
 
@@ -373,7 +373,7 @@ Source cluster                              Target cluster
 | `targetNozzlePerNode` | Connections per target node | 2 |
 | `optimisticReplicationThreshold` | Doc size below which metadata check is skipped (bytes) | 256 |
 | `checkpointInterval` | Seconds between checkpoint persistence | 600 |
-| `statsInterval` | Seconds between stats collection | 1000 |
+| `statsInterval` | Milliseconds between statistics updates | 1000 |
 | `networkUsageLimit` | Bandwidth limit in MB/s (0 = unlimited) | 0 |
 | `compressionType` | Compression for XDCR traffic (None, Snappy, Auto) | Auto |
 

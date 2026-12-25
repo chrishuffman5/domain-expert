@@ -39,8 +39,8 @@ The SQL standard defines four isolation levels. Every major RDBMS implements the
 - READ UNCOMMITTED: Reads the latest version, even uncommitted.
 - READ COMMITTED: Each statement gets a fresh snapshot. Gap locks are released after statement.
 - REPEATABLE READ: Default. Single snapshot for the transaction. Uses next-key locks (record + gap) for locking reads to prevent phantoms.
-- SERIALIZABLE: Implicitly converts all `SELECT` to `SELECT ... LOCK IN SHARE MODE`.
-- Set via: `SET TRANSACTION ISOLATION LEVEL READ COMMITTED;` or `SET SESSION tx_isolation = 'READ-COMMITTED';`
+- SERIALIZABLE: Implicitly converts all `SELECT` to `SELECT ... FOR SHARE` (unless autocommit is on).
+- Set via: `SET TRANSACTION ISOLATION LEVEL READ COMMITTED;` or `SET SESSION transaction_isolation = 'READ-COMMITTED';`
 - Check current: `SELECT @@transaction_isolation;`
 
 **Oracle** supports only two levels:
@@ -63,20 +63,21 @@ For most OLTP workloads, READ COMMITTED is correct. Use REPEATABLE READ or SERIA
 Acquire locks before accessing data. Prevents conflicts but reduces concurrency.
 
 ```sql
--- SQL Server / MySQL / PostgreSQL: explicit row locking
+-- MySQL / PostgreSQL / Oracle: explicit row locking
 SELECT * FROM accounts WHERE id = 42 FOR UPDATE;
 
--- SQL Server: table hints
+-- SQL Server has no FOR UPDATE outside cursors: use table hints
 SELECT * FROM accounts WITH (UPDLOCK, ROWLOCK) WHERE id = 42;
 
--- Oracle: SELECT FOR UPDATE with SKIP LOCKED (useful for queue patterns)
-SELECT * FROM jobs WHERE status = 'pending' FOR UPDATE SKIP LOCKED FETCH FIRST 1 ROW ONLY;
+-- PostgreSQL / MySQL 8.0+: SKIP LOCKED for queue patterns
+SELECT * FROM jobs WHERE status = 'pending' ORDER BY id LIMIT 1 FOR UPDATE SKIP LOCKED;
+-- Oracle: open a cursor on the FOR UPDATE SKIP LOCKED query and fetch one row (FETCH FIRST cannot be combined with FOR UPDATE)
 ```
 
 Lock granularities across engines:
 - **Row-level**: All major RDBMS support this. InnoDB, PostgreSQL, and Oracle default to row locks.
-- **Page-level**: SQL Server may escalate to page locks. `sp_indexoption` controls this.
-- **Table-level**: MySQL MyISAM uses table locks only. InnoDB escalates after ~5000 row locks by default (`innodb_lock_escalation` threshold doesn't exist; SQL Server escalates at ~5000 locks configurable via trace flag 1211/1224).
+- **Page-level**: SQL Server may choose page locks up front for a statement. It never escalates row locks to page locks. `ALTER INDEX ... SET (ALLOW_PAGE_LOCKS = OFF)` disables them.
+- **Table-level**: MySQL MyISAM uses table locks only. InnoDB, PostgreSQL and Oracle never escalate row locks. SQL Server escalates to the table (or partition) at about 5,000 locks per statement on one table or index; control it per table with `ALTER TABLE ... SET (LOCK_ESCALATION = ...)`. Optimized locking (SQL Server 2025, Azure SQL Database) makes escalation much less likely.
 - **Range/Key-range locks**: SQL Server SERIALIZABLE uses these. InnoDB uses next-key locks.
 
 ### Optimistic Locking
@@ -102,11 +103,11 @@ Readers see a consistent snapshot without blocking writers. Implementation varie
 | PostgreSQL | Dead tuples in-place (heap) | VACUUM (autovacuum) |
 | MySQL InnoDB | Undo tablespace | Purge thread |
 | Oracle | Undo segments (rollback segments) | Automatic undo management (AUM) |
-| SQL Server (RCSI/Snapshot) | Version store in tempdb | Ghost cleanup task |
+| SQL Server (RCSI/Snapshot) | Version store in tempdb, or in the user database (PVS) with accelerated database recovery | Background version cleaner |
 
-**PostgreSQL caveat:** Bloat accumulates if VACUUM cannot keep up. Monitor `pg_stat_user_tables.n_dead_tup` and `last_autovacuum`. Tune `autovacuum_vacuum_scale_factor` (default 0.2 = vacuum when 20% of table is dead).
+**PostgreSQL caveat:** Bloat accumulates if VACUUM cannot keep up. Monitor `pg_stat_user_tables.n_dead_tup` and `last_autovacuum`. Tune `autovacuum_vacuum_scale_factor` (default 0.2 = vacuum when 20% of table is dead); PostgreSQL 18+ also caps the trigger with `autovacuum_vacuum_max_threshold`.
 
-**SQL Server caveat:** RCSI/Snapshot isolation increases tempdb pressure. Monitor `sys.dm_tran_version_store_space_usage` and ensure tempdb has enough files (1 per logical CPU, up to 8).
+**SQL Server caveat:** RCSI/Snapshot isolation increases tempdb pressure unless accelerated database recovery is on. Monitor `sys.dm_tran_version_store_space_usage` and ensure tempdb has enough files (1 per logical CPU, up to 8).
 
 ## Replication Topologies
 
@@ -118,7 +119,7 @@ One node accepts writes; replicas receive changes asynchronously or synchronousl
 |---|---|---|
 | PostgreSQL | Streaming replication, logical replication | Async, sync, quorum (`synchronous_standby_names`) |
 | SQL Server | Always On Availability Groups, log shipping | Sync commit, async commit |
-| MySQL | Binary log replication (GTID-based) | Async, semi-sync (`rpl_semi_sync_master_wait_point`) |
+| MySQL | Binary log replication (GTID-based) | Async, semi-sync (`rpl_semi_sync_source_wait_point`) |
 | Oracle | Data Guard (physical/logical standby) | Maximum Protection, Maximum Availability, Maximum Performance |
 | MongoDB | Replica Set | `w:majority` for acknowledged writes, `w:1` for fast writes |
 
@@ -131,7 +132,7 @@ Multiple nodes accept writes. Requires conflict resolution.
 | MySQL | Group Replication, NDB Cluster | Certification-based (first committer wins) |
 | MariaDB | Galera Cluster | Certification-based, flow control for slow nodes |
 | Oracle | RAC (shared storage, not replication) | Shared-disk, cache fusion -- no conflicts by design |
-| PostgreSQL | BDR (EDB), Citus | Last-writer-wins, CRDT-based, or application-defined |
+| PostgreSQL | EDB Postgres Distributed (formerly BDR) | Last-writer-wins, CRDT-based, or application-defined |
 | CockroachDB | Built-in (Raft consensus) | Serializable transactions via consensus |
 
 ### Consensus-Based
@@ -175,7 +176,7 @@ ALTER TABLE users PARTITION BY HASH(id) PARTITIONS 4;
 
 **List partitioning**: Explicit value assignment. Good for categorical data.
 ```sql
--- Oracle / PostgreSQL
+-- PostgreSQL (Oracle declares the partitions inside CREATE TABLE)
 CREATE TABLE orders (id int, region varchar(20), amount decimal)
 PARTITION BY LIST (region);
 CREATE TABLE orders_na PARTITION OF orders FOR VALUES IN ('US', 'CA', 'MX');
@@ -195,8 +196,8 @@ CREATE TABLE user_profiles (user_id bigint PRIMARY KEY REFERENCES users(id), bio
 
 All engines with native partitioning support partition pruning -- the optimizer eliminates partitions that cannot contain matching rows. Verify pruning is working:
 - **PostgreSQL**: `EXPLAIN` shows `-> Seq Scan on events_2025_q1` (only relevant partition)
-- **SQL Server**: `SET STATISTICS PROFILE ON;` check `ActualPartitionsAccessed`
-- **MySQL**: `EXPLAIN PARTITIONS SELECT ...;` shows which partitions are scanned
+- **SQL Server**: in the actual execution plan (`SET STATISTICS XML ON;`), check *Actual Partition Count* and *Actual Partitions Accessed*
+- **MySQL**: `EXPLAIN SELECT ...;` lists the scanned partitions in its `partitions` column
 - **Oracle**: `EXPLAIN PLAN` shows `PARTITION RANGE SINGLE` or `PARTITION RANGE ITERATOR`
 
 ## Data Modeling Patterns

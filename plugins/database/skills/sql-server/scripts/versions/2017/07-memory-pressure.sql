@@ -283,7 +283,7 @@ SELECT
     processor_group                                 AS [Processor Group],
     online_scheduler_count                          AS [Online Schedulers],
     active_worker_count                             AS [Active Workers],
-    avg_load_balance_percent                        AS [Avg Load Balance Pct],
+    avg_load_balance                                AS [Avg Load Balance],
     idle_scheduler_count                            AS [Idle Schedulers]
 FROM sys.dm_os_nodes
 WHERE node_state_desc <> 'ONLINE DAC'

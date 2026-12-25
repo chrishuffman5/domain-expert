@@ -11,7 +11,7 @@
 - TLS since 1.5.13. Requires OpenSSL 1.1.1+ and an `--enable-tls` build.
 - `-Z` enables TLS; `ssl_ciphers`, `ssl_chain_cert`, `ssl_key`, `ssl_ca_cert`, `ssl_verify_mode` via `-o`.
 - **Client certificate check is off by default** (`ssl_verify_mode=0`). Set it to require client certs where the network is not trusted.
-- TLS versions not stated (docs marked incomplete).
+- Default minimum protocol is TLS 1.2 (`stats settings` shows `ssl_min_version tlsv1.2` on 1.6.47).
 
 ## Post-quantum status
 

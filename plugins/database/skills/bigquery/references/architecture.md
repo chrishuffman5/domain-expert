@@ -127,8 +127,8 @@ Capacitor is BigQuery's proprietary columnar file format:
 
 | Tier | Description | Pricing |
 |---|---|---|
-| Active | Modified in the last 90 days | Standard rate (~$0.02/GB/month) |
-| Long-term | Not modified for 90+ days | ~50% discount (~$0.01/GB/month) |
+| Active | Modified in the last 90 days | About $0.023/GiB/month (US, logical) |
+| Long-term | Not modified for 90+ days | About $0.016/GiB/month (US, logical) |
 | Time travel | Historical snapshots (2-7 days configurable) | Billed as active storage |
 | Fail-safe | 7-day recovery after time travel expires | No additional charge but consumes storage |
 
@@ -175,14 +175,12 @@ Organization
 
 Capacity commitments are the mechanism for purchasing slot capacity at discounted rates:
 
-| Commitment | Renewal | Discount |
-|---|---|---|
-| Flex (seconds-level) | Per-second billing, no commitment | No discount (baseline rate) |
-| Monthly | Auto-renews monthly, can cancel | Moderate discount |
-| Annual (1-year) | 1-year commitment | Significant discount (~20-40%) |
-| Three-year | 3-year commitment | Largest discount (~40-60%) |
+| Commitment (Enterprise, Enterprise Plus) | Discount on slot commitment |
+|---|---|
+| 1-year | 20% |
+| 3-year | 40% |
 
-Commitments are allocated to reservations. A reservation's baseline slots are served from commitments; autoscale slots beyond baseline are billed at the flex rate.
+Standard edition has no commitments or baseline; it autoscales up to 1,600 slots. Commitments cover reservation baseline slots; autoscale slots are billed at the pay-as-you-go rate. Spend-based committed use discounts are a separate option with lower discounts.
 
 ### Autoscaling
 
@@ -191,7 +189,7 @@ Autoscaling allows reservations to dynamically acquire additional slots when dem
 - **Baseline slots:** The minimum number of slots always available (can be 0)
 - **Max slots (autoscale ceiling):** The maximum slots the reservation can scale to
 - Autoscale slots are acquired on a best-effort basis from Google's shared pool
-- Billed per-second at the flex rate for the edition tier
+- Billed per-second at the pay-as-you-go rate for the edition
 - Ideal pattern: set a low baseline for steady-state and allow autoscaling for peaks
 
 ### Workload Management
@@ -252,9 +250,9 @@ Connections enable BigQuery to access external services:
 
 - **Cloud SQL connection:** Query Cloud SQL (MySQL, PostgreSQL, SQL Server) directly from BigQuery using EXTERNAL_QUERY()
 - **Cloud Spanner connection:** Federated queries against Spanner
-- **Cloud Storage connection:** BigLake tables and object tables
+- **Cloud Storage connection:** Lakehouse (formerly BigLake) tables and object tables
 - **AWS/Azure connections (Omni):** Access S3 or Azure Blob Storage
-- **Vertex AI connection:** Remote model inference (Gemini, custom models)
+- **Vertex AI (Gemini Enterprise Agent Platform) connection:** Remote model inference (Gemini, custom models)
 
 ### Data Transfer Service
 
@@ -276,11 +274,11 @@ BigQuery exposes extensive metadata through INFORMATION_SCHEMA views:
 - **Organization-level views:** Cross-project job and reservation metadata
 - INFORMATION_SCHEMA queries are free (do not consume on-demand bytes or slots)
 
-### Data Catalog Integration
+### Catalog Integration
 
-BigQuery integrates with Google Cloud Data Catalog for metadata management:
+BigQuery integrates with Knowledge Catalog (formerly Data Catalog) for metadata management:
 
-- Automatic registration of BigQuery datasets, tables, and views as Data Catalog entries
+- Automatic registration of BigQuery datasets, tables, and views as catalog entries
 - Custom metadata via tags and tag templates
 - Policy tags for column-level security and data masking
 - Data lineage: track data flow from source through transformations to destination tables
@@ -291,7 +289,7 @@ BigQuery integrates with Google Cloud Data Catalog for metadata management:
 ### Encryption
 
 - **Default encryption:** All data at rest is encrypted with Google-managed AES-256 keys
-- **Customer-managed encryption keys (CMEK):** Use Cloud KMS keys for encryption. Available with Enterprise and Enterprise Plus.
+- **Customer-managed encryption keys (CMEK):** Use Cloud KMS keys for encryption. 
 - **Client-side encryption:** Encrypt data before sending to BigQuery (application responsibility)
 - **In-transit encryption:** All API communication uses TLS 1.2+
 

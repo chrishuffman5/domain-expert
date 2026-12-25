@@ -152,30 +152,33 @@ curl -X POST -H "Content-Type: application/json" \
 ### 16. Compaction Status
 
 ```bash
-# Get compaction status for all datasources
+# Stored auto-compaction configs (all, one, and change history)
+curl http://coordinator:8081/druid/coordinator/v1/config/compaction
+curl http://coordinator:8081/druid/coordinator/v1/config/compaction/events
+curl http://coordinator:8081/druid/coordinator/v1/config/compaction/events/history
+
+# Compaction status; per datasource returns 404 until the datasource has a compaction config and stats
 curl http://coordinator:8081/druid/coordinator/v1/compaction/status
-
-# Get compaction status for a specific datasource
-curl http://coordinator:8081/druid/coordinator/v1/compaction/status?dataSource=events
-
-# Get compaction config for a datasource
-curl http://coordinator:8081/druid/coordinator/v1/compaction/config/events
+curl "http://coordinator:8081/druid/coordinator/v1/compaction/status?dataSource=events"
 ```
 
 ### 17. Set Auto-Compaction Configuration
 
+Compaction supervisors on the Overlord are the recommended form and the only one that runs the MSQ engine (which also needs incremental segment metadata caching and at least two task slots).
+
 ```bash
 curl -X POST -H "Content-Type: application/json" \
-  http://coordinator:8081/druid/coordinator/v1/compaction/config \
+  http://overlord:8090/druid/indexer/v1/supervisor \
   -d '{
-    "dataSource": "events",
-    "maxRowsPerSegment": 5000000,
-    "skipOffsetFromLatest": "PT1H",
-    "tuningConfig": {
-      "type": "index_parallel",
-      "partitionsSpec": {"type": "hashed"}
-    },
-    "engine": "msq"
+    "type": "autocompact",
+    "spec": {
+      "dataSource": "events",
+      "skipOffsetFromLatest": "PT1H",
+      "tuningConfig": {
+        "partitionsSpec": {"type": "hashed", "partitionDimensions": ["event_type"]}
+      },
+      "granularitySpec": {"segmentGranularity": "DAY"}
+    }
   }'
 ```
 
@@ -283,7 +286,7 @@ SELECT
   COUNT(*) AS task_count,
   COUNT(*) FILTER(WHERE status = 'FAILED') AS failed
 FROM sys.tasks
-WHERE created_time >= CURRENT_TIMESTAMP - INTERVAL '24' HOUR
+WHERE created_time >= REPLACE(CAST(CURRENT_TIMESTAMP - INTERVAL '24' HOUR AS VARCHAR), ' ', 'T')
 GROUP BY 1, 2, 3
 ORDER BY failed DESC;
 ```
@@ -352,6 +355,8 @@ curl -X POST http://overlord:8090/druid/indexer/v1/supervisor/events-kafka/resum
 ```
 
 ### 42. Reset Supervisor Offsets
+
+**Can skip or re-read stream data.** Use only when the stored offsets are no longer available in the stream.
 
 ```bash
 curl -X POST http://overlord:8090/druid/indexer/v1/supervisor/events-kafka/reset
@@ -460,18 +465,20 @@ LIMIT 100;
 curl -X DELETE http://broker:8082/druid/v2/<queryId>
 ```
 
-### 53. Broker Cache Statistics
+### 53. Broker Cache Settings
 
 ```bash
-curl http://broker:8082/druid/v2/datasources/events?interval=2026-04-07/2026-04-08
+# Cache settings are per service; caching is off unless enabled
+curl -s http://broker:8082/status/properties | python3 -c "
+import json, sys
+for k, v in sorted(json.load(sys.stdin).items()):
+    if 'cache' in k.lower():
+        print(f'{k}={v}')"
 ```
 
 ### 54. Query Metrics via System Tables
 
-```sql
--- Not directly available as a system table; use Druid metrics emission to Prometheus/Graphite
--- Or check via the metrics endpoint
-```
+Druid has no system table for query metrics. Emit metrics (section 81) and read `query/time` and related series in your monitoring system.
 
 ## Segment Diagnostics
 
@@ -493,12 +500,12 @@ ORDER BY total_segments DESC;
 ### 56. Unavailable Segments
 
 ```sql
-SELECT datasource, segment_id, start, "end", size, num_rows
+SELECT datasource, segment_id, "start", "end", size, num_rows
 FROM sys.segments
 WHERE is_published = 1
   AND is_available = 0
   AND is_overshadowed = 0
-ORDER BY datasource, start;
+ORDER BY datasource, "start";
 ```
 
 ### 57. Segment Size Distribution
@@ -540,7 +547,7 @@ ORDER BY small_segments DESC;
 ```sql
 SELECT
   datasource,
-  start,
+  "start",
   "end",
   COUNT(*) AS shards,
   SUM(num_rows) AS total_rows,
@@ -550,7 +557,7 @@ WHERE datasource = 'events'
   AND is_published = 1
   AND is_overshadowed = 0
 GROUP BY 1, 2, 3
-ORDER BY start DESC
+ORDER BY "start" DESC
 LIMIT 50;
 ```
 
@@ -567,8 +574,8 @@ SELECT
   is_overshadowed
 FROM sys.segments
 WHERE datasource = 'events'
-  AND start >= '2026-04-07'
-  AND "end" <= '2026-04-08'
+  AND "start" >= '2026-04-07T00:00:00.000Z'
+  AND "end" <= '2026-04-08T00:00:00.000Z'
 ORDER BY segment_id;
 ```
 
@@ -598,16 +605,19 @@ ORDER BY 1, 2;
 
 ### 63. Server-Segment Mapping
 
+`sys.server_segments` holds only `server` and `segment_id`; join `sys.segments` for the rest.
+
 ```sql
 SELECT
-  server,
-  segment_id,
-  datasource,
-  num_rows,
-  size
-FROM sys.server_segments
-WHERE datasource = 'events'
-ORDER BY server, segment_id
+  ss.server,
+  s.segment_id,
+  s.datasource,
+  s.num_rows,
+  s.size
+FROM sys.server_segments ss
+JOIN sys.segments s ON ss.segment_id = s.segment_id
+WHERE s.datasource = 'events'
+ORDER BY ss.server, s.segment_id
 LIMIT 100;
 ```
 
@@ -623,9 +633,11 @@ curl "http://coordinator:8081/druid/coordinator/v1/datasources/events/segments/<
 
 ### 65. Mark Segment as Unused
 
+The data management APIs moved to the Overlord; the Coordinator versions are deprecated.
+
 ```bash
 curl -X POST -H "Content-Type: application/json" \
-  http://coordinator:8081/druid/coordinator/v1/datasources/events/markUnused \
+  http://overlord:8090/druid/indexer/v1/datasources/events/markUnused \
   -d '{"segmentIds": ["events_2026-04-07T00:00:00.000Z_2026-04-07T01:00:00.000Z_..."]}'
 ```
 
@@ -633,7 +645,7 @@ curl -X POST -H "Content-Type: application/json" \
 
 ```bash
 curl -X POST -H "Content-Type: application/json" \
-  http://coordinator:8081/druid/coordinator/v1/datasources/events/markUsed \
+  http://overlord:8090/druid/indexer/v1/datasources/events/markUsed \
   -d '{"segmentIds": ["events_2026-04-07T00:00:00.000Z_..."]}'
 ```
 
@@ -666,13 +678,15 @@ ORDER BY created_time;
 
 ### 69. Recently Failed Tasks
 
+`sys.tasks.created_time` is an ISO-8601 string; comparing it with a `TIMESTAMP` expression fails, so format the cutoff as a string.
+
 ```sql
 SELECT
   task_id, type, datasource, status,
   created_time, duration, error_msg
 FROM sys.tasks
 WHERE status = 'FAILED'
-  AND created_time >= CURRENT_TIMESTAMP - INTERVAL '24' HOUR
+  AND created_time >= REPLACE(CAST(CURRENT_TIMESTAMP - INTERVAL '24' HOUR AS VARCHAR), ' ', 'T')
 ORDER BY created_time DESC;
 ```
 
@@ -687,7 +701,7 @@ SELECT
   MAX(duration) / 1000 AS max_duration_sec
 FROM sys.tasks
 WHERE status = 'SUCCESS'
-  AND created_time >= CURRENT_TIMESTAMP - INTERVAL '24' HOUR
+  AND created_time >= REPLACE(CAST(CURRENT_TIMESTAMP - INTERVAL '24' HOUR AS VARCHAR), ' ', 'T')
 GROUP BY 1, 2
 ORDER BY avg_duration_sec DESC;
 ```
@@ -815,7 +829,7 @@ druid.emitter.http.recipientBaseUrl=http://metrics-collector:8080/
 druid.emitter=logging
 druid.emitter.logging.logLevel=info
 
-# Or emit to Prometheus
+# Or emit to Prometheus (needs the prometheus-emitter community extension)
 druid.emitter=prometheus
 druid.emitter.prometheus.port=9090
 ```
@@ -954,18 +968,23 @@ WHERE TABLE_SCHEMA = 'druid' AND TABLE_NAME = 'events'
 ORDER BY ORDINAL_POSITION;
 ```
 
-### 94. Datasource Row Count Estimates
+### 94. Datasource Row Counts
+
+`INFORMATION_SCHEMA.TABLES` has no row counts; sum them from `sys.segments` (published, non-overshadowed segments).
 
 ```sql
-SELECT TABLE_NAME, TABLE_ROWS
-FROM INFORMATION_SCHEMA.TABLES
-WHERE TABLE_SCHEMA = 'druid'
-ORDER BY TABLE_ROWS DESC;
+SELECT datasource, SUM(num_rows) AS total_rows
+FROM sys.segments
+WHERE is_published = 1 AND is_overshadowed = 0
+GROUP BY 1
+ORDER BY total_rows DESC;
 ```
 
 ## Deep Storage and Metadata
 
 ### 95. Kill Unused Segments (Permanently Delete from Deep Storage)
+
+**Irreversible.** Deletes unused segments in the interval from deep storage and the metadata store.
 
 ```bash
 curl -X POST -H "Content-Type: application/json" \
@@ -987,21 +1006,25 @@ curl http://coordinator:8081/status/health
 
 ### 97. Mark All Segments Unused for a Datasource (Delete Datasource)
 
+**Takes the whole datasource offline.** Segments are marked unused, not deleted; do not follow with a kill task unless the data is meant to be destroyed.
+
 ```bash
-curl -X DELETE http://coordinator:8081/druid/coordinator/v1/datasources/events
+curl -X DELETE http://overlord:8090/druid/indexer/v1/datasources/events
 ```
 
 ### 98. Re-enable a Disabled Datasource
 
 ```bash
-curl -X POST http://coordinator:8081/druid/coordinator/v1/datasources/events
+curl -X POST http://overlord:8090/druid/indexer/v1/datasources/events
 ```
 
 ### 99. Mark Segments Unused by Interval
 
+**Removes the interval from query results.**
+
 ```bash
 curl -X POST -H "Content-Type: application/json" \
-  http://coordinator:8081/druid/coordinator/v1/datasources/events/markUnused \
+  http://overlord:8090/druid/indexer/v1/datasources/events/markUnused \
   -d '{"interval": "2026-01-01/2026-02-01"}'
 ```
 
@@ -1037,6 +1060,8 @@ curl -X POST http://overlord:8090/druid/indexer/v1/task/<msqTaskId>/shutdown
 
 ### 104. Dart Query Reports (36+)
 
+Dart is experimental and off by default (`druid.msq.dart.enabled=true`); run a query with context `engine: msq-dart`.
+
 ```bash
 # Fetch reports for a Dart query
 curl http://broker:8082/druid/v2/sql/queries/<sqlQueryId>/reports
@@ -1068,30 +1093,29 @@ curl -X POST -H "Content-Type: application/json" \
 ### 107. Force Compaction Run
 
 ```bash
-# Submit manual compaction task
+# Submit a manual compaction task; hashed partitioning needs forceGuaranteedRollup
 curl -X POST -H "Content-Type: application/json" \
   http://overlord:8090/druid/indexer/v1/task \
   -d '{
     "type": "compact",
     "dataSource": "events",
-    "interval": "2026-04-01/2026-04-07",
+    "ioConfig": {
+      "type": "compact",
+      "inputSpec": {"type": "interval", "interval": "2026-04-01/2026-04-07"}
+    },
     "tuningConfig": {
       "type": "index_parallel",
-      "maxRowsPerSegment": 5000000,
+      "forceGuaranteedRollup": true,
       "partitionsSpec": {"type": "hashed"}
     }
   }'
 ```
 
-### 108. Clean Up Cluster
+### 108. Supervisor Cleanup
 
-```bash
-# Remove metadata for supervisors that are terminated
-curl -X POST http://overlord:8090/druid/indexer/v1/supervisor/terminateAll
+Terminated supervisor history is removed by the Coordinator (`druid.coordinator.kill.supervisor.on`), not by an API call.
 
-# Force coordinator to run immediately
-# (No direct API; restart Coordinator or wait for period)
-```
+**`POST /druid/indexer/v1/supervisor/terminateAll` terminates every running supervisor** (all streaming ingestion and compaction supervisors). Use it only to decommission ingestion.
 
 ### 109. Check ZooKeeper Connection
 
@@ -1121,42 +1145,23 @@ done
 ```sql
 SELECT
   datasource,
-  MAX("end") AS latest_interval_end
+  COUNT(*) FILTER (WHERE "end" >= REPLACE(CAST(CURRENT_TIMESTAMP - INTERVAL '24' HOUR AS VARCHAR), ' ', 'T')) AS recent_segments
 FROM sys.segments
 WHERE is_published = 1 AND is_overshadowed = 0
 GROUP BY 1
-HAVING MAX("end") < CURRENT_TIMESTAMP - INTERVAL '24' HOUR
-ORDER BY latest_interval_end;
+HAVING COUNT(*) FILTER (WHERE "end" >= REPLACE(CAST(CURRENT_TIMESTAMP - INTERVAL '24' HOUR AS VARCHAR), ' ', 'T')) = 0;
 ```
 
 ### 112. Detect Segment Gaps
 
+List the covered intervals in order and look for an `end` that differs from the next `start`.
+
 ```sql
--- Check for missing time intervals
-SELECT
-  s1."end" AS gap_start,
-  s2.start AS gap_end
-FROM (
-  SELECT DISTINCT start, "end"
-  FROM sys.segments
-  WHERE datasource = 'events' AND is_published = 1 AND is_overshadowed = 0
-) s1
-CROSS JOIN (
-  SELECT DISTINCT start, "end"
-  FROM sys.segments
-  WHERE datasource = 'events' AND is_published = 1 AND is_overshadowed = 0
-) s2
-WHERE s1."end" < s2.start
-  AND NOT EXISTS (
-    SELECT 1 FROM sys.segments s3
-    WHERE s3.datasource = 'events'
-      AND s3.is_published = 1
-      AND s3.is_overshadowed = 0
-      AND s3.start <= s1."end"
-      AND s3."end" >= s2.start
-  )
-ORDER BY gap_start
-LIMIT 20;
+SELECT "start", "end", COUNT(*) AS segments
+FROM sys.segments
+WHERE datasource = 'events' AND is_published = 1 AND is_overshadowed = 0
+GROUP BY 1, 2
+ORDER BY 1;
 ```
 
 ### 113. Identify Datasources with Compaction Debt
@@ -1165,32 +1170,28 @@ LIMIT 20;
 SELECT
   datasource,
   COUNT(*) AS total_segments,
-  SUM(CASE WHEN num_rows < 1000000 THEN 1 ELSE 0 END) AS undersized,
-  ROUND(
-    SUM(CASE WHEN num_rows < 1000000 THEN 1.0 ELSE 0.0 END) / COUNT(*) * 100,
-    1
-  ) AS undersized_pct
+  COUNT(*) FILTER (WHERE num_rows < 1000000) AS undersized
 FROM sys.segments
 WHERE is_published = 1 AND is_overshadowed = 0
 GROUP BY 1
 HAVING COUNT(*) > 10
-ORDER BY undersized_pct DESC;
+ORDER BY undersized DESC;
 ```
 
-### 114. Check for Duplicate Segments (Same Interval, Multiple Versions)
+### 114. Intervals Holding Overshadowed Segments (Replaced, Not Yet Removed)
 
 ```sql
 SELECT
   datasource,
-  start,
+  "start",
   "end",
-  COUNT(DISTINCT version) AS versions,
+  COUNT(*) FILTER (WHERE is_overshadowed = 1) AS overshadowed,
   COUNT(*) AS segments
 FROM sys.segments
 WHERE is_published = 1
 GROUP BY 1, 2, 3
-HAVING COUNT(DISTINCT version) > 1
-ORDER BY versions DESC
+HAVING COUNT(*) FILTER (WHERE is_overshadowed = 1) > 0
+ORDER BY overshadowed DESC
 LIMIT 20;
 ```
 
@@ -1199,9 +1200,9 @@ LIMIT 20;
 ```sql
 SELECT
   datasource,
-  SUM(CASE WHEN is_realtime = 1 THEN 1 ELSE 0 END) AS realtime_segments,
-  SUM(CASE WHEN is_realtime = 0 AND is_available = 1 THEN 1 ELSE 0 END) AS historical_segments,
-  SUM(CASE WHEN is_available = 0 AND is_published = 1 AND is_overshadowed = 0 THEN 1 ELSE 0 END) AS unavailable_segments
+  COUNT(*) FILTER (WHERE is_realtime = 1) AS realtime_segments,
+  COUNT(*) FILTER (WHERE is_realtime = 0 AND is_available = 1) AS historical_segments,
+  COUNT(*) FILTER (WHERE is_available = 0 AND is_published = 1 AND is_overshadowed = 0) AS unavailable_segments
 FROM sys.segments
 GROUP BY 1
 ORDER BY unavailable_segments DESC;
@@ -1220,18 +1221,19 @@ WHERE datasource = 'events'
   AND is_published = 1
   AND is_overshadowed = 0
   AND is_available = 1
-  AND start >= '2026-04-01'
-  AND "end" <= '2026-04-08';
+  AND "start" >= '2026-04-01T00:00:00.000Z'
+  AND "end" <= '2026-04-08T00:00:00.000Z';
 ```
 
 ### 117. Server Segment Distribution (Balance Check)
 
 ```sql
 SELECT
-  server,
+  ss.server,
   COUNT(*) AS segment_count,
-  ROUND(SUM(size) / 1073741824.0, 2) AS total_gb
-FROM sys.server_segments
+  ROUND(SUM(s.size) / 1073741824.0, 2) AS total_gb
+FROM sys.server_segments ss
+JOIN sys.segments s ON ss.segment_id = s.segment_id
 GROUP BY 1
 ORDER BY total_gb DESC;
 ```
@@ -1241,16 +1243,12 @@ ORDER BY total_gb DESC;
 ```sql
 SELECT
   ss.server,
-  s.tier,
+  sv.tier,
   COUNT(*) AS segments,
-  ROUND(SUM(ss.size) / 1073741824.0, 2) AS size_gb,
-  ROUND(
-    SUM(ss.size) * 100.0 /
-    (SELECT SUM(size) FROM sys.server_segments),
-    1
-  ) AS pct_of_total
+  ROUND(SUM(s.size) / 1073741824.0, 2) AS size_gb
 FROM sys.server_segments ss
-JOIN sys.servers s ON ss.server = s.server
+JOIN sys.servers sv ON ss.server = sv.server
+JOIN sys.segments s ON ss.segment_id = s.segment_id
 GROUP BY 1, 2
 ORDER BY size_gb DESC;
 ```
@@ -1287,9 +1285,9 @@ WHERE healthy = 0 OR state != 'RUNNING';
 ### 122. View Server Properties
 
 ```sql
-SELECT server, server_type, property_key, property_value
+SELECT server, service_name, property, "value"
 FROM sys.server_properties
-WHERE property_key LIKE '%maxSize%' OR property_key LIKE '%tier%'
+WHERE property LIKE '%maxSize%' OR property LIKE '%tier%'
 ORDER BY server;
 ```
 
@@ -1316,21 +1314,24 @@ done
 
 ### 125. Emergency: Graceful Shutdown of a Service
 
+Stop Druid services with SIGTERM through the service manager. Drain a MiddleManager first so running tasks finish:
+
 ```bash
-curl -X POST http://historical:8083/druid/admin/shutdown
+curl -X POST http://middlemanager:8091/druid/worker/v1/disable
+curl http://middlemanager:8091/druid/worker/v1/tasks    # wait for []
 ```
 
 ### 126. Check Self-Discovery (Internal Communication)
 
 ```bash
 curl http://broker:8082/druid/broker/v1/loadstatus
-# Returns segment timeline information maintained by the Broker
+# Returns {"inventoryInitialized":true} once the Broker has its initial segment view
 ```
 
 ### 127. Verify Metadata Store Tables
 
 ```sql
--- Connect directly to MySQL/PostgreSQL metadata store
+-- Run in the MySQL/PostgreSQL metadata database, not through Druid SQL
 -- Key tables:
 SELECT COUNT(*) FROM druid_segments;            -- All segment records
 SELECT COUNT(*) FROM druid_segments WHERE used = 1;  -- Active segments
@@ -1344,7 +1345,8 @@ SELECT COUNT(*) FROM druid_audit;               -- Audit log
 ### 128. Re-Index Data for a Time Range
 
 ```sql
--- Use MSQ REPLACE to re-ingest a time range from the same datasource
+-- Use MSQ REPLACE to re-ingest a time range from the same datasource.
+-- Submit to POST /druid/v2/sql/task; the native endpoint /druid/v2/sql rejects REPLACE.
 REPLACE INTO events
 OVERWRITE WHERE __time >= TIMESTAMP '2026-04-01' AND __time < TIMESTAMP '2026-04-02'
 SELECT * FROM events

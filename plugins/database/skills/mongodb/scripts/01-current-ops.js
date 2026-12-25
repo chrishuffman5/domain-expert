@@ -1,5 +1,5 @@
 // Purpose:        Long-running operations right now - the MongoDB equivalent of a blocking/activity check
-// Applies to:     MongoDB 6.0+ (run in mongosh; requires clusterMonitor role or better)
+// Applies to:     MongoDB 7.0+ (run in mongosh; requires clusterMonitor role or better)
 // Read-only:      yes
 // Inputs:         none; adjust the 5-second threshold as needed
 // Interpretation: Ops with secs_running in the hundreds holding locks starve everything behind them. planSummary

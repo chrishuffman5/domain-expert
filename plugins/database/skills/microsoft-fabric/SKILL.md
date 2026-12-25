@@ -140,7 +140,7 @@ WHERE s.object_id = OBJECT_ID('dbo.FactSales');
 1. Rule out a cold cache. A nonzero `data_scanned_remote_storage_mb` in `queryinsights.exec_requests_history` means a remote read. Never benchmark the first run.
 2. Rule out result set caching, which is on by default. Check `result_cache_hit` before you credit a rewrite.
 3. Check statistics age, then join type mismatches and oversized `varchar`.
-4. Consider `CLUSTER BY`: 1 to 4 mid- or high-cardinality columns used in `WHERE`. Column order does not matter, and equality joins do not benefit.
+4. Consider `CLUSTER BY` (data clustering, preview): 1 to 4 mid- or high-cardinality columns used in `WHERE`. Column order does not matter, and equality joins do not benefit.
 5. For a "non-scalable operation" warning, test `OPTION (FORCE DISTRIBUTED PLAN)`.
 6. Check pool contention. `SELECT` and non-`SELECT` work each get 50% of resources by default; custom SQL pools change the split.
 

@@ -22,7 +22,7 @@ PRAGMA database_list;
 DETACH DATABASE analytics;
 ```
 
-**Limitations:** Atomic transactions across attached databases require rollback journal mode (not WAL). In WAL mode, transactions are atomic per-database but not across databases.
+**Limitations:** Atomic transactions across attached databases require a rollback journal mode (not WAL), and the main database must not be `:memory:`. In WAL mode, transactions are atomic per-database but not across databases.
 
 ## SQLite WASM
 
@@ -48,6 +48,8 @@ db.exec({
 db.close();
 ```
 
+`oo1.DB` as shown is not persisted in the browser. For OPFS use `sqlite3.oo1.OpfsDb` from a Worker thread (the page needs `SharedArrayBuffer`), or the SAH Pool VFS.
+
 **Persistence options:**
 - **Origin Private File System (OPFS):** Best performance, supported in Chrome, Firefox, Safari (2025+)
 - **IndexedDB VFS:** Broader browser support, slower
@@ -56,13 +58,14 @@ db.close();
 
 ## Ecosystem
 
-**Litestream** (v0.5.0, Oct 2025) -- Streaming replication for SQLite:
+**Litestream** (v0.5.21 as of December 2026; project labels itself beta) -- Streaming replication for SQLite:
 - Continuously replicates WAL changes to S3, GCS, Azure Blob, SFTP, or local filesystem
-- Near-zero RPO (recovery point objective) for disaster recovery
-- VFS read replicas can query directly from object storage without local restore
+- Asynchronous: commits not yet synced to the replica are lost if the host dies
+- One replica per database (`replica:`); multiple replicas were removed
+- VFS extension can query a replica in object storage without a local restore (its write mode is experimental)
 - LTX format with hierarchical compaction for efficient storage
 
-**rqlite** (v9.4.x) -- Fault-tolerant distributed SQLite:
+**rqlite** (v10.11.0, 2026-12-24) -- Fault-tolerant distributed SQLite:
 - Uses Raft consensus for multi-node replication
 - HTTP API for reads and writes
 - Change Data Capture (CDC) for streaming changes to external systems
@@ -75,12 +78,12 @@ db.close();
 - Turso Cloud: Managed edge database service with copy-on-write branching
 
 **Cloudflare D1** -- Managed SQLite at the edge:
-- SQLite databases deployed to Cloudflare's edge network
-- Automatic replication across regions
+- Managed databases that use SQLite's SQL semantics
+- Global read replication is a distinct feature; do not assume reads are replicated unless it is set up
 - Integrated with Cloudflare Workers
 
 **SQLite tools:**
 - `sqlite3` -- Command-line shell
-- `sqlite3_analyzer` -- Page-level storage analysis
+- `.diskused` (CLI, 3.54+) -- Page-level storage analysis; replaces the deprecated `sqlite3_analyzer`
 - `sqldiff` -- Database differencing tool
 - `sqlite3_rsync` -- Efficient database synchronization (page-level rsync for SQLite)

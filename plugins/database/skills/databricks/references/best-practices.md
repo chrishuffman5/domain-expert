@@ -6,15 +6,16 @@
 
 **Decision tree:**
 1. New table? -> Use Liquid Clustering (recommended default)
-2. Existing table with Hive partitioning? -> Migrate to Liquid Clustering if query patterns are diverse; keep Hive partitioning if queries always filter on a single low-cardinality column
-3. Need multi-dimensional co-location? -> Liquid Clustering (Hilbert curves) is superior to Z-ORDER
+2. Existing partitioned table? -> Convert with `ALTER TABLE ... REPLACE PARTITIONED BY WITH CLUSTER BY`, using the partition (and any `ZORDER BY`) columns as keys
+3. Existing Z-ORDER table? -> Use the `ZORDER BY` columns as clustering keys
 
 **Liquid Clustering best practices:**
 - Choose 1-4 columns that appear most frequently in WHERE, JOIN, and GROUP BY clauses
-- Order columns from highest to lowest filtering selectivity
+- Prefer automatic liquid clustering on tables with predictive optimization
 - Run `OPTIMIZE` regularly (ideally after each batch write or on a schedule)
 - Start with fewer clustering columns (1-2) and add more only if query patterns demand it
-- Change clustering columns with `ALTER TABLE ... CLUSTER BY` -- no full rewrite needed
+- Change keys with `ALTER TABLE ... CLUSTER BY`; run `OPTIMIZE ... FULL` to apply them to existing data
+- With predictive optimization, drop scheduled OPTIMIZE jobs; without it, schedule them (every one or two hours for heavily updated tables)
 
 **When Hive-style partitioning is still appropriate:**
 - Extremely large tables (10+ TB) where queries always filter on a single low-cardinality date column
@@ -23,11 +24,11 @@
 
 ### File Size Optimization
 
-- Target file size: 256 MB to 1 GB (Delta Lake default target is ~1 GB for OPTIMIZE)
+- Target file size: 256 MB to 1 GB (OPTIMIZE targets about 1 GB by default)
 - Too many small files: high metadata overhead, slow file listing, poor scan performance
 - Too few large files: poor parallelism, long task durations, wasted reads when filtering
 - Configure target file size: `ALTER TABLE ... SET TBLPROPERTIES ('delta.targetFileSize' = '256mb')`
-- For streaming tables with frequent small writes, run `OPTIMIZE` regularly or use DLT (which auto-optimizes)
+- For streaming tables with frequent small writes, run `OPTIMIZE` regularly or rely on predictive optimization
 - Auto-compaction: `delta.autoOptimize.autoCompact = true` triggers lightweight compaction on writes
 - Optimized writes: `delta.autoOptimize.optimizeWrite = true` coalesces small files during write
 
@@ -45,11 +46,12 @@
 ### VACUUM and Retention
 
 - Default retention: 7 days (`delta.deletedFileRetentionDuration = 'interval 7 days'`)
-- Never set retention below your longest-running query duration or streaming checkpoint interval
+- Never set retention below your longest-running query duration or stream lag
+- On DBR 18+, time travel beyond `delta.deletedFileRetentionDuration` is blocked and `VACUUM` ignores a `RETAIN` value other than 0 hours; set the table property instead
 - Run VACUUM regularly (daily or weekly) to reclaim storage from deleted files
 - VACUUM is incremental -- it only lists and deletes files; it does not rewrite data
 - Predictive optimization auto-runs VACUUM on managed tables in Unity Catalog -- confirm it is enabled
-- Monitoring: `DESCRIBE HISTORY table` shows when VACUUM last ran and how many files were removed
+- Monitoring: `DESCRIBE HISTORY` records `VACUUM START` and `VACUUM END` operations
 
 ### Change Data Feed
 
@@ -81,26 +83,23 @@
 ### Access Control Patterns
 
 **Principle of least privilege:**
-1. Grant `USAGE` on catalogs/schemas to groups, not individuals
+1. Grant `USE CATALOG` / `USE SCHEMA` to groups, not individuals
 2. Grant `SELECT` on production tables to consumer groups
 3. Grant `MODIFY` only to ETL service principals and data engineers
 4. Use row filters and column masks for PII rather than creating separate filtered tables
 5. Use `ALL PRIVILEGES` sparingly -- only for catalog/schema owners
 
 **Service principal pattern for ETL:**
+Create the groups in the account (console, SCIM, or the account groups API) first; workspace-local groups cannot be granted Unity Catalog privileges.
+
 ```sql
--- Create groups
-CREATE GROUP `etl-writers`;
-CREATE GROUP `analytics-readers`;
+-- ETL writers on raw
+GRANT USE CATALOG, CREATE SCHEMA ON CATALOG raw TO `etl-writers`;
+GRANT USE SCHEMA, CREATE TABLE, MODIFY, SELECT ON SCHEMA raw.ingestion TO `etl-writers`;
 
--- Grant ETL service principal full access to raw and curated
-GRANT USAGE, CREATE SCHEMA ON CATALOG raw TO `etl-writers`;
-GRANT USAGE, CREATE TABLE, MODIFY, SELECT ON SCHEMA raw.ingestion TO `etl-writers`;
-
--- Grant analysts read-only access to analytics
-GRANT USAGE ON CATALOG analytics TO `analytics-readers`;
-GRANT USAGE ON SCHEMA analytics.finance TO `analytics-readers`;
-GRANT SELECT ON SCHEMA analytics.finance TO `analytics-readers`;
+-- Analysts read-only on analytics
+GRANT USE CATALOG ON CATALOG analytics TO `analytics-readers`;
+GRANT USE SCHEMA, SELECT ON SCHEMA analytics.finance TO `analytics-readers`;
 ```
 
 **External locations:**
@@ -113,10 +112,10 @@ GRANT SELECT ON SCHEMA analytics.finance TO `analytics-readers`;
 - Lineage is automatically captured -- no configuration needed
 - View lineage in the Unity Catalog UI (Catalog Explorer > table > Lineage tab)
 - Query lineage programmatically via `system.access.table_lineage` and `system.access.column_lineage`
-- Lineage tracks: notebooks, Workflows jobs, DLT pipelines, SQL warehouse queries
+- Lineage tracks: notebooks, Lakeflow Jobs, Lakeflow pipelines, SQL warehouse queries
 - Use lineage for impact analysis before schema changes or table deprecation
 
-### Delta Sharing
+### Delta Sharing (OpenSharing)
 
 **Provider-side best practices:**
 - Share only the minimal set of tables/partitions needed by the recipient
@@ -149,7 +148,7 @@ Cluster policies restrict what users can configure, preventing cost overruns and
 
 ```json
 {
-  "spark_version": { "type": "regex", "pattern": "1[4-9]\\..*" },
+  "spark_version": { "type": "regex", "pattern": "(16\\.4|17\\.3|18|19)\\..*" },
   "node_type_id": {
     "type": "allowlist",
     "values": ["i3.xlarge", "i3.2xlarge", "i3.4xlarge"]
@@ -176,16 +175,16 @@ Cluster policies restrict what users can configure, preventing cost overruns and
 
 ### Spot Instances and Cost Optimization
 
-- **Workers:** Use spot instances for batch ETL workers (60-90% savings). Set `SPOT_WITH_FALLBACK` for reliability.
+- **Workers:** Use spot instances for batch ETL workers. Set `SPOT_WITH_FALLBACK` for reliability.
 - **Driver:** Always use on-demand for the driver node -- driver failure kills the entire job
 - **Streaming:** Avoid spot for streaming workloads unless you can tolerate restart delays
 - **Auto-scaling:** Set `min_workers` to handle baseline load on on-demand; let auto-scaling add spot workers for peaks
-- **Graviton/ARM instances (AWS):** 20-40% cheaper than equivalent x86 instances; supported in Databricks Runtime 13.0+
+- **Graviton/ARM instances (AWS):** often better price-performance than x86; benchmark the workload and check library ARM support
 
 ### SQL Warehouse Configuration
 
 **Serverless SQL warehouses (recommended):**
-- Zero management overhead, sub-second startup
+- Zero management overhead, startup in seconds
 - Auto-scaling from 0 to configured maximum
 - Best for: dashboards, ad hoc SQL, scheduled queries, BI tool connections
 - Set appropriate auto-stop delay (5-10 minutes for active users, 1 minute for scheduled queries)
@@ -237,6 +236,7 @@ Cluster policies restrict what users can configure, preventing cost overruns and
 - Set job-level email/webhook/PagerDuty notifications for failures
 - Use `on_failure` dependency tasks for cleanup (e.g., dropping temp tables, sending Slack alerts)
 - Monitor job health via `system.lakeflow.job_run_timeline`
+- Deploy jobs and pipelines as code with Declarative Automation Bundles (formerly Databricks Asset Bundles): `databricks bundle validate`, `deploy`, `run`
 - Set SLA expectations using job run duration alerts
 
 ## Performance Tuning
@@ -350,17 +350,19 @@ Cluster policies restrict what users can configure, preventing cost overruns and
 ```sql
 -- Daily DBU consumption by SKU
 SELECT
-  usage_date,
-  sku_name,
-  SUM(usage_quantity) AS total_dbus,
-  SUM(usage_quantity * list_price) AS estimated_cost
+  u.usage_date,
+  u.sku_name,
+  SUM(u.usage_quantity) AS total_dbus,
+  SUM(u.usage_quantity * p.pricing.default) AS estimated_cost
 FROM system.billing.usage u
 JOIN system.billing.list_prices p ON u.sku_name = p.sku_name
   AND u.cloud = p.cloud
-  AND u.usage_date BETWEEN p.price_start_time AND COALESCE(p.price_end_time, '2099-12-31')
+  AND u.usage_unit = p.usage_unit
+  AND u.usage_end_time >= p.price_start_time
+  AND (p.price_end_time IS NULL OR u.usage_end_time < p.price_end_time)
 WHERE usage_date >= DATEADD(DAY, -30, CURRENT_DATE())
-GROUP BY usage_date, sku_name
-ORDER BY usage_date DESC, estimated_cost DESC;
+GROUP BY u.usage_date, u.sku_name
+ORDER BY u.usage_date DESC, estimated_cost DESC;
 ```
 
 ### Cost Attribution
@@ -379,6 +381,6 @@ ORDER BY usage_date DESC, estimated_cost DESC;
 5. Use Photon for scan-heavy workloads (faster completion = fewer DBUs despite higher rate)
 6. Enable predictive optimization to auto-manage OPTIMIZE and VACUUM
 7. Right-size clusters: monitor CPU/memory utilization and reduce over-provisioned workers
-8. Consolidate small jobs into multi-task Workflows to share compute
+8. Consolidate small jobs into multi-task Lakeflow Jobs to share compute
 9. Use `trigger(availableNow=True)` instead of continuous streaming for near-real-time SLAs (minutes, not seconds)
 10. Review and archive unused clusters, jobs, and notebooks monthly

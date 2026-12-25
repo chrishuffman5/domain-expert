@@ -7,11 +7,11 @@
 ```ini
 # Buffer pool: 70-80% of available RAM for dedicated MySQL server
 innodb_buffer_pool_size = 24G           # e.g., for 32GB RAM server
-innodb_buffer_pool_instances = 8        # split into instances for concurrency (when pool > 1GB)
+# innodb_buffer_pool_instances          # 8.4+ computes the default (8.0: 8 when pool >= 1GB)
 innodb_buffer_pool_chunk_size = 128M    # granularity of online resizing
 
 # Log buffer
-innodb_log_buffer_size = 64M            # increase from 16MB default for write-heavy workloads
+innodb_log_buffer_size = 64M            # default 64M from 8.4 (16M in 8.0)
 ```
 
 ### Redo Log
@@ -28,10 +28,10 @@ innodb_redo_log_capacity = 2G           # size for 1-2 hours of peak write volum
 
 ```ini
 innodb_flush_log_at_trx_commit = 1      # full ACID (flush+sync on every commit)
-innodb_flush_method = O_DIRECT          # bypass OS page cache (avoid double caching)
+innodb_flush_method = O_DIRECT          # default from 8.4 on Linux where supported (8.0: fsync)
 innodb_flush_neighbors = 0              # disable neighbor flushing on SSD (unnecessary coalescing)
-innodb_io_capacity = 2000               # background I/O ops per second (SSD: 2000-5000)
-innodb_io_capacity_max = 4000           # burst limit (2x innodb_io_capacity)
+innodb_io_capacity = 10000              # default from 8.4 (8.0: 200); match the storage
+innodb_io_capacity_max = 20000          # default 2x innodb_io_capacity from 8.4
 innodb_doublewrite = ON                 # ON unless storage guarantees 16KB atomic writes
 ```
 
@@ -41,7 +41,7 @@ innodb_doublewrite = ON                 # ON unless storage guarantees 16KB atom
 innodb_thread_concurrency = 0           # 0 = unlimited (let InnoDB manage); set to 2x CPU cores if contention
 innodb_read_io_threads = 4              # increase for read-heavy workloads (up to 64)
 innodb_write_io_threads = 4             # increase for write-heavy workloads (up to 64)
-innodb_purge_threads = 4                # background purge of undo log records
+innodb_purge_threads = 4                # default 4 in 8.0; 8.4+ picks 1 or 4 from CPU count
 innodb_page_cleaners = 4                # dirty page flush threads (match buffer_pool_instances or lower)
 ```
 
@@ -49,8 +49,8 @@ innodb_page_cleaners = 4                # dirty page flush threads (match buffer
 
 ```ini
 innodb_file_per_table = ON              # each table in its own .ibd file (default)
-innodb_adaptive_hash_index = ON         # disable (OFF) if btr_search latch contention observed
-innodb_change_buffer_max_size = 25      # % of buffer pool; reduce for read-heavy workloads
+innodb_adaptive_hash_index = OFF        # default from 8.4; enable only if a benchmark shows a gain
+innodb_change_buffer_max_size = 25      # % of buffer pool; default 25 (8.4), 5 (9.7+)
 innodb_stats_persistent = ON            # persist optimizer statistics across restarts
 innodb_stats_persistent_sample_pages = 20  # sample pages for persistent stats; increase for large tables
 ```
@@ -62,7 +62,7 @@ max_connections = 200                   # adjust based on workload; use connecti
 table_open_cache = 4000                 # cache of open table descriptors
 table_definition_cache = 2000           # cache of table definitions
 tmp_table_size = 64M                    # max size for in-memory temp tables
-max_heap_table_size = 64M               # must match tmp_table_size
+max_heap_table_size = 64M               # MEMORY tables; TempTable is bounded by temptable_max_ram
 thread_cache_size = 50                  # cache threads for reuse
 sort_buffer_size = 256K                 # per-session; increase only for specific queries
 join_buffer_size = 256K                 # per-session; used for joins without indexes
@@ -78,7 +78,7 @@ Always use GTID-based replication for new deployments:
 [mysqld]
 gtid_mode = ON
 enforce_gtid_consistency = ON
-binlog_format = ROW                     # ROW is default in 8.0+ and safest for replication
+# binlog_format: ROW is the default; the variable is deprecated, leave it unset
 log_replica_updates = ON                # required for GTID and chain replication
 binlog_row_image = FULL                 # default; MINIMAL saves space but limits point-in-time analysis
 ```
@@ -93,7 +93,8 @@ replica_parallel_workers = 8            # number of applier threads (4-16 typica
 replica_parallel_type = LOGICAL_CLOCK   # 8.0: parallelism based on commit timestamps
 replica_preserve_commit_order = ON      # maintain commit order on replica
 
-# MySQL 8.4+: improved defaults; LOGICAL_CLOCK is the only option
+# 8.4: replica_parallel_type is deprecated, omit it
+# 9.7+: replica_parallel_type no longer exists and stops startup if set
 ```
 
 ### Monitoring Replication Lag
@@ -122,21 +123,20 @@ replicate_ignore_db = test_db
 replicate_wild_do_table = myapp_db.%
 ```
 
-**Warning:** Replication filters with statement-based replication can silently skip statements. Always use `binlog_format=ROW` with filters.
+**Warning:** Replication filters with statement-based replication can silently skip statements. Keep the default row-based logging with filters.
 
 ## Security Best Practices
 
 ### Authentication
 
 ```ini
-# Default plugin (8.0+)
-default_authentication_plugin = caching_sha2_password   # 8.0 default
-# 8.4+: mysql_native_password is disabled by default; do not re-enable
+# 8.0 only; the variable is removed in 8.4 (use authentication_policy there)
+default_authentication_plugin = caching_sha2_password
 ```
 
 - `caching_sha2_password` requires TLS or RSA key exchange for the first authentication
 - Ensure all client connectors support `caching_sha2_password` before upgrading
-- For legacy applications that cannot upgrade connectors, use `mysql_clear_password` over TLS
+- `mysql_native_password` is disabled by default in 8.4 and removed in 9.0; do not build on it
 
 ### TLS Configuration
 
@@ -184,19 +184,17 @@ ALTER USER 'appuser'@'%' DISCARD OLD PASSWORD;
 ### At-Rest Encryption (8.0+)
 
 ```ini
-# Tablespace encryption
 innodb_redo_log_encrypt = ON            # encrypt redo log
 innodb_undo_log_encrypt = ON            # encrypt undo log
 binlog_encryption = ON                  # encrypt binary log
-
-# Encrypt individual tablespaces
-ALTER TABLE sensitive_data ENCRYPTION = 'Y';
-
-# Encrypt all new tables by default
-default_table_encryption = ON
+default_table_encryption = ON           # encrypt new schemas and tablespaces by default
 ```
 
-Requires a keyring plugin (`component_keyring_file`, `component_keyring_encrypted_file`, or enterprise `component_keyring_kms`).
+```sql
+ALTER TABLE sensitive_data ENCRYPTION = 'Y';   -- rebuilds the table
+```
+
+Requires a keyring component or plugin. Community Edition ships `component_keyring_file`; KMS, KMIP, Vault and encrypted-file keyrings are Enterprise. Load the keyring before enabling encryption.
 
 ## Backup Strategies
 

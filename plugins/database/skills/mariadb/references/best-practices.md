@@ -8,9 +8,6 @@
 # Set to ~80% of total RAM on a dedicated database server
 innodb_buffer_pool_size = 48G          # e.g., for 64GB RAM
 
-# Multiple instances reduce mutex contention (1 per GB, max 64)
-innodb_buffer_pool_instances = 48
-
 # Dump/load buffer pool on restart for faster warmup
 innodb_buffer_pool_dump_at_shutdown = ON
 innodb_buffer_pool_load_at_startup = ON
@@ -20,8 +17,7 @@ innodb_buffer_pool_load_at_startup = ON
 
 ```ini
 # Larger redo log reduces checkpoint frequency (trade-off: longer crash recovery)
-innodb_log_file_size = 2G
-innodb_log_files_in_group = 2          # Removed in 11.4+ (uses single redo log)
+innodb_log_file_size = 2G              # single redo log file
 innodb_log_buffer_size = 64M
 ```
 
@@ -29,7 +25,7 @@ innodb_log_buffer_size = 64M
 
 ```ini
 # Separate undo from system tablespace for better management
-innodb_undo_tablespaces = 2            # 2+ recommended
+innodb_undo_tablespaces = 3            # default from 11.0; set at initialization on older series
 innodb_undo_log_truncate = ON          # Reclaim undo space automatically
 innodb_max_undo_log_size = 1G
 ```
@@ -68,7 +64,7 @@ thread_pool_max_threads = 512
 # Time before a query is considered stalled (ms)
 thread_pool_stall_limit = 500
 
-# Priority for high-priority transactions
+# Time before a low-priority request is promoted (ms)
 thread_pool_prio_kickup_timer = 1000
 ```
 
@@ -143,33 +139,33 @@ mariadb < full_backup.sql
 
 ## Configuration Cleanup on Upgrades
 
-MariaDB removes deprecated variables across versions. Leftover variables in config files cause startup failures.
+MariaDB removes variables across versions. Many retired options are accepted with a "was removed" warning and do nothing; unknown options stop startup.
 
 **Pre-upgrade checklist:**
 
 1. Review release notes for removed variables
-2. Run the new binary with `--help --verbose` and check stderr for warnings
-3. Remove or comment out deprecated variables
-4. Test with `mariadbd --defaults-file=/etc/my.cnf --validate-config` (11.4+)
+2. Run the new binary with `--help --verbose` and check stderr for warnings and errors
+3. Remove retired variables
 
-**Commonly removed variables by version:**
+**Removed variables by upgrade target:**
 
-| Version | Removed Variables |
+| Target | Removed |
 |---|---|
-| 11.4 | `innodb_defragment*`, `innodb_version`, `innodb_change_buffering*` |
-| 11.8 | Various deprecated compatibility variables |
-| 12.x | Legacy MySQL compatibility aliases |
+| 10.11 | `innodb_version` (read-only), `wsrep_replicate_myisam`, `wsrep_strict_ddl` |
+| 11.4 | `innodb_defragment*`, `innodb_change_buffering`, `innodb_change_buffer_max_size`, `old_alter_table`, `date_format`, `time_format`, `datetime_format`, `wsrep_causal_reads` |
+| 11.8 | `wsrep_load_data_splitting` |
+| 12.3 | `big_tables`, `large_page_size`, `storage_engine` |
 
 **Safe upgrade process:**
 ```bash
 # 1. Backup configuration
 cp /etc/my.cnf /etc/my.cnf.bak
 
-# 2. Test new binary against existing config
+# 2. Test the new binary against the existing config
 mariadbd --defaults-file=/etc/my.cnf --help --verbose 2>&1 | grep -i "warning\|error"
 
-# 3. Fix any issues, then upgrade
-mariadb-upgrade --force
+# 3. Fix any issues, upgrade packages, start the server, then
+mariadb-upgrade
 ```
 
 ## Binary Naming Transition
@@ -184,13 +180,13 @@ mariadb-admin status
 mariadb-backup --backup --target-dir=/backup
 mariadb-upgrade
 
-# Deprecated (old names, still symlinked)
+# Old names: symlinks absent from newer packaging unless a compat package is installed
 mysql -u root -p
 mysqldump --all-databases > backup.sql
 mysqladmin status
 ```
 
-Update existing scripts, cron jobs, and monitoring configurations to use the new names. The old symlinks may be removed in a future major version.
+Update existing scripts, cron jobs, and monitoring configurations to use the new names. Do not rely on the old names.
 
 ## Security Best Practices
 
@@ -211,7 +207,8 @@ server_audit_events = CONNECT,QUERY_DDL,QUERY_DML
 ```
 
 ```sql
--- Use ed25519 or mysql_native_password authentication
+-- Prefer ed25519 or PARSEC over mysql_native_password
+INSTALL SONAME 'auth_ed25519';
 CREATE USER 'app_user'@'10.0.0.%' IDENTIFIED VIA ed25519 USING PASSWORD('strong_password');
 
 -- Grant minimum privileges
@@ -225,6 +222,7 @@ INSTALL SONAME 'password_reuse_check';
 
 ```ini
 # Minimum Galera configuration
+# 12.3+: install mariadb-server-galera first
 wsrep_on = ON
 wsrep_provider = /usr/lib/galera/libgalera_smm.so
 wsrep_cluster_address = gcomm://node1,node2,node3

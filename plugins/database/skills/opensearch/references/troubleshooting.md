@@ -36,7 +36,7 @@ Problem reported
   |
   +-- k-NN search slow or OOM?
   |     --> references/diagnostics.md (k-NN section)
-  |     --> Check circuit_breaker_limit, warmup, graph memory
+  |     --> Check `knn.memory.circuit_breaker.limit`, warmup, graph memory
   |
   +-- Migration from Elasticsearch?
         --> Check API compatibility, plugin equivalents, terminology changes

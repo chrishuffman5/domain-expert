@@ -18,9 +18,9 @@ couchbase-cli host-list -c localhost:8091 -u Administrator -p password
 couchbase-cli server-info -c localhost:8091 -u Administrator -p password
 # Shows: version, OS, uptime, memory totals, CPU count, cluster membership
 
-# View current cluster settings
-couchbase-cli setting-cluster -c localhost:8091 -u Administrator -p password --get
-# Shows: data RAM quota, index RAM quota, FTS RAM quota, analytics RAM quota, cluster name
+# View current cluster settings (setting-cluster has no --get; use REST)
+curl -s -u Administrator:password http://localhost:8091/pools/default | python3 -m json.tool
+# Shows: memory quotas per service, cluster name, node list
 
 # Modify cluster RAM quotas
 couchbase-cli setting-cluster -c localhost:8091 -u Administrator -p password \
@@ -42,9 +42,9 @@ couchbase-cli rebalance-status -c localhost:8091 -u Administrator -p password
 couchbase-cli bucket-list -c localhost:8091 -u Administrator -p password
 # Output per bucket: name, type, RAM quota, replicas, auth type
 
-# Get detailed info for a specific bucket
-couchbase-cli bucket-list -c localhost:8091 -u Administrator -p password --bucket travel-sample
-# Shows: bucket type, storage engine, RAM quota, replica count, eviction policy
+# Get detailed info for a specific bucket (bucket-list has no --bucket filter)
+curl -s -u Administrator:password http://localhost:8091/pools/default/buckets/travel-sample | python3 -m json.tool
+# Shows: bucket type, storage backend, RAM quota, replica count, eviction policy
 
 # Create a new bucket
 couchbase-cli bucket-create -c localhost:8091 -u Administrator -p password \
@@ -110,7 +110,8 @@ couchbase-cli failover -c localhost:8091 -u Administrator -p password \
 
 # Hard failover
 couchbase-cli failover -c localhost:8091 -u Administrator -p password \
-  --server-failover 10.0.0.4:8091 --force
+  --server-failover 10.0.0.4:8091 --hard
+# Hard failover can lose writes not yet replicated; use only when the node is unreachable.
 
 # Recover a failed-over node (delta recovery)
 couchbase-cli recovery -c localhost:8091 -u Administrator -p password \
@@ -124,16 +125,15 @@ couchbase-cli recovery -c localhost:8091 -u Administrator -p password \
 ### Auto-Failover Settings
 
 ```bash
-# Get current auto-failover settings
-couchbase-cli setting-autofailover -c localhost:8091 -u Administrator -p password --get
+# Get current auto-failover settings (the CLI command has no --get)
+curl -s -u Administrator:password http://localhost:8091/settings/autoFailover | python3 -m json.tool
 
 # Enable auto-failover with 30-second timeout
 couchbase-cli setting-autofailover -c localhost:8091 -u Administrator -p password \
   --enable-auto-failover 1 \
   --auto-failover-timeout 30 \
   --max-failovers 2 \
-  --enable-failover-of-server-groups 0 \
-  --failover-on-data-disk-issues 1 \
+  --enable-failover-on-data-disk-issues 1 \
   --failover-data-disk-period 120
 ```
 
@@ -146,7 +146,7 @@ couchbase-cli xdcr-setup -c localhost:8091 -u Administrator -p password \
   --xdcr-hostname 10.1.0.1:8091 \
   --xdcr-username Administrator \
   --xdcr-password password \
-  --xdcr-demand-encryption 1 \
+  --xdcr-secure-connection full \
   --xdcr-certificate /path/to/remote-cert.pem
 
 # List remote cluster references
@@ -163,7 +163,6 @@ couchbase-cli xdcr-replicate -c localhost:8091 -u Administrator -p password \
   --xdcr-from-bucket source-bucket \
   --xdcr-to-bucket target-bucket \
   --filter-expression "^user::" \
-  --xdcr-replication-mode xmem \
   --enable-compression 1
 
 # List active replications
@@ -211,7 +210,7 @@ couchbase-cli group-manage -c localhost:8091 -u Administrator -p password \
 
 # Configure audit settings
 couchbase-cli setting-audit -c localhost:8091 -u Administrator -p password \
-  --set-audit-enabled 1 \
+  --set --audit-enabled 1 \
   --audit-log-path /opt/couchbase/var/lib/couchbase/logs \
   --audit-log-rotate-interval 86400
 
@@ -234,7 +233,9 @@ couchbase-cli ssl-manage -c localhost:8091 -u Administrator -p password \
 
 # Configure security settings
 couchbase-cli setting-security -c localhost:8091 -u Administrator -p password \
-  --set --tls-min-version tlsv1.2 --cluster-encryption-level all
+  --set --tls-min-version tlsv1.2
+# --cluster-encryption-level (all|control|strict) requires node-to-node encryption to be
+# enabled first, and node-to-node-encryption --enable fails while auto-failover is on.
 
 # Configure password policy
 couchbase-cli setting-password-policy -c localhost:8091 -u Administrator -p password \
@@ -244,26 +245,26 @@ couchbase-cli setting-password-policy -c localhost:8091 -u Administrator -p pass
 ### Index and Query Settings
 
 ```bash
-# View current index settings
-couchbase-cli setting-index -c localhost:8091 -u Administrator -p password --get
+# View current index settings (setting-index has no --get)
+curl -s -u Administrator:password http://localhost:8091/settings/indexes | python3 -m json.tool
 
-# Change index storage mode
+# Set index storage mode: default (Plasma on Enterprise) or memopt
 couchbase-cli setting-index -c localhost:8091 -u Administrator -p password \
-  --index-storage-setting plasma
+  --set --index-storage-setting default
 
 # View current query settings
 couchbase-cli setting-query -c localhost:8091 -u Administrator -p password --get
 
-# Set query timeout
+# Set server-side query timeout (nanoseconds)
 couchbase-cli setting-query -c localhost:8091 -u Administrator -p password \
-  --set --query-timeout 300
+  --set --timeout 300000000000
 ```
 
 ### Compaction Settings
 
 ```bash
-# View current compaction settings
-couchbase-cli setting-compaction -c localhost:8091 -u Administrator -p password --get
+# View current compaction settings (setting-compaction has no --get)
+curl -s -u Administrator:password http://localhost:8091/settings/autoCompaction | python3 -m json.tool
 
 # Set auto-compaction thresholds
 couchbase-cli setting-compaction -c localhost:8091 -u Administrator -p password \
@@ -297,7 +298,7 @@ couchbase-cli eventing-function-setup -c localhost:8091 -u Administrator -p pass
 
 # Export an eventing function
 couchbase-cli eventing-function-setup -c localhost:8091 -u Administrator -p password \
-  --export --name my_function
+  --export --name my_function --file /tmp/my_function.json
 
 # Import an eventing function
 couchbase-cli eventing-function-setup -c localhost:8091 -u Administrator -p password \
@@ -358,8 +359,6 @@ cbstats localhost:11210 all -u Administrator -p password -b travel-sample | grep
 cbstats localhost:11210 memory -u Administrator -p password -b travel-sample
 # Shows: mem_used, ep_kv_size, ep_blob_num, ep_storedval_size, etc.
 
-# Memory allocator statistics
-cbstats localhost:11210 allocator -u Administrator -p password -b travel-sample
 # Shows: je_malloc statistics, arena info, fragmentation
 
 # Check if eviction is occurring
@@ -522,7 +521,8 @@ curl -s -u Administrator:password http://localhost:8091/pools/default/buckets/tr
 
 # Specific stat range (Prometheus-compatible)
 curl -s -u Administrator:password \
-  "http://localhost:8091/pools/default/stats/range/kv_ops?bucket=travel-sample&start=-1h&step=60"
+  "http://localhost:8091/pools/default/stats/range/kv_ops?bucket=travel-sample&start=-3600&step=60"
+# start is an integer; a negative value is seconds before now
 
 # Bucket node-level stats
 curl -s -u Administrator:password \
@@ -618,7 +618,8 @@ curl -s -u Administrator:password http://localhost:8093/admin/ping
 
 # Configure query settings
 curl -s -u Administrator:password -X POST http://localhost:8093/admin/settings \
-  -d '{"completed-threshold":"1000ms","completed-limit":10000}'
+  -d '{"completed-threshold":1000,"completed-limit":10000}'
+# completed-threshold is an integer number of milliseconds
 
 # Clear completed requests log
 curl -s -u Administrator:password -X DELETE http://localhost:8093/admin/completed_requests
@@ -736,10 +737,7 @@ curl -s -u Administrator:password http://localhost:8097/api/v1/config | python3 
 curl -s -u Administrator:password http://localhost:8097/api/v1/cluster/self/repository/active | python3 -m json.tool
 
 # List backup plans
-curl -s -u Administrator:password http://localhost:8097/api/v1/cluster/plan | python3 -m json.tool
-
-# Backup threads map
-curl -s -u Administrator:password http://localhost:8097/api/v1/nodesThreadsMap | python3 -m json.tool
+curl -s -u Administrator:password http://localhost:8097/api/v1/plan | python3 -m json.tool
 ```
 
 ### Security Diagnostics
@@ -810,7 +808,7 @@ curl -s -u Administrator:password -X POST \
 SELECT * FROM system:indexes;
 
 -- List indexes for a specific collection
-SELECT idx.name, idx.index_key, idx.condition, idx.state, idx.using
+SELECT idx.name, idx.index_key, idx.condition, idx.state, idx.`using`
 FROM system:indexes idx
 WHERE idx.keyspace_id = "hotel"
   AND idx.scope_id = "inventory"
@@ -818,7 +816,7 @@ WHERE idx.keyspace_id = "hotel"
 
 -- Index status and statistics
 SELECT name, state, is_primary, index_key, condition,
-       IFMISSING(partition, "none") AS partition
+       IFMISSING(`partition`, "none") AS partition_key
 FROM system:indexes
 WHERE state != "online"
 ORDER BY bucket_id, name;
@@ -976,8 +974,7 @@ cbcollect_info gathers comprehensive diagnostic data for support tickets:
 # Collect full diagnostics (generates a zip file)
 /opt/couchbase/bin/cbcollect_info /tmp/cb_collect_$(date +%Y%m%d_%H%M%S).zip
 
-# Collect with specific node
-/opt/couchbase/bin/cbcollect_info /tmp/cb_collect.zip --multi-node-diag
+# cbcollect_info covers only the node it runs on; use couchbase-cli collect-logs-start --all-nodes for the cluster
 
 # Collect with upload to Couchbase support
 /opt/couchbase/bin/cbcollect_info /tmp/cb_collect.zip \
@@ -1021,7 +1018,7 @@ ls -la /opt/couchbase/var/lib/couchbase/logs/
 # eventing.log         -- Eventing service
 # analytics.log        -- Analytics service
 # goxdcr.log           -- XDCR logs
-# audit.log            -- Audit events (JSON format)
+# current-audit.log    -- Audit events (JSON format); rotated files end in -audit.log
 # rebalance/           -- Rebalance reports (per rebalance)
 # http_access.log      -- REST API access log
 ```
@@ -1059,7 +1056,7 @@ grep -i "tls\|ssl\|certificate\|handshake" /opt/couchbase/var/lib/couchbase/logs
 # Audit log analysis (JSON format)
 python3 -c "
 import json, sys
-for line in open('/opt/couchbase/var/lib/couchbase/logs/audit.log'):
+for line in open('/opt/couchbase/var/lib/couchbase/logs/current-audit.log'):
     try:
         event = json.loads(line)
         if event.get('id') in [8192, 8193, 8194]:  # login events
@@ -1085,7 +1082,7 @@ curl -s -u Administrator:password http://localhost:8093/admin/completed_requests
 cbstats localhost:11210 all -u Administrator -p password -b <bucket> | grep ep_bg_fetched
 
 # 4. Check resident ratio
-cbstats localhost:11210 all -u Administrator -p password -b <bucket> | grep ep_resident_items_rate
+cbstats localhost:11210 all -u Administrator -p password -b <bucket> | grep vb_active_perc_mem_resident
 # Should be > 90% for low-latency workloads with Couchstore
 
 # 5. Check disk queue (persistence backlog)

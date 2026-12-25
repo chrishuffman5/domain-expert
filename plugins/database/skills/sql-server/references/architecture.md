@@ -125,8 +125,7 @@ Classic bottleneck: allocation page contention (PFS, GAM, SGAM). Symptoms: `PAGE
 **Mitigation:**
 - Multiple equally-sized data files (1 per logical core, up to 8, then add in groups of 4 if contention persists)
 - Trace flag 1118 (pre-2016) -- Force uniform extent allocation
-- SQL Server 2016+: Uniform extent allocation is the default; also adds tempdb metadata optimization
-- SQL Server 2019+: Memory-optimized tempdb metadata (system table optimization)
+- SQL Server 2016+: Uniform extent allocation is the default. 2019+ adds memory-optimized tempdb metadata (opt-in)
 
 ### Version Store Sizing
 

@@ -130,19 +130,24 @@ INNER JOIN sys.indexes AS i
    AND vi.index_id  = i.index_id;
 
 -- 4b. Vector index health (sys.dm_db_vector_indexes)
+-- sys.dm_db_vector_indexes is not present in every build (absent from SQL Server 2025 CU11)
+IF OBJECT_ID(N'sys.dm_db_vector_indexes') IS NOT NULL
+    EXEC sys.sp_executesql N'
 SELECT
     DB_NAME()                                       AS database_name,
     OBJECT_NAME(dvi.object_id)                      AS table_name,
     dvi.index_id,
-    dvi.approximate_staleness_percent,                                         -- NEW in 2025
+    dvi.graph_catchup_pending_percent,                                         -- NEW in 2025
     dvi.quantized_keys_used_percent,                                           -- NEW in 2025
-    dvi.last_background_task_time,
+    dvi.last_background_task_execution_time,
     dvi.last_background_task_succeeded,
     dvi.last_background_task_duration_seconds,
     dvi.last_background_task_processed_inserts,
     dvi.last_background_task_processed_deletes,
     dvi.last_background_task_error_message
-FROM sys.dm_db_vector_indexes AS dvi;
+FROM sys.dm_db_vector_indexes AS dvi;';
+ELSE
+    SELECT 'sys.dm_db_vector_indexes is not available on this build.' AS info_message;
 
 /*------------------------------------------------------------------------------
   Section 5: Native JSON Data Type Usage -- NEW in 2025

@@ -114,8 +114,7 @@ Each micro-partition is a single file in cloud object storage containing:
 - Column-oriented data for all columns in the table
 - Each column stored contiguously within the file (enables reading only needed columns)
 - Compressed using a proprietary format (similar to PAX/hybrid columnar)
-- Typical size: 50-500MB compressed
-- Contains approximately 16MB of uncompressed data per column (varies)
+- Holds at most a few hundred MB of data
 - Immutable -- never modified after creation; updates/deletes create new micro-partitions
 
 **Micro-Partition Metadata (stored in cloud services layer, not in the partition file):**
@@ -175,7 +174,7 @@ When a clustering key is defined, Snowflake's background service periodically:
 ### String Types
 | Type | Max Size | Notes |
 |------|----------|-------|
-| VARCHAR(n) | 16MB | Default max length if n omitted is 16,777,216 |
+| VARCHAR(n) | 128MB | Default length if n omitted is 16,777,216; declare up to 134,217,728 |
 | STRING/TEXT | 16MB | Aliases for VARCHAR(16777216) |
 | CHAR(n) | 16MB | NOT right-padded (unlike traditional RDBMS) |
 | BINARY(n) | 8MB | Binary data |
@@ -208,10 +207,10 @@ are extracted into dedicated columnar storage, enabling the same compression and
 
 **Querying VARIANT (dot notation and bracket notation):**
 ```sql
--- Dot notation (case-insensitive for unquoted keys)
+-- Dot notation
 SELECT src:user_id, src:address.city, src:tags[0]
 
--- Bracket notation (case-sensitive, required for special characters)
+-- Bracket notation (use for keys with special characters)
 SELECT src['user_id'], src['address']['city'], src['tags'][0]
 
 -- Explicit casting (required for comparisons, joins, and correct type handling)
@@ -323,7 +322,7 @@ Snowflake supports replication across cloud providers and regions:
 - All data at rest: AES-256 encryption
 - All data in transit: TLS 1.2+
 - Snowflake manages the encryption key hierarchy (root key, account key, table key, file key)
-- Keys are automatically rotated annually
+- Keys are rotated every 30 days; annual rekeying is opt-in (Enterprise+)
 
 **Tri-Secret Secure (Business Critical+):**
 - Customer provides a wrapping key via their cloud KMS (AWS KMS, Azure Key Vault, GCP Cloud KMS)
@@ -332,11 +331,8 @@ Snowflake supports replication across cloud providers and regions:
 - Customer can revoke their key to make data inaccessible (crypto-shredding)
 
 ```sql
--- Check encryption status
-SELECT SYSTEM$GET_SNOWFLAKE_PLATFORM_INFO();
-
--- View key rotation history
-SELECT * FROM SNOWFLAKE.ACCOUNT_USAGE.SESSION_POLICIES;
+-- Enable annual rekeying (Enterprise+)
+ALTER ACCOUNT SET PERIODIC_DATA_REKEYING = TRUE;
 ```
 
 ## Network Architecture
@@ -456,14 +452,14 @@ SELECT * FROM SNOWFLAKE.ACCOUNT_USAGE.QUERY_ACCELERATION_HISTORY
 WHERE start_time > DATEADD(day, -7, CURRENT_TIMESTAMP());
 
 -- Check eligible queries before enabling
-SELECT query_id, eligible_query_acceleration_time
-FROM SNOWFLAKE.ACCOUNT_USAGE.QUERY_HISTORY
+SELECT query_id, eligible_query_acceleration_time, upper_limit_scale_factor
+FROM SNOWFLAKE.ACCOUNT_USAGE.QUERY_ACCELERATION_ELIGIBLE
 WHERE eligible_query_acceleration_time > 0
   AND start_time > DATEADD(day, -7, CURRENT_TIMESTAMP())
 ORDER BY eligible_query_acceleration_time DESC;
 ```
 
-**Best for:** Queries with large scans but selective filters, queries with disproportionately expensive operations (large sorts, distinct counts on high-cardinality columns). Not beneficial for all queries -- check `eligible_query_acceleration_time` in query history.
+**Best for:** Queries with large scans but selective filters, queries with disproportionately expensive operations (large sorts, distinct counts on high-cardinality columns). Not beneficial for all queries -- check the `QUERY_ACCELERATION_ELIGIBLE` view.
 
 ## Snowflake Notebooks and Streamlit
 

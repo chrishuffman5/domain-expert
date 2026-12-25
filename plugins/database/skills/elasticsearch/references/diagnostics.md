@@ -1,6 +1,6 @@
 # Elasticsearch Diagnostics Reference
 
-100+ REST API diagnostic commands organized by category. All commands in curl format with interpretation guidance.
+100+ REST API diagnostic commands organized by category, checked against Elasticsearch 9.6. All commands in curl format with interpretation guidance.
 
 **Base URL assumption:** `localhost:9200` (adjust for your cluster). Add `-u user:password` or `-H "Authorization: ApiKey ..."` for secured clusters.
 
@@ -10,63 +10,63 @@
 
 ### 1. Cluster Health Summary
 ```bash
-curl -s localhost:9200/_cluster/health?pretty
+curl -s 'localhost:9200/_cluster/health?pretty'
 ```
 **Key fields:** `status` (green/yellow/red), `unassigned_shards`, `number_of_pending_tasks`, `active_shards_percent_as_number`.
 **Concerning:** `status: red` (missing primary shards, data loss risk), `status: yellow` (missing replicas), `unassigned_shards > 0`.
 
 ### 2. Cluster Health Per Index
 ```bash
-curl -s localhost:9200/_cluster/health?level=indices&pretty
+curl -s 'localhost:9200/_cluster/health?level=indices&pretty'
 ```
 Shows health broken down per index. Identifies which specific index is red/yellow.
 
 ### 3. Cluster Health Per Shard
 ```bash
-curl -s localhost:9200/_cluster/health?level=shards&pretty
+curl -s 'localhost:9200/_cluster/health?level=shards&pretty'
 ```
 Shows health per shard, per index. Use to find the exact unassigned or initializing shards.
 
 ### 4. Wait for Green Status (with Timeout)
 ```bash
-curl -s localhost:9200/_cluster/health?wait_for_status=green&timeout=60s&pretty
+curl -s 'localhost:9200/_cluster/health?wait_for_status=green&timeout=60s&pretty'
 ```
 Blocks until cluster is green or timeout. Useful in scripts after maintenance.
 
 ### 5. Cluster Stats (Comprehensive)
 ```bash
-curl -s localhost:9200/_cluster/stats?pretty
+curl -s 'localhost:9200/_cluster/stats?pretty'
 ```
 **Key fields:** `indices.count`, `indices.shards.total`, `indices.store.size_in_bytes`, `nodes.count.total`, `nodes.jvm.mem.heap_used_in_bytes`.
 **Concerning:** High `shards.total` relative to node count. Memory pressure.
 
 ### 6. Cluster State Overview
 ```bash
-curl -s localhost:9200/_cluster/state?filter_path=metadata.indices.*.state,metadata.indices.*.settings.index.number_of_shards&pretty
+curl -s 'localhost:9200/_cluster/state?filter_path=metadata.indices.*.state,metadata.indices.*.settings.index.number_of_shards&pretty'
 ```
 Shows index states and shard counts without downloading the full cluster state.
 
 ### 7. Cluster State (Routing Table Only)
 ```bash
-curl -s localhost:9200/_cluster/state/routing_table?pretty
+curl -s 'localhost:9200/_cluster/state/routing_table?pretty'
 ```
 Shows which shards are on which nodes.
 
 ### 8. Cluster Settings (All)
 ```bash
-curl -s localhost:9200/_cluster/settings?include_defaults=true&flat_settings=true&pretty
+curl -s 'localhost:9200/_cluster/settings?include_defaults=true&flat_settings=true&pretty'
 ```
 Shows all cluster settings including defaults. Use `flat_settings` for grep-friendly output.
 
 ### 9. Cluster Settings (Active Overrides Only)
 ```bash
-curl -s localhost:9200/_cluster/settings?pretty
+curl -s 'localhost:9200/_cluster/settings?pretty'
 ```
 Shows only persistent and transient settings that override defaults.
 
 ### 10. Cluster Allocation Explain (Why is a Shard Unassigned?)
 ```bash
-curl -s localhost:9200/_cluster/allocation/explain?pretty
+curl -s 'localhost:9200/_cluster/allocation/explain?pretty'
 ```
 Explains why the first unassigned shard cannot be allocated. Essential for troubleshooting yellow/red clusters.
 
@@ -82,13 +82,13 @@ Explains allocation for a specific shard.
 
 ### 12. Pending Cluster Tasks
 ```bash
-curl -s localhost:9200/_cluster/pending_tasks?pretty
+curl -s 'localhost:9200/_cluster/pending_tasks?pretty'
 ```
 **Concerning:** Queue of pending tasks > 0 sustained. Indicates master node is overloaded or cluster state updates are bottlenecked.
 
 ### 13. Cluster Reroute (Dry Run)
 ```bash
-curl -s localhost:9200/_cluster/reroute?dry_run=true&explain=true -H 'Content-Type: application/json' -d '{
+curl -s 'localhost:9200/_cluster/reroute?dry_run=true&explain=true' -H 'Content-Type: application/json' -d '{
   "commands": [
     { "move": { "index": "my-index", "shard": 0, "from_node": "node1", "to_node": "node2" } }
   ]
@@ -98,13 +98,13 @@ Tests shard move without executing it. Shows allocation decision explanations.
 
 ### 14. Cluster Info (Version, Build, Lucene)
 ```bash
-curl -s localhost:9200/?pretty
+curl -s 'localhost:9200/?pretty'
 ```
 Shows Elasticsearch version, Lucene version, cluster name, cluster UUID.
 
 ### 15. Voting Configuration (Master Election)
 ```bash
-curl -s localhost:9200/_cluster/state?filter_path=metadata.cluster_coordination.last_committed_config&pretty
+curl -s 'localhost:9200/_cluster/state?filter_path=metadata.cluster_coordination.last_committed_config&pretty'
 ```
 Shows which nodes participate in master voting.
 
@@ -114,113 +114,113 @@ Shows which nodes participate in master voting.
 
 ### 16. All Node Stats
 ```bash
-curl -s localhost:9200/_nodes/stats?pretty
+curl -s 'localhost:9200/_nodes/stats?pretty'
 ```
 Comprehensive statistics for all nodes. Very large response.
 
 ### 17. Node Summary Table
 ```bash
-curl -s localhost:9200/_cat/nodes?v&h=name,ip,heap.percent,heap.max,ram.percent,cpu,load_1m,load_5m,disk.used_percent,node.role,master
+curl -s 'localhost:9200/_cat/nodes?v&h=name,ip,heap.percent,heap.max,ram.percent,cpu,load_1m,load_5m,disk.used_percent,node.role,master'
 ```
 **Concerning:** `heap.percent > 85%`, `cpu > 90%`, `disk.used_percent > 80%`, frequent GC.
 
 ### 18. Node Stats (JVM Only)
 ```bash
-curl -s localhost:9200/_nodes/stats/jvm?pretty
+curl -s 'localhost:9200/_nodes/stats/jvm?pretty'
 ```
 **Key fields per node:** `jvm.mem.heap_used_percent`, `jvm.gc.collectors.young.collection_count`, `jvm.gc.collectors.young.collection_time_in_millis`, `jvm.gc.collectors.old.collection_count`, `jvm.gc.collectors.old.collection_time_in_millis`.
 **Concerning:** `heap_used_percent > 85%`, old GC time > 5 seconds per collection, old GC frequency increasing.
 
 ### 19. Node Stats (OS and Process)
 ```bash
-curl -s localhost:9200/_nodes/stats/os,process?pretty
+curl -s 'localhost:9200/_nodes/stats/os,process?pretty'
 ```
 **Key fields:** `os.cpu.percent`, `os.mem.free_percent`, `process.open_file_descriptors`, `process.max_file_descriptors`.
 **Concerning:** `open_file_descriptors` approaching `max_file_descriptors`, `mem.free_percent < 5%`.
 
 ### 20. Node Stats (Filesystem)
 ```bash
-curl -s localhost:9200/_nodes/stats/fs?pretty
+curl -s 'localhost:9200/_nodes/stats/fs?pretty'
 ```
 **Key fields:** `fs.total.total_in_bytes`, `fs.total.free_in_bytes`, `fs.total.available_in_bytes`.
 **Concerning:** Available < 15% of total.
 
 ### 21. Node Stats (Transport Layer)
 ```bash
-curl -s localhost:9200/_nodes/stats/transport?pretty
+curl -s 'localhost:9200/_nodes/stats/transport?pretty'
 ```
 **Key fields:** `transport.rx_size_in_bytes`, `transport.tx_size_in_bytes`, `transport.server_open`.
 **Concerning:** Very high `server_open` count, high throughput between nodes during normal operations.
 
 ### 22. Node Stats (HTTP Layer)
 ```bash
-curl -s localhost:9200/_nodes/stats/http?pretty
+curl -s 'localhost:9200/_nodes/stats/http?pretty'
 ```
 **Key fields:** `http.current_open`, `http.total_opened`.
 **Concerning:** `current_open` very high (connection leak), rapid growth of `total_opened` (no keepalive).
 
 ### 23. Node Stats (Breakers)
 ```bash
-curl -s localhost:9200/_nodes/stats/breaker?pretty
+curl -s 'localhost:9200/_nodes/stats/breaker?pretty'
 ```
 **Key fields per breaker:** `limit_size_in_bytes`, `estimated_size_in_bytes`, `tripped`.
 **Concerning:** Any breaker `tripped > 0` (indicates memory pressure or large queries/aggregations).
 
 ### 24. Node Stats (Indices)
 ```bash
-curl -s localhost:9200/_nodes/stats/indices?pretty
+curl -s 'localhost:9200/_nodes/stats/indices?pretty'
 ```
 Shows indexing, search, merging, refresh, flush, query cache, fielddata, segments stats per node.
 
 ### 25. Node Stats (Indexing)
 ```bash
-curl -s localhost:9200/_nodes/stats/indices/indexing?pretty
+curl -s 'localhost:9200/_nodes/stats/indices/indexing?pretty'
 ```
 **Key fields:** `indexing.index_total`, `indexing.index_time_in_millis`, `indexing.index_current`, `indexing.index_failed`.
 **Concerning:** `index_failed > 0`, high `index_time_in_millis` per document, `index_current` sustained high.
 
 ### 26. Node Stats (Search)
 ```bash
-curl -s localhost:9200/_nodes/stats/indices/search?pretty
+curl -s 'localhost:9200/_nodes/stats/indices/search?pretty'
 ```
 **Key fields:** `search.query_total`, `search.query_time_in_millis`, `search.query_current`, `search.fetch_total`, `search.fetch_time_in_millis`, `search.scroll_current`, `search.scroll_total`.
 **Concerning:** High `query_time_in_millis / query_total` (avg search latency), `scroll_current` high (scroll context leak).
 
 ### 27. Node Stats (Merges)
 ```bash
-curl -s localhost:9200/_nodes/stats/indices/merges?pretty
+curl -s 'localhost:9200/_nodes/stats/indices/merge?pretty'
 ```
 **Key fields:** `merges.current`, `merges.total`, `merges.total_time_in_millis`, `merges.total_size_in_bytes`.
 **Concerning:** `current` high sustained (merge bottleneck, consider merge throttle), high `total_time_in_millis`.
 
 ### 28. Node Stats (Segments)
 ```bash
-curl -s localhost:9200/_nodes/stats/indices/segments?pretty
+curl -s 'localhost:9200/_nodes/stats/indices/segments?pretty'
 ```
-**Key fields:** `segments.count`, `segments.memory_in_bytes`, `segments.terms_memory_in_bytes`, `segments.stored_fields_memory_in_bytes`, `segments.norms_memory_in_bytes`, `segments.doc_values_memory_in_bytes`.
-**Concerning:** `memory_in_bytes` consuming large portion of heap, very high `count` per node.
+**Key fields:** `segments.count`, `segments.index_writer_memory_in_bytes`, `segments.version_map_memory_in_bytes`, `segments.fixed_bit_set_memory_in_bytes`. The per-structure `*_memory_in_bytes` fields (terms, stored fields, norms, doc values) read 0 on current versions.
+**Concerning:** very high `count` per node.
 
 ### 29. Hot Threads (CPU Diagnostics)
 ```bash
-curl -s localhost:9200/_nodes/hot_threads?threads=5&interval=1s&type=cpu
+curl -s 'localhost:9200/_nodes/hot_threads?threads=5&interval=1s&type=cpu'
 ```
 Shows the top CPU-consuming threads on each node. Essential for diagnosing high CPU usage. Check for runaway search queries, aggressive merges, or GC threads.
 
 ### 30. Hot Threads (Wait Diagnostics)
 ```bash
-curl -s localhost:9200/_nodes/hot_threads?threads=5&interval=1s&type=wait
+curl -s 'localhost:9200/_nodes/hot_threads?threads=5&interval=1s&type=wait'
 ```
 Shows threads spending time waiting (I/O, locks). Useful for diagnosing slow disk or lock contention.
 
 ### 31. Node Info (Settings and Plugins)
 ```bash
-curl -s localhost:9200/_nodes?filter_path=nodes.*.name,nodes.*.roles,nodes.*.os.name,nodes.*.jvm.version,nodes.*.plugins&pretty
+curl -s 'localhost:9200/_nodes?filter_path=nodes.*.name,nodes.*.roles,nodes.*.os.name,nodes.*.jvm.version,nodes.*.plugins&pretty'
 ```
 Shows node names, roles, OS, JVM version, and installed plugins.
 
 ### 32. Node Usage Stats
 ```bash
-curl -s localhost:9200/_nodes/usage?pretty
+curl -s 'localhost:9200/_nodes/usage?pretty'
 ```
 Shows REST API endpoint usage counts per node. Helps understand workload patterns.
 
@@ -230,39 +230,39 @@ Shows REST API endpoint usage counts per node. Helps understand workload pattern
 
 ### 33. All Indices Summary
 ```bash
-curl -s localhost:9200/_cat/indices?v&s=store.size:desc&h=health,status,index,pri,rep,docs.count,store.size,pri.store.size
+curl -s 'localhost:9200/_cat/indices?v&s=store.size:desc&h=health,status,index,pri,rep,docs.count,store.size,pri.store.size'
 ```
 Lists all indices sorted by size. **Concerning:** `health: red`, `status: close`, unexpectedly large indices.
 
 ### 34. Index Count
 ```bash
-curl -s localhost:9200/_cat/count?v
+curl -s 'localhost:9200/_cat/count?v'
 ```
 Total document count across all indices.
 
 ### 35. Specific Index Stats
 ```bash
-curl -s localhost:9200/my-index/_stats?pretty
+curl -s 'localhost:9200/my-index/_stats?pretty'
 ```
 Detailed stats for a specific index: indexing, search, merges, refresh, flush, warmer, query_cache, fielddata, segments.
 
 ### 36. Index Settings
 ```bash
-curl -s localhost:9200/my-index/_settings?pretty
+curl -s 'localhost:9200/my-index/_settings?pretty'
 ```
 Shows all index-level settings (shard count, replicas, refresh interval, ILM policy, etc.).
 
 ### 37. Index Mapping
 ```bash
-curl -s localhost:9200/my-index/_mapping?pretty
+curl -s 'localhost:9200/my-index/_mapping?pretty'
 ```
 Shows the full mapping definition. Check for unexpected field type changes or mapping explosion.
 
 ### 38. Index Field Mapping (Specific Field)
 ```bash
-curl -s localhost:9200/my-index/_mapping/field/field_name?pretty
+curl -s 'localhost:9200/my-index/_mapping/field/field_name?pretty'
 ```
-Shows mapping for a specific field across all types.
+Shows the mapping for a specific field.
 
 ### 39. Shard Distribution
 ```bash
@@ -296,25 +296,25 @@ Shows active shard recoveries. **Concerning:** Many concurrent recoveries (recov
 
 ### 44. Index Aliases
 ```bash
-curl -s localhost:9200/_cat/aliases?v&s=alias
+curl -s 'localhost:9200/_cat/aliases?v&s=alias'
 ```
 Shows all aliases and which indices they point to.
 
 ### 45. Data Streams
 ```bash
-curl -s localhost:9200/_data_stream?pretty
+curl -s 'localhost:9200/_data_stream?pretty'
 ```
 Lists all data streams, their backing indices, and template info.
 
 ### 46. Index Field Usage Stats
 ```bash
-curl -s localhost:9200/my-index/_field_usage_stats?pretty
+curl -s 'localhost:9200/my-index/_field_usage_stats?pretty'
 ```
 Shows which fields are actually queried, aggregated, sorted, or scripted. Helps identify unused fields.
 
 ### 47. Index Disk Usage (Analyze API)
 ```bash
-curl -s localhost:9200/my-index/_disk_usage?run_expensive_tasks=true&pretty
+curl -s -X POST 'localhost:9200/my-index/_disk_usage?run_expensive_tasks=true&pretty'
 ```
 Shows disk usage broken down by field. Identifies fields consuming the most storage.
 
@@ -347,13 +347,13 @@ curl -s 'localhost:9200/_cat/thread_pool/search?v&h=node_name,active,queue,rejec
 
 ### 52. All Thread Pool Stats (Detailed)
 ```bash
-curl -s localhost:9200/_nodes/stats/thread_pool?pretty
+curl -s 'localhost:9200/_nodes/stats/thread_pool?pretty'
 ```
 Detailed thread pool stats including queue sizes and rejection counts per node.
 
 ### 53. Thread Pool Configuration
 ```bash
-curl -s localhost:9200/_nodes?filter_path=nodes.*.thread_pool&pretty
+curl -s 'localhost:9200/_nodes?filter_path=nodes.*.thread_pool&pretty'
 ```
 Shows configured sizes and queue capacities for each thread pool.
 
@@ -384,7 +384,7 @@ Explains why a specific document matched/did not match and how the score was cal
 
 ### 56. Validate Query (Syntax Check)
 ```bash
-curl -s localhost:9200/my-index/_validate/query?explain=true -H 'Content-Type: application/json' -d '{
+curl -s 'localhost:9200/my-index/_validate/query?explain=true' -H 'Content-Type: application/json' -d '{
   "query": {
     "match": { "title": "test" }
   }
@@ -400,8 +400,7 @@ curl -X PUT localhost:9200/my-index/_settings -H 'Content-Type: application/json
   "index.search.slowlog.threshold.query.debug": "2s",
   "index.search.slowlog.threshold.query.trace": "500ms",
   "index.search.slowlog.threshold.fetch.warn": "1s",
-  "index.search.slowlog.threshold.fetch.info": "500ms",
-  "index.search.slowlog.level": "info"
+  "index.search.slowlog.threshold.fetch.info": "500ms"
 }'
 ```
 Logs slow queries to the slow log file. Check `/var/log/elasticsearch/*_index_search_slowlog.json`.
@@ -413,7 +412,6 @@ curl -X PUT localhost:9200/my-index/_settings -H 'Content-Type: application/json
   "index.indexing.slowlog.threshold.index.info": "5s",
   "index.indexing.slowlog.threshold.index.debug": "2s",
   "index.indexing.slowlog.threshold.index.trace": "500ms",
-  "index.indexing.slowlog.level": "info",
   "index.indexing.slowlog.source": "1000"
 }'
 ```
@@ -448,20 +446,19 @@ Shows how a specific field's configured analyzer processes text.
 
 ### 62. Term Vectors (Per-Document Field Analysis)
 ```bash
-curl -s localhost:9200/my-index/_termvectors/doc-id?fields=title,body&pretty
+curl -s 'localhost:9200/my-index/_termvectors/doc-id?fields=title,body&pretty'
 ```
 Shows term frequency, document frequency, positions, and offsets for each term in a document's field.
 
 ### 63. Search Shard Routing
 ```bash
-curl -s localhost:9200/my-index/_search_shards?pretty
+curl -s 'localhost:9200/my-index/_search_shards?pretty'
 ```
 Shows which shards will be searched for a given index or routing value.
 
 ### 64. Multi-Search (Batch Queries)
 ```bash
-curl -s localhost:9200/_msearch -H 'Content-Type: application/x-ndjson' -d '
-{"index": "logs-*"}
+curl -s localhost:9200/_msearch -H 'Content-Type: application/x-ndjson' --data-binary '{"index": "logs-*"}
 {"query": {"match": {"level": "error"}}, "size": 0}
 {"index": "metrics-*"}
 {"query": {"range": {"@timestamp": {"gte": "now-1h"}}}, "size": 0}
@@ -483,21 +480,21 @@ curl -s localhost:9200/my-index/_count -H 'Content-Type: application/json' -d '{
 
 ### 66. JVM Memory Per Node
 ```bash
-curl -s localhost:9200/_nodes/stats/jvm?filter_path=nodes.*.name,nodes.*.jvm.mem&pretty
+curl -s 'localhost:9200/_nodes/stats/jvm?filter_path=nodes.*.name,nodes.*.jvm.mem&pretty'
 ```
 **Key fields:** `heap_used_in_bytes`, `heap_max_in_bytes`, `heap_used_percent`, `non_heap_used_in_bytes`.
 **Concerning:** `heap_used_percent > 85%` sustained.
 
 ### 67. GC Statistics
 ```bash
-curl -s localhost:9200/_nodes/stats/jvm?filter_path=nodes.*.name,nodes.*.jvm.gc&pretty
+curl -s 'localhost:9200/_nodes/stats/jvm?filter_path=nodes.*.name,nodes.*.jvm.gc&pretty'
 ```
 **Key fields:** `collectors.young.collection_count`, `collectors.young.collection_time_in_millis`, `collectors.old.collection_count`, `collectors.old.collection_time_in_millis`.
 **Concerning:** Old GC > 5s per collection, old GC happening frequently (every few minutes), young GC > 500ms.
 
 ### 68. Circuit Breaker Stats
 ```bash
-curl -s localhost:9200/_nodes/stats/breaker?filter_path=nodes.*.name,nodes.*.breakers&pretty
+curl -s 'localhost:9200/_nodes/stats/breaker?filter_path=nodes.*.name,nodes.*.breakers&pretty'
 ```
 **Key fields per breaker:** `limit_size_in_bytes`, `estimated_size_in_bytes`, `overhead`, `tripped`.
 **Concerning:** `tripped > 0` on any breaker. `estimated_size` approaching `limit_size`.
@@ -510,24 +507,24 @@ Shows memory consumed by fielddata cache per field per node. **Concerning:** Lar
 
 ### 70. Fielddata Usage Per Index
 ```bash
-curl -s localhost:9200/_nodes/stats/indices/fielddata?fields=*&pretty
+curl -s 'localhost:9200/_nodes/stats/indices/fielddata?fields=*&pretty'
 ```
 Detailed fielddata stats with per-field breakdown.
 
 ### 71. Index Buffer Memory
 ```bash
-curl -s localhost:9200/_nodes/stats?filter_path=nodes.*.name,nodes.*.indices.indexing_buffer&pretty
+curl -s 'localhost:9200/_nodes/stats?filter_path=nodes.*.name,nodes.*.indices.indexing_buffer&pretty'
 ```
 
 ### 72. Segment Memory Breakdown
 ```bash
-curl -s localhost:9200/_nodes/stats/indices/segments?filter_path=nodes.*.name,nodes.*.indices.segments&pretty
+curl -s 'localhost:9200/_nodes/stats/indices/segments?filter_path=nodes.*.name,nodes.*.indices.segments&pretty'
 ```
 Shows heap consumed by segment metadata: terms, stored fields, norms, doc values, points, version map.
 
 ### 73. Memory Lock Verification
 ```bash
-curl -s localhost:9200/_nodes?filter_path=nodes.*.process.mlockall&pretty
+curl -s 'localhost:9200/_nodes?filter_path=nodes.*.process.mlockall&pretty'
 ```
 Verifies `bootstrap.memory_lock: true` is effective. `mlockall: true` means heap is locked in RAM (no swapping).
 
@@ -543,7 +540,7 @@ curl -s 'localhost:9200/_cat/allocation?v&h=node,shards,disk.indices,disk.used,d
 
 ### 75. Filesystem Stats Per Node
 ```bash
-curl -s localhost:9200/_nodes/stats/fs?pretty
+curl -s 'localhost:9200/_nodes/stats/fs?pretty'
 ```
 Shows total, free, and available bytes per data path per node.
 
@@ -555,13 +552,13 @@ Top 20 largest indices.
 
 ### 77. Watermark Status Check
 ```bash
-curl -s localhost:9200/_cluster/settings?include_defaults=true&flat_settings=true | grep -i watermark
+curl -s 'localhost:9200/_cluster/settings?include_defaults=true&flat_settings=true&pretty' | grep -i watermark
 ```
 Shows current disk watermark settings.
 
 ### 78. Read-Only Indices (Flood Stage Triggered)
 ```bash
-curl -s localhost:9200/_all/_settings?filter_path=*.settings.index.blocks.read_only_allow_delete&pretty
+curl -s 'localhost:9200/_all/_settings?filter_path=*.settings.index.blocks.read_only_allow_delete&pretty'
 ```
 Shows any indices that have been made read-only due to disk pressure. Non-empty result = flood stage was triggered.
 
@@ -578,7 +575,7 @@ curl -X PUT localhost:9200/_all/_settings -H 'Content-Type: application/json' -d
 
 ### 80. List All Running Tasks
 ```bash
-curl -s localhost:9200/_tasks?pretty
+curl -s 'localhost:9200/_tasks?pretty'
 ```
 Shows all running tasks across the cluster.
 
@@ -590,7 +587,7 @@ Shows long-running data manipulation tasks with details.
 
 ### 82. Task Status (Specific Task)
 ```bash
-curl -s localhost:9200/_tasks/node_id:task_id?pretty
+curl -s 'localhost:9200/_tasks/node_id:task_id?pretty'
 ```
 Check the status of a specific task by its ID.
 
@@ -602,19 +599,19 @@ Cancels a running task (reindex, update_by_query, etc.).
 
 ### 84. List Tasks Grouped by Parent
 ```bash
-curl -s localhost:9200/_tasks?group_by=parents&pretty
+curl -s 'localhost:9200/_tasks?group_by=parents&pretty'
 ```
 Groups tasks by their parent task. Useful for understanding task hierarchies.
 
 ### 85. Pending Cluster Tasks
 ```bash
-curl -s localhost:9200/_cluster/pending_tasks?pretty
+curl -s 'localhost:9200/_cluster/pending_tasks?pretty'
 ```
 Shows cluster-level tasks waiting to be processed by the master node. **Concerning:** Growing queue.
 
 ### 86. Tasks by Node
 ```bash
-curl -s localhost:9200/_tasks?group_by=nodes&pretty
+curl -s 'localhost:9200/_tasks?group_by=nodes&pretty'
 ```
 
 ---
@@ -623,24 +620,24 @@ curl -s localhost:9200/_tasks?group_by=nodes&pretty
 
 ### 87. ILM Status
 ```bash
-curl -s localhost:9200/_ilm/status?pretty
+curl -s 'localhost:9200/_ilm/status?pretty'
 ```
 Shows whether ILM is running, stopped, or stopping.
 
 ### 88. List All ILM Policies
 ```bash
-curl -s localhost:9200/_ilm/policy?pretty
+curl -s 'localhost:9200/_ilm/policy?pretty'
 ```
 Shows all defined ILM policies with their phase configurations.
 
 ### 89. Specific ILM Policy
 ```bash
-curl -s localhost:9200/_ilm/policy/my-policy?pretty
+curl -s 'localhost:9200/_ilm/policy/my-policy?pretty'
 ```
 
 ### 90. Index ILM Status (Explain)
 ```bash
-curl -s localhost:9200/my-index/_ilm/explain?pretty
+curl -s 'localhost:9200/my-index/_ilm/explain?pretty'
 ```
 **Key fields:** `managed` (true/false), `phase`, `action`, `step`, `failed_step`, `step_info`.
 **Concerning:** `step: ERROR`, `failed_step` not null -- indicates ILM is stuck.
@@ -680,43 +677,43 @@ Manually moves an index to a different ILM step.
 
 ### 94. List Snapshot Repositories
 ```bash
-curl -s localhost:9200/_snapshot/_all?pretty
+curl -s 'localhost:9200/_snapshot/_all?pretty'
 ```
 Shows all configured snapshot repositories.
 
 ### 95. Verify Repository
 ```bash
-curl -X POST localhost:9200/_snapshot/my-repo/_verify?pretty
+curl -X POST 'localhost:9200/_snapshot/my-repo/_verify?pretty'
 ```
 Tests that all nodes can access the snapshot repository.
 
 ### 96. List All Snapshots in Repository
 ```bash
-curl -s localhost:9200/_snapshot/my-repo/_all?pretty
+curl -s 'localhost:9200/_snapshot/my-repo/_all?pretty'
 ```
 Lists all snapshots with their status, indices, and timing.
 
 ### 97. Snapshot Status (Active Snapshots)
 ```bash
-curl -s localhost:9200/_snapshot/_status?pretty
+curl -s 'localhost:9200/_snapshot/_status?pretty'
 ```
 Shows progress of currently running snapshot operations.
 
 ### 98. Specific Snapshot Details
 ```bash
-curl -s localhost:9200/_snapshot/my-repo/snapshot-name?pretty
+curl -s 'localhost:9200/_snapshot/my-repo/snapshot-name?pretty'
 ```
 Shows detailed info: state, start/end time, indices, shards succeeded/failed, total size.
 
 ### 99. SLM Policy Status
 ```bash
-curl -s localhost:9200/_slm/policy?pretty
+curl -s 'localhost:9200/_slm/policy?pretty'
 ```
 Shows all SLM policies, their schedules, last execution time, and success/failure counts.
 
 ### 100. SLM Stats
 ```bash
-curl -s localhost:9200/_slm/stats?pretty
+curl -s 'localhost:9200/_slm/stats?pretty'
 ```
 **Key fields:** `snapshots_taken`, `snapshots_failed`, `snapshots_deleted`, `snapshot_deletion_failures`.
 **Concerning:** `snapshots_failed > 0`, `snapshot_deletion_failures > 0`.
@@ -732,12 +729,12 @@ curl -X DELETE localhost:9200/_snapshot/my-repo/old-snapshot-name
 
 ### 102. List All Ingest Pipelines
 ```bash
-curl -s localhost:9200/_ingest/pipeline?pretty
+curl -s 'localhost:9200/_ingest/pipeline?pretty'
 ```
 
 ### 103. Specific Pipeline Definition
 ```bash
-curl -s localhost:9200/_ingest/pipeline/my-pipeline?pretty
+curl -s 'localhost:9200/_ingest/pipeline/my-pipeline?pretty'
 ```
 
 ### 104. Simulate Pipeline (Test Without Indexing)
@@ -756,14 +753,14 @@ Tests pipeline processing on sample documents. Essential for debugging Grok patt
 
 ### 105. Ingest Node Stats
 ```bash
-curl -s localhost:9200/_nodes/stats/ingest?pretty
+curl -s 'localhost:9200/_nodes/stats/ingest?pretty'
 ```
 **Key fields per pipeline:** `count`, `time_in_millis`, `current`, `failed`.
 **Concerning:** `failed > 0` (pipeline errors), high `time_in_millis / count` (slow pipeline).
 
 ### 106. Ingest Node Stats (Per Processor)
 ```bash
-curl -s localhost:9200/_nodes/stats/ingest?filter_path=nodes.*.ingest.pipelines.*.processors&pretty
+curl -s 'localhost:9200/_nodes/stats/ingest?filter_path=nodes.*.ingest.pipelines.*.processors&pretty'
 ```
 Shows timing per processor within each pipeline. Identifies bottleneck processors.
 
@@ -773,22 +770,22 @@ Shows timing per processor within each pipeline. Identifies bottleneck processor
 
 ### 107. List All Index Templates (Composable)
 ```bash
-curl -s localhost:9200/_index_template?pretty
+curl -s 'localhost:9200/_index_template?pretty'
 ```
 
 ### 108. List All Component Templates
 ```bash
-curl -s localhost:9200/_component_template?pretty
+curl -s 'localhost:9200/_component_template?pretty'
 ```
 
 ### 109. Specific Index Template
 ```bash
-curl -s localhost:9200/_index_template/my-template?pretty
+curl -s 'localhost:9200/_index_template/my-template?pretty'
 ```
 
 ### 110. Simulate Index Template (What Would Apply?)
 ```bash
-curl -s localhost:9200/_index_template/_simulate_index/logs-2024.01.15?pretty
+curl -s -X POST 'localhost:9200/_index_template/_simulate_index/logs-2024.01.15?pretty'
 ```
 Shows what settings, mappings, and aliases would apply if an index with this name were created.
 
@@ -798,13 +795,13 @@ Shows what settings, mappings, and aliases would apply if an index with this nam
 
 ### 111. Remote Cluster Info
 ```bash
-curl -s localhost:9200/_remote/info?pretty
+curl -s 'localhost:9200/_remote/info?pretty'
 ```
 Shows connected remote clusters, their seed nodes, and connection status. **Concerning:** `connected: false`.
 
 ### 112. Cross-Cluster Search
 ```bash
-curl -s localhost:9200/remote_cluster:logs-*/_search -H 'Content-Type: application/json' -d '{
+curl -s 'localhost:9200/remote_cluster:logs-*/_search' -H 'Content-Type: application/json' -d '{
   "query": { "match": { "level": "error" } },
   "size": 10
 }'
@@ -812,7 +809,7 @@ curl -s localhost:9200/remote_cluster:logs-*/_search -H 'Content-Type: applicati
 
 ### 113. Cross-Cluster Replication Stats
 ```bash
-curl -s localhost:9200/follower-index/_ccr/stats?pretty
+curl -s 'localhost:9200/follower-index/_ccr/stats?pretty'
 ```
 **Key fields:** `leader_global_checkpoint`, `follower_global_checkpoint`, `operations_read`, `operations_written`.
 **Concerning:** Large gap between leader and follower global checkpoints (replication lag).
@@ -823,25 +820,25 @@ curl -s localhost:9200/follower-index/_ccr/stats?pretty
 
 ### 114. Indexing Rate Per Node
 ```bash
-curl -s localhost:9200/_nodes/stats/indices/indexing?pretty
+curl -s 'localhost:9200/_nodes/stats/indices/indexing?pretty'
 ```
 **Key fields:** `index_total`, `index_time_in_millis`, `index_failed`, `throttle_time_in_millis`.
 **Concerning:** `throttle_time_in_millis > 0` (merge throttling), `index_failed > 0`.
 
 ### 115. Refresh Stats
 ```bash
-curl -s localhost:9200/_nodes/stats/indices/refresh?pretty
+curl -s 'localhost:9200/_nodes/stats/indices/refresh?pretty'
 ```
 **Key fields:** `total`, `total_time_in_millis`, `external_total`, `external_total_time_in_millis`.
 
 ### 116. Flush Stats
 ```bash
-curl -s localhost:9200/_nodes/stats/indices/flush?pretty
+curl -s 'localhost:9200/_nodes/stats/indices/flush?pretty'
 ```
 
 ### 117. Translog Stats
 ```bash
-curl -s localhost:9200/_nodes/stats/indices/translog?pretty
+curl -s 'localhost:9200/_nodes/stats/indices/translog?pretty'
 ```
 **Key fields:** `operations`, `size_in_bytes`, `uncommitted_operations`, `uncommitted_size_in_bytes`.
 **Concerning:** Very large `uncommitted_size_in_bytes` (flush not happening, risk of slow recovery).
@@ -852,25 +849,25 @@ curl -s localhost:9200/_nodes/stats/indices/translog?pretty
 
 ### 118. Query Cache Stats
 ```bash
-curl -s localhost:9200/_nodes/stats/indices/query_cache?pretty
+curl -s 'localhost:9200/_nodes/stats/indices/query_cache?pretty'
 ```
 **Key fields:** `memory_size_in_bytes`, `total_count`, `hit_count`, `miss_count`, `evictions`.
 **Concerning:** `hit_count` << `miss_count` (cache not effective), frequent `evictions`.
 
 ### 119. Request Cache Stats
 ```bash
-curl -s localhost:9200/_nodes/stats/indices/request_cache?pretty
+curl -s 'localhost:9200/_nodes/stats/indices/request_cache?pretty'
 ```
 **Key fields:** `memory_size_in_bytes`, `hit_count`, `miss_count`, `evictions`.
 
 ### 120. Clear All Caches
 ```bash
-curl -X POST localhost:9200/_cache/clear?pretty
+curl -X POST 'localhost:9200/_cache/clear?pretty'
 ```
 
 ### 121. Clear Specific Index Cache
 ```bash
-curl -X POST localhost:9200/my-index/_cache/clear?query=true&fielddata=true&request=true
+curl -X POST 'localhost:9200/my-index/_cache/clear?query=true&fielddata=true&request=true'
 ```
 
 ---
@@ -890,10 +887,10 @@ curl -s 'localhost:9200/_cat/indices?v&health=red'
 curl -s 'localhost:9200/_cat/shards?v&h=index,shard,prirep,state,unassigned.reason' | grep UNASSIGNED
 
 # 3. Why is the shard unassigned?
-curl -s localhost:9200/_cluster/allocation/explain?pretty
+curl -s 'localhost:9200/_cluster/allocation/explain?pretty'
 
 # 4. Check for missing nodes
-curl -s localhost:9200/_cat/nodes?v
+curl -s 'localhost:9200/_cat/nodes?v'
 
 # 5. Check disk space
 curl -s 'localhost:9200/_cat/allocation?v'
@@ -915,10 +912,10 @@ curl -s 'localhost:9200/_cat/allocation?v'
 curl -s 'localhost:9200/_cat/indices?v&health=yellow'
 
 # 2. Why can't replicas be assigned?
-curl -s localhost:9200/_cluster/allocation/explain?pretty
+curl -s 'localhost:9200/_cluster/allocation/explain?pretty'
 
 # 3. Check node count vs. replica requirements
-curl -s localhost:9200/_cat/nodes?v | wc -l
+curl -s 'localhost:9200/_cat/nodes?v' | wc -l
 ```
 
 **Common causes:**
@@ -935,18 +932,18 @@ curl -s localhost:9200/_cat/nodes?v | wc -l
 curl -s 'localhost:9200/_cat/shards?v' | grep -c RELOCATING
 
 # 2. Check why rebalancing is occurring
-curl -s localhost:9200/_cluster/allocation/explain?pretty
+curl -s 'localhost:9200/_cluster/allocation/explain?pretty'
 
 # 3. Temporarily pause allocation
 curl -X PUT localhost:9200/_cluster/settings -H 'Content-Type: application/json' -d '{
-  "transient": { "cluster.routing.allocation.enable": "primaries" }
+  "persistent": { "cluster.routing.allocation.enable": "primaries" }
 }'
 
 # 4. Investigate root cause (node joining/leaving, disk pressure)
 
 # 5. Re-enable allocation
 curl -X PUT localhost:9200/_cluster/settings -H 'Content-Type: application/json' -d '{
-  "transient": { "cluster.routing.allocation.enable": "all" }
+  "persistent": { "cluster.routing.allocation.enable": null }
 }'
 ```
 
@@ -956,23 +953,23 @@ curl -X PUT localhost:9200/_cluster/settings -H 'Content-Type: application/json'
 
 ```bash
 # 1. Which breaker tripped?
-curl -s localhost:9200/_nodes/stats/breaker?pretty
+curl -s 'localhost:9200/_nodes/stats/breaker?pretty'
 
 # 2. Check heap pressure
-curl -s localhost:9200/_cat/nodes?v&h=name,heap.percent,heap.max
+curl -s 'localhost:9200/_cat/nodes?v&h=name,heap.percent,heap.max'
 
 # 3. Check fielddata usage (common culprit)
 curl -s 'localhost:9200/_cat/fielddata?v'
 
 # 4. Clear fielddata cache if needed
-curl -X POST localhost:9200/_cache/clear?fielddata=true
+curl -X POST 'localhost:9200/_cache/clear?fielddata=true'
 
 # 5. Find expensive queries/aggregations
-curl -s localhost:9200/_tasks?detailed=true&pretty
+curl -s 'localhost:9200/_tasks?detailed=true&pretty'
 ```
 
 **Fixes:**
-- **Parent breaker:** Reduce query complexity, add more nodes, increase heap (up to 31GB).
+- **Parent breaker:** Reduce query complexity, add more nodes, increase heap (stay under the compressed-oops threshold).
 - **Fielddata breaker:** Stop aggregating on text fields. Use keyword multi-field.
 - **Request breaker:** Reduce aggregation cardinality (use `execution_hint: map` or reduce `size`).
 
@@ -982,7 +979,7 @@ curl -s localhost:9200/_tasks?detailed=true&pretty
 
 ```bash
 # 1. Check search latency stats
-curl -s localhost:9200/_nodes/stats/indices/search?pretty
+curl -s 'localhost:9200/_nodes/stats/indices/search?pretty'
 
 # 2. Enable slow log
 curl -X PUT localhost:9200/_all/_settings -H 'Content-Type: application/json' -d '{
@@ -994,7 +991,7 @@ curl -X PUT localhost:9200/_all/_settings -H 'Content-Type: application/json' -d
 curl -s 'localhost:9200/_cat/thread_pool/search?v'
 
 # 4. Check GC (long GC pauses = search stalls)
-curl -s localhost:9200/_nodes/stats/jvm?filter_path=nodes.*.jvm.gc&pretty
+curl -s 'localhost:9200/_nodes/stats/jvm?filter_path=nodes.*.jvm.gc&pretty'
 
 # 5. Profile a specific slow query
 curl -s localhost:9200/my-index/_search -H 'Content-Type: application/json' -d '{
@@ -1025,10 +1022,10 @@ curl -s 'localhost:9200/_cat/allocation?v&s=disk.percent:desc'
 curl -s 'localhost:9200/_cat/indices?v&s=store.size:desc&h=index,store.size' | head -20
 
 # 3. Check for read-only indices (flood stage)
-curl -s localhost:9200/_all/_settings?filter_path=*.settings.index.blocks.read_only_allow_delete&pretty
+curl -s 'localhost:9200/_all/_settings?filter_path=*.settings.index.blocks.read_only_allow_delete&pretty'
 
 # 4. Check ILM for stuck transitions
-curl -s '*/_ilm/explain?only_managed=true&only_errors=true&pretty'
+curl -s 'localhost:9200/*/_ilm/explain?only_managed=true&only_errors=true&pretty'
 
 # 5. Check for old indices that should have been deleted
 curl -s 'localhost:9200/_cat/indices?v&h=index,creation.date.string,store.size&s=creation.date.string'
@@ -1049,25 +1046,25 @@ curl -s 'localhost:9200/_cat/indices?v&h=index,creation.date.string,store.size&s
 ```bash
 # 1. Check heap and GC stats
 curl -s 'localhost:9200/_cat/nodes?v&h=name,heap.percent,heap.max'
-curl -s localhost:9200/_nodes/stats/jvm?filter_path=nodes.*.name,nodes.*.jvm.gc&pretty
+curl -s 'localhost:9200/_nodes/stats/jvm?filter_path=nodes.*.name,nodes.*.jvm.gc&pretty'
 
 # 2. Check what is consuming heap
-curl -s localhost:9200/_nodes/stats/indices/segments,fielddata,query_cache?pretty
+curl -s 'localhost:9200/_nodes/stats/indices/segments,fielddata,query_cache?pretty'
 
-# 3. Check for large number of shards (each consumes ~10MB heap)
-curl -s localhost:9200/_cluster/stats?filter_path=indices.shards.total&pretty
+# 3. Check shard count (each shard and its mapped fields cost heap)
+curl -s 'localhost:9200/_cluster/stats?filter_path=indices.shards.total&pretty'
 
 # 4. Check for runaway fielddata
 curl -s 'localhost:9200/_cat/fielddata?v&s=size:desc'
 
 # 5. Check hot threads for GC threads
-curl -s localhost:9200/_nodes/hot_threads?threads=10
+curl -s 'localhost:9200/_nodes/hot_threads?threads=10'
 ```
 
 **Fixes:**
 - Reduce shard count (merge small indices, fewer shards per index)
 - Clear fielddata: `POST _cache/clear?fielddata=true`
-- Increase heap to max 31GB (never exceed 50% of RAM)
+- Increase heap (no more than 50% of RAM, and under the compressed-oops threshold: 26GB is safe on most systems)
 - Review aggregation queries for high cardinality
 - Force merge old indices (fewer segments = less heap for segment metadata)
 - Consider dedicated coordinating nodes for heavy aggregation workloads

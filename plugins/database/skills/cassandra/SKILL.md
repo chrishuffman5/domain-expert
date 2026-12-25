@@ -6,23 +6,21 @@ license: MIT
 
 # Apache Cassandra
 
-This skill covers Apache Cassandra across all supported versions (3.11 through 5.0). It covers Cassandra's distributed architecture, data modeling methodology, CQL, compaction strategies, repair operations, cluster management, and performance tuning. For version-specific detail, see the matching file under `references/versions/`.
+This skill covers Apache Cassandra 4.0 through 5.0, plus the 6.0 pre-releases. It covers Cassandra's distributed architecture, data modeling methodology, CQL, compaction strategies, repair operations, cluster management, and performance tuning. For version-specific detail, see the matching file under `references/versions/`.
+
+**Current releases (as of December 2026):** latest GA is **5.0.9** (2026-08-07); **4.1.12** and **4.0.21** are still maintained; **6.0 is alpha** (6.0-alpha2, not for production). 3.x is unmaintained.
 
 ## When to Use This Skill vs. Version-Specific Guidance
 
 **Use this agent when the question spans versions or is version-agnostic:**
 - "How does Cassandra's gossip protocol work?"
 - "Design a data model for a time-series workload"
-- "Tune compaction for a write-heavy cluster"
-- "Set up multi-datacenter replication"
 - "Repair is falling behind -- how do I fix it?"
-- "Explain consistency levels and quorum math"
 
 **See the matching version reference when the question is version-specific:**
 - "Cassandra 5.0 Storage Attached Indexes" --> `references/versions/5.0.md`
-- "Cassandra 5.0 Unified Compaction Strategy" --> `references/versions/5.0.md`
 - "Cassandra 4.x virtual tables" --> `references/versions/4.x.md`
-- "Cassandra 4.x audit logging" --> `references/versions/4.x.md`
+- "Accord transactions", "Cassandra 6.0" --> `references/versions/6.0.md`
 
 ## How to Approach Tasks
 
@@ -35,7 +33,7 @@ When you receive a request:
    - **Version-specific feature** -- See the matching `references/versions/<v>.md` file
    - **Comparison with other databases** -- see the `overview` skill
 
-2. **Determine version** -- Ask if unclear. Behavior differs significantly across versions (e.g., SAI only in 5.0+, virtual tables only in 4.0+, UCS only in 5.0+).
+2. **Determine version** -- Ask if unclear. Behavior differs significantly across versions (e.g., SAI and UCS only in 5.0+, virtual tables only in 4.0+, Accord transactions only in 6.0 pre-releases).
 
 3. **Analyze** -- Apply Cassandra-specific reasoning. Reference the partition model, the distributed write/read paths, compaction mechanics, and consistency trade-offs as relevant.
 
@@ -51,7 +49,7 @@ Cassandra is a masterless (peer-to-peer) distributed database built on Amazon Dy
 
 - **No single point of failure** -- Every node is identical. No master/slave distinction. Any node can coordinate any request.
 - **Consistent hashing** -- Data is distributed across a token ring. Each partition key is hashed (Murmur3 by default) to a token, which maps to a node range.
-- **Vnodes (virtual nodes)** -- Each physical node owns multiple token ranges (default `num_tokens: 256` in 3.x, `16` recommended in 4.x+). Vnodes enable automatic load balancing and faster streaming during topology changes.
+- **Vnodes (virtual nodes)** -- Each physical node owns multiple token ranges (default `num_tokens`: 256 in 3.x, 16 since 4.0). Vnodes enable automatic load balancing and faster streaming during topology changes.
 - **Replication factor (RF)** -- Each keyspace defines how many copies of data exist. RF=3 is the standard production setting.
 - **Replication strategies:**
   - `SimpleStrategy` -- Places replicas on consecutive nodes in the ring. Single-datacenter only.
@@ -265,7 +263,7 @@ Compaction merges SSTables to reclaim space, remove tombstones, and consolidate 
 Write-heavy, rarely read          --> STCS
 Read-heavy, frequent updates      --> LCS
 Time-series with TTL              --> TWCS
-Cassandra 5.0+                    --> UCS (replaces all three)
+Cassandra 5.0+                    --> UCS (can stand in for all three; STCS stays the default)
 Mixed workload (uncertain)        --> Start with STCS, measure, then switch
 ```
 
@@ -281,7 +279,7 @@ The write path is designed for maximum throughput:
    b. Write to the **memtable** (in-memory sorted structure)
    c. Acknowledge to coordinator
 5. **Coordinator waits** for consistency level acknowledgments, then responds to client
-6. **Memtable flush:** When memtable reaches `memtable_cleanup_threshold` or commitlog space limit, it is flushed to an immutable **SSTable** on disk
+6. **Memtable flush:** When memtable memory (`memtable_heap_space` / `memtable_offheap_space`) or commitlog space limits are reached, it is flushed to an immutable **SSTable** on disk
 7. **Compaction** merges SSTables in the background
 
 **Key performance characteristics:**
@@ -301,17 +299,16 @@ The read path is more complex due to the LSM-tree storage:
    b. Check the **row cache** (if enabled -- rarely used in production)
    c. For each SSTable (newest to oldest):
       - Check the **bloom filter** -- probabilistic "definitely not here" or "maybe here"
-      - Check the **partition index summary** (in-memory sampling of partition index)
-      - Read the **partition index** from disk to find the exact position
+      - Find the position through the partition index: index summary plus `-Index.db` (BIG format, the default) or the trie index (BTI, 5.0+)
       - Check the **compression offset map** to find the compressed chunk
       - Read and decompress the data
    d. **Merge** results from memtable and all SSTables (last-write-wins by timestamp)
 4. **Coordinator compares** full data response with digest responses
-5. If digests match, return result. If not, trigger a **read repair** in the background.
+5. If digests match, return the result. If not, run a **read repair**: blocking by default (table option `read_repair = 'BLOCKING'`, or `'NONE'`), 4.0+.
 
 **Read performance levers:**
-- Bloom filter: false-positive rate tunable via `bloom_filter_fp_chance` (default 0.01 = 1%)
-- Key cache: caches partition index entries (default ON, 100MB or 5% of heap)
+- Bloom filter: false-positive rate tunable via `bloom_filter_fp_chance` (default 0.01 = 1%; 0.1 for LCS tables)
+- Key cache: caches partition index entries for BIG-format SSTables (`key_cache_size`, default the smaller of 5% of heap and 100MiB)
 - Compaction: fewer SSTables = fewer lookups per read
 - Partition size: smaller partitions = faster reads
 
@@ -354,20 +351,20 @@ tombstone_failure_threshold: 100000 # fail the query when reading > 100000 tombs
 
 ### Secondary Indexes and Materialized Views
 
-**Secondary Indexes (legacy SASI and 2i):**
+**Secondary Indexes (legacy 2i and SASI; SASI is experimental and disabled by default):**
 - Built as hidden local tables on each node
 - Queries must still hit all nodes that could hold matching data (scatter-gather)
 - Suitable for low-cardinality columns with a known partition key in the WHERE clause
 - **Avoid for:** high-cardinality columns, queries without partition key, high-throughput production queries
 
-**Materialized Views (MV):**
+**Materialized Views (MV)** (experimental, `materialized_views_enabled: false` by default):
 - Server-maintained denormalized tables
 - Automatically updated when the base table changes
 - Known issues: consistency bugs, repair complications, performance overhead
 - **Recommendation:** Avoid in production. Use client-side denormalization with BATCH writes to multiple tables instead.
 
 **Storage Attached Indexes (SAI, Cassandra 5.0+):**
-- Replaces SASI and legacy 2i
+- The recommended replacement for SASI and legacy 2i
 - Column-level index stored alongside SSTable data
 - Efficient for both equality and range queries on non-primary-key columns
 - Much better performance and reliability than legacy secondary indexes
@@ -400,7 +397,7 @@ IF name = 'Alice';
 4. Commit -- Finalize the mutation
 
 **Performance implications:**
-- 4x latency of a normal write (4 network round-trips vs 1)
+- 4x latency of a normal write (4 round-trips vs 1) with the default `paxos_variant: v1`; `v2` (4.1+) needs fewer
 - Contention under high concurrency (Paxos ballot conflicts)
 - Use `LOCAL_SERIAL` / `SERIAL` consistency levels for LWT reads
 - **Guidance:** Use sparingly. If you need many LWT operations, consider whether Cassandra is the right database for that workload. Typical use cases: unique constraints, account creation, leader election.
@@ -474,7 +471,7 @@ See `references/operations.md#multi-datacenter-replication` — NetworkTopologyS
 
 4. **ALLOW FILTERING in production** -- This tells Cassandra to read all partitions and filter server-side. Suitable only for small tables or development. In production, design a table that serves the query directly.
 
-5. **Neglecting repair** -- Without regular repair, replicas diverge and read repairs alone cannot keep up. Run full repair within every gc_grace_seconds window (default 10 days). Use incremental repair in 4.0+ for efficiency.
+5. **Neglecting repair** -- Without regular repair, replicas diverge and read repairs alone cannot keep up. Run full repair within every gc_grace_seconds window (default 10 days). Use incremental repair in 4.0+ for efficiency, and consider built-in auto repair (5.0.8+, see `references/versions/5.0.md`).
 
 6. **Setting gc_grace_seconds too low** -- If a node is down longer than gc_grace_seconds, purged tombstones may cause deleted data to reappear (zombie data). Always keep gc_grace_seconds > your longest expected outage + repair cycle.
 
@@ -484,11 +481,13 @@ See `references/operations.md#multi-datacenter-replication` — NetworkTopologyS
 
 ## Version-specific guidance
 
-| Version | Status | Key Feature | Reference |
+| Version | Status (December 2026) | Key Features | Reference |
 |---|---|---|---|
-| **Cassandra 5.0** | Current (Sep 2024) | SAI, UCS, trie indexes, vector search, Java 17 | `references/versions/5.0.md` |
-| **Cassandra 4.x** | Supported (4.0: Jul 2021, 4.1: Dec 2022) | Virtual tables, audit logging, incremental repair v2, Java 11 | `references/versions/4.x.md` |
-| **Cassandra 3.11** | EOL (legacy) | Last 3.x release; widely deployed legacy systems | Not covered (upgrade recommended) |
+| **Cassandra 6.0** | Alpha (6.0-alpha2); not GA | Accord transactions, Transactional Cluster Metadata, constraints, JDK 21 | `references/versions/6.0.md` |
+| **Cassandra 5.0** | Latest GA (5.0.9); maintained until 8.0 | SAI, UCS, trie memtable/SSTable formats, vector search, data masking, JDK 17 | `references/versions/5.0.md` |
+| **Cassandra 4.1** | Maintained until 7.0 (4.1.12) | Guardrails, unit-suffixed config names, Paxos v2 | `references/versions/4.x.md` |
+| **Cassandra 4.0** | Maintained until 6.0 GA (4.0.21) | Virtual tables, audit and full query logging, JDK 11 | `references/versions/4.x.md` |
+| **Cassandra 3.x** | Unmaintained | Upgrade | Not covered |
 
 ## Official Vendor Sources
 Cite and fetch only these domains for Apache Cassandra; anything else needs owner vetting.
@@ -498,7 +497,7 @@ Cite and fetch only these domains for Apache Cassandra; anything else needs owne
 
 ## Post-Quantum Cryptography (PQC)
 
-**Status (vendor docs, 2026-12-04):** JVM engine: follows the JDK; hybrid key exchange (JEP 527) is on by default in JDK 27+ and 25.0.5+. TDE covers commit logs and hints only, not SSTables. `internode_encryption` defaults to `none`.
+**Status (vendor docs, 2026-12-04):** JVM engine: TLS key exchange follows the JDK. Hybrid key exchange (JEP 527) needs JDK 27+ or 25.0.5+, which no Cassandra release supports (5.0: JDK 11/17; 6.0 alpha: 11/17/21). TDE covers commit logs and hints only, not SSTables. `internode_encryption` defaults to `none`.
 
 - Set `internode_encryption: all` and client encryption `optional: false`.
 - Use ECDHE/TLS 1.3 GCM suites only; never static-RSA or CBC.
@@ -511,5 +510,5 @@ Read `references/encryption.md` for storage encryption, TLS settings, PQ status,
 Load these when you need deep knowledge for a specific area:
 
 - `references/architecture.md` -- Write path internals, read path internals, SSTable format, bloom filters, gossip protocol, failure detection, hinted handoff, read repair, anti-entropy repair, Paxos, streaming protocol, snitch types. Read for "how does Cassandra work internally" questions.
-- `references/diagnostics.md` -- 100+ nodetool commands, cqlsh diagnostics, system table queries, CQL tracing, JMX metrics, log analysis patterns, troubleshooting playbooks. Read when troubleshooting performance, cluster health, or operational issues.
+- `references/diagnostics.md` -- nodetool commands, cqlsh diagnostics, system table queries, CQL tracing, JMX metrics, log analysis patterns, troubleshooting playbooks. Read when troubleshooting performance, cluster health, or operational issues.
 - `references/best-practices.md` -- Data modeling methodology, partition sizing, cluster sizing, hardware selection, cassandra.yaml tuning, JVM settings, compaction strategy selection, repair scheduling, backup strategies, monitoring setup, security hardening, multi-DC deployment. Read for configuration and operational guidance.

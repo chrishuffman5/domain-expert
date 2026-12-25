@@ -207,8 +207,8 @@ ORDER BY lock_count DESC;
 SELECT
     d.name                                  AS database_name,
     d.is_accelerated_database_recovery_on   AS adr_enabled,
-    pvs.pvs_page_count,
-    (pvs.pvs_page_count * 8) / 1024        AS pvs_size_mb,
+    pvs.persistent_version_store_size_kb,
+    (pvs.persistent_version_store_size_kb) / 1024        AS pvs_size_mb,
     pvs.current_aborted_transaction_count   AS aborted_txn_count,
     pvs.aborted_version_cleaner_start_time  AS last_cleanup_start,
     CASE

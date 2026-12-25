@@ -1,5 +1,5 @@
 // Purpose:        Slowest recent operations from the profiler collection - the historical slow-query ranking
-// Applies to:     MongoDB 6.0+ (run in mongosh against the target database)
+// Applies to:     MongoDB 7.0+ (run in mongosh against the target database)
 // Read-only:      yes (assumes profiling level 1+ already enabled: db.setProfilingLevel(1, { slowms: 100 }))
 // Inputs:         run with 'use __DATABASE__' first
 // Interpretation: docsExamined far above nreturned = the missing-index signature; planSummary COLLSCAN confirms it.

@@ -6,7 +6,9 @@ license: MIT
 
 # Neo4j
 
-This skill covers Neo4j across all supported versions (5.x LTS through 2026.x). It covers native graph storage, the Cypher query language, graph data modeling, cluster operations, APOC procedures, Graph Data Science (GDS) algorithms, indexing strategies, and performance tuning. For version-specific detail, see the matching file under `references/versions/`.
+**As of December 2026:** the current release is **2026.11.0** (10 December 2026). The long-term support release is **5.26 LTS**, supported until 6 June 2028. Vendor docs name **2026.12 LTS** as the next LTS; it is not yet released.
+
+This skill covers Neo4j 5.26 LTS and the 2025.x/2026.x calendar releases. It covers native graph storage, the Cypher query language, graph data modeling, cluster operations, APOC procedures, Graph Data Science (GDS) algorithms, indexing strategies, and performance tuning. For version-specific detail, see the matching file under `references/versions/`.
 
 ## When to Use This Skill vs. Version-Specific Guidance
 
@@ -34,7 +36,7 @@ When you receive a request:
    - **Version-specific feature** -- See the matching `references/versions/<v>.md` file
    - **Comparison with other databases** -- see the `overview` skill
 
-2. **Determine version** -- Ask if unclear. Behavior differs significantly across versions (e.g., composite databases in 5.x+, Cypher 25 in 2025.06+, block storage default in 5.26+).
+2. **Determine version** -- Ask if unclear. Behavior differs significantly across versions (e.g., Cypher 25 needs 2025.06+; block format is the Enterprise default from 5.22 and the Community default from 2026.11).
 
 3. **Analyze** -- Apply Neo4j-specific reasoning. Reference native graph storage, the Cypher planner, page cache mechanics, Raft consensus, and APOC/GDS capabilities as relevant.
 
@@ -46,10 +48,10 @@ When you receive a request:
 
 ### Cypher Query Language
 
-Cypher is Neo4j's declarative graph query language, using ASCII-art patterns to describe graph structures:
+Cypher is Neo4j's declarative graph query language, using ASCII-art patterns to describe graph structures. Two languages exist side by side: **Cypher 5** (frozen at 2025.06) and **Cypher 25** (all new features). From 2026.02 the shipped `neo4j.conf` sets `db.query.default_language=CYPHER_25`; if unset, it is `CYPHER_5`. Prefix a query with `CYPHER 5` or `CYPHER 25` to choose. Comments are `//`.
 
 ```cypher
--- Pattern matching: find friends-of-friends
+// Pattern matching: find friends-of-friends
 MATCH (me:Person {name: 'Alice'})-[:KNOWS]->(friend)-[:KNOWS]->(foaf)
 WHERE NOT (me)-[:KNOWS]->(foaf) AND me <> foaf
 RETURN DISTINCT foaf.name, count(friend) AS mutual_friends
@@ -69,7 +71,7 @@ LIMIT 10;
 | `WITH` | Pipe results between query parts | `MATCH (n) WITH n, count(*) AS c WHERE c > 5` |
 | `UNWIND` | Expand list into rows | `UNWIND $batch AS row MERGE (n:Person {id: row.id})` |
 | `FOREACH` | Iterate for side effects only | `FOREACH (name IN ['A','B'] \| CREATE (:Person {name: name}))` |
-| `CALL {}` | Subquery execution | `CALL { MATCH (n:Old) DELETE n } IN TRANSACTIONS OF 10000 ROWS` |
+| `CALL () {}` | Subquery execution | `MATCH (n:Old) CALL (n) { DETACH DELETE n } IN TRANSACTIONS OF 10000 ROWS` |
 | `RETURN` | Specify output columns | `RETURN n.name AS name, labels(n) AS types` |
 | `WHERE` | Filter results | `WHERE n.age > 21 AND n.city STARTS WITH 'San'` |
 | `ORDER BY` | Sort results | `ORDER BY n.created DESC` |
@@ -83,14 +85,13 @@ LIMIT 10;
 
 **Batched writes with CALL IN TRANSACTIONS:**
 ```cypher
--- Batch-delete millions of nodes without OOM
+// Batch-delete millions of nodes without OOM
 MATCH (n:TempData)
-CALL { WITH n DETACH DELETE n } IN TRANSACTIONS OF 10000 ROWS;
+CALL (n) { DETACH DELETE n } IN TRANSACTIONS OF 10000 ROWS;
 
--- Batch import with UNWIND + MERGE
+// Batch import with UNWIND + MERGE
 UNWIND $rows AS row
-CALL {
-  WITH row
+CALL (row) {
   MERGE (p:Person {id: row.id})
   SET p.name = row.name, p.updated = datetime()
 } IN TRANSACTIONS OF 5000 ROWS;
@@ -120,8 +121,8 @@ Neo4j uses the labeled property graph model:
 
 **Supernode pattern (time-bucketing):**
 ```cypher
--- Instead of millions of :PURCHASED relationships on one :Product node,
--- bucket by month:
+// Instead of millions of :PURCHASED relationships on one :Product node,
+// bucket by month:
 CREATE (p:Product {id: 'SKU-123'})
 CREATE (bucket:PurchaseBucket {product: 'SKU-123', month: '2026-04'})
 CREATE (p)-[:HAS_BUCKET]->(bucket)
@@ -142,25 +143,25 @@ Neo4j supports multiple index types for different query patterns:
 | **Composite (range)** | Multi-property predicates | Left-to-right prefix matching like B-tree composite indexes |
 
 ```cypher
--- Range index (single property)
+// Range index (single property)
 CREATE INDEX person_name FOR (n:Person) ON (n.name);
 
--- Range index (composite)
+// Range index (composite)
 CREATE INDEX person_name_dob FOR (n:Person) ON (n.name, n.dateOfBirth);
 
--- Text index
+// Text index
 CREATE TEXT INDEX person_bio FOR (n:Person) ON (n.bio);
 
--- Point index
+// Point index
 CREATE POINT INDEX location_idx FOR (n:Location) ON (n.coordinates);
 
--- Full-text index (multiple labels, multiple properties)
+// Full-text index (multiple labels, multiple properties)
 CREATE FULLTEXT INDEX search_idx FOR (n:Article|BlogPost) ON EACH [n.title, n.body];
 
--- Relationship index
+// Relationship index
 CREATE INDEX rel_since FOR ()-[r:WORKS_AT]-() ON (r.since);
 
--- Show all indexes
+// Show all indexes
 SHOW INDEXES YIELD name, type, labelsOrTypes, properties, state;
 ```
 
@@ -177,22 +178,22 @@ Constraints enforce data integrity and automatically create backing indexes:
 | **Property type** | Property must be of a specified type | Enterprise |
 
 ```cypher
--- Unique constraint (also creates a range index)
+// Unique constraint (also creates a range index)
 CREATE CONSTRAINT person_email_unique FOR (p:Person) REQUIRE p.email IS UNIQUE;
 
--- Node key constraint (composite uniqueness + existence)
+// Node key constraint (composite uniqueness + existence)
 CREATE CONSTRAINT order_key FOR (o:Order) REQUIRE (o.orderId, o.region) IS NODE KEY;
 
--- Existence constraint
+// Existence constraint
 CREATE CONSTRAINT person_name_exists FOR (p:Person) REQUIRE p.name IS NOT NULL;
 
--- Relationship property existence
+// Relationship property existence
 CREATE CONSTRAINT worked_since FOR ()-[r:WORKS_AT]-() REQUIRE r.since IS NOT NULL;
 
--- Property type constraint
+// Property type constraint
 CREATE CONSTRAINT person_age_type FOR (p:Person) REQUIRE p.age IS :: INTEGER;
 
--- Show all constraints
+// Show all constraints
 SHOW CONSTRAINTS YIELD name, type, labelsOrTypes, properties;
 ```
 
@@ -213,79 +214,81 @@ Neo4j Enterprise clusters use the Raft consensus protocol:
 | 5 primaries | 2 failures | Mission-critical |
 | 3 primaries + N secondaries | 1 write failure, N-1 read failures | Read-heavy workloads |
 
-**Server-side routing** (5.x+): The cluster routes queries to appropriate servers based on transaction type (read/write) without relying on client-side routing tables.
+**Server-side routing** (when enabled): The cluster routes queries to appropriate servers based on transaction type (read/write) without relying on client-side routing tables.
 
 ### APOC Procedures
 
-APOC (Awesome Procedures on Cypher) extends Neo4j with 400+ procedures and functions:
+APOC (Awesome Procedures on Cypher) comes in two parts: **APOC Core** (supported, released with the same version as the server, e.g. 2026.11.0) and **APOC Extended** (community-maintained, `neo4j-contrib`). In Cypher 25 some Core procedures, such as `apoc.create.uuid()` and `apoc.warmup.run()`, are not available.
 
 **Data import/export:**
 ```cypher
--- Import JSON
+// Import JSON
+// File and export access is off by default: set apoc.import.file.enabled / apoc.export.file.enabled in apoc.conf
 CALL apoc.load.json('https://api.example.com/data.json') YIELD value
 MERGE (p:Person {id: value.id}) SET p.name = value.name;
 
--- Import CSV with custom settings
-CALL apoc.load.csv('file:///data.csv', {header: true, sep: ',', quoteChar: '"'})
-YIELD map
+// CSV: use built-in LOAD CSV (apoc.load.csv and apoc.load.jdbc are APOC Extended, not APOC Core)
+LOAD CSV WITH HEADERS FROM 'file:///data.csv' AS map
 MERGE (p:Person {id: map.id}) SET p += map;
 
--- Export entire database to JSON
+// Export entire database to JSON
 CALL apoc.export.json.all('export.json', {});
 
--- Export query results to CSV
+// Export query results to CSV
 CALL apoc.export.csv.query('MATCH (p:Person) RETURN p.name, p.age', 'people.csv', {});
 
--- Export to GraphML (for Gephi, yEd)
+// Export to GraphML (for Gephi, yEd)
 CALL apoc.export.graphml.all('graph.graphml', {useTypes: true});
 ```
 
 **Graph refactoring:**
 ```cypher
--- Merge duplicate nodes
+// Merge duplicate nodes
 MATCH (n:Person) WITH n.email AS email, collect(n) AS nodes WHERE size(nodes) > 1
 CALL apoc.refactor.mergeNodes(nodes, {properties: 'combine', mergeRels: true}) YIELD node
 RETURN node;
 
--- Convert property to node
-MATCH (p:Person) WHERE p.city IS NOT NULL
-CALL apoc.refactor.categorize('city', 'LIVES_IN', true, 'City', 'name', [], 1000) YIELD count
-RETURN count;
+// Convert property to node
+// Requires a uniqueness constraint on the target; the procedure returns nothing
+CREATE CONSTRAINT city_name IF NOT EXISTS FOR (c:City) REQUIRE c.name IS UNIQUE;
+CALL apoc.refactor.categorize('city', 'LIVES_IN', true, 'City', 'name', [], 1000);
 
--- Rename label
+// Rename label
 CALL apoc.refactor.rename.label('OldLabel', 'NewLabel', []);
 
--- Rename relationship type
+// Rename relationship type
 CALL apoc.refactor.rename.type('OLD_TYPE', 'NEW_TYPE', []);
 ```
 
 **Utilities:**
 ```cypher
--- Generate UUIDs
-RETURN apoc.create.uuid() AS uuid;
+// UUIDs: built in (uuid() is Cypher 25, 2026.08+; apoc.create.uuid() is Cypher 5 only)
+RETURN randomUUID() AS uuid;
 
--- Periodic iteration (batch processing)
+// Periodic iteration (batch processing)
 CALL apoc.periodic.iterate(
   'MATCH (n:TempNode) RETURN n',
   'DELETE n',
   {batchSize: 10000, parallel: true}
 );
 
--- Schema assertions
+// Schema assertions. WARNING: without the third argument `false`,
+// apoc.schema.assert DROPS every index and constraint not listed.
 CALL apoc.schema.assert(
-  {Person: ['name', 'email']},
-  {Person: ['email']}
+  {Person: ['name']},
+  {Person: ['email']},
+  false
 );
 ```
 
 ### Graph Data Science (GDS) Library
 
-GDS provides graph algorithms for analytics and machine learning:
+GDS provides graph algorithms for analytics and machine learning. Since 2026.03 it follows calendar versioning matched to the server (GDS 2026.03+; before that 2.x, e.g. 2.13 for Neo4j 5.26):
 
 **Workflow: Project graph -> Run algorithm -> Write results back**
 
 ```cypher
--- 1. Create a graph projection (in-memory)
+// 1. Create a graph projection (in-memory)
 CALL gds.graph.project(
   'social-graph',
   'Person',
@@ -293,19 +296,19 @@ CALL gds.graph.project(
   { relationshipProperties: 'weight' }
 );
 
--- 2. Run PageRank
+// 2. Run PageRank
 CALL gds.pageRank.stream('social-graph', { maxIterations: 20, dampingFactor: 0.85 })
 YIELD nodeId, score
 RETURN gds.util.asNode(nodeId).name AS name, score
 ORDER BY score DESC LIMIT 10;
 
--- 3. Write results back to the database
+// 3. Write results back to the database
 CALL gds.pageRank.write('social-graph', {
   maxIterations: 20,
   writeProperty: 'pageRank'
 });
 
--- 4. Drop the projection when done
+// 4. Drop the projection when done
 CALL gds.graph.drop('social-graph');
 ```
 
@@ -322,7 +325,7 @@ CALL gds.graph.drop('social-graph');
 
 **Memory estimation before running:**
 ```cypher
-CALL gds.pageRank.estimate('social-graph', { maxIterations: 20 })
+CALL gds.pageRank.stream.estimate('social-graph', { maxIterations: 20 })
 YIELD requiredMemory, nodeCount, relationshipCount;
 ```
 
@@ -336,14 +339,13 @@ Neo4j uses a locking mechanism for write operations:
 - **Lock ordering**: To avoid deadlocks, update nodes in a consistent order (e.g., by internal ID or a business key).
 
 ```cypher
--- Set transaction timeout (prevents runaway queries)
-:param txTimeout => 30000;
+// Set transaction timeout (prevents runaway queries)
 CALL dbms.setConfigValue('db.transaction.timeout', '30s');
 
--- Monitor active transactions
-SHOW TRANSACTIONS YIELD transactionId, username, currentQuery, status, elapsedTime, allocatedBytes;
+// Monitor active transactions
+SHOW TRANSACTIONS YIELD transactionId, username, currentQuery, status, elapsedTime, estimatedUsedHeapMemory;
 
--- Terminate a specific transaction
+// Terminate a specific transaction
 TERMINATE TRANSACTION 'neo4j-transaction-123';
 ```
 
@@ -351,10 +353,10 @@ TERMINATE TRANSACTION 'neo4j-transaction-123';
 
 **PROFILE vs. EXPLAIN:**
 ```cypher
--- EXPLAIN: show the planned execution plan without running the query
+// EXPLAIN: show the planned execution plan without running the query
 EXPLAIN MATCH (p:Person)-[:KNOWS*2..3]->(foaf) RETURN foaf;
 
--- PROFILE: execute and show actual row counts and db hits per operator
+// PROFILE: execute and show actual row counts and db hits per operator
 PROFILE MATCH (p:Person {name: 'Alice'})-[:KNOWS]->(friend)
 RETURN friend.name;
 ```
@@ -374,12 +376,12 @@ RETURN friend.name;
 
 **Index hints:**
 ```cypher
--- Force use of a specific index
+// Force use of a specific index
 MATCH (p:Person) USING INDEX p:Person(email)
 WHERE p.email = 'alice@example.com'
 RETURN p;
 
--- Force a join at a specific point
+// Force a join at a specific point
 MATCH (a:Person)-[:KNOWS]->(b:Person)-[:KNOWS]->(c:Person)
 USING JOIN ON b
 RETURN a, b, c;
@@ -396,84 +398,47 @@ Neo4j Enterprise provides comprehensive security:
 - **Fine-grained access control**: Property-level and label-level read/write restrictions; users cannot distinguish between hidden data and nonexistent data
 
 ```cypher
--- Create user
+// Create user
 CREATE USER alice SET PASSWORD 'changeme' CHANGE REQUIRED;
 
--- Create custom role
+// Create custom role
 CREATE ROLE data_analyst;
 
--- Grant read access to specific labels
+// Grant read access to specific labels
 GRANT MATCH {*} ON GRAPH neo4j NODE Person TO data_analyst;
 GRANT MATCH {*} ON GRAPH neo4j RELATIONSHIP KNOWS TO data_analyst;
 
--- Deny access to sensitive properties
+// Deny access to sensitive properties
 DENY READ {ssn, salary} ON GRAPH neo4j TO data_analyst;
 
--- Assign role to user
+// Assign role to user
 GRANT ROLE data_analyst TO alice;
 
--- Show current privileges
+// Show current privileges
 SHOW PRIVILEGES YIELD role, action, segment, resource;
 ```
 
 ### Backup and Restore
 
-**Online backup (Enterprise):**
 ```bash
-# Full backup
+# Online backup (Enterprise). --type is AUTO (default), FULL or DIFF
 neo4j-admin database backup neo4j --to-path=/backups/ --include-metadata=all
+neo4j-admin database backup neo4j --to-path=/backups/ --type=DIFF
 
-# Differential backup (only changes since last full)
-neo4j-admin database backup neo4j --to-path=/backups/ --type=DIFFERENTIAL
+# Restore. WARNING: --overwrite-destination replaces the existing database
+neo4j-admin database restore --from-path=/backups/<artifact>.backup --overwrite-destination=true neo4j
 
-# Restore a backup
-neo4j-admin database restore --from-path=/backups/neo4j-2026-04-07.backup --database=neo4j --overwrite-destination
+# Consistency check (database not in use, or a backup/dump with --from-path)
+neo4j-admin database check --report-path=/reports/ neo4j
 
-# Verify backup consistency
-neo4j-admin database check --database=neo4j --report-dir=/reports/
-```
-
-**Offline dump/load (Community + Enterprise):**
-```bash
-# Dump a database to an archive
+# Offline dump/load (Community and Enterprise; database stopped). --from-path is a directory
 neo4j-admin database dump neo4j --to-path=/dumps/
-
-# Load from an archive
-neo4j-admin database load neo4j --from-path=/dumps/neo4j.dump --overwrite-destination
+neo4j-admin database load neo4j --from-path=/dumps/ --overwrite-destination=true
 ```
 
 ### Import/Export
 
 See `references/import-export.md#importexport` — neo4j-admin bulk import, online LOAD CSV, and APOC-based import (JSON, JDBC).
-
-### Bolt Protocol and Driver Configuration
-
-Bolt is Neo4j's binary protocol for client-server communication:
-
-- **URI schemes**: `bolt://` (direct), `neo4j://` (routing, recommended for clusters), `bolt+s://` / `neo4j+s://` (TLS encrypted)
-- **Connection pooling**: Drivers maintain a pool of connections. Configure `maxConnectionPoolSize` (default 100), `connectionAcquisitionTimeout`, and `maxConnectionLifetime`.
-- **Routing**: `neo4j://` protocol queries the cluster for a routing table and distributes reads across secondaries, writes to the leader.
-
-```python
-# Python driver example
-from neo4j import GraphDatabase
-
-driver = GraphDatabase.driver(
-    "neo4j://cluster-host:7687",
-    auth=("neo4j", "password"),
-    max_connection_pool_size=50,
-    connection_acquisition_timeout=60.0,
-    max_connection_lifetime=3600,
-    connection_timeout=30.0
-)
-
-with driver.session(database="neo4j") as session:
-    result = session.run("MATCH (p:Person) RETURN p.name LIMIT 10")
-    for record in result:
-        print(record["p.name"])
-
-driver.close()
-```
 
 ## Common Pitfalls
 
@@ -497,8 +462,12 @@ driver.close()
 
 | Version | Status | Key Feature | Reference |
 |---|---|---|---|
-| **Neo4j 5.x LTS** | LTS (supported until Jun 2028) | Composite databases, quantified path patterns, block format | `references/versions/5.x.md` |
-| **Neo4j 2026.x** | Current (CalVer) | Cypher 25 default, GQL compliance, ABAC GA, vector type | `references/versions/2026.x.md` |
+| **Neo4j 5.26 LTS** | LTS, supported until 6 Jun 2028 (latest patch 5.26.35) | Cypher 5, Java 17/21, block format | `references/versions/5.x.md` |
+| **Neo4j 2026.x** | Current: 2026.11.0, Java 21/25 | Cypher 25, `SEARCH`, graph types, ABAC auth rules | `references/versions/2026.x.md` |
+
+Monthly releases receive fixes only until the next release; production systems that cannot upgrade monthly should stay on an LTS. 4.4 LTS reached end of support on 30 November 2025.
+
+**Aura (managed)** always runs the latest server. AuraDB tiers: Free, Professional, Business Critical, Virtual Dedicated Cloud.
 
 ## Official Vendor Sources
 Cite and fetch only these domains for Neo4j; anything else needs owner vetting.
@@ -519,6 +488,6 @@ Read `references/encryption.md` for storage encryption, TLS settings, PQ status,
 
 Load these when you need deep knowledge for a specific area:
 
-- `references/architecture.md` -- Native graph storage, index-free adjacency, page cache, transaction log, Raft consensus, store file layout, query compilation pipeline. Read for "how does Neo4j work internally" questions.
+- `references/architecture.md` -- Native graph storage, index-free adjacency, page cache, transaction log, Raft consensus, store file layout, query compilation pipeline, Bolt protocol and driver settings. Read for "how does Neo4j work internally" questions.
 - `references/diagnostics.md` -- SHOW commands, APOC monitoring, GDS catalog, neo4j-admin diagnostics, log analysis, metrics, connection pool monitoring. Read when troubleshooting performance or operational issues.
 - `references/best-practices.md` -- Graph modeling methodology, naming conventions, memory configuration, security hardening, backup strategies, batch operations, monitoring setup. Read for configuration and operational guidance.

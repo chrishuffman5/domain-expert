@@ -7,7 +7,7 @@
 **Decision tree:**
 
 1. **Do you need durability (data survives full cluster restart)?**
-   - Yes --> MemoryDB for Redis/Valkey
+   - Yes --> MemoryDB (or evaluate ElastiCache for Valkey with durability)
    - No --> Continue to step 2
 
 2. **Do you need Redis/Valkey data structures (sorted sets, streams, pub/sub)?**
@@ -24,20 +24,19 @@
 
 5. **New deployment or no Redis OSS licensing dependency?**
    - Prefer Valkey engine for new deployments (open-source, actively developed by AWS and community)
-   - Use Redis OSS engine if you need specific Redis features not yet in Valkey, or for existing clusters
+   - Use Redis OSS only for existing clusters; ElastiCache offers no Redis OSS above 7.1, and Redis OSS 6 leaves standard support on 31 Jan 2027
 
 ### Engine Selection: Redis OSS vs. Valkey
 
 **Prefer Valkey when:**
 - Starting a new project with no existing Redis dependency
-- You want the latest performance optimizations (Valkey 8.0 multi-threaded I/O)
+- You want the latest features and optimizations (Valkey 9.x)
 - Open-source licensing is important to your organization
 - AWS recommends Valkey as the default choice for new deployments
 
 **Use Redis OSS when:**
 - Existing cluster running Redis OSS and migration risk is not justified
 - Specific Redis module dependency not yet available in Valkey
-- You need a Redis version newer than the corresponding Valkey release
 
 **Migration from Redis OSS to Valkey:**
 - In-place engine upgrade is supported for compatible versions (e.g., Redis 7.0/7.1 to Valkey 7.2)
@@ -51,13 +50,12 @@
 - Dataset fits comfortably in a single node (with 25% reserved memory headroom)
 - Simpler operational model is preferred
 - Application does not use multi-key commands across different keys extensively
-- Maximum data size needed is under ~475 GB (75% of cache.r7g.16xlarge)
+- Data size is under about 75% of the largest node type available to you
 
 **Use Cluster Mode Enabled when:**
 - Dataset exceeds single-node memory capacity
 - Need horizontal write scaling (more write throughput than a single primary can provide)
 - Want to distribute data across shards for better fault isolation
-- Plan to use Global Datastore (requires cluster mode enabled)
 - Using MemoryDB (always uses cluster mode)
 
 ### Node Type Selection
@@ -66,7 +64,7 @@
 - **r7g family** -- Default choice for most workloads. Best price/performance ratio for memory-intensive caching.
 - **m7g family** -- When you need balanced CPU and memory (e.g., Lua scripting, complex sorted set operations).
 - **c7gn family** -- Network-intensive workloads (high connection count, large values, high pub/sub throughput).
-- **r7gd family** -- Data tiering workloads where significant cold data can be offloaded to SSD.
+- **r6gd family** -- Data tiering workloads where significant cold data can be offloaded to SSD.
 - **t4g/t3 family** -- Development, testing, and low-traffic workloads only. CPU credits can be exhausted under sustained load.
 
 **Sizing process:**
@@ -138,7 +136,7 @@ aws elasticache create-replication-group \
   --replication-group-id my-cache \
   --replication-group-description "Production cache" \
   --engine valkey \
-  --engine-version 8.0 \
+  --engine-version 9.0 \
   --cache-node-type cache.r7g.large \
   --num-cache-clusters 3 \
   --multi-az-enabled \
@@ -158,7 +156,7 @@ aws elasticache create-replication-group \
 
 ### Authentication
 
-**IAM authentication (preferred for Redis 7.0+, Valkey):**
+**IAM authentication (preferred for Redis OSS 7.0+, Valkey):**
 ```bash
 # Create an ElastiCache user with IAM authentication
 aws elasticache create-user \
@@ -458,12 +456,11 @@ aws elasticache create-snapshot \
   --replication-group-id my-cache \
   --snapshot-name my-cache-pre-upgrade-2026-04-07
 
-# Copy snapshot to another region
+# Export a snapshot to an S3 bucket in the same Region
 aws elasticache copy-snapshot \
   --source-snapshot-name my-cache-pre-upgrade-2026-04-07 \
   --target-snapshot-name my-cache-dr-copy \
-  --target-bucket my-s3-bucket-us-west-2 \
-  --region us-west-2
+  --target-bucket my-s3-export-bucket
 ```
 
 **Best practices:**
@@ -472,7 +469,7 @@ aws elasticache copy-snapshot \
 - Schedule backups during low-traffic periods (BGSAVE causes memory and CPU spikes)
 - Use a replica for backup source (`--snapshotting-cluster-id` pointing to a replica) to avoid impacting the primary
 - Periodically test restore by creating a cluster from a snapshot
-- Copy critical snapshots to a different region for disaster recovery
+- Export critical snapshots to S3 and use S3 replication if you need a copy in another Region
 
 ### Scaling Operations
 
@@ -523,13 +520,13 @@ aws elasticache modify-replication-group-shard-configuration \
 
 ### Parameter Group Management
 
-**Creating and applying custom parameter groups:**
+**Creating and applying custom parameter groups** (the family must match the engine major version; read it from `describe-cache-engine-versions --query 'CacheEngineVersions[].CacheParameterGroupFamily'`):
 ```bash
 # Create a custom parameter group
 aws elasticache create-cache-parameter-group \
   --cache-parameter-group-name my-valkey-params \
-  --cache-parameter-group-family valkey8.0 \
-  --description "Custom Valkey 8.0 parameters for production"
+  --cache-parameter-group-family valkey8 \
+  --description "Custom Valkey 8 parameters for production"
 
 # Modify parameters
 aws elasticache modify-cache-parameter-group \
@@ -566,7 +563,7 @@ aws elasticache describe-cache-engine-versions \
 # Upgrade engine version
 aws elasticache modify-replication-group \
   --replication-group-id my-cache \
-  --engine-version 8.0 \
+  --engine-version 9.0 \
   --apply-immediately
 ```
 
@@ -582,7 +579,7 @@ aws elasticache modify-replication-group \
 
 **Setting up Global Datastore:**
 ```bash
-# Create primary replication group (must be cluster mode enabled)
+# Create primary replication group (cluster mode enabled in this example)
 aws elasticache create-replication-group \
   --replication-group-id my-global-primary \
   --replication-group-description "Global Datastore primary" \
@@ -648,9 +645,8 @@ aws elasticache purchase-reserved-cache-nodes-offering \
 
 ### Data Tiering Cost Savings
 
-- r7gd nodes cost ~20% more than equivalent r7g nodes but provide up to 5x total data capacity
+- r6gd nodes add NVMe capacity; compare current per-node prices and capacities on the pricing page
 - Cost-effective when 20%+ of your data is cold (accessed infrequently)
-- Example: cache.r7g.4xlarge (~105 GB, $X/hour) vs. cache.r7gd.4xlarge (~52 GB DRAM + ~190 GB SSD = ~242 GB effective, ~1.2X/hour)
 - Monitor data tiering metrics to validate cold data ratio
 
 ### Architecture-Level Savings
@@ -677,7 +673,7 @@ aws elasticache purchase-reserved-cache-nodes-offering \
 **Resolution:**
 1. Immediate: Add shards (cluster mode) or scale up node type
 2. Short-term: Review and tighten TTLs, identify and remove unnecessary keys
-3. Long-term: Enable data tiering (r7gd nodes), optimize value sizes, review caching strategy
+3. Long-term: Move to data tiering (r6gd nodes), optimize value sizes, review caching strategy
 
 ### Playbook: Connection Storms
 

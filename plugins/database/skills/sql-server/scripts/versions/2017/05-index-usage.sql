@@ -276,9 +276,9 @@ PRINT '=== Section 7: Resumable Index Operations (NEW in 2017) ===';
 PRINT '';
 
 SELECT
-    DB_NAME(iro.database_id)                        AS [Database],
-    OBJECT_SCHEMA_NAME(iro.object_id, iro.database_id)
-        + '.' + OBJECT_NAME(iro.object_id, iro.database_id)
+    DB_NAME()                                       AS [Database],
+    OBJECT_SCHEMA_NAME(iro.object_id)
+        + '.' + OBJECT_NAME(iro.object_id)
                                                     AS [Table],
     iro.name                                        AS [Index Name],
     iro.sql_text                                    AS [SQL Statement],

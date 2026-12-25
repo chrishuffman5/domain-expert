@@ -6,7 +6,11 @@ license: MIT
 
 # Redis
 
-This skill covers Redis across all supported versions (7.2 through 8.0). It covers Redis internals, data structures, clustering, high availability, persistence, performance tuning, and the full command surface. For version-specific detail, see the matching file under `references/versions/`.
+This skill covers Redis internals, data structures, clustering, high availability, persistence, performance tuning, and the command surface. For version-specific detail, see the matching file under `references/versions/`.
+
+**Current release (as of December 2026): Redis Open Source 8.12** (8.12.2, 8 December 2026). Supported: 8.12, 8.10, 8.8, 8.2, 7.4, 7.2 and 6.2 (dates in the table below). 8.0, 8.4 and 8.6 are past end of life.
+
+**Licence:** 7.2 and earlier are BSD-3-Clause; 7.4 is dual RSALv2 or SSPLv1; 8.0 and later add AGPLv3 as a third option. [Valkey](https://github.com/valkey-io/valkey) is the separate BSD-licensed Linux Foundation fork of Redis 7.2.4. It cannot read data files from Redis 7.4 or later, and its features and commands have diverged; do not assume Redis 8 behaviour applies to it.
 
 ## When to Use This Skill vs. Version-Specific Guidance
 
@@ -17,11 +21,7 @@ This skill covers Redis across all supported versions (7.2 through 8.0). It cove
 - "Compare Sorted Sets vs Streams for time-series data"
 - "Best practices for redis.conf tuning"
 
-**See the matching version reference when the question is version-specific:**
-- "Redis 8.0 breaking changes and new features" --> `references/versions/8.0.md`
-- "Redis 7.8 new data types" --> `references/versions/7.8.md`
-- "Redis 7.4 hash field expiration" --> `references/versions/7.4.md`
-- "Redis 7.2 client-side caching improvements" --> `references/versions/7.2.md`
+**Version-specific questions:** use the version table below to pick the reference file.
 
 ## How to Approach Tasks
 
@@ -51,22 +51,24 @@ Redis is a data structure server. Each key maps to a typed value with specific o
 | Structure | Commands | Internal Encodings | Use Cases |
 |---|---|---|---|
 | **String** | GET, SET, INCR, APPEND, GETRANGE | int, embstr, raw | Caching, counters, rate limiting, distributed locks |
-| **List** | LPUSH, RPUSH, LPOP, RPOP, LRANGE, LPOS | listpack (<=128 entries), quicklist | Queues, activity feeds, bounded logs |
-| **Set** | SADD, SREM, SMEMBERS, SINTER, SUNION, SDIFF | listpack (<=128 int entries), intset, hashtable | Tags, unique visitors, set operations |
+| **List** | LPUSH, RPUSH, LPOP, RPOP, LRANGE, LPOS | listpack (<=8 KB by default), quicklist | Queues, activity feeds, bounded logs |
+| **Set** | SADD, SREM, SMEMBERS, SINTER, SUNION, SDIFF | intset (integers, <=512), listpack (<=128), hashtable | Tags, unique visitors, set operations |
 | **Sorted Set** | ZADD, ZRANGE, ZRANGEBYSCORE, ZRANK, ZINCRBY | listpack (<=128 entries), skiplist+hashtable | Leaderboards, rate limiters, priority queues, time-series |
-| **Hash** | HSET, HGET, HMGET, HINCRBY, HGETALL | listpack (<=128 fields), hashtable | Objects, user profiles, configuration |
+| **Hash** | HSET, HGET, HMGET, HINCRBY, HGETALL | listpack (<=512 fields), hashtable | Objects, user profiles, configuration |
 | **Stream** | XADD, XREAD, XREADGROUP, XACK, XPENDING | Radix tree + listpacks | Event sourcing, message queues, audit logs |
 | **Bitmap** | SETBIT, GETBIT, BITCOUNT, BITOP, BITPOS | String (bit-addressable) | Feature flags, daily active users, bloom-filter-like |
 | **HyperLogLog** | PFADD, PFCOUNT, PFMERGE | Sparse or dense encoding | Cardinality estimation (unique counts) |
 | **Geospatial** | GEOADD, GEODIST, GEOSEARCH, GEORADIUS | Sorted Set (geohash as score) | Proximity search, store locators |
 
-**Encoding thresholds** (configurable via redis.conf):
+**Also built in from 8.0:** JSON, time series, Bloom/Cuckoo filters, Count-min sketch, Top-k, t-digest, vector sets and the query engine (`FT.*`); arrays from 8.8.
+
+**Encoding thresholds** (server defaults, configurable):
 ```
-list-max-listpack-size 128        # entries before converting to quicklist nodes
+list-max-listpack-size -2         # per-node limit; -2 = 8 KB
 set-max-listpack-entries 128      # entries before converting to hashtable
 set-max-intset-entries 512        # integer entries before converting set to hashtable
 zset-max-listpack-entries 128     # entries before converting to skiplist
-hash-max-listpack-entries 128     # fields before converting to hashtable
+hash-max-listpack-entries 512     # fields before converting to hashtable
 hash-max-listpack-value 64        # max field/value bytes in listpack encoding
 ```
 
@@ -109,6 +111,8 @@ redis-cli --cluster check node1:6379
 # Fix cluster inconsistencies
 redis-cli --cluster fix node1:6379
 ```
+
+**8.12+: the cluster bus must be secured before a node will start.** Set `tls-cluster yes`, or set `cluster-bus-port-protected-mode no` only when a firewall restricts the bus port to cluster members. Recent 8.2 to 8.10 patch releases have the same directive, default `no`.
 
 **Cluster limitations:**
 - Multi-key operations require all keys in the same hash slot
@@ -203,45 +207,11 @@ auto-aof-rewrite-min-size 64mb     # minimum AOF size before rewrite
 - Channel-based: SUBSCRIBE/PUBLISH/PSUBSCRIBE (pattern)
 - Sharded pub/sub (7.0+): channels distributed across cluster nodes for scalability
 ```bash
-# Publisher
 redis-cli PUBLISH notifications '{"user":1000,"event":"login"}'
-
-# Subscriber
-redis-cli SUBSCRIBE notifications
-
-# Pattern subscriber
-redis-cli PSUBSCRIBE 'notifications.*'
+redis-cli SUBSCRIBE notifications        # or PSUBSCRIBE 'notifications.*'
 ```
 
-**Streams (Redis 5.0+):**
-- Persistent, append-only log with consumer groups
-- Messages have auto-generated IDs: `<timestamp>-<sequence>`
-- Consumer groups track which messages each consumer has processed
-- Pending Entry List (PEL) tracks delivered but unacknowledged messages
-- XCLAIM allows transferring stuck messages to another consumer
-
-```bash
-# Add to stream
-XADD mystream * sensor_id 1234 temperature 22.5
-
-# Create consumer group (0 = read from beginning, $ = new messages only)
-XGROUP CREATE mystream mygroup 0
-
-# Read as consumer in group
-XREADGROUP GROUP mygroup consumer1 COUNT 10 BLOCK 5000 STREAMS mystream >
-
-# Acknowledge processing
-XACK mystream mygroup 1234567890-0
-
-# Check pending messages
-XPENDING mystream mygroup - + 10
-
-# Claim stuck messages (idle > 60 seconds)
-XAUTOCLAIM mystream mygroup consumer2 60000 0-0
-
-# Trim stream to bounded length
-XTRIM mystream MAXLEN ~ 1000000
-```
+**Streams (5.0+):** persistent append-only log with consumer groups. For messaging patterns (XADD, XREADGROUP, XACK, consumer groups) use the `redis-streams` skill in the `messaging` plugin.
 
 ### Lua Scripting and Functions
 
@@ -296,6 +266,7 @@ FCALL myfunc 1 mykey
 | `volatile-lru` | Evict LRU among keys with TTL | Mix of persistent + cache keys |
 | `volatile-lfu` | Evict LFU among keys with TTL | Mix with frequency-aware eviction |
 | `volatile-ttl` | Evict keys closest to expiration | TTL-based priority |
+| `allkeys-lrm` / `volatile-lrm` (8.6+) | Evict least recently modified | Keep recently written data; reads do not refresh |
 | `allkeys-random` | Evict random keys | Uniform access patterns |
 | `volatile-random` | Evict random keys with TTL | Random eviction from volatile set |
 
@@ -304,6 +275,8 @@ maxmemory 8gb
 maxmemory-policy allkeys-lfu
 maxmemory-samples 10        # higher = more accurate LRU/LFU, more CPU
 ```
+
+8.12+ `BLESS SET` protects individual keys from eviction.
 
 **Memory fragmentation:**
 - `mem_fragmentation_ratio` = RSS / used_memory
@@ -314,7 +287,6 @@ maxmemory-samples 10        # higher = more accurate LRU/LFU, more CPU
 **Active defragmentation (Redis 4.0+):**
 ```
 activedefrag yes
-active-defrag-enabled yes
 active-defrag-ignore-bytes 100mb
 active-defrag-threshold-lower 10     # start defrag at 10% fragmentation
 active-defrag-threshold-upper 100    # max effort at 100% fragmentation
@@ -414,7 +386,7 @@ WAIT 2 5000    # wait for 2 replicas to acknowledge, timeout 5000ms
 # Returns number of replicas that acknowledged
 ```
 
-**Diskless replication (Redis 6.0+):**
+**Diskless replication (on by default):**
 - Master sends RDB directly to replica sockets without writing to disk
 - Beneficial when master disk is slow but network is fast
 - `repl-diskless-sync yes` + `repl-diskless-sync-delay 5`
@@ -428,7 +400,7 @@ WAIT 2 5000    # wait for 2 replicas to acknowledge, timeout 5000ms
 - Mitigation: split into smaller keys, use UNLINK (async delete) instead of DEL
 
 **Hot keys (frequently accessed keys):**
-- Detection: `redis-cli --hotkeys` (requires maxmemory-policy with LFU)
+- Detection: `redis-cli --hotkeys` (requires maxmemory-policy with LFU); 8.6+ also has the server-side `HOTKEYS` command
 - Mitigation: read replicas, client-side caching, key sharding (split across multiple keys)
 
 **Slow log:**
@@ -473,17 +445,29 @@ LATENCY RESET                              # reset tracking
 
 ## Version-specific guidance
 
-| Version | Status | Key Feature | Reference |
-|---|---|---|---|
-| **Redis 8.0** | Current | Major release: new features, breaking changes, performance | `references/versions/8.0.md` |
-| **Redis 7.8** | Supported | New data types, cluster improvements | `references/versions/7.8.md` |
-| **Redis 7.4** | Supported | Hash field expiration, new cluster commands | `references/versions/7.4.md` |
-| **Redis 7.2** | Supported (EOL Feb 2026) | Client-side caching improvements, WAITAOF, sharded pub/sub | `references/versions/7.2.md` |
+Status as of December 2026. Standard releases get fixes for 6 months after the next minor ships; Extended releases for 5 years.
+
+| Version | GA | Type | End of life | Reference |
+|---|---|---|---|---|
+| **8.12** | Nov 2026 | Standard | TBD | `references/versions/8.x.md` |
+| **8.10** | Jul 2026 | Standard | TBD | `references/versions/8.x.md` |
+| **8.8** | May 2026 | Standard | 29 Jan 2027 | `references/versions/8.x.md` |
+| 8.6 | Feb 2026 | Standard | ended 25 Nov 2026 | `references/versions/8.x.md` |
+| 8.4 | Nov 2025 | Standard | ended 10 Aug 2026 | `references/versions/8.x.md` |
+| **8.2** | Aug 2025 | Extended | 1 Sep 2030 | `references/versions/8.x.md` |
+| 8.0 | May 2025 | Standard | ended 1 Dec 2026 | `references/versions/8.0.md` |
+| **7.4** | Jul 2024 | Extended | 1 Dec 2029 | `references/versions/7.4.md` |
+| **7.2** | Aug 2023 | Extended | 1 Dec 2029 | `references/versions/7.2.md` |
+| **6.2** | | Extended | 1 Apr 2027 | |
+
+There is no open-source Redis 7.6 or 7.8. Redis Software (Enterprise) has its own version numbers and lifecycle; see `references/versions/7.8.md`.
+
+Source: https://redis.io/docs/latest/operate/oss_and_stack/install/version-mgmt/
 
 ## Official Vendor Sources
 Cite and fetch only these domains for Redis; anything else needs owner vetting.
 - Vendor: Redis Ltd.
-- Domains: `redis.io`
+- Domains: `redis.io`, `github.com/redis`
 - Key pages: https://redis.io/docs/latest/operate/oss_and_stack/management/security/encryption/, https://redis.io/docs/latest/operate/rs/security/encryption/
 
 ## Post-Quantum Cryptography (PQC)

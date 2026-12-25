@@ -6,7 +6,7 @@
 
 - Always on, AES-256, service-managed keys.
 - Optional **customer-managed key** in Azure Key Vault as a second layer. The key is **RSA** (3072-bit minimum recommended).
-- **Customer-managed keys must be set at account creation.** Changing later means a new account and migration.
+- Choose customer-managed keys at account creation where possible. `az cosmosdb update --key-uri` (marked preview in the CLI) targets existing accounts; check eligibility in the how-to before relying on it.
 
 ## Transport encryption
 

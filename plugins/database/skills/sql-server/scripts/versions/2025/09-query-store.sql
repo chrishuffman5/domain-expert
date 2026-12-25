@@ -142,8 +142,8 @@ ORDER BY qsp.force_failure_count DESC;
 /*------------------------------------------------------------------------------
   Section 5: Plan Feedback -- NEW in 2025
   sys.query_store_plan_feedback stores feedback from:
-    - feature_id 1: Memory Grant Feedback
-    - feature_id 2: CE Feedback
+    - feature_id 1: CE Feedback
+    - feature_id 2: Memory Grant Feedback
     - feature_id 3: DOP Feedback
     - feature_id 4: LAQ Feedback (NEW in 2025)
   LAQ Feedback tracks whether Lock After Qualification was disabled for a plan.

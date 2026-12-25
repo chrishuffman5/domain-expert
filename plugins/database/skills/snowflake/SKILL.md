@@ -8,6 +8,13 @@ license: MIT
 
 This skill covers Snowflake's cloud data platform. It covers Snowflake internals -- the multi-cluster shared data architecture, virtual warehouses, micro-partitions, automatic clustering, query optimization, continuous data loading (Snowpipe), change data capture (streams and tasks), Time Travel, Fail-Safe, zero-copy cloning, secure data sharing, Snowpark, Snowflake Cortex AI/ML, and cost optimization strategies. Snowflake is a managed service with continuous weekly releases; there are no user-managed versions.
 
+**As of December 2026** (server release 10.44; Snowflake CLI 3.36.0; Python connector 5.4.0):
+- Gen2 is the default for new standard warehouses where the region supports it. Adaptive Compute is GA (June 2026, Enterprise+).
+- Strong authentication enforcement is rolling out: password-only sign-in is being blocked for human and service users (see Security Model).
+- SnowSQL is a legacy client; use Snowflake CLI (`snow`) for new work.
+- Snowpipe is billed per GB (0.0037 credits/GB). Use the Snowpipe Streaming high-performance architecture for new streaming work.
+- Recent GA: hybrid tables on AWS, Azure and Google Cloud; Openflow Gen 2 deployments; Optima Clustering (automatic clustering key selection).
+
 ## How to Approach Tasks
 
 When you receive a request:
@@ -22,7 +29,7 @@ When you receive a request:
 
 3. **Analyze** -- Apply Snowflake-specific reasoning. Reference micro-partition pruning, warehouse sizing, credit economics, metadata caching, result set caching, and cloud services layer overhead as relevant.
 
-4. **Recommend** -- Provide actionable guidance with specific SQL, warehouse configuration, ACCOUNT_USAGE queries, or SnowSQL commands.
+4. **Recommend** -- Provide actionable guidance with specific SQL, warehouse configuration, ACCOUNT_USAGE queries, or Snowflake CLI (`snow sql`) commands.
 
 5. **Verify** -- Suggest validation steps (EXPLAIN, QUERY_HISTORY, WAREHOUSE_METERING_HISTORY, GET_QUERY_OPERATOR_STATS, SYSTEM$CLUSTERING_INFORMATION).
 
@@ -50,7 +57,7 @@ Snowflake separates compute, storage, and cloud services into three independent 
 
 **Storage Layer** (centralized):
 - Data stored in cloud object storage (S3, Azure Blob, GCS) in a proprietary columnar format
-- Micro-partitions: immutable, compressed columnar files (50-500MB compressed, ~16MB uncompressed target)
+- Micro-partitions: immutable, compressed columnar files, each holding at most a few hundred MB of data
 - All data encrypted at rest (AES-256) and in transit (TLS 1.2+)
 - Shared across all warehouses -- no data copying for concurrent access
 - Storage billed by average compressed bytes per month (on-demand or capacity pricing)
@@ -59,7 +66,13 @@ Snowflake separates compute, storage, and cloud services into three independent 
 
 ### Virtual Warehouses
 
-Virtual warehouses are the compute engine. Each warehouse is an independently sized cluster:
+Virtual warehouses are the compute engine. Three kinds of standard compute exist:
+
+- **Gen2 standard** (default for new warehouses in most regions): `GENERATION = '2'`. Not available for 5X-Large/6X-Large or Snowpark-optimized; unavailable in a few regions. Credit rates differ from Gen1: read the Snowflake Service Consumption Table.
+- **Gen1 standard:** the classic rates in the table below.
+- **Adaptive** (Enterprise+, select regions): `CREATE ADAPTIVE WAREHOUSE` with `MAX_QUERY_PERFORMANCE_LEVEL` (default XLARGE) and `QUERY_THROUGHPUT_MULTIPLIER` (default 2) instead of size and cluster settings; billed per query. Per-query cost: `ACCOUNT_USAGE.QUERY_METERING_HISTORY`.
+
+Gen1 sizing:
 
 | Size | Servers | Credits/Hour | Relative Power | Typical Use |
 |------|---------|-------------|----------------|-------------|
@@ -74,7 +87,7 @@ Virtual warehouses are the compute engine. Each warehouse is an independently si
 | 5XL | 256 | 256 | 256x | Extreme workloads |
 | 6XL | 512 | 512 | 512x | Extreme workloads |
 
-**Credit economics:** Credits are consumed per second (60-second minimum). A Medium warehouse running for 30 minutes = 2 credits. Prices vary by cloud/region (~$2-4/credit on-demand).
+**Credit economics:** Credits are consumed per second (60-second minimum). A Medium warehouse running for 30 minutes = 2 credits. Price per credit depends on edition, cloud, region and contract.
 
 **Warehouse configuration:**
 ```sql
@@ -120,7 +133,7 @@ ALTER WAREHOUSE analytics_wh RESUME;
 
 Snowflake automatically partitions all data into **micro-partitions** -- immutable, compressed columnar storage units:
 
-- Each micro-partition: 50-500MB compressed (~16MB per column uncompressed before compression)
+- Each micro-partition holds a small slice of the table (up to a few hundred MB of data), stored compressed
 - Automatically created during data loading and DML operations
 - Columnar storage within each micro-partition (each column stored contiguously)
 - Rich metadata per micro-partition: min/max values, distinct count, null count for every column
@@ -134,7 +147,10 @@ SELECT * FROM orders WHERE order_date BETWEEN '2026-01-01' AND '2026-01-31';
 -- Only partitions overlapping [Jan 1, Jan 31] are scanned
 ```
 
-**Clustering keys (Enterprise+):**
+**Clustering keys (all editions):**
+
+Optima Clustering (GA December 2026) can select clustering keys automatically.
+
 ```sql
 -- Define a clustering key on frequently filtered columns
 ALTER TABLE orders CLUSTER BY (order_date, region);
@@ -246,19 +262,15 @@ SELECT * FROM TABLE(INFORMATION_SCHEMA.COPY_HISTORY(
 ```
 
 **Snowpipe characteristics:**
-- Serverless -- uses Snowflake-managed compute (billed per file loaded, ~0.06 credits per 1000 files)
+- Serverless -- uses Snowflake-managed compute, billed at 0.0037 credits per GB (text files on uncompressed size, binary files such as Parquet on observed size)
 - Triggered by cloud event notifications (S3 SQS, Azure Event Grid, GCS Pub/Sub) or REST API
 - Typically loads files within 1-2 minutes of arrival
 - Best for continuous streams of small-to-medium files (100MB-250MB compressed ideal)
 - Exactly-once loading semantics (deduplication by file name within 14 days)
 
-**Snowpipe Streaming** (for sub-second latency):
-```sql
--- Snowpipe Streaming uses the Snowflake Ingest SDK (Java)
--- Rows are streamed directly without staging files
--- Latency: seconds rather than minutes
--- Use case: real-time IoT, clickstream, CDC from Kafka
-```
+**Snowpipe Streaming** (rows written directly, no staged files; latency in seconds):
+- Use the **high-performance architecture** (SDKs for Java, Python, Node.js, C++; Kafka connector v4).
+- The **classic architecture** (Kafka connector v3) is slated for deprecation: Snowflake announced a formal notice is to start an 18-month sunset. Do not start new work on it; plan migration.
 
 ### Streams and Tasks (Change Data Capture)
 
@@ -314,7 +326,7 @@ AS
 ALTER TASK child_task RESUME;        -- enable children first
 ALTER TASK process_orders_task RESUME; -- then enable root
 
--- Serverless tasks (no warehouse needed, Enterprise+)
+-- Serverless tasks (no warehouse needed)
 CREATE TASK serverless_task
   USER_TASK_MANAGED_INITIAL_WAREHOUSE_SIZE = 'XSMALL'
   SCHEDULE = '60 MINUTE'
@@ -413,85 +425,20 @@ See `references/advanced-features.md#snowpark-python-java-scala` — DataFrame o
 
 ### Snowflake Cortex (AI/ML)
 
-See `references/advanced-features.md#snowflake-cortex-aiml` — built-in LLM functions (COMPLETE, SENTIMENT, SUMMARIZE, TRANSLATE, EMBED_TEXT_768), Cortex Search, Cortex Fine-tuning, and Cortex Analyst.
+See `references/advanced-features.md#snowflake-cortex-aiml` — AI functions (AI_COMPLETE, AI_SENTIMENT, AI_TRANSLATE, AI_EMBED, AI_CLASSIFY, AI_EXTRACT), Cortex Search, Cortex Fine-tuning, and Cortex Analyst.
 
 ### Security Model
 
-**Role-Based Access Control (RBAC):**
-```sql
--- Hierarchy: ACCOUNTADMIN > SECURITYADMIN > SYSADMIN > custom roles > PUBLIC
-CREATE ROLE analyst_role;
-GRANT USAGE ON DATABASE analytics TO ROLE analyst_role;
-GRANT USAGE ON SCHEMA analytics.public TO ROLE analyst_role;
-GRANT SELECT ON ALL TABLES IN SCHEMA analytics.public TO ROLE analyst_role;
-GRANT USAGE ON WAREHOUSE analyst_wh TO ROLE analyst_role;
-GRANT ROLE analyst_role TO USER jane;
-```
+**Authentication deadlines (estimated, rolling per account; check the Strong Authentication Hub):**
+- May-July 2026: new human users need a second factor with passwords; `TYPE = LEGACY_SERVICE` can no longer be set.
+- August-October 2026: human users cannot sign in with a password alone, non-human users cannot use passwords, and `LEGACY_SERVICE` users are migrated to `SERVICE`.
+- Give every non-human user `TYPE = SERVICE` with key-pair, OAuth or another non-password method. An unset `TYPE` counts as human.
 
-**Column-level security (Enterprise+):**
-```sql
--- Masking policy
-CREATE MASKING POLICY pii_mask AS (val STRING)
-  RETURNS STRING ->
-  CASE
-    WHEN CURRENT_ROLE() IN ('PII_ADMIN') THEN val
-    ELSE '***MASKED***'
-  END;
-
-ALTER TABLE customers MODIFY COLUMN email SET MASKING POLICY pii_mask;
-
--- Row access policy (Enterprise+)
-CREATE ROW ACCESS POLICY region_policy AS (region_val VARCHAR)
-  RETURNS BOOLEAN ->
-  CURRENT_ROLE() = 'ADMIN' OR region_val = CURRENT_SESSION()::VARCHAR;
-
-ALTER TABLE orders ADD ROW ACCESS POLICY region_policy ON (region);
-```
-
-**Network policies and private connectivity:**
-```sql
-CREATE NETWORK POLICY office_only
-  ALLOWED_IP_LIST = ('203.0.113.0/24', '198.51.100.0/24')
-  BLOCKED_IP_LIST = ();
-
-ALTER ACCOUNT SET NETWORK_POLICY = office_only;
-```
+See `references/advanced-features.md#security-model` — RBAC grants, masking and row access policies, network policies.
 
 ### Semi-Structured Data
 
-Snowflake natively handles JSON, Avro, Parquet, and ORC via the VARIANT type:
-
-```sql
--- Load JSON into VARIANT
-CREATE TABLE raw_events (
-    src VARIANT,
-    loaded_at TIMESTAMP_LTZ DEFAULT CURRENT_TIMESTAMP()
-);
-
--- Query nested JSON
-SELECT
-    src:user_id::INTEGER AS user_id,
-    src:event_type::STRING AS event_type,
-    src:properties:page_url::STRING AS page_url,
-    src:timestamp::TIMESTAMP_NTZ AS event_time
-FROM raw_events;
-
--- FLATTEN for arrays
-SELECT
-    r.src:user_id::INTEGER AS user_id,
-    f.value:item_id::STRING AS item_id,
-    f.value:quantity::INTEGER AS quantity
-FROM raw_events r,
-LATERAL FLATTEN(input => r.src:items) f;
-
--- OBJECT_CONSTRUCT and ARRAY_AGG for building JSON
-SELECT OBJECT_CONSTRUCT(
-    'user_id', user_id,
-    'total_orders', count(*),
-    'regions', ARRAY_AGG(DISTINCT region)
-) AS user_summary
-FROM orders GROUP BY user_id;
-```
+See `references/advanced-features.md#semi-structured-data` — VARIANT paths, FLATTEN, and JSON construction.
 
 ### Dynamic Tables
 
@@ -523,11 +470,14 @@ See `references/troubleshooting.md` — diagnostic sequences and fixes for slow 
 | Column/row masking | No | Yes | Yes |
 | Dynamic data masking | No | Yes | Yes |
 | Search optimization | No | Yes | Yes |
-| Clustering keys | No | Yes | Yes |
-| Database failover/failback | No | Yes | Yes |
+| Clustering keys | Yes | Yes | Yes |
+| Database failover/failback | No | No | Yes |
+| Adaptive Compute | No | Yes | Yes |
 | HIPAA/PCI/SOC2/FedRAMP | No | No | Yes |
 | Customer-managed keys (CMK) | No | No | Yes |
 | Private connectivity (AWS PrivateLink, Azure Private Link) | No | No | Yes |
+
+Confirm edition gating on the Snowflake Editions page before quoting it.
 
 ## Official Vendor Sources
 Cite and fetch only these domains for Snowflake; anything else needs owner vetting.

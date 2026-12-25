@@ -21,9 +21,9 @@ This skill covers cross-paradigm database architecture, data modeling, technolog
 
 **Use a technology skill when the question is technology-specific:**
 - "My PostgreSQL query is slow" --> the `postgresql` skill
-- "SQL Server 2022 Always On setup" --> the `sql-server` skill (see its version-specific guidance for 2022)
-- "Oracle 23ai JSON Relational Duality" --> the `oracle` skill (see its version-specific guidance for 23ai)
-- "MySQL 8.4 replication lag" --> the `mysql` skill (see its version-specific guidance for 8.4)
+- "SQL Server 2025 Always On setup" --> the `sql-server` skill (see its version-specific guidance for 2025)
+- "Oracle 26ai JSON Relational Duality" --> the `oracle` skill (see its version-specific guidance for 26ai)
+- "MySQL 9.7 LTS replication lag" --> the `mysql` skill (see its version-specific guidance for 9.x)
 - "MariaDB ColumnStore tuning" --> the `mariadb` skill
 - "MongoDB sharding strategy" --> the `mongodb` skill
 - "Redis cluster mode" --> the `redis` skill
@@ -80,7 +80,7 @@ In a network partition, you choose either Consistency or Availability:
 | System Type | Partition Behavior | Examples |
 |---|---|---|
 | CP (Consistency + Partition tolerance) | Rejects writes during partition to maintain consistency | PostgreSQL (synchronous replication), MongoDB (w:majority), etcd |
-| AP (Availability + Partition tolerance) | Accepts writes during partition, resolves conflicts later | Cassandra, DynamoDB, CouchDB |
+| AP (Availability + Partition tolerance) | Accepts writes during partition, resolves conflicts later | Cassandra, DynamoDB (default global tables), CouchDB |
 | CA (Consistency + Availability) | Only possible without partitions (single node) | Single-node RDBMS |
 
 **Important nuance:** CAP is about behavior *during* a partition. Most systems are tunable -- MongoDB can behave as CP or AP depending on write concern and read preference settings.
@@ -119,33 +119,34 @@ Universal indexing concepts that apply across engines:
 |---|---|---|---|---|
 | **SQL Server** | RDBMS | Windows/.NET shops, BI/SSRS/SSIS, enterprise | Commercial (Express free) | Expensive at scale, Windows-centric (Linux support improving) |
 | **PostgreSQL** | RDBMS + extensible | Complex queries, GIS, JSON hybrid, extensibility | Open source (PostgreSQL License) | Higher memory usage, VACUUM overhead, smaller managed-service ecosystem than MySQL |
-| **Oracle** | RDBMS | Large enterprise, RAC clustering, PL/SQL codebases | Commercial (XE free) | Extremely expensive, vendor lock-in, complex licensing |
-| **MySQL** | RDBMS | Web applications, read-heavy, simple schemas | Open source (GPL) / Commercial | Weaker optimizer, limited window functions (pre-8.0), no partial indexes |
+| **Oracle** | RDBMS | Large enterprise, RAC clustering, PL/SQL codebases | Commercial (Free edition available) | Extremely expensive, vendor lock-in, complex licensing |
+| **MySQL** | RDBMS | Web applications, read-heavy, simple schemas | Open source (GPL) / Commercial | Simpler optimizer than PostgreSQL or Oracle, no partial indexes, LTS and calendar-versioned Innovation tracks to plan for |
 | **MariaDB** | RDBMS | MySQL alternative, ColumnStore analytics | Open source (GPL) | Diverging from MySQL compatibility, smaller enterprise support ecosystem |
-| **MongoDB** | Document | Flexible schemas, rapid prototyping, content management | SSPL / Commercial | Eventual consistency gotchas, storage overhead, query limitations vs SQL |
-| **Cosmos DB** | Multi-model | Global distribution, multi-API, tunable consistency | Azure managed | Expensive at scale, partition key design critical, 2MB document limit |
+| **MongoDB** | Document | Flexible schemas, rapid prototyping, content management | SSPL / Commercial | Stale reads from secondaries, storage overhead, query limitations vs SQL |
+| **Cosmos DB** | Multi-model | Global distribution, multi-API, tunable consistency | Azure managed | Expensive at scale, partition key design critical, 2MB document limit. The MongoDB vCore offering is now Azure DocumentDB |
 | **DynamoDB** | Key-Value / Document | Serverless, predictable latency at any scale | AWS managed | Vendor lock-in, limited query flexibility, single-table design complexity |
 | **Couchbase** | Document + KV | Combined cache + document, mobile sync | Commercial / Community | Smaller ecosystem, operational complexity, memory-intensive |
-| **Redis** | Key-Value / Cache | Caching, session store, pub/sub, leaderboards | RSALv2 / SSPLv1 (8.0+) | Single-threaded, data must fit in memory, persistence trade-offs |
+| **Redis** | Key-Value / Cache | Caching, session store, pub/sub, leaderboards | RSALv2 / SSPLv1 / AGPLv3 (8.0+) | Commands execute on one thread per shard, data must fit in memory, persistence trade-offs |
 | **Memcached** | Key-Value / Cache | Simple caching, multi-threaded high throughput | Open source (BSD) | No persistence, no data structures, no replication built-in |
-| **ElastiCache** | Managed Cache | AWS managed Redis/Valkey/Memcached | AWS managed | Vendor lock-in, VPC-only access, limited customization |
-| **Elasticsearch** | Search / Analytics | Full-text search, log analytics, observability | Elastic License / SSPL | Not a primary database, eventual consistency, high resource usage |
+| **ElastiCache** | Managed Cache | AWS managed Redis/Valkey/Memcached | AWS managed | Vendor lock-in, private by default, limited customization |
+| **Elasticsearch** | Search / Analytics | Full-text search, log analytics, observability | AGPLv3 / SSPL / Elastic License 2.0 | Not a primary database, eventual consistency, high resource usage |
 | **OpenSearch** | Search / Analytics | Search, observability, neural/vector search (AWS-aligned) | Apache 2.0 | Elasticsearch fork, smaller plugin ecosystem |
 | **Cassandra** | Wide-Column | Time-series, IoT, massive write throughput | Open source (Apache) | Query-driven modeling required, no ad-hoc queries, operational complexity |
 | **ScyllaDB** | Wide-Column | Cassandra-compatible with lower latency (C++) | Source-available | Smaller community, less tooling than Cassandra |
 | **Neo4j** | Graph | Social networks, fraud detection, knowledge graphs | GPL / Commercial | Not suited for bulk analytics, limited horizontal scaling |
-| **Neptune** | Graph | Managed graph on AWS (Gremlin/SPARQL/openCypher) | AWS managed | Vendor lock-in, no Cypher (openCypher subset), VPC-only |
+| **Neptune** | Graph | Managed graph on AWS (Gremlin/SPARQL/openCypher) | AWS managed | Vendor lock-in, openCypher rather than full Cypher, private to its VPC by default |
 | **InfluxDB** | Time-Series | Metrics, IoT, monitoring, Telegraf ecosystem | Apache 2.0 (3.x) / MIT (2.x) | Breaking changes between 2.x and 3.x, cardinality limits in 2.x |
 | **TimescaleDB** | Time-Series | Time-series on PostgreSQL, full SQL, extensions | Apache 2.0 + Timescale License | Single-node only (multi-node deprecated), PG version coupling |
 | **ClickHouse** | Columnar / OLAP | Real-time analytics, log aggregation | Open source (Apache) | Not for OLTP, mutations are expensive, operational complexity |
-| **DuckDB** | Embedded OLAP | In-process analytics, Parquet/CSV, data science | MIT | Not for concurrent writes, single-process, no server mode |
+| **DuckDB** | Embedded OLAP | In-process analytics, Parquet/CSV, data science | MIT | One writing process per database file; remote access needs the Quack protocol |
 | **Apache Druid** | Real-time OLAP | Sub-second analytics on streaming data | Open source (Apache) | Complex architecture, high resource usage, limited JOINs |
 | **Snowflake** | Cloud Warehouse | Elastic analytics, data sharing, zero-admin | Commercial (managed) | Expensive at scale, vendor lock-in, credit-based pricing complexity |
-| **BigQuery** | Cloud Warehouse | Massive-scale analytics, ML integration | Google managed | Slot contention, eventual consistency for streaming, cost unpredictability |
+| **BigQuery** | Cloud Warehouse | Massive-scale analytics, ML integration | Google managed | Slot contention, DML limits on recently streamed rows, cost unpredictability |
 | **Redshift** | Cloud Warehouse | AWS analytics, Spectrum for data lake queries | AWS managed | Distribution key design critical, VACUUM overhead, concurrency limits |
 | **Synapse** | Cloud Warehouse | Azure analytics, Spark integration, Pipelines | Azure managed | Complex pricing, dedicated pool maintenance, Spark/SQL pool gap |
+| **Microsoft Fabric** | SaaS analytics platform | OneLake, Warehouse, Lakehouse, Power BI integration | Azure capacity (managed) | Shared capacity throttling, preview features, Synapse migration effort |
 | **Databricks** | Lakehouse | Delta Lake, ML/AI, unified analytics + engineering | Commercial (managed) | Expensive, Spark expertise required, vendor lock-in |
-| **SQLite** | Embedded RDBMS | Mobile/desktop, testing, edge computing, single-user | Public domain | Single-writer, no network access, limited concurrency |
+| **SQLite** | Embedded RDBMS | Mobile/desktop, testing, edge computing, single-user | Public domain | Single writer at a time, no network access of its own, limited concurrency |
 
 ## Decision Framework
 
@@ -166,8 +167,8 @@ Universal indexing concepts that apply across engines:
 ### Step 2: What are the consistency requirements?
 
 - **Strong consistency required** (financial, inventory) --> RDBMS with synchronous replication, or MongoDB w:majority
-- **Eventual consistency acceptable** (social feeds, analytics) --> Cassandra, DynamoDB, Redis
-- **Mixed** --> Use RDBMS for transactional core, feed events to eventual-consistency systems for reads
+- **Eventual consistency acceptable** (social feeds, analytics) --> Cassandra, DynamoDB (it also offers strongly consistent reads and multi-Region strong consistency), Redis
+- **Mixed** --> Use RDBMS for transactional core, feed events to eventually consistent systems for reads
 
 ### Step 3: What is the scale?
 
@@ -199,7 +200,7 @@ Use these technology skills for deep implementation guidance (each has its own `
 | MongoDB questions (MQL, aggregation, sharding, replica sets) | `mongodb` |
 | Cosmos DB questions (RU, consistency levels, partition keys) | `cosmosdb` |
 | DynamoDB questions (single-table design, GSI, streams) | `dynamodb` |
-| Couchbase questions (N1QL, XDCR, Eventing, vBuckets) | `couchbase` |
+| Couchbase questions (SQL++/N1QL, XDCR, Eventing, vBuckets) | `couchbase` |
 | **Key-Value / Cache** | |
 | Redis questions (data structures, clustering, sentinel) | `redis` |
 | Memcached questions (slab allocator, consistent hashing) | `memcached` |
@@ -224,6 +225,7 @@ Use these technology skills for deep implementation guidance (each has its own `
 | Snowflake questions (warehouses, micro-partitions, Cortex) | `snowflake` |
 | BigQuery questions (slots, BQML, BigLake, Dremel) | `bigquery` |
 | Redshift questions (distribution keys, Spectrum, Serverless) | `redshift` |
+| Microsoft Fabric questions (OneLake, Warehouse, capacity, `fab` CLI) | `microsoft-fabric` |
 | Azure Synapse questions (dedicated/serverless pools, Pipelines) | `synapse` |
 | Databricks questions (Delta Lake, Unity Catalog, Photon) | `databricks` |
 | **Embedded** | |
@@ -250,4 +252,4 @@ Load these for deep foundational knowledge:
 - `references/paradigm-document.md` -- When and why to choose a document store. Read when evaluating MongoDB, Couchbase, or similar.
 - `references/paradigm-keyvalue.md` -- When and why to choose a key-value store. Read when evaluating Redis, DynamoDB, or similar.
 - `references/paradigm-graph.md` -- When and why to choose a graph database. Read when evaluating Neo4j, Neptune, or similar.
-- `references/encryption-pqc-briefing.md` -- Storage and transport encryption baseline plus post-quantum (PQC) status across all 29 engines, with planning priorities and sources (vendor docs, 2026-12-04). Read for cross-engine encryption comparisons, "which databases support PQ key exchange", or PQC migration planning. For one engine, read that engine skill's `references/encryption.md`.
+- `references/encryption-pqc-briefing.md` -- Storage and transport encryption baseline plus post-quantum (PQC) status across 29 engines, with planning priorities and sources (vendor docs, 2026-12-04). Read for cross-engine encryption comparisons, "which databases support PQ key exchange", or PQC migration planning. For one engine, read that engine skill's `references/encryption.md`.

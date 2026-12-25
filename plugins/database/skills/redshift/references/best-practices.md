@@ -152,15 +152,8 @@ FORMAT AS PARQUET;
 -- After a failed COPY, check errors
 SELECT * FROM STL_LOAD_ERRORS ORDER BY starttime DESC LIMIT 20;
 
--- Detailed error information
-SELECT
-    le.starttime, le.filename, le.line_number, le.colname,
-    le.type, le.raw_field_value, le.err_reason,
-    d.raw_line
-FROM STL_LOAD_ERRORS le
-LEFT JOIN STL_LOADERROR_DETAIL d ON le.query = d.query AND le.line_number = d.line_number
-ORDER BY le.starttime DESC
-LIMIT 20;
+-- Field-level detail for one load
+SELECT * FROM STL_LOADERROR_DETAIL WHERE query = <query_id>;
 ```
 
 ### INSERT Performance
@@ -175,7 +168,7 @@ LIMIT 20;
   CREATE TABLE orders_new (LIKE orders) DISTSTYLE KEY DISTKEY(customer_id) SORTKEY(order_date);
   -- Copy data
   INSERT INTO orders_new SELECT * FROM orders;
-  -- Swap
+  -- Before swapping: stop writers, compare row counts, and note grants and dependent views
   ALTER TABLE orders RENAME TO orders_old;
   ALTER TABLE orders_new RENAME TO orders;
   DROP TABLE orders_old;
@@ -352,8 +345,7 @@ FROM orders o1;
 SELECT * FROM STV_WLM_SERVICE_CLASS_CONFIG;
 
 -- View query priorities
-SELECT service_class, condition, action, action_value
-FROM STV_WLM_CLASSIFICATION_CONFIG;
+SELECT * FROM STV_WLM_CLASSIFICATION_CONFIG;
 ```
 
 **Priority setup via console or CLI:**
@@ -376,7 +368,7 @@ Define rules to abort, log, or hop (re-route) queries that exceed thresholds:
 | Rule | Metric | Recommended Threshold | Action |
 |---|---|---|---|
 | Long-running queries | `query_execution_time` | 3600 seconds | HOP or ABORT |
-| Memory hogs | `query_mem_peak_usage_percentage` | 80% | LOG + ABORT |
+| Disk spill | `query_temp_blocks_to_disk` | set from your baseline | LOG, then ABORT |
 | Runaway scans | `scan_row_count` | 10 billion rows | LOG + ABORT |
 | CPU hogs | `query_cpu_time` | 600 seconds | LOG |
 | Nested loops | `nested_loop_join_row_count` | 1 billion rows | ABORT |
@@ -434,6 +426,7 @@ For tables that are heavily updated/deleted:
    ```sql
    CREATE TABLE orders_clean (LIKE orders INCLUDING DEFAULTS);
    INSERT INTO orders_clean SELECT * FROM orders;
+   -- Destructive: run only after stopping writers and matching row counts
    DROP TABLE orders;
    ALTER TABLE orders_clean RENAME TO orders;
    ```
@@ -444,7 +437,7 @@ For tables that are heavily updated/deleted:
 
 ### Transaction Best Practices
 
-- **Redshift uses serializable isolation** by default (the strictest level).
+- **Check the database isolation level** (`SERIALIZABLE` or `SNAPSHOT`) before designing concurrent writers; set it with `ALTER DATABASE ... ISOLATION LEVEL`.
 - **Keep transactions short.** Long-running transactions hold locks and prevent VACUUM from reclaiming space.
 - **Avoid explicit BEGIN/COMMIT around single statements** -- each statement is auto-committed.
 - **Use COMMIT frequency** for multi-statement ETL: batch into groups of a few hundred statements per transaction.
@@ -458,7 +451,7 @@ For tables that are heavily updated/deleted:
 |---|---|---|
 | `CPUUtilization` | <80% sustained | >90% for >15 min |
 | `PercentageDiskSpaceUsed` | <75% | >80% |
-| `DatabaseConnections` | <400 | >450 (max 500) |
+| `DatabaseConnections` | well below the node type's connection limit | approaching the limit |
 | `HealthStatus` | 1 (healthy) | 0 (unhealthy) |
 | `MaintenanceMode` | 0 | 1 (maintenance in progress) |
 | `ReadLatency` | <5 ms | >20 ms |
@@ -498,7 +491,7 @@ GRANT USAGE ON SCHEMA public TO ROLE analyst_role;
 GRANT SELECT ON ALL TABLES IN SCHEMA public TO ROLE analyst_role;
 
 -- Create a user and assign the role
-CREATE USER analyst_user PASSWORD 'ComplexP@ss123!';
+CREATE USER analyst_user PASSWORD '<strong-password>';
 GRANT ROLE analyst_role TO analyst_user;
 
 -- Row-level security
@@ -526,12 +519,12 @@ ATTACH MASKING POLICY mask_email ON customers(email) TO PUBLIC;
 - **Always enable Enhanced VPC Routing** for COPY/UNLOAD to keep data within the VPC.
 - **Use VPC endpoints** for S3, Glue, STS, and other AWS service access.
 - **Restrict security groups** to specific CIDR ranges and ports (5439).
-- **Enable SSL** via parameter group: `require_ssl = true`.
+- **Require SSL**: `require_ssl = true` is the default for new clusters; verify it on existing and custom parameter groups.
 - **Audit logging** -- Enable user activity logging via parameter group and ship to S3.
 
 ### Encryption
 
-- **Enable encryption at rest** for all production clusters (cannot be changed after cluster creation for provisioned; serverless is always encrypted).
+- **Keep encryption at rest on.** New provisioned clusters are encrypted by default, but `ModifyCluster` can decrypt one, so block that by policy.
 - **Use AWS KMS** for key management with automatic rotation.
 - **Rotate credentials** regularly; use IAM-based authentication where possible.
 
@@ -539,16 +532,16 @@ ATTACH MASKING POLICY mask_email ON customers(email) TO PUBLIC;
 
 ### Provisioned Cluster Cost Optimization
 
-1. **Right-size:** Start with the smallest RA3 node type that meets your performance SLA. Use elastic resize to adjust.
-2. **Reserved Instances:** Commit to 1 or 3-year reservations for 30-75% savings on stable workloads.
+1. **Right-size:** Start with the smallest RG or RA3 node type that meets your performance SLA. Use elastic resize to adjust.
+2. **Reserved nodes:** Commit to 1- or 3-year reservations for discounted rates on stable workloads.
 3. **Pause/Resume:** Pause clusters during off-hours (dev/test environments). You pay only for storage when paused.
 4. **Concurrency scaling free credits:** 1 hour free per 24 hours. Schedule burst workloads to use free credits first.
-5. **Spectrum offload:** Move cold/archival data to S3 and query via Spectrum. S3 storage is ~10x cheaper than Redshift RA3 storage.
+5. **Data lake offload:** Move cold/archival data to S3 and query it in place (Spectrum on RA3 and Serverless, the integrated engine on RG). Compare current S3 and managed-storage prices for your Region.
 6. **Data sharing:** Instead of replicating data across clusters, use data sharing for zero-copy access.
 
 ### Serverless Cost Optimization
 
-1. **Set appropriate base RPU capacity.** Start low (32-64 RPUs) and increase if queries are slow.
+1. **Set appropriate base RPU capacity.** The default is 128 RPUs; set it lower (32-64) for light workloads and increase if queries are slow.
 2. **Usage limits.** Set daily/weekly RPU-hour limits with alert actions.
 3. **Workgroup separation.** Create separate workgroups for different teams with independent cost controls.
 4. **Schedule workloads.** Batch ETL during off-peak when auto-scaling overhead is lower.
@@ -558,7 +551,7 @@ ATTACH MASKING POLICY mask_email ON customers(email) TO PUBLIC;
 
 ### Query Stuck in Queue (WLM)
 
-1. Check queue state: `SELECT * FROM STV_WLM_QUERY_STATE WHERE state = 'Queued';`
+1. Check queue state: `SELECT * FROM STV_WLM_QUERY_STATE WHERE state = 'QueuedWaiting';`
 2. Identify blocking queue: `SELECT * FROM STV_WLM_SERVICE_CLASS_STATE;`
 3. Check if concurrency scaling is enabled for the queue.
 4. Check for long-running queries consuming all slots: `SELECT * FROM STV_RECENTS WHERE status = 'Running' ORDER BY starttime;`
@@ -566,7 +559,7 @@ ATTACH MASKING POLICY mask_email ON customers(email) TO PUBLIC;
 
 ### Disk Full (100% Disk Usage)
 
-1. **Immediate:** Kill all running queries to free temp space: `SELECT pg_terminate_backend(pid) FROM pg_stat_activity WHERE usename != 'rdsdb';`
+1. **Immediate:** Find the running queries that are spilling (`SELECT * FROM STV_RECENTS WHERE status = 'Running';`) and, after confirming with their owners, `CANCEL <pid>;` them one at a time.
 2. **Check space:** `SELECT * FROM SVV_TABLE_INFO ORDER BY size DESC LIMIT 20;`
 3. **Run VACUUM DELETE** on tables with high deleted row counts.
 4. **Drop temp tables** and staging tables.
@@ -598,8 +591,8 @@ ATTACH MASKING POLICY mask_email ON customers(email) TO PUBLIC;
 
 ### Lock Contention
 
-1. **Identify locks:** `SELECT * FROM STV_LOCKS;`
-2. **Find blockers:** `SELECT * FROM STV_BLOCKERS;`
+1. **Identify locks:** `SELECT * FROM SVV_TRANSACTIONS WHERE lockable_object_type = 'relation';`
+2. **Find blockers:** rows with `granted = true` on a relation where another PID has `granted = false`.
 3. **View transactions:** `SELECT * FROM SVV_TRANSACTIONS ORDER BY txn_start LIMIT 20;`
 4. **Resolution:**
    - Terminate the blocking session: `SELECT pg_terminate_backend(<pid>);`

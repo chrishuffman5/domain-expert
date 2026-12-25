@@ -6,7 +6,9 @@ license: MIT
 
 # Couchbase
 
-This skill covers Couchbase Server across all supported versions (7.2, 7.6, and 8.0). It covers Couchbase's distributed architecture, N1QL/SQL++ query language, key-value operations, indexing strategies, Full Text Search, Eventing service, Analytics, XDCR, cluster management, Couchbase Mobile, Sync Gateway, Couchbase Capella, and production operations. For version-specific detail, see the matching file under `references/versions/`.
+This skill covers Couchbase Server (7.x and 8.0). It covers Couchbase's distributed architecture, N1QL/SQL++ query language, key-value operations, indexing strategies, Full Text Search, Eventing service, Analytics, XDCR, cluster management, Couchbase Mobile, Sync Gateway, Couchbase Capella, and production operations. For version-specific detail, see the matching file under `references/versions/`.
+
+**Current releases (as of December 2026):** Server 8.0.5 (8.5 is in private preview, not GA); 7.6.14 on the 7.6 line; Sync Gateway 4.x.
 
 ## When to Use This Skill vs. Version-Specific Guidance
 
@@ -35,7 +37,7 @@ When you receive a request:
    - **Version-specific feature** -- See the matching `references/versions/<v>.md` file
    - **Comparison with other databases** -- see the `overview` skill
 
-2. **Determine version** -- Ask if unclear. Behavior differs significantly across versions (e.g., scopes/collections GA in 7.0+, Magma default in 8.0, vector indexes only in 8.0, native DARE only in 8.0).
+2. **Determine version** -- Ask if unclear. Behavior differs significantly across versions (e.g., scopes/collections GA in 7.0+, Magma default in 8.0, Search vector indexes from 7.6, Hyperscale and Composite vector indexes and native encryption at rest from 8.0).
 
 3. **Analyze** -- Apply Couchbase-specific reasoning. Reference the vBucket model, the memory-first architecture, DCP, N1QL query plans, and index selection as relevant.
 
@@ -50,7 +52,7 @@ When you receive a request:
 Couchbase Server is a distributed, memory-first, document database with a shared-nothing architecture:
 
 - **Cluster topology** -- A cluster consists of one or more nodes. Each node runs one or more services. There is no single master -- every node is a peer.
-- **vBuckets** -- Each bucket is divided into 1024 virtual buckets (vBuckets). A CRC32 hash of the document key determines the vBucket assignment. The cluster map tracks which node owns each vBucket.
+- **vBuckets** -- Each bucket is divided into 1024 virtual buckets (vBuckets), or 128 for the 8.0 default Magma bucket. A CRC32 hash of the document key determines the vBucket assignment. The cluster map tracks which node owns each vBucket.
 - **Active and replica vBuckets** -- Each vBucket has one active copy and zero to three replicas. Active and replica copies always reside on different nodes.
 - **Cluster map** -- Every SDK and every node holds a copy of the cluster map. The map is updated automatically on topology changes (rebalance, failover). SDKs use the map to send operations directly to the correct node with no proxy layer.
 - **DCP (Database Change Protocol)** -- The internal replication protocol. Streams mutations in vBucket order. Used by replication, indexing, XDCR, Analytics, Eventing, and external connectors.
@@ -190,19 +192,19 @@ WHERE type = "hotel";
 
 -- Array index (for querying inside arrays)
 CREATE INDEX idx_hotel_reviews ON `travel-sample`.inventory.hotel(
-    DISTINCT ARRAY r.rating FOR r IN reviews END
+    DISTINCT ARRAY r.ratings.Overall FOR r IN reviews END
 ) WHERE type = "hotel";
 
 -- Partial index (only index matching documents)
-CREATE INDEX idx_active_users ON `bucket`.`scope`.`users`(email, last_login)
+CREATE INDEX idx_active_users ON `app`.`core`.`users`(email, last_login)
 WHERE status = "active";
 
 -- Partitioned index (spread across multiple index nodes)
-CREATE INDEX idx_orders_date ON `bucket`.`scope`.`orders`(order_date)
+CREATE INDEX idx_orders_date ON `app`.`core`.`orders`(order_date)
 PARTITION BY HASH(META().id);
 
 -- Adaptive index (indexes all fields or selected fields dynamically)
-CREATE INDEX idx_adaptive ON `bucket`.`scope`.`collection`(DISTINCT PAIRS(self));
+CREATE INDEX idx_adaptive ON `app`.`core`.`collection`(DISTINCT PAIRS(self));
 ```
 
 **Index selection priority:**
@@ -218,9 +220,9 @@ CREATE INDEX idx_adaptive ON `bucket`.`scope`.`collection`(DISTINCT PAIRS(self))
 CREATE PRIMARY INDEX ON `travel-sample`.inventory.hotel;
 
 -- Deferred index build (batch multiple index builds)
-CREATE INDEX idx1 ON bucket(field1) WITH {"defer_build": true};
-CREATE INDEX idx2 ON bucket(field2) WITH {"defer_build": true};
-BUILD INDEX ON bucket(idx1, idx2);
+CREATE INDEX idx1 ON `travel-sample`.inventory.hotel(city) WITH {"defer_build": true};
+CREATE INDEX idx2 ON `travel-sample`.inventory.hotel(country) WITH {"defer_build": true};
+BUILD INDEX ON `travel-sample`.inventory.hotel(idx1, idx2);
 ```
 
 ### Full Text Search (FTS)
@@ -259,7 +261,7 @@ Server-side JavaScript functions triggered by document mutations via DCP:
 
 ### Analytics Service
 
-Massively Parallel Processing (MPP) analytics engine that shadows operational data:
+Massively Parallel Processing (MPP) analytics engine that shadows operational data. This section is the Analytics Service built into Server. The separate products (Enterprise Analytics, Capella Analytics, earlier Capella Columnar) are now named Operational Insights (3.0.2, December 2026).
 
 - Uses DCP to replicate data into shadow datasets -- zero impact on operational workload
 - SQL++ query syntax (same as N1QL with analytics extensions)
@@ -284,10 +286,10 @@ XDCR replicates data between clusters for disaster recovery and geo-distribution
 
 - **Unidirectional** -- Source to target replication
 - **Bidirectional** -- Two unidirectional replications for active-active
-- **Conflict resolution** -- Sequence number (default, last-write-wins by mutation count), timestamp (last-write-wins by time), custom (via Eventing in 7.2+)
+- **Conflict resolution** -- Sequence number (default, highest mutation count wins) or timestamp (last-write-wins by time); chosen at bucket creation
 - **Filtering** -- Replicate only documents matching a regular expression on the key or a filter expression
 - **Collection-aware** (7.0+) -- Map source scopes/collections to target scopes/collections
-- **Conflict logging** (8.0+) -- Log conflicts to a designated collection
+- **Conflict logging** (8.0+) -- Log conflicts to a designated collection (requires `enableCrossClusterVersioning`, which cannot be turned off)
 
 ### Memory Management
 
@@ -314,10 +316,10 @@ Per-node RAM = (bucket_quota / num_data_nodes) + index_quota + FTS_quota + analy
 - **Built-in roles** -- `cluster_admin`, `bucket_admin`, `bucket_full_access`, `query_select`, `query_insert`, `query_update`, `query_delete`, `query_manage_index`, `fts_admin`, `fts_searcher`, `analytics_reader`, and many more
 - **External authentication** -- LDAP (native), PAM, SAML, client certificates
 - **Encryption in transit** -- TLS 1.2+ for client-to-node and node-to-node communication
-- **Encryption at rest** -- Native DARE in 8.0 Enterprise; third-party KMS integration
+- **Encryption at rest** -- Native in 8.0+ Enterprise; master password, AWS KMS or KMIP
 - **Audit logging** -- Comprehensive event logging for compliance (login, CRUD, admin actions)
 - **IP whitelisting** -- Restrict cluster access to specific IP ranges
-- **Hybrid authentication** (8.0+) -- Certificate-based and password-based authentication simultaneously
+- **Hybrid authentication** (8.0+) -- Client-certificate state in which clients may use a certificate or a password
 
 ### Couchbase Mobile and Sync Gateway
 
@@ -337,7 +339,7 @@ Couchbase Capella is the fully managed Database-as-a-Service (DBaaS):
 - **Multi-cloud** -- Runs on AWS, Azure, and GCP
 - **Capella Operational** -- Managed Couchbase Server clusters
 - **Capella App Services** -- Managed Sync Gateway for mobile
-- **Capella Columnar** -- Columnar analytics engine with zero-ETL ingestion from operational clusters, Kafka, and S3
+- **Operational Insights Capella** (formerly Capella Analytics, before that Capella Columnar) -- Columnar analytics with ingestion from operational clusters, Kafka, and S3
 - **Capella iQ** -- AI-powered coding assistant for SQL++ query generation
 - **Vector Search** -- Built-in vector indexing for AI/RAG workloads
 - **Automated operations** -- Backups, upgrades, scaling, monitoring, alerting
@@ -397,7 +399,8 @@ EXPLAIN SELECT ...;
 | **Compaction** | Single-threaded, full rewrite | Concurrent, incremental |
 | **Best for** | Working set fits in RAM | Data >> RAM, high density |
 | **Min bucket RAM** | 100MB | 100MB (128 vBucket Magma in 8.0); 1GB (1024 vBucket) |
-| **Default in** | 7.x and earlier | 8.0 (128 vBucket variant) |
+| **Edition** | All | Enterprise only |
+| **Default in** | 7.x and earlier; 8.0 Community | 8.0 Enterprise (128 vBucket variant) |
 
 ## Common Pitfalls
 
@@ -415,20 +418,21 @@ EXPLAIN SELECT ...;
 
 7. **Inadequate replica count** -- Default is 1 replica. For production, use 2 replicas in multi-node clusters. But more replicas consume more RAM and disk.
 
-8. **Auto-failover with insufficient nodes** -- Auto-failover requires at least 3 nodes. With 2 nodes, failover means losing quorum. Set `failoverOnDataDiskIssues` and `maxCount` appropriately.
+8. **Auto-failover with insufficient nodes** -- Auto-failover requires at least 3 nodes. Set `failoverOnDataDiskIssues` and `maxCount` appropriately.
 
 ## Version-specific guidance
 
-| Version | Status | Key Features | Reference |
+| Version | Status (December 2026) | Key Features | Reference |
 |---|---|---|---|
-| **Couchbase 8.0** | Current (Oct 2025) | Hyperscale Vector indexes, native DARE, USING AI, AWR, OnDeploy, Magma default | `references/versions/8.0.md` |
-| **Couchbase 7.6** | Supported (EOL Mar 2027) | Change history, Couchstore-to-Magma migration, enhanced FTS | `references/versions/7.x.md` |
-| **Couchbase 7.2** | Supported (EOL Jul 2026) | Time series, cost-based Analytics optimizer, change history | `references/versions/7.x.md` |
+| **Couchbase 8.0** | Current GA (8.0.5); EOL Oct 2028 | Hyperscale Vector indexes, native encryption at rest, USING AI, AWR, OnDeploy, Magma default (EE) | `references/versions/8.0.md` |
+| **Couchbase 7.6** | Supported (7.6.14); EOL Mar 2027 | Vector Search, storage backend migration, recursive CTEs | `references/versions/7.x.md` |
+| **Couchbase 7.2** | EOL Jul 2026; upgrade | Time series, cost-based Analytics optimizer, change history | `references/versions/7.x.md` |
 
 ## Official Vendor Sources
 Cite and fetch only these domains for Couchbase; anything else needs owner vetting.
 - Vendor: Couchbase, Inc.
-- Domains: `docs.couchbase.com`
+- Domains: `docs.couchbase.com`, `www.couchbase.com`, `github.com/couchbase`
+- Lifecycle: https://www.couchbase.com/support-policy/EOL/
 - Key pages: https://docs.couchbase.com/server/current/learn/security/native-encryption-at-rest-overview.html, https://docs.couchbase.com/server/current/learn/security/on-the-wire-security.html
 
 ## Post-Quantum Cryptography (PQC)

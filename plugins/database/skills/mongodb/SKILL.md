@@ -6,7 +6,9 @@ license: MIT
 
 # MongoDB
 
-This skill covers MongoDB across all supported versions (6.0 through 8.0). It covers document modeling, the aggregation framework, sharding architecture, replica set internals, WiredTiger storage engine tuning, and production operations. For version-specific detail, see the matching file under `references/versions/`.
+**Current releases (as of December 2026):** MongoDB 9.0 is the current major release (9.0.9, Dec 8, 2026). 8.3 (8.3.18), 8.0 (8.0.40) and 7.0 (7.0.50) are also supported; 6.0 reached end of life on July 31, 2025. Details under Version-specific guidance.
+
+This skill covers document modeling, the aggregation framework, sharding architecture, replica set internals, WiredTiger storage engine tuning, and production operations. For version-specific detail, see the matching file under `references/versions/`.
 
 ## When to Use This Skill vs. Version-Specific Guidance
 
@@ -18,9 +20,9 @@ This skill covers MongoDB across all supported versions (6.0 through 8.0). It co
 - "Choose a shard key for my collection"
 
 **See the matching version reference when the question is version-specific:**
-- "MongoDB 8.0 OIDC authentication" --> `references/versions/8.0.md`
-- "MongoDB 7.0 compound wildcard indexes" --> `references/versions/7.0.md`
-- "MongoDB 6.0 Queryable Encryption preview" --> `references/versions/6.0.md`
+- "MongoDB 9.0 server-side JavaScript or per-operation memory limit" --> `references/versions/9.0.md`
+- "MongoDB 8.3 shard removal commands" --> `references/versions/8.1-8.3.md`
+- "MongoDB 8.0 / 7.0 features, upgrading off 6.0" --> `references/versions/8.0.md`, `7.0.md`, `6.0.md`
 
 ## How to Approach Tasks
 
@@ -33,7 +35,7 @@ When you receive a request:
    - **Version-specific feature** -- See the matching `references/versions/<v>.md` file
    - **Comparison with other databases** -- see the `overview` skill
 
-2. **Determine version** -- Ask if unclear. Behavior differs significantly across versions (e.g., Queryable Encryption is preview in 6.0, GA in 7.0; compound wildcard indexes only in 7.0+).
+2. **Determine version** -- Ask if unclear. Behavior differs significantly across versions (e.g., Queryable Encryption equality queries are GA in 7.0, range in 8.0, prefix/suffix/substring in 9.0; compound wildcard indexes need 7.0+).
 
 3. **Analyze** -- Apply MongoDB-specific reasoning. Reference the document model, WiredTiger internals, the aggregation framework, and replication mechanics as relevant.
 
@@ -138,23 +140,17 @@ The aggregation pipeline is MongoDB's data processing framework. Documents pass 
 | `$densify` | Fill gaps in time-series or numeric sequences | Missing data points |
 | `$fill` | Fill null/missing values | Forward fill, linear interpolation |
 | `$setWindowFields` | Window functions (running totals, ranks, moving averages) | Analytics |
-| `$search` / `$searchMeta` | Atlas Search (full-text, fuzzy, autocomplete) | Text search on Atlas |
-| `$vectorSearch` | Atlas Vector Search for similarity | Semantic search, RAG |
+| `$search` / `$searchMeta` | MongoDB Search (full-text, fuzzy, autocomplete); Atlas or self-managed `mongot` | Full-text search |
+| `$vectorSearch` | MongoDB Vector Search; Atlas or self-managed `mongot` | Semantic search, RAG |
+| `$rankFusion` (8.0+) / `$scoreFusion` (GA 8.3) | Combine ranked or scored pipelines | Hybrid search |
 | `$documents` | Create documents from expressions inline | Testing, seed data |
 | `$changeStream` | Open a change stream as a pipeline stage | Event-driven pipelines |
 
 **$lookup examples:**
 
 ```javascript
-// Basic lookup (left outer join)
-{
-  $lookup: {
-    from: "inventory",
-    localField: "item",
-    foreignField: "sku",
-    as: "inventory_docs"
-  }
-}
+// Basic left outer join
+{ $lookup: { from: "inventory", localField: "item", foreignField: "sku", as: "inventory_docs" } }
 
 // Correlated subquery lookup (3.6+)
 {
@@ -179,7 +175,7 @@ The aggregation pipeline is MongoDB's data processing framework. Documents pass 
 3. `$sort` + `$limit` together enable a top-N optimization (sorted limit)
 4. Consecutive `$match` stages merge automatically
 5. `$project` + `$match` swap is done by the optimizer when safe
-6. Use `{ allowDiskUse: true }` for pipelines exceeding the 100MB per-stage memory limit
+6. Stages over the 100MB per-stage limit spill to disk by default (6.0+, `allowDiskUseByDefault`); 9.0 also caps total memory per operation (greater of 1GB or 20% of server memory)
 7. Avoid `$unwind` on large arrays when `$filter` or array operators suffice
 
 ### Sharding Architecture
@@ -215,7 +211,7 @@ sh.shardCollection("mydb.events", { _id: "hashed" })
 sh.shardCollection("mydb.logs", { tenant_id: 1, timestamp: 1 })
 
 // Hashed prefix + range: best of both worlds
-sh.shardCollection("mydb.telemetry", { device_id: "hashed", ts: 1 })  // 7.0+ only
+sh.shardCollection("mydb.telemetry", { device_id: "hashed", ts: 1 })
 ```
 
 ### Replica Sets
@@ -231,7 +227,7 @@ A replica set is a group of mongod instances maintaining the same data set for h
 - **Oplog:** Capped collection (local.oplog.rs) that records all write operations. Secondaries tail the oplog to replicate.
 - **Write concern (w):** How many replica set members must acknowledge a write.
   - `w: 1` -- Primary only (fast, risk of data loss on primary failure)
-  - `w: "majority"` -- Majority of voting members (durable, recommended)
+  - `w: "majority"` -- Majority of voting members (durable; the implicit default since 5.0 for most topologies, though arbiter sets can default to 1)
   - `w: 0` -- Fire-and-forget (no acknowledgment)
 - **Read preference:** Where reads are directed.
   - `primary` -- All reads from primary (default, strongest consistency)
@@ -273,7 +269,7 @@ WiredTiger is the default storage engine since MongoDB 3.2. It provides document
 | Journal | snappy (default) | ~2:1 | Low | General purpose |
 
 **Checkpoints:**
-- WiredTiger writes a new checkpoint every 60 seconds (default) or when the journal reaches 2GB
+- WiredTiger writes a new checkpoint every 60 seconds (default)
 - Checkpoint = consistent snapshot of all data written to disk
 - Between checkpoints, the journal provides durability (write-ahead log)
 - Recovery replays journal entries since the last checkpoint
@@ -302,7 +298,7 @@ MongoDB supports a rich variety of index types:
 **ESR rule for compound indexes:** The optimal field order in a compound index is:
 1. **E**quality fields first (exact match filters)
 2. **S**ort fields next (supports the sort without in-memory sort)
-3. **R**ange fields last (range predicates like `$gt`, `$lt`, `$in`)
+3. **R**ange fields last (range predicates like `$gt`, `$lt`). `$in` counts as equality on its own; with a sort it acts as a range once it has 201 or more elements
 
 ```javascript
 // Query: db.orders.find({ status: "shipped", total: { $gte: 100 } }).sort({ date: -1 })
@@ -343,9 +339,9 @@ db.orders.find({ status: "active" }).explain("allPlansExecution")
 **Authentication mechanisms:**
 - SCRAM-SHA-256 (default since 4.0) -- Username/password
 - x.509 certificates -- Mutual TLS for members and clients
-- LDAP proxy authentication -- Enterprise only
+- LDAP proxy authentication -- Enterprise only; deprecated in 8.0
 - Kerberos -- Enterprise only
-- OIDC (8.0+) -- OpenID Connect for cloud-native auth
+- OIDC (7.0+, Enterprise and Atlas) -- OpenID Connect single sign-on
 - AWS IAM -- For Atlas deployments
 
 **Authorization (RBAC):**
@@ -367,7 +363,7 @@ db.adminCommand({
 db.adminCommand({
   createUser: "app_user",
   pwd: "securePassword",
-  roles: [{ role: "appReadWrite", db: "myapp" }]
+  roles: [{ role: "appReadWrite", db: "admin" }]  // the role was created in admin
 })
 ```
 
@@ -375,7 +371,7 @@ db.adminCommand({
 - **In-transit:** TLS/SSL for all client-server and intra-cluster communication
 - **At-rest:** WiredTiger encrypted storage engine (Enterprise) or OS-level encryption (dm-crypt, LUKS, BitLocker)
 - **Field-level encryption (FLE):** Client-side encryption of specific fields before sending to server (4.2+)
-- **Queryable Encryption:** Encrypted fields that can be queried without decryption on the server (6.0 preview, 7.0 GA)
+- **Queryable Encryption:** Encrypted fields queried without server-side decryption (equality GA 7.0, range 8.0, prefix/suffix/substring 9.0)
 
 ### Backup Strategies
 
@@ -425,13 +421,13 @@ See `references/monitoring.md#monitoring-currentop-serverstatus-profiler` — db
 
 1. **Using MongoDB as a relational database** -- Excessive use of $lookup to simulate JOINs. If most queries require multi-collection joins, reconsider the data model or use an RDBMS.
 
-2. **Unbounded array growth** -- Pushing to arrays without limit. Arrays that grow indefinitely cause document migrations (moves to larger storage slots), write amplification, and can hit the 16MB limit.
+2. **Unbounded array growth** -- Pushing to arrays without limit. Arrays that grow indefinitely cause write amplification, large multikey indexes, and can hit the 16MB limit.
 
 3. **Missing indexes on common queries** -- A COLLSCAN on a million-document collection is orders of magnitude slower than an IXSCAN. Run `explain()` on every query used in production.
 
 4. **Wrong shard key** -- A monotonically increasing shard key (like ObjectId or timestamp) creates a "hot shard" where all new inserts go to the same shard. Use hashed sharding or a compound key with good distribution.
 
-5. **Ignoring write concern** -- Default `w: 1` acknowledges only the primary. If the primary crashes before replicating to a secondary, the write is lost. Use `w: "majority"` for durable writes.
+5. **Lowering write concern** -- `w: 1` acknowledges only the primary, so the write can be rolled back after failover. Check the effective default with `db.adminCommand({ getDefaultRWConcern: 1 })` (arbiter topologies may default to `w: 1`).
 
 6. **Not sizing the oplog** -- A small oplog on a write-heavy system means secondaries that fall behind cannot catch up (they need to perform an initial sync). Size the oplog to hold at least 24-72 hours of writes.
 
@@ -445,11 +441,23 @@ See `references/monitoring.md#monitoring-currentop-serverstatus-profiler` — db
 
 ## Version-specific guidance
 
-| Version | Status | Key Feature | Reference |
-|---|---|---|---|
-| **MongoDB 8.0** | Current (Aug 2024) | Queryable Encryption enhancements, OIDC auth, improved query execution | `references/versions/8.0.md` |
-| **MongoDB 7.0** | Supported | Compound wildcard indexes, Queryable Encryption GA, ShardingReady | `references/versions/7.0.md` |
-| **MongoDB 6.0** | End of Life (projected) | Queryable Encryption preview, cluster-to-cluster sync, time-series improvements | `references/versions/6.0.md` |
+As of December 2026 (dates are the Enterprise Advanced / major-release lifecycle):
+
+| Version | Released | End of life | Latest patch | Reference |
+|---|---|---|---|---|
+| **9.0** (current major) | Sep 2026 | Oct 31, 2031 | 9.0.9 | `references/versions/9.0.md` |
+| **8.3** (last 8.x minor) | May 2026 | Oct 31, 2029 (Atlas Auto Upgrade track: Oct 31, 2026) | 8.3.18 | `references/versions/8.1-8.3.md` |
+| **8.0** | Oct 2024 | Oct 31, 2029 | 8.0.40 | `references/versions/8.0.md` |
+| **7.0** | Aug 2023 | Aug 31, 2027 | 7.0.50 | `references/versions/7.0.md` |
+| 8.2 (EOL) | Sep 2025 | Jul 31, 2026 | -- | `references/versions/8.1-8.3.md` |
+| 8.1 (EOL, Atlas only) | Jun 2025 | Sep 30, 2025 | -- | `references/versions/8.1-8.3.md` |
+| 6.0 (EOL) | Jul 2022 | Jul 31, 2025 | -- | `references/versions/6.0.md` |
+
+- From 9.0, minor releases go only to Atlas clusters on Auto Upgrades. Self-managed and Manual Upgrade deployments get major releases plus one annual Feature Update release (`x.5`).
+- Each major release is supported five years; Extended Lifecycle Support is an Enterprise Advanced option.
+- **Linux kernel 6.19 to 7.0.13 crashes or blocks MongoDB 8.x and 9.0** (TCMalloc incompatibility; 7.0 is unaffected). Use kernel 7.0.14+ with 8.0.30+, 8.3.9+ or 9.0.x; distributions whose `uname -r` still reads `7.0.0-NN` need 8.0.37+, 8.3.16+ or 9.0.4+.
+
+Lifecycle: https://www.mongodb.com/legal/support-policy/lifecycles
 
 ## Official Vendor Sources
 Cite and fetch only these domains for MongoDB; anything else needs owner vetting.
@@ -476,7 +484,7 @@ Load these when you need deep knowledge for a specific area:
 
 ## Diagnostic Scripts
 
-Ready-made mongosh scripts in `scripts/` (MongoDB 6.0+), numbered by investigation order. All read-only.
+Ready-made mongosh scripts in `scripts/` (tested on 8.0 and 9.0), numbered by investigation order. All read-only.
 
 - `scripts/01-current-ops.js` -- Long-running operations with COLLSCAN detection
 - `scripts/02-profiler-slow-queries.js` -- Slowest ops from system.profile (docsExamined vs nreturned)

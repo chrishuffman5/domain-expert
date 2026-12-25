@@ -134,10 +134,10 @@ Key output fields:
 | `resource.partitionKey.paths` | Partition key path(s) | Verify correct key design |
 | `resource.partitionKey.kind` | `Hash` or `MultiHash` | `MultiHash` = hierarchical partition keys |
 | `resource.indexingPolicy` | Full indexing policy | Default `/*` may be over-indexing |
-| `resource.defaultTtl` | TTL setting | -1 = disabled, 0 = no default expiry |
+| `resource.defaultTtl` | TTL setting | null/absent = off, -1 = on with no default expiry |
 | `resource.uniqueKeyPolicy` | Unique constraints | Verify expected constraints |
 | `resource.conflictResolutionPolicy` | Conflict resolution mode | Unexpected mode in multi-region writes |
-| `resource.analyticalStorageTtl` | Analytical store TTL | -1 = disabled, null = not configured |
+| `resource.analyticalStorageTtl` | Analytical store TTL (legacy Synapse Link) | null or 0 = off, -1 = retain indefinitely |
 
 ### Container Indexing Policy
 
@@ -501,7 +501,7 @@ The `x-ms-documentdb-query-metrics` header provides detailed query execution met
 
 ### Index Utilization via Response Headers
 
-The `x-ms-documentdb-index-utilization` header shows which indexes were used:
+The `x-ms-cosmos-index-utilization` header shows which indexes were used:
 
 ```
 Index Utilization:
@@ -522,7 +522,7 @@ Index Utilization:
 ```csharp
 QueryRequestOptions options = new QueryRequestOptions
 {
-    PopulateIndexMetrics = true  // Enables x-ms-documentdb-index-utilization header
+    PopulateIndexMetrics = true  // Enables x-ms-cosmos-index-utilization header
 };
 FeedIterator<MyItem> iterator = container.GetItemQueryIterator<MyItem>(
     "SELECT * FROM c WHERE c.status = 'active'",
@@ -657,7 +657,7 @@ az cosmosdb update \
 az monitor activity-log list \
   --resource-group myrg \
   --offset 24h \
-  --query "[?contains(resourceType, 'Microsoft.DocumentDB')].{time:eventTimestamp, status:status.value, operation:operationName.value}" \
+  --query "[?contains(resourceType.value, 'Microsoft.DocumentDB')].{time:eventTimestamp, status:status.value, operation:operationName.value}" \
   --output table
 ```
 
@@ -770,12 +770,12 @@ az monitor metrics list \
   --interval PT1H \
   --aggregation Total
 
-# Server Side Latency (P99)
+# Server Side Latency; use ServerSideLatencyDirect for direct-mode clients (az monitor offers no percentile aggregation; use logs for P99)
 az monitor metrics list \
   --resource "/subscriptions/{sub}/resourceGroups/{rg}/providers/Microsoft.DocumentDB/databaseAccounts/{account}" \
-  --metric "ServerSideLatency" \
+  --metric "ServerSideLatencyGateway" \
   --interval PT5M \
-  --aggregation "P99"
+  --aggregation Average Maximum
 
 # Provisioned Throughput
 az monitor metrics list \
@@ -814,7 +814,7 @@ az monitor metrics list \
 | `NormalizedRUConsumption` (Max) | > 70% sustained | > 90% sustained (429s imminent) |
 | `TotalRequests` status 429 | > 1% of total requests | > 5% of total requests |
 | `TotalRequests` status 503 | Any occurrence | Sustained occurrences |
-| `ServerSideLatency` P99 | > 10ms (point reads), > 100ms (queries) | > 50ms (point reads), > 500ms (queries) |
+| `ServerSideLatencyDirect` / `ServerSideLatencyGateway` | > 10ms (point reads), > 100ms (queries) | > 50ms (point reads), > 500ms (queries) |
 | `ReplicationLatency` | > 500ms average | > 2000ms average |
 | `DataUsage` | > 80% of provisioned storage | > 90% of provisioned storage |
 | `AvailableStorage` | < 10 GB per partition | < 5 GB per partition |
@@ -824,7 +824,7 @@ az monitor metrics list \
 
 ### Prerequisites
 
-Enable diagnostic settings to send logs to a Log Analytics workspace (see best-practices.md for the CLI command).
+Enable diagnostic settings to send logs to a Log Analytics workspace (see best-practices.md for the CLI command). The queries below assume the `AzureDiagnostics` table. Column names and types vary by category and destination mode; before trusting a query, confirm them with `AzureDiagnostics | where Category == "<category>" | getschema`.
 
 ### DataPlaneRequests -- All Operations
 
@@ -1095,8 +1095,9 @@ az cosmosdb show \
 
 ```bash
 # List private endpoint connections
-az cosmosdb private-endpoint-connection list \
-  --account-name mycosmosaccount \
+az network private-endpoint-connection list \
+  --type Microsoft.DocumentDB/databaseAccounts \
+  --name mycosmosaccount \
   --resource-group myrg
 
 # Show specific private endpoint connection
@@ -1106,10 +1107,11 @@ az cosmosdb private-endpoint-connection show \
   --name "{connection-name}"
 
 # Check private endpoint connection status
-az cosmosdb private-endpoint-connection list \
-  --account-name mycosmosaccount \
+az network private-endpoint-connection list \
+  --type Microsoft.DocumentDB/databaseAccounts \
+  --name mycosmosaccount \
   --resource-group myrg \
-  --query "[].{name:name, status:privateLinkServiceConnectionState.status, description:privateLinkServiceConnectionState.description}"
+  --query "[].{name:name, status:properties.privateLinkServiceConnectionState.status}"
 ```
 
 ### DNS Resolution Check
@@ -1226,7 +1228,7 @@ System.out.println("Contacted regions: " + diagnostics.getContactedRegionNames()
 ```csharp
 CosmosClient client = new CosmosClientBuilder(connectionString)
     .WithConnectionModeDirect()
-    .WithCosmosClientTelemetryOptions(new CosmosClientTelemetryOptions
+    .WithClientTelemetryOptions(new CosmosClientTelemetryOptions
     {
         CosmosThresholdOptions = new CosmosThresholdOptions
         {
@@ -1363,9 +1365,9 @@ az monitor metrics list \
 ```bash
 az monitor metrics list \
   --resource "/subscriptions/{sub}/resourceGroups/{rg}/providers/Microsoft.DocumentDB/databaseAccounts/{account}" \
-  --metric "ServerSideLatency" \
+  --metric "ServerSideLatencyGateway" \
   --interval PT5M \
-  --aggregation "Average" "P99"
+  --aggregation Average Maximum
 ```
 
 **Step 2 -- Identify slow operations:**
@@ -1410,7 +1412,7 @@ AzureDiagnostics
 ```
 
 **Step 2 -- Check for missing indexes:**
-Enable `PopulateIndexMetrics` in the query and check the `x-ms-documentdb-index-utilization` header for "Potential" indexes.
+Enable `PopulateIndexMetrics` in the query and check the `x-ms-cosmos-index-utilization` header for "Potential" indexes.
 
 **Step 3 -- Resolution:**
 1. Add the partition key to the WHERE clause
@@ -1569,7 +1571,7 @@ az cosmosdb sql role definition create \
 
 ### Redistribute Throughput Across Physical Partitions
 
-For advanced scenarios where you need to allocate more throughput to specific physical partitions:
+Allocate more RU/s to specific physical partitions. These are preview commands in the `cosmosdb-preview` extension (`az extension add --name cosmosdb-preview`). Redistribution changes live capacity: record the current values first.
 
 ```bash
 # List physical partitions and their throughput
@@ -1577,19 +1579,26 @@ az cosmosdb sql container retrieve-partition-throughput \
   --account-name mycosmosaccount \
   --resource-group myrg \
   --database-name mydatabase \
-  --name mycontainer
+  --name mycontainer \
+  --all-partitions
 
-# Redistribute throughput to a specific physical partition
+# Move RU/s from partition 2 to partitions 0 and 1 (values are RU/s)
 az cosmosdb sql container redistribute-partition-throughput \
   --account-name mycosmosaccount \
   --resource-group myrg \
   --database-name mydatabase \
   --name mycontainer \
-  --target-partition-info '[ {"partitionKeyRangeId":"0","throughputFraction":0.6}, {"partitionKeyRangeId":"1","throughputFraction":0.4} ]' \
-  --source-partition-info '[]'
-```
+  --target-partition-info 0=1200 1=1200 \
+  --source-partition-info 2
 
-This is useful when you know a specific partition is hotter than others and you want to manually allocate more RU/s to it rather than scaling the entire container.
+# Return to an even distribution
+az cosmosdb sql container redistribute-partition-throughput \
+  --account-name mycosmosaccount \
+  --resource-group myrg \
+  --database-name mydatabase \
+  --name mycontainer \
+  --evenly-distribute
+```
 
 ## Health and Availability Checks
 
@@ -1622,8 +1631,8 @@ echo "=== NormalizedRU (last 1 hour) ==="
 az monitor metrics list --resource $RESOURCE --metric "NormalizedRUConsumption" --interval PT5M --aggregation Maximum --start-time "$(date -u -d '1 hour ago' '+%Y-%m-%dT%H:%M:%SZ')" --end-time "$(date -u '+%Y-%m-%dT%H:%M:%SZ')" --query "value[0].timeseries[0].data[].maximum" --output tsv
 
 echo ""
-echo "=== Server-Side Latency P99 (last 1 hour) ==="
-az monitor metrics list --resource $RESOURCE --metric "ServerSideLatency" --interval PT5M --aggregation "P99" --start-time "$(date -u -d '1 hour ago' '+%Y-%m-%dT%H:%M:%SZ')" --end-time "$(date -u '+%Y-%m-%dT%H:%M:%SZ')" --query "value[0].timeseries[0].data[].p99" --output tsv
+echo "=== Server-Side Latency max (last 1 hour) ==="
+az monitor metrics list --resource $RESOURCE --metric "ServerSideLatencyGateway" --interval PT5M --aggregation Average Maximum --start-time "$(date -u -d '1 hour ago' '+%Y-%m-%dT%H:%M:%SZ')" --end-time "$(date -u '+%Y-%m-%dT%H:%M:%SZ')" --query "value[0].timeseries[0].data[].maximum" --output tsv
 ```
 
 ### Connectivity Test

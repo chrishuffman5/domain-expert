@@ -90,6 +90,8 @@ ORDER BY elapsed DESC;
 
 ### 7. Kill a Running Query
 
+Since 26.11, `KILL QUERY` and `KILL MUTATION` raise an error when nothing matches (`kill_throw_if_noop = 1`).
+
 ```sql
 KILL QUERY WHERE query_id = 'your-query-id';
 KILL QUERY WHERE user = 'problematic_user' AND elapsed > 300;
@@ -221,14 +223,15 @@ LIMIT 20;
 
 ### 16. Query Log Thread-Level Details
 
+`system.query_thread_log` exists only when `<query_thread_log>` is configured and `log_query_threads = 1`.
+
 ```sql
 SELECT
     query_id,
     thread_name,
     thread_id,
-    elapsed AS thread_elapsed_sec,
-    ProfileEvents.Names AS event_names,
-    ProfileEvents.Values AS event_values
+    query_duration_ms,
+    ProfileEvents
 FROM system.query_thread_log
 WHERE query_id = 'your-query-id'
 ORDER BY thread_name;
@@ -289,18 +292,18 @@ LIMIT 20;
 
 ```sql
 SELECT
-    query_id,
     database,
     table,
     format,
-    bytes,
-    rows,
-    exception
-FROM system.asynchronous_inserts;
+    first_update,
+    total_bytes,
+    entries.query_id,
+    entries.bytes
+FROM system.asynchronous_inserts;  -- data still waiting to be flushed
 ```
 
 ```sql
--- Async insert flush metrics
+-- Async insert flush metrics (the log table appears after the first flush)
 SELECT
     database, table,
     count() AS flush_count,
@@ -397,7 +400,7 @@ SELECT
     level,
     data_version,
     primary_key_bytes_in_memory,
-    marks_count
+    marks
 FROM system.parts
 WHERE database = 'default' AND table = 'events' AND active
 ORDER BY modification_time DESC
@@ -599,7 +602,7 @@ ORDER BY latest_fail_time DESC;
 SELECT mutation_id, command FROM system.mutations WHERE database = 'default' AND table = 'events' AND NOT is_done;
 
 -- Kill it
-KILL MUTATION WHERE database = 'default' AND table = 'events' AND mutation_id = 'mutation_0000000042.txt';
+KILL MUTATION WHERE database = 'default' AND table = 'events' AND mutation_id = 'mutation_id_from_system_mutations';
 ```
 
 ## Replication Monitoring
@@ -659,8 +662,7 @@ SELECT
     num_tries,
     last_exception,
     last_attempt_time
-FROM system.replication_queue
-WHERE NOT is_done
+FROM system.replication_queue  -- contains only pending tasks
 ORDER BY create_time
 LIMIT 50;
 ```
@@ -739,13 +741,13 @@ ORDER BY cluster, shard_num, replica_num;
 ```sql
 SELECT
     entry,
-    host_name,
-    host_address,
+    host,
+    port,
     status,
     exception_code,
     exception_text,
     query,
-    initiator
+    initiator_host
 FROM system.distributed_ddl_queue
 ORDER BY entry DESC
 LIMIT 20;
@@ -756,13 +758,13 @@ LIMIT 20;
 ```sql
 SELECT
     entry,
-    host_name,
+    host,
     status,
     exception_code,
     exception_text,
     query
 FROM system.distributed_ddl_queue
-WHERE status = 'Exception' OR exception_code != 0
+WHERE exception_code != 0
 ORDER BY entry DESC;
 ```
 
@@ -772,12 +774,14 @@ ORDER BY entry DESC;
 SELECT
     database,
     table,
-    formatReadableSize(bytes_to_send) AS bytes_pending,
-    rows_to_send,
-    files_to_send
+    data_files,
+    formatReadableSize(data_compressed_bytes) AS bytes_pending,
+    error_count,
+    broken_data_files,
+    last_exception
 FROM system.distribution_queue
-WHERE bytes_to_send > 0
-ORDER BY bytes_to_send DESC;
+WHERE data_files > 0 OR error_count > 0
+ORDER BY data_compressed_bytes DESC;
 ```
 
 ## ZooKeeper / ClickHouse Keeper Monitoring
@@ -867,7 +871,7 @@ ORDER BY sum(bytes_on_disk) DESC;
 
 ```sql
 SELECT
-    metric,
+    event,
     value
 FROM system.events
 WHERE event LIKE '%Disk%' OR event LIKE '%Read%' OR event LIKE '%Write%'
@@ -1003,7 +1007,7 @@ ORDER BY table, name;
 
 ```sql
 SELECT
-    metric,
+    event,
     value
 FROM system.events
 WHERE event IN ('MarkCacheHits', 'MarkCacheMisses');
@@ -1429,7 +1433,7 @@ SELECT
     avg(written_rows) AS avg_rows_per_insert
 FROM system.query_log
 WHERE type = 'QueryFinish' AND query_kind = 'Insert'
-  AND event_date = today() AND database = 'default' AND tables = ['default.events']
+  AND event_date = today() AND has(tables, 'default.events')
 GROUP BY minute
 ORDER BY minute DESC LIMIT 30;
 ```
@@ -1591,31 +1595,26 @@ If `SelectedMarks` is close to total marks, the primary key is not filtering eff
 
 **Step 1 -- Find corrupted parts:**
 ```sql
-SELECT database, table, name, rows, bytes_on_disk
-FROM system.parts
-WHERE database = 'default' AND table = 'events'
-  AND hash_of_all_files != hash_of_uncompressed_files;  -- simplified; use detached_parts
+CHECK TABLE default.events SETTINGS check_query_single_value_result = 0;
 ```
 
 ```sql
--- Check for detached parts (often indicates corruption)
-SELECT * FROM system.detached_parts WHERE reason = 'broken';
+-- Parts the server has already set aside
+SELECT database, table, name, reason FROM system.detached_parts WHERE reason LIKE '%broken%';
 ```
 
-**Step 2 -- Force re-fetch from a replica:**
-```sql
--- Detach the corrupted part
-ALTER TABLE events DETACH PART 'all_1_1_0';
--- The replica will re-fetch it from another replica automatically
+**Step 2 -- Recover on a replicated table:**
+A replica that detects a broken part sets it aside and fetches a good copy from another replica. Watch it in `system.replication_queue` and `system.replicated_fetches`.
 
--- Or explicitly request a fetch
+**Warning:** do not run `ALTER TABLE ... DETACH PART` or `DROP PART` to force a re-fetch. On `ReplicatedMergeTree` these are replicated and remove the data from every replica.
+
+`SYSTEM RESTORE REPLICA` is only for a read-only replica whose Keeper metadata was lost:
+```sql
+SYSTEM RESTART REPLICA default.events;
 SYSTEM RESTORE REPLICA default.events;
 ```
 
-**Step 3 -- Verify checksums:**
-```bash
-clickhouse-client --query "CHECK TABLE default.events"
-```
+**Step 3 -- Non-replicated table:** restore the affected partition from backup.
 
 ### 103. Playbook: ClickHouse Keeper / ZooKeeper Connection Issues
 
@@ -1787,11 +1786,11 @@ LIMIT 30;
 ### 110. Comparison: Query Plan vs. Actual Execution
 
 ```sql
--- Run the query with query_id
+-- Tag the query (a query_id is set with `clickhouse-client --query_id`, not in SETTINGS)
 SELECT count(), avg(amount)
 FROM events
 WHERE event_type = 'purchase' AND event_date >= '2026-01-01'
-SETTINGS log_queries = 1, query_id = 'perf-test-001';
+SETTINGS log_queries = 1, log_comment = 'perf-test-001';
 
 -- Compare planned vs actual
 SELECT
@@ -1806,5 +1805,6 @@ SELECT
     ProfileEvents['SelectedMarks'] AS planned_marks,
     ProfileEvents['SelectedRows'] AS planned_rows
 FROM system.query_log
-WHERE query_id = 'perf-test-001' AND type = 'QueryFinish';
+WHERE log_comment = 'perf-test-001' AND type = 'QueryFinish'
+  AND event_date = today();
 ```

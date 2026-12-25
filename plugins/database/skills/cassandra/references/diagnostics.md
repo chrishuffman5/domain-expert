@@ -116,7 +116,7 @@ nodetool info
 - **Key Cache:** size, capacity, hit rate -- hit rate should be > 85%
 - **Row Cache:** size, capacity, hit rate
 - **Counter Cache:** size, capacity, hit rate
-- **Chunk Cache:** (4.0+) size and hit rate
+- **Chunk Cache / Network Cache:** (4.0+) size and capacity
 - **Data Center / Rack**
 - **Tokens**
 - **Percent Repaired:** (4.0+) percentage of data that has been repaired
@@ -220,23 +220,22 @@ Shows all thread pools and their status. This is the single most important perfo
 
 **Dropped messages (CRITICAL):**
 
-Below the thread pools, `tpstats` shows dropped message counts. ANY dropped messages indicate a problem:
+Below the thread pools, `tpstats` shows dropped counts per internode verb, with queue-wait percentiles (4.0+). ANY dropped messages indicate a problem:
 
-| Dropped Type | Meaning | Likely Cause |
+| Message type | Meaning | Likely Cause |
 |---|---|---|
-| `MUTATION` | Writes dropped | Disk I/O too slow, compaction overload, GC pauses |
-| `COUNTER_MUTATION` | Counter writes dropped | Same as MUTATION |
-| `READ` | Reads dropped | Disk I/O slow, too many SSTables, GC pauses |
-| `RANGE_SLICE` | Range scans dropped | Large scans, disk I/O |
-| `REQUEST_RESPONSE` | Coordinator responses dropped | Network issues, GC pauses |
-| `READ_REPAIR` | Read repairs dropped | High inconsistency volume |
-| `PAGED_RANGE` | Paged range scans dropped | Large result sets |
-| `HINT` | Hints dropped | Hint storage full or slow |
+| `MUTATION_REQ` | Writes dropped | Disk I/O too slow, compaction overload, GC pauses |
+| `COUNTER_MUTATION_REQ` | Counter writes dropped | Same as MUTATION_REQ |
+| `READ_REQ` | Reads dropped | Disk I/O slow, too many SSTables, GC pauses |
+| `RANGE_REQ` | Range scans dropped | Large scans, disk I/O |
+| `REQUEST_RSP` | Responses dropped | Network issues, GC pauses |
+| `READ_REPAIR_REQ` | Read repairs dropped | High inconsistency volume |
+| `HINT_REQ` | Hints dropped | Overloaded hint receiver |
 
 **Thresholds:**
 - Pending > 0 for 1+ minute in any stage: investigate
 - Any dropped messages in the last 5 minutes: investigate immediately
-- Dropped MUTATION or READ: critical -- data loss or query failure risk
+- Dropped MUTATION_REQ or READ_REQ: critical -- replicas are missing writes or queries are failing
 
 ### nodetool proxyhistograms -- Coordinator Latency
 
@@ -287,19 +286,18 @@ Shows connected client statistics including:
 - Connections by user and client address
 
 ```bash
-# Enable/disable client stats collection
-nodetool enableclientstats
-nodetool disableclientstats
+nodetool clientstats --all              # every connection
+nodetool clientstats --client-options   # driver options per connection
 ```
 
-### nodetool toppartitions -- Hot Partition Detection (4.0+)
+### nodetool toppartitions -- Hot Partition Detection
 
 ```bash
 # Sample top partitions for 10 seconds on a specific table
 nodetool toppartitions my_keyspace my_table 10000
 
-# Sample with specific number of top entries
-nodetool toppartitions my_keyspace my_table 10000 10
+# Change the number of top entries (default 10)
+nodetool toppartitions -k 25 my_keyspace my_table 10000
 ```
 
 Shows the most active partitions by read and write frequency. Essential for detecting hot partitions.
@@ -335,7 +333,7 @@ Shows:
 
 **Concerning values:**
 - Pending compactions > 20: compaction is falling behind
-- Pending compactions > 50: critical -- increase `compaction_throughput_mb_per_sec` or add `concurrent_compactors`
+- Pending compactions > 50: critical -- increase `compaction_throughput` or add `concurrent_compactors`
 - Compaction stuck at a percentage: possible issue with large partitions or disk space
 
 ```bash
@@ -384,7 +382,7 @@ nodetool clearsnapshot
 # Get current throughput limit
 nodetool getcompactionthroughput
 
-# Increase throughput (MB/s) to catch up on compaction backlog
+# Increase throughput (MiB/s) to catch up on compaction backlog
 nodetool setcompactionthroughput 128
 
 # Unlimited (for emergency catch-up; will impact foreground operations)
@@ -471,7 +469,7 @@ nodetool repair -pr -trace my_keyspace
 nodetool repair_admin list
 
 # Cancel a specific repair session
-nodetool repair_admin cancel <session_id>
+nodetool repair_admin cancel --session <session_id>
 ```
 
 ### nodetool netstats -- Network and Streaming Status
@@ -493,17 +491,13 @@ Shows:
 - Dropped commands: network issues or remote node overload
 - Very slow streaming progress: disk I/O or network bottleneck
 
-### nodetool getstreams -- Detailed Stream Info (4.0+)
+### system_views.streaming -- Detailed Stream Info (4.0+)
 
-```bash
-nodetool getstreams
+```sql
+SELECT * FROM system_views.streaming;
 ```
 
-Detailed streaming information including:
-- Stream plan ID
-- Peers involved
-- Files and bytes streaming
-- Per-table streaming progress
+Per-operation stream progress: peers, files and bytes streamed, status.
 
 ## Memory and Cache Diagnostics
 
@@ -587,7 +581,7 @@ Includes cache hit rate information:
 - **Key Cache:** Caches partition index positions. Hit rate should be > 85%.
 - **Row Cache:** Caches entire rows. Usually disabled (0 by default).
 - **Counter Cache:** Caches counter values. Hit rate should be > 50%.
-- **Chunk Cache (4.0+):** Caches uncompressed SSTable chunks.
+- **Network/Chunk Cache:** off-heap buffers; chunk caching needs `file_cache_enabled: true`.
 
 ```bash
 # Invalidate key cache
@@ -609,7 +603,7 @@ nodetool setcachecapacity <key_cache_capacity> <row_cache_capacity> <counter_cac
 # GC analysis
 nodetool sjk gc
 
-# Thread dump
+# Top threads by CPU
 nodetool sjk ttop
 
 # Heap histogram (top objects)
@@ -760,9 +754,8 @@ TRACING OFF;
 ### System Traces Tables
 
 ```sql
--- Query recent trace sessions
-SELECT * FROM system_traces.sessions
-WHERE session_id IN (SELECT session_id FROM system_traces.sessions LIMIT 10);
+-- Sample recent trace sessions (CQL has no subqueries; ordering is by token, not time)
+SELECT * FROM system_traces.sessions LIMIT 10;
 
 -- Get all events for a specific trace session
 SELECT activity, source, source_elapsed, thread
@@ -781,15 +774,7 @@ TRUNCATE system_traces.sessions;
 TRUNCATE system_traces.events;
 ```
 
-**Trace TTL:** By default, traces are stored with a 24-hour TTL. Adjust with:
-```sql
--- In cqlsh
-TRACING ON;
-CONSISTENCY LOCAL_QUORUM;
--- traces will have default TTL
-
--- To keep traces longer, insert into system_traces manually
-```
+**Trace TTL:** query traces expire after `trace_type_query_ttl` (default 1d) and repair traces after `trace_type_repair_ttl` (default 7d), both in cassandra.yaml. `TRUNCATE` above removes all traces on the cluster.
 
 ## System Table Queries
 
@@ -861,13 +846,13 @@ FROM system.size_estimates
 WHERE keyspace_name = 'my_keyspace' AND table_name = 'my_table';
 ```
 
-### system.sstable_activity -- SSTable Activity (4.0+)
+### system.sstable_activity -- SSTable Read Rates
 
 ```sql
-SELECT * FROM system.sstable_activity;
+SELECT * FROM system.sstable_activity_v2;   -- 4.1+; system.sstable_activity on 4.0
 ```
 
-Shows read/write activity per SSTable, useful for identifying hot SSTables.
+Shows read rates per SSTable, useful for identifying hot SSTables.
 
 ### system.batches -- Pending Batches
 
@@ -936,10 +921,10 @@ Shows detailed SSTable metadata:
 sstabledump /var/lib/cassandra/data/my_keyspace/my_table-<id>/<sstable>-Data.db
 
 # Dump specific partition
-sstabledump -k 'partition_key_value' /path/to/<sstable>-Data.db
+sstabledump /path/to/<sstable>-Data.db -k 'partition_key_value'
 
-# Dump with full column details
-sstabledump -d /path/to/<sstable>-Data.db
+# Internal representation, one row per line
+sstabledump /path/to/<sstable>-Data.db -d
 ```
 
 **When to use:**
@@ -975,10 +960,10 @@ Shows which SSTables are preventing tombstones from being purged. An SSTable wit
 ### sstablelevelreset -- Reset LCS Levels
 
 ```bash
-sstablelevelreset my_keyspace my_table
+sstablelevelreset --really-reset my_keyspace my_table   # node stopped
 ```
 
-Resets all SSTables to level 0 in LCS. Useful after importing SSTables or switching compaction strategies.
+Run with the node stopped (`sstablelevelreset --really-reset <keyspace> <table>`). Resets all SSTables to level 0 in LCS. Useful after importing SSTables or switching compaction strategies.
 
 ### sstableofflinerelevel -- Offline LCS Re-leveling
 
@@ -1008,17 +993,20 @@ sstablescrub my_keyspace my_table
 ### sstableverify -- Verify SSTable Integrity
 
 ```bash
-sstableverify my_keyspace my_table
+# Offline tool; refuses to run without --force (CASSANDRA-9947, CASSANDRA-17017)
+sstableverify --force my_keyspace my_table
+# Preferred on a running node
+nodetool verify --force my_keyspace my_table
 ```
 
 Checks SSTable checksums and data integrity without modifying the files.
 
 ## Log Analysis
 
-### nodetool getlogginglevel -- View Logging Levels
+### nodetool getlogginglevels -- View Logging Levels
 
 ```bash
-nodetool getlogginglevel
+nodetool getlogginglevels
 ```
 
 Shows logging level for all loggers.
@@ -1026,6 +1014,7 @@ Shows logging level for all loggers.
 ### nodetool setlogginglevel -- Change Logging Level at Runtime
 
 ```bash
+# Show levels with: nodetool getlogginglevels
 # Enable debug logging for compaction
 nodetool setlogginglevel org.apache.cassandra.db.compaction DEBUG
 
@@ -1091,9 +1080,6 @@ WARN  Write to /10.0.0.3 timed out
 
 **GC pause warnings:**
 ```
-# GC pause exceeded threshold
-WARN  GC for ParNew: N ms for N collections, N used; max is N
-
 # Severe GC pause
 WARN  GC Paused for N ms - this is very likely a problem
 INFO  GC for G1 Young Generation: N ms for N collections
@@ -1191,8 +1177,8 @@ org.apache.cassandra.metrics:type=ThreadPools,path=request,scope=MutationStage,n
 org.apache.cassandra.metrics:type=ThreadPools,path=internal,scope=CompactionExecutor,name=PendingTasks
 
 # Dropped messages
-org.apache.cassandra.metrics:type=DroppedMessage,scope=MUTATION,name=Dropped
-org.apache.cassandra.metrics:type=DroppedMessage,scope=READ,name=Dropped
+org.apache.cassandra.metrics:type=DroppedMessage,scope=MUTATION_REQ,name=Dropped
+org.apache.cassandra.metrics:type=DroppedMessage,scope=READ_REQ,name=Dropped
 
 # Storage load
 org.apache.cassandra.metrics:type=Storage,name=Load
@@ -1230,7 +1216,7 @@ TRACING ON;
 SELECT * FROM my_keyspace.my_table WHERE ...;
 
 # 5. Check gc_grace_seconds
-SELECT * FROM system_schema.tables WHERE keyspace_name = 'my_keyspace' AND table_name = 'my_table';
+SELECT gc_grace_seconds FROM system_schema.tables WHERE keyspace_name = 'my_keyspace' AND table_name = 'my_table';
 ```
 
 **Resolution:**
@@ -1357,8 +1343,8 @@ iptables -L -n | grep -E "7000|7001|9042"
 # 1. Check thread pools for backlog
 nodetool tpstats
 
-# 2. Check for dropped messages
-nodetool tpstats | grep -v "^$" | grep -v "^Pool" | awk '$4 > 0 || $6 > 0'
+# 2. Check for dropped messages (non-zero Dropped column)
+nodetool tpstats | awk '/^Message type/{f=1;next} f && $2 > 0'
 
 # 3. Check GC pauses
 nodetool gcstats
@@ -1383,7 +1369,7 @@ nodetool netstats
 1. Check SSTables per read -- if high, compaction is behind
 2. Check tombstone counts -- if high, see tombstone storm playbook
 3. Check partition sizes -- if large, redesign data model
-4. Increase `read_request_timeout_in_ms` as temporary measure
+4. Increase `read_request_timeout` as temporary measure
 5. Check bloom filter effectiveness (`tablestats` false positive ratio)
 6. Check if specific nodes are slow (hardware issue)
 
@@ -1391,7 +1377,7 @@ nodetool netstats
 1. Check commit log disk I/O (separate disk recommended)
 2. Check for GC pauses (common cause)
 3. Check hinted handoff (are many nodes storing hints?)
-4. Increase `write_request_timeout_in_ms` as temporary measure
+4. Increase `write_request_timeout` as temporary measure
 5. Check for oversized batches (break into smaller writes)
 6. Check concurrent_writes setting
 
@@ -1430,8 +1416,8 @@ nodetool tablestats | grep "Memtable"
 2. Switch to G1GC if still on CMS
 3. Look for large partition reads (redesign data model)
 4. Move memtables off-heap: `memtable_allocation_type: offheap_buffers`
-5. Reduce `memtable_heap_space_in_mb`
-6. Consider ZGC (4.1+) for ultra-low pause times
+5. Reduce `memtable_heap_space`
+6. On JDK 21 (6.0 pre-releases) use generational ZGC, the default there
 7. Check for unnecessary large SELECT queries (use paging)
 
 ### Playbook: Node Won't Start
@@ -1460,7 +1446,7 @@ ls -la /var/lib/cassandra/data/
 grep -i "corrupt" /var/log/cassandra/system.log
 
 # 6. Check JVM settings
-cat /etc/cassandra/jvm.options
+cat /etc/cassandra/jvm*-server.options
 
 # 7. Check for port conflicts
 netstat -tlnp | grep -E "7000|9042|7199"
@@ -1547,7 +1533,7 @@ nodetool proxyhistograms
 # View endpoint to host ID mapping
 nodetool status | awk '{print $1, $2, $NF}'
 
-# Get CQL native transport address
+# Get listen and CQL addresses
 cqlsh -e "SELECT listen_address, rpc_address FROM system.local;"
 
 # List all keyspaces with their replication settings
@@ -1588,16 +1574,16 @@ nodetool clearsnapshot
 ### Throttling Commands
 
 ```bash
-# Get/set compaction throughput (MB/s)
+# Get/set compaction throughput (MiB/s)
 nodetool getcompactionthroughput
 nodetool setcompactionthroughput 128
 
-# Get/set streaming throughput (Mbps)
-nodetool getstreamthroughput
+# Get/set streaming throughput (set value is megabits/s; add -m for MiB/s)
+nodetool getstreamthroughput -m    # without -m/-d, errors when the value is not a whole Mb/s
 nodetool setstreamthroughput 200
 
-# Get/set inter-DC streaming throughput (Mbps)
-nodetool getinterdcstreamthroughput
+# Get/set inter-DC streaming throughput
+nodetool getinterdcstreamthroughput -m
 nodetool setinterdcstreamthroughput 100
 
 # Get/set concurrent compactors (4.0+)

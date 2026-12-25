@@ -27,7 +27,7 @@ _timescaledb_catalog.hypertable          -- One row per hypertable
 _timescaledb_catalog.chunk               -- One row per chunk
 _timescaledb_catalog.dimension           -- Partitioning dimensions (time, space)
 _timescaledb_catalog.dimension_slice     -- Time/space ranges for each chunk
-_timescaledb_catalog.chunk_constraint    -- Constraint linking chunks to dimension slices
+_timescaledb_catalog.chunk_constraint    -- Compatibility view since 2.28 (to be removed); do not build on it
 _timescaledb_catalog.compression_settings -- Compression configuration per hypertable
 _timescaledb_catalog.continuous_agg      -- Continuous aggregate definitions
 _timescaledb_catalog.continuous_aggs_materialization_invalidation_log
@@ -79,10 +79,8 @@ Chunks are created on-demand when data arrives in a time range that has no exist
 
 ```sql
 -- Two-dimensional partitioning
-SELECT create_hypertable('sensor_data', 'time',
-    partitioning_column => 'sensor_id',
-    number_partitions => 4,
-    chunk_time_interval => INTERVAL '1 day');
+SELECT create_hypertable('sensor_data', by_range('time', INTERVAL '1 day'));
+SELECT add_dimension('sensor_data', by_hash('sensor_id', 4));
 ```
 
 **Chunk layout with space partitioning:**
@@ -116,12 +114,12 @@ The TimescaleDB query planner uses CHECK constraints on chunks to exclude chunks
 
 **EXPLAIN output example:**
 ```
-Append  (actual rows=1000 loops=1)
+Custom Scan (ChunkAppend) on sensor_data  (actual rows=1000 loops=1)
+  Chunks excluded during startup: 41
   ->  Seq Scan on _hyper_1_42_chunk  (actual rows=500 loops=1)
         Filter: (time > '2025-03-01'::timestamptz)
   ->  Seq Scan on _hyper_1_43_chunk  (actual rows=500 loops=1)
         Filter: (time > '2025-03-01'::timestamptz)
-  Chunks excluded: 41
 ```
 
 ### Index Management
@@ -186,7 +184,7 @@ Segment (sensor_id = 1):
 
 - A **segment** groups rows that share the same `segmentby` column values
 - Within a segment, rows are sorted by `orderby` columns
-- Rows are stored in **batches** (arrays of ~1000 values per column)
+- Rows are stored in **batches** (up to 1000 rows by default)
 - Each batch is independently compressed using the type-appropriate algorithm
 
 **Compressed chunk structure:**
@@ -196,9 +194,9 @@ Segment (sensor_id = 1):
 _timescaledb_internal.compress_hyper_2_100_chunk (
     sensor_id INTEGER,           -- segmentby column (uncompressed, used for filtering)
     _ts_meta_count INTEGER,      -- number of rows in this batch
-    _ts_meta_min_1 TIMESTAMPTZ,  -- min time in this batch (for chunk exclusion)
-    _ts_meta_max_1 TIMESTAMPTZ,  -- max time in this batch
-    _ts_meta_sequence_num INT,   -- ordering within segment
+    _ts_meta_min_1 TIMESTAMPTZ,  -- min of the first orderby column (names vary by version)
+    _ts_meta_max_1 TIMESTAMPTZ,  -- max of the first orderby column
+    _ts_meta_v2_first_time TIMESTAMPTZ, -- first/last sparse index (2.28+)
     time _COMPRESSED_DATA,       -- compressed column
     temperature _COMPRESSED_DATA,-- compressed column
     humidity _COMPRESSED_DATA    -- compressed column
@@ -225,6 +223,8 @@ _timescaledb_internal.compress_hyper_2_100_chunk (
 2. Replace strings with dictionary indices
 3. Apply LZ4 compression on the dictionary and index arrays
 4. Compression ratio: depends on cardinality and repetition
+
+**Adaptive Integer Compression (on by default in 2.32):** picks an encoding per block of integer values.
 
 **Run-length encoding (NULLs, repeated values):**
 1. Encode as (value, count) pairs
@@ -257,14 +257,13 @@ _timescaledb_internal.compress_hyper_2_100_chunk (
 4. On next recompression (policy or manual), staging rows are merged into compressed format
 5. Queries transparently merge compressed and staging data
 
-### ColumnarIndexScan (2.25+)
+### ColumnarIndexScan (default from 2.26)
 
-A new execution node that operates directly on compressed column data without full decompression:
+A plan node that answers eligible queries from batch metadata instead of decompressing:
 
-- **MIN/MAX/FIRST/LAST fast paths:** Use the `_ts_meta_min/max` metadata to skip entire batches
-- **COUNT(*) with time filter:** Can count using metadata alone, skipping data columns entirely
-- **Vectorized filtering:** Apply WHERE clause predicates directly on compressed arrays
-- Enabled by default starting in TimescaleDB 2.26
+- **COUNT, MIN, MAX and (in some cases) FIRST/LAST** read the sparse min/max and first/last indexes
+- Vectorized filtering of WHERE predicates happens in the `ColumnarScan` node
+- Controlled by `timescaledb.enable_columnarindexscan`
 
 ## Continuous Aggregate Internals
 
@@ -362,12 +361,12 @@ Registered --> Scheduled --> Running --> Completed/Failed --> Re-scheduled
 
 | proc_name | Purpose | Default Schedule |
 |---|---|---|
-| `policy_compression` | Compress chunks older than threshold | 12 hours |
+| `policy_compression` | Convert chunks to columnstore, recompress partial chunks | 12 hours or 1 day, depending on how it was created |
 | `policy_retention` | Drop chunks older than threshold | 24 hours |
 | `policy_refresh_continuous_aggregate` | Refresh continuous aggregate | Varies (user-configured) |
-| `policy_reorder` | Reorder chunks by a specified index | 84 hours |
-| `policy_recompression` | Recompress chunks with staging data | 12 hours |
-| `policy_tiering` | Move chunks to object storage tier | 24 hours |
+| `policy_reorder` | Reorder chunks by a specified index | 4 days |
+| `policy_compaction` | Compact unordered columnstore chunks (2.29+) | See `add_compaction_policy` |
+| Tiering policy | Move chunks to object storage (Tiger Cloud only) | Managed by the service |
 
 ## Query Planner Integration
 
@@ -376,10 +375,11 @@ Registered --> Scheduled --> Running --> Completed/Failed --> Re-scheduled
 TimescaleDB registers custom scan/plan nodes with the PostgreSQL planner:
 
 - **ChunkAppend** -- Replaces Append for hypertable scans. Supports runtime chunk exclusion and ordered append (merge append without sort for time-ordered queries).
-- **ConstraintAwareAppend** -- Earlier version of ChunkAppend, used for backward compatibility.
-- **CompressedScan** -- Scans compressed chunks, decompressing on-the-fly.
-- **ColumnarIndexScan** (2.25+) -- Operates directly on compressed column data.
-- **VectorAgg** (2.26+) -- Vectorized aggregation in the columnar pipeline.
+- **ConstraintAwareAppend** -- Excludes chunks at execution time in cases ChunkAppend does not handle.
+- **ColumnarScan** -- Reads columnstore chunks (named `DecompressChunk` in older releases).
+- **ColumnarIndexScan** -- Answers eligible aggregates from batch metadata.
+- **VectorAgg** -- Vectorized aggregation over columnar data.
+- **DeferredChunkAppend** (2.30+) -- Enumerates chunks during execution, cutting planning time for LIMIT queries.
 
 ### Ordered Append Optimization
 
@@ -444,7 +444,7 @@ Plan:
 
 ## Multi-Node Architecture (Deprecated)
 
-**Status:** Multi-node was deprecated in TimescaleDB 2.13 and removed in 2.14 (2023). Only ~1% of deployments used it. The recommended path for horizontal scaling is Tiger Cloud.
+**Status:** Removed in TimescaleDB 2.14 (February 2024); 2.13 is the last release with multi-node.
 
 **Historical architecture (for migration reference):**
 - Access node: Received queries and distributed to data nodes
@@ -456,7 +456,7 @@ Plan:
 1. Set up a single-node TimescaleDB instance with sufficient storage
 2. Use `pg_dump` / `pg_restore` or `COPY` to migrate data from each data node
 3. Recreate hypertables, continuous aggregates, compression policies on the single node
-4. For scale-out needs, use Tiger Cloud which handles horizontal scaling transparently
+4. For read scale-out, use PostgreSQL streaming replicas
 
 ## WAL and Replication
 
@@ -478,8 +478,10 @@ pg_basebackup -D /backup/path -Ft -z -P
 # Logical backup (pg_dump)
 pg_dump -Fc -f backup.dump my_database
 
-# Restore
+# Restore (never with -j)
+psql -d my_database -c "CREATE EXTENSION IF NOT EXISTS timescaledb;" -c "SELECT timescaledb_pre_restore();"
 pg_restore -d my_database backup.dump
+psql -d my_database -c "SELECT timescaledb_post_restore();"
 
 # After restore, verify TimescaleDB extension
 psql -c "SELECT extversion FROM pg_extension WHERE extname = 'timescaledb';"
@@ -487,7 +489,6 @@ psql -c "SELECT extversion FROM pg_extension WHERE extname = 'timescaledb';"
 
 **Important for pg_dump/pg_restore:**
 - TimescaleDB catalog tables are included in the dump
-- Chunk tables in `_timescaledb_internal` are included
-- Compressed chunks are dumped in their compressed form
-- On restore, `CREATE EXTENSION timescaledb` must succeed before restoring data
+- Chunk tables in `_timescaledb_internal` are included, compressed chunks without decompression
+- Restore into the same TimescaleDB version the dump was taken from, then upgrade
 - Use `timescaledb-parallel-copy` for high-performance bulk loading

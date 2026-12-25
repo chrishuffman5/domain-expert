@@ -48,10 +48,10 @@ Relationships in Neo4j are always stored with a direction. Choose the direction 
 
 **Key principle:** Direction is a storage detail. Cypher queries can traverse in either direction regardless of how the relationship is stored:
 ```cypher
--- Both work, regardless of stored direction:
-MATCH (a:Person)-[:KNOWS]->(b:Person) ...     -- follow stored direction
-MATCH (a:Person)<-[:KNOWS]-(b:Person) ...     -- reverse direction
-MATCH (a:Person)-[:KNOWS]-(b:Person) ...      -- ignore direction
+// Both work, regardless of stored direction:
+MATCH (a:Person)-[:KNOWS]->(b:Person) ...     // follow stored direction
+MATCH (a:Person)<-[:KNOWS]-(b:Person) ...     // reverse direction
+MATCH (a:Person)-[:KNOWS]-(b:Person) ...      // ignore direction
 ```
 
 Choose one natural direction and be consistent. Do NOT create duplicate relationships in both directions -- this wastes storage and complicates writes.
@@ -92,24 +92,24 @@ After initial modeling, refactor for query performance:
 
 **Pattern: Intermediate nodes for rich relationships:**
 ```cypher
--- Before: relationship with many properties
+// Before: relationship with many properties
 (:Person)-[:REVIEWED {rating: 5, text: '...', date: date(), helpful: 42}]->(:Product)
 
--- After: intermediate node (enables indexing, additional relationships)
+// After: intermediate node (enables indexing, additional relationships)
 (:Person)-[:WROTE]->(:Review {rating: 5, text: '...', date: date(), helpful: 42})-[:REVIEWS]->(:Product)
 ```
 
 **Pattern: Time-tree for temporal queries:**
 ```cypher
--- Create a time tree for efficient date-range queries
+// Create a time tree for efficient date-range queries
 CREATE (y:Year {value: 2026})-[:HAS_MONTH]->(m:Month {value: 4})-[:HAS_DAY]->(d:Day {value: 7})
 CREATE (event:Event)-[:OCCURRED_ON]->(d)
 ```
 
 **Pattern: Supernode mitigation with fan-out nodes:**
 ```cypher
--- Problem: celebrity node with 10M followers
--- Solution: bucket by time period
+// Problem: celebrity node with 10M followers
+// Solution: bucket by time period
 CREATE (celeb:Person {name: 'Celebrity'})
 CREATE (bucket:FollowerBucket {period: '2026-Q1', personId: celeb.id})
 CREATE (celeb)-[:HAS_FOLLOWER_BUCKET]->(bucket)
@@ -153,12 +153,12 @@ CREATE (fan:Person)-[:FOLLOWS_IN]->(bucket)
 
 Direction matters most when nodes have asymmetric degree distribution:
 ```cypher
--- City has millions of LIVES_IN relationships
--- Direction: (:Person)-[:LIVES_IN]->(:City)
--- Query starting from Person traverses 1 relationship (fast)
--- Query starting from City traverses millions (slow)
-MATCH (p:Person {name: 'Alice'})-[:LIVES_IN]->(c:City) RETURN c;  -- fast
-MATCH (c:City {name: 'London'})<-[:LIVES_IN]-(p:Person) RETURN p;  -- traverses all residents
+// City has millions of LIVES_IN relationships
+// Direction: (:Person)-[:LIVES_IN]->(:City)
+// Query starting from Person traverses 1 relationship (fast)
+// Query starting from City traverses millions (slow)
+MATCH (p:Person {name: 'Alice'})-[:LIVES_IN]->(c:City) RETURN c;  // fast
+MATCH (c:City {name: 'London'})<-[:LIVES_IN]-(p:Person) RETURN p;  // traverses all residents
 ```
 
 ## Supernode Handling
@@ -171,9 +171,9 @@ A **supernode** is a node with an extremely high number of relationships (typica
 ### Detection
 
 ```cypher
--- Find potential supernodes
+// Find potential supernodes
 MATCH (n)
-WITH n, size([(n)-->() | 1]) + size([(n)<--() | 1]) AS totalDegree
+WITH n, COUNT { (n)--() } AS totalDegree
 WHERE totalDegree > 100000
 RETURN labels(n) AS labels, n.name AS name, totalDegree
 ORDER BY totalDegree DESC;
@@ -183,8 +183,8 @@ ORDER BY totalDegree DESC;
 
 1. **Relationship-type bucketing**: Split generic types into specific types
    ```cypher
-   -- Before: (:User)-[:INTERACTED]->(:Content)
-   -- After:
+   // Before: (:User)-[:INTERACTED]->(:Content)
+   // After:
    (:User)-[:LIKED]->(:Content)
    (:User)-[:COMMENTED]->(:Content)
    (:User)-[:SHARED]->(:Content)
@@ -198,12 +198,13 @@ ORDER BY totalDegree DESC;
 3. **Relationship properties + filtering**: If you must keep the relationships, filter early
    ```cypher
    MATCH (c:City)<-[r:LIVES_IN]-(p:Person)
-   WHERE r.since > date('2025-01-01')  -- filter relationships early
+   WHERE r.since > date('2025-01-01')  // filter relationships early
    RETURN p;
    ```
 
 4. **APOC path expander with limits**:
    ```cypher
+   MATCH (startNode:Person {name: 'Alice'})
    CALL apoc.path.expandConfig(startNode, {
      maxLevel: 2,
      limit: 100,
@@ -216,10 +217,9 @@ ORDER BY totalDegree DESC;
 ### Batch Writes with CALL IN TRANSACTIONS
 
 ```cypher
--- Batch update millions of nodes
+// Batch update millions of nodes
 MATCH (p:Person) WHERE p.migrated IS NULL
-CALL {
-  WITH p
+CALL (p) {
   SET p.migrated = true, p.migratedAt = datetime()
 } IN TRANSACTIONS OF 10000 ROWS;
 ```
@@ -227,15 +227,15 @@ CALL {
 ### Batch Deletes
 
 ```cypher
--- Delete millions of nodes without OOM
+// Delete millions of nodes without OOM
 MATCH (n:TempData)
-CALL { WITH n DETACH DELETE n } IN TRANSACTIONS OF 10000 ROWS;
+CALL (n) { DETACH DELETE n } IN TRANSACTIONS OF 10000 ROWS;
 ```
 
 ### APOC Periodic Iterate (Alternative)
 
 ```cypher
--- Batch processing with APOC (useful for complex operations)
+// Batch processing with APOC (useful for complex operations)
 CALL apoc.periodic.iterate(
   'MATCH (p:Person) WHERE p.score IS NULL RETURN p',
   'SET p.score = apoc.coll.avg([(p)-[:RATED]->(m) | m.rating])',
@@ -256,13 +256,13 @@ CALL apoc.periodic.iterate(
 
 2. **For online incremental loads, disable indexes temporarily:**
    ```cypher
-   -- Drop non-essential indexes before bulk load
+   // Drop non-essential indexes before bulk load
    DROP INDEX non_essential_idx;
-   -- Load data
+   // Load data
    LOAD CSV WITH HEADERS FROM 'file:///data.csv' AS row
-   CALL { WITH row MERGE (n:Node {id: row.id}) SET n += row }
+   CALL (row) { MERGE (n:Node {id: row.id}) SET n += row }
    IN TRANSACTIONS OF 10000 ROWS;
-   -- Recreate indexes after load
+   // Recreate indexes after load
    CREATE INDEX non_essential_idx FOR (n:Node) ON (n.someProperty);
    ```
 
@@ -288,7 +288,7 @@ server.memory.pagecache.size=32g
 **Sizing rules:**
 1. **Ideal**: `pagecache >= store_size` (entire graph in memory, zero disk reads for traversals)
 2. **Minimum**: `pagecache >= hot_working_set` (frequently accessed subgraph)
-3. **Check store size**: `du -sh data/databases/neo4j/` or `CALL apoc.monitor.store()`
+3. **Check store size**: `du -sh data/databases/neo4j/` or `SHOW DATABASES YIELD name, store` for the format
 
 **Signs page cache is too small:**
 - Page cache hit ratio < 95%
@@ -343,7 +343,7 @@ server.jvm.additional=-Xlog:gc*:file=/var/log/neo4j/gc.log:time,uptime,level,tag
 ```properties
 # neo4j.conf
 # Maximum memory per transaction (prevents single query OOM)
-dbms.memory.transaction.max=2g
+db.memory.transaction.max=2g
 
 # Maximum total memory for all transactions combined
 dbms.memory.transaction.total.max=16g
@@ -374,7 +374,7 @@ server.memory.pagecache.size=42g      # Covers 40GB store + room for growth
 # Remaining ~6GB for OS, filesystem cache, native allocations
 
 # Transaction limits
-dbms.memory.transaction.max=2g
+db.memory.transaction.max=2g
 dbms.memory.transaction.total.max=12g
 ```
 
@@ -400,10 +400,7 @@ dbms.memory.transaction.total.max=12g
 db.logs.query.enabled=INFO
 db.logs.query.threshold=1s              # Log queries slower than 1 second
 db.logs.query.parameter_logging_enabled=true
-db.logs.query.allocation_logging_enabled=true
-db.logs.query.page_logging_enabled=true
-db.logs.query.rotation.size=50m
-db.logs.query.rotation.keep_number=10
+# Rotation and retention: conf/server-logs.xml
 ```
 
 ### Prometheus + Grafana Setup
@@ -433,10 +430,10 @@ scrape_configs:
 0 2 * * 0 neo4j-admin database backup neo4j --to-path=/backups/full/
 
 # Differential backup daily (2 AM, Mon-Sat)
-0 2 * * 1-6 neo4j-admin database backup neo4j --to-path=/backups/diff/ --type=DIFFERENTIAL
+0 2 * * 1-6 neo4j-admin database backup neo4j --to-path=/backups/full/ --type=DIFF
 
 # Verify latest backup monthly
-0 3 1 * * neo4j-admin database check --from-path=/backups/full/latest --report-dir=/backups/reports/
+0 3 1 * * neo4j-admin database check --from-path=/backups/full/ --report-path=/backups/reports/ neo4j
 ```
 
 **Recovery point objective (RPO):** Up to 24 hours of data loss.
@@ -461,24 +458,19 @@ neo4j start
 Always verify backups can be restored:
 ```bash
 # 1. Check backup consistency
-neo4j-admin database check --from-path=/backups/full/neo4j-backup --report-dir=/tmp/check/
+neo4j-admin database check --from-path=/backups/full/ --report-path=/tmp/check/ neo4j
 
 # 2. Test restore to a separate instance
-neo4j-admin database restore --from-path=/backups/full/neo4j-backup --database=test-restore --overwrite-destination
+neo4j-admin database restore --from-path=/backups/full/<artifact>.backup test-restore
 
-# 3. Start and verify
-neo4j start
+# 3. Register and verify (on the running test instance)
+cypher-shell -d system "CREATE DATABASE \`test-restore\`"
 cypher-shell -d test-restore "MATCH (n) RETURN count(n);"
 ```
 
 ### Backup Retention Policy
 
-```bash
-# Keep 4 weekly full backups, 30 daily differentials
-# Script to clean old backups:
-find /backups/full/ -type f -mtime +28 -delete
-find /backups/diff/ -type f -mtime +30 -delete
-```
+A differential backup is usable only with its full backup and the earlier differentials in the chain. Retire whole chains together; never delete artifacts by age alone.
 
 ## Security Hardening
 
@@ -489,7 +481,7 @@ find /backups/diff/ -type f -mtime +30 -delete
 # Require authentication (default: true)
 dbms.security.auth_enabled=true
 
-# Force password change on first login
+# Minimum password length
 dbms.security.auth_minimum_password_length=12
 
 # Lock account after failed attempts
@@ -500,7 +492,7 @@ dbms.security.auth_lock_time=5m
 ### Change Default Password
 
 ```cypher
--- First login: change the default neo4j/neo4j password
+// First login: change the default neo4j/neo4j password
 ALTER CURRENT USER SET PASSWORD FROM 'neo4j' TO 'new-secure-password';
 ```
 
@@ -534,7 +526,7 @@ dbms.ssl.policy.cluster.base_directory=certificates/cluster
 ### Role-Based Access Control
 
 ```cypher
--- Create application-specific roles
+// Create application-specific roles
 CREATE ROLE app_readonly;
 GRANT MATCH {*} ON GRAPH neo4j TO app_readonly;
 GRANT ACCESS ON DATABASE neo4j TO app_readonly;
@@ -547,14 +539,14 @@ GRANT ACCESS ON DATABASE neo4j TO app_readwrite;
 CREATE ROLE app_admin;
 GRANT ALL ON DATABASE neo4j TO app_admin;
 
--- Create application users with appropriate roles
+// Create application users with appropriate roles
 CREATE USER app_reader SET PASSWORD 'reader-pass' CHANGE NOT REQUIRED;
 GRANT ROLE app_readonly TO app_reader;
 
 CREATE USER app_writer SET PASSWORD 'writer-pass' CHANGE NOT REQUIRED;
 GRANT ROLE app_readwrite TO app_writer;
 
--- Deny access to sensitive properties
+// Deny access to sensitive properties
 DENY READ {ssn, creditCard} ON GRAPH neo4j TO app_readonly;
 DENY READ {ssn, creditCard} ON GRAPH neo4j TO app_readwrite;
 ```

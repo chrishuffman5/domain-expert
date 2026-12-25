@@ -71,12 +71,14 @@ Supernodes (vertices with millions of edges) degrade traversal performance becau
 ### Gremlin Optimization
 
 **Use explain and profile:**
-```groovy
-// Static query plan (no execution)
-g.V().has('Person', 'name', 'Alice').out('KNOWS').explain()
+```bash
+# Static query plan (no execution)
+curl -X POST https://<endpoint>:8182/gremlin/explain \
+  -d '{"gremlin": "g.V().has(\"Person\",\"name\",\"Alice\").out(\"KNOWS\")"}'
 
-// Executed plan with runtime statistics
-g.V().has('Person', 'name', 'Alice').out('KNOWS').profile()
+# Executed plan with runtime statistics
+curl -X POST https://<endpoint>:8182/gremlin/profile \
+  -d '{"gremlin": "g.V().has(\"Person\",\"name\",\"Alice\").out(\"KNOWS\")"}'
 ```
 
 **Optimization rules:**
@@ -159,31 +161,33 @@ g.V().has('Person', 'name', 'Alice').out('KNOWS').profile()
 
 1. **Use parameterized queries:**
    ```cypher
-   -- Avoids query plan recompilation
+   // Avoids query plan recompilation
    MATCH (p:Person {name: $name}) RETURN p
    ```
 
 2. **Limit variable-length paths:**
    ```cypher
-   -- GOOD: Bounded path length
+   // GOOD: Bounded path length
    MATCH (a)-[:KNOWS*1..3]->(b) RETURN b
 
-   -- BAD: Unbounded (can explode on large graphs)
+   // BAD: Unbounded (can explode on large graphs)
    MATCH (a)-[:KNOWS*]->(b) RETURN b
    ```
 
-3. **Use EXPLAIN for plan inspection:**
-   ```cypher
-   EXPLAIN MATCH (p:Person)-[:WORKS_AT]->(c:Company) WHERE p.age > 30 RETURN p, c
+3. **Inspect the plan with the explain endpoint parameter:**
+   ```bash
+   curl https://<endpoint>:8182/openCypher \
+     -d "query=MATCH (p:Person)-[:WORKS_AT]->(c:Company) WHERE p.age > 30 RETURN p, c" \
+     -d "explain=static"
    ```
 
 4. **Filter with WHERE close to the MATCH:**
    ```cypher
-   -- GOOD: Filter in MATCH or immediately after
+   // GOOD: Filter in MATCH or immediately after
    MATCH (p:Person {status: 'active'})-[:KNOWS]->(f)
    RETURN f.name
 
-   -- AVOID: Late filtering after large intermediate result
+   // AVOID: Late filtering after large intermediate result
    MATCH (p:Person)-[:KNOWS]->(f)
    WHERE p.status = 'active'
    RETURN f.name
@@ -191,10 +195,10 @@ g.V().has('Person', 'name', 'Alice').out('KNOWS').profile()
 
 5. **Use MERGE carefully:**
    ```cypher
-   -- GOOD: MERGE on a unique property
+   // GOOD: MERGE on a unique property
    MERGE (p:Person {email: 'alice@example.com'})
 
-   -- BAD: MERGE on multiple properties (may create duplicates if any property differs)
+   // BAD: MERGE on multiple properties (may create duplicates if any property differs)
    MERGE (p:Person {name: 'Alice', age: 30, city: 'NYC'})
    ```
 
@@ -245,7 +249,7 @@ g.V().has('Person', 'name', 'Alice').out('KNOWS').profile()
    ```
 
 5. **Enable the OSGP index for reverse lookups:**
-   If your queries frequently search by object value (e.g., `?s ?p "specific-value"`), enable the OSGP index in the parameter group.
+   If your queries frequently search by object value (e.g., `?s ?p "specific-value"`), consider the OSGP index. It can only be enabled on a new, empty cluster: set `ObjectIndex=enabled` in `neptune_lab_mode`, restart the writer, then load the data.
 
 ## Bulk Loading Best Practices
 
@@ -291,19 +295,19 @@ e2,KNOWS,person:alice,person:bob,2020,0.8
 
 | Setting | Description | When to Use |
 |---|---|---|
-| `LOW` | Single-threaded loading | Small datasets, minimal impact on running queries |
-| `MEDIUM` | Multi-threaded, moderate resource use | Medium datasets with concurrent queries |
-| `HIGH` | Multi-threaded, high resource use | Large datasets, dedicated load window |
-| `OVERSUBSCRIBE` | Maximum parallelism | Fastest load, no concurrent queries expected |
+| `LOW` | Threads = vCPUs / 8 | Small datasets, minimal impact on running queries |
+| `MEDIUM` | Threads = vCPUs / 2 | Medium datasets with concurrent queries |
+| `HIGH` (default) | Threads = vCPUs | Large datasets, dedicated load window |
+| `OVERSUBSCRIBE` | Threads = vCPUs x 2 | Fastest load, no concurrent queries expected |
 
 **Error handling:**
 - `failOnError: "FALSE"` -- Continue loading despite errors (recommended for large loads). Review errors after.
-- `failOnError: "TRUE"` -- Stop on first error. Use for small, critical datasets.
+- `failOnError: "TRUE"` (default) -- Stop on first error. Use for small, critical datasets.
 - Error log: Available via `GET /loader/{loadId}?details=true&errors=true`
 
 **Incremental loading:**
 - `updateSingleCardinalityProperties: "TRUE"` -- Update existing vertex/edge properties on ID conflict (upsert behavior)
-- `updateSingleCardinalityProperties: "FALSE"` -- Skip conflicting records (default)
+- `updateSingleCardinalityProperties: "FALSE"` (default) -- A new value for a single-cardinality property is an error. Not supported for openCypher-format data
 
 **Load from multiple files:**
 - Point the `source` to an S3 prefix (folder). Neptune loads all files under that prefix.
@@ -368,7 +372,7 @@ e2,KNOWS,person:alice,person:bob,2020,0.8
   ```
   bolt://<endpoint>:8182
   ```
-- IAM authentication: Use the `neptune_iam_bolt_plugin` for Bolt connections
+- IAM authentication over Bolt needs SigV4-signed credentials from your driver integration
 
 **SPARQL connections:**
 - HTTP with Keep-Alive headers
@@ -383,8 +387,7 @@ Key parameters in the Neptune cluster parameter group:
 | `neptune_query_timeout` | 120000 ms | Increase for complex analytical queries (up to 7200000 ms) |
 | `neptune_enable_audit_log` | 0 | Enable (1) for production compliance; disable during bulk loads |
 | `neptune_streams` | 0 | Enable (1) if you need CDC |
-| `neptune_streams_expiry_days` | 7 | Adjust based on consumer lag tolerance (1-90 days) |
-| `neptune_enable_osgp_index` | 0 | Enable (1) for SPARQL workloads with frequent reverse lookups |
+| `neptune_streams_expiry_days` | 7 | Adjust based on consumer lag tolerance |
 | `neptune_lookup_cache` | 0 | Enable (1) on r5.8xlarge or larger for faster property lookups |
 | `neptune_result_cache` | 0 | Enable (1) to cache query results (useful for repeated identical queries) |
 | `neptune_lab_mode` | (various) | Enable experimental features (e.g., DFE engine for Gremlin) |
@@ -481,7 +484,7 @@ Create a dashboard with panels for: CPU, Memory, BufferCacheHitRatio, Requests/s
 
 ### Cost Optimization
 
-1. **Use Graviton instances (r6g, x2g):** 20% better price-performance than Intel equivalents
+1. **Compare Graviton classes (r8g, r7g, r6g, x2g)** against Intel equivalents for price-performance
 2. **Use Neptune Serverless** for variable workloads to avoid paying for idle capacity
 3. **Reserved instances:** 1-year or 3-year commitments for 30-60% savings on steady-state workloads
 4. **Right-size instances:** Use CloudWatch metrics (CPU, memory, buffer cache hit ratio) to identify over-provisioned instances
@@ -498,7 +501,7 @@ Create a dashboard with panels for: CPU, Memory, BufferCacheHitRatio, Requests/s
 **Symptoms:** High latency on Gremlin queries, increasing GremlinRequestLatency metric.
 
 **Diagnosis steps:**
-1. Run `profile()` on the slow query to see per-step execution times
+1. Run the slow query through `/gremlin/profile` to see per-step execution times
 2. Check `BufferCacheHitRatio` -- if < 99%, cache misses are causing I/O
 3. Check `CPUUtilization` -- if > 80%, compute-bound
 4. Check `MainRequestQueuePendingRequests` -- if high, queries are queueing
@@ -506,7 +509,7 @@ Create a dashboard with panels for: CPU, Memory, BufferCacheHitRatio, Requests/s
 
 **Resolution:**
 - Add `limit()` steps to bound traversal fan-out
-- Use `explain()` to verify the query plan uses index lookups
+- Use `/gremlin/explain` to verify the query plan uses index lookups
 - Enable the DFE engine for complex multi-hop traversals
 - Increase instance size if buffer cache is too small
 - Add read replicas to distribute query load
@@ -603,7 +606,7 @@ Create a dashboard with panels for: CPU, Memory, BufferCacheHitRatio, Requests/s
 
 ### When to Use Neptune Analytics
 
-- Running graph algorithms (PageRank, community detection, centrality) on the full graph
+- Running graph algorithms (PageRank, label propagation, centrality) on the full graph
 - Vector similarity search combined with graph structure
 - Ad-hoc analytical queries that would be too expensive on the transactional database
 - One-time or periodic analytical workloads (load data, run analysis, delete graph)
@@ -611,7 +614,7 @@ Create a dashboard with panels for: CPU, Memory, BufferCacheHitRatio, Requests/s
 ### Graph Sizing
 
 - Provision graph memory >= 2x the raw data size (for in-memory graph representation and algorithm working memory)
-- Start with the recommended size from the `neptune-graph estimate` CLI command
+- Set `--min-provisioned-memory` / `--max-provisioned-memory` on import and let Neptune Analytics choose from the data size
 - Monitor memory utilization after loading; resize if needed
 
 ### Loading Data into Neptune Analytics
@@ -629,22 +632,23 @@ aws neptune-graph start-import-task \
 ```bash
 aws neptune-graph create-graph-using-import-task \
   --graph-name my-analytics-graph \
-  --source "arn:aws:neptune:us-east-1:123456789012:cluster-snapshot:my-snapshot" \
+  --source "arn:aws:rds:us-east-1:123456789012:cluster-snapshot:my-snapshot" \
   --role-arn arn:aws:iam::123456789012:role/NeptuneAnalyticsRole \
-  --provisioned-memory 128 \
-  --public-connectivity false
+  --min-provisioned-memory 128 \
+  --max-provisioned-memory 256 \
+  --no-public-connectivity
 ```
 
 ### Algorithm Execution Tips
 
 - Run algorithms on the entire graph first, then filter results (algorithms need the full graph structure)
-- Use `samplingSize` for approximation on very large graphs (e.g., betweenness centrality sampling)
-- Store algorithm results as node properties for subsequent queries:
+- Persist results with the `.mutate` variants, then query the property:
   ```cypher
-  CALL neptune.algo.pageRank({writeProperty: 'pagerank'})
-  YIELD node, score
-  RETURN count(node)
-  -- Now query by stored PageRank:
+  CALL neptune.algo.pageRank.mutate({writeProperty: 'pagerank'})
+  YIELD success
+  RETURN success
+
+  // In a later query
   MATCH (n:Person) WHERE n.pagerank > 0.01 RETURN n.name, n.pagerank ORDER BY n.pagerank DESC
   ```
 - Chain algorithms: run community detection first, then centrality within each community

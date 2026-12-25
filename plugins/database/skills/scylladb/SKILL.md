@@ -6,23 +6,19 @@ license: MIT
 
 # ScyllaDB
 
-This skill covers ScyllaDB across all supported versions (2025.1 LTS through 2026.1 LTS, plus legacy 6.x open-source). It covers ScyllaDB's shard-per-core architecture (Seastar framework), CQL compatibility with Apache Cassandra, Alternator (DynamoDB-compatible API), data modeling, compaction strategies, cluster management, ScyllaDB Manager, ScyllaDB Monitoring Stack, performance tuning, and Cassandra-to-Scylla migration. For version-specific detail, see the matching file under `references/versions/`.
+**Current releases (as of December 2026):** latest is 2026.4 (2026.4.2); 2026.1 is the newest LTS; 2025.1 LTS and 2026.3 are also supported. See the version table below.
+
+This skill covers ScyllaDB's shard-per-core architecture (Seastar framework), CQL compatibility with Apache Cassandra, Alternator (DynamoDB-compatible API), data modeling, compaction strategies, cluster management, ScyllaDB Manager, ScyllaDB Monitoring Stack, performance tuning, and Cassandra-to-Scylla migration. For version-specific detail, see the matching file under `references/versions/`.
 
 ## When to Use This Skill vs. Version-Specific Guidance
 
-**Use this agent when the question spans versions or is version-agnostic:**
-- "How does ScyllaDB's shard-per-core architecture work?"
-- "Design a data model for a time-series workload on Scylla"
-- "Tune compaction for a write-heavy Scylla cluster"
-- "Set up multi-datacenter replication in ScyllaDB"
-- "Migrate from Cassandra to ScyllaDB"
-- "Explain ScyllaDB scheduling groups and workload prioritization"
-- "Compare Alternator vs native CQL for my use case"
+**Stay in this file and the topic references when the question spans versions:** architecture, data modeling, compaction tuning, multi-datacenter replication, Cassandra migration, workload prioritization, Alternator versus CQL.
 
 **See the matching version reference when the question is version-specific:**
-- "ScyllaDB 2026.1 vector search with filtering" --> `references/versions/2026.1.md`
+- "ScyllaDB 2026.4 STCS deprecation or cluster settings" --> `references/versions/2026.4.md`
 - "ScyllaDB 2026.1 native backup to GCS" --> `references/versions/2026.1.md`
 - "ScyllaDB 2025.1 tablets default behavior" --> `references/versions/2025.1.md`
+- "ScyllaDB 2026.3 granular audit rules" --> `references/versions/2026.3.md`
 - "ScyllaDB 2025.1 strongly consistent topology" --> `references/versions/2025.1.md`
 
 ## How to Approach Tasks
@@ -36,7 +32,7 @@ When you receive a request:
    - **Version-specific feature** -- See the matching `references/versions/<v>.md` file
    - **Comparison with other databases** -- see the `overview` skill
 
-2. **Determine version** -- Ask if unclear. Behavior differs significantly across versions (e.g., tablets default-on in 2025.1+, unified codebase in 2025.1+, vector search filtering only in 2026.1+).
+2. **Determine version** -- Ask if unclear. Behavior differs significantly across versions (e.g., tablets default-on in 2025.1+, unified codebase in 2025.1+, LWT/CDC/counters/views on tablets in 2026.1 but not 2025.1). Vector, full-text, and pattern search are ScyllaDB Cloud only.
 
 3. **Analyze** -- Apply ScyllaDB-specific reasoning. Reference the shard-per-core model, the per-shard resource ownership, scheduling groups, compaction mechanics, and consistency trade-offs as relevant. Remember: ScyllaDB is C++ native -- there is no JVM, no garbage collection pauses, no heap tuning.
 
@@ -60,7 +56,7 @@ ScyllaDB is built on the Seastar framework, a C++ asynchronous programming frame
 - **Inter-shard communication** via explicit message passing (futures/promises), never shared state.
 - **Userspace I/O scheduling** -- Seastar bypasses the Linux page cache with direct I/O (O_DIRECT) and manages its own read/write queues per shard, enabling precise I/O prioritization.
 - **Userspace task scheduler** -- Cooperative multitasking with continuation-passing. No OS thread scheduling overhead.
-- **Linear scalability** -- Doubling cores produces approximately double throughput, since shards are independent.
+- **Linear scalability** -- throughput grows roughly with core count.
 
 **Why this matters vs. Cassandra:**
 | Aspect | Cassandra (JVM) | ScyllaDB (Seastar/C++) |
@@ -69,9 +65,7 @@ ScyllaDB is built on the Seastar framework, a C++ asynchronous programming frame
 | Memory management | JVM heap + off-heap | Direct memory control per shard |
 | Thread model | Thread pool, shared state | One thread per core, shared nothing |
 | I/O model | JVM NIO, OS page cache | Direct I/O, userspace scheduler |
-| CPU utilization | Often < 50% due to GC, locks | Near 100% utilization typical |
 | Tail latency (p99) | Higher due to GC pauses | Consistently low |
-| Capacity planning | 3-10x Scylla nodes for same throughput | Fewer nodes needed |
 
 ### Data Distribution: Tablets vs Vnodes
 
@@ -90,7 +84,9 @@ ScyllaDB supports two data distribution mechanisms:
 - Tablet migration is fast -- individual tablets move between nodes independently
 - Enables true elastic scaling -- add/remove nodes with minimal data movement
 - Each tablet has its own replication group
-- Counter support added in 2026.1
+- 2025.1: no counters, CDC, LWT, or Alternator on tablets (MV/SI experimental); 2026.1+ supports them
+- MV/SI keyspaces must stay RF-rack-valid; a node's shard count cannot be reduced (no resharding)
+- 2026.2+: online vnodes-to-tablets migration (`nodetool migrate-to-tablets`); CDC and Alternator tables excluded
 
 **Tablets vs Vnodes:**
 | Aspect | Vnodes | Tablets |
@@ -101,6 +97,7 @@ ScyllaDB supports two data distribution mechanisms:
 | Mixed instance types | Difficult | Supported (tablets auto-balance) |
 | Topology changes | Heavy streaming | Lightweight tablet migration |
 | Counter support | Yes | Yes (2026.1+) |
+| Repair command | `nodetool repair` | `nodetool cluster repair` |
 
 ### CQL Compatibility with Cassandra
 
@@ -114,8 +111,7 @@ ScyllaDB implements CQL (Cassandra Query Language) and is wire-protocol compatib
 - Batches (logged and unlogged)
 - TTL and tombstone mechanics
 - Keyspace replication strategies (SimpleStrategy, NetworkTopologyStrategy)
-- Prepared statements
-- Paging
+- Prepared statements and paging
 
 **ScyllaDB-specific CQL extensions:**
 - `BYPASS CACHE` -- Read without polluting the cache
@@ -134,12 +130,10 @@ ScyllaDB implements CQL (Cassandra Query Language) and is wire-protocol compatib
 Alternator is ScyllaDB's DynamoDB-compatible API, allowing DynamoDB applications to run on ScyllaDB with no code changes:
 
 **Supported operations:**
-- CreateTable, DeleteTable, DescribeTable, UpdateTable, ListTables
-- PutItem, GetItem, UpdateItem, DeleteItem
-- BatchGetItem, BatchWriteItem
-- Query, Scan with FilterExpressions
-- Global Secondary Indexes (GSI), Local Secondary Indexes (LSI)
-- DynamoDB Streams (experimental)
+- Table and item APIs, batch APIs, Query and Scan with filter, condition, projection, and update expressions
+- Global and Local Secondary Indexes (projection settings ignored), TTL, tagging
+- DynamoDB Streams (experimental in 2025.1/2026.1; 2026.1 needs vnode tables)
+- Not supported: TransactWriteItems/TransactGetItems, global tables, Kinesis streaming, on-demand/continuous backup
 - Conditional expressions, projection expressions, update expressions
 - TTL (Time to Live)
 - Tagging
@@ -149,7 +143,7 @@ Alternator is ScyllaDB's DynamoDB-compatible API, allowing DynamoDB applications
 alternator_port: 8000            # HTTP port
 alternator_https_port: 8043      # HTTPS port
 alternator_address: 0.0.0.0      # Listen address
-alternator_write_isolation: always_use_lwt  # or forbid, only_rmw_uses_lwt
+alternator_write_isolation: only_rmw_uses_lwt  # required; or always_use_lwt, forbid_rmw, unsafe_rmw
 ```
 
 **When to use Alternator vs CQL:**
@@ -171,8 +165,8 @@ ScyllaDB data modeling follows the same query-driven methodology as Cassandra, w
 **ScyllaDB-specific partition sizing guidance:**
 - Target < 100MB per partition (same as Cassandra)
 - But ScyllaDB handles large partitions better due to per-shard processing
-- Monitor with `nodetool tablestats` -- look at `Maximum partition size`
-- Large partition warnings in scylla.yaml:
+- Monitor with `nodetool tablestats` and `system.large_partitions`
+- Large partition warnings in scylla.yaml (default partition threshold is 1000 MB; lower it):
   ```yaml
   compaction_large_partition_warning_threshold_mb: 100
   compaction_large_row_warning_threshold_mb: 10
@@ -196,11 +190,11 @@ CREATE TABLE metrics.readings (
 
 ### Compaction Strategies
 
-ScyllaDB supports four compaction strategies. Unlike Cassandra, compaction runs per-shard, which eliminates cross-shard coordination:
+ScyllaDB has ICS, LCS, and TWCS, plus STCS (deprecated in 2026.4, where it is an alias of ICS). Unlike Cassandra, compaction runs per-shard, which eliminates cross-shard coordination:
 
 | Strategy | Best For | Space Overhead | Write Amp | Read Amp |
 |---|---|---|---|---|
-| **STCS** (SizeTiered) | General write-heavy | Up to 2x temp | Low | Higher |
+| **STCS** (SizeTiered) | Pre-2026.4 only | Up to 2x temp | Low | Higher |
 | **ICS** (Incremental) | Replaces STCS (recommended) | ~10-15% temp | Low | Lower than STCS |
 | **LCS** (Leveled) | Read-heavy, update-heavy | ~10% overhead | Higher | Low |
 | **TWCS** (TimeWindow) | Time-series with TTL | Low | Lowest | Low |
@@ -231,7 +225,7 @@ ALTER TABLE my_ks.timeseries WITH compaction = {
 Write-heavy, general purpose        --> ICS (not STCS)
 Read-heavy, frequent updates        --> LCS
 Time-series with TTL                --> TWCS
-Legacy or migrating from Cassandra  --> STCS (then migrate to ICS)
+Migrating from Cassandra STCS       --> ICS
 ```
 
 ### Cluster Management
@@ -273,7 +267,8 @@ nodetool removenode <host-id>
 nodetool status
 
 # Check topology operation progress
-nodetool describecluster
+nodetool tasks list node_ops
+nodetool describecluster   # one schema version expected
 ```
 
 ### ScyllaDB Manager (sctool)
@@ -283,7 +278,7 @@ ScyllaDB Manager automates repair and backup operations across clusters:
 **Cluster management:**
 ```bash
 # Add a cluster to manager
-sctool cluster add --name my-cluster --host 10.0.1.1 --auth-token <token>
+sctool cluster add --name my-cluster --host 10.0.1.1 --auth-token <token>   # Manager 3.14 supports 2025.1 and 2026.x
 
 # List managed clusters
 sctool cluster list
@@ -295,25 +290,25 @@ sctool status -c my-cluster
 **Repair operations:**
 ```bash
 # Create a recurring repair task
-sctool repair -c my-cluster --interval 7d
+sctool repair -c my-cluster --cron '0 2 * * 0'   # --interval is deprecated
 
 # Create repair for specific keyspace
-sctool repair -c my-cluster -K my_keyspace --interval 7d
+sctool repair -c my-cluster -K my_keyspace --cron '0 2 * * 0'
 
 # List repair tasks
-sctool task list -c my-cluster --type repair
+sctool tasks -c my-cluster -t repair
 
 # Monitor repair progress
-sctool task progress -c my-cluster <task-id>
+sctool progress -c my-cluster repair/<task-id>
 
 # Update repair parameters
-sctool repair update -c my-cluster <task-id> --parallel 2
+sctool repair update -c my-cluster repair/<task-id> --parallel 2
 ```
 
 **Backup operations:**
 ```bash
 # Create a backup task
-sctool backup -c my-cluster --location s3:my-bucket --interval 24h --retention 7
+sctool backup -c my-cluster --location s3:my-bucket --cron '0 1 * * *' --retention 7
 
 # Backup specific keyspace
 sctool backup -c my-cluster -K my_keyspace --location s3:my-bucket
@@ -322,7 +317,7 @@ sctool backup -c my-cluster -K my_keyspace --location s3:my-bucket
 sctool backup list -c my-cluster --location s3:my-bucket
 
 # Restore from backup
-sctool restore -c my-cluster --location s3:my-bucket --snapshot-tag <tag>
+sctool restore -c my-cluster --location s3:my-bucket --snapshot-tag <tag> --restore-tables  # or --restore-schema first
 
 # Delete old backups
 sctool backup delete -c my-cluster --location s3:my-bucket --snapshot-tag <tag>
@@ -372,7 +367,7 @@ compaction_enforce_min_threshold: false
 
 **Scheduling groups (workload prioritization):**
 ScyllaDB groups internal tasks into scheduling groups with configurable CPU shares:
-- `statement` -- CQL reads and writes (default priority)
+- `sl:default` / `sl:<name>` -- CQL requests, one group per service level
 - `compaction` -- Compaction tasks
 - `streaming` -- Repair streaming, bootstrap streaming
 - `gossip` -- Gossip protocol
@@ -380,7 +375,7 @@ ScyllaDB groups internal tasks into scheduling groups with configurable CPU shar
 
 Workload prioritization via service levels:
 ```cql
--- Create service levels (requires ScyllaDB Enterprise / 2025.1+)
+-- Create service levels (needs authentication enabled to attach to roles)
 CREATE SERVICE LEVEL gold WITH timeout = '5s' AND workload_type = 'interactive';
 CREATE SERVICE LEVEL silver WITH timeout = '30s' AND workload_type = 'batch';
 
@@ -395,10 +390,8 @@ See `references/operations.md#cassandra-to-scylla-migration` — migration paths
 
 ### ScyllaDB Cloud
 
-ScyllaDB Cloud is the fully managed service:
-- **Serverless** -- Pay per operation, auto-scaling
-- **Dedicated** -- Reserved instances, full control over configuration
-- Available on AWS, GCP, Azure
+ScyllaDB Cloud is the fully managed service (check current plans and providers in the Cloud docs):
+- Vector, full-text, and pattern search exist only here, not in self-managed ScyllaDB
 - Supports both CQL and Alternator APIs
 - Managed backups, repairs, monitoring
 - VPC peering for private connectivity
@@ -424,6 +417,8 @@ authorizer: CassandraAuthorizer
 GRANT SELECT ON KEYSPACE my_ks TO app_user;
 GRANT MODIFY ON TABLE my_ks.events TO app_user;
 ```
+
+**Licence:** 2025.1+ is source-available. Free use is capped at 10 TB of storage and 50 vCPUs per organization; beyond that buy a commercial licence.
 
 **Encryption:**
 ```yaml
@@ -473,21 +468,26 @@ ScyllaDB supports the same consistency levels as Cassandra:
 
 6. **Hot partitions** -- Same as Cassandra. Design for high-cardinality partition keys. Monitor with `nodetool tablestats` and the Scylla Monitoring per-table dashboard.
 
-7. **Ignoring scheduling groups** -- Batch analytics queries competing with interactive reads. Use service levels and workload prioritization to isolate workloads.
+7. **Ignoring workload isolation** -- Batch analytics queries competing with interactive reads. Use service levels and workload prioritization to isolate workloads.
 
 8. **Not monitoring with the Scylla Monitoring Stack** -- The built-in dashboards and advisor provide critical insights. Running without monitoring is operating blind.
 
 9. **Large partitions** -- Partitions > 100MB cause compaction pressure and high per-shard memory usage. ScyllaDB logs warnings for partitions exceeding `compaction_large_partition_warning_threshold_mb`.
 
-10. **Neglecting repair** -- Same as Cassandra. Use ScyllaDB Manager to schedule recurring repairs within gc_grace_seconds.
+10. **Neglecting repair** -- Schedule repair within gc_grace_seconds (ScyllaDB Manager or, on tablets without Manager, automatic repair). `nodetool repair` does not repair tablet keyspaces.
 
 ## Version-specific guidance
 
 | Version | Status | Key Features | Reference |
 |---|---|---|---|
-| **ScyllaDB 2026.1** | Current LTS | Vector search filtering/quantization, counter tablets, native GCS backup, native S3 restore | `references/versions/2026.1.md` |
-| **ScyllaDB 2025.1** | Supported LTS | Tablets default, tablet merge, strongly consistent topology/auth/service levels, unified codebase, source-available | `references/versions/2025.1.md` |
-| **ScyllaDB 6.x** | Legacy (open-source EOL) | Tablets introduced (6.0), zero-token nodes (6.2), Alternator RBAC (6.2) | Not covered (upgrade recommended) |
+| **2026.4** (Dec 2026) | Supported feature release (latest) | STCS deprecated, `ALTER CLUSTER` settings, `nodetool cluster backup` | `references/versions/2026.4.md` |
+| **2026.3** (Sep 2026) | Supported feature release | Audit rules, large-data fail thresholds, `auto_snapshot_ttl` | `references/versions/2026.3.md` |
+| **2026.2** (Jun 2026) | EOL Dec 2026 | Vnodes-to-tablets migration (see 2026.3 reference) | -- |
+| **2026.1 LTS** (Mar 2026) | Supported LTS | CDC/LWT/counters/Alternator on tablets | `references/versions/2026.1.md` |
+| **2025.1 LTS** (Apr 2025) | Supported LTS | Tablets default, Raft auth/service levels, source-available | `references/versions/2025.1.md` |
+| 2025.2, 2025.3, 2025.4, 6.x, Enterprise 2024.x | EOL | Upgrade to an LTS | -- |
+
+Support dates: https://docs.scylladb.com/stable/versioning/version-support.html
 
 ## Official Vendor Sources
 Cite and fetch only these domains for ScyllaDB; anything else needs owner vetting.

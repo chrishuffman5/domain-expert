@@ -3,10 +3,11 @@ name: influxdb
 description: "InfluxDB technology expert covering ALL versions. Deep expertise in time-series data modeling, Flux/SQL/InfluxQL query languages, retention policies, continuous queries, Telegraf integration, and operational tuning. WHEN: \"InfluxDB\", \"influx CLI\", \"Flux\", \"InfluxQL\", \"Telegraf\", \"line protocol\", \"retention policy\", \"continuous query\", \"downsampling\", \"TSM\", \"IOx\", \"InfluxDB Cloud\", \"bucket\", \"measurement\", \"tag\", \"field\"."
 license: MIT
 ---
-
 # InfluxDB
 
 This skill covers InfluxDB across all supported versions (2.x OSS/Cloud and 3.x Core/Enterprise). It covers time-series data modeling, storage engines (TSM for 2.x, Apache IOx for 3.x), query languages (Flux, SQL, InfluxQL), retention policies, write optimization, Telegraf integration, cardinality management, and operational tuning. For version-specific detail, see the matching file under `references/versions/`.
+
+**Current releases (as of December 2026):** 3 Core and Enterprise 3.12.4 (3.11.x also patched), OSS 2.10.3, OSS 1.13.2, Telegraf 1.41.0.
 
 ## When to Use This Skill vs. Version-Specific Guidance
 
@@ -18,12 +19,7 @@ This skill covers InfluxDB across all supported versions (2.x OSS/Cloud and 3.x 
 - "Cardinality management and series explosion prevention"
 - "Grafana dashboard setup for InfluxDB"
 
-**See the matching version reference when the question is version-specific:**
-- "InfluxDB 2.x Flux task setup" --> `references/versions/2.x.md`
-- "InfluxDB 2.x bucket retention policies" --> `references/versions/2.x.md`
-- "InfluxDB 3.x SQL queries" --> `references/versions/3.x.md`
-- "InfluxDB 3.x Python processing engine" --> `references/versions/3.x.md`
-- "Migrating from InfluxDB 2.x to 3.x" --> `references/versions/3.x.md`
+**Version-specific questions:** Flux tasks, buckets and 2.x retention --> `references/versions/2.x.md`; 3.x SQL, processing engine, limits, products and migration from 2.x --> `references/versions/3.x.md`.
 
 ## How to Approach Tasks
 
@@ -122,7 +118,7 @@ InfluxDB supports three query languages across its versions:
 |---|---|---|---|
 | **SQL** | 3.x | Primary query language for 3.x. Standard SQL powered by Apache DataFusion. | Active, recommended for 3.x |
 | **InfluxQL** | 1.x, 2.x (compat), 3.x | SQL-like language designed for time-series. SELECT, WHERE, GROUP BY time(). | Active across all versions |
-| **Flux** | 2.x only | Functional scripting language for queries, transformations, and tasks. | Active in 2.x; NOT supported in 3.x |
+| **Flux** | 2.x (also 1.8+) | Functional scripting language for queries, transformations, and tasks. | Maintenance mode (no new features); not supported in 3.x |
 
 **SQL (InfluxDB 3.x):**
 ```sql
@@ -165,7 +161,7 @@ SELECT MAX(mean_usage) FROM (
 GROUP BY time(1h)
 ```
 
-**Flux (InfluxDB 2.x only):**
+**Flux (2.x, also 1.8+; not 3.x):**
 ```flux
 from(bucket: "monitoring")
   |> range(start: -1h)
@@ -191,7 +187,8 @@ The write path differs between versions but shares common principles:
 |---|---|---|
 | 2.x | `POST /api/v2/write?bucket=<bucket>&org=<org>&precision=ns` | Requires API token |
 | 3.x | `POST /api/v3/write_lp?db=<database>&precision=ns` | New v3 endpoint |
-| 3.x (compat) | `POST /api/v2/write?bucket=<database>&precision=ns` | Backward compatible |
+| 3.x (compat) | `POST /api/v2/write?bucket=<database>&precision=ns` | v2 clients |
+| 3.x (compat) | `POST /write?db=<database>` | v1 clients |
 
 **Back-pressure handling:**
 ```python
@@ -224,13 +221,13 @@ def write_with_backoff(url, data, headers, max_retries=5):
 
 **InfluxDB 3.x -- Apache IOx (FDAP stack):**
 - Columnar storage built on Apache Arrow, DataFusion, Parquet, and Flight
-- Write path: Line protocol --> WAL (1s flush) --> Object store (Parquet files)
+- Write path: Line protocol --> WAL (1s flush) --> Object store (Parquet files; Enterprise 3.11+ new clusters default to an upgraded storage engine with `.pt` files)
 - Query engine: Apache DataFusion (Rust-based SQL engine)
 - Data transfer: Apache Arrow Flight (gRPC-based columnar data transfer)
-- Partitioning: Time-based (default: daily) with custom partition templates
+- Files are arranged by time (`gen1-duration`, default 10 minutes); custom partition templates belong to Cloud Dedicated and Clustered
 - No series cardinality limits -- columnar format handles high cardinality natively
 - Compaction: Background process reorganizes and deduplicates Parquet files
-- Object store backends: local filesystem, S3, S3-compatible (MinIO, Ceph)
+- Object store backends: local filesystem, memory, S3 and S3-compatible (MinIO, Ceph), Azure Blob, Google Cloud Storage
 
 ### Retention and Data Lifecycle
 
@@ -241,9 +238,9 @@ def write_with_backoff(url, data, headers, max_retries=5):
 - Create multiple buckets with different retentions for downsampled data
 
 **InfluxDB 3.x:**
-- Retention is not configured at the database level by default in Core (data persists indefinitely)
-- Enterprise supports configurable retention policies
-- Garbage collector handles expired data removal
+- Data does not expire unless a retention period is set
+- Core: per database (`influxdb3 create database mydb --retention-period 30d`)
+- Enterprise: per database and per table (table setting wins)
 
 **Downsampling pattern (applicable to both versions):**
 1. Write raw data to a short-retention bucket/database
@@ -275,6 +272,7 @@ Telegraf is InfluxData's plugin-driven agent for collecting, processing, and wri
 - `inputs.sql` -- SQL database metrics
 
 **Output plugins (data destinations):**
+- `outputs.influxdb_v3` -- Write to InfluxDB 3
 - `outputs.influxdb_v2` -- Write to InfluxDB 2.x
 - `outputs.influxdb` -- Write to InfluxDB 1.x
 - `outputs.file` -- Write to local files
@@ -317,11 +315,10 @@ Telegraf is InfluxData's plugin-driven agent for collecting, processing, and wri
     tag = "host"
     dest = "hostname"
 
-[[outputs.influxdb_v2]]
+[[outputs.influxdb_v3]]
   urls = ["http://localhost:8181"]
-  token = "$INFLUX_TOKEN"
-  organization = ""
-  bucket = "monitoring"
+  token = "${INFLUX_TOKEN}"
+  database = "monitoring"
 ```
 
 ### Cardinality Management
@@ -337,14 +334,13 @@ High cardinality (too many unique series) is the number one cause of InfluxDB pe
 
 **Cardinality estimation:**
 ```sql
--- InfluxQL (2.x)
-SHOW SERIES CARDINALITY
-SHOW SERIES CARDINALITY ON "database_name"
+-- InfluxQL (2.x /query API); SHOW SERIES CARDINALITY without FROM is not implemented
+SHOW SERIES CARDINALITY FROM cpu
 SHOW TAG VALUES CARDINALITY WITH KEY = "host"
-SHOW MEASUREMENT CARDINALITY
+-- Flux (2.x), whole bucket: influxdb.cardinality(bucket: "monitoring", start: -30d)
 
--- SQL (3.x) -- query system tables
-SELECT * FROM information_schema.tables;
+-- SQL (3.x)
+SELECT COUNT(DISTINCT host) FROM cpu;
 SELECT * FROM information_schema.columns WHERE table_name = 'cpu';
 ```
 
@@ -367,7 +363,7 @@ InfluxDB integrates with Grafana through dedicated data source plugins:
 
 **InfluxDB 3.x + Grafana:**
 - Data source type: "InfluxDB" with SQL or InfluxQL query language
-- Can also use the "Flight SQL" data source plugin for Arrow Flight connectivity
+- SQL mode uses the Flight SQL protocol (needs HTTP/2 through proxies); InfluxQL uses HTTP
 - Authentication: API token or database token
 
 **Dashboard best practices:**
@@ -395,12 +391,9 @@ influx restore /path/to/backup/ --bucket my-bucket
 ```
 
 **InfluxDB 3.x:**
-- Data is stored as Parquet files in the object store
-- Backup strategy depends on the object store backend:
-  - Local filesystem: standard file-level backup (rsync, snapshots)
-  - S3: S3 versioning, cross-region replication, or S3 backup policies
-- The catalog (metadata) must also be backed up
-- Enterprise supports multi-node replication for durability
+- All data and metadata (including the catalog) live in the object store
+- Core: no built-in backup; copy `snapshots`, `dbs`, `wal`, then `catalog`, in that order
+- Enterprise on the upgraded storage engine: `influxdb3 create backup --name base` (restore is built in too); Parquet-engine clusters use the manual copy
 
 ### Security
 
@@ -411,10 +404,10 @@ influx restore /path/to/backup/ --bucket my-bucket
 - No built-in role-based access control beyond token scopes
 
 **InfluxDB 3.x security model:**
-- Admin tokens created at server startup or via CLI
-- Database-scoped tokens with read/write permissions
+- Authentication is on by default; the first `create token --admin` makes the operator token
+- Core: admin tokens only (no scoped tokens)
+- Enterprise: database and system tokens with fine-grained permissions; 3.12 adds opt-in username/password and OAuth sign-in with role-based access control
 - Bearer token authentication for API requests
-- Enterprise adds: multi-tenant isolation, audit logging
 
 **Token management:**
 ```bash
@@ -427,8 +420,8 @@ influx auth create --org my-org --read-bucket <bucket-id> --description "read-on
 # 3.x: Create an admin token
 influxdb3 create token --admin
 
-# 3.x: Create a database-scoped token
-influxdb3 create token --read-db mydb --write-db mydb --description "app token"
+# 3.x Enterprise: Create a database-scoped token
+influxdb3 create token --permission "db:mydb:read,write" --name app-token --expiry 1y
 ```
 
 ### Performance Tuning Quick Reference
@@ -438,23 +431,30 @@ influxdb3 create token --read-db mydb --write-db mydb --description "app token"
 | **Write batching** | 5,000-10,000 points/batch | 5,000-10,000 points/batch |
 | **Compression** | gzip request bodies | gzip request bodies |
 | **Cardinality** | Keep < 1M series per bucket | Columnar handles high cardinality; still optimize |
-| **Memory** | Size for TSI index + cache | `--memory-pool-size` for query processing |
+| **Memory** | Size for TSI index + cache | `--exec-mem-pool-size` (default 20%) for query execution |
 | **Storage** | SSD for TSM files | SSD for local object store; S3 for cloud |
-| **Retention** | Configure per bucket | Configure per database (Enterprise) |
+| **Retention** | Configure per bucket | Per database (Enterprise also per table) |
 | **Queries** | Avoid `SELECT *`, use time bounds | Use `EXPLAIN ANALYZE`, leverage caches |
-| **Partitioning** | Automatic shard groups | Custom partition templates available |
+| **Query range** | Shard pruning | Core caps a query at 432 files (`--query-file-limit`, about 72 h) |
 | **Compaction** | Monitor compaction queue | Background compaction in object store |
 
 ## Version Matrix
 
-| Version | Storage | Primary Query | Status | Key Feature |
-|---|---|---|---|---|
-| **2.7 (OSS)** | TSM | Flux, InfluxQL (compat) | Maintained, no planned EOL | Stable, mature, large community |
-| **2.x Cloud (TSM)** | TSM | Flux | Cloud offering, active | Managed, multi-tenant |
-| **3.x Core** | IOx (Parquet) | SQL, InfluxQL | GA (April 2025), active development | Open source, single-node, unlimited cardinality |
-| **3.x Enterprise** | IOx (Parquet) | SQL, InfluxQL | GA (April 2025), active development | Multi-node HA, compaction, read replicas |
-| **3.x Cloud Serverless** | IOx (Parquet) | SQL, InfluxQL | Cloud offering, active | Fully managed, serverless |
-| **3.x Cloud Dedicated** | IOx (Parquet) | SQL, InfluxQL | Cloud offering, active | Dedicated infrastructure, SLAs |
+As of December 2026.
+
+| Product | Storage | Query | Status |
+|---|---|---|---|
+| **OSS 2.10** (2.10.3) | TSM | Flux, InfluxQL | Supported; no published end of life. See `references/versions/2.x.md` |
+| **OSS / Enterprise 1.x** (OSS 1.13.2) | TSM | InfluxQL, Flux | Actively supported |
+| **InfluxDB Cloud (TSM)** | TSM | Flux, InfluxQL | Managed v2-generation service |
+| **3 Core** (3.12.4) | Parquet | SQL, InfluxQL | Open source, single node. Limits: 5 databases, 2,000 tables, 500 columns per table |
+| **3 Enterprise** (3.12.4) | Parquet or upgraded engine | SQL, InfluxQL | Commercial; clustering, compaction. Defaults: 100 databases, 10,000 tables, 500 columns |
+| **InfluxDB 3 Cloud** | Enterprise-based | SQL, InfluxQL | Managed single-tenant on AWS and Azure; generally available |
+| **Cloud Serverless** | Parquet | SQL, InfluxQL | Managed multi-tenant |
+| **Cloud Dedicated** | Parquet | SQL, InfluxQL | Managed single-tenant cluster |
+| **Clustered** | Parquet | SQL, InfluxQL | Self-managed on Kubernetes |
+
+See `references/versions/3.x.md` for the 3.x products.
 
 ## Common Cross-Version Patterns
 
@@ -487,7 +487,7 @@ Choose the coarsest precision that meets your needs -- it reduces storage and im
 Cite and fetch only these domains for InfluxDB; anything else needs owner vetting.
 - Vendor: InfluxData
 - Domains: `docs.influxdata.com`
-- Key pages: https://docs.influxdata.com/influxdb3/enterprise/reference/config-options/, https://docs.influxdata.com/influxdb/v2/admin/security/enable-tls/, https://docs.influxdata.com/influxdb3/cloud-dedicated/reference/internals/security/
+- Key pages: https://docs.influxdata.com/influxdb3/core/release-notes/, https://docs.influxdata.com/influxdb/v2/reference/release-notes/influxdb/, https://docs.influxdata.com/influxdb3/enterprise/reference/config-options/, https://docs.influxdata.com/influxdb/v2/admin/security/enable-tls/, https://docs.influxdata.com/influxdb3/cloud-dedicated/reference/internals/security/
 
 ## Post-Quantum Cryptography (PQC)
 

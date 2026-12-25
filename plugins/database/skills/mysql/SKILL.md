@@ -6,7 +6,9 @@ license: MIT
 
 # MySQL
 
-This skill covers MySQL across all supported versions (8.0, 8.4 LTS, and the 9.x Innovation track). It covers InnoDB internals, replication topologies, query optimization, and operational tuning. For version-specific detail, see the matching file under `references/versions/`.
+**As of December 2026:** the LTS series are **9.7** (9.7.4, GA April 2026) and **8.4** (8.4.13); the current Innovation release is **26.10** (calendar versioning, YY.M.P.U). **8.0 is out of Premier and Extended Support** (Oracle Sustaining Support since April 2026; final release 8.0.46).
+
+This skill covers InnoDB internals, replication topologies, query optimization, and operational tuning. For version-specific detail, see the matching file under `references/versions/`.
 
 ## When to Use This Skill vs. Version-Specific Guidance
 
@@ -18,7 +20,8 @@ This skill covers MySQL across all supported versions (8.0, 8.4 LTS, and the 9.x
 - "Best practices for my.cnf tuning"
 
 **See the matching version reference when the question is version-specific:**
-- "MySQL 9.0 VECTOR data type" --> `references/versions/9.x.md`
+- "MySQL 9.7 LTS upgrade", "MySQL 9.0 VECTOR data type" --> `references/versions/9.x.md`
+- "MySQL 26.7 / 26.10", "force_pqc", "Change Stream Applier" --> `references/versions/26.x.md`
 - "MySQL 8.4 GTID Tags" --> `references/versions/8.4.md`
 - "MySQL 8.0 hash joins" --> `references/versions/8.0.md`
 - "Migrating from 5.7 to 8.0" --> `references/versions/8.0.md`
@@ -48,12 +51,12 @@ When you receive a request:
 
 InnoDB is MySQL's default transactional storage engine and the foundation for nearly all production workloads:
 
-- **Buffer Pool** -- Caches data and index pages in memory. Uses an LRU list with midpoint insertion (new pages enter at 3/8 from the head, promoting to the head only after a second access within `innodb_old_blocks_time`). Size with `innodb_buffer_pool_size` (target 70-80% of available RAM). Split across `innodb_buffer_pool_instances` for concurrency.
-- **Redo Log (WAL)** -- Write-ahead log guaranteeing durability. All modifications are written to the redo log before being applied to data pages. Controlled by `innodb_redo_log_capacity` (8.0.30+) or the older `innodb_log_file_size` * `innodb_log_files_in_group`. Lock-free redo log design in 8.0.
+- **Buffer Pool** -- Caches data and index pages in memory. Uses an LRU list with midpoint insertion (new pages enter at 3/8 from the head, promoting to the head only after a second access within `innodb_old_blocks_time`). Size with `innodb_buffer_pool_size` (target 70-80% of available RAM). Split across `innodb_buffer_pool_instances` for concurrency (8.4+ computes the default).
+- **Redo Log (WAL)** -- Write-ahead log guaranteeing durability. All modifications are written to the redo log before being applied to data pages. Controlled by `innodb_redo_log_capacity` (8.0.30+) or the older `innodb_log_file_size` * `innodb_log_files_in_group`. Lock-free redo log design since 8.0.
 - **Undo Log** -- Stores old row versions for MVCC and rollback. Lives in dedicated undo tablespaces. The purge system reclaims undo space after all transactions that could need those versions complete.
 - **Doublewrite Buffer** -- Protects against partial page writes (torn pages). Pages are written to the doublewrite buffer first, then to their final locations. On SSD with atomic writes, can be disabled (`innodb_doublewrite=0`).
-- **Change Buffer** -- Caches changes to secondary index pages that are not in the buffer pool, merging them later during reads or background operations. Controlled by `innodb_change_buffer_max_size`.
-- **Adaptive Hash Index** -- InnoDB automatically builds hash indexes on frequently accessed B-tree index pages. Monitored via `SHOW ENGINE INNODB STATUS`. Can be disabled with `innodb_adaptive_hash_index=0` if contention on btr_search latches is observed.
+- **Change Buffer** -- Caches changes to secondary index pages that are not in the buffer pool, merging them later during reads or background operations. Controlled by `innodb_change_buffering` (default `none` in 8.4, `all` in 9.7) and `innodb_change_buffer_max_size`.
+- **Adaptive Hash Index** -- InnoDB can build hash indexes on frequently accessed B-tree index pages; **off by default from 8.4** (on in 8.0). Monitored via `SHOW ENGINE INNODB STATUS`. Set `innodb_adaptive_hash_index` according to measured benefit versus btr_search latch contention.
 
 ### Replication
 
@@ -67,7 +70,7 @@ Key replication concepts:
 - **Binary Log (binlog)** -- Records all changes. Formats: ROW (default, safest), STATEMENT, MIXED.
 - **GTID (Global Transaction Identifiers)** -- `server_uuid:transaction_id`. Simplifies failover and topology changes. Always use for new setups.
 - **Relay Log** -- Replica's local copy of binary log events, applied by the SQL/applier thread.
-- **Multi-Threaded Replicas** -- `replica_parallel_workers` controls parallelism. Use `replica_parallel_type=LOGICAL_CLOCK` (8.0) or the improved defaults in 8.4+.
+- **Multi-Threaded Replicas** -- `replica_parallel_workers` controls parallelism. Default is 4 workers. Set `replica_parallel_type=LOGICAL_CLOCK` only on 8.0 (default from 8.0.27); the variable is gone in 9.7+. 26.7+ adds the opt-in Change Stream Applier.
 
 ### InnoDB Cluster, ClusterSet, and ReplicaSet
 
@@ -98,6 +101,8 @@ Lightweight middleware that provides transparent routing to InnoDB Cluster or Re
 
 Always use `EXPLAIN` to analyze query execution plans:
 
+From 9.7, `explain_format` defaults to `TREE`, so plain `EXPLAIN` returns a tree. Use `EXPLAIN FORMAT=TRADITIONAL` for the tabular columns.
+
 ```sql
 -- Tree format (8.0.16+, most readable)
 EXPLAIN FORMAT=TREE SELECT ...;
@@ -106,7 +111,7 @@ EXPLAIN FORMAT=TREE SELECT ...;
 EXPLAIN ANALYZE SELECT ...;
 
 -- Traditional tabular format
-EXPLAIN SELECT ...;
+EXPLAIN FORMAT=TRADITIONAL SELECT ...;
 
 -- JSON format (most detail)
 EXPLAIN FORMAT=JSON SELECT ...;
@@ -183,7 +188,7 @@ Analyze with `pt-query-digest` from Percona Toolkit for aggregated reports.
 
 1. **utf8 vs utf8mb4** -- MySQL's `utf8` is an alias for `utf8mb3`, which supports only 3-byte characters (no emoji, no supplementary Unicode). Always use `utf8mb4` with `utf8mb4_0900_ai_ci` collation.
 
-2. **caching_sha2_password connector issues** -- MySQL 8.0+ defaults to `caching_sha2_password`. Older connectors and applications may fail to authenticate. Either upgrade the connector, use `mysql_native_password` (deprecated), or ensure TLS/RSA is configured.
+2. **caching_sha2_password connector issues** -- MySQL 8.0+ defaults to `caching_sha2_password`. Older connectors and applications may fail to authenticate. Upgrade the connector and use TLS or RSA key exchange. `mysql_native_password` is not a fallback: deprecated in 8.0.34, disabled by default in 8.4, removed in 9.0.
 
 3. **GROUP BY implicit sort removed** -- MySQL 8.0 no longer implicitly sorts GROUP BY results. If you relied on sorted output, add an explicit `ORDER BY`. Queries that assumed sorted GROUP BY will return in arbitrary order.
 
@@ -195,7 +200,7 @@ Analyze with `pt-query-digest` from Percona Toolkit for aggregated reports.
 
 7. **Ignoring InnoDB buffer pool hit ratio** -- If `Innodb_buffer_pool_read_requests` / (`Innodb_buffer_pool_read_requests` + `Innodb_buffer_pool_reads`) is below 99%, the buffer pool is too small.
 
-8. **Default tmp_table_size / max_heap_table_size** -- Defaults (16MB) cause frequent internal temp tables to spill to disk. Monitor `Created_tmp_disk_tables` vs `Created_tmp_tables`. Increase for OLAP-style queries.
+8. **Default tmp_table_size / max_heap_table_size** -- Defaults (16MB) cause frequent internal temp tables to spill to disk. Monitor `Created_tmp_disk_tables` vs `Created_tmp_tables`. The default TempTable engine is bounded by `tmp_table_size` (per table) and `temptable_max_ram` (all sessions); `max_heap_table_size` limits MEMORY tables. Increase for OLAP-style queries.
 
 ## Best Practices Summary
 
@@ -203,12 +208,12 @@ Analyze with `pt-query-digest` from Percona Toolkit for aggregated reports.
 
 ```ini
 innodb_buffer_pool_size = <70-80% of available RAM>
-innodb_buffer_pool_instances = 8         # if buffer pool > 1GB
+# innodb_buffer_pool_instances: 8.4+ computes it; override only after measuring
 innodb_flush_log_at_trx_commit = 1       # ACID compliance
 innodb_flush_method = O_DIRECT           # avoid double buffering with OS cache
 innodb_flush_neighbors = 0               # disable for SSD (coalesce writes unnecessary)
-innodb_io_capacity = 2000                # IOPS for background tasks (SSD: 2000+)
-innodb_io_capacity_max = 4000            # burst IOPS
+innodb_io_capacity = 10000               # default from 8.4 (200 in 8.0); match the storage
+innodb_io_capacity_max = 20000           # default 2x innodb_io_capacity from 8.4
 innodb_redo_log_capacity = 2G            # 8.0.30+; size for 1-2 hours of peak writes
 innodb_file_per_table = ON               # each table gets its own .ibd file
 ```
@@ -218,7 +223,7 @@ innodb_file_per_table = ON               # each table gets its own .ibd file
 - Always use GTID (`gtid_mode=ON`, `enforce_gtid_consistency=ON`)
 - Enable multi-threaded replicas (`replica_parallel_workers=4-16`)
 - Monitor replication lag: `SHOW REPLICA STATUS` -> `Seconds_Behind_Source`
-- Use `binlog_format=ROW` (default in 8.0+)
+- Keep `binlog_format=ROW` (the default; the variable is deprecated)
 
 ### Security
 
@@ -230,11 +235,14 @@ innodb_file_per_table = ON               # each table gets its own .ibd file
 
 ## Version-specific guidance
 
-| Version | Status | Key Feature | Reference |
+| Version | Status (Dec 2026) | Key changes | Reference |
 |---|---|---|---|
-| **MySQL 8.0** | EOL Apr 2026 | Transactional DD, Window Functions, CTEs, Hash Joins | `references/versions/8.0.md` |
-| **MySQL 8.4 LTS** | Premier Support ~Apr 2029 | GTID Tags, auto histograms, dedicated_server ON | `references/versions/8.4.md` |
-| **MySQL 9.x** | Innovation (short-lived) | VECTOR type, JavaScript Stored Programs | `references/versions/9.x.md` |
+| **MySQL 8.0** | EOL April 2026 (Sustaining Support only) | Transactional DD, window functions, CTEs, hash joins | `references/versions/8.0.md` |
+| **MySQL 8.4 LTS** | Supported; Premier to about April 2029, Extended to about April 2032 | Tagged GTIDs, new InnoDB defaults, legacy replication syntax removed | `references/versions/8.4.md` |
+| **MySQL 9.x / 9.7 LTS** | 9.7 supported LTS (GA April 2026); 9.0-9.6 superseded | VECTOR, hypergraph optimizer, GTIDs on by default | `references/versions/9.x.md` |
+| **MySQL 26.x** | 26.10 current Innovation; 26.7 superseded | Calendar versioning, post-quantum TLS, Change Stream Applier | `references/versions/26.x.md` |
+
+LTS series get 5 years of Premier and 3 years of Extended Support; an Innovation release is supported only until the next one.
 
 ## Official Vendor Sources
 Cite and fetch only these domains for MySQL; anything else needs owner vetting.
@@ -244,7 +252,7 @@ Cite and fetch only these domains for MySQL; anything else needs owner vetting.
 
 ## Post-Quantum Cryptography (PQC)
 
-**Status (vendor docs, 2026-12-04):** Documented in the 26.7 manual: with OpenSSL 3.5+, PQ groups are preferred by default with classical fallback (`force_pqc` off). Earlier versions: no PQC statement.
+**Status (vendor docs, December 2026):** Since 26.7: with OpenSSL 3.5+, PQ groups are preferred by default with classical fallback (`force_pqc` off). 8.0, 8.4 and 9.7: no PQC support documented.
 
 - Plan 26.x on OpenSSL 3.5+; verify with `SHOW SESSION STATUS LIKE 'Tls_key_exchange_algorithm'`.
 - Enable redo, undo and binlog encryption (off by default).
