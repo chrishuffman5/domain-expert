@@ -5,7 +5,7 @@
 // Purpose : Demonstrate retry with exponential back-off, pagination via async
 //           generators, streaming downloads, and concurrent requests.
 // Version : 1.0.0
-// Targets : Node.js 20+ (uses built-in fetch)
+// Targets : Node.js 22+ (uses built-in fetch)
 // Safety  : Read-only against public test APIs. No destructive operations.
 //
 // Usage:

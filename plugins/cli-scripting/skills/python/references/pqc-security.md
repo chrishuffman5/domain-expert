@@ -1,6 +1,6 @@
 # Python: Post-Quantum Cryptography (PQC)
 
-Last verified: 2026-12-05 against vendor documentation. Claims marked [UNVERIFIED] were not confirmed in a vendor source.
+Last verified: 2026-12-05 (Paramiko and bundled OpenSSL: 2026-12-25) against vendor documentation. Claims marked [UNVERIFIED] were not confirmed in a vendor source.
 
 CPython's `ssl` module, `urllib`, `http.client`, `requests`/`urllib3`, `httpx`, `aiohttp`, boto3/botocore, and every Python web framework (Django, Flask, FastAPI/uvicorn) use **the OpenSSL that the interpreter's `_ssl` extension is linked against**. PQC is decided by that OpenSSL version plus the OS crypto policy, not by the Python version alone. Application-level primitives come from the **`cryptography`** package (pyca).
 
@@ -63,8 +63,8 @@ openssl s_client -connect example.com:443 -groups X25519MLKEM768 -tls1_3 </dev/n
 
 ## Interim hardening
 
-- Use python.org 3.14.8+ installers (they ship OpenSSL 3.5.9), Homebrew Python, or a container base image with OpenSSL 3.5+; check `ssl.OPENSSL_VERSION` in CI.
-- Paramiko: prefer `sntrup761x25519-sha512@openssh.com` / `mlkem768x25519-sha256` KEX if the installed version supports them [UNVERIFIED paramiko support]; otherwise shell out to OpenSSH 10+.
+- Use current python.org installers (3.14.8 and later ship OpenSSL 3.5.9 or newer), Homebrew Python, or a container base image with OpenSSL 3.5+; check `ssl.OPENSSL_VERSION` in CI.
+- Paramiko 5.1.0 (2026-10-17) added the hybrid `mlkem768x25519-sha256` key exchange. It is first in the preference list when the installed `cryptography` exposes ML-KEM (checked with paramiko 5.1.0 and cryptography 51.0.1). There is no `sntrup761` support. On older Paramiko, shell out to OpenSSH 10+.
 - Encrypt long-lived data with AES-256-GCM; avoid RSA key transport for archives.
 - JWT: short lifetimes, JWKS rotation, keys in KMS.
 

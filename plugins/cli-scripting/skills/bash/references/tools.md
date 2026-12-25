@@ -21,7 +21,7 @@ grep -E "error|warning|critical" /var/log/syslog
 grep -E "^[0-9]{4}-[0-9]{2}" log.txt
 grep -E "\b[A-Z]{2,}\b" text.txt
 
-# Perl regex (-P)
+# Perl regex (-P, GNU grep only; not in macOS grep)
 grep -P "(?<=user=)\w+" access.log
 grep -P "\d{1,3}(\.\d{1,3}){3}" file
 
@@ -52,7 +52,7 @@ sed 's/foo/bar/g' file.txt       # all occurrences
 sed 's/foo/bar/gi' file.txt      # all, case-insensitive (GNU)
 
 # In-place
-sed -i 's/old/new/g' file.txt
+sed -i 's/old/new/g' file.txt          # GNU; on macOS/BSD: sed -i '' 's/old/new/g'
 sed -i.bak 's/old/new/g' file.txt   # with backup
 
 # Address ranges
@@ -90,7 +90,7 @@ sed -i '/^AllowRoot/s/^/#/' /etc/ssh/sshd_config   # comment out line
 awk '{print $1, $3}' file.txt
 awk -F: '{print $1, $7}' /etc/passwd
 
-# Filter
+# Filter (in awk \b is a backspace, not a word boundary; GNU awk has \y)
 awk '/ERROR/{print}' app.log
 awk '$3 > 100 {print $1, $3}' data.txt
 awk 'NR>=10 && NR<=20' file.txt
@@ -120,6 +120,8 @@ awk '/BEGIN_BLOCK/,/END_BLOCK/{if(!/BEGIN|END/)print}' file.txt
 ---
 
 ## 4. jq — JSON Processing
+
+Current release: jq 1.8.2, which fixes a long list of memory-safety CVEs. Distributions often ship 1.6 or 1.7; update before you parse untrusted JSON. Manual: https://jqlang.org/manual/
 
 ```bash
 data='{"name":"Alice","age":30,"tags":["admin","user"]}'
@@ -162,6 +164,14 @@ echo '{"a":1}
 
 # Construct from scratch
 jq -n '{timestamp: now | strftime("%Y-%m-%dT%H:%M:%SZ"), version: "1.0"}'
+
+# Newer built-ins
+echo "$data" | jq 'pick(.name, .age)'              # 1.7+: keep only these paths
+echo "$data" | jq '.name | ltrimstr("Al")'
+echo '"  hi  "' | jq 'trim'                        # 1.7.1+
+echo '"true"' | jq 'toboolean'                     # 1.8+
+jq -n '$ENV.HOME'                                  # environment variables
+jq -e '.enabled' config.json >/dev/null            # exit 1 if false or null
 ```
 
 ---
@@ -292,24 +302,29 @@ timeout 30 curl https://example.com
 
 ```bash
 # GET
-curl -s https://api.example.com/data
+curl -fsS https://api.example.com/data         # -f fails on HTTP 4xx/5xx, -S shows errors
+curl --fail-with-body -sS url                  # fail, but keep the error body (7.76+)
 curl -o output.json https://api.example.com
 
 # Headers and auth
 curl -H "Authorization: Bearer $TOKEN" url
 curl -u username:password url
 
+# Keep tokens out of the process list: read headers from a file or stdin
+curl -H @- url <<< "Authorization: Bearer $TOKEN"
+
 # POST
+curl --json '{"name":"Alice"}' url            # sets method and headers (7.82+)
 curl -X POST -d '{"name":"Alice"}' -H 'Content-Type: application/json' url
 curl -X POST -F "file=@/path/to/file" url
 
 # TLS
-curl -k url                            # skip cert verification
+# Never use -k/--insecure in scripts; trust the CA instead
 curl --cacert ca.crt url
 curl --cert client.crt --key client.key url
 
 # Retry and timing
-curl --retry 3 --retry-delay 2 url
+curl --retry 3 url                     # exponential backoff, honors Retry-After
 http_code=$(curl -s -o /dev/null -w "%{http_code}" url)
 
 # Download

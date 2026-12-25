@@ -18,8 +18,10 @@ az group delete --name my-rg --yes --no-wait
 
 # Tags
 az group update --name my-rg --set tags.env=staging tags.version=2
-az tag create --resource-id $(az group show -n my-rg --query id -o tsv) --tags env=prod project=myapp
-az group update --name my-rg --remove tags.version
+RG_ID=$(az group show -n my-rg --query id -o tsv)
+az tag create --resource-id "$RG_ID" --tags env=prod project=myapp                 # replaces ALL tags
+az tag update --resource-id "$RG_ID" --operation Merge --tags owner=platform       # adds or changes
+az tag update --resource-id "$RG_ID" --operation Delete --tags version=2           # removes this pair
 
 # Locks
 az lock create --name no-delete -g my-rg --lock-type CanNotDelete --notes "Production"
@@ -34,20 +36,20 @@ az lock delete --name no-delete -g my-rg
 ```bash
 # List images
 az vm image list --output table
-az vm image list --publisher Canonical --offer 0001-com-ubuntu-server-jammy --sku 22_04-lts --all \
+az vm image list --publisher Canonical --offer ubuntu-24_04-lts --sku server --all \
   --query "[-1].urn" --output tsv
 
 # Create Linux VM
-az vm create -g my-rg -n my-vm --image Ubuntu2204 --size Standard_B2s \
+az vm create -g my-rg -n my-vm --image Canonical:ubuntu-24_04-lts:server:latest --size Standard_B2s \
   --admin-username azureuser --ssh-key-values ~/.ssh/id_rsa.pub \
   --vnet-name my-vnet --subnet my-subnet --nsg my-nsg --public-ip-address my-pip --tags env=dev
 
 # Create Windows VM
-az vm create -g my-rg -n win-vm --image Win2022Datacenter --size Standard_D2s_v3 \
+az vm create -g my-rg -n win-vm --image Win2022Datacenter --size Standard_D2s_v5 \
   --admin-username adminuser --admin-password "$WIN_PASSWORD"
 
 # No public IP
-az vm create -g my-rg -n priv-vm --image Ubuntu2204 --size Standard_B2s \
+az vm create -g my-rg -n priv-vm --image Canonical:ubuntu-24_04-lts:server:latest --size Standard_B2s \
   --admin-username azureuser --ssh-key-values ~/.ssh/id_rsa.pub --public-ip-address ""
 
 # List with power state
@@ -55,13 +57,13 @@ az vm list -g my-rg --show-details --query "[].{Name:name, State:powerState, IP:
 
 # Power operations
 az vm start -g my-rg -n my-vm
-az vm stop -g my-rg -n my-vm
-az vm deallocate -g my-rg -n my-vm
+az vm stop -g my-rg -n my-vm          # compute is still billed
+az vm deallocate -g my-rg -n my-vm    # stops compute billing
 az vm restart -g my-rg -n my-vm
 az vm deallocate -g my-rg -n my-vm --no-wait
 
 # Resize
-az vm resize -g my-rg -n my-vm --size Standard_D4s_v3
+az vm resize -g my-rg -n my-vm --size Standard_D4s_v5
 az vm list-vm-resize-options -g my-rg -n my-vm --query "[].name" -o tsv
 
 # Delete
@@ -91,31 +93,32 @@ az storage account create -n mystorageacct -g my-rg -l eastus --sku Standard_LRS
 az storage account list -o table
 az storage account list -g my-rg --query "[].{Name:name, SKU:sku.name}" -o table
 
-# Keys and connection string
+# Keys and connection string (full account access: prefer --auth-mode login below)
 CONN=$(az storage account show-connection-string -n mystorageacct -g my-rg -o tsv)
 KEY=$(az storage account keys list --account-name mystorageacct -g my-rg --query "[0].value" -o tsv)
 
-# Containers
-az storage container create -n my-container --connection-string "$CONN" --public-access off
-az storage container list --connection-string "$CONN" -o table
-az storage container delete -n my-container --connection-string "$CONN"
+# Containers (--auth-mode login needs a data role such as Storage Blob Data Contributor)
+az storage container create -n my-container --account-name mystorageacct --auth-mode login --public-access off
+az storage container list --account-name mystorageacct --auth-mode login -o table
+az storage container delete -n my-container --account-name mystorageacct --auth-mode login
 
 # Blobs
-az storage blob upload -c my-container -f ./report.csv -n reports/report.csv --connection-string "$CONN"
-az storage blob upload-batch --destination my-container --source ./dist/ --connection-string "$CONN" --overwrite true
-az storage blob download -c my-container -n reports/report.csv -f ./local/report.csv --connection-string "$CONN"
-az storage blob download-batch --source my-container --destination ./backup/ --connection-string "$CONN"
-az storage blob list -c my-container --connection-string "$CONN" --query "[].{Name:name, Size:properties.contentLength}" -o table
-az storage blob list -c my-container --prefix "reports/2026/" --connection-string "$CONN" -o table
-az storage blob delete -c my-container -n reports/old.csv --connection-string "$CONN"
-az storage blob delete-batch --source my-container --pattern "temp/*" --connection-string "$CONN"
+az storage blob upload -c my-container -f ./report.csv -n reports/report.csv --account-name mystorageacct --auth-mode login --overwrite
+az storage blob upload-batch --destination my-container --source ./dist/ --account-name mystorageacct --auth-mode login --overwrite true
+az storage blob download -c my-container -n reports/report.csv -f ./local/report.csv --account-name mystorageacct --auth-mode login
+az storage blob download-batch --source my-container --destination ./backup/ --account-name mystorageacct --auth-mode login
+az storage blob list -c my-container --account-name mystorageacct --auth-mode login --query "[].{Name:name, Size:properties.contentLength}" -o table
+az storage blob list -c my-container --prefix "reports/2026/" --account-name mystorageacct --auth-mode login -o table
+az storage blob delete -c my-container -n reports/old.csv --account-name mystorageacct --auth-mode login
+az storage blob delete-batch --source my-container --pattern "temp/*" --account-name mystorageacct --auth-mode login
 
 # SAS tokens
 END=$(date -u -d "1 day" +%Y-%m-%dT%H:%MZ 2>/dev/null || date -u -v+1d +%Y-%m-%dT%H:%MZ)
 az storage account generate-sas --account-name mystorageacct --services b --resource-types sco \
   --permissions rlw --expiry "$END" -o tsv
+# User delegation SAS: signed with your Entra ID login instead of the account key
 az storage blob generate-sas --account-name mystorageacct -c my-container -n report.csv \
-  --permissions r --expiry "$END" --full-uri -o tsv
+  --permissions r --expiry "$END" --auth-mode login --as-user --full-uri -o tsv
 ```
 
 ---
@@ -142,7 +145,8 @@ az network nsg rule list -g my-rg --nsg-name web-nsg -o table
 az network vnet subnet update -g my-rg --vnet-name my-vnet -n web-subnet --network-security-group web-nsg
 
 # Public IP
-az network public-ip create -g my-rg -n my-pip --allocation-method Static --sku Standard -l eastus
+# leave out --zone in regions without availability zones
+az network public-ip create -g my-rg -n my-pip --allocation-method Static --sku Standard --zone 1 2 3 -l eastus
 az network public-ip show -g my-rg -n my-pip --query ipAddress -o tsv
 az network public-ip list -g my-rg -o table
 
@@ -196,10 +200,14 @@ az role assignment list -g my-rg --query "[].{Principal:principalName, Role:role
 ## AKS
 
 ```bash
-# Create
-az aks create -g my-rg -n my-aks --node-count 3 --node-vm-size Standard_D2s_v3 --kubernetes-version 1.29 \
-  --enable-managed-identity --generate-ssh-keys --network-plugin azure --enable-cluster-autoscaler \
+# Create (managed identity is the default; omit --kubernetes-version for the AKS default)
+az aks get-versions -l eastus -o table
+az aks create -g my-rg -n my-aks --node-count 3 --node-vm-size Standard_D2s_v5 --kubernetes-version "$K8S_VERSION" \
+  --generate-ssh-keys --network-plugin azure --enable-cluster-autoscaler \
   --min-count 2 --max-count 10 --tags env=prod
+
+# AKS Automatic: nodes, scaling and upgrades managed by AKS
+az aks create -g my-rg -n my-auto-aks --sku automatic
 
 # Credentials
 az aks get-credentials -g my-rg -n my-aks --overwrite-existing
@@ -214,14 +222,14 @@ az aks update -g my-rg -n my-aks --enable-cluster-autoscaler --min-count 2 --max
 
 # Upgrade
 az aks get-upgrades -g my-rg -n my-aks -o table
-az aks upgrade -g my-rg -n my-aks --kubernetes-version 1.30 --yes
+az aks upgrade -g my-rg -n my-aks --kubernetes-version "$TARGET_VERSION" --yes    # one minor version at a time
 
-# Node pools
-az aks nodepool add -g my-rg --cluster-name my-aks -n gpupool --node-count 2 --node-vm-size Standard_NC6 \
+# Node pools (GPU sizes need regional quota: az vm list-skus -l eastus --size Standard_NC -o table)
+az aks nodepool add -g my-rg --cluster-name my-aks -n gpupool --node-count 2 --node-vm-size Standard_NC24ads_A100_v4 \
   --node-taints sku=gpu:NoSchedule --labels workload=gpu
 az aks nodepool list -g my-rg --cluster-name my-aks -o table
 az aks nodepool scale -g my-rg --cluster-name my-aks -n gpupool --node-count 4
-az aks nodepool delete -g my-rg --cluster-name my-aks -n gpupool --yes
+az aks nodepool delete -g my-rg --cluster-name my-aks -n gpupool    # no prompt and no --yes option
 
 # Delete
 az aks delete -g my-rg -n my-aks --yes --no-wait
@@ -237,7 +245,8 @@ az appservice plan create -n my-plan -g my-rg --sku B2 --is-linux -l eastus
 az appservice plan list -g my-rg -o table
 
 # Web app
-az webapp create -n my-webapp -g my-rg --plan my-plan --runtime "NODE:20-lts"
+az webapp list-runtimes --os linux --query "[].config" -o tsv
+az webapp create -n my-webapp -g my-rg --plan my-plan --runtime "NODE:24-lts"
 az webapp list -g my-rg -o table
 az webapp show -n my-webapp -g my-rg --query "{URL:defaultHostName, State:state}"
 
@@ -253,9 +262,10 @@ az webapp deployment slot create -n my-webapp -g my-rg --slot staging
 az webapp deploy -n my-webapp -g my-rg --slot staging --src-path ./dist/app.zip --type zip
 az webapp deployment slot swap -n my-webapp -g my-rg --slot staging --target-slot production
 
-# Function app
-az functionapp create -n my-func -g my-rg --storage-account mystorageacct --consumption-plan-location eastus \
-  --runtime node --runtime-version 20 --functions-version 4 --os-type Linux
+# Function app (Flex Consumption)
+az functionapp list-flexconsumption-runtimes -l eastus --runtime node -o table
+az functionapp create -n my-func -g my-rg --storage-account mystorageacct --flexconsumption-location eastus \
+  --runtime node --runtime-version 24
 az functionapp deployment source config-zip -n my-func -g my-rg --src ./func.zip
 az functionapp config appsettings set -n my-func -g my-rg --settings CUSTOM=value
 ```
@@ -280,12 +290,13 @@ az cosmosdb keys list -n my-cosmos -g my-rg --type connection-strings --query "c
 
 # PostgreSQL Flexible Server
 az postgres flexible-server create -g my-rg -n my-pg -l eastus --admin-user pgadmin --admin-password "$DB_PASS" \
-  --sku-name Standard_D2ds_v4 --tier GeneralPurpose --storage-size 128 --version 16
-az postgres flexible-server db create -g my-rg --server-name my-pg --database-name myapp_db
+  --sku-name Standard_D2ds_v5 --tier GeneralPurpose --storage-size 128 --version 18 \
+  --zonal-resiliency Enabled --public-access None
+az postgres flexible-server db create -g my-rg --server-name my-pg --name myapp_db
 
 # MySQL Flexible Server
 az mysql flexible-server create -g my-rg -n my-mysql -l eastus --admin-user myadmin --admin-password "$DB_PASS" \
-  --sku-name Standard_D2ds_v4 --storage-size 64 --version 8.0
+  --sku-name Standard_D2ds_v4 --tier GeneralPurpose --storage-size 64 --version 8.4
 ```
 
 ---

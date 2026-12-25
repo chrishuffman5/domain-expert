@@ -9,10 +9,10 @@ Workloads, config/storage, networking, RBAC, and node management.
 ### Pods
 
 ```bash
-kubectl run nginx --image=nginx:1.25 --port=80
+kubectl run nginx --image=nginx:1.30 --port=80
 kubectl run myapp --image=myapp:v2 --env="DB_HOST=postgres"
 kubectl run -it --rm busybox --image=busybox --restart=Never -- /bin/sh
-kubectl run nginx --image=nginx:1.25 --dry-run=client -o yaml > pod.yaml
+kubectl run nginx --image=nginx:1.30 --dry-run=client -o yaml > pod.yaml
 
 kubectl get pods
 kubectl get pods -n kube-system
@@ -49,7 +49,7 @@ kubectl cp my-pod:/var/log/app.log ./app.log -c main
 ### Deployments
 
 ```bash
-kubectl create deployment nginx --image=nginx:1.25 --replicas=3
+kubectl create deployment nginx --image=nginx:1.30 --replicas=3
 kubectl apply -f deployment.yaml
 kubectl apply -f ./k8s/
 
@@ -68,6 +68,8 @@ kubectl rollout undo deployment/my-app --to-revision=1
 kubectl rollout pause deployment/my-app
 kubectl rollout resume deployment/my-app
 kubectl rollout restart deployment/my-app
+
+kubectl autoscale deployment my-app --min=2 --max=10 --cpu=70%    # 1.34+; --cpu-percent=70 before
 
 kubectl set resources deployment/my-app -c my-app --limits=cpu=500m,memory=256Mi
 kubectl set env deployment/my-app DB_HOST=postgres
@@ -173,7 +175,7 @@ kubectl expose deployment my-app --port=80 --target-port=8080 --type=LoadBalance
 
 kubectl get services
 kubectl describe service my-app
-kubectl get endpoints my-app
+kubectl get endpointslices -l kubernetes.io/service-name=my-app   # Endpoints is deprecated since 1.33
 kubectl port-forward service/my-app 8080:80
 kubectl port-forward deployment/my-app 8080:8080
 kubectl delete service my-app
@@ -200,10 +202,10 @@ kubectl apply -f netpol.yaml
 ### DNS and Connectivity
 
 ```bash
-kubectl run dns-test --image=busybox:1.28 --rm -it --restart=Never -- nslookup kubernetes.default
+kubectl run dns-test --image=busybox --rm -it --restart=Never -- nslookup kubernetes.default
 kubectl run curl-test --image=curlimages/curl --rm -it --restart=Never -- curl http://my-svc.my-ns.svc.cluster.local
 kubectl run wget-test --image=busybox --rm -it --restart=Never -- wget -qO- http://my-svc
-kubectl get endpoints -A
+kubectl get endpointslices -A
 ```
 
 ---
@@ -244,7 +246,7 @@ kubectl get rolebindings -n my-ns
 ```bash
 kubectl create clusterrole node-reader --verb=get,list,watch --resource=nodes
 kubectl create clusterrolebinding node-reader-bind --clusterrole=node-reader --user=jane
-kubectl create clusterrolebinding my-sa-admin --clusterrole=cluster-admin --serviceaccount=kube-system:my-sa
+kubectl create clusterrolebinding my-sa-view --clusterrole=view --serviceaccount=my-ns:my-sa   # avoid cluster-admin
 ```
 
 ### Auth Can-I

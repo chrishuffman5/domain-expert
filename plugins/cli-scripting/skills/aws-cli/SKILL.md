@@ -8,6 +8,8 @@ license: MIT
 
 The `aws` client for every AWS service. This skill owns CLI mechanics: authenticating without long-lived secrets, shaping output for scripts, waiting on async operations, and writing commands that survive contact with a real account.
 
+Latest release checked: 2.44.8 (2026-12-25). Run `aws --version` first; `references/core.md` lists recent changes that affect scripts, such as the new `aws s3` transfer client (2.38.0) and retry behavior (2.40.0).
+
 ## Routing
 
 | Request | Load |
@@ -93,6 +95,8 @@ Zero trust, in AWS's own words, is "a conceptual model and an associated set of 
 
 ## Output and `--query` for scripting
 
+Write `--output text` in full. The AWS CLI has no `-o` option (unlike `az` and `kubectl`), and `-o text` fails with "Unknown options".
+
 ```bash
 export AWS_PAGER=""                        # or --no-cli-pager per command
 ```
@@ -102,7 +106,7 @@ Output formats: `json` (default), `yaml`, `yaml-stream` (incremental, for large 
 
 ```bash
 ACCOUNT_ID=$(aws sts get-caller-identity --query Account --output text)
-VPC_ID=$(aws ec2 create-vpc --cidr-block 10.0.0.0/16 --query 'Vpc.VpcId' -o text)
+VPC_ID=$(aws ec2 create-vpc --cidr-block 10.0.0.0/16 --query 'Vpc.VpcId' --output text)
 ```
 
 Three `--query` traps that silently corrupt scripted output:
@@ -135,9 +139,9 @@ Wait on everything asynchronous: `create-addon`, `create-change-set` (`cloudform
 Engine and Kubernetes versions age out of support on a fixed clock, so a pinned literal in a script becomes a hard failure. Discover instead:
 
 ```bash
-aws eks describe-cluster-versions --query 'clusterVersions[?defaultVersion].clusterVersion' -o text
+aws eks describe-cluster-versions --query 'clusterVersions[?defaultVersion].clusterVersion' --output text
 aws rds describe-db-engine-versions --default-only --engine postgres \
-  --query 'DBEngineVersions[0].EngineVersion' -o text
+  --query 'DBEngineVersions[0].EngineVersion' --output text
 ```
 
 Or omit the version flag and let the service pick its current default. EKS minor versions get 14 months of standard support plus 12 months of extended support, then force-upgrade.
@@ -162,12 +166,12 @@ Or omit the version flag and let the service pick its current default. EKS minor
 ## Official Vendor Sources
 Cite and fetch only these domains for AWS CLI; anything else needs owner vetting.
 - Vendor: Amazon Web Services
-- Domains: `docs.aws.amazon.com`, `aws.amazon.com`
+- Domains: `docs.aws.amazon.com`, `aws.amazon.com`, `github.com/aws`
 - Key pages: https://docs.aws.amazon.com/cli/latest/userguide/data-protection.html, https://docs.aws.amazon.com/sdkref/latest/guide/pqtls-details.html, https://docs.aws.amazon.com/cli/latest/userguide/cli-configure-files.html
 
 ## Post-Quantum Cryptography (PQC)
 
-As of 2026-12, AWS CLI v2.34.54+ Linux installers bundle OpenSSL 3.5.6, so hybrid PQ TLS (`X25519MLKEM768`) to AWS endpoints is enabled and preferred by default; on macOS it requires a Homebrew-installed CLI with Homebrew OpenSSL 3.5+. AWS KMS, ACM, and Secrets Manager endpoints accept ML-KEM hybrid TLS. AWS Tools for PowerShell has no PQ TLS plans (AWS SDK reference guide).
+As of 2026-12, AWS CLI v2.34.54+ Linux installers bundle OpenSSL 3.5 (3.5.9 since 2.38.5, which the changelog lists for all installers), so hybrid PQ TLS (`X25519MLKEM768`) to AWS endpoints is enabled and preferred by default; on macOS it requires a Homebrew-installed CLI with Homebrew OpenSSL 3.5+. AWS KMS, ACM, and Secrets Manager endpoints accept ML-KEM hybrid TLS. AWS Tools for PowerShell has no PQ TLS plans (AWS SDK reference guide).
 
 - Always upgrade the CLI (`aws --version`) on hosts that fetch secrets or keys; those calls are the harvest-now-decrypt-later target.
 - Never assume a pip-installed or v1 CLI gets PQ TLS; it uses whatever OpenSSL the local Python links.

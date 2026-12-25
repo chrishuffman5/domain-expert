@@ -5,7 +5,7 @@
 # Purpose : Per-namespace resource summary including pods, services,
 #           deployments, resource usage, quotas, and warning events.
 # Version : 1.0.0
-# Targets : Kubernetes 1.24+
+# Targets : Kubernetes 1.35+ (supported releases)
 # Safety  : Read-only. No modifications to cluster state.
 #
 # Usage:
@@ -20,8 +20,6 @@
 set -euo pipefail
 
 SEP="$(printf '=%.0s' {1..60})"
-
-SYSTEM_NS="kube-system kube-public kube-node-lease"
 
 # Determine namespaces to report
 if [[ $# -gt 0 ]]; then
@@ -132,7 +130,7 @@ for NS in "${NAMESPACES[@]}"; do
   WARN_EVENTS=$(kubectl get events -n "$NS" \
     --field-selector=type=Warning \
     --sort-by=.lastTimestamp 2>/dev/null | tail -5 || true)
-  if [[ -n "$WARN_EVENTS" ]] && echo "$WARN_EVENTS" | grep -q .; then
+  if [[ -n "$WARN_EVENTS" ]]; then
     echo ""
     echo "  Warning Events:"
     echo "$WARN_EVENTS" | sed 's/^/    /'

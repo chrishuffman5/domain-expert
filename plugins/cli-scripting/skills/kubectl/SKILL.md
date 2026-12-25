@@ -21,6 +21,17 @@ This skill covers kubectl, the Kubernetes command-line tool. It has deep coverag
 
 ## How to Approach Tasks
 
+Versions as of 2026-12-25 (check https://kubernetes.io/releases/ before quoting them later):
+
+| Kubernetes | Latest patch | End of life |
+|---|---|---|
+| 1.38 | 1.38.0 (2026-12-16) | 2028-02-28 |
+| 1.37 | 1.37.4 | 2027-10-28 |
+| 1.36 | 1.36.8 | 2027-06-28 |
+| 1.35 | 1.35.12 | 2027-02-28 (maintenance mode from 2026-12-28) |
+
+Use a kubectl within one minor version of the API server, older or newer. `kubectl version` prints both.
+
 When you receive a request:
 
 1. **Classify** the request type:
@@ -75,7 +86,7 @@ kubectl get pods -o go-template='{{range .items}}{{.metadata.name}}{{"\n"}}{{end
 
 ```bash
 # Pods
-kubectl run nginx --image=nginx:1.25 --port=80
+kubectl run nginx --image=nginx:1.30 --port=80
 kubectl run -it --rm debug --image=busybox --restart=Never -- /bin/sh
 kubectl get pods -A -o wide
 kubectl describe pod my-pod
@@ -85,7 +96,7 @@ kubectl exec -it my-pod -- /bin/bash
 kubectl delete pod my-pod
 
 # Deployments
-kubectl create deployment nginx --image=nginx:1.25 --replicas=3
+kubectl create deployment nginx --image=nginx:1.30 --replicas=3
 kubectl set image deployment/my-app my-app=myapp:v2
 kubectl rollout status deployment/my-app
 kubectl rollout undo deployment/my-app
@@ -104,8 +115,9 @@ kubectl describe pod my-pod                            # events + state
 kubectl logs my-pod --previous                         # crashed container
 kubectl get pod my-pod -o jsonpath='{.status.containerStatuses[0].lastState}'
 kubectl debug my-pod -it --image=busybox --target=app  # ephemeral container
-kubectl get events --sort-by=.lastTimestamp             # recent events
-kubectl get events --field-selector=type=Warning       # warnings only
+kubectl debug node/my-node -it --image=busybox --profile=sysadmin   # node shell, host at /host
+kubectl events --for pod/my-pod                        # events for one object, sorted by time
+kubectl events --types=Warning -A                      # warnings only
 ```
 
 ## Common Pitfalls
@@ -126,10 +138,10 @@ Use `kubectl delete -f manifest.yaml` to match the apply workflow.
 DaemonSet pods cannot be evicted. Always pass `--ignore-daemonsets` to `kubectl drain`.
 
 **6. Exit code 137 misidentified**
-Exit code 137 = OOMKilled (128 + SIGKILL 9). Increase memory limits, do not look for application bugs.
+Exit code 137 means SIGKILL (128 + 9), not always out of memory. Read `lastState.terminated.reason`: only `OOMKilled` points to the memory limit, and then also check for a leak. Otherwise look at failed liveness probes and at containers that ignored SIGTERM until the grace period ended.
 
 **7. Not checking endpoints after service creation**
-If `kubectl get endpoints my-svc` shows no endpoints, the service selector does not match any pod labels.
+Run `kubectl get endpointslices -l kubernetes.io/service-name=my-svc`. No addresses means that the selector matches no pods, or that the pods are not Ready. The older `kubectl get endpoints` prints a deprecation warning since 1.33.
 
 **8. Ignoring resource requests/limits**
 Pods without requests are best-effort and will be evicted first under memory pressure. Always set requests.
@@ -138,17 +150,39 @@ Pods without requests are best-effort and will be evicted first under memory pre
 `create` fails if the resource exists. Use `apply` for idempotent operations.
 
 **10. Not using --field-selector for events**
-`kubectl get events` returns all events. Filter with `--field-selector=involvedObject.name=my-pod`.
+`kubectl get events` returns all events. Use `kubectl events --for pod/my-pod`, or filter with `--field-selector=involvedObject.name=my-pod`.
+
+**11. Leaving out `--` in `kubectl exec`**
+`kubectl exec my-pod env` fails since 1.35. Always write `kubectl exec my-pod -- env`.
+
+**12. Using `--rm` without attaching**
+`kubectl run --rm` fails with "--rm should only be used for attached containers". Add `-it`, or `--attach` in scripts that have no terminal.
+
+**13. Rolling back an applied Deployment with `rollout undo`**
+The live object then differs from your manifest, and the next `apply` can undo the rollback; kubectl warns about this since 1.36. Treat `undo` as an emergency step, then fix the manifest in source control.
+
+**14. Treating exit code 1 from `kubectl diff` as an error**
+0 means no differences, 1 means differences, and above 1 means that the command failed.
+
+## Recent kubectl Changes
+
+| Version | Change |
+|---|---|
+| 1.38 | `kuberc` preferences are stable (`kubectl.config.k8s.io/v1`); `kubectl label`/`annotate` reject changes combined with `--list` |
+| 1.37 | `-o kyaml` output is stable; `--proxy-url` flag; `kubectl run -f` deprecated |
+| 1.36 | `kubectl debug` uses the `general` profile by default (`legacy` is planned for removal in 1.39); `kubectl wait` accepts several `--for` conditions |
+| 1.35 | `kubectl exec` requires `--`; old beta APIs (`policy/v1beta1` PDB, `networking/v1beta1` Ingress, others) dropped |
+| 1.34 | `kubectl autoscale --cpu`/`--memory` replace `--cpu-percent`; `api-resources -o json` |
 
 ## Official Vendor Sources
 Cite and fetch only these domains for kubectl; anything else needs owner vetting.
 - Vendor: Kubernetes (CNCF); runtime vendor Go
 - Domains: `kubernetes.io`, `github.com/kubernetes`, `go.dev`
-- Key pages: https://kubernetes.io/docs/concepts/configuration/organize-cluster-access-kubeconfig/, https://go.dev/doc/go1.24
+- Key pages: https://kubernetes.io/docs/concepts/configuration/organize-cluster-access-kubeconfig/, https://kubernetes.io/docs/reference/kubectl/, https://kubernetes.io/releases/version-skew-policy/, https://go.dev/doc/go1.24
 
 ## Post-Quantum Cryptography (PQC)
 
-As of 2026-12, kubectl and the Kubernetes control plane are Go binaries: builds with Go 1.24+ negotiate hybrid `X25519MLKEM768` by default, but only if both kubectl and the API server (or any proxy in between) are built with Go 1.24+; otherwise the handshake silently falls back to X25519. Client certificates and service-account tokens remain classical (RSA/ECDSA).
+As of 2026-12, kubectl and the Kubernetes control plane are Go binaries: builds with Go 1.24+ negotiate hybrid `X25519MLKEM768` by default, but only if both kubectl and the API server (or any proxy in between) are built with Go 1.24+; otherwise the handshake silently falls back to X25519. kubectl 1.38.0 is built with Go 1.27 and patched 1.35 to 1.37 releases with Go 1.26. Client certificates and service-account tokens remain classical (RSA/ECDSA).
 
 - Always check `kubectl version -o json` (`goVersion` for client and server) when auditing PQ readiness.
 - Never assume a managed cluster endpoint is PQ just because kubectl is; the API server endpoint or cloud load balancer decides.

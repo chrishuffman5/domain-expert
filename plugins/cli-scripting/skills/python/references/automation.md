@@ -84,9 +84,11 @@ import paramiko
 from pathlib import Path
 
 # SSHClient
-def ssh_run(host, user, command, key_path="~/.ssh/id_rsa"):
+# Unknown host keys are rejected by default. Never use AutoAddPolicy in automation:
+# it accepts any key, so a man-in-the-middle goes unnoticed. Pre-load known_hosts.
+def ssh_run(host, user, command, key_path="~/.ssh/id_ed25519"):
     client = paramiko.SSHClient()
-    client.set_missing_host_key_policy(paramiko.AutoAddPolicy())
+    client.load_system_host_keys()
     client.connect(hostname=host, username=user,
                    key_filename=str(Path(key_path).expanduser()), timeout=10)
     stdin, stdout, stderr = client.exec_command(command, timeout=30)
@@ -101,12 +103,16 @@ out, err, rc = ssh_run("web01.example.com", "ubuntu", "df -h")
 # SFTP upload/download
 def sftp_upload(host, user, local, remote):
     client = paramiko.SSHClient()
-    client.set_missing_host_key_policy(paramiko.AutoAddPolicy())
+    client.load_system_host_keys()
     client.connect(host, username=user)
     with client.open_sftp() as sftp:
         sftp.put(str(local), remote)
         sftp.chmod(remote, 0o644)
     client.close()
+
+# Paramiko 4.0 removed DSA keys. 5.0 removed SHA-1 key exchange, SHA-1 RSA signatures and
+# GSSAPI, so very old SSH servers stop connecting; upgrade the server or pin paramiko<5.
+# 5.1 negotiates post-quantum mlkem768x25519-sha256 when `cryptography` offers ML-KEM.
 
 # Fabric (pip install fabric) — higher-level SSH
 from fabric import Connection
@@ -128,39 +134,32 @@ group.run("sudo systemctl reload nginx")
 ## 3. Email
 
 ```python
-import smtplib, ssl
-from email.mime.text import MIMEText
-from email.mime.multipart import MIMEMultipart
-from email.mime.base import MIMEBase
-from email import encoders
+import os, smtplib, ssl
+from email.message import EmailMessage
 from pathlib import Path
 
 def send_email(smtp_host, smtp_port, sender, password, recipients,
                subject, body_text, body_html=None, attachments=None):
-    msg = MIMEMultipart("alternative" if body_html else "mixed")
+    msg = EmailMessage()
     msg["Subject"] = subject
     msg["From"] = sender
     msg["To"] = ", ".join(recipients)
 
-    msg.attach(MIMEText(body_text, "plain", "utf-8"))
+    msg.set_content(body_text)
     if body_html:
-        msg.attach(MIMEText(body_html, "html", "utf-8"))
+        msg.add_alternative(body_html, subtype="html")
 
     for attachment in (attachments or []):
-        with attachment.open("rb") as f:
-            part = MIMEBase("application", "octet-stream")
-            part.set_payload(f.read())
-        encoders.encode_base64(part)
-        part.add_header("Content-Disposition", f'attachment; filename="{attachment.name}"')
-        msg.attach(part)
+        msg.add_attachment(attachment.read_bytes(), maintype="application",
+                           subtype="octet-stream", filename=attachment.name)
 
     context = ssl.create_default_context()
     with smtplib.SMTP_SSL(smtp_host, smtp_port, context=context) as server:
         server.login(sender, password)
-        server.sendmail(sender, recipients, msg.as_string())
+        server.send_message(msg)
 
 # Usage
-send_email("smtp.gmail.com", 465, "alerts@example.com", "app_pw",
+send_email("smtp.gmail.com", 465, "alerts@example.com", os.environ["SMTP_PASSWORD"],
            ["ops@example.com"], "Disk alert", "Server web01 critical.",
            attachments=[Path("./report.csv")])
 ```
@@ -187,7 +186,7 @@ def run_scheduler():
 thread = threading.Thread(target=run_scheduler, daemon=True)
 thread.start()
 
-# APScheduler (pip install apscheduler)
+# APScheduler 3.x (pip install "apscheduler<4"; 4.x is a redesign with a different API)
 from apscheduler.schedulers.background import BackgroundScheduler
 from apscheduler.triggers.cron import CronTrigger
 
@@ -215,6 +214,11 @@ def install_cron_job(script_path, cron_schedule="0 * * * *"):
 import pandas as pd
 from pathlib import Path
 
+# pandas 3.x: text columns use the `str` dtype instead of `object`, and Copy-on-Write is
+# always on. Never write through a chained selection; use .loc on the frame itself:
+#   df.loc[df["score"] < 0, "score"] = 0        # works
+#   df["score"][df["score"] < 0] = 0            # does nothing to df
+
 # Reading
 df = pd.read_csv("data.csv", encoding="utf-8")
 df = pd.read_csv("data.csv", dtype={"id": int}, parse_dates=["created_at"], na_values=["", "N/A"])
@@ -231,9 +235,7 @@ combo  = df[(df["status"] == "active") & (df["score"] > 80)]
 # Transformation
 df["score_pct"] = df["score"] / df["score"].max() * 100
 df["name_upper"] = df["name"].str.upper()
-df.dropna(subset=["email"], inplace=True)
-df.fillna({"score": 0}, inplace=True)
-df.rename(columns={"id": "user_id"}, inplace=True)
+df = df.dropna(subset=["email"]).fillna({"score": 0}).rename(columns={"id": "user_id"})
 
 # GroupBy
 summary = df.groupby("department").agg(

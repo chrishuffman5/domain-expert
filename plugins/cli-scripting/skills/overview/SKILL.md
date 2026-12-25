@@ -23,6 +23,7 @@ This skill covers cross-language guidance for command-line interfaces and script
 - "Node.js CLI tool / fetch / stream question" -> `nodejs` skill
 - "AWS CLI command / JMESPath query" -> `aws-cli` skill
 - "Azure CLI (`az`) command" -> `azure-cli` skill
+- "Google Cloud CLI (`gcloud`) command" -> `gcloud` skill
 - "Cloudflare CLI (`cf`) command" -> `cf-cli` skill
 - "kubectl command / debugging a pod" -> `kubectl` skill
 
@@ -120,7 +121,7 @@ command < input.txt              # pipe file to stdin
 # PowerShell: streams are numbered (1=output, 2=error, 3=warning, etc.)
 command > out.txt 2> err.txt
 command *> all.txt               # all streams
-Write-Error "problem" 2> Variable:errs
+Write-Error "problem" 2> Variable:errs   # redirect to a variable: PowerShell 7.6+
 ```
 
 ```python
@@ -167,10 +168,11 @@ done
 
 ```powershell
 # PowerShell: param() block with attributes
+# [CmdletBinding()] supplies -Verbose; declaring your own $Verbose fails with "defined multiple times"
+[CmdletBinding()]
 param(
     [Parameter(Mandatory)][string]$Path,
-    [ValidateSet('csv','json')][string]$Format = 'csv',
-    [switch]$Verbose
+    [ValidateSet('csv','json')][string]$Format = 'csv'
 )
 ```
 
@@ -219,8 +221,8 @@ Pipes connect commands. Each language handles them differently:
 
 ```bash
 # Bash: trap for signals
-trap 'cleanup; exit' INT TERM HUP
-trap cleanup EXIT
+trap cleanup EXIT                        # runs once, also after the exits below
+trap 'exit 130' INT; trap 'exit 143' TERM
 ```
 
 ```powershell
@@ -230,8 +232,8 @@ try { long_operation } finally { cleanup }
 
 ```python
 # Python: signal module
-import signal
-signal.signal(signal.SIGTERM, lambda sig, frame: cleanup())
+import signal, sys
+signal.signal(signal.SIGTERM, lambda sig, frame: sys.exit(143))  # finally/atexit cleanup still runs
 ```
 
 ## Common Pitfalls
@@ -263,17 +265,18 @@ As of 2026-12, scripting languages and CLIs inherit PQC from their runtime's TLS
 
 - Always check the linked library version in the environment that runs the script, not on your laptop.
 - Never hard-code classical-only curve/group/KEX lists in scripts; they silently disable hybrid ML-KEM.
-- See the `python`, `nodejs`, `bash`, `powershell`, `aws-cli`, `azure-cli`, `cf-cli`, and `kubectl` skills for per-tool checks; standards detail lives in the security plugin's `overview` and `pki` skills.
+- See the `python`, `nodejs`, `bash`, `powershell`, `aws-cli`, `azure-cli`, `gcloud`, `cf-cli`, and `kubectl` skills for per-tool checks; standards detail lives in the security plugin's `overview` and `pki` skills.
 
 ## Technology Skills
 
 For deep expertise in a specific technology, read:
 
-- `powershell` skill -- PowerShell 7.4/7.6 LTS: pipelines, modules, remoting, parallel execution
+- `powershell` skill -- PowerShell 7.6 LTS, 7.7 and Windows PowerShell differences (7.4 is past end of support): pipelines, modules, remoting, parallel execution
 - `bash` skill -- Bash 5.x: variables, text processing (grep/sed/awk/jq), process management, networking
-- `python` skill -- Python 3.10-3.14: file ops, subprocess, HTTP/API, argparse, system automation
-- `nodejs` skill -- Node.js 20/22/24/26: file system, child_process, fetch, CLI tool building, npm
+- `python` skill -- Python 3.11-3.15 (3.10 is past end of life): file ops, subprocess, HTTP/API, argparse, system automation
+- `nodejs` skill -- Node.js 22/24/26 (20 is past end of life): file system, child_process, fetch, CLI tool building, npm
 - `aws-cli` skill -- AWS CLI v2: authentication, JMESPath, IAM, S3, Lambda, CloudFormation, and more
 - `azure-cli` skill -- Azure CLI (`az`): authentication, resource groups, VMs, AKS, Key Vault, and more
+- `gcloud` skill -- Google Cloud CLI (`gcloud`): identities, output formats, async operations, per-service commands
 - `cf-cli` skill -- Cloudflare CLI (`cf`) 1.x: authentication, targeting, API commands, projects, CI, Wrangler migration
 - `kubectl` skill -- kubectl: kubeconfig, output formats, workload/networking/RBAC commands, debugging

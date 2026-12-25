@@ -5,7 +5,7 @@
 # Purpose : Parse log files, extract patterns, and generate summary reports
 #           using grep, awk, sed, sort, and uniq.
 # Version : 1.0.0
-# Targets : Bash 4.0+, Linux/macOS
+# Targets : Bash 4.0+, Linux; macOS with a newer Bash than the built-in 3.2
 # Safety  : Read-only. Analyzes logs without modification.
 #
 # Usage:
@@ -15,7 +15,6 @@
 set -euo pipefail
 
 LOG_FILE=""
-OUTPUT_DIR="."
 SINCE=""
 LEVEL_FILTER=""
 TOP_N=10
@@ -25,7 +24,6 @@ usage() {
 Usage: $(basename "$0") [OPTIONS] <logfile>
 
 Options:
-  -o, --output DIR    Output directory (default: .)
   -s, --since HOURS   Only analyze last N hours
   -l, --level LEVEL   Filter by level (ERROR|WARN|INFO)
   -n, --top N         Top entries to show (default: 10)
@@ -36,7 +34,6 @@ EOF
 
 while [[ $# -gt 0 ]]; do
   case $1 in
-    -o|--output)  OUTPUT_DIR="$2"; shift 2 ;;
     -s|--since)   SINCE="$2"; shift 2 ;;
     -l|--level)   LEVEL_FILTER="${2^^}"; shift 2 ;;
     -n|--top)     TOP_N="$2"; shift 2 ;;
@@ -77,7 +74,7 @@ data=$(filter_by_time)
 if [[ -n "$LEVEL_FILTER" ]]; then
   data=$(grep -E "\b${LEVEL_FILTER}\b" <<< "$data" || true)
 fi
-echo "$data" > "$tmpfile"
+if [[ -n "$data" ]]; then printf '%s\n' "$data" > "$tmpfile"; fi
 total=$(wc -l < "$tmpfile")
 
 echo "============================================================"
@@ -92,10 +89,11 @@ echo "============================================================"
 echo ""
 echo "--- Level Summary ---"
 awk '
-  /\bERROR\b/ { err++ }
-  /\bWARN\b/  { warn++ }
-  /\bINFO\b/  { info++ }
-  /\bDEBUG\b/ { dbg++ }
+  # \b means backspace in awk, so spell the word boundaries out
+  /(^|[^A-Za-z_])ERROR([^A-Za-z_]|$)/ { err++ }
+  /(^|[^A-Za-z_])WARN(ING)?([^A-Za-z_]|$)/ { warn++ }
+  /(^|[^A-Za-z_])INFO([^A-Za-z_]|$)/ { info++ }
+  /(^|[^A-Za-z_])DEBUG([^A-Za-z_]|$)/ { dbg++ }
   END {
     printf "  %-8s %d\n", "ERROR",  err+0
     printf "  %-8s %d\n", "WARN",   warn+0
@@ -109,7 +107,7 @@ echo "--- Top Error Messages ($TOP_N) ---"
 grep -E "\bERROR\b" "$tmpfile" 2>/dev/null \
   | sed 's/^[0-9-]* [0-9:]* //' \
   | sed 's/[0-9]\{4,\}/<NUM>/g' \
-  | sort | uniq -c | sort -rn | head -"$TOP_N" \
+  | sort | uniq -c | sort -rn | awk -v n="$TOP_N" 'NR <= n' \
   | awk '{printf "  %5d  %s\n", $1, substr($0, index($0,$2))}' \
   || echo "  (none)"
 
@@ -124,7 +122,7 @@ grep -E "\bERROR\b" "$tmpfile" 2>/dev/null \
 echo ""
 echo "--- Unique IPs ---"
 grep -oE '\b([0-9]{1,3}\.){3}[0-9]{1,3}\b' "$tmpfile" 2>/dev/null \
-  | sort | uniq -c | sort -rn | head -"$TOP_N" \
+  | sort | uniq -c | sort -rn | awk -v n="$TOP_N" 'NR <= n' \
   | awk '{printf "  %5d  %s\n", $1, $2}' \
   || echo "  (none)"
 

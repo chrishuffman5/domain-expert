@@ -22,7 +22,7 @@ p.write_text("hello\n", encoding="utf-8")
 p.mkdir(parents=True, exist_ok=True)
 
 for csv_file in Path("./data").glob("*.csv"): print(csv_file)
-for py_file in Path(".").rglob("**/*.py"): print(py_file)
+for py_file in Path(".").rglob("*.py"): print(py_file)
 for item in Path(".").iterdir():
     if item.is_file(): print(item.name, item.stat().st_size)
 
@@ -77,6 +77,7 @@ with Path("out.csv").open("w", newline="", encoding="utf-8") as f:
 
 ```python
 import json
+from datetime import date, datetime
 config = json.loads(Path("config.json").read_text(encoding="utf-8"))
 Path("out.json").write_text(json.dumps(data, indent=2, sort_keys=True), encoding="utf-8")
 
@@ -211,12 +212,13 @@ class APIClient:
 ## 4. Logging
 
 ```python
-import logging, logging.handlers, json
+import json, logging, logging.handlers
+from datetime import datetime, timezone
 
 # Minimal setup for scripts
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)-8s %(message)s", datefmt="%Y-%m-%d %H:%M:%S")
 log = logging.getLogger(__name__)
-log.info("Started"); log.warning("Disk 80%%"); log.error("DB down")
+log.info("Started"); log.warning("Disk %d%% full", 80); log.error("DB down")
 
 # File + console handler
 def setup_logging(log_file="app.log", level=logging.INFO):
@@ -292,6 +294,7 @@ ips = re.findall(IP_PATTERN, "Hosts: 10.0.0.1 10.0.0.2")
 for m in re.finditer(EMAIL_PATTERN, text): print(m.group())
 
 # Named groups
+# 3.15 adds re.prefixmatch(), a clearer name for match(); match() keeps working
 m = re.match(r"(?P<year>\d{4})-(?P<month>\d{2})-(?P<day>\d{2})", "2024-03-15")
 if m: print(m.groupdict())
 

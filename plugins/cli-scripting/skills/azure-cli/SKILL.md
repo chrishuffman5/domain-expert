@@ -6,7 +6,7 @@ license: MIT
 
 # Azure CLI Expert
 
-This skill covers the Azure CLI (`az`) for managing Azure resources from the command line. It has deep coverage of:
+This skill covers the Azure CLI (`az`) for managing Azure resources from the command line. Commands were parsed with version 2.94.1, the current release on 2026-12-25; run `az version` first, because several commands below changed during 2025 and 2026. It has deep coverage of:
 
 - Authentication (interactive, device code, service principal, managed identity, SSO)
 - Output formats (json, table, tsv, yaml) and JMESPath query language
@@ -55,7 +55,7 @@ az login --use-device-code
 # Service principal
 az login --service-principal --username "$APP_ID" --password "$SP_PASSWORD" --tenant "$TENANT_ID"
 
-# Managed identity
+# Managed identity (user-assigned: add --client-id, --object-id or --resource-id)
 az login --identity
 
 # Switch subscription
@@ -91,7 +91,7 @@ az group delete --name my-rg --yes --no-wait
 ### Virtual Machines
 
 ```bash
-az vm create -g my-rg -n my-vm --image Ubuntu2204 --size Standard_B2s \
+az vm create -g my-rg -n my-vm --image Canonical:ubuntu-24_04-lts:server:latest --size Standard_B2s \
   --admin-username azureuser --ssh-key-values ~/.ssh/id_rsa.pub
 
 az vm list -g my-rg --show-details \
@@ -106,8 +106,9 @@ az vm delete -g my-rg -n my-vm --yes
 
 ```bash
 az storage account create -n mystorageacct -g my-rg -l eastus --sku Standard_LRS
-az storage blob upload -c my-container -f ./file.csv -n reports/file.csv --connection-string "$CONN"
-az storage blob list -c my-container --connection-string "$CONN" --output table
+az storage blob upload --account-name mystorageacct --auth-mode login \
+  -c my-container -f ./file.csv -n reports/file.csv --overwrite
+az storage blob list --account-name mystorageacct --auth-mode login -c my-container --output table
 ```
 
 ### Networking
@@ -123,7 +124,7 @@ az network nsg rule create -g my-rg --nsg-name web-nsg -n AllowHTTP \
 ### AKS
 
 ```bash
-az aks create -g my-rg -n my-aks --node-count 3 --enable-managed-identity --generate-ssh-keys
+az aks create -g my-rg -n my-aks --node-count 3 --generate-ssh-keys
 az aks get-credentials -g my-rg -n my-aks --overwrite-existing
 az aks scale -g my-rg -n my-aks --node-count 5
 ```
@@ -150,11 +151,11 @@ VM creation, AKS scaling, and resource group deletion can take minutes. Use `--n
 **4. Hardcoding storage keys instead of using SAS or RBAC**
 Prefer SAS tokens with expiry or RBAC-based access (Storage Blob Data Contributor role) over shared keys.
 
-**5. Missing --permanent on firewall-like resources**
-Unlike Linux firewalld, Azure NSG rules are always persistent. But forgetting `--output tsv` in variable capture adds headers/formatting.
+**5. Capturing values without `--output tsv`**
+The default JSON output keeps the quotes, so `RG_ID=$(az group show ... --query id)` holds `"/subscriptions/..."` and later commands fail. Always add `--output tsv` when capturing.
 
-**6. Using `az resource show` for existence checks without suppressing errors**
-Always redirect stderr: `az group show --name "$RG" &>/dev/null`
+**6. Treating every failed `show` as "does not exist"**
+`show` commands exit with 3 when the resource is missing and 1 for other errors such as an expired login. Create only on 3; `references/patterns.md` has the function.
 
 **7. Not using `--query` for variable capture**
 Parsing JSON with jq works but `--query` with `--output tsv` is faster and requires no extra tool.
@@ -168,17 +169,26 @@ Creating an NSG and adding rules is not enough. Use `az network vnet subnet upda
 **10. Not tagging resources**
 Tags enable cost tracking, automation (batch delete by tag), and ownership. Always tag with at least `env` and `owner`.
 
+**11. Filtering `az vm list` on `powerState` without `--show-details`**
+The field is only filled in with `--show-details` (`-d`). Without it the filter matches nothing and the script silently does no work.
+
+**12. Running automation as a user account**
+Microsoft has been enforcing MFA since October 2025 on user accounts that create, update or delete through the Azure CLI. Use a managed identity, or a service principal with a federated credential; workload identities are not affected.
+
+**13. Hardcoding versions that expire**
+Discover them instead: `az aks get-versions -l eastus`, `az webapp list-runtimes`, `az functionapp list-flexconsumption-runtimes -l eastus`.
+
 ## Official Vendor Sources
 Cite and fetch only these domains for Azure CLI; anything else needs owner vetting.
 - Vendor: Microsoft
-- Domains: `learn.microsoft.com`
-- Key pages: https://learn.microsoft.com/en-us/cli/azure/msal-based-azure-cli?view=azure-cli-latest, https://learn.microsoft.com/en-us/cli/azure/install-azure-cli-windows?view=azure-cli-latest, https://learn.microsoft.com/en-us/cli/azure/release-notes-azure-cli?view=azure-cli-latest
+- Domains: `learn.microsoft.com`, `github.com/Azure`
+- Key pages: https://learn.microsoft.com/en-us/cli/azure/msal-based-azure-cli?view=azure-cli-latest, https://learn.microsoft.com/en-us/cli/azure/install-azure-cli-windows?view=azure-cli-latest, https://learn.microsoft.com/en-us/cli/azure/release-notes-azure-cli?view=azure-cli-latest, https://learn.microsoft.com/en-us/entra/identity/authentication/concept-mandatory-multifactor-authentication
 
 ## Post-Quantum Cryptography (PQC)
 
 As of 2026-12, no PQC support or roadmap for Azure CLI was found in Microsoft's documentation. `az` is a Python application: its TLS to Azure endpoints comes from the bundled Python's OpenSSL, which negotiates hybrid `X25519MLKEM768` only when that OpenSSL is 3.5+ and the Azure endpoint supports it.
 
-- Always keep `az` current (`az upgrade`) and check `az version`; the bundled Python/OpenSSL changes with CLI releases.
+- Always keep `az` current (`az upgrade`) and check `az --version`, which also prints the Python version; the bundled Python/OpenSSL changes with CLI releases.
 - Never pass secrets on the command line or log `--debug` output; that is the larger exposure today.
 - Keep Key Vault keys as the signing/wrapping source so algorithm changes happen server-side; see the `python` skill for how to check the linked OpenSSL.
 

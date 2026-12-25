@@ -89,26 +89,26 @@ done
 [[ -n "$ENDPOINT" ]]  || { echo "Error: --endpoint required" >&2; usage 1; }
 
 # ── Build curl args ──────────────────────────────────────────────────────────
+# Fills the global CURL_ARGS array, so values may contain newlines.
 build_curl_args() {
   local url="$1"
-  local -a args=(-s -S -w "\n%{http_code}" --max-time 30)
+  CURL_ARGS=(-s -S -w "\n%{http_code}" --max-time 30)
 
   # Auth
-  [[ -n "$TOKEN" ]]  && args+=(-H "Authorization: Bearer $TOKEN")
-  [[ -n "$API_KEY" ]] && args+=(-H "X-API-Key: $API_KEY")
+  [[ -n "$TOKEN" ]]  && CURL_ARGS+=(-H "Authorization: Bearer $TOKEN")
+  [[ -n "$API_KEY" ]] && CURL_ARGS+=(-H "X-API-Key: $API_KEY")
 
   # Headers
-  args+=(-H "Accept: application/json")
-  args+=(-H "User-Agent: BashAPIClient/1.0")
+  CURL_ARGS+=(-H "Accept: application/json")
+  CURL_ARGS+=(-H "User-Agent: BashAPIClient/1.0")
 
   # Method and body
-  args+=(-X "$METHOD")
+  CURL_ARGS+=(-X "$METHOD")
   if [[ -n "$DATA" ]]; then
-    args+=(-H "Content-Type: application/json" -d "$DATA")
+    CURL_ARGS+=(-H "Content-Type: application/json" -d "$DATA")
   fi
 
-  args+=("$url")
-  printf '%s\n' "${args[@]}"
+  CURL_ARGS+=("$url")
 }
 
 # ── Request with retry ───────────────────────────────────────────────────────
@@ -118,14 +118,12 @@ do_request() {
   local response http_code body delay
 
   while true; do
-    ((attempt++))
+    attempt=$((attempt + 1))
     $VERBOSE && echo "[DEBUG] $METHOD $url (attempt $attempt)" >&2
 
-    # Read curl args into array
-    local -a curl_args=()
-    while IFS= read -r arg; do curl_args+=("$arg"); done < <(build_curl_args "$url")
-
-    response=$(curl "${curl_args[@]}" 2>/dev/null) || true
+    build_curl_args "$url"
+    # curl reports connection errors on stderr; the status code is then 000
+    response=$(curl "${CURL_ARGS[@]}") || true
     http_code=$(echo "$response" | tail -1)
     body=$(echo "$response" | sed '$d')
 
@@ -138,7 +136,7 @@ do_request() {
     fi
 
     # Retry on transient errors
-    if [[ "$http_code" =~ ^(429|500|502|503|504)$ ]] && ((attempt < MAX_RETRIES)); then
+    if [[ "$http_code" =~ ^(000|429|500|502|503|504)$ ]] && ((attempt < MAX_RETRIES)); then
       delay=$((RETRY_DELAY * attempt))
       echo "[WARN] HTTP $http_code, retrying in ${delay}s..." >&2
       sleep "$delay"
@@ -179,7 +177,7 @@ do_paginated() {
       break
     fi
 
-    ((page++))
+    page=$((page + 1))
   done
 
   echo "$all_items"
@@ -193,7 +191,11 @@ else
 fi
 
 # ── Apply jq filter and output ───────────────────────────────────────────────
-output=$(echo "$result" | jq "$JQ_FILTER" 2>/dev/null || echo "$result")
+if jq -e . >/dev/null 2>&1 <<< "$result"; then
+  output=$(jq "$JQ_FILTER" <<< "$result")   # a bad filter fails loudly
+else
+  output="$result"                          # not JSON: pass through
+fi
 
 if [[ -n "$OUTPUT_FILE" ]]; then
   mkdir -p "$(dirname "$OUTPUT_FILE")"

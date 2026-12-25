@@ -17,6 +17,7 @@ kubectl apply -f deployment.yaml --dry-run=server
 # Diff local manifest against live state
 kubectl diff -f deployment.yaml
 kubectl diff -f ./k8s/
+# Exit codes: 0 = no differences, 1 = differences, >1 = error
 ```
 
 ---
@@ -30,10 +31,14 @@ kubectl create -f resource.yaml
 # apply: create or update (idempotent, tracks changes)
 kubectl apply -f resource.yaml
 
-# Force apply (delete and recreate if needed)
+# Server-side apply (field ownership tracked by the API server)
+kubectl apply --server-side -f resource.yaml
+
+# Force apply (deletes and recreates the object, which causes downtime)
 kubectl apply -f resource.yaml --force
 
-# Apply with pruning (delete resources removed from directory)
+# Apply with pruning (still alpha: it can delete more or less than you expect;
+# preview with --dry-run=server, or let a GitOps tool own pruning)
 kubectl apply -f ./k8s/ --prune -l app=my-app
 ```
 
@@ -50,6 +55,10 @@ kubectl wait deployment my-app --for=condition=Available --timeout=120s
 
 # Job complete
 kubectl wait job my-job --for=condition=Complete --timeout=300s
+
+# Any field, or creation
+kubectl wait pod/my-pod --for=jsonpath='{.status.phase}'=Running --timeout=60s
+kubectl wait secret/my-secret --for=create --timeout=30s
 
 # Pod deleted
 kubectl wait pod my-pod --for=delete --timeout=30s
@@ -101,7 +110,7 @@ kubectl delete pods -l app=my-app
 kubectl delete pods --field-selector=status.phase=Failed -A
 
 # Delete completed jobs
-kubectl delete jobs --field-selector=status.completionTime!= -n my-ns
+kubectl delete jobs --field-selector=status.successful=1 -n my-ns
 
 # Label multiple pods
 kubectl label pods -l app=nginx tier=frontend
@@ -116,7 +125,7 @@ kubectl scale deployment --all --replicas=0 -n staging
 # Get all images running in cluster
 kubectl get pods -A -o jsonpath='{range .items[*]}{range .spec.containers[*]}{.image}{"\n"}{end}{end}' | sort -u
 
-# Get all resources
+# Get common resources ("all" leaves out ConfigMaps, Secrets, Ingresses, CRDs and more)
 kubectl get all -A
 ```
 
@@ -182,11 +191,10 @@ kubectl rollout status deployment/my-app -n "$NS" --timeout=5m
 
 # Apply and verify
 kubectl apply -f deployment.yaml
-kubectl rollout status deployment/my-app --timeout=5m
-if [[ $? -eq 0 ]]; then
+if kubectl rollout status deployment/my-app --timeout=5m; then   # works with set -e
   echo "Deployment successful"
 else
   echo "Deployment failed, rolling back"
-  kubectl rollout undo deployment/my-app
+  kubectl rollout undo deployment/my-app   # then fix the manifest, or the next apply repeats the failure
 fi
 ```

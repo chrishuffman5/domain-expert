@@ -17,13 +17,13 @@
 
 ## Post-quantum status
 
-- PowerShell 7.6 runs on .NET 10, which adds `MLKem`, `MLDsa`, `SlhDsa` (and `CompositeMLDsa`); `MLDsa`/`SlhDsa` are `[Experimental]` (SYSLIB5006). Available where the system crypto library is OpenSSL 3.5+ or Windows CNG with PQC support; check `[System.Security.Cryptography.MLKem]::IsSupported`.
+- PowerShell 7.6 runs on .NET 10 (7.7 on .NET 11), which adds `MLKem`, `MLDsa`, `SlhDsa` (and `CompositeMLDsa`); `MLDsa`/`SlhDsa` are `[Experimental]` (SYSLIB5006). Available where the system crypto library is OpenSSL 3.5+ or Windows CNG with PQC support; check `[System.Security.Cryptography.MLKem]::IsSupported`.
 - TLS: hybrid ML-KEM on Linux needs system OpenSSL 3.5+. On Windows, SChannel ML-KEM groups (`x25519_mlkem768`, `secp256r1_mlkem768`, `secp384r1_mlkem1024`) are off by default.
 - AWS Tools for Windows PowerShell: AWS has no plans to support PQ TLS.
 
 ## Actions
 
-1. Move scripts to PowerShell 7.6 (.NET 10); check `IsSupported` before using PQC classes.
+1. Move scripts to PowerShell 7.6 LTS or 7.7; 7.4 and 7.5 have been out of support since 2026-11-10; check `IsSupported` before using PQC classes.
 2. Never store credentials as `Export-Clixml`/`SecureString` files on Linux/macOS; use a vault (Key Vault, OS keychain) via SecretManagement or a managed identity.
 3. Remove hard-coded `SecurityProtocol = Tls12` in new code so TLS 1.3 (and hybrid groups) can negotiate.
 4. Enable SChannel ML-KEM groups on Windows only after compatibility testing; see the `os:windows-server` / `os:windows-client` skills.

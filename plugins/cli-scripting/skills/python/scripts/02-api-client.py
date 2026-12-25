@@ -6,7 +6,7 @@ Python - REST API Client
 Purpose : Generic REST API client with auth, pagination, retry, and
           rate limiting. Includes GitHub API example subclass.
 Version : 1.0.0
-Targets : Python 3.10+
+Targets : Python 3.11+
 Requires: requests (pip install requests)
 Safety  : Read-only by default (GET). Other methods require explicit use.
 
@@ -83,10 +83,10 @@ class APIClient:
         return self._request("POST", path, json=body).json()
 
     def paginate(self, path: str, per_page: int = 100,
-                 items_key: str | None = None) -> Iterator[Any]:
+                 items_key: str | None = None, **params: Any) -> Iterator[Any]:
         page = 1
         while True:
-            data = self.get(path, page=page, per_page=per_page)
+            data = self.get(path, page=page, per_page=per_page, **params)
             items = data if isinstance(data, list) else data.get(items_key or "data", [])
             if not items:
                 break
@@ -117,7 +117,7 @@ class GitHubAPIClient(APIClient):
         return self.get(f"/repos/{owner}/{repo}")
 
     def list_issues(self, owner: str, repo: str, state: str = "open") -> list[dict]:
-        return list(self.paginate(f"/repos/{owner}/{repo}/issues"))
+        return list(self.paginate(f"/repos/{owner}/{repo}/issues", state=state))
 
     def rate_limit(self) -> dict:
         return self.get("/rate_limit")

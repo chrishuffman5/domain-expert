@@ -4,7 +4,7 @@
 //
 // Purpose : Generate a system info report using node:os, node:fs, process
 // Version : 1.0.0
-// Targets : Node.js 20+
+// Targets : Node.js 22+
 // Safety  : Read-only. No modifications to system configuration.
 //
 // Usage:

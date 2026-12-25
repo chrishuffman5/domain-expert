@@ -19,7 +19,7 @@
 ## Post-quantum status
 
 - Inherited entirely from the tools: OpenSSL 3.5+ includes `X25519MLKEM768` in its default groups, so `curl`/`openssl` built on it negotiate hybrid TLS when the server supports it.
-- OpenSSH 10.0+ uses `mlkem768x25519-sha256` as the default key exchange.
+- OpenSSH 10.0+ uses `mlkem768x25519-sha256` as the default key exchange. OpenSSH 10.1+ also warns when a connection has no post-quantum key exchange (`WarnWeakCrypto` in `ssh_config`); treat the warning as a server to upgrade, not as noise to disable.
 - Scripts that pin classical-only `KexAlgorithms` or `--curves` remove the hybrid.
 
 ## Actions

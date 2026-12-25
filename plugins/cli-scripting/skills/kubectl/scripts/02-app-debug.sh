@@ -6,7 +6,7 @@
 #           status, pod states, container logs, events, service/endpoints,
 #           and network connectivity.
 # Version : 1.0.0
-# Targets : Kubernetes 1.24+
+# Targets : Kubernetes 1.35+ (supported releases)
 # Safety  : Read-only except for temporary net-test pods (auto-deleted).
 #
 # Usage:
@@ -119,7 +119,7 @@ echo "$PODS" | while IFS= read -r POD; do
     | tail -20 | sed 's/^/    /' || echo "    (no logs available)"
 
   # Previous logs if available
-  if kubectl logs "$POD" -n "$NAMESPACE" --previous --tail=1 2>/dev/null | grep -q .; then
+  if [[ -n "$(kubectl logs "$POD" -n "$NAMESPACE" --previous --tail=1 2>/dev/null)" ]]; then
     echo ""
     echo "  Previous container logs (crash/restart):"
     kubectl logs "$POD" -n "$NAMESPACE" --previous --tail=20 2>/dev/null \
@@ -141,7 +141,7 @@ echo "  SERVICE AND ENDPOINTS"
 echo "$SEP"
 if kubectl get service "$APP_NAME" -n "$NAMESPACE" 2>/dev/null; then
   echo ""
-  kubectl get endpoints "$APP_NAME" -n "$NAMESPACE" 2>/dev/null || true
+  kubectl get endpointslices -l "kubernetes.io/service-name=$APP_NAME" -n "$NAMESPACE" 2>/dev/null || true
 else
   echo "  No service named '${APP_NAME}' found."
   SERVICES=$(kubectl get services -n "$NAMESPACE" -l "$SELECTOR" --no-headers 2>/dev/null || true)
@@ -162,8 +162,8 @@ SVC_PORT=$(kubectl get service "$APP_NAME" -n "$NAMESPACE" \
 if [[ -n "$SVC_PORT" ]]; then
   echo "  Testing: http://${APP_NAME}.${NAMESPACE}.svc.cluster.local:${SVC_PORT}"
   if kubectl run "net-test-$(date +%s)" \
-    --image=busybox:1.28 \
-    --rm --restart=Never \
+    --image=busybox \
+    --attach --rm --restart=Never --pod-running-timeout=30s \
     -n "$NAMESPACE" \
     --timeout=30s \
     -- wget -qO- --timeout=5 "http://${APP_NAME}.${NAMESPACE}.svc.cluster.local:${SVC_PORT}/" \

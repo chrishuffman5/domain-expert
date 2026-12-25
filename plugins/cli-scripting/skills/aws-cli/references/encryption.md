@@ -14,12 +14,12 @@
 
 - All traffic to AWS endpoints is HTTPS/TLS by default; nothing to enable. AWS requires TLS 1.2 and recommends TLS 1.3.
 - The only off-switch is `--no-verify-ssl` (disables certificate verification per command). Never use it in scripts; set `ca_bundle` / `AWS_CA_BUNDLE` for private CAs instead.
-- TLS library: AWS CLI v2 installers bundle their own Python and OpenSSL. The Linux installer bundles OpenSSL 3.5.6 from v2.34.54. On macOS, PQ needs the Homebrew-installed CLI with Homebrew OpenSSL 3.5+. A pip-installed or v1 CLI uses whatever OpenSSL its Python links (see the `python` skill).
+- TLS library: AWS CLI v2 installers bundle their own Python and OpenSSL. The Linux installer bundles OpenSSL 3.5.6 from v2.34.54; v2.38.5 moved "all installers" to 3.5.9 (AWS CLI changelog). On macOS, PQ needs the Homebrew-installed CLI with Homebrew OpenSSL 3.5+. A pip-installed or v1 CLI uses whatever OpenSSL its Python links (see the `python` skill).
 
 ## Post-quantum status
 
 - AWS CLI v2.34.54+ on Linux: hybrid `X25519MLKEM768` is enabled and preferred by default.
-- macOS: Homebrew CLI plus Homebrew `openssl@3` at 3.5+. Windows installer: not covered by the AWS PQ TLS guide.
+- macOS: Homebrew CLI plus Homebrew `openssl@3` at 3.5+. Windows installer: not covered by the AWS PQ TLS guide, but the changelog says that every installer has OpenSSL 3.5.9 from v2.38.5.
 - The endpoint must also offer ML-KEM (KMS, ACM, Secrets Manager do; S3 endpoints since 2025-11-19).
 - AWS Tools for Windows PowerShell: AWS has no plans to support PQ TLS.
 
@@ -33,11 +33,12 @@
 
 ## Verification gaps
 
-- Windows AWS CLI installer's bundled OpenSSL version: not stated in the AWS PQ TLS guide as of 2026-12-05 [UNVERIFIED].
+- Windows and macOS installers carry OpenSSL 3.5.9 from v2.38.5 (changelog), but a hybrid handshake from them was not tested [UNVERIFIED].
 - Encryption of the SSO / `aws login` token cache: not stated on the pages read.
 
 ## Sources
 
 - https://docs.aws.amazon.com/sdkref/latest/guide/pqtls-details.html (fetched 2026-12-05)
+- https://github.com/aws/aws-cli/blob/v2/CHANGELOG.rst (read 2026-12-25)
 - https://docs.aws.amazon.com/cli/latest/userguide/data-protection.html (fetched 2026-12-05)
 - https://docs.aws.amazon.com/cli/latest/userguide/cli-configure-files.html (cited in `auth.md`, fetched 2026-08-08)

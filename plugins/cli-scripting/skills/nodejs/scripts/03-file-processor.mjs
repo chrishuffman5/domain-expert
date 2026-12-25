@@ -5,7 +5,7 @@
 // Purpose : CSV-to-JSON transformer with streaming, filtering, and statistics.
 //           Creates a sample CSV if the input file does not exist.
 // Version : 1.0.0
-// Targets : Node.js 20+
+// Targets : Node.js 22+
 // Safety  : Creates sample.csv only if missing. Writes to --output path.
 //
 // Usage:

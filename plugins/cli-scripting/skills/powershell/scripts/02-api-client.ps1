@@ -73,7 +73,7 @@ function Invoke-WithRetry {
             $code = $_.Exception.Response?.StatusCode.value__
             if ($attempt -ge $Max -or $code -notin @(429, 500, 502, 503, 504)) { throw }
             $wait = if ($code -eq 429) {
-                [int]($_.Exception.Response.Headers['Retry-After'] ?? ($Delay * $attempt))
+                [int]($_.Exception.Response.Headers.RetryAfter?.Delta?.TotalSeconds ?? ($Delay * $attempt))
             } else { $Delay * $attempt }
             Write-Warning "Attempt $attempt/$Max failed (HTTP $code). Retrying in ${wait}s..."
             Start-Sleep -Seconds $wait
@@ -106,22 +106,20 @@ function Invoke-PaginatedRequest([string]$BasePath) {
         $params['per_page'] = $PageSize
         $uri = Build-Uri $BaseUri $BasePath $params
 
-        Write-Verbose "Page $page: $uri"
+        Write-Verbose "Page ${page}: $uri"
         $response = Invoke-WithRetry -Action {
             Invoke-WebRequest -Uri $uri -Headers $headers -Method GET
         } -Max $MaxRetries -Delay $RetryDelay
 
-        $data = $response.Content | ConvertFrom-Json
-        if ($data -is [array]) { $allItems.AddRange($data) }
-        else { $allItems.Add($data) }
+        $data = @($response.Content | ConvertFrom-Json)
+        foreach ($item in $data) { $allItems.Add($item) }
 
-        # Check Link header for next page
-        $linkHeader = $response.Headers['Link']
-        $hasNext = $linkHeader -and $linkHeader -match 'rel="next"'
+        # Link header is parsed into RelationLink; 'next' is absent on the last page
+        $hasNext = $response.RelationLink.ContainsKey('next')
 
         $page++
         Write-Verbose "  Retrieved $($data.Count) items (total: $($allItems.Count))"
-    } while ($hasNext -and $page -le $MaxPages -and $data.Count -eq $PageSize)
+    } while ($hasNext -and $page -le $MaxPages)
 
     return $allItems
 }

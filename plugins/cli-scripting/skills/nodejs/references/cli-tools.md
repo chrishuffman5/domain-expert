@@ -16,7 +16,7 @@ Dense reference for building CLI tools, output formatting, shell integration, an
   "bin": {
     "mytool": "./bin/index.mjs"
   },
-  "engines": { "node": ">=20" }
+  "engines": { "node": ">=22" }
 }
 ```
 
@@ -46,7 +46,9 @@ npm unlink -g my-cli-tool   # unlink when done
 // package.json: "type": "module"
 import fs from 'node:fs/promises';
 export function helper() {}
+```
 
+```js
 // CJS (legacy)
 // package.json: no "type" or "type": "commonjs"
 const fs = require('fs').promises;
@@ -62,7 +64,7 @@ module.exports = { helper };
 
 ## Argument Parsing
 
-### Built-in parseArgs (node:util — stable since Node 18.11)
+### Built-in parseArgs (node:util — stable since Node 20)
 
 ```js
 import { parseArgs } from 'node:util';
@@ -151,7 +153,7 @@ const positionals = [];
 for (let i = 0; i < args.length; i++) {
   if (args[i].startsWith('--')) {
     const [key, val] = args[i].slice(2).split('=');
-    flags[key] = val ?? (args[i + 1]?.startsWith('-') ? true : args[++i]);
+    flags[key] = val ?? ((args[i + 1] ?? '-').startsWith('-') ? true : args[++i]);
   } else if (args[i].startsWith('-')) {
     flags[args[i].slice(1)] = true;
   } else {
@@ -178,7 +180,11 @@ import pc from 'picocolors';
 console.log(pc.green('Done'));
 console.log(`${pc.red('X')} ${pc.bold('Failed')}: ${message}`);
 
-// Both respect NO_COLOR env var automatically
+// Built in, no dependency (Node 20.12+)
+import { styleText } from 'node:util';
+console.log(styleText(['red', 'bold'], 'Error:'), message);
+
+// chalk and picocolors respect the NO_COLOR env var
 ```
 
 ### Spinners — ora
@@ -268,14 +274,15 @@ bar.stop();
 ### execa — Better child_process
 
 ```js
-import { execa, execaCommand } from 'execa';
+import { execa, $ } from 'execa';   // execa 10, needs Node 22+
 
 // Simple command
 const { stdout } = await execa('git', ['log', '--oneline', '-5']);
 console.log(stdout);
 
-// Shell-style string
-const { stdout: out } = await execaCommand('ls -la | grep .js');
+// Template string; arguments are escaped and no shell is involved
+const { stdout: out } = await $`ls -la`.pipe`grep .js`;
+// execaCommand() was removed: use $`...` or parseCommandString()
 
 // Pipe output to process
 await execa('npm', ['install'], { stdio: 'inherit' });
@@ -346,7 +353,7 @@ npm init @scope/package        # scoped init template
 # Install
 npm install lodash                  # runtime dep
 npm install -D typescript tsx       # dev dep
-npm install -g npm@latest           # global
+npm install -g npm@11               # global; @latest installs npm 12 (see below)
 npm install --save-exact axios      # pin exact version
 npm ci                              # clean install from lockfile (CI)
 
@@ -357,7 +364,7 @@ npm exec -- tsc --version           # run local bin
 
 # npx — run without installing
 npx cowsay hello
-npx -y create-turbo@latest my-app   # auto-yes
+npx -y create-vite@latest my-app    # auto-yes
 
 # Workspaces
 npm init -w packages/core           # create workspace package
@@ -392,7 +399,7 @@ engine-strict=true
     "lint":       "eslint src",
     "test":       "node --test",
     "test:watch": "node --test --watch",
-    "prepublish": "npm run build"
+    "prepublishOnly": "npm run build"
   }
 }
 ```
@@ -401,9 +408,9 @@ engine-strict=true
 
 ```bash
 npx cowsay "hello"               # download + run
-npx ts-node script.ts
-npx --yes create-react-app my-app
-npx commander@11 --help          # specific version
+node script.ts                   # no ts-node needed (Node 22.18+)
+npm create vite@latest my-app    # scaffold a project
+npx semver@7 1.2.3 -r '^1.0.0'   # specific version
 ```
 
 ### Publishing to npm
@@ -415,14 +422,26 @@ npm version patch                # bump patch, creates git tag
 npm publish
 ```
 
+In CI, prefer trusted publishing (OpenID Connect) over a stored token. It works from GitHub Actions, GitLab CI/CD and CircleCI hosted runners, and needs npm 11.5.1+ and Node 22.14+. See https://docs.npmjs.com/trusted-publishers.
+
+### npm 11 and npm 12
+
+Node 24 and 26 bundle npm 11. npm 12 (12.0.0 on 2026-07-08, latest 12.2.3) needs Node 22.22.2+, 24.15+ or 26+, and changes defaults that break scripts:
+
+- Dependency lifecycle scripts (`preinstall`, `install`, `postinstall`) are blocked until approved in the `allowScripts` field of `package.json`. Use `npm install-scripts` to list and approve them. Packages with native builds need this.
+- Git and remote-URL dependencies are refused by default (`allow-git` and `allow-remote` are `none`).
+- Unknown command-line flags are errors, not warnings.
+- `npm adduser`, `npm shrinkwrap` and `npm star` are gone; use `npm login` and `package-lock.json`.
+- `npm view --json` always returns an array, and the `npm pack`/`npm publish` JSON output changed. Re-test anything that parses them.
+
 ---
 
 ## Key Package Summary
 
 | Purpose | Package | Notes |
 |---|---|---|
-| Arg parsing | `commander`, `yargs`, `meow` | `parseArgs` is built-in since 18.3 |
-| Colors | `chalk`, `picocolors` | picocolors is smaller/faster |
+| Arg parsing | `commander`, `yargs`, `meow` | `parseArgs` is built in. commander 15 and yargs 18 load as ES modules |
+| Colors | `chalk`, `picocolors` | picocolors is smaller/faster; `util.styleText` is built in |
 | Spinners | `ora` | Elegant terminal spinners |
 | Tables | `cli-table3` | Terminal tables |
 | Boxes | `boxen` | Terminal boxes |

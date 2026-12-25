@@ -10,33 +10,41 @@ Authentication, output formats, JMESPath queries, configuration, extensions, and
 ```bash
 az login                                    # opens browser
 az login --use-device-code                  # headless/SSH — prints code for browser
+az login --skip-subscription-discovery --tenant "$TENANT_ID"   # skip listing every subscription
 ```
 
 ### Service Principal
 ```bash
 # Password-based
-az login --service-principal --username "http://my-sp" --password "$SP_PASSWORD" --tenant "$TENANT_ID"
+az login --service-principal --username "$APP_ID" --password "$SP_PASSWORD" --tenant "$TENANT_ID"
 
 # Certificate-based
 az login --service-principal --username "$APP_ID" --certificate /path/to/cert.pem --tenant "$TENANT_ID"
+
+# Federated token (OIDC from the CI system, no stored secret)
+az login --service-principal --username "$APP_ID" --tenant "$TENANT_ID" --federated-token "$OIDC_TOKEN"
 ```
 
 ### Managed Identity
 ```bash
-az login --identity                          # system-assigned
-az login --identity --username "$CLIENT_ID"  # user-assigned
+az login --identity                           # system-assigned
+az login --identity --client-id "$CLIENT_ID"  # user-assigned; or --object-id / --resource-id
 ```
+`--username` no longer selects a user-assigned identity (removed in 2.73.0).
+
+User accounts need MFA to create, update or delete resources through the CLI (enforcement began October 2025), so unattended jobs must sign in with a managed identity or service principal.
 
 ### Create Service Principal
 ```bash
 # Contributor on subscription
 az ad sp create-for-rbac --name "deploy-sp" --role Contributor \
-  --scopes "/subscriptions/$SUBSCRIPTION_ID" --sdk-auth
+  --scopes "/subscriptions/$SUBSCRIPTION_ID" --json-auth    # replaces the deprecated --sdk-auth
 
 # Scoped to resource group
 az ad sp create-for-rbac --name "rg-sp" --role Contributor \
   --scopes "/subscriptions/$SUBSCRIPTION_ID/resourceGroups/my-rg"
 ```
+The output holds a client secret. For CI, prefer a federated credential: `az ad app federated-credential create --id "$APP_ID" --parameters credential.json`.
 
 ### Subscription Management
 ```bash
@@ -89,7 +97,7 @@ az vm list --query "[].{Name:name, RG:resourceGroup, Location:location}" --outpu
 
 # Filter array
 az vm list --query "[?location=='eastus']" --output table
-az vm list --query "[?powerState=='VM running']" --output table
+az vm list --show-details --query "[?powerState=='VM running']" --output table   # powerState needs --show-details
 
 # Filter + project
 az vm list --query "[?location=='eastus'].{Name:name, Size:hardwareProfile.vmSize}" --output table
@@ -159,15 +167,30 @@ az extension list-available --query "[?contains(name,'container')]" --output tab
 ```
 
 ### Global Flags (All Commands)
-```bash
+```text
 --subscription          # override active subscription
---resource-group / -g   # target resource group
---location / -l         # Azure region
 --output / -o           # output format
 --query                 # JMESPath query
---verbose               # show HTTP requests
---debug                 # full debug output
---no-wait               # return immediately (async)
+--verbose               # more logging
+--debug                 # full debug output, including HTTP requests (may expose secrets)
 --only-show-errors      # suppress warnings
 --help / -h             # help text
 ```
+
+Common but not global: `--resource-group/-g`, `--location/-l`, `--name/-n`, `--no-wait`, `--yes/-y`. Check `az <command> --help` before relying on them; for example, `az aks nodepool delete` rejects `--yes`.
+
+---
+
+## Changes in Recent Releases
+
+| Version | Change |
+|---|---|
+| 2.73.0 | `az login --identity --username` removed; use `--client-id`, `--object-id` or `--resource-id` |
+| 2.80.0 | `az postgres flexible-server create` has no default `--version`; pass one |
+| 2.87.0 | `az vm create` default size is `Standard_D2s_v5` (was `Standard_DS1_v2`) |
+| 2.87.0 | PostgreSQL: `--high-availability` replaced by `--zonal-resiliency`; `create` no longer creates VNets, subnets or private DNS zones; `db create` takes `--name` for the database |
+| 2.87.0 | `az webapp list-runtimes` returns objects (`os`, `runtime`, `version`, `config`, `support`, `end_of_life`); `--linux` removed |
+| 2.93.0 | `az webapp up` deprecated; the `config` value in `list-runtimes` uses `:` instead of `|` |
+| 2.94.0 | `az containerapp env create` sends logs to `azure-monitor` by default (was `log-analytics`) |
+
+Pin the CLI version in CI images and read the release notes before raising it.

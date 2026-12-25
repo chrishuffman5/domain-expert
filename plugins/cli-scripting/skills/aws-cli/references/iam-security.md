@@ -116,7 +116,7 @@ Reviews up to **90 days** of CloudTrail history for one IAM user or role and dra
 JOB=$(aws accessanalyzer start-policy-generation \
   --policy-generation-details '{"principalArn":"arn:aws:iam::111122223333:role/Admin"}' \
   --cloud-trail-details file://trail.json \
-  --query jobId -o text)
+  --query jobId --output text)
 
 aws accessanalyzer get-generated-policy --job-id "$JOB" \
   --include-resource-placeholders          # emits arn:aws:s3:::${BucketName}-style placeholders to fill in
@@ -141,7 +141,7 @@ aws accessanalyzer cancel-policy-generation --job-id "$JOB"
 
 ```bash
 aws iam generate-credential-report                    # STARTED | INPROGRESS | COMPLETE
-aws iam get-credential-report --query Content -o text | base64 -d > report.csv
+aws iam get-credential-report --query Content --output text | base64 -d > report.csv
 ```
 
 One report per account; regenerating overwrites it. **4-hour cache**: a generation request within 4 hours of the last one returns the existing report instead of a fresh one.
@@ -158,7 +158,7 @@ Finer-grained than the credential report, and applies to users, groups, roles, a
 
 ```bash
 JOB=$(aws iam generate-service-last-accessed-details --arn "$ARN" \
-  --granularity ACTION_LEVEL --query JobId -o text)
+  --granularity ACTION_LEVEL --query JobId --output text)
 aws iam get-service-last-accessed-details --job-id "$JOB"                 # poll JobStatus
 aws iam get-service-last-accessed-details-with-entities --job-id "$JOB" --service-namespace s3
 aws iam list-policies-granting-service-access --arn "$ARN" --service-namespaces s3

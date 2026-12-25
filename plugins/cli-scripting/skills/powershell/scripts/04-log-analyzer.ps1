@@ -42,7 +42,7 @@ $ErrorActionPreference = 'Stop'
 Write-Verbose "Analyzing: $LogFile"
 
 # ── Parse log entries ────────────────────────────────────────────────────────
-$rawLines = Get-Content $LogFile
+$rawLines = @(Get-Content $LogFile)
 Write-Verbose "Total lines: $($rawLines.Count)"
 
 $entries = [System.Collections.Generic.List[PSCustomObject]]::new()
@@ -66,13 +66,13 @@ Write-Verbose "Parsed entries: $($entries.Count) of $($rawLines.Count) lines"
 if ($Since -gt 0) {
     $cutoff = (Get-Date).AddHours(-$Since)
     $before = $entries.Count
-    $entries = [System.Collections.Generic.List[PSCustomObject]]($entries | Where-Object { $_.Timestamp -ge $cutoff })
+    $entries = [System.Collections.Generic.List[PSCustomObject]]@($entries | Where-Object { $_.Timestamp -ge $cutoff })
     Write-Verbose "Time filter (last ${Since}h): $($entries.Count) entries (removed $($before - $entries.Count))"
 }
 
 # ── Filter by level ──────────────────────────────────────────────────────────
 if ($Level) {
-    $entries = [System.Collections.Generic.List[PSCustomObject]]($entries | Where-Object { $_.Level -eq $Level })
+    $entries = [System.Collections.Generic.List[PSCustomObject]]@($entries | Where-Object { $_.Level -eq $Level })
     Write-Verbose "Level filter ($Level): $($entries.Count) entries"
 }
 
@@ -91,24 +91,24 @@ $levelSummary = $entries | Group-Object Level | Select-Object @{N='Level';E={$_.
 $analysis['LevelSummary'] = $levelSummary
 
 # Top error messages (normalized)
-$topErrors = $entries | Where-Object { $_.Level -eq 'ERROR' } |
+$topErrors = @($entries | Where-Object { $_.Level -eq 'ERROR' } |
     ForEach-Object { $_.Message -replace '\d{4,}','<NUM>' -replace '[0-9a-f]{8,}','<HEX>' } |
     Group-Object | Sort-Object Count -Descending | Select-Object -First $TopN |
-    Select-Object @{N='Count';E={$_.Count}}, @{N='Message';E={$_.Name}}
+    Select-Object @{N='Count';E={$_.Count}}, @{N='Message';E={$_.Name}})
 $analysis['TopErrors'] = $topErrors
 
 # Top warnings
-$topWarnings = $entries | Where-Object { $_.Level -eq 'WARN' } |
+$topWarnings = @($entries | Where-Object { $_.Level -eq 'WARN' } |
     ForEach-Object { $_.Message -replace '\d{4,}','<NUM>' } |
     Group-Object | Sort-Object Count -Descending | Select-Object -First $TopN |
-    Select-Object @{N='Count';E={$_.Count}}, @{N='Message';E={$_.Name}}
+    Select-Object @{N='Count';E={$_.Count}}, @{N='Message';E={$_.Name}})
 $analysis['TopWarnings'] = $topWarnings
 
 # Errors by hour
-$errorsByHour = $entries | Where-Object { $_.Level -eq 'ERROR' } |
+$errorsByHour = @($entries | Where-Object { $_.Level -eq 'ERROR' } |
     Group-Object { $_.Timestamp.ToString('yyyy-MM-dd HH:00') } |
     Sort-Object Name |
-    Select-Object @{N='Hour';E={$_.Name}}, Count
+    Select-Object @{N='Hour';E={$_.Name}}, Count)
 $analysis['ErrorsByHour'] = $errorsByHour
 
 # Top sources

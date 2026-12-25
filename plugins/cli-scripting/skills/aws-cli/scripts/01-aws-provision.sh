@@ -51,7 +51,7 @@ tag() {
 # get-caller-identity requires no permissions and cannot be denied by policy.
 preflight() {
   local arn
-  arn=$(aws sts get-caller-identity --region "$REGION" --query Arn -o text)
+  arn=$(aws sts get-caller-identity --region "$REGION" --query Arn --output text)
   case "$arn" in
     *:root)
       echo "Refusing to provision as the account root user ($arn)." >&2
@@ -68,7 +68,7 @@ cleanup() {
 
   INST=$(aws ec2 describe-instances --region "$REGION" \
     --filters "Name=tag:Project,Values=$PROJECT" "Name=instance-state-name,Values=running,stopped,pending" \
-    --query 'Reservations[].Instances[].InstanceId' -o text 2>/dev/null || echo "")
+    --query 'Reservations[].Instances[].InstanceId' --output text 2>/dev/null || echo "")
 
   if [[ -n "$INST" && "$INST" != "None" ]]; then
     log "Terminating instances: $INST"
@@ -80,13 +80,13 @@ cleanup() {
 
   VPC=$(aws ec2 describe-vpcs --region "$REGION" \
     --filters "Name=tag:Project,Values=$PROJECT" \
-    --query 'Vpcs[0].VpcId' -o text 2>/dev/null || echo "None")
+    --query 'Vpcs[0].VpcId' --output text 2>/dev/null || echo "None")
 
   # --output text renders an absent value as the literal string "None".
   if [[ "$VPC" != "None" && -n "$VPC" ]]; then
     aws ec2 describe-security-groups --region "$REGION" \
       --filters "Name=vpc-id,Values=$VPC" \
-      --query 'SecurityGroups[?GroupName!=`default`].GroupId' -o text | \
+      --query 'SecurityGroups[?GroupName!=`default`].GroupId' --output text | \
     tr '\t' '\n' | while read -r sg; do
       [[ -z "$sg" || "$sg" == "None" ]] && continue
       log "Deleting SG: $sg"
@@ -95,7 +95,7 @@ cleanup() {
 
     aws ec2 describe-subnets --region "$REGION" \
       --filters "Name=vpc-id,Values=$VPC" \
-      --query 'Subnets[].SubnetId' -o text | \
+      --query 'Subnets[].SubnetId' --output text | \
     tr '\t' '\n' | while read -r sub; do
       [[ -z "$sub" || "$sub" == "None" ]] && continue
       log "Deleting subnet: $sub"
@@ -104,7 +104,7 @@ cleanup() {
 
     aws ec2 describe-route-tables --region "$REGION" \
       --filters "Name=vpc-id,Values=$VPC" \
-      --query 'RouteTables[?Associations[0].Main!=`true`].RouteTableId' -o text | \
+      --query 'RouteTables[?Associations[0].Main!=`true`].RouteTableId' --output text | \
     tr '\t' '\n' | while read -r rtb; do
       [[ -z "$rtb" || "$rtb" == "None" ]] && continue
       log "Deleting route table: $rtb"
@@ -113,7 +113,7 @@ cleanup() {
 
     aws ec2 describe-internet-gateways --region "$REGION" \
       --filters "Name=attachment.vpc-id,Values=$VPC" \
-      --query 'InternetGateways[].InternetGatewayId' -o text | \
+      --query 'InternetGateways[].InternetGatewayId' --output text | \
     tr '\t' '\n' | while read -r igw; do
       [[ -z "$igw" || "$igw" == "None" ]] && continue
       log "Detaching/deleting IGW: $igw"
@@ -143,7 +143,7 @@ while read -r az; do
   [[ -n "$az" ]] && AZS+=("$az")
 done < <(aws ec2 describe-availability-zones --region "$REGION" \
   --filters "Name=state,Values=available" \
-  --query 'AvailabilityZones[].ZoneName' -o text | tr '\t' '\n')
+  --query 'AvailabilityZones[].ZoneName' --output text | tr '\t' '\n')
 
 if [[ ${#AZS[@]} -lt 2 ]]; then
   echo "Need at least 2 available AZs in $REGION, found ${#AZS[@]}." >&2
@@ -156,7 +156,7 @@ log "Availability zones: $AZ_A, $AZ_B"
 # -- Section 1: VPC ----------------------------------------------------------
 log "Creating VPC ($VPC_CIDR)"
 VPC_ID=$(aws ec2 create-vpc --region "$REGION" --cidr-block "$VPC_CIDR" \
-  --query 'Vpc.VpcId' -o text)
+  --query 'Vpc.VpcId' --output text)
 aws ec2 wait vpc-available --region "$REGION" --vpc-ids "$VPC_ID"
 aws ec2 modify-vpc-attribute --region "$REGION" --vpc-id "$VPC_ID" \
   --enable-dns-hostnames '{"Value":true}'
@@ -166,7 +166,7 @@ log "  VPC: $VPC_ID"
 # -- Section 2: Internet Gateway ----------------------------------------------
 log "Creating Internet Gateway"
 IGW_ID=$(aws ec2 create-internet-gateway --region "$REGION" \
-  --query 'InternetGateway.InternetGatewayId' -o text)
+  --query 'InternetGateway.InternetGatewayId' --output text)
 aws ec2 attach-internet-gateway --region "$REGION" \
   --internet-gateway-id "$IGW_ID" --vpc-id "$VPC_ID"
 tag "$IGW_ID" igw
@@ -176,10 +176,10 @@ log "  IGW: $IGW_ID"
 log "Creating subnets"
 PUB_SUB=$(aws ec2 create-subnet --region "$REGION" --vpc-id "$VPC_ID" \
   --cidr-block "$PUB_CIDR" --availability-zone "$AZ_A" \
-  --query 'Subnet.SubnetId' -o text)
+  --query 'Subnet.SubnetId' --output text)
 PRIV_SUB=$(aws ec2 create-subnet --region "$REGION" --vpc-id "$VPC_ID" \
   --cidr-block "$PRIV_CIDR" --availability-zone "$AZ_B" \
-  --query 'Subnet.SubnetId' -o text)
+  --query 'Subnet.SubnetId' --output text)
 aws ec2 wait subnet-available --region "$REGION" --subnet-ids "$PUB_SUB" "$PRIV_SUB"
 aws ec2 modify-subnet-attribute --region "$REGION" --subnet-id "$PUB_SUB" \
   --map-public-ip-on-launch
@@ -191,7 +191,7 @@ log "  Private: $PRIV_SUB ($AZ_B)"
 # -- Section 4: Route Table ---------------------------------------------------
 log "Creating route table"
 RTB_ID=$(aws ec2 create-route-table --region "$REGION" --vpc-id "$VPC_ID" \
-  --query 'RouteTable.RouteTableId' -o text)
+  --query 'RouteTable.RouteTableId' --output text)
 # The VPC-local route already exists; only the default route needs adding.
 aws ec2 create-route --region "$REGION" --route-table-id "$RTB_ID" \
   --destination-cidr-block 0.0.0.0/0 --gateway-id "$IGW_ID" >/dev/null
@@ -204,7 +204,7 @@ log "  Route table: $RTB_ID"
 log "Creating security group"
 SG_ID=$(aws ec2 create-security-group --region "$REGION" \
   --group-name "${PROJECT}-web-sg" --description "Web server SG" \
-  --vpc-id "$VPC_ID" --query 'GroupId' -o text)
+  --vpc-id "$VPC_ID" --query 'GroupId' --output text)
 aws ec2 wait security-group-exists --region "$REGION" --group-ids "$SG_ID"
 aws ec2 authorize-security-group-ingress --region "$REGION" --group-id "$SG_ID" \
   --protocol tcp --port 80 --cidr 0.0.0.0/0 >/dev/null
@@ -224,7 +224,7 @@ log "  SG: $SG_ID"
 log "Finding latest Amazon Linux 2023 AMI"
 AMI_ID=$(aws ec2 describe-images --region "$REGION" --owners amazon \
   --filters "Name=name,Values=${AMI_NAME_FILTER}" "Name=state,Values=available" \
-  --query 'sort_by(Images, &CreationDate)[-1].ImageId' -o text)
+  --query 'sort_by(Images, &CreationDate)[-1].ImageId' --output text)
 log "  AMI: $AMI_ID"
 
 log "Launching EC2 instance ($INSTANCE_TYPE)"
@@ -233,7 +233,7 @@ RUN_ARGS=(--region "$REGION" --image-id "$AMI_ID" --instance-type "$INSTANCE_TYP
 [[ -n "$SSH_CIDR" ]] && RUN_ARGS+=(--key-name "$KEY_NAME")
 
 INSTANCE_ID=$(aws ec2 run-instances "${RUN_ARGS[@]}" \
-  --query 'Instances[0].InstanceId' -o text)
+  --query 'Instances[0].InstanceId' --output text)
 tag "$INSTANCE_ID" web-server
 log "  Instance: $INSTANCE_ID"
 
@@ -246,7 +246,7 @@ aws ec2 wait instance-running --region "$REGION" --instance-ids "$INSTANCE_ID"
 # not an AWS CLI credential setting.
 
 PUBLIC_IP=$(aws ec2 describe-instances --region "$REGION" --instance-ids "$INSTANCE_ID" \
-  --query 'Reservations[0].Instances[0].PublicIpAddress' -o text)
+  --query 'Reservations[0].Instances[0].PublicIpAddress' --output text)
 
 # -- Section 7: Output Summary ------------------------------------------------
 log "=========================================="
