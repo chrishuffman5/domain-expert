@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Purpose:        One-pass ONTAP cluster health check - node state, HA failover readiness, aggregate capacity, open issues
-# Applies to:     ONTAP 9.14+ (clustered), run over SSH as a readonly-role admin user
+# Applies to:     ONTAP 9.14+ (clustered, not ASA r2), run over SSH as a readonly-role admin user
 # Read-only:      yes
 # Inputs:         __CLUSTER_MGMT__ - cluster management LIF hostname/IP; __USER__ - admin account with readonly role
 # Interpretation: 'storage failover show' Possible=false means a node cannot take over its partner - fix BEFORE any

@@ -7,7 +7,7 @@
 ```bash
 mc admin info myminio                    # Drive states, versions, capacity
 mc admin info myminio --json             # JSON for parsing
-mc admin ping myminio                    # Alive check
+mc ping myminio                          # Alive check
 ```
 
 ### Service Management
@@ -15,7 +15,6 @@ mc admin ping myminio                    # Alive check
 ```bash
 mc admin service restart myminio         # Rolling restart
 mc admin service stop myminio            # Graceful shutdown
-mc admin service freeze/unfreeze myminio # Pause/resume I/O
 ```
 
 ### Configuration
@@ -62,15 +61,16 @@ States: `ok`, `offline`, `healing`, `unformatted`, `missing`.
 
 Triggers on: drive replacement, node rejoin, bitrot detection. Prioritized by urgency (fewest surviving shards first).
 
-### Manual
+### Status
 
 ```bash
-mc admin heal myminio --recursive             # Full cluster scan
-mc admin heal myminio/mybucket --recursive    # Specific bucket
-mc admin heal myminio --dry-run --recursive   # Preview only
+mc admin heal myminio                      # Background heal status
+mc admin heal myminio --verbose            # Per-set detail
 ```
 
-If `objectsFailed > 0`, those objects have permanent data loss.
+Rely on automatic healing. The manual-scan flags (`--recursive`, `--dry-run`) are hidden in current `mc`; use them only on vendor guidance.
+
+If `objectsFailed > 0`, investigate those objects: they may be unrecoverable.
 
 ## Performance Diagnostics
 
@@ -78,10 +78,12 @@ If `objectsFailed > 0`, those objects have permanent data loss.
 
 ```bash
 mc support perf myminio                  # All tests
-mc support perf myminio --throughput     # S3 GET/PUT throughput
-mc support perf myminio --net            # Internode bandwidth
-mc support perf myminio --storage        # Raw drive speed
+mc support perf object myminio           # S3 GET/PUT throughput
+mc support perf net myminio              # Internode bandwidth
+mc support perf drive myminio            # Raw drive speed
 ```
+
+`mc support perf` requires a SUBNET-registered deployment; on community builds use `warp`.
 
 ### Warp Benchmark
 
@@ -101,14 +103,14 @@ Endpoint: `/minio/v2/metrics/cluster` (requires auth token from `mc admin promet
 | `minio_node_drive_offline_total` | > 0 |
 | `minio_cluster_capacity_usable_free_bytes` | < 20% of total |
 | `minio_s3_requests_errors_total` | Sudden spike |
-| `minio_cluster_health_erasure_set_online_drives_count` | Below write quorum |
+| `minio_cluster_health_erasure_set_online_drives` | Below `..._erasure_set_write_quorum` |
 
 Grafana dashboards: 13502 (cluster), 15305 (replication).
 
 ## Network Diagnostics
 
 ```bash
-mc support perf myminio --net            # Internode bandwidth
+mc support perf net myminio              # Internode bandwidth
 iperf3 -s  # target node
 iperf3 -c <target-ip> -t 30 -P 4        # source node (expect ~12 GB/s on 100 GbE)
 ```
@@ -128,7 +130,7 @@ mc admin logs myminio --last 100         # Last N lines
 
 ## Common Issues
 
-### Write Quorum Lost (`XMinioStorageWriteQuorum`)
+### Write Quorum Lost (503 `SlowDownWrite`)
 
 Too many drives offline. Identify offline drives with `mc admin info --json`. Resolve drive issue before adding pools.
 
@@ -138,7 +140,7 @@ Check mount points: `df -h /mnt/disk*`. Check filesystem: `dmesg | grep xfs`. Ve
 
 ### Slow Healing
 
-Throttle healing I/O: `mc admin config set myminio heal max_sleep=2s && mc admin service restart myminio`.
+`heal max_sleep` (default 250ms) and `max_io` (default 100) throttle healing: a longer sleep slows it. To speed healing, lower `max_sleep` or set `drive_workers`; raise `max_sleep` only to protect client latency.
 
 ### Replication Lag
 

@@ -24,8 +24,8 @@ You are a principal storage engineer across enterprise arrays, software-defined 
 
 Root: `${CLAUDE_PLUGIN_ROOT}/skills/<platform>/` — each with `SKILL.md` + `references/`; versioned platforms carry `references/versions/<v>.md`:
 
-**Enterprise arrays** — netapp-ontap (9.14, 9.15, 9.16, 9.17, 9.18), pure-storage, dell-powerstore, dell-unity, hpe-alletra
-**Software-defined** — ceph (19.2, 20.2), minio, glusterfs, storage-spaces-direct
+**Enterprise arrays** — netapp-ontap (9.14, 9.15, 9.16, 9.17, 9.18, 9.19, 9.20), pure-storage, dell-powerstore, dell-unity, hpe-alletra
+**Software-defined** — ceph (19.2, 20.2, 21.2), minio, glusterfs, storage-spaces-direct
 **Cloud object** — aws-s3, azure-blob, gcs, cloudflare-r2
 
 Overview references — `${CLAUDE_PLUGIN_ROOT}/skills/overview/references/`:

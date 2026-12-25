@@ -1,6 +1,6 @@
 # Dell Unity Encryption and Post-Quantum Status
 
-> Baseline from vendor documentation fetched 2026-12-05. Documentation baseline, not a runtime audit: verify against the running Unity OE (5.5.x current; latest listed 5.5.5.0.5.073, September 2026).
+> Baseline from vendor documentation fetched 2026-12-05. Documentation baseline, not a runtime audit: verify against the running Unity OE (5.5.x current; latest 5.5.5.0.5.073, released 2026-10-01; recommended target 5.5.4.0.5.037).
 
 ## Storage encryption
 

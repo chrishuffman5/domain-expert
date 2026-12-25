@@ -11,8 +11,8 @@
    gcloud projects get-iam-policy my-project --flatten="bindings[].members" \
      --filter="bindings.members:serviceAccount:my-sa@..."
    ```
-3. **Check IAM Deny policies:** `gcloud iam policies list-deny-policies --project=my-project`
-4. **Uniform vs fine-grained access:** `gcloud storage buckets describe gs://my-bucket --format="value(uniformBucketLevelAccess)"`
+3. **Check IAM Deny policies:** `gcloud iam policies list --attachment-point=cloudresourcemanager.googleapis.com/projects/my-project --kind=denypolicies`
+4. **Uniform vs fine-grained access:** `gcloud storage buckets describe gs://my-bucket --format="value(uniform_bucket_level_access)"`
 5. **Check required permissions:** get=`storage.objects.get`, list=`storage.objects.list`, create=`storage.objects.create`, delete=`storage.objects.delete`
 6. **Organization policies:** publicAccessPrevention, restrictAuthTypes, restrictServiceUsage, uniformBucketLevelAccess
 7. **VPC Service Controls:** Requests from outside perimeter are denied with 403
@@ -32,8 +32,8 @@ Custom org policy violated (CMEK required, location constraint). Contact org adm
 3. **Identify hot spots:** Sequential names cause server-side hot-spotting. Add hash prefix.
 4. **Rate ramping:** New buckets start at ~1K writes/5K reads per second. Double every 20 minutes.
 5. **Storage Transfer Service QPS:** Split into multiple parallel jobs for small files.
-6. **Client constraints:** `gcloud storage` is faster than gsutil (Go vs Python). Tune parallel thread/process counts.
-7. **Use parallel/composite upload:** `gsutil -o GSUtil:parallel_composite_upload_threshold=150M cp file gs://bucket/`
+6. **Client constraints:** Use `gcloud storage`, not gsutil. Tune `storage/process_count` and `storage/thread_count`.
+7. **Use parallel composite upload:** on by default; force with `gcloud config set storage/parallel_composite_upload_enabled True`
 8. **Resumable uploads:** Always for objects > 5 MB.
 
 ## Billing Analysis
@@ -145,5 +145,5 @@ curl -I https://storage.googleapis.com/storage/v1/b/my-bucket \
 
 # Storage Transfer Service status
 gcloud transfer jobs describe JOB_ID
-gcloud transfer operations list --job-name=JOB_ID
+gcloud transfer operations list --job-names=JOB_ID
 ```

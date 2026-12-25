@@ -8,7 +8,7 @@
 - **SSE-S3:** AES-256, a unique key per object, and each object key is encrypted with a regularly rotated S3 root key.
 - **SSE-KMS:** data keys come from an AWS KMS key (AWS managed or customer managed). Use customer managed keys for key policy control, cross-account audit and CloudTrail evidence. S3 Bucket Keys reduce KMS calls.
 - **DSSE-KMS:** two independent AES-256 layers (KMS data key, then a separate S3-managed key) for dual-layer compliance requirements.
-- **SSE-C:** the client sends the key with every request. Since April 2026 SSE-C is disabled for new writes on all new general purpose buckets (and existing buckets with no SSE-C objects); re-enabling needs `PutBucketEncryption`. AWS recommends keeping it disabled.
+- **SSE-C:** the client sends the key with every request. Since April 2026 SSE-C is disabled for new writes on all new general purpose buckets (and existing buckets in accounts with no SSE-C encrypted objects); re-enabling needs `PutBucketEncryption`. AWS recommends keeping it disabled.
 - **Client-side encryption** keeps keys separate from S3 entirely.
 - Options are mutually exclusive per object. SSE-FSX covers FSx file systems accessed through S3 access points.
 - Key wrapping: SSE-S3 and DSSE-KMS layers are AES-256. That SSE-KMS accepts only symmetric KMS keys (no RSA wrap) is [UNVERIFIED]: not stated on the page fetched 2026-12-05.

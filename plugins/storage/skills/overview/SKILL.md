@@ -76,13 +76,13 @@ This skill covers cross-platform storage fundamentals: access types (block/file/
 | Technology | Type | Paradigm | Best For | Trade-offs |
 |---|---|---|---|---|
 | **NetApp ONTAP** | Block + File + Object | Enterprise | Unified storage, multi-protocol, data management | Expensive, complex licensing, vendor lock-in |
-| **Dell PowerStore** | Block + File | Enterprise | Modern all-flash, VMware integration, AppsON | Newer platform, smaller ecosystem than NetApp |
-| **Dell Unity** | Block + File | Enterprise | Midrange unified, simple management | EOL approaching, migrate to PowerStore |
-| **Pure Storage FlashArray** | Block | Enterprise | All-flash simplicity, Evergreen subscriptions | Block-only (FlashBlade for file), premium pricing |
-| **HPE Alletra** | Block + File | Enterprise | Cloud-native management, AI-driven ops | Product line consolidation ongoing |
+| **Dell PowerStore** | Block + File | Enterprise | Modern all-flash, VMware integration, Metro Volume | Smaller ecosystem than NetApp; AppsON (X-Series) is legacy |
+| **Dell Unity** | Block + File | Enterprise | Midrange unified, simple management | All-flash and UnityVSA no longer sold, hybrid until 2028-01; migrate to PowerStore |
+| **Pure Storage FlashArray** (Everpure) | Block + File + Object | Enterprise | All-flash simplicity, Evergreen subscriptions | FlashBlade for scale-out file/object, premium pricing |
+| **HPE Alletra** | Block + File (B10000), Object + File (X10000) | Enterprise | Cloud-native management, AI-driven ops | Portfolio moving to Alletra Storage MP; check end-of-life notices for 5000/6000/9000 |
 | **Ceph** | Block + File + Object | SDS | Unified open-source, scale-out, commodity HW | Operational complexity, expertise required |
-| **MinIO** | Object | SDS | S3-compatible, high-performance, Kubernetes-native | Object-only, commercial licensing since Feb 2026 |
-| **GlusterFS** | File | SDS | Distributed file, scale-out NAS, Red Hat ecosystem | Declining community, metadata performance |
+| **MinIO** | Object | SDS | S3-compatible, high-performance, Kubernetes-native | Community edition unmaintained with unfixed vulnerabilities (archived 2026-04); use commercial AIStor or another platform |
+| **GlusterFS** | File | SDS | Existing distributed file, scale-out NAS | Red Hat product ended 2024-12, infrequent releases, metadata performance |
 | **AWS S3** | Object | Cloud | Unlimited scale, 11 nines durability, ecosystem | Egress costs, vendor lock-in |
 | **Azure Blob** | Object | Cloud | Microsoft ecosystem, access tiers, Data Lake Gen2 | Complex pricing, tier transition costs |
 | **Google Cloud Storage** | Object | Cloud | Unified API, auto-class tiering, analytics integration | Smaller market share, fewer regions |
@@ -108,7 +108,7 @@ This skill covers cross-platform storage fundamentals: access types (block/file/
 | **On-prem enterprise** | Regulated industries, data sovereignty, predictable workloads | NetApp, Dell, Pure, HPE |
 | **On-prem SDS** | Cost-sensitive, commodity hardware, open-source preference | Ceph, MinIO, GlusterFS |
 | **Cloud-native** | Variable workloads, global distribution, minimal ops | S3, Azure Blob, GCS |
-| **Hybrid** | Burst to cloud, tiered storage, DR to cloud | NetApp Cloud Volumes, Pure Cloud Block Store + cloud |
+| **Hybrid** | Burst to cloud, tiered storage, DR to cloud | NetApp Cloud Volumes, Everpure Cloud Dedicated + cloud |
 | **HCI** | Converged compute + storage, small footprint | Storage Spaces Direct, vSAN |
 
 ### Step 3: Scale and performance?

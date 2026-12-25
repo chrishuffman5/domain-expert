@@ -2,8 +2,8 @@
 
 ## Bucket / Object Model
 
-- **Bucket**: Globally unique name, single region, up to 10,000 per account (with quota increase)
-- **Object**: Data + metadata + key + version ID. Max 5 TB. No filesystem hierarchy.
+- **Bucket**: Globally unique name, single region. Default quota 10,000 general purpose buckets per account, up to 1 million on request. Optional account regional namespace (`<prefix>-<account-id>-<region>-an`)
+- **Object**: Data + metadata + key + version ID. Max 50 TB (multipart upload; single GET up to 5 TB). No filesystem hierarchy.
 - **Durability**: 11 nines across >= 3 AZs (Standard). Express One Zone: single AZ.
 
 ## Storage Classes
@@ -11,17 +11,17 @@
 | Class | Availability | Min Storage | Retrieval | AZs |
 |---|---|---|---|---|
 | Standard | 99.99% | None | ms | >= 3 |
-| Express One Zone | 99.95% | None | Sub-ms | 1 |
+| Express One Zone | 99.95% | None | Single-digit ms | 1 |
 | Standard-IA | 99.9% | 30 days | ms | >= 3 |
 | One Zone-IA | 99.5% | 30 days | ms | 1 |
 | Intelligent-Tiering | 99.9% | None | Varies | >= 3 |
 | Glacier Instant Retrieval | 99.9% | 90 days | ms | >= 3 |
-| Glacier Flexible Retrieval | 99.99%* | 90 days | 1-12 hours | >= 3 |
+| Glacier Flexible Retrieval | 99.99%* | 90 days | Minutes to 12 hours | >= 3 |
 | Glacier Deep Archive | 99.99%* | 180 days | 12-48 hours | >= 3 |
 
 **Intelligent-Tiering tiers:** Frequent (default) -> Infrequent (30 days) -> Archive Instant (90 days) -> optional Archive (90+ days) -> optional Deep Archive (180+ days). Objects < 128 KB always Frequent.
 
-**Express One Zone:** Directory bucket type, CreateSession API, up to 10x faster than Standard, 80-85% lower request costs (2026).
+**Express One Zone:** Directory bucket type, CreateSession API, up to 10x faster than Standard, available in 25 Regions (as of 2026-12). April 2025 price cuts: storage 31%, PUT 55%, GET 85%.
 
 ## Versioning
 
@@ -31,13 +31,13 @@ States: Unversioned (default), Enabled, Suspended. Once enabled, cannot fully di
 
 Rule components: Filter (prefix/tag/size), Transition actions, Expiration actions, Noncurrent version actions, Incomplete multipart upload expiration.
 
-Transition waterfall: Standard -> Standard-IA -> Intelligent-Tiering -> One Zone-IA -> Glacier Instant -> Glacier Flexible -> Deep Archive. One-way.
+Transition waterfall: Standard -> Standard-IA -> Intelligent-Tiering -> One Zone-IA -> Glacier Instant -> Glacier Flexible -> Deep Archive. One-way. Objects under 128 KB do not transition by default.
 
 ## Replication
 
 **CRR:** Async cross-region. Requires versioning on both buckets. **SRR:** Same-region. **S3 RTC:** 99.99% within 15 minutes. **Batch Replication:** Existing objects. **Bi-directional:** Replica Modification Sync for active-active.
 
-Not replicated by default: pre-existing objects, Glacier objects, SSE-C objects.
+Not replicated by default: pre-existing objects (use Batch Replication), Glacier Flexible Retrieval and Deep Archive objects, Intelligent-Tiering archive tier objects. SSE-S3, SSE-KMS, DSSE-KMS and SSE-C objects are supported (SSE-KMS needs KMS permissions on the replication role).
 
 ## Event Notifications
 
@@ -61,11 +61,11 @@ Uses CloudFront edge locations. Endpoint: `<bucket>.s3-accelerate.amazonaws.com`
 
 ## S3 Select
 
-SQL-like query filtering on CSV/JSON/Parquet objects. Reduces data transfer. API: `SelectObjectContent`.
+**No longer available to new customers**; existing customers can continue. SQL-like query filtering on CSV/JSON/Parquet objects. Reduces data transfer. API: `SelectObjectContent`.
 
 ## S3 Object Lambda
 
-Transforms objects in-flight during GET/LIST/HEAD via Lambda function. Use cases: PII redaction, format conversion, image watermarking. 60-second timeout.
+**Closed to new customers since 2025-11-07.** Transforms objects in-flight during GET/LIST/HEAD via Lambda function. Use cases: PII redaction, format conversion, image watermarking. 60-second timeout.
 
 ## S3 Object Lock (WORM)
 
@@ -73,7 +73,19 @@ Governance mode: authorized users can override. Compliance mode: no one can dele
 
 ## S3 Tables
 
-Built-in Apache Iceberg support in table buckets. 3x faster queries, 10x higher TPS vs self-managed. Automatic compaction and maintenance. Iceberg REST Catalog API. Cross-region replication. V3 support (row-level deletes, nanosecond timestamps).
+Built-in Apache Iceberg support in table buckets. 3x faster queries, 10x higher TPS vs self-managed. Automatic compaction and maintenance. Iceberg REST Catalog API. Cross-region replication. V3 support (row-level deletes, nanosecond timestamps). Intelligent-Tiering for tables. Default quota 100 table buckets per Region.
+
+## S3 Vectors
+
+Vector buckets with vector indexes for semantic search and RAG. Up to 2 billion vectors per index and 10,000 indexes per vector bucket.
+
+## S3 Files
+
+NFS v4.1+ file system over a general purpose bucket, mounted from EC2, ECS, EKS or Lambda (`mount -t s3files <fs-id>:/ <dir>`, needs amazon-efs-utils). File changes export to S3 as objects, typically within minutes. TLS in transit, SSE-S3 or SSE-KMS at rest. Billed for data on the file system and sync requests.
+
+## S3 Metadata
+
+Queryable Apache Iceberg tables of object metadata: journal table (changes) and live inventory table (current state).
 
 ## S3 Batch Operations
 

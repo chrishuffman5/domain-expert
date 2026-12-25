@@ -5,11 +5,11 @@
 | Model | Drive Slots | Target |
 |---|---|---|
 | 380 / 380F | Up to 500 | SMB / ROBO |
-| 480 / 480F | Up to 500 | Midrange general purpose |
+| 480 / 480F | Up to 750 | Midrange general purpose |
 | 680 / 680F | Up to 1,000 | Performance-intensive |
 | 880 / 880F | Up to 1,500 | Large enterprise |
 
-F suffix = All-Flash Array (AFA). Intel Xeon Skylake processors. 480F+ models: two M.2 SSDs per SP (SATA boot + NVMe metadata).
+F suffix = All-Flash Array (AFA). Intel Xeon processors (380: Broadwell; 480 and up: Skylake). 480F+ models: two M.2 SSDs per SP (SATA boot + NVMe metadata).
 
 ## Dual Storage Processor (SP) Controllers
 
@@ -56,7 +56,7 @@ NAS servers: logical file service entities. Up to 12 per system. Each has networ
 
 ## UnityVSA
 
-Community Edition: 4 TB free. Professional Edition: up to 50 TB licensed. Deployed as OVA on ESXi. Two virtual SPs for HA (PE). Same features as physical (except no FC, no FAST Cache, no hardware RAID). Replication supported between VSA and physical Unity.
+No longer sold since 2025-12-31. Community Edition: 4 TB free, single SP, non-production. Professional Edition: 10/25/50 TB single or dual SP, 350 TB dual SP only; annual licence (after expiry: data stays accessible, no new provisioning). Deployed as OVA on ESXi. Two virtual SPs for HA (PE). Subset of physical features (no FC, no FAST Cache, no hardware RAID). Replication supported between VSA and physical Unity.
 
 ## Unisphere Management
 

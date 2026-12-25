@@ -1,5 +1,7 @@
 # NetApp ONTAP Best Practices
 
+Aggregate, volume, and NAS guidance applies to unified ONTAP (AFF, FAS, original ASA), not ASA r2.
+
 ## Volume Design
 
 ### Provisioning
@@ -90,7 +92,7 @@
 ## Trident for Kubernetes
 
 ### Deployment
-- Install via Helm or Trident Operator. Pin version to ONTAP support matrix.
+- Install via Helm or Trident Operator. Pin the version and check it against your Kubernetes and ONTAP releases. Never upgrade from 25.10 or earlier to 26.10.0 (in-use volumes can be force-detached); go to 26.10.1 or later.
 - Deploy in dedicated `trident` namespace with RBAC.
 
 ### Backend Configuration

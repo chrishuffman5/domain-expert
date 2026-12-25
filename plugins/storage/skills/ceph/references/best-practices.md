@@ -21,9 +21,10 @@
 
 Thresholds:
 ```
-mon_osd_nearfull_ratio = 0.75
-mon_osd_full_ratio = 0.85
-mon_osd_backfillfull_ratio = 0.80
+# Defaults; change on a live cluster with `ceph osd set-*-ratio`
+nearfull_ratio     = 0.85
+backfillfull_ratio = 0.90
+full_ratio         = 0.95
 ```
 
 ### Hardware
@@ -84,7 +85,7 @@ ceph osd pool application enable <pool> <app>
 ```bash
 ceph osd erasure-code-profile set ec-4-2 k=4 m=2 plugin=isa crush-failure-domain=host
 ceph osd pool create <ec_pool> erasure ec-4-2
-ceph osd pool set <ec_pool> allow_ec_overwrites true  # for RGW data
+ceph osd pool set <ec_pool> allow_ec_overwrites true  # only needed for RBD/CephFS data on EC
 ```
 
 ### Pool Compression
@@ -101,7 +102,6 @@ Use for cold data, archival, object storage. Avoid for latency-sensitive block w
 ### PG Autoscaler (Recommended)
 
 ```bash
-ceph mgr module enable pg_autoscaler
 ceph osd pool set <pool> pg_autoscale_mode on
 ceph osd pool set <pool> target_size_bytes $((10 * 1024**4))  # 10 TB hint
 ```
@@ -110,7 +110,7 @@ ceph osd pool set <pool> target_size_bytes $((10 * 1024**4))  # 10 TB hint
 
 ```
 PG count = (num_OSDs x target_PGs_per_OSD) / replication_factor
-Round to next power of 2. Target: 100 (HDD) to 200 (SSD/NVMe) PGs per OSD.
+Round to next power of 2. Target: 100-200 PGs per OSD (autoscaler default `mon_target_pg_per_osd`: 100 up to 20.2, 200 in 21.2).
 ```
 
 ## BlueStore Optimization
@@ -127,7 +127,7 @@ Sizing: WAL 1-2 GB per OSD. DB 1-4% of data device (>= 4% for RGW omap-heavy).
 
 ```bash
 ceph config set osd bluestore_cache_size_hdd 1073741824   # 1 GB
-ceph config set osd bluestore_cache_size_ssd 4294967296   # 4 GB
+ceph config set osd bluestore_cache_size_ssd 4294967296   # 4 GB (default 3 GB)
 ceph config set osd bluestore_cache_autotune true
 ```
 
@@ -135,7 +135,7 @@ ceph config set osd bluestore_cache_autotune true
 
 ```bash
 ceph config set osd osd_memory_target 4294967296           # 4 GB default
-ceph config set osd osd_op_num_shards_ssd 8
+ceph config set osd osd_op_num_shards_ssd 8               # default 8
 ```
 
 ### I/O Scheduler
@@ -147,7 +147,8 @@ SSDs/NVMe: noop or none. HDDs: mq-deadline.
 ### Key Practices
 
 - Use Ceph CSI driver (not FlexVolume)
-- Enable `pg_autoscaler` MGR module
+- Keep the PG autoscaler on
+- Rook 1.21 supports Ceph 19.2.0+, 20.2.1+, and 21.2.0+, on Kubernetes 1.32 through 1.37 (as of 2026-12)
 - Use host networking for production latency-sensitive workloads
 - Reserve OSD nodes exclusively for storage (taints/tolerations)
 - Keep 10-15% free space headroom
@@ -170,11 +171,11 @@ spec:
 spec:
   network:
     provider: host         # lowest latency
-    # Or Multus for dedicated storage network:
-    provider: multus
-    selectors:
-      public: rook-public
-      cluster: rook-cluster
+    # Or, for a dedicated storage network, use instead:
+    # provider: multus
+    # selectors:
+    #   public: <namespace>/<public-nad>
+    #   cluster: <namespace>/<cluster-nad>
 ```
 
 ## CephFS Best Practices
@@ -221,10 +222,10 @@ curl http://<mgr-host>:9283/metrics
 | `ceph_health_status` | != 0 | Not HEALTH_OK |
 | `ceph_osd_in - ceph_osd_up` | > 0 | OSDs down but in |
 | `ceph_pg_degraded` | > 0 | Missing replicas |
-| `ceph_pg_inactive` | > 0 | I/O blocked (critical) |
+| `ceph_pg_total - ceph_pg_active` | > 0 | I/O blocked (critical) |
 | `ceph_osd_apply_latency_ms` | > 50ms HDD, > 5ms SSD | Slow writes |
-| `ceph_pool_percent_used` | > 75% | Nearfull |
-| `ceph_osd_slow_ops` | > 0 | Slow requests |
+| `ceph_pool_percent_used` | > 0.75 (ratio) | Nearfull |
+| `ceph_healthcheck_slow_ops` | > 0 | Slow requests |
 
 ### Cephadm Monitoring Stack
 

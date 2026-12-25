@@ -4,7 +4,7 @@
 
 ## Storage encryption
 
-- **Off by default.** Use **BitLocker on Cluster Shared Volumes** (CSV BitLocker support dates to Windows Server 2012); choose `XtsAes256` explicitly, since BitLocker defaults to XTS-AES-128.
+- **Off by default on Windows Server.** Azure Local enables BitLocker by default on data volumes created at deployment (manage with `Get-/Enable-ASBitLocker`). On Windows Server, use **BitLocker on Cluster Shared Volumes** (CSV BitLocker support dates to Windows Server 2012); choose `XtsAes256` explicitly, since BitLocker defaults to XTS-AES-128.
 - Key protectors: for CSVs, add an AD account protector for the cluster name object so any owner node can unlock, plus a recovery password escrowed to AD (Learn BitLocker-on-CSV page, located via search, not fetched) [UNVERIFIED]. Flag any certificate-based (RSA) protector as a quantum-vulnerable key wrap.
 - SMB Encryption protects transit only; BitLocker is the at-rest control (Microsoft SMB security page).
 
@@ -38,4 +38,5 @@
 - Microsoft Learn, What's new in Windows Server 2022 (AES-256 SMB, SMB Direct encryption, CSV/SBL encrypt/sign, TLS 1.3 default): https://learn.microsoft.com/en-us/windows-server/get-started/whats-new-in-windows-server-2022 (fetched 2026-12-05)
 - Microsoft Learn, Protecting CSVs and SANs with BitLocker: https://learn.microsoft.com/en-us/previous-versions/windows/it-pro/windows-server-2012-R2-and-2012/dn383585(v=ws.11) (located via search 2026-12-05, not fetched)
 - Microsoft Learn, TLS supported groups in Windows 11 24H2 and later: https://learn.microsoft.com/en-us/windows/win32/secauthn/tls-supported-groups-in-windows-11-24h2-and-later (verified repo-wide 2026-12-05, not refetched)
+- Microsoft Learn, Manage BitLocker encryption on Azure Local: https://learn.microsoft.com/en-us/azure/azure-local/manage/manage-bitlocker (read from the docs source 2026-12-25)
 - Microsoft Support, KB5068861: https://support.microsoft.com/en-us/topic/november-11-2025-kb5068861-os-build-26100-7171-24e553d1-2338-433e-9cc3-61733148530c (verified repo-wide, not refetched)

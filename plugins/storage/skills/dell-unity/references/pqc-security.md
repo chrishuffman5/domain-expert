@@ -2,7 +2,7 @@
 
 Last verified: 2026-12-05 against vendor documentation. Claims marked [UNVERIFIED] were not confirmed in a vendor source.
 
-Research note: the shared web budget ran out during this pass, and no Dell Unity PQC page could be searched or fetched. Unity XT AFA models reached end-of-sale on 2025-08-01, and software updates run to about 2028 (see SKILL.md). Plan on Unity never gaining PQC. The response is migration and compensating controls.
+Research note: the shared web budget ran out during this pass, and no Dell Unity PQC page could be searched or fetched. Unity XT AFA models reached end-of-sale on 2025-08-01; security support ends 2030-07-31 for AFA and 2033-01-31 for hybrid (see SKILL.md). Plan on Unity never gaining PQC. The response is migration and compensating controls.
 
 ## Quantum exposure inventory
 
@@ -49,7 +49,7 @@ The `uemcli` object path above may differ by OE release [UNVERIFIED].
 ## Gaps and roadmap
 
 - No PQ roadmap is expected for an end-of-sale platform [UNVERIFIED].
-- NIST IR 8547 deprecates quantum-vulnerable public-key algorithms in 2030 and disallows them in 2035. Unity's support horizon (about 2028 for software, about 2030 for hardware) ends by then, so retire Unity before relying on it for PQ-sensitive replication.
+- NIST IR 8547 deprecates quantum-vulnerable public-key algorithms in 2030 and disallows them in 2035. AFA security support ends 2030-07-31 and hybrid 2033-01-31, so retire Unity before relying on it for PQ-sensitive replication.
 - KMIP over PQ TLS also depends on the KMS vendor. Both ends must offer hybrid groups [UNVERIFIED].
 
 ## Sources
@@ -58,4 +58,4 @@ The `uemcli` object path above may differ by OE release [UNVERIFIED].
 - NIST FIPS 203 (ML-KEM): https://csrc.nist.gov/pubs/fips/203/final (standard; not fetched in this pass)
 - NIST IR 8547: https://csrc.nist.gov/pubs/ir/8547/ipd (standard; not fetched in this pass)
 - RFC 9370: https://www.rfc-editor.org/rfc/rfc9370 (standard; not fetched in this pass)
-- Unity lifecycle and OE 5.4/5.5 security changes: existing skill content (`SKILL.md`), not re-verified in this pass
+- Dell end-of-life security support policy: https://www.dell.com/support/kbdoc/en-au/000208328/end-of-life-security-support-policy-for-converged-infrastructure-midrange-and-enterprise-storage-and-storage-networking-products

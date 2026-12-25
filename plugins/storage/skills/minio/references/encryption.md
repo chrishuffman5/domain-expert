@@ -4,7 +4,7 @@
 
 ## Storage encryption
 
-- **SSE is off until a key manager is configured** (exactly one): MinIO KMS (recommended for AIStor), KES (legacy; brokers to Vault, AWS KMS, Azure Key Vault, GCP KMS, Entrust and others), or a static key (testing only).
+- **SSE is off until a key manager is configured** (exactly one): MinIO KMS (formerly AIStor Key Manager; recommended for AIStor), KES (legacy; brokers to Vault, AWS KMS, Azure Key Vault, GCP KMS, Entrust and others), or a static key (testing only).
 - Modes: **SSE-KMS** (recommended; per-bucket default key, client may override per write), **SSE-S3** (one deployment-wide key), **SSE-C** (client supplies the key in request headers; requires TLS; no bucket default).
 - Envelope encryption: the master key never leaves the key manager in plaintext; each object gets a unique data key derived from a master key, and only the encrypted data key is stored in object metadata. Bucket default encryption applies SSE-KMS/SSE-S3 automatically.
 - **Backend encryption:** enabling SSE also encrypts IAM data, configuration and other internal state with the default master key. It cannot be disabled afterwards, and the server needs the key manager to start.
@@ -20,7 +20,7 @@
 
 ## Post-quantum status
 
-- Inherits Go `crypto/tls`, but MinIO pins `CurvePreferences`: from `RELEASE.2025-07-23T15-54-02Z` the list starts with `X25519MLKEM768`; earlier releases pin a classical list. go.mod `go 1.24.0`. KES does not pin curves and gets the Go 1.24 default. Community edition archived 2026-02-13; AIStor has no PQC documentation. Details: `pqc-security.md`.
+- Inherits Go `crypto/tls`, but MinIO pins `CurvePreferences`: from `RELEASE.2025-07-23T15-54-02Z` the list starts with `X25519MLKEM768`; earlier releases pin a classical list. go.mod `go 1.24.0`. KES does not pin curves and gets the Go 1.24 default. Community edition unmaintained since 2026-02, repository archived 2026-04-25; AIStor has no PQC documentation. Details: `pqc-security.md`.
 
 ## Actions
 

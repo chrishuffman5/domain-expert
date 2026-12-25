@@ -14,13 +14,13 @@
 
 ## Erasure Coding Selection
 
-Default N/2 data + N/2 parity recommended for most workloads (strongest protection, 50% overhead).
+Default is EC:4 for sets of 8-16 drives. Use EC:3 or higher in production; EC:N/2 gives the most protection at 50% overhead.
 
 | Parity | Storage Efficiency | Failure Tolerance | Use Case |
 |--------|-------------------|-------------------|----------|
 | EC:2 | 87.5% (16 drives) | 2 drives | Dev/test |
-| EC:4 | 75% | 4 drives | Balanced production |
-| EC:8 (default 16-drive) | 50% | 8 drives | Mission-critical |
+| EC:4 (default) | 75% (16 drives) | 4 drives | Balanced production |
+| EC:8 (16-drive maximum) | 50% | 8 drives (writes need 9 online) | Mission-critical |
 
 Erasure set size fixed at deployment. Plan capacity before starting.
 
@@ -29,7 +29,7 @@ Erasure set size fixed at deployment. Plan capacity before starting.
 - Lowercase names, hyphens, no dots (SSL wildcard cert issues). Include environment and purpose.
 - Design prefixes for access pattern alignment and ILM rule scoping.
 - Enable versioning only when needed (overwrites, WORM, replication). Always pair with noncurrent version expiration.
-- Set hard quotas on shared buckets: `mc quota set myminio/bucket --size 50TiB`
+- Do not build on bucket quotas: `mc quota` is deprecated since mc RELEASE.2024-07-31
 
 ## Security Hardening
 
@@ -45,7 +45,7 @@ Erasure set size fixed at deployment. Plan capacity before starting.
 
 ## Kubernetes Deployment
 
-- Always use the MinIO Operator (not plain StatefulSets)
+- Use an operator, not plain StatefulSets: the AIStor Operator for supported deployments (the community operator is archived)
 - StorageClass backed by local NVMe PVs with `volumeBindingMode: WaitForFirstConsumer`
 - Do not use NFS/iSCSI/Ceph RBD for MinIO PVs
 - Set explicit CPU/memory requests; avoid CPU limits that throttle erasure coding
@@ -59,7 +59,7 @@ Erasure set size fixed at deployment. Plan capacity before starting.
 
 **Parallelism:** Use multipart uploads for objects > 16 MiB. Set client concurrency to 16-32 for bulk loads.
 
-**Network saturation:** 4-node 100 GbE cluster should achieve ~40 Gbps aggregate PUT. Use `mc support perf myminio --throughput` to identify bottlenecks.
+**Network saturation:** 4-node 100 GbE cluster should achieve ~40 Gbps aggregate PUT. Use `mc support perf object myminio` (needs SUBNET registration) or `warp` to identify bottlenecks.
 
 **CPU:** Ensure AVX-512 enabled (not disabled by BIOS/hypervisor). VM deployments need CPU passthrough.
 

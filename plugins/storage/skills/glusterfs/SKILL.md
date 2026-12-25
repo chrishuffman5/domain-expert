@@ -6,7 +6,7 @@ license: MIT
 
 # GlusterFS
 
-This skill covers GlusterFS distributed filesystem (current stable: 11.2), including:
+This skill covers GlusterFS distributed filesystem (latest release: 11.2, 2025-07-02, as of 2026-12), including:
 
 - Volume types: distributed, replicated (2-way, 3-way), arbiter (2+1), dispersed (erasure coded), and combinations
 - Bricks, Trusted Storage Pool (TSP), and peer management
@@ -17,7 +17,7 @@ This skill covers GlusterFS distributed filesystem (current stable: 11.2), inclu
 - Volume snapshots (LVM thin and ZFS), quotas, and security
 - Performance tuning for small-file, large-file, and metadata workloads
 - Kubernetes integration via Kadalu operator
-- Project status: community-maintained, Red Hat Gluster Storage EOL Dec 2024
+- Project status: community-maintained; Red Hat Gluster Storage reached end of life 2024-12-31
 
 For cross-platform storage comparisons, see the `overview` skill.
 
@@ -28,7 +28,7 @@ For cross-platform storage comparisons, see the `overview` skill.
    - **Architecture / design** -- Load `references/architecture.md` for TSP, bricks, volume types, translators, FUSE, NFS/SMB gateways, geo-replication
    - **Best practices** -- Load `references/best-practices.md` for volume design, brick layout, performance tuning, monitoring, geo-rep setup, K8s integration
 
-2. **Assess project status** -- GlusterFS is in maintenance mode. Red Hat Gluster Storage EOL December 2024. Core is community-maintained with security fixes. Recommend evaluating Ceph for new deployments requiring active development.
+2. **Assess project status** -- Red Hat Gluster Storage reached end of life on 2024-12-31. Upstream is community-maintained: development continues, but releases are infrequent (11.2 in 2025-07). Recommend evaluating Ceph for new deployments requiring active development.
 
 3. **Load context** -- Read the relevant reference file.
 

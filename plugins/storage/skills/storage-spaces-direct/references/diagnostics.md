@@ -205,7 +205,7 @@ Common reasons: In a Pool, Insufficient Capacity, Not Healthy, Offline (`Set-Dis
 SAS expander duplicate IDs or HBA in RAID mode. Verify HBA pass-through. Check SES support.
 
 ### Event 5120 (CSV Timeout) After Restart
-Install KB 4462928 or later. Disable live dump if high memory pressure: `(Get-Cluster).DumpPolicy = ((Get-Cluster).DumpPolicy -Band 0xFFFFFFFFFFFFFFFE)`.
+Windows Server 2016 only: install KB 4462928 or later. Disable live dump if high memory pressure: `(Get-Cluster).DumpPolicy = ((Get-Cluster).DumpPolicy -Band 0xFFFFFFFFFFFFFFFE)`.
 
 ### Proactive Health Check Script
 ```powershell
@@ -224,7 +224,7 @@ function Get-S2DHealthSummary {
     else { Write-Host "All healthy." -ForegroundColor Green }
     Write-Host "`n=== Active Jobs ===" -ForegroundColor Cyan
     $jobs = Get-StorageJob
-    if ($jobs) { $jobs | Select-Object FriendlyName, JobState, PercentComplete }
+    if ($jobs) { $jobs | Select-Object Name, JobState, PercentComplete }
     else { Write-Host "None." -ForegroundColor Green }
     Write-Host "`n=== Health Faults ===" -ForegroundColor Cyan
     $faults = Get-HealthFault

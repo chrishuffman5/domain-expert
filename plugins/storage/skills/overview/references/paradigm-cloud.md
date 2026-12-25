@@ -23,9 +23,9 @@ Cloud object storage (AWS S3, Azure Blob, Google Cloud Storage) is the right cho
 
 | Feature | AWS S3 | Azure Blob Storage | Google Cloud Storage |
 |---|---|---|---|
-| **Storage Classes** | Standard, IA, One Zone-IA, Glacier IR, Glacier Flexible, Glacier Deep Archive, Express One Zone | Hot, Cool, Cold, Archive | Standard, Nearline, Coldline, Archive |
+| **Storage Classes** | Standard, IA, One Zone-IA, Glacier IR, Glacier Flexible, Glacier Deep Archive, Express One Zone | Hot, Cool, Cold, Archive | Rapid (zonal), Standard, Nearline, Coldline, Archive |
 | **Consistency** | Strong read-after-write (since Dec 2020) | Strong (within region) | Strong (global) |
-| **Max Object Size** | 5 TB (multipart upload) | 4.75 TB (block blob) | 5 TB (composite object) |
+| **Max Object Size** | 50 TB (multipart upload) | About 190.7 TiB (block blob) | 5 TiB |
 | **Versioning** | Per-bucket | Per-container | Per-bucket |
 | **Lifecycle** | Transition + expiration rules | Lifecycle management policies | Lifecycle rules + Autoclass |
 | **Encryption** | SSE-S3, SSE-KMS, SSE-C | Microsoft-managed, customer-managed, customer-provided | Google-managed, CMEK, CSEK |
@@ -33,7 +33,7 @@ Cloud object storage (AWS S3, Azure Blob, Google Cloud Storage) is the right cho
 | **Event Triggers** | S3 Event Notifications, EventBridge | Event Grid, Functions triggers | Pub/Sub notifications, Functions |
 | **Data Lake** | S3 + Athena + Glue + Lake Formation | ADLS Gen2 (hierarchical namespace) | GCS + BigQuery + Dataproc |
 | **Pricing Model** | Per-GB stored + per-request + egress | Per-GB stored + per-operation + egress | Per-GB stored + per-operation + egress |
-| **Free Tier** | 5 GB (12 months) | 5 GB (12 months) | 5 GB (always free) |
+| **Free Tier** | Credits (accounts since 2025-07: up to $200, 6-month free plan) | 5 GB (12 months) | 5 GB (always free) |
 
 ## Storage Class Strategy
 
@@ -74,7 +74,7 @@ Upload ──> S3 Standard (0-30 days, active use)
 | **Resource** | Bucket policies | Container-level access policies | Bucket IAM, ACLs |
 | **Network** | VPC endpoints, access points | Private endpoints, service endpoints | VPC Service Controls |
 | **Encryption** | SSE (S3/KMS/C), client-side | SSE (Microsoft/customer/provided) | SSE (Google/CMEK/CSEK) |
-| **Audit** | CloudTrail, S3 access logs | Azure Monitor, Storage Analytics | Cloud Audit Logs |
+| **Audit** | CloudTrail, S3 access logs | Azure Monitor resource logs | Cloud Audit Logs |
 | **Public Access** | Block Public Access (account/bucket) | Storage account public access setting | Public access prevention |
 
 ### Data Lake Security Pattern

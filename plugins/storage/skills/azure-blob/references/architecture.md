@@ -8,7 +8,7 @@
 | Premium block blobs | SSD | Block + append blobs | LRS, ZRS | High transactions, low latency |
 | Premium page blobs | SSD | Page blobs only | LRS, ZRS | VM disks |
 
-Account limits (GPv2 standard): 5 PiB capacity, 40K req/s (major regions), 60 Gbps ingress, 200 Gbps egress, 200 private endpoints.
+Account targets (GPv2 standard): no architectural limit on capacity, request rate, ingress or egress (contact Microsoft above 100 PiB, 1 Tbps or 1M transactions/s); 200 private endpoints; 250 accounts per region per subscription by default, up to 1,000 by quota request. Request targets apply per partitioned prefix (up to 3,500 writes/s) and per blob (up to 5,500 reads/s).
 
 ## Blob Types
 
@@ -27,7 +27,7 @@ Account limits (GPv2 standard): 5 PiB capacity, 40K req/s (major regions), 60 Gb
 | Cold | 99% | 90 days | ms | All |
 | Archive | 99% | 180 days | Up to 15h | LRS, GRS, RA-GRS only |
 
-Smart Tier auto-moves blobs between Hot/Cool/Cold based on access patterns. Archive rehydration: Standard (up to 15h), High priority (typically under 1h for < 10 GB).
+Smart tier (GA; default-access-tier setting, zone-redundant GPv2 only) auto-moves block blobs between Hot/Cool/Cold on access patterns. Turbo tier (preview) adds SSD performance. Archive rehydration: Standard (up to 15h), High priority (may complete under 1h for < 10 GB; max 10 GiB per account per hour).
 
 ## Redundancy Options
 
@@ -37,25 +37,25 @@ LRS (3 copies, 1 datacenter), ZRS (3 copies, 3 AZs), GRS (6 copies, 2 regions), 
 
 Enables true directory tree. Atomic O(1) directory rename/move/delete. POSIX ACLs at file/directory level. DFS endpoint: `https://<account>.dfs.core.windows.net`. Required for NFS 3.0 and SFTP.
 
-HNS restrictions: cannot disable after enabling, no object replication, no version-level WORM (yet), no page blobs, no blob snapshots.
+HNS restrictions: cannot disable after enabling; no object replication, blob versioning, change feed, point-in-time restore or version-level WORM (yet).
 
 ## NFS 3.0 Support
 
-Mount containers as NFS filesystem on Linux. Requires HNS, VNet/private access only (no public internet). Optimized for high-throughput sequential I/O.
+Mount containers as NFS filesystem on Linux. Requires HNS. Reachable only from authorized VNets or private endpoints (public IP rules not supported). Optimized for high-throughput sequential I/O.
 
 ## SFTP Support
 
-SSH File Transfer Protocol for legacy SFTP clients. Requires HNS. Local user accounts with password/SSH key auth. Each user mapped to a home container.
+SSH File Transfer Protocol for legacy SFTP clients. Requires HNS. Authenticate with Microsoft Entra ID, or local users with password (Azure-generated) or SSH key. A local user can have a home directory.
 
 ## Lifecycle Management
 
 Up to 100 rules per account. Filters: prefix (10/rule), blob index tags (10/rule). Conditions: Creation Time, Last Modified, Last Accessed. Actions: transition tier, delete. Takes up to 24 hours to take effect.
 
-Supported: block blob transitions (Hot->Cool->Cold->Archive) and deletion. Append blobs: delete only. Page blobs: not supported. Cannot rehydrate archived blobs via lifecycle.
+Supported: block blob transitions (Hot->Cool->Cold->Archive) and deletion. Append blobs: delete only. Smart tier blobs: delete only. Page blobs: not supported. Cannot rehydrate archived blobs via lifecycle.
 
 ## Object Replication
 
-Async copy of block blobs from source to 1-2 destination accounts. Requires versioning (both) and change feed (source). Up to 1,000 rules per policy. Priority replication: 99% within 15 minutes (same continent).
+Async copy of block blobs from source to 1-2 destination accounts (GPv2 or premium block blob, no HNS). Requires versioning (both) and change feed (source). Up to 1,000 rules per policy. Priority replication: SLA for 99% within 15 minutes (same continent, supported workloads); one policy per source account; per-GB fee.
 
 Destination container read-only during active replication. Tier changes do not propagate. Archive blobs block replication. Cross-tenant disabled by default (post-Dec 2023).
 

@@ -27,7 +27,7 @@
 - Scale decisions: CPU saturation = add compute nodes; pool > 70% = add drives; both = add chassis.
 - APP for K8s: Pod Monitor labels on all pods, Quorum Witness on third site, test failover in staging.
 - Hostname limit: 27 characters (protocol prefixes consume additional).
-- Volume attachments: 200 recommended per node (250 tested for iSCSI).
+- Volume attachments: default `maxVolumesPerNode` is 250; do not exceed 1000 attachments or 4000 paths per node, and leave N-2 headroom.
 
 ## Data Protection
 

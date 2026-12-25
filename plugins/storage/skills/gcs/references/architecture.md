@@ -18,7 +18,7 @@ Object data (up to 5 TiB) + metadata (system + custom, up to 8 KiB) + name (up t
 
 ### Rapid (GA March 2026)
 
-Zonal buckets only. AI/ML, analytics. 99.9% availability. Subject to zonal storage quotas. Up to 1 Tbps egress to Google services.
+Rapid Bucket: zonal buckets only, HNS and uniform bucket-level access required. AI/ML, analytics. 99.9% availability SLA. Zonal storage quota. Default 1 Tbps egress per project per zone to Google services. No soft delete, versioning, Autoclass, resumable uploads, CSEK or HMAC keys.
 
 ### Standard
 
@@ -40,7 +40,7 @@ All classes: 99.999999999% (11 nines) durability.
 
 ## Autoclass
 
-Per-object automatic tiering. Objects start Standard. 30d inactivity -> Nearline. Optional: 90d -> Coldline, 365d -> Archive. Any GET -> back to Standard. Objects < 128 KiB always Standard. No retrieval/early deletion fees within Autoclass.
+Per-object automatic tiering. Objects start Standard. 30d inactivity -> Nearline. Optional: 90d -> Coldline, 365d -> Archive. Any read of object data -> back to Standard. Autoclass buckets cannot use lifecycle `SetStorageClass` or `matchesStorageClass`. Objects < 128 KiB always Standard. No retrieval/early deletion fees within Autoclass.
 
 Terminal class options: NEARLINE (default) or ARCHIVE (Standard -> Nearline -> Coldline -> Archive).
 
@@ -48,7 +48,7 @@ Terminal class options: NEARLINE (default) or ARCHIVE (Standard -> Nearline -> C
 
 **Regional:** Single region, data redundant across zones within region.
 
-**Dual-region:** Two paired regions. Default RPO: 1h for 99.9%. Turbo Replication: 15-min RPO SLA (`--rpo=ASYNC_TURBO`).
+**Dual-region:** Two paired regions. Default replication targets 99.9% of new objects within 1h, 100% within 12h. Turbo Replication: 15-min RPO SLA (`--rpo=ASYNC_TURBO`).
 
 **Multi-region:** US/EU/ASIA. Automatic geo-redundancy. 99.95% availability.
 
@@ -56,7 +56,7 @@ Terminal class options: NEARLINE (default) or ARCHIVE (Standard -> Nearline -> C
 
 Rules with one action + conditions. Actions: Delete, SetStorageClass, AbortIncompleteMultipartUpload.
 
-Conditions: `age`, `createdBefore`, `isLive`, `numNewerVersions`, `matchesStorageClass`, `matchesPrefix`/`matchesSuffix` (up to 1,000 combined).
+Conditions: `age`, `createdBefore`, `isLive`, `numNewerVersions`, `matchesStorageClass`, `matchesPrefix`/`matchesSuffix` (up to 1,000 combined), `sizeAboveBytes`/`sizeBelowBytes` (July 2026). On HNS buckets, Delete actions also remove matching empty folders (from 2026-08-26).
 
 Age 0 = satisfied at midnight UTC after creation (since Oct 31, 2025). Actions execute asynchronously.
 
@@ -70,7 +70,7 @@ Prevents deletion/replacement until retention period expires. Locked policy: can
 
 ## Soft Delete
 
-Deleted objects retained for configurable period (default 7 days). Enhanced restoration by creation time (January 2026). Reduce window on high-churn buckets.
+Deleted objects retained for configurable period (default 7 days). Bulk restore by live time or creation time (January 2026). Permanent deletion can be paused per bucket (November 2026). Reduce window on high-churn buckets.
 
 ## Signed URLs
 
@@ -101,6 +101,10 @@ Events: OBJECT_FINALIZE, OBJECT_METADATA_UPDATE, OBJECT_DELETE, OBJECT_ARCHIVE. 
 **XML API:** S3-compatible. Multi-object Delete (up to 1,000) GA April 8, 2026.
 
 **Regional endpoints:** `https://storage.{region}.rep.googleapis.com/` for data locality.
+
+## Rapid Cache (formerly Anywhere Cache)
+
+Fully managed SSD-backed zonal read cache for a bucket, placed in the compute zone. CLI: `gcloud storage buckets anywhere-caches create gs://BUCKET ZONE`.
 
 ## Storage Transfer Service
 

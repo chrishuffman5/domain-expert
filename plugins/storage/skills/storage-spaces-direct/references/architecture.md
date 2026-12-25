@@ -16,7 +16,7 @@ Cache states (cluster log): `CacheDiskStateInitializedAndBound` (active), `Cache
 
 ## Storage Pool
 
-Single unified pool per cluster. All eligible drives auto-discovered. Max: 4 PB (WS2019+), 400 TB per server. Metadata distributed across all drives.
+Single unified pool per cluster. All eligible drives auto-discovered. Max: 4 PB (WS2019+), 400 TB per server (WS2016: 1 PB, 100 TB). Metadata distributed across all drives.
 
 ## Storage Tiers
 
@@ -31,9 +31,11 @@ When mixed media: Performance tier (fastest, hot data, mirror portions) and Capa
 
 Interleave default: 256 KB. Use 64 KB for SQL Server.
 
+**Campus / rack-aware (RLNM)**: one pool across exactly two racks, 1 ms latency or less, all-flash. Two-copy (one per rack) or four-copy (two per rack) volumes. WS2025 + KB5072033: symmetric 1+1 up to 5+5, pool version 29+. Azure Local 2510+: new deployments only, 1+1 to 4+4, two-way or four-way mirror only, no external SAN on hyperconverged.
+
 ## ReFS (Resilient File System)
 
-Mandatory for S2D. Integrity streams (checksums on data + metadata). Accelerated VHDX operations (block cloning). Real-time tiering between hot/cold. No defrag needed. Up to 35 PB volumes. WS2025+: inline deduplication and compression.
+Recommended for S2D (NTFS only when a workload needs a feature ReFS lacks). Checksums on metadata; integrity streams optionally on file data. Accelerated VHDX operations (block cloning). Real-time tiering between hot/cold. No defrag needed. Up to 35 PB volumes. WS2025+: inline deduplication and compression.
 
 ## CSV (Cluster Shared Volumes)
 
@@ -41,7 +43,7 @@ Unified namespace: `C:\ClusterStorage\` on every node. Simultaneous access from 
 
 ## Fault Domains
 
-Hierarchy: Site > Rack > Chassis > Node. Must be defined BEFORE enabling S2D. Rack-fault-tolerant parity: min 4 racks, equal node counts. WS2025: rack-local reads (prefer closest healthy copy).
+Hierarchy: Site > Rack > Chassis > Node. Must be defined BEFORE enabling S2D. Rack-fault-tolerant parity: min 4 racks, equal node counts. WS2025: rack-local reads (prefer closest healthy copy) [UNVERIFIED].
 
 ```powershell
 New-ClusterFaultDomain -Type Rack -Name "Rack-A"
@@ -64,4 +66,13 @@ Hyperconverged: VMs on CSV volumes. Live migration without data movement. ReFS b
 
 ## Azure Local (Azure Stack HCI)
 
-Purpose-built HCI OS using S2D. Hyperconverged only. 23H2: Azure Arc mandatory, Azure-based deployment, Lifecycle Manager for stack updates, Arc VM management. Cloud monitoring via Azure Monitor. Thin provisioning from 22H2.
+Azure Arc-enabled infrastructure: Azure-based deployment, Lifecycle Manager stack updates, Arc VM management, Azure Monitor. Thin provisioning since 22H2. Monthly releases (YYMM); stay within N-6.
+
+| Deployment type | Storage |
+|---|---|
+| Hyperconverged (1-16; rack-aware up to 8) | S2D; external FC/iSCSI SAN optional alongside it |
+| Disaggregated (1-64) | SAN |
+| Multi-rack | Built-in SAN in preintegrated racks |
+| Small form factor (preview) | Linux-based edge devices, not an S2D cluster |
+
+Disconnected operations provide a local control plane for air-gapped sites (eligibility-gated, needs a dedicated management cluster).

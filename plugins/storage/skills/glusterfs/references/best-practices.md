@@ -29,7 +29,7 @@ RAID 10 for latency-sensitive small files. RAID 6 for capacity-sensitive sequent
 - One brick per physical disk (not multiple bricks on same disk)
 - Separate brick and OS disks
 - Dedicated storage networks (10 GbE minimum, jumbo frames MTU 9000)
-- For RDMA: `transport rdma`
+- Use `transport tcp`; the RDMA transport is no longer built in 11.x
 
 ## Performance Tuning
 
@@ -73,9 +73,7 @@ Increase socket buffers (`net.core.rmem_max = 134217728`). Increase file descrip
 
 ### Prometheus + Grafana
 
-Use `gluster-prometheus` exporter. Key metrics: `gluster_brick_capacity_used_bytes`, `gluster_heal_info_files_count`, `gluster_brick_up`, `gluster_peers_connected`, `gluster_volume_up`.
-
-Grafana dashboard IDs: 8376, 10704.
+`gluster-prometheus` exporter (github.com/gluster/gluster-prometheus; no commits since 2020-07, test against your release). Key metrics: `gluster_brick_capacity_used_bytes`, `gluster_volume_heal_count`, `gluster_volume_split_brain_heal_count`, `gluster_brick_up`, `gluster_peer_connected`, `gluster_volume_up`.
 
 ### Built-in Diagnostics
 
@@ -88,7 +86,7 @@ gluster volume top myvol read-perf/write-perf/open
 ### Alert On
 
 - `gluster_brick_up == 0`
-- `gluster_heal_info_files_count > 0` sustained > 30 minutes
+- `gluster_volume_heal_count > 0` sustained > 30 minutes
 - Brick filesystem > 80% utilization
 - `gluster_volume_up == 0`
 
@@ -109,19 +107,21 @@ Best practices: dedicated network interface, use checkpoints before maintenance,
 
 ### Kadalu Operator (Recommended)
 
+Kadalu is a separate project from Gluster; vet it first. As of 2026-12 the latest release is 1.3.0 (2024-05), so check Kubernetes compatibility before adopting.
+
 ```bash
-kubectl create namespace kadalu
-kubectl apply -f <kadalu-operator-manifest-url>   # Kadalu is a separate community project, not Gluster; vet first
+helm install kadalu --namespace kadalu --create-namespace \
+  https://github.com/kadalu/kadalu/releases/download/1.3.0/kadalu-helm-chart.tgz --set-string kubernetesDistro=kubernetes
 ```
 
 Supports internal (operator-managed) and external (pre-existing) GlusterFS clusters. CSI driver with dynamic PV provisioning. PV resize support.
 
 ### External GlusterFS
 
-Define endpoints and static PVs. GlusterFS `ReadWriteMany` (RWX) access mode well-suited for shared storage.
+The in-tree `glusterfs` volume plugin was removed in Kubernetes 1.26, so Endpoints-based PVs no longer work. Use Kadalu with `KadaluStorage` `type: External` (supports `ReadWriteMany`).
 
 ### Considerations
 
 - Prefer external GlusterFS clusters for production
 - Do not run brick pods on storage-intensive app nodes
-- The original gluster-kubernetes/Heketi was deprecated (removed in K8s 1.25)
+- Migrate any in-tree `glusterfs` volumes before upgrading to Kubernetes 1.26+

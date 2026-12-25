@@ -17,6 +17,7 @@ This skill covers Google Cloud Storage, including:
 - Signed URLs (V4), HMAC keys, VPC Service Controls, public access prevention
 - Pub/Sub notifications, Compose objects, S3-compatible XML API
 - Storage Transfer Service for large-scale migrations
+- Rapid Bucket (zonal, GA 2026-03) and Rapid Cache (zonal SSD read cache, formerly Anywhere Cache)
 - Batch Operations, Storage Insights, and Object Contexts
 - CLI tools: gcloud storage (recommended) and gsutil (legacy)
 - Cost optimization: egress management, class selection, soft delete tuning
@@ -53,7 +54,7 @@ All classes: 11 nines durability, millisecond retrieval latency (no thaw delay f
 
 ### Autoclass
 
-Automatic per-object tiering based on access. Objects start Standard, transition through Nearline -> Coldline -> Archive on inactivity. Any GET returns to Standard. No retrieval fees within Autoclass. Objects < 128 KiB stay Standard.
+Automatic per-object tiering based on access. Objects start Standard and move to Nearline after 30 days without access; only with terminal class ARCHIVE do they go on to Coldline and Archive. Any read of object data returns to Standard. No retrieval or early deletion fees; management and enablement fees apply. Objects < 128 KiB stay Standard.
 
 ### Bucket Locations
 
@@ -70,8 +71,9 @@ Automatic per-object tiering based on access. Objects start Standard, transition
 
 ### CLI Tools
 
-- `gcloud storage` (Go-based, recommended, faster)
-- `gsutil` (Python-based, legacy, still supported)
+- `gcloud storage` (recommended; less manual tuning for fast transfers)
+- `gsutil` (legacy, minimally maintained; no soft delete or managed folder support). Never write new scripts with it.
+- Rapid Cache is managed with `gcloud storage buckets anywhere-caches` (old name in the CLI)
 
 ## Official Vendor Sources
 Cite and fetch only these domains for Google Cloud Storage; anything else needs owner vetting.

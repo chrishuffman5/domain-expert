@@ -15,7 +15,8 @@ This skill covers Amazon S3 cloud object storage, including:
 - Encryption (SSE-S3, SSE-KMS, DSSE-KMS, SSE-C) and key management
 - Access Points, Multi-Region Access Points (MRAP), and VPC endpoints
 - S3 Express One Zone (directory buckets) for low-latency workloads
-- S3 Tables (Apache Iceberg), S3 Select, S3 Object Lambda
+- S3 Tables (Apache Iceberg), S3 Vectors, S3 Metadata, S3 Files
+- S3 Select and S3 Object Lambda (existing customers only)
 - S3 Batch Operations, S3 Inventory, S3 Storage Lens
 - Event notifications (SQS, SNS, Lambda, EventBridge)
 - Performance patterns: prefix design, multipart upload, byte-range fetch, Transfer Acceleration
@@ -41,7 +42,7 @@ For cross-platform storage comparisons, see the `overview` skill.
 ### Bucket / Object Model
 
 - **Bucket**: Top-level container, globally unique name, exists in a single region
-- **Object**: Data + metadata + key + version ID. No filesystem hierarchy -- `/` in keys simulates folders
+- **Object**: Data + metadata + key + version ID, up to 50 TB. No filesystem hierarchy -- `/` in keys simulates folders
 - **Durability**: 99.999999999% (11 nines) across minimum 3 AZs (Standard)
 
 ### Storage Classes
@@ -64,7 +65,7 @@ Standard -> Standard-IA -> Intelligent-Tiering -> One Zone-IA
   -> Glacier Instant -> Glacier Flexible -> Glacier Deep Archive
 ```
 
-Transitions are one-way within a lifecycle rule.
+Transitions are one-way within a lifecycle rule. Objects under 128 KB do not transition by default (override with an object size filter).
 
 ### Replication
 
@@ -80,9 +81,21 @@ Transitions are one-way within a lifecycle rule.
 
 - **Block Public Access** at account and bucket level
 - **Object Ownership = Bucket Owner Enforced** (disables ACLs)
-- **SSE-S3** default encryption (SSE-C disabled by default April 2026)
+- **SSE-S3** default encryption (SSE-C disabled by default since April 2026)
 - **VPC Gateway Endpoints** for private S3 access (free)
 - **GuardDuty S3 Protection** and **Amazon Macie** for threat/data discovery
+
+## Feature Status (as of 2026-12)
+
+- **Closed to new customers:** S3 Select, S3 Object Lambda (since 2025-11-07). Never design new workloads on them; use Athena or client-side filtering instead of Select.
+- **Max object size:** 50 TB (since 2025-12). Upload with multipart; a single GET is limited to 5 TB, so download larger objects with concurrent ranged GETs.
+- **S3 Files** (2026-04): NFS 4.1+ file system over a general purpose bucket for EC2, containers and Lambda.
+- **S3 Vectors** (GA 2025-12): vector buckets and indexes, up to 2 billion vectors per index.
+- **Account regional namespaces** (2026-03): `--bucket-namespace account-regional`, names end `-<account-id>-<region>-an`.
+- **ABAC for general purpose buckets** (2025-11): opt in per bucket with `put-bucket-abac`; tag with `TagResource`, since `PutBucketTagging` is then blocked.
+- **Default storage class** (2026-11): a bucket can default new objects to Intelligent-Tiering (`put-bucket-default-storage-class`).
+- **Conditional writes:** `If-None-Match: *` or `If-Match: <ETag>` on PutObject, CompleteMultipartUpload and CopyObject.
+- **Checksums:** S3 applies CRC64NVME when an upload supplies none.
 
 ## Official Vendor Sources
 Cite and fetch only these domains for Amazon S3; anything else needs owner vetting.
@@ -103,7 +116,7 @@ Read `references/encryption.md` for storage and transport encryption, PQ status,
 
 ## Reference Files
 
-- `references/architecture.md` -- Storage classes, versioning, lifecycle, replication, event notifications, access points, Express One Zone, S3 Select, Object Lambda, Object Lock
+- `references/architecture.md` -- Storage classes, versioning, lifecycle, replication, event notifications, access points, Express One Zone, S3 Select, Object Lambda, Object Lock, S3 Files, S3 Vectors
 - `references/best-practices.md` -- Security hardening (10-point checklist), lifecycle design, cost optimization, performance patterns, encryption strategy, monitoring
 - `references/diagnostics.md` -- Access denied troubleshooting, slow transfer diagnosis, replication lag, cost analysis, CloudWatch metrics, Storage Lens, diagnostic toolkit
 - `references/encryption.md` -- Storage (at-rest, key management) and transport encryption baseline, PQ status summary, actions, vendor sources

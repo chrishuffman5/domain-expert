@@ -1,23 +1,23 @@
 ---
 name: netapp-ontap
-description: "NetApp ONTAP unified storage across all supported versions (9.14-9.18): WAFL, aggregates, FlexVol/FlexGroup, SnapMirror, MetroCluster, FabricPool, Trident CSI, and ONTAP One licensing. Use for \"NetApp\", \"ONTAP\", \"FAS\", \"AFF\", \"ASA\", \"WAFL\", \"SnapMirror\", \"SnapVault\", \"FlexClone\", \"FlexGroup\", \"FabricPool\", \"Trident\", \"StorageGRID\", \"ONTAP aggregate\", \"ONTAP volume\", \"ONTAP snapshot\", \"MetroCluster\", \"ONTAP S3\", \"ONTAP One\", \"ARP/AI\"."
+description: "NetApp ONTAP unified storage across all supported versions (9.14-9.20): WAFL, aggregates, FlexVol/FlexGroup, SnapMirror, MetroCluster, FabricPool, Trident CSI, and ONTAP One licensing. Use for \"NetApp\", \"ONTAP\", \"FAS\", \"AFF\", \"ASA\", \"WAFL\", \"SnapMirror\", \"SnapVault\", \"FlexClone\", \"FlexGroup\", \"FabricPool\", \"Trident\", \"StorageGRID\", \"ONTAP aggregate\", \"ONTAP volume\", \"ONTAP snapshot\", \"MetroCluster\", \"ONTAP S3\", \"ONTAP One\", \"ARP/AI\"."
 license: MIT
 ---
 
 # NetApp ONTAP
 
-This skill covers NetApp ONTAP unified storage across all supported versions (9.14 through 9.18). For version-specific detail, see the matching file under `references/versions/`. Core knowledge areas:
+This skill covers NetApp ONTAP unified storage across versions 9.14 through 9.20. As of 2026-12 the newest release is 9.20.1. For version-specific detail, see the matching file under `references/versions/`. Core knowledge areas:
 
 - WAFL filesystem internals, consistency points, NVRAM, and Snapshot mechanics
-- Hardware platforms: FAS (hybrid), AFF A-Series (TLC NVMe performance), AFF C-Series (QLC capacity), ASA (SAN-only symmetric active/active)
+- Hardware platforms: FAS (hybrid), AFF A-Series (TLC NVMe performance), AFF C-Series (QLC capacity), ASA and ASA r2 (SAN-only symmetric active/active), AFX (disaggregated NAS/S3)
 - Storage hierarchy: aggregates (local tiers), FlexVol volumes, FlexGroup volumes, LUNs, NVMe namespaces, qtrees
 - RAID levels: RAID-DP (double parity), RAID-TEC (triple erasure coding)
 - Cluster architecture: HA pairs, SVMs, LIFs, cluster interconnect, storage failover
 - Multi-protocol: NFS v3/v4.1/pNFS, SMB 2.x/3.x, iSCSI, FC, NVMe/FC, NVMe/TCP, S3
 - Data protection: Snapshots, SnapMirror (async/sync/active sync), SnapVault, MetroCluster (FC/IP), SnapLock, SnapCenter
 - FabricPool tiering: policies (none/snapshot-only/auto/all), cloud tier connectivity, StorageGRID
-- Trident CSI: ontap-nas, ontap-san, ontap-nas-flexgroup drivers, StorageClass design, FlexClone-backed PVC cloning
-- ONTAP One licensing: single NLF replacing all prior bundle licenses
+- Trident CSI (26.10): ontap-nas, ontap-san, ontap-nas-flexgroup drivers, StorageClass design, FlexClone-backed PVC cloning
+- ONTAP One licensing: single NLF replacing the prior bundle licenses (ONTAP Base is the reduced AFF/FAS option)
 - Autonomous Ransomware Protection with AI (ARP/AI)
 
 When a question is version-specific, see the matching `references/versions/<v>.md` file. When the version is unknown, provide general guidance and note where behavior differs across versions.
@@ -30,14 +30,15 @@ For cross-platform storage questions (technology selection, SAN vs NAS, comparis
    - **Troubleshooting** -- Load `references/diagnostics.md` for CLI commands, performance counters, latency analysis, disk failures, SnapMirror lag, and network issues
    - **Architecture / design** -- Load `references/architecture.md` for WAFL internals, storage hierarchy, cluster architecture, data protection, FabricPool, Trident CSI
    - **Best practices** -- Load `references/best-practices.md` for volume design, aggregate layout, data protection strategy, performance tuning, Trident configuration, FlexGroup design
-   - **Version-specific features** -- See the matching `references/versions/<v>.md` file (9.14–9.18)
+   - **Version-specific features** -- See the matching `references/versions/<v>.md` file (9.14–9.20)
 
 2. **Identify version** -- Determine which ONTAP version the user runs. Key version-gated features:
    - SnapMirror active sync symmetric active/active (9.15.1+)
    - FlexCache write-back (9.15.1+)
-   - ARP/AI with no learning period (9.16.1+)
+   - ARP/AI with no learning period (9.16.1+ NAS FlexVol; SAN 9.17.1+ with a 2-4 week baseline evaluation; FlexGroup and default-on for new volumes 9.18.1+)
    - JIT privilege elevation, ONTAP Cloud Mediator (9.17.1+)
    - Back-end cluster and HA network TLS encryption, PQC algorithms for SSL with FIPS disabled (9.18.1+; see the PQC section)
+   - NFS over TLS 1.3, SnapMirror active sync NAS (9.19.1+)
 
 3. **Load context** -- Read the relevant reference file for deep technical detail.
 
@@ -72,7 +73,10 @@ Physical Disks
 | AFF A-Series | TLC NVMe SSDs | Tier-1 databases, AI, VDI, low-latency block |
 | AFF C-Series | QLC NVMe SSDs | File servers, backup-to-disk, capacity-optimized all-flash |
 | FAS | HDDs + optional Flash Pool | General purpose, backup targets, archival |
-| ASA | Same as AFF, SAN-only | Enterprise databases, VMware VMFS, symmetric active/active multipath |
+| ASA / ASA r2 | All-flash, SAN-only | Enterprise databases, VMware VMFS, symmetric active/active multipath |
+| AFX | Disaggregated all-flash (AFX 1K 9.17.1+, AFX 2K 9.19.1+) | NAS/S3 at scale, AI |
+
+**ASA r2 is managed differently** (A1K/A90/A70 from 9.16.0; A50/A30/A20/C30 from 9.16.1): no user-managed aggregates (a shared storage availability zone per HA pair), no `volume create`; each LUN or namespace is a thin-only storage unit, and there is no NAS. Aggregate and volume guidance in this skill does not apply to it.
 
 ### Data Protection Stack
 
@@ -87,7 +91,24 @@ Physical Disks
 
 ### ONTAP One Licensing
 
-All new AFF/FAS/ASA systems ship with ONTAP One — a single NLF enabling SnapMirror, FlexClone, SnapLock, encryption, FabricPool, QoS, all protocols, and ARP/AI. No per-feature license negotiation required.
+AFF and FAS ship with ONTAP One or ONTAP Base (since May 2023); ASA ships with ONTAP One for SAN. ONTAP One is a single NLF enabling SnapMirror, FlexClone, SnapRestore, SnapLock, volume encryption, SnapCenter, all protocols, and ARP. ONTAP Base omits SnapMirror and SnapCenter and cannot take add-on licenses. NetApp cloud services (for example Cloud Tiering) are not included.
+
+## Release Support
+
+Releases ship twice a year: 3 years full support, then 2 limited, then 3 self-service. As of 2026-12:
+
+| Release | Released | End of full support | End of limited support |
+|---|---|---|---|
+| 9.13.1 and earlier | | ended (9.13.1: 2026-06-30) | 9.12.1: 2028-02-28; 9.13.1: 2028-06-30 |
+| 9.14.1 | 2024-01 | 2027-01-31 | 2029-01-31 |
+| 9.15.1 | 2024-07 | 2027-07-31 | 2029-07-31 |
+| 9.16.1 | 2025-01 | 2028-02-26 | 2030-01-31 |
+| 9.17.1 | 2025-09 | 2028-09-30 | 2030-09-30 |
+| 9.18.1 | 2025-11 | 2029-01-31 | 2031-01-31 |
+| 9.19.1 | 2026-07 | 2029-07-31 | 2031-07-31 |
+| 9.20.1 | 2026-11 | check Software Version Support | |
+
+Sources: https://kb.netapp.com/on-prem/ontap/Ontap_OS/OS-KBs/What_are_the_ONTAP_Software_Version_Support_dates, https://docs.netapp.com/us-en/ontap/release-notes/release-support-reference.html
 
 ## Key Operational Metrics
 
@@ -107,7 +128,7 @@ Cite and fetch only these domains for NetApp ONTAP; anything else needs owner ve
 
 ## Post-Quantum Cryptography (PQC)
 
-As of 2026-12, ONTAP 9.18.1 adds ML-KEM, ML-DSA, and SLH-DSA for SSL/TLS. They are negotiated in TLS-based features only when SSL FIPS mode is disabled and the peer supports them. NetApp does not document the exact group names. Treat 9.17.1 and earlier as classical. At-rest NVE/NAE/NSE is AES-256 and already quantum-resistant.
+As of 2026-12, ONTAP 9.18.1 adds ML-KEM, ML-DSA, and SLH-DSA for SSL/TLS. They are negotiated in TLS-based features only when SSL FIPS mode is disabled and the peer supports them. NetApp does not document the exact group names. Treat TLS on 9.17.1 and earlier as classical (9.17.1 adds post-quantum pre-shared keys for IPsec only). At-rest NVE/NAE/NSE is AES-256 and already quantum-resistant.
 
 - Always verify each interface with `openssl s_client -groups X25519MLKEM768` (management) or a handshake capture (KMIP, intercluster). Never cite 9.16.1 or earlier as PQ-capable.
 - Always encrypt cluster peering (`tls-psk`) with a long random passphrase. A PSK is symmetric, so its secrecy protects SnapMirror traffic.
@@ -120,11 +141,13 @@ Read `references/encryption.md` for storage and transport encryption, PQ status,
 
 | Version | Reference | What's version-specific |
 |---|---|---|
-| ONTAP 9.14.1 | `references/versions/9.14.md` | WAFL reserve reduction for FAS, ONTAP Select KVM reinstatement, multi-admin verification enhancements |
+| ONTAP 9.14.1 | `references/versions/9.14.md` | Full support ends 2027-01-31; WAFL reserve reduction for FAS, ONTAP Select KVM reinstatement, multi-admin verification enhancements |
 | ONTAP 9.15.1 | `references/versions/9.15.md` | SnapMirror active sync symmetric active/active, FlexCache write-back, ONTAP Select cluster expansion |
 | ONTAP 9.16.1 | `references/versions/9.16.md` | ARP/AI ransomware detection with no learning period, NVMe namespace space deallocation, IPsec hardware offload |
 | ONTAP 9.17.1 | `references/versions/9.17.md` | JIT privilege elevation, Microsoft Entra as SAML IdP, ONTAP Cloud Mediator, ARP/AI for SAN volumes |
-| ONTAP 9.18.1 | `references/versions/9.18.md` | mTLS for cluster back-end network, post-quantum algorithm support (scope unverified; see `references/pqc-security.md`), expanded encryption scalability |
+| ONTAP 9.18.1 | `references/versions/9.18.md` | mTLS for cluster back-end network, post-quantum algorithm support (scope unverified; see `references/pqc-security.md`), ARP/AI for FlexGroup and default-on |
+| ONTAP 9.19.1 | `references/versions/9.19.md` | NFS over TLS 1.3, SnapMirror active sync for NAS, ARP/AI with synchronous replication, AFX 2K |
+| ONTAP 9.20.1 | `references/versions/9.20.md` | ARP/AI snapshot policies and new defaults, higher active sync and consistency group limits, FC replication |
 
 ## Reference Files
 

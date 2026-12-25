@@ -2,7 +2,7 @@
 
 ## Account Design
 
-- Use Standard GPv2 as default. Premium block blob only for sub-ms latency / > 10K IOPS.
+- Use Standard GPv2 as default (GPv1 and legacy BlobStorage accounts are retired). Premium block blob only for sub-ms latency / > 10K IOPS.
 - Separate accounts for different compliance, network, or encryption requirements.
 - Naming: 3-24 lowercase alphanumeric. Pattern: `prodeastusappdata01`.
 - Redundancy: ZRS or RA-GRS for hot workloads, GRS/RA-GRS for backup/archive, LRS only for non-critical.
@@ -14,7 +14,8 @@
 - Enable last access time tracking for access-based (not just modification-based) tiering.
 - Use blob index tags for per-class lifecycle rules within the same container.
 - Test policies on non-production first (24h delay to take effect).
-- Purchase reserved capacity (1yr/3yr) for stable Hot/Cool/Cold volumes > 1 TiB.
+- Purchase reserved capacity (1yr/3yr, units of 100 TiB or 1 PiB) for large stable volumes.
+- For unclear access patterns on zone-redundant GPv2 accounts, use smart tier instead of hand-written tiering rules.
 
 ## Security Hardening
 
@@ -34,9 +35,9 @@
 
 ### Data Protection Layers
 
-1. Soft delete (blobs 7-90d, containers)
-2. Blob versioning for version history
-3. Point-in-time restore for bulk recovery
+1. Soft delete (blobs 1-365d, at least 7d recommended; containers)
+2. Blob versioning for version history (not on HNS accounts)
+3. Point-in-time restore for bulk recovery (not on HNS accounts)
 4. Immutability policies (WORM) for compliance
 5. Microsoft Defender for Storage for threat detection
 
@@ -59,7 +60,7 @@
 
 1. **Storage capacity** (60-80% of bill): lifecycle policies, tier optimization, reserved capacity
 2. **Transactions**: monitor high-frequency operations; consider Premium for consistent low latency
-3. **Data egress**: co-locate compute in same region, use Azure CDN, compress data
+3. **Data egress**: co-locate compute in same region, use Azure Front Door caching, compress data
 4. **Geo-replication transfer**: per-GB cost for GRS/RA-GRS/GZRS
 5. **Early deletion penalties**: track tier duration before moving/deleting
 6. **Version management**: lifecycle rules to delete old versions
@@ -70,7 +71,7 @@
 - Azure Monitor Storage Insights to identify zero-activity accounts
 - Budget alerts in Cost Management per account
 - Delete orphaned containers/blobs/snapshots regularly
-- Review soft-delete retention periods (billed at cool rates)
+- Review soft-delete retention periods (billed at the same rate as active data)
 
 ## Data Lifecycle Patterns
 

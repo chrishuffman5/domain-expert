@@ -6,7 +6,7 @@
 2. **Disable ACLs** (Bucket Owner Enforced). Default for new buckets since April 2023.
 3. **Least-privilege IAM** -- no wildcard `s3:*`, use conditions (prefix, tag, VPC). Use IAM Roles, not Users.
 4. **Enforce HTTPS** via Deny policy on `aws:SecureTransport: false`.
-5. **Encryption** -- SSE-S3 default, SSE-KMS for audit/compliance, DSSE-KMS for highest compliance. SSE-C disabled by default April 2026.
+5. **Encryption** -- SSE-S3 default, SSE-KMS for audit/compliance, DSSE-KMS for highest compliance. SSE-C disabled by default since April 2026.
 6. **MFA Delete** -- requires MFA for permanent deletion and versioning suspension.
 7. **VPC Endpoints** -- Gateway (free) for EC2/Lambda, Interface (PrivateLink) for on-premises.
 8. **GuardDuty S3 Protection** for anomalous access detection.
@@ -37,7 +37,7 @@ Incomplete multipart: 7 days
 3. **Clean up waste** -- incomplete multipart uploads, old versions, expired delete markers
 4. **Intelligent-Tiering** for uncertain access (no retrieval fee, small monitoring fee)
 5. **Storage Lens + Cost Explorer** for visibility
-6. **Express One Zone** for high-request-rate workloads (85% lower PUT costs)
+6. **Express One Zone** for high-request-rate, latency-sensitive workloads in one AZ
 
 ## Performance Patterns
 
@@ -61,7 +61,7 @@ Always combine with: TLS enforcement, KMS key rotation, CloudTrail logging.
 
 ## Monitoring
 
-- **Server Access Logging**: Separate dedicated logging bucket, lifecycle to expire.
+- **Server Access Logging**: Separate dedicated logging bucket, lifecycle to expire. Delivery to CloudWatch Logs is also available.
 - **CloudTrail Data Events**: GetObject/PutObject with IAM identity. Store in locked bucket.
 - **CloudWatch Request Metrics**: 1-minute granularity. Alert on 4xx/5xx spikes, FirstByteLatency.
 - **S3 Storage Lens**: Organization-wide cost, activity, data protection visibility.

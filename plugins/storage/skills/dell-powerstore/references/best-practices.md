@@ -51,6 +51,8 @@ Test failover quarterly. FC async (4.2+) eliminates need for IP replication netw
 ## VMware Integration
 
 ### vVols vs Traditional Datastores
+Do not start new vVols deployments: deprecated in VCF/VVF 9.0, removed in 9.1. Migrate existing ones to VMFS with Storage vMotion, one at a time.
+
 vVols: per-VM storage policy via SPBM, fine-grained. VMFS/NFS: datastore-level, legacy. Create dedicated storage containers per workload tier. Register VASA through PowerStore Manager UI.
 
 ### VMFS Best Practices
@@ -59,7 +61,7 @@ VMFS-6 for new datastores (automatic UNMAP). 8-16 VMs max per datastore. Enable 
 ### Multipathing
 iSCSI: separate VMkernel ports per NIC, jumbo frames (MTU 9000) end-to-end. FC: zone one initiator to all PowerStore targets per host, verify 4+ active paths.
 
-### AppsON (X-Series)
+### AppsON (X-Series, PowerStoreOS 3.2.x or earlier only)
 Assign vSphere Enterprise Plus licenses first. Do not run storage-saturating workloads as AppsON VMs. Keep density low for edge/branch. vMotion to/from external ESXi fully supported.
 
 ## Migration from Unity/VNX

@@ -22,7 +22,7 @@
 
 ## Post-quantum status
 
-- PowerStoreOS 5.0: PQC-signed firmware. 5.1: PQ-keyed FC in-flight encryption (algorithm not named).
+- PowerStoreOS 5.0: PQC-signed firmware (Gen 3 only). 5.1: PQ-keyed FC in-flight encryption (algorithm not named).
 - No PQC statement for management TLS, SSH, KMIP, SupportAssist or IP replication. TLS 1.3 (4.2+) is the prerequisite for hybrid ML-KEM, but no hybrid group is documented.
 - D@RE (SED, symmetric) is not Shor-exposed. Details: `pqc-security.md`.
 
