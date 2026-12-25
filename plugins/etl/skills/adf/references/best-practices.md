@@ -49,7 +49,7 @@ For watermark: after successful copy, update the watermark in the control table 
 
 DIU (Data Integration Units) represent CPU + memory + network allocation for Copy Activity:
 
-- Default: 4 DIU. Range: 2-256.
+- Default: Auto. Settable range: 4-256 (Azure IR only).
 - Increase incrementally and measure: 4 -> 8 -> 16 -> 32 -> 64
 - Diminishing returns depend on source/sink throughput limits
 - Some sources (small databases, throttled APIs) cannot feed data fast enough for high DIU
@@ -211,6 +211,7 @@ Replace the manual Publish button with a CI pipeline:
 - **Data exfiltration prevention**: Enable for regulated environments to restrict outbound traffic to approved endpoints.
 - **SHIR outbound-only**: No inbound ports. Communicates over HTTPS (443) to ADF service.
 - **Customer-managed keys (CMK)**: Encrypt ADF metadata at rest with keys in Azure Key Vault.
+- **Modern trusted service**: Set Factory settings > Trusted service to Modern. Legacy mode (managed identity plus "allow trusted Microsoft services" on Storage/Key Vault) retires August 2027; SHIR, Azure-SSIS IR, REST, Web and Azure Function activities that rely on it need network changes first.
 - **Azure AD conditional access**: Restrict ADF Studio access by IP, device, or risk level.
 
 ### RBAC

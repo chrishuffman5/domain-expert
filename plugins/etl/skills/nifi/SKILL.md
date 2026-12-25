@@ -6,7 +6,7 @@ license: MIT
 
 # Apache NiFi
 
-This skill covers Apache NiFi, an open-source data integration and flow management platform built on flow-based programming (FBP) principles. NiFi 2.x is the current generation (latest: 2.8.0), having undergone significant modernization from the 1.x line. It provides deep knowledge of:
+This skill covers Apache NiFi, an open-source data integration and flow management platform built on flow-based programming (FBP) principles. NiFi 2.x is the current generation (latest: 2.13.0, released 2026-11-26), having undergone significant modernization from the 1.x line. The 1.x line ended support on 2024-12-08 (last release 1.28.1). It provides deep knowledge of:
 
 - FlowFile architecture (attributes, content, copy-on-write semantics)
 - Processor ecosystem (300+ processors for ingestion, transformation, routing, egress)
@@ -66,7 +66,7 @@ When you receive a request:
 
 **FlowFiles** are the atomic unit of data. Each FlowFile has **attributes** (key-value metadata: uuid, filename, path, mime.type) and **content** (the data payload, stored in the Content Repository by reference). Content is immutable -- modifications create new content claims via copy-on-write. FlowFiles are lightweight references; large payloads remain on disk, not in heap.
 
-**Processors** perform work: ingest, transform, route, filter, enrich, or deliver data. Each processor has configurable properties, scheduling settings (timer-driven, cron-driven, event-driven), and defined **Relationships** (success, failure, matched, unmatched) that route FlowFiles to downstream connections. Key settings: Concurrent Tasks, Run Schedule, Penalty Duration, Yield Duration.
+**Processors** perform work: ingest, transform, route, filter, enrich, or deliver data. Each processor has configurable properties, scheduling settings (timer-driven or CRON-driven; 2.x has no event-driven strategy), and defined **Relationships** (success, failure, matched, unmatched) that route FlowFiles to downstream connections. Key settings: Concurrent Tasks, Run Schedule, Penalty Duration, Yield Duration.
 
 **Connections** link processors and serve as queues for FlowFiles. Each connection has configurable **back pressure thresholds** (default: 10,000 objects, 1 GB data size), FlowFile expiration, prioritization, and load balancing (Round Robin, Single Node, Partition by Attribute).
 
@@ -118,15 +118,15 @@ Processing many records in a single FlowFile is far more efficient than one-reco
 
 | Change | Impact |
 |---|---|
-| **Java 21 required** | Breaking change from 1.x (Java 8/11) |
-| **Python processors** | First-class extension language (Python 3.10+, full CPython, pip/conda ecosystem) |
+| **Java 21 minimum** | Breaking change from 1.x (Java 8/11); Java 25+ uses virtual-thread scheduling by default |
+| **Python processors** | Extension language, still labelled beta (Python 3.10, 3.11 or 3.12) |
 | **K8s clustering** | No ZooKeeper on Kubernetes (Leases + ConfigMaps) |
-| **Git-based Flow Registry** | Replaces deprecated NiFi Registry (removal planned in 3.0) |
+| **Git-based Flow Registry** | GitHub, GitLab, Bitbucket, Azure DevOps, Gitea (2.13+); NiFi Registry deprecated Feb 2026, removal planned in 3.0 |
 | **Template support removed** | Use registry-based versioning instead |
 | **Legacy Kafka processors removed** | Migrate to controller service-based ConsumeKafka/PublishKafka |
 | **Hive components removed** | Migrate to JDBC alternatives |
 | **Cache services renamed** | DistributedMapCacheServer -> MapCacheServer |
-| **Migration path** | Must upgrade to 1.27.0 first, then to 2.x |
+| **Migration path** | Upgrade to 1.27.0 or later 1.x first, then to 2.x |
 
 ### Expression Language
 
@@ -147,7 +147,7 @@ MiNiFi (Minimal NiFi) is a lightweight agent for edge data collection, available
 | **MiNiFi Java** | JVM | Edge devices with JVM support; broader processor compatibility |
 | **MiNiFi C++** | Native C++ | Resource-constrained devices; minimal footprint; embedded systems |
 
-Flows designed in NiFi deploy to MiNiFi agents via C2 Protocol (Command and Control). MiNiFi handles intermittent connectivity and resource-constrained environments. MiNiFi Java supports Python processors in NiFi 2.x.
+Flows designed in NiFi deploy to MiNiFi agents via C2 Protocol (Command and Control). MiNiFi handles intermittent connectivity and resource-constrained environments. MiNiFi Java supports Python processors in NiFi 2.x. MiNiFi C++ is versioned separately (latest 1.1.0, 2026-11-02).
 
 ```
 [Edge Sensors/Systems] -> [MiNiFi Agent] -> [Network] -> [NiFi Cluster] -> [Destinations]
@@ -158,7 +158,7 @@ Flows designed in NiFi deploy to MiNiFi agents via C2 Protocol (Command and Cont
 - **Monitor Hub equivalent**: NiFi UI provides real-time processor stats, connection queue status, and bulletin board for alerts
 - **Provenance search**: Query provenance events by processor, FlowFile UUID, time range, or event type for data lineage and debugging
 - **System Diagnostics**: Heap usage, content/flowfile/provenance repository disk usage, GC metrics, thread counts
-- **Prometheus + Grafana**: PrometheusReportingTask exports metrics for external dashboards and alerting
+- **Prometheus + Grafana**: Scrape `/nifi-api/flow/metrics/prometheus` (2.x has no PrometheusReportingTask)
 - **REST API**: Programmatic monitoring via `/nifi-api/system-diagnostics`, `/nifi-api/flow/process-groups/root/status?recursive=true`
 
 ### NiFi vs Synapse Pipelines vs ADF
@@ -186,17 +186,17 @@ Flows designed in NiFi deploy to MiNiFi agents via C2 Protocol (Command and Cont
 ## Official Vendor Sources
 Cite and fetch only these domains for Apache NiFi; anything else needs owner vetting.
 - Vendor: Apache Software Foundation (Apache NiFi)
-- Domains: `nifi.apache.org`, `github.com/apache/nifi`
+- Domains: `nifi.apache.org`, `github.com/apache/nifi`, `cwiki.apache.org/confluence/display/NIFI`
 - Key pages: https://nifi.apache.org/nifi-docs/administration-guide.html, https://nifi.apache.org/docs/nifi-docs/html/toolkit-guide.html
 - Runtime: `openjdk.org` (JEP 527 status) for the JVM TLS stack
 
 ## Post-Quantum Cryptography (PQC)
 
-As of 2026-12, no Apache NiFi PQC statement was found in the admin guide (checked 2026-12-05). NiFi terminates and initiates TLS itself (UI/API with mTLS, cluster protocol, site-to-site, `SSLContextService` for processors), all through the JVM's JSSE. NiFi 2.x requires Java 21, whose JSSE has no hybrid TLS; hybrid `X25519MLKEM768` (configurable via `jdk.tls.namedGroups`) is on by default in JDK 27+ and 25.0.5+ (JEP 527).
+As of 2026-12, no Apache NiFi PQC statement was found in the admin guide (checked 2026-12-05). NiFi terminates and initiates TLS itself (UI/API with mTLS, cluster protocol, site-to-site, `SSLContextService` for processors), all through the JVM's JSSE. NiFi 2.x requires Java 21 or later, and Java 21 JSSE has no hybrid TLS; hybrid `X25519MLKEM768` (configurable via `jdk.tls.namedGroups`) is on by default in JDK 27+ and 25.0.5+ (JEP 527).
 
-- **Always treat site-to-site and cross-site flows as harvest-now-decrypt-later exposed**: they carry bulk content between data centres. Until NiFi supports JDK 27+ or 25.0.5+ (JEP 527), run them over private links or PQ-capable IPsec.
+- **Always treat site-to-site and cross-site flows as harvest-now-decrypt-later exposed**: they carry bulk content between data centres. Unless the nodes run a tested JDK 25.0.5+ or 27+ (JEP 527), run them over private links or PQ-capable IPsec.
 - **Never run NiFi on an unsupported JDK just to get PQC.** Front the UI/API and listening processors (`ListenHTTP`, `HandleHttpRequest`) with a PQC-capable reverse proxy (OpenSSL 3.5+) where they face untrusted networks.
-- **Keep `tls-toolkit`-generated certificates short-lived and automated** so a later move to PQC certificates is a renewal. The sensitive properties key (flow encryption at rest) is symmetric (AES-GCM [UNVERIFIED: algorithm section not re-read 2026-12-05]) and not Shor-exposed.
+- **Keep TLS certificates short-lived and automated** (`tls-toolkit` is not in the 2.x toolkit; use your PKI) so a later move to PQC certificates is a renewal. The sensitive properties key (flow encryption at rest) is symmetric (default `NIFI_PBKDF2_AES_GCM_256`) and not Shor-exposed.
 - Verify with `openssl s_client -connect nifi-host:8443 -tls1_3 -groups X25519MLKEM768 -brief`.
 - Read `references/encryption.md` for storage and transport encryption, PQ status, actions and sources.
 

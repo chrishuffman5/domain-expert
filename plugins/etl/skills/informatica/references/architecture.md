@@ -176,6 +176,7 @@ CLAIRE (Cloud-scale AI for Real-time Execution) is Informatica's proprietary AI 
 - Build and manage MCP servers connecting to IDMC assets
 - Enable external AI agents and LLMs to leverage IDMC tools and data
 - Standards-based AI integration point
+- **Headless Data Management and Headless CLAIRE** (announced May 2026 for Spring 2026 availability): data management capabilities exposed as governed services that AI agents invoke over MCP (https://www.informatica.com/about-us/news/news-releases/2026/05/20260520-informatica-from-salesforce-delivers-the-trusted-data-foundation-every-ai-agent-needs-now-across-every-surface-every-platform-everywhere.html)
 
 ## Taskflow Orchestration
 

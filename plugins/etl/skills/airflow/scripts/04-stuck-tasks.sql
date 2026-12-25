@@ -1,5 +1,5 @@
 -- Purpose:        Find tasks stuck in running/queued state for hours - zombie tasks and orphaned runs that block schedules
--- Applies to:     Airflow 2.x metadata database (PostgreSQL); read-only against Airflow 3 tables too
+-- Applies to:     Airflow 2.x and 3.x metadata database (PostgreSQL); 3.4+: add "AND working_set IS TRUE" to skip archived tries
 -- Read-only:      yes
 -- Inputs:         connect to the Airflow metadata DB; adjust the 6-hour threshold to your longest legitimate task
 -- Interpretation: Tasks running far beyond any legitimate duration are usually zombies (worker died, heartbeat lost) -

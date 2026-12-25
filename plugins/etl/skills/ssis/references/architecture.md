@@ -148,7 +148,7 @@ Connection managers encapsulate connection information and are reusable across t
 |---|---|---|---|
 | SQL Server performance | Best (native fast load) | Good (SqlBulkCopy) | Good |
 | Always Encrypted | No | Yes | No |
-| Entra ID (2025) | No | Yes (Microsoft.Data.SqlClient) | No |
+| Entra ID | Yes (MSOLEDBSQL) | Yes (Microsoft.Data.SqlClient, 2025+) | Driver-dependent |
 | Non-SQL Server databases | Oracle, Access via providers | Any .NET provider | Any ODBC driver |
 | Recommended for | SQL Server source/destination | Encrypted columns, Entra ID auth | Cross-platform, non-Microsoft |
 
@@ -276,9 +276,9 @@ Event handlers can contain their own control flow (tasks, containers, constraint
 | Level | Detail |
 |---|---|
 | None | No logging |
-| Basic | Errors and warnings (production default) |
-| Performance | Adds data flow statistics and component timing |
-| Verbose | All events including custom messages |
+| Basic | All events except custom and diagnostic events (default) |
+| Performance | Performance statistics plus OnError/OnWarning only; populates `execution_component_phases` |
+| Verbose | All events including custom and diagnostic; needed for `execution_data_statistics` |
 | RuntimeLineage | Data lineage tracking |
 
 ## Deployment Models
@@ -300,7 +300,7 @@ Event handlers can contain their own control flow (tasks, containers, constraint
 - Uses configurations (.dtsConfig XML, SQL Server tables, registry, environment variables)
 - Manual log provider configuration per package
 - Protection level set per package
-- **Deprecated in SSIS 2025**: legacy SSIS Service and Package Store are deprecated
+- **Deprecated in SSIS 2025**: the legacy Integration Services Service and its Package Store management are deprecated
 
 ## SSISDB Catalog Structure
 
@@ -330,12 +330,12 @@ SSISDB
 
 ### Azure-SSIS Integration Runtime
 
-A fully managed cluster of Azure VMs in Azure Data Factory for running SSIS packages:
+A fully managed cluster of Azure VMs in Azure Data Factory for running SSIS packages. Its engine is based on SQL Server 2017; higher-version packages are unsupported.
 
 - **Lift-and-shift**: Existing on-premises packages run without rewriting
 - **SSISDB hosting**: Azure SQL Database or Azure SQL Managed Instance
 - **Node sizing**: Standard_D, Standard_E series (match to workload)
-- **Scaling**: 1-10+ nodes for parallel execution
+- **Scaling**: 1-10 nodes for parallel execution
 - **Custom setup**: Install components, drivers, assemblies via setup scripts
 - **VNet integration**: Access on-premises data via VPN/ExpressRoute
 - **Cost management**: Start/stop on schedule; ~20-30 minute cold start
@@ -343,6 +343,8 @@ A fully managed cluster of Azure VMs in Azure Data Factory for running SSIS pack
 
 ### Microsoft Fabric Integration
 
-- **Invoke SSIS Package activity** (preview): Execute SSIS packages from Fabric pipelines
-- **SSIS in Fabric**: Private preview; allows packages to run in Fabric workspaces
+- **Invoke SSIS Package activity** (preview): Execute .dtsx packages stored in OneLake from Fabric pipelines
+  - Preview limits: no on-premises sources or destinations, no private-network endpoints, no custom or third-party components
+  - Fixed 4 vCores per workspace, 30-minute TTL; metered at 1.35 CU-hours per vCore of uptime
+- **Azure-SSIS IR equivalent**: Microsoft says SSIS IR integration in Fabric is still being designed
 - **Migration path**: Microsoft positions Fabric as long-term successor with coexistence tooling

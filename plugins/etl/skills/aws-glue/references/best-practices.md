@@ -67,8 +67,9 @@ datasource = glueContext.create_dynamic_frame.from_catalog(
 | Memory-intensive joins/aggregations | G.2X | Double memory for in-memory operations |
 | ML transforms, large shuffles | G.4X or G.8X | High memory and CPU for compute-heavy tasks |
 | Very large in-memory datasets | R.1X - R.4X | Memory-optimized: 2x memory per DPU |
-| Distributed Python (non-Spark) | Z.2X | Ray-based Python workloads |
-| Simple scripts, small data | G.025X | Python Shell; minimal cost |
+| Distributed Python (non-Spark) | Z.2X | Ray-based Python workloads (existing Ray customers only) |
+| Simple scripts, small data | Python Shell (0.0625 or 1 DPU) | Minimal cost |
+| Low-volume streaming | G.025X | Streaming jobs on Glue 3.0+ only |
 
 ### Auto Scaling Configuration
 
@@ -181,7 +182,7 @@ aws glue tag-resource \
 
 ### Local Development
 
-- **Docker-based testing**: AWS provides official Glue Docker images (ECR Public Gallery) for Glue 3.0, 4.0, and 5.0 that replicate the Glue runtime locally
+- **Docker-based testing**: AWS provides official Glue Docker images (ECR Public Gallery) for Glue 3.0, 4.0, 5.0, 5.1, and 6.0 that replicate the Glue runtime locally (for example `public.ecr.aws/glue/aws-glue-libs:6.0`; 5.0 is tagged `:5`)
 - **Glue ETL library**: Install the open-source AWS Glue ETL Scala/Python library locally
 - **Interactive sessions**: Use Glue Studio notebooks for rapid prototyping with real data connections (sub-minute provisioning, per-second billing)
 

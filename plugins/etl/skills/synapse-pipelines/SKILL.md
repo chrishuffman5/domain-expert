@@ -114,7 +114,17 @@ Spark pools provide serverless Apache Spark compute within the workspace:
 | XLarge | 32 | 256 GB |
 | XXLarge | 64 | 432 GB |
 
-**Configuration**: Auto-scale (3-200 nodes), auto-pause (5 min to 7 days), dynamic executor allocation, TTL for warm clusters, Spark version pinning, library management at pool or session level.
+**Configuration**: Auto-scale (3-200 nodes), auto-pause (5 min to 7 days), dynamic executor allocation, TTL for warm clusters, Spark version pinning, library management at pool or session level. XXXLarge (80 vCPU, 504 GB) exists only for isolated compute.
+
+**Runtimes** (December 2026):
+
+| Runtime | Status |
+|---|---|
+| Spark 3.5 (Java 17, Scala 2.12.18, Python 3.11, Delta 3.2) | GA, the only supported runtime; no end-of-support date announced |
+| Spark 3.4 | End of support March 31, 2026; disablement being phased in |
+| Spark 3.3 | End of support March 31, 2025 |
+
+Always create and keep pools on 3.5. Synapse has no Spark 4.x runtime; Fabric Runtime 2.0 (Spark 4.1, Delta 4.2) is GA if you need it. Runtime 3.5 offers release channels (`default`, `earlyAccess`, `compliance`, `complianceEarlyAccess`): use `default` or `compliance` in production. .NET for Apache Spark (C#/F#) is not available from runtime 3.3 on; use Python or Scala.
 
 **Pipeline integration**: Synapse Notebook activity and Spark Job Definition activity execute on Spark pools with pipeline parameter passing and output capture.
 
@@ -149,9 +159,9 @@ Visual, code-free Spark-based transformations within Synapse Studio:
 
 Zero-ETL data synchronization from operational stores into the workspace:
 
-**Synapse Link for Cosmos DB**: Creates a column-oriented analytical store alongside the row-oriented transactional store. Queryable via Spark and serverless SQL. **No longer recommended for new projects** -- use Azure Cosmos DB Mirroring for Fabric instead.
+**Synapse Link for Cosmos DB**: Creates a column-oriented analytical store alongside the row-oriented transactional store. Queryable via Spark and serverless SQL. **Do not use for new projects** -- Microsoft directs you to Fabric Mirroring instead.
 
-**Synapse Link for SQL**: Near-real-time replication from Azure SQL Database or SQL Server 2022 to dedicated SQL pool via change feed.
+**Synapse Link for SQL**: Near-real-time replication from Azure SQL Database or SQL Server 2022 to dedicated SQL pool via change feed. Microsoft now says to use Fabric Mirroring instead.
 
 **Synapse Link for Dataverse**: Synchronizes Dynamics 365 / Power Apps data into ADLS Gen2 (Delta/CSV). **Transitioning to Fabric Link for Dataverse.**
 
@@ -163,19 +173,19 @@ For data within the workspace (dedicated SQL pool, serverless SQL pool, Spark da
 
 ## Current Status and Fabric Migration
 
-### Platform Status (April 2026)
+### Platform Status (December 2026)
 
 - **Not retired**: Azure Synapse Analytics continues to be fully supported with no announced end-of-life date
 - **Reduced new investment**: Most new R&D has shifted to Microsoft Fabric
 - **Retired component**: Synapse Data Explorer (Preview) retired October 7, 2025
-- **All other components active**: Pipelines, Spark pools, SQL pools remain fully supported
-- **Fabric trajectory**: Fabric surpassed $2B ARR with 31,000+ customers, growing 60% YoY
+- **All other components active**: Pipelines, Spark pools, SQL pools remain supported (Spark on runtime 3.5 only)
+- **Strategic platform**: Microsoft names Fabric as the platform for new analytics innovation and states this is not a Synapse retirement announcement
 
 ### Migration Assistants
 
 Microsoft provides guided migration tools:
 
-- **Pipeline Migration Assistant** (Preview): Accessible from Integrate hub > "Migrate to Fabric". Three stages: Assessment, Review, Migration. Auto-converts linked services to Fabric connections. Disables triggers by default after migration.
+- **Pipeline Migration Assistant** (Preview): Accessible from Integrate hub > "Migrate to Fabric (Preview)". Three stages: Assessment, Review, Migration. Auto-converts linked services to Fabric connections. Disables triggers by default after migration.
 - **Spark Migration Assistant** (Preview): Migrates notebooks, Spark job definitions, and configurations.
 - **Data Warehouse Migration Assistant**: Migrates from dedicated SQL pool to Fabric Data Warehouse with AI-powered T-SQL compatibility adjustments.
 
@@ -188,7 +198,7 @@ Microsoft provides guided migration tools:
 | Serverless SQL pool | Fabric SQL Analytics Endpoint |
 | Spark pools | Fabric Data Engineering (Spark) |
 | Data Explorer pools | Fabric Real-Time Intelligence |
-| Mapping Data Flows | Fabric Dataflows Gen2 |
+| Mapping Data Flows | Dataflow Gen2 with Mapping Data Flow transforms (built-in upgrade is GA for eligible pipelines) |
 | Synapse Link | Fabric Mirroring |
 
 ### Migration Guidance
@@ -235,7 +245,7 @@ Read `references/encryption.md` for storage and transport encryption, PQ status,
 
 ## Cross-References
 
-- `adf` skill -- Azure Data Factory for features not in Synapse (global parameters, Azure-SSIS IR, broader CI/CD tooling)
+- `adf` skill -- SHIR version expiry and prerequisites, connector version removals (they apply to Synapse pipelines too), and features not in Synapse (global parameters, Azure-SSIS IR, broader CI/CD tooling)
 - `ssis` skill -- SSIS context when SSIS migration requires ADF Azure-SSIS IR
 - `spark` skill -- Apache Spark context for Spark-specific tuning
 - `overview` skill -- Cross-tool comparisons and paradigm routing

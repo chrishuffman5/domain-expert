@@ -79,6 +79,19 @@ AWS Glue ETL jobs run on a managed Apache Spark environment. The runtime evolves
 | Glue 4.0 | 3.3 | 3.10 | 8 | Optimized runtime, improved start times |
 | Glue 5.0 | 3.5.4 | 3.11 | 17 | Native S3 access, Iceberg 1.7, Hudi 0.15, Delta Lake 3.3 |
 | Glue 5.1 | 3.5.6 | 3.11 | 17 | Iceberg format v3, S3A default, Hudi 1.0.2, Iceberg 1.10, Delta Lake 3.3.2 |
+| Glue 6.0 (Aug 2026) | 4.1.1 | 3.13 | 17 | Scala 2.13, Iceberg 1.11, Hudi 1.1.1, Delta Lake 4.2.0, Graviton workers, 30% lower price |
+| Glue 6.1 (Nov 2026) | 4.1.3 | 3.14 | 17 | Graviton by default for new jobs, built-in lineage, system tables |
+
+Glue 0.9, 1.0, and 2.0 reached end of life on April 1, 2026. Jobs created without a `GlueVersion` default to 6.0.
+
+**Moving to 6.0** (breaking changes, https://docs.aws.amazon.com/glue/latest/dg/migrating-version-60.html):
+- EMRFS is removed; S3A is the only S3 filesystem. Remove EMRFS settings such as `fs.s3.consistent.*`.
+- AWS SDK for Java v1 is removed; migrate `com.amazonaws.services.*` imports to SDK v2.
+- Recompile Scala 2.12 JARs for Scala 2.13.
+- ANSI mode is on by default, and `SQLContext` is removed (use `SparkSession`).
+- `getResolvedOptions()` rejects abbreviated argument names unless `allow_abbrev=True`.
+
+**Moving to 6.1** (https://docs.aws.amazon.com/glue/latest/dg/migrating-version-61.html): Spark 4.1.3 corrects some query results (for example `NOT IN` subqueries), so compare outputs. Iceberg Parquet vectored I/O is off by default. Existing jobs keep their worker type on upgrade.
 
 ### DynamicFrame API
 
@@ -99,6 +112,8 @@ Key DynamicFrame operations:
 
 ### Glue for Ray
 
+Closed to new customers since April 30, 2026 (existing customers can continue, without new features). For new workloads use Ray on Amazon EKS with KubeRay (https://docs.aws.amazon.com/glue/latest/dg/awsglue-ray-jobs-availability-change.html).
+
 Distributed Python workloads using the Ray.io framework:
 - Python-native processing without Spark overhead
 - Libraries: pandas, NumPy, scikit-learn at scale
@@ -108,9 +123,9 @@ Distributed Python workloads using the Ray.io framework:
 ### Python Shell
 
 Lightweight single-node Python scripts:
-- Maximum 1 DPU (G.025X worker)
+- 0.0625 DPU (default) or 1 DPU, set with `MaxCapacity`
 - Suitable for API calls, small file processing, notification scripts
-- $0.44/DPU-hour (0.25 DPU = $0.11/hour)
+- $0.44/DPU-hour (0.0625 DPU = $0.0275/hour)
 
 ## DPU and Worker Types
 
@@ -120,7 +135,7 @@ A Data Processing Unit (DPU) provides 4 vCPUs and 16 GB of memory. A Memory-Opti
 
 | Worker Type | DPUs | vCPUs | Memory | Disk | Use Case |
 |---|---|---|---|---|---|
-| G.025X | 0.25 | 2 | 4 GB | 64 GB | Python Shell jobs |
+| G.025X | 0.25 | 2 | 4 GB | 84 GB | Low-volume streaming jobs (3.0+ only) |
 | G.1X | 1 | 4 | 16 GB | 94 GB | General-purpose ETL |
 | G.2X | 2 | 8 | 32 GB | 138 GB | Memory-intensive transforms |
 | G.4X | 4 | 16 | 64 GB | 256 GB | Large dataset processing |
@@ -133,9 +148,11 @@ A Data Processing Unit (DPU) provides 4 vCPUs and 16 GB of memory. A Memory-Opti
 | Worker Type | DPUs | vCPUs | Memory | Disk | Use Case |
 |---|---|---|---|---|---|
 | R.1X | 1 | 4 | 32 GB | 94 GB | Memory-intensive with moderate compute |
-| R.2X | 2 | 8 | 64 GB | 128 GB | Large in-memory joins and caching |
+| R.2X | 2 | 8 | 64 GB | 138 GB | Large in-memory joins and caching |
 | R.4X | 4 | 16 | 128 GB | 256 GB | Very large in-memory operations |
 | R.8X | 8 | 32 | 256 GB | 512 GB | Extreme memory requirements |
+
+G.12X, G.16X, and R-series need Glue 4.0+, are available only in some Regions, start more slowly, and do not support Flex. On Glue 6.0+, add `.GRAVITON` to a G or R worker type (for example `G.2X.GRAVITON`) to run on arm64.
 
 ### Auto Scaling (Glue 3.0+)
 
@@ -151,6 +168,7 @@ For non-urgent batch workloads tolerating delayed starts:
 - 34% cost reduction ($0.29/DPU-hour vs $0.44 standard)
 - Jobs may wait for available capacity before starting
 - Same runtime behavior once execution begins
+- Glue 3.0+ Spark batch jobs on G.1X or G.2X only
 - Suitable for overnight batch jobs, backfills, non-time-sensitive transforms
 
 ## Job Bookmarks
@@ -238,7 +256,7 @@ Connections store VPC configuration (subnet, security groups) and can reference 
 - Quality scores visible in Data Catalog table properties
 - Auto-recommendation engine profiles data and suggests rules
 
-## Open Table Format Support (Glue 5.x)
+## Open Table Format Support (Glue 5.x and 6.x)
 
 **Apache Iceberg**: ACID transactions, time travel, schema evolution. Format v3 (Glue 5.1): deletion vectors, default columns, row lineage. Fine-grained Lake Formation access control.
 
@@ -266,6 +284,7 @@ Connections store VPC configuration (subnet, security groups) and can reference 
 | Data Catalog Storage | Per 100K objects/month | $1.00 (first 1M free) |
 | Data Catalog Requests | Per 1M requests/month | $1.00 (first 1M free) |
 | Crawlers | DPU-hour | $0.44 |
-| DataBrew | Node-hour | $0.48 |
+| DataBrew jobs | Node-hour | $0.48 |
+| DataBrew interactive sessions | 30-minute session | $1.00 |
 
-Billing: per-second with 1-minute minimum (Glue 3.0+), 10-minute minimum for Glue 2.0.
+Billing: per-second with 1-minute minimum (Glue 2.0+). Glue 6.0 and 6.1 are priced lower than earlier versions; confirm the rate on https://aws.amazon.com/glue/pricing/.

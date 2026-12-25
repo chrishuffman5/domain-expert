@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Purpose:        Extract failed and warning data-quality tests from the last dbt build/test with failure counts
-# Applies to:     dbt-core 1.x (any adapter)
+# Applies to:     dbt-core 1.x and dbt v2 (run_results v6, manifest v12; any adapter)
 # Read-only:      yes
 # Inputs:         __PROJECT_DIR__ - path to the dbt project
 # Prereqs:        jq

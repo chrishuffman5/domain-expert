@@ -2,7 +2,7 @@
 
 ## Platform Overview
 
-dbt Cloud is a managed SaaS platform built on dbt Core that adds infrastructure, governance, and developer experience layers for data transformation. It runs dbt Core under the hood but provides web-based development, job orchestration, hosted documentation, a Semantic Layer with API access, and enterprise security.
+The dbt platform (formerly dbt Cloud) is a managed SaaS that adds infrastructure, governance, and developer experience layers for data transformation. It runs dbt v1 or dbt v2 under the hood and provides web-based development, job orchestration, hosted documentation, a Semantic Layer with API access, and enterprise security.
 
 ## Development Surfaces
 
@@ -26,7 +26,7 @@ Browser-based development environment:
 
 Drag-and-drop visual interface for building models without writing SQL:
 
-- GA for Enterprise customers
+- **No longer sold since November 12, 2026**; existing Enterprise customers keep it
 - Discover sources and models, apply transformations (joins, filters, aggregations)
 - Preview outputs step by step with always-on data profiling
 - All work compiles to SQL automatically
@@ -34,38 +34,37 @@ Drag-and-drop visual interface for building models without writing SQL:
 - Includes dbt Copilot AI assistance
 - Best for analysts who prefer visual interfaces over raw SQL
 
-### dbt Cloud CLI
+### dbt platform CLI (formerly dbt Cloud CLI)
 
 Local command-line interface connected to dbt Cloud development environment:
 
 - Enables local development with cloud features (deferral, cross-project refs)
 - Authenticates against dbt Cloud for credential management and artifact resolution
 - Runs dbt commands locally but resolves refs and sources using cloud context
-- Configuration via `dbt_cloud.yml` or `profiles.yml`
+- Configuration via `~/.dbt/dbt_cloud.yml` (downloaded from the platform) and a `dbt-cloud` block in `dbt_project.yml`; no `profiles.yml` needed
+- Install with Homebrew or the native binary; `pip install dbt` now installs dbt v2
 
 ### VS Code Extension
 
 Official dbt Labs VS Code extension:
 
-- Integrates with dbt Fusion engine for fast parsing and validation
+- Powered by dbt v2 for fast parsing and validation
 - Language server (LSP) with compile cache for improved developer feedback
 - OAuth authentication to dbt platform
-- Supports Claude, Cursor, and VS Code as clients
+- Runs in VS Code and Cursor
 - Preferred development surface for power users
 
-## dbt Fusion Engine
+## dbt v2 Engine (formerly Fusion)
 
-Next-generation execution engine written in Rust:
+Execution engine written in Rust, GA since September 2026:
 
-- Public beta launched May 2025
-- **30x faster parse times** than dbt Core
-- Local query validation from the command line
-- Compile cache for faster developer feedback loops
-- Default for new projects on supported adapters (Snowflake, Databricks, BigQuery, Redshift)
-- Native SQL understanding across multiple engine dialects
-- Advanced CI (dbt compare) supported in Fusion
+- Up to **30x faster** parsing than dbt v1
+- Native SQL understanding: static analysis (`baseline` or `strict`), LSP, column-level lineage
+- On the platform: GA for Snowflake, BigQuery, Redshift, Databricks; preview for other supported adapters
+- Eligible v1 projects move by selecting a v2 release track; first move to **v1 Latest** and use the upgrade assistant
+- CI lint uses `dbt lint` instead of SQLFluff on v2
 
-The Fusion engine represents a significant architectural shift from the Python-based dbt Core engine. While feature parity is still in progress, it is the recommended engine for new projects.
+See the `dbt-core` skill's `references/versions/2.x.md` for breaking changes.
 
 ## Environments
 
@@ -92,8 +91,8 @@ The Fusion engine represents a significant architectural shift from the Python-b
 
 ### Environment Configuration
 
-- Each environment can run a different dbt version
-- Fusion Latest is the default for new projects on supported adapters
+- Each environment selects a release track (v1 or v2) or a supported v1 version
+- v2 Stable is the default for new v2 projects
 - Separate warehouse credentials per environment with least-privilege access
 - Environment tracks both definition (intended) and applied (actual) state for nodes
 
@@ -111,7 +110,7 @@ The Fusion engine represents a significant architectural shift from the Python-b
 - Triggered automatically when a PR is opened or new commits pushed
 - **Slim CI**: `state:modified+` selector runs only changed models and children
 - **Advanced CI** (Enterprise): Compare changes shows data-level diffs between PR and production
-- SQLFluff linting as a pre-build step
+- SQL linting as a pre-build step (SQLFluff on v1 runs, `dbt lint` on v2)
 - Defers to production environment for artifact comparison
 - Custom state selectors configurable (exclude models, tags, run further downstream)
 
@@ -131,9 +130,9 @@ The Fusion engine represents a significant architectural shift from the Python-b
 
 - Built-in job scheduling with cron expressions
 - Event-based triggering: PR merge, upstream completion, API calls
-- **State-aware orchestration**: Skips models that already satisfy freshness requirements
+- **dbt State**: skips or clones unchanged nodes (replaced state-aware orchestration in June 2026)
 - Job queuing, execution monitoring, and run history
-- dbt Labs reported 64% compute cost reduction with Fusion + state-aware orchestration
+- dbt State is usage-priced per daily active target table
 
 ## APIs
 
@@ -177,7 +176,7 @@ Open-source metric computation framework powering the Semantic Layer:
 - Defines metrics, dimensions, entities, and semantic models in YAML
 - Determines optimal join paths between tables automatically (semantic graph)
 - Pushes computations down to the warehouse for performance
-- Licensed under Apache 2.0; integrated with dbt Core 1.6+
+- Licensed under Apache 2.0; works with dbt 1.6+. The hosted Semantic Layer APIs are proprietary (Starter and above)
 
 ### Core Concepts
 
@@ -213,11 +212,13 @@ semantic_models:
 - **Measures**: Aggregatable expressions (sum, count, average, min, max, count_distinct)
 - **Metrics**: Business definitions combining measures with filters (simple, derived, cumulative, ratio, conversion)
 
+The YAML above is the legacy spec: it still parses, and dbt v2 warns on it. Write new definitions in the latest spec (1.12+ and v2), where `semantic_model:` sits under the model, entities and dimensions are declared on columns, and `type: simple` metrics replace measures. `dbt-autofix` migrates.
+
 ### BI Tool Integrations
 
 Native integrations: Tableau (Desktop + Server), Power BI, Hex (Semantic Layer cells), Mode, Excel, DataGrip/DBeaver. Any tool supporting JDBC, ADBC, GraphQL, or Python SDK can connect.
 
-## dbt Explorer (Catalog)
+## Catalog (formerly dbt Explorer)
 
 - Interactive DAG lineage visualization with click-through navigation
 - Column-level lineage across sources and models
@@ -244,8 +245,8 @@ Define upfront guarantees about model shape:
 ```yaml
 models:
   - name: dim_customers
-    access: public
     config:
+      access: public
       contract:
         enforced: true
     columns:
@@ -273,9 +274,9 @@ models:
 
 Reference specific versions: `{{ ref('customers', v=2) }}`
 
-### Cross-Platform Mesh (Iceberg)
+### Cross-Platform Mesh (Iceberg, preview)
 
-Apache Iceberg catalog integration on Snowflake and BigQuery enables interoperability across warehouse platforms. Lineage renders in dbt Explorer. Builds pick up upstream changes automatically.
+Iceberg catalogs let one project select tables another built on a different platform, for example Snowflake and Databricks. It needs an external service that syncs catalog metadata. Lineage renders in Catalog. Builds pick up upstream changes automatically.
 
 ## Git Provider Integration
 
@@ -292,18 +293,13 @@ Apache Iceberg catalog integration on Snowflake and BigQuery enables interoperab
 - **SSO**: SAML-based Single Sign-On
 - **SCIM**: Automated user provisioning and deprovisioning
 - **RBAC**: Pre-built permission sets for granular access control
-- **Audit Logging**: Real-time logs of user and system events; 12-month retention
+- **Audit Logging**: user and system events; retained at least 12 months (UI search covers 90 days, export for older)
 - **IP Restrictions**: Control which IPs can connect (Enterprise+)
-- **PrivateLink**: AWS and Azure PrivateLink for secure connectivity (Enterprise+)
+- **Private connectivity**: AWS, Azure and GCP private links (Enterprise+)
 - **Compliance**: SOC 2 Type II, ISO 27001:2022, HIPAA supported
 
-## dbt Copilot (AI Features)
+## AI Features
 
-GA since March 2025. Available on Starter, Enterprise, and Enterprise+ plans.
+**dbt Wizard** is the current agent (Studio IDE, platform home tab, Desktop and CLI; the platform surfaces are beta). It edits and validates models and answers metric questions through MetricFlow. Usage is billed per token against account credits, and admins can restrict providers or bring their own key.
 
-- Inline code assistance in Studio IDE, Canvas, and Insights
-- **Developer Agent**: Writes/refactors models, validates changes
-- **Analyst Agent**: Natural language questions powered by Semantic Layer
-- Auto-generated documentation and tests
-- SQL formatting and query optimization via natural language
-- BYOK (bring your own key) on Enterprise/Enterprise+ only
+**dbt Copilot** (inline SQL, documentation, test and semantic model generation) is no longer sold since November 19, 2026. Existing customers keep it.

@@ -64,7 +64,7 @@
 
 - **Create multiple pool definitions**: Pool definitions are free -- create separate pools for dev, test, and prod with different sizing
 - **Use the same pool names across environments**: Critical for CI/CD deployment; ARM template deployments rely on name matching
-- **Pin Spark versions**: Use a specific runtime version per pool to avoid unexpected behavior from upgrades
+- **Pin Spark versions**: Use runtime 3.5 (3.4 and 3.3 are past end of support). Test on an `earlyAccess` channel pool before changes reach the `default` channel
 - **Manage libraries at pool level for shared dependencies**: Use session-level for experimental or ad-hoc packages
 
 ## SQL Pool Integration

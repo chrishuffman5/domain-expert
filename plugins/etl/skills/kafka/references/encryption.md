@@ -6,7 +6,7 @@
 
 - **None built in.** "Apache Kafka does not encrypt log segments, indexes, snapshots, or controller metadata on disk." Options per the security model: filesystem/block-device encryption, producer-side message encryption, or tiered storage on a remote store that encrypts its own data.
 - **Secrets in config**: Connect worker and connector configs carry source/sink database passwords, cloud keys and keystore passwords. Use `ConfigProvider` indirection rather than cleartext; for file-based providers set `allowed.paths` to the secret directories.
-- **Dynamic broker configs**: sensitive values are encrypted in the metadata log with `password.encoder.secret` (this covers dynamic configs only, not topic data).
+- **Dynamic broker configs**: do not rely on `password.encoder.secret` on 4.x. The `password.encoder.*` configs were removed with ZooKeeper mode (the 4.4 security model page still mentions them; the ZooKeeper-to-KRaft notes list them as removed). Treat the metadata log as sensitive and protect it with volume encryption.
 - **Connect internal topics** (`config.storage.topic`, `offset.storage.topic`, `status.storage.topic`) sit unencrypted on brokers like any topic; connector configs in them can expose secrets that were not externalized.
 - **Staging**: sink connectors that buffer to local disk or object storage (S3/GCS/ADLS sinks) inherit that store's encryption.
 

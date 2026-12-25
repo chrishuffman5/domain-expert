@@ -6,7 +6,7 @@ license: MIT
 
 # Azure Data Factory
 
-This skill covers Azure Data Factory (ADF), Microsoft's fully managed, serverless cloud data integration service. ADF is a managed service with no user-facing version numbers -- all factories run the latest platform release. It provides deep knowledge of:
+This skill covers Azure Data Factory (ADF), Microsoft's fully managed, serverless cloud data integration service. ADF is a managed service with no user-facing version numbers -- all factories run the latest platform release. The exceptions are versioned pieces you own: Self-hosted IR releases and some connectors (V1/V2). It provides deep knowledge of:
 
 - Pipeline and activity design (Copy, Data Flow, control flow, 90+ connectors)
 - Integration Runtime architecture (Azure IR, Self-hosted IR, Azure-SSIS IR)
@@ -92,7 +92,7 @@ The IR is the compute bridge between ADF and data sources:
 
 **Azure IR** options: auto-resolve (region closest to source), fixed-region (compliance), Managed VNET (private endpoints with data exfiltration prevention).
 
-**Self-hosted IR** can be shared across multiple data factories. Supports high availability via active-active multi-node. Communicates outbound only.
+**Self-hosted IR** can be shared across multiple data factories. Supports high availability via active-active multi-node (up to 4 nodes). Communicates outbound only. 64-bit Windows 10/11 or Windows Server 2016-2025 with .NET Framework 4.7.2+; not on a domain controller. Always patch it: each SHIR version expires after one year (warning 90 days before), and an expired node goes offline. Writing or parsing Parquet/ORC/Avro needs a 64-bit Java runtime you install on the node (the SHIR prerequisites name JRE 11).
 
 **Azure-SSIS IR** supports SSISDB on Azure SQL Database or Managed Instance, custom setup scripts, and Enterprise tier for advanced components.
 
@@ -103,10 +103,11 @@ Mapping Data Flows are visually designed transformations executed on managed Apa
 - **Transformations**: Source, Sink, Derived Column, Filter, Select, Join, Lookup, Exists, Union, Conditional Split, Aggregate, Pivot, Unpivot, Window, Rank, Surrogate Key, Alter Row, Assert, Flowlet, Parse, Stringify, Flatten, External Call
 - **Schema drift**: Handles dynamically changing schemas without breaking pipelines
 - **Debug mode**: Interactive testing with live data preview on a warm Spark cluster
+- **Spark version**: Mapping Data Flows moved to Spark 3.4 (announced August 2025)
 - **Flowlets**: Reusable parameterized sub-flows to reduce duplication
 - **Expression language**: Rich function library (string, math, date/time, conversion, logical, aggregate) with IntelliSense in ADF Studio
 
-Wrangling Data Flows (Power Query-based) were deprecated in 2024. Use Mapping Data Flows or migrate to Fabric Dataflow Gen2.
+Microsoft lists Wrangling Data Flows (the Power Query activity) as **Deprecated** in its ADF vs Fabric comparison. Never start new work on them; use Mapping Data Flows or Fabric Dataflow Gen2.
 
 **Performance levers**: Cluster compute type (General Purpose / Compute Optimized / Memory Optimized), core count, Time-to-Live for warm clusters, partition strategy, broadcast joins, logging level.
 
@@ -145,10 +146,10 @@ Wrangling Data Flows (Power Query-based) were deprecated in 2024. Use Mapping Da
 
 ### Change Data Capture
 
-ADF provides a native CDC resource for continuous (non-batch) data capture:
+ADF provides a native CDC resource (still in public preview) for continuous (non-batch) data capture:
 - Guided setup in ADF Studio: select source, destination, optional transformations
 - Runs continuously, tracking changes at the source and applying incrementally
-- Supports SQL Server, Azure SQL, Oracle, PostgreSQL sources
+- Sources: SQL Server, Azure SQL Database/Managed Instance, Cosmos DB (SQL API), Snowflake, and file formats (Avro, delimited, JSON, ORC, Parquet, XML). Oracle and PostgreSQL are not listed sources
 - SAP CDC via ODP framework for delta extraction
 
 For batch-style incremental loads, use watermark patterns with Lookup + Copy Activity or tumbling window triggers with window start/end parameters.
@@ -160,23 +161,29 @@ For batch-style incremental loads, use watermark patterns with Lookup + Copy Act
 | **Engine** | ADF engine | Same engine as ADF | ADF core + Fabric additions |
 | **Hosting** | Standalone service | Inside Synapse workspace | Inside Fabric workspace |
 | **Connectors** | 90+ (broadest) | Subset of ADF | Expanding (OneLake native) |
-| **Unique features** | SSIS IR, broadest connectors, longest feature history | Tight Synapse SQL/Spark pool integration, Synapse Link | OneLake, Copilot AI, Dataflow Gen2, copy jobs, mirroring |
+| **Unique features** | SSIS IR, broadest connectors, longest feature history | Tight Synapse SQL/Spark pool integration, Synapse Link | OneLake, Copilot AI, Dataflow Gen2 (including Mapping Data Flow transforms), copy jobs, mirroring, Invoke SSIS Package (preview) |
 | **CI/CD** | Mature ARM template pipeline | ARM template (Synapse-specific) | Git integration (evolving) |
 | **Cost** | Per-activity + DIU | Per-activity + pool cost | Fabric capacity-based |
-| **Strategic direction** | Stable, fully supported, no new features since mid-2024 | Stable within Synapse | Microsoft's primary investment target |
+| **Strategic direction** | Fully supported; few new features (Fabric is positioned as the next generation) | Stable within Synapse | Microsoft's primary investment target |
 
-**Guidance**: ADF for existing investments, standalone ETL, on-premises heavy workloads, and mature CI/CD. Synapse Pipelines for Synapse-centric analytics. Fabric Data Factory for greenfield projects and organizations adopting Microsoft Fabric. Migration assistant (ADF/Synapse to Fabric) entered public preview March 2026.
+**Guidance**: ADF for existing investments, standalone ETL, on-premises heavy workloads, and mature CI/CD. Synapse Pipelines for Synapse-centric analytics. Fabric Data Factory for greenfield projects and organizations adopting Microsoft Fabric. 
+
+### Upgrading to Fabric
+
+- ADF: **View in Fabric (Preview)** mounts the factory and runs a readiness assessment; **Start upgrade (Preview)** converts eligible pipelines. Upgrading Mapping Data Flows (to MDF transforms in Dataflow Gen2) is generally available. Triggers arrive disabled.
+- Plan redesign for: SHIR (use the on-premises data gateway), managed VNet IR (VNet gateway), CDC resources (Copy job), custom event and dependency triggers, parameterized linked services, global parameters (variable libraries), and long-tail connectors such as SAP ECC/BW.
 
 ## Anti-Patterns
 
 1. **Using Data Flows for simple copies** -- Data Flows spin up Spark clusters (3-5 min cold start, vCore-hour billing). Use Copy Activity for straightforward data movement.
 2. **Hardcoding values in pipelines** -- Externalize all configuration into parameters, global parameters, and metadata tables. A parameterized pipeline handles hundreds of sources.
 3. **One pipeline per table** -- Build metadata-driven pipelines with Lookup + ForEach instead of creating hundreds of identical pipelines.
-4. **Ignoring DIU tuning** -- Default 4 DIU is too low for large data volumes. Test incrementally (4 -> 8 -> 16 -> 32 -> 64) and monitor throughput gain.
+4. **Ignoring DIU tuning** -- The default is Auto, and many scenarios resolve to only 4 DIU. For large volumes test explicit values (4 -> 8 -> 16 -> 32 -> 64) and monitor throughput gain.
 5. **No TTL on frequent Data Flows** -- Without TTL, every execution pays 3-5 minutes of Spark cold start. Set TTL proportional to scheduling frequency.
 6. **Manual changes to non-dev factories** -- All changes must flow through Git and CI/CD. Manual edits to test/prod factories cause drift and deployment failures.
 7. **Oversized Azure-SSIS IR left running** -- Azure-SSIS IR charges per node based on uptime. Stop when not in use; schedule start/stop for SSIS execution windows.
-8. **Ignoring data exfiltration prevention** -- In regulated environments, enable Managed VNET with data exfiltration prevention to restrict outbound traffic to approved private endpoints only.
+8. **Leaving V1 connectors or Legacy trusted service in place** -- Removed V1 connectors stop executing; check the connector release-stage table. Legacy trusted-service firewall bypass retires in August 2027; move to Modern mode (factory settings).
+9. **Ignoring data exfiltration prevention** -- In regulated environments, enable Managed VNET with data exfiltration prevention to restrict outbound traffic to approved private endpoints only.
 
 ## Metadata-Driven Pipeline Pattern
 
@@ -201,7 +208,7 @@ Cite and fetch only these domains for Azure Data Factory; anything else needs ow
 As of 2026-12-05, Microsoft's ADF data-movement security and CMK pages make no PQC statement (they document TLS 1.2 only). PQC is decided per connection leg: Microsoft-managed Azure IR endpoints are Microsoft's TLS stack, while the Self-hosted IR (SHIR) on Windows uses Schannel, whose hybrid ML-KEM groups (`x25519_mlkem768` etc., 2026 Windows updates) are **off by default**.
 
 - **Always treat SHIR links as the harvest-now-decrypt-later (HNDL) exposure**: SHIR moves bulk on-prem data to Azure and to sources over TLS. Patch SHIR hosts to the 2026 Schannel updates and enable a hybrid group first (`Enable-TlsEccCurve -Name "x25519_mlkem768" -Position 0`), keeping `curve25519`/`nistP256` after it so classical sources still connect.
-- **Never assume the SHIR's Java-based connectors (Parquet/ORC) follow Schannel.** The bundled JRE decides those legs and stays classical until it is JDK 27+ or 25.0.5+ (JEP 527).
+- **Never assume the SHIR's Java-based connectors (Parquet/ORC) follow Schannel.** The Java runtime installed on the SHIR node decides those legs and stays classical until it is JDK 27+ or 25.0.5+ (JEP 527).
 - **Always keep connection secrets in Key Vault-linked services** and record Key Vault RSA CMK wrapping as accepted risk: Azure Key Vault has no PQC key types yet [UNVERIFIED: not checked against Key Vault docs 2026-12-05].
 - Verify any endpoint the SHIR talks to with `openssl s_client -connect host:443 -tls1_3 -groups X25519MLKEM768 -brief`. See the `windows-server` skill (os plugin) for Schannel detail and the `azure` skill (cloud-platforms plugin) for Azure endpoint status.
 - Read `references/encryption.md` for storage and transport encryption, PQ status, actions and sources.

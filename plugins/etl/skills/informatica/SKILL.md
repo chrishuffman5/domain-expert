@@ -6,7 +6,7 @@ license: MIT
 
 # Informatica IDMC
 
-This skill covers Informatica Intelligent Data Management Cloud (IDMC), a comprehensive AI-powered cloud-native platform for enterprise data management. IDMC is a managed platform with continuous releases (seasonal naming: Spring, Summer, Fall). It provides deep knowledge of:
+Informatica is a Salesforce company (acquisition completed November 2025). This skill covers Informatica Intelligent Data Management Cloud (IDMC), a comprehensive AI-powered cloud-native platform for enterprise data management. IDMC is a managed platform with continuous releases (seasonal naming: Spring, Summer, Fall). It provides deep knowledge of:
 
 - Cloud Data Integration (CDI) mappings, transformations, and execution modes
 - Pushdown Optimization (ELT) for source-side, target-side, and full pushdown
@@ -139,7 +139,7 @@ CLAIRE (Cloud-scale AI for Real-time Execution) operates across three tiers:
 - **10,000+ metadata-aware connectors** across AWS, Azure, GCP
 - **Categories**: Relational databases (Oracle, SQL Server, PostgreSQL, MySQL, DB2), cloud warehouses (Snowflake, Redshift, BigQuery, Synapse), cloud storage (S3, Azure Blob, GCS), SaaS (Salesforce, SAP, Workday, ServiceNow), messaging (Kafka, Kinesis, Event Hubs), files (CSV, JSON, Parquet, Avro, ORC), APIs (REST, SOAP, OData)
 - **GenAI connectors** (Summer 2025+): NVIDIA NIM, Databricks Mosaic AI, Snowflake Cortex AI
-- **MCP support**: Connect AI agents and LLMs to IDMC assets as tools
+- **MCP support**: Connect AI agents and LLMs to IDMC assets as tools. Headless Data Management and Headless CLAIRE (Spring 2026) expose data management services to external agents such as Claude and Cursor over MCP
 
 ### CDC and Mass Ingestion
 

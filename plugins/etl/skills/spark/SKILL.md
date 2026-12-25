@@ -1,12 +1,12 @@
 ---
 name: spark
-description: "Apache Spark skill for ETL and data transformation across all versions (3.5 LTS through 4.2). Deep expertise in DataFrame API, Spark SQL, Catalyst optimizer, Structured Streaming, partition tuning, join strategies, and lakehouse integration. WHEN: \"Spark\", \"PySpark\", \"SparkSQL\", \"spark-submit\", \"DataFrame\", \"RDD\", \"Catalyst\", \"Tungsten\", \"AQE\", \"Spark Structured Streaming\", \"Spark partition\", \"Spark shuffle\", \"Spark join\", \"Spark UDF\", \"Spark performance\", \"Spark ETL\", \"Spark pipeline\", \"spark.conf\", \"SparkSession\". Do NOT use for Databricks-managed features (Unity Catalog, Photon, workspace/cluster administration) -- that's the `databricks` skill in the database plugin. Do NOT use for BI/reporting tool selection or dashboarding on top of Spark output -- that's the analytics plugin."
+description: "Apache Spark skill for ETL and data transformation across all versions (3.5 LTS through 4.3). Deep expertise in DataFrame API, Spark SQL, Catalyst optimizer, Structured Streaming, partition tuning, join strategies, and lakehouse integration. WHEN: \"Spark\", \"PySpark\", \"SparkSQL\", \"spark-submit\", \"DataFrame\", \"RDD\", \"Catalyst\", \"Tungsten\", \"AQE\", \"Spark Structured Streaming\", \"Spark partition\", \"Spark shuffle\", \"Spark join\", \"Spark UDF\", \"Spark performance\", \"Spark ETL\", \"Spark pipeline\", \"spark.conf\", \"SparkSession\". Do NOT use for Databricks-managed features (Unity Catalog, Photon, workspace/cluster administration) -- that's the `databricks` skill in the database plugin. Do NOT use for BI/reporting tool selection or dashboarding on top of Spark output -- that's the analytics plugin."
 license: MIT
 ---
 
 # Apache Spark
 
-This skill covers Apache Spark across all supported versions (3.5 LTS through 4.2). It provides deep knowledge of the distributed execution model, DataFrame and SQL APIs, Catalyst optimizer, Tungsten engine, Structured Streaming, and integration with open table formats (Delta Lake, Iceberg, Hudi). When a question is version-specific, read the appropriate version reference.
+This skill covers Apache Spark across all supported versions (3.5 LTS through 4.3). It provides deep knowledge of the distributed execution model, DataFrame and SQL APIs, Catalyst optimizer, Tungsten engine, Structured Streaming, and integration with open table formats (Delta Lake, Iceberg, Hudi). When a question is version-specific, read the appropriate version reference.
 
 ## When to Use This Skill's General Guidance vs. a Version Reference
 
@@ -24,9 +24,11 @@ This skill covers Apache Spark across all supported versions (3.5 LTS through 4.
 - "Spark Connect architecture" --> `references/versions/3.5.md`
 - "Spark 4.0 ANSI mode migration" --> `references/versions/4.0.md`
 - "VARIANT data type in Spark" --> `references/versions/4.0.md`
-- "Spark Declarative Pipelines" --> `references/versions/4.2.md`
-- "Real-Time Mode streaming" --> `references/versions/4.2.md`
-- "SQL scripting in Spark" --> `references/versions/4.2.md`
+- "Spark Declarative Pipelines" --> `references/versions/4.1.md` (Auto CDC in 4.2.md and 4.3.md)
+- "Real-Time Mode streaming" --> `references/versions/4.1.md` (stateful queries in 4.3.md)
+- "SQL scripting in Spark" --> `references/versions/4.1.md`
+- "Geospatial types, CDC, or Java 25 in Spark" --> `references/versions/4.2.md`
+- "What is new in Spark 4.3 / upgrade to 4.3" --> `references/versions/4.3.md`
 - "Migrate from Spark 3.5 to 4.0" --> `references/versions/4.0.md`
 
 ## How to Approach Tasks
@@ -44,9 +46,11 @@ This skill covers Apache Spark across all supported versions (3.5 LTS through 4.
    - ANSI mode default: 4.0+
    - Java 17 required: 4.0+
    - Python Data Source API: 4.0+
-   - Declarative Pipelines: 4.1+ (covered in 4.2 agent)
-   - Real-Time Mode: 4.1+ (covered in 4.2 agent)
-   - SQL Scripting GA: 4.1+ (covered in 4.2 agent)
+   - Declarative Pipelines: 4.1+
+   - Real-Time Mode: 4.1+ (stateless, Scala only in 4.1; PySpark trigger 4.2+; stateful queries 4.3+)
+   - SQL Scripting GA: 4.1+
+   - Auto CDC in Declarative Pipelines: SCD Type 1 4.2+, SCD Type 2 4.3+
+   - Python 3.11+ required: 4.3+ (3.10+ for 4.1/4.2)
 
 3. **Analyze** -- Apply Spark-specific reasoning: execution model (DAG, stages, tasks), shuffle impact, data skew, memory pressure, serialization, partition sizing.
 
@@ -109,7 +113,7 @@ Executors (run tasks in parallel, store cached data)
 
 ```python
 from pyspark.sql import SparkSession
-from pyspark.sql.functions import col, sum, count, when, lit, broadcast
+from pyspark.sql.functions import col, sum, count, when, lit, broadcast, explode, row_number
 
 spark = SparkSession.builder.appName("etl").getOrCreate()
 
@@ -181,7 +185,7 @@ df.select(explode("array_col").alias("element"))  # explode array
 | Mode | Latency | Guarantee | When |
 |---|---|---|---|
 | **Micro-batch** (default) | ~100ms+ | Exactly-once | Production default for most streaming ETL |
-| **Real-Time Mode** (4.1+) | Single-digit ms | Exactly-once | Sub-second latency requirements |
+| **Real-Time Mode** (4.1+) | Milliseconds (stateless); about 100 ms for stateful (4.3+) | Exactly-once processing | Sub-second latency, Kafka source |
 | **Continuous** (experimental) | ~1ms | At-least-once only | Not recommended for production |
 | **Trigger.AvailableNow** | Batch-like | Exactly-once | Process all available data then stop |
 
@@ -216,7 +220,7 @@ query.awaitTermination()
 - **Watermark**: handles late data. `df.withWatermark("event_time", "10 minutes")` -- Spark waits 10 minutes for late events before finalizing aggregations.
 - **Checkpointing**: Required for fault tolerance. Stores offsets and state to durable storage. Always set `checkpointLocation`.
 - **Output modes**: `append` (new rows only), `complete` (full result set), `update` (changed rows).
-- **foreachBatch**: Custom sink logic with exactly-once guarantees.
+- **foreachBatch**: Custom sink logic. At-least-once by default; use `batch_id` or idempotent writes to get exactly-once.
 
 ```python
 def process_batch(batch_df, batch_id):
@@ -229,11 +233,15 @@ query = stream_df.writeStream.foreachBatch(process_batch).start()
 
 ## Version-Specific Guidance
 
-| Version | Status | Reference | What's Version-Specific |
+| Version | Status (latest patch, 2026-12) | Reference | What's Version-Specific |
 |---|---|---|---|
-| **3.5** | Extended LTS (EOL Nov 2027) | `references/versions/3.5.md` | Spark Connect GA, last version with Java 8/11 support |
-| **4.0** | Stable | `references/versions/4.0.md` | ANSI mode default, VARIANT type, Java 17 required, breaking changes |
-| **4.2** | Preview (GA mid-2026) | `references/versions/4.2.md` | Declarative Pipelines, Real-Time Mode, SQL Scripting GA (covers 4.1 GA features too) |
+| **3.5** | Extended LTS, security fixes only until Nov 2027 (3.5.10) | `references/versions/3.5.md` | Spark Connect GA, last line with Java 8/11 and Scala 2.12 |
+| **4.0** | Older 4.x line (4.0.5); plan an upgrade | `references/versions/4.0.md` | ANSI mode default, VARIANT type, Java 17 required, breaking changes |
+| **4.1** | Maintained (4.1.4) | `references/versions/4.1.md` | Declarative Pipelines, Real-Time Mode, SQL Scripting and VARIANT GA |
+| **4.2** | Maintained (4.2.1) | `references/versions/4.2.md` | Geospatial types, CDC and Auto CDC, Arrow Python UDFs on by default, Java 25 |
+| **4.3** | Latest release (4.3.0, 2026-10-30) | `references/versions/4.3.md` | Stateful Real-Time Mode, Auto CDC SCD Type 2, `JSON_TABLE`, `ASOF JOIN`, Python 3.11+ |
+
+Runtimes: 4.x needs Java 17 or 21 (25 from 4.2; use 25.0.3+) and Scala 2.13. Feature releases are now quarterly; `4.5` is planned as the 4.x LTS (18 months), and 5.0.0 as the 2027 major.
 
 ## Performance Quick Reference
 
@@ -270,7 +278,7 @@ spark.conf.set("spark.sql.adaptive.coalescePartitions.enabled", "true")
 1. Can it be expressed with `pyspark.sql.functions.*`? --> Use built-in (fastest)
 2. Can it be expressed as a SQL expression? --> Use `expr()` (Catalyst-optimized)
 3. Need custom logic? --> Use Pandas UDF (10-100x faster than Python UDF)
-4. Need table output? --> Use Python UDTF (4.0+)
+4. Need table output? --> Use Python UDTF (3.5+)
 5. Last resort --> Python UDF (avoid if possible)
 
 ## Anti-Patterns
@@ -300,7 +308,7 @@ Cite and fetch only these domains for Apache Spark; anything else needs owner ve
 
 ## Post-Quantum Cryptography (PQC)
 
-As of 2026-12, no Apache Spark PQC statement was found on its security page (checked 2026-12-05). Spark's TLS (`spark.ssl.*` for UI/RPC where enabled, JDBC and object-store connectors) runs on the JVM's JSSE. Spark 4.x requires Java 17 (21 supported), which has no hybrid TLS; hybrid `X25519MLKEM768` is on by default in JDK 27+ and 25.0.5+ (JEP 527).
+As of 2026-12, no Apache Spark PQC statement was found on its security page (checked 2026-12-05). Spark's TLS (`spark.ssl.*` for UI/RPC where enabled, JDBC and object-store connectors) runs on the JVM's JSSE. Spark 4.x runs on Java 17 or 21 (25 from 4.2); Java 17 has no hybrid TLS; hybrid `X25519MLKEM768` is on by default in JDK 27+ and 25.0.5+ (JEP 527).
 
 - **Always treat source/sink connections (JDBC, S3A/ABFS/GCS) as harvest-now-decrypt-later exposed.** Prefer private endpoints or PQ-capable IPsec until the runtime offers hybrid TLS.
 - **For object stores, check the connector's TLS stack**: an SDK using its own TLS (e.g. AWS Java SDK v2 CRT client 2.35.11+) can negotiate hybrid ML-KEM even on older JDKs; JSSE-based clients cannot.

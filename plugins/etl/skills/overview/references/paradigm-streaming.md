@@ -25,7 +25,7 @@ When and why to choose streaming tools for data pipelines. This file covers the 
 | **Kafka Connect** | Source/sink connectors | Declarative data movement to/from Kafka without code |
 | **Kafka Streams** | Stream processing library | Lightweight stateful processing within JVM applications |
 | **Apache Flink** | Stream processing engine | Complex event processing, exactly-once, windowed aggregations |
-| **Spark Structured Streaming** | Micro-batch / continuous | Batch+streaming unified API, existing Spark investment |
+| **Spark Structured Streaming** | Micro-batch / Real-Time Mode (4.1+) | Batch+streaming unified API, existing Spark investment |
 | **Amazon Kinesis** | Managed event log | AWS-native streaming, lower operational overhead than Kafka |
 | **Azure Event Hubs** | Managed event log | Azure-native, Kafka-compatible API, tight Azure integration |
 
@@ -59,7 +59,7 @@ When and why to choose streaming tools for data pipelines. This file covers the 
 
 **Choose micro-batch (Spark Structured Streaming) when:**
 - Team already uses Spark for batch processing
-- Latency of 1-10 seconds is acceptable (not true sub-second)
+- Latency of 1-10 seconds is acceptable (for less, Real-Time Mode with a Kafka source on Spark 4.1+)
 - Unified batch + streaming API simplifies the codebase
 - Complex stateful transformations need Spark's SQL optimizer and DataFrame API
 
@@ -85,4 +85,4 @@ Kafka supports exactly-once via idempotent producers + transactional consumers +
 
 ## Streaming vs Micro-Batch Decision
 
-Some teams default to Spark Structured Streaming as a "streaming" solution. It is micro-batch by default (continuous mode is experimental). True sub-second latency requires native Kafka consumers, Kafka Streams, or Flink. Choose Spark Structured Streaming when the team already uses Spark and seconds-level latency is acceptable; choose Kafka Streams or Flink when millisecond-level latency or complex event processing is required.
+Some teams default to Spark Structured Streaming as a "streaming" solution. It is micro-batch by default. Sub-second latency needs native Kafka consumers, Kafka Streams, Flink, or Spark Real-Time Mode, which has a limited set of sources, sinks, and operators (stateless in 4.1, stateful from 4.3; see the `spark` skill). Choose Spark Structured Streaming when the team already uses Spark and seconds-level latency is acceptable; choose Kafka Streams or Flink when millisecond-level latency or complex event processing is required.

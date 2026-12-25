@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Purpose:        Audit target/manifest.json for models missing tests or descriptions - the dbt governance gap list
-# Applies to:     dbt-core 1.x (any adapter); run after dbt compile/run/build (manifest must be fresh)
+# Applies to:     dbt-core 1.x and dbt v2 (run_results v6, manifest v12; any adapter); run after dbt compile/run/build (manifest must be fresh)
 # Read-only:      yes
 # Inputs:         __PROJECT_DIR__ - path to the dbt project
 # Prereqs:        jq

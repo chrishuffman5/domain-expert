@@ -1,12 +1,12 @@
 ---
 name: kafka
-description: "Expert skill for Apache Kafka as a streaming ETL/data-integration platform across all versions (3.9-4.2): broker architecture, KRaft consensus, producer/consumer patterns, Kafka Connect, Kafka Streams, exactly-once semantics, and operational troubleshooting. WHEN: \"Kafka\", \"Kafka broker\", \"Kafka topic\", \"Kafka partition\", \"Kafka producer\", \"Kafka consumer\", \"consumer group\", \"consumer lag\", \"Kafka Connect\", \"Kafka Streams\", \"KRaft\", \"ZooKeeper migration\", \"exactly-once\", \"Schema Registry\", \"Avro\", \"Protobuf\", \"MirrorMaker\", \"kafka-console-consumer\", \"kafka-topics.sh\", \"rebalancing\", \"ISR\", \"under-replicated partitions\", \"tiered storage\", \"Share Groups\". Do NOT use for Kafka as general-purpose pub/sub messaging infrastructure (queue design, broker sizing for app messaging, comparing Kafka to RabbitMQ/SQS/Pulsar) -- that's the `kafka` skill in the messaging plugin."
+description: "Expert skill for Apache Kafka as a streaming ETL/data-integration platform across all versions (3.9-4.4): broker architecture, KRaft consensus, producer/consumer patterns, Kafka Connect, Kafka Streams, exactly-once semantics, and operational troubleshooting. WHEN: \"Kafka\", \"Kafka broker\", \"Kafka topic\", \"Kafka partition\", \"Kafka producer\", \"Kafka consumer\", \"consumer group\", \"consumer lag\", \"Kafka Connect\", \"Kafka Streams\", \"KRaft\", \"ZooKeeper migration\", \"exactly-once\", \"Schema Registry\", \"Avro\", \"Protobuf\", \"MirrorMaker\", \"kafka-console-consumer\", \"kafka-topics.sh\", \"rebalancing\", \"ISR\", \"under-replicated partitions\", \"tiered storage\", \"Share Groups\". Do NOT use for Kafka as general-purpose pub/sub messaging infrastructure (queue design, broker sizing for app messaging, comparing Kafka to RabbitMQ/SQS/Pulsar) -- that's the `kafka` skill in the messaging plugin."
 license: MIT
 ---
 
 # Apache Kafka
 
-This skill covers Apache Kafka across all supported versions (3.9 through 4.2). It provides deep knowledge of:
+This skill covers Apache Kafka from 3.9 through 4.4 (4.4.0 is current). It provides deep knowledge of:
 
 - Broker architecture, topics, partitions, segments, and replication (ISR, high watermark, leader election)
 - KRaft consensus (metadata quorum, controller nodes, dynamic quorums) and ZooKeeper migration
@@ -31,7 +31,17 @@ When a question is version-specific, read the appropriate version reference belo
 - `references/versions/3.9.md` -- Last ZooKeeper version, tiered storage GA, KRaft migration prep
 - `references/versions/4.0.md` -- ZooKeeper removed, KIP-848 GA, Share Groups EA, Java 17 requirement
 - `references/versions/4.1.md` -- Share Groups preview, Streams rebalance, OAuth, ELR default
-- `references/versions/4.2.md` -- Share Groups GA, Streams DLQ, CLI standardization (current)
+- `references/versions/4.2.md` -- Share Groups GA, Streams DLQ, CLI argument renames
+- `references/versions/4.3.md` -- Headers-aware stores, share group limits, log dir cordoning, deprecations
+- `references/versions/4.4.md` -- Share group DLQ, transactional state stores, Streams static membership (current)
+
+## Supported Releases and Security
+
+The project patches only the releases listed as supported on the downloads page: **4.4.0, 4.3.2, and 4.2.2** (as of 2026-12). 4.1 and older, including 3.9 and 4.0, are archived.
+
+- **Always run 4.4.0, 4.3.2, or 4.2.2 or later on a 4.x line.** Earlier releases carry published CVEs, including arbitrary broker file reads via `IncrementalAlterConfigs` (CVE-2026-112375), Connect config provider values exposed through the validation REST API (CVE-2026-116593), and unauthenticated-input memory exhaustion (CVE-2026-114349 and others). The fixes are not listed for 4.1 or older.
+- **Patch the JDK for CVE-2026-114938 ("Java4Shell")** on x86-64 with AVX-512 VBMI: use 17.0.21.1, 21.0.13.1, 25.0.5.1, 27.0.1.1 or later. Until then add `-XX:-UseBASE64Intrinsics` to `KAFKA_OPTS`. The published `apache/kafka` images bundle affected JREs.
+- Check https://kafka.apache.org/community/cve-list/ before naming a target patch release.
 
 ## How to Approach Tasks
 
@@ -39,14 +49,15 @@ When a question is version-specific, read the appropriate version reference belo
    - **Troubleshooting** -- Load `references/diagnostics.md` for consumer lag, rebalancing storms, under-replicated partitions, performance bottlenecks, and CLI tool usage
    - **Architecture / design** -- Load `references/architecture.md` for broker internals, replication, KRaft, Connect, Streams, Schema Registry, storage, and EOS mechanics
    - **Best practices** -- Load `references/best-practices.md` for topic design, producer/consumer tuning, exactly-once patterns, schema evolution, security, monitoring, and multi-DC
-   - **Version migration** -- Route to the appropriate version agent and load `references/architecture.md` for KRaft migration details
+   - **Version migration** -- Route to the appropriate version agent and read the reference for each version crossed, and `references/architecture.md` for KRaft migration details
 
 2. **Identify version** -- Determine which Kafka version the user runs. Key version gates:
    - KRaft-only (4.0+), ZooKeeper still supported (3.9)
    - KIP-848 consumer protocol GA (4.0+), preview (3.9)
-   - Share Groups EA (4.0), preview (4.1), GA (4.2)
+   - Share Groups EA (4.0), preview (4.1), GA (4.2), dead-letter queues (4.4)
+   - Streams rebalance protocol (`group.protocol=streams`): early access (4.1), GA for core features (4.2; migrate from classic only on 4.2.1+), static membership (4.4)
    - Tiered storage GA (3.9+)
-   - ELR default (4.1+)
+   - ELR on by default for new clusters (4.1+)
    - Java 17 server requirement (4.0+)
 
 3. **Load context** -- Read the relevant reference file for deep technical detail before answering.
@@ -91,7 +102,7 @@ Each partition has a configurable number of replicas (typically 3 in production)
 
 The **ISR (In-Sync Replica set)** is the subset of replicas caught up within `replica.lag.time.max.ms` (default 30s). With `acks=all`, the leader waits for all ISR members to acknowledge before confirming a write. Combined with `min.insync.replicas=2`, this ensures at least 2 replicas have the data before acknowledging.
 
-The **high watermark** is the offset of the last record replicated to all ISR members. Consumers with `isolation.level=read_committed` only see records up to the high watermark.
+The **high watermark** is the offset of the last record replicated to all ISR members, and consumers read only up to it. Consumers with `isolation.level=read_committed` stop earlier, at the last stable offset (below the first open transaction). With Eligible Leader Replicas enabled, the high watermark does not advance while the ISR is smaller than `min.insync.replicas`.
 
 ### KRaft Consensus (ZooKeeper Replacement)
 
@@ -103,7 +114,7 @@ KRaft (Kafka Raft) replaced ZooKeeper for metadata management:
 
 **Benefits**: Single system (not two), faster failover (seconds vs minutes), millions of partitions per cluster (vs ~200K with ZK), single security model.
 
-**Timeline**: KRaft production-ready in 3.3, ZooKeeper removed in 4.0. Migration path goes through 3.9 (mandatory stepping stone).
+**Timeline**: KRaft production-ready in 3.3, ZooKeeper removed in 4.0. ZooKeeper clusters must migrate on 3.9 first. KRaft clusters on 3.3.x or later upgrade directly to 4.x.
 
 ## Producer Patterns
 
@@ -162,11 +173,13 @@ A consumer group cooperatively consumes from topics. Each partition is assigned 
 
 **Cooperative (Incremental) Rebalance** (2.4+): Only moved partitions are revoked. Unaffected consumers continue processing. Strategy: `CooperativeStickyAssignor`.
 
-**KIP-848 New Consumer Group Protocol** (4.0 GA): Server-side partition assignment. Continuous heartbeat replaces JoinGroup/SyncGroup. Eliminates stop-the-world rebalances. Opt-in: `group.protocol=consumer`.
+**KIP-848 New Consumer Group Protocol** (4.0 GA): Server-side partition assignment. Continuous heartbeat replaces JoinGroup/SyncGroup. Eliminates stop-the-world rebalances. Opt-in: `group.protocol=consumer` (the client default is still `classic`; 4.3+ logs a recommendation to switch). With `consumer`, do not set `session.timeout.ms`, `heartbeat.interval.ms`, or `partition.assignment.strategy` on the client; set `group.consumer.session.timeout.ms` and `group.consumer.heartbeat.interval.ms` on the broker.
 
 **Static Group Membership**: Set `group.instance.id` to a stable identifier (e.g., Kubernetes pod name). Consumer retains its assignment across restarts within `session.timeout.ms`. Prevents unnecessary rebalances in containerized environments.
 
 ### Key Consumer Timeouts
+
+Client-side values for the `classic` protocol (`max.poll.*` applies to both):
 
 | Parameter | Default | Impact |
 |-----------|---------|--------|
@@ -191,6 +204,7 @@ External System ──► Source Connector ──► Kafka ──► Sink Connec
 - **Converters**: Serialize/deserialize between Connect's internal format and wire format (Avro, JSON, Protobuf). Decoupled from connectors -- any connector works with any converter.
 - **SMTs**: Single-message transforms applied in an ordered pipeline chain (InsertField, ReplaceField, TimestampRouter, RegexRouter, Cast, Flatten)
 - **Dead Letter Queue**: Failed records routed to a DLQ topic with error context in headers (sink connectors only). Config: `errors.tolerance=all`, `errors.deadletterqueue.topic.name=<topic>`
+- **Exactly-once**: source connectors need worker `exactly.once.source.support=enabled` (distributed mode; go through `preparing` on an existing cluster). Sink connectors need connector-level support plus `consumer.isolation.level=read_committed` on the worker.
 
 **Deployment**: Use distributed mode for production (multiple workers, REST API, automatic task failover). Internal topics (`connect-offsets`, `connect-configs`, `connect-status`) should have `replication.factor=3`. Use standalone mode for development only.
 
@@ -213,7 +227,7 @@ Three cleanup policies (`cleanup.policy`) control how data is retained:
 - **`compact`**: Log compaction retains only the latest value per key. Tombstones (null value) signal deletion, retained for `delete.retention.ms` (default 24h).
 - **`compact,delete`**: Both policies apply
 
-**Tiered Storage** (GA in 3.9+, KIP-405): Offloads older segments to object storage (S3, GCS, Azure Blob). Recent data stays on local disk for low-latency tail reads. Transparent to consumers. Reduces broker storage costs and enables much longer retention.
+**Tiered Storage** (GA in 3.9+, KIP-405): Offloads older segments to object storage (S3, GCS, Azure Blob). Recent data stays on local disk for low-latency tail reads. Transparent to consumers. Reduces broker storage costs and enables much longer retention. Kafka ships no production `RemoteStorageManager`: supply a plugin. Compacted topics are not supported.
 
 ## Schema Registry
 
@@ -269,7 +283,7 @@ End-to-end flow: Consumer reads (read_committed) -> process -> transactional pro
 ## Security Fundamentals
 
 - **Always use `SASL_SSL`** in production -- never `PLAINTEXT`
-- **Authentication**: SASL/SCRAM-SHA-256 (username/password), mTLS (certificates), SASL/OAUTHBEARER (OAuth/OIDC, native in 4.1+)
+- **Authentication**: SASL/SCRAM-SHA-256 (username/password), mTLS (certificates), SASL/OAUTHBEARER (OAuth/OIDC; 4.1+ adds client-credentials configs and JWT-bearer assertions; from 4.4 a broker with a JWKS URL also needs `sasl.oauthbearer.expected.audience` and `expected.issuer`)
 - **Authorization**: ACLs via `kafka-acls.sh`; set `allow.everyone.if.no.acl.found=false` (deny by default)
 - **Encryption**: TLS for client-broker and inter-broker traffic. At-rest encryption handled at OS/disk level.
 - Use separate credentials per application. Rotate regularly.
@@ -312,7 +326,9 @@ As of 2026-12, Kafka has no PQC setting; brokers and Kafka Connect workers get h
 | Kafka 3.9 | `references/versions/3.9.md` | Last ZK version, tiered storage GA, migration bridge |
 | Kafka 4.0 | `references/versions/4.0.md` | ZooKeeper removed, KIP-848 GA, Share Groups EA |
 | Kafka 4.1 | `references/versions/4.1.md` | Share Groups preview, Streams rebalance, OAuth, ELR default |
-| Kafka 4.2 | `references/versions/4.2.md` | Share Groups GA, Streams DLQ, CLI standardization (current) |
+| Kafka 4.2 | `references/versions/4.2.md` | Share Groups GA, Streams DLQ, CLI argument renames |
+| Kafka 4.3 | `references/versions/4.3.md` | Headers-aware stores, share group limits, log dir cordoning |
+| Kafka 4.4 | `references/versions/4.4.md` | Share group DLQ, transactional state stores, `broker.id` deprecated (current) |
 
 ## Cross-References
 

@@ -72,6 +72,10 @@
 - **Causes**: Version conflicts between pool-level and session-level libraries; incompatible transitive dependencies
 - **Resolution**: Review pool-level vs session-level library configurations; use `%%configure` magic to specify exact versions; test in an isolated session before adding to pool
 
+**Retired Runtime**
+- **Symptom**: Jobs or notebooks stop running on a pool still set to Spark 3.3 or 3.4
+- **Resolution**: Move the pool to runtime 3.5 and retest code and libraries. A data flow failing with `SystemErrorSynapseSparkJobFailed` (WASB URI credentials) is a documented issue with Spark 3.4 plus Data Exfiltration Protection.
+
 **Session Startup Failures**
 - **Symptom**: `Session is in DEAD state` or `Failed to start Spark session`
 - **Causes**: Pool capacity exhausted, misconfigured settings, managed VNET connectivity issues

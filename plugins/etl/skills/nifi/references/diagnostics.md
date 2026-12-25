@@ -35,7 +35,7 @@
 
 - Connection queue status visible in UI (object count, data size, percentage full, color coding)
 - REST API: `GET /nifi-api/connections/{id}/status` returns queuedCount, queuedSize, percentUseCount, percentUseBytes
-- PrometheusReportingTask exports connection queue metrics for Grafana dashboards and alerting
+- `GET /nifi-api/flow/metrics/prometheus` exposes connection queue metrics for Grafana dashboards and alerting
 
 ## Memory Pressure
 
@@ -178,7 +178,8 @@ Data provenance provides deep insight into flow behavior:
 | **MonitorMemory** | Alert when JVM memory pool usage exceeds threshold |
 | **ControllerStatusReportingTask** | Report overall controller status metrics |
 | **SiteToSiteProvenanceReportingTask** | Forward provenance events to remote NiFi or external system |
-| **PrometheusReportingTask** | Export metrics in Prometheus format |
+
+Prometheus metrics come from `GET /nifi-api/flow/metrics/prometheus`, not from a reporting task, in 2.x.
 
 ## Troubleshooting Procedures
 

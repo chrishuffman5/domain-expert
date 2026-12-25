@@ -6,16 +6,16 @@ license: MIT
 
 # Airflow
 
-This skill covers Apache Airflow across all supported versions (2.x through 3.x). It provides deep knowledge of:
+This skill covers Apache Airflow 2.x (end of life since 22 April 2026) and 3.x (current, latest 3.4.1). It provides deep knowledge of:
 
 - DAG design patterns (TaskFlow API, traditional operators, dynamic task mapping)
 - Scheduler architecture (DAG parsing, task lifecycle, trigger rules, timetables)
 - Executor types (Local, Celery, Kubernetes, Edge, multiple executors)
 - XCom patterns (size limits, serialization, custom backends, reference-not-data)
-- Operator and sensor ecosystem (80+ provider packages, deferrable operators)
+- Operator and sensor ecosystem (100+ provider packages, deferrable operators)
 - Deployment models (Docker, Kubernetes Helm chart, managed services, DAG bundles)
 - Connection and secrets management (secrets backends, environment variables)
-- Monitoring and observability (StatsD, Prometheus/Grafana, Deadline Alerts)
+- Monitoring and observability (StatsD, OpenTelemetry, Prometheus/Grafana, Deadline Alerts)
 - Testing strategies (DAG validation, unit testing task logic, integration tests)
 - Migration between major versions (2.x to 3.x)
 
@@ -32,8 +32,8 @@ When a question is version-specific, read the appropriate version reference belo
 
 **Read a version reference when:**
 - The user specifies a version or the question involves version-specific features
-- Airflow 2.x: `references/versions/2.x.md` -- TaskFlow API origin, smart sensors, datasets, grid view, EOL migration
-- Airflow 3.x: `references/versions/3.x.md` -- API Server, DAG versioning, DAG bundles, Assets, HITL, asset partitioning
+- Airflow 2.x: `references/versions/2.x.md` -- TaskFlow API origin, datasets, grid view, EOL migration
+- Airflow 3.x: `references/versions/3.x.md` -- API Server, DAG versioning, DAG bundles, Assets, HITL, asset partitioning, state store, task loops, per-release upgrade changes
 
 ## How to Approach Tasks
 
@@ -52,7 +52,9 @@ When a question is version-specific, read the appropriate version reference belo
    - Multiple executors: 2.10+ / 3.x
    - DAG versioning, API Server, Assets, DAG bundles: 3.0+
    - HITL workflows, Deadline Alerts: 3.1+
-   - Asset partitioning, multi-team: 3.2+
+   - Asset partitioning, multi-team (experimental): 3.2+
+   - Task/asset state store, retry policies: 3.3+
+   - Task loops (`.loop()`), one Dag run per asset event by default, psycopg3 default: 3.4+
    - If version is unclear, ask.
 
 3. **Load context** -- Read the relevant reference file for deep technical detail.
@@ -74,7 +76,7 @@ When a question is version-specific, read the appropriate version reference belo
                       │ parses
               ┌───────▼───────┐
               │   Scheduler   │  Orchestration engine
-              │  (+ DAG Proc) │
+              │  (DAG Proc*)  │
               └───────┬───────┘
                       │ queues tasks
          ┌────────────┼────────────┐
@@ -92,7 +94,7 @@ When a question is version-specific, read the appropriate version reference belo
   └─────────────┘          └─────────────┘
 ```
 
-1. **Parse** -- Scheduler reads DAG files (from local dirs, Git bundles, or S3 bundles in 3.x), serializes DAG structures into the Metadata Database
+1. **Parse** -- The DAG processor (in 2.x part of the scheduler by default; in 3.x always a separate `airflow dag-processor` process, marked * above) reads DAG files (local dirs, Git or S3 bundles in 3.x) and serializes DAG structures into the Metadata Database
 2. **Schedule** -- Scheduler evaluates dependencies, trigger rules, schedules, and pools to determine which tasks are ready
 3. **Queue** -- Ready tasks are sent to the configured Executor
 4. **Execute** -- Workers run the task code (as subprocesses, Celery workers, or Kubernetes Pods)
@@ -100,9 +102,9 @@ When a question is version-specific, read the appropriate version reference belo
 
 ### Scheduler
 
-The central orchestration engine. Continuously parses DAG files, determines task readiness, queues tasks, manages state transitions, detects zombie tasks, and handles backfills (scheduler-managed in 3.x).
+The central orchestration engine. Determines task readiness, queues tasks, manages state transitions, detects task heartbeat timeouts (zombie tasks), and handles backfills (scheduler-managed in 3.x).
 
-Key knobs: `parallelism`, `max_active_runs_per_dag`, `max_active_tasks_per_dag`, `min_file_process_interval`, `dag_dir_list_interval`.
+Key knobs: `[core] parallelism`, `max_active_runs_per_dag`, `max_active_tasks_per_dag`; in 3.x `[dag_processor] min_file_process_interval` and `refresh_interval` (2.x: `[scheduler] dag_dir_list_interval`).
 
 ### Executors
 
@@ -116,7 +118,7 @@ Key knobs: `parallelism`, `max_active_runs_per_dag`, `max_active_tasks_per_dag`,
 
 ### Metadata Database
 
-PostgreSQL 13+ recommended (MySQL 8.0+ also supported). Stores DAG definitions, run/task states, XCom values, connections, variables, pools, users, and audit logs. In Airflow 3, workers access the DB exclusively through the API Server (no direct DB access from tasks).
+PostgreSQL recommended (3.4.1 is tested with 14-18; MySQL 8.0 and 8.4 also supported, MariaDB is not). Stores DAG definitions, run/task states, XCom values, connections, variables, pools, users, and audit logs. In Airflow 3, workers access the DB exclusively through the API Server (no direct DB access from tasks).
 
 ### Task Lifecycle
 
@@ -126,6 +128,7 @@ none -> scheduled -> queued -> running -> success
                                       \-> skipped
                                       \-> deferred -> scheduled ...
                                       \-> upstream_failed
+                                      \-> awaiting_input (HITL, 3.3+)
 ```
 
 Key states: `scheduled` (ready to run), `queued` (sent to executor), `running` (on a worker), `deferred` (waiting via Triggerer), `up_for_retry` (failed with retries remaining).
@@ -139,7 +142,7 @@ Operators define what a task does. Categories:
 - **Transfer operators** -- Move data between systems (S3ToRedshiftOperator, GCSToBigQueryOperator)
 - **Sensor operators** -- Wait for conditions (FileSensor, ExternalTaskSensor, HttpSensor)
 
-In Airflow 3, common operators moved to `apache-airflow-providers-standard`. The broader ecosystem includes 80+ provider packages for AWS, GCP, Azure, Snowflake, dbt, Slack, and more.
+In Airflow 3, common operators moved to `apache-airflow-providers-standard`. The broader ecosystem includes 100+ provider packages for AWS, GCP, Azure, Snowflake, dbt, Slack, and more.
 
 ### Sensors and Deferrable Operators
 
@@ -218,7 +221,7 @@ XCom enables inter-task data exchange. Critical rules:
 
 - **Pass references, not data** -- Store large outputs in S3/GCS, pass the path via XCom
 - **Keep values small** -- Under 48 KB for reliability; over 1 MB causes performance degradation
-- **JSON-serializable only** (Airflow 3 default backend) -- Pickling disabled for security
+- **Serializable types only** (Airflow 3 default backend: JSON types, dataclasses, `attr` classes, registered serializers) -- Pickling disabled for security
 - **Never pass DataFrames or binary** -- Use object storage and pass file paths
 - Use `multiple_outputs=True` for structured return values
 - Custom XCom backends (S3, GCS) available for teams needing larger payloads
@@ -230,8 +233,8 @@ XCom enables inter-task data exchange. Critical rules:
 - Good for development, testing, and small deployments
 
 ### Kubernetes (Helm Chart)
-- Official Helm chart from Airflow PMC (requires K8s 1.30+)
-- Supports all executor types, Git-sync (2.x) or DAG bundles (3.x)
+- Official Helm chart from Airflow PMC (Airflow 3.4.1 is tested on K8s 1.30-1.35; check the chart release's own minimum)
+- Supports all executor types, git-sync, or DAG bundles (3.x)
 - Production-grade with log persistence and scaling
 
 ### Managed Services
@@ -244,11 +247,11 @@ XCom enables inter-task data exchange. Critical rules:
 
 ### DAG Bundles (Airflow 3.x)
 
-Native DAG file sourcing replacing git-sync sidecars:
+Native DAG file sourcing, an alternative to git-sync sidecars (the Helm chart still supports git-sync):
 - **Local bundles** -- Traditional local directories
-- **Git bundles** -- Native Git repo integration (replaces git-sync)
+- **Git bundles** -- Native Git repo integration with versioning
 - **S3 bundles** -- Load DAGs from S3 (no versioning)
-- Configured via `dag_bundle_config_list`
+- Configured via `[dag_processor] dag_bundle_config_list`
 
 ## Scheduling
 
@@ -274,10 +277,10 @@ Native DAG file sourcing replacing git-sync sidecars:
 
 Run in CI to catch errors before deployment:
 ```python
-from airflow.models import DagBag
+from airflow.dag_processing.dagbag import DagBag  # 2.x: from airflow.models import DagBag
 
 def test_no_import_errors():
-    dagbag = DagBag(dag_folder="dags/", include_examples=False)
+    dagbag = DagBag(dag_folder="dags/")  # 2.x also takes include_examples=False
     assert len(dagbag.import_errors) == 0, f"Errors: {dagbag.import_errors}"
 ```
 
@@ -295,13 +298,13 @@ ruff check dags/ --select AIR301,AIR302  # Find Airflow 3 breaking changes
 
 | Version | Reference | What's Version-Specific |
 |---|---|---|
-| Airflow 2.x | `references/versions/2.x.md` | TaskFlow API origin, smart sensors, Datasets, grid view, EOL (April 2026) migration path |
-| Airflow 3.x | `references/versions/3.x.md` | API Server, DAG versioning, DAG bundles, Assets, HITL workflows, Deadline Alerts, asset partitioning |
+| Airflow 2.x | `references/versions/2.x.md` | TaskFlow API origin, Datasets, grid view, EOL (22 April 2026) migration path |
+| Airflow 3.x | `references/versions/3.x.md` | API Server, DAG versioning, DAG bundles, Assets, HITL workflows, Deadline Alerts, asset partitioning, state store, task loops, 3.x upgrade changes |
 
 ## Provider Packages
 
 Airflow's integration ecosystem is modular via provider packages:
-- 80+ providers for AWS, GCP, Azure, Snowflake, dbt, Slack, databases, and more
+- 100+ providers for AWS, GCP, Azure, Snowflake, dbt, Slack, databases, and more
 - Providers are versioned independently from Airflow core
 - **Airflow 3:** Core operators (BashOperator, PythonOperator, FileSensor) moved to `apache-airflow-providers-standard`
 - Install only the providers you need to minimize dependency surface
@@ -312,7 +315,7 @@ Key metrics to track (via StatsD or OpenTelemetry):
 - `scheduler.scheduler_loop_duration` -- Scheduler health (increasing = overload)
 - `scheduler.tasks.starving` -- Tasks waiting for pool/executor slots
 - `executor.open_slots` / `executor.queued_tasks` -- Executor capacity
-- `dag.duration.<dag_id>` -- Pipeline SLA tracking
+- `dagrun.duration.success.<dag_id>` / `dagrun.duration.failed.<dag_id>` -- Pipeline duration tracking
 
 Typical stack: Airflow -> StatsD -> Prometheus -> Grafana -> Alertmanager.
 
@@ -352,7 +355,7 @@ As of 2026-12-05, Apache Airflow documents no PQC setting or statement (Fernet, 
 
 ## Diagnostic Scripts
 
-Ready-made metadata-DB SQL (PostgreSQL, read-only) in `scripts/`, numbered by investigation order. Airflow 3 note: prefer the REST API for programmatic access, but these read-only queries remain valid against the same tables.
+Ready-made metadata-DB SQL (PostgreSQL, read-only) in `scripts/`, numbered by investigation order. Airflow 3 note: prefer the REST API for programmatic access; the metadata schema is not a public API (3.4 merged task try history into `task_instance`).
 
 - `scripts/01-failed-tasks-recent.sql` -- Failures by DAG/task, last 7 days (code defect vs infra event pattern)
 - `scripts/02-dag-run-durations.sql` -- DAG duration trend, avg/p95/max (SLA drift detection)

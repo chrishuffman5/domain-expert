@@ -1,5 +1,5 @@
 -- Purpose:        Measure queued-to-started latency per day to detect scheduler/executor saturation (tasks wait, nothing "fails")
--- Applies to:     Airflow 2.x metadata database (PostgreSQL); read-only against Airflow 3 tables too
+-- Applies to:     Airflow 2.x and 3.x metadata database (PostgreSQL); the schema is not a public API
 -- Read-only:      yes
 -- Inputs:         connect to the Airflow metadata DB
 -- Interpretation: avg queue latency over ~60s or p95 over a few minutes = not enough executor slots (parallelism,

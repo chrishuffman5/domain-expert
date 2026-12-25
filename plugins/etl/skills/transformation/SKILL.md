@@ -12,8 +12,8 @@ This skill helps determine which data transformation technology best matches a g
 
 | Signal | See Skill |
 |--------|----------|
-| dbt, model, ref(), source(), macro, Jinja, incremental, snapshot, seed, test, dbt Core | `dbt-core` |
-| dbt Cloud, dbt Cloud CLI, dbt Mesh, Semantic Layer, dbt Explorer, Cloud IDE | `dbt-cloud` |
+| dbt, model, ref(), source(), macro, Jinja, incremental, snapshot, seed, test, dbt Core, dbt v2 | `dbt-core` |
+| dbt platform (dbt Cloud), platform CLI, dbt Mesh, Semantic Layer, Catalog (dbt Explorer), Cloud IDE | `dbt-cloud` |
 | Spark, PySpark, DataFrame, RDD, SparkSQL, Catalyst, Tungsten, spark-submit, Databricks | `spark` |
 | DuckDB for transformation, local SQL, file-based ETL, in-process analytics | See `duckdb` skill |
 | Transformation comparison, "dbt vs Spark", SQL vs DataFrame, which transform tool | Handled directly (below) |
@@ -21,7 +21,7 @@ This skill helps determine which data transformation technology best matches a g
 ## How to Choose
 
 1. **Extract technology signals** from the question -- tool names, file extensions (.sql models, .py scripts), CLI commands (dbt run, spark-submit), function names (ref(), spark.read).
-2. **Check for version specifics** -- if a version is mentioned (dbt 1.11, Spark 4.0), see the technology skill, which points to the version reference.
+2. **Check for version specifics** -- if a version is mentioned (dbt 1.12 or v2, Spark 4.3), see the technology skill, which points to the version reference.
 3. **Comparison requests** -- if comparing transformation tools, use the framework below.
 4. **Ambiguous requests** -- if the request is "transform data in the warehouse" without specifying a tool, gather context (warehouse platform, data volume, team skills, SQL vs code preference) before recommending one.
 
@@ -29,26 +29,26 @@ This skill helps determine which data transformation technology best matches a g
 
 ### Comparison Matrix
 
-| Dimension | dbt Core | dbt Cloud | Apache Spark | DuckDB |
+| Dimension | dbt (Core 1.x or v2) | dbt platform (dbt Cloud) | Apache Spark | DuckDB |
 |---|---|---|---|---|
-| **Language** | SQL + Jinja2 | SQL + Jinja2 + Python models | Python, Scala, Java, SQL | SQL |
+| **Language** | SQL + Jinja2, Python models on some warehouses | SQL + Jinja2, Python models on some warehouses | Python, Scala, Java, SQL | SQL |
 | **Execution** | Compiles SQL, warehouse executes | Managed runtime, warehouse executes | Distributed cluster | In-process, single node |
 | **Scale** | Warehouse-limited (TB-scale typical) | Warehouse-limited | Petabyte-scale | One machine; larger-than-memory steps spill to disk |
-| **Cost** | Free (OSS) + warehouse compute | Per-seat license + warehouse compute | Cluster compute (Databricks, EMR, Dataproc) | Free |
+| **Cost** | Free (1.x and `dbt-oss` are Apache 2.0; `dbt` v2 is free but proprietary) + warehouse compute | Seats plus usage (Developer plan free) + warehouse compute | Cluster compute (Databricks, EMR, Dataproc) | Free |
 | **Testing** | Built-in (unique, not_null, relationships, custom) | Built-in + CI/CD integration | Manual (pytest, chispa, deequ) | Standard SQL assertions |
 | **Lineage** | Auto-generated DAG, docs | Enhanced lineage, Explorer UI | Manual (OpenLineage, SparkListener) | None built-in |
 | **Best For** | Analytics engineering, warehouse-native ELT | Managed dbt for teams, scheduling + IDE | Large-scale ETL, ML pipelines, lakehouse | Local dev, CI testing, small-scale ETL |
-| **Version** | 1.11 (current) | Managed (tracks Core releases) | 3.5 LTS, 4.0, 4.2 (current) | 2.0 LTS (2.0.1) |
+| **Version** | Core 1.12 and v2.0 | Managed release tracks (v1 or v2) | 3.5 LTS (security fixes), 4.x (4.3.0 current) | 2.0 LTS (2.0.1) |
 
 ### When to Pick Which
 
-**Choose dbt Core when:**
+**Choose self-hosted dbt when:**
 - Transformations are SQL-expressible (joins, aggregations, window functions, CTEs)
 - Team values version-controlled, tested, documented SQL
 - Warehouse provides sufficient compute (Snowflake, BigQuery, Redshift, Databricks SQL)
 - Analytics engineering workflow (staging > intermediate > marts)
 
-**Choose dbt Cloud when:**
+**Choose the dbt platform when:**
 - Team wants managed scheduling, browser IDE, and built-in CI
 - dbt Mesh (cross-project references) or Semantic Layer is needed
 - Organization prefers SaaS over self-hosted infrastructure

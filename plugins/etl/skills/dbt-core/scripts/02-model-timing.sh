@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Purpose:        Rank all models by execution time from run_results.json - the incremental-strategy and warehouse-cost review list
-# Applies to:     dbt-core 1.x (any adapter)
+# Applies to:     dbt-core 1.x and dbt v2 (run_results v6, manifest v12; any adapter)
 # Read-only:      yes
 # Inputs:         __PROJECT_DIR__ - path to the dbt project
 # Prereqs:        jq

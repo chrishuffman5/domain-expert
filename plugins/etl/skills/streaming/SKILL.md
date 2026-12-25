@@ -22,7 +22,7 @@ This skill helps determine which streaming or real-time data integration technol
 ## How to Choose
 
 1. **Extract technology signals** from the question -- tool names, concepts (topic, partition, offset, consumer lag), CLI commands (kafka-topics.sh, kafka-console-consumer), connector names (debezium-mysql-source).
-2. **Check for version specifics** -- Kafka 3.x (ZooKeeper mode), Kafka 4.x (KRaft-only). See the `kafka` skill, which points to the version reference.
+2. **Check for version specifics** -- Kafka 3.x (ZooKeeper or KRaft mode), Kafka 4.x (KRaft-only). See the `kafka` skill, which points to the version reference.
 3. **Comparison requests** -- if comparing streaming approaches or asking batch vs streaming, use the framework below.
 4. **Ambiguous requests** -- if the request is "I need real-time data" without specifying a tool, gather context (latency requirement, data volume, source/target systems, team experience) before recommending one.
 
@@ -50,12 +50,14 @@ This skill helps determine which streaming or real-time data integration technol
 
 ### Kafka Versions
 
-| Version | Key Change | Status |
+| Version | Key Change | Status (2026-12) |
 |---|---|---|
-| **3.9** | Last version supporting ZooKeeper mode | Maintenance |
-| **4.0** | KRaft-only (ZooKeeper removed), consumer group protocol rewrite | Stable |
-| **4.1** | Share groups (queue semantics on topics), improved KRaft | Stable |
-| **4.2** | Latest features, performance improvements | Current |
+| **3.9** | Last version supporting ZooKeeper mode; migration bridge | Archived |
+| **4.0** | KRaft-only (ZooKeeper removed), new consumer group protocol GA, share groups early access | Archived |
+| **4.1** | Share groups preview, ELR on by default for new clusters | Archived |
+| **4.2** | Share groups GA, Streams rebalance protocol GA (core features) | Supported (4.2.2) |
+| **4.3** | Headers-aware state stores, share group limits, log directory cordoning | Supported (4.3.2) |
+| **4.4** | Share group dead-letter queues, transactional Streams state stores | Current (4.4.0) |
 
 ## Anti-Patterns
 
@@ -69,7 +71,7 @@ This is a cross-vendor routing skill: it has no single vendor. Cite each product
 
 ## Post-Quantum Cryptography (PQC)
 
-Streams are long-retained and replicated across sites, so broker, replication and connector TLS are harvest-now-decrypt-later targets. PQC is decided by the runtime: JVM brokers and stream processors (Kafka, Flink, Spark) need JDK 27+ or 25.0.5+ (JEP 527) for hybrid `X25519MLKEM768`; librdkafka clients need OpenSSL 3.5+; Go clients need Go 1.24+.
+Streams are long-retained and replicated across sites, so broker, replication and connector TLS are harvest-now-decrypt-later targets. PQC is decided by the runtime: Kafka and Spark JVMs need JDK 27+ or 25.0.5+ (JEP 527) for hybrid `X25519MLKEM768`; Flink 2.4 documents Java 11, 17, and 21 only, so it needs its `OPENSSL` SSL provider with OpenSSL 3.5+ and `-Djdk.tls.namedGroups` (REST and TaskManager data only; RPC and blob server follow the JDK); librdkafka clients need OpenSSL 3.5+; Go clients need Go 1.24+.
 
 - **Always cover replication and cross-region links, not only client listeners.**
 - **Where runtimes cannot move, use PQC-capable TLS proxies or PQ IPsec tunnels.** See the `kafka` and `spark` skills here, and the `kafka` skill in the messaging plugin for the broker detail.

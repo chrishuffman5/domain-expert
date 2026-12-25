@@ -331,6 +331,17 @@ IncompatibleSchemaError: The manifest file version is not compatible
 7. **Wrong target environment** -- Verify with `dbt debug` which target is active. Use `--target` to override.
 8. **Stale `target/` artifacts** -- Run `dbt clean` then rebuild to clear cached state.
 
+## Errors After Switching to v2
+
+| Error | Fix |
+|---|---|
+| `dbt1060 UnusedConfigKey` | Key is misspelled or misplaced; most often it belongs under `config:` |
+| `dbt1159` deprecated test arguments or configs | Nest arguments under `arguments:` and severity settings under `config:`, or run `dbt-autofix` |
+| Failed to load a driver from the CDN | Allow `public.cdn.getdbt.com` or install the ADBC driver beforehand |
+| Package incompatibility | Upgrade to a release whose `require-dbt-version` includes `2.0.0` |
+
+See `versions/2.x.md` for the full list of behavior differences.
+
 ## Node Selection Syntax
 
 For targeted debugging and execution:
@@ -342,7 +353,7 @@ For targeted debugging and execution:
 | `my_model+` | Model and all downstream dependents |
 | `+my_model+` | Full upstream and downstream chain |
 | `tag:daily` | All models with the `daily` tag |
-| `source:jaffle_shop` | All models that depend on the jaffle_shop source |
+| `source:jaffle_shop+` | The jaffle_shop sources and everything downstream of them |
 | `state:modified` | Models with code changes vs. production state |
 | `state:modified+` | Modified models and their downstream dependents |
 | `test_type:unit` | Only unit tests |

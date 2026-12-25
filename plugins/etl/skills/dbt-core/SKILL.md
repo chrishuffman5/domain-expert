@@ -6,7 +6,7 @@ license: MIT
 
 # dbt Core
 
-This skill covers dbt Core (data build tool), the open-source SQL transformation framework for the ELT pattern. It provides deep knowledge of project structure, materializations, Jinja2 templating, the testing framework, incremental strategies, macros, packages, MetricFlow, dbt Mesh, and CI/CD workflows. Coverage spans the current release (dbt Core 1.11) and recent major features (1.8-1.10). For dbt Cloud-specific features (IDE, scheduling, Canvas, Copilot, Explorer), see the `dbt-cloud` skill.
+This skill covers dbt Core (data build tool), the open-source SQL transformation framework for the ELT pattern. It provides deep knowledge of project structure, materializations, Jinja2 templating, the testing framework, incremental strategies, macros, packages, MetricFlow, dbt Mesh, and CI/CD workflows. Coverage spans dbt Core 1.x (current: 1.12) and its Rust successor, dbt v2. For dbt platform (formerly dbt Cloud) features (IDE, scheduling, Wizard, Catalog), see the `dbt-cloud` skill.
 
 ## When to Use This Skill
 - "How do I structure a dbt project?"
@@ -23,7 +23,7 @@ This skill covers dbt Core (data build tool), the open-source SQL transformation
 - "Which incremental strategy for 500M rows?"
 
 **See a different skill for:**
-- dbt Cloud IDE, scheduling, Canvas, Copilot, Explorer --> `dbt-cloud` skill
+- dbt platform (dbt Cloud) IDE, scheduling, Wizard, Canvas, Copilot, Catalog/Explorer --> `dbt-cloud` skill
 - Spark DataFrame transformations --> `spark` skill
 - Warehouse-specific tuning (Snowflake, BigQuery, Redshift) --> the database plugin's `{platform}` skill
 - Comparing dbt vs Spark vs DuckDB --> `transformation` skill
@@ -36,15 +36,31 @@ This skill covers dbt Core (data build tool), the open-source SQL transformation
    - **Architecture/internals** -- Load `references/architecture.md` for execution model, materializations, Jinja, adapters, DAG
    - **Performance/debugging** -- Load `references/diagnostics.md` for error messages, compiled SQL, slow models, CI failures
    - **Best practices/patterns** -- Load `references/best-practices.md` for incrementals, testing, CI/CD, cost optimization
+   - **Version, install or v2 migration** -- Load `references/versions/1.12.md` or `references/versions/2.x.md`
    - **dbt Cloud feature** -- See the `dbt-cloud` skill
 
-2. **Determine context** -- Ask if unclear: which warehouse adapter (Snowflake, BigQuery, Redshift, Databricks, Postgres), dbt version, data volume, team size.
+2. **Determine context** -- Ask if unclear: which warehouse adapter (Snowflake, BigQuery, Redshift, Databricks, Postgres), engine and version (`dbt --version`: 1.x or v2), data volume, team size.
 
 3. **Analyze** -- Apply dbt-specific reasoning: materialization choice, incremental strategy, ref/source dependency graph, Jinja compilation, test coverage.
 
 4. **Recommend** -- Provide actionable guidance with SQL/YAML/Jinja examples, specific CLI commands, and config snippets. Explain trade-offs.
 
 5. **Verify** -- Suggest validation: `dbt compile` for SQL inspection, `dbt debug` for connection, `dbt show` for preview, compiled SQL in `target/compiled/`.
+
+## Engines and Versions
+
+| | dbt Core 1.x | dbt v2 (formerly Fusion engine) |
+|---|---|---|
+| Language | Python | Rust, single binary |
+| Install | `pip install dbt-<adapter>` | `pip install dbt` (or `dbt-oss`) |
+| Licence | Apache 2.0 | `dbt`: proprietary, free; `dbt-oss`: Apache 2.0 |
+| Adapters | Python packages, including community | Built in, fewer platforms (no PostgreSQL locally) |
+| Current | 1.12 (active to July 15, 2027); 1.13 beta | 2.0 (active to September 13, 2027); 2.1 beta |
+
+- **Always run `dbt --version` before giving commands.** v2 is the default for new installations, and `pip install dbt` now installs it.
+- **Never tell a user 1.11 or older is supported.** 1.11 ended December 18, 2026. Upgrade to 1.12 or v2.
+- **Write YAML that both engines accept**: test arguments under `arguments:`, and test severity, model `access` and source freshness under `config:`. v2 rejects the old placement; 1.x only warns.
+- Read `references/versions/2.x.md` before moving a project to v2.
 
 ## Core Architecture
 
@@ -84,6 +100,7 @@ my_project/
  dbt_project.yml          # Project configuration
  profiles.yml             # Connection profiles (~/.dbt/ for security)
  packages.yml             # Package dependencies
+ vars.yml                 # Project variables (optional, 1.12+)
  models/                  # SQL transformation models
    staging/               # Source-conformed cleaning (views)
    intermediate/          # Business logic (ephemeral/views)
@@ -201,12 +218,14 @@ models:
       - name: status
         data_tests:
           - accepted_values:
-              values: ['placed', 'shipped', 'completed', 'returned']
+              arguments:
+                values: ['placed', 'shipped', 'completed', 'returned']
       - name: customer_id
         data_tests:
           - relationships:
-              to: ref('dim_customers')
-              field: customer_id
+              arguments:
+                to: ref('dim_customers')
+                field: customer_id
 ```
 
 ### Unit Tests (1.8+)
@@ -231,7 +250,7 @@ unit_tests:
 - Primary keys: `unique` + `not_null` on every model
 - Foreign keys: `relationships` on join columns
 - Critical business columns: `not_null` on required fields
-- Source freshness: `freshness` config on all source tables
+- Source freshness: `config: {freshness: ..., loaded_at_field: ...}` on all sources
 
 ## CLI Quick Reference
 
@@ -248,6 +267,9 @@ unit_tests:
 | `dbt source freshness` | Check source data freshness |
 | `dbt deps` | Install package dependencies |
 | `dbt docs generate && dbt docs serve` | Generate and serve documentation |
+| `dbt lint` / `dbt check` / `dbt freshness` | v2 only: SQL linting (`dbt` distribution), project rules, freshness |
+
+**Reuse unchanged work:** dbt State (dbt 1.9+ and v2) skips or clones unchanged nodes. It is a usage-priced dbt Labs service that needs a dbt account; see the `dbt-cloud` skill.
 
 ## dbt Mesh (Multi-Project)
 
@@ -261,8 +283,8 @@ For scaling data teams across organizational boundaries:
 ```yaml
 models:
   - name: dim_customers
-    access: public
     config:
+      access: public
       contract:
         enforced: true
     columns:
@@ -302,7 +324,7 @@ models:
 
 ## Official Vendor Sources
 Cite and fetch only these domains for dbt Core; anything else needs owner vetting.
-- Vendor: dbt Labs
+- Vendor: dbt Labs (part of Fivetran since 2026)
 - Domains: `docs.getdbt.com`, `www.getdbt.com`, `github.com/dbt-labs`
 - Key pages: https://docs.getdbt.com/docs/core/connect-data-platform/connection-profiles, https://docs.getdbt.com/docs/build/environment-variables
 
@@ -311,6 +333,7 @@ Cite and fetch only these domains for dbt Core; anything else needs owner vettin
 As of 2026-12-05, dbt Core documents no PQC setting or statement. dbt only compiles SQL; the adapter's driver opens the warehouse connection, so PQC is decided by that driver's TLS stack: Python `ssl`/OpenSSL (3.5+ offers hybrid `X25519MLKEM768` by default), or a bundled Go/JVM/ODBC driver with its own TLS.
 
 - **Always check `python -c "import ssl; print(ssl.OPENSSL_VERSION)"` in the image that runs `dbt build`**, and know which driver each adapter uses (e.g. a Go-based or ODBC driver ignores Python's OpenSSL).
+- **On dbt v2, check the ADBC driver, not Python**: v2 has no Python runtime and connects through ADBC drivers.
 - **Never treat dbt as moving no data**: query results, seeds and snapshots cross the adapter connection, which is the harvest-now-decrypt-later exposure.
 - **Keep `profiles.yml` secrets in environment variables or a secrets manager**, and prefer key-pair/OAuth auth with rotation. See the `python` skill (cli-scripting plugin) for the OpenSSL matrix.
 - Read `references/encryption.md` for storage and transport encryption, PQ status, actions and sources.
@@ -319,7 +342,7 @@ As of 2026-12-05, dbt Core documents no PQC setting or statement. dbt only compi
 
 | Technology | Reference | When |
 |---|---|---|
-| dbt Cloud | `dbt-cloud` skill | IDE, scheduling, Canvas, Copilot, Explorer, Semantic Layer API |
+| dbt platform | `dbt-cloud` skill | IDE, scheduling, Wizard, Catalog, Semantic Layer API |
 | Spark | `spark` skill | When transformations exceed SQL (ML, complex parsing, >TB scale) |
 | Transformation | `transformation` skill | Comparing dbt vs Spark vs DuckDB |
 | ETL Domain | `overview` skill | Cross-platform ETL architecture |
@@ -331,6 +354,8 @@ Load these when you need deep knowledge for a specific area:
 - `references/architecture.md` -- Execution model (DAG, ref/source, compilation), materializations, Jinja templating (syntax, macros, key functions), adapters (official and community), testing framework (generic, singular, unit), documentation system, packages, dbt Mesh, MetricFlow/Semantic Layer, incremental strategies, snapshots
 - `references/best-practices.md` -- Project structure (staging/intermediate/marts), naming conventions, incremental model selection, testing strategy, performance optimization (partitioning, clustering, query tips), CI/CD workflows (Slim CI, state:modified, --defer), code style guide (SQL formatting, CTE organization, Jinja patterns)
 - `references/diagnostics.md` -- Error categories (runtime, compilation, dependency, database), common errors and solutions, debugging tools (dbt debug, compiled SQL, logs, artifacts), performance diagnostics (slow models, full refresh triggers, warehouse tuning), CI/CD diagnostics (state comparison, environment issues, pipeline failures)
+- `references/versions/1.12.md` -- Current 1.x release: requirements, new features, behavior changes
+- `references/versions/2.x.md` -- dbt v2: distributions, licences, install, adapters, what breaks, migration path
 - `references/encryption.md` -- profiles.yml/.env secret handling, `DBT_ENV_SECRET_`, artifact/log exposure, adapter-driver TLS, PQ status, actions, sources
 
 ## Diagnostic Scripts

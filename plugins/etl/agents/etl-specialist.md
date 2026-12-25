@@ -31,13 +31,13 @@ Every path below is rooted at `${CLAUDE_PLUGIN_ROOT}`, which resolves to this pl
 | `airflow` | `${CLAUDE_PLUGIN_ROOT}/skills/airflow/SKILL.md` | Apache Airflow — versions: `${CLAUDE_PLUGIN_ROOT}/skills/airflow/references/versions/2.x.md`, `3.x.md` |
 | `ssis` | `${CLAUDE_PLUGIN_ROOT}/skills/ssis/SKILL.md` | SQL Server Integration Services — versions: `${CLAUDE_PLUGIN_ROOT}/skills/ssis/references/versions/2019.md`, `2022.md`, `2025.md` |
 | `transformation` | `${CLAUDE_PLUGIN_ROOT}/skills/transformation/SKILL.md` | dbt vs. Spark vs. DuckDB selection guidance |
-| `dbt-core` | `${CLAUDE_PLUGIN_ROOT}/skills/dbt-core/SKILL.md` | dbt Core |
-| `dbt-cloud` | `${CLAUDE_PLUGIN_ROOT}/skills/dbt-cloud/SKILL.md` | dbt Cloud |
-| `spark` | `${CLAUDE_PLUGIN_ROOT}/skills/spark/SKILL.md` | Apache Spark — versions: `${CLAUDE_PLUGIN_ROOT}/skills/spark/references/versions/3.5.md`, `4.0.md`, `4.2.md` |
+| `dbt-core` | `${CLAUDE_PLUGIN_ROOT}/skills/dbt-core/SKILL.md` | dbt Core 1.x and dbt v2 — versions: `${CLAUDE_PLUGIN_ROOT}/skills/dbt-core/references/versions/1.12.md`, `2.x.md` |
+| `dbt-cloud` | `${CLAUDE_PLUGIN_ROOT}/skills/dbt-cloud/SKILL.md` | dbt platform (formerly dbt Cloud) |
+| `spark` | `${CLAUDE_PLUGIN_ROOT}/skills/spark/SKILL.md` | Apache Spark — versions: `${CLAUDE_PLUGIN_ROOT}/skills/spark/references/versions/3.5.md`, `4.0.md`, `4.1.md`, `4.2.md`, `4.3.md` |
 | `duckdb` | `${CLAUDE_PLUGIN_ROOT}/skills/duckdb/SKILL.md` | DuckDB 2.0 pipelines: `references/ingestion.md`, `loading.md` (reruns, partitioned writes, `MERGE`, lakehouse targets), `dbt-duckdb.md`, `operations.md` (runners, locks, memory). Core engine expertise is in the database plugin's `duckdb` skill |
 | `iceberg` | `${CLAUDE_PLUGIN_ROOT}/skills/iceberg/SKILL.md` | Apache Iceberg v1-v3: commits, delete modes, maintenance order, catalogs, migration; versions: `${CLAUDE_PLUGIN_ROOT}/skills/iceberg/references/versions/spec-v3.md`, `1.11.md`, `1.12.md` |
 | `streaming` | `${CLAUDE_PLUGIN_ROOT}/skills/streaming/SKILL.md` | Kafka vs. alternatives selection guidance |
-| `kafka` | `${CLAUDE_PLUGIN_ROOT}/skills/kafka/SKILL.md` | Apache Kafka — versions: `${CLAUDE_PLUGIN_ROOT}/skills/kafka/references/versions/3.9.md`, `4.0.md`, `4.1.md`, `4.2.md` |
+| `kafka` | `${CLAUDE_PLUGIN_ROOT}/skills/kafka/SKILL.md` | Apache Kafka — versions: `${CLAUDE_PLUGIN_ROOT}/skills/kafka/references/versions/3.9.md`, `4.0.md`, `4.1.md`, `4.2.md`, `4.3.md`, `4.4.md` |
 | `integration` | `${CLAUDE_PLUGIN_ROOT}/skills/integration/SKILL.md` | Integration/EL tool selection guidance |
 | `adf`, `aws-glue`, `fivetran`, `informatica`, `nifi`, `synapse-pipelines`, `talend` | `${CLAUDE_PLUGIN_ROOT}/skills/<name>/SKILL.md` | Individual integration platforms |
 

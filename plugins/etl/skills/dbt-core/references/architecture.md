@@ -2,6 +2,8 @@
 
 ## Execution Model
 
+This describes the Python-based 1.x engine. The DAG, `ref()`, Jinja and materialization semantics carry over to dbt v2; see `versions/2.x.md`.
+
 dbt Core is a command-line tool that transforms SQL SELECT statements into tables and views in the data warehouse. It follows the "T" in ELT -- data is already loaded into the warehouse, and dbt handles transformation.
 
 ### Compilation Pipeline
@@ -146,10 +148,11 @@ sources:
   - name: jaffle_shop
     database: raw
     schema: jaffle_shop
-    freshness:
-      warn_after: {count: 12, period: hour}
-      error_after: {count: 24, period: hour}
-    loaded_at_field: _etl_loaded_at
+    config:
+      freshness:
+        warn_after: {count: 12, period: hour}
+        error_after: {count: 24, period: hour}
+      loaded_at_field: _etl_loaded_at
     tables:
       - name: orders
       - name: customers
@@ -180,6 +183,19 @@ select * from {{ source('jaffle_shop', 'orders') }}
 ```
 
 Adds metadata columns: `dbt_valid_from`, `dbt_valid_to`, `dbt_scd_id`, `dbt_updated_at`.
+
+Since 1.9, prefer defining new snapshots in YAML:
+
+```yaml
+snapshots:
+  - name: orders_snapshot
+    relation: source('jaffle_shop', 'orders')
+    config:
+      schema: snapshots
+      unique_key: id
+      strategy: timestamp
+      updated_at: updated_at
+```
 
 ### User-Defined Functions (1.11+)
 
@@ -262,17 +278,19 @@ Override default schema and alias generation:
 
 ```sql
 {% macro generate_schema_name(custom_schema_name, node) -%}
-    {%- if target.name == 'prod' and custom_schema_name -%}
-        {{ custom_schema_name }}
+    {%- if custom_schema_name is none -%}
+        {{ target.schema }}
+    {%- elif target.name == 'prod' -%}
+        {{ custom_schema_name | trim }}
     {%- else -%}
-        {{ target.schema }}_{{ custom_schema_name | default(target.schema, true) }}
+        {{ target.schema }}_{{ custom_schema_name | trim }}
     {%- endif -%}
 {%- endmacro %}
 ```
 
 ## Adapters
 
-dbt connects to data platforms via adapters that translate operations to platform-specific SQL.
+dbt connects to data platforms via adapters that translate operations to platform-specific SQL. The packages below are for 1.x; dbt v2 has built-in adapters for a smaller set (see `versions/2.x.md`).
 
 ### Officially Maintained
 
@@ -311,7 +329,7 @@ Multi-project governance pattern: cross-project refs (`{{ ref('project', 'model'
 
 ## MetricFlow and Semantic Layer
 
-MetricFlow generates SQL for centralized metric definitions. Define semantic models (entities, dimensions, measures) and metrics (simple, derived, cumulative, ratio, conversion) in YAML. Full Semantic Layer API requires dbt Cloud; Core users get MetricFlow CLI.
+MetricFlow generates SQL for centralized metric definitions. Define semantic models and metrics (simple, derived, cumulative, ratio, conversion) in YAML. From 1.12, the latest spec nests `semantic_model:` under the model and replaces measures with `type: simple` metrics; v2 warns on the legacy top-level `semantic_models:` form. The Semantic Layer APIs require the dbt platform; self-hosted users run `mf` commands after `pip install "dbt-metricflow[dbt-snowflake]"`. MetricFlow is Apache 2.0.
 
 ## dbt Packages
 
@@ -319,4 +337,4 @@ External projects installed via `packages.yml` and `dbt deps`. Key packages: dbt
 
 ## dbt Artifacts
 
-Generated in `target/` after each run: `manifest.json` (project graph), `run_results.json` (execution results and timing), `catalog.json` (schema metadata from `dbt docs generate`), `sources.json` (freshness results). Used for CI/CD state comparison (`state:modified`), programmatic analysis, and documentation.
+Generated in `target/` after each run: `manifest.json` (project graph), `run_results.json` (execution results and timing), `catalog.json` (schema metadata from `dbt docs generate`), `sources.json` (freshness results). Current schemas: manifest `v12`, run results `v6` (1.12 and v2). Used for CI/CD state comparison (`state:modified`), programmatic analysis, and documentation.

@@ -257,7 +257,7 @@ delta_table.alias("target").merge(
 1. Capture database changes via Debezium or native CDC into Kafka
 2. Ingest CDC events into Bronze layer
 3. Apply MERGE in Silver to maintain current state
-4. Use `foreachBatch` in Structured Streaming for custom exactly-once logic
+4. Use `foreachBatch` in Structured Streaming for custom logic (at-least-once by default; make the MERGE idempotent)
 
 ### Idempotent Writes
 - Use MERGE INTO with primary keys for safe reprocessing
@@ -280,12 +280,12 @@ delta_table.alias("target").merge(
 ### Cache Patterns
 
 ```python
-# cache() = MEMORY_AND_DISK in PySpark, MEMORY_ONLY in Scala
+# DataFrame cache() = MEMORY_AND_DISK (deserialized); RDD cache() = MEMORY_ONLY
 df.cache()  # Lazy -- materialized on first action
 
 # Explicit level
 from pyspark import StorageLevel
-df.persist(StorageLevel.MEMORY_AND_DISK_SER)  # Serialized, spills to disk
+df.persist(StorageLevel.DISK_ONLY)  # PySpark has no *_SER levels
 
 # Force materialization
 df.cache().count()
@@ -296,14 +296,14 @@ df.unpersist()
 
 - Always `unpersist()` when finished -- cached data consumes memory until released
 - Use `MEMORY_AND_DISK` (default in PySpark) for safety
-- Use `MEMORY_ONLY_SER` when memory is constrained (serialized uses less space)
+- Scala/Java RDDs can use `MEMORY_ONLY_SER` when memory is constrained (serialized uses less space)
 - Monitor via Spark UI > Storage tab
 
 ## Testing
 
 ### Frameworks
 
-**Built-in (Spark 4.1+):**
+**Built-in (Spark 3.5+):**
 ```python
 from pyspark.testing.utils import assertDataFrameEqual, assertSchemaEqual
 assertDataFrameEqual(actual_df, expected_df)

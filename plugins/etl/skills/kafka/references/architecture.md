@@ -4,7 +4,7 @@
 
 ### Broker Responsibilities
 
-A broker is a Kafka server process that stores data on disk and serves client requests. Each broker is identified by a unique `broker.id`. Core responsibilities:
+A broker is a Kafka server process that stores data on disk and serves client requests. Each broker is identified by a unique `node.id` (`broker.id` is deprecated in 4.4 and removed in 5.0). Core responsibilities:
 
 - Storing log segments for assigned partitions
 - Serving produce and fetch requests from clients
@@ -51,7 +51,7 @@ Each partition is a directory on disk containing ordered log segments:
 
 Each partition has `replication.factor` replicas distributed across brokers. One replica is the **leader**; the rest are **followers**.
 
-- **Leader**: Handles ALL produce and fetch requests for the partition
+- **Leader**: Handles all produce requests and, by default, all fetch requests (consumers can fetch from followers with `replica.selector.class` on brokers and `client.rack` on clients)
 - **Followers**: Replicate data by issuing fetch requests to the leader (pull-based)
 - Leadership is distributed across brokers to balance load
 - `auto.leader.rebalance.enable=true` (default) periodically restores preferred leader assignment
@@ -67,12 +67,12 @@ The ISR is the subset of replicas caught up with the leader:
 
 ### Eligible Leader Replicas (ELR) -- Kafka 4.0+
 
-KIP-966 introduces ELR -- a subset of ISR replicas guaranteed to have complete data up to the high watermark:
+KIP-966 introduces ELR -- replicas that are no longer in the ISR but are safe to elect without data loss, because the high watermark cannot advance while the ISR is below `min.insync.replicas`:
 
-- Prevents data loss during unclean broker shutdowns where ISR may include lagging replicas
-- Preview in 4.0 (opt-in via `eligible.leader.replicas.version=1`)
-- Enabled by default in 4.1+
-- Only ELR members are eligible for clean leader election
+- Opt-in in 4.0 (`eligible.leader.replicas.version=1`)
+- Enabled by default on new clusters in 4.1+
+- Election order: an ISR member, then an unfenced ELR member, then the last known leader
+- While enabled, `min.insync.replicas` is managed at cluster or topic level; broker-level values are removed and cannot be altered
 
 ### High Watermark
 
@@ -84,7 +84,7 @@ The high watermark is the offset of the last record replicated to ALL ISR member
 
 ### Leader Election
 
-- When a leader fails, a new leader is elected from the ISR (or ELR if enabled)
+- When a leader fails, a new leader is elected from the ISR, or from the ELR when the ISR is empty
 - `unclean.leader.election.enable=false` (default) prevents out-of-sync replicas from becoming leader
 - Setting to `true` trades data loss risk for availability (use only when availability > consistency)
 
@@ -134,16 +134,17 @@ Nodes can have one or both roles:
 
 ### Dynamic Quorums (KIP-853, Kafka 3.9+)
 
-Controller membership is dynamic -- add/remove controller nodes without cluster downtime:
+Controller membership is dynamic -- add/remove controller nodes without cluster downtime. Static quorums can be converted from 4.1 (upgrade `kraft.version` to 1, then replace `controller.quorum.voters` with `controller.quorum.bootstrap.servers`). Check the mode with `kafka-features.sh describe`.
 
 ```bash
-# Add a new controller to the quorum
-kafka-metadata-quorum.sh --bootstrap-controller <controller>:9093 \
-  add-controller --controller-id 4 --controller-directory-id <uuid>
+# Add a new controller to the quorum (identity comes from its properties file)
+kafka-metadata-quorum.sh --command-config config/controller.properties \
+  --bootstrap-controller <controller>:9093 add-controller
 
 # Remove a controller from the quorum
 kafka-metadata-quorum.sh --bootstrap-controller <controller>:9093 \
   remove-controller --controller-id 4 --controller-directory-id <uuid>
+# 4.4+: add --unregister to also drop the controller from cluster metadata
 ```
 
 ### ZooKeeper to KRaft Migration
@@ -186,6 +187,7 @@ Extends storage beyond local broker disks:
 - **Local tier**: Recent data on broker disks (low-latency tail reads)
 - **Remote tier**: Older data offloaded to object storage (S3, GCS, Azure Blob, HDFS)
 - Transparent to consumers -- fetch requests seamlessly retrieve from either tier
+- Requires `remote.log.storage.system.enable=true` and a `RemoteStorageManager` plugin (none ships for production use); compacted topics are not supported
 - Reduces broker storage costs and enables much longer retention periods
 
 Configuration per topic:
@@ -260,14 +262,19 @@ errors.deadletterqueue.context.headers.enable=true
 
 Failed records routed to DLQ topic with error context in headers (exception class, message, stack trace). Enables inspection and reprocessing.
 
-### Exactly-Once Sink Delivery (Kafka 3.3+)
+### Exactly-Once Delivery
+
+Support depends on the connector; worker settings alone do not provide it.
 
 ```properties
-# Connect worker configuration
+# Source connectors (3.3+, distributed mode): worker config
+exactly.once.source.support=enabled   # existing clusters: roll out "preparing" first
+# Source connector config: fail validation if the connector cannot do exactly-once
 exactly.once.support=required
-```
 
-Connector must support it (e.g., JDBC Sink with idempotent upserts). Combines transactional offset management with connector-level guarantees.
+# Sink connectors: worker config, plus a connector designed for exactly-once
+consumer.isolation.level=read_committed
+```
 
 ## Kafka Streams Deep Dive
 

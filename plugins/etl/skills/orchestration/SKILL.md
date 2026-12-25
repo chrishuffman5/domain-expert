@@ -30,13 +30,13 @@ This skill helps determine which data pipeline orchestration technology best mat
 | Dimension | Apache Airflow | SSIS |
 |---|---|---|
 | **Model** | Python DAGs, code-first | Visual designer, drag-and-drop |
-| **Scheduling** | Cron, timetables, data-aware (3.x), event-driven | SQL Server Agent, SSISDB catalog, time-based |
-| **Dependencies** | DAG edges, trigger rules, sensors, datasets | Precedence constraints (success/failure/completion) |
+| **Scheduling** | Cron, timetables, data-aware (2.4+ Datasets, 3.x Assets), event-driven | SQL Server Agent, SSISDB catalog, time-based |
+| **Dependencies** | DAG edges, trigger rules, sensors, assets (datasets in 2.x) | Precedence constraints (success/failure/completion) |
 | **Scalability** | Horizontal (Celery, Kubernetes, or edge executors) | Vertical (scale-up server), limited SSIS Scale Out |
 | **Hosting** | Self-hosted, MWAA, Cloud Composer, Astronomer | Self-hosted (SQL Server), Azure-SSIS IR |
-| **Ecosystem** | 500+ provider packages, Python-native | .NET custom components, Script tasks |
+| **Ecosystem** | 100+ provider packages, Python-native | .NET custom components, Script tasks |
 | **Monitoring** | Web UI, metrics export (StatsD/Prometheus), REST API | SSISDB execution reports, SQL Server Agent history |
-| **Version** | 2.x (EOL April 2026), 3.x (current) | Tied to SQL Server (2019, 2022, 2025) |
+| **Version** | 2.x (EOL 22 April 2026), 3.x (current, 3.4) | Tied to SQL Server (2019, 2022, 2025) |
 
 ### When to Pick Which
 
@@ -44,7 +44,7 @@ This skill helps determine which data pipeline orchestration technology best mat
 - Pipelines orchestrate multiple heterogeneous systems (APIs, Spark, dbt, cloud services, databases)
 - Team has Python skills and prefers code-over-configuration
 - Cloud-native or multi-cloud environment
-- Need for dynamic DAG generation, parameterized backfill, or data-aware scheduling (3.x)
+- Need for dynamic DAG generation, parameterized backfill, or data-aware scheduling
 
 **Choose SSIS when:**
 - Data platform is SQL Server-centric (source and target are SQL Server)

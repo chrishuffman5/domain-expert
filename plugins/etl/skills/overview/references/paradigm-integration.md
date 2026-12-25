@@ -29,8 +29,8 @@ When and why to choose integration and data movement tools. This file covers the
 | **ADF / visual pipelines** | Simple source-to-warehouse replication (managed EL is faster), team prefers code over visual, non-Azure environment (ADF is Azure-specific) |
 | **NiFi** | Small team without Java/JVM operational expertise, simple batch loads (NiFi's strength is flow-based routing, not batch ETL) |
 | **Informatica** | Greenfield cloud-native project (cost and complexity are enterprise-grade), small to mid-sized data volumes |
-| **Talend** | New projects (Qlik acquisition creates platform uncertainty), team without Java skills for custom components |
-| **AWS Glue** | Non-AWS environment, need for real-time processing (Glue is batch-oriented), small datasets (cold start latency is 1-2 minutes) |
+| **Talend** | Free tooling is required (Open Studio ended January 2024), team without Java skills for custom components |
+| **AWS Glue** | Non-AWS environment, need for sub-second processing (Glue streaming jobs are micro-batch), small datasets (cold start latency is 1-2 minutes) |
 
 ## Technology Comparison
 
@@ -38,7 +38,7 @@ When and why to choose integration and data movement tools. This file covers the
 |---|---|---|---|---|---|---|
 | **Model** | Managed EL | Visual pipelines | Flow-based routing | Visual mapping | Spark-based serverless | ADF-based + Spark pools |
 | **Hosting** | Fully managed | Azure-managed | Self-hosted | Cloud/on-prem | AWS-managed | Azure-managed |
-| **Connectors** | 500+ pre-built | 100+ linked services | 300+ processors | 500+ | AWS ecosystem + JDBC | ADF connectors |
+| **Connectors** | 750+ pre-built | 100+ linked services | 300+ processors | 500+ | AWS ecosystem + JDBC | ADF connectors |
 | **Customization** | Low (pre-built only) | Medium (expressions, data flows) | High (custom processors) | High (custom mappings) | High (PySpark/Scala) | Medium (ADF subset) |
 | **Cost model** | Per-row MAR | Per-activity run + DIU | Infrastructure only | Per-compute hour | Per-DPU hour | Per-activity + pool |
 | **Best For** | SaaS-to-warehouse | Azure ecosystem | Regulated industries | Enterprise MDM | AWS-native ETL | Synapse unified analytics |
@@ -87,8 +87,8 @@ All sources publish to Kafka topics. Consumers read from Kafka independently. No
 
 | Tool | Cost Driver | Watch Out For |
 |---|---|---|
-| **Fivetran** | Monthly Active Rows (MAR) | High-churn tables (every row updated monthly = full table MAR) |
+| **Fivetran** | Monthly Active Rows (MAR) | High-churn tables (every row updated monthly = full table MAR), source deletes, and history mode, which bills repeated updates |
 | **ADF** | Activity runs + DIUs + data flow cluster hours | Data flows are 10-50x more expensive than copy activities |
-| **AWS Glue** | DPU-hours (1 DPU = 4 vCPU, 16 GB) | Minimum 2 DPUs, 1-2 minute cold start even for small jobs |
+| **AWS Glue** | DPU-hours (1 DPU = 4 vCPU, 16 GB) | Minimum 2 DPUs for Spark batch jobs, 1-2 minute cold start even for small jobs; 6.x runtimes are priced lower than 5.x and older |
 | **NiFi** | Infrastructure (VMs, storage) | JVM heap sizing, NiFi Content Repository disk I/O |
 | **Informatica** | IPU (Informatica Processing Units) per hour | IPU consumption varies by task type (mapping vs MDM vs quality) |

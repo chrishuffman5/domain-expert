@@ -59,9 +59,9 @@ ADF expressions use `@` prefix and support a rich function library:
 - **Data exfiltration prevention**: When enabled, outbound traffic is restricted to approved private endpoints only. Prevents unauthorized data copies.
 - First execution after a cold start takes longer (private endpoint resolution and Spark cluster provisioning)
 
-**Data Integration Units (DIU)** for Copy Activity: A blended measure of CPU, memory, and network. Range 2-256, default 4. Higher DIU increases parallelism. Auto DIU lets ADF dynamically determine the optimal value. Monitor actual DIU usage in copy activity output to right-size.
+**Data Integration Units (DIU)** for Copy Activity: A blended measure of CPU, memory, and network. Settable range 4-256 (Azure IR only); default is Auto, which picks by source/sink pair (PolyBase/COPY into Synapse uses 2, REST/HTTP uses 1). Higher DIU increases parallelism. Auto DIU lets ADF dynamically determine the optimal value. Monitor actual DIU usage in copy activity output to right-size.
 
-**Time-to-Live (TTL)** for Data Flow clusters: Keeps Spark clusters warm between executions. Eliminates 3-5 minute cold start. Set based on scheduling frequency:
+**Time-to-Live (TTL)** for Data Flow clusters (not available on the auto-resolve IR; create your own Azure IR): Keeps Spark clusters warm between executions. Eliminates 3-5 minute cold start. Set based on scheduling frequency:
 
 | Schedule Frequency | Recommended TTL |
 |---|---|
@@ -77,7 +77,7 @@ TTL charges apply for idle cluster time. Balance cost vs latency.
 
 **Networking**: SHIR communicates outbound to ADF over HTTPS (port 443). Uses Azure Relay (Service Bus) for command channel. Required outbound destinations:
 - `*.servicebus.windows.net` (ports 443, 9354)
-- `*.frontend.clouddatahub.net` (port 443)
+- `{datafactory}.{region}.datafactory.azure.net` (port 443; older factories use `*.frontend.clouddatahub.net`)
 - `download.microsoft.com` (for auto-updates)
 
 No inbound ports are required. This makes SHIR compatible with restrictive firewall environments.
@@ -86,7 +86,12 @@ No inbound ports are required. This makes SHIR compatible with restrictive firew
 
 **Sharing**: A single SHIR can be shared across multiple data factories. The sharing factory references the SHIR without managing it.
 
-**Capabilities**: Data movement (Copy Activity), dispatch of transformation activities to on-premises compute (Stored Procedure, HDInsight), and SSIS package execution.
+**Capabilities**: Data movement (Copy Activity), dispatch of transformation activities to on-premises compute (Stored Procedure, HDInsight), and acting as an on-premises data proxy for Azure-SSIS IR.
+
+**Versions and prerequisites**:
+- Windows 10, Windows 11, or Windows Server 2016/2019/2022/2025; 64-bit with .NET Framework 4.7.2+
+- A new SHIR release ships monthly; auto-update is pushed about every three months. Each version expires after one year, with warnings 90 days ahead; an expired runtime shows offline and stops working
+- Parquet/ORC/Avro serialization needs a 64-bit JRE or OpenJDK on the node (prerequisites name Java 11; set `JAVA_HOME`). Binary as-is copies do not
 
 **Scaling guidance**:
 - Monitor CPU and memory on SHIR nodes via ADF Monitor Hub or Windows Performance Monitor
@@ -97,7 +102,7 @@ No inbound ports are required. This makes SHIR compatible with restrictive firew
 
 **Purpose**: Lift-and-shift existing SSIS packages to Azure with zero code changes.
 
-**Architecture**: A managed cluster of Azure VMs running the SSIS runtime. Packages execute natively on these VMs.
+**Architecture**: A managed cluster of Azure VMs running the SSIS runtime. Packages execute natively on these VMs. The IR is based on **SQL Server 2017** (on Windows Server 2019): lower-version packages are upgraded at run time, and higher-version packages are unsupported.
 
 **SSISDB options**:
 - Azure SQL Database: Managed database for SSIS catalog (projects, packages, execution logs)
@@ -119,6 +124,7 @@ Mapping Data Flows compile the visual transformation graph into Spark code and e
 - **Compute types**: General Purpose (balanced), Compute Optimized (CPU-heavy transforms), Memory Optimized (large joins, caching)
 - **Core count**: Minimum 8 vCores. More cores = more parallelism and available memory.
 - **Auto-scaling**: Not supported within a single data flow execution. Cluster size is fixed at the configured core count.
+- **Spark version**: Mapping Data Flows moved to Spark 3.4 (announced August 2025)
 
 ### Spark Execution Details
 
@@ -159,11 +165,17 @@ ADF provides 90+ built-in connectors with no per-connector licensing:
 
 **Cloud databases**: Amazon Redshift, Google BigQuery, Snowflake
 
-**SaaS**: Salesforce, Dynamics 365, ServiceNow, SAP ECC, SAP Cloud, SharePoint, HubSpot, Marketo, QuickBooks
+**SaaS**: Salesforce, Dynamics 365, ServiceNow, SAP ECC, SAP Cloud, SharePoint, HubSpot, QuickBooks
 
 **File formats**: CSV, JSON, Parquet, Avro, ORC, Delta, Excel, XML, Binary
 
-Connectors follow lifecycle stages: Preview, GA, Deprecated, Retired. Deprecated connectors receive migration guidance.
+Connector versions follow lifecycle stages: private preview, public preview, GA, end of support, version removed. A removed version stops executing. State as of December 2026 (check the release-stage table before quoting dates):
+
+- **Removed V1 versions** (use V2/current): Amazon RDS for Oracle, Amazon Redshift, Cassandra, Google BigQuery, Greenplum, Hive, HubSpot, Impala, Jira, MariaDB, MySQL, Netezza, Oracle, PostgreSQL, Presto, QuickBooks, Salesforce, Salesforce Service Cloud, ServiceNow, Shopify, Snowflake, Spark, Square, Teradata, Vertica, Xero
+- **Removed outright**: Azure Database for MariaDB, Amazon Marketplace Web Service, Concur, Couchbase, Drill, HBase, Magento, Marketo, Oracle Eloqua/Responsys/Service Cloud, PayPal, Phoenix, Salesforce Marketing Cloud, Zoho
+- **V1 still GA, end of support to be determined** (V2 available): SQL Server, Azure SQL Database, Azure SQL MI, Azure Synapse, Azure Database for PostgreSQL
+- Some workloads are auto-upgraded to a compatibility mode (`"autoUpgrade": "true"` in activity output); still upgrade the linked service deliberately
+- Source: https://learn.microsoft.com/en-us/azure/data-factory/connector-release-stages-and-timelines
 
 ## Managed Virtual Network Architecture
 

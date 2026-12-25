@@ -133,7 +133,7 @@ WARN TaskMemoryManager: Failed to allocate... GC overhead limit exceeded
 
 **Fixes:**
 - Increase executor memory
-- Use serialized persistence (`MEMORY_ONLY_SER`)
+- Use serialized persistence (`MEMORY_ONLY_SER`, Scala/Java RDDs only)
 - Enable off-heap memory: `spark.memory.offHeap.enabled=true`
 - Unpersist unused DataFrames
 - Use G1GC: `-XX:+UseG1GC -XX:G1HeapRegionSize=16m`
@@ -220,7 +220,8 @@ spark.conf.set("spark.sql.parquet.filterPushdown", "true")
 spark.conf.set("spark.sql.parquet.mergeSchema", "false")       # expensive if true
 spark.conf.set("spark.sql.files.maxPartitionBytes", "128m")
 
-# Speculative execution (retry slow tasks on other executors)
+# Speculative execution (retry slow tasks on other executors); off by default.
+# Defaults since 4.0: multiplier 3, quantile 0.9 (3.5: 1.5 and 0.75). Lower values speculate more aggressively.
 spark.conf.set("spark.speculation", "true")
 spark.conf.set("spark.speculation.multiplier", "1.5")
 spark.conf.set("spark.speculation.quantile", "0.9")
@@ -292,9 +293,11 @@ History Server replays event logs for post-mortem analysis of completed/failed a
 
 ### Prometheus Integration (Spark 3.0+)
 
-```python
-spark.conf.set("spark.ui.prometheus.enabled", "true")
-# Metrics at: http://<driver-host>:4040/metrics/prometheus/
+```properties
+# Driver/executor metrics servlet (experimental), set in conf/metrics.properties
+*.sink.prometheusServlet.class=org.apache.spark.metrics.sink.PrometheusServlet
+*.sink.prometheusServlet.path=/metrics/prometheus
+# Executor metrics are at http://<driver-host>:4040/metrics/executors/prometheus/
 ```
 
 Reuses existing Spark UI port. Supports Kubernetes service discovery. Combine with Grafana for dashboards.
@@ -320,7 +323,7 @@ Reuses existing Spark UI port. Supports Kubernetes service discovery. Combine wi
 
 ### Duplicate Processing
 - Use MERGE INTO for idempotent writes
-- Use `foreachBatch` in streaming for custom exactly-once logic
+- `foreachBatch` is at-least-once by default; deduplicate on `batch_id` or MERGE idempotently
 
 ### Pipeline Retries
 ```python

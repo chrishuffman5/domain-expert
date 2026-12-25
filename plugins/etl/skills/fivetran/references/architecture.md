@@ -63,6 +63,7 @@ Faster-to-build connectors for SaaS sources with non-dynamic schemas:
 
 Enterprise database connectors running the HVR-derived CDC engine:
 
+- Require the Enterprise or Business Critical plan (as do Hybrid Deployment and enterprise database connectors such as Oracle, SAP, and Db2)
 - Deploy as an agent within the customer's network
 - Read database transaction logs directly for log-based CDC
 - Compress data before network transmission for efficiency
@@ -75,6 +76,7 @@ Enterprise database connectors running the HVR-derived CDC engine:
 Build custom connectors in Python for proprietary or niche sources:
 
 - Define source schema, extraction logic, and state management
+- Requires Python 3.11 to 3.15
 - Deploy to Fivetran infrastructure (managed) or customer infrastructure (self-hosted)
 - Fivetran handles scheduling, retry, and state persistence
 - Private to the account that created them
@@ -181,7 +183,7 @@ Fivetran acquired HVR in October 2021 for ~$700M alongside a $565M Series D roun
 
 1. **HVA connectors** -- Enterprise CDC at scale
 2. **Hybrid Deployment** -- On-premises processing capability
-3. **HVR 5/6** -- Legacy products still supported for existing HVR customers
+3. **HVR 5/6** -- Self-managed products for existing HVR customers. HVR 6.1 support ended 2026-01-31; 6.2 is supported to 2027-09-30 and 6.3 to 2028-12-31 (https://fivetran.com/docs/hvr6/getting-started/release-life-cycle)
 
 ## Schema Management Architecture
 
@@ -228,9 +230,9 @@ Pre-built, Fivetran-maintained dbt packages that transform raw connector output 
 - Automatically updated when connector schemas evolve
 - 5,000 model runs free per month; additional runs charged per plan
 
-### dbt Core Orchestration
+### Transformations for dbt (formerly Transformations for dbt Core)
 
-Fivetran orchestrates dbt Core projects directly (supports v1.9.10+ and v1.10.11+):
+Fivetran orchestrates dbt projects directly. New projects require dbt 1.10.20 or later; dbt 1.0-1.2 are no longer supported (November 2026). dbt 1.12 and 2.0 are available on some destinations only, so check https://fivetran.com/docs/transformations/dbt/changelog:
 
 - Connect a Git repository containing the dbt project
 - Models triggered automatically after connector syncs complete
@@ -246,14 +248,14 @@ Trigger dbt Cloud jobs from Fivetran and view run status within the Fivetran UI.
 ### REST API
 
 Comprehensive API covering all platform resources:
-- Connectors: CRUD, sync trigger, status, schema configuration
+- Connections (formerly connectors, `/v1/connections`): CRUD, sync trigger, status, schema configuration
 - Destinations: CRUD, connection testing
 - Users and Groups: CRUD, role assignment
 - Transformations: CRUD, run history
 - Webhooks: CRUD, event subscription
 
 Base URL: `https://api.fivetran.com/v1/`
-Authentication: API key + API secret (Basic Auth) or Bearer token
+Authentication: API key + API secret (Basic Auth)
 
 ### Terraform Provider
 

@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Purpose:        Summarize the last dbt invocation from target/run_results.json - status mix, failures, slowest models
-# Applies to:     dbt-core 1.x (any adapter); run from the dbt project root after any dbt run/build/test
+# Applies to:     dbt-core 1.x and dbt v2 (run_results v6, manifest v12; any adapter); run from the dbt project root after any dbt run/build/test
 # Read-only:      yes
 # Inputs:         __PROJECT_DIR__ - path to the dbt project (contains target/run_results.json)
 # Prereqs:        jq

@@ -1,5 +1,5 @@
 -- Purpose:        DAG run duration trend over 14 days (avg/p95/max) to spot pipelines drifting toward their SLAs
--- Applies to:     Airflow 2.x metadata database (PostgreSQL); read-only against Airflow 3 tables too
+-- Applies to:     Airflow 2.x and 3.x metadata database (PostgreSQL); the schema is not a public API
 -- Read-only:      yes
 -- Inputs:         connect to the Airflow metadata DB
 -- Interpretation: p95 creeping up release over release = growing input data or a degrading source - catch it before the
