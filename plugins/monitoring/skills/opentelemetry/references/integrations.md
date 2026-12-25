@@ -15,11 +15,15 @@ exporter = PrometheusExporter(port=8000)  # serves at :8000/metrics
 
 ```yaml
 exporters:
-  prometheusremotewrite:
-    endpoint: http://prometheus:9090/api/v1/write
-    resource_to_telemetry_conversion:
-      enabled: true   # converts Resource attrs to metric labels
+  prometheus_remote_write:
+    http:
+      endpoint: http://prometheus:9090/api/v1/write
+      tls: { insecure: true }
+    resource_constant_labels:
+      included: ["service.*", "deployment.environment.name"]   # Resource attrs to copy to labels
 ```
+
+Prometheus itself accepts this only when started with `--web.enable-remote-write-receiver`.
 
 ### Option C: Collector Exposes Scrape Endpoint
 
@@ -31,13 +35,13 @@ exporters:
 
 ### Option D: OTLP Push to Prometheus 3.x
 
-Prometheus 3.x accepts OTLP metrics directly at `/api/v1/otlp/v1/metrics`. No Collector needed for simple setups.
+Prometheus 3.x accepts OTLP metrics directly at `/api/v1/otlp/v1/metrics` when started with `--web.enable-otlp-receiver`. Set `OTEL_EXPORTER_OTLP_METRICS_ENDPOINT=http://prometheus:9090/api/v1/otlp/v1/metrics` and `OTEL_EXPORTER_OTLP_METRICS_PROTOCOL=http/protobuf`. No Collector needed for simple setups.
 
 ## OTel to Grafana Tempo (Traces)
 
 ```yaml
 exporters:
-  otlp/tempo:
+  otlp_grpc/tempo:
     endpoint: tempo:4317
     tls:
       insecure: true
@@ -49,13 +53,11 @@ Tempo natively accepts OTLP/gRPC and OTLP/HTTP. Exemplars in Prometheus metrics 
 
 ```yaml
 exporters:
-  loki:
-    endpoint: http://loki:3100/loki/api/v1/push
-    default_labels_enabled:
-      job: true
-      instance: true
-      level: true
+  otlp_http/loki:
+    endpoint: http://loki:3100/otlp
 ```
+
+The `loki` exporter has been removed from the contrib distribution. Loki accepts OTLP natively and keeps `trace_id` as structured metadata.
 
 In Grafana, configure Loki derived fields to extract trace IDs from log lines and link to Tempo for log-to-trace correlation.
 
@@ -65,15 +67,14 @@ In Grafana, configure Loki derived fields to extract trace IDs from log lines an
 exporters:
   elasticsearch:
     endpoint: https://elasticsearch:9200
-    user: elastic
-    password: ${env:ES_PASSWORD}
-    logs_index: otel-logs-%{yyyy.MM.dd}
-    traces_index: otel-traces-%{yyyy.MM.dd}
-    mapping:
-      mode: ecs  # Elastic Common Schema alignment
+    api_key: ${env:ES_API_KEY}
+    # leave logs_index / traces_index unset: data goes to data streams
+    # default mapping mode is otel
 ```
 
-Kibana APM UI integrates with OTel traces when sent to Elasticsearch. Native OTLP endpoint available in Elasticsearch 8.12+.
+- **Kibana APM needs enrichment.** Run the `elasticapm` processor and connector (in Elastic Agent acting as an OTel Collector gateway) before the exporter, or the service inventory and service map stay empty.
+- **Elastic Cloud:** send OTLP to the Managed OTLP Endpoint instead.
+- **Elasticsearch `/_otlp` endpoint:** OTLP/HTTP only. Metrics are GA from 9.3; logs and traces are in technical preview from 9.5. Send to it from a gateway Collector, not from applications.
 
 ## OTel to Datadog
 
@@ -94,118 +95,142 @@ exporters:
 
 ```yaml
 exporters:
-  otlphttp/newrelic:
+  otlp_http/newrelic:
     endpoint: https://otlp.nr-data.net
     headers:
       api-key: ${env:NEW_RELIC_LICENSE_KEY}
 ```
 
-New Relic accepts OTLP natively. All three signals (traces, metrics, logs) are supported.
+New Relic accepts OTLP natively. Use `https://otlp.eu01.nr-data.net` for EU accounts and `https://otlp.jp.nr-data.net` for Japan. All three signals (traces, metrics, logs) are supported.
 
 ## OTel to Dynatrace
 
 ```yaml
 exporters:
-  otlphttp/dynatrace:
+  otlp_http/dynatrace:
     endpoint: https://{your-environment-id}.live.dynatrace.com/api/v2/otlp
     headers:
       Authorization: "Api-Token ${env:DT_API_TOKEN}"
 ```
 
+Dynatrace takes OTLP over HTTP only, and metrics must use delta temporality: add the `cumulativetodelta` processor or set `OTEL_EXPORTER_OTLP_METRICS_TEMPORALITY_PREFERENCE=delta`.
+
 ## Kubernetes Deployment Patterns
+
+The Operator serves `OpenTelemetryCollector` as `opentelemetry.io/v1beta1`, where `config` is a YAML object. The older `v1alpha1` form with `config: |` as a string is deprecated.
 
 ### DaemonSet (Node Agent)
 
-One Collector per node. Ideal for hostmetrics, filelog, journald collection.
+One Collector per node. Ideal for host_metrics, file_log, and journald collection.
 
 ```yaml
-apiVersion: opentelemetry.io/v1alpha1
+apiVersion: opentelemetry.io/v1beta1
 kind: OpenTelemetryCollector
 metadata:
   name: otel-daemonset
 spec:
   mode: daemonset
-  config: |
+  config:
     receivers:
       otlp:
         protocols:
           grpc:
             endpoint: 0.0.0.0:4317
-      hostmetrics:
+      host_metrics:
         collection_interval: 30s
         scrapers:
-          cpu:
-          memory:
-          filesystem:
-      filelog:
+          cpu: {}
+          memory: {}
+          filesystem: {}
+      file_log:
         include: [/var/log/pods/*/*/*.log]
         include_file_path: true
+        operators:
+          - type: container       # parses containerd, CRI-O and Docker formats
     processors:
-      k8sattributes:
+      memory_limiter:
+        check_interval: 1s
+        limit_percentage: 80
+        spike_limit_percentage: 25
+      k8s_attributes:
         auth_type: serviceAccount
-      batch:
     exporters:
-      otlp:
-        endpoint: otel-gateway:4317
+      otlp_grpc:
+        endpoint: otel-gateway-collector:4317
+        tls:
+          insecure: true          # in-cluster example; use TLS across trust boundaries
+        sending_queue:
+          sizer: items
+          queue_size: 100000
+          batch: {}
     service:
       pipelines:
         metrics:
-          receivers: [hostmetrics]
-          processors: [k8sattributes, batch]
-          exporters: [otlp]
+          receivers: [otlp, host_metrics]
+          processors: [memory_limiter, k8s_attributes]
+          exporters: [otlp_grpc]
         logs:
-          receivers: [otlp, filelog]
-          processors: [k8sattributes, batch]
-          exporters: [otlp]
+          receivers: [otlp, file_log]
+          processors: [memory_limiter, k8s_attributes]
+          exporters: [otlp_grpc]
         traces:
           receivers: [otlp]
-          processors: [k8sattributes, batch]
-          exporters: [otlp]
+          processors: [memory_limiter, k8s_attributes]
+          exporters: [otlp_grpc]
 ```
+
+The Operator does not mount host paths for you: add `volumes`, `volumeMounts` for `/var/log/pods`, and the RBAC that `k8s_attributes` needs.
 
 ### Sidecar
 
 Collector as sidecar container. Isolates per-pod telemetry.
 
 ```yaml
-apiVersion: opentelemetry.io/v1alpha1
+apiVersion: opentelemetry.io/v1beta1
 kind: OpenTelemetryCollector
 metadata:
   name: otel-sidecar
 spec:
   mode: sidecar
-  config: |
+  config:
     receivers:
       otlp:
         protocols:
           grpc:
             endpoint: localhost:4317
     processors:
-      batch:
+      memory_limiter:
+        check_interval: 1s
+        limit_percentage: 80
+        spike_limit_percentage: 25
     exporters:
-      otlp:
-        endpoint: otel-gateway:4317
+      otlp_grpc:
+        endpoint: otel-gateway-collector:4317
+        tls:
+          insecure: true
+        sending_queue:
+          batch: {}
     service:
       pipelines:
         traces:
           receivers: [otlp]
-          processors: [batch]
-          exporters: [otlp]
+          processors: [memory_limiter]
+          exporters: [otlp_grpc]
 ```
 
 ### Deployment (Gateway)
 
-Centralized Collector fleet. Handles tail sampling, fan-out, and heavy processing.
+Centralized Collector fleet. Handles tail sampling, fan-out, and heavy processing. With more than one replica, put a `load_balancing` exporter tier in front so all spans of a trace reach the same replica.
 
 ```yaml
-apiVersion: opentelemetry.io/v1alpha1
+apiVersion: opentelemetry.io/v1beta1
 kind: OpenTelemetryCollector
 metadata:
   name: otel-gateway
 spec:
   mode: deployment
   replicas: 3
-  config: |
+  config:
     receivers:
       otlp:
         protocols:
@@ -213,35 +238,36 @@ spec:
             endpoint: 0.0.0.0:4317
     processors:
       memory_limiter:
+        check_interval: 1s
         limit_mib: 1500
+        spike_limit_mib: 300
       tail_sampling:
-        decision_wait: 10s
-        policies:
-          - name: error-or-slow
-            type: and
-            and:
-              and_sub_policy:
-                - name: status-check
-                  type: status_code
-                  status_code: {status_codes: [ERROR]}
-                - name: latency-check
-                  type: latency
-                  latency: {threshold_ms: 500}
+        decision_wait: 30s
+        policies:               # a trace is kept when any policy matches
+          - name: errors
+            type: status_code
+            status_code: {status_codes: [ERROR]}
+          - name: slow
+            type: latency
+            latency: {threshold_ms: 500}
           - name: sample-rest
             type: probabilistic
             probabilistic: {sampling_percentage: 5}
-      batch:
     exporters:
-      otlp/tempo:
+      otlp_grpc/tempo:
         endpoint: tempo:4317
         tls:
           insecure: true
+        sending_queue:
+          sizer: items
+          queue_size: 100000
+          batch: {}
     service:
       pipelines:
         traces:
           receivers: [otlp]
-          processors: [memory_limiter, tail_sampling, batch]
-          exporters: [otlp/tempo]
+          processors: [memory_limiter, tail_sampling]
+          exporters: [otlp_grpc/tempo]
 ```
 
 ## Collector Scaling
@@ -259,7 +285,8 @@ spec:
 
 ### Queue and Retry
 
-- Enable `sending_queue` on exporters for resilience against backend outages
+- Enable `sending_queue` on exporters for resilience against backend outages, and set `sending_queue.batch` there (the `batch` processor is deprecated)
+- Add a `file_storage` extension and `sending_queue.storage` when queued data must survive a restart
 - Set `retry_on_failure` with exponential backoff
 
 ### Collector Self-Observability
@@ -270,7 +297,12 @@ service:
     logs:
       level: warn          # info in dev, warn in prod
     metrics:
-      address: 0.0.0.0:8888  # scrape Collector's own metrics
+      readers:                 # `address` is ignored since v0.123.0
+        - pull:
+            exporter:
+              prometheus:
+                host: '0.0.0.0'  # default 127.0.0.1
+                port: 8888
 ```
 
 Scrape `http://otelcol:8888/metrics` for: queue size, dropped spans, export errors.
@@ -299,25 +331,30 @@ server.address         -> example.com
 ### Database
 
 ```
-db.system              -> postgresql, mysql, redis, mongodb
-db.name                -> my_database
-db.operation           -> SELECT, INSERT
-db.statement           -> SELECT * FROM users WHERE id = ?
+db.system.name         -> postgresql, mysql, redis, mongodb
+db.namespace           -> my_database
+db.operation.name      -> SELECT, INSERT
+db.query.text          -> SELECT * FROM users WHERE id = ?
 ```
+
+These replaced `db.system`, `db.name`, `db.operation`, and `db.statement`. Older SDKs still send the old names. For HTTP, instrumentations can emit both sets during a migration with `OTEL_SEMCONV_STABILITY_OPT_IN=http/dup`; check each library for a database equivalent.
 
 ### Messaging
 
 ```
-messaging.system       -> kafka, rabbitmq, aws_sqs
+messaging.system.name  -> kafka, rabbitmq, aws_sqs   (messaging.system before semconv 1.46)
 messaging.destination.name -> my-topic
-messaging.operation    -> publish, receive, process
+messaging.operation.name -> client-specific name, e.g. send, ack
+messaging.operation.type -> send, receive, process
 ```
+
+Messaging conventions are still in development, so expect more renames.
 
 ### Resource Attributes
 
-Every service MUST set:
+Set on every service (`service.name` is the only one the conventions require):
 - `service.name` -- Unique service identifier
 - `service.version` -- Semantic version
-- `deployment.environment` -- production, staging, development
+- `deployment.environment.name` -- production, staging, development (formerly `deployment.environment`)
 
 Recommended: `service.namespace`, `host.name`, `k8s.pod.name`, `cloud.provider`, `cloud.region`.

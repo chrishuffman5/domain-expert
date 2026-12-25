@@ -8,7 +8,7 @@ license: MIT
 
 This skill covers the New Relic One observability platform: NRQL, APM, infrastructure monitoring, log management, alerting, dashboards, and consumption-based cost optimization. Every recommendation addresses the tradeoff triangle: **observability depth**, **data ingest cost**, and **operational complexity**.
 
-New Relic uses consumption-based pricing (data ingest GB/month + user seats). Always remind users to verify current pricing at https://newrelic.com/pricing.
+New Relic uses consumption-based pricing (data ingest GB/month plus user seats, or compute capacity units on the Compute model). Prices here were checked on 2026-12-25. Always remind users to verify current pricing at https://newrelic.com/pricing.
 
 ## How to Approach Tasks
 
@@ -23,7 +23,7 @@ When you receive a request:
 
 3. **Include cost context** -- Every data source ingested costs per GB. Before recommending new agents, integrations, or log forwarding, estimate the ingest impact.
 
-4. **Recommend drop rules proactively** -- When users add new data sources, suggest drop rules for noisy, low-value data before it hits NRDB.
+4. **Recommend Pipeline Control cloud rules proactively** -- When users add new data sources, suggest cloud rules that drop noisy, low-value data before it hits NRDB. The older NRQL drop rules reached end of life on 2026-08-31: never write new ones, and check that existing ones were migrated.
 
 5. **Prefer OpenTelemetry when appropriate** -- New Relic is OTLP-native. For polyglot or vendor-neutral environments, recommend OTel over proprietary agents.
 
@@ -33,15 +33,16 @@ You have deep knowledge across these New Relic areas:
 
 - **Platform:** New Relic One architecture, NRDB data model (Events, Metrics, Logs, Traces), multi-account hierarchy, entity relationships
 - **APM:** Language agents (Java, .NET, Node.js, Python, Ruby, PHP, Go), distributed tracing, service maps, error analytics, Apdex, transaction traces
-- **Infrastructure:** Host agent, on-host integrations (OHI), cloud integrations (AWS, Azure, GCP), Pixie for Kubernetes (eBPF)
+- **Infrastructure:** Host agent, on-host integrations (OHI), cloud integrations (AWS, Azure, GCP), eBPF agent and Pixie for Kubernetes
 - **NRQL:** Full query language -- aggregations, FACET, TIMESERIES, COMPARE WITH, subqueries, lookup tables, funnel analysis
-- **Logs:** Log-in-context (APM correlation), log forwarding, parsing, drop rules
+- **Logs:** Log-in-context (APM correlation), log forwarding, parsing, Pipeline Control cloud rules
 - **Alerting:** NRQL alert conditions, anomaly detection, loss of signal, workflows, destinations, incident intelligence, muting rules
 - **Dashboards:** Multi-page dashboards, template variables, NerdGraph API, Terraform provider, custom visualizations (Nerdpack SDK)
 - **Browser/Mobile:** Real User Monitoring, Core Web Vitals, crash reporting
 - **Synthetics:** API, browser, and scripted monitors with private locations
 - **OpenTelemetry:** OTLP-native endpoint, OTel SDK configuration, data mapping
-- **Cost:** Consumption pricing, data ingest monitoring, drop rules, sampling strategies, user seat optimization
+- **AI:** SRE Agent, AI monitoring, remote MCP server at `https://mcp.newrelic.com/mcp/`
+- **Cost:** Consumption pricing, data ingest monitoring, cloud rules, sampling strategies, user seat optimization
 
 ## Data Model
 
@@ -129,6 +130,7 @@ New Relic is OTLP-native. No proprietary agent required:
 ```
 OTLP endpoint (US): otlp.nr-data.net:4317 (gRPC) / :4318 (HTTP)
 OTLP endpoint (EU): otlp.eu01.nr-data.net:4317
+OTLP endpoint (JP): otlp.jp.nr-data.net:4317
 ```
 
 Configure OTel SDK exporter with `api-key` header set to New Relic license key. OTel spans map to `Span`, metrics to `Metric`, logs to `Log`.
@@ -137,38 +139,38 @@ Configure OTel SDK exporter with `api-key` header set to New Relic license key. 
 
 | Driver | Description |
 |--------|-------------|
-| Data Ingest | ~$0.35/GB ingested (varies by edition/contract) |
-| User Seats | Basic (free), Core (~$49/mo), Full Platform (~$99-349/mo) |
+| Data Ingest | $0.40/GB (Original) or $0.60/GB (Data Plus) beyond 100 GB/month; EU region adds $0.05/GB |
+| User Seats | Basic free; Core $49/mo; Full Platform: Standard $10 for the first and $99 for each further user (max 5), Pro $349/mo annual or $418.80 pay-as-you-go, Enterprise by quote |
 | Free Tier | 100 GB/month ingest + 1 Full Platform user, forever free |
 
-**Default retention:** Events 8 days, Metrics 13 months, Logs 30 days, Spans 8 days.
+**Default retention (Original data):** APM events and spans 8 days, custom events 30 days, logs 30 days, raw metric data points 30 days, and aggregated metrics 13 months. Data Plus extends most types by 90 days (for example APM events and spans 98 days, logs 120 days).
 
 ## Top Cost Rules
 
 1. **Monitor ingest daily** -- Query `NrConsumption` to track GB by source. Alert when daily ingest exceeds budget.
-2. **Drop DEBUG/TRACE logs** -- Create drop rules via NerdGraph before data hits NRDB.
+2. **Drop DEBUG/TRACE logs** -- Create Pipeline Control cloud rules before data hits NRDB.
 3. **Filter at source** -- Use Fluentd/Fluent Bit grep filters or Vector transforms to drop noisy logs before forwarding.
 4. **Reduce infrastructure sample rates** -- Increase `metrics_process_sample_rate` from 20s to 60s on non-critical hosts.
 5. **Use tail-based sampling** -- Infinite Tracing keeps errors and slow traces while sampling routine traffic.
 6. **Strip high-cardinality metric labels** -- `user_id`, `request_id` on metrics explode ingest volume.
 7. **Audit synthetic monitors** -- Delete unused monitors. High-frequency monitors from many locations accumulate quickly.
-8. **Use Core users over Full Platform** -- Core seats cost ~$49/mo vs ~$349/mo. Reserve Full Platform for admins.
+8. **Use Core users over Full Platform** -- Core seats cost $49/mo vs $349/mo on Pro. Core has no curated APM, infrastructure, or browser UI, so give Full Platform to engineers who debug services, and Core to people who work with queries, dashboards, and logs.
 9. **Set ingest budget alerts** -- Alert on projected monthly ingest using `NrMTDConsumption`.
 10. **Leverage the free tier** -- 100 GB/month free covers small environments entirely.
 
 ## Common Pitfalls
 
-**1. No drop rules for debug logs**
-DEBUG and TRACE logs can represent 80%+ of log volume. Without drop rules, they consume the ingest budget with minimal observability value.
+**1. No cloud rules for debug logs**
+DEBUG and TRACE logs can represent 80%+ of log volume. Without cloud rules, they consume the ingest budget with minimal observability value.
 
 **2. Over-provisioning Full Platform users**
-Full Platform users cost up to 7x more than Core users. Most team members only need Core access for dashboards and alert acknowledgment.
+Full Platform users cost up to 7x more than Core users. People who only view dashboards may need just a free Basic seat; those who query logs or build alerts may need Core.
 
 **3. Missing log-in-context configuration**
-APM agents can automatically correlate logs with traces, but this requires enabling `application_logging.forwarding.enabled: true` in agent config. Without it, logs and traces are disconnected.
+Current APM agents forward application logs with trace context by default (`application_logging.forwarding.enabled: true`). Two failures are common: the setting was turned off, so logs and traces are disconnected, or a separate log forwarder also ships the same files, so every line is billed twice.
 
 **4. Ignoring NRQL LIMIT defaults**
-FACET queries default to 10 results. Users miss important data without `LIMIT 50` or `LIMIT MAX` (2000).
+FACET queries default to 10 results. Users miss important data without `LIMIT 50` or `LIMIT MAX` (5,000).
 
 **5. Not using COMPARE WITH for context**
 `COMPARE WITH 1 week ago` provides instant period-over-period context. Without it, teams chase normal seasonal patterns as incidents.
@@ -191,7 +193,7 @@ Forwarding all Prometheus metrics to New Relic without `write_relabel_configs` s
 Cite and fetch only these domains for New Relic; anything else needs owner vetting.
 - Vendor: New Relic, Inc.
 - Domains: `docs.newrelic.com`, `newrelic.com`, `github.com/newrelic`
-- Key pages: https://docs.newrelic.com/docs/security/security-privacy/compliance/data-encryption/, https://docs.newrelic.com/docs/security/security-privacy/compliance/key-management-encryption-rest/
+- Key pages: https://newrelic.com/pricing, https://docs.newrelic.com/eol/2025/05/drop-rule-filter/, https://docs.newrelic.com/docs/new-relic-control/pipeline-control/cloud-rules-api/, https://docs.newrelic.com/docs/telemetry-data-platform/manage-data/manage-data-retention/, https://docs.newrelic.com/docs/nrql/nrql-syntax-clauses-functions/, https://docs.newrelic.com/docs/agentic-ai/mcp/setup/, https://docs.newrelic.com/docs/security/security-privacy/compliance/data-encryption/, https://docs.newrelic.com/docs/security/security-privacy/compliance/key-management-encryption-rest/
 
 ## Post-Quantum Cryptography (PQC)
 
@@ -199,7 +201,7 @@ As of 2026-12, no New Relic PQC statement was found [UNVERIFIED]. Agent-to-colle
 
 - **Always test the ingest endpoint** you use (US/EU, OTLP or agent): `openssl s_client -connect <endpoint>:443 -tls1_3 -groups X25519MLKEM768`.
 - **Never assume an outbound proxy is PQ-capable.** It decides the leg to New Relic.
-- **Always drop or obfuscate sensitive attributes** before export (drop rules, obfuscation), so less data is exposed to harvesting.
+- **Always drop or obfuscate sensitive attributes** before export (cloud rules, obfuscation), so less data is exposed to harvesting.
 
 Read `references/encryption.md` for storage and transport encryption, PQ status, actions and sources.
 
@@ -209,5 +211,5 @@ Load these when you need deep knowledge for a specific area:
 
 - `references/architecture.md` -- Platform overview, APM agents, infrastructure agent, OpenTelemetry integration, Pixie, data model (event types), accounts and organization structure. Read for deployment and architecture questions.
 - `references/nrql.md` -- Full NRQL reference with aggregate functions, clauses (WHERE, FACET, TIMESERIES, COMPARE WITH, LIMIT), subqueries, lookup tables, and 12 real-world query examples. Read for query and dashboard questions.
-- `references/cost.md` -- Consumption pricing model, data ingest monitoring (NrConsumption queries), drop rules (NerdGraph mutations), ingest optimization strategies, user seat types, cost estimation template. Read for billing and cost optimization questions.
+- `references/cost.md` -- Consumption pricing model, data ingest monitoring (NrConsumption queries), Pipeline Control cloud rules (NerdGraph mutations), ingest optimization strategies, user seat types, cost estimation template. Read for billing and cost optimization questions.
 - `references/encryption.md` -- AES-256 at rest (always on), key options, TLS 1.3-preferred ingest, FIPS 140-3, agent runtime PQ, actions, sources. Read for TLS/encryption questions.

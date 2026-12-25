@@ -2,7 +2,13 @@
 
 ## Loki Overview
 
-Grafana Loki is a horizontally scalable, multi-tenant log aggregation system. It indexes only metadata (labels), not log content, making it more cost-effective than full-text indexing solutions. Log collection agents (Grafana Alloy, Promtail, Fluentd, Fluentbit) attach labels and ship log streams to the Loki push API.
+Grafana Loki is a horizontally scalable, multi-tenant log aggregation system. It indexes only metadata (labels), not log content, making it more cost-effective than full-text indexing solutions. Grafana Alloy, Fluent Bit, Fluentd, and the OpenTelemetry Collector attach labels and ship log streams to Loki. The latest release is 3.7.11; 4.0 is at release-candidate stage (2026-12-25).
+
+**Promtail is end-of-life since 2026-03-02 and was removed in Loki 3.7.3.** Never deploy it for new work. Migrate existing configs with `alloy convert --source-format=promtail`.
+
+**OpenTelemetry logs** go to Loki's native OTLP endpoint, `http://<loki>:3100/otlp`, using the Collector's `otlp_http` exporter. The old `loki` Collector exporter has been removed.
+
+**Helm:** the open source Loki chart moved to the `grafana-community/helm-charts` repository on 2026-03-16.
 
 ## Loki Data Source Configuration
 
@@ -98,7 +104,9 @@ Metric queries produce time series that can be graphed and used in alert rules.
 
 ## Tempo Overview
 
-Grafana Tempo is a high-volume, cost-efficient distributed tracing backend that stores traces in object storage (S3, GCS, Azure Blob). It accepts traces via OTLP, Jaeger, Zipkin, and Kafka.
+Grafana Tempo is a high-volume, cost-efficient distributed tracing backend that stores traces in object storage (S3, GCS, Azure Blob). It accepts traces via OTLP, Jaeger, and Zipkin. The latest release is 3.1.2 (2026-12-25).
+
+**Tempo 3.0 changed the architecture.** Live-stores and block-builders replace ingesters, a backend scheduler and workers replace the compactor, and microservices mode needs a Kafka-compatible system. Run `tempo-cli migrate config` and plan the move before upgrading from 2.x. Tempo 3.1 writes vParquet5 blocks by default.
 
 ## Tempo Data Source Configuration
 
@@ -125,8 +133,9 @@ datasources:
         datasourceUid: prometheus-uid
       nodeGraph:
         enabled: true
-      lokiSearch:
-        datasourceUid: loki-uid
+      streamingEnabled:
+        search: true
+        metrics: true
 ```
 
 ## TraceQL
@@ -136,20 +145,23 @@ TraceQL selects traces and spans using a pipeline syntax.
 ### Span Attribute Selectors
 
 ```traceql
-{ span.http.method = "GET" }             # span attribute
+{ span.http.request.method = "GET" }     # span attribute (current OTel name)
 { resource.service.name = "api" }        # resource attribute
-{ duration > 500ms }                     # intrinsic: duration
-{ status = error }                       # intrinsic: status
-{ name = "GET /api/v1/users" }          # intrinsic: span name
+{ span:duration > 500ms }                # intrinsic: span duration
+{ span:status = error }                  # intrinsic: span status
+{ span:name = "GET /api/v1/users" }      # intrinsic: span name
+{ trace:duration > 2s }                  # intrinsic: whole trace
 ```
 
 ### Combining Conditions
 
 ```traceql
-{ span.http.method = "POST" && duration > 1s }
+{ span.http.request.method = "POST" && span:duration > 1s }
 { resource.service.name =~ "api|gateway" }
-{ span.http.status_code >= 500 }
+{ span.http.response.status_code >= 500 }
 ```
+
+Older SDKs still send `http.method` and `http.status_code`. Query the name your services emit.
 
 ### Structural Operators (Parent/Child/Sibling)
 
@@ -158,13 +170,16 @@ TraceQL selects traces and spans using a pipeline syntax.
 # traces where frontend span has a descendant with error status
 ```
 
-### TraceQL Metrics (Public Preview)
+### TraceQL Metrics (GA since Tempo 3.0)
 
 ```traceql
 { resource.service.name = "api" } | rate()
 { status = error } | rate() by (resource.service.name)
-{ duration > 1s } | histogram_over_time(duration) by (span.http.route)
+{ span:duration > 1s } | histogram_over_time(span:duration) by (span.http.route)
+{ span:name = "GET /api" } | quantile_over_time(span:duration, .99)
 ```
+
+Alerting on TraceQL metrics is still experimental.
 
 ## Trace Correlations
 

@@ -7,7 +7,7 @@
 ```yaml
 # filebeat.yml
 filebeat.inputs:
-  - type: filestream          # preferred over legacy "log" type (7.9+)
+  - type: filestream          # the "log" input is deprecated
     id: nginx-access
     paths: ["/var/log/nginx/access.log"]
   - type: filestream
@@ -16,21 +16,15 @@ filebeat.inputs:
     parsers:
       - ndjson: { target: "", overwrite_keys: true }
 
-filebeat.modules:
-  - module: nginx
-    access: { enabled: true }
-    error:  { enabled: true }
-  - module: system
-    syslog: { enabled: true }
-    auth:   { enabled: true }
+# Modules live in modules.d/: run `filebeat modules enable nginx system`
+filebeat.config.modules:
+  path: ${path.config}/modules.d/*.yml
 
 output.elasticsearch:
   hosts: ["https://es:9200"]
   api_key: "${ES_API_KEY}"
-  pipeline: "nginx-access-parse"
-  data_stream.enable: true
 
-setup.ilm.enabled: true
+setup.ilm.enabled: true        # Filebeat writes to its own filebeat-<version> data stream
 ```
 
 ### Kubernetes Log Collection (Autodiscover)
@@ -42,8 +36,12 @@ filebeat.autodiscover:
       node: ${NODE_NAME}
       hints.enabled: true        # reads labels: co.elastic.logs/module, etc.
       hints.default_config:
-        type: container
+        type: filestream        # the "container" input is deprecated
+        id: container-${data.kubernetes.container.id}
         paths: ["/var/log/containers/*${data.kubernetes.container.id}.log"]
+        parsers:
+          - container: ~
+        prospector.scanner.symlinks: true
 ```
 
 With Elastic Agent on Kubernetes: install as a DaemonSet via the Kubernetes integration in Fleet. Automatically enriches logs with `kubernetes.pod.name`, `kubernetes.namespace`, `kubernetes.container.name`.
@@ -58,6 +56,7 @@ PUT _index_template/logs-myapp
   "priority": 200,
   "template": {
     "settings": {
+      "index.mode": "logsdb",
       "number_of_shards": 1,
       "number_of_replicas": 1,
       "index.lifecycle.name": "observability-logs",
@@ -88,8 +87,8 @@ PUT _index_template/logs-myapp
 GET  _data_stream/logs-*                          # list data streams
 GET  _data_stream/logs-nginx.access-prod/_stats   # stats
 POST logs-nginx.access-prod/_rollover             # manual rollover
-GET  logs-nginx.access-prod-000001/_ilm/explain   # ILM state
-POST logs-nginx.access-prod-000001/_ilm/retry     # retry failed ILM step
+GET  .ds-logs-nginx.access-prod-*/_ilm/explain    # ILM state of the backing indices
+POST <backing-index>/_ilm/retry                   # retry failed ILM step
 ```
 
 ## KQL (Kibana Query Language)
@@ -99,16 +98,16 @@ KQL is the default query language in Kibana's search bar:
 ```kql
 service.name: "nginx"                           # field match
 url.path: /api/*                                # wildcard
-log.level: ("ERROR" OR "FATAL")                 # multiple values
+log.level: ("ERROR" or "FATAL")                 # multiple values
 http.response.status_code >= 400 and http.response.status_code < 500   # range
 NOT http.response.status_code: 200              # negation
-kubernetes.pod.name: "myapp-*"                  # nested field
+kubernetes.pod.name: myapp-*                    # wildcard (quotes would make it literal)
 http.request.body.content: *                    # field exists
 ```
 
 ## Lucene Query Syntax
 
-For Lens, ES|QL contexts, and advanced filters:
+For regular expressions, fuzzy matching, and boosting, which KQL lacks. Switch the language in the search bar. ES|QL does not use it.
 
 ```
 service.name:nginx AND status:[400 TO 599]
@@ -131,16 +130,35 @@ FROM logs-nginx.access-prod
 | LIMIT 10
 ```
 
-ES|QL 9.x additions: `LOOKUP JOIN`, `INLINESTATS`, window functions.
+ES|QL additions in 9.x:
 
-## Discover and Logs Explorer
+| Command | Purpose | Status |
+|---------|---------|--------|
+| `LOOKUP JOIN` | Join with a lookup-mode index, no enrich policy | GA 9.1 |
+| `INLINE STATS` | Add aggregates to each row without collapsing rows | GA 9.3 |
+| `TS` | Query time series data streams with `RATE()` and similar | GA 9.4 |
+| `PROMQL` | Run PromQL against time series data streams | GA 9.5 |
 
-- **Discover:** Select data view, set time range, write KQL/Lucene. Save searches for dashboards.
-- **Logs Explorer (8.9+):** Observability > Logs Explorer. Dataset selector by integration or data stream. ML-based log categories, field statistics distribution, surrounding context view. Direct "Create rule" from current query.
+```esql
+FROM logs-nginx.access-prod
+| INLINE STATS avg_ms = AVG(event.duration) BY url.path
+| WHERE event.duration > 3 * avg_ms
+| LOOKUP JOIN service_owners ON service.name
+| KEEP @timestamp, url.path, event.duration, avg_ms, owner
+| LIMIT 100
+```
+
+Check the version before using these: on 8.19 most are missing or in preview.
+
+## Discover and Streams
+
+- **Discover:** The one place to explore logs. Select a data view or use ES|QL, set the time range, and filter. It has log-aware columns, pattern analysis, and field statistics. Save sessions to dashboards.
+- **Logs Explorer:** Retired in favor of Discover. Do not send users there on 9.x.
+- **Streams (GA 9.2):** Configure parsing, routing, and retention per data stream in the UI.
 
 ## Metric Data Streams and Downsampling
 
-Metrics follow `metrics-<dataset>-<namespace>` naming. TSDB mode + ILM downsampling reduces long-term storage:
+Metrics follow `metrics-<dataset>-<namespace>` naming. Time series mode + ILM downsampling reduces long-term storage. Downsampling works only on indices with `index.mode: time_series`, and the hot phase must include `rollover`. Each later interval must be a multiple of the earlier one:
 
 ```json
 PUT _ilm/policy/metrics-7d
@@ -158,11 +176,11 @@ PUT _ilm/policy/metrics-7d
 ## Kibana Visualization
 
 - **Lens (recommended):** Drag-and-drop. Chart types: line, bar, area, metric, gauge, heatmap. Formula editor: `count() / moving_average(count(), window=5)`. Layer-based overlays and reference lines.
-- **TSVB (Time Series Visual Builder):** Purpose-built for time series. Aggregations: min/max/avg/sum/percentiles/derivative/moving_average/cumulative_sum.
+- **TSVB and aggregation-based editors:** Legacy. Keep existing panels working, build new ones in Lens or ES|QL, and use the convert-to-Lens action when you touch an old one.
 
 ## Shard Strategy Best Practices
 
 - **Target shard size:** 10-50 GB for logs; 1-5 GB for metrics (TSDB)
-- **Rollover thresholds:** `max_primary_shard_size: 50gb` + `max_age: 1d` -- whichever comes first
+- **Rollover thresholds:** `max_primary_shard_size: 50gb` + `max_age: 30d` -- whichever comes first. Use a shorter `max_age` only when retention must be more precise
 - **Avoid over-sharding:** Each shard consumes heap; many small shards degrade cluster stability
 - **Replicas:** 1 replica on hot/warm for resilience; 0 replicas on cold/frozen to save storage

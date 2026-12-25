@@ -1,12 +1,12 @@
 ---
 name: grafana
-description: "Covers Grafana 12.x for observability and metrics dashboards: dashboard design, panel types, variables, transformations, provisioning, Unified Alerting, Loki/LogQL, Tempo/TraceQL, data source configuration, RBAC, and performance optimization. Use for \"Grafana\", \"Grafana dashboard\", \"Grafana alerting\", \"Loki\", \"LogQL\", \"Tempo\", \"TraceQL\", \"Grafana panel\", \"Grafana variable\", \"Grafana provisioning\", \"Grafana Cloud\", \"dashboard JSON\", \"Grafana data source\", \"Grafana transformation\", \"Grafana annotation\", \"Grafana RBAC\". Do NOT use for BI/reporting dashboards built on Grafana for business metrics — that's the `grafana` skill in the `analytics` plugin."
+description: "Covers Grafana 13.x for observability and metrics dashboards: dashboard design, panel types, variables, transformations, provisioning, Unified Alerting, Loki/LogQL, Tempo/TraceQL, data source configuration, RBAC, and performance optimization. Use for \"Grafana\", \"Grafana dashboard\", \"Grafana alerting\", \"Loki\", \"LogQL\", \"Tempo\", \"TraceQL\", \"Grafana panel\", \"Grafana variable\", \"Grafana provisioning\", \"Grafana Cloud\", \"dashboard JSON\", \"Grafana data source\", \"Grafana transformation\", \"Grafana annotation\", \"Grafana RBAC\". Do NOT use for BI/reporting dashboards built on Grafana for business metrics — that's the `grafana` skill in the `analytics` plugin."
 license: MIT
 ---
 
 # Grafana Technology Expert
 
-This skill covers Grafana 12.x: dashboard design, visualization, alerting, Loki log management, Tempo distributed tracing, provisioning, and the LGTM observability stack. Every recommendation addresses the tradeoff between **dashboard usability**, **query performance**, and **operational maintainability**.
+This skill covers Grafana 13.x (latest release 13.4.1 as of 2026-12-25; Loki 3.7.11, Tempo 3.1.2, Alloy 1.23.0): dashboard design, visualization, alerting, Loki log management, Tempo distributed tracing, provisioning, and the LGTM observability stack. Every recommendation addresses the tradeoff between **dashboard usability**, **query performance**, and **operational maintainability**.
 
 ## How to Approach Tasks
 
@@ -26,12 +26,26 @@ When you receive a request:
 
 ## Core Expertise
 
-- **Architecture:** Single Go binary, React frontend, plugin system, database backend (SQLite/MySQL/PostgreSQL), authentication (OAuth2/OIDC, SAML, LDAP, SCIM), versioned API model (12.x), Git Sync (observability as code)
-- **Dashboards:** 20+ panel types (time series, stat, gauge, bar, table, heatmap, logs, traces, node graph, geomap, canvas), variables (query, custom, interval, ad hoc), transformations (merge, filter, group by, join, calculate), annotations, dashboard links, data links, JSON model
+- **Architecture:** Single Go binary, React frontend, plugin system, database backend (SQLite/MySQL/PostgreSQL), authentication (OAuth2/OIDC, SAML, LDAP, SCIM), versioned `/apis` model (legacy `/api` deprecated in 13), Git Sync (GA in 13.0)
+- **Dashboards:** 20+ panel types (time series, stat, gauge, bar, table, heatmap, logs, traces, node graph, geomap, canvas), variables (query, custom, interval, filters), transformations (merge, filter, group by, join, calculate), annotations, dashboard links, data links, JSON model
 - **Alerting:** Unified Alerting (Grafana-managed and data source-managed rules), contact points (Slack, PagerDuty, email, webhook, Teams, OpsGenie), notification policies (routing tree), silences, mute timings, active time intervals
 - **Loki:** LogQL (stream selectors, filter expressions, parsers, metric queries), derived fields for trace correlation, log volume histograms, live tail
 - **Tempo:** TraceQL (span selectors, structural operators, TraceQL metrics), trace-to-log and trace-to-metric correlation, service maps, exemplars
-- **12.x Features:** Git Sync, conditional rendering, auto-grid layout (Dynamic Dashboards), tabs, dashboard outline, schema v2, SQL Expressions (private preview), table refactor (97.8% faster)
+- **13.x Features:** Git Sync GA, Dynamic Dashboards GA (auto-grid, tabs, conditional rendering), V2 dashboard schema, SQL expressions on by default, multiple notification policy trees, inhibition rules, unified storage
+
+## Version Support
+
+| Line | Released | Support ends | Note |
+|------|----------|--------------|------|
+| 13.4 | 2026-12 | Check the vendor table | Current; `alert_uid` annotation migration can lengthen the first startup |
+| 13.3 | 2026-10-20 | 2027-07-20 | |
+| 13.2 | 2026-08-18 | 2027-05-18 | |
+| 13.1 | 2026-06-23 | 2027-03-20 | |
+| 13.0 | 2026-04-14 | 2027-01-09 | Never install 13.0.0: it was withdrawn. Use 13.0.1+ |
+| 12.4 | 2026-02-24 | 2027-05-24 | Last 12.x minor, the only supported 12.x line |
+| 12.0 to 12.3, 11.x | | Ended | Upgrade |
+
+**Before upgrading 12.x to 13.x**, back up the database, because unified storage migrates on startup and there is no downgrade. Then read `references/architecture.md` for the breaking changes.
 
 ## Dashboard Design Quick Reference
 
@@ -65,7 +79,7 @@ When you receive a request:
 
 ## Top 10 Operational Rules
 
-1. **Provision everything as code** -- Data sources, dashboards, and alert rules in YAML/JSON under Git. Use Grafana 12 Git Sync for bidirectional sync.
+1. **Provision everything as code** -- Data sources, dashboards, and alert rules in YAML/JSON under Git. Use Git Sync (GA in 13.0) for two-way sync of dashboards and folders.
 
 2. **Use recording rules for expensive queries** -- Pre-compute `rate()` and `histogram_quantile()` in Prometheus/Mimir. Query recording rules in Grafana.
 
@@ -109,7 +123,7 @@ Default notification messages lack context. Customize with Go templates to inclu
 Cite and fetch only these domains for Grafana; anything else needs owner vetting.
 - Vendor: Grafana Labs
 - Domains: `grafana.com`, `github.com/grafana`
-- Key pages: https://grafana.com/docs/grafana/latest/setup-grafana/configure-security/configure-database-encryption/
+- Key pages: https://grafana.com/docs/grafana/latest/upgrade-guide/when-to-upgrade/, https://grafana.com/docs/grafana/latest/upgrade-guide/upgrade-v13/, https://grafana.com/docs/grafana/latest/whatsnew/, https://grafana.com/docs/loki/latest/, https://grafana.com/docs/tempo/latest/, https://grafana.com/docs/grafana/latest/setup-grafana/configure-security/configure-database-encryption/
 
 ## Post-Quantum Cryptography (PQC)
 
@@ -125,8 +139,8 @@ Read `references/encryption.md` for storage and transport encryption, PQ status,
 
 Load these when you need deep knowledge for a specific area:
 
-- `references/architecture.md` -- Grafana server components, data source plugins, provisioning (YAML layout, data source, dashboard provider, alerting), Git Sync, Cloud vs self-hosted comparison. Read for architecture and setup questions.
-- `references/dashboards.md` -- Panel types (20+ types with best-use guidance), variables (query, custom, interval, ad hoc, chaining), transformations (merge, filter, group by, join, calculate), annotations, dashboard links, data links, JSON model structure. Read for dashboard design.
+- `references/architecture.md` -- Grafana server components, data source plugins, provisioning (YAML layout, data source, dashboard provider, alerting), Git Sync, 13.x breaking changes, Cloud vs self-hosted comparison. Read for architecture and setup questions.
+- `references/dashboards.md` -- Panel types (20+ types with best-use guidance), variables (query, custom, interval, filters, chaining), transformations (merge, filter, group by, join, calculate), annotations, dashboard links, data links, JSON model structure. Read for dashboard design.
 - `references/alerting.md` -- Unified Alerting (rules, folders, groups), alert state lifecycle, contact points (12+ integrations), notification policies (routing tree, grouping, timings), silences, mute timings, active time intervals. Read for alerting questions.
 - `references/loki-tempo.md` -- Loki data source configuration, LogQL (stream selectors, filter expressions, parsers, metric queries), Tempo data source configuration, TraceQL (span selectors, structural operators, metrics), trace correlations (trace-to-log, trace-to-metric, log-to-trace, exemplars). Read for log/trace questions.
 - `references/encryption.md` -- Secrets envelope encryption and KMS providers, HTTPS and data-source TLS, PQ status, actions, sources. Read for TLS/encryption questions.

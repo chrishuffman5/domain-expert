@@ -53,15 +53,15 @@ Dynatrace log monitoring via Grail:
 
 ### Log Content Rules
 
-Configure which log files to ingest and filter noisy lines before ingestion. Critical for cost control since Grail billing is per GB.
+Configure which log files to ingest and filter noisy lines before ingestion. Critical for cost control, because Grail bills log ingest, retention, and (on usage-based plans) every GiB a query scans. Use OpenPipeline to drop, mask, or convert logs that OneAgent rules cannot filter.
 
 ---
 
 ## Application Security
 
 Uses OneAgent instrumentation (no separate agent):
-- **Runtime vulnerability detection (RASP):** Identifies vulnerable libraries in running code
-- **Attack detection:** SSRF, SQL injection, command injection, JNDI injection
+- **Runtime Vulnerability Analytics:** Identifies vulnerable libraries in running code
+- **Runtime Application Protection:** Detects and can block SSRF, SQL injection, command injection, JNDI injection
 - **Exploitability scoring:** Uses Smartscape context (internet-exposed vs internal)
 - Integrates with DevSecOps workflows for remediation tracking
 
@@ -71,45 +71,40 @@ Uses OneAgent instrumentation (no separate agent):
 
 - Business events: instrument custom KPIs (orders, checkouts, conversions)
 - Funnel analysis, conversion rates, session replay
-- Davis AI correlates business metric anomalies with infrastructure problems
+- Dynatrace Intelligence correlates business metric anomalies with infrastructure problems
 
 ---
 
 ## Alerting
 
-### Davis AI Problem Detection
+### Automatic Problem Detection
 
-Automatic anomaly detection using learned baselines. Davis monitors:
+Dynatrace Intelligence (formerly Davis AI) detects anomalies using learned baselines. It monitors:
 - Response time deviation from baseline
 - Error rate spikes
 - Throughput drops
 - Infrastructure resource saturation
 - Availability failures
 
-When detected, Davis:
+When it detects one, it:
 1. Opens a **Problem** (may group dozens of related alerts)
 2. Determines root cause via Smartscape topology
 3. Suppresses downstream symptoms
 4. Continuously updates with new evidence
 5. Auto-closes when metrics return to baseline
 
-### Alerting Profiles
+### Custom Alerts (Anomaly Detection App)
 
-Filter which Problems trigger notifications:
-- By severity (Availability, Error, Slowdown, Resource, Custom)
-- By entity type (service, host, application)
-- By tag (e.g., `env:production`)
-- By management zone
-- Delay notification (persist > 5 minutes before alerting)
+For cases where automatic detection is insufficient, define an alert on a DQL time series:
+- **Static threshold:** Alert when the value stays beyond X for Y minutes
+- **Auto-adaptive threshold:** Learns the recent normal range
+- **Seasonal baseline:** Learns daily and weekly patterns
 
-### Metric Events (Threshold-Based)
+Custom alerts create problems in the same feed as automatic detection.
 
-Custom threshold alerting for cases where Davis anomaly detection is insufficient:
-- **Static threshold:** Alert when metric > X for Y minutes
-- **Relative threshold:** Alert when metric deviates > N% from sliding average
-- **Scope:** Narrow to entity, tag, or management zone
+### Classic Alerting
 
-Metric events create Problems visible in the Davis problem stream.
+Dynatrace Managed and environments that have not migrated still use **alerting profiles** (filter problems by severity, tag, management zone, and delay), **problem notifications**, and **metric events**. On SaaS, build new routing with Workflows, and scope data with Segments and IAM policies.
 
 ### Custom Events API
 
@@ -118,7 +113,7 @@ Inject external events:
 POST /api/v2/events/ingest
 ```
 
-Event types: `AVAILABILITY_EVENT`, `CUSTOM_INFO`, `CUSTOM_ANNOTATION`, `CUSTOM_CONFIGURATION`, `CUSTOM_DEPLOYMENT`. Deployment events used for change correlation with Davis.
+Event types: `AVAILABILITY_EVENT`, `CUSTOM_INFO`, `CUSTOM_ANNOTATION`, `CUSTOM_CONFIGURATION`, `CUSTOM_DEPLOYMENT`. Deployment events used for change root cause analysis.
 
 ### Notification Targets
 
@@ -126,17 +121,17 @@ Event types: `AVAILABILITY_EVENT`, `CUSTOM_INFO`, `CUSTOM_ANNOTATION`, `CUSTOM_C
 |--------|--------|
 | PagerDuty | Native integration (trigger/resolve) |
 | Slack | Webhook or native app |
-| Microsoft Teams | Webhook connector |
+| Microsoft Teams | Workflow action for Teams |
 | Email | Built-in SMTP |
-| OpsGenie | Native integration |
+| OpsGenie | Native integration. Atlassian is shutting Opsgenie down, so plan the move |
 | Generic webhook | Configurable JSON template |
 
 ### Workflows (Alerting Automation)
 
 Event-driven automation:
-- **Triggers:** Davis problem opened, metric threshold crossed, scheduled cron
+- **Triggers:** problem opened or closed, event matched, schedule
 - **Actions:** HTTP request, Slack message, Jira issue, email, run DQL, run JavaScript
 - **Conditions and loops** within workflow
-- **Conditional routing:** Page PagerDuty only for P1 on production services
+- **Conditional routing:** Page PagerDuty only for availability problems on production services
 
 Workflows replace legacy notification integrations with programmable automation.

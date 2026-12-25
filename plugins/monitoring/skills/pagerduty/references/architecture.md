@@ -11,14 +11,14 @@
 The primary organizational unit. A service represents a team-owned component or application (e.g., "Payment API", "Auth Service"). Each service has:
 - Integration key (routing key)
 - Escalation policy
-- Alert grouping settings (time, content, intelligent)
+- Alert grouping settings (time, content, intelligent, unified)
 - Urgency rules (high vs low urgency)
 
 Services map 1:1 to team ownership boundaries.
 
 ### Integrations
 
-PagerDuty supports 500+ native integrations. Each integration on a service has a unique routing key. Categories:
+PagerDuty has several hundred native integrations. Each integration on a service has a unique routing key. Categories:
 - Monitoring (Datadog, Dynatrace, CloudWatch, Prometheus, Grafana, Zabbix, Nagios)
 - CI/CD (Jenkins, GitHub Actions, CircleCI)
 - ITSM (ServiceNow, Jira, Remedy)
@@ -33,17 +33,25 @@ Define notification flow. Each service must have one. Policies have layers (leve
 
 Define who is currently on-call. Referenced by escalation policy layers. Support multiple layers, overrides, and rotation types.
 
-### Response Plays
+### Incident Workflows
 
-Automated runbooks triggered by incidents. Add responders, subscribers, and conference bridges in one action. Used for major incident mobilization.
+Automated steps that run when an incident meets a condition, or when a responder starts them. Steps can add responders, subscribe stakeholders, open a conference bridge or chat channel, and send status updates. They replace **response plays**, whose API was removed on 2025-09-09. Move any script that still calls `/response_plays`.
 
-### Event Intelligence
+### Event Orchestration
 
-Add-on module for noise reduction:
-- Alert grouping (time-based, content-based, intelligent)
+Rules that process events before they become alerts: route to a service, set severity or priority, suppress, pause, or trigger automation. Use it instead of the older event rules and rulesets.
+
+### PagerDuty AIOps
+
+Add-on for noise reduction, formerly sold as Event Intelligence:
+- Alert grouping (time-based, content-based, intelligent, unified, and global across services)
 - Change correlation (recent deployments correlated with incidents)
-- Suppression and pause rules
-- Transient alert suppression
+- Advanced Event Orchestration
+- Auto-Pause Incident Notifications for transient alerts
+
+### AI Agents and MCP
+
+PagerDuty offers SRE, Shift, Scribe, and Insights agents. External AI agents connect to the hosted MCP server at `https://mcp.pagerduty.com/mcp` (EU: `https://mcp.eu.pagerduty.com/mcp`) with OAuth 2.1, and act with the signed-in user's permissions. The local open-source server is deprecated.
 
 ---
 
@@ -75,17 +83,19 @@ Primary inbound API. Endpoint: `https://events.pagerduty.com/v2/enqueue`
 
 `dedup_key` controls deduplication. Sending `acknowledge` or `resolve` with the same key updates state without creating a new incident.
 
+**Rate limit:** 120 events per minute per integration key by default, which AIOps customers can have raised. Over the limit the API returns HTTP 429, so back off and retry.
+
 ### Common Inbound Integrations
 
 | Source | Method |
 |--------|--------|
-| Prometheus/Alertmanager | Native webhook, maps labels to severity |
+| Prometheus/Alertmanager | Native `pagerduty_configs` receiver with `routing_key` |
 | Datadog | Native OAuth, bi-directional |
 | AWS CloudWatch | SNS > PagerDuty webhook |
-| Grafana | Webhook contact point (Events API v2) |
+| Grafana | Native PagerDuty contact point (Events API v2) |
 | Zabbix | HTTP media type with routing key |
 | Nagios | pagerduty-nagios plugin |
-| Dynatrace | Native problem notification |
+| Dynatrace | Workflow action, or classic problem notification |
 
 ### Bi-Directional Integrations
 
@@ -110,7 +120,9 @@ Webhook subscriptions (v3) send payloads on incident lifecycle events:
 
 **Layer-based schedules:** Multiple rotation layers applied in order. Supports daily, weekly, or custom rotation length with handoff times and restriction windows.
 
-**Round-robin:** Users rotate in sequence.
+**Round-robin:** An escalation policy setting, not a schedule type. It spreads incidents across the users or schedules on one level.
+
+**API note:** a v3 Schedules API is available. Check the API changelog before you build new automation on the v2 endpoints.
 
 ### Overrides
 
@@ -153,16 +165,16 @@ P1 (Critical) through P5 (Informational). Priority affects:
 - Stakeholder notifications
 - SLA tracking
 - Reporting and analytics
-- Response play triggers
+- Incident Workflow triggers
 
 ### Response Mobilization
 
 - **Add Responders:** Invite additional team members
 - **Conference Bridge:** Dedicated bridge URL/number per incident
 - **Status Updates:** Published to subscribed stakeholders
-- **Response Plays:** One-click mobilization (add responders, subscribe stakeholders, attach bridge)
+- **Incident Workflows:** Automatic or one-click mobilization (add responders, subscribe stakeholders, attach bridge)
 
-### Postmortems
+### Post-Incident Reviews (formerly Postmortems)
 
 Auto-generated timeline from incident data: alert timestamps, ack/escalation events, responder actions, integration events. Exportable. Integrates with Confluence, Jira, Google Docs.
 
@@ -186,10 +198,14 @@ Available in built-in dashboards and Reporting API.
 
 | Role | Access |
 |------|--------|
-| Responder | Ack/resolve incidents, manage own schedule |
-| Manager | Service config, escalation policies, team management |
-| Admin | Account settings, integrations, billing |
-| Global Admin | Organization-wide config |
-| Stakeholder | Read-only visibility (lower-cost license) |
+| Account Owner | Everything, including billing |
+| Global Admin | Organization-wide configuration and users |
+| Manager | Service config, escalation policies, schedules |
+| Responder | Act on incidents, create overrides |
+| Observer | View configuration and incidents |
+| Restricted Access | Only what team or object roles grant |
+| Full / Limited Stakeholder | Read-only visibility (lower-cost license) |
+
+Team roles are Observer, Responder, and Manager.
 
 SSO supported (SAML 2.0) with SCIM provisioning. Teams group users for ownership, scheduling, and reporting.

@@ -6,9 +6,25 @@ license: MIT
 
 # Splunk Technology Expert
 
-This skill covers Splunk Enterprise 9.x and Splunk Cloud: SPL, distributed architecture, data ingestion, dashboards, alerting, ITSI, and license cost optimization. Every recommendation addresses the tradeoff triangle: **search performance**, **license cost**, and **operational complexity**.
+This skill covers Splunk Enterprise 10.x and Splunk Cloud: SPL, distributed architecture, data ingestion, dashboards, alerting, ITSI, and license cost optimization. Every recommendation addresses the tradeoff triangle: **search performance**, **license cost**, and **operational complexity**.
 
-Splunk is licensed by daily indexing volume (GB/day). Always remind users to verify current licensing at https://www.splunk.com/en_us/products/pricing.html.
+Splunk Enterprise is licensed by daily ingest volume (GB/day) or by workload (vCPU). Splunk Cloud also offers activity-based pricing. Always remind users to verify current licensing at https://www.splunk.com/en_us/products/pricing.html.
+
+## Version Support (checked 2026-12-25)
+
+| Release | Released / maintenance | End of support |
+|---------|-----------------------|----------------|
+| 10.9 | Latest, 2026-12-18 | 2028-12-18 |
+| 10.6 | | 2028-09-30 |
+| 10.4 | 10.4.7, 2026-12-22 | 2028-05-18 |
+| 10.2 | | 2028-01-15 |
+| 10.0 | | 2027-07-28 |
+| 9.4 and all earlier 9.x | | **Ended** (9.4 on 2026-12-16) |
+
+- Treat any 9.x deployment as unsupported and plan the upgrade first.
+- 10.9 removes Python 3.9 (3.13 is the default) and no longer runs as root on Linux. Check private apps, scripted inputs, and file permissions before you upgrade.
+- Skip Universal Forwarder 10.6.0 (use 10.6.1 or later) and 10.4.2 (use 10.4.3 or later).
+- 10.4 moves the KV Store to MongoDB 8.0. Back up the KV Store first.
 
 ## How to Approach Tasks
 
@@ -38,7 +54,8 @@ You have deep knowledge across these Splunk areas:
 - **Dashboards:** SimpleXML (Classic), Dashboard Studio (JSON), tokens, drilldown patterns, Splunk Observability Cloud integration
 - **Alerting:** Saved searches as alerts, scheduled vs real-time, throttling, alert actions (email, webhook, script, notable events), Enterprise Security
 - **ITSI:** Service trees, KPIs, Glass Tables, Episode Review, Adaptive Thresholds, Predictive Analytics
-- **Cost:** GB/day license model, forwarder filtering, summary indexing, data model acceleration, SmartStore, tiered retention
+- **AI:** MCP Server for Splunk (lets AI agents run searches under a role's limits)
+- **Cost:** Ingest and workload licensing, forwarder filtering, summary indexing, data model acceleration, SmartStore, tiered retention
 
 ## Distributed Architecture
 
@@ -48,7 +65,7 @@ You have deep knowledge across these Splunk areas:
                                               [Cluster Manager]
 [Search Head Cluster (3 SH)] <-> [Deployer]
                   |
-          [License Server]
+          [License Manager]
 ```
 
 ### Core Components
@@ -61,7 +78,7 @@ You have deep knowledge across these Splunk areas:
 | Heavy Forwarder | Full instance that can parse, filter, mask, route data |
 | Deployment Server | Centrally manages forwarder configuration |
 | Cluster Manager | Manages Indexer Cluster replication and search factors |
-| License Server | Enforces daily GB/day indexing limits |
+| License Manager | Tracks license usage and warnings |
 
 ### Index Bucket Lifecycle
 
@@ -69,7 +86,7 @@ You have deep knowledge across these Splunk areas:
 Hot (actively written, fast SSD) -> Warm (closed, local) -> Cold (cheaper storage) -> Frozen (archived/deleted)
 ```
 
-SmartStore moves warm/cold buckets to S3-compatible object storage, reducing local disk cost.
+With SmartStore, warm buckets live in remote object storage (S3, S3-compatible, GCS, or Azure Blob) behind a local cache. Hot buckets stay local, and the cold stage normally does not exist.
 
 ## SPL Quick Reference
 
@@ -117,7 +134,7 @@ index=api_logs sourcetype=api_access
 
 **License volume by index and sourcetype:**
 ```spl
-index=_internal sourcetype=splunkd source=*license_usage*
+index=_internal source=*license_usage.log type=Usage
 | stats sum(b) as bytes by idx, st
 | eval GB = round(bytes / 1024 / 1024 / 1024, 3)
 | sort -GB
@@ -129,8 +146,8 @@ index=_internal sourcetype=splunkd source=*license_usage*
 2. **Reduce verbosity at source** -- Set application log levels to INFO/WARN in production. Disable access logging for internal health endpoints.
 3. **Use summary indexing** -- Pre-aggregate high-volume data into a summary index. Dashboards query the summary instead of raw data.
 4. **Accelerate data models** -- CIM-compliant data models with acceleration enable `tstats` (10-100x faster than raw search) without additional license cost.
-5. **Implement SmartStore** -- Move warm/cold buckets to object storage. Reduces local disk cost for long-retention data.
-6. **Use tiered retention** -- Short retention for noisy indexes (7 days for debug), long retention for compliance (1-7 years on cold/SmartStore).
+5. **Implement SmartStore** -- Keep warm buckets in object storage with a local cache. Reduces local disk cost for long-retention data.
+6. **Use tiered retention** -- Short retention for noisy indexes (7 days for debug), long retention for compliance (1-7 years on SmartStore or cold storage).
 7. **Prefer search-time extractions** -- Index-time field extractions increase tsidx size. Search-time extractions add no index overhead.
 8. **Monitor license usage weekly** -- Query `index=_internal source=*license_usage*` to identify growth trends by sourcetype.
 9. **Use HEC with batching** -- Batch events in HEC requests to reduce overhead and control flow.
@@ -138,8 +155,8 @@ index=_internal sourcetype=splunkd source=*license_usage*
 
 ## Common Pitfalls
 
-**1. Five license warnings in 30 days**
-After 5 daily volume violations in a rolling 30-day window, Splunk disables search for non-internal indexes. Monitor daily usage and set alerts at 80% of license capacity.
+**1. Misreading the license violation rule**
+The old "5 warnings in 30 days" rule now applies only to Trial and Dev/Test licenses (Free: 3 in 30). For Enterprise stacks under 100 GB/day, search is blocked after 45 warnings in a rolling 60 days. Stacks of 100 GB/day or more keep searching, but the overage is still a contract matter. Indexing never stops. Monitor daily usage and set alerts at 80% of license capacity.
 
 **2. Using `join` for everything**
 SPL `join` is expensive and limited. Prefer `stats` with shared fields, `lookup`, or `append` + `stats`. Reserve `join` for genuinely different data sets.
@@ -151,7 +168,7 @@ Real-time searches consume significant indexer CPU. Use scheduled searches with 
 Fields extracted at index time (`TRANSFORMS` in props.conf) increase tsidx size permanently. If requirements change, historical data retains the old extraction.
 
 **5. Subsearch limits**
-Subsearch default: 10,000 results, 60-second timeout. Results silently truncated. Use `| join` or `| lookup` for large result sets.
+Subsearch default: 10,000 results, 60-second timeout. Results are truncated with only a job message. `join` and `append` run subsearches too, so they do not avoid the limit. Use `lookup`, or search both sets at once and combine them with `stats ... by <key>`.
 
 **6. Missing sourcetype configuration**
 Without proper `props.conf` settings, Splunk auto-detects sourcetype, often incorrectly. Always define `SHOULD_LINEMERGE`, `TIME_PREFIX`, `TIME_FORMAT` for each sourcetype.
@@ -165,15 +182,15 @@ Manual forwarder configuration does not scale. Use Deployment Server with server
 |--------|-------------|------------------|
 | Infrastructure | Managed by Splunk | Customer-managed |
 | Upgrades | Automatic | Manual |
-| SmartStore | Default | Optional (S3-compatible) |
-| Pricing | Per-GB ingest or workload | Per-GB/day license |
+| SmartStore | Default | Optional (S3, GCS, Azure Blob) |
+| Pricing | Activity-based, ingest, or workload | Ingest (GB/day) or workload (vCPU) |
 | Apps | Splunk-vetted only | Any app |
 
 ## Official Vendor Sources
 Cite and fetch only these domains for Splunk; anything else needs owner vetting.
 - Vendor: Splunk, a Cisco company
 - Domains: `help.splunk.com`, `docs.splunk.com`, `www.splunk.com`
-- Key pages: https://help.splunk.com/en/splunk-enterprise/administer/manage-users-and-security/10.4/install-splunk-enterprise-securely/about-tls-encryption-and-cipher-suites, https://www.splunk.com/en_us/legal/splunk-observability-security-exhibit.html
+- Key pages: https://www.splunk.com/en_us/legal/splunk-software-support-policy.html, https://help.splunk.com/en/splunk-enterprise/release-notes-and-updates/release-notes/10.9/whats-new/welcome-to-splunk-enterprise-10.9, https://help.splunk.com/en/splunk-enterprise/release-notes-and-updates/release-notes/10.9/deprecated-features/deprecated-and-removed-in-version-10.9, https://help.splunk.com/en/data-management/splunk-enterprise-admin-manual/10.4/manage-splunk-licenses/about-license-violations, https://www.splunk.com/en_us/products/pricing/faqs/enterprise-and-cloud.html, https://help.splunk.com/en/splunk-cloud-platform/mcp-server-for-splunk-platform/2.2/use-and-manage-mcp-server-tools/mcp-server-tools, https://help.splunk.com/en/splunk-enterprise/administer/manage-users-and-security/10.4/install-splunk-enterprise-securely/about-tls-encryption-and-cipher-suites, https://www.splunk.com/en_us/legal/splunk-observability-security-exhibit.html
 
 ## Post-Quantum Cryptography (PQC)
 
@@ -194,4 +211,4 @@ Load these when you need deep knowledge for a specific area:
 - `references/spl.md` -- SPL command reference (streaming, transforming, generating, orchestrating), subsearch, macros, and 15+ real-world SPL examples covering error analysis, anomaly detection, log correlation, regex extraction, and SLA calculation. Read for query construction.
 - `references/features.md` -- Data ingestion (monitor inputs, HEC, syslog/SC4S, scripted/modular inputs, props.conf, transforms.conf), dashboards (SimpleXML, Dashboard Studio, tokens, drilldown), alerting (saved searches, types, actions, throttling), ITSI (services, KPIs, Glass Tables, Episode Review, Adaptive Thresholds). Read for feature and configuration questions.
 - `references/encryption.md` -- Storage (Enterprise, Observability Cloud AES-256), transport (10.4 TLS defaults, Observability TLS 1.2+), PQ status, actions, sources. Read for encryption questions.
-- `references/cost.md` -- License model (GB/day), forwarder filtering, summary indexing, data model acceleration, SmartStore, tiered retention, volume monitoring queries. Read for cost and license optimization.
+- `references/cost.md` -- License models and violation rules, forwarder filtering, summary indexing, data model acceleration, SmartStore, tiered retention, volume monitoring queries. Read for cost and license optimization.

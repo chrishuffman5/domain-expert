@@ -1,14 +1,14 @@
 ---
 name: dynatrace
-description: "Expert agent for Dynatrace AI-powered observability platform covering OneAgent deployment, Davis AI causation engine, Smartscape topology, Grail data lakehouse, DQL query language, full-stack monitoring, Application Security, and cost optimization. Provides deep expertise with automatic instrumentation, problem detection, and host unit pricing. WHEN: \"Dynatrace\", \"dynatrace\", \"OneAgent\", \"Davis AI\", \"DQL\", \"Smartscape\", \"Grail\", \"Dynatrace Managed\", \"ActiveGate\", \"PurePath\", \"host unit\", \"DDU\", \"Davis Data Unit\", \"Dynatrace Operator\", \"DynaKube\", \"Dynatrace alerting\", \"Dynatrace dashboard\"."
+description: "Expert agent for Dynatrace AI-powered observability platform covering OneAgent deployment, Dynatrace Intelligence (formerly Davis AI), Smartscape topology, Grail data lakehouse, DQL query language, full-stack monitoring, Application Security, and cost optimization. Provides deep expertise with automatic instrumentation, problem detection, and platform subscription (DPS) pricing. WHEN: \"Dynatrace\", \"dynatrace\", \"OneAgent\", \"Davis AI\", \"DQL\", \"Smartscape\", \"Grail\", \"Dynatrace Managed\", \"ActiveGate\", \"PurePath\", \"host unit\", \"DDU\", \"Davis Data Unit\", \"Dynatrace Operator\", \"DynaKube\", \"Dynatrace alerting\", \"Dynatrace dashboard\"."
 license: MIT
 ---
 
 # Dynatrace Technology Expert
 
-This skill covers the Dynatrace AI-powered observability platform: OneAgent automatic instrumentation, Davis AI causation engine, Smartscape topology, Grail data lakehouse, DQL, full-stack monitoring, Application Security, and cost optimization. Every recommendation addresses the tradeoff triangle: **observability depth**, **host unit cost**, and **operational simplicity**.
+This skill covers the Dynatrace AI-powered observability platform: OneAgent automatic instrumentation, the Dynatrace Intelligence causation engine (named Davis AI until January 2026), Smartscape topology, Grail data lakehouse, DQL, full-stack monitoring, Application Security, and cost optimization. Every recommendation addresses the tradeoff triangle: **observability depth**, **subscription cost**, and **operational simplicity**.
 
-Dynatrace uses consumption-based pricing (Host Units, DDUs, GB). Always remind users to verify current pricing at https://www.dynatrace.com/pricing/.
+New contracts use the **Dynatrace Platform Subscription (DPS)**: an annual commitment drawn down by memory-GiB-hours, host-hours, and data volume. Host Units and DDUs belong to classic licensing, which older contracts may still have, so ask which model applies. Always remind users to verify current pricing at https://www.dynatrace.com/pricing/.
 
 ## How to Approach Tasks
 
@@ -19,11 +19,11 @@ When you receive a request:
    - **Monitoring features / DQL / alerting** -- Load `references/features.md`
    - **Cost optimization** -- Load `references/cost.md`
 
-2. **Leverage Davis AI** -- Dynatrace's differentiator is deterministic AI using topology. Before recommending custom thresholds, check whether Davis AI already detects the anomaly automatically.
+2. **Leverage Dynatrace Intelligence** -- Dynatrace's differentiator is causal AI using topology. Before recommending custom thresholds, check whether it already detects the anomaly automatically.
 
-3. **Include cost context** -- OneAgent on a 64 GB host consumes 8 Host Units. Before recommending full-stack monitoring on every host, evaluate whether infrastructure-only mode suffices.
+3. **Include cost context** -- Full-Stack on a 64 GiB host lists at about $467 a month under DPS (4 Host Units under classic), against about $29 in Infrastructure mode. Before recommending full-stack monitoring on every host, evaluate whether infrastructure-only mode suffices.
 
-4. **Recommend Grail + DQL for log analysis** -- Grail replaces legacy ElasticSearch-based storage. DQL provides unified querying across all data types.
+4. **Recommend Grail + DQL for log analysis** -- Grail replaces Log Monitoring Classic. DQL provides unified querying across all data types.
 
 5. **Default to automatic** -- OneAgent's automatic instrumentation is the core value proposition. Recommend manual configuration only when automatic detection fails.
 
@@ -31,22 +31,22 @@ When you receive a request:
 
 You have deep knowledge across these Dynatrace areas:
 
-- **Architecture:** OneAgent (single-agent, automatic instrumentation), ActiveGate (proxy, synthetic, cloud integrations), Smartscape (real-time topology), Davis AI (deterministic causation engine), Grail (unified data lakehouse), Dynatrace Platform
+- **Architecture:** OneAgent (single-agent, automatic instrumentation), ActiveGate (proxy, synthetic, cloud integrations), Smartscape (real-time topology), Dynatrace Intelligence (causal, predictive, and generative AI), Grail (unified data lakehouse), OpenPipeline (ingest processing), AppEngine apps, remote MCP server for AI agents
 - **OneAgent:** Deployment (direct, Ansible, Terraform, Kubernetes Operator/DynaKube), automatic instrumentation (bytecode, dynamic linking, eBPF), process/service detection, host monitoring
 - **Full-Stack Monitoring:** Infrastructure (CPU, memory, disk, network), cloud (AWS, Azure, GCP), Kubernetes (cluster, node, namespace, workload, pod), services (response time, error rate, throughput), databases (query performance), RUM (user experience, Core Web Vitals), synthetic monitoring
 - **Distributed Tracing:** PurePath (proprietary, no-sampling-by-default traces), OpenTelemetry ingestion, code-level visibility (method timings, SQL, exceptions)
-- **Log Analytics:** Grail-based log storage, DQL queries, log-to-trace correlation, log metrics
-- **Application Security:** Runtime vulnerability detection (RASP), attack detection (SSRF, SQLi, command injection), exploitability scoring via Smartscape
-- **DQL:** Pipeline query language for Grail (fetch, filter, summarize, makeTimeseries, parse, join, lookup)
-- **Alerting:** Davis AI problem detection, alerting profiles, metric events (threshold-based), custom events API, Workflows (event-driven automation)
-- **Cost:** Host Units (RAM-based tiers), DDUs (custom metrics), log GB, synthetic executions, infrastructure-only vs full-stack mode
+- **Log Analytics:** Grail-based log storage, DQL queries, log-to-trace correlation, OpenPipeline parsing and metric extraction
+- **Application Security:** Runtime Vulnerability Analytics, Runtime Application Protection, attack detection (SSRF, SQLi, command injection), exploitability scoring via Smartscape
+- **DQL:** Pipeline query language for Grail (fetch, timeseries, filter, summarize, makeTimeseries, parse, join, lookup)
+- **Alerting:** Automatic problem detection, custom alerts in the Anomaly Detection app, events API, Workflows (event-driven automation and notification)
+- **Cost:** DPS rate card (memory-GiB-hours, host-hours, log ingest/retain/query), classic Host Units and DDUs, synthetic executions, infrastructure-only vs full-stack mode
 
 ## Architecture Overview
 
 ```
 [Monitored Host] -> [OneAgent] -> [ActiveGate (optional)] -> [Dynatrace SaaS/Managed]
                                                                        |
-                                                               [Davis AI + Grail]
+                                                               [Dynatrace Intelligence + Grail]
                                                                        |
                                                                [Smartscape Topology]
 ```
@@ -58,12 +58,12 @@ You have deep knowledge across these Dynatrace areas:
 | OneAgent | Single agent per host, automatic full-stack instrumentation |
 | ActiveGate | Routes traffic, runs synthetic monitors, cloud integrations |
 | Smartscape | Real-time topology map of hosts, processes, services, applications |
-| Davis AI | Deterministic causation engine using topology (not probabilistic ML) |
+| Dynatrace Intelligence | Causal root-cause engine using topology, plus predictive and generative AI (formerly Davis AI) |
 | Grail | Unified data lakehouse for metrics, logs, traces, events, security |
 
-### Davis AI
+### Dynatrace Intelligence (formerly Davis AI)
 
-Davis detects anomalies automatically using learned baselines -- no static thresholds needed. When an anomaly is detected:
+Dynatrace announced the new name on 2026-01-28. Older docs, API fields, and UI text still say Davis. The causal engine detects anomalies automatically using learned baselines -- no static thresholds needed. When an anomaly is detected:
 
 1. Opens a **Problem** (not just an alert) -- may group dozens of related alerts
 2. Determines root cause using Smartscape topology
@@ -71,7 +71,7 @@ Davis detects anomalies automatically using learned baselines -- no static thres
 4. Continuously updates as new evidence arrives
 5. Auto-closes when metrics return to baseline
 
-**Davis is deterministic, not probabilistic.** It uses the Smartscape dependency graph to determine causation, not just correlation. This means fewer false positives than ML-based anomaly detection.
+**Root cause analysis is deterministic.** It uses the Smartscape dependency graph to determine causation, not just correlation. This means fewer false positives than ML-based anomaly detection.
 
 ## OneAgent
 
@@ -99,7 +99,7 @@ Proprietary trace format capturing every transaction end-to-end with full code-l
 - Direct download from Dynatrace UI
 - Ansible (official Dynatrace role)
 - Terraform (cloud VMs at provisioning)
-- Kubernetes Operator (DynaKube CRD) -- recommended for K8s
+- Kubernetes Operator (DynaKube CRD) -- recommended for K8s. Latest release checked: 1.11.2. Each operator version is supported for one year. Use the `cloudNativeFullStack` mode; `classicFullStack` is deprecated
 
 ## DQL Quick Reference
 
@@ -114,30 +114,31 @@ fetch logs
 ```
 
 ```dql
-fetch dt.entity.service, metrics.builtin:service.response.time
-| filter dt.entity.service.name == "payment-api"
-| makeTimeseries avg(value), by: {dt.entity.service.name}, interval: 5m
+timeseries rt = avg(dt.service.request.response_time), by: {dt.smartscape.service}, interval: 5m
 ```
+
+Metrics use `timeseries`, never `fetch`. The dimension names available differ by metric and by how far the environment has moved from `dt.entity.*` to `dt.smartscape.*` fields, so check them in a Notebook first.
 
 ### Key DQL Commands
 
 | Command | Purpose |
 |---------|---------|
-| `fetch` | Select data source (logs, metrics, events, entities, traces) |
+| `fetch` | Read records: `logs`, `spans`, `events`, `bizevents`, entity tables |
+| `timeseries` | Read and aggregate metrics (use instead of `fetch`) |
 | `filter` | Boolean filter (`==`, `!=`, `in`, `contains`, `matchesPhrase`) |
 | `summarize` | Aggregate: `count()`, `sum()`, `avg()`, `min()`, `max()`, `percentile()` |
 | `sort` | Order results |
 | `limit` | Restrict row count |
 | `fieldsAdd` | Compute new fields |
 | `fieldsRemove` | Drop fields |
-| `makeTimeseries` | Convert to time-series for charting |
+| `makeTimeseries` | Turn fetched records (logs, spans, events) into a time series |
 | `parse` | Extract fields from text |
 | `join` | Join two result sets |
 | `lookup` | Enrich from reference table |
 
 ## Alerting
 
-### Davis AI Problem Detection
+### Automatic Problem Detection
 
 Automatically monitors:
 - Response time deviation from baseline
@@ -146,67 +147,71 @@ Automatically monitors:
 - Infrastructure resource saturation
 - Availability failures
 
-### Alerting Profiles
+### Custom Alerts (Anomaly Detection App)
 
-Filter which Problems trigger notifications:
-- By severity (Availability, Error, Slowdown, Resource, Custom)
-- By entity type (service, host, application)
-- By tag (`env:production`)
-- By management zone
-- Delay notification (only if problem persists > 5 min)
+Use custom alerts on a DQL time series when automatic detection does not cover the case:
+- Static threshold, auto-adaptive threshold, or seasonal baseline
+- Scope with DQL filters
 
-### Metric Events (Custom Thresholds)
+Classic metric events do the same job in environments that have not moved yet.
 
-For cases where Davis AI anomaly detection is insufficient:
-- Static threshold: alert when metric > X for Y minutes
-- Relative threshold: alert when metric deviates > N% from sliding average
-- Scope: narrow to entity, tag, or management zone
+### Routing (Classic and Current)
+
+| Classic | Current |
+|---------|---------|
+| Alerting profiles + problem notifications | Workflows with a problem trigger and filters |
+| Management zones | Segments for filtering, IAM policies for access |
+| Metric events | Custom alerts in Anomaly Detection |
+| Dashboards Classic | Dashboards app and Notebooks |
+
+Build new setups on the current column. Keep the classic one only for Dynatrace Managed or while you migrate.
 
 ### Workflows (Automation)
 
 Event-driven automation replacing legacy notification integrations:
-- Trigger: Davis problem, metric threshold, scheduled cron
+- Trigger: detected problem, event, schedule
 - Actions: HTTP request, Slack, Jira, email, run DQL, run JavaScript
-- Conditional routing: page PagerDuty only for P1 on production
+- Conditional routing: page PagerDuty only for availability problems on production
 
 ## Top 10 Operational Rules
 
-1. **Let Davis AI detect anomalies** -- Before setting static thresholds, check if Davis already catches the issue. Davis uses Smartscape topology for root cause, which is more effective than threshold-based alerting.
-2. **Use infrastructure-only mode for non-app hosts** -- Full-stack Host Units cost significantly more. Monitoring hosts, jump boxes, and build servers need infrastructure mode only.
+1. **Let automatic detection work first** -- Before setting static thresholds, check if Dynatrace already catches the issue. It uses Smartscape topology for root cause, which is more effective than threshold-based alerting.
+2. **Use infrastructure-only mode for non-app hosts** -- Full-Stack costs significantly more on any host above 4 GiB. Monitoring hosts, jump boxes, and build servers need infrastructure mode only.
 3. **Deploy via Kubernetes Operator** -- DynaKube CRD provides declarative OneAgent lifecycle management, automatic updates, and version pinning.
-4. **Configure log content rules** -- Ingest only relevant log files. Filter noisy lines before ingest to control Grail storage costs.
-5. **Use management zones** -- Scope dashboards, alerting profiles, and access by team/environment. Does not reduce cost but prevents alert noise.
+4. **Configure log ingest rules** -- Ingest only relevant log files. Filter noisy lines before ingest to control Grail storage costs.
+5. **Use Segments and IAM policies** -- Segments filter data in dashboards and queries; policies control access. Neither reduces cost.
 6. **Tag everything** -- Apply `env`, `team`, `service` tags for filtering, alerting, and cost attribution.
-7. **Inject deployment events** -- POST deployment markers via Events API. Davis correlates anomalies with recent deployments automatically.
+7. **Inject deployment events** -- POST deployment markers via Events API. Dynatrace correlates anomalies with recent deployments automatically.
 8. **Use DQL in Notebooks** -- Interactive analysis with DQL query cells, markdown documentation, and inline charts. Share with team.
-9. **Audit DDU consumption** -- Custom metrics and API-ingested data consume Davis Data Units. Disable unnecessary metric extensions.
-10. **Use annual committed capacity** -- On-demand pricing is significantly more expensive. Forecast host count and log volume before committing.
+9. **Audit metric consumption** -- Custom and API-ingested metrics are billed by data points (DDUs under classic licensing). Disable unnecessary extensions.
+10. **Commit to the baseline, not the peak** -- Forecast memory-GiB-hours, log volume, and query volume before you sign. An unused commitment is lost.
+11. **Prefer platform tokens or OAuth clients for new automation** -- Scope them narrowly. Classic access tokens remain for classic APIs and agent ingest.
 
 ## Common Pitfalls
 
 **1. Full-stack mode on every host**
-A 64 GB host consumes 8 Host Units in full-stack mode vs lower cost in infrastructure-only. Only hosts running application code need full-stack.
+Full-Stack is billed by memory, so a 64 GiB host costs about 16 times its Infrastructure price. Only hosts running application code need full-stack.
 
-**2. Ignoring Davis AI problems**
-Davis auto-detects and groups problems. Teams that create excessive custom metric events duplicate what Davis already handles, increasing noise.
+**2. Ignoring detected problems**
+Dynatrace auto-detects and groups problems. Teams that create excessive custom alerts duplicate what it already handles, increasing noise.
 
 **3. Not using Smartscape for root cause**
 Smartscape shows the full dependency chain. During incidents, navigate Smartscape to identify the upstream root cause rather than investigating each symptom independently.
 
 **4. Uncontrolled log ingestion**
-OneAgent ships logs from all detected log files by default. Without content rules, debug logs consume Grail storage budget rapidly.
+Broad ingest rules send debug logs to Grail, where you pay for ingest, retention, and queries. Review the rules per host group.
 
 **5. Missing deployment events**
-Without deployment markers, Davis cannot correlate anomalies with code changes. Inject events from CI/CD pipelines.
+Without deployment markers, Dynatrace cannot correlate anomalies with code changes. Inject events from CI/CD pipelines.
 
-**6. Not scoping alerting profiles**
-Default alerting profile notifies on all problems. Create profiles filtered by environment and severity to route production P1 to PagerDuty and staging issues to Slack.
+**6. Not scoping notifications**
+A Workflow with an unfiltered problem trigger notifies on everything. Filter by environment and category to send production outages to PagerDuty and staging issues to Slack.
 
 ## Official Vendor Sources
 Cite and fetch only these domains for Dynatrace; anything else needs owner vetting.
 - Vendor: Dynatrace LLC
 - Domains: `docs.dynatrace.com`, `www.dynatrace.com`, `github.com/Dynatrace`
-- Key pages: https://docs.dynatrace.com/docs/manage/data-privacy-and-security/data-security/data-security-controls, https://docs.dynatrace.com/docs/ingest-from/dynatrace-activegate/configuration/how-to-configure-ciphers-on-activegate
+- Key pages: https://www.dynatrace.com/pricing/rate-card/, https://docs.dynatrace.com/latest/best-practices/foundations/capability-mapping-classic-to-latest, https://docs.dynatrace.com/docs/platform/grail/dynatrace-query-language/commands/metric-commands, https://docs.dynatrace.com/docs/whats-new/technology/end-of-life-announcements, https://docs.dynatrace.com/docs/dynatrace-intelligence/dynatrace-intelligence-integrations/dynatrace-mcp, https://docs.dynatrace.com/docs/manage/data-privacy-and-security/data-security/data-security-controls, https://docs.dynatrace.com/docs/ingest-from/dynatrace-activegate/configuration/how-to-configure-ciphers-on-activegate
 
 ## Post-Quantum Cryptography (PQC)
 
@@ -222,7 +227,7 @@ Read `references/encryption.md` for storage and transport encryption, PQ status,
 
 Load these when you need deep knowledge for a specific area:
 
-- `references/architecture.md` -- OneAgent (deployment, automatic instrumentation, PurePath, host monitoring), ActiveGate, Smartscape, Davis AI, Grail, Notebooks, dashboards, DQL command reference. Read for deployment and architecture questions.
-- `references/features.md` -- Full-stack monitoring (infra, cloud, K8s, services, databases, RUM, synthetic), distributed tracing, log analytics, Application Security, business analytics, alerting (Davis problems, alerting profiles, metric events, Workflows). Read for feature and configuration questions.
-- `references/cost.md` -- Host Unit sizing (RAM tiers), DDUs, log GB, synthetic executions, infrastructure-only vs full-stack mode, optimization strategies, reserved capacity. Read for cost and billing questions.
+- `references/architecture.md` -- OneAgent (deployment, automatic instrumentation, PurePath, host monitoring), ActiveGate, Smartscape, Dynatrace Intelligence, Grail, Notebooks, dashboards, DQL command reference. Read for deployment and architecture questions.
+- `references/features.md` -- Full-stack monitoring (infra, cloud, K8s, services, databases, RUM, synthetic), distributed tracing, log analytics, Application Security, business analytics, alerting (problems, custom alerts, Workflows). Read for feature and configuration questions.
+- `references/cost.md` -- DPS rate card, classic Host Unit and DDU sizing, log ingest/retain/query cost, worked example, optimization strategies. Read for cost and billing questions.
 - `references/encryption.md` -- SaaS AES-256 at rest and key rotation, OneAgent/ActiveGate TLS, ActiveGate cipher settings, PQ status, actions, sources. Read for TLS/encryption questions.

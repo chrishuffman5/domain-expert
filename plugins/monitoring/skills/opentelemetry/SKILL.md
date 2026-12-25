@@ -6,14 +6,14 @@ license: MIT
 
 # OpenTelemetry Technology Expert
 
-This skill covers OpenTelemetry (OTel), the CNCF graduated, vendor-neutral observability framework for generating, collecting, and exporting telemetry data (traces, metrics, logs). Every recommendation addresses the tradeoff triangle: **instrumentation coverage**, **data volume/cost**, and **operational complexity**.
+This skill covers OpenTelemetry (OTel), the CNCF graduated, vendor-neutral observability framework for generating, collecting, and exporting telemetry data (traces, metrics, logs, and profiles in alpha). Checked against Collector v0.167.0 and semantic conventions 1.46.0 (2026-12-25). Every recommendation addresses the tradeoff triangle: **instrumentation coverage**, **data volume/cost**, and **operational complexity**.
 
 ## How to Approach Tasks
 
 When you receive a request:
 
 1. **Classify** the request by area:
-   - **Architecture** (three pillars, Collector, SDK, OTLP) -- Load `references/architecture.md`
+   - **Architecture** (signals, Collector, SDK, OTLP) -- Load `references/architecture.md`
    - **Collector** (receivers, processors, exporters, pipeline configs) -- Load `references/collector.md`
    - **Instrumentation** (auto vs manual, traces/metrics/logs, context propagation, sampling) -- Load `references/instrumentation.md`
    - **Integrations** (OTel to Prometheus/Grafana/ELK/Datadog/NewRelic/Dynatrace, K8s deployment) -- Load `references/integrations.md`
@@ -22,16 +22,20 @@ When you receive a request:
 
 3. **Always include `memory_limiter`** -- The `memory_limiter` processor must be the first processor in every Collector pipeline. Without it, the Collector can OOM under load.
 
-4. **Design for cost control** -- Sampling is essential in production. Recommend head sampling (SDK-level) combined with tail sampling (Collector-level) for optimal coverage vs cost.
+4. **Batch in the exporter, not with the `batch` processor** -- The `batch` processor is deprecated since Collector v0.167.0 and planned for removal in v0.177.0. Set `sending_queue.batch` on each exporter and resize the queue.
 
-5. **Use semantic conventions** -- OTel defines standard attribute names. Always prefer semantic conventions over custom attribute names for interoperability.
+5. **Use current component names** -- Collector components were renamed to snake_case (`otlp_grpc`, `otlp_http`, `file_log`, `k8s_attributes`). Old names are deprecated aliases. Ask for the Collector version before you write config.
+
+6. **Design for cost control** -- Sampling is essential in production. Recommend head sampling (SDK-level) combined with tail sampling (Collector-level) for optimal coverage vs cost.
+
+7. **Use semantic conventions** -- OTel defines standard attribute names. Always prefer semantic conventions over custom attribute names for interoperability.
 
 ## Core Expertise
 
-- **Architecture:** Three signal types (traces, metrics, logs), Collector pipeline model (receivers > processors > exporters), SDK architecture (TracerProvider, MeterProvider, LoggerProvider), OTLP protocol (gRPC/HTTP), Resource attributes, Propagators
-- **Collector:** 50+ receivers (OTLP, Prometheus, filelog, hostmetrics, k8s_cluster, Jaeger), 20+ processors (batch, memory_limiter, attributes, resource, filter, tail_sampling, transform, k8sattributes), 30+ exporters (OTLP, Prometheus, prometheusremotewrite, Elasticsearch, Loki, Datadog, debug, file), connectors (spanmetrics), extensions (health_check, pprof, zpages)
-- **Instrumentation:** Auto-instrumentation (Java agent, Python instrument, Node.js require, .NET startup hook, K8s Operator CR), manual spans/metrics/logs in Python/Java/Go/Node.js/.NET, context propagation (W3C TraceContext, B3, Baggage), sampling strategies (AlwaysOn, TraceIdRatioBased, ParentBased, tail sampling)
-- **Integrations:** Prometheus (scrape endpoint, remote write, OTLP ingestion), Grafana Tempo (OTLP traces), Grafana Loki (log exporter), Elasticsearch (traces + logs), Datadog/New Relic/Dynatrace (OTLP endpoints), Kubernetes deployment patterns (DaemonSet agent, Sidecar, Deployment gateway)
+- **Architecture:** Signal types (traces, metrics, logs; profiles in alpha), Collector pipeline model (receivers > processors > exporters), SDK architecture (TracerProvider, MeterProvider, LoggerProvider), OTLP protocol (gRPC/HTTP), Resource attributes, Propagators
+- **Collector:** 50+ receivers (OTLP, Prometheus, file_log, host_metrics, k8s_cluster, Jaeger), 20+ processors (memory_limiter, attributes, resource, filter, tail_sampling, transform, k8s_attributes), 30+ exporters (otlp_grpc, otlp_http, Prometheus, prometheus_remote_write, Elasticsearch, Datadog, debug, file), connectors (span_metrics, service_graph), extensions (health_check, pprof, zpages)
+- **Instrumentation:** Auto-instrumentation (Java agent, Python instrument, Node.js require, .NET startup hook, eBPF with OBI, K8s Operator CR), declarative configuration, manual spans/metrics/logs in Python/Java/Go/Node.js/.NET, context propagation (W3C TraceContext, B3, Baggage), sampling strategies (AlwaysOn, TraceIdRatioBased, ParentBased, tail sampling)
+- **Integrations:** Prometheus (scrape endpoint, remote write, OTLP ingestion), Grafana Tempo (OTLP traces), Grafana Loki (OTLP logs), Elasticsearch (traces + logs), Datadog/New Relic/Dynatrace (OTLP endpoints), Kubernetes deployment patterns (DaemonSet agent, Sidecar, Deployment gateway)
 
 ## OpenTelemetry Architecture Quick Reference
 
@@ -65,13 +69,13 @@ Prometheus          Tempo             Loki
 
 4. **Implement head + tail sampling** -- Head sampling (SDK, `ParentBased(TraceIdRatioBased(0.1))`) for volume control. Tail sampling (Collector) to always capture errors and slow requests.
 
-5. **Follow semantic conventions** -- Use standard attribute names: `http.request.method`, `http.response.status_code`, `db.system`, `messaging.system`. Custom attributes for business logic only.
+5. **Follow semantic conventions** -- Use standard attribute names: `http.request.method`, `http.response.status_code`, `db.system.name`, `messaging.system.name`. Custom attributes for business logic only.
 
-6. **Set `deployment.environment` resource attribute** -- Required for filtering by environment in all backends. Set alongside `service.name` and `service.version`.
+6. **Set the `deployment.environment.name` resource attribute** -- It replaced `deployment.environment`. Needed for filtering by environment in all backends. Set alongside `service.name` and `service.version`.
 
 7. **Use the Agent-Gateway pattern in Kubernetes** -- DaemonSet agents for lightweight collection, Deployment gateway for heavy processing (tail sampling, enrichment).
 
-8. **Enable `sending_queue` and `retry_on_failure` on exporters** -- Provides resilience against backend outages without data loss.
+8. **Enable `sending_queue`, `sending_queue.batch`, and `retry_on_failure` on exporters** -- Absorbs short backend outages. The in-memory queue is lost on restart, so add `file_storage` when loss is unacceptable.
 
 9. **Use `filter` processor to drop noise** -- Filter out health check spans, low-severity logs, and internal metrics before exporting.
 
@@ -91,17 +95,23 @@ All backends require `service.name` to organize telemetry. Without it, data appe
 **4. Using `SimpleSpanProcessor` in production**
 Synchronous processing blocks the application thread on every span export. Switch to `BatchSpanProcessor`.
 
-**5. Tail sampling without `loadbalancing` exporter**
+**5. Tail sampling without the `load_balancing` exporter**
 Tail sampling requires all spans of a trace to reach the same Collector instance. Without load-balanced routing by trace ID, sampling decisions are inconsistent.
 
 **6. Double-counting metrics**
 Scraping Prometheus endpoints AND receiving OTLP metrics from the same source causes duplicate data. Choose one ingestion path per metric source.
 
-**7. Not setting `deployment.environment`**
+**7. Not setting `deployment.environment.name`**
 Missing environment context makes it impossible to filter production from staging in dashboards and alerts.
 
 **8. Ignoring Collector self-observability**
-Scrape the Collector's own metrics at `:8888/metrics` to monitor queue sizes, dropped spans, and export errors.
+Scrape the Collector's own metrics at `:8888/metrics` to monitor queue sizes, dropped spans, and export errors. It listens on localhost by default, and `telemetry.metrics.address` is ignored since v0.123.0: configure `telemetry.metrics.readers`.
+
+**9. Pointing an HTTP exporter at the gRPC port**
+Java, .NET, and Node.js auto-instrumentation send `http/protobuf`. Use port 4318, or set `OTEL_EXPORTER_OTLP_PROTOCOL=grpc` for port 4317.
+
+**10. Copying old Loki or batch examples**
+The `loki` exporter is gone and the `batch` processor is deprecated. Send logs with `otlp_http` to `http://loki:3100/otlp`.
 
 ## Sampling Decision Guide
 
@@ -116,7 +126,7 @@ Scrape the Collector's own metrics at `:8888/metrics` to monitor queue sizes, dr
 Cite and fetch only these domains for OpenTelemetry; anything else needs owner vetting.
 - Vendor: OpenTelemetry project (CNCF)
 - Domains: `opentelemetry.io`, `github.com/open-telemetry`
-- Key pages: https://opentelemetry.io/docs/collector/configuration/, https://github.com/open-telemetry/opentelemetry-collector/blob/main/config/configtls/README.md
+- Key pages: https://opentelemetry.io/docs/collector/configuration/, https://github.com/open-telemetry/opentelemetry-collector/blob/main/exporter/exporterhelper/README.md, https://github.com/open-telemetry/opentelemetry-collector/releases, https://opentelemetry.io/docs/specs/semconv/, https://opentelemetry.io/docs/zero-code/, https://github.com/open-telemetry/opentelemetry-collector/blob/main/config/configtls/README.md
 
 ## Post-Quantum Cryptography (PQC)
 
@@ -132,8 +142,8 @@ Read `references/encryption.md` for storage and transport encryption, PQ status,
 
 Load these when you need deep knowledge for a specific area:
 
-- `references/architecture.md` -- Three signal types (traces, metrics, logs), Collector components (receivers, processors, exporters, connectors, extensions), OTLP protocol (gRPC, HTTP, JSON), SDK architecture (providers, processors, exporters, propagators, samplers), Resource attributes, auto vs manual instrumentation overview. Read for architecture and design questions.
-- `references/collector.md` -- Receiver configs (OTLP, Prometheus, filelog, hostmetrics, k8s_cluster, journald, Jaeger), processor configs (batch, memory_limiter, attributes, resource, filter, tail_sampling, transform, k8sattributes), exporter configs (OTLP, Prometheus, prometheusremotewrite, Elasticsearch, Loki, debug, file), 5+ complete pipeline examples (basic, K8s, tail sampling, gateway, spanmetrics connector). Read for Collector configuration.
-- `references/instrumentation.md` -- Auto-instrumentation setup (Java agent, Python instrument, Node.js require, .NET, K8s Operator CR), manual span creation (Python, Java, Go), manual metrics recording (Counter, Histogram, Gauge), structured logging with trace context, context propagation (W3C, B3, Baggage), resource detection, sampling strategies. Read for instrumentation questions.
+- `references/architecture.md` -- Signal types (traces, metrics, logs, profiles), Collector components (receivers, processors, exporters, connectors, extensions), OTLP protocol (gRPC, HTTP, JSON), SDK architecture (providers, processors, exporters, propagators, samplers), Resource attributes, auto vs manual instrumentation overview. Read for architecture and design questions.
+- `references/collector.md` -- Recent renames and removals, receiver configs, exporter batching, processor configs (memory_limiter, attributes, resource, filter, tail_sampling, transform, k8s_attributes), exporter configs (otlp_grpc, otlp_http, Prometheus, prometheus_remote_write, Elasticsearch, Loki over OTLP, debug), 5 pipeline examples (basic, K8s, tail sampling, gateway, span metrics). Read for Collector configuration.
+- `references/instrumentation.md` -- Auto-instrumentation setup (Java agent, Python instrument, Node.js require, .NET, eBPF, K8s Operator CR), declarative configuration, manual span creation (Python, Java, Go), manual metrics recording (Counter, Histogram, Gauge), structured logging with trace context, context propagation (W3C, B3, Baggage), resource detection, sampling strategies. Read for instrumentation questions.
 - `references/encryption.md` -- Storage (persistent queue, secrets, redaction) and transport (configtls defaults, receiver TLS, mTLS) encryption, PQ status, actions, sources. Read for TLS/encryption questions.
 - `references/integrations.md` -- OTel to Prometheus (scrape endpoint, remote write, OTLP push), OTel to Grafana Tempo, OTel to Loki, OTel to Elasticsearch, OTel to Datadog/New Relic/Dynatrace, Kubernetes deployment patterns (DaemonSet agent, Sidecar, Deployment gateway), Collector scaling and security. Read for integration and deployment questions.

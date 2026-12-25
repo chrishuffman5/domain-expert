@@ -14,9 +14,12 @@
 
 ### Service Dependencies
 
-Model upstream/downstream relationships in PagerDuty's service graph. When a parent service has an active incident, child services' incidents are suppressed or marked as related.
+Model upstream and downstream relationships in the service graph, so responders can see what an incident affects and who owns the cause.
 
-**Use case:** Shared database goes down. Without dependencies, every downstream service pages separately. With dependencies, only the database service pages.
+**Dependencies do not suppress anything.** Each dependent service still opens and pages its own incidents. If a shared database fails, stop the storm with one of these:
+- **Global Alert Grouping** (AIOps), which merges alerts from several services into one incident
+- **Event Orchestration** rules that route or suppress the downstream symptoms
+- **Suppression at the source**, such as Alertmanager inhibition rules
 
 ### Urgency Rules
 
@@ -59,15 +62,17 @@ Enable policy repeat (up to 3 times) for P1 incidents. If no one acknowledges af
 
 ## Noise Reduction
 
-### Alert Grouping (Event Intelligence)
+### Alert Grouping
 
 | Mode | Behavior |
 |------|----------|
 | Time-based | Groups alerts within a time window (e.g., 5 minutes) |
 | Content-based | Groups by matching fields (source, component, class) |
 | Intelligent | ML-based grouping using historical patterns |
+| Unified | Combines content matching with intelligent grouping |
+| Global | Applies grouping across several services |
 
-Intelligent grouping is recommended for most services. It learns from operator merge/split behavior.
+Everything beyond basic grouping needs the PagerDuty AIOps add-on. Start with content-based grouping where alerts carry good fields, and use intelligent grouping where they do not. Intelligent grouping learns from operator merge/split behavior.
 
 ### Deduplication
 
@@ -77,13 +82,13 @@ Example: `datadog/high-error-rate/checkout-api`
 
 Same `dedup_key` updates existing alert rather than creating new incident.
 
-### Transient Alert Suppression
+### Auto-Pause Incident Notifications
 
-Suppress alerts that trigger and auto-resolve within a short window (e.g., 2 minutes). Prevents flapping checks from generating noise. Configure per service.
+Holds a new alert for 2, 3, 5, 10, or 15 minutes, or for a recommended time, and opens an incident only if the alert has not resolved. This removes flapping checks. The pause delays every page on that service, so do not use it where the MTTA target is under 5 minutes.
 
 ### Suppression Rules
 
-Event rules that match and suppress alerts based on conditions. Used for:
+Event Orchestration rules that match and suppress alerts based on conditions. Used for:
 - Known maintenance windows
 - Expected deployment transients
 - Low-value alerts during specific hours
@@ -120,15 +125,15 @@ Distribute burden evenly. Uneven distribution leads to burnout and attrition.
 
 ## Incident Response Best Practices
 
-### Response Plays for Major Incidents
+### Incident Workflows for Major Incidents
 
-Pre-configure response plays for P1 incidents:
+Create a workflow that starts when priority is set to P1:
 - Add war-room responders (5-10 key people)
 - Subscribe stakeholders (VPs, product managers)
 - Attach conference bridge
 - Post initial status update template
 
-One-click activation during a P1 saves critical minutes.
+Also allow a manual start, so a responder can mobilize before priority is set. Test it in a drill each quarter. Convert remaining response plays: their API was removed on 2025-09-09.
 
 ### Status Updates
 
@@ -139,12 +144,12 @@ Publish regular status updates for active P1/P2 incidents:
 
 Stakeholders subscribed to the incident receive updates automatically.
 
-### Postmortem Discipline
+### Post-Incident Review Discipline
 
-Generate postmortem for every P1 and every P2 lasting > 1 hour. PagerDuty auto-populates the timeline. Add:
+Run a post-incident review for every P1 and every P2 lasting > 1 hour. PagerDuty auto-populates the timeline. Add:
 - Root cause analysis
 - Contributing factors
 - Action items with owners and due dates
 - Follow-up tracking in Jira/Linear
 
-Review postmortems in team retrospectives. Track action item completion rate.
+Discuss reviews in team retrospectives. Track action item completion rate.

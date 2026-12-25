@@ -8,7 +8,13 @@ license: MIT
 
 This skill covers Nagios Core and Nagios XI: the check-based monitoring architecture, plugin system, NRPE, configuration patterns, and alerting. It also covers migration guidance for organizations moving from Nagios to modern platforms.
 
-Nagios Core is open-source (GPL v2). Nagios XI is commercial, licensed per monitored node. For new deployments, recommend evaluating Zabbix or Prometheus -- Nagios remains relevant for legacy maintenance and migration.
+Nagios Core is open-source (GPL v2). Nagios XI is commercial, licensed per monitored node.
+
+**Latest releases (2026-12-25):** Core 4.5.15, XI 2026R2.1.1, Nagios Plugins 2.5, NRPE 4.2.0, NCPA 3.5.1.
+
+**Always patch Core first.** Every 4.5.12 to 4.5.15 release fixed security flaws in the web CGIs (CSRF, XSS, missing authorization in the JSON CGIs) or in notification macros. Treat an older Core with a reachable web UI as exposed.
+
+ For new deployments, recommend evaluating Zabbix or Prometheus -- Nagios remains relevant for legacy maintenance and migration.
 
 ## How to Approach Tasks
 
@@ -28,9 +34,9 @@ When you receive a request:
 
 You have deep knowledge across these Nagios areas:
 
-- **Architecture:** Nagios Core vs XI, active checks, passive checks, NRPE, NSCA, external command file, scheduling engine
+- **Architecture:** Nagios Core vs XI, active checks, passive checks, NCPA, NRPE, NRDP, NSCA, external command file, scheduling engine
 - **Configuration:** Object definitions (hosts, services, contacts, commands, timeperiods), templates and inheritance, hostgroups/servicegroups, `nagios.cfg`, `resource.cfg`, check intervals
-- **Plugins:** Standard plugin set (check_http, check_disk, check_load, check_procs, check_snmp, check_tcp, check_nrpe), return codes (0/1/2/3), performance data format, writing custom plugins
+- **Plugins:** Standard plugin set (check_curl/check_http, check_disk, check_load, check_procs, check_snmp, check_tcp, check_nrpe), return codes (0/1/2/3), performance data format, writing custom plugins
 - **Alerting:** Notifications, escalations, dependencies, flap detection, acknowledgements, scheduled downtime
 - **Migration:** Nagios-to-Zabbix mapping, Nagios-to-Prometheus mapping, plugin reuse strategies
 
@@ -46,15 +52,19 @@ Nagios Scheduler -> Plugin binary -> Exit code (0/1/2/3) -> State determination 
 
 **Active checks:** Nagios initiates on schedule. Runs plugin binary directly or via NRPE for remote hosts.
 
-**Passive checks:** External processes submit results to the External Command File (`/var/nagios/rw/nagios.cmd`). Used for event-driven systems and firewalled hosts.
+**Passive checks:** External processes submit results to the External Command File (`nagios.cmd`, path set by `command_file`; `/usr/local/nagios/var/rw/` in source installs). Used for event-driven systems and firewalled hosts.
 
-**NRPE:** Daemon on remote hosts (port 5667). Nagios sends command name via `check_nrpe`; NRPE executes the plugin locally and returns the result.
+**NRPE:** Daemon on remote hosts (TCP 5666). Nagios sends command name via `check_nrpe`; NRPE executes the plugin locally and returns the result.
+
+**NCPA:** Nagios' cross-platform agent (HTTPS API on TCP 5693, `check_ncpa.py`). Prefer it over NRPE for new hosts. It supports active checks and passive submission.
+
+**NRDP:** Passive results over HTTPS. Prefer it over NSCA (TCP 5667) for new passive checks.
 
 ### Core vs XI
 
 | Aspect | Nagios Core | Nagios XI |
 |--------|------------|-----------|
-| Interface | Minimal CGIs (read-only status) | Full PHP/MySQL web UI |
+| Interface | Minimal CGIs (status, plus commands such as acknowledge and downtime for authorized users) | Full PHP/MySQL web UI |
 | Configuration | Manual `.cfg` file editing | GUI wizards write configs |
 | Dashboards | None built-in | Dashboard builder |
 | Autodiscovery | None | Network scanning wizards |
@@ -77,7 +87,7 @@ Nagios Scheduler -> Plugin binary -> Exit code (0/1/2/3) -> State determination 
 | Plugin | Purpose |
 |--------|---------|
 | `check_ping` | ICMP reachability and RTT |
-| `check_http` | HTTP/HTTPS response, content, SSL cert expiry |
+| `check_curl` / `check_http` | HTTP/HTTPS response, content, cert expiry. Prefer `check_curl` where your package includes it: it uses libcurl and supports current HTTP and TLS |
 | `check_disk` | Filesystem usage (space, inodes) |
 | `check_load` | 1/5/15-minute load averages |
 | `check_procs` | Process count, state, CPU, memory |
@@ -102,7 +112,7 @@ Any executable (bash, Python, Go). Requirements:
 
 ```bash
 #!/bin/bash
-COUNT=$(pgrep -c "myapp" 2>/dev/null)
+COUNT=$(pgrep -c "myapp" 2>/dev/null || true)
 if [ "$COUNT" -ge 1 ]; then
     echo "OK - myapp running ($COUNT processes)|procs=$COUNT;1;1;0;"
     exit 0
@@ -181,20 +191,20 @@ Nagios expertise translates directly to Zabbix (similar mental model) and partia
 |----------------|-------------------|----------------------|
 | Host | Host | Target (scrape endpoint) |
 | Service / check | Item + Trigger | Metric + Alert rule |
-| NRPE | Zabbix Agent | Node Exporter |
+| NRPE / NCPA | Zabbix Agent | Node Exporter |
 | Passive check | Trapper item | Pushgateway |
 | Contact | User + Media type | Alertmanager receiver |
 | Escalation | Action escalation steps | Alertmanager routes |
 
-**Nagios plugins are reusable** in Zabbix as external checks with minimal modification -- the exit code and output format are compatible.
+**Nagios plugins are reusable in Zabbix, but not unchanged.** Zabbix stores the text a script prints and ignores the 0/1/2/3 exit code convention, so wrap the plugin to print the exit code or parse the perfdata.
 
 For detailed migration steps, load `references/migration.md`.
 
 ## Official Vendor Sources
 Cite and fetch only these domains for Nagios; anything else needs owner vetting.
 - Vendor: Nagios Enterprises
-- Domains: `www.nagios.org`, `library.nagios.com`, `assets.nagios.com`, `github.com/NagiosEnterprises`
-- Key pages: https://github.com/NagiosEnterprises/nrpe/blob/master/README.SSL.md, https://assets.nagios.com/downloads/nagiosxi/docs/Nagios-XI-Redundancy-And-Security-Planning.pdf
+- Domains: `www.nagios.org`, `www.nagios.com`, `library.nagios.com`, `assets.nagios.com`, `github.com/NagiosEnterprises`
+- Key pages: https://github.com/NagiosEnterprises/nagioscore/blob/master/Changelog, https://www.nagios.com/changelog/nagios-xi/, https://github.com/NagiosEnterprises/nrpe/blob/master/README.SSL.md, https://assets.nagios.com/downloads/nagiosxi/docs/Nagios-XI-Redundancy-And-Security-Planning.pdf
 
 ## Post-Quantum Cryptography (PQC)
 
@@ -210,6 +220,6 @@ Read `references/encryption.md` for storage and transport encryption, PQ status,
 
 Load these when you need deep knowledge for a specific area:
 
-- `references/architecture.md` -- Core vs XI, execution model (active/passive/NRPE/NSCA), object definitions (hosts, services, contacts, commands, timeperiods), templates and inheritance, check intervals, event handlers, notifications, escalations, dependencies, flap detection, acknowledgements, downtime. Read for configuration and operational questions.
+- `references/architecture.md` -- Core vs XI, execution model (active/passive, NCPA, NRPE, NRDP, NSCA), object definitions (hosts, services, contacts, commands, timeperiods), templates and inheritance, check intervals, event handlers, notifications, escalations, dependencies, flap detection, acknowledgements, downtime. Read for configuration and operational questions.
 - `references/migration.md` -- Detailed Nagios-to-Zabbix and Nagios-to-Prometheus migration paths with concept mapping, step-by-step procedures, plugin reuse strategies, and key paradigm differences. Read when planning a migration.
 - `references/encryption.md` -- Plaintext configs and disk protection, NRPE TLS insecure defaults and hardening, NCPA/web UI TLS, PQ status, actions, sources. Read for TLS/encryption questions.

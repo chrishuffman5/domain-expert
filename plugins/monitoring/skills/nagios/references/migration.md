@@ -19,7 +19,7 @@ Zabbix is the most common migration target. Similar mental model (host/service m
 | Notification command | Media type (email, webhook, SMS) |
 | Timeperiod | Time period |
 | Hostgroup | Host group |
-| NRPE | Zabbix Agent (native, replaces NRPE entirely) |
+| NRPE / NCPA | Zabbix Agent (native, replaces them entirely) |
 | Passive check / NSCA | Zabbix trapper item |
 | Template (register 0) | Zabbix template |
 | Escalation | Action escalation steps |
@@ -28,11 +28,11 @@ Zabbix is the most common migration target. Similar mental model (host/service m
 
 1. **Export Nagios inventory** -- Parse `.cfg` files or use XI export to catalog all hosts and services.
 
-2. **Import hosts into Zabbix** -- Use Zabbix API or CSV import for bulk host creation.
+2. **Import hosts into Zabbix** -- Use the Zabbix API or a YAML host import for bulk host creation. On Zabbix 8.0, first enable API access for the role you use, because it is off by default.
 
 3. **Map check commands to templates** -- Most standard Nagios checks have built-in Zabbix equivalents in the official template library (500+ templates). `check_disk` maps to `vfs.fs.size`, `check_load` maps to `system.cpu.load`, `check_http` maps to HTTP Agent items.
 
-4. **Rewrite custom plugins** -- Place in `$ZABBIX_HOME/externalscripts/` as external checks or convert to UserParameters in `zabbix_agentd.conf`. Exit codes and stdout format are compatible with Nagios plugins.
+4. **Rewrite custom plugins** -- Place them in the directory set by `ExternalScripts` in `zabbix_server.conf` as external checks, or convert them to UserParameters in the agent config. Zabbix stores the printed text and does not interpret 0/1/2/3 exit codes, so add a wrapper (see Plugin Reuse).
 
 5. **Recreate notification routing** -- Map Nagios contacts/contact groups to Zabbix users/user groups with media types. Recreate escalations using Zabbix action operation steps.
 
@@ -40,7 +40,16 @@ Zabbix is the most common migration target. Similar mental model (host/service m
 
 ### Plugin Reuse
 
-Nagios plugins can be reused directly in Zabbix as external checks with minimal modification. The exit code (0/1/2/3) and output format are compatible if the plugin follows the Nagios plugin standard. However, native Zabbix agent items are preferred for performance and features (historical data, trends, LLD).
+Nagios plugins need a small wrapper in Zabbix, because Zabbix alerts on stored values, not on exit codes:
+
+```bash
+#!/bin/bash
+# nagios_state.sh <plugin> [args...]  -> prints 0, 1, 2 or 3
+"$@" >/dev/null 2>&1
+echo $?
+```
+
+Store the result as an unsigned integer and add triggers on `last()=1` (warning) and `last()=2` (critical). External checks fork a process per run on the server or proxy, so they do not scale: prefer native agent items, which also give you history, trends, and LLD.
 
 ---
 
@@ -84,7 +93,7 @@ Prometheus uses a pull model storing time-series metrics. The paradigm shift fro
 
 ### Incremental Migration
 
-The `prometheus-nagios-exporter` and similar wrappers execute Nagios plugins and expose results as Prometheus metrics, enabling incremental migration. Not recommended long-term (native exporters are preferable) but useful during transition.
+Write plugin results to a `.prom` file from a cron job and let node_exporter's textfile collector expose them. This keeps custom checks alive during the transition without another exporter to maintain. Replace them with native exporters over time.
 
 ---
 
@@ -95,4 +104,4 @@ The `prometheus-nagios-exporter` and similar wrappers execute Nagios plugins and
 - **Zabbix natively supports auto-discovery and templates** covering most Nagios check use cases with less per-host configuration
 - **Prometheus requires separate tooling** (Grafana) for visualization; Nagios Core has minimal graphing (requires PNP4Nagios or Graphite)
 - **Nagios expertise translates well to Zabbix** (similar mental model); Prometheus requires learning PromQL and metric-based alerting
-- **Zabbix Agent replaces NRPE entirely** -- richer metrics, native encryption, no per-check NRPE configuration
+- **Zabbix Agent replaces NRPE entirely** -- richer metrics, native encryption (which you must turn on), no per-check NRPE configuration

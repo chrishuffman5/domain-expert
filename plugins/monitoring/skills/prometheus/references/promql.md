@@ -33,6 +33,12 @@ Matcher operators:
 - `=~` regex match (anchored, RE2 syntax)
 - `!~` regex not match
 
+**Metric names with dots or other UTF-8 characters:**
+```promql
+{"http.server.request.duration", job="api"}
+rate({"http.server.request.duration"}[5m])   # range goes outside the braces
+```
+
 **Range selector:**
 ```promql
 http_requests_total{job="api"}[5m]
@@ -50,6 +56,18 @@ http_requests_total @ 1609459200       # Unix timestamp
 http_requests_total @ start()          # query range start
 http_requests_total @ end()            # query range end
 ```
+
+**Duration expressions (on by default since 3.14):**
+```promql
+rate(http_requests_total[5m * 2])      # arithmetic inside the range
+```
+
+**`anchored` and `smoothed` range modifiers (stable since 3.16):**
+```promql
+increase(http_requests_total[1h] anchored)   # uses real samples at the edges, no extrapolation
+rate(http_requests_total[5m] smoothed)       # interpolates at the edges
+```
+Use `anchored` when an `increase()` must return whole numbers. `smoothed` needs samples after the window, so set `query_offset` on rule groups that use it.
 
 ## Rate Functions
 
@@ -84,9 +102,9 @@ histogram_quantile(0.95,
 )
 ```
 
-In Prometheus 3.x, `histogram_quantile` also works directly on native histograms:
+`histogram_quantile` also works directly on native histograms, once the scrape job sets `scrape_native_histograms: true`:
 ```promql
-histogram_quantile(0.99, rate(http_request_duration_seconds[5m]))
+histogram_quantile(0.99, sum by (job) (rate(http_request_duration_seconds[5m])))
 ```
 
 **`histogram_avg(v)`** (3.x) -- Average of observations in a native histogram.
@@ -118,7 +136,7 @@ bottomk(3, node_filesystem_avail_bytes / node_filesystem_size_bytes)
 
 ## Binary Operators and Vector Matching
 
-**Arithmetic:** `+`, `-`, `*`, `/`, `%`, `^`
+**Arithmetic:** `+`, `-`, `*`, `/`, `%`, `^`, and bitwise `bitand`, `bitor`, `bitxor` (3.17+)
 
 **Comparison:** `==`, `!=`, `>`, `<`, `>=`, `<=`
 
@@ -188,6 +206,8 @@ predict_linear(node_filesystem_avail_bytes{mountpoint="/"}[1h], 4 * 3600) < 0
 
 **Time functions:** `day_of_week()`, `day_of_month()`, `hour()`, `minute()`, `month()`, `year()`. Useful for date-based alerting.
 
+**Experimental functions:** `info()` (joins `target_info` labels), `limitk()`, `sort_by_label()` and others need `--enable-feature=promql-experimental-functions`. Never use them in alerts that other teams depend on.
+
 ## Over-Time Functions for Range Vectors
 
 ```promql
@@ -198,6 +218,7 @@ sum_over_time(metric[5m])        # sum over the range
 count_over_time(metric[5m])      # count of samples in range
 quantile_over_time(0.95, metric[5m])  # quantile over range
 last_over_time(metric[5m])       # most recent sample
+first_over_time(metric[5m])      # oldest sample (stable since 3.14)
 ```
 
 ## Real-World Examples

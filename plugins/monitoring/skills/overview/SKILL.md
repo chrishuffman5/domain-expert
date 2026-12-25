@@ -45,7 +45,7 @@ Numeric measurements aggregated over time. Lightweight, cheap to store, ideal fo
 
 **Examples:** CPU utilization, request rate, error count, p99 latency, queue depth, disk usage.
 
-**Key tools:** Prometheus (pull-based, open-source standard), Datadog Metrics, CloudWatch Metrics, InfluxDB, VictoriaMetrics.
+**Key tools:** Prometheus (pull-based, open-source standard), Grafana Mimir, VictoriaMetrics, Datadog Metrics, CloudWatch Metrics, InfluxDB.
 
 ### Logs
 
@@ -65,7 +65,11 @@ End-to-end request paths across distributed services. Show causality and latency
 
 **Examples:** HTTP request spanning API gateway, auth service, database, and cache. Each hop is a span; the collection is a trace.
 
-**Key tools:** Grafana Tempo, Jaeger, Zipkin, Datadog APM, Elastic APM, Dynatrace. OpenTelemetry is the standard instrumentation layer.
+**Key tools:** Grafana Tempo, Jaeger, Zipkin, Datadog APM, Elastic APM, Dynatrace. OpenTelemetry is the standard instrumentation layer. Send OTLP to new backends rather than Jaeger or Zipkin formats.
+
+### Profiles: an Emerging Fourth Signal
+
+Continuous profiling shows which code uses the CPU and memory behind a slow span. OpenTelemetry defines a profiles signal, and Grafana Pyroscope, Elastic, and Datadog offer products. Add it after the three pillars work, not before.
 
 ### How the Pillars Connect
 
@@ -89,7 +93,7 @@ Metrics ──(exemplars)──> Traces ──(trace ID in logs)──> Logs
 
 **Strengths:** No license cost, massive community, Kubernetes-native service discovery, PromQL is the industry standard query language, unified Grafana UI for all three pillars, OpenTelemetry-first ecosystem.
 
-**Watch out for:** Operational burden (scaling, HA, retention), Prometheus is single-node by default (need Thanos/Mimir for long-term storage), Loki requires careful label design, no built-in RBAC without Grafana Enterprise.
+**Watch out for:** Operational burden (scaling, HA, retention), Prometheus is single-node by default (need Thanos/Mimir for long-term storage), Loki requires careful label design, fine-grained RBAC needs Grafana Enterprise or Grafana Cloud (open-source Grafana has basic roles, teams, and folder permissions). Use Grafana Alloy to collect logs: Promtail and Grafana Agent are past end of life.
 
 **When to choose:** Team has Kubernetes expertise, budget is limited, data sovereignty matters, vendor lock-in is a concern.
 
@@ -97,15 +101,15 @@ Metrics ──(exemplars)──> Traces ──(trace ID in logs)──> Logs
 
 **Best for:** Organizations wanting turnkey observability, teams without dedicated platform engineers, rapid time-to-value, full-stack APM with auto-instrumentation.
 
-**Strengths:** Zero operational overhead, built-in APM with code-level visibility, AI-powered root cause analysis (Dynatrace Davis, Datadog Watchdog), unified billing, enterprise support.
+**Strengths:** Zero operational overhead, built-in APM with code-level visibility, AI-powered root cause analysis (Dynatrace Intelligence, formerly Davis AI; Datadog Watchdog and Bits AI), unified billing, enterprise support.
 
 **Watch out for:** Cost at scale (Datadog custom metrics pricing, per-host APM fees), vendor lock-in (proprietary query languages, agents), data residency limitations, egress charges.
 
 | Platform | Pricing Model | Sweet Spot |
 |----------|--------------|------------|
-| **Datadog** | Per-host + per-metric + per-GB logs | Broad coverage, 700+ integrations, strong K8s |
-| **New Relic** | Per-user + per-GB ingested | Generous free tier (100 GB/mo), full-stack |
-| **Dynatrace** | Per-host (full-stack) | Auto-discovery, AI root cause, enterprise |
+| **Datadog** | Per host + custom metrics + logs per GB and per million events | Broad coverage, 1,000+ integrations, strong K8s |
+| **New Relic** | Per user + per GB ingested, or compute-based | Free tier with 100 GB/month, full-stack |
+| **Dynatrace** | Platform Subscription: annual commitment, Full-Stack billed by memory-GiB-hour | Auto-discovery, AI root cause, enterprise |
 
 **When to choose:** Small ops team, need fast setup, budget allows SaaS pricing, compliance with SaaS data handling is acceptable.
 
@@ -115,17 +119,17 @@ Metrics ──(exemplars)──> Traces ──(trace ID in logs)──> Logs
 
 **Strengths:** Full-text search at scale, security analytics (Splunk SIEM, Elastic SIEM), mature RBAC and audit, on-premises deployment for data sovereignty.
 
-**Watch out for:** ELK cluster management complexity (shard tuning, heap management), Splunk licensing cost (per-GB ingested), steep learning curves.
+**Watch out for:** ELK cluster management complexity (shard tuning, heap management), Splunk licensing cost (by ingest, or by workload), steep learning curves.
 
 **When to choose:** Security and compliance are primary drivers, heavy log analytics workload, existing enterprise license agreements.
 
-### Legacy Monitoring (Zabbix / Nagios)
+### Traditional Infrastructure Monitoring (Zabbix / Nagios)
 
 **Best for:** Traditional infrastructure (bare-metal, VMware), network device monitoring, SNMP-based monitoring, organizations with established Zabbix/Nagios deployments.
 
 **Strengths:** Proven reliability for infrastructure monitoring, SNMP support, agent-based or agentless, extensive template libraries.
 
-**Watch out for:** Poor fit for cloud-native/microservices, limited distributed tracing support, dated UIs, scaling challenges.
+**Watch out for:** Nagios has no tracing and scales by hand. Zabbix is under active development: 8.0 LTS adds APM with OpenTelemetry traces, but it is new there, so test it against a dedicated tracing backend before relying on it for microservices.
 
 **When to choose:** Monitoring physical infrastructure, network devices, legacy systems that expose SNMP. Not recommended for greenfield cloud-native projects.
 
@@ -137,7 +141,7 @@ Cloud-native / Kubernetes-first?
     YES --> Prometheus + Grafana + Loki + Tempo + OpenTelemetry
     NO  --> Grafana Cloud (managed LGTM stack)
   NO --> Heavy log analytics or security/SIEM?
-    YES --> ELK (self-hosted) or Splunk (managed)
+    YES --> Elastic or Splunk (both self-hosted or cloud)
     NO --> Want turnkey full-stack APM?
       YES --> Budget for SaaS?
         YES --> Datadog / New Relic / Dynatrace
@@ -232,10 +236,28 @@ Link dashboards together: L1 links to L2 via data links, L2 links to L3 via dril
 For tool-specific implementation guidance, use:
 
 - the `prometheus` skill -- PromQL, scrape configuration, recording rules, alerting rules, Alertmanager, TSDB management, native histograms, service discovery, federation, remote write, Thanos/Mimir integration.
-- the `grafana` skill -- Dashboard design, panel types, variables, transformations, provisioning, Unified Alerting, Loki/LogQL, Tempo/TraceQL, data source configuration, RBAC.
+- the `grafana` skill -- Dashboard design, panel types, variables, transformations, provisioning, Unified Alerting, Loki/LogQL, Tempo/TraceQL, data source configuration, RBAC, Alloy.
 - the `elk` skill -- Elasticsearch cluster management, Elastic Agent/Fleet, ingest pipelines, KQL/ES|QL, ILM, APM agents, distributed tracing, log management, data streams.
 - the `opentelemetry` skill -- Collector configuration (receivers, processors, exporters), auto-instrumentation, manual instrumentation, context propagation, sampling strategies, OTLP protocol, backend integrations.
 - the `datadog`, `newrelic`, `dynatrace`, `splunk`, `zabbix`, `nagios`, `pagerduty` skills -- respective tool-specific implementation.
+
+## Version and End-of-Life Watch (checked 2026-12-25)
+
+Check these before you recommend a version. Each technology skill has the details.
+
+| Product | Current | Watch for |
+|---------|---------|-----------|
+| Prometheus / Alertmanager | 3.17.0 / 0.35.1 | 2.x configurations need changes for 3.x |
+| Grafana / Loki / Tempo / Alloy | 13.4.1 / 3.7.11 / 3.1.2 / 1.23.0 | Promtail and Grafana Agent are past end of life |
+| Elastic Stack | 9.6.0 | 8.18 and older, and all of 7.x, are out of maintenance |
+| OpenTelemetry Collector | 0.167.0 | Component names are now snake_case; older aliases will go |
+| Zabbix | 8.0.1 (LTS) | License is AGPLv3 since 7.0 |
+| Nagios Core / XI | 4.5.15 / 2026R2.1.1 | |
+| Splunk Enterprise | 10.9 | All 9.x releases are out of support |
+| New Relic | SaaS | NRQL drop rules ended 2026-08-31 |
+| Datadog Agent | 7.87.0 | 7.88 turns on post-quantum TLS by default |
+| Dynatrace | SaaS | Host Units and DDUs are classic licensing only |
+| PagerDuty | SaaS | Response plays API removed 2025-09-09 |
 
 ## Official Vendor Sources
 This is a cross-vendor routing skill: it has no single vendor. Cite each product only from the `## Official Vendor Sources` block of its own technology skill, plus approved standards hosts (`csrc.nist.gov`, `nvlpubs.nist.gov`, `www.nist.gov`, `rfc-editor.org`, `datatracker.ietf.org`, `media.defense.gov`, `www.cisa.gov`, the OWASP family). Anything else needs owner vetting.
@@ -244,7 +266,7 @@ This is a cross-vendor routing skill: it has no single vendor. Cite each product
 
 Telemetry pipelines ship logs, traces and metrics (often with PII and secrets) off-host, frequently to SaaS backends. That makes them harvest-now-decrypt-later exposure, and agent-to-backend key exchange is the priority.
 
-- **Always identify where TLS is decided**: Go `crypto/tls` for Prometheus, Grafana, the OTel Collector, Beats/Agent and the Datadog/New Relic Go agents (PQ by default when built with Go 1.24+ and `go.mod` >= 1.24). The JDK for Elasticsearch, Logstash and Java agents (hybrid TLS is on by default in JDK 27+ and 25.0.5+ (JEP 527)). OpenSSL 3.5+ for Zabbix, Nagios/NRPE and Splunk 10.4+. Vendor endpoints for SaaS.
+- **Always identify where TLS is decided**: Go `crypto/tls` for Prometheus, Grafana, the OTel Collector, Beats/Agent and the New Relic Go agents (PQ by default when built with Go 1.24+ and `go.mod` >= 1.24). The Datadog Agent is an exception: it turns PQ off by default up to 7.87, and on from 7.88. The JDK for Elasticsearch, Logstash and Java agents (hybrid TLS is on by default in JDK 27+ and 25.0.5+ (JEP 527)). OpenSSL 3.5+ for Zabbix, Nagios/NRPE and Splunk 10.4+. Vendor endpoints for SaaS.
 - **Never assume a SaaS intake endpoint is PQ.** Test it with `openssl s_client -tls1_3 -groups X25519MLKEM768`.
 - **Always reduce what you ship.** Redact and drop sensitive attributes at the agent or collector.
 - See each technology skill (e.g. `splunk`, `elk`, `opentelemetry`) for specifics, and the `pki` skill in the security plugin for standards.

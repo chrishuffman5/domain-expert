@@ -19,7 +19,7 @@ groups:
           summary: "Short description ({{ $labels.instance }})"
           description: |
             Detailed description. Value: {{ $value | humanize }}
-          runbook_url: "https://runbooks.example.com/alerts/{{ .Labels.alertname }}"
+          runbook_url: "https://runbooks.example.com/alerts/{{ $labels.alertname }}"
 ```
 
 **Key fields:**
@@ -129,18 +129,18 @@ route:
   repeat_interval: 4h      # resend firing alert after this duration
 
   routes:
-    - match:
-        severity: critical
+    - matchers:
+        - severity="critical"
       receiver: pagerduty
       continue: false
 
-    - match_re:
-        alertname: '^(DiskWill|NodeHigh).*'
+    - matchers:
+        - alertname=~"(DiskWill|NodeHigh).*"
       receiver: slack-infra
       group_by: ['instance']
 
-    - match:
-        team: database
+    - matchers:
+        - team="database"
       receiver: db-team-email
 
 receivers:
@@ -179,18 +179,20 @@ receivers:
 
 ```yaml
 inhibit_rules:
-  - source_match:
-      severity: critical
-    target_match:
-      severity: warning
+  - source_matchers:
+      - severity="critical"
+    target_matchers:
+      - severity="warning"
     equal: ['alertname', 'cluster', 'service']
 
-  - source_match:
-      alertname: ClusterDown
-    target_match_re:
-      alertname: '^Node.*'
+  - source_matchers:
+      - alertname="ClusterDown"
+    target_matchers:
+      - alertname=~"Node.*"
     equal: ['cluster']
 ```
+
+The older `match`, `match_re`, `source_match`, `source_match_re`, `target_match` and `target_match_re` fields are deprecated. Rewrite them when you touch a config, and check the result with `amtool check-config`.
 
 **Silencing:** Admin-created matchers that suppress matching alerts for a time period:
 
@@ -213,9 +215,12 @@ amtool silence add \
 | **Email** | SMTP config, to/cc, subject/body templates |
 | **Webhook** | URL, method, HTTP config; generic for any HTTP-based integration |
 | **OpsGenie** | API key, priority mapping, responders |
-| **VictorOps** | Routing key mapping |
-| **Microsoft Teams** | Webhook URL (via webhook receiver or dedicated integration) |
+| **VictorOps** | Routing key mapping (the product is now Splunk On-Call) |
+| **Microsoft Teams** | `msteamsv2_configs` with a Workflows webhook URL. `msteams_configs` is deprecated because Microsoft is retiring Office 365 connectors |
+| **Jira** | API URL, project, issue type; opens and resolves issues |
+| **incident.io** | `incidentio_configs` with an alert source URL and token |
 | **Telegram** | Bot token, chat ID |
+| **Others** | Discord, Mattermost, Rocket.Chat, Webex, Amazon SNS, Pushover, WeChat |
 
 All receivers support Go template syntax for customizing notification content.
 
@@ -227,7 +232,7 @@ All receivers support Go template syntax for customizing notification content.
 4. **Use inhibition** -- Suppress downstream alerts when the root cause is already alerting.
 5. **Tune `repeat_interval`** -- Do not resend every 30m. Use `4h` or `12h` for sustained conditions.
 6. **Recording rules for alert expressions** -- Complex alert expressions that re-evaluate every 15s should be pre-computed as recording rules.
-7. **Dead man's switch** -- Send a constant "watchdog" alert. Silence it permanently. If it stops, alerting is broken.
+7. **Dead man's switch** -- Send a constant "watchdog" alert to an external heartbeat service that pages when the alert stops arriving. Never silence it, because a silenced watchdog proves nothing.
 8. **Runbook URLs in every alert** -- `annotations.runbook_url`. Responders need context fast.
 
 ## Time Intervals
@@ -244,4 +249,10 @@ time_intervals:
             end_time: '17:00'
 ```
 
-Reference time intervals in routes to control when notifications are sent (e.g., only during business hours for non-critical alerts).
+Reference these from routes with `active_time_intervals` or `mute_time_intervals` to control when notifications are sent (e.g., only during business hours for non-critical alerts). The top-level `mute_time_intervals` block is deprecated: define intervals under `time_intervals`.
+
+## Alertmanager Upgrade Notes (0.30 to 0.35)
+
+- 0.33 removed the `alertmanager_marked_alerts` metric. Check dashboards before upgrading.
+- 0.34 added `authError` and `rateLimited` to the `reason` label of failure metrics, so match on them in notification-failure alerts.
+- Slack receivers can post updates into the original thread, inhibition rules can be named, and silences accept annotations.

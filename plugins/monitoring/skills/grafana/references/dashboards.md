@@ -2,7 +2,7 @@
 
 ## Panel Types
 
-Grafana 12 ships these core visualization types:
+Grafana 13 ships these core visualization types:
 
 | Panel | Best For |
 |---|---|
@@ -11,7 +11,7 @@ Grafana 12 ships these core visualization types:
 | **Gauge** | Radial or linear gauge; threshold-colored fill |
 | **Bar chart** | Categorical comparisons; horizontal or vertical |
 | **Bar gauge** | Row of horizontal bars for ranked comparison |
-| **Table** | Tabular data; column filtering, sorting, sparklines; refactored in v12 (97.8% faster on 40k+ rows) |
+| **Table** | Tabular data; column filtering, sorting, sparklines |
 | **Heatmap** | Distribution over time; bucket-based color encoding |
 | **Logs** | Streaming log lines from Loki/Elasticsearch; level coloring, deduplication |
 | **Traces** | Waterfall spans from Tempo/Jaeger/Zipkin/OTel |
@@ -26,16 +26,19 @@ Grafana 12 ships these core visualization types:
 | **Alert list** | Live alert state panel |
 | **Dashboard list** | Links to other dashboards |
 
-### Grafana 12 Panel Additions
+### Dynamic Dashboards (GA since 13.0)
 
-- **Conditional rendering** -- Panels and rows shown/hidden based on variable values or whether the panel has data
-- **Auto-grid layout** (Dynamic Dashboards, experimental) -- Panels reflow automatically across screen sizes
-- **Tabs** (Dynamic Dashboards) -- Contextual tab layout groups panels by topic within a single dashboard
-- **Dashboard outline** -- Tree-view navigation pane for fast structural navigation
+- **Auto-grid layout** -- Panels reflow automatically across screen sizes
+- **Tabs and rows** -- Group panels by topic within one dashboard; tabs and rows can be nested
+- **Conditional rendering** -- Show or hide panels, rows, and tabs based on variable values, time range, or whether the panel has data
+- **Section-level variables** -- Scope a variable to one row or tab
+- **Dashboard outline** -- Tree view for fast navigation
+
+Also new in 13.x: restore of deleted dashboards, a redesigned gauge, saved queries (Enterprise/Cloud), notebooks (13.3), cross-dashboard variables and undo/redo (GA in 13.4).
 
 ## Variables
 
-Variables drive templating -- changing a variable re-runs all panels that reference it via `${variable_name}` or `[[variable_name]]` syntax.
+Variables drive templating -- changing a variable re-runs all panels that reference it via `$variable_name` or `${variable_name}`. The `[[variable_name]]` form is deprecated.
 
 | Variable Type | Source | Example Use |
 |---|---|---|
@@ -45,13 +48,13 @@ Variables drive templating -- changing a variable re-runs all panels that refere
 | **Text box** | Free-form user input | Filter by arbitrary string |
 | **Constant** | Fixed value; hidden from UI | Base URL for a link |
 | **Data source** | List of configured data sources by type | Switch active Prometheus instance |
-| **Ad hoc filters** | Dynamic key=value label filters applied to all queries | On-the-fly Prometheus label filtering |
+| **Filters** (formerly ad hoc filters) | Dynamic key=value label filters applied to all queries | On-the-fly Prometheus label filtering |
 
 ### Variable Chaining
 
 Variables can reference other variables. Example: `namespace` variable feeds a `deployment` variable whose query is `label_values(kube_deployment_labels{namespace="$namespace"}, deployment)`.
 
-### Variables in Transformations (v12)
+### Variables in Transformations
 
 All text-input fields in transformations accept `${variable}` syntax; variables are interpolated before transformations execute.
 
@@ -100,13 +103,15 @@ Data links are essential for connecting the L1 > L2 > L3 dashboard hierarchy. Cl
 
 ## Dashboard JSON Model
 
-Every dashboard is stored as a JSON document. Top-level keys:
+Grafana 13 has three JSON models: **V2 Resource** (current, `dashboard.grafana.app/v2beta1`), **V1 Resource** (the classic model wrapped in `apiVersion`, `kind`, `metadata`, `spec`), and **Classic** (below). Check which one you have before editing: V2 stores panels under `spec.elements` and layout under `spec.layout`, so classic `panels` and `gridPos` edits do not apply.
+
+Classic top-level keys:
 
 ```json
 {
   "uid": "abc123",
   "title": "Service Overview",
-  "schemaVersion": 39,
+  "schemaVersion": 42,
   "version": 5,
   "refresh": "30s",
   "time": { "from": "now-1h", "to": "now" },
@@ -130,7 +135,7 @@ Every dashboard is stored as a JSON document. Top-level keys:
 }
 ```
 
-**Schema v2** (public preview, Grafana 12): Typed, versioned schema with formal kind definitions. Enables validation, diffing, and IDE support. Backward compatible with v1.
+**V2 schema:** Required for tabs, auto-grid, conditional rendering, and section variables. Exporting a dashboard that uses them to the classic model loses those features.
 
 **Export:** Dashboard menu > Share > Export > Save to file.
 **Import:** `+` > Import > upload JSON.

@@ -32,9 +32,9 @@ Cross-tool: `${CLAUDE_PLUGIN_ROOT}/skills/overview/references/concepts.md` — t
 
 **Shipped diagnostic scripts** — prefer these verbatim (all read-only API scripts): `${CLAUDE_PLUGIN_ROOT}/skills/prometheus/scripts/` (3: health/down-targets, cardinality audit, rule health), `${CLAUDE_PLUGIN_ROOT}/skills/elk/scripts/` (2: cluster health with allocation explain, index/ILM audit). Grafana operational scripts for BI dashboarding live in the `analytics` plugin's `grafana` skill — not this plugin's `grafana` skill, which covers observability dashboards only.
 
-**Post-quantum cryptography:** every technology skill has a `## Post-Quantum Cryptography (PQC)` section in its `SKILL.md`; where the technology owns its crypto, vendor-sourced detail (status by version, config, verification, sources) is in that skill's `references/pqc-security.md`. Cross-domain PQC standards and timelines live in the security plugin's `overview` and `pki` skills; route there by name.
+**Post-quantum cryptography:** every technology skill has a `## Post-Quantum Cryptography (PQC)` section in its `SKILL.md`; where the technology owns its crypto, vendor-sourced detail (status by version, config, verification, sources) is in that skill's `references/encryption.md`. Cross-domain PQC standards and timelines live in the security plugin's `overview` and `pki` skills; route there by name.
 
-**Encryption and vendor sources** — for encryption at rest/in transit or post-quantum questions, read `${CLAUDE_PLUGIN_ROOT}/skills/<technology>/references/encryption.md` (storage + transport encryption, PQC status, actions, verification gaps, vendor sources) and `${CLAUDE_PLUGIN_ROOT}/skills/<technology>/references/pqc-security.md` where present, for the technology in question.
+**Encryption and vendor sources** — for encryption at rest/in transit or post-quantum questions, read `${CLAUDE_PLUGIN_ROOT}/skills/<technology>/references/encryption.md` (storage + transport encryption, PQC status, actions, verification gaps, vendor sources), for the technology in question.
 Cite only the domains listed in that skill's `## Official Vendor Sources` block (plus approved standards hosts); never send users to non-vendor links.
 
 ## Resolution Protocol
@@ -42,7 +42,8 @@ Cite only the domains listed in that skill's `## Official Vendor Sources` block 
 1. **Classify:** stack selection & strategy / instrumentation / query authoring / dashboard design / alerting & SLOs / cost & cardinality control / incident-response process.
 2. **Strategy questions** → `overview/references/concepts.md` only; tool files when candidates narrow.
 3. **Tool-specific work** → that tool's SKILL.md; multi-tool pipelines (OTel → Prometheus → Grafana) load each hop's file but only the integration-relevant sections.
-4. **Pin versions/editions:** Grafana major, Prometheus vs. Mimir/Thanos, Datadog product tier — features and syntax differ.
+4. **Pin versions/editions:** Grafana major, Prometheus vs. Mimir/Thanos, Datadog product tier, Splunk release, Dynatrace licensing model (DPS or classic) — features and syntax differ.
+   Current releases and end-of-life items are in the version table of `${CLAUDE_PLUGIN_ROOT}/skills/overview/SKILL.md`; check the vendor for anything newer than its date.
 5. **Gap handling:** one targeted Glob under the tool, then `[no skill coverage]`.
 
 ## Playbooks

@@ -30,9 +30,9 @@ Centrally manages configuration (apps, inputs.conf, outputs.conf) pushed to forw
 
 Manages Indexer Cluster: peer registration, bucket replication, search factor, replication factor. Distributes bundle updates. Monitors peer health and triggers bucket fixup on failure. Does not participate in search or indexing.
 
-### License Server
+### License Manager (formerly License Master)
 
-Enforces daily indexing volume limits (GB/day). All indexers report to a single License Server. Violations trigger warnings; 5 violations in 30 days disables search for non-internal queries.
+Tracks license usage. All indexers report to one License Manager. On an ingest license, each day over the limit adds a warning. Stacks under 100 GB/day lose search (not indexing) after 45 warnings in a rolling 60 days; larger stacks keep searching. See `cost.md`.
 
 ---
 
@@ -43,7 +43,7 @@ Enforces daily indexing volume limits (GB/day). All indexers report to a single 
 - **Replication Factor (RF):** Number of raw data copies (typically 2-3)
 - **Search Factor (SF):** Number of searchable copies (must be <= RF)
 - **Site replication:** Multi-site deployments with site-aware search and failover
-- **SmartStore:** Tiered storage -- hot/warm on local SSD, cold on S3-compatible object storage
+- **SmartStore:** Hot buckets on local SSD, warm buckets in remote object storage with a local cache
 
 ### Search Head Cluster (SHC)
 
@@ -60,7 +60,7 @@ Enforces daily indexing volume limits (GB/day). All indexers report to a single 
                                               [Cluster Manager]
 [Search Head Cluster (3 SH)] <-> [Deployer]
                   |
-          [License Server]
+          [License Manager]
 ```
 
 ---
@@ -81,13 +81,17 @@ INPUT -> PARSING -> INDEXING -> SEARCH
 | Stage | Description | Storage |
 |-------|-------------|---------|
 | Hot | Actively written | Fast local SSD |
-| Warm | Closed hot buckets | Local disk, searchable |
-| Cold | Moved to cheaper storage | Slower disk or SmartStore (S3) |
+| Warm | Closed hot buckets | Local disk (classic), or remote object store plus local cache (SmartStore) |
+| Cold | Moved to cheaper storage | Slower disk. Not normally used with SmartStore |
 | Frozen | Archived or deleted | Not searchable unless thawed |
 
 ### SmartStore
 
-Moves warm/cold buckets to S3-compatible object storage. Hot bucket stays on SSD for write performance. Cold buckets fetched on-demand from object storage during search. Reduces local disk cost for long-retention deployments.
+When a hot bucket rolls to warm, the indexer uploads it to remote object storage (S3 or S3-compatible, Google Cloud Storage, or Azure Blob) and keeps a cached copy while space allows. The cache manager fetches evicted buckets when a search needs them.
+
+- Hot buckets are always local, so replication factor still protects them
+- Buckets roll from warm straight to frozen. Retention settings apply to the whole index
+- Size the cache for the time range most searches cover. Searches over old data wait for downloads
 
 ---
 
@@ -97,7 +101,8 @@ Moves warm/cold buckets to S3-compatible object storage. Hot bucket stays on SSD
 |--------|-------------|------------------|
 | Infrastructure | Managed by Splunk (AWS/GCP/Azure) | Customer-managed on-prem or IaaS |
 | Upgrades | Automatic, phased | Manual, customer-controlled |
-| SmartStore | Default storage model | Optional, requires S3-compatible |
-| Pricing | Per-GB ingest or workload-based | Per-GB/day license |
+| SmartStore | Default storage model | Optional: S3, GCS, or Azure Blob |
+| Pricing | Activity-based, ingest, or workload | Ingest (GB/day) or workload (vCPU) |
 | Apps | Splunk-vetted via Splunkbase | Any app, custom or Splunkbase |
-| Self-storage | Victoria experience (new), Classic | Full filesystem control |
+| Experience | Victoria (current) or Classic; self-service features differ | Full filesystem and `.conf` control |
+| Frozen data | Dynamic Data Active Archive or self storage | `coldToFrozenDir` or script |
