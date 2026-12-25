@@ -1,6 +1,6 @@
 ---
 name: macos-platform-sso
-description: "macOS Platform SSO (PSSO): enterprise IdP integration (Okta, Microsoft Entra ID, Jamf Connect), authentication policies, ADE simplified setup, NFC Tap-to-Login, and token management. Covers macOS 13 Ventura through macOS 27 Golden Gate. Use when: \"Platform SSO\", \"PSSO\", \"Okta macOS\", \"Entra ID macOS\", \"macOS SSO\", \"login window SSO\", \"FileVaultPolicy\", \"LoginPolicy\", \"UnlockPolicy\", \"Tap to Login\", \"NFC login\", \"IdP macOS\". Do NOT use for Entra ID/Okta tenant-side IdP configuration — use the security plugin's IAM skills; this covers the macOS client-side PSSO extension only. Do NOT use for general MDM enrollment — use the `macos-mdm-deployment` skill."
+description: "macOS Platform SSO (PSSO): enterprise IdP integration (Okta, Microsoft Entra ID), authentication policies, ADE simplified setup, Tap to Login, device registration prompts and failures, and token management. Covers macOS 13 Ventura through macOS 27 Golden Gate. Use when: \"Platform SSO\", \"PSSO\", \"Okta macOS\", \"Entra ID macOS\", \"macOS SSO\", \"login window SSO\", \"FileVaultPolicy\", \"LoginPolicy\", \"UnlockPolicy\", \"Tap to Login\", \"Registration Required\", \"IdP macOS\". Do NOT use for Entra ID/Okta tenant-side IdP configuration — use the security plugin's IAM skills; this covers the macOS client-side PSSO extension only. Do NOT use for general MDM enrollment — use the `macos-mdm-deployment` skill."
 license: MIT
 ---
 

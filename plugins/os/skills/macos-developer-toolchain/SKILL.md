@@ -1,6 +1,6 @@
 ---
 name: macos-developer-toolchain
-description: "macOS developer toolchain management: Xcode versions and lifecycle, Swift migration (5.9 to 6.4), code signing, notarization, Command Line Tools, Foundation Models, CI/CD pipelines, and Homebrew. Covers Xcode 15 through Xcode 27 and macOS 14 Sonoma through macOS 27 Golden Gate. Use when: \"Xcode\", \"xcode\", \"Swift\", \"swift\", \"codesign\", \"notarize\", \"notarytool\", \"stapler\", \"Developer ID\", \"code signing\", \"provisioning profile\", \"xcode-select\", \"Command Line Tools\", \"CLT\", \"Foundation Models\". Do NOT use for general macOS system administration — use the `macos` skill."
+description: "macOS developer toolchain management: Xcode versions and lifecycle, Swift migration (5.9 to 6.4), code signing, notarization, Command Line Tools, Foundation Models, CI/CD pipelines, and Homebrew. Covers Xcode 15 through Xcode 27 and macOS 14 Sonoma through macOS 27 Golden Gate. Use when: \"Xcode\", \"xcode\", \"Swift\", \"swift\", \"codesign\", \"notarize\", \"notarytool\", \"stapler\", \"Developer ID\", \"code signing\", \"app is damaged and can't be opened\", \"provisioning profile\", \"xcode-select\", \"Command Line Tools\", \"CLT\", \"Homebrew\", \"brew\", \"Brewfile\", \"Foundation Models\". Do NOT use for general macOS system administration — use the `macos` skill. Do NOT use for pushing Xcode or other apps to managed Macs — use the `macos-mdm-deployment` skill."
 license: MIT
 ---
 

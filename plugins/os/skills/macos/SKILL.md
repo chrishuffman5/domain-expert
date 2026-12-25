@@ -1,6 +1,6 @@
 ---
 name: macos
-description: "macOS across all supported versions (14 Sonoma, 15 Sequoia, 26 Tahoe, 27 Golden Gate): XNU kernel, launchd, APFS, Apple Silicon vs Intel, Rosetta 2, SIP, Gatekeeper, code signing, notarization, FileVault, Homebrew, Time Machine, zsh, networksetup/scutil, and MDM/configuration profiles. Use when: \"macOS\", \"Mac\", \"Apple Silicon\", \"Rosetta\", \"Homebrew\", \"brew\", \"launchd\", \"APFS\", \"FileVault\", \"SIP\", \"Gatekeeper\", \"Time Machine\", \"networksetup\", \"defaults write\", \"diskutil\", \"sw_vers\". Do NOT use for Platform SSO — use the `macos-platform-sso` skill. Do NOT use for MDM/DDM deployment depth — use the `macos-mdm-deployment` skill. Do NOT use for Xcode/Swift toolchain questions — use the `macos-developer-toolchain` skill."
+description: "macOS across all supported versions (14 Sonoma, 15 Sequoia, 26 Tahoe, 27 Golden Gate): XNU kernel, launchd, APFS, Apple Silicon vs Intel, Rosetta 2, SIP, Gatekeeper, FileVault, Time Machine, zsh, networksetup/scutil, and MDM/configuration profiles. Use when: \"macOS\", \"Mac\", \"Apple Silicon\", \"Rosetta\", \"launchd\", \"APFS\", \"FileVault\", \"SIP\", \"Gatekeeper\", \"Time Machine\", \"networksetup\", \"defaults write\", \"diskutil\", \"sw_vers\". Do NOT use for Platform SSO — use the `macos-platform-sso` skill. Do NOT use for MDM/DDM deployment depth — use the `macos-mdm-deployment` skill. Do NOT use for Xcode, Swift, code signing, or Homebrew questions — use the `macos-developer-toolchain` skill."
 license: MIT
 ---
 

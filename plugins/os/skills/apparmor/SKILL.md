@@ -1,6 +1,6 @@
 ---
 name: apparmor
-description: "AppArmor on Ubuntu across versions 20.04 to 26.10: Mandatory Access Control via path-based profile enforcement, profile modes, profile structure and syntax, abstractions, snap integration, unprivileged user namespace restrictions, and denial troubleshooting. Use when: \"AppArmor\", \"apparmor\", \"aa-status\", \"aa-genprof\", \"aa-logprof\", \"aa-enforce\", \"aa-complain\", \"apparmor profile\", \"apparmor denial\", \"DENIED apparmor\", \"snap confinement\", \"unprivileged user namespace\". Do NOT use for general Ubuntu administration — use the `ubuntu` skill. Do NOT use for SELinux on RHEL — use the `selinux` skill."
+description: "AppArmor on Ubuntu across versions 20.04 to 26.10: Mandatory Access Control via path-based profile enforcement, profile modes, profile structure and syntax, abstractions, snap integration, unprivileged user namespace restrictions, and denial troubleshooting. Use when: \"AppArmor\", \"apparmor\", \"aa-status\", \"aa-genprof\", \"aa-logprof\", \"aa-enforce\", \"aa-complain\", \"apparmor profile\", \"apparmor denial\", \"DENIED apparmor\", \"Permission denied despite correct file permissions on Ubuntu\", \"snap confinement\", \"unprivileged user namespace\". Do NOT use for general Ubuntu administration — use the `ubuntu` skill. Do NOT use for SELinux on RHEL — use the `selinux` skill."
 license: MIT
 ---
 

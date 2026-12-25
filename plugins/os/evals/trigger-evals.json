@@ -63,6 +63,15 @@
 
     {"id": "intune-pos", "skill": "intune", "prompt": "Our Win32 app installs fine but Intune keeps reporting it as failed and reinstalling it every day. The detection script exits 0 when I run it by hand.", "should_trigger": true},
     {"id": "intune-neg", "skill": "intune", "prompt": "Windows 11 keeps asking for the BitLocker recovery key at boot after a BIOS update on one laptop, how do I find out why and fix it locally?", "should_trigger": false},
-    {"id": "intune-agent-pos", "skill": "intune", "prompt": "I need to package this MSI as a .intunewin with install/uninstall commands and a detection rule for deployment to managed Windows devices.", "should_trigger": true}
+    {"id": "intune-agent-pos", "skill": "intune", "prompt": "I need to package this MSI as a .intunewin with install/uninstall commands and a detection rule for deployment to managed Windows devices.", "should_trigger": true},
+
+    {"id": "apparmor-human-pos", "skill": "apparmor", "prompt": "moved mysql datadir to /data and now mysqld says Permission denied even though chmod is 777. ubuntu", "should_trigger": true},
+    {"id": "apparmor-agent-pos", "skill": "apparmor", "prompt": "bind9 on this Ubuntu host cannot write to a new zone directory although the bind user owns it; check for mandatory access control denials first.", "should_trigger": true},
+    {"id": "macos-developer-toolchain-human-pos", "skill": "macos-developer-toolchain", "prompt": "sent the app to a friend and it says its damaged and can't be opened, its signed i think", "should_trigger": true},
+    {"id": "macos-developer-toolchain-agent-pos", "skill": "macos-developer-toolchain", "prompt": "Found a Brewfile in the project; run brew bundle and check that the casks and formulae still install on an Apple silicon Mac running macOS 27.", "should_trigger": true},
+    {"id": "macos-developer-toolchain-fleet-neg", "skill": "macos-developer-toolchain", "prompt": "jamf needs to deploy Xcode to 50 managed dev machines through ABM app licences", "should_trigger": false},
+    {"id": "macos-platform-sso-human-pos", "skill": "macos-platform-sso", "prompt": "mac keeps popping 'Registration Required' notification from company portal and clicking it does nothing", "should_trigger": true},
+    {"id": "sles-human-pos", "skill": "sles", "prompt": "just installed SLES 16 and yast is gone?? how do i configure the network now", "should_trigger": true},
+    {"id": "sles-agent-pos", "skill": "sles", "prompt": "Repo contains an AutoYaST autoinst.xml for SLE 15; determine how to convert the unattended install for SLES 16 using Agama.", "should_trigger": true}
   ]
 }
