@@ -7,8 +7,8 @@ Canonical model ID: `MiniMax-M3`
 - Provider: MiniMax.
 - Family: `minimax`.
 - Role: frontier.
-- Status: Current M-series flagship; hosted API and downloadable open weights are available.
-- Release: unknown.
+- Status: Legacy: marked 'Legacy' on the MiniMax model overview, superseded by MiniMax-M4 and cheaper M3.1-Flash; hosted API and open weights still available.
+- Release: 2026-06-01 (MiniMax release notes).
 - Availability: MiniMax API; MiniMax Agent; official Hugging Face weights; self-host via SGLang, vLLM, Transformers or KTransformers.
 
 > Source: https://github.com/MiniMax-AI/MiniMax-M3
@@ -19,7 +19,7 @@ Canonical model ID: `MiniMax-M3`
 
 - Canonical catalog ID: `MiniMax-M3`.
 - Display name: MiniMax-M3.
-- Version/checkpoint date: unknown.
+- Version/checkpoint date: 2026-06-01.
 - Alias and region note: Weights identity: `MiniMaxAI/MiniMax-M3`; hosted model name: `MiniMax-M3`.
 - Region-specific IDs: No additional regional ID confirmed in the catalog sources; verify the target region.
 
@@ -48,7 +48,7 @@ Canonical model ID: `MiniMax-M3`
 
 ## Pricing and access
 
-- Price: Hosted API prices listed by MiniMax; rates vary by token thresholds/priority. Open-weight self-hosting incurs infrastructure cost.
+- Price: MiniMax pay-as-you-go per 1M tokens (legacy, 50% off shown): input $0.30, output $1.20, cache read $0.06 for up to 512k input tokens; $0.60 / $2.40 / $0.12 above 512k. Priority tier at 1.5x standard.
 - Recheck live price, account eligibility, service region, context mode and cache/peak conditions before budgeting.
 - Self-host costs are separate from hosted API rates and depend on hardware and workload.
 
@@ -64,7 +64,7 @@ Canonical model ID: `MiniMax-M3`
 
 ## License and use
 
-- License/terms: Open weights confirmed; specific model-weight license not identified in inspected official repository, so treat as unknown until the LICENSE/model terms are verified.
+- License/terms: minimax-community (Hugging Face model card license tag); full license text not read.
 - Do not infer weight rights from API availability, code repository license, or the words open weights.
 - For hosted models, service terms govern access; a weight license applies only where weights are explicitly distributed under it.
 
@@ -80,9 +80,9 @@ Canonical model ID: `MiniMax-M3`
 
 ## Adoption evidence and caveats
 
-- Evidence: Official GitHub repository showed 491 stars and 59 forks when inspected; repository-interest proxy only, not model downloads or production usage.
-- Scope: MiniMax-AI/MiniMax-M3 GitHub repository
-- Date: 2026-10-16
+- Evidence: Official Hugging Face page showed 1.33k likes and 395,252 downloads last month when inspected; distribution proxy, not unique users. (Earlier 2026-10-16 observation: GitHub repo 491 stars, 59 forks.)
+- Scope: MiniMaxAI/MiniMax-M3 Hugging Face repository
+- Date: 2026-12-14
 - Repository engagement, routed traffic and API availability have different denominators; none establishes total global use or quality.
 
 > Source: https://github.com/MiniMax-AI/MiniMax-M3
@@ -118,5 +118,8 @@ Use this entry when the task matches its documented strengths: Native multimodal
 - https://platform.minimax.io/docs/guides/text-generation
 - https://platform.minimax.io/docs/guides/local-deploy
 - https://huggingface.co/MiniMaxAI/MiniMax-M3
+- https://platform.minimax.io/docs/guides/pricing-paygo
+- https://platform.minimax.io/docs/release-notes/models
 
 Fetched: 2026-10-16
+Re-verified 2026-12-14: https://platform.minimax.io/docs/guides/models-intro, https://platform.minimax.io/docs/guides/pricing-paygo, https://platform.minimax.io/docs/release-notes/models, https://huggingface.co/MiniMaxAI/MiniMax-M3

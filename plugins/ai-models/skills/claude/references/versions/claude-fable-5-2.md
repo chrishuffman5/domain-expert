@@ -137,6 +137,23 @@ Canonical model ID: `claude-fable-5-2`
 > Source: https://platform.claude.com/docs/en/build-with-claude/claude-platform-on-aws
 > Source: https://platform.claude.com/docs/en/build-with-claude/claude-models-on-google-cloud/google-managed
 
+## Changes since the 2026-11-13 snapshot (re-verified 2026-12-14)
+
+- No new Claude model, no price change and no change to the model's ID, context, output limit or retirement floor in the release notes (newest entry 2026-12-11), models overview, pricing page or deprecations page.
+- Models overview: latency Moderate, default effort high, 1M context, 128K output, cutoff Jun 2026, retirement not sooner than 2027-11-09 (Active); recommended for demanding reasoning and long-horizon agentic work, or when Opus 5.5 at higher effort falls short. Bedrock ID `global.anthropic.claude-fable-5-2` (bedrock-runtime).
+- Pricing page: $8 / $40; cache writes $10 / $16, cache hit $0.20 (0.025x); Batch $4 / $20; fast mode $16 / $80 (fast-mode IDs `claude-fable-5-2-fast` per the fast-mode page in the 2026-12-14 corpus).
+
+> Source: https://platform.claude.com/docs/en/models/overview
+> Source: https://platform.claude.com/docs/en/about-claude/pricing
+> Source: https://platform.claude.com/docs/en/about-claude/model-deprecations
+
+## Update 2026-12-25
+
+Still Active with unchanged price, limits and retirement floor. Opus 5.6 and Sonnet 5.6 (2026-12-21) are now the current Opus and Sonnet tiers; compare against those rather than the 5.5 models.
+
+> Source: https://platform.claude.com/docs/en/models/overview
+> Source: https://platform.claude.com/docs/en/release-notes/overview
+
 ## Sources
 
 - https://platform.claude.com/docs/en/models/fable-5-2/overview
@@ -150,5 +167,8 @@ Canonical model ID: `claude-fable-5-2`
 - https://platform.claude.com/docs/en/build-with-claude/claude-in-microsoft-foundry
 - https://platform.claude.com/docs/en/models/mythos-5-2/overview
 - https://platform.claude.com/docs/en/about-claude/model-deprecations
+- https://platform.claude.com/docs/en/release-notes/overview
 
 Fetched: 2026-11-13
+Re-verified 2026-12-14: https://platform.claude.com/docs/en/models/overview, https://platform.claude.com/docs/en/about-claude/pricing, https://platform.claude.com/docs/en/about-claude/model-deprecations, https://platform.claude.com/docs/en/release-notes/overview
+Re-verified 2026-12-25: https://platform.claude.com/docs/en/models/overview, https://platform.claude.com/docs/en/about-claude/pricing, https://platform.claude.com/docs/en/about-claude/model-deprecations, https://platform.claude.com/docs/en/release-notes/overview

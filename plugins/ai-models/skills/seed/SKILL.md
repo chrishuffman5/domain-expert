@@ -1,6 +1,6 @@
 ---
 name: seed
-description: "ByteDance Seed selection across hosted Seed2.1 Pro/Turbo regional endpoints and Seed-OSS-36B-Instruct weights. Use for modality, local versus hosted, market-specific IDs and terms. Do NOT use for AI API/SDK mechanics, harnesses, evaluation infrastructure, inference routing, or other families."
+description: "ByteDance Seed selection across hosted Seed2.1 Pro (doubao-seed-2-1-pro-260915 and older 260628), Seed2.1 Turbo regional endpoints and Seed-OSS-36B-Instruct weights. Use for Doubao Seed 2.1, doubao-seed-evolving, modality, 1024K vs 256K context, local versus hosted, market-specific IDs and terms. Do NOT use for AI API/SDK mechanics, harnesses, evaluation infrastructure, inference routing, or other families."
 license: MIT
 ---
 
@@ -20,7 +20,8 @@ This skill covers model identity, model-level capability, lifecycle, regional en
 
 | Model | Choose it for | Key constraint | Reference |
 |---|---|---|---|
-| Seed2.1 Pro — `doubao-seed-2-1-pro-260628` | Complex hosted agent, code, office and video work | Verify Volcano Engine region/access and tariff | [version](references/versions/doubao-seed-2-1-pro-260628.md) |
+| Seed2.1 Pro — `doubao-seed-2-1-pro-260915` | Default Pro: complex agent, code, office work with 1024K context | Volcano Engine (Mainland) ID; price not captured | [version](references/versions/doubao-seed-2-1-pro-260915.md) |
+| Seed2.1 Pro — `doubao-seed-2-1-pro-260628` | Existing deployments pinned to the June snapshot | Superseded; 256K context | [version](references/versions/doubao-seed-2-1-pro-260628.md) |
 | Seed2.1 Turbo — `dola-seed-2-1-turbo-260628` | Hosted Turbo service tier | BytePlus ID; service-specific rates | [version](references/versions/dola-seed-2-1-turbo-260628.md) |
 | `ByteDance-Seed/Seed-OSS-36B-Instruct` | Local instruction, code, math and agent research | Older weights; confirm numeric limits | [version](references/versions/seed-oss-36b-instruct.md) |
 
@@ -32,6 +33,8 @@ This skill covers model identity, model-level capability, lifecycle, regional en
 
 ## Hosted tiers
 
+Volcano Engine's catalog (checked 2026-12-14) now recommends `doubao-seed-2-1-pro-260915` and `doubao-seed-2-1-lite-260915` (both 1024K context, 256K max output) plus a rolling `doubao-seed-evolving` (1024K, described as a rapid-iteration model, no date suffix; not catalogued here because release date and price are not stated). `doubao-seed-2-1-turbo-260628` (256K) remains recommended; `doubao-seed-2-1-pro-260628` is listed under More models; `doubao-seed-2-0-pro-260215` is marked going offline. Always pin dated IDs for reproducibility and avoid `doubao-seed-evolving` where behavior must stay fixed.
+
 Pro is positioned for complex or high-value tasks. Turbo is a distinct endpoint tier; verify actual pricing and performance before assuming it is faster or cheaper. Keep these identities separate.
 
 > Source: https://seed.bytedance.com/en/seed2_1
@@ -42,7 +45,7 @@ Pro is positioned for complex or high-value tasks. Turbo is a distinct endpoint 
 
 ## Regional identity
 
-Volcano Engine’s ID is `doubao-seed-2-1-pro-260628`; BytePlus ModelArk lists `dola-seed-2-1-turbo-260628`. Product names differ by market and plan. Use the exact ID documented by the service that will host the request.
+Volcano Engine’s Pro ID is `doubao-seed-2-1-pro-260915` (earlier `doubao-seed-2-1-pro-260628`); BytePlus ModelArk lists `dola-seed-2-1-turbo-260628`. Product names differ by market and plan. Use the exact ID documented by the service that will host the request.
 
 > Source: https://seed.bytedance.com/en/seed2_1
 
@@ -62,7 +65,7 @@ Seed2.1 is positioned for agentic productivity, coding, reasoning, visual and vi
 
 ## Context and price
 
-Catalog evidence records 256K context for both hosted tiers, with Turbo’s ModelArk record also listing input/output ceilings. Rates depend on region and prompt length; coding plan and API charges can differ. Confirm whether reasoning tokens count toward output.
+Catalog evidence records 1024K context for Pro 260915 and 256K for Pro 260628 and Turbo, with Turbo’s ModelArk record also listing input/output ceilings. Rates depend on region and prompt length; coding plan and API charges can differ. Confirm whether reasoning tokens count toward output.
 
 > Source: https://seed.bytedance.com/en/seed2_1
 
@@ -132,7 +135,7 @@ Keep a task-specific quality test set and rerun it when the underlying snapshot 
 
 ## Freshness
 
-Facts were captured on 2026-10-16. Recheck ByteDance, Volcano Engine, BytePlus and Hugging Face sources before stating current price, ID, context, availability or license.
+Facts were captured on 2026-10-16 and re-verified on 2026-12-14 (Volcano Engine catalog only). On 2026-12-25 the BytePlus model list again showed `dola-seed-2-1-turbo-260628` (256K context and output) and the Seed site showed Seed2.1 as the newest general line; Volcano Engine, Hugging Face and all prices were not re-checked that day. Recheck ByteDance, Volcano Engine, BytePlus and Hugging Face sources before stating current price, ID, context, availability or license.
 
 > Source: https://seed.bytedance.com/en/seed2_1
 
@@ -173,13 +176,18 @@ Read `references/encryption.md` for storage and transport encryption, PQ status,
 - https://seed.bytedance.com/en/blog/seed-oss-open-source-models-release
 - https://huggingface.co/ByteDance-Seed/Seed-OSS-36B-Instruct
 - https://research.doubao.com/en/models
+- https://docs.volcengine.com/docs/82379/1330310
+- https://docs.volcengine.com/docs/82379/1544106
+- https://docs.volcengine.com/docs/82379/1159177
 
 Fetched: 2026-10-16
+Re-verified 2026-12-14: https://docs.volcengine.com/docs/82379/1330310, https://docs.volcengine.com/docs/82379/1544106 (pricing figures not rendered), https://docs.volcengine.com/docs/82379/1159177, https://huggingface.co/ByteDance-Seed (no newer open-weight release; Seed-OSS unchanged)
 ## Decision checks before selecting a Seed model
 
 - Ask which product and region will serve the hosted model.
 - Use the exact endpoint ID listed by the target provider.
 - Keep Pro and Turbo separate rather than assuming a naming alias.
+- Prefer `doubao-seed-2-1-pro-260915` over 260628 for new Mainland work; confirm CNY tiered price on the live pricing page.
 - Confirm which tariff applies to the user’s product or coding plan.
 - Check whether context includes reasoning tokens in the selected service.
 - Use Pro for complex tasks only where its quality merits the tariff.
@@ -237,4 +245,4 @@ Fetched: 2026-10-16
 > Source: https://seed.bytedance.com/en/blog/seed-2-0-official-launch
 
 > Source: https://seed.bytedance.com/en/models
-
+Re-verified 2026-12-25: https://ai.byteplus.com/ark/region:ap-southeast-1/docs/model-list ; https://seed.bytedance.com/en/models

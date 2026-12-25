@@ -68,6 +68,17 @@ Use this model when a representative workload demonstrates that its documented s
 
 > Source: https://openai.com/index/introducing-gpt-oss/
 
+## Changes since the 2026-11-13 snapshot (re-verified 2026-12-14)
+
+- No newer gpt-oss release found: the Hugging Face `openai` organization lists only gpt-oss-120b and gpt-oss-20b (last updated Aug 26, 2025) plus the gpt-oss-safeguard-120b / gpt-oss-safeguard-20b safety-reasoning derivatives (Oct 29, 2025 and Jan 14); the OpenAI changelog has no gpt-oss entry after 2025-10-29; the OpenAI models index and deprecations page do not mention gpt-oss.
+- Hugging Face model page: license apache-2.0; 117B total / 5.1B active; fits a single 80GB GPU (H100 / MI300X); fine-tunable on a single H100 node; 1,820,930 downloads last month; 5.51k likes; no deprecation or new-version notice. Requires the harmony format; reasoning effort low/medium/high.
+- OpenAI model page: 131,072 context and max output, cutoff June 1, 2024, Responses and Batch endpoints only (no Chat Completions), no price listed, Apache 2.0, no deprecation notice; rate limits for the Build, Launch and Grow tiers are listed as 0 (the weights are meant to be self-hosted or used through a cloud provider).
+- Adoption: reclassified from unknown to `proxy` using the Hugging Face download counter (a distribution request count, not unique users).
+
+> Source: https://huggingface.co/openai/gpt-oss-120b
+> Source: https://developers.openai.com/api/docs/models/gpt-oss-120b
+> Source: https://huggingface.co/openai
+
 ## Sources
 
 - https://openai.com/index/introducing-gpt-oss/
@@ -78,3 +89,4 @@ Use this model when a representative workload demonstrates that its documented s
 - https://docs.cloud.google.com/vertex-ai/generative-ai/docs/partner-models/openai
 
 Fetched: 2026-11-13 UTC.
+Re-verified 2026-12-14: https://huggingface.co/openai/gpt-oss-120b, https://developers.openai.com/api/docs/models/gpt-oss-120b, https://huggingface.co/openai, https://developers.openai.com/api/docs/changelog, https://developers.openai.com/api/docs/models, https://developers.openai.com/api/docs/deprecations

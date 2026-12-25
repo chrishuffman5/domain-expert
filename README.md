@@ -31,7 +31,7 @@ Then install the domain plugins you need:
 /plugin install database@domain-expert
 /plugin install security@domain-expert
 /plugin install ai@domain-expert                   # AI engineering: harnesses, SDKs, MCP, sandboxing, evals
-/plugin install ai-models@domain-expert            # 63 models: identities, capabilities, tradeoffs, decision models
+/plugin install ai-models@domain-expert            # 103 models: identities, capabilities, tradeoffs, decision models
 /plugin install domain-expert-core@domain-expert   # cross-domain task agents
 ```
 
@@ -69,7 +69,7 @@ Before v1.0 this repository was a single `domain-expert` plugin. The marketplace
 | **networking** | 69 | Routing/switching, firewalls (PAN-OS, FortiOS…), DNS, load balancing, Caddy, VPN, SD-WAN, wireless, IPAM, automation | networking-specialist |
 | **devops** | 22 | GitHub Actions, GitLab CI, Jenkins, Terraform, Bicep, Ansible, ArgoCD, Flux, GitHub | devops-specialist |
 | **ai** | 24 | Harnesses (Claude Code, Codex, Copilot, Cursor, pi, Google Antigravity), agent SDKs (Claude/OpenAI/Google), model APIs + inference providers (Bedrock, Vertex, Azure, OpenRouter), local inference (Ollama, vLLM, llama.cpp), MCP, Agent Skills, plugins, AI security, sandboxing, Unsloth fine-tuning, datasets, evals | ai-specialist |
-| **ai-models** | 23 | [63 model identities](plugins/ai-models/README.md) across frontier, general-purpose, reasoning, coding, open-weight and decision model families; source-traced versions, adoption evidence and selection tradeoffs | ai-models-specialist |
+| **ai-models** | 23 | [103 model identities](plugins/ai-models/README.md) across frontier, general-purpose, reasoning, coding, open-weight and decision model families; source-traced versions, adoption evidence and selection tradeoffs | ai-models-specialist |
 | **os** | 21 | Windows Server/Client, RHEL, Ubuntu, Debian, SLES, Rocky/Alma, macOS + Hyper-V, SELinux, WSL, failover clustering, Intune | os-specialist |
 | **etl** | 20 | Airflow, dbt, Spark, Kafka (pipelines), SSIS, ADF, Glue, Fivetran, NiFi, DuckDB, Apache Iceberg | etl-specialist |
 | **containers** | 18 | Kubernetes, EKS/AKS/GKE, Helm, OpenShift, Docker, Podman, containerd, Gateway API, Istio, Linkerd, Consul | containers-specialist |
@@ -88,7 +88,7 @@ Before v1.0 this repository was a single `domain-expert` plugin. The marketplace
 
 Overlapping technologies are deliberately split by angle, with each skill's description excluding the others — e.g. Kafka broker ops (`messaging`) vs Kafka pipelines (`etl`), Grafana observability (`monitoring`) vs Grafana BI (`analytics`), Splunk platform ops (`monitoring`) vs Splunk SIEM (`security`), DuckDB engine (`database`) vs ETL (`etl`) vs BI (`analytics`). The `ai` plugin follows the same discipline internally (23 skills with mutual negative triggers) and defers SIEM/EDR platform depth to `security` and container runtime depth to `containers`. Uniquely, every `ai` skill file is distilled from official vendor docs fetched at build time and ends with a `## Sources` section (URLs + fetch date), since this domain changes faster than any other.
 
-The `ai-models` plugin catalogs **63 model identities across 23 family skills**; models and skills are different inventory units. It covers model suitability and source-traced facts, while `ai` retains API/SDK, harness and inference-provider integration guidance. Selection is weighted toward adoption and use, with explicit specialist decision-model coverage; see the [selection methodology](plugins/ai-models/selection-methodology.md) for evidence scope and gaps.
+The `ai-models` plugin catalogs **103 model identities across 23 family skills**; models and skills are different inventory units. It covers model suitability and source-traced facts, while `ai` retains API/SDK, harness and inference-provider integration guidance. Selection is weighted toward adoption and use, with explicit specialist decision-model coverage; see the [selection methodology](plugins/ai-models/selection-methodology.md) for evidence scope and gaps.
 
 ### Cross-domain task agents (`domain-expert-core`)
 

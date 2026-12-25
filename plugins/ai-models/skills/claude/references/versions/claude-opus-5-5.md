@@ -7,7 +7,7 @@ Canonical model ID: `claude-opus-5-5`
 - Provider: Anthropic.
 - Family: `claude`.
 - Catalog role: frontier, general, coding, agentic.
-- Status: active (latest Opus tier).
+- Status: active (superseded by claude-opus-5-6 on 2026-12-21; retirement not sooner than 2027-09-22).
 - Release: 2026-09-22.
 - License/serving model: proprietary API model.
 - Availability: Claude API; Amazon Bedrock (bedrock-mantle `anthropic.claude-opus-5-5`; access gated per account); Google Cloud (Google managed and Anthropic managed): `claude-opus-5-5`; Microsoft Foundry (Azure-hosted and Anthropic-hosted; fast-mode id `claude-opus-5-5-fast`); Claude Platform on AWS: `claude-opus-5-5`.
@@ -46,7 +46,7 @@ Canonical model ID: `claude-opus-5-5`
 - Released 2026-09-22; retirement not sooner than 2027-09-22. Default effort `medium`; knowledge cutoff June 2026.
 - Fast mode left research preview on 2026-10-15 (no beta header; default fast rate limit in Start/Build/Scale tiers) and reached Microsoft Foundry (Azure-hosted) the same day; Google Cloud (Anthropic managed) on 2026-10-22. Fast price $8/$40 per MTok; Foundry fast id `claude-opus-5-5-fast`.
 - 2026-10-30: Opus 5.5 is the named migration target for Opus 4.8 fast mode, which is removed 2026-11-30.
-- Since 2026-11-09 Claude Fable 5.2 is the newest Claude model; Opus 5.5 remains the latest Opus tier.
+- Since 2026-11-09 Claude Fable 5.2 is the newest Claude model; Opus 5.5 was the latest Opus tier until Opus 5.6 (2026-12-21).
 
 > Source: https://platform.claude.com/docs/en/models/opus-5-5/overview
 > Source: https://platform.claude.com/docs/en/release-notes/overview
@@ -76,7 +76,7 @@ Canonical model ID: `claude-opus-5-5`
 
 ### Strengths
 - long-running agentic coding and knowledge work
-- Anthropic recommends Opus 5.5 as the starting point for most workloads; Sonnet 5.5 is its speed/intelligence-balance choice
+- keeps options that Opus 5.6 lacks: no 30-day retention requirement, Azure hosting on Foundry, EU/Japan/Australia Bedrock profiles, fast mode on more platforms
 
 ### Limitations and unknowns
 - adaptive thinking always on; effort controls depth (default medium); thinking enabled/disabled, forced tool_choice and temperature/top_p/top_k return 400
@@ -101,6 +101,26 @@ Canonical model ID: `claude-opus-5-5`
 > Source: https://platform.claude.com/docs/en/build-with-claude/claude-platform-on-aws
 > Source: https://platform.claude.com/docs/en/build-with-claude/claude-models-on-google-cloud/google-managed
 
+## Changes since the 2026-11-13 snapshot (re-verified 2026-12-14)
+
+- No new Claude model, no price change and no change to the model's ID, context, output limit or retirement floor in the release notes (newest entry 2026-12-11), models overview, pricing page or deprecations page.
+- Models overview now labels comparative latency Moderate and states "start with Claude Opus 5.5 for most workloads"; use Fable 5.2 when evals on Opus 5.5 at higher effort still fall short. Default effort medium; cutoff Jun 2026; retirement not sooner than 2027-09-22 (Active).
+- Pricing page: $4 / $20; cache writes $5 / $8, cache hit $0.20 (0.05x); Batch $2 / $10; fast mode $8 / $40; tool-use system prompt 286 tokens; worked Managed Agents example $0.58 ($0.428 with 40K cache reads).
+- Opus 4.8 fast mode was removed 2026-11-30 and Opus 4.5 deprecated 2026-11-23 (retires 2027-01-22, replacement claude-opus-5-5): Opus 5.5 is now the named migration target.
+
+> Source: https://platform.claude.com/docs/en/models/overview
+> Source: https://platform.claude.com/docs/en/about-claude/pricing
+> Source: https://platform.claude.com/docs/en/about-claude/model-deprecations
+
+## Update 2026-12-25
+
+Opus 5.6 replaced this model as the latest Opus tier and as Anthropic's suggested starting point, at the same price. Opus 5.5 stays Active. Keep it where Opus 5.6 does not fit: zero data retention without eligibility, Azure hosting on Foundry, EU, Japan or Australia Bedrock profiles, fast mode outside Google Cloud, or 300K batch output. On Bedrock it is now also on bedrock-runtime, as `global.`, `us.`, `eu.`, `jp.` and `au.anthropic.claude-opus-5-5`.
+
+> Source: https://platform.claude.com/docs/en/build-with-claude/claude-on-amazon-bedrock-legacy
+
+> Source: https://platform.claude.com/docs/en/models/overview
+> Source: https://platform.claude.com/docs/en/release-notes/overview
+
 ## Sources
 
 - https://platform.claude.com/docs/en/models/opus-5-5/overview
@@ -116,3 +136,5 @@ Canonical model ID: `claude-opus-5-5`
 - https://platform.claude.com/docs/en/build-with-claude/claude-models-on-google-cloud/google-managed
 
 Fetched: 2026-11-13
+Re-verified 2026-12-14: https://platform.claude.com/docs/en/models/overview, https://platform.claude.com/docs/en/about-claude/pricing, https://platform.claude.com/docs/en/about-claude/model-deprecations, https://platform.claude.com/docs/en/release-notes/overview
+Re-verified 2026-12-25: https://platform.claude.com/docs/en/models/overview, https://platform.claude.com/docs/en/about-claude/pricing, https://platform.claude.com/docs/en/about-claude/model-deprecations, https://platform.claude.com/docs/en/release-notes/overview

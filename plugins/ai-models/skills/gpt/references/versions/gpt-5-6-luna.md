@@ -65,6 +65,15 @@ Use this model when a representative workload demonstrates that its documented s
 
 > Source: https://openai.com/index/gpt-5-6/
 
+## Changes since the 2026-11-13 snapshot (re-verified 2026-12-14)
+
+- Pricing page (2026-12-14) unchanged: $0.20 / $0.02 / $1.20; cache writes $0.25 / $0.50; over 272K $0.40 / $0.04 / $1.80; Batch/Flex $0.10/$0.60; Fast $0.40/$2.40. The model page was not re-fetched.
+- No deprecation row for any gpt-5.6 model on the deprecations page.
+
+> Source: https://developers.openai.com/api/docs/pricing.md
+> Source: https://developers.openai.com/api/docs/deprecations
+> Source: https://developers.openai.com/api/docs/models
+
 ## Sources
 
 - https://openai.com/index/gpt-5-6/
@@ -74,3 +83,5 @@ Use this model when a representative workload demonstrates that its documented s
 - https://learn.microsoft.com/en-us/azure/foundry/foundry-models/concepts/models-sold-directly-by-azure
 
 Fetched: 2026-11-13 UTC.
+Re-verified 2026-12-14: https://developers.openai.com/api/docs/pricing.md, https://developers.openai.com/api/docs/deprecations, https://developers.openai.com/api/docs/models
+Re-verified 2026-12-25: https://developers.openai.com/api/docs/pricing.md, https://developers.openai.com/api/docs/deprecations, https://developers.openai.com/api/docs/models (price and lifecycle check; stored copies dated 2026-12-23/24).

@@ -1,8 +1,8 @@
 # Granite 4.0 H Small
 
-**Canonical checkpoint ID:** `ibm-granite/granite-4.0-h-small`  
-**Status:** available  
-**Release:** 2025-10  
+**Canonical checkpoint ID:** `ibm-granite/granite-4.0-h-small`
+**Status:** available; prior generation (Granite 4.2 released 2026-08-25)
+**Release:** 2025-10
 **Weight license:** Apache 2.0
 
 ## Intended role and capability boundary
@@ -13,13 +13,13 @@ Granite 4.0 H Small is cataloged as open-weight, general, enterprise, long-conte
 
 ## Context and deployment constraints
 
-IBM documentation describes it as long-context; the inspected card did not surface a numeric cap in the extracted text, so value recorded unknown pending exact config verification.
+128K sequence length per the model card (card calls it a 32B-parameter long-context instruct model).
 
 32B memory demand; quantization needed on modest hardware; IBM warns legacy docs are no longer updated; prefer HF/GitHub for latest; check exact context length in current model config before claiming a ceiling.
 
 Treat the parameter label, quantization, or vendor context headline as insufficient evidence for a specific deployment's memory, throughput, or quality. Confirm the exact revision, tokenizer, chat template, serving-engine support, accelerator requirements, and modality preprocessing against the chosen runtime before rollout. No hardware or throughput guarantee is recorded here unless it appears in the official source above.
 
-> Source: https://huggingface.co/ibm-granite/granite-4.0-h-small, https://www.ibm.com/granite/docs/run/granite-with-vllm-containerized
+> Source: https://huggingface.co/ibm-granite/granite-4.0-h-small, https://github.com/ibm-granite
 
 ## Availability, license and cost
 
@@ -27,11 +27,11 @@ Availability recorded for this identity: Hugging Face, IBM Granite docs, vLLM, S
 
 Pricing: No official hosted price captured.
 
-> Source: https://huggingface.co/ibm-granite/granite-4.0-h-small, https://www.ibm.com/granite/docs/run/granite-with-vllm-containerized, https://www.ibm.com/granite/docs/models/granite4-0
+> Source: https://huggingface.co/ibm-granite/granite-4.0-h-small, https://github.com/ibm-granite, https://www.ibm.com/granite
 
 ## Adoption evidence and interpretation
 
-Official HF card documents vLLM, SGLang and Docker Model Runner; popularity counters not captured Scope: IBM official model card/deployment documentation. Snapshot date: 2026-10-16. Treat this as the specifically named platform or provider signal; it is not a measure of unique users, production request volume, or model quality unless the source explicitly defines it that way.
+Hugging Face card showed 23,592 downloads last month and 313 likes (HF-defined window, not unique users) Scope: IBM official Hugging Face model card. Snapshot date: 2026-12-14. Treat this as the specifically named platform or provider signal; it is not a measure of unique users, production request volume, or model quality unless the source explicitly defines it that way.
 
 > Source: https://huggingface.co/ibm-granite/granite-4.0-h-small
 
@@ -43,12 +43,13 @@ Official HF card documents vLLM, SGLang and Docker Model Runner; popularity coun
 
 Start with a workload-specific evaluation. Pin the exact checkpoint revision and use representative prompt lengths, modalities, output formats and concurrency. Compare the selected weight artifact with alternatives under the same runtime and quality criteria. A hosted API price, where one is listed, is a provider service price and does not estimate self-hosted total cost.
 
-> Source: https://huggingface.co/ibm-granite/granite-4.0-h-small ; https://www.ibm.com/granite/docs/run/granite-with-vllm-containerized ; https://www.ibm.com/granite/docs/models/granite4-0
+> Source: https://huggingface.co/ibm-granite/granite-4.0-h-small ; https://github.com/ibm-granite ; https://www.ibm.com/granite
 
 ## Sources
 
 - https://huggingface.co/ibm-granite/granite-4.0-h-small
-- https://www.ibm.com/granite/docs/run/granite-with-vllm-containerized
-- https://www.ibm.com/granite/docs/models/granite4-0
+- https://github.com/ibm-granite
+- https://www.ibm.com/granite
 
 Fetched: 2026-10-16
+Re-verified 2026-12-14: https://huggingface.co/ibm-granite/granite-4.0-h-small, https://github.com/ibm-granite, https://www.ibm.com/granite

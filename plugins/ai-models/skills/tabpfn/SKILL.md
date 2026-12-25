@@ -1,7 +1,7 @@
 ---
 name: tabpfn
 license: MIT
-description: "Select TabPFN for supervised classification or regression on labeled structured tables when in-context tabular prediction fits dataset, compute, and licensing constraints. Use this skill for task fit, checkpoint limits, evaluation, and adoption evidence. Do NOT use for typed semantic judgments over free-form state (use jev), for TabICLv2 model selection (use tabicl), or for API/SDK integration, provider routing, harnesses, or eval infrastructure (use the existing ai guidance); do NOT use as a general language model."
+description: "Select TabPFN (TabPFN-4 hosted API, TabPFN-3.5 open weights) for supervised classification or regression on labeled structured tables when in-context tabular prediction fits dataset, compute, and licensing constraints. Use this skill for task fit, checkpoint limits, evaluation, and adoption evidence. Do NOT use for typed semantic judgments over free-form state (use jev), for TabICLv2 model selection (use tabicl), or for API/SDK integration, provider routing, harnesses, or eval infrastructure (use the existing ai guidance); do NOT use as a general language model."
 ---
 
 # TabPFN selection
@@ -12,10 +12,14 @@ TabPFN is a family of pretrained tabular predictors. A fitted classifier or regr
 
 TabPFN is not a large language model and does not generate explanations or free-form responses. It can contribute a class probability or regression output to a decision system, but the product owner still defines the target, data pipeline, threshold, actions, and review path.
 
-The catalog identity is TabPFN-3.5, the current default described in the official repository at the 2026-10-16 snapshot. TabPFN-3.5 uses one multitask checkpoint for classification and regression according to the repository. Do not confuse this identity with older TabPFN versions, Fast variants, experimental checkpoints, the API/client offering, or downstream distilled enterprise products.
+Two catalog identities exist as of 2026-12-25. TabPFN-4 (technical report 2026-11-19) is the newest and the hosted-API default (`model_path="v4_default"`), up to 10M training rows, API-only: no TabPFN-4 weights were published as of 2026-12-25 (open weights and private cloud were announced as coming soon) and no weight license is stated. TabPFN-3.5 is superseded on the API but remains the default of the local `tabpfn` package (10.5.0) and the only published open weights (non-commercial). Choose TabPFN-4 for hosted large-table prediction under the API Terms; choose TabPFN-3.5 for local/offline weights, and pin `model_path="v3.5_default"` to stay on it. Details: references/versions/tabpfn-4.md. The rest of this skill describes TabPFN-3.5 unless it says otherwise; TabPFN-3.5 is the identity described in the official repository at the 2026-10-16 snapshot. TabPFN-3.5 uses one multitask checkpoint for classification and regression according to the repository. Do not confuse this identity with older TabPFN versions, Fast variants, experimental checkpoints, the API/client offering, or downstream distilled enterprise products.
 
 
 > Source: https://github.com/PriorLabs/tabpfn
+
+Local package releases 10.4.0 (2026-12-14) and 10.5.0 (2026-12-16) add, among other things, multi-target regression and a FlashAttention-4 backend.
+
+> Source: https://github.com/PriorLabs/TabPFN ; https://docs.priorlabs.ai/models.md (checked 2026-12-25)
 
 ## When to shortlist it
 
@@ -86,7 +90,7 @@ Do not assume open-source code grants commercial weight rights. Do not assume a 
 
 ## Adoption and portfolio context
 
-Prior Labs' official homepage displayed 8K GitHub stars and 4M downloads when inspected on 2026-10-16. The page does not define a measurement period, unique-user count, current active use, or per-checkpoint split. These vendor-displayed figures are cumulative or otherwise time-undefined discovery/distribution proxies, not active inference telemetry or quality evidence.
+Prior Labs' official homepage displayed about 9K GitHub stars and about 5M downloads on 2026-12-14. The page does not define a measurement period, unique-user count, current active use, or per-checkpoint split. These vendor-displayed figures are cumulative or otherwise time-undefined discovery/distribution proxies, not active inference telemetry or quality evidence.
 
 The signal supports including TabPFN as an established open tabular ecosystem candidate, but it cannot be compared numerically with hosted token volumes or another project's repository stars. The model is included in a popularity-weighted catalog with an explicit scope caveat, not as a claim that it ranks above models with direct usage evidence.
 
@@ -193,3 +197,5 @@ Read `references/encryption.md` for storage and transport encryption, PQ status,
 - The TabPFN-3.5 identity, license, limits, and official adoption proxy are recorded in the model reference.
 
 Fetched: 2026-10-16
+Re-verified 2026-12-14: https://priorlabs.ai/, https://priorlabs.ai/technical-reports, https://priorlabs.ai/pricing, https://docs.priorlabs.ai/models.md, https://docs.priorlabs.ai/changelog/tabpfn-4.md, https://github.com/PriorLabs/TabPFN
+Re-verified 2026-12-25: https://docs.priorlabs.ai/models.md, https://github.com/PriorLabs/TabPFN (README, CHANGELOG), https://pypi.org/pypi/tabpfn/json.

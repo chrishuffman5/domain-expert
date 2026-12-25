@@ -7,7 +7,7 @@ Canonical model ID: `doubao-seed-2-1-pro-260628`
 - Provider: ByteDance Seed.
 - Family: `seed`.
 - Role: general.
-- Status: Current hosted model in the Seed2.1 family; available through Volcano Engine API and consumer/developer products.
+- Status: Superseded by doubao-seed-2-1-pro-260915 in the Volcano Engine catalog (listed under 'More models'); still listed with 256K context.
 - Release: 2026-06-23.
 - Availability: Volcano Engine ModelArk API; Doubao app; TRAE; ByteDance Seed product page.
 
@@ -38,7 +38,7 @@ Canonical model ID: `doubao-seed-2-1-pro-260628`
 ## Capabilities and context
 
 - Capabilities: general agents; coding engineering; multimodal reasoning; video understanding; tool use; office productivity.
-- Context/output: 256K tokens in the official ModelArk developer guide.
+- Context/output: 256K tokens; max input 256K, max output 256K per Volcano Engine model catalog.
 - Strengths: Current Pro tier for complex agent, code, and office tasks; Provider publishes a benchmark suite spanning code, multimodal reasoning and video; Supports broad agent workflows in Chinese-market products.
 - Limitations: No weights available in inspected source; Benchmark scores are provider-reported and should be independently validated; API region and access conditions require Volcano Engine verification; The coding-plan model ID and Volcano Engine dated API deployment ID differ; select by the target service..
 
@@ -129,5 +129,7 @@ Use this entry when the task matches its documented strengths: Current Pro tier 
 - https://seed.bytedance.com/en/models
 - https://seed.bytedance.com/en/seed_model_portfolio
 - https://www.volcengine.com/article/2608790
+- https://docs.volcengine.com/docs/82379/1330310
 
 Fetched: 2026-10-16
+Re-verified 2026-12-14: https://docs.volcengine.com/docs/82379/1330310 (catalog lists 260628 under More models; successor doubao-seed-2-1-pro-260915)

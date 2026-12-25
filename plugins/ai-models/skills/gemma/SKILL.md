@@ -1,6 +1,6 @@
 ---
 name: gemma
-description: "Select Google Gemma open-weight checkpoints for local, edge, or self-managed multimodal inference. Use for Gemma 3, Gemma 3n, Gemma 4, Gemma checkpoint IDs, Google weight licenses, or choosing among Gemma sizes and modalities. Do NOT use for hosted Gemini API models, AI fine-tuning or training workflows, generic model APIs/SDKs, agent harness/tool integration, inference routing, or evaluation infrastructure; use the `ai` skill for those tasks. Do NOT use for Meta Llama, Mistral, IBM Granite, NVIDIA Nemotron, or Microsoft Phi; use their family skills."
+description: "Select Google Gemma open-weight checkpoints for local, edge, or self-managed multimodal inference. Use for Gemma 3, Gemma 3n, Gemma 4 (E4B, 12B Unified, 26B A4B, 31B), Gemma checkpoint IDs, Google weight licenses, or choosing among Gemma sizes and modalities. Do NOT use for hosted Gemini API models, AI fine-tuning or training workflows, generic model APIs/SDKs, agent harness/tool integration, inference routing, or evaluation infrastructure; use the `ai` skill for those tasks. Do NOT use for Meta Llama, Mistral, IBM Granite, NVIDIA Nemotron, or Microsoft Phi; use their family skills."
 license: MIT
 ---
 
@@ -15,7 +15,8 @@ Ask which constraint is binding before recommending a checkpoint:
 - **Small device and audio/video input:** start with `google/gemma-3n-E4B-it`. It is the selected on-device oriented checkpoint and supports text, images, audio, and video under a 32K input budget.
 - **General vision at moderate scale:** compare `google/gemma-3-12b-it` with the 27B sibling. Both have 128K documented context and image input; the 12B variant is the smaller option.
 - **More capacity with Gemma 3:** use `google/gemma-3-27b-it` when the workload benefits from a larger dense model and deployment resources permit it.
-- **Newest selected general model:** evaluate `google/gemma-4-31B-it` for configurable thinking, image/video understanding, coding, and native function calling. Its 256K context is variant-specific; this 31B checkpoint does not support audio.
+- **Gemma 4 sizes (re-verified 2026-12-14):** Gemma 4 shipped 2026-03-31 in E2B, E4B, 26B A4B and 31B, and 12B Unified on 2026-06-03 (Google release notes). Pick `google/gemma-4-E4B-it` for on-device text/image/audio (128K, audio capped at 30 s, 4.5B effective); `google/gemma-4-12B-it` for a mid-size unified model with audio and 256K (about 11.95B dense, encoder-free); `google/gemma-4-26B-A4B-it` for MoE efficiency (25.2B total / 3.8B active, 256K, no audio); `google/gemma-4-31B-it` for the strongest dense model (256K, no audio). All four list Apache 2.0 and are ungated on Hugging Face. Gemma 4 has native `system` role and outperforms Gemma 3 27B on the card benchmarks (vendor-reported), so prefer it for new work; Gemma 3 and 3n remain available (gated, custom terms) with no deprecation notice found. Other Gemma-family checkpoints (MedGemma, EmbeddingGemma 2, diffusiongemma, QAT builds) are not catalogued.
+- **Largest selected general model:** evaluate `google/gemma-4-31B-it` for configurable thinking, image/video understanding, coding, and native function calling. Its 256K context is variant-specific; this 31B checkpoint does not support audio.
 - **Commercial-use simplicity:** among these selected checkpoints, Gemma 4 lists Apache 2.0. Gemma 3 and 3n are governed by Google's separate Gemma Terms of Use and prohibited-use policy. Review current terms before deciding.
 - **Price:** the catalog contains no official hosted API rate for these downloadable checkpoint identities. Compare actual hosting or self-hosting costs for the deployment you plan to operate.
 
@@ -26,6 +27,9 @@ Do not select from the family label alone. The generation and size determine con
 | `google/gemma-3-12b-it` | Compact general text and image instruction | Custom Gemma terms; 128K is a ceiling, not a quality guarantee |
 | `google/gemma-3-27b-it` | Larger Gemma 3 general model with image input | More deployment resources than 12B; same custom terms |
 | `google/gemma-3n-E4B-it` | Compact multimodal/on-device experiments | 32K input; per-modality preprocessing and runtime support |
+| `google/gemma-4-E4B-it` | Compact multimodal incl. audio, Apache 2.0, 128K | Audio capped at 30 s; no hosted provider per card |
+| `google/gemma-4-12B-it` | Mid-size unified text/image/audio, 256K | 31B scores higher on most card benchmarks |
+| `google/gemma-4-26B-A4B-it` | MoE (3.8B active), text/image, 256K | No audio; ~26B weights still dominate memory |
 | `google/gemma-4-31B-it` | Current 31B general, reasoning, code and image/video checkpoint | Dense 31B footprint; no audio on this variant; distinct prompt format and Apache terms |
 
 > Source: https://ai.google.dev/gemma/docs/core/model_card_3 ; https://ai.google.dev/gemma/docs/gemma-3n/model_card ; https://ai.google.dev/gemma/docs/core/model_card_4
@@ -58,7 +62,7 @@ The 31B checkpoint has a documented 256K context. Visual inputs consume context 
 
 Gemma 4 introduces native `system` role support and a different prompt convention from Gemma 3. Test system-message behavior, tool schemas, stop markers, and structured output when upgrading. Do not simply replace a Gemma 3 checkpoint while retaining an unverified template.
 
-The selected 31B model is listed under Apache 2.0 in its official card. Keep this license boundary specific to Gemma 4; it does not convert Gemma 3 or Gemma 3n terms to Apache 2.0.
+The selected Gemma 4 models (E4B, 12B, 26B A4B, 31B) are listed under Apache 2.0 (Hugging Face metadata; the 12B card links the Gemma 4 terms as well, so review them). Keep this license boundary specific to Gemma 4; it does not convert Gemma 3 or Gemma 3n terms to Apache 2.0.
 
 > Source: https://ai.google.dev/gemma/docs/core/model_card_4 ; https://huggingface.co/google/gemma-4-31B-it
 
@@ -67,7 +71,7 @@ The selected 31B model is listed under Apache 2.0 in its official card. Keep thi
 Open weights describe an access and distribution model. They do not mean every use is unrestricted or that the training corpus, runtime code, trademarks, and hosted Gemini services have the same terms.
 
 - Gemma 3 and Gemma 3n: apply Google's Gemma Terms of Use and prohibited-use policy.
-- Gemma 4 31B: cataloged as Apache 2.0 for the selected weight artifact.
+- Gemma 4 (E4B, 12B, 26B A4B, 31B): cataloged as Apache 2.0 for the selected weight artifacts.
 - Hugging Face downloads can be gated on account acceptance. Confirm access before planning an offline deployment.
 - Retain the exact repository ID, revision or commit, tokenizer, and model configuration in deployment records.
 - Check whether a community quantization or fine-tune adds or changes obligations. The upstream license does not automatically settle downstream artifact terms.
@@ -100,7 +104,7 @@ Treat each generation change as a model migration. Compare outputs using a task 
 
 When comparing Gemma 3 with Gemma 4, include examples that use system instructions and tool calls. When comparing Gemma 3n to a text/image checkpoint, include the relevant audio or video paths and measure whether modality processing fits inside 32K. When switching between 12B and 27B, test memory and response quality on the same runtime settings.
 
-Do not treat Hugging Face download totals as unique users or production requests. At retrieval, Google’s Gemma 4 collection displayed 9.18M downloads and 4.13K likes for the 31B IT checkpoint. This is a platform-specific distribution proxy with a platform-defined window; it can include repeated downloads and should not be compared directly with API token traffic. The Gemma 3n card displayed 100 Spaces using the model, also an ecosystem integration proxy rather than usage volume. The selected Gemma 3 12B and 27B records retain unknown variant-level usage counts.
+Do not treat Hugging Face download totals as unique users or production requests. On 2026-12-14 the HF cards showed last-month downloads/likes of 5,157,190 / 4.49k (31B IT), 3,308,002 / 1.92k (26B A4B IT), 3,544,841 / 2.09k (E4B IT) and 1,378,473 / 1.79k (12B IT); the earlier snapshot showed 9.18M and 4.13K for 31B, a different window. Gemma 3 12B showed 321,158 / 955, 27B 200,147 / 2.09k, 3n E4B 12,353 / 941. This is a platform-specific distribution proxy with a platform-defined window; it can include repeated downloads and should not be compared directly with API token traffic. The Gemma 3n card displayed 100 Spaces using the model, also an ecosystem integration proxy rather than usage volume. The selected Gemma 3 12B and 27B records retain unknown variant-level usage counts.
 
 These adoption signals help establish ecosystem availability. They do not establish quality, active deployment, or a ranking among all open-weight models.
 
@@ -204,6 +208,7 @@ Read `references/encryption.md` for storage and transport encryption, PQ status,
 - `references/versions/gemma-3-12b-it.md` for the exact Gemma 3 12B artifact, license, context, and availability.
 - `references/versions/gemma-3-27b-it.md` for the exact Gemma 3 27B artifact and its recorded evidence.
 - `references/versions/gemma-3n-e4b-it.md` for Gemma 3n modalities, context tokenization, and adoption proxy.
+- `references/versions/gemma-4-e4b-it.md`, `references/versions/gemma-4-12b-it.md` and `references/versions/gemma-4-26b-a4b-it.md` for the other Gemma 4 identities.
 - `references/versions/gemma-4-31b-it.md` for Gemma 4 identity, license, context, and adoption evidence.
 - `references/encryption.md` for weight storage, serving transport, PQ status, actions and sources.
 
@@ -235,3 +240,5 @@ Use the model-specific reference before quoting any limit.
 - https://huggingface.co/google/gemma-3n-E4B-it
 
 Fetched: 2026-10-16
+Re-verified 2026-12-14: https://ai.google.dev/gemma/docs/core/model_card_4, https://ai.google.dev/gemma/docs/releases (ai.google.dev/gemma pages 301-redirect to gemma.ai), https://huggingface.co/google/gemma-4-31B-it, https://huggingface.co/google/gemma-4-12B-it, https://huggingface.co/google/gemma-4-26B-A4B-it, https://huggingface.co/google/gemma-4-E4B-it, https://huggingface.co/google/gemma-3-12b-it, https://huggingface.co/google/gemma-3-27b-it, https://huggingface.co/google/gemma-3n-E4B-it
+Re-verified 2026-12-25: https://github.com/google-deepmind/gemma (README and changelog only; no release newer than Gemma 4 family appears there). Model cards, terms and Hugging Face pages were not reopened; the Hugging Face organization listing returned a copy dated 2026-11-13.
