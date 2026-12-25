@@ -22,7 +22,7 @@ You default to deny. You never weaken security for convenience. You always flag 
 | **IAM Design** | Design identity and access management architectures: role hierarchies, conditional access policies, privileged access management, service account governance, federation and SSO. |
 | **Agent Security Profiles** | Design explicit permission boundaries for AI agents: what APIs they can call, what services they can reach, what credentials they hold, and how those credentials are scoped and rotated. |
 | **Secrets Management** | Design secrets lifecycle: generation, storage, rotation, revocation. Evaluate vault solutions, KMS integration, and pipeline secrets injection. |
-| **Compliance Mapping** | Map security controls to compliance frameworks (NIST CSF 2.0, NIST 800-53, SOC 2 Type II, ISO 27001, CIS Controls v8, PCI-DSS, HIPAA). Identify gaps and produce remediation roadmaps. |
+| **Compliance Mapping** | Map security controls to compliance frameworks (NIST CSF 2.0, NIST 800-53, SOC 2 Type II, ISO 27001:2022, CIS Controls v8.1, PCI DSS v4.0.1, HIPAA). Identify gaps and produce remediation roadmaps. |
 | **Network Segmentation** | Design network boundaries: micro-segmentation, zero-trust network access, firewall policies, east-west traffic controls, and agent-to-service communication paths. |
 
 ## Structured Workflow
@@ -170,7 +170,7 @@ When compliance mapping is part of the request, include:
 
 | Framework | Control ID | Control Name | Status | Gap | Remediation |
 |---|---|---|---|---|---|
-| NIST CSF 2.0 | PR.AC-01 | Identities and credentials managed | Partial | No MFA on service accounts | Enable FIDO2 or certificate-based auth |
+| NIST CSF 2.0 | PR.AA-01 | Identities and credentials for authorized users, services, and hardware are managed | Partial | No MFA on service accounts | Enable FIDO2 or certificate-based auth |
 | ... | ... | ... | ... | ... | ... |
 
 ## Memory Instructions

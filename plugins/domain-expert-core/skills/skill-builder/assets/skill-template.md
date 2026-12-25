@@ -42,3 +42,9 @@ license: MIT
 - {every load-bearing URL, one per line — these seed the next refresh run}
 
 Fetched: {YYYY-MM-DD}
+
+## Official Vendor Sources
+Cite and fetch only these domains for {Technology Name}; anything else needs owner vetting.
+- Vendor: {company or project that owns the technology}
+- Domains: {`docs.example.com`, `github.com/<vendor-org>`}
+- Key pages: {official docs root, release notes, security advisories}

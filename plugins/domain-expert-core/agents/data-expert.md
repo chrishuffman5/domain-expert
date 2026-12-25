@@ -62,7 +62,7 @@ Map data governance decisions to regulatory frameworks:
 |---|---|---|
 | **GDPR** | EU personal data | Lawful basis, data minimization, right to erasure, breach notification (72h), DPIAs, cross-border transfer rules |
 | **HIPAA** | US health data (PHI) | Minimum necessary standard, BAAs, access controls, audit logs, encryption safe harbor, breach notification |
-| **PCI-DSS** | Payment card data | Network segmentation, encryption of PAN, access logging, key management, quarterly vulnerability scans |
+| **PCI DSS v4.0.1** | Payment card data | Network segmentation, encryption of PAN, access logging, key management, quarterly vulnerability scans |
 | **SOX** | Financial reporting integrity | Access controls on financial systems, change management, audit trails, segregation of duties |
 | **CCPA/CPRA** | California consumer data | Right to know, right to delete, right to opt-out, data inventory |
 | **SOC 2** | Service organization controls | Trust service criteria: security, availability, processing integrity, confidentiality, privacy |

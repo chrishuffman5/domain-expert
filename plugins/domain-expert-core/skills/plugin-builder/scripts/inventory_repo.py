@@ -6,7 +6,7 @@ Usage:  python inventory_repo.py <repo-root> [--summary]
 Finds skills, commands, agents, hooks, MCP/LSP configs, monitors, plugin and
 marketplace manifests; reports per-skill vitals and structural issues
 (components inside .claude-plugin/, nested SKILL.md files, malformed JSON,
-agent-override collisions, missing descriptions/versions). Read-only; stdlib only.
+duplicate agents, missing descriptions/versions). Read-only; stdlib only.
 
 Full markdown report to stdout — redirect into remodel/<target>/INVENTORY.md.
 --summary prints only the counts table and ISSUE lines (what the orchestrator
@@ -52,7 +52,7 @@ def load_json(path, issues):
         return json.loads(path.read_text(encoding="utf-8"))
     except Exception as e:
         issues.append(f"{path}: malformed JSON ({e.__class__.__name__}) -- "
-                      "a malformed hooks.json blocks its entire plugin from loading")
+                      "fix it before packaging; a plugin with a malformed hooks.json loads without its hooks")
         return None
 
 
@@ -78,7 +78,7 @@ def inventory(root):
 
         if ".claude-plugin" in parts and p.is_dir() and p.name != ".claude-plugin":
             issues.append(f"{rel}: component directory inside .claude-plugin/ -- "
-                          "only plugin.json belongs there; everything else silently fails to load")
+                          "only the manifests belong there; components placed there silently fail to load")
 
         if p.name == "SKILL.md":
             fields, body = parse_frontmatter(p.read_text(encoding="utf-8", errors="replace"))
@@ -145,7 +145,7 @@ def inventory(root):
     for name, scopes in sorted(by_name.items()):
         if {"plugin", ".claude"} <= scopes:
             issues.append(f"agent `{name}` exists in both .claude/agents/ and a plugin -- "
-                          "the .claude copy overrides; the plugin copy is dead code until it is removed")
+                          "both load (the plugin copy is namespaced), so Claude sees duplicates; remove the .claude original")
 
     if not (root / ".git").exists():
         issues.append(f"{root}: not a git repository -- require version control before restructuring")
