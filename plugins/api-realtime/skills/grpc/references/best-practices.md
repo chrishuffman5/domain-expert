@@ -4,7 +4,7 @@
 
 ### Client-Side Load Balancing
 
-Built-in policies: `pick_first` (default), `round_robin`, `weighted_round_robin`, `least_request` (experimental).
+Built-in policies: `pick_first` (default), `round_robin`, `weighted_round_robin`. grpc-go also ships `least_request_experimental`, `ring_hash_experimental` and `random_subsetting_experimental`; use those exact names in the service config.
 
 ```go
 conn, err := grpc.NewClient("dns:///api.example.com:443",
@@ -19,7 +19,7 @@ conn, err := grpc.NewClient("dns:///api.example.com:443",
 
 | Scheme | Description |
 |---|---|
-| `dns:///host:port` | DNS resolver (A/AAAA/SRV records) |
+| `dns:///host:port` | DNS resolver (A/AAAA records; SRV lookup is off by default in grpc-go) |
 | `xds:///service` | xDS-based dynamic resolution |
 | `passthrough:///host:port` | Use address as-is |
 | `unix:///path` | Unix domain sockets |
@@ -104,7 +104,7 @@ Send multiple copies proactively to reduce tail latency:
 }
 ```
 
-First successful response wins; others cancelled.
+First successful response wins; others cancelled. Only hedge idempotent methods. Support differs: grpc-java implements hedging, while C++ and Go do not yet. An unsupported client ignores the policy or rejects the config, so test it.
 
 ### Retry Throttling
 
@@ -169,7 +169,7 @@ buf breaking --against .git#branch=main
 
 ### TLS Configuration
 
-Always use TLS in production. Minimum TLS 1.2, prefer TLS 1.3.
+Always use TLS in production. Minimum TLS 1.2, prefer TLS 1.3. grpc-go 1.67+ rejects peers that do not negotiate ALPN `h2`.
 
 ### mTLS for Service-to-Service
 
@@ -213,11 +213,25 @@ Create one channel per target and share across all calls. Channel creation invol
 ### Keepalive Configuration
 
 ```go
-conn, _ := grpc.Dial(address, grpc.WithKeepaliveParams(keepalive.ClientParameters{
-    Time:    10 * time.Second,
-    Timeout: 5 * time.Second,
-}))
+// Client
+conn, err := grpc.NewClient(address,
+    grpc.WithTransportCredentials(creds),
+    grpc.WithKeepaliveParams(keepalive.ClientParameters{
+        Time:    60 * time.Second, // grpc-go raises anything below 10s to 10s
+        Timeout: 10 * time.Second,
+    }))
+
+// Server: must permit that ping rate
+server := grpc.NewServer(
+    grpc.KeepaliveEnforcementPolicy(keepalive.EnforcementPolicy{MinTime: 30 * time.Second}),
+    grpc.KeepaliveParams(keepalive.ServerParameters{
+        MaxConnectionAge:      30 * time.Minute, // default: infinity
+        MaxConnectionAgeGrace: 5 * time.Minute,
+    }))
 ```
+
+- The server's default `MinTime` is 5 minutes. A client that pings more often gets a GOAWAY with `too_many_pings`, so change both sides together.
+- `grpc.Dial` and `grpc.DialContext` are deprecated. `grpc.NewClient` uses the `dns` resolver by default and connects on the first RPC.
 
 ### Message Size Limits
 
@@ -256,16 +270,26 @@ Browser-compatible gRPC via HTTP/1.1 or HTTP/2 with Envoy proxy:
 # Envoy filter config
 http_filters:
   - name: envoy.filters.http.grpc_web
+    typed_config:
+      "@type": type.googleapis.com/envoy.extensions.filters.http.grpc_web.v3.GrpcWeb
   - name: envoy.filters.http.cors
+    typed_config:
+      "@type": type.googleapis.com/envoy.extensions.filters.http.cors.v3.Cors
   - name: envoy.filters.http.router
+    typed_config:
+      "@type": type.googleapis.com/envoy.extensions.filters.http.router.v3.Router
 ```
+
+gRPC-Web supports unary and server streaming only. Some servers accept it without Envoy; ASP.NET Core does through `Grpc.AspNetCore.Web`.
 
 ### Connect Protocol (Buf)
 
-Browser-native gRPC-compatible protocol that works without proxy. Supports unary over HTTP/1.1 with JSON or proto:
+Browser-native, gRPC-compatible protocol that works without a proxy. Unary calls are plain HTTP POSTs with JSON or binary Protobuf. Streaming is supported too; from the browser, client and bidirectional streaming run over a WebSocket, which the server must enable:
 ```bash
-go install connectrpc.com/connect/cmd/protoc-gen-connect-go@latest
+go install connectrpc.com/connect/v2/cmd/protoc-gen-connect-go@latest
 ```
+
+Connect for Go v2 removes the `connect.Request` and `connect.Response` wrappers and separates the transport from `net/http`. The `connect-go-v2-migrate` tool does most of the change. v1 (`connectrpc.com/connect`) still gets fixes and security updates, so existing services can move later.
 
 ### grpc-gateway (REST Transcoding)
 

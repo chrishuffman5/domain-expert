@@ -14,7 +14,14 @@ io.adapter(createAdapter(pubClient, subClient));
 
 No persistence. If Redis goes down, broadcasts only reach local clients.
 
-### Redis Streams Adapter (Recommended for New Projects)
+**Sharded Pub/Sub:** the Socket.IO docs recommend the sharded adapter for new Redis Pub/Sub deployments. It needs Redis 7.0+ and `redis` 4.6.0+ (or `ioredis` 5.9.0+ with `shardedSubscribers`):
+
+```javascript
+import { createShardedAdapter } from "@socket.io/redis-adapter";
+const io = new Server({ adapter: createShardedAdapter(pubClient, subClient) });
+```
+
+### Redis Streams Adapter (when you need recovery)
 
 ```javascript
 import { createAdapter } from "@socket.io/redis-streams-adapter";
@@ -23,7 +30,7 @@ await redisClient.connect();
 io.adapter(createAdapter(redisClient));
 ```
 
-Persistent. Supports connection state recovery. Handles Redis reconnection without packet loss.
+Supports connection state recovery and handles Redis reconnection without packet loss. Also works with Valkey. The stream is trimmed to `maxLen` (default 10,000), so size it for your recovery window.
 
 ### Postgres Adapter
 
@@ -33,7 +40,7 @@ const pool = new pg.Pool({ host: "localhost", database: "myapp" });
 io.adapter(createAdapter(pool));
 ```
 
-Uses NOTIFY/LISTEN. Small packets via NOTIFY; large/binary via table storage.
+Uses NOTIFY/LISTEN. Packets over 8,000 bytes and binary packets go through the `socket_io_attachments` table, which you must create first.
 
 ### MongoDB Adapter
 
@@ -41,7 +48,7 @@ Requires replica set (Change Streams):
 ```javascript
 const collection = db.collection("socket.io-adapter-events");
 await collection.createIndex({ createdAt: 1 }, { expireAfterSeconds: 3600 });
-io.adapter(createAdapter(collection));
+io.adapter(createAdapter(collection, { addCreatedAtField: true })); // without it the TTL index never matches
 ```
 
 ### Adapter Comparison
@@ -51,8 +58,10 @@ io.adapter(createAdapter(collection));
 | In-memory | No | Yes | None | Single server |
 | Redis Pub/Sub | No | No | Low | Multi-server, simple |
 | Redis Streams | Yes | Yes | Low | Multi-server, recovery needed |
-| Postgres | Partial | In progress | Medium | No Redis available |
+| Postgres | Partial | No (in progress) | Medium | No Redis available |
 | MongoDB | Partial | Yes | Medium | MongoDB-centric stack |
+
+Official adapters also exist for Node.js cluster, AWS SQS, Azure Service Bus and Google Cloud Pub/Sub. Every multi-server adapter still needs sticky sessions while HTTP long-polling is enabled.
 
 ## Sticky Sessions
 
@@ -184,7 +193,7 @@ instrument(io, {
 });
 ```
 
-Access at `https://admin.socket.io`. Features: live client overview, room details, event stream, admin operations.
+Access at `https://admin.socket.io`; the server must allow that origin with credentials in its CORS settings. Features: live client overview, room details, event stream, admin operations.
 
 ## Performance
 

@@ -23,7 +23,7 @@ Server rejects all other messages until auth message received. Avoids token in U
 
 ### Cookie-Based
 
-Works for same-origin. Browser sends cookies automatically. No code changes needed.
+Works for same-origin. Browser sends cookies automatically. Always combine it with an `Origin` check, because the browser also sends cookies on cross-site handshakes unless `SameSite` blocks them.
 
 ### Token Expiry on Long-Lived Connections
 
@@ -101,7 +101,7 @@ Most server libraries provide backpressure mechanisms:
 
 ```javascript
 // Node.js ws library
-const wss = new WebSocket.Server({ port: 8080 });
+const wss = new WebSocketServer({ port: 8080 });
 const interval = setInterval(() => {
   wss.clients.forEach((ws) => {
     if (!ws.isAlive) return ws.terminate();
@@ -126,7 +126,7 @@ TCP keepalive probes are too infrequent (default: 2 hours on many OS). WebSocket
 
 ```javascript
 // Node.js ws library
-const wss = new WebSocket.Server({
+const wss = new WebSocketServer({
   perMessageDeflate: {
     zlibDeflateOptions: { chunkSize: 1024, memLevel: 7, level: 3 },
     threshold: 1024, // only compress messages > 1KB
@@ -134,7 +134,7 @@ const wss = new WebSocket.Server({
 });
 ```
 
-**Trade-offs:** Reduces bandwidth 60-80% but increases CPU. Disable for small messages or CPU-constrained servers.
+**Trade-offs:** Reduces bandwidth for repetitive text such as JSON, but increases CPU and memory. The `ws` server disables it by default. Disable for small messages or CPU-constrained servers.
 
 ### Context Takeover
 
@@ -144,20 +144,30 @@ const wss = new WebSocket.Server({
 
 ### Origin Validation
 
-Servers should validate the `Origin` header to prevent cross-site WebSocket hijacking:
+Validate the `Origin` header during the handshake to prevent cross-site WebSocket hijacking. With `ws`, authenticate in the HTTP server's `upgrade` event; its documentation discourages `verifyClient`:
 ```javascript
-wss.on('headers', (headers, req) => {
-  const origin = req.headers.origin;
-  if (!allowedOrigins.includes(origin)) {
-    // Reject connection
+import { createServer } from 'node:http';
+import { WebSocketServer } from 'ws';
+
+const server = createServer();
+const wss = new WebSocketServer({ noServer: true });
+
+server.on('upgrade', (req, socket, head) => {
+  if (!allowedOrigins.includes(req.headers.origin)) {
+    socket.write('HTTP/1.1 403 Forbidden\r\n\r\n');
+    socket.destroy();
+    return;
   }
+  wss.handleUpgrade(req, socket, head, (ws) => wss.emit('connection', ws, req));
 });
 ```
+
+The `headers` event cannot reject a connection. It only edits the headers of an accepted handshake.
 
 ### Message Size Limits
 
 ```javascript
-const wss = new WebSocket.Server({ maxPayload: 1024 * 1024 }); // 1MB
+const wss = new WebSocketServer({ maxPayload: 1024 * 1024 }); // 1MB
 ```
 
 Prevents memory exhaustion from oversized messages.
@@ -211,16 +221,17 @@ backend ws_backend
 
 ### CDN (Cloudflare, AWS CloudFront)
 
-CDNs proxy WebSocket connections but cannot cache them. Cloudflare and Fastly handle WebSocket natively. AWS CloudFront requires explicit WebSocket origin configuration.
+CDNs proxy WebSocket connections but cannot cache them. Cloudflare and Fastly handle WebSocket natively. AWS CloudFront supports WebSocket on all distributions, but the origin request policy must forward the `Sec-WebSocket-*` headers.
 
 ## Server Implementations
 
 ### Node.js (ws)
 
 ```javascript
-const WebSocket = require('ws');
-const wss = new WebSocket.Server({ port: 8080 });
+import { WebSocketServer } from 'ws';
+const wss = new WebSocketServer({ port: 8080 });
 wss.on('connection', (ws, req) => {
+  ws.on('error', console.error); // an unhandled 'error' event crashes the process
   ws.on('message', (data, isBinary) => {
     ws.send(isBinary ? data : data.toString());
   });
@@ -230,41 +241,61 @@ wss.on('connection', (ws, req) => {
 ### Python (websockets)
 
 ```python
-import asyncio, websockets
+import asyncio
+from websockets.asyncio.server import serve
 
 async def handler(ws):
     async for message in ws:
         await ws.send(f"Echo: {message}")
 
-asyncio.run(websockets.serve(handler, "localhost", 8080))
+async def main():
+    async with serve(handler, "localhost", 8080, origins=["https://app.example.com"]) as server:
+        await server.serve_forever()
+
+asyncio.run(main())
 ```
 
-### Go (gorilla/websocket)
+Import from `websockets.asyncio`. The original implementation lives on only as the deprecated `websockets.legacy` package. The library sends keepalive pings by itself (`ping_interval`, `ping_timeout`).
+
+### Go (coder/websocket)
 
 ```go
-var upgrader = websocket.Upgrader{CheckOrigin: func(r *http.Request) bool { return true }}
-
 func handler(w http.ResponseWriter, r *http.Request) {
-    conn, _ := upgrader.Upgrade(w, r, nil)
-    defer conn.Close()
+    c, err := websocket.Accept(w, r, &websocket.AcceptOptions{
+        OriginPatterns: []string{"app.example.com"}, // same-origin only when omitted
+    })
+    if err != nil { return }
+    defer c.CloseNow()
     for {
-        mt, msg, err := conn.ReadMessage()
-        if err != nil { break }
-        conn.WriteMessage(mt, msg)
+        typ, msg, err := c.Read(r.Context())
+        if err != nil { return }
+        if err := c.Write(r.Context(), typ, msg); err != nil { return }
     }
 }
 ```
 
+`github.com/coder/websocket` is context-aware and allows concurrent writes. `gorilla/websocket` is also fine, but supports one concurrent writer only. In either library, never disable the origin check: a gorilla `CheckOrigin` that returns `true` opens the endpoint to cross-site WebSocket hijacking.
+
 ### .NET (ASP.NET Core)
 
 ```csharp
-app.UseWebSockets();
+app.UseWebSockets(new WebSocketOptions
+{
+    KeepAliveInterval = TimeSpan.FromSeconds(30), // default: 2 minutes
+    KeepAliveTimeout = TimeSpan.FromSeconds(15),  // .NET 9+: abort when no pong arrives
+    AllowedOrigins = { "https://app.example.com" }
+});
 app.Map("/ws", async context => {
-    var ws = await context.WebSockets.AcceptWebSocketAsync();
+    if (!context.WebSockets.IsWebSocketRequest)
+    {
+        context.Response.StatusCode = StatusCodes.Status400BadRequest;
+        return;
+    }
+    using var ws = await context.WebSockets.AcceptWebSocketAsync();
     var buffer = new byte[1024 * 4];
     var result = await ws.ReceiveAsync(buffer, CancellationToken.None);
     while (!result.CloseStatus.HasValue) {
-        await ws.SendAsync(buffer[..result.Count], result.MessageType, true, CancellationToken.None);
+        await ws.SendAsync(buffer[..result.Count], result.MessageType, result.EndOfMessage, CancellationToken.None);
         result = await ws.ReceiveAsync(buffer, CancellationToken.None);
     }
     await ws.CloseAsync(result.CloseStatus.Value, result.CloseStatusDescription, CancellationToken.None);
@@ -273,7 +304,10 @@ app.Map("/ws", async context => {
 
 ## bfcache
 
-Open WebSocket connections prevent pages from entering the Back/Forward Cache. Always close connections on page navigation:
+An open WebSocket can keep a page out of the back/forward cache. Close it on `pagehide` and reconnect when the page returns:
 ```javascript
-window.addEventListener("beforeunload", () => { ws.close(1001, "Page leaving"); });
+window.addEventListener("pagehide", () => ws.close(1000, "Page leaving"));
+window.addEventListener("pageshow", (e) => { if (e.persisted) connect(); });
 ```
+
+Do not pass 1001: browser code may use only 1000 or 3000-4999, and `close(1001)` throws. When the page is destroyed with the socket still open, the browser sends 1001 itself. Avoid `beforeunload` and `unload` handlers.

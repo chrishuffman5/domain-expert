@@ -14,13 +14,14 @@ const resolvers = { Post: { author: (post) => db.users.findById(post.authorId) }
 
 DataLoader batches multiple `.load(key)` calls within a single event loop tick:
 ```js
-const DataLoader = require('dataloader');
+import DataLoader from 'dataloader';
 
 function createLoaders(db) {
   return {
     users: new DataLoader(async (ids) => {
       const users = await db.users.findByIds(ids);
-      return ids.map(id => users.find(u => u.id === id) || null);
+      const byId = new Map(users.map(u => [u.id, u]));
+      return ids.map(id => byId.get(id) ?? null);
     }),
   };
 }
@@ -36,15 +37,17 @@ function createLoaders(db) {
 ### Per-Request Pattern
 
 ```js
-const server = new ApolloServer({
-  typeDefs, resolvers,
-  context: ({ req }) => ({
+const server = new ApolloServer({ typeDefs, resolvers });
+await startStandaloneServer(server, {
+  context: async ({ req }) => ({
     db,
     loaders: createLoaders(db),
-    user: verifyToken(req.headers.authorization),
+    user: await verifyToken(req.headers.authorization),
   }),
 });
 ```
+
+Since Apollo Server 4, `context` belongs to `startStandaloneServer` or `expressMiddleware`. Passing it to the `ApolloServer` constructor does nothing.
 
 ### DataLoader Options
 
@@ -67,9 +70,9 @@ Client sends hash first; server returns `PersistedQueryNotFound` if unknown; cli
 
 Benefits: reduced request payload; subsequent requests use hash via GET (CDN-cacheable).
 
-### Persisted Query Lists (PQL)
+### Trusted Documents (Persisted Query Lists)
 
-Pre-registered allowlist of operations. Only registered operations execute. Provides security (no ad-hoc injection) plus performance.
+Pre-registered allowlist of operations, usually generated at client build time. Only registered operations execute. This is the strongest protection for an API that serves only your own clients. APQ is not an allowlist: any client can register a query, so it saves bandwidth but adds no security. GraphOS Router enforces safelisting through persisted query lists.
 
 ### Apollo Client Normalized Cache
 
@@ -92,9 +95,11 @@ const client = new ApolloClient({
 - `cache-and-network`: serve cache immediately, also fetch to update
 - `network-only`: always fetch, write to cache
 - `no-cache`: always fetch, do not write to cache
-- `cache-only`: never fetch, throw on miss
+- `cache-only`: never fetch; returns partial or no data on a miss
 
 ### Optimistic UI
+
+In Apollo Client 4, import React hooks from `@apollo/client/react` instead of `@apollo/client`.
 
 ```js
 const [updateUser] = useMutation(UPDATE_USER, {
@@ -106,7 +111,7 @@ const [updateUser] = useMutation(UPDATE_USER, {
 
 ### Subgraph Ownership
 
-Each entity type should have one owning subgraph that defines `@key`. Other subgraphs extend it with `@external` and `@requires`.
+In Federation 2 any subgraph can contribute fields to an entity: it declares the type with the same `@key` and adds its fields. No `extend type` and no `@external` key field are needed; that was Federation 1. Give each *field* one owning subgraph, use `@shareable` when several resolve it, and `@external` only for fields named in `@requires` or `@provides`.
 
 ### Schema Checks in CI
 
@@ -128,7 +133,7 @@ User: {
 ### Composition Configuration
 
 ```yaml
-federation_version: =2.3.0
+federation_version: =2.15.0  # pin the exact composition version you tested; check the latest patch
 subgraphs:
   users:
     routing_url: http://users-service/graphql
@@ -146,18 +151,29 @@ new ApolloServer({ introspection: process.env.NODE_ENV !== 'production' });
 
 ### Query Depth Limiting
 
-```js
-import depthLimit from 'graphql-depth-limit';
-const server = new ApolloServer({ validationRules: [depthLimit(10)] });
-```
+Prefer what your server maintains:
+
+- GraphOS Router: `max_depth`, `max_height`, `max_aliases` and `max_root_fields` under `limits.router` in `router.yaml`. These need a GraphOS licence; `max_recursive_selections` does not
+- Apollo Server: `maxRecursiveSelections: true` stops fragment bombs (off by default); add a depth rule yourself
+- Strawberry: `QueryDepthLimiter` extension; Mercurius: `queryDepth` option; Hot Chocolate: built-in depth and cost limits
+
+For graphql-js servers, `@escape.tech/graphql-armor` bundles depth, alias and cost rules. The older `graphql-depth-limit` package (last release 2017) is unmaintained; check graphql 17 support before you use it or any other rule package.
 
 ### Query Complexity Analysis
 
 Assign cost to each field. Reject queries exceeding threshold:
 ```js
-import { createComplexityLimitRule } from 'graphql-validation-complexity';
-const rule = createComplexityLimitRule(1000);
+import { createComplexityRule, simpleEstimator } from 'graphql-query-complexity';
+const rule = createComplexityRule({
+  maximumComplexity: 1000,
+  variables: request.variables ?? {}, // from the current request
+  estimators: [simpleEstimator({ defaultComplexity: 1 })],
+});
 ```
+
+Build the rule per request, because the cost can depend on variables such as `first: $n`.
+
+`graphql-validation-complexity` has had no release since 2020; do not start with it.
 
 ### Input Validation
 
@@ -182,6 +198,18 @@ Request count alone is insufficient for GraphQL. Use complexity-based rate limit
   }]
 }
 ```
+
+### HTTP Status Codes
+
+The GraphQL over HTTP specification ties the status code to the response media type:
+
+| Case | `application/graphql-response+json` | `application/json` (legacy) |
+|---|---|---|
+| Parse, validation or variable error (no `data`) | 4xx | Often 200 |
+| Executed, with or without field errors | 2xx | 200 |
+| Server failure before execution | 5xx | 5xx |
+
+Clients should send `Accept: application/graphql-response+json, application/json;q=0.9` and still read `errors` on a 2xx response. Apollo Server returns 400 for parse, validation and variable errors.
 
 ### Error Classification with extensions.code
 
@@ -208,16 +236,22 @@ const server = new ApolloServer({
 
 ### Non-Breaking Changes
 
-- Adding fields, types, enum values
+- Adding fields and types
 - Making required arguments optional
 - Adding optional arguments
+
+### Potentially Breaking Changes
+
+- Adding an enum value, a union member or an interface implementation: old clients can receive a value they do not handle. Ask clients to code a default case first.
+- Adding a default value to an argument
 
 ### Breaking Changes (Avoid or Deprecate)
 
 - Removing fields: use `@deprecated(reason: "Use newField instead")` for 90-180 days
 - Changing field types
 - Changing argument types
-- Making optional arguments required
+- Making optional arguments required, or adding a required argument
+- Making a non-null output field nullable
 
 ### Deprecation Tracking
 
@@ -246,28 +280,34 @@ const myPlugin = {
 fastify.register(mercurius, { jit: 1 }); // enable after 1st request
 ```
 
-10-30x improvement in execution speed for hot paths.
+Helps most when execution overhead dominates, for example large lists with cheap resolvers. It does little when resolvers wait for I/O. Measure before and after.
 
 ### Response Caching
 
 ```js
 import responseCachePlugin from '@apollo/server-plugin-response-cache';
-const server = new ApolloServer({ plugins: [responseCachePlugin()] });
+const server = new ApolloServer({
+  plugins: [responseCachePlugin({
+    sessionId: async ({ request }) => request.http.headers.get('authorization') ?? null, // required to cache PRIVATE data
+  })],
+});
 ```
 
 ### Field-Level Cache Hints
 
 ```graphql
-type User @cacheControl(maxAge: 3600) {
+type User @cacheControl(maxAge: 3600, scope: PRIVATE) {
   id: ID!
-  name: String! @cacheControl(maxAge: 86400)
-  email: String! @cacheControl(maxAge: 0)
+  name: String! @cacheControl(maxAge: 86400, scope: PRIVATE)
+  email: String! @cacheControl(maxAge: 0, scope: PRIVATE)
 }
 ```
 
+Always state `scope`. Apollo Server 6 rejects a schema that leaves it out, because the implicit default was `PUBLIC`.
+
 ### Batched Queries
 
-Apollo Client supports query batching -- multiple queries in one HTTP request. Reduces connection overhead but increases response latency (waits for slowest query).
+Apollo Client supports query batching (`BatchHttpLink`) -- multiple queries in one HTTP request. Apollo Server rejects batches unless you set `allowBatchedHttpRequests: true`; cap the batch size when you do. Reduces connection overhead but increases response latency (waits for slowest query).
 
 ### Projection and Filtering (Hot Chocolate)
 
@@ -275,7 +315,7 @@ Apollo Client supports query batching -- multiple queries in one HTTP request. R
 [UseProjection]
 [UseFiltering]
 [UseSorting]
-public IQueryable<Post> GetPosts([Service] AppDbContext db) => db.Posts;
+public IQueryable<Post> GetPosts(AppDbContext db) => db.Posts;
 ```
 
-Translates GraphQL queries to efficient SQL (only selects requested columns).
+Translates GraphQL queries to efficient SQL (only selects requested columns). The attribute order matters: paging, projection, filtering, sorting. Current versions inject registered services without `[Service]`.

@@ -44,8 +44,9 @@ Multi-line `data` is concatenated: `"line one\nline two\nline three"`.
 ```http
 Content-Type: text/event-stream
 Cache-Control: no-cache
-Connection: keep-alive
 ```
+
+Do not set `Connection: keep-alive`. It is the default in HTTP/1.1 and is a forbidden connection-specific header in HTTP/2 and HTTP/3.
 
 `Cache-Control: no-cache` prevents intermediate caches from buffering. `Transfer-Encoding: chunked` is typically automatic.
 
@@ -97,7 +98,7 @@ es.close();
 
 ## Auto-Reconnection
 
-When the connection drops, the browser automatically reconnects after the `retry` interval (browser default: ~3 seconds). On reconnect, if the last event had an `id`, the browser sends:
+When the connection drops, the browser automatically reconnects after the `retry` interval (the default is implementation-defined, a few seconds). On reconnect, if the last event had an `id`, the browser sends:
 
 ```http
 Last-Event-ID: 1003
@@ -107,7 +108,7 @@ Server reads this header and replays missed events. This makes SSE inherently re
 
 ### Permanent Close
 
-Server responds with `204 No Content` to stop reconnection attempts.
+Server responds with `204 No Content` to stop reconnection attempts. In fact any status other than 200, or a wrong `Content-Type`, fails the connection for good: `readyState` becomes `CLOSED` and the browser does not retry. If a gateway can answer 502 or 503 during a deployment, detect `CLOSED` in `onerror` and create a new `EventSource` with backoff.
 
 ### Retry Interval Control
 
@@ -178,8 +179,8 @@ const decoder = new TextDecoder();
 while (true) {
   const { done, value } = await reader.read();
   if (done) break;
-  const text = decoder.decode(value);
-  // Parse SSE format manually
+  const text = decoder.decode(value, { stream: true }); // keeps split multi-byte characters intact
+  // Buffer across chunks, then parse SSE format manually
 }
 ```
 
@@ -203,8 +204,8 @@ HTTP/1.1: browsers limit to 6 connections per domain. SSE connections count towa
 | Direction | Server-to-client only | Bidirectional |
 | Transport | HTTP (standard) | TCP (after HTTP upgrade) |
 | Auto-reconnect | Built-in | Manual implementation |
-| Proxy support | Works through all proxies | Can be blocked |
+| Proxy support | Plain HTTP; watch for buffering | Upgrade can be blocked |
 | Data format | Text (UTF-8) only | Text and binary |
-| Browser connections | 6 per domain (HTTP/1.1) | 6 per domain |
-| Sticky sessions | Not needed | Required |
+| Browser connections | 6 per origin on HTTP/1.1, shared with other requests | Separate, much higher browser limit |
+| Sticky sessions | Not needed | Not needed by the protocol; one connection stays on one server |
 | Complexity | Very simple | Moderate |

@@ -8,7 +8,7 @@
 1. Check server is returning `Content-Type: text/event-stream`
 2. Verify server URL is correct and accessible
 3. Check CORS headers if cross-origin: `Access-Control-Allow-Origin` must include requesting origin
-4. Check HTTP status code -- EventSource treats non-200 as error
+4. Check HTTP status code -- any status other than 200 closes the EventSource permanently, without a retry
 5. Verify server is sending data before the connection timeout
 
 ### Connection Drops After ~60 Seconds
@@ -30,7 +30,7 @@
 
 **Steps:**
 1. Verify `readyState` is 0 (CONNECTING), not 2 (CLOSED)
-2. Check if server returned `204 No Content` (permanently closes connection)
+2. Check if the server or a gateway returned any status other than 200 (`204`, `401`, `502`, `503`): all of them close the connection permanently
 3. Check if `es.close()` was called manually
 4. Verify `retry` field is not set to an extremely high value
 5. Check browser console for CORS errors blocking reconnection
@@ -61,9 +61,9 @@ If using cookies: `Access-Control-Allow-Credentials: true` and explicit origin (
 |---|---|
 | Express (Node.js) | `res.flushHeaders()` |
 | Go net/http | Call `flusher.Flush()` after each write |
-| FastAPI/Starlette | Use `EventSourceResponse` or `StreamingResponse` |
+| FastAPI/Starlette | Use `EventSourceResponse` (built into FastAPI 0.135.0+) |
 | ASP.NET Core | `await response.Body.FlushAsync()` |
-| Nginx | `proxy_buffering off;` and `X-Accel-Buffering: no` |
+| Nginx | `proxy_buffering off;`, or an `X-Accel-Buffering: no` response header |
 | Apache | `SetEnv proxy-sendchunked 1` |
 
 ### Nginx Buffering Entire Response
@@ -86,9 +86,9 @@ res.setHeader('X-Accel-Buffering', 'no');
 **Symptom:** Events arrive in bursts instead of real-time.
 
 **Fix:**
-- Enable "streaming" in CloudFront behavior settings
 - Set `Cache-Control: no-cache` on response
-- Set `Transfer-Encoding: chunked`
+- Turn off compression for `text/event-stream` and flush after each event at the origin
+- Send keepalive comments more often than the origin response timeout (30 s default)
 - Consider bypassing CloudFront for SSE endpoints
 
 ## Reconnection Issues
@@ -122,8 +122,8 @@ app.get('/events', (req, res) => {
 **Cause:** All clients reconnect simultaneously.
 
 **Fix:** Set `retry` to a randomized value:
-```
-retry: ${5000 + Math.random() * 5000}
+```javascript
+res.write(`retry: ${5000 + Math.floor(Math.random() * 5000)}\n\n`); // digits only: a decimal value is ignored
 ```
 
 Or stagger clients by sending different retry values.

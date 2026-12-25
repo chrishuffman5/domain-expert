@@ -6,17 +6,33 @@ license: MIT
 
 # Socket.IO 4.x
 
-This skill covers Socket.IO 4.x (latest stable: 4.8.x), the real-time communication library built on Engine.IO. Socket.IO is NOT a WebSocket wrapper -- it is a higher-level protocol with its own features. It has deep knowledge of:
+This skill covers Socket.IO 4.x (latest stable: 4.8.4), the real-time communication library built on Engine.IO. Socket.IO is NOT a WebSocket wrapper -- it is a higher-level protocol with its own features. It has deep knowledge of:
 
-- Engine.IO transport layer (HTTP long-polling upgrade to WebSocket)
+- Engine.IO transport layer (HTTP long-polling, WebSocket, WebTransport)
 - Namespaces (multiplexed communication channels)
 - Rooms (server-side broadcast groups)
 - Acknowledgements and `emitWithAck` (request/response pattern)
 - Connection state recovery (v4.6+)
 - Middleware system (connection, packet, namespace)
-- Adapter system for multi-server scaling (Redis, Redis Streams, Postgres, MongoDB, Cluster)
+- Adapter system for multi-server scaling (Redis, Redis Streams, Postgres, MongoDB, Cluster, and the AWS SQS, Azure Service Bus and Google Cloud Pub/Sub adapters)
 - TypeScript event typing
 - Admin UI for monitoring
+
+## Current Versions (checked 2026-12-25)
+
+| Package | Latest |
+|---|---|
+| `socket.io` / `socket.io-client` | 4.8.4 (2026-09-25) |
+| `engine.io` | 6.6.13 |
+| `@socket.io/redis-adapter` | 8.3.0 |
+| `@socket.io/redis-streams-adapter` | 0.3.1 |
+| `@socket.io/postgres-adapter` | 0.5.0 |
+| `@socket.io/mongo-adapter` | 0.4.0 |
+| `@socket.io/cluster-adapter` | 0.3.0 |
+| `@socket.io/admin-ui` | 0.5.1 |
+
+- Always resolve `engine.io` to 6.6.13 or later (`npm ls engine.io ws`). It moves to `ws` 8.23+, which fixes a memory-exhaustion DoS. A lockfile can hold an older `engine.io` under a current `socket.io`.
+- 4.8.4 rejects regular expressions with the `g` or `y` flag for dynamic namespaces, and fixes a memory leak with timed-out acknowledgements.
 
 ## How to Approach Tasks
 
@@ -36,7 +52,7 @@ This skill covers Socket.IO 4.x (latest stable: 4.8.x), the real-time communicat
 
 ### Engine.IO Transport Layer
 
-Engine.IO always starts with HTTP long-polling, then upgrades to WebSocket. Heartbeat: server sends `ping` every 25s; client responds with `pong` within 20s.
+By default Engine.IO starts with HTTP long-polling, then upgrades to WebSocket (or WebTransport, when the server enables it). The client `transports` option changes the order. Heartbeat: server sends `ping` every 25s; client responds with `pong` within 20s.
 
 ### Key Distinction
 

@@ -16,29 +16,29 @@ Real-time communication is the right choice when data must flow from server to c
 
 ### When WebSocket is Not the Right Choice
 
-- One-way server push (SSE is simpler, auto-reconnects, works through all proxies)
+- One-way server push (SSE is simpler, auto-reconnects, plain HTTP)
 - Applications needing rooms, namespaces, or acknowledgements out of the box (use Socket.IO or SignalR)
 - Environments with restrictive corporate proxies that block WebSocket upgrade
-- When sticky sessions are unavailable and you need stateless reconnection
+- When you need stateless reconnection with replay and do not want to build it yourself
 
 ### WebSocket Characteristics
 
-- Full-duplex communication after HTTP/1.1 upgrade handshake
+- Full-duplex communication after an HTTP/1.1 upgrade handshake, or an extended CONNECT over HTTP/2 (RFC 8441) or HTTP/3 (RFC 9220)
 - Lightweight framing: text (UTF-8) or binary (ArrayBuffer) frames
 - No built-in reconnection, rooms, presence, or multiplexing
 - Masking: client-to-server always masked, server-to-client never masked
 - Close codes for clean shutdown (1000 Normal, 1001 Going Away, 1006 Abnormal)
 - `permessage-deflate` extension for per-message compression (RFC 7692)
 - Browser limit: cannot set custom headers on handshake (auth via query string or cookies)
-- Load balancers require sticky sessions or externalized state (Redis)
+- An open connection stays on one server; externalize session state (Redis) so a reconnect can land anywhere
 
 ### Key Server Implementations
 
 | Language | Library | Notes |
 |---|---|---|
-| Node.js | `ws` | Fastest, most popular, production-ready |
+| Node.js | `ws` | Widely used, also inside Socket.IO; run 8.23.2+ for the 2026 security fixes |
 | Python | `websockets` | asyncio-based, high quality |
-| Go | `gorilla/websocket`, `nhooyr.io/websocket` | gorilla is archived; nhooyr is maintained |
+| Go | `github.com/coder/websocket`, `gorilla/websocket` | coder/websocket is the successor of `nhooyr.io/websocket`; gorilla is stable with few releases |
 | .NET | ASP.NET Core WebSocket middleware | Built into Kestrel |
 | Rust | `tokio-tungstenite` | Async, Tokio ecosystem |
 | Java | Spring WebSocket, Jetty | Enterprise-grade |
@@ -47,10 +47,10 @@ Real-time communication is the right choice when data must flow from server to c
 
 ### When SSE is the Right Choice
 
-- **LLM/AI token streaming** (every major AI provider uses SSE)
+- **LLM/AI token streaming** (the OpenAI and Anthropic APIs stream over SSE)
 - **Live notification feeds** and dashboard updates (one-way server push)
 - **Log tailing** and progress events for background jobs
-- **Environments with restrictive proxies** (SSE is standard HTTP -- works everywhere)
+- **Environments with restrictive proxies** (SSE is standard HTTP, with no upgrade to block)
 - **When auto-reconnection is important** (built-in with `Last-Event-ID` resumption)
 - **Stateless server architecture** (no sticky sessions needed)
 
@@ -68,7 +68,7 @@ Real-time communication is the right choice when data must flow from server to c
 - Named events for logical multiplexing on one connection
 - `retry` field lets server control reconnection timing
 - Comment lines (`:`) for keepalive without triggering client events
-- Works through all HTTP proxies, CDNs, and firewalls (it IS HTTP)
+- Passes HTTP proxies, CDNs, and firewalls (it IS HTTP), but intermediaries can buffer it
 - HTTP/2 eliminates the 6-connection browser limit
 - Server sends `204 No Content` to permanently close stream
 - MIME type: `text/event-stream`
@@ -79,7 +79,7 @@ Real-time communication is the right choice when data must flow from server to c
 const es = new EventSource('/events');
 es.onmessage = (e) => console.log(e.data, e.lastEventId);
 es.addEventListener('custom-event', (e) => JSON.parse(e.data));
-es.onerror = (e) => { /* browser auto-reconnects */ };
+es.onerror = (e) => { /* reconnects after network drops, not after HTTP error statuses */ };
 es.close(); // manual close
 ```
 
@@ -115,8 +115,9 @@ EventSource cannot set custom headers. For authenticated SSE:
 - Transport negotiation: WebSocket (preferred) -> SSE -> Long Polling
 - Groups: broadcast to named groups of connections
 - User targeting: send to all connections of a specific user
-- Protocols: JSON (default) or MessagePack (~30-40% smaller)
-- Scale-out: Redis backplane, Azure SignalR Service, SQL Server
+- Protocols: JSON (default) or MessagePack (binary, smaller)
+- Scale-out: Redis backplane or Azure SignalR Service (other backplanes are third-party)
+- Stateful reconnect (.NET 8+) and authentication refresh (.NET 11+)
 - Azure SignalR Service: managed, serverless-compatible
 - Hubs are transient -- do NOT store state in hub properties
 - `IHubContext<T>` for sending messages from outside hubs
@@ -128,6 +129,7 @@ EventSource cannot set custom headers. For authenticated SSE:
 - JavaScript/TypeScript: `@microsoft/signalr`
 - .NET: `Microsoft.AspNetCore.SignalR.Client`
 - Java: `com.microsoft.signalr`
+- Swift: the `signalr-client-swift` package
 
 ## Socket.IO 4.x
 
@@ -149,7 +151,7 @@ EventSource cannot set custom headers. For authenticated SSE:
 
 ### Socket.IO Characteristics
 
-- Built on Engine.IO transport layer (HTTP long-polling upgrade to WebSocket)
+- Built on Engine.IO transport layer (HTTP long-polling, WebSocket, WebTransport)
 - Rooms: server-side groups for broadcast targeting
 - Namespaces: logical channel separation on one connection (multiplexing)
 - Acknowledgements: callback-based request/response pattern
@@ -166,9 +168,9 @@ EventSource cannot set custom headers. For authenticated SSE:
 | Adapter | Persistence | Recovery Support | Best For |
 |---|---|---|---|
 | In-memory | No | Yes | Single server |
-| Redis (Pub/Sub) | No | No | Multi-server, simple |
+| Redis (sharded Pub/Sub, Redis 7+) | No | No | Multi-server, simple |
 | Redis Streams | Yes | Yes | Multi-server with recovery |
-| Postgres | Partial | In progress | When Redis unavailable |
+| Postgres | Partial | No (in progress) | When Redis unavailable |
 | MongoDB | Partial | Yes (v0.3.0+) | MongoDB-centric stacks |
 
 ## Protocol Selection Matrix
@@ -178,10 +180,10 @@ EventSource cannot set custom headers. For authenticated SSE:
 | Direction | Bidirectional | Server-to-client | Bidirectional | Bidirectional |
 | Auto-reconnect | No | Yes (built-in) | Yes | Yes |
 | Rooms/groups | No (manual) | No | Yes (groups) | Yes (rooms + namespaces) |
-| Transport fallback | No | No | Yes (WS > SSE > LP) | Yes (WS > LP) |
+| Transport fallback | No | No | Yes (WS > SSE > LP) | Yes (LP, upgraded to WS or WebTransport) |
 | Proxy traversal | Problematic | Excellent | Good (fallback) | Good (fallback) |
 | Binary support | Yes | No (text only) | Yes (MessagePack) | Yes |
-| Sticky sessions | Required | Not needed | Depends on transport | Required for LP |
+| Sticky sessions | Not needed by the protocol | Not needed | Required, except WebSocket-only with SkipNegotiation or Azure SignalR Service | Required for LP |
 | Server ecosystem | All languages | All languages | .NET only | Node.js primary |
 | Managed service | Pusher, Ably | N/A | Azure SignalR Service | N/A |
 | Protocol overhead | Minimal | HTTP stream | Moderate | Moderate |
@@ -191,24 +193,23 @@ EventSource cannot set custom headers. For authenticated SSE:
 
 ### WebSocket Scaling
 
-1. Deploy behind L7 load balancer with sticky sessions (or cookie affinity)
+1. Balance new connections by least connections; use affinity only when reconnects depend on local state
 2. Externalize connection state to Redis
 3. Use pub/sub (Redis, Kafka) for cross-server message distribution
 4. Monitor: active connections per server, messages/second, connection duration
 
 ### SSE Scaling
 
-1. Stateless by design -- no sticky sessions needed
+1. No sticky sessions needed, as long as every instance can replay events
 2. Client reconnects with `Last-Event-ID`; server replays from that point
 3. Backend pub/sub distributes events to all server instances
 4. Monitor: active streams, events/second, reconnection rate
 
 ### SignalR Scaling
 
-1. Azure SignalR Service (managed, scales to 1M+ connections)
-2. Redis backplane for self-hosted (`AddStackExchangeRedis`)
-3. SQL Server backplane (lower throughput)
-4. Groups persist only while connections are active -- re-join in `OnConnectedAsync`
+1. Azure SignalR Service (managed, up to 1M connections on Premium P2)
+2. Redis backplane for self-hosted (`AddStackExchangeRedis`), in the same datacenter and still with sticky sessions
+3. Groups persist only while connections are active -- re-join in `OnConnectedAsync`
 
 ### Socket.IO Scaling
 

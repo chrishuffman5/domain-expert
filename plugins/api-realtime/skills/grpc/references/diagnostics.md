@@ -27,6 +27,18 @@ creds := credentials.NewTLS(&tls.Config{RootCAs: caCertPool})
 - TLS version mismatch
 - Proxy not supporting HTTP/2
 
+### "missing selected ALPN property"
+
+**Cause:** grpc-go 1.67+ enforces ALPN. The peer, often an old TLS-terminating proxy, did not negotiate `h2`.
+
+**Fix:** Enable HTTP/2 with ALPN `h2` on the proxy or server.
+
+### GOAWAY with "too_many_pings"
+
+**Cause:** The client keepalive `Time` is shorter than the server's `EnforcementPolicy.MinTime` (5 minutes by default).
+
+**Fix:** Raise the client interval, or lower `MinTime` on the server.
+
 ### Channel State Stuck in TRANSIENT_FAILURE
 
 **Steps:**
@@ -143,11 +155,9 @@ for { processed, err := stream.Recv(); /* ... */ }
 
 ### Stale DNS / Backend Not Removed
 
-**Fix:** Configure DNS resolver polling interval:
-```go
-resolver.SetDefaultScheme("dns")
-// DNS resolver polls periodically for changes
-```
+**Cause:** The grpc-go DNS resolver does not poll. It resolves again when a connection fails or closes, at most once every 30 seconds, so new backends stay unused while old connections are healthy.
+
+**Fix:** Set `MaxConnectionAge` (with a grace period) on the server. Clients then reconnect regularly and resolve again. Use a headless Service in Kubernetes so that DNS returns every pod.
 
 Or use xDS-based resolution with a control plane for dynamic updates.
 
@@ -170,7 +180,11 @@ http_filters:
     typed_config:
       "@type": type.googleapis.com/envoy.extensions.filters.http.cors.v3.Cors
   - name: envoy.filters.http.grpc_web
+    typed_config:
+      "@type": type.googleapis.com/envoy.extensions.filters.http.grpc_web.v3.GrpcWeb
   - name: envoy.filters.http.router
+    typed_config:
+      "@type": type.googleapis.com/envoy.extensions.filters.http.router.v3.Router
 ```
 
 ## grpcurl Diagnostics

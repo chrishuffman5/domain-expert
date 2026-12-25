@@ -150,7 +150,7 @@ public override async Task OnConnectedAsync()
 ### "An unexpected error occurred invoking 'MethodName'"
 
 This is the default sanitized error message. To see details:
-1. Enable `DetailedErrors` in development: `options.EnableDetailedErrors = true`
+1. Enable detailed errors in development: `options.EnableDetailedErrors = true`
 2. Check server logs for the actual exception
 3. Throw `HubException` to send custom error messages to client
 

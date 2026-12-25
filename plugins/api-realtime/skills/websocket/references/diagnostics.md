@@ -41,10 +41,13 @@ proxy_read_timeout 86400s;
 
 WebSocket does not use CORS headers. However, servers should validate the `Origin` header:
 ```javascript
-wss.on('connection', (ws, req) => {
+server.on('upgrade', (req, socket, head) => {
   if (!isAllowedOrigin(req.headers.origin)) {
-    ws.close(1008, "Origin not allowed");
+    socket.write('HTTP/1.1 403 Forbidden\r\n\r\n');
+    socket.destroy();
+    return;
   }
+  wss.handleUpgrade(req, socket, head, (ws) => wss.emit('connection', ws, req));
 });
 ```
 
@@ -66,7 +69,7 @@ Browser sets `Origin` automatically. Non-browser clients can set any origin.
 - Check server logs for corresponding error
 - Check proxy timeout settings
 - Implement ping/pong to detect and prevent idle timeouts
-- Check if client is closing connection on `beforeunload`
+- Check whether the client closes the connection on `pagehide`
 
 ### 1000 — Normal Closure
 
@@ -90,7 +93,7 @@ Server shutting down or browser navigating. Expected during deployments or page 
 
 **Fix:** Increase limit or split large messages into smaller chunks:
 ```javascript
-const wss = new WebSocket.Server({ maxPayload: 10 * 1024 * 1024 }); // 10MB
+const wss = new WebSocketServer({ maxPayload: 10 * 1024 * 1024 }); // 10MB
 ```
 
 ### 1011 — Internal Error
@@ -146,9 +149,9 @@ setInterval(() => {
 
 | Bottleneck | Typical Limit | Fix |
 |---|---|---|
-| File descriptors | ~65K per process | Increase `ulimit -n` |
+| File descriptors | OS limit per process | Increase `ulimit -n` |
 | Memory per connection | ~10-50KB | Minimize per-connection state |
-| CPU (message processing) | Varies | Horizontal scaling with sticky sessions |
+| CPU (message processing) | Varies | Horizontal scaling, with shared state for reconnects |
 | Network bandwidth | Varies | Compress messages, reduce payload |
 
 ## Browser DevTools Debugging
@@ -182,25 +185,25 @@ Similar to Chrome. Network tab > "WS" filter. Messages tab shows frames.
 
 **Cause:** Client requested a subprotocol but server did not accept it.
 
-**Fix:** Server must echo one of the offered subprotocols:
+**Fix:** Server must select one of the offered subprotocols. With `ws`, use `handleProtocols`; without it, `ws` selects the first one offered:
 ```javascript
-wss.on('headers', (headers, req) => {
-  const protocol = req.headers['sec-websocket-protocol'];
-  if (protocol) headers.push(`Sec-WebSocket-Protocol: ${protocol.split(',')[0].trim()}`);
+const wss = new WebSocketServer({
+  server,
+  handleProtocols: (protocols) => protocols.has('graphql-transport-ws') && 'graphql-transport-ws',
 });
 ```
 
 ### graphql-ws vs subscriptions-transport-ws
 
-Two incompatible GraphQL subscription protocols. Client and server must use the same one. `graphql-ws` is the newer standard.
+Two incompatible GraphQL subscription libraries. Client and server must use the same protocol. Use the `graphql-ws` library, whose subprotocol is `graphql-transport-ws`. The older `subscriptions-transport-ws` is abandoned and, confusingly, uses a subprotocol named `graphql-ws`.
 
 ## Load Balancing
 
 ### All Connections on One Backend
 
-**Cause:** L4 load balancer sees one TCP connection per client. With HTTP/1.1, each WebSocket connection is one TCP connection, so L4 balancing works but requires sticky sessions.
+**Cause:** Balancing happens only when a connection opens. After a backend restart or a scale-out, existing long-lived connections stay where they are, and IP hashing can map many clients behind one NAT to the same backend.
 
-**Fix:** Use sticky sessions based on cookie or IP hash. Or use L7 proxy with WebSocket awareness.
+**Fix:** Use a least-connections algorithm, drain gradually on deployment (close code 1001 or 1012), and give connections a maximum age with jitter so that clients spread again. L4 balancing works without sticky sessions, because each WebSocket is one TCP connection.
 
 ### Session Affinity Lost After Reconnect
 

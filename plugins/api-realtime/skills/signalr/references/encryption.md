@@ -13,14 +13,14 @@
 ## Transport encryption
 
 - **Client to self-hosted hub:** whatever terminates HTTPS/WSS: Kestrel/IIS use the OS stack (SChannel on Windows, OpenSSL on Linux), or a fronting proxy/LB. SignalR has no TLS settings of its own; Microsoft says only "Always use HTTPS".
-- **Client to Azure SignalR Service and app server to service:** TLS 1.2 by default, Microsoft-managed; the baseline does not mention TLS 1.3 or a minimum-TLS setting. Public network access stays on until you disable it (customer task); Private Link is supported.
+- **Client to Azure SignalR Service and app server to service:** the service supports TLS 1.2 and TLS 1.3, Microsoft-managed; TLS 1.2 is the minimum (Azure SignalR troubleshooting guide, checked 2026-12-25). Public network access stays on until you disable it (customer task); Private Link is supported.
 - **Redis backplane link:** the Learn page says nothing about TLS; enable TLS in the StackExchange.Redis connection string yourself and keep Redis in the same datacenter. Use a distinct `ChannelPrefix` per app.
 - **CORS** does not protect WebSockets; enforce origin checks separately. Allow specific origins only.
 
 ## Post-quantum status
 
 - Self-hosted: inherits the OS TLS stack. Linux OpenSSL 3.5+ offers `X25519MLKEM768` by default; Windows SChannel hybrid groups (`x25519_mlkem768`, `secp256r1_mlkem768`, `secp384r1_mlkem1024`) are TLS 1.3 only and **off by default**.
-- Azure SignalR Service: no PQC statement found; TLS 1.2 baseline means no ML-KEM hybrid (TLS 1.3 only) can be assumed [UNVERIFIED].
+- Azure SignalR Service: no PQC statement found. TLS 1.3 is available, but do not assume ML-KEM hybrid groups [UNVERIFIED].
 - Exposed regardless: RS256/ES256 JWTs and the Azure SignalR access-key-signed tokens are classical; ML-DSA JWT support in `Microsoft.IdentityModel` is not announced [UNVERIFIED].
 
 ## Actions
@@ -33,7 +33,7 @@
 
 ## Verification gaps
 
-- Azure SignalR Service TLS 1.3 support, minimum-TLS control and PQC plans: not stated in the security baseline (last updated 2025-02-25, flagged as based on MCSB v1.0).
+- Azure SignalR Service minimum-TLS control and PQC plans: not stated in the security baseline (last updated 2025-02-25, flagged as based on MCSB v1.0).
 - Redis backplane TLS: not stated on the redis-backplane page as of 2026-12-05.
 
 ## Sources
@@ -41,4 +41,5 @@
 - https://learn.microsoft.com/en-us/aspnet/core/signalr/security (fetched 2026-12-05)
 - https://learn.microsoft.com/en-us/aspnet/core/signalr/redis-backplane (fetched 2026-12-05)
 - https://learn.microsoft.com/en-us/security/benchmark/azure/baselines/azure-signalr-service-security-baseline (fetched 2026-12-05)
+- https://learn.microsoft.com/en-us/azure/azure-signalr/signalr-howto-troubleshoot-guide (checked 2026-12-25)
 - https://learn.microsoft.com/en-us/windows/win32/secauthn/tls-supported-groups-in-windows-11-24h2-and-later (verified in an earlier round via `aspnet-core`, not re-fetched)
