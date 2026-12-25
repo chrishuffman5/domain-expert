@@ -7,7 +7,7 @@ Canonical model ID: `kimi-k3`
 - Provider: Moonshot AI.
 - Family: `kimi`.
 - Role: frontier.
-- Status: Current flagship; hosted API and full model weights are available.
+- Status: Superseded by kimi-k3.1-pro (docs call K3 the previous-generation flagship); still listed as current/served in the Kimi model list; hosted API and open weights.
 - Release: 2026-07-22.
 - Availability: Kimi API; Kimi app and developer products; Hugging Face open weights.
 
@@ -37,7 +37,7 @@ Canonical model ID: `kimi-k3`
 
 - Capabilities: text, image, and video understanding; long-horizon coding; knowledge work; reasoning.
 - Context/output: 1,048,576 tokens; 2.8T total parameters and 104B activated parameters per official model card.
-- Strengths: Current flagship with open weights and hosted option; Very long context and native visual input; Designed for coding, knowledge work, and reasoning.
+- Strengths: Open weights and hosted option; Very long context and native visual input; Designed for coding, knowledge work, and reasoning.
 - Limitations: 2.8T weights impose extreme self-hosting requirements; License includes meaningful scale-based conditions; review before redistributing or hosting; Technical report details and independent evaluations should be checked before benchmark claims.
 
 > Source: https://platform.moonshot.ai/docs/guide/kimi-k3-quickstart
@@ -48,7 +48,7 @@ Canonical model ID: `kimi-k3`
 
 ## Pricing and access
 
-- Price: Kimi API launch announcement listed per 1M tokens [UNVERIFIED]: cached input $0.30, uncached input $3.00, output $15.00; check current pricing page for changes and caching terms.
+- Price: Kimi API pricing page per MTok: uncached input $3.00, output $15.00, cached input $0.30 (column order inferred from table layout); flat pricing, cache writes billed by TTL (5m/1h); batch at 60% of standard.
 - Recheck live price, account eligibility, service region, context mode and cache/peak conditions before budgeting.
 - Self-host costs are separate from hosted API rates and depend on hardware and workload.
 
@@ -99,7 +99,7 @@ Canonical model ID: `kimi-k3`
 
 ## Selection guidance
 
-Use this entry when the task matches its documented strengths: Current flagship with open weights and hosted option; Very long context and native visual input; Designed for coding, knowledge work, and reasoning. Compare other entries in the family on modality, price, reasoning, context, terms and hosting. Confirm the exact model string and live lifecycle before use.
+Use this entry when the task matches its documented strengths: Open weights and hosted option; Very long context and native visual input; Designed for coding, knowledge work, and reasoning. Compare other entries in the family on modality, price, reasoning, context, terms and hosting. Confirm the exact model string and live lifecycle before use.
 
 > Source: https://platform.moonshot.ai/docs/guide/kimi-k3-quickstart
 
@@ -120,3 +120,4 @@ Use this entry when the task matches its documented strengths: Current flagship 
 - https://huggingface.co/moonshotai/Kimi-K3
 
 Fetched: 2026-10-16
+Re-verified 2026-12-14: https://platform.moonshot.ai/docs/models, https://platform.moonshot.ai/docs/pricing/chat, https://platform.moonshot.ai/docs/guide/kimi-k3-quickstart, https://huggingface.co/moonshotai. Successor: kimi-k3.1-pro (references/versions/kimi-k3-1-pro.md).

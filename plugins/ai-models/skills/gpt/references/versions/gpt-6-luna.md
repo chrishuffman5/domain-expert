@@ -86,6 +86,16 @@ Use this model when a representative workload demonstrates that its documented s
 
 > Source: https://developers.openai.com/api/docs/models
 
+## Changes since the 2026-11-13 snapshot (re-verified 2026-12-14)
+
+- Model page ("Latest" and "Cost efficiency" badges) unchanged: $0.10 / $0.01 / $0.125 / $0.50; cutoff May 18, 2026; effort none-max (default medium); no deprecation notice.
+- Still on the 2026-12-14 models index at $0.10/$0.50; named replacement for gpt-5-nano (2026-12-11), gpt-5.4-nano and the gpt-4o/4.1 snapshots (2027-01-14).
+- Decisions API reached general availability (400 questions per request; Luna remains the only supported model) per the OpenAI decisions guide as relayed in the 2026-12-14 corpus; healthcare configuration `gpt-6-luna-healthcare` (2026-12-11).
+
+> Source: https://developers.openai.com/api/docs/models/gpt-6-luna
+> Source: https://developers.openai.com/api/docs/pricing.md
+> Source: https://developers.openai.com/api/docs/deprecations
+
 ## Sources
 
 - https://developers.openai.com/api/docs/models
@@ -98,3 +108,5 @@ Use this model when a representative workload demonstrates that its documented s
 - https://docs.cloud.google.com/vertex-ai/generative-ai/docs/partner-models/openai
 
 Fetched: 2026-11-13 UTC.
+Re-verified 2026-12-14: https://developers.openai.com/api/docs/models/gpt-6-luna, https://developers.openai.com/api/docs/pricing.md, https://developers.openai.com/api/docs/deprecations, https://developers.openai.com/api/docs/models, https://developers.openai.com/api/docs/changelog
+Re-verified 2026-12-25: https://developers.openai.com/api/docs/pricing.md, https://developers.openai.com/api/docs/deprecations, https://developers.openai.com/api/docs/models (price and lifecycle check; stored copies dated 2026-12-23/24).

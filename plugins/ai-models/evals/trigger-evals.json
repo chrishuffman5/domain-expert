@@ -4,7 +4,7 @@
     {
       "id": "amazon-nova-curation-pos",
       "skill": "amazon-nova",
-      "prompt": "We need a Bedrock voice assistant with live speech input and generated speech output. Compare Nova 2 Sonic (`us.amazon.nova-2-sonic-v1:0`) with Nova 2 Lite, and call out audio-specific limits we still need to verify.",
+      "prompt": "We need a Bedrock voice assistant with live speech input and generated speech output. Compare Nova 2.5 Sonic (`amazon.nova-2-5-sonic`) with Nova 2 Lite, and call out audio-specific limits we still need to verify.",
       "should_trigger": true
     },
     {
@@ -17,7 +17,7 @@
       "id": "claude-model-selection-positive",
       "skill": "claude",
       "should_trigger": true,
-      "prompt": "For a long-running coding agent, choose between Claude Opus 5.5, Sonnet 5.5, and Fable 5.2, and say whether we should still keep Fable 5.1. Compare exact IDs, context, price conditions, and when the expensive model is justified."
+      "prompt": "For a long-running coding agent, choose between Claude Opus 5.6, Sonnet 5.6, and Fable 5.2, and say whether we should still keep Opus 5.5. Compare exact IDs, context, price conditions, and when the expensive model is justified."
     },
     {
       "id": "claude-api-near-miss",
@@ -53,7 +53,7 @@
       "id": "gemini-model-selection-positive",
       "skill": "gemini",
       "should_trigger": true,
-      "prompt": "We need low-latency live voice plus a separate file transcription path. Compare Gemini 3.8 Live and Gemini 3.5 Transcribe by exact IDs, modality, context, and pricing unknowns."
+      "prompt": "We need low-latency live voice plus a separate file transcription path. Compare Gemini 4 Live and Gemini Transcribe 1 by exact IDs, modality, context, and pricing unknowns."
     },
     {
       "id": "gemini-gemma-near-miss",
@@ -112,7 +112,7 @@
     {
       "id": "granite-pos",
       "skill": "granite",
-      "prompt": "Evaluate IBM Granite 4.0 H Small for enterprise self-hosting. Give the canonical checkpoint ID, Apache license scope, documented serving paths, and clarify what is unknown about context and public usage.",
+      "prompt": "Evaluate IBM Granite 4.2 30B for enterprise self-hosting. Give the canonical checkpoint ID, Apache license scope, documented serving paths, and clarify what is unknown about context and public usage.",
       "should_trigger": true
     },
     {
@@ -124,7 +124,7 @@
     {
       "id": "grok-curation-pos",
       "skill": "grok",
-      "prompt": "xAI lists `grok-code-fast-1` and `grok-build-0.1`. Are these two models or an alias relationship? Compare the canonical coding identity with Grok 4.7 for repository work and long-context cost.",
+      "prompt": "xAI retired `grok-build-0.1`. Which Grok model is the coding identity now, and how do Grok 4.7 and Grok 4.3 compare for repository work and long-context cost?",
       "should_trigger": true
     },
     {
@@ -136,19 +136,19 @@
     {
       "id": "jev_system_one-pos",
       "skill": "jev",
-      "prompt": "Our ticket-routing service needs a typed queue choice and confidence from the ticket plus policy state. Should we shortlist Jev 1.14 (pinned jev-1.14.0 rather than the jev-latest alias) and what fallback should gate uncertain decisions?",
+      "prompt": "Our ticket-routing service needs a typed queue choice and confidence from the ticket plus policy state. Should we shortlist Jev 1.16 (pinned jev-1.16.0 rather than the jev-latest alias) and what fallback should gate uncertain decisions?",
       "should_trigger": true
     },
     {
       "id": "jev_system_one-near-miss",
       "skill": "jev",
-      "prompt": "I need a user-facing explanation and a code patch for this case; compare Claude Opus and GPT-6.1, not Jev. (Near-miss: another family owns this model-selection request.)",
+      "prompt": "I need a user-facing explanation and a code patch for this case; compare Claude Opus and GPT-6.2, not Jev. (Near-miss: another family owns this model-selection request.)",
       "should_trigger": false
     },
     {
       "id": "kimi-pos",
       "skill": "kimi",
-      "prompt": "We need a current Kimi choice for flagship multimodal reasoning or code-agent work; which IDs are current, and what terms apply to K3 weights?",
+      "prompt": "We need a current Kimi choice for flagship multimodal reasoning or code-agent work; which IDs are current, and what terms apply to K3.1 Pro weights?",
       "should_trigger": true
     },
     {
@@ -172,7 +172,7 @@
     {
       "id": "minimax-pos",
       "skill": "minimax",
-      "prompt": "Is MiniMax-M3 suitable for a long-context multimodal agent, and what do we know about its downloadable weights and license?",
+      "prompt": "Is MiniMax-M4 suitable for a long-context multimodal agent, and what do we know about its downloadable weights and license?",
       "should_trigger": true
     },
     {
@@ -184,7 +184,7 @@
     {
       "id": "mistral-pos",
       "skill": "mistral",
-      "prompt": "Select a downloadable Mistral checkpoint for general reasoning and coding with optional images. Compare Small 4, Ministral 3 14B, and Large 3 by canonical IDs, weight sizes versus active MoE counts, engine caveats, Apache terms, and hosted rates versus self-host cost.",
+      "prompt": "Select a downloadable Mistral checkpoint for general reasoning and coding with optional images. Compare Small 4, Ministral 3 14B, and Large 4 by canonical IDs, weight sizes versus active MoE counts, engine caveats, license terms, and hosted rates versus self-host cost.",
       "should_trigger": true
     },
     {
@@ -196,7 +196,7 @@
     {
       "id": "nemotron-pos",
       "skill": "nemotron",
-      "prompt": "Assess the exact NVIDIA Nemotron 3 Nano 30B A3B NVFP4 artifact for local agent use. Explain what the NVFP4 suffix implies, which hardware claims still require official verification, the context unknown, model license, and remote-code caution.",
+      "prompt": "Assess the exact NVIDIA Nemotron 3.5 Lightning 30B A3B NVFP4 artifact for local agent use. Explain what the NVFP4 suffix implies, which hardware claims still require official verification, the context unknown, model license, and remote-code caution.",
       "should_trigger": true
     },
     {
@@ -208,7 +208,7 @@
     {
       "id": "perplexity-decider-curation-pos",
       "skill": "perplexity-decider",
-      "prompt": "We need typed probabilities for ticket routing, not prose. Explain whether Perplexity Decider `pplx-decider-v1.1-27b` fits, what output shapes it supports, and what calibration and context unknowns matter.",
+      "prompt": "We need typed probabilities for ticket routing, not prose. Explain whether Perplexity Decider `pplx-decider-v1.3` fits, what output shapes it supports, and what calibration and context unknowns matter.",
       "should_trigger": true
     },
     {
@@ -232,7 +232,7 @@
     {
       "id": "qwen-pos",
       "skill": "qwen",
-      "prompt": "Choose between hosted Qwen Max, Flash and local Qwen3.8-27B for visual document work; compare context and license differences.",
+      "prompt": "Choose between hosted Qwen4-Max, Qwen3.8-Flash and the local Qwen4-35B-A3B checkpoint for visual document work; compare context and license differences.",
       "should_trigger": true
     },
     {
@@ -268,7 +268,7 @@
     {
       "id": "tabpfn-pos",
       "skill": "tabpfn",
-      "prompt": "We have labeled structured data for a supervised classification/regression task. Assess whether current default TabPFN-3.5 fits our row/feature scale and compare its weight license and evaluation requirements.",
+      "prompt": "We have labeled structured data for a supervised classification/regression task. Assess whether hosted TabPFN-4 or the open-weight TabPFN-3.5 fits our row/feature scale and compare the weight license and evaluation requirements.",
       "should_trigger": true
     },
     {

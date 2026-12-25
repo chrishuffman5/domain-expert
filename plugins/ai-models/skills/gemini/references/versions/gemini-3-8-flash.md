@@ -35,7 +35,7 @@ Canonical model ID: `gemini-3.8-flash`
 
 ## Price and billing conditions
 
-- Catalog price: Paid Gemini API list: $0.50/1M input and $3/1M output (standard tier, see pricing page for conditions).
+- Catalog price: Standard $0.75/1M input and $3.75/1M output through 2026-12-31, then $1.50/$7.50 from 2027-01-01 (cache $0.075 then $0.15; Batch/Flex half; Priority $1.35/$6.75 then $2.70/$13.50).
 - Treat rates as provider- and tier-specific; modality, region, cache, batch, long-context, and contract modifiers may apply. Confirm current terms before budgeting.
 
 > Source: https://ai.google.dev/gemini-api/docs/pricing.md
@@ -62,11 +62,25 @@ Canonical model ID: `gemini-3.8-flash`
 
 > Source: https://ai.google.dev/gemini-api/docs/deprecations
 
+## Changes since the 2026-11-13 snapshot (re-verified 2026-12-14)
+
+- Pricing correction: the model page now shows Standard $0.75/$3.75 through 2026-12-31 and $1.50/$7.50 from 2027-01-01; the earlier $0.50/$3 figure is no longer shown. Cache storage $0.50 per 1M tokens per hour through 2026-12-31, then $1.00.
+- Now described as the previous-generation Flash on the models page; still Stable, no deprecation notice, thinking low/medium/high (`minimal` errors), latest update September 2026, 1,048,576 input / 65,536 output, text/image/video/audio/PDF input, free tier on Standard and Priority.
+- gemini-2.5-pro requests route to gemini-3.8-flash from 2026-12-01 (changelog).
+- Knowledge cutoff not stated.
+
+> Source: https://aistudio.google.com/docs/models/gemini-3.8-flash
+> Source: https://aistudio.google.com/docs/models
+> Source: https://aistudio.google.com/docs/pricing
+
 ## Sources
 
 - https://ai.google.dev/gemini-api/docs/models/gemini-3.8-flash
 - https://ai.google.dev/gemini-api/docs/models.md
 - https://ai.google.dev/gemini-api/docs/pricing.md
 - https://ai.google.dev/gemini-api/docs/deprecations
+- https://aistudio.google.com/docs/changelog
+- https://aistudio.google.com/docs/deprecations
 
 Fetched: 2026-10-16
+Re-verified 2026-12-14: https://aistudio.google.com/docs/models/gemini-3.8-flash, https://aistudio.google.com/docs/models, https://aistudio.google.com/docs/pricing, https://aistudio.google.com/docs/changelog, https://aistudio.google.com/docs/deprecations

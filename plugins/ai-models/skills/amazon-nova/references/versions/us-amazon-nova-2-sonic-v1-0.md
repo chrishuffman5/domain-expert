@@ -1,6 +1,6 @@
 # Amazon Nova 2 Sonic (`us.amazon.nova-2-sonic-v1:0`)
 
-Status: active in the inspected Amazon Nova 2 model list. Release date: unknown in the inspected source. Canonical ID shown here is the US inference profile; `global.amazon.nova-2-sonic-v1:0` is also documented. These profile forms route to the same family model and are not separate identities.
+Status: active at the last check of its card (2026-12-14); superseded for new work by [Nova 2.5 Sonic](amazon-nova-2-5-sonic.md) (2026-10-05). Release date: Dec 2, 2025 (Bedrock model card launch date; this resolves the earlier unknown). Canonical ID shown here is the US inference profile; `global.amazon.nova-2-sonic-v1:0` is also documented. These profile forms route to the same family model and are not separate identities.
 
 ## Modality and use
 
@@ -9,6 +9,14 @@ Nova 2 Sonic is a speech/text model for voice-enabled applications. AWS lists sp
 The Nova 2 product guide describes a family-wide context ceiling up to 1M tokens and output up to 65,536 tokens, but does not state Sonic-specific audio context or duration limits in the inspected core inference page. Do not apply the family maxima blindly to an audio session. Check the current Sonic guide for audio duration, accepted codecs/sample rates, turn/session bounds and supported languages before designing around them.
 
 > Source: https://docs.aws.amazon.com/nova/latest/nova2-userguide/what-is-nova-2.html ; https://docs.aws.amazon.com/nova/latest/nova2-userguide/core-inference.html (inspected 2026-10-16)
+
+## Bedrock model card facts (2026-12-14)
+
+The Bedrock model card lists: launch date Dec 2, 2025; lifecycle Active; "EOL no sooner than" Dec 2, 2026 with a legacy period of at least 6 months; Model EOL date N/A; context 1M tokens; max output 64K. Input and output: speech and text. The only supported API is `InvokeModelWithBidirectionalStream` on `bedrock-runtime` (Invoke, Converse, Responses and Chat Completions are marked not supported). Default quota: 20 concurrent bidirectional-stream sessions per account per supported Region, not adjustable. Service tier: Standard only. Not supported on the card: Guardrails, Agents, Flows, count tokens, prompt management; response streaming and watermarking are supported. Pricing: the card gives no rate and links to Bedrock pricing.
+
+Region listing: in-Region only in us-east-1, us-west-2, eu-north-1 and ap-northeast-1. SOURCE CONFLICT: the card's Programmatic Access table lists the base model ID `amazon.nova-2-sonic-v1:0` with Geo and Global inference IDs "Not supported" and no Geo/Global region support, whereas the Nova 2 user guide core-inference page (fetched 2026-12-14) still lists `global.amazon.nova-2-sonic-v1:0` and `us.amazon.nova-2-sonic-v1:0` as model IDs. The Bedrock card is the more specific and later-dated source for Bedrock behavior, so treat `amazon.nova-2-sonic-v1:0` in one of the four listed regions as the safe call target and verify the `us.` profile in your account before relying on it. The catalog's callable ID `us.amazon.nova-2-sonic-v1:0` is retained because the user guide documents it.
+
+> Source: https://docs.aws.amazon.com/bedrock/latest/userguide/model-card-amazon-nova-2-sonic.html ; https://docs.aws.amazon.com/nova/latest/nova2-userguide/core-inference.html (inspected 2026-12-14)
 
 ## Price and availability
 
@@ -44,5 +52,8 @@ AWS documents a voice-agent use case and an Amazon Nova Sonic workshop, but did 
 
 - https://docs.aws.amazon.com/nova/latest/nova2-userguide/core-inference.html
 - https://docs.aws.amazon.com/nova/latest/nova2-userguide/what-is-nova-2.html
+- https://docs.aws.amazon.com/bedrock/latest/userguide/model-card-amazon-nova-2-sonic.html
 
 Fetched: 2026-10-16
+Re-verified 2026-12-14: https://docs.aws.amazon.com/bedrock/latest/userguide/model-card-amazon-nova-2-sonic.html ; https://docs.aws.amazon.com/nova/latest/nova2-userguide/core-inference.html ; https://docs.aws.amazon.com/nova/latest/nova2-userguide/what-is-nova-2.html
+Re-verified 2026-12-25: https://docs.aws.amazon.com/bedrock/latest/userguide/model-card-amazon-nova-2-5-sonic.html

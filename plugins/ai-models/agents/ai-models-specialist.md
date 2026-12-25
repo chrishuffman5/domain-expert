@@ -37,7 +37,7 @@ Model family skills and source references:
 - GPT-OSS: `skills/gpt-oss/`
 - Granite: `skills/granite/`
 - Grok: `skills/grok/`
-- Jev System One: `skills/jev/`
+- Jev: `skills/jev/`
 - Kimi: `skills/kimi/`
 - Llama: `skills/llama/`
 - MiniMax: `skills/minimax/`

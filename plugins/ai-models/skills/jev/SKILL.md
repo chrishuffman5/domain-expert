@@ -1,7 +1,7 @@
 ---
 name: jev
 license: MIT
-description: Select TypeSafe Jev for application-defined semantic decisions that should return constrained Choice, Score, Noul, or (1.14, beta) Box values with probability information from text or structured state. Use it for classification, rubric scoring, or proposition probability rather than generated prose. Do NOT use for Jev API/SDK/HTTP integration, provider routing, harnesses, eval infrastructure, or implementation (use ai:jev); do NOT use for open-ended writing, code, explanations, or chain-of-thought (use a generative model), or supervised prediction from labeled tabular rows (use tabpfn or tabicl).
+description: Select TypeSafe Jev for application-defined semantic decisions that should return constrained Choice, Score, Noul, or (1.14 and 1.16, beta) Box values with probability information from text or structured state. Use it for classification, rubric scoring, or proposition probability rather than generated prose. Do NOT use for Jev API/SDK/HTTP integration, provider routing, harnesses, eval infrastructure, or implementation (use ai:jev); do NOT use for open-ended writing, code, explanations, or chain-of-thought (use a generative model), or supervised prediction from labeled tabular rows (use tabpfn or tabicl).
 ---
 
 # Jev System One selection
@@ -25,7 +25,7 @@ Jev is not interchangeable with a supervised tabular model. TabPFN and TabICL ta
 | Select among named alternatives | Choice | Options can be described and the caller owns the valid set | The selected option is correct merely because it is schema-valid |
 | Grade against ordered rubric levels | Score | A rubric has clear anchors and the result is useful as an ordered score | The numeric scale is an objective measurement without validation |
 | Estimate whether a statement is true | Noul | A well-scoped proposition has a yes/no interpretation | Noul includes a separate confidence field; its probability is the uncertainty signal |
-| Locate a target in an image (1.14 only, beta) | Box | A prototype needs a normalized bounding box | Box has no not-found answer; it always returns a box |
+| Locate a target in an image (1.14 and 1.16, beta) | Box | A prototype needs a normalized bounding box | Box has no not-found answer; it always returns a box |
 
 Define valid options, score levels, and the proposition in application code. Treat these definitions as part of the product contract. A change to option wording or rubric anchors can change behavior even when the model version remains fixed.
 
@@ -40,15 +40,15 @@ Use a generative model in tandem only where it adds a distinct function: summari
 
 ## Version and lifecycle choice
 
-The catalog identity is `jev-1.14.0`, the newest release, available from October 14, 2026. TypeSafe's model page on 2026-11-13 resolves both `jev-latest` and `jev-preview` to it; the date `jev-latest` moved is undocumented. `jev-1.13.0` remains available, with 60 days notice promised before its deprecation. The aliases are lifecycle pointers rather than pinned model identities.
+The newest release is `jev-1.16.0` (2026-12-16), the first LTSafe (long-term support) model: guaranteed through at least 2028-12-16, with at least 12 months' notice before retirement. The models page (2026-12-25) resolves `jev-preview` to it, while `jev-latest` still resolves to `jev-1.14.0`; no date for that alias to move is published. `jev-1.14.0` and `jev-1.13.0` remain available with no scheduled deprecation; the 1.16 announcement says to expect deprecation notices for both "in the next month".
 
-Pin `jev-1.14.0` (or `jev-1.13.0` if it is already calibrated) for threshold calibration and regression tests; log the response model identifier. Never rely on `jev-latest` for reproducibility: the alias moves. Today `jev-latest` and `jev-preview` match because no separate preview build exists, but they can diverge again during a rollout. Box, images and long context are beta/danger-zone features even on the newest version; evaluate them offline before moving traffic.
+Pin `jev-1.16.0` for new work, after calibrating thresholds on it. Keep an existing 1.14 or 1.13 pin only while migrating: TypeSafe calls 1.16 a strict improvement for almost all uses, with workloads that have thresholds tuned to older models as the exception. Never rely on `jev-latest` or `jev-preview` for reproducibility. Box, images and long context are still danger-zone features; evaluate them offline before moving traffic.
 
-Re-check the official model page before recommending a newer version. Preserve the distinction between pinned versions and aliases in reports, dashboards, test fixtures, and change reviews. Recalibrate thresholds after a model change even if the primitive shape is unchanged.
+Re-check the official model page before recommending a newer version. Preserve the distinction between pinned versions and aliases in reports, dashboards, test fixtures, and change reviews.
 
-
-> Source: https://docs.typesafe.ai/models
-> Source: https://typesafe.ai/blog/jev-1-14
+> Source: https://docs.typesafe.ai/models.md
+> Source: https://docs.typesafe.ai/changelog.md
+> Source: https://typesafe.ai/blog/jev-1-16
 
 ## Decision quality and uncertainty
 
@@ -67,7 +67,7 @@ For Choice, compare the selected option probability with alternatives, not only 
 
 ## State and question design
 
-Supply only the state required to make the judgment. TypeSafe documents text state as a string, JSON object, or array of text values. PNG/JPEG images are accepted (beta, behind the `TypeSafe-Danger-Zone-Images: true` header), and the Box primitive returns a bounding box for a target in an image on 1.14 only. Box has no not-found answer, so pair it with a Noul and gate in code. Audio and video are not supported; transform them to reviewed text or structured fields. For production, prefer reviewed text over beta image inputs.
+Supply only the state required to make the judgment. TypeSafe documents text state as a string, JSON object, or array of text values. PNG/JPEG images are accepted (beta, behind the `TypeSafe-Danger-Zone-Images: true` header), and the Box primitive returns a bounding box for a target in an image on 1.14 and 1.16. Box has no not-found answer, so pair it with a Noul and gate in code. Audio and video are not supported; transform them to reviewed text or structured fields. For production, prefer reviewed text over beta image inputs.
 
 Use a structured state when it makes evidence and provenance clearer. Label fields, distinguish observed facts from user claims and derived values, include the relevant policy version, and avoid ambiguous nulls. Keep the original source available for audits. Do not ask the model to infer a missing fact that the application can obtain from an authoritative system.
 
@@ -92,7 +92,7 @@ English is the primary training language and TypeSafe says it currently has the 
 
 ## Operational fit and adoption
 
-The official model page lists input at $0.042 per million tokens and says output tokens are free. The same page describes organization-level rate limits, with custom or enterprise limits available. Recheck current terms and account limits during implementation planning; this skill's snapshot is not a quote or guarantee of capacity.
+The official model page lists input at $0.042 per million tokens and says output tokens are free. `jev-1.16.0` has an introductory rate of $0.021 through 2026-12-31 (UTC); budget at $0.042 from 2027-01-01. The US-only endpoint `api.us.typesafe.ai` costs 1.1 times the model rate. The same page describes organization-level rate limits, with custom or enterprise limits available. Recheck current terms and account limits during implementation planning; this skill's snapshot is not a quote or guarantee of capacity.
 
 Public model-level request volume, token volume, active-user counts, or downloads were not found in inspected official materials. TypeSafe publishes qualitative company and case-study material, but that is not comparable usage telemetry. Jev is present in the curated catalog as a requested specialist typed-decision model, not because it was measured among the globally most used models.
 
@@ -105,7 +105,7 @@ Use Jev when a typed semantic decision fits the problem and the provider's hoste
 ## Deployment decision checklist
 
 - State the decision in one sentence and name the downstream action.
-- Confirm the answer contract is Choice, Score, Noul, or (beta, 1.14 only) Box.
+- Confirm the answer contract is Choice, Score, Noul, or (beta, 1.14 and 1.16) Box.
 - List valid answer values and define unknown, insufficient, or conflicting evidence handling.
 - Identify authoritative facts and deterministic rules that must not be delegated.
 - Build a representative labeled validation sample before activation.
@@ -208,3 +208,5 @@ Read `references/encryption.md` for storage and transport encryption, PQ status,
 - TypeSafe official documentation and release material are cited in the version reference.
 
 Fetched: 2026-11-13
+Re-verified 2026-12-14: https://docs.typesafe.ai/models.md, https://docs.typesafe.ai/changelog.md; no model newer than jev-1.14.0 (PyPI typesafe-sdk 0.7.6, npm @typesafe-ai/sdk 0.7.0).
+Re-verified 2026-12-25: https://docs.typesafe.ai/models.md, https://docs.typesafe.ai/changelog.md, https://typesafe.ai/blog/jev-1-16.

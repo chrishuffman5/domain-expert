@@ -1,8 +1,8 @@
 # Mistral Small 4 119B A6B
 
-**Canonical checkpoint ID:** `mistralai/Mistral-Small-4-119B-2603`  
-**Status:** available; current open-weight hybrid model  
-**Release:** 2026-03-06  
+**Canonical checkpoint ID:** `mistralai/Mistral-Small-4-119B-2603`
+**Status:** available (GA on Mistral API); open-weight hybrid model; Mistral Large 4 is the larger current flagship
+**Release:** 2026-03-06
 **Weight license:** Apache 2.0
 
 ## Intended role and capability boundary
@@ -25,9 +25,9 @@ Treat the parameter label, quantization, or vendor context headline as insuffici
 
 Availability recorded for this identity: Hugging Face, Mistral model catalog, vLLM and compatible runtimes. The weight license is **Apache 2.0**. Weight terms do not automatically cover serving code, datasets, tokenizer assets, training data, or separate API services. Review the license text and any gated-download terms before redistribution, commercial use, or derivative training.
 
-Pricing: Mistral API: $0.15/M input, $0.015/M cached input, $0.60/M output (USD; provider-hosted standard tier, subject to price changes); self-host cost varies.
+Pricing: Mistral API: $0.15/M input, $0.6/M output (USD; docs pages list no cached-input price; previously recorded $0.015/M cached input); self-host cost varies.
 
-> Source: https://docs.mistral.ai/models/mistral-small-4-0-26-03, https://huggingface.co/mistralai/Mistral-Small-4-119B-2603, https://huggingface.co/collections/mistralai/mistral-small-4, https://docs.mistral.ai/inference/pricing
+> Source: https://docs.mistral.ai/models/mistral-small-4-0-26-03, https://huggingface.co/mistralai/Mistral-Small-4-119B-2603, https://docs.mistral.ai/getting-started/models/models_overview/, https://docs.mistral.ai/inference/pricing
 
 ## Adoption evidence and interpretation
 
@@ -43,13 +43,15 @@ Official Mistral HF collection showed 74.9K downloads and 452 likes on the main 
 
 Start with a workload-specific evaluation. Pin the exact checkpoint revision and use representative prompt lengths, modalities, output formats and concurrency. Compare the selected weight artifact with alternatives under the same runtime and quality criteria. A hosted API price, where one is listed, is a provider service price and does not estimate self-hosted total cost.
 
-> Source: https://docs.mistral.ai/models/mistral-small-4-0-26-03 ; https://huggingface.co/mistralai/Mistral-Small-4-119B-2603 ; https://huggingface.co/collections/mistralai/mistral-small-4 ; https://docs.mistral.ai/inference/pricing
+> Source: https://docs.mistral.ai/models/mistral-small-4-0-26-03 ; https://huggingface.co/mistralai/Mistral-Small-4-119B-2603 ; https://docs.mistral.ai/getting-started/models/models_overview/ ; https://docs.mistral.ai/inference/pricing
 
 ## Sources
 
 - https://docs.mistral.ai/models/mistral-small-4-0-26-03
 - https://huggingface.co/mistralai/Mistral-Small-4-119B-2603
-- https://huggingface.co/collections/mistralai/mistral-small-4
+- https://docs.mistral.ai/getting-started/models/models_overview/
 - https://docs.mistral.ai/inference/pricing
 
 Fetched: 2026-10-16
+Re-verified 2026-12-14: https://docs.mistral.ai/models/mistral-small-4-0-26-03, https://huggingface.co/mistralai/Mistral-Small-4-119B-2603, https://docs.mistral.ai/getting-started/models/models_overview/, https://docs.mistral.ai/inference/pricing
+Re-verified 2026-12-25: https://docs.mistral.ai/getting-started/models/models_overview/ ; https://docs.mistral.ai/inference/pricing

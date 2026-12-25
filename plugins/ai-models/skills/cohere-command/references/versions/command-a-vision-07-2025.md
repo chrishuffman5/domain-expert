@@ -38,3 +38,4 @@ Cohere did not publish model-level usage or download data in the inspected Visio
 - https://docs.cohere.com/docs/models
 
 Fetched: 2026-10-16
+Re-verified 2026-12-14: https://docs.cohere.com/docs/command-a-vision ; https://docs.cohere.com/docs/models (128k context, 8k max output, status Live) ; https://docs.cohere.com/docs/deprecations (not mentioned)

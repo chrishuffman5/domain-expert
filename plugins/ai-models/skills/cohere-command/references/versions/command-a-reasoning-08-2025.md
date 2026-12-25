@@ -37,3 +37,4 @@ No model-specific usage or download metric was published by Cohere in the inspec
 - https://docs.cohere.com/changelog/2025-08-21-command-a-reasoning
 
 Fetched: 2026-10-16
+Re-verified 2026-12-14: https://docs.cohere.com/docs/command-a-reasoning ; https://docs.cohere.com/docs/models ; https://docs.cohere.com/docs/deprecations (no deprecation listed; the page recommends this model as a replacement for retired Aya models) ; the model page still states no output limit, price or license; the models page gives 256k context and 32k max output, status Live

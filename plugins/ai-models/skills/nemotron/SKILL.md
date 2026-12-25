@@ -1,12 +1,27 @@
 ---
 name: nemotron
-description: "Evaluate NVIDIA Nemotron open-weight models for agentic, reasoning, or NVIDIA-stack deployment, including the selected Nemotron 3 Nano NVFP4 checkpoint. Use for exact Nemotron IDs, NVFP4 caveats, NVIDIA Nemotron Open Model License, or model-card-supported serving guidance. Do NOT use for AI fine-tuning/training, generic model API/SDK mechanics, agent harness/tool integration, inference routing, or evaluation infrastructure; use the `ai` skill. Do NOT use for Gemma, Llama, Mistral, Granite, or Phi models; use their family skills."
+description: "Evaluate NVIDIA Nemotron open-weight models for agentic, reasoning, or NVIDIA-stack deployment, including the selected Nemotron 3.5 Lightning 30B A3B, Nemotron 3.5 Super VL 120B A12B and Nemotron 3 Nano NVFP4 checkpoints and the Nemotron 3.5 Decision 8B decision model. Use for Nemotron 3.5 tier choice (Lightning, Super, Bolt, Ultra), OpenMDW license, exact Nemotron IDs, NVFP4 caveats, NVIDIA Nemotron Open Model License, or model-card-supported serving guidance. Do NOT use for AI fine-tuning/training, generic model API/SDK mechanics, agent harness/tool integration, inference routing, or evaluation infrastructure; use the `ai` skill. Do NOT use for Gemma, Llama, Mistral, Granite, or Phi models; use their family skills."
 license: MIT
 ---
 
 # NVIDIA Nemotron
 
-This skill covers the catalogued `nvidia/NVIDIA-Nemotron-3-Nano-30B-A3B-NVFP4` artifact. The catalog selects a single quantized precision variant. Its exact suffix matters: NVFP4 is not an alias for BF16, FP8, another checkpoint, or a hosted NVIDIA service.
+This skill covers four catalogued artifacts: `nvidia/NVIDIA-Nemotron-3.5-Lightning-30B-A3B-NVFP4`, `nvidia/NVIDIA-Nemotron-3.5-Super-VL-120B-A12B-NVFP4`, the decision model `nvidia/NVIDIA-Nemotron-3.5-Decision-8B-BF16` and the older `nvidia/NVIDIA-Nemotron-3-Nano-30B-A3B-NVFP4`. Exact suffixes matter: NVFP4 is not an alias for BF16, FP8, another checkpoint, or a hosted NVIDIA service.
+
+## Choose a Nemotron tier (checked 2026-12-25)
+
+NVIDIA's developer page lists tiers Nano, Super, Ultra, Lightning and Bolt, with Nemotron 3.5 Lightning 30B A3B and Nemotron 3.5 Super VL 120B A12B as its 3.5 generative models. Its Ultra model is still Nemotron 3 Ultra 550B; no Nemotron 3.5 Ultra was found. Ultra is `nvidia/NVIDIA-Nemotron-3-Ultra-550B-A55B-*` and Bolt (for example `NVIDIA-Nemotron-3.5-Bolt-74B-A9B-24GB`, a 2-bit 24GB build compressed from the Super VL parent) exist on Hugging Face but are not catalogued; the NVIDIA page names no Bolt model.
+
+| Checkpoint | Choose it when | Main caveat |
+|---|---|---|
+| `nvidia/NVIDIA-Nemotron-3.5-Lightning-30B-A3B-NVFP4` | Default pick: sub-agent workhorse or local text reasoning on one H100 or DGX Spark; 30B total / 3B active hybrid, up to 1M tokens, released 2026-08-11 | Text only; FP4 is native only on Blackwell (Ampere uses W4A16) |
+| `nvidia/NVIDIA-Nemotron-3.5-Super-VL-120B-A12B-NVFP4` | You need text+image+video (mp4 up to 2 min) agentic reasoning at 120B total / 12B active, up to 1M tokens, released 2026-10-15 | Needs 1x DGX Spark/RTX PRO 6000/H200, 2x H100 or 1x GB200; quantization hurt some agentic evals (WebVoyager 66.31 vs 77.72 BF16) |
+| `nvidia/NVIDIA-Nemotron-3.5-Decision-8B-BF16` | Typed `choice`, `noul` and `score` decisions over text or JSON state, 8.49B parameters, released 2026-12-15; an NVFP4 variant is recommended on Blackwell | Not a chat model; 131,072 tokens per read, longer inputs rejected; confidence is not a calibrated probability |
+| `nvidia/NVIDIA-Nemotron-3-Nano-30B-A3B-NVFP4` | You already run the Nano generation (card date 2026-01-28; 1M tokens, 256K HF default) | Prior generation; license is the NVIDIA Nemotron Open Model License, not OpenMDW |
+
+For Decision 8B, compare against the `jev` and `perplexity-decider` skills on your own labeled set. The 3.5 checkpoints use the OpenMDW License Agreement 1.1 (per their cards); Nano uses the NVIDIA Nemotron Open Model License. Review each license file; do not generalize between them. The Lightning card does not state its relation to Nano or other tiers, so treat "Lightning succeeds Nano" as an inference from size and date, not a vendor statement. Vendor benchmark tables (for example the Bolt card shows Bolt IQ2 beating Lightning BF16 on most tests) are not independent. On 2026-12-14 the HF API listed 696,204 downloads for the Lightning repo, 105,505 for Super VL NVFP4 and the Nano card showed 675,754 last month with 181 likes; these are HF proxies.
+
+> Source: https://developer.nvidia.com/nemotron ; https://huggingface.co/nvidia/NVIDIA-Nemotron-3.5-Lightning-30B-A3B-NVFP4 ; https://huggingface.co/nvidia/NVIDIA-Nemotron-3.5-Super-VL-120B-A12B-NVFP4 ; https://huggingface.co/nvidia/NVIDIA-Nemotron-3.5-Bolt-74B-A9B-24GB ; https://huggingface.co/nvidia/NVIDIA-Nemotron-3.5-Decision-8B-BF16
 
 ## When to evaluate Nemotron 3 Nano
 
@@ -22,7 +37,7 @@ Choose a different precision artifact only after checking its exact ID, model ca
 
 The canonical selected ID is `nvidia/NVIDIA-Nemotron-3-Nano-30B-A3B-NVFP4`. Preserve exact capitalization and the NVFP4 suffix when describing or loading the artifact.
 
-The catalog records status as available and release month as 2025-12. It does not record a numeric usable context limit because the inspected excerpts were insufficient to verify one. Keep the limit unknown unless the pinned card and config for this exact artifact provide it.
+The catalog records status as available (prior generation) and the card release date as 2026-01-28 (the Hugging Face repository was created 2025-12-20; the earlier snapshot recorded 2025-12). The card states up to 1M tokens with a 256K default in the Hugging Face configuration because larger contexts need more VRAM; verify the pinned config.
 
 The model card discusses long-context tests. That is not itself a numeric maximum or a guarantee that every serving stack accepts the same length. Read the exact config and engine documentation before setting prompt budgets. Test quality at the intended length.
 
@@ -70,7 +85,7 @@ Good evaluation tasks include multi-step text instructions, tool selection with 
 
 The catalog has no official hosted API price for this weight artifact. Self-hosted total cost depends on hardware, power, quantization, memory utilization, staffing, and runtime. Do not invent a token price from a hosted service listing or calculate one from parameter count alone.
 
-Numeric context and adoption remain explicit evidence gaps. The recorded 190 likes and 12 discussions on the official NVFP4 Hugging Face card at retrieval are small platform interest/community signals, not active usage volume. No usage or download count was established in this snapshot.
+The Nano card states up to 1M tokens (256K default configuration). Its download and like counts are platform interest signals, not active usage volume.
 
 > Source: https://build.nvidia.com/nvidia/nemotron-3-nano-30b-a3b/modelcard ; https://huggingface.co/nvidia/NVIDIA-Nemotron-3-Nano-30B-A3B-NVFP4 ; https://huggingface.co/nvidia/NVIDIA-Nemotron-3-Nano-30B-A3B-FP8
 
@@ -151,9 +166,9 @@ Test prompt injection from user text, retrieved documents, and tool outputs. The
 
 ## Decision record for adoption
 
-The current catalog records 190 card likes and 12 discussions on the selected official Hugging Face NVFP4 card as of 2026-10-16. These are visible community-interest signals. They do not establish download volume, active installations, production use, or model quality.
+The Nano card showed 675,754 downloads last month and 181 likes on 2026-12-14. These are visible community-interest signals. They do not establish active installations, production use, or model quality.
 
-No comparable public per-model inference volume was captured. Keep adoption marked as this card-level signal, not “widely adopted.” If updated counts become available, record the date and preserve the same scope. Avoid comparing likes or discussions with Hugging Face downloads or API tokens as a single number.
+No comparable public per-model inference volume was captured. Keep adoption marked as this card-level signal, not “widely adopted.” If updated counts become available, record the date and preserve the same scope. Avoid combining likes, downloads or API tokens into a single number.
 
 The official card lists documented serving implementations and supplies commands. Compatibility is a practical availability signal, but is not a popularity measure.
 
@@ -219,7 +234,7 @@ Read `references/encryption.md` for storage and transport encryption, PQ status,
 
 ## Version note
 
-Load `references/versions/nvidia-nemotron-3-nano-30b-a3b-nvfp4.md` before using the selected model's exact license, status, release month, context unknown, deployment source, or adoption signal. The note lists all cataloged source URLs.
+Load `references/versions/nvidia-nemotron-3-5-lightning-30b-a3b-nvfp4.md`, `references/versions/nvidia-nemotron-3-5-super-vl-120b-a12b-nvfp4.md` `references/versions/nvidia-nemotron-3-5-decision-8b-bf16.md` or `references/versions/nvidia-nemotron-3-nano-30b-a3b-nvfp4.md` before using a model's exact license, status, release date, context, deployment source, or adoption signal. The note lists all cataloged source URLs.
 
 ## Operational readiness
 
@@ -240,3 +255,5 @@ Treat each precision change as a separate validation step.
 - https://huggingface.co/nvidia/NVIDIA-Nemotron-3-Nano-30B-A3B-FP8
 
 Fetched: 2026-10-16
+Re-verified 2026-12-14: https://developer.nvidia.com/nemotron, https://huggingface.co/nvidia/NVIDIA-Nemotron-3.5-Lightning-30B-A3B-NVFP4, https://huggingface.co/nvidia/NVIDIA-Nemotron-3.5-Super-VL-120B-A12B-NVFP4, https://huggingface.co/nvidia/NVIDIA-Nemotron-3.5-Bolt-74B-A9B-24GB, https://huggingface.co/nvidia/NVIDIA-Nemotron-3-Nano-30B-A3B-NVFP4 (build.nvidia.com model page for Lightning returned 404)
+Re-verified 2026-12-25: https://developer.nvidia.com/nemotron (stored copy of 2026-12-25), https://huggingface.co/nvidia/NVIDIA-Nemotron-3.5-Decision-8B-BF16 (stored copy of 2026-12-21). Other checkpoint cards were not reopened.

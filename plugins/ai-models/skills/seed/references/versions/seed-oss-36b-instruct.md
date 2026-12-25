@@ -109,3 +109,4 @@ Use this entry when the task matches its documented strengths: Instruction-tuned
 - https://huggingface.co/ByteDance-Seed/Seed-OSS-36B-Instruct
 
 Fetched: 2026-10-16
+Re-verified 2026-12-14: https://huggingface.co/ByteDance-Seed (org page lists Seed-OSS-36B-Instruct among recently updated models; no newer open-weight Seed release found)
