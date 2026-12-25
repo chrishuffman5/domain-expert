@@ -8,11 +8,12 @@ license: MIT
 
 This skill covers Fivetran, the fully managed Extract-Load (EL) platform that automates data movement from source systems to cloud destinations. Fivetran is a managed SaaS service with no user-facing version numbers -- all accounts run the latest platform release. It provides deep knowledge of:
 
-- Connector ecosystem (700+ pre-built connectors: Standard, Lite, Partner-Built, Custom SDK, HVA)
+- Connector ecosystem (750+ pre-built connectors: Standard, Lite, Partner-Built, Custom SDK, HVA)
 - Sync modes (full historical, incremental via cursor/API/CDC, soft delete, history mode, live mode)
 - Change Data Capture (log-based CDC for all major databases, HVR-derived HVA engine)
 - Schema management (automatic detection, net-additive vs live updating, data type promotion)
 - Transformations (Quickstart data models, SQL transformations, dbt Core orchestration, dbt Cloud integration)
+- Activations (reverse ETL, formerly Census)
 - Deployment models (SaaS, Hybrid Deployment, High-Volume Agent)
 - Infrastructure as Code (REST API, Terraform provider, Postman collections)
 - Cost optimization (MAR management, connector consolidation, sync frequency tuning)
@@ -79,7 +80,7 @@ When you receive a request:
 
 ### Connector Ecosystem
 
-Fivetran provides **700+ pre-built connectors** -- the largest catalog in the managed EL market:
+Fivetran provides **750+ pre-built connectors** -- the largest catalog in the managed EL market:
 
 | Category | Count | Examples |
 |---|---|---|
@@ -144,7 +145,7 @@ Log-based CDC captures all changes with near-zero source performance impact.
 |---|---|---|---|
 | **Quickstart Data Models** | Zero-code | No (Fivetran-maintained dbt models) | After sync or fixed schedule |
 | **SQL Transformations** | Low | No | After sync or fixed schedule |
-| **dbt Core Orchestration** | Medium-High | Yes (v1.9.10+ / v1.10.11+) | Triggered by Fivetran after sync |
+| **Transformations for dbt** | Medium-High | Yes (new projects 1.10.20+) | Triggered by Fivetran after sync |
 | **dbt Cloud Integration** | Medium-High | Yes (dbt Cloud) | Triggered by Fivetran after sync |
 
 **Quickstart Data Models** are pre-built, Fivetran-maintained dbt models that convert raw connector output into analytics-ready tables. Available for Salesforce, HubSpot, Stripe, Shopify, Google Ads, Jira, and many more. Zero SQL required.
@@ -153,18 +154,20 @@ Log-based CDC captures all changes with near-zero source performance impact.
 
 **Monthly Active Rows (MAR)**: Distinct primary keys synced per connector per month. A row is counted once regardless of how many times it syncs in the month. Since March 2025, MAR is calculated per connection (not across the account).
 
+Since January 1, 2026 for pay-as-you-go accounts (annual contracts at renewal), source deletes count toward paid MAR, and in history mode every insert and update, including repeated updates, counts. Activations (formerly Census) is billed by MAR since February 2026.
+
 | Plan | Min Sync Frequency | Key Features |
 |---|---|---|
-| Free | 5 minutes | 500K MAR, all Standard features |
+| Free | 5 minutes | 500K MAR, 3,500 activation MAR, 5,000 model runs, Standard features |
 | Standard | 5 minutes | Pay-as-you-go, core features |
-| Enterprise | 1 minute | Private networking, advanced security |
+| Enterprise | 1 minute | Enterprise database and HVA connectors, Hybrid Deployment, private networking |
 | Business Critical | 1 minute | Customer-managed KMS, HIPAA, dedicated support |
 
-Base charge: $5/connection/month (1 to 1M MAR). Transformations: 5,000 model runs free/month.
+Base charge: pay-as-you-go $5 minimum per connection with 1 to 1M MAR (not on Free); annual contracts have a $12,000 minimum. Transformations: 5,000 model runs free/month.
 
 ### Fivetran + dbt Labs Merger
 
-In October 2025, Fivetran and dbt Labs announced an all-stock merger. The combined entity approaches $600M ARR and aims to build a unified open data infrastructure platform spanning extraction, loading, and transformation.
+The all-stock merger announced in October 2025 closed on June 1, 2026. The company operates as Fivetran (CEO George Fraser, President Tristan Handy) and spans extraction, loading, transformation (dbt), and Activations.
 
 ## Anti-Patterns
 
@@ -185,12 +188,12 @@ Full CRUD for connectors, destinations, users, groups, schemas, and transformati
 
 ```bash
 # Trigger a sync
-curl -X POST https://api.fivetran.com/v1/connectors/{connector_id}/force \
-  -H "Authorization: Bearer $FIVETRAN_API_KEY"
+curl -X POST https://api.fivetran.com/v1/connections/{connection_id}/force \
+  -u "$FIVETRAN_API_KEY:$FIVETRAN_API_SECRET"
 
 # Check connector status
-curl https://api.fivetran.com/v1/connectors/{connector_id} \
-  -H "Authorization: Bearer $FIVETRAN_API_KEY"
+curl https://api.fivetran.com/v1/connections/{connection_id} \
+  -u "$FIVETRAN_API_KEY:$FIVETRAN_API_SECRET"
 ```
 
 ### Terraform Provider
@@ -201,13 +204,19 @@ Official HashiCorp-verified provider: `fivetran/terraform-provider-fivetran`. Ma
 resource "fivetran_connector" "salesforce" {
   group_id         = fivetran_group.default.id
   service          = "salesforce"
-  sync_frequency   = 15
   destination_schema {
     name = "raw_salesforce"
   }
   config {
     # connector-specific configuration
   }
+}
+
+# The connector is created paused; schedule and unpause it here
+resource "fivetran_connector_schedule" "salesforce" {
+  connector_id   = fivetran_connector.salesforce.id
+  sync_frequency = "15"
+  paused         = false
 }
 ```
 

@@ -93,7 +93,8 @@ Monthly Active Rows (MAR) is the primary cost driver. Key strategies:
 2. **Reduce sync frequency for low-priority data** -- Fewer syncs can reduce MAR if change rates are low relative to sync intervals.
 3. **Understand per-connection MAR** -- Since March 2025, MAR is calculated per connection. A row synced in two different connectors counts twice.
 4. **Audit MAR consumption regularly** -- Use the Fivetran dashboard to identify connectors consuming the most MAR. Investigate outliers.
-5. **Use incremental sync wherever possible** -- Full-refresh tables re-sync all rows every cycle, dramatically inflating MAR.
+5. **Account for deletes and history mode** -- Deletes count toward paid MAR, and history mode bills repeated updates; use soft delete or live mode where history is not needed.
+6. **Use incremental sync wherever possible** -- Full-refresh tables re-sync all rows every cycle, dramatically inflating MAR.
 
 ### Historical Sync Management
 
@@ -173,7 +174,7 @@ HAVING minutes_behind > 60;
 - Connect Git repository to Fivetran
 - Configure connectors to trigger dbt runs after sync
 - Monitor dbt status in Fivetran dashboard
-- Supports dbt Core v1.9.10+ and v1.10.11+
+- New projects require dbt 1.10.20 or later
 
 ### Pattern 3: dbt Cloud Trigger
 

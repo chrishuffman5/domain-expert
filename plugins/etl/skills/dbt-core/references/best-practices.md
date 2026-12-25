@@ -165,11 +165,13 @@ columns:
   - name: order_id
     data_tests:
       - unique:
-          severity: error
+          config:
+            severity: error
       - not_null:
-          severity: warn
-          warn_if: ">10"
-          error_if: ">100"
+          config:
+            severity: error
+            warn_if: ">10"
+            error_if: ">100"
 ```
 
 **Storing failures** for investigation:
@@ -356,6 +358,7 @@ select * from final
 - **SQLFluff**: Primary SQL linter with Jinja support, 60+ built-in rules
 - **sqlfmt**: Opinionated SQL formatter
 - Configure via `.sqlfluff` file in project root
+- On dbt v2, use the built-in `dbt lint` (reads `.sqlfluff`); SQLFluff is not natively compatible with v2
 - Integrate into CI for automated style enforcement:
   ```bash
   sqlfluff lint models/ --dialect snowflake

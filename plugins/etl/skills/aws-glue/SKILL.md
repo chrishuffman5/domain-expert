@@ -6,16 +6,16 @@ license: MIT
 
 # AWS Glue
 
-This skill covers AWS Glue, Amazon's fully managed, serverless data integration service. AWS Glue is a managed service -- the runtime evolves through versioned releases (current: Glue 5.1 with Spark 3.5.6). It provides deep knowledge of:
+This skill covers AWS Glue, Amazon's fully managed, serverless data integration service. AWS Glue is a managed service -- the runtime evolves through versioned releases (current: Glue 6.1 with Spark 4.1.3; jobs created without a version get 6.0). It provides deep knowledge of:
 
 - Data Catalog (centralized Hive-compatible metadata repository, databases, tables, partitions, connections)
 - Crawlers and classifiers (automated schema discovery, format detection, catalog population)
-- ETL engine (Spark-based with DynamicFrame extensions, Ray-based for distributed Python, Python Shell for lightweight tasks)
+- ETL engine (Spark-based with DynamicFrame extensions, Ray-based for distributed Python (closed to new customers), Python Shell for lightweight tasks)
 - Glue Studio (visual ETL authoring, data preview, data quality transforms, DataBrew recipe integration)
 - Job system (DPU/worker types, job bookmarks, triggers, workflows, EventBridge integration)
 - Data Quality (DQDL rule language, ML-powered anomaly detection, auto-recommendation)
 - Streaming ETL (Spark Structured Streaming from Kinesis/Kafka/MSK)
-- Open table formats (Iceberg, Hudi, Delta Lake with Glue 5.x native support)
+- Open table formats (Iceberg, Hudi, Delta Lake with native support in Glue 5.x and 6.x)
 - Cost optimization (Auto Scaling, Flex execution, worker right-sizing, pushdown predicates)
 
 ## How to Approach Tasks
@@ -30,8 +30,8 @@ When you receive a request:
 
 2. **Gather context** -- Determine:
    - What type of job? (batch ETL, streaming, data quality, crawling)
-   - What Glue version? (5.1 current, 4.0 common, older versions)
-   - What worker type? (G.1X, G.2X, G.4X, R-series, Z.2X for Ray)
+   - What Glue version? (6.1 current, 6.0 default, 5.x and 4.0 still common; 2.0 and older reached end of life 2026-04-01)
+   - What worker type? (G.1X, G.2X, G.4X, R-series, `.GRAVITON` variants on 6.0+, Z.2X for Ray)
    - What data format and volume? (Parquet, CSV, JSON, small files problem)
    - Is this on S3, JDBC, or streaming from Kinesis/Kafka?
 
@@ -93,17 +93,19 @@ Crawlers can run on-demand, on a cron schedule, or event-driven via EventBridge.
 
 **Spark Runtime** (primary): Managed Apache Spark with DynamicFrame extensions. DynamicFrames handle schema inconsistencies (mixed types in the same column) without upfront schema definition. They integrate with the Data Catalog and support Glue-specific features like job bookmarks and `groupFiles`.
 
-**Current runtime (Glue 5.1)**: Spark 3.5.6, Python 3.11, Scala 2.12.18, Java 17. Iceberg format v3 support, S3A default connector, fine-grained Lake Formation access control.
+**Current runtime (Glue 6.1)**: Spark 4.1.3, Python 3.14, Scala 2.13.17, Java 17. New Spark jobs created without a `WorkerType` run on Graviton (`G.1X.GRAVITON`), so rebuild x86 native libraries for arm64 or set an x86 worker type.
 
-**Ray Runtime**: Distributed Python via Ray.io for non-Spark workloads (pandas, NumPy, scikit-learn at scale). Uses Z.2X workers.
+**Upgrading from 5.x**: Always retest before moving to 6.x. EMRFS and AWS SDK for Java v1 are removed, Scala moves to 2.13, ANSI mode is on by default, `SQLContext` is gone, and `getResolvedOptions` no longer accepts abbreviated argument names.
 
-**Python Shell**: Single-node Python for lightweight tasks (1 DPU max).
+**Ray Runtime**: Distributed Python via Ray.io for non-Spark workloads (pandas, NumPy, scikit-learn at scale). Uses Z.2X workers. Closed to new customers since April 30, 2026; never propose it for a new account (AWS recommends Ray on Amazon EKS with KubeRay).
+
+**Python Shell**: Single-node Python for lightweight tasks (0.0625 DPU by default, or 1 DPU).
 
 ### Worker Types
 
 | Worker | DPU | vCPU | Memory | Use Case |
 |---|---|---|---|---|
-| G.025X | 0.25 | 2 | 4 GB | Python Shell |
+| G.025X | 0.25 | 2 | 4 GB | Low-volume streaming (3.0+) |
 | G.1X | 1 | 4 | 16 GB | General-purpose ETL |
 | G.2X | 2 | 8 | 32 GB | Memory-intensive transforms |
 | G.4X | 4 | 16 | 64 GB | Large dataset processing |
@@ -114,7 +116,7 @@ Crawlers can run on-demand, on a cron schedule, or event-driven via EventBridge.
 
 **Auto Scaling** (Glue 3.0+): Dynamically adjusts worker count based on workload parallelism. Set max workers; Glue optimizes per stage.
 
-**Flex Execution**: 34% cost reduction ($0.29/DPU-hr vs $0.44) for non-urgent batch jobs that can tolerate delayed start times.
+**Flex Execution**: 34% cost reduction ($0.29/DPU-hr vs $0.44) for non-urgent batch jobs that can tolerate delayed start times. Glue 3.0+ Spark batch jobs on G.1X or G.2X only.
 
 ### Job Bookmarks
 
@@ -179,9 +181,12 @@ Built on Spark Structured Streaming:
 | Interactive Sessions | DPU-hour | $0.44 |
 | Data Catalog Storage | Per 100K objects/month | $1.00 (first 1M free) |
 | Crawlers | DPU-hour | $0.44 |
-| DataBrew | Node-hour | $0.48 |
+| DataBrew jobs | Node-hour | $0.48 |
+| DataBrew interactive sessions | 30-minute session | $1.00 |
 
-Billing: per-second with 1-minute minimum (Glue 3.0+), 10-minute minimum (Glue 2.0).
+Billing: per-second with 1-minute minimum (Glue 2.0+).
+
+AWS announced a 30% lower price with Glue 6.0, and up to 40% lower cost on 6.1 (Graviton) than on 6.0 x86. Always read the rate for the job's Glue version on the pricing page (https://aws.amazon.com/glue/pricing/) before estimating 6.x cost.
 
 ## Anti-Patterns
 
@@ -222,7 +227,7 @@ Cite and fetch only these domains for AWS Glue; anything else needs owner vettin
 
 ## Post-Quantum Cryptography (PQC)
 
-As of 2026-12-05, AWS Glue's encryption and connection docs make no PQC statement. AWS service endpoints (KMS, Secrets Manager, ACM) accept hybrid ML-KEM, but PQ is only negotiated when the client offers it. Glue 5.1 runs Spark on Java 17, whose JSSE has no hybrid TLS (JDK hybrid TLS is on by default in JDK 27+ and 25.0.5+ (JEP 527)), so JDBC and Spark-to-endpoint legs are classical unless the client is the Java SDK v2 CRT client (2.35.11+).
+As of 2026-12-05, AWS Glue's encryption and connection docs make no PQC statement. AWS service endpoints (KMS, Secrets Manager, ACM) accept hybrid ML-KEM, but PQ is only negotiated when the client offers it. Glue 5.x and 6.x run Spark on Java 17, whose JSSE has no hybrid TLS (JDK hybrid TLS is on by default in JDK 27+ and 25.0.5+ (JEP 527)), so JDBC and Spark-to-endpoint legs are classical unless the client is the Java SDK v2 CRT client (2.35.11+).
 
 - **Always treat JDBC connections to on-prem/other-cloud sources as harvest-now-decrypt-later exposed.** Prefer private connectivity (VPC, Direct Connect, PQ-capable IPsec) for those legs.
 - **Always keep Glue connection credentials in Secrets Manager and encrypt with KMS symmetric keys**: AES-256 at rest is not Shor-exposed.

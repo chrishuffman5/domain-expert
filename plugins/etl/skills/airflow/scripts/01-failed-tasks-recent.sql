@@ -1,5 +1,7 @@
 -- Purpose:        Failed task instances in the last 7 days grouped by DAG/task - the starting map for any "pipelines are failing" report
--- Applies to:     Airflow 2.x metadata database (PostgreSQL). Airflow 3: direct metadata-DB access is discouraged - prefer the REST API; these queries still work read-only against the same tables
+-- Applies to:     Airflow 2.x and 3.x metadata database (PostgreSQL). Airflow 3: direct metadata-DB access is discouraged
+--                 (the schema is not a public API) - prefer the REST API. 3.4+ keeps earlier tries in task_instance, so
+--                 failures_7d counts every failed try; add "AND working_set IS TRUE" to count only latest tries.
 -- Read-only:      yes
 -- Inputs:         connect to the Airflow metadata DB (e.g. psql -h __HOST__ -U __USER__ __AIRFLOW_DB__)
 -- Interpretation: A task failing across many logical dates = code/data defect (fix the task). Many different tasks

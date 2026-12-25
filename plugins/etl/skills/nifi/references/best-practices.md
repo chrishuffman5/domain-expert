@@ -119,7 +119,7 @@
 
 - Always use HTTPS for web UI and REST API access (default port 8443)
 - Enable inter-node mutual TLS in clusters
-- Use `tls-toolkit` to automate keystore and truststore generation
+- Automate keystore and truststore issuance with your PKI (`tls-toolkit` is not in the 2.x toolkit)
 - Restrict network access via firewalls/security groups
 
 ## Deployment
@@ -149,7 +149,7 @@
 
 ### Monitoring Integration
 
-- **Prometheus + Grafana**: Use PrometheusReportingTask to export metrics. Push to Prometheus PushGateway or pull via metrics endpoint.
+- **Prometheus + Grafana**: Scrape `/nifi-api/flow/metrics/prometheus` (PrometheusReportingTask is not in 2.x)
 - **REST API polling**: `/nifi-api/system-diagnostics` and `/nifi-api/flow/cluster/summary` for programmatic monitoring
 - **Reporting Tasks**: MonitorDiskUsage, MonitorMemory, ControllerStatusReportingTask, SiteToSiteProvenanceReportingTask
 - **Log aggregation**: Ship nifi-app.log, nifi-user.log, nifi-bootstrap.log to ELK/Splunk/CloudWatch
@@ -159,7 +159,7 @@
 
 ### Pre-Migration Checklist
 
-1. **Upgrade to NiFi 1.27.0 first**: Migration to 2.0 requires being on 1.27.0. Direct jumps from older 1.x are not supported.
+1. **Upgrade to NiFi 1.27.0 or later 1.x first** (the vendor guidance names 1.27.0 for 2.0.0). Do not jump from older 1.x. 1.x support ended 2024-12-08.
 2. **Review nifi-deprecation.log**: Available in recent 1.x versions. Identifies deprecated features and components in active use.
 3. **Inventory deprecated components**: Check all processors, controller services, and reporting tasks against the 2.0 removal list.
 4. **Test Java 21 compatibility**: Ensure all custom NARs and extensions compile and run on Java 21.
@@ -170,7 +170,7 @@
 
 | Area | Change | Action |
 |---|---|---|
-| Java | Java 21 required | Update JDK on all nodes |
+| Java | Java 21 or later required | Update JDK on all nodes |
 | Kafka | All legacy Kafka processors removed | Migrate to controller service-based processors |
 | Hive | All Hive components removed | Migrate to JDBC alternatives |
 | Cache | Distributed*Cache* services renamed | Update bundle coordinates in flow.json.gz |
@@ -181,10 +181,10 @@
 
 ### Migration Steps
 
-1. Upgrade to NiFi 1.27.0 and resolve all deprecation warnings
+1. Upgrade to NiFi 1.27.0 or later 1.x and resolve all deprecation warnings
 2. Back up all flow configurations, repositories, and NiFi properties
 3. Replace deprecated components with recommended alternatives
-4. Update Java to 21, install NiFi 2.x binaries
+4. Update Java to 21 or later, install NiFi 2.x binaries
 5. Update flow.json.gz with new bundle coordinates (renamed/relocated components)
 6. Migrate Kafka flows to controller service-based processors
 7. Test thoroughly in a non-production environment

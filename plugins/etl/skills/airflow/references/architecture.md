@@ -6,15 +6,17 @@
 
 The Scheduler is a persistent background process that runs in a continuous loop:
 
-1. **DAG File Discovery** -- Scans configured DAG directories (or DAG bundles in 3.x) for new/changed files every `dag_dir_list_interval` seconds (default: 300)
-2. **DAG Parsing** -- Parses each DAG file at least every `min_file_process_interval` seconds (default: 30). The DAG Processor can run embedded in the Scheduler or as a separate process (`airflow dag-processor` in 3.x)
+1. **DAG File Discovery** -- Scans configured DAG directories (or DAG bundles in 3.x) for new/changed files every `[dag_processor] refresh_interval` seconds (default: 300; 2.x: `[scheduler] dag_dir_list_interval`)
+2. **DAG Parsing** -- Parses each DAG file at least every `min_file_process_interval` seconds (default: 30). In 2.x the DAG Processor runs inside the Scheduler by default; in 3.x it is a required standalone process (`airflow dag-processor`)
 3. **DAG Serialization** -- Serialized DAG structures are stored in the Metadata Database. The Webserver/API Server reads serialized DAGs (never parses DAG files directly)
 4. **Scheduling Decision** -- For each active DAG run, the Scheduler evaluates task dependencies, trigger rules, pools, and concurrency limits to determine which tasks are ready
 5. **Task Queuing** -- Ready tasks are queued with the configured Executor
-6. **Heartbeat Monitoring** -- Running tasks send heartbeats; the Scheduler detects zombies when heartbeats stop (checked every `zombie_detection_interval` seconds, default: 10)
+6. **Heartbeat Monitoring** -- Running tasks send heartbeats; the Scheduler detects task instance heartbeat timeouts ("zombies") when heartbeats stop (checked every `task_instance_heartbeat_timeout_detection_interval` seconds, default: 10)
 7. **State Transitions** -- The Scheduler updates task states based on executor callbacks and heartbeat checks
 
 ### Scheduler Configuration
+
+Names below are Airflow 3.x. 2.x names: `dag_dir_list_interval`, `zombie_detection_interval`, `scheduler_zombie_task_threshold` (all `[scheduler]`).
 
 | Parameter | Description | Default | Impact |
 |---|---|---|---|
@@ -22,23 +24,23 @@ The Scheduler is a persistent background process that runs in a continuous loop:
 | `max_active_runs_per_dag` | Max concurrent runs per DAG | 16 | Prevents runaway catchup |
 | `max_active_tasks_per_dag` | Max concurrent tasks per DAG run | 16 | Per-DAG resource control |
 | `min_file_process_interval` | Min seconds between re-parsing a DAG file | 30 | Lower = faster DAG updates, higher CPU |
-| `dag_dir_list_interval` | Seconds between scanning for new DAG files | 300 | Lower = faster new DAG discovery |
+| `refresh_interval` | Seconds between scanning for new DAG files | 300 | Lower = faster new DAG discovery |
 | `scheduler_heartbeat_sec` | Scheduler heartbeat interval | 5 | Rarely needs changing |
-| `zombie_detection_interval` | Seconds between zombie detection runs | 10 | Balance detection speed vs CPU |
-| `scheduler_zombie_task_threshold` | Seconds since last heartbeat before zombie | 300 | Lower = faster zombie detection, risk of false positives |
+| `task_instance_heartbeat_timeout_detection_interval` | Seconds between heartbeat timeout checks | 10 | Balance detection speed vs CPU |
+| `task_instance_heartbeat_timeout` | Seconds since last heartbeat before zombie | 300 | Lower = faster zombie detection, risk of false positives |
 | `dagbag_import_timeout` | Max seconds to import a DAG file | 30 | Increase for legitimately slow DAG imports |
 
 ### Scheduler HA (High Availability)
 
 Available since Airflow 2.0. Multiple scheduler instances can run concurrently:
 - Schedulers use database row-level locking to coordinate
-- Only one scheduler processes a given DAG file at a time
+- In 3.x schedulers work from serialized DAGs; DAG files are parsed by the DAG processor
 - HA improves fault tolerance, not throughput (scheduling is DB-bound)
 - No external coordination service needed (unlike Celery which needs a broker)
 
 ### DAG Processor Separation (Airflow 3.x)
 
-The DAG Processor can run as a separate process: `airflow dag-processor`
+The DAG Processor is a required, separate process: `airflow dag-processor`
 - Isolates DAG parsing from scheduling decisions
 - Prevents slow/buggy DAG files from blocking the scheduler loop
 - Useful when DAG files contain heavy import chains or numerous files
@@ -74,6 +76,8 @@ The DAG Processor can run as a separate process: `airflow dag-processor`
 - Resource requests/limits should always be set to prevent OOMKill and ensure scheduling
 
 ```python
+from kubernetes.client import models as k8s
+
 @task(
     executor_config={
         "pod_override": k8s.V1Pod(
@@ -97,7 +101,7 @@ def heavy_task():
 ### Edge Executor (Airflow 3.x)
 
 - Executes tasks on edge devices outside the core data center
-- Available as a provider package (`apache-airflow-providers-edge`)
+- Available as a provider package (`apache-airflow-providers-edge3`)
 - Use cases: IoT data collection, on-premise systems behind firewalls, hybrid cloud
 - Workers register with the API Server and pull tasks assigned to them
 
@@ -119,14 +123,14 @@ Key tables:
 |---|---|---|
 | `dag` | DAG metadata (schedule, owner, tags) | One row per DAG |
 | `dag_run` | DAG run instances | One row per run (grows continuously) |
-| `task_instance` | Task execution records | One row per task execution (largest table) |
-| `xcom` | Inter-task data exchange | Grows with task count and XCom usage |
+| `task_instance` | Task execution records | One row per task execution (largest table); 3.4+ keeps every try here (replaces `task_instance_history`), `working_set` true marks the latest, and `map_index` is stored as `region_index` |
+| `xcom` (3.4+: `xcom_v1`, `xcom_v2`) | Inter-task data exchange | Grows with task count and XCom usage |
 | `log` | Audit log entries | Grows with every action |
-| `rendered_task_instance_fields` | Rendered Jinja templates | Parallel to task_instance |
+| `rendered_task_instance_fields` (3.4+: `rtif_v1`, `rtif_v2`) | Rendered Jinja templates | Parallel to task_instance |
 | `connection` | External system credentials | Managed manually |
 | `variable` | Key-value configuration | Managed manually |
 | `pool` | Concurrency limit definitions | Managed manually |
-| `serialized_dag` | Serialized DAG structures | One per DAG (updated on change) |
+| `serialized_dag` | Serialized DAG structures | One per DAG version (3.x) |
 
 ### Database Sizing
 
@@ -148,7 +152,7 @@ Tasks and workers no longer access the Metadata Database directly:
 
 ### Parse Lifecycle
 
-1. Scheduler discovers DAG files in configured locations
+1. DAG processor discovers DAG files in configured locations
 2. Python interpreter executes the file at module level
 3. All DAG objects created during execution are registered
 4. DAG structures are serialized to the Metadata Database
@@ -160,7 +164,7 @@ Tasks and workers no longer access the Metadata Database directly:
 - No database queries, API calls, or file reads at import time
 - Keep DAG files lightweight: one DAG per file is ideal
 - Complex import chains slow parsing for all DAGs in the file
-- Monitor parse times: Admin > DAG Parse Times in the UI
+- Monitor parse times with `airflow dags report`
 - `dagbag_import_timeout` kills DAG files that take too long to parse (default: 30s)
 
 ### DAG Bundles (Airflow 3.x)
@@ -169,17 +173,17 @@ Replace traditional DAG folder scanning with structured bundle sources:
 
 ```ini
 # airflow.cfg
-[core]
+[dag_processor]
 dag_bundle_config_list = [
-  {"name": "main", "classpath": "airflow.dag_bundles.local.LocalDagBundle", "kwargs": {"path": "/opt/airflow/dags"}},
-  {"name": "team-a", "classpath": "airflow.dag_bundles.git.GitDagBundle", "kwargs": {"repo_url": "https://github.com/org/team-a-dags.git", "branch": "main"}},
-  {"name": "team-b", "classpath": "airflow.dag_bundles.s3.S3DagBundle", "kwargs": {"bucket": "team-b-dags", "prefix": "dags/"}}
-]
+  {"name": "main", "classpath": "airflow.dag_processing.bundles.local.LocalDagBundle", "kwargs": {"path": "/opt/airflow/dags"}},
+  {"name": "team-a", "classpath": "airflow.providers.git.bundles.git.GitDagBundle", "kwargs": {"git_conn_id": "git_team_a", "tracking_ref": "main"}},
+  {"name": "team-b", "classpath": "airflow.providers.amazon.aws.bundles.s3.S3DagBundle", "kwargs": {"bucket_name": "team-b-dags", "prefix": "dags"}}
+  ]
 ```
 
 Bundle types:
 - **LocalDagBundle** -- Traditional local directory
-- **GitDagBundle** -- Clones and syncs a Git repository (replaces git-sync sidecars)
+- **GitDagBundle** -- Clones and syncs a Git repository (alternative to git-sync sidecars)
 - **S3DagBundle** -- Fetches from S3 (no versioning support)
 
 ## Task Lifecycle
@@ -254,8 +258,9 @@ Control when a task runs based on upstream states:
 | Timetable | Use Case |
 |---|---|
 | `CronTriggerTimetable` | Standard cron expressions (default in 3.x) |
-| `DeltaDataIntervalTimetable` | Fixed intervals (every 30 minutes) |
-| `DatasetOrTimeSchedule` | Combined data-aware + time-based (2.9+) |
+| `DeltaTriggerTimetable` / `DeltaDataIntervalTimetable` | Fixed intervals (every 30 minutes); 3.x default for a `timedelta` schedule is the trigger variant |
+| `AssetOrTimeSchedule` (2.9+: `DatasetOrTimeSchedule`) | Combined data-aware + time-based |
+| `AssetAndTimeSchedule` | Time-based run that waits until all assets are ready (3.4+) |
 | Custom `Timetable` subclass | Business days, market hours, fiscal calendar |
 
 ### Data-Aware Scheduling (Assets / Datasets)
@@ -264,7 +269,7 @@ Producer DAGs declare outlets; consumer DAGs trigger when assets update:
 
 ```python
 # Producer
-from airflow.sdk import Asset
+from airflow.sdk import Asset, dag, task
 
 sales_data = Asset("s3://data-lake/sales/daily")
 
@@ -287,6 +292,7 @@ def consume_sales():
 - Supports AND/OR logic for multiple asset dependencies
 - **Airflow 3.0:** "Datasets" renamed to "Assets"; Watchers for external asset events
 - **Airflow 3.2:** Asset partitioning (trigger on specific data partitions)
+- **Airflow 3.4:** single-asset and OR schedules create one Dag run per event by default; set `batch_asset_events=True` to batch
 
 ## Security Model
 
@@ -299,13 +305,13 @@ def consume_sales():
 - Default auth manager changed to SimpleAuthManager
 - FAB-based RBAC requires `apache-airflow-providers-fab`
 - Task isolation: workers have no direct database access
-- Multi-team deployment isolation (3.2): separate DAGs, connections, variables, pools per team
+- Multi-team deployment isolation (3.2, experimental): separate DAGs, connections, variables, pools per team
 - OAuth redirect URLs prefixed with `/auth`
 - XCom pickling disabled by default (security hardening)
 
 ## Provider Packages
 
-Airflow's integration ecosystem is modular via ~80+ provider packages:
+Airflow's integration ecosystem is modular via 100+ provider packages:
 - Each provider includes operators, hooks, sensors, connections, and potentially secrets backends
 - Providers are versioned independently from Airflow core
 - **Airflow 3:** Core operators (BashOperator, PythonOperator, FileSensor, ExternalTaskSensor) moved to `apache-airflow-providers-standard`

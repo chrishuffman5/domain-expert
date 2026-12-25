@@ -130,7 +130,7 @@ max.poll.interval.ms=600000
 | `heartbeat.interval.ms` | 3,000 | Set to 1/3 of `session.timeout.ms` |
 | `auto.offset.reset` | `latest` | `earliest` for batch/reprocessing; `latest` for real-time |
 | `enable.auto.commit` | `true` | `false` for exactly-once or manual control |
-| `group.protocol` | `classic` | `consumer` (Kafka 4.0+) for server-side rebalance |
+| `group.protocol` | `classic` | `consumer` (Kafka 4.0+) for server-side rebalance; `session.timeout.ms` and `heartbeat.interval.ms` then come from broker `group.consumer.*` settings |
 
 ## Exactly-Once Patterns
 
@@ -164,9 +164,9 @@ Producer: `transactional.id=<unique-stable-id>`, `acks=all`
 
 Write to the external system AND a local outbox/dedup table in a single database transaction. Use a deduplication key (Kafka record offset or UUID). Commit consumer offset only after external write is confirmed.
 
-### Pattern 4: Kafka Connect Exactly-Once Sink
+### Pattern 4: Kafka Connect Exactly-Once
 
-Configure `exactly.once.support=required` on the Connect worker. Connector must support idempotent writes (e.g., JDBC Sink with upserts). Available since Kafka 3.3+.
+Source connectors: set `exactly.once.source.support=enabled` on distributed workers (3.3+) and `exactly.once.support=required` on the connector. Sink connectors: use a connector that supports exactly-once (or idempotent upserts) and set `consumer.isolation.level=read_committed` on the worker.
 
 ## Schema Evolution Strategies
 
@@ -207,7 +207,7 @@ Configure `exactly.once.support=required` on the Connect worker. Connector must 
 | SASL/SCRAM-SHA-512 | `SASL_SSL` | Stronger hash variant |
 | mTLS | `SSL` | Certificate-based; strongest, most complex |
 | SASL/GSSAPI | `SASL_SSL` | Kerberos / AD integration |
-| SASL/OAUTHBEARER | `SASL_SSL` | OAuth 2.0 / OIDC (native in Kafka 4.1+) |
+| SASL/OAUTHBEARER | `SASL_SSL` | OAuth 2.0 / OIDC (4.1+ adds client-credentials configs and JWT-bearer assertions) |
 
 ### Security Checklist
 
@@ -324,7 +324,7 @@ emit.heartbeats.enabled=true
 ### Production Deployment (Distributed Mode)
 
 - Multiple workers; configuration via REST API; automatic task failover
-- Internal topics (`connect-offsets`, `connect-configs`, `connect-status`) with `replication.factor=3`
+- Internal topics (`connect-offsets`, `connect-configs`, `connect-status`) with `replication.factor=3`; on 4.4+, `internal.topics.automatic.creation.enable=false` makes workers fail fast instead of creating them (create with `connect-internal-topics.sh`)
 - Resource isolation: do not run Connect on broker nodes
 
 ### Best Practices

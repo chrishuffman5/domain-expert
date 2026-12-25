@@ -48,7 +48,7 @@
 
 - **Symptom**: "The requested OLE DB provider is not registered" or provider not found
 - **Cause**: SSIS running 64-bit but provider only available in 32-bit (common with Excel/Access via Jet/ACE)
-- **Fix**: In 2019 and earlier, set `Run64BitRuntime = false`; in 2025, 32-bit is deprecated -- install 64-bit providers or use alternative connections (CSV instead of Excel, database staging instead of Access)
+- **Fix**: In 2022 and earlier, set `Run64BitRuntime = false`; in 2025, 32-bit mode is deprecated and SSIS Projects 2022+ is 64-bit only -- install 64-bit providers or use alternative connections (CSV instead of Excel, database staging instead of Access)
 - **Prevention**: Use 64-bit providers; avoid Excel/Access connections in production
 
 ### Expression Evaluation Errors
@@ -149,7 +149,7 @@ SELECT execution_id, folder_name, project_name, package_name,
        status, start_time, end_time,
        DATEDIFF(SECOND, start_time, end_time) AS duration_seconds
 FROM catalog.executions
-WHERE status = 4 -- 1=Created, 2=Running, 3=Canceled, 4=Failed, 5=Pending, 6=Ended unexpectedly, 7=Succeeded, 9=Completing
+WHERE status = 4 -- 1=Created, 2=Running, 3=Canceled, 4=Failed, 5=Pending, 6=Ended unexpectedly, 7=Succeeded, 8=Stopping, 9=Completed
 ORDER BY start_time DESC;
 
 -- Error messages for a specific execution
@@ -160,7 +160,7 @@ WHERE operation_id = @execution_id
   AND event_name = 'OnError'
 ORDER BY event_message_id;
 
--- Data flow row counts per path
+-- Data flow row counts per path (requires Verbose logging level)
 SELECT execution_id, package_name, task_name,
        dataflow_path_name, rows_sent
 FROM catalog.execution_data_statistics
@@ -214,7 +214,7 @@ WHERE property_name IN ('RETENTION_WINDOW', 'MAX_PROJECT_VERSIONS',
 
 ### Logging-Based Debugging
 
-- **Performance logging level**: Captures data flow statistics and component phases without excessive volume
+- **Performance logging level**: Captures performance statistics and component phases (plus errors and warnings) without excessive volume
 - **Verbose level**: All events including custom messages (use only for targeted debugging)
 - **Custom log entries**: Use `Dts.Events.FireInformation()` or `Dts.Events.FireError()` in Script Tasks/Components
 - **OnPipelineRowsSent event**: Logs row counts through data flow paths (enable in logging configuration)
@@ -224,7 +224,7 @@ WHERE property_name IN ('RETENTION_WINDOW', 'MAX_PROJECT_VERSIONS',
 1. Enable **Performance** logging level for the specific problem package
 2. Query `catalog.execution_component_phases` to identify slowest components
 3. Query `catalog.event_messages` filtered by OnError for failure analysis
-4. Use `catalog.execution_data_statistics` to verify row counts at each stage
+4. Rerun at Verbose and use `catalog.execution_data_statistics` to verify row counts at each stage
 5. Compare execution durations across runs to identify degradation trends
 6. Check Windows Event Log for system-level errors (memory, disk, network)
 

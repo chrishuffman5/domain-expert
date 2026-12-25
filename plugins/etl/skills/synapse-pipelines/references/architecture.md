@@ -109,12 +109,12 @@ Key outbound destinations:
 - **Auto-pause**: Shuts down idle clusters after configurable timeout (5 min to 7 days). Restart takes 2-5 minutes.
 - **Dynamic executor allocation**: Executor count varies within min/max bounds across Spark job stages.
 - **TTL (Time-to-Live)**: Keeps clusters warm to avoid cold-start latency on subsequent jobs.
-- **Spark version pinning**: Pools can be pinned to specific runtime versions to avoid unexpected behavior.
+- **Spark version pinning**: Pin pools to runtime 3.5, the only supported runtime (3.4 reached end of support March 31, 2026). Release channels (`default`, `earlyAccess`, `compliance`, `complianceEarlyAccess`) control which updates a 3.5 pool receives.
 - **Library management**: Python (PyPI), Java/Scala (Maven), and .tar.gz packages at pool or session level.
 
 ### Spark Pool in Pipelines
 
-- **Synapse Notebook activity**: Execute notebooks (PySpark, Scala, SparkSQL, .NET Spark, R) as pipeline steps with parameter passing
+- **Synapse Notebook activity**: Execute notebooks (PySpark, Scala, SparkSQL, R; .NET for Spark is not available from runtime 3.3 on) as pipeline steps with parameter passing
 - **Spark Job Definition activity**: Submit batch Spark applications
 - Output captured from notebooks back into pipeline variables
 - Pool definitions are free -- billing is per vCore-hour during execution only
@@ -211,7 +211,7 @@ For data within the Synapse workspace (dedicated SQL pool, serverless SQL pool, 
 - Queryable via Spark pools and serverless SQL pools
 - Supports SQL API and MongoDB API
 - Custom partitioning for improved query performance
-- **No longer recommended for new projects** -- use Azure Cosmos DB Mirroring for Fabric instead
+- **Do not use for new projects** -- Microsoft directs you to Fabric Mirroring instead
 
 ### Synapse Link for SQL
 
@@ -219,6 +219,7 @@ For data within the Synapse workspace (dedicated SQL pool, serverless SQL pool, 
 - Change feed-based incremental sync
 - Minimal impact on source OLTP performance
 - Known limitations with certain column types and schema changes
+- Microsoft now says to use Fabric Mirroring instead of Synapse Link
 
 ### Synapse Link for Dataverse
 

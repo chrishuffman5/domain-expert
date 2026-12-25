@@ -1,5 +1,5 @@
 -- Purpose:        Slowest tasks by average duration over 14 days - find which task inside a slow DAG actually grew
--- Applies to:     Airflow 2.x metadata database (PostgreSQL); read-only against Airflow 3 tables too
+-- Applies to:     Airflow 2.x and 3.x metadata database (PostgreSQL); the schema is not a public API
 -- Read-only:      yes
 -- Inputs:         connect to the Airflow metadata DB; optionally filter WHERE dag_id = '__DAG_ID__'
 -- Interpretation: The duration column is seconds. One task dominating its DAG's runtime is the optimization target -

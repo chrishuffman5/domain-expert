@@ -16,7 +16,7 @@ Talend Studio is the primary development environment, built on the Eclipse Rich 
 - **Palette**: Categorized library of 1,000+ pre-built components for connectors, transformations, orchestration, and quality
 - **Repository Browser**: Centralized navigation for all project artifacts (jobs, metadata, routines, contexts)
 - **Perspective Views**: Design, Debug, Profiling, and Integration perspectives for different development tasks
-- **Java 17 Requirement**: As of R2025-02, all artifacts must be built and executed using Java 17. Java 8 support has ended.
+- **Java Requirement**: From R2026-06, Studio runs on Java 21. Jobs, Routes, and Data Services compile and execute on Java 21, and Java 17 remains supported for Remote Engine, Runtime, and artifacts. Java 21 artifacts need a Java 21 runtime; the routine compilation level (8, 17, or 21) must not exceed the Job level. Big Data Jobs compile with Java 8 compliance and run on the cluster's Java version.
 
 ### Code Generation
 

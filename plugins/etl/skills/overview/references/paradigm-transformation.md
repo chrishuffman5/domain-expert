@@ -33,14 +33,14 @@ When and why to choose transformation tools for data pipelines. This file covers
 
 ## Technology Comparison
 
-| Dimension | dbt Core | dbt Cloud | Apache Spark | DuckDB |
+| Dimension | dbt Core | dbt platform (dbt Cloud) | Apache Spark | DuckDB |
 |---|---|---|---|---|
-| **Language** | SQL + Jinja2 | SQL + Jinja2 + Python models | Python, Scala, Java, SQL | SQL |
+| **Language** | SQL + Jinja2, Python models on some adapters | Same as Core | Python, Scala, Java, SQL | SQL |
 | **Execution** | Compiles SQL, warehouse executes | Same as Core, managed runtime | Distributed cluster (YARN, K8s, Standalone) | In-process, single machine |
 | **Scale** | Warehouse-limited | Warehouse-limited | Petabyte-scale | One machine; larger-than-memory steps spill to disk |
-| **Cost** | Free (warehouse compute costs) | Per-seat licensing + warehouse compute | Cluster compute (Databricks, EMR, Dataproc) | Free |
+| **Cost** | Free (warehouse compute costs) | Per-seat licensing + usage-priced features + warehouse compute | Cluster compute (Databricks, EMR, Dataproc) | Free |
 | **Testing** | Built-in (unique, not_null, relationships, custom) | Built-in + CI/CD integration | Manual (pytest, chispa) | Standard SQL assertions |
-| **Lineage** | Auto-generated DAG + docs | Enhanced lineage + Explorer UI | Manual (SparkListener, OpenLineage) | None built-in |
+| **Lineage** | Auto-generated DAG + docs | Enhanced lineage + Catalog UI (formerly Explorer) | Manual (SparkListener, OpenLineage) | None built-in |
 | **Best For** | Analytics engineering, warehouse-native ELT | Managed dbt for teams wanting scheduling + IDE | Large-scale ETL, ML pipelines, lakehouse | Local dev, CI testing, small-scale ETL |
 
 ## Common Patterns
@@ -54,7 +54,7 @@ When and why to choose transformation tools for data pipelines. This file covers
 
 1. **Spark for small data** -- Spinning up a Spark cluster to process 500 MB of CSV files. DuckDB or dbt handles this faster with zero infrastructure.
 2. **dbt for real-time** -- dbt models are batch-oriented. Using dbt with very frequent scheduling (every 1 minute) is fragile and not designed for streaming use cases.
-3. **Python in dbt when SQL suffices** -- dbt Cloud Python models add complexity (Snowpark, Spark runtime). Use Python only when SQL genuinely cannot express the logic.
+3. **Python in dbt when SQL suffices** -- dbt Python models add complexity (Snowpark, Spark runtime). Use Python only when SQL genuinely cannot express the logic.
 4. **No testing** -- Transformations without assertions. dbt tests are cheap to write. Spark transformations should have pytest suites. Untested transforms silently corrupt data.
 
 ## Transformation Architecture Patterns

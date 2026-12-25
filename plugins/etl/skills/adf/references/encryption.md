@@ -17,7 +17,7 @@
 - SHIR command and data channels to Azure: HTTPS/TLS over TCP, outbound 443 to `{datafactory}.{region}.datafactory.azure.net` (older: `*.frontend.clouddatahub.net`) and `*.servicebus.windows.net` (interactive authoring). The doc states "TLS version used is 1.2"; TLS 1.3 is not mentioned.
 - Cloud stores: HTTPS/TLS when the store supports it. Azure SQL / Synapse connections require encryption (`encryption` = true in JSON-authored connection strings); use `https` for Azure Storage.
 - Oracle: either Oracle Advanced Security (3DES/AES native encryption) or `EncryptionMethod=1` for TLS; prefer TLS and disable conflicting native settings.
-- SHIR TLS stack is Windows Schannel; the SHIR's Java-based connectors (Parquet/ORC) use the bundled JRE.
+- SHIR TLS stack is Windows Schannel; the SHIR's Java-based connectors (Parquet/ORC) use the JRE/OpenJDK installed on the node.
 - Optional network layer: IPsec VPN or ExpressRoute between on-premises and Azure; managed VNet + private endpoints for Azure IR.
 
 ## Post-quantum status

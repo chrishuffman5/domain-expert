@@ -10,8 +10,8 @@
 4. **REST API**: Query connector sync status and error details programmatically:
 
 ```bash
-curl https://api.fivetran.com/v1/connectors/{connector_id} \
-  -H "Authorization: Bearer $FIVETRAN_API_KEY" \
+curl https://api.fivetran.com/v1/connections/{connection_id} \
+  -u "$FIVETRAN_API_KEY:$FIVETRAN_API_SECRET" \
   | jq '.data.status'
 ```
 

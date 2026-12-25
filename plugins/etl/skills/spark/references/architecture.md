@@ -224,7 +224,7 @@ Total Executor Memory (spark.executor.memory)
 - Size set via `spark.memory.offHeap.size`
 
 **Memory overhead** (`spark.executor.memoryOverhead`):
-- Default: max(384MB, 10% of executor memory)
+- Default: max(`spark.executor.minMemoryOverhead` (384m, configurable since 4.0), `spark.executor.memoryOverheadFactor` (0.10; 0.40 for non-JVM jobs on Kubernetes) x executor memory)
 - Covers: Python processes (PySpark), off-heap buffers, network I/O, container overhead
 - Increase for PySpark workloads (Python processes consume additional memory outside the JVM)
 

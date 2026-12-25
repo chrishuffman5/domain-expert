@@ -6,7 +6,7 @@ license: MIT
 
 # SSIS
 
-This skill covers SQL Server Integration Services (SSIS) across all supported versions (2014 through 2025). It provides deep knowledge of:
+This skill covers SQL Server Integration Services (SSIS) from 2014 through 2025. SQL Server 2014 (ended July 9, 2024) and 2016 (ended July 14, 2026) are past extended support: treat them as upgrade candidates (Extended Security Updates only). 2017 extended support ends October 12, 2027. It provides deep knowledge of:
 
 - Control flow engine: task orchestration, precedence constraints, containers, event handlers, transactions, checkpoints
 - Data flow engine: buffer-based pipeline, execution trees, synchronous vs asynchronous transformations, error outputs
@@ -50,7 +50,7 @@ When a question is version-specific, read the appropriate version reference belo
    - Flexible File Task / Parquet support: 2019+
    - AutoAdjustBufferSize: 2016+
    - SSIS Scale Out: 2017+
-   - ADO.NET with Microsoft.Data.SqlClient / Entra ID: 2025+
+   - ADO.NET with Microsoft.Data.SqlClient / Entra ID: 2025+ (earlier: use the OLE DB connection manager for Entra ID / managed identity)
    - 32-bit deprecation: 2025
    - Attunity CDC removal: 2025
    If version is unclear, ask.
@@ -180,11 +180,12 @@ Azure-SSIS IR is a managed cluster of Azure VMs in Azure Data Factory for runnin
 
 - **Lift-and-shift**: Run existing packages without rewriting
 - **SSISDB hosting**: Azure SQL Database or Azure SQL Managed Instance
-- **Scaling**: Configure node size and count (1-10+)
+- **Scaling**: Configure node size and count (1-10)
 - **Custom setup**: Install drivers, components, assemblies on IR nodes
 - **VNet integration**: Access on-premises data via VPN/ExpressRoute
 - **Cost management**: Start/stop IR on schedule to avoid idle costs
 - **Cold start**: ~20-30 minutes to provision/start
+- **Engine version**: Based on SQL Server 2017. Lower-version packages are upgraded at run time; higher-version (2019/2022/2025) packages are unsupported. Always set TargetServerVersion to SQL Server 2017 for packages that run there
 
 ### Limitations
 
@@ -199,7 +200,7 @@ Azure-SSIS IR is a managed cluster of Azure VMs in Azure Data Factory for runnin
 |---|---|---|
 | SSIS 2019 | `references/versions/2019.md` | Flexible File Task, Parquet/ORC/Avro support, Azure connectors |
 | SSIS 2022 | `references/versions/2022.md` | Maintenance release, minimal SSIS changes, VS 2022 tooling |
-| SSIS 2025 | `references/versions/2025.md` | Entra ID, TLS 1.3, deprecations (32-bit, legacy service, Attunity CDC) |
+| SSIS 2025 | `references/versions/2025.md` | Entra ID, TLS 1.3, deprecations (32-bit, legacy service), removals (Attunity CDC, Oracle connector, Hadoop), tooling |
 
 ## Anti-Patterns
 
@@ -226,19 +227,19 @@ SSIS remains fully supported through SQL Server 2025's lifecycle, but Microsoft 
 - **SSIS 2025 was announced on the Microsoft Fabric Blog**, not the SQL Server blog
 - Only one new feature in 2025 (ADO.NET with Microsoft.Data.SqlClient); the rest was deprecations and removals
 - Microsoft positions Fabric as the next-generation unified analytics platform
-- **Invoke SSIS Package activity** in Fabric (preview) provides a bridge for existing packages
+- **Invoke SSIS Package activity** in Fabric (preview) is a bridge for some packages: OneLake-stored .dtsx only, no on-premises or private-network endpoints, no custom or third-party components
 - No EOL date announced; SQL Server 2022 extended support runs through January 2033
 
 **Practical guidance:**
 - Existing packages: no immediate action; begin planning migration on a package-by-package basis
 - New projects: prefer ADF, Fabric, or open-source alternatives unless on-premises SQL Server is required
-- Hybrid: use Azure-SSIS IR or Fabric's Invoke SSIS Package while building new workloads on modern platforms
+- Hybrid: use Azure-SSIS IR (or Fabric's Invoke SSIS Package where its preview limits allow) while building new workloads on modern platforms
 - Prioritize migrating packages that use removed components (Attunity CDC, Oracle connector, Hadoop tasks)
 
 ## Official Vendor Sources
 Cite and fetch only these domains for SSIS; anything else needs owner vetting.
 - Vendor: Microsoft
-- Domains: `learn.microsoft.com`
+- Domains: `learn.microsoft.com`, `marketplace.visualstudio.com` (SSIS Projects extension release notes only)
 - Key pages: https://learn.microsoft.com/en-us/sql/integration-services/security/access-control-for-sensitive-data-in-packages, https://learn.microsoft.com/en-us/sql/integration-services/catalog/ssis-catalog
 
 ## Post-Quantum Cryptography (PQC)

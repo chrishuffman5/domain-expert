@@ -36,15 +36,15 @@ This skill helps determine which data integration or Extract-Load technology bes
 |---|---|---|---|---|---|---|---|
 | **Model** | Visual pipelines | Flow-based routing | Visual mapping | Java code generation | Managed EL | Spark serverless | ADF-based |
 | **Hosting** | Azure-managed | Self-hosted | Cloud/on-prem | Self-hosted/cloud | Fully managed | AWS-managed | Azure-managed |
-| **Connectors** | 100+ | 300+ processors | 500+ | 900+ | 500+ pre-built | AWS + JDBC | ADF connectors |
+| **Connectors** | 100+ | 300+ processors | 500+ | 900+ | 750+ pre-built | AWS + JDBC | ADF connectors |
 | **Customization** | Medium | High | High | High | Low | High (PySpark) | Medium |
 | **Cost model** | Per-activity + DIU | Infrastructure | Per-compute-hour | License + infra | Per-row MAR | Per-DPU-hour | Per-activity + pool |
 | **Best For** | Azure ecosystem | Regulated, flow routing | Enterprise MDM | Complex enterprise | SaaS replication | AWS-native ETL | Synapse analytics |
-| **Version** | Managed (Azure) | 2.8 (current) | IDMC (managed) | 8.0 (current) | Managed | Managed (AWS) | Managed (Azure) |
+| **Version** | Managed (Azure) | 2.13 (current) | IDMC (managed) | 8.0 (current) | Managed | Managed (AWS) | Managed (Azure) |
 
 ### When to Pick Which
 
-**Choose ADF when:** Azure is the primary cloud, hybrid connectivity (on-prem to Azure) is needed, or the data platform is Azure-centric (Synapse, ADLS, Azure SQL).
+**Choose ADF when:** Azure is the primary cloud, hybrid connectivity (on-prem to Azure) is needed, or the data platform is Azure-centric (Synapse, ADLS, Azure SQL). For greenfield work, evaluate Fabric Data Factory first; Microsoft positions it as the next generation of ADF (see `adf`).
 
 **Choose NiFi when:** Data provenance and chain-of-custody tracking is required, real-time flow-based routing is needed, or the environment is on-premises or government/regulated.
 

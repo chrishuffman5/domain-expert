@@ -125,13 +125,13 @@
 
 ### Logging Strategy
 
-- **SSISDB catalog logging** (project deployment): Use Performance level for production; Verbose only for targeted debugging
+- **SSISDB catalog logging** (project deployment): Use Performance level for production (performance statistics plus errors and warnings); Verbose only for targeted debugging
 - **Custom audit logging**: Supplement SSISDB with custom tables for business-level tracking:
   - Package execution start/end times
   - Row counts (extracted, transformed, loaded, rejected)
   - Source file names and sizes
   - Environment-specific identifiers
-- **Avoid Verbose in production**: Generates massive log volume; use Performance level which captures data flow statistics
+- **Avoid Verbose in production**: Generates massive log volume; use Performance for component timing. Path row counts (`execution_data_statistics`) need Verbose
 
 ## CI/CD Deployment
 
@@ -157,7 +157,7 @@
    - Supports Windows and SQL Authentication
    - Can deploy to on-premises or Azure-SSIS IR
 2. **SSIS Catalog Configuration Task**: Configure folder/project/environment settings from JSON config files
-3. **PowerShell deployment** (alternative):
+3. **PowerShell deployment** (alternative; for SSIS 2025 targets use `Microsoft.Data.SqlClient.SqlConnection`, shipped with the SqlServer module 22.x, instead of `System.Data.SqlClient`):
    ```powershell
    [System.Reflection.Assembly]::LoadWithPartialName("Microsoft.SqlServer.Management.IntegrationServices")
    $conn = New-Object System.Data.SqlClient.SqlConnection "Data Source=.;Initial Catalog=master;Integrated Security=SSPI"
@@ -209,7 +209,7 @@
 
 - Run packages under dedicated **service accounts** with least-privilege permissions
 - Use **SQL Server Agent proxy accounts** rather than the Agent service account
-- Grant `ssis_admin` sparingly; use `ssis_operator` for execution-only access
+- Grant `ssis_admin` sparingly; grant folder/project READ and EXECUTE for run-only users, and `ssis_logreader` for log access
 - Restrict SSISDB folder permissions to appropriate teams/environments
 
 ## Performance Tuning Reference
@@ -273,11 +273,13 @@
 | **Hybrid** | Medium | Run existing packages on IR while building new pipelines natively in ADF |
 | **Native ADF rewrite** | High | Rewrite as ADF pipelines with Mapping Data Flows (Spark-based) |
 
+Azure-SSIS IR runs a SQL Server 2017-based engine, so retarget 2019+ projects to 2017 and check for newer-only features before choosing lift-and-shift.
+
 Native ADF migration is not a 1:1 translation. ADF Mapping Data Flows use Spark under the hood with a different transformation paradigm.
 
 ### SSIS to Microsoft Fabric
 
-1. **Invoke SSIS Package activity** (preview): Execute existing packages from Fabric pipelines
+1. **Invoke SSIS Package activity** (preview): Execute OneLake-stored packages from Fabric pipelines; unsuitable for on-premises or private endpoints and custom/third-party components
 2. **Fabric Dataflows Gen2**: Rebuild transformations using Power Query-based Dataflows
 3. **Fabric Data Pipelines**: Orchestration equivalent to ADF pipelines
 4. **Fabric Notebooks**: PySpark notebooks for complex transformations

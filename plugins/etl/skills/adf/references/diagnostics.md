@@ -18,6 +18,12 @@
 5. **NSG rules**: If the data source is in a VNet, verify NSG allows inbound traffic on the required port (1433 for SQL, 443 for HTTPS, etc.).
 6. **Key Vault access**: If the linked service references Key Vault, verify the ADF managed identity has Get/List permissions on the Key Vault access policy.
 
+### Connector and Trusted-Service Retirements
+
+- Copy/Lookup failing on an old linked service: check whether it uses a removed connector version (see `architecture.md`, Connector Ecosystem) and move it to the current version.
+- Storage or Key Vault access failing behind a firewall with managed identity: check the factory's Trusted service mode. Legacy mode retires August 2027.
+- `UserErrorJreNotFound` on Parquet/ORC copies via SHIR: install a 64-bit Java runtime on the node and set `JAVA_HOME`.
+
 ### Common Resolutions
 
 | Problem | Fix |
@@ -37,11 +43,12 @@
 
 **Diagnostic steps**:
 1. Check Windows service `DIAHostService` is running on the SHIR machine
-2. Verify outbound HTTPS connectivity to `*.servicebus.windows.net` and `*.frontend.clouddatahub.net` on port 443
+2. Verify outbound HTTPS connectivity to `*.servicebus.windows.net` and `{datafactory}.{region}.datafactory.azure.net` (older factories: `*.frontend.clouddatahub.net`) on port 443
 3. Check proxy configuration in `diahostservice.exe.config` if behind a corporate proxy
 4. Verify TLS 1.2 is enabled on the SHIR machine (older TLS versions are rejected)
 5. Review Windows Event Viewer (Application log) for SHIR-related errors
-6. Run the built-in SHIR diagnostic tool: it tests ADF backend connectivity, DNS resolution for configured sources, and network paths to endpoints. Generates an HTML report.
+6. Check the SHIR version: each release expires after one year and an expired node shows offline
+7. Run the built-in SHIR diagnostic tool: it tests ADF backend connectivity, DNS resolution for configured sources, and network paths to endpoints. Generates an HTML report.
 
 **Common fixes**:
 - Restart `DIAHostService` Windows service

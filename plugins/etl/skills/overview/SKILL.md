@@ -69,15 +69,15 @@ This skill provides cross-platform expertise in data orchestration, transformati
 
 | Technology | Model | Scheduling | Best For | Trade-offs |
 |---|---|---|---|---|
-| **Apache Airflow** | DAG-based (Python) | Cron, data-aware, event-driven (3.x) | Complex dependency graphs, multi-system orchestration, open-source teams | Operational overhead (self-hosted), scheduler bottleneck at scale, Python-only DAGs |
+| **Apache Airflow** | DAG-based (Python) | Cron, data-aware (2.4+), event-driven (3.x) | Complex dependency graphs, multi-system orchestration, open-source teams | Operational overhead (self-hosted), scheduler bottleneck at scale, Python-only DAGs |
 | **SSIS** | Control flow + data flow | SQL Agent jobs, catalog scheduling | SQL Server ecosystem, Windows/.NET shops, visual ETL | Windows-only, limited cloud-native support, vendor lock-in |
 
 ### Transformation
 
 | Technology | Model | Language | Best For | Trade-offs |
 |---|---|---|---|---|
-| **dbt Core** | SQL-first, model DAG | SQL + Jinja2 | Warehouse-native transforms, analytics engineering, version-controlled SQL | SQL-only (no Python transforms in Core), requires warehouse compute, learning curve for Jinja |
-| **dbt Cloud** | Managed dbt | SQL + Jinja2 + Python models | Teams wanting managed scheduling, IDE, CI, docs | Cost at scale, vendor dependency, feature parity lag with Core |
+| **dbt Core** | SQL-first, model DAG | SQL + Jinja2 | Warehouse-native transforms, analytics engineering, version-controlled SQL | Python models only on some adapters, requires warehouse compute, learning curve for Jinja. Two engines are current: Core 1.x (Python) and v2 (Rust, fewer adapters) |
+| **dbt platform** (formerly dbt Cloud) | Managed dbt | SQL + Jinja2 + Python models | Teams wanting managed scheduling, IDE, CI, docs | Cost at scale (seats plus usage-priced features), vendor dependency |
 | **Apache Spark** | Distributed DataFrame/RDD | Python/Scala/Java/SQL | Large-scale transforms (TB+), ML pipelines, complex logic beyond SQL | JVM overhead, cluster management, overkill for < 100GB |
 | **DuckDB** | In-process analytical | SQL | Single-node transforms, local development, CI testing, file-based ETL | Single-machine only, no distributed execution; large joins and sorts need local spill disk |
 
@@ -88,8 +88,8 @@ This skill provides cross-platform expertise in data orchestration, transformati
 | **Azure Data Factory** | Visual pipelines + code | Azure-managed | 100+ built-in | Azure ecosystem, hybrid data movement, enterprise | Azure lock-in, debugging complexity, expression language quirks |
 | **Apache NiFi** | Flow-based (drag-drop) | Self-hosted | 300+ processors | Real-time data routing, provenance tracking, government/regulated | Operational overhead, JVM memory, stateful clustering |
 | **Informatica IDMC** | Visual mapping + AI | Managed (cloud) | 500+ | Enterprise integration, MDM, data governance | Cost, vendor lock-in, legacy migration complexity |
-| **Talend** | Java code generation | Self-hosted or cloud | 900+ | Complex enterprise integrations, real-time + batch | Java overhead, steep learning curve, Qlik acquisition uncertainty |
-| **Fivetran** | Managed EL (no-code) | Fully managed | 500+ pre-built | Automated source-to-warehouse replication, SaaS data | Cost per connector/row, limited transformation, black-box sync |
+| **Talend** | Java code generation | Self-hosted or cloud | 900+ | Complex enterprise integrations, real-time + batch | Java overhead, steep learning curve, no free edition since Open Studio ended in January 2024 |
+| **Fivetran** | Managed EL (no-code) | Fully managed | 750+ pre-built | Automated source-to-warehouse replication, SaaS data | Cost per connector/row, limited transformation, black-box sync |
 | **AWS Glue** | Spark-based serverless | AWS-managed | AWS ecosystem + JDBC | AWS-native ETL, crawlers for schema discovery | Cold start latency, Spark debugging, AWS lock-in |
 | **Synapse Pipelines** | ADF-based + Spark pools | Azure-managed | ADF connectors + Spark | Unified analytics + ETL in Synapse workspace | Feature subset of ADF, Synapse-specific quirks, pricing complexity |
 
@@ -109,7 +109,7 @@ This skill provides cross-platform expertise in data orchestration, transformati
 | **ETL** | Extract, transform in external engine, load | Spark, SSIS, Informatica, Talend |
 | **CDC** | Capture changes from source transaction log | Kafka Connect + Debezium, ADF CDC, NiFi CDC |
 | **Streaming** | Continuous event processing, low-latency | Kafka, Kafka Streams, Flink |
-| **Reverse ETL** | Push warehouse data back to operational systems | Census, Hightouch, custom (ADF/Airflow) |
+| **Reverse ETL** | Push warehouse data back to operational systems | Fivetran Activations (formerly Census), Hightouch, custom (ADF/Airflow) |
 
 ### Step 2: Batch vs streaming?
 
@@ -156,7 +156,7 @@ This skill provides cross-platform expertise in data orchestration, transformati
 | DuckDB | `duckdb` skill | DuckDB as a transformation engine for small-to-medium ETL workloads |
 | SQL Server | The database plugin's `sql-server` skill | SSIS platform context, SQL Server as source/target |
 | Databricks | The database plugin's `databricks` skill | Spark on Databricks, Delta Lake, Unity Catalog |
-| Kafka | Future: the messaging plugin's `kafka` skill | Kafka as messaging infrastructure (non-ETL use cases) |
+| Kafka | The messaging plugin's `kafka` skill | Kafka as messaging infrastructure (non-ETL use cases) |
 
 ## Subcategory Routing
 
@@ -168,7 +168,7 @@ This skill provides cross-platform expertise in data orchestration, transformati
 | Orchestration comparison, Airflow vs ADF, scheduling strategy | `orchestration` |
 | **Transformation** | |
 | dbt, model, ref(), source(), macro, Jinja, incremental, snapshot | `dbt-core` |
-| dbt Cloud, dbt Cloud CLI, dbt Mesh, Semantic Layer | `dbt-cloud` |
+| dbt platform (dbt Cloud), its CLI, dbt Mesh, Semantic Layer | `dbt-cloud` |
 | Spark, PySpark, DataFrame, RDD, SparkSQL, Catalyst, Tungsten | `spark` |
 | DuckDB for ETL, local transformation, file-based SQL | `duckdb` |
 | Transformation comparison, dbt vs Spark, SQL vs DataFrame | `transformation` |

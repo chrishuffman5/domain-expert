@@ -55,7 +55,7 @@ kafka-consumer-groups.sh --bootstrap-server <broker>:9092 \
 | Cause | Diagnosis | Resolution |
 |-------|-----------|------------|
 | Processing exceeds `max.poll.interval.ms` | Consumer too slow between `poll()` calls | Increase `max.poll.interval.ms`; reduce `max.poll.records`; optimize processing |
-| Session timeout too low | `session.timeout.ms` < GC pause or network hiccup | Increase to 30-45 seconds |
+| Session timeout too low | `session.timeout.ms` < GC pause or network hiccup | Increase to 30-45 seconds (`group.protocol=consumer`: broker `group.consumer.session.timeout.ms`) |
 | Consumer crash loop | Application exception, restart, rebalance | Fix bugs; add error handling |
 | Rolling deployments | Sequential restarts trigger chain rebalances | Use static group membership; use cooperative rebalancing |
 | Too many consumers joining simultaneously | Large group scaling up at once | Stagger consumer startup; use static membership |
@@ -283,10 +283,23 @@ kafka-console-consumer.sh --bootstrap-server <broker>:9092 \
 # Consume with key display
 kafka-console-consumer.sh --bootstrap-server <broker>:9092 \
   --topic <topic-name> --from-beginning \
-  --property print.key=true --property key.separator=:
+  --formatter-property print.key=true --formatter-property key.separator=:   # pre-4.2: --property
 
 # Dump log segment
 kafka-dump-log.sh --files <segment-file>.log --print-data-log
+```
+
+### Share and Streams Groups
+
+```bash
+# Share groups (4.2+ production): state, start offset, lag
+kafka-share-groups.sh --bootstrap-server <broker>:9092 --describe --group <group-id>
+
+# Streams groups (group.protocol=streams): members, lag, topology (--topology needs 4.4+ and a broker plugin)
+kafka-streams-groups.sh --bootstrap-server <broker>:9092 --describe --group <app-id> --members
+
+# API versions per node (4.4+; kafka-broker-api-versions.sh is deprecated)
+kafka-cluster.sh api-versions --bootstrap-server <broker>:9092
 ```
 
 ## Log Compaction Issues
@@ -295,7 +308,7 @@ kafka-dump-log.sh --files <segment-file>.log --print-data-log
 
 | Issue | Symptoms | Resolution |
 |-------|----------|------------|
-| Compaction not running | Dirty ratio growing, old keys not removed | Check `log.cleaner.enable=true`; verify `cleanup.policy=compact` on topic |
+| Compaction not running | Dirty ratio growing, old keys not removed | Check `log.cleaner.enable` was not set to `false` (deprecated, removed in 5.0); verify `cleanup.policy=compact` on topic |
 | Compaction falling behind | High `max-compaction-delay-secs`; dirty ratio above threshold | Increase `log.cleaner.threads` (default 1); increase `log.cleaner.dedupe.buffer.size` |
 | OOM during compaction | Broker OOM during log cleaning | Reduce `log.cleaner.dedupe.buffer.size`; carefully increase heap |
 | Tombstones not cleaned | Deleted keys still visible | Wait for `delete.retention.ms` (default 24h); check `min.compaction.lag.ms` |
@@ -305,7 +318,6 @@ kafka-dump-log.sh --files <segment-file>.log --print-data-log
 
 ```properties
 # Broker-level
-log.cleaner.enable=true
 log.cleaner.threads=2                    # Default 1; increase for more compaction throughput
 log.cleaner.dedupe.buffer.size=134217728 # 128 MB default
 
@@ -342,7 +354,7 @@ delete.retention.ms=86400000             # 24h tombstone retention
 
 ### Single Broker Failure (Uncontrolled)
 
-1. Controller detects failure after `broker.session.timeout.ms` (KRaft, default 18s)
+1. Controller detects failure after `broker.session.timeout.ms` (KRaft, default 9s)
 2. Controller elects new leaders for affected partitions from ISR
 3. ISR sets updated to exclude failed broker
 4. Clients get `NOT_LEADER` errors, refresh metadata, reconnect automatically

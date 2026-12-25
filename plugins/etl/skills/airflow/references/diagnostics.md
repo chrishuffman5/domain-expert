@@ -12,12 +12,13 @@ Tasks stuck in "running" state after the actual process has died. The worker pro
 2. **Network partitions:** Lost connectivity between scheduler and worker nodes
 3. **Container limits:** Kubernetes memory limits or Docker memory caps triggering OOM kills
 4. **System crashes:** Unexpected worker node reboots or container eviction
-5. **Misconfiguration:** `scheduler_zombie_task_threshold` too high; detection too slow
+5. **Misconfiguration:** `task_instance_heartbeat_timeout` too high; detection too slow
 
 ### Detection Configuration
 
-- `zombie_detection_interval`: How often the scheduler checks (default: 10s)
-- `scheduler_zombie_task_threshold`: Seconds since last heartbeat before zombie flag (default: 300)
+- `[scheduler] task_instance_heartbeat_timeout_detection_interval`: How often the scheduler checks (default: 10s; 2.x: `zombie_detection_interval`)
+- `[scheduler] task_instance_heartbeat_timeout`: Seconds since last heartbeat before the task is timed out (default: 300; 2.x: `scheduler_zombie_task_threshold`)
+- 3.4+: `[workers] max_failed_heartbeats` (default 30) bounds how long a worker tolerates an unreachable API server; keep it times the 5s heartbeat below the scheduler timeout
 
 ### Resolution
 
@@ -47,7 +48,7 @@ Tasks take a long time to move from "scheduled" to "running." DAG runs start lat
 - Check `scheduler.scheduler_loop_duration` metric (increasing = overload)
 - Check `scheduler.tasks.starving` metric (tasks waiting for resources)
 - Monitor database query performance (slow query log)
-- Check DAG parse times: Admin > DAG Parse Times in the UI
+- Check DAG parse times: `airflow dags report`
 
 ### Resolution
 
@@ -62,7 +63,7 @@ Tasks take a long time to move from "scheduled" to "running." DAG runs start lat
 
 ### Symptoms
 
-DAG does not appear in the UI; error shown in DAG Import Errors view.
+DAG does not appear in the UI; error shown in the Dag import errors view.
 
 ### Common Causes
 
@@ -74,7 +75,7 @@ DAG does not appear in the UI; error shown in DAG Import Errors view.
 
 ### Diagnosis
 
-- Airflow UI: Browse > DAG Import Errors
+- Airflow UI: the import errors indicator on the Dags pages (2.x: banner on the DAGs list)
 - CLI: `airflow dags list-import-errors`
 - Local: `python dags/my_dag.py`
 - Migration check: `ruff check dags/ --select AIR301`
@@ -163,9 +164,9 @@ Airflow never automatically removes metadata. Production tables grow to tens of 
 | `task_instance` | Row per task execution (largest) |
 | `dag_run` | Row per DAG run |
 | `log` | Audit log entries |
-| `xcom` | XCom values (especially with improper use) |
-| `rendered_task_instance_fields` | Rendered templates per task instance |
-| `task_fail` | Failed task records |
+| `xcom` (3.4+: `xcom_v1`, `xcom_v2`) | XCom values (especially with improper use) |
+| `rendered_task_instance_fields` (3.4+: `rtif_v1`, `rtif_v2`) | Rendered templates per task instance |
+| `task_fail` | Failed task records (2.x only; dropped in 3.0) |
 | `job` | Scheduler and worker job records |
 
 ### Cleanup Methods
@@ -211,14 +212,14 @@ ORDER BY pg_relation_size(relid) DESC;
 ### Task Logs
 
 - **UI:** Click on task instance > Logs tab
-- **CLI:** `airflow tasks logs <dag_id> <task_id> <execution_date>`
+- **REST API (3.x):** `GET /api/v2/dags/{dag_id}/dagRuns/{dag_run_id}/taskInstances/{task_id}/logs/{try_number}`
 - **Remote logging:** Configure S3/GCS/Elasticsearch for centralized storage
 - Include contextual information in task logs (record counts, file paths, duration)
 
 ### XCom Inspection
 
-- **UI:** Admin > XComs (browse all entries) or task instance > XCom tab
-- **CLI:** `airflow xcom list` or `airflow xcom get`
+- **UI:** Browse > XComs (2.x: Admin > XComs) or task instance > XCom tab
+- **REST API:** the XCom entries endpoints under the task instance
 - Common issues: value too large (DB performance), serialization failure (not JSON-serializable), missing XCom (upstream exception before return)
 
 ### Trigger Rule Debugging
@@ -257,6 +258,8 @@ pip list | grep apache-airflow-providers  # Check provider compatibility
 | DAG fails to load | Import path changes | `ruff check --select AIR301 --fix` |
 | Custom operator DB access error | Direct metadata DB access removed | Refactor to REST API client |
 | XCom deserialization failure | Pickling disabled in 3.x | Re-serialize as JSON |
+| `xcom_pull` returns nothing | Without `task_ids` it pulls only from the current task in 3.x | Pass `task_ids` |
+| `TypeError` from `DagBag(include_examples=...)` | Argument no longer exists | Drop it; import from `airflow.dag_processing.dagbag` |
 | SSO/OAuth login fails | Redirect URLs need `/auth` prefix; FAB moved to provider | Update redirect URLs, install `apache-airflow-providers-fab` |
 | SubDAG errors | SubDAGs completely removed | Refactor to TaskGroups or Assets |
 | SLA callbacks not firing | SLA feature removed | Migrate to Deadline Alerts (3.1+) |
@@ -276,6 +279,7 @@ ruff check dags/ --select AIR301 --fix --unsafe-fixes
 ```
 
 Rule categories:
+- Use ruff 0.13.1 or later (latest has the most complete rules)
 - **AIR301, AIR302:** Breaking changes (must fix before upgrading)
 - **AIR311, AIR312:** Recommended updates (not currently breaking)
 

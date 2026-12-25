@@ -25,7 +25,7 @@ A FlowFile consists of two parts:
 Each processor has configurable execution parameters:
 
 - **Concurrent Tasks**: Number of threads allocated (default: 1). Increase for I/O-bound processors (InvokeHTTP, PutDatabaseRecord). Limit for CPU-bound processors.
-- **Run Schedule**: Timer-driven (interval), cron-driven (cron expression), or event-driven (triggered by upstream FlowFile arrival)
+- **Run Schedule**: Timer-driven (interval) or CRON-driven (cron expression). 2.x has no event-driven strategy.
 - **Penalty Duration**: How long a FlowFile is penalized before retry (default: 30 sec)
 - **Yield Duration**: How long a processor pauses after yielding on error (default: 1 sec)
 - **Bulletin Level**: Minimum severity for bulletin messages (DEBUG, INFO, WARNING, ERROR)
@@ -129,7 +129,7 @@ In clusters, connections can distribute FlowFiles across nodes:
 
 - **Mutual TLS (mTLS)**: Always the first method attempted when HTTPS is configured. Cannot be disabled.
 - **LDAP/LDAPS**: Integration with LDAP directories (Active Directory, OpenLDAP)
-- **Kerberos**: SPNEGO-based authentication. In NiFi 2.x, only Kerberos User Service is retained (keytab, password, ticket cache).
+- **Kerberos**: Username/password Kerberos login identity provider, deprecated since 2.7.0. For components, only the Kerberos User Service approach (keytab, password, ticket cache) remains.
 - **OpenID Connect (OIDC)**: Integration with identity providers (Keycloak, Okta). Supports RP-Initiated Logout, refresh tokens, automatic bearer token renewal.
 - **SAML**: SAML 2.0 single sign-on
 
@@ -144,8 +144,8 @@ In clusters, connections can distribute FlowFiles across nodes:
 
 - SSL/TLS for all inter-node and client communication
 - Sensitive properties encrypted at rest in flow configuration (flow.json.gz)
-- Encrypted provenance for sensitive data flows
-- `tls-toolkit` command-line utility for generating keystores, truststores, and configuration
+- 2.x has no built-in repository encryption (removed in 2.0.0); encrypt the volumes
+- `tls-toolkit` was a 1.x utility; the 2.x toolkit ships the CLI only, so issue keystores and truststores with `keytool` or your PKI
 - Parameter Contexts with sensitive values encrypted at rest
 - Parameter Providers for external secret stores (HashiCorp Vault, AWS Secrets Manager, Azure Key Vault)
 
@@ -155,14 +155,14 @@ In clusters, connections can distribute FlowFiles across nodes:
 
 | Component | NiFi 1.x | NiFi 2.x |
 |---|---|---|
-| Java | 8 or 11 | 21 (required) |
+| Java | 8 or 11 | 21 minimum (virtual-thread scheduling by default on 25+) |
 | Web framework | Spring 5 / Jetty 9 | Spring 6 / Jetty 12 / Servlet 6 |
 | UI framework | AngularJS | Angular 18 |
 | REST API spec | Swagger | OpenAPI 3 |
 
 ### Python Processor Support
 
-NiFi 2.x introduced Python 3.10+ as a first-class extension language:
+NiFi 2.x introduced Python (3.10, 3.11 or 3.12; feature still labelled beta) as an extension language:
 - Processors can be written entirely in Python using the NiFi Python API
 - Full CPython support with access to pip/conda ecosystem
 - Python processors support state management (added in 2.1.0)
@@ -174,7 +174,7 @@ NiFi 2.x introduced Python 3.10+ as a first-class extension language:
 
 - **Removed**: All legacy Kafka processors (replaced with controller service-based ConsumeKafka/PublishKafka), all Hive components, many deprecated processors
 - **Renamed**: DistributedMapCacheServer -> MapCacheServer, DistributedMapCacheClient -> MapCacheClientService
-- **Added**: Git-based Flow Registry Clients (primary versioning mechanism)
+- **Added**: Git-based Flow Registry Clients (GitHub, GitLab, Bitbucket, Azure DevOps, Gitea; primary versioning mechanism)
 - **Deprecated**: NiFi Registry (community vote Feb 2026; removal planned in 3.0)
 - **Removed**: Template support (use registry-based versioning)
 
@@ -182,11 +182,24 @@ NiFi 2.x introduced Python 3.10+ as a first-class extension language:
 
 | Version | Date | Key Changes |
 |---|---|---|
-| 2.0.0 | Nov 2024 | GA: Java 21, Python support, K8s clustering, component removals |
-| 2.1.0 | Jan 2025 | State management in Python processors; Python NAR packaging |
-| 2.5.0 | 2025 | 150+ issues resolved |
-| 2.6.0 | 2025 | 175+ issues resolved |
-| 2.8.0 | 2026 | 170+ issues resolved; Record Gauge method in Process Session |
+| 2.0.0 | 2024-11-04 | GA: Java 21, Python support, K8s clustering, component removals (incl. repository encryption) |
+| 2.1.0 | 2024-12-23 | State management in Python processors; PEM keys and certificates |
+| 2.4.0 | 2025-05-01 | Bitbucket Registry Client |
+| 2.5.0 | 2025-07-22 | 150+ issues resolved |
+| 2.6.0 | 2025-09-21 | 175+ issues; Azure DevOps Registry Client; CompressContent, GetAzureEventHub, ConvertAvroToParquet deprecated |
+| 2.7.0 | 2025-12-09 | 265+ issues; ConsumeKinesis, PutIcebergRecord; many component property names changed |
+| 2.8.0 | 2026-02-13 | 170+ issues; Record Gauge support; NiFi Registry deprecated; Asana components removed |
+| 2.9.0 | 2026-04-10 | 150+ issues; initial Connectors support |
+| 2.10.0 | 2026-06-18 | 160+ issues; restricted component authorization removed |
+| 2.11.0 | 2026-08-03 | 160+ issues; Registry rebase operation |
+| 2.12.0 | 2026-09-13 | 160+ issues; fine-grained component authorization, PutUDP, FlowFile V1/V2 packaging deprecated |
+| 2.13.0 | 2026-11-26 | 215+ issues; Protobuf record writer, Gitea Registry Client, virtual-thread scheduling; PKCS1/legacy OpenSSL keys no longer read (use PKCS8) |
+
+### Upgrade Notes After 2.0
+
+- **2.7.0**: component properties were renamed widely. Update scripts that create or configure components through the REST API or CLI.
+- **2.10.0**: the RecordPath functions `format`, `toString`, `toDate` and `toBytes` return fixed field types.
+- **2.13.0**: local state uses a new write-ahead log format, so older versions cannot start on it (plan rollback). Redis MapCache needs `EVAL`, `GET` and `SET` permissions.
 
 ## NiFi REST API
 

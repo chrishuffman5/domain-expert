@@ -7,9 +7,9 @@
 **Symptoms**: Job fails to build or run with Java compilation errors.
 
 **Common Causes**:
-- Incompatible Java version (Java 8 code running on Java 17 runtime)
+- Incompatible Java version (artifact compiled with Java 21 deployed to a Java 17 runtime, or Studio R2026-06+ started on Java 17)
 - Missing routine dependencies or corrupt project metadata
-- Removed `javax` packages in Java 17 (replaced by `jakarta`)
+- Java EE `javax` modules (for example `javax.xml.bind`) that are no longer bundled with JDK 11+; add them as dependencies
 
 **Diagnostic Steps**:
 1. Check Error Log view: Window > Show View > Error Log
@@ -17,10 +17,10 @@
 3. Verify Java version: Help > About > Installation Details
 
 **Resolutions**:
-- Update custom routines for Java 17 compatibility
+- Update custom routines for Java 17/21 compatibility
 - Clean and rebuild: Project > Clean, then Build All
 - Re-import missing external JARs in routine dependencies
-- Check for deprecated APIs removed in Java 17
+- Check for deprecated APIs removed in newer JDKs
 
 ### Connection Failures
 
@@ -90,7 +90,7 @@
 
 **Resolutions**:
 - Build artifact with all dependencies included (`--include-libs` in Maven)
-- Ensure Java 17 is installed and configured on the execution server
+- Ensure the execution server runs a Java version at least as new as the artifact's compilation level (17 or 21)
 - Replace hardcoded file paths with context variables
 - Verify external JAR files are deployed to the execution server's lib directory
 
@@ -178,7 +178,7 @@ Diagnostic Steps:
 5. Check file paths and permissions on engine host
 
 Resolutions:
-- Ensure Java 17 on the Remote Engine host
+- Ensure the Remote Engine host runs Java 21, or Java 17 only for artifacts compiled with 17
 - Include all external JARs in Maven build
 - Configure context variables in TMC task definition
 - Use configurable paths instead of absolute paths
@@ -277,7 +277,7 @@ Resolutions:
 
 ### Garbage Collection Tuning
 
-**Recommended for Talend 8.0 (Java 17)**:
+**Recommended for Talend 8.0 (Java 17/21)**:
 - **G1GC** (default): Good general-purpose collector, suitable for most workloads
   - `-XX:+UseG1GC` (default)
   - `-XX:G1HeapRegionSize=16M` for large heaps

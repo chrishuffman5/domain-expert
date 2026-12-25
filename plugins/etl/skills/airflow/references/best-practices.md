@@ -103,15 +103,18 @@ TaskFlow tasks and traditional operators interoperate seamlessly. Use TaskFlow f
 - Default backend stores XCom in the Metadata Database
 - Practical limit: under 48 KB for reliability; values over 1 MB cause serious performance degradation
 - **Never** pass DataFrames, large JSON payloads, or binary files through XCom
-- Airflow 3: Pickling disabled by default -- values must be JSON-serializable
+- Airflow 3: Pickling disabled by default -- values must be serializable by the backend (JSON types, dataclasses, `attr` classes, registered serializers)
 
 ### Recommended Patterns
 
 **Pattern 1: Pass references, not data**
 ```python
+from airflow.sdk import get_current_context, task
+
 @task
 def extract():
     df = query_large_dataset()
+    logical_date = get_current_context()["logical_date"]
     path = f"s3://data-lake/staging/{logical_date}/extract.parquet"
     df.to_parquet(path)
     return path  # Small string in XCom
@@ -152,11 +155,11 @@ Ensure DAGs load without errors and have valid structure:
 
 ```python
 import pytest
-from airflow.models import DagBag
+from airflow.dag_processing.dagbag import DagBag  # 2.x: from airflow.models import DagBag
 
 @pytest.fixture
 def dagbag():
-    return DagBag(dag_folder="dags/", include_examples=False)
+    return DagBag(dag_folder="dags/")  # 2.x also takes include_examples=False
 
 def test_no_import_errors(dagbag):
     assert len(dagbag.import_errors) == 0, f"Import errors: {dagbag.import_errors}"
@@ -274,12 +277,12 @@ Airflow emits metrics via StatsD or OpenTelemetry:
 
 **Scheduler health:**
 - `scheduler.scheduler_loop_duration` -- Loop duration (increasing = overload)
-- `scheduler.tasks.running` -- Currently running tasks
+- `scheduler.tasks.executable` -- Tasks ready for execution
 - `scheduler.tasks.starving` -- Tasks waiting for resources
 
 **Task performance:**
 - `ti.finish.<dag_id>.<task_id>.<state>` -- Task completion by state
-- `dag.duration.<dag_id>` -- Total DAG run duration
+- `dagrun.duration.success.<dag_id>` / `.failed.<dag_id>` -- Total DAG run duration
 
 **Executor:**
 - `executor.open_slots` -- Available executor slots
@@ -296,11 +299,11 @@ Typical production setup:
 
 ### Deadline Alerts (Airflow 3.1+)
 
-Replaces the removed SLA feature with a more flexible system. Define deadlines for DAG runs and task instances; receive alerts when deadlines are at risk or missed.
+Replaces the removed SLA feature (experimental). Define deadlines for DAG runs; a callback runs when a deadline is missed.
 
 ### Duration Monitoring
 
-- Monitor via Airflow UI: Browse > Task Duration
+- Monitor via the duration charts on the Dag and task pages in the UI
 - Track p50, p90, p99 task durations over time
 - Alert on DAG runs exceeding expected duration thresholds
 
@@ -345,7 +348,7 @@ backend_kwargs = {"connections_prefix": "airflow-connections", "variables_prefix
 - Keep module-level code minimal (no I/O at import time)
 - One DAG per file is ideal; multiple DAGs per file increase parse time for all
 - Use DAG bundles (3.x) to parallelize file processing across bundles
-- Monitor `dag_file_processor_timeouts` for files too slow to parse
+- Monitor `dag_processing.processor_timeouts` for files too slow to parse
 - Increase `dagbag_import_timeout` for legitimately complex imports
 
 ### Scheduler Tuning
@@ -355,7 +358,7 @@ backend_kwargs = {"connections_prefix": "airflow-connections", "variables_prefix
 | `parallelism` | 32 | Large deployments with many concurrent tasks |
 | `max_active_runs_per_dag` | 16 | Rarely (lower for resource-heavy DAGs) |
 | `min_file_process_interval` | 30 | Many DAG files (reduces CPU from frequent re-parsing) |
-| `dag_dir_list_interval` | 300 | Large DAG directories |
+| `refresh_interval` (`[dag_processor]`; 2.x: `dag_dir_list_interval`) | 300 | Large DAG directories |
 
 ### Pool Management
 

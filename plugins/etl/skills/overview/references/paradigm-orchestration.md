@@ -13,7 +13,7 @@ When and why to choose orchestration tools for data pipelines. This file covers 
 ## Avoid Orchestration Tools When
 
 - **You have a single, simple scheduled task.** A cron job or cloud scheduler (EventBridge, Cloud Scheduler) is simpler than deploying Airflow for one pipeline.
-- **The managed EL tool handles scheduling.** Fivetran, ADF, and dbt Cloud have built-in scheduling. Adding Airflow to trigger Fivetran adds complexity without value unless you need cross-tool dependency management.
+- **The managed EL tool handles scheduling.** Fivetran, ADF, and the dbt platform (dbt Cloud) have built-in scheduling. Adding Airflow to trigger Fivetran adds complexity without value unless you need cross-tool dependency management.
 - **The pipeline is purely event-driven.** If processing is triggered by events (Kafka message, S3 object creation, webhook) with no time-based scheduling, an event-driven architecture (Lambda, Cloud Functions, Kafka consumers) is more appropriate than a scheduler.
 
 ## Technology Comparison
@@ -21,9 +21,9 @@ When and why to choose orchestration tools for data pipelines. This file covers 
 | Dimension | Apache Airflow | SSIS |
 |---|---|---|
 | **Model** | Python DAGs, TaskFlow API | Visual control flow + data flow designer |
-| **Scheduling** | Cron, timetables, data-aware (3.x), event-driven | SQL Server Agent jobs, SSISDB catalog |
+| **Scheduling** | Cron, timetables, data-aware (2.4+ Datasets, 3.x Assets), event-driven | SQL Server Agent jobs, SSISDB catalog |
 | **Dependencies** | DAG edges, trigger rules, sensors, deferrable operators | Precedence constraints (success, failure, completion) |
-| **Extensibility** | Custom operators, providers (500+ packages) | Custom components (.NET), Script tasks |
+| **Extensibility** | Custom operators, providers (100+ packages) | Custom components (.NET), Script tasks |
 | **Hosting** | Self-hosted, Astronomer, MWAA (AWS), Cloud Composer (GCP) | Self-hosted (SQL Server), Azure-SSIS IR in ADF |
 | **Scalability** | Horizontal (Celery/Kubernetes executor) | Vertical (scale-up), limited horizontal |
 | **Ecosystem** | Open source, massive community, Python-native | Microsoft ecosystem, tight SQL Server integration |
@@ -39,7 +39,7 @@ When and why to choose orchestration tools for data pipelines. This file covers 
 ## Anti-Patterns
 
 1. **Orchestrator as ETL engine** -- Running heavy data transformations inside Airflow workers (Pandas in a PythonOperator). Airflow should orchestrate, not execute. Delegate to Spark, dbt, or warehouse SQL.
-2. **Monolithic DAG** -- One 200-task DAG that does everything. Break into smaller, composable DAGs with cross-DAG dependencies (Airflow datasets/data-aware scheduling in 3.x, or ExternalTaskSensor in 2.x).
+2. **Monolithic DAG** -- One 200-task DAG that does everything. Break into smaller, composable DAGs with cross-DAG dependencies (Airflow Assets in 3.x, Datasets in 2.4+, or ExternalTaskSensor).
 3. **No idempotent tasks** -- Tasks that fail on rerun because they don't handle already-existing data. Every task should be safe to rerun.
 4. **Hardcoded connection strings** -- Credentials in DAG code or SSIS package configuration. Use Airflow Connections/Variables or SSIS catalog environments with parameter binding.
 
@@ -66,7 +66,7 @@ Shell scripts or SQL Agent jobs on a schedule. No dependency management, no retr
 Airflow or SSIS with linear task chains. Dependencies are explicit, retries are configured, logs are centralized. Most teams should be at this level minimum.
 
 ### Level 3: Data-Aware Orchestration
-Pipelines trigger based on data availability (Airflow datasets in 3.x, file sensors, event-driven triggers). Cross-DAG dependencies are explicit. Backfill is parameterized and tested.
+Pipelines trigger based on data availability (Airflow Assets in 3.x, file sensors, event-driven triggers). Cross-DAG dependencies are explicit. Backfill is parameterized and tested.
 
 ### Level 4: Self-Service Platform
 Orchestration is a platform service. Domain teams define their own DAGs/packages using templates. Metadata-driven dynamic DAG generation. Centralized monitoring with per-team alerting.

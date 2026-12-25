@@ -4,10 +4,10 @@
 
 ## Storage encryption
 
-- **Sensitive properties key** (`nifi.sensitive.props.key` in `nifi.properties`): encrypts sensitive processor/controller-service properties and sensitive parameters in `flow.json.gz`; OpenID Connect also encrypts serialized state with it. Always set it explicitly; the guide lists it as a minimum step. The algorithm (`nifi.sensitive.props.algorithm`) and its default were not reached on the page read [UNVERIFIED: AES-GCM per this skill, not re-confirmed 2026-12-05].
+- **Sensitive properties key** (`nifi.sensitive.props.key` in `nifi.properties`): encrypts sensitive processor/controller-service properties and sensitive parameters in `flow.json.gz`; OpenID Connect also encrypts serialized state with it. Always set it explicitly; the guide lists it as a minimum step. `nifi.sensitive.props.algorithm` defaults to `NIFI_PBKDF2_AES_GCM_256` (`NIFI_ARGON2_AES_GCM_256` also supported); the key must be at least 12 characters (2.13.0 guide).
 - The key itself sits in plaintext in `nifi.properties` unless that file is protected; treat `nifi.properties` and `bootstrap.conf` as secrets.
 - **Keystore/truststore passwords** (`nifi.security.keystorePasswd`, `nifi.security.keyPasswd`, `nifi.security.truststorePasswd`) are also in `nifi.properties`. Store types: `BCFKS`, `JKS`, `PEM`, `PKCS12`.
-- **Repositories** (FlowFile, content, provenance) hold staged flow data on local disk. Built-in repository encryption was not confirmed on the pages read; use volume encryption.
+- **Repositories** (FlowFile, content, provenance) hold staged flow data on local disk. Built-in repository encryption was removed in 2.0.0; use volume encryption.
 - Data-level encryption in flows: `EncryptContentPGP` and cipher processors, or the destination's SSE (e.g. S3 encryption services).
 
 ## Transport encryption
@@ -15,7 +15,7 @@
 - HTTPS UI/API via `nifi.web.https.host`/`nifi.web.https.port` with keystore/truststore properties above; restrict ciphers with `nifi.web.https.ciphersuites.include` / `.exclude`.
 - `nifi.remote.input.secure=true` makes site-to-site and inter-cluster communication require two-way TLS.
 - Processor TLS (`SSLContextService`), LDAP (`TLS - Protocol`, `TLS - Client Auth`: `REQUIRED`/`WANT`/`NONE`), and listeners (`ListenHTTP`, `HandleHttpRequest`) are configured per component.
-- All TLS runs on the JVM's JSSE. NiFi 2.x **requires Java 21**.
+- All TLS runs on the JVM's JSSE. NiFi 2.x **requires Java 21 or later**.
 
 ## Post-quantum status
 
@@ -29,14 +29,16 @@
 2. Run HTTPS only, with `nifi.remote.input.secure=true` for site-to-site and clusters; restrict cipher suites.
 3. Encrypt the FlowFile, content and provenance repository volumes.
 4. Require TLS (`SSLContextService`) on every processor connection to sources and sinks.
-5. Front untrusted-facing UI/API and listening processors with a PQC-capable reverse proxy (OpenSSL 3.5+) until the service runs on JDK 27+ or 25.0.5+ (JEP 527).
+5. Front untrusted-facing UI/API and listening processors with a PQC-capable reverse proxy (OpenSSL 3.5+) until the service runs on a tested JDK 25.0.5+ or 27+ (JEP 527).
 
 ## Verification gaps
 
-- `nifi.sensitive.props.algorithm` values/default, repository encryption options, default TLS protocol versions, and property-protection providers (encrypt-config, Vault/KMS) were not reached in the fetched portion of the admin guide on 2026-12-05.
+- Default TLS protocol versions and property-protection providers (Vault/KMS) were not checked.
 
 ## Sources
 
+- https://github.com/apache/nifi/blob/rel/nifi-2.13.0/nifi-docs/src/main/asciidoc/administration-guide.adoc (sensitive properties, read 2026-12-25)
+- https://cwiki.apache.org/confluence/display/NIFI/Release+Notes (2.0.0 removals, fetched 2026-12-25)
 - https://nifi.apache.org/nifi-docs/administration-guide.html (fetched 2026-12-05, partial)
 - https://nifi.apache.org/docs/nifi-docs/html/toolkit-guide.html (located via search 2026-12-05, not fetched)
 - https://nifi.apache.org/components/org.apache.nifi.processors.pgp.EncryptContentPGP/ (located via search 2026-12-05, not fetched)

@@ -38,7 +38,7 @@ Development (per developer, individual credentials)
 
 ### Environment Best Practices
 
-- Each environment can run a different dbt version (Fusion Latest is default for new projects)
+- Each environment selects a release track; test v2 in development before moving production
 - Use separate warehouse credentials per environment with least-privilege access
 - Restrict production credentials to production jobs only
 - Keep all secrets in dbt Cloud's credential management, never in Git
@@ -51,7 +51,7 @@ The foundation of efficient CI in dbt Cloud:
 
 - Uses `state:modified+` selector to run only modified models and their children
 - Defers to production environment for artifact comparison (automatic in dbt Cloud)
-- dbt compares PR code against the last successful deploy job manifest
+- dbt compares PR code against the latest successful run that updated artifacts in the deferred environment (any job); keep production jobs consistent
 - Significantly reduces compute costs and CI execution time
 
 ### CI Job Configuration
@@ -62,7 +62,7 @@ The foundation of efficient CI in dbt Cloud:
    ```
    dbt build --select state:modified+
    ```
-4. Optionally enable SQL linting (SQLFluff) as a pre-build step
+4. Optionally enable SQL linting as a pre-build step (SQLFluff on v1 runs, `dbt lint` on v2)
 5. For Enterprise: enable Advanced CI (compare changes) for data-level diffs
 6. Customize state selectors to exclude certain models or tags if needed
 
@@ -78,7 +78,7 @@ The foundation of efficient CI in dbt Cloud:
 - **Compare changes**: Shows data-level diffs between PR and production
 - Identifies how model changes affect downstream data
 - Catches unintended data regressions before they reach production
-- Supported in the Fusion engine
+- Supported on v1 and v2; local compare in VS Code needs v2
 
 ### Recommended CI/CD Flow
 
@@ -114,6 +114,8 @@ Feature branches --> Release branch --> Main
 
 ### How to Define Metrics
 
+The example uses the legacy spec. For new work use the latest spec (1.12+ and v2), which drops `measures` and `type_params`.
+
 ```yaml
 metrics:
   - name: revenue
@@ -148,7 +150,7 @@ metrics:
 - Centralize metric definitions -- downstream consumers cannot create divergent calculations
 - Use saved queries for common metric combinations
 - Document metrics with clear descriptions and business context
-- Leverage dbt Copilot for auto-generated metric definition recommendations
+- Use dbt Wizard to draft metric definitions, then review them
 
 ### Performance Optimization
 
@@ -188,8 +190,8 @@ Do **not** split prematurely. Governance overhead increases with each project.
 ```yaml
 models:
   - name: dim_customers
-    access: public
     config:
+      access: public
       contract:
         enforced: true
     columns:
@@ -220,8 +222,8 @@ models:
 
 - Use two-argument ref: `{{ ref('source_project', 'model_name') }}`
 - Upstream models must have `access: public`
-- Lineage renders automatically in dbt Explorer across projects
-- Iceberg catalog enables cross-platform Mesh (Snowflake + BigQuery)
+- Lineage renders automatically in Catalog across projects
+- Iceberg catalogs enable cross-platform Mesh (preview)
 
 ## Collaboration Best Practices
 
@@ -234,23 +236,23 @@ models:
 
 ### Documentation Standards
 
-- Leverage dbt Copilot for auto-generated documentation as a starting point
+- Use dbt Wizard to draft documentation as a starting point
 - Document all public models with clear descriptions and business context
 - Keep documentation in YAML files alongside model definitions
 - Auto-hosted documentation in dbt Cloud updates after each production run
-- Use dbt Explorer for interactive documentation browsing
+- Use Catalog for interactive documentation browsing
 
 ### IDE Workflows
 
 | Surface | Best For |
 |---|---|
 | Studio IDE | Quick edits, onboarding, no local setup needed |
-| VS Code + Fusion | Power users; fastest compile times, local query validation |
-| Canvas | Analysts preferring visual interfaces |
-| dbt Cloud CLI | Local development with cloud benefits (deferral, refs) |
+| VS Code + dbt v2 | Power users; fastest compile times, local query validation |
+| Canvas | Existing customers only (no longer sold) |
+| dbt platform CLI | Local development with cloud benefits (deferral, refs) |
 
 - Always save files before running dbt commands (IDE uses last-saved version)
-- Use dbt Cloud CLI for teams that prefer local development with cloud features
+- Use the dbt platform CLI for teams that prefer local development with cloud features
 
 ## Cost Optimization
 
@@ -259,13 +261,13 @@ models:
 | Tier | Best For |
 |---|---|
 | Developer (free) | Individual experimentation, learning |
-| Starter ($100/user/mo) | Small teams needing Semantic Layer, Copilot |
+| Starter ($100/user/mo) | Small teams needing Semantic Layer and APIs |
 | Enterprise (custom) | Organizations needing governance, security, Mesh |
 
 ### Run Frequency Optimization
 
 - Align scheduling with data availability; don't refresh hourly if data arrives daily
-- More frequent runs enable more model reuse via state-aware orchestration
+- With dbt State, frequent runs rebuild only what changed
 - Use `state:modified+` in scheduled jobs to skip unchanged models
 - Balance freshness requirements against compute costs
 
@@ -284,16 +286,15 @@ models:
 - Optimize heavy models with partitioning, clustering, and reduced joins
 - SQL warehouses are optimized for dbt workloads on Databricks
 
-### State-Aware Orchestration
+### dbt State
 
-- Enable state-aware orchestration to skip models satisfying freshness requirements
-- No rebuild when nothing upstream has changed
-- dbt Labs reported 64% compute cost reduction internally
-- Available on Enterprise tier
-- Requires Fusion engine
+- Enable per environment or job to skip or clone unchanged nodes
+- Set `lag_tolerance` so high-frequency sources do not force constant downstream rebuilds
+- Works on all plans and engines (dbt 1.9+ or v2); usage-priced per daily active target table, so compare the DATT cost with the warehouse savings
+- Migrating from state-aware orchestration: move `freshness.build_after` settings into the `state` block
 
 ### Cost Insights (Enterprise)
 
-- Use dbt Explorer's cost insights for visibility into model execution costs
+- Review warehouse cost and usage per model in Cost Insights and Catalog
 - Review performance insights for optimization recommendations
 - Monitor historical execution times to identify regression

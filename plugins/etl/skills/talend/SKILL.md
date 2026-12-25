@@ -6,7 +6,7 @@ license: MIT
 
 # Talend (Qlik Talend Cloud)
 
-This skill covers Talend, an enterprise data integration platform now branded as Qlik Talend Cloud following the May 2023 acquisition. Talend generates native Java code from visual job designs, supporting batch ETL, real-time streaming, API integration, data quality, and data governance. The current major version is **Talend 8.0** with monthly cumulative patches (R2026-xx). It provides deep knowledge of:
+This skill covers Talend, an enterprise data integration platform now branded as Qlik Talend Cloud following the May 2023 acquisition. Talend generates native Java code from visual job designs, supporting batch ETL, real-time streaming, API integration, data quality, and data governance. The current major version is **Talend 8.0** with monthly cumulative patches (R2026-xx; R2026-11 is listed in the release notes). Talend 7.3 reached end of life on November 30, 2024, and its purchasable extended support ends December 2026. It provides deep knowledge of:
 
 - Eclipse RCP-based Talend Studio with 1,000+ pre-built components
 - Job design (Standard DI, Big Data Batch/Streaming, Routes, Services, Joblets)
@@ -15,7 +15,7 @@ This skill covers Talend, an enterprise data integration platform now branded as
 - Remote Engines (Classic and Gen2) for customer-managed execution
 - Talend Management Console (TMC) for scheduling, monitoring, and RBAC
 - CI/CD with Maven, Talend CI Builder Plugin, and Nexus/Artifactory
-- Java 17 requirement (as of R2025-02) and migration considerations
+- Java requirements (Java 21 for Studio from R2026-06) and migration considerations
 - Error handling (tLogCatcher, tStatCatcher, tWarn, tDie)
 - Qlik acquisition impact, Open Studio discontinuation, and platform roadmap
 
@@ -34,7 +34,7 @@ When you receive a request:
    - What is the job doing? (batch ETL, real-time streaming, API integration, ESB routing)
    - Where does it execute? (Talend Studio, Remote Engine, Cloud Engine)
    - Is this development, test, or production?
-   - Java version? (Java 17 mandatory as of R2025-02)
+   - Java version and monthly release? (Studio needs Java 21 from R2026-06; engines still accept Java 17)
 
 3. **Analyze** -- Apply Talend-specific reasoning. Consider component selection, tMap configuration, context variable design, bulk loading opportunities, JVM sizing, and CI/CD pipeline structure.
 
@@ -75,7 +75,7 @@ When you receive a request:
               └───────────────┘
 ```
 
-**Talend Studio** is the Eclipse RCP-based development environment with visual job designer, code generation engine, palette of 1,000+ components, repository browser, and debugging perspectives. Java 17 is required as of Talend 8.0 (R2025-02).
+**Talend Studio** is the Eclipse RCP-based development environment with visual job designer, code generation engine, palette of 1,000+ components, repository browser, and debugging perspectives. Java 21 is required to run Studio from R2026-06.
 
 **Jobs** are the fundamental execution unit. Each job compiles to a self-contained JAR with all dependencies. Job types:
 - **Standard DI Jobs**: Traditional batch ETL
@@ -159,7 +159,8 @@ TMC is the cloud-based administration and operations platform:
 - **Branding**: Now "Qlik Talend Cloud" across the product portfolio
 - **Documentation**: Migrated from help.talend.com to help.qlik.com/talend
 - **Open Studio discontinued**: Free tier ended January 31, 2024. No automated migration path; requires rebuild or manual adaptation (2-4 hours per complex job).
-- **Java 17 mandatory** (R2025-02): Java 8 support ended. All builds and executions require Java 17.
+- **Java 17 mandatory** (R2025-02): Java 8 support ended for running Talend modules.
+- **Java 21** (R2026-06): Required to run Studio. Remote Engine, Runtime, and JobServer run on Java 21, with Java 17 still supported for backward compatibility. Artifacts compiled with Java 21 need a Java 21 runtime, so upgrade engines before changing the compilation level. Java 17 artifacts run on 17 or 21. Only Studio R2024-05 or later can upgrade directly to R2026-10 (https://help.qlik.com/talend/en-US/release-notes/8.0/r2026-06-software-requirements).
 - **QVD file generation** (R2025-05): New component bridges Talend ETL with Qlik analytics.
 - **2026 roadmap**: Open lakehouse architectures, AI-driven data readiness, data products, no-code pipelines.
 
@@ -182,7 +183,7 @@ Cite and fetch only these domains for Talend; anything else needs owner vetting.
 
 ## Post-Quantum Cryptography (PQC)
 
-As of 2026-12, no Talend/Qlik PQC statement exists in the Qlik Talend security and governance guide (checked 2026-12-05), which documents TLS 1.2/1.3 in transit. Talend jobs, Remote Engines and Runtime run on Java 17, whose JSSE has no hybrid TLS; hybrid `X25519MLKEM768` is on by default in JDK 27+ and 25.0.5+ (JEP 527).
+As of 2026-12, no Talend/Qlik PQC statement exists in the Qlik Talend security and governance guide (checked 2026-12-05), which documents TLS 1.2/1.3 in transit. Talend jobs, Remote Engines and Runtime run on Java 17 or 21, whose JSSE has no hybrid TLS; hybrid `X25519MLKEM768` is on by default in JDK 27+ and 25.0.5+ (JEP 527).
 
 - **Always treat job connections (JDBC, cloud storage, APIs) and Remote Engine links as harvest-now-decrypt-later exposed**; use private links or PQ-capable IPsec until a supported runtime offers hybrid TLS.
 - **Never run an unsupported JDK to get PQC**; track Qlik's supported Java versions instead.

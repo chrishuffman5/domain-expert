@@ -50,8 +50,8 @@ dbt Cloud job failures fall into six categories:
 
 **Version mismatch**
 - Symptom: Features work locally but fail in Cloud, or vice versa
-- Fix: Check dbt version settings for each environment. New projects default to Fusion Latest.
-- Note: Fusion engine may have different behavior than the Python-based Core engine for edge cases.
+- Fix: Check the release track on each environment; v1 and v2 can differ between them.
+- Note: v2 validates strictly and rejects YAML that v1 only warned about (see the `dbt-core` skill's `references/versions/2.x.md`).
 
 **Missing environment variables**
 - Symptom: `env_var()` calls fail with "Environment variable not found"
@@ -64,7 +64,7 @@ dbt Cloud job failures fall into six categories:
 
 1. Verify warehouse credentials in project settings for each environment
 2. Confirm schema/database configuration per environment for data isolation
-3. Check dbt version settings; new projects default to Fusion Latest
+3. Check the release track per environment
 4. Review environment variable definitions and ensure defaults are set
 5. Test connectivity by running `dbt debug` in the development environment
 
@@ -118,7 +118,7 @@ dbt Cloud job failures fall into six categories:
 ### Slow Jobs
 
 **Identify bottleneck models**:
-- Use dbt Explorer's performance insights for historical execution data
+- Use Catalog's performance insights for historical execution data
 - Check `run_results.json` in job artifacts for per-model timing
 - Sort by execution time to find the slowest models
 
@@ -197,24 +197,25 @@ dbt Cloud job failures fall into six categories:
 **Version issues**
 - Ensure latest extension version. Restart VS Code after updates.
 
-**Fusion engine issues**
-- Verify Fusion engine is properly installed
+**dbt v2 engine issues**
+- Verify dbt v2 is installed and within the extension's supported range (`dbt --version`)
 - Check VS Code Output panel > Log > dbt for detailed error logs
 
 **LSP cache problems**
 - If compile results seem stale: clear the LSP cache and restart VS Code
 - For debug logging: open command palette > "Set Log Level" > Debug
 
-### dbt Cloud CLI
+### dbt platform CLI
 
 **Authentication failures**
 ```
 Error: Invalid or expired token
 ```
-- Fix: Re-run `dbt auth login` to refresh the token
+- Fix: Download a fresh `dbt_cloud.yml` from the platform into `~/.dbt/`
 
 **Configuration issues**
-- Verify `dbt_cloud.yml` or `profiles.yml` point to correct project and environment
+- Verify `dbt_cloud.yml` and the `dbt-cloud` block in `dbt_project.yml` point to the correct project
+- `dbt --version` showing 2.x means `pip` replaced the platform CLI with dbt v2
 
 **Network issues**
 - Ensure local network allows connections to dbt Cloud endpoints
@@ -240,8 +241,8 @@ Error: Invalid or expired token
 ### Discovery API
 
 **Token scoping**
-- Use Metadata-only service tokens with `Token` prefix in Authorization header
-- Example: `Authorization: Token <service-token>`
+- Use Metadata-only service tokens; `Bearer` and `Token` prefixes are equivalent
+- Example: `Authorization: Bearer <service-token>`
 
 **Query complexity**
 - Complex GraphQL queries may time out
@@ -260,7 +261,7 @@ Error: Invalid or expired token
 
 **Failed deliveries**
 - Check Recent Deliveries section for each webhook
-- dbt retries each event 5 times; delivery logs retained for 30 days
+- dbt retries each event 5 times; delivery logs retained for 7 days
 
 **Event filtering**
 - Use `job.run.completed` with `runStatus` or `runStatusCode` for targeted processing
@@ -306,7 +307,7 @@ Error: Invalid or expired token
 1. **Read the error message** in the job run log (dbt Cloud UI > Runs)
 2. **Classify the failure**: SQL, dependency, schema, data, resource, or compilation
 3. **Check compiled SQL** in run artifacts for SQL errors
-4. **Check DAG** in dbt Explorer for dependency issues
+4. **Check DAG** in Catalog for dependency issues
 5. **Check warehouse** query history for resource constraints
 6. **Check platform status** at status.getdbt.com for infrastructure issues
 7. **Re-run the job** if the failure was transient (timeout, network blip)
@@ -316,9 +317,9 @@ Error: Invalid or expired token
 
 1. **Unsaved files in IDE** -- Always save before running commands
 2. **Wrong environment** -- Verify which environment a job runs in
-3. **Stale artifacts** -- CI jobs compare against the last successful deploy job manifest; ensure deploy jobs run regularly
+3. **Stale artifacts** -- CI jobs compare against the latest successful run that updated artifacts in the deferred environment; ensure deploy jobs run regularly
 4. **Missing `dbt deps`** -- New packages require `dbt deps` before first use
 5. **Credential rotation** -- After rotating warehouse credentials, update all environments in dbt Cloud
 6. **Git branch mismatch** -- Production jobs should run from the default branch (main/master)
 7. **Concurrency conflicts** -- Multiple jobs writing to the same tables can cause locking issues
-8. **Fusion vs Core behavior differences** -- Edge cases may behave differently; check Fusion documentation for known differences
+8. **v1 vs v2 behavior differences** -- Check the v2 upgrade guide before switching a release track
