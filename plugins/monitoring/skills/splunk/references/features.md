@@ -103,8 +103,9 @@ FORMAT = web_logs
 
 # PII masking
 [mask_cc]
-REGEX = \b(\d{4})[- ](\d{4})[- ](\d{4})[- ](\d{4})\b
-FORMAT = XXXX-XXXX-XXXX-$4
+# FORMAT replaces all of _raw, so capture the text before and after the number
+REGEX = (?s)^(.*?)\b\d{4}[- ]\d{4}[- ]\d{4}[- ](\d{4}\b.*)$
+FORMAT = $1XXXX-XXXX-XXXX-$2
 DEST_KEY = _raw
 ```
 
@@ -139,15 +140,20 @@ XML-based, stored in `$SPLUNK_HOME/etc/apps/<app>/local/data/ui/views/`. Compone
 <input type="dropdown" token="selected_host">
   <label>Host</label>
   <choice value="*">All</choice>
-  <populatingSearch fieldForValue="host" fieldForLabel="host">
-    index=web | stats count by host
-  </populatingSearch>
+  <fieldForLabel>host</fieldForLabel>
+  <fieldForValue>host</fieldForValue>
+  <search>
+    <query>index=web | stats count by host</query>
+    <earliest>-24h</earliest>
+  </search>
 </input>
 ```
 
+**Classic is in decline.** PDF export and scheduled delivery of Classic dashboards have been deprecated since 9.4, and custom visualizations in Classic since 10.6. Build new dashboards in Dashboard Studio.
+
 ### Dashboard Studio (JSON-based)
 
-Modern framework (GA in Splunk 9.x). JSON definition, absolute/grid layouts, dynamic coloring, richer visualizations (radials, choropleths, custom D3). Does not fully replace SimpleXML for all legacy features.
+Modern framework (GA since Splunk 8.2). JSON definition, absolute/grid layouts, dynamic coloring, richer visualizations (radials, choropleths). Does not fully replace SimpleXML for all legacy features.
 
 ### Splunk Observability Cloud
 
@@ -176,11 +182,15 @@ All Splunk alerts are saved searches with trigger conditions and alert actions.
 ```ini
 [High Error Rate Alert]
 search = index=web | timechart span=5m count as total, \
-  sum(eval(status>=500)) as errors | eval rate = errors/total | where rate > 0.05
+  count(eval(status>=500)) as errors | eval rate = errors/total | where rate > 0.05
 cron_schedule = */5 * * * *
-dispatch.earliest_time = -10m
+dispatch.earliest_time = -10m@m
+dispatch.latest_time = now
+enableSched = 1
 alert.track = 1
-alert.condition = search count > 0
+counttype = number of events
+relation = greater than
+quantity = 0
 alert.severity = 4
 action.email = 1
 action.email.to = oncall@corp.com

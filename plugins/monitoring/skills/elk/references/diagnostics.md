@@ -23,12 +23,12 @@ Common unassigned reasons:
 
 ## Disk Watermarks
 
-Default thresholds: 85% low (stop allocating new shards), 90% high (relocate shards), 95% flood (make indices read-only).
+Default thresholds: 85% low (stop allocating new shards), 90% high (relocate shards), 95% flood (make indices read-only). Max-headroom settings (200 GB low, 150 GB high, 100 GB flood) cap the free space required on large disks. `transient` cluster settings are no longer recommended: use `persistent`.
 
 ```json
 PUT _cluster/settings
 {
-  "transient": {
+  "persistent": {
     "cluster.routing.allocation.disk.watermark.low": "85%",
     "cluster.routing.allocation.disk.watermark.high": "90%",
     "cluster.routing.allocation.disk.watermark.flood_stage": "95%"
@@ -36,7 +36,7 @@ PUT _cluster/settings
 }
 ```
 
-**Recovery from flood stage:** After adding disk space, manually unblock affected indices:
+**Recovery from flood stage:** Elasticsearch removes the block itself once disk usage falls below the high watermark. Clear it by hand only if you need writes sooner:
 ```bash
 PUT _all/_settings
 { "index.blocks.read_only_allow_delete": null }
@@ -50,7 +50,7 @@ PUT logs-nginx.access-prod/_settings
 {
   "index.search.slowlog.threshold.query.warn": "10s",
   "index.search.slowlog.threshold.fetch.warn": "1s",
-  "index.search.slowlog.level": "info"
+  "index.search.slowlog.include.user": true
 }
 
 GET _nodes/hot_threads                             # CPU-intensive threads
@@ -66,13 +66,16 @@ POST logs-nginx.access-prod/_search
 
 ```bash
 # ILM state per index
-GET _cat/indices?v&h=index,ilm.phase,ilm.action,ilm.step&s=ilm.phase
+GET logs-*/_ilm/explain?only_managed=true&filter_path=indices.*.phase,indices.*.action,indices.*.step
+
+# Only indices stuck in an error
+GET */_ilm/explain?only_errors=true
 
 # Detailed ILM state for a specific index
-GET logs-nginx.access-prod-000001/_ilm/explain
+GET .ds-logs-nginx.access-prod-*/_ilm/explain
 
 # Retry failed ILM step
-POST logs-nginx.access-prod-000001/_ilm/retry
+POST .ds-logs-nginx.access-prod-2026.12.01-000001/_ilm/retry
 
 # Ongoing snapshots (for cold/frozen tier)
 GET _snapshot/_status
@@ -117,7 +120,7 @@ POST _ingest/pipeline/my-pipeline/_simulate
 
 # Snapshot operations
 GET _slm/policy
-POST _slm/policy/<policy>/_execute
+PUT _slm/policy/<policy>/_execute
 GET _snapshot/my-repo/_all
 ```
 
@@ -125,12 +128,12 @@ GET _snapshot/my-repo/_all
 
 | Goal | Path |
 |------|------|
-| Explore logs | Observability > Logs Explorer |
-| Search any data | Discover |
+| Explore logs or any data | Discover (Logs Explorer is retired) |
+| Parse, route, set retention | Streams |
 | APM traces and waterfall | Observability > APM > Traces |
 | Service dependency map | Observability > APM > Service Map |
 | Infrastructure metrics | Observability > Infrastructure |
-| Uptime / Synthetics | Observability > Synthetics |
+| Synthetics | Observability > Synthetics (the Uptime app is deprecated since 8.15) |
 | Manage alerting rules | Observability > Alerts > Manage Rules |
 | Agent management | Management > Fleet |
 | Ingest pipelines | Stack Management > Ingest Pipelines |

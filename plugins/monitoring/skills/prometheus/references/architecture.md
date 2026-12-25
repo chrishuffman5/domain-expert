@@ -71,8 +71,9 @@ data/
 - **XOR compression:** Gorilla-style compression on float64 values. Average ~1.3 bytes/sample for float gauges/counters.
 - **Native histogram encoding:** Sparse bucket encoding at ~5 bytes/sample for typical histograms.
 - **WAL (Write-Ahead Log):** Ensures crash recovery. On restart, Prometheus replays WAL to reconstruct the head block.
-- **Compaction:** Runs periodically, merging blocks and applying tombstones. Configurable max block duration (default 10% of retention).
-- **Retention:** Configurable by time (`--storage.tsdb.retention.time`, default 15d) or size (`--storage.tsdb.retention.size`). Both can be set simultaneously; whichever limit is hit first takes effect.
+- **Compaction:** Runs periodically, merging blocks and applying tombstones. Compacted blocks span up to 10% of the retention time or 31 days, whichever is smaller.
+- **Retention:** Set under `storage.tsdb.retention` in `prometheus.yml`: `time` (default 15d), `size`, or `percentage` of the disk (3.11+). Time and size can be combined; whichever limit is hit first takes effect. The `--storage.tsdb.retention.*` flags are deprecated.
+- **XOR2 chunk encoding (3.15+, opt-in):** `storage.tsdb.chunk_encoding.floats: xor2` compresses better than XOR. Older Prometheus versions and downstream tools such as a Thanos sidecar target may not read it, and a downgrade means deleting the affected blocks. Check every reader first.
 
 ### Storage Estimate
 
@@ -89,7 +90,7 @@ WAL adds ~2 hours of data. Add 20% overhead for compaction scratch space.
 
 ## Native Histograms (Prometheus 3.x)
 
-Native histograms are a stable, first-class feature in 3.x. They replace the need for pre-defined `le` bucket boundaries:
+Native histograms are stable since 3.8 but are **not scraped by default**. Set `scrape_native_histograms: true` globally or per job. Use `always_scrape_classic_histograms: true` to keep both during migration, or `convert_classic_histograms_to_nhcb: true` to store classic histograms as native histograms with custom buckets. They replace the need for pre-defined `le` bucket boundaries:
 
 - **Exponential bucket schemas** (base-2 or custom resolution) that adapt to observed values
 - **Eliminate `le` bucket labels** -- drastically reducing cardinality
@@ -98,11 +99,13 @@ Native histograms are a stable, first-class feature in 3.x. They replace the nee
 - Configurable `schema` (resolution factor) and `zero_threshold` for near-zero values
 
 ```promql
-# Works identically for native and classic histograms
-histogram_quantile(0.99, rate(http_request_duration_seconds[5m]))
+# Native: query the base name, no _bucket suffix and no le label
+histogram_quantile(0.99, sum by (job) (rate(http_request_duration_seconds[5m])))
+# Classic: query _bucket and keep le
+histogram_quantile(0.99, sum by (job, le) (rate(http_request_duration_seconds_bucket[5m])))
 ```
 
-Additional 3.x functions: `histogram_avg()`, `histogram_count()`, `histogram_sum()`.
+Additional functions: `histogram_avg()`, `histogram_count()`, `histogram_sum()`, `histogram_fraction()`. The trim operators `</` and `>/` (3.11+) cut observations above or below a value.
 
 ## UTF-8 Metric Names (Prometheus 3.x)
 
@@ -111,11 +114,11 @@ Prometheus 3.x lifts the ASCII-only restriction. Metric names can now include UT
 - Non-Latin script labels
 - Better OpenTelemetry semantic convention compatibility
 
-UTF-8 names in PromQL use quoting: `{"http.server.request.duration_seconds"[5m]}`.
+UTF-8 names in PromQL use quoting inside the braces, with the range outside: `rate({"http.server.request.duration"}[5m])`. From 3.17 PromQL also accepts dotted and Unicode names unquoted. Keep the quoted form when older servers or tools read the same rules.
 
 ## OTLP Ingestion (Prometheus 3.x)
 
-Native OTLP receiver at `/api/v1/otlp/v1/metrics`. OpenTelemetry SDK-instrumented applications can push metrics directly to Prometheus without a separate Collector. Prometheus translates OTLP metrics into its internal format, including native histograms from OTLP ExponentialHistogram types.
+Native OTLP receiver at `/api/v1/otlp/v1/metrics`, off until Prometheus starts with `--web.enable-otlp-receiver`. It has no authentication of its own, so protect it with the web config or a proxy. OpenTelemetry SDK-instrumented applications can push metrics directly to Prometheus without a separate Collector. Prometheus translates OTLP metrics into its internal format, including native histograms from OTLP ExponentialHistogram types. It expects cumulative temporality. Delta support is experimental: use `--enable-feature=otlp-native-delta-ingestion`, because `otlp-deltatocumulative` is deprecated since 3.17.
 
 ## Service Discovery
 
@@ -123,7 +126,7 @@ Prometheus dynamically resolves scrape targets without manual configuration upda
 
 ### Kubernetes SD
 
-Discovers: `node`, `pod`, `service`, `endpoints`, `endpointslice`, `ingress`. Uses the Kubernetes API. Exposes metadata as `__meta_kubernetes_*` labels (pod name, namespace, annotations, labels).
+Discovers: `node`, `pod`, `service`, `endpointslice`, `endpoints`, `ingress`. Prefer `endpointslice`: Kubernetes has deprecated the Endpoints API. Uses the Kubernetes API. Exposes metadata as `__meta_kubernetes_*` labels (pod name, namespace, annotations, labels).
 
 Common pattern: annotate pods with `prometheus.io/scrape: "true"` and `prometheus.io/port: "8080"`, then filter in `relabel_configs`.
 
@@ -132,7 +135,8 @@ Common pattern: annotate pods with `prometheus.io/scrape: "true"` and `prometheu
 | Mechanism | Discovery Source | Key Metadata |
 |-----------|-----------------|-------------|
 | Consul SD | Consul service catalog | `__meta_consul_service`, `__meta_consul_tags` |
-| EC2 SD | AWS EC2 instances | `__meta_ec2_instance_id`, `__meta_ec2_tag_*` |
+| AWS SD (`aws_sd_configs`) | EC2, Lightsail, ECS, RDS, ElastiCache, MSK and MQ, chosen by `role` | `__meta_ec2_*`, `__meta_ecs_*` and similar |
+| EC2 SD | AWS EC2 instances (older single-service form) | `__meta_ec2_instance_id`, `__meta_ec2_tag_*` |
 | File SD | JSON/YAML files (watched) | Custom labels per target group |
 | DNS SD | DNS SRV/A records | Hostname, port |
 | HTTP SD | Generic REST endpoint | Custom labels |
@@ -165,7 +169,9 @@ scrape_configs:
 
 ### Remote Write
 
-Sends samples from Prometheus to a remote backend in real time as they are scraped. Protobuf-over-HTTP, snappy-compressed. Supports sharding, queuing, and retry.
+Sends samples from Prometheus to a remote backend in real time as they are scraped. Protobuf-over-HTTP, snappy-compressed. Supports sharding, queuing, and retry. Remote Write 2.0 adds metadata, exemplars, and native histograms to the same request; enable it per endpoint with `protobuf_message: io.prometheus.write.v2.Request` once the receiver supports it.
+
+Prometheus can also receive remote write, but only when started with `--web.enable-remote-write-receiver`. For a forward-only collector, run agent mode (`--agent`), which keeps a WAL but no queryable TSDB.
 
 **Compatible backends:** Thanos Receiver, Grafana Mimir, Cortex, VictoriaMetrics, InfluxDB, Elasticsearch, TimescaleDB.
 
@@ -213,7 +219,14 @@ Prometheus-1 ──┘    Alertmanager-1    ├──> Receivers
                     Alertmanager-2 ──┘
 ```
 
-Configuration: each Prometheus sets `external_labels: {replica: "0"}` / `{replica: "1"}`. Alertmanager deduplicates based on all labels except `replica`.
+Configuration: each Prometheus sets `external_labels: {replica: "0"}` / `{replica: "1"}`. Alertmanager deduplicates only alerts with identical label sets, so drop the replica label before sending:
+
+```yaml
+alerting:
+  alert_relabel_configs:
+    - regex: replica
+      action: labeldrop
+```
 
 ### Thanos HA
 

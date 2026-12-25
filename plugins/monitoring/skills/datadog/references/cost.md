@@ -6,23 +6,28 @@
 
 ## Pricing Model
 
-Datadog uses per-unit pricing. Main billing dimensions:
+Datadog uses per-unit pricing. Main billing dimensions, with US list prices for annual commitments checked 2026-12-25:
 
-| Product | Billing Unit |
-|---------|-------------|
-| Infrastructure (Pro/Enterprise) | Per host per month (any host reporting for 1+ hr) |
-| APM | Per APM host per month |
-| Log Management | Per GB indexed per month (varies by retention tier) |
-| Custom Metrics | Per custom metric (above free tier allowance) |
-| Log Archives Rehydration | Per GB rehydrated |
-| Synthetics | Per test run (API) or per session (Browser) |
-| RUM | Per session per month |
-| Continuous Profiler | Per profiled host per month |
-| Database Monitoring | Per monitored database host per month |
-| Security (CWS/CSPM) | Per host per month |
-| NPM | Per host per month |
+| Product | Billing Unit | List price |
+|---------|-------------|-----------|
+| Infrastructure Pro / Enterprise | Per host per month, high-watermark | $15 / $23 |
+| APM | Per APM host per month | $31 |
+| Logs, ingestion | Per GB ingested | $0.10 |
+| Logs, indexing | Per million events, by retention | $1.06 (3 d), $1.27 (7 d), $1.70 (15 d), $2.50 (30 d) |
+| Flex Logs | Stored events plus compute | See the price list |
+| Custom Metrics | Per 100 above the allotment | See the price list |
+| Log rehydration | Per GB scanned plus indexed events | See the price list |
+| Synthetics, API | Per 10,000 test runs | $5 |
+| Synthetics, browser | Per 1,000 test runs | $12 |
+| RUM | Per 1,000 sessions | See the price list |
+| Serverless | Per active function, plus per million traced invocations | $5, plus $10 |
+| Continuous Profiler, Database Monitoring, Cloud Network Monitoring, Workload Protection | Per host per month | See the price list |
 
-**Free metric allowance:** Each Infrastructure host includes 100 custom metrics; each APM host includes 150 custom metrics. Overage is billed per metric.
+**High-watermark billing:** Datadog measures host count every hour, drops the top 1% of hours, and bills the highest remaining hour. A spike that lasts more than about 7 hours in a month sets the bill.
+
+**Allotments:** Each Pro host includes 100 custom metrics and each Enterprise host 200, pooled across the account. Each APM host includes 150 GB of ingested spans and 1 million indexed spans, but **no** custom metrics. Extra spans cost about $0.10 per GB ingested.
+
+Some accounts are moving to pricing by metric name instead of by time series. Check the contract before you model custom metric cost.
 
 ---
 
@@ -39,13 +44,14 @@ Adding user_id (100,000 users) = 300,000,000 time series
 
 **Best practices:**
 - Never tag with unbounded values: user IDs, session IDs, request IDs, raw URLs
-- Use distributions for latency (fewer time series than histogram per percentile)
+- Use distributions when you need accurate percentiles across hosts, not to save money. Each tag combination costs 5 custom metrics, or 10 with percentiles
+- A histogram costs 5 per tag combination **per host**, so on large fleets a distribution can still be the cheaper choice
 - Audit with `Metrics > Summary`; filter by `is:custom`; sort by distinct tag combinations
 - Use **Metric Volumes** report (`Plan & Usage > Metrics`) to identify top contributors
 
 ### Metrics without Limits (MwL)
 
-Configure which tag combinations to index without dropping raw data. Reduces custom metric count while preserving raw data in archives for future re-aggregation. Enable per metric in `Metrics > Summary`.
+Configure which tags stay queryable. Billing then has two parts: indexed custom metrics, and ingested custom metrics above the allotment (about $0.10 per 100). Tags you exclude cannot be queried for that period, and there is no archive to re-aggregate later, so check dashboards and monitors first. Enable per metric in `Metrics > Summary`.
 
 ---
 
@@ -73,8 +79,8 @@ Keep a representative 5-10% sample rather than dropping all. Useful for access l
 ### Log Volume Monitoring
 
 Enable estimated usage metrics to track ingestion before the bill:
-- `datadog.estimated_usage.logs.ingested_bytes` -- Bytes ingested per hour
-- `datadog.estimated_usage.logs.indexed_events` -- Indexed event count per hour
+- `datadog.estimated_usage.logs.ingested_bytes` -- Bytes ingested
+- `datadog.estimated_usage.logs.ingested_events` -- Events ingested; filter on `datadog_is_excluded:false` to approximate indexed events
 
 Build dashboards with `sum by {service}` breakdowns to attribute log volume to teams.
 
@@ -84,23 +90,23 @@ Build dashboards with `sum by {service}` breakdowns to attribute log volume to t
 
 ### Ingestion Controls
 
-- `DD_TRACE_SAMPLE_RATE=0.1` -- 10% library-level sampling (reduces data sent to Agent)
+- `DD_TRACE_SAMPLING_RULES='[{"sample_rate":0.1}]'` -- 10% library-level sampling (`DD_TRACE_SAMPLE_RATE` is deprecated)
 - **Ingestion Rules** (Agent-side) -- Per-service sampling rates in Datadog UI
 - **Retention Filters** -- Control which ingested spans are indexed for 15-day search
 
-**Tracing Without Limits:** Adaptive sampling ensures 100% of traces with errors, rare operations, and long-running spans are always kept regardless of configured rate.
+The Agent also keeps up to 10 error traces per second (`DD_APM_ERROR_TPS`). It does not keep every error, slow trace, or rare operation.
 
 ### APM Cost Math
 
-APM is billed per APM host. Reducing trace volume does not directly reduce host count, but reducing indexed spans reduces retention costs.
+APM is billed per APM host, plus ingested spans above 150 GB per host and indexed spans above 1 million per host. Sampling lowers the overage, not the host charge.
 
 ---
 
 ## Infrastructure Host Count
 
-- Hosts reporting for any part of the month count as billable
-- Ephemeral hosts (CI runners, spot instances) spike host count
-- Use `datadog.estimated_usage.infra.hosts` for forecasting dashboards
+- Billing follows the high-watermark hour, not every host seen during the month
+- Long autoscaling peaks and CI fleets raise the watermark; short spikes fall in the ignored 1%
+- Use `datadog.estimated_usage.hosts` for forecasting dashboards
 - Consider agent-less monitoring (cloud integrations only) for short-lived workloads
 
 ---
@@ -109,12 +115,12 @@ APM is billed per APM host. Reducing trace volume does not directly reduce host 
 
 | Metric | Description |
 |--------|-------------|
-| `datadog.estimated_usage.infra.hosts` | Current reporting host count |
-| `datadog.estimated_usage.apm.hosts` | Current APM host count |
-| `datadog.estimated_usage.logs.ingested_bytes` | Log bytes ingested per hour |
-| `datadog.estimated_usage.logs.indexed_events` | Indexed log event count per hour |
-| `datadog.estimated_usage.custom_metrics` | Current custom metric count |
-| `datadog.estimated_usage.synthetics.api_tests_ran` | Synthetics API test run count |
+| `datadog.estimated_usage.hosts` | Current reporting host count |
+| `datadog.estimated_usage.apm_hosts` | Current APM host count |
+| `datadog.estimated_usage.logs.ingested_bytes` | Log bytes ingested |
+| `datadog.estimated_usage.logs.ingested_events` | Log events ingested |
+| `datadog.estimated_usage.metrics.custom` | Current custom metric count |
+| `datadog.estimated_usage.synthetics.api_test_runs` | Synthetics API test run count |
 
 Build a **Cost Dashboard** using these metrics with `sum by {service}` or `sum by {env}` breakdowns to attribute spend to teams.
 
@@ -123,10 +129,10 @@ Build a **Cost Dashboard** using these metrics with `sum by {service}` or `sum b
 ## Common Cost Surprises
 
 **1. Container host counting**
-Each Kubernetes node is a host. Products stack: Infra + APM + NPM + CWS per node multiplies fast.
+Each Kubernetes node is a host. Products stack: Infra + APM + network + security products per node multiplies fast.
 
-**2. Lambda APM billing**
-Lambda functions billed per invocation. 150 invocations = 1 APM host-equivalent. High-invocation functions cost more than EC2 hosts.
+**2. Serverless billing**
+Two meters: about $5 per active function per month and about $10 per million traced invocations. A function with 500 million traced invocations costs about $5,000 a month in tracing alone. Sample it.
 
 **3. Custom metric explosion from containers**
 Container tags (pod name, container ID) create unique time series per container restart.
@@ -135,7 +141,7 @@ Container tags (pod name, container ID) create unique time series per container 
 Rehydrating archives billed per GB. Unplanned incident rehydration generates unexpected charges.
 
 **5. Synthetics at high frequency**
-Browser test every 1 minute from 5 locations = 7,200 sessions/day = 216,000 sessions/month.
+Browser test every 1 minute from 5 locations = 7,200 runs/day = 216,000 runs/month, or about $2,600 a month at $12 per 1,000 runs. Retries and extra browsers count too.
 
 **6. RUM session counting**
 Single-page app session replays counted per browser session. High-traffic apps accumulate quickly.
@@ -149,6 +155,6 @@ DogStatsD metrics emitted by runaway code can spike custom metric counts until d
 
 - **Usage Attribution** -- Tag costs by `team`, `service`, `env` for chargeback
 - **Usage Summary alerts** -- Notify when usage exceeds threshold %
-- **Metrics without Limits** -- Reduce indexed tag combinations without losing raw data
+- **Metrics without Limits** -- Reduce indexed tag combinations after checking which tags dashboards use
 - **Plan & Usage dashboard** -- Review monthly at `Organization Settings > Plan & Usage`
 - **Committed Use contracts** -- Predictable workloads get lower per-unit rates; use on-demand for burst only

@@ -2,7 +2,7 @@
 
 ## Unified Alerting Overview
 
-Grafana Unified Alerting (mandatory since v10+) replaces legacy dashboard-based alerts with a centralized, multi-dimensional alerting engine modeled on Prometheus Alertmanager.
+Grafana Unified Alerting (the only alerting system since v11) replaces legacy dashboard-based alerts with a centralized, multi-dimensional alerting engine modeled on Prometheus Alertmanager.
 
 **Key concepts:**
 - **Alert rules** -- Evaluate queries on a schedule and produce alert instances
@@ -37,19 +37,21 @@ A single rule produces one alert instance per unique label-set returned by the q
 - **Grafana-managed** -- Evaluated by the Grafana backend; can query any data source; stored in Grafana database
 - **Data source-managed** -- Rules pushed to a Prometheus-compatible ruler (Mimir, Cortex, Thanos Ruler); evaluated there; shown read-only in Grafana UI
 
-### SQL Expressions (Private Preview, v12)
+### SQL Expressions
 
-Multi-step expression pipelines can use SQL syntax to join and transform query results before the threshold condition is evaluated.
+SQL expressions are enabled by default in 13.x. They use MySQL-like syntax to join and transform results from several data sources before the threshold condition is evaluated, in dashboards, alert rules, and recording rules. Only backend data sources work.
 
 ## Alert State Lifecycle
 
 ```
 Normal --(condition met)--> Pending --(pending period elapsed)--> Firing
-  ^                              |                                    |
-  |                              └--(condition clears)───────────────>|
-  |                                                                   |
-  └--(keep-firing period elapsed + cleared)──── Recovering ──────────┘
+  ^                           |                                    |
+  |<--(condition clears)------┘                       (condition clears)
+  |                                                                v
+  └-------(keep-firing period elapsed)------------------------ Recovering
 ```
+
+Recovering applies only when "keep firing for" is set. If the condition is met again while Recovering, the instance returns to Firing. The UI and API also name Firing as `Alerting`.
 
 | State | Meaning |
 |---|---|
@@ -57,8 +59,8 @@ Normal --(condition met)--> Pending --(pending period elapsed)--> Firing
 | **Pending** | Condition met but pending period not yet elapsed |
 | **Firing** | Condition met for full pending period; notifications sent |
 | **Recovering** | Condition cleared; waiting for "keep firing for" duration |
-| **NoData** | Query returned no data; configurable behavior |
-| **Error** | Query execution failed; configurable behavior |
+| **NoData** | Query returned no data. Configurable: No Data, Alerting, Normal, or Keep Last State |
+| **Error** | Query execution failed. Configurable: Error, Alerting, Normal, or Keep Last State |
 
 ## Contact Points
 
@@ -69,13 +71,14 @@ Contact points define how notifications are delivered. Each can have multiple in
 | **Email** | SMTP; Go templates for subject/body |
 | **Slack** | Webhook or OAuth app; message templates |
 | **PagerDuty** | Events API v2; severity mapping via labels |
-| **Microsoft Teams** | Incoming webhook; adaptive card format |
+| **Microsoft Teams** | Workflows webhook URL. Office 365 connector webhooks are being retired by Microsoft, so migrate them |
 | **Webhook** | Generic HTTP POST; configurable headers, auth, payload template |
 | **OpsGenie** | Alerts API; priority mapping |
 | **Telegram** | Bot API |
 | **Alertmanager** | Forward to external Alertmanager instance |
 | **Kafka** | Publish alert events to Kafka via REST Proxy |
 | **Google Chat** | Webhook |
+| **Jira / Grafana IRM / MQTT / Amazon SNS / Discord** | Built-in integrations |
 
 Contact point messages support **Go templating** with `{{ }}` syntax. Custom templates: Alerting > Contact points > Templates.
 
@@ -94,7 +97,7 @@ Notification policies form a **routing tree**. The root policy is the catch-all;
 | Group wait | Initial delay before sending first notification (default: 30s) |
 | Group interval | Minimum interval between batches for same group (default: 5m) |
 | Repeat interval | Re-send interval if still firing, no new alerts (default: 4h) |
-| Mute timings | Reference named mute timings to suppress during windows |
+| Mute timings | Reference named mute timings to suppress during windows. Child policies only, never the root policy |
 
 ### Routing Example
 
@@ -104,6 +107,11 @@ Root Policy --> contact: default-email (all alerts)
   |-- team=platform --> contact: slack-platform
   └-- env=staging --> contact: slack-staging + mute: weekends
 ```
+
+### Multiple Policy Trees and Inhibition (v13)
+
+- Grafana 13 supports several notification policy trees, so teams can own separate trees instead of sharing one root.
+- Inhibition rules suppress target alerts while a source alert with matching labels fires. They exist mainly for configurations imported from Prometheus Alertmanager or Mimir and have no management UI by design. Prefer silences or mute timings unless you are importing a configuration, because a loose rule hides alerts without any warning.
 
 ## Silences
 
@@ -120,7 +128,7 @@ Root Policy --> contact: default-email (all alerts)
 - Applied to notification policies (not individual rules)
 - Unlike silences, mute timings match by schedule, not by label
 
-### Active Time Intervals (v12)
+### Active Time Intervals
 
 The inverse of mute timings -- define when a policy should be active rather than when it should be muted.
 

@@ -8,9 +8,18 @@ global:
   scrape_interval: 15s          # how often to scrape targets
   evaluation_interval: 15s      # how often to evaluate rules
   scrape_timeout: 10s           # timeout per scrape (must be <= scrape_interval)
+  scrape_native_histograms: true  # default false; also settable per job
   external_labels:              # labels added to all time series sent to remote
     cluster: prod-us-east-1
     replica: prometheus-0
+
+# Storage settings (replace the deprecated --storage.tsdb.retention.* flags)
+storage:
+  tsdb:
+    retention:
+      time: 30d
+      size: 500GB                 # or percentage: 80 (3.11+)
+    out_of_order_time_window: 10m # accept late samples, needed for OTLP and remote write
 
 # Rule files (glob supported)
 rule_files:
@@ -80,8 +89,10 @@ scrape_configs:
     honor_labels: false               # overwrite conflicting labels from target
     honor_timestamps: true            # use timestamps from target if present
     follow_redirects: true
-    enable_compression: true          # accept compressed responses (3.x)
-    body_size_limit: 100MB            # reject responses larger than this (3.x)
+    enable_compression: true          # accept compressed responses (default true)
+    body_size_limit: 100MB            # reject responses larger than this (default no limit)
+    scrape_native_histograms: true    # default false
+    always_scrape_classic_histograms: false
     sample_limit: 50000               # reject scrape if more than N samples
     label_limit: 30                   # max labels per sample
     label_name_length_limit: 200
@@ -141,7 +152,7 @@ Relabeling is the most powerful configuration mechanism. Two stages:
 | `labelmap` | Copy labels matching regex, using replacement as new name pattern |
 | `labeldrop` | Drop labels matching regex |
 | `labelkeep` | Keep only labels matching regex |
-| `lowercase` / `uppercase` | Case conversion (2.36+/3.x) |
+| `lowercase` / `uppercase` | Case conversion (2.36+) |
 | `hashmod` | Hash source label and mod by modulus (for sharding) |
 
 ### Common metric_relabel_configs Patterns
@@ -229,7 +240,15 @@ otlp:
   translation_strategy: UnderscoreEscapingWithSuffixes
 ```
 
-This enables the `/api/v1/otlp/v1/metrics` endpoint for receiving OpenTelemetry metrics directly.
+This block only shapes the translation. **Start Prometheus with `--web.enable-otlp-receiver`** to open the `/api/v1/otlp/v1/metrics` endpoint.
+
+| Setting | Effect |
+|---------|--------|
+| `translation_strategy` | `UnderscoreEscapingWithSuffixes` (default), `NoUTF8EscapingWithSuffixes` (keeps dots, adds unit and `_total` suffixes), `UnderscoreEscapingWithoutSuffixes`, `NoTranslation` (experimental, risks series collisions) |
+| `promote_all_resource_attributes` | Promotes everything except `ignore_resource_attributes`. Risks churn and high memory; prefer the explicit list |
+| `keep_identifying_resource_attributes` | Also keeps `service.name`, `service.namespace` and `service.instance.id` on `target_info` |
+| `convert_histograms_to_nhcb` | Stores explicit-bucket histograms as native histograms with custom buckets |
+| `promote_scope_metadata` | Adds OTel scope name, version and attributes as labels |
 
 ## Metric Naming Conventions
 
@@ -251,20 +270,25 @@ This enables the `/api/v1/otlp/v1/metrics` endpoint for receiving OpenTelemetry 
 Key operational flags:
 
 ```bash
+# --web.enable-lifecycle      enables /-/reload and /-/quit
+# --web.enable-admin-api      enables /api/v1/admin/* (delete series, snapshots)
+# --web.enable-otlp-receiver  enables OTLP ingestion
+# --query.max-samples         prevents runaway queries
 prometheus \
   --config.file=/etc/prometheus/prometheus.yml \
+  --config.auto-reload \
   --storage.tsdb.path=/var/lib/prometheus \
-  --storage.tsdb.retention.time=30d \
-  --storage.tsdb.retention.size=500GB \
-  --storage.tsdb.wal-compression=true \
   --web.listen-address=0.0.0.0:9090 \
-  --web.enable-lifecycle \        # enable /-/reload and /-/quit
-  --web.enable-admin-api \        # enable /api/v1/admin/* (delete series, snapshots)
-  --query.max-samples=50000000 \  # prevent runaway queries
+  --web.enable-lifecycle \
+  --web.enable-admin-api \
+  --web.enable-otlp-receiver \
+  --query.max-samples=50000000 \
   --query.timeout=2m
 ```
 
-**Configuration reload:** Send SIGHUP or POST to `/-/reload` (requires `--web.enable-lifecycle`).
+Deprecated flags: `--storage.tsdb.retention.time` and `--storage.tsdb.retention.size` (use `storage.tsdb.retention`), and `--log.level` (use `runtime.log_level`, 3.15+). WAL compression is on by default.
+
+**Configuration reload:** Send SIGHUP, POST to `/-/reload` (requires `--web.enable-lifecycle`), or run with `--config.auto-reload` (stable since 3.12), which checks the file every 30 seconds.
 
 **Validate config before applying:**
 ```bash

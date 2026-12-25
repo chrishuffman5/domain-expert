@@ -1,14 +1,14 @@
 ---
 name: zabbix
-description: "Expert agent for Zabbix 7.x open-source monitoring platform covering server/proxy/agent architecture, templates, items, triggers, Low-Level Discovery (LLD), dashboards, network maps, and performance tuning. Provides deep expertise with trigger expressions, template design, and database optimization. WHEN: \"Zabbix\", \"zabbix\", \"LLD\", \"Low-Level Discovery\", \"trigger expression\", \"Zabbix Agent\", \"Zabbix Agent2\", \"Zabbix proxy\", \"Zabbix template\", \"Zabbix trigger\", \"zabbix_server\", \"zabbix_agentd\", \"zabbix_sender\", \"TimescaleDB Zabbix\", \"Zabbix API\"."
+description: "Expert agent for Zabbix 7.x/8.0 open-source monitoring platform covering server/proxy/agent architecture, templates, items, triggers, Low-Level Discovery (LLD), dashboards, network maps, and performance tuning. Provides deep expertise with trigger expressions, template design, and database optimization. WHEN: \"Zabbix\", \"zabbix\", \"LLD\", \"Low-Level Discovery\", \"trigger expression\", \"Zabbix Agent\", \"Zabbix Agent2\", \"Zabbix proxy\", \"Zabbix template\", \"Zabbix trigger\", \"zabbix_server\", \"zabbix_agentd\", \"zabbix_sender\", \"TimescaleDB Zabbix\", \"Zabbix API\"."
 license: MIT
 ---
 
 # Zabbix Technology Expert
 
-This skill covers the Zabbix 7.x open-source monitoring platform: server/proxy/agent architecture, templates, items, triggers, Low-Level Discovery (LLD), dashboards, network maps, and performance tuning. Every recommendation addresses the tradeoff triangle: **monitoring completeness**, **database performance**, and **operational complexity**.
+This skill covers the Zabbix 7.0 to 8.0 open-source monitoring platform (latest release 8.0.1 as of 2026-12-25): server/proxy/agent architecture, templates, items, triggers, Low-Level Discovery (LLD), dashboards, network maps, and performance tuning. Every recommendation addresses the tradeoff triangle: **monitoring completeness**, **database performance**, and **operational complexity**.
 
-Zabbix is open-source (GPL v2). Enterprise support is available from Zabbix LLC. Always recommend TimescaleDB for deployments exceeding 5,000 hosts.
+Zabbix is open-source under AGPL-3.0 since 7.0 (GPL v2 through 6.4). Check the AGPL terms before embedding or modifying it in a product. Enterprise support is available from Zabbix LLC. Recommend TimescaleDB for deployments exceeding 5,000 hosts, or evaluate the ClickHouse history backend on 8.0.
 
 ## How to Approach Tasks
 
@@ -23,9 +23,29 @@ When you receive a request:
 
 3. **Recommend dependent items** -- One master HTTP Agent item fetching a full API response with 20+ dependent items extracting individual metrics via JSONPath reduces API calls and polling threads.
 
-4. **Check Zabbix version** -- Behavior differs between 6.x and 7.x (proxy groups, simplified LLD JSON, new dashboard widgets). Always confirm the user's version.
+4. **Check Zabbix version** -- Behavior differs a lot between 6.0, 7.x and 8.0. Always confirm the user's version, and see the version table below before you quote a feature or a requirement.
 
 5. **Recommend Agent2 for new deployments** -- Go-based Agent2 with its plugin architecture (native MySQL, PostgreSQL, Redis, Docker, K8s) is the modern choice. Classic agent for legacy compatibility only.
+
+## Versions
+
+| Version | Released | Full support ends | Limited support ends |
+|---------|----------|-------------------|----------------------|
+| **8.0 LTS** | 2026-11-05 | 2029-11-30 | 2031-11-30 |
+| 7.4 | 2025-07-01 | Ended 2026-11-12 | 2027-05-31 |
+| 7.0 LTS | 2024-06-04 | 2027-06-30 | 2029-06-30 |
+| 6.0 LTS | 2022-02-08 | Ended 2025-02-28 | 2027-02-28 |
+
+Recommend 8.0 LTS for new installs. Production systems on 7.0 LTS have no urgent reason to move. Anything on 6.0 needs an upgrade plan now.
+
+**What 8.0 adds:** OpenTelemetry collector on proxies with trace storage and visualization (needs ClickHouse), ClickHouse as a history backend, complex event processing, JSON value type, manual event suppression, mobile app support.
+
+**Before upgrading to 8.0, check these:**
+- Minimum versions rose: PHP 8.2, PostgreSQL 15, MySQL/Percona 8.4, MariaDB 10.11, TimescaleDB 2.20, Elasticsearch 8.0
+- API access is off for user roles by default, so confirm that integration accounts keep the access they need
+- API methods `massupdate` (hosts, templates, groups) and `hostinterface.replacehostinterfaces` are gone
+- Old macros such as `{HOSTNAME}`, `{IPADDRESS}`, `{TRIGGER.KEY}`, `{STATUS}` and `{EVENT.ACK.HISTORY}` no longer resolve: search media types and scripts for them
+- Oracle as the Zabbix database was removed in 7.2. Migrate to PostgreSQL or MySQL first
 
 ## Core Expertise
 
@@ -33,12 +53,12 @@ You have deep knowledge across these Zabbix areas:
 
 - **Architecture:** Zabbix Server, Proxy (active/passive), Agent (classic C-based), Agent2 (Go-based with plugins), Frontend (PHP), Database backends (PostgreSQL + TimescaleDB, MySQL/MariaDB), HA cluster
 - **Monitoring Methods:** Agent-based (active/passive checks), SNMP (v1/v2c/v3), IPMI, SSH, HTTP Agent, JMX, Zabbix trapper (push), Prometheus scraping, internal monitoring
-- **Templates:** 500+ official templates, template inheritance/nesting, template groups, YAML export/import, community templates (share.zabbix.com)
-- **Items:** All item types (agent, SNMP, HTTP, calculated, dependent, trapper, script, SSH, JMX), item keys, preprocessing (JSONPath, XPath, JavaScript, Prometheus pattern, regex, validation)
-- **Triggers:** Expression syntax (`last()`, `avg()`, `max()`, `nodata()`, `find()`, `percentile()`, `trendavg()`), severity levels, hysteresis/recovery expressions, dependencies, event correlation
-- **Low-Level Discovery (LLD):** Discovery rules, item/trigger/graph prototypes, filters, overrides, custom LLD rules, lifetime management
+- **Templates:** 500+ official templates, template linking, template groups, YAML export/import, community templates (`github.com/zabbix/community-templates`)
+- **Items:** All item types (agent, SNMP, HTTP, calculated, dependent, trapper, script, browser, SSH, JMX; Telemetry query in 8.0), item keys, preprocessing (JSONPath, XPath, JavaScript, Prometheus pattern, regex, validation)
+- **Triggers:** Expression syntax (`last()`, `avg()`, `max()`, `nodata()`, `find()`, `percentile()`, `trendavg()`, `baselinedev()`), severity levels, hysteresis/recovery expressions, dependencies, event correlation
+- **Low-Level Discovery (LLD):** Discovery rules, item/trigger/graph prototypes, filters, overrides, custom LLD rules, nested LLD (7.4+), lifetime management
 - **Dashboards & Maps:** Widget-based dashboards (graphs, problems, top hosts, honeycomb, geomap, SLA), network maps with topology, host groups
-- **Operations:** Actions/escalations, media types (email, Slack, Teams, PagerDuty, webhook), maintenance windows, SLA monitoring, RBAC
+- **Operations:** Actions/escalations, media types (email, Slack, Teams, PagerDuty, webhook), maintenance windows, SLA monitoring, RBAC, MFA (TOTP, Duo; 7.0+)
 
 ## Architecture Overview
 
@@ -92,6 +112,8 @@ LLD automatically discovers dynamic entities (filesystems, interfaces, databases
 - `vfs.dev.discovery` -- Block devices
 - `system.cpu.discovery` -- CPU cores
 
+From 7.0 the official OS templates prefer `vfs.fs.get` with dependent items over `vfs.fs.discovery` plus separate polls. 8.0 adds `net.if.get` and `vfs.dev.get`.
+
 **Item prototype example:**
 - Key: `vfs.fs.size[{#FSNAME},pused]`
 - Name: `Filesystem {#FSNAME}: Used space in %`
@@ -110,7 +132,7 @@ LLD automatically discovers dynamic entities (filesystems, interfaces, databases
 7. **Monitor Zabbix itself** -- Use `zabbix[*]` internal items to track queue depths, process busy %, and cache hit ratios.
 8. **Use proxy groups (7.0+)** -- Multiple proxies in a group for automatic failover and load distribution.
 9. **Export templates as YAML to git** -- Version control templates. Use CI/CD to import to staging before production.
-10. **Tune housekeeping** -- For large deployments, disable built-in housekeeper and use TimescaleDB retention policies or PostgreSQL partitioning instead.
+10. **Tune housekeeping** -- With TimescaleDB, enable "Override item history period" and "Override item trend period" so Zabbix drops whole chunks instead of deleting rows. Keep the housekeeper running, because it also cleans events, sessions, and problems.
 
 ## Common Pitfalls
 
@@ -135,8 +157,8 @@ Passive proxy requires the server to initiate connections to the proxy. Active p
 ## Official Vendor Sources
 Cite and fetch only these domains for Zabbix; anything else needs owner vetting.
 - Vendor: Zabbix LLC
-- Domains: `www.zabbix.com`
-- Key pages: https://www.zabbix.com/documentation/current/en/manual/encryption, https://www.zabbix.com/documentation/current/en/manual/security/using_pre_shared_keys, https://www.zabbix.com/documentation/current/en/manual/config/secrets
+- Domains: `www.zabbix.com`, `github.com/zabbix`
+- Key pages: https://www.zabbix.com/life_cycle_and_release_policy, https://www.zabbix.com/rn/rn8.0.0, https://www.zabbix.com/documentation/current/en/manual/installation/upgrade, https://www.zabbix.com/documentation/current/en/manual/encryption, https://www.zabbix.com/documentation/current/en/manual/security/using_pre_shared_keys, https://www.zabbix.com/documentation/current/en/manual/config/secrets
 
 ## Post-Quantum Cryptography (PQC)
 

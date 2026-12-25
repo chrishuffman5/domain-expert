@@ -5,10 +5,10 @@
 Grafana is a single Go binary serving a React/TypeScript frontend. The server handles:
 
 - **HTTP API** -- REST + WebSocket endpoints for dashboards, data sources, alerting, RBAC, and provisioning management
-- **Plugin system** -- Data source, panel, and app plugins loaded at startup. Grafana 12 has removed all Angular plugins; all core panels are React-based
-- **Database backend** -- SQLite (default dev), MySQL, or PostgreSQL stores metadata: users, teams, dashboards, alert rules, data source configurations, API keys
-- **Authentication** -- Built-in username/password, OAuth2/OIDC (Google, GitHub, Okta, Azure AD), SAML 2.0 (Enterprise/Cloud), LDAP; SCIM provisioning for users and groups (Cloud Advanced / Enterprise, GA in v12)
-- **Versioned API model** -- Grafana 12 introduces a consistent, versioned, resource-oriented API. All resources (dashboards, folders, alert rules) are addressable by kind + version + name
+- **Plugin system** -- Data source, panel, and app plugins loaded at startup. Angular plugins were removed in Grafana 12. Grafana 13 runs React 19, so check third-party plugins for compatibility before upgrading
+- **Database backend** -- SQLite (default, not for production), MySQL 8.0+, or PostgreSQL 12+ stores metadata: users, teams, dashboards, alert rules, data source configurations, API keys
+- **Authentication** -- Built-in username/password, OAuth2/OIDC (Google, GitHub, Okta, Azure AD), SAML 2.0 (Enterprise/Cloud), LDAP; SCIM provisioning for users and groups (Cloud / Enterprise)
+- **Versioned API model** -- Resources such as dashboards and folders are served under `/apis/<group>/<version>/` (for example `dashboard.grafana.app`). The legacy `/api` endpoints are deprecated since 13.0, so write new automation against `/apis`
 
 ## Data Source Plugins
 
@@ -19,15 +19,15 @@ Data sources bridge Grafana panels and external storage. Each plugin exposes a q
 | Prometheus | Metrics (pull model) | PromQL |
 | Loki | Log aggregation | LogQL |
 | Tempo | Distributed traces | TraceQL |
-| Elasticsearch | Full-text search, logs, metrics | Lucene / ES DSL |
+| Elasticsearch | Full-text search, logs, metrics | Lucene / Query DSL / ES\|QL |
 | CloudWatch | AWS metrics and logs | CloudWatch Metrics Insights / Logs Insights |
 | Azure Monitor | Azure metrics, logs, traces | KQL (Kusto) |
-| InfluxDB | Time series metrics | Flux / InfluxQL |
+| InfluxDB | Time series metrics | SQL / InfluxQL / Flux, by InfluxDB version |
 | PostgreSQL | Relational data | SQL |
 | Pyroscope | Continuous profiling | FlameQL |
 | Mimir/Cortex | Long-retention Prometheus | PromQL |
 
-**Plugin installation (v12):** Plugins must be installed through the Plugin Catalog inside the Grafana instance (Administration > Plugins and data > Plugin catalog).
+**Plugin installation:** Use the Plugin Catalog (Administration > Plugins and data > Plugins), provisioning, or `grafana cli plugins install`. The old `grafana-cli` and `grafana-server` commands were removed in 13.0: always call `grafana cli` and `grafana server`.
 
 ## Provisioning
 
@@ -60,7 +60,7 @@ datasources:
     jsonData:
       httpMethod: POST
       prometheusType: Prometheus
-      prometheusVersion: 2.54.0
+      prometheusVersion: 3.3.0   # nearest listed version at or below yours
 ```
 
 ### Dashboard Provider
@@ -97,22 +97,48 @@ groups:
         data:
           - refId: A
             datasourceUid: prometheus-uid
+            relativeTimeRange: { from: 600, to: 0 }
             model:
+              refId: A
+              instant: true
               expr: >-
                 sum(rate(http_requests_total{status=~"5.."}[5m]))
                 / sum(rate(http_requests_total[5m]))
+          - refId: C
+            datasourceUid: __expr__
+            model:
+              refId: C
+              type: threshold
+              expression: A
+              conditions:
+                - evaluator: { type: gt, params: [0.05] }
+        for: 5m
+        labels: { severity: critical }
 ```
+
+Build the first rule in the UI and use its export function to get the exact `data` block.
 
 Contact points, notification policies, mute timings, and templates can also be provisioned via separate YAML files in `provisioning/alerting/`.
 
-## Git Sync (Grafana 12 -- Observability as Code)
+## Git Sync (GA since Grafana 13.0)
 
-Git Sync is a first-class feature in Grafana 12 (experimental on-prem; public preview on Cloud as of February 2026).
+- Syncs dashboards and folders in both directions with a Git repository. Works with any Git provider, with richer integration for GitHub, GitHub Enterprise, GitLab, and Bitbucket
+- Changes saved in the Grafana UI are committed to the repository or proposed on a branch; changes pushed to Git are pulled in by polling (60 seconds) or webhooks
+- Covers dashboards and folders only. Provision alert rules and data sources with files, Terraform, or the API
+- **Never run 13.0.0 with Git Sync.** That release was withdrawn because an upgrade could lose Git Sync dashboards. Use 13.0.1 or later
 
-- Mirrors dashboards and folder structures to a Git repository (GitHub, GitLab, Gitea, Azure DevOps)
-- Changes made in the Grafana UI are committed automatically; changes pushed to Git are pulled into Grafana
-- Supports dashboard JSON schema v2 (public preview) -- a typed, versioned schema replacing the legacy ad-hoc JSON model
-- Roadmap: extending Git Sync to alert rules and data sources
+## Breaking Changes in 13.x
+
+| Change | Action |
+|--------|--------|
+| Unified storage migration runs at startup | Back up the database first. Downgrade is not supported |
+| `grafana-cli` and `grafana-server` removed | Use `grafana cli` and `grafana server` in scripts and unit files |
+| Image Renderer plugin removed | Run the renderer as a separate service and set `[rendering] server_url`, `callback_url`, and `renderer_token` |
+| Data source APIs by numeric ID disabled | Switch to the UID endpoints |
+| Legacy `/api` deprecated in favor of `/apis` | Migrate automation before the next major |
+| Legacy Alertmanager config endpoints removed or restricted | Use the alerting provisioning API |
+| HTTP compression on by default | Remove duplicate compression at the proxy if it causes problems |
+| 13.4 annotation table migration (`alert_uid`) | Plan for a longer first startup on large annotation tables |
 
 ## Grafana Cloud vs Self-Hosted
 
@@ -142,9 +168,13 @@ Git Sync is a first-class feature in Grafana 12 (experimental on-prem; public pr
 Define roles by combining specific permissions (actions) on specific resources (scopes). Provision via `provisioning/access-control/`.
 
 ```yaml
-apiVersion: 1
+apiVersion: 2
 roles:
-  - name: SRE Oncall
+  - name: custom:sre:oncall
+    uid: sre_oncall
+    version: 1
+    global: true
+    displayName: SRE Oncall
     description: Read dashboards and silence alerts
     permissions:
       - action: dashboards:read
@@ -157,7 +187,7 @@ roles:
 
 Assign roles to teams at the folder level -- team members can only see and edit dashboards in their folder.
 
-### SCIM Integration (v12)
+### SCIM Integration
 
 Sync users and teams from SAML/OIDC IdP automatically, including group-to-team and group-to-role mappings.
 

@@ -6,9 +6,9 @@
 
 ## Core vs XI
 
-**Nagios Core** is the open-source foundation. C-based daemon (`nagios`) reading object configuration files, scheduling checks, evaluating results, firing notifications. Web interface (CGIs) is minimal and read-only. No built-in dashboards or reporting.
+**Nagios Core** is the open-source foundation. C-based daemon (`nagios`) reading object configuration files, scheduling checks, evaluating results, firing notifications. The web interface (CGIs) is minimal: it shows status and basic availability, trend, and alert-history reports, and authorized users can submit commands such as acknowledgements and downtime. No built-in dashboards. Latest release: 4.5.15 (2026-12-09), a security release.
 
-**Nagios XI** is the commercial product on top of Core. Modern PHP/MySQL web UI, configuration wizards, autodiscovery, dashboards, SLA reporting, and RBAC. Licensed per monitored node. Uses the same Core scheduling engine underneath.
+**Nagios XI** is the commercial product on top of Core. Modern PHP/MySQL web UI, configuration wizards, autodiscovery, dashboards, SLA reporting, and RBAC. Licensed per monitored node. Uses the same Core scheduling engine underneath. Versions are year-based: 2026R2.1.1 (2026-12-17) is current.
 
 Key difference: Core is config-file-driven; XI provides a GUI that writes config files, then reloads Core.
 
@@ -22,11 +22,23 @@ Nagios initiates on a schedule. Runs a plugin binary directly or via NRPE for re
 
 ### Passive Checks
 
-External processes submit results to the External Command File (named pipe at `/var/nagios/rw/nagios.cmd`). Nagios updates state without running a plugin. Used for event-driven systems, long-running jobs, and firewalled environments.
+External processes submit results to the External Command File (named pipe set by `command_file`, `/usr/local/nagios/var/rw/nagios.cmd` in source installs). Nagios updates state without running a plugin. Used for event-driven systems, long-running jobs, and firewalled environments.
+
+### NCPA (Nagios Cross-Platform Agent)
+
+Agent for Windows, Linux, and macOS with an HTTPS API on TCP 5693. The server runs `check_ncpa.py` with a token and a metric path, and thresholds live on the server, so hosts need no per-check config. It can also run local plugins and push passive results to NRDP. Current release: 3.5.1. Prefer it for new hosts.
+
+```cfg
+define command {
+    command_name    check_ncpa
+    command_line    $USER1$/check_ncpa.py -H $HOSTADDRESS$ $ARG1$
+}
+# service: check_command  check_ncpa!-t '$_HOSTNCPA_TOKEN$' -P 5693 -M cpu/percent -w 80 -c 90 -q 'aggregate=avg'
+```
 
 ### NRPE (Nagios Remote Plugin Executor)
 
-Small daemon on monitored Linux/Unix hosts. Nagios sends command name via `check_nrpe`; NRPE executes the plugin locally and returns result. Config: `/etc/nagios/nrpe.cfg`.
+Small daemon on monitored Linux/Unix hosts, listening on TCP 5666. Current release: 4.2.0. Leave `dont_blame_nrpe=0`, because command arguments from the network open the host to injection. Nagios sends command name via `check_nrpe`; NRPE executes the plugin locally and returns result. Config: `/etc/nagios/nrpe.cfg`.
 
 ```ini
 allowed_hosts=192.168.1.10
@@ -34,9 +46,13 @@ command[check_disk]=/usr/lib/nagios/plugins/check_disk -w 20% -c 10% -p /
 command[check_load]=/usr/lib/nagios/plugins/check_load -w 5,4,3 -c 10,8,6
 ```
 
+### NRDP (Nagios Remote Data Processor)
+
+HTTP(S) endpoint for passive results, with token authentication. Preferred over NSCA for new setups because it uses standard web TLS.
+
 ### NSCA (Nagios Service Check Acceptor)
 
-Server-side daemon receiving passive results from remote hosts (TCP port 5667). Remote agents use `send_nsca` to push. Supports encryption. Used for DMZ hosts initiating contact.
+Legacy server-side daemon receiving passive results from remote hosts (TCP port 5667). Remote agents use `send_nsca` to push. Supports encryption. Used for DMZ hosts initiating contact.
 
 ---
 
@@ -117,7 +133,8 @@ Installed to `/usr/lib/nagios/plugins/`. Key plugins:
 | Plugin | Purpose | Options |
 |--------|---------|---------|
 | `check_ping` | ICMP reachability | `-H host -w rta,loss% -c rta,loss%` |
-| `check_http` | HTTP/HTTPS checks | `-H host -u /path -w secs -c secs --ssl` |
+| `check_curl` | HTTP/HTTPS checks through libcurl; preferred where packaged | `-H host -u /path -w secs -c secs -S` |
+| `check_http` | Older HTTP/HTTPS check | `-H host -u /path -w secs -c secs -S` |
 | `check_disk` | Filesystem usage | `-w 20% -c 10% -p /mount` |
 | `check_load` | Load averages | `-w 5,4,3 -c 10,8,6` |
 | `check_procs` | Process count | `-w 300 -c 400` or `-C name` |

@@ -22,8 +22,8 @@ Read this for: what Datadog says about telemetry at rest, Agent-to-intake TLS se
 
 ## Post-quantum status
 
-- No Datadog PQC statement found [UNVERIFIED]; the data-security pages read do not mention PQC.
-- Agent side: Go 1.24+ offers hybrid `X25519MLKEM768` by default only when the build's go.mod `go` line is >= 1.24; the Go version of a given Agent release was not checked [UNVERIFIED].
+- Datadog documents the Agent's behavior (checked 2026-12-25): Agents 7.63.3 to 7.87 **disable** hybrid `X25519MLKEM768` by default, and 7.88.0 enables it by default. `GODEBUG=tlsmlkem=1` turns it on for 7.68.0 to 7.87, and `GODEBUG=tlsmlkem=0` turns it off on 7.88+. Set it for every Agent container, including the Cluster Agent.
+- The larger ClientHello can span several TCP segments. Firewalls that drop it block the Agent from Datadog, so test before upgrading to 7.88.
 - Intake side is Datadog-operated; whether intake endpoints accept the hybrid group is not documented. Test it.
 - Harvest-now-decrypt-later exposure: logs, traces and RUM payloads in transit. At-rest data is symmetric (no PQ migration needed if AES), but the algorithm is not stated.
 
@@ -32,7 +32,7 @@ Read this for: what Datadog says about telemetry at rest, Agent-to-intake TLS se
 1. Set `min_tls_version: 'tlsv1.2'` on every Agent (and remove legacy `force_tls_12`).
 2. Use the secrets-management executable so no API/app keys or integration passwords sit in plaintext configs.
 3. Scrub sensitive data on the host (log processing rules, APM obfuscation, Sensitive Data Scanner) before it leaves.
-4. Test intake hybrid support per site: `openssl s_client -connect <intake-host>:443 -tls1_3 -groups X25519MLKEM768`; check `go version -m` on the Agent binary.
+4. Test intake hybrid support per site: `openssl s_client -connect <intake-host>:443 -tls1_3 -groups X25519MLKEM768`; on the Agent, compare `datadog-agent diagnose --local --include connectivity-datadog-core-endpoints` with `GODEBUG=tlsmlkem=1` and `=0` (7.68+).
 5. Keep any outbound proxy on OpenSSL 3.5+ or equivalent so it does not downgrade the leg to classical.
 6. Encrypt Log Archive buckets with KMS keys you control.
 
@@ -43,6 +43,8 @@ Read this for: what Datadog says about telemetry at rest, Agent-to-intake TLS se
 
 ## Sources
 
+- https://docs.datadoghq.com/agent/configuration/network/ (post-quantum section, fetched 2026-12-25)
+- https://github.com/DataDog/datadog-agent/blob/main/CHANGELOG.rst (7.87.0 upgrade notes, fetched 2026-12-25)
 - https://docs.datadoghq.com/data_security/agent/ (fetched 2026-12-05)
 - https://docs.datadoghq.com/data_security/ (fetched 2026-12-05)
 - https://docs.datadoghq.com/logs/log_configuration/archives/ (located via search 2026-12-05, not fetched)

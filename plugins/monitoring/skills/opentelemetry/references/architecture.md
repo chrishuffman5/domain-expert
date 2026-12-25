@@ -1,8 +1,8 @@
 # OpenTelemetry Architecture
 
-## The Three Pillars
+## Signals
 
-OpenTelemetry unifies observability under three signal types, each with its own pipeline and API/SDK:
+OpenTelemetry has three stable signal types, each with its own pipeline and API/SDK. A fourth, **profiles**, is in alpha: the Collector can carry it, but do not build production alerting on it yet.
 
 ### Traces
 
@@ -23,7 +23,7 @@ Data model supports both delta and cumulative temporality.
 
 ### Logs
 
-Structured log records with severity, body, attributes, and optional trace/span correlation fields (`TraceId`, `SpanId`, `TraceFlags`). OTel does not replace existing loggers; it bridges them via `LogRecordExporter`.
+Structured log records with severity, body, attributes, and optional trace/span correlation fields (`TraceId`, `SpanId`, `TraceFlags`). OTel does not replace existing loggers; log appenders bridge them into the SDK. Log records with an event name are also the recommended form for new events, because the span events API is being phased out (March 2026).
 
 ## OTel Collector
 
@@ -40,9 +40,9 @@ The Collector is a standalone binary that receives, processes, and exports telem
 
 | Component | Role |
 |-----------|------|
-| Receivers | Ingest telemetry from sources (OTLP, Prometheus scrape, filelog, syslog, Jaeger) |
-| Processors | Transform, filter, batch, and enrich data in-flight |
-| Exporters | Send processed data to one or more backends |
+| Receivers | Ingest telemetry from sources (OTLP, Prometheus scrape, file_log, syslog, Jaeger) |
+| Processors | Transform, filter, sample, and enrich data in-flight |
+| Exporters | Queue, batch, retry, and send data to one or more backends |
 | Connectors | Connect pipelines (output of one becomes input of another) |
 | Extensions | Add capabilities without touching the pipeline (health check, pprof, zpages, auth) |
 
@@ -50,11 +50,13 @@ The Collector is a standalone binary that receives, processes, and exports telem
 
 - `otelcol` -- Upstream core distribution (minimal receivers/exporters)
 - `otelcol-contrib` -- Community distribution with all available components
+- `otelcol-k8s` -- Kubernetes-focused subset
+- **Custom build** -- Use the Collector Builder (`ocb`) to ship only the components you need, which reduces attack surface
 - **OpenTelemetry Operator** -- Kubernetes operator managing Collector as CR
 
 ## OTLP Protocol
 
-OpenTelemetry Protocol (OTLP) is the canonical wire format for all three signals.
+OpenTelemetry Protocol (OTLP) is the canonical wire format for all signals.
 
 | Transport | Default Port | Format | Use Case |
 |-----------|-------------|--------|----------|
@@ -63,7 +65,7 @@ OpenTelemetry Protocol (OTLP) is the canonical wire format for all three signals
 
 HTTP endpoints: `/v1/traces`, `/v1/metrics`, `/v1/logs`.
 
-All three signals are GA in the specification.
+Traces, metrics, and logs are stable in the specification. Profiles are in alpha.
 
 ## SDK Architecture
 
@@ -75,7 +77,7 @@ Entry point for tracing. Created once per application. Configured with:
 - `Resource` -- Describes the entity producing telemetry
 - `Sampler` -- Controls which traces are recorded
 - `SpanProcessor`(s) -- `BatchSpanProcessor` (production) or `SimpleSpanProcessor` (dev)
-- `SpanExporter`(s) -- Where to send spans (OTLP, Jaeger, Zipkin, console)
+- `SpanExporter`(s) -- Where to send spans (OTLP, console; Jaeger accepts OTLP directly and its own exporter was removed)
 - `Propagator`(s) -- How to propagate context across boundaries
 
 ### MeterProvider
@@ -99,10 +101,10 @@ Bridges existing logging frameworks (Logback, log4j, Python logging, Winston).
 
 Immutable set of key-value attributes describing the entity producing telemetry.
 
-**Required attributes:**
-- `service.name` -- Unique service identifier
-- `service.version` -- Semantic version
-- `deployment.environment` -- production, staging, development
+**Set on every service:**
+- `service.name` -- Unique service identifier (the only one the conventions require)
+- `service.version` -- Release version
+- `deployment.environment.name` -- production, staging, development (formerly `deployment.environment`)
 
 **Recommended attributes:**
 - `service.namespace` -- Logical grouping
@@ -119,7 +121,7 @@ Resource detectors auto-detect attributes from cloud, container, process, and ho
 |----------|-----|
 | OTLP | Sends to Collector or OTLP-compatible backend |
 | Prometheus | Exposes metrics via `/metrics` scrape endpoint |
-| Zipkin | Zipkin-compatible backends |
+| Zipkin | Deprecated; send OTLP instead |
 | Console/Debug | Prints to stdout for development |
 | In-Memory | For testing |
 
@@ -139,7 +141,7 @@ Resource detectors auto-detect attributes from cloud, container, process, and ho
 | W3C TraceContext (default) | `traceparent`, `tracestate` | Standard, recommended |
 | B3 | `X-B3-TraceId`, `X-B3-SpanId`, `X-B3-Sampled` | Zipkin legacy |
 | Baggage | `baggage` | Cross-service key-value metadata |
-| Jaeger | `uber-trace-id` | Jaeger legacy |
+| Jaeger | `uber-trace-id` | Jaeger legacy, deprecated |
 
 ### SpanProcessors
 
@@ -155,7 +157,7 @@ BatchSpanProcessor configuration: `maxQueueSize`, `scheduledDelayMillis`, `expor
 **Auto-Instrumentation:**
 - Zero code changes; libraries and frameworks instrumented via agents or monkey-patching
 - Covers HTTP, database, messaging, RPC calls automatically
-- Language-specific: Java agent, Python sitecustomize, .NET startup hooks, Node.js `--require`
+- Language-specific: Java agent, Python sitecustomize, .NET startup hooks, Node.js `--require`, eBPF (OBI) for unmodified binaries
 
 **Manual Instrumentation:**
 - Developer adds spans, attributes, events, and metrics explicitly

@@ -37,7 +37,7 @@ FROM <EventType | Metric | Log | Span>
 | `histogram(attr, width, buckets)` | Frequency distribution | `SELECT histogram(duration, 10, 20) FROM Transaction` |
 | `funnel(attr, ...)` | Conversion funnel | See example 9 below |
 | `filter(func, WHERE ...)` | Scoped aggregation | `SELECT filter(count(*), WHERE error IS true)` |
-| `apdex(attr, t)` | Apdex score | `SELECT apdex(duration, 0.5) FROM Transaction` |
+| `apdex(attr, t: n)` | Apdex score | `SELECT apdex(duration, t: 0.5) FROM Transaction` |
 | `percentage(count(*), WHERE ...)` | Percentage matching condition | `SELECT percentage(count(*), WHERE error IS true)` |
 
 ---
@@ -87,18 +87,26 @@ SELECT count(*) FROM Transaction SINCE 1 week ago COMPARE WITH 1 week ago
 
 ### LIMIT -- Result Cap
 
-Default 10 for FACET queries. Maximum 2000 with `LIMIT MAX`:
+Default 10 for FACET queries. Maximum 5,000 with `LIMIT MAX`:
 
 ```sql
 LIMIT 50
 LIMIT MAX
 ```
 
+### ORDER BY -- Sort Facets
+
+Goes directly after `FACET`, takes an aggregation, and sorts descending only. The default order is by the first aggregation in `SELECT`:
+
+```sql
+FACET appName ORDER BY max(duration)
+```
+
 ---
 
 ## Subqueries
 
-Nested subqueries for correlated filtering:
+Nested subqueries for filtering. A query can hold up to 3 subqueries, and each returns at most 5,000 results. They are not correlated: the inner query runs once.
 
 ```sql
 SELECT count(*) FROM Transaction
@@ -113,11 +121,20 @@ SINCE 1 hour ago
 
 ## Lookup Tables
 
-Upload CSV reference data; join with NRQL:
+Upload CSV reference data, then read it with `FROM lookup(table)`:
 
 ```sql
-SELECT count(*), lookup(ServiceOwner.team, 'service_name', appName)
-FROM Transaction FACET appName
+-- Read the table
+FROM lookup(serviceOwners) SELECT *
+
+-- Join it to event data
+FROM Transaction
+JOIN (FROM lookup(serviceOwners) SELECT service_name, team LIMIT 10000) ON appName = service_name
+SELECT count(*) FACET team
+
+-- Filter by a list
+FROM Log SELECT count(*)
+WHERE hostname IN (FROM lookup(myHosts) SELECT uniques(myHost))
 ```
 
 ---
@@ -131,7 +148,6 @@ SELECT percentage(count(*), WHERE error IS true) AS 'Error Rate %'
 FROM Transaction
 FACET appName
 SINCE 1 hour ago
-ORDER BY 'Error Rate %' DESC
 LIMIT 20
 ```
 
@@ -159,12 +175,12 @@ LIMIT MAX
 ### 4. Top Slow Database Queries
 
 ```sql
-SELECT count(*), average(duration), max(duration)
-FROM DatastoreSegment
-WHERE appName = 'order-service'
+SELECT average(duration), max(duration), count(*)
+FROM Span
+WHERE appName = 'order-service' AND category = 'datastore'
 FACET db.statement
+ORDER BY average(duration)
 SINCE 24 hours ago
-ORDER BY average(duration) DESC
 LIMIT 20
 ```
 
@@ -193,15 +209,17 @@ TIMESERIES 2 minutes
 ### 7. Browser Core Web Vitals
 
 ```sql
-SELECT average(largestContentfulPaint) AS 'LCP (ms)',
-       average(firstInputDelay) AS 'FID (ms)',
-       average(cumulativeLayoutShift) AS 'CLS'
+SELECT percentile(largestContentfulPaint, 75) AS 'LCP',
+       percentile(interactionToNextPaint, 75) AS 'INP',
+       percentile(cumulativeLayoutShift, 75) AS 'CLS'
 FROM PageViewTiming
 WHERE appName = 'marketing-site'
 FACET pageUrl
 SINCE 1 day ago
 LIMIT 20
 ```
+
+INP replaced First Input Delay (FID) as a Core Web Vital, and Google assesses all three at the 75th percentile.
 
 ### 8. Synthetic Monitor Success Rate
 
@@ -228,14 +246,15 @@ SINCE 1 day ago
 ### 10. Apdex by Transaction Name
 
 ```sql
-SELECT apdex(duration, 0.5) AS 'Apdex'
+SELECT apdex(duration, t: 0.5) AS 'Apdex'
 FROM Transaction
 WHERE transactionType = 'Web'
 FACET name
 SINCE 1 hour ago
-ORDER BY apdex(duration, 0.5) ASC
-LIMIT 10
+LIMIT 50
 ```
+
+NRQL cannot sort ascending, so sort the table in the UI to find the worst scores.
 
 ### 11. Data Ingest by Source (Cost Visibility)
 

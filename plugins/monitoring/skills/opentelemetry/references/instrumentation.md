@@ -1,5 +1,9 @@
 # OpenTelemetry Instrumentation
 
+> Latest releases as of 2026-12-25: Java agent 2.34.0, Java SDK 1.69.1, Python 1.46.2, JavaScript 3.2.0, Go 1.48.0, .NET 1.22.0, .NET auto-instrumentation 1.21.0, Operator 0.165.0, OBI (eBPF) 1.0.1.
+
+**Match the port to the protocol.** `4317` is gRPC, `4318` is HTTP. The Java agent, .NET auto-instrumentation, and JavaScript default to `http/protobuf`, so point them at `4318` or set `OTEL_EXPORTER_OTLP_PROTOCOL=grpc`. A mismatch fails with connection or parse errors and no telemetry.
+
 ## Auto-Instrumentation
 
 ### Java -- OTel Java Agent
@@ -9,7 +13,7 @@ wget https://github.com/open-telemetry/opentelemetry-java-instrumentation/releas
 
 java -javaagent:opentelemetry-javaagent.jar \
   -Dotel.service.name=my-service \
-  -Dotel.exporter.otlp.endpoint=http://otelcol:4317 \
+  -Dotel.exporter.otlp.endpoint=http://otelcol:4318 \
   -Dotel.traces.sampler=parentbased_traceidratio \
   -Dotel.traces.sampler.arg=0.1 \
   -jar myapp.jar
@@ -24,6 +28,7 @@ pip install opentelemetry-distro opentelemetry-exporter-otlp
 opentelemetry-bootstrap -a install
 
 OTEL_SERVICE_NAME=my-service \
+OTEL_EXPORTER_OTLP_PROTOCOL=grpc \
 OTEL_EXPORTER_OTLP_ENDPOINT=http://otelcol:4317 \
 opentelemetry-instrument python app.py
 ```
@@ -31,36 +36,35 @@ opentelemetry-instrument python app.py
 ### Node.js -- Auto-instrumentation via require
 
 ```bash
-npm install @opentelemetry/sdk-node @opentelemetry/auto-instrumentations-node
-```
-
-```javascript
-// tracing.js -- loaded before app code
-const { NodeSDK } = require('@opentelemetry/sdk-node');
-const { getNodeAutoInstrumentations } = require('@opentelemetry/auto-instrumentations-node');
-const { OTLPTraceExporter } = require('@opentelemetry/exporter-trace-otlp-grpc');
-
-const sdk = new NodeSDK({
-  serviceName: 'my-service',
-  traceExporter: new OTLPTraceExporter({ url: 'http://otelcol:4317' }),
-  instrumentations: [getNodeAutoInstrumentations()],
-});
-sdk.start();
-```
-
-```bash
-node --require ./tracing.js app.js
-```
-
-### .NET -- Auto-instrumentation startup hook
-
-```bash
-dotnet tool install --global OpenTelemetry.DotNet.Auto
+npm install @opentelemetry/api @opentelemetry/auto-instrumentations-node
 
 OTEL_SERVICE_NAME=my-service \
-OTEL_EXPORTER_OTLP_ENDPOINT=http://otelcol:4317 \
-otel-dotnet-auto-run dotnet MyApp.dll
+OTEL_EXPORTER_OTLP_ENDPOINT=http://otelcol:4318 \
+node --require @opentelemetry/auto-instrumentations-node/register app.js
 ```
+
+JavaScript SDK 3.0 (November 2026) needs Node.js 22.15.0 or later. SDK 2.x stays supported for one year, so keep 2.x on older Node versions. Use a custom `NodeSDK` setup file only when you need to configure instrumentations in code.
+
+### .NET -- Auto-instrumentation
+
+There is no `dotnet tool` for this. Use the installer script from the release:
+
+```bash
+curl -sSfLO https://github.com/open-telemetry/opentelemetry-dotnet-instrumentation/releases/download/v1.21.0/otel-dotnet-auto-install.sh
+# read the script, then run it
+sh ./otel-dotnet-auto-install.sh
+
+. $HOME/.otel-dotnet-auto/instrument.sh
+OTEL_SERVICE_NAME=my-service \
+OTEL_EXPORTER_OTLP_ENDPOINT=http://otelcol:4318 \
+dotnet MyApp.dll
+```
+
+The installer verifies release signatures; see the zero-code .NET docs page for the prerequisites. On Windows use the PowerShell module `OpenTelemetry.DotNet.Auto.psm1`.
+
+### eBPF -- OBI (no SDK, no restart)
+
+OpenTelemetry eBPF Instrumentation (OBI) reached 1.0 in 2026. It captures HTTP, gRPC, and database traffic from the kernel on Linux, for any language, including compiled Go and Rust. Use it for services you cannot modify. It cannot see business logic, so add SDK spans where you need them.
 
 ### Kubernetes -- OTel Operator Auto-instrumentation CR
 
@@ -71,26 +75,26 @@ metadata:
   name: my-instrumentation
 spec:
   exporter:
-    endpoint: http://otelcol-collector:4317
+    endpoint: http://otelcol-collector:4318   # injected agents default to http/protobuf
   propagators:
     - tracecontext
     - baggage
   sampler:
     type: parentbased_traceidratio
     argument: "0.25"
-  java:
-    image: ghcr.io/open-telemetry/opentelemetry-operator/autoinstrumentation-java:latest
-  python:
-    image: ghcr.io/open-telemetry/opentelemetry-operator/autoinstrumentation-python:latest
-  nodejs:
-    image: ghcr.io/open-telemetry/opentelemetry-operator/autoinstrumentation-nodejs:latest
-  dotnet:
-    image: ghcr.io/open-telemetry/opentelemetry-operator/autoinstrumentation-dotnet:latest
 ```
+
+Leave out the per-language `image` fields to use the versions tested with your Operator release. If you override one, pin a tag and never use `:latest`, because a pod restart would then change the agent version. `Instrumentation` is still `v1alpha1`; `OpenTelemetryCollector` is `v1beta1`.
 
 Annotate pods to inject: `instrumentation.opentelemetry.io/inject-java: "true"`.
 
+### Declarative Configuration
+
+The YAML configuration file format is stable since March 2026. Set `OTEL_CONFIG_FILE=/etc/otel/config.yaml` to define samplers, processors, and exporters in one file. C++, Go, Java, JavaScript, and PHP implement it; check the status page for the rest. When the file is set, most other `OTEL_*` variables are ignored unless the file references them.
+
 ## Manual Instrumentation -- Creating Spans
+
+**Span events are being phased out.** Since March 2026 the project recommends recording new events and exceptions as log records correlated with the active span. `add_event` and `record_exception` still work, so leave existing code alone and prefer the logs API in new code.
 
 ### Python
 
@@ -169,10 +173,10 @@ from opentelemetry import metrics
 meter = metrics.get_meter("my.library", "1.0.0")
 
 # Counter
-request_counter = meter.create_counter(
-    "http.server.request.count",
-    unit="1",
-    description="Total number of HTTP requests",
+order_counter = meter.create_counter(
+    "orders.processed",
+    unit="{order}",
+    description="Orders processed",
 )
 
 # Histogram
@@ -185,27 +189,31 @@ request_duration = meter.create_histogram(
 # UpDownCounter
 active_requests = meter.create_up_down_counter(
     "http.server.active_requests",
-    unit="1",
+    unit="{request}",
     description="Number of active HTTP requests",
 )
 
 # Usage
 def handle_request(method, route):
-    active_requests.add(1, {"http.method": method, "http.route": route})
-    start = time.time()
+    base = {"http.request.method": method, "url.scheme": "https"}
+    active_requests.add(1, base)
+    start = time.monotonic()
+    status = 500
     try:
         response = process(method, route)
-        request_counter.add(1, {
-            "http.method": method,
-            "http.route": route,
-            "http.status_code": response.status_code,
-        })
+        status = response.status_code
+        order_counter.add(1, {"order.type": "ecommerce"})
         return response
     finally:
-        duration = time.time() - start
-        request_duration.record(duration, {"http.method": method, "http.route": route})
-        active_requests.add(-1, {"http.method": method, "http.route": route})
+        request_duration.record(time.monotonic() - start, {
+            **base,
+            "http.route": route,
+            "http.response.status_code": status,
+        })
+        active_requests.add(-1, base)
 ```
+
+Do not add a separate HTTP request counter: `http.server.request.duration` already carries a count. Auto-instrumentation emits both HTTP metrics above, so record them by hand only when it is off.
 
 ### Observable (Async) Gauge
 
@@ -213,7 +221,7 @@ def handle_request(method, route):
 import psutil
 
 def cpu_usage_callback(options):
-    yield metrics.Observation(psutil.cpu_percent(), {"core": "all"})
+    yield metrics.Observation(psutil.cpu_percent() / 100)   # ratio 0-1
 
 meter.create_observable_gauge(
     "system.cpu.utilization",

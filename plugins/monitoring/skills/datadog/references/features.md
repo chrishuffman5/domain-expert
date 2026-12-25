@@ -18,7 +18,7 @@ Examples:
 ```
 avg:system.cpu.user{env:production} by {host}
 sum:aws.elb.request_count{service:checkout} by {availability-zone}.as_rate()
-p99:trace.web.request.duration{service:api,env:prod}
+p99:trace.web.request{service:api,env:prod}
 ```
 
 **Aggregation functions:** `avg`, `sum`, `min`, `max`, `count`
@@ -46,22 +46,22 @@ logs:
     path: /var/log/myapp/*.log
     service: myapp
     source: python
-    env: production
+    tags: ["env:production"]
 ```
 
 **Logs API (direct HTTP intake):**
 ```bash
-curl -X POST "https://http-intake.logs.datadoghq.com/v1/input" \
+curl -X POST "https://http-intake.logs.datadoghq.com/api/v2/logs" \
   -H "DD-API-KEY: <API_KEY>" \
   -H "Content-Type: application/json" \
-  -d '[{"message":"Payment processed","service":"payments","ddsource":"nodejs","env":"prod"}]'
+  -d '[{"message":"Payment processed","service":"payments","ddsource":"nodejs","ddtags":"env:prod"}]'
 ```
 
 **Cloud log forwarding:** AWS CloudWatch Logs via Lambda forwarder, S3 access logs via Lambda, Azure Event Hub via Function, GCP Cloud Logging via Pub/Sub.
 
 ### Log Processing Pipelines
 
-Pipelines apply processors to incoming logs in order. Each log matches at most one pipeline (based on filter).
+Pipelines apply processors to incoming logs in order. A log goes through **every** pipeline whose filter matches, in order, so an early pipeline can change what a later one sees. (Indexes differ: a log lands in the first index that matches.)
 
 | Processor | Purpose |
 |-----------|---------|
@@ -84,7 +84,7 @@ Pipelines apply processors to incoming logs in order. Each log matches at most o
 
 ### Indexes and Exclusion Filters
 
-Logs are retained in indexes which define retention period (3, 7, 15, 30 days). Exclusion filters drop logs before indexing (they still pass through pipelines and can generate metrics).
+Logs are retained in indexes which define retention period (3, 7, 15, or 30 days on list pricing, longer by contract). For cheaper long retention, **Flex Logs** keeps logs searchable for 30 to 450 days with storage and compute billed separately. Exclusion filters drop logs before indexing (they still pass through pipelines and can generate metrics).
 
 **Cost control strategy:**
 - Index high-value logs (ERROR, WARN, production)
@@ -122,10 +122,10 @@ Real-time streaming view of incoming logs. Zero-retention debugging tool. Does n
 |----------|---------|---------|
 | Java | `dd-java-agent.jar` | `-javaagent:/path/to/dd-java-agent.jar` |
 | Python | `ddtrace` | `pip install ddtrace`, run with `ddtrace-run python app.py` |
-| .NET | `Datadog.Trace` | NuGet package + `DD_DOTNET_TRACER_HOME` |
+| .NET | `Datadog.Trace` | Single Step Instrumentation, the installer, or the `Datadog.Trace.Bundle` NuGet package. `Datadog.Trace` alone is only for custom spans |
 | Node.js | `dd-trace` | `npm install dd-trace`, `require('dd-trace').init()` |
-| Go | `dd-trace-go.v1` | Import contrib packages per framework |
-| Ruby | `ddtrace` gem | `require 'datadog/auto_instrument'` |
+| Go | `github.com/DataDog/dd-trace-go/v2` | Build with Orchestrion for automatic instrumentation, or import contrib packages. v1 reached end of life on 2025-12-31 |
+| Ruby | `datadog` gem (was `ddtrace`) | `require 'datadog/auto_instrument'` |
 | PHP | `datadog/dd-trace` | PHP extension via package manager |
 
 **Environment variables for all libraries:**
@@ -135,18 +135,18 @@ DD_TRACE_AGENT_PORT=8126
 DD_SERVICE=checkout-api
 DD_ENV=production
 DD_VERSION=1.4.2
-DD_TRACE_SAMPLE_RATE=0.1   # 10% sampling
+DD_TRACE_SAMPLING_RULES='[{"sample_rate":0.1}]'   # replaces deprecated DD_TRACE_SAMPLE_RATE
 ```
 
 ### Distributed Tracing Concepts
 
-Traces propagate context via HTTP headers (`x-datadog-trace-id`, `x-datadog-parent-id`, `x-datadog-sampling-priority`). Also supports W3C TraceContext and B3 for OpenTelemetry/Zipkin interoperability.
+Traces propagate context via HTTP headers (`x-datadog-trace-id`, `x-datadog-parent-id`, `x-datadog-sampling-priority`). Current libraries also send and read W3C TraceContext by default, and support B3 for Zipkin interoperability.
 
 A **trace** consists of **spans**. Each span has: `service`, `resource` (e.g., `GET /api/orders`), `duration`, `error` flag, and arbitrary metadata.
 
 ### Key APM Features
 
-- **Service Catalog** -- Registry of all services from APM traces with ownership, docs, SLOs
+- **Catalog** (Internal Developer Portal, was Service Catalog) -- Registry of all services from APM traces with ownership, docs, SLOs
 - **Service Map** -- Auto-generated dependency graph colored by error rate or latency
 - **Flame Graphs** -- Per-trace waterfall showing span hierarchy and critical path
 - **Trace Explorer** -- Search/aggregate trace data by service, resource, status, duration
@@ -155,11 +155,17 @@ A **trace** consists of **spans**. Each span has: `service`, `resource` (e.g., `
 ### Trace Sampling
 
 **Ingestion controls:**
-- `DD_TRACE_SAMPLE_RATE=0.1` -- Library-level 10% sampling
+- **Agent default** -- Head-based sampling at a target of 10 traces per second per Agent, spread across services
+- `DD_TRACE_SAMPLING_RULES` -- Per-service or per-resource rates in the library
 - **Ingestion Rules** -- Per-service sampling rates in Datadog UI
 - **Retention Filters** -- Control which ingested spans are indexed for search (15-day default)
 
-**Tracing Without Limits:** Adaptive sampling ensures 100% of traces with errors, rare operations, and long-running spans are always kept regardless of sampling rate.
+**What is kept beyond head sampling:**
+- **Error sampler** -- Up to 10 error traces per second per Agent (`DD_APM_ERROR_TPS`), not every error
+- **Rare sampler** -- Up to 5 per second per Agent, **off** by default (`DD_APM_ENABLE_RARE_SAMPLER`)
+- **Intelligent Retention Filter** -- Keeps a diverse sample of ingested traces for 15 days
+
+Never promise that all errors are kept. If you need that for a critical service, sample it at 100%.
 
 ---
 
@@ -182,7 +188,7 @@ A **trace** consists of **spans**. Each span has: `service`, `resource` (e.g., `
 
 ### Monitor Configuration Example
 
-```yaml
+```text
 Monitor name: "API p99 latency > 500ms"
 Metric query: avg(last_5m):p99:trace.web.request{service:api,env:production} > 0.5
 Alert threshold: 0.5
@@ -201,7 +207,8 @@ Notify: @slack-on-call-channel, @pagerduty-api-team
 | PagerDuty | `@pagerduty-service-name` | Maps severity to PD urgency |
 | Email | `@user@company.com` | Direct or team list |
 | Webhook | `@webhook-name` | JSON to HTTPS endpoint |
-| Opsgenie | `@opsgenie-team` | Via native integration |
+| Opsgenie | `@opsgenie-team` | Via native integration. Atlassian is shutting Opsgenie down, so plan the move |
+| Datadog On-Call | `@oncall-team` | Native paging and schedules |
 | Microsoft Teams | `@teams-channel` | Via Teams integration |
 
 ### Downtime
@@ -221,10 +228,14 @@ Aggregates uptime from an existing monitor. Tracks % of time monitor was in OK s
 Defines a ratio of good events to total events:
 
 ```
-Good events:  sum:trace.web.request.hits{service:api,http.status_code:2xx}.as_count()
+Good events:  sum:trace.web.request.hits.by_http_status{service:api,http.status_class:2xx}.as_count()
 Total events: sum:trace.web.request.hits{service:api}.as_count()
 Target: 99.9% over 30 days
 ```
+
+### Time Slice SLO
+
+Defines good minutes by a metric condition, such as p95 latency below 500 ms, without a separate monitor. Prefer it over a monitor-based SLO for new latency and availability targets.
 
 ### SLO Alerts
 

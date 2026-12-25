@@ -1,6 +1,6 @@
 # Dynatrace Architecture Reference
 
-> OneAgent, ActiveGate, Smartscape, Davis AI, Grail, dashboards, and DQL.
+> OneAgent, ActiveGate, Smartscape, Dynatrace Intelligence, Grail, dashboards, and DQL.
 
 ---
 
@@ -14,7 +14,7 @@ Single agent installed per host. Automatically instruments the full stack: OS me
 - Direct download from Dynatrace UI (`dynatrace-oneagent.rpm`, `.deb`, `.exe`, `.sh`)
 - Ansible playbook (official Dynatrace role)
 - Terraform (cloud VMs at provisioning time)
-- Kubernetes Operator (DynaKube CRD) -- recommended for K8s
+- Kubernetes Operator (DynaKube CRD) -- recommended for K8s, in `cloudNativeFullStack` mode (`classicFullStack` is deprecated)
 
 **Automatic instrumentation mechanisms:**
 - Bytecode instrumentation (Java, .NET) -- injects at class load time
@@ -66,17 +66,17 @@ Proxy/cluster agent with two roles:
 
 ### Smartscape
 
-Real-time topology map automatically discovering and mapping relationships between hosts, processes, services, applications, and cloud resources. Updated continuously. Feeds the Davis AI causation engine.
+Real-time topology map automatically discovering and mapping relationships between hosts, processes, services, applications, and cloud resources. Updated continuously. Feeds the causal AI engine.
 
 Smartscape levels: Host > Process > Service > Application. Each entity linked to its dependencies.
 
 ---
 
-### Davis AI
+### Dynatrace Intelligence (formerly Davis AI)
 
-Deterministic AI engine (not probabilistic ML). Uses Smartscape topology to determine causation, not just correlation.
+Combines causal, predictive, and generative AI. The causal engine is deterministic. Uses Smartscape topology to determine causation, not just correlation.
 
-**How Davis works:**
+**How the causal engine works:**
 1. Detects anomaly using learned baselines (no threshold config needed)
 2. Identifies root cause from topology graph
 3. Groups related problems into single Problem card
@@ -84,13 +84,17 @@ Deterministic AI engine (not probabilistic ML). Uses Smartscape topology to dete
 5. Continuously updates as new evidence arrives
 6. Auto-closes when metrics return to baseline
 
-Davis monitors: response time deviation, error rate spikes, throughput drops, infrastructure saturation, availability failures.
+It monitors: response time deviation, error rate spikes, throughput drops, infrastructure saturation, availability failures.
+
+**External AI agents:** a remote MCP server is available at `https://{environment}.apps.dynatrace.com/platform-reserved/mcp-gateway/v0.1/servers/dynatrace-mcp/mcp`. Its queries consume the subscription like any other DQL, so give the agent a narrow scope.
 
 ---
 
 ### Grail
 
-Data lakehouse (introduced 2022+). Stores all observability data (metrics, logs, traces, events, security) in unified, schema-less store. Enables DQL queries across all data types without pre-indexing. Replaces legacy ElasticSearch-based log storage.
+Data lakehouse (SaaS only). Stores all observability data (metrics, logs, traces, events, security) in unified, schema-less store. Enables DQL queries across all data types without pre-indexing. Replaces Log Monitoring Classic. Data is stored in buckets, each with its own retention and permissions.
+
+**OpenPipeline** processes data before Grail stores it: parse, mask, drop, extract metrics, and route to a bucket.
 
 ---
 
@@ -102,14 +106,15 @@ Pipeline query language for Grail. Commands piped with `|`.
 
 | Command | Purpose |
 |---------|---------|
-| `fetch` | Select data source (logs, metrics, events, entities, traces) |
+| `fetch` | Read records: `logs`, `spans`, `events`, `bizevents`, entity tables |
+| `timeseries` | Read and aggregate metrics (use instead of `fetch`) |
 | `filter` | Boolean filter (`==`, `!=`, `in`, `contains`, `matchesPhrase`) |
 | `summarize` | Aggregate: `count()`, `sum()`, `avg()`, `min()`, `max()`, `percentile()` |
 | `sort` | Order results ascending/descending |
 | `limit` | Restrict row count |
 | `fieldsAdd` | Compute new fields: `fieldsAdd response_ms = value / 1000000` |
 | `fieldsRemove` | Drop fields from result |
-| `makeTimeseries` | Convert to time-series for charting |
+| `makeTimeseries` | Turn fetched records into a time series |
 | `parse` | Extract fields from text using pattern language |
 | `join` | Join two result sets on key field |
 | `lookup` | Enrich from reference table |
@@ -127,10 +132,10 @@ fetch logs
 
 **Service response time:**
 ```dql
-fetch dt.entity.service, metrics.builtin:service.response.time
-| filter dt.entity.service.name == "payment-api"
-| makeTimeseries avg(value), by: {dt.entity.service.name}, interval: 5m
+timeseries rt = avg(dt.service.request.response_time), by: {dt.smartscape.service}, interval: 5m
 ```
+
+Metrics use `timeseries`, never `fetch`. The dimension names available differ by metric and by how far the environment has moved from `dt.entity.*` to `dt.smartscape.*` fields, so check them in a Notebook first.
 
 **Log field extraction:**
 ```dql
@@ -154,7 +159,7 @@ Interactive analysis environment (similar to Jupyter):
 
 ## Dashboards
 
-Drag-and-drop dashboard builder. Tile types:
+Build new dashboards in the Dashboards app, which reads Grail with DQL. Dashboards Classic uses metric selectors and is the legacy version. Tile types:
 - Time-series charts (metric or DQL)
 - Single-value KPI tiles
 - Data tables

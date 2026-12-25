@@ -42,7 +42,7 @@ distributed_tracing:
   enabled: true
 application_logging:
   forwarding:
-    enabled: true    # log-in-context
+    enabled: true    # default in current agents; avoid shipping the same logs twice
 ```
 
 ### Infrastructure Agent
@@ -62,11 +62,16 @@ New Relic is an OTLP-native endpoint. No proprietary agent required:
 ```
 US endpoint: otlp.nr-data.net:4317 (gRPC) / :4318 (HTTP)
 EU endpoint: otlp.eu01.nr-data.net:4317
+JP endpoint: otlp.jp.nr-data.net:4317
 ```
 
 Configure any OTel SDK exporter with `api-key` header set to New Relic license key. OTel data maps to New Relic data types: spans to `Span`, metrics to `Metric`, logs to `Log`.
 
 Recommended for polyglot environments and vendor-neutral instrumentation strategies.
+
+### eBPF Agent
+
+New Relic's eBPF agent collects service metrics and spans from the kernel on Linux and Kubernetes with no code change. Use it for services you cannot instrument.
 
 ### Pixie (Kubernetes)
 
@@ -99,15 +104,15 @@ New Relic organizes all telemetry into four core data types in NRDB:
 - `Span` -- Distributed tracing
 - `SyntheticCheck`, `SyntheticRequest` -- Synthetic monitoring
 - `NrConsumption`, `NrMTDConsumption` -- Billing data
-- `DatastoreSegment` -- Database call segments from APM
+- `Span` with `category = 'datastore'` -- Database calls from APM
 
 ---
 
 ## Accounts & Organization
 
-- **Hierarchy:** Organization > Accounts > Sub-accounts
+- **Hierarchy:** Organization > Accounts
 - Data lives per account; cross-account queries possible via NerdGraph
-- Account ID required in agent config (`account_id` / `NEW_RELIC_ACCOUNT_ID`)
+- Agents choose the account from the **license key**. The account ID is needed for NerdGraph, the CLI, and Terraform, not in agent config
 - User management via SCIM provisioning or manual; SSO via SAML 2.0
 
 ---
@@ -150,11 +155,24 @@ Build custom React-based charts using the New Relic One SDK:
 
 ## Default Retention
 
-| Data Type | Default Retention |
-|-----------|------------------|
-| Events (APM, Browser, Infra) | 8 days |
-| Metrics | 13 months |
-| Logs | 30 days |
-| Distributed traces / Spans | 8 days |
+| Data Type | Original | Data Plus |
+|-----------|----------|-----------|
+| APM events and spans | 8 days | 98 days |
+| Custom events | 30 days | 120 days |
+| Logs | 30 days | 120 days |
+| Metric raw data points | 30 days | 120 days |
+| Metric 1-minute and longer aggregates | 13 months | 13 months |
+
+Retention is set per namespace in Administration > Data retention, so check the account's own values.
 
 Extended retention available at additional cost.
+
+---
+
+## Retirements to Plan For
+
+| Item | End of life | Replacement |
+|------|-------------|-------------|
+| NRQL drop rules (`nrqlDropRulesCreate`) | 2026-08-31 (past) | Pipeline Control cloud rules |
+| kTranslate network monitoring | 2027-07-15 | See the vendor notice |
+| REST API v2 | 2027-07-31 | NerdGraph |

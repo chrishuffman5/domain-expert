@@ -10,8 +10,8 @@ curl http://prometheus:9090/api/v1/status/tsdb | jq .
 
 Key fields:
 - `headStats.numSeries`: Total active time series in head block
-- `headStats.numSamples`: Total samples in head block
-- `headStats.numChunks`: Number of chunks in head block
+- `headStats.chunkCount`: Number of chunks in head block
+- `headStats.minTime` / `maxTime`: Time range covered by the head block
 - `seriesCountByMetricName[]`: Top metrics by series count
 - `labelValueCountByLabelName[]`: Top labels by unique value count (high value = high cardinality)
 - `memoryInBytesByLabelName[]`: Memory used per label name
@@ -34,7 +34,7 @@ count({__name__!=""})
 count by (__name__) ({__name__!=""})
 
 # Series per job
-count by (job) (up)
+count by (job) ({__name__!=""})
 
 # Find metrics with many label values for a specific label
 count by (handler) (http_requests_total)
@@ -42,7 +42,8 @@ count by (handler) (http_requests_total)
 
 **promtool cardinality analysis:**
 ```bash
-promtool tsdb analyze /var/lib/prometheus --limit 20
+promtool tsdb analyze --limit=20 /var/lib/prometheus
+# 3.17+: --extended adds disk usage per metric
 ```
 
 ## Scrape Failure Diagnosis
@@ -61,7 +62,7 @@ scrape_duration_seconds > 10
 scrape_samples_post_metric_relabeling < scrape_samples_scraped
 
 # Scrapes exceeding sample_limit
-scrape_exceeded_sample_limit != 0
+rate(prometheus_target_scrapes_exceeded_sample_limit_total[5m]) > 0
 ```
 
 **Via API:**
@@ -78,7 +79,7 @@ curl http://prometheus:9090/api/v1/targets | \
 | Context deadline exceeded | Target too slow | Increase `scrape_timeout`, optimize exporter |
 | Sample limit | Too many metrics | Add `metric_relabel_configs` to drop unneeded metrics |
 | TLS error | Certificate mismatch or expiry | Check `tls_config`, verify certs |
-| 401 Unauthorized | Missing or wrong auth | Verify `basic_auth` / `bearer_token` configuration |
+| 401 Unauthorized | Missing or wrong auth | Verify `basic_auth` / `authorization` configuration. Since 3.13 credentials are not forwarded on a redirect to another host |
 
 ## High Memory Usage
 
@@ -119,9 +120,9 @@ prometheus_tsdb_head_chunks_storage_size_bytes
 ```
 
 **Diagnosis:**
-1. Verify retention settings: `--storage.tsdb.retention.time`, `--storage.tsdb.retention.size`
+1. Verify retention settings: `storage.tsdb.retention` in `prometheus.yml` (it overrides the deprecated retention flags)
 2. Check if compaction is running: `prometheus_tsdb_compactions_total` should increase over time
-3. Tombstones accumulate if deletions are not applied -- wait for compaction or run `promtool tsdb clean`
+3. Tombstones accumulate if deletions are not applied -- wait for compaction or call `POST /api/v1/admin/tsdb/clean_tombstones` (needs `--web.enable-admin-api`)
 4. Large blocks in `data/` directory: each 2h block should be small; large blocks may indicate compaction issues
 
 ## Slow Queries
@@ -137,41 +138,33 @@ histogram_quantile(0.99, rate(prometheus_engine_query_duration_seconds_bucket[5m
 3. Reduce range window size: `[1h]` is 4x more data than `[15m]`
 4. Limit aggregation cardinality: `sum by (job)` vs `sum by (job, instance, handler)`
 5. Use `topk()` to limit output series
-6. Enable `--query.max-samples` to prevent runaway queries (default 50M samples)
+6. Tune `--query.max-samples` to prevent runaway queries (default 50M samples)
 7. Check if query involves high-cardinality labels or regex matching on label values
 
 ## WAL Corruption Recovery
 
 The WAL protects against data loss on crash. If WAL is corrupted:
 
-```bash
-# Check WAL for corruption
-promtool tsdb analyze /var/lib/prometheus
+Prometheus repairs the WAL on startup by truncating at the first corrupt record. Read the startup log to see what was dropped.
 
-# Prometheus auto-recovers on startup by truncating corrupt segment
-# Check logs for: "WAL segment is corrupted" / "WAL segment recovered"
-```
-
-**Manual WAL repair:**
+**When it still fails to start:**
 ```bash
-# Stop Prometheus first
 systemctl stop prometheus
+cp -a /var/lib/prometheus/wal /var/backups/prometheus-wal   # keep a copy first
 
-# Use promtool to repair WAL
-promtool tsdb repack-wal /var/lib/prometheus/wal
-
-# Or delete corrupted WAL segments (lose data in that segment only)
+# Delete the damaged segment named in the log (loses that data)
 ls /var/lib/prometheus/wal/
 rm /var/lib/prometheus/wal/000000XX
 
 systemctl start prometheus
 ```
 
+`promtool` has no WAL repair command, and `promtool tsdb analyze` reads blocks, not the WAL.
+
 **Prevention:**
 - Run on filesystems with journaling (ext4, XFS)
 - Do not use NFS for TSDB storage (file locking issues)
 - Use SSD for WAL (write-intensive)
-- Set `--storage.tsdb.wal-compression=true` to reduce WAL I/O
 
 ## Alertmanager Diagnostics
 

@@ -1,5 +1,20 @@
 # OpenTelemetry Collector
 
+> Checked against Collector v0.167.0 (core and contrib, December 2026). Component behavior changes between 0.x releases: check the version with `otelcol-contrib --version` before copying config.
+
+## What Changed Recently
+
+| Change | What to write now |
+|--------|-------------------|
+| Component types moved to snake_case; old names still work as deprecated aliases | `otlp_grpc`, `otlp_http`, `file_log`, `host_metrics`, `k8s_attributes`, `prometheus_remote_write`, `load_balancing`, `span_metrics`, `service_graph`, `resource_detection` |
+| `batch` processor deprecated in v0.167.0 (planned removal v0.177.0) | Batch in the exporter with `sending_queue.batch` |
+| `loki` exporter removed | `otlp_http` to Loki's `/otlp` endpoint |
+| `service.telemetry.metrics.address` ignored since v0.123.0 | `service.telemetry.metrics.readers` |
+| `filter` and `transform` accept flat conditions and statements with context paths | `span.attributes["http.route"]` instead of a nested context block |
+| `resource_to_telemetry_conversion` deprecated in Prometheus exporters | `resource_constant_labels` |
+
+On a Collector older than the release that introduced a new name, keep the old name. Run `otelcol-contrib validate --config=config.yaml` before every rollout.
+
 ## Configuration File Structure
 
 ```yaml
@@ -42,7 +57,12 @@ service:
     logs:
       level: info
     metrics:
-      address: 0.0.0.0:8888
+      readers:
+        - pull:
+            exporter:
+              prometheus:
+                host: '0.0.0.0'   # default is 127.0.0.1, unreachable from outside a container
+                port: 8888
 ```
 
 ## Receivers
@@ -75,11 +95,11 @@ receivers:
             - targets: [localhost:8080]
 ```
 
-### filelog -- Tail and parse log files
+### file_log -- Tail and parse log files
 
 ```yaml
 receivers:
-  filelog:
+  file_log:
     include: [/var/log/app/*.log]
     start_at: beginning
     operators:
@@ -91,11 +111,11 @@ receivers:
         parse_from: attributes.level
 ```
 
-### hostmetrics -- Host-level metrics (CPU, memory, disk, network)
+### host_metrics -- Host-level metrics (CPU, memory, disk, network)
 
 ```yaml
 receivers:
-  hostmetrics:
+  host_metrics:
     collection_interval: 10s
     scrapers:
       cpu:
@@ -144,15 +164,26 @@ receivers:
 
 ## Processors
 
-### batch -- Buffer and send in batches
+### Batching -- Configure it on the exporter, not as a processor
+
+The `batch` processor is deprecated. Set batching in each exporter's sending queue, so a queued batch survives retries and a persistent queue also covers data waiting to be batched:
 
 ```yaml
-processors:
-  batch:
-    timeout: 10s
-    send_batch_size: 1024
-    send_batch_max_size: 2048
+exporters:
+  otlp_grpc:
+    endpoint: otelcol-gateway:4317
+    sending_queue:
+      sizer: items          # count spans, data points, log records
+      queue_size: 100000    # size in items; the default sizer counts requests, which are now small
+      batch:
+        flush_timeout: 1s
+        min_size: 8192
+        max_size: 16384
 ```
+
+- **Never run both** the `batch` processor and exporter batching in one pipeline. The Collector warns at startup.
+- **Always resize the queue when you migrate.** It now holds unbatched requests, so an old `queue_size: 1000` fills much sooner.
+- On older Collectors that still use the processor, keep `batch` as the last processor.
 
 ### memory_limiter -- Prevent OOM (MUST be first processor)
 
@@ -173,9 +204,9 @@ processors:
       - key: environment
         value: production
         action: insert
-      - key: http.user_agent
+      - key: user_agent.original
         action: delete
-      - key: db.statement
+      - key: db.query.text
         action: hash
       - key: service.name
         from_attribute: k8s.pod.labels.app
@@ -202,24 +233,23 @@ processors:
 processors:
   filter:
     error_mode: ignore
-    traces:
-      span:
-        - 'attributes["http.route"] == "/healthz"'
-        - 'attributes["http.route"] == "/readyz"'
-    metrics:
-      metric:
-        - 'name == "go_gc_duration_seconds"'
-    logs:
-      log_record:
-        - 'severity_number < SEVERITY_NUMBER_WARN'
+    trace_conditions:
+      - 'span.attributes["http.route"] == "/healthz"'
+      - 'span.attributes["http.route"] == "/readyz"'
+    metric_conditions:
+      - 'metric.name == "go_gc_duration_seconds"'
+    log_conditions:
+      - 'log.severity_number < SEVERITY_NUMBER_WARN'
 ```
+
+Any matching condition drops the item. Collectors before v0.146 need the nested form (`traces: span: [...]`, `metrics: metric: [...]`, `logs: log_record: [...]`) without the `span.` prefix.
 
 ### tail_sampling -- Sample traces after all spans arrive
 
 ```yaml
 processors:
   tail_sampling:
-    decision_wait: 10s
+    decision_wait: 30s        # default 30s; set above your slowest normal trace
     num_traces: 50000
     expected_new_traces_per_sec: 100
     policies:
@@ -244,21 +274,17 @@ processors:
   transform:
     error_mode: ignore
     trace_statements:
-      - context: span
-        statements:
-          - set(attributes["http.target"], "/redacted") where attributes["http.target"] == "/token"
-          - truncate_all(attributes, 4096)
+      - set(span.attributes["url.path"], "/redacted") where span.attributes["url.path"] == "/token"
+      - truncate_all(span.attributes, 4096)
     log_statements:
-      - context: log_record
-        statements:
-          - set(severity_text, "WARN") where severity_number == SEVERITY_NUMBER_WARN
+      - set(log.severity_text, "WARN") where log.severity_number == SEVERITY_NUMBER_WARN
 ```
 
-### k8sattributes -- Enrich with Kubernetes metadata
+### k8s_attributes -- Enrich with Kubernetes metadata
 
 ```yaml
 processors:
-  k8sattributes:
+  k8s_attributes:
     auth_type: serviceAccount
     passthrough: false
     extract:
@@ -275,15 +301,17 @@ processors:
       - sources:
           - from: resource_attribute
             name: k8s.pod.ip
+      - sources:
+          - from: connection
 ```
 
 ## Exporters
 
-### otlp -- OTLP/gRPC to downstream Collector or backend
+### otlp_grpc -- OTLP/gRPC to downstream Collector or backend
 
 ```yaml
 exporters:
-  otlp:
+  otlp_grpc:
     endpoint: otelcol-gateway:4317
     tls:
       insecure: false
@@ -295,17 +323,19 @@ exporters:
     sending_queue:
       enabled: true
       num_consumers: 10
-      queue_size: 1000
+      sizer: items
+      queue_size: 100000
+      batch: {}                 # default batch settings: 8192 items or 200 ms
 ```
 
-### otlphttp -- OTLP/HTTP to backend
+### otlp_http -- OTLP/HTTP to backend
 
 ```yaml
 exporters:
-  otlphttp:
-    endpoint: https://api.honeycomb.io
+  otlp_http:
+    endpoint: https://backend.example.com   # base URL; /v1/traces, /v1/metrics, /v1/logs are appended
     headers:
-      x-honeycomb-team: ${env:HONEYCOMB_API_KEY}
+      api-key: ${env:BACKEND_API_KEY}
 ```
 
 ### prometheus -- Expose as Prometheus scrape endpoint
@@ -320,40 +350,47 @@ exporters:
     enable_open_metrics: true
 ```
 
-### prometheusremotewrite -- Push to Prometheus/Mimir/Cortex
+### prometheus_remote_write -- Push to Prometheus/Mimir/Cortex
 
 ```yaml
 exporters:
-  prometheusremotewrite:
-    endpoint: http://mimir:9009/api/v1/push
-    resource_to_telemetry_conversion:
-      enabled: true
+  prometheus_remote_write:
+    http:
+      endpoint: http://mimir:9009/api/v1/push
+      tls: { insecure: true }
+    resource_constant_labels:
+      included: ["service.*", "k8s.namespace.name", "deployment.environment.name"]
 ```
 
-### elasticsearch -- Logs and traces to Elasticsearch
+Name the resource attributes you need. `included: ["*"]` copies every attribute onto every series and multiplies cardinality. The exporter drops non-cumulative (delta) sums and histograms.
+
+### elasticsearch -- Logs, metrics, and traces to Elasticsearch
 
 ```yaml
+extensions:
+  basicauth/es:
+    client_auth:
+      username: otel_writer
+      password: ${env:ES_PASSWORD}
+
 exporters:
   elasticsearch:
     endpoint: https://elasticsearch:9200
-    user: elastic
-    password: ${env:ES_PASSWORD}
-    logs_index: otel-logs
-    traces_index: otel-traces
+    auth:
+      authenticator: basicauth/es   # or set api_key directly
 ```
 
-### loki -- Logs to Grafana Loki
+Leave `logs_index`, `metrics_index`, and `traces_index` empty so data is routed to data streams. The default mapping mode is `otel`, which needs Elasticsearch 8.12 or later and works best from 8.16. Add the extension to `service.extensions`.
+
+### Loki -- Use otlp_http
 
 ```yaml
 exporters:
-  loki:
-    endpoint: http://loki:3100/loki/api/v1/push
-    default_labels_enabled:
-      exporter: false
-      job: true
-      instance: true
-      level: true
+  otlp_http/loki:
+    endpoint: http://loki:3100/otlp
 ```
+
+The dedicated `loki` exporter no longer exists in contrib. Loki 3.x stores a default set of resource attributes such as `service.name` as index labels and the rest as structured metadata.
 
 ### debug -- Print to stdout (development)
 
@@ -367,6 +404,8 @@ exporters:
 
 ## Pipeline Examples
 
+These show the `service` section only. Batching is set on each exporter with `sending_queue.batch`, so no pipeline lists a `batch` processor.
+
 ### Example 1: Basic All-in-One
 
 ```yaml
@@ -374,16 +413,16 @@ service:
   pipelines:
     traces:
       receivers: [otlp]
-      processors: [memory_limiter, batch]
-      exporters: [otlp]
+      processors: [memory_limiter]
+      exporters: [otlp_grpc]
     metrics:
       receivers: [otlp, prometheus]
-      processors: [memory_limiter, batch]
+      processors: [memory_limiter]
       exporters: [prometheus]
     logs:
-      receivers: [otlp, filelog]
-      processors: [memory_limiter, batch]
-      exporters: [loki]
+      receivers: [otlp, file_log]
+      processors: [memory_limiter]
+      exporters: [otlp_http/loki]
 ```
 
 ### Example 2: Kubernetes Full-Stack
@@ -393,16 +432,16 @@ service:
   pipelines:
     traces:
       receivers: [otlp]
-      processors: [memory_limiter, k8sattributes, resource, batch]
-      exporters: [otlp/tempo]
+      processors: [memory_limiter, k8s_attributes, resource]
+      exporters: [otlp_grpc/tempo]
     metrics:
-      receivers: [otlp, hostmetrics, k8s_cluster, prometheus]
-      processors: [memory_limiter, k8sattributes, resource, batch]
-      exporters: [prometheusremotewrite]
+      receivers: [otlp, host_metrics, k8s_cluster, prometheus]
+      processors: [memory_limiter, k8s_attributes, resource]
+      exporters: [prometheus_remote_write]
     logs:
-      receivers: [otlp, filelog, journald]
-      processors: [memory_limiter, k8sattributes, resource, attributes, batch]
-      exporters: [loki]
+      receivers: [otlp, file_log, journald]
+      processors: [memory_limiter, k8s_attributes, resource, attributes]
+      exporters: [otlp_http/loki]
 ```
 
 ### Example 3: Tail Sampling with Fan-Out
@@ -413,18 +452,18 @@ service:
     traces/ingest:
       receivers: [otlp]
       processors: [memory_limiter, tail_sampling]
-      exporters: [otlp/tempo, otlp/datadog]
+      exporters: [otlp_grpc/tempo, datadog]
     metrics:
       receivers: [otlp]
-      processors: [memory_limiter, filter, batch]
-      exporters: [prometheusremotewrite]
+      processors: [memory_limiter, filter]
+      exporters: [prometheus_remote_write]
 ```
 
 ### Example 4: Gateway with Load Balancing
 
 ```yaml
 exporters:
-  loadbalancing:
+  load_balancing:
     protocol:
       otlp:
         tls:
@@ -439,20 +478,20 @@ service:
     traces:
       receivers: [otlp]
       processors: [memory_limiter]
-      exporters: [loadbalancing]
+      exporters: [load_balancing]
 ```
 
-### Example 5: Spanmetrics Connector (RED Metrics from Traces)
+### Example 5: Span Metrics Connector (RED Metrics from Traces)
 
 ```yaml
 connectors:
-  spanmetrics:
+  span_metrics:
     histogram:
       explicit:
         buckets: [2ms, 4ms, 6ms, 8ms, 10ms, 50ms, 100ms, 200ms, 400ms, 800ms, 1s, 2s, 5s, 10s]
     dimensions:
-      - name: http.method
-      - name: http.status_code
+      - name: http.request.method
+      - name: http.response.status_code
     exemplars:
       enabled: true
 
@@ -460,10 +499,12 @@ service:
   pipelines:
     traces:
       receivers: [otlp]
-      processors: [batch]
-      exporters: [spanmetrics, otlp/tempo]
+      processors: [memory_limiter]
+      exporters: [span_metrics, otlp_grpc/tempo]
     metrics:
-      receivers: [spanmetrics]
-      processors: [batch]
-      exporters: [prometheusremotewrite]
+      receivers: [span_metrics]
+      processors: [memory_limiter]
+      exporters: [prometheus_remote_write]
 ```
+
+The connector emits `traces.span.metrics.calls` and `traces.span.metrics.duration`, which become `traces_span_metrics_calls_total` and `traces_span_metrics_duration_*` in Prometheus. Tempo's own metrics generator uses `traces_spanmetrics_*`, so match the name to the source. Generate span metrics **before** tail sampling, or the rates undercount.

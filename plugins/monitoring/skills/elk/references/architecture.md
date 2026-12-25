@@ -19,11 +19,11 @@ STORAGE LAYER
   Elasticsearch Cluster
   ├─ Hot nodes (fast NVMe SSD, recent data)
   ├─ Warm nodes (SSD/HDD, 1-30 days, read-only)
-  ├─ Cold nodes (searchable snapshots from S3/GCS)
-  └─ Frozen tier (on-demand snapshot mounts)
+  ├─ Cold nodes (fully mounted searchable snapshots, local copy)
+  └─ Frozen tier (partially mounted, data stays in object storage)
         |
 VISUALIZATION / MANAGEMENT
-  Kibana: Discover, Logs Explorer, APM, Dashboards, Fleet, Alerting
+  Kibana: Discover, Streams, APM, Dashboards, Fleet, Alerting
 ```
 
 ## Elasticsearch -- Observability Role
@@ -32,9 +32,15 @@ Stores and indexes logs, metrics, and traces. Provides near-real-time search and
 
 **Data streams:** Time-ordered abstraction over backing indices. Naming: `<type>-<dataset>-<namespace>` (e.g., `logs-nginx.access-production`). Always writes to the latest backing index; ILM triggers automatic rollover.
 
-**TSDB index mode (8.1+):** `index.mode: time_series` for metrics -- reduces storage 40-70% via synthetic source and dimension-based routing.
+**Time series data streams (TSDS):** `index.mode: time_series` for metrics. Documents are routed and sorted by dimension, which compresses far better and allows downsampling. From 9.5, documents with `@timestamp` more than 9 minutes in the future are rejected by default (30 minutes before): raise `index.look_ahead_time` if clients have clock skew.
 
-**Logsdb index mode (8.13+, default in 9.x):** Column-store for logs -- ~65% storage reduction versus 8.x default.
+**Logsdb index mode:** Default for new `logs-*-*` data streams since 9.0. Elastic's benchmarks show up to 60% less storage at a 10-20% indexing cost. Clusters upgraded from 8.x keep existing `logs-*-*` streams in standard mode: set `index.mode: logsdb` in the template or `@custom` component template, then roll over.
+
+**Failure store (GA 9.1):** Documents that fail mapping or an ingest pipeline go to a separate failure store in the same data stream instead of being rejected. Query it with `FROM logs-myapp-default::failures`. Enable it for custom log streams.
+
+**Data stream lifecycle:** A simpler alternative to ILM that handles rollover and retention with one `data_retention` value. Use ILM when you need tiers, shrink, or searchable snapshots.
+
+**Streams (GA 9.2):** Kibana UI for parsing, routing, and retention on data streams, on top of the same pipelines and templates.
 
 ## Elastic Agent and Fleet
 
@@ -43,6 +49,7 @@ Stores and indexes logs, metrics, and traces. Provides near-real-time search and
 - **Fleet-managed:** Policies pushed from Kibana Fleet UI. Zero-touch rollout -- enroll once, policy applied automatically
 - **Standalone mode:** Config file (`elastic-agent.yml`) without Fleet Server -- useful for air-gapped environments
 - **Fleet Server:** Special Elastic Agent instance acting as relay between agents and Kibana/Elasticsearch
+- **OTel Collector mode:** Elastic Agent embeds an OpenTelemetry Collector (GA 9.2), in the same `elastic-agent.yml` or as a separate gateway
 - **Integration packages:** 300+ pre-built configurations from the Elastic Package Registry
 
 ```yaml
@@ -53,14 +60,22 @@ outputs:
     hosts: ["https://es-cluster:9200"]
     api_key: "key-id:key-value"
 inputs:
-  - type: logfile
+  - type: filestream          # `logfile` is the legacy input
+    id: nginx-access
     streams:
-      - paths: ["/var/log/nginx/access.log"]
+      - id: nginx-access-logs
+        data_stream: { dataset: nginx.access }
+        paths: ["/var/log/nginx/access.log"]
         processors:
           - add_fields: { fields: { service.name: nginx } }
   - type: system/metrics
+    id: system-metrics
     streams:
-      - metricsets: [cpu, memory, network, diskio]
+      - metricsets: [cpu]
+        data_stream: { dataset: system.cpu }
+        period: 10s
+      - metricsets: [memory]
+        data_stream: { dataset: system.memory }
         period: 10s
 ```
 
@@ -75,9 +90,10 @@ elastic-agent install \
 ## APM Server
 
 Receives traces, transactions, errors, and metrics from language agents:
-- In 8.x+: bundled inside Elastic Agent as the `apm` integration -- no separate binary
+- Run it as the `apm` integration managed by Fleet, or as the standalone `apm-server` binary. Both are supported in 9.x
 - Default port: 8200
-- Supports Elastic native protocol and OpenTelemetry OTLP (gRPC and HTTP)
+- Supports the Elastic agent protocol and OpenTelemetry OTLP (gRPC and HTTP)
+- New OTel-first deployments can use an Elastic Agent gateway Collector instead of APM Server
 
 ## Index Lifecycle Management (ILM)
 
@@ -85,9 +101,11 @@ Receives traces, transactions, errors, and metrics from language agents:
 |-------|-------------|---------|-------------|
 | Hot | 0-1 days | Fast NVMe SSD | Write, rollover, set_priority |
 | Warm | 1-30 days | SSD/HDD | Read-only, shrink, forcemerge |
-| Cold | 30-90 days | Searchable snapshots (S3/GCS) | Occasional search |
-| Frozen | 90-365 days | On-demand snapshot mount | Rare search |
+| Cold | 30-90 days | Fully mounted searchable snapshot (local copy, no replicas) | searchable_snapshot |
+| Frozen | 90-365 days | Partially mounted searchable snapshot (object storage + local cache) | searchable_snapshot |
 | Delete | >365 days | -- | delete |
+
+Searchable snapshots need an Enterprise license. Without one, use `allocate` and `readonly` in cold and skip frozen. In the policy below, `min_age` counts from rollover, not from ingest.
 
 ```json
 PUT _ilm/policy/observability-logs
@@ -97,7 +115,7 @@ PUT _ilm/policy/observability-logs
       "hot": {
         "min_age": "0ms",
         "actions": {
-          "rollover": { "max_age": "1d", "max_primary_shard_size": "50gb" },
+          "rollover": { "max_age": "30d", "max_primary_shard_size": "50gb" },
           "set_priority": { "priority": 100 }
         }
       },
@@ -137,7 +155,7 @@ Transform documents before indexing. Defined via Kibana or API.
 | `date` | Parse timestamp strings into `@timestamp` |
 | `rename` / `remove` / `set` | ECS field normalization |
 | `json` / `kv` | Parse JSON strings or key=value pairs |
-| `geoip` / `user_agent` | Enrich IP with location / parse User-Agent |
+| `geoip` / `ip_location` / `user_agent` | Enrich IP with location / parse User-Agent |
 | `enrich` | Lookup from an enrich policy (e.g., asset DB) |
 | `script` | Painless script for complex transforms |
 | `drop` | Discard documents matching a condition |
@@ -188,8 +206,8 @@ node.roles: [data_warm]
 - **Refresh interval:** Set `index.refresh_interval: 30s` on hot indices during high ingest (default 1s burns I/O)
 - **Bulk indexing:** 5-15 MB batches; 1-3 concurrent bulk threads per shard
 - **Mapping explosion:** Use `dynamic: false` or `dynamic: runtime` to prevent unbounded field creation
-- **Index sorting:** Sort logs by `service.name, @timestamp DESC` for better compression
-- **Circuit breakers:** Monitor `GET _nodes/stats/breaker` -- trips indicate heap pressure; tune JVM heap to 50% of RAM (max 32 GB)
+- **Index sorting:** Logsdb already sorts by `host.name` and `@timestamp`. Override only after measuring
+- **Circuit breakers:** Monitor `GET _nodes/stats/breaker` -- trips indicate heap pressure; leave heap on automatic sizing, or set it to at most 50% of RAM and below the compressed-oops threshold (26 GB is safe on most systems, up to about 30 GB on some)
 
 ## Snapshot Lifecycle Management (SLM)
 

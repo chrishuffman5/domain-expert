@@ -1,139 +1,157 @@
 # Dynatrace Cost Reference
 
-> Host Unit sizing, DDUs, log pricing, optimization strategies, and reserved capacity.
+> Platform Subscription (DPS) rates, classic Host Units and DDUs, log pricing, optimization strategies, and commitments.
 
 ---
 
-## Pricing Model
+## First Question: Which License Model?
 
-Dynatrace uses consumption-based pricing with several dimensions:
+| Model | Who has it | Unit |
+|-------|-----------|------|
+| **Dynatrace Platform Subscription (DPS)** | All new contracts | Annual dollar commitment, drawn down by usage at rate-card prices |
+| **Classic licensing** | Older contracts not yet migrated | Host Units (HU), Davis Data Units (DDU), DEM units |
 
-| Dimension | Unit | Coverage |
-|-----------|------|----------|
-| Full-Stack Monitoring | Host Unit (HU) / hour | OneAgent on host (APM + infrastructure) |
-| Infrastructure Monitoring | Host Unit / hour | Infrastructure-only (no APM, lower cost) |
-| Log Monitoring | GB ingest / month | Logs ingested into Grail |
-| Digital Experience (RUM) | Sessions / month | RUM user sessions |
-| Synthetic Monitoring | Executions / month | Browser and HTTP checks |
-| Davis Data Units (DDU) | DDU | Custom metrics, metric ingestion, events, extensions |
-| Application Security | Host Unit / hour | Security module (adds to full-stack HU cost) |
+The two models size hosts differently, so never mix their arithmetic. Check Account Management > Subscription before you estimate anything.
 
 ---
 
-## Host Unit Sizing
+## DPS Rates
 
-Host Unit consumption scales with host resources (RAM-based tiers):
+US list prices from the public rate card, checked 2026-12-25 at https://www.dynatrace.com/pricing/rate-card/. Contract prices can be lower.
 
-| Host RAM | Host Units |
-|----------|-----------|
-| <= 4 GB | 0.5 HU |
-| <= 8 GB | 1 HU |
-| <= 16 GB | 2 HU |
-| <= 32 GB | 4 HU |
-| <= 64 GB | 8 HU |
-| > 64 GB | 16 HU |
+| Capability | Unit | List price |
+|-----------|------|-----------|
+| Full-Stack Monitoring | Memory-GiB-hour | $0.01 |
+| Infrastructure Monitoring | Host-hour | $0.04 |
+| Foundation & Discovery | Host-hour | $0.01 |
+| Runtime Vulnerability Analytics | Memory-GiB-hour | $0.00225 |
+| Runtime Application Protection | Memory-GiB-hour | $0.00225 |
+| Metrics (beyond those included with hosts) | 100,000 data points | $0.15 |
+| Logs, ingest and process | GiB | $0.20 |
+| Logs, retain (usage-based queries) | GiB-day | $0.0007 |
+| Logs, query (usage-based queries) | GiB scanned | $0.0035 |
+| Logs, retain with included queries | GiB-day | $0.02 |
+| Real User Monitoring | Session | $0.00225 |
 
-**Key implication:** A 64 GB database server consumes 8 HU in full-stack mode. If it only needs infrastructure monitoring (no APM tracing), switching to infrastructure-only mode reduces cost significantly.
+**Key implications:**
+- Full-Stack cost follows **memory**. Infrastructure Monitoring is a flat price per host, so it is the cheaper mode for any host above 4 GiB, and the gap grows with RAM. A 64 GiB host costs about $467 a month in Full-Stack and about $29 in Infrastructure mode (730 hours).
+- Log cost has three parts: ingest, retention, and query. A dashboard that rescans large log buckets every minute can cost more than ingest. "Retain with included queries" removes that risk for heavily queried buckets.
 
 ---
 
-## Davis Data Units (DDU)
+## Classic Licensing
 
-DDUs cover:
-- Custom metrics (each unique metric:dimension time series)
-- Metric ingestion via API
-- Extension metric data points
-- Events ingested via API (non-Davis events)
+### Host Unit Sizing
 
-Approximately 1 DDU = 1,000 metric data points per month (varies by type).
+| Host RAM | Full-Stack HU | Infrastructure HU |
+|----------|---------------|-------------------|
+| 1.6 GiB | 0.10 | 0.03 |
+| 4 GiB | 0.25 | 0.075 |
+| 8 GiB | 0.5 | 0.15 |
+| 16 GiB | 1 | 0.3 |
+| 32 GiB | 2 | 0.6 |
+| 48 GiB | 3 | 0.9 |
+| 64 GiB | 4 | 1.0 (cap) |
+| 80 GiB | 5 | 1.0 |
+| 96 GiB | 6 | 1.0 |
+| 112 GiB | 7 | 1.0 |
+| Each further 16 GiB | +1 | 1.0 |
+
+RAM is rounded up to the next tier. A 64 GiB database server uses 4 HU in Full-Stack mode and 1 HU in Infrastructure mode.
+
+### Davis Data Units (DDU)
+
+DDUs cover custom metrics, metrics ingested by API or extensions, custom events, and some log and trace ingestion. For metrics, 1 DDU covers 1,000 data points. One time series reported every minute is 525,600 data points a year, or about 526 DDUs.
 
 ---
 
 ## Cost Optimization Strategies
 
-### 1. Use Infrastructure Monitoring Mode
+### 1. Use the Cheapest Mode That Answers the Question
 
-Switch hosts that do not need APM tracing to infrastructure-only mode. Examples: monitoring hosts, jump boxes, build servers, load balancers.
+- **Full-Stack**: hosts that run application code you need to trace
+- **Infrastructure**: database hosts, jump boxes, build servers, load balancers
+- **Foundation & Discovery** (DPS): inventory and basic health only
 
-**Kubernetes:** Configure via DynaKube CR using `hostMonitoring` instead of `classicFullStack`.
+**Kubernetes:** choose the mode in the DynaKube resource. Use `cloudNativeFullStack` for full-stack, `applicationMonitoring` for application traces without host agents, and `hostMonitoring` for infrastructure only. `classicFullStack` is deprecated, so move existing clusters to `cloudNativeFullStack`.
 
 ### 2. Control Log Ingestion
 
-Configure log content rules to:
-- Ingest only relevant log files (skip `/var/log/messages` on application servers)
-- Filter out noisy log lines (DEBUG, health checks) before ingestion
-- Grail billing is per GB -- reducing volume directly reduces cost
+- Ingest only relevant files, using log ingest rules on OneAgent
+- Drop DEBUG and health-check lines before ingest, or in OpenPipeline
+- Extract a metric from a high-volume log in OpenPipeline instead of keeping every line
 
-### 3. Reduce Log Retention
+### 3. Set Retention per Bucket
 
-Default retention is 35 days. Configure shorter retention for high-volume debug logs. Keep longer retention only for audit and compliance logs.
+Default log retention is 35 days. Route high-volume, low-value logs to a short-retention Grail bucket, and audit logs to a long one. Queries that name the bucket also scan less data.
 
-### 4. Audit DDU Consumption
+### 4. Audit Metric Consumption
 
-Review DDU usage via `Settings > Cloud and virtualization > Monitored technologies`. Disable unnecessary metric extensions that consume DDUs without providing value.
+Review usage in Account Management (DPS), or the DDU consumption views (classic). Turn off extensions and custom metrics that no dashboard or alert uses, and drop high-cardinality dimensions.
 
-### 5. Right-Size Host Monitoring Mode
+### 5. Write Cheaper DQL
 
-Full-stack mode on a host includes APM, all process detection, and distributed tracing. Infrastructure mode provides host metrics and basic process monitoring at lower HU cost. Evaluate per host group.
+Filter on bucket and time range first, then on indexed fields. Scheduled queries and auto-refreshing dashboards are the usual cause of surprise query cost.
 
-### 6. Scope Smartscape With Management Zones
+### 6. Do Not Expect Segments to Save Money
 
-Management zones restrict which teams see which entities but **do not reduce cost**. Cost reduction requires reducing actual agent/ingest scope. Management zones reduce noise and improve focus.
+Segments (and classic management zones) limit what people see. They do not reduce agent or ingest scope.
 
-### 7. Reserved Capacity (Annual License)
+### 7. Commitment
 
-Annual committed capacity is significantly cheaper than on-demand. Forecast:
-- Expected host count by RAM tier
-- Log volume (GB/month)
-- Synthetic execution count
-- RUM session count
+A DPS commitment is one annual amount that any capability can draw from. Forecast:
+- GiB-hours of monitored memory, including autoscaling peaks
+- Log volume, retention days, and query volume
+- RUM sessions and synthetic executions
 
-Over-provisioning reserved capacity is still cheaper than on-demand for most organizations.
+Commit to the stable baseline. Over-committing wastes the unused balance, and usage beyond the commitment is billed as on-demand. Ask for the on-demand rate in the contract.
 
 ---
 
 ## Cost Estimation
 
-### Example: 50-Host Environment
+### Example: 50-Host Environment (DPS list prices, 730 hours a month)
 
 ```
-Application servers (20 hosts, 16 GB RAM):
-  Full-stack: 20 x 2 HU = 40 HU
-
-Database servers (5 hosts, 64 GB RAM):
-  Infrastructure-only: 5 x 8 HU = 40 HU (infra rate)
-
-Kubernetes nodes (15 hosts, 32 GB RAM):
-  Full-stack: 15 x 4 HU = 60 HU
-
-Utility hosts (10 hosts, 8 GB RAM):
-  Infrastructure-only: 10 x 1 HU = 10 HU (infra rate)
-
-Logs: 200 GB/month
-Synthetic: 50,000 executions/month
-RUM: 100,000 sessions/month
+Application servers (20 hosts, 16 GiB), Full-Stack:
+  20 x 16 x 730 x $0.01  = $2,336
+Kubernetes nodes (15 hosts, 32 GiB), Full-Stack:
+  15 x 32 x 730 x $0.01  = $3,504
+Database servers (5 hosts, 64 GiB), Infrastructure:
+  5 x 730 x $0.04        = $146
+Utility hosts (10 hosts, 8 GiB), Infrastructure:
+  10 x 730 x $0.04       = $292
+Logs, 200 GiB a month ingested, 35 days retained:
+  200 x $0.20 + 200 x 35 x $0.0007 = $45   (plus $0.0035 per GiB scanned)
+RUM, 100,000 sessions:
+  100,000 x $0.00225     = $225
+                           ------
+Total                      about $6,550 a month, before synthetics and queries
 ```
 
-Total HU for full-stack: 100 HU
-Total HU for infra-only: 50 HU (at lower per-HU rate)
-
-Contact Dynatrace sales for per-HU pricing based on annual commitment level.
+The same estate under classic licensing: 20 x 1 + 15 x 2 = **50 Full-Stack HU**, and 5 x 1.0 + 10 x 0.15 = **6.5 Infrastructure HU**.
 
 ---
 
 ## Common Cost Surprises
 
-**1. Large-RAM hosts consuming disproportionate HU**
-A single 128 GB host = 16 HU. Database servers and big-data nodes are expensive to monitor in full-stack mode.
+**1. Large-RAM hosts in Full-Stack mode**
+A 128 GiB host costs about $934 a month in Full-Stack under DPS (8 HU under classic). Check whether big database and data nodes need tracing at all.
 
 **2. Uncontrolled log ingestion**
-OneAgent ships logs from all detected log files by default. Without content rules, debug and access logs consume Grail budget rapidly.
+Broad log ingest rules send debug and access logs to Grail. Review the rules for each host group.
 
-**3. DDU spikes from custom metrics**
-Custom metric extensions or API-ingested metrics with high cardinality generate unexpected DDU consumption.
+**3. High-cardinality custom metrics**
+Extensions and API-ingested metrics with many dimensions multiply data points.
 
 **4. Kubernetes node scaling**
-Auto-scaling Kubernetes clusters increase host count (and HU consumption) dynamically. Monitor HU trends and set budget alerts.
+Autoscaling raises monitored memory, and Full-Stack cost with it. Set budget alerts in Account Management.
 
-**5. On-demand vs committed pricing gap**
-On-demand HU rates can be 2-3x higher than committed annual pricing. Always evaluate annual commitment for stable environments.
+**5. Query-heavy dashboards**
+Under usage-based log queries, each refresh is billed by GiB scanned.
+
+## Sources
+
+- https://www.dynatrace.com/pricing/rate-card/ (fetched 2026-12-25)
+- https://docs.dynatrace.com/docs/license/classic-licensing/application-and-infrastructure-monitoring (fetched 2026-12-25)
+- https://docs.dynatrace.com/docs/license/monitoring-consumption-classic (fetched 2026-12-25)
