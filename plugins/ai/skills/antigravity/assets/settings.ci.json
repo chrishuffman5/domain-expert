@@ -1,0 +1,23 @@
+{
+  "$schema": "https://antigravity.google/schemas/v1/settings.json",
+  "agentMode": "",
+  "toolPermission": "request-review",
+  "enableTerminalSandbox": true,
+  "allowNonWorkspaceAccess": false,
+  "artifactReviewPolicy": "asks-for-review",
+  "permissions": {
+    "allow": [
+      "command(git status)",
+      "command(git diff)",
+      "command(git log)",
+      "command(regex:npm run (build|lint|test))"
+    ],
+    "ask": [],
+    "deny": [
+      "command(sudo)",
+      "command(rm -rf)",
+      "command(regex:curl .*)",
+      "write_file(.git/)"
+    ]
+  }
+}

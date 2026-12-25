@@ -46,7 +46,9 @@ Two built-in model implementations:
 - **`OpenAIResponsesModel`** — recommended; calls the Responses API; supports structured outputs, tool search, and the rest of the hosted-tool surface.
 - **`OpenAIChatCompletionsModel`** — Chat Completions, for broader provider compatibility.
 
-With no `model` set, agents default to **`"gpt-5.4-mini"`** with `reasoning.effort="none"` and `verbosity="low"` for lower latency. Override globally with the `OPENAI_DEFAULT_MODEL` env var, per-run with `RunConfig(model=...)`, or per-agent with `Agent.model`.
+With no `model` set, agents default to **`"gpt-5.6-luna"`** with `reasoning.effort="none"` and `verbosity="low"` (Python models page and JS models guide, 2026-12-14; the 2026-08-05 corpus said `gpt-5.4-mini`) for cost-sensitive, high-volume work. Override globally with the `OPENAI_DEFAULT_MODEL` env var (docs example `gpt-6.2-sol`), per-run with `RunConfig(model=...)`, or per-agent with `Agent.model`.
+
+For GPT-6.2 Sol the SDK defaults to low text verbosity and lets the API choose reasoning effort (set `Reasoning(effort="low")` to pin it). GPT-5.6 extras on the Responses path: reasoning `mode`, effort `"max"`, `context="all_turns"` (needs `previous_response_id`, a server conversation, or resent reasoning items); `mode`/`context` are Responses-only. `OpenAIHostedMultiAgentModel` (experimental, GPT-5.6 root model) is documented in Python. JS can run Responses over WebSocket (`setOpenAIResponsesTransport('websocket')`) and `OpenAIProvider.openAIClient` needs `openai` 7.2+.
 
 `ModelSettings` common fields: `temperature`, `parallel_tool_calls`, `top_logprobs`, `include_usage`.
 
@@ -148,3 +150,4 @@ Python's equivalent is the `hooks: AgentHooks` field on `Agent`; the corpus did 
 - https://raw.githubusercontent.com/openai/openai-agents-js/main/docs/src/content/docs/guides/agents.mdx
 
 Fetched: 2026-08-05
+Re-verified 2026-12-14: https://openai.github.io/openai-agents-python/models/, https://raw.githubusercontent.com/openai/openai-agents-js/main/docs/src/content/docs/guides/models.mdx, https://raw.githubusercontent.com/openai/openai-agents-js/main/docs/src/content/docs/guides/agents.mdx

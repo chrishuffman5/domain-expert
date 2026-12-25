@@ -79,13 +79,13 @@ All server tools work and run the same server-side agentic loop as synchronous M
 
 ### Extended output (beta)
 
-Header `output-300k-2026-03-24` raises the `max_tokens` cap to **300,000** on Opus 5/4.8/4.7/4.6 and Sonnet 5/4.6. **Batch-only** — not available on synchronous Messages. Available on the Claude API and Claude Platform on AWS; not on Bedrock, Google Cloud, or Microsoft Foundry. A single 300k generation can take over an hour, so plan against the 24-hour window.
+Header `output-300k-2026-03-24` raises the `max_tokens` cap to **300,000** on Opus 5.5/5/4.8/4.7/4.6, Sonnet 5.5/5/4.6 and Haiku 5.5. **Batch-only** — not available on synchronous Messages. Available on the Claude API and Claude Platform on AWS; not on Bedrock, Google Cloud, or Microsoft Foundry. A single 300k generation can take over an hour, so plan against the 24-hour window.
 
 ## Files API
 
 > Source: https://platform.claude.com/docs/en/build-with-claude/files
 
-Beta: requires `anthropic-beta: files-api-2025-04-14`. SDKs add it automatically for `beta.files.*` calls, but a Messages request that *references* a file still needs the header via the `betas` param — a common source of confusing 400s.
+**GA since 2026-08-19**: the `files-api-2025-04-14` header is no longer required (SDKs from 2026-08-27 stop sending it; `client.beta.files` returns GA shapes). Older SDKs and code may still send it harmlessly. Responses include `expires_at`; set `expires_in_seconds` on upload to control expiry; listing supports `page`, `next_page` and `ids[]`.
 
 **Security**: uploaded files are **workspace-scoped, not user- or conversation-scoped**. Any API key in the workspace can read any file. Never accept a `file_id` from an end user; keep the user↔file mapping server-side and resolve it yourself.
 
@@ -144,3 +144,4 @@ For unsupported formats (.docx, .xlsx): convert to plain text and inline it, or 
 - https://platform.claude.com/docs/en/build-with-claude/files
 
 Fetched: 2026-08-05
+Re-verified 2026-12-14: https://platform.claude.com/docs/en/release-notes/overview.md, https://platform.claude.com/docs/en/about-claude/models/overview.md (Files API GA and 300k-output model list; batch pricing page not re-fetched beyond pricing.md)

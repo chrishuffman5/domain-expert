@@ -4,109 +4,78 @@ Read when choosing a model or effort level for Codex, or when explaining rate li
 
 ## Model IDs
 
-> Source: https://learn.chatgpt.com/docs/models
+> Source: https://learn.chatgpt.com/docs/models (re-fetched 2026-12-14)
 
-| Model | Model ID | Description (verbatim from the docs) |
+| Model ID | Summary | Default Codex context |
 |---|---|---|
-| 5.6 Sol | `gpt-5.6-sol` | "Flagship GPT-5.6 model with the strongest capability for complex coding, computer use, research, and cybersecurity." |
-| 5.6 Terra | `gpt-5.6-terra` | "Balanced GPT-5.6 model for everyday work, with performance competitive with GPT-5.5 at a lower cost." |
-| 5.6 Luna | `gpt-5.6-luna` | "Fast and affordable GPT-5.6 model that delivers strong capability at the lowest cost in the family." |
-| 5.3 Codex Spark | `gpt-5.3-codex-spark` | "Text-only research preview model optimized for near-instant, real-time coding iteration. Available to ChatGPT Pro users." |
+| `gpt-6.3-astra` | Hardest end-to-end work: code, apps, research | 272,000 |
+| `gpt-6.2-sol` | Everyday coding, writing, multi-source work | 500,000 |
+| `gpt-6.2-astra` | Earlier Astra model for complex coding and research | 272,000 |
+| `gpt-6-astra` | Reasoning combined with computer use | not listed |
+| `gpt-6.1-sol` | Earlier Sol model | 500,000 |
+| `gpt-6.1-terra` | Fast, efficient writing, visual understanding, computer use; requires Codex CLI 0.159.0+ | not listed |
+| `gpt-6-luna` | Most efficient; focused, high-volume tasks | not listed |
 
-Legacy GPT-5.5, GPT-5.4, and GPT-5.4 Mini remain available. **GPT-5.4 variants are scheduled to retire 2026-08-31** — raise this proactively whenever a user's `config.toml` or CI job pins one.
+The page also names `gpt-6-sol` (as the `gpt-5.4` replacement) but does not list it in the table. Launch with `codex -m <id>`. Release 0.177.3 (2026-12-11) made GPT-6.3 Astra the default in the bundled catalog.
 
-Selection strategy from the docs: **Sol** for ambiguous or complex work, **Terra** for everyday tasks, **Luna** for repetitive structured work. Increase reasoning effort only when needed, to optimize cost and speed.
+### Retirements
+
+- `gpt-5.6-sol`, `gpt-5.6-terra`: removed from the model picker for most users 2026-12-02; from 2026-12-23 affected threads auto-switch on the next message (to `gpt-6.2-sol` / `gpt-6.1-terra`).
+- `gpt-5.5`: retired from Codex with ChatGPT sign-in 2026-10-14 12:00 PDT; API-key sessions unaffected. Replacements: `gpt-6.2-sol` (Plus/Pro/Business/Enterprise/Edu), `gpt-6-luna` (Free/Go).
+- `gpt-5.3-codex-spark`: retired 2026-09-14.
+- `gpt-5.4` retired 2026-08-31 (replace with `gpt-6-sol`); `gpt-5.4-mini` same date (replace with `gpt-6-luna`).
+- `gpt-5.2`, `gpt-5.3-codex`: deprecated for ChatGPT sign-in, no date given.
+
+Raise any pinned retired ID proactively when it appears in `config.toml` or CI.
 
 ## Reasoning effort
 
 > Source: https://learn.chatgpt.com/docs/models
 
-Five CLI effort levels plus a parallel-subagent mode, set with `model_reasoning_effort` in `config.toml`:
+Set with `model_reasoning_effort`. Levels: Light (`low` in config, "Low" in the CLI), Medium, High, Extra High, Max (more time on one task; check app settings if absent), and **Ultra** (splits work across subagents in parallel; not supported by `gpt-6-luna`; enable "Ultra in model picker slider" under Settings > Configuration). Ultra depends on the multi-agent capability (`[features].multi_agent`).
 
-| Level | Docs description |
-|---|---|
-| Low | "Fast responses with lighter reasoning." |
-| Medium (default) | "Balances speed and reasoning depth for everyday tasks." |
-| High | "Greater reasoning depth for complex problems." |
-| Extra high | "Extra high reasoning depth for complex problems." |
-| Max | "Maximum reasoning depth for the hardest problems." |
-| Ultra | "Maximum reasoning with automatic task delegation" — uses subagents for parallel task delegation |
-
-`ultra` is the only level that changes the execution shape rather than just depth; it depends on the multi-agent capability (`[features].multi_agent` in `config.toml`).
-
-Order of levers when a task is too slow or too expensive: drop effort first, then drop model tier. Order when quality is short: raise effort first, then raise model tier — effort is the cheaper of the two adjustments.
+Order of levers when too slow or costly: drop effort, then model tier. When quality is short: raise effort first, then tier.
 
 ## Switching models
-
-> Source: https://learn.chatgpt.com/docs/models
 
 | Where | How |
 |---|---|
 | CLI, interactive | `/model` |
-| CLI, flags | `codex --model gpt-5.6`, `codex exec -m gpt-5.6-sol "task"` |
-| Config | `model = "gpt-5.6"` in `config.toml` |
-| GUI | Model selector beneath the composer in the desktop app, web, or IDE extension |
+| CLI, flags | `codex -m gpt-6.2-sol`, `codex exec -m gpt-6.2-sol "task"` |
+| Config | `model = "gpt-6.2-sol"`; `model_context_window` up to 872,000 for `gpt-6.3-astra` / `gpt-6.2-sol` |
+| GUI | Model/reasoning control under the composer (Advanced under the Power slider in the desktop app) |
 
-`review_model` sets a separate model for `/review` — see `ide-and-review.md`.
+`review_model` for `/review` is described in `ide-and-review.md`, but the key is not on the 2026-12-14 config pages (unverified).
 
 ## Plans
 
-> Source: https://learn.chatgpt.com/docs/pricing
+> Source: https://learn.chatgpt.com/docs/pricing (re-fetched 2026-12-14)
 
-| Plan | Price | Positioning |
+| Plan | Price | Notes |
 |---|---|---|
-| Free | $0/month | Basic Codex capabilities for quick coding tasks |
+| Free | $0/month | Quick coding tasks |
 | Go | $8/month | Lightweight coding tasks |
-| Plus | $20/month | Focused coding sessions weekly |
-| Pro | from $100/month | 5x or 20x higher rate limits than Plus |
-| Business | $20/user/month | Requires 2+ users, billed annually |
-| Enterprise / Edu | Custom | Enterprise-grade features |
-
-"ChatGPT Work and Codex share usage" across these subscription plans — a heavy ChatGPT user and a heavy Codex user on the same seat draw from the same budget.
-
-Enterprise/Edu numeric pricing is **not published** on the fetched page; it is stated as custom.
+| Plus | $20/month | Credits available |
+| Pro | from $100/month | Tiers at $100, $200, $500/month; currently no five-hour limit |
+| Business | $20/user/month annual (2+ users); $25/user/month monthly | |
+| Enterprise / Edu | Contact sales | Flexible pricing, no fixed rate limits |
+| API key | Standard API pricing | Not covered by ChatGPT allowance |
 
 ## Usage limits
 
-> Source: https://learn.chatgpt.com/docs/pricing
-
-Limits are **rolling 5-hour windows**. Plus-plan examples:
-
-| Model | Messages per 5-hour window |
-|---|---|
-| GPT-5.6 Sol | 10–100 |
-| GPT-5.6 Luna | 250–2,000 |
-| GPT-5.4 mini | 60–350 |
-
-Pro 5x (5× Plus): 50–500 Sol; 1,250–10,000 Luna. Pro 20x (20× Plus): 200–2,000 Sol; 5,000–40,000 Luna. **Business has the same limits as Plus.**
-
-The wide ranges are the docs' own — actual allowance varies within them. Do not quote a single number as a guarantee.
+Estimated local messages per rolling 5-hour window, Plus and Standard Business (weekly limits may also apply): GPT-6.3 Astra 18-150; GPT-6.2 Astra 6-50; GPT-6.2 Sol 17-180; GPT-6 Astra 5-45; GPT-6.1 Sol 15-160; GPT-6.1 Terra 35-285; GPT-6 Sol 15-150; GPT-6 Luna 350-3,000. Enterprise/Edu without flexible pricing match Plus per seat for most features. The ranges are the docs' own; do not quote a single number as a guarantee.
 
 ## API-key billing
 
-> Source: https://learn.chatgpt.com/docs/pricing
-
-Using an API key instead of a ChatGPT subscription: "Pay only for the tokens Codex uses, based on API pricing," at usage-based per-model rates.
-
-This path does **not** include cloud-based features — GitHub reviews and Slack integration are named explicitly. Anyone whose workflow depends on `@codex review` on pull requests needs subscription auth, not an API key.
+Pay per token at API pricing. Cloud features (GitHub reviews, Slack) are not included; anyone relying on `@codex review` needs ChatGPT sign-in.
 
 ## Credits (overage)
 
-> Source: https://learn.chatgpt.com/docs/pricing
+Credits per 1M tokens, Standard speed (input / cached input / output): GPT-6.3 Astra 200 / 10 / 1,000; GPT-6.2 Astra 200 / 10 / 1,000; GPT-6 Astra 250 / 25 / 1,250; GPT-6.2 Sol 50 / 2.5 / 250; GPT-6.1 Sol 50 / 2.5 / 250; GPT-6.1 Terra 25 / 1.25 / 125; GPT-6 Sol 50 / 5 / 250; GPT-6 Luna 2.5 / 0.25 / 12.5; legacy GPT-5.6 Sol 125 / 12.5 / 750, GPT-5.6 Terra 50 / 5 / 300, GPT-5.6 Luna 5 / 0.5 / 30. A typical GPT-6.2 Sol Codex task uses roughly 2-15 credits.
 
-Once included plan limits are exceeded, additional usage is purchased as credits:
+Speed multipliers: Fast mode is 2x credits for the 6.2/6.3 models; Ultrafast (GPT-6.2 Astra/Sol, GPT-6 Astra, GPT-6.1 Sol) up to 6x credits. Dated promotions on the page: Fast mode on Business billed at Standard through 2026-12-31; GPT-6.2 Astra/Sol eligible overages at 3x Standard until 2027-02-28, then 6x from 2027-03-01 (Pacific).
 
-| Model | Credits / 1M input tokens | Credits / 1M output tokens |
-|---|---|---|
-| GPT-5.6 Sol | 125 | 750 |
-| GPT-5.6 Terra | 50 | 300 |
-| GPT-5.6 Luna | 5 | 30 |
-
-"GPT-5.6 usage averages 5–40 credits per message."
-
-Note the ratios: Sol costs 25× Luna on input and 25× on output. Routing structured, repetitive work to Luna is the largest available saving, ahead of any prompt optimization.
-
-The **USD-to-credit conversion rate is not stated** on the fetched page — credits-per-token figures alone cannot be turned into a dollar estimate. Do not compute one.
+The **USD-to-credit conversion rate is not stated** on the page; do not compute a dollar estimate.
 
 ## Sources
 
@@ -115,3 +84,4 @@ The **USD-to-credit conversion rate is not stated** on the fetched page — cred
 - https://learn.chatgpt.com/docs/config-file/config-basic
 
 Fetched: 2026-08-05
+Re-verified 2026-12-14: https://learn.chatgpt.com/docs/models, https://learn.chatgpt.com/docs/pricing, https://learn.chatgpt.com/docs/config-file/config-basic, https://github.com/openai/codex/releases

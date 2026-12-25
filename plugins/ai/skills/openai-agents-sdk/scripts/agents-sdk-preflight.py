@@ -2,7 +2,7 @@
 """Read-only preflight for the OpenAI Agents SDK (Python).
 
 Reports the interpreter version, installed package versions against the
-dependency floors documented in pyproject.toml on main (2026-08-05), and which
+dependency floors documented in pyproject.toml on main (re-verified 2026-12-14), and which
 SDK-relevant environment variables are set. Values of secrets are NEVER printed
 -- only whether the variable is present.
 
@@ -22,14 +22,14 @@ except ImportError:  # pragma: no cover - Python < 3.8
 
 # (distribution name, documented floor, note)
 DEPENDENCIES = [
-    ("openai-agents", "0.19.4 pinned on main 2026-08-05", "the SDK itself"),
-    ("openai", ">=2.45.0,<3", "Responses API client"),
+    ("openai-agents", "0.27.0 pinned on main 2026-12-14 (0.19.4 on 2026-08-05)", "the SDK itself"),
+    ("openai", ">=3.0.0,<4", "Responses API client"),
     ("pydantic", ">=2.12.2,<3", "tool schemas and output_type"),
     ("griffelib", ">=2,<3", "docstring parsing for tool descriptions"),
     ("typing-extensions", ">=4.12.2,<5", ""),
     ("requests", ">=2.0,<3", ""),
-    ("websockets", ">=15.0,<17", "realtime WebSocket transport"),
-    ("mcp", ">=1.19.0,<3", "MCP client transports"),
+    ("websockets", ">=15.0,<18", "realtime WebSocket transport"),
+    ("mcp", ">=1.30.0,<3 (not 2.0.*, 2.1.*)", "MCP client transports"),
 ]
 
 OPTIONAL_EXTRAS = [

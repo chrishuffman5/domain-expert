@@ -27,7 +27,10 @@ Stated intended uses:
 
 ## DeepMind Frontier Safety Framework — capability levels and evaluation cadence
 
-> Source: https://deepmind.google/blog/updating-the-frontier-safety-framework/
+> Source: https://deepmind.google/blog/updating-the-frontier-safety-framework/ (FSF 2.0, 2025-02-04)
+> Source: https://deepmind.google/blog/strengthening-our-frontier-safety-framework/ (FSF 3, published 2025-09-22, marked updated 2026-04-17 as FSF 3.1; fetched 2026-12-14)
+
+**Update 2026-12-14:** the framework is now at FSF 3.1. FSF 3 added a CCL for harmful manipulation and expanded misalignment (models interfering with operators' ability to direct, modify or shut down) and ML R&D protocols; the April 2026 update adds Tracked Capability Levels (TCLs) "in certain domains" as a way to spot less extreme risks sooner, and more detail on the risk-management process. The first bullet under "Unverified" below (TCLs) is therefore now confirmed from the primary page.
 
 The Frontier Safety Framework defines **Critical Capability Levels (CCLs)**: DeepMind researches the paths through which a model could cause severe harm in high-risk domains, then determines the minimal capability level a model must reach to plausibly play a role in causing that harm.
 
@@ -68,3 +71,4 @@ Practical consequence: any dataset published to a public repository — includin
 - https://platform.claude.com/docs/en/agents-and-tools/agent-skills/enterprise
 
 Fetched: 2026-08-05
+Re-verified 2026-12-14: https://github.com/anthropics/evals (four dataset folders persona/, sycophancy/, advanced-ai-risk/, winogenerated/ (README says winogender), CC-BY-4.0, arXiv 2212.09251; per-file schema still not stated), https://deepmind.google/blog/strengthening-our-frontier-safety-framework/, https://deepmind.google/blog/updating-the-frontier-safety-framework/

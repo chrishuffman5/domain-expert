@@ -144,12 +144,12 @@ Behavior and limits differ per surface; a skill is not automatically portable.
 | Surface | Custom skills | Pre-built (pptx/xlsx/docx/pdf) | Network / packages | Sharing scope |
 |---|---|---|---|---|
 | Claude Code | Filesystem, no upload | Not available (the open-source Claude API skill ships bundled) | Full network; local installs fine | Personal, project, or plugin |
-| claude.ai | Zip upload via Settings > Features (paid plans, code execution on) | Yes, automatic for document work | Full/partial/none per user or admin settings | Individual user only — not org-managed |
+| claude.ai | Zip upload via Settings > Features (Pro/Max/Ultra/Team/Enterprise, code execution on) | Yes, automatic for document work | Full/partial/none per user or admin settings | Individual user only — not org-managed |
 | Claude API | Upload via Skills API (`/v1/skills`) | Yes, by `skill_id` | **No network, no runtime installs** | Workspace-wide |
 
-Custom skills **do not sync across surfaces** — uploaded to claude.ai ≠ available via API ≠ present in Claude Code. Claude Platform on AWS and Microsoft Foundry inherit API behavior.
+Custom skills **do not sync across surfaces** — uploaded to claude.ai ≠ available via API ≠ present in Claude Code. Claude Platform on AWS, Claude Models on Google Cloud (Anthropic managed), and Microsoft Foundry inherit API behavior.
 
-Read `references/api-and-surfaces.md` when using skills through the Messages API (`container.skills`, up to 8 per request, beta headers, Skills API CRUD and versioning, `pause_turn` handling, file download) or when packaging for claude.ai. Version-pinned API details live in `references/versions/api-skills-2025-10-02-beta.md`.
+Read `references/api-and-surfaces.md` when using skills through the Messages API (`container.skills`, up to 20 per request, no beta headers (GA), Skills API CRUD and versioning, `pause_turn` handling, file download) or when packaging for claude.ai. Version-pinned API details live in `references/versions/api-skills-2025-10-02-beta.md`.
 
 ## Claude Code extensions worth knowing
 
@@ -231,9 +231,9 @@ Last verified 2026-12-05. Read `references/encryption.md` for storage and transp
 - `references/skill-md-format.md` — full frontmatter field tables (spec + Claude Code extensions), portable-field matrix, string substitutions, invocation-control matrix. Read when using any field beyond `name`/`description`.
 - `references/authoring-best-practices.md` — Anthropic's core principles, progressive-disclosure patterns, workflow/feedback-loop patterns, anti-patterns, executable-code guidance, evaluation loop, pre-share checklist. Read when drafting or reviewing a skill body.
 - `references/claude-code-skills.md` — skill locations and precedence, discovery scope, bundled skills, arguments, dynamic context injection, `context: fork`, content lifecycle and compaction, listing budget, sharing. Read for anything Claude-Code-specific.
-- `references/api-and-surfaces.md` — Messages API `container.skills`, beta headers, Skills API CRUD/versioning, multi-turn container reuse, `pause_turn`, file download, upload limits, claude.ai packaging, `anthropics/skills` repo layout. Read when shipping to the API or claude.ai.
+- `references/api-and-surfaces.md` — Messages API `container.skills`, Skills API CRUD/versioning, multi-turn container reuse, `pause_turn`, file download, upload limits, claude.ai packaging, `anthropics/skills` repo layout. Read when shipping to the API or claude.ai.
 - `references/versions/claude-code-2.1.md` — Claude Code version gates for skill features. Read before relying on any extension field.
-- `references/versions/api-skills-2025-10-02-beta.md` — beta headers, code-execution tool versions, ID/version formats. Read before writing API calls.
+- `references/versions/api-skills-2025-10-02-beta.md` — GA status and migration off the `skills-2025-10-02` beta header, code-execution tool versions, ID/version formats. Read before writing API calls.
 
 ## Sources
 
@@ -247,5 +247,9 @@ Last verified 2026-12-05. Read `references/encryption.md` for storage and transp
 - https://github.com/anthropics/skills/blob/main/template/SKILL.md
 - https://github.com/anthropics/skills/tree/main/skills
 - https://github.com/anthropics/skills/tree/main/skills/skill-creator
+- https://platform.claude.com/docs/en/agents-and-tools/agent-skills/overview
+- https://platform.claude.com/docs/en/build-with-claude/skills-guide
+- https://agentskills.io/specification
 
 Fetched: 2026-08-05
+Re-verified 2026-12-14: https://platform.claude.com/docs/en/agents-and-tools/agent-skills/overview.md, https://platform.claude.com/docs/en/build-with-claude/skills-guide.md, https://platform.claude.com/docs/en/agents-and-tools/agent-skills/quickstart.md, https://code.claude.com/docs/en/skills.md, https://agentskills.io/specification

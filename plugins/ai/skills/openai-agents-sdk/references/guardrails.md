@@ -58,7 +58,7 @@ Three kinds — two attach to agents, one to individual tools:
 
 1. **Input guardrails** — run on the initial user input, for the **first** agent in the chain only.
 2. **Output guardrails** — run on the final agent output, for the agent producing the **final** output only.
-3. **Tool guardrails** — run on every function-tool invocation (input guardrails before execution, output guardrails after), regardless of position in a manager or handoff workflow.
+3. **Tool guardrails** (documented for both SDKs as of 2026-12-14; Python adds `tool_input_guardrails`/`tool_output_guardrails` on local MCP servers, `RunConfig.run_handoff_input_guardrails`, `output_guardrail_blocked_message`, and `ToolExecutionConfig(pre_approval_tool_input_guardrails=True)`) — run on every function-tool invocation (input guardrails before execution, output guardrails after), regardless of position in a manager or handoff workflow.
 
 ### Input guardrails
 
@@ -114,3 +114,4 @@ Definition helpers: `defineOutputGuardrail()`, `defineToolInputGuardrail()`, `de
 - https://raw.githubusercontent.com/openai/openai-agents-js/main/docs/src/content/docs/guides/guardrails.mdx
 
 Fetched: 2026-08-05
+Re-verified 2026-12-14: https://openai.github.io/openai-agents-python/guardrails/

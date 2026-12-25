@@ -89,13 +89,13 @@ Moderation attached to generation — `moderation` param on `responses.create` (
 
 ```python
 response = client.responses.create(
-    model="gpt-5.6",
+    model="gpt-6.3-astra",
     input=[{"role": "user", "content": "..."}],
     moderation={"model": "omni-moderation-latest"},
 )
 ```
 
-The model id `gpt-5.6` is what the fetched page showed as of 2026-08-05; verify the current generation model id against `developers.openai.com` before relying on it in code. Cross-vendor model choice is the `model-selection` skill's job.
+The model id `gpt-6.3-astra` is what the moderation page's Responses examples showed on 2026-12-14 (it was `gpt-5.6` on 2026-08-05); verify the current generation model id against `developers.openai.com` before relying on it in code. Cross-vendor model choice is the `model-selection` skill's job.
 
 ### Limitations
 
@@ -111,7 +111,7 @@ The model id `gpt-5.6` is what the fetched page showed as of 2026-08-05; verify 
 
 Anthropic does not ship a separate "Moderation API" product analogous to OpenAI's. The guardrails documentation prescribes a **build-your-own moderation pattern using Claude itself**:
 
-- **Harmlessness screen** — call a lightweight model (Claude Haiku 4.5) with the content to classify and constrain its response to a JSON schema (e.g. `{"is_harmful": boolean}`) via `output_config`. This is the documented pattern both for screening end-user input before it reaches the main conversation and for screening tool output before Claude acts on it (`injection_suspected: boolean`).
+- **Harmlessness screen** — call a lightweight model (Claude Haiku 5.5) with the content to classify and constrain its response to a JSON schema (e.g. `{"is_harmful": boolean}`) via `output_config`. This is the documented pattern both for screening end-user input before it reaches the main conversation and for screening tool output before Claude acts on it (`injection_suspected: boolean`). Claude Haiku 5.5 runs its own safety classifiers that can decline the screening request; treat a `stop_reason: "refusal"` response as a harmful/injection-suspected verdict.
 - Anthropic's security docs reference running "a moderation API against all end-user prompts before they are sent to Claude to ensure they are not harmful" as an API Safeguards Tool pattern — implemented via this Haiku-classifier approach rather than a dedicated moderation endpoint.
 - **Computer-use tool** — Anthropic runs additional first-party classifiers on screenshots specifically to detect prompt injection and steers Claude toward asking for user confirmation before acting. These are not callable as a separate API.
 - **Claude Code** — uses context-aware analysis and input sanitization built into the product itself (see `claude-code-trust-model.md`) rather than exposing a standalone moderation API for third-party use.
@@ -146,3 +146,4 @@ A model-agnostic AI security service that screens prompts and responses from LLM
 - https://cloud.google.com/security/products/model-armor
 
 Fetched: 2026-08-05
+Re-verified 2026-12-14: https://developers.openai.com/api/docs/guides/moderation, https://platform.claude.com/docs/en/test-and-evaluate/strengthen-guardrails/mitigate-jailbreaks

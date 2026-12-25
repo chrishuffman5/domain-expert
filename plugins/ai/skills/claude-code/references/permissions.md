@@ -61,7 +61,7 @@ Claude researches and proposes without editing. Enter via the `/plan` prefix or 
 
 A separate classifier model (Sonnet 5 by default) reviews each risky action before it runs, replacing fixed rule prompts for most actions.
 
-Requirements: a Team/Enterprise org (admins can disable with `permissions.disableAutoMode: "disable"`); model Opus 4.6+/Sonnet 4.6+/Fable 5 on the Anthropic API or Claude Platform on AWS, or Sonnet 5/Opus 4.7+/Fable 5 on Bedrock/Vertex/Foundry/gateway.
+Requirements: available on all plans (Team/Enterprise on by default; admins can disable with `permissions.disableAutoMode: "disable"`); model Opus 4.6+/Sonnet 4.6+/Haiku 5.5/any Fable model on the Anthropic API, Claude Platform on AWS, or Claude Models on Google Cloud, or Sonnet 5+/Opus 4.7+/Haiku 5.5 (v2.1.293+)/Fable on Bedrock/Vertex/Foundry/gateway. Since v2.1.283 auto is the built-in starting mode for interactive terminal and VS Code sessions; `-p`/SDK start in `default`. The classifier is Sonnet 5 by default (Sonnet 4.6 if the session runs on it; a `ANTHROPIC_DEFAULT_SONNET_MODEL` pin is used unless it names Sonnet 5.5/Opus 5.5, which falls back to Sonnet 5); `CLAUDE_CODE_AUTO_MODE_MODEL` (v2.1.302+) overrides it. Newer versions can have the server review actions as part of the model request (`/status` shows `Auto mode server`; `CLAUDE_CODE_AUTO_MODE_SERVER=1` forces it on direct connections, v2.1.281+).
 
 `defaultMode: "auto"` is **ignored** in `.claude/settings.json` and `.claude/settings.local.json` as of v2.1.142+ — it must be set in `~/.claude/settings.json` so a repository cannot grant itself auto mode.
 
@@ -111,3 +111,4 @@ Protected files: `.gitconfig`, `.gitmodules`, shell rc files (`.bashrc`, `.zshrc
 - https://code.claude.com/docs/en/permission-modes.md
 
 Fetched: 2026-08-05
+Re-verified 2026-12-14: https://code.claude.com/docs/en/permission-modes.md

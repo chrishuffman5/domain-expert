@@ -1,10 +1,10 @@
 # Sandbox Runtime (`srt`) — Mechanics and Configuration
 
-`@anthropic-ai/sandbox-runtime` applies OS-level filesystem and network isolation to an entire process without a container. Read this when isolating MCP servers and hooks (not just Bash), or when Docker is unavailable. All facts as of 2026-08-05.
+`@anthropic-ai/sandbox-runtime` applies OS-level filesystem and network isolation to an entire process without a container. Read this when isolating MCP servers and hooks (not just Bash), or when Docker is unavailable. All facts as of 2026-08-05; re-verified 2026-12-14: the repo now lives at `https://github.com/anthropics/sandbox-runtime` (the old `anthropic-experimental` URL returns 200 after redirecting there), README still says Beta Research Preview + Apache-2.0 + `npm install -g @anthropic-ai/sandbox-runtime`, Windows still alpha (`srt-win.exe`, WFP fence, `srt-sandbox` account). The README's config key list has grown beyond what is documented below: it now also shows `credentials` (`files`/`envVars`, `mode: deny|mask`, `injectHosts`; masking needs `network.tlsTerminate` unless `credentials.allowPlaintextInject`; masked files Linux-only), `allowNestedUserNamespaces`, `enableWeakerNetworkIsolation`, `allowAppleEvents`, `git.safeDirectories`, `network.deniedDomains`, and `{ "path": ..., "literal": true }` entries — read the README before writing a config. The `allowGitConfig` / `mandatoryDenySearchDepth` keys are referenced by the Claude Code docs but were not found by grep in the README on 2026-12-14 (UNVERIFIED).
 
 ## What it is
 
-> Source: https://github.com/anthropic-experimental/sandbox-runtime
+> Source: https://github.com/anthropics/sandbox-runtime
 > Source: https://www.anthropic.com/engineering/claude-code-sandboxing
 
 Apache-2.0 OS-level sandboxing tool and library for enforcing filesystem and network restrictions on arbitrary processes without requiring a container. Used to secure AI agents, MCP servers, and arbitrary commands. Status: **beta research preview** — open-sourced for ecosystem adoption; the configuration format may still change.
@@ -15,7 +15,7 @@ Motivation per Anthropic's engineering blog: sandboxing was built primarily to c
 
 ## Install and CLI
 
-> Source: https://github.com/anthropic-experimental/sandbox-runtime
+> Source: https://github.com/anthropics/sandbox-runtime
 
 ```bash
 npm install -g @anthropic-ai/sandbox-runtime
@@ -57,7 +57,7 @@ mkdir -p ~/.claude && echo '{}' > ~/.claude.json
 
 ## Configuration schema
 
-> Source: https://github.com/anthropic-experimental/sandbox-runtime
+> Source: https://github.com/anthropics/sandbox-runtime
 
 ### Network — allow-only (everything denied unless explicitly allowed)
 
@@ -125,7 +125,7 @@ The runtime also blocks high-risk writes with **no configuration needed**:
 
 ## Platform mechanisms
 
-> Source: https://github.com/anthropic-experimental/sandbox-runtime
+> Source: https://github.com/anthropics/sandbox-runtime
 > Source: https://www.anthropic.com/engineering/claude-code-sandboxing
 
 ### macOS — Seatbelt profiles + localhost proxy
@@ -142,7 +142,7 @@ Runs under a dedicated `srt-sandbox` local user account with a DPAPI-encrypted p
 
 ## Proxy / egress design
 
-> Source: https://github.com/anthropic-experimental/sandbox-runtime
+> Source: https://github.com/anthropics/sandbox-runtime
 
 Two proxy servers run **on the host, outside the sandbox**: an **HTTP proxy** that intercepts HTTP/HTTPS and validates against `allowedDomains`/`deniedDomains`, and a **SOCKS5 proxy** for other TCP (SSH, database connections).
 
@@ -158,7 +158,7 @@ Two proxy servers run **on the host, outside the sandbox**: an **HTTP proxy** th
 
 ## Documented limitations
 
-> Source: https://github.com/anthropic-experimental/sandbox-runtime
+> Source: https://github.com/anthropics/sandbox-runtime
 
 - **Network** — verbatim: "The network filtering system operates by restricting the domains that processes are allowed to connect to. It does not otherwise inspect the traffic passing through the proxy and users are responsible for ensuring they only allow trusted domains in their policy." Domain fronting may bypass filtering; broad allowlists such as `github.com` enable exfiltration to any repo on that host.
 - **Filesystem** — overly broad write grants (`$PATH` dirs, shell configs) enable privilege escalation; on Linux mandatory-deny paths only block files existing at launch.
@@ -169,7 +169,7 @@ Two proxy servers run **on the host, outside the sandbox**: an **HTTP proxy** th
 
 ## Library usage (JS/TS)
 
-> Source: https://github.com/anthropic-experimental/sandbox-runtime
+> Source: https://github.com/anthropics/sandbox-runtime
 
 ```javascript
 import { SandboxManager } from '@anthropic-ai/sandbox-runtime'
@@ -200,8 +200,9 @@ The sandboxed Bash tool leaves built-in file tools, MCP servers, and hooks runni
 
 ## Sources
 
-- https://github.com/anthropic-experimental/sandbox-runtime
+- https://github.com/anthropics/sandbox-runtime
 - https://www.anthropic.com/engineering/claude-code-sandboxing
 - https://code.claude.com/docs/en/sandbox-environments
 
 Fetched: 2026-08-05
+Re-verified 2026-12-14: https://github.com/anthropics/sandbox-runtime (+ raw README grep), https://code.claude.com/docs/en/sandbox-environments.md

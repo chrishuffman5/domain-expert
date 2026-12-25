@@ -83,3 +83,4 @@ Isolation *mechanics* (how to configure gVisor, Seatbelt, bubblewrap, egress pro
 - https://code.claude.com/docs/en/security
 
 Fetched: 2026-08-05
+Re-verified 2026-12-14: https://www.anthropic.com/engineering/how-we-contain-claude, https://code.claude.com/docs/en/security

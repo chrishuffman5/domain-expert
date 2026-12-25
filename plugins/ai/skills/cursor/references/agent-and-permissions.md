@@ -129,6 +129,8 @@ Sandboxed processes receive:
 - `CURSOR_SANDBOX` — the sandbox type
 - `CURSOR_ORIG_UID` / `CURSOR_ORIG_GID` — host user identity, important for Docker workflows where the container must match the host user
 
+**Read Access** (3.23+, Settings → Agents → Approvals & Execution): `System` (default) vs `Workspace`; with `Workspace`, reads outside the workspace need approval unless on the Read Allowlist (`readBoundary` / `additionalReadPaths` in `sandbox.json`, which overrides the setting). Team admins on Enterprise can enforce it. Auto-review's classifier uses Gemini 3.5 Flash Lite (Haiku fallback); a team Auto-review config overrides local `permissions.json`.
+
 Kernel-version and distro dependencies mean sandboxing can silently be weaker on an old Linux box. Confirm kernel 6.2+ for Landlock before promising sandbox coverage there.
 
 For isolation architecture, egress control, and fleet-scale sandbox design beyond Cursor's own mechanics, defer to the `sandboxing` sibling skill.
@@ -147,7 +149,7 @@ Heavy shell themes (Powerlevel10k is named explicitly) can interfere with Cursor
 
 Agent Review analyzes local changes directly in the editor.
 
-**Configuration:** Cursor Settings → Agents → Agent Review. In **Cursor 3.11+** this setting relocated to Git & PRs → Pull Requests (see `versions/3.11.md`).
+**Configuration:** the current docs say Settings → Source Control → Agent Review (earlier: Cursor Settings → Agents → Agent Review; for Cursor 3.11+ see `versions/3.11.md`).
 
 **Repo-specific guidelines:** `BUGBOT.md` files let teams set custom review rules that Agent Review picks up.
 
@@ -206,5 +208,8 @@ No Tab-specific plan gating (as distinct from Agent limits) was documented on th
 - https://cursor.com/docs/agent/security/run-modes.md
 - https://cursor.com/docs/agent/agent-review.md
 - https://cursor.com/docs/tab/overview
+- https://docs.grok.com/build/agents-window/agent/security/run-modes
+- https://docs.grok.com/build/agents-window/agent/agent-review
 
 Fetched: 2026-08-05
+Re-verified 2026-12-14: https://docs.grok.com/build/agents-window/agent/security/run-modes (modes, permissions.json schema, sandbox defaults, CURSOR_SANDBOX vars: confirmed), https://docs.grok.com/build/agents-window/agent/agent-review (quick/deep, /agent-review, BUGBOT.md: confirmed), https://docs.grok.com/build/agents-window/help/ai-features/tab (Tab accept/reject keys confirmed); Landlock/kernel and Plan Mode details not re-fetched

@@ -23,8 +23,9 @@ Precedence, highest to lowest:
 2. Project config (the one closest to cwd wins)
 3. Profile file
 4. User config
-5. System config
-6. Built-in defaults
+5. Cloud-managed `config.toml` defaults (when delivered for the workspace)
+6. System config
+7. Built-in defaults
 
 Two consequences worth stating to users directly: a project file that is silently ignored usually means the project is not trusted; and a profile does **not** beat a project file, so per-repo config wins over a personal profile.
 
@@ -35,12 +36,12 @@ Admin-delivered `requirements.toml` and `managed_config.toml` sit outside this l
 > Source: https://learn.chatgpt.com/docs/config-file/config-basic
 
 ```toml
-model = "gpt-5.6"
-approval_policy = "on-request"    # untrusted | on-request | never
+model = "gpt-6.2-sol"
+approval_policy = "on-request"    # on-request | never (untrusted retired) | granular
 sandbox_mode = "workspace-write"  # read-only | workspace-write | danger-full-access
 web_search = "cached"             # cached | indexed | live | disabled
 model_reasoning_effort = "high"
-personality = "friendly"          # friendly | pragmatic | none
+personality = "none"              # "none" removes the Personality section; friendly/pragmatic no longer select a style
 log_dir = "/absolute/path/to/codex-logs"
 
 [windows]
@@ -64,7 +65,7 @@ shell_tool = true
 
 `[shell_environment_policy]` is the environment-scrubbing mechanism: `inherit` picks the base set, `set` injects values, and `filters` applies per-variable or glob `include` / `exclude`. Excluding `AWS_*`, `GITHUB_*`, and similar prefixes is the practical way to keep cloud credentials out of agent-spawned subprocesses — do this in addition to, not instead of, sandboxing.
 
-`[features]` toggles optional subsystems: `memories` (the recall layer), `multi_agent` (parallel subagent delegation, which `model_reasoning_effort = "ultra"` relies on), `shell_tool`.
+Since Codex 0.134.0 `--profile` no longer reads `[profiles.<name>]` tables and the top-level `profile` selector is unsupported; use profile files. Project config ignores `openai_base_url`, `model_provider(s)`, `notify`, `otel`, `profile(s)` and similar (startup warning). `[features]` also has `apps`, `goals`, `hooks`, `fast_mode` (default true); `web_search`, `web_search_cached`, `web_search_request` are deprecated in favor of `web_search = "cached|indexed|live|disabled"`. `[features]` toggles optional subsystems: `memories` (the recall layer), `multi_agent` (parallel subagent delegation, which `model_reasoning_effort = "ultra"` relies on), `shell_tool`.
 
 ## Advanced keys
 
@@ -106,7 +107,9 @@ Other advanced keys:
 | `notify` | External program invoked on agent events |
 | `history.max_bytes` | Cap the history file size |
 | `hide_agent_reasoning` | Suppress reasoning display |
-| `review_model` | Use a different model for `/review` than for chat |
+| `review_model` | Use a different model for `/review` than for chat (not on the 2026-12-14 config pages; unverified) |
+| `skills.max_context_tokens` | Skills-list budget (default 2% of context window; max 10,000 tokens) |
+| `approvals_reviewer` | `user` (default) or `auto_review` |
 
 ## Inspecting resolved config
 
@@ -133,3 +136,4 @@ From the IDE: gear icon → "Codex Settings > Open config.toml."
 - https://github.com/openai/codex/blob/main/docs/config.md
 
 Fetched: 2026-08-05
+Re-verified 2026-12-14: https://learn.chatgpt.com/docs/config-file/config-basic, https://learn.chatgpt.com/docs/config-file/config-advanced, https://learn.chatgpt.com/docs/developer-settings

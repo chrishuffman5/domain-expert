@@ -1,6 +1,6 @@
 # OpenAI Codex CLI — Sandbox Modes and Enterprise Lockdown
 
-Cross-vendor reference for fleets running both Claude Code and Codex CLI. Read when the isolation question spans vendors. All facts as of 2026-08-05.
+Cross-vendor reference for fleets running both Claude Code and Codex CLI. Read when the isolation question spans vendors. Facts as of 2026-08-05; re-verified 2026-12-14 against learn.chatgpt.com (changes flagged inline).
 
 > `developers.openai.com/codex/*` documentation pages 308-redirect to the equivalent `learn.chatgpt.com/docs/*` paths (the same OpenAI-owned documentation site); URLs below reflect the resolved host actually fetched.
 
@@ -13,25 +13,25 @@ Sandbox modes, set via `sandbox_mode` in `config.toml` or `--sandbox` on the CLI
 
 | Mode | Behavior |
 |---|---|
-| `read-only` | Agent can inspect files but cannot edit files or run commands without approval |
+| `read-only` | Agent can inspect files but cannot edit files or run commands without approval (also the default for non-version-controlled folders; version-controlled folders default to `Auto` = workspace-write + on-request) |
 | `workspace-write` | Default for local dev — read files, edit within the workspace, run routine local commands inside that boundary |
 | `danger-full-access` (alias `--yolo`) | Removes all filesystem and network restrictions; "no sandbox, no approvals" |
 
 OS-specific enforcement:
 
 - **macOS** — native Seatbelt framework (`sandbox-exec` with a profile matching the selected mode).
-- **Linux / WSL2** — `bubblewrap` (`bwrap`, user-namespace isolation). Codex uses the first `bwrap` on `PATH`, falling back to a bundled helper requiring unprivileged user-namespace support; Landlock is available as a compatibility fallback path; seccomp is also used.
-- **Windows** — native Windows sandbox implementation when running natively; WSL2 uses the Linux implementation.
+- **Linux / WSL2** — `bubblewrap` (`bwrap`, user-namespace isolation). Codex uses the first `bwrap` on `PATH`, falling back to a bundled helper requiring unprivileged user-namespace support. The 2026-12-14 sandbox page no longer mentions Landlock (the approvals page says the Linux sandbox moved to `bwrap` in 0.115); treat Landlock/seccomp details from the 2026-08-05 text as UNVERIFIED. On Ubuntu 24.04 AppArmor may require the `bwrap-userns-restrict` profile or `kernel.apparmor_restrict_unprivileged_userns=0` as a fallback. **WSL1 is no longer supported from 0.115**.
+- **Windows** — native Windows sandbox implementation when running natively (`prefer_mxc = true` under `[features]` recommended where supported); WSL2 uses the Linux implementation.
 
-Network access is enforced through the sandbox layer and also via `[sandbox_workspace_write].network_access = true|false`. In ChatGPT Work (cloud), separate "Work network access" controls let admins restrict commands to managed allowlists or enable public internet access. Cloud/isolated runs execute in an isolated environment where workspace policy determines available capabilities.
+Network access is enforced through the sandbox layer and also via `[sandbox_workspace_write].network_access = true|false` (documented on the approvals page; off by default). The `network_proxy` feature constrains traffic only when network access is already on: allowlist-first, `deny` beats `allow`, local/private destinations blocked unless opted in. In ChatGPT Work (cloud), separate "Work network access" controls let admins restrict commands to managed allowlists or enable public internet access. Cloud/isolated runs execute in an isolated environment where workspace policy determines available capabilities.
 
-`codex sandbox` runs arbitrary commands inside the Codex-provided macOS/Linux/Windows sandboxes via permission profiles, with platform-specific aliases `codex sandbox seatbelt` and `codex sandbox landlock` (also surfaced as `codex debug`). Useful for testing a profile before wiring it into a job.
+`codex sandbox` (from the 2026-08-05 developer-commands page; **not re-fetched** and not on the 2026-12-14 sandboxing/approvals pages — UNVERIFIED, including the `seatbelt`/`landlock` aliases) runs commands inside the Codex sandboxes via permission profiles. Permission profiles are now the preferred mechanism (CLI `/permissions` switches the active profile; `allowed_sandbox_modes` in requirements is described as legacy).
 
 ## Approval policy vs sandbox mode
 
 > Source: https://learn.chatgpt.com/docs/agent-approvals-security
 
-`approval_policy` values: `"on-request"` (approval needed to edit outside the workspace or access the network), `"never"` (no approval prompts; autonomy still governed by sandbox settings), `"untrusted"` (only known-safe read operations run automatically; state-mutating commands require approval). A granular form is also supported:
+`approval_policy` values: `"on-request"` (approval needed to edit outside the workspace or access the network), `"never"` (no approval prompts; autonomy still governed by sandbox settings). **`"untrusted"` is retired** — Codex and ChatGPT Work no longer support it and leaving it in config can stop the client from starting; remove it from configs, profiles, scripts and managed defaults. A granular form is also supported (keys now include `request_permissions` and `skill_approval` in addition to those below). New: `approvals_reviewer = "auto_review"` (default `"user"`) routes eligible approval requests to a reviewer agent ("Approve for me"; critical-risk denied, failures fail closed; admins constrain via `allowed_approvals_reviewers`). Defaults: command network access off, `web_search = "cached"`, `network_proxy` off.
 
 ```toml
 approval_policy = { granular = {
@@ -75,7 +75,7 @@ Authentication in automation: set `CODEX_API_KEY` inline for single invocations 
 
 Two layers:
 
-**Requirements** (`requirements.toml`) — non-overrideable constraints on security-sensitive settings. On conflict the local client falls back to a compatible value and notifies the user. Enforceable: approval policy, sandbox mode, permission profiles, web search, MCP servers, plugin marketplace sources, feature flags (browser use, computer use, plugins, hooks), network access allow/deny domain lists, filesystem deny-read patterns, appshots/device remote control toggles, and `allow_managed_hooks_only = true` (restricts user/project hook configs to managed hooks; supported only in `requirements.toml`).
+**Requirements** (`requirements.toml`) — non-overrideable constraints on security-sensitive settings (2026-12-14 key list: `allowed_approval_policies`, `allowed_sandbox_modes` (legacy), `allowed_approvals_reviewers`, `allowed_web_search_modes`, `allowed_permission_profiles`, `default_permissions`, `allow_local`, `allow_appshots`, `allow_remote_control`, `guardian_policy_config`; tables `[features]`, `[permissions.<name>]`, `[[remote_sandbox_config]]`, `[rules]` (decision must be `"prompt"` or `"forbidden"`), `[mcp_servers.<name>]`, `[network_proxy]` incl. `managed_allowed_domains_only`, `[computer_use]`, `[browser_use]`; the page was truncated after 100k chars so `allow_managed_hooks_only` and the file-path/MDM table below were NOT re-confirmed). On conflict the local client falls back to a compatible value and notifies the user. Enforceable: approval policy, sandbox mode, permission profiles, web search, MCP servers, plugin marketplace sources, feature flags (browser use, computer use, plugins, hooks), network access allow/deny domain lists, filesystem deny-read patterns, appshots/device remote control toggles, and `allow_managed_hooks_only = true` (restricts user/project hook configs to managed hooks; supported only in `requirements.toml`).
 
 **Managed defaults** (`managed_config.toml`) — starting values applied at client launch. Users can change them mid-session but defaults reapply on next startup; not enforced.
 
@@ -123,3 +123,4 @@ Environment scrubbing is available through `[shell_environment_policy]` in `conf
 - https://learn.chatgpt.com/docs/developer-commands?surface=cli
 
 Fetched: 2026-08-05
+Re-verified 2026-12-14: https://learn.chatgpt.com/docs/sandboxing, https://learn.chatgpt.com/docs/agent-approvals-security, https://learn.chatgpt.com/docs/enterprise/managed-configuration (first 100k chars)

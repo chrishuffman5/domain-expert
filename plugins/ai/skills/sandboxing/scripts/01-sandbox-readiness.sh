@@ -151,6 +151,6 @@ printf '\nDone. Nothing was modified.\n'
 
 # ## Sources
 # - https://code.claude.com/docs/en/sandboxing
-# - https://github.com/anthropic-experimental/sandbox-runtime
+# - https://github.com/anthropics/sandbox-runtime
 # - https://code.claude.com/docs/en/network-config
 # Fetched: 2026-08-05

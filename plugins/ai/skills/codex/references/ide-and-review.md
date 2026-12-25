@@ -108,7 +108,7 @@ When Codex has GitHub access and the project is on a PR branch: view PR context 
 Setup:
 
 1. Set up Codex cloud for the target repository first.
-2. Open Codex code-review settings at `chatgpt.com/codex/settings/code-review`.
+2. Open Codex code-review settings at `chatgpt.com/settings/code-review` (turn on **Automatic review** and set a **Review trigger**; `@codex security review` is a research preview).
 3. Toggle **Code review** on for the repository.
 4. Optionally enable **Automatic reviews** for all new PRs on that repo.
 
@@ -137,3 +137,4 @@ The exact GitHub App OAuth permission scopes requested at install are **not stat
 - https://learn.chatgpt.com/docs/developer-commands?surface=cli
 
 Fetched: 2026-08-05
+Re-verified 2026-12-14: https://learn.chatgpt.com/docs/third-party/github, https://learn.chatgpt.com/docs/code-review, https://learn.chatgpt.com/docs/developer-settings, https://learn.chatgpt.com/docs/ide

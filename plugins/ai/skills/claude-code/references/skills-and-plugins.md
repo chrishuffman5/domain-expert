@@ -212,7 +212,7 @@ Everything except the manifest lives at the plugin root, **not** inside `.claude
 | `.lsp.json` | LSP server configs |
 | `monitors/monitors.json` | Background monitor configs |
 | `bin/` | Executables added to the Bash tool's `PATH` while the plugin is enabled |
-| `settings.json` | Default settings applied when enabled (currently only `agent` and `subagentStatusLine`) |
+| `settings.json` | Default settings applied when enabled (`agent`, which is deprecated since v2.1.323 and warns at startup/`claude plugin list`/`validate` but still applies; `subagentStatusLine` was removed) |
 
 A single-skill plugin may put `SKILL.md` at the plugin root, with frontmatter `name` as the invocation name. Plugin root is the directory passed to `--plugin-dir` or containing `.claude-plugin/plugin.json` — never `~/.claude/`.
 
@@ -253,7 +253,7 @@ Community submission goes through `claude.ai/admin-settings/directory/submission
 { "agent": "security-reviewer" }
 ```
 
-The `agent` key activates a plugin's custom agent as the main-thread agent when the plugin is enabled, applying its system prompt, tools, and model.
+The `agent` key activates a plugin's custom agent as the main-thread agent when the plugin is enabled, applying its system prompt, tools, and model. Deprecated (changelog 2.1.323): still applies but warns.
 
 ## Plugin marketplaces
 
@@ -388,3 +388,4 @@ Clone/pull timeout defaults to 120s; override with `CLAUDE_CODE_PLUGIN_GIT_TIMEO
 - https://code.claude.com/docs/en/plugin-marketplaces.md
 
 Fetched: 2026-08-05
+Re-verified 2026-12-14: https://raw.githubusercontent.com/anthropics/claude-code/main/CHANGELOG.md, https://code.claude.com/docs/en/plugins-reference.md

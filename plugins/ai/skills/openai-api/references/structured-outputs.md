@@ -28,7 +28,7 @@ Prefer the SDK helpers so schema and types cannot drift:
 
 ```python
 response = client.responses.parse(
-    model="gpt-5.6",
+    model="gpt-6.2-sol",
     input=[...],
     text_format=YourModel,          # Pydantic
 )
@@ -36,7 +36,7 @@ response = client.responses.parse(
 
 ```javascript
 const response = await openai.responses.parse({
-    model: "gpt-5.6",
+    model: "gpt-6.2-sol",
     input: [...],
     text: { format: zodTextFormat(YourSchema, "schema_name") },   // Zod
 });
@@ -97,7 +97,7 @@ Safety refusals surface as a `refusal` field/item **instead of** a schema-confor
 
 > Source: https://developers.openai.com/api/docs/guides/structured-outputs
 
-Supported: `gpt-4o-mini`, `gpt-4o-2024-08-06`, `gpt-5.6`, and later.
+Supported: `gpt-4o-mini`, `gpt-4o-2024-08-06`, and later models; the guide recommends `gpt-6.3-astra` for new projects (`gpt-4o`/`gpt-4.1` families shut down 2027-01-14).
 
 Not supported: `gpt-3.5-turbo`, `gpt-4-turbo` — those must use legacy JSON mode, which has no guarantee.
 
@@ -121,3 +121,4 @@ Structured Outputs works with streaming through SDK helpers that support increme
 - https://developers.openai.com/api/docs/guides/structured-outputs
 
 Fetched: 2026-08-05
+Re-verified 2026-12-14: https://developers.openai.com/api/docs/guides/structured-outputs

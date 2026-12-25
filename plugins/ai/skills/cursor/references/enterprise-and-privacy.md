@@ -36,11 +36,11 @@ Pair enforcement with the MDM **"Allowed Team IDs"** policy, which prevents user
 
 **Zero Data Retention (ZDR):** "Most models run under Cursor's ZDR agreements, so providers don't store inputs or outputs or train on your data." This applies by default to most model providers when Privacy Mode is active.
 
-**Exception — Claude Fable 5:** this model **requires data retention**: "Anthropic stores its inputs and outputs to run automatic and human harm-prevention reviews." It requires **explicit admin approval from the dashboard** before use on Enterprise and Privacy-Mode-enabled teams. Raise this proactively with any org that has committed to ZDR — it is the one documented carve-out.
+**Exception — Claude Fable 5 (and, per current docs, Fable 5.1 and 5.2):** these models **require data retention**: "Anthropic stores its inputs and outputs to run automatic and human harm-prevention reviews." It requires **explicit admin approval from the dashboard** before use on Enterprise and Privacy-Mode-enabled teams. Raise this proactively with any org that has committed to ZDR — it is the one documented carve-out.
 
 **Other governance controls:**
 
-- **Data residency** — US-only currently available as of 2026-08-05; EU and APAC are "in development" with no stated timeline. Regional data residency carries a 10% pricing uplift on eligible models (see `models-and-pricing.md`).
+- **Data residency** — US-only enrollment as of 2026-12-14 ("Contact your account executive … or to ask about other regions"); the August "EU/APAC in development" wording is gone. Regional data residency carries a 10% pricing uplift on eligible models (see `models-and-pricing.md`).
 - **Customer Managed Encryption Keys (CMEK)**
 - Privacy Mode enforcement across teams
 - **Model access control** restricting which user groups can access specific models
@@ -51,7 +51,7 @@ Data residency, CMEK, and Privacy Mode enforcement setup all route through "cont
 
 > Source: https://cursor.com/security
 
-- **SOC 2 Type II** certified; attestation reports available via trust.cursor.com
+- **SOC 2 Type II** attestation, plus **AIUC-1, ISO/IEC 27001:2022, ISO/IEC 42001:2023** (cursor.com/security 2026-12-14); reports/certificates via trust.cursor.com
 - Commitment to **at-least-annual penetration testing** by reputable third parties; executive summaries available on request
 - Privacy Mode prevents model training on user data via "technical controls and contractual requirements with model providers"; available to all users, admin-enforceable for team/enterprise
 - **No infrastructure or subprocessors based in China**
@@ -90,5 +90,8 @@ Also unconfirmed: standalone OIDC support (only SAML 2.0 is named in the IAM doc
 - https://cursor.com/docs/enterprise/privacy-and-data-governance.md
 - https://cursor.com/security
 - https://cursor.com/privacy
+- https://docs.grok.com/build/agents-window/enterprise/privacy-and-data-governance
+- https://docs.grok.com/build/agents-window/enterprise/identity-and-access-management
 
 Fetched: 2026-08-05
+Re-verified 2026-12-14: https://cursor.com/security, https://cursor.com/enterprise (AWS-only, no on-prem, SAML SSO, SCIM, SOC 2: confirmed), IAM page (SAML 2.0 providers, SCIM Enterprise + SSO, Allowed Team IDs: confirmed), privacy page (Privacy Mode default on for Enterprise, ZDR, Fable retention, US-only residency +10%). Note: Cursor 2026-11-13 blog "An update on our recent security incident" (vendor key exposure; malicious Claude Code extension copy in the marketplace cache on 2026-10-29) is not reflected here

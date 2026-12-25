@@ -2,7 +2,20 @@
 
 Read this first when a documented feature "doesn't exist" in the user's install, when an import fails, or when a dependency-resolution conflict appears.
 
-## Python package baseline
+## Current baseline (re-verified 2026-12-14)
+
+> Source: https://raw.githubusercontent.com/openai/openai-agents-python/main/pyproject.toml, https://github.com/openai/openai-agents-python/releases, https://github.com/openai/openai-agents-js/releases
+
+- `pyproject.toml` on `main`: version **0.27.0** (release v0.27.0 dated Dec 9), `requires-python >=3.10`.
+- Dependency floors changed: `openai>=3.0.0,<4` (was `>=2.45.0,<3`), `websockets>=15.0,<18`, `mcp>=1.30.0,<3` excluding 2.0.* and 2.1.*; `pydantic>=2.12.2,<3`, `griffelib>=2,<3` unchanged. New runtime deps include `httpx2`, `pyjwt`, `starlette`, `python-multipart`, `certifi`, `urllib3`.
+- Extras now include voice, viz, litellm, any-llm (Python >=3.11), realtime, sqlalchemy, encrypt, redis, dapr, mongodb, and sandbox providers (docker, blaxel, daytona, cloudflare, e2b, modal, vercel, s3, temporal).
+- SDK default model is now `gpt-5.6-luna` (`reasoning.effort="none"`, `verbosity="low"`), per the Python models page; the baseline below recorded `gpt-5.4-mini`.
+- `@tool` from `agents.decorators` is still what docs examples import; the prose also says `@function_tool` behaves the same.
+- Python docs now cover Sandbox agents, tool guardrails, `error_handlers` (`max_turns`, `model_refusal`, `invalid_final_output`), `tool_not_found_behavior`, and `tool_name_collision_policy` (default `"warn"`). The Python running-agents page no longer states a `max_turns` default (the JS page still says `10`; `max_turns=None` disables in Python).
+- JS: latest stable shown on GitHub releases is **0.23.2** (Dec 9). The JS quickstart says Zod v4 is used but no longer states a Node.js version (Node 22+ below is from the 2026-08 corpus; unverified now).
+- **Pre-release warning:** Python `v1.0.0-alpha.1`-`alpha.6` (Nov 20 - Dec 9) are marked pre-release. Per the release notes they make Codex an opt-in provider, move the classic loop to `openai_agents.classic`, drop the `agents` import alias, read `result.output_text` instead of `final_output`, and (alpha.6) remove the default turn limit. Treat these as unreleased; the stable 0.26.x/0.27.0 API keeps `from agents import ...`. Stable 0.26.0 breaking notes: Docker `InContainerMountStrategy` rejected (use `DockerVolumeMountStrategy`), custom Realtime `TraceProvider`s must implement `is_disabled()`, local images in the experimental Codex tool need an explicit grant; 0.26.2 writes saved runs with schema 1.26 (upgrade readers before writers).
+
+## Python package baseline (2026-08-05, historical)
 
 > Source: https://raw.githubusercontent.com/openai/openai-agents-python/main/pyproject.toml, https://openai.github.io/openai-agents-python/quickstart/
 
@@ -37,7 +50,7 @@ Optional extras: `[voice]` (STT/TTS pipeline), `[redis]` (`RedisSession`), `[lit
 
 > Source: https://openai.github.io/openai-agents-python/models/
 
-With no `model` set, agents default to **`gpt-5.4-mini`** with `reasoning.effort="none"` and `verbosity="low"`. Override globally with `OPENAI_DEFAULT_MODEL`, per-run with `RunConfig(model=...)`, or per-agent. Realtime agents document **`gpt-realtime-2.1`**; computer-use examples document **`gpt-5.4`**.
+With no `model` set (as of 2026-08-05; now `gpt-5.6-luna`), agents default to **`gpt-5.4-mini`** with `reasoning.effort="none"` and `verbosity="low"`. Override globally with `OPENAI_DEFAULT_MODEL`, per-run with `RunConfig(model=...)`, or per-agent. Realtime agents document **`gpt-realtime-2.1`**; computer-use examples document **`gpt-5.4`**.
 
 Do not restate these defaults as permanent — verify against the user's installed version before debugging a "wrong model" report.
 
@@ -83,3 +96,4 @@ Every current Python doc page fetched on 2026-08-05 (`quickstart.md`, `tools.md`
 - https://developers.openai.com/api/docs/guides/structured-outputs
 
 Fetched: 2026-08-05
+Re-verified 2026-12-14: https://raw.githubusercontent.com/openai/openai-agents-python/main/pyproject.toml, https://github.com/openai/openai-agents-python/releases, https://github.com/openai/openai-agents-js/releases, https://openai.github.io/openai-agents-python/models/, https://openai.github.io/openai-agents-python/tools/

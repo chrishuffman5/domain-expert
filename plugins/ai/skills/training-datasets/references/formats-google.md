@@ -2,9 +2,9 @@
 
 Read when building supervised-tuning JSONL for a Gemini model on Vertex AI, or when asked whether Gemini API fine-tuning is available.
 
-## Gemini API fine-tuning status (as of 2026-08-05)
+## Gemini API fine-tuning status (as of 2026-08-05; re-confirmed 2026-12-14)
 
-> Source: https://ai.google.dev/gemini-api/docs/model-tuning
+> Source: https://ai.google.dev/gemini-api/docs/model-tuning (now 301-redirects to https://aistudio.google.com/docs/model-tuning; the page adds that the team has no near-term plans to bring Gemini API tuning back)
 
 Fine-tuning is **no longer available directly through the Gemini API or Google AI Studio**. The docs state: "With the deprecation of Gemini 1.5 Flash-001 in May 2025, we no longer have a model available which supports fine-tuning in the Gemini API or AI Studio."
 
@@ -81,3 +81,4 @@ The corpus behind this reference does not contain vendor-documented minimum/maxi
 - https://docs.cloud.google.com/vertex-ai/generative-ai/docs/samples/generativeaionvertexai-tuning-basic
 
 Fetched: 2026-08-05
+Re-verified 2026-12-14: https://aistudio.google.com/docs/model-tuning. Not re-fetched: https://ai.google.dev/api/generate-content, https://ai.google.dev/api/caching and the Vertex sample page (Content/Part schema below is from 2026-08-05; the 2026-12-14 Vertex SFT pages do not restate roles/schema — role names user/model UNVERIFIED now).

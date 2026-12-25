@@ -10,11 +10,11 @@ ADK is Google's open-source framework for building, debugging, and deploying age
 
 **Docs domain**: the canonical `https://google.github.io/adk-docs/` now **301-redirects to `https://adk.dev/`** (confirmed 2026-08-05). Send users to `adk.dev`; a stale bookmark still works but the URL in their browser will change.
 
-Corpus fetched 2026-08-05. Where this skill says a detail is unverified, it is genuinely absent from the fetched docs — say so rather than guessing.
+Corpus fetched 2026-08-05; release/version facts re-verified 2026-12-14. Where this skill says a detail is unverified, it is genuinely absent from the fetched docs — say so rather than guessing.
 
 ## Answering rules
 
-Always establish **which language and which major line** before answering. ADK ships in five languages (Python, TypeScript, Go, Java, Kotlin) but only **Python 2.0 (GA 2026-05-19) and Go 2.0 (GA 2026-06-30)** have reached the 2.0 graph-based line; Java, Kotlin, and TypeScript are still 1.x. A 2.0 answer given to a Java user is wrong.
+Always establish **which language and which major line** before answering. ADK ships in five languages (Python, TypeScript, Go, Java, Kotlin) and as of 2026-12-14 **Python, TypeScript, Go, and Kotlin have 2.0 releases** (Python 2.0 GA 2026-05-19; Go 2.0 GA 2026-06-30 per the earlier fetch; Kotlin 2.0.0 released 2026-12-07) while **Java is still on 1.x** (1.16.0 latest seen). A graph-workflow 2.0 answer given to a Java user is wrong; Java 1.x has its own workflow types (experimental in 1.12+).
 
 Always confirm the app defines a module-level **`root_agent`** before debugging "my agent doesn't load". `adk create`, `adk run`, and `adk eval` all resolve the agent through that symbol.
 
@@ -43,7 +43,7 @@ adk create my_agent
 
 `adk create` generates `agent.py`, `.env`, and `__init__.py`. The `.env` holds `GOOGLE_API_KEY="YOUR_API_KEY"` for the API-key path.
 
-**Java** — two artifacts: `com.google.adk:google-adk` (library) and `com.google.adk:google-adk-dev` (a Spring Boot server for running agents), both pinned at **1.6.0** in the docs as of 2026-08-05. Gradle builds must pass `-parameters` to `javac` — ADK Java relies on parameter-name reflection.
+**Java** — two artifacts: `com.google.adk:google-adk` (library) and `com.google.adk:google-adk-dev` (a Spring Boot server for running agents), both pinned at **1.14.0** in the install docs as of 2026-12-14 (GitHub shows 1.16.0 released 2026-11-30). Gradle builds must pass `-parameters` to `javac` — ADK Java relies on parameter-name reflection.
 
 Minimal Python agent — note the module-level `root_agent`:
 
@@ -55,7 +55,7 @@ def get_current_time(city: str) -> dict:
     return {"status": "success", "city": city, "time": "10:30 AM"}
 
 root_agent = Agent(
-    model='gemini-flash-latest',
+    model='gemini-flash-latest',  # floating alias, fine for a quickstart; pin a snapshot ID in production (see `model-selection`)
     name='root_agent',
     description="Tells the current time in a specified city.",
     instruction="You are a helpful assistant...",
@@ -144,7 +144,7 @@ Delegation behavior is governed by the sub-agent's **mode**:
 | Mode | User interaction | Return to parent | Notes |
 |---|---|---|---|
 | `chat` (default) | Full | Manual | Not recommended for structured workflows |
-| `task` | Clarifications only | Automatic on `finish_task` | Cannot itself have sub-agents; **disabled in graph workflows** on Python 2.0.0 |
+| `task` | Clarifications only | Automatic on `finish_task` | Cannot itself have sub-agents; documented as disabled in graph workflows on Python 2.0.0 (2026-08); the current collaboration docs no longer state this and list task agents as usable graph nodes - verify on the user's version |
 | `single_turn` | None | Automatic on completion | Supports parallel execution of multiple sub-agents |
 
 ```python
@@ -258,7 +258,7 @@ adk deploy cloud_run --project=$GOOGLE_CLOUD_PROJECT --region=$GOOGLE_CLOUD_LOCA
 
 `--project` and `--region` are required; `--with_ui` ships the web interface; `--session_service_uri` (e.g. `sqlite://`, `agentengine://`) and `--artifact_service_uri` wire persistence. Raw `gcloud` flags pass through after `--`.
 
-`adk deploy agent_engine` packages the code, builds a container, and deploys to the managed service. **Language support is Python and Go v1.2.0+ only** as of 2026-08-05 — and the Python package deliberately **excludes the ADK API server and web UI libraries** while Go includes the dedicated API server. A user expecting `adk web` on a Python Agent Runtime deployment will not find it.
+`adk deploy agent_engine` packages the code, builds a container, and deploys to the managed service. **Language support is Python and Go v1.2.0+ only** as of 2026-12-14 (Go agents must use the `agentengine` launcher from `google.golang.org/adk/v2/cmd/launcher/agentengine` and `adkgo deploy agentengine`) — and the Python package deliberately **excludes the ADK API server and web UI libraries** while Go includes the dedicated API server. A user expecting `adk web` on a Python Agent Runtime deployment will not find it.
 
 Read `references/deployment-and-a2a.md` for the manual `gcloud`/`Dockerfile`/`main.py` path, the TypeScript/Go/Java commands, GKE cluster + Workload Identity setup, deployed-agent smoke tests, the A2A surface, and Live/bidi streaming (`run_live()`, `LiveRequestQueue`, `RunConfig` streaming mode).
 
@@ -266,7 +266,7 @@ Read `references/deployment-and-a2a.md` for the manual `gcloud`/`Dockerfile`/`ma
 
 ADK 2.0 replaces the hierarchical agent executor with a **graph-based execution engine** where agents, tools, and functions are nodes. Four things break on upgrade: event schema gains `node_info` and `output` (custom DB schemas must accommodate them), agents subclass `BaseNode` so legacy `_run_async_impl()` overrides are bypassed, broad `try...except` masks the automatic retry mechanism, and the Go import path moves to `google.golang.org/adk/v2`.
 
-The **1.x line is still maintained in parallel** (v1.37.0 shipped 2026-07-30, same day as v2.6.0) — a team not ready for graph workflows can stay on 1.x rather than being forced forward.
+The **1.x line is still maintained in parallel** (Python: `pip install "google-adk~=1.0"` stays on 1.x; Go v1.11.0 and Java 1.16.0 shipped Nov-Dec 2026) — a team not ready for graph workflows can stay on 1.x. Latest 2.x seen on 2026-12-14: Python v2.16.1, TypeScript `@google/adk` v2.6.0, Go v2.9.2 (needs Go 1.26.10+ from v2.7.0), Kotlin v2.0.0. Skim the Python v2.10-v2.16 breaking changes in `references/versions/2.0.md` when a user upgrades.
 
 Read `references/versions/2.0.md` first whenever a user reports a behavior that "used to work", names a version, or is on Java/Kotlin/TypeScript.
 
@@ -346,5 +346,12 @@ State these rather than filling them from memory:
 - https://adk.dev/live/
 - https://adk.dev/2.0/
 - https://github.com/google/adk-python/releases
+- https://github.com/google/adk-js/releases
+- https://github.com/google/adk-go/releases
+- https://github.com/google/adk-java/releases
+- https://github.com/google/adk-kotlin/releases
+- https://aistudio.google.com/docs/models
+- https://adk.dev/2.0/adk-python/
 
 Fetched: 2026-08-05
+Re-verified 2026-12-14: https://adk.dev/2.0/, https://adk.dev/2.0/adk-python/, https://adk.dev/get-started/installation/, https://adk.dev/workflows/collaboration/, https://adk.dev/deploy/agent-runtime/deploy/, https://github.com/google/adk-{python,js,go,java,kotlin}/releases, https://aistudio.google.com/docs/models (gemini-flash-latest alias still valid)

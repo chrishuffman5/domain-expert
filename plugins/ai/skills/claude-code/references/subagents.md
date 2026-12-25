@@ -8,7 +8,7 @@ Read when defining, scoping, or debugging a Claude Code subagent — frontmatter
 
 | Agent | Model | Tools | Purpose |
 |---|---|---|---|
-| `Explore` | Inherits main conversation, capped at Opus on Claude API (v2.1.198+; before that always Haiku) | Read-only (Write/Edit denied) | File discovery and code search — skips CLAUDE.md and git status |
+| `Explore` | Inherits main conversation; on a subscription, Console account, or LLM gateway a Fable session runs it on the `opus` alias target, while on Bedrock/Vertex/Foundry it stays on Fable (v2.1.198+; before that always Haiku) | Read-only (Write/Edit denied) | File discovery and code search — skips CLAUDE.md and git status |
 | `Plan` | Inherits | Read-only | Codebase research during plan mode — skips CLAUDE.md and git status |
 | `general-purpose` | Inherits | Every tool available to subagents | Multi-step tasks needing exploration plus action |
 | `claude` | Inherits | Every tool | Catch-all; default agent for background sessions |
@@ -78,7 +78,7 @@ Only `name` and `description` are required.
 | `description` | When Claude should delegate to this subagent |
 | `tools` | Allowlist. Omit to inherit everything available to subagents. Use the `skills` field (not `Skill`) to preload skills |
 | `disallowedTools` | Denylist, applied first; `tools` is then resolved against the remainder |
-| `model` | `sonnet` \| `opus` \| `haiku` \| `fable` \| full model ID \| `inherit` (default) |
+| `model` | `sonnet` \| `opus` \| `haiku` \| `fable` \| full model ID (e.g. `claude-opus-5-5`) \| `inherit` (default) |
 | `permissionMode` | `default` \| `acceptEdits` \| `auto` \| `dontAsk` \| `bypassPermissions` \| `plan` \| `manual` (alias for default). Ignored for plugin subagents |
 | `maxTurns` | Maximum agentic turns before stopping |
 | `skills` | Preload full skill content at startup, not just the description |
@@ -231,3 +231,4 @@ Subagents can spawn subagents via `Agent` in `tools` up to a depth limit; beyond
 - https://code.claude.com/docs/en/sub-agents.md
 
 Fetched: 2026-08-05
+Re-verified 2026-12-14: https://code.claude.com/docs/en/sub-agents.md, https://code.claude.com/docs/en/model-config.md

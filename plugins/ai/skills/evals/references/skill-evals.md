@@ -16,7 +16,21 @@ Evaluation-driven development loop:
 4. **Write minimal instructions** — just enough content to address the gaps and pass the evals.
 5. **Iterate** — run the evals, compare against baseline, refine.
 
-There is **no built-in eval runner** for Skills; you build your own harness. "Evaluations are your source of truth for measuring Skill effectiveness."
+The Agent Skills best-practices page (re-checked 2026-12-14) still says there is no built-in way to run its JSON-style evaluations; you build your own harness. "Evaluations are your source of truth for measuring Skill effectiveness." **Exception for Claude Code plugins:** `claude plugin eval` is a built-in runner; see the next section.
+
+### Built-in runner for Claude Code plugins: `claude plugin eval`
+
+> Source: https://code.claude.com/docs/en/plugin-evals.md (fetched 2026-12-14)
+
+Requires Claude Code v2.1.269+ (and Git 2.31+ if git is installed). Every run and every judge call is a real model call on your account.
+
+- Layout: `evals/<case>/prompt.md` (frontmatter: `max_turns`, `timeout_seconds`, `model`, `tags`, `allowed_tools`; body: the prompt, phrased as a user would type it), `evals/<case>/graders/<name>.md` (frontmatter `type`), optional `case.yaml` (needs `schema_version: "1.1"` and `name`; `context.scaffold_script` / `history_file` / `add_dirs`). Override the directory with `experimental.evals` in `plugin.json` or `--eval-dir`. Mocks for MCP tools go in `evals/mocks/<server>/<tool>.md`.
+- Create: `claude plugin eval init` (interactive, Claude proposes cases and graders) or `claude plugin eval init --bare <name>` (blank template, usable in CI). Run: `claude plugin eval .`.
+- Grader types (no custom-code graders): `regex`, `tool_used` (for example `tool: Skill` with an `input_match` to prove a skill fired), `tool_order`, `file_exists`, `llm` (judge votes, passes at 2 of 3), `baseline`.
+- Scoring: each case runs 3 times by default; a case passes when its with-arm score is at or above `--threshold` (default 1.0). The no-plugin baseline arm gives `WITH`, `W/OUT` and `Δ`; `Skill`-invocation graders are excluded from scoring in two-arm runs. `--ablation none` runs one arm and halves cost.
+- CI: `claude plugin eval . --trust-plugin --json results.json --threshold 0.8 --model <pinned> --judge-model <pinned> --no-publish --max-cost-usd <n>`. Exit codes: 0 pass, 1 failure (below threshold, load error, API error, untrusted dir), 2 partial (cost ceiling or rejected credential), 130 interrupted, 143 terminated. Delta never changes the exit code. Pin `--model` so a model rollout is not mistaken for a plugin regression.
+- A separate `/eval-builder` flow tests code review (`/code-review`, `REVIEW.md`) and Claude Approvals classifiers (https://code.claude.com/docs/en/eval-builder.md; listed in llms.txt, not read in depth).
+- A `/skill-doctor` report was NOT found in the Claude Code docs index on 2026-12-14 (UNVERIFIED).
 
 ### Evaluation case JSON structure
 
@@ -101,7 +115,7 @@ Require authors to submit **evaluation suites with 3–5 representative queries 
 
 ### Recall limits as Skill count grows
 
-API requests support a **maximum of 8 Skills per request**. As more Skills are simultaneously available, each Skill's `name` + `description` metadata competes for attention in the system prompt and recall accuracy degrades. Use the evaluation suite to measure recall accuracy as you add Skills, and stop adding once performance degrades. Use evaluation results, not intuition, to decide when to consolidate: "merge narrow Skills into a broader one only when the consolidated Skill's evaluations confirm equivalent performance to the individual Skills it replaces."
+API requests support a **maximum of 20 Skills per request** (2026-12-14; the earlier text said 8). As more Skills are simultaneously available, each Skill's `name` + `description` metadata competes for attention in the system prompt and recall accuracy degrades. Use the evaluation suite to measure recall accuracy as you add Skills, and stop adding once performance degrades. Use evaluation results, not intuition, to decide when to consolidate: "merge narrow Skills into a broader one only when the consolidated Skill's evaluations confirm equivalent performance to the individual Skills it replaces."
 
 ### Versioning and rollback policy
 
@@ -238,5 +252,7 @@ Core principle: "measure what matters" — establish checkable success definitio
 - https://platform.claude.com/docs/en/agents-and-tools/agent-skills/best-practices
 - https://platform.claude.com/docs/en/agents-and-tools/agent-skills/enterprise
 - https://developers.openai.com/blog/eval-skills
+- https://code.claude.com/docs/en/plugin-evals.md
 
 Fetched: 2026-08-05
+Re-verified 2026-12-14: https://code.claude.com/docs/en/plugin-evals.md, https://platform.claude.com/docs/en/agents-and-tools/agent-skills/best-practices.md, https://platform.claude.com/docs/en/agents-and-tools/agent-skills/enterprise.md, https://developers.openai.com/blog/eval-skills (codex exec --json / --output-schema methodology, 10-20 prompt CSV start: confirmed)

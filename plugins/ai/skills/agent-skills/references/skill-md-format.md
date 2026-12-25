@@ -46,7 +46,7 @@ Required fields are `name` and `description`. The `anthropics/skills` repo templ
 - Cannot contain XML tags
 - Must state both what the Skill does and when to use it
 
-Upload requirements for the Skills API additionally demand a top-level `SKILL.md`, a single common root directory across all files, a top-level directory name matching the `name` field (case/underscore insensitive), and a maximum uncompressed upload of 30 MB.
+Upload requirements for the Skills API additionally demand `SKILL.md` at the upload root (or at the top of a single enclosing folder) and a maximum uncompressed upload of 30 MB. The open Agent Skills spec (agentskills.io) further requires `name` to match the parent directory, not start/end with a hyphen, and contain no consecutive hyphens (`--`); `compatibility` is 1-500 chars; `metadata` is a string-to-string map; `allowed-tools` is experimental.
 
 ## Claude Code frontmatter field table
 
@@ -179,5 +179,7 @@ Avoid: `Helps with documents`, `Processes data`, `Does stuff with files`.
 - https://docs.claude.com/en/docs/agents-and-tools/agent-skills/best-practices
 - https://code.claude.com/docs/en/skills
 - https://github.com/anthropics/skills/blob/main/template/SKILL.md
+- https://agentskills.io/specification
 
 Fetched: 2026-08-05
+Re-verified 2026-12-14: https://platform.claude.com/docs/en/agents-and-tools/agent-skills/overview.md, https://code.claude.com/docs/en/skills.md, https://agentskills.io/specification

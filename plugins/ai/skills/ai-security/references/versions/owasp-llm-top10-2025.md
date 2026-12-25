@@ -84,10 +84,35 @@ An LLM operating without resource constraints, enabling denial-of-wallet (excess
 - LLM08 is the RAG-specific category most relevant to retrieval-augmented agent architectures.
 - When writing a NIST AI RMF-aligned report, OWASP categories are the engineering evidence under the RMF **Map** and **Measure** functions; see `../governance-frameworks.md`.
 
+## Successor: the 2026 edition (added 2026-12-14)
+
+> Source: https://genai.owasp.org/top-10-for-llm-applications-2026/
+
+The OWASP GenAI Security Project now also publishes an **LLM Top 10 for 2026** (page `datePublished` 2026-10-27, modified 2026-11-03). It **renumbers** the list, so always state which edition an `LLM0x` id belongs to:
+
+| 2026 id | Name | 2025 id it corresponds to |
+|---|---|---|
+| LLM01:2026 | Prompt Injection | LLM01 |
+| LLM02:2026 | Sensitive Information Disclosure | LLM02 |
+| LLM03:2026 | Excessive Agency | LLM06 |
+| LLM04:2026 | Supply Chain | LLM03 |
+| LLM05:2026 | Data and Model Poisoning | LLM04 |
+| LLM06:2026 | Unbounded Consumption | LLM10 |
+| LLM07:2026 | Misinformation | LLM09 |
+| LLM08:2026 | Hidden Context Exposure | new name; closest to LLM07 System Prompt Leakage (mapping is an inference, the landing page lists titles only) |
+| LLM09:2026 | Vector and Embedding Weaknesses | LLM08 |
+| LLM10:2026 | Improper Output Handling | LLM05 |
+
+The landing page did not state final/draft status and its download buttons still pointed at the 2025 PDF; per-risk text was not fetched. The 2025 content above remains the detailed reference; the ids used elsewhere in this skill (LLM01, LLM06, LLM07 ...) are **2025** ids. Separately, **OWASP Top 10 for Agentic Applications 2026** (`https://genai.owasp.org/top-10-for-agentic-applications-2026/`, announced 2025-12-09) lists ASI01 Agent Goal Hijack, ASI02 Tool Misuse and Exploitation, ASI03 Identity and Privilege Abuse, ASI04 Agentic Supply Chain Vulnerabilities, ASI05 Unexpected Code Execution (RCE), ASI06 Memory & Context Poisoning, ASI07 Insecure Inter-Agent Communication, ASI08 Cascading Failures, ASI09 Human-Agent Trust Exploitation, ASI10 Rogue Agents. Use it for multi-agent / memory-poisoning reviews that the LLM list covers only thinly.
+
 ## Sources
 
 - https://genai.owasp.org/resource/owasp-top-10-for-llm-applications-2025/
 - https://genai.owasp.org/llm-top-10/
 - https://owasp.org/www-project-top-10-for-large-language-model-applications/assets/PDF/OWASP-Top-10-for-LLMs-v2025.pdf
+- https://genai.owasp.org/top-10-for-llm-applications-2026/
+- https://genai.owasp.org/top-10-for-agentic-applications-2026/
+- https://genai.owasp.org/resource/owasp-top-10-for-agentic-applications-for-2026/
 
 Fetched: 2026-08-05
+Re-verified 2026-12-14: https://genai.owasp.org/llm-top-10/, https://genai.owasp.org/resource/owasp-top-10-for-llm-applications-2025/, https://genai.owasp.org/top-10-for-llm-applications-2026/, https://genai.owasp.org/top-10-for-agentic-applications-2026/, https://genai.owasp.org/resource/owasp-top-10-for-agentic-applications-for-2026/

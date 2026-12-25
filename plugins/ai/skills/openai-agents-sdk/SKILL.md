@@ -8,11 +8,11 @@ license: MIT
 
 Build agents with OpenAI's Agents SDK — the Python package `openai-agents` and the TypeScript/JavaScript package `@openai/agents`. Both ship the same primitives: **Agents**, **Tools**, **Handoffs**, **Guardrails**, **Runner**, **Sessions**, **Tracing**.
 
-Corpus fetched 2026-08-05 against `openai.github.io/openai-agents-python`, `openai.github.io/openai-agents-js`, the `github.com/openai` SDK repos, and two `developers.openai.com` platform guides. Python `pyproject.toml` on `main` pinned **0.19.4** that day; version-gated behavior lives in `references/versions/python-0.19.md`.
+Corpus fetched 2026-08-05 against `openai.github.io/openai-agents-python`, `openai.github.io/openai-agents-js`, the `github.com/openai` SDK repos, and two `developers.openai.com` platform guides. Python `pyproject.toml` on `main` pinned **0.19.4** that day and **0.27.0** on 2026-12-14 (stable release v0.27.0 dated Dec 9; JS stable 0.23.2, Dec 9); version-gated behavior lives in `references/versions/python-0.19.md` (now carrying the 0.27 baseline). GitHub also lists **v1.0.0-alpha.x pre-releases** of the Python SDK (Codex-based harness, `openai_agents` package, no default `max_turns`) — pre-release only; do not apply them to the stable `agents` API documented here.
 
 ## Answering rules
 
-Always establish **Python or TypeScript** before writing code. The SDKs are conceptually identical and lexically different (`output_type` vs `outputType`, `as_tool()` vs `asTool()`, `Runner.run_sync()` has no JS equivalent), and they are **not at feature parity** — Python has the STT→agent→TTS `VoicePipeline` and server-only WebSocket realtime; JS has browser WebRTC realtime, sandbox agents, and tool-level guardrails.
+Always establish **Python or TypeScript** before writing code. The SDKs are conceptually identical and lexically different (`output_type` vs `outputType`, `as_tool()` vs `asTool()`, `Runner.run_sync()` has no JS equivalent), and they are **not at feature parity** — Python has the STT→agent→TTS `VoicePipeline` and server-only WebSocket realtime; JS has browser WebRTC realtime. Sandbox agents and tool guardrails are now documented in both SDKs.
 
 Always assume the **Responses API** (`OpenAIResponsesModel`) unless the user names a non-OpenAI provider. Hosted tools, deferred tool loading, `outputSchema` on JS function tools, `allowedCallers`, `conversationId`/`previousResponseId`, and stored prompts are Responses-only; Chat Completions is the compatibility fallback, not the default.
 
@@ -33,7 +33,7 @@ pip install openai-agents
 export OPENAI_API_KEY=sk-...
 ```
 
-Python extras: `openai-agents[voice]` (STT/TTS pipeline), `[redis]` (RedisSession), `[litellm]` and `[any-llm]` (non-OpenAI models).
+Python extras: `openai-agents[voice]` (STT/TTS pipeline), `[redis]` (RedisSession), `[mongodb]`, `[dapr]`, `[sqlalchemy]`, `[encrypt]`, `[litellm]` and `[any-llm]` (non-OpenAI models), plus sandbox-provider extras (`[docker]`, `[e2b]`, `[modal]`, `[daytona]`, `[blaxel]`, `[cloudflare]`, `[vercel]`, `[s3]`, `[temporal]`). Core now requires `openai>=3.0.0,<4`.
 
 ```bash
 # TypeScript — Node.js 22+, Deno, Bun; Cloudflare Workers experimental (needs nodejs_compat)
@@ -68,7 +68,7 @@ Python `Agent` is a dataclass generic on context (`Agent[UserContext]`); TS `Age
 | `instructions` | `None` / required in TS | string **or** `(run_context, agent) -> str`, sync or async |
 | `handoff_description` / `handoffDescription` | `None` | shown to the LLM when this agent is a handoff target |
 | `handoffs` | `[]` | `Agent` or `Handoff` objects |
-| `model` | `None` | unset → `"gpt-5.4-mini"` with `reasoning.effort="none"`, `verbosity="low"` |
+| `model` | `None` | unset → `"gpt-5.6-luna"` with `reasoning.effort="none"`, `verbosity="low"` (docs 2026-12-14; was `gpt-5.4-mini`); override with `OPENAI_DEFAULT_MODEL` e.g. `gpt-6.2-sol` |
 | `model_settings` / `modelSettings` | – | temperature, `tool_choice`, `parallel_tool_calls`, … |
 | `tools` | `[]` | function, hosted, built-in, agents-as-tools |
 | `mcp_servers` / `mcpServers`, `mcp_config` / `mcpConfig` | `[]` | see MCP below |
@@ -99,7 +99,7 @@ def get_weather(city: str) -> str:
 
 Name defaults to the function name (`name_override`), description to the docstring (`use_docstring_info=False` to disable). Signature parsing builds a Pydantic model from type annotations; Google/Sphinx/NumPy docstrings auto-detect; `Field(...)` adds per-argument constraints. Sync or async; an optional first `RunContextWrapper` parameter injects context. Key options: `failure_error_function` (error text sent to the model; `None` re-raises), `timeout=` with `timeout_behavior`/`timeout_error_function`, `defer_loading=True`, `allowed_callers=["programmatic"]`, `needs_approval`.
 
-> Unverified: whether `@function_tool` still exists alongside `@tool` as a separate, more configurable decorator. The corpus shows `@tool` in every current Python doc page but could not confirm the alias against the package source. If a user's code uses `@function_tool`, do not tell them it is removed — check their installed version.
+> The 2026-12-14 tools page says `@tool` (or `@function_tool`) behave the same, but every import shown is `from agents.decorators import tool`; a top-level `function_tool` import is not shown (unverified). If a user's code uses `@function_tool`, do not tell them it is removed — check their installed version.
 
 **TypeScript function tools** — `tool()` with a Zod v4 schema:
 
@@ -174,7 +174,7 @@ Code-driven orchestration buys determinism: classify with a structured output th
 
 ## Guardrails
 
-Three kinds. Input guardrails run on the initial user input, for the **first** agent only. Output guardrails run on the final output, for the **last** agent only. Tool guardrails (JS) run on **every** invocation of a `tool()`-defined function tool, regardless of position.
+Three kinds. Input guardrails run on the initial user input, for the **first** agent only. Output guardrails run on the final output, for the **last** agent only. Tool guardrails run on **every** invocation of a function tool, regardless of position (JS `tool({ inputGuardrails, outputGuardrails })`; the Python guardrails page now also documents tool guardrails, incl. `tool_input_guardrails`/`tool_output_guardrails` on local MCP servers and `ToolExecutionConfig(pre_approval_tool_input_guardrails=True)`).
 
 ```python
 @input_guardrail
@@ -295,7 +295,7 @@ Sources: https://openai.github.io/openai-agents-python/sessions/encrypted_sessio
 - `references/encryption.md` — session/RunState storage (`EncryptedSession`), tracing egress, transport, PQ status, actions and sources
 - `references/context-and-structured-outputs.md` — context objects, structured-output schema rules and limits
 - `references/realtime-and-voice.md` — realtime agents (Python/JS transports, ephemeral tokens) and the Python voice pipeline
-- `references/versions/python-0.19.md` — pinned dependency floors, model defaults, and feature gates observed on `main` at 0.19.4
+- `references/versions/python-0.19.md` — pinned dependency floors, model defaults, and feature gates (0.19.4 on 2026-08-05; re-verified at 0.27.0 on 2026-12-14)
 
 ## Diagnostic scripts
 
@@ -344,5 +344,8 @@ Sources: https://openai.github.io/openai-agents-python/sessions/encrypted_sessio
 - https://raw.githubusercontent.com/openai/openai-agents-js/main/docs/src/content/docs/guides/voice-agents/quickstart.mdx
 - https://developers.openai.com/api/docs/guides/structured-outputs
 - https://developers.openai.com/api/docs/guides/conversation-state
+- https://github.com/openai/openai-agents-python/releases
+- https://github.com/openai/openai-agents-js/releases
 
 Fetched: 2026-08-05
+Re-verified 2026-12-14: https://raw.githubusercontent.com/openai/openai-agents-python/main/pyproject.toml, https://github.com/openai/openai-agents-python/releases, https://github.com/openai/openai-agents-js/releases, https://openai.github.io/openai-agents-python/ (index, /models/, /quickstart/, /running_agents/, /tools/, /sessions/, /mcp/, /tracing/, /guardrails/, /handoffs/, /streaming/, /realtime/quickstart/), https://raw.githubusercontent.com/openai/openai-agents-js/main/docs/src/content/docs/guides/ (quickstart.mdx, running-agents.mdx, agents.mdx, models.mdx), https://openai.github.io/openai-agents-js/

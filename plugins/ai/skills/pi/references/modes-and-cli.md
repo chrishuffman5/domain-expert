@@ -20,7 +20,7 @@ Slash commands:
 | `/fork` | New session from an earlier message |
 | `/compact [prompt]` | Summarize older messages, optional focus instructions |
 | `/export [file]` | Export to HTML/JSONL |
-| `/share` | Upload as a private GitHub gist |
+| `/share` | Upload (Radius artifact if signed in, else private GitHub gist) |
 | `/trust` | Save the project trust decision |
 
 Also documented on the sessions page: `/resume`, `/clone`, `/name <name>`.
@@ -91,7 +91,7 @@ Documented commands:
 {"type": "prompt", "message": "Hello!", "images": []}
 {"type": "get_state"}
 {"type": "bash", "command": "ls -la", "id": "req-1"}
-{"type": "set_model", "provider": "anthropic", "modelId": "claude-sonnet-4-20250514"}
+{"type": "set_model", "provider": "anthropic", "modelId": "claude-haiku-5-5"}
 ```
 
 `get_state` returns model info, thinking level, streaming status, and context metrics. A `bash` response carries `output`, `exitCode`, `cancelled`, and `truncated` — always check `truncated` before treating output as complete, and `cancelled` before treating a non-zero exit as a failure.
@@ -215,5 +215,8 @@ For unattended runs, combine `-na` (ignore project-local extensions/settings) wi
 - https://pi.dev/docs/latest/sessions
 - https://pi.dev/docs/latest/prompt-templates
 - https://pi.dev/docs/latest/themes
+- https://docs.pi.dev/latest/cli
+- https://docs.pi.dev/latest/rpc
 
 Fetched: 2026-08-05
+Re-verified 2026-12-14: https://docs.pi.dev/latest/cli (flags -p/--print, --mode text|json|rpc, -nc, -a/-na, --tools/-xt/-nbt/-nt, --no-extensions/skills/prompt-templates/themes, --models, --thinking, --fork, --session-dir, --no-session: confirmed present; new: --no-mcp, --tui-mode, pi auth/pi mcp commands, --tools +name/-name), /json, /rpc. RPC command set and the SDK API surface were not re-diffed

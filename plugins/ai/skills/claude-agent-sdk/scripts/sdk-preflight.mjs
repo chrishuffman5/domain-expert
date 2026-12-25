@@ -3,7 +3,7 @@
  * Claude Agent SDK preflight — READ ONLY.
  *
  * Reports, without making any network call or writing any file:
- *   1. Node / Python runtime versions vs the documented SDK minimums (Node 18+, Python 3.10+).
+ *   1. Node / Python runtime versions vs the documented SDK minimums (Node 18.14+, Python 3.10+).
  *   2. Which authentication / provider environment variables are set (values are masked).
  *   3. Whether an Agent SDK package and a resolvable `claude` binary are present.
  *   4. The session transcript directory the SDK will use for THIS cwd, and how many
@@ -47,12 +47,12 @@ function mask(value) {
 }
 
 /* 1. Runtimes ------------------------------------------------------------- */
-console.log(section("Runtimes (SDK minimums: Node 18+, Python 3.10+)"));
+console.log(section("Runtimes (SDK minimums: Node 18.14+, Python 3.10+)"));
 
-const nodeMajor = Number(process.versions.node.split(".")[0]);
-console.log(nodeMajor >= 18
+const [nodeMajor, nodeMinor] = process.versions.node.split(".").map(Number);
+console.log(nodeMajor > 18 || (nodeMajor === 18 && nodeMinor >= 14)
   ? ok(`Node ${process.versions.node}`)
-  : warn(`Node ${process.versions.node} — TypeScript Agent SDK requires Node 18+`));
+  : warn(`Node ${process.versions.node} — TypeScript Agent SDK requires Node 18.14+`));
 
 const pyOut = tryExec("python3", ["--version"]) ?? tryExec("python", ["--version"]);
 if (!pyOut) {
@@ -161,7 +161,7 @@ for (const v of set) console.log(info(`${v}=${process.env[v]}`));
 console.log("\nPreflight complete. Nothing was written and no network request was made.\n");
 
 /* ## Sources
- * - https://code.claude.com/docs/en/agent-sdk/quickstart   (Node 18+/Python 3.10+, ANTHROPIC_API_KEY,
+ * - https://code.claude.com/docs/en/agent-sdk/quickstart   (Node 18.14+/Python 3.10+, ANTHROPIC_API_KEY,
  *   no .env loading, provider env vars, bundled-binary caveats)
  * - https://code.claude.com/docs/en/agent-sdk/sessions     (~/.claude/projects/<encoded-cwd>/*.jsonl,
  *   CLAUDE_CONFIG_DIR, non-alphanumeric → "-", continue vs resume)
@@ -175,4 +175,5 @@ console.log("\nPreflight complete. Nothing was written and no network request wa
  * - https://code.claude.com/docs/en/agent-sdk/cost-tracking (ENABLE_PROMPT_CACHING_1H)
  *
  * Fetched: 2026-08-05
+ * Re-verified 2026-12-14: https://code.claude.com/docs/en/agent-sdk/quickstart, https://code.claude.com/docs/en/agent-sdk/hosting (Node 18.14+ minimum)
  */

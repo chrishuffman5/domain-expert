@@ -42,6 +42,8 @@ uv add "mcp[cli]"
 touch weather.py
 ```
 
+SDK status (GitHub releases, checked 2026-12-14): Python `mcp` 2.x is the current line (v2.0.0 on 28 Jul added 2026-07-28 support and also serves earlier revisions; v2.3.0 latest seen) - `FastMCP` was renamed `MCPServer`, importing `mcp.server.fastmcp` fails with a pointer to the migration guide; 1.x is security-fix-only (pin `mcp>=1.28,<2` to stay). TypeScript is the split v2 packages (`@modelcontextprotocol/server`, `client`, `core`; 2.5.0 latest seen): `registerTool` results with `structuredContent` and no `content` now get an auto text block, and `x-mcp-header` on `number` params is rejected (use `z.int()`).
+
 ```python
 from typing import Any
 from mcp.server import MCPServer
@@ -191,5 +193,8 @@ Reference server implementations: https://github.com/modelcontextprotocol/server
 - https://github.com/modelcontextprotocol/inspector
 - https://github.com/modelcontextprotocol/servers
 - https://java.sdk.modelcontextprotocol.io/
+- https://github.com/modelcontextprotocol/python-sdk/releases
+- https://github.com/modelcontextprotocol/typescript-sdk/releases
 
 Fetched: 2026-08-05
+Re-verified 2026-12-14: https://github.com/modelcontextprotocol/python-sdk/releases, https://github.com/modelcontextprotocol/typescript-sdk/releases

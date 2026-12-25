@@ -80,7 +80,7 @@ Returns the (possibly modified) tool result.
 ```python
 my_agent = LlmAgent(
     name="MyAgent",
-    model="gemini-2.0-flash",
+    model="gemini-flash-latest",
     instruction="Be helpful.",
     before_model_callback=my_before_model_logic,
     after_tool_callback=my_after_tool_logic
@@ -126,3 +126,4 @@ Consequences, state them rather than guessing:
 - https://adk.dev/runtime/
 
 Fetched: 2026-08-05
+Re-verified 2026-12-14: https://aistudio.google.com/docs/models (gemini-2.0-flash is listed as shut down; gemini-flash-latest is the current Flash alias)

@@ -69,3 +69,4 @@ Complementary curation guidance from context engineering (see `context-engineeri
 - https://www.anthropic.com/engineering/building-effective-agents
 
 Fetched: 2026-08-05
+Re-verified 2026-12-14: https://www.anthropic.com/engineering/building-effective-agents (workflow/agent definitions, augmented LLM, five patterns, three principles, ACI: confirmed; the page now carries the note "Much of the tooling landscape described in this post has changed since December 2024" and points to Managed Agents docs as the current approach; original date 2024-12-19)

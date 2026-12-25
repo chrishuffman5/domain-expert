@@ -4,7 +4,7 @@ Read this when a single agent is not enough: coordinating subagents, choosing an
 
 ## Why separate context windows at all
 
-> Source: https://claude.com/blog/a-harness-for-every-task-dynamic-workflows-in-claude-code
+> Source: https://claude.com/blog/a-harness-for-every-task-dynamic-workflows-in-claude-code (308-redirects to https://claude.dev/blog/a-harness-for-every-task-dynamic-workflows-in-claude-code/; post dated 2026-06-02, feature released "last week" per the post, no "research preview" label)
 
 Three failure modes appear when everything runs in one context window. Diagnose which one you are actually hitting before splitting — if none apply, splitting only costs tokens:
 
@@ -85,9 +85,10 @@ Security-relevant behavior worth designing around: every subagent's final report
 
 ## Sources
 
-- https://claude.com/blog/a-harness-for-every-task-dynamic-workflows-in-claude-code
+- https://claude.com/blog/a-harness-for-every-task-dynamic-workflows-in-claude-code (now https://claude.dev/blog/a-harness-for-every-task-dynamic-workflows-in-claude-code/)
 - https://developers.openai.com/api/docs/guides/agents/orchestration
 - https://developers.openai.com/api/docs/guides/agents
 - https://code.claude.com/docs/en/sub-agents.md
 
 Fetched: 2026-08-05
+Re-verified 2026-12-14: https://claude.dev/blog/a-harness-for-every-task-dynamic-workflows-in-claude-code/ (the six patterns, three failure modes, `agent()`/`parallel()`/`pipeline()` with `model`: opus|sonnet|haiku and `isolation`: worktree|remote, token-cost warning, worktree advice: confirmed; the post does not discuss report scanning), https://code.claude.com/docs/en/sub-agents.md (report scanning: backslash insertion and the `[harness: subagent output matched instruction-shaped pattern(s):` marker line: confirmed; frontmatter fields confirmed; also new: nesting depth 3 by default via `CLAUDE_CODE_MAX_SUBAGENT_SPAWN_DEPTH`, at least 20 concurrent subagents via `CLAUDE_CODE_MAX_CONCURRENT_SUBAGENTS`, `model` also accepts `fable`, `permissionMode` includes `auto` and `manual`), https://developers.openai.com/api/docs/guides/agents/orchestration (handoffs vs `as_tool` manager pattern, "materially improve capability isolation, policy isolation, prompt clarity, or trace legibility": confirmed)

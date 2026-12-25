@@ -13,10 +13,10 @@ Cloud Agents "operate in isolated virtual machines with full development environ
 | Surface | How |
 |---|---|
 | Cursor Desktop | Select "Cloud" in the agent input dropdown |
-| Web | `cursor.com/agents`, on any device |
+| Web | the Grok Build/Cursor web app (previously `cursor.com/agents`), on any device |
 | Mobile | Cursor iOS app, or a Progressive Web App on Android |
 | Version control | Comment `@cursor` on a GitHub/Bitbucket PR or issue |
-| Team tools | `@cursor` command in Slack or Linear |
+| Team tools | `@Build` in Slack, Microsoft Teams, or Linear; `@build` on Bitbucket PRs |
 | Programmatic | API |
 | Scheduled | Automations |
 | CLI | Prefix a prompt with `&` to hand off to a cloud agent |
@@ -34,7 +34,7 @@ Cloud Agents "operate in isolated virtual machines with full development environ
 
 **Pricing:** "Cloud Agents are charged at API pricing for the selected model." Token costs scale with the selected context window; users set a spend limit on first activation.
 
-Cloud agents do **not** support multi-root workspaces (see `rules-and-context.md`) and run command-based hooks only (see `hooks.md`).
+Since 2026-12-07 cloud agents are **multiplayer**: on Slack/Teams/Linear/GitHub/Jira they run under team-owned service accounts, teammates on the same Cursor team can steer a running agent (using their own auth, attribution and billing), and personal secrets, files and skills are no longer loaded (enable Team Followups in Cloud Agents settings). They can also run multi-repo environments, on Ubuntu or Windows, and on Self-Hosted Machines. Cloud agents do **not** support multi-root *workspaces* (see `rules-and-context.md`) and run command-based hooks only (see `hooks.md`). Plan gate: Premium and above (see `models-and-pricing.md`).
 
 ## Environment setup: `.cursor/environment.json`
 
@@ -42,7 +42,7 @@ Cloud agents do **not** support multi-root workspaces (see `rules-and-context.md
 
 Cloud agents run on isolated Ubuntu VMs. Two setup paths:
 
-1. **Agent-driven setup (recommended)** — Cursor auto-configures the environment in under 10 minutes by inspecting the repo and its dependencies, saving the result to `.cursor/environment.json`.
+1. **Agent-driven setup (recommended)** — Cursor/Grok Build auto-configures the environment in under 10 minutes by inspecting the repo and its dependencies, saving the result to `.cursor/environment.json`.
 2. **Manual Dockerfile** — for specific system dependencies, compiler versions, or custom OS images; reference the Dockerfile from `environment.json`.
 
 Schema sections:
@@ -50,7 +50,9 @@ Schema sections:
 | Section | Purpose |
 |---|---|
 | `build` | `{ "dockerfile": "<relative path within .cursor>", "context": ".." }` |
-| `install` | Script run **once per Build** to install dependencies |
+| `baseInstall` | (beta, rolling out) long-lived system packages/toolchains, runs before `install` in each full Build |
+| `install` | Script run **once per Build** (formerly the "update script") to install dependencies |
+| `image` / `clone` / `repositoryDependencies` | Base image, clone options (default `--depth=50 --no-tags`), extra repos given git access |
 | `start` | Command run **every time the agent boots** (e.g. `sudo service docker start`) |
 | `terminals` | Processes kept alive during the agent run, in shared tmux sessions |
 | `snapshot` | Reference a pre-built environment snapshot by ID |
@@ -64,7 +66,7 @@ Schema sections:
 
 `install` **must be idempotent** — it may run against previously-prepared disk state. Do not put long-running processes, databases, Docker, or dev servers in `install`; those belong in `start` (one-shot boot commands) or `terminals` (persistent runtime services).
 
-**Resolution priority:** `.cursor/environment.json` in the repo → personal saved environment → team saved environment. A committed file therefore always wins over dashboard-saved environments.
+**Resolution order (first match wins):** personal saved environment → team saved environment → `.cursor/environment.json` in the repo (single-repo runs only; Self-Hosted Machine runs never read it). **This reverses the August guidance** — a committed file no longer overrides dashboard-saved environments.
 
 ## Secrets
 
@@ -87,9 +89,11 @@ Secrets are stored via the Cursor dashboard's **Secrets tab**, not in the repo.
 
 These three are the documented paths to reach a private origin from a cloud agent. There is no documented VPC-peering or on-prem option (see `enterprise-and-privacy.md`).
 
-## Cursor CLI
+## Cursor CLI (`agent`) and the `grok` TUI
 
-> Source: https://cursor.com/docs/cli/overview
+> Source: https://cursor.com/docs/cli/overview (now redirects to the Grok Build Terminal UI docs, https://docs.grok.com/build/overview)
+
+The installer at `cursor.com/install` (checked 2026-12-14, build 2026.12.10) still installs `agent` as the primary command and `cursor-agent` as the legacy name. The Grok Build docs describe a separate Terminal UI binary, `grok`: install `curl -fsSL https://x.ai/cli/unified/install.sh | bash`; sign in via browser, `grok login --device-auth`, or `XAI_API_KEY`; headless `grok -p "..."` with `--output-format plain|json|streaming-json`, `-m`, `-r/--resume`, `-c/--continue`, `--always-approve`; ACP via `grok agent stdio`; config `~/.grok/config.toml`; modes cycle Agent → Plan → Ask → Auto → Always-approve with Shift+Tab. The `agent` flag tables below were last verified 2026-08-05 and could not be re-checked because the docs moved.
 
 Installation:
 
@@ -176,5 +180,13 @@ Also unconfirmed: the exact GitHub PR-comment agent syntax beyond an `@cursor` m
 - https://cursor.com/docs/cli/overview
 - https://cursor.com/docs/cli/using.md
 - https://cursor.com/docs/cli/headless.md
+- https://docs.grok.com/build/agents-window/cloud-agent
+- https://docs.grok.com/build/agents-window/cloud-agent/setup
+- https://docs.grok.com/build/agents-window/cloud-agent/configuration-in-code
+- https://docs.grok.com/build/overview
+- https://docs.grok.com/build/cli/headless-scripting
+- https://cursor.com/install
+- https://cursor.com/changelog
 
 Fetched: 2026-08-05
+Re-verified 2026-12-14: the six URLs above plus cursor.com/changelog (2026-12-07 multiplayer post). Secrets (AWS IAM role, TOTP) and Tailscale/Cloudflare/Docker networking text not re-confirmed line by line (setup page confirms fuse-overlayfs + iptables-legacy and Tailscale/Cloudflare Tunnel pointers)

@@ -120,7 +120,7 @@ Hooks are the only way to make something happen deterministically every time. Co
 
 Handler types: `command`, `http`, `mcp_tool`, `prompt`, `agent`. Exit code 0 = success (stdout parsed as JSON output), **2 = blocking error** (stderr shown to Claude), anything else = non-blocking.
 
-Only some events are blockable — `PreToolUse`, `PermissionRequest`, `UserPromptSubmit`, `UserPromptExpansion`, `Stop`/`SubagentStop`, `PreCompact`, `ConfigChange` (except `policy_settings`), `TaskCreated`/`TaskCompleted`, `TeammateIdle`, `PostToolBatch`, `Elicitation*`, `WorktreeCreate`. `PostToolUse` and friends are informational: the tool already ran.
+Only some events are blockable — `PreToolUse`, `PermissionRequest`, `UserPromptSubmit`, `UserPromptExpansion`, `Stop`/`SubagentStop`, `PreCompact`, `ConfigChange` (except `policy_settings`), `TaskCreated`/`TaskCompleted`, `TeammateIdle`, `PostToolBatch`, `Elicitation*`, `WorktreeCreate`, `PreSkillShellCommand`, `PreModelSwitch`. `PostToolUse` and friends are informational: the tool already ran.
 
 Debug with `/hooks` (read-only browser showing matcher, handler, and source) and `CLAUDE_CODE_DEBUG=1`.
 
@@ -211,6 +211,10 @@ Fail CI on harness misconfiguration by inspecting the `system/init` stream event
 GitHub Actions: `/install-github-app` for setup, then `anthropics/claude-code-action@v1`. In v1 the beta inputs collapsed into `claude_args` raw CLI passthrough (`mode` removed, `direct_prompt`→`prompt`, `allowed_tools`→`claude_args: --allowedTools`, and so on). `prompt` accepts a skill invocation like `/plugin-name:skill-name`.
 
 Read `references/headless-ci-enterprise.md` for the full flag/pattern set, stream events, the Actions parameter list, and Bedrock/Vertex-via-Actions OIDC wiring.
+
+## Model aliases
+
+On the Anthropic API as of 2026-12-14: `opus` = Opus 5.5 (`claude-opus-5-5`), `sonnet` = Sonnet 5.5, `haiku` = Haiku 5.5, `fable` = Fable 5.2 (`claude-fable-5-2`), `best` = `opus`, `opusplan` = opus in plan mode then sonnet. Fable, Sonnet 5+, Haiku 5.5 and Opus 4.7+ use a 1M window by default. On Bedrock/Vertex/Foundry the `sonnet`/`haiku` aliases lag (see below), so pin them. Aliases move over time; pin a full ID or `ANTHROPIC_DEFAULT_*_MODEL` for reproducibility. Provider-specific defaults are in `references/headless-ci-enterprise.md`.
 
 ## Enterprise deployment
 
@@ -310,6 +314,8 @@ Last verified 2026-12-05. Read `references/encryption.md` for storage and transp
 - https://code.claude.com/docs/en/sandboxing.md
 - https://code.claude.com/docs/en/memory.md
 - https://code.claude.com/docs/en/commands.md
+- https://code.claude.com/docs/en/model-config.md
 - https://code.claude.com/docs/en/monitoring-usage.md
 
 Fetched: 2026-08-05
+Re-verified 2026-12-14: https://code.claude.com/docs/en/hooks.md, https://code.claude.com/docs/en/permission-modes.md, https://code.claude.com/docs/en/model-config.md, https://raw.githubusercontent.com/anthropics/claude-code/main/CHANGELOG.md

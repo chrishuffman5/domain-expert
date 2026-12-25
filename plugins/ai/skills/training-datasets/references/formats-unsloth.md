@@ -136,3 +136,4 @@ Approach: use a local LLM (example given: Llama 3.3 70B) or a hosted model (exam
 - https://unsloth.ai/docs/get-started/fine-tuning-llms-guide/datasets-guide
 
 Fetched: 2026-08-05
+Re-verified 2026-12-14: https://unsloth.ai/docs/get-started/fine-tuning-llms-guide/datasets-guide (Alpaca/ShareGPT/ChatML formats, standardize_sharegpt, get_chat_template names, >=100 rows minimum / >1000 preferable confirmed; page now also promotes Unsloth Data Recipes for building datasets from PDFs/CSVs; standardize_data_formats not mentioned on the page; https://unsloth.ai/docs/basics/chat-templates not re-fetched)

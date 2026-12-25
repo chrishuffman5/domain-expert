@@ -102,7 +102,7 @@ Microsoft's own framework:
 
 OpenRouter's documented value proposition is **provider abstraction and routing flexibility, not necessarily lower cost**. Default routing load-balances toward lowest price across whichever hosts serve a model, with configurable sort by price/throughput/latency, quantization filters, and ZDR / data-collection-deny constraints for compliance-sensitive routing.
 
-**BYOK is the lever** for "single-vendor pricing plus the routing, fallback, and observability layer": you pay the underlying provider's own rate plus **5%** (waived under 1M requests/month), instead of the marked-up shared-capacity rate.
+**BYOK is the lever** for "single-vendor pricing plus the routing, fallback, and observability layer": you pay the underlying provider's own rate plus **5%** (free allowance is now plan-based, measured in list-price inference cost - pay-as-you-go $25,000/month, per OpenRouter's BYOK page re-fetched 2026-12-14; the earlier snapshot said 1M requests/month), instead of the marked-up shared-capacity rate.
 
 What an aggregator gives that a cloud cannot: cross-vendor failover, per-request model selection, one usage and cost surface across vendors, and quantization/retention filters as request parameters.
 
@@ -150,3 +150,4 @@ Sonnet 5's introductory rate expires **2026-08-31** — model anything past that
 - https://openrouter.ai/docs/use-cases/byok
 
 Fetched: 2026-08-05
+Re-verified 2026-12-14: https://openrouter.ai/docs/use-cases/byok (BYOK line only); other sections of this file not re-verified - see bedrock.md / vertex-ai.md / azure-foundry.md for refreshed Claude facts (10% regional premium on Bedrock and Google re-confirmed; Bedrock global ~10% cheaper re-confirmed on AWS cross-region page)

@@ -20,7 +20,7 @@ Read this when you are pinning a model id, checking where an alias points, upgra
 
 Changelog entry for Jev 1.14 (the page's only entry): better multilingual support; new Box question type (needs 1.14); images in `state`, `instructions` or `criteria`; long-context header.
 
-- No newer model was found: models.md, changelog.md, llms.txt and the blog index list nothing past `jev-1.14.0` as of 2026-11-13. That is absence from fetched pages, not a vendor statement.
+- No newer model was found (re-checked 2026-12-14 on models.md, changelog.md, llms.txt and the blog index: still nothing past `jev-1.14.0`, no 1.15, no published deprecation policy or pricing change): models.md, changelog.md, llms.txt and the blog index list nothing past `jev-1.14.0` as of 2026-11-13. That is absence from fetched pages, not a vendor statement.
 - Audio and video input are not supported on either version.
 
 ## Aliases
@@ -59,7 +59,8 @@ Changelog entry for Jev 1.14 (the page's only entry): better multilingual suppor
 
 | Version | Date (PyPI UTC) | Change |
 |---|---|---|
-| **0.7.5** | 2026-10-14 | **zstd request compression ON by default** ("non-official APIs may not support it yet"); `Image` assets from bytes, path, base64 or PIL; `Box` questions and answers; `attach_assets`. |
+| **0.7.6** | 2026-11-25 | Bug fix: non-finite numbers in question models serialized as strings. PyPI metadata now requires Python ≥ 3.11 (0.7.5 and earlier declared ≥ 3.10). |
+| 0.7.5 | 2026-10-14 | **zstd request compression ON by default** ("non-official APIs may not support it yet"); `Image` assets from bytes, path, base64 or PIL; `Box` questions and answers; `attach_assets`. |
 | 0.7.4 | 2026-10-09 | Non-finite numbers serialized as strings instead of invalid JSON. |
 | 0.7.3 | 2026-10-09 | Async crash with `truststore<=0.10.4` fixed; pooled connections kept alive 30 s. |
 | 0.7.2 | 2026-09-26 | `http2` extra. |
@@ -68,7 +69,7 @@ Changelog entry for Jev 1.14 (the page's only entry): better multilingual suppor
 | 0.6.0 | 2026-09-15 | **Breaking**: `Score.criteria` is an ordered sequence, not an int-keyed dict. |
 | 0.5.7 | 2026-09-11 | First public release (changelog says 09-14 and GitHub 09-12; PyPI upload time wins). |
 
-Python ≥ 3.10. Extras: `http2`, `pil`, `zstd` (install `typesafe-sdk[zstd]` on Python < 3.14).
+Python ≥ 3.11 for 0.7.6 (≥ 3.10 earlier). Extras: `http2`, `pil`, `zstd` (install `typesafe-sdk[zstd]` on Python < 3.14).
 
 ## JS SDK `@typesafe-ai/sdk`
 
@@ -94,6 +95,7 @@ TypeSafe's own `typesafe-ai/skills` repo shipped "Release v0.6.2" on 2026-10-23,
 ## Sources
 - https://docs.typesafe.ai/models.md
 - https://docs.typesafe.ai/changelog.md
+- https://typesafe.ai/blog
 - https://docs.typesafe.ai/llms.txt
 - https://docs.typesafe.ai/model-jaggedness.md
 - https://docs.typesafe.ai/model-jaggedness/jev-1.14.md (404)
@@ -108,3 +110,4 @@ TypeSafe's own `typesafe-ai/skills` repo shipped "Release v0.6.2" on 2026-10-23,
 - https://github.com/typesafe-ai/skills/commits/main
 
 Fetched: 2026-11-13
+Re-verified 2026-12-14: https://docs.typesafe.ai/models.md, https://docs.typesafe.ai/changelog.md, https://docs.typesafe.ai/llms.txt, https://typesafe.ai/blog, https://pypi.org/pypi/typesafe-sdk/json, https://registry.npmjs.org/@typesafe-ai/sdk, https://docs.typesafe.ai/sdk/python/changelog.md, https://developers.cloudflare.com/ai/models/typesafe/jev/ and .../jev-1.14.0/, https://openrouter.ai/blog/insights/what-is-jev/, https://vercel.com/docs/ai-gateway/sdks-and-apis/typesafe (all consistent with prior text)

@@ -1,6 +1,8 @@
 # Claude Code Bash Sandbox — Full Configuration Reference
 
-Read this before writing any `sandbox.*` settings block. All facts as of 2026-08-05.
+Read this before writing any `sandbox.*` settings block. Facts as of 2026-08-05, re-verified 2026-12-14 against the restructured docs (`sandboxing` overview, `sandbox-setup`, `sandbox-reference`, `sandbox-admin-config`, `sandbox-troubleshooting`).
+
+**New framing (2026-12-14):** the official docs now state "Bash sandboxing isn't a security boundary" — anyone who can choose the commands Claude runs (e.g. via a malicious repository) can get around it, for example by having Claude rerun a command outside the sandbox. It is a guard against mistakes and a prompt-reducer; for a hard boundary around Claude Code itself use a container, VM or sandbox-runtime. Sandboxing is off until turned on.
 
 ## Platform support and prerequisites
 
@@ -36,9 +38,9 @@ then `sudo systemctl reload apparmor`.
 
 > Source: https://code.claude.com/docs/en/sandboxing
 
-`/sandbox` opens a panel with **Mode**, **Overrides** (`allowUnsandboxedCommands`), **Config** (resolved settings), plus a **Dependencies** tab on Linux when a package is missing. Selecting a mode writes to `.claude/settings.local.json` (project-local). For all projects, set `sandbox.enabled: true` in `~/.claude/settings.json`; for org-wide, use managed settings.
+`/sandbox` opens a panel with **Mode** (labels: "Sandbox commands, with regular permissions" = default, "Sandbox commands, with auto-allow", "No sandbox"), **Overrides** (Strict sandbox mode = `allowUnsandboxedCommands: false`), **Config** (resolved settings, incl. a **Writes denied** row), plus a **Dependencies** tab when a package is missing (when only that tab shows, or `/status` lists `Sandbox not running` (v2.1.327+), the sandbox failed to start and commands run unsandboxed). Selecting a mode writes to `.claude/settings.local.json` (project-local). For all projects, set `sandbox.enabled: true` in `~/.claude/settings.json`; for org-wide, use managed settings.
 
-- **Auto-allow mode** — sandboxable commands run auto-approved. Non-sandboxable commands (e.g. needing a non-allowed host) fall back to the regular permission flow. Still enforced in auto-allow: explicit deny rules; `rm`/`rmdir` against `/`, home, or critical paths still prompts (classifier routing in auto mode requires v2.1.218+); content-scoped ask rules such as `Bash(git push *)` still prompt. A bare `Bash` or `Bash(*)` ask rule is skipped for sandboxed commands, except in plan mode where it still prompts (v2.1.212+).
+- **Auto-allow mode** (`sandbox.autoAllowBashIfSandboxed: true`; regular permissions is the default) — most sandboxed Bash commands run without a prompt. Non-sandboxable commands (e.g. needing a non-allowed host) fall back to the regular permission flow. Still enforced in auto-allow: Bash deny rules; content-scoped ask rules such as `Bash(git push *)`; some commands naming a path under a `Read`/`Edit` deny rule (v2.1.345+); top-level `rm`/`rmdir` on a critical path; Monitor and PowerShell commands (auto-allow covers only the Bash tool); commands in plan or auto mode; commands that set a variable first (`FOO=bar npm test`). From **v2.1.345** auto-allow no longer approves commands in *auto mode* (a permission mode with a classifier — different from the auto-allow sandbox mode); before that, auto-allow-approved commands could skip the classifier. Warning from the docs: with auto-allow, a script a command writes into a writable folder can later run outside the sandbox.
 - **Regular permissions mode** — every Bash command goes through the normal permission flow even when sandboxed.
 
 Both modes enforce identical filesystem/network restrictions; only the approval flow differs.
@@ -46,6 +48,8 @@ Both modes enforce identical filesystem/network restrictions; only the approval 
 If the sandbox cannot start (missing deps, unsupported platform), Claude Code warns and runs **unsandboxed** by default. `sandbox.failIfUnavailable: true` makes that a hard failure — required for any deployment treating the sandbox as a security gate.
 
 **Escape hatch**: on a sandbox-caused failure Claude may retry with the `dangerouslyDisableSandbox` parameter; the retry runs unsandboxed through the regular permission flow. Force a prompt every time with an ask rule `Bash(dangerouslyDisableSandbox:true)`. Disable entirely with `"allowUnsandboxedCommands": false` (shown as **Strict sandbox mode**) — then the parameter is ignored and commands must run sandboxed or appear in `excludedCommands`.
+
+**What is covered:** commands from the Bash, PowerShell (if enabled) and Monitor tools and the programs they start; subagents use the same sandbox. **Not covered:** Read/Edit/Write/WebFetch/WebSearch (permission rules only), computer use, git commands Claude Code runs itself (worktrees), command hooks, local MCP servers, plugin LSP servers/monitors, mods, status-line command and `apiKeyHelper`, commands you exclude, unsandboxed retries, commands typed after `!`, and commands run when the sandbox fails to start.
 
 Session temp dir: Claude Code sets `$TMPDIR` to the session temp dir for sandboxed commands (different from the shell's own `$TMPDIR` for unsandboxed commands) and it is writable by default alongside the working directory.
 
@@ -55,9 +59,10 @@ Session temp dir: Claude Code sets `$TMPDIR` to the session temp dir for sandbox
 
 Defaults:
 
-- **Write**: current working directory + subdirectories, plus session `$TMPDIR`.
-- **Read**: the entire computer except denied dirs — **`~/.aws/credentials` and `~/.ssh/` are readable by default**.
-- **Blocked**: modifying anything outside CWD/temp without explicit permission, including `~/.bashrc` and `/bin/`.
+- **Write**: working directories (plural; incl. `--add-dir`), session `$TMPDIR`, and a few other folders.
+- **Read**: most files the user can read — including `~/.npmrc` and `~/.kube/config`. **Changed since 2026-08-05:** from **v2.1.341** common credential locations are **hidden by default** on macOS/Linux/WSL2 (`sandbox.credentials.preset` `"standard"`, set `"none"` to turn off; user/managed settings only): `~/.ssh` (except `known_hosts`, `allowed_signers`, up to 100 `*.pub`), `~/.aws`, `~/.config/gcloud`, `~/.azure`, `~/.okta`, `~/.vault-token`, `~/.terraform.d/credentials.tfrc.json` and `~/.terraformrc`, `~/.gnupg`, Claude Code sign-in token files. Still readable: npm, GitHub CLI, Git-over-HTTPS, Docker, Kubernetes credentials, env vars (e.g. `GITHUB_TOKEN`), macOS Keychain, `~/.claude.json`; on WSL2 the Windows profile. The hiding applies to sandboxed commands only (Read tool, unsandboxed retries, hooks, MCP servers can still read them — add `Read(~/.aws/**)` deny rules), not when filesystem isolation is disabled, not with `CLAUDE_CODE_SUBPROCESS_ENV_SCRUB` on Linux/WSL2, and a location is readable if Claude Code starts inside it or has write access to it. Re-open one with an exact-path `filesystem.allowRead` entry in user settings.
+- **Block home reads**: `permissions.blockReadsOutsideWorkingDirectories: true` (v2.1.257+) limits sandboxed commands (and the Read/Grep tools) to working directories plus a few Git/Claude Code files.
+- **Blocked**: writes outside working directories/temp, and writes to configuration files even inside them: `.claude` settings files, `.mcp.json`, `.git/hooks`, `.git/config`, `.zshrc`, `.vscode`, `.idea`, most of `~/.claude` (so `git config user.name` can fail). `.git` is otherwise writable by sandboxed commands — a planted file there can make git run code outside the sandbox later; use `denyWrite` on `.git` or auto mode with regular-permissions sandbox mode.
 
 ```json
 {
@@ -110,7 +115,7 @@ Warn before recommending it: with filesystem isolation off and auto-allowed comm
 
 > Source: https://code.claude.com/docs/en/sandboxing
 
-Requires v2.1.187+. There is **no built-in credential deny list** — only what you list is restricted, and it applies to sandboxed Bash commands only.
+Requires v2.1.187+. Beyond the default hidden-locations list above (v2.1.341+), **only entries you add are restricted** (npm, gh, git, docker, kube creds, env vars stay exposed unless listed), and everything applies to sandboxed Bash commands only.
 
 ```json
 {
@@ -183,12 +188,14 @@ Env vars require v2.1.199+; files require v2.1.221+. The sandboxed command sees 
 
 > Source: https://code.claude.com/docs/en/sandboxing
 
-Traffic routes through a **proxy running outside the sandbox**. No domains are pre-allowed; first use of a new domain prompts. As of v2.1.191 choosing Yes allows the host for the rest of the session. `WebFetch` allow rules also pre-allow domains for the sandbox.
+Traffic routes through a **proxy running outside the sandbox**. No domains are pre-allowed; in Manual mode first use of a new domain prompts (other modes: `auto` lets Claude name hosts in a per-command `allowed_domains` parameter for the classifier, `dontAsk` blocks, `bypassPermissions` connects silently, `plan` connects if bypass mode is available). Domain wildcards must be exact host or `*.example.com` (`example.*` is ignored). Most database drivers, plain `ssh`, and `dig` ignore the proxy and need `excludedCommands`. As of v2.1.191 choosing Yes allows the host for the rest of the session. `WebFetch` allow rules also pre-allow domains for the sandbox.
 
 | Key | Effect |
 |---|---|
 | `allowedDomains` | Pre-allowed hosts; wildcards supported |
 | `strictAllowlist: true` | Denies rather than prompts for hosts outside the allowlist (v2.1.219+). User/managed/`--settings` only; no effect from repo settings. In-process tools like WebFetch still follow their own permission rules |
+| `deniedDomains` | Block domains even inside an allowed wildcard (also `WebFetch(domain:...)` deny rules) |
+| `allowAllUnixSockets` / `allowUnixSockets` / `allowLocalBinding` / `allowMachLookup` | Socket, localhost-listen (macOS) and XPC (macOS) openings — each widens the boundary; managed policy should pin the first, `allowLocalBinding`, to `false` |
 | `allowManagedDomainsOnly` | Managed settings only — non-allowed domains blocked automatically; only managed-settings `allowedDomains` / `WebFetch(domain:...)` honored |
 | `tlsTerminate` | Experimental (v2.1.199+); proxy terminates TLS itself. Required for credential masking |
 | `httpProxyPort` / `socksProxyPort` | Point the sandbox at your own proxy |
@@ -221,7 +228,10 @@ Permission rules gate every tool (Bash, Read, Edit, WebFetch, MCP) pre-execution
 }
 ```
 
-- Boolean keys (`enabled`, `failIfUnavailable`) — managed value wins, developer overrides ignored.
+- Boolean keys (`enabled`, `failIfUnavailable`) — managed value wins, developer overrides ignored. The official example policy also pins `autoAllowBashIfSandboxed`, `enableWeakerNestedSandbox`, `enableWeakerNetworkIsolation`, `allowAppleEvents`, `allowNestedUserNamespaces`, `allowNewRepositories`, `network.allowAllUnixSockets`, `network.allowLocalBinding` and `filesystem.disabled` to `false`.
+- **Repo settings can be ignored (v2.1.285+):** with managed `sandbox.enabled: true` plus either `network.allowManagedDomainsOnly: true` or `allowUnsandboxedCommands: false`, Claude Code ignores a repo's `excludedCommands`, `allowedDomains`, `allowWrite`, proxy ports, `WebFetch` allow hosts, weakening `true` flags, etc., silently.
+- `credentials.preset: "standard"` can be locked in managed settings (v2.1.341+), but developers can still re-open a location via `allowRead` unless `filesystem.allowManagedReadPathsOnly: true`; some Claude Desktop Code-tab sessions leave the hidden locations readable, so add explicit managed `deny` entries.
+- Anthropic-hosted sessions can start without sandbox dependencies and then run without your `sandbox` rules. Native Windows with `enabled` + `failIfUnavailable` makes Claude Code exit at startup; set `wslInheritsWindowsSettings: true` so WSL2 reads the Windows policy.
 - Array keys (`excludedCommands`, `allowRead`, `allowedDomains`) — **merged** across scopes, so developers can widen them. Lock with `allowManagedReadPathsOnly: true` (read paths) and `allowManagedDomainsOnly` (network domains). `excludedCommands` has **no** managed-only lockdown — keep that list narrow.
 - Add `sandbox.credentials` entries for `~/.aws`, `~/.ssh`, and secret env vars; the default read policy still allows them.
 - The sandbox does not run on native Windows — scope managed config to macOS/Linux, or require WSL2/containers for Windows fleets.
@@ -235,6 +245,10 @@ Permission rules gate every tool (Bash, Read, Edit, WebFetch, MCP) pre-execution
 | Host-not-allowed error | Approve the prompt to add the host to the session allowlist, or pre-allow it |
 | `jest` hangs | `watchman` is incompatible — run `jest --no-watchman` |
 | Go CLIs (`gh`, `gcloud`, `terraform`) fail TLS verification on macOS | Add to `excludedCommands`, or set `enableWeakerNetworkIsolation: true` when using `httpProxyPort` with a MITM proxy + custom CA |
+| `aws`/`gcloud`/`az`/`vault` say not logged in; `No private key found`; `gpg: signing failed` | Default-hidden credential locations (v2.1.341+). Allow the exact path via `filesystem.allowRead` (user settings), or run via `excludedCommands`/outside the sandbox; AWS SSO/assume-role also needs `~/.aws/cli/cache` (and `~/.aws/sso/cache`) in `allowWrite` |
+| Git over SSH fails | Add the host (no port) to `allowedDomains`, allow-read the key file and `~/.ssh/config`; the SSH agent socket is blocked — or use HTTPS / exclude `git fetch *`, `git pull *`, `git push *` |
+| `could not lock config file .git/config`, `unable to unlink old`, `index.lock` | Protected paths: run the command outside Claude Code; start Claude Code at the repo root |
+| Chromium `No usable sandbox!`, rootless Podman `cannot clone` | `--no-sandbox` / exclude `podman build *`; `allowNestedUserNamespaces` can let code escape the sandbox |
 | `open`/`osascript`/browser auth fails with `-600` on macOS | Apple Events blocked by default. `allowAppleEvents: true` (user/managed/CLI settings only) lifts it but **removes code-execution isolation** |
 | `docker` commands fail | Docker is incompatible with the sandbox — add `docker *` to `excludedCommands` |
 | bubblewrap fails inside an unprivileged container | Cannot mount a fresh `/proc`. `enableWeakerNestedSandbox: true` bind-mounts the container's existing `/proc` — considerably weaker; only when the outer container already isolates |
@@ -258,5 +272,11 @@ Performance overhead is minimal; some filesystem operations are slightly slower.
 ## Sources
 
 - https://code.claude.com/docs/en/sandboxing
+- https://code.claude.com/docs/en/sandbox-setup
+- https://code.claude.com/docs/en/sandbox-reference
+- https://code.claude.com/docs/en/sandbox-admin-config
+- https://code.claude.com/docs/en/sandbox-troubleshooting
+- https://code.claude.com/docs/en/settings-reference
 
 Fetched: 2026-08-05
+Re-verified 2026-12-14: https://code.claude.com/docs/en/sandboxing.md, https://code.claude.com/docs/en/sandbox-setup.md, https://code.claude.com/docs/en/sandbox-reference.md, https://code.claude.com/docs/en/sandbox-admin-config.md, https://code.claude.com/docs/en/sandbox-troubleshooting.md, https://code.claude.com/docs/en/settings-reference.md (first 100k chars; key-name index only)

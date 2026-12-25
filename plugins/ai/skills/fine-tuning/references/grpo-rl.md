@@ -73,3 +73,4 @@ model.push_to_hub_gguf("hf/repo", tokenizer)       # GGUF for llama.cpp / Ollama
 - https://docs.unsloth.ai/get-started/reinforcement-learning-rl-guide/tutorial-train-your-own-reasoning-model-with-grpo
 
 Fetched: 2026-08-05
+Re-verified 2026-12-14: https://unsloth.ai/docs/get-started/reinforcement-learning-rl-guide/tutorial-train-your-own-reasoning-model-with-grpo (loss_type bnpo/grpo/dr_grpo/dapo, epsilon 0.2, epsilon_high 0.28, delta 1.5, mask_truncated_completions, >=300 steps, params-in-B ~ VRAM-in-GB all unchanged)

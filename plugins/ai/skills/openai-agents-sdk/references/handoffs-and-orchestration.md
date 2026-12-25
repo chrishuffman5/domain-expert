@@ -124,3 +124,4 @@ Worked examples live in the JS repo's `examples/agent-patterns` directory.
 - https://raw.githubusercontent.com/openai/openai-agents-js/main/docs/src/content/docs/guides/multi-agent.md
 
 Fetched: 2026-08-05
+Re-verified 2026-12-14: https://openai.github.io/openai-agents-python/handoffs/

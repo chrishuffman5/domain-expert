@@ -114,9 +114,9 @@ Locations: workspace `.github/agents`, user profile `~/.copilot/agents`. In VS C
 | `target` | no | `vscode` or `github-copilot`; defaults to both when omitted |
 | `tools` | no | Available tools; omit for all, `[]` for none |
 | `model` | no | Which model executes the agent |
-| `disable-model-invocation` | no | `true` = must be selected manually, never auto-invoked |
+| `disable-model-invocation` | no | `true` = must be selected manually, never auto-invoked (`infer` is **retired**; if both are set this one wins) |
 | `user-invocable` | no | Controls whether it can be manually selected |
-| `mcp-servers` | no | Additional MCP server configuration for this agent |
+| `mcp-servers` | no | Additional MCP server configuration for this agent (not used in VS Code/IDE agents; `handoffs` and `argument-hint` are ignored in the cloud) |
 | `metadata` | no | Arbitrary name/value annotations |
 
 `tools` accepts several forms:
@@ -196,3 +196,4 @@ Files can be added from GitHub's code view via the **Add to space** icon at the 
 - https://docs.github.com/en/copilot/how-tos/copilot-on-github/customize-copilot/copilot-spaces/create-copilot-spaces
 
 Fetched: 2026-08-05
+Re-verified 2026-12-14: https://docs.github.com/en/copilot/reference/custom-agents-configuration, https://docs.github.com/en/copilot/tutorials/customization-library/prompt-files/your-first-prompt-file (still "public preview"), https://docs.github.com/en/copilot/how-tos/copilot-on-github/customize-copilot/add-custom-instructions/add-repository-instructions (applyTo, excludeAgent "code-review"|"cloud-agent", AGENTS.md/CLAUDE.md/GEMINI.md, precedence unchanged)

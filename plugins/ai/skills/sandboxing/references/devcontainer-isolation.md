@@ -199,3 +199,4 @@ Variable interpolation: `${localEnv:VAR}`, `${containerEnv:VAR}` (remoteEnv only
 - https://containers.dev/implementors/json_reference/
 
 Fetched: 2026-08-05
+Re-verified 2026-12-14: https://code.claude.com/docs/en/devcontainer.md, https://raw.githubusercontent.com/anthropics/claude-code/main/.devcontainer/init-firewall.sh (domain list and REJECT/verification steps unchanged)

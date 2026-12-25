@@ -138,3 +138,4 @@ Structured outputs are not limited to single-turn extraction. The documented TOD
 - https://code.claude.com/docs/en/agent-sdk/structured-outputs
 
 Fetched: 2026-08-05
+Re-verified 2026-12-14: https://code.claude.com/docs/en/agent-sdk/structured-outputs (no changes needed; all claims confirmed)

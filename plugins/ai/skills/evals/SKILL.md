@@ -1,6 +1,6 @@
 ---
 name: evals
-description: "Designing and maintaining evaluations for LLM prompts, agents, and Agent Skills: success criteria, test-set composition, code/LLM-judge/human graders, trajectory and tool-use grading, trigger evals, regression suites, eval saturation. WHEN: \"eval\", \"evaluation suite\", \"LLM-as-judge\", \"grader\", \"rubric grading\", \"pass@k\", \"pass^k\", \"test set for my prompt\", \"how do I know my agent got better\", \"trigger evals\", \"trace grading\", \"oaieval\", \"OpenAI Evals API\", \"benchmark contamination\". Do NOT use for: authoring SKILL.md content itself (use `agent-skills`); training/tuning runs and their loss metrics (use `fine-tuning`); building training corpora rather than test sets (use `training-datasets`); picking which frontier model to ship (use `model-selection`); red-teaming and prompt-injection defenses (use `ai-security`); Messages API parameters and tool-use wire format (use `claude-api`)."
+description: "Designing and maintaining evaluations for LLM prompts, agents, and Agent Skills: success criteria, test-set composition, code/LLM-judge/human graders, trajectory and tool-use grading, trigger evals, regression suites, eval saturation. WHEN: \"eval\", \"evaluation suite\", \"LLM-as-judge\", \"grader\", \"rubric grading\", \"pass@k\", \"pass^k\", \"test set for my prompt\", \"how do I know my agent got better\", \"trigger evals\", \"trace grading\", \"oaieval\", \"OpenAI Evals API\", \"claude plugin eval\", \"Promptfoo\", \"benchmark contamination\". Do NOT use for: authoring SKILL.md content itself (use `agent-skills`); training/tuning runs and their loss metrics (use `fine-tuning`); building training corpora rather than test sets (use `training-datasets`); picking which frontier model to ship (use `model-selection`); red-teaming and prompt-injection defenses (use `ai-security`); Messages API parameters and tool-use wire format (use `claude-api`)."
 license: MIT
 ---
 
@@ -18,7 +18,7 @@ An evaluation is a test for an AI system: give it an input, apply grading logic 
 | "Does my Skill trigger / help?" | Baseline-vs-Skill evals + trigger evals | `references/skill-evals.md` |
 | "Which eval platform/harness?" | OpenAI Evals API, Datasets, `openai/evals` OSS | `references/openai-evals.md` |
 | "Are my numbers real?" | Saturation, contamination, held-out refresh | `references/model-benchmarks-and-contamination.md` |
-| OpenAI hosted-Evals sunset dates | Lifecycle facts and migration posture | `references/versions/openai-hosted-evals-2026.md` |
+| OpenAI hosted Evals (shut down 2026-11-30), migration to Promptfoo | Lifecycle facts and migration posture | `references/versions/openai-hosted-evals-2026.md` |
 
 ## Non-negotiable directives
 
@@ -67,7 +67,7 @@ Ship this before ship anything else. It is small enough to build in an afternoon
 
 1. **A criteria file** — the SMART criteria and their thresholds, in version control next to the prompt or Skill they gate. If the threshold lives only in someone's head, the suite has no pass condition.
 2. **A cases file** — JSONL or CSV, one row per test, each row carrying the input plus whatever ground truth the grader needs (expected label, reference answer, `expected_behavior` checklist, `should_trigger` boolean).
-3. **A runner** — for prompts, a loop over cases calling the model; for agents, a `while` loop alternating model and tool calls per task, each in a clean environment; for Skills, the harness you build yourself since there is no built-in Skill eval runner.
+3. **A runner** — for prompts, a loop over cases calling the model; for agents, a `while` loop alternating model and tool calls per task, each in a clean environment; for Skills in a Claude Code plugin, `claude plugin eval` (see `references/skill-evals.md`); for API-uploaded Skills, the harness you build yourself, since the Agent Skills docs still state there is no built-in way to run Skill evaluations.
 4. **Graders** — code graders first, LLM judge for what code can't check.
 5. **A report** — pass rate, per-criterion breakdown, and the *list of failing cases with their outputs*. A bare percentage is not actionable; the failure list is the whole point.
 6. **A held-out slice** never used during iteration, to detect overfitting to the cases you tuned against.
@@ -120,7 +120,7 @@ Read `references/agent-and-trajectory-evals.md` for the rubric structures (codin
 
 **Always create evaluations BEFORE writing extensive Skill documentation.** Anthropic states this directly — it keeps a Skill anchored to real failures instead of imagined ones.
 
-The loop: run Claude on representative tasks *without* the Skill and record the specific failures → build at least three eval scenarios targeting those gaps → measure the baseline → write the minimum instructions that pass → iterate. There is no built-in eval runner for Skills; you build the harness. Evaluations are the source of truth for Skill effectiveness.
+The loop: run Claude on representative tasks *without* the Skill and record the specific failures → build at least three eval scenarios targeting those gaps → measure the baseline → write the minimum instructions that pass → iterate. For Claude Code plugins, `claude plugin eval` (Claude Code v2.1.269+) is the built-in runner and includes a no-plugin baseline; elsewhere (Skills API, claude.ai) you build the harness. Evaluations are the source of truth for Skill effectiveness.
 
 **Five dimensions to clear before production:** triggering accuracy, isolation behavior (works alone), coexistence (doesn't steal triggers or degrade siblings), instruction following, output quality.
 
@@ -152,7 +152,7 @@ Rules that make the pattern work rather than merely exist:
 
 Add a case whenever you add or rename a skill; run `scripts/lint-trigger-evals.py` to catch missing pairs and duplicated prompts.
 
-**Recall degrades as Skill count grows.** API requests support a maximum of 8 Skills per request, and each additional Skill's name+description competes for attention. Use the eval suite to measure recall as you add Skills and stop adding when it degrades. Consolidate narrow Skills into a broader one only when the merged Skill's evals confirm equivalent performance to the ones it replaces.
+**Recall degrades as Skill count grows.** API requests support a maximum of 20 Skills per request (the 2026-08-05 text said 8; the enterprise guide now says 20), and each additional Skill's name+description competes for attention. Use the eval suite to measure recall as you add Skills and stop adding when it degrades. Consolidate narrow Skills into a broader one only when the merged Skill's evals confirm equivalent performance to the ones it replaces.
 
 Read `references/skill-evals.md` for the eval-case JSON structure, the Claude A/Claude B refinement pattern, observation signals, and the enterprise lifecycle/governance policy.
 
@@ -231,8 +231,12 @@ Read `references/encryption.md` for storage and transport encryption, PQ status,
 - https://developers.openai.com/api/docs/guides/agent-evals
 - https://developers.openai.com/api/docs/guides/evaluation-getting-started
 - https://developers.openai.com/blog/eval-skills
+- https://code.claude.com/docs/en/plugin-evals.md
+- https://developers.openai.com/api/docs/deprecations.md
+- https://developers.openai.com/api/docs/guides/promptfoo-codex.md
 - https://github.com/openai/evals
 - https://github.com/anthropics/evals/blob/main/README.md
 - https://deepmind.google/blog/updating-the-frontier-safety-framework/
 
 Fetched: 2026-08-05
+Re-verified 2026-12-14: https://platform.claude.com/docs/en/test-and-evaluate/define-success.md, https://platform.claude.com/docs/en/test-and-evaluate/develop-tests.md, https://www.anthropic.com/engineering/demystifying-evals-for-ai-agents, https://platform.claude.com/docs/en/agents-and-tools/agent-skills/best-practices.md, https://platform.claude.com/docs/en/agents-and-tools/agent-skills/enterprise.md, https://developers.openai.com/api/docs/guides/evals, https://developers.openai.com/api/docs/guides/evaluation-getting-started, https://developers.openai.com/api/docs/guides/evaluation-best-practices, https://developers.openai.com/api/docs/guides/agent-evals, https://developers.openai.com/api/docs/deprecations.md, https://developers.openai.com/blog/eval-skills, https://code.claude.com/docs/en/plugin-evals.md, https://code.claude.com/docs/en/plugins-reference.md, https://github.com/openai/evals, https://github.com/anthropics/evals, https://deepmind.google/blog/strengthening-our-frontier-safety-framework/

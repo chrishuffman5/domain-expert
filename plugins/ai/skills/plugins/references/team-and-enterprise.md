@@ -24,7 +24,7 @@ Read this when rolling plugins out to a team, deciding which settings scope a pl
 
 Precedence, highest to lowest: **Managed** > command-line args > **Local** > **Project** > **User**. Managed cannot be overridden by any other scope, with narrow security-field exceptions.
 
-Managed delivery mechanisms: server-managed (claude.ai admin console or a self-hosted Claude apps gateway); MDM/OS-level (macOS `com.anthropic.claudecode` managed-preferences plist; Windows `HKLM\SOFTWARE\Policies\ClaudeCode\Settings`, or `HKCU\...` as a lowest-priority fallback); or file-based `managed-settings.json` at `/Library/Application Support/ClaudeCode/` (macOS), `/etc/claude-code/` (Linux/WSL), `C:\Program Files\ClaudeCode\` (Windows — the legacy `C:\ProgramData\ClaudeCode\managed-settings.json` is unsupported since v2.1.75).
+By default only the first managed source that delivers a policy key applies (server-managed, then MDM, then `managed-settings.json`); set `managedSourcesBehavior` to `"merge"` to apply every source. Managed delivery mechanisms: server-managed (claude.ai admin console or a self-hosted Claude apps gateway); MDM/OS-level (macOS `com.anthropic.claudecode` managed-preferences plist; Windows `HKLM\SOFTWARE\Policies\ClaudeCode\Settings`, or `HKCU\...` as a lowest-priority fallback); or file-based `managed-settings.json` at `/Library/Application Support/ClaudeCode/` (macOS), `/etc/claude-code/` (Linux/WSL), `C:\Program Files\ClaudeCode\` (Windows — the legacy `C:\ProgramData\ClaudeCode\managed-settings.json` is unsupported since v2.1.75).
 
 File-based managed settings support a `managed-settings.d/` drop-in directory for independent policy fragments: `managed-settings.json` merges first as base, then `*.json` files merge alphabetically on top (scalars: later wins; arrays: concatenated and de-duplicated; objects: deep-merged). Use numeric prefixes (`10-telemetry.json`, `20-security.json`) to control order.
 
@@ -45,7 +45,16 @@ Object map keyed by marketplace name:
 
 Set at project scope (`.claude/settings.json`) to prompt team members to install when they trust the folder. As of v2.1.195 this install step applies on every path that loads plugins — a plugin that only project settings enable, sourced externally (GitHub/npm), does not load until the team member runs the `claude plugin install` command Claude Code shows.
 
-An entry can carry `"autoUpdate": true` to force auto-update for that marketplace org-wide without per-user toggling.
+An entry can carry `"autoUpdate": true|false` to force auto-update for that marketplace org-wide without per-user toggling (the user's `/plugin` toggle is then refused). `additionalMarketplaces` is an alias (v2.1.232+; the canonical key wins when both are set). `claude-plugins-official` needs no entry when a managed `enabledPlugins` entry enables one of its plugins. Managed example (confirmed shape):
+
+```json
+{
+  "extraKnownMarketplaces": { "your-marketplace": { "source": { "source": "github", "repo": "your-org/your-marketplace" }, "autoUpdate": true } },
+  "enabledPlugins": { "code-formatter@your-marketplace": true }
+}
+```
+
+In managed `enabledPlugins`, `true` force-enables and `false` blocks at every scope and hides the plugin. Setting it does not install a plugin whose marketplace is not registered or allowed. A project-level `enabledPlugins` entry does not install the plugin: each contributor runs `claude plugin install <name>@<marketplace> --scope project`. In `-p`/CI, set `CLAUDE_CODE_SYNC_PLUGIN_INSTALL=1` to wait for installs before the first query.
 
 ## `enabledPlugins`
 > Source: https://code.claude.com/docs/en/plugin-marketplaces
@@ -73,7 +82,7 @@ Non-sensitive `userConfig` values are stored under `pluginConfigs[<plugin-id>].o
 ## `strictKnownMarketplaces`
 > Source: https://code.claude.com/docs/en/plugin-marketplaces
 
-Managed-settings-only. Restricts which marketplace sources users may **add**.
+Managed-settings-only (alias `allowedMarketplaces`, v2.1.232+). Restricts which marketplace sources users may **add**. Source forms: `github` (`repo`, optional `ref`, `path`; `owner/*` wildcard v2.1.223+), `git`, `url`, `file`, `directory`, `hostPattern`, `pathPattern`, `skills-dir`. If you set any allowlist without `{ "source": "skills-dir" }`, `@skills-dir` plugins stop loading.
 
 | Value | Behavior |
 |---|---|
@@ -111,13 +120,13 @@ Allow specific marketplaces, an internal git host by regex, or a filesystem path
 
 **It restricts what can be added; it does not register anything.** Pair it with `extraKnownMarketplaces` in the same `managed-settings.json`, or locked-down machines end up with no marketplace.
 
-**Enforcement**: checked before any network or filesystem operation, on marketplace add and on plugin install/update/refresh/auto-update. A marketplace added before the policy existed whose source no longer matches can no longer install or update. The same applies to `blockedMarketplaces`. Matching is exact with no URL normalization — trailing slash, `.git` suffix, and `ssh://` vs `https://` are all different values, so prefer `hostPattern` when your marketplace has multiple clone-URL forms. For GitHub sources `repo` is required and `ref`/`path` must each match exactly or be absent from both sides; for URL sources the full URL must match exactly. Because this lives in managed settings, users and projects cannot override it.
+**Enforcement**: checked before any network or filesystem operation, on marketplace add and on plugin install/update/refresh/auto-update. A marketplace added before the policy existed whose source no longer matches can no longer install or update. The same applies to `blockedMarketplaces`. Allowlist matching is exact with no URL normalization — trailing slash, `.git` suffix, and `ssh://` vs `https://` are all different values (and a `github` entry does not cover a `git` URL of the same repo), so prefer `hostPattern` when your marketplace has multiple clone-URL forms. `hostPattern`/`pathPattern` match anywhere in the value, so anchor with `^`/`$`. For GitHub sources `repo` is required and `ref`/`path` must each match exactly or be absent from both sides; for URL sources the full URL must match exactly. Because this lives in managed settings, users and projects cannot override it.
 
 ## `blockedMarketplaces`
 > Source: https://code.claude.com/docs/en/plugin-marketplaces
 > Source: https://code.claude.com/docs/en/settings
 
-Managed-settings-only denylist, enforced on marketplace add and on plugin install/update/refresh/auto-update. A marketplace added before the policy was set can no longer fetch plugins. Blocked sources are checked before downloading, so they never touch the filesystem.
+Managed-settings-only denylist, checked before the allowlist (a source on both is blocked), enforced on marketplace add and on plugin install/update/refresh/auto-update and again at session start. Takes the same source objects as `strictKnownMarketplaces`, but matching is wider: git URLs are canonicalized (`git@`/`https://`, `.git`, trailing slash), a `github` entry also blocks the equivalent `git` URL, and an entry without `ref`/`path` blocks every ref and path. Blocked sources are checked before downloading, so they never touch the filesystem.
 
 ```json
 { "blockedMarketplaces": [ { "source": "github", "repo": "untrusted/plugins" } ] }
@@ -127,7 +136,7 @@ Managed-settings-only denylist, enforced on marketplace add and on plugin instal
 > Source: https://code.claude.com/docs/en/plugin-marketplaces
 > Source: https://code.claude.com/docs/en/settings
 
-Managed-settings-only. Rejects `--plugin-dir`, `--plugin-url`, `--agents`, and `--mcp-config` at startup — the flags a user could otherwise pass to bypass `strictKnownMarketplaces` for a single run. Requires v2.1.193+.
+Managed-settings-only. Rejects `--plugin-dir`, `--plugin-url`, `--agents`, the Agent SDK `plugins` option and `addPlugins`, folders in `CLAUDE_CODE_PLUGIN_DIRS`, and `--mcp-config` at startup — the flags a user could otherwise pass to bypass `strictKnownMarketplaces` for a single run. Requires v2.1.193+.
 
 ```json
 { "disableSideloadFlags": true }
@@ -141,6 +150,16 @@ A `--mcp-config` whose servers are all in-process `type: "sdk"` entries is still
 
 Allowlists which marketplaces' plugins may appear as contextual install suggestions ("suggested for this directory") in `/plugin` Discover, using each plugin entry's `relevance` field (which itself requires v2.1.152+).
 
+## Other plugin policy keys
+> Source: https://code.claude.com/docs/en/plugins/org
+
+- `disableCommandPluginSources` — blocks `command`-source plugins; defaults to `allowManagedHooksOnly` when unset.
+- `syncClaudeAiPlugins` — `false` stops terminal sessions loading claude.ai-synced plugins (v2.1.273+); user-settable too. An empty `strictKnownMarketplaces` does not cover synced plugins.
+- `strictPluginOnlyCustomization` — `true` or an array of `skills`/`agents`/`hooks`/`mcp`; blocks those customizations from user/project sources and stops `@skills-dir` plugins loading.
+- `pluginTrustMessage` — appends text to the `/plugin` trust warning. `allowedChannelPlugins` (needs `channelsEnabled: true`), `allowManagedModsOnly` (a `pluginConfigs` option on a built-in plugin), `allowManagedPermissionRulesOnly` (ignores plugin `allowed-tools` except from managed marketplaces, v2.1.284+).
+- `CLAUDE_CODE_DISABLE_OFFICIAL_MARKETPLACE_AUTOINSTALL=1` — stops auto-registration of the official marketplace.
+- Seeding: `CLAUDE_CODE_PLUGIN_SEED_DIR` (several seeds separated by `:` or `;` on Windows; first match wins) is read-only, forces `autoUpdate` off, and does not enable plugins — set `enabledPlugins`. Build with `CLAUDE_CODE_PLUGIN_CACHE_DIR=/seed claude plugin marketplace add ...`.
+
 ## Lockdown summary
 > Source: https://code.claude.com/docs/en/plugin-marketplaces
 
@@ -148,7 +167,7 @@ For organizations requiring strict control: `strictKnownMarketplaces` restricts 
 
 ## Unverified in this corpus
 
-The exact JSON **shape** of `enabledPlugins` and `pluginConfigs` when an administrator writes them **directly into managed settings** — as opposed to Claude Code writing them via `/plugin install` or the `userConfig` prompt — could not be confirmed against a verbatim source page during this fetch. Reported variants (an `enabledPlugins` array of `{marketplace, plugin}` objects for managed force-enable; an alternative `pluginConfigs` array shape; an `extraKnownMarketplaces` array-of-source-object shape) came only from a summarizing fetch of the very large settings page and are **not** treated as verified here. The object-map forms documented above are confirmed for user/project settings and for values Claude Code writes itself. Verify managed-settings shapes against the live settings reference before deploying policy.
+As of 2026-12-14 the object-map shapes of `enabledPlugins` and `extraKnownMarketplaces` in managed settings are confirmed (plugins/org page). The exact JSON shape of `pluginConfigs` when an administrator writes it directly into managed settings remains unconfirmed against a verbatim example. Verify it against the live settings reference before deploying policy.
 
 ## Sources
 
@@ -156,5 +175,8 @@ The exact JSON **shape** of `enabledPlugins` and `pluginConfigs` when an adminis
 - https://code.claude.com/docs/en/plugin-marketplaces
 - https://code.claude.com/docs/en/settings
 - https://code.claude.com/docs/en/discover-plugins
+- https://code.claude.com/docs/en/plugins/org
+- https://code.claude.com/docs/en/plugins/marketplace-reference
 
 Fetched: 2026-08-05
+Re-verified 2026-12-14: https://code.claude.com/docs/en/plugins/org, https://code.claude.com/docs/en/plugins/marketplace-reference, https://code.claude.com/docs/en/plugins/loading

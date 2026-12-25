@@ -93,6 +93,7 @@ Stepwise supervision (process reward / PRM data — per-step completions with pe
 | `experimental.bco.BCOTrainer` | Unpaired preference or Preference |
 | `experimental.cpo.CPOTrainer` | Preference |
 | `experimental.gkd.GKDTrainer` | Prompt-completion |
+| `AsyncGRPOTrainer`, `DistillationTrainer` (new in the TRL v1.20.0 table, 2026-12-14) | Prompt-only |
 | `experimental.online_dpo.OnlineDPOTrainer` | Prompt-only (both formats; auto-applies chat template) |
 | `experimental.orpo.ORPOTrainer` | Preference |
 | `experimental.ppo.PPOTrainer` | Tokenized language modeling |
@@ -165,7 +166,7 @@ Mixing text-only and vision-language rows in one dataset requires `transformers>
 - `completion_only_loss` — for prompt-completion datasets, loss is computed on completion tokens only by default (`True`); set `False` to train on the full sequence.
 - `assistant_only_loss` (default `False`) — for conversational datasets, restrict loss to assistant turns. Requires the chat template to include `{% generation %}` / `{% endgeneration %}` Jinja keywords (TRL auto-patches known families like Qwen3; custom templates must add them manually).
 - `max_length` (default `1024`) — tokenized sequences are truncated (`truncation_mode="keep_start"` is the only supported mode; `"keep_end"` is deprecated). Set `max_length=None` for VLMs so truncation doesn't strip image tokens.
-- `eos_token` — override when a base model's tokenizer chat template doesn't match its default EOS (e.g. for `Qwen/Qwen2.5-1.5B`, set `eos_token="<|im_end|>"`).
+- `eos_token` — override when a base model's tokenizer chat template doesn't match its default EOS (e.g. for `Qwen/Qwen2.5-1.5B`, set `eos_token="<|im_end|>"`; that example is from 2026-08-05 and is no longer on the TRL v1.20.0 SFT page, which instead notes that for Qwen-style templates the trainer adds `<|im_end|>` to the generation config's stop tokens automatically). The `"keep_end"` truncation mode is slated for removal in TRL v2.0.0.
 
 Example preprocessing (arbitrary dataset → prompt-completion, reasoning wrapped in `<think>` tags):
 ```python
@@ -222,3 +223,4 @@ Other documented conversions: prompt-completion → language modeling (concatena
 - https://huggingface.co/docs/trl/en/dpo_trainer
 
 Fetched: 2026-08-05
+Re-verified 2026-12-14: https://huggingface.co/docs/trl/en/dataset_formats, https://huggingface.co/docs/trl/en/sft_trainer, https://huggingface.co/docs/trl/en/dpo_trainer (these now serve TRL v1.20.0 docs with transformers v5.27 / datasets v5.2 links). Table changes: the v1.20.0 trainer table no longer lists experimental BCO, PPO or PRM trainers (UNVERIFIED whether removed or just not listed); SFTConfig adds `loss_type` (`nll` default, `dft`), `learning_rate` default 2e-5 (DPOConfig 1e-6); SFT with a vision dataset and `assistant_only_loss` needs `transformers>=5.18.0`; DPOConfig `loss_type` list now also includes `sigmoid_norm` and `udpo`.

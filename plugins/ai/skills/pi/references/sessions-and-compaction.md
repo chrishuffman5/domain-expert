@@ -39,7 +39,7 @@ Nothing is deleted by navigating — the abandoned branch remains in the file an
 > Source: https://pi.dev/docs/latest/sessions
 
 - `/export [file]` — export the session to HTML or JSONL.
-- `/share` — upload the session as a **private GitHub gist** with a shareable HTML link. `PI_SHARE_VIEWER_URL` overrides the viewer base URL.
+- `/share` — upload the session and get a viewer link: a **Radius artifact when Radius authentication is configured, otherwise a private GitHub gist** (`sessionShareDestination`: `auto`|`gist`|`radius`, 1.3.0). `PI_SHARE_VIEWER_URL` overrides the viewer base URL.
 
 Treat both as data-egress operations. A session transcript can contain source code, command output, environment details, and any secret a tool happened to print. "Private gist" means unlisted on GitHub, not access-controlled to your org — anyone with the link can read it.
 
@@ -135,3 +135,4 @@ Compaction events are also visible in JSON mode as `compaction_start` / `compact
 - https://pi.dev/docs/latest/environment-variables
 
 Fetched: 2026-08-05
+Re-verified 2026-12-14: https://docs.pi.dev/latest/sessions (/tree, /fork, /clone, /name, --no-session, /share destination), /compaction (reserveTokens 16384, keepRecentTokens 20000, per-model overrides, summaries use the model output limit since 1.4.0), /settings

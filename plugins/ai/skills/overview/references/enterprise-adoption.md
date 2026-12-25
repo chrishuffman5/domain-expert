@@ -6,7 +6,7 @@ Read this before advising on org-level rollout, governance framing, or "how do w
 
 > Source: https://claude.com/blog/building-ai-agents-for-the-enterprise
 
-As of 2026-08-05, Anthropic's framing is that organizations getting sustained returns from AI agents are **deliberately strategic**, not broad-and-shallow, about implementation. Three pillars:
+As of 2026-08-05 (page dated 2026-04-30; re-read 2026-12-14), Anthropic's framing is that organizations getting sustained returns from AI agents are **deliberately strategic**, not broad-and-shallow, about implementation. Three pillars:
 
 1. **Closing the "agentic thinking divide"** — understand why some AI deployments compound in value over time while others plateau, and design rollouts around that difference rather than assuming any deployment automatically compounds.
 2. **Targeted employee upskilling** — training mapped to specific organizational processes, not generic AI-literacy content.
@@ -42,3 +42,4 @@ Technical controls that back an enterprise rollout are documented elsewhere and 
 - https://claude.com/blog/building-ai-agents-for-the-enterprise
 
 Fetched: 2026-08-05
+Re-verified 2026-12-14: https://claude.com/blog/building-ai-agents-for-the-enterprise (landing page still names L'Oreal, Lyft, Rakuten, the six-month Claude Cowork framework and the agentic thinking divide; the page lists the topics but does not itself name "three pillars" and gives no rollout detail, which lives in a PDF; adds the figure that 40% of US employees report using AI at work, up from 20% in 2023, per the Anthropic Economic Index, September 2025)

@@ -20,7 +20,7 @@ The plugin root is the individual plugin's own directory — the one passed to `
 | `.mcp.json` | MCP server configurations |
 | `.lsp.json` | LSP server configurations |
 | `monitors/` | Background monitor configs in `monitors.json` |
-| `bin/` | Executables added to the Bash tool's `PATH` while the plugin is enabled |
+| `bin/` | Executables added to the Bash tool's `PATH` (after the user's own entries, so they cannot shadow system commands) while the plugin is enabled. claude.ai and Cowork refuse a plugin with a top-level `bin/` |
 | `settings.json` | Default settings applied when the plugin is enabled |
 
 Full reference layout:
@@ -105,9 +105,11 @@ disallowedTools: Write, Edit
 Detailed system prompt describing the agent's role, expertise, and behavior.
 ```
 
-Supported frontmatter: `name`, `description`, `model`, `effort`, `maxTurns`, `tools`, `disallowedTools`, `skills`, `memory`, `background`, `isolation` (only valid value `"worktree"`).
+Supported frontmatter: `name`, `description`, `model`, `effort`, `maxTurns`, `autoCompactWindow`, `tools`, `disallowedTools`, `skills`, `memory`, `background`, `omitClaudeMd`, `isolation` (only valid value `"worktree"`), `color`, and the `cacheTtl` key of `experimental`. `model: sonnet` is the alias form the docs use.
 
-**Not supported for plugin-shipped agents, for security**: `hooks`, `mcpServers`, `permissionMode`.
+**Ignored for plugin-shipped agents, for security**: `permissionMode`, `hooks`, `mcpServers`, `initialPrompt`. A `name` over 256 characters is ignored (the file name is used); unparseable frontmatter loads the agent with every field ignored.
+
+Agents in subfolders of `agents/` load recursively with colon-joined scoped names (`agents/review/security.md` in `my-plugin` is `my-plugin:review:security`); a file listed in the manifest `agents` field loads without subfolder names.
 
 Agents appear in @-mention typeahead under their scoped name (`my-plugin:code-reviewer`) once enabled, and Claude can invoke them automatically.
 
@@ -129,11 +131,13 @@ Location: `hooks/hooks.json` at the plugin root, or inline in `plugin.json`.
 }
 ```
 
-Plugin hooks respond to the same lifecycle events as user-defined hooks. Full event list as of 2026-08-05:
+Plugin hooks respond to the same lifecycle events as user-defined hooks. The hooks page listed 35 events on 2026-12-14:
 
-`SessionStart`, `Setup` (fires with `--init-only`, or `--init`/`--maintenance` in `-p` mode), `UserPromptSubmit`, `UserPromptExpansion`, `PreToolUse`, `PermissionRequest`, `PermissionDenied` (return `{retry: true}` to let the model retry), `PostToolUse`, `PostToolUseFailure`, `PostToolBatch`, `Notification`, `MessageDisplay`, `SubagentStart`, `SubagentStop`, `TaskCreated`, `TaskCompleted`, `Stop`, `StopFailure` (output/exit code ignored), `TeammateIdle`, `InstructionsLoaded`, `ConfigChange`, `CwdChanged`, `DirectoryAdded`, `FileChanged` (matcher = filenames to watch), `WorktreeCreate`, `WorktreeRemove`, `PreCompact`, `PostCompact`, `Elicitation`, `ElicitationResult`, `SessionEnd`.
+`SessionStart`, `Setup` (fires with `--init-only`, or `--init`/`--maintenance` in `-p` mode), `UserPromptSubmit`, `UserPromptExpansion`, `PreSkillShellCommand` (can block a skill's injected shell command), `PreToolUse`, `PermissionRequest`, `PermissionDenied` (return `hookSpecificOutput.retry: true` to let the model retry), `PostToolUse`, `PostToolUseFailure`, `PostToolBatch`, `Notification`, `MessageDisplay`, `SubagentStart`, `SubagentStop`, `TaskCreated`, `TaskCompleted`, `Stop`, `StopFailure`, `Interrupt`, `TeammateIdle`, `InstructionsLoaded`, `ConfigChange`, `CwdChanged`, `DirectoryAdded`, `FileChanged` (matcher = filenames to watch), `WorktreeCreate`, `WorktreeRemove`, `PreCompact`, `PostCompact`, `PreModelSwitch` (can block the switch), `PostModelSwitch`, `Elicitation`, `ElicitationResult`, `SessionEnd`.
 
-Hook types: `command` (shell), `http` (POST event JSON to a URL), `mcp_tool` (call a tool on a configured MCP server), `prompt` (LLM eval, `$ARGUMENTS` placeholder), `agent` (agentic verifier with tools).
+Hook types: `command` (shell; exec form with `args` avoids quoting), `http` (POST event JSON to a URL), `mcp_tool` (call a tool on a configured MCP server), `prompt` (single-turn LLM decision), `agent` (experimental agentic verifier with tools).
+
+`hooks/hooks.json` must wrap the event map in a top-level `"hooks"` key (a file with only the event map fails to load; an inline object in `plugin.json` is the bare event map). A `modules` key in the same file lists JavaScript hook modules; a plugin with one is a "mod" (`claude plugin test` runs a mod's tests). When two enabled plugins share a manifest name, only one registers its `hooks.json` hooks (v2.1.296+ notes which in `/plugin` Errors).
 
 **Scoped names for a plugin's own MCP server**: tool matchers and `if` fields use `mcp__plugin_<plugin-name>_<server-name>__<tool>`; an `mcp_tool` hook's `server` field uses `plugin:<plugin-name>:<server-name>`. A matcher against the bare server key never fires.
 
@@ -159,7 +163,7 @@ Location: `.mcp.json` at the plugin root, or inline in `plugin.json`.
 }
 ```
 
-Plugin MCP servers start automatically when the plugin is enabled and their tools integrate as standard MCP tools. `/reload-plugins` keeps live connections for servers whose config is unchanged.
+Plugin MCP servers start automatically when the plugin is enabled and their tools integrate as standard MCP tools. `/reload-plugins` keeps live connections for servers whose config is unchanged. A packaged `.mcpb`/`.dxt` server is also accepted via `mcpServers` (path or `https://` URL); its own `user_config` can be set with `claude plugin install --config <server>.<key>=<value>` (v2.1.285+). `claude plugin validate` checks `.mcp.json` entries (v2.1.281+).
 
 ## LSP servers
 > Source: https://code.claude.com/docs/en/plugins-reference
@@ -176,7 +180,7 @@ Location: `.lsp.json` at the plugin root, or the `lspServers` key in `plugin.jso
 
 **Optional**: `args`, `transport` (`stdio` default or `socket`), `env`, `initializationOptions`, `settings` (delivered via `workspace/didChangeConfiguration`), `workspaceFolder`, `startupTimeout` (ms), `shutdownTimeout` (ms; unset = no timeout), `restartOnCrash` (default `true`), `maxRestarts`, `diagnostics` (default `true`).
 
-`restartOnCrash` and `shutdownTimeout` require v2.1.205+; earlier versions accepted the schema but setting either caused the server to be skipped at startup, visible only via `claude --debug`.
+`requestTimeout` (ms, default `60000`, v2.1.288+) bounds a single request; `shutdownTimeout` defaults to `60000` on v2.1.333+. `restartOnCrash` and `shutdownTimeout` require v2.1.205+; earlier versions accepted the schema but setting either caused the server to be skipped at startup, visible only via `claude --debug`. Log to stderr, not stdout (stdout is protocol-only; headers over 64 KiB or bodies over 32 MiB disconnect the server).
 
 When multiple servers claim the same extension, the first registered wins, the others never start, and `/plugin` warns naming the active plugin. A server that fails to initialize is skipped without stopping the others, and (v2.1.205+) does not claim its extensions.
 
@@ -223,6 +227,8 @@ Location: `monitors/monitors.json` at the plugin root, or inline `experimental.m
 
 **Required**: `name` (unique within the plugin — prevents duplicate processes on reload), `command`, `description`.
 **Optional**: `when` — `"always"` (default) or `"on-skill-invoke:<skill-name>"`.
+
+Monitors do not start with `-p`. On Bedrock, Claude Platform on AWS, Google Cloud's Agent Platform, Microsoft Foundry, or with `DISABLE_TELEMETRY`/`CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC` set, they need v2.1.310+.
 
 `command` supports `${CLAUDE_PLUGIN_ROOT}`, `${CLAUDE_PLUGIN_DATA}`, `${CLAUDE_PROJECT_DIR}`, and any `${ENV_VAR}`. Prefix with `cd "${CLAUDE_PLUGIN_ROOT}" && ` when the script must run from the plugin directory.
 
@@ -282,5 +288,8 @@ Changes to a skill's `SKILL.md` take effect immediately; changes to other compon
 
 - https://code.claude.com/docs/en/plugins
 - https://code.claude.com/docs/en/plugins-reference
+- https://code.claude.com/docs/en/plugins/components
+- https://code.claude.com/docs/en/hooks
 
 Fetched: 2026-08-05
+Re-verified 2026-12-14: https://code.claude.com/docs/en/plugins/components, https://code.claude.com/docs/en/plugins/manifest-reference, https://code.claude.com/docs/en/hooks, https://code.claude.com/docs/en/plugins/loading

@@ -191,7 +191,7 @@ export ANTHROPIC_DEFAULT_SONNET_MODEL='us.anthropic.claude-sonnet-4-6'
 export ANTHROPIC_DEFAULT_HAIKU_MODEL='us.anthropic.claude-haiku-4-5-20251001-v1:0'
 ```
 
-Cross-region inference profile IDs use the `us.` prefix (`us-gov.` in GovCloud). Without pinning, the `opus`/`sonnet` aliases resolve to Claude Code's built-in Bedrock defaults — as of 2026-08-05, primary `us.anthropic.claude-opus-5` and small/fast `us.anthropic.claude-sonnet-4-5-20250929-v1:0` — which may not be enabled in your account. Claude Code falls back automatically, but the choice is not persisted.
+Cross-region inference profile IDs use the `us.` prefix (`us-gov.` in GovCloud). Without pinning, the `opus`/`sonnet` aliases resolve to Claude Code's built-in Bedrock defaults — as of 2026-12-14, primary Opus 5.5 (e.g. `us.anthropic.claude-opus-5-5`; Opus 5 before v2.1.280) and small/fast Sonnet 4.5 (`us.anthropic.claude-sonnet-4-5-20250929-v1:0`); the `sonnet` alias stays Sonnet 4.5 on Bedrock Invoke (Sonnet 5 on Mantle-only) and `haiku` stays Haiku 4.5 (`claude --model claude-haiku-5-5` gives Haiku 5.5 on v2.1.293+) — which may not be enabled in your account. Claude Code falls back automatically, but the choice is not persisted.
 
 ### IAM policy
 
@@ -211,7 +211,7 @@ Cross-region inference profile IDs use the `us.` prefix (`us-gov.` in GovCloud).
 
 ### Other Bedrock features
 
-- 1M-token context: Sonnet 5 always runs with it; other models need `[1m]` appended to the model ID.
+- 1M-token context: Fable models, Sonnet 5+, Opus 4.7+ (and Haiku 5.5 on Invoke) run with 1M by default since v2.1.287, no `[1m]`; Opus 4.6/Sonnet 4.6 need `[1m]`. `CLAUDE_CODE_DISABLE_1M_CONTEXT=1` keeps 200K.
 - Service tiers: `ANTHROPIC_BEDROCK_SERVICE_TIER=default|flex|priority`.
 - Guardrails: `ANTHROPIC_CUSTOM_HEADERS="X-Amzn-Bedrock-GuardrailIdentifier: id\nX-Amzn-Bedrock-GuardrailVersion: 1"` in settings `env`.
 - **Mantle endpoint** (native Anthropic API shape rather than the Invoke API): `CLAUDE_CODE_USE_MANTLE=1` with model IDs like `anthropic.claude-sonnet-5` / `anthropic.claude-haiku-4-5`. It can run alongside standard Bedrock (`CLAUDE_CODE_USE_BEDROCK=1` + `CLAUDE_CODE_USE_MANTLE=1`); `CLAUDE_CODE_SKIP_MANTLE_AUTH=1` supports gateway-injected credentials.
@@ -243,9 +243,9 @@ export VERTEX_REGION_CLAUDE_HAIKU_4_5=us-east5
 export VERTEX_REGION_CLAUDE_4_6_SONNET=europe-west1
 ```
 
-Built-in defaults as of 2026-08-05: primary `claude-opus-5`, small/fast `claude-sonnet-4-5@20250929`. IAM: `roles/aiplatform.user` includes `aiplatform.endpoints.predict`, required for model invocation and token counting.
+Built-in defaults as of 2026-12-14: primary `claude-opus-5-5`, small/fast `claude-sonnet-5-5` (the `sonnet` alias is Sonnet 5.5 from v2.1.332; `haiku` stays Haiku 4.5, `claude --model claude-haiku-5-5` on v2.1.293+ for Haiku 5.5). IAM: `roles/aiplatform.user` includes `aiplatform.endpoints.predict`, required for model invocation and token counting.
 
-`/logout` is unavailable on Vertex. 1M-token context: Sonnet 5 always on, others via the `[1m]` suffix. Tool search is enabled by default on Claude 4.5+ generations; older models load MCP tools upfront regardless of `ENABLE_TOOL_SEARCH`.
+`/logout` is unavailable on Vertex. 1M-token context: Fable models, Sonnet 5+, Haiku 5.5, Opus 4.7+ by default (v2.1.287+); Opus 4.6/Sonnet 4.6 via the `[1m]` suffix. Tool search is enabled by default on Claude 4.5+ generations; older models load MCP tools upfront regardless of `ENABLE_TOOL_SEARCH`.
 
 ## Dev containers
 
@@ -347,3 +347,4 @@ Notation: `<arg>` required, `[arg]` optional, `[a|b]` choose one.
 - https://code.claude.com/docs/en/commands.md
 
 Fetched: 2026-08-05
+Re-verified 2026-12-14: https://code.claude.com/docs/en/amazon-bedrock.md, https://code.claude.com/docs/en/google-vertex-ai.md
