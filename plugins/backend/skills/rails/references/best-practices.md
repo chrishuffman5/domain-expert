@@ -346,7 +346,7 @@ kamal app exec -i --reuse "bin/rails console"
 ### Docker Multi-Stage Build
 
 ```dockerfile
-ARG RUBY_VERSION=3.4.0
+ARG RUBY_VERSION=4.0.10  # match .ruby-version
 FROM ruby:$RUBY_VERSION-slim AS base
 WORKDIR /rails
 ENV RAILS_ENV="production" BUNDLE_DEPLOYMENT="1" BUNDLE_WITHOUT="development"

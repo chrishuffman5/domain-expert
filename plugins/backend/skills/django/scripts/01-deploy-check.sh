@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Purpose:        Django production-readiness audit - the built-in deploy check, migration drift, and dependency vulns
-# Applies to:     Django 4.2/5.x (run in the project venv, from the manage.py directory)
+# Applies to:     Django 4.2 through 6.1 (run in the project venv, from the manage.py directory)
 # Read-only:      yes (check and --check do not modify the database or code)
 # Inputs:         __SETTINGS_MODULE__ if not the default (export DJANGO_SETTINGS_MODULE=__PROJECT__.settings.production)
 # Interpretation: 'check --deploy' flags the production footguns: DEBUG=True (leaks tracebacks/secrets), weak/missing

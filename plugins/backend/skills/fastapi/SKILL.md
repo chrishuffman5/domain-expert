@@ -6,7 +6,7 @@ license: MIT
 
 # FastAPI
 
-This skill covers FastAPI development. FastAPI is a modern, high-performance Python web framework built on Starlette (ASGI) and Pydantic v2. It provides automatic OpenAPI documentation, type-driven request validation, a powerful dependency injection system, and first-class async support. FastAPI follows rolling 0.x releases -- there is no version-specific reference material.
+This skill covers FastAPI development. FastAPI is a modern, high-performance Python web framework built on Starlette 1.x (ASGI) and Pydantic v2. The current release is 0.168.x (December 2026), which needs Python 3.11+ and no longer accepts Pydantic v1 models. It provides automatic OpenAPI documentation, type-driven request validation, a powerful dependency injection system, and first-class async support. FastAPI follows rolling 0.x releases, and any minor release can contain breaking changes, so pin `fastapi~=0.168.0`. Read `references/release-changes.md` before upgrading or when a feature might not exist in the installed version.
 
 ## How to Approach Tasks
 
@@ -15,7 +15,7 @@ This skill covers FastAPI development. FastAPI is a modern, high-performance Pyt
    - **Best practices** -- Load `references/best-practices.md` for project structure, repository/service pattern, auth flows, database patterns, testing, deployment, caching, error handling
    - **Troubleshooting** -- Load `references/diagnostics.md` for 422 validation errors, Pydantic v1-to-v2 migration, async pitfalls, dependency resolution failures, performance profiling
 
-2. **Gather context** -- Check Python version (3.11+ recommended), FastAPI version, Pydantic v1 vs v2, sync vs async database driver, deployment target (Docker, bare metal, serverless).
+2. **Gather context** -- Check Python version (3.11+ required by current releases, 3.13+ recommended), exact FastAPI version, sync vs async database driver, deployment target (Docker, bare metal, serverless).
 
 3. **Load context** -- Read the relevant reference file before answering.
 
@@ -111,7 +111,9 @@ async def get_db() -> AsyncGenerator[AsyncSession, None]:
             await session.rollback()
             raise
 
-DB = Annotated[AsyncSession, Depends(get_db)]
+# scope="function" commits before the response is sent. The default, scope="request",
+# runs the exit code after the client already has its 2xx, so a failed commit is invisible.
+DB = Annotated[AsyncSession, Depends(get_db, scope="function")]
 
 # Router-level dependencies apply to all routes
 router = APIRouter(prefix="/admin", dependencies=[Depends(require_admin)])
@@ -138,7 +140,7 @@ async def create_item(item: ItemCreate, db: DB) -> ItemRead:
 
 **Parameter sources:** Path params from URL template, Query params from simple types not in the path, Body from Pydantic models, plus `Header()`, `Cookie()`, `Form()`, `File()`.
 
-**Response models:** Use `response_model=` parameter for explicit type narrowing and field filtering, or return type annotations for cleaner signatures. `response_model` runs automatic validation; return type annotations do not.
+**Response models:** A return type annotation and `response_model=` do the same work: FastAPI validates, filters and documents the output with either one. Use `response_model=` when the function returns a different type from the one you document (an ORM object, for example), because it takes priority over the annotation. Use `response_model=None` to turn the behavior off.
 
 ### OpenAPI Auto-Generation
 
@@ -204,7 +206,11 @@ class RequestIDMiddleware(BaseHTTPMiddleware):
 app.add_middleware(RequestIDMiddleware)
 ```
 
-For high-throughput scenarios, write pure ASGI middleware instead of `BaseHTTPMiddleware` (which buffers responses).
+For high-throughput scenarios, write pure ASGI middleware instead of `BaseHTTPMiddleware`.
+
+**Order:** the middleware added last is the outermost, so it sees the request first. Add `CORSMiddleware` last so that error responses from other middleware also get CORS headers.
+
+**Errors:** `HTTPException` raised inside `BaseHTTPMiddleware` becomes a 500, because the exception handlers run further in. Return a `JSONResponse` from the middleware instead.
 
 ### Security
 
@@ -232,7 +238,7 @@ CurrentUser = Annotated[User, Depends(get_current_user)]
 
 ```python
 from fastapi.testclient import TestClient
-from httpx import AsyncClient, ASGITransport
+from httpx2 import AsyncClient, ASGITransport  # Starlette deprecated plain httpx for tests
 
 # Sync testing
 client = TestClient(app)
@@ -251,7 +257,7 @@ app.dependency_overrides[get_db] = lambda: test_session
 
 ### Database Integration
 
-FastAPI works with async SQLAlchemy 2.0 (via `asyncpg`/`aiosqlite`) and SQLModel (Pydantic + SQLAlchemy hybrid).
+FastAPI works with async SQLAlchemy 2.x (via `asyncpg`/`aiosqlite`; install `sqlalchemy[asyncio]`, because 2.1 no longer installs `greenlet` by default) and SQLModel (Pydantic + SQLAlchemy hybrid).
 
 ```python
 from sqlalchemy.ext.asyncio import create_async_engine, async_sessionmaker
@@ -260,7 +266,23 @@ engine = create_async_engine("postgresql+asyncpg://...", pool_size=20)
 AsyncSessionLocal = async_sessionmaker(engine, expire_on_commit=False)
 ```
 
-### Lifespan Events
+### Startup and Shared Resources
+
+Since 0.166, use a lifespan dependency. It runs once at startup, and its cleanup runs at shutdown:
+
+```python
+async def http_client() -> AsyncGenerator[httpx.AsyncClient, None]:
+    async with httpx.AsyncClient(timeout=30.0) as client:
+        yield client
+
+HttpClient = Annotated[httpx.AsyncClient, Depends(http_client, scope="lifespan")]
+
+@app.get("/rates")
+async def rates(client: HttpClient) -> dict:
+    return (await client.get("https://api.example.com/rates")).json()
+```
+
+On older versions, or when a library supplies a handler, use the lifespan context manager. `@app.on_event` is deprecated.
 
 ```python
 from contextlib import asynccontextmanager
@@ -307,18 +329,19 @@ async def validation_handler(request, exc):
 
 | Configuration | Command |
 |---|---|
-| Development | `uvicorn app.main:app --reload --port 8000` |
-| Production (single) | `uvicorn app.main:app --host 0.0.0.0 --workers 1` |
-| Production (multi-core) | `gunicorn app.main:app -w 4 -k uvicorn.workers.UvicornWorker` |
-| Docker | Gunicorn + UvicornWorker, non-root user, multi-stage build |
+| Development | `fastapi dev` (or `uvicorn app.main:app --reload --port 8000`) |
+| Production (single process) | `fastapi run app/main.py --port 8000` |
+| Production (one host, multi-core) | `fastapi run app/main.py --workers 4` |
+| Docker on Kubernetes or similar | One Uvicorn process per container; scale with replicas |
+| Existing Gunicorn setup | `gunicorn app.main:app -w 4 -k uvicorn_worker.UvicornWorker` (install `uvicorn-worker`; the `uvicorn.workers` module is deprecated) |
 
-**Worker formula:** `(2 * CPU_COUNT) + 1` for I/O-bound async apps.
+**Workers:** start with one per CPU core and measure. The `(2 * CPU) + 1` formula is for sync Gunicorn workers, not for event-loop workers. Behind a TLS proxy, add `--proxy-headers` and set `--forwarded-allow-ips`.
 
 ## Anti-Patterns
 
 1. **Blocking I/O in `async def`** -- Blocks the event loop. Use `def` (threadpool) or wrap with `anyio.to_thread.run_sync()`.
 2. **Skipping `expire_on_commit=False`** -- Causes `MissingGreenlet` errors when accessing ORM attributes after commit in async context.
-3. **Global mutable state** -- Each Gunicorn worker runs a separate process. Use Redis or database for shared state.
+3. **Global mutable state** -- Each worker is a separate process. Use Redis or database for shared state.
 4. **`response_model` with ORM objects + missing `from_attributes=True`** -- Results in empty responses or validation errors.
 5. **Overly deep dependency chains** -- FastAPI resolves the full graph per request. Keep dependency depth under 4-5 levels.
 
@@ -344,5 +367,6 @@ Load these for deep knowledge on specific topics:
 
 - `references/architecture.md` -- ASGI internals, Starlette foundation, Pydantic v2 (BaseModel, Field, validators, discriminated unions), dependency injection (Depends, yield, sub-dependencies, override), request lifecycle, OpenAPI generation, response model handling. **Load when:** architecture questions, Pydantic model design, DI mechanics, OpenAPI customization.
 - `references/best-practices.md` -- Project structure, repository/service pattern, auth flows (JWT, OAuth2 scopes), database patterns (async SQLAlchemy, session management, Alembic), testing (TestClient, dependency overrides, database isolation), deployment (Uvicorn, Gunicorn workers, Docker), caching, background tasks, error handling. **Load when:** "how should I structure", auth implementation, database setup, testing strategy, deployment configuration.
+- `references/release-changes.md` -- Breaking changes and new features from 0.115 to 0.168: Python and Pydantic floors, strict content type, native SSE, request body limits, lifespan and concurrency-limited dependencies, OpenTelemetry. **Load when:** upgrading FastAPI, choosing between an old workaround and a built-in feature, or debugging behavior that changed after an upgrade.
 - `references/diagnostics.md` -- Common errors (422 validation, Pydantic v1-to-v2 migration, async pitfalls, dependency resolution), debugging techniques, performance profiling, async database issues. **Load when:** troubleshooting errors, debugging validation failures, diagnosing performance problems.
 - `references/encryption.md` -- TLS termination proxy, forwarded headers, secret/session handling, outbound TLS, PQ status, actions, sources. **Load when:** encryption, HTTPS deployment, TLS or compliance questions.

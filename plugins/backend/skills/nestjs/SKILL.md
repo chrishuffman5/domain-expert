@@ -6,13 +6,14 @@ license: MIT
 
 # NestJS
 
-This skill covers NestJS framework development (v10.x+). NestJS is a progressive, TypeScript-first Node.js framework built on Angular-inspired module architecture with a powerful dependency injection system. It provides an opinionated structure for building scalable server-side applications while supporting Express or Fastify as the underlying HTTP platform.
+This skill covers NestJS framework development. The current major is v12 (12.7.x, August 2026), which ships ESM-only packages; v11 and v10 patterns are covered where they differ. NestJS is a progressive, TypeScript-first Node.js framework built on Angular-inspired module architecture with a powerful dependency injection system. It provides an opinionated structure for building scalable server-side applications while supporting Express or Fastify as the underlying HTTP platform.
 
 ## How to Approach Tasks
 
 1. **Classify** the request:
    - **Architecture** -- Load `references/architecture.md` for module system, DI container, request lifecycle, decorator system, platform abstraction (Express/Fastify), guards vs middleware, interceptors vs pipes
    - **Best practices** -- Load `references/best-practices.md` for testing patterns (TestingModule, mock providers), authentication (Passport+JWT), authorization (guards+CASL), database (TypeORM/Prisma), microservices, deployment, common anti-patterns
+   - **Version or upgrade question, or any new v12 project** -- Load `references/versions/12.x.md` for Node.js requirements, ESM and Jest constraints, breaking changes, Standard Schema validation
    - **General backend** -- Use the `overview` skill for cross-framework API design, REST principles, framework comparison
 
 2. **Identify context** -- Determine the specific NestJS subsystem: HTTP controllers, GraphQL resolvers, WebSocket gateways, microservice transports, or CQRS. Each has different decorators and lifecycle behavior.
@@ -277,10 +278,11 @@ Use CQRS only when the domain has genuinely asymmetric read/write complexity or 
     ConfigModule.forRoot({
       isGlobal: true,
       load: [appConfig, databaseConfig],
-      validationSchema: Joi.object({
-        PORT: Joi.number().default(3000),
-        JWT_SECRET: Joi.string().required(),
-        DATABASE_URL: Joi.string().required(),
+      // v12: any Standard Schema library. On v11, use Joi.object({...}) here.
+      validationSchema: z.object({
+        PORT: z.coerce.number().default(3000),
+        JWT_SECRET: z.string().min(32),
+        DATABASE_URL: z.url(),
       }),
     }),
   ],
@@ -363,4 +365,5 @@ Load these for deep knowledge on specific topics:
 
 - `references/architecture.md` -- Module system, DI container, request lifecycle detail, decorator system, platform abstraction, dynamic modules, guards/interceptors/pipes/filters internals, GraphQL, WebSockets, microservices, CQRS, scheduling, queues, caching, health checks. **Load when:** architecture questions, lifecycle ordering, DI issues, integration setup.
 - `references/best-practices.md` -- Testing patterns (TestingModule, mock providers, e2e), authentication (Passport+JWT, refresh tokens, OAuth2, API keys), authorization (RBAC guards, CASL policies), database patterns (TypeORM repository, Prisma service, Mongoose, transactions, migrations), microservices, deployment (Docker, PM2, graceful shutdown), performance (Fastify, caching, lazy modules), observability (Pino, OpenTelemetry, health checks), common anti-patterns. **Load when:** "how should I test", auth setup, database patterns, deployment, performance tuning.
+- `references/versions/12.x.md` -- NestJS 12 compatibility table, `nest upgrade`, breaking changes from v11, ESM and test-runner notes, new features. **Load when:** starting a project, upgrading, or an `ERR_REQUIRE_ASYNC_MODULE` or peer dependency error appears.
 - `references/encryption.md` -- Storage and transport encryption baseline (framework secrets/credentials, sessions/cookies, password hashing, server and client TLS), post-quantum status, actions, vendor sources. **Load when:** encryption at rest, TLS/HTTPS setup, secrets handling, or security baseline questions.

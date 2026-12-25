@@ -217,7 +217,7 @@ Set logging level for binding diagnostics:
 | Query param ignored | Name mismatch between query string and parameter | Use `[FromQuery(Name = "actual_name")]` |
 | Route value not bound | Parameter name doesn't match route template token | Ensure names match: `{id}` -> `int id` |
 | Complex type from query | `[ApiController]` infers complex types from body | Add explicit `[FromQuery]` |
-| Form binding 400 | Antiforgery validation failed (.NET 8+) | Add `[IgnoreAntiforgeryToken]` or configure antiforgery |
+| Form binding 400 | Antiforgery validation failed (.NET 8+) | Add `.DisableAntiforgery()` to the endpoint (only when it uses no cookie auth) or configure antiforgery. On .NET 11 also check for a rejected cross-origin post |
 
 ### Missing [ApiController] Behavior
 

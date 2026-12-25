@@ -97,7 +97,7 @@ db = SQLAlchemy(model_class=Base)
 
 ```python
 # myapp/models/user.py
-from datetime import datetime
+from datetime import datetime, timezone
 from myapp.extensions import db
 
 class User(db.Model):
@@ -107,7 +107,7 @@ class User(db.Model):
     email: db.Mapped[str] = db.mapped_column(db.String(255), unique=True, nullable=False)
     password_hash: db.Mapped[str] = db.mapped_column(db.String(255), nullable=False)
     created_at: db.Mapped[datetime] = db.mapped_column(
-        db.DateTime, default=datetime.utcnow, nullable=False
+        db.DateTime(timezone=True), default=lambda: datetime.now(timezone.utc), nullable=False
     )
     posts: db.Mapped[list["Post"]] = db.relationship("Post", back_populates="author")
 
@@ -117,7 +117,7 @@ class User(db.Model):
 
 ### Session Management
 
-Flask-SQLAlchemy provides a scoped session tied to the request lifecycle. The session is committed or rolled back and removed at request teardown.
+Flask-SQLAlchemy provides a scoped session tied to the request lifecycle. The session is removed at teardown, which discards uncommitted work. Nothing is committed for you. `Model.query` is legacy: use `db.session.get`, `db.session.scalars(db.select(...))`, `db.get_or_404` and `db.paginate`.
 
 ```python
 # Explicit commit pattern (recommended over autocommit)
@@ -166,7 +166,7 @@ class UserRepository:
 
 ```python
 from sqlalchemy.orm import Mapped, mapped_column, relationship
-from sqlalchemy import String, ForeignKey, Text
+from sqlalchemy import DateTime, String, ForeignKey, Text
 
 class Post(db.Model):
     __tablename__ = "posts"
@@ -176,7 +176,9 @@ class Post(db.Model):
     body: Mapped[str] = mapped_column(Text)
     published: Mapped[bool] = mapped_column(default=False)
     author_id: Mapped[int] = mapped_column(ForeignKey("users.id"), index=True)
-    created_at: Mapped[datetime] = mapped_column(default=datetime.utcnow)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=lambda: datetime.now(timezone.utc)
+    )
 
     author: Mapped["User"] = relationship(back_populates="posts")
 ```
@@ -187,7 +189,7 @@ class Post(db.Model):
 from sqlalchemy.orm import selectinload, joinedload
 
 # Bad: N+1 queries
-posts = Post.query.all()
+posts = db.session.scalars(select(Post)).all()
 for post in posts:
     print(post.author.email)  # triggers a query per post
 
@@ -288,14 +290,16 @@ jwt = JWTManager(app)
 @app.route("/login", methods=["POST"])
 def login():
     user = authenticate(request.json["email"], request.json["password"])
-    access_token = create_access_token(identity=user.id, additional_claims={"role": user.role})
-    refresh_token = create_refresh_token(identity=user.id)
+    # identity must be a string: PyJWT 2.10+ rejects an integer `sub`
+    # with 422 "Subject must be a string" on the next request
+    access_token = create_access_token(identity=str(user.id), additional_claims={"role": user.role})
+    refresh_token = create_refresh_token(identity=str(user.id))
     return jsonify(access_token=access_token, refresh_token=refresh_token)
 
 @app.route("/protected")
 @jwt_required()
 def protected():
-    user_id = get_jwt_identity()
+    user_id = int(get_jwt_identity())
     claims = get_jwt()
     return jsonify(user_id=user_id, role=claims["role"])
 
@@ -322,7 +326,7 @@ def expensive():
 
 @cache.memoize(timeout=60)
 def get_user_data(user_id: int) -> dict:
-    return User.query.get(user_id).to_dict()
+    return db.session.get(User, user_id).to_dict()
 
 cache.delete_memoized(get_user_data, user_id)
 cache.clear()
@@ -364,7 +368,7 @@ users_bp = Blueprint("users", __name__, url_prefix="/users", description="User o
 class UserList(MethodView):
     @users_bp.response(200, UserSchema(many=True))
     def get(self):
-        return User.query.all()
+        return db.session.scalars(db.select(User)).all()
 
     @users_bp.arguments(UserSchema)
     @users_bp.response(201, UserSchema)
@@ -389,24 +393,22 @@ import pytest
 from myapp import create_app
 from myapp.extensions import db as _db
 
-@pytest.fixture(scope="session")
+@pytest.fixture
 def app():
+    """New app and schema per test. Fast with in-memory SQLite."""
     app = create_app("testing")
     with app.app_context():
         _db.create_all()
-        yield app
+    yield app
+    with app.app_context():
+        _db.session.remove()
         _db.drop_all()
 
-@pytest.fixture(scope="function")
+@pytest.fixture
 def db(app):
-    """Provide a clean DB transaction per test -- rollback after each test."""
-    connection = _db.engine.connect()
-    transaction = connection.begin()
-    _db.session.bind = connection
-    yield _db
-    _db.session.remove()
-    transaction.rollback()
-    connection.close()
+    """Database access from test code, inside an app context."""
+    with app.app_context():
+        yield _db
 
 @pytest.fixture
 def client(app):
@@ -423,6 +425,8 @@ def auth_headers(client, db):
     token = resp.json["access_token"]
     return {"Authorization": f"Bearer {token}"}
 ```
+
+**Do not** set `db.session.bind = connection` to roll tests back. Flask-SQLAlchemy 3 chooses the engine itself and ignores that attribute, so committed rows stay in the database. Also keep the app context out of a session-wide fixture: `g` and `db.session` would then be shared between requests.
 
 ### Writing Tests
 
@@ -642,14 +646,14 @@ app.wsgi_app = ProxyFix(app.wsgi_app, x_for=1, x_proto=1, x_host=1, x_prefix=1)
 ### Docker
 
 ```dockerfile
-FROM python:3.12-slim
+FROM python:3.14-slim
 
 WORKDIR /app
 COPY requirements.txt .
 RUN pip install --no-cache-dir -r requirements.txt
 COPY . .
 
-ENV FLASK_ENV=production
+ENV APP_ENV=production
 EXPOSE 8000
 
 CMD ["gunicorn", "wsgi:app", "--workers", "4", "--bind", "0.0.0.0:8000"]
@@ -665,15 +669,15 @@ services:
     depends_on: [db, redis]
 
   db:
-    image: postgres:16
+    image: postgres:18
     environment:
       POSTGRES_DB: myapp
       POSTGRES_USER: myapp
       POSTGRES_PASSWORD: ${DB_PASSWORD}
-    volumes: [pgdata:/var/lib/postgresql/data]
+    volumes: [pgdata:/var/lib/postgresql]  # the 18+ images moved the data directory
 
   redis:
-    image: redis:7-alpine
+    image: redis:8-alpine
 
 volumes:
   pgdata:
@@ -698,20 +702,16 @@ volumes:
 ### Celery for Background Tasks
 
 ```python
-from celery import Celery
+from celery import shared_task
 
-def make_celery(app: Flask) -> Celery:
-    celery = Celery(app.name)
-    celery.conf.update(app.config.get("CELERY", {}))
+@shared_task(ignore_result=True)
+def rebuild_report(report_id: int) -> None:
+    ...
 
-    class FlaskTask(celery.Task):
-        def __call__(self, *args, **kwargs):
-            with app.app_context():
-                return self.run(*args, **kwargs)
-
-    celery.Task = FlaskTask
-    return celery
+rebuild_report.delay(report.id)
 ```
+
+Set up the Celery app with `celery_init_app(app)` inside the factory. The code is in `architecture.md`, under Celery Integration.
 
 ---
 
@@ -731,7 +731,7 @@ def make_celery(app: Flask) -> Celery:
 | **WebSockets** | Via Flask-SocketIO (gevent) | Native (Starlette) |
 | **Maturity** | Very mature (2010) | Mature (2018), fast-growing |
 | **Extensions** | Massive ecosystem | Smaller, often use Starlette/anyio |
-| **Testing** | test_client, pytest | TestClient (httpx-based) |
+| **Testing** | test_client, pytest | TestClient (`httpx2`-based) |
 
 ### When to Use Flask
 
@@ -759,7 +759,7 @@ For greenfield API services, prefer FastAPI. For hybrid apps (API + templates), 
 # Flask (classic)
 @app.route("/users/<int:user_id>", methods=["GET"])
 def get_user(user_id):
-    user = User.query.get_or_404(user_id)
+    user = db.get_or_404(User, user_id)
     return jsonify(user.to_dict())
 
 # FastAPI equivalent
@@ -774,7 +774,7 @@ class UserResponse(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
 @app.get("/users/{user_id}")
-async def get_user(user_id: int) -> UserResponse:
+async def get_user(user_id: int, db: DB) -> UserResponse:  # DB: an injected AsyncSession
     user = await db.get(User, user_id)
     if not user:
         raise HTTPException(404)

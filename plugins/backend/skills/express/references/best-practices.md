@@ -67,7 +67,8 @@ import { createApp } from './app.js';
 import { config } from './config/index.js';
 
 const app = createApp();
-app.listen(config.PORT, () => {
+app.listen(config.PORT, (err) => {
+  if (err) throw err; // Express 5 passes listen errors (EADDRINUSE) here
   console.log(`Server running on port ${config.PORT}`);
 });
 ```
@@ -81,14 +82,14 @@ import { z } from 'zod';
 const envSchema = z.object({
   NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
   PORT: z.coerce.number().default(3000),
-  DATABASE_URL: z.string().url(),
+  DATABASE_URL: z.url(),
   JWT_SECRET: z.string().min(32),
   ALLOWED_ORIGINS: z.string().transform((v) => v.split(',')),
 });
 
 const parsed = envSchema.safeParse(process.env);
 if (!parsed.success) {
-  console.error('Invalid environment:', parsed.error.flatten());
+  console.error('Invalid environment:', z.prettifyError(parsed.error));
   process.exit(1);
 }
 
@@ -155,17 +156,18 @@ app.get('/public', cors({ origin: '*' }), (req, res) => res.json({ ok: true }));
 ### Rate Limiting
 
 ```ts
-import rateLimit from 'express-rate-limit';
-import RedisStore from 'rate-limit-redis';
+import { rateLimit, ipKeyGenerator } from 'express-rate-limit';
+import { RedisStore } from 'rate-limit-redis';
 import { createClient } from 'redis';
 
 const redisClient = createClient({ url: process.env.REDIS_URL });
+await redisClient.connect();
 
 // Global limiter
 const globalLimiter = rateLimit({
   windowMs: 15 * 60 * 1000,
-  max: 100,
-  standardHeaders: true,
+  limit: 100,
+  standardHeaders: 'draft-8',
   legacyHeaders: false,
   store: new RedisStore({ sendCommand: (...args) => redisClient.sendCommand(args) }),
   message: { error: 'Too many requests, please try again later.' },
@@ -175,17 +177,18 @@ app.use('/api/', globalLimiter);
 // Strict limiter for auth endpoints
 const authLimiter = rateLimit({
   windowMs: 15 * 60 * 1000,
-  max: 5,
+  limit: 5,
   skipSuccessfulRequests: true,
-  keyGenerator: (req) => req.ip + ':' + req.body?.email,
+  // ipKeyGenerator groups IPv6 addresses by subnet; raw req.ip lets IPv6 clients evade the limit
+  keyGenerator: (req) => `${ipKeyGenerator(req.ip)}:${req.body?.email}`,
 });
 app.use('/auth/login', authLimiter);
 ```
 
 ### Additional Security Middleware
 
-- `express-mongo-sanitize` -- prevent NoSQL injection
-- `hpp` -- HTTP Parameter Pollution protection
+- NoSQL injection and duplicate parameters: validate `req.query` and `req.body` with a schema that accepts only the expected scalar types. Do not use `express-mongo-sanitize` or `hpp` on Express 5: the first fails every request, the second silently leaves the query unchanged, because `req.query` is read-only
+- CSRF: `csurf` is archived; do not add it. Use `sameSite` cookies plus an `Origin` or `Sec-Fetch-Site` check
 - Cookie flags: `httpOnly`, `secure`, `sameSite: 'strict'`
 - `__Host-` cookie prefix to prevent subdomain hijacking
 
@@ -542,14 +545,14 @@ module.exports = {
 ### Docker
 
 ```dockerfile
-FROM node:20-alpine AS builder
+FROM node:26-alpine AS builder
 WORKDIR /app
 COPY package*.json ./
 RUN npm ci
 COPY . .
 RUN npm run build
 
-FROM node:20-alpine AS production
+FROM node:26-alpine AS production
 ENV NODE_ENV=production
 WORKDIR /app
 COPY package*.json ./
@@ -744,7 +747,7 @@ app.use(morgan('combined', {
 
 ```ts
 import session from 'express-session';
-import RedisStore from 'connect-redis';
+import { RedisStore } from 'connect-redis';
 import { createClient } from 'redis';
 
 const redisClient = createClient({ url: process.env.REDIS_URL });
@@ -878,19 +881,19 @@ app.get('/openapi.json', (req, res) => res.json(swaggerSpec));
 
 ---
 
-## Key Version Reference (mid-2025)
+## Key Version Reference (December 2026)
 
 | Package | Version | Notes |
 |---|---|---|
-| express | 4.21 / 5.x | v5 auto async error propagation |
-| helmet | 8.x | CSP defaults tightened in v7 |
+| express | 5.3.0 / 4.22.3 | v4 end of life is December 31, 2027 |
+| helmet | 9.x | v9 needs Node.js 22+ |
 | cors | 2.x | Stable, minimal API |
 | passport | 0.7.x | v0.6+ drops deprecated sync `req.logout()` |
-| express-rate-limit | 7.x | `rate-limit-redis` v4 for Redis |
+| express-rate-limit | 8.x | Custom keys must wrap `req.ip` in `ipKeyGenerator`; `rate-limit-redis` 6.x for Redis |
 | express-validator | 7.x | Tree-shakeable chain API |
-| multer | 1.4.5-lts.1 | v2 rewrite in progress |
-| express-session | 1.18 | |
-| connect-redis | 7.x | ESM default export |
+| multer | 2.5.x | 1.x is deprecated with known vulnerabilities; several 2.x releases in 2026 were security fixes |
+| express-session | 1.19 | |
+| connect-redis | 11.x | Named export: `import { RedisStore } from 'connect-redis'` |
 | socket.io | 4.x | |
 | swagger-jsdoc | 6.x | |
 | swagger-ui-express | 5.x | |

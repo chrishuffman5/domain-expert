@@ -250,13 +250,15 @@ async fn test_get_user() {
 
 ### Mocking with mockall
 
+Traits with `async fn` cannot be used as `Arc<dyn Trait>`, and callers cannot rely on the future being `Send`. Declare `impl Future + Send` when the service is generic over the repository. Use the `async-trait` crate when you need trait objects.
+
 ```rust
 use mockall::{automock, predicate::*};
 
 #[automock]
 pub trait UserRepository: Send + Sync {
-    async fn find_by_id(&self, id: u64) -> Result<Option<User>, DbError>;
-    async fn create(&self, user: NewUser) -> Result<User, DbError>;
+    fn find_by_id(&self, id: u64) -> impl Future<Output = Result<Option<User>, DbError>> + Send;
+    fn create(&self, user: NewUser) -> impl Future<Output = Result<User, DbError>> + Send;
 }
 
 #[tokio::test]
@@ -265,7 +267,7 @@ async fn test_user_not_found() {
     mock.expect_find_by_id()
         .with(eq(999u64))
         .times(1)
-        .returning(|_| Ok(None));
+        .returning(|_| Box::pin(async { Ok(None) }));
 
     let service = UserService::new(Arc::new(mock));
     let result = service.get_user(999).await;
@@ -304,6 +306,17 @@ pub async fn create_user(pool: &PgPool, name: &str, email: &str) -> Result<User,
         name, email)
         .fetch_one(pool).await
 }
+```
+
+### Dynamic SQL
+
+Since SQLx 0.9, `query()` and `query_as()` accept only `&'static str`. Use `QueryBuilder` with `push_bind` for optional filters. If you must build a string, take identifiers from a fixed list and mark the result as reviewed:
+
+```rust
+let column = match sort { "name" => "name", _ => "created_at" };
+sqlx::query_as::<_, User>(sqlx::AssertSqlSafe(
+    format!("SELECT id, name, email, created_at FROM users ORDER BY {column}")))
+    .fetch_all(pool).await
 ```
 
 ### Connection Pool Configuration
@@ -349,7 +362,7 @@ cargo sqlx prepare -- --lib
 ### Diesel (Sync ORM) in Async Handlers
 
 ```rust
-// Diesel is synchronous -- use spawn_blocking
+// Diesel is synchronous -- use spawn_blocking, or the diesel-async crate
 async fn get_users(State(pool): State<DbPool>) -> impl IntoResponse {
     let users = tokio::task::spawn_blocking(move || {
         let conn = &mut pool.get().unwrap();
@@ -365,7 +378,7 @@ async fn get_users(State(pool): State<DbPool>) -> impl IntoResponse {
 ### SeaORM (Async ORM)
 
 ```rust
-use sea_orm::{Database, EntityTrait, QueryFilter, ColumnTrait, Set, ActiveModelTrait};
+use sea_orm::{Database, EntityTrait, QueryFilter, QueryOrder, ColumnTrait, Set, ActiveModelTrait};
 
 let db = Database::connect(&database_url).await?;
 
@@ -401,7 +414,7 @@ struct AppState {
 
 let state = Arc::new(AppState { db: pool, config, cache: Default::default() });
 let app = Router::new()
-    .route("/users/:id", get(get_user))
+    .route("/users/{id}", get(get_user))
     .with_state(state);
 ```
 
@@ -415,10 +428,10 @@ App::new().app_data(data.clone())
 
 ### Mutable Shared State
 
-- Use `tokio::sync::RwLock` for read-heavy workloads.
-- Use `tokio::sync::Mutex` for write-heavy workloads.
+- For plain data, use `std::sync::Mutex` or `RwLock` and keep the critical section short. The Tokio docs say that this is often preferred, because the async versions cost more.
+- Use `tokio::sync::Mutex` or `RwLock` only when a guard must live across an `.await`.
 - Use `DashMap` for concurrent hash map access without locking the entire map.
-- **Never** use `std::sync::Mutex` in async code -- it blocks the Tokio worker thread.
+- **Never** hold a `std::sync` guard across an `.await`. It can deadlock.
 
 ---
 
@@ -442,7 +455,7 @@ linker = "x86_64-linux-musl-gcc"
 ### Minimal Docker Image (scratch)
 
 ```dockerfile
-FROM rust:1.82-slim AS builder
+FROM rust:1.100-slim AS builder
 RUN rustup target add x86_64-unknown-linux-musl
 RUN apt-get update && apt-get install -y musl-tools
 
@@ -473,9 +486,10 @@ Final image: 5-15 MB.
 opt-level = 3       # maximum optimization
 lto = true          # link-time optimization for smaller, faster binary
 codegen-units = 1   # single unit for better optimization (slower compile)
-panic = "abort"     # remove panic unwinding code
 strip = true        # strip debug symbols
 ```
+
+Keep the default `panic = "unwind"`. With `abort`, one panicking handler ends the whole server process, and `CatchPanicLayer` cannot help.
 
 ### Cross-Compilation
 
@@ -487,12 +501,9 @@ cross build --release --target aarch64-unknown-linux-musl
 ### Development Workflow
 
 ```bash
-# cargo-watch: restart on file changes
-cargo install cargo-watch
-cargo watch -x "run --bin server"
-
-# With environment reload
-cargo watch -s "cargo run" -w src -w migrations
+# watchexec: restart on file changes (cargo-watch no longer gets updates)
+cargo install watchexec-cli
+watchexec -r -w src -w migrations -- cargo run --bin server
 ```
 
 ---
@@ -503,12 +514,11 @@ cargo watch -s "cargo run" -w src -w migrations
 
 - `lto = true` -- Link-time optimization produces smaller, faster binaries at the cost of compile time.
 - `codegen-units = 1` -- Better optimization but slower compilation.
-- `panic = "abort"` -- Removes unwinding code, reducing binary size.
 - `strip = true` -- Removes debug symbols from the binary.
 
 ### Async Runtime Tuning
 
-- `#[tokio::main]` defaults to `num_cpus` worker threads. Override with `worker_threads`.
+- `#[tokio::main]` defaults to one worker thread per available CPU. Override with `worker_threads`.
 - Use `spawn_blocking` for CPU-bound or synchronous code (Diesel, bcrypt, image processing).
 - Use `JoinSet` for concurrent task management instead of `Vec<JoinHandle>`.
 - Avoid holding `MutexGuard` across `.await` points.
@@ -530,11 +540,9 @@ Rule of thumb: `max_connections` = 2-4x the number of Tokio worker threads. Too 
 # Profile compilation time
 cargo build --timings
 
-# Use mold linker for faster dev builds
-[target.x86_64-unknown-linux-gnu]
-linker = "clang"
-rustflags = ["-C", "link-arg=-fuse-ld=mold"]
 ```
+
+Since Rust 1.90, `x86_64-unknown-linux-gnu` links with LLD by default. Try the default before you configure another fast linker such as mold.
 
 ---
 
@@ -584,12 +592,13 @@ tracing_subscriber::registry()
 | Category | Crate | Purpose |
 |---|---|---|
 | Framework | `axum` | Tower-based web framework |
-| Framework | `actix-web` | Actor-based web framework |
+| Framework | `actix-web` | Web framework with per-worker runtimes |
+| WebSocket | `actix-ws` | WebSockets for Actix Web |
 | Runtime | `tokio` | Async runtime |
 | Middleware | `tower`, `tower-http` | Service/Layer ecosystem |
 | Serialization | `serde`, `serde_json` | JSON serialization |
 | Database | `sqlx` | Async SQL with compile-time checks |
-| Database | `diesel` | Sync ORM |
+| Database | `diesel`, `diesel-async` | ORM, sync and async |
 | Database | `sea-orm` | Async ORM |
 | Error handling | `thiserror` | Derive Error for enums |
 | Error handling | `anyhow` | Flexible error context |
@@ -600,7 +609,7 @@ tracing_subscriber::registry()
 | UUID | `uuid` | UUID types |
 | DateTime | `chrono` | Date/time types |
 | Password | `argon2` | Password hashing |
-| JWT | `jsonwebtoken` | JWT encode/decode |
+| JWT | `jsonwebtoken` | JWT encode/decode (enable `aws_lc_rs` or `rust_crypto`) |
 | Testing | `mockall` | Mock generation |
 | Testing | `reqwest` | Integration test client |
 | Testing | `testcontainers` | Docker-based integration tests |

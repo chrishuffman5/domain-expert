@@ -1,6 +1,6 @@
 # ASP.NET Core on .NET 9 STS
 
-This reference covers ASP.NET Core on .NET 9, the Standard-Term Support release (Nov 2024 - May 2026), focusing on what is new or changed relative to prior versions.
+This reference covers ASP.NET Core on .NET 9, a Standard-Term Support release that **reached end of support on November 10, 2026** (final patch 9.0.23; Microsoft extended STS from 18 to 24 months). Move to .NET 10 or .NET 11. This file focuses on what is new or changed relative to prior versions.
 
 For foundational ASP.NET Core knowledge (middleware pipeline, DI, Kestrel, routing, controllers vs Minimal APIs), see the `aspnet-core` skill's SKILL.md.
 
@@ -109,7 +109,7 @@ dotnet build  # Outputs openapi/v1.json
 Unified caching abstraction combining L1 (in-process `IMemoryCache`) and L2 (out-of-process `IDistributedCache` like Redis), with built-in stampede protection.
 
 ```xml
-<PackageReference Include="Microsoft.Extensions.Caching.Hybrid" Version="9.0.0" />
+<PackageReference Include="Microsoft.Extensions.Caching.Hybrid" Version="9.3.0" />
 ```
 
 ```csharp
@@ -294,14 +294,14 @@ app.MapGet("/items/{id}", GetItemById);
 |---|---|
 | OpenAPI | Default endpoint is `/openapi/v1.json` (not `/swagger/v1/swagger.json`) |
 | OpenAPI | Swagger UI not included -- add Scalar, Redoc, or NSwag UI |
-| HybridCache | Preview at launch -- API surface may change |
+| HybridCache | Preview when .NET 9 launched; stable from package version 9.3.0 |
 | MapStaticAssets | Asset fingerprinting changes URLs -- CDN configs may need updating |
 | SignalR AOT | Strongly typed hubs not supported with `PublishAot` |
 | TypedResults | `InternalServerError` is new -- existing `Results.StatusCode(500)` still works |
 
 ## Compatibility
 
-- **STS:** Supported until May 2026
+- **End of support:** November 10, 2026 (final patch 9.0.23)
 - **TFM:** `net9.0`
-- **Enterprise guidance:** Skip .NET 9 STS; go .NET 8 LTS -> .NET 10 LTS. Use .NET 9 only for greenfield non-LTS projects.
+- **Enterprise guidance:** Do not start new work on .NET 9. Move existing apps to .NET 10 LTS or .NET 11.
 - **C# version:** C# 13

@@ -6,13 +6,16 @@ license: MIT
 
 # Go Web Frameworks
 
-This skill covers Go web development across the standard library (`net/http` with Go 1.22+ enhanced routing), Gin, Fiber, Chi, and Echo. Go's goroutine-per-request model means blocking I/O in handlers is natural -- no async/await required. The runtime multiplexes goroutines onto OS threads (M:N scheduling), handling tens of thousands of concurrent connections with modest memory (~8KB initial stack per goroutine).
+This skill covers Go web development across the standard library (`net/http` with Go 1.22+ enhanced routing), Gin, Fiber, Chi, and Echo. Go's goroutine-per-request model means blocking I/O in handlers is natural -- no async/await required. The runtime multiplexes goroutines onto OS threads (M:N scheduling), handling tens of thousands of concurrent connections with modest memory (goroutine stacks start at 2 KB and grow as needed).
+
+**Current versions (December 2026):** Go 1.27 and 1.26 are supported (Go supports the two newest releases). Gin 1.12, Echo v5 (v4 gets security fixes until 2027-12-31), Fiber v3, Chi v5. Echo v5 and Fiber v3 changed their handler signatures, so check the import path in `go.mod` before you write a handler.
 
 ## How to Approach Tasks
 
 1. **Classify** the request:
    - **Architecture** -- Load `references/architecture.md` for ServeMux internals, Gin router, Fiber/fasthttp differences, middleware composition, handler patterns, context propagation, graceful shutdown, HTTP/2
    - **Best practices** -- Load `references/best-practices.md` for project structure, dependency injection, testing, database patterns, error handling, deployment, performance, security
+   - **Version or migration** -- Load `references/framework-versions.md` for Go 1.25 to 1.27 web changes, Echo v4 to v5, Fiber v2 to v3
    - **Framework selection** -- Use the decision guide below
    - **Troubleshooting** -- Load both reference files; cross-reference error patterns
 
@@ -61,7 +64,7 @@ func (h *Handler) getUser(w http.ResponseWriter, r *http.Request) {
 |---|---|---|
 | **net/http (1.22+)** | Minimal deps, library code, stdlib compatibility, Go 1.22+ method+wildcard routing covers your needs | No built-in binding/validation; manual JSON handling |
 | **Gin** | Highest adoption, fast prototyping, need binding+validation out of the box, team knows Express/Flask | Custom `gin.Context` (not pure `http.Handler`) |
-| **Fiber** | Extreme throughput needed, team from Node.js/Express, acceptable to trade stdlib compat for perf | Not stdlib compatible (fasthttp), ctx data recycled after handler |
+| **Fiber** | Extreme throughput needed, team from Node.js/Express, acceptable to trade stdlib compat for perf | Built on fasthttp; v3 adapts `net/http` handlers at a cost; ctx data recycled after handler |
 | **Chi** | Want stdlib `http.Handler` compat with better ergonomics, rich middleware library | Smaller ecosystem than Gin |
 | **Echo** | Alternative to Gin, strong WebSocket/SSE, prefer Echo's API style | Similar trade-offs to Gin |
 
@@ -71,11 +74,11 @@ func (h *Handler) getUser(w http.ResponseWriter, r *http.Request) {
 |---|---|---|---|
 | net/http | Yes | Yes | Yes |
 | Gin | Wraps it | Yes | Via adapter |
-| Fiber | No (fasthttp) | No (`app.Test()`) | No |
+| Fiber v3 | Accepts them through an adapter | Requests only, with `app.Test()` | Through the `adaptor` middleware |
 | Chi | Yes | Yes | Yes |
 | Echo | Wraps it | Yes | Via adapter |
 
-**Key insight**: If you need to share middleware with the broader Go ecosystem or use `httptest` directly, prefer net/http, Chi, or Gin. Fiber's fasthttp base is architecturally incompatible.
+**Key insight**: If you need to share middleware with the broader Go ecosystem or use `httptest` directly, prefer net/http, Chi, or Gin. Fiber runs on fasthttp, so adapted `net/http` handlers lose the performance that is the reason to choose it.
 
 ## Handler Patterns
 
@@ -101,11 +104,24 @@ r.GET("/users/:id", func(c *gin.Context) {
 })
 ```
 
-### Fiber
+### Echo v5
+
+```go
+e := echo.New()
+e.GET("/users/:id", func(c *echo.Context) error { // v4: echo.Context, an interface
+    id, err := echo.PathParam[int](c, "id")          // a bad value returns 400
+    if err != nil {
+        return err
+    }
+    return c.JSON(http.StatusOK, map[string]int{"id": id})
+})
+```
+
+### Fiber v3
 
 ```go
 app := fiber.New()
-app.Get("/users/:id", func(c *fiber.Ctx) error {
+app.Get("/users/:id", func(c fiber.Ctx) error { // v2: *fiber.Ctx
     id := c.Params("id")
     return c.JSON(fiber.Map{"id": id})
 })
@@ -138,7 +154,7 @@ func Stack(mws ...func(http.Handler) http.Handler) func(http.Handler) http.Handl
 }
 ```
 
-Gin and Fiber use framework-specific middleware signatures (`gin.HandlerFunc`, `func(*fiber.Ctx) error`) with `c.Next()` for chain continuation and `c.Abort()` / early return to short-circuit.
+Gin and Fiber use framework-specific middleware signatures (`gin.HandlerFunc`, `func(fiber.Ctx) error` in v3) with `c.Next()` for chain continuation and `c.Abort()` / early return to short-circuit.
 
 ## Error Handling
 
@@ -154,11 +170,15 @@ var (
 
 // Wrap errors with context
 func (r *repo) FindByID(ctx context.Context, id string) (*User, error) {
-    err := r.db.QueryRowContext(ctx, `SELECT ...`, id).Scan(&u)
-    if err == sql.ErrNoRows {
+    var u User
+    err := r.db.QueryRowContext(ctx, `SELECT id, name FROM users WHERE id = $1`, id).Scan(&u.ID, &u.Name)
+    if errors.Is(err, sql.ErrNoRows) {
         return nil, fmt.Errorf("user %s: %w", id, ErrNotFound)
     }
-    return &u, err
+    if err != nil {
+        return nil, fmt.Errorf("find user %s: %w", id, err)
+    }
+    return &u, nil
 }
 
 // Handler maps errors to HTTP
@@ -218,7 +238,7 @@ Table-driven tests and interface-based mocking are idiomatic Go. No mocking fram
 Go compiles to a single static binary (with `CGO_ENABLED=0`). This is the primary deployment artifact.
 
 ```dockerfile
-FROM golang:1.24-alpine AS builder
+FROM golang:1.27-alpine AS builder
 WORKDIR /app
 COPY go.mod go.sum ./
 RUN go mod download
@@ -250,7 +270,7 @@ func NewUserHandler(repo UserRepository, email EmailService, log *slog.Logger) *
 }
 ```
 
-For larger applications, consider `google/wire` for compile-time DI code generation.
+Keep the wiring in `main()` even when it gets long. `google/wire` is no longer maintained, so do not add it to new projects.
 
 ## Key Libraries
 
@@ -259,7 +279,8 @@ For larger applications, consider `google/wire` for compile-time DI code generat
 | Logging | `log/slog` (stdlib) | Structured logging (Go 1.21+) |
 | Validation | `go-playground/validator` | Struct tag validation (used by Gin) |
 | HTTP client | `net/http` (stdlib) | HTTP client with connection pooling |
-| WebSocket | `nhooyr.io/websocket` | Modern, stdlib-compatible WebSocket |
+| WebSocket | `github.com/coder/websocket` | Stdlib-compatible WebSocket (formerly `nhooyr.io/websocket`) |
+| CSRF | `http.CrossOriginProtection` (stdlib) | Rejects cross-origin state-changing requests (Go 1.25+) |
 | UUID | `google/uuid` | UUID generation |
 | Config | `spf13/viper`, `koanf` | Configuration management |
 | Migration | `golang-migrate/migrate` | Database migrations |
@@ -268,10 +289,10 @@ For larger applications, consider `google/wire` for compile-time DI code generat
 ## Common Pitfalls
 
 1. **Forgetting timeouts on `http.Server`** -- Always set `ReadTimeout`, `WriteTimeout`, `IdleTimeout` in production. Unbounded timeouts allow slowloris attacks.
-2. **Capturing Fiber ctx data after handler returns** -- `*fiber.Ctx` is recycled. Copy `c.Body()`, `c.Params()` before goroutines.
+2. **Capturing Fiber ctx data after handler returns** -- The Fiber context is recycled. Copy `c.Body()` and `c.Params()` before starting goroutines, or use `fiber.CopyCtx` in v3.
 3. **Not checking `ctx.Err()` before writing response** -- If the client disconnected, writing to `ResponseWriter` is wasted work.
 4. **Injecting scoped state into long-lived goroutines** -- Database connections from a request context must not outlive the request.
-5. **Using `gorilla/mux` for new projects** -- Archived since Dec 2022. Use net/http 1.22+, Chi, or Gin instead.
+5. **Using `gorilla/mux` for new projects** -- It was archived in 2022, then revived by new maintainers, but the last release (v1.8.1) is from 2023. The stdlib mux covers most of it. Use net/http 1.22+ or Chi.
 
 ## Official Vendor Sources
 Cite and fetch only these domains for Go web frameworks; anything else needs owner vetting.
@@ -296,5 +317,6 @@ Load these for deep knowledge on specific topics:
 
 - `references/architecture.md` -- ServeMux internals (Go 1.22+ method+wildcard routing), Gin router (httprouter radix tree), Fiber/fasthttp differences, middleware composition pattern, handler patterns (struct-based, closure-based), context.Context propagation, graceful shutdown, HTTP/2. **Load when:** architecture questions, routing issues, middleware ordering, framework internals.
 - `references/best-practices.md` -- Project structure (cmd/internal/pkg), dependency injection (constructor, wire), testing (httptest, table-driven, testcontainers), database patterns (connection pooling, transactions, sqlx/GORM), error handling (custom types, sentinel errors), deployment (static binary, scratch Docker, systemd), performance (pprof, benchmarking), security, common libraries. **Load when:** "how should I structure", testing strategy, deployment setup, performance tuning.
+- `references/framework-versions.md` -- Supported Go releases and web-related changes in Go 1.25 to 1.27, Echo v5 and Fiber v3 breaking changes, minimum Go version per framework. **Load when:** upgrading Go, Echo or Fiber, or when sample code does not compile against the installed major version.
 - `references/pqc-security.md` -- Post-quantum cryptography: quantum exposure inventory, vendor PQC status by version, hybrid ML-KEM TLS configuration, verification commands, interim hardening, sources. **Load when:** PQC, quantum-safe, ML-KEM/ML-DSA, X25519MLKEM768, or TLS hardening questions.
 - `references/encryption.md` -- Storage and transport encryption baseline (framework secrets/credentials, sessions/cookies, password hashing, server and client TLS), post-quantum status, actions, vendor sources. **Load when:** encryption at rest, TLS/HTTPS setup, secrets handling, or security baseline questions.

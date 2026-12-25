@@ -4,7 +4,7 @@
   {"id": "aspnet-core-pos", "skill": "aspnet-core", "prompt": "My ASP.NET Core middleware pipeline is returning 401 even with a valid JWT -- I think the ordering of UseAuthentication and UseAuthorization is wrong.", "should_trigger": true},
   {"id": "aspnet-core-neg", "skill": "aspnet-core", "prompt": "How do I organize Minimal API endpoint filters and route groups for a large vertical-slice project?", "should_trigger": false},
   {"id": "aspnet-minimal-apis-pos", "skill": "aspnet-minimal-apis", "prompt": "What's the right way to use [AsParameters] with a route group and TypedResults in a Minimal API, and how does that differ from [FromForm] binding?", "should_trigger": true},
-  {"id": "aspnet-minimal-apis-neg", "skill": "aspnet-minimal-apis", "prompt": "Should I configure Kestrel behind IIS in-process or out-of-process for our .NET 8 deployment?", "should_trigger": false},
+  {"id": "aspnet-minimal-apis-neg", "skill": "aspnet-minimal-apis", "prompt": "Should I configure Kestrel behind IIS in-process or out-of-process for our .NET 10 deployment?", "should_trigger": false},
   {"id": "django-pos", "skill": "django", "prompt": "My Django admin list view is doing an N+1 query on the author field -- how do I fix it with select_related or prefetch_related?", "should_trigger": true},
   {"id": "django-neg", "skill": "django", "prompt": "Should we use Django or Rails for a content-heavy site where the team already knows Ruby?", "should_trigger": false},
   {"id": "express-pos", "skill": "express", "prompt": "My Express error-handling middleware isn't catching an async rejection thrown inside a route handler -- what's the fix?", "should_trigger": true},

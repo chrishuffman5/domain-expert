@@ -1,12 +1,12 @@
 ---
 name: aspnet-minimal-apis
-description: "Deep-dive skill for ASP.NET Core Minimal APIs across .NET 6-10. Covers architecture (RequestDelegateFactory, RDG), route handlers, route groups, parameter binding, endpoint filters, validation, TypedResults, OpenAPI integration, organizing at scale, and when controllers win. WHEN: \"Minimal API\", \"MapGet\", \"MapPost\", \"MapGroup\", \"route group\", \"endpoint filter\", \"IEndpointFilter\", \"TypedResults\", \"Results<T1,T2>\", \"parameter binding\", \"[AsParameters]\", \"[FromForm]\", \"[FromKeyedServices]\", \"organize minimal APIs\", \"Carter\", \"vertical slice\", \"controllers vs minimal\". Do NOT use for middleware pipeline, DI, Kestrel, or controller-based Web API questions — use the `aspnet-core` skill."
+description: "Deep-dive skill for ASP.NET Core Minimal APIs across .NET 6-11. Covers architecture (RequestDelegateFactory, RDG), route handlers, route groups, parameter binding, endpoint filters, validation, TypedResults, OpenAPI integration, organizing at scale, and when controllers win. WHEN: \"Minimal API\", \"MapGet\", \"MapPost\", \"MapGroup\", \"route group\", \"endpoint filter\", \"IEndpointFilter\", \"TypedResults\", \"Results<T1,T2>\", \"parameter binding\", \"[AsParameters]\", \"[FromForm]\", \"[FromKeyedServices]\", \"organize minimal APIs\", \"Carter\", \"vertical slice\", \"controllers vs minimal\". Do NOT use for middleware pipeline, DI, Kestrel, or controller-based Web API questions — use the `aspnet-core` skill."
 license: MIT
 ---
 
 # ASP.NET Core Minimal APIs
 
-This skill covers ASP.NET Core Minimal APIs across .NET 6 through .NET 10. Minimal APIs are a first-class hosting model built directly on `WebApplication`, bypassing the MVC middleware stack. They use the same endpoint routing infrastructure as MVC but map directly to `RequestDelegate` instances.
+This skill covers ASP.NET Core Minimal APIs across .NET 6 through .NET 11 (.NET 10 and 11 are the supported releases). Minimal APIs are a first-class hosting model built directly on `WebApplication`, bypassing the MVC middleware stack. They use the same endpoint routing infrastructure as MVC but map directly to `RequestDelegate` instances.
 
 For foundational ASP.NET Core knowledge (middleware pipeline, DI, Kestrel, hosting), see the `aspnet-core` skill. For version-specific features, see `aspnet-core`'s `references/versions/` files.
 
@@ -15,7 +15,7 @@ For foundational ASP.NET Core knowledge (middleware pipeline, DI, Kestrel, hosti
 1. **Classify** the request:
    - **Architecture/internals** -- Load `references/architecture.md` for RequestDelegateFactory, RDG, compile-time generation
    - **Route design** -- Use route groups, parameter binding, and handler organization sections below
-   - **Validation** -- Determine version (.NET 10 has built-in; .NET 6-9 requires FluentValidation or MiniValidation)
+   - **Validation** -- Determine version (.NET 10+ has built-in, .NET 11 adds async validators; .NET 6-9 requires FluentValidation or MiniValidation)
    - **Controllers vs Minimal** -- Use the decision framework below
    - **OpenAPI** -- Determine version (.NET 9+ built-in; .NET 6-8 Swashbuckle)
 
@@ -97,7 +97,7 @@ public static RouteGroupBuilder MapTodosApi(this RouteGroupBuilder group)
 **ProducesProblem on groups (.NET 9+):**
 ```csharp
 var todos = app.MapGroup("/todos")
-    .ProducesProblem()
+    .ProducesProblem(StatusCodes.Status500InternalServerError)
     .ProducesValidationProblem();
 ```
 
@@ -147,7 +147,9 @@ app.MapPost("/upload", ([FromForm] IFormFile file) => { });
 app.MapPost("/contact", ([FromForm] ContactForm form) => Results.Ok(form));
 ```
 
-Antiforgery validation is automatic with `[FromForm]`. Opt out with `[IgnoreAntiforgeryToken]`.
+Antiforgery validation is automatic with `[FromForm]` and requires `AddAntiforgery()` + `UseAntiforgery()`. Opt out per endpoint with `.DisableAntiforgery()`, only for endpoints that do not use cookie authentication.
+
+**.NET 11:** apps built with `WebApplication.CreateBuilder` also reject cross-origin form posts automatically, using `Sec-Fetch-Site` and `Origin`, without tokens. Details: `aspnet-core`'s `references/versions/dotnet-11.md`.
 
 ### [AsParameters] (.NET 7+)
 
@@ -283,7 +285,7 @@ TypedResults.Redirect("/new-url")                   // Redirect
 
 ## Validation
 
-### .NET 10: Built-In
+### .NET 10+: Built-In
 
 ```csharp
 builder.Services.AddValidation();
@@ -292,6 +294,8 @@ public record Product([Required] string Name, [Range(1, 1000)] int Qty);
 app.MapPost("/products", (Product p) => TypedResults.Ok(p));
 // 400 ValidationProblem returned automatically if invalid
 ```
+
+**.NET 11: async validators.** Derive from `AsyncValidationAttribute` (override `IsValidAsync`) or implement `IAsyncValidatableObject` for rules that query a database or call an API; `AddValidation()` runs them before the handler. Before .NET 11, use an endpoint filter for those rules.
 
 ### .NET 6-9: FluentValidation via Endpoint Filter
 
@@ -318,6 +322,8 @@ public class FluentValidationFilter<T> : IEndpointFilter where T : class
 ## OpenAPI Integration
 
 ### .NET 9+: Built-In
+
+The generated version depends on the framework: OpenAPI 3.0 in .NET 9, 3.1 in .NET 10, 3.2 in .NET 11. Set `options.OpenApiVersion` when client generators need an older one.
 
 ```csharp
 builder.Services.AddOpenApi();
@@ -426,8 +432,6 @@ public class TodoModule : ICarterModule
 
 | Scenario | Why Controllers Win |
 |---|---|
-| **OData** | Only works with `ControllerBase` |
-| **JsonPatch** | Integrates with MVC `ApplyTo()` |
 | **Complex model binding** | `IModelBinderProvider` / `IModelBinder` |
 | **Action filters** | Full MVC filter pipeline |
 | **API Versioning** | `Asp.Versioning.Mvc` more mature |
@@ -437,8 +441,9 @@ public class TodoModule : ICarterModule
 
 ```
 New project?                    -> Minimal APIs
-Need OData?                     -> Controllers (no alternative)
-Need JsonPatch?                 -> Controllers (or build custom)
+Need OData?                     -> Either (recent Microsoft.AspNetCore.OData 9.x supports Minimal APIs)
+Need JsonPatch?                 -> Either (Microsoft.AspNetCore.JsonPatch.SystemTextJson, .NET 10+)
+Need custom IModelBinder?       -> Controllers
 Performance-critical / AOT?     -> Minimal APIs
 Large enterprise, team knows MVC? -> Either; controllers reduce learning curve
 Everything else?                -> Minimal APIs with MapGroup + extension methods
@@ -452,20 +457,23 @@ app.MapGet("/v2/orders", MinimalHandler);    // Minimal API alongside
 
 ## Version Feature Matrix
 
-| Feature | .NET 6 | .NET 7 | .NET 8 | .NET 9 | .NET 10 |
-|---|---|---|---|---|---|
-| MapGet/Post/Put/Delete | Yes | Yes | Yes | Yes | Yes |
-| TypedResults / Results unions | -- | Yes | Yes | Yes | Yes |
-| MapGroup | -- | Yes | Yes | Yes | Yes |
-| IEndpointFilter | -- | Yes | Yes | Yes | Yes |
-| [AsParameters] | -- | Yes | Yes | Yes | Yes |
-| [FromForm] binding | -- | -- | Yes | Yes | Yes |
-| Keyed DI ([FromKeyedServices]) | -- | -- | Yes | Yes | Yes |
-| Native AOT (RDG) | -- | -- | Yes | Yes | Yes |
-| Built-in OpenAPI (AddOpenApi) | -- | -- | -- | Yes | Yes |
-| Built-in validation (AddValidation) | -- | -- | -- | -- | Yes |
-| Server-Sent Events (SSE) | -- | -- | -- | -- | Yes |
-| OpenAPI 3.1 + YAML | -- | -- | -- | -- | Yes |
+| Feature | .NET 6 | .NET 7 | .NET 8 | .NET 9 | .NET 10 | .NET 11 |
+|---|---|---|---|---|---|---|
+| MapGet/Post/Put/Delete | Yes | Yes | Yes | Yes | Yes | Yes |
+| TypedResults / Results unions | -- | Yes | Yes | Yes | Yes | Yes |
+| MapGroup | -- | Yes | Yes | Yes | Yes | Yes |
+| IEndpointFilter | -- | Yes | Yes | Yes | Yes | Yes |
+| [AsParameters] | -- | Yes | Yes | Yes | Yes | Yes |
+| [FromForm] binding | -- | -- | Yes | Yes | Yes | Yes |
+| Keyed DI ([FromKeyedServices]) | -- | -- | Yes | Yes | Yes | Yes |
+| Native AOT (RDG) | -- | -- | Yes | Yes | Yes | Yes |
+| Built-in OpenAPI (AddOpenApi) | -- | -- | -- | Yes | Yes | Yes |
+| Built-in validation (AddValidation) | -- | -- | -- | -- | Yes | Yes |
+| Server-Sent Events (SSE) | -- | -- | -- | -- | Yes | Yes |
+| OpenAPI 3.1 + YAML | -- | -- | -- | -- | Yes | Yes |
+| Async validation (AsyncValidationAttribute) | -- | -- | -- | -- | -- | Yes |
+| Automatic cross-origin CSRF protection | -- | -- | -- | -- | -- | Yes |
+| OpenAPI 3.2 default, `[ShortCircuit]`, C# union types in bodies | -- | -- | -- | -- | -- | Yes |
 
 ## Official Vendor Sources
 Cite and fetch only these domains for ASP.NET Core Minimal APIs; anything else needs owner vetting.

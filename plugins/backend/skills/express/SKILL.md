@@ -216,19 +216,22 @@ Express supports Pug, EJS, and Handlebars via `app.set('view engine', 'pug')`. F
 | Feature | Express 4 | Express 5 |
 |---|---|---|
 | Async error handling | Manual `next(err)` required | Automatic -- rejections forwarded |
-| Wildcard routes | `*` allowed | Named wildcard `:name*` required |
-| Path syntax | Loose (path-to-regexp v0) | Strict (path-to-regexp v8) |
+| Wildcard routes | `*` allowed | Named wildcard `/*name` required; the param is an array |
+| Optional params | `/users/:id?` | `/users{/:id}` |
+| Path syntax | Loose (path-to-regexp v0) | Strict (path-to-regexp v8), no inline regex |
+| `req.query` | Writable, nested parsing by default | Read-only getter, `simple` parser by default |
+| `req.body` without a parser | `{}` | `undefined` |
 | `req.param()` | Deprecated but available | Removed |
-| `res.send(status, body)` | Deprecated but works | Removed |
-| Node.js minimum | Node 10+ | Node 18+ |
+| `res.send(status, body)` | Deprecated but works | Removed; sends the status as the body with no error |
+| Node.js minimum | Node 0.10+ | Node 18+ |
 | Bun/Deno support | Partial | Full |
 
 ## Version-specific guidance
 
 | Version | Status | Reference | What's version-specific |
 |---|---|---|---|
-| Express 5.x | Stable (2024+) | `references/versions/5.x.md` | path-to-regexp v8, auto async errors, removed deprecated APIs, Bun/Deno compat |
-| Express 4.x | Maintenance | (none -- covered directly above) | Legacy, manual async error handling, loose path syntax |
+| Express 5.x | Active; 5.3.0 is current | `references/versions/5.x.md` | path-to-regexp v8, auto async errors, removed deprecated APIs, Bun/Deno compat |
+| Express 4.x | Maintenance (4.22.3), end of life December 31, 2027 | (none -- covered directly above) | Legacy, manual async error handling, loose path syntax |
 
 **Default to Express 5** for all new projects. Express 4 guidance is for migration and legacy support.
 

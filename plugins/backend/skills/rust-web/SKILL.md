@@ -6,17 +6,20 @@ license: MIT
 
 # Rust Web Frameworks
 
-This skill covers Rust web development with Axum (Tower ecosystem) and Actix Web (actor system). Both frameworks run on the Tokio async runtime and deliver outstanding performance with compile-time safety guarantees. Rust's ownership model eliminates data races at compile time, and the type system enforces correct error handling through `Result<T, E>`.
+This skill covers Rust web development with Axum (Tower ecosystem) and Actix Web. Both frameworks run on the Tokio async runtime. Rust's ownership model eliminates data races at compile time, and the type system enforces correct error handling through `Result<T, E>`.
+
+**Current versions (December 2026):** Axum 0.8, Actix Web 4.25, Tokio 1.55, tower-http 0.7, SQLx 0.9, SeaORM 2.0, Diesel 2.4. Axum 0.8 changed the path syntax: write `/users/{id}`. The older `/users/:id` compiles, then panics at startup.
 
 ## How to Approach Tasks
 
 1. **Classify** the request:
-   - **Architecture** -- Load `references/architecture.md` for Tower Service/Layer traits, Axum router and handler system, extractors (FromRequest/FromRequestParts), Actix App builder and actor model, Tokio runtime, Serde derive macros, error handling patterns
+   - **Architecture** -- Load `references/architecture.md` for Tower Service/Layer traits, Axum router and handler system, extractors (FromRequest/FromRequestParts), Actix App builder, Tokio runtime, Serde derive macros, error handling patterns
    - **Best practices** -- Load `references/best-practices.md` for project structure, error handling (AppError + IntoResponse), testing, database patterns, state management, deployment, performance tuning, common crates
+   - **Version or upgrade** -- Load `references/framework-versions.md` for breaking changes in Axum, tower-http, SQLx, reqwest, and jsonwebtoken
    - **Framework selection** -- Use the decision guide below
    - **Troubleshooting** -- Load both reference files; common issues involve lifetime errors, `Send + Sync` bounds, and extractor ordering
 
-2. **Identify framework** -- Determine from imports (`axum::`, `actix_web::`, `tower::`, `actix::`) or explicit mention. Default to Axum for new projects unless actor-model requirements exist.
+2. **Identify framework** -- Determine from imports (`axum::`, `actix_web::`, `tower::`, `actix::`) or explicit mention. Default to Axum for new projects.
 
 3. **Load context** -- Read the relevant reference file before answering.
 
@@ -30,19 +33,19 @@ This skill covers Rust web development with Axum (Tower ecosystem) and Actix Web
 
 | Dimension | Axum | Actix Web |
 |---|---|---|
-| Runtime model | Tokio (standard async) | Tokio + Actix actor runtime |
+| Runtime model | Tokio multi-threaded, work-stealing | Tokio, one single-threaded runtime per worker |
 | Composition | Tower Service/Layer (functional) | App builder pattern (imperative) |
 | State sharing | `Arc<AppState>` + `.with_state()` | `web::Data<T>` (internally Arc) |
-| Middleware API | `from_fn`, Tower layers | `Transform` trait, `wrap_fn` |
+| Middleware API | `from_fn`, Tower layers | `from_fn`, `Transform` trait |
 | Error handling | `IntoResponse` for error types | `ResponseError` trait |
-| WebSocket | `axum::extract::ws` | `actix-web-actors::ws` (actor-based) |
+| WebSocket | `axum::extract::ws` | `actix-ws` (`actix-web-actors` is deprecated) |
 | Ecosystem fit | Tower, hyper, full Tokio ecosystem | Self-contained Actix ecosystem |
-| Learning curve | Moderate (Tower concepts) | Steeper (actor model + Transform) |
-| Performance | Excellent (~94% of Actix) | Historically highest TechEmpower |
+| Learning curve | Moderate (Tower concepts) | Moderate (`Transform` for complex middleware) |
+| Handler futures | Must be `Send` | Can be `!Send` (stay on one worker) |
 
 ### Choose Axum When
 
-- Building new projects without specific actor-model needs
+- Building new projects with no existing framework investment
 - Your team uses Tower middleware (tracing, auth, rate-limiting)
 - You want maximum composability -- handlers, layers, services interoperate via the `Service` trait
 - You need tight integration with hyper or other Tokio-ecosystem crates
@@ -50,7 +53,7 @@ This skill covers Rust web development with Axum (Tower ecosystem) and Actix Web
 
 ### Choose Actix Web When
 
-- You need actor-per-connection state machines for WebSocket at scale
+- Handlers must hold `!Send` types across `.await`
 - Raw throughput is critical and profiling confirms the difference matters
 - Your team has existing Actix ecosystem investment (actix-session, actix-files)
 - You need fine-grained per-worker isolation
@@ -171,7 +174,7 @@ struct AppState {
 
 let state = Arc::new(AppState { db: pool, config: Arc::new(config) });
 let app = Router::new()
-    .route("/users/:id", get(get_user))
+    .route("/users/{id}", get(get_user))
     .with_state(state);
 
 // Actix: web::Data<T> (internally Arc)
@@ -179,7 +182,7 @@ let data = web::Data::new(AppState { db: pool, config });
 App::new().app_data(data.clone())
 ```
 
-For mutable shared state, use `tokio::sync::RwLock` or `DashMap` inside the state struct. Avoid `std::sync::Mutex` in async code -- it blocks the Tokio thread.
+For mutable shared state, use `std::sync::Mutex` or `RwLock` for short critical sections that contain no `.await`. The Tokio docs prefer this for plain data. Use `tokio::sync::Mutex` only when a guard must live across an `.await`, for example around an I/O resource.
 
 ## Middleware
 
@@ -194,10 +197,11 @@ let app = Router::new()
     .layer(
         tower::ServiceBuilder::new()
             .layer(TraceLayer::new_for_http())
-            .layer(TimeoutLayer::new(Duration::from_secs(30)))
+            .layer(TimeoutLayer::with_status_code(StatusCode::SERVICE_UNAVAILABLE, Duration::from_secs(30)))
             .layer(CompressionLayer::new())
-            .layer(CorsLayer::permissive()),
-    );
+            .layer(CorsLayer::new().allow_origin(
+                "https://app.example.com".parse::<HeaderValue>().unwrap())),
+    ); // first layer in ServiceBuilder = outermost
 
 // Function middleware (simplest custom middleware)
 async fn require_auth(request: Request, next: Next) -> Result<Response, StatusCode> {
@@ -209,33 +213,43 @@ async fn require_auth(request: Request, next: Next) -> Result<Response, StatusCo
 app.route_layer(middleware::from_fn(require_auth));
 ```
 
-### Actix -- wrap / wrap_fn
+### Actix -- wrap / from_fn
 
 ```rust
 App::new()
     .wrap(middleware::Logger::default())
     .wrap(middleware::Compress::default())
-    .wrap_fn(|req, srv| {
-        println!("{} {}", req.method(), req.uri());
-        srv.call(req)
-    })
+    .wrap(middleware::from_fn(require_auth))
+
+async fn require_auth(
+    req: ServiceRequest,
+    next: middleware::Next<impl MessageBody>,
+) -> Result<ServiceResponse<impl MessageBody>, Error> {
+    if !req.headers().contains_key("Authorization") {
+        return Err(error::ErrorUnauthorized("Missing token"));
+    }
+    next.call(req).await
+}
 ```
 
-Full custom Actix middleware requires implementing the `Transform` trait, which is more verbose than Tower layers.
+Middleware registered last runs first. Implement the `Transform` trait only for reusable middleware that `from_fn` cannot express.
 
 ## Database Integration
 
 | Library | Type | Key Feature | Best For |
 |---|---|---|---|
 | **SQLx** | Async query builder | Compile-time checked SQL (`query!` macro) | Most Rust web projects |
-| **Diesel** | Sync ORM | Type-safe query DSL, schema from DB | Teams wanting ORM, sync code |
-| **SeaORM** | Async ORM | Built on SQLx, ActiveRecord pattern | Full ORM with async support |
+| **Diesel** | Sync ORM (`diesel-async` for async) | Type-safe query DSL, schema from DB | Teams wanting ORM, sync code |
+| **SeaORM** | Async ORM | Built on SQLx, entity and active-model pattern | Full ORM with async support |
 
 ```rust
 // SQLx compile-time checked query
 let user = sqlx::query_as!(User,
     "SELECT id, name, email FROM users WHERE id = $1", id)
     .fetch_optional(&pool).await?;
+
+// SQLx 0.9: query functions accept only &'static str. Audited dynamic SQL needs AssertSqlSafe
+sqlx::query(sqlx::AssertSqlSafe(sql)).execute(&pool).await?;
 
 // Diesel in async handler (requires spawn_blocking)
 let users = tokio::task::spawn_blocking(move || {
@@ -255,13 +269,22 @@ Both Axum and Actix run on Tokio. Key patterns:
 - **Channels** -- `mpsc`, `broadcast`, `watch` for inter-task communication
 
 ```rust
-// Graceful shutdown
-let (tx, rx) = tokio::sync::oneshot::channel::<()>();
-tokio::spawn(async move { tokio::signal::ctrl_c().await.ok(); tx.send(()).ok(); });
+// Graceful shutdown -- containers send SIGTERM, not Ctrl+C
+async fn shutdown_signal() {
+    let ctrl_c = async { tokio::signal::ctrl_c().await.expect("install Ctrl+C handler") };
+    #[cfg(unix)]
+    let terminate = async {
+        tokio::signal::unix::signal(tokio::signal::unix::SignalKind::terminate())
+            .expect("install SIGTERM handler").recv().await;
+    };
+    #[cfg(not(unix))]
+    let terminate = std::future::pending::<()>();
+    tokio::select! { _ = ctrl_c => {}, _ = terminate => {} }
+}
 
 let listener = TcpListener::bind("0.0.0.0:3000").await?;
 axum::serve(listener, app)
-    .with_graceful_shutdown(async { rx.await.ok(); })
+    .with_graceful_shutdown(shutdown_signal())
     .await?;
 ```
 
@@ -311,7 +334,7 @@ Spawn a real server on port 0, use `reqwest::Client` for full HTTP testing inclu
 Rust compiles to a single static binary via musl. Final Docker image is typically 5-15 MB.
 
 ```dockerfile
-FROM rust:1.82-slim AS builder
+FROM rust:1.100-slim AS builder
 RUN rustup target add x86_64-unknown-linux-musl && apt-get update && apt-get install -y musl-tools
 WORKDIR /app
 COPY Cargo.toml Cargo.lock ./
@@ -335,18 +358,21 @@ Release profile for maximum optimization:
 opt-level = 3
 lto = true
 codegen-units = 1
-panic = "abort"
 strip = true
 ```
+
+Never set `panic = "abort"` for a web server. With the default unwinding, a panic in one handler fails only that request. With `abort`, it ends the whole process and every open connection.
 
 ## Common Pitfalls
 
 1. **Body extractor not last in Axum handler** -- `Json<T>` consumes the body. Place it after `State`, `Path`, `Query`.
-2. **Using `std::sync::Mutex` in async code** -- Blocks the Tokio worker thread. Use `tokio::sync::Mutex` or `RwLock`.
+2. **Holding a `std::sync::Mutex` guard across `.await`** -- Can deadlock, and makes the future `!Send`. Drop the guard first, or use `tokio::sync::Mutex`.
 3. **Holding references across `.await` points** -- The compiler errors on non-`Send` types held across await. Clone or restructure.
-4. **Diesel without `spawn_blocking`** -- Diesel is synchronous. Calling it directly in an async handler blocks the runtime.
+4. **Diesel without `spawn_blocking`** -- Diesel is synchronous. Calling it directly in an async handler blocks the runtime. Use `spawn_blocking` or `diesel-async`.
 5. **Missing `#[derive(Clone)]` on state** -- Axum's `State<T>` requires `T: Clone`. Wrap in `Arc` if cloning is expensive.
-6. **Actix `Transform` complexity** -- For simple cases, use `wrap_fn` or Axum's `from_fn` instead of implementing the full trait.
+6. **Actix `Transform` complexity** -- Use `actix_web::middleware::from_fn` instead of implementing the full trait.
+7. **Old Axum path syntax** -- `/:id` and `/*path` panic at startup in Axum 0.8. Use `/{id}` and `/{*path}`.
+8. **No crypto provider for `jsonwebtoken`** -- Version 10+ panics at the first encode or decode unless you enable the `aws_lc_rs` or `rust_crypto` feature, or install a provider.
 
 ## Official Vendor Sources
 Cite and fetch only these domains for Rust web (Axum/Actix) TLS; anything else needs owner vetting.
@@ -369,7 +395,8 @@ Read `references/encryption.md` for storage and transport encryption, PQ status,
 
 Load these for deep knowledge on specific topics:
 
-- `references/architecture.md` -- Tower Service/Layer traits, Axum router and handler system, extractors (FromRequest/FromRequestParts), Actix App builder and actor model, Tokio runtime (multi-threaded scheduler, spawn_blocking, JoinSet), Serde derive macros, error handling patterns. **Load when:** architecture questions, extractor issues, middleware implementation, runtime behavior.
+- `references/architecture.md` -- Tower Service/Layer traits, Axum router and handler system, extractors (FromRequest/FromRequestParts), Actix App builder, Tokio runtime (multi-threaded scheduler, spawn_blocking, JoinSet), Serde derive macros, error handling patterns. **Load when:** architecture questions, extractor issues, middleware implementation, runtime behavior.
 - `references/best-practices.md` -- Project structure, error handling (AppError implementing IntoResponse), testing (reqwest integration, mock services), database patterns (SQLx compile-time queries, connection pools), state management (Arc<AppState>), deployment (musl static binary, scratch Docker), performance (release profile, LTO), common crates. **Load when:** "how should I structure", testing strategy, deployment setup, performance optimization.
+- `references/framework-versions.md` -- Current crate versions, minimum Rust versions, and breaking changes in Axum 0.8, tower-http 0.7, SQLx 0.9, reqwest 0.13, and jsonwebtoken 10 to 12. **Load when:** upgrading crates, or when older sample code fails to compile or panics at startup.
 - `references/pqc-security.md` -- Post-quantum cryptography: quantum exposure inventory, vendor PQC status by version, hybrid ML-KEM TLS configuration, verification commands, interim hardening, sources. **Load when:** PQC, quantum-safe, ML-KEM/ML-DSA, X25519MLKEM768, or TLS hardening questions.
 - `references/encryption.md` -- Storage and transport encryption baseline (framework secrets/credentials, sessions/cookies, password hashing, server and client TLS), post-quantum status, actions, vendor sources. **Load when:** encryption at rest, TLS/HTTPS setup, secrets handling, or security baseline questions.

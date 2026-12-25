@@ -39,19 +39,20 @@ mux.HandleFunc("GET /api/users/me", getCurrentUser)  // beats {id} for "me"
 mux.HandleFunc("GET /api/users/{id}", getUser)
 ```
 
-#### Go 1.23 -- Conflict Detection
+#### Conflict Detection
 
-Go 1.23 made conflict detection strict: if two patterns would both match the same request with no clear precedence, `ServeMux` panics on registration instead of silently shadowing.
+Since Go 1.22, `ServeMux` panics at registration if two patterns overlap and neither is more specific.
 
 ```go
-// Go 1.23 panics at startup if patterns conflict ambiguously:
 mux.HandleFunc("/a/{x}/b", h1)
-mux.HandleFunc("/a/b/{x}", h2) // OK -- these are unambiguous
+mux.HandleFunc("/a/b/{x}", h2) // panics: both match /a/b/b
 ```
 
-#### Go 1.24 -- Performance Improvements
+#### Later ServeMux Changes
 
-Go 1.24 improved the internal matching algorithm's performance and fixed trailing-slash redirect edge cases. No new syntax.
+- **Go 1.23:** `Request.Pattern` holds the pattern that matched, which is a good low-cardinality label for logs and metrics.
+- **Go 1.26:** trailing-slash redirects use 307 instead of 301, so a POST keeps its method and body.
+- Use `GET /{$}` to match only the exact path `/`. `GET /` matches every path below it.
 
 ### Handler and HandlerFunc
 
@@ -230,13 +231,27 @@ func run(ctx context.Context) error {
 srv := &http.Server{Addr: ":443", Handler: mux}
 srv.ListenAndServeTLS("cert.pem", "key.pem")
 
-// HTTP/2 cleartext (h2c) -- for internal services without TLS
-import "golang.org/x/net/http2"
-import "golang.org/x/net/http2/h2c"
-
-h2cHandler := h2c.NewHandler(mux, &http2.Server{})
-srv := &http.Server{Addr: ":8080", Handler: h2cHandler}
+// HTTP/2 without TLS (h2c) for internal services -- stdlib since Go 1.24
+var protocols http.Protocols
+protocols.SetHTTP1(true)
+protocols.SetUnencryptedHTTP2(true)
+srv := &http.Server{Addr: ":8080", Handler: mux, Protocols: &protocols}
+// Clients must use HTTP/2 with prior knowledge; the old "Upgrade: h2c" header is not supported
 ```
+
+### Cross-Origin (CSRF) Protection
+
+Go 1.25+ includes a token-free check based on `Sec-Fetch-Site` and `Origin`:
+
+```go
+cop := http.NewCrossOriginProtection()
+if err := cop.AddTrustedOrigin("https://admin.example.com"); err != nil {
+    return err
+}
+srv := &http.Server{Addr: ":8080", Handler: cop.Handler(mux)} // cross-origin POST gets 403
+```
+
+GET, HEAD and OPTIONS always pass, so never change state in those handlers.
 
 ### File Serving
 
@@ -402,24 +417,23 @@ func handler(c *gin.Context) {
 
 ## Fiber Framework
 
-Fiber is built on **fasthttp** -- not `net/http`. This is the most important architectural distinction. Fiber cannot use standard `net/http` middleware, handlers, or `httptest` without adapters.
+Fiber is built on **fasthttp**, not `net/http`. This is the most important architectural distinction. The examples use Fiber v3 (Go 1.26+). Its router accepts `http.Handler` values and converts them, which costs performance. For v2 code, see `framework-versions.md`.
 
 ### fasthttp vs net/http
 
 | Aspect | net/http | fasthttp / Fiber |
 |---|---|---|
 | Allocation model | Allocates per-request objects | Reuses buffers via sync.Pool |
-| Handler signature | `func(http.ResponseWriter, *http.Request)` | `func(*fiber.Ctx) error` |
-| Middleware compatibility | Universal Go ecosystem | Fiber-specific only |
+| Handler signature | `func(http.ResponseWriter, *http.Request)` | `func(fiber.Ctx) error` (v2: `*fiber.Ctx`) |
+| Middleware compatibility | Universal Go ecosystem | Fiber-specific, or through the `adaptor` middleware |
 | Streaming | Full support | Limited |
-| HTTP/2 | Yes | Experimental |
+| HTTP/2 | Yes | No; terminate it at a proxy |
 | Testing | `httptest` | `app.Test()` |
 
 ### Setup and Routing
 
 ```go
 app := fiber.New(fiber.Config{
-    Prefork:      false,
     BodyLimit:    4 * 1024 * 1024,
     ReadTimeout:  5 * time.Second,
     WriteTimeout: 10 * time.Second,
@@ -438,7 +452,7 @@ v1.Get("/users", listUsers)
 ### Middleware
 
 ```go
-func authMiddleware(c *fiber.Ctx) error {
+func authMiddleware(c fiber.Ctx) error {
     token := c.Get("Authorization")
     if token == "" {
         return c.Status(fiber.StatusUnauthorized).JSON(fiber.Map{"error": "unauthorized"})
@@ -450,10 +464,10 @@ func authMiddleware(c *fiber.Ctx) error {
 
 ### Zero-Allocation Design -- Critical Implications
 
-Fiber/fasthttp achieves zero allocation per request by reusing `*fasthttp.RequestCtx` objects via `sync.Pool`. You **must not hold references** to `*fiber.Ctx` or its data after the handler returns.
+Fiber/fasthttp achieves zero allocation per request by reusing `*fasthttp.RequestCtx` objects via `sync.Pool`. You **must not hold references** to the `fiber.Ctx` or its data after the handler returns.
 
 ```go
-func handler(c *fiber.Ctx) error {
+func handler(c fiber.Ctx) error {
     body := c.Body() // valid only during this request
 
     // WRONG -- body slice is recycled after handler returns
@@ -470,15 +484,14 @@ func handler(c *fiber.Ctx) error {
 
 ### Prefork Mode
 
-Uses `SO_REUSEPORT` to spawn multiple OS processes sharing the same port. Each process has its own Go runtime with no shared memory. Only beneficial under extreme load -- measure before enabling.
+Set it when you start the server: `app.Listen(":3000", fiber.ListenConfig{EnablePrefork: true})`. Uses `SO_REUSEPORT` to spawn multiple OS processes sharing the same port. Each process has its own Go runtime with no shared memory. Only beneficial under extreme load -- measure before enabling.
 
 ### Fiber Limitations vs net/http
 
-- No direct `http.Handler` compatibility
-- HTTP/2 server push and h2c not well-supported
-- `net/http/httptest` cannot be used -- use `app.Test()`
-- `context.Context` not natively threaded through -- use `c.Locals()`
-- pprof endpoints require a separate adapter
+- `http.Handler` values work through an adapter and lose the zero-allocation benefit
+- No HTTP/2; put a proxy in front that terminates it
+- `httptest.NewRecorder` cannot be used. Pass an `httptest.NewRequest` to `app.Test()`
+- In v3, `fiber.Ctx` implements `context.Context`. Pass `c.Context()` to code that outlives the handler, not `c` itself
 
 ---
 
@@ -509,21 +522,21 @@ func getUser(w http.ResponseWriter, r *http.Request) {
 
 ### Echo
 
-Similar API to Gin, uses radix tree routing, strong binding/validation, WebSocket, HTTP/2. Slightly higher allocation than Gin.
+Similar API to Gin, uses radix tree routing, typed parameter binding, HTTP/2. The current major is v5 (January 2026), where `Context` is a struct pointer and logging uses `log/slog`. v4 gets bug fixes until 2026-12-31 and security fixes until 2027-12-31.
 
 ```go
 e := echo.New()
-e.Use(middleware.Logger(), middleware.Recover(), middleware.CORS())
+e.Use(middleware.RequestLogger(), middleware.Recover(), middleware.CORS("https://app.example.com"))
 
-e.GET("/users/:id", func(c echo.Context) error {
+e.GET("/users/:id", func(c *echo.Context) error {
     id := c.Param("id")
     return c.JSON(http.StatusOK, map[string]string{"id": id})
 })
 ```
 
-### gorilla/mux (Archived)
+### gorilla/mux
 
-Archived December 2022. Still works in existing codebases but receives no updates. All features it offered (method matching, path params, regex) are now in stdlib (Go 1.22+). Do not use for new projects.
+The project was archived in December 2022 and later revived by new maintainers, but the last release is v1.8.1 (2023). The stdlib mux (Go 1.22+) covers method matching and path parameters. It has no regex constraints or header matching. Existing code can stay; do not choose it for new projects.
 
 ---
 
@@ -544,8 +557,8 @@ func NewUserHandler(repo UserRepository, email EmailService, log *slog.Logger) *
 
 func (h *UserHandler) Routes() http.Handler {
     mux := http.NewServeMux()
-    mux.HandleFunc("GET /", h.list)
-    mux.HandleFunc("POST /", h.create)
+    mux.HandleFunc("GET /{$}", h.list) // {$} = only this exact path
+    mux.HandleFunc("POST /{$}", h.create)
     mux.HandleFunc("GET /{id}", h.get)
     return mux
 }
@@ -584,7 +597,7 @@ mux.Handle("/api/", stack(apiHandler))
 
 ## Goroutine-Per-Request Model
 
-Go's runtime schedules goroutines on OS threads (M:N scheduling). Each HTTP request gets its own goroutine. The runtime handles multiplexing, so tens of thousands of concurrent connections work with modest memory (~8KB initial stack per goroutine, grows as needed).
+Go's runtime schedules goroutines on OS threads (M:N scheduling). Each HTTP request gets its own goroutine. The runtime handles multiplexing, so tens of thousands of concurrent connections work with modest memory (goroutine stacks start at 2 KB and grow as needed).
 
 ```
 net/http listener
@@ -598,23 +611,24 @@ Blocking I/O in handlers is fine -- the Go scheduler parks the goroutine and run
 
 ## Framework Comparison Matrix
 
-| Feature | net/http (1.22+) | Gin | Fiber | Chi | Echo |
+| Feature | net/http (1.22+) | Gin | Fiber v3 | Chi | Echo v5 |
 |---|---|---|---|---|---|
-| stdlib compatible | Yes | Yes | No (fasthttp) | Yes | Yes |
+| stdlib compatible | Yes | Yes | Through an adapter | Yes | Yes |
 | Path parameters | `r.PathValue` | `c.Param` | `c.Params` | `chi.URLParam` | `c.Param` |
 | Method routing | Yes | Yes | Yes | Yes | Yes |
-| Middleware | `func(Handler)Handler` | `gin.HandlerFunc` | `func(*Ctx)error` | `func(Handler)Handler` | `echo.MiddlewareFunc` |
+| Middleware | `func(Handler)Handler` | `gin.HandlerFunc` | `func(Ctx)error` | `func(Handler)Handler` | `echo.MiddlewareFunc` |
 | JSON binding | Manual | Yes (validator) | Yes | Manual | Yes |
 | Routing algorithm | Trie | Radix tree | Radix tree | Radix tree | Radix tree |
-| HTTP/2 | Yes | Yes | Experimental | Yes | Yes |
+| HTTP/2 | Yes | Yes | No | Yes | Yes |
 | Test support | httptest | httptest | app.Test() | httptest | httptest |
 
 ### Go Version Routing Evolution
 
-| Capability | Go 1.21 | Go 1.22 | Go 1.23 | Go 1.24 |
+| Capability | Go 1.21 | Go 1.22 | Go 1.23 to 1.25 | Go 1.26+ |
 |---|---|---|---|---|
 | Method matching | No | Yes (`GET /path`) | Yes | Yes |
-| Path wildcards | No | Yes (`{id}`) | Yes | Yes |
+| Path wildcards and `r.PathValue()` | No | Yes (`{id}`) | Yes | Yes |
 | Subtree wildcards | Trailing `/` only | Yes (`{path...}`) | Yes | Yes |
-| `r.PathValue()` | No | Yes | Yes | Yes |
-| Conflict detection | Silent | Basic | Strict (panics) | Strict + improved |
+| Conflicting patterns | Exact duplicates panic | Panic at registration | Panic | Panic |
+| `Request.Pattern` | No | No | Yes | Yes |
+| Trailing-slash redirect | 301 | 301 | 301 | 307 |

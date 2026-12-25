@@ -28,9 +28,9 @@ ASP.NET Core stores no application data itself; the framework-level secret mater
 - **Kestrel inbound:** `SslProtocols.None` is the default and means "use the operating system defaults"; Microsoft advises keeping it unless there is a reason. Pin with `ConfigureHttpsDefaults(o => o.SslProtocols = SslProtocols.Tls13)` or `"SslProtocols": ["Tls13"]` in config.
 - TLS library is the OS: **SChannel** on Windows, **OpenSSL** on Linux (via `SslStream`). Cipher filtering via `OnAuthenticate` + `CipherSuitesPolicy` is documented for Linux.
 - No endpoint config: Kestrel binds `http://localhost:5000` only. Production HTTPS must be configured explicitly with a default certificate, or startup fails when the dev cert is absent.
-- **mTLS:** `ClientCertificateMode` defaults to `NoCertificate`; set `RequireCertificate`/`AllowCertificate` and add certificate authentication. SNI-based cert selection via `TlsHandshakeCallbackOptions`.
+- **mTLS:** `ClientCertificateMode` defaults to `NoCertificate`; set `RequireCertificate`/`AllowCertificate` and add certificate authentication. SNI-based cert selection via `TlsHandshakeCallbackOptions`. **.NET 11:** the server no longer downloads missing intermediate certificates (AIA) while validating a client certificate, so clients must send the full chain or the server must supply intermediates in `CertificateChainPolicy.ExtraStore`.
 - HTTP/3 always requires TLS 1.3 (QUIC); HTTP/2 requires TLS except prior-knowledge mode.
-- **Reverse proxy termination** (IIS, YARP, nginx, cloud LB): use `UseForwardedHeaders` with `KnownProxies`/`KnownNetworks` so scheme detection, HSTS and `UseHttpsRedirection` work.
+- **Reverse proxy termination** (IIS, YARP, nginx, cloud LB): use `UseForwardedHeaders` with `KnownProxies`/`KnownIPNetworks` (`KnownNetworks` before .NET 10) so scheme detection, HSTS and `UseHttpsRedirection` work.
 - **Outbound `HttpClient` / gRPC:** same `SslStream` stack and OS group list as inbound.
 
 ## Post-quantum status

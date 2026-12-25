@@ -6,7 +6,7 @@ license: MIT
 
 # Flask
 
-This skill covers Flask web framework development. Flask is a lightweight WSGI micro-framework built on Werkzeug (routing, request/response) and Jinja2 (templating). It provides a minimal core -- routing, request handling, and templates -- with an extensive extensions ecosystem for everything else. Flask 3.1 runs on Python 3.10+ and supports async views via `asgiref`. There is no version-specific reference material (single stable 3.x line).
+This skill covers Flask web framework development. Flask is a lightweight WSGI micro-framework built on Werkzeug (routing, request/response) and Jinja2 (templating). It provides a minimal core -- routing, request handling, and templates -- with an extensive extensions ecosystem for everything else. The current release is 3.1.3 (February 2026), which runs on Python 3.9+ and supports async views via `asgiref`. Flask 3.2 is unreleased; it will need Python 3.11+, so start new projects on Python 3.13 or later. There is no version-specific reference material (single stable 3.x line).
 
 ## How to Approach Tasks
 
@@ -14,7 +14,7 @@ This skill covers Flask web framework development. Flask is a lightweight WSGI m
    - **Architecture** -- Load `references/architecture.md` for application factory, context stacks, Werkzeug foundation, routing internals, Jinja2, signals, extension loading, WSGI interface, async support
    - **Best practices** -- Load `references/best-practices.md` for project structure, extensions integration, testing, security, deployment, performance, Flask vs FastAPI decision guide
 
-2. **Gather context** -- Check Python version (3.10+ for Flask 3.x), Flask version, which extensions are in use, sync vs async views, deployment target (Gunicorn, Docker, serverless).
+2. **Gather context** -- Check Python version (3.9+ for Flask 3.1, 3.11+ planned for 3.2), Flask version, which extensions are in use, sync vs async views, deployment target (Gunicorn, Docker, serverless).
 
 3. **Load context** -- Read the relevant reference file before answering.
 
@@ -105,7 +105,7 @@ def require_json():
 # Variable rules with converters: string, int, float, path, uuid
 @app.route("/users/<int:user_id>")
 def get_user(user_id: int):
-    user = User.query.get_or_404(user_id)
+    user = db.get_or_404(User, user_id)  # Model.query is legacy in Flask-SQLAlchemy 3
     return jsonify(user.to_dict())
 
 # Class-based views
@@ -114,8 +114,8 @@ from flask.views import MethodView
 class UserResource(MethodView):
     def get(self, user_id: int | None = None):
         if user_id is None:
-            return jsonify([u.to_dict() for u in User.query.all()])
-        return jsonify(User.query.get_or_404(user_id).to_dict())
+            return jsonify([u.to_dict() for u in db.session.scalars(db.select(User))])
+        return jsonify(db.get_or_404(User, user_id).to_dict())
 
     def post(self):
         data = request.get_json(force=True)
@@ -145,7 +145,7 @@ request.headers       # case-insensitive dict
 
 # Response helpers
 return jsonify({"status": "ok"}), 200
-return redirect(url_for("auth.login"), 302)
+return redirect(url_for("auth.login"), 303)  # be explicit: the default is 302 now and 303 in Flask 3.2
 abort(404)
 
 # Full control
@@ -157,7 +157,7 @@ return resp
 
 ### Application and Request Context
 
-Flask uses two context stacks pushed around each request and CLI command.
+Flask pushes an application context and a request context around each request, and an application context around each CLI command. Flask 3.2 merges the two into one `AppContext`; code that uses the proxies below does not change.
 
 | Object | Context | Purpose |
 |---|---|---|
@@ -172,7 +172,7 @@ from flask import g, current_app, session
 @app.before_request
 def load_logged_in_user():
     user_id = session.get("user_id")
-    g.user = User.query.get(user_id) if user_id else None
+    g.user = db.session.get(User, user_id) if user_id else None
 
 # Manual context (scripts, Celery tasks, tests)
 with app.app_context():
@@ -278,12 +278,14 @@ def handle_not_found(e):
 ```python
 import pytest
 
-@pytest.fixture(scope="session")
+@pytest.fixture
 def app():
     app = create_app("testing")
     with app.app_context():
         db.create_all()
-        yield app
+    yield app
+    with app.app_context():
+        db.session.remove()
         db.drop_all()
 
 @pytest.fixture
@@ -294,7 +296,7 @@ def client(app):
 def cli_runner(app):
     return app.test_cli_runner()
 
-def test_create_user(client, db):
+def test_create_user(client):
     resp = client.post("/api/v1/users/", json={"email": "new@example.com", "password": "strong"})
     assert resp.status_code == 201
     assert resp.json["email"] == "new@example.com"
@@ -329,7 +331,7 @@ def test_protected_route_requires_auth(client):
 
 ## Async Support
 
-Flask 2.0+ supports `async def` views via `asgiref`, but Flask remains WSGI at the server level. Async views run in a thread pool, not on an event loop.
+Flask 2.0+ supports `async def` views via `asgiref`, but Flask remains WSGI at the server level. For each async view, Flask starts an event loop in a thread, runs the view, and stops the loop. The worker stays occupied until the view returns.
 
 ```python
 @app.route("/async-view")
@@ -339,7 +341,7 @@ async def async_view():
     return jsonify(resp.json())
 ```
 
-**Limitations:** One request per thread. No true concurrency. For high-concurrency I/O, use FastAPI or Celery for background tasks.
+**Limitations:** One request per worker. Concurrency exists only inside a view (`asyncio.gather`), and tasks still running when the view returns are cancelled. For high-concurrency I/O, use Quart (the ASGI version of Flask from Pallets) or FastAPI. Use Celery for background tasks.
 
 ## Anti-Patterns
 

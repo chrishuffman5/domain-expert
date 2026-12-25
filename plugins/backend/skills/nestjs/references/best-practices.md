@@ -70,10 +70,11 @@ export const appConfig = registerAs('app', () => ({
     ConfigModule.forRoot({
       isGlobal: true,
       load: [appConfig, databaseConfig],
-      validationSchema: Joi.object({
-        PORT: Joi.number().default(3000),
-        JWT_SECRET: Joi.string().required(),
-        DATABASE_URL: Joi.string().required(),
+      // v12: any Standard Schema library. On v11, use Joi.object({...}) here.
+      validationSchema: z.object({
+        PORT: z.coerce.number().default(3000),
+        JWT_SECRET: z.string().min(32),
+        DATABASE_URL: z.url(),
       }),
     }),
   ],
@@ -84,6 +85,8 @@ export class AppModule {}
 ---
 
 ## Testing Patterns
+
+The examples use Jest. New ESM projects in v12 default to Vitest: replace `jest.fn()` with `vi.fn()` and `jest.Mocked<T>` with `Mocked<T>` from `vitest`. `@nestjs/testing` works with both. Jest needs Node 24.9+ to load the v12 packages.
 
 ### Unit Testing Services with TestingModule
 
@@ -226,6 +229,11 @@ const module = await Test.createTestingModule({ imports: [UsersModule] })
 
 ## Authentication Patterns
 
+### Choosing a package
+
+- **New v12 projects:** evaluate `@nestjs/authentication` first. It is the package that the NestJS authentication chapter teaches, and it includes sessions, scrypt password hashing, rotating refresh tokens, OpenID Connect, TOTP, passkeys and API keys.
+- **Existing projects, or a need for a specific Passport strategy:** `@nestjs/passport` with `@nestjs/jwt`, as shown below.
+
 ### JWT + Refresh Token Strategy
 
 ```typescript
@@ -280,7 +288,11 @@ export class AuthService {
 
   async refresh(userId: string, refreshToken: string) {
     const user = await this.usersService.findById(userId);
-    const isValid = await bcrypt.compare(refreshToken, user.hashedRefreshToken);
+    // Hash refresh tokens with SHA-256, not bcrypt. bcrypt reads only the first 72 bytes,
+    // and two JWTs for the same user can share them, so an old token would still match.
+    const presented = createHash('sha256').update(refreshToken).digest(); // node:crypto
+    const stored = Buffer.from(user.hashedRefreshToken, 'hex');
+    const isValid = stored.length === presented.length && timingSafeEqual(stored, presented);
     if (!isValid) throw new UnauthorizedException('Refresh token invalid');
     return this.login(user);
   }
@@ -434,7 +446,7 @@ export class UsersRepository {
       order: { createdAt: 'DESC' },
       skip: (page - 1) * limit,
       take: limit,
-      relations: ['roles'],
+      relations: { roles: true }, // TypeORM 1.0 removed the string-array form
     });
   }
 
@@ -446,6 +458,8 @@ export class UsersRepository {
   }
 }
 ```
+
+**TypeORM 1.x** (current is 1.1.4) needs Node 20+ and removed several 0.3 APIs: string arrays in `relations` and `select`, `findByIds`, `exist` (now `exists`), `Connection` (now `DataSource`) and `@EntityRepository`. A `null` or `undefined` value in `where` now throws by default instead of being ignored.
 
 ### Transactions with TypeORM
 
@@ -469,9 +483,18 @@ export class OrdersService {
 
 ### Prisma Service Pattern
 
+Install Prisma ORM 7 explicitly (`npm i -D prisma@7`, `npm i @prisma/client@7 @prisma/adapter-pg`). The npm `latest` tag of `prisma` is 8.x, a different CLI without `prisma generate` and `prisma migrate`, while `@prisma/client` is still 7.x. Prisma 7 needs a driver adapter, and the client is generated into your source tree.
+
 ```typescript
+import { PrismaPg } from '@prisma/adapter-pg';
+import { PrismaClient } from '../generated/prisma/client.js';
+
 @Injectable()
 export class PrismaService extends PrismaClient implements OnModuleInit, OnModuleDestroy {
+  constructor(config: ConfigService) {
+    super({ adapter: new PrismaPg({ connectionString: config.getOrThrow<string>('DATABASE_URL') }) });
+  }
+
   async onModuleInit() { await this.$connect(); }
   async onModuleDestroy() { await this.$disconnect(); }
 
@@ -585,14 +608,14 @@ this.client.emit('user_registered', { userId, email });
 ### Dockerfile (Multi-Stage)
 
 ```dockerfile
-FROM node:20-alpine AS builder
+FROM node:24-alpine AS builder
 WORKDIR /app
 COPY package*.json ./
 RUN npm ci
 COPY . .
 RUN npm run build
 
-FROM node:20-alpine AS production
+FROM node:24-alpine AS production
 ENV NODE_ENV=production
 WORKDIR /app
 COPY package*.json ./
@@ -645,21 +668,22 @@ await app.listen(3000, '0.0.0.0');
 ### Caching Strategies
 
 ```typescript
-// Module-level Redis cache
+import { createKeyv } from '@keyv/redis';
+
+// Module-level Redis cache. The store is Keyv based; `store: redisStore` is the old API.
 CacheModule.registerAsync({
   isGlobal: true,
-  useFactory: (config: ConfigService) => ({
-    store: redisStore,
-    host: config.get('redis.host'),
-    port: config.get('redis.port'),
-    ttl: 60,
-  }),
+  useFactory: (config: ConfigService) => {
+    const redis = createKeyv(config.getOrThrow('redis.url'));
+    redis.on('error', (err) => console.error('Redis error:', err)); // unhandled, this can crash the app
+    return { stores: [redis], ttl: 60_000 }; // milliseconds
+  },
   inject: [ConfigService],
 });
 
 // Route-level cache
 @UseInterceptors(CacheInterceptor)
-@CacheTTL(120)
+@CacheTTL(120_000) // milliseconds
 @Get('trending')
 getTrending() { ... }
 ```
@@ -668,10 +692,9 @@ getTrending() { ... }
 
 ```typescript
 @Injectable()
-export class ReportsController {
+export class ReportsService {
   constructor(private readonly lazyModuleLoader: LazyModuleLoader) {}
 
-  @Get('export')
   async exportPdf() {
     const { PdfModule } = await import('./pdf/pdf.module');
     const moduleRef = await this.lazyModuleLoader.load(() => PdfModule);
@@ -707,18 +730,21 @@ LoggerModule.forRootAsync({
 ### OpenTelemetry Tracing
 
 ```typescript
-// tracing.ts -- loaded BEFORE main.ts via --require
+// tracing.ts -- loaded BEFORE main.ts
 import { NodeSDK } from '@opentelemetry/sdk-node';
 import { OTLPTraceExporter } from '@opentelemetry/exporter-trace-otlp-http';
 import { getNodeAutoInstrumentations } from '@opentelemetry/auto-instrumentations-node';
 
 const sdk = new NodeSDK({
-  traceExporter: new OTLPTraceExporter({ url: process.env.OTEL_EXPORTER_OTLP_ENDPOINT }),
+  traceExporter: new OTLPTraceExporter(), // reads OTEL_EXPORTER_OTLP_ENDPOINT and appends /v1/traces
   instrumentations: [getNodeAutoInstrumentations()],
 });
 sdk.start();
 
-// "start:prod": "node --require ./dist/tracing dist/main"
+// v11 (CommonJS): node --require ./dist/tracing.js dist/main.js
+// v12: the @nestjs/* packages are ESM, so Express is only instrumented with the loader hook:
+//   node --experimental-loader=@opentelemetry/instrumentation/hook.mjs \
+//     --import ./dist/tracing.js dist/main.js
 ```
 
 ---

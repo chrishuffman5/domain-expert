@@ -86,15 +86,15 @@ Built on async runtimes for high-concurrency I/O-bound workloads. Best when your
 
 | Framework | Language | Paradigm | Performance | Learning Curve | Ecosystem | Trade-offs |
 |---|---|---|---|---|---|---|
-| **ASP.NET Core** | C# | Full-stack | Excellent | Medium | Large (.NET) | Windows heritage, licensing complexity |
-| **Express** | JS/TS | Micro | Good | Low | Massive (npm) | Callback patterns, minimal structure |
-| **FastAPI** | Python | Async | Very good | Low | Growing | Python GIL limits CPU-bound, 0.x versioning |
+| **ASP.NET Core** | C# | Full-stack | Excellent | Medium | Large (.NET) | New major every year, with 3-year LTS and 2-year STS releases |
+| **Express** | JS/TS | Micro | Good | Low | Massive (npm) | Minimal structure, you choose every library |
+| **FastAPI** | Python | Async | Very good | Low | Growing | GIL limits CPU-bound work in standard builds, 0.x versioning |
 | **Spring Boot** | Java/Kotlin | Full-stack | Very good | High | Massive (JVM) | Verbose, heavy memory footprint, annotation magic |
 | **Django** | Python | Full-stack | Moderate | Medium | Large | Monolithic feel, async support maturing |
 | **Flask** | Python | Micro | Moderate | Very low | Large (extensions) | No opinions means more decisions |
 | **NestJS** | TypeScript | Structured | Good | Medium-High | Growing | Decorator-heavy, steep DI learning curve |
 | **Rails** | Ruby | Full-stack | Moderate | Medium | Large (gems) | Ruby performance, convention lock-in |
-| **Go (net/http, Gin)** | Go | Micro/stdlib | Excellent | Low-Medium | Moderate | Verbose error handling, no generics until recently |
+| **Go (net/http, Gin)** | Go | Micro/stdlib | Excellent | Low-Medium | Moderate | Verbose error handling, fewer built-in features |
 | **Rust (Actix, Axum)** | Rust | Async | Outstanding | High | Growing | Borrow checker, compile times, smaller ecosystem |
 
 ## Decision Framework
@@ -155,7 +155,7 @@ This matters more than benchmarks. A team fluent in Python will ship faster with
 
 ## Anti-Patterns
 
-1. **"Benchmarks choose the framework"** — TechEmpower benchmarks measure hello-world throughput, not real application performance. The database, not the framework, is the bottleneck.
+1. **"Benchmarks choose the framework"** — Public benchmarks mostly measure minimal handlers, not real application performance. The database, not the framework, is the bottleneck.
 2. **"Micro-framework for a monolith"** — Express with 40 middleware packages is just a badly-organized Django. If you need batteries, use a batteries-included framework.
 3. **"Full-stack framework for a Lambda function"** — Django in a Lambda function carries 200MB of ORM you won't use. Use Flask or a micro-framework.
 4. **"REST for everything"** — gRPC is better for internal service-to-service. GraphQL is better for complex client-driven queries. REST is great for public APIs and simple CRUD.

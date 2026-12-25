@@ -304,10 +304,10 @@ server {
 # Standalone:
 uvicorn config.asgi:application --workers 4 --host 0.0.0.0 --port 8000
 
-# Managed by Gunicorn:
+# Managed by Gunicorn (pip install uvicorn-worker; uvicorn.workers is deprecated):
 gunicorn config.asgi:application \
     --workers 4 \
-    --worker-class uvicorn.workers.UvicornWorker \
+    --worker-class uvicorn_worker.UvicornWorker \
     --bind 0.0.0.0:8000
 ```
 
@@ -335,12 +335,12 @@ python manage.py collectstatic --noinput
 ### Docker (Multi-Stage)
 
 ```dockerfile
-FROM python:3.12-slim AS builder
+FROM python:3.14-slim AS builder
 WORKDIR /app
 COPY requirements.txt .
 RUN pip wheel --no-cache-dir --wheel-dir /wheels -r requirements.txt
 
-FROM python:3.12-slim
+FROM python:3.14-slim
 WORKDIR /app
 RUN apt-get update && apt-get install -y --no-install-recommends libpq5 && rm -rf /var/lib/apt/lists/*
 COPY --from=builder /wheels /wheels

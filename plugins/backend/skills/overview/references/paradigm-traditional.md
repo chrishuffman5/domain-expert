@@ -10,9 +10,9 @@ Batteries-included frameworks (Django, Rails, Spring Boot, ASP.NET Core) make a 
 |---|---|---|---|---|
 | **ORM** | Django ORM | ActiveRecord | Spring Data JPA | Entity Framework Core |
 | **Migrations** | `manage.py migrate` | `rails db:migrate` | Flyway / Liquibase | EF Migrations |
-| **Auth** | `django.contrib.auth` | Devise (gem) | Spring Security | ASP.NET Identity |
-| **Admin** | Built-in admin panel | ActiveAdmin (gem) | Spring Boot Admin | No built-in (Hangfire dashboard) |
-| **Background Jobs** | Celery, django-q2 | Active Job + Solid Queue | `@Async`, Spring Batch | Hangfire, hosted services |
+| **Auth** | `django.contrib.auth` | Auth generator (8.0+), Devise (gem) | Spring Security | ASP.NET Identity |
+| **Admin** | Built-in admin panel | ActiveAdmin (gem) | Spring Boot Admin | No built-in |
+| **Background Jobs** | `django.tasks` (6.0+), Celery | Active Job + Solid Queue | `@Async`, Spring Batch | Hangfire, hosted services |
 | **WebSockets** | Django Channels | Action Cable | Spring WebSocket | SignalR |
 | **Templates** | Django templates / Jinja2 | ERB / Haml | Thymeleaf / Freemarker | Razor Pages / Blazor |
 | **File Uploads** | Django Storage | Active Storage | Spring Content | IFormFile + storage providers |
@@ -87,7 +87,7 @@ orders = Order.includes(:customer).all
 // Spring/JPA — BAD: Lazy loading triggers N+1
 @Entity
 class Order {
-    @ManyToOne(fetch = FetchType.LAZY)  // Default
+    @ManyToOne(fetch = FetchType.LAZY)  // set it explicitly: the JPA default is EAGER
     private Customer customer;
 }
 
@@ -103,7 +103,7 @@ All four frameworks support schema migrations, but strategies differ:
 | Aspect | Django | Rails | Spring Boot | ASP.NET Core |
 |---|---|---|---|---|
 | **Generation** | Auto from model changes | Manual (generators help) | Manual (Flyway/Liquibase) | Auto from model changes |
-| **Reversibility** | Manual `RunPython` for data | Automatic `down` methods | Manual rollback SQL | Manual |
+| **Reversibility** | Automatic for schema; `RunPython` needs a reverse function | Automatic for reversible `change` methods | Manual rollback SQL | Manual |
 | **Data migrations** | Supported (`RunPython`) | Supported (Ruby code) | Supported (SQL/Java) | Not built-in (seed data) |
 | **Zero-downtime** | Careful column add/remove | Strong Opinions (strong_migrations gem) | Manual | Manual |
 
@@ -144,7 +144,8 @@ app.get('/users/:id', async (req, res) => {
 
 // Error handler — must be last
 app.use((err, req, res, next) => {
-  res.status(500).json({ error: err.message });
+  req.log?.error(err);
+  res.status(500).json({ error: 'Internal server error' }); // never return err.message
 });
 ```
 
@@ -172,7 +173,7 @@ Micro-frameworks require you to choose and integrate:
 - Auth (Passport.js, Flask-Login, jwt middleware)
 - Validation (Joi, Marshmallow, validator)
 - Migrations (Alembic, Knex, goose)
-- Background jobs (Bull, Celery, Machinery)
+- Background jobs (BullMQ, Celery, Asynq)
 - Testing (Jest, pytest, testify)
 
 This provides maximum flexibility but also maximum decision fatigue. If you find yourself installing 15 packages to build a CRUD app, you might want a batteries-included framework instead.

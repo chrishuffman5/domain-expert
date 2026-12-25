@@ -1,6 +1,6 @@
 # ASP.NET Core on .NET 10 LTS
 
-This reference covers ASP.NET Core on .NET 10, the Long-Term Support release (Nov 2025 - Nov 2028), focusing on what is new or changed relative to prior versions.
+This reference covers ASP.NET Core on .NET 10, the current Long-Term Support release (Nov 11, 2025 - Nov 14, 2028; patch 10.0.16 as of December 2026), focusing on what is new or changed relative to prior versions.
 
 For foundational ASP.NET Core knowledge (middleware pipeline, DI, Kestrel, routing, controllers vs Minimal APIs), see the `aspnet-core` skill's SKILL.md.
 
@@ -266,7 +266,7 @@ await builder.Build().RunAsync();
 
 ## Migration Guide: .NET 8 LTS to .NET 10 LTS
 
-The recommended enterprise path is .NET 8 -> .NET 10 (skipping .NET 9). Plan 3-6 months for large projects.
+The recommended enterprise path is .NET 8 -> .NET 10 (skipping .NET 9). .NET 8 is already out of support, so treat this as urgent. Plan 3-6 months for large projects.
 
 ### Step-by-Step
 
@@ -279,7 +279,7 @@ The recommended enterprise path is .NET 8 -> .NET 10 (skipping .NET 9). Plan 3-6
 **2. Update `global.json`:**
 ```diff
 - "version": "8.0.xxx"
-+ "version": "10.0.100"
++ "version": "10.0.100"  // or the 10.0 SDK you have installed
 ```
 
 **3. Update NuGet packages** to `10.0.x` for all `Microsoft.AspNetCore.*`, `Microsoft.EntityFrameworkCore.*`, `Microsoft.Extensions.*`.
@@ -312,7 +312,7 @@ upgrade-assistant upgrade ./MyApp.sln
 **8. Replace `KnownNetworks`:**
 ```diff
 - options.KnownNetworks.Add(new IPNetwork(IPAddress.Parse("10.0.0.0"), 8));
-+ options.KnownIpNetworks.Add(new IPNetwork(IPAddress.Parse("10.0.0.0"), 8));
++ options.KnownIPNetworks.Add(new System.Net.IPNetwork(IPAddress.Parse("10.0.0.0"), 8));
 ```
 
 **9. Enable new features (optional):**
@@ -331,7 +331,7 @@ builder.Services.AddValidation();  // Auto-validation for Minimal APIs
 | `WithOpenApi()` deprecated | Source | Remove calls |
 | OpenAPI 3.1 default + OpenAPI.NET 2.0 | Source | Update transformers to `JsonNode` |
 | `WebHostBuilder` / `IWebHost` obsolete | Source | Migrate to `WebApplication` |
-| `IPNetwork` / `KnownNetworks` obsolete | Source | Use `KnownIpNetworks` |
+| `IPNetwork` / `KnownNetworks` obsolete | Source | Use `KnownIPNetworks` with `System.Net.IPNetwork` |
 | Cookie auth no longer redirects for APIs | Behavioral | Verify auth flows |
 | Exception diagnostics suppressed when handled | Behavioral | Add explicit logging |
 | Default container images Ubuntu | Behavioral | Check OS-specific code |
@@ -341,7 +341,8 @@ builder.Services.AddValidation();  // Auto-validation for Minimal APIs
 
 ## Compatibility
 
-- **LTS:** Supported until November 2028
+- **LTS:** Supported until November 14, 2028
 - **TFM:** `net10.0`
 - **C# version:** C# 14
-- **Predecessor LTS:** .NET 8 (EOL November 10, 2026)
+- **Predecessor LTS:** .NET 8 (end of support November 10, 2026)
+- **Successor:** .NET 11 STS (GA November 10, 2026); see `dotnet-11.md`
