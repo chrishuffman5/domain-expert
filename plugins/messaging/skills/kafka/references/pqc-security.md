@@ -29,7 +29,7 @@ Kafka has no native end-to-end payload encryption; payload confidentiality at re
   - JEP 527 adds TLS 1.3 hybrid named groups `X25519MLKEM768`, `SecP256r1MLKEM768`, `SecP384r1MLKEM1024`, with `X25519MLKEM768` first in the default list, configurable with `jdk.tls.namedGroups`. It shipped in JDK 27 (2026-09-15) and was backported to OpenJDK 25.0.5 (2026-10-20), on by default in both. JDK 21 and 17 have no hybrid TLS in current releases (Oracle plans backports for the first half of 2027).
   - JDK 25 has it from 25.0.5. JDK 21 and 17 have no hybrid TLS in current releases (Oracle plans backports for the first half of 2027).
   - JEP 527 covers key exchange only; ML-DSA TLS certificates are not covered.
-- **Kafka on a JEP 527 JDK**: JDK 27+ and 25.0.5+ have it; check the Kafka release notes' supported Java versions before production use [UNVERIFIED].
+- **Kafka on a JEP 527 JDK**: Kafka 4.4 fully supports Java 25; JDK 27 is newer than the latest LTS, so support is best-effort (https://kafka.apache.org/44/operations/java-version/, fetched 2026-12-25). Deploy 25.0.5.1+ or 27.0.1.1+: earlier builds are affected by CVE-2026-114938 (https://kafka.apache.org/blog/2026/11/19/mitigating-cve-2026-114938-java4shell-in-apache-kafka-deployments/).
 - **Confluent Platform / Confluent Cloud**: no Confluent PQC statement could be confirmed in this pass [UNVERIFIED]. Confluent Cloud endpoint TLS is Confluent-operated; test it (Verification) rather than assume.
 - **librdkafka-based clients** (confluent-kafka-python/-go/-dotnet, many others): TLS comes from the OpenSSL librdkafka is linked against. librdkafka exposes `ssl.curves.list` and `ssl.sigalgs.list` [UNVERIFIED in this pass]; with OpenSSL 3.5+ a hybrid group can be offered. Which OpenSSL the prebuilt wheels/packages bundle is not confirmed [UNVERIFIED].
 - **Go clients** (franz-go, segmentio/kafka-go, sarama): Go `crypto/tls` offers `X25519MLKEM768` by default from Go 1.24, but only when the main module's `go.mod` `go` line is >= 1.24 and `tls.Config.CurvePreferences` is nil.
@@ -75,6 +75,7 @@ jcmd <broker-pid> VM.version
 jcmd <broker-pid> VM.system_properties | grep -i namedGroups
 
 # JSSE handshake trace (very verbose; one broker, briefly)
+# 4.4+: this tool is deprecated; use bin/kafka-cluster.sh api-versions with the same two options
 KAFKA_OPTS="-Djavax.net.debug=ssl:handshake" bin/kafka-broker-api-versions.sh \
   --bootstrap-server broker1:9093 --command-config client-ssl.properties 2>&1 | grep -i 'named group\|key_share'
 ```
@@ -93,7 +94,7 @@ Packet capture: the ServerHello `key_share` shows the selected group (`X25519MLK
 ## Gaps and roadmap
 
 - No Apache Kafka or Confluent PQC roadmap confirmed [UNVERIFIED].
-- Kafka support for JDK 27 and 25.0.5+ [UNVERIFIED].
+- Kafka 4.4 support for JDK 27 is best-effort; Java 25 is the newest fully supported version.
 - PQC (ML-DSA) certificates for broker/client auth: not available in SunJSSE via JEP 527.
 - OAUTHBEARER with ML-DSA-signed JWTs: depends on the IdP and the JOSE library; RFC 9964 defines ML-DSA for JOSE/COSE, library support mostly unconfirmed.
 

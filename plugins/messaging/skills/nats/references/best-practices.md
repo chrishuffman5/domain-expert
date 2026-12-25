@@ -81,14 +81,14 @@ nats pub events.temp '{"sensor":"A"}' --header "Nats-TTL: 30s"
 Set `AckWait` to at least the 99th percentile of message processing time. Use `AckProgress` (in-progress ack) for long-running tasks to reset the timer without completing.
 
 ### MaxDeliver
-Set to 3-10 for most workloads. Messages exceeding MaxDeliver receive `AckTerm` treatment. Implement dead-letter routing in consumer logic:
+Set to 3-10 for most workloads. After the last attempt the server stops redelivering the message to that consumer and publishes an advisory on `$JS.EVENT.ADVISORY.CONSUMER.MAX_DELIVERIES.<stream>.<consumer>`. The message stays in the stream until its limits remove it. Subscribe to the advisory for dead-lettering, or route in consumer logic:
 
 ```go
-// Pseudo-code: DLQ pattern for NATS JetStream
-msg, _ := sub.Fetch(1)
-if msg.Headers.Get("Nats-Num-Delivered") >= maxRetries {
+// Pseudo-code: DLQ pattern for NATS JetStream (msg is a jetstream.Msg)
+meta, _ := msg.Metadata()
+if meta.NumDelivered >= maxRetries {
     // Publish to dead-letter stream
-    js.Publish("dlq.orders", msg.Data)
+    js.Publish(ctx, "dlq.orders", msg.Data())
     msg.Term() // stop redelivering
 } else {
     err := process(msg)
@@ -105,7 +105,7 @@ Controls in-flight messages. Start with 100-1000. Increase for high-throughput c
 
 ### Consumer Pausing (2.11+)
 ```bash
-nats consumer pause ORDERS processor --until "2026-04-11T00:00:00Z"
+nats consumer pause ORDERS processor "2027-04-11 00:00:00"   # the time is a positional argument
 ```
 Heartbeats continue during pause. Auto-resumes at deadline.
 
@@ -208,9 +208,17 @@ nats sub --creds sys.creds '$SYS.ACCOUNT.*.DISCONNECT'
 | Atomic batch publish, distributed counters, delayed scheduling | 2.12 |
 | Mirror promotion, strict JetStream validation (default) | 2.12 |
 | `isolate_leafnode_interest`, `connect_backoff` | 2.12 |
+| Fast batch publish, repeating schedules, WorkQueue/Interest mirroring and sourcing, consumer reset | 2.14 |
+| 1000-consumer default per stream, `nats server cluster evacuate`, backup format v2, memory-stream backups | 2.15 |
+
+### Prepare for 2.16
+2.14 introduced new `$JS.ACK` and `$JS.FC` subject layouts that become the default in 2.16. Before then, review account imports, exports and permissions written as `$JS.ACK.<stream>.>` or `$JS.FC.<stream>.>`. A catch-all `$JS.ACK.>` is not affected. Source: https://docs.nats.io/release-notes/upgrade-to-2.14
 
 ## Downgrade Safety
 
+- 2.15 -> 2.14.7+ only. Scale and move operations started on 2.15 do not finish on 2.14. Remove `default_max_consumers` from the config first.
+- 2.14 -> 2.12: remove the `feature_flags` config block first. Durable consumers using `AckFlowControl` go offline.
+- Upgrading to 2.15: go through 2.14.7+ first, and postpone stream scaling and moves until every server runs 2.15.
 - 2.12 -> 2.11.9+: Safe (offline asset mode)
 - Do NOT downgrade from 2.12 to pre-2.11.9
 - 2.10 storage format incompatible with pre-2.9.22

@@ -23,7 +23,7 @@ Priority: key exchange on routes, gateways and leaf nodes (HNDL), then the Ed255
 
 - **NATS server**: no PQC-specific feature, statement or roadmap found in NATS documentation as of 2026-12-04 [UNVERIFIED: research budget exhausted].
 - **Inherited from Go `crypto/tls`**: Go 1.24+ offers `X25519MLKEM768` by default in TLS 1.3 when `tls.Config.CurvePreferences` is nil, **and** only if the main module's `go.mod` `go` line is >= 1.24 (otherwise the `tlsmlkem` GODEBUG default keeps it off). `GODEBUG=tlsmlkem=0` disables it.
-- **nats-server build**: recent nats-server releases are built with current Go toolchains; whether the release's `go.mod` declares `go 1.24` or later is not confirmed here [UNVERIFIED]; check it (Verification). If it does, the server offers and accepts `X25519MLKEM768` out of the box unless `curve_preferences` is set.
+- **nats-server build**: recent nats-server releases are built with current Go toolchains; the `go.mod` of 2.12.0 declares `go 1.24.0`, 2.14.7 declares `go 1.26.0` and 2.15.4 declares `go 1.27.0` (Go module proxy, checked 2026-12-25). A default 2.15.4 server negotiated `X25519MLKEM768` with a Go client in a local test the same day. For other builds, check it (Verification). If it does, the server offers and accepts `X25519MLKEM768` out of the box unless `curve_preferences` is set.
 - **`curve_preferences`**: the nats-server `tls {}` block accepts a `curve_preferences` list (documented in the TLS reference, which names no ML-KEM value as of 2026-12-05). Setting it replaces Go's default list; whether nats-server's name parser accepts an ML-KEM hybrid name is not confirmed [UNVERIFIED]. If it does not, any explicit `curve_preferences` disables PQ key exchange.
 - **NKeys / JWTs**: Ed25519 only; no ML-DSA option found [UNVERIFIED].
 - **Clients**: nats.go (Go defaults as above), nats.java (JDK: hybrid in JDK 27+ and 25.0.5+ (JEP 527)), nats.js on Node (Node 22.20+/24.9+ bundle OpenSSL 3.5), nats.py / nats.c (linked OpenSSL; 3.5+ needed), nats.net (.NET: SChannel hybrid groups are off by default on Windows, see the os plugin's `windows-server` / `windows-client` skills; OpenSSL 3.5+ on Linux).
@@ -81,7 +81,7 @@ When `go version -m` lists `DefaultGODEBUG=...tlsmlkem=0...`, the build has PQ d
 ## Gaps and roadmap
 
 - No NATS PQC statement or roadmap confirmed [UNVERIFIED].
-- `curve_preferences` acceptance of hybrid names [UNVERIFIED].
+- `curve_preferences`: 2.15.4 accepts `"X25519MLKEM768"` (config check, 2026-12-25); the TLS reference still does not list it.
 - PQ signatures for NKeys/JWTs: none found [UNVERIFIED].
 
 ## Sources

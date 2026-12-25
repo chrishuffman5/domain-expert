@@ -6,7 +6,7 @@
 
 - Streams are ordinary Redis keys: they persist in RDB snapshots and the AOF, which Redis does not encrypt (database `redis` skill, redis.io). Encrypt the volume holding RDB/AOF and every backup copy.
 - Retained streams (no `MAXLEN`/`MINID` trimming) keep message history on disk indefinitely; trim to limit what an at-rest compromise exposes.
-- Managed services (ElastiCache, Azure Cache, Memorystore) have their own at-rest options: check that cloud vendor's docs.
+- Managed services (ElastiCache, Azure Managed Redis, Memorystore) have their own at-rest options: check that cloud vendor's docs.
 
 ## Transport encryption
 

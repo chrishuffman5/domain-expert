@@ -33,12 +33,15 @@ FifoQueue:
 
 | Parameter | Recommendation |
 |---|---|
-| `BatchSize` | 10+ for throughput (max 10,000 standard; 10 FIFO) |
-| `MaximumBatchingWindowInSeconds` | 0 for latency-sensitive; 5-60 for throughput |
+| `BatchSize` | Default 10. Max 10,000 for standard queues; FIFO max is 10, or 10,000 in provisioned mode. Above 10 needs a batching window of at least 1 s |
+| `MaximumBatchingWindowInSeconds` | 0 for latency-sensitive; 5-60 for throughput (max 300). FIFO only in provisioned mode |
 | `ReportBatchItemFailures` | Always enable |
 | Visibility timeout | >= 6x Lambda timeout |
 | `maxReceiveCount` | Min 5 |
-| Reserved concurrency | Min 5 for SQS source |
+| `ScalingConfig.MaximumConcurrency` | 2-1,000. Use it to cap a queue's concurrency. If the function has reserved concurrency, keep that at or above the total across its queues |
+| Provisioned mode | For fast scaling: 2-200 minimum and 2-2,000 maximum pollers |
+
+Source: https://docs.aws.amazon.com/lambda/latest/dg/services-sqs-parameters.html
 
 ### Partial Batch Response
 ```python
@@ -55,7 +58,7 @@ def handler(event, context):
 ## SNS Filtering Best Practices
 
 - Use attribute-based filtering (`MessageAttributes` scope) when possible -- no scanning cost
-- Body-based filtering (`MessageBody` scope) incurs ~$0.09/GB scanning cost
+- Body-based filtering (`MessageBody` scope) is billed per GB scanned (see https://aws.amazon.com/sns/pricing/)
 - Filter policy changes take up to 15 minutes to propagate
 - Prefer specific filters over broad ones to reduce message volume per consumer
 - Combine with raw message delivery to avoid double JSON parsing
@@ -124,8 +127,7 @@ Resources:
 - Use long polling to reduce empty responses
 - Batch operations (SendMessageBatch, DeleteMessageBatch) up to 10 messages
 - Enable SSE-SQS (free) instead of SSE-KMS unless compliance requires KMS
-- Small messages (< 1 KB) billed as 1 request -- batch to reduce cost
-- Each 64 KB chunk counts as 1 request for billing
+- Each 64 KB chunk counts as 1 request for billing, whether it carries 1 message or 10 -- batch small messages to reduce cost
 
 ## Security
 

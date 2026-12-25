@@ -5,9 +5,12 @@
 - At-least-once delivery (occasional duplicates)
 - Best-effort ordering (generally FIFO, not guaranteed)
 - Nearly unlimited throughput
-- 120,000 in-flight message limit
+- About 120,000 in-flight messages (increase on request). At the limit, short polling returns `OverLimit`; long polling returns no error
 - Message retention: 60 seconds to 14 days (default 4 days)
-- Max message size: 256 KB (Extended Client Library for S3 overflow)
+- Max message size: 1 MiB (1,048,576 bytes), billed per 64 KB chunk. Use the Extended Client Library for larger payloads
+
+### Fair Queues
+Set `MessageGroupId` on messages sent to a standard queue, using a tenant or customer ID. SQS then keeps a tenant with a large backlog from raising the wait time of the others. It adds no ordering or throughput limit and needs no consumer change. Source: https://docs.aws.amazon.com/AWSSimpleQueueService/latest/SQSDeveloperGuide/sqs-fair-queues.html
 
 ## SQS FIFO Queues
 
@@ -15,8 +18,18 @@
 - Strict FIFO within each MessageGroupId
 - Queue name must end with `.fifo`
 - Default: 300 msg/s (send/receive/delete) without batching, 3,000 with batching (batch of 10)
-- High-throughput mode: up to 70,000 transactions/s (supported regions)
-- 20,000 in-flight message limit
+- High-throughput mode, per API action without batching (ten times more messages with batches of 10):
+
+| Region | Transactions/s |
+|---|---|
+| us-east-1, us-west-2, eu-west-1 | 70,000 |
+| us-east-2, eu-central-1 | 19,000 |
+| ap-south-1, ap-southeast-1, ap-southeast-2, ap-northeast-1, eu-south-2 | 9,000 |
+| eu-west-2, sa-east-1 | 4,500 |
+| All others | 2,400 |
+
+- 120,000 in-flight messages (increase on request)
+- Quotas change; check https://docs.aws.amazon.com/AWSSimpleQueueService/latest/SQSDeveloperGuide/quotas-messages.html
 
 ### MessageGroupId
 Mandatory for FIFO. Same group ID = strict order, one-at-a-time processing. Different groups process in parallel. Key throughput lever: use many distinct group IDs.
@@ -60,6 +73,8 @@ aws sqs start-message-move-task \
   --destination-arn arn:aws:sqs:...:MyQueue
 ```
 
+Limits: works only for DLQs of SQS queues, not for SNS subscription or Lambda DLQs. One active task per queue, 36 hours maximum, up to 500 messages/s if you set a rate. FIFO DLQs redrive to FIFO queues.
+
 ### Redrive Allow Policy
 ```json
 {"redrivePermission": "byQueue", "sourceQueueArns": ["arn:..."]}
@@ -82,7 +97,13 @@ aws sqs set-queue-attributes --queue-url ... \
 High throughput. At-least-once delivery. Best-effort ordering. Fan-out to SQS, Lambda, HTTP/S, email, SMS, Firehose.
 
 ### FIFO Topics
-Strict ordering. Exactly-once delivery. Name must end with `.fifo`. Only SQS FIFO queues can subscribe.
+Name must end with `.fifo`. SQS FIFO queues get strict ordering and deduplication. SQS standard queues can subscribe too, with best-effort ordering and at-least-once delivery. Up to 100 subscriptions per topic.
+
+- **Throughput:** 3,000 messages/s per topic by default. Set `FifoThroughputScope=MessageGroup` for up to the account quota (30,000/s in us-east-1, 9,000/s in us-west-2 and eu-west-1, 3,000/s elsewhere), at 300/s per message group.
+- **Archiving and replay:** the topic keeps messages for up to 365 days, and a subscription replays them through `ReplayPolicy`. FIFO topics only.
+
+### Message Size
+The default limit is 256 KiB. Set the topic attribute `MaximumMessageSize` to allow up to 1 MiB (since 2026-09). Topics above 256 KiB accept only SQS, Lambda and Firehose subscriptions, up to 100 per topic. Source: https://docs.aws.amazon.com/sns/latest/dg/large-message-payloads.html
 
 ### Subscriptions
 Require confirmation (except SQS and Lambda which auto-confirm). Raw message delivery available for SQS and HTTP/S.
@@ -101,6 +122,7 @@ Filter policies on subscription attributes or body:
 ```
 
 - Multiple conditions = AND. Multiple values per key = OR.
+- Limits: 5 keys and 150 value combinations per policy, 256 KB policy size, 200 policies per topic, 10,000 per account.
 - Changes take up to 15 minutes to propagate.
 - Filter policy scope: `MessageAttributes` (default) or `MessageBody`.
 
@@ -137,7 +159,7 @@ Required for cross-account access and SNS-to-SQS integration:
 
 ## Message Attributes
 
-Up to 10 metadata attributes per message. Types: String, Number, Binary. Used for SNS filter policy matching.
+Up to 100 metadata attributes per SQS message. Types: String, Number, Binary. Used for SNS filter policy matching.
 
 ## Delay Queues
 
@@ -145,4 +167,4 @@ Queue-level delay: `DelaySeconds` (0-900s). Per-message delay: `DelaySeconds` in
 
 ## Extended Client Library
 
-For payloads > 256 KB. Stores in S3; SQS message contains pointer. Available for Java and Python.
+For payloads above 1 MiB, up to 2 GB. Stores the payload in S3; the SQS message holds a pointer. Available for Java and Python, synchronous clients only. Check the offload threshold your library version uses: it may still be 256 KB.

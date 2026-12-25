@@ -62,15 +62,15 @@ This skill is the top-level entry point for all messaging, event streaming, and 
 | Technology | Protocol | Ordering | Managed Option | Best For | Trade-offs |
 |---|---|---|---|---|---|
 | **RabbitMQ** | AMQP 0-9-1/1.0, MQTT, STOMP | Queue-level | CloudAMQP, Amazon MQ | Flexible routing, multi-protocol, work queues | No replay after ack, operational overhead (self-hosted) |
-| **Azure Service Bus** | AMQP 1.0, HTTP | Sessions (per-entity) | Azure-native | Enterprise messaging, ordered processing, transactions | Azure lock-in, Premium tier cost, 256 KB default message size |
-| **AWS SQS/SNS** | HTTPS | FIFO per message group | AWS-native | Serverless fan-out, Lambda integration, zero-ops | No replay, 256 KB limit, 14-day max retention, FIFO throughput caps |
+| **Azure Service Bus** | AMQP 1.0, HTTP | Sessions (per-entity) | Azure-native | Enterprise messaging, ordered processing, transactions | Azure lock-in, Premium tier cost, 256 KB messages below Premium |
+| **AWS SQS/SNS** | HTTPS | FIFO per message group | AWS-native | Serverless fan-out, Lambda integration, zero-ops | No queue replay (SNS FIFO topics can archive and replay), 1 MiB limit, 14-day max retention, FIFO throughput caps |
 
 ### Event Streaming Platforms
 
 | Technology | Storage | Ordering | Managed Option | Best For | Trade-offs |
 |---|---|---|---|---|---|
 | **Apache Kafka** | Broker-local (coupled) | Partition-level | Confluent, MSK, Aiven | High-throughput event streaming, CDC, ecosystem | Operational complexity, partition design critical |
-| **Apache Pulsar** | BookKeeper (decoupled) | Partition-level | StreamNative, Aiven | Multi-tenancy, geo-replication, tiered storage | Smaller ecosystem, BookKeeper complexity |
+| **Apache Pulsar** | BookKeeper (decoupled) | Partition-level | StreamNative | Multi-tenancy, geo-replication, tiered storage | Smaller ecosystem, BookKeeper complexity |
 
 ### Lightweight Pub/Sub
 
@@ -96,7 +96,7 @@ This skill is the top-level entry point for all messaging, event streaming, and 
 | Requirement | Recommendation |
 |---|---|
 | Consume and discard | Traditional broker (RabbitMQ, SQS, Service Bus) |
-| Hours to days retention | Any managed broker (SQS 14d, Service Bus 14d, GCP Pub/Sub 31d) |
+| Hours to days retention | Any managed broker (SQS 14d, Service Bus until TTL, GCP Pub/Sub 31d) |
 | Days to months with replay | Kafka, Pulsar, NATS JetStream |
 | Indefinite archival | Pulsar (tiered storage), Kafka (tiered storage) |
 

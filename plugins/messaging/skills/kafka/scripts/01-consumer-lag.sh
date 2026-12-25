@@ -14,11 +14,17 @@ set -euo pipefail
 
 BOOTSTRAP="__BOOTSTRAP__"
 
-kafka-consumer-groups --bootstrap-server "$BOOTSTRAP" --describe --all-groups 2>/dev/null |
+# Apache tarballs ship <name>.sh; Confluent packages drop the suffix
+tool() {
+    local name="$1"; shift
+    if command -v "$name" >/dev/null 2>&1; then "$name" "$@"; else "$name.sh" "$@"; fi
+}
+
+tool kafka-consumer-groups --bootstrap-server "$BOOTSTRAP" --describe --all-groups 2>/dev/null |
     awk 'NR==1 || $1=="GROUP" {print; next} $6 != "-" && $6 > 0 {print}' | head -60
 
 echo
 echo "== Groups summary (state, members)"
-kafka-consumer-groups --bootstrap-server "$BOOTSTRAP" --list 2>/dev/null | while read -r g; do
-    kafka-consumer-groups --bootstrap-server "$BOOTSTRAP" --describe --group "$g" --state 2>/dev/null | tail -1
+tool kafka-consumer-groups --bootstrap-server "$BOOTSTRAP" --list 2>/dev/null | while read -r g; do
+    tool kafka-consumer-groups --bootstrap-server "$BOOTSTRAP" --describe --group "$g" --state 2>/dev/null | tail -1
 done

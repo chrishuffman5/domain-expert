@@ -31,7 +31,7 @@ bin/pulsar-admin namespaces get-backlog-quotas acme/payments
 ### Clear Backlog
 ```bash
 # Skip all messages for a subscription
-bin/pulsar-admin topics skip-all --subscription processor persistent://acme/payments/txns
+bin/pulsar-admin topics clear-backlog --subscription processor persistent://acme/payments/txns
 
 # Skip N messages
 bin/pulsar-admin topics skip --subscription processor --count 1000 persistent://acme/payments/txns
@@ -77,8 +77,8 @@ When a broker fails, topics are reassigned to other brokers. Stateless brokers r
 
 ### Broker Overload
 ```bash
-# Check broker load
-bin/pulsar-admin brokers list
+# List active brokers (the cluster name is required)
+bin/pulsar-admin brokers list us-west
 
 # Unload topic from broker (force reassignment)
 bin/pulsar-admin topics unload persistent://acme/payments/txns
@@ -116,7 +116,7 @@ bin/pulsar-admin topics stats persistent://acme/payments/txns
 bin/pulsar-admin topics compaction-status persistent://acme/config/flags
 ```
 
-**Cause:** `brokerServiceCompactionThreshold` not set or compaction backlog below threshold.
+**Cause:** no compaction threshold set (`pulsar-admin namespaces set-compaction-threshold`), or compaction backlog below threshold.
 
 **Resolution:** Trigger manually or lower threshold:
 ```bash
@@ -153,7 +153,7 @@ bin/pulsar-admin tenants get acme
 bin/pulsar-admin namespaces list acme
 bin/pulsar-admin namespaces create acme/payments
 bin/pulsar-admin namespaces policies acme/payments
-bin/pulsar-admin namespaces set-retention acme/payments --size 100M --time 10080m
+bin/pulsar-admin namespaces set-retention acme/payments --size 20G --time 10080m
 bin/pulsar-admin namespaces set-message-ttl --messageTTL 3600 acme/payments
 bin/pulsar-admin namespaces set-backlog-quota --limit 10G --policy producer_request_hold acme/payments
 bin/pulsar-admin namespaces clear-backlog --sub processor acme/payments
@@ -174,7 +174,7 @@ bin/pulsar-admin topics delete persistent://acme/payments/txns
 ```bash
 bin/pulsar-admin topics subscriptions persistent://acme/payments/txns
 bin/pulsar-admin topics create-subscription --subscription proc persistent://acme/payments/txns
-bin/pulsar-admin topics skip-all --subscription proc persistent://acme/payments/txns
+bin/pulsar-admin topics clear-backlog --subscription proc persistent://acme/payments/txns
 bin/pulsar-admin topics reset-cursor --subscription proc --messageId earliest persistent://acme/payments/txns
 bin/pulsar-admin topics peek-messages --subscription proc --count 5 persistent://acme/payments/txns
 bin/pulsar-admin topics unsubscribe --subscription proc persistent://acme/payments/txns
@@ -206,7 +206,7 @@ bin/pulsar-admin schemas delete persistent://acme/payments/txns
 
 ## Health Check Sequence
 
-1. Broker health: `bin/pulsar-admin brokers list` -- all expected brokers present
+1. Broker health: `bin/pulsar-admin brokers list <cluster>` -- all expected brokers present
 2. Topic ownership: `bin/pulsar-admin topics stats <topic>` -- has assigned broker
 3. BookKeeper health: `bin/bookkeeper shell listbookies -rw` -- all bookies writable
 4. Under-replication: `bin/bookkeeper shell listunderreplicated` -- should be empty

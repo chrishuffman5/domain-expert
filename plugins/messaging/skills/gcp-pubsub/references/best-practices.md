@@ -8,20 +8,21 @@
 | Serverless trigger | Push |
 | Stream to data warehouse | BigQuery subscription |
 | Archival, batch processing | Cloud Storage subscription |
+| Low-latency serving table | Bigtable subscription (Preview) |
 | Fan-out to multiple consumers | Multiple pull subscriptions |
 
 ## Ordering Key Design
 
-- Enable ordering on topics at creation (immutable)
+- Enable ordering on the subscription at creation (immutable). Publish messages with the same key in one Region
 - Use most granular key for needed ordering (e.g., `order-{orderId}`)
 - High-cardinality keys distribute load and avoid hot keys
 - Max per-key publish throughput: 1 MBps
-- Monitor `oldest_unacked_message_age_by_region` per key
+- Monitor `oldest_unacked_message_age_by_region` per subscription, and log ordering keys in the subscriber to find hot ones
 - Implement `resumePublish()` for recovery after ordering key failure
 
 ## Ack Deadline Tuning
 
-- Default: 60 seconds
+- Default: 10 seconds (range 10-600). The high-level client libraries extend it automatically, for up to 1 hour by default
 - Set to at least P99 of processing time
 - Extend dynamically with `modifyAckDeadline` (max 600s)
 - Monitor `expired_ack_deadlines_count`: 0.1-1% acceptable; higher = overloaded
@@ -53,13 +54,16 @@ Combine retry policy with dead-letter topic for consistently failing messages.
 
 ## Cost Optimization
 
-**Pricing:** $40/TiB (beyond 10 GiB/month free). Min billing unit: 1 KB per request. Storage: $0.10-0.21/GiB-month. First 24h storage free.
+**Pricing** (checked 2026-12-25 at https://cloud.google.com/pubsub/pricing):
+- Message delivery: $40/TiB after the first 10 GiB a month, with a 1 KB minimum per request
+- BigQuery and Cloud Storage subscriptions: $50/TiB, no free tier
+- Storage: $0.27/GiB-month for topic retention, retained acknowledged messages, snapshots, and unacknowledged messages older than 1 day
 
 **Strategies:**
-- Batch small messages (100-byte message costs same as 1 KB)
+- Batch small messages (the 1 KB minimum applies per request, not per message)
 - Use BigQuery/Cloud Storage subscriptions to eliminate Dataflow costs
 - Minimize subscription count (each is independent copy)
-- Set appropriate retention (default 7 days incurs storage cost)
+- Set appropriate retention (backlog older than 1 day is billed)
 - Monitor orphaned subscriptions (accumulate backlog charges)
 
 ## Terraform Examples

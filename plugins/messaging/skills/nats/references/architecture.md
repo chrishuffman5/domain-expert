@@ -23,7 +23,7 @@ nats sub --queue workers "orders.>"
 ```
 - No server reconfiguration needed to add/remove members
 - Geo-affinity: server prefers local queue subscribers before routing cross-cluster
-- Graceful draining: `nats sub --queue workers "orders.>" --drain`
+- Graceful draining: call `Drain()` in the client library so in-flight messages finish before the subscriber leaves
 
 ### Request/Reply
 
@@ -58,7 +58,11 @@ Persistent, ordered log capturing messages from one or more subjects.
 | `Compression` | none | S2 compression (2.10+, file only) |
 | `AllowMsgTTL` | false | Per-message TTL via header (2.11+) |
 | `AllowAtomicPublish` | false | Atomic batch publishing (2.12+) |
-| `AllowMsgSchedules` | false | Delayed scheduling (2.12+) |
+| `AllowMsgSchedules` | false | Delayed (2.12+) and repeating (2.14+) schedules |
+| `AllowBatchPublish` | false | Fast, flow-controlled batch publishing (2.14+) |
+| `MaxConsumers` | 1000 (2.15+), unlimited before | Set it on the stream or account, or change the server default with `jetstream { limits { default_max_consumers: N } }` (-1 = unlimited) |
+
+On 2.15+, `nats stream info` can still print `Maximum Consumers: unlimited` when only the server default applies.
 
 **Retention policies:**
 - **LimitsPolicy** (default): Retain to configured limits. Best for replay/audit.
@@ -71,8 +75,8 @@ nats stream add ORDERS --subjects "orders.>" --storage file --replicas 3 \
   --retention limits --max-age 7d --discard old
 nats stream info ORDERS
 nats stream purge ORDERS
-nats stream backup ORDERS /backup/ORDERS
-nats stream restore ORDERS /backup/ORDERS
+nats backup stream ORDERS /backup/ORDERS          # `nats stream backup` is deprecated
+nats backup restore stream /backup/ORDERS
 ```
 
 ### Consumers
@@ -112,8 +116,9 @@ nats consumer next ORDERS processor --count 10 --wait 5s
 ```bash
 nats stream add ORDERS-MIRROR --mirror ORDERS
 nats stream add ALL-EVENTS --source ORDERS --source RETURNS
-# Promote mirror (2.12)
-nats stream edit ORDERS-MIRROR --no-mirror
+# Promote mirror (2.12+): first delete the primary or remove its subjects,
+# then drop the mirror setting and give the promoted stream those subjects
+nats stream edit ORDERS-MIRROR --no-mirror --subjects "orders.>"
 ```
 
 ## KV Store
@@ -136,7 +141,7 @@ Large binary objects with automatic chunking (128 KB default):
 ```bash
 nats object add files --storage file --replicas 3
 nats object put files /path/to/large.bin
-nats object get files large.bin --output /tmp/out
+nats object get files /path/to/large.bin --output /tmp/out   # the object name is the path you gave to put
 ```
 
 ## Clustering
@@ -235,4 +240,4 @@ nats-top -s nats-server:8222 -n 50 -d 2
 ### Prometheus
 - `prometheus-nats-exporter`: Scrapes HTTP endpoints
 - NATS Surveyor: Single exporter for entire deployment via NATS protocol
-- `nats server check --prometheus-output`
+- `nats server check jetstream --format prometheus`

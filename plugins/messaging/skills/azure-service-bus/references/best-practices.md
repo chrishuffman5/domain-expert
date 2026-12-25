@@ -35,7 +35,7 @@ var options = new ServiceBusProcessorOptions { PrefetchCount = 600 };
 - Default: 0 (no prefetch). Start with 20x processing rate.
 - Prefetch locks messages server-side. Size smaller than processable within lock timeout.
 - For multiple competing receivers: `PrefetchCount = 0` to prevent starvation.
-- Only available for AMQP protocol.
+- Only available for AMQP protocol. The JavaScript and Go SDKs do not support prefetch.
 
 ## Session Design
 
@@ -54,7 +54,7 @@ var processorOptions = new ServiceBusSessionProcessorOptions
 
 ## Security
 
-**Authentication:** Prefer Azure AD (`DefaultAzureCredential`) over connection strings/SAS. RBAC roles: Data Owner, Data Sender, Data Receiver.
+**Authentication:** Prefer Microsoft Entra ID (`DefaultAzureCredential`) over connection strings/SAS, and set `disableLocalAuth: true` to turn SAS off. RBAC roles: Data Owner, Data Sender, Data Receiver.
 
 **Network:** Premium tier supports VNET service endpoints, private endpoints, IP firewall.
 
@@ -91,6 +91,10 @@ with ServiceBusClient(ns, DefaultAzureCredential()) as client:
             receiver.complete_message(msg)
 ```
 
+## Local Development
+
+Microsoft ships a Service Bus emulator as a Docker image for development and tests. It speaks AMQP over TCP only and has no Entra ID, partitioning, geo features or large messages. Never use it for load tests or production. Source: https://learn.microsoft.com/en-us/azure/service-bus-messaging/overview-emulator
+
 ## Azure CLI Management
 
 ```bash
@@ -121,14 +125,14 @@ az servicebus topic subscription show --resource-group MyRG --namespace-name myN
 ## Bicep Deployment
 
 ```bicep
-resource ns 'Microsoft.ServiceBus/namespaces@2022-10-01-preview' = {
+resource ns 'Microsoft.ServiceBus/namespaces@2026-01-01' = {
   name: namespaceName
   location: location
   sku: { name: 'Premium', tier: 'Premium', capacity: 1 }
-  properties: { zoneRedundant: true }
+  properties: { disableLocalAuth: true, minimumTlsVersion: '1.2' }
 }
 
-resource queue 'Microsoft.ServiceBus/namespaces/queues@2022-10-01-preview' = {
+resource queue 'Microsoft.ServiceBus/namespaces/queues@2026-01-01' = {
   parent: ns
   name: 'myQueue'
   properties: {

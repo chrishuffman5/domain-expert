@@ -1,12 +1,21 @@
 ---
 name: nats
-description: "Expert coverage of NATS 2.x messaging system (2.10-2.12): Core NATS pub/sub, JetStream persistence, KV Store, Object Store, clustering, leaf nodes, super-clusters, and decentralized security. Use for \"NATS\", \"nats-server\", \"JetStream\", \"NATS stream\", \"NATS consumer\", \"subject\", \"queue group\", \"leaf node\", \"gateway\", \"super-cluster\", \"NATS KV\", \"Key-Value store NATS\", \"Object Store NATS\", \"nats CLI\", \"nsc\", \"NKey\", \"JWT auth NATS\", \"nats pub\", \"nats sub\", \"nats request\", \"nats reply\", \"Core NATS\", \"nats-top\", \"NATS account\", \"NATS mirror\", \"NATS source\", \"atomic publish\", \"message TTL NATS\"."
+description: "Expert coverage of NATS 2.x messaging system (2.10-2.15): Core NATS pub/sub, JetStream persistence, KV Store, Object Store, clustering, leaf nodes, super-clusters, and decentralized security. Use for \"NATS\", \"nats-server\", \"JetStream\", \"NATS stream\", \"NATS consumer\", \"subject\", \"queue group\", \"leaf node\", \"gateway\", \"super-cluster\", \"NATS KV\", \"Key-Value store NATS\", \"Object Store NATS\", \"nats CLI\", \"nsc\", \"NKey\", \"JWT auth NATS\", \"nats pub\", \"nats sub\", \"nats request\", \"nats reply\", \"Core NATS\", \"nats-top\", \"NATS account\", \"NATS mirror\", \"NATS source\", \"atomic publish\", \"message TTL NATS\"."
 license: MIT
 ---
 
 # NATS
 
-This skill covers NATS across versions 2.10 through 2.12, including:
+This skill covers NATS 2.10 through 2.15.
+
+| Line | Latest patch (2026-12-25) | Status |
+|---|---|---|
+| 2.15 | 2.15.4 | Latest |
+| 2.14 | 2.14.11 | Maintained |
+| 2.13 | -- | Never released |
+| 2.12, 2.11 | 2.12.15, 2.11.17 | End of life |
+
+Only the latest and the previous minor get patches, and a new minor arrives roughly every six months (https://docs.nats.io/release-notes/). Run at least 2.15.1 or 2.14.8, which fix an auth callout bypass. Topics covered:
 
 - Core NATS (fire-and-forget pub/sub, subject-based addressing, queue groups, request/reply)
 - JetStream (persistent streams, consumers, deduplication, exactly-once, retention policies)
@@ -30,6 +39,8 @@ This skill covers NATS across versions 2.10 through 2.12, including:
    - Multi-filter consumers, S2 compression, subject transforms, auth callout (2.10)
    - Per-message TTL, consumer pausing, priority groups, distributed tracing (2.11)
    - Atomic batch publish, distributed counters, delayed scheduling, mirror promotion, strict mode default (2.12)
+   - Fast batch publish, repeating schedules, mirroring of WorkQueue and Interest streams, consumer reset (2.14)
+   - Default limit of 1000 consumers per stream, server evacuation, backup format v2 (2.15)
 
 3. **Load context** -- Read the relevant reference file before answering.
 
@@ -89,10 +100,10 @@ Cite and fetch only these domains for NATS; anything else needs owner vetting.
 
 ## Post-Quantum Cryptography (PQC)
 
-As of 2026-12, NATS publishes no PQC statement. nats-server uses Go `crypto/tls`, which offers hybrid `X25519MLKEM768` by default (Go 1.24+) only when the build's `go.mod` declares `go 1.24`+ and `curve_preferences` is not set. NKeys and JWTs are Ed25519 only.
+As of 2026-12, NATS publishes no PQC statement. nats-server uses Go `crypto/tls`, which offers hybrid `X25519MLKEM768` by default (Go 1.24+) only when the build's `go.mod` declares `go 1.24`+ and `curve_preferences` is not set. nats-server 2.12.0, 2.14.7 and 2.15.4 all meet the `go.mod` condition, and a 2.15.4 server was confirmed to negotiate `X25519MLKEM768` by default (tested 2026-12-25). NKeys and JWTs are Ed25519 only.
 
 - **Always check the build**: `go version -m nats-server`. If it reports `tlsmlkem=0` in DefaultGODEBUG, that build is classical.
-- **Never set `curve_preferences`** unless you have confirmed it accepts the hybrid name. An explicit Go curve list replaces the PQ default. Never set `GODEBUG=tlsmlkem=0`.
+- **Never set `curve_preferences` without `X25519MLKEM768` in it.** An explicit list replaces the PQ default. nats-server 2.15.4 accepts that name. Never set `GODEBUG=tlsmlkem=0`.
 - **Prioritize routes, gateways and leaf nodes**: they carry JetStream replication and WAN traffic. Upgrade every server, because one old build keeps its links classical.
 - **Guard operator and account signing keys offline.** They are long-lived Ed25519 roots with no PQ alternative yet.
 

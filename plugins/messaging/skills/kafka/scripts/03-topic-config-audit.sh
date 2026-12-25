@@ -14,11 +14,17 @@ set -euo pipefail
 
 BOOTSTRAP="__BOOTSTRAP__"
 
+# Apache tarballs ship <name>.sh; Confluent packages drop the suffix
+tool() {
+    local name="$1"; shift
+    if command -v "$name" >/dev/null 2>&1; then "$name" "$@"; else "$name.sh" "$@"; fi
+}
+
 echo "== Topics: partitions and RF"
-kafka-topics --bootstrap-server "$BOOTSTRAP" --describe 2>/dev/null |
+tool kafka-topics --bootstrap-server "$BOOTSTRAP" --describe 2>/dev/null |
     awk '/^Topic:/ && $2 !~ /^__/ { printf "%-50s partitions=%-5s rf=%s\n", $2, $6, $8 }' | sort
 
 echo
 echo "== Non-default topic configs (retention, min.insync, cleanup.policy)"
-kafka-configs --bootstrap-server "$BOOTSTRAP" --entity-type topics --describe 2>/dev/null |
-    grep -E 'retention\.ms|min\.insync\.replicas|cleanup\.policy' | grep -v '^$' | head -40
+tool kafka-configs --bootstrap-server "$BOOTSTRAP" --entity-type topics --describe 2>/dev/null |
+    grep -E 'retention\.ms|min\.insync\.replicas|cleanup\.policy' | head -40 || true

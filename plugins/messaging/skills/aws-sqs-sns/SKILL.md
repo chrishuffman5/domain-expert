@@ -34,16 +34,16 @@ This skill covers Amazon SQS (Simple Queue Service) and Amazon SNS (Simple Notif
 ## Core Architecture
 
 ### SQS Standard
-At-least-once delivery. Best-effort ordering. Unlimited throughput. 120,000 in-flight message limit. Use when order and exactly-once are not required.
+At-least-once delivery. Best-effort ordering. Unlimited throughput. Messages up to 1 MiB. About 120,000 in-flight messages. Set `MessageGroupId` on sends to turn on fair queues, which stop one noisy tenant from delaying the others (no ordering is implied). Use when order and exactly-once are not required.
 
 ### SQS FIFO
-Exactly-once processing via MessageDeduplicationId (5-minute window). Strict FIFO within MessageGroupId. Name must end with `.fifo`. Default: 300 msg/s without batching, 3,000 with batching. High-throughput mode: up to 70,000 transactions/s.
+Exactly-once processing via MessageDeduplicationId (5-minute window). Strict FIFO within MessageGroupId. Name must end with `.fifo`. Default: 300 msg/s without batching, 3,000 with batching. High-throughput mode: 2,400 to 70,000 transactions/s per API action depending on the Region, ten times that with batching.
 
 ### SNS Standard Topics
-Push-based pub/sub. Fan-out to SQS, Lambda, HTTP, email, SMS, Firehose. At-least-once delivery.
+Push-based pub/sub. Fan-out to SQS, Lambda, HTTP, email, SMS, Firehose. At-least-once delivery. Messages up to 256 KiB, or 1 MiB if you raise the topic's `MaximumMessageSize`.
 
 ### SNS FIFO Topics
-Strict ordering and exactly-once to SQS FIFO subscriptions only. MessageGroupId propagated.
+Strict ordering and deduplication when delivering to SQS FIFO queues. SQS standard queues can also subscribe, with best-effort ordering and at-least-once delivery. MessageGroupId propagated. Supports message archiving and replay for up to 365 days.
 
 ### Fan-Out Pattern
 ```
@@ -66,7 +66,7 @@ Producer --> SNS Topic --> SQS Queue A --> Consumer A
 ## Official Vendor Sources
 Cite and fetch only these domains for Amazon SQS and SNS; anything else needs owner vetting.
 - Vendor: Amazon Web Services
-- Domains: `docs.aws.amazon.com`
+- Domains: `docs.aws.amazon.com`, `aws.amazon.com`
 - Key pages: https://docs.aws.amazon.com/AWSSimpleQueueService/latest/SQSDeveloperGuide/sqs-server-side-encryption.html, https://docs.aws.amazon.com/sns/latest/dg/sns-data-encryption.html, https://docs.aws.amazon.com/sdkref/latest/guide/pqtls-details.html
 
 ## Post-Quantum Cryptography (PQC)
