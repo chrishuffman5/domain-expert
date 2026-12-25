@@ -110,7 +110,7 @@ az network nsg list --query "[].{Name:name, RG:resourceGroup}" -o tsv 2>/dev/nul
 section "SECTION 6 - Public IP Usage"
 
 az network public-ip list \
-  --query "[].{Name:name, RG:resourceGroup, IP:ipAddress, Method:publicIpAllocationMethod, Associated:ipConfiguration.id}" \
+  --query "[].{Name:name, RG:resourceGroup, IP:ipAddress, Method:publicIPAllocationMethod, Associated:ipConfiguration.id}" \
   -o tsv 2>/dev/null | \
   while IFS=$'\t' read -r name rg ip method assoc; do
     status="associated"

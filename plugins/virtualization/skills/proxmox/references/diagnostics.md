@@ -154,11 +154,11 @@ ceph tell osd.0 bench              # Benchmark specific OSD
 | Web UI proxy | `journalctl -u pveproxy` |
 | Corosync | `journalctl -u corosync` |
 | HA Manager | `journalctl -u pve-ha-lrm` and `pve-ha-crm` |
-| Specific VM | `journalctl -u qemu-server@<vmid>` |
+| Specific VM | `journalctl -u <vmid>.scope` (VMs run in `qemu.slice/<vmid>.scope`) and its task log in the web UI |
 | Ceph | `journalctl -u ceph.target` |
 | Firewall | `journalctl -u pve-firewall` |
 | Active tasks | `tail -f /var/log/pve/tasks/active` |
-| Syslog | `/var/log/syslog` |
+| System log | `journalctl` (add `-b` for this boot); `/var/log/syslog` exists only if rsyslog is installed |
 
 ### Useful Log Searches
 
@@ -167,7 +167,7 @@ ceph tell osd.0 bench              # Benchmark specific OSD
 journalctl -p err --since "1 hour ago"
 
 # VM-specific events
-journalctl -u qemu-server@100 --since today
+journalctl -u 100.scope --since today
 
 # Corosync membership changes
 journalctl -u corosync | grep -i "member\|join\|leave"
@@ -185,7 +185,7 @@ journalctl | grep -i "ceph\|zfs\|lvm" | grep -i "error\|fail\|warn" | tail -20
 
 ```bash
 # Bridge status
-brctl show                          # List bridges and enslaved interfaces
+bridge link show                    # List bridges and enslaved interfaces
 ip link show vmbr0                  # Bridge state
 
 # VLAN verification
@@ -216,7 +216,7 @@ ss -tlnp                           # Listening ports
 
 ### High Memory Usage
 1. Check node memory: `free -h` on host
-2. Check ZFS ARC usage: `cat /proc/spl/kvm/arcstats | grep size`
+2. Check ZFS ARC usage: `cat /proc/spl/kstat/zfs/arcstats | grep size`
 3. Check KSM activity: `cat /sys/kernel/mm/ksm/pages_shared`
 4. Identify memory-hungry VMs in web UI
 

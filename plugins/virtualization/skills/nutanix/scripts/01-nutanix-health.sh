@@ -40,7 +40,7 @@ section "SECTION 2 - Host Inventory"
 ncli host list 2>/dev/null | grep -E "Name|Id|Hypervisor Address|CVM Address|State" | sed 's/^/  /' || echo "  [ERROR] Unable to list hosts"
 
 echo ""
-host_count=$(ncli host list 2>/dev/null | grep -c "^    Id" || echo "0")
+host_count=$(ncli host list 2>/dev/null | grep -c "^    Id" || true)
 echo "  Total hosts: $host_count"
 
 # ── Section 3: Storage Container Status ────────────────────────────────────
@@ -55,9 +55,9 @@ ncli cluster get-storage-info 2>/dev/null | grep -E "Total|Used|Free" | sed 's/^
 # ── Section 4: VM Inventory ────────────────────────────────────────────────
 section "SECTION 4 - VM Inventory"
 
-total_vms=$(acli vm.list 2>/dev/null | grep -c "^[^ ]" || echo "0")
-running_vms=$(acli vm.list power_state=on 2>/dev/null | grep -c "^[^ ]" || echo "0")
-stopped_vms=$(acli vm.list power_state=off 2>/dev/null | grep -c "^[^ ]" || echo "0")
+total_vms=$(acli vm.list 2>/dev/null | grep -c "^[^ ]" || true)
+running_vms=$(acli vm.list power_state=on 2>/dev/null | grep -c "^[^ ]" || true)
+stopped_vms=$(acli vm.list power_state=off 2>/dev/null | grep -c "^[^ ]" || true)
 
 echo "  Running : $running_vms"
 echo "  Stopped : $stopped_vms"
@@ -66,7 +66,7 @@ echo "  Total   : $total_vms"
 # ── Section 5: Protection Domain Status ────────────────────────────────────
 section "SECTION 5 - Protection Domain Status"
 
-pd_count=$(ncli protection-domain list 2>/dev/null | grep -c "^    Name" || echo "0")
+pd_count=$(ncli protection-domain list 2>/dev/null | grep -c "^    Name" || true)
 echo "  Protection Domains: $pd_count"
 
 if [[ "$pd_count" -gt 0 ]]; then
@@ -87,7 +87,7 @@ genesis status 2>/dev/null | sed 's/^/    /' || echo "    [ERROR] Unable to quer
 # ── Section 7: Active Alerts ──────────────────────────────────────────────
 section "SECTION 7 - Active Alerts"
 
-alert_count=$(ncli alert list 2>/dev/null | grep -c "^    Id" || echo "0")
+alert_count=$(ncli alert list 2>/dev/null | grep -c "^    Id" || true)
 echo "  Active alerts: $alert_count"
 
 if [[ "$alert_count" -gt 0 ]]; then

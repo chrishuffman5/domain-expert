@@ -8,13 +8,15 @@ Complete `gcloud compute` CLI reference for instance lifecycle, images, disks, n
 
 ### Create Instance
 
+The examples use N2 with Persistent Disk. On C4, N4 and other Hyperdisk-only series, replace `pd-ssd` with `hyperdisk-balanced`.
+
 ```bash
 # Full creation with all options
 gcloud compute instances create my-instance \
   --project=my-project \
   --zone=us-central1-a \
   --machine-type=n2-standard-4 \
-  --image-family=debian-12 \
+  --image-family=debian-13 \
   --image-project=debian-cloud \
   --boot-disk-size=100GB \
   --boot-disk-type=pd-ssd \
@@ -36,7 +38,7 @@ gcloud compute instances create my-instance \
 gcloud compute instances create my-public-instance \
   --zone=us-central1-a \
   --machine-type=e2-standard-2 \
-  --image-family=ubuntu-2204-lts \
+  --image-family=ubuntu-2404-lts-amd64 \
   --image-project=ubuntu-os-cloud \
   --boot-disk-size=50GB \
   --address=my-static-ip
@@ -127,7 +129,7 @@ gcloud compute instances describe my-instance \
 # List by project
 gcloud compute images list --project=debian-cloud
 gcloud compute images list --project=ubuntu-os-cloud
-gcloud compute images list --project=centos-cloud
+gcloud compute images list --project=centos-cloud   # CentOS Stream 9 and 10 only
 gcloud compute images list --project=windows-cloud
 gcloud compute images list --project=cos-cloud
 
@@ -197,7 +199,7 @@ gcloud compute snapshots list --filter="sourceDisk:my-data-disk"
 
 # Create disk from snapshot
 gcloud compute disks create my-restored-disk \
-  --source-snapshot=my-data-disk-snap-20240101 \
+  --source-snapshot=my-data-disk-snap-20261201 \
   --zone=us-central1-a \
   --type=pd-ssd
 ```
@@ -393,7 +395,7 @@ gcloud compute instances describe my-instance \
 # Create instance template
 gcloud compute instance-templates create my-template \
   --machine-type=n2-standard-4 \
-  --image-family=debian-12 \
+  --image-family=debian-13 \
   --image-project=debian-cloud \
   --boot-disk-size=50GB \
   --boot-disk-type=pd-ssd \

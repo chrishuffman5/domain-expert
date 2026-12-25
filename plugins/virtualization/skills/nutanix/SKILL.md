@@ -1,12 +1,30 @@
 ---
 name: nutanix
-description: "Nutanix AHV hyperconverged infrastructure expertise across all AOS versions: AHV (KVM-based hypervisor), Controller VM (CVM) architecture, Distributed Storage Fabric (DSF), Prism Element/Central management, acli/ncli CLI operations, Flow microsegmentation, Protection Domains, NearSync, Metro Availability, Leap DR orchestration, NCC health checks, storage containers, erasure coding, and cluster lifecycle management. Use for \"Nutanix\", \"AHV\", \"Prism\", \"acli\", \"ncli\", \"CVM\", \"DSF\", \"Nutanix cluster\", \"Protection Domain\"."
+description: "Nutanix AHV hyperconverged infrastructure expertise: AHV (KVM-based hypervisor), Controller VM (CVM) architecture, Distributed Storage Fabric (DSF), Prism Element/Central management, acli/ncli CLI operations, Flow microsegmentation, Protection Domains, NearSync, Metro Availability, disaster recovery orchestration (Leap), NCC health checks, storage containers, erasure coding, and cluster lifecycle management. Use for \"Nutanix\", \"AHV\", \"Prism\", \"acli\", \"ncli\", \"CVM\", \"DSF\", \"Nutanix cluster\", \"Protection Domain\"."
 license: MIT
 ---
 
 # Nutanix AHV
 
-This skill covers Nutanix AHV hyperconverged infrastructure across all AOS versions. It covers:
+This skill covers Nutanix AHV and the Nutanix Cloud Infrastructure (NCI) stack.
+
+## Current Versions
+
+Checked 2026-12-25. Nutanix's portal pages need a browser, so confirm exact builds and end-of-life dates at https://portal.nutanix.com/page/documents/eol/list?type=aos.
+
+| Component | Latest found | Notes |
+|---|---|---|
+| AOS (NCI) | **7.6** (July 2026) | Previous: 7.5 (December 2025) |
+| AHV | **11.2** | AHV has its own version numbers; the old `20xxxxxx.nnn` scheme is gone |
+| Prism Central | **pc.7.6** | Numbered to match AOS since 7.3 |
+
+- **Support policy:** a release is maintained for 15 months after the next upgrade release ships, followed by 9 months of troubleshooting support.
+- **AOS 7.0 and pc.2024.3 lose all support on 2026-12-31.** Anyone on 7.0 or older should plan an upgrade now.
+- **External storage is supported.** Besides hyperconverged nodes, NCI can run on Pure Storage FlashArray (7.5) and Dell PowerStore (7.6). Do not tell users that Nutanix always needs local disks.
+
+**Current names** (users still say the old ones): Flow Network Security (Flow microsegmentation), Flow Virtual Networking (VPCs), Nutanix Kubernetes Platform or NKP (Karbon/NKE), Nutanix Cloud Manager Self-Service (Calm), Nutanix Disaster Recovery (Leap).
+
+It covers:
 
 - AHV hypervisor (KVM/QEMU-based with Nutanix management layer)
 - Controller VM (CVM) architecture and service stack (Stargate, Cassandra, Curator, Zookeeper)
@@ -14,12 +32,12 @@ This skill covers Nutanix AHV hyperconverged infrastructure across all AOS versi
 - Prism Element (single-cluster) and Prism Central (multi-cluster) management planes
 - acli (AHV CLI) for VM lifecycle, migration, snapshots, and networking
 - ncli (Nutanix CLI) for cluster, container, protection domain, and disk management
-- nuclei and v3 REST API for Prism Central automation
+- v4 REST API and SDKs for automation (v2 and v3 are being retired)
 - Storage containers (RF2/RF3, compression, dedup, erasure coding)
 - Open vSwitch networking, IPAM, VLANs, and bond modes
 - Flow microsegmentation (category-based policies, quarantine mode)
 - Protection Domains (async DR, NearSync, Metro Availability)
-- Leap DR orchestration (recovery plans, test failover, runbooks)
+- disaster recovery orchestration (Leap) (recovery plans, test failover, runbooks)
 - NCC (Nutanix Cluster Check) health diagnostics
 - Life Cycle Manager (LCM) for firmware and software upgrades
 
@@ -35,7 +53,7 @@ When you receive a request:
    - **Data Protection** -- Apply Protection Domain and Leap expertise
    - **Scripting** -- Reference acli/ncli patterns and CVM shell access
 
-2. **Identify version** -- Determine which AOS and AHV versions the user is running. Version affects feature availability (e.g., Flow requires Prism Central, NearSync requires AOS 5.x+).
+2. **Identify version** -- Determine which AOS and AHV versions the user is running. Version affects feature availability (e.g., Flow requires Prism Central, v4 APIs need AOS 7.0 / pc.2024.3 or later).
 
 3. **Load context** -- Read the relevant reference file for deep knowledge.
 
@@ -58,7 +76,7 @@ AHV Host (KVM + QEMU + OVS) -- Hypervisor layer
 Physical Hardware (NVMe/SSD/HDD, NIC, CPU)
 ```
 
-The CVM handles all storage I/O -- user VMs issue iSCSI/NFS I/O to the local CVM, which manages disk access via DSF. CVM has reserved CPU and memory (typically 32-48 GB RAM on production nodes).
+The CVM handles all storage I/O -- AHV sends VM disk I/O to the local CVM over iSCSI, accelerated by Frodo (AHV Turbo), and the CVM manages disk access via DSF. CVM has reserved CPU and memory (typically 32-48 GB RAM on production nodes).
 
 ### acli -- AHV CLI
 
@@ -74,23 +92,22 @@ acli vm.shutdown <vm_name>          # graceful (requires NGT)
 
 # Create and clone VMs
 acli vm.create <vm_name> memory=4G num_vcpus=2 num_cores_per_vcpu=1
-acli vm.clone <vm_name> clone_name=<new_name>
+acli vm.clone <new_name> clone_from_vm=<source_vm>
 
 # Live migrate to a specific host
-acli vm.migrate <vm_name> host_name=<ahv_host_name>
+acli vm.migrate <vm_name> host=<ahv_host_ip>     # confirm with: acli help vm.migrate [UNVERIFIED]
 
 # Host maintenance mode
 acli host.enter_maintenance_mode <host_ip>
 acli host.exit_maintenance_mode <host_ip>
 
 # Add disk and NIC
-acli vm.disk_create <vm_name> container=<container_name> size=50G
+acli vm.disk_create <vm_name> create_size=50G container=<container_name>
 acli vm.nic_create <vm_name> network=<network_name>
 
-# Snapshots
-acli vm.snapshot_create <vm_name> snapshot_name=<snap_name>
-acli vm.snapshot_revert <vm_name> snapshot_name=<snap_name>
-acli vm.snapshot_delete <vm_name> snapshot_name=<snap_name>
+# Snapshots: argument names differ between AHV releases, so list them first
+acli help vm.snapshot_create
+acli help snapshot
 ```
 
 ### ncli -- Nutanix CLI
@@ -109,10 +126,12 @@ ncli container create name=<name> replication-factor=2 compression-enabled=true
 ncli container edit name=<name> compression-enabled=true
 
 # Protection domains
-ncli protection-domain list
-ncli protection-domain create name=<pd_name>
-ncli protection-domain add-vms name=<pd_name> vms=<vm1>,<vm2>
-ncli protection-domain add-schedule name=<pd_name> every=4hours retain=24
+ncli pd list
+ncli pd create name=<pd_name>
+ncli pd protect name=<pd_name> vm-names=<vm1>,<vm2> cg-name=<consistency_group>
+ncli pd add-one-time-snapshot name=<pd_name> retention-time=<seconds>
+ncli pd set-schedule name=<pd_name> interval=<seconds> retention-policy=<policy> remote-sites=<site>
+ncli pd list-replication-status
 
 # Snapshots and replication
 ncli snapshot list protection-domain-name=<pd_name>
@@ -150,9 +169,9 @@ AHV uses Open vSwitch (OVS) with `br0` as the default bridge. Physical NICs are 
 # Network management
 acli net.list
 acli net.create <name> vlan=100
-acli net.create <name> vlan=200 ip_config=192.168.100.0/24 \
-    ip_config.default_gateway=192.168.100.1 \
-    ip_config.pool.0.range="192.168.100.50 192.168.100.200"
+# Managed network with IPAM: ip_config is the gateway address and prefix
+acli net.create <name> vlan=200 ip_config=192.168.100.1/24
+acli net.add_dhcp_pool <name> start=192.168.100.50 end=192.168.100.200
 ```
 
 Bond modes: `active-backup` (failover), `balance-slb` (MAC hash), `LACP` (802.3ad).
@@ -164,23 +183,25 @@ Flow microsegmentation (Prism Central): stateful L4 policies enforced at the hyp
 | Mode | RPO | Mechanism |
 |------|-----|-----------|
 | Async DR | 1 hour minimum | Scheduled snapshot replication |
-| NearSync | 1 minute (20-sec internal) | Shadow clone-based change tracking |
+| NearSync | 1 minute minimum [UNVERIFIED]; used automatically at 15 minutes or less | Lightweight snapshots (LWS) held in the OpLog |
 | Metro Availability | 0 (synchronous) | Synchronous write commit at both sites |
 
-**Leap** (Prism Central) orchestrates failover and failback:
+**Nutanix Disaster Recovery** (formerly Leap, in Prism Central) uses category-based protection policies and recovery plans, and is the model to choose for new deployments. It orchestrates failover and failback:
 - Recovery Plans with ordered VM boot sequences and network mapping
 - One-click failover/failback driven by Prism Central
 - Non-disruptive test failover in isolated network bubble
-- Runbook automation via Calm
+- Runbook automation via Self-Service (Calm)
 
 ### Prism Management Planes
 
 | Plane | Scope | API |
 |-------|-------|-----|
-| Prism Element (PE) | Single cluster | v2 REST API |
-| Prism Central (PC) | Multi-cluster | v3 REST API (intent-based) |
+| Prism Element (PE) | Single cluster | v2 REST API (deprecated) |
+| Prism Central (PC) | Multi-cluster | **v4 REST API and SDKs** (GA since pc.2024.3 / AOS 7.0); v3 is legacy |
 
-Prism Central adds Flow microsegmentation, Calm automation, Karbon Kubernetes, and multi-cluster analytics.
+**Write new automation against v4 only.** Versions v0.8 through v3 become unsupported with the AOS and Prism Central release planned for Q4 2027. SDKs exist for Python, Go, Java and JavaScript.
+
+Prism Central adds Flow Network Security, Self-Service automation, NKP integration, and multi-cluster analytics.
 
 ## Common Pitfalls
 
@@ -214,11 +235,14 @@ Flow policies should use categories (tag-based VM grouping), not individual VM r
 **10. Ignoring LCM compatibility matrix**
 AOS, AHV, NCC, and Prism Central versions must be compatible. Check the Nutanix compatibility matrix before upgrading any component.
 
+**11. Building on the v2 or v3 API**
+Scripts, Terraform providers and backup integrations that call v2 or v3 stop being supported in the Q4 2027 release. Inventory them now and move to v4.
+
 ## Official Vendor Sources
 Cite and fetch only these domains for Nutanix; anything else needs owner vetting (next.nutanix.com is a community forum: never cite).
 - Vendor: Nutanix
-- Domains: `portal.nutanix.com`, `www.nutanix.com`
-- Key pages: https://www.nutanix.com/products/security/encryption, https://portal.nutanix.com/page/documents/details?targetId=Nutanix-Security-Guide%3Awc-security-data-encryption-wc-c.html
+- Domains: `portal.nutanix.com`, `www.nutanix.com`, `www.nutanix.dev`, `www.nutanixbible.com`
+- Key pages: https://www.nutanix.dev/api-versions/, https://www.nutanix.com/support-services/support-policies-and-faqs, https://www.nutanixbible.com/19b-cli.html, https://www.nutanix.com/products/security/encryption, https://portal.nutanix.com/page/documents/details?targetId=Nutanix-Security-Guide%3Awc-security-data-encryption-wc-c.html
 
 ## Post-Quantum Cryptography (PQC)
 

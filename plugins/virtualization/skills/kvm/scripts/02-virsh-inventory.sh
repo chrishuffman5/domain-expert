@@ -116,7 +116,7 @@ else
         done < <(virsh domiflist "$vm" 2>/dev/null)
 
         # Get snapshots
-        snap_count=$(virsh snapshot-list "$vm" --name 2>/dev/null | grep -c '.' || echo 0)
+        snap_count=$(virsh snapshot-list "$vm" --name 2>/dev/null | grep -c '.' || true)
         if [ "$snap_count" -gt 0 ]; then
             echo "  Snapshots: $snap_count"
             virsh snapshot-list "$vm" --name 2>/dev/null | while read -r snap; do

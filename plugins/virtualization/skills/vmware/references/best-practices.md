@@ -39,7 +39,7 @@ VMs that span NUMA nodes suffer 30-40% memory access latency penalty for remote 
 
 - Allow ballooning: keep VMware Tools installed and balloon driver enabled
 - Avoid setting memory reservations unless required (FT VMs need full reservation)
-- KSM (Kernel Same-page Merging) is intra-VM only by default since vSphere 6.0
+- Transparent Page Sharing (TPS) is intra-VM only by default since vSphere 6.0
 - Monitor host memory state: High (green) > Soft > Hard > Low (red). Swap activity indicates Hard or Low state.
 - Memory compression reduces swap I/O impact but adds CPU overhead
 
@@ -52,7 +52,7 @@ VMs that span NUMA nodes suffer 30-40% memory access latency penalty for remote 
 - Create **VM-VM anti-affinity** rules for HA pairs (database primary/secondary, app tier redundancy)
 - Use **VM-Host affinity** rules to pin licensed software to specific hosts (Windows per-host licensing)
 - Review DRS faults weekly -- stuck affinity rules or resource constraints cause imbalance
-- Enable **Predictive DRS** with Aria Operations for proactive load balancing
+- Enable **Predictive DRS** with VCF Operations (formerly Aria Operations) for proactive load balancing
 - Configure DRS groups before creating rules -- rules reference groups, not individual VMs
 
 ---
@@ -92,7 +92,7 @@ Get-VM | Get-Snapshot | Where-Object { $_.Created -lt (Get-Date).AddDays(-7) } |
 ## Template and Content Library Management
 
 - Use **Content Library** for centralized template distribution across vCenter instances
-- Name templates with version info: `win2022-hw20-2024Q4`
+- Name templates with version info: `win2025-hw21-2026Q4`
 - Convert templates back to VMs for patching; reconvert after updates
 - Use **Customization Specifications** for automated post-clone configuration (sysprep for Windows, cloud-init for Linux)
 - Store ISOs and OVAs in Content Library for consistent distribution
@@ -107,7 +107,7 @@ Enable Normal Lockdown on all production hosts. Define Exception Users for break
 
 ### Services
 - Disable SSH and ESXi Shell; enable only for troubleshooting with auto-timeout (15 minutes)
-- Disable CIM (sfcbd) if hardware monitoring is handled by vendor agents (iDRAC, iLO)
+- On 8.x, disable CIM (sfcbd) if hardware monitoring is handled by vendor agents (iDRAC, iLO). ESX 9.0 removed CIM/SFCB: move hardware monitoring to the BMC/Redfish or the vendor plugin before upgrading
 - Disable SNMP if not in use
 
 ### Syslog
@@ -133,7 +133,7 @@ esxcli system ntp set --server=ntp1.corp.local --server=ntp2.corp.local --enable
 ### Account Security
 - Change default root password immediately on deployment
 - Set password complexity and lockout thresholds
-- Use Active Directory integration for named admin accounts
+- Use identity federation (or AD over LDAPS) for named admin accounts. Integrated Windows Authentication and smart card login were removed in 9.0
 - Audit local accounts quarterly; remove unnecessary accounts
 
 ---
@@ -172,7 +172,7 @@ esxcli system ntp set --server=ntp1.corp.local --server=ntp2.corp.local --enable
 ### Datastore Sizing
 - Keep datastore utilization below 80% for thin-provisioned workloads
 - Size datastores for 20-30 VMs each (balance between isolation and management overhead)
-- Use Datastore Clusters with Storage DRS for automated space and I/O balancing
+- Use Datastore Clusters with Storage DRS for automated space balancing (I/O balancing is 8.x only)
 
 ### Multipathing
 - Use **Round Robin** PSP for active-active arrays (better I/O distribution)
@@ -203,5 +203,5 @@ esxcli system ntp set --server=ntp1.corp.local --server=ntp2.corp.local --enable
 | HA admission control | Weekly | vCenter | Must show "green" |
 | DRS imbalance | Weekly | vCenter | DRS faults > 0 |
 | vSAN health | Weekly | vSAN Health UI | Any red/yellow |
-| Hardware health (CIM) | Weekly | vCenter HW status | Any warnings |
+| Hardware health | Weekly | vCenter HW status (8.x CIM) or BMC/vendor plugin (9.x) | Any warnings |
 | NTP sync | Monthly | esxcli system ntp get | Offset > 1 second |

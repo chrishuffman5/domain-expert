@@ -43,7 +43,7 @@ Launch a Spot instance:
 ```bash
 aws ec2 run-instances \
   --image-id ami-0abcdef1234567890 \
-  --instance-type c5.xlarge \
+  --instance-type c7i.xlarge \
   --instance-market-options '{
     "MarketType": "spot",
     "SpotOptions": {
@@ -125,19 +125,19 @@ aws ec2 modify-instance-attribute \
 ### Find AMIs
 
 ```bash
-# Latest Amazon Linux 2 (x86_64)
+# Latest Amazon Linux 2023 (x86_64). Amazon Linux 2 reached end of support 2026-06-30.
 aws ec2 describe-images \
   --owners amazon \
   --filters \
-    "Name=name,Values=amzn2-ami-hvm-*-x86_64-gp2" \
+    "Name=name,Values=al2023-ami-2023*-x86_64" \
     "Name=state,Values=available" \
   --query 'sort_by(Images, &CreationDate)[-1].[ImageId,Name,CreationDate]' \
   --output text
 
-# Latest Ubuntu 22.04 (Canonical owner: 099720109477)
+# Latest Ubuntu 24.04 (Canonical owner: 099720109477). From 23.10 on, the path uses hvm-ssd-gp3.
 aws ec2 describe-images \
   --owners 099720109477 \
-  --filters "Name=name,Values=ubuntu/images/hvm-ssd/ubuntu-jammy-22.04-amd64-*" \
+  --filters "Name=name,Values=ubuntu/images/hvm-ssd-gp3/ubuntu-noble-24.04-amd64-server-*" \
   --query 'sort_by(Images, &CreationDate)[-1].[ImageId,Name]' \
   --output text
 ```
@@ -232,6 +232,8 @@ aws ec2 describe-volumes-modifications \
   --query 'VolumesModifications[].[VolumeId,ModificationState,Progress]' \
   --output table
 ```
+
+gp3 now scales to 80,000 IOPS, 2,000 MiB/s and 64 TiB. A volume can be modified again once the previous change reaches `completed`, up to 4 times in 24 hours. Extend the partition and filesystem in the guest after growing a volume.
 
 ---
 
@@ -342,13 +344,13 @@ Prerequisites: IAM role with `AmazonSSMManagedInstanceCore`, SSM agent running, 
 aws ssm send-command \
   --document-name AWS-RunShellScript \
   --instance-ids i-0abc \
-  --parameters commands=["uptime","df -h","free -m"]
+  --parameters 'commands=["uptime","df -h","free -m"]'
 
 # Run on tagged instances
 aws ssm send-command \
   --document-name AWS-RunShellScript \
   --targets 'Key=tag:Env,Values=prod' \
-  --parameters commands=["systemctl restart nginx"] \
+  --parameters 'commands=["systemctl restart nginx"]' \
   --max-concurrency 10 \
   --max-errors 2
 
@@ -356,7 +358,7 @@ aws ssm send-command \
 COMMAND_ID=$(aws ssm send-command \
   --document-name AWS-RunShellScript \
   --instance-ids i-0abc \
-  --parameters commands=["hostname"] \
+  --parameters 'commands=["hostname"]' \
   --query 'Command.CommandId' --output text)
 
 aws ssm get-command-invocation \

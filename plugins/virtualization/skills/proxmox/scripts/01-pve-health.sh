@@ -117,8 +117,8 @@ if command -v zpool >/dev/null 2>&1; then
         zpool status -x 2>/dev/null
         echo ""
         echo "ARC Stats:"
-        arc_size=$(awk '/^size/ {printf "%.1f GB", $3/1073741824}' /proc/spl/kvm/arcstats 2>/dev/null)
-        arc_max=$(awk '/^c_max/ {printf "%.1f GB", $3/1073741824}' /proc/spl/kvm/arcstats 2>/dev/null)
+        arc_size=$(awk '/^size/ {printf "%.1f GB", $3/1073741824}' /proc/spl/kstat/zfs/arcstats 2>/dev/null)
+        arc_max=$(awk '/^c_max/ {printf "%.1f GB", $3/1073741824}' /proc/spl/kstat/zfs/arcstats 2>/dev/null)
         echo "  ARC Size: $arc_size  ARC Max: $arc_max"
 
         # Check for degraded pools

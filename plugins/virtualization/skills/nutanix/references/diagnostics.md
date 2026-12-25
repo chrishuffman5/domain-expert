@@ -58,9 +58,9 @@ ncli alert resolve id=<alert_id>
 ### Protection Domain Status
 
 ```bash
-# List protection domains and schedules
-ncli protection-domain list
-ncli protection-domain get name=<pd_name>
+# List protection domains and replication progress
+ncli pd list
+ncli pd list-replication-status
 
 # List snapshots for a protection domain
 ncli snapshot list protection-domain-name=<pd_name>
@@ -161,9 +161,10 @@ iperf3 -c <remote_cvm_ip> -t 10
 ## Support Bundle Collection
 
 ```bash
-# Collect NCC log bundle for Nutanix Support
-ncc log_collector run_all
+# Collect a log bundle for Nutanix Support. Logbay is the current tool;
+# older guides use `ncc log_collector run_all`.
+logbay collect --duration=-4h
 
-# Output saved to /home/nutanix/data/log_collector/
+# The command prints where the bundle was saved
 # Upload to Nutanix Support portal for case analysis
 ```

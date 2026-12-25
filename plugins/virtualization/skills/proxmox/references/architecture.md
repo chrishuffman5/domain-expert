@@ -8,7 +8,7 @@ Comprehensive architecture reference for Proxmox VE. Covers KVM+LXC virtualizati
 
 ### Debian Linux Base
 
-Proxmox VE is built on Debian Linux (PVE 8.x on Debian 12 "Bookworm", PVE 9.x on Debian 13 "Trixie"). The Proxmox team ships a custom kernel with patches for KVM, ZFS, and hardware support. The platform is managed through a web UI on HTTPS port 8006 and a full CLI via SSH.
+Proxmox VE is built on Debian Linux (PVE 9.x on Debian 13 "Trixie"; the end-of-life PVE 8.x used Debian 12 "Bookworm"). The Proxmox team ships a custom kernel with patches for KVM, ZFS, and hardware support. The platform is managed through a web UI on HTTPS port 8006 and a full CLI via SSH.
 
 ### KVM Hypervisor
 
@@ -51,10 +51,10 @@ VM configs live at `/etc/pve/qemu-server/<vmid>.conf`. The VMID is a numeric ide
 
 | Format | Snapshots | Thin | Performance | Use Case |
 |---|---|---|---|---|
-| `qcow2` | Yes (internal) | Yes | Good | Default for directory/ZFS |
-| `raw` | No (external) | No | Best | High performance, no snapshots |
+| `qcow2` | Yes (internal) | Yes | Good | Default for directory/NFS/CIFS storage |
+| `raw` | No, except on ZFS/Ceph/LVM-thin where the storage does it | No | Best | High performance; ZFS uses raw zvols |
 | `vmdk` | N/A | N/A | N/A | VMware import/export only |
-| LVM/LVM-thin | LVM-thin only | LVM-thin only | Very good | Block storage |
+| LVM/LVM-thin | LVM-thin; thick LVM on 9.x via volume chains | LVM-thin only | Very good | Block storage |
 | RBD (Ceph) | Yes | Yes | Very good | Distributed HA |
 
 ### VirtIO Devices
@@ -102,10 +102,10 @@ Stored in storage pools. Download via web UI or CLI:
 ```bash
 pveam update
 pveam available --section system
-pveam download local debian-12-standard_12.7-1_amd64.tar.zst
+pveam download local <template-file>   # name from the list above
 ```
 
-Sources: Debian, Ubuntu, Fedora, Alpine, CentOS, TurnkeyLinux appliances.
+Sources: Debian, Ubuntu, Fedora, Alpine, CentOS Stream, TurnkeyLinux appliances. From 9.1, OCI registry images can also be used (application containers are a technology preview).
 
 ### Container Features
 
@@ -129,7 +129,7 @@ pct set <ctid> -mp0 /host/data,mp=/container/mountpoint
 
 **Directory:** Files (qcow2, raw, ISO) in a path. Simplest option. Snapshots via qcow2.
 
-**LVM:** Logical Volumes on local disk. Raw block performance. No built-in thin provisioning or snapshots (LVM2 snapshots are unreliable for VMs).
+**LVM:** Logical Volumes on local disk. Raw block performance, no thin provisioning. On 9.x, `snapshot-as-volume-chain` adds qcow2-based snapshots, including on shared iSCSI/FC LUNs (preview in 9.0, supported from 9.3, opt-in). On 8.x there are no snapshots.
 
 **LVM-thin:** Thin-provisioned LVM pool. Snapshots supported. Good balance of performance and features. Faster provisioning than ZFS on spinning disk.
 
@@ -143,9 +143,9 @@ pct set <ctid> -mp0 /host/data,mp=/container/mountpoint
 
 **NFS:** Simple shared storage. Good for templates, ISOs, and backups. Usable for VM disks with adequate network bandwidth.
 
-**iSCSI:** Block storage over IP. SAN integration.
+**iSCSI:** Block storage over IP. SAN integration, normally with shared LVM on top.
 
-**GlusterFS:** Distributed filesystem. Alternative to Ceph for smaller setups.
+**GlusterFS:** 8.x only. Support was dropped in PVE 9.
 
 ### Storage Selection Guide
 
@@ -183,7 +183,7 @@ Bond physical NICs for redundancy or throughput:
 
 ### SDN (Software Defined Networking)
 
-Available in PVE 8.x+ (stable from 8.1). Cluster-wide virtual networking:
+Cluster-wide virtual networking. PVE 9.0 added fabrics (OpenFabric, OSPF) for routed underlays:
 
 | Zone Type | Description |
 |---|---|
@@ -197,7 +197,7 @@ Available in PVE 8.x+ (stable from 8.1). Cluster-wide virtual networking:
 
 Three levels: Datacenter (cluster-wide), Node (per-hypervisor), VM/CT (per-guest). Rules stored in `/etc/pve/firewall/`. Security Groups apply rule sets across multiple VMs.
 
-PVE 8.x: iptables/nftables hybrid. PVE 9.x: full nftables backend.
+Backend: iptables (`pve-firewall`) is the default on all releases including 9.3. The nftables backend (`proxmox-firewall`) is opt-in per node; it left technology preview in 9.3.
 
 ---
 
@@ -205,7 +205,7 @@ PVE 8.x: iptables/nftables hybrid. PVE 9.x: full nftables backend.
 
 ### Corosync
 
-Corosync handles cluster communication via heartbeat messages. Dedicated cluster network recommended (<1 ms RTT). Configuration at `/etc/corosync/corosync.conf`. Supports redundant rings (ring0 + ring1).
+Corosync handles cluster communication via heartbeat messages. Dedicated cluster network recommended (<1 ms RTT). Edit `/etc/pve/corosync.conf` and increase `config_version`; PVE copies it to `/etc/corosync/corosync.conf` on each node. Supports redundant links (link0 + link1).
 
 ### pmxcfs (Proxmox Cluster Filesystem)
 
@@ -213,7 +213,7 @@ Corosync handles cluster communication via heartbeat messages. Dedicated cluster
 
 ### Quorum
 
-Each node has 1 vote. Quorum = majority of total votes. Without quorum, a node stops VMs/containers to prevent split-brain.
+Each node has 1 vote. Quorum = majority of total votes. Without quorum, `/etc/pve` becomes read-only, so guests cannot be started or changed. Running guests keep running, except on nodes with active HA services: those nodes self-fence (reboot) after about 60 seconds.
 
 | Nodes | Quorum | Fault Tolerance |
 |---|---|---|
@@ -224,15 +224,17 @@ Each node has 1 vote. Quorum = majority of total votes. Without quorum, a node s
 
 ### HA Manager
 
-Monitors HA-managed resources. If a node fails, HA fences the node and restarts resources on a surviving node.
+Monitors HA-managed resources. A failed node fences itself through its watchdog, and the cluster restarts its resources on a surviving node. Placement is controlled by HA rules (node affinity, resource affinity), which replaced HA groups in 9.x.
 
-**HA resource states:** `started`, `stopped`, `disabled`, `error`, `migrate`, `relocate`, `fence`
+**HA service states you will see:** `started`, `stopped`, `starting`, `stopping`, `request_stop`, `queued`, `migrate`, `freeze`, `fence`, `recovery`, `ignored`, `disabled`, `error`. (`relocate` is a command: stop, move, start.)
 
 **Fencing sequence:**
-1. Node detected as failed (missed Corosync heartbeats)
-2. HA Manager attempts to fence the node (IPMI power off, watchdog)
-3. After successful fence, resources are started on surviving node
-4. If fencing fails, resources remain in `fence` state -- manual intervention required
+1. The node loses quorum (crash, or cut off from the cluster network)
+2. Its LRM can no longer renew its lock, stops feeding the watchdog, and the node resets after about 60 seconds
+3. The current HA master marks the services `fence` and waits until it can take the failed node's lock
+4. Services move to `recovery` and start on a surviving node allowed by the HA rules
+
+There is no external power fencing (IPMI, PDU) in this sequence.
 
 ---
 

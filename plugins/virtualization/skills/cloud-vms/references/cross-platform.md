@@ -6,7 +6,7 @@ Operation-to-CLI mapping across AWS EC2, Azure VMs, and Google Compute Engine.
 
 | Operation | AWS CLI | Azure CLI | GCP CLI |
 |-----------|---------|-----------|---------|
-| **Create** | `aws ec2 run-instances --image-id ami-xxx --instance-type t3.medium` | `az vm create --image Ubuntu2204 --size Standard_D4s_v5` | `gcloud compute instances create --machine-type=n2-standard-4 --image-family=debian-12` |
+| **Create** | `aws ec2 run-instances --image-id ami-xxx --instance-type t3.medium` | `az vm create --image Ubuntu2404 --size Standard_D4s_v5` | `gcloud compute instances create my-instance --machine-type=n2-standard-4 --image-family=debian-13 --image-project=debian-cloud` |
 | **List** | `aws ec2 describe-instances --output table` | `az vm list --output table` | `gcloud compute instances list` |
 | **Start** | `aws ec2 start-instances --instance-ids i-xxx` | `az vm start --name myVM --resource-group myRG` | `gcloud compute instances start my-instance --zone=zone` |
 | **Stop (deallocate)** | `aws ec2 stop-instances --instance-ids i-xxx` | `az vm deallocate --name myVM --resource-group myRG` | `gcloud compute instances stop my-instance --zone=zone` |
@@ -56,7 +56,7 @@ Operation-to-CLI mapping across AWS EC2, Azure VMs, and Google Compute Engine.
 
 | Operation | AWS CLI | Azure CLI | GCP CLI |
 |-----------|---------|-----------|---------|
-| **CPU metrics** | `aws cloudwatch get-metric-statistics --metric CPUUtilization` | `az monitor metrics list --metric "Percentage CPU"` | Cloud Monitoring / Metrics Explorer |
+| **CPU metrics** | `aws cloudwatch get-metric-statistics --namespace AWS/EC2 --metric-name CPUUtilization` | `az monitor metrics list --metric "Percentage CPU"` | Cloud Monitoring / Metrics Explorer |
 | **Status checks** | `aws ec2 describe-instance-status` | `az vm get-instance-view` | `gcloud compute instances describe --format=value(status)` |
 | **Activity logs** | CloudTrail | Activity Log | Cloud Audit Logs |
 
@@ -82,7 +82,7 @@ Operation-to-CLI mapping across AWS EC2, Azure VMs, and Google Compute Engine.
 | Cloud | Command |
 |-------|---------|
 | AWS (IMDSv2) | `TOKEN=$(curl -sX PUT -H "X-aws-ec2-metadata-token-ttl-seconds: 21600" http://169.254.169.254/latest/api/token) && curl -s -H "X-aws-ec2-metadata-token: $TOKEN" http://169.254.169.254/latest/meta-data/instance-id` |
-| Azure | `curl -s -H "Metadata:true" "http://169.254.169.254/metadata/instance?api-version=2023-07-01"` |
+| Azure | `curl -s -H "Metadata:true" "http://169.254.169.254/metadata/instance?api-version=2025-04-07"` |
 | GCP | `curl -s -H "Metadata-Flavor: Google" http://metadata.google.internal/computeMetadata/v1/instance/name` |
 
 ## Key Behavioral Differences
@@ -93,6 +93,6 @@ Operation-to-CLI mapping across AWS EC2, Azure VMs, and Google Compute Engine.
 | **Delete removes disks?** | Root: if `DeleteOnTermination=true` | No (disks persist by default) | Boot: yes by default; data: no |
 | **Delete removes public IP?** | Yes (auto-assigned); No (EIP) | No (public IP is separate resource) | Yes (ephemeral); No (static) |
 | **Resize requires stop?** | Yes | Sometimes (same-family may be live) | Yes |
-| **Default outbound internet** | Via IGW if subnet has route | Via Azure default outbound | Via Cloud NAT or external IP |
+| **Default outbound internet** | Via IGW if subnet has route | None by default in new VNets (API versions after 2026-03-31): add a NAT Gateway or public IP. Older VNets keep default outbound | Via Cloud NAT or external IP |
 | **VPC/VNet scope** | Regional | Regional | Global |
 | **Firewall statefulness** | Stateful (SGs) | Stateful (NSGs) | Stateful |

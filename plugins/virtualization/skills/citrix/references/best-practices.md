@@ -1,12 +1,12 @@
-# Citrix Hypervisor / XenServer Best Practices
+# XenServer Best Practices
 
 ## Pool Design
 
 - **Homogeneous hardware** -- Keep all hosts in a pool at the same XenServer version, same CPU vendor, and same NIC/HBA models. Heterogeneity causes migration failures and complicates troubleshooting.
 - **CPU masking for mixed generations** -- Use `xe pool-param-set` to mask advanced CPU flags when mixing CPU generations within the same vendor family. Test migration before promoting to production.
 - **N+1 capacity** -- Size the pool so all workloads fit on N-1 hosts. HA cannot guarantee VM restarts if the pool lacks spare compute and memory capacity.
-- **Pool size limits** -- Practical limit is 16 hosts per pool. Larger pools increase pool master load and complicate rolling upgrades.
-- **Dedicated pool master** -- For large pools, consider dedicating the master host to management duties with minimal guest VMs.
+- **Pool size limits** -- XenServer 8.4 Premium supports up to 64 hosts per pool and XenServer 9 supports 32. Pools with GFS2 storage are limited to 16, and Trial to 3. Smaller pools make rolling updates faster.
+- **Dedicated pool coordinator** -- For large pools, consider dedicating the coordinator host to management duties with minimal guest VMs.
 
 ## Storage Selection
 
@@ -16,7 +16,7 @@
 | Databases, high IOPS | iSCSI or Fibre Channel | Block-level, predictable latency |
 | VDI boot storms | NFS + IntelliCache | Local SSD caching offloads shared SR reads |
 | Single-host lab | Local LVM or ext | No shared storage dependency |
-| Active-active vGPU | GFS2 | Only SR supporting simultaneous multi-host read-write |
+| Thin provisioning on a shared SAN LUN | GFS2 | The shared block SR with thin provisioning (Premium); NFS and SMB are also thin and shared |
 
 ### Storage Practices
 
@@ -28,11 +28,7 @@
 
 ## dom0 Sizing
 
-| Host VM Count | Recommended dom0 RAM |
-|--------------|---------------------|
-| 1-20 VMs | 2-4 GB (default) |
-| 20-50 VMs | 4-6 GB |
-| 50+ VMs | 6-8 GB |
+The default is 1 GiB plus 5% of physical memory, capped at 8 GiB (a 128 GiB host gets about 7.4 GiB). Keep it unless monitoring shows pressure, then raise it with `xe vm-memory-set` on the control domain and reboot the host.
 
 dom0 memory pressure degrades all guest I/O because dom0 hosts the I/O backends. Monitor with `free -m` in dom0 and increase allocation if swap usage is non-trivial.
 
@@ -48,20 +44,34 @@ dom0 memory pressure degrades all guest I/O because dom0 hosts the I/O backends.
 
 - **Pool database backup** -- Run `xe pool-dump-database` daily. This file contains all VM and pool metadata and is critical for disaster recovery.
 - **VM export** -- Use `xe vm-export` for full VM backup. Works on running VMs (snapshot-based). Schedule during low-activity windows.
-- **Changed Block Tracking (CBT)** -- Available in XenServer 8.2+. Enables incremental backup via the API. Supported by Veeam, NAKIVO, and Storware.
+- **Changed Block Tracking (CBT)** -- Available since XenServer 7.3; a Premium feature on current releases. Enables incremental backup via the API. Supported by Veeam, NAKIVO, and Storware.
 - **Snapshot retention** -- Keep snapshots short-lived (hours to days, not weeks). Long-lived snapshots build deep VHD chains that degrade performance.
 - **Test restores regularly** -- A backup that has never been restored is not a backup. Test `xe vm-import` and `xe pool-restore-database` quarterly.
 
 ## Patching and Upgrades
 
-- **Test hotfixes on a non-production host first** -- XenServer hotfixes can cause regressions. Validate before rolling across the pool.
-- **Rolling upgrade order** -- Upgrade slaves first, then the pool master last. Use `xe host-evacuate` to drain VMs before patching each host.
+- **Use update channels on XenServer 8.4 and 9** -- Early Access for a test pool, Normal for production, Offline bundles for air-gapped sites. Individual hotfixes only apply to older, end-of-life releases.
+- **Coordinator first** -- For both updates and major upgrades, start with the pool coordinator, then do the other hosts one at a time. Use `xe host-evacuate` to drain VMs before each host.
+- **Turn off HA and Workload Balancing first** -- Re-enable them when every host is done.
+
+```bash
+xe pool-sync-updates                                   # fetch update metadata
+xe repository-param-get uuid=<repo-uuid> param-name=hash
+# per host, coordinator first
+xe host-disable uuid=<host-uuid>
+xe host-evacuate uuid=<host-uuid>
+xe host-apply-updates uuid=<host-uuid> hash=<checksum>
+xe host-reboot uuid=<host-uuid>                        # or xe-toolstack-restart, as the update requires
+xe host-enable uuid=<host-uuid>
+xe host-param-get uuid=<host-uuid> param-name=latest-synced-updates-applied
+```
+
 - **Verify NTP synchronization** -- Time drift between hosts causes HA false fencing and certificate validation failures. Use chrony on all hosts.
 - **Keep XenCenter version aligned** -- Mismatched XenCenter and XenServer versions cause UI errors and missing features.
 
 ## Monitoring
 
-- **Enable SNMP or syslog forwarding** -- dom0 supports syslog export to a central collector for event correlation.
+- **Enable syslog forwarding, and SNMP or NRPE where licensed (Premium)** -- dom0 supports syslog export to a central collector for event correlation.
 - **Track SR utilization trends** -- Capacity planning based on historical growth prevents emergency thin-provisioning exhaustion.
 - **Monitor dom0 CPU and memory** -- High dom0 CPU usage indicates I/O bottleneck. High memory pressure causes OOM kills that affect all guests.
 - **Review /var/log/xensource.log** -- Primary XAPI log. Check after any failed operation for detailed error context.

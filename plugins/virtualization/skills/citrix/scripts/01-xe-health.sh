@@ -72,9 +72,9 @@ xe sr-list params=name-label,type,physical-size,physical-utilisation 2>/dev/null
 # ── Section 4: VM Inventory ────────────────────────────────────────────────
 section "SECTION 4 - VM Inventory"
 
-running=$(xe vm-list power-state=running is-control-domain=false --minimal 2>/dev/null | tr ',' '\n' | grep -c . || echo "0")
-halted=$(xe vm-list power-state=halted is-control-domain=false --minimal 2>/dev/null | tr ',' '\n' | grep -c . || echo "0")
-suspended=$(xe vm-list power-state=suspended is-control-domain=false --minimal 2>/dev/null | tr ',' '\n' | grep -c . || echo "0")
+running=$(xe vm-list power-state=running is-control-domain=false --minimal 2>/dev/null | tr ',' '\n' | grep -c . || true)
+halted=$(xe vm-list power-state=halted is-control-domain=false --minimal 2>/dev/null | tr ',' '\n' | grep -c . || true)
+suspended=$(xe vm-list power-state=suspended is-control-domain=false --minimal 2>/dev/null | tr ',' '\n' | grep -c . || true)
 
 echo "  Running   : $running"
 echo "  Halted    : $halted"

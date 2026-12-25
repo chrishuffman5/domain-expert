@@ -143,12 +143,12 @@ Trade-off: KSM uses CPU to scan pages. Disable for latency-sensitive workloads.
 
 ### Cache Modes
 
-| Cache Mode | Host Writeback | O_DIRECT | Data Safety | Performance |
+| Cache Mode | Host Page Cache | O_DIRECT | Data Safety | Performance |
 |---|---|---|---|---|
-| `none` | No | Yes | Best (with UPS) | Good |
-| `writeback` | Yes | No | Risk on power loss | Best |
-| `writethrough` | No | No | Safe | Slowest |
-| `directsync` | No | Yes | Safest | Moderate |
+| `none` | No | Yes | Safe when the guest flushes (all modern OSes do) | Good |
+| `writeback` | Yes | No | Safe when the guest flushes; more unflushed data at risk | Best |
+| `writethrough` | Yes (reads) | No | Safe even if the guest never flushes | Slowest |
+| `directsync` | No | Yes | Safe even if the guest never flushes | Slow |
 | `unsafe` | Yes | No | None | Testing only |
 
 **Recommended:** `cache='none' io='native'` for virtio-blk; `cache='none' io='threads'` for virtio-scsi.
@@ -210,7 +210,7 @@ Enabled by default on modern libvirt. Verify: `lsmod | grep vhost_net`
 
 ### Bridge Netfilter
 
-Linux netfilter processes bridge traffic by default, causing unexpected drops:
+When `br_netfilter` is loaded (Docker and Kubernetes load it), host netfilter rules process bridged VM traffic and can cause unexpected drops:
 ```bash
 # Disable for VM bridges
 echo 0 > /proc/sys/net/bridge/bridge-nf-call-iptables
@@ -254,7 +254,22 @@ For GPU, NIC, or NVMe passthrough:
 
 ## Backup Best Practices
 
+### Incremental Backup (preferred)
+
+`virsh backup-begin` copies a consistent image while the VM runs, with no overlay to merge afterwards. Checkpoints make later backups incremental. Needs qcow2 disks for incremental mode.
+
+```bash
+# Full backup of all disks, and create a checkpoint for the next incremental
+virsh backup-begin myvm --backupxml full.xml --checkpointxml check1.xml
+virsh domjobinfo myvm            # progress
+virsh checkpoint-list myvm
+```
+
+In the next `backup.xml`, set `<incremental>check1</incremental>` to copy only blocks changed since that checkpoint.
+
 ### Snapshot-Based Backup
+
+Use this when the backup tool or libvirt version does not support `backup-begin`.
 
 ```bash
 # Create disk-only snapshot (creates overlay)

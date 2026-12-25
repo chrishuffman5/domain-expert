@@ -15,7 +15,7 @@ This skill covers KVM/QEMU with libvirt across Linux distributions (RHEL, Ubuntu
 - virt-install provisioning (ISO install, cloud images, cloud-init, PXE)
 - qemu-img disk management (create, convert, resize, snapshot, backing files)
 - virt-manager GUI and cockpit-machines web UI
-- Storage pools (dir, LVM, iSCSI, Ceph RBD, NFS, GlusterFS)
+- Storage pools (dir, LVM, iSCSI, Ceph RBD, NFS)
 - Virtual networking (NAT/virbr0, bridged, macvtap, OVS, SR-IOV, isolated)
 - VirtIO paravirtualization (virtio-blk, virtio-scsi, virtio-net, virtio-balloon)
 - Performance tuning (CPU pinning, NUMA, hugepages, I/O threads, cache modes)
@@ -24,6 +24,25 @@ This skill covers KVM/QEMU with libvirt across Linux distributions (RHEL, Ubuntu
 - Guest image tools (guestfish, virt-customize, virt-sysprep, virt-df)
 - VFIO/IOMMU device passthrough (GPU, NIC, NVMe)
 - virtiofs host-guest filesystem sharing
+
+## Current Versions
+
+Checked 2026-12-25. Hosts run what their distribution ships, so ask for `virsh version` before relying on a feature.
+
+| Component | Latest upstream | Date |
+|---|---|---|
+| QEMU | 11.2.0 (stable branches 11.1.4, 10.0.16) | 2026-12-16 |
+| libvirt | 12.10.0 | 2026-12-01 |
+| virt-manager / virt-install | 5.1.0 | 2025-08-26 |
+| virtiofsd (Rust) | 1.15.0 | 2026-11-20 |
+| RHEL | 10.3 and 9.9 | 2026-11-10 |
+
+Changes that break older advice:
+- **SPICE and QXL are not supported on RHEL 9 and 10 hosts**; guests that use them fail to start. Use VNC.
+- **`i440fx` is deprecated on RHEL 10.** Use `q35` for new guests. Upstream QEMU deprecates versioned machine types after 3 years and removes them after 6.
+- **GlusterFS block support was removed in QEMU 11.1.**
+- **virt-manager is deprecated on RHEL 9+** in favour of the Cockpit web console. The upstream project is still active.
+- **Internal snapshots are deprecated on RHEL.** Prefer external snapshots: libvirt 9.0+ can delete them and 9.9+ can revert to them.
 
 ## How to Approach Tasks
 
@@ -72,8 +91,8 @@ libvirt provides a uniform API for managing KVM/QEMU (and other hypervisors). Tw
 
 | Daemon | Model | Distro Default |
 |---|---|---|
-| `libvirtd` | Monolithic (all-in-one) | Ubuntu, Debian, older RHEL |
-| `virtqemud` | Modular (per-driver) | RHEL 9+, Fedora 36+ |
+| `libvirtd` | Monolithic (all-in-one) | Ubuntu, Debian [UNVERIFIED for the newest releases], RHEL 8; deprecated in RHEL 9 |
+| `virtqemud` | Modular (per-driver) | RHEL 9+, current Fedora |
 
 ```bash
 # Start the appropriate daemon
@@ -104,6 +123,7 @@ virsh resume myvm
 virsh define myvm.xml                     # register VM from XML
 virsh undefine myvm                       # remove definition (keeps disk)
 virsh undefine myvm --remove-all-storage  # remove definition + disks
+virsh undefine myvm --nvram               # UEFI guests need --nvram or --keep-nvram
 virsh edit myvm                           # edit XML in $EDITOR
 virsh dumpxml myvm                        # export current XML
 ```
@@ -111,15 +131,15 @@ virsh dumpxml myvm                        # export current XML
 ### VM Provisioning (virt-install)
 
 ```bash
-# Linux VM from ISO
+# Linux VM from ISO (list valid names with: virt-install --osinfo list)
 virt-install \
-  --name ubuntu-24 \
-  --ram 4096 --vcpus 4 \
+  --name ubuntu-26 \
+  --memory 4096 --vcpus 4 \
   --disk size=40,format=qcow2,bus=virtio,cache=none \
-  --cdrom /srv/isos/ubuntu-24.04-server.iso \
-  --os-variant ubuntu24.04 \
+  --cdrom /srv/isos/ubuntu-26.04-server.iso \
+  --osinfo detect=on,require=off \
   --network network=default,model=virtio \
-  --graphics spice --video virtio \
+  --graphics vnc --video virtio \
   --channel unix,target_type=virtio,name=org.qemu.guest_agent.0 \
   --boot uefi \
   --noautoconsole
@@ -127,20 +147,20 @@ virt-install \
 # Cloud image with cloud-init
 qemu-img resize ubuntu-cloud.qcow2 30G
 virt-install \
-  --name mycloud --ram 2048 --vcpus 2 \
+  --name mycloud --memory 2048 --vcpus 2 \
   --disk ubuntu-cloud.qcow2,bus=virtio,cache=none \
   --disk seed.iso,device=cdrom \
-  --os-variant ubuntu24.04 \
+  --osinfo ubuntu24.04 \
   --network network=default,model=virtio \
   --import --noautoconsole
 
 # Windows VM with VirtIO drivers
 virt-install \
-  --name win11 --ram 8192 --vcpus 4 \
+  --name win11 --memory 8192 --vcpus 4 \
   --disk size=80,format=qcow2,bus=virtio,cache=none \
   --cdrom /srv/isos/Win11.iso \
   --disk /srv/isos/virtio-win.iso,device=cdrom \
-  --os-variant win11 \
+  --osinfo win11 \
   --network network=default,model=virtio \
   --boot uefi --tpm backend.type=emulator,backend.version=2.0 \
   --machine q35 --noautoconsole
@@ -168,15 +188,19 @@ qemu-img check myvm.qcow2                # corruption check
 ### Snapshots
 
 ```bash
-# Internal snapshot (qcow2, VM can be running)
-virsh snapshot-create-as myvm snap1 "before update" --disk-only --atomic
+# External disk snapshot (recommended). --disk-only always creates overlay files.
+# --quiesce needs the guest agent.
+virsh snapshot-create-as myvm snap1 "before update" --disk-only --atomic --quiesce
+
+# Internal snapshot, disk plus memory, stored inside the qcow2 (deprecated on RHEL)
+virsh snapshot-create-as myvm snap1 "before update"
 
 # List and manage
 virsh snapshot-list myvm --tree
-virsh snapshot-revert myvm snap1 --running
-virsh snapshot-delete myvm snap1
+virsh snapshot-revert myvm snap1 --running   # external: libvirt 9.9+
+virsh snapshot-delete myvm snap1             # external: libvirt 9.0+
 
-# External snapshot (creates new overlay file)
+# External snapshot of one named disk
 virsh snapshot-create-as myvm snap1 "pre-patch" \
   --diskspec vda,snapshot=external --disk-only
 ```
@@ -193,6 +217,10 @@ virsh migrate --live --copy-storage-all myvm qemu+ssh://dest-host/system
 # Persistent migration (undefine on source after success)
 virsh migrate --live --persistent --undefinesource \
   myvm qemu+ssh://dest-host/system
+
+# Post-copy for guests that dirty memory faster than the link can copy it.
+# --postcopy alone only allows it; the second flag performs the switch.
+virsh migrate --live --postcopy --postcopy-after-precopy myvm qemu+ssh://dest-host/system
 
 # Monitor migration progress
 virsh domjobinfo myvm
@@ -265,8 +293,8 @@ Add `intel_iommu=on` or `amd_iommu=on` to kernel command line for VFIO/passthrou
 **2. Using emulated devices instead of VirtIO**
 Emulated e1000 or IDE devices have 5-10x higher CPU overhead than VirtIO. Always use VirtIO for disk and network. Windows guests need the virtio-win driver ISO.
 
-**3. Using cache=writeback without UPS**
-`cache=writeback` risks data loss on power failure. Use `cache=none` with `io=native` for production (safest with battery-backed storage).
+**3. Choosing a cache mode without knowing what it does**
+`cache=none` (host page cache bypassed, guest flushes honoured) with `io=native` is the usual production choice and is needed for safe migration on shared storage. `writeback` also honours guest flushes but holds more data in host memory. Never use `unsafe` outside throwaway VMs.
 
 **4. Forgetting to install QEMU guest agent**
 Without `qemu-guest-agent`, the host cannot: gracefully shutdown the VM, freeze filesystems for snapshots, or query guest IP addresses.
@@ -281,10 +309,10 @@ VMs with 8+ GB RAM benefit significantly from 1 GB hugepages. Reduces TLB misses
 External snapshots create overlay files. Without `virsh blockcommit` or `blockpull` to merge them, the chain grows indefinitely and wastes space.
 
 **8. Running libvirtd instead of modular daemons on RHEL 9+**
-RHEL 9+ defaults to modular daemons (virtqemud). Running both libvirtd and virtqemud causes conflicts.
+RHEL 9+ defaults to modular daemons (virtqemud), but hosts upgraded in place from RHEL 8 keep `libvirtd` until you switch them. Running both libvirtd and virtqemud causes conflicts.
 
 **9. Bridged networking without disabling netfilter on bridge**
-Linux netfilter (iptables/nftables) processes bridge traffic by default, causing unexpected packet drops. Disable with:
+When the `br_netfilter` module is loaded (Docker and Kubernetes load it), host iptables rules also process bridged VM traffic and can drop it. If the host does not need that, disable it with:
 ```bash
 echo 0 > /proc/sys/net/bridge/bridge-nf-call-iptables
 ```
@@ -295,7 +323,7 @@ CPU feature mismatches between hosts cause migration failures. Use `cpu mode='ho
 ## Official Vendor Sources
 Cite and fetch only these domains for KVM/QEMU/libvirt; anything else needs owner vetting.
 - Vendor: KVM, QEMU and libvirt projects; Red Hat for RHEL hosts (Debian and SUSE only for their own distributions)
-- Domains: `linux-kvm.org`, `www.qemu.org`, `libvirt.org`, `access.redhat.com`, `docs.redhat.com`, `www.redhat.com`, `www.debian.org`, `www.suse.com`
+- Domains: `linux-kvm.org`, `www.qemu.org`, `gitlab.com/qemu-project`, `libvirt.org`, `github.com/libvirt`, `github.com/virt-manager`, `access.redhat.com`, `docs.redhat.com`, `www.redhat.com`, `www.debian.org`, `www.suse.com`
 - Key pages: https://libvirt.org/migration.html, https://www.libvirt.org/manpages/virsh.html, https://access.redhat.com/security/pqc/rhel
 
 ## Post-Quantum Cryptography (PQC)

@@ -67,7 +67,7 @@ QEMU runs as a userspace process per VM. KVM handles CPU/memory; QEMU handles ev
 | Machine | Architecture | Use Case |
 |---|---|---|
 | `q35` | Modern PCIe (ICH9) | Default for new VMs; required for NVMe, IOMMU, Secure Boot |
-| `i440fx` | Legacy ISA+PCI | Maximum compatibility for older guest OS |
+| `i440fx` | Legacy ISA+PCI | Older guest OS only; deprecated on RHEL 10 |
 | `virt` | ARM/aarch64 | ARM guests |
 
 Always use `q35` for new VMs unless legacy compatibility is required.
@@ -98,7 +98,7 @@ Firmware files:
 - Read-only code: `/usr/share/OVMF/OVMF_CODE.fd`
 - Per-VM variables: `/var/lib/libvirt/qemu/nvram/<vm>_VARS.fd`
 
-In libvirt XML:
+Paths and file names differ per distribution. Let libvirt choose the firmware with `<os firmware='efi'>` (or `virt-install --boot uefi`) and hardcode paths only when you must. Explicit form:
 ```xml
 <os>
   <type arch='x86_64' machine='q35'>hvm</type>
@@ -131,7 +131,7 @@ virsh qemu-monitor-command myvm '{"execute":"query-status"}'
 
 | Daemon | Model | Notes |
 |---|---|---|
-| `libvirtd` | Monolithic | All-in-one; default on Ubuntu/Debian |
+| `libvirtd` | Monolithic | All-in-one; common on Ubuntu/Debian; deprecated in RHEL 9 |
 | `virtqemud` | Modular | Dedicated QEMU driver; default on RHEL 9+ |
 | `virtstoraged` | Modular | Storage pool management |
 | `virtnetworkd` | Modular | Virtual network management |
@@ -140,7 +140,7 @@ virsh qemu-monitor-command myvm '{"execute":"query-status"}'
 # Monolithic
 systemctl enable --now libvirtd
 
-# Modular (RHEL 9+, Fedora 36+)
+# Modular (RHEL 9+, current Fedora)
 systemctl enable --now virtqemud.socket
 ```
 
@@ -198,7 +198,7 @@ Core structure of a VM definition:
 
 | Format | Performance | Snapshots | Thin | Use Case |
 |---|---|---|---|---|
-| `qcow2` | Good | Yes (internal) | Yes | Default; snapshots, linked clones |
+| `qcow2` | Good | Yes (external recommended; internal possible) | Yes | Default; snapshots, linked clones |
 | `raw` | Best | No (external only) | No | Maximum performance, LVM backing |
 | `vmdk` | Moderate | N/A | N/A | VMware import/export |
 
@@ -211,7 +211,7 @@ Core structure of a VM definition:
 | `iscsi` | iSCSI target | SAN storage |
 | `rbd` | Ceph RADOS block device | Scale-out, replicated |
 | `netfs` | NFS/CIFS mount | Shared for migration |
-| `gluster` | GlusterFS | Distributed filesystem |
+| `gluster` | GlusterFS | Legacy: QEMU 11.1 removed its Gluster driver |
 
 ### virtiofs (Host-Guest Sharing)
 
@@ -230,6 +230,8 @@ Requires `virtiofsd` daemon and shared memory backing:
 ```
 
 Guest mount: `mount -t virtiofs myshare /mnt/share`
+
+`virtiofsd` is now a separate Rust project. Live migration of guests with virtiofs works with QEMU 8.2+ and a `virtiofsd` started with `--migration-mode`; the shared files themselves are not copied.
 
 ---
 
@@ -304,12 +306,12 @@ echo 4 > /sys/class/net/eth0/device/sriov_numvfs
 | `--live` | Required | No | Standard live migration |
 | `--live --copy-storage-all` | Not needed | Full copy | No shared storage |
 | `--live --copy-storage-inc` | Not needed | Incremental | Resuming partial copy |
-| `--live --postcopy` | Required | No | Large-memory VMs |
+| `--live --postcopy --postcopy-after-precopy` | Required | No | Large-memory VMs |
 
 ### Post-Copy Migration
 
-For VMs with large memory (100+ GB), post-copy migration transfers the VM to the destination immediately and fetches memory pages on demand. Reduces total migration time but the VM is vulnerable to source host failure during the process.
+For VMs with large memory (100+ GB), post-copy migration switches execution to the destination early and fetches the remaining memory pages on demand. `--postcopy` only permits this: also pass `--postcopy-after-precopy`, or run `virsh migrate-postcopy myvm` from another shell while the migration runs. Guarantees the migration finishes but the VM is vulnerable to source host failure during the process.
 
 ```bash
-virsh migrate --live --postcopy myvm qemu+ssh://dest/system
+virsh migrate --live --postcopy --postcopy-after-precopy myvm qemu+ssh://dest/system
 ```
