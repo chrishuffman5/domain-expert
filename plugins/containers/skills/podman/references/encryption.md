@@ -12,7 +12,7 @@
 ## Transport encryption
 
 - Registry pulls/pushes use HTTPS via `containers/image` (Go `crypto/tls`); TLS verification is on by default, and `--tls-verify=false` or an `insecure = true` registry entry in `registries.conf` disables it.
-- Remote API: `podman system service` serves the REST API on a local UNIX socket by default; a TCP listener has no TLS, so remote clients should use `ssh://` connections (Go `x/crypto/ssh`).
+- Remote API: `podman system service` serves the REST API on a local UNIX socket by default. A TCP listener is plaintext unless you pass `--tls-cert`/`--tls-key` (plus `--tls-client-ca` for mutual TLS); clients use `podman system connection add --tls-ca/--tls-cert/--tls-key`. Otherwise use `ssh://` connections (Go `x/crypto/ssh`).
 - Image signatures (`policy.json` `signedBy`/`sigstoreSigned`) give integrity, not confidentiality.
 
 ## Post-quantum status
@@ -24,7 +24,7 @@
 
 1. Use the `pass` driver (GPG-encrypted) or an external secret manager via the `shell` driver for sensitive secrets; treat `file` secrets as plaintext protected only by permissions.
 2. Encrypt the host volume holding container storage and the auth file, or use a credential helper.
-3. Never disable TLS verification for registries; never expose `podman system service` on TCP.
+3. Never disable TLS verification for registries; never expose `podman system service` on TCP without mutual TLS.
 4. Check `podman version` for a Go 1.24+ build.
 
 ## Verification gaps
@@ -36,4 +36,5 @@
 
 - https://docs.podman.io/en/latest/markdown/podman-secret-create.1.html (fetched 2026-12-05)
 - https://docs.podman.io/en/stable/markdown/podman-create.1.html (located via search 2026-12-05, not fetched)
+- https://github.com/podman-container-tools/podman/blob/v6.2.1/docs/source/markdown/podman-system-service.1.md (checked 2026-12-25)
 - https://go.dev/doc/go1.24 (Go runtime vendor; not fetched in this batch)

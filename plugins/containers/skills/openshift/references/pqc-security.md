@@ -22,9 +22,10 @@ OpenShift's control plane is Kubernetes built with Red Hat's Go toolchain, so PQ
 - **OpenShift 4.20**: Red Hat states the control plane supports hybrid `X25519MLKEM768` TLS on the API server, kubelet, scheduler, and controller-manager, inherited from Go 1.24. It needs no per-component flag.
 - **etcd in 4.20**: **not** PQC-enabled. Its stable branches were built with Go 1.23, and Red Hat promises support "in a future release" with no date.
 - **Version mismatch**: Red Hat warns that an ML-KEM-capable client talking to an older API server silently falls back to classical TLS.
+- **OpenShift 5.0**: `X25519MLKEM768` is enabled by default in the `Old`, `Intermediate` and `Modern` profiles across Go-based TLS servers, and ignored by components in FIPS mode. etcd is not named in the release note.
 - **Signatures/certificates**: Red Hat describes PQC for signatures and certificates as "still in its early stages". No ML-DSA cluster certificates are offered.
 - **OpenShift Service Mesh 3.3** (Istio 1.28, GA, OCP 4.18+): `X25519MLKEM768` for gateways and in-mesh traffic. It must be configured explicitly. See Configuration.
-- **FIPS mode**: Red Hat documents that PQC algorithms "are not available on OpenShift clusters running in FIPS mode" for Service Mesh, because `X25519MLKEM768` has not been submitted for FIPS validation in the RHEL crypto libraries. Whether the 4.20 control plane negotiates ML-KEM in FIPS mode is not stated; assume it does not until verified [UNVERIFIED].
+- **FIPS mode**: Red Hat documents that PQC algorithms "are not available on OpenShift clusters running in FIPS mode" for Service Mesh, because `X25519MLKEM768` has not been submitted for FIPS validation in the RHEL crypto libraries. For 5.0, components in FIPS mode ignore the group. Whether the 4.20 control plane negotiates ML-KEM in FIPS mode is not stated; assume it does not until verified [UNVERIFIED].
 - **Router (HAProxy) and RHCOS sshd**: no OpenShift-specific PQC statement was found. They inherit RHEL OpenSSL/OpenSSH, so check the RHEL major version of the RHCOS release [UNVERIFIED].
 
 ## Configuration
@@ -38,7 +39,7 @@ spec:
     type: Modern        # TLS 1.3 only
 ```
 
-Apply the same `tlsSecurityProfile` to `ingresscontroller/default` (namespace `openshift-ingress-operator`) and `kubeletconfig` where your clients allow it. `Custom` profiles list TLS 1.2 ciphers only; they do not select key-exchange groups. Changing the API server profile rolls out the control plane, so do it in a maintenance window.
+Apply the same `tlsSecurityProfile` to `ingresscontroller/default` (namespace `openshift-ingress-operator`) and `kubeletconfig` where your clients allow it. On 4.x, `Custom` profiles do not select key-exchange groups; on 5.0 they have `spec.tlsSecurityProfile.custom.groups` (empty by default). Changing the API server profile rolls out the control plane, so do it in a maintenance window.
 
 **OpenShift Service Mesh 3.x** (`Istio` resource, `istio-system`):
 
@@ -92,12 +93,13 @@ For the mesh, check Envoy stats on a gateway pod: `oc exec <gw-pod> -- pilot-age
 ## Gaps and roadmap
 
 - etcd PQC is pending a Go upgrade in etcd stable branches ("future release").
-- PQC is not available on FIPS-mode clusters for Service Mesh. The control plane in FIPS mode is [UNVERIFIED].
+- PQC is not available on FIPS-mode clusters for Service Mesh, or on 5.0 components in FIPS mode. The 4.20 control plane in FIPS mode is [UNVERIFIED].
 - No ML-DSA cluster PKI. Red Hat calls signature PQC early stage.
 - Router/HAProxy and RHCOS sshd PQC depend on the RHEL base [UNVERIFIED].
 
 ## Sources
 
+- OpenShift 5.0 release notes, quantum-safe key encapsulation and TLS security profiles: https://docs.redhat.com/en/documentation/openshift_container_platform/5.0/html/release_notes/ocp-5-0-release-notes (vendor docs source read 2026-12-25)
 - Red Hat blog, "A deeper look at post-quantum cryptography support in Red Hat OpenShift 4.20 control plane": https://www.redhat.com/en/blog/deeper-look-post-quantum-cryptography-support-red-hat-openshift-420-control-plane (fetched 2026-12-04)
 - Red Hat OpenShift Service Mesh 3.3, Installing, Chapter 11 "Post-quantum cryptography": https://docs.redhat.com/en/documentation/red_hat_openshift_service_mesh/3.3/html/installing/ossm-pqc-install (fetched 2026-12-04)
 - Red Hat blog, "OpenShift Service Mesh 3.3 adds post-quantum cryptography": https://www.redhat.com/de/blog/openshift-service-mesh-33-adds-post-quantum-cryptography (fetched 2026-12-04)

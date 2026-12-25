@@ -33,11 +33,17 @@ Root: `${CLAUDE_PLUGIN_ROOT}/skills/<technology>/` — each technology skill has
 
 `${CLAUDE_PLUGIN_ROOT}/skills/overview/SKILL.md` is the domain-level entry point. Each group overview skill holds cross-cutting selection/comparison material in its own `references/concepts.md` (e.g. `${CLAUDE_PLUGIN_ROOT}/skills/service-mesh/references/concepts.md`).
 
-Version references (Kubernetes 1.34/1.35, Docker 29, Podman 6.0, Istio 1.25):
-- `${CLAUDE_PLUGIN_ROOT}/skills/kubernetes/references/versions/1.34.md`, `1.35.md`
+Version references:
+- `${CLAUDE_PLUGIN_ROOT}/skills/kubernetes/references/versions/1.34.md` (end of life), `1.35.md`, `1.36.md`, `1.37.md`, `1.38.md`
+- `${CLAUDE_PLUGIN_ROOT}/skills/helm/references/versions/4.md`
+- `${CLAUDE_PLUGIN_ROOT}/skills/openshift/references/versions/4.22.md`, `5.0.md`
+- `${CLAUDE_PLUGIN_ROOT}/skills/rancher/references/versions/2.16.md`
 - `${CLAUDE_PLUGIN_ROOT}/skills/docker/references/versions/29.md`
-- `${CLAUDE_PLUGIN_ROOT}/skills/podman/references/versions/6.0.md`
-- `${CLAUDE_PLUGIN_ROOT}/skills/istio/references/versions/1.25.md`
+- `${CLAUDE_PLUGIN_ROOT}/skills/containerd/references/versions/2.3.md`, `2.4.md`
+- `${CLAUDE_PLUGIN_ROOT}/skills/podman/references/versions/5.8.md`, `6.0.md`, `6.2.md`
+- `${CLAUDE_PLUGIN_ROOT}/skills/istio/references/versions/1.30.md` (end of life), `1.31.md`, `1.32.md`
+- `${CLAUDE_PLUGIN_ROOT}/skills/linkerd/references/versions/2.20.md`
+- `${CLAUDE_PLUGIN_ROOT}/skills/consul/references/versions/2.0.md`, `2.1.md`
 - `${CLAUDE_PLUGIN_ROOT}/skills/gateway-api/references/versions/1.5.md`, `1.6.md`, `1.7.md`
 
 **Shipped diagnostic scripts** — prefer these verbatim (all read-only): `${CLAUDE_PLUGIN_ROOT}/skills/kubernetes/scripts/` (4: pod triage, node triage, warning events, resource pressure/no-limits audit), `${CLAUDE_PLUGIN_ROOT}/skills/docker/scripts/` (2: disk usage with prune preview, container health sweep), `${CLAUDE_PLUGIN_ROOT}/skills/gateway-api/scripts/` (2: Gateway/route status, ingress-nginx annotation audit).

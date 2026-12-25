@@ -17,7 +17,28 @@ This skill covers SUSE Rancher, the multi-cluster Kubernetes management platform
 - Multi-cluster RBAC and project-based multi-tenancy
 - Authentication integration (AD, LDAP, SAML, OIDC)
 - Monitoring and alerting (per-cluster Prometheus/Grafana stacks)
-- CIS Benchmark scanning
+- Compliance (CIS) scanning
+
+## Releases and Support (as of 2026-12)
+
+| Component | Latest | Notes |
+|---|---|---|
+| Rancher | 2.16.0 (2026-11-30); also 2.15.5, 2.14.9 | Product name for the supported offering: SUSE Rancher Prime |
+| RKE2 / K3s | v1.37.4+rke2r1 / v1.37.4+k3s1 | 1.37 lines: end of maintenance 2027-08-28, end of life 2028-02-28 |
+| Fleet | 0.17.1 | Rancher 2.16.0 bundles 0.17.0 |
+| Harvester (SUSE Virtualization) | 1.9.1 | Ships RKE2 v1.36.6 |
+| Longhorn (SUSE Storage) | 1.13.1 | |
+
+| Rancher | Highest local-cluster Kubernetes (chart `kubeVersion`) | Bundled Fleet |
+|---|---|---|
+| 2.16 | 1.37 (supports 1.35-1.37; 1.34 removed) | 0.17 |
+| 2.15 | 1.36 | 0.16 |
+| 2.14 | 1.35 | 0.15 |
+
+- Upstream Kubernetes 1.38 is not supported by Rancher 2.16.
+- Check the exact certified versions in the SUSE support matrix before installing or upgrading. Later patches of older minors can be Prime-only.
+- RKE1 reached end of life on 2025-07-31. Rancher 2.12+ cannot provision or manage RKE1 clusters; replatform to RKE2 first.
+- NeuVector is sold as SUSE Security.
 
 ## How to Approach Tasks
 
@@ -41,16 +62,16 @@ This skill covers SUSE Rancher, the multi-cluster Kubernetes management platform
 ```
 Rancher Management Cluster (RKE2 or K3s)
   ├── Rancher Server (Helm chart deployment)
-  │     ├── Authentication (AD, LDAP, SAML, GitHub, Google, Keycloak)
+  │     ├── Authentication (AD, LDAP, SAML, OIDC, GitHub, Google)
   │     ├── RBAC (global roles, cluster roles, project roles)
   │     ├── Cluster management (provision, import, monitor)
   │     └── App catalog (Helm charts, Fleet GitOps)
   ├── Fleet Controller
   │     ├── GitRepo watchers
   │     └── BundleDeployment reconcilers
-  └── Rancher Agent (deployed to each managed cluster)
-        ├── Cluster agent (deployment in cattle-system)
-        └── Node agent (DaemonSet for node operations)
+  └── Agents (on each managed cluster)
+        ├── cattle-cluster-agent (Deployment in cattle-system)
+        └── rancher-system-agent (service on each node of Rancher-provisioned RKE2/K3s clusters)
 ```
 
 **Communication model**: downstream clusters run a Rancher agent that connects outbound to the Rancher server via WebSocket. No inbound firewall rules needed on downstream clusters.
@@ -59,7 +80,7 @@ Rancher Management Cluster (RKE2 or K3s)
 
 ### RKE2
 
-Enterprise-grade Kubernetes distribution, FIPS 140-2 compliant, CIS hardened by default:
+Enterprise-grade Kubernetes distribution, with FIPS 140-2 builds and hardened defaults:
 
 ```bash
 # Install RKE2 server (control plane)
@@ -81,11 +102,12 @@ systemctl start rke2-agent
 
 **RKE2 features**:
 - Built-in etcd (embedded, no external dependency)
-- CIS Kubernetes Benchmark hardened by default
+- Hardened by default; `profile: cis` adds the remaining CIS controls (host changes are manual)
 - FIPS 140-2 validated cryptographic modules
-- Canal CNI (Calico for policy + Flannel for networking) by default; Cilium and Calico also supported
+- Canal CNI (Flannel between nodes, Calico for policy) by default; Calico, Cilium, and Flannel also bundled
+- Traefik ingress controller by default for new clusters from v1.36 (ingress-nginx is retired)
 - containerd runtime
-- Integrated audit logging
+- API server audit logging configured by `profile: cis`
 - Automatic certificate rotation
 
 **Configuration** (`/etc/rancher/rke2/config.yaml`):
@@ -118,7 +140,7 @@ export KUBECONFIG=/etc/rancher/k3s/k3s.yaml
 ```
 
 **K3s features**:
-- Single binary (<100MB), runs on ARM and x86_64
+- Single binary (<100 MB), runs on ARM and x86_64
 - Embedded SQLite (single server) or embedded etcd (HA)
 - External datastore support: MySQL, PostgreSQL, etcd
 - Built-in: containerd, Flannel, CoreDNS, Traefik ingress, local-path-provisioner, metrics-server
@@ -140,12 +162,30 @@ curl -sfL https://get.k3s.io | K3S_TOKEN=mysecret sh -s - server \
 | Aspect | K3s | RKE2 |
 |--------|-----|------|
 | Target | Edge, IoT, dev | Enterprise production |
-| Size | <100MB | ~220MB |
 | Default CNI | Flannel | Canal |
-| CIS hardening | Manual | Built-in |
-| FIPS compliance | No | Yes |
+| CIS hardening | Manual | `profile: cis` |
+| FIPS 140-2 build | No | Yes |
 | Default storage | SQLite | etcd |
-| Ingress | Traefik | NGINX |
+| Ingress | Traefik | Traefik (new clusters, v1.36+) |
+
+### Ingress-nginx migration (RKE2)
+
+Upstream ingress-nginx was retired in March 2026. Always migrate before upgrading:
+
+| RKE2 | ingress-nginx | What to do |
+|---|---|---|
+| v1.36 | Deprecated; Traefik is the default for new clusters | Start the migration |
+| v1.37 | Not available to new clusters; existing clusters run dual-ingress or Traefik only | Before upgrading, at minimum enable Traefik alongside nginx, or the cluster fails to start |
+| v1.38 | Removed | Upgrade fails for clusters still on nginx |
+
+Set `ingress-controller: traefik` (or `ingress-nginx,traefik` during migration; the first value is the default class). SUSE Rancher Prime LTS customers get ingress-nginx support through December 2027. See https://docs.rke2.io/reference/ingress_migration.
+
+### Upgrade order
+
+1. Back up Rancher (`rancher-backup`) and snapshot etcd.
+2. Upgrade Rancher from the latest patch of the current minor to the latest patch of the next minor. Never skip minors.
+3. Keep the local cluster's Kubernetes version inside the range of both the current and target Rancher.
+4. Upgrade downstream clusters one Kubernetes minor at a time: server nodes first, one at a time, then agents.
 
 ## Fleet GitOps
 
@@ -222,6 +262,25 @@ targetCustomizations:
 | BundleDeployment | Bundle applied to a specific cluster |
 | Cluster | Represents a managed cluster (auto-created by Rancher) |
 | ClusterGroup | Logical grouping of clusters for targeting |
+| HelmOp | Deploys a chart from a Helm repository or OCI registry without Git |
+
+```yaml
+apiVersion: fleet.cattle.io/v1alpha1
+kind: HelmOp
+metadata:
+  name: myapp
+  namespace: fleet-default
+spec:
+  helm:
+    repo: https://charts.example.com
+    chart: myapp
+    version: "1.2.x"
+  namespace: production
+  targets:
+  - clusterSelector:
+      matchLabels:
+        env: production
+```
 
 ### Fleet at Scale
 
@@ -243,7 +302,8 @@ metadata:
   name: prod-rke2
   namespace: fleet-default
 spec:
-  kubernetesVersion: v1.35.x+rke2r1
+  kubernetesVersion: v1.37.x+rke2r1
+  cloudCredentialSecretName: cattle-global-data:cc-xxxxx
   rkeConfig:
     machineGlobalConfig:
       cni: cilium
@@ -264,7 +324,7 @@ spec:
         name: worker-config
 ```
 
-**Supported infrastructure providers**: vSphere, AWS, Azure, GCP, DigitalOcean, Linode, Harvester.
+**Infrastructure providers**: vSphere, AWS, Azure, Google, DigitalOcean, Harvester, Linode (node driver disabled by default on new 2.16 installs).
 
 ## Multi-Cluster RBAC
 
@@ -273,8 +333,8 @@ spec:
 ```
 Global Roles (cluster-independent)
   ├── Admin (full access to everything)
-  ├── Restricted Admin (manage all clusters but not Rancher settings)
-  └── Standard User (create clusters, manage own resources)
+  ├── Standard User (create clusters, manage own resources)
+  └── User-Base (login only)
 
 Cluster Roles (per-cluster)
   ├── Cluster Owner
@@ -295,15 +355,7 @@ Project Roles (per-project within a cluster)
 
 ## Monitoring
 
-Rancher deploys per-cluster monitoring stacks via the Monitoring app (Helm chart):
-
-```bash
-# Install monitoring on a cluster via Rancher UI or CLI
-helm install rancher-monitoring rancher-monitoring \
-  --namespace cattle-monitoring-system \
-  --create-namespace \
-  --version <version>
-```
+Rancher deploys per-cluster monitoring stacks via the Monitoring app (`rancher-monitoring` Helm chart). Install it from **Apps > Charts** on each cluster.
 
 Components deployed:
 - Prometheus (metrics collection)
@@ -316,10 +368,10 @@ Pre-built dashboards for: cluster overview, node metrics, workload metrics, etcd
 
 ## Harvester HCI
 
-Hyperconverged infrastructure built on Kubernetes:
+Hyperconverged infrastructure built on Kubernetes, sold by SUSE as SUSE Virtualization:
 
 ```
-Harvester Cluster (RKE2-based)
+Harvester Cluster (RKE2 on SUSE Linux Micro)
   ├── KubeVirt (VM management as K8s resources)
   ├── Longhorn (distributed block storage)
   ├── Multus (multi-network support for VMs)
@@ -335,7 +387,7 @@ kind: VirtualMachine
 metadata:
   name: ubuntu-vm
 spec:
-  running: true
+  runStrategy: RerunOnFailure
   template:
     spec:
       domain:
@@ -364,14 +416,15 @@ spec:
 
 ### Management Cluster Sizing
 
-| Managed Clusters | Rancher Server Resources |
-|-----------------|-------------------------|
-| 1-10 | 4 vCPU, 8 GB RAM |
-| 10-50 | 8 vCPU, 16 GB RAM |
-| 50-100 | 16 vCPU, 32 GB RAM |
-| 100+ | 32 vCPU, 64 GB RAM |
+Per node of an HA RKE2 management cluster (vendor minimums):
 
-**Recommendation**: run Rancher server on a dedicated RKE2 cluster with 3 control plane nodes for HA.
+| Size | Max clusters | Max nodes | vCPUs | RAM |
+|---|---|---|---|---|
+| Small | 150 | 1500 | 4 | 16 GB |
+| Medium | 300 | 3000 | 8 | 32 GB |
+| Large | 500 | 5000 | 16 | 64 GB |
+
+**Recommendation**: run Rancher server on a dedicated RKE2 cluster with 3 server nodes for HA.
 
 ### Edge Deployment Pattern
 
@@ -380,13 +433,13 @@ Central Rancher Server
     ↓ (Fleet GitOps)
 Edge K3s clusters (100s-1000s)
     ├── Connected mode: agent maintains WebSocket connection
-    └── Disconnected mode: Fleet pre-stages configs, periodic sync
+    └── Disconnected periods: deployed workloads keep running; changes apply when the agent reconnects
 ```
 
 ## Official Vendor Sources
 Cite and fetch only these domains for Rancher, RKE2 and K3s; anything else needs owner vetting.
 - Vendor: SUSE (Rancher, RKE2, K3s, Fleet)
-- Domains: `ranchermanager.docs.rancher.com`, `docs.rke2.io`, `docs.k3s.io`, `documentation.suse.com`, `github.com/rancher`
+- Domains: `ranchermanager.docs.rancher.com`, `docs.rke2.io`, `docs.k3s.io`, `fleet.rancher.io`, `documentation.suse.com`, `suse.com`, `docs.harvesterhci.io`, `github.com/rancher`, `github.com/k3s-io`, `github.com/harvester`, `github.com/longhorn`
 - Key pages: https://docs.rke2.io/security/secrets_encryption, https://docs.rke2.io/security/fips_support, https://docs.k3s.io/security/secrets-encryption
 
 ## Post-Quantum Cryptography (PQC)
@@ -399,8 +452,16 @@ As of 2026-12, SUSE has published no Rancher/RKE2/K3s PQC documentation. Non-FIP
 
 Read `references/encryption.md` for storage and transport encryption, PQ status, actions and sources, and `references/pqc-security.md` for the exposure inventory, TLS 1.3 config, verification, and CA rotation.
 
+## Version-specific guidance
+
+| Version | Read |
+|---|---|
+| Rancher 2.16 | `references/versions/2.16.md` |
+
 ## Reference Files
+
+- `references/versions/2.16.md` -- Rancher 2.16 changes, removals, and upgrade notes. Read before upgrading to 2.16.
 
 - `references/encryption.md` -- Storage (etcd/Secrets/registry) and transport (TLS/mTLS) encryption defaults, PQ status, actions, sources. Read for encryption-at-rest, TLS or key-management questions.
 - `references/pqc-security.md` -- Post-quantum TLS status across Rancher, RKE2, K3s, and Fleet, FIPS caveat, verification. Read for PQC/quantum-safe questions.
-- `references/architecture.md` -- Multi-cluster management internals, RKE2/K3s architecture, Fleet engine details, Harvester deep dive, authentication integration, CIS scanning. Read for architecture and design questions.
+- `references/architecture.md` -- Multi-cluster management internals, RKE2/K3s architecture, Fleet engine details, Harvester deep dive, authentication integration, compliance scanning. Read for architecture and design questions.

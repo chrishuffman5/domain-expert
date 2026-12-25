@@ -10,7 +10,7 @@ Podman, Buildah, and Skopeo are Go programs that share the `containers/image` li
 |---|---|---|---|
 | Pull/push to registries (`registries.conf`, `/etc/containers/certs.d`) | Go TLS | Harvest-now-decrypt-later (HNDL) of private image layers | Urgent: key exchange |
 | `podman --remote` / `podman system connection` (SSH to the service socket) and `podman machine` | SSH (Go SSH client) | HNDL of remote sessions | Urgent |
-| Podman REST API over TCP (`podman system service tcp://`) | Unencrypted unless fronted by TLS | Plaintext, worse than HNDL | Urgent: do not expose |
+| Podman REST API over TCP (`podman system service tcp://`) | Plaintext unless `--tls-cert`/`--tls-key` (add `--tls-client-ca` for mTLS) | Plaintext is worse than HNDL | Urgent: do not expose without mTLS |
 | Signature verification (`policy.json`: `signedBy` GPG, `sigstoreSigned` cosign keys/Fulcio) | RSA/ECDSA/Ed25519 signatures | Forgery later; long-lived signing keys | Medium |
 | Image signing (`podman push --sign-by`, `--sign-by-sigstore`) | Same | Same | Medium |
 
@@ -47,7 +47,7 @@ ssh -Q kex | grep -i mlkem                                   # on the SSH server
 
 ## Interim hardening
 
-- Never expose `podman system service` on TCP without TLS. Prefer SSH connections.
+- Never expose `podman system service` on TCP without mutual TLS. Prefer SSH connections.
 - Use rootless Podman and short-lived registry credentials (`podman login` with token auth). Do not bake secrets into images.
 - Keep registry pulls on private networks or behind PQC-capable proxies.
 - Inventory signing keys in `policy.json`. Move them to KMS/HSM-backed cosign keys with documented rotation.

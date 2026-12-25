@@ -13,7 +13,8 @@ set -euo pipefail
 NS="${NS:---all-namespaces}"
 
 echo "== Pods not Running/Succeeded, or not Ready"
-kubectl get pods $NS -o wide | awk 'NR==1 || ($4 !~ /Running|Completed|Succeeded/) || ($3 ~ /\// && substr($3,1,index($3,"/")-1) != substr($3,index($3,"/")+1))' | head -40
+# READY/STATUS shift one column left when a single namespace is selected (no NAMESPACE column)
+kubectl get pods $NS -o wide | awk 'NR==1 { for (i = 1; i <= NF; i++) { if ($i == "READY") r = i; if ($i == "STATUS") s = i }; print; next } { split($r, a, "/") } $s !~ /Running|Completed|Succeeded/ || (a[1] != a[2] && $s != "Completed")' | head -40
 
 echo
 echo "== Restart leaders"

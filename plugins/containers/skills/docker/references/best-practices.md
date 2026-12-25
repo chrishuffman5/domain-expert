@@ -9,8 +9,8 @@
 | Go, Rust (static binaries) | `scratch` | ~0 MB | Minimal attack surface |
 | Static binaries with TLS/DNS | `gcr.io/distroless/static-debian12` | ~2 MB | No shell, no package manager |
 | Java, Python, Node.js | `gcr.io/distroless/java21-debian12` etc. | ~50-200 MB | Runtime only, no shell |
-| General purpose (minimal) | `debian:bookworm-slim` | ~75 MB | Smaller than full Debian |
-| Alpine (smallest general) | `alpine:3.20` | ~8 MB | musl libc (may cause compatibility issues) |
+| General purpose (minimal) | `debian:trixie-slim` | ~75 MB | Smaller than full Debian |
+| Alpine (smallest general) | `alpine:3.24` | ~8 MB | musl libc (may cause compatibility issues) |
 | RHEL-compatible | `registry.access.redhat.com/ubi9-minimal` | ~35 MB | Red Hat Universal Base Image |
 
 **Alpine caution**: Alpine uses musl libc instead of glibc. This causes issues with some C extensions (Python, Ruby, Node.js native modules). DNS resolution also differs. Use `-slim` Debian variants if you encounter musl compatibility problems.
@@ -19,7 +19,7 @@
 
 **Builder pattern (compiled languages):**
 ```dockerfile
-FROM golang:1.23-alpine AS builder
+FROM golang:1.27-alpine AS builder
 WORKDIR /app
 COPY go.mod go.sum ./
 RUN go mod download
@@ -36,7 +36,7 @@ ENTRYPOINT ["/server"]
 FROM node:22-slim AS deps
 WORKDIR /app
 COPY package.json package-lock.json ./
-RUN npm ci --production
+RUN npm ci --omit=dev
 
 FROM node:22-slim
 WORKDIR /app
@@ -53,7 +53,8 @@ FROM builder AS test
 RUN go test -v ./...
 
 FROM builder AS production
-# Only builds if tests pass (when using --target=production or default)
+# BuildKit skips stages the target does not depend on: build `--target=test` in CI,
+# or COPY something from the test stage here to make production depend on it
 ```
 
 ### Layer Optimization
@@ -122,7 +123,7 @@ Use exec form (`["cmd", "arg"]`) not shell form (`cmd arg`) to ensure proper sig
 
 ### Image Security Checklist
 
-1. **Pin base image versions**: `FROM node:22.5.1-slim` not `FROM node:latest`
+1. **Pin base image versions**: a specific tag or digest (`FROM node:22-slim@sha256:...`), not `FROM node:latest`
 2. **Scan images**: `docker scout cves myimage:latest` in CI/CD pipeline
 3. **Use non-root user**: Always add `USER` instruction
 4. **Minimize packages**: `--no-install-recommends`, remove docs and man pages
@@ -359,7 +360,9 @@ For production: `docker compose -f compose.yaml -f compose.prod.yaml up` (explic
 
 ### Docker Engine v29 Migration Notes
 
-- **containerd image store** is now default: existing images may need re-pull if switching from legacy graphdriver
-- **API minimum 1.44**: Clients using older API versions must upgrade
-- **devicemapper and aufs removed**: Migrate to overlay2 before upgrading
-- **nftables**: Still experimental, opt-in via daemon.json
+- **containerd image store** is the default on fresh installs only; after switching an upgraded host, images and containers from the old store are hidden until you switch back, so re-pull
+- **API minimum**: 1.44 in 29.0-29.2, lowered to 1.40 in 29.3.0
+- **Docker Content Trust** is gone from the CLI (29.0) and `notary.docker.io` is shut down; unset `DOCKER_CONTENT_TRUST` pipelines and move to cosign/Notation
+- **cgroup v1** is deprecated (support until at least May 2029)
+- **nftables**: still experimental, opt in with `"firewall-backend": "nftables"`
+- See `versions/29.md` for per-minor changes

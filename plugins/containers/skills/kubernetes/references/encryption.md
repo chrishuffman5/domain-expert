@@ -22,21 +22,21 @@
 
 - v1.33+ components built with Go 1.24+ negotiate hybrid `X25519MLKEM768` in TLS 1.3 by default (Kubernetes leaves `CurvePreferences` unset). Both ends need Go 1.24+ builds, and the Go default also requires the module's `go.mod` `go` line >= 1.24.
 - Mixed Go 1.23/1.24 peers silently fall back to classical X25519. etcd versions must be checked separately.
-- No ML-DSA certificates or ServiceAccount token algorithms. KMS v2 DEKs are symmetric (not materially weakened); the KMS plugin's transport and KEK type are the PQ exposure.
+- ML-DSA for certificates and ServiceAccount tokens arrives in 1.38 as beta or opt-in features (not the default). KMS v2 DEKs are symmetric (not materially weakened); the KMS plugin's transport and KEK type are the PQ exposure.
 - Details: `pqc-security.md`.
 
 ## Actions
 
 1. Enable encryption at rest with KMS v2 backed by a cloud KMS or HSM; never leave `identity` first, and avoid local `aescbc`/`aesgcm` keys in production.
-2. Rewrite all Secrets after enabling or rotating the KEK, then verify with `etcdctl get` that stored values are no longer readable JSON (expected prefix `k8s:enc:<provider>:` [UNVERIFIED in this pass]).
+2. Rewrite all Secrets after enabling or rotating the KEK, then verify with `etcdctl get` that stored values are no longer readable JSON (expected prefix `k8s:enc:<provider>:`, for example `k8s:enc:aescbc:v1:`).
 3. Keep apiserver, kubelet, etcd, kubectl and client-go apps on Go 1.24+ builds (v1.33+), and leave TLS 1.3 enabled everywhere.
 4. Require etcd client and peer mTLS, and encrypt etcd snapshot storage.
 5. Inventory the KMS plugin's transport to the remote KMS and the KEK type.
 
 ## Verification gaps
 
-- The encrypt-data page body (provider strength table, `k8s:enc:` verification section) and the KMS v2 algorithm name (AES-GCM) were not readable in the fetched chunks on 2026-12-05; the `k8s:enc:` prefix is therefore [UNVERIFIED].
-- Exact Go minor per release (v1.34+) not confirmed: check `kubectl version -o yaml` `goVersion`.
+- The KMS v2 algorithm name (AES-GCM) was not confirmed.
+- Go versions change with patch releases: check `kubectl version -o yaml` `goVersion`.
 
 ## Sources
 

@@ -26,7 +26,7 @@ Consul has two separate TLS planes. **Agent TLS** covers server/client RPC, HTTP
 - **Accepted group names**: `X25519MLKEM768`, `X25519`, `P-256`, `P-384`, `P-521`.
 - **Envoy builds exercised by HashiCorp** (observed, not minimums): Envoy BoringSSL 1.37.6, 1.38.4, 1.39.1; BoringSSL-FIPS 1.38.4 and 1.39.1 (`fips1403` image variants); `hashicorp/consul-dataplane:2.1.0-rc1`.
 - **FIPS**: HashiCorp states that an allowed group name does not establish FIPS compliance, and that negotiating in a FIPS build does not prove it. The classical `X25519` fallback is not FIPS guidance. Check the cryptographic module and approved mode separately.
-- **Consul 1.x** (for example the 1.20 image in the main skill): no documented `ECDHCurves`/`tls_ecdh_curves` support. Do not write these fields to releases that do not support them. Agent TLS on 1.x may still get Go's default hybrid group if built with Go 1.24+ and TLS 1.3 is negotiated [UNVERIFIED].
+- **Consul 1.x** (1.21 LTS, 1.22): no documented `ECDHCurves`/`tls_ecdh_curves` support. Do not write these fields to releases that do not support them. Agent TLS on 1.x may still get Go's default hybrid group if built with Go 1.24+ and TLS 1.3 is negotiated [UNVERIFIED].
 
 ## Configuration
 
@@ -53,6 +53,8 @@ consul config read -kind mesh -name mesh > mesh-current.json
 consul config write -cas -modify-index=MODIFY_INDEX mesh-updated.json
 ```
 
+In 2.1.1, a new or changed outgoing `ECDHCurves` list without `P-256` is rejected while TLS 1.2 can be negotiated (mesh certificates use ECDSA P-256), so keep the TLS 1.3 minimum. Writes with `ECDHCurves` are also rejected while any server in any WAN-federated datacenter is older than 2.1.0.
+
 **Agent config** (`tls` stanza):
 
 ```hcl
@@ -76,8 +78,12 @@ metadata:
 spec:
   tls:
     incoming:
+      tlsMinVersion: TLSv1_3
+      tlsMaxVersion: TLSv1_3
       ecdhCurves: ["X25519MLKEM768", "X25519"]
     outgoing:
+      tlsMinVersion: TLSv1_3
+      tlsMaxVersion: TLSv1_3
       ecdhCurves: ["X25519MLKEM768", "X25519"]
 ```
 

@@ -13,10 +13,9 @@ Client Request (kubectl, controller, operator)
   → TLS termination
   → Authentication (x509 / OIDC / ServiceAccount / Webhook)
   → Authorization (RBAC / Node / Webhook)
-  → Mutating Admission Webhooks (modify the object)
+  → Mutating admission (webhooks; CEL MutatingAdmissionPolicy, GA 1.36)
   → Schema Validation (OpenAPI v3 schema)
-  → Validating Admission Webhooks (reject if invalid)
-  → ValidatingAdmissionPolicy (CEL-based, in-process, K8s 1.30+)
+  → Validating admission (webhooks; CEL ValidatingAdmissionPolicy, GA 1.30)
   → etcd write (or read for GET requests)
   → Response to client
 ```
@@ -68,10 +67,10 @@ etcdctl snapshot save /backup/etcd-$(date +%Y%m%d).db \
   --key=/etc/kubernetes/pki/etcd/server.key
 
 # Verify snapshot
-etcdctl snapshot status /backup/etcd-20260408.db --write-table
+etcdutl snapshot status /backup/etcd-20260408.db --write-out=table
 
 # Restore (stop kube-apiserver first)
-etcdctl snapshot restore /backup/etcd-20260408.db \
+etcdutl snapshot restore /backup/etcd-20260408.db \
   --data-dir=/var/lib/etcd-restored \
   --name=etcd-0 \
   --initial-cluster=etcd-0=https://10.0.0.1:2380 \
@@ -153,20 +152,20 @@ kubelet
 2. Admit pod (check node resources, pod security)
 3. Create pod sandbox (network namespace via CNI)
 4. Pull images for init containers (sequentially)
-5. Run init containers (sequentially, each must exit 0)
+5. Run init containers in order (each must exit 0; a sidecar only needs to have started)
 6. Pull images for app containers
-7. Start app containers (and sidecar init containers if defined)
+7. Start app containers (sidecar init containers were already started during step 5 and keep running)
 8. Begin probe checks (startup probe first, then liveness + readiness)
 
 **Pod shutdown sequence**:
 1. Pod marked for deletion
-2. Endpoints controllers remove pod from Service endpoints
-3. kubelet sends SIGTERM to all containers
+2. The EndpointSlice controller marks the pod terminating / not ready in Service endpoints (in parallel with step 3)
+3. kubelet sends SIGTERM to app containers (sidecars are terminated after them, in reverse start order)
 4. Wait `terminationGracePeriodSeconds` (default 30s)
 5. Send SIGKILL if containers haven't exited
 6. Clean up volumes, network namespace
 
-**Node conditions**: Ready, MemoryPressure, DiskPressure, PIDPressure, NetworkUnavailable. Node controller marks node NotReady after `--node-monitor-grace-period` (default 40s) without heartbeat.
+**Node conditions**: Ready, MemoryPressure, DiskPressure, PIDPressure, NetworkUnavailable. Node controller marks node NotReady after `--node-monitor-grace-period` (default 50s) without heartbeat.
 
 ### CRI Details
 
@@ -199,20 +198,19 @@ scheduling:
 **iptables mode**:
 - Creates DNAT rules for each Service → Endpoint pair
 - Random load balancing (iptables probability module)
-- O(n) rule evaluation per connection (slow at >10K services)
-- No connection draining on endpoint removal
+- O(n) rule evaluation per new connection (matters at very large Service counts)
 
-**IPVS mode**:
+**IPVS mode** (deprecated since 1.35; off by default from 1.40, removal planned 1.43):
 - Uses Linux IPVS (L4 load balancer in kernel)
 - O(1) connection dispatch regardless of service count
 - Multiple load balancing algorithms: round-robin, least-connections, source-hash
-- Connection draining on endpoint changes
 
-**nftables mode** (K8s 1.33+ beta):
+**nftables mode** (GA in K8s 1.33):
 - Uses nftables (successor to iptables)
 - Better performance than iptables mode
 - Cleaner rule management (sets and maps vs linear chains)
 - Requires kernel 5.13+
+- `iptables` is still the default (1.38); set `mode` explicitly, since a future release is to switch the default
 
 ### CNI (Container Network Interface)
 
@@ -223,7 +221,6 @@ CNI plugins configure pod networking when the sandbox is created:
 | Calico | iptables / eBPF | NetworkPolicy, BGP, VXLAN, WireGuard encryption |
 | Cilium | eBPF | NetworkPolicy, service mesh, observability, Hubble |
 | Flannel | VXLAN / host-gw | Simple overlay, no NetworkPolicy |
-| Weave Net | VXLAN | NetworkPolicy, encryption, multicast |
 | AWS VPC CNI | Native VPC | Pods get VPC IPs, security groups for pods |
 | Azure CNI | Native VNet | Pods get VNet IPs, overlay option available |
 
@@ -290,6 +287,6 @@ Kubernetes uses TLS extensively. Key certificates:
 | Front proxy cert | API aggregation | Front Proxy CA |
 | ServiceAccount signing key | Signs SA tokens | Key pair (not CA) |
 
-**Certificate rotation**: kubelet rotates its client certificate automatically (`--rotate-certificates`, enabled by default). Server certificate rotation available via `RotateKubeletServerCertificate` feature gate (stable).
+**Certificate rotation**: kubelet client certificate rotation is the `rotateCertificates` config field (default `false`; kubeadm enables it). Serving certificates from the cluster CA need `serverTLSBootstrap: true`, and their CSRs must be approved.
 
 **kubeadm** manages certificate lifecycle: `kubeadm certs check-expiration`, `kubeadm certs renew all`.

@@ -94,7 +94,7 @@ securityContext:
 }
 ```
 
-Schema validation runs during `helm install`, `helm upgrade`, `helm lint`, and `helm template`. Catches value type errors and missing required values before hitting the cluster.
+Schema validation runs during `helm install`, `helm upgrade`, `helm lint`, and `helm template`. Catches value type errors and missing required values before hitting the cluster. Keep schemas self-contained: since 4.3.3 / 3.22.2, `$ref` to `http`, `https` or `file` locations fails. Only same-document references and the chart's own schema work.
 
 ### Template Patterns
 
@@ -172,10 +172,10 @@ Consuming chart adds the library as a dependency and uses `include "common.label
 
 ## Helmfile
 
-Helmfile manages multiple Helm releases declaratively:
+Helmfile (community project, not published by the Helm project; 1.9.0 as of 2026-12) manages multiple Helm releases declaratively and supports Helm 3 and 4. Since Helmfile 1.0, a file that uses `{{ }}` templating must be named `helmfile.yaml.gotmpl`, and `environments` is separated from `releases` with `---`:
 
 ```yaml
-# helmfile.yaml
+# helmfile.yaml.gotmpl
 environments:
   staging:
     values:
@@ -185,23 +185,12 @@ environments:
     - environments/production.yaml
     secrets:
     - environments/production.secrets.yaml
-
+---
 releases:
-  - name: cert-manager
-    chart: jetstack/cert-manager
-    namespace: cert-manager
-    version: "1.16.x"
-    values:
-    - charts/cert-manager/values.yaml
-    hooks:
-    - events: ["presync"]
-      command: kubectl
-      args: ["apply", "-f", "crds/cert-manager.yaml"]
-
   - name: postgresql
-    chart: oci://registry-1.docker.io/bitnamicharts/postgresql
+    chart: oci://registry.example.com/charts/postgresql
     namespace: data
-    version: "~13.0"
+    version: "~1.2"
     values:
     - charts/postgresql/values.yaml
     - charts/postgresql/values.{{ .Environment.Name }}.yaml
@@ -211,7 +200,6 @@ releases:
     namespace: production
     needs:
       - data/postgresql          # dependency ordering
-      - cert-manager/cert-manager
     values:
     - charts/myapp/values.yaml
     set:
@@ -222,7 +210,8 @@ releases:
 **Key commands**:
 ```bash
 helmfile sync                    # install/upgrade all releases
-helmfile diff                    # show what would change
+helmfile diff                    # show what would change (needs the helm-diff plugin)
+helmfile init                    # install required Helm plugins
 helmfile apply                   # diff + sync (only apply changes)
 helmfile destroy                 # delete all releases
 helmfile -e staging sync         # apply to specific environment
@@ -241,16 +230,14 @@ helmfile -l name=myapp sync      # apply specific release by label
 
 Encrypt sensitive values with SOPS:
 
-```bash
-# Install plugin
-# helm-secrets is a community plugin, not published by the Helm project; vet its source first
-helm plugin install <helm-secrets-plugin-repo-url>
+helm-secrets is a community plugin (4.7.12 as of 2026-12), not published by the Helm project; vet its source first. On Helm 4 it ships as three plugins (CLI `secrets`, `secrets-getter`, `secrets-post-renderer`); Helm 3 installs one. Follow the project's install instructions and pin a version. Helm 4 verifies plugin signatures on install by default, so import the publisher's key instead of passing `--verify=false`.
 
+```bash
 # Encrypt a values file
-helm secrets enc secrets.yaml
+helm secrets encrypt secrets.yaml
 
 # Decrypt (view only)
-helm secrets dec secrets.yaml
+helm secrets decrypt secrets.yaml
 
 # Install with encrypted secrets
 helm secrets install myapp ./mychart -f values.yaml -f secrets.yaml
@@ -299,20 +286,20 @@ test:
 
 diff:
   script:
-    - helm diff upgrade myapp ./charts/myapp -n production -f values/production.yaml
+    - helm diff upgrade myapp ./charts/myapp -n production -f values/production.yaml   # helm-diff, a third-party plugin
   only:
     - merge_requests
 
 deploy:
   script:
-    - helm upgrade --install myapp ./charts/myapp -n production -f values/production.yaml --wait --timeout=10m --atomic
+    - helm upgrade --install myapp ./charts/myapp -n production -f values/production.yaml --timeout=10m --rollback-on-failure   # Helm 3: --wait --atomic
   only:
     - main
 ```
 
-**`--atomic`**: if the upgrade fails, automatically rollback to the previous release.
+**`--rollback-on-failure`** (Helm 3: `--atomic`): if the upgrade fails, roll back to the previous release. Turns on `--wait=watcher` if `--wait` is not set.
 
-**`--wait`**: wait until all resources are ready before marking the release as successful.
+**`--wait`**: wait until all resources are ready before marking the release as successful. In Helm 4 the values are `watcher` (bare `--wait`), `hookOnly` (default when omitted) and `legacy`.
 
 **`--timeout`**: maximum time to wait for readiness (prevents infinite hangs).
 
@@ -327,12 +314,13 @@ deploy:
 
 ## Dependency Management Best Practices
 
-1. **Pin versions**: use `~13.0` (patch flexibility) or exact versions, not `*` or unbounded ranges
-2. **Use OCI repositories**: prefer `oci://` over legacy `https://` chart repositories
-3. **Commit Chart.lock**: ensures reproducible builds across environments
-4. **Use conditions**: enable/disable optional dependencies via values (`condition: postgresql.enabled`)
-5. **Use aliases**: when you need two instances of the same sub-chart (`alias: cache` for a second Redis)
-6. **Override sub-chart values carefully**: only override what you need, let sub-chart defaults handle the rest
+1. **Pin versions**: use `~1.2` (patch flexibility) or exact versions, not `*` or unbounded ranges
+2. **Use OCI repositories**: prefer `oci://` over classic `https://` chart repositories
+3. **Check third-party catalogs**: free public charts and images can change terms or location; mirror what you depend on into your own registry
+4. **Commit Chart.lock**: ensures reproducible builds across environments
+5. **Use conditions**: enable/disable optional dependencies via values (`condition: postgresql.enabled`)
+6. **Use aliases**: when you need two instances of the same sub-chart (`alias: cache` for a second Redis)
+7. **Override sub-chart values carefully**: only override what you need, let sub-chart defaults handle the rest
 
 ---
 
@@ -342,6 +330,6 @@ deploy:
 2. **Using `template` instead of `include`** -- `template` cannot be piped to functions; always use `include`
 3. **Not quoting string values** -- `{{ .Values.port }}` where port is "8080" renders as integer; use `{{ .Values.port | quote }}` for string context
 4. **CRD management** -- CRDs in `crds/` are never upgraded by Helm. Manage CRD lifecycle separately.
-5. **Large releases hitting etcd limit** -- release Secrets store rendered manifests. Charts with many templates can exceed the 1.5MB etcd object limit. Split large charts.
+5. **Large releases hitting the Secret limit** -- release Secrets store the chart and rendered manifests, and Secrets are limited to 1MiB. Split large charts.
 6. **Ignoring `helm diff`** -- always diff before upgrade in production to catch unexpected changes
-7. **Not using `--atomic` in CI/CD** -- failed upgrades without `--atomic` leave releases in a failed state requiring manual intervention
+7. **No rollback flag in CI/CD** -- failed upgrades without `--rollback-on-failure` (Helm 3: `--atomic`) leave releases in a failed state requiring manual intervention

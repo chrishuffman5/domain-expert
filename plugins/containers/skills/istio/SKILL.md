@@ -6,7 +6,11 @@ license: MIT
 
 # Istio
 
-This skill covers Istio across all supported versions (1.23 through 1.27), including:
+As of 2026-12 the latest release is **1.32.2** (2026-12-17). Supported minors are **1.32** (EOL ~Jun 2027) and **1.31** (EOL ~Mar 2027). 1.30 ended on 2026-12-16; 1.30 and everything older is EOL. Recheck at https://istio.io/latest/docs/releases/supported-releases/.
+
+Kubernetes support: 1.32 covers 1.33-1.37; 1.31 covers 1.32-1.37.
+
+This skill covers:
 
 - Ambient mesh architecture (ztunnel, waypoint proxies, HBONE)
 - Sidecar mode (Envoy sidecar injection, iptables interception)
@@ -16,7 +20,7 @@ This skill covers Istio across all supported versions (1.23 through 1.27), inclu
 - Observability (Prometheus metrics, Kiali, Jaeger, distributed tracing)
 - Multi-cluster and multi-network configurations
 
-When a question is version-specific, read the matching file in the Version-specific guidance section below. When the version is unknown, provide guidance based on the latest stable release.
+When a question is version-specific, read the matching file in the Version-specific guidance section below. When the version is unknown, provide guidance based on the latest release (1.32). For EOL versions, say so and recommend upgrading.
 
 ## How to Approach Tasks
 
@@ -25,9 +29,9 @@ When a question is version-specific, read the matching file in the Version-speci
    - **Architecture** -- Load `references/architecture.md` for ambient vs sidecar, istiod, ztunnel, HBONE
    - **Security** -- Apply mTLS, AuthorizationPolicy, JWT patterns
    - **Observability** -- Metrics, tracing, Kiali dashboard
-   - **Installation/migration** -- Ambient profile, sidecar-to-ambient migration
+   - **Installation/migration** -- Ambient profile, sidecar-to-ambient migration (see `references/best-practices.md`)
 
-2. **Determine mode** -- Is the user running ambient mesh or sidecar mode? This fundamentally changes the architecture and troubleshooting approach. Ambient is GA since 1.24.
+2. **Determine mode** -- Is the user running ambient mesh or sidecar mode? This fundamentally changes the architecture and troubleshooting approach. Ambient is GA since 1.24; ambient multi-network multicluster is Beta since 1.29.
 
 3. **Load context** -- Read the relevant reference file below.
 
@@ -45,10 +49,10 @@ Ambient mesh is the sidecar-less architecture and the recommended approach for n
 
 **ztunnel (L4 per-node proxy):**
 - Rust-based DaemonSet, one pod per node
-- Handles mTLS encryption/decryption for all pod traffic on the node
+- Handles mTLS encryption/decryption for enrolled pods on the node
 - Enforces L4 authorization policies
 - Emits L4 telemetry (connection-level metrics)
-- Routes traffic via HBONE (HTTP/2 CONNECT tunnels) between nodes
+- Carries traffic over HBONE (HTTP/2 CONNECT tunnels, port 15008)
 - No per-pod overhead -- shared across all pods on the node
 
 **Waypoint proxy (L7 per-namespace/service):**
@@ -56,38 +60,39 @@ Ambient mesh is the sidecar-less architecture and the recommended approach for n
 - Handles HTTP routing, retries, timeouts, circuit breaking
 - Enforces L7 authorization policies (method, path, headers)
 - Emits L7 telemetry (request-level metrics)
-- Scoped to a namespace or specific services
+- Scoped to a namespace, service, or pod; used only once enrolled with `istio.io/use-waypoint`
+- Configure with `HTTPRoute` (`VirtualService` in ambient is Alpha); `EnvoyFilter` is not supported on waypoints
 
 ### Enabling Ambient Mode
 
 ```bash
-# Install Istio with ambient profile
+# Gateway API CRDs are not installed by default (Istio 1.32.2 is built on v1.7.0)
+kubectl apply --server-side -f https://github.com/kubernetes-sigs/gateway-api/releases/download/v1.7.0/standard-install.yaml
+
+# Install Istio with ambient profile (add --set values.global.platform=<gke|eks|openshift|...> as needed)
 istioctl install --set profile=ambient
 
 # Enable ambient for a namespace (L4 only)
 kubectl label namespace production istio.io/dataplane-mode=ambient
 
-# Deploy waypoint for L7 features (optional)
-istioctl waypoint apply --namespace production
+# Deploy a waypoint for L7 features (optional) and enroll the namespace to use it
+istioctl waypoint apply --namespace production --enroll-namespace --wait
 
 # Verify
-kubectl get pods -n istio-system
-# istiod-xxxxx    Control plane
-# ztunnel-xxxxx   DaemonSet on each node (istio-system)
-
-kubectl get pods -n production
-# waypoint-xxxxx  Waypoint proxy (if deployed)
+kubectl get pods -n istio-system      # istiod, istio-cni-node, ztunnel
+istioctl ztunnel-config workloads     # enrolled workloads show HBONE
+istioctl waypoint list -n production
 ```
 
 ### HBONE (HTTP-Based Overlay Network Environment)
 
-ztunnel creates HTTP/2 CONNECT tunnels between nodes to carry mTLS-encrypted traffic:
+ztunnel carries mTLS-encrypted TCP in HTTP/2 CONNECT tunnels. The tunnel runs from the source pod's network namespace to the destination's, so same-node traffic is encrypted and policy-checked too:
 
 ```
-Pod A (Node 1) --> ztunnel (Node 1) --HBONE tunnel (mTLS)--> ztunnel (Node 2) --> Pod B (Node 2)
+Pod A --> ztunnel (source node) --HBONE (mTLS, :15008)--> ztunnel (destination node) --> Pod B
 ```
 
-HBONE is transparent to applications. It encapsulates TCP traffic in HTTP/2 CONNECT, providing mTLS without per-pod proxy overhead.
+HBONE is transparent to applications and provides mTLS without per-pod proxy overhead.
 
 ## Architecture: Sidecar Mode
 
@@ -102,14 +107,15 @@ kubectl label namespace production istio-injection=enabled
 # Manual injection
 istioctl kube-inject -f deployment.yaml | kubectl apply -f -
 
-# Verify sidecar is present
-kubectl get pod mypod -o jsonpath='{.spec.containers[*].name}'
-# Returns: app istio-proxy
+# Verify sidecar is present. With native sidecars istio-proxy is an init container
+kubectl get pod mypod -o jsonpath='{.spec.initContainers[*].name} {.spec.containers[*].name}'
 ```
+
+Native sidecars (`istio-proxy` as an init container with `restartPolicy: Always`) are on by default for eligible pods since 1.27 (`ENABLE_NATIVE_SIDECARS`).
 
 ### Traffic Interception
 
-An init container (`istio-init`) configures iptables rules that redirect all inbound/outbound TCP traffic through the Envoy sidecar:
+An init container (`istio-init`), or the Istio CNI node agent when installed, configures iptables (or nftables with `global.nativeNftables=true`) rules that redirect inbound/outbound TCP traffic through the Envoy sidecar:
 
 ```
 App container (listens on :8080)
@@ -222,7 +228,7 @@ spec:
 
 ### Kubernetes Gateway API
 
-Istio supports the standard Kubernetes Gateway API (recommended for new deployments):
+Istio supports the standard Kubernetes Gateway API (recommended for new deployments; install the CRDs first, see Enabling Ambient Mode):
 
 ```yaml
 apiVersion: gateway.networking.k8s.io/v1
@@ -392,7 +398,8 @@ kubectl logs <pod-name> -c istio-proxy -n production
 istioctl proxy-config log <pod-name> --level debug
 
 # Verify mTLS status
-istioctl authn tls-check <pod-name> <destination-service>
+istioctl experimental describe pod <pod-name> -n production   # sidecar mode
+istioctl ztunnel-config workloads                             # ambient: PROTOCOL = HBONE
 ```
 
 ## Common Pitfalls
@@ -400,23 +407,24 @@ istioctl authn tls-check <pod-name> <destination-service>
 1. **PERMISSIVE mode left in production**: After migration, switch to STRICT mTLS to prevent plaintext traffic.
 2. **VirtualService without DestinationRule subsets**: Traffic splitting requires both VirtualService (weights) and DestinationRule (subset definitions).
 3. **Not propagating trace headers**: Without application-level header propagation, distributed traces are disconnected spans.
-4. **Sidecar resource waste**: Each Envoy sidecar consumes ~50 MB RAM. For large clusters, consider ambient mode.
+4. **Sidecar resource waste**: Istio's benchmark (1.24, 1000 RPS, 1 KB, 2 workers) measured ~60 MB and ~0.20 vCPU per sidecar versus ~12 MB and ~0.06 vCPU per ztunnel. For large clusters, consider ambient mode.
 5. **Gateway API vs Istio API confusion**: Both work. Gateway API is the Kubernetes standard; Istio API (VirtualService/Gateway) offers more Istio-specific features. Pick one and be consistent.
-6. **Waypoint not deployed for L7**: In ambient mode, L7 features (HTTP routing, L7 auth policies) require a waypoint proxy. Without it, only L4 mTLS and L4 auth work.
+6. **Waypoint not deployed for L7**: In ambient mode, L7 features (HTTP routing, L7 auth policies) require a waypoint proxy that the namespace/service is enrolled to (`istio.io/use-waypoint`). Without it, only L4 mTLS and L4 auth work.
 7. **istioctl version mismatch**: Always use `istioctl` version matching the installed Istio control plane version.
 
 ## Official Vendor Sources
 Cite and fetch only these domains for Istio; anything else needs owner vetting.
 - Vendor: Istio (CNCF project); Red Hat for OpenShift Service Mesh
 - Domains: `istio.io`, `github.com/istio`, `docs.redhat.com` (OSSM)
-- Key pages: https://istio.io/latest/docs/concepts/security/, https://istio.io/latest/news/releases/1.27.x/announcing-1.27/change-notes/, https://docs.redhat.com/en/documentation/red_hat_openshift_service_mesh/3.3/html/installing/ossm-pqc-install
+- Key pages: https://istio.io/latest/docs/concepts/security/, https://istio.io/latest/docs/releases/supported-releases/, https://istio.io/latest/news/releases/, https://docs.redhat.com/en/documentation/red_hat_openshift_service_mesh/3.3/html/installing/ossm-pqc-install
 
 ## Post-Quantum Cryptography (PQC)
 
-As of 2026-12, Istio 1.27+ supports opt-in PQC through `COMPLIANCE_POLICY=pqc`, which enforces TLS 1.3 + `X25519MLKEM768` for Envoy/ztunnel mTLS, gateway TLS, and the xDS server. Istio 1.26 and earlier have no PQC, and ML-DSA certificates are not supported.
+As of 2026-12, Istio 1.32+ offers hybrid `X25519MLKEM768` by default on TLS connections, alongside classical curves. To **enforce** it, use the opt-in, experimental `COMPLIANCE_POLICY=pqc` (1.27+): TLS 1.3 + `X25519MLKEM768` only. ML-DSA certificates are not supported.
 
-- Always set `COMPLIANCE_POLICY: "pqc"` on istiod, and also on ztunnel in ambient mode. Add `meshConfig.tlsDefaults.ecdhCurves: [X25519MLKEM768]` for gateway/egress TLS. Why: PQC is off by default.
-- Never enable it on public gateways before testing client support. Why: the policy rejects clients without ML-KEM (OpenSSL < 3.5, older Java).
+- To require PQC, set `COMPLIANCE_POLICY: "pqc"` on istiod (it propagates to the Envoy proxies istiod injects), and also on ztunnel in ambient mode. Why: the default still accepts classical key exchange.
+- For gateway/egress TLS only, set `meshConfig.tlsDefaults.ecdhCurves` (1.26+). Mesh mTLS has no curve setting.
+- Never enforce it on public gateways before testing client support. Why: the policy rejects clients without ML-KEM (OpenSSL < 3.5, older Java).
 - Always verify via `ssl.curves.X25519MLKEM768` Envoy stats or `openssl s_client -groups X25519MLKEM768`.
 
 Read `references/encryption.md` for storage and transport encryption, PQ status, actions and sources, and `references/pqc-security.md` for the exposure inventory, config, verification, and FIPS/OpenShift caveats.
@@ -425,7 +433,9 @@ Read `references/encryption.md` for storage and transport encryption, PQ status,
 
 | Version | Reference | What's version-specific |
 |---|---|---|
-| 1.25 | `references/versions/1.25.md` | Ambient mesh stability, migration tooling |
+| 1.32 (latest) | `references/versions/1.32.md` | Default hybrid PQC, Gateway API 1.7, ambient policy enforcement changes in patches |
+| 1.31 (supported) | `references/versions/1.31.md` | Agentgateway and canary waypoints, zone-aware LB, release artifact hosting move |
+| 1.30 (EOL 2026-12-16) | `references/versions/1.30.md` | Gateway API 1.5 CRD requirement; read when upgrading from 1.30 or older |
 
 ## Reference Files
 

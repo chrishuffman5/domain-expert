@@ -18,7 +18,7 @@ Pod:
   |     |                                              |
   |     | localhost traffic                            |
   |     v                                              |
-  |  iptables redirect (transparent interception)      |
+  |  iptables/nftables redirect (transparent)          |
   |     |                                              |
   |     v                                              |
   |  Sidecar Proxy (Envoy / linkerd2-proxy)           |
@@ -35,7 +35,7 @@ Pod:
   +---------------------------------------------------+
 ```
 
-**How transparent interception works**: An init container modifies the pod's iptables rules to redirect all inbound and outbound TCP traffic through the sidecar proxy. The application sees only localhost connections.
+**How transparent interception works**: An init container or a CNI plugin sets iptables or nftables rules in the pod's network namespace to redirect all inbound and outbound TCP traffic through the sidecar proxy. The application sees only localhost connections.
 
 ### Ambient Pattern (Sidecar-less)
 
@@ -79,7 +79,7 @@ Node:
 
 1. **Identity**: Each service gets a cryptographic identity (X.509 certificate) from the mesh's CA
 2. **Certificate format**: Typically SPIFFE (Secure Production Identity Framework for Everyone) X.509 SVIDs
-   - URI SAN: `spiffe://cluster.local/ns/production/sa/frontend`
+   - URI SAN in Istio: `spiffe://cluster.local/ns/production/sa/frontend`. Linkerd uses a DNS-style name instead: `frontend.production.serviceaccount.identity.linkerd.cluster.local`
 3. **Certificate lifecycle**: Automatically issued, rotated (every 24h in Linkerd, configurable in Istio), and revoked
 4. **Handshake**: Both client and server present certificates. Both verify against the mesh CA.
 5. **Encryption**: All pod-to-pod traffic is encrypted with TLS 1.3 (or TLS 1.2 minimum)
@@ -247,7 +247,7 @@ Identity-based (not IP-based):
    when JWT issuer is accounts.example.com"
 ```
 
-### Policy Evaluation Order
+### Policy Evaluation Order (Istio)
 
 1. **CUSTOM** action (external authorization) evaluated first
 2. **DENY** policies evaluated second (any match = deny)
@@ -266,11 +266,15 @@ kind: Gateway
 metadata:
   name: my-gateway
 spec:
-  gatewayClassName: istio   # or linkerd, consul
+  gatewayClassName: istio   # or consul; Linkerd ships no ingress gateway
   listeners:
   - name: https
     port: 443
     protocol: HTTPS
+    tls:
+      mode: Terminate
+      certificateRefs:
+      - name: example-com-tls
 
 # HTTPRoute (routing rules)
 apiVersion: gateway.networking.k8s.io/v1
@@ -294,15 +298,15 @@ spec:
       weight: 10
 ```
 
-All major meshes now support Gateway API, providing a standardized way to define traffic routing that is portable between mesh implementations.
+Istio and Linkerd accept Gateway API routes for mesh traffic (`parentRefs` pointing at a Service). Consul implements it for its API gateway and keeps config entries (ServiceRouter, ServiceSplitter) for mesh traffic. Core fields are portable; check each implementation for extended ones.
 
 ## Multi-Cluster Patterns
 
 ### Flat Network
 
-All clusters share a flat network (same pod CIDR, routable between clusters):
+All clusters share a flat network (non-overlapping pod CIDRs, routable between clusters):
 - Simplest model but requires network connectivity
-- Used by Istio multi-cluster with shared control plane
+- Used by Istio single-network multi-cluster and Linkerd pod-to-pod mode
 
 ### Gateway-Based
 
@@ -316,4 +320,4 @@ Clusters communicate through mesh gateways:
 Multiple independent mesh control planes with cross-mesh communication:
 - Each cluster has its own control plane
 - Service discovery spans clusters
-- Consul's WAN federation is the most mature implementation
+- Consul offers cluster peering (independent clusters) and WAN federation (secondaries join a primary)

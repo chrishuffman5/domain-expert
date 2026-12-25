@@ -5,7 +5,7 @@
 ## Storage encryption
 
 - **etcd (Secrets)**: always encrypted at rest by Azure platform encryption (Azure Storage, 256-bit AES). This layer is on by default and needs no setup.
-- **KMS provider (optional envelope layer)**: secrets are encrypted before they reach etcd. A DEK encrypts each secret, and a KEK in Azure Key Vault wraps the DEK.
+- **KMS provider (envelope layer; optional below 1.37)**: new clusters on 1.37+ enable platform-managed keys by default unless infrastructure encryption is explicitly configured (AKS release notes v20261025). With KMS, secrets are encrypted before they reach etcd. A DEK encrypts each secret, and a KEK in Azure Key Vault wraps the DEK.
   - **New KMS experience** (Kubernetes 1.33+, managed-identity clusters only): platform-managed keys (AKS creates and rotates them, no Key Vault) or customer-managed keys (your Key Vault, your rotation; public or private vault via the trusted-services firewall exception; Private Link is not supported yet).
   - Once enabled, it cannot be disabled. Deleting the key or vault makes secrets unrecoverable.
   - The older flow is documented as "legacy" (`use-kms-etcd-encryption`).
@@ -41,6 +41,7 @@
 ## Sources
 
 - https://learn.microsoft.com/en-us/azure/aks/kms-data-encryption-concepts (fetched 2026-12-05)
+- https://github.com/Azure/AKS/blob/master/CHANGELOG.md (release v20261025; read 2026-12-25)
 - https://learn.microsoft.com/en-us/azure/aks/concepts-security (fetched 2026-12-05)
 - https://learn.microsoft.com/en-us/azure/aks/enable-fips-nodes (fetched 2026-12-05)
 - https://learn.microsoft.com/en-us/azure/aks/use-kms-etcd-encryption (legacy KMS; located via search 2026-12-05, not fetched)

@@ -6,7 +6,7 @@ license: MIT
 
 # Kubernetes
 
-This skill covers Kubernetes across all supported versions (1.30 through 1.36), including:
+This skill covers Kubernetes across versions 1.35 through 1.38 (supported as of 2026-12; 1.34 and older are EOL), including:
 
 - Control plane architecture (API server, etcd, scheduler, controller manager)
 - Data plane components (kubelet, kube-proxy, container runtimes via CRI)
@@ -30,7 +30,7 @@ When a question is version-specific, read the matching file in the Version-speci
    - **Networking** -- Cover Services, Ingress, Gateway API, NetworkPolicy, DNS
    - **Storage** -- Cover PV/PVC, StorageClass, CSI drivers, access modes
 
-2. **Identify version** -- Determine which Kubernetes version the user runs. Features like sidecar containers (1.34 GA), user namespaces (1.35 beta), in-place pod resize (1.35 beta), nftables kube-proxy (1.33 beta) are version-gated. If version is unclear, ask.
+2. **Identify version** -- Determine which Kubernetes version the user runs. Features like sidecar containers (1.33 GA), nftables kube-proxy (1.33 GA), in-place pod resize (1.35 GA), user namespaces (1.36 GA), Pod certificates (1.37 GA), and Pod-level resources (1.38 GA) are version-gated. If version is unclear, ask.
 
 3. **Load context** -- Read the relevant reference file for deep technical detail.
 
@@ -99,18 +99,18 @@ Programs node networking rules for Service abstraction:
 
 | Mode | Mechanism | Status |
 |------|-----------|--------|
-| iptables | DNAT rules per Service/Endpoint | Default (legacy) |
-| ipvs | Linux IPVS for large-scale clusters | Stable |
-| nftables | Modern kernel netfilter | Beta (1.33+) |
+| iptables | DNAT rules per Service/Endpoint | Default (as of 1.38) |
+| ipvs | Linux IPVS | Deprecated 1.35; off by default from 1.40, removal planned 1.43 |
+| nftables | Modern kernel netfilter (kernel 5.13+) | GA (1.33); recommended replacement for ipvs |
 
 Increasingly replaced by eBPF-based CNI plugins (Cilium, Calico eBPF) that handle service load balancing in-kernel without kube-proxy.
 
 ### Container Runtime Interface (CRI)
 
 gRPC interface between kubelet and container runtimes:
-- **containerd**: default in most distributions, CRI plugin built-in
+- **containerd**: default in most distributions, CRI plugin built-in. Run 2.0+: the fallback that 1.x relies on for cgroup driver detection is planned for removal in 1.39
 - **CRI-O**: lightweight, designed specifically for Kubernetes
-- **Docker Engine**: via `cri-dockerd` shim (native CRI removed in K8s 1.24)
+- **Docker Engine**: via `cri-dockerd` shim (dockershim removed in K8s 1.24)
 
 ## Workload Resources
 
@@ -120,8 +120,11 @@ Smallest deployable unit. One or more containers sharing network namespace and v
 
 Key concepts:
 - **Init containers**: run sequentially before app containers, used for setup tasks
-- **Sidecar containers** (stable in K8s 1.34): init containers with `restartPolicy: Always`, run alongside main containers for the pod's lifetime
+- **Sidecar containers** (stable in K8s 1.33): init containers with `restartPolicy: Always`, run alongside main containers for the pod's lifetime
 - **QoS classes**: Guaranteed (requests==limits), Burstable (partial), BestEffort (none). Determines eviction priority.
+- **In-place resize** (GA 1.35): change CPU/memory via the `resize` subresource; watch the `PodResizePending`/`PodResizeInProgress` conditions
+- **Pod-level resources** (GA 1.38): a shared budget in `spec.resources`
+- **User namespaces** (GA 1.36): `hostUsers: false`
 - **Probes**: liveness (restart on failure), readiness (remove from endpoints), startup (delay liveness until ready)
 - **Graceful termination**: SIGTERM → `terminationGracePeriodSeconds` → SIGKILL
 - **Security context**: runAsNonRoot, readOnlyRootFilesystem, capabilities, seccomp profiles
@@ -158,19 +161,19 @@ Batch workloads. Jobs run to completion with configurable parallelism, completio
 | ExternalName | CNAME alias to external DNS |
 | Headless (`clusterIP: None`) | DNS returns pod IPs directly |
 
-### Gateway API (v1.4, GA)
+### Gateway API (v1.7.1 as of 2026-12)
 
-Replaces Ingress with role-oriented resource model:
+Installed as CRDs, versioned separately from Kubernetes. Role-oriented successor to Ingress (the Ingress API is GA and frozen, not deprecated):
 - **GatewayClass**: infrastructure provider declares controller
 - **Gateway**: infrastructure team configures listeners (ports, TLS)
-- **HTTPRoute/GRPCRoute**: application teams define routing rules
-- **TCPRoute/TLSRoute**: experimental L4 routing
+- **HTTPRoute/GRPCRoute/TLSRoute/TCPRoute/UDPRoute**: application teams define routing rules (all in the Standard channel as of 1.6)
+- **BackendTLSPolicy**: gateway-to-backend TLS
 
-Gateway API v1.4 adds BackendTLSPolicy for gateway-to-backend TLS and stable GRPCRoute.
+The `ingress-nginx` controller is retired (no fixes since March 2026). For migration and route details use the `gateway-api` skill.
 
 ### NetworkPolicy
 
-Namespace-scoped firewall rules controlling pod-to-pod traffic. Requires a CNI that enforces them (Calico, Cilium, Weave). Default behavior: all traffic allowed. Adding any NetworkPolicy selecting a pod makes that pod default-deny for the specified policy types.
+Namespace-scoped firewall rules controlling pod-to-pod traffic. Requires a CNI that enforces them (for example Calico or Cilium). Default behavior: all traffic allowed. Adding any NetworkPolicy selecting a pod makes that pod default-deny for the specified policy types.
 
 ### DNS
 
@@ -182,11 +185,11 @@ CoreDNS provides cluster DNS. Service records: `<service>.<namespace>.svc.cluste
 
 PVs represent storage. PVCs request storage. StorageClasses enable dynamic provisioning.
 
-Access modes: `ReadWriteOnce` (single node), `ReadOnlyMany`, `ReadWriteMany`, `ReadWriteOncePod` (single pod, 1.22+).
+Access modes: `ReadWriteOnce` (single node), `ReadOnlyMany`, `ReadWriteMany`, `ReadWriteOncePod` (single pod, GA 1.29).
 
 Reclaim policies: `Delete` (default for dynamic), `Retain` (manual cleanup).
 
-**VolumeAttributesClass (VAC)**: GA in K8s 1.34. Allows modifying storage attributes (IOPS, throughput) without recreating PVCs.
+**VolumeAttributesClass (VAC)**: GA in K8s 1.34 (`storage.k8s.io/v1`). Allows modifying storage attributes (IOPS, throughput) without recreating PVCs.
 
 ### CSI (Container Storage Interface)
 
@@ -209,24 +212,24 @@ Applied via namespace labels (`pod-security.kubernetes.io/enforce: restricted`):
 
 ### ServiceAccount Tokens
 
-Bound ServiceAccount tokens (audience-scoped, time-limited) are default since K8s 1.24. Legacy non-expiring tokens no longer auto-created.
+Bound ServiceAccount tokens (audience-scoped, time-limited) are what Pods get by default. Since K8s 1.24, long-lived token Secrets are no longer auto-created.
 
 ## Autoscaling
 
 ### HPA (Horizontal Pod Autoscaler)
 
-Scales replica count based on CPU, memory, or custom/external metrics. Use `autoscaling/v2` API. Configure `behavior` for stabilization windows and scaling policies.
+Scales replica count based on CPU, memory, or custom/external metrics. Use `autoscaling/v2` API. Configure `behavior` for stabilization windows, scaling policies, and per-direction `tolerance` (GA 1.37). `minReplicas: 0` works for Object/External metrics (beta, on by default in 1.37+).
 
 ### VPA (Vertical Pod Autoscaler)
 
-Adjusts resource requests/limits. Modes: Off (recommendations only), Initial (set at pod creation), Auto (evict and recreate with new resources). In-place pod resize (K8s 1.35 beta) will reduce VPA's need to restart pods.
+Add-on from `kubernetes/autoscaler` (1.8.1 as of 2026-12). Adjusts resource requests/limits. Modes: `Off` (recommendations only), `Initial` (set at pod creation), `Recreate` (evict and recreate), `InPlaceOrRecreate` (resize in place, evict as fallback; GA in VPA 1.6), `InPlace` (never evicts; alpha in VPA 1.7, check your VPA version). `Auto` is deprecated (currently the same as `Recreate`).
 
 **Important**: VPA and HPA must not scale the same metric simultaneously.
 
 ### Cluster-Level Autoscaling
 
 - **Cluster Autoscaler**: adds/removes nodes when pods are unschedulable or nodes underutilized
-- **Karpenter**: faster, more flexible node provisioning (selects optimal instance type per pod requirements). De facto standard on EKS; available on AKS.
+- **Karpenter**: faster, more flexible node provisioning (selects instance types per pod requirements). Available on EKS and AKS.
 
 ## Scheduling Deep Dive
 
@@ -245,10 +248,10 @@ Cite and fetch only these domains for Kubernetes; anything else needs owner vett
 
 ## Post-Quantum Cryptography (PQC)
 
-As of 2026-12, Kubernetes v1.33+ (built with Go 1.24+) negotiates hybrid `X25519MLKEM768` in TLS 1.3 by default on API server, kubelet, and kubectl connections because it inherits Go `crypto/tls` defaults; there is no Kubernetes curve flag, and ML-DSA certificates and ServiceAccount token signing are not supported.
+As of 2026-12, Kubernetes v1.33+ (built with Go 1.24+) negotiates hybrid `X25519MLKEM768` in TLS 1.3 by default on API server, kubelet, and kubectl connections because it inherits Go `crypto/tls` defaults. Leave `--tls-curve-preferences` (1.36+) unset unless policy requires it. ML-DSA certificates and ServiceAccount token signing arrive in 1.38 as beta or opt-in features.
 
 - Always keep control plane, nodes, etcd, kubectl, and client-go apps on Go 1.24+ builds. Why: a Go 1.23 peer (v1.32) offers only draft Kyber, so mixed versions silently fall back to classical X25519.
-- Always check etcd separately. Why: etcd builds lagged on Go 1.23, and etcd traffic carries every Secret, which makes it the top harvest-now-decrypt-later target.
+- Always check etcd separately. Why: it has its own release cycle and older patches were built with Go 1.23, and etcd traffic carries every Secret, which makes it the top harvest-now-decrypt-later target.
 - Never pin `--tls-min-version` to TLS 1.2 or terminate API traffic on a load balancer without a hybrid ML-KEM TLS policy. Why: hybrid groups exist only in TLS 1.3 at the hop that terminates TLS.
 - Always verify with an OpenSSL 3.5+ `s_client -groups X25519MLKEM768`, not by version number alone.
 
@@ -258,8 +261,13 @@ Read `references/encryption.md` for storage and transport encryption, PQ status,
 
 | Version | Reference | What's version-specific |
 |---|---|---|
-| 1.34 | `references/versions/1.34.md` | Sidecar containers GA, VolumeAttributesClass GA, Windows improvements, OIDC discovery |
-| 1.35 | `references/versions/1.35.md` | User namespaces beta, in-place pod resize beta, DRA enhancements, cgroup v1 deprecation |
+| 1.38 | `references/versions/1.38.md` | Pod-level resources GA, DRA GA items, ML-DSA, removals and upgrade actions |
+| 1.37 | `references/versions/1.37.md` | Pod certificates GA, KYAML GA, SELinux mount change, HPA scale to zero beta |
+| 1.36 | `references/versions/1.36.md` | User namespaces GA, MutatingAdmissionPolicy GA, externalIPs deprecation |
+| 1.35 | `references/versions/1.35.md` | In-place resize GA, cgroup v1 blocked by default, ipvs deprecation, exec RBAC |
+| 1.34 (EOL 2026-10-27) | `references/versions/1.34.md` | DRA core GA, VolumeAttributesClass GA |
+
+Support ends (as of 2026-12): 1.35 on 2027-02-28, 1.36 on 2027-06-28, 1.37 on 2027-10-28, 1.38 on 2028-02-28. Recheck at https://kubernetes.io/releases/patch-releases/.
 
 ## Reference Files
 

@@ -16,7 +16,7 @@
   - `skip_verify` (default `false`) disables chain and hostname verification. Never set it to `true` in production, and never use `http://` mirrors.
 - **kubelet -> containerd (CRI)**: local Unix socket, no TLS.
 - **TLS groups**: containerd exposes no group/curve option. A code search of github.com/containerd/containerd (2026-12-05) found no `CurvePreferences` setting, so the Go toolchain default applies.
-- **Go versions** (`go` line of `go.mod` on branch heads, 2026-12-05): `release/1.7` 1.25.0, `release/2.1` 1.24.2, `release/2.2` 1.25.0, `main` 1.27.0. All are >= 1.24, so current builds offer hybrid `X25519MLKEM768` by default. Older patch releases may differ; check `containerd --version`.
+- **Go versions** (`go` line of `go.mod`, checked 2026-12-25): v2.0.15 1.26.0, v2.3.9 1.26.0, v2.4.4 1.26.3, `main` 1.27.0. All are >= 1.24, so current releases offer hybrid `X25519MLKEM768` by default. Older patch releases may differ; check `containerd --version`.
 
 ## Post-quantum status
 
@@ -25,7 +25,7 @@
 
 ## Actions
 
-1. Run current containerd releases on every node and confirm the Go version of the build.
+1. Run supported containerd releases (2.4, 2.3 LTS, or 2.0 LTS) on every node and confirm the Go version of the build.
 2. Test each registry with `openssl s_client -tls1_3 -groups X25519MLKEM768` (OpenSSL 3.5+). Front non-PQC registries with a PQC-capable pull-through proxy.
 3. Remove any `skip_verify = true` or `http://` mirror from `hosts.toml`; use `ca`/`client` for private registries.
 4. Encrypt node disks; do not rely on ocicrypt for long-lived secrecy.
@@ -38,5 +38,5 @@
 ## Sources
 
 - https://github.com/containerd/containerd/blob/main/docs/hosts.md (fetched 2026-12-05)
-- https://github.com/containerd/containerd/blob/release/1.7/go.mod , .../release/2.1/go.mod , .../release/2.2/go.mod , .../main/go.mod (fetched 2026-12-05)
+- https://github.com/containerd/containerd/blob/v2.0.15/go.mod , .../v2.3.9/go.mod , .../v2.4.4/go.mod , .../main/go.mod (checked 2026-12-25)
 - https://go.dev/doc/go1.24 (Go 1.24 `X25519MLKEM768` default; repo-wide verified fact, not re-fetched)

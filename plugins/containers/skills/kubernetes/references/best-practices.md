@@ -155,7 +155,7 @@ rules:
 - apiGroups: [""]
   resources: ["pods/exec"]
   verbs: ["create"]   # allow exec for debugging
-
+---
 # CI/CD deployer
 apiVersion: rbac.authorization.k8s.io/v1
 kind: Role
@@ -228,7 +228,7 @@ spec:
 ### Secrets Management
 
 - Kubernetes Secrets are base64-encoded, not encrypted at rest by default
-- Enable encryption at rest: `--encryption-provider-config` on API server (AES-CBC or AES-GCM)
+- Enable encryption at rest: `--encryption-provider-config` on the API server, preferably with the KMS v2 provider (see `encryption.md`)
 - Better: use external secrets management (Vault, AWS Secrets Manager, Azure Key Vault) via:
   - External Secrets Operator (syncs external secrets to K8s Secrets)
   - Secrets Store CSI Driver (mounts secrets as volumes)
@@ -250,7 +250,7 @@ spec:
     apiVersion: apps/v1
     kind: Deployment
     name: myapp
-  minReplicas: 2             # never scale to 0 (use KEDA for scale-to-zero)
+  minReplicas: 2             # 0 works only with Object/External metrics (beta, 1.37+)
   maxReplicas: 20
   metrics:
   - type: Resource
@@ -279,6 +279,7 @@ spec:
 - Use `behavior` to prevent flapping (scale-down too fast)
 - Metrics Server must be installed for resource metrics
 - For custom metrics (requests/sec, queue depth), use Prometheus Adapter or KEDA
+- For scale-to-zero, use HPA `minReplicas: 0` (1.37+, Object/External metrics) or KEDA
 
 ### VPA Configuration
 
@@ -306,8 +307,8 @@ spec:
 ```
 
 **VPA tips**:
-- Start in `Off` mode to collect recommendations before enabling `Auto`
-- VPA evicts pods to resize them (until in-place resize is GA)
+- Start in `Off` mode to collect recommendations before enabling `Recreate` or `InPlaceOrRecreate` (`Auto` is deprecated)
+- `Recreate` evicts pods to resize them; `InPlaceOrRecreate` tries an in-place resize first (in-place resize is GA since 1.35)
 - Never use VPA and HPA on the same CPU/memory metric
 - Common pattern: HPA on custom metric (RPS) + VPA for right-sizing resources
 
@@ -352,7 +353,7 @@ Setting `maxUnavailable: 0` with `maxSurge: 1` (or 25%) ensures zero-downtime de
 
 Kubernetes doesn't natively support blue-green or canary. Implement via:
 - **Service selector switch** (blue-green): deploy new version with different labels, then update Service selector
-- **Gateway API weight-based routing** (canary): route a percentage of traffic to canary pods
+- **Gateway API weight-based routing** (canary; see the `gateway-api` skill): route a percentage of traffic to canary pods
 - **Argo Rollouts**: CRD-based progressive delivery with canary, blue-green, and analysis
 - **Flagger**: automates canary deployments with service mesh or Ingress controller metrics
 
@@ -366,7 +367,7 @@ Kubernetes doesn't natively support blue-green or canary. Implement via:
 2. Back up etcd: `etcdctl snapshot save`
 3. Upgrade control plane nodes first (one at a time in HA)
 4. Upgrade worker nodes (drain → upgrade → uncordon, one at a time)
-5. Only skip one minor version at a time (1.34 → 1.35, not 1.34 → 1.36)
+5. Never skip a minor version on the API server (1.36 → 1.37 → 1.38). kubelets may be up to three minors older than the API server, never newer
 6. Test upgrades in staging first
 
 ### Node Maintenance

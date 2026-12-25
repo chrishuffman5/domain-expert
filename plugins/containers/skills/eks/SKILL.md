@@ -38,12 +38,30 @@ This skill covers Amazon Elastic Kubernetes Service (EKS), including:
 
 ## EKS Control Plane
 
-- Fully managed: AWS runs API server and etcd across 3 AZs
-- SLA: 99.95% uptime
-- Version support: 14 months standard, 12 months extended ($0.60/hr)
-- Upgrade: one minor version at a time; control plane upgrades are in-place (rolling API server update)
-- Cluster endpoint: public, private, or public+private. Private endpoint uses VPC interface endpoint.
-- Envelope encryption: optional KMS key for encrypting Kubernetes Secrets in etcd
+- Fully managed: AWS runs at least two API server instances and three etcd instances across 3 AZs
+- SLA: 99.95% monthly uptime (standard control plane), 99.99% with Provisioned Control Plane
+- Price per cluster per hour (as of 2026-12): $0.10 in standard support, $0.60 in extended support
+- Provisioned Control Plane: pre-allocated capacity tiers XL, 2XL, 4XL, 8XL at $1.65, $3.40, $6.90, $13.90 per hour on top of the cluster fee
+- Upgrade: one minor version at a time. An in-place upgrade can be rolled back one minor version within 7 days (add-ons and managed node groups are not rolled back with it)
+- Cluster endpoint: public, private, or public+private. Private access goes through EKS-managed ENIs in your VPC.
+- Envelope encryption: all Kubernetes API data is encrypted by default on 1.28+; a customer managed KMS key is optional
+
+### Kubernetes Versions (as of 2026-12)
+
+A version gets 14 months of standard support, then 12 months of extended support (on by default). At the end of extended support the cluster is auto-upgraded.
+
+| Version | EKS release | End of standard | End of extended |
+|---|---|---|---|
+| 1.37 (latest) | 2026-10-01 | 2027-12-01 | 2028-12-01 |
+| 1.36 | 2026-06-02 | 2027-08-02 | 2028-08-02 |
+| 1.35 | 2026-01-27 | 2027-03-27 | 2028-03-27 |
+| 1.34 | 2025-10-02 | 2026-12-02 | 2027-12-02 |
+| 1.33 | 2025-05-29 | 2026-07-29 | 2027-07-29 |
+| 1.32 | 2025-01-23 | 2026-03-23 | 2027-03-23 |
+
+1.31 left extended support on 2026-11-26. Check current dates with `aws eks describe-cluster-versions`.
+
+Upgrade traps: 1.35 nodes refuse cgroup v1 by default and 1.35 is the last release that supports containerd 1.x; 1.36 disables `gitRepo` volumes; 1.37 enables `SELinuxMount` by default.
 
 ## Compute Options
 
@@ -63,13 +81,13 @@ eksctl create nodegroup \
   --managed
 ```
 
-AMI families: `AmazonLinux2023` (recommended), `AmazonLinux2`, `Bottlerocket`, `Ubuntu`, `Windows`.
+eksctl AMI families include `AmazonLinux2023`, `Bottlerocket`, `Ubuntu2404`, `WindowsServer2022FullContainer`, and `WindowsServer2025FullContainer`. Never pick `AmazonLinux2`: EKS stopped publishing AL2 AMIs on 2025-11-26, and 1.33+ has none.
 
-**Update strategy**: rolling update by default. Surge (`maxUnavailable`) controls how many nodes update simultaneously.
+**Update strategy**: `default` adds new nodes before removing old ones; `minimal` terminates old nodes first (for scarce capacity such as GPUs). `maxUnavailable` or `maxUnavailablePercentage` controls how many nodes update at once.
 
 ### Karpenter
 
-Karpenter is the de facto standard for EKS node autoscaling (replaces Cluster Autoscaler). Current: v1.10.x.
+Karpenter is the common choice for EKS node autoscaling in place of Cluster Autoscaler. Current: v1.16.0 (as of 2026-12); v1.14 is the newest LTS line. Kubernetes 1.37 needs Karpenter 1.15+, 1.36 needs 1.13+; 1.16 drops Kubernetes below 1.32.
 
 ```yaml
 apiVersion: karpenter.sh/v1
@@ -80,7 +98,7 @@ spec:
   template:
     spec:
       nodeClassRef:
-        apiVersion: karpenter.k8s.aws/v1
+        group: karpenter.k8s.aws
         kind: EC2NodeClass
         name: general
       requirements:
@@ -100,7 +118,7 @@ spec:
     cpu: "1000"
     memory: "4000Gi"
   disruption:
-    consolidationPolicy: WhenUnderutilized
+    consolidationPolicy: WhenEmptyOrUnderutilized   # or Balanced, WhenEmpty
     consolidateAfter: 30s
     budgets:
     - nodes: "10%"
@@ -112,7 +130,8 @@ kind: EC2NodeClass
 metadata:
   name: general
 spec:
-  amiFamily: AL2023
+  amiSelectorTerms:                 # required
+  - alias: al2023@latest            # pin al2023@vYYYYMMDD in production
   role: KarpenterNodeRole-prod
   subnetSelectorTerms:
   - tags:
@@ -147,6 +166,7 @@ apiVersion: eksctl.io/v1alpha5
 kind: ClusterConfig
 metadata:
   name: prod
+  region: us-east-1
 fargateProfiles:
   - name: serverless
     selectors:
@@ -160,13 +180,31 @@ fargateProfiles:
 - No DaemonSets (no nodes to schedule on)
 - No GPU workloads
 - No privileged containers
-- Max 4 vCPU, 30 GB memory per pod
+- Max 16 vCPU, 120 GB memory per pod
+- Linux only, private subnets only; no Fargate Spot, no EBS volumes, no `hostNetwork`/`hostPort`
+- No EKS Pod Identity (use IRSA)
 - Higher per-pod cost than EC2 at sustained usage
 - Cold start latency (~30-60 seconds)
 
 ### EKS Auto Mode
 
-Combines managed node groups with Karpenter-like auto-provisioning. AWS manages compute, networking, and storage infrastructure automatically. Simplest operational model, recommended for teams without deep Kubernetes expertise.
+AWS runs compute autoscaling (based on Karpenter), pod and service networking, load balancing, cluster DNS, block storage, and GPU support as managed components rather than add-ons. Simplest operational model. Billed as a per-instance management fee on top of EC2.
+
+- Nodes have locked-down AMIs, no SSH or SSM access, and a 21-day maximum lifetime. Set PodDisruptionBudgets so replacement can proceed.
+- Customize with your own NodePools and NodeClasses; do not edit the built-in `general-purpose` and `system` pools.
+- From 1.37, new NodePools default to `consolidationPolicy: Balanced`. Set the field explicitly to keep GitOps and cluster state in agreement.
+
+## EKS Capabilities
+
+Managed Argo CD, AWS Controllers for Kubernetes (ACK), and kro that run in EKS rather than on your nodes. Each is billed per capability hour plus per managed resource. Use them instead of self-installing these tools when the team does not want to operate them.
+
+## Hybrid Nodes
+
+Attach on-premises or edge machines (x86 or Arm) to an AWS-hosted EKS control plane. Billed per vCPU hour ($0.020 at the first volume tier, as of 2026-12). Requires reliable connectivity to the Region; use EKS Anywhere for disconnected sites.
+
+## Cluster Access
+
+Use EKS access entries to grant IAM principals Kubernetes access (authentication mode `API` or `API_AND_CONFIG_MAP`). The `aws-auth` ConfigMap is deprecated.
 
 ## IAM Integration
 
@@ -182,7 +220,7 @@ metadata:
     eks.amazonaws.com/role-arn: arn:aws:iam::ACCOUNT:role/S3ReaderRole
 ```
 
-**How IRSA works**: EKS runs an OIDC provider. When a pod uses the annotated ServiceAccount, kubelet injects a projected ServiceAccount token. The AWS SDK exchanges this OIDC token for temporary IAM credentials via STS AssumeRoleWithWebIdentity.
+**How IRSA works**: each cluster has an OIDC issuer URL that you register as an IAM OIDC provider. When a pod uses the annotated ServiceAccount, EKS adds a projected ServiceAccount token to the pod. The AWS SDK exchanges this OIDC token for temporary IAM credentials via STS AssumeRoleWithWebIdentity.
 
 **Trust policy on the IAM role**:
 ```json
@@ -216,7 +254,7 @@ aws eks create-pod-identity-association \
   --role-arn arn:aws:iam::ACCOUNT:role/S3ReaderRole
 ```
 
-No annotation on the ServiceAccount needed. The association is managed cluster-side.
+No annotation on the ServiceAccount needed. The association is managed cluster-side. Prefer Pod Identity for new workloads on Linux EC2 nodes (Auto Mode needs no agent add-on). Keep IRSA for Fargate, Windows nodes, and EKS Anywhere. The associated role must be in the cluster's account; reach other accounts with a target IAM role on the association.
 
 ## Networking
 
@@ -226,7 +264,7 @@ Default EKS CNI. Pods get real VPC IP addresses from the node's subnet:
 
 **Secondary IP mode** (default): each ENI has multiple secondary IPs assigned to pods. Limited by instance type's max ENIs and IPs-per-ENI.
 
-**Prefix delegation**: assigns /28 prefixes to ENIs instead of individual IPs. Dramatically increases pod density (up to 110+ pods per node on m5.xlarge vs ~29 in secondary IP mode).
+**Prefix delegation**: assigns /28 prefixes to ENIs instead of individual IPs. Dramatically increases pod density (on Nitro instances). For example, m5.large holds 29 pods in secondary IP mode and up to the 110 cap with prefixes.
 
 ```bash
 kubectl set env daemonset aws-node -n kube-system ENABLE_PREFIX_DELEGATION=true
@@ -253,7 +291,7 @@ spec:
 
 ## EKS Add-ons
 
-Managed add-ons with automatic version management:
+AWS-validated add-ons installed and updated through the EKS API. Updating a version is your action unless automation does it; upgrading the cluster does not upgrade add-ons.
 
 | Add-on | Purpose |
 |--------|---------|
@@ -265,6 +303,9 @@ Managed add-ons with automatic version management:
 | ADOT | AWS Distro for OpenTelemetry |
 | GuardDuty Agent | Threat detection |
 | Snapshot Controller | Volume snapshots |
+| EKS Pod Identity Agent | Pod Identity credentials |
+| Amazon CloudWatch Observability | Container Insights metrics and logs |
+| Mountpoint for Amazon S3 CSI | S3-backed volumes |
 
 ```bash
 aws eks create-addon --cluster-name prod --addon-name aws-ebs-csi-driver \
@@ -295,6 +336,7 @@ requirements:
 ### Cost Optimization
 
 - Use Karpenter with spot instances for fault-tolerant workloads
+- Upgrade before standard support ends: extended support costs six times the standard cluster fee
 - Use Fargate for burst/batch workloads with unpredictable scheduling
 - Right-size with VPA recommendations
 - Use Savings Plans for baseline capacity, spot for variable

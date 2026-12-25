@@ -14,34 +14,40 @@
 
 - **Existing sidecar deployment**: Already running sidecar mode and stable
 - **Per-pod L7 control**: Need fine-grained L7 policies at every pod (not just namespace-level waypoints)
-- **Advanced Envoy features**: Custom Envoy filters, Lua scripting, WASM plugins per pod
+- **Advanced Envoy features**: `EnvoyFilter` (unsupported on waypoints); Lua/Wasm per pod (on waypoints, `TrafficExtension`/`WasmPlugin` are Alpha)
+- **VMs, SPIRE, primary-remote multicluster**: not supported by ambient migration
 - **Debugging model**: Prefer per-pod proxy logs over shared node-level logs
 
 ### Migration from Sidecar to Ambient
 
+Zero-downtime migration is not possible for workloads with L7 policies: plan a maintenance window. Back up config first. Follow this order.
+
 ```bash
-# 1. Ensure Istio 1.24+ with ambient profile installed
-istioctl install --set profile=ambient
-
-# 2. Migrate one namespace at a time
-# Remove sidecar injection
-kubectl label namespace production istio-injection-
-
-# Enable ambient mode
-kubectl label namespace production istio.io/dataplane-mode=ambient
-
-# 3. Restart pods to remove sidecar containers
+# 1. Add ambient components to a supported release, then restart sidecar workloads (enables HBONE)
+istioctl upgrade --set profile=ambient     # keep your existing -f/--set customizations
 kubectl rollout restart deployment -n production
 
-# 4. Deploy waypoint if L7 features are needed
+# 2. Convert VirtualService to HTTPRoute, add targetRefs-based L7 policies, deploy waypoints
 istioctl waypoint apply --namespace production
 
-# 5. Verify traffic flows correctly
-istioctl proxy-status
-kubectl logs -n istio-system -l app=ztunnel
+# 3. Activate the waypoint, then enroll the namespace
+kubectl label namespace production istio.io/use-waypoint=waypoint
+kubectl label namespace production istio.io/dataplane-mode=ambient
+istioctl ztunnel-config workloads | grep production     # expect HBONE
+
+# 4. Only then remove injection and restart (use istio.io/rev- for revision labels)
+kubectl label namespace production istio-injection-
+kubectl rollout restart deployment -n production
+
+# 5. Immediately delete selector-based L7 AuthorizationPolicies and replaced VirtualServices.
+#    ztunnel cannot evaluate L7 conditions, so leftovers can deny all traffic.
 ```
 
+Guide: https://istio.io/latest/docs/ambient/migrate/
+
 ## Traffic Management Patterns
+
+The `VirtualService` patterns below are for sidecar mode and ingress gateways. On ambient waypoints use `HTTPRoute`.
 
 ### Canary Deployment
 
@@ -251,7 +257,7 @@ spec:
 1. Start with PERMISSIVE globally (accepts both mTLS and plaintext)
 2. Use Kiali to identify services still sending plaintext
 3. Mesh all services (inject sidecars or enable ambient)
-4. Verify with `istioctl authn tls-check`
+4. Verify with `istioctl experimental describe pod` (sidecar), `istioctl ztunnel-config workloads` (ambient), or `connection_security_policy="mutual_tls"` in metrics
 5. Switch to STRICT per namespace, then globally
 
 ### Egress Traffic Control
@@ -273,7 +279,7 @@ spec:
   location: MESH_EXTERNAL
 
 ---
-# Apply timeout and retry to external service
+# SNI routing for the external service (TLS passthrough: no HTTP timeouts/retries here)
 apiVersion: networking.istio.io/v1
 kind: VirtualService
 metadata:
@@ -308,7 +314,7 @@ meshConfig:
 ### Custom Metrics with Telemetry API
 
 ```yaml
-apiVersion: telemetry.istio.io/v1alpha1
+apiVersion: telemetry.istio.io/v1
 kind: Telemetry
 metadata:
   name: custom-metrics
@@ -413,7 +419,8 @@ kubectl logs -l app=istiod -n istio-system --tail=100
 kubectl logs -l app=ztunnel -n istio-system --tail=100
 
 # 7. Verify mTLS
-istioctl authn tls-check <pod> <destination-fqdn>
+istioctl experimental describe pod <pod> -n production   # sidecar
+istioctl ztunnel-config workloads                        # ambient
 
 # 8. Test with debug proxy
 istioctl proxy-config log <pod> --level debug

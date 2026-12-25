@@ -25,7 +25,7 @@ Rancher Management Cluster (RKE2 recommended)
   │     ├── Bundle controller (generates Bundles from GitRepos)
   │     └── BundleDeployment controller (deploys to target clusters)
   │
-  ├── Ingress (NGINX or Traefik)
+  ├── Ingress or Gateway (Traefik by default on new RKE2/K3s)
   │     └── TLS termination for Rancher UI/API
   │
   └── cert-manager (certificate management for Rancher)
@@ -35,16 +35,20 @@ Rancher Management Cluster (RKE2 recommended)
 
 ```bash
 # Install Rancher via Helm
+# cert-manager must be installed first
 helm repo add rancher-stable https://releases.rancher.com/server-charts/stable
 helm install rancher rancher-stable/rancher \
   --namespace cattle-system \
   --create-namespace \
   --set hostname=rancher.example.com \
-  --set bootstrapPassword=admin \
+  --set bootstrapPassword=<strong-password> \
   --set replicas=3 \
   --set ingress.tls.source=letsEncrypt \
-  --set letsEncrypt.email=admin@example.com
+  --set letsEncrypt.email=admin@example.com \
+  --set letsEncrypt.ingress.class=traefik
 ```
+
+Repositories: `rancher-stable` (production), `rancher-latest` (newest features). From 2.16 the chart runs the `rancher/rancher-server` image (single-node Docker installs still use `rancher/rancher`); update air-gap mirrors and image overrides.
 
 **TLS options**:
 - Let's Encrypt (automatic certificate management)
@@ -57,13 +61,13 @@ helm install rancher rancher-stable/rancher \
 ```
 Downstream Cluster
   └── cattle-system namespace
-        ├── cattle-cluster-agent (Deployment)
-        │     ├── WebSocket connection TO Rancher server (outbound only)
-        │     ├── Proxies kubectl/API requests from Rancher to downstream API server
-        │     └── Reports cluster status, metrics, events
-        └── cattle-node-agent (DaemonSet, optional)
-              ├── Node-level operations (provisioning, cleaning)
-              └── Used during initial provisioning
+        └── cattle-cluster-agent (Deployment)
+              ├── WebSocket connection TO Rancher server (outbound only)
+              ├── Proxies kubectl/API requests from Rancher to downstream API server
+              └── Reports cluster status
+
+Nodes of Rancher-provisioned RKE2/K3s clusters also run rancher-system-agent
+(upgrades, etcd snapshots and restores).
 ```
 
 **Key design**: agents connect outbound to Rancher. No inbound ports needed on downstream clusters. This simplifies firewall rules and works across NAT boundaries.
@@ -86,7 +90,7 @@ RKE2 Server Node
   ├── kube-scheduler → scheduler (embedded)
   ├── etcd → embedded etcd cluster member
   ├── kube-proxy → service networking (or Cilium eBPF replacement)
-  └── CNI plugin → Canal, Calico, or Cilium
+  └── CNI plugin → Canal (default), Calico, Cilium, or Flannel
 
 RKE2 Agent Node
   ├── rke2 binary
@@ -98,17 +102,17 @@ RKE2 Agent Node
 
 ### CIS Hardening
 
-RKE2 with `profile: cis` automatically applies:
+RKE2 with `profile: cis`:
 
-| CIS Control | RKE2 Implementation |
-|-------------|-------------------|
-| API server audit logging | Enabled by default |
-| etcd encryption at rest | Configurable (`secrets-encryption: true`) |
-| RBAC enabled | Always |
-| PodSecurity admission | Configured (restricted profile on system namespaces) |
-| Network policies | Default deny in system namespaces |
-| Service account tokens | Auto-mount disabled by default |
-| Kubelet protections | Anonymous auth disabled, read-only port disabled |
+| Area | RKE2 Implementation |
+|---|---|
+| API server audit logging | Hardened `--audit-log-*` flags and a default policy that logs nothing until you raise `level` |
+| Secrets encryption at rest | On (AES-CBC by default; `secretbox` selectable) |
+| Pod Security Admission | `restricted` enforced, except `kube-system`, `compliance-operator-system`, `tigera-operator` |
+| Network policies | Restrictive policies in `kube-system`, `kube-public`, `default` |
+| etcd | Runs as the `etcd` user |
+
+Manual steps remain: create the `etcd` user, apply the CIS sysctl file, and set `automountServiceAccountToken: false` on `default` service accounts. CIS Self-Assessment v2.0 covers RKE2 v1.35+.
 
 ### etcd Management
 
@@ -138,8 +142,8 @@ etcd-s3-secret-key: wJalrXUtnFEMI/K7MDENG/bPxRfiCYEXAMPLEKEY
 ### Certificate Rotation
 
 RKE2 automatically rotates certificates:
-- Kubelet client certificates rotate automatically
-- API server and controller manager certs: `rke2 certificate rotate`
+- Client and server certificates last 365 days; those within 120 days of expiry renew when RKE2 restarts
+- Force new certificates and keys: `rke2 certificate rotate`
 - Custom CA: provide your own CA during initial setup
 
 ---
@@ -150,7 +154,7 @@ RKE2 automatically rotates certificates:
 
 ```
 K3s Server
-  ├── k3s binary (single binary, <100MB)
+  ├── k3s binary (single binary, <100 MB)
   │     ├── containerd (embedded)
   │     ├── kube-apiserver
   │     ├── kube-controller-manager
@@ -214,7 +218,7 @@ INSTALL_K3S_SKIP_DOWNLOAD=true ./install.sh
 
 ```
 GitRepo (user-defined)
-    ↓ Git clone/pull (every pollingInterval)
+    ↓ Git polling (every pollingInterval, default 15s) or webhook
 Fleet Controller
     ↓ Parse paths (Helm charts, Kustomize, raw YAML)
 Bundle (auto-generated per path)
@@ -303,40 +307,47 @@ Harvester Cluster
 ### VM Management
 
 ```yaml
-# VM template
+# VM template: the template and its versions are separate resources
 apiVersion: harvesterhci.io/v1beta1
 kind: VirtualMachineTemplate
 metadata:
   name: ubuntu-template
   namespace: default
 spec:
-  description: Ubuntu 22.04 template
-  versions:
-  - name: v1
-    vm:
-      spec:
-        template:
-          spec:
-            domain:
-              cpu:
-                cores: 2
-              memory:
-                guest: 4Gi
-              devices:
-                disks:
-                - name: rootdisk
-                  disk:
-                    bus: virtio
-                interfaces:
-                - name: default
-                  masquerade: {}
-            volumes:
-            - name: rootdisk
-              containerDisk:
-                image: ubuntu:22.04
-            networks:
-            - name: default
-              pod: {}
+  description: Ubuntu template
+---
+apiVersion: harvesterhci.io/v1beta1
+kind: VirtualMachineTemplateVersion
+metadata:
+  name: ubuntu-template-v1
+  namespace: default
+spec:
+  templateId: default/ubuntu-template
+  vm:
+    spec:
+      runStrategy: RerunOnFailure
+      template:
+        spec:
+          domain:
+            cpu:
+              cores: 2
+            memory:
+              guest: 4Gi
+            devices:
+              disks:
+              - name: rootdisk
+                disk:
+                  bus: virtio
+              interfaces:
+              - name: default
+                masquerade: {}
+          volumes:
+          - name: rootdisk
+            persistentVolumeClaim:
+              claimName: ubuntu-rootdisk
+          networks:
+          - name: default
+            pod: {}
 ```
 
 ### Storage Architecture (Longhorn)
@@ -368,11 +379,13 @@ This enables a fully integrated stack: bare metal → Harvester → VMs → Kube
 
 ## Authentication Integration
 
-### SAML (ADFS, Okta, Azure AD)
+### SAML (AD FS, Okta, Ping, Keycloak, Shibboleth, generic)
 
 ```
 User → Rancher login page → Redirect to IdP → SAML assertion → Rancher validates → Session created
 ```
+
+2.16 adds a configurable generic SAML provider and lets several identity providers be enabled at once.
 
 ### LDAP/Active Directory
 
@@ -392,26 +405,20 @@ Configuration:
 User → Rancher login → Redirect to OIDC provider → Authorization code flow → Token exchange → Session
 ```
 
-Compatible providers: Keycloak, Okta, Azure AD, Google Workspace, Auth0.
+Built-in options include Keycloak (OIDC), Amazon Cognito, Entra ID (Azure AD), and generic OIDC. GitHub, GitHub App, Google, and FreeIPA have their own providers.
 
 ---
 
-## CIS Benchmark Scanning
+## Compliance Scanning
 
-Rancher includes built-in CIS Kubernetes Benchmark scanning:
+The `rancher-compliance` app runs CIS, STIG, or BSI style benchmarks with kube-bench on RKE2, K3s, and hosted clusters:
 
 ```bash
-# Via Rancher UI: Cluster → CIS Benchmark → Run Scan
-# Profiles: CIS 1.8 (K8s 1.27+), CIS 1.9 (K8s 1.29+), RKE2 permissive, RKE2 hardened
+# Rancher UI: install the compliance app, then run a scan on the cluster
+# Available profiles depend on the chart version
 ```
 
-Scan results show:
-- **Pass**: control is satisfied
-- **Fail**: control is not satisfied (with remediation guidance)
-- **Skip**: control is not applicable
-- **Not Applicable**: environment doesn't support the control
-
-Scheduled scans: run CIS benchmarks on a cron schedule with automatic report generation.
+Scan results show pass, fail (with remediation), skip, and not applicable. Scans can run on a schedule.
 
 ---
 
@@ -419,27 +426,22 @@ Scheduled scans: run CIS benchmarks on a cron schedule with automatic report gen
 
 ### Rancher Server
 
-| Metric | Small (≤10 clusters) | Medium (10-50) | Large (50-100) | Enterprise (100+) |
-|--------|---------------------|----------------|----------------|-------------------|
-| Rancher replicas | 3 | 3 | 3 | 3 |
-| CPU per replica | 2 vCPU | 4 vCPU | 8 vCPU | 16 vCPU |
-| Memory per replica | 4 GB | 8 GB | 16 GB | 32 GB |
-| Management cluster nodes | 3 | 3 | 5 | 5 |
-| etcd disk | SSD, 50 GB | SSD, 100 GB | SSD, 200 GB | NVMe, 500 GB |
+Size the management cluster per the table in SKILL.md (150/1500 clusters/nodes at 4 vCPU, 16 GB per node, up to 500/5000 at 16 vCPU, 64 GB). Use SSDs for etcd.
 
-### RKE2 Cluster
+### RKE2 Server Nodes
 
-| Nodes | Control Plane Sizing |
-|-------|---------------------|
-| ≤50 | 3 CP nodes, 4 vCPU, 8 GB RAM |
-| 50-200 | 3 CP nodes, 8 vCPU, 16 GB RAM |
-| 200-500 | 5 CP nodes, 16 vCPU, 32 GB RAM |
-| 500+ | 5 CP nodes, 32 vCPU, 64 GB RAM |
+Minimum 2 CPU (4 recommended). Vendor test guidance:
 
-### K3s Edge
+| Server CPU | Server RAM | Agents |
+|---|---|---|
+| 2 | 4 GB | 0-225 |
+| 4 | 8 GB | 226-450 |
 
-| Deployment | Resources |
-|-----------|-----------|
-| Single-node | 1 vCPU, 1 GB RAM minimum (2 vCPU, 2 GB recommended) |
-| HA (3 nodes) | 2 vCPU, 4 GB RAM per node |
-| Agent node | 0.5 vCPU, 512 MB RAM minimum |
+See https://docs.rke2.io/install/requirements for larger sizes.
+
+### K3s
+
+| Node | Minimum |
+|---|---|
+| Server | 2 cores, 2 GB RAM |
+| Agent | 1 core, 512 MB RAM |

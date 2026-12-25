@@ -29,6 +29,15 @@ This skill covers container runtime technology selection. Use it to compare runt
 4. **Analyze** with runtime-specific reasoning, not generic advice
 5. **Recommend** with trade-offs and point to the appropriate technology skill
 
+## Current Versions (as of 2026-12)
+
+| Component | Latest | Support notes |
+|---|---|---|
+| Docker Engine | 29.10.2 | Compose 5.8.1, Buildx 0.39.1, BuildKit 0.35.2 |
+| Podman | 6.2.1 | 5.8 is the LTS line, until 2027-06-07; Buildah 1.46.1, Skopeo 1.25.2 |
+| containerd | 2.4.4 | LTS: 2.3 until April 2028, 2.0 until March 2027; 1.7, 2.1 and 2.2 are end of life |
+| nerdctl / runc / crun | 2.4.5 / 1.6.1 / 1.32 | |
+
 ## Runtime Architecture Comparison
 
 ### Execution Models
@@ -80,19 +89,19 @@ The OCI runtime is the low-level component that creates containers. All three en
 | Runtime | Language | Strengths | Use Case |
 |---|---|---|---|
 | runc | Go | OCI reference implementation, widest compatibility | Default for Docker/containerd |
-| crun | C | 10x faster startup, lower memory | Default for Podman, performance-critical |
+| crun | C | Faster startup, lower memory | Default for Podman, performance-critical |
 | youki | Rust | Memory safety, growing ecosystem | Experimental alternative |
 | gVisor (runsc) | Go | Application kernel sandbox, syscall filtering | Multi-tenant, untrusted workloads |
-| Kata Containers | Go | VM-isolated containers, hardware-level isolation | Strict isolation requirements |
+| Kata Containers | Go/Rust | VM-isolated containers, hardware-level isolation | Strict isolation requirements |
 
 ## Migration Patterns
 
 ### Docker to Podman
 - CLI is nearly identical (`alias docker=podman` works for most commands)
-- Docker Compose files work via `podman-compose` or Docker socket compatibility
+- Docker Compose files work via `podman compose`, which calls an external provider (`docker-compose` or `podman-compose`)
 - Dockerfiles work unchanged with `podman build`
 - Key differences: no daemon socket, rootless by default, Quadlet replaces restart policies
-- Watch for: volume SELinux labels (`:z`/`:Z`), networking stack differences (Netavark vs bridge)
+- Watch for: volume SELinux labels (`:z`/`:Z`), networking stack differences (Netavark, nftables only since Podman 6)
 
 ### Docker to containerd (Kubernetes)
 - Kubernetes dropped dockershim in 1.24; containerd is the standard CRI
@@ -103,8 +112,8 @@ The OCI runtime is the low-level component that creates containers. All three en
 ## Common Pitfalls
 
 1. **Assuming Docker == containers**: Docker is one implementation. OCI standards ensure image and runtime portability across all engines.
-2. **Ignoring cgroup v2**: Modern distros default to cgroup v2. Verify runtime and orchestrator compatibility (all three support it as of 2025+).
-3. **Rootless != rootful permissions**: Rootless containers cannot bind ports < 1024, use macvlan/ipvlan, or access host devices without configuration.
+2. **Ignoring cgroup v2**: Modern distros default to cgroup v2. cgroup v1 is a blocker now: Podman 6 dropped it, the kubelet refuses to start on it by default since Kubernetes 1.35, and Docker deprecates it.
+3. **Rootless != rootful permissions**: Rootless containers cannot bind ports < 1024 (unless `net.ipv4.ip_unprivileged_port_start` is lowered), use macvlan/ipvlan, or access host devices without configuration.
 4. **Docker Desktop licensing**: Free for small businesses, education, and personal use. Organizations > 250 employees or > $10M revenue require a paid subscription.
 5. **Mixing runtimes on Kubernetes**: Use one CRI implementation per node. Do not mix containerd and CRI-O on the same node.
 
@@ -113,7 +122,7 @@ This is a cross-vendor routing skill: it has no single vendor. Cite each product
 
 ## Post-Quantum Cryptography (PQC)
 
-As of 2026-12, container runtimes (Docker, Podman, containerd, CRI-O) are Go programs whose registry and API TLS inherit Go `crypto/tls`. Go 1.24+ builds offer hybrid `X25519MLKEM768` by default. Mirantis Container Runtime 29.6.1+ is the only runtime found with explicit PQC controls (`CC_PQC_TLS_MODE`). Image signatures (DCT, cosign, Notation, GPG) and ocicrypt key wrapping remain classical.
+As of 2026-12, container runtimes (Docker, Podman, containerd, CRI-O) are Go programs whose registry and API TLS inherit Go `crypto/tls`. Go 1.24+ builds offer hybrid `X25519MLKEM768` by default; the Docker CLI does so only from 29.10.2. Mirantis Container Runtime 29.6.1+ is the only runtime found with explicit PQC controls (`CC_PQC_TLS_MODE`). Image signatures (DCT, cosign, Notation, GPG) and ocicrypt key wrapping remain classical.
 
 - Always check the runtime's Go version and the registry's TLS front end. Why: both ends must support ML-KEM, or pulls fall back to classical key exchange.
 - Always sign with KMS-backed keys for algorithm agility. Never rely on encrypted images for long-term secrecy.
@@ -124,8 +133,8 @@ As of 2026-12, container runtimes (Docker, Podman, containerd, CRI-O) are Go pro
 Read these for deep implementation expertise:
 
 - `docker` -- Docker Engine, Dockerfile, Compose, BuildKit, networking, security (version-specific guidance for 29.x in `references/versions/29.md`)
-- `podman` -- Podman, rootless, Quadlet, pods, podman machine (version-specific guidance for 6.0 in `references/versions/6.0.md`)
-- `containerd` -- containerd, CRI, snapshotters, NRI, nerdctl
+- `podman` -- Podman, rootless, Quadlet, pods, podman machine (version-specific guidance for 5.8, 6.0 and 6.2 in its `references/versions/`)
+- `containerd` -- containerd, CRI, snapshotters, NRI, nerdctl (version-specific guidance for 2.3 and 2.4 in its `references/versions/`)
 
 ## Reference Files
 

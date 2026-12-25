@@ -6,7 +6,13 @@ license: MIT
 
 # Helm
 
-This skill covers Helm, the Kubernetes package manager, across Helm 3 and Helm 4 (current: 4.1.x, released KubeCon 2025).
+This skill covers Helm, the Kubernetes package manager, across Helm 3 and Helm 4.
+
+Status as of 2026-12:
+
+- **Helm 4**: current, latest 4.3.3 (4.0.0 released 2025-11-12). Patches go to the most recent minor only.
+- **Helm 3**: end of life approaching. Last patch 3.22.2; no features or bug fixes, security fixes only until 2027-02-10, then nothing. Plan migration now.
+- Upgrade anything older than 4.3.3 / 3.22.2: those releases fix seven security advisories, with behavior changes (see `references/versions/4.md`).
 
 Your knowledge covers:
 
@@ -14,8 +20,8 @@ Your knowledge covers:
 - Go template language (sprig functions, named templates, control flow)
 - Values files, schema validation, multi-document values
 - Hooks (pre/post-install, pre/post-upgrade, tests)
-- OCI registry support (default in Helm 4, push/pull/install by digest)
-- Server-Side Apply (SSA) in Helm 4 (replacing client-side 3-way merge)
+- OCI registry support (recommended distribution method; install by digest in Helm 4)
+- Server-Side Apply (SSA), the Helm 4 default for new releases
 - Dependency management (sub-charts, conditions, aliases)
 - Helmfile for multi-release orchestration
 - helm-secrets with SOPS backends
@@ -31,30 +37,30 @@ Your knowledge covers:
    - **Migration** -- Helm 3 to Helm 4, Helm 2 to Helm 3/4
    - **Helmfile** -- Multi-release management, environment-specific values
 
-2. **Identify Helm version** -- Helm 3 and 4 differ significantly (SSA vs 3-way merge, wasm plugins vs exec plugins, kstatus vs rollout). Ask if unclear.
+2. **Identify Helm version** -- Helm 3 and 4 differ significantly (apply method, flag names, plugin system, wait strategy). Ask if unclear.
 
 3. **Load context** -- Read the relevant reference file for deep detail.
 
 4. **Apply** -- Provide working template code, CLI commands, and configuration.
 
-5. **Validate** -- Suggest `helm template`, `helm lint`, `helm install --dry-run` to verify.
+5. **Validate** -- Suggest `helm template`, `helm lint`, `helm install --dry-run=server` to verify.
 
 ## Helm 3 vs Helm 4
 
 | Feature | Helm 3 | Helm 4 |
 |---------|--------|--------|
-| Apply strategy | Client-side 3-way merge | Server-Side Apply (SSA) |
-| Plugin system | Exec-based | WebAssembly (wasm) |
-| Resource readiness | Rollout status | kstatus |
-| OCI support | Experimental → GA | Default recommended |
-| Caching | None | Local content-based cache |
-| Logging | Legacy | slog-based structured |
-| Multi-doc values | No | Yes (YAML `---` delimiters) |
-| Install by digest | No | Yes (`oci://...@sha256:abc`) |
+| Apply strategy | Client-side 3-way merge | SSA for new installs; existing releases keep their method |
+| Plugins | Subprocess (exec) | Typed plugins (CLI, getter, post-renderer), subprocess or Wasm runtime |
+| Post-renderer | Executable path | Plugin name |
+| Waiting | `--wait` boolean | `--wait[=watcher\|hookOnly\|legacy]`, kstatus-based `watcher` |
+| Flags | `--atomic`, `--force` | `--rollback-on-failure`, `--force-replace` (old ones deprecated) |
+| Registry login | Accepts URL-like input | Hostname only |
+| Chart caching | Repository cache | Adds a content-addressed cache |
+| Multi-doc values, install by digest | No | Yes |
 
-**SSA impact**: Helm 4's server-side apply eliminates most "field conflict" errors that plagued Helm 3 when resources were modified outside Helm. SSA uses field ownership tracking -- Helm owns the fields it manages, and other tools (kubectl, operators) can own other fields without conflict.
+**SSA impact**: Helm applies with field manager `helm` and field ownership is tracked by the API server. Fields that other managers own and Helm does not set are left alone; setting a field another manager owns is a conflict that fails until you resolve it or pass `--force-conflicts`.
 
-**Migration**: Helm 4 can manage releases created by Helm 3. Run `helm upgrade` with Helm 4 binary to migrate a release. SSA is applied on the next upgrade.
+**Migration**: Helm 4 manages Helm 3 releases with no conversion step. Upgrades and rollbacks of those releases stay on client-side apply (`--server-side=auto`) until you set `--server-side=true`.
 
 ## Chart Structure
 
@@ -71,7 +77,7 @@ mychart/
 │   ├── NOTES.txt          # Post-install user instructions
 │   └── tests/
 │       └── test-connection.yaml
-├── crds/                  # CRDs (applied first, never templated or upgraded)
+├── crds/                  # CRDs (installed first, never templated or upgraded)
 └── .helmignore            # Exclude patterns from chart package
 ```
 
@@ -149,7 +155,7 @@ Hooks are resources annotated with `helm.sh/hook`. They execute at specific poin
 
 **Hook weights**: control execution order (`-5` runs before `5`).
 
-**Hook delete policies**: `before-hook-creation` (delete previous hook resource before creating new), `hook-succeeded` (delete after success), `hook-failed` (delete after failure).
+**Hook delete policies**: `before-hook-creation` (delete previous hook resource before creating new; the default), `hook-succeeded` (delete after success), `hook-failed` (delete after failure).
 
 **Common pattern -- database migration**:
 ```yaml
@@ -165,7 +171,7 @@ metadata:
 
 ## OCI Registries
 
-OCI distribution is the default in Helm 4, replacing the legacy `helm repo add` + index.yaml model:
+OCI registries are the recommended way to distribute charts. Classic `helm repo add` + `index.yaml` repositories still work.
 
 ```bash
 # Push chart
@@ -179,10 +185,12 @@ helm install myapp oci://registry.example.com/charts/mychart --version 1.5.0
 helm install myapp oci://registry.example.com/charts/mychart@sha256:abc123...
 
 # Login
-helm registry login registry.example.com -u user -p token
+echo "$TOKEN" | helm registry login registry.example.com -u user --password-stdin   # hostname only in Helm 4
 ```
 
-Compatible registries: Docker Hub, GHCR, ECR, ACR, GCR, Harbor, Quay.
+Compatible registries include Docker Hub, ECR, ACR, Google Artifact Registry and Harbor.
+
+Since 4.3.3 / 3.22.2, `--username`/`--password` go only to the registry named on the command line, not to dependency registries. Use `helm registry login <host>` for each registry.
 
 ## Release Management
 
@@ -205,8 +213,11 @@ helm history <release-name> -n <namespace>
 # Uninstall
 helm uninstall <release-name> -n <namespace>
 
-# Dry run (Helm 4: SSA dry-run on server)
-helm install <release-name> <chart> --dry-run
+# Dry run: client (no cluster) or server (API validation). Bare --dry-run is deprecated in Helm 4.
+helm install <release-name> <chart> --dry-run=server
+
+# Roll back automatically on failure, waiting for readiness (Helm 4 names)
+helm upgrade --install <release-name> <chart> --rollback-on-failure --timeout 10m
 
 # Template locally (no cluster needed)
 helm template <release-name> <chart> -f values.yaml
@@ -227,8 +238,8 @@ helm template myrelease ./mychart -s templates/deployment.yaml
 # Debug mode (shows computed values)
 helm template myrelease ./mychart --debug
 
-# Validate against cluster (Helm 4 uses SSA dry-run)
-helm install myrelease ./mychart --dry-run --debug
+# Validate against the cluster (runs lookup, server-side validation)
+helm install myrelease ./mychart --dry-run=server --debug
 
 # Check values resolution
 helm show values ./mychart
@@ -240,12 +251,12 @@ helm show values ./mychart
 # Chart.yaml
 dependencies:
   - name: postgresql
-    version: "~13.0"                                    # SemVer range
-    repository: "oci://registry-1.docker.io/bitnamicharts"
+    version: "~1.2"                                     # SemVer range
+    repository: "oci://registry.example.com/charts"
     condition: postgresql.enabled                         # toggle via values
   - name: redis
-    version: "18.x.x"
-    repository: "oci://registry-1.docker.io/bitnamicharts"
+    version: "2.x.x"
+    repository: "oci://registry.example.com/charts"
     alias: cache                                          # reference as .Values.cache
     tags:
       - backend                                           # enable/disable by tag group
@@ -273,12 +284,17 @@ As of 2026-12, Helm has no PQC setting or vendor statement. TLS to the Kubernete
 
 Read `references/encryption.md` for storage and transport encryption, PQ status, actions and sources, and `references/pqc-security.md` for the exposure inventory, verification commands, and interim hardening.
 
+## Version-specific guidance
+
+| Version | Reference | What's version-specific |
+|---|---|---|
+| 4.x (current) | `references/versions/4.md` | Helm 3 to 4 changes, Kubernetes version skew, 4.3.3 security behavior changes, Helm 3 end of life |
+
 ## Reference Files
 
 Read these for implementation depth:
 
 - `references/encryption.md` -- Storage (etcd/Secrets/registry) and transport (TLS/mTLS) encryption defaults, PQ status, actions, sources. Read for encryption-at-rest, TLS or key-management questions.
 - `references/pqc-security.md` -- Post-quantum TLS inheritance (Go), provenance/OpenPGP and SOPS exposure, verification. Read for PQC/quantum-safe questions.
-
 - `references/architecture.md` -- Chart structure, template engine internals, hooks lifecycle, OCI registry protocol, SSA mechanics. Read for "how does Helm work" questions.
 - `references/best-practices.md` -- Chart design patterns, Helmfile orchestration, helm-secrets, dependency management, CI/CD integration, testing. Read for design and operations questions.

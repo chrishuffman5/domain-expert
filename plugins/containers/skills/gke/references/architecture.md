@@ -1,6 +1,6 @@
 # Google GKE Architecture Reference
 
-Deep technical detail on GKE Autopilot, Standard mode, Enterprise features, networking, and security.
+Deep technical detail on GKE Autopilot, Standard mode, fleet features, networking, and security.
 
 ---
 
@@ -11,20 +11,21 @@ Deep technical detail on GKE Autopilot, Standard mode, Enterprise features, netw
 GKE runs the Kubernetes control plane as a managed service:
 - Regional clusters: control plane replicated across 3 zones (recommended for production)
 - Zonal clusters: single control plane instance (lower cost, lower availability)
-- Control plane version: managed by GKE release channels (Rapid, Regular, Stable)
+- Control plane version: managed by GKE release channels (Rapid, Regular, Stable, Extended)
 
-**Release channels**:
-| Channel | Description | SLA |
-|---------|-------------|-----|
-| Rapid | Latest K8s version, earliest features | No SLA |
-| Regular | GA-1 version, balanced stability | 99.95% (regional) |
-| Stable | GA-2 version, maximum stability | 99.95% (regional) |
-| Extended | Long-term support (24 months) | 99.95% |
-| No channel | Manual version management | 99.95% |
+**Release channels** (as of 2026-12):
+| Channel | Description |
+|---------|-------------|
+| Rapid | Newest versions first; versions offered only here are outside the SLA |
+| Regular | Default; receives a minor after Rapid |
+| Stable | Receives a minor after Regular |
+| Extended | Same cadence as Regular, keeps a minor up to 24 months (14 standard + about 10 extended) |
+| No channel | Deprecated; removed 2027-06-14, clusters move to Stable |
 
 ### Node Architecture
 
-**Container-Optimized OS (COS)**: default node OS. Minimal, hardened, auto-updated by Google. Read-only root filesystem, no SSH by default.
+**Container-Optimized OS (COS)**: default node OS, always used by Autopilot. All node images use containerd (`cos_containerd`, `ubuntu_containerd`, `windows_ltsc_containerd`). cgroup v1 mode is deprecated since 1.31; migrate to cgroup v2.
+It is minimal, hardened, auto-updated by Google. Read-only root filesystem, no SSH by default.
 
 **Ubuntu**: alternative for workloads requiring custom kernel modules or specific packages.
 
@@ -56,29 +57,23 @@ gcloud container node-pools create workers \
 
 **Key architectural decisions**:
 - Nodes are fully managed -- users cannot SSH, modify kubelet, or install custom software
-- Default Pod Security Standards: Restricted (enforced)
+- Default admission: all Baseline rules (with usability changes) plus many Restricted ones; apply Pod Security Admission per namespace for full Restricted
 - System workloads (kube-system) are isolated on dedicated nodes
 - Burst-to-node: pods can use more resources than requested (up to node capacity)
 
 ### Autopilot Pricing
 
-Billed per pod resource requests:
-- vCPU: per hour of requested CPU
-- Memory: per GiB-hour of requested memory
-- Ephemeral storage: per GiB-hour above 10GiB
-- GPU: per GPU-hour
+General-purpose Pods are billed per resource request (vCPU, memory, ephemeral storage) in one-second increments, plus the cluster management fee. Check the pricing page for hardware-specific classes and accelerators. Committed Use Discounts apply.
 
-No charge for unscheduled pods or system overhead. Committed Use Discounts (CUDs) apply.
+Default requests for general-purpose, Balanced and Scale-Out: 0.5 vCPU, 2 GiB memory, 1 GiB ephemeral storage. Performance and GPU Pods get no CPU/memory default.
 
 ### Autopilot Limitations
 
-- No DaemonSets (except partner DaemonSets allowlisted by Google)
-- No privileged pods
-- No host network/PID/IPC namespaces
-- No hostPath volumes
-- Resource requests capped at compute class maximums
-- No custom RuntimeClasses (gVisor supported via built-in GKE Sandbox)
-- Init containers count toward resource billing
+- Privileged containers and host namespaces blocked (verified partner workloads excepted)
+- hostPath: write access blocked; read-only access to `/var/log` allowed
+- No SSH to nodes
+- Mutating webhooks skip managed namespaces such as `kube-system`; webhooks on some cluster resources (for example nodes) are rejected
+- gVisor is available through GKE Sandbox
 
 ---
 
@@ -86,7 +81,7 @@ No charge for unscheduled pods or system overhead. Committed Use Discounts (CUDs
 
 ### VPC-Native Clusters
 
-All GKE clusters created after 2020 are VPC-native (alias IP):
+VPC-native (alias IP) is the recommended and default mode for new clusters:
 
 ```
 Node IP: from node subnet (primary range)
@@ -99,8 +94,10 @@ Service IPs: from service subnet (secondary range)
 gcloud container clusters create prod-cluster \
   --network=my-vpc \
   --subnetwork=my-subnet \
-  --cluster-secondary-range-name=pods \      # /14 recommended (262,144 IPs)
-  --services-secondary-range-name=services   # /20 recommended (4,096 IPs)
+  --enable-ip-alias \
+  --cluster-secondary-range-name=pods \
+  --services-secondary-range-name=services
+# Example sizing: pods /14 (262,144 IPs), services /20 (4,096 IPs)
 ```
 
 ### Dataplane V2 (Cilium) Deep Dive
@@ -122,13 +119,9 @@ Pod → eBPF program (attached to veth) → Cilium agent → eBPF maps
 - **kube-proxy replacement**: service load balancing entirely in eBPF (faster, fewer iptables rules)
 - **NetworkPolicy logging**: log allowed and denied connections with source/destination pod identity
 - **FQDN policy**: control egress by DNS name (e.g., allow `*.googleapis.com`)
-- **Hubble**: network observability (flow logs, DNS visibility, HTTP metrics)
+- **Observability**: Dataplane V2 metrics and flow observability
 
-```bash
-# Enable network policy logging
-gcloud container clusters update prod-cluster \
-  --enable-network-policy-logging
-```
+Logging is configured with the cluster's `NetworkLogging` object, not a gcloud flag. FQDN policy needs `--enable-fqdn-network-policy` and uses `FQDNNetworkPolicy` (`networking.gke.io/v1alpha1`); on Standard, restart the `anetd` DaemonSet afterwards.
 
 ### Cloud NAT for Egress
 
@@ -153,6 +146,7 @@ GKE provides managed Gateway controllers:
 | `gke-l7-regional-external-managed` | Regional External Application LB |
 | `gke-l7-rilb` | Internal Application LB |
 | `gke-l7-gxlb` | Classic Global External LB |
+| `*-mc` variants | Multi-cluster: global, regional, classic external, internal (`gke-l7-rilb-mc`), cross-regional internal (`gke-l7-cross-regional-internal-managed-mc`) |
 
 **Multi-cluster Gateway**: route traffic across clusters in different regions:
 
@@ -162,11 +156,14 @@ kind: Gateway
 metadata:
   name: global-gateway
 spec:
-  gatewayClassName: gke-l7-global-external-managed
+  gatewayClassName: gke-l7-global-external-managed-mc
   listeners:
   - name: https
     port: 443
     protocol: HTTPS
+    tls:
+      certificateRefs:
+      - name: my-cert
 ---
 apiVersion: gateway.networking.k8s.io/v1
 kind: HTTPRoute
@@ -200,17 +197,17 @@ Reconciliation Engine
     └── Detect and remediate drift
 ```
 
-**Source types**:
-- Git repository (branch, tag, or commit)
-- OCI artifact (Helm chart or YAML bundle stored in Artifact Registry)
-- Helm repository
+**Source types** (`spec.sourceType`):
+- `git` (branch, tag, or commit)
+- `oci` (images, for example in Artifact Registry)
+- `helm` (Helm charts)
 
 ### Hierarchy
 
 - **RootSync**: cluster-scoped. Manages cluster-level resources (namespaces, CRDs, ClusterRoles) and can manage resources in any namespace. Runs with cluster-admin privileges.
 - **RepoSync**: namespace-scoped. Manages resources within a single namespace. Delegated to app teams with limited privileges.
 
-**Multi-repo mode**: recommended. Allows multiple RootSync and RepoSync objects for separation of concerns:
+**Multiple sources of truth**: use several RootSync and RepoSync objects for separation of concerns:
 ```
 Platform team → RootSync (cluster infra, namespaces, policies)
 Security team → RootSync (NetworkPolicies, PodSecurity, RBAC)
@@ -222,63 +219,23 @@ Team Beta → RepoSync (team-beta namespace apps and configs)
 
 Config Sync watches for changes to managed resources. If someone modifies a resource via kubectl or the API, Config Sync detects the drift and remediates it within seconds.
 
-**Annotation to prevent remediation**:
+**Stop managing an object**: add this annotation to its config file in the source of truth (not with `kubectl`, which Config Sync overrides):
 ```yaml
 metadata:
   annotations:
-    configmanagement.gke.io/managed: disabled    # Config Sync won't remediate changes
+    configmanagement.gke.io/managed: disabled
 ```
 
 ---
 
-## Policy Controller Architecture
+## Policy Controller Migration
 
-Policy Controller runs OPA Gatekeeper with GKE-specific integrations:
+Policy Controller (managed OPA Gatekeeper) is deprecated as of 2026-11-12, with end of support 2027-12-31; GKE 1.39+ does not support it. See SKILL.md for replacements.
 
-### Components
-
-```
-ConstraintTemplate → defines the policy logic (Rego)
-Constraint → applies the template with specific parameters
-    ↓
-Admission Webhook → intercepts API requests
-    ↓
-Policy evaluation (OPA engine)
-    ↓
-Allow or Deny
-```
-
-### Policy Bundles
-
-Pre-built policy libraries installable via Config Sync or directly:
-
-| Bundle | Description |
-|--------|-------------|
-| CIS Benchmark | CIS Kubernetes Benchmark controls |
-| Pod Security Standards | Enforce PSS at admission time |
-| Cost Management | Require resource requests/limits |
-| Network Security | Enforce NetworkPolicy presence |
-| RBAC Security | Restrict ClusterRoleBinding usage |
-
-### Audit Mode
-
-Policies can run in audit-only mode to detect violations without blocking:
-
-```yaml
-apiVersion: constraints.gatekeeper.sh/v1beta1
-kind: K8sRequiredLabels
-metadata:
-  name: require-labels-audit
-spec:
-  enforcementAction: dryrun    # dryrun (audit only) | deny (enforce) | warn (warn but allow)
-  match:
-    kinds:
-    - apiGroups: ["apps"]
-      kinds: ["Deployment"]
-  parameters:
-    labels:
-    - key: app
-```
+1. Back up ConstraintTemplates, constraints, sync configs and mutators.
+2. Port each constraint: ValidatingAdmissionPolicy with `validationActions: [Audit]` or `[Warn]` first, then `[Deny]`; Pod Security Admission for PSS bundles; self-managed Gatekeeper for referential or Rego policies; Binary Authorization instead of `K8sRequireBinAuthZ`.
+3. Remove replaced constraints from the Git source and confirm they are gone from clusters.
+4. Uninstall Policy Controller (with the ConfigManagement Operator, remove the `policyController` field).
 
 ---
 

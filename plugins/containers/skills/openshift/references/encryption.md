@@ -21,6 +21,7 @@
 ## Post-quantum status
 
 - OpenShift 4.20 control plane (Go 1.24) negotiates hybrid `X25519MLKEM768`; etcd links were not yet PQC-enabled at 4.20.
+- OpenShift 5.0 enables `X25519MLKEM768` by default in the predefined TLS profiles (not in FIPS mode).
 - OSSM 3.3 adds opt-in `X25519MLKEM768` (`COMPLIANCE_POLICY=pqc`, `ecdhCurves`). PQC is not available on FIPS-mode clusters for Service Mesh. No ML-DSA certificates.
 - Details: `pqc-security.md`.
 
@@ -34,10 +35,11 @@
 ## Verification gaps
 
 - KMS/external key management for etcd encryption and FIPS handling of etcd encryption were not stated on the 4.20 etcd encryption page (2026-12-05).
-- Control-plane PQC behavior in FIPS mode is not stated.
+- Control-plane PQC behavior in FIPS mode is not stated for 4.20 (5.0 ignores the group in FIPS mode).
 
 ## Sources
 
+- https://docs.redhat.com/en/documentation/openshift_container_platform/5.0/html/release_notes/ocp-5-0-release-notes (vendor docs source read 2026-12-25)
 - https://docs.redhat.com/en/documentation/openshift_container_platform/4.20/html/etcd/etcd-encrypt (fetched 2026-12-05)
 - https://docs.redhat.com/en/documentation/openshift_container_platform/4.20/html/installation_overview/installing-fips (located via search 2026-12-05, not fetched)
 - https://www.redhat.com/en/blog/deeper-look-post-quantum-cryptography-support-red-hat-openshift-420-control-plane (fetched 2026-12-04)

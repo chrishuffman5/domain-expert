@@ -43,12 +43,14 @@ Internet ──→ NLB ──→  │  API Server (AZ-a)       │
 1. AWS launches new API server instances with the target version
 2. New instances join behind the NLB
 3. Old instances are drained and terminated
-4. etcd is upgraded in-place (rolling, one member at a time)
+4. etcd data is preserved
 5. Upgrade is complete when all control plane components are running the new version
 
 **During upgrade**: the API server remains available (rolling update). Brief periods of mixed-version API servers may occur. Webhook configurations should be compatible with both versions.
 
-**After control plane upgrade**: update managed node groups, Fargate profiles, and add-ons separately. Nodes can be up to 3 minor versions behind the control plane (Kubernetes skew policy: n-3 for kubelet).
+**Rollback**: within 7 days of an in-place upgrade the control plane can return to the previous minor version. etcd data is kept. Roll back managed node groups and add-ons yourself (Auto Mode nodes roll back automatically). Version rollback is not supported for Fargate nodes.
+
+**After control plane upgrade**: update managed node groups, Fargate profiles, and add-ons separately. Review upgrade insights first. Nodes can be up to 3 minor versions behind the control plane (Kubernetes skew policy: n-3 for kubelet).
 
 ---
 
@@ -61,7 +63,7 @@ Internet ──→ NLB ──→  │  API Server (AZ-a)       │
 2. Scheduler cannot find a suitable node → Pod is Pending
 3. Karpenter controller detects Pending pods
 4. Karpenter evaluates NodePool requirements
-5. Karpenter batches Pending pods (within 10s window)
+5. Karpenter batches Pending pods (1s idle window, 10s maximum by default)
 6. Karpenter selects optimal instance type(s) from EC2 fleet
 7. Karpenter launches EC2 instance via CreateFleet API
 8. Node joins cluster (kubelet registers with API server)
@@ -74,8 +76,11 @@ Internet ──→ NLB ──→  │  API Server (AZ-a)       │
 
 Karpenter continuously evaluates running nodes for consolidation:
 
-- **WhenUnderutilized**: consolidate when a node's pods could fit on other existing nodes
-- **WhenEmpty**: only consolidate when a node has no non-DaemonSet pods
+- **WhenEmptyOrUnderutilized** (default): remove or replace any node when that lowers cost
+- **Balanced**: same candidates, but only act when the savings outweigh the pod disruption
+- **WhenEmpty**: only consolidate nodes whose pods have no disruption cost (for example DaemonSets)
+
+In 1.16, a disruption budget without `reasons` covers `Empty`, `Drifted`, and `Underutilized`, not node auto repair (`Unhealthy`).
 
 **Consolidation process**:
 1. Identify underutilized node
@@ -103,9 +108,9 @@ requirements:
   values: ["spot", "on-demand"]
 ```
 
-Karpenter uses EC2 Fleet with `capacity-optimized` allocation strategy for spot. If spot capacity is unavailable, it falls back to on-demand automatically.
+Karpenter uses EC2 Fleet with the `price-capacity-optimized` allocation strategy for spot. If no spot offering is available, it launches on-demand only when the NodePool also allows `on-demand`.
 
-**Spot interruption handling**: Karpenter watches for EC2 spot interruption notices (2-minute warning) and proactively cordons and drains the node.
+**Spot interruption handling**: with `settings.interruptionQueue` set to an SQS queue, Karpenter watches for EC2 spot interruption notices (2-minute warning) and proactively cordons and drains the node.
 
 ---
 
@@ -121,9 +126,9 @@ Node ENI-2: secondary IPs → assigned to pods
 ...
 ```
 
-Max pods = (max ENIs - 1) * (max IPs per ENI - 1) + 2
+Max pods = max ENIs * (IPs per ENI - 1) + 2
 
-Example: m5.xlarge = (4-1) * (15-1) + 2 = 44 pods max (reduced further by system pods)
+Example: m5.xlarge = 4 * (15-1) + 2 = 58 pods
 
 **Prefix delegation mode**:
 ```
@@ -132,7 +137,7 @@ Node ENI-1: /28 prefixes → 16 IPs per prefix → assigned to pods
 Node ENI-2: /28 prefixes → 16 IPs per prefix → assigned to pods
 ```
 
-Max pods increases significantly. m5.xlarge with prefix delegation: (4-1) * (15-1) * 16 = ~672 theoretical (limited by `max-pods` setting, typically 110).
+Requires Nitro instances. Address capacity rises far above what a node can run, so `maxPods` is the limit: managed node groups without a custom AMI cap it at 110 for smaller instances (under 30 vCPUs) and 250 for larger ones.
 
 **Environment variables (aws-node DaemonSet)**:
 ```
@@ -167,6 +172,8 @@ VPC CNI supports Kubernetes NetworkPolicy natively (since VPC CNI v1.14+). Enabl
 aws eks create-addon --cluster-name prod --addon-name vpc-cni \
   --configuration-values '{"enableNetworkPolicy": "true"}'
 ```
+
+For an existing VPC CNI add-on use `aws eks update-addon` with the same `--configuration-values`. Admin network policies need VPC CNI 1.21+.
 
 Alternative: install Calico or Cilium as the network policy engine alongside VPC CNI.
 
@@ -255,19 +262,20 @@ eksctl utils associate-iam-oidc-provider --cluster prod --approve
 
 ## EKS Anywhere
 
-Run EKS on your own infrastructure:
+Run EKS on your own infrastructure (latest release v0.27.1 as of 2026-12, with EKS Distro for Kubernetes 1.31-1.37):
 
 | Provider | Infrastructure |
 |----------|---------------|
 | vSphere | VMware ESXi clusters |
 | Bare Metal | Tinkerbell provisioner |
 | Nutanix | Nutanix AHV |
-| Snow | AWS Snow Family devices (edge) |
-| CloudStack | Apache CloudStack |
+| Snow | AWS Snowball Edge (closed to new customers) |
 
-EKS Anywhere clusters run the same Kubernetes distribution as EKS (Bottlerocket or Ubuntu nodes) and can be managed by EKS Connector from the AWS console.
+The CloudStack provider was removed in v0.26.0.
 
-**Curated packages**: EKS Anywhere includes curated versions of Harbor (registry), Emissary (ingress), MetalLB (load balancer), and Prometheus.
+EKS Anywhere clusters run EKS Distro and can be viewed in the AWS console through EKS Connector. Node OS options depend on the provider (Ubuntu, Red Hat Enterprise Linux, Bottlerocket); Bottlerocket is not available for bare metal on 1.29+.
+
+**Curated packages** (need an Enterprise Subscription): include Harbor, Emissary Ingress, MetalLB, Prometheus, cert-manager, ADOT, Cluster Autoscaler, and Metrics Server.
 
 ---
 
@@ -286,7 +294,7 @@ Metrics collected: CPU, memory, network, disk per pod/node/cluster. Logs: applic
 
 ### ADOT (AWS Distro for OpenTelemetry)
 
-Vendor-neutral observability pipeline:
+Vendor-neutral observability pipeline. The add-on installs the ADOT Operator and requires cert-manager in the cluster first:
 
 ```bash
 aws eks create-addon --cluster-name prod --addon-name adot

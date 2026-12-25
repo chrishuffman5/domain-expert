@@ -33,6 +33,7 @@ This skill is the top-level entry point for all container and orchestration tech
    - **Container runtime** -- Read the `docker`, `podman`, or `containerd` skill
    - **Orchestration** -- Read the `kubernetes`, `helm`, or matching managed-K8s skill
    - **Service mesh** -- Read the `istio`, `linkerd`, or `consul` skill
+   - **Traffic entry** -- Read the `gateway-api` skill
    - **Security** -- Cross-reference with the security domain's container-security skill
 
 2. **Gather context** -- Scale, team expertise, cloud vs on-prem, compliance, existing infrastructure
@@ -70,12 +71,25 @@ This skill is the top-level entry point for all container and orchestration tech
 | Platform | Best For | Trade-offs |
 |---|---|---|
 | Kubernetes (self-managed) | Full control, multi-cloud, hybrid | Operational complexity, requires expertise |
-| EKS | AWS-native, Karpenter, Fargate | AWS lock-in, control plane cost |
-| AKS | Azure-native, free control plane | Azure lock-in, networking complexity (CNI choices) |
+| EKS | AWS-native, Auto Mode, Karpenter, Fargate | AWS lock-in, control plane cost |
+| AKS | Azure-native, free control plane tier (no SLA) | Azure lock-in, networking complexity (CNI choices) |
 | GKE Autopilot | Minimal ops, Google SRE management | Less control, pod-level billing |
 | OpenShift | Enterprise, regulated industries, Operators | Expensive, opinionated, heavier footprint |
 | K3s/RKE2 | Edge, IoT, lightweight clusters | Fewer features, smaller community |
 | Docker Compose | Single-host, development, small projects | No HA, no scaling, not production-grade |
+
+### Current Releases (as of 2026-12)
+
+| Technology | Latest | Technology | Latest |
+|---|---|---|---|
+| Kubernetes | 1.38.0 (supported: 1.35-1.38) | OpenShift | 5.0 (4.22 is the last 4.x) |
+| EKS / AKS / GKE | 1.37 on each | Rancher | 2.16.0 |
+| Docker Engine | 29.10.2 | Istio | 1.32.2 |
+| Podman | 6.2.1 | Linkerd | 2.20 |
+| containerd | 2.4.4 | Consul | 2.1.1 |
+| Helm | 4.3.3 (Helm 3 security fixes end 2027-02-10) | Gateway API | 1.7.1 |
+
+Read the technology skill for support dates, and recheck the vendor's release page before pinning a version.
 
 ## Subcategory Routing
 
@@ -93,9 +107,11 @@ This skill is the top-level entry point for all container and orchestration tech
 | Google GKE, Autopilot, Config Sync | `gke` |
 | OpenShift, OCP, Operators, Routes, SCC | `openshift` |
 | Rancher, RKE2, K3s, Fleet | `rancher` |
+| **Traffic Entry** | |
+| Gateway API, HTTPRoute, Ingress and ingress-nginx migration | `gateway-api` |
 | **Service Mesh** | |
 | Istio, VirtualService, ambient mesh, Envoy sidecar | `istio` |
-| Linkerd, linkerd2-proxy, service profiles | `linkerd` |
+| Linkerd, linkerd2-proxy, multi-cluster mirroring | `linkerd` |
 | Consul Connect, intentions, Consul on K8s | `consul` |
 
 ## Cloud-Native Principles
@@ -120,7 +136,7 @@ This is a cross-vendor routing skill: it has no single vendor. Cite each product
 
 ## Post-Quantum Cryptography (PQC)
 
-As of 2026-12, quantum-safe key exchange in the container stack is mostly inherited. Kubernetes v1.33+, Docker, Podman, containerd, and Helm get hybrid `X25519MLKEM768` from Go 1.24+ `crypto/tls`. Meshes add it explicitly (Linkerd 2.19+ by default, Istio 1.27+ and Consul 2.1+ opt-in), and no component offers ML-DSA certificates yet.
+As of 2026-12, quantum-safe key exchange in the container stack is mostly inherited. Kubernetes v1.33+, Docker, Podman, containerd, and Helm get hybrid `X25519MLKEM768` from Go 1.24+ `crypto/tls`. Meshes add it explicitly (Linkerd 2.19+ and Istio 1.32+ by default, Consul 2.1+ opt-in). ML-DSA certificates first arrive in Kubernetes 1.38; no mesh offers them.
 
 - Always prioritize key exchange (harvest-now-decrypt-later) on control-plane, etcd, mesh, and registry links over signature migration.
 - Always verify the hop that actually terminates TLS (cloud endpoint, load balancer, ingress, proxy) with an OpenSSL 3.5+ client.

@@ -38,7 +38,7 @@ Consul Server Process:
   |     |-- Intention CRUD
   |     +-- Prepared queries
   |
-  |-- gRPC (:8502)
+  |-- gRPC (:8502 plaintext, :8503 TLS; the Helm chart uses :8502 with TLS)
   |     |-- xDS protocol (Envoy proxy configuration)
   |     |-- Consul Dataplane communication
   |     +-- Peering protocol
@@ -74,12 +74,10 @@ Pod / VM:
   |     |                                                       |
   |     | localhost traffic                                     |
   |     v                                                       |
-  |  Consul Dataplane (lightweight Go process)                 |
-  |  |-- Bootstraps Envoy proxy configuration                  |
-  |  |-- Watches Consul servers for config changes (gRPC)      |
-  |  |-- Translates Consul config to Envoy xDS                 |
-  |  |-- Manages Envoy lifecycle (start, reload, drain)        |
-  |  +-- Reports health back to Consul servers                 |
+  |  Consul Dataplane (sidecar container, bundles Envoy)       |
+  |  |-- Discovers Consul servers and bootstraps Envoy         |
+  |  |-- Connects Envoy to server-side xDS over gRPC           |
+  |  +-- Manages Envoy lifecycle (start, drain)                |
   |     |                                                       |
   |     v                                                       |
   |  Envoy Proxy (sidecar)                                     |
@@ -96,17 +94,12 @@ Pod / VM:
 
 ```
 1. Pod starts --> Consul Dataplane initializes
-2. Dataplane connects to Consul server via gRPC (:8502)
+2. Dataplane connects to a Consul server via gRPC
 3. Dataplane authenticates (ACL token)
-4. Dataplane requests:
-   - Service instance certificate (mTLS)
-   - Upstream service endpoints
-   - Intention rules
-   - L7 routing configuration
-5. Dataplane translates to Envoy xDS and boots Envoy
+4. Dataplane starts Envoy with its bootstrap configuration
+5. The Consul server generates xDS (certificates, endpoints, intentions, L7 routes)
 6. Envoy begins intercepting traffic
-7. Dataplane watches for config changes (streaming gRPC)
-8. On change: Dataplane pushes updated xDS to Envoy (hot reload)
+7. Servers stream configuration changes to Envoy as xDS updates
 ```
 
 ## Connect CA (Certificate Authority)
@@ -159,7 +152,8 @@ New TCP connection:
      - Find most specific matching intention (source + destination)
      - If ALLOW: accept connection
      - If DENY: reject connection (TCP reset)
-  4. If no matching intention: default behavior (depends on ACL default policy)
+  4. If no matching intention: default behavior (ACL default policy, or
+     `default_intention_policy` when set)
 ```
 
 ### L7 Intention Flow
@@ -177,9 +171,8 @@ HTTP request (on established mTLS connection):
 ### Intention Caching
 
 Intentions are cached in Envoy's configuration:
-- Consul Dataplane pushes intention changes to Envoy via xDS
-- Propagation time: typically < 5 seconds
-- No restart required for intention changes
+- Changes reach Envoy through xDS with no restart
+- Changing `allow` to `deny` does not sever existing L4 connections; L7 rules apply to new requests
 
 ## L7 Traffic Management Chain
 
@@ -280,30 +273,13 @@ spec:
 | remote | Traffic enters through remote mesh gateway | When remote DC controls ingress |
 | none | Direct pod-to-pod (no gateway) | Flat network between DCs |
 
-### Ingress Gateway
+### API Gateway
 
-Exposes mesh services to external clients without a sidecar:
+Exposes mesh services to external clients without a sidecar. Use it for all new ingress; ingress gateways are deprecated and receive no new features.
 
-```yaml
-apiVersion: consul.hashicorp.com/v1alpha1
-kind: IngressGateway
-metadata:
-  name: ingress-gateway
-spec:
-  listeners:
-  - port: 443
-    protocol: http
-    services:
-    - name: frontend
-      hosts: ["app.example.com"]
-    - name: api
-      hosts: ["api.example.com"]
-  tls:
-    enabled: true
-    sds:
-      clusterName: sds-cluster
-      certResource: api-cert
-```
+- VMs: `api-gateway` config entry for listeners, with `http-route` and `tcp-route` entries for routing
+- Kubernetes: Gateway API `Gateway` (`gatewayClassName: consul`) and `HTTPRoute`/`TCPRoute`
+- 2.1 adds `http2` and `grpc` listener protocols, DNS at `<service>.api-gateway.consul`, and TLS termination with the gateway's mesh leaf certificate
 
 ### Terminating Gateway
 
@@ -316,32 +292,68 @@ Meshed service --> Envoy sidecar --> Terminating Gateway --> External DB (TLS)
                                      Originates TLS to external service
 ```
 
+## Multi-Datacenter
+
+### WAN Federation
+
+Install the primary with `global.federation.enabled` and `createFederationSecret: true`, TLS, and mesh gateways, then import the `consul-federation` secret into each secondary:
+
+```yaml
+# consul-values.yaml for a secondary datacenter
+global:
+  name: consul
+  datacenter: dc2
+  tls:
+    enabled: true
+    caCert:
+      secretName: consul-federation
+      secretKey: caCert
+    caKey:
+      secretName: consul-federation
+      secretKey: caKey
+  acls:
+    manageSystemACLs: true
+    replicationToken:
+      secretName: consul-federation
+      secretKey: replicationToken
+  gossipEncryption:
+    secretName: consul-federation
+    secretKey: gossipEncryptionKey
+  federation:
+    enabled: true
+    primaryDatacenter: dc1
+    k8sAuthMethodHost: https://<secondary-k8s-api>
+
+connectInject:
+  enabled: true
+meshGateway:
+  enabled: true
+
+server:
+  extraVolumes:
+  - type: secret
+    name: consul-federation
+    items:
+    - key: serverConfigJSON
+      path: config.json
+    load: true
+```
+
 ## Transparent Proxy (Kubernetes)
 
 ### How It Works
 
-1. `consul-connect-inject` webhook injects:
-   - Consul Dataplane sidecar
-   - Envoy proxy sidecar
-   - init container that configures iptables
-2. iptables rules redirect all outbound TCP to Envoy
-3. Envoy resolves upstream via Consul DNS
+1. The `consul-connect-inject` webhook injects:
+   - A `consul-dataplane` sidecar (which runs Envoy)
+   - An init container (or the Consul CNI plugin) that sets up traffic redirection
+2. Redirect rules send outbound TCP to Envoy's outbound listener (port 15001) and inbound TCP to its public listener (port 20000)
+3. Envoy routes to mesh upstreams that intentions allow, including `<service>.virtual.consul` addresses
 4. mTLS is automatic for all meshed destinations
-5. Non-mesh destinations pass through (unless explicitly denied)
+5. Non-mesh destinations pass through unless `TransparentProxy.MeshDestinationsOnly` is set
 
-### iptables Rules
+### Redirection Backend
 
-```bash
-# Outbound: redirect to Envoy outbound listener
-iptables -t nat -A OUTPUT -p tcp -j REDIRECT --to-ports 15001
-
-# Inbound: redirect to Envoy inbound listener
-iptables -t nat -A PREROUTING -p tcp -j REDIRECT --to-ports 20000
-
-# Exclude: Consul, DNS, and proxy traffic
-iptables -t nat -A OUTPUT -d 127.0.0.1 -j RETURN
-iptables -t nat -A OUTPUT -m owner --uid-owner envoy-uid -j RETURN
-```
+Consul 2.1 uses `nftables` (`nft`, kernel 5.2+ or a backport such as RHEL 8) with no `iptables` fallback. Earlier releases use `iptables`. On VMs, apply rules with `consul connect redirect-traffic`, and remove older `iptables` rules first when upgrading in place.
 
 ## Monitoring and Metrics
 
@@ -351,22 +363,22 @@ Consul exposes metrics from multiple sources:
 
 | Source | Metrics |
 |---|---|
-| Envoy sidecar | Request count, latency, error rate, connection pool |
-| Consul Dataplane | xDS sync status, certificate rotation |
-| Consul server | Raft commit time, KV operations, intention evaluations |
-| Mesh gateway | Cross-DC request count, bandwidth |
+| Envoy sidecar | Request count, latency, response classes, connection pool |
+| Consul Dataplane | Connection to Consul servers, Envoy readiness |
+| Consul server | Raft commit time, leadership, KV and catalog operations |
+| Mesh gateway | Cross-DC connections and bandwidth |
 
 ### Key Metrics for Alerting
 
 ```yaml
-# Alert: intention denials spike
-- alert: ConsulIntentionDenials
-  expr: rate(envoy_http_downstream_rq{consul_destination_service="api",envoy_response_code="403"}[5m]) > 10
+# Alert: 4xx spike on inbound listeners (includes L7 intention denials and app 4xx)
+- alert: ConsulInbound4xx
+  expr: sum by (local_cluster) (rate(envoy_http_downstream_rq_xx{envoy_http_conn_manager_prefix="public_listener",envoy_response_code_class="4"}[5m])) > 10
   for: 5m
 
-# Alert: mesh gateway latency
-- alert: MeshGatewayLatency
-  expr: histogram_quantile(0.99, rate(envoy_cluster_upstream_rq_time_bucket{consul_source_service="mesh-gateway"}[5m])) > 500
+# Alert: upstream latency toward a service (p99, ms)
+- alert: ConsulUpstreamLatency
+  expr: histogram_quantile(0.99, sum by (le) (rate(envoy_cluster_upstream_rq_time_bucket{consul_destination_service="api"}[5m]))) > 500
   for: 10m
 ```
 
@@ -380,4 +392,4 @@ The built-in Consul UI provides:
 - Service topology view
 - ACL management interface
 
-Access via: `kubectl port-forward svc/consul-ui -n consul 8500:80`
+Access with TLS enabled (chart default is HTTPS only): `kubectl port-forward svc/consul-ui -n consul 8501:443`. Without TLS: `8500:80`.

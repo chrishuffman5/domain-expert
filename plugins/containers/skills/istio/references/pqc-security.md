@@ -2,7 +2,7 @@
 
 Last verified: 2026-12-05 against vendor documentation. Claims marked [UNVERIFIED] were not confirmed in a vendor source.
 
-Istio terminates and originates TLS in three places: Envoy (sidecars, waypoints, ingress/egress gateways; BoringSSL), ztunnel (ambient L4; Rust), and istiod (xDS and CA gRPC server; Go). PQC is decided per component, and Istio exposes it through one mesh-wide switch: `COMPLIANCE_POLICY`.
+Istio terminates and originates TLS in three places: Envoy (sidecars, waypoints, ingress/egress gateways; BoringSSL), ztunnel (ambient L4; Rust), and istiod (xDS and CA gRPC server; Go). PQC is decided per component. Istio enforces it with one mesh-wide switch, `COMPLIANCE_POLICY`; gateway/egress curves can also be set with `ecdhCurves`.
 
 ## Quantum exposure inventory
 
@@ -18,21 +18,23 @@ Istio terminates and originates TLS in three places: Envoy (sidecars, waypoints,
 
 ## Vendor PQC status
 
+- **Istio 1.32+** supports `X25519MLKEM768` by default on all TLS connections, with classical curves still accepted. ztunnel prefers it by default from 1.31.6 and 1.32.2.
 - **Istio 1.27** added a `pqc` value to `COMPLIANCE_POLICY`. It enforces TLS 1.3, cipher suites `TLS_AES_128_GCM_SHA256` and `TLS_AES_256_GCM_SHA384`, and key exchange `X25519MLKEM768`. It applies to:
   - mTLS between Envoy proxies and ztunnels;
   - regular TLS on the downstream and upstream of Envoy proxies (e.g. gateways);
   - the Istio xDS server.
   In ambient mode, set it on **both** the pilot (istiod) and ztunnel containers.
-- **Istio 1.26 and earlier** (including 1.25): no PQC option. The 1.26 change notes contain no PQC entry.
+- **Istio 1.26**: no `pqc` compliance policy; `X25519MLKEM768` can be added to ingress/egress gateways with `meshConfig.tlsDefaults.ecdhCurves`. 1.30 and older are EOL.
 - **`meshConfig.tlsDefaults.ecdhCurves`**: Red Hat's OpenShift Service Mesh 3.3 docs (Istio 1.28) use it with `X25519MLKEM768` for ingress/egress gateways and external-service TLS. Red Hat notes it does **not** affect mesh-internal mTLS, which `COMPLIANCE_POLICY` covers.
-- **Default**: PQC is opt-in. Without the compliance policy, Envoy uses its default curve list [UNVERIFIED whether recent Envoy defaults include `X25519MLKEM768`].
+- **Default**: enforcement is opt-in. Without the compliance policy, classical key exchange is still accepted.
+- **Upstream guidance** (Istio, 2026-12-09, responding to an NSA advisory): to drop P-256/X25519 on gateways set `ecdhCurves: [X25519MLKEM768, P-384]`; move the root to a plug-in P-384 or RSA 3072+ CA; set `ECC_SIGNATURE_ALGORITHM=ECDSA` and `ECC_CURVE=P384` in `meshConfig.defaultConfig.proxyMetadata` for sidecar certificates (ztunnel stays P-256 until a later release).
 - **Signatures**: no ML-DSA workload or CA certificates in Istio.
-- **FIPS**: Red Hat states PQC is not available on FIPS-mode OpenShift clusters, because `X25519MLKEM768` is not yet submitted for FIPS validation. Upstream Istio's `fips-140-2` compliance policy is a separate value and cannot be combined with `pqc` [UNVERIFIED].
+- **FIPS**: Red Hat states PQC is not available on FIPS-mode OpenShift clusters, because `X25519MLKEM768` is not yet submitted for FIPS validation. Upstream `fips-140-2` and `fips-140-3` (1.31+) are separate `COMPLIANCE_POLICY` values (one value at a time) and restrict istiod to classical curves.
 - **Distributions**: OpenShift Service Mesh 3.3 (Istio 1.28) supports PQC GA with explicit configuration. The Google roadmap lists "GKE service mesh" PQC for 2026/2027.
 
 ## Configuration
 
-IstioOperator / Helm values (upstream, 1.27+):
+IstioOperator / Helm values (upstream, 1.27+). istiod propagates the policy to the Envoy proxies it injects:
 
 ```yaml
 # istiod
@@ -58,7 +60,7 @@ istioctl install --set values.pilot.env.COMPLIANCE_POLICY=pqc \
 On OpenShift Service Mesh 3.x, put the same values under `spec.values` of the `Istio` resource (see the `openshift` skill).
 
 Operational notes:
-- The policy is mesh-wide, not per workload (Red Hat). Gateways that need classical-compatible TLS for old internet clients need a separate control plane with different `tlsDefaults`.
+- The policy is mesh-wide, not per workload (Red Hat), and overrides `ecdhCurves` on gateways. Gateways that need classical-compatible TLS for old internet clients need a separate control plane without the policy. Without the policy, an Istio `Gateway` server can set `tls.ecdhCurves`; Kubernetes Gateway API resources only have the mesh-wide `tlsDefaults.ecdhCurves`.
 - Enforcing TLS 1.3 + `X25519MLKEM768` on gateway downstream rejects clients without ML-KEM support. Most browsers support it, but older curl/OpenSSL < 3.5, Java, and IoT clients do not. Test client populations before enabling on public gateways.
 - Restart proxies (`kubectl rollout restart`) after changing istiod env so new Envoy configs and certificates take effect. Existing connections keep their negotiated parameters.
 
@@ -80,21 +82,24 @@ kubectl -n istio-system get deploy istiod -o jsonpath='{.spec.template.spec.cont
 
 Look for `ssl.curves.X25519MLKEM768` counters increasing on fresh connections.
 
-## Interim hardening (Istio <= 1.26)
+## Interim hardening (without enforced PQC)
 
-- Upgrade to 1.27+. It is the only upstream path to PQC.
+- Upgrade to a supported release (1.32 gives hybrid key exchange by default).
 - Enforce STRICT mTLS so no east-west traffic is plaintext. Set `meshConfig.meshMTLS.minProtocolVersion: TLSV1_3`.
 - Keep workload cert TTL short (default 24h). Rotate an intermediate CA rather than relying on a long-lived self-signed root. Plug in an external CA (cert-manager istio-csr, Vault) so a future ML-DSA root can be swapped centrally.
 - Front public gateways with a PQC-capable cloud load balancer or CDN if you cannot upgrade Istio.
 
 ## Gaps and roadmap
 
-- No ML-DSA/SLH-DSA certificate support for the mesh CA or workloads [UNVERIFIED for Istio 1.28+].
-- Mesh-wide only; no per-namespace or per-gateway PQC toggle besides separate control planes.
+- No ML-DSA certificate support for the mesh CA or workloads (as of 2026-12).
+- Enforcement is mesh-wide only; no per-namespace toggle besides separate control planes.
 - Not available on FIPS-mode OpenShift. Upstream FIPS builds are [UNVERIFIED].
 
 ## Sources
 
+- Istio PQC update (2026-12-09): https://istio.io/latest/blog/2026/pqc-update/
+- Istio 1.32.2 release notes (2026-12-17): https://istio.io/latest/news/releases/1.32.x/announcing-1.32.2/
+- `COMPLIANCE_POLICY` reference: https://istio.io/latest/docs/reference/commands/pilot-discovery/
 - Istio 1.27.0 change notes (Security: PQC option for `COMPLIANCE_POLICY`): https://istio.io/latest/news/releases/1.27.x/announcing-1.27/change-notes/ (fetched 2026-12-05)
 - Istio 1.26.0 change notes (no PQC entry): https://istio.io/latest/news/releases/1.26.x/announcing-1.26/change-notes/ (fetched 2026-12-04)
 - Red Hat OpenShift Service Mesh 3.3, "Post-quantum cryptography": https://docs.redhat.com/en/documentation/red_hat_openshift_service_mesh/3.3/html/installing/ossm-pqc-install (fetched 2026-12-04)
