@@ -141,7 +141,7 @@ Read `references/encryption.md` for storage and transport encryption, PQ status,
 
 | Version | Reference | What's version-specific |
 |---|---|---|
-| ONTAP 9.14.1 | `references/versions/9.14.md` | Full support ends 2027-01-31; WAFL reserve reduction for FAS, ONTAP Select KVM reinstatement, multi-admin verification enhancements |
+| ONTAP 9.14.1 | `references/versions/9.14.md` | Full support ends 2027-01-31; WAFL reserve reduction for FAS, ONTAP Select KVM reinstatement, OAuth 2.0 for the REST API, S3 on MetroCluster |
 | ONTAP 9.15.1 | `references/versions/9.15.md` | SnapMirror active sync symmetric active/active, FlexCache write-back, ONTAP Select cluster expansion |
 | ONTAP 9.16.1 | `references/versions/9.16.md` | ARP/AI ransomware detection with no learning period, NVMe namespace space deallocation, IPsec hardware offload |
 | ONTAP 9.17.1 | `references/versions/9.17.md` | JIT privilege elevation, Microsoft Entra as SAML IdP, ONTAP Cloud Mediator, ARP/AI for SAN volumes |
