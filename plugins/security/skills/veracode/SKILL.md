@@ -8,10 +8,12 @@ license: MIT
 
 This skill covers the Veracode application security platform. Veracode is distinguished by its binary and bytecode analysis approach — it analyzes compiled artifacts rather than source code, eliminating build environment dependencies and providing deeper analysis of compiled code behavior.
 
+**Current packaging (as of December 2026):** Veracode static analysis (Upload and Scan / Policy Scan, Pipeline Scan, IDE scanning), SCA (agent-based and upload), DAST (DAST Essentials and DAST Enterprise mode), Veracode Fix, and Veracode Risk Manager (application security posture management, from the Longbow acquisition). Veracode also acquired Phylum's technology to strengthen SCA. Confirm licensed modules and release changes on https://docs.veracode.com/updates.
+
 ## How to Approach Tasks
 
 1. **Identify the scan type:**
-   - **Policy Scan** (formerly Static Analysis) — Full depth, used for compliance gates and release approval
+   - **Policy Scan** (Upload and Scan) — Full depth, used for compliance gates and release approval
    - **Pipeline Scan** — Fast, lightweight, used in CI/CD PRs
    - **SCA (Software Composition Analysis)** — Open source vulnerability and license scanning
    - **DAST** — Dynamic Application Security Testing
@@ -99,8 +101,7 @@ Policies are assigned at the application profile level. Multiple applications ca
 ### Upload and Scan (Veracode XML API)
 
 ```bash
-# Using Veracode API wrapper (Python)
-pip install veracode-api-signing
+# Java API wrapper (for Python REST calls, `pip install veracode-api-signing`)
 
 # Upload artifact
 java -jar VeracodeJavaAPI.jar \
@@ -129,8 +130,8 @@ Pipeline Scan is designed for CI/CD integration. Key differences from Policy Sca
 | Aspect | Policy Scan | Pipeline Scan |
 |---|---|---|
 | Speed | 30min - 2hrs | 1-10 min |
-| Depth | Full | Limited (no taint beyond function boundary) |
-| Artifact size limit | Up to 5GB | 200MB |
+| Depth | Full | Faster, developer-oriented subset of the workflow |
+| Artifact size limit | Larger | 200MB (verify against current docs) |
 | Purpose | Compliance gate, release approval | Developer feedback, PR gate |
 | Result format | Veracode platform UI + XML | JSON |
 | Baseline comparison | Yes | Yes (via baseline file) |
@@ -166,28 +167,30 @@ The baseline file records existing findings so the pipeline only fails on NEW is
 ```bash
 # Generate baseline from current findings (run once on main branch)
 java -jar pipeline-scan.jar \
+  --veracode_api_id $VERACODE_API_ID --veracode_api_key $VERACODE_API_KEY \
   --file ./target/myapp.jar \
   --json_output_file baseline.json
 
 # Commit baseline.json to repository
 
-# In feature branch CI: compare against baseline
+# In feature branch CI: compare against baseline (only new findings fail)
 java -jar pipeline-scan.jar \
+  --veracode_api_id $VERACODE_API_ID --veracode_api_key $VERACODE_API_KEY \
   --file ./target/myapp.jar \
-  --baseline_file baseline.json  # Only new findings cause failure
+  --baseline_file baseline.json
 ```
 
 ### GitHub Actions
 
 ```yaml
 - name: Veracode Pipeline Scan
-  uses: veracode/Veracode-pipeline-scan-action@v1
+  uses: veracode/Veracode-pipeline-scan-action@v1.0.25   # pin to a full commit SHA in production
   with:
     vid: ${{ secrets.VERACODE_API_ID }}
     vkey: ${{ secrets.VERACODE_API_KEY }}
     file: ./target/myapp.jar
     fail_build: true
-    severity: "Very High, High"
+    fail_on_severity: "Very High, High"
     baseline_file: baseline.json
 ```
 
@@ -203,23 +206,11 @@ Veracode Fix uses AI to generate code patches for discovered vulnerabilities.
 3. AI generates a code patch (in the same language/framework)
 4. Developer reviews and applies the fix
 
-**Supported languages:** Java, JavaScript, Python, TypeScript, C#, PHP, Go, Kotlin, Scala.
+**Coverage:** Fix supports a specific set of languages and CWEs that changes over time; check https://docs.veracode.com/r/About_Veracode_Fix before relying on it.
 
-**Fix quality:** Context-aware fixes that use your existing code patterns. Better quality than generic examples because the AI sees the actual data flow, not just the vulnerable line.
+**Fix quality:** Fixes are generated from the finding's data flow, so review them like any other patch.
 
-**Usage:**
-```bash
-# Veracode CLI with fix generation
-veracode fix --help
-
-# Generate fixes for high severity findings
-veracode fix \
-  --file results.json \
-  --severity "Very High,High" \
-  --output-dir ./fixes
-```
-
-Fixes are also available in the Veracode platform UI — click a finding, view the "Fix" tab for the AI-generated patch.
+**Usage:** Fix is available in the IDE, the Veracode CLI (`veracode fix --help` for current options) and the `veracode/veracode-fix` GitHub Action. The action consumes Pipeline Scan results; run that scan with `--esd true`.
 
 ---
 
@@ -230,16 +221,16 @@ Veracode SCA (acquired from SourceClear) provides open source vulnerability scan
 **Scan modes:**
 - **Agent-based:** Install Veracode SCA agent, runs during build
 - **Upload-based:** Embedded in Policy Scan (analyzes dependencies in uploaded artifacts)
-- **Repository scanning:** Connect to GitHub/GitLab for automatic scanning
+- **GitHub Action:** `veracode/veracode-sca@v2` runs the agent-based scan and can open issues
 
 ```bash
-# Agent-based scan
+# Agent-based scan in CI (needs SRCCLR_API_TOKEN). Review the vendor script before piping it to a shell.
 curl -sSL https://download.sourceclear.com/ci.sh | bash
 
 # Maven integration
 mvn com.srcclr:srcclr-maven-plugin:scan
 
-# NPM
+# Scan a remote repository
 srcclr scan --url https://github.com/my-org/my-repo
 ```
 
@@ -256,21 +247,11 @@ srcclr scan --url https://github.com/my-org/my-repo
 
 Veracode DAST performs dynamic testing against running applications.
 
-**DAST Essentials:** Simplified automated scanning for basic coverage.
-**DAST Enterprise:** Full-featured with API scanning, authenticated scan, CI/CD integration.
+- **DAST Essentials:** streamlined scanning of web applications and APIs.
+- **DAST Enterprise mode:** the fuller workflow for larger programs.
+- Older "Dynamic Analysis" material may not match the current DAST product; check https://docs.veracode.com/updates/r/c_all_was.
 
-```yaml
-# Veracode DAST configuration
-target_url: https://test.example.com
-auth_configuration:
-  type: form_based
-  username: testuser
-  password: testpass
-  login_url: https://test.example.com/login
-scan_configuration:
-  scan_type: quick
-  fail_on_severity: high
-```
+Configure targets and authentication through the Veracode Platform or its documented APIs; follow https://docs.veracode.com/r/DAST_quickstart.
 
 ---
 
@@ -315,8 +296,8 @@ Veracode is used extensively for regulatory compliance:
 - For .NET: include all referenced DLLs in the upload ZIP
 
 **Pipeline scan timing out:**
-- Artifact over 200MB: use upload compression or split into components
-- Network timeout: use `--timeout` parameter, increase default 60-minute timeout
+- Artifact over the Pipeline Scan size limit: reduce the package or use Upload and Scan
+- `--timeout` is in minutes; 60 is both the default and the maximum
 
 **Policy "Did Not Pass" with no new findings:**
 - Check scan frequency requirement in policy (must scan within N days)
@@ -328,8 +309,8 @@ Veracode is used extensively for regulatory compliance:
 ## Official Vendor Sources
 Cite and fetch only these domains for Veracode; anything else needs owner vetting.
 - Vendor: Veracode
-- Domains: `docs.veracode.com`, `veracode.com`
-- Key pages: https://docs.veracode.com/r/Customer_managed_encryption_key_CMEK, https://docs.veracode.com/r/c_data_retention
+- Domains: `docs.veracode.com`, `veracode.com`, `github.com/veracode`
+- Key pages: https://docs.veracode.com/r/Customer_managed_encryption_key_CMEK, https://docs.veracode.com/r/c_data_retention, https://docs.veracode.com/updates, https://docs.veracode.com/r/Pipeline_Scan, https://github.com/veracode/Veracode-pipeline-scan-action, https://www.veracode.com/blog/innovating-secure-software-supply-chains-veracode-acquires-phylum/, https://www.veracode.com/blog/introducing-veracode-risk-manager-new-chapter-aspm-built-scale/
 
 ## Post-Quantum Cryptography (PQC)
 

@@ -4,15 +4,9 @@
 
 ### Node Types
 
-**All-Flash nodes (C2700):**
-- NVMe SSDs for metadata and hot data
-- High-capacity NVMe for backup data
-- Optimized for latency-sensitive workloads
-
-**Hybrid nodes (C3000/C5000):**
-- SSDs for metadata cache
-- High-density HDDs for backup data
-- Most common deployment type
+**All-flash and hybrid nodes:**
+- Flash for metadata and hot data; hybrid models add HDD capacity
+- Platform models (Cohesity and OEM hardware) change; take them from the current hardware specifications
 
 **Virtual Edition (VE):**
 - Software-only deployment on existing VMware vSphere or KVM
@@ -22,7 +16,7 @@
 ### Cluster Scaling
 
 - Minimum: 3 nodes
-- Maximum: 16 nodes per cluster
+- Maximum cluster size depends on platform and release; check the sizing documentation
 - Scale-out: Add nodes online; data automatically rebalances across new nodes
 - Geographic distribution: Multiple clusters linked via Helios (not stretched cluster)
 
@@ -81,7 +75,9 @@ DataLock is implemented at the SpanFS level:
    - `worm_expiry = [timestamp]`
 2. SpanFS's delete/modify operations check `worm_locked` before proceeding
 3. If `worm_locked = true` and current time < `worm_expiry`, the operation is rejected at the filesystem level
-4. The `worm_locked` flag cannot be cleared by any software; only hardware end-of-life (cluster factory reset) would clear it, and Compliance mode requires additional hardware attestation
+4. In Compliance mode no cluster role can remove the lock before expiry
+
+The field names above are illustrative, not an API.
 
 **Compliance mode vs. Enterprise mode:**
 
@@ -98,7 +94,7 @@ DataLock is implemented at the SpanFS level:
 
 ### Infrastructure
 
-FortKnox is hosted on AWS infrastructure managed by Cohesity:
+FortKnox is hosted on cloud infrastructure managed by Cohesity. The details below describe an AWS-hosted vault; confirm provider, region and key options for the tenant:
 - Multi-region availability (customer selects preferred region)
 - AWS S3 with Object Lock compliance mode for data storage
 - Cohesity-managed encryption keys (or customer-managed via KMS integration)
@@ -157,17 +153,18 @@ When a FortKnox recovery is initiated to the IRE:
 - YARA rules: Customer-uploaded via Helios
 - Execution: On-cluster; mounts snapshot read-only, runs scan
 
-### DataHawk API
+### REST API
 
-DataHawk operations accessible via Cohesity Helios REST API and Cohesity v2 API:
+The v2 API is served under `/v2`. Paths present in Cohesity's official Python SDK (https://github.com/cohesity/cohesity_sdk):
 
 ```
-GET /v2/data-protect/security/anomalies -- List detected anomalies
-GET /v2/data-protect/security/anomalies/{id} -- Anomaly details
-POST /v2/data-protect/security/scans -- Create CyberScan job
-GET /v2/data-protect/security/scans/{id}/results -- Scan results
-GET /v2/data-protection/classifications -- Classification scan results
+GET /v2/data-protect/protection-groups -- Protection groups (cluster)
+GET /v2/data-protect/protection-groups/{id}/runs -- Job runs (cluster)
+GET /v2/data-protect/policies -- Protection policies (cluster)
+GET /v2/mcm/security/anomalies -- Detected anomalies (Helios)
 ```
+
+PowerShell module: `Cohesity.PowerShell` / `Cohesity.PowerShell.Core` (https://github.com/cohesity/cohesity-powershell-module).
 
 ---
 

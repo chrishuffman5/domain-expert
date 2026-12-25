@@ -76,7 +76,7 @@ Port scan: Include database ports (1433, 1521, 3306, 5432, 27017)
 - Use Tenable's PAM integration (CyberArk, Delinea, HashiCorp Vault) for automatic rotation
 - PAM integration: Tenable checks out credentials at scan time, returns them after
 
-**Credentials in Tenable.io:**
+**Credentials in Tenable Vulnerability Management:**
 - Create shared credentials (usable across multiple scan policies)
 - Scope credentials to specific scan targets or subnets
 - Never use domain admin or root for scanning -- create dedicated accounts
@@ -160,15 +160,10 @@ chmod 600 /home/nessus/.ssh/authorized_keys
 chown -R nessus:nessus /home/nessus/.ssh
 ```
 
-**Sudo configuration (least privilege approach):**
-```bash
-# /etc/sudoers.d/nessus
-# Allow only specific commands needed for vulnerability scanning
-nessus ALL=(ALL) NOPASSWD: /bin/cat, /usr/bin/cat, /bin/ls, /usr/bin/dpkg, \
-  /usr/bin/rpm, /bin/netstat, /usr/bin/netstat, /sbin/ifconfig, \
-  /usr/sbin/lspci, /usr/bin/find, /usr/sbin/dmidecode
-```
-Note: Full sudo NOPASSWD is simpler but less secure. Use the minimal set for compliance-sensitive environments.
+**Sudo configuration:**
+- Grant the scan account only key-based SSH login and audit its use.
+- Do not treat a sudo command allow-list that includes tools such as `find` as least privilege: `find -exec` runs arbitrary commands as root.
+- Confirm the escalation rights Tenable requires for the checks you run in Tenable's credentialed-scan documentation before restricting sudo; restricted rights can silently reduce detection.
 
 ## Compliance Auditing
 
@@ -191,14 +186,7 @@ Note: Full sudo NOPASSWD is simpler but less secure. Use the minimal set for com
 5. Rescan to verify -- close findings
 6. Track over time with Tenable dashboards
 
-**Key benchmarks available in Tenable:**
-- CIS Windows Server 2016/2019/2022
-- CIS Ubuntu Linux 20.04/22.04
-- CIS Red Hat Enterprise Linux 7/8/9
-- CIS Microsoft SQL Server 2016/2017/2019
-- CIS AWS Foundations
-- CIS Docker
-- CIS Kubernetes
+Benchmark coverage changes with operating system releases. Check the Tenable audit file catalogue for the exact CIS version matching each target before building a policy.
 
 ### DISA STIG Scanning
 
@@ -253,7 +241,7 @@ Write custom compliance checks for organization-specific requirements:
 - Compare AES against industry benchmark (Tenable provides peer comparison)
 
 **ACR tuning:**
-- Assign business context tags to assets in Tenable.io
+- Assign business context tags to assets in Tenable Vulnerability Management
 - Tag: `internet-facing`, `critical-data`, `tier-1`, `pci-scope`
 - Tenable uses tags to adjust ACR automatically
 - Manual ACR override available for assets where auto-detection is wrong
@@ -284,7 +272,7 @@ Tenable One maps how an attacker could compromise an asset:
 
 **Tenable + ServiceNow Vulnerability Response:**
 1. Install Tenable plugin in ServiceNow App Store
-2. Configure Tenable.io API credentials in ServiceNow
+2. Configure Tenable Vulnerability Management API credentials in ServiceNow
 3. Map Tenable asset tags to ServiceNow CI attributes
 4. Configure sync schedule and severity filters
 5. Findings automatically create Vulnerability Items in ServiceNow VR module
@@ -298,7 +286,7 @@ Tenable One maps how an attacker could compromise an asset:
 
 ## Reporting
 
-### Built-in Tenable.io Reports
+### Built-in Tenable Vulnerability Management Reports
 
 - **Executive Report** -- High-level risk posture, trend analysis
 - **Vulnerability Report** -- Detailed findings with remediation guidance
@@ -307,7 +295,7 @@ Tenable One maps how an attacker could compromise an asset:
 
 ### Custom Dashboards
 
-Tenable.io dashboard builder:
+Tenable Vulnerability Management dashboard builder:
 - Drag-and-drop widget library
 - Filters by asset tag, severity, plugin family, scan policy
 - Share dashboards with stakeholders (read-only access)
@@ -323,6 +311,7 @@ Tenable.io dashboard builder:
 
 Export findings to external platforms:
 ```python
+from datetime import datetime, timedelta
 from tenable.io import TenableIO
 
 tio = TenableIO('ACCESS_KEY', 'SECRET_KEY')
@@ -330,12 +319,12 @@ tio = TenableIO('ACCESS_KEY', 'SECRET_KEY')
 # Export vulnerabilities with filters
 vulns = tio.exports.vulns(
     severity=['critical', 'high'],
-    state=['open', 'reopened'],
+    state=['OPEN', 'REOPENED'],
     last_found=datetime.now() - timedelta(days=7)
 )
 
 for vuln in vulns:
     print(f"{vuln['asset']['hostname']}: {vuln['plugin']['name']} "
-          f"(CVSS: {vuln['plugin']['cvss_base_score']}, "
-          f"VPR: {vuln['plugin']['vpr']['score']})")
+          f"(CVSS: {vuln['plugin'].get('cvss_base_score')}, "
+          f"VPR: {vuln['plugin'].get('vpr', {}).get('score')})")
 ```

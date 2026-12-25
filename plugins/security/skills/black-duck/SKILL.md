@@ -1,12 +1,14 @@
 ---
 name: black-duck
-description: "Expert agent for Black Duck (Synopsys) SCA. Covers binary analysis, SOUP lists for medical device compliance, export control, BDBA (binary analysis), Detect CLI, SBOM generation, and enterprise license compliance. WHEN: \"Black Duck\", \"Synopsys Black Duck\", \"BDBA\", \"Black Duck binary analysis\", \"SOUP list\", \"Black Duck Detect\", \"Black Duck Hub\", \"Synopsys SCA\"."
+description: "Expert agent for Black Duck SCA (Black Duck Software, formerly part of Synopsys). Covers binary analysis, SOUP lists for medical device compliance, export control, BDBA (binary analysis), Detect CLI, SBOM generation, and enterprise license compliance. WHEN: \"Black Duck\", \"Synopsys Black Duck\", \"BDBA\", \"Black Duck binary analysis\", \"SOUP list\", \"Black Duck Detect\", \"Black Duck Hub\", \"Synopsys SCA\"."
 license: MIT
 ---
 
-# Black Duck (Synopsys)
+# Black Duck
 
-This skill covers Black Duck, Synopsys's enterprise Software Composition Analysis platform. Black Duck is distinguished by its binary analysis capability — scanning compiled code when source is unavailable — and its use in regulated industries (medical devices, aerospace, automotive) where SOUP (Software of Unknown Provenance) documentation is required.
+This skill covers Black Duck SCA, the enterprise Software Composition Analysis platform from Black Duck Software, Inc. (the former Synopsys Software Integrity Group, independent of Synopsys since October 2024). Black Duck is distinguished by its binary analysis capability — scanning compiled code when source is unavailable — and its use in regulated industries (medical devices, aerospace, automotive) where SOUP (Software of Unknown Provenance) documentation is required.
+
+**Current releases (as of December 2026):** Black Duck SCA 2026.11.0 (server). Detect (CLI) 12.2.0, script `detect12.sh`, served from `detect.blackduck.com`; artifacts come from `repo.blackduck.com`. The `detect.synopsys.com` and `sig-repo.synopsys.com` hosts are retired or deprecated: replace them in pipelines and firewall allow lists. Detect 12 deprecates Java below 17 and Docker Inspector; both are slated for removal in 13.0.0. The CI action is `blackduck-inc/black-duck-security-scan` (v2.x).
 
 ## How to Approach Tasks
 
@@ -15,7 +17,7 @@ This skill covers Black Duck, Synopsys's enterprise Software Composition Analysi
    - **Binary analysis (BDBA)** -- Black Duck Binary Analysis for compiled artifacts
    - **Snippet analysis** -- Detecting copied open-source code fragments in custom code
 2. **Identify the compliance context** -- Medical device (SOUP), export control, automotive (AUTOSAR), or general enterprise SCA.
-3. **Identify the tool component** -- Black Duck Hub (server), Detect (CLI), BDBA (binary analysis), or SCA via Coverity+Black Duck integration.
+3. **Identify the tool component** -- Black Duck Hub (server), Detect (CLI), BDBA (binary analysis), or the Black Duck Security Scan CI integrations.
 
 ## Black Duck Platform Overview
 
@@ -36,15 +38,14 @@ Detect is the primary CLI tool for Black Duck scanning. It integrates with packa
 ### Installation
 
 ```bash
-# Download latest Detect
-bash <(curl -s -L https://detect.synopsys.com/detect9.sh)
-
-# Or download directly
-curl -LO https://detect.synopsys.com/detect9.sh
+# Run the latest Detect 12.x (detect.sh without a version follows new majors)
+bash <(curl -s -L https://detect.blackduck.com/detect12.sh)
 
 # PowerShell (Windows)
-powershell "[Net.ServicePointManager]::SecurityProtocol = 'tls12'; irm https://detect.synopsys.com/detect9.ps1?$(Get-Random) | iex; detect"
+powershell "[Net.ServicePointManager]::SecurityProtocol = 'tls12'; irm https://detect.blackduck.com/detect12.ps1?$(Get-Random) | iex; detect"
 ```
+
+The examples below assume the script was saved locally as `detect.sh`.
 
 ### Basic Scan
 
@@ -190,8 +191,9 @@ bash detect.sh \
   --blackduck.api.token=$BLACK_DUCK_TOKEN \
   --detect.project.name="Medical Device Software" \
   --detect.project.version.name="1.0.0" \
-  --detect.notices.report=true \          # Full license text (attribution)
-  --detect.risk.report.pdf=true           # Risk report with CVEs
+  --detect.notices.report=true \
+  --detect.risk.report.pdf=true
+# notices report: license text for attribution; risk report: CVEs
 ```
 
 The combination of notices report + risk report provides:
@@ -307,7 +309,7 @@ stage('Black Duck Scan') {
 ```yaml
 - name: Black Duck Detect
   run: |
-    bash <(curl -s -L https://detect.synopsys.com/detect9.sh) \
+    bash <(curl -s -L https://detect.blackduck.com/detect12.sh) \
       --blackduck.url=${{ vars.BLACK_DUCK_URL }} \
       --blackduck.api.token=${{ secrets.BLACK_DUCK_TOKEN }} \
       --detect.project.name=${{ github.repository }} \
@@ -315,21 +317,19 @@ stage('Black Duck Scan') {
       --detect.policy.check.fail.on.severities=MAJOR,CRITICAL
 ```
 
-### Synopsys Bridge (CI Plugin)
+### Black Duck Security Scan (GitHub Action)
 
-The Synopsys Bridge provides a unified plugin for multiple Synopsys products:
+The `blackduck-inc/black-duck-security-scan` action runs Black Duck SCA (and other Black Duck products). It replaces the Synopsys-branded action.
 
 ```yaml
-# GitHub Actions with Synopsys Bridge
-- name: Synopsys Bridge
-  uses: synopsys-sig/synopsys-action@v1
+- name: Black Duck SCA
+  uses: blackduck-inc/black-duck-security-scan@v2   # pin to a full commit SHA in production
   with:
-    bridge_download_version: latest
-    blackduck_url: ${{ vars.BLACKDUCK_URL }}
-    blackduck_apiToken: ${{ secrets.BLACKDUCK_API_TOKEN }}
-    blackduck_scan_full: true
-    blackduck_automation_fixpr: true    # Auto-create fix PRs
-    blackduck_failure_severities: CRITICAL,MAJOR
+    blackducksca_url: ${{ vars.BLACKDUCKSCA_URL }}
+    blackducksca_token: ${{ secrets.BLACKDUCKSCA_TOKEN }}
+    blackducksca_scan_full: true
+    blackducksca_fixpr_enabled: true
+    blackducksca_scan_failure_severities: 'CRITICAL,MAJOR'
 ```
 
 ---
@@ -384,8 +384,8 @@ bash detect.sh \
 ## Official Vendor Sources
 Cite and fetch only these domains for Black Duck; anything else needs owner vetting.
 - Vendor: Black Duck Software
-- Domains: `docs.blackduck.com`, `blackduck.com`
-- Key pages: https://docs.blackduck.com/r/blackduck/2024.10/black-duck-documentation/configuring-secrets-encryption-in-black-duck.html, https://docs.blackduck.com/r/blackduck/latest/black-duck-documentation/network-requirements.html
+- Domains: `docs.blackduck.com`, `blackduck.com`, `news.blackduck.com`, `github.com/blackducksoftware`, `github.com/blackduck-inc`
+- Key pages: https://docs.blackduck.com/r/blackduck/2024.10/black-duck-documentation/configuring-secrets-encryption-in-black-duck.html, https://docs.blackduck.com/r/blackduck/latest/black-duck-documentation/network-requirements.html, https://news.blackduck.com/2024-10-01-Introducing-Black-Duck-Software-The-Leader-in-Application-Security-Has-a-New-Name, https://github.com/blackducksoftware/detect, https://github.com/blackducksoftware/hub, https://github.com/blackduck-inc/black-duck-security-scan
 
 ## Post-Quantum Cryptography (PQC)
 

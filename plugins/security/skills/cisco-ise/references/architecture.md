@@ -29,14 +29,14 @@ In a distributed ISE deployment, different node types handle different functions
 - **Role:** Runtime authentication and authorization
 - **Functions:** Process RADIUS requests, serve guest portals, profiling, posture, pxGrid
 - **HA:** Multiple PSNs load-balanced via RADIUS server groups on network devices
-- **Scaling:** Scale out by adding PSNs; no hard limit (licensed by node count)
+- **Scaling:** Scale out by adding PSNs; node limits depend on the appliance/VM size and deployment model (each virtual node needs a VM licence; subscriptions count active endpoints)
 - **Deployment:** PSNs should be distributed geographically close to authenticating devices
 
 **Key principle:** PSNs are stateless with respect to policy. Policy is replicated from PAN. PSNs can be added/removed without service disruption.
 
-### pxGrid Controller (built into PAN in ISE 3.x)
+### pxGrid
 
-In ISE 3.x, the pxGrid controller function is integrated into the PAN nodes. In ISE 2.x, pxGrid was a separate node role.
+pxGrid is a service enabled on deployment nodes (alongside Session, Profiler, SXP, Device Admin, PassiveID, TC-NAC and pxGrid Cloud), not a function fixed to the PAN. Source: https://github.com/CiscoISE/ciscoisesdk (node deployment API).
 
 ## Distributed Deployment Architecture
 
@@ -76,15 +76,9 @@ Regional Site C:
 
 **PSN placement principle:** Network devices should authenticate to a PSN with low latency (< 100ms round trip). Place PSNs near authenticating devices, especially for large remote sites.
 
-### Node Sizing Guidelines
+### Node Sizing
 
-| Role | Small (< 20K) | Medium (< 100K) | Large (100K+) |
-|---|---|---|---|
-| PAN | 4 vCPU / 16GB | 8 vCPU / 32GB | 16 vCPU / 64GB |
-| MnT | 4 vCPU / 16GB / 600GB | 8 vCPU / 32GB / 1.2TB | 16 vCPU / 64GB / 3.2TB |
-| PSN | 4 vCPU / 16GB | 8 vCPU / 32GB | 16 vCPU / 64GB |
-
-**Note:** These are minimums. Production deployments should always exceed minimum requirements by 20-30% headroom.
+Size from the performance and scale figures and VM resource requirements for the exact release, in the Cisco ISE Installation Guide and scale guide: https://www.cisco.com/c/en/us/td/docs/security/ise/3-5/install_guide/b_ise_Installation_Guide_35.pdf . Do not size from generic vCPU/RAM rules of thumb. Current SNS appliances for 3.5 are the SNS 3815, 3855 and 3895.
 
 ## RADIUS Architecture
 
@@ -192,7 +186,7 @@ TrustSec provides SGT (Security Group Tag)-based segmentation without requiring 
 - Used when inline tagging is not available
 
 **pxGrid SGT distribution:**
-- Firewalls (Firepower, Palo Alto) receive SGT-to-IP bindings via pxGrid
+- Firewalls (Cisco Secure Firewall, Palo Alto) receive SGT-to-IP bindings via pxGrid
 - Apply firewall rules based on SGT rather than IP addresses
 - Rules remain valid even when IPs change (laptop moves, DHCP refresh)
 
@@ -212,7 +206,7 @@ IoT        | Corporate       | Deny All
 
 ## pxGrid Architecture
 
-### pxGrid in ISE 3.x
+### pxGrid Data Sharing
 
 pxGrid is the platform for bi-directional sharing of contextual data:
 
@@ -292,7 +286,7 @@ ISE joins the AD domain for user and computer authentication lookups.
 - Ports: TCP/389 (LDAP), TCP/636 (LDAPS), TCP/3268 (GC), UDP+TCP/88 (Kerberos), TCP/135 (RPC endpoint mapper)
 
 **Multiple AD forests/domains:**
-- ISE supports joins to multiple AD forests (up to 50 in ISE 3.x)
+- ISE supports multiple AD join points (check the scale guide for the limit)
 - Configure trust relationships at AD level; ISE follows the trusts
 - Multi-domain search: ISE can search all joined domains for a user
 

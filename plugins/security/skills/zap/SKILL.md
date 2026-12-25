@@ -6,7 +6,9 @@ license: MIT
 
 # OWASP ZAP
 
-This skill covers OWASP ZAP (Zed Attack Proxy), the world's most widely used open-source web security scanner. ZAP is maintained by the ZAP core team and supported by the open-source community. It is licensed under Apache 2.0.
+This skill covers ZAP (Zed Attack Proxy), an open-source web security scanner now branded "ZAP by Checkmarx". It is still widely called OWASP ZAP, but it left OWASP in 2023. Checkmarx has partnered with the project since September 2024 and employs three core team members full time. ZAP remains Apache 2.0.
+
+**Current release (as of December 2026):** ZAP 2.17.1 (November 29, 2026), a security release that updates the JRE bundled on macOS (CVE-2026-114938) and is the first with signed Windows and macOS packages. Windows and Linux need Java 17 or later; patch that Java runtime too. The HUD is no longer under active development. The Client Spider is now the recommended crawler for modern apps.
 
 ## How to Approach Tasks
 
@@ -43,20 +45,22 @@ This skill covers OWASP ZAP (Zed Attack Proxy), the world's most widely used ope
 - Combines active scan with schema-aware testing
 - Best coverage for API-centric applications
 
-### Spider vs. AJAX Spider
+### Spiders
 
 **Traditional Spider:**
 - Follows HTML links, form actions
 - Fast and lightweight
 - Limited coverage for JavaScript-heavy applications
 
-**AJAX Spider:**
-- Uses a real browser (Chromium or Firefox via Selenium/Playwright)
-- Executes JavaScript, discovers dynamically rendered content
-- Slower but necessary for SPAs (React, Angular, Vue)
-- Requires a browser to be available
+**Client Spider (recommended for JavaScript-heavy apps):**
+- Drives a real browser with the ZAP browser extension and builds the Client Map
+- Finds more and scales better than the AJAX Spider
+- AF job `spiderClient`; packaged scans: `-j --client-spider`
 
-Use both for maximum coverage.
+**AJAX Spider:**
+- Older Crawljax-based browser spider (AF job `spiderAjax`), still available but no longer recommended
+
+Run the traditional spider as well; it often finds a different set of endpoints.
 
 ---
 
@@ -66,7 +70,9 @@ ZAP Docker images are the standard way to use ZAP in CI/CD pipelines:
 
 ```bash
 # Pull latest stable image
-docker pull ghcr.io/zaproxy/zaproxy:stable
+docker pull ghcr.io/zaproxy/zaproxy:stable   # Docker Hub equivalent: zaproxy/zap-stable
+# Other tags: weekly, nightly, bare (no packaged scan scripts).
+# stable is rebuilt monthly with updated base image and add-ons.
 
 # Baseline scan (passive only)
 docker run --rm -v $(pwd):/zap/wrk ghcr.io/zaproxy/zaproxy:stable \
@@ -97,7 +103,8 @@ docker run --rm -v $(pwd):/zap/wrk ghcr.io/zaproxy/zaproxy:stable \
 - `-J` JSON report output file
 - `-x` XML report output file
 - `-I` Informational (don't fail on alerts)
-- `-l` Alert level to fail on: PASS, IGNORE, WARN, FAIL (default: WARN)
+- `-l` Minimum level to show: PASS, IGNORE, INFO, WARN, FAIL
+- `-j` Also run a browser-based spider (`--client-spider` or `--ajax-spider` to choose)
 - `-c` Config file (rules configuration)
 - `-z` Additional ZAP command line options
 - `-d` Enable debug logging
@@ -123,11 +130,10 @@ env:
       excludePaths:
         - "https://app.example.com/logout.*"
       authentication:
-        method: "form"
+        method: "browser"      # recommended; heuristics find the login fields
         parameters:
           loginPageUrl: "https://app.example.com/login"
-          loginRequestData: "username={%username%}&password={%password%}"
-          loginPageWait: 2
+          loginPageWait: 5     # seconds after submitting
         verification:
           method: "response"
           loggedInRegex: "\\QWelcome\\E"
@@ -155,9 +161,9 @@ jobs:
       context: "My Application"
       user: "test-user"
       maxDuration: 5       # minutes
-      maxCrawlDepth: 10
+      maxDepth: 10
 
-  - type: ajaxSpider
+  - type: spiderClient
     parameters:
       context: "My Application"
       user: "test-user"
@@ -184,13 +190,13 @@ jobs:
       - high
       - medium
       - low
-      - informational
+      - info
 ```
 
 ### Running the Automation Framework
 
 ```bash
-# Desktop GUI
+# Local install, no GUI
 zap.sh -cmd -autorun zap-automation-plan.yaml
 
 # Docker
@@ -210,26 +216,29 @@ DAST_PASSWORD=secret docker run --rm \
 | Job Type | Purpose |
 |---|---|
 | `spider` | Traditional link-following spider |
-| `ajaxSpider` | JavaScript-aware browser spider |
+| `spiderClient` | Client Spider (recommended for modern apps) |
+| `spiderAjax` | AJAX Spider |
 | `passiveScan-config` | Configure passive scan rules |
 | `passiveScan-wait` | Wait for passive scanning to complete |
 | `activeScan` | Run active vulnerability scan |
-| `activeScan-config` | Configure active scan policies |
-| `openapi` | Import OpenAPI/Swagger definition |
-| `graphql` | Import GraphQL schema |
-| `soap` | Import WSDL |
+| `activeScan-config` | Configure the active scanner |
+| `activeScan-policy` | Define an active scan policy |
+| `openapi` / `graphql` / `soap` / `postman` | Import API definitions |
+| `import` / `export` | Import or export messages and the Sites tree |
+| `replacer`, `alertFilter` | Modify traffic; filter or re-rate alerts |
 | `report` | Generate report |
-| `outputSummary` | Print summary to stdout |
 | `requestor` | Send specific HTTP requests |
-| `script` | Run ZAP scripts (JavaScript, Python, etc.) |
-| `delay` | Wait for specified duration |
-| `exitStatus` | Control exit code behavior |
+| `script` | Run ZAP scripts |
+| `delay` | Wait for a time or condition |
+| `exitStatus` | Set exit code from scan results |
+
+The `addOns` job is deprecated and does nothing; use `-addoninstall` / `-addonupdate` on the command line. The framework exits 0 (clean), 1 (error) or 2 (warnings).
 
 ---
 
 ## Authentication Configuration
 
-ZAP supports multiple authentication methods. Configure under Context → Authentication.
+Methods in the Automation Framework: `manual`, `http`, `form`, `json`, `script`, `autodetect`, `browser`, `client`. Prefer `browser`; when its heuristics fail, record the login and use `client` script authentication. The Authentication Helper add-on also offers OAuth2 authentication and AI-assisted login discovery (needs the LLM Support add-on; page text is sent to the LLM provider). Avoid hand-building request-level authentication unless you must.
 
 ### Form-Based Authentication
 
@@ -238,8 +247,8 @@ authentication:
   method: "form"
   parameters:
     loginPageUrl: "https://app.example.com/login"
-    loginRequestData: "email={%username%}&password={%password%}&_csrf={%csrf%}"
-    loginPageWait: 1
+    loginRequestUrl: "https://app.example.com/login"
+    loginRequestBody: "email={%username%}&password={%password%}"
   verification:
     method: "response"
     loggedInRegex: "\\QDashboard\\E"
@@ -248,14 +257,14 @@ authentication:
 
 ### Bearer Token (Header Injection)
 
-```yaml
-authentication:
-  method: "header"
-  parameters:
-    headerValue: "Authorization: Bearer ${API_TOKEN}"
+For a token you already hold, set environment variables on the ZAP process (not in the plan's `env` section) and use `manual` authentication:
+
+```bash
+export ZAP_AUTH_HEADER_VALUE="Bearer $API_TOKEN"   # header defaults to Authorization
+export ZAP_AUTH_HEADER_SITE="api.example.com"      # limit which sites receive it
 ```
 
-For tokens that need to be obtained dynamically (OAuth), use a script-based authentication:
+With Docker, pass both through with `-e`. For tokens that must be fetched dynamically, use `script` or OAuth2 authentication:
 
 ```yaml
 authentication:
@@ -267,19 +276,18 @@ authentication:
 
 ### Session Management
 
-ZAP needs to know how sessions are maintained (cookies, tokens, headers):
-
 ```yaml
 sessionManagement:
-  method: "cookie"    # cookie | httpAuthSessionManagement | scriptBasedSessionManagement
+  method: "cookie"    # cookie | http | script | headers | autodetect
 ```
 
-For JWT bearer tokens:
+For token-based sessions, header session management avoids a custom script:
+
 ```yaml
 sessionManagement:
-  method: "script"
+  method: "headers"
   parameters:
-    script: "/zap/wrk/jwt-session.js"
+    Authorization: "Bearer {%json:access_token%}"
 ```
 
 ---
@@ -338,19 +346,15 @@ Control which rules fire and at what severity.
 
 ### Rules Configuration File
 
-```yaml
-# zap-rules.tsv (tab-separated)
-# Rule ID    Status    Threshold    Strength
-10016        IGNORE    MEDIUM       DEFAULT   # Web Browser XSS Protection
-10017        IGNORE    MEDIUM       DEFAULT   # Cross-Domain JavaScript Source File Inclusion
-10021        WARN      LOW          DEFAULT   # X-Content-Type-Options Header Missing
-10038        FAIL      HIGH         DEFAULT   # Content Security Policy (CSP) Header Not Set
-40012        FAIL      HIGH         DEFAULT   # Cross Site Scripting (Reflected)
-40014        FAIL      HIGH         DEFAULT   # Cross Site Scripting (Persistent)
-40018        FAIL      HIGH         DEFAULT   # SQL Injection
+```text
+# rules-config.tsv: rule ID <TAB> IGNORE|INFO|WARN|FAIL <TAB> description
+10016	IGNORE	(Web Browser XSS Protection Not Enabled)
+10021	WARN	(X-Content-Type-Options Header Missing)
+10038	FAIL	(Content Security Policy Header Not Set)
+40018	FAIL	(SQL Injection)
 ```
 
-Reference with `-c rules-config.tsv` in the scan command.
+Columns must be tab separated. Generate a full default file with `-g gen.conf`, and reference it with `-c rules-config.tsv`. Thresholds and strengths are set in an Automation Framework plan, not in this file.
 
 ### Common Rules by ID
 
@@ -359,7 +363,7 @@ Reference with `-c rules-config.tsv` in the scan command.
 | 10016 | Web Browser XSS Protection | Passive |
 | 10021 | X-Content-Type-Options | Passive |
 | 10038 | Content Security Policy | Passive |
-| 10039 | X-Frame-Options | Passive |
+| 10020 | Anti-clickjacking Header | Passive |
 | 10054 | Cookie with SameSite Attribute | Passive |
 | 10096 | Timestamp Disclosure | Passive |
 | 40012 | Cross Site Scripting (Reflected) | Active |
@@ -387,7 +391,7 @@ ZAP's functionality is extended via add-ons. Manage via Tools → Marketplace.
 |---|---|
 | Active Scan Rules | Core active scan rules (required) |
 | Passive Scan Rules | Core passive scan rules (required) |
-| AJAX Spider | JavaScript-aware spidering |
+| AJAX Spider | Older browser spider (superseded by the Client Spider) |
 | OpenAPI Support | OpenAPI/Swagger import |
 | GraphQL Support | GraphQL schema import and testing |
 | DOM XSS Active Scan Rule | DOM-based XSS detection |
@@ -396,7 +400,10 @@ ZAP's functionality is extended via add-ons. Manage via Tools → Marketplace.
 | SOAP Support | WSDL import for SOAP services |
 | Technology Detection | Fingerprint web technologies |
 | Selenium Integration | Browser automation |
-| HUD (Heads Up Display) | In-browser security testing overlay |
+| Client Side Integration | Client Spider and Client Map |
+| Authentication Helper | Browser, client script, OAuth2 and AI-assisted authentication |
+| LLM Support / MCP Integration | Connect LLM providers; expose or import MCP servers |
+| OWASP PTK | SAST, IAST and DAST rules run in the browser |
 
 ---
 
@@ -409,9 +416,10 @@ ZAP can run as a daemon with an HTTP API for programmatic control:
 zap.sh -daemon -host 127.0.0.1 -port 8090 -config api.addrs.addr.name=127.0.0.1 -config api.addrs.addr.enabled=true
 
 # Use API via Python client
-pip install python-owasp-zap-v2.4
+pip install zaproxy   # python-owasp-zap-v2.4 was renamed
 
 python3 << 'EOF'
+import time
 from zapv2 import ZAPv2
 zap = ZAPv2(apikey='your-api-key', proxies={'http': 'http://127.0.0.1:8090', 'https': 'http://127.0.0.1:8090'})
 
@@ -442,16 +450,15 @@ EOF
 - Add `loginPageWait` time if the login page loads slowly
 - CSRF tokens: use script-based auth to extract token from login page before submitting
 
-**AJAX Spider not working in Docker:**
-- Headless browser (Chromium) must be available in container
-- Use `ghcr.io/zaproxy/zaproxy:stable` (includes browser) not bare Java image
-- Add `--no-sandbox` Chrome flag in Docker environments
+**Browser-based spider not working in Docker:**
+- Use `ghcr.io/zaproxy/zaproxy:stable` (ships Firefox); `bare` does not include what browser add-ons need
+- Browser add-ons default to headless Firefox (`browserId: firefox-headless`)
 
 **Active scan taking too long:**
 - Set `maxScanDurationInMins` to limit total scan time
 - Set `maxRuleDurationInMins` to limit per-rule time
-- Use `activeScan-config` to enable only critical-severity rules for PR scans
-- Reduce spider depth (`maxCrawlDepth`)
+- Use an `activeScan-policy` job (or `policyDefinition`) to enable only the highest-value rules for PR scans
+- Reduce spider depth (`maxDepth`)
 
 **Too many alerts from false positives:**
 - Create a `rules.tsv` file to IGNORE noisy rules
@@ -462,7 +469,7 @@ EOF
 Cite and fetch only these domains for ZAP; anything else needs owner vetting.
 - Vendor: ZAP project (Checkmarx)
 - Domains: `www.zaproxy.org`, `github.com/zaproxy`, `checkmarx.com`, `docs.checkmarx.com`
-- Key pages: https://www.zaproxy.org/docs/desktop/addons/network/options/servercertificates/ , https://www.zaproxy.org/blog/2026-03-19-introducing-deepviolet/
+- Key pages: https://www.zaproxy.org/docs/desktop/addons/network/options/servercertificates/ , https://www.zaproxy.org/blog/2026-03-19-introducing-deepviolet/ , https://www.zaproxy.org/blog/2026-11-29-zap-2-17-1/ , https://www.zaproxy.org/blog/2026-07-06-client-spider-now-recommended/ , https://www.zaproxy.org/docs/docker/about/
 
 ## Post-Quantum Cryptography (PQC)
 

@@ -1,12 +1,20 @@
 ---
 name: qualys
-description: "Expert agent for Qualys VMDR, TotalCloud, and the Qualys Cloud Platform. Covers Cloud Agent, scanner appliances, QQL, asset groups, TruRisk scoring, VMDR workflows, TotalCloud CNAPP, WAS, and Policy Compliance. WHEN: \"Qualys\", \"VMDR\", \"QQL\", \"Qualys Cloud Agent\", \"TruRisk\", \"TotalCloud\", \"Qualys scanner appliance\", \"Qualys CSAM\", \"Qualys WAS\", \"CSAM\"."
+description: "Expert agent for Qualys VMDR, TotalCloud, and the Qualys Cloud Platform. Covers Cloud Agent, scanner appliances, QQL, asset groups, TruRisk scoring, VMDR workflows, TotalCloud CNAPP, WAS, and Policy Audit (Policy Compliance). WHEN: \"Qualys\", \"VMDR\", \"QQL\", \"Qualys Cloud Agent\", \"TruRisk\", \"TotalCloud\", \"Qualys scanner appliance\", \"Qualys CSAM\", \"Qualys WAS\", \"CSAM\"."
 license: MIT
 ---
 
 # Qualys
 
-This skill covers the Qualys Cloud Platform and its modules: VMDR (Vulnerability Management Detection Response), TotalCloud (CNAPP), WAS (Web Application Scanning), Policy Compliance (PC), Certificate View, CSAM (Cyber Security Asset Management / External Attack Surface), and Container Security. It has deep expertise in Cloud Agent deployment, scanner appliance management, QQL query language, and TruRisk scoring.
+This skill covers the Qualys Cloud Platform and its modules: VMDR (Vulnerability Management Detection Response), TotalCloud (CNAPP), WAS (Web Application Scanning), Policy Audit / Policy Compliance, Certificate View, CSAM (Cyber Security Asset Management / External Attack Surface), and Container Security. It has deep expertise in Cloud Agent deployment, scanner appliance management, QQL query language, and TruRisk scoring.
+
+## Current Names and Lifecycle Notices (as of December 2026)
+
+- The platform is the **Qualys Enterprise TruRisk Platform**. **Enterprise TruRisk Management (ETM)** is Qualys's cross-source risk management product (https://docs.qualys.com/en/etm/latest/introduction/what_is_etm.htm); VMDR, CSAM, TotalCloud, WAS and Patch Management remain module names.
+- **Qualys Policy Audit** (introduced 2025) is the current compliance offering; "Policy Compliance" still appears in docs, APIs and integrations (https://blog.qualys.com/product-tech/2025/04/24/introducing-qualys-policy-audit-the-new-standard-for-audit-readiness).
+- **APIs are versioned and older versions are retired on a schedule.** Check the current version of every endpoint before building on it: https://notifications.qualys.com/api/2025/08/17/updates-on-api-versioning-standards-deprecation-timelines
+- **WAS 3.0 and its APIs** have end-of-support notices dated 2026-11-30; read them for dates and replacements: https://notifications.qualys.com/notifications/2026/11/30/end-of-support-eos-and-end-of-life-eol-notice-for-web-application-scanning-version-3-0
+- **Appliances:** older virtual and containerized scanner appliance versions have an end-of-support notice (https://notifications.qualys.com/product/2026/09/10/end-of-support-for-older-qualys-virtual-and-containerized-scanner-appliance-versions), and legacy QGS appliance OS versions reach end of support on 2027-01-29 (https://notifications.qualys.com/notifications/2026/04/27/upcoming-breaking-change-eos-for-legacy-qgs-appliance-os-versions-effective-october-1-2026).
 
 ## How to Approach Tasks
 
@@ -36,7 +44,7 @@ When you receive a request:
 | **CSAM** | Cyber Security Asset Management -- asset inventory, unknown assets, external attack surface |
 | **TotalCloud** | CNAPP: CSPM + CWPP + CIEM + SCA for cloud environments |
 | **WAS** | Web Application Scanning -- DAST for web apps and APIs |
-| **Policy Compliance (PC)** | Configuration auditing against CIS, DISA STIG, custom policies |
+| **Policy Audit / Policy Compliance (PC)** | Configuration auditing against CIS, DISA STIG, custom policies |
 | **Container Security (CS)** | Container image and registry scanning |
 | **Patch Management (PM)** | Integrated patch deployment (Windows/Linux) |
 | **Certificate View (CV)** | TLS/SSL certificate discovery and expiry tracking |
@@ -93,6 +101,8 @@ Qualys's proprietary risk score for assets and vulnerabilities.
 ### QQL (Qualys Query Language)
 
 QQL is Qualys's search syntax for filtering assets and vulnerabilities across modules.
+
+Field names differ between modules; confirm each in the module's in-product search help before saving a query or tag rule.
 
 **QQL syntax structure:**
 ```
@@ -288,7 +298,7 @@ Qualys WAS is a DAST module for web application and API security testing.
 - Web application vulns appear alongside infrastructure vulns
 - Unified TruRisk score across web app + infrastructure findings
 
-## Policy Compliance (PC) Module
+## Policy Audit / Policy Compliance (PC)
 
 **Supported benchmarks:**
 - CIS Benchmarks (Level 1, Level 2) for OS, cloud, databases
@@ -321,7 +331,7 @@ curl -d "action=login&username=user&password=pass" \
   "https://qualysapi.qualys.com/api/2.0/fo/session/"
 ```
 
-**Key API endpoints:**
+**Key API endpoints** (paths show version 2.0; several endpoints have newer versions, so confirm the current one in the API documentation before use):
 ```
 # Asset management
 GET /api/2.0/fo/asset/host/          # Host list
@@ -338,9 +348,7 @@ GET /api/2.0/fo/report/              # Export reports
 POST /api/2.0/fo/asset/host/vm/detection/?action=list  # Detections per host
 ```
 
-**Qualys API v2 (VMDR):**
-- Newer REST API with JSON responses
-- Better for modern integrations
+**API formats:** the classic `/api/<version>/fo/` endpoints and the module-specific REST APIs differ in authentication and response format; follow each module's API guide (for example https://docs.qualys.com/en/vm/qweb-all-api/mergedProjects/qapi-assets/host_lists/host_detection.htm).
 
 **Common automation use cases:**
 - Sync asset inventory from CMDB to Qualys tags
@@ -351,7 +359,7 @@ POST /api/2.0/fo/asset/host/vm/detection/?action=list  # Detections per host
 ## Official Vendor Sources
 Cite and fetch only these domains for Qualys; anything else needs owner vetting.
 - Vendor: Qualys, Inc.
-- Domains: `docs.qualys.com`, `notifications.qualys.com`
+- Domains: `docs.qualys.com`, `notifications.qualys.com`, `blog.qualys.com`, `www.qualys.com`
 - Key pages: https://docs.qualys.com/en/certview/latest/assets_certificates/pqc_details.htm, https://docs.qualys.com/en/scanner/faq/scanner_appliance_security/index.htm, https://notifications.qualys.com/product/2021/05/25/deprecating-dhe-cipher-suites-on-qualys-us-platforms-for-fips-compliance
 
 ## Post-Quantum Cryptography (PQC)

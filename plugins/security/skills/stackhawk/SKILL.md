@@ -8,6 +8,8 @@ license: MIT
 
 This skill covers StackHawk, a developer-centric DAST platform built on OWASP ZAP. StackHawk is designed specifically for CI/CD integration, with a configuration-as-code approach (`stackhawk.yml`) and a developer-friendly experience for finding and fixing API and web application vulnerabilities.
 
+**Current release (as of December 2026):** HawkScan 6.7.21 (`stackhawk/hawkscan` image and `hawk` CLI). Since 6.0 the CLI is a self-contained binary (no separate Java). The GitHub Action is `stackhawk/hawkscan-action@v3.2.0`.
+
 ## How to Approach Tasks
 
 1. **Identify the task:** Configuration, CI/CD integration, authentication setup, API scanning, results triage.
@@ -19,7 +21,7 @@ This skill covers StackHawk, a developer-centric DAST platform built on OWASP ZA
 StackHawk wraps OWASP ZAP in a developer-optimized experience:
 
 - **Configuration as code:** All scan settings in `stackhawk.yml` committed to the repository
-- **Docker-based:** `hawkscan` runs as a Docker container — no installation required
+- **CLI or Docker:** run the `hawk` CLI or the `stackhawk/hawkscan` container
 - **API-first:** Strong OpenAPI/Swagger support built in
 - **Developer feedback:** Results delivered in the StackHawk platform with contextual fix guidance
 - **CI/CD native:** First-class integrations for GitHub Actions, GitLab CI, Jenkins, CircleCI, Bitbucket
@@ -48,25 +50,27 @@ app:
   host: http://localhost:8080
 
   # Authentication configuration
-  autoPolicy: true              # Automatically detect and use session cookies
-  
   authentication:
     loggedInIndicator: "LOGGED_IN"    # String in response when logged in
     loggedOutIndicator: "LOGGED_OUT"  # String in response when logged out
     
     usernamePassword:
-      type: FORM                # FORM | TOKEN_REQUEST | SCRIPT
+      type: FORM                # FORM | JSON
       loginPath: /api/v1/login
       usernameField: username
       passwordField: password
       scanUsername: ${HAWK_USERNAME}
       scanPassword: ${HAWK_PASSWORD}
+    cookieAuthorization:
+      cookieNames: ["JSESSIONID"]
+    testPath:                   # proves authentication worked
+      path: /account
+      success: ".*200.*"
 
   # API definition for better coverage
   openApiConf:
     filePath: openapi.yaml          # Local file
-    # apiUrl: /api/v1/openapi.json  # Or URL path on the running app
-    contextPath: /api/v1            # Base path prefix
+    # path: /openapi.json           # Or a path on the running app
 
   # Scope control
   includePaths:
@@ -77,25 +81,16 @@ app:
     - /api/v1/health
     - /api/v1/metrics
 
-  # Path-specific settings (override global auth or settings per path)
   antiCsrfParam: _csrf   # CSRF token parameter name if needed
 
 hawk:
   # Scan configuration
   spider:
     base: true         # Use traditional spider
-    ajax: false        # AJAX spider (requires headless browser)
-    
-  scanDepth: 10
+    ajax: false        # AJAX spider, e.g. ajaxBrowser: CHROME_HEADLESS
+    maxDurationMinutes: 5
   failureThreshold: HIGH    # INFORMATIONAL | LOW | MEDIUM | HIGH | CRITICAL
-                            # Fail CI if any finding at this level or above
-
-  # Custom headers for all requests
-  customHeaders:
-    - name: X-API-Key
-      value: ${API_KEY}
-    - name: X-Test-Mode
-      value: "true"
+                            # HawkScan exits 42 when findings meet this level
 ```
 
 ---
@@ -105,29 +100,23 @@ hawk:
 ### Locally
 
 ```bash
-# Install StackHawk CLI (optional, for non-Docker use)
-brew install stackhawk/tap/hawkctl
-hawkctl init
+# Install the CLI
+brew tap stackhawk/cli
+brew install hawk
+export API_KEY=<your StackHawk API key>
+hawk scan stackhawk.yml
 
-# Run with Docker (recommended)
-docker pull stackhawk/hawkscan:latest
+# Or run with Docker
+docker run --tty --rm --network host \
+  -v $(pwd):/hawk -e API_KEY -e APP_ID \
+  stackhawk/hawkscan stackhawk.yml
 
-docker run --rm \
-  -v $(pwd):/hawk \
-  -e APP_ID=$APP_ID \
-  -e HAWK_API_KEY=$HAWK_API_KEY \
-  stackhawk/hawkscan:latest
-
-# Specify custom config file
-docker run --rm \
-  -v $(pwd):/hawk \
-  -e APP_ID=$APP_ID \
-  -e HAWK_API_KEY=$HAWK_API_KEY \
-  stackhawk/hawkscan:latest /hawk/stackhawk-staging.yml
+# Overlay configuration files
+hawk scan stackhawk.yml stackhawk-staging.yml
 ```
 
 **Environment variables:**
-- `HAWK_API_KEY` — StackHawk platform API key (required)
+- `API_KEY` — StackHawk platform API key (required by the CLI and container; store the secret under any name and map it to `API_KEY`)
 - `APP_ID` — Application ID from StackHawk platform (can also be in stackhawk.yml)
 - Any other variables referenced in `stackhawk.yml` via `${VAR_NAME}` syntax
 
@@ -147,7 +136,7 @@ docker run --rm \
   --network=host \
   -v $(pwd):/hawk \
   -e APP_ID=$APP_ID \
-  -e HAWK_API_KEY=$HAWK_API_KEY \
+  -e API_KEY=$HAWK_API_KEY \
   stackhawk/hawkscan:latest
 ```
 
@@ -173,49 +162,57 @@ app:
       scanPassword: ${HAWK_PASSWORD}
 ```
 
-### API Token (Bearer)
+### Token Login (JSON to Bearer)
 
 ```yaml
 app:
   authentication:
+    usernamePassword:
+      type: JSON
+      loginPath: /api/v1/auth/token
+      usernameField: username
+      passwordField: password
+      scanUsername: ${HAWK_USERNAME}
+      scanPassword: ${HAWK_PASSWORD}
     tokenExtraction:
-      type: TOKEN_REQUEST
-      tokenRequest:
-        url: http://localhost:8080/api/v1/auth/token
-        method: POST
-        body: '{"username":"${HAWK_USERNAME}","password":"${HAWK_PASSWORD}"}'
-        contentType: application/json
-        tokenJsonPath: $.token   # JSONPath to extract token from response
-      tokenAuthorization:
-        type: HEADER
-        headerName: Authorization
-        headerValue: Bearer {TOKEN}
+      type: TOKEN_PATH
+      value: "token"            # field in the login response
+    tokenAuthorization:
+      type: HEADER
+      value: Authorization
+      tokenType: Bearer
+    testPath:
+      path: /api/v1/me
+      success: ".*200.*"
+    loggedInIndicator: "HTTP.*200.*"
+    loggedOutIndicator: ".*Location:.*/login.*"
 ```
 
-### OAuth 2.0 / OIDC
+### Externally Obtained Token (OAuth 2.0 / OIDC)
+
+Obtain the token in the pipeline and pass it in. Script-based authentication (Kotlin scripts under `hawkAddOn`) covers flows such as client credentials.
 
 ```yaml
 app:
   authentication:
-    tokenExtraction:
-      type: TOKEN_REQUEST
-      tokenRequest:
-        url: https://auth.example.com/oauth/token
-        method: POST
-        body: "grant_type=password&client_id=${CLIENT_ID}&client_secret=${CLIENT_SECRET}&username=${HAWK_USERNAME}&password=${HAWK_PASSWORD}&scope=openid"
-        contentType: application/x-www-form-urlencoded
-        tokenJsonPath: $.access_token
-      tokenAuthorization:
-        type: HEADER
-        headerName: Authorization
-        headerValue: Bearer {TOKEN}
+    external:
+      type: TOKEN
+      value: ${AUTH_TOKEN}
+    tokenAuthorization:
+      type: HEADER
+      value: Authorization
+      tokenType: Bearer
+    testPath:
+      path: /api/v1/me
+      success: ".*200.*"
+    loggedInIndicator: "HTTP.*200.*"
+    loggedOutIndicator: ".*Location:.*/login.*"
 ```
 
 ### Cookie-Based Session
 
 ```yaml
 app:
-  autoPolicy: true   # StackHawk automatically detects and maintains session cookies
   authentication:
     loggedInIndicator: "Dashboard"
     loggedOutIndicator: "Login"
@@ -226,6 +223,11 @@ app:
       passwordField: password
       scanUsername: ${HAWK_USERNAME}
       scanPassword: ${HAWK_PASSWORD}
+    cookieAuthorization:
+      cookieNames: ["JSESSIONID"]
+    testPath:
+      path: /dashboard
+      success: ".*200.*"
 ```
 
 ---
@@ -240,8 +242,11 @@ StackHawk's strongest use case is API scanning with an OpenAPI definition.
 app:
   host: http://localhost:8080
   openApiConf:
-    filePath: docs/openapi.yaml    # Relative to stackhawk.yml location
-    contextPath: /api/v1           # Prefix to add to all paths in schema
+    filePath: docs/openapi.yaml    # or path: /openapi.json on the running app
+    includedMethods: [POST, PUT]   # optional; includeAllMethods: true for all
+    customVariables:               # realistic values for named parameters
+      - field: username
+        values: ["test-user"]
 ```
 
 StackHawk reads the OpenAPI schema and:
@@ -249,16 +254,13 @@ StackHawk reads the OpenAPI schema and:
 2. Injects test payloads into all parameters (path, query, header, body)
 3. Tests each combination for injection vulnerabilities, auth bypass, etc.
 
-**JSON Schema validation:** StackHawk validates that API responses match the expected schema — responses with unexpected structures or status codes are flagged.
-
 ### GraphQL
 
 ```yaml
 app:
   graphQlConf:
-    schemaPath: schema.graphql     # Local schema file
-    # schemaUrl: http://localhost:8080/graphql?sdl
-    endpoint: /graphql
+    enabled: true
+    schemaPath: /graphql           # confirm keys against the HawkScan configuration reference
 ```
 
 ### Fixing Schema Coverage Gaps
@@ -294,7 +296,7 @@ jobs:
   hawkscan:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - name: Start Application
         run: docker-compose up -d
@@ -304,7 +306,7 @@ jobs:
           until curl -sf http://localhost:8080/health; do sleep 2; done
 
       - name: Run HawkScan
-        uses: stackhawk/hawkscan-action@v2
+        uses: stackhawk/hawkscan-action@v3.2.0   # pin to a full commit SHA in production
         with:
           apiKey: ${{ secrets.HAWK_API_KEY }}
         env:
@@ -313,39 +315,36 @@ jobs:
           HAWK_PASSWORD: ${{ secrets.HAWK_PASSWORD }}
 ```
 
+To upload findings to GitHub code scanning, pass `args: --sarif-ghas` (HawkScan 6.6.0+) and upload `stackhawk-ghas.sarif` with `github/codeql-action/upload-sarif`; the `codeScanningAlerts` input is deprecated.
+
 ### GitLab CI
 
 ```yaml
 hawkscan:
   stage: dast
-  image: stackhawk/hawkscan:latest
+  image:
+    name: stackhawk/hawkscan:latest
+    entrypoint: [""]            # the image entrypoint is `hawk scan`
   services:
     - name: my-app:latest
       alias: app
   variables:
+    API_KEY: $HAWK_API_KEY
     APP_ID: $HAWK_APP_ID
-    HAWK_API_KEY: $HAWK_API_KEY
     APP_HOST: http://app:8080
   script:
-    - hawkscan
-  artifacts:
-    paths:
-      - stackhawk-reports/
+    - hawk scan stackhawk.yml
 ```
 
 ### Jenkins
 
 ```groovy
 stage('DAST - HawkScan') {
-  agent {
-    docker { image 'stackhawk/hawkscan:latest' }
-  }
   environment {
-    HAWK_API_KEY = credentials('hawkscan-api-key')
-    APP_ID = 'xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx'
+    API_KEY = credentials('hawkscan-api-key')
   }
   steps {
-    sh 'hawkscan'
+    sh 'docker run --rm --network host -v "$PWD:/hawk" -e API_KEY stackhawk/hawkscan stackhawk.yml'
   }
 }
 ```
@@ -355,16 +354,13 @@ stage('DAST - HawkScan') {
 ```yaml
 jobs:
   hawkscan:
-    docker:
-      - image: stackhawk/hawkscan:latest
+    machine:
+      image: ubuntu-2404:current
     steps:
       - checkout
       - run:
           name: Run HawkScan
-          command: hawkscan
-          environment:
-            HAWK_API_KEY: $HAWK_API_KEY
-            APP_ID: $HAWK_APP_ID
+          command: docker run --rm --network host -v "$PWD:/hawk" -e API_KEY="$HAWK_API_KEY" stackhawk/hawkscan stackhawk.yml
 ```
 
 ---
@@ -419,7 +415,7 @@ This sets the minimum severity that breaks the build. `HIGH` means: fail if any 
 
 **OpenAPI scan missing many endpoints:**
 - Verify OpenAPI schema is valid (use swagger-editor.swagger.io)
-- Check `contextPath` matches your API base path
+- Check that `app.host` plus the paths in the schema resolve to real routes
 - Ensure the schema is accessible from the scan container
 
 **Too many false positives:**
@@ -432,8 +428,8 @@ This sets the minimum severity that breaks the build. `HIGH` means: fail if any 
 ## Official Vendor Sources
 Cite and fetch only these domains for StackHawk; anything else needs owner vetting.
 - Vendor: StackHawk
-- Domains: `stackhawk.com`, `docs.stackhawk.com`
-- Key pages: https://www.stackhawk.com/security/, https://docs.stackhawk.com/hawkscan/6-0-0/
+- Domains: `stackhawk.com`, `docs.stackhawk.com`, `github.com/stackhawk`, `github.com/kaakaww` (StackHawk's example apps)
+- Key pages: https://www.stackhawk.com/security/, https://docs.stackhawk.com/hawkscan/configuration/, https://docs.stackhawk.com/integrations/ci-cd/github-actions/, https://github.com/stackhawk/hawkscan-action
 
 ## Post-Quantum Cryptography (PQC)
 

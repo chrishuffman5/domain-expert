@@ -6,7 +6,7 @@
 
 **1. Prepare the Linux server:**
 ```bash
-# Install minimal OS (Ubuntu 22.04 LTS recommended)
+# Install a minimal OS from the supported list for your VBR build
 # No GUI, no unnecessary services
 
 # Create dedicated filesystem for backups (XFS with reflink)
@@ -15,8 +15,9 @@ mkdir -p /backup
 echo "/dev/sdb /backup xfs defaults,noatime 0 0" >> /etc/fstab
 mount /backup
 
-# Set permissions (Veeam will configure the service account)
-chmod 777 /backup
+# Give the path only to the account Veeam uses (never world-writable)
+chown <veeam-account>:<veeam-group> /backup
+chmod 700 /backup
 ```
 
 **2. Add to Veeam:**
@@ -81,7 +82,7 @@ lsattr /backup/
   ]
 }
 ```
-5. Note: Do NOT grant `s3:DeleteObject` on the bucket policy if you want compliance-mode protection (Veeam will use versioned deletes; actual data cannot be deleted before retention expiry)
+5. The policy above is illustrative. Take the current IAM permission list and bucket settings (including whether to set a default retention rule) from the Veeam user guide for your build.
 
 **Azure Blob Immutability:**
 1. Create storage account with "Immutable blob storage" enabled
@@ -95,34 +96,10 @@ lsattr /backup/
 
 ### Configuration
 
-`Veeam Backup & Replication Console > Menu (hamburger) > Configuration > Security`
+Follow https://helpcenter.veeam.com/docs/vbr/userguide/four_eyes_authorization.html?ver=13 for the console path, the protected operations and the roles that may approve.
 
-1. Enable `4-eyes authorization` toggle
-2. Configure approver accounts:
-   - At minimum 2 distinct Active Directory accounts
-   - Approvers should NOT be the same person who initiates operations
-   - Consider: primary backup admin cannot be an approver; approval requires a manager account
-
-### Protected Operations Scope
-
-| Operation | Risk Without 4-Eyes |
-|---|---|
-| Delete backup job | Removes backup coverage; hides evidence |
-| Disable backup job | Silently stops protection |
-| Delete restore point / backup file | Destroys recovery option |
-| Shorten retention period | Reduces available recovery points |
-| Remove repository | Destroys all stored backups |
-
-### Approval Workflow
-
-When a protected operation is initiated:
-1. Initiating admin sees "Operation pending approval" message
-2. Pending operations list appears in `Home > Last 24 Hours > Pending Operations`
-3. Approver logs in, reviews the operation details
-4. Approver clicks Approve or Deny
-5. Veeam logs: initiator identity, operation type, timestamp, approver identity, approval decision
-
-**Monitoring:** Configure Veeam ONE alarm on pending 4-eyes operations. Alert if an operation waits > 1 hour without approval (may indicate the initiator is trying to perform unauthorized operation off-hours).
+- Use at least two distinct named accounts; the initiator never approves their own request.
+- Review pending and rejected requests; an unexpected deletion request is an incident signal.
 
 ---
 
@@ -182,10 +159,10 @@ For Secure Restore to be effective, the AV engine on the helper VM must:
 
 | Limitation | Mitigation |
 |---|---|
-| AV only detects known threats | Supplement with threat hunting (consider Rubrik for advanced IOC/YARA scanning) |
+| AV only detects known threats | Add YARA scans with incident-specific rules |
 | Signature freshness lag | Update definitions immediately before critical restores |
 | Scan time adds to RTO | Pre-scan backups proactively using SureBackup + AV (not just at restore time) |
-| Encrypted malware evades signature scanning | Use behavior-based AV; Rubrik Threat Hunting provides additional capability |
+| Encrypted malware evades signature scanning | Use behavior-based detection on recovered machines in an isolated network |
 
 ### Scanning Before Restore (Proactive)
 

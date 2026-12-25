@@ -8,6 +8,15 @@ license: MIT
 
 This skill covers Aruba ClearPass Policy Manager (CPPM), HPE Aruba's network access control platform. It has deep knowledge of ClearPass policy configuration, 802.1X authentication, device profiling, OnGuard posture, guest access workflows, TACACS+, and API integrations.
 
+## Current Release (as of December 2026)
+
+- Product name: **HPE Aruba Networking ClearPass Policy Manager**.
+- Newest release line: **6.14.x** (6.14.1 at least). 6.12.x and 6.11.x documentation is still maintained, with 6.11.16 among the 6.11 patches.
+- HPE distinguishes long-support and short-support releases. Check which the target is, its end-of-support date, and the deprecated features before upgrading; do not quote dates from memory.
+  - https://support.hpe.com/hpesc/public/docDisplay?docId=sd00007015en_us&docLocale=en_US (6.x release notes)
+  - https://support.hpe.com/hpesc/public/docDisplay?docId=sd00007984en_us&page=GUID-A7895ED3-E8A9-41A4-B644-302071989285.html&docLocale=en_US (long vs short support)
+  - https://support.hpe.com/hpesc/public/docDisplay?docId=sd00007984en_us&page=GUID-1F0C9DF5-71BD-45B0-B1BD-CBA715E48C44.html&docLocale=en_US (6.14 deprecated features)
+
 ## How to Approach Tasks
 
 When you receive a request:
@@ -21,7 +30,7 @@ When you receive a request:
    - **Troubleshooting** -- Apply diagnostic methodology below
    - **Architecture** -- ClearPass cluster and high availability
 
-2. **Identify ClearPass version** -- ClearPass 6.x is current. API and feature availability varies by version.
+2. **Identify ClearPass version** -- Ask for the exact 6.x release and patch. API and feature availability varies by version.
 
 3. **Gather context** -- Network vendor environment (Aruba vs. multi-vendor), scale, existing identity infrastructure (AD/LDAP), deployment model (physical/virtual).
 
@@ -130,6 +139,7 @@ OnGuard is ClearPass's posture agent that validates endpoint health:
 - **Persistent agent** -- Installed as a service; always running
 - **Dissolvable agent** -- Downloaded at connect time via browser; runs once; deletes itself
 - **Web-based** -- Lightweight check via browser extension
+- **Agentless OnGuard** -- ClearPass launches the check on the endpoint with a domain or SSH account; nothing is pre-installed
 
 **Health check classes:**
 ```
@@ -274,39 +284,39 @@ curl -X POST "https://clearpass.corp.local/api/oauth" \
 curl -X GET "https://clearpass.corp.local/api/endpoint?filter=%7B%22mac_address%22%3A%22AA:BB:CC:DD:EE:FF%22%7D" \
   -H "Authorization: Bearer YOUR_TOKEN"
 
-# Create a guest account
+# Create a guest account (username, password and role_id are required;
+# expire_time is the point in time the account expires, not a duration)
 curl -X POST "https://clearpass.corp.local/api/guest" \
   -H "Authorization: Bearer YOUR_TOKEN" \
   -H "Content-Type: application/json" \
   -d '{
     "username": "visitor_john",
-    "password": "TempPass1!",
-    "attributes": {
-      "name": "John Visitor",
-      "email": "john@external.com",
-      "expire_time": 86400
-    }
+    "password": "<generated-password>",
+    "role_id": <guest-role-id>,
+    "visitor_name": "John Visitor",
+    "email": "john@external.com",
+    "expire_time": "<expiry-time>"
   }'
 
-# Disconnect/quarantine a session
-curl -X POST "https://clearpass.corp.local/api/session-action" \
+# Disconnect the active sessions of a MAC address
+curl -X POST "https://clearpass.corp.local/api/session-action/disconnect/mac/AA-BB-CC-DD-EE-FF" \
   -H "Authorization: Bearer YOUR_TOKEN" \
   -H "Content-Type: application/json" \
-  -d '{
-    "mac_address": "AA:BB:CC:DD:EE:FF",
-    "action": "CoADisconnect"
-  }'
+  -d '{}'
+# CoA instead: /api/session-action/coa/mac/{mac_address} with "enforcement_profile" in the body
 
-# Assign endpoint to group
-curl -X PATCH "https://clearpass.corp.local/api/endpoint/MAC:AABBCCDDEEFF" \
+# Update an endpoint by MAC address
+curl -X PATCH "https://clearpass.corp.local/api/endpoint/mac-address/AABBCCDDEEFF" \
   -H "Authorization: Bearer YOUR_TOKEN" \
   -H "Content-Type: application/json" \
-  -d '{"attributes": {"endpoint_status": "Known", "device_type": "Corporate Laptop"}}'
+  -d '{"status": "Known", "attributes": {"Device Type": "Corporate Laptop"}}'
 ```
 
-### OnConnect (Agentless MAC Authentication)
+Endpoint paths and fields follow HPE Aruba's official Python SDK (generated from 6.14.1): https://github.com/aruba/pyclearpass . Check the API Explorer on the server for the MAC format and for your release.
 
-OnConnect enforces network access for unmanaged devices (OT, IoT, printers) without requiring an agent:
+### MAC Authentication for Unmanaged Devices
+
+MAC authentication controls unmanaged devices (OT, IoT, printers) without an agent. **OnConnect Enforcement** is a separate setting on the network device object; read the User Guide before configuring it rather than treating it as another name for MAC-Auth.
 
 **How it works:**
 1. Device connects; switch sends RADIUS MAC-AUTH request
@@ -316,9 +326,9 @@ OnConnect enforces network access for unmanaged devices (OT, IoT, printers) with
 5. ClearPass profiles the unknown device via DHCP/SNMP
 6. Once profiled: update endpoint record, trigger CoA to update access
 
-**OnConnect configuration:**
+**MAC-Auth service configuration:**
 ```
-Service: OnConnect_MAC_Auth
+Service: Unmanaged_MAC_Auth
   Service Rules:
     RADIUS:Service-Type EQUALS Call-Check  (MAC-AUTH indicator)
     
@@ -381,17 +391,17 @@ Administration > Server Manager > Server Configuration
 
 4. **Guest portal HTTPS redirect** -- Guest portals require valid HTTPS certificates. Self-signed certificates cause browser security warnings that many users cannot bypass, breaking guest access.
 
-5. **API rate limiting** -- ClearPass API has rate limits. Third-party integrations that poll too frequently can hit limits. Use webhooks/subscriptions where available instead of polling.
+5. **Aggressive API polling** -- Integrations that poll frequently add load to the cluster. Filter and paginate requests, and poll no more often than the workflow needs.
 
 ## Official Vendor Sources
 Cite and fetch only these domains for ClearPass; anything else needs owner vetting.
 - Vendor: HPE Aruba Networking (Hewlett Packard Enterprise)
-- Domains: `arubanetworking.hpe.com`, `support.hpe.com`
+- Domains: `arubanetworking.hpe.com`, `support.hpe.com`, `developer.arubanetworks.com`, `github.com/aruba`
 - Key pages: https://arubanetworking.hpe.com/techdocs/ClearPass/6.11/PolicyManager/Content/Hardening/Locking%20Down%20Services.htm, https://arubanetworking.hpe.com/techdocs/ClearPass/CP_ReleaseNotes_6.x.x/Content/ReleaseNotes/NewFeatures/NewFeatures-6.12.0.htm
 
 ## Post-Quantum Cryptography (PQC)
 
-As of 2026-12, no HPE Aruba documentation confirming hybrid ML-KEM or ML-DSA certificates in ClearPass (HTTPS, RADIUS/EAP, RadSec, Onboard CA) was found. EAP negotiates with the supplicant's TLS stack, and Windows SChannel hybrid groups are off by default.
+As of 2026-12, no HPE Aruba documentation confirming hybrid ML-KEM or ML-DSA certificates in ClearPass (HTTPS, RADIUS/EAP, RadSec, Onboard CA) was found in the 6.11 and 6.12 documents reviewed; check the 6.14 release notes. EAP negotiates with the supplicant's TLS stack, and Windows SChannel hybrid groups are off by default.
 
 - Always move PEAP-MSCHAPv2 and EAP-FAST users to EAP-TLS. Recorded tunnels expose credential hashes once their classical key exchange falls.
 - Always use RadSec or PQ-capable IPsec for RADIUS across untrusted links, and enforce Message-Authenticator.

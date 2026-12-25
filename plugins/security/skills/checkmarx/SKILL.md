@@ -8,6 +8,8 @@ license: MIT
 
 This skill covers Checkmarx One, the unified application security platform. It covers SAST, SCA, DAST, API Security, IaC Security, and Supply Chain security within the Checkmarx One platform, as well as the legacy Checkmarx SAST (CxSAST) product.
 
+**Current state (as of December 2026):** Checkmarx One is delivered as a continuously released cloud platform (multi-tenant release notes reach 3.70, dated November 8, 2026). Latest tagged tooling: Checkmarx One CLI 2.3.75, `ast-github-action` 2.3.49, KICS 2.2.3. Agentic AI features are marketed as the Checkmarx One Assist agent family. Checkmarx also employs the ZAP core leads (see the `zap` skill).
+
 ## How to Approach Tasks
 
 1. **Identify product generation** -- Checkmarx One (cloud-native, current) vs. CxSAST (legacy on-premise). Most new deployments use Checkmarx One.
@@ -24,7 +26,7 @@ This skill covers Checkmarx One, the unified application security platform. It c
 
 Checkmarx One is a SaaS-first unified AppSec platform that consolidates multiple security testing types under a single interface, single API, and correlated results view.
 
-**Tenant model:** Cloud tenants per region (US, EU, Singapore). Single sign-on via SAML/OIDC. Projects, groups, and applications organize the asset inventory.
+**Tenant model:** Regional cloud tenants (confirm available regions with Checkmarx); single-tenant deployment also exists. Single sign-on via SAML/OIDC. Projects, groups, and applications organize the asset inventory.
 
 **Applications:** A logical grouping of related projects (e.g., "Payment Service" application contains frontend, backend, and infrastructure projects). Risk scores aggregate at application level.
 
@@ -45,12 +47,10 @@ Checkmarx One supports incremental scanning — only analyzing changed files sin
 - **Incremental scan:** Only modified files. Run on PRs and feature branches.
 - **Fast scan:** Subset of rules optimized for speed, used in developer workflows.
 
-```yaml
-# CxConfig.yaml — project configuration
-scan:
-  type: incremental   # full | incremental | fast
-  preset: Checkmarx Default
-  branch: main
+```bash
+cx scan create --project-name "my-app" -s . --branch main --scan-types sast \
+  --sast-incremental --sast-preset-name "<preset name>"
+# --sast-fast-scan selects the fast configuration
 ```
 
 ### Scan Presets
@@ -150,8 +150,9 @@ KICS is Checkmarx's open-source IaC scanner (available at github.com/Checkmarx/k
 - Ansible
 - Google Deployment Manager
 - Pulumi
+- Docker Compose, Crossplane, Serverless Framework, OpenAPI (and others listed below)
 
-**Rule count:** 2,400+ queries across all platforms (as of 2026)
+**Rule count:** The KICS repository holds roughly 1,800 Rego queries (2.2.x, December 2026). It also covers Docker Compose, Buildah, CI/CD workflows, Crossplane, Knative, Serverless Framework, gRPC and OpenAPI.
 
 **Running KICS standalone:**
 ```bash
@@ -171,7 +172,7 @@ kics scan -p ./infrastructure/ \
 **KICS in GitHub Actions:**
 ```yaml
 - name: KICS IaC Scan
-  uses: checkmarx/kics-github-action@v2.1
+  uses: checkmarx/kics-github-action@v2.2.3   # pin to a full commit SHA in production
   with:
     path: './terraform'
     output_formats: 'json,sarif'
@@ -196,17 +197,17 @@ Checkmarx One correlates findings across engines — if the same vulnerability a
 ### Checkmarx One CLI (cx)
 
 ```bash
-# Install
-curl -L https://github.com/Checkmarx/ast-cli/releases/latest/download/ast-cli_linux_x64.tar.gz | tar xz
+# Install (latest Linux x64 build)
+curl -L https://download.checkmarx.com/CxOne/CLI/latest/ast-cli_linux_x64.tar.gz | tar xz
 
-# Authenticate
-cx configure --base-uri $CX_BASE_URI --client-id $CX_CLIENT_ID --client-secret $CX_CLIENT_SECRET
+# Authenticate: environment variables, or persist with `cx configure set`
+export CX_BASE_URI=... CX_TENANT=... CX_CLIENT_ID=... CX_CLIENT_SECRET=...
 
 # Run scan
 cx scan create \
   --project-name "my-app" \
-  --source . \
-  --scan-types sast,sca \
+  -s . \
+  --scan-types sast,sca,iac-security \
   --branch main \
   --report-format sarif \
   --output-path results/
@@ -216,15 +217,15 @@ cx scan create \
 
 ```yaml
 - name: Checkmarx One Scan
-  uses: checkmarx/ast-github-action@main
+  uses: checkmarx/ast-github-action@2.3.49   # pin to a full commit SHA in production
   with:
     base_uri: ${{ vars.CX_BASE_URI }}
+    cx_tenant: ${{ vars.CX_TENANT }}
     cx_client_id: ${{ secrets.CX_CLIENT_ID }}
     cx_client_secret: ${{ secrets.CX_CLIENT_SECRET }}
     project_name: ${{ github.repository }}
     branch: ${{ github.ref_name }}
-    scanners: sast,sca
-    incremental: true   # incremental scan for PRs
+    scan_params: --scan-types sast,sca --sast-incremental
 ```
 
 ### CxFlow (Legacy Integration Tool)
@@ -234,16 +235,11 @@ CxFlow is a workflow integration tool for legacy CxSAST deployments. It:
 - Triggers scans automatically
 - Routes results to issue trackers (Jira, GitHub Issues, ServiceNow)
 
-In Checkmarx One, CxFlow is replaced by native integrations and the cx CLI.
+In Checkmarx One, use the native integrations and the cx CLI instead. Treat CxSAST work as migration planning (Checkmarx publishes a migration guide and its limitations) and confirm the support end date of your CxSAST version with Checkmarx.
 
 ## Checkmarx AI Security
 
-AI-powered features in Checkmarx One (2025+):
-
-- **AI Query Builder:** Describe a vulnerability in plain English; Checkmarx generates CxQL
-- **AI Remediation:** Generates fix suggestions for confirmed vulnerabilities with context-aware code changes
-- **AI Risk Prioritization:** Uses exploit intelligence to prioritize findings beyond CVSS
-- **Checkmarx AI Security Insights:** LLM-powered analysis of AI-generated code for security issues (AI-written code has distinct vulnerability patterns)
+Checkmarx packages its agentic AI capabilities as the **Checkmarx One Assist** agent family, including IDE-side assistance for developers. Capabilities and licensing change between releases, so check the current release notes before promising a specific feature (query generation, remediation, prioritization).
 
 ## Policy and Compliance
 
@@ -293,7 +289,7 @@ AI-powered features in Checkmarx One (2025+):
 Cite and fetch only these domains for Checkmarx One; anything else needs owner vetting.
 - Vendor: Checkmarx
 - Domains: `checkmarx.com`, `docs.checkmarx.com`, `github.com/Checkmarx`
-- Key pages: https://checkmarx.com/trust/, https://docs.checkmarx.com/en/34965-477968-source-code-storage-and-retention-policy.html, https://github.com/Checkmarx/ast-cli
+- Key pages: https://checkmarx.com/trust/, https://docs.checkmarx.com/en/34965-477968-source-code-storage-and-retention-policy.html, https://github.com/Checkmarx/ast-cli, https://docs.checkmarx.com/en/34965-819866-version-3-70---november-8,-2026.html, https://docs.checkmarx.com/en/34965-68666-migrating-from-sast-to-checkmarx-one.html
 
 ## Post-Quantum Cryptography (PQC)
 

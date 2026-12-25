@@ -4,7 +4,7 @@
 
 ### Physical Architecture
 
-A Rubrik cluster consists of 4+ nodes in a shared-nothing distributed architecture. All nodes are equal peers; there is no dedicated primary node for data functions.
+A Rubrik cluster consists of multiple nodes in a shared-nothing distributed architecture. All nodes are equal peers; there is no dedicated primary node for data functions.
 
 **Node components:**
 - CPU: Dual-socket Intel Xeon
@@ -14,8 +14,7 @@ A Rubrik cluster consists of 4+ nodes in a shared-nothing distributed architectu
 - Networking: 10 GbE or 25 GbE
 
 **Node scaling:**
-- Minimum: 4 nodes (3 nodes for small editions in some models)
-- Maximum: 32 nodes per cluster
+- Minimum and maximum node counts depend on appliance model and CDM release; check the hardware documentation
 - Scale-out: Add nodes online; data automatically rebalances
 
 **Erasure coding:**
@@ -114,9 +113,9 @@ Security Cloud (formerly Polaris) is a multi-tenant SaaS platform hosted in Rubr
 - Security Cloud pushes policy changes and threat intelligence to CDM
 - No inbound connections from Security Cloud to CDM (firewall-friendly)
 
-### Polaris GPS (Global Policy Service)
+### Global policy management (formerly Polaris GPS)
 
-GPS manages data protection policies across multiple CDM clusters from a single interface.
+Security Cloud manages data protection policies across multiple CDM clusters from a single interface.
 
 **Policy hierarchy:**
 ```
@@ -229,7 +228,7 @@ For organizations without a second CDM cluster:
 
 ### Architecture for File Services Backup
 
-- **Rubrik Cloud Cluster for NAS (RC4N)**: Rubrik-managed cloud instances for backing up NAS systems
+- **NAS Cloud Direct**: large-scale NAS protection managed from Rubrik Security Cloud
 - **Direct Archive**: Files can be archived directly to cloud storage with Rubrik managing the catalog
 - **Fileset policies**: Granular inclusion/exclusion rules for file paths, types, sizes
 

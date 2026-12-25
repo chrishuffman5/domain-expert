@@ -201,18 +201,7 @@ Active Risk Score is computed per asset as an aggregate of per-vulnerability ris
 | EPSS Score | FIRST | Proportional to exploitation probability |
 | KEV Status | CISA | High weight (confirmed exploitation) |
 
-**Asset criticality multiplier:**
-- Very High: ×1.5
-- High: ×1.25
-- Medium: ×1.0
-- Low: ×0.75
-- Very Low: ×0.5
-
-**Asset Risk Score formula (simplified):**
-```
-Asset_Risk = Σ(vulnerability_risk_score × asset_criticality_multiplier)
-             capped at 1000
-```
+**Asset criticality:** criticality tags can weight asset risk; the multipliers are configurable, so read them from your console settings. Risk strategy documentation: https://docs.rapid7.com/insightvm/working-with-risk-strategies-to-analyze-threats/
 
 ### Risk Score Update Frequency
 
@@ -285,10 +274,10 @@ import time
 BASE_URL = "https://insightvm.company.com:3780/api/3"
 AUTH = ("apiuser", "apipassword")
 
-def trigger_targeted_scan(site_id, asset_ids):
-    """Trigger a targeted scan of specific assets."""
+def trigger_targeted_scan(site_id, hosts):
+    """Trigger a targeted scan of specific hosts (IP addresses or names)."""
     scan_config = {
-        "assetIds": asset_ids,
+        "hosts": hosts,
         "name": f"Targeted Rescan - {int(time.time())}",
         "templateId": "exhaustive"
     }
@@ -315,12 +304,12 @@ def wait_for_scan(scan_id, max_wait=3600):
         time.sleep(60)
     return "timeout"
 
-def get_asset_vulnerabilities(asset_id, severity="critical"):
-    """Get vulnerabilities for a specific asset."""
+def get_asset_findings(asset_id):
+    """Get findings for an asset (no severity filter; look up each id in /vulnerabilities)."""
     response = requests.get(
         f"{BASE_URL}/assets/{asset_id}/vulnerabilities",
         auth=AUTH,
-        params={"severity": severity},
+        params={"page": 0, "size": 500},
         verify=True
     )
     return response.json()["resources"]
@@ -330,17 +319,9 @@ def get_asset_vulnerabilities(asset_id, severity="critical"):
 
 ### Console Backup
 
-**Automated backup configuration:**
-- Console creates daily backup to `$RAPID7_HOME/backup/`
-- Configure backup retention: Administration > Maintenance
-- Backup includes: asset data, scan history, configuration, user accounts
-- Does NOT include: raw scan engine results (these are processed into the database)
-
-**Backup restore procedure:**
-1. Stop InsightVM service
-2. Copy backup file to console
-3. Run: `nsc -r /path/to/backup.zip`
-4. Start InsightVM service
+**Backups:**
+- Schedule console backups and store copies off the console host
+- Follow the current vendor backup and restore procedure (https://docs.rapid7.com) and test restores on a non-production console
 
 ### High Availability Options
 

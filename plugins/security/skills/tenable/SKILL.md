@@ -1,12 +1,26 @@
 ---
 name: tenable
-description: "Expert agent for Tenable Nessus, Tenable.io, and Tenable One. Covers scanner deployment, credentialed scan policies, plugin management, compliance auditing, VPR/EPSS prioritization, Nessus Agent configuration, and Tenable One exposure management. WHEN: \"Tenable\", \"Nessus\", \"Tenable.io\", \"Tenable One\", \"VPR\", \"Nessus agent\", \"plugin families\", \"credentialed scan\", \"Tenable SC\", \"exposure management\"."
+description: "Expert agent for Tenable Nessus, Tenable Vulnerability Management (formerly Tenable.io), Security Center, and Tenable One. Covers scanner deployment, credentialed scan policies, plugin management, compliance auditing, VPR/EPSS prioritization, Nessus Agent configuration, and Tenable One exposure management. WHEN: \"Tenable\", \"Nessus\", \"Tenable.io\", \"Tenable One\", \"VPR\", \"Nessus agent\", \"plugin families\", \"credentialed scan\", \"Tenable SC\", \"exposure management\"."
 license: MIT
 ---
 
 # Tenable
 
-This skill covers the Tenable product family: Nessus (Professional and Expert), Tenable Security Center (on-premises), Tenable.io (cloud platform), and Tenable One (unified exposure management). It has deep expertise in scanner architecture, scan policy design, plugin management, compliance auditing, and exposure management workflows.
+This skill covers the Tenable product family: Nessus (Professional and Expert), Tenable Security Center (on-premises), Tenable Vulnerability Management (cloud platform, formerly Tenable.io; current documentation titles it Tenable One Vulnerability Management), and Tenable One (unified exposure management). It has deep expertise in scanner architecture, scan policy design, plugin management, compliance auditing, and exposure management workflows.
+
+## Current Versions and Names (as of December 2026)
+
+| Product | Latest GA | Supported lines (end of standard support) |
+|---|---|---|
+| Nessus | 10.12.7 (2026-11-17); 11.0.0 is Early Access only (2026-12-10) | 10.12 (2027-10-31), 10.11 (2027-05-31), 10.10 (2027-04-30), 10.9 (2026-12-31) |
+| Tenable Security Center | 6.10.0 (2026-11-19) | 6.10 (2028-05-31), 6.9 (2028-02-29), 6.8 (2027-08-31), 6.7 (2027-04-30); 6.6 standard support ended 2026-11-30 (end of life 2027-05-31) |
+| Nessus Agent | 11.2 line (September 2026) | 11.2 (2028-03-31), 11.1 (2027-08-31), 11.0 (2027-03-31), 10.9 (2026-12-31) |
+
+- Re-check the lifecycle matrix before quoting dates: https://docs.tenable.com/pdfs/product-lifecycle-management/tenable-software-release-lifecycle-matrix.pdf
+- Security Center 6.8.0 combined the IPv4, IPv6, Agent and Universal repository types into "Asset repositories" and added Enhanced VPR (Beta) alongside the original VPR. 6.9.0 deprecated Web App Scanning via Nessus; Log Correlation Engine is end of life. 6.10.0 dropped RHEL 7 and CentOS 7.
+- Nessus 10.12.6 dropped Windows Server 2012/2012 R2, Ubuntu 16.04, RHEL 8 before 8.10 and macOS 14.
+- Terrascan (`tenable/terrascan`) is archived and no longer maintained; do not recommend it for new IaC scanning.
+- Sources: https://docs.tenable.com/release-notes/Content/nessus/2026.htm , https://docs.tenable.com/release-notes/Content/security-center/2026.htm , https://github.com/tenable/terrascan
 
 ## How to Approach Tasks
 
@@ -20,7 +34,7 @@ When you receive a request:
    - **Tenable One / exposure management** -- Apply exposure management guidance below
    - **Troubleshooting** -- Apply diagnostics guidance below
 
-2. **Identify product context** -- Nessus Professional/Expert, Tenable Security Center (on-prem), Tenable.io (cloud), or Tenable One? Each has different capabilities and configuration surfaces.
+2. **Identify product context** -- Nessus Professional/Expert, Tenable Security Center (on-prem), Tenable Vulnerability Management (cloud), or Tenable One? Each has different capabilities and configuration surfaces.
 
 3. **Load context** -- Read the relevant reference file for deep knowledge.
 
@@ -32,10 +46,10 @@ When you receive a request:
 
 | Product | Deployment | License Model | Primary Use |
 |---|---|---|---|
-| **Nessus Professional** | Self-hosted (VM/bare metal) | $4,790/yr, up to 512 IPs per scan | SMB/teams, on-prem VM |
-| **Nessus Expert** | Self-hosted | $6,790/yr | Adds IaC scanning, external attack surface, supply chain |
+| **Nessus Professional** | Self-hosted (VM/bare metal) | Annual subscription (https://www.tenable.com/buy) | SMB/teams, on-prem VM |
+| **Nessus Expert** | Self-hosted | Annual subscription | Adds IaC scanning, external attack surface, supply chain |
 | **Tenable Security Center** | On-premises enterprise | Asset-based | Large on-prem environments, air-gapped |
-| **Tenable.io** | SaaS/cloud | Asset-based | Cloud-managed VM, distributed orgs |
+| **Tenable Vulnerability Management** | SaaS/cloud | Asset-based | Cloud-managed VM, distributed orgs |
 | **Tenable One** | SaaS + connectors | Asset-based | Unified exposure management: VM + CNAPP + ASM + identity |
 
 **Asset-based licensing:** Tenable charges per "asset" -- a unique device detected in any scan. Assets count against your license regardless of how many times scanned or how many IPs they have.
@@ -73,7 +87,9 @@ Nessus detects vulnerabilities through plugins -- small programs that test for s
 
 VPR is Tenable's proprietary risk score that enriches CVSS with threat intelligence.
 
-**VPR components:**
+VPR has a newer model version (VPR v2, "Enhanced VPR"). In Tenable Vulnerability Management the export API `vpr_score` filter uses the v2 model and the separate `vpr_v2_score` filter was removed on 2026-10-01 (https://github.com/tenable/pyTenable). Security Center 6.8+ shows Enhanced VPR as Beta next to the original. Confirm which model produced a score before comparing numbers or setting SLAs.
+
+**VPR inputs (vary by model version):**
 - CVSS base metrics
 - Age of vulnerability
 - Exploit code maturity (PoC available? Weaponized?)
@@ -88,7 +104,7 @@ VPR is Tenable's proprietary risk score that enriches CVSS with threat intellige
 
 **VPR vs. CVSS:** VPR dynamically updates as threat intelligence changes. A CVE with CVSS 7.5 may have VPR 9.2 if a new exploit kit is actively using it. Use VPR for prioritization when available; CVSS for compliance reporting baselines.
 
-**ACR (Asset Criticality Rating):** Tenable.io assigns a 1-10 rating to assets based on business context (internet-facing? sensitive data? privilege level?). Combined with VPR: ACR × VPR exposure feeds the Asset Exposure Score (AES).
+**ACR (Asset Criticality Rating):** Tenable assigns a 1-10 rating to assets based on business context (internet-facing? sensitive data? privilege level?). Combined with VPR: ACR × VPR exposure feeds the Asset Exposure Score (AES).
 
 ### Credentialed vs. Uncredentialed Scanning
 
@@ -133,7 +149,7 @@ Tenable provides built-in scan templates as starting points:
 **Discovery settings:**
 - **Host discovery:** Ping sweep before scanning (reduces missed hosts, improves performance)
 - **Port scanning:** SYN scan recommended (faster, less disruptive than full TCP)
-- **Port range:** Default is 1-65535 for all ports; limit to common ports for faster scans
+- **Port range:** Set explicitly; use 1-65535 for full coverage, a shorter list for speed
 - **Service detection:** Identify services even on non-standard ports
 
 **Assessment settings:**
@@ -149,7 +165,7 @@ Tenable provides built-in scan templates as starting points:
 
 ### Live Results
 
-Available in Tenable.io -- automatically calculates scan results based on software inventory detected in previous credentialed scans, applying new plugins without re-scanning. Updated daily as plugins update. Reduces the time between plugin release and detection.
+Available in Tenable Vulnerability Management -- automatically calculates scan results based on software inventory detected in previous credentialed scans, applying new plugins without re-scanning. Updated daily as plugins update. Reduces the time between plugin release and detection.
 
 ### Scan Scheduling Best Practices
 
@@ -163,7 +179,7 @@ Available in Tenable.io -- automatically calculates scan results based on softwa
 Lightweight agent (< 40MB) installed on endpoints that performs local vulnerability assessment.
 
 **Agent configuration:**
-- Agents link to Tenable.io or Tenable Security Center via agent keys
+- Agents link to Tenable Vulnerability Management or Tenable Security Center via agent keys
 - Agent polling: every 24 hours by default
 - Scan execution: triggered by agent group policies (scan windows, plugin sets)
 - Results sync back to management platform on completion
@@ -174,7 +190,7 @@ Lightweight agent (< 40MB) installed on endpoints that performs local vulnerabil
 
 **Agent deployment methods:**
 - Manual installation (MSI/RPM/DEB)
-- Tenable.io bulk deployment via API
+- Bulk deployment via API
 - GPO/MECM for Windows environments
 - Ansible/Chef/Puppet for Linux
 - Cloud-init for cloud VMs
@@ -182,7 +198,7 @@ Lightweight agent (< 40MB) installed on endpoints that performs local vulnerabil
 ## Tenable One Exposure Management
 
 Tenable One unifies:
-- **Tenable VM** (Nessus/Tenable.io vulnerability data)
+- **Vulnerability Management** (Nessus and Tenable Vulnerability Management data)
 - **Tenable Web App Scanning** (DAST for web apps)
 - **Tenable Identity Exposure** (Active Directory attack path analysis)
 - **Tenable Attack Surface Management** (external ASM, internet-facing asset discovery)
@@ -191,9 +207,11 @@ Tenable One unifies:
 
 **Exposure View:** Executive dashboard showing Asset Exposure Score (AES) trends, coverage gaps, remediation effort required.
 
-**Attack Path Analysis:** Graph-based visualization of how an attacker could move from an entry point to a target. Shows chained exploits across systems. Powered by Tenable Lumin.
+**Attack Path Analysis:** Graph-based visualization of how an attacker could move from an entry point to a target. Shows chained exploits across systems.
 
 **Benchmark:** Compare your exposure score against industry peers and similar organizations.
+
+Product naming in current Tenable documentation leads with "Tenable One" (for example "Tenable One Vulnerability Management"); older names such as Tenable.io, Tenable.sc and Lumin still appear in URLs, APIs and existing deployments. Tenable Security Center 6.10.0 adds an MCP server that requires a Tenable One Foundation or Advanced license.
 
 ## Compliance Auditing
 
@@ -223,9 +241,9 @@ Tenable compliance plugins perform configuration audits against security benchma
 
 ## Tenable API
 
-Tenable.io and Tenable Security Center expose REST APIs for automation.
+Tenable Vulnerability Management and Tenable Security Center expose REST APIs for automation.
 
-**Key Tenable.io API endpoints:**
+**Key Tenable Vulnerability Management API endpoints** (bulk findings and assets should use the export APIs):
 - `GET /scans` -- List scans
 - `POST /scans` -- Create scan
 - `POST /scans/{id}/launch` -- Launch scan
@@ -239,7 +257,7 @@ Tenable.io and Tenable Security Center expose REST APIs for automation.
 X-ApiKeys: accessKey=ACCESS_KEY; secretKey=SECRET_KEY
 ```
 
-**Python SDK:** `pytenable` library (pip install pytenable) provides Pythonic wrappers.
+**Python SDK:** `pytenable` (pip install pytenable) provides `TenableIO` (also importable as `TenableVM` from `tenable.vm`), `TenableSC`, `TenableOne`, `TenableASM`, `TenableOT` and `TenableIE` clients (https://github.com/tenable/pyTenable).
 
 **Common automation tasks:**
 - Schedule and launch scans programmatically
@@ -264,12 +282,12 @@ X-ApiKeys: accessKey=ACCESS_KEY; secretKey=SECRET_KEY
 **Issue: False positives**
 - Check if plugin has been superseded by a newer version
 - Verify using the specific plugin output -- does the evidence match?
-- Use "Accept Risk" in Tenable.io to suppress known FPs with documentation
+- Use an "Accept Risk" rule to suppress known FPs with documentation
 - Report to Tenable support for plugin quality issues
 
 **Issue: Agents not checking in**
 - Verify agent service is running (nessusagent service)
-- Check agent linked status in Tenable.io (Sensors > Agents)
+- Check agent linked status in Tenable Vulnerability Management (Sensors > Agents)
 - Confirm outbound connectivity to cloud.tenable.com on port 443
 - Review agent logs: `/opt/nessus_agent/var/nessus/logs/agent.log`
 

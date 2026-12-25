@@ -35,6 +35,7 @@
 
 ## Verification gaps
 
+- The 6.14 release notes were not reviewed for TLS or PQC changes; this baseline is 6.11/6.12.
 - Database/backup encryption algorithm and Onboard CA key protection: not stated in the 6.11 hardening guide or 6.12.0 notes as of 2026-12-05.
 - Cluster inter-node transport (TLS vs IPsec): not stated in the pages read.
 - TLS library and version (OpenSSL build) and key-exchange groups: not stated.

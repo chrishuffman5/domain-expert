@@ -5,7 +5,7 @@
 ### Scanner Components
 
 ```
-Tenable.io (Cloud Management)
+Tenable Vulnerability Management (Cloud Management; formerly Tenable.io)
         |
         | HTTPS/443 (outbound from scanner)
         |
@@ -39,28 +39,28 @@ Tenable.io (Cloud Management)
 | Scanner Type | Deployment | Use Case |
 |---|---|---|
 | **Nessus Scanner** (standalone) | VM, physical, cloud | Primary network scanner |
-| **Nessus Manager** (deprecated) | On-premises | Was multi-user management; replaced by SC |
+| **Nessus Manager** | On-premises | Agent management; check current availability with Tenable before designing around it |
 | **Tenable Security Center Scanner** | Linked to TSC | Managed scanner for enterprise on-prem |
 | **Nessus Agent** | Endpoint agent | Remote/cloud endpoints, no network scan |
-| **Cloud Scanners** (Tenable.io) | Tenable-hosted | External/DMZ scanning from Tenable cloud |
+| **Cloud Scanners** (Tenable Vulnerability Management) | Tenable-hosted | External/DMZ scanning from Tenable cloud |
 | **Container Security Scanner** | CI/CD pipeline | Docker/OCI image scanning |
 
-### Linked Scanner Architecture (Tenable.io)
+### Linked Scanner Architecture (Tenable Vulnerability Management)
 
 ```
-Tenable.io Cloud Platform
+Tenable Vulnerability Management Cloud Platform
     |
     |-- Tenable-managed cloud scanners (US-East, US-West, EU, APAC)
-    |-- Linked scanners (customer-deployed, report to Tenable.io)
+    |-- Linked scanners (customer-deployed, report to Tenable Vulnerability Management)
          |-- On-prem Nessus scanners
          |-- Cloud VM scanners (EC2, Azure VM, GCP)
          |-- Agent-linked groups
 ```
 
 **Linked scanner connectivity:**
-- Scanner initiates outbound connection to Tenable.io (cloud.tenable.com:443)
+- Scanner initiates outbound connection to Tenable Vulnerability Management (cloud.tenable.com:443)
 - No inbound ports required on scanner
-- Scan jobs pushed from Tenable.io, results uploaded back
+- Scan jobs pushed from Tenable Vulnerability Management, results uploaded back
 - Scanner behind firewall/NAT is fully supported
 
 ### Tenable Security Center Architecture (On-Premises)
@@ -99,7 +99,7 @@ Tenable.io Cloud Platform
 **TSC repositories:** 
 - Data containers that hold scan results
 - Separate repositories for different asset groups, BUs, or compliance scopes
-- Repository types: IPv4, IPv6, Agent, Universal
+- From 6.8.0 the IPv4, IPv6, Agent and Universal types are combined into "Asset repositories"; earlier releases use the four types
 
 ## Nessus Agent Architecture
 
@@ -118,7 +118,7 @@ Endpoint (Windows/Linux/macOS)
            | HTTPS/443 (outbound)
            |
 +----------+-------------+
-| Tenable.io or TSC       |
+| Tenable Vulnerability Management or TSC       |
 | - Agent management      |
 | - Policy distribution   |
 | - Results collection    |
@@ -132,7 +132,7 @@ Endpoint (Windows/Linux/macOS)
 - No network traffic to other hosts -- purely local assessment
 
 **Agent linking:**
-- Agents link using a linking key (generated in Tenable.io/TSC)
+- Agents link using a linking key (generated in Tenable Vulnerability Management/TSC)
 - Link command: `nessuscli agent link --key=KEY --host=cloud.tenable.com --port=443`
 - Agent identified by UUID and hostname
 
@@ -181,11 +181,11 @@ Endpoint (Windows/Linux/macOS)
 2. Downloads plugin diff packages from `plugins.nessus.org`
 3. Updates compiled plugin cache
 4. New plugins available immediately for new scans
-5. Live Results applies new plugins to existing scan data retroactively (Tenable.io)
+5. Live Results applies new plugins to existing scan data retroactively (Tenable Vulnerability Management)
 
 **Feed types:**
 - **Nessus Professional Feed** -- Full plugin library, 200K+ plugins
-- **Nessus Home Feed** -- Deprecated; was limited free version
+- **Nessus Essentials** -- Free, limited edition
 - **Nessus Manager Feed** -- Full library, enterprise management features
 
 **Offline/air-gapped updates:**
@@ -193,7 +193,7 @@ Endpoint (Windows/Linux/macOS)
 - Install via: `nessuscli update /path/to/all-2.0.tar.gz`
 - Tenable Security Center supports offline plugin bundles
 
-## Cloud Scanning Architecture (Tenable.io)
+## Cloud Scanning Architecture (Tenable Vulnerability Management)
 
 ### Cloud Scanner Regions
 
@@ -217,13 +217,13 @@ Tenable-hosted cloud scanners for external/DMZ scanning:
 - Air-gapped or segmented networks
 - High scan volume (dedicated scanner capacity)
 
-### Tenable.io Data Flow
+### Tenable Vulnerability Management Data Flow
 
 ```
 Asset Discovery / Scan Trigger
     |
     v
-Scan Job Created in Tenable.io
+Scan Job Created in Tenable Vulnerability Management
     |
     v
 Job Dispatched to Scanner (cloud or linked)
@@ -232,7 +232,7 @@ Job Dispatched to Scanner (cloud or linked)
 Scanner Executes Plugins Against Targets
     |
     v
-Raw Results Uploaded to Tenable.io
+Raw Results Uploaded to Tenable Vulnerability Management
     |
     v
 Results Processed: Dedup, VPR scoring, ACR calculation
@@ -249,7 +249,7 @@ Live Results Updates (daily, for assets with credential scan history)
 Tenable One is the exposure management layer above all Tenable products.
 
 **Data sources unified in Tenable One:**
-- Tenable VM (Nessus/Tenable.io vulnerability findings)
+- Vulnerability Management (Nessus and cloud findings)
 - Tenable Web App Scanning (DAST results)
 - Tenable Identity Exposure (Active Directory risk data)
 - Tenable ASM (external attack surface discoveries)
@@ -262,7 +262,7 @@ Tenable One is the exposure management layer above all Tenable products.
 - Attack path analysis traverses graph to find chained risk paths
 - "What is the blast radius if this asset is compromised?"
 
-**Lumin Exposure View:**
+**Exposure View:**
 - Business context layer: assign assets to business units, tag by criticality
 - AES (Asset Exposure Score): ACR × aggregated VPR scores
 - Benchmark: Compare AES vs. industry peer group

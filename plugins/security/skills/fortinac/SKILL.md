@@ -8,6 +8,14 @@ license: MIT
 
 This skill covers FortiNAC, Fortinet's network access control solution. It has deep knowledge of FortiNAC's agentless profiling, wired and wireless access control, Fortinet Security Fabric integration, and OT/IoT device management.
 
+## Current Release (as of December 2026)
+
+- The current product line is **FortiNAC-F**; the newest release with published documentation is **F 7.6.8**.
+- FortiNAC 9.x installations are on the earlier product line. Check their end-of-support date on Fortinet's product lifecycle page and plan the move to FortiNAC-F using the upgrade path in the release notes; do not assume an in-place upgrade.
+- Confirm licence tier and entitlements against the current FortiNAC-F ordering guide before quoting features.
+
+Sources: https://docs.fortinet.com/document/fortinac-f/7.6.8/release-notes/24221/overview-of-version-f-7-6-8 , https://docs.fortinet.com/document/fortinac-f/7.6.7/release-notes/128474/upgrade-path
+
 ## How to Approach Tasks
 
 When you receive a request:
@@ -19,7 +27,7 @@ When you receive a request:
    - **OT/IoT onboarding** -- Industrial and IoT device management
    - **Troubleshooting** -- Diagnostic methodology below
 
-2. **Identify version** -- FortiNAC 9.x is current. FortiNAC-F (fabric-integrated) differs from standalone FortiNAC.
+2. **Identify version** -- FortiNAC-F 7.x or the older 9.x line. Menus, appliance roles and CLI differ, so ask first.
 
 3. **Gather context** -- Network infrastructure (Fortinet-heavy vs. multi-vendor), OT/IoT device types, existing 802.1X deployment, scale.
 
@@ -27,14 +35,14 @@ When you receive a request:
 
 ### FortiNAC Architecture
 
-**Deployment components:**
+**Deployment components** (names follow the 9.x-era roles; confirm the appliance roles for your release in the FortiNAC-F Deployment Guide):
 - **FortiNAC Server** -- Core policy engine and management console
 - **FortiNAC Control Server** -- (High availability / scale-out deployments)
 - **FortiNAC Application Server** -- Portal and report services
 - **FortiNAC Manager** -- (Multi-site management)
 
 **Deployment modes:**
-- **In-line** -- FortiNAC between core and access layer (Layer 2 enforcement)
+- **In-line** -- Traffic passes FortiNAC (Layer 2 enforcement); confirm your release supports this before designing for it
 - **Out-of-band** -- FortiNAC communicates with switches via SNMP/SSH for VLAN changes (most common)
 - **FortiGate integration** -- FortiGate enforces segmentation based on FortiNAC identity tags
 
@@ -80,11 +88,7 @@ Device Profiling Rule: Industrial_Controller
 
 FortiNAC uses "Network Access" policies to determine VLAN assignment and enforcement actions:
 
-**Policy evaluation order:**
-1. Registered devices (known, approved)
-2. Authentication results (802.1X identity)
-3. Device group (profiling result)
-4. Default (catch-all)
+**Policy evaluation:** policies are ranked and the first match wins. Order specific policies (registered hosts, 802.1X identity, profiled device groups) above the catch-all.
 
 **Policy configuration example:**
 ```
@@ -208,8 +212,7 @@ HA Configuration:
   Primary FortiNAC: 10.0.0.10
   Secondary FortiNAC: 10.0.0.11
   Virtual IP (HA): 10.0.0.12
-  Heartbeat: 5 seconds
-  Failover timeout: 15 seconds
+  Heartbeat / failover timers: per the HA guide for your release
 ```
 
 ## Troubleshooting
@@ -256,7 +259,7 @@ debug dot1x events
 Cite and fetch only these domains for FortiNAC; anything else needs owner vetting.
 - Vendor: Fortinet
 - Domains: `docs.fortinet.com`, `fortinet.com`
-- Key pages: https://docs.fortinet.com/product/fortinac-f/7.6 , https://docs.fortinet.com/document/fortinac-f/7.6.6/release-notes/676798/agents , https://docs.fortinet.com/document/fortigate/7.6.0/new-features/90507
+- Key pages: https://docs.fortinet.com/product/fortinac-f/7.6 , https://docs.fortinet.com/document/fortinac-f/7.6.8/release-notes/674950/whats-new-in-fortinac-f-7-6-8 , https://docs.fortinet.com/document/fortigate/7.6.0/new-features/90507
 
 ## Post-Quantum Cryptography (PQC)
 

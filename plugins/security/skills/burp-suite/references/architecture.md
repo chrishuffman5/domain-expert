@@ -1,6 +1,6 @@
 # Burp Suite Architecture Reference
 
-Deep reference for Burp Suite internals: proxy engine, scanner architecture, Intruder mechanics, extension API, Enterprise server, Collaborator, and BCheck runtime.
+Deep reference for Burp Suite internals: proxy engine, scanner architecture, Intruder mechanics, extension API, DAST server, Collaborator, and BCheck runtime.
 
 ---
 
@@ -138,7 +138,7 @@ Collaborator is Burp's out-of-band interaction detection server.
 - XXE (out-of-band exfiltration via parameter entity)
 - Log4Shell (JNDI lookup to Collaborator)
 
-**Private Collaborator server:** Enterprise deployments use a self-hosted Collaborator server for air-gapped environments or privacy reasons. Configured in Enterprise settings.
+**Private Collaborator server:** Enterprise deployments use a self-hosted Collaborator server for air-gapped environments or privacy reasons. Configured in Burp's settings.
 
 ---
 
@@ -182,7 +182,7 @@ Configure result columns based on response content:
 
 ## Extension API (Montoya API)
 
-Burp Suite's extension API (Montoya API, introduced in 2023, replacing the legacy API):
+Burp Suite's extension API (Montoya API, which replaced the legacy Extender API):
 
 ### Extension Entry Point
 
@@ -196,8 +196,9 @@ public class MyExtension implements BurpExtension {
         // Register HTTP handler
         api.http().registerHttpHandler(new MyHttpHandler());
         
-        // Register scan check
-        api.scanner().registerScanCheck(new MyScanCheck());
+        // Register scan checks
+        api.scanner().registerPassiveScanCheck(new MyPassiveCheck(), ScanCheckType.PER_REQUEST);
+        api.scanner().registerActiveScanCheck(new MyActiveCheck(api), ScanCheckType.PER_INSERTION_POINT);
         
         // Add context menu
         api.userInterface().registerContextMenuItemsProvider(new MyContextMenu());
@@ -235,50 +236,52 @@ public class MyHttpHandler implements HttpHandler {
 }
 ```
 
-### Custom Scan Check
+### Custom Scan Checks
+
+`registerScanCheck(ScanCheck)` is deprecated. Implement `PassiveScanCheck` and/or `ActiveScanCheck`; both return an `AuditResult`.
 
 ```java
-public class MyScanCheck implements ScanCheck {
+public class MyPassiveCheck implements PassiveScanCheck {
     @Override
-    public List<AuditIssue> passiveAudit(HttpRequestResponse requestResponse) {
-        // Passive check: analyze response without sending additional requests
-        if (requestResponse.response().bodyToString().contains("DEBUG=true")) {
-            return List.of(AuditIssue.auditIssue(
-                "Debug mode enabled",
-                "The response reveals debug=true which indicates...",
-                "Disable debug mode in production",
-                requestResponse.request().url(),
-                AuditIssueSeverity.MEDIUM,
-                AuditIssueConfidence.CERTAIN,
-                null,
-                null,
-                AuditIssueSeverity.LOW,
-                requestResponse
-            ));
+    public String checkName() { return "Debug mode"; }
+
+    @Override
+    public AuditResult doCheck(HttpRequestResponse rr) {
+        // Passive: analyze only, send nothing
+        if (!rr.response().bodyToString().contains("DEBUG=true")) {
+            return AuditResult.auditResult();
         }
-        return List.of();
+        return AuditResult.auditResult(AuditIssue.auditIssue(
+            "Debug mode enabled",
+            "The response reveals DEBUG=true.",
+            "Disable debug mode in production",
+            rr.request().url(),
+            AuditIssueSeverity.MEDIUM,
+            AuditIssueConfidence.CERTAIN,
+            null,
+            null,
+            AuditIssueSeverity.LOW,
+            rr));
     }
-    
+}
+
+public class MyActiveCheck implements ActiveScanCheck {
+    private final MontoyaApi api;
+    public MyActiveCheck(MontoyaApi api) { this.api = api; }
+
     @Override
-    public List<AuditIssue> activeAudit(HttpRequestResponse baseRequestResponse, AuditInsertionPoint insertionPoint) {
-        // Active check: send test requests
-        var testPayload = "<script>alert(1)</script>";
-        var request = insertionPoint.buildHttpRequestWithPayload(
-            ByteArray.byteArray(testPayload)
-        );
-        var response = api.http().sendRequest(request);
-        
-        if (response.response().bodyToString().contains(testPayload)) {
-            return List.of(/* Report XSS */);
+    public String checkName() { return "Reflected payload"; }
+
+    @Override
+    public AuditResult doCheck(HttpRequestResponse base, AuditInsertionPoint point, Http http) {
+        var payload = "<script>alert(1)</script>";
+        var response = http.sendRequest(
+            point.buildHttpRequestWithPayload(ByteArray.byteArray(payload)));
+        if (response.response().bodyToString().contains(payload)) {
+            api.logging().logToOutput("Reflection at " + base.request().url());
+            // return AuditResult.auditResult(<AuditIssue for the reflection>);
         }
-        return List.of();
-    }
-    
-    @Override
-    public ConsolidationAction consolidateIssues(AuditIssue existing, AuditIssue check) {
-        return existing.name().equals(check.name()) 
-            ? ConsolidationAction.KEEP_EXISTING 
-            : ConsolidationAction.KEEP_BOTH;
+        return AuditResult.auditResult();
     }
 }
 ```
@@ -308,7 +311,7 @@ For each BCheck:
 ```
 # Full BCheck structure
 metadata:
-    language: v1-beta
+    language: v2-beta
     name: "Check Name"
     description: "What this check does"
     author: "Author Name"
@@ -325,7 +328,7 @@ given any insertion point then  # Check applies per insertion point
 # {base.request.url}        - Current URL
 # {base.request.method}     - HTTP method
 # {base.request.body}       - Request body
-# {base.response.status}    - Response status code
+# {base.response.status_code} - Response status code
 # {base.response.body}      - Response body
 # {latest.response.body}    - Most recent response body
 
@@ -353,7 +356,7 @@ given any insertion point then  # Check applies per insertion point
     
     # Report findings
     report issue:
-        severity: high          # info, low, medium, high, critical
+        severity: high          # info, low, medium, high
         confidence: certain     # tentative, firm, certain
         detail: "Description of the finding"
         remediation: "How to fix it"
@@ -363,13 +366,13 @@ end
 
 ---
 
-## Enterprise Server Architecture
+## Burp Suite DAST Server Architecture
 
 ### Component Topology
 
 ```
 ┌───────────────────────────────────────────────────────┐
-│              Burp Enterprise Server                    │
+│              Burp Suite DAST Server                    │
 │                                                        │
 │  ┌──────────────┐  ┌─────────────┐  ┌──────────────┐ │
 │  │   Web App    │  │  REST API   │  │  Scheduler   │ │
@@ -379,8 +382,8 @@ end
 │           └───────────────┴────────────────┘          │
 │                           │                           │
 │                    ┌──────────────┐                   │
-│                    │  PostgreSQL  │                   │
-│                    │  Database    │                   │
+│                    │   Database   │                   │
+│                    │              │                   │
 │                    └──────────────┘                   │
 └───────────────────────────────────────────────────────┘
                            │ Scan tasks
@@ -403,12 +406,12 @@ end
 
 ### Storage
 
-- **PostgreSQL:** Scan configurations, results, user management, audit logs
+- **Database:** embedded H2 by default, external database for production. Holds scan configurations, results, user management, audit logs
 - **File system:** Scan artifacts, reports, large response bodies
 
 ### Authentication and Authorization
 
-Enterprise supports:
+Burp Suite DAST (formerly Enterprise Edition) supports (verify details against current docs):
 - Local user accounts
 - SAML 2.0 SSO (Okta, Azure AD, etc.)
 - RBAC: Admin, Analyst, Read-only roles
@@ -416,7 +419,7 @@ Enterprise supports:
 
 ### Audit Logging
 
-All Enterprise actions are audited:
+DAST server actions are audited:
 - Scan creation/modification/deletion
 - Configuration changes
 - User management

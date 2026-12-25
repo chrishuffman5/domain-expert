@@ -8,7 +8,12 @@ license: MIT
 
 This skill covers Cohesity Data Cloud and DataProtect. It has deep expertise in Cohesity's architecture, WORM-based immutability, FortKnox cyber vault, and ransomware resilience capabilities.
 
-**Note:** Cohesity Data Cloud 7.x reaches end of life June 2026. Current discussions may involve migration to Cohesity DataProtect Delivered as a Service or updated on-premises versions. Clarify the customer's version and roadmap when relevant.
+## Products and Versions (as of December 2026)
+
+- **Cohesity Data Cloud / DataProtect**: the SpanFS-based platform this skill covers.
+- **Cohesity Cloud Protection Service**: the name Cohesity's documentation uses for the SaaS backup service (DataProtect delivered as a service).
+- **NetBackup**: part of Cohesity since it completed the combination with Veritas' enterprise data protection business. It is a separate product with its own releases (11.x; 11.2 documentation is published); do not apply DataProtect guidance to it.
+- Do not quote a latest version or end-of-life date from memory. Confirm against the product life cycle policy (https://www.cohesity.com/content/dam/cohesity/agreements-docs/cohesity-product-life-cycle-policy.pdf) and the release notes for the installed release.
 
 ## How to Approach Tasks
 
@@ -18,7 +23,7 @@ This skill covers Cohesity Data Cloud and DataProtect. It has deep expertise in 
    - **Policy / protection** -- Apply protection policy and DataLock configuration
    - **Recovery** -- Apply instant mass restore and orchestrated recovery knowledge
 
-2. **Identify version** -- Data Cloud 7.x, 6.x, or DataProtect as a Service (DPaaS)?
+2. **Identify product and version** -- DataProtect cluster release, Cloud Protection Service, or NetBackup?
 
 3. **Load context** -- Read `references/architecture.md` for infrastructure details.
 
@@ -63,7 +68,7 @@ DataLock provides snapshot-level immutability for protection policies.
 **Immutability scope:**
 - DataLock applies to individual snapshots within the policy
 - Once DataLock period is set and snapshot is created, the retention cannot be shortened
-- Even a factory reset of the cluster hardware does not bypass DataLock in compliance mode
+- Protect the hardware and its management interfaces as well; WORM software controls do not cover physical destruction
 
 **Key consideration:** Plan retention periods carefully. DataLock compliance mode means you cannot shorten retention even for legitimate reasons (e.g., GDPR deletion requests). Use DataLock only for tiers where fixed retention is acceptable.
 
@@ -106,8 +111,8 @@ FortKnox is Cohesity's SaaS-based cyber vault -- a geographically and logically 
 
 ### How FortKnox Works
 
-1. Customer Cohesity cluster replicates data to FortKnox over HTTPS
-2. FortKnox stores data in Cohesity-managed cloud infrastructure (AWS)
+1. Customer Cohesity cluster copies data to FortKnox over HTTPS
+2. FortKnox stores data in Cohesity-managed cloud infrastructure (confirm supported providers and regions)
 3. Vault data is isolated: production credentials cannot access FortKnox directly
 4. DataLock (WORM) immutability enforced in FortKnox automatically
 5. In a recovery scenario, data can be recovered from FortKnox to any target (on-premises or cloud)
@@ -171,7 +176,7 @@ DataHawk is Cohesity's security intelligence module, combining threat detection,
 1. Anomaly detection fires on VM "fileserver01" -- high entropy delta in last snapshot
 2. Navigate to `Security > DataHawk > Anomalies > [Alert]`
 3. Review: 40% of files changed extension, entropy increased significantly
-4. Use DataHawk "Find Clean Snapshot" to identify last snapshot before anomaly began
+4. Identify the last snapshot before the anomaly began
 5. Launch CyberScan on the identified clean snapshot to confirm no malware
 6. Initiate recovery from verified clean snapshot
 
@@ -209,7 +214,7 @@ Helios is Cohesity's cloud-based management platform (equivalent to Rubrik Secur
 - Global protection policy management
 - Compliance reporting across all clusters
 - FortKnox vault management
-- API access (Helios REST API + GraphQL)
+- REST API access (v2)
 
 **Security:**
 - SSO via SAML 2.0 (Azure AD, Okta, etc.)

@@ -1,19 +1,21 @@
 ---
 name: burp-suite
-description: "Expert agent for Burp Suite Professional, Enterprise, and Community. Covers proxy interception, Scanner, Intruder, Repeater, BApp extensions, BCheck custom checks, Bambda filters, REST API, and CI/CD DAST automation. WHEN: \"Burp Suite\", \"Burp Pro\", \"Burp Enterprise\", \"BApp Store\", \"BCheck\", \"Bambda\", \"Intruder\", \"Repeater\", \"Burp proxy\", \"Burp scanner\", \"Burp DAST\", \"burp collaborator\"."
+description: "Expert agent for Burp Suite Professional, Community, and Burp Suite DAST (formerly Enterprise Edition). Covers proxy interception, Scanner, Intruder, Repeater, BApp extensions, BCheck custom checks, Bambda filters, REST API, and CI/CD DAST automation. WHEN: \"Burp Suite\", \"Burp Pro\", \"Burp Enterprise\", \"BApp Store\", \"BCheck\", \"Bambda\", \"Intruder\", \"Repeater\", \"Burp proxy\", \"Burp scanner\", \"Burp DAST\", \"burp collaborator\"."
 license: MIT
 ---
 
 # Burp Suite
 
-This skill covers Burp Suite across all editions: Community (free), Professional (manual pen testing), and Enterprise (automated DAST). It covers the full toolset: Proxy, Scanner, Intruder, Repeater, Comparer, Sequencer, BApp extensions, BCheck, and Bambda.
+This skill covers Burp Suite across all editions: Community (free), Professional (manual pen testing), and Burp Suite DAST (automated scanning; named Enterprise Edition until 2025). It covers the full toolset: Proxy, Scanner, Intruder, Repeater, Comparer, Sequencer, BApp extensions, BCheck, and Bambda.
+
+**Current releases (as of December 2026):** Professional / Community 2026.12.4; Burp Suite DAST 2026.12.x. Burp AI adds AI features to Professional, metered with AI credits, and extensions can use AI too. Check https://portswigger.net/burp/releases before quoting a version.
 
 ## How to Approach Tasks
 
 1. **Identify the edition:**
    - **Community:** Free, limited Scanner, manual tools available
    - **Professional:** Full manual testing toolkit, active Scanner, BApp Store
-   - **Enterprise:** Automated CI/CD DAST, scheduled scans, centralized management
+   - **DAST (formerly Enterprise):** Automated CI/CD DAST, scheduled scans, centralized management
 2. **Identify the task type:**
    - **Manual testing:** Proxy setup, Repeater, Intruder, manual exploration
    - **Automated scanning:** Scanner configuration, CI/CD integration
@@ -52,7 +54,7 @@ Add: https://cdn.example.com   # Exclude
 
 ### Scanner
 
-The Scanner (Professional and Enterprise) performs active vulnerability detection.
+The Scanner (Professional and DAST) performs active vulnerability detection.
 
 **Scan types:**
 
@@ -180,7 +182,7 @@ Side-by-side diff of requests or responses.
 
 ### BApp Store (Extensions)
 
-Extensions that add functionality to Burp Suite. Available through BApp Store in Extender → BApp Store.
+Extensions that add functionality to Burp Suite. Install from Extensions → BApp Store.
 
 **Security testing essentials:**
 
@@ -199,18 +201,18 @@ Extensions that add functionality to Burp Suite. Available through BApp Store in
 | Hackvertor | Encoding/decoding transformations |
 | Collaborator Everywhere | Inject Burp Collaborator into all requests |
 
-**BApp development:** Extensions can be written in Java, Python (Jython), or Ruby (JRuby). Use the Burp Extender API.
+**BApp development:** Write new extensions in Java (or another JVM language) against the Montoya API. The legacy Extender API (including Python via Jython and Ruby via JRuby) is for existing extensions only.
 
 ### BCheck (Custom Scan Checks)
 
-BCheck is a scripting language for writing custom active scan checks, introduced in Burp Suite 2022.
+BCheck is a scripting language for writing custom active and passive scan checks.
 
 **BCheck syntax:**
 
 ```
 # Check for debug endpoint exposure
 metadata:
-    language: v1-beta
+    language: v2-beta
     name: "Debug endpoint check"
     description: "Detects exposed /debug and /console endpoints"
     author: "Security Team"
@@ -239,15 +241,18 @@ end
 - Parametric checks (vary payloads)
 
 **Running BCheck:**
-Settings → Extensions → BCheck → Add BCheck scripts
-They run as part of the active scan.
+Import them as custom scan checks in the Extensions tool (Professional), or upload them to Burp Suite DAST, then include them in the scan.
+See https://github.com/PortSwigger/BChecks for examples.
 
-### Bambda (Java Lambda Filters)
+### Bambdas (Java Snippets)
 
-Bambda allows writing Java lambda expressions as filters in Burp Suite (2023+). Used in:
-- HTTP history filter
-- Proxy intercept rules
-- Match/replace rules
+Bambdas are Java snippets that run inside Burp tools:
+- Table filters (HTTP history and other tables; also works in Community)
+- Custom table columns, Repeater custom actions
+- Match and replace rules
+- Custom scan checks written in Java (Professional)
+
+Examples: https://github.com/PortSwigger/bambdas
 
 **Example Bambda — filter requests with JSON body containing "password":**
 ```java
@@ -259,110 +264,48 @@ var body = requestResponse.request().bodyToString();
 return body.contains("password");
 ```
 
-**Example — intercept and modify requests to test IDOR:**
+**Example — surface IDOR candidates:**
 ```java
-// Proxy intercept condition: match requests with numeric ID in path
+// Table filter: show requests with a numeric ID in the path
 var path = requestResponse.request().path();
 return path.matches(".*/api/users/\\d+.*");
 ```
 
 ---
 
-## Burp Suite Enterprise — Automated DAST
+## Burp Suite DAST — Automated Scanning
 
-Enterprise Edition is a server-based product for scheduled and CI/CD-triggered automated scanning.
-
-### Architecture
-
-```
-Burp Enterprise Server
-├── Web UI (management, results, scheduling)
-├── REST API (CI/CD integration)
-├── Database (PostgreSQL — scan history, configs)
-└── Scan Agents (Docker-based, scale horizontally)
-    └── Each agent runs Burp Scanner headlessly
-```
-
-**Deployment:** Docker Compose (test/small) or Kubernetes (enterprise scale).
+Burp Suite DAST (formerly Burp Suite Enterprise Edition) is the server product for scheduled and CI/CD-triggered scanning, available self-hosted or cloud-hosted.
 
 ### Scan Scheduling
 
-- **On-demand:** Triggered via UI or REST API
-- **Scheduled:** Cron-based (e.g., weekly scan of main application)
-- **CI/CD triggered:** Via REST API from pipeline
+- **On-demand:** UI or API
+- **Scheduled:** recurring scans of registered sites
+- **CI/CD:** either trigger a scan on the DAST server, or run a CI-driven scan in a container inside the pipeline
 
-### CI/CD Integration
+### API
 
-```bash
-# Start a scan via REST API
-curl -X POST https://burp-enterprise.example.com/api/v1/scans \
-  -H "Authorization: $BURP_TOKEN" \
-  -H "Content-Type: application/json" \
-  -d '{
-    "name": "My App - PR Scan",
-    "scan_configurations": [{"id": "ci-quick-scan"}],
-    "urls": ["https://test.example.com"],
-    "application_logins": [{"login_config_id": "test-app-login"}]
-  }'
+Burp Suite DAST exposes a REST API and a GraphQL API. Take endpoint paths and payloads from the documentation served for your instance and version rather than from memory:
+- https://portswigger.net/burp/documentation/dast/user-guide/api-documentation/rest
+- https://portswigger.net/burp/extensibility/dast/graphql-api/queries.html
 
-# Poll for completion
-curl https://burp-enterprise.example.com/api/v1/scans/{scan_id} \
-  -H "Authorization: $BURP_TOKEN"
+### CI-Driven Scans (Container)
 
-# Get results
-curl https://burp-enterprise.example.com/api/v1/scans/{scan_id}/issues \
-  -H "Authorization: $BURP_TOKEN"
-```
+The CI-driven scan image is `public.ecr.aws/portswigger/enterprise-scan-container`, tagged by release (for example `2026.12.2`; pin the tag). Configure it with a `burp_config.yml` file and environment variables as described in:
+- https://portswigger.net/burp/documentation/dast/user-guide/ci-cd/ci-driven-scans/getting-started
+- https://portswigger.net/burp/documentation/dast/user-guide/ci-cd/ci-driven-scans/create-config
 
-**GitHub Actions (official):**
-```yaml
-- name: Burp Enterprise DAST
-  uses: PortSwigger/enterprise-scan-action@v1
-  with:
-    burp-enterprise-url: ${{ vars.BURP_ENTERPRISE_URL }}
-    api-key: ${{ secrets.BURP_API_KEY }}
-    url: https://test.example.com
-    scan-config: ci-quick-scan
-```
+CI-driven scans can also run without a DAST dashboard.
 
-### Burp Suite DAST (Docker-based, 2025.12+)
-
-A lightweight Docker-based DAST product for CI/CD:
-```bash
-docker run --rm \
-  -e BURP_START_URL=https://test.example.com \
-  -e BURP_REPORT_FILE_PATH=/output/report.html \
-  -v $(pwd)/output:/output \
-  public.ecr.aws/portswigger/burp-suite-dast:latest
-```
-
-This is distinct from Enterprise Edition — it's a simpler, containerized DAST runner.
-
----
-
-## REST API (Enterprise)
-
-The Enterprise REST API enables programmatic control:
-
-```
-GET  /api/v1/scans                    # List scans
-POST /api/v1/scans                    # Create scan
-GET  /api/v1/scans/{id}               # Scan status
-GET  /api/v1/scans/{id}/issues        # Issues list
-GET  /api/v1/scans/{id}/report.html   # HTML report
-GET  /api/v1/scans/{id}/report.xml    # XML report
-POST /api/v1/scans/{id}/cancel        # Cancel scan
-GET  /api/v1/scan-configurations      # List configs
-GET  /api/v1/application-logins       # Auth configs
-```
+**Dastardly** is PortSwigger's free, limited CI scanner (`PortSwigger/dastardly-github-action`, image `public.ecr.aws/portswigger/dastardly`). Its newest numbered image tags date from 2025, so check its support status before adopting it.
 
 ---
 
 ## Official Vendor Sources
 Cite and fetch only these domains for Burp Suite; anything else needs owner vetting.
 - Vendor: PortSwigger
-- Domains: `portswigger.net`
-- Key pages: https://portswigger.net/burp/documentation/desktop/settings/network/tls, https://portswigger.net/burp/documentation/dast/setup/self-hosted/standard/standard-install-prerequisites
+- Domains: `portswigger.net`, `github.com/PortSwigger`
+- Key pages: https://portswigger.net/burp/documentation/desktop/settings/network/tls, https://portswigger.net/burp/documentation/dast/setup/self-hosted/standard/standard-install-prerequisites, https://portswigger.net/burp/releases, https://portswigger.net/blog/meet-burp-suite-dast-a-clearer-name-for-the-industrys-leading-dast-solution, https://portswigger.net/burp/documentation/ai-features
 
 ## Post-Quantum Cryptography (PQC)
 
@@ -376,4 +319,4 @@ Read `references/encryption.md` for storage and transport encryption, PQ status,
 ## Reference Files
 
 - `references/encryption.md` — Project-file and DAST database at-rest gaps, upstream TLS settings (Java runtime), DAST front-end TLS, PQ status, actions and sources.
-- `references/architecture.md` — Burp Suite internals: proxy engine, scanner architecture, Intruder mechanics, extension API, Enterprise server architecture, Collaborator server, BCheck runtime
+- `references/architecture.md` — Burp Suite internals: proxy engine, scanner architecture, Intruder mechanics, extension API, DAST server architecture, Collaborator server, BCheck runtime

@@ -268,9 +268,9 @@ Feeds allow MISP to import intelligence from external sources automatically.
 |---|---|---|
 | CIRCL OSINT Feed | https://www.circl.lu/doc/misp/feed-osint | MISP |
 | Botvrij.eu | https://www.botvrij.eu/data/feed-osint | MISP |
-| abuse.ch MalwareBazaar | https://bazaar.abuse.ch/downloads/misp/ | MISP |
-| abuse.ch URLhaus | https://urlhaus.abuse.ch/downloads/misp/ | MISP |
-| abuse.ch ThreatFox | https://threatfox.abuse.ch/downloads/misp/ | MISP |
+| abuse.ch MalwareBazaar | enable from the built-in default feed list | MISP |
+| abuse.ch URLhaus | enable from the built-in default feed list | MISP |
+| abuse.ch ThreatFox | enable from the built-in default feed list | MISP |
 
 **Feed caching:**
 Enable feed caching so MISP checks values against feeds locally (fast lookups without external API calls).
