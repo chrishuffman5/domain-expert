@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Purpose:        Lint an OpenAPI spec for structural validity and REST-design smells before it ships to clients
-# Applies to:     OpenAPI 3.0/3.1 specs (uses Redocly CLI via npx; falls back to a jq structural check)
+# Applies to:     OpenAPI 3.0/3.1/3.2 specs (uses Redocly CLI via npx; falls back to a jq structural check)
 # Read-only:      yes
 # Inputs:         __SPEC__ - path or URL to the openapi.yaml/json
 # Interpretation: Errors = the spec is invalid and codegen/clients will break on it. Warnings surface the design smells

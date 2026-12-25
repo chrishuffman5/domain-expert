@@ -122,7 +122,12 @@ TCP: Connection terminated
 | 1011 | Internal Error | Server-side error |
 | 1012 | Service Restart | Server restarting |
 | 1013 | Try Again Later | Temporary server condition |
+| 1014 | Bad Gateway | Gateway got an invalid response upstream |
+| 1015 | TLS Handshake | Reserved (not on wire) |
+| 3000-3999 | Registered | For libraries, frameworks and applications, registered with IANA |
 | 4000-4999 | Private Use | Application-defined |
+
+In a browser, `close(code)` accepts only 1000 or 3000-4999; any other code throws `InvalidAccessError`. The reason is limited to 123 UTF-8 bytes.
 
 ## Extensions
 
@@ -141,10 +146,12 @@ Parameters: `client_max_window_bits`, `server_max_window_bits`, `client_no_conte
 
 Application-level protocols negotiated during handshake:
 ```http
-Sec-WebSocket-Protocol: graphql-ws, graphql-transport-ws
+Sec-WebSocket-Protocol: graphql-transport-ws, graphql-ws
 ```
 
-Common: `graphql-ws`, `mqtt`, `stomp`, `wamp`.
+Common: `graphql-transport-ws`, `mqtt`, `v12.stomp`, `wamp.2.json`.
+
+**Naming trap:** the current `graphql-ws` *library* speaks the `graphql-transport-ws` subprotocol. The subprotocol called `graphql-ws` belongs to the abandoned `subscriptions-transport-ws` library.
 
 ## Browser WebSocket API
 
@@ -186,7 +193,7 @@ Bytes queued but not yet sent:
 if (ws.bufferedAmount === 0) { ws.send(data); }
 ```
 
-No backpressure support in `WebSocket`. `WebSocketStream` (experimental) adds Streams API support.
+No backpressure support in `WebSocket`. `WebSocketStream` adds Streams API support, but is not part of the WHATWG WebSockets Standard; feature-detect it and keep a `WebSocket` fallback.
 
 ## Related RFCs
 
@@ -196,3 +203,11 @@ No backpressure support in `WebSocket`. `WebSocketStream` (experimental) adds St
 | RFC 7692 (2015) | permessage-deflate compression |
 | RFC 8441 (2018) | WebSocket over HTTP/2 |
 | RFC 9220 (2022) | WebSocket over HTTP/3 |
+
+### WebSocket over HTTP/2 and HTTP/3
+
+RFC 8441 and RFC 9220 carry each WebSocket in one stream of a shared connection, opened with an extended `CONNECT` request. Consequences:
+
+- Server routes that match only `GET` miss these handshakes. In ASP.NET Core, for example, a controller action with `[HttpGet("/ws")]` must become `[Route("/ws")]`.
+- Kestrel supports HTTP/2 WebSockets since .NET 7; Chrome, Edge and Firefox 128+ enable them by default.
+- The Node.js `ws` library handles only the HTTP/1.1 upgrade. Behind an HTTP/2 edge, the proxy usually converts to HTTP/1.1 for the backend.

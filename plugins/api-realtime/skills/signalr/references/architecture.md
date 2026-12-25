@@ -44,14 +44,17 @@ public class ChatHub : Hub<IChatClient>
 }
 ```
 
-**Limitation:** Not compatible with Native AOT (.NET 9+). `Async` suffix is NOT stripped from method names.
+**Limitation:** Not compatible with Native AOT. `Async` suffix is NOT stripped from method names.
 
 ### Client Results (InvokeAsync)
 
 Server requests a result from a client:
 ```csharp
-var message = await Clients.Client(connectionId).InvokeAsync<string>("GetMessage", CancellationToken.None);
+using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(10));
+var message = await Clients.Client(connectionId).InvokeAsync<string>("GetMessage", cts.Token);
 ```
+
+Always pass a token that times out. A client that never answers otherwise leaves the call pending until it disconnects.
 
 ## Transport Negotiation
 
@@ -78,7 +81,7 @@ var connection = new HubConnectionBuilder()
     }).Build();
 ```
 
-Significant performance gain -- eliminates extra round-trip. Only works with WebSockets.
+Eliminates one round trip. Only works with WebSockets, and cannot be used with Azure SignalR Service, which relies on the negotiate redirect.
 
 ### Restrict Transports
 
@@ -112,6 +115,25 @@ public override async Task OnDisconnectedAsync(Exception? exception)
     await base.OnDisconnectedAsync(exception);
 }
 ```
+
+### Cancelling an Invocation (.NET 11+)
+
+From .NET 11, a client can cancel a regular (non-streaming) `InvokeAsync` by cancelling the token it passed; the hub method receives it through a `CancellationToken` parameter. In earlier versions only streaming invocations could be cancelled.
+
+### Stateful Reconnect (.NET 8+)
+
+Resumes the same connection ID after a short network drop and replays buffered messages. Off by default on both sides:
+
+```csharp
+app.MapHub<ChatHub>("/chathub", options => { options.AllowStatefulReconnects = true; });
+builder.Services.AddSignalR(o => o.StatefulReconnectBufferSize = 100_000); // bytes per connection, default
+```
+
+```javascript
+new signalR.HubConnectionBuilder().withUrl("/chathub").withStatefulReconnect().build();
+```
+
+It covers brief drops only. Keep `withAutomaticReconnect` and the group re-join logic for longer ones.
 
 ## Streaming
 
@@ -175,7 +197,7 @@ builder.Services.AddSignalR().AddMessagePackProtocol();
 
 Client: `new signalR.HubConnectionBuilder().withHubProtocol(new MessagePackHubProtocol()).build();`
 
-~30-40% smaller payloads, faster parsing.
+Produces smaller messages than JSON. Measure with your own payloads; Microsoft publishes no fixed percentage.
 
 ## Hub Filters
 
@@ -204,7 +226,7 @@ await Clients.Group("room1").SendAsync("Event", data);
 ```
 
 **Key facts:**
-- Groups do NOT persist across reconnects
+- Groups do NOT persist across reconnects that create a new connection ID (a stateful reconnect keeps the connection)
 - Groups auto-cleanup on disconnect
 - Persist membership externally (Redis, DB) and re-join in `OnConnectedAsync`
 

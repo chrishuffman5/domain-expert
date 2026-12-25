@@ -13,7 +13,7 @@
 1. Enable query logging on the database to count queries per GraphQL request
 2. Check resolvers for direct database calls without DataLoader
 3. Look for list fields that resolve related objects individually
-4. Monitor resolver execution time via Apollo tracing or custom plugins
+4. Monitor resolver execution time with OpenTelemetry instrumentation or a custom plugin
 
 ### Common Patterns
 
@@ -163,11 +163,14 @@ typePolicies: { Product: { keyFields: ['sku'] } }
 
 ### Transport Mismatch
 
-GraphQL subscriptions can use two transports:
-- `graphql-ws` protocol (newer, recommended)
-- `subscriptions-transport-ws` (legacy, deprecated)
+Two WebSocket libraries exist, and their names are confusing:
 
-Client and server must agree on the same protocol. Apollo Server 4+ uses `graphql-ws` by default.
+| Library | Subprotocol on the wire | Status |
+|---|---|---|
+| `graphql-ws` | `graphql-transport-ws` | Current |
+| `subscriptions-transport-ws` | `graphql-ws` | Unmaintained; migrate |
+
+Client and server must use the same one. Check `Sec-WebSocket-Protocol` in the handshake. Apollo Server has no built-in subscription support: add `graphql-ws` yourself, or use the subscription callback plugin behind GraphOS Router. graphql-yoga sends subscriptions over SSE by default.
 
 ## Federation Composition Errors
 
@@ -199,7 +202,7 @@ Common breaking changes detected:
 ### Slow Queries
 
 **Diagnostic steps:**
-1. Enable Apollo tracing to see per-resolver timing
+1. Enable OpenTelemetry tracing to see per-resolver timing (the old `extensions.tracing` format is gone from Apollo Server)
 2. Identify the slowest resolver in the trace
 3. Check for missing DataLoader (N+1 pattern)
 4. Check for unbounded list queries (no pagination limits)
@@ -219,11 +222,7 @@ const myPlugin = {
 };
 ```
 
-**Fix:** Add depth limiting and complexity analysis:
-```js
-import depthLimit from 'graphql-depth-limit';
-new ApolloServer({ validationRules: [depthLimit(10)] });
-```
+**Fix:** Add depth limiting and complexity analysis. See "Security Hardening" in `best-practices.md` for the maintained options per server.
 
 ### Memory Leaks
 

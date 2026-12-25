@@ -1,12 +1,12 @@
 ---
 name: signalr
-description: "ASP.NET Core SignalR covering .NET 8, 9, and 10. Deep expertise in hubs, transport negotiation, groups, streaming, authentication, Azure SignalR Service, Redis backplane, MessagePack, and scaling patterns. Use for \"SignalR\", \"hub\", \"HubContext\", \"SignalR group\", \"SignalR streaming\", \"Azure SignalR Service\", \"SignalR backplane\", \"SignalR Redis\", \"SignalR authentication\", \"SignalR reconnect\", \"MessagePack\", \"SignalR scale-out\", \"strongly typed hub\", \"IHubContext\", \"SignalR .NET\", \"Hub filter\". Do NOT use for general ASP.NET Core framework questions unrelated to real-time hubs (middleware, minimal APIs, EF Core) — use the `aspnet-core` skill in the `backend` plugin for that."
+description: "ASP.NET Core SignalR covering .NET 10 LTS and .NET 11. Deep expertise in hubs, transport negotiation, groups, streaming, authentication, Azure SignalR Service, Redis backplane, MessagePack, and scaling patterns. Use for \"SignalR\", \"hub\", \"HubContext\", \"SignalR group\", \"SignalR streaming\", \"Azure SignalR Service\", \"SignalR backplane\", \"SignalR Redis\", \"SignalR authentication\", \"SignalR reconnect\", \"MessagePack\", \"SignalR scale-out\", \"strongly typed hub\", \"IHubContext\", \"SignalR .NET\", \"Hub filter\". Do NOT use for general ASP.NET Core framework questions unrelated to real-time hubs (middleware, minimal APIs, EF Core) — use the `aspnet-core` skill in the `backend` plugin for that."
 license: MIT
 ---
 
-# SignalR (.NET 8-10)
+# SignalR (.NET 10 and 11)
 
-This skill covers ASP.NET Core SignalR, Microsoft's real-time communication library for .NET. Covers .NET 8, 9, and 10 (preview). It has deep knowledge of:
+This skill covers ASP.NET Core SignalR, Microsoft's real-time communication library for .NET. It targets the supported releases, .NET 10 and .NET 11. It has deep knowledge of:
 
 - Hub model: methods, strongly-typed hubs, client targeting, lifecycle
 - Transport negotiation: WebSocket > SSE > Long Polling
@@ -14,9 +14,22 @@ This skill covers ASP.NET Core SignalR, Microsoft's real-time communication libr
 - Streaming: `IAsyncEnumerable<T>`, `ChannelReader<T>` (server and client)
 - Authentication: JWT, cookies, custom user ID providers
 - Scale-out: Redis backplane, Azure SignalR Service
+- Stateful reconnect (.NET 8+) and authentication refresh (.NET 11+)
 - Hub protocols: JSON (default), MessagePack (binary)
 - Hub filters (`IHubFilter`) for cross-cutting concerns
 - `IHubContext<T>` for sending messages from outside hubs
+
+## Current Versions (checked 2026-12-25)
+
+| Component | Latest | Support |
+|---|---|---|
+| .NET 11 | 11.0.1 (2026-12-08) | STS, until 2028-11-14 |
+| .NET 10 | 10.0.16 | LTS, until 2028-11-14 |
+| .NET 9 and .NET 8 | 9.0.23 and 8.0.34 | **End of life since 2026-11-10**; upgrade |
+| `@microsoft/signalr` (JS/TS client) | 11.0.0 | |
+| `Microsoft.Azure.SignalR` (Azure SDK) | 1.34.2 | |
+
+SignalR itself ships in the ASP.NET Core shared framework, so patching .NET patches the server.
 
 ## How to Approach Tasks
 
@@ -59,7 +72,7 @@ options.Transports = HttpTransportType.WebSockets;
 
 ### Hub Protocols
 
-JSON (built-in, default) and MessagePack (~30-40% smaller payloads, faster parsing). Add MessagePack: `builder.Services.AddSignalR().AddMessagePackProtocol()`.
+JSON (built-in, default) and MessagePack (binary, smaller messages than JSON). Add MessagePack: `builder.Services.AddSignalR().AddMessagePackProtocol()`.
 
 ### IHubContext for External Messages
 
@@ -76,11 +89,12 @@ public class NotificationService(IHubContext<ChatHub> hubContext) : BackgroundSe
 1. **Storing state in hub properties** -- Hubs are transient. Each method call creates a new instance. Use external state (Redis, database).
 2. **Not re-joining groups after reconnect** -- Groups are cleaned up on disconnect. Persist group membership and re-join in `OnConnectedAsync`.
 3. **Calling `RemoveFromGroupAsync` in `OnDisconnectedAsync`** -- Groups auto-cleanup. No need to remove.
-4. **Enabling `DetailedErrors` in production** -- Exposes internal error details to clients. Only use in development.
-5. **Ignoring token expiry on long-lived connections** -- WebSocket connections remain authenticated after token expires. Use `CloseOnAuthenticationExpiration: true` or validate per-message.
+4. **Setting `EnableDetailedErrors` in production** -- Exposes internal error details to clients. Only use in development.
+5. **Ignoring token expiry on long-lived connections** -- WebSocket connections remain authenticated after token expires. Set `CloseOnAuthenticationExpiration = true` in the `MapHub` options (default `false`). On .NET 11, also enable authentication refresh so the client can renew without reconnecting.
 6. **Not using `IHubContext` from outside hubs** -- Never instantiate a hub directly. Use DI-injected `IHubContext<T>`.
 7. **Blocking hub methods** -- Hub methods block the connection pipeline. Use `async/await` and return quickly.
-8. **Strongly typed hubs with Native AOT** -- `Hub<T>` is not compatible with Native AOT (.NET 9+).
+8. **Strongly typed hubs with Native AOT** -- `Hub<T>` is not compatible with Native AOT. AOT and trimming support arrived in .NET 9 and covers the JSON protocol only.
+9. **Redis backplane without sticky sessions** -- Session affinity is still required, unless every client uses WebSockets only with `SkipNegotiation`. Azure SignalR Service removes the requirement.
 
 ## Official Vendor Sources
 Cite and fetch only these domains for SignalR; anything else needs owner vetting.

@@ -11,10 +11,23 @@ This skill covers Server-Sent Events (SSE), the HTTP-based unidirectional server
 - SSE wire format: `data`, `event`, `id`, `retry` fields
 - EventSource browser API: auto-reconnection, `Last-Event-ID`, readyState
 - Named events for logical multiplexing
-- Server implementations: Node.js (Express, Fastify), Python (FastAPI, Django), Go, .NET 10, Rust (Axum)
-- LLM streaming patterns (OpenAI, Anthropic, MCP protocol)
+- Server implementations: Node.js (Express, Fastify), Python (FastAPI, Starlette), Go, .NET 10+, Rust (Axum)
+- LLM streaming patterns (OpenAI, Anthropic) and the MCP Streamable HTTP transport
 - Infrastructure: keepalive, proxy configuration, HTTP/2, CDN handling
 - Authentication constraints and workarounds
+
+## Current Versions (checked 2026-12-25)
+
+SSE is part of the WHATWG HTML Living Standard and has no version number. Library support:
+
+| Stack | Latest | SSE support |
+|---|---|---|
+| ASP.NET Core | .NET 11.0.1, .NET 10.0.16 (LTS) | `TypedResults.ServerSentEvents` since .NET 10 |
+| FastAPI | 0.168.4 | Built in since 0.135.0 (`fastapi.sse`) |
+| `sse-starlette` | 4.0.1 | For plain Starlette apps |
+| `@fastify/sse` (Fastify 5) | 0.7.0 | Official Fastify plugin |
+| Axum | 0.8.9 | `axum::response::sse` |
+| MCP specification | 2026-07-28 | Streamable HTTP; HTTP+SSE transport deprecated since 2025-03-26 |
 
 ## How to Approach Tasks
 
@@ -50,16 +63,16 @@ Four field names: `data` (payload), `event` (type), `id` (for resumption), `retr
 const es = new EventSource('/events');
 es.onmessage = (e) => console.log(e.data);
 es.addEventListener('custom', (e) => JSON.parse(e.data));
-es.onerror = () => { /* browser auto-reconnects */ };
+es.onerror = () => { /* reconnects after a network drop, not after an HTTP error status */ };
 es.close();
 ```
 
 ### Key Features
 
-- **Auto-reconnection** with `Last-Event-ID` resumption
+- **Auto-reconnection** with `Last-Event-ID` resumption, after a dropped connection only. A response with a status other than 200, or the wrong `Content-Type`, closes the `EventSource` permanently
 - **Named events** for logical channel multiplexing
-- **HTTP-native**: works through all proxies, CDNs, firewalls
-- **No sticky sessions** needed (stateless reconnection)
+- **HTTP-native**: no protocol upgrade for proxies and firewalls to block, though they can still buffer the stream
+- **No sticky sessions** needed, as long as any server can replay from `Last-Event-ID`
 - **HTTP/2** eliminates 6-connection browser limit
 - Server sends `204 No Content` to permanently close stream
 
@@ -71,14 +84,16 @@ es.close();
 4. **No `X-Accel-Buffering: no` behind Nginx** -- Nginx buffers responses by default, preventing streaming.
 5. **Large event payloads** -- SSE is text-only UTF-8. Large binary data should use a separate REST endpoint.
 6. **Not using `id` field for resumption** -- Without event IDs, clients cannot resume after reconnection and miss events.
-7. **Not flushing response buffers** -- Many frameworks buffer output. Explicit flush is required (Go's `Flusher`, Python's `StreamingResponse`).
+7. **Not flushing response buffers** -- Many frameworks buffer output. Explicit flush is required (for example Go's `http.ResponseController`).
 8. **EventSource with custom headers** -- EventSource cannot set custom headers. Use cookies or query-string tokens for auth.
+
+9. **Building MCP servers on the HTTP+SSE transport** -- It has been deprecated since protocol version 2025-03-26. Use Streamable HTTP. From version 2026-07-28 its SSE streams are scoped to one request and cannot be resumed with `Last-Event-ID`; the client sends the request again.
 
 ## Official Vendor Sources
 Cite and fetch only these domains for SSE; anything else needs owner vetting.
-- Vendor: WHATWG (HTML Living Standard; vendor-neutral protocol) plus approved standards hosts
-- Domains: `html.spec.whatwg.org`, `rfc-editor.org`
-- Key pages: https://html.spec.whatwg.org/multipage/server-sent-events.html
+- Vendor: WHATWG (HTML Living Standard; vendor-neutral protocol) plus approved standards hosts, and each framework or API vendor for its own SSE support
+- Domains: `html.spec.whatwg.org`, `rfc-editor.org`, `learn.microsoft.com`, `fastapi.tiangolo.com`, `github.com/fastify`, `github.com/tokio-rs`, `modelcontextprotocol.io`, `platform.claude.com`, `developers.openai.com`
+- Key pages: https://html.spec.whatwg.org/multipage/server-sent-events.html, https://modelcontextprotocol.io/specification/2026-07-28/basic/transports/streamable-http, https://platform.claude.com/docs/en/build-with-claude/streaming, https://developers.openai.com/api/docs/guides/streaming-responses
 
 ## Post-Quantum Cryptography (PQC)
 

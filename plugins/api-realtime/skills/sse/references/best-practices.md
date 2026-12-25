@@ -8,7 +8,7 @@
 app.get('/events', (req, res) => {
   res.setHeader('Content-Type', 'text/event-stream');
   res.setHeader('Cache-Control', 'no-cache');
-  res.setHeader('Connection', 'keep-alive');
+  res.setHeader('X-Accel-Buffering', 'no'); // only read by Nginx
   res.flushHeaders();
 
   let counter = 0;
@@ -31,39 +31,37 @@ Key: `res.flushHeaders()` sends headers immediately. `req.on('close')` detects c
 
 ### Node.js — Fastify
 
-```javascript
-fastify.get('/events', (req, reply) => {
-  reply.raw.setHeader('Content-Type', 'text/event-stream');
-  reply.raw.setHeader('Cache-Control', 'no-cache');
-  reply.raw.flushHeaders();
+Use the official `@fastify/sse` plugin. It handles headers, heartbeats (30 s default) and `Last-Event-ID`:
 
-  const interval = setInterval(() => {
-    reply.raw.write(`data: ${JSON.stringify({ ts: Date.now() })}\n\n`);
-  }, 1000);
-  req.raw.on('close', () => clearInterval(interval));
+```javascript
+await fastify.register(require('@fastify/sse'));
+
+fastify.get('/events', { sse: 'only' }, async (request, reply) => {
+  await reply.sse.send({ id: '1', event: 'update', data: { ts: Date.now() } });
 });
 ```
 
-Access `reply.raw` for underlying Node.js response.
+Writing to `reply.raw` by hand also works, but bypasses Fastify's response hooks.
 
-### Python — FastAPI (sse-starlette)
+### Python — FastAPI (built in since 0.135.0)
 
 ```python
-from sse_starlette.sse import EventSourceResponse
+from collections.abc import AsyncIterable
+from fastapi import FastAPI
+from fastapi.sse import EventSourceResponse, ServerSentEvent
 
-async def event_generator():
+app = FastAPI()
+
+@app.get("/events", response_class=EventSourceResponse)
+async def events() -> AsyncIterable[ServerSentEvent]:
     counter = 0
     while True:
         counter += 1
-        yield {"id": str(counter), "event": "update", "data": f'{{"count": {counter}}}'}
+        yield ServerSentEvent(data={"count": counter}, event="update", id=str(counter))
         await asyncio.sleep(1)
-
-@app.get("/events")
-async def events():
-    return EventSourceResponse(event_generator())
 ```
 
-`sse-starlette` handles headers, keepalive (default 15s), and streaming.
+`data` is always JSON-encoded; use `raw_data` for preformatted text or a `[DONE]` sentinel. Yield plain Pydantic models when only the `data` field is needed. On older FastAPI versions or plain Starlette, return `EventSourceResponse(generator())` from `sse_starlette` (ping every 15 s by default).
 
 ### Go — net/http
 
@@ -92,26 +90,37 @@ func sseHandler(w http.ResponseWriter, r *http.Request) {
 }
 ```
 
-`http.Flusher` is essential. Without `Flush()`, Go buffers output. `r.Context().Done()` detects client disconnect.
+`http.Flusher` is essential (or `http.NewResponseController(w).Flush()`, Go 1.20+, which also works through wrapped writers and can extend the write deadline). Without `Flush()`, Go buffers output. `r.Context().Done()` detects client disconnect.
 
-### .NET 10 (Native SSE)
+### .NET 10+ (Native SSE)
 
 ```csharp
-app.MapGet("/events", () =>
+app.MapGet("/events", (CancellationToken ct) =>
 {
-    return TypedResults.ServerSentEvents(GetEvents(), eventType: "update");
+    return TypedResults.ServerSentEvents(GetEvents(ct));
 
-    static async IAsyncEnumerable<SseItem<string>> GetEvents()
+    static async IAsyncEnumerable<SseItem<CounterEvent>> GetEvents(
+        [EnumeratorCancellation] CancellationToken ct)
     {
-        int counter = 0;
-        while (true)
+        var counter = 0;
+        while (!ct.IsCancellationRequested)
         {
-            yield return new SseItem<string>($"{{\"count\":{++counter}}}", eventType: "update");
-            await Task.Delay(1000);
+            counter++;
+            yield return new SseItem<CounterEvent>(new(counter), eventType: "update")
+            {
+                EventId = counter.ToString()
+            };
+            await Task.Delay(1000, ct);
         }
     }
 });
+
+record CounterEvent(int Count);
 ```
+
+- The `SseItem<T>` overload takes no `eventType` argument, because each item carries its own. To use one event name for the whole stream, pass a plain `IAsyncEnumerable<T>` with `eventType: "update"`.
+- Always return the stream through `TypedResults.ServerSentEvents`. Returning `IAsyncEnumerable<SseItem<T>>` directly compiles, but is serialized as JSON.
+- .NET 11 describes these endpoints in generated OpenAPI 3.2 documents with `itemSchema`.
 
 ### .NET Pre-10 (Manual)
 
@@ -133,54 +142,68 @@ app.MapGet("/events", async (HttpResponse response, CancellationToken ct) =>
 ### Rust — Axum
 
 ```rust
-use axum::response::sse::{Event, Sse};
-use futures::stream;
-use std::time::Duration;
+use axum::response::sse::{Event, KeepAlive, Sse};
+use futures_util::stream::{self, Stream};
+use std::{convert::Infallible, time::Duration};
+use tokio_stream::StreamExt as _;
 
 async fn sse_handler() -> Sse<impl Stream<Item = Result<Event, Infallible>>> {
-    let stream = stream::repeat_with(|| {
-        Event::default().data(format!("{{\"ts\":{}}}", chrono::Utc::now().timestamp()))
-    })
-    .map(Ok)
-    .throttle(Duration::from_secs(1));
+    let stream = stream::repeat_with(|| Event::default().data("tick"))
+        .map(Ok)
+        .throttle(Duration::from_secs(1));
 
-    Sse::new(stream).keep_alive(
-        axum::response::sse::KeepAlive::new()
-            .interval(Duration::from_secs(15))
-            .text("keepalive"),
-    )
+    Sse::new(stream).keep_alive(KeepAlive::default())
 }
 ```
 
+`throttle` comes from `tokio_stream::StreamExt`, not from `futures_util`.
+
 ## LLM Streaming Patterns
 
-### OpenAI-Style Token Streaming
+### OpenAI Responses API
+
+Sends typed, named events:
+
+```
+event: response.output_text.delta
+data: {"type":"response.output_text.delta","delta":"Hello"}
+
+event: response.completed
+data: {"type":"response.completed","response":{}}
+
+```
+
+Append `delta` from `response.output_text.delta`. Always check for `response.completed`, `response.incomplete` or `response.failed`, because a dropped stream can end without an error.
+
+### Chat Completions Format
+
+Used by OpenAI Chat Completions and many compatible servers:
 
 ```
 data: {"choices":[{"delta":{"content":"Hello"}}]}
-
-data: {"choices":[{"delta":{"content":" world"}}]}
 
 data: [DONE]
 
 ```
 
-Client accumulates `delta.content` tokens into full response.
+Client accumulates `delta.content`. With `stream_options.include_usage`, the last chunk has an empty `choices` array, so never index `choices[0]` without a check.
 
-### Anthropic-Style Streaming
+### Anthropic Messages API
+
+Event order: `message_start`; then `content_block_start`, `content_block_delta` (repeated) and `content_block_stop` for each content block; then `message_delta` and `message_stop`. `ping` and `error` events can appear in between.
 
 ```
 event: content_block_delta
-data: {"type":"content_block_delta","delta":{"type":"text_delta","text":"Hello"}}
+data: {"type":"content_block_delta","index":0,"delta":{"type":"text_delta","text":"Hello"}}
 
 event: message_stop
 data: {"type":"message_stop"}
 
 ```
 
-Named events distinguish content deltas from control events.
+An `error` event (for example `overloaded_error`) can arrive after HTTP 200. Ignore unknown event types, because new ones may be added.
 
-### Generic LLM Streaming Client
+### Streaming Client over fetch (Chat Completions Format)
 
 ```javascript
 const response = await fetch('/api/chat', {
@@ -204,7 +227,8 @@ while (true) {
       const data = line.slice(6);
       if (data === '[DONE]') return;
       const json = JSON.parse(data);
-      appendToken(json.choices[0].delta.content);
+      const token = json.choices[0]?.delta?.content;
+      if (token) appendToken(token);
     }
   }
 }
@@ -232,11 +256,10 @@ location /events {
     proxy_buffering off;           # Critical for SSE
     proxy_cache off;
     proxy_read_timeout 86400s;     # 24h
-    proxy_set_header X-Accel-Buffering no;
 }
 ```
 
-`proxy_buffering off` and `X-Accel-Buffering: no` are both needed. Without them, Nginx buffers the entire response.
+Use one of the two: `proxy_buffering off` in the location, or an `X-Accel-Buffering: no` **response** header from the application. Setting that header with `proxy_set_header` does nothing, because it would go to the backend as a request header.
 
 ### Apache
 
@@ -248,13 +271,12 @@ ProxyPass /events http://backend/events
 ### AWS CloudFront
 
 CloudFront can proxy SSE with proper configuration:
-- Set origin response timeout to maximum (60s default, increase via support)
-- Enable streaming: `Transfer-Encoding: chunked`
+- The origin response timeout also limits the gap between packets: 30 seconds by default, up to 120 seconds. Send keepalive comments more often than that
 - Set `Cache-Control: no-cache` to prevent edge caching
 
 ### Cloudflare
 
-Cloudflare Workers can proxy SSE. Standard Cloudflare proxy passes SSE through when `Cache-Control: no-cache` is set.
+The proxy read timeout is 125 seconds (HTTP 524), configurable only on Enterprise zones, so send keepalive comments well below that. Set `Cache-Control: no-cache`. Cloudflare Workers can also stream SSE responses.
 
 ## HTTP/2
 
@@ -317,4 +339,4 @@ setInterval(() => {
 
 ### Compression
 
-Enable response-level compression on the server. Works with HTTP/2 and standard gzip/brotli.
+Enable response-level compression on the server. The compressor must flush after every event, or it buffers the stream. When events arrive late or in bursts, exclude `text/event-stream` from compression first.

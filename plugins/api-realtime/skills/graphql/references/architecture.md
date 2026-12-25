@@ -49,7 +49,7 @@ type Post implements Node & Timestamped {
 }
 ```
 
-Interfaces can implement other interfaces (October 2021 spec).
+Interfaces can implement other interfaces (since the October 2021 edition).
 
 ### Unions
 
@@ -74,7 +74,17 @@ input CreatePostInput {
 }
 ```
 
-Cannot contain interfaces, unions, or output types. No circular references.
+Cannot contain interfaces, unions, or output types. Circular references are allowed only when at least one field in the cycle is nullable or a list.
+
+**OneOf input objects** (September 2025 edition) accept exactly one of their fields, the input-side answer to unions:
+```graphql
+input UserBy @oneOf {
+  id: ID
+  email: String
+}
+```
+
+All fields must be nullable and have no default value.
 
 ### Wrapping Types
 
@@ -142,8 +152,8 @@ fragment UserBasic on User { id name avatarUrl }
 query { activeUsers { ...UserBasic } }
 ```
 
-Built-in directives: `@include(if:)`, `@skip(if:)`, `@deprecated(reason:)`, `@specifiedBy(url:)`.
-Draft: `@defer`, `@stream` for incremental delivery.
+Built-in directives: `@include(if:)`, `@skip(if:)`, `@deprecated(reason:)`, `@specifiedBy(url:)`, `@oneOf`.
+Not in the September 2026 edition: `@defer` and `@stream` for incremental delivery. graphql-js 17 and Apollo Server 6 implement them; the client must request the matching wire format (`multipart/mixed; incrementalSpec=v0.2` for Apollo Server 6).
 
 ## Relay Specification
 
@@ -179,7 +189,7 @@ Client -> Apollo Router (Supergraph) -> Subgraph A (Users)
 ### Subgraph Schema
 
 ```graphql
-extend schema @link(url: "https://specs.apollo.dev/federation/v2.3", import: ["@key", "@external", "@requires", "@provides", "@shareable"])
+extend schema @link(url: "https://specs.apollo.dev/federation/v2.15", import: ["@key", "@external", "@requires", "@provides", "@shareable"])
 
 type User @key(fields: "id") { id: ID!; name: String!; email: String! }
 ```
@@ -195,11 +205,13 @@ const resolvers = {
 ### Key Directives
 
 - `@key(fields: "id")` -- entity primary key
-- `@external` -- field defined in another subgraph
+- `@external` -- field defined in another subgraph; needed only together with `@requires` or `@provides` (or on a type you reference but do not resolve)
 - `@requires(fields: "...")` -- requires fields from other subgraph before resolving
 - `@provides(fields: "...")` -- subgraph can provide fields for its entities
 - `@shareable` -- type/field resolvable by multiple subgraphs
-- `@override(from: "SubgraphName")` -- migrate field ownership
+- `@override(from: "SubgraphName")` -- migrate field ownership; `label: "percent(10)"` rolls it out gradually
+
+The version in the `@link` URL is the minimum feature set the subgraph needs. Upgrade the router and the composition pipeline before you raise it.
 
 ### Rover CLI
 
@@ -211,14 +223,33 @@ rover supergraph compose --config supergraph.yaml
 
 ## Server Implementations
 
-### Apollo Server 5
+### Apollo Server 6
 
 ```js
 import { ApolloServer } from '@apollo/server';
-const server = new ApolloServer({ typeDefs, resolvers, introspection: process.env.NODE_ENV !== 'production' });
+import { startStandaloneServer } from '@apollo/server/standalone';
+
+const server = new ApolloServer({
+  typeDefs,
+  resolvers,
+  introspection: process.env.NODE_ENV !== 'production',
+  validationOptions: { hideSuggestions: true },
+});
+const { url } = await startStandaloneServer(server, {
+  context: async ({ req }) => ({ user: await getUser(req.headers.authorization) }),
+});
 ```
 
-Changes from v4: Node.js 20+ required, `status400ForVariableCoercionErrors` defaults to true, compiled to ES2023.
+`context` is an option of `startStandaloneServer` or of the framework integration (`expressMiddleware` from `@as-integrations/express5`), not of the `ApolloServer` constructor.
+
+Changes from v5:
+- Requires Node.js 22.18+ and `graphql` 17.1+. Upgrade both packages in one step.
+- Published as ESM only; `require()` still works on supported Node versions, but Jest and older TypeScript settings may need changes.
+- `@defer` and `@stream` work with released graphql-js versions.
+- Every use of `@cacheControl` needs an explicit `scope`.
+- `hideSchemaDetailsFromClientErrors` is replaced by `validationOptions: { hideSuggestions: true }`, and `status400ForVariableCoercionErrors` is removed (always 400).
+
+On v5, run 5.5.4 or later: 5.5.0 hardens CSRF prevention and 5.5.4 fixes a remote crash in `startStandaloneServer`.
 
 ### Mercurius (Fastify)
 
@@ -226,7 +257,7 @@ Changes from v4: Node.js 20+ required, `status400ForVariableCoercionErrors` defa
 fastify.register(mercurius, { schema, resolvers, graphiql: true, jit: 1 });
 ```
 
-70,000+ req/s with JIT. Highest-performance Node.js GraphQL server.
+JIT is off by default (`jit: 0`). A number compiles a query after that many executions; an object enables background compilation. JIT cannot be combined with `defer: true`.
 
 ### Strawberry (Python)
 
@@ -234,7 +265,7 @@ fastify.register(mercurius, { schema, resolvers, graphiql: true, jit: 1 });
 @strawberry.type
 class Query:
     @strawberry.field
-    def user(self, id: strawberry.ID) -> Optional[User]:
+    def user(self, id: strawberry.ID) -> User | None:
         return User(id=id, name="Alice", email="alice@example.com")
 ```
 

@@ -107,9 +107,11 @@ Returns XML (default) or JSON (4.01+). The `@odata.context` URL in every respons
 
 ### Metadata Levels
 
-- `odata.metadata=none` -- minimal annotations
-- `odata.metadata=minimal` -- default; only `@odata.context`
-- `odata.metadata=full` -- all type annotations on every property
+- `odata.metadata=none` -- omits control information, except `@odata.nextLink` and `@odata.count`
+- `odata.metadata=minimal` -- default; `@odata.context` plus whatever a client cannot compute itself
+- `odata.metadata=full` -- all control information, including types and links
+
+OData 4.01 also accepts the names without the prefix: the `metadata=minimal` format parameter and `@context`, `@nextLink`, `@count` in payloads.
 
 ## Navigation Properties
 

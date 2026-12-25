@@ -31,7 +31,8 @@ Request/response APIs are the right choice when the client initiates a discrete 
 
 ### Key Standards
 
-- **OpenAPI 3.1** -- full JSON Schema 2020-12 alignment, webhooks support
+- **OpenAPI 3.2** (latest patch 3.2.1) -- QUERY operations and streaming (`itemSchema`); 3.1 brought full JSON Schema 2020-12 alignment and webhooks
+- **RFC 10008** -- HTTP QUERY method, a safe and cacheable request with a body
 - **RFC 9457** -- Problem Details for HTTP APIs (`application/problem+json`)
 - **RFC 9110** -- HTTP Semantics (method definitions, status codes)
 - **JSON:API** -- standardized response envelope with sparse fieldsets and includes
@@ -59,20 +60,20 @@ Request/response APIs are the right choice when the client initiates a discrete 
 - Single endpoint (`/graphql`), client defines exact data shape in query
 - Schema is self-documenting and introspectable
 - No over-fetching or under-fetching -- client gets exactly what it requests
-- Subscriptions enable real-time push (via WebSocket transport)
+- Subscriptions enable real-time push (via WebSocket or SSE)
 - Schema evolution is additive -- no versioning needed
 - Complex queries can be expensive; depth and complexity limiting are required in production
 - POST-by-default makes HTTP-layer caching harder (persisted queries mitigate)
 
 ### Key Implementations
 
-| Library | Language | Approach | Performance |
-|---|---|---|---|
-| Apollo Server 5 | Node.js | Schema-first or code-first | Standard |
-| Mercurius | Node.js (Fastify) | Schema-first, JIT compilation | 70,000+ req/s |
-| graphql-yoga | Node.js/Deno/Bun | Fetch API, framework-agnostic | ~10,900 req/s |
-| Strawberry | Python | Code-first (type hints) | Standard |
-| Hot Chocolate | .NET | Code-first (attributes) | High |
+| Library | Language | Approach |
+|---|---|---|
+| Apollo Server 6 | Node.js | Schema-first or code-first |
+| Mercurius | Node.js (Fastify) | Schema-first, optional JIT compilation |
+| graphql-yoga | Node.js/Deno/Bun | Fetch API, framework-agnostic |
+| Strawberry | Python | Code-first (type hints) |
+| Hot Chocolate | .NET | Code-first (attributes) |
 
 ### Federation vs Schema Stitching
 
@@ -94,7 +95,7 @@ Request/response APIs are the right choice when the client initiates a discrete 
 
 ### When gRPC is Not the Right Choice
 
-- Browser-facing APIs without a proxy layer (browsers cannot make gRPC calls directly)
+- Browser-facing APIs, unless you use gRPC-Web or Connect (browsers cannot make plain gRPC calls)
 - Public APIs where developer experience matters (JSON/REST is more accessible)
 - Systems where HTTP caching provides significant benefit
 - Teams unfamiliar with Protocol Buffers
@@ -102,11 +103,11 @@ Request/response APIs are the right choice when the client initiates a discrete 
 ### gRPC Characteristics
 
 - HTTP/2 exclusively: multiplexing, binary framing, header compression
-- Protocol Buffers: 3-10x smaller than JSON, faster serialization
+- Protocol Buffers: compact binary encoding, faster serialization than JSON
 - Four streaming modes: unary, server streaming, client streaming, bidirectional
 - Strong contract via `.proto` -- code generation for all major languages
 - Schema evolution via field numbers (non-breaking additions)
-- gRPC-Web for browser support (requires Envoy or grpc-gateway proxy)
+- gRPC-Web for browser support (needs Envoy or server support such as ASP.NET Core; unary and server streaming only)
 - Connect protocol (Buf) provides browser-native gRPC compatibility
 
 ### Streaming Modes
@@ -149,7 +150,7 @@ Request/response APIs are the right choice when the client initiates a discrete 
 
 | Factor | REST | GraphQL | gRPC | OData |
 |---|---|---|---|---|
-| Public API | Best | Good | Poor (proxy needed) | Niche (enterprise) |
+| Public API | Best | Good | Poor (gRPC-Web, Connect or transcoding needed) | Niche (enterprise) |
 | Mobile BFF | Good | Best | Good | Poor |
 | Microservice RPC | Good | Poor (overkill) | Best | Poor |
 | Enterprise data | Good | Poor | Poor | Best |
@@ -157,5 +158,5 @@ Request/response APIs are the right choice when the client initiates a discrete 
 | Schema evolution | Manual versioning | Additive | Field numbers | Manual versioning |
 | Learning curve | Low | Medium | Medium | Medium |
 | Payload size | Large (JSON) | Precise (JSON) | Small (binary) | Large (JSON) |
-| Browser support | Universal | Universal | Proxy required | Universal |
+| Browser support | Universal | Universal | Via gRPC-Web or Connect | Universal |
 | Code generation | openapi-generator | GraphQL Codegen | protoc | OData client gen |

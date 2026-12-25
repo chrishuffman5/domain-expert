@@ -20,10 +20,10 @@ API-first means designing the API contract before implementing either client or 
 - Breaking changes are visible before code is written
 
 **Tools by protocol:**
-- REST: OpenAPI 3.x (Swagger) -- code generation via openapi-generator
-- GraphQL: Schema-first SDL -- Apollo Studio, GraphQL Codegen
-- gRPC: `.proto` first -- `protoc` generates stubs for all languages
-- AsyncAPI: specification for event-driven APIs (WebSocket, SSE, Kafka)
+- REST: OpenAPI 3.1 or 3.2 -- code generation via openapi-generator or kiota
+- GraphQL: Schema-first SDL -- GraphOS Studio, GraphQL Codegen
+- gRPC: `.proto` first -- `protoc` or Buf generates stubs for all languages
+- AsyncAPI 3.1: specification for event-driven APIs (WebSocket, SSE, Kafka)
 
 ## Authentication Across Protocols
 
@@ -61,7 +61,7 @@ Risk: tokens appear in server logs. Mitigate with short-lived connection tokens 
 ws.onopen = () => ws.send(JSON.stringify({ type: 'auth', token: accessToken }));
 ```
 
-**Cookie-based:** Works if WebSocket is same-origin; browser sends cookies automatically.
+**Cookie-based:** Works if WebSocket is same-origin; browser sends cookies automatically. Always check the `Origin` header too, because CORS does not protect WebSockets.
 
 ### SSE Authentication
 
@@ -76,7 +76,7 @@ SignalR reads JWT from query string for WebSocket/SSE transport. In ASP.NET Core
 Connection is authenticated at handshake time. If JWT expires during the session, the connection remains open but is no longer verified. Options:
 - Close and reopen connection with new token
 - In-band token refresh mechanism (server sends token-expiring event, client refreshes via REST)
-- `CloseOnAuthenticationExpiration: true` (SignalR-specific)
+- SignalR: `CloseOnAuthenticationExpiration` in the `MapHub` options, plus authentication refresh on .NET 11+
 
 ## API Versioning Strategies
 
@@ -85,14 +85,14 @@ Connection is authenticated at handshake time. If JWT expires during the session
 GET /v1/orders
 GET /v2/orders
 ```
-**Pros:** Explicit, easy to route, cacheable, visible in logs. **Cons:** Violates REST URI principle, clients must update URLs. **Used by:** Stripe, GitHub, Google.
+**Pros:** Explicit, easy to route, cacheable, visible in logs. **Cons:** Violates REST URI principle, clients must update URLs. **Used by:** Google Cloud APIs, Stripe (major version only).
 
 ### Header Versioning
 ```
 GET /orders
-API-Version: 2024-11-01
+API-Version: 2026-11-01
 ```
-**Pros:** Clean URLs. **Cons:** Hidden, harder to test. **Used by:** Stripe (date-based), Anthropic.
+**Pros:** Clean URLs. **Cons:** Hidden, harder to test. **Used by:** Stripe, GitHub and Anthropic, all with date-based versions.
 
 ### Content Negotiation (Media Type)
 ```
@@ -113,7 +113,8 @@ Protocol Buffers handle evolution via field numbers. Adding fields with new numb
 | Add endpoint/field | Non-breaking | Non-breaking | Non-breaking |
 | Remove endpoint/field | Breaking | Breaking (deprecate first) | Breaking (reserve number) |
 | Change response structure | Breaking | Breaking | Depends on types |
-| Rename parameter | Breaking | Breaking | Non-breaking (field numbers) |
+| Rename parameter | Breaking | Breaking | Wire-compatible, but breaks generated code and JSON transcoding |
+| Add enum value | Potentially breaking | Potentially breaking | Potentially breaking |
 | Add optional parameter | Non-breaking | Non-breaking | Non-breaking |
 
 ## API Gateway Patterns
@@ -152,7 +153,7 @@ Protocol Buffers handle evolution via field numbers. Adding fields with new numb
 |---|---|---|
 | Kong | General purpose, plugin ecosystem | REST, gRPC, WebSocket, GraphQL |
 | AWS API Gateway | AWS-native, serverless | REST, HTTP, WebSocket |
-| Azure API Management | Microsoft ecosystem | REST, WebSocket, GraphQL |
+| Azure API Management | Microsoft ecosystem | REST, WebSocket, GraphQL, OData, SSE, MCP; gRPC in the self-hosted gateway (preview in the managed classic tiers) |
 | Envoy | Service mesh, gRPC | REST, gRPC, WebSocket |
 | Traefik | Container-native, Kubernetes | REST, WebSocket, gRPC |
 
@@ -180,7 +181,7 @@ Structured logs (JSON) with consistent fields: `trace_id`, `user_id`, `protocol`
 
 **REST:** HTTP status codes are the primary error signal. Use RFC 9457 Problem Details (`application/problem+json`) for structured error bodies with `type`, `title`, `status`, `detail`, `instance` fields.
 
-**GraphQL:** Always returns HTTP 200 (even for errors). Errors in the `errors` array with `message`, `locations`, `path`, and `extensions` fields. Extensions carry application-specific error codes.
+**GraphQL:** Resolver errors return HTTP 200 with partial data. Under the GraphQL over HTTP specification (`application/graphql-response+json`), requests that fail to parse or validate return 4xx, and older servers return 200 for those too. Errors are in the `errors` array with `message`, `locations`, `path`, and `extensions` fields. Extensions carry application-specific error codes.
 
 **gRPC:** Uses its own status codes (17 codes). Key codes: `OK`, `INVALID_ARGUMENT`, `NOT_FOUND`, `PERMISSION_DENIED`, `UNAUTHENTICATED`, `UNAVAILABLE`, `DEADLINE_EXCEEDED`. Rich error model via `google.rpc.Status` with typed details.
 
@@ -201,9 +202,9 @@ Idempotency-Key: client-generated-uuid-v4
 ```
 Server stores result keyed by idempotency key; replays cached result on duplicate. TTL: 24-48 hours. Scope: per user + per endpoint.
 
-**GraphQL mutations:** Not inherently idempotent. Implement idempotency keys as mutation arguments.
+**GraphQL mutations:** Not inherently idempotent. Implement idempotency keys as mutation arguments or a request header.
 
-**Event-driven:** Use event IDs and deduplication at the consumer. Process each event ID exactly once (dedup via Redis SET NX or database unique constraint).
+**Event-driven:** Use event IDs and deduplication at the consumer. Make processing idempotent per event ID (dedup via Redis SET NX or database unique constraint).
 
 ## Performance Patterns
 
@@ -216,8 +217,8 @@ Server stores result keyed by idempotency key; replays cached result on duplicat
 
 ### Compression
 
-- REST/GraphQL JSON: GZIP compresses JSON by 70-90%. Enable at web server. Brotli slightly better.
-- gRPC: Protocol Buffers are already 3-10x smaller than JSON. Additional gzip available per-call.
+- REST/GraphQL JSON: gzip shrinks repetitive JSON a lot. Enable at web server. Brotli and Zstandard often do better.
+- gRPC: Protocol Buffers are already compact. Additional gzip available per-call.
 - WebSocket: `permessage-deflate` extension for per-message compression.
 
 ### Caching by Protocol
@@ -229,11 +230,4 @@ Server stores result keyed by idempotency key; replays cached result on duplicat
 
 ### Payload Size
 
-| Format | Relative Size | Notes |
-|---|---|---|
-| JSON (uncompressed) | 100% baseline | Human-readable |
-| JSON + gzip | 15-25% | Standard for REST/GraphQL |
-| JSON + Brotli | 12-20% | Slightly better than gzip |
-| Protobuf (uncompressed) | 20-30% | Structural savings |
-| Protobuf + gzip | 10-15% | Best for large payloads |
-| GraphQL field selection | Varies | Reduces payload to exactly needed fields |
+From largest to smallest for typical structured data: plain JSON, Protobuf, compressed JSON or compressed Protobuf. Compressed JSON and Protobuf can end up close, because gzip removes the repeated field names that Protobuf avoids. The ratio depends on the data (many small numbers favor Protobuf, long strings do not), so measure real payloads before you choose a protocol for size alone. GraphQL field selection helps in another way: it leaves out fields the client does not need.

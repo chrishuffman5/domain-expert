@@ -4,9 +4,13 @@
 
 ### Transport Types
 
-**HTTP Long-Polling:** Successive GET requests to receive, short POST requests to send. Default path: `/engine.io/`. Fallback when WebSocket unavailable.
+**HTTP Long-Polling:** Successive GET requests to receive, short POST requests to send. Default path: `/socket.io/` (plain Engine.IO without Socket.IO uses `/engine.io/`). Fallback when WebSocket unavailable.
 
 **WebSocket:** Full-duplex after upgrade. Each Socket.IO packet in its own WebSocket frame.
+
+**WebTransport (4.7+):** HTTP/3-based transport. The client includes it by default; the server must opt in with `transports: ["polling", "websocket", "webtransport"]` and needs an HTTP/3 server.
+
+**Fallback (4.8+):** set `tryAllTransports: true` on the client to try the remaining transports when the first one fails. The default is `false`, so a client configured with `["websocket", "polling"]` does not fall back to polling on its own.
 
 ### Upgrade Mechanism
 
@@ -17,7 +21,7 @@
 5. Client sends `upgrade` packet, polling discarded
 6. Full WebSocket communication
 
-First request is always HTTP. Network monitors show both during upgrade.
+With the default transport order the first request is always HTTP. Network monitors show both during upgrade.
 
 ### Heartbeat
 
@@ -31,7 +35,7 @@ const admin = io.of("/admin");
 admin.on("connection", (socket) => { /* admin namespace */ });
 
 // Dynamic namespaces
-io.of(/^\/room-\d+$/);
+io.of(/^\/room-\d+$/);   // no g or y flag: 4.8.4+ rejects stateful expressions
 io.of((name, auth, next) => { next(null, true); });
 ```
 
@@ -136,10 +140,12 @@ All serializable structures supported: Buffer, ArrayBuffer, TypedArray, Blob. Au
 const io = new Server(httpServer, {
   connectionStateRecovery: {
     maxDisconnectionDuration: 2 * 60 * 1000,
-    skipMiddlewares: true,
+    skipMiddlewares: false,
   }
 });
 ```
+
+Set both options explicitly. When `connectionStateRecovery` is enabled, `maxDisconnectionDuration` defaults to 2 minutes and `skipMiddlewares` defaults to `true` in the server source, so authentication middleware does not run again after a recovery unless you set it to `false`.
 
 Restores: socket ID, room memberships, `socket.data`, missed events.
 
@@ -156,6 +162,8 @@ io.on("connection", (socket) => {
 | Redis (Pub/Sub) | No |
 | Redis Streams | Yes |
 | MongoDB | Yes (v0.3.0+) |
+| Postgres | No (work in progress) |
+| Cluster | No (work in progress) |
 
 ## Middleware
 

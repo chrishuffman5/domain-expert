@@ -40,6 +40,8 @@ socket.on("connect_error", (err) => {
 
 **Fix:** Check middleware logic. Ensure `next()` is called on success and `next(new Error("..."))` on failure.
 
+The client does not reconnect on its own after a middleware rejection (`socket.active` is `false`). Update the credentials in `socket.auth`, then call `socket.connect()`.
+
 ## Room Broadcasting Issues
 
 ### Messages Not Reaching Room Members

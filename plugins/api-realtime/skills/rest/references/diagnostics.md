@@ -30,7 +30,7 @@ The value of the 'Access-Control-Allow-Origin' header must not be the wildcard '
 
 ### Credentials Not Sent
 
-Client must set `credentials: 'include'` in fetch options. Without it, cookies and Authorization headers are not sent cross-origin.
+Client must set `credentials: 'include'` in fetch options. Without it, cookies are not sent cross-origin. An `Authorization` header that your code sets itself is sent anyway, but it triggers a preflight, and the server must list `Authorization` in `Access-Control-Allow-Headers` (a `*` there does not cover it).
 
 ## Status Code Confusion
 
@@ -48,7 +48,7 @@ Common mistake: returning 403 when the user is not logged in. Use 401.
 | Code | Meaning | Example |
 |---|---|---|
 | 400 Bad Request | Malformed request syntax | Invalid JSON, missing required header |
-| 422 Unprocessable Entity | Semantically invalid | Valid JSON but email field has wrong format |
+| 422 Unprocessable Content | Semantically invalid | Valid JSON but email field has wrong format |
 
 Use 400 for syntactic errors, 422 for validation errors.
 
@@ -177,7 +177,7 @@ Check if connections are being reused:
 curl -v https://api.example.com/orders 2>&1 | grep -i "re-using"
 ```
 
-If connections are not reused, check `Connection: keep-alive` header and server keep-alive timeout configuration.
+If connections are not reused, check that nobody sends `Connection: close`, and compare the client pool and server keep-alive timeouts.
 
 ## Authentication Debugging
 
@@ -227,11 +227,11 @@ Common Spectral errors:
 ### Schema Validation
 
 ```bash
-# Validate OpenAPI spec structure
-npx swagger-cli validate openapi.yaml
+# Validate OpenAPI spec structure (3.0, 3.1, 3.2)
+npx @redocly/cli@latest lint openapi.yaml
 
 # Generate code to verify completeness
-npx openapi-generator-cli generate -i openapi.yaml -g typescript-fetch -o ./generated
+npx @openapitools/openapi-generator-cli generate -i openapi.yaml -g typescript-fetch -o ./generated
 ```
 
 ## Common curl Diagnostics

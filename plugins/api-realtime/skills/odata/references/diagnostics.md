@@ -7,7 +7,7 @@
 **Common causes:**
 - Missing quotes around string values: use `$filter=Name eq 'Widget'` not `$filter=Name eq Widget`
 - Wrong date format: use `2024-01-15T10:00:00Z` (ISO 8601 with timezone)
-- Wrong GUID format: use `$filter=Id eq guid'00000000-0000-0000-0000-000000000001'` (OData 4.0) or just the GUID value (OData 4.01)
+- Wrong GUID format: OData V4 (4.0 and later) takes the bare value, `$filter=Id eq 00000000-0000-0000-0000-000000000001`. The `guid'...'` and `datetime'...'` prefixes belong to V2 and V3 only
 - Using `==` instead of `eq`: OData uses `eq`, `ne`, `gt`, `ge`, `lt`, `le`
 - Missing parentheses in logical expressions
 
@@ -15,10 +15,12 @@
 
 **"The parent value for a property access of a non-entity type is null"**
 
-**Fix:** The navigation property is null. Add a null check:
+**Fix:** A single-valued complex or navigation property in the path is null. Test it first:
 ```
-$filter=Items/any() and Items/any(i: i/Price gt 100)
+$filter=Address ne null and Address/City eq 'Berlin'
 ```
+
+Collections need no such guard: `Items/any(i: i/Price gt 100)` is already false for an empty collection.
 
 **"any/all not supported on this property"**
 
@@ -139,8 +141,9 @@ All requests in an `atomicityGroup` failed because one failed. Check individual 
 | 403 Forbidden | Insufficient permissions |
 | 404 Not Found | Entity or entity set not found |
 | 405 Method Not Allowed | HTTP method not supported on this resource |
-| 409 Conflict | Concurrency conflict (ETag mismatch on create) |
+| 409 Conflict | Conflict with the current state, such as a duplicate key on create |
 | 412 Precondition Failed | ETag mismatch on update/delete |
+| 428 Precondition Required | Service requires `If-Match`, and the request had none |
 | 501 Not Implemented | Query option not supported by server |
 
 ## Debugging Tools
@@ -152,13 +155,13 @@ All requests in an `atomicityGroup` failed because one failed. Check individual 
 curl https://api.example.com/odata/
 
 # Metadata
-curl https://api.example.com/odata/$metadata
+curl 'https://api.example.com/odata/$metadata'
 
 # Query with verbose output
-curl -v "https://api.example.com/odata/Products?\$filter=Price gt 20&\$select=Name,Price&\$top=5"
+curl -v 'https://api.example.com/odata/Products?$filter=Price%20gt%2020&$select=Name,Price&$top=5'
 ```
 
-Note: escape `$` in shell with `\$` or use single quotes.
+Note: use single quotes, or the shell expands `$metadata` and `$filter` to nothing. Encode spaces as `%20`.
 
 ### Postman
 

@@ -12,6 +12,18 @@ Wire format: `:method=POST`, `:path=/{package}.{service}/{method}`, `content-typ
 
 ## Protocol Buffers
 
+### Syntax and Editions
+
+Editions replace the `syntax = "proto2"` and `"proto3"` lines with `edition = "2023";` and per-feature defaults. The wire format does not change, so an existing `proto3` file needs no migration.
+
+| Edition | First `protoc` | What changes |
+|---|---|---|
+| 2023 | 27 | Unifies proto2 and proto3 behind `features.*` options; explicit field presence by default |
+| 2024 | 32 | Go generates the Opaque API by default |
+| 2026 | 36 (2026-08-20) | Stricter naming-style and symbol-visibility defaults |
+
+Check that every code generator and linter in the build supports an edition before you adopt it. `proto3` stays supported.
+
 ### proto3 Syntax
 
 ```protobuf
@@ -183,7 +195,10 @@ Standard detail types: `BadRequest`, `QuotaFailure`, `RetryInfo`, `ErrorInfo`, `
 ### TLS
 
 ```go
-creds := credentials.NewTLS(&tls.Config{MinVersion: tls.VersionTLS12})
+creds := credentials.NewTLS(&tls.Config{
+    Certificates: []tls.Certificate{cert}, // a server needs a certificate
+    MinVersion:   tls.VersionTLS13,
+})
 server := grpc.NewServer(grpc.Creds(creds))
 ```
 
@@ -210,10 +225,12 @@ buf generate
 ```yaml
 version: v2
 plugins:
-  - plugin: buf.build/grpc/go
+  - remote: buf.build/grpc/go
     out: gen/go
     opt: paths=source_relative
-  - plugin: buf.build/protocolbuffers/go
+  - remote: buf.build/protocolbuffers/go
     out: gen/go
     opt: paths=source_relative
 ```
+
+In `version: v2`, use `remote:` for plugins hosted on the BSR and `local:` for installed binaries. `plugin:` is the old v1 key.

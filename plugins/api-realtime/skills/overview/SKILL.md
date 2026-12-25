@@ -23,7 +23,7 @@ This skill covers cross-protocol API architecture: request/response APIs (REST, 
 **Read a technology skill directly when the question is technology-specific:**
 - "GraphQL N+1 query problem with DataLoader" --> the `graphql` skill
 - "gRPC interceptor chain ordering" --> the `grpc` skill
-- "OpenAPI 3.1 spec validation" --> the `rest` skill
+- "OpenAPI 3.2 spec validation" --> the `rest` skill
 - "OData $filter with lambda operators" --> the `odata` skill
 - "SignalR hub scaling with Redis backplane" --> the `signalr` skill
 - "Socket.IO room broadcasting not reaching all clients" --> the `socketio` skill
@@ -55,7 +55,7 @@ Synchronous communication where the client sends a request and waits for a respo
 |---|---|---|---|---|
 | **REST** | Resource-oriented (HTTP verbs + URLs) | JSON (typically) | Public APIs, CDN-cacheable data, broad compatibility | Over-fetching/under-fetching, no standard query language |
 | **GraphQL** | Query-based (single endpoint) | JSON | BFF layers, mobile apps, federated microservices | Caching complexity, query cost analysis required, POST-default |
-| **gRPC** | RPC with binary encoding (HTTP/2) | Protocol Buffers | Internal microservices, polyglot systems, streaming | No browser support without proxy, binary debugging harder |
+| **gRPC** | RPC with binary encoding (HTTP/2) | Protocol Buffers | Internal microservices, polyglot systems, streaming | Browsers need gRPC-Web or Connect, binary debugging harder |
 | **OData** | REST superset with query language | JSON | Enterprise data APIs, Power BI/Excel integration, Microsoft/SAP | Smaller ecosystem outside Microsoft, verbose URLs |
 
 ### Real-Time / Event-Driven (Server-Initiated or Bidirectional)
@@ -64,10 +64,10 @@ Persistent connections where data flows without explicit client requests. Best f
 
 | Protocol | Direction | Transport | Best For | Trade-offs |
 |---|---|---|---|---|
-| **WebSocket** | Bidirectional | TCP (after HTTP upgrade) | Chat, gaming, trading, collaborative editing | No auto-reconnect, no rooms, proxy issues, sticky sessions |
+| **WebSocket** | Bidirectional | TCP (after HTTP upgrade) | Chat, gaming, trading, collaborative editing | No auto-reconnect, no rooms, proxy issues, server-side connection state |
 | **SSE** | Server-to-client only | HTTP (standard) | LLM streaming, dashboards, notifications, log tailing | No client-to-server push, text-only (JSON serialized) |
 | **SignalR** | Bidirectional (abstraction) | WS > SSE > Long Polling | .NET real-time apps, transport fallback needed | .NET server required, Azure dependency for managed scaling |
-| **Socket.IO** | Bidirectional (abstraction) | WS > Long Polling | Node.js real-time apps, rooms/namespaces pattern | Custom protocol (not raw WS), larger payload overhead |
+| **Socket.IO** | Bidirectional (abstraction) | Long Polling, upgraded to WS or WebTransport | Node.js real-time apps, rooms/namespaces pattern | Custom protocol (not raw WS), larger payload overhead |
 
 ## Decision Framework
 
@@ -84,13 +84,15 @@ Persistent connections where data flows without explicit client requests. Best f
 
 | Client | Best Protocols | Avoid |
 |---|---|---|
-| **Browser (public)** | REST, GraphQL, SSE, WebSocket | gRPC (needs proxy) |
+| **Browser (public)** | REST, GraphQL, SSE, WebSocket | Plain gRPC (needs gRPC-Web or Connect) |
 | **Mobile app** | REST, GraphQL (field selection), SSE | OData (complex for mobile) |
 | **Internal microservice** | gRPC (performance), REST (simplicity) | GraphQL (overkill for service-to-service) |
 | **Enterprise tool (Excel, Power BI)** | OData, REST | GraphQL (no native support) |
 | **IoT device** | gRPC, WebSocket, MQTT | GraphQL (too heavy) |
 
 ### Step 3: What are the latency requirements?
+
+These are rough orders of magnitude for planning. Network distance and server work usually matter more than the protocol, so measure.
 
 | Requirement | Protocol | Typical Latency |
 |---|---|---|
@@ -104,9 +106,9 @@ Persistent connections where data flows without explicit client requests. Best f
 
 | Constraint | Impact | Recommendation |
 |---|---|---|
-| **Corporate proxies blocking WebSocket** | WS upgrade fails | SSE (works through all proxies) or SignalR/Socket.IO (automatic fallback) |
+| **Corporate proxies blocking WebSocket** | WS upgrade fails | SSE (plain HTTP; check for buffering) or SignalR/Socket.IO (automatic fallback) |
 | **CDN caching required** | POST-based protocols not cached | REST (GET), GraphQL with persisted queries (GET) |
-| **No sticky sessions available** | Stateful connections break | SSE (stateless reconnect), REST |
+| **No sticky sessions available** | HTTP long-polling fallback (Socket.IO, SignalR) and in-memory resume state break | SSE with replay, REST, WebSocket-only transport, Azure SignalR Service |
 | **HTTP/2 not available** | gRPC requires HTTP/2 | REST, GraphQL |
 | **Browser cannot set custom headers** | WS/SSE handshake limited | Query string tokens, cookie auth |
 
@@ -115,9 +117,9 @@ Persistent connections where data flows without explicit client requests. Best f
 | Team / Stack | Natural Fit |
 |---|---|
 | **.NET / C# team** | REST (ASP.NET Core), SignalR (real-time), gRPC (.NET native), OData (Microsoft ecosystem) |
-| **Node.js / TypeScript team** | REST (Express/Fastify), GraphQL (Apollo), Socket.IO (real-time), SSE (native) |
-| **Python team** | REST (FastAPI/Django), GraphQL (Strawberry), gRPC (grpcio), SSE (sse-starlette) |
-| **Go team** | REST (net/http), gRPC (native), WebSocket (gorilla/websocket), SSE (net/http + Flusher) |
+| **Node.js / TypeScript team** | REST (Express/Fastify), GraphQL (Apollo, Yoga, Mercurius), Socket.IO (real-time), SSE (native) |
+| **Python team** | REST (FastAPI/Django), GraphQL (Strawberry), gRPC (grpcio), SSE (built into FastAPI, or sse-starlette) |
+| **Go team** | REST (net/http), gRPC (native), Connect, WebSocket (coder/websocket, gorilla/websocket), SSE (net/http + Flusher) |
 | **Java / Kotlin team** | REST (Spring Boot), gRPC (grpc-java), GraphQL (GraphQL Java), WebSocket (Spring) |
 | **Multi-language microservices** | gRPC (code generation for all languages) |
 
@@ -151,18 +153,18 @@ Real-time Push (SSE / WebSocket)     <-- Client notifications
 
 | Dimension | REST | GraphQL | gRPC | OData | WebSocket | SSE | SignalR | Socket.IO |
 |---|---|---|---|---|---|---|---|---|
-| **Caching** | Excellent (HTTP native) | Hard (POST default) | None (binary) | Good (HTTP GET) | None | None | None | None |
-| **Browser support** | Universal | Universal | Proxy required | Universal | 99%+ | 99%+ | JS client | JS client |
+| **Caching** | Excellent (HTTP native) | Hard (POST default) | None standard | Good (HTTP GET) | None | None | None | None |
+| **Browser support** | Universal | Universal | Via gRPC-Web or Connect | Universal | All current browsers | All current browsers | JS client | JS client |
 | **Schema/contract** | OpenAPI | SDL (introspectable) | Protobuf (.proto) | CSDL ($metadata) | None (app-defined) | None | None | None |
-| **Payload efficiency** | JSON (verbose) | JSON (precise fields) | Protobuf (3-10x smaller) | JSON (verbose) | App-defined | Text only | JSON or MessagePack | JSON + binary |
-| **Streaming** | Chunked transfer | Subscriptions (WS) | 4 streaming modes | No | Native | Native | Native | Native |
+| **Payload efficiency** | JSON (verbose) | JSON (precise fields) | Protobuf (compact binary) | JSON (verbose) | App-defined | Text only | JSON or MessagePack | JSON + binary |
+| **Streaming** | Chunked transfer | Subscriptions (WS or SSE) | 4 streaming modes | No | Native | Native | Native | Native |
 | **Code generation** | openapi-generator | GraphQL Codegen | protoc (all languages) | OData client gen | None | None | None | None |
 | **Auto-reconnect** | N/A | N/A | N/A | N/A | No (manual) | Yes (built-in) | Yes | Yes |
 
 ## Anti-Patterns
 
 1. **"REST for everything"** -- gRPC is better for internal service-to-service. GraphQL is better for complex client-driven queries. REST is great for public APIs and simple CRUD, not for every communication pattern.
-2. **"WebSocket for one-way server push"** -- SSE is simpler, HTTP-native, auto-reconnects, and works through all proxies. Use WebSocket only when you need bidirectional communication.
+2. **"WebSocket for one-way server push"** -- SSE is simpler, HTTP-native, and auto-reconnects. Use WebSocket only when you need bidirectional communication.
 3. **"GraphQL for simple CRUD"** -- If every query maps 1:1 to a database table with no joins, REST is simpler. GraphQL shines when clients need flexible data shapes from multiple sources.
 4. **"Polling instead of push"** -- If you are polling every 5 seconds, use SSE or WebSocket. Polling wastes bandwidth and adds latency.
 5. **"Rolling your own real-time protocol"** -- Building reconnection, rooms, presence, and backpressure from scratch on raw WebSocket is months of work. Use SignalR or Socket.IO unless you have specific requirements they cannot meet.

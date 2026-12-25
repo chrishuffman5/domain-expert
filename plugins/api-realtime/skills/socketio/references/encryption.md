@@ -35,7 +35,7 @@
 ## Verification gaps
 
 - socket.io docs do not state Node version requirements for TLS or any TLS defaults; OpenSSL 3.5 bundling in Node 22.20/24.9 carried from the batch brief and `nodejs` skill.
-- `maxDisconnectionDuration` default not stated on the recovery page.
+- `maxDisconnectionDuration` default is not stated on the recovery page; the server source sets 2 minutes (checked 2026-12-25).
 
 ## Sources
 

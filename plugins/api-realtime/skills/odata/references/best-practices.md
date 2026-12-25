@@ -20,7 +20,7 @@
 ```
 $filter=Tags/any(t: contains(t, 'sale'))
 $filter=Items/any(i: i/Price gt 100)
-$filter=assignedLicenses/any(l: l/skuId eq guid'...')
+$filter=assignedLicenses/any(l: l/skuId eq 00000000-0000-0000-0000-000000000001)
 ```
 
 **all** (every element):
@@ -120,7 +120,7 @@ Content-Type: application/json
 
 ### Multipart Format (OData 4.0)
 
-Changesets for atomic operations. GET requests cannot be inside changesets.
+Changesets for atomic operations. GET requests cannot be inside changesets. OData 4.01 services still accept the multipart format; prefer JSON for new clients.
 
 ## Server-Driven Paging
 
@@ -185,7 +185,7 @@ GET https://graph.microsoft.com/v1.0/me/messages?$select=subject,from&$top=10&$f
 
 ### SharePoint REST API
 
-SharePoint exposes OData endpoints:
+SharePoint exposes OData endpoints. Its `_api` service uses V3-style literals, so the `datetime'...'` prefix is correct here and wrong in OData V4:
 ```
 GET /_api/web/lists/getbytitle('Documents')/items?$select=Title,Modified&$filter=Modified gt datetime'2024-01-01'
 ```
@@ -196,8 +196,10 @@ Power BI and Excel Power Query connect to OData feeds natively. The `$metadata` 
 
 ## OData in SAP Ecosystem
 
-SAP Gateway exposes S/4HANA business objects as OData services. SAP-specific:
-- SEGW transaction for service definition
+SAP exposes S/4HANA business objects as OData V2 and V4 services. SAP-specific:
+- New ABAP services: ABAP RESTful Application Programming Model (RAP), which publishes CDS-based services as OData V2 or V4
+- New services on SAP BTP: Cloud Application Programming Model (CAP), which serves OData V4 by default
+- Existing services: SAP Gateway Service Builder (transaction SEGW), mostly OData V2
 - SAP annotations for UI rendering
 - Delta queries for change tracking
 - Draft handling for multi-step editing

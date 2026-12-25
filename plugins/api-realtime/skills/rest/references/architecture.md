@@ -55,6 +55,15 @@ Most production APIs operate at Level 2. Level 3 is theoretically ideal but rare
 | PATCH | No | No* | Yes | Optional |
 | DELETE | No | Yes | Optional | Optional |
 | OPTIONS | Yes | Yes | No | Yes |
+| QUERY | Yes | Yes | Yes | Yes |
+
+*PATCH can be idempotent, depending on the patch document.
+
+### QUERY (RFC 10008)
+
+QUERY is GET with a request body: safe, idempotent and cacheable, with the body as part of the cache key. It replaces the usual `POST /search` workaround, which caches and retries poorly. A server announces support with the `Accept-Query` response header, which lists the accepted query media types.
+
+Always check support in the gateway, WAF, CDN and client library before you rely on it, and keep `POST /search` as a fallback for a public API. In browsers, a cross-origin QUERY triggers a CORS preflight.
 
 ### PUT vs PATCH
 
@@ -82,7 +91,7 @@ Content-Type: application/merge-patch+json
 }
 ```
 
-Merge Patch is simpler but cannot distinguish between "set to null" and "don't change."
+In Merge Patch, `null` deletes the member and an absent member stays unchanged. So it cannot store an explicit `null`, and it replaces arrays as a whole. Use JSON Patch when you need either.
 
 ## Status Codes
 
@@ -103,7 +112,7 @@ Merge Patch is simpler but cannot distinguish between "set to null" and "don't c
 - `405 Method Not Allowed` -- HTTP method not supported
 - `409 Conflict` -- State conflict (duplicate create, version mismatch)
 - `410 Gone` -- Permanently deleted (more specific than 404)
-- `422 Unprocessable Entity` -- Semantically invalid (validation errors)
+- `422 Unprocessable Content` -- Semantically invalid (validation errors)
 - `429 Too Many Requests` -- Rate limited; include `Retry-After`
 
 ### 5xx Server Error
@@ -190,10 +199,20 @@ Minimal hypermedia with `_links` and `_embedded`:
 - `$ref` sibling properties allowed
 - New `summary` field on `$ref` objects
 
+### OpenAPI 3.2 (2025-09-19; latest patch 3.2.1, 2026-09-10)
+
+- `query` as a fixed operation, and `additionalOperations` for any other method
+- `itemSchema` in a Media Type Object describes each item of a stream (SSE, JSON Lines)
+- Parameter location `querystring` treats the whole query string as one value
+- `$self` gives the document a base URI for references
+- `components.mediaTypes` for reuse, and tags with `parent`, `kind` and `summary`
+
+Most 3.1 documents need little more than a new `openapi` value, but lint the result. Move only when every tool in the chain (linter, docs, generators, gateway import) supports 3.2.
+
 ### Minimal Document
 
 ```yaml
-openapi: "3.1.0"
+openapi: "3.1.2"
 info:
   title: Orders API
   version: "1.0.0"
@@ -226,7 +245,7 @@ components:
 - **Swagger UI / Swagger Editor** -- Interactive docs and editing
 - **Redoc** -- Read-only documentation
 - **Scalar** -- Modern alternative to Swagger UI
-- **Stoplight Studio** -- Visual design-first editor
+- **Redocly CLI** -- Linting, bundling and docs; supports 3.2
 - **Spectral** -- Rule-based linting and validation
 - **openapi-generator** -- Code generation (50+ languages)
 - **oapi-codegen** -- Go-specific code generation

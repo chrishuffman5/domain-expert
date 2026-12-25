@@ -6,17 +6,36 @@ license: MIT
 
 # GraphQL
 
-This skill covers GraphQL, the query language for APIs. GraphQL is spec-based (October 2021 stable, with ongoing draft features). It has deep knowledge of:
+This skill covers GraphQL, the query language for APIs. GraphQL is spec-based; the current edition is September 2026. It has deep knowledge of:
 
 - Type system (scalars, objects, interfaces, unions, enums, inputs)
 - Execution model (parsing, validation, execution, null propagation)
 - Schema design (schema-first vs code-first, Relay connections, input types)
-- Server implementations (Apollo Server 5, Mercurius, graphql-yoga, Strawberry, Hot Chocolate)
+- Server implementations (Apollo Server 6, Mercurius, graphql-yoga, Strawberry, Hot Chocolate)
 - Apollo Client normalized cache, fetch policies, optimistic UI
 - Federation 2.x (subgraphs, entity resolution, Rover CLI, Apollo Router)
 - DataLoader pattern for N+1 prevention
 - Subscriptions (WebSocket and SSE transport)
 - Persisted queries, caching, and security hardening
+
+## Current Versions (checked 2026-12-25)
+
+| Component | Latest | Note |
+|---|---|---|
+| GraphQL specification | September 2026 | Follows September 2025 and October 2021 |
+| GraphQL over HTTP | September 2026 release | Defines `application/graphql-response+json` and status codes |
+| `graphql` (graphql-js) | 17.1.0 | Node 22, 24, 26+; v16 is still used by many libraries |
+| `@apollo/server` | 6.0.1 | Node 22.18+, graphql 17.1+, ESM only. v5 ends 2027-06-10; v4 ended 2026-01-26 |
+| `@apollo/client` | 4.3.12 | React hooks moved to `@apollo/client/react`; `rxjs` is a peer dependency |
+| Federation / Apollo Router / Rover | 2.15 (LTS) / 2.19.2 / 1.1.0 | Router 2.16.0+ for federation 2.15 |
+| `graphql-yoga` | 6.2.1 | Node 22.15+ |
+| `mercurius` | 16.14.3 | Fastify 5 |
+| Strawberry | 0.350.0 | Python 3.11+ |
+| Hot Chocolate | 16.8.3 | |
+| `graphql-ws` | 6.5.0 | WebSocket subscriptions |
+| `dataloader` / `@pothos/core` / `@graphql-codegen/cli` | 2.2.3 / 4.18.2 / 8.0.0 | |
+
+**What the recent spec editions added:** September 2025 brought OneOf input objects (`@oneOf`), schema coordinates, `@deprecated` on arguments and input fields, and descriptions on executable documents. September 2026 allows directives on directive definitions. `@defer` and `@stream` are in neither edition; support is library-specific.
 
 ## How to Approach Tasks
 
@@ -34,7 +53,7 @@ When you receive a request:
 
 4. **Recommend** -- Provide actionable guidance with SDL snippets, resolver examples, and server configuration.
 
-5. **Verify** -- Suggest validation steps (introspection queries, GraphQL Playground testing, Rover schema checks).
+5. **Verify** -- Suggest validation steps (introspection queries, GraphiQL or Apollo Sandbox, Rover schema checks).
 
 ## Core Architecture
 
@@ -62,23 +81,25 @@ function resolver(parent, args, context, info) { }
 | Approach | Advantages | Libraries |
 |---|---|---|
 | Schema-first (SDL) | Readable contract, federation-compatible | graphql-tools, Apollo Server |
-| Code-first | Type safety, single source of truth | Pothos, Nexus, TypeGraphQL, Strawberry, Hot Chocolate |
+| Code-first | Type safety, single source of truth | Pothos, TypeGraphQL (2.0 still a release candidate), Strawberry, Hot Chocolate. Nexus has had no release since 2022; avoid it for new work |
 
 ### Key Server Implementations
 
-| Library | Language | Performance | Notes |
-|---|---|---|---|
-| Apollo Server 5 | Node.js | Standard | Most popular, rich plugin ecosystem |
-| Mercurius | Node.js (Fastify) | 70,000+ req/s (JIT) | Highest throughput Node.js server |
-| graphql-yoga | Node.js/Deno/Bun | ~10,900 req/s | Framework-agnostic, Fetch API |
-| Strawberry | Python | Standard | Type hints, FastAPI integration |
-| Hot Chocolate | .NET | High | Attributes, EF Core projections |
+| Library | Language | Notes |
+|---|---|---|
+| Apollo Server 6 | Node.js | Rich plugin ecosystem, GraphOS integration |
+| Mercurius | Node.js (Fastify) | Optional JIT compilation, built-in loaders |
+| graphql-yoga | Node.js/Deno/Bun | Framework-agnostic, Fetch API, SSE subscriptions |
+| Strawberry | Python | Type hints, FastAPI integration |
+| Hot Chocolate | .NET | Source-generated types, EF Core projections |
+
+Benchmark with your own schema. Published requests-per-second figures depend on the resolver work and rarely carry over.
 
 ## Anti-Patterns
 
 1. **Not using DataLoader** -- Every list with related fields needs DataLoader. Without it, N items cause N database queries.
 2. **Sharing DataLoader across requests** -- DataLoaders must be per-request. Sharing causes stale data and security leaks.
-3. **No query depth/complexity limits** -- A single deeply-nested query can bring down the server. Set limits in production.
+3. **No query depth/complexity limits** -- A single deeply-nested query can bring down the server. Set limits in production, and also cap aliases and batch size.
 4. **Introspection enabled in production** -- Unless required for tooling, disable introspection to prevent schema exposure.
 5. **Mutations without input types** -- Use `input CreatePostInput` instead of individual arguments. Cleaner, more evolvable.
 6. **Removing fields without deprecation** -- Use `@deprecated(reason: "...")` with a 90-180 day migration period before removal.
@@ -88,8 +109,8 @@ function resolver(parent, args, context, info) { }
 ## Official Vendor Sources
 Cite and fetch only these domains for GraphQL; anything else needs owner vetting.
 - Vendor: GraphQL Foundation (spec and learn docs); Apollo GraphQL for Apollo Server/Client/Router/Federation
-- Domains: `graphql.org`, `spec.graphql.org`, `github.com/graphql`, `www.apollographql.com`
-- Key pages: https://graphql.org/learn/security/, https://spec.graphql.org/, https://www.apollographql.com/docs/apollo-server/performance/apq
+- Domains: `graphql.org`, `spec.graphql.org`, `http-spec.graphql.org`, `www.graphql-js.org`, `github.com/graphql`, `www.apollographql.com`, `github.com/apollographql`
+- Key pages: https://graphql.org/learn/security/, https://spec.graphql.org/, https://http-spec.graphql.org, https://www.apollographql.com/docs/apollo-server/migration, https://www.apollographql.com/docs/apollo-server/performance/apq
 - Other server libraries (Mercurius, Yoga, Strawberry, Hot Chocolate): cite only their own official sites after confirming ownership.
 
 ## Post-Quantum Cryptography (PQC)

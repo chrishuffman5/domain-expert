@@ -6,7 +6,7 @@ license: MIT
 
 # OData 4.x
 
-This skill covers OData (Open Data Protocol), the OASIS standard for RESTful data services. Current versions: OData 4.0 (2014), 4.01 (2020), 4.02 (committee draft 2024). It has deep knowledge of:
+This skill covers OData (Open Data Protocol), the OASIS standard for RESTful data services. The current OASIS Standard is OData 4.01 (2020). OData 4.02 is a Committee Specification (20 October 2026), not yet an OASIS Standard. It has deep knowledge of:
 
 - Entity Data Model (EDM): entity types, complex types, navigation properties, inheritance
 - System query options: `$filter`, `$select`, `$expand`, `$orderby`, `$top`, `$skip`, `$count`, `$search`, `$apply`, `$format`
@@ -17,7 +17,19 @@ This skill covers OData (Open Data Protocol), the OASIS standard for RESTful dat
 - Lambda operators (`any`, `all`) for collection filtering
 - Data aggregation via `$apply` (groupby, aggregate, filter, compute)
 - Microsoft ecosystem: Azure, SharePoint, Dynamics 365, Power Platform
-- SAP ecosystem: SAP Gateway, S/4HANA OData APIs
+- SAP ecosystem: SAP Gateway, RAP and CAP, S/4HANA OData APIs
+
+## Current Versions (checked 2026-12-25)
+
+| Component | Latest | Note |
+|---|---|---|
+| OData protocol | 4.01 (OASIS Standard) | Build against 4.01; many services still speak 4.0 |
+| OData 4.02 | Committee Specification 01, 2026-10-20 | Clarifications and small additions; check server support first |
+| `Microsoft.AspNetCore.OData` | 9.7.1 | 10.0.0 is in preview |
+| `Microsoft.OData.Core` | 9.1.2 | |
+| `Microsoft.OData.ModelBuilder` | 2.0.0 | |
+
+OData V2 and V3 use different literal and payload formats (`datetime'...'`, `guid'...'`, `d` wrappers). SAP Gateway V2 services and older SharePoint endpoints still use them, so check the version in `$metadata` before you write a query.
 
 ## How to Approach Tasks
 
@@ -66,7 +78,7 @@ $filter=Reviews/all(r: r/Rating ge 4)
 
 ## Anti-Patterns
 
-1. **No `$select` on large entity types** -- Returning all 50 columns when client needs 3. Always encourage `$select`.
+1. **No `$select` on large entity types** -- Returning every column when the client needs three. Always encourage `$select`.
 2. **Unbounded `$expand`** -- `$expand=*` without limits can generate enormous responses. Restrict expansion depth.
 3. **`$skip` on large datasets** -- Offset pagination degrades on large tables. Use server-driven paging with `@odata.nextLink`.
 4. **Ignoring `@odata.nextLink`** -- Server-side paging is mandatory for large result sets. Clients must follow `@odata.nextLink`.
@@ -77,9 +89,9 @@ $filter=Reviews/all(r: r/Rating ge 4)
 ## Official Vendor Sources
 Cite and fetch only these domains for OData; anything else needs owner vetting.
 - Vendor: OASIS OData TC (standard); Microsoft (ASP.NET Core OData, Microsoft Graph)
-- Domains: `docs.oasis-open.org`, `www.odata.org`, `learn.microsoft.com`
-- Key pages: https://docs.oasis-open.org/odata/odata/v4.01/odata-v4.01-part1-protocol.html, https://learn.microsoft.com/en-us/aspnet/core/security/enforcing-ssl
-- SAP Gateway OData: cite SAP's own documentation only.
+- Domains: `docs.oasis-open.org`, `www.oasis-open.org`, `www.odata.org`, `learn.microsoft.com`, `github.com/OData`
+- Key pages: https://docs.oasis-open.org/odata/odata/v4.01/odata-v4.01-part1-protocol.html, https://docs.oasis-open.org/odata/odata/v4.02/odata-v4.02-part1-protocol.html, https://learn.microsoft.com/en-us/aspnet/core/security/enforcing-ssl
+- SAP OData: cite SAP's own documentation only (`help.sap.com`, `cap.cloud.sap`).
 
 ## Post-Quantum Cryptography (PQC)
 

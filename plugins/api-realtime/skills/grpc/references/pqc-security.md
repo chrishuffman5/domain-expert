@@ -2,7 +2,7 @@
 
 Last verified: 2026-12-05 against vendor documentation. Claims marked [UNVERIFIED] were not confirmed in a vendor source.
 
-gRPC does not implement TLS itself. Each language implementation hands the handshake to a TLS stack, and that stack (plus its version and defaults) decides whether hybrid ML-KEM key exchange is negotiated. The only gRPC-project PQC statement found (2026-12-05) is the C-core v1.83.0 release note "Default to Post-Quantum Cryptography in TLS key exchange" (grpc/grpc PR #42560); every other implementation inherits its runtime's defaults.
+gRPC does not implement TLS itself. Each language implementation hands the handshake to a TLS stack, and that stack (plus its version and defaults) decides whether hybrid ML-KEM key exchange is negotiated. Project policy is gRFC A120 "Post-Quantum Cryptography" (last updated 2026-06-05, implemented in C++, Go and Java; read 2026-12-25): gRPC TLS stacks must *prefer* `X25519MLKEM768` over classical groups, with fallback, and each language should offer a way to set key exchange groups. C-core applied it in v1.83.0 (release note "Default to Post-Quantum Cryptography in TLS key exchange", grpc/grpc PR #42560). The other implementations rely on their runtime's defaults.
 
 ## Quantum exposure inventory
 
@@ -21,9 +21,9 @@ Key exchange is the urgent item: recorded gRPC traffic is decryptable later if a
 
 | Implementation | TLS stack | Hybrid ML-KEM status |
 |---|---|---|
-| **grpc-go** | Go `crypto/tls` | Go 1.24+ enables `X25519MLKEM768` by default when `tls.Config.CurvePreferences` is nil, **only if** the main module's `go.mod` `go` line is >= 1.24 (`GODEBUG=tlsmlkem`). Mixed-version peers fall back to classical. For Kubernetes control-plane impact see the containers plugin's `kubernetes` skill. |
+| **grpc-go** | Go `crypto/tls` | Go 1.24+ enables `X25519MLKEM768` by default when `tls.Config.CurvePreferences` is nil, **only if** the main module's `go.mod` `go` line is >= 1.24 (`GODEBUG=tlsmlkem`). Go 1.26+ also offers the P-256 and P-384 hybrids (gRFC A120). For the `advancedtls` package, gRFC A120 adds `Options.CurvePreferences`. Mixed-version peers fall back to classical. For Kubernetes control-plane impact see the containers plugin's `kubernetes` skill. |
 | **grpc-java (Netty/OkHttp, JDK provider)** | JSSE from the JDK | JEP 527 adds `X25519MLKEM768`, `SecP256r1MLKEM768`, `SecP384r1MLKEM1024` with `X25519MLKEM768` first by default. It shipped in JDK 27 (2026-09-15) and was backported to OpenJDK 25.0.5 (2026-10-20), on by default in both. JDK 21 and 17 have no hybrid TLS in current releases (Oracle plans backports for the first half of 2027). JDK 24 (JEP 496/497) adds ML-KEM/ML-DSA APIs, not TLS groups. |
-| **grpc-java with netty-tcnative (BoringSSL)** | BoringSSL statically linked; `grpc-netty-shaded` uses it automatically and grpc-java's SECURITY.md recommends it for non-Android. Alternatives: Conscrypt (BoringSSL-based JSSE), netty-tcnative on system OpenSSL, JDK JSSE (Java 9+) | Depends on the BoringSSL revision bundled and whether Netty passes a group list. BoringSSL defines `X25519MLKEM768`; whether the tcnative build offers it by default is [UNVERIFIED]. |
+| **grpc-java with netty-tcnative (BoringSSL)** | BoringSSL statically linked; `grpc-netty-shaded` uses it automatically and grpc-java's SECURITY.md recommends it for non-Android. Alternatives: Conscrypt (BoringSSL-based JSSE), netty-tcnative on system OpenSSL, JDK JSSE (Java 9+) | Per gRFC A120: with Netty 4.2 the default list starts with `X25519MLKEM768`; with Netty 4.1 it is classical only. grpc-java 1.86.0 builds on Netty 4.2.17 and netty-tcnative 2.0.81. The first grpc-java release on 4.2 was not checked. Conscrypt does not support `X25519MLKEM768`. |
 | **gRPC C-core** (C++, Python `grpcio`, Ruby, PHP, Objective-C) | Bundled BoringSSL (or system OpenSSL when built that way) | **v1.83.0+: PQ by default** (release note, PR #42560). Per the PR description: BoringSSL builds offer `X25519MLKEM768` first, then X25519, P-256, P-384, P-521; OpenSSL 3+ builds use OpenSSL's defaults (hybrid on 3.5+); OpenSSL < 3 stays classical. Earlier releases: classical. Whether C-core exposes a public groups option is [UNVERIFIED]. Check the grpcio/grpc gem version in lockfiles. |
 | **grpc-dotnet** (Grpc.AspNetCore / Grpc.Net.Client) | Kestrel / `HttpClient` on Windows SChannel or Linux OpenSSL | Windows: SChannel hybrid groups are **off by default** (group names and enablement: os plugin `windows-server` / `windows-client` skills). Linux: OpenSSL 3.5+ offers `X25519MLKEM768` by default (subject to distro crypto policy). |
 | **@grpc/grpc-js** (Node) | Node `tls` (bundled OpenSSL) | Node 22.20.0 bundles OpenSSL 3.5.2 (nodejs.org release notes), which prefers `X25519MLKEM768` by default; the first 24.x release with OpenSSL 3.5 (24.9+) is [UNVERIFIED]. |
@@ -90,7 +90,7 @@ java -version
 
 ## Gaps and roadmap
 
-- C-core PQ default is documented only by a one-line release note and the PR description; netty-tcnative default group list is [UNVERIFIED].
+- C-core PQ default is documented by a one-line release note, the PR description and gRFC A120.
 - grpc-go inherits Go; mixed Go toolchain/go.mod versions across services silently fall back to classical.
 - Windows SChannel hybrid groups are off by default; grpc-dotnet on Windows stays classical until enabled.
 - ML-DSA certificates for gRPC mTLS: no stack-level support documented for gRPC [UNVERIFIED].
@@ -101,6 +101,7 @@ java -version
 - https://grpc.io/docs/guides/auth/ (fetched 2026-12-05) - SSL/TLS, ALTS, token auth
 - https://github.com/grpc/grpc/releases/tag/v1.83.0 (fetched 2026-12-05) - "Default to Post-Quantum Cryptography in TLS key exchange"
 - https://github.com/grpc/grpc/pull/42560 (fetched 2026-12-05) - per-TLS-library default group table
+- https://github.com/grpc/proposal/blob/master/A120-postquantum-cryptography.md (read 2026-12-25) - project policy, Go and Java default tables
 - https://github.com/grpc/grpc-java/blob/master/SECURITY.md (fetched 2026-12-05) - TLS providers, netty-tcnative BoringSSL
 - https://go.dev/doc/go1.24 (fetched 2026-12-04 by an earlier agent)
 - https://go.dev/doc/godebug (verified in an earlier round) - `tlsmlkem`
