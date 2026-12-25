@@ -180,7 +180,8 @@ Include the script after htmx. 4 needs nothing else; **2.x** also needs `hx-ext`
 
 ```html
 <!-- htmx 2.x -->
-<script src="https://cdn.jsdelivr.net/npm/htmx-ext-sse@2.2.4/dist/sse.min.js"></script>
+<!-- copied from npm: htmx-ext-sse@2.2.4/dist/sse.min.js -->
+<script src="/static/vendor/htmx-ext-sse-2.2.4.min.js"></script>
 <div hx-ext="sse" sse-connect="/stream" sse-swap="update">Waiting...</div>
 
 <div hx-ext="response-targets">

@@ -29,7 +29,8 @@ Choosing the right swap strategy and implementing common interaction patterns.
 </div>
 
 <!-- htmx 2.x: Idiomorph extension -->
-<script src="https://cdn.jsdelivr.net/npm/idiomorph@0.8.0/dist/idiomorph-ext.min.js"></script>
+<!-- copied from npm: idiomorph@0.8.0/dist/idiomorph-ext.min.js -->
+<script src="/static/vendor/idiomorph-ext-0.8.0.min.js"></script>
 <body hx-ext="morph">
 <div hx-get="/dashboard" hx-trigger="every 10s" hx-swap="morph:innerHTML">...</div>
 ```

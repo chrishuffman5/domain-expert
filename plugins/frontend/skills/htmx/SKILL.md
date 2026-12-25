@@ -19,18 +19,20 @@ htmx extends HTML: any element can issue any HTTP request on any event and swap 
 The vendor keeps 2.x as `latest` so that unversioned CDN URLs do not force-upgrade anyone. Consequences:
 
 - `npm i htmx.org` installs 2.x. Use `htmx.org@next` or `htmx.org@4.0.2` for 4.
-- Always pin an exact version in script URLs. An unversioned URL will jump to 4 in 2027.
+- Always pin an exact version, in `package.json` and in any script URL. An unversioned URL will jump to 4 in 2027.
 - **Identify the version before answering.** Much 2.x markup behaves differently on 4 without raising an error.
 
 This file shows htmx 4. Lines marked **2.x** show the older behaviour. New projects: use 4. Working 2.x apps: no need to upgrade.
 
+Host the script yourself, from the npm package, so that pages do not depend on a third-party host:
+
+```sh
+npm install htmx.org@4.0.2          # 2.x: htmx.org@2.0.11
+cp node_modules/htmx.org/dist/htmx.min.js static/vendor/htmx-4.0.2.min.js
+```
+
 ```html
-<!-- htmx 4 -->
-<script src="https://cdn.jsdelivr.net/npm/htmx.org@4.0.2/dist/htmx.min.js"
-        integrity="sha384-6NzMyCdh08UZ4b4M17SJJKQLdDijx4z2IqqKLKD0Q/PzCFQLpFuk3konY0WgqbTy" crossorigin="anonymous"></script>
-<!-- htmx 2.x -->
-<script src="https://cdn.jsdelivr.net/npm/htmx.org@2.0.11/dist/htmx.min.js"
-        integrity="sha384-2OatzQy1H+Zd/IIrjr1TcuDGqLXeHhbooAyJY1KdQMKnr4LZ22k31GBLdYKHmVjg" crossorigin="anonymous"></script>
+<script src="/static/vendor/htmx-4.0.2.min.js"></script>
 ```
 
 ## What differs most between 4 and 2.x
