@@ -11,6 +11,8 @@ kind: ApplicationSet
 metadata:
   name: all-apps
 spec:
+  goTemplate: true
+  goTemplateOptions: ["missingkey=error"]
   generators:
     - git:
         repoURL: https://github.com/org/config-repo.git
@@ -19,16 +21,16 @@ spec:
           - path: apps/*
   template:
     metadata:
-      name: '{{path.basename}}'
+      name: '{{.path.basename}}'
     spec:
       project: default
       source:
         repoURL: https://github.com/org/config-repo.git
         targetRevision: main
-        path: '{{path}}'
+        path: '{{.path.path}}'
       destination:
         server: https://kubernetes.default.svc
-        namespace: '{{path.basename}}'
+        namespace: '{{.path.basename}}'
       syncPolicy:
         automated:
           prune: true
@@ -111,9 +113,12 @@ spec:
 ```
 p, <role>, <resource>, <action>, <object>, <allow/deny>
 
-# Resources: applications, clusters, repositories, projects, logs, exec
-# Actions: get, create, update, delete, sync, override, action
+# Resources: applications, applicationsets, clusters, projects, repositories, write-repositories,
+#            accounts, certificates, gpgkeys, logs, exec, extensions
+# Actions: get, create, update, delete, sync, rollback (3.6+, opt-in), action, override, invoke
 ```
+
+Logs need an explicit `logs, get` policy (3.0+). Set `application.sync.requireOverridePrivilegeForRevisionSync: "true"` in `argocd-cm` so that syncing a different revision needs `override`.
 
 ## SSO Integration
 
@@ -166,13 +171,18 @@ spec:
 Use Git webhooks instead of polling for faster sync:
 
 ```yaml
-# argocd-cm ConfigMap
-data:
-  # Configure webhook secret
-  webhook.github.secret: $webhook.github.secret    # Reference to argocd-secret
+# argocd-secret Secret (not argocd-cm); webhook URL is https://<argocd>/api/webhook
+apiVersion: v1
+kind: Secret
+metadata:
+  name: argocd-secret
+  namespace: argocd
+type: Opaque
+stringData:
+  webhook.github.secret: <shared-secret>
 ```
 
-This triggers immediate reconciliation on push instead of waiting for the 3-minute poll interval.
+This triggers immediate reconciliation on push instead of waiting for the poll interval (about 3 minutes).
 
 ### Application Controller Tuning
 
@@ -200,4 +210,4 @@ env:
 3. **Storing secrets in Application source** — Use SealedSecrets or External Secrets Operator
 4. **Ignoring sync waves for stateful apps** — Databases, migrations, and config must sync before the app
 5. **Too many sync retries** — Retrying a fundamentally broken sync wastes resources. Set reasonable limits.
-6. **Helm `install` instead of ArgoCD** — ArgoCD uses `helm template` + `kubectl apply`, not `helm install`. Don't mix both.
+6. **Helm `install` instead of ArgoCD** — ArgoCD renders with `helm template` and applies the output itself, not `helm install`. Don't mix both.

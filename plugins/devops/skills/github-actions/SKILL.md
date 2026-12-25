@@ -6,7 +6,7 @@ license: MIT
 
 # GitHub Actions Expert
 
-This skill covers GitHub Actions. GitHub Actions is a managed CI/CD platform integrated into GitHub. It uses YAML workflow files stored in `.github/workflows/`. There is no traditional versioning — GitHub continuously ships updates.
+This skill covers GitHub Actions. GitHub Actions is a managed CI/CD platform integrated into GitHub. It uses YAML workflow files stored in `.github/workflows/`. There is no traditional versioning on github.com — GitHub continuously ships updates. GHES gets features later or not at all; check the server's release before using newer syntax.
 
 ## How to Approach Tasks
 
@@ -28,7 +28,7 @@ This skill covers GitHub Actions. GitHub Actions is a managed CI/CD platform int
 ### Workflow Structure
 
 ```yaml
-name: github-actions
+name: CI
 
 on:
   push:
@@ -47,8 +47,8 @@ jobs:
   build:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v6
-      - uses: actions/setup-node@v6
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
         with:
           node-version: ${{ env.NODE_VERSION }}
           cache: 'npm'
@@ -64,7 +64,7 @@ jobs:
 | `push` | Code pushed | `branches`, `tags`, `paths`, `paths-ignore` |
 | `pull_request` | PR opened/updated | `branches`, `types` (opened, synchronize, closed) |
 | `workflow_dispatch` | Manual trigger | `inputs` (parameters) |
-| `schedule` | Cron | `cron` expression (UTC) |
+| `schedule` | Cron | `cron` expression (UTC by default); runs on the default branch |
 | `release` | GitHub release created | `types` (published, created) |
 | `workflow_call` | Called by another workflow | `inputs`, `outputs`, `secrets` |
 | `repository_dispatch` | API webhook | `types` (custom event types) |
@@ -73,11 +73,18 @@ jobs:
 
 | Runner | OS | Use Case |
 |---|---|---|
-| `ubuntu-latest` | Ubuntu 24.04 | Default for most workloads |
-| `ubuntu-22.04` | Ubuntu 22.04 | Specific OS version |
-| `windows-latest` | Windows Server 2022 | .NET, PowerShell |
-| `macos-latest` | macOS (Sequoia) | iOS, macOS builds |
+| `ubuntu-latest` | Ubuntu 26.04 (moved from 24.04, Oct-Nov 2026) | Default for most workloads |
+| `ubuntu-24.04`, `ubuntu-22.04` | As named | Pin when tools or libraries matter |
+| `ubuntu-24.04-arm`, `ubuntu-26.04-arm` | Linux arm64 | Native arm builds |
+| `ubuntu-slim` | Linux, 1 CPU, 5 GB, container | Small automation jobs |
+| `windows-latest` | Windows Server 2025 (Visual Studio 2026) | .NET, PowerShell |
+| `windows-2022` | Windows Server 2022 | Older toolchains |
+| `windows-11-arm` | Windows 11 arm64 | Windows on Arm |
+| `macos-latest` | macOS 26, arm64 | iOS, macOS builds |
+| `macos-15`, `macos-26-intel`, `xcode-27` | As named | Pinned macOS, Intel, Xcode 27 |
 | `self-hosted` | Any | Private network, GPU, custom tools |
+
+Standard hosted runners are free for public repositories. Standard x64/arm64 runners have 4 vCPU/16 GB on public and 2 vCPU/8 GB on private repositories (`ubuntu-slim` and macOS differ). The `macos-14` image was retired on 2026-10-01.
 
 ### Permissions (GITHUB_TOKEN)
 
@@ -93,7 +100,7 @@ permissions:
   actions: read         # Read workflow runs
 ```
 
-**Default**: `contents: read` for PRs from forks, `contents: write` for pushes to the repo.
+**Default**: set by the enterprise, organization, or repository workflow-permissions setting (read-only or read/write). Fork `pull_request` runs are downgraded to read-only unless write tokens for forks are enabled. Always declare `permissions` explicitly.
 
 ## Key Patterns
 
@@ -116,8 +123,8 @@ jobs:
             coverage: true
     runs-on: ${{ matrix.os }}
     steps:
-      - uses: actions/checkout@v6
-      - uses: actions/setup-node@v6
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
         with:
           node-version: ${{ matrix.node }}
       - run: npm ci && npm test
@@ -128,7 +135,7 @@ jobs:
 ### Caching
 
 ```yaml
-- uses: actions/cache@v4
+- uses: actions/cache@v6
   with:
     path: ~/.npm
     key: npm-${{ runner.os }}-${{ hashFiles('**/package-lock.json') }}
@@ -144,12 +151,14 @@ permissions:
   contents: read
 
 steps:
-  - uses: aws-actions/configure-aws-credentials@v4
+  - uses: aws-actions/configure-aws-credentials@v6
     with:
       role-to-assume: arn:aws:iam::123456789012:role/GitHubActionsRole
       aws-region: us-east-1
       # No static credentials — uses OIDC federation
 ```
+
+Repositories created, renamed, or transferred after 2026-07-15 (and any that opt in) use immutable `sub` claims that embed IDs: `repo:OWNER@OWNER_ID/REPO@REPO_ID:ref:refs/heads/main`. Match cloud trust policies to the format the repository emits (not on GHES).
 
 ### Reusable Workflows
 
@@ -182,11 +191,13 @@ jobs:
       deploy_key: ${{ secrets.DEPLOY_KEY }}
 ```
 
+On github.com a chain can be 10 levels deep and call 50 unique reusable workflows (GHES: 4 and 20).
+
 ### Composite Actions
 
 ```yaml
 # .github/actions/setup-project/action.yml
-name: github-actions
+name: Setup project
 description: Install dependencies and build
 inputs:
   node-version:
@@ -194,7 +205,7 @@ inputs:
 runs:
   using: composite
   steps:
-    - uses: actions/setup-node@v6
+    - uses: actions/setup-node@v7
       with:
         node-version: ${{ inputs.node-version }}
         cache: 'npm'
@@ -220,8 +231,8 @@ jobs:
 Configure protection rules in GitHub Settings > Environments:
 - Required reviewers
 - Wait timer
-- Branch restrictions
-- Deployment branch policies
+- Deployment branches and tags
+- Custom deployment protection rules
 
 ### Concurrency Control
 
@@ -230,6 +241,22 @@ concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true    # Cancel previous runs on same branch
 ```
+
+By default only one run waits as `pending` per group. `queue: max` allows up to 100 pending (cannot be combined with `cancel-in-progress: true`; not on every GHES release).
+
+## Changes in 2026 to Check Before Editing Workflows
+
+| Change | Effect / action |
+|---|---|
+| `pull_request_target` blocked by default in public repositories (2026-12-02) | Allow it with an Actions event policy, or use `pull_request` |
+| `actions/checkout@v7` refuses fork PR code under `pull_request_target` / `workflow_run` | `allow-unsafe-pr-checkout: true` only after a security review |
+| Low-trust triggers get read-only cache on the default branch | Save caches from `push`; `cache-mode: read\|write\|write-only\|none` controls access (not GHES) |
+| Workflow dependency lockfiles GA (2026-10-28, not GHES) | `gh extension install github/gh-actions-lock`, then `gh actions-lock` |
+| Node 20 removed from runners (2026-09-23) | Use `node24` action versions; ARM32 and macOS 13.4 or older unsupported |
+| Self-hosted runner minimum version (2026-09-29) | Runners below 2.329.0 cannot register |
+| Checks, runs, and statuses follow the retention setting (2026-10-01) | Default 90 days; review before relying on history |
+| New step keywords `background`, `wait`, `wait-all`, `cancel`, `parallel` | Run steps concurrently in one job (not inside composite actions) |
+| `uses: $/path` | Same-repository action at the running commit, no checkout needed (not GHES) |
 
 ## Expression Language
 
@@ -247,6 +274,7 @@ ${{ startsWith(github.ref, 'refs/tags/v') }}
 ${{ hashFiles('**/package-lock.json') }}
 ${{ toJSON(matrix) }}
 ${{ format('Hello {0}', github.actor) }}
+${{ case(github.ref == 'refs/heads/main', 'prod', 'dev') }}
 
 # Status check functions (in if:)
 if: ${{ success() }}

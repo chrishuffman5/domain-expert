@@ -6,11 +6,11 @@ license: MIT
 
 # Ansible Technology Expert
 
-This skill covers Ansible across all supported versions (ansible-core 2.16 through 2.20, Ansible community package 9 through 11), including:
+This skill covers Ansible across versions: supported ansible-core 2.20-2.22 (latest 2.22.1, 30 November 2026), the Ansible community package 15 (latest 15.1.0, needs Python 3.13+), and notes for end-of-life 2.18/2.19. It includes:
 
 - Playbook design (plays, tasks, handlers, roles, blocks, error handling)
 - Inventory management (static, dynamic, groups, host_vars, group_vars)
-- Module ecosystem (2800+ modules across 200+ collections)
+- Module ecosystem (thousands of modules in 85+ collections in the community package)
 - Collection architecture (namespaces, dependencies, Galaxy, Automation Hub)
 - Jinja2 templating (filters, tests, lookups, custom filters)
 - Variable precedence (22 levels of precedence)
@@ -32,7 +32,7 @@ When a question is version-specific, read the matching file under `references/ve
    - **Module usage** -- Identify the correct collection and module, provide examples
    - **Vault / secrets** -- Cover encryption, decryption, multi-vault, and integration
 
-2. **Identify version** -- Determine which ansible-core version the user runs (`ansible --version`). Features like `ansible.builtin.include_role` improvements, module defaults groups, and argspec validation differ across versions.
+2. **Identify version** -- Determine which ansible-core version the user runs (`ansible --version`). Features like `ansible.builtin.include_role` improvements, module defaults groups, and argspec validation differ across versions. AAP ships and supports its own ansible-core versions (see `references/aap-platform.md`).
 
 3. **Load context** -- Read the relevant reference file.
 
@@ -135,7 +135,7 @@ From lowest to highest priority:
 5. Playbook `group_vars/all`
 6. Playbook `group_vars/<group>`
 7. Playbook `host_vars/<host>`
-8. Host facts (`ansible_*`)
+8. Host facts
 9. Play `vars:`
 10. Play `vars_files:`
 11. Role vars (`roles/x/vars/main.yml`)
@@ -143,6 +143,8 @@ From lowest to highest priority:
 13. Task `vars:`
 14. `set_fact` / `register`
 15. Extra vars (`-e` / `--extra-vars`) — **always wins**
+
+**Facts:** Always read `ansible_facts['distribution']`, not the injected `ansible_distribution`; injection is deprecated and defaults to off in ansible-core 2.24.
 
 **Rule of thumb:** Put defaults in role defaults, environment-specific values in group_vars, and emergency overrides in extra vars.
 
@@ -214,6 +216,8 @@ ansible-playbook site.yml --vault-password-file ~/.vault_pass
 ansible-playbook site.yml --vault-id dev@prompt --vault-id prod@/path/to/prod_pass
 ```
 
+ansible-core 2.22+ masks vault plaintext and `no_log` option values as `$REDACTED$` in output; do not rely on `debug` to inspect a secret.
+
 ### Common Modules
 
 | Module | Purpose | Example |
@@ -241,7 +245,7 @@ Cite and fetch only these domains for Ansible; anything else needs owner vetting
 As of 2026-12, Ansible has no PQC setting of its own: SSH key exchange is decided by the control node's (or execution environment's) OpenSSH client and each target's `sshd` (OpenSSH 10.0 defaults to hybrid `mlkem768x25519-sha256`), and WinRM/API traffic by the control node's OpenSSL (3.5+ offers `X25519MLKEM768`). SSH host/user keys and Ansible collection signatures stay classical; Ansible Vault is symmetric AES-256 and not a quantum priority.
 
 - Always build control nodes and EEs on OpenSSH 10+ / OpenSSL 3.5+ (RHEL 10.1+, Debian 13, Ubuntu 26.04); pushed modules and `become` secrets are harvest-now-decrypt-later targets.
-- Always use the `ssh` connection plugin for sensitive hosts; `paramiko` offers PQ KEX only from 5.1.0 with an ML-KEM-capable `cryptography`.
+- Always use the `ssh` connection plugin for sensitive hosts. The `paramiko` connection plugin was removed in ansible-core 2.21; on 2.20 and older it offers PQ KEX only with Paramiko 5.1.0+ and an ML-KEM-capable `cryptography`.
 - Use Ansible itself to roll out PQ policy fleet-wide (`update-crypto-policies --set DEFAULT:PQ` on RHEL 9.7, validated `sshd` `KexAlgorithms` drop-ins), and verify with `-vvvv` (`kex: algorithm`).
 - Windows targets: SChannel hybrid groups are off by default; WinRM stays classical until enabled (see the `os` plugin's `windows-server` skill).
 
@@ -249,18 +253,20 @@ Read `references/pqc-security.md` for the exposure inventory, `ansible.cfg`/inve
 
 ## Version-Specific Guidance
 
-| Version | Reference | What's new |
-|---|---|---|
-| ansible-core 2.18 | `references/versions/2.18.md` | Python 3.11+ control-node requirement, improved collection dependency resolution, module defaults groups, removed legacy callback plugins |
-| ansible-core 2.19 | `references/versions/2.19.md` | Enhanced argspec validation, improved async task handling, new inventory plugin features, Jinja2 3.2 requirement |
-| ansible-core 2.20 | `references/versions/2.20.md` | Execution environment improvements, enhanced FQCN enforcement, new testing utilities, declarative role dependencies |
+| ansible-core | Support (25 December 2026) | Control node Python | Reference | Headline changes |
+|---|---|---|---|---|
+| 2.22 (2.22.1) | GA support; EOL May 2028 | 3.13-3.15 | `references/versions/2.22.md` | Secret masking, Python 3.12 dropped on the controller |
+| 2.21 (2.21.7) | Critical fixes; EOL Nov 2027 | 3.12-3.14 | `references/versions/2.21.md` | `register` projections, `_task`, paramiko plugin removed |
+| 2.20 (2.20.12) | Security fixes only; EOL May 2027 | 3.12-3.14 | `references/versions/2.20.md` | Python 3.12+ controller, fact-injection deprecation, Galaxy v2 API removed |
+| 2.19 | End of life (Nov 2026) | 3.11-3.13 | `references/versions/2.19.md` | Templating overhaul (Data Tagging), strict conditionals |
+| 2.18 | End of life (May 2026) | 3.11-3.13 | `references/versions/2.18.md` | SSH to Windows, `mount_facts`, `loop_control.break_when` |
 
 ## Reference Files
 
 - `references/architecture.md` — Plugin system (connection, callback, lookup, filter, inventory), execution internals, collection structure, AWX architecture
 - `references/best-practices.md` — Playbook organization, idempotency patterns, performance tuning, security hardening, testing with Molecule
 - `references/diagnostics.md` — Connection failures (SSH, WinRM), module errors, variable resolution issues, performance debugging
-- `references/aap-platform.md` — Ansible Automation Platform (AAP) / Tower platform management: Controller, Private Automation Hub, EDA, Receptor mesh, Execution Environments, RBAC, workflows, credentials, API usage, backup/restore, upgrades, and troubleshooting
+- `references/aap-platform.md` — Ansible Automation Platform (AAP) / Tower platform management (AAP 2.7): Controller, Private Automation Hub, EDA, Receptor mesh, Execution Environments, RBAC, workflows, credentials, API usage, backup/restore, upgrades, and troubleshooting
 - `references/pqc-security.md` — Post-quantum exposure inventory, inherited PQC status, configuration, verification, interim hardening
 - `references/encryption.md` — Vault cipher/KDF, transport channels (SSH, WinRM, AAP), PQ status, actions, sources
 

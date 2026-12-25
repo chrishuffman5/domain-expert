@@ -55,7 +55,7 @@ Generates Kubernetes manifests from source:
 - **Git operations**: Clone, fetch, checkout specific revisions
 - **Manifest generation**:
   - Kustomize: `kustomize build`
-  - Helm: `helm template` (never `helm install` — ArgoCD manages resources directly)
+  - Helm: `helm template` (never `helm install` — ArgoCD manages resources directly); Helm 4 since 3.5
   - Plain YAML: Direct file listing
   - Jsonnet: `jsonnet` evaluation
   - Custom plugins: Config Management Plugins (CMP)
@@ -76,7 +76,7 @@ The brain of ArgoCD:
 
 ```
 ┌─────────────┐
-│  Poll/Webhook│  Every 3 min (default) or on Git webhook
+│  Poll/Webhook│  Every 120s plus up to 60s jitter (default) or on webhook
 └──────┬──────┘
        │
 ┌──────▼──────┐
@@ -136,17 +136,30 @@ stringData:
 |---|---|
 | **API Server** | Horizontal (multiple replicas behind LB) |
 | **Repo Server** | Horizontal (stateless, scales with Git operations) |
-| **Application Controller** | Vertical primarily (one active controller per shard) |
-| **Redis** | Vertical (or Redis Sentinel/Cluster for HA) |
+| **Application Controller** | Vertical, plus sharding of clusters across replicas |
+| **Redis** | Vertical (HA manifests use Redis with Sentinel) |
 
 ### Sharding (Large Scale)
 
-For 100+ applications, the Application Controller can be sharded:
+Shards split **clusters**, not Applications, across controller replicas. Sharding does not help a single large cluster. To enable it, raise the StatefulSet replicas and set `ARGOCD_CONTROLLER_REPLICAS` to the same number:
 
 ```yaml
-# Controller shard 0: manages apps with hash(name) % 2 == 0
-# Controller shard 1: manages apps with hash(name) % 2 == 1
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: argocd-application-controller
+spec:
+  replicas: 2
+  template:
+    spec:
+      containers:
+        - name: argocd-application-controller
+          env:
+            - name: ARGOCD_CONTROLLER_REPLICAS
+              value: "2"
 ```
+
+Algorithms (`controller.sharding.algorithm` in `argocd-cmd-params-cm`): `legacy` (default), `round-robin` and `consistent-hashing` (both Alpha). A cluster Secret's `shard` key pins it to a shard.
 
 ## Manifest Generation
 
@@ -186,7 +199,7 @@ Built-in notification controller supports:
 | **Email** | SMTP server |
 | **Webhook** | HTTP endpoint |
 | **GitHub** | Check/commit status |
-| **Teams** | Incoming webhook |
+| **Teams** | Teams Workflows webhook (`teams-workflows`; Office 365 connectors are legacy) |
 
 ```yaml
 # Notification trigger

@@ -2,7 +2,7 @@
 
 ## Provider Plugin Protocol
 
-Terraform providers are separate binaries that communicate with the Terraform core via gRPC (protocol version 5 for SDK v1, version 6 for the Terraform Plugin Framework).
+Terraform providers are separate binaries that communicate with the Terraform core via gRPC (protocol version 5 for SDKv2 providers, version 6 for providers on the Terraform Plugin Framework that opt into it).
 
 ### Provider Lifecycle
 
@@ -19,7 +19,7 @@ terraform {
   required_providers {
     aws = {
       source  = "hashicorp/aws"
-      version = "~> 5.0"    # >= 5.0.0, < 6.0.0
+      version = "~> 6.0"    # >= 6.0.0, < 7.0.0
     }
   }
 }
@@ -51,7 +51,7 @@ The state file is JSON with this structure:
 ```json
 {
   "version": 4,
-  "terraform_version": "1.15.0",
+  "terraform_version": "1.17.3",
   "serial": 42,
   "lineage": "unique-uuid",
   "outputs": { ... },
@@ -88,12 +88,12 @@ The state file is JSON with this structure:
 
 | Backend | State Storage | Locking | Encryption |
 |---|---|---|---|
-| S3 | S3 bucket | DynamoDB table | SSE-S3 or SSE-KMS |
-| GCS | GCS bucket | Native (object versioning) | Google-managed or CMEK |
+| S3 | S3 bucket | Lock file (`use_lockfile`); DynamoDB table is deprecated | SSE-S3 or SSE-KMS |
+| GCS | GCS bucket | Native (lock object in the bucket) | Google-managed or CMEK |
 | Azure Blob | Storage container | Native (blob lease) | SSE or CMEK |
-| Terraform Cloud | HashiCorp managed | Native | HashiCorp managed |
+| HCP Terraform | HashiCorp managed | Native | HashiCorp managed |
 | Consul | Consul KV | Native (session locking) | TLS + ACLs |
-| pg (PostgreSQL) | PostgreSQL table | Advisory locks | TLS + column encryption |
+| pg (PostgreSQL) | PostgreSQL table | Advisory locks | TLS + database-side encryption |
 
 ## Dependency Graph
 
@@ -140,19 +140,19 @@ View the graph: `terraform graph | dot -Tsvg > graph.svg`
 | `-/+` | Destroy and recreate (replacement) |
 | `<=` | Read (data source) |
 
-## Terraform Cloud / Enterprise Architecture
+## HCP Terraform / Terraform Enterprise Architecture
 
 ### Execution Modes
 
 | Mode | Where plan/apply runs | State storage |
 |---|---|---|
-| **Remote** | Terraform Cloud workers | Terraform Cloud |
-| **Local** | Your machine | Terraform Cloud (state only) |
-| **Agent** | Self-hosted agents behind firewall | Terraform Cloud |
+| **Remote** | HCP Terraform workers | HCP Terraform |
+| **Local** | Your machine | HCP Terraform (state only) |
+| **Agent** | Self-hosted agents behind firewall | HCP Terraform |
 
 ### Workspace Model
 
-Terraform Cloud workspaces map to state files, not CLI workspaces:
+HCP Terraform workspaces map to state files, not CLI workspaces:
 
 - Each workspace = one state file + one VCS repo/directory + variables + run history
 - Workspaces can be organized by environment (dev, staging, prod) or component (network, compute, data)

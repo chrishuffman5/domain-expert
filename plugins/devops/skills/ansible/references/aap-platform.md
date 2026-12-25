@@ -1,6 +1,27 @@
 # Ansible Automation Platform (AAP) — Platform Management
 
-## Platform Architecture (AAP 2.5+)
+## Versions and Lifecycle
+
+AAP 2.7 is the newest release (2026); Red Hat's life cycle page covers 2.5, 2.6 and 2.7. Read end-of-support dates from that page (not reproduced here).
+
+| AAP | Default ansible-core | Other supported core | RPM install | Containerized OS |
+|---|---|---|---|---|
+| 2.7 | 2.16 | 2.18; 2.20 as an execution environment stream | Removed | RHEL 9, 10 |
+| 2.6 | 2.16 | 2.18 | RHEL 9 | RHEL 9, 10 |
+| 2.5 | 2.16 | 2.18 | RHEL 8, 9 (deprecated) | RHEL 9, 10 |
+
+Red Hat's support for these ansible-core versions is independent of community EOL dates.
+
+**AAP 2.7 breaking changes (check before upgrading):**
+- The platform gateway is the only entry point; direct controller, hub and EDA API routes are gone.
+- Basic auth and personal access tokens are disabled for controller, hub and EDA; create OAuth2 applications and tokens in the gateway.
+- External auth providers are removed from controller and hub; configure them in the gateway.
+- The RPM installer is removed (containerized or OpenShift operator only).
+- Minimum collections: `ansible.controller` 4.8.0, `ansible.platform` 2.7.0, `ansible.eda` 2.12.0, `ansible.hub` 1.0.6.
+
+---
+
+## Platform Architecture (AAP 2.7)
 
 ### Component Overview
 
@@ -34,20 +55,19 @@
 | Feature | AWX (Open Source) | Automation Controller (AAP) |
 |---|---|---|
 | License | Apache 2.0 | Red Hat subscription |
-| Support | Community only | Red Hat SLA, 24/7 support |
+| Releases | Paused since 2 July 2024 (last 24.6.1) during refactoring | AAP 2.7 ships controller 4.8 |
+| Support | Community only | Red Hat subscription support |
 | Upgrades | No supported migration path between versions | Tested, supported upgrade procedures |
-| Authentication | Basic SSO | SAML, OIDC, LDAP, RADIUS, MFA |
-| Certification | None | FIPS 140-2, SOC 2, FedRAMP |
+| Authentication | Built into AWX | Platform gateway |
 | Automation Hub | No Private Hub | Private Automation Hub included |
 | EDA | Separate install | Integrated EDA Controller |
 | Content | Community collections only | Certified + Validated content |
-| Scalability | Limited clustering | Full mesh networking, container groups |
 
-**Rule of thumb:** AWX is suitable for dev/lab environments and upstream contributions. Automation Controller (AAP) is required for production, compliance, and enterprise-scale automation.
+**Rule of thumb:** Do not start new production use on AWX while releases are paused. Use AAP where you need support and security fixes.
 
-### Installation Topologies (AAP 2.5)
+### Installation Topologies
 
-AAP 2.5 introduced **containerized installation** using Podman, deprecating the RPM-based installer.
+Containerized (Podman) installation and the OpenShift operator are the install methods in 2.7. The RPM installer was deprecated in 2.5 and removed in 2.7.
 
 | Topology | Description |
 |---|---|
@@ -56,16 +76,15 @@ AAP 2.5 introduced **containerized installation** using Podman, deprecating the 
 | **Operator (OpenShift)** | Kubernetes-native — Operator-managed on Red Hat OpenShift |
 
 ```bash
-# Containerized installer (AAP 2.5+)
-# Download and extract the installer bundle
-tar xf ansible-automation-platform-containerized-setup-bundle-2.5-1.tar.gz
-cd ansible-automation-platform-containerized-setup-bundle-2.5-1/
+# Containerized installer: run as your non-root user
+tar xf ansible-automation-platform-containerized-setup-bundle-2.7-*.tar.gz
+cd ansible-automation-platform-containerized-setup-bundle-2.7-*/
 
 # Edit the inventory file
 vi inventory
 
 # Run the installer
-sudo ./setup.sh
+ansible-playbook -i inventory ansible.containerized_installer.install
 ```
 
 ---
@@ -165,11 +184,13 @@ Execution environments are container images that package ansible-core, Python de
 
 ### Default EEs
 
-| Image | Contents |
+| Image (`registry.redhat.io/ansible-automation-platform-27/...`) | Contents |
 |---|---|
-| `ee-minimal-rhel9` | ansible-core + ansible.builtin only |
-| `ee-supported-rhel9` | ansible-core + Red Hat certified collections |
-| `ee-29-rhel9` | ansible-core 2.16 + supported collections (AAP 2.5) |
+| `ee-minimal-rhel9:2.16` (also `-rhel8`) | ansible-core 2.16 and Ansible Runner; recommended base for custom builds |
+| `ee-minimal-rhel9:2.20` | ansible-core 2.20 stream |
+| `ee-supported-rhel9:latest` (also `-rhel8`) | ansible-core 2.16 plus Red Hat certified collections |
+
+ansible-core 2.18 is offered only as a version-less image (`ansible-automation-platform/ee-minimal-rhel9:2.18`). In 2.7 `ee-minimal` has no `:latest` tag and `ansible-lint` is no longer in `ee-minimal` or `ee-supported`. Always use versioned images in production.
 
 ### Building Custom EEs with ansible-builder
 
@@ -180,7 +201,7 @@ version: 3
 
 images:
   base_image:
-    name: registry.redhat.io/ansible-automation-platform-25/ee-minimal-rhel9:latest
+    name: registry.redhat.io/ansible-automation-platform-27/ee-minimal-rhel9:2.16
 
 dependencies:
   galaxy:
@@ -208,7 +229,7 @@ additional_build_steps:
 ```
 
 ```bash
-# Install ansible-builder
+# Install ansible-builder (latest 3.2.0, October 2026)
 pip install ansible-builder
 
 # Build the EE image
@@ -274,25 +295,17 @@ Organization (top-level tenant)
 ### RBAC via API
 
 ```bash
-# Grant a team "Execute" role on a job template
-curl -k -X POST \
+# Grant a team "Execute" role on a job template (through the platform gateway)
+curl -X POST \
   -H "Authorization: Bearer $TOKEN" \
   -H "Content-Type: application/json" \
   -d '{"id": 5, "type": "role"}' \
-  https://controller.example.com/api/v2/teams/3/roles/
+  https://gateway.example.com/api/controller/v2/teams/3/roles/
 ```
 
 ### Authentication Sources
 
-Configure via **Platform Gateway > Settings > Authentication** (AAP 2.5+):
-
-| Method | Configuration Key |
-|---|---|
-| LDAP | `AUTH_LDAP_SERVER_URI`, `AUTH_LDAP_BIND_DN`, `AUTH_LDAP_USER_SEARCH` |
-| SAML | IdP metadata URL, SP Entity ID, certificate/key pairs |
-| OIDC | Client ID, Client Secret, OIDC provider URL |
-| RADIUS | RADIUS server, port, shared secret |
-| Local | Built-in database authentication (default) |
+Configure authentication methods in **platform gateway** (AAP 2.5+); 2.7 removed external auth settings from controller and hub. Common sources are LDAP, SAML, OIDC and local database users.
 
 ---
 
@@ -317,13 +330,13 @@ Projects represent a collection of playbooks sourced from version control.
 
 ```bash
 # Trigger project sync via API
-curl -k -X POST \
+curl -X POST \
   -H "Authorization: Bearer $TOKEN" \
-  https://controller.example.com/api/v2/projects/7/update/
+  https://gateway.example.com/api/controller/v2/projects/7/update/
 
 # Check project sync status
-curl -k -H "Authorization: Bearer $TOKEN" \
-  https://controller.example.com/api/v2/projects/7/
+curl -H "Authorization: Bearer $TOKEN" \
+  https://gateway.example.com/api/controller/v2/projects/7/
 ```
 
 ---
@@ -434,7 +447,7 @@ External credential plugins retrieve secrets at runtime from external vaults. Co
 
 ```bash
 # Create a HashiCorp Vault credential lookup source
-curl -k -X POST \
+curl -X POST \
   -H "Authorization: Bearer $TOKEN" \
   -H "Content-Type: application/json" \
   -d '{
@@ -446,7 +459,7 @@ curl -k -X POST \
       "api_version": "v2"
     }
   }' \
-  https://controller.example.com/api/v2/credentials/
+  https://gateway.example.com/api/controller/v2/credentials/
 ```
 
 ---
@@ -513,7 +526,7 @@ Surveys present a form to users launching a job, enforcing input validation.
 
 ```bash
 # Launch a job template with extra variables
-curl -k -X POST \
+curl -X POST \
   -H "Authorization: Bearer $TOKEN" \
   -H "Content-Type: application/json" \
   -d '{
@@ -521,18 +534,18 @@ curl -k -X POST \
     "extra_vars": {"app_version": "2.1.0", "target_env": "production"},
     "credentials": [5, 12]
   }' \
-  https://controller.example.com/api/v2/job_templates/14/launch/
+  https://gateway.example.com/api/controller/v2/job_templates/14/launch/
 
 # Response includes job ID
 # {"job": 4832, "id": 4832, "type": "job", ...}
 
 # Poll job status
-curl -k -H "Authorization: Bearer $TOKEN" \
-  https://controller.example.com/api/v2/jobs/4832/
+curl -H "Authorization: Bearer $TOKEN" \
+  https://gateway.example.com/api/controller/v2/jobs/4832/
 
 # Get job stdout
-curl -k -H "Authorization: Bearer $TOKEN" \
-  https://controller.example.com/api/v2/jobs/4832/stdout/?format=txt
+curl -H "Authorization: Bearer $TOKEN" \
+  https://gateway.example.com/api/controller/v2/jobs/4832/stdout/?format=txt
 ```
 
 ---
@@ -586,21 +599,21 @@ Each workflow node connects to the next via one of three edge types:
 
 ```bash
 # Launch a workflow
-curl -k -X POST \
+curl -X POST \
   -H "Authorization: Bearer $TOKEN" \
   -H "Content-Type: application/json" \
   -d '{"extra_vars": {"release": "v2.1.0"}}' \
-  https://controller.example.com/api/v2/workflow_job_templates/8/launch/
+  https://gateway.example.com/api/controller/v2/workflow_job_templates/8/launch/
 
 # Approve a pending approval node
-curl -k -X POST \
+curl -X POST \
   -H "Authorization: Bearer $TOKEN" \
-  https://controller.example.com/api/v2/workflow_approvals/42/approve/
+  https://gateway.example.com/api/controller/v2/workflow_approvals/42/approve/
 
 # Deny a pending approval
-curl -k -X POST \
+curl -X POST \
   -H "Authorization: Bearer $TOKEN" \
-  https://controller.example.com/api/v2/workflow_approvals/42/deny/
+  https://gateway.example.com/api/controller/v2/workflow_approvals/42/deny/
 ```
 
 ---
@@ -634,7 +647,7 @@ DTSTART:20240101T130000Z RRULE:FREQ=WEEKLY;BYDAY=MO,TU,WE,TH,FR;INTERVAL=1
 
 ```bash
 # Create a schedule via API
-curl -k -X POST \
+curl -X POST \
   -H "Authorization: Bearer $TOKEN" \
   -H "Content-Type: application/json" \
   -d '{
@@ -643,7 +656,7 @@ curl -k -X POST \
     "rrule": "DTSTART:20240101T060000Z RRULE:FREQ=DAILY;INTERVAL=1",
     "enabled": true
   }' \
-  https://controller.example.com/api/v2/schedules/
+  https://gateway.example.com/api/controller/v2/schedules/
 ```
 
 ---
@@ -783,13 +796,12 @@ Decision environments are container images for EDA rulebook activations (analogo
 version: 3
 images:
   base_image:
-    name: registry.redhat.io/ansible-automation-platform-25/de-supported-rhel9:latest
+    name: registry.redhat.io/ansible-automation-platform-27/de-supported-rhel9:latest  # confirm name/tag for your release
 dependencies:
   galaxy:
     collections:
       - ansible.eda
-      - ansible.eda_contrib
-  python:
+    python:
     - aiokafka
     - aiohttp
   system: []
@@ -853,45 +865,42 @@ spec:
 
 ### Authentication
 
+In AAP 2.7 basic auth and personal access tokens are disabled on controller, hub and EDA. Create an OAuth2 token in the platform gateway (**Access > Applications**, then **Access > Tokens**), then call the component APIs through the gateway.
+
+| Component | Gateway path |
+|---|---|
+| Controller | `/api/controller/v2/` (was `/api/v2/`) |
+| Automation hub | `/api/galaxy/` |
+| EDA | `/api/eda/v1/` |
+| Gateway | `/api/gateway/v1/` |
+
 ```bash
-# Create a Personal Access Token (PAT)
-curl -k -X POST \
-  -H "Content-Type: application/json" \
-  -u admin:password \
-  -d '{"description": "CI/CD Token", "scope": "write"}' \
-  https://controller.example.com/api/v2/tokens/
+export TOKEN="your-gateway-token"
 
-# Use the token for subsequent requests
-export TOKEN="your-token-value"
-
-curl -k -H "Authorization: Bearer $TOKEN" \
-  https://controller.example.com/api/v2/me/
+curl -H "Authorization: Bearer $TOKEN" \
+  https://gateway.example.com/api/controller/v2/me/
 ```
 
 ### Pagination
 
 ```bash
 # API returns paginated results (default page_size: 25)
-curl -k -H "Authorization: Bearer $TOKEN" \
-  "https://controller.example.com/api/v2/jobs/?page_size=100&page=2"
+curl -H "Authorization: Bearer $TOKEN" \
+  "https://gateway.example.com/api/controller/v2/jobs/?page_size=100&page=2"
 
 # Response includes navigation links:
-# "next": "/api/v2/jobs/?page=3&page_size=100"
-# "previous": "/api/v2/jobs/?page=1&page_size=100"
+# "next": "/api/controller/v2/jobs/?page=3&page_size=100"
+# "previous": "/api/controller/v2/jobs/?page=1&page_size=100"
 ```
 
 ### awx CLI
 
 ```bash
-# Install awx CLI
+# awxkit on PyPI is 24.6.1 (July 2024); test it against your gateway before relying on it
 pip install awxkit
 
-# Configure credentials
-export CONTROLLER_HOST=https://controller.example.com
-export CONTROLLER_USERNAME=admin
-export CONTROLLER_PASSWORD=secret
-# OR use token auth:
-export CONTROLLER_OAUTH_TOKEN=your-token
+export CONTROLLER_HOST=https://gateway.example.com
+export CONTROLLER_OAUTH_TOKEN=your-gateway-token
 
 # Common operations
 awx job_templates list --all
@@ -901,30 +910,28 @@ awx jobs stdout 4832
 awx projects update 7
 awx inventories list --all
 awx credentials list --all
-
-# Export/import configuration (as code)
-awx export --all > aap-config.json
-awx import < aap-config.json
 ```
+
+On AAP, prefer the `ansible.controller` and `ansible.platform` collections for configuration as code.
 
 ### Common API Endpoints
 
 | Endpoint | Description |
 |---|---|
-| `/api/v2/ping/` | Health check (no auth required) |
-| `/api/v2/me/` | Current user info |
-| `/api/v2/job_templates/` | List/create job templates |
-| `/api/v2/job_templates/{id}/launch/` | Launch a job |
-| `/api/v2/workflow_job_templates/{id}/launch/` | Launch a workflow |
-| `/api/v2/jobs/{id}/` | Job details |
-| `/api/v2/jobs/{id}/stdout/` | Job output |
-| `/api/v2/inventories/` | List/create inventories |
-| `/api/v2/projects/{id}/update/` | Trigger project sync |
-| `/api/v2/schedules/` | List/create schedules |
-| `/api/v2/workflow_approvals/{id}/approve/` | Approve a workflow approval |
-| `/api/v2/workflow_approvals/{id}/deny/` | Deny a workflow approval |
-| `/api/v2/config/` | Controller configuration |
-| `/api/v2/activity_stream/` | Audit trail |
+| `/api/controller/v2/ping/` | Health check (no auth required) |
+| `/api/controller/v2/me/` | Current user info |
+| `/api/controller/v2/job_templates/` | List/create job templates |
+| `/api/controller/v2/job_templates/{id}/launch/` | Launch a job |
+| `/api/controller/v2/workflow_job_templates/{id}/launch/` | Launch a workflow |
+| `/api/controller/v2/jobs/{id}/` | Job details |
+| `/api/controller/v2/jobs/{id}/stdout/` | Job output |
+| `/api/controller/v2/inventories/` | List/create inventories |
+| `/api/controller/v2/projects/{id}/update/` | Trigger project sync |
+| `/api/controller/v2/schedules/` | List/create schedules |
+| `/api/controller/v2/workflow_approvals/{id}/approve/` | Approve a workflow approval |
+| `/api/controller/v2/workflow_approvals/{id}/deny/` | Deny a workflow approval |
+| `/api/controller/v2/config/` | Controller configuration |
+| `/api/controller/v2/activity_stream/` | Audit trail |
 
 ---
 
@@ -938,13 +945,13 @@ Every change in the Controller is recorded in the activity stream — user actio
 
 ```bash
 # Query activity stream via API
-curl -k -H "Authorization: Bearer $TOKEN" \
-  "https://controller.example.com/api/v2/activity_stream/?order_by=-timestamp&page_size=50"
+curl -H "Authorization: Bearer $TOKEN" \
+  "https://gateway.example.com/api/controller/v2/activity_stream/?order_by=-timestamp&page_size=50"
 ```
 
 ### External Logging Integration
 
-Configure via **Automation Controller > Settings > Logging** (or API `/api/v2/settings/logging/`).
+Configure via **Automation Controller > Settings > Logging** (or API `/api/controller/v2/settings/logging/`).
 
 | Setting | Description |
 |---|---|
@@ -970,7 +977,7 @@ Configure via **Automation Controller > Settings > Logging** (or API `/api/v2/se
 
 ```bash
 # Configure Splunk HEC logging via API
-curl -k -X PATCH \
+curl -X PATCH \
   -H "Authorization: Bearer $TOKEN" \
   -H "Content-Type: application/json" \
   -d '{
@@ -981,7 +988,7 @@ curl -k -X PATCH \
     "LOG_AGGREGATOR_PROTOCOL": "https",
     "LOG_AGGREGATOR_ENABLED": true
   }' \
-  https://controller.example.com/api/v2/settings/logging/
+  https://gateway.example.com/api/controller/v2/settings/logging/
 ```
 
 ---
@@ -1046,8 +1053,8 @@ sudo -u awx awx-manage
 # Clean up old job data (keep last 120 days)
 awx-manage cleanup_jobs --days 120
 
-# Purge old stdout files buffered to disk
-awx-manage cleanup_jobs --dry-run  # Preview first
+# Preview what a cleanup would delete
+awx-manage cleanup_jobs --dry-run
 
 # View all instances and capacity
 awx-manage list_instances
@@ -1058,10 +1065,7 @@ awx-manage gather_analytics
 # Check database integrity
 awx-manage check_db
 
-# Remove orphaned data
-awx-manage cleanup_deleted
-
-# Regenerate secret key (dangerous — breaks existing encrypted data)
+# Re-encrypt all stored secrets with a new SECRET_KEY (dangerous; back up first)
 # awx-manage regenerate_secret_key  # DO NOT run unless you know what you're doing
 ```
 
@@ -1069,29 +1073,23 @@ awx-manage cleanup_deleted
 
 ## Backup and Restore
 
-### RPM-Based Installation (AAP 2.4 and earlier)
+### RPM-Based Installation (AAP 2.6 and earlier)
 
 ```bash
-# Navigate to the installer directory
-cd /path/to/ansible-automation-platform-setup-bundle-2.4-*/
-
-# Backup (creates timestamped backup file)
-sudo ./setup.sh -b
-
-# Restore from backup
-sudo ./setup.sh -r
+# Run from the matching installer directory
+sudo ./setup.sh -b   # backup
+sudo ./setup.sh -r   # restore
 ```
 
-### Containerized Installation (AAP 2.5+)
+### Containerized Installation
 
 ```bash
-# Backup using the installer
-cd /path/to/ansible-automation-platform-containerized-setup-bundle-2.5-*/
-sudo ./setup.sh -b
-
-# Restore
-sudo ./setup.sh -r
+# Run from the installation directory as your non-root user
+ansible-playbook -i inventory ansible.containerized_installer.backup    # default backup_dir ./backups
+ansible-playbook -i inventory ansible.containerized_installer.restore
 ```
+
+Restore does not bring back the inventory file, TLS certificates or database connection secrets; keep them separately. The target must already have an install with the same topology.
 
 ### Operator-Based (OpenShift)
 
@@ -1127,20 +1125,21 @@ spec:
 
 ## Upgrading AAP
 
-### RPM to Containerized (2.4 → 2.5)
+Only 2.6 upgrades directly to 2.7; take 2.4 or 2.5 to 2.6 first.
 
-This is a **migration**, not an in-place upgrade:
+### RPM to Containerized
 
-1. Back up the existing 2.4 installation (`./setup.sh -b`)
-2. Provision new host(s) for 2.5 containerized install
-3. Install AAP 2.5 on new hosts
-4. Restore backup to the new environment (`./setup.sh -r`)
-5. Validate — check jobs, inventories, credentials, schedules
-6. Update DNS / load balancers to point to new hosts
+2.7 has no RPM installer, so migrate on 2.6 (changing installation method must happen on the same AAP version), following Red Hat's "Migrate from an RPM-based deployment" procedure. Back up first.
+
+### Containerized Upgrade to 2.7
+
+1. Back up.
+2. Add an `[automationmetrics]` group to the inventory, or set `automationmetrics_skip_install=true`.
+3. Run `ansible-playbook -i inventory ansible.containerized_installer.install`.
 
 ### Operator-Based Upgrade (OpenShift)
 
-1. Update the AAP operator subscription channel (e.g., `stable-2.4` → `stable-2.5`)
+1. Change the AAP operator subscription channel (`stable-2.6` → `stable-2.7`) and approve the InstallPlan
 2. Operator automatically handles the rolling upgrade
 3. Monitor the upgrade via OpenShift console or `oc get pods -n ansible-automation-platform -w`
 4. Validate post-upgrade: check CRDs, verify controller/hub/eda pods are running
@@ -1151,7 +1150,7 @@ oc get csv -n ansible-automation-platform
 
 # Update subscription channel
 oc patch subscription aap-operator -n ansible-automation-platform \
-  --type merge -p '{"spec":{"channel":"stable-2.5"}}'
+  --type merge -p '{"spec":{"channel":"stable-2.7"}}'
 
 # Monitor upgrade
 oc get pods -n ansible-automation-platform -w
@@ -1259,27 +1258,26 @@ sudo systemctl restart postgresql
 
 ```bash
 # Check current license status
-curl -k -H "Authorization: Bearer $TOKEN" \
-  https://controller.example.com/api/v2/config/ | jq '.license_info'
+curl -H "Authorization: Bearer $TOKEN" \
+  https://gateway.example.com/api/controller/v2/config/ | jq '.license_info'
 
 # Upload a new license/subscription manifest
-# UI: Automation Controller > Settings > License
-# Or download manifest from access.redhat.com > Subscriptions > Subscription Allocations
+# Add the subscription in the platform UI (credentials or subscription manifest)
 
 # Common license errors:
 # "License has expired" — renew subscription at access.redhat.com
 # "License count exceeded" — too many managed hosts. Purchase additional capacity
-# "Subscription not found" — manifest not uploaded or corrupted. Re-download from portal
+# "Subscription not found" — manifest not uploaded or corrupted. Download it again
 
 # Host count check
-curl -k -H "Authorization: Bearer $TOKEN" \
-  https://controller.example.com/api/v2/config/ | jq '.license_info.current_instances'
+curl -H "Authorization: Bearer $TOKEN" \
+  https://gateway.example.com/api/controller/v2/config/ | jq '.license_info.current_instances'
 ```
 
 ### Network and Connectivity
 
 ```bash
-# Container subnet conflict (common with Podman in AAP 2.5)
+# Container subnet conflict (containerized installs)
 # Symptom: "No route to host" errors
 # Fix: Change the default container subnet
 # /etc/containers/containers.conf:
@@ -1287,8 +1285,8 @@ curl -k -H "Authorization: Bearer $TOKEN" \
 # default_subnet = "10.99.0.0/16"   # Avoid conflicting with internal networks
 
 # Verify Controller API is reachable
-curl -k https://controller.example.com/api/v2/ping/
-# Expected: {"ha": true, "version": "4.5.x", "active_node": "controller1"}
+curl https://gateway.example.com/api/controller/v2/ping/
+# Expected: {"ha": true, "version": "4.8.x", "active_node": "controller1"}
 ```
 
 ---
@@ -1303,3 +1301,15 @@ curl -k https://controller.example.com/api/v2/ping/
 | `receptorctl` | Receptor mesh diagnostics | Installed with receptor |
 | `awx-manage` | Controller administration utility | Installed on controller nodes |
 | `ansible-galaxy` | Collection and role management | Included with ansible-core |
+
+---
+
+## Sources
+
+- https://access.redhat.com/support/policy/updates/ansible-automation-platform (fetched 2026-12-25)
+- https://docs.redhat.com/en/documentation/red_hat_ansible_automation_platform/2.7/pdfs/aap-whats-new-2-7-pdf.pdf (fetched 2026-12-25)
+- https://docs.redhat.com/en/documentation/red_hat_ansible_automation_platform/2.7/pdfs/aap-upgrade-2-7-pdf.pdf (fetched 2026-12-25)
+- https://docs.redhat.com/en/documentation/red_hat_ansible_automation_platform/2.7/upgrade-con_upgrade_api_changes_27 (fetched 2026-12-25)
+- https://docs.redhat.com/en/documentation/red_hat_ansible_automation_platform/2.7/administer-back_up_and_restore_your_containerized_deployment (fetched 2026-12-25)
+- https://docs.redhat.com/en/documentation/red_hat_ansible_automation_platform/2.7/administer-define__create__and_build_execution_environments (fetched 2026-12-25)
+- https://github.com/ansible/awx (README, release pause; read 2026-12-25)

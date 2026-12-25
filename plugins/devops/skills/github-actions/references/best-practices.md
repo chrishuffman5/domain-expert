@@ -6,10 +6,10 @@
 
 ```yaml
 # BAD: Tag can be moved to point to malicious code
-- uses: actions/checkout@v4
+- uses: actions/checkout@v7
 
 # GOOD: SHA is immutable
-- uses: actions/checkout@b4ffde65f46336ab88eb53be808477a3936bae11  # v4.1.1
+- uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
 ```
 
 Use Dependabot or Renovate to keep SHA pins updated:
@@ -23,6 +23,8 @@ updates:
     schedule:
       interval: weekly
 ```
+
+Enforce it with the "Require actions to be pinned to a full-length commit SHA" policy. On github.com, workflow dependency lockfiles (`.github/workflows/actions.lock`, `gh actions-lock`) also lock transitive actions and supersede SHA pinning; reusable workflow calls still need SHA pins.
 
 ### Least-Privilege Permissions
 
@@ -42,6 +44,7 @@ jobs:
 ### Fork Safety
 
 - `pull_request` events from forks cannot access secrets — by design
+- Keep `pull_request_target` blocked (the public-repository default) unless a reviewed workflow needs it
 - Never use `pull_request_target` with `actions/checkout` of PR code + secrets
 - Require approval for first-time contributors' workflow runs
 
@@ -58,7 +61,7 @@ jobs:
 
 ```yaml
 # Cache dependencies with hash-based key
-- uses: actions/cache@v4
+- uses: actions/cache@v6
   with:
     path: |
       ~/.npm
@@ -74,9 +77,9 @@ Use the built-in caching in setup actions when available:
 
 ```yaml
 # This handles caching automatically
-- uses: actions/setup-node@v4
+- uses: actions/setup-node@v7
   with:
-    node-version: 22
+    node-version: 24
     cache: 'npm'      # Built-in npm/yarn/pnpm cache
 ```
 
@@ -84,12 +87,12 @@ Use the built-in caching in setup actions when available:
 
 ```yaml
 # Shallow clone for faster checkout
-- uses: actions/checkout@v4
+- uses: actions/checkout@v7
   with:
     fetch-depth: 1    # Default (shallow clone)
 
 # Full clone only when needed (release notes, git history)
-- uses: actions/checkout@v4
+- uses: actions/checkout@v7
   with:
     fetch-depth: 0    # Full history
 ```
@@ -131,18 +134,30 @@ on:
 
 ### Runner Minutes
 
-- **Linux** is cheapest (1x multiplier)
-- **Windows** costs 2x
-- **macOS** costs 10x
+Private repositories on github.com draw from the plan's included usage, then pay per minute. Standard runners on public repositories are free. Each job rounds up to a whole minute.
+
+| Standard runner | USD per minute |
+|---|---|
+| Linux 1-core (`ubuntu-slim`) | 0.002 |
+| Linux 2-core arm64 | 0.005 |
+| Linux 2-core x64 | 0.006 |
+| Windows 2-core (x64 or arm64) | 0.010 |
+| macOS (M1 or Intel) | 0.062 |
+
 - Use Linux runners unless you specifically need Windows or macOS
-- Self-hosted runners for high-volume workloads (no per-minute cost)
+- Larger runners are billed even on public repositories
+- Self-hosted runners for high-volume workloads (you pay for the infrastructure)
 - Use `concurrency` to cancel redundant runs
+
+Check current rates: https://docs.github.com/en/billing/reference/actions-runner-pricing
 
 ### Storage
 
-- Delete old artifacts with retention policies
-- Cache only what significantly speeds up builds
-- Use GitHub Packages for container images (included in free storage)
+- Set artifact and log retention (default 90 days; public 1-90, private 1-400)
+- Cache only what significantly speeds up builds (10 GB per repository included; higher limits are billed)
+- A job can create at most 500 artifacts (`actions/upload-artifact`)
+- `actions/upload-artifact@v4` and later do not support GHES, per the action's README
+- Container registry storage and bandwidth are currently free
 
 ## Workflow Organization
 
@@ -207,7 +222,7 @@ jobs:
     outputs:
       services: ${{ steps.filter.outputs.changes }}
     steps:
-      - uses: dorny/paths-filter@v3
+      - uses: dorny/paths-filter@v4
         id: filter
         with:
           filters: |
@@ -222,14 +237,15 @@ jobs:
     strategy:
       matrix:
         service: ${{ fromJSON(needs.detect-changes.outputs.services) }}
+    runs-on: ubuntu-latest
     steps:
       - run: echo "Building ${{ matrix.service }}"
 ```
 
 ## Common Mistakes
 
-1. **Using `latest` runner tags blindly** — `ubuntu-latest` will change periodically. Pin to `ubuntu-24.04` if your workflow depends on specific tools.
+1. **Using `latest` runner tags blindly** — `ubuntu-latest` changes (24.04 to 26.04 in late 2026). Pin to `ubuntu-26.04` or `ubuntu-24.04` if your workflow depends on specific tools.
 2. **Not setting `fail-fast: false`** — Default matrix behavior cancels all jobs when one fails. Set `false` to see all failures.
-3. **Ignoring `concurrency`** — Without it, every push queues a new run. Use `cancel-in-progress: true` for PR workflows.
+3. **Ignoring `concurrency`** — Without it, every push starts another run alongside the previous one. Use `cancel-in-progress: true` for PR workflows.
 4. **Large artifacts** — Uploading GBs of artifacts burns storage quota. Be selective.
 5. **Hardcoded values** — Use `env:` at workflow level for tool versions, image names, etc.

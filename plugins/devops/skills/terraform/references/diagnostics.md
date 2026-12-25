@@ -11,8 +11,8 @@ Lock Info:
   Path:      s3://bucket/key/terraform.tfstate
   Operation: OperationTypeApply
   Who:       user@hostname
-  Version:   1.15.0
-  Created:   2026-04-01 10:30:00.000000 UTC
+  Version:   1.17.3
+  Created:   2026-12-10 10:30:00.000000 UTC
 ```
 
 **Diagnosis:**
@@ -23,12 +23,12 @@ Lock Info:
 **Resolution:**
 - If stale: `terraform force-unlock <LOCK_ID>` (confirm no other operation is running first)
 - If legitimate: Wait for the other operation to complete
-- Prevention: Use CI/CD with queued runs (Terraform Cloud, Atlantis) to prevent concurrent operations
+- Prevention: Use CI/CD with queued runs (HCP Terraform, Atlantis) to prevent concurrent operations
 
 ### Provider Authentication Failures
 
 ```
-Error: error configuring Terraform AWS Provider: no valid credential sources found
+Error: No valid credential sources found
 ```
 
 **Diagnosis:**
@@ -54,10 +54,9 @@ Error: Cycle: aws_security_group.a, aws_security_group.b
 1. Break the cycle by using separate resources for the cross-reference:
    ```hcl
    # Instead of inline security group rules that reference each other:
-   resource "aws_security_group_rule" "a_to_b" {
-     security_group_id        = aws_security_group.a.id
-     source_security_group_id = aws_security_group.b.id
-     type                     = "ingress"
+   resource "aws_vpc_security_group_ingress_rule" "a_from_b" {
+     security_group_id            = aws_security_group.a.id
+     referenced_security_group_id = aws_security_group.b.id
      ...
    }
    ```
@@ -85,7 +84,7 @@ Error: Cycle: aws_security_group.a, aws_security_group.b
 ### Resource Already Exists
 
 ```
-Error: creating EC2 Instance: InvalidParameterValue: The instance ID 'i-0abc123' already exists
+Error: creating IAM Role (app-role): EntityAlreadyExists: Role with name app-role already exists.
 ```
 
 **Diagnosis:** The resource exists in the cloud but not in Terraform state. Common after:
@@ -94,12 +93,12 @@ Error: creating EC2 Instance: InvalidParameterValue: The instance ID 'i-0abc123'
 - `terraform state rm` without destroying
 
 **Resolution:**
-1. Import the existing resource: `terraform import aws_instance.web i-0abc123`
+1. Import the existing resource: `terraform import aws_iam_role.app app-role`
 2. Or use import blocks (1.5+):
    ```hcl
    import {
-     to = aws_instance.web
-     id = "i-0abc123"
+     to = aws_iam_role.app
+     id = "app-role"
    }
    ```
 3. Run `terraform plan` to verify alignment between config and imported state
@@ -109,7 +108,7 @@ Error: creating EC2 Instance: InvalidParameterValue: The instance ID 'i-0abc123'
 ```
 Error: Failed to query available provider packages
 Could not retrieve the list of available versions for provider hashicorp/aws:
-locked provider registry.terraform.io/hashicorp/aws 5.30.0 does not match configured version constraint ~> 5.40
+locked provider registry.terraform.io/hashicorp/aws 6.60.0 does not match configured version constraint ~> 6.70
 ```
 
 **Resolution:**
@@ -179,7 +178,7 @@ If state is completely lost but infrastructure exists:
 1. Create `.tf` files describing the existing infrastructure
 2. Import each resource: `terraform import <resource_address> <resource_id>`
 3. Run `terraform plan` to verify — iterate until plan shows no changes
-4. Tools like `terraformer` can generate config from existing cloud resources (use as starting point, not final config)
+4. Generate starting configuration with `import` blocks plus `terraform plan -generate-config-out=generated.tf`, or discover resources with `terraform query` (1.14+, providers that offer list resources)
 
 ### State Surgery
 

@@ -40,7 +40,7 @@ Bicep is a **transpiler** — it compiles `.bicep` files to ARM JSON templates. 
 | **Incremental** (default) | Add/update resources, leave existing resources untouched |
 | **Complete** | Add/update resources, **delete** resources not in template |
 
-**Warning**: Complete mode deletes resources not in the template. Use with extreme caution.
+**Warning**: Complete mode is no longer recommended and will be gradually deprecated. Use deployment stacks to delete resources removed from a template.
 
 ### Deployment Processing
 
@@ -83,6 +83,7 @@ az ts create \
 
 # Deploy from template spec
 az deployment group create \
+  --resource-group my-rg \
   --template-spec "/subscriptions/.../templateSpecs/my-template/versions/1.0"
 ```
 
@@ -109,7 +110,7 @@ Microsoft-maintained, tested, and supported Bicep modules:
 
 ```bicep
 // Public registry module
-module storageAccount 'br/public:avm/res/storage/storage-account:0.8.0' = {
+module storageAccount 'br/public:avm/res/storage/storage-account:0.33.4' = {
   name: 'storageDeployment'
   params: {
     name: 'myappstorage'

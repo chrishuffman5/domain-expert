@@ -39,14 +39,14 @@ Load `references/concepts.md` when the user needs foundational understanding of 
 | **Config format** | YAML (per-workflow) | YAML (single file) | YAML or classic UI | Groovy (Declarative/Scripted) |
 | **Hosting** | GitHub.com + self-hosted runners | GitLab.com + self-hosted runners | Azure + self-hosted agents | Self-hosted only |
 | **Source integration** | GitHub native | GitLab native | Azure Repos, GitHub, Bitbucket | Any SCM (Git, SVN, etc.) |
-| **Marketplace/Plugins** | Marketplace (Actions) | CI/CD components, templates | Task extensions (Marketplace) | 1800+ plugins |
+| **Marketplace/Plugins** | Marketplace (Actions) | CI/CD components, templates | Task extensions (Marketplace) | 2,000+ plugins |
 | **Container support** | Docker-native, services | Docker-native, services, DinD | Container jobs, Docker tasks | Docker plugin, K8s plugin |
-| **Secrets** | Repository/org/env secrets | CI/CD variables, Vault integration | Variable groups, Azure Key Vault | Credentials plugin, Vault |
+| **Secrets** | Repository/org/env secrets | CI/CD variables, Vault integration (Premium/Ultimate) | Variable groups, Azure Key Vault | Credentials plugin, Vault |
 | **Artifacts** | Upload/download actions | Job artifacts, packages | Pipeline artifacts, feeds | Archive artifacts, Artifactory |
 | **Caching** | actions/cache | Cache directive | Pipeline caching | Custom (stash/unstash) |
 | **RBAC** | Org/repo permissions | Group/project roles | Project-level security | Role-based (Matrix Auth) |
-| **Cost** | Free tier + per-minute | Free tier + per-minute | Free tier (5 users) + per-agent | Free (OSS) + infrastructure cost |
-| **OIDC/Keyless** | Native (aws, azure, gcp) | Native (jwt) | Native (service connections) | Plugin-based |
+| **Cost** | Free for public repos; included usage + per-minute | Free tier + compute minutes | 5 free Basic users, 1 free hosted job (1,800 min/month) + per parallel job | Free (OSS) + infrastructure cost |
+| **OIDC/Keyless** | Native (`id-token: write`) | Native (`id_tokens`) | Native (workload identity federation service connections) | Plugin-based |
 
 ### Platform Selection Guide
 
@@ -54,19 +54,21 @@ Load `references/concepts.md` when the user needs foundational understanding of 
 |---|---|---|
 | **Code on GitHub, cloud-native** | GitHub Actions | Native integration, marketplace ecosystem, OIDC for cloud auth |
 | **Code on GitLab, full DevSecOps** | GitLab CI | Integrated SCM + CI + CD + security scanning + container registry |
-| **Azure/.NET shop, enterprise governance** | Azure DevOps | Boards + Repos + Pipelines + Artifacts unified, AAD integration |
+| **Azure/.NET shop, enterprise governance** | Azure DevOps | Boards + Repos + Pipelines + Artifacts unified, Microsoft Entra ID integration |
 | **Maximum flexibility, existing investment** | Jenkins | Plugin ecosystem, any SCM, any target, full control |
 | **Multi-SCM, fast Docker builds** | CircleCI or GitLab CI | Docker-layer caching, orbs/components for reuse |
 | **Air-gapped / on-premises only** | Jenkins or GitLab Self-Managed | Full self-hosted capability |
 
 ### Migration Paths
 
+GitHub Actions Importer plans and converts pipelines from Azure DevOps, Bamboo, Bitbucket Pipelines, CircleCI, GitLab, Jenkins, and Travis CI. Expect manual fixes after conversion.
+
 | From | To | Key Considerations |
 |---|---|---|
 | Jenkins → GitHub Actions | Rewrite Jenkinsfiles as YAML workflows, replace plugins with Actions, migrate credentials |
 | Jenkins → GitLab CI | Map stages to GitLab stages, replace plugins with CI components, migrate job configs |
-| Travis CI → GitHub Actions | Nearly 1:1 YAML mapping, automated migration tool available |
-| Azure DevOps → GitHub Actions | Microsoft provides migration tooling, variable groups → secrets |
+| Travis CI → GitHub Actions | Similar YAML concepts; review every converted workflow |
+| Azure DevOps → GitHub Actions | Variable groups → secrets/variables, service connections → OIDC |
 | CircleCI → GitHub Actions | Orbs → marketplace Actions, config.yml → workflow YAML |
 
 ## Pipeline Design Principles
@@ -89,7 +91,7 @@ A well-designed pipeline has clear stages:
 
 | Pattern | GitHub Actions | GitLab CI | Azure DevOps | Jenkins |
 |---|---|---|---|---|
-| **Reusable unit** | Reusable workflow, composite action | CI/CD component, include template | Template (YAML), task group | Shared library |
+| **Reusable unit** | Reusable workflow, composite action | CI/CD component, include template | Template (YAML); task group (classic only) | Shared library |
 | **Parameterization** | `inputs:` | `spec.inputs:` | `parameters:` | Method parameters |
 | **Sharing** | Marketplace or org-private repos | CI/CD catalog | Task extensions | Shared library repo |
 

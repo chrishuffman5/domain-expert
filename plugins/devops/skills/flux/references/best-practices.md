@@ -110,6 +110,7 @@ kind: HelmRelease
 metadata:
   name: myapp
 spec:
+  interval: 30m
   chart:
     spec:
       chart: myapp
@@ -139,7 +140,6 @@ spec:
   # Rollback on failure
   rollback:
     cleanupOnFail: true
-    recreate: false
 ```
 
 ### OCI Helm Charts
@@ -156,6 +156,8 @@ spec:
   secretRef:
     name: ghcr-credentials
 ```
+
+The `oci` HelmRepository type is in maintenance mode. For new charts use an OCIRepository referenced by `HelmRelease.spec.chartRef` (or `.spec.chart.kind: OCIRepository` on 2.10+).
 
 ## Security
 
@@ -174,32 +176,11 @@ flux create secret git git-credentials \
   --password=${GITHUB_TOKEN}
 
 # GitHub App
-flux create secret git git-credentials \
-  --url=https://github.com/org/repo \
-  --github-app-id=${APP_ID} \
-  --github-app-installation-id=${INSTALL_ID} \
-  --github-app-private-key-file=./private-key.pem
-```
-
-### Secret Management
-
-```yaml
-# External Secrets Operator integration
-apiVersion: kustomize.toolkit.fluxcd.io/v1
-kind: Kustomization
-metadata:
-  name: external-secrets
-spec:
-  dependsOn:
-    - name: infrastructure-controllers
-  sourceRef:
-    kind: GitRepository
-    name: flux-system
-  path: ./infrastructure/external-secrets
-  decryption:
-    provider: sops
-    secretRef:
-      name: sops-age    # Age key for SOPS decryption
+flux create secret githubapp github-app \
+  --app-id=${APP_ID} \
+  --app-installation-id=${INSTALL_ID} \
+  --app-private-key=./private-key.pem
+# The GitRepository must also set spec.provider: github
 ```
 
 ### SOPS Integration
@@ -211,11 +192,16 @@ kind: Kustomization
 metadata:
   name: myapp
 spec:
+  interval: 10m
+  prune: true
+  sourceRef:
+    kind: GitRepository
+    name: flux-system
+  path: ./apps/production/myapp
   decryption:
     provider: sops
     secretRef:
-      name: sops-age    # Contains age private key
-  # Flux will decrypt .sops.yaml files before applying
+      name: sops-age    # Secret with a *.agekey entry
 ```
 
 ### Git Commit Verification
@@ -226,11 +212,15 @@ kind: GitRepository
 metadata:
   name: app-config
 spec:
+  interval: 5m
+  url: https://github.com/org/config-repo.git
+  ref:
+    branch: main
   verify:
-    provider: cosign    # or 'gpg'
+    mode: HEAD            # or Tag, TagAndHEAD
     secretRef:
-      name: cosign-key
-  # Only accept commits signed by trusted keys
+      name: trusted-authors   # *.asc (PGP) or *.sshpub (SSH, 2.9+) keys
+  # cosign/notation verification applies to OCIRepository, not GitRepository
 ```
 
 ## Multi-Cluster
@@ -267,7 +257,7 @@ apiVersion: kustomize.toolkit.fluxcd.io/v1
 kind: Kustomization
 metadata:
   name: apps
-spec:
+spec:            # interval, sourceRef, path and prune omitted
   postBuild:
     substituteFrom:
       - kind: ConfigMap

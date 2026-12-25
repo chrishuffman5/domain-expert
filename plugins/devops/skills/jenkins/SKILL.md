@@ -6,7 +6,22 @@ license: MIT
 
 # Jenkins Expert
 
-This skill covers Jenkins, the most widely deployed CI/CD automation server. Jenkins is self-hosted, open source, and extensible through 1800+ plugins. Pipeline configuration is via Jenkinsfile (Groovy DSL) stored in the repository. Current LTS is 2.541+.
+This skill covers Jenkins, the most widely deployed CI/CD automation server. Jenkins is self-hosted, open source, and extensible through 2000+ plugins. Pipeline configuration is via Jenkinsfile (Groovy DSL) stored in the repository. Latest LTS is 2.580.3 (25 November 2026); weekly is 2.596.
+
+## Versions and Runtime
+
+| LTS line | First release | Java (controller and agents) | Upgrade watch-outs |
+|---|---|---|---|
+| 2.580 | 30 September 2026 | 21 or 25 | Detached plugins no longer in the WAR (matters offline) |
+| 2.568 | 8 July 2026 | 21 or 25 | Windows Server 2019 controller images dropped |
+| 2.555 | 15 April 2026 | 21 or 25 (Java 17 dropped) | Remove `crumbIssuer` from JCasC |
+| 2.541 | 21 January 2026 | 17, 21, or 25 | Opt-in CSP; new Linux package signing key |
+
+- Always run Java 21 or 25 on the controller and every agent; upgrade Java before crossing 2.555.1.
+- Always patch the JDK for CVE-2026-114938 ("Java4Shell", x86-64 with AVX-512 VBMI): use 21.0.13.1 or 25.0.5.1 or later (17.0.21.1 on older lines), or set `-XX:-UseBASE64Intrinsics` until you can.
+- Official images: pin Java in the tag (`jenkins/jenkins:lts-jdk21` or `lts-jdk25`); Debian 13 based by default.
+
+Read `references/versions/lts-upgrades.md` before any core upgrade.
 
 ## How to Approach Tasks
 
@@ -21,7 +36,7 @@ This skill covers Jenkins, the most widely deployed CI/CD automation server. Jen
 
 4. **Recommend** -- Provide Jenkinsfile examples with explanations.
 
-5. **Verify** -- Suggest validation (Replay, Pipeline Syntax generator, Blue Ocean visualization).
+5. **Verify** -- Suggest validation (Replay, Pipeline Syntax generator, Pipeline Graph View).
 
 ## Core Concepts
 
@@ -155,7 +170,7 @@ node('linux') {
 | **Learning curve** | Lower | Higher (need Groovy knowledge) |
 | **Flexibility** | Limited (can use `script {}` blocks) | Unlimited |
 | **Validation** | Validated before execution | Fails at runtime |
-| **Restart** | Stage-level restart (CloudBees) | Not supported |
+| **Restart** | Restart from any top-level stage | Replay the whole run |
 | **Recommendation** | Default choice for new pipelines | When Declarative is too restrictive |
 
 ## Agent Configuration
@@ -189,10 +204,9 @@ agent {
           - name: maven
             image: maven:3.9
             command: ['sleep', '99d']
-          - name: docker
-            image: docker:latest
-            command: ['sleep', '99d']
         '''
+        // A bare docker CLI container has no daemon: add a privileged docker:dind
+        // sidecar or use a daemonless builder for image builds
     }
 }
 
@@ -307,12 +321,11 @@ withCredentials([file(
 | **Docker Pipeline** | Docker agent and build support |
 | **Kubernetes** | K8s pod-based agents |
 | **Credentials Binding** | Inject credentials into builds |
-| **Blue Ocean** | Modern pipeline visualization UI |
+| **Pipeline Graph View** | Stage visualization and restart (replaces Blue Ocean, deprecated July 2026: no more security fixes) |
 | **Pipeline Utility Steps** | readJSON, writeJSON, readYaml, zip/unzip |
 | **Warnings Next Generation** | Static analysis result aggregation |
 | **JUnit** | Test result reporting |
 | **Timestamper** | Add timestamps to console output |
-| **Build Discarder** | Automatic old build cleanup |
 | **Role Strategy** | Fine-grained RBAC |
 | **Matrix Authorization** | Per-project permissions |
 | **OWASP Dependency-Check** | Dependency vulnerability scanning |
@@ -336,6 +349,7 @@ Read `references/encryption.md` for storage and transport encryption, PQ status,
 
 ## Reference Files
 
+- `references/versions/lts-upgrades.md` — LTS upgrade notes 2.492 through 2.580, Java requirements
 - `references/architecture.md` — Controller/agent model, plugin system, pipeline engine, distributed builds, HA configurations
 - `references/best-practices.md` — Pipeline design, security hardening, shared library patterns, administration, backup/restore, upgrade strategy
 - `references/diagnostics.md` — Pipeline debugging, plugin conflicts, agent connectivity, performance issues, Groovy sandbox errors

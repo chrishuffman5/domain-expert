@@ -55,7 +55,7 @@ Secrets are the hardest part of GitOps — you can't store plaintext secrets in 
 | Approach | How | Pros | Cons |
 |---|---|---|---|
 | **SealedSecrets** | Encrypt with cluster public key, store in Git | Simple, Git-native | Cluster-specific encryption, key rotation complexity |
-| **SOPS** (Mozilla) | Encrypt with KMS/PGP/age, store in Git | Multi-provider KMS, partial encryption | Must decrypt before apply, key management |
+| **SOPS** (CNCF) | Encrypt with KMS/PGP/age, store in Git | Multi-provider KMS, partial encryption | Must decrypt before apply, key management |
 | **External Secrets Operator** | CRD syncs secrets from Vault/AWS/Azure/GCP | Centralized, auto-rotation, multi-cluster | Additional operator, external dependency |
 | **Vault Agent Injector** | Vault sidecar injects secrets at runtime | Dynamic secrets, centralized audit | Vault dependency, sidecar overhead |
 
@@ -63,7 +63,7 @@ Secrets are the hardest part of GitOps — you can't store plaintext secrets in 
 
 ```yaml
 # ExternalSecret example
-apiVersion: external-secrets.io/v1beta1
+apiVersion: external-secrets.io/v1    # v1beta1 is no longer served
 kind: ExternalSecret
 metadata:
   name: db-credentials
@@ -140,10 +140,11 @@ metadata:
   name: myapp
 spec:
   replicas: 10
+  # selector and template as in a Deployment (omitted)
   strategy:
     canary:
       steps:
-        - setWeight: 10      # 10% traffic to canary
+        - setWeight: 10      # ~10% canary; exact traffic split needs trafficRouting
         - pause: { duration: 5m }
         - setWeight: 30
         - pause: { duration: 5m }

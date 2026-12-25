@@ -23,7 +23,7 @@ This skill routes Infrastructure as Code requests to the right technology skill 
 ## How to Route
 
 1. **Extract technology signals** from the user's question — tool names, file extensions (.tf, .yml), CLI commands (terraform, ansible-playbook), provider names.
-2. **Check for version specifics** — if a version is mentioned (Terraform 1.15, Ansible 2.20), read the matched technology skill; version-specific nuance lives in its `references/versions/` directory.
+2. **Check for version specifics** — if a version is mentioned (Terraform 1.17, OpenTofu 1.13, ansible-core 2.20), read the matched technology skill; version-specific nuance lives in its `references/versions/` directory.
 3. **Comparison requests** — if the user is comparing IaC tools, handle directly using the framework below.
 4. **Ambiguous requests** — if the user says "automate my infrastructure" without specifying a tool, gather context (cloud provider, existing tooling, team skills) before routing.
 
@@ -53,7 +53,7 @@ This is the most important distinction in IaC:
 | Azure-only infrastructure | Terraform or Bicep | Bicep has native Azure support; Terraform for multi-cloud |
 | Server configuration at scale | Ansible | Agentless, SSH-based, idempotent modules, wide OS support |
 | Immutable image builds (AMIs, VM images) | Packer + Ansible | Packer orchestrates; Ansible provisions the image |
-| Developers who want real programming languages | Pulumi | TypeScript, Python, Go, C# instead of DSLs |
+| Developers who want real programming languages | Pulumi | TypeScript, Python, Go, .NET, Java (also YAML and HCL) |
 | Kubernetes resource management | Helm, Kustomize, or ArgoCD/Flux | Purpose-built for K8s; Terraform K8s provider is awkward |
 | Network device configuration | Ansible | Network modules for Cisco, Juniper, Arista, Palo Alto |
 
@@ -62,18 +62,18 @@ This is the most important distinction in IaC:
 | Dimension | Terraform | Ansible | Pulumi |
 |---|---|---|---|
 | **Model** | Declarative | Procedural (idempotent tasks) | Declarative (imperative syntax) |
-| **Language** | HCL | YAML + Jinja2 | Python, TypeScript, Go, C# |
+| **Language** | HCL | YAML + Jinja2 | TypeScript, Python, Go, .NET, Java, YAML, HCL |
 | **State** | Remote state file (required) | Stateless (agentless) | Managed or self-hosted state |
 | **Agent** | None | None (SSH/WinRM) | None |
 | **Strengths** | Plan preview, provider ecosystem, modules | Agentless, simple, config management | Real languages, IDE support, testing |
 | **Weaknesses** | State complexity, HCL limits | Slow at scale, ordering matters | Vendor risk, debugging complexity |
 | **Community** | Massive (largest IaC ecosystem) | Massive (most popular config mgmt) | Growing (smaller than Terraform) |
-| **Licensing** | BSL 1.1 (HashiCorp) | GPL v3 (Red Hat) | Apache 2.0 (core) |
+| **Licensing** | BSL 1.1 since 1.6 (HashiCorp); the OpenTofu fork is MPL 2.0 | GPL v3 (Red Hat) | Apache 2.0 (core) |
 
 ## Anti-Patterns
 
 1. **"Terraform for configuration management"** — Using Terraform provisioners (remote-exec, local-exec) for server config. Use Ansible or cloud-init instead.
-2. **"Ansible for infrastructure provisioning at scale"** — Ansible can create cloud resources, but without state tracking it can't detect drift or plan changes. Use Terraform for provisioning.
+2. **"Ansible for infrastructure provisioning at scale"** — Ansible can create cloud resources, but without state tracking it cannot find orphaned resources or plan removals (check mode only reports on what the playbook declares). Use Terraform for provisioning.
 3. **"One giant Terraform root module"** — Monolithic state files are slow, risky, and hard to maintain. Decompose into smaller, independent state units.
 4. **"No remote state"** — Local Terraform state in a team = guaranteed conflicts and data loss.
 5. **"Click-ops then import"** — Creating resources manually then importing into Terraform. Start with IaC from day one.

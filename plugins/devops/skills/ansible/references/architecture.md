@@ -8,26 +8,26 @@ Ansible's functionality is implemented through plugins. Every action Ansible tak
 
 | Type | Purpose | Examples |
 |---|---|---|
-| **Connection** | How Ansible connects to managed nodes | `ssh`, `winrm`, `local`, `docker`, `network_cli`, `httpapi` |
-| **Become** | Privilege escalation | `sudo`, `su`, `runas`, `enable`, `doas` |
-| **Callback** | Hook into execution events | `default`, `json`, `yaml`, `junit`, `timer`, `profile_tasks` |
+| **Connection** | How Ansible connects to managed nodes | `ssh`, `winrm`, `psrp`, `local`, `community.docker.docker`, `ansible.netcommon.network_cli`, `ansible.netcommon.httpapi` |
+| **Become** | Privilege escalation | `sudo`, `su`, `runas`, `ansible.netcommon.enable`, `community.general.doas` |
+| **Callback** | Hook into execution events | `default` (`result_format=yaml`), `junit`, `ansible.posix.json`, `ansible.posix.timer`, `ansible.posix.profile_tasks` |
 | **Lookup** | Retrieve data from external sources | `file`, `env`, `template`, `password`, `aws_ssm`, `hashi_vault` |
 | **Filter** | Transform data in Jinja2 expressions | `default`, `regex_replace`, `json_query`, `to_yaml`, `combine` |
 | **Inventory** | Dynamic inventory sources | `aws_ec2`, `azure_rm`, `vmware_vm_inventory`, `constructed` |
-| **Module** | Execute actions on managed nodes | 2800+ modules across all collections |
+| **Module** | Execute actions on managed nodes | Thousands across collections |
 | **Strategy** | Control execution order | `linear` (default), `free`, `debug` |
-| **Vars** | Load variables from sources | `host_group_vars`, `include_vars` |
+| **Vars** | Load variables from sources | `host_group_vars`, `community.sops.sops` |
 
 ### Connection Plugins
 
 | Plugin | Transport | Target OS | Use Case |
 |---|---|---|---|
 | `ssh` (default) | OpenSSH | Linux/Unix | Standard server automation |
-| `paramiko` | Python SSH | Linux/Unix | When OpenSSH is unavailable |
+| `paramiko` | Python SSH | Linux/Unix | ansible-core 2.20 and older only; removed in 2.21 |
 | `winrm` | WinRM (HTTPS) | Windows | Windows server automation |
 | `psrp` | PowerShell Remoting | Windows | Faster Windows automation |
 | `local` | None (local exec) | Control node | Running tasks on the Ansible controller |
-| `docker` | Docker API | Containers | Managing Docker containers |
+| `community.docker.docker` | Docker CLI | Containers | Managing Docker containers |
 | `network_cli` | SSH (CLI) | Network devices | Cisco, Juniper, Arista CLI |
 | `httpapi` | REST/HTTPS | Network/API | Firewall APIs, REST-based devices |
 
@@ -122,7 +122,7 @@ All modules should be referenced by their Fully Qualified Collection Name (FQCN)
 | `azure.azcollection` | Azure modules (VM, storage, networking) |
 | `google.cloud` | GCP modules |
 | `cisco.ios` / `nxos` | Cisco network modules |
-| `junipernetworks.junos` | Juniper network modules |
+| `junipernetworks.junos` | Juniper modules; removed from the Ansible 14 package (install separately if still used) |
 | `paloaltonetworks.panos` | Palo Alto firewall modules |
 
 ## AWX / Automation Controller Architecture
@@ -135,7 +135,7 @@ AWX (upstream) / Automation Controller (Red Hat product) provides a web-based ma
 |---|---|
 | **Web UI** | Dashboard, job management, inventory browser |
 | **REST API** | Programmatic access to all features |
-| **Task Engine** | Celery workers that execute playbooks |
+| **Task Engine** | Dispatcher workers that launch jobs through ansible-runner |
 | **Database** | PostgreSQL — stores job history, credentials, inventories |
 | **Message Queue** | Redis — task queue for workers |
 | **Receptor** | Mesh networking for remote execution nodes |

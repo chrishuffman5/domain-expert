@@ -6,19 +6,16 @@
 
 **Diagnosis:**
 1. Check `.gitlab-ci.yml` exists in the repository root
-2. Validate YAML: CI/CD > Pipelines > CI Lint (or API: `POST /api/v4/ci/lint`)
+2. Validate YAML: Build > Pipeline editor > Validate (or API: `POST /api/v4/projects/:id/ci/lint`)
 3. Check `rules:` — all jobs may evaluate to `when: never`
 4. Check project CI/CD settings: Settings > CI/CD > General pipelines
 
 **Resolution:**
 ```bash
-# Validate YAML locally
-gitlab-ci-lint .gitlab-ci.yml
+# Validate against the project's GitLab instance
+glab ci lint .gitlab-ci.yml
 
-# API validation
-curl --header "PRIVATE-TOKEN: $TOKEN" \
-  --data @.gitlab-ci.yml \
-  "https://gitlab.example.com/api/v4/ci/lint"
+# API validation: see "CI Lint Tools" below
 ```
 
 ### Pipeline Created but Jobs Skipped
@@ -59,7 +56,7 @@ This job is stuck because the project doesn't have any runners online assigned t
 1. Check runner status: Settings > CI/CD > Runners
 2. Check runner tags match job tags
 3. Check runner is not paused
-4. For shared runners: check instance-level runner availability
+4. For instance runners: check instance-level runner availability
 
 **Resolution:**
 ```bash
@@ -80,16 +77,9 @@ ERROR: Job failed (system failure): Error response from daemon: pull access deni
 
 **Resolution:**
 1. Check image name and tag are correct
-2. For private registries, configure credentials:
-   ```toml
-   # config.toml
-   [[runners]]
-     [runners.docker]
-       allowed_pull_policies = ["if-not-present", "always"]
-     [[runners.docker.credentials]]
-       host = "registry.example.com"
-       username = "user"
-       password = "token"
+2. For private registries, set the `DOCKER_AUTH_CONFIG` CI/CD variable (or runner environment):
+   ```json
+   {"auths": {"registry.example.com": {"auth": "<base64 of user:token>"}}}
    ```
 3. Use `$CI_REGISTRY` for GitLab's built-in registry
 
@@ -111,7 +101,7 @@ ERROR: Job failed: exit code 1
 ```yaml
 test:
   services:
-    - postgres:16
+    - postgres:18
   variables:
     POSTGRES_DB: test
     POSTGRES_USER: runner
@@ -215,8 +205,8 @@ curl --header "PRIVATE-TOKEN: $TOKEN" \
   --data '{"content": "'"$(cat .gitlab-ci.yml)"'"}' \
   "https://gitlab.example.com/api/v4/projects/$PROJECT_ID/ci/lint"
 
-# Local validation (if available)
-gitlab-ci-lint .gitlab-ci.yml
+# GitLab CLI
+glab ci lint .gitlab-ci.yml
 ```
 
 ## Debugging Techniques
@@ -235,16 +225,11 @@ test:
 
 ### Interactive Web Terminal
 
-For debugging jobs in real-time (GitLab Premium):
+For debugging jobs in real time (all tiers; runner needs `[session_server]`; not on GitLab.com instance runners):
 1. Navigate to the running job
-2. Click "Debug" button
-3. Get a terminal session in the job's container
+2. Select the "Debug" button
+3. Get a terminal session in the job environment (the `docker` executor disconnects when the script ends)
 
-### Local Pipeline Simulation
+### Pipeline Simulation
 
-```bash
-# Use gitlab-runner exec to run a job locally
-gitlab-runner exec docker test:unit \
-  --docker-image node:22 \
-  --env CI_COMMIT_SHA=$(git rev-parse HEAD)
-```
+`gitlab-runner exec` was removed in GitLab Runner 16.0. Use Build > Pipeline editor > Validate and simulate a pipeline to check `rules` and `needs` without running jobs.

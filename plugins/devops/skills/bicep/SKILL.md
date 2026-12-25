@@ -6,9 +6,21 @@ license: MIT
 
 # Azure Bicep / ARM Expert
 
-This skill covers Azure Bicep and ARM templates. Bicep is Azure's domain-specific language (DSL) for deploying Azure resources declaratively. It transpiles to ARM JSON templates. Bicep is a managed tool with continuous updates — no traditional versioning.
+This skill covers Azure Bicep and ARM templates. Bicep is Azure's domain-specific language (DSL) for deploying Azure resources declaratively. It transpiles to ARM JSON templates. The Bicep CLI is versioned (0.x); latest 0.50.24. Check `az bicep version` and upgrade with `az bicep upgrade`.
 
 For foundational IaC concepts (state, drift, idempotency), refer to the parent IaC agent.
+
+## Recent Releases
+
+| Minimum CLI | Feature |
+|---|---|
+| 0.41.2 | Snapshots (GA) for reviewing template changes |
+| 0.42.1 | `bicep console` (standalone CLI only) |
+| 0.44.1 | Extendable `.bicepparam` files (`extends`, `base`) |
+| 0.45.6 | `@retryOn()` on resources |
+| 0.48.1 | `@nullIfNotFound()`, `this.exists()`, `this.existingResource()`, `getRoleAssignmentName` |
+
+Extensions use `extension <name>` (formerly `provider`). The built-in `microsoftGraph` extension is retired; use the dynamic-types Microsoft Graph extension (`extension microsoftGraphV1`). Never enable experimental features in production.
 
 ## How to Approach Tasks
 
@@ -44,7 +56,7 @@ param sqlAdminPassword string
 var prefix = '${environment}-myapp'
 
 // Resources
-resource storageAccount 'Microsoft.Storage/storageAccounts@2023-05-01' = {
+resource storageAccount 'Microsoft.Storage/storageAccounts@2025-06-01' = {
   name: '${replace(prefix, '-', '')}stor'
   location: location
   sku: {
@@ -57,7 +69,7 @@ resource storageAccount 'Microsoft.Storage/storageAccounts@2023-05-01' = {
   }
 }
 
-resource webApp 'Microsoft.Web/sites@2023-12-01' = {
+resource webApp 'Microsoft.Web/sites@2025-03-01' = {
   name: '${prefix}-web'
   location: location
   properties: {
@@ -66,7 +78,7 @@ resource webApp 'Microsoft.Web/sites@2023-12-01' = {
   }
 }
 
-resource appServicePlan 'Microsoft.Web/serverfarms@2023-12-01' = {
+resource appServicePlan 'Microsoft.Web/serverfarms@2025-03-01' = {
   name: '${prefix}-plan'
   location: location
   sku: {
@@ -83,7 +95,7 @@ output webAppUrl string = 'https://${webApp.properties.defaultHostName}'
 
 ```bicep
 // Symbolic name     Resource type                          API version
-resource myVnet      'Microsoft.Network/virtualNetworks@2024-05-01' = {
+resource myVnet      'Microsoft.Network/virtualNetworks@2025-01-01' = {
   name: 'prod-vnet'
   location: location
   properties: {
@@ -102,7 +114,7 @@ resource myVnet      'Microsoft.Network/virtualNetworks@2024-05-01' = {
 }
 
 // Child resource (nested)
-resource subnet 'Microsoft.Network/virtualNetworks/subnets@2024-05-01' = {
+resource subnet 'Microsoft.Network/virtualNetworks/subnets@2025-01-01' = {
   parent: myVnet
   name: 'db-subnet'
   properties: {
@@ -111,7 +123,7 @@ resource subnet 'Microsoft.Network/virtualNetworks/subnets@2024-05-01' = {
 }
 
 // Existing resource (reference without creating)
-resource existingVnet 'Microsoft.Network/virtualNetworks@2024-05-01' existing = {
+resource existingVnet 'Microsoft.Network/virtualNetworks@2025-01-01' existing = {
   name: 'existing-vnet-name'
 }
 ```
@@ -124,7 +136,7 @@ param name string
 param location string
 param sku string = 'Standard_LRS'
 
-resource storageAccount 'Microsoft.Storage/storageAccounts@2023-05-01' = {
+resource storageAccount 'Microsoft.Storage/storageAccounts@2025-06-01' = {
   name: name
   location: location
   sku: { name: sku }
@@ -162,7 +174,7 @@ module registry 'br:myregistry.azurecr.io/bicep/modules/storage:v1.0' = { ... }
 module templateSpec 'ts:subscriptionId/resourceGroup/templateSpecName:v1.0' = { ... }
 
 // Public Module Registry
-module publicModule 'br/public:avm/res/storage/storage-account:0.8.0' = { ... }
+module publicModule 'br/public:avm/res/storage/storage-account:0.33.4' = { ... }
 ```
 
 ### Deployment Scopes
@@ -174,7 +186,7 @@ targetScope = 'resourceGroup'
 // Subscription level (create resource groups, policies)
 targetScope = 'subscription'
 
-// Management group level (policies, blueprints)
+// Management group level (policies, role assignments)
 targetScope = 'managementGroup'
 
 // Tenant level (management groups)
@@ -187,7 +199,7 @@ targetScope = 'tenant'
 // Loop
 param subnetNames array = ['web', 'api', 'db']
 
-resource subnets 'Microsoft.Network/virtualNetworks/subnets@2024-05-01' = [for (name, i) in subnetNames: {
+resource subnets 'Microsoft.Network/virtualNetworks/subnets@2025-01-01' = [for (name, i) in subnetNames: {
   parent: vnet
   name: name
   properties: {
@@ -213,7 +225,7 @@ resource redis 'Microsoft.Cache/redis@2024-03-01' = if (deployRedis) {
 
 ### Deployment Stacks
 
-Deployment stacks manage resource lifecycle across deployments:
+Deployment stacks manage resource lifecycle across deployments (resource group, subscription or management group scope; Azure CLI 2.61.0+). Use them instead of complete mode and instead of Azure Blueprints (being retired):
 
 ```bash
 # Create a deployment stack (prevents orphaned resources)
@@ -223,6 +235,16 @@ az stack group create \
   --template-file main.bicep \
   --deny-settings-mode denyDelete \
   --action-on-unmanage deleteAll
+
+# Preview stack changes: creates a what-if result resource (--stack-id names the stack)
+az stack-whatif group create \
+  --name my-stack-preview \
+  --resource-group my-rg \
+  --stack-id <deployment-stack-resource-id> \
+  --template-file main.bicep \
+  --deny-settings-mode denyDelete \
+  --action-on-unmanage deleteAll \
+  --retention-interval PT3H
 ```
 
 ## CLI Reference
@@ -233,6 +255,11 @@ az deployment group create \
   --resource-group my-rg \
   --template-file main.bicep \
   --parameters environment=production
+
+# Deploy with a parameter file (its `using` statement names the template)
+az deployment group create \
+  --resource-group my-rg \
+  --parameters main.bicepparam
 
 # Deploy to subscription
 az deployment sub create \

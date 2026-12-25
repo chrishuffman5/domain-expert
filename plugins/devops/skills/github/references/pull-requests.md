@@ -16,7 +16,7 @@ gh pr create --draft --base main --title "feat: add SAML SSO" --body "Closes #14
 gh pr ready                      # flip draft → ready
 gh pr checks --watch             # follow required checks
 gh pr review --approve
-gh pr merge --squash --delete-branch --auto   # auto-merge once checks/approvals pass
+gh pr merge --squash --delete-branch --auto   # auto-merge once checks/approvals pass (enable auto-merge in repo settings)
 ```
 
 ## Review Etiquette
@@ -57,8 +57,10 @@ GitHub has two mechanisms. **Prefer rulesets** for new setups — they're layera
 |---|---|---|
 | Scope | One rule per branch pattern | Multiple layered rulesets, org or repo level |
 | Bypass | Implicit (admins) | Explicit, audited bypass actor list |
-| Dry run | No | `enforcement: "evaluate"` |
-| Tag protection | Separate feature | Same ruleset engine (`target: "tag"`) |
+| Dry run | No | `enforcement: "evaluate"` (GitHub Enterprise only) |
+| Tags | Branches only | Same ruleset engine (`target: "tag"`) |
+
+Both mechanisms apply together when they target the same branch; the most restrictive rule wins. Rulesets are available on public repositories on every plan and on private repositories with Pro, Team, or Enterprise Cloud (up to 75 per repository).
 
 ### Recommended rules for `main`
 
@@ -115,8 +117,8 @@ GitHub has two mechanisms. **Prefer rulesets** for new setups — they're layera
 ```
 
 ```bash
-gh api repos/:owner/:repo/rulesets --method POST --input ruleset.json
-gh api repos/:owner/:repo/rulesets                 # list
+gh api repos/{owner}/{repo}/rulesets --method POST --input ruleset.json
+gh api repos/{owner}/{repo}/rulesets                 # list
 ```
 
 Protect tags too, so release tags can't be deleted or moved:
@@ -124,12 +126,21 @@ Protect tags too, so release tags can't be deleted or moved:
 ```json
 { "name": "protect-release-tags", "target": "tag", "enforcement": "active",
   "conditions": { "ref_name": { "include": ["refs/tags/v*"], "exclude": [] } },
-  "rules": [ { "type": "deletion" }, { "type": "non_fast_forward" } ] }
+  "rules": [ { "type": "deletion" }, { "type": "update" }, { "type": "non_fast_forward" } ] }
 ```
 
 ## Merge Queue
 
-At scale, "branch up to date (strict)" causes thrashing — each merge invalidates every other PR. A **merge queue** batches PRs, tests each against the projected result, and merges in order. Enable in the ruleset (`required_merge_queue`) and require it on `main`.
+At scale, "branch up to date (strict)" causes thrashing — each merge invalidates every other PR. A **merge queue** batches PRs, tests each against the projected result, and merges in order. Enable with the `merge_queue` ruleset rule (or "Require merge queue" in branch protection, not with wildcard branch patterns).
+
+- Organization-owned repositories only: public repositories, or private ones on GitHub Enterprise Cloud (GHES: any organization repository).
+- Required-check workflows must also trigger on `merge_group`, or queued merges wait forever:
+
+```yaml
+on:
+  pull_request:
+  merge_group:
+```
 
 ## Stacked PRs
 
@@ -139,10 +150,10 @@ For large work, stack dependent PRs so each stays small:
 main ◀── PR1 (schema) ◀── PR2 (api) ◀── PR3 (ui)
 ```
 
-Each PR targets the one below it; rebase the stack as lower PRs merge. Tools: `gh`, Graphite, `spr`. Keeps reviews tractable without one giant PR.
+Each PR targets the one below it. GitHub's native stacked pull requests (public preview announced 2026-07-30) rebase the remaining layers automatically when the bottom PR merges; drive them with `gh extension install github/gh-stack` (`gh stack init`, `gh stack add`). Cross-fork stacks and GitHub Desktop are not supported.
 
 ## Auto-Merge & Bots
 
 - `gh pr merge --auto --squash` — merges automatically once required reviews + checks pass.
-- **Dependabot / Renovate** — dependency PRs; combine with auto-merge for patch/minor after CI passes.
+- **Dependabot / Renovate** — dependency PRs; combine with auto-merge for patch/minor after CI passes. Dependabot version updates wait 3 days after a package release by default (cooldown).
 - Require the same status checks on bot PRs — don't exempt them.

@@ -35,7 +35,7 @@ control 'ssh-hardening' do
   describe sshd_config do
     its('PermitRootLogin') { should eq 'no' }
     its('PasswordAuthentication') { should eq 'no' }
-    its('Protocol') { should eq '2' }
+    its('X11Forwarding') { should eq 'no' }
   end
 end
 ```
@@ -44,6 +44,7 @@ end
 
 ```puppet
 # Puppet enforces compliance continuously via agent
+# (the sshd_config type comes from a module, not core Puppet)
 class ssh::hardening {
   sshd_config { 'PermitRootLogin':
     ensure => present,
@@ -82,5 +83,5 @@ All CM tools abstract system resources:
 |---|---|---|---|---|
 | Linting | Cookstyle | puppet-lint | salt-lint | ansible-lint |
 | Unit | ChefSpec | rspec-puppet | Salt test | Molecule |
-| Integration | Test Kitchen | Litmus | Kitchen-Salt | Molecule |
-| Compliance | InSpec | puppet-compliance | Salt audit | ansible --check |
+| Integration | Test Kitchen (Test Kitchen Enterprise in Workstation 26) | Litmus | Kitchen-Salt | Molecule |
+| Drift check | InSpec | `puppet agent --noop` | `state.apply test=True` | `--check --diff` |

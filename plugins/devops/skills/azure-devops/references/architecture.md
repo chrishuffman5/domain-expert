@@ -44,11 +44,18 @@ Trigger (push, PR, schedule, manual)
 
 ```yaml
 # Compile-time: template parameter insertion
-steps:
+jobs:
   - ${{ if eq(parameters.environment, 'prod') }}:
-    - task: ManualValidation@0
+    - job: Approve
+      pool: server          # ManualValidation runs only in agentless jobs
+      steps:
+        - task: ManualValidation@1
+          inputs:
+            notifyUsers: 'release-approvers@example.com'
+```
 
-# Runtime: condition evaluation
+```yaml
+# Runtime: condition evaluation (inside `steps:`)
 - script: deploy.sh
   condition: and(succeeded(), eq(variables['Build.SourceBranch'], 'refs/heads/main'))
 
@@ -60,11 +67,13 @@ steps:
 
 ### Microsoft-Hosted Agents
 
-| Image | OS | Pre-installed |
+| Label | Image | Notes |
 |---|---|---|
-| `ubuntu-latest` | Ubuntu 24.04 | Node, Python, .NET, Docker, kubectl, Terraform, az CLI |
-| `windows-latest` | Windows Server 2022 | Visual Studio, .NET, Node, Python, PowerShell |
-| `macos-latest` | macOS (Sequoia) | Xcode, Node, Python, Ruby, CocoaPods |
+| `ubuntu-latest` | Ubuntu 26.04 (per runner-images) | Also `ubuntu-26.04`, `ubuntu-24.04`; 22.04 is being deprecated |
+| `windows-latest` | Windows Server 2025 with Visual Studio 2026 | Also `windows-2025`, `windows-2022` |
+| `macos-latest` | Check the hosted agents page for Azure Pipelines | runner-images ships `macos-26` and `macos-15`; `macos-14` was scheduled for removal on 23 November 2026 |
+
+Pin a versioned label when the build depends on the OS or preinstalled tools. Check the image's "Included software" page instead of assuming a tool is present.
 
 **Lifecycle**: Fresh VM provisioned → tools pre-installed → job runs → VM destroyed. No state persists between jobs.
 
@@ -123,6 +132,7 @@ resources:
   containers:             # Container resources
     - container: redis
       image: redis:8
+      # mapDockerSocket: true   # only if this container needs the host Docker socket
   pipelines:              # Pipeline resources (artifacts from other pipelines)
     - pipeline: build
       source: Build-Pipeline
@@ -159,11 +169,13 @@ stages:
 
 ### Variable Precedence (Highest to Lowest)
 
-1. Queue-time variables (manual run with override)
-2. Pipeline YAML variables
-3. Pipeline-level variable (UI settings)
-4. Variable group variables
-5. Template parameters
+1. Job-level YAML variable
+2. Stage-level YAML variable
+3. Pipeline (root) level YAML variable
+4. Variable set at queue time
+5. Variable set in the pipeline settings UI
+
+Within one scope, the last value set wins.
 
 ### Output Variables
 

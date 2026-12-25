@@ -6,7 +6,7 @@ license: MIT
 
 # GitLab CI/CD Expert
 
-This skill covers GitLab CI/CD across recent versions (18.x). GitLab CI is tightly integrated into GitLab — source code, CI/CD, container registry, security scanning, and deployment are unified in one platform. Configuration is via `.gitlab-ci.yml` in the repository root. When a question is version-specific, read the matching file under `references/versions/`.
+This skill covers GitLab CI/CD on GitLab 19.x (latest 19.7.0, tagged 16 December 2026) and 18.x (end of maintenance). Fixes are maintained for 19.7 (bugs and security), 19.6 and 19.5 (security only); GitLab 20.0 is scheduled for 20 May 2027. GitLab CI is tightly integrated into GitLab — source code, CI/CD, container registry, security scanning, and deployment are unified in one platform. Configuration is via `.gitlab-ci.yml` in the repository root. When a question is version-specific, read the matching file under `references/versions/`.
 
 ## How to Approach Tasks
 
@@ -21,7 +21,7 @@ This skill covers GitLab CI/CD across recent versions (18.x). GitLab CI is tight
 
 4. **Recommend** -- Provide `.gitlab-ci.yml` examples with explanations.
 
-5. **Verify** -- Suggest validation (`gitlab-ci-lint`, CI Lint API, pipeline visualization in the UI).
+5. **Verify** -- Suggest validation (`glab ci lint`, CI Lint API, Pipeline editor > Validate).
 
 ## Core Concepts
 
@@ -35,7 +35,7 @@ stages:
   - deploy
 
 variables:
-  NODE_VERSION: "22"
+  NODE_VERSION: "24"
 
 default:
   image: node:${NODE_VERSION}
@@ -65,7 +65,7 @@ test:e2e:
   script:
     - npm run test:e2e
   services:
-    - postgres:16
+    - postgres:18
   variables:
     POSTGRES_DB: test
     POSTGRES_USER: runner
@@ -92,14 +92,14 @@ deploy:production:
 | `script` | Shell commands to execute | `script: [npm ci, npm test]` |
 | `artifacts` | Files to pass between jobs | `artifacts: { paths: [dist/] }` |
 | `cache` | Persistent files across pipeline runs | `cache: { paths: [node_modules/] }` |
-| `services` | Docker services (databases, etc.) | `services: [postgres:16, redis:8]` |
+| `services` | Docker services (databases, etc.) | `services: [postgres:18, redis:8]` |
 | `variables` | Environment variables | `variables: { NODE_ENV: production }` |
-| `rules` | When to run the job (replaces `only/except`) | `rules: [{ if: '$CI_COMMIT_BRANCH == "main"' }]` |
+| `rules` | When to run the job (`only/except` is deprecated) | `rules: [{ if: '$CI_COMMIT_BRANCH == "main"' }]` |
 | `needs` | DAG dependencies (skip stage ordering) | `needs: [build]` |
 | `environment` | Deployment target | `environment: { name: staging }` |
 | `trigger` | Trigger child/multi-project pipelines | `trigger: { include: child.yml }` |
 | `extends` | Inherit from another job definition | `extends: .deploy-template` |
-| `include` | Include external YAML files | `include: { template: Security/SAST.gitlab-ci.yml }` |
+| `include` | Include external YAML files | `include: { template: Jobs/SAST.gitlab-ci.yml }` |
 
 ### Rules (Conditional Execution)
 
@@ -156,16 +156,18 @@ deploy:
 | Executor | Isolation | Speed | Use Case |
 |---|---|---|---|
 | **Docker** | Container per job | Fast | Default for most workloads |
-| **Docker Machine** | VM per job (autoscaling) | Medium | Autoscaled cloud runners |
+| **Docker Machine** | VM per job (autoscaling) | Medium | Deprecated in 17.5; removal targeted for 20.0 (under reassessment). Never use for new runners |
+| **Docker Autoscaler** | Containers on autoscaled VMs | Medium | Replaces Docker Machine |
 | **Kubernetes** | Pod per job | Medium | K8s-native, autoscaling |
 | **Shell** | None (runs on host) | Fastest | Simple, trusted environments |
-| **Virtual Machine** | Full VM isolation | Slowest | macOS, Windows, security-critical |
-| **Instance** | Fleeting VM per job | Medium | Cloud-native autoscaling (replaces Docker Machine) |
+| **VirtualBox / Parallels** | VM per job | Slowest | Local VM isolation |
+| **Instance** | Autoscaled VMs, job runs on the host | Medium | Jobs needing full host access (replaces Docker Machine) |
 
 ### Runner Registration
 
 ```bash
-# Register a runner
+# Register with a runner authentication token (glrt-...) created in the UI or API.
+# Legacy registration tokens are disabled unless an admin or group owner re-enables them.
 gitlab-runner register \
   --url https://gitlab.example.com \
   --token <RUNNER_TOKEN> \
@@ -182,7 +184,7 @@ gitlab-runner status
 ```yaml
 # Include a CI/CD component from the catalog
 include:
-  - component: gitlab.com/components/sast@1.0
+  - component: $CI_SERVER_FQDN/components/sast/sast@<version>   # pin a release or commit SHA
     inputs:
       stage: test
 
@@ -194,8 +196,8 @@ include:
 
 # Include GitLab-maintained templates
 include:
-  - template: Security/SAST.gitlab-ci.yml
-  - template: Security/Dependency-Scanning.gitlab-ci.yml
+  - template: Jobs/SAST.gitlab-ci.yml
+  - template: Jobs/Dependency-Scanning.v2.gitlab-ci.yml
 ```
 
 ### Template Inheritance
@@ -231,12 +233,14 @@ GitLab includes built-in security scanning:
 
 ```yaml
 include:
-  - template: Security/SAST.gitlab-ci.yml              # Static analysis
-  - template: Security/Dependency-Scanning.gitlab-ci.yml # Dependency vulnerabilities
-  - template: Security/Container-Scanning.gitlab-ci.yml  # Container image scanning
-  - template: Security/DAST.gitlab-ci.yml               # Dynamic testing
-  - template: Security/Secret-Detection.gitlab-ci.yml   # Secrets in code
+  - template: Jobs/SAST.gitlab-ci.yml                    # Static analysis
+  - template: Jobs/Dependency-Scanning.v2.gitlab-ci.yml  # SBOM-based dependency scanning (Ultimate, GA 19.0)
+  - template: Jobs/Container-Scanning.gitlab-ci.yml      # Container image scanning
+  - template: Security/DAST.gitlab-ci.yml                # Dynamic testing (needs a `dast` stage and target)
+  - template: Jobs/Secret-Detection.gitlab-ci.yml        # Secrets in code
 ```
+
+The Gemnasium-based `Jobs/Dependency-Scanning.gitlab-ci.yml` is deprecated (17.9), with removal proposed for 20.0. Move to the v2 template or the dependency scanning component.
 
 Results appear in the merge request security widget and the security dashboard.
 
@@ -248,7 +252,7 @@ Cite and fetch only these domains for GitLab CI/CD; anything else needs owner ve
 
 ## Post-Quantum Cryptography (PQC)
 
-As of 2026-12, no GitLab PQC setting or statement was verified in this pass. GitLab Runner is a Go program, so its TLS to GitLab offers hybrid `X25519MLKEM768` when built with Go 1.24+ and a `go.mod` `go` line >= 1.24, which current releases meet (Runner 18.7.0 moved to Go 1.24.11; `main` go.mod is `go 1.26.11`); self-managed GitLab terminates HTTPS in its bundled NGINX/OpenSSL and SSH in OpenSSH or `gitlab-sshd` [UNVERIFIED: versions]. Job steps inherit the job image's OpenSSH/OpenSSL.
+The Linux package and Helm chart set `GODEBUG=tlsmlkem=0` on their Go components (Gitaly, Workhorse, Pages, KAS, registry and others) from 18.2 to 19.6, which turns off `X25519MLKEM768`; 19.7 removes that default. On 18.2-19.6, set `GODEBUG=tlsmlkem=1` or upgrade. GitLab Runner is a Go program, so its TLS to GitLab offers hybrid `X25519MLKEM768` when built with Go 1.24+ and a `go.mod` `go` line >= 1.24, which current releases meet (Runner 18.7.0 moved to Go 1.24.11; `main` go.mod is `go 1.26.11`); self-managed GitLab terminates HTTPS in its bundled NGINX/OpenSSL and SSH in OpenSSH or `gitlab-sshd` [UNVERIFIED: versions]. Job steps inherit the job image's OpenSSH/OpenSSL.
 
 - Always check the negotiated group against your instance: `openssl s_client -connect gitlab.example.com:443 -tls1_3 -groups X25519MLKEM768` and `ssh -v -T git@gitlab.example.com 2>&1 | grep 'kex: algorithm'`.
 - For self-managed instances that are not yet PQ, front them with a PQ-capable load balancer or proxy (OpenSSL 3.5+, or a cloud LB PQ policy).
@@ -259,11 +263,10 @@ Read `references/encryption.md` for storage and transport encryption, PQ status,
 
 ## Version-Specific Guidance
 
-| Version | Reference | What's new |
-|---|---|---|
-| 18.7 | `references/versions/18.7.md` | CI/CD Catalog reaches GA, pipeline execution policies, tighter job token scoping, runner fleet visibility dashboard |
-| 18.8 | `references/versions/18.8.md` | CI Steps (beta), pipeline mini-graph improvements, component testing framework, Kubernetes executor enhancements |
-| 18.9 | `references/versions/18.9.md` | CI Steps improvements, pipeline composition enhancements, advanced caching strategies, security policy automation |
+| Version | Reference | Status | What's new |
+|---|---|---|---|
+| 19.x | `references/versions/19.md` | 19.5-19.7 maintained | Dependency scanning with SBOM GA, Secrets Manager GA, new pipeline limits, breaking changes in 19.0 |
+| 18.x | `references/versions/18.md` | End of maintenance | Job token allowlist enforced, component context, job inputs |
 
 ## Reference Files
 

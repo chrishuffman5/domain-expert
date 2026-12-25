@@ -22,16 +22,19 @@ aws cloudformation describe-stack-events \
 
 ### ROLLBACK_FAILED
 
-The stack failed to create AND failed to roll back. Manual intervention required.
+The stack failed to create AND failed to roll back. Fix the blocking resource, then delete the stack (`continue-update-rollback` does not apply to failed creates).
 
 ```bash
-# Continue rollback, skipping problematic resources
+aws cloudformation delete-stack --stack-name my-app
+```
+
+### UPDATE_ROLLBACK_FAILED
+
+```bash
+# Continue the rollback, skipping resources that cannot be restored
 aws cloudformation continue-update-rollback \
   --stack-name my-app \
   --resources-to-skip LogicalResourceId1 LogicalResourceId2
-
-# Or delete the stack entirely
-aws cloudformation delete-stack --stack-name my-app
 ```
 
 ### DELETE_FAILED
@@ -46,6 +49,11 @@ aws cloudformation describe-stack-events \
 aws cloudformation delete-stack \
   --stack-name my-app \
   --retain-resources LogicalResourceId1
+
+# Or force delete the stuck stack
+aws cloudformation delete-stack \
+  --stack-name my-app \
+  --deletion-mode FORCE_DELETE_STACK
 ```
 
 **Common causes:**
@@ -75,9 +83,8 @@ aws cloudformation describe-change-set \
 
 **High-risk replacement triggers:**
 - Changing `AWS::EC2::Instance` AMI or subnet
-- Changing `AWS::RDS::DBInstance` engine or storage type
-- Changing `AWS::Lambda::Function` runtime
-- Changing any resource's `AWS::CloudFormation::Stack` TemplateURL
+- Changing `AWS::Lambda::Function` `FunctionName` or `PackageType` (a runtime change is not a replacement)
+- Changing any explicit physical name; check "Update requires" on the property's reference page
 
 ### Circular Dependencies
 
@@ -88,7 +95,7 @@ Circular dependency between resources: [ResourceA, ResourceB]
 **Resolution:**
 1. Identify the cycle in `!Ref` / `!GetAtt` chains
 2. Break the cycle by:
-   - Using `DependsOn` instead of `!Ref` where possible
+   - Removing redundant `DependsOn` entries (they are dependencies too)
    - Splitting into separate stacks with `!ImportValue`
    - Using `AWS::EC2::SecurityGroupIngress` as a separate resource instead of inline rules
 
@@ -110,7 +117,7 @@ aws cloudformation describe-stack-resource-drifts \
 
 **Drift remediation:**
 1. **Accept drift**: Update template to match current state
-2. **Revert drift**: Update stack to enforce template state
+2. **Revert drift**: Create a drift-aware change set (`--deployment-mode REVERT_DRIFT`), review it, then execute it
 3. **Import**: For resources created outside CloudFormation, use resource import
 
 ## Template Validation
@@ -120,11 +127,11 @@ aws cloudformation describe-stack-resource-drifts \
 aws cloudformation validate-template --template-body file://template.yaml
 
 # cfn-lint (catches more issues — type errors, invalid refs, best practices)
-pip install cfn-lint
+pip install cfn-lint   # 1.64.0 supports Python 3.11-3.15
 cfn-lint template.yaml
 
-# cfn-nag (security-focused checks)
-cfn_nag_scan --input-path template.yaml
+# CloudFormation Guard (policy-as-code checks)
+cfn-guard validate --data template.yaml --rules rules.guard
 
 # TaskCat (integration testing across regions)
 taskcat test run
@@ -136,7 +143,7 @@ taskcat test run
 # Stream stack events in real-time
 aws cloudformation describe-stack-events \
   --stack-name my-app \
-  --query "StackEvents[?Timestamp>'2026-04-01']" \
+  --max-items 20 \
   --output table
 
 # Check resource status

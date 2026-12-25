@@ -68,13 +68,13 @@ git describe --tags             # e.g. v2.4.1-3-g5114f85  (nearest tag + commits
 git tag -l 'v2.4.*'             # list matching tags
 ```
 
-**Immutability:** never move or delete a published tag. If a release is bad, ship `v2.4.2`. Protect `v*` tags with a ruleset (see `pull-requests.md`).
+**Immutability:** never move or delete a published tag. If a release is bad, ship `v2.4.2`. Protect `v*` tags with a ruleset (see `pull-requests.md`), or enable **immutable releases** (repository or organization setting; GHES 3.20+): the tag and assets are locked after publication and a release attestation is generated.
 
 Tag the commit that actually landed on the release line — the squash/merge commit on `main`, or the tip of `release/x.y` — never a feature branch.
 
 ## GitHub Releases
 
-A Release wraps a tag with rendered notes and downloadable assets.
+A Release wraps a tag with rendered notes and downloadable assets (up to 1000 assets, each under 2 GiB). With immutable releases, create a draft, attach all assets, then publish. Verify with `gh release verify <tag>`.
 
 ```bash
 # Auto-generate notes from merged PRs since the last tag
@@ -132,17 +132,18 @@ on:
     branches: [main]
 permissions:
   contents: write
+  issues: write
   pull-requests: write
 jobs:
   release:
     runs-on: ubuntu-latest
     steps:
-      - uses: googleapis/release-please-action@v4
+      - uses: googleapis/release-please-action@v5
         with:
           release-type: node   # or simple, python, go, ...
 ```
 
-The build/publish that *reacts* to the created tag/release lives in a separate workflow (`on: push: tags: ['v*.*.*']` or `on: release: types: [published]`) — see the `github-actions` skill.
+The build/publish that *reacts* to the created tag/release lives in a separate workflow (`on: push: tags: ['v*.*.*']` or `on: release: types: [published]`) — see the `github-actions` skill. Tags and releases created with `GITHUB_TOKEN` do not start new workflow runs: give release-please a GitHub App token or PAT via `token:`, or publish in the same workflow based on the action's outputs.
 
 ## Supported-Version Strategy
 

@@ -42,11 +42,14 @@ az deployment group what-if \
   --template-file main.bicep \
   --parameters @params.json
 
+# Read-only identity (Azure CLI 2.76.0+): add --validation-level ProviderNoRbac
+
 # Output shows:
 # + Create (green)
 # ~ Modify (purple) 
 # - Delete (red, complete mode only)
 # = NoChange (gray)
+# ! Deploy (redeployed; property changes unknown, ResourceIdOnly format)
 # * Ignore (properties ARM can't evaluate)
 ```
 
@@ -57,10 +60,11 @@ az deployment group what-if \
 az bicep build --file main.bicep
 
 # Common errors:
-# BCP035: Expected value of type 'string' but got 'int'
-# BCP036: Expected value of type 'string[]' but got 'string'
-# BCP037: Not a valid property for this resource type
-# BCP062: Referenced symbol is not defined
+# BCP035: Declaration is missing required properties
+# BCP036: Property expected one type but got another
+# BCP037: Property isn't allowed on this type
+# BCP057: Name doesn't exist in the current context
+# BCP062: Referenced declaration isn't valid
 ```
 
 ## ARM to Bicep Migration

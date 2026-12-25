@@ -14,7 +14,7 @@
 ## Transport encryption
 
 - **Linux/Unix targets**: the `ssh` connection plugin runs the control node's (or execution environment's) OpenSSH client; KEX, ciphers and host keys come from that client and the target `sshd`.
-- **paramiko** plugin: Python SSH library; KEX list depends on the Paramiko release.
+- **paramiko** plugin (ansible-core 2.20 and older; removed in 2.21): Python SSH library; KEX list depends on the Paramiko release.
 - **Windows targets**: WinRM/PSRP over HTTPS (5986) using Python TLS (control node OpenSSL) to the target's SChannel. Never use HTTP/5985 with Basic auth.
 - **Modules and lookups** calling APIs (`uri`, cloud collections, `hashi_vault`): Python `ssl` on the control node's OpenSSL; keep `validate_certs: true`.
 - **AAP**: Controller UI/API and Automation Hub over HTTPS; Receptor mesh links use mutual TLS. TLS versions for these are not stated on the pages read.
@@ -29,7 +29,7 @@
 ## Actions
 
 1. Build control nodes and EEs on OpenSSH 10+ / OpenSSL 3.5+; check `ssh -Q kex | grep mlkem` and `-vvvv` for `kex: algorithm`.
-2. Use the `ssh` connection plugin; if `paramiko` is required, pin 5.1.0+ with an ML-KEM-capable `cryptography`.
+2. Use the `ssh` connection plugin; if `paramiko` is still required (2.20 and older), pin 5.1.0+ with an ML-KEM-capable `cryptography`.
 3. Feed vault passwords from a secret manager via `--vault-id` scripts; mark secret-handling tasks `no_log: true`.
 4. Keep WinRM on HTTPS with certificate validation; enable SChannel hybrid groups on Windows targets when patch levels allow.
 5. Push PQ crypto policy fleet-wide with Ansible (`DEFAULT:PQ` on RHEL 9.7, default on RHEL 10.1+).

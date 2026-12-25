@@ -46,6 +46,7 @@ Flux is composed of specialized controllers, each responsible for a specific asp
 | **Kustomize** | Kustomization | Runs `kustomize build`, applies to cluster, prunes deleted resources |
 | **Helm** | HelmRelease | Runs Helm install/upgrade/rollback, manages release lifecycle |
 | **Notification** | Provider, Alert, Receiver | Dispatches events to external systems, receives webhooks |
+| **Source Watcher** (optional) | ArtifactGenerator | Generates ExternalArtifacts from other sources |
 | **Image Reflector** | ImageRepository, ImagePolicy | Scans container registries, resolves latest image tag |
 | **Image Automation** | ImageUpdateAutomation | Updates image references in Git, commits and pushes |
 
@@ -82,9 +83,9 @@ Flux is composed of specialized controllers, each responsible for a specific asp
                                               └───────┬──────┘
                                                       │
                                               ┌───────▼──────┐
-                                              │ kubectl apply│
-                                              │ (server-side │
-                                              │  or client)  │
+                                              │ Server-side  │
+                                              │ apply        │
+                                              │              │
                                               └───────┬──────┘
                                                       │
                                               ┌───────▼──────┐
@@ -132,16 +133,16 @@ Flux is composed of specialized controllers, each responsible for a specific asp
 
 | Feature | Detail |
 |---|---|
-| **Protocols** | HTTPS, SSH, Git protocol |
+| **Protocols** | HTTP/S, SSH |
 | **Authentication** | SSH key, HTTP basic, token, GitHub/GitLab App |
-| **Verification** | Git commit signature verification (GPG, Sigstore) |
+| **Verification** | Commit and tag signatures (PGP; SSH keys since 2.9) |
 | **Include** | Include files from other GitRepository sources |
 | **Ignore** | `.sourceignore` file or `spec.ignore` |
 
 ### OCI Repository
 
 ```yaml
-apiVersion: source.toolkit.fluxcd.io/v1beta2
+apiVersion: source.toolkit.fluxcd.io/v1
 kind: OCIRepository
 metadata:
   name: app-manifests
@@ -149,8 +150,7 @@ spec:
   interval: 5m
   url: oci://ghcr.io/org/manifests
   ref:
-    tag: latest
-    semver: '>=1.0.0'
+    semver: '>=1.0.0'    # or tag / digest; digest wins over semver, semver over tag
 ```
 
 OCI repositories allow storing Kubernetes manifests as OCI artifacts (like container images but for config).
@@ -158,7 +158,7 @@ OCI repositories allow storing Kubernetes manifests as OCI artifacts (like conta
 ### Bucket
 
 ```yaml
-apiVersion: source.toolkit.fluxcd.io/v1beta2
+apiVersion: source.toolkit.fluxcd.io/v1
 kind: Bucket
 metadata:
   name: configs
@@ -190,14 +190,18 @@ metadata:
   name: frontend-apps
   namespace: frontend-apps
 spec:
+  interval: 10m
+  prune: true
   serviceAccountName: team-frontend    # Runs with tenant's permissions
   sourceRef:
     kind: GitRepository
     name: frontend-config
-    namespace: flux-system    # Sources can be shared
+    namespace: flux-system    # Cross-namespace ref; blocked by --no-cross-namespace-refs
   path: ./apps
   targetNamespace: frontend-apps
 ```
+
+For shared clusters set `--no-cross-namespace-refs=true`, `--no-remote-bases=true` and `--default-service-account=default` on the controllers.
 
 ### Tenant Isolation
 

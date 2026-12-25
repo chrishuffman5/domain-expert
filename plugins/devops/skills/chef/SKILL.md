@@ -1,12 +1,29 @@
 ---
 name: chef
-description: "Covers Chef Infra (18.x): cookbooks, recipes, resources, attributes, Chef Server, Chef Workstation, InSpec, Habitat, Test Kitchen, and knife CLI. WHEN: \"Chef\", \"cookbook\", \"recipe\", \"knife\", \"Chef Infra\", \"Chef Server\", \"InSpec\", \"Habitat\", \"Test Kitchen\", \"Berkshelf\", \"chef-client\", \"Policyfile\"."
+description: "Covers Chef Infra (19.x and 18.x): cookbooks, recipes, resources, attributes, Chef Server, Chef Workstation, InSpec, Habitat, Test Kitchen, and knife CLI. WHEN: \"Chef\", \"cookbook\", \"recipe\", \"knife\", \"Chef Infra\", \"Chef Server\", \"InSpec\", \"Habitat\", \"Test Kitchen\", \"Berkshelf\", \"chef-client\", \"Policyfile\"."
 license: MIT
 ---
 
 # Chef Infra Expert
 
-This skill covers Chef Infra 18.x, a configuration management platform that uses Ruby DSL to define infrastructure as code. Chef uses a client-server architecture where chef-client (agent) runs on managed nodes and converges them to the desired state defined in cookbooks.
+This skill covers Chef Infra 19.x and 18.x, a configuration management platform that uses Ruby DSL to define infrastructure as code. Chef uses a client-server architecture where chef-client (agent) runs on managed nodes and converges them to the desired state defined in cookbooks.
+
+## Versions and Status
+
+| Product | Supported | Latest | Other lines |
+|---|---|---|---|
+| Chef Infra Client | 19.x (LTS, GA) | 19.4.46.1 (10 December 2026) | 18.x deprecated, EOL 31 August 2027; 17 and older EOL |
+| Chef InSpec | 7.x | 7.3.4 (13 October 2026) | 5.x/6.x deprecated, EOL 31 August 2027 |
+| Chef Workstation | 26.x | 26.2.0 (19 November 2026) | 25.x deprecated, EOL 31 August 2027 |
+| Chef Habitat | 2.x | | <2.x deprecated, EOL 31 August 2027 |
+| Chef 360 Platform | GA (the replacement for Server, Automate, Supermarket) | docs list 1.7 | |
+| Chef Infra Server | 14.x EOL; 15.x EOL 30 November 2026 per versions page | 15.10.136 (21 December 2026) | Plan the move; confirm 15.x support terms with Progress |
+
+- Always use 19.x for new work. Chef 19 is Habitat-based: no Omnibus builds, so never assume `/opt/chef` paths on 19 nodes.
+- Never start new work on Berkshelf (no longer under active development); use Policyfiles. Workstation 26 tests with Test Kitchen Enterprise.
+- Binaries from the Progress download portal or Chef Habitat channels need a license key to download; the public Ruby gem needs one to run. Free licences are for personal, non-commercial, non-production use; Trial is 30 days; production needs Commercial. Source code is Apache 2.0.
+
+Read `references/versions/19.md` before installing or upgrading to 19, and `references/versions/18.md` for nodes still on 18.
 
 ## Core Architecture
 
@@ -86,8 +103,8 @@ From lowest to highest:
 3. Role `default` attributes
 4. Node `normal` attributes (persisted)
 5. Cookbook `override` attributes
-6. Environment `override` attributes
-7. Role `override` attributes
+6. Role `override` attributes
+7. Environment `override` attributes (role and environment swap order compared with `default`)
 8. Automatic (Ohai) attributes — **always wins**
 
 ### Policyfile (Modern Workflow)
@@ -109,7 +126,7 @@ default['myapp']['environment'] = 'production'
 ```bash
 # Workflow
 chef install Policyfile.rb     # Resolve dependencies
-chef push production           # Push to Chef Server for 'production' policy group
+chef push production Policyfile.rb  # Push to Chef Server for 'production' policy group
 ```
 
 ### InSpec (Compliance Testing)
@@ -126,9 +143,9 @@ end
 
 control 'sshd-02' do
   impact 0.7
-  title 'SSH should use Protocol 2'
+  title 'SSH password authentication should be disabled'
   describe sshd_config do
-    its('Protocol') { should cmp 2 }
+    its('PasswordAuthentication') { should eq 'no' }
   end
 end
 ```
@@ -140,7 +157,7 @@ inspec exec profiles/ssh-hardening
 # Run against remote target
 inspec exec profiles/ssh-hardening -t ssh://user@host
 
-# Run against cloud resources
+# Cloud resources: InSpec 7 profiles must depend on the matching resource pack
 inspec exec profiles/aws-cis -t aws://
 ```
 
@@ -177,19 +194,19 @@ Cite and fetch only these domains for Chef; anything else needs owner vetting.
 
 ## Post-Quantum Cryptography (PQC)
 
-As of 2026-12, Chef Infra has no PQC setting. chef-client/knife use Chef's embedded OpenSSL and Chef Infra Server terminates TLS in its embedded nginx; hybrid `X25519MLKEM768` needs OpenSSL 3.5+ on both, which is not confirmed in Chef's packages. Request signing (`client.pem`, RSA) is classical, and chef-vault encrypts item keys to clients' RSA public keys, a harvest-now-decrypt-later exposure.
+As of 2026-12, Chef Infra has no PQC setting. Hybrid `X25519MLKEM768` needs OpenSSL 3.5+ on both ends: Chef Infra Client 19.4.46+ ships it (3.5.10 in 19.4.46.1); the OpenSSL behind Chef Infra Server's embedded nginx is not confirmed, and 18.x clients are not confirmed. Request signing (`client.pem`, RSA) is classical, and chef-vault encrypts item keys to clients' RSA public keys, a harvest-now-decrypt-later exposure.
 
 - Always front Chef Infra Server with a PQ-capable TLS terminator (OpenSSL 3.5+ proxy or a cloud LB PQ policy) and include TLSv1.3 in `nginx['ssl_protocols']`.
 - Never rely on chef-vault for long-lived high-value secrets; fetch them at runtime from a secret manager over hybrid TLS and rotate what was stored.
 - Keep secrets out of cookbooks and attributes; use validatorless bootstrap and rotate client and user keys.
-- Check `/opt/chef/embedded/bin/openssl version`; system OpenSSL upgrades do not change Chef's embedded stack.
+- Check `/opt/chef/embedded/bin/openssl version` on 18.x (19.x keeps its runtime under `/hab/pkgs`); system OpenSSL upgrades do not change Chef's bundled stack.
 
 Read `references/pqc-security.md` for the exposure inventory, configuration, and verification commands. Read `references/encryption.md` for storage and transport encryption, PQ status, actions and sources.
 
 ## Reference Files
 
 - `references/architecture.md` — Chef Server internals, Ohai, resource execution, Policyfile workflow, Habitat
-- `references/best-practices.md` — Cookbook design, testing strategy, attribute management, migration to Policyfiles
-- `references/diagnostics.md` — Convergence failures, resource errors, cookbook dependency issues, Chef Server connectivity
+- `references/versions/19.md` — Chef Infra Client 19 LTS: packaging, licensing, breaking changes, upgrade
+- `references/versions/18.md` — Chef Infra Client 18: status, latest release, end-of-life date
 - `references/pqc-security.md` — Post-quantum exposure inventory, inherited PQC status, configuration, verification, interim hardening
 - `references/encryption.md` — Encrypted data bags, chef-vault, server TLS, request signing, PQ status, actions, sources

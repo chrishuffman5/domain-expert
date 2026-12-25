@@ -56,8 +56,7 @@ stages:
     jobs:
       - job: Scan
         steps:
-          - task: CredScan@3    # Required security scan
-          - task: SdtReport@2
+          - task: MicrosoftSecurityDevOps@1    # Required security scan
 
 # Consumer pipeline
 extends:
@@ -66,6 +65,8 @@ extends:
     buildSteps:
       - script: npm run build
 ```
+
+CredScan in Microsoft Security DevOps is deprecated; use GitHub Advanced Security for Azure DevOps (Secret Protection) for secret scanning.
 
 ### Migrate from Classic to YAML
 
@@ -83,10 +84,10 @@ extends:
 
 ### Service Connection Security
 
-1. **Use workload identity federation** (OIDC) for Azure — no secrets to rotate
+1. **Use workload identity federation** (OIDC) for Azure — no secrets to rotate. Convert connections still on the Azure DevOps issuer before 1 July 2027
 2. **Restrict service connection access** — per-pipeline approval, not blanket access
 3. **Separate connections per environment** — dev, staging, prod each get their own
-4. **Audit regularly** — Settings > Service connections > check usage
+4. **Audit regularly** — Settings > Service connections > check usage; enable disabling of connections unused for 100 days where offered
 
 ### Variable Security
 
@@ -218,7 +219,7 @@ stages:
 
 ## Common Mistakes
 
-1. **Using classic releases for new pipelines** — Multi-stage YAML is the future. Classic releases are maintenance mode.
+1. **Using classic releases for new pipelines** — Use multi-stage YAML: it is versioned with the code and supports templates and `extends`.
 2. **Not using `extends` for governance** — Without it, teams can skip required security scans.
 3. **Inline secrets in YAML** — Use variable groups linked to Key Vault instead.
 4. **Ignoring conditions** — Without proper conditions, deploy stages run on every PR.

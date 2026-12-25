@@ -5,7 +5,7 @@
 ### Pipeline Not Triggering
 
 **Diagnosis:**
-1. Check trigger configuration in YAML matches the branch/path
+1. Check trigger configuration in YAML matches the branch/path (for Azure Repos, PR validation comes from a branch policy, not `pr:`)
 2. Check CI triggers are not disabled: Pipeline settings > "Override YAML CI trigger"
 3. Check PR triggers: `pr:` section in YAML
 4. For scheduled triggers: verify cron expression and timezone
@@ -25,9 +25,9 @@ pr:
 
 ### "No hosted parallelism has been purchased or granted"
 
-**Cause**: Free-tier Azure DevOps organization needs to request free parallelism for Microsoft-hosted agents.
+**Cause**: The organization has no Microsoft-hosted parallel job. The free tier applies to private projects once billing (an Azure subscription) is set up.
 
-**Resolution**: Submit a request at https://aka.ms/azpipelines-parallelism-request (Azure DevOps > Organization Settings > Parallel jobs)
+**Resolution**: Organization Settings > Billing, link a subscription, then check Parallel jobs. Free tier: 1 job, 60 minutes per run, 1,800 minutes per month (paid jobs: 360 minutes per run, no monthly cap). Self-hosted agents are an alternative.
 
 ### Agent Not Available
 
@@ -39,7 +39,7 @@ All eligible agents are disabled or offline
 1. Check agent pool: Organization Settings > Agent pools
 2. Check agent status (online, offline, disabled)
 3. Check job demands vs agent capabilities
-4. Check agent version (must be within 2 major versions of service)
+4. Check agent version (latest 5.284.0; keep agents updated)
 
 **Resolution:**
 ```bash
@@ -102,6 +102,18 @@ All eligible agents are disabled or offline
     inlineScript: |
       az account show
       az group list --output table
+```
+
+### Docker Socket Missing in Container Jobs
+
+Agent 5.279.0+ no longer mounts `/var/run/docker.sock` into Linux container jobs. Opt in per container resource:
+
+```yaml
+resources:
+  containers:
+    - container: builder
+      image: ubuntu:26.04
+      mapDockerSocket: true
 ```
 
 ## Variable Issues
@@ -231,7 +243,7 @@ Or: Run pipeline > "Enable system diagnostics" checkbox in the UI.
 # Get pipeline runs
 az pipelines runs list --org https://dev.azure.com/myorg --project myproject
 
-# Get run logs
+# Show one run (status and result)
 az pipelines runs show --id 123 --org https://dev.azure.com/myorg --project myproject
 
 # Trigger a run

@@ -19,8 +19,8 @@ Chef Infra has its own authentication scheme: every chef-client and knife reques
 ## Vendor PQC status (inherited)
 
 - **OpenSSL**: OpenSSL 3.5 adds ML-KEM and offers `X25519MLKEM768` as a default key share; any nginx or Ruby built against OpenSSL 3.5+ gets it without configuration. Source: OpenSSL 3.5 notes.
-- **Chef's embedded OpenSSL**: Chef Infra Client 18 and Chef Infra Server bundle their own OpenSSL; the versions per release, and whether any build uses 3.5+, are [UNVERIFIED]. FIPS-mode builds may use a different OpenSSL provider and may not include ML-KEM [UNVERIFIED].
-- **OS updates do not help the embedded stack**: upgrading the distro OpenSSL (Debian 13, Ubuntu 26.04, RHEL 10.1+) changes system tools, not `/opt/chef/embedded` or the server's embedded nginx.
+- **Chef's embedded OpenSSL**: Chef Infra Client 19.4.46 ships OpenSSL 3.5.8 and 19.4.46.1 ships 3.5.10 (client release notes). The version in 18.x and earlier 19.x builds, and behind Chef Infra Server's nginx, is [UNVERIFIED]. FIPS mode (supported again since 19.2.12) uses the FIPS provider and may not include ML-KEM [UNVERIFIED].
+- **OS updates do not help the embedded stack**: upgrading the distro OpenSSL (Debian 13, Ubuntu 26.04, RHEL 10.1+) changes system tools, not Chef's bundled runtime (`/opt/chef/embedded` on 18.x, `/hab/pkgs` on 19.x) or the server's embedded nginx.
 - **Signatures**: no ML-DSA client keys or request-signing algorithm in Chef [UNVERIFIED].
 
 ## Configuration
@@ -29,7 +29,7 @@ Chef Infra has its own authentication scheme: every chef-client and knife reques
 
 **2. Allow TLS 1.3 on the server.** `chef-server.rb` exposes `nginx['ssl_protocols']` and `nginx['ssl_ciphers']`; include `TLSv1.3` and run `chef-server-ctl reconfigure`. Hybrid groups exist only in TLS 1.3. A named-group setting for the embedded nginx [UNVERIFIED].
 
-**3. Upgrade clients** to a Chef Infra Client release whose embedded OpenSSL is 3.5+ once one exists; until then the client offers classical groups only, so a PQ-capable server still negotiates classical.
+**3. Upgrade clients** to Chef Infra Client 19.4.46 or later (OpenSSL 3.5); older clients without OpenSSL 3.5 offer classical groups only.
 
 **4. Replace chef-vault for high-value secrets** with runtime retrieval from a secret manager over hybrid TLS (see the `security` plugin's `vault` and `aws-secrets` skills for their PQ TLS status). Rotate secrets that were ever stored in chef-vault, and treat old server backups as exposed.
 
@@ -38,7 +38,7 @@ Chef Infra has its own authentication scheme: every chef-client and knife reques
 ## Verification
 
 ```bash
-/opt/chef/embedded/bin/openssl version                                   # client embedded OpenSSL (3.5+ needed)
+/opt/chef/embedded/bin/openssl version                                   # 18.x client (3.5+ needed; on 19.x check the package under /hab/pkgs)
 /opt/chef/embedded/bin/ruby -ropenssl -e 'puts OpenSSL::OPENSSL_LIBRARY_VERSION'
 chef-server-ctl version
 
@@ -61,12 +61,13 @@ knife vault list 2>/dev/null                                              # chef
 
 ## Gaps and roadmap
 
-- Embedded OpenSSL versions in Chef Infra Client 18 / Chef Infra Server [UNVERIFIED].
+- Embedded OpenSSL versions in Chef Infra Client 18 / Chef Infra Server [UNVERIFIED]; 19.4.46+ is on 3.5.
 - No PQ request-signing keys [UNVERIFIED roadmap].
 - net-ssh PQ KEX support for knife/Test Kitchen [UNVERIFIED].
 
 ## Sources
 
+- Chef Infra Client release notes: https://docs.chef.io/release_notes/client/ (read 2026-12-25)
 - OpenSSL 3.5 release notes: https://openssl-library.org/news/openssl-3.5-notes (located via search 2026-12-04 by an earlier agent, not fetched)
 - Chef Infra, About Data Bags (encrypted data bag versions, AES-256-CBC): https://docs.chef.io/client/19/policy/data_bags/ (fetched 2026-12-05)
 - Chef Vault: https://docs.chef.io/workstation/25/tools/chef_vault/ (fetched 2026-12-05)

@@ -27,11 +27,14 @@ This skill routes configuration management requests to the right technology skil
 | **Model** | Imperative (convergent) | Declarative | Declarative + imperative | Procedural (idempotent) |
 | **Agent** | chef-client | puppet-agent | salt-minion | None |
 | **Pull/Push** | Pull (agent polls server) | Pull (agent polls server) | Push or pull | Push (SSH) |
-| **Communication** | HTTPS (client → server) | HTTPS (agent → master) | ZeroMQ or SSH | SSH / WinRM |
+| **Communication** | HTTPS (client → server) | HTTPS (agent → server) | ZeroMQ or SSH | SSH / WinRM |
 | **Scalability** | Good (10K+ nodes) | Good (10K+ nodes) | Excellent (10K+ nodes) | Moderate (SSH limits) |
 | **Learning curve** | High (Ruby required) | Medium (Puppet DSL) | Medium (YAML + Jinja2) | Low (YAML) |
-| **Community** | Shrinking | Large, enterprise | Growing | Largest |
-| **License** | Apache 2.0 | Apache 2.0 | Apache 2.0 | GPL v3 |
+| **Vendor** | Progress | Perforce; OpenVox community fork | Broadcom | Red Hat |
+| **Current line** | Infra Client 19 LTS | Puppet 9 / OpenVox 9 | 3008 LTS | ansible-core 2.22 |
+| **License** | Apache 2.0 source; binaries need a Progress licence | Puppet Core commercial (free to 25 nodes, non-production); OpenVox Apache 2.0 | Apache 2.0 | GPL v3 (AAP by subscription) |
+
+Check licensing before recommending Chef or Puppet: see the `chef` and `puppet` skills. For Puppet, always ask whether the user runs Puppet Core/Enterprise or OpenVox.
 
 ### When to Choose
 
