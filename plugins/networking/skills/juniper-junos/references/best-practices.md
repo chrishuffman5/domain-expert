@@ -186,9 +186,9 @@ set interfaces lo0 unit 0 family inet filter input PROTECT-RE
 ### SNMP
 
 ```
-set snmp v3 usm local-engine user MONITOR authentication-sha authentication-key <key>
-set snmp v3 usm local-engine user MONITOR privacy-aes128 privacy-key <key>
-set snmp v3 vacm access group MONITOR-GROUP default-context-prefix read-view ALL
+set snmp v3 usm local-engine user MONITOR authentication-sha authentication-password <password>
+set snmp v3 usm local-engine user MONITOR privacy-aes128 privacy-password <password>
+set snmp v3 vacm access group MONITOR-GROUP default-context-prefix security-model usm security-level privacy read-view ALL
 ```
 
 Always use SNMPv3 with authentication and encryption. Avoid v1/v2c in production.
@@ -254,16 +254,14 @@ show system processes extensive           # No crashed processes
 ### Dual RE Upgrade
 
 ```
-# Upgrade backup RE first
+# Install on the backup RE (run from the master; re1 is the backup here)
 request system software add /var/tmp/junos-image.tgz re1
+request system reboot other-routing-engine
 
-# Reboot backup RE
-request system reboot slice alternate media internal
-
-# After backup RE boots on new version, switchover
+# After the backup RE is up on the new version, switch mastership
 request chassis routing-engine master switch
 
-# Upgrade original RE
+# Install on the new backup (re0) and reboot it
 request system software add /var/tmp/junos-image.tgz re0
-request system reboot slice alternate media internal
+request system reboot other-routing-engine
 ```

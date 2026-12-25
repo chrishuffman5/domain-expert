@@ -6,17 +6,17 @@ license: MIT
 
 # Aruba AOS-CX
 
-This skill covers HPE Aruba AOS-CX across all supported versions (10.13, 10.14, 10.15). Areas of expertise include:
+This skill covers HPE Aruba Networking AOS-CX (HPE documentation also titles it "HPE Networking CX Switch Operating System"). As of December 2026 the newest release line with published release notes is **10.19**, a Long Supported Release (LSR) with a five-year support period (first build seen: 10.19.0002). Release notes are also published for 10.13 through 10.18; check the HPE lifecycle notices before treating an older line as supported. HPE's recommended build differs per platform: read the platform's release notes. Areas of expertise include:
 
 - Linux-based architecture with OVSDB configuration database
-- Native REST API (v10.xx versioned endpoints) and Swagger documentation
+- Native REST API (versioned `/rest/v10.xx/` endpoints) and Swagger documentation
 - Network Analytics Engine (NAE) for on-box Python monitoring and automation
 - VSX (Virtual Switching Extension) active-active high availability
 - EVPN-VXLAN data center fabrics (symmetric IRB, ESI multi-homing)
 - Dynamic Segmentation with ClearPass Policy Manager (802.1X, MAC-Auth, UBT)
-- CX platform families: 6000/6100/6200/6300/6400 (campus), 8100/8325/8360 (DC leaf), 9300 (spine), 10000 (DPU)
+- CX platform families: 4100i (industrial), 5420/6000/6100/6200/6300/6400 (campus), 8100/8325/8360 (DC leaf), 9300 (spine), 10000 (DPU)
 - Aruba Central cloud management (ZTP, templates, AIOps)
-- Ansible (`hpe.aoscx`) and Terraform (`hpe/aoscx`) automation
+- Ansible (`arubanetworks.aoscx`) and Terraform (`aruba/aoscx`) automation
 - Checkpoint/rollback configuration management
 
 This skill's guidance spans AOS-CX holistically. When a question is version-specific, consult the matching `references/versions/` file.
@@ -30,7 +30,7 @@ This skill's guidance spans AOS-CX holistically. When a question is version-spec
    - **Configuration** -- Apply AOS-CX expertise directly
    - **Automation** -- Focus on REST API, Ansible collection, Terraform provider, NAE agents
 
-2. **Identify version** -- AOS-CX 10.13/10.14/10.15. Version determines feature availability (EVPN enhancements, SRv6 preview, REST API endpoints).
+2. **Identify version** -- 10.13 through 10.19. Version determines feature availability and REST API versions.
 
 3. **Identify platform** -- CX 6000 (L2 only) vs CX 6200 (L2/L3 campus) vs CX 8325 (DC leaf) vs CX 10000 (DPU). Platform determines routing, EVPN, NAE, and VSX support.
 
@@ -52,36 +52,36 @@ All switch configuration stored in a structured OVSDB schema:
 - CLI commands, REST API calls, and NETCONF operations all write to OVSDB
 - Configuration changes are transactional -- partial writes are not committed
 - OVSDB is the single source of truth; hardware programmed from DB state
-- No "running config" vs "startup config" distinction -- OVSDB is authoritative
+- The CLI still separates running-config from startup-config: save with `write memory`
 
 ### REST API
 
-Full CRUD API with versioned endpoints (v10.xx matching AOS-CX release):
+Full CRUD API with versioned endpoints. REST API versions do not exist for every software release; current tooling targets v10.04, v10.08, v10.09, v10.13, v10.16 and v10.17.
 
 ```bash
-# Authentication
-POST https://<switch>/rest/v10.08/login
-Content-Type: application/json
-{"username": "admin", "password": "password"}
+# Authentication: form-encoded credentials, session cookie + CSRF token
+curl -c cookies.txt -H "x-use-csrf-token: true" \
+  --data-urlencode "username=admin" --data-urlencode "password=$PASSWORD" \
+  https://<switch>/rest/v10.13/login
 
 # Get all interfaces
-GET https://<switch>/rest/v10.08/system/interfaces
+GET https://<switch>/rest/v10.13/system/interfaces
 
 # Configure interface
-PUT https://<switch>/rest/v10.08/system/interfaces/1%2F1%2F1
+PUT https://<switch>/rest/v10.13/system/interfaces/1%2F1%2F1
 {"description": "Uplink to Core"}
-
-# Swagger docs available on-switch
-https://<switch>/rest/swagger-ui
 ```
+
+The switch serves its own Swagger API reference from the Web UI.
 
 ### Checkpoint/Rollback
 
 ```bash
-checkpoint create pre-change          # save checkpoint before changes
-show checkpoint                       # list available checkpoints
-checkpoint rollback pre-change        # revert to checkpoint
-write memory                          # persist config across reboot
+checkpoint auto 10                               # auto-revert unless confirmed within 10 minutes
+checkpoint auto confirm                          # keep the changes
+copy running-config checkpoint pre-change        # named save point
+checkpoint rollback pre-change                   # revert to checkpoint
+write memory                                     # persist config across reboot
 ```
 
 ## Network Analytics Engine (NAE)
@@ -93,7 +93,7 @@ On-box Python analytics engine running custom monitoring/automation scripts:
 - Monitor: interface counters, BGP state, CPU/memory, OSPF adjacencies, MAC/ARP tables, PoE, hardware
 - Actions: log events, SYSLOG/REST alerts, trigger CLI commands, webhooks
 
-Built-in agents available on Aruba Developer Hub: BGP session monitor, OSPF neighbor flap detection, PoE power budget alerting, STP topology change detection, MAC table exhaustion, VRRP state change, COPP drop monitoring.
+HPE publishes recommended scripts in `github.com/aruba/nae-scripts`, including COPP, EVPN-VXLAN health, VSX health, VSF health, LAG health, MAC count, route count, IP SLA and TCAM utilisation monitors. Each script declares its supported platforms and minimum AOS-CX version: check both before deploying.
 
 ## VSX (Virtual Switching Extension)
 
@@ -134,7 +134,7 @@ vsx
 
 ## EVPN-VXLAN
 
-Full EVPN-VXLAN on CX 8000, 9300, and 10000 series:
+EVPN-VXLAN is a data center staple on CX 8xxx, 9300 and 10000, and is also available on campus CX 6200/6300/6400. Feature depth and scale differ by platform:
 
 ```bash
 # OSPF underlay
@@ -187,18 +187,22 @@ interface 1/1/1
 
 | Series | Role | Key Features |
 |---|---|---|
-| CX 6000 | Entry-level access | L2 only, 1 GbE, PoE+ |
-| CX 6100 | L2/L3 access | PoE++ (90W), VSX, 802.1X |
-| CX 6200 | Mid-range access | 10/25G uplinks, OSPF/BGP, NAE |
-| CX 6300 | Aggregation | 10/25/100 GbE, full L3 |
-| CX 6400 | Modular core | 2/6-slot chassis, 25/100/400 GbE |
+| CX 4100i | Industrial access | Ruggedized access switching |
+| CX 5420 | Campus access | See the 5420 release notes and data sheet |
+| CX 6000 | Entry-level access | L2 access, PoE |
+| CX 6100 | L2 access | PoE, 802.1X |
+| CX 6200 | Mid-range access | VSF stacking, EVPN-VXLAN, NAE |
+| CX 6300 | Access/aggregation | VSF stacking, full L3, EVPN-VXLAN |
+| CX 6400 | Modular core | Chassis, VSX, EVPN-VXLAN |
 | CX 8100/8325/8360 | DC leaf | EVPN-VXLAN, VSX, NAE |
-| CX 9300 | DC spine | 100/400 GbE, high-density |
-| CX 10000 | Distributed services | AMD Pensando DPU, stateful firewall at line-rate |
+| CX 9300 | DC spine | High-density 100/400 GbE |
+| CX 10000 | Distributed services | AMD Pensando DPU, stateful firewall |
+
+VSX is for 6400 and 8xxx-class switches; 6200 and 6300 stack with VSF instead. Confirm port speeds, PoE class and feature support in the platform data sheet.
 
 ### CX 10000 Architecture
 
-Integrated AMD Pensando DPU per line card offloads stateful firewall, NAT, and micro-segmentation to hardware. Line-rate policy enforcement without dedicated firewall appliances. Integrates with Pensando PSM and Aruba Fabric Composer.
+Integrated AMD Pensando DPUs offload stateful firewall, NAT, and micro-segmentation to hardware. Line-rate policy enforcement without dedicated firewall appliances. Integrates with Pensando PSM and Aruba Fabric Composer.
 
 ## Routing Protocols
 
@@ -310,28 +314,26 @@ interface 1/1/1
 
 ## Aruba Central
 
-SaaS-based management:
-- **ZTP**: switches auto-claim via serial number at boot
-- **Template Groups**: push config templates to switch groups
-- **AIOps**: AI-powered anomaly detection and root cause analysis
-- **Firmware Management**: centralized staging and upgrade orchestration
-- **REST API**: `https://internal-apigw.central.arubanetworks.com/`
+Managed through HPE Aruba Networking Central. The API documentation distinguishes **New Central** (tied to the HPE GreenLake platform) from **Classic Central**; confirm which one the account uses before writing automation.
 
-### Central API
+- **ZTP**: switches onboard to Central by serial number
+- **Template Groups** (Classic Central): push config templates to switch groups
+- **AIOps**: anomaly detection and root cause analysis
+- **Firmware Management**: centralized staging and upgrade orchestration
+
+### Central API (New Central)
 
 ```bash
-# Get access token
-POST https://internal-apigw.central.arubanetworks.com/oauth2/token
-Content-Type: application/json
-{"client_id": "<id>", "client_secret": "<secret>", "grant_type": "client_credentials"}
+# Access token: HPE GreenLake API client credentials
+curl -u "$CLIENT_ID:$CLIENT_SECRET" -d grant_type=client_credentials \
+  https://sso.common.cloud.hpe.com/as/token.oauth2
 
-# List switches
-GET https://internal-apigw.central.arubanetworks.com/monitoring/v1/switches
-Authorization: Bearer <token>
-
-# Get switch details
-GET https://internal-apigw.central.arubanetworks.com/monitoring/v1/switches/<serial>
+# List switches (base URL is per cluster, e.g. us4)
+curl -H "Authorization: Bearer $TOKEN" \
+  https://us4.api.central.arubanetworks.com/network-monitoring/v1/switches
 ```
+
+Classic Central uses separate per-cluster `apigw` hosts and `/monitoring`, `/configuration` paths. The `pycentral` SDK covers both (v2 is a pre-release: `pip install --pre pycentral`; the stable 1.4.3 covers Classic only).
 
 ## Security Hardening
 
@@ -382,16 +384,16 @@ interface 1/1/49
 
 1. **VSX without keepalive** -- ISL failure without a working keepalive link causes split-brain. Always configure keepalive on a separate path (management VRF recommended).
 2. **CX 6000 feature expectations** -- CX 6000 is Layer 2 only. No L3 routing, NAE, or VSX. Use CX 6100+ for campus L2/L3.
-3. **REST API version mismatch** -- REST API endpoints are versioned (v10.08, v10.15). Using wrong version causes 404 errors or missing fields. Match API version to switch software.
+3. **REST API version mismatch** -- REST API endpoints are versioned and not every software release adds a version (v10.13, v10.16, v10.17). An unsupported version causes 404 errors or missing fields. Ansible defaults to v10.13 and needs v10.16 for several newer modules.
 4. **NAE agent sandbox limits** -- NAE agents run in a constrained sandbox. CPU/memory-intensive scripts may be killed. Test agent resource usage before production deployment.
-5. **EVPN platform limits** -- EVPN-VXLAN is only supported on CX 8000, 9300, and 10000 series. Campus CX 6xxx switches do not support EVPN.
+5. **EVPN platform limits** -- CX 6000 and 6100 are not EVPN platforms. CX 6200/6300/6400 support EVPN-VXLAN, but scale and features differ from the DC platforms; check the platform's feature guide.
 6. **Dynamic Segmentation UBT requires gateway** -- Centralized enforcement via UBT requires an Aruba gateway/controller as the tunnel endpoint. Cannot use UBT without one.
 
 ## Official Vendor Sources
 Cite and fetch only these domains for HPE Aruba Networking AOS-CX; anything else needs owner vetting.
 - Vendor: Hewlett Packard Enterprise (HPE Aruba Networking)
-- Domains: `arubanetworking.hpe.com`
-- Key pages: https://arubanetworking.hpe.com/techdocs/AOS-CX/10.16/PDF/security_5420-6200-6300-6400.pdf, https://arubanetworking.hpe.com/techdocs/AOS-CX/10.16/PDF/security_8100-8360.pdf, https://arubanetworking.hpe.com/techdocs/ArubaDocPortal/content/cons-cp-home.htm
+- Domains: `arubanetworking.hpe.com`, `github.com/aruba`
+- Key pages: https://arubanetworking.hpe.com/techdocs/AOS-CX/10.16/PDF/security_5420-6200-6300-6400.pdf, https://arubanetworking.hpe.com/techdocs/AOS-CX/10.16/PDF/security_8100-8360.pdf, https://arubanetworking.hpe.com/techdocs/ArubaDocPortal/content/cons-cp-home.htm, https://arubanetworking.hpe.com/techdocs/AOS-CX/Consolidated_RNs/6000%20Release%20Notes/index.html
 
 ## Post-Quantum Cryptography (PQC)
 
@@ -408,7 +410,8 @@ Read `references/encryption.md` for storage and transport encryption, PQ status,
 
 | Version | Reference | What's version-specific |
 |---|---|---|
-| 10.15 | `references/versions/10.15.md` | Current release; EVPN multihoming, BGP dampening, SRv6 preview, NAE enhancements |
+| 10.19 | `references/versions/10.19.md` | Newest release line, LSR; automation compatibility, upgrade approach |
+| 10.15 | `references/versions/10.15.md` | Older release; upgrade notes |
 
 ## Reference Files
 

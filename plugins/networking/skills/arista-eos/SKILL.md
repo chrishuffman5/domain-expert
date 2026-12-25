@@ -6,7 +6,7 @@ license: MIT
 
 # Arista EOS
 
-This skill covers Arista EOS (Extensible Operating System) across all supported versions (4.28+). Areas of expertise include:
+This skill covers Arista EOS (Extensible Operating System) on the supported release trains (4.32 and later). Areas of expertise include:
 
 - Linux-based architecture with Sysdb (System Database) centralized state
 - Multi-process architecture with fault isolation and stateful restarts
@@ -18,6 +18,18 @@ This skill covers Arista EOS (Extensible Operating System) across all supported 
 - Spine-leaf BGP design with eBGP underlay and EVPN overlay
 - gNMI streaming telemetry with OpenConfig and EOS-native paths
 
+## Current Releases (as of December 2026)
+
+| Item | Current state |
+|---|---|
+| Newest EOS train | 4.37 (4.37.1F) |
+| Maintenance releases carrying the December 2026 security fix | 4.36.4M, 4.35.8M, 4.34.10M, 4.33.12M (or later) |
+| Trains past end of software support | 4.31 (13 October 2026), 4.30 (14 April 2026) and older |
+| Newest CloudVision Portal train | 2026.3 (GA 5 October 2026) |
+| AVD / arista.eos / pyeapi | 6.5.0 / 12.3.0 / 1.0.4 |
+
+Security Advisory 0241 (CVE-2026-106585, December 2026) lists no fixed release for 4.32, 4.37.1F and earlier, or End of Support trains. Check the advisory before choosing a target release: https://www.arista.com/en/support/advisories-notices/security-advisory/25289-security-advisory-0241
+
 ## How to Approach Tasks
 
 1. **Classify** the request:
@@ -27,9 +39,9 @@ This skill covers Arista EOS (Extensible Operating System) across all supported 
    - **Configuration** -- Apply EOS expertise directly
    - **Automation** -- Focus on eAPI, AVD, CloudVision Studios, pyeapi, Ansible arista.eos
 
-2. **Identify version** -- EOS uses `4.MAJOR.MINOR[F|M]` versioning. F = Feature, M = Maintenance. 36-month support per train.
+2. **Identify version** -- EOS releases are numbered `4.<train>.<release>[F|M]` (for example 4.36.4M). F releases add functionality; M releases get fixes only. Each train is supported for up to 36 months from its first posting.
 
-3. **Identify platform** -- 7050X (ToR leaf), 7060X (high-density spine/leaf), 7280R (universal spine), 7500R/7800R (modular), 720XP (campus PoE).
+3. **Identify platform** -- 7050X (ToR leaf), 7060X (high-density spine/leaf), 7280R (universal spine), 7500R/7800R (modular), 720XP (campus PoE). Check Arista's product pages for newer hardware generations.
 
 4. **Load context** -- Read the relevant reference file.
 
@@ -47,7 +59,7 @@ Sysdb is an in-memory, centralized key-value store that is the authoritative sou
 - Publish/subscribe model: agents subscribe to Sysdb paths; changes trigger automatic notifications
 - State survives individual agent crashes -- BGP crash does not disturb FIB
 - Hardware abstraction: ASIC driver reads Sysdb and programs hardware; protocol agents never touch hardware
-- Foundation for stateful restart and ISSU
+- Foundation for stateful restart and in-service upgrade
 
 ### Multi-Process Architecture
 
@@ -55,11 +67,11 @@ Sysdb is an in-memory, centralized key-value store that is the authoritative sou
 
 - Process crash does not affect others; watchdog auto-restarts failed agents
 - ASIC continues forwarding during agent restarts
-- ISSU upgrades agents one-by-one while forwarding continues
+- In-service upgrade support depends on platform and release; check the release notes before relying on hitless upgrade
 
 ### Linux Foundation
 
-EOS runs on unmodified Linux (AlmaLinux base). Direct shell access:
+EOS runs on a Linux kernel with direct shell access:
 ```
 switch# bash
 [admin@switch ~]$ tcpdump -i eth0
@@ -166,15 +178,12 @@ AVD is the gold-standard for IaC DC fabric automation:
 1. Define fabric intent in YAML group_vars
 2. `eos_designs` role generates structured data model
 3. `eos_cli_config_gen` renders EOS CLI configurations
-4. `cv_deploy` pushes to CVaaS or `eos_config_deploy_eapi` pushes direct
+4. `cv_deploy` pushes to CloudVision (CVaaS, or on-prem 2024.1.0+) or `eos_config_deploy_eapi` pushes direct
+5. `anta_runner` validates deployed state (it replaced `eos_validate_state`, removed in AVD 6.0.0 along with `eos_config_deploy_cvp`)
 
 ### Ansible arista.eos Collection
 
 Key modules: `eos_command`, `eos_config`, `eos_facts`, `eos_vlans`, `eos_bgp_global`, `eos_interfaces`
-
-### Terraform arista/eos Provider
-
-Manages EOS configuration as infrastructure code.
 
 ## Common Pitfalls
 
@@ -205,9 +214,14 @@ Read `references/encryption.md` for storage and transport encryption, PQ status,
 
 ## Version-Specific Guidance
 
-| Version | Reference | What's version-specific |
+| Train | Reference | Notes |
 |---|---|---|
-| 4.35 | `references/versions/4.35.md` | Current recommended train; Cluster Load Balancing, Measured Boot, Adjacency Sharing |
+| 4.37 | `references/versions/4.37.md` | Newest train, F releases |
+| 4.36 | `references/versions/4.36.md` | Maintenance releases available (4.36.4M) |
+| 4.35 | `references/versions/4.35.md` | Maintenance releases available (4.35.8M) |
+| 4.34 | `references/versions/4.34.md` | Maintenance releases available (4.34.10M) |
+| 4.33 | `references/versions/4.33.md` | Maintenance releases available (4.33.12M) |
+| 4.32 | `references/versions/4.32.md` | Oldest train not yet declared End of Support |
 
 ## Reference Files
 

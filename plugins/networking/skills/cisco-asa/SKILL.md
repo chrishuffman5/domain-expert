@@ -8,7 +8,22 @@ license: MIT
 
 This skill covers Cisco ASA (Adaptive Security Appliance) running ASA 9.x software. ASA runs the LINA engine exclusively -- the same code that serves as the L2-L4 engine inside FTD. ASA does not include Snort; it relies on ACLs, stateful inspection, and MPF for security enforcement.
 
-**ASA 9.x status (2024-2026):** Sustaining engineering mode. No new features. Security vulnerability patches and critical bug fixes only. All new Cisco firewall features are FTD-exclusive.
+**Current releases (as of December 2026):** the newest release is ASA 9.24(15) (2026-12-16), following 9.24(10) (2026-09-21) and 9.24(1) (2025-12-03). ASA is still actively developed: 9.23 and 9.24 added features and new hardware support (Secure Firewall 200, 1200 and 6100 series models). Do not tell users that ASA is frozen or that all new hardware is FTD-only. The newest release is not automatically Cisco's suggested one; check the gold-star release on Cisco's software download page for the platform.
+
+**Security floor (Cisco advisory of 2026-09-16, critical, no workarounds):** run at least the first fixed release of the train.
+
+| ASA train | First fixed release |
+|---|---|
+| 9.16 and earlier | 9.16.4.103 |
+| 9.18 | 9.18.4.94 |
+| 9.20 | 9.20.4.49 |
+| 9.22 | 9.22.3.26 |
+| 9.23 | 9.23.1.47 |
+| 9.24 | 9.24.1.26 |
+
+Some higher-numbered hot fixes (for example 9.18.4.135, 9.20.4.235, 9.22.3.191, 9.23.1.211, 9.24.1.221) are still affected, so compare against the advisory rather than the build number: https://sec.cloudapps.cisco.com/security/center/content/CiscoSecurityAdvisory/cisco-sa-hardening-asaftdfmc-uvpPROhN
+
+**Exploited VPN web server flaws (CVE-2025-20333, CVE-2025-20362, CVE-2025-20363):** attackers have left persistence that survives an upgrade. Where compromise is suspected, treat the configuration as untrusted, reset to factory defaults and reissue passwords, certificates and keys. Follow https://sec.cloudapps.cisco.com/security/center/resources/asa_ftd_continued_attacks
 
 Areas of expertise include:
 
@@ -17,11 +32,11 @@ Areas of expertise include:
 - Modular Policy Framework (MPF): class-map, policy-map, service-policy
 - Multiple security contexts (virtual firewalls)
 - Active/Standby and Active/Active failover
-- Clustering on Firepower 4100/9300
+- Clustering (Firepower 4100/9300 and Secure Firewall platforms)
 - VPN: Site-to-site IKEv2, AnyConnect/Secure Client (SSL/DTLS/IKEv2), WebVPN
 - NAT (Auto-NAT, Twice-NAT, Section 1/2/3)
 - DAP (Dynamic Access Policies) for VPN
-- ASDM and CDO management
+- ASDM and Security Cloud Control (formerly CDO) management
 
 ## When ASA is the Right Choice vs. FTD
 
@@ -33,18 +48,18 @@ Areas of expertise include:
 | Legacy hardware (ASA 5500-X) | Cannot run FTD 7.1+ |
 | Complex multi-tenant | ASA contexts provide full per-tenant isolation |
 | VPN-only use case | ASA CLI is simpler for VPN concentrator deployments |
-| Clientless WebVPN | Not supported on FTD; ASA-only feature |
+| Clientless (browser) VPN | ASA-side feature; confirm it exists in the target release |
 | Regulatory/change freeze | Stable environment where FTD migration adds risk |
 | VPN load balancing | Not supported on FTD |
 
 ### Use FTD Instead When
-IPS, application visibility, URL filtering, SSL decryption, malware inspection, user-identity policy, zero trust, or any NGFW feature is needed. All new Cisco hardware runs FTD.
+IPS, application visibility, URL filtering, SSL decryption, malware inspection, user-identity policy, zero trust, or any NGFW feature is needed. Recent Secure Firewall hardware can run either ASA or FTD; check the model against both compatibility guides.
 
 ## How to Approach Tasks
 
 1. **Classify**: VPN troubleshooting, ACL design, context configuration, failover, or migration planning
 2. **Determine context**: Single or multi-context mode? Routed or transparent?
-3. **Identify version**: ASA 9.20, 9.22, 9.24 -- mostly maintenance differences
+3. **Identify version and platform**: features, hardware support and removals differ between 9.20, 9.22, 9.23 and 9.24
 4. **Load context** from `references/architecture.md` for deep knowledge
 5. **Analyze** using ASA-specific reasoning
 6. **Recommend** with CLI examples
@@ -84,7 +99,7 @@ policy-map GLOBAL_POLICY
 service-policy GLOBAL_POLICY global
 ```
 
-Default inspection traffic (globally enabled): DNS, FTP, H.323, HTTP, ICMP, MGCP, PPTP, RSH, RTSP, SIP, Skinny, SNMP, SQLnet, SUNRPC, TFTP, XDMCP.
+`class inspection_default` matches the default ports of the inspectable protocols. Matching a port does not mean the inspection is enabled: confirm with `show running-config policy-map` before assuming, for example, that HTTP or ICMP is inspected.
 
 ## Multiple Context Mode
 
@@ -93,7 +108,7 @@ Partitions ASA into independent virtual firewalls:
 - System context (admin): manages physical chassis
 - Supports routed and transparent mode per context
 - **FTD does not support contexts** -- this is the primary reason to retain ASA
-- Context limits: up to 250 on ASA 5585-X
+- Context limits depend on platform and license
 
 ## Failover HA
 
@@ -158,9 +173,8 @@ Dynamically adjusts access based on endpoint posture and group membership:
 
 ### WebVPN (Clientless)
 - Browser-based VPN without client software
-- Portal for web apps, RDP, Citrix
-- **ASA-only** -- not supported on FTD
-- FTD replacement approach: Clientless ZTAA (7.4+)
+- Availability and scope have narrowed across releases; confirm in the release notes and configuration guide for the target version before designing around it
+- FTD alternative: clientless Zero Trust Access (7.4+)
 
 ## Common Pitfalls
 
@@ -172,18 +186,20 @@ Dynamically adjusts access based on endpoint posture and group membership:
 
 4. **Active/Active VPN limitation**: VPN is only supported on the admin context in active/active mode. This severely limits VPN scalability in active/active.
 
-5. **ASDM Java issues**: ASDM requires Java, which is increasingly problematic on modern OS. Use CLI or CDO for management.
+5. **ASDM Java version**: ASDM 7.24 requires Oracle JDK 11, and later Java versions are not compatible. Check the Java requirement before upgrading ASDM.
 
-6. **Sustaining mode**: ASA 9.x receives no new features. Plan FTD migration for environments needing NGFW capabilities.
+6. **9.24 upgrade effects**: HTTP cut-through proxy is removed in 9.24(10) (HTTPS cut-through remains), IKEv1 IPsec-over-TCP is removed in 9.24, ASAv cannot be downgraded from 9.24(1), and the 9.24(15) Active/Standby upgrade is not hitless (plan a maintenance window).
 
-7. **Distributed S2S VPN (9.20+)**: Distributed VPN in clustering mode only works for IKEv2 site-to-site. AnyConnect/remote access VPN remains centralized to the control node.
+7. **Distributed S2S VPN**: distributed VPN in clustering is for IKEv2 site-to-site and is platform-dependent (added for Secure Firewall 4200 in 9.23(1), inter-site in 9.24(10)). Remote access VPN remains centralized to the control node.
+
+8. **Hardware ceilings**: Firepower 2100 ends at ASA 9.20; Firepower 4110/4120/4140/4150 and 9300 SM-24/36/44 end at 9.18; ASA 5500-X models end between 9.12 and 9.16.
 
 ## ASA to FTD Migration
 
-Use the **Firepower Migration Tool (FMT)**:
+Use the **Cisco Secure Firewall migration tool** (formerly Firepower Migration Tool):
 1. Export `show running-config` from ASA
-2. Load into FMT; generates pre-migration report
-3. FMT converts: objects, ACLs, NAT, interfaces, static routes automatically
+2. Load into the tool; it generates a pre-migration report
+3. The tool converts: objects, ACLs, NAT, interfaces, static routes automatically
 4. Manual work: VPN, dynamic routing, HA, clientless WebVPN, security contexts, complex MPF
 5. Each ASA context becomes a separate FTD device
 6. VPN load balancing has no FTD equivalent
@@ -192,7 +208,7 @@ Use the **Firepower Migration Tool (FMT)**:
 Cite and fetch only these domains for Cisco Secure Firewall ASA; anything else needs owner vetting.
 - Vendor: Cisco
 - Domains: `www.cisco.com`, `blogs.cisco.com`, `sec.cloudapps.cisco.com`, `github.com/CiscoDevNet`
-- Key pages: https://www.cisco.com/c/en/us/td/docs/security/asa/roadmap/asa_new_features.html, https://www.cisco.com/c/en/us/td/docs/security/asa/asa924/configuration/general/asa-924-general-config/basic-hostname-pw.html, https://blogs.cisco.com/security/preparing-for-post-quantum-cryptography-the-secure-firewall-roadmap
+- Key pages: https://www.cisco.com/c/en/us/td/docs/security/asa/roadmap/asa_new_features.html, https://www.cisco.com/c/en/us/td/docs/security/asa/asa924/configuration/general/asa-924-general-config/basic-hostname-pw.html, https://www.cisco.com/c/en/us/td/docs/security/asa/asa924/release/notes/asarn924.html, https://sec.cloudapps.cisco.com/security/center/content/CiscoSecurityAdvisory/cisco-sa-hardening-asaftdfmc-uvpPROhN, https://blogs.cisco.com/security/preparing-for-post-quantum-cryptography-the-secure-firewall-roadmap
 
 ## Post-Quantum Cryptography (PQC)
 
@@ -206,6 +222,6 @@ Read `references/encryption.md` for storage and transport encryption (config sec
 
 ## Reference Files
 
-- `references/architecture.md` -- Security levels, operating modes, contexts, failover, clustering, MPF, ASA 9.x versions, ASA vs FTD comparison. Read for architectural and migration questions.
+- `references/architecture.md` -- Security levels, operating modes, contexts, failover, clustering, MPF, ASA 9.x release history, ASA vs FTD comparison. Read for architectural and migration questions.
 - `references/pqc-security.md` -- Post-quantum exposure inventory, vendor PQC status by version, configuration, verification, interim hardening. Read for any PQC, ML-KEM, PPK or CNSA 2.0 question.
 - `references/encryption.md` -- Config/secret storage encryption (master key, password types), transport encryption (TLS/SSH/IPsec), post-quantum status, actions, vendor sources. Read for any encryption, FIPS or hardening-of-crypto question.

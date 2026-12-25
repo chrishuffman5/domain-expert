@@ -2,7 +2,7 @@
 
 ## AD-Integrated Zones
 
-Zones stored in AD (on Domain Controllers) provide multi-master updates, automatic replication, secure dynamic updates, and encrypted storage.
+Zones stored in AD (on Domain Controllers) provide multi-master updates, automatic replication, and secure dynamic updates. The DNS role does not encrypt the stored zone data.
 
 ### Replication Scopes
 - `ForestDnsZones`: All DCs in forest running DNS
@@ -29,6 +29,8 @@ PowerShell-only feature for behavior customization:
 ### Match Criteria
 Client Subnet, Transport Protocol, Internet Protocol, Server Interface IP, FQDN (wildcards), Query Type, Time of Day
 
+Transport Protocol criteria do not match DoH queries, and no criterion selects DoH only.
+
 ### Use Cases
 - Geo-location routing (different IPs per client subnet)
 - Split-brain DNS (internal vs external responses)
@@ -43,7 +45,7 @@ Client Subnet, Transport Protocol, Internet Protocol, Server Interface IP, FQDN 
 - **ZSK**: Signs all other records; shorter-lived (90 days); prepublish rollover
 
 ### Supported Algorithms
-ECDSAP256/SHA-256 (recommended), ECDSAP384/SHA-384, RSA/SHA-256, RSA/SHA-512
+ECDSAP256/SHA-256 (recommended), ECDSAP384/SHA-384, RSA/SHA-256 (the Windows default), RSA/SHA-512, and legacy RSA/SHA-1 variants (do not use for new signings). The defaults of 755 days (KSK) and 90 days (ZSK) are rollover frequencies.
 
 ### Key Master
 Authoritative server responsible for key generation and distribution. For AD-integrated zones, signs zone and distributes private keys via AD replication.
@@ -54,7 +56,7 @@ DNSKEY and DS records stored in forest directory partition (DCs) or TrustAnchors
 ### Signing and Rollover
 ```powershell
 Invoke-DnsServerZoneSign -ZoneName "example.com" -SignWithDefault -Force
-Set-DnsServerDnsSecZoneSetting -ZoneName "example.com" -NSec3RandomSaltLength 8 -NSec3Iterations 50
+Set-DnsServerDnsSecZoneSetting -ZoneName "example.com" -NSec3RandomSaltLength 0 -NSec3Iterations 0   # RFC 9276
 ```
 KSK rollover: double-signature method, DS update manual
 ZSK rollover: prepublish, fully automatic
@@ -67,4 +69,5 @@ ZSK rollover: prepublish, fully automatic
 - Must be enabled at server AND zone level
 - Only dynamic records (non-zero timestamp) eligible
 - `dnscmd /ageallrecords` makes all records eligible (use cautiously)
-- Best practice: scavenging period = DHCP lease duration + 1 day
+- Best practice: no-refresh + refresh equal to or less than the DHCP lease duration
+- Scavenging period default 7 days (minimum 1 hour); one scavenging server per zone

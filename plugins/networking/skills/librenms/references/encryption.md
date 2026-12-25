@@ -4,8 +4,9 @@
 
 ## Storage encryption
 
-- Self-hosted PHP/Laravel app. Data at rest: MySQL/MariaDB (devices, SNMP and API credentials, users, alert config), RRD files, Redis (cache/locks), `.env`/`config.php`, and Oxidized config backups if integrated.
-- LibreNMS documents no built-in at-rest encryption of the database or RRD files [UNVERIFIED]; use volume encryption (LUKS, cloud disk encryption) and the database engine's own encryption (see the `mysql`/`mariadb` skills in the database plugin).
+- Self-hosted PHP/Laravel app. Data at rest: MySQL/MariaDB (devices, SNMP secrets, hashed API tokens, users, alert config), RRD files, Redis (cache/locks), `.env`/`config.php`, and Oxidized config backups if integrated.
+- SNMP credentials are stored as secrets, encrypted in the database with `APP_KEY` from `.env`. Back up `.env` (without the key, encrypted data is unrecoverable), use the identical key on all nodes, and protect it like the database itself.
+- LibreNMS documents no encryption of the rest of the database or of RRD files [UNVERIFIED]; use volume encryption (LUKS, cloud disk encryption) and the database engine's own encryption (see the `mysql`/`mariadb` skills in the database plugin).
 - Treat the DB, `.env` and Oxidized storage as secret stores: they hold every device credential.
 
 ## Transport encryption
@@ -29,10 +30,11 @@
 
 ## Verification gaps
 
-- Pages below were located but not fetched in this pass: exact HTTPS config, TLS options for MySQL/Redis in distributed polling, and credential storage format are not confirmed from docs.
+- Pages below were located but not fetched in this pass: exact HTTPS config, TLS options for MySQL/Redis in distributed polling, and at-rest encryption beyond stored secrets are not confirmed from docs.
 
 ## Sources
 
+- https://github.com/librenms/librenms/blob/master/doc/Support/Configuration.md and doc/Installation/Install-LibreNMS.md (secrets and APP_KEY; checked 2026-12-25)
 - https://docs.librenms.org/Support/SSL-Configuration/ (located via search 2026-12-05, not fetched)
 - https://docs.librenms.org/Installation/Install-LibreNMS/ (located via search 2026-12-05, not fetched)
 - https://docs.librenms.org/Extensions/Distributed-Poller/ (located via search 2026-12-05, not fetched)

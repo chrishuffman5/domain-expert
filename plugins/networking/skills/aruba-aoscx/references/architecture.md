@@ -43,11 +43,10 @@ OVSDB is based on the Open vSwitch Database Management Protocol:
 
 ### Configuration Persistence
 
-- `write memory` persists OVSDB to flash
-- No "running config" vs "startup config" -- OVSDB is always authoritative
+- `write memory` copies running-config to startup-config so it survives a reboot
 - Checkpoint/rollback for configuration safety:
   ```
-  checkpoint create pre-change
+  copy running-config checkpoint pre-change
   checkpoint rollback pre-change
   ```
 
@@ -55,18 +54,19 @@ OVSDB is based on the Open vSwitch Database Management Protocol:
 
 ### Versioned Endpoints
 
-REST API versions align with AOS-CX software versions:
-- v10.08, v10.09, ..., v10.15 -- each release adds new endpoints/fields
+REST API versions are named after AOS-CX releases, but not every release adds one:
+- Current tooling targets v10.04, v10.08, v10.09, v10.13, v10.16 and v10.17
 - Base URL: `https://<switch>/rest/v10.xx/`
-- Swagger UI on-switch: `https://<switch>/rest/swagger-ui`
+- Swagger API reference is served by the switch Web UI
 
 ### Authentication
 
 Cookie-based session authentication:
 ```
-POST /rest/v10.08/login
-{"username": "admin", "password": "password"}
-Response: Set-Cookie: id=<session_token>
+POST /rest/v10.13/login
+Header: x-use-csrf-token: true
+Body (form-encoded): username=admin&password=<password>
+Response: session cookie and CSRF token header
 ```
 
 ### Resource Hierarchy
@@ -84,11 +84,11 @@ URL encoding: interface `1/1/1` becomes `1%2F1%2F1` in URLs.
 
 ### Automation Integration
 
-**Ansible (`hpe.aoscx` collection)**:
+**Ansible (`arubanetworks.aoscx` collection, 4.6.0 as of December 2026)**:
 ```yaml
 - hosts: switches
   collections:
-    - hpe.aoscx
+    - arubanetworks.aoscx
   tasks:
     - name: Configure VLAN
       aoscx_vlan:
@@ -97,7 +97,7 @@ URL encoding: interface `1/1/1` becomes `1%2F1%2F1` in URLs.
         state: present
 ```
 
-**Terraform (`hpe/aoscx` provider)**:
+**Terraform (`aruba/aoscx` provider)**, limited to interface, VLAN and full-configuration resources; prefer Ansible or `pyaoscx` for broader coverage:
 ```hcl
 resource "aoscx_vlan" "production" {
   vlan_id = 100
@@ -109,62 +109,47 @@ resource "aoscx_vlan" "production" {
 
 ### Agent Architecture
 
-```
-┌─────────────────────────────────┐
-│  NAE Agent (Python script)      │
-│  ├── Manifest (name, params)    │
-│  ├── Monitor (data sources)     │
-│  ├── Rules (conditions)         │
-│  └── Actions (alerting/CLI)     │
-├─────────────────────────────────┤
-│  NAE Sandbox (isolated runtime) │
-├─────────────────────────────────┤
-│  OVSDB / REST API telemetry     │
-└─────────────────────────────────┘
-```
+An NAE script is Python with three parts:
+
+- `Manifest`: name, description, version, author, `AOSCXVersionMin`, `AOSCXPlatformList`
+- `ParameterDefinitions`: operator-settable inputs
+- `class Agent(NAE)`: `Monitor` objects (REST URI data sources), `Rule` conditions, and actions
+
+Actions: `ActionSyslog`, `ActionCLI`, `ActionShell`, `ActionCustomReport`, or a Python callback.
 
 ### Agent Lifecycle
 
-1. **Develop**: Python script using NAE framework APIs (`NAEAgent`, `Rule`, `Monitor`)
-2. **Upload**: push script to switch via REST API or GUI
-3. **Instantiate**: create agent instance with configurable parameters (thresholds, intervals)
-4. **Monitor**: agent runs continuously, evaluating rules against live telemetry
-5. **Alert/Act**: when conditions are met, execute actions (syslog, REST webhook, CLI command)
+1. Develop or take a script from `github.com/aruba/nae-scripts`
+2. Upload it to the switch (Web UI or REST API)
+3. Instantiate an agent with parameters
+4. View time-series data and alerts in the Web UI
 
-### NAE API Components
-
-- **Monitor**: defines data source URI and polling period
-- **Rule**: defines condition expression over monitor data
-- **Action**: defines response when rule condition is true
-  - `ActionSyslog()`: send syslog message
-  - `ActionCLI()`: execute CLI command
-  - `ActionShell()`: execute shell command
-  - `ActionCustomReport()`: generate structured report
-
-### Example: Interface Utilization Monitor
+### Example: LAG Forwarding Monitor (pattern)
 
 ```python
 Manifest = {
-    'Name': 'interface_utilization_monitor',
-    'Description': 'Alert when interface utilization exceeds threshold',
+    'Name': 'lag_forwarding_monitor',
+    'Description': 'Alert when a LAG stops forwarding',
     'Version': '1.0',
-    'Parameters': [
-        {'Name': 'threshold', 'Type': 'integer', 'Default': 80}
-    ]
+    'AOSCXVersionMin': '10.13',
+    'AOSCXPlatformList': ['6300', '8325']
 }
 
-class Agent(NAEAgent):
-    def __init__(self):
-        uri = '/rest/v10.08/system/interfaces/{}?attributes=statistics'
-        m1 = self.monitor(uri, 'Interface TX utilization', period=30)
-        self.rule = Rule('High utilization rule')
-        self.rule.condition('percent(sum({m1})) >= {}', [m1],
-                          params=[self.params['threshold']])
-        self.rule.action(self.high_utilization_action)
+ParameterDefinitions = {
+    'lag_name': {'Name': 'LAG name', 'Type': 'string', 'Default': 'lag1'}
+}
 
-    def high_utilization_action(self, event):
-        ActionSyslog('Interface utilization exceeded threshold: {}'.format(event))
-        ActionCLI('show interface {}'.format(event.interface))
+class Agent(NAE):
+    def __init__(self):
+        uri = '/rest/v1/system/ports/{}?attributes=forwarding_state.forwarding'
+        self.m1 = Monitor(uri, 'Forwarding state', [self.params['lag_name']])
+        self.r1 = Rule('LAG stopped forwarding')
+        self.r1.condition('transition {} from "true" to "false"', [self.m1])
+        self.r1.action(self.lag_down)
+
+    def lag_down(self, event):
+        ActionSyslog('LAG stopped forwarding')
+        ActionCLI('show lacp aggregates')
 ```
 
 ## VSX Architecture
@@ -218,6 +203,7 @@ Objects NOT synchronized:
 - CX 8100/8325/8360: leaf switches
 - CX 9300: spine switches
 - CX 10000: leaf with DPU-accelerated services
+- CX 6200/6300/6400: campus EVPN-VXLAN
 
 ### Underlay Options
 
@@ -289,7 +275,7 @@ interface 1/1/1
 
 ## CX 10000 DPU Architecture
 
-The CX 10000 integrates AMD Pensando DPUs (Data Processing Units) per line card:
+The CX 10000 integrates AMD Pensando DPUs (Data Processing Units):
 
 - **Stateful firewall**: line-rate east-west firewall without external appliances
 - **NAT**: distributed NAT at the switch

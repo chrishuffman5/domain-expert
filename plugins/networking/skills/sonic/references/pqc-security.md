@@ -23,7 +23,7 @@ Research note (2026-12-05): the sonic-net/sonic-buildimage README was fetched. I
 | SONiC project PQC statement or roadmap | None located in this pass [UNVERIFIED] |
 | OpenSSH in the base image | Debian 12 (bookworm) ships OpenSSH 9.2p1, whose upstream default KEX is the PQ hybrid `sntrup761x25519-sha512@openssh.com`; Debian 13 (trixie) ships OpenSSH 10.0p1, default `mlkem768x25519-sha256` (from the `debian` skill) |
 | OpenSSL in the base image | Debian 12: OpenSSL 3.0 (no ML-KEM). Debian 13: OpenSSL 3.5 (ML-KEM, ML-DSA, SLH-DSA, `X25519MLKEM768`) |
-| Debian base per SONiC branch | sonic-buildimage has both `bookworm` and `trixie` build environments (README, fetched 2026-12-05). Which Debian release each release branch (202405 to 202511) ships is [UNVERIFIED]. Check on the box with `cat /etc/debian_version` |
+| Debian base per SONiC branch | Host image: bookworm on 202505; trixie on 202511, 202605 and 202611 (`IMAGE_DISTRO` in sonic-buildimage, checked 2026-12-25). Containers can lag the host (202511 release notes list bookworm). Confirm with `cat /etc/debian_version` on the host and in each container |
 | sonic-gnmi TLS | Go crypto/tls: X25519MLKEM768 by default only when built with Go 1.24+ and the main module's go.mod `go` line is >= 1.24 [UNVERIFIED for sonic-gnmi's build] |
 | RESTCONF mgmt-framework TLS | Go-based REST server [UNVERIFIED]; same Go rule applies |
 | Commercial distributions (Enterprise SONiC from Dell, Broadcom-based vendors, Arista/Cisco SONiC offerings) | Vendor-specific; ask the distributor [UNVERIFIED] |

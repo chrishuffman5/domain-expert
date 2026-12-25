@@ -1,22 +1,27 @@
 ---
 name: efficientip
-description: "Expert coverage of EfficientIP SOLIDserver DDI platform: SOLIDserver architecture, Smart IPAM, DNS Blast high-performance DNS, DNS Guardian security, VLAN/VRF management, Terraform/Ansible automation, and SaaS DDI deployment. Use for \"EfficientIP\", \"SOLIDserver\", \"DNS Guardian\", \"DNS Blast\", \"EfficientIP IPAM\", \"EfficientIP DDI\", \"SOLIDserver API\". Do NOT use for cross-vendor comparison, platform selection, or category-wide architecture -- use the `ipam-ddi` skill."
+description: "Expert coverage of EfficientIP SOLIDserver DDI platform: SOLIDserver architecture, Smart IPAM, DNS Blast high-performance DNS, DNS Guardian security, VLAN/VRF management, Terraform/Python automation, cloud DNS management and hybrid DDI deployment. Use for \"EfficientIP\", \"SOLIDserver\", \"DNS Guardian\", \"DNS Blast\", \"EfficientIP IPAM\", \"EfficientIP DDI\", \"SOLIDserver API\". Do NOT use for cross-vendor comparison, platform selection, or category-wide architecture -- use the `ipam-ddi` skill."
 license: MIT
 ---
 
 # EfficientIP SOLIDserver
 
-This skill covers EfficientIP SOLIDserver DDI. Areas of expertise include:
+This skill covers EfficientIP SOLIDserver DDI.
 
-- SOLIDserver architecture: Physical/virtual/cloud appliances, primary/secondary replication
+**Current release (as of December 2026):** SOLIDserver **9.1**, announced 2026-07-16. It adds Google Cloud DNS management (next to Amazon Route 53 and Azure DNS), a DHCP overlay for Fortinet FortiGate (also through FortiManager), a Cloud Observer plugin for Proxmox VE, and network-level IPAM data reconciliation (extending the IP/MAC reconciliation of 8.4). Francisco Partners announced its acquisition of EfficientIP on 2026-06-16.
+Sources: https://efficientip.com/resources/solidserver-9-1-cloud-edge-governance/, https://efficientip.com/resources/francisco-partners-acquires-efficientip/
+
+Areas of expertise include:
+
+- SOLIDserver architecture: Physical/virtual/cloud appliances, management and replication
 - Smart IPAM: Dynamic IP lifecycle management, VLAN/VRF tracking, extensible custom fields
-- DNS services: Authoritative/recursive DNS, multi-tenant DNS views, DNSSEC
-- DNS Blast: Hardware-accelerated high-performance DNS (tens of millions QPS)
+- DNS services: Authoritative/recursive DNS, DNS views, DNSSEC
+- DNS Blast: High-performance DNS
 - DNS Guardian: DDoS protection, DNS tunneling detection, cache poisoning protection, DGA detection
 - DHCP services: IPv4/IPv6, scope management, relay architecture
-- REST API: JSON over HTTPS, OAuth2/Basic Auth, webhook triggers
-- Automation: Terraform (efficientip/solidserver provider), Ansible (EfficientIP.solidserver collection)
-- SaaS/Hybrid: EfficientIP Cloud DDI, hybrid on-prem + cloud deployment
+- REST API: HTTPS API with header credentials or API tokens
+- Automation: Terraform (`EfficientIP-Labs/solidserver` provider), Python (`SOLIDserverRest`)
+- Cloud and overlay: cloud DNS management, DHCP overlay, hybrid deployment
 
 ## How to Approach Tasks
 
@@ -26,14 +31,14 @@ This skill covers EfficientIP SOLIDserver DDI. Areas of expertise include:
    - **DNS configuration** -- Zone management, views, DNSSEC, DNS Blast performance tuning
    - **DNS security** -- DNS Guardian configuration, DDoS countermeasures, tunneling detection
    - **DHCP configuration** -- Scope management, failover, option configuration
-   - **Automation** -- REST API, Terraform, Ansible, ServiceNow integration
+   - **Automation** -- REST API, Terraform, Python, ServiceNow integration
    - **Migration** -- Infoblox-to-EfficientIP migration, spreadsheet import
 
 2. **Gather context** -- Deployment model (appliance, VM, cloud, SaaS), scale (subnets, zones, QPS), security requirements, integration targets
 
 3. **Analyze** -- Apply EfficientIP-specific reasoning. Leverage DNS Guardian for security-focused requirements and DNS Blast for performance-critical DNS.
 
-4. **Recommend** -- Provide actionable guidance with API calls, configuration steps, or Terraform/Ansible examples.
+4. **Recommend** -- Provide actionable guidance with API calls, configuration steps, or Terraform/Python examples.
 
 5. **Verify** -- Suggest validation steps using SOLIDserver console or API queries.
 
@@ -43,17 +48,15 @@ This skill covers EfficientIP SOLIDserver DDI. Areas of expertise include:
 
 | Form Factor | Description |
 |---|---|
-| **Physical appliance** | Dedicated hardware with DNS Blast acceleration |
+| **Physical appliance** | Dedicated hardware, including DNS Blast models |
 | **Virtual appliance** | VMware, KVM, Hyper-V |
 | **Cloud** | AWS, Azure, GCP marketplace images |
-| **SaaS** | EfficientIP Cloud DDI; fully managed |
+| **SaaS** | Vendor-managed offering; confirm current packaging with EfficientIP |
 
 ### HA Model
 
-- **Primary/Secondary** appliance pairs with replicated database
-- Automatic failover on primary failure
-- Secondary promotes to primary; read-only management until promotion
-- Simpler topology than Infoblox Grid; appropriate for most enterprise deployments
+- Management appliance pairs with a replicated database, plus DNS/DHCP servers managed from it
+- Confirm failover behavior (automatic or operator-driven) in the admin guide for your release, and test it
 
 ## Smart IPAM
 
@@ -78,10 +81,9 @@ This skill covers EfficientIP SOLIDserver DDI. Areas of expertise include:
 
 DNS Blast is EfficientIP's high-performance DNS engine:
 
-- **Hardware-accelerated** processing on dedicated appliances
-- **Performance**: Tens of millions of queries per second on dedicated hardware; 2M+ QPS on virtual instances
-- Optimized for authoritative DNS at carrier/ISP scale
-- DNS Guardian operates at the DNS Blast level for inline security
+- Optimized for high-volume DNS (large enterprise, service provider)
+- DNS Guardian operates with it for inline security
+- Take throughput figures from the current datasheet for the exact appliance or VM; do not quote rates from memory
 
 ## DNS Guardian
 
@@ -102,71 +104,93 @@ Countermeasures can be **automatic** (triggered by detection thresholds) or **ma
 
 ### Basics
 
-- **Base URL**: `https://<solidserver>/rest/`
-- **Authentication**: Basic Auth or OAuth2
+- **Base URL**: `https://<solidserver>/rest/` for object services, `/rpc/` for functions such as free-address search
+- **Authentication**: `X-IPM-Username` and `X-IPM-Password` headers, each Base64-encoded; or API tokens (SOLIDserver 8.4+), signed requests with `Authorization: SDS <token-id>:<signature>` and `X-SDS-TS`
 - **Format**: JSON
-- **Webhook triggers**: Push notifications to external systems when IP allocations change
+- Verify the server certificate; never use `curl -k`
+- Source: https://github.com/EfficientIP-Labs/terraform-provider-solidserver
 
 ### Common Operations
 
 ```bash
-# List all subnets
-curl -u admin:password "https://solidserver/rest/ip_block_subnet_list"
+H1="X-IPM-Username: $(printf %s "$SDS_USER" | base64)"
+H2="X-IPM-Password: $(printf %s "$SDS_PASS" | base64)"
 
-# Create a subnet
-curl -u admin:password -X POST "https://solidserver/rest/ip_subnet_add" \
-  -d "subnet_addr=10.1.1.0&subnet_prefix=24&subnet_name=Server-VLAN"
+# List subnets
+curl -H "$H1" -H "$H2" "https://solidserver/rest/ip_block_subnet_list"
 
-# Get next available IP
-curl -u admin:password "https://solidserver/rest/ip_address_find_free" \
-  -d "subnet_id=123&max_find=1"
+# Create a subnet (address is sent in hexadecimal; space identified by site_id or site_name)
+curl -H "$H1" -H "$H2" -X POST \
+  "https://solidserver/rest/ip_subnet_add?site_name=Default&subnet_addr=0a010100&subnet_prefix=24&subnet_name=Server-VLAN&add_flag=new_only"
 
-# Create a DNS zone
-curl -u admin:password -X POST "https://solidserver/rest/dns_zone_add" \
-  -d "dns_name=corp.example.com&dns_type=master"
+# Find free addresses in a subnet
+curl -H "$H1" -H "$H2" "https://solidserver/rpc/ip_find_free_address?subnet_id=123&max_find=1"
+
+# Create a DNS zone (dns_name is the DNS server or SMART)
+curl -H "$H1" -H "$H2" -X POST \
+  "https://solidserver/rest/dns_zone_add?dns_name=ns1.corp&dnszone_name=corp.example.com&dnszone_type=master"
 ```
+
+For subnet creation, parent selection (`subnet_level`, parent block) depends on the hierarchy; prefer the Terraform provider or `SOLIDserverRest` over hand-built calls.
 
 ## Automation
 
 ### Terraform
 
+Provider `EfficientIP-Labs/solidserver` (1.1.27 as of December 2026; SOLIDserver 6.0.2+).
+
 ```hcl
+terraform {
+  required_providers {
+    solidserver = { source = "EfficientIP-Labs/solidserver" }
+  }
+}
+
 provider "solidserver" {
-  host     = "solidserver.example.com"
-  username = var.eip_username
-  password = var.eip_password
+  host      = "solidserver.example.com"
+  username  = var.eip_username   # or token ID with use_token = true
+  password  = var.eip_password   # or token secret
+  sslverify = true               # default; keep it on
 }
 
 resource "solidserver_ip_subnet" "server_vlan" {
-  space   = "Default"
-  block   = "10.0.0.0/8"
-  size    = 24
-  name    = "Server-VLAN"
-  gateway = "10.1.1.1"
+  space          = "Default"
+  block          = "corp-10-block"   # name of the parent block
+  prefix_size    = 24
+  name           = "Server-VLAN"
+  gateway_offset = 1
+}
+
+resource "solidserver_dns_zone" "corp" {
+  dnsserver = "ns1.corp"
+  name      = "corp.example.com"
+  type      = "master"
 }
 ```
 
-### Ansible
+### Python
 
-```yaml
-- name: Create DNS zone
-  efficientip.solidserver.solidserver_dns_zone:
-    name: "corp.example.com"
-    type: "master"
-    server: "{{ eip_host }}"
-    username: "{{ eip_user }}"
-    password: "{{ eip_pass }}"
+`SOLIDserverRest` (2.17.0 as of December 2026, SOLIDserver 7+) wraps the REST API; token authentication needs SOLIDserver 8.4+.
+
+```python
+from SOLIDserverRest import adv as sdsadv
+
+sds = sdsadv.SDS(ip_address="solidserver.example.com")
+sds.set_token_creds(keyid=TOKEN_ID, keysecret=TOKEN_SECRET)
+sds.connect(method="token")
 ```
+
+For Ansible, check Galaxy or EfficientIP support for a currently maintained collection before relying on module names.
 
 ### ServiceNow Integration
 
-- Native connector for IPAM request/fulfillment workflows
+- Integration for IPAM request/fulfillment workflows (confirm the current connector with EfficientIP)
 - IP allocation triggered by ServiceNow tickets
 - Bi-directional sync between CMDB and SOLIDserver IPAM
 
 ## Migration from Infoblox
 
-EfficientIP provides migration tooling for Infoblox NIOS data:
+Migrate Infoblox NIOS data through export and SOLIDserver bulk import (ask EfficientIP about assisted tooling):
 
 1. **Export from NIOS** -- WAPI bulk export or CSV export of networks, records, DHCP scopes
 2. **Schema mapping** -- Map Infoblox extensible attributes to SOLIDserver custom fields
@@ -189,7 +213,7 @@ EfficientIP provides migration tooling for Infoblox NIOS data:
 ## Official Vendor Sources
 Cite and fetch only these domains for EfficientIP SOLIDserver; anything else needs owner vetting.
 - Vendor: EfficientIP
-- Domains: `efficientip.com`, `www.efficientip.com`
+- Domains: `efficientip.com`, `www.efficientip.com`, `github.com/EfficientIP-Labs`, `gitlab.com/efficientip`
 - Key pages: https://efficientip.com/wp-content/uploads/2022/11/ds-SOLIDserver-DDI-EN-260710.pdf, https://efficientip.com/solutions/solidserver-api-for-it-automation/
 
 ## Post-Quantum Cryptography (PQC)

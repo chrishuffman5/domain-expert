@@ -4,24 +4,24 @@
 
 ### Component Stack
 ```
-[User Browser] --> [Nginx/Apache] --> [PHP 8.x / Laravel] --> [MySQL/MariaDB]
+[User Browser] --> [Nginx/Apache] --> [PHP 8.4+ / Laravel] --> [MySQL/MariaDB]
                                                            --> [Redis]
-                                                           --> [RRDtool / InfluxDB]
+                                                           --> [RRDtool]  (+ optional export backends)
 
-[Cron/Systemd] --> [Poller Daemon] --> [SNMP] --> [Devices]
-               --> [Discovery Daemon] --> [SNMP/CDP/LLDP/BGP] --> [Devices]
-               --> [Alert Daemon] --> [Alert Rules] --> [Transports]
+[Cron / Dispatcher Service] --> [Polling] --> [SNMP] --> [Devices]
+               --> [Discovery] --> [SNMP/CDP/LLDP/BGP] --> [Devices]
+               --> [Alerting] --> [Alert Rules] --> [Transports]
 ```
 
 ### Web Application
-- **Framework**: PHP 8.x with Laravel (MVC)
+- **Framework**: PHP 8.4+ (8.5 recommended) with Laravel
 - **Web server**: Nginx (recommended) or Apache with PHP-FPM
-- **Authentication**: Local database, LDAP/AD, RADIUS, SAML, OAuth2
-- **RBAC**: Per-device and per-device-group access controls
-- **Session management**: Redis-backed for performance
+- **Authentication**: Local (mysql), LDAP, Active Directory, RADIUS, HTTP auth, SSO; OAuth/SAML through Socialite; two-factor
+- **RBAC**: Roles made of permissions (built-in `admin`, `global-read`, `user`, plus custom roles); devices, device groups, ports and bills are assigned to users
+- **Sessions**: Can be moved to Redis (recommended with distributed polling)
 
 ### Database
-- **MySQL 8.0+ or MariaDB 10.5+** (InnoDB engine)
+- **MariaDB or MySQL** (InnoDB); the install guide uses MariaDB and the validator floor is MariaDB 10.2.2 / MySQL 5.7.7, so run a currently supported server
 - **Schema**: Normalized tables for devices, ports, sensors, storage, processors, mempools, alerts, events
 - **Key tables**:
   - `devices` -- All monitored devices (hostname, IP, SNMP credentials, status)
@@ -34,10 +34,9 @@
   - `syslog` -- Collected syslog messages
 
 ### Redis
-- Caching layer for frequently accessed data
-- Session storage
-- Queue backend for dispatched jobs
-- Reduces database load on large deployments
+- Required for distributed polling: coordinates nodes and locks
+- Can also hold cache, sessions and queues
+- Redis Sentinel is supported
 
 ## SNMP Polling
 
@@ -46,15 +45,15 @@
 2. **SNMP bulk walk** retrieves interface counters, device metrics, sensor readings
 3. **Data normalization** converts raw SNMP values to rates (bits/sec, errors/sec)
 4. **Database update** writes current values to MySQL
-5. **RRD/InfluxDB write** stores time-series data for graphing
+5. **RRD write** stores time-series data for graphing (and copies to any configured export backend)
 6. **Alert evaluation** checks current values against alert rules
 7. **Health check** updates device availability status
 
 ### SNMP Credential Management
-- Per-device SNMP credentials (v1/v2c community or v3 user/auth/priv)
-- Global default credentials for auto-discovery
-- Credential rotation: update per-device or bulk-update via API
-- SNMPv3 recommended for production (authPriv with AES-256)
+- v1/v2c communities and v3 users are stored as secrets (gear menu -> Secrets) and used per device
+- `snmp.default_credentials` lists the secrets tried for new devices
+- Rotate by updating the secret or the device
+- SNMPv3 authPriv recommended for production (strongest SHA-2 and AES the device supports)
 
 ### OID Libraries
 - Standard MIBs: IF-MIB (interfaces), HOST-RESOURCES-MIB (CPU/mem), ENTITY-MIB (hardware)
@@ -66,54 +65,52 @@
 ### Discovery Protocols
 
 #### SNMP-Based
-- Probe IP with configured SNMP credentials
-- If device responds, read sysObjectID to identify device type
-- Apply matching device definition (YAML) for metrics, graphs, health sensors
+- Probe IP with the default SNMP credentials
+- If the device responds, match its sysObjectID/sysDescr to an OS definition
 - Discover interfaces, routing protocols, VLANs, sensors, hardware components
 
-#### CDP/LLDP Neighbor Discovery
-- Walk CDP/LLDP MIB tables on discovered devices
-- Extract neighbor hostname and management IP
-- Attempt SNMP connection to neighbor with configured credentials
-- Recursively discover the network
+#### xDP (CDP, LLDP, FDP)
+- Enabled by default (`autodiscovery.xdp`)
+- Neighbors are added recursively if they are inside `nets` and answer SNMP
+- Exclude by sysName/sysDescr regex, or by CDP platform
 
-#### BGP Peer Discovery
-- Walk BGP4-MIB peer table on discovered routers
-- Extract peer IP addresses
-- Attempt SNMP connection to peers
-- Useful for discovering routing infrastructure
+#### OSPF, OSPFv3 and BGP Peers
+- Enabled by default (`autodiscovery.ospf`, `.ospfv3`, `.bgp`)
 
 #### ARP Table Discovery
-- Walk ARP table on routers/switches
-- Attempt SNMP connection to discovered IPs
-- Useful for discovering hosts on directly connected subnets
+- Disabled by default (`discovery_modules.discovery-arp`)
+
+#### SNMP Scan
+- `lnms scan:network [<cidr>...]`; defaults to `nets` and honors `autodiscovery.nets-exclude`
 
 ### Device Definitions (YAML)
 ```yaml
-# example: device definition for Cisco IOS
+# resources/definitions/os_detection/ios.yaml (abridged)
 os: ios
 type: network
-icon: cisco
+group: cisco
+text: 'Cisco IOS'
+mib_dir: cisco
 over:
-  - { graph: device_bits, text: "Device Traffic" }
-  - { graph: device_processor, text: "CPU Usage" }
-  - { graph: device_mempool, text: "Memory Usage" }
+    - { graph: device_bits, text: 'Device Traffic' }
+    - { graph: device_processor, text: 'CPU Usage' }
+    - { graph: device_mempool, text: 'Memory Usage' }
 discovery:
-  - sysObjectID:
-      - .1.3.6.1.4.1.9.1.*    # Cisco enterprise OID tree
-mib_dir:
-  - cisco
+    - sysDescr:
+        - 'Cisco IOS Software'
+      sysDescr_except:
+        - 'IOS-XE'
 ```
 
 ## Alert Engine
 
 ### Rule Evaluation
-- Alert rules are SQL-like expressions evaluated against the LibreNMS data model
+- Alert rules are conditions on database fields and macros, built in the web UI (an SQL override is available)
 - Evaluated after each polling cycle for each device/component matching the rule scope
-- State machine: OK -> ALERT -> ACKNOWLEDGED -> OK (or ALERT -> OK if auto-resolved)
+- States include OK, alert and acknowledged; alerts recover automatically when the condition clears
 
 ### Rule Syntax
-```sql
+```text
 -- Basic threshold
 ports.ifOperStatus = "down" AND ports.ifAdminStatus = "up"
 
@@ -150,8 +147,7 @@ Bot name: LibreNMS
 
 #### PagerDuty
 ```
-Integration Key: <PagerDuty integration key>
-Severity mapping: Critical -> Critical, Warning -> Warning
+Configured from the PagerDuty transport in the web UI (see the transport's documentation page)
 ```
 
 #### Generic Webhook
@@ -175,20 +171,19 @@ Body template: JSON with alert variables
 
 ### LibreNMS -> Oxidized Data Flow
 1. Oxidized queries LibreNMS API: `GET /api/v0/oxidized`
-2. LibreNMS returns device list with hostname, IP, OS model, credentials
-3. Oxidized maps LibreNMS OS to Oxidized model (ios -> ios, junos -> junos, etc.)
-4. Oxidized connects to each device, retrieves running config
+2. LibreNMS returns the device list (hostname, OS model, group, optional overrides); it does not supply login credentials
+3. LibreNMS maps its OS names to Oxidized model names where they differ
+4. Oxidized connects to each device with its own credentials and retrieves the config
 5. Config committed to Git (one file per device)
 6. On config change: diff generated, optionally alert
 
 ### Config Display in LibreNMS
-- Device view includes "Config" tab showing latest configuration
-- Side-by-side diff between any two config versions
-- Search across all device configs for specific strings
-- Alert on configuration changes (integrates with LibreNMS alerting)
+- The device Configs tab shows the current config, history and diffs (`oxidized.enabled`, `oxidized.url`, `oxidized.features.versioning`)
+- Config search across devices requires oxidized-web 0.8.0 or newer
+- `oxidized.reload_nodes` reloads Oxidized's node list when a device is added
 
 ### Oxidized Model Support
-Supports 300+ device types including:
+Oxidized models include:
 - Cisco IOS, IOS XE, NX-OS, ASA
 - Juniper Junos
 - Arista EOS
@@ -203,43 +198,38 @@ Supports 300+ device types including:
 ## Distributed Polling
 
 ### Architecture
-Multiple poller instances share a single database:
+Multiple poller nodes share one database, one RRDCached and one Redis:
 
 ```
 [Poller 1]  ----+
-[Poller 2]  ----|----> [MySQL/MariaDB] <---- [Web Server]
-[Poller 3]  ----+             |
-                       [rrdcached]
-                              |
-                     [Shared RRD Storage]
+[Poller 2]  ----|----> [MySQL/MariaDB] [Redis] [RRDCached] <---- [Web Server]
+[Poller 3]  ----+                                  |
+                                             [RRD files]
 ```
 
+Each node runs the Dispatcher Service; it replaces the cron entries.
+
 ### Device Assignment
-- Devices assigned to pollers via `poller_group` field
-- Round-robin assignment or manual per-device
-- Each poller only polls its assigned devices
-- All pollers write to the same database
+- Devices belong to a poller group (default 0); each node serves one or more groups
+- Set the default group for new devices with `default_poller_group`
+- Give every node a unique `NODE_ID` in `.env` and the same `APP_KEY` (it encrypts stored secrets)
 
 ### rrdcached
-- Caching daemon for RRDtool writes
-- Batches random writes into sequential flushes
-- Reduces disk I/O dramatically (100x reduction in random writes)
-- Required for any deployment over 500 devices
-- Configuration: `rrdcached -l unix:/var/run/rrdcached.sock -w 1800 -z 900`
+- Caching daemon that batches RRD writes to cut disk I/O
+- Required for distributed polling; run one active instance, with a standby for HA
+- rrdtool/rrdcached 1.5.5+ allows creating and tuning RRDs over the daemon
+- Point LibreNMS at it with `lnms config:set rrdcached "<host>:42217"` or a local socket
 
-### Shared Storage
-For distributed polling with RRDtool:
-- RRD files must be accessible from all pollers AND web server
-- Options: NFS share, GlusterFS, or InfluxDB (eliminates file-sharing requirement)
-- InfluxDB recommended for distributed deployments (no shared filesystem needed)
+### Storage
+- Pollers reach RRD data through RRDCached; an HA pair needs shared storage (for example NFS or GlusterFS)
+- InfluxDB export does not remove the RRD requirement
 
 ## REST API
 
 ### Design
 - RESTful endpoints under `/api/v0/`
 - JSON response format
-- Authentication: `X-Auth-Token` header with per-user API token
-- Rate limiting: configurable per-token
+- Authentication: `Authorization: Bearer <token>` or `X-Auth-Token`, per-user tokens with optional expiry
 
 ### Device Management
 ```
@@ -249,7 +239,7 @@ POST   /api/v0/devices                    # Add device
 PATCH  /api/v0/devices/{hostname}         # Update device
 DELETE /api/v0/devices/{hostname}         # Delete device
 GET    /api/v0/devices/{hostname}/ports   # List device ports
-GET    /api/v0/devices/{hostname}/health  # Device health sensors
+GET    /api/v0/devices/{hostname}/health  # Available health graphs
 ```
 
 ### Alert Management
@@ -259,12 +249,15 @@ GET    /api/v0/alerts/{id}               # Get alert details
 PUT    /api/v0/alerts/{id}               # Acknowledge alert
 GET    /api/v0/rules                     # List alert rules
 POST   /api/v0/rules                     # Create alert rule
+PUT    /api/v0/rules                     # Edit alert rule
+DELETE /api/v0/rules/{id}                # Delete alert rule
 ```
 
 ### Graph and Data Retrieval
 ```
-GET    /api/v0/devices/{hostname}/graphs/{type}  # Get graph image (PNG)
-GET    /api/v0/devices/{hostname}/ports/{id}/port_bits  # Port traffic data
+GET    /api/v0/devices/{hostname}/graphs          # List available graphs
+GET    /api/v0/devices/{hostname}/{type}          # Device graph image, e.g. device_bits
+GET    /api/v0/devices/{hostname}/ports/{ifname}/port_bits  # Port traffic graph
 GET    /api/v0/resources/sensors          # All sensor readings
 ```
 
@@ -277,9 +270,9 @@ GET    /api/v0/resources/sensors          # All sensor readings
 - Event log and syslog purge: configure retention to prevent unbounded growth
 
 ### Polling Performance
-- **rrdcached**: Enable for all deployments over 500 devices
-- **Polling threads**: `$config['threads']['poll']` -- increase for more parallel polling
-- **Fast ping**: Enable `$config['fast_ping']` for ICMP availability (faster than SNMP availability check)
+- **rrdcached**: Enable to reduce disk I/O
+- **Polling threads**: `poller-wrapper.py` defaults to 16 (about 2 per core is a starting point); with the Dispatcher Service tune `service_poller_workers` and `service_discovery_workers`
+- **Fast ping**: `ping.php`, or `schedule_type.ping dispatcher` with `service_ping_frequency 60`, detects down devices faster than the 5-minute poll
 - **Poller modules**: Disable unused modules per device group (e.g., disable wireless polling for non-wireless devices)
 
 ### SNMP Performance
@@ -291,9 +284,8 @@ GET    /api/v0/resources/sensors          # All sensor readings
 ## Deployment Options
 
 ### Bare Metal / VM
-- Ubuntu 22.04+ or Debian 12+ (recommended)
-- RHEL/CentOS/Rocky 8+ supported
-- Manual installation with community scripts
+- Install guide covers Ubuntu 24.04 and 26.04, Debian 12 and 13, and RHEL derivatives
+- PHP 8.4 minimum
 
 ### Docker
 - Official Docker image: `librenms/librenms`
@@ -304,4 +296,4 @@ GET    /api/v0/resources/sensors          # All sensor readings
 - GitHub: https://github.com/librenms/librenms
 - Discord: Active community support channel
 - Documentation: https://docs.librenms.org
-- No commercial support (community only; third-party support available)
+- Community-maintained project

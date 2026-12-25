@@ -33,7 +33,7 @@
 | Config format | Preprocessor-based | Inspector-based (LUA) |
 | Reload behavior | Full restart on deploy | Reload without restart |
 | SnortML | Not supported | Supported (7.6+) |
-| Default engine | Pre-7.0 | Default 7.0+; mandatory 7.6+ |
+| Default engine | Before 7.0; last supported in 7.6 | Default for new devices from 7.0; required from 7.7 |
 
 ## Packet Flow
 
@@ -72,7 +72,7 @@ SPAN/mirror port; analysis only; no enforcement.
 - Stores all event/log data
 
 ### cdFMC (Cloud-Delivered)
-- SaaS within CDO/Security Cloud Control
+- SaaS within Security Cloud Control (formerly CDO)
 - No on-premises appliance required
 - FTD must have internet access
 - Manages FTD 7.2+ devices
@@ -124,16 +124,25 @@ Defined within network object. Source-only translation. Best for static PAT and 
 ### Manual NAT (Twice NAT)
 Global NAT config. Can translate both source AND destination. Best for complex scenarios and VPN identity NAT.
 
-## Platform Support
+## Platform Support (Cisco compatibility guide, as of December 2026)
 
-| Platform | Max FTD | Notes |
+| Platform | FTD releases | Notes |
 |---|---|---|
-| ASA 5500-X | 7.0.x | EOL; no 7.1+ |
-| Firepower 1000 | 7.7+ | Active |
-| Firepower 2100 | 7.4.x | Deprecated; no 7.6+ |
-| Secure Firewall 1200 | 7.7+ | New ARM; introduced 7.6 |
-| Secure Firewall 3100 | 7.7+ | Multi-instance from 7.4 |
-| Firepower 4100 | 7.7+ | FXOS; clustering |
-| Secure Firewall 4200 | 7.7+ | Multi-instance from 7.6 |
-| Firepower 9300 | 7.7+ | FXOS; multi-module |
-| FTDv | 7.7+ | VMware/KVM/cloud |
+| ASA 5500-X | up to 7.0 (some models stop at 6.4 or 6.6) | No 7.1+ |
+| ISA 3000 | 6.4 to 10.x | |
+| Firepower 1000 | 6.4 to 10.x (1150 from 6.6, 1010E from 7.2.3) | 1010/1120/1140/1150 not on 7.4.0 |
+| Firepower 2100 | 6.4 to 7.4.x | No 7.6+ |
+| Secure Firewall 220 | 10.x only | |
+| Secure Firewall 1210/1220 | 7.6 to 10.x | |
+| Secure Firewall 1230/1240/1250 | 7.7 and 10.x | |
+| Secure Firewall 3100 | 7.2 to 10.x (3105 from 7.3) | 3105 has no clustering |
+| Secure Firewall 4200 | 7.4 to 10.x | Multi-instance supported |
+| Secure Firewall 6100 (6160/6170) | 10.x only | |
+| Firepower 4112/4115/4125/4145 | 4112 from 6.6, others from 6.4; to 10.x | FXOS |
+| Firepower 4110/4120/4140/4150 | up to 7.2 | |
+| Firepower 9300 SM-40/48/56 | 6.4 to 10.x | FXOS |
+| Firepower 9300 SM-24/36/44 | up to 7.2 | |
+
+On Firepower 4100/9300, check the FXOS minimum first (10.1 needs FXOS 2.18.10.288 or later; 7.6 needs 2.16.0.136 or later).
+
+Source: https://www.cisco.com/c/en/us/td/docs/security/secure-firewall/compatibility/threat-defense-compatibility.html

@@ -6,17 +6,17 @@ license: MIT
 
 # Aruba Wireless
 
-This skill covers HPE Aruba Networking wireless platforms across all AOS versions, with primary focus on AOS 10 (cloud-managed via Aruba Central). Areas of expertise include:
+This skill covers HPE Aruba Networking wireless platforms across all AOS versions, with primary focus on AOS 10 (managed via HPE Aruba Networking Central). As of December 2026 the newest AOS-10 release confirmed in HPE's release notes is **10.8.1.0** (May 2026), and the AOS-8 8.13 line has reached at least 8.13.1.0. Check the release notes portal and HPE lifecycle notices for newer patches, recommended builds and support dates. Areas of expertise include:
 
 - AOS 10 cloud-first architecture and Aruba Central management
 - AOS 8 on-premises Mobility Controller architecture (legacy/migration context)
-- AP families: AP 3xx (Wi-Fi 6), AP 5xx (Wi-Fi 6/6E), AP 730 (Wi-Fi 7)
+- AP families: 300, 500 and 600 series, and the 7xx Wi-Fi 7 generation (720, 720H, 730, 740, 750, 760)
 - AirMatch AI-driven RF optimization
 - ClearPass integration (authentication, profiling, posture, guest, BYOD)
 - Dynamic segmentation and role-based policy enforcement
 - Gateway deployment (SD-WAN, ZTNA, stateful firewall)
 - Tunneled node for wired edge security
-- Aruba Central APIs and pycentral SDK
+- Central APIs (New Central and Classic Central) and the pycentral SDK
 
 When a question is version-specific, consult the matching `references/versions/` file. When the version is unknown, provide general guidance and note where AOS 10 vs AOS 8 behavior differs.
 
@@ -41,7 +41,7 @@ When a question is version-specific, consult the matching `references/versions/`
 ## AOS 10 Architecture
 
 ### Cloud-First Design
-AOS 10 shifts the control plane to Aruba Central (HPE GreenLake):
+AOS 10 moves management to HPE Aruba Networking Central (HPE GreenLake; an on-premises edition of Central also exists):
 - **No on-premises controller required** for basic wireless operation
 - APs run AOS 10 firmware and manage client data forwarding locally
 - Central provides: provisioning, monitoring, firmware management, RF optimization (AirMatch), alerting
@@ -80,28 +80,34 @@ AOS 10 shifts the control plane to Aruba Central (HPE GreenLake):
 
 | Feature | AOS 10 | AOS 8 |
 |---|---|---|
-| Management | Aruba Central (cloud) | On-prem Mobility Controller |
+| Management | Central (cloud or on-premises edition) | On-prem Mobility Conductor/Controller, or Instant APs |
 | Control plane | Cloud-based | MC-based (on-premises) |
 | Data plane | Local at AP or Gateway | Tunnel to MC (centralized default) |
 | SD-WAN | Integrated into Gateway | Separate SD-WAN license |
 | Licensing | Subscription via Central | Per-feature perpetual licenses |
-| RF management | AirMatch (cloud) | ARM (on-prem) |
+| RF management | AirMatch (in Central) | On-premises (ARM and, depending on design, AirMatch) |
 | Scale | Central manages thousands | Per-MC limits (depends on model) |
 
 ## AP Families
 
-| Series | Wi-Fi Standard | Bands | Notes |
-|---|---|---|---|
-| AP 3xx (305, 315, 345) | Wi-Fi 6 | 2.4/5 GHz | Value tier; small-medium office |
-| AP 5xx (515, 535, 555, 575) | Wi-Fi 6 / 6E | 2.4/5/6 GHz (6E models) | Enterprise indoor; 802.11ax |
-| AP 6xx (635, 655) | Wi-Fi 6E outdoor | 2.4/5/6 GHz | Outdoor/ruggedized |
-| AP 730 | Wi-Fi 7 (802.11be) | 2.4/5/6 GHz | Flagship; MLO support |
+AOS-10 supported series and the first AOS-10 release for selected models:
+
+| Series | Models (examples) | Notes |
+|---|---|---|
+| 300 (300-380) | AP-305, 315, 345, 387 | Earlier generations; check the data sheet for the radio standard |
+| 500 (500-580) | AP-505, 515, 535, 555, 575, 585 | 802.11ax generation |
+| 600 (600H-670) | AP-605H, 615, 635, 655, 675, 677 | 6 GHz-capable generation; 10.4.0.0 to 10.7.2.0 depending on model |
+| 720 / 720H | AP-725; AP-721H/723H/725H | 10.7.2.0; 10.8.1.0 |
+| 730 / 750 | AP-734/735, AP-754/755 | 10.7.0.0 (A variants 10.7.2.0) |
+| 740 / 760 | AP-745; AP-763/764/765 | 10.8.0.0 |
+
+The 7xx series is the Wi-Fi 7 (802.11be) generation; confirm radios and bands per model in the data sheet.
+
+Gateways supported on AOS-10: 7000, 7200, 9000, 9100 (9106, 9114) and 9200 (9240) series.
 
 ### AP Power Requirements
-- Wi-Fi 6 APs: 802.3at (PoE+) sufficient
-- Wi-Fi 6E APs: 802.3bt (PoE++) recommended for full tri-band operation
-- Wi-Fi 7 AP 730: 802.3bt (PoE++) required for full Wi-Fi 7 features
-- Without adequate PoE: AP may disable one radio (typically 6 GHz) to stay within power budget
+- Check each model's data sheet for the PoE class needed for full function; 6E and Wi-Fi 7 models generally need more than 802.3at
+- With insufficient power an AP runs with reduced capability (radios, chains or ports)
 
 ## AirMatch
 
@@ -121,7 +127,7 @@ AirMatch is Aruba's cloud-based AI RF optimization engine:
 
 ## ClearPass Integration
 
-ClearPass is central to Aruba enterprise wireless security:
+ClearPass Policy Manager is central to Aruba enterprise wireless security (6.14.x is the newest release train found as of December 2026):
 
 ### Authentication Methods
 - **802.1X**: EAP-TLS, PEAP, EAP-TTLS via ClearPass as RADIUS server
@@ -145,7 +151,7 @@ ClearPass identifies device types automatically:
 
 ### Posture Assessment
 - Checks endpoint health (antivirus status, OS patch level, disk encryption)
-- Requires ClearPass OnGuard agent or FortiClient integration on endpoints
+- Requires the ClearPass OnGuard agent on endpoints
 - Non-compliant devices can be quarantined to a remediation VLAN
 
 ## Dynamic Segmentation
@@ -166,16 +172,16 @@ Extends dynamic segmentation to wired switch ports:
 
 ## Aruba Central APIs
 
-Aruba Central provides REST APIs for automation:
+Central has two API generations. New Central uses HPE GreenLake client credentials and per-cluster base URLs:
+
 ```
-GET  /monitoring/v2/aps              # AP inventory and status
-GET  /monitoring/v2/clients          # Connected client details
-POST /configuration/v1/devices       # Push configuration to devices
-GET  /analytics/v2/rogue_aps         # Rogue AP detection data
-GET  /monitoring/v2/networks         # Network health metrics
+GET  https://<cluster>.api.central.arubanetworks.com/network-monitoring/v1/aps       # AP inventory and status
+GET  https://<cluster>.api.central.arubanetworks.com/network-monitoring/v1/clients   # Client details
 ```
 
-**pycentral**: Official Python SDK for Aruba Central API automation. Handles OAuth2 token management, pagination, and error handling.
+Classic Central uses `apigw` hosts with paths such as `/configuration/v1/devices` and `/rapids/v1/rogue_aps`.
+
+**pycentral**: official Python SDK. v2 (pre-release, `pip install --pre pycentral`) supports New Central, GreenLake Platform and Classic Central; the stable 1.4.3 supports Classic Central only.
 
 ## Common Pitfalls
 
@@ -198,8 +204,8 @@ GET  /monitoring/v2/networks         # Network health metrics
 ## Official Vendor Sources
 Cite and fetch only these domains for HPE Aruba Networking wireless (AOS 8/10, gateways, Central); anything else needs owner vetting.
 - Vendor: Hewlett Packard Enterprise (HPE Aruba Networking)
-- Domains: `arubanetworking.hpe.com`
-- Key pages: https://arubanetworking.hpe.com/techdocs/ArubaDocPortal/content/cons-cp-home.htm
+- Domains: `arubanetworking.hpe.com`, `github.com/aruba`
+- Key pages: https://arubanetworking.hpe.com/techdocs/ArubaDocPortal/content/cons-cp-home.htm, https://arubanetworking.hpe.com/techdocs/AOS_10.x_RN_WebHelp/Content/Home.htm, https://arubanetworking.hpe.com/techdocs/central/latest/content/aos10x/aos10x-overview/supported-devices-aos10.htm
 
 ## Post-Quantum Cryptography (PQC)
 
@@ -216,7 +222,8 @@ Read `references/encryption.md` for storage and transport encryption, PQ status,
 
 | Version | Reference | What's version-specific |
 |---|---|---|
-| 10.7 | `references/versions/10.7.md` | AOS 10.7 specific features, enhancements, migration guidance |
+| 10.8 | `references/versions/10.8.md` | Newest confirmed release (10.8.1.0): new APs and features |
+| 10.7 | `references/versions/10.7.md` | First AOS-10 release for the 730, 750 and 670 series |
 
 ## Reference Files
 

@@ -4,7 +4,8 @@
 
 - Use conditional forwarders for specific namespaces (partner, Azure, AWS)
 - Use global forwarders for internet resolution
-- Set forwarder timeout appropriately (default 3 seconds)
+- Size forwarder timeouts so all forwarders fit inside `RecursionTimeout` (`Set-DnsServerForwarder -Timeout`, `Set-DnsServerRecursion -Timeout`)
+- On 2022 and later, review dynamic forwarder reordering (`-EnableReordering`)
 - Enable "Use root hints if no forwarders are available" as fallback
 - In hybrid: forward Azure private zones to Azure DNS Resolver endpoints
 
@@ -19,6 +20,7 @@ Add-DnsServerConditionalForwarderZone -Name "privatelink.database.windows.net" -
 ```powershell
 Add-DnsServerClientSubnet -Name "InternalSubnet" -IPv4Subnet "10.0.0.0/8"
 Add-DnsServerZoneScope -ZoneName "contoso.com" -Name "InternalScope"
+Add-DnsServerZoneScope -ZoneName "contoso.com" -Name "ExternalScope"
 Add-DnsServerResourceRecord -ZoneName "contoso.com" -A -Name "www" -IPv4Address "10.0.0.10" -ZoneScope "InternalScope"
 Add-DnsServerQueryResolutionPolicy -Name "InternalPolicy" -Action ALLOW -ClientSubnet "eq,InternalSubnet" -ZoneScope "InternalScope,1" -ZoneName "contoso.com" -ProcessingOrder 1
 Add-DnsServerQueryResolutionPolicy -Name "ExternalPolicy" -Action ALLOW -ZoneScope "ExternalScope,1" -ZoneName "contoso.com" -ProcessingOrder 2
@@ -32,7 +34,7 @@ Add-DnsServerQueryResolutionPolicy -Name "ExternalPolicy" -Action ALLOW -ZoneSco
 
 ## Scavenging Best Practices
 
-- Set scavenging period = DHCP lease duration + 1 day
+- Keep no-refresh + refresh equal to or less than the DHCP lease duration
 - Enable on the primary zone AND the server
 - Do not enable on zones with purely static records unless understood
 - Use `dnscmd /ageallrecords` when converting standard to AD-integrated

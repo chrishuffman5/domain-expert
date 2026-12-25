@@ -4,7 +4,7 @@
 
 ### Cloud Management Plane (Aruba Central)
 
-Aruba Central (part of HPE GreenLake) is the cloud management platform for AOS 10:
+HPE Aruba Networking Central (part of HPE GreenLake) is the management platform for AOS 10, offered as cloud service and as an on-premises edition:
 
 **Management Services:**
 - Device provisioning: template-based configuration pushed to APs and gateways
@@ -14,7 +14,7 @@ Aruba Central (part of HPE GreenLake) is the cloud management platform for AOS 1
 - Reporting: historical analytics, compliance reports, capacity planning
 
 **Central Architecture:**
-- Multi-tenant SaaS platform hosted on AWS
+- Multi-tenant SaaS platform (cloud edition)
 - APs and gateways establish outbound HTTPS connections to Central (no inbound firewall rules needed)
 - API-first design: all GUI operations available via REST API
 - Role-based access control (RBAC) for admin accounts
@@ -166,35 +166,22 @@ Wired client -> Switch port (tunneled node) -> GRE tunnel -> Gateway -> Role-bas
 - Gateway enforces same firewall policies as for wireless clients
 - Consistent policy across wired and wireless without per-VLAN ACLs on switches
 
-### Supported Switch Models
-- Aruba CX switches with AOS-CX firmware (6200, 6300, 6400, 8320, 8400 series)
-- Configuration via Central or switch CLI
-- Not supported on legacy ArubaOS switches (2930F/M, 3810M with ArubaOS-Switch firmware)
+### Switch Support
+- AOS-CX calls this user-based tunneling (UBT); ArubaOS-Switch calls it tunneled node
+- Configure via Central or switch CLI
+- Check the feature support matrix for the exact switch model and release
 
-## Aruba Central API Architecture
+## Central API Architecture
 
-### Authentication
-- OAuth2 token-based authentication
-- API Gateway provides rate limiting and token lifecycle management
-- Long-lived refresh tokens for automation scripts
-- Per-customer API rate limits (configurable via support)
+Two API generations exist. Confirm which one the account uses.
 
-### API Namespaces
+| | New Central | Classic Central |
+|---|---|---|
+| Authentication | HPE GreenLake client credentials; token from `https://sso.common.cloud.hpe.com/as/token.oauth2` | API gateway OAuth2 client, access and refresh tokens |
+| Base URL | Per cluster, e.g. `https://us4.api.central.arubanetworks.com` | Per cluster `apigw` hosts, e.g. `apigw-uswest4.central.arubanetworks.com` |
+| Paths | `network-monitoring/v1/...`, `network-config/...` | `/configuration/...`, `/firmware/v1/...`, `/rapids/v1/...`, `/auditlogs/v1/...` |
 
-| Namespace | Resources |
-|---|---|
-| /monitoring/v2/ | APs, clients, switches, gateways, alerts |
-| /configuration/v1/ | Device config, groups, templates, labels |
-| /firmware/v1/ | Firmware images, compliance, upgrade scheduling |
-| /rapids/v1/ | Rogue AP/client detection |
-| /analytics/v2/ | RF analytics, client analytics, application analytics |
-| /auditlogs/v1/ | Admin audit trail |
-| /msp/v1/ | Multi-tenant (MSP) management |
+Some `network-config` endpoints are still `v1alpha1`; expect changes. SDK and examples: `github.com/aruba/pycentral`, `github.com/aruba/central-python-workflows`.
 
 ### Webhook Integration
-Central supports webhooks for real-time event notification:
-- Device up/down events
-- Rogue AP detection
-- Authentication failures
-- Alert triggers
-- Configure via Central UI or API
+Central supports webhooks for event notification (device up/down, rogue AP, authentication failures, alerts). Configure via Central UI or API.

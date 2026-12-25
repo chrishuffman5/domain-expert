@@ -6,7 +6,19 @@ license: MIT
 
 # SONiC
 
-This skill covers SONiC (Software for Open Networking in the Cloud) across community and enterprise distributions. Areas of expertise include:
+This skill covers SONiC (Software for Open Networking in the Cloud) across community and enterprise distributions.
+
+## Current Release (as of December 2026)
+
+Community SONiC releases are `YYYYMM` branches of `sonic-net/sonic-buildimage`. **202605** is the newest release with published release notes (Debian 13 trixie, Linux 6.12, SAI 1.18.1, FRR 10.5.4). The **202611** branch exists but has no release notes yet; treat it as not released. Commercial distributions use their own version numbers.
+
+| Branch | Host Debian | FRR |
+|---|---|---|
+| 202505 | 12 (bookworm) | 10.3 |
+| 202511 | 13 (trixie); release notes list bookworm, so check containers | 10.4.1 |
+| 202605 | 13 (trixie) | 10.5.4 |
+
+Areas of expertise include:
 
 - Redis-centric architecture: CONFIG_DB, APP_DB, ASIC_DB, STATE_DB, pub/sub event model
 - SAI (Switch Abstraction Interface): Hardware abstraction, vendor libsai implementations, ASIC programming
@@ -14,10 +26,10 @@ This skill covers SONiC (Software for Open Networking in the Cloud) across commu
 - syncd: ASIC_DB to hardware bridge, vendor SAI library integration, ASIC notifications
 - FRRouting (FRR): BGP, OSPF, IS-IS, static routing, route redistribution, ECMP
 - ConfigDB and YANG models: config_db.json, sonic-cfggen, model-driven validation, gNMI/RESTCONF
-- CLI: Legacy show/config commands, KLISH (IOS-like CLI), sonic-cli
-- SONiC-DASH: SmartNIC/DPU offload, SAI-like APIs for VNET routing, NAT, LB
+- CLI: Click-based show/config commands, KLISH (IOS-like CLI, `sonic-cli`)
+- SONiC-DASH: DPU/SmartNIC offload of stateful cloud network services (VNET routing and related)
 - Whitebox hardware: OCP switches, ODM vendors (Dell, Edgecore, Celestica, Accton, UfiSpace)
-- Supported ASICs: Broadcom (Trident/Tomahawk), NVIDIA/Mellanox (Spectrum), Marvell, Intel Tofino
+- Supported ASICs: Broadcom, NVIDIA (Spectrum), Marvell (Prestera, Teralynx), Cisco, Centec and others
 - Automation: Ansible (network.sonic), Terraform, gNMI, RESTCONF
 
 ## How to Approach Tasks
@@ -80,7 +92,7 @@ STATE_DB (operational state feedback: link up/down, counters)
 | **CONFIG_DB** | Desired configuration | Operators, automation, CLI | SwSS daemons |
 | **APP_DB** | Application-derived state | FRR (routes), DHCP, LLDP daemons | orchagent |
 | **ASIC_DB** | Hardware programming requests | orchagent | syncd |
-| **STATE_DB** | Operational state | syncd, kernel drivers | CLI, monitoring |
+| **STATE_DB** | Operational state | SwSS, platform and system daemons | CLI, monitoring, daemons |
 | **COUNTERS_DB** | Port/queue statistics | syncd | CLI, telemetry |
 | **FLEX_COUNTER_DB** | Flexible counter configuration | CONFIG_DB triggers | syncd |
 
@@ -91,10 +103,10 @@ STATE_DB (operational state feedback: link up/down, counters)
 | **orchagent** | Main orchestrator; translates CONFIG_DB/APP_DB to ASIC_DB |
 | **syncd** | Programs ASIC hardware via vendor SAI library |
 | **bgpd (FRR)** | BGP routing protocol |
-| **zebra (FRR)** | Routing table manager; installs routes into kernel and APP_DB |
+| **zebra (FRR)** | Routing table manager; installs routes into the kernel and sends them to fpmsyncd (which writes APP_DB) |
 | **neighsyncd** | Synchronizes neighbor table (ARP/NDP) to ASIC |
 | **portsyncd** | Synchronizes port configuration to ASIC |
-| **intfsyncd** | Synchronizes interface IP addresses to ASIC |
+| **intfmgrd** | Applies interface and IP configuration from CONFIG_DB |
 | **teamd** | LAG/LACP management |
 | **lldpd** | LLDP neighbor discovery |
 
@@ -110,17 +122,18 @@ SAI is the critical hardware abstraction between SONiC and ASIC silicon:
 
 | Vendor | Silicon Families | Typical Use |
 |---|---|---|
-| **Broadcom** | Trident 2/3/4, Tomahawk 2/3/4, Jericho | DC leaf/spine, carrier |
-| **NVIDIA/Mellanox** | Spectrum 1/2/3/4 | DC fabric, AI/ML networking |
-| **Marvell** | Prestera (98CX), AlleyCat (98DX) | Enterprise, campus |
-| **Intel** | Tofino (P4-programmable) | Programmable forwarding |
-| **Innovium** | TERALYNX | High-performance DC |
+| **Broadcom** | Trident, Tomahawk, Jericho (DNX) | DC leaf/spine, carrier |
+| **NVIDIA** | Spectrum | DC fabric, AI/ML networking |
+| **Marvell** | Prestera; Teralynx (formerly Innovium) | Enterprise, campus, high-performance DC |
+| **Intel** | Tofino (P4) | Legacy only: the `barefoot` platform is in 202605 and earlier, absent from 202611 and master |
+
+Newer silicon generations depend on the branch and the vendor SAI; check the platform directory and the supported-devices list for the branch being deployed.
 
 ### SAI Feature Coverage
 
 Not all features are available on all ASICs. Key differences:
 
-- **VXLAN/EVPN** -- Broadcom Trident 3+ and Spectrum 2+ have mature support
+- **VXLAN/EVPN** -- Support and scale depend on the ASIC and vendor SAI; verify per platform
 - **PBR (Policy-Based Routing)** -- Varies by ASIC; check SAI capabilities
 - **ACL scale** -- TCAM size differs significantly between ASICs
 - **ECMP groups** -- Maximum ECMP paths differ by silicon
@@ -128,7 +141,7 @@ Not all features are available on all ASICs. Key differences:
 
 ## CLI
 
-### Legacy CLI (show/config)
+### show/config CLI
 
 ```bash
 # System information
@@ -154,15 +167,15 @@ show mac                             # MAC address table
 config interface ip add Ethernet0 192.168.1.1/24
 config interface startup Ethernet0
 config vlan add 100
-config vlan member add 100 Ethernet4
+config vlan member add -u 100 Ethernet4   # -u = untagged (default is tagged)
 config save                          # Persist to /etc/sonic/config_db.json
-config load /etc/sonic/config_db.json
-config reload                        # Reload config (service restart)
+config load /etc/sonic/config_db.json  # Merge the file into CONFIG_DB (no flush)
+config reload                        # Flush and reload config (service restart)
 ```
 
 ### KLISH CLI (sonic-cli)
 
-KLISH provides a familiar IOS-like hierarchical CLI:
+KLISH (`sonic-cli`, from sonic-mgmt-framework) is an IOS-like shell. The community CLI covers only part of the feature set (interfaces and IP addresses, IP ACLs, LLDP, MCLAG, system and platform show commands):
 
 ```
 sonic# configure terminal
@@ -170,11 +183,9 @@ sonic(config)# interface Ethernet 0
 sonic(conf-if-Ethernet0)# ip address 192.168.1.1/24
 sonic(conf-if-Ethernet0)# no shutdown
 sonic(conf-if-Ethernet0)# exit
-sonic(config)# router bgp 65001
-sonic(config-router-bgp)# neighbor 192.168.1.2 remote-as 65002
 ```
 
-Available in newer SONiC builds and enterprise distributions (Dell, Edgecore/STORDIS).
+Enterprise distributions can ship a much larger command set; use the distributor's reference. In community SONiC, configure BGP through CONFIG_DB or FRR `vtysh`.
 
 ## ConfigDB and YANG
 
@@ -185,6 +196,7 @@ All SONiC configuration is stored in `/etc/sonic/config_db.json`:
 ```json
 {
   "INTERFACE": {
+    "Ethernet0": {},
     "Ethernet0|192.168.1.1/24": {}
   },
   "VLAN": {
@@ -211,7 +223,7 @@ All SONiC configuration is stored in `/etc/sonic/config_db.json`:
 - SONiC maintains YANG data models for all features
 - Enable model-driven configuration validation
 - Support gNMI and RESTCONF management interfaces
-- `sonic-cfggen` converts between ConfigDB JSON and YANG representations
+- `sonic-cfggen` renders templates and reads or writes CONFIG_DB (it also accepts YANG-format JSON with `-Y`)
 
 ### gNMI / RESTCONF
 
@@ -221,12 +233,11 @@ All SONiC configuration is stored in `/etc/sonic/config_db.json`:
 
 ## SONiC-DASH
 
-DASH (Disaggregated API for SONiC Hosts) extends SAI to SmartNICs and DPUs:
+DASH (Disaggregated APIs for SONiC Hosts) extends SONiC and SAI to stateful services on DPUs, SmartNICs, smart switches and network appliances:
 
-- Defines SAI-like APIs for: VNET routing, NAT, load balancing, ACL, metering
-- Functions executed on programmable NICs (NVIDIA BlueField, etc.)
-- **Use cases**: Cloud-native LB offload, virtual network gateway offload, SDN data plane on host
-- Implemented by Microsoft Azure (SmartNICs for Azure SDN)
+- APIs and object models for cloud network services, starting with VNET-to-VNET routing
+- Deployment forms: NIC on a host, smart switch, disaggregated appliance
+- Originated around Azure SDN scenarios; check the `sonic-net/DASH` documentation for which services are specified and implemented
 
 ## Whitebox Hardware
 
@@ -235,7 +246,7 @@ DASH (Disaggregated API for SONiC Hosts) extends SAI to SmartNICs and DPUs:
 | Vendor | Series | Notes |
 |---|---|---|
 | **Dell** | S52xx, S54xx | Dell Enterprise SONiC available |
-| **Edgecore** | AS9516, AS7726, ECS4100 | STORDIS provides commercial support |
+| **Edgecore** | AS9516, AS7726 | STORDIS offers commercial SONiC support |
 | **Celestica** | DX010, DS4000 | OCP designs |
 | **UfiSpace** | S9600 | Carrier-grade |
 | **Supermicro** | SSE series | Enterprise focus |
@@ -245,15 +256,14 @@ DASH (Disaggregated API for SONiC Hosts) extends SAI to SmartNICs and DPUs:
 Several vendors offer commercially supported SONiC:
 
 - **Dell Enterprise SONiC** -- Dell-supported distribution for Dell switches
-- **STORDIS** -- Edgecore-backed commercial SONiC support
-- **Microsoft SONiC** -- Azure-internal distribution (not commercially sold)
-- **Alibaba SONiC** -- Large-scale production (100,000+ devices)
+- **STORDIS** -- Commercial SONiC support; SONiC Foundation General Member
+- Hyperscaler builds (for example Microsoft Azure's) are internal and not sold
 
 ## Common Pitfalls
 
 1. **Assuming all SAI features work on all ASICs** -- SAI feature coverage varies by vendor and silicon generation. Always verify feature support for your specific ASIC before deployment.
 
-2. **Editing config_db.json without config reload** -- Changes to the JSON file are not applied until `config reload` or `config load`. Direct Redis writes bypass validation.
+2. **Editing config_db.json without config reload** -- Changes to the JSON file are not applied until `config reload` or `config load` (`load` merges and does not remove deleted keys). Direct Redis writes bypass validation.
 
 3. **Ignoring FRR version** -- SONiC bundles a specific FRR version. BGP features (e.g., extended communities, flowspec) depend on the FRR version, not the SONiC version.
 
@@ -274,7 +284,7 @@ Cite and fetch only these domains for SONiC; anything else needs owner vetting.
 
 ## Post-Quantum Cryptography (PQC)
 
-As of 2026-12, SONiC has no project PQC statement located here; SSH and TLS follow the Debian base of the image (bookworm: OpenSSH 9.2 with the `sntrup761x25519` hybrid by default, OpenSSL 3.0 without ML-KEM; trixie: OpenSSH 10.0 `mlkem768x25519-sha256`, OpenSSL 3.5 `X25519MLKEM768`), and sonic-gnmi follows its Go toolchain.
+As of December 2026, no SONiC project PQC statement is located; SSH and TLS follow the Debian base of the image and container (bookworm: OpenSSH 9.2 with the `sntrup761x25519` hybrid by default, OpenSSL 3.0 without ML-KEM; trixie, the host base from 202511: OpenSSH 10.0 `mlkem768x25519-sha256`, OpenSSL 3.5 `X25519MLKEM768`), and sonic-gnmi follows its Go toolchain (1.26 on 202605).
 
 - Always check the base (`cat /etc/debian_version`, `openssl version`, `ssh -V`) and measure the gNMI handshake with `openssl s_client -groups X25519MLKEM768`; never assume a branch is PQ.
 - Never pin `KexAlgorithms` in sshd_config to a classical-only list, because that removes the default PQ hybrid.

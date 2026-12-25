@@ -23,7 +23,7 @@ Research note: 2026-12-05 re-check fetched Juniper's "Get Started with PQC" page
 | Quantum-safe IPsec VPN with RFC 8784 PPK | Junos OS 22.4R1+, SRX1500 and higher, vSRX3.0; needs the JUNOS ike and JUNOS Key Manager packages | Juniper Quantum-Safe IPsec VPN page |
 | PPK sources | Static key profile, or a quantum key manager profile following ETSI GS QKD 014 (KME over HTTPS with mutual TLS) | Same page |
 | ML-KEM / RFC 9370 additional key exchange in IKEv2 | Not mentioned on the page | [UNVERIFIED] |
-| SSH PQ KEX in `system services ssh key-exchange` | Hybrid Streamlined NTRU Prime 761 + X25519 documented; exact keyword, releases and platforms not stated on the page (see Feature Explorer); ML-KEM SSH KEX not mentioned [UNVERIFIED] | Juniper Get Started with PQC page |
+| SSH PQ KEX in `system services ssh key-exchange` | Hybrid Streamlined NTRU Prime 761 + X25519 documented; keyword `sntrup761x25519-sha512`, in the 25.4R1 and 26.2R1 configuration models (platforms: see Feature Explorer); no ML-KEM SSH KEX in those models | Juniper Get Started with PQC page; github.com/Juniper/yang |
 | TLS hybrid ML-KEM for gNMI/J-Web | Not stated; the PQC page lists OpenSSL 3.5 as a library but gives no TLS group config | [UNVERIFIED] |
 | PQC image signing | PQC-signed Junos OS and Junos OS Evolved images, stated to comply with CNSA 2.0; signature algorithm and releases not named | Juniper Get Started with PQC page |
 | Junos EVO (Linux-based) PQC | Not confirmed; EVO's OpenSSH/OpenSSL versions decide SSH/TLS | [UNVERIFIED] |
@@ -51,8 +51,8 @@ set security ike gateway GW-REMOTE ppk-profile QKD-KM
 
 ### SSH
 
-- Inspect the server offer first (see Verification). If your Junos release lists a PQ hybrid in `set system services ssh key-exchange ?`, put it first and keep a classical fallback; never pin a classical-only `key-exchange` list taken from old hardening guides. [UNVERIFIED: PQ option names in Junos]
-- Until Junos offers a PQ KEX, manage through a PQ-capable jump host (OpenSSH 10.0 defaults to `mlkem768x25519-sha256`) on the out-of-band network.
+- Inspect the server offer first (see Verification). If your release lists `sntrup761x25519-sha512` in `set system services ssh key-exchange ?`, put it first and keep a classical fallback; never pin a classical-only `key-exchange` list taken from old hardening guides.
+- On releases without a PQ KEX, manage through a PQ-capable jump host (OpenSSH 10.0 defaults to `mlkem768x25519-sha256`) on the out-of-band network.
 
 ### MACsec
 

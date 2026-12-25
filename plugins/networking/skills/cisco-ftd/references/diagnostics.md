@@ -33,7 +33,7 @@ show xlate                      # NAT translation table
 show xlate count                # NAT translation count
 ```
 
-**Connection flags**: A=awaiting ACK, B=half-open, U=UDP, f=FIN wait, R=reset
+**Connection flags**: read the legend printed by `show conn detail`; do not decode flag letters from memory.
 
 ## ASP Drop Analysis (LINA)
 Critical for diagnosing why packets are dropped:

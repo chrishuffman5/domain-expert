@@ -11,7 +11,7 @@
 
 ## Transport encryption
 
-- **SSH** (CLI, SCP, Ansible): OpenSSH from the Debian base. Bookworm: OpenSSH 9.2p1 / OpenSSL 3.0. Trixie: OpenSSH 10.0p1 / OpenSSL 3.5 (from the `debian` skill).
+- **SSH** (CLI, SCP, Ansible): OpenSSH from the Debian base of the host. Bookworm (202505): OpenSSH 9.2p1 / OpenSSL 3.0. Trixie (202511 and later): OpenSSH 10.0p1 / OpenSSL 3.5. Containers can differ from the host (202511 release notes list bookworm).
 - **gNMI / gNOI** (sonic-gnmi) and **RESTCONF** (mgmt-framework): TLS from Go crypto/tls; prefer mutual TLS, management VRF only.
 - **MACsec**: wpa_supplicant MKA with static CAK; use a 256-bit XPN cipher suite on DCI links.
 - **Image download**: `sonic-installer install <url>` and ONIE over HTTP or HTTPS; always use HTTPS from an internal repository and check hashes.
@@ -34,11 +34,11 @@
 
 ## Verification gaps
 
-- Debian release per SONiC release branch: not stated in the sonic-buildimage README (2026-12-05).
 - At-rest protection of ConfigDB secrets, secure boot and image signing: not stated in the README.
-- Go toolchain used for sonic-gnmi on each branch: not checked.
+- Go toolchain: the branch build pins Go 1.24.4 (202511) and 1.26 (202605) in `rules/sonic-fips.mk`; confirm the running gNMI binary with a handshake.
 
 ## Sources
 
-- https://github.com/sonic-net/sonic-buildimage (README; fetched 2026-12-05)
+- https://github.com/sonic-net/sonic-buildimage (README; fetched 2026-12-05; `build_debian.sh`, `slave.mk`, `rules/sonic-fips.mk` per branch, checked 2026-12-25)
+- https://github.com/sonic-net/SONiC/tree/master/doc/release-notes (checked 2026-12-25)
 - https://www.debian.org/releases/stable/release-notes/whats-new.html (Debian base OS; fetched 2026-12-04 by the `debian` skill pass)

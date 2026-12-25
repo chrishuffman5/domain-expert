@@ -31,15 +31,15 @@
 │  rpd │ mgd │ chassisd │ (microservices)      │
 │  each runs as independent Linux process      │
 ├──────────────────────────────────────────────┤
-│     Linux Kernel (Ubuntu-based)              │
+│     Linux Kernel                             │
 ├──────────────────────────────────────────────┤
 │     ASICs (data plane)                       │
 └──────────────────────────────────────────────┘
 ```
 
 - Microservices architecture: process crashes isolated, not system-wide
-- Full ISSU support; higher resiliency
-- Platforms: QFX5220, QFX5240, PTX10000 series, ACX7000 series
+- ISSU support depends on platform and release; higher resiliency from process isolation
+- Platforms: QFX5130, QFX5220, QFX5230, QFX5240, QFX5241, QFX5700, PTX10000 series, ACX7000 series
 - Same CLI surface, configuration hierarchy, and commit model as classic Junos
 - Third-party container hosting via Docker/LXC
 
@@ -101,8 +101,9 @@ MPC line cards with 100/400 GbE. Full Internet routing tables, MPLS, SR-MPLS, SR
 | Model | Ports | Junos Version | Role |
 |---|---|---|---|
 | QFX5110/5120 | 10/25/100 GbE | Classic | ToR leaf |
-| QFX5220 | 100/400 GbE | Evolved | Leaf/spine |
-| QFX5240 | 400 GbE | Evolved | Leaf/spine |
+| QFX5130/5700 | 100/400 GbE | Evolved | Leaf/spine |
+| QFX5220/5230 | 100/400 GbE | Evolved | IP forwarder/spine |
+| QFX5240/5241 | High-density 400/800 GbE | Evolved | Leaf/spine, AI fabrics |
 | QFX10002 | Modular 100/400 GbE | Classic | Spine/core |
 | QFX10008/10016 | Modular | Classic | Large spine |
 
@@ -185,7 +186,7 @@ PE-CE protocols supported: BGP, OSPF, Static, RIP, IS-IS.
 - **VLAN-Aware**: single EVPN instance handles multiple VLANs; one RD/RT for the entire bundle; Apstra default
 - **VLAN-Based**: one EVPN instance per VLAN; finer-grained control; more operational overhead
 
-## Apstra 6.0 (Intent-Based DC Fabric)
+## Apstra Data Center Director (Intent-Based DC Fabric)
 
 ### Architecture
 
@@ -200,9 +201,17 @@ PE-CE protocols supported: BGP, OSPF, Static, RIP, IS-IS.
 3. Push configs via NETCONF or gNMI
 4. Continuous telemetry-driven validation: running state vs intent
 
-### Vendor Support
+### Qualified Network OS Versions (Apstra 6.1, data center reference design)
 
-Junos OS/EVO (QFX5100-5240, QFX10000, EX4400), Arista EOS, Cisco NX-OS, SONiC (Dell, Edgecore).
+| NOS | Qualified versions |
+|---|---|
+| Junos OS | 22.2R3, 22.4R3, 23.4R2-S5 |
+| Junos OS Evolved | 22.2R3, 22.4R3, 23.4R2-S5; 23.4X100-D20/D40 for AI clusters |
+| Arista EOS | 4.28.7.1M, 4.30.3M, 4.33.4M |
+| Cisco NX-OS | 10.2(6), 10.3(4a), 10.4(4) |
+| SONiC (Dell, Edgecore) | 4.2.3, 4.4.2, 4.5.1 (from 6.1.2) |
+
+Device models and roles are restricted per release. A newer Junos release is not Apstra-qualified just because it exists; check the list before upgrading switches: https://www.juniper.net/documentation/us/en/software/apstra6.1/apstra-user-guide/topics/topic-map/devices-qualified.html
 
 ### Device Roles
 
@@ -213,13 +222,6 @@ Junos OS/EVO (QFX5100-5240, QFX10000, EX4400), Arista EOS, Cisco NX-OS, SONiC (D
 ### Apstra Probes (Analytics)
 
 Pre-built probes: BGP session state, EVPN Type-3 route validation, interface utilization anomaly, MTU mismatch, hardware health (CPU, memory, temperature). Streaming telemetry pipeline raises anomalies in dashboard.
-
-### Apstra 6.0 Features
-
-- Qualified support for Junos EVO 24.2R2 and 24.4R2
-- Enhanced blueprint diff views for change management
-- Improved multi-vendor interoperability
-- gNMI telemetry extended to additional platforms
 
 ## Mist Integration (Wired Assurance)
 
@@ -246,4 +248,4 @@ Juniper's official Python library:
 
 ### gNMI
 
-gRPC Network Management Interface for streaming telemetry. Supported on Junos EVO platforms. Get, Set, Subscribe operations. OpenConfig path support.
+gRPC Network Management Interface for streaming telemetry. Platform support varies; check Feature Explorer. Get, Set, Subscribe operations. OpenConfig path support.

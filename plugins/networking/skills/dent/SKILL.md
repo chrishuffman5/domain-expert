@@ -6,13 +6,19 @@ license: MIT
 
 # DENT (DentOS)
 
-This skill covers DENT (DentOS), the Linux Foundation open-source NOS for distributed enterprise edge and retail networking. Current version: DentOS 3.0 "Cynthia". Areas of expertise include:
+This skill covers DENT (DentOS), the Linux Foundation open-source NOS for distributed enterprise edge and retail networking.
+
+## Current Release (as of December 2026)
+
+The latest release is **DentOS 3.2 "Cynthia"** (October 2023), built on a Debian 10 (buster) base. Debian ended long-term support for buster on 30 June 2024, so plan for base-OS patching risk. **DENT 4.0** is announced (Debian 12, in-kernel PoE, VXLAN, PoE++, among others) but not released. Check project activity before committing to a new deployment.
+
+Areas of expertise include:
 
 - Linux switchdev driver model: Kernel-native hardware offload, ip/bridge/tc tooling
 - PoE/PoE+ management: Power over Ethernet for cameras, APs, VoIP phones, sensors
 - FRRouting (FRR): BGP, OSPF for branch uplinks and WAN connectivity
 - Standard Linux networking: iproute2, bridge, tc, netfilter, iptables
-- NETCONF/RESTCONF and YANG models for programmatic management (DentOS 3.0)
+- 802.1X and MAC authentication, ACL/QoS with `tc`, IGMP snooping, VRF, VRRP, LACP, LLDP, RSTP
 - Amazon Just Walk Out Technology infrastructure
 - Enterprise edge, retail, and branch use cases
 
@@ -23,7 +29,7 @@ This skill covers DENT (DentOS), the Linux Foundation open-source NOS for distri
    - **Configuration** -- Standard Linux networking commands (ip, bridge, tc)
    - **PoE management** -- Power budget, port priority, device power classification
    - **Routing** -- FRR configuration for branch uplinks (BGP, OSPF)
-   - **Automation** -- NETCONF/YANG, Ansible, standard Linux automation
+   - **Automation** -- Ansible and standard Linux automation over SSH
    - **Use case design** -- Retail, warehouse, branch, campus edge deployment
 
 2. **Understand the switchdev difference** -- DENT uses the Linux kernel switchdev driver model, not SAI. This means Linux's own routing table is the source of truth, and standard Linux tools work directly. Hardware acceleration is transparent.
@@ -94,8 +100,18 @@ PoE/PoE+ is critical for DENT's target deployments:
 - **Port power control** -- Enable/disable PoE per port
 - **Power budget** -- Monitor total switch power budget and per-port consumption
 - **Priority** -- Set port priority for power allocation when budget is constrained
-- **Device classification** -- IEEE 802.3af (15.4W), 802.3at (30W), 802.3bt (60/90W)
+- **Standards** -- IEEE 802.3af (15.4W) and 802.3at (30W) per port. PoE++ is a DENT 4.0 roadmap item, so do not plan on 802.3bt with 3.x
 - **Use cases**: IP cameras, wireless APs, VoIP phones, IoT sensors, entry/exit gates
+
+The `poed` agent manages PoE and `poecli` is its CLI (persistent config in `/etc/poe_agent/poe_perm_cfg.json`):
+
+```bash
+poecli show -a                      # Port, system and mask information
+poecli show -p 1-4 -j               # Selected ports, JSON
+poecli set -p 1 -e 1                # Enable PoE on port 1 (-e 0 disables)
+poecli set -p 1,2 -e 1 -l 1         # Priority: 1=critical, 2=high, 3=low
+systemctl restart poed
+```
 
 ### NAT
 
@@ -117,11 +133,9 @@ router bgp 65500
     network 192.168.0.0/16
 ```
 
-### Network Management (DentOS 3.0)
+### Network Management
 
-- **YANG models** -- Data models for programmatic configuration
-- **NETCONF/RESTCONF** -- Model-driven management interfaces
-- **Rapid release cycle** -- Faster security patches and feature updates
+Manage DentOS with standard Linux tooling over SSH. `tc` rules need the documented persistence mechanism to survive reboot. DENT's documentation does not describe NETCONF, RESTCONF or a YANG management interface; open config support is listed as future work.
 
 ## Target Use Cases
 
@@ -136,12 +150,11 @@ DENT targets environments where SONiC is over-engineered and proprietary NOS is 
 
 ### Amazon Just Walk Out
 
-Amazon uses DentOS for cashierless retail (Just Walk Out Technology):
+DENT platforms and software power networking for Amazon's Just Walk Out Technology (checkout-free retail):
 
-- Connects thousands of edge devices: cameras, weight sensors, entry/exit gates, access points
-- Deployed across Amazon Go stores and partner retail locations
-- Demonstrates production readiness for high-density PoE branch networking
-- Amazon is a DENT founding member and primary industrial driver
+- Connects cameras, sensors, entry/exit gates and access points
+- Demonstrates high-density PoE edge networking in production
+- Amazon is a DENT Premier Member
 
 ## Common Pitfalls
 
@@ -149,7 +162,7 @@ Amazon uses DentOS for cashierless retail (Just Walk Out Technology):
 
 2. **Expecting vendor CLI** -- DENT uses standard Linux tools (ip, bridge, tc), not Cisco-like CLI. Teams must be comfortable with Linux networking.
 
-3. **Ignoring PoE budget** -- PoE switches have finite power budgets. Plan total power consumption before deploying high-power devices (802.3bt cameras, multi-radio APs).
+3. **Ignoring PoE budget** -- PoE switches have finite power budgets. Plan total power consumption before deploying high-power devices (PTZ cameras, multi-radio APs).
 
 4. **Not verifying hardware offload** -- Check `ip route show` for the "offload" flag. Routes without this flag are forwarded in software (slower, higher CPU).
 
@@ -159,15 +172,15 @@ Amazon uses DentOS for cashierless retail (Just Walk Out Technology):
 Cite and fetch only these domains for DENT; anything else needs owner vetting.
 - Vendor: DENT project (Linux Foundation)
 - Domains: `dent.dev`, `docs.dent.dev`
-- Key pages: https://docs.dent.dev/, https://docs.dent.dev/PlatformConfigurations/IEEE802.1xPortBasedAuthentication.html
+- Key pages: https://docs.dent.dev/, https://docs.dent.dev/PlatformConfigurations/POEManagement.html, https://docs.dent.dev/PlatformConfigurations/IEEE802.1xPortBasedAuthentication.html, https://dent.dev/category/announcements/
 
 ## Post-Quantum Cryptography (PQC)
 
-As of 2026-12, no DENT project PQC statement was located; DentOS inherits SSH and TLS from the OpenSSH/OpenSSL packages in its Linux base, so PQ key exchange is decided by those versions (OpenSSH 9.0+ defaults to the `sntrup761x25519` hybrid and 10.0+ to `mlkem768x25519-sha256`; ML-KEM TLS needs OpenSSL 3.5+).
+As of December 2026, no DENT project PQC statement was located; DentOS inherits SSH and TLS from the OpenSSH/OpenSSL packages in its Linux base, so PQ key exchange is decided by those versions (OpenSSH 9.0+ defaults to the `sntrup761x25519` hybrid and 10.0+ to `mlkem768x25519-sha256`; ML-KEM TLS needs OpenSSL 3.5+).
 
-- Always check the base on the box (`ssh -V`, `openssl version`, `sshd -T | grep -i kexalgorithms`) and measure from a client with `ssh -vv` and `openssl s_client -groups X25519MLKEM768` against NETCONF/RESTCONF endpoints.
+- Always check the base on the box (`ssh -V`, `openssl version`, `sshd -T | grep -i kexalgorithms`) and measure from a client with `ssh -vv` (and `openssl s_client -groups X25519MLKEM768` against any TLS service you add).
 - Never pin `KexAlgorithms` to a classical-only list, because that removes the default PQ hybrid.
-- Always keep management (SSH, NETCONF/RESTCONF) on a management network behind a PQ-capable jump host, and carry branch-to-site traffic over PQ-capable IPsec (see the `ipsec` skill).
+- Always keep management (SSH and any added API) on a management network behind a PQ-capable jump host, and carry branch-to-site traffic over PQ-capable IPsec (see the `ipsec` skill).
 - Routing protocol authentication in FRR (MD5, HMAC keychains) is symmetric and not exposed to Shor's algorithm; no change is needed beyond strong keys.
 
 Read `references/encryption.md` for storage and transport encryption, PQ status (Debian base inheritance), actions and sources.

@@ -6,7 +6,6 @@
 
 - Pre-register switch serial numbers in Aruba Central before powering on
 - Switches auto-claim at boot using factory-default cloud redirect
-- Configure DHCP option 60 (vendor class "ArubaInstantAP") for PXE-like discovery
 - Use site assignments for geographic grouping and template inheritance
 
 ### Template Groups
@@ -34,7 +33,7 @@
 
 ### Development
 
-- Start with pre-built agents from Aruba Developer Hub before writing custom scripts
+- Start with the recommended scripts in `github.com/aruba/nae-scripts` before writing custom ones
 - Test agents on lab switches before deploying to production
 - Use parameters for configurable thresholds (avoid hardcoded values)
 - Keep monitoring periods reasonable (30+ seconds for counter-based monitors)
@@ -42,9 +41,9 @@
 ### Resource Management
 
 - NAE agents share switch CPU/memory -- limit concurrent active agents
-- Recommended: no more than 10 active agents per switch
+- Check the platform's documented agent limits before adding agents
 - Avoid sub-10-second polling intervals for counter-based monitors
-- Use `show nae agents` to monitor agent CPU/memory consumption
+- Watch agent status and resource use in the Web UI
 
 ### Alerting
 
@@ -53,17 +52,18 @@
 - Chain alerts: use ActionCLI to collect diagnostic data when anomaly detected
 - Example: BGP down alert triggers `show bgp summary` capture for later analysis
 
-### Recommended Built-in Agents
+### Recommended Scripts
 
-| Agent | Use Case | Platform |
-|---|---|---|
-| BGP Session Monitor | Peer state change alerting | CX 6200+ |
-| OSPF Neighbor Flap | Adjacency stability | CX 6200+ |
-| PoE Power Budget | Power capacity warnings | CX 6100/6200 |
-| STP Topology Change | STP instability detection | All |
-| MAC Table Exhaustion | Table capacity warnings | All |
-| COPP Drop Monitor | Control plane overload | CX 6200+ |
-| Interface Error Rate | Physical layer issues | All |
+| Script | Use Case |
+|---|---|
+| `copp` | Control plane overload |
+| `evpn_vxlan_health` | EVPN-VXLAN fabric state |
+| `vsx_health_monitor` / `vsf_health_monitor` | HA / stack health |
+| `lag_health_monitor` | LAG state changes |
+| `mac_count_monitor` | Table growth |
+| `tcam_resource_utilization_monitor` | Hardware resource exhaustion |
+
+Each script lists its supported platforms and minimum AOS-CX version.
 
 ## VSX Design
 
@@ -122,7 +122,7 @@ aaa server-group radius CLEARPASS
 
 - 802.1X first (strongest: certificate/EAP-TLS or credentials/PEAP)
 - MAC-Auth fallback for devices without supplicant (printers, IP phones, IoT)
-- Configure concurrent authentication for mixed environments (10.15+)
+- Check the platform's port access guide for concurrent 802.1X and MAC-Auth options in mixed environments
 
 ### Dynamic VLAN Assignment
 
@@ -248,21 +248,16 @@ logging facility local7
 
 1. `show version` -- current version and platform
 2. `show system` -- hardware health
-3. `checkpoint create pre-upgrade` -- save rollback point
+3. `copy running-config checkpoint pre-upgrade` -- save rollback point
 4. Review release notes for target version
 5. Verify Central compatibility (if managed)
 
 ### Upgrade Steps
 
+Upload the image to the primary or secondary partition (Central, Web UI, or the Ansible firmware modules), keeping the running image in the other partition.
+
 ```bash
-# Copy image
-copy scp://user@server/AOS-CX_10.15.bin flash:
-
-# Boot from new image
-boot set-default primary flash:AOS-CX_10.15.bin
-
-# Reboot
-boot system
+boot system secondary                     # Reboot into the partition holding the new image
 ```
 
 ### Post-Upgrade
@@ -270,16 +265,14 @@ boot system
 ```bash
 show version                              # Confirm target version
 show system                               # Hardware health
-show vsx status                           # VSX peer state
-show bgp summary                          # BGP sessions
-show evpn summary                         # EVPN state
-show nae agents                           # NAE agent health
+show vsx brief                            # VSX peer state
+show bgp all-vrf all summary              # BGP sessions
+show evpn evi summary                     # EVPN state
 ```
 
 ### Rollback
 
 ```bash
 checkpoint rollback pre-upgrade           # revert configuration
-boot set-default primary flash:AOS-CX_10.14.bin  # revert image
-boot system
+boot system primary                       # boot the partition holding the previous image
 ```
