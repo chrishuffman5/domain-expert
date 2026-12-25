@@ -6,9 +6,9 @@
 
 - Native, per database file: `ATTACH 'file.duckdb' AS db (ENCRYPTION_KEY '...')`.
 - **AES-256-GCM default** (authenticated), CBC or CTR selectable. The only engine in this plugin whose documented default is an authenticated mode.
-- Covers the main database file, WAL and temporary files.
+- Covers the main database file and WAL. Temporary files: the `ATTACH` page says they are covered, but the `temp_file_encryption` setting defaults to `false`, so set it to `true` explicitly.
 - Key is supplied at attach time; key derivation is not documented. Never embed the key in SQL scripts checked into source control; pass it from a secret store.
-- Crypto: built-in mbedTLS, or OpenSSL through `httpfs` (faster). Load `httpfs` for large encrypted databases.
+- Crypto: built-in mbedTLS, or OpenSSL through `httpfs`. **Writing requires `httpfs`:** in 1.4.5, 1.5.6, 2.0.0 and 2.0.1 the built-in module is read-only and a read-write `ATTACH` fails without it (run on 2026-12-25; the docs only say `httpfs` is faster).
 - Encryption arrived in 1.4; versions before 1.4 cannot open or create encrypted files.
 
 ## Transport encryption

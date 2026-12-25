@@ -4,6 +4,9 @@
 
   {"id": "duckdb-pos", "skill": "duckdb", "prompt": "Can I point Tableau at a folder of Parquet files through DuckDB instead of standing up a warehouse for this analyst team?", "should_trigger": true},
   {"id": "duckdb-neg", "skill": "duckdb", "prompt": "What DuckDB extension do I need to read directly from an S3 bucket, and how do I configure httpfs credentials?", "should_trigger": false},
+  {"id": "duckdb-sql-pos", "skill": "duckdb", "prompt": "I have about 200 Parquet files of clickstream in a folder. How do I get weekly retention cohorts out of them with DuckDB?", "should_trigger": true},
+  {"id": "duckdb-agent-pos", "skill": "duckdb", "prompt": "The repo has a Streamlit dashboard querying DuckDB on every filter change and pages take 20s; I should decide which summary tables to precompute for it.", "should_trigger": true},
+  {"id": "duckdb-bi-choice-neg", "skill": "duckdb", "prompt": "We are choosing between Tableau, Superset and Metabase for the sales team, and the data lives in a DuckDB file. Which one makes sense?", "should_trigger": false},
 
   {"id": "grafana-pos", "skill": "grafana", "prompt": "I need to build a Grafana dashboard with a variable-driven panel and set up an alert rule that pages on threshold breach.", "should_trigger": true},
   {"id": "grafana-neg", "skill": "grafana", "prompt": "What's the right SLO error-budget alerting philosophy for our on-call rotation across the whole observability stack?", "should_trigger": false},
