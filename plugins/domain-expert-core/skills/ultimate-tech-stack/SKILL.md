@@ -71,7 +71,7 @@ The table below is a starting hypothesis, not a deployment certification. A cand
 | Mail | Postfix as internal relay | Managed delivery for internet reputation/abuse handling | Authenticated relay, TLS, SPF/DKIM/DMARC, no open relay |
 | Cloud | No universal provider default | Select by threat model, jurisdiction, service controls, and team skill | Treat provider choice and shared-responsibility controls as architecture decisions |
 
-Catalog gaps are explicit: Forgejo, Woodpecker, Caddy, OpenBao, OpenZFS, restic, BorgBackup, OpenStack, and Apache CloudStack may not yet have dedicated domain skills. Their absence from the catalog is not a security or license verdict; route implementation details through the closest overview skill and flag the gap.
+Catalog gaps are explicit: Forgejo, Woodpecker, OpenBao, OpenZFS, restic, BorgBackup, OpenStack, Apache CloudStack, and the supply-chain tools below (except Semgrep and ZAP) have no dedicated domain skill. Their absence from the catalog is not a security or license verdict; route implementation details through the closest overview skill and flag the gap.
 
 ## Minimum Viable Secure Stack
 
@@ -108,7 +108,7 @@ Django core does not provide MFA or login throttling. Select and verify maintain
 
 For multi-tenant systems, choose and document the isolation model—separate database, schema, or rigorously enforced row scope—before schema design. Centralize tenant context, deny unscoped access, and add negative cross-tenant tests for HTTP handlers, ORM queries, background jobs, caches, search, exports, support tools, and administrator paths.
 
-FastAPI remains the default for focused API and AI/ML services. Define authentication and authorization architecture explicitly; generated OpenAPI is not an access-control system. Next.js remains a qualified frontend choice, not the universal application baseline. Self-host it in a minimal container and follow its security advisories like any other internet-facing server.
+FastAPI remains the default for focused API and AI/ML services. Define authentication and authorization architecture explicitly; generated OpenAPI is not an access-control system. Next.js remains a qualified frontend choice, not the universal application baseline. Self-host it in a minimal container and follow its security advisories like any other internet-facing server. Pick the htmx major version deliberately: 4.x changes defaults that 2.x code relies on.
 
 Use established team skill as a security input: a well-supported Spring Boot or ASP.NET Core team can be safer than a first-time Django team. Route a language-estate override to `architecture-consultant` rather than forcing consistency with this table.
 
@@ -162,7 +162,7 @@ Use Istio only when written mTLS/traffic-policy requirements justify a mesh. Lin
 
 ### CI/CD is an untrusted-code boundary
 
-Prefer an already trusted Git/CI service for a small team; operating source control plus hostile-code runners is a substantial security commitment. Forgejo is the preferred fully open-source self-hosted option when residency, control, or an existing operations team justifies that commitment because its branch protection can require a specific number of pull-request approvals. Pair it with Woodpecker CI only after hardening its permissive edges: require approval for every untrusted pull request, allowlist clone/plugins by immutable digest, provide no secrets to untrusted events, disable privileged/trusted repositories by default, and place agents in disposable VMs or equivalently isolated workers with no production network or credentials. Enable and verify TLS for server-agent gRPC (`WOODPECKER_GRPC_SECURE=true`, `WOODPECKER_GRPC_VERIFY=true`), issue a unique token per agent rather than a system-wide token, and disable user agent registration unless explicitly required.
+Prefer an already trusted Git/CI service for a small team; operating source control plus hostile-code runners is a substantial security commitment. Forgejo is the preferred fully open-source self-hosted option when residency, control, or an existing operations team justifies that commitment because its branch protection can require a specific number of pull-request approvals. Pair it with Woodpecker CI only after hardening its permissive edges: require approval for every untrusted pull request, allowlist clone/plugins by immutable digest, provide no secrets to untrusted events, disable privileged/trusted repositories by default, and place agents in disposable VMs or equivalently isolated workers with no production network or credentials. The Woodpecker server serves agent gRPC without TLS, so put a TLS proxy in front of it, set `WOODPECKER_GRPC_SECURE=true` and `WOODPECKER_GRPC_VERIFY=true` on the agents, issue a unique token per agent rather than a system-wide token, and set `WOODPECKER_DISABLE_USER_AGENT_REGISTRATION=true` unless users must add agents.
 
 GitLab CE is a conditional open-core alternative when its integration and existing operational maturity win. GitLab Free approvals are optional and do not prevent an unapproved merge; required approval rules and important audit capabilities are paid-tier boundaries. Do not claim CE enforces review. Add an independently enforced approval/promotion control and external audit trail, or record the paid/managed edition as a security exception.
 
@@ -188,7 +188,7 @@ Keep security audit events distinct from debug telemetry. Send identity, privile
 
 Framework sessions are safer than introducing an identity platform the team cannot operate for a single application. Keycloak becomes the default identity provider when centralized OIDC/OAuth2/SAML, federation, multiple clients, or delegated administration is required. Separate administrator accounts, require MFA, restrict redirect URIs, rotate signing keys deliberately, and design for outage/recovery.
 
-Use **sops + age** for encrypted deployment configuration. Choose **OpenBao** for dynamic credentials, leases, PKI, audit devices, and a high-assurance open-governance secrets service. Choose **Infisical** when a smaller team needs a simpler UI/workflow and its MIT-licensed core provides every required production control; explicitly inventory features under its proprietary `ee` tree before adoption. Do not call an open-core boundary “fully open source.”
+Use **sops + age** for encrypted deployment configuration, with post-quantum hybrid recipients (`age1pq1...`, SOPS 3.12 and age 1.3 or later) for new keys. Choose **OpenBao** for dynamic credentials, leases, PKI, audit devices, and a high-assurance open-governance secrets service. Choose **Infisical** when a smaller team needs a simpler UI/workflow and its MIT-licensed core provides every required production control; explicitly inventory features under its proprietary `ee` tree before adoption. Self-hosted audit logs need a paid license, so the MIT core alone fails the Detection and response gate unless another control records secret access. Do not call an open-core boundary “fully open source.”
 
 Do not prescribe database transparent encryption universally. Classify the data and threat first, then choose filesystem/volume, database, column, or application-layer protection. For `age`, backup, signing, TLS, and application encryption keys, document custodians, authorized decryption locations, separation from ciphertext, rotation/revocation triggers, escrow/recovery, and the test proving old data remains recoverable when intended.
 
@@ -199,15 +199,17 @@ Use controls as pipeline gates, not as a pile of dashboards:
 | Control | Open-source default | Minimum policy |
 |---|---|---|
 | Dependency updates | Renovate | Small reviewed updates; urgent security path; lockfiles required |
-| Secret detection | Gitleaks | Pre-commit plus CI; revoke leaked credentials, never merely delete them |
-| Vulnerability/misconfiguration scan | Trivy | Scan source, IaC, image, and SBOM; defined severity/exception SLA |
+| Secret detection | Gitleaks (security patches only; evaluate its successor Betterleaks once v2 is stable) | Pre-commit plus CI; revoke leaked credentials, never merely delete them |
+| Vulnerability/misconfiguration scan | Trivy, pinned by digest or full commit SHA | Scan source, IaC, image, and SBOM; defined severity/exception SLA; no deploy secrets in the scan job |
 | SBOM generation | Syft or an ecosystem-native generator | Emit CycloneDX or SPDX per release; attest, retain, and link to artifact digest |
 | Dependency risk inventory | Dependency-Track | Track exploitable exposure and remediation ownership |
 | Signing and provenance | Sigstore Cosign | Verify at promotion/deploy; protect signing identity and transparency evidence |
 | Repository posture | OpenSSF Scorecard | Investigate high-signal failures; do not use one aggregate score as proof |
 | Kubernetes admission (only when Kubernetes is selected) | Kyverno | Enforce trusted registries/signatures and restricted workload settings |
 
-Add Semgrep CE for SAST and OWASP ZAP for DAST where applicable. Falco, Wazuh, and Suricata are detection options after prevention, logs, owners, and response procedures exist. Detection without someone authorized and prepared to respond is theater.
+Scanners run inside the pipeline, so treat them as attack surface. In March 2026 attackers published malicious Trivy builds (v0.69.4, and Docker Hub images v0.69.5 and v0.69.6) and replaced the tags of `trivy-action` and `setup-trivy` (CVE-2026-33634). Pin every CI action to a full commit SHA, never use `latest`, and rotate every secret a compromised job could read.
+
+Add Semgrep CE for SAST and ZAP (by Checkmarx, no longer an OWASP project) for DAST where applicable. Semgrep CE analyzes one function at a time; cross-function and cross-file analysis are paid features. Falco, Wazuh, and Suricata are detection options after prevention, logs, owners, and response procedures exist. Detection without someone authorized and prepared to respond is theater.
 
 **Deeper:** `security:keycloak`, `security:infisical`, `security:sops`, `security:cert-manager`, `security:semgrep`, `security:zap`, `security:falco`, `security:wazuh`, `security:suricata`.
 
@@ -219,7 +221,7 @@ Caddy is the ordinary application-edge default because automatic HTTPS and safe 
 
 Default-deny at every meaningful boundary. WireGuard is the remote/site tunnel default; CoreDNS is the cluster DNS default; NetBox is the source-of-truth option for a network estate. DNS, VPN, and firewall control planes require separate administrative access and configuration backup.
 
-**Deeper:** `networking:nginx`, `networking:haproxy`, `networking:envoy`, `networking:coredns`, `networking:wireguard`, `networking:opnsense`, `networking:netbox`.
+**Deeper:** `networking:caddy`, `networking:nginx`, `networking:haproxy`, `networking:envoy`, `networking:coredns`, `networking:wireguard`, `networking:opnsense`, `networking:netbox`.
 
 ### Storage and backup
 
@@ -231,7 +233,7 @@ Use Ceph only for multi-node block/file/object requirements, hardware sized for 
 
 ### OS, virtualization, mail, and cloud
 
-- **Ubuntu Server LTS:** install minimally and verify which repositories receive the required security coverage. The standard five-year guarantee is not equivalent across every package; use `ubuntu-security-status` and decide whether Ubuntu Pro or a different package source is required.
+- **Ubuntu Server LTS:** install minimally and verify which repositories receive the required security coverage. The standard five-year maintenance covers the Main repository only; Universe packages need Ubuntu Pro. Run `pro security-status` and decide whether Ubuntu Pro or a different package source is required.
 - **Proxmox VE:** use for a staffed on-prem virtualization platform, not as an automatic application dependency. Separate management, storage, tenant, and backup networks; require MFA and tested cluster/backup recovery.
 - **Postfix:** prefer an authenticated internal relay. Internet delivery security includes abuse handling and reputation as well as SPF, DKIM, DMARC, TLS, queue controls, and bounce processing; a managed delivery exception can be safer.
 - **Cloud:** there is no universal provider default. OpenStack and Apache CloudStack are qualifying open-source private-IaaS options, but operating a cloud is not automatically safer than consuming one. Containers, OpenTofu, and open formats improve portability only at chosen layers; provider identity, policy, networking, data, and managed services still create migration work.
@@ -252,13 +254,13 @@ Apply this after the Security Gate:
 
 | Technology | Current treatment | Reason / preferred direction |
 |---|---|---|
-| Terraform | Do not adopt as an open-source default | BSL-licensed; use OpenTofu |
-| HashiCorp Vault | Do not adopt as an open-source default | BSL-licensed; evaluate OpenBao, or Infisical for simpler needs |
-| MinIO Community Edition | Do not use as the default | Project distribution/maintenance changes require fresh verification; use local backup storage or evaluate Ceph/managed object storage by scale |
+| Terraform | Do not adopt as an open-source default | BSL-licensed (IBM/HashiCorp); use OpenTofu |
+| HashiCorp Vault | Do not adopt as an open-source default | BSL-licensed (IBM/HashiCorp); evaluate OpenBao, or Infisical for simpler needs |
+| MinIO Community Edition | Do not deploy; migrate existing installs | Repository archived 2026-04-25, source-only, with unfixed CVEs; use local backup storage or evaluate Ceph/managed object storage by scale |
 | Linkerd | Eligible, conditional | Apache-2.0; verify current community artifact/support model as an operational constraint |
 | GitLab CE | Eligible, conditional open core | Free approvals are not merge-blocking; add independent enforcement/audit or use an approved paid exception; isolate runners regardless of tier |
 | Infisical | Eligible, conditional open core | MIT core plus proprietary `ee` code; inventory the exact deployed feature set |
-| Grafana / Redis / Metabase / Proxmox | Eligible with AGPL obligations | AGPL is open source; record legal and distribution/network-use analysis where relevant |
+| Grafana / Redis 8+ / Metabase / Proxmox | Eligible with AGPL obligations | AGPL is open source (Redis 7.4 is not: RSALv2 or SSPL only; Valkey is BSD); record legal and distribution/network-use analysis where relevant |
 | Docker Desktop | Proprietary exception | Docker Engine remains open source; prefer Podman for a fully open local toolchain |
 | Public cloud / managed email / managed databases | Managed exception, when justified | Security capability and shared responsibility may outweigh self-hosting; document controls, data path, cost, and exit |
 
@@ -278,7 +280,7 @@ Do not answer a security-first stack request with a long shopping list. A smalle
 ## Keeping This Current
 
 - Re-run the Security Gate before every new adoption and after a critical advisory, end-of-support notice, license change, artifact/distribution change, or major architecture shift.
-- Verify single-vendor and open-core projects quarterly; verify all defaults at least twice yearly. This selection was revised in August 2026, but the source record—not this date—is authoritative.
+- Verify single-vendor and open-core projects quarterly; verify all defaults at least twice yearly. This selection was last reviewed on 2026-12-25, but the source record—not this date—is authoritative.
 - Update [references/security-verification.md](references/security-verification.md), this skill, trigger evals, and the `domain-expert-core` plugin version together when a default changes.
 - A challenger becomes a default only when evidence shows the current default no longer wins for the baseline threat model. Preserve the decision rationale and migration implications.
 

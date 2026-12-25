@@ -1,6 +1,6 @@
 # Security and License Verification
 
-Use this reference when changing a default, evaluating a challenger, or making a high-risk recommendation. It is a source registry and verification procedure, not a set of completed evidence records or a substitute for a threat model. Source registry last reviewed: 2026-08-04.
+Use this reference when changing a default, evaluating a challenger, or making a high-risk recommendation. It is a source registry and verification procedure, not a set of completed evidence records or a substitute for a threat model. Source registry last reviewed: 2026-12-25.
 
 ## Evidence Record
 
@@ -44,14 +44,40 @@ Use the exact edition and artifacts that will run in production. A repository li
 6. Confirm the team can patch, rotate, restore, investigate, and upgrade within its objectives. Rehearse the restore/rollback path.
 7. For an exception, state why the safer outcome requires it, who approved it, what data/identity it receives, and how to exit.
 
+## Release Snapshot (2026-12-25)
+
+Starting point only. Re-check the vendor's release page and advisories before pinning a version.
+
+| Component | Newest release seen | Support note |
+|---|---|---|
+| Django | 5.2.20 LTS; 6.1.4 | 5.2 LTS until April 2028; the next LTS, 6.2, is due April 2027 |
+| Next.js | 16.5.3 | 15 ends 2027-01-31 |
+| FastAPI | 0.168.4 | |
+| PostgreSQL | 19.0; 18.7 | |
+| RabbitMQ | 4.4.2 | |
+| Keycloak | 26.8.4 | |
+| Kubernetes | 1.38.0; 1.37.4 | managed services and add-ons can lag the newest minor |
+| Podman | 6.2.1 | 5.8 LTS until 2027-06-07 |
+| OpenTofu | 1.13.13 | 1.13 and 1.12 supported |
+| Argo CD | 3.6.7 | 3.6, 3.5, 3.4 supported |
+| Woodpecker | 3.21.0 | |
+| OpenBao | 2.7.4 | |
+| SOPS / age | 3.13.3 / 1.4.0 | |
+| Airflow | 3.4.1 | |
+| Superset | 6.1.0 | |
+| Prometheus / Grafana | 3.17.0 / 13.4.1 | |
+| Caddy | 2.11.9 | |
+| Ceph | 21.2.2; 20.2.6 | 20.2 target end of life 2027-06-01 |
+| Ubuntu Server LTS | 26.04 | Main until May 2031; 24.04 until May 2029; 22.04 until May 2027 |
+
 ## Primary Security Sources
 
 ### Cross-cutting practice
 
-- [NIST Secure Software Development Framework (SP 800-218)](https://csrc.nist.gov/pubs/sp/800/218/final)
+- [NIST Secure Software Development Framework (SP 800-218)](https://csrc.nist.gov/pubs/sp/800/218/final); [Rev. 1 draft, SSDF 1.2](https://csrc.nist.gov/pubs/sp/800/218/r1/ipd)
 - [NIST Contingency Planning Guide (SP 800-34 Rev. 1)](https://csrc.nist.gov/pubs/sp/800/34/r1/upd1/final)
 - [NIST Incident Response Recommendations (SP 800-61 Rev. 3)](https://csrc.nist.gov/pubs/sp/800/61/r3/final)
-- [NIST Key Management Recommendations (SP 800-57 Part 1 Rev. 5)](https://csrc.nist.gov/pubs/sp/800/57/pt1/r5/final)
+- [NIST Key Management Recommendations (SP 800-57 Part 1 Rev. 5)](https://csrc.nist.gov/pubs/sp/800/57/pt1/r5/final); [Rev. 6 draft](https://csrc.nist.gov/pubs/sp/800/57/pt1/r6/ipd)
 - [OpenSSF Scorecard](https://scorecard.dev/)
 - [Sigstore Cosign documentation](https://docs.sigstore.dev/cosign/)
 
@@ -74,6 +100,7 @@ Use the exact edition and artifacts that will run in production. A repository li
 - [GitLab audit-event tier boundaries](https://docs.gitlab.com/user/compliance/audit_events/)
 - [Forgejo branch and tag protection](https://forgejo.org/docs/latest/user/protection/)
 - [Woodpecker project security settings](https://woodpecker-ci.org/docs/usage/project-settings)
+- [Woodpecker security boundaries](https://woodpecker-ci.org/docs/usage/security-boundaries)
 - [Woodpecker agent transport and token settings](https://woodpecker-ci.org/docs/administration/configuration/agent)
 - [Argo CD security considerations](https://argo-cd.readthedocs.io/en/stable/operator-manual/security/)
 - [Prometheus security model](https://prometheus.io/docs/operating/security/)
@@ -84,7 +111,7 @@ Use the exact edition and artifacts that will run in production. A repository li
 
 - [PostgreSQL security information](https://www.postgresql.org/support/security/)
 - [Apache Airflow security model](https://airflow.apache.org/docs/apache-airflow/stable/security/security_model.html)
-- [Apache Superset production security](https://superset.apache.org/docs/security/securing_superset/)
+- [Apache Superset production security](https://superset.apache.org/admin-docs/security/securing_superset)
 - [Caddy automatic HTTPS](https://caddyserver.com/docs/automatic-https)
 - [Ceph hardware recommendations](https://docs.ceph.com/en/latest/start/hardware-recommendations/)
 - [Ceph security documentation](https://docs.ceph.com/en/latest/security/)
@@ -112,12 +139,12 @@ Do not copy a volatile claim from this list without opening the source and recor
 ## Supply-Chain Tool Sources
 
 - [Renovate](https://docs.renovatebot.com/)
-- [Gitleaks](https://github.com/gitleaks/gitleaks)
-- [Trivy](https://trivy.dev/)
+- [Gitleaks](https://github.com/gitleaks/gitleaks) and its successor [Betterleaks](https://github.com/betterleaks/betterleaks)
+- [Trivy](https://trivy.dev/) and the [March 2026 compromise advisory](https://github.com/aquasecurity/trivy/security/advisories/GHSA-69fq-xp46-6x23)
 - [Syft](https://github.com/anchore/syft)
 - [Dependency-Track](https://dependencytrack.org/)
 - [Kyverno](https://kyverno.io/)
-- [Semgrep Community Edition](https://semgrep.dev/docs/semgrep-code/ce-vs-pro/)
-- [OWASP ZAP](https://www.zaproxy.org/)
+- [Semgrep Community Edition compared with Semgrep Code](https://docs.semgrep.dev/semgrep-code/overview)
+- [ZAP](https://www.zaproxy.org/)
 
 Prefer primary project documentation, repositories, security advisories, and license text. Use third-party comparisons only to discover questions, never as the final evidence for a license or security-support claim.

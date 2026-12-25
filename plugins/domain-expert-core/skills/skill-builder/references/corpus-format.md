@@ -84,8 +84,8 @@ Fetched: 2026-08-07
 Rules the format encodes:
 
 - **`> Source:` sits directly under the heading it supports** — per-section, not per-file. A file-level source list alone is a citation hole the gap audit flags.
-- **Only fetched URLs appear.** WebSearch discovers; WebFetch retrieves; citation requires retrieval. Redirects are cited at their final URL with the redirect noted.
-- **Tier every source**: `(official)`, `(vendor)`, `(community)`.
+- **Only fetched URLs appear.** WebSearch discovers; WebFetch or a clone of the vendor's docs repo retrieves; citation requires retrieval. Redirects are cited at their final URL with the redirect noted.
+- **Tier every source**: `(official)` or `(vendor)`. Third-party pages are never cited; they go on the manifest's `to-vet` line.
 - **Uncertainty is data.** `UNSOURCED:` and `CONFLICT:` markers are how a researcher stops the curator from laundering a guess into a directive.
 - **Fetch dates are per-file**, set the day the fetches actually ran — they are what a future refresh run diffs against.
 

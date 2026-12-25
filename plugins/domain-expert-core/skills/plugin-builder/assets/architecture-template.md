@@ -27,14 +27,14 @@
 
 | Agent | Role | Notes |
 |---|---|---|
-| {name}-specialist | knowledge map of this plugin's skills/ | via agent-creator; no hooks/mcpServers/permissionMode |
+| {name}-specialist | knowledge map of this plugin's skills/ | via agent-creator; hooks/mcpServers/permissionMode/initialPrompt are ignored |
 
 ### Hooks
 
 | Event | Behavior | Why a hook (must ALWAYS happen) |
 |---|---|---|
 
-### MCP / LSP / monitors / bin
+### MCP / LSP / mods / monitors / workflows / bin
 
 | Component | What | Official alternative checked? |
 |---|---|---|

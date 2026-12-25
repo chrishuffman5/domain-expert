@@ -22,7 +22,7 @@ These rules are what keep a multi-hour research session from drowning the parent
 - **Launch independent agents in one message** so they run concurrently. Researchers on different dimensions never depend on each other.
 - **Report progress in short status lines**, not summaries of findings. The user reads findings in the finished skill, not in your play-by-play.
 
-Model assignment: researchers and auditors run `model: sonnet`; the curator runs `model: opus` (the strongest reasoning model the harness offers); mechanical checks (line counts, file listing, source extraction) run `model: haiku` or plain shell commands.
+Model assignment: researchers and auditors run `model: sonnet`; the curator runs `model: opus` (move it to `fable`, which costs more, only when the user asks); mechanical checks (line counts, file listing, source extraction) run `model: haiku` or plain shell commands.
 
 ## Pipeline at a Glance
 
@@ -78,8 +78,8 @@ Spawn one Sonnet researcher per dimension, all in one message, all in background
 
 **Researcher rules** (the full prompt is in `references/agent-prompts.md`; these are the load-bearing ones):
 
-- **WebSearch is for discovering URLs only. Every captured fact must come from a WebFetch of the actual page.** Never cite a page you did not fetch; never paraphrase from a search snippet. If a fetch redirects, record the final URL that actually served the content.
-- Prefer official documentation, then vendor engineering blogs, then high-quality community sources — and record which tier each source is.
+- **WebSearch is for discovering URLs only. Every captured fact must come from the actual page**, read with WebFetch or from a clone of the vendor's public docs repository. Prefer the clone: it costs no web-fetch budget and shows release tags. Never cite a page you did not read; never paraphrase from a search snippet. If a fetch redirects, record the final URL that actually served the content.
+- **Cite vendor-owned sources only**: official documentation first, then the vendor's own repositories and engineering blog. Approved standards bodies count for standards text. Put a useful third-party site on a to-vet list in the manifest for the owner; never cite it.
 - Every artifact carries `> Source: <url>` at each section and ends with `## Sources` + `Fetched: <YYYY-MM-DD>`. Uncited content is treated as nonexistent by the curator.
 - Write artifacts under `research/<skill>/<dimension>/`; return only the manifest block: files written with one-line content notes, source count, coverage claims, explicit gaps. ≤ 20 lines.
 
@@ -106,7 +106,7 @@ Spawn exactly **one** Opus curator with the brief, the index, and the corpus pat
 
 **Bundled content.** At least one `references/` file, always. Version-specific knowledge goes in `references/versions/<v>.md` — never a nested skill or sub-SKILL.md. Add `scripts/` when a runnable diagnostic or worked example beats prose (deterministic beats descriptive); `assets/` for templates the skill emits. Start from `assets/skill-template.md`.
 
-**Source traceability — equal in priority to the content itself.** Every reference file: `> Source:` per section, `## Sources` + `Fetched:` footer. SKILL.md itself ends with `## Sources` and the fetch date. These links are the entry point for every future refresh run; a skill without them is a dead end that must be re-researched from scratch.
+**Source traceability — equal in priority to the content itself.** Every reference file: `> Source:` per section, `## Sources` + `Fetched:` footer. SKILL.md itself ends with `## Sources` and the fetch date. SKILL.md also carries a `## Official Vendor Sources` block (vendor, allowed domains, key pages) that names the only hosts the skill may cite. These links are the entry point for every future refresh run; a skill without them is a dead end that must be re-researched from scratch.
 
 Curator return contract: file tree with per-file line counts, description character count, one proposed positive and one near-miss negative trigger-eval prompt, and any claims it flagged as needing verification. ≤ 40 lines. The curator also writes `curation-notes.md` into the corpus recording what it cut and why.
 
@@ -131,7 +131,7 @@ Same pipeline, narrower fan-out:
 | Failure | Response |
 |---|---|
 | Agent returns findings inline instead of a manifest | SendMessage it: write the payload to the corpus, return the manifest. Do not paste its output into `INDEX.md` — that is the context bloat this pipeline exists to prevent. |
-| WebFetch blocked or paywalled on a key source | Researcher records the URL with `UNFETCHED:` and finds the nearest fetchable official mirror (docs repo on GitHub, archived copy). Never cite the blocked page as if read. |
+| WebFetch blocked or paywalled on a key source | Researcher records the URL with `UNFETCHED:` and finds the nearest fetchable official mirror, usually the vendor's docs repo on GitHub. Never cite the blocked page as if read. |
 | A background researcher dies or stalls | Respawn just that dimension; the corpus and `INDEX.md` show exactly what is missing. Never restart the whole fan-out. |
 | Curator output overruns budgets | SendMessage it the audit failures — it has full context to cut. Cutting is its job; do not edit the skill in the parent session beyond mechanical fixes. |
 | Verifier finds untraceable claims | Back to the curator: trace it, cut it, or spawn a researcher to source it. An unsourced directive never ships. |
@@ -141,10 +141,10 @@ Same pipeline, narrower fan-out:
 
 "Build a skill for Valkey in the database plugin" — a compact trace:
 
-1. **Scope:** overlap grep finds `database:redis` and `messaging:redis-streams` → brief mandates NOT-clauses for both and pins the angle to Valkey-specific divergence. Version range 7.2/8.x. `BRIEF.md` written.
+1. **Scope:** overlap grep finds `database:redis` and `messaging:redis-streams` → brief mandates NOT-clauses for both and pins the angle to Valkey-specific divergence. Version range 8.x/9.x. `BRIEF.md` written.
 2. **Fan-out:** five Sonnet researchers spawned in one message (core-concepts, official-reference merged with versions, operations, pitfalls+security merged, ecosystem), all background. Five manifests land in `INDEX.md` over the next hours.
-3. **Audit:** auditor reports one gap (8.1 release notes unfetched) and one conflict (default eviction policy). One gap-fill researcher spawned; original researcher re-fetches the conflict.
-4. **Curation:** one Opus curator writes `plugins/database/skills/valkey/` — SKILL.md 340 lines, description 780 chars with both NOT-clauses, `references/versions/{7.2,8.0,8.1}.md`, one diagnostics script. Returns file tree + two eval prompts.
+3. **Audit:** auditor reports one gap (9.1 release notes unfetched) and one conflict (default eviction policy). One gap-fill researcher spawned; original researcher re-fetches the conflict.
+4. **Curation:** one Opus curator writes `plugins/database/skills/valkey/` — SKILL.md 340 lines, description 780 chars with both NOT-clauses, `references/versions/{8.1,9.0,9.1}.md`, one diagnostics script. Returns file tree + two eval prompts.
 5. **Verify + integrate:** `audit_skill.py` clean; claim verifier traces 10/10; eval cases added; database plugin version bumped; `claude plugin validate` passes. Corpus retained at `research/valkey/`.
 
 Parent-session context consumed across the entire multi-hour run: the brief, ~7 manifests, one audit report, one curator return, one verifier return — a few hundred lines total.
@@ -168,4 +168,4 @@ Parent-session context consumed across the entire multi-hour run: the brief, ~7 
 Cite and fetch only these domains for Claude Code plugins and skills; anything else needs owner vetting.
 - Vendor: Anthropic
 - Domains: `code.claude.com`, `docs.claude.com`, `platform.claude.com`, `github.com/anthropics`, plus `github.com/chrishuffman5` (this marketplace's own repo; owner-approved)
-- Key pages: https://code.claude.com/docs/en/plugins (not fetched), https://code.claude.com/docs/en/skills (not fetched)
+- Key pages: https://code.claude.com/docs/en/skills, https://code.claude.com/docs/en/sub-agents, https://code.claude.com/docs/en/plugins/overview

@@ -90,13 +90,13 @@ These apply regardless of which IaC tool or cloud provider is used:
 ### State Management
 - Remote state is mandatory for any shared infrastructure. Never commit state files to version control.
 - Enable state locking to prevent concurrent modifications.
-- For Terraform: use S3+DynamoDB (AWS), Azure Blob Storage (Azure), or GCS (GCP) as backends.
+- For Terraform and OpenTofu: use S3 with `use_lockfile = true` (AWS), Azure Blob Storage (Azure), or GCS (GCP) as backends. DynamoDB locking (`dynamodb_table`) is deprecated in Terraform since 1.11; do not create a lock table for new state.
 - Document the state backend configuration and who has access.
 
 ### Secrets Handling
 - Never hardcode secrets, passwords, database credentials, or API keys in IaC files.
 - Use the cloud provider's secrets manager to generate and store credentials.
-- Mark sensitive variables with `sensitive = true` (Terraform) or equivalent.
+- Mark sensitive variables with `sensitive = true` (Terraform) or equivalent. That hides values from output only: they are still written to state. Use ephemeral values and write-only arguments (Terraform 1.11+, OpenTofu 1.11+) where the provider supports them.
 - If a resource requires a password (e.g., RDS master password), generate it via the secrets manager and reference it, or use IAM authentication where available.
 
 ### Tagging and Labeling

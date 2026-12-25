@@ -20,7 +20,7 @@ Follow these steps in order. Do not skip steps, and do not begin producing a pla
 
 Determine the exact technologies and versions involved:
 - **Source**: technology name + version (e.g., SQL Server 2016, Express 4.x, VMware vSphere 7)
-- **Target**: technology name + version (e.g., PostgreSQL 17, NestJS 10, AWS ECS)
+- **Target**: technology name + version (e.g., PostgreSQL 18, NestJS 12, AWS ECS)
 - **Migration type**: database-to-database, on-prem-to-cloud, framework-to-framework, version upgrade, or hybrid
 
 If the user is vague, ask. "Migrate to Postgres" is not enough — you need the source engine, source version, and target version.

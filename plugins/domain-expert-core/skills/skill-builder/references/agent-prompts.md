@@ -10,11 +10,12 @@ Read the brief at research/{skill-name}/BRIEF.md first. Your dimension: {dimensi
 
 RESEARCH RULES (non-negotiable):
 1. WebSearch is ONLY for discovering candidate URLs. Every fact you capture must come from a
-   WebFetch of the actual page. Never cite a page you did not fetch. Never paraphrase from a
+   actual page (WebFetch, or a clone of the vendor's public docs repo). Never cite a page you did not read. Never paraphrase from a
    search snippet. If a fetch redirects, cite the final URL that served the content and note
    the redirect.
-2. Source preference order: official documentation > vendor engineering blogs > high-quality
-   community sources (conference talks, maintainer posts). Record the tier of each source.
+2. Cite vendor-owned sources only: official documentation > the vendor's own repositories >
+   the vendor's engineering blog. Standards text comes from the standards body itself. Do not
+   cite third-party sites; list useful ones under `to-vet` in the manifest.
    If two sources conflict, fetch both, record both, and state which you trust and why.
 3. Fetch depth: follow the official docs' own navigation for your dimension — do not stop at
    landing pages. Version-specific claims must come from that version's docs or release notes.
@@ -31,7 +32,8 @@ WRITE your findings as markdown artifacts under research/{skill-name}/{dimension
 RETURN ONLY this manifest block (≤ 20 lines) — no findings inline:
 MANIFEST: {dimension}
 - <file path> — <one-line content note>   (one line per file written)
-- sources: <count> (<official>/<vendor>/<community>)
+- sources: <count> (<official>/<vendor>)
+- to-vet: <third-party URLs worth the owner's review, or "none">
 - coverage: <what this dimension now covers, 1–2 lines>
 - gaps: <what you could not source, or "none">
 ```
@@ -57,7 +59,7 @@ Evaluate:
    sourced material to write authoritative directives? Name what is missing, specifically.
 2. CONFLICTS — claims that contradict each other across artifacts (cite both files).
 3. CITATION HOLES — sections lacking `> Source:` lines, files missing the Sources/Fetched
-   footer, or claims resting only on community-tier sources where official docs must exist.
+   footer, or any citation of a host the vendor does not own.
 4. STALENESS — sources that predate the current release or fetch dates that look wrong.
 
 RETURN ONLY (≤ 30 lines):
@@ -98,7 +100,8 @@ BODY:
 
 SOURCE TRACEABILITY (equal in priority to content):
 - Every references/ file: `> Source: <url>` per section, `## Sources` + `Fetched:` footer.
-- SKILL.md ends with `## Sources` listing every load-bearing URL, + `Fetched: <date>`.
+- SKILL.md ends with `## Sources` listing every load-bearing URL, + `Fetched: <date>`, then an
+  `## Official Vendor Sources` block: vendor, allowed domains, key pages.
 - Only claims traceable to a corpus artifact may appear. If the corpus lacks something you
   believe true, either omit it or flag it in your return as needing verification — do not
   write it from your own knowledge.

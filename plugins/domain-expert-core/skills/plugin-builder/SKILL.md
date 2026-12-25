@@ -76,7 +76,7 @@ python scripts/inventory_repo.py <target-repo> > remodel/<target>/INVENTORY.md
 python scripts/inventory_repo.py <target-repo> --summary     # what the orchestrator actually reads
 ```
 
-It finds skills, commands, agents, hooks, MCP/LSP configs, monitors, plugin and marketplace manifests, and flags structural issues (components inside `.claude-plugin/`, nested SKILL.md files, malformed hooks JSON, agent-override collisions, missing versions).
+It finds skills, commands, agents, hooks, MCP/LSP configs, monitors, plugin and marketplace manifests, and flags structural issues (components inside `.claude-plugin/`, nested SKILL.md files, malformed hooks JSON, duplicate agents, missing versions).
 
 Then spawn sonnet auditors — background, one message — for what a script cannot judge:
 
@@ -108,10 +108,11 @@ Never split by component type ("all agents in one plugin, all skills in another"
 | A delegatable worker with its own context, tools, and model | Agent (`agents/*.md`) |
 | Behavior that must happen every time, deterministically, on a lifecycle event | Hook (`hooks/hooks.json`) |
 | Tools that reach an external system or API | MCP server (`.mcp.json`) |
+| A pane, command, or tool-call rule that runs inside Claude Code | Mod (a hooks module, JavaScript or TypeScript) |
+| A scripted multi-agent run | Workflow (`workflows/*.js`) |
 | Language diagnostics and code navigation | LSP (`.lsp.json`) — prefer the official LSP plugins |
 | A long-running watcher that notifies the session | Monitor (`monitors/monitors.json`) |
-| An executable the model should run from Bash | `bin/` |
-| A whole-session persona enforced on the main thread | `settings.json` `agent` |
+| An executable the model should run from the shell | `bin/` (blocks installation on claude.ai and in Cowork) |
 | Look and feel | `themes/`, `output-styles/` |
 
 Smell tests worth memorizing:
@@ -128,7 +129,7 @@ Close the phase at the **sign-off checkpoint**: present a compact summary plus t
 Execute the approved architecture. The mechanics that bite, in order of how often they do (full detail: `references/component-architecture.md` § Migration traps):
 
 - Only `plugin.json` lives in `.claude-plugin/`. Any component directory placed there silently fails to load — the single most common remodel error.
-- `.claude/` migration: `skills/` and `commands/` copy over; hooks move from `settings.json` into `hooks/hooks.json` with the identical format. Project `.claude/agents/` originals **override** same-named plugin agents — delete the originals or the plugin version never takes effect. Migrated skills keep working unnamespaced from `.claude/` copies, so remove those too or users get duplicates.
+- `.claude/` migration: `skills/`, `agents/` and `commands/` copy over; the `hooks` object moves from `settings.json` into `hooks/hooks.json`, keeping its top-level `"hooks"` key. The originals stay loaded beside the plugin copies: `reviewer` and `my-plugin:reviewer` are two agents, `/deploy` and `/my-plugin:deploy` both work, and a hook in both places runs twice. Delete the originals once the plugin loads without `--plugin-dir`, except agents that set `permissionMode`, `hooks`, `mcpServers` or `initialPrompt`, which plugin agents ignore.
 - Namespacing changes every invocation: `/foo` becomes `/plugin-name:foo`. Grep the repo's docs, READMEs, and other skills for old invocation names and update them.
 - Version strategy comes from the interview: explicit semver in `plugin.json` (updates ship only on bump — bump on every release) or omit versions entirely for commit-SHA flow (every push updates). Never set a version in both `plugin.json` and the marketplace entry — `plugin.json` wins silently.
 - `renames` in the marketplace catalog is append-only history. Never change a published plugin's `name` without adding the rename entry.
@@ -148,13 +149,13 @@ Work through `ARCHITECTURE.md`'s per-skill verdicts:
 
 Run engagements sequentially or in small batches — each is its own multi-hour pipeline. Give the user a running order up front and let them reprioritize between engagements.
 
-Agents: each domain plugin ships a specialist agent holding a knowledge map of its own `skills/` tree (paths relative to the plugin root — never into other plugins). Create or update them via agent-creator, and remember plugin-shipped agents cannot declare `hooks`, `mcpServers`, or `permissionMode`.
+Agents: each domain plugin ships a specialist agent holding a knowledge map of its own `skills/` tree (paths relative to the plugin root — never into other plugins). Create or update them via agent-creator, and remember that Claude Code ignores `hooks`, `mcpServers`, `permissionMode` and `initialPrompt` in plugin-shipped agents.
 
-Evals: every plugin ships `evals/trigger-evals.json` with one positive and one near-miss negative prompt per skill. The near-miss comes from the overlap audit — the adjacent request that should route elsewhere.
+Evals: every plugin ships `evals/trigger-evals.json` with one positive and one near-miss negative prompt per skill. The near-miss comes from the overlap audit — the adjacent request that should route elsewhere. That file is this marketplace's own format. `claude plugin eval` (v2.1.269 or later) reads one directory per case under `evals/` and does not run it; scaffold those cases with `claude plugin eval init` when the user wants measured results against a no-plugin baseline.
 
 ## Phase 5 — Validate and Release
 
-1. `claude plugin validate <marketplace-root>` plus each plugin; `--strict` in CI.
+1. `claude plugin validate <marketplace-root>` plus each plugin; `--strict` in CI. Add `--profile directory` when the plugin will be submitted to Anthropic's directory.
 2. Run `audit_skill.py` (from skill-builder) across every skill directory; fix failures, justify warnings.
 3. Trigger-eval sweep: every skill has its positive/negative pair; every overlap found in Phase 1 has its NOT-clause in a description.
 4. Versions pinned in each `plugin.json` only; everything touched this engagement is bumped.
@@ -174,7 +175,7 @@ Evals: every plugin ships `evals/trigger-evals.json` with one positive and one n
 
 ## Worked Example
 
-This repository is the worked example. A monolithic `domain-expert` plugin was remodeled into an 18-domain marketplace: the interview pins audience (community) and distribution (marketplace repo); inventory maps ~186 technologies and their overlaps (kafka, grafana, splunk, duckdb each claimed by multiple domains); the architecture lands on one plugin per domain plus a `domain-expert-core` plugin for cross-domain task agents, overlap resolved by angle-splitting with mutual NOT-clauses; migration preserves history with a `renames` entry (`domain-expert` → `domain-expert-core`) and per-plugin versions; build-out runs skill-builder-grade pipelines per technology (the ai plugin's 21 source-traced skills are that phase's visible output); validation gates every release on `claude plugin validate` plus per-skill trigger evals.
+This repository is the worked example. A monolithic `domain-expert` plugin was remodeled into a marketplace of 18 domain plugins (20 since `ai` and `ai-models` were added): the interview pins audience (community) and distribution (marketplace repo); inventory maps ~186 technologies and their overlaps (kafka, grafana, splunk, duckdb each claimed by multiple domains); the architecture lands on one plugin per domain plus a `domain-expert-core` plugin for cross-domain task agents, overlap resolved by angle-splitting with mutual NOT-clauses; migration preserves history with a `renames` entry (`domain-expert` → `domain-expert-core`) and per-plugin versions; build-out runs skill-builder-grade pipelines per technology (the ai plugin's source-traced skills are that phase's visible output); validation gates every release on `claude plugin validate` plus per-skill trigger evals.
 
 ## Bundled Content
 
@@ -185,15 +186,17 @@ This repository is the worked example. A monolithic `domain-expert` plugin was r
 
 ## Sources
 
-- https://code.claude.com/docs/en/plugins  (component placement and migration behavior, distilled via the ai plugin's source-traced `plugins` corpus)
-- https://code.claude.com/docs/en/plugins-reference
-- https://code.claude.com/docs/en/plugin-marketplaces
+- https://code.claude.com/docs/en/plugins/components  (component placement)
+- https://code.claude.com/docs/en/plugins/create  (migration from `.claude/`)
+- https://code.claude.com/docs/en/plugins/manifest-reference
+- https://code.claude.com/docs/en/plugins/host-marketplace
+- https://code.claude.com/docs/en/plugin-evals
 - This repository's conventions: CLAUDE.md, the skill-builder pipeline, and the 2026-07/08 marketplace restructuring.
 
-Fetched: 2026-08-05
+Fetched: 2026-12-25
 
 ## Official Vendor Sources
 Cite and fetch only these domains for Claude Code plugins and skills; anything else needs owner vetting.
 - Vendor: Anthropic
 - Domains: `code.claude.com`, `docs.claude.com`, `platform.claude.com`, `github.com/anthropics`, plus `github.com/chrishuffman5` (this marketplace's own repo; owner-approved)
-- Key pages: https://code.claude.com/docs/en/plugins, https://code.claude.com/docs/en/plugins-reference, https://code.claude.com/docs/en/plugin-marketplaces
+- Key pages: https://code.claude.com/docs/en/plugins/overview, https://code.claude.com/docs/en/plugins/manifest-reference, https://code.claude.com/docs/en/plugins/marketplace-reference
