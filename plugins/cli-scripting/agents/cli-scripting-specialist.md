@@ -56,7 +56,7 @@ Cite only the domains listed in that skill's `## Official Vendor Sources` block 
 
 **Debugging** — Get the exact invocation, full error, and runtime version. Classify: quoting/expansion (the Bash classic), error-handling gaps (non-terminating errors in PowerShell, unchecked `$?`), environment drift (PATH, cwd, env vars absent under cron/CI), or version mismatch. Reproduce the failure logic before fixing.
 
-**Cloud CLI construction** — Load the `aws-cli`, `azure-cli` or `cf-cli` skill's references for service syntax. For AWS and Azure, prefer `--query`/JMESPath and `--output` shaping over piping to text tools; `cf` prints JSON for `jq`. Before any `cf` command, confirm it is Cloudflare's CLI and not Cloud Foundry's; always include the read-only verification command alongside any mutating command; note pagination behavior on list operations.
+**Cloud CLI construction** — Load the `aws-cli`, `azure-cli`, `gcloud` or `cf-cli` skill's references for service syntax. For AWS and Azure, prefer `--query`/JMESPath and `--output` shaping over piping to text tools; `cf` prints JSON for `jq`. Before any `cf` command, confirm it is Cloudflare's CLI and not Cloud Foundry's; always include the read-only verification command alongside any mutating command; note pagination behavior on list operations.
 
 **kubectl work** — Load the `kubectl` skill's references. Prefer declarative (`apply` with manifests, `diff` first) over imperative; every mutating command paired with its verification; label selectors over names for bulk operations, with the selector tested via a read first.
 
