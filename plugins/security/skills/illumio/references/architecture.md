@@ -21,57 +21,7 @@ The PCE is the centralized brain of Illumio. It manages all policy, stores workl
 
 ### PCE Deployment Models
 
-**Standalone (single node):**
-```
-[PCE Server]
-  All services on one VM/physical server
-  Used for: small deployments (< 500 workloads), POC, development
-  
-  Recommended: 8 vCPU, 32GB RAM, 500GB SSD
-```
-
-**Supercluster (HA, recommended for production):**
-```
-[PCE Node 1 - Leader]   [PCE Node 2 - Replica]   [PCE Node 3 - Replica]
-  
-  - Active/active for reads
-  - Leader handles writes; replicated to all nodes
-  - Automatic leader election (Raft consensus)
-  - Any node can serve API requests
-  - VEN agents connect to any PCE node via load balancer
-  
-  Recommended per node: 16 vCPU, 64GB RAM, 1TB SSD
-  Load balancer: HAProxy, F5, or cloud LB in front of all nodes
-```
-
-**Distributed PCE (large enterprise, 100K+ workloads):**
-```
-[Global PCE]           -- Policy authoring, global coordination
-     |
-[Regional PCE 1]       -- Services regional VEN agents (data center A)
-     |
-[Regional PCE 2]       -- Services regional VEN agents (data center B)
-```
-
-### PCE HA Configuration
-
-```yaml
-# PCE cluster configuration (simplified)
-cluster:
-  nodes:
-    - fqdn: pce-node1.corp.local
-      role: leader
-    - fqdn: pce-node2.corp.local
-      role: replica
-    - fqdn: pce-node3.corp.local
-      role: replica
-  
-  virtual_ip: pce.corp.local  # DNS load balanced or VIP
-  
-  database:
-    replication: synchronous   # All writes replicated before ACK
-    failover_timeout: 30s
-```
+The PCE is available as Illumio-hosted SaaS or self-managed. Self-managed options include a single node for evaluation, a multi-node cluster for availability and scale, and a Supercluster that federates several PCE clusters across regions. Take node counts, roles, sizing, failover behaviour and load-balancer requirements from the PCE Install, Configure, and Upgrade Guide and capacity planning documentation for your release; do not size from rules of thumb.
 
 ## VEN Architecture
 
@@ -203,16 +153,16 @@ GET /api/v2/orgs/{org_id}/workloads/{workload_id}
 PUT /api/v2/orgs/{org_id}/workloads/{workload_id}
 Body: {"labels": [{"href": "/orgs/1/labels/123"}, {"href": "/orgs/1/labels/456"}]}
 
-# Apply enforcement boundary (via API)
-POST /api/v2/orgs/{org_id}/sec_rules
-Body: {"enabled": true, "consumers": [...], "providers": [...], "resolve_labels_as": {...}}
+# Create an enforcement boundary (draft)
+POST /api/v2/orgs/{org_id}/sec_policy/draft/enforcement_boundaries
+Body: {"name": "...", "providers": [...], "consumers": [...], "ingress_services": [...]}
 
-# Trigger policy provisioning (apply pending changes)
-POST /api/v2/orgs/{org_id}/sec_policy/draft/provision
-Body: {"change_subset": {"workloads": [...]}}
+# Provision draft policy changes
+POST /api/v2/orgs/{org_id}/sec_policy
+Body: {"update_description": "...", "change_subset": {"enforcement_boundaries": [{"href": "..."}]}}
 
-# Query traffic flows (Explorer via API)
-GET /api/v2/orgs/{org_id}/traffic_flows/async_queries
+# Query traffic flows (asynchronous; poll the returned href)
+POST /api/v2/orgs/{org_id}/traffic_flows/async_queries
 ```
 
 **SOAR integration example -- quarantine a workload:**
@@ -246,13 +196,7 @@ def quarantine_workload(workload_href):
         auth=tuple(API_KEY.split(":")),
         json={"labels": new_labels}
     )
-    
-    # Provision changes
-    requests.post(
-        f"{PCE_URL}/api/v2/orgs/{ORG_ID}/sec_policy/draft/provision",
-        auth=tuple(API_KEY.split(":")),
-        json={"change_subset": {"workloads": [{"href": workload_href}]}}
-    )
+    # Workload label changes apply without policy provisioning.
 ```
 
 ## Illumio Endpoint
@@ -281,9 +225,4 @@ Rule: Developer Workstations -> Dev Servers
 
 ## Scalability Reference
 
-| Deployment Size | Workloads | PCE Nodes | Recommended VEN/PCE Ratio |
-|---|---|---|---|
-| Small | < 500 | 1 (standalone) | 500:1 |
-| Medium | 500-5,000 | 3 (supercluster) | 2,000:1 per node |
-| Large | 5,000-100,000 | 3-5 (supercluster) | 20,000-30,000:1 per node |
-| Enterprise | 100,000+ | Distributed PCE | Regional PCE per 50K workloads |
+Use Illumio's PCE capacity planning documentation for the release in use.

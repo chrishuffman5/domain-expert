@@ -176,15 +176,9 @@ spec:
 Each clone generates a unique AID (Agent ID) — ensures each session is tracked independently:
 
 **Deployment for Citrix/VMware Horizon non-persistent:**
-1. Install sensor in master/gold image WITHOUT registering with CID
-2. Sensor registrations happen on first boot of each clone
-3. Use sysprep-equivalent to clear the sensor's stored AID before image capture:
-```powershell
-# Clear AID before capturing image
-sc stop csagent
-Remove-Item "C:\Windows\System32\drivers\CrowdStrike\*.sys" -ErrorAction SilentlyContinue
-# Or use official CrowdStrike VDI preparation guide
-```
+1. Follow CrowdStrike's own VDI or gold-image preparation procedure for your sensor version (Falcon console documentation, sign-in required) so that the master image does not keep an agent ID.
+2. Never delete files under `C:\Windows\System32\drivers\CrowdStrike` to clear the agent ID. Those are the sensor's drivers and content files; removing them breaks protection and can stop the image from booting.
+3. After first boot of two test clones, confirm in Host Management that each shows its own agent ID before rolling the image out.
 
 **Stale sensor management:**
 - Non-persistent VDI generates stale sensor records in Falcon as clones cycle

@@ -1,18 +1,25 @@
 ---
 name: semgrep
-description: "Expert agent for Semgrep static analysis. Covers rule syntax (patterns, metavariables, taint tracking), custom rule authoring, autofix, Semgrep Supply Chain, Semgrep Secrets, CI/CD integration, and Semgrep Cloud. WHEN: \"Semgrep\", \"semgrep rule\", \"semgrep pattern\", \"metavariable\", \"semgrep-action\", \"semgrep supply chain\", \"semgrep secrets\", \"custom SAST rule\", \"SARIF\", \"semgrep scan\"."
+description: "Expert agent for Semgrep static analysis. Covers rule syntax (patterns, metavariables, taint tracking), custom rule authoring, autofix, Semgrep Supply Chain, Semgrep Secrets, CI/CD integration, and Semgrep AppSec Platform. WHEN: \"Semgrep\", \"semgrep rule\", \"semgrep pattern\", \"metavariable\", \"semgrep-action\", \"semgrep supply chain\", \"semgrep secrets\", \"custom SAST rule\", \"SARIF\", \"semgrep scan\"."
 license: MIT
 ---
 
 # Semgrep
 
-This skill covers Semgrep — the semantic code analysis tool with an open-source engine. It covers the Semgrep OSS engine, Semgrep Code (Pro rules + Cloud Platform), Semgrep Supply Chain (SCA with reachability), and Semgrep Secrets.
+This skill covers Semgrep — the semantic code analysis tool with an open-source engine. It covers Semgrep Community Edition, Semgrep AppSec Platform with Semgrep Code (Pro engine and Pro rules), Semgrep Supply Chain (SCA with reachability), and Semgrep Secrets.
+
+## Current Release and Editions (as of December 2026)
+
+- **Latest CLI: 1.190.0** (released 2026-12-17), Python 3.10+. `semgrep ci` warns when AppSec Platform considers the installed version near or past deprecation; keep CI images current.
+- The free engine is **Semgrep Community Edition (CE)**, formerly called Semgrep OSS. The SaaS is **Semgrep AppSec Platform**, formerly Semgrep Cloud.
+- **Licences differ:** the engine is LGPL-2.1-or-later; Semgrep-maintained rules in the registry repository are under the **Semgrep Rules License v1.0**, which is not an open-source engine licence. Read https://semgrep.dev/legal/rules-license before redistributing them or building them into a product or service.
+- The `semgrep-action` GitHub Action is **deprecated**; run `semgrep ci` directly.
 
 ## How to Approach Tasks
 
 1. **Identify the product tier:**
-   - **Semgrep OSS:** Free, open-source (LGPL 2.1), community rules, no cloud
-   - **Semgrep Code:** Pro rules (proprietary), cross-file analysis, Cloud Platform
+   - **Semgrep Community Edition:** free, LGPL-2.1 engine, community rules, no account needed
+   - **Semgrep Code:** Pro rules (proprietary), cross-file analysis, AppSec Platform
    - **Semgrep Supply Chain:** SCA with reachability analysis
    - **Semgrep Secrets:** Secret detection with validity checking
 2. **Classify the task:** Running scans, writing rules, CI/CD integration, understanding findings, false positive management.
@@ -40,11 +47,11 @@ rules:
     message: >
       User input flows to $SINK without validation.
       Consider using parameterized queries or input validation.
-    severity: ERROR           # ERROR, WARNING, INFO
+    severity: HIGH            # CRITICAL, HIGH, MEDIUM, LOW (ERROR/WARNING/INFO still accepted)
     languages: [python]
     metadata:
       cwe: "CWE-89: SQL Injection"
-      owasp: "A03:2021 - Injection"
+      owasp: "A05:2025 - Injection"
       confidence: HIGH
 ```
 
@@ -115,7 +122,7 @@ patterns:
         ...
       if $COND:
         ...
-  message: Duplicate condition $COND — likely a bug
+message: Duplicate condition $COND — likely a bug
 ```
 
 **Metavariable types:**
@@ -131,7 +138,7 @@ metavariable-regex:
   metavariable: $ALGO
   regex: (md5|sha1|des|rc4)
 
-# Type filter (requires type inference, Pro)
+# Type filter (supported languages only)
 metavariable-type:
   metavariable: $INPUT
   type: str
@@ -145,7 +152,7 @@ metavariable-pattern:
 
 ### Taint Analysis
 
-Semgrep Pro supports interprocedural taint tracking:
+Taint mode tracks data from sources to sinks. The Pro engine extends it across functions and files:
 
 ```yaml
 rules:
@@ -166,7 +173,7 @@ rules:
 ```
 
 **Taint mode differences:**
-- OSS: intra-file taint only (within one file)
+- Community Edition: taint within a single function/file scope
 - Pro: cross-file, cross-function taint (follows calls across the project)
 
 ### Autofix
@@ -201,7 +208,7 @@ focus-metavariable: $SINK
 
 ```bash
 # Install
-pip install semgrep
+python3 -m pip install semgrep
 # or
 brew install semgrep
 
@@ -224,7 +231,7 @@ semgrep scan --config my-rules.yaml --autofix src/
 ### Rule Registry (Semgrep Registry)
 
 Community rules at `semgrep.dev/r`:
-- `p/owasp-top-ten` — OWASP Top 10 2021 rules
+- `p/owasp-top-ten` — OWASP Top 10 rules
 - `p/default` — Semgrep recommended defaults
 - `p/django` — Django-specific security rules
 - `p/flask` — Flask-specific security rules
@@ -236,7 +243,7 @@ Community rules at `semgrep.dev/r`:
 - `p/docker` — Dockerfile rules
 - `p/terraform` — Terraform IaC rules
 
-3,000+ community rules available. Pro rules (proprietary, higher signal) require Semgrep Code subscription.
+Community Edition rules are in the registry. Pro rules (proprietary) require Semgrep Code through AppSec Platform.
 
 ---
 
@@ -245,27 +252,26 @@ Community rules at `semgrep.dev/r`:
 ### GitHub Actions
 
 ```yaml
-- uses: actions/checkout@v4
-  with:
-    fetch-depth: 0   # Required for baseline comparison
-
-- name: Semgrep SAST
-  uses: semgrep/semgrep-action@v1
-  with:
-    config: >-
-      p/owasp-top-ten
-      p/default
-    # For PRs: only report new findings vs. base branch
-    generateSarif: "1"
-  env:
-    SEMGREP_APP_TOKEN: ${{ secrets.SEMGREP_APP_TOKEN }}
-
-- name: Upload SARIF
-  uses: github/codeql-action/upload-sarif@v3
-  with:
-    sarif_file: semgrep.sarif
-  if: always()
+jobs:
+  semgrep:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      security-events: write
+    container:
+      image: semgrep/semgrep      # pin a version tag or digest
+    steps:
+      - uses: actions/checkout@v7
+      - run: semgrep ci --sarif --output=semgrep.sarif
+        env:
+          SEMGREP_APP_TOKEN: ${{ secrets.SEMGREP_APP_TOKEN }}
+      - uses: github/codeql-action/upload-sarif@v4
+        if: always()
+        with:
+          sarif_file: semgrep.sarif
 ```
+
+Without an AppSec Platform token, pass rules explicitly: `semgrep ci --config p/default`. SARIF upload on private repositories needs GitHub Code Security.
 
 ### GitLab CI
 
@@ -273,10 +279,10 @@ Community rules at `semgrep.dev/r`:
 semgrep:
   image: semgrep/semgrep
   script:
-    - semgrep ci --config p/owasp-top-ten --sarif --output semgrep.sarif
+    - semgrep ci --config p/owasp-top-ten --gitlab-sast --gitlab-sast-output=gl-sast-report.json
   artifacts:
     reports:
-      sast: semgrep.sarif
+      sast: gl-sast-report.json
   rules:
     - if: $CI_MERGE_REQUEST_ID
 ```
@@ -286,11 +292,11 @@ semgrep:
 ```yaml
 # .pre-commit-config.yaml
 repos:
-  - repo: https://github.com/returntocorp/semgrep
-    rev: v1.70.0
+  - repo: https://github.com/semgrep/pre-commit
+    rev: v1.190.0
     hooks:
       - id: semgrep
-        args: ['--config', 'p/default', '--error']
+        args: ['--config', 'p/default', '--error', '--skip-unknown-extensions']
 ```
 
 ---
@@ -303,16 +309,12 @@ Semgrep Supply Chain adds Software Composition Analysis with **reachability anal
 - Standard SCA: "Your dependency lodash 4.17.20 has CVE-2021-23337"
 - Supply Chain: "Your dependency lodash 4.17.20 has CVE-2021-23337 AND your code calls the vulnerable `_.template()` function on line 42" (reachable)
 
-**Supported package managers:** npm, yarn, pnpm, pip, pipenv, poetry, Maven, Gradle, Gemfile, Go modules, Cargo, Composer.
+**Ecosystems:** coverage and reachability support vary by language and lockfile; check the Supply Chain supported-languages page before committing to one.
 
 **Running Supply Chain:**
 ```bash
-semgrep ci --supply-chain
-# or
-semgrep scan --config p/default --supply-chain .
+semgrep ci --supply-chain   # requires AppSec Platform; `semgrep scan` has no --supply-chain flag
 ```
-
-**SARIF output includes** finding type `supply-chain` with reachability status.
 
 ---
 
@@ -327,10 +329,11 @@ Detects hardcoded secrets with:
 semgrep ci --secrets
 ```
 
-**Validity status levels:**
-- `valid` — Secret was confirmed active (immediate remediation required)
-- `invalid` — Secret detected but no longer active
-- `unknown` — Cannot determine validity (no checker for this secret type)
+**Validation states** (in JSON output):
+- `CONFIRMED_VALID` — secret confirmed active (rotate immediately)
+- `CONFIRMED_INVALID` — detected but not active (still remove and review)
+- `VALIDATION_ERROR` — validation failed; treat as potentially valid
+- `NO_VALIDATOR` — no validator ran
 
 ---
 
@@ -344,19 +347,12 @@ semgrep ci --secrets
 
 3. **Add `metadata`:** Include `cwe`, `owasp`, `confidence`, `likelihood`, `impact` for integration with security platforms.
 
-4. **Test your rules:**
-```yaml
-rules:
-  - id: no-eval
-    pattern: eval($X)
-    message: Avoid eval
-    severity: ERROR
-    languages: [javascript]
-    # Inline test cases
-    tests:
-      - code: |
-          eval(userInput);   # ruleid: no-eval
-          eval("static");    # ok: no-eval (but keep this in mind)
+4. **Test your rules:** keep a test file next to each rule file (`no-eval.yaml` with `no-eval.js`) and annotate lines:
+```javascript
+// ruleid: no-eval
+eval(userInput);
+// ok: no-eval
+JSON.parse(userInput);
 ```
 
 ### Rule Testing
@@ -370,22 +366,22 @@ semgrep --test rules/my-rule.yaml
 ```
 
 Test case annotations:
-- `# ruleid: rule-id` — This line SHOULD be flagged by rule-id
-- `# ok: rule-id` — This line should NOT be flagged
+- `# ruleid: rule-id` — The following line SHOULD be flagged
+- `# ok: rule-id` — The following line should NOT be flagged
 - `# todoruleid: rule-id` — Should eventually be flagged (tracks as warning, not failure)
 
 ### Performance Considerations
 
 - Rules with `pattern-inside` are more expensive (require context search)
-- Taint rules (Pro) are expensive for large codebases — use specific sources/sinks
+- Taint rules, especially cross-file (Pro), are expensive for large codebases — use specific sources/sinks
 - `metavariable-regex` is applied after pattern match, so it's cheap to add
 - Avoid overly broad patterns like `$X($Y)` as base patterns — too many matches
 
 ---
 
-## Semgrep Cloud Platform
+## Semgrep AppSec Platform
 
-Semgrep Cloud provides:
+Semgrep AppSec Platform provides:
 - **Findings dashboard:** Centralized view across all repositories
 - **Policy management:** Set blocking conditions per severity/confidence
 - **Pro rules:** Proprietary high-confidence rules (fewer false positives than community)
@@ -395,7 +391,7 @@ Semgrep Cloud provides:
 **Authentication:**
 ```bash
 semgrep login   # Opens browser OAuth flow
-semgrep ci      # Sends results to Cloud Platform (requires SEMGREP_APP_TOKEN)
+semgrep ci      # Sends results to AppSec Platform (login or SEMGREP_APP_TOKEN)
 ```
 
 ## Common Issues
@@ -411,7 +407,7 @@ semgrep ci      # Sends results to Cloud Platform (requires SEMGREP_APP_TOKEN)
 - For taint rules: ensure sanitizers are correctly specified
 
 **Taint not following across functions:**
-- Intra-file taint is OSS; cross-file requires Pro
+- Community Edition does not follow flows across files; that needs the Pro engine
 - Verify sink and source patterns match exactly how the functions are called in code
 
 **SARIF upload not showing in GitHub Security tab:**
@@ -423,7 +419,7 @@ semgrep ci      # Sends results to Cloud Platform (requires SEMGREP_APP_TOKEN)
 ## Official Vendor Sources
 Cite and fetch only these domains for Semgrep; anything else needs owner vetting.
 - Vendor: Semgrep, Inc.
-- Domains: `semgrep.dev`, `docs.semgrep.dev`, `trust.semgrep.dev`, `github.com/semgrep`, `github.com/returntocorp`
+- Domains: `semgrep.dev`, `docs.semgrep.dev`, `trust.semgrep.dev`, `github.com/semgrep`, `github.com/returntocorp` (legacy)
 - Key pages: https://docs.semgrep.dev/faq/overview , https://docs.semgrep.dev/metrics
 
 ## Post-Quantum Cryptography (PQC)

@@ -1,4 +1,6 @@
-# Prisma Cloud / Cortex Cloud Architecture Reference
+# Prisma Cloud Architecture Reference
+
+Describes Prisma Cloud tenants. Cortex Cloud is a separate successor platform; see Product Status in SKILL.md.
 
 ## Platform Architecture Overview
 
@@ -101,7 +103,7 @@ Result: "Can identity X perform action Y on resource Z?" with full reasoning.
 
 ### Checkov Open Source
 
-Prisma Cloud Code Security is powered by Checkov — Palo Alto's open-source IaC scanner:
+Prisma Cloud Code Security is powered by Checkov, the open-source IaC scanner Palo Alto maintains:
 
 ```
 checkov -d ./terraform/              # scan directory
@@ -186,11 +188,13 @@ XDR can show: "Phishing email received → user clicked link → browser downloa
 
 Pre-built Cortex XSOAR content packs for Prisma Cloud alerts:
 
-**Auto-remediation playbooks:**
-- `Prisma Cloud - S3 Public Access` — Automatically disables S3 public access, creates JIRA ticket for review
-- `Prisma Cloud - EC2 Security Group Remediation` — Removes overly permissive inbound rules
-- `Prisma Cloud - IAM Key Rotation` — Forces rotation of stale IAM access keys
-- `Prisma Cloud - CloudTrail Alert` — Investigates CloudTrail-based behavioral alerts
+**Auto-remediation playbooks** in the `PrismaCloud` content pack are named `PCR - <cloud> <resource> Misconfig`, for example:
+- `PCR - AWS EC2 Instance Misconfig`
+- `PCR - AWS IAM Policy Misconfig`
+- `PCR - Azure Storage Misconfig`
+- `PCR - GCP Compute Engine Misconfig`
+
+Review what each playbook changes before enabling automatic remediation. The older `RedLock` integration in the pack is deprecated.
 
 **Workflow playbooks:**
 - Alert triage and enrichment (resource context, owner lookup, business impact)
@@ -232,6 +236,7 @@ Account Groups organize cloud accounts for:
 Prisma Cloud exposes a comprehensive REST API:
 
 ```bash
+# Use the API host that matches the console (api, api2, api.eu, api.gov, ...)
 # Authenticate
 curl -X POST "https://api.prismacloud.io/login" \
   -H "Content-Type: application/json" \

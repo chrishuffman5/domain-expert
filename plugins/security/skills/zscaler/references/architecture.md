@@ -7,7 +7,7 @@
 Zscaler's infrastructure uses a hierarchical node model:
 
 ```
-Primary Enforcement Nodes (150+ globally)
+Enforcement nodes in 200+ public data centers
     ↑ ↓  (Route via Backbone)
 ZEN (Zscaler Enforcement Nodes)
     - Each ZEN is a full stack: ZIA + ZPA + ZDX processing
@@ -181,14 +181,7 @@ Many networks block UDP. ZCC detects this and falls back to Z-Tunnel 2.0 over TC
 - **Trusted network detection:** If user is on corporate network, optionally bypass ZCC
 
 **Microsoft 365 optimization:**
-Following Microsoft's best practice, M365 Optimize-category endpoints are typically added to the split tunnel bypass:
-```
-# M365 Optimize category - bypass Zscaler for these (Microsoft recommendation)
-13.107.6.152/31, 13.107.18.10/31, 13.107.128.0/22
-23.103.160.0/20, 40.96.0.0/13, 40.104.0.0/15
-52.96.0.0/14, 131.253.33.215/32, 132.245.0.0/16
-150.171.32.0/22, 150.171.40.0/22, 204.79.197.215/32
-```
+Following Microsoft's guidance, Optimize-category endpoints are typically bypassed. Never hard-code the address list; generate it from Microsoft's published Microsoft 365 endpoint service and refresh it automatically, or use the ZIA one-click Microsoft 365 setting.
 
 ## Zscaler Deception
 
@@ -230,9 +223,11 @@ ZBI can be configured as an action for specific URL categories in ZIA policy:
 - Allow: Full access
 - Isolate: Allow but run in ZBI
 
-## SSMA — Secure Service Mesh for Apps
+## Workload-to-workload access
 
-SSMA extends ZPA to application-to-application communication (workload-to-workload ZTNA).
+Confirm the current product name and packaging for workload segmentation on zscaler.com before designing with it.
+
+ZPA-style policy can be extended to application-to-application communication (workload-to-workload ZTNA).
 
 **Use case:** Microservices in different VPCs/on-prem that need to communicate securely without network-level trust.
 
@@ -243,7 +238,9 @@ SSMA extends ZPA to application-to-application communication (workload-to-worklo
 
 **Benefit:** Replaces complex VPC peering, Transit Gateway configurations, and security group rules with application-level policy.
 
-## Zscaler Posture Control (ZCP)
+## Cloud posture (Zscaler Posture Control, ZCP)
+
+The name and packaging of this product change; confirm the current offering before recommending it.
 
 ZCP is Zscaler's CNAPP (Cloud Native Application Protection Platform) covering cloud security posture.
 
@@ -303,7 +300,7 @@ Zscaler's threat research team processes 300+ billion daily transactions for thr
 - Botnet C2 tracking
 
 **ThreatLabZ research publications:**
-Available at research.zscaler.com — detailed malware analysis reports, annual threat reports, specific campaign analyses.
+Published on zscaler.com — detailed malware analysis reports, annual threat reports, specific campaign analyses.
 
 **ThreatLibrary API:**
 Internal API (used by ZIA DLP and threat protection) for querying ThreatLabZ intelligence. Not directly exposed to customers, but customers can request URL re-categorization or malware verdict review via the Admin Portal.

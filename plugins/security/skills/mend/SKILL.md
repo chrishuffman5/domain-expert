@@ -8,13 +8,19 @@ license: MIT
 
 This skill covers Mend (formerly WhiteSource), an enterprise-grade Software Composition Analysis platform. Mend provides vulnerability detection, license compliance management, and dependency update automation via the Renovate bot integration.
 
+## Current State (as of December 2026)
+
+- Vendor and platform: **Mend.io**, **Mend AppSec Platform** (formerly WhiteSource).
+- **Mend CLI** is the current scanner (`mend dep` for SCA, `mend code` for SAST, `mend image` for container images). Mend documents migration from the **Unified Agent**, which it describes as legacy; no end-of-life date was found, so confirm with Mend before planning around it.
+- **Renovate 45.x** (45.51.3 on npm); releases are very frequent, so pin a version and update it deliberately. It needs Node.js `^24.22.3 || ^26.13.1` when run outside the container image.
+
 ## How to Approach Tasks
 
-1. **Clarify product naming:** Mend rebranded from WhiteSource in 2022. "WhiteSource" documentation still exists; features are equivalent.
+1. **Clarify product naming:** Mend was formerly WhiteSource. Older configuration files, hostnames and pipeline tasks still carry the old name.
 2. **Identify the product tier:**
    - **Mend SCA** -- Core SCA for vulnerability and license management
    - **Mend for Containers** -- Container image SCA
-   - **Mend Application Security** -- Unified SAST + SCA
+   - **Mend AppSec Platform** -- SAST, SCA and container scanning in one platform
    - **Renovate** -- Automated dependency update bot (open source, integrated with Mend)
 3. **Identify the task:** Scan configuration, agent setup, policy definition, remediation, CI/CD integration, Renovate configuration.
 
@@ -23,27 +29,41 @@ This skill covers Mend (formerly WhiteSource), an enterprise-grade Software Comp
 Mend provides enterprise SCA with:
 
 - **Comprehensive vulnerability database:** Continuous monitoring, proactive alerts (alerts when new CVEs match your existing dependencies)
-- **License compliance:** 300+ license types tracked, policy-based blocking
-- **Effective usage analysis:** Similar to reachability — determines if vulnerable code is actually used
+- **License compliance:** license identification with policy-based blocking
+- **Reachability analysis:** determines whether vulnerable code is used (`mend dep -r`); older material calls this effective usage analysis
 - **Remediation guidance:** Fix suggestions with upgrade paths and alternative libraries
 - **SBOM export:** CycloneDX and SPDX formats
 - **Consolidation:** Multi-language, multi-project management at enterprise scale
 
 ---
 
-## Mend Agent (Unified Agent)
-
-The Mend Unified Agent is a command-line tool that analyzes project dependencies and reports to the Mend cloud platform.
-
-### Installation
+## Mend CLI (preferred)
 
 ```bash
-# Download the unified agent
-curl -LJO https://unified-agent.s3.amazonaws.com/wss-unified-agent.jar
+# Linux amd64
+curl -fsSLo mend https://downloads.mend.io/cli/linux_amd64/mend
+chmod +x mend
 
-# Verify download
-sha512sum -c <(curl -s https://unified-agent.s3.amazonaws.com/wss-unified-agent.jar.sha512)
+# Authentication for CI
+export MEND_URL=https://saas.mend.io     # your Mend environment URL
+export MEND_EMAIL=ci@example.com
+export MEND_USER_KEY="$MEND_USER_KEY_SECRET"
+
+# SCA: upload results, set scope, fail on policy violations
+./mend dep -u --scope "Org//App//Project" --fail-policy --non-interactive
+
+# SAST and container images
+./mend code --non-interactive
+./mend image myapp:1.0
 ```
+
+- `mend dep` exits with code **9** on policy violations
+- `--export-results <file>` writes results; `--extended` adds a file system scan; `--dev` includes dev dependencies
+- Run the package manager build/install step before `mend dep`
+
+## Unified Agent (legacy)
+
+Keep it only for existing pipelines; migrate to the Mend CLI (`--fail-policy` corresponds to `checkPolicies=true`).
 
 ### Configuration (whitesource.config or mend.config)
 
@@ -160,15 +180,13 @@ Action: Fix (upgrade) | Waive (accept risk with expiry) | False Positive
 Status updated in Mend dashboard
 ```
 
-### Effective Usage Analysis
+### Reachability Analysis
 
-Mend's effective usage analysis (comparable to reachability):
-
-1. Analyzes your source code (Java, JavaScript, Python, .NET)
+1. Analyzes your source code (language coverage varies; check Mend's documentation)
 2. Determines if the vulnerable function/class in the dependency is actually called
-3. Marks vulnerable components as "effective" or "not effective"
+3. Marks findings as reachable or not
 
-**Note:** "Not effective" doesn't mean zero risk (indirect usage patterns may not be detected), but significantly reduces remediation priority.
+**Note:** "Not reachable" doesn't mean zero risk (indirect usage patterns may not be detected), but significantly reduces remediation priority.
 
 ### Severity Scoring
 
@@ -185,7 +203,7 @@ Renovate is an open-source dependency update bot that Mend acquired and integrat
 
 ### Key Renovate Advantages over Dependabot
 
-- **Broader package manager support:** 100+ package managers vs. Dependabot's ~15
+- **Broader package manager support:** Renovate has more managers than Dependabot; verify the specific ecosystems you need in both
 - **More flexible grouping:** Highly configurable update grouping
 - **Self-hosted option:** Run in your own infrastructure
 - **Config sharing:** `extends` base configs for organization-wide standards
@@ -198,7 +216,7 @@ Renovate is an open-source dependency update bot that Mend acquired and integrat
 {
   "$schema": "https://docs.renovatebot.com/renovate-schema.json",
   "extends": [
-    "config:base",
+    "config:recommended",
     "security:openssf-scorecard"
   ],
   
@@ -228,7 +246,7 @@ Renovate is an open-source dependency update bot that Mend acquired and integrat
     },
     {
       "description": "Group AWS SDK updates",
-      "matchPackagePrefixes": ["@aws-sdk/"],
+      "matchPackageNames": ["@aws-sdk/**"],
       "groupName": "AWS SDK packages",
       "groupSlug": "aws-sdk"
     },
@@ -236,18 +254,12 @@ Renovate is an open-source dependency update bot that Mend acquired and integrat
       "description": "Disable updates for packages we manage manually",
       "matchPackageNames": ["react", "react-dom"],
       "enabled": false
-    },
-    {
-      "description": "Security updates get priority label",
-      "matchCategories": ["security"],
-      "labels": ["security", "priority"],
-      "minimumReleaseAge": "0 days"
     }
   ],
   
   "vulnerabilityAlerts": {
     "enabled": true,
-    "labels": ["security"]
+    "labels": ["security", "priority"]
   },
   
   "commitMessagePrefix": "chore(deps): ",
@@ -259,7 +271,7 @@ Renovate is an open-source dependency update bot that Mend acquired and integrat
     "node"
   ],
   
-  "stabilityDays": 3
+  "minimumReleaseAge": "3 days"
 }
 ```
 
@@ -267,10 +279,10 @@ Renovate is an open-source dependency update bot that Mend acquired and integrat
 
 Renovate supports preset configs to share standards across repos:
 
-```json
+```json5
 {
   "extends": [
-    "config:base",          // Renovate's official base config
+    "config:recommended",   // Renovate's recommended base config
     "group:allNonMajor",    // Group all non-major updates
     ":automergeMinor",      // Auto-merge minor updates
     ":separatePatchReleases", // Separate PRs for patch updates
@@ -293,10 +305,10 @@ Renovate supports preset configs to share standards across repos:
 docker run --rm -it \
   -e RENOVATE_TOKEN=$GITHUB_TOKEN \
   -e LOG_LEVEL=debug \
-  renovate/renovate:latest \
+  renovate/renovate:<version> \
   my-org/my-repo
 
-# Node.js
+# Node.js (^24.22.3 || ^26.13.1)
 npx renovate --token=$GITHUB_TOKEN my-org/my-repo
 
 # Kubernetes CronJob
@@ -312,72 +324,47 @@ npx renovate --token=$GITHUB_TOKEN my-org/my-repo
 ```groovy
 stage('Mend SCA Scan') {
   steps {
-    script {
-      sh """
-        java -jar wss-unified-agent.jar \
-          -apiKey ${MEND_API_KEY} \
-          -c whitesource.config \
-          -d . \
-          -productName "${env.JOB_NAME}" \
-          -projectName "${env.BUILD_TAG}" \
-          -failOnError
-      """
+    withCredentials([string(credentialsId: 'mend-user-key', variable: 'MEND_USER_KEY')]) {
+      sh '''
+        curl -fsSLo mend https://downloads.mend.io/cli/linux_amd64/mend && chmod +x mend
+        ./mend dep -u -s "*//${JOB_NAME}" --fail-policy --non-interactive
+      '''
     }
   }
 }
 ```
+
+Set `MEND_URL` and `MEND_EMAIL` in the job environment.
 
 ### GitHub Actions
 
 ```yaml
 - name: Mend SCA Scan
   run: |
-    curl -LJO https://unified-agent.s3.amazonaws.com/wss-unified-agent.jar
-    java -jar wss-unified-agent.jar \
-      -apiKey $MEND_API_KEY \
-      -d . \
-      -productName "${{ github.repository }}" \
-      -projectName "${{ github.ref_name }}" \
-      -checkPolicies true \
-      -failOnError
+    curl -fsSLo mend https://downloads.mend.io/cli/linux_amd64/mend
+    chmod +x mend
+    ./mend dep -u -s "*//${{ github.repository }}" --fail-policy --non-interactive
   env:
-    MEND_API_KEY: ${{ secrets.MEND_API_KEY }}
+    MEND_URL: ${{ vars.MEND_URL }}
+    MEND_EMAIL: ${{ vars.MEND_EMAIL }}
+    MEND_USER_KEY: ${{ secrets.MEND_USER_KEY }}
 ```
 
 ### Azure DevOps
 
-Mend has a native Azure DevOps extension (WhiteSource Bolt for Azure DevOps):
-```yaml
-- task: WhiteSource@21
-  inputs:
-    cwd: '$(Build.SourcesDirectory)'
-    projectName: '$(Build.Repository.Name)'
-```
+Run the Mend CLI in a script step with the same three variables. Pipelines still using a `WhiteSource` task should be checked against Mend's current Azure DevOps documentation.
 
 ---
 
 ## SBOM Export
 
-```bash
-# Via Mend CLI / API
-# Generate CycloneDX SBOM for a project (via REST API)
-curl -X POST https://saas.mend.io/api/v2.0/sbom \
-  -H "Authorization: Bearer $MEND_TOKEN" \
-  -H "Content-Type: application/json" \
-  -d '{
-    "projectToken": "YOUR_PROJECT_TOKEN",
-    "format": "CycloneDX",
-    "version": "1.4",
-    "type": "json"
-  }' \
-  -o sbom.json
-```
+Mend can export SBOMs in CycloneDX and SPDX formats. Take the current UI path or API endpoint and supported spec versions from docs.mend.io; do not hand-write API calls from memory.
 
 ---
 
 ## Common Issues
 
-**Agent fails to detect dependencies:**
+**Unified Agent fails to detect dependencies:**
 - Verify `resolveAllDependencies=true` in config
 - Check that language-specific resolvers are enabled (e.g., `npm.resolveLockFile=true`)
 - Ensure the build has been run so lockfiles/dependency trees are present
@@ -395,7 +382,7 @@ curl -X POST https://saas.mend.io/api/v2.0/sbom \
 **License false positives (package shows wrong license):**
 - Mend detects licenses from multiple sources (npm metadata, file scanning, SPDX identifiers)
 - Report false positive to Mend support for database correction
-- Use `whitelist` (approval) override in policy for known-good packages
+- Use an approval override in policy for known-good packages
 
 ---
 

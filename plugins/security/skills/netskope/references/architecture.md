@@ -35,18 +35,6 @@ NewEdge PoP (e.g., Amsterdam)
     └── Health monitoring
 ```
 
-### NewEdge vs. Competitors
-
-| Dimension | Netskope NewEdge | Zscaler | Cloudflare |
-|---|---|---|---|
-| PoPs | 75+ | 150+ | 300+ |
-| Peering model | Direct SaaS peering, private backbone | Direct SaaS peering | Anycast CDN/network |
-| Processing | Full security stack at each PoP | Full security stack at each ZEN | Full security stack at edge |
-| Heritage | CASB-first | SWG/proxy-first | CDN/network-first |
-
-**Netskope's peering advantage for M365:**
-Netskope routes M365 traffic via NewEdge's direct interconnect to Microsoft, typically resulting in latency comparable to (or better than) connecting directly to M365 from a corporate office without optimization.
-
 ## DTLS Tunnel Architecture
 
 ### Netskope Client Tunnel

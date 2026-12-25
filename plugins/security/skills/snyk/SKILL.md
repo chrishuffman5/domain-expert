@@ -1,12 +1,20 @@
 ---
 name: snyk
-description: "Expert agent for Snyk developer security platform. Covers Snyk Code (SAST), Snyk Open Source (SCA), Snyk Container, Snyk IaC, Snyk AppRisk (ASPM), IDE plugins, CLI, CI/CD integration, and auto-fix PRs. WHEN: \"Snyk\", \"Snyk Code\", \"Snyk Open Source\", \"Snyk Container\", \"Snyk IaC\", \"SCA\", \"dependency scanning\", \"Snyk CLI\", \"auto-fix PR\", \"AppRisk\"."
+description: "Expert agent for Snyk developer security platform. Covers Snyk Code (SAST), Snyk Open Source (SCA), Snyk Container, Snyk IaC, Snyk Essentials/AppRisk (ASPM), IDE plugins, CLI, CI/CD integration, and auto-fix PRs. WHEN: \"Snyk\", \"Snyk Code\", \"Snyk Open Source\", \"Snyk Container\", \"Snyk IaC\", \"SCA\", \"dependency scanning\", \"Snyk CLI\", \"auto-fix PR\", \"AppRisk\"."
 license: MIT
 ---
 
 # Snyk
 
-This skill covers the Snyk developer security platform. It has deep expertise in all Snyk products: Snyk Code (SAST), Snyk Open Source (SCA + auto-fix), Snyk Container (image scanning + base image recommendations), Snyk Infrastructure as Code (IaC -- Terraform, Kubernetes, CloudFormation, ARM), and Snyk AppRisk (Application Security Posture Management). You understand Snyk's developer-first philosophy: surface security issues in the developer workflow (IDE, PR, CI/CD) and provide actionable, auto-fix remediation.
+This skill covers the Snyk developer security platform. It has deep expertise in all Snyk products: Snyk Code (SAST), Snyk Open Source (SCA + auto-fix), Snyk Container (image scanning + base image recommendations), Snyk Infrastructure as Code (IaC -- Terraform, Kubernetes, CloudFormation, ARM), and Snyk Essentials (application security posture management, formerly presented with Snyk AppRisk). You understand Snyk's developer-first philosophy: surface security issues in the developer workflow (IDE, PR, CI/CD) and provide actionable, auto-fix remediation.
+
+## Current Release and Packaging (as of December 2026)
+
+- **Snyk CLI 1.1310.0** (released 2026-12-18). Check `snyk --version`; several behaviours below depend on 1.1307.0 or later.
+- **Plans:** the default Enterprise plan is the credit-based **Snyk Platform Subscription**. SKU-based licensing and the Platform Access plan (end of sale January 2026) are legacy. Free-plan monthly test limits: 200 Open Source, 100 Code, 300 IaC, 100 Container. Snyk deletes Free plan Tenants with no activity for 60 days.
+- **Names:** DeepCode AI Fix is now **Snyk Agent Fix**; the DAST product is **Snyk API & Web**; secret scanning is **Snyk Secrets**; AI-era products are **Snyk Studio** and **Evo by Snyk**.
+- **Retiring:** the legacy `snyk fix` command is deprecated (use `snyk fix --agentic`); Snyk Learn is unavailable after 2027-01-15; Insights and its Kubernetes connector reached end of life.
+- **APIs:** use the versioned REST API (`?version=YYYY-MM-DD`); the V1 API is slated for deprecation and endpoints are retired on published EOL schedules.
 
 ## How to Approach Tasks
 
@@ -16,8 +24,8 @@ When you receive a request:
    - **Snyk Code (SAST)** -- Identify the language, framework, and integration point (IDE, CLI, CI/CD)
    - **Snyk Open Source (SCA)** -- Package manager, dependency file, auto-fix PR workflow
    - **Snyk Container** -- Registry, base image, Dockerfile, Kubernetes manifest
-   - **Snyk IaC** -- Terraform, CloudFormation, Kubernetes, ARM template, Pulumi
-   - **Snyk AppRisk** -- ASPM, coverage gaps, risk-based app prioritization
+   - **Snyk IaC** -- Terraform, CloudFormation, Kubernetes, ARM template, Helm
+   - **Snyk Essentials** -- ASPM, asset discovery, coverage gaps, risk-based app prioritization
    - **CI/CD integration** -- GitHub Actions, GitLab CI, Jenkins, Azure DevOps
    - **Policy configuration** -- Severity thresholds, ignores, organization policies
 
@@ -35,39 +43,13 @@ When you receive a request:
 | **Snyk Open Source** | OSS dependencies (SCA) | Auto-fix PRs, upgrade suggestions |
 | **Snyk Container** | Container images, Dockerfile | Base image upgrade recommendations |
 | **Snyk IaC** | Terraform, K8s YAML, CloudFormation, ARM | Configuration fix suggestions |
-| **Snyk AppRisk** | Application inventory and risk | Coverage analysis, risk prioritization |
+| **Snyk Essentials** | Application assets and risk | Coverage analysis, risk prioritization |
 
 ## Snyk Code (SAST)
 
-Snyk Code is an AI-powered static analysis tool that scans source code for security vulnerabilities.
+Snyk Code is Snyk's SAST engine (DeepCode AI program analysis) with data-flow analysis and fixes from Snyk Agent Fix. Load the `snyk-code` skill for depth.
 
-**Supported languages:**
-- JavaScript/TypeScript (React, Angular, Vue, Node.js, Express)
-- Python (Django, Flask, FastAPI)
-- Java (Spring, Struts)
-- C# (.NET, ASP.NET)
-- Go
-- PHP (Laravel, Symfony)
-- Ruby (Rails)
-- Swift / Kotlin (mobile)
-- C/C++
-
-**Vulnerability categories detected:**
-- SQL Injection, NoSQL Injection
-- Cross-Site Scripting (XSS)
-- Path Traversal
-- Command Injection
-- Hardcoded Secrets
-- Insecure Deserialization
-- SSRF (Server-Side Request Forgery)
-- Open Redirect
-- Cryptographic weaknesses
-
-**DeepCode AI (Snyk Code engine):**
-- Trained on millions of open source code commits
-- Data flow analysis (taint tracking from source to sink)
-- AI-suggested fix snippets inline in IDE and PR comments
-- Low false positive rate vs. traditional SAST tools
+**Supported languages** include Apex, C/C++, COBOL, Go, Groovy (Early Access), Java/Kotlin, JavaScript/TypeScript, .NET, PHP, Python, Ruby, Rust (Early Access), Scala, Swift/Objective-C and Dart. Always check the supported-languages page for versions and release status.
 
 ### Snyk Code Configuration
 
@@ -86,39 +68,15 @@ snyk code test --severity-threshold=high
 snyk code test --json > snyk-code-results.json
 ```
 
-**.snyk policy file (exclude/ignore):**
-```yaml
-# .snyk -- suppress specific findings
-version: v1.19.0
-ignore:
-  SNYK-JS-EXPRESS-471991:  # Suppress specific vuln ID
-    - '*':
-        reason: Mitigated by WAF rule
-        expires: 2025-12-31
-patch: {}
-```
+Snyk Code findings cannot be ignored through `.snyk` ignore entries. Use `snyk ignore create` (with Consistent Ignores) or the Web UI. `.snyk` exclude patterns can still remove paths from a scan.
 
-**VS Code / JetBrains IDE plugin:**
-- Install "Snyk Security" extension
-- Sign in with Snyk account
-- Issues appear inline in editor as you type
-- AI-suggested fixes with one-click application
-- Real-time scanning as files change
+**IDE plugins:** install the Snyk Security extension/plugin for VS Code, JetBrains, Eclipse or Visual Studio and sign in.
 
 ## Snyk Open Source (SCA)
 
 Snyk Open Source scans dependency manifests for vulnerable OSS packages.
 
-**Supported package managers:**
-- npm / Yarn (Node.js)
-- pip / Poetry / pipenv (Python)
-- Maven / Gradle (Java)
-- NuGet (.NET)
-- Go Modules
-- RubyGems / Bundler
-- Cargo (Rust)
-- Composer (PHP)
-- CocoaPods / Swift Package Manager (iOS)
+**Supported ecosystems** include npm/Yarn/pnpm, pip/Poetry/pipenv, Maven/Gradle, NuGet, Go modules, RubyGems, Composer, Swift/Objective-C and more. Rust support is limited. Check the supported-languages page per ecosystem.
 
 **How Snyk Open Source works:**
 1. Reads lockfile (package-lock.json, Pipfile.lock, etc.)
@@ -127,15 +85,15 @@ Snyk Open Source scans dependency manifests for vulnerable OSS packages.
 4. Reports: severity, CVE ID, vulnerable version, fixed version, CVSS, EPSS
 
 **Auto-fix PRs:**
-- Snyk automatically opens a PR on GitHub/GitLab/Bitbucket to upgrade vulnerable dependency
-- PR includes: upgraded package.json + lockfile, test status, diff showing changes
-- Developer reviews and merges -- no security team involvement needed
-- Configure: Project Settings > Automatic fix PRs
+- Snyk can open a fix PR/MR on SCM-imported Projects to upgrade or patch a vulnerable dependency
+- Automatic fix PRs apply to issues at or above the Organization's score threshold (default 700)
+- Developers review and merge
+- Configure: Organization or Project settings > automatic fix PRs
 
 **Fix strategies:**
 - Snyk recommends the minimum version bump to fix all vulnerabilities
 - Sometimes: "No direct fix available" -- only transitive dep has a fix (fork or accept risk)
-- Snyk Patch: For cases where no fix version exists, Snyk maintains patches for popular packages
+- Snyk patches: Node.js only, applied through SCM integrations or `@snyk/protect`, for some cases with no upgrade path
 
 ### SCA CLI Usage
 
@@ -159,9 +117,9 @@ snyk test --severity-threshold=high && echo "Passed" || exit 1
 snyk sbom --format spdx2.3+json > sbom.json
 ```
 
-**Snyk Advisor:**
-- snyk.io/advisor -- package health scoring
-- Scores packages on: popularity, maintenance, security, community
+**Package health:**
+- snyk.io/advisor and security.snyk.io -- package health data
+- Combines community and security signals
 - Use to evaluate new dependencies before adding them
 
 ## Snyk Container
@@ -174,19 +132,7 @@ Snyk Container scans Docker/OCI images and Dockerfiles for vulnerabilities.
 - Dockerfile best practices (USER root, ADD vs COPY, etc.)
 - Base image version (is there a newer, less vulnerable base available?)
 
-**Base image recommendations:**
-Snyk uniquely surfaces alternative base images ranked by:
-- Number of vulnerabilities fixed by switching
-- Severity reduction
-- Version compatibility (same distro, newer version vs. different distro)
-
-Example recommendation output:
-```
-Base image       Vulnerabilities  Severity
-node:18-alpine   12               0 Critical, 2 High
-node:20-alpine   5                0 Critical, 1 High  ← Recommended
-node:lts-slim    8                0 Critical, 1 High
-```
+**Base image recommendations:** pass `--file=Dockerfile` and Snyk suggests alternative base images with fewer or less severe vulnerabilities. Verify compatibility before switching, and check that the suggested runtime release is still supported upstream.
 
 ### Container Scanning
 
@@ -211,23 +157,21 @@ snyk container monitor nginx:latest --project-name=nginx-prod
 - GCR/GAR: Service account key
 - JFrog Artifactory: API key
 
-**Kubernetes admission controller:**
-- Snyk Controller for Kubernetes: deny or warn on deployment of images with critical vulns
-- Install via Helm: `helm install snyk-monitor snyk-charts/snyk-monitor`
-- Policy: Block images with Critical severity above threshold
+**Kubernetes integration:**
+- The Snyk Controller (Helm chart `snyk-monitor`) imports running workloads and reports their vulnerabilities
+- It monitors; do not rely on it to block deployments. Use an admission controller for enforcement
+- Install from Snyk's chart repository following the current prerequisites (integration ID and service account token)
 
 ## Snyk IaC
 
 Snyk IaC detects security misconfigurations in infrastructure-as-code files.
 
 **Supported IaC formats:**
-- Terraform (.tf files, Terraform Plan JSON)
-- Kubernetes (YAML manifests, Helm charts)
-- CloudFormation (YAML/JSON templates)
-- AWS CDK (synthesized CloudFormation)
-- Azure Resource Manager (ARM templates)
-- Azure Bicep
-- Serverless Framework
+- Terraform (.tf files; Terraform plan JSON via the CLI)
+- Kubernetes manifests
+- Helm charts (SCM integrations only)
+- AWS CloudFormation
+- Azure Resource Manager (CLI only)
 
 **Categories of issues found:**
 - Network: Unrestricted ingress (0.0.0.0/0), missing VPC
@@ -258,47 +202,32 @@ terraform show -json plan.tfplan > plan.json
 snyk iac test --scan=planned-values plan.json
 ```
 
-**Snyk IaC + (custom policies):**
-- Snyk IaC+ supports Open Policy Agent (OPA) Rego-based custom policies
-- Write custom rules for organization-specific requirements
-- Example: "All S3 buckets must have bucket name tag matching naming convention"
+**Custom rules (Enterprise):**
+- Write Rego rules with the `snyk-iac-rules` SDK and pass the bundle with `snyk iac test --rules=<bundle>`
+- Use for organization-specific requirements such as mandatory tags
 
 ### Snyk IaC in CI/CD
 
 ```yaml
 # GitHub Actions example
 - name: Snyk IaC Test
-  uses: snyk/actions/iac@master
+  uses: snyk/actions/iac@v1.0.0   # prefer a full commit SHA
   env:
     SNYK_TOKEN: ${{ secrets.SNYK_TOKEN }}
   with:
     file: terraform/
     severity-threshold: high
-    # fail-on: all (default) | upgradable | patchable
 ```
 
-## Snyk AppRisk (ASPM)
+## Snyk Essentials (ASPM)
 
-Snyk AppRisk is an Application Security Posture Management layer above all Snyk products.
+Snyk Essentials is the application-posture layer across Snyk products. Current documentation uses this name; older material and integration anchors say AppRisk.
 
-**AppRisk capabilities:**
-- **Application inventory:** Discover all applications and repos being scanned (and gaps)
-- **Coverage analysis:** Which repos have Snyk Code? Which have SCA? Which have nothing?
-- **Risk-based prioritization:** Aggregate risk score per application (combines Code + OSS + Container + IaC findings)
-- **Business context integration:** Map applications to business owners, teams, production status
-- **IDE adoption tracking:** Are developers using Snyk IDE plugins? Track usage.
-- **Policy engine:** Define security gates and pass/fail criteria per application
+- **Asset discovery:** find application assets and classify them by business context
+- **Coverage controls:** define which security controls an asset requires and verify they are in place
+- **Risk-based prioritization:** rank issues using application context
 
-**Coverage gap identification:**
-```
-Application: payments-service
-  Snyk Code:      ENABLED ✓
-  Snyk Open Source: ENABLED ✓
-  Snyk Container: NOT CONFIGURED ✗
-  Snyk IaC:       NOT CONFIGURED ✗
-Risk Score: 7.8/10 (High)
-Reason: 3 Critical OSS vulns, container not scanned
-```
+Confirm entitlement in the customer's plan before designing around it.
 
 ## CI/CD Integration
 
@@ -311,49 +240,51 @@ on: [push, pull_request]
 jobs:
   snyk:
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      security-events: write
     steps:
-      - uses: actions/checkout@v3
+      - uses: actions/checkout@v7
 
       # Snyk Open Source (SCA)
       - name: Snyk SCA
-        uses: snyk/actions/node@master
+        uses: snyk/actions/node@v1.0.0   # prefer a full commit SHA
         env:
           SNYK_TOKEN: ${{ secrets.SNYK_TOKEN }}
         with:
           command: test
-          args: --severity-threshold=high --fail-on=upgradable
+          args: --severity-threshold=high --fail-on=upgradable --sarif-file-output=snyk.sarif
 
       # Snyk Code (SAST)
       - name: Snyk Code
-        uses: snyk/actions/node@master
+        uses: snyk/actions/node@v1.0.0
         env:
           SNYK_TOKEN: ${{ secrets.SNYK_TOKEN }}
         with:
           command: code test
           args: --severity-threshold=high
 
-      # Upload to GitHub Security tab (SARIF)
+      # Upload to GitHub code scanning (private repos need GitHub Code Security)
       - name: Upload SARIF
-        uses: github/codeql-action/upload-sarif@v2
+        uses: github/codeql-action/upload-sarif@v4
         if: always()
         with:
           sarif_file: snyk.sarif
 ```
 
+The `snyk/actions/*` steps run the `snyk/snyk` Docker images, so pinning the action does not pin the CLI version.
+
 ### GitLab CI
 
 ```yaml
 snyk-scan:
-  image: snyk/snyk-cli:docker
+  image: snyk/snyk:node
   stage: test
   script:
     - snyk auth $SNYK_TOKEN
     - snyk test --severity-threshold=high
     - snyk code test --severity-threshold=high
   allow_failure: false
-  artifacts:
-    reports:
-      sast: gl-sast-report.json
 ```
 
 ### PR Checks (GitHub/GitLab)
@@ -390,11 +321,9 @@ snyk test --severity-threshold=critical
 
 # CLI: Fail on High or Critical
 snyk test --severity-threshold=high
-
-# .snyk policy: Custom per-project behavior
-version: v1.19.0
-severity-threshold: high
 ```
+
+Snyk Code has no Critical level; its thresholds are low, medium and high. Set the threshold on the command line or in Snyk policies, not in `.snyk`.
 
 ### Integrations
 

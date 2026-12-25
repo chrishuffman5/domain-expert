@@ -8,6 +8,8 @@ license: MIT
 
 This skill covers Illumio, the enterprise micro-segmentation platform. It has deep knowledge of Illumio's Policy Compute Engine (PCE), Virtual Enforcement Node (VEN) agents, label-based policy model, application dependency mapping, enforcement modes, and cloud workload segmentation with Illumio CloudSecure.
 
+**Current state (as of December 2026):** Illumio's documentation is on the 26.x line (26.3 for the current REST API reference) and names the on-workload product Illumio Segmentation (for Data Centers), formerly widely called Illumio Core. The cloud product appears as Illumio CloudSecure / Illumio Cloud / Illumio Segmentation for Cloud, and Illumio Insights is the observability and detection product. Confirm the licensed product names with the customer. Terraform providers: `illumio/illumio-core` 1.1.x, `illumio/illumio-cloudsecure` 2.2.x.
+
 ## How to Approach Tasks
 
 When you receive a request:
@@ -19,7 +21,7 @@ When you receive a request:
    - **Cloud** -- Illumio CloudSecure for cloud workloads
    - **Troubleshooting** -- Apply diagnostic methodology below
 
-2. **Identify phase** -- Illumio deployments have distinct phases: Visibility > Test > Enforce. Ask which phase the workload is in.
+2. **Identify phase** -- Illumio deployments move from visibility, through policy review, to selective and full enforcement. Ask which phase the workload is in.
 
 3. **Gather context** -- Operating systems (Windows/Linux/container), cloud providers, number of workloads, existing network segmentation, application tiers.
 
@@ -106,25 +108,22 @@ Rule: All Production to AD
 
 ### Enforcement Modes
 
-Individual workloads can be in different enforcement modes, enabling gradual rollout:
+A workload is in one of four enforcement modes (API values in brackets):
 
-| Mode | Description | Use When |
+| Mode | Behaviour | Use When |
 |---|---|---|
-| **Idle** | VEN installed but not enforcing; only reporting | Just deployed VEN; visibility only |
-| **Visibility Only** | Monitoring all traffic, generating flow data | Building application dependency map |
-| **Selective** | Enforcing only rules in the workload's rulesets; allow everything else | Initial enforcement with known rules |
-| **Full** | Enforce allow rules; block everything not explicitly permitted | Final state; zero trust enforcement |
-| **Test** | Evaluates policy but doesn't block; logs what would be blocked | Validating policy before Full mode |
+| **Idle** (`idle`) | VEN does not control the host firewall | Just installed; inventory only |
+| **Visibility Only** (`visibility_only`) | Reports traffic; blocks nothing | Building the dependency map and reviewing draft policy |
+| **Selective** (`selective`) | Enforces only where an enforcement boundary (deny rule) applies; allow rules override it; other traffic passes | Blocking specific risky services first |
+| **Full** (`full`) | Default deny: only allow rules pass | Final state |
 
 **Recommended rollout sequence:**
 ```
-1. Deploy VEN in Idle mode        -- Verify agent health
-2. Move to Visibility Only        -- Build dependency map (2-4 weeks)
-3. Draft policy rules             -- Based on observed traffic
-4. Move to Test mode              -- Validate policy; identify gaps
-5. Move to Selective mode         -- Enforce known rules; allow rest
-6. Refine policy                  -- Add missing rules discovered in Selective
-7. Move to Full mode              -- Full zero trust enforcement
+1. Pair VEN in Idle mode          -- Verify agent health
+2. Visibility Only                -- Build dependency map (2-4 weeks)
+3. Draft and provision rules      -- Review flows the draft policy would block
+4. Selective                      -- Enforce boundaries for high-risk services
+5. Full                           -- Default deny once flows are accounted for
 ```
 
 ### Application Dependency Mapping
@@ -146,9 +145,9 @@ Output:
   web-01 | Web|OrdersApp|Prod|NYC | app-01 | App|OrdersApp|Prod|NYC | 8080 | TCP | 45234 | 2024-01-01 | 2024-01-15
 ```
 
-**Finding policy gaps in Test mode:**
-- All blocked flows appear in Explorer with `blocked_by_policy = true`
-- Review blocked flows before moving to Full enforcement
+**Finding policy gaps before enforcement:**
+- In Visibility Only or Selective mode, filter Explorer for potentially blocked flows
+- Review them before moving to Full enforcement
 - Add rules for any legitimate traffic appearing as blocked
 
 **Illumio Map (visual dependency map):**
@@ -159,46 +158,37 @@ Output:
 
 ### Enforcement Boundaries
 
-An Enforcement Boundary is a coarser-grained control -- a ring fence around a group of workloads. Traffic within the boundary defaults to blocked; traffic to/from outside the boundary follows normal policy.
+An Enforcement Boundary is a set of deny rules: it blocks the listed services from the listed consumers to the providers in scope. Allow rules that match the same traffic override the boundary.
 
 **When to use enforcement boundaries:**
-- Quickly ring-fence a sensitive application without writing all granular rules
-- Segment an entire environment (all Production workloads) from Development
-- Incident response: quickly isolate a compromised application
+- Block high-risk services (RDP, SMB, database ports) before full allow-list policy exists
+- Ring-fence a sensitive application or environment
+- Incident response: quickly cut off access to a compromised application
 
 **Enforcement boundary example:**
 ```
-Enforcement Boundary: Isolate PCI Applications
-  Scope: Application:PaymentAPI | Environment:Production
-  
-  Effect: Block all traffic INTO the scope except what's explicitly allowed
-  
-  Allowed exceptions (rules still apply):
-    - PaymentAPI Web -> PaymentAPI App (existing rule)
-    - PaymentAPI App -> PaymentAPI DB (existing rule)
-    - All traffic from outside PaymentAPI scope is BLOCKED
-      even if there is no explicit deny rule
+Enforcement Boundary: Block RDP to Production
+  Consumers: IP List: Any
+  Providers: Environment:Production
+  Services:  TCP/3389, UDP/3389
+  Exceptions: allow rules (for example from a jump-host label) override the boundary
 ```
 
-**Enforcement boundary vs. full enforcement:**
-- Enforcement boundary is additive -- restricts traffic INTO a labeled group
-- Works even for workloads in Selective or lower enforcement mode
-- Useful for immediate isolation without requiring Full mode on all workloads
+Boundaries take effect on workloads in Selective or Full mode, not in Idle or Visibility Only.
 
 ### VEN Agent Management
 
 The Virtual Enforcement Node (VEN) is a lightweight agent installed on each workload.
 
 **Platform support:**
-- Windows: Server 2012 R2 through 2022, Windows 10/11
-- Linux: RHEL/CentOS 6-9, Ubuntu 14-22, Debian, SLES, Amazon Linux
+- Windows and Linux (and other server OSes): supported releases vary by VEN version; check Illumio's VEN OS support and interoperability pages before deploying
 - Containers: Illumio C-VEN for container environments
 - Cloud: Works in any cloud with supported OS
 
 **VEN installation:**
 ```bash
 # Linux (RPM-based)
-rpm -ivh illumio-ven-21.5.0-1.x86_64.rpm
+rpm -ivh illumio-ven-<version>.x86_64.rpm
 
 # Pair VEN to PCE after installation
 /opt/illumio_ven/illumio-ven-ctl activate \
@@ -211,7 +201,7 @@ rpm -ivh illumio-ven-21.5.0-1.x86_64.rpm
 
 ```powershell
 # Windows (MSI)
-msiexec /i illumio-ven-21.5.0.msi /qn \
+msiexec /i illumio-ven-<version>.msi /qn \
   MANAGEMENT_SERVER="https://pce.corp.local:8443" \
   ACTIVATION_CODE="<code-from-PCE>"
 
@@ -281,17 +271,17 @@ Get-EventLog -LogName Application -Source "Illumio*" -Newest 50
 
 ### Policy Not Blocking Expected Traffic
 
-1. **Check workload enforcement mode** -- Workload must be in Selective or Full mode to enforce
+1. **Check workload enforcement mode** -- Full blocks anything not allowed; Selective blocks only what an enforcement boundary covers
 2. **Verify labels** -- Workload must be labeled for label-based rules to apply
 3. **Check rule scope** -- Is the rule in the correct Ruleset that applies to this workload?
 4. **Explorer query** -- Query traffic flow in Explorer; look for `allowed_by_policy` or `potentially_blocked`
-5. **Test mode** -- If not blocking in Test mode, policy is correct but mode is wrong; check enforcement mode
+5. **Provisioning** -- Draft policy changes have no effect until provisioned
 
 ### Traffic Being Incorrectly Blocked
 
 1. **Explorer query** -- Filter for `blocked` traffic from the affected workload
 2. **Add rule** -- If legitimate traffic is blocked, add the appropriate allow rule
-3. **Temporary relief** -- Move workload to Selective mode while investigating (enforces only explicit rules, allows rest)
+3. **Temporary relief** -- Move workload to Selective or Visibility Only mode while investigating
 4. **PCE events** -- Check PCE Admin Events for policy push errors
 
 ## Common Pitfalls
@@ -302,7 +292,7 @@ Get-EventLog -LogName Application -Source "Illumio*" -Newest 50
 
 3. **Missing management traffic rules** -- Don't forget to allow traffic needed for workload management: monitoring agents (Splunk/Elastic), patching (WSUS, yum), backup agents, SNMP. These are often forgotten until enforcement blocks them.
 
-4. **Moving to Full mode without Test mode validation** -- Always run in Test mode for at least a week before Full mode. Explorer blocked traffic view in Test mode reveals gaps.
+4. **Moving to Full mode without reviewing draft policy** -- Always observe potentially blocked flows over at least one business cycle before Full mode.
 
 5. **Applying Illumio to legacy systems without testing** -- Legacy Windows or old Linux kernels may have issues with Illumio managing their native firewalls. Test on non-production first.
 

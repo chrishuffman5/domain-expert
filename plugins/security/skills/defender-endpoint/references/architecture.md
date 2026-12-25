@@ -7,12 +7,12 @@ MDE is a cloud-native EDR platform built on Microsoft's security graph. It opera
 ### Core Components
 
 **Endpoint Sensor (Sense service):**
-- Service name: `SenseNDR` / `WinDefend` (unified)
-- On Windows: Built into Windows 10 1607+, Windows Server 2019+. Separate modern unified agent for 2012R2/2016.
+- Service names: `Sense` (EDR sensor), `WinDefend` (Defender Antivirus)
+- On Windows: Built into Windows 10 1607+, Windows Server 2019+. Unified solution for 2012 R2/2016; dedicated solution (May 2026) for Windows 7 SP1 and Server 2008 R2 SP1.
 - On macOS/Linux: Deployed via separate packages
 - Kernel-level telemetry via ETW providers and Windows Filtering Platform (WFP)
 
-**Microsoft 365 Defender Portal:**
+**Microsoft Defender Portal:**
 - URL: `security.microsoft.com`
 - Single pane for MDE + Defender for Office + Defender for Identity + Defender for Cloud Apps
 - All EDR investigation, hunting, and response conducted here
@@ -29,19 +29,11 @@ MDE is a cloud-native EDR platform built on Microsoft's security graph. It opera
 
 ### Sensor Communication
 
-MDE sensors communicate to Microsoft cloud endpoints:
+MDE sensors communicate with Microsoft cloud endpoints over HTTPS (443). Use **streamlined connectivity** for new deployments; it consolidates the service URLs, mostly under `*.endpoint.security.microsoft.com`. Take the current URL list from the streamlined connectivity documentation for your cloud rather than from memory.
+
 ```
-Endpoints (HTTPS/TLS 1.2+):
-- *.endpoint.security.microsoft.com
-- *.oms.opinsights.azure.com (log analytics for some features)
-- *.azure-automation.net
-- *.blob.core.windows.net (malware sample submission)
-
-Port: 443 (all communications)
-
-Proxy: Configurable via:
-- System proxy (WinHTTP)
-- Sensor-specific proxy: netsh winhttp set proxy proxy.corp.com:8080
+Proxy: configurable via
+- System proxy (WinHTTP): netsh winhttp set proxy proxy.corp.com:8080
 - AutoDiscover (WPAD)
 ```
 
@@ -211,14 +203,14 @@ Exclusions for ASR rules are separate from Windows Defender AV exclusions:
 # View current ASR exclusions
 Get-MpPreference | Select AttackSurfaceReductionOnlyExclusions
 
-# Add exclusion (file path or folder)
+# Add exclusion (file path or folder); applies to all ASR rules
 Add-MpPreference -AttackSurfaceReductionOnlyExclusions "C:\Program Files\LegacyApp\legacy.exe"
 
 # Via Intune: Endpoint security > Attack surface reduction policy
 # Exclusions field: Add paths
 ```
 
-**Important:** ASR exclusions apply across ALL ASR rules — there is no per-rule exclusion granularity. A path excluded from ASR is excluded from all rules. This makes exclusion hygiene critical.
+**Important:** `AttackSurfaceReductionOnlyExclusions` applies across all ASR rules. Check the ASR rules reference for per-rule exclusion support in your management tool, and prefer the narrowest scope it offers.
 
 ---
 

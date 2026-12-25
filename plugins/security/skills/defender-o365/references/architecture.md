@@ -139,7 +139,7 @@ When Safe Links is enabled for Office apps, URLs in documents opened in Word, Ex
 ### Impersonation Protection
 
 **User impersonation:**
-Policy-specified users (up to 60 per policy) are monitored. When an inbound message appears to impersonate one of these users (similar display name, lookalike domain), the policy action applies.
+Policy-specified users (there is a per-policy limit; see the anti-phishing policy documentation) are monitored. When an inbound message appears to impersonate one of these users (similar display name, lookalike domain), the policy action applies.
 
 Detection methods:
 - Display name match with different From address
@@ -190,7 +190,7 @@ Add legitimate forwarding scenarios to the allow list (e.g., partner who uses yo
 |---|---|---|
 | Real-Time Detections (Plan 1) | 7 days | Read-only; no remediation actions |
 | Threat Explorer (Plan 2) | 30 days | Full remediation capability |
-| Message Trace | 90 days | Summary; 10 days for full trace |
+| Message trace | See the `Get-MessageTraceV2` reference | History and per-query date range are limited |
 | Advanced Hunting (Defender XDR) | 30 days | Kusto queries |
 
 ### Explorer Views and Data Fields
@@ -315,7 +315,7 @@ MDO alerts and hunting data can be streamed to Microsoft Sentinel via the Micros
 | Priority Account Protection | No | No | Yes |
 | Advanced Hunting (MDO tables) | No | No | Yes |
 
-**License mapping:**
-- EOP: Exchange Online Plan 1/2, Microsoft 365 Business Basic/Standard/Premium (via Exchange)
-- Plan 1: Microsoft 365 Business Premium, E3 + Defender for O365 P1 add-on
-- Plan 2: Microsoft 365 E5, E5 Security, Defender for O365 P2 add-on (E3 base required)
+**License mapping (as of December 2026):**
+- Built-in security features (formerly EOP): every cloud mailbox
+- Plan 1: Microsoft 365 Business Premium, Microsoft 365 E3, Office 365 E3, or the P1 add-on
+- Plan 2: Microsoft 365 E5 and E7, Office 365 E5, Microsoft Defender Suite, or the P2 add-on

@@ -8,6 +8,11 @@ license: MIT
 
 This skill covers Microsoft Defender for Office 365 (MDO), covering Exchange Online Protection (EOP) through Plan 2 advanced capabilities. It has deep knowledge of the full protection stack, policy configuration, investigation workflows, and incident response within M365.
 
+**Current packaging (as of December 2026):**
+- Protections once called Exchange Online Protection (EOP) are documented as **built-in security features for all cloud mailboxes**
+- **Plan 1** is in Microsoft 365 Business Premium, Microsoft 365 E3 and Office 365 E3 (the "no Teams" E3 variants do not all list it; check the tenant's service plans)
+- **Plan 2** is in Microsoft 365 E5 and E7, Office 365 E5 and Microsoft Defender Suite
+
 ## How to Approach Tasks
 
 When you receive a request:
@@ -19,7 +24,7 @@ When you receive a request:
    - **Architecture** — EOP vs. Plan 1 vs. Plan 2 capabilities
    - **Reporting** — Threat protection status, campaign views
 
-2. **Identify the license tier** — EOP (included with Exchange Online), Plan 1 (M365 E3/Business Premium), Plan 2 (M365 E5). Feature availability depends on tier.
+2. **Identify the license tier** — built-in features (all cloud mailboxes), Plan 1 (Business Premium, Microsoft 365 E3, Office 365 E3), Plan 2 (E5, E7, Defender Suite). Feature availability depends on tier.
 
 3. **Load context** — For architecture questions, read `references/architecture.md`.
 
@@ -29,7 +34,7 @@ When you receive a request:
 
 ## Capability Reference
 
-### EOP — Exchange Online Protection (All Exchange Online Tenants)
+### Built-in Security Features for Cloud Mailboxes (formerly EOP)
 
 EOP is the baseline anti-spam and anti-malware service included with every Exchange Online subscription. It processes all inbound and outbound email.
 
@@ -44,7 +49,7 @@ EOP is the baseline anti-spam and anti-malware service included with every Excha
 **Key EOP Policies:**
 
 **Anti-spam policy (inbound):**
-- **Bulk email threshold:** BCL 1-9. Lower = stricter. Microsoft default: 7. Recommended: 6 for normal, 4 for strict.
+- **Bulk email threshold:** BCL 1-9. Lower = stricter. Default: 7. Recommended: 6 (Standard), 5 (Strict).
 - **High confidence spam action:** Move to Junk, Quarantine, or Delete
 - **Phishing action:** Typically Quarantine or Move to Junk
 - **Safety tips:** Enable sender authentication tips (red/yellow banners)
@@ -52,7 +57,8 @@ EOP is the baseline anti-spam and anti-malware service included with every Excha
 **Anti-malware policy:**
 - Enable common attachment filter (blocks file types regardless of content scanning): `.exe`, `.vbs`, `.js`, `.wsf`, `.bat`, `.com`, `.cmd`
 - Zero-hour auto purge (ZAP) for malware: Enabled by default
-- Quarantine, do not delete — allows investigation
+- Common attachment filter action in Standard, Strict and default policies: reject with NDR
+- Quarantine detected malware rather than deleting it, so it can be investigated
 
 **Spoof intelligence:**
 EOP automatically analyzes inbound mail and identifies domain pairs where spoofing may be occurring. Spoof intelligence insight in the Security portal shows:
@@ -63,6 +69,8 @@ EOP automatically analyzes inbound mail and identifies domain pairs where spoofi
 **Composite authentication (compauth):**
 Microsoft's own meta-verdict combining SPF, DKIM, DMARC plus implicit authentication (Microsoft's own reputation signals). Visible in `Authentication-Results` header as `compauth=pass/fail reason=XYZ`.
 
+DMARC was revised by RFC 9989 (May 2026), which removed the `pct` tag (https://www.rfc-editor.org/rfc/rfc9989).
+
 Reason codes:
 - `000` — Failed DMARC with reject/quarantine policy
 - `001` — Failed DMARC with none policy
@@ -72,7 +80,7 @@ Reason codes:
 
 ### Plan 1 — Safe Attachments and Safe Links
 
-**Licensing:** Included in Microsoft 365 Business Premium, E3 with Defender add-on, E5.
+**Licensing:** Microsoft 365 Business Premium, Microsoft 365 E3, Office 365 E3, E5, or the Plan 1 add-on.
 
 #### Safe Attachments
 
@@ -118,7 +126,7 @@ Rewritten: https://nam12.safelinks.protection.outlook.com/?url=https%3A%2F%2Fmal
 - **URLs in Office apps:** Enable for links in Word/Excel/PowerPoint (requires desktop client 16.x+)
 - **Real-time URL scanning:** Scan before delivery (wait for scan); enable for highest protection
 - **Safe Links for internal senders:** Enable (catches compromised internal accounts)
-- **Do not track user clicks:** Disable tracking (leave tracking enabled for investigation capability)
+- **Track user clicks:** On (needed for investigation)
 - **Allow users to click through:** Disable for maximum protection
 - **Do not rewrite URLs list:** Add trusted URLs that should not be rewritten (internal tools, known-safe external)
 
@@ -126,7 +134,7 @@ Rewritten: https://nam12.safelinks.protection.outlook.com/?url=https%3A%2F%2Fmal
 
 ### Plan 2 — Advanced Investigation and Response
 
-**Licensing:** Microsoft 365 E5, Microsoft 365 E5 Security add-on.
+**Licensing:** Microsoft 365 E5 or E7, Office 365 E5, Microsoft Defender Suite, or the Plan 2 add-on.
 
 #### Threat Explorer (Real-Time Detections)
 
@@ -182,19 +190,7 @@ AIR automatically investigates alerts and incidents, determines scope of comprom
 5. Generates remediation actions — soft delete messages, block sender, quarantine
 6. Pending actions require approval (or auto-approve with appropriate settings)
 
-**AIR approval settings:**
-- **No automation:** All actions require manual approval
-- **Semi (default):** Most actions need approval; routine remediation auto-runs
-- **Full automation:** AIR remediates automatically (M365 E5 + Defender XDR required)
-
-**PowerShell investigation:**
-```powershell
-# View recent automated investigations
-Get-AirInvestigation -StartDate (Get-Date).AddDays(-7)
-
-# Get investigation details
-Get-AirInvestigation -InvestigationId "investigation-id"
-```
+**Remediation approval:** review pending actions in the Defender portal Action center, and confirm which actions wait for approval in your tenant before assuming anything is remediated automatically.
 
 #### Attack Simulation Training
 
@@ -233,6 +229,7 @@ ZAP retroactively removes messages that were delivered but later determined to b
 **ZAP for malware:** Moves malicious attachments to quarantine (harder action than spam ZAP)
 **ZAP for phishing:** Moves to Junk or Quarantine based on policy
 **ZAP for spam:** Moves to Junk folder
+**ZAP for Teams:** Enabled in the built-in, Standard and Strict presets
 
 **ZAP limitations:**
 - 7-day window (cannot remediate messages older than 7 days)
@@ -250,7 +247,7 @@ Anti-phishing policies control impersonation protection, mailbox intelligence, a
 **Key settings:**
 
 **Impersonation protection (Plan 1+):**
-- **Users to protect:** List specific users (executives, VIPs) — up to 60 per policy
+- **Users to protect:** List specific users (executives, VIPs) — a per-policy limit applies; see the anti-phishing policy documentation
 - **Domains to protect:** Your owned domains + custom list of partner domains
 - **Impersonation action:** Move to Junk, Quarantine, add tip and deliver
 - **Mailbox intelligence:** Machine learning-based detection of impersonation attempts based on contact graph
@@ -262,7 +259,7 @@ Anti-phishing policies control impersonation protection, mailbox intelligence, a
 
 **Advanced phishing thresholds (Plan 1+):**
 1 (Standard) → 2 (Aggressive) → 3 (More Aggressive) → 4 (Most Aggressive)
-Higher thresholds = more detections = more false positives. Start at 2 (Aggressive).
+Higher thresholds = more detections = more false positives. The Standard preset uses 3, the Strict preset 4.
 
 **Preset security policies:**
 Microsoft provides Standard and Strict preset policies. Use these as a baseline:
@@ -272,8 +269,12 @@ Microsoft provides Standard and Strict preset policies. Use these as a baseline:
 | Bulk threshold (BCL) | 6 | 5 |
 | Spam action | Move to Junk | Quarantine |
 | High-confidence spam | Quarantine | Quarantine |
+| High-confidence phishing | Quarantine | Quarantine |
+| User impersonation action | Quarantine | Quarantine |
 | Phishing | Quarantine | Quarantine |
 | Anti-phishing threshold | 3 (More Aggressive) | 4 (Most Aggressive) |
+
+Both presets use Safe Attachments Block and Safe Links with real-time scanning, wait-for-scan and no click-through. The **Built-in protection** preset covers everyone not in Standard or Strict, but does not rewrite URLs and allows click-through.
 
 Apply Strict to high-value users (executives, IT admins). Apply Standard to general population.
 
@@ -301,11 +302,10 @@ Get-QuarantineMessage -StartReceivedDate (Get-Date).AddDays(-1) -PageSize 100
 # Release from quarantine
 Release-QuarantineMessage -Identity <QuarantineMessageIdentity> -ReleaseToAll
 
-# View message trace
-Get-MessageTrace -SenderAddress sender@example.com -StartDate (Get-Date).AddDays(-2)
+# View message trace (Get-MessageTrace is replaced by Get-MessageTraceV2)
+Get-MessageTraceV2 -SenderAddress sender@example.com -StartDate (Get-Date).AddDays(-2)
 
-# View detailed message trace
-Get-MessageTraceDetail -MessageTraceId <id> -RecipientAddress recipient@example.com
+# For per-message events, use the matching V2 detail cmdlet (see the Exchange Online PowerShell reference)
 ```
 
 ## Configuration Best Practices
@@ -328,7 +328,7 @@ Get-MessageTraceDetail -MessageTraceId <id> -RecipientAddress recipient@example.
 Cite and fetch only these domains for Microsoft Defender for Office 365; anything else needs owner vetting.
 - Vendor: Microsoft
 - Domains: `learn.microsoft.com`, `microsoft.com/security/blog`
-- Key pages: https://learn.microsoft.com/en-us/purview/exchange-online-uses-tls-to-secure-email-connections , https://learn.microsoft.com/en-us/purview/encryption , https://learn.microsoft.com/en-us/defender-office-365/mdo-data-retention
+- Key pages: https://learn.microsoft.com/en-us/purview/exchange-online-uses-tls-to-secure-email-connections , https://learn.microsoft.com/en-us/purview/encryption , https://learn.microsoft.com/en-us/defender-office-365/recommended-settings-for-eop-and-office365 , https://learn.microsoft.com/en-us/entra/identity/users/licensing-service-plan-reference , https://learn.microsoft.com/en-us/defender-office-365/mdo-data-retention
 
 ## Post-Quantum Cryptography (PQC)
 

@@ -13,9 +13,9 @@ Data Sources
     ├── Azure services (Activity, Diagnostics)
     ├── Microsoft 365 / Defender XDR
     ├── CEF/Syslog (via Azure Monitor Agent)
-    ├── Custom logs (Log Analytics API / DCR)
+    ├── Custom logs (Logs Ingestion API / DCR)
     ├── AWS / GCP (cloud connectors)
-    └── Third-party (Codeless Connector Platform / REST API)
+    └── Third-party (Codeless Connector Framework / REST API)
     |
     v
 Data Collection Rules (DCR) -- filter, transform, route
@@ -23,9 +23,8 @@ Data Collection Rules (DCR) -- filter, transform, route
     v
 Log Analytics Workspace
     |
-    ├── Analytics logs (full KQL, 90-day free retention)
-    ├── Basic logs (limited KQL, 30-day retention, lower cost)
-    └── Archive tier (search jobs only, up to 12 years)
+    ├── Analytics tier (real-time KQL, 90 days free retention)
+    └── Data lake tier (KQL/notebook jobs and search jobs, up to 12 years)
     |
     v
 Sentinel Analytics Engine
@@ -83,7 +82,7 @@ Data Source --> Azure Monitor Agent / API --> DCR Transform --> Workspace Table
 | **Service-to-service** | Azure API integration | Microsoft 365, Defender XDR, Entra ID |
 | **Azure Monitor Agent (AMA)** | Agent on Windows/Linux | Syslog, CEF, Windows Events, custom logs |
 | **REST API** | Pull via API | AWS CloudTrail, Okta, custom sources |
-| **Codeless Connector Platform (CCP)** | Configuration-driven REST | Partner connectors without code |
+| **Codeless Connector Framework (CCF)** | Configuration-driven REST | Partner connectors without code |
 | **Azure Functions** | Serverless polling | Custom API integrations |
 | **Syslog / CEF** | Network-based | Firewalls, network appliances |
 
@@ -102,12 +101,12 @@ ASIM (Advanced Security Information Model) normalizes data at query time using K
 Raw Table (vendor-specific)
     |
     v
-Source-specific Parser (vimAuthenticationAADSigninLogs)
+Source-specific Parser (vimAuthenticationSigninLogs)
     - Maps vendor fields to ASIM schema
     - Applies source-specific logic
     |
     v
-Unifying Parser (imAuthentication)
+Unifying Parser (_Im_Authentication)
     - Unions all source-specific parsers
     - Returns normalized results
     |
@@ -121,12 +120,12 @@ Analytics Rule / Hunting Query
 
 | Schema | Table Function | Key Normalized Fields |
 |---|---|---|
-| Authentication | `imAuthentication` | EventResult, TargetUsername, SrcIpAddr, LogonMethod |
-| DNS | `imDns` | DnsQuery, DnsResponseCode, SrcIpAddr, DnsQueryType |
-| Network Session | `imNetworkSession` | SrcIpAddr, DstIpAddr, DstPortNumber, NetworkProtocol |
-| Process Event | `imProcessEvent` | ActingProcessName, TargetProcessName, TargetUsername |
-| File Event | `imFileEvent` | TargetFileName, ActorUsername, SrcIpAddr |
-| Web Session | `imWebSession` | Url, HttpStatusCode, SrcIpAddr, DstIpAddr |
+| Authentication | `_Im_Authentication` | EventResult, TargetUsername, SrcIpAddr, LogonMethod |
+| DNS | `_Im_Dns` | DnsQuery, DnsResponseCode, SrcIpAddr, DnsQueryType |
+| Network Session | `_Im_NetworkSession` | SrcIpAddr, DstIpAddr, DstPortNumber, NetworkProtocol |
+| Process Event | `_Im_ProcessEvent` | ActingProcessName, TargetProcessName, TargetUsername |
+| File Event | `_Im_FileEvent` | TargetFileName, ActorUsername, SrcIpAddr |
+| Web Session | `_Im_WebSession` | Url, HttpStatusCode, SrcIpAddr, DstIpAddr |
 
 **Creating a custom ASIM parser:**
 ```kql
@@ -155,7 +154,7 @@ Fusion is Sentinel's ML-based multi-stage attack detection:
 
 - **Pre-trained models** -- Detects multi-stage attack scenarios (e.g., suspicious sign-in followed by data exfiltration)
 - **Cross-source correlation** -- Correlates signals from Microsoft Defender XDR, Entra ID, firewalls, and other sources
-- **Automatic** -- No configuration needed. Enabled by default.
+- **Automatic** -- Enabled by default in workspaces; after Defender portal onboarding, confirm current Fusion behavior, since the portal runs its own correlation
 - **Kill chain mapping** -- Maps detected stages to cyber kill chain phases
 
 **Example Fusion scenario:**
@@ -204,15 +203,17 @@ union
 
 ### Unified Defender Portal
 
-Sentinel is migrating to the unified Defender portal (security.microsoft.com):
+Sentinel is supported in the Azure portal only until March 31, 2027; after that it is available only in the Defender portal (security.microsoft.com):
 
 - **Single pane of glass** -- Sentinel incidents, Defender XDR incidents, and advanced hunting in one portal
 - **Unified incident queue** -- All security incidents from all Microsoft security products
 - **Cross-product hunting** -- KQL across Sentinel tables and Defender XDR tables
-- **Migration timeline** -- Mandatory by July 2026
-- **New features** -- Some new Sentinel features are only available in the unified portal
+- **Without Defender XDR** -- Exposure Management, Defender custom detection rules and the Action center are limited or unavailable
+- **ISOC** -- Eligible E5/E7/Defender Suite customers can move to the integrated security operations center from November 15, 2026
 
 ## Capacity and Limits
+
+Indicative values only; confirm against the current Sentinel service limits page before designing to any of them.
 
 | Resource | Limit |
 |---|---|

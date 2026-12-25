@@ -16,7 +16,14 @@ This skill covers Microsoft Sentinel Playbooks, the SOAR capability built on Azu
 - ARM/Bicep templates for playbook-as-code deployment
 - Microsoft Defender XDR integration (unified automation)
 - Cost optimization for Logic Apps execution
-- Microsoft Copilot for Security integration
+- Microsoft Security Copilot integration
+
+**Current state (as of December 2026):**
+- Sentinel is supported in the Azure portal only until March 31, 2027; manage automation rules and playbooks in the Defender portal.
+- AI playbook generation in Sentinel is generally available (May 2026).
+- Older Sentinel API versions were retired in June 2026; check `api-version` values in templates and HTTP actions. `2025-09-01` is a stable SecurityInsights version.
+- Account entity naming changed (effective July 1, 2026); check playbooks that parse account names.
+- The HTTP Data Collector API lost support September 14, 2026; playbooks that write custom logs through it must move to the Logs Ingestion API.
 
 ## How to Approach Tasks
 
@@ -31,7 +38,7 @@ This skill covers Microsoft Sentinel Playbooks, the SOAR capability built on Azu
 
 3. **Check authentication** -- Managed identity (preferred) vs. connection-based authentication
 
-4. **Recommend** actionable guidance with Logic Apps JSON definitions and Azure portal steps
+4. **Recommend** actionable guidance with Logic Apps JSON definitions and Defender portal steps
 
 ## Core Expertise
 
@@ -57,6 +64,7 @@ Sentinel offers two levels of automation:
 
 ```json
 // Auto-assign phishing incidents to the phishing team
+// (the "properties" object of a Microsoft.SecurityInsights/automationRules resource)
 {
   "displayName": "Auto-assign phishing incidents",
   "order": 1,
@@ -77,6 +85,7 @@ Sentinel offers two levels of automation:
   },
   "actions": [
     {
+      "order": 1,
       "actionType": "ModifyProperties",
       "actionConfiguration": {
         "owner": {
@@ -86,8 +95,10 @@ Sentinel offers two levels of automation:
       }
     },
     {
+      "order": 2,
       "actionType": "RunPlaybook",
       "actionConfiguration": {
+        "tenantId": "<tenant-id>",
         "logicAppResourceId": "/subscriptions/.../playbook-phishing-triage"
       }
     }
@@ -185,7 +196,7 @@ Sentinel offers two levels of automation:
 |---|---|---|
 | **Microsoft Sentinel** | Incident management, entity extraction | Managed identity |
 | **Microsoft Defender XDR** | Advanced hunting, incident sync | Managed identity |
-| **Azure AD / Entra ID** | User disable, revoke sessions | Managed identity |
+| **Microsoft Entra ID** | User disable, revoke sessions | Managed identity |
 | **Microsoft Teams** | Alert notifications, approval requests | Connection |
 | **ServiceNow** | Ticket creation, ITSM integration | Connection (basic/OAuth) |
 | **VirusTotal** | IOC reputation lookup | API key |
@@ -250,8 +261,10 @@ Logic Apps pricing for playbooks:
 
 | Plan | Cost Model | Best For |
 |---|---|---|
-| **Consumption** | Per action execution (~$0.000025/action) | Low-frequency playbooks |
-| **Standard** | Monthly hosting + per-execution | High-frequency, complex playbooks |
+| **Consumption** | Per operation execution after an initial free built-in allowance; managed connectors billed at Standard or Enterprise connector rates | Low-frequency playbooks |
+| **Standard** | Hosting plan reserved capacity, billed whether or not used | High-frequency, complex playbooks |
+
+Take rates from the Logic Apps pricing page.
 
 **Cost reduction strategies:**
 - Use automation rules for simple tasks (no Logic Apps cost)
@@ -263,7 +276,7 @@ Logic Apps pricing for playbooks:
 ## Common Pitfalls
 
 1. **Connector authorization expiry** -- OAuth connections expire and need re-authorization. Use managed identity where possible. Monitor connector health.
-2. **Logic Apps timeout** -- Default timeout is 30 seconds per action, 90 days per workflow. Long-running playbooks need webhook patterns.
+2. **Logic Apps timeout** -- Synchronous outbound and inbound requests time out at 120 seconds (Consumption) or 225 seconds by default (Standard). Run duration defaults to 90 days (stateless Standard workflows: 5 minutes). Use asynchronous polling or webhook patterns for long operations.
 3. **Rate limiting** -- External APIs (VirusTotal free tier: 4 req/min) require throttling. Add delays or use premium API tiers.
 4. **Entity extraction failure** -- Entity extraction returns empty if analytics rules don't have entity mapping configured. Fix at the analytics rule level.
 5. **Cost surprise** -- High-volume incident creation can trigger thousands of playbook executions. Use automation rule conditions to limit when playbooks run.
@@ -273,7 +286,7 @@ Logic Apps pricing for playbooks:
 Cite and fetch only these domains for Microsoft Sentinel playbooks (Azure Logic Apps); anything else needs owner vetting.
 - Vendor: Microsoft
 - Domains: `learn.microsoft.com`, `microsoft.com`, `github.com/Azure`
-- Key pages: https://learn.microsoft.com/en-us/azure/logic-apps/logic-apps-securing-a-logic-app
+- Key pages: https://learn.microsoft.com/en-us/azure/logic-apps/logic-apps-securing-a-logic-app , https://learn.microsoft.com/en-us/azure/logic-apps/logic-apps-limits-and-config , https://learn.microsoft.com/en-us/azure/logic-apps/logic-apps-pricing , https://learn.microsoft.com/en-us/azure/sentinel/whats-new , https://github.com/Azure/azure-rest-api-specs
 
 ## Post-Quantum Cryptography (PQC)
 

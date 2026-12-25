@@ -10,7 +10,7 @@ This skill covers Torq, a hyperautomation platform for security operations. It h
 
 - AI-powered case management and SOC Copilot
 - Visual workflow builder (no-code/low-code)
-- Integrations marketplace (200+ native integrations)
+- Integrations marketplace (prebuilt integrations plus custom HTTP steps)
 - Event-driven triggers (webhook, schedule, API, email)
 - Torq AI actions (LLM-powered analysis within workflows)
 - Template library for common security use cases
@@ -18,7 +18,7 @@ This skill covers Torq, a hyperautomation platform for security operations. It h
 - Enterprise features (RBAC, audit logging, SSO, SOC 2 compliance)
 - Hyperautomation philosophy (end-to-end SOC automation)
 
-**Platform note:** Torq positions itself as a "hyperautomation" platform, emphasizing AI-assisted end-to-end automation rather than traditional playbook-based SOAR. The SOC Copilot uses AI to analyze incidents, recommend actions, and generate case summaries.
+**Platform note (as of December 2026):** Torq markets the product as an AI SOC platform built on its hyperautomation engine, with agentic features including an Agentic Builder for creating automations. AI feature names, plan packaging and limits change quickly and are not published in full: confirm current names in `kb.torq.io` and limits in the customer's contract before quoting them.
 
 ## How to Approach Tasks
 
@@ -90,6 +90,7 @@ AI-powered assistant integrated into the platform:
 - **Response recommendation** -- Suggests containment and remediation actions based on threat type
 - **Natural language queries** -- Analysts ask questions about incidents in natural language
 - **Playbook suggestion** -- Recommends relevant workflows based on alert type and context
+- **Naming** -- Capability and product names change between releases; verify in `kb.torq.io`
 - **Post-incident reporting** -- Auto-generates incident reports from case data
 
 ### AI Actions in Workflows
@@ -133,7 +134,7 @@ AI-powered case management:
 
 ### Integration Patterns
 
-**Native integrations (200+):**
+**Common integrations:**
 - SIEM: Splunk, Sentinel, Elastic, Chronicle, QRadar
 - EDR: CrowdStrike, SentinelOne, Defender for Endpoint, Carbon Black
 - Firewall: Palo Alto, Fortinet, Cisco, Zscaler
@@ -142,7 +143,7 @@ AI-powered case management:
 - Ticketing: ServiceNow, Jira, Zendesk
 - Communication: Slack, Teams, PagerDuty, Opsgenie
 
-**Custom integration via HTTP steps:**
+**Custom integration via HTTP steps** (illustrative shape, not Torq's export schema):
 ```json
 {
   "step_type": "http_request",
@@ -198,7 +199,7 @@ Pre-built workflow templates:
 Cite and fetch only these domains for Torq; anything else needs owner vetting.
 - Vendor: Torq
 - Domains: `torq.io`, `kb.torq.io`, `securitytrust.torq.io`
-- Key pages: https://securitytrust.torq.io/ , https://kb.torq.io/en/articles/9142412-custom-secrets-protect-sensitive-data
+- Key pages: https://torq.io/news/ , https://torq.io/news/agentic-builder/ , https://securitytrust.torq.io/ , https://kb.torq.io/en/articles/9142412-custom-secrets-protect-sensitive-data
 
 ## Post-Quantum Cryptography (PQC)
 

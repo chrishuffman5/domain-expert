@@ -6,7 +6,9 @@ license: MIT
 
 # Forcepoint DLP
 
-This skill covers Forcepoint Data Loss Prevention, covering on-premises deployment, cloud deployment via Forcepoint ONE, risk-adaptive protection with behavioral analytics, and DLP policy management across endpoint, network, email, and cloud channels.
+This skill covers Forcepoint Data Loss Prevention, covering on-premises and cloud deployment, risk-adaptive protection with behavioral analytics, and DLP policy management across endpoint, network, email, and cloud channels.
+
+**Current state (as of December 2026):** The latest Forcepoint DLP release is 10.4.2 (announced June 2026). Forcepoint presents data security under the Data Security Cloud platform, alongside Forcepoint DSPM, DDR, Risk-Adaptive Protection and AI security products. The F1E endpoint has its own release train (release notes up to v26.09). Older material and many deployments call the cloud SSE platform Forcepoint ONE; confirm the current product name and end-of-support dates on support.forcepoint.com (Product Support Life Cycle) before advising an upgrade or purchase.
 
 ## How to Approach Tasks
 
@@ -202,12 +204,11 @@ Security Manager → Policy → Rules → Add Rule
 ```
 Windows:
   → MSI package deployed via SCCM, Intune, or Group Policy
-  → Supported: Windows 10, 11, Windows Server 2016+
-  → Requires: .NET 4.8+, WFP (Windows Filtering Platform) for network inspection
+  → Check supported Windows releases and prerequisites in the Certified Product Matrix for your DLP or F1E version
 
 macOS:
   → PKG package deployed via JAMF or other MDM
-  → Supported: macOS 10.15 (Catalina)+
+  → Check supported macOS releases in the Certified Product Matrix for your version
   → Requires: System Extension approval, Full Disk Access
 ```
 
@@ -313,10 +314,7 @@ Strategies:
 
 When using Forcepoint ONE (SSE/SASE cloud platform):
 
-**Policy synchronization:**
-- On-prem FSM policies can be published to Forcepoint ONE
-- Single policy authoring location; enforced in both environments
-- Policy versioning maintained; rollback available
+**Policy management:** Confirm in the documentation for your release how Security Manager policies are applied to cloud channels, and which actions each channel supports, before designing a single-policy rollout.
 
 **Cloud channels covered:**
 ```

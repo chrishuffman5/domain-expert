@@ -1,16 +1,29 @@
 ---
 name: sonarqube
-description: "Expert agent for SonarQube and SonarCloud. Covers quality gates, quality profiles, Clean Code taxonomy, SonarScanner setup, branch analysis, PR decoration, Security Hotspots, taint analysis, and OWASP/CWE mappings. WHEN: \"SonarQube\", \"SonarCloud\", \"SonarLint\", \"quality gate\", \"quality profile\", \"sonar-project.properties\", \"SonarScanner\", \"Security Hotspot\", \"new code period\", \"clean code\"."
+description: "Expert agent for SonarQube Server, SonarQube Cloud (formerly SonarCloud) and Community Build. Covers quality gates, quality profiles, software qualities and Clean Code taxonomy, SonarScanner setup, branch analysis, PR decoration, Security Hotspots, taint analysis, and OWASP/CWE mappings. WHEN: \"SonarQube\", \"SonarCloud\", \"SonarQube Cloud\", \"SonarLint\", \"SonarQube for IDE\", \"quality gate\", \"quality profile\", \"sonar-project.properties\", \"SonarScanner\", \"Security Hotspot\", \"new code period\", \"clean code\"."
 license: MIT
 ---
 
-# SonarQube / SonarCloud
+# SonarQube
 
-This skill covers SonarQube (self-managed) and SonarCloud (SaaS). It covers SonarQube Community through Enterprise editions, current releases (2026.x), and the LTA (Long-Term Active) release model. You also cover SonarLint for IDE integration.
+This skill covers SonarQube Server (self-managed commercial), SonarQube Community Build (free self-managed), SonarQube Cloud (SaaS, formerly SonarCloud) and SonarQube for IDE (formerly SonarLint).
+
+## Current Releases (as of December 2026)
+
+| Product | Current | Notes |
+|---|---|---|
+| SonarQube Server | **2026.6** | New release every two months |
+| SonarQube Server LTA | **2026.5 LTA** | Two LTAs a year (previous: 2026.1). From 2026.5: patches for 12 months (Developer/Enterprise/Data Center), 18 months for Enterprise and Data Center with Enterprise Support |
+| SonarQube Community Build | **26.12** (26.12.0.136340) | Monthly `YY.M` releases; no LTA; only the newest is maintained |
+| SonarQube Cloud | SaaS | Plans: Free, Team, Enterprise, OSS |
+
+Only the latest Server release and LTAs still inside their window get patches.
+
+**Recent changes (Server 2026.6):** the `Anyone` group is removed (permissions migrate to `sonar-users`; re-check anonymous access), `api/hotspots/search` no longer accepts `projectKey` (use `project`), and CBOM generation is in beta in Advanced Security.
 
 ## How to Approach Tasks
 
-1. **Identify deployment type** -- SonarQube (self-managed) or SonarCloud (SaaS)? Edition matters for features (Community → Developer → Enterprise → Data Center).
+1. **Identify deployment type** -- Server, Community Build or Cloud? Edition or plan matters for features (Community Build; Server Developer → Enterprise → Data Center).
 2. **Identify the task type:**
    - **Setup/Scanner** -- Scanner configuration, CI/CD integration, sonar-project.properties
    - **Quality Gates** -- Gate definition, pass/fail conditions, new code period
@@ -21,29 +34,17 @@ This skill covers SonarQube (self-managed) and SonarCloud (SaaS). It covers Sona
 
 ## Core Concepts
 
-### Clean Code Taxonomy
+### Software Qualities and Clean Code Taxonomy
 
-SonarQube's quality classification framework (introduced to replace the older technical debt model):
+**Software qualities** affected by an issue: Security, Reliability, Maintainability. Coverage and duplication are separate measures.
 
-**Four attributes of Clean Code:**
-- **Consistency:** Code follows language and project conventions; predictable patterns
-- **Intentionality:** Code is clear, well-named; intent is obvious without comments
-- **Adaptability:** Code is modular, low coupling; easy to change without risk
-- **Responsibility:** Code handles errors properly, protects data, respects security boundaries
+**Clean Code attribute categories:** Consistency, Intentionality, Adaptability, Responsibility.
 
-**Issue categories under Clean Code:**
-- **Reliability:** Bugs that will or likely will cause incorrect behavior
-- **Security:** Vulnerabilities that can be exploited; Hotspots that require human review
-- **Maintainability:** Code smells affecting adaptability and consistency
-- **Coverage:** Test coverage gaps
-- **Duplication:** Code duplication metrics
+**Severity depends on the instance mode:**
+- **Multi-Quality Rule (MQR) mode:** an issue has a severity per impacted software quality
+- **Standard Experience:** Bug / Vulnerability / Code Smell types with Blocker, Critical, Major, Minor, Info
 
-**Issue severity levels (post-2023 taxonomy):**
-- **Blocker** → Likely to impact reliability/security in production
-- **Critical** → May impact reliability/security
-- **Major** → Low impact quality issue with significant developer effort to fix
-- **Minor** → Low impact quality issue
-- **Info** → Non-impactful quality observation
+Check which mode the instance uses before writing gate conditions or API filters.
 
 ### Security Vulnerabilities vs. Security Hotspots
 
@@ -59,20 +60,19 @@ This distinction is critical for correct workflow:
 - Code that is security-sensitive and requires human review
 - Not necessarily a vulnerability — may be a legitimate use
 - Examples: `Math.random()` use, `//NOSONAR`, hardcoded IP addresses
-- Action: Review, then mark as "Safe" or "To Review" or convert to Vulnerability
+- Action: Review, then set Reviewed as Safe, Fixed or Acknowledged (unreviewed hotspots are "To Review")
 
-**Why the distinction matters:** Hotspots have a separate workflow. They never block quality gates by themselves — only Vulnerabilities do. Teams should review Hotspots during code review, not treat them as build failures.
+**Why the distinction matters:** Hotspots have a separate workflow, but they do affect gates: the built-in Sonar way gate requires 100% of new hotspots to be reviewed. Review them during code review.
 
 ### Quality Gates
 
 A quality gate is a set of conditions that must pass before code is considered release-ready. It answers: "Is this code good enough to ship?"
 
-**Default Sonar Way gate conditions (New Code focus):**
-- Security Rating = A (no new Vulnerabilities)
-- Reliability Rating = A (no new Bugs)
-- Maintainability Rating = A (no new Code Smells)
-- Coverage ≥ 80% (on new code)
-- Duplicated Lines (%) ≤ 3%
+**Built-in Sonar way gate conditions (new code); it fails when:**
+- New issues > 0
+- New security hotspots reviewed < 100%
+- Coverage on new code < 80%
+- Duplicated lines on new code > 3%
 
 **Configuring quality gates:**
 
@@ -113,7 +113,7 @@ A quality profile is the set of rules activated for a specific language. Every p
 
 **Built-in profiles:**
 - **Sonar way:** The recommended profile. Conservative, well-tuned defaults.
-- **Sonar way for Security:** More security rules activated (available in some editions).
+- **Other built-in profiles** exist for some languages; check the profile list for the instance.
 
 **Custom profiles:**
 1. Inherit from "Sonar way" (recommended) — you get future rule updates
@@ -154,7 +154,7 @@ sonar.qualitygate.wait=true
 **GitHub Actions:**
 ```yaml
 - name: SonarQube Scan
-  uses: SonarSource/sonarqube-scan-action@master
+  uses: SonarSource/sonarqube-scan-action@v9.0.0   # prefer a full commit SHA
   env:
     SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
     SONAR_HOST_URL: ${{ vars.SONAR_HOST_URL }}
@@ -173,7 +173,7 @@ sonar.qualitygate.wait=true
 <plugin>
   <groupId>org.sonarsource.scanner.maven</groupId>
   <artifactId>sonar-maven-plugin</artifactId>
-  <version>4.0.0.4121</version>
+  <version>5.9.0.7382</version>
 </plugin>
 ```
 ```bash
@@ -187,7 +187,7 @@ mvn verify sonar:sonar \
 ```groovy
 // build.gradle
 plugins {
-  id "org.sonarqube" version "5.1.0.4882"
+  id "org.sonarqube" version "7.6.0.18749"
 }
 sonar {
   properties {
@@ -210,23 +210,25 @@ dotnet build
 dotnet sonarscanner end /d:sonar.token="$SONAR_TOKEN"
 ```
 
+Other current scanners: SonarScanner CLI 8.5, SonarScanner for .NET 12.2, SonarScanner for NPM (`@sonar/scan`) 5.1.
+
 ### Branch Analysis and PR Decoration
 
-Branch analysis requires **Developer Edition or higher** (self-managed) or SonarCloud.
+Branch analysis requires **Developer Edition or higher** (Server) or SonarQube Cloud. On the Cloud Free plan only the main branch is analyzed, plus pull requests targeting it.
 
 **Branch types:**
 - **Main branch:** The primary tracked branch (defaults to `main` or `master`)
 - **Long-lived branches:** Release branches, tracked independently (`release/v2.0`)
 - **Short-lived branches:** Feature branches, compared against main, deleted after merge
 
-**PR decoration:** SonarQube/SonarCloud posts analysis results as a PR comment and status check. Requires:
+**PR decoration:** SonarQube Server/Cloud posts analysis results as a PR comment and status check. Requires:
 1. ALM (Application Lifecycle Management) integration configured in Administration → DevOps Platform Integrations
 2. Token with PR read/write permissions
 3. Scanner configured with PR parameters (`sonar.pullrequest.key`, `sonar.pullrequest.branch`, `sonar.pullrequest.base`)
 
 ### Taint Analysis
 
-Available in SonarQube Enterprise Edition and SonarCloud.
+Availability depends on edition and plan; Community Build users should not assume it. Advanced SAST and SCA are part of the separately subscribed Advanced Security offering. Check the feature table for the target edition.
 
 Taint analysis tracks user-controlled data flows from sources to sinks, detecting injection vulnerabilities:
 
@@ -236,29 +238,29 @@ Taint analysis tracks user-controlled data flows from sources to sinks, detectin
 
 **OWASP/SANS/CWE rule mappings:**
 SonarQube rules are tagged with security standards:
-- `owasp-a3` → OWASP A03 Injection
+- `owasp-a3` → legacy OWASP Top 10 numbering; check which Top 10 edition a tag or report refers to (current is 2025, where Injection is A05)
 - `cwe-89` → SQL Injection
 - `sans-top25-risky` → SANS Top 25 Risky Resources
 
 Filter rules by tag in Quality Profile to focus on specific standards.
 
-### SonarCloud Specifics
-
-SonarCloud is the SaaS version of SonarQube, hosted by Sonar.
+### SonarQube Cloud Specifics
 
 **Key differences from self-managed:**
-- No infrastructure management
-- Automatic version updates
-- Built-in GitHub/GitLab/Bitbucket/Azure DevOps integration (no ALM configuration needed)
-- Free for public repositories; licensed per lines of code for private repositories
-- Organization-based project organization (mirrors GitHub organizations)
+- No infrastructure management; updates are automatic
+- DevOps platform integration with GitHub, GitLab, Bitbucket and Azure DevOps
+- Organization-based structure mapped to your DevOps organization
 
-**SonarCloud setup (GitHub):**
-1. Install SonarCloud GitHub App
-2. Create organization in SonarCloud (links to GitHub org)
-3. Analyze projects — SonarCloud creates `sonar-project.properties` automatically
-4. Add `SONAR_TOKEN` to GitHub secrets
-5. Configure GitHub Actions workflow
+**Plans:**
+
+| Plan | Limits and scope |
+|---|---|
+| Free | Private projects up to 50k LOC, up to 5 members, main-branch analysis |
+| Team | 100k to 1.9M private LOC, unlimited members, branch and PR analysis, custom gates and profiles |
+| Enterprise | Any LOC, enterprise hierarchy, portfolios, SSO, SCIM, audit logs, legacy languages such as COBOL |
+| OSS | Unlimited public projects, no private projects |
+
+**Setup (GitHub):** install the SonarQube Cloud GitHub App, create the organization, import projects, store `SONAR_TOKEN` as a secret, add the scan workflow.
 
 ### Suppressions and Exclusions
 
@@ -275,7 +277,7 @@ sonar.coverage.exclusions=**/*Config*.java,**/*Application.java
 ```
 
 **Issue-specific suppression in UI:**
-Mark issues as "Won't Fix" or "False Positive" in the SonarQube interface. These persist across scans.
+Mark issues as "Accept" (replaces "Won't fix") or "False Positive" in the SonarQube interface. These persist across scans.
 
 ### Common Issues and Troubleshooting
 
@@ -295,20 +297,17 @@ Mark issues as "Won't Fix" or "False Positive" in the SonarQube interface. These
 - Confirm token has PR comment/status write permissions
 
 **Analysis takes too long:**
-- Enable incremental analysis for PRs
 - Exclude generated code and vendor directories
 - For Java: ensure compiled classes are available (sonar.java.binaries)
 
 ## Edition Comparison
 
-| Feature | Community | Developer | Enterprise | Data Center |
+| Feature | Community Build | Developer | Enterprise | Data Center |
 |---|---|---|---|---|
-| Branch analysis | No (main only) | Yes | Yes | Yes |
-| PR decoration | No | Yes | Yes | Yes |
-| Taint analysis | Basic | Enhanced | Full | Full |
-| Security reports | No | No | Yes (portfolio) | Yes |
+| Branch and PR analysis | No (main only) | Yes | Yes | Yes |
+| Portfolios and security reports | No | No | Yes | Yes |
 | High availability | No | No | No | Yes |
-| SonarCloud equivalent | Free tier | Team | Business | — |
+| LTA releases | No | Yes | Yes | Yes |
 
 ## Official Vendor Sources
 Cite and fetch only these domains for SonarQube; anything else needs owner vetting.
@@ -318,8 +317,9 @@ Cite and fetch only these domains for SonarQube; anything else needs owner vetti
 
 ## Post-Quantum Cryptography (PQC)
 
-As of 2026-12, SonarQube's built-in rules flag weak crypto (e.g. S4426 "Cryptographic keys should be robust", S5547 "Cipher algorithms should be robust", S4423 weak SSL/TLS protocols), which do not flag RSA-2048 or P-256. Sonar publishes CBOM guidance (sonarsource.com "Why you need a CBOM", located via search 2026-12-04, not fetched), and the open-source **sonar-cryptography** plugin (CBOMkit project; community, vet first) adds crypto-asset detection and writes a CycloneDX CBOM. Its provenance, supported languages/libraries and SonarQube versions are [UNVERIFIED] here; check the project README before installing.
+As of 2026-12, SonarQube's built-in rules flag weak crypto (e.g. S4426 "Cryptographic keys should be robust", S5547 "Cipher algorithms should be robust", S4423 weak SSL/TLS protocols), which do not flag RSA-2048 or P-256. **SonarQube Server 2026.6 adds CBOM generation and posture management as a beta in Advanced Security.** The open-source **sonar-cryptography** plugin (CBOMkit project; community, vet first) also adds crypto-asset detection and writes a CycloneDX CBOM; its supported languages and SonarQube versions are [UNVERIFIED] here.
 
+- Always check licensing and beta status before relying on the built-in CBOM.
 - Always treat sonar-cryptography as a community plugin: it is not a SonarSource-supported product, so pin a release and test it on a non-production SonarQube first.
 - Always keep built-in weak-crypto rules enabled alongside the CBOM; they catch broken crypto today, the CBOM inventories quantum-vulnerable crypto for migration.
 - Never accept "Security Hotspot reviewed: safe" on RSA/ECDSA key generation without recording it for PQC migration; see the `appsec` skill for the workflow.
@@ -328,5 +328,5 @@ Read `references/encryption.md` for storage and transport encryption, PQ status,
 
 ## Reference Files
 
-- `references/architecture.md` — SonarQube internals: analysis server, Compute Engine, database model, quality gate evaluation pipeline, SonarCloud architecture comparison
+- `references/architecture.md` — SonarQube internals: analysis server, Compute Engine, database model, quality gate evaluation pipeline, SonarQube Cloud architecture comparison
 - `references/encryption.md` — Storage and transport encryption (Server behind a TLS reverse proxy, Cloud AES-256 and TLS 1.2), PQ status, actions and sources

@@ -6,7 +6,15 @@ license: MIT
 
 # Snyk Open Source
 
-This skill covers Snyk Open Source (Snyk OSS), Snyk's Software Composition Analysis product. Snyk OSS finds and fixes vulnerabilities and license issues in open-source dependencies across 40+ package managers.
+This skill covers Snyk Open Source (Snyk OSS), Snyk's Software Composition Analysis product. Snyk OSS finds and fixes vulnerabilities and license issues in open-source dependencies across many package ecosystems.
+
+## Current State (as of December 2026)
+
+- **Snyk CLI 1.1310.0** (released 2026-12-18). From 1.1307.3, Snyk is rolling out a **Test Packages** permission that custom roles need (with Test Project) for `snyk test`.
+- The legacy `snyk fix` command is **deprecated**; the replacement is `snyk fix --agentic`.
+- Reachability is GA for Java, JavaScript/TypeScript and Python through supported SCM integrations; C# is Early Access.
+- Free plan: 200 Open Source tests per month. Enterprise defaults to the credit-based Snyk Platform Subscription.
+- Ruby 4.0 is supported (Fix PRs need Ruby 3.1+).
 
 ## How to Approach Tasks
 
@@ -16,21 +24,21 @@ This skill covers Snyk Open Source (Snyk OSS), Snyk's Software Composition Analy
 
 ## Supported Ecosystems
 
-| Language | Package Manager | Lockfile Support |
-|---|---|---|
-| JavaScript/Node | npm, yarn, pnpm | package-lock.json, yarn.lock, pnpm-lock.yaml |
-| Python | pip, pipenv, poetry | requirements.txt, Pipfile.lock, poetry.lock |
-| Java | Maven, Gradle | pom.xml, build.gradle, gradle.lockfile |
-| .NET | NuGet | .csproj, packages.config, packages.lock.json |
-| Go | Go modules | go.sum |
-| Ruby | Bundler | Gemfile.lock |
-| PHP | Composer | composer.lock |
-| Rust | Cargo | Cargo.lock |
-| Swift | Swift PM | Package.resolved |
-| Kotlin | Gradle | build.gradle.kts |
-| Scala | sbt | build.sbt |
-| Dart/Flutter | pub | pubspec.lock |
-| C/C++ | Conan, vcpkg | conanfile.txt/py |
+| Language | Package managers |
+|---|---|
+| JavaScript/TypeScript | npm, Yarn, pnpm |
+| Python | pip, pipenv, Poetry |
+| Java/Kotlin | Maven, Gradle |
+| .NET | NuGet, Paket |
+| Go | Go modules |
+| Ruby | Bundler |
+| PHP | Composer |
+| Swift/Objective-C | Swift Package Manager, CocoaPods |
+| Scala | sbt |
+| C/C++ | unmanaged file scanning (`--unmanaged`) |
+| Elixir, Dart (Early Access), Rust (limited) | see the language page |
+
+Check the supported-languages page for versions and release status before promising coverage.
 
 ---
 
@@ -42,11 +50,13 @@ This skill covers Snyk Open Source (Snyk OSS), Snyk's Software Composition Analy
 # npm (recommended)
 npm install -g snyk
 
-# Homebrew (macOS)
-brew install snyk
+# Homebrew (macOS, Linux)
+brew tap snyk/tap
+brew install snyk/tap/snyk
 
 # Binary download
-curl -s https://static.snyk.io/cli/latest/snyk-linux -o snyk
+curl -fsSLo snyk https://static.snyk.io/cli/latest/snyk-linux
+# verify the published checksum before use
 chmod +x snyk
 sudo mv snyk /usr/local/bin/
 
@@ -102,18 +112,13 @@ snyk monitor --project-name="my-app-production"
 snyk monitor --all-projects
 ```
 
-**Fix (apply patches/upgrades):**
+**Fix (agentic remediation):**
 ```bash
-# Interactive fix (shows options)
-snyk fix
-
-# Auto-fix without prompts
-snyk fix --dry-run   # Preview changes
-snyk fix             # Apply changes
-
-# For pip-based projects
-snyk fix --python-target-python=python3.11
+# CLI 1.1307.4+, needs a configured LLM provider
+snyk fix --agentic --experimental --sca
 ```
+
+It scans, plans, applies and verifies fixes, asking before each one unless `--auto-approve` is set. Keep approval on. The older `snyk fix` engine is deprecated.
 
 ---
 
@@ -144,12 +149,7 @@ Tested 843 dependencies for known issues, found 12 issues, 8 vulnerable paths.
 
 ### Priority Score in Snyk OSS
 
-Snyk's Priority Score (0-1000) for OSS vulnerabilities adds:
-- CVSS base score
-- Exploit maturity (proof-of-concept / functional exploit / weaponized)
-- Reachability (is the vulnerable function called by your code?)
-- Social trends (community attention)
-- Fix availability
+Priority Score (0-1000) is additive. Factors include severity (CVSS v4.0 where available, else v3.1), exploit maturity, reachability, fix availability, age, social trends and malicious-package status. It ranks issues; it is not a severity band. Risk Score is in Early Access for Open Source and Container.
 
 ---
 
@@ -167,23 +167,10 @@ Connect Snyk to GitHub/GitLab/Bitbucket:
 4. Snyk automatically opens fix PRs for new vulnerabilities
 
 **Fix PR behavior:**
-- One PR per direct dependency upgrade (groups related fixes)
-- Includes test results in PR description (did tests pass after upgrade?)
-- Shows vulnerability details and CVSS scores
-- Labels PRs for easy filtering
-
-**Auto-merge rules:**
-Configure Snyk to automatically merge low-risk fix PRs:
-- Snyk Web UI → Settings → Snyk PR Checks
-- Enable auto-merge for: patch upgrades, no breaking changes, tests passing
-
-### CLI Fix PRs
-
-For CI/CD-triggered fix PRs:
-```bash
-# Trigger Snyk to open fix PRs for all monitored projects
-snyk fix --all-projects
-```
+- Snyk opens PRs/MRs for upgrades or patches on imported Projects
+- Automatic fix PRs trigger for issues at or above the Organization score threshold (default 700)
+- Snyk assigns a breakability risk level to upgrades; review medium and higher risk manually and run tests
+- Snyk does not replace your merge controls: use SCM branch protection for any auto-merge
 
 ---
 
@@ -214,71 +201,43 @@ Unknown     → Medium (review required)
 ### CLI License Check
 
 ```bash
-# Test for license issues
-snyk test --json | jq '.licensesPolicy'
-
-# List all licenses in dependencies
-snyk test --json | jq '.dependencies[].license'
+# License issues are evaluated against the Organization's license policy during a test
+snyk test --org=<ORG_ID>
 ```
 
 ---
 
 ## Reachability Analysis
 
-Snyk OSS reachability analysis (available for JavaScript, Java, Python) determines whether your application code actually calls the vulnerable function in a dependency.
+Reachability analysis determines whether your code calls the vulnerable element of a dependency. It needs your source code.
 
-### How Reachability Works
-
-1. Snyk scans your source code to build a call graph
-2. Snyk knows the specific functions/classes in the vulnerable library that are the attack surface
-3. Snyk traces your code's calls to determine if any call path reaches the vulnerable function
-
-### Reachability in Output
-
-```
-✗ High severity vulnerability found in lodash
-  Reachability: REACHABLE
-  Reachable via: my-service/utils/parser.js > processTemplate > lodash.template
-```
-
-or:
-
-```
-  Reachability: NOT_REACHABLE
-  (This vulnerability is in a code path not called by your application)
-```
-
-### Enabling Reachability
+- **GA:** Java (Maven, Gradle), JavaScript/TypeScript (npm, Yarn, pnpm), Python (pip, Poetry, pipenv)
+- **Early Access:** C#
+- SCM integrations carry the GA support; CLI reachability is in Snyk Preview:
 
 ```bash
-# CLI (requires project has been analyzed for reachability)
-snyk test --reachable
-
-# With file specification
-snyk test --reachable --file=package.json
+snyk test --reachability=true
+snyk test --reachability=true --reachability-filter=reachable
 ```
 
-Reachability requires:
-- Supported language (JavaScript/TypeScript, Java, Python)
-- Source code available (not just manifest/lockfile)
-- Snyk's static analysis engine runs on source
+Results are labelled reachable or no path found. "No path found" is not proof of safety.
 
 ---
 
 ## SBOM Generation
 
 ```bash
-# Generate CycloneDX SBOM
-snyk sbom --format=cyclonedx1.4+json > sbom.json
+# Generate CycloneDX SBOM (Enterprise plans)
+snyk sbom --format=cyclonedx1.6+json > sbom.json
 
 # Generate SPDX SBOM
 snyk sbom --format=spdx2.3+json > sbom.spdx.json
 
 # For specific manifest file
-snyk sbom --format=cyclonedx1.4+json --file=package.json > sbom.json
+snyk sbom --format=cyclonedx1.6+json --file=package.json > sbom.json
 
 # For all projects (monorepo)
-snyk sbom --format=cyclonedx1.4+json --all-projects
+snyk sbom --format=cyclonedx1.6+json --all-projects
 ```
 
 ---
@@ -289,7 +248,7 @@ snyk sbom --format=cyclonedx1.4+json --all-projects
 
 ```yaml
 - name: Snyk Open Source Scan
-  uses: snyk/actions/node@master
+  uses: snyk/actions/node@v1.0.0   # prefer a full commit SHA
   env:
     SNYK_TOKEN: ${{ secrets.SNYK_TOKEN }}
   with:
@@ -297,14 +256,14 @@ snyk sbom --format=cyclonedx1.4+json --all-projects
     args: --severity-threshold=high --sarif-file-output=snyk.sarif
 
 - name: Upload Snyk SARIF
-  uses: github/codeql-action/upload-sarif@v3
+  uses: github/codeql-action/upload-sarif@v4
   with:
     sarif_file: snyk.sarif
   if: always()
 
 - name: Snyk Monitor (production branches)
   if: github.ref == 'refs/heads/main'
-  uses: snyk/actions/node@master
+  uses: snyk/actions/node@v1.0.0
   env:
     SNYK_TOKEN: ${{ secrets.SNYK_TOKEN }}
   with:
@@ -316,7 +275,7 @@ snyk sbom --format=cyclonedx1.4+json --all-projects
 
 ```yaml
 # Scan Python dependencies
-- uses: snyk/actions/python-3.10@master
+- uses: snyk/actions/python-3.12@v1.0.0
   env:
     SNYK_TOKEN: ${{ secrets.SNYK_TOKEN }}
   with:
@@ -324,7 +283,7 @@ snyk sbom --format=cyclonedx1.4+json --all-projects
     args: --file=requirements.txt
 
 # Scan Java/Maven
-- uses: snyk/actions/maven@master
+- uses: snyk/actions/maven@v1.0.0
   env:
     SNYK_TOKEN: ${{ secrets.SNYK_TOKEN }}
   with:
@@ -342,19 +301,19 @@ The `.snyk` file in your repository root controls Snyk behavior:
 
 ```yaml
 # .snyk
-version: v1.25.0
+version: v1.25.0   # written by the CLI
 
 # Ignore specific vulnerabilities
 ignore:
   SNYK-JS-LODASH-1048817:
     - '*':
         reason: "Reviewed: not exploitable in our usage context (lodash.template not used)"
-        expires: 2026-07-01
+        expires: 2027-07-01
 
   SNYK-JAVA-ORGAPACHELOG4J-2314720:
     - 'my-app > dependency-a > log4j':
         reason: "Transitive, log4j-core not on classpath in this build profile"
-        expires: 2026-03-01
+        expires: 2027-03-01
 
 # Patch definitions (Snyk patches, not upgrades)
 patch:
@@ -425,7 +384,7 @@ Cite and fetch only these domains for Snyk Open Source; anything else needs owne
 As of 2026-12, Snyk Open Source has no documented PQC policy or CBOM output (vendor search 2026-12-04); its value for PQC is dependency version tracking.
 
 - Always flag crypto-provider versions that predate PQC: OpenSSL < 3.5, Go toolchain < 1.24, JDK < 24, Node < 22.20 / 24.9 (bundled OpenSSL 3.5), .NET < 10, and old BouncyCastle/pyca/cryptography lines.
-- Always export SBOMs in the newest CycloneDX format your CLI supports; CycloneDX 1.6 is the first version with `cryptographic-asset` components (the examples above use `cyclonedx1.4+json`; prefer `cyclonedx1.6+json`, supported by `snyk sbom` on Enterprise plans, CLI 1.1071.0+, per Snyk docs 2026-12-05).
+- Always export SBOMs as `cyclonedx1.6+json` (CycloneDX 1.6 is the first version with `cryptographic-asset` components; `snyk sbom` needs an Enterprise plan).
 - Never expect an SBOM to show which algorithms are used; pair with SAST inventory (see the `appsec` skill).
 
 Read `references/encryption.md` for storage and transport encryption, PQ status, actions and sources.

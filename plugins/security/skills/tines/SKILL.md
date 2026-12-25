@@ -1,6 +1,6 @@
 ---
 name: tines
-description: "Expert agent for Tines security automation. Provides deep expertise in no-code story building, action types (HTTP, Transform, Trigger, Event), team edition (free tier), credential management, story library, and vendor-agnostic security workflow design. WHEN: \"Tines\", \"Tines story\", \"Tines automation\", \"no-code SOAR\", \"Tines action\", \"Tines trigger\", \"Tines transform\", \"Tines free\", \"Tines team edition\"."
+description: "Expert agent for Tines security automation. Provides deep expertise in no-code story building, action types (Webhook, HTTP Request, Event Transform, Trigger, Email, Send to Story), Community Edition (free), credential management, story library, and vendor-agnostic security workflow design. WHEN: \"Tines\", \"Tines story\", \"Tines automation\", \"no-code SOAR\", \"Tines action\", \"Tines trigger\", \"Tines transform\", \"Tines free\", \"Tines Community Edition\"."
 license: MIT
 ---
 
@@ -9,17 +9,17 @@ license: MIT
 This skill covers Tines, a no-code security automation platform. It has deep knowledge of:
 
 - Story building (workflow design without code)
-- Action types: HTTP Request, Transform, Trigger, Event, Send to Story, AI
+- Action types: Webhook, HTTP Request, Event Transform, Trigger, Send Email, Receive Email, Send to Story; AI features
 - Credential management (secure API key and token storage)
 - Story Library (pre-built automation templates)
-- Team Edition (free tier with full functionality)
+- Community Edition (free) and paid editions
 - Pages (custom forms for human-in-the-loop workflows)
 - Formula language for data transformation
 - Webhook-based integrations (vendor-agnostic)
 - Multi-team collaboration and story sharing
-- Enterprise features (SSO, audit logging, SLA actions)
+- Enterprise features (SSO, audit logging)
 
-**Platform note:** Tines differentiates itself with a no-code approach and a generous free tier (Team Edition). It's vendor-agnostic -- it works with any SIEM, EDR, or security tool that has an API.
+**Platform note (as of December 2026):** The automation product is sold as Tines Stories, alongside the Workbench AI interface. The free tier is Community Edition; a Starter edition also exists. Limits, usage metering and AI feature availability differ by edition and change often: check `explained.tines.com` before quoting any. Tines is vendor-agnostic and works with any tool that has an API.
 
 ## How to Approach Tasks
 
@@ -30,7 +30,7 @@ This skill covers Tines, a no-code security automation platform. It has deep kno
    - **Pages** -- Human-in-the-loop forms and approvals
    - **Architecture** -- Multi-team setup, credential management, story organization
 
-2. **Gather context** -- Tines edition (Team/Business/Enterprise), existing integrations, automation goals
+2. **Gather context** -- Tines edition (Community, Starter or paid business/enterprise plan), existing integrations, automation goals
 
 3. **Recommend** actionable guidance with story structure and action configuration examples
 
@@ -41,13 +41,13 @@ This skill covers Tines, a no-code security automation platform. It has deep kno
 A Tines story is a workflow composed of connected actions:
 
 ```
-Trigger (webhook receives alert from SIEM)
+Webhook (receives alert from SIEM)
     |
     v
 HTTP Request (enrich IP with VirusTotal API)
     |
     v
-Transform (extract and format relevant data)
+Event Transform (extract and format relevant data)
     |
     v
 Trigger (conditional: is IP malicious?)
@@ -58,153 +58,95 @@ Trigger (conditional: is IP malicious?)
     │   └── HTTP Request (send Slack notification)
     |
     └── No:
-        └── Event (log result, no action needed)
+        └── Event Transform (record result, no action needed)
 ```
 
 ### Action Types
 
-| Action | Purpose | Key Configuration |
+| Action | Export type | Purpose |
 |---|---|---|
-| **HTTP Request** | Call any REST API | URL, method, headers, body, authentication |
-| **Transform** | Reshape or compute data | Formula expressions, data mapping |
-| **Trigger** | Conditional branching | Rules based on incoming data |
-| **Event** | Emit data (terminal or intermediate) | Log results, pass data to connected actions |
-| **Send to Story** | Call another story (sub-workflow) | Story URL, payload mapping |
-| **AI** | LLM-powered analysis | Prompt template, model selection |
-| **Page** | Human form/approval | Form fields, approval buttons |
-| **SLA** | Time-based escalation | Deadline, escalation actions |
+| **Webhook** | `Agents::WebhookAgent` | Receive events (secret, allowed verbs) |
+| **HTTP Request** | `Agents::HTTPRequestAgent` | Call any REST API |
+| **Event Transform** | `Agents::EventTransformationAgent` | Modes: `message_only`, `explode`, `implode`, `deduplicate`, `delay`, `extract` |
+| **Trigger** | `Agents::TriggerAgent` | Conditional branching on rules |
+| **Send Email** | `Agents::EmailAgent` | Send mail |
+| **Receive Email** | `Agents::IMAPAgent` | Poll a mailbox |
+| **Send to Story** | `Agents::SendToStoryAgent` | Call another story (sub-workflow) |
+
+Human-in-the-loop input is collected with Pages (web forms). Use a `delay` Event Transform plus a Trigger for time-based escalation.
+
+### Formulas
+
+Current Tines formulas are written as `<<action_name.body.field>>`. Older story exports use Liquid (`{{ .action_name.body.field }}`, `{% if %}`, `{% for %}`); keep the style the story already uses and test in the action's editor. Stored credentials are referenced through the `CREDENTIAL` namespace and Resources through `RESOURCE`.
 
 ### HTTP Request Action
 
-The HTTP Request action is the integration workhorse:
+The HTTP Request action is the integration workhorse (story export form):
 
 ```json
 {
-  "action_type": "http_request",
+  "type": "Agents::HTTPRequestAgent",
   "name": "Check IP in VirusTotal",
   "options": {
-    "url": "https://www.virustotal.com/api/v3/ip_addresses/{{.receive_alert.body.source_ip}}",
+    "url": "https://www.virustotal.com/api/v3/ip_addresses/<<receive_alert.body.source_ip>>",
     "method": "get",
-    "headers": {
-      "x-apikey": "{{.CREDENTIAL.virustotal_api_key}}"
-    },
     "content_type": "json",
-    "retry_on_status": [429, 500, 502, 503]
+    "headers": {
+      "x-apikey": "<<CREDENTIAL.virustotal_api_key>>"
+    },
+    "retry_on_status": ["429", "500-503"]
   }
 }
 ```
 
-**HTTP Request features:**
-- Automatic retry with configurable status codes
-- Rate limiting (built-in request throttling)
-- Response parsing (JSON, XML, HTML, plain text)
-- Pagination support (follow next links automatically)
-- File upload/download
-- mTLS authentication
-- Response validation
+Options seen in exports include `payload`, `basic_auth`, `log_error_on_status`, `fail_on_status` and `disable_ssl_verification` (never enable the last one).
 
-### Transform Action
-
-Transform actions reshape data using Tines' formula language:
+### Event Transform Action
 
 ```json
 {
-  "action_type": "transform",
-  "name": "Calculate risk score",
+  "type": "Agents::EventTransformationAgent",
+  "name": "Summarize enrichment",
   "options": {
     "mode": "message_only",
-    "message": {
-      "source_ip": "{{.receive_alert.body.source_ip}}",
-      "vt_malicious": "{{.check_ip_in_virustotal.body.data.attributes.last_analysis_stats.malicious}}",
-      "risk_score": "{% assign vt_score = .check_ip_in_virustotal.body.data.attributes.last_analysis_stats.malicious | times: 10 %}{% assign abuse_score = .check_ip_in_abuseipdb.body.data.abuseConfidenceScore %}{% assign total = vt_score | plus: abuse_score %}{{total | at_most: 100}}",
-      "risk_level": "{% if total > 80 %}critical{% elsif total > 50 %}high{% elsif total > 25 %}medium{% else %}low{% endif %}"
+    "loop": false,
+    "payload": {
+      "source_ip": "<<receive_alert.body.source_ip>>",
+      "vt_malicious": "<<check_ip_in_virustotal.body.data.attributes.last_analysis_stats.malicious>>"
     }
   }
 }
 ```
 
-**Formula language (Liquid-based):**
-- `{{.action_name.body.field}}` -- Access action output data
-- `{{.CREDENTIAL.name}}` -- Access stored credentials
-- `{% if condition %}...{% endif %}` -- Conditional logic
-- `{% for item in array %}...{% endfor %}` -- Loop over arrays
-- Filters: `| upcase`, `| downcase`, `| size`, `| first`, `| where: "field", "value"`
-- Math: `| plus: 5`, `| minus: 2`, `| times: 10`, `| divided_by: 3`
-- String: `| split: ","`, `| join: ", "`, `| replace: "old", "new"`, `| truncate: 50`
-- Array: `| compact`, `| uniq`, `| sort`, `| reverse`, `| flatten`
-- Date: `| date: "%Y-%m-%d"`, `| date_in_time_zone: "US/Eastern"`
-
 ### Trigger Action (Conditional)
-
-Triggers evaluate rules to create branches:
 
 ```json
 {
-  "action_type": "trigger",
+  "type": "Agents::TriggerAgent",
   "name": "Is IP malicious?",
   "options": {
     "rules": [
       {
         "type": "field>=value",
-        "value": "50",
-        "path": "{{.calculate_risk_score.risk_score}}"
+        "value": "5",
+        "path": "<<summarize_enrichment.vt_malicious>>"
       }
-    ],
-    "must_match": 1
+    ]
   }
 }
 ```
 
-**Rule types:**
-- `field==value`, `field!=value` -- Equality
-- `field>value`, `field>=value`, `field<value`, `field<=value` -- Comparison
-- `field=regex` -- Regular expression match
-- `field_is_present` -- Check if field exists
-- `field_contains_value` -- Substring check
-- Combine with `must_match: all` (AND) or `must_match: 1` (OR)
-
-### Pages (Human-in-the-Loop)
-
-Pages create web forms for human interaction:
-
-```json
-{
-  "action_type": "page",
-  "name": "Analyst approval for containment",
-  "options": {
-    "page": {
-      "title": "Containment Approval Required",
-      "description": "IP {{.calculate_risk_score.source_ip}} has risk score {{.calculate_risk_score.risk_score}}",
-      "fields": [
-        {
-          "name": "decision",
-          "type": "dropdown",
-          "options": ["Approve containment", "Reject - false positive", "Need more info"],
-          "required": true
-        },
-        {
-          "name": "notes",
-          "type": "textarea",
-          "required": false
-        }
-      ],
-      "buttons": [
-        {"label": "Submit", "type": "submit"}
-      ]
-    }
-  }
-}
-```
+**Rule types:** `field==value`, `field!=value`, `field>value`, `field>=value`, `field<value`, `field<=value`, `regex`, `!regex`, `in`. All rules must match unless `must_match` sets a lower count.
 
 ### Credential Management
 
 Tines securely stores credentials:
 
-- **Types** -- API key, OAuth 2.0, JWT, HTTP basic, custom text
+- **Types** -- Text, OAuth 2.0, JWT, AWS, mTLS, HTTP request and multi-request
 - **Scoping** -- Team-level or story-level
 - **Rotation** -- Manual or automated (via stories that update credentials)
-- **Access** -- Referenced as `{{.CREDENTIAL.name}}` in actions
-- **Audit** -- All credential access is logged
+- **Access** -- Referenced through the `CREDENTIAL` namespace in formulas; restrict with allowed hosts
+- **Audit** -- Review audit logs for credential changes
 
 ### Story Library
 
@@ -220,45 +162,30 @@ Pre-built stories for common security use cases:
 | **Vulnerability** | CVE notification, scan result triage |
 | **Compliance** | Evidence collection, access review automation |
 
-### Team Edition (Free Tier)
+### Editions
 
-Full-featured free tier:
-
-- Unlimited stories
-- Unlimited actions per story
-- All action types (HTTP, Transform, Trigger, Event, etc.)
-- Community credential vault
-- Story Library access
-- Single-team (no multi-team features)
-- Community support
-
-**Limitations vs. paid tiers:**
-- No SSO
-- No audit logging
-- No SLA actions
-- No advanced credential management
-- Limited to 1 team (no multi-tenant)
+Community Edition is free and intended for individuals and evaluation; paid editions add scale and administration features. Story, action, AI and usage limits change: read the current pricing and packaging article on `explained.tines.com` instead of quoting limits.
 
 ## Common Pitfalls
 
-1. **Formula syntax errors** -- Liquid template syntax can be tricky. Test formulas in the action's test panel before activating.
+1. **Formula syntax errors** -- Do not mix `<<formula>>` and Liquid syntax in one value. Test formulas in the action editor before activating.
 2. **Webhook security** -- Tines webhooks are publicly accessible URLs. Use webhook secrets and validate request signatures.
-3. **Rate limiting external APIs** -- Tines can send requests faster than external APIs allow. Use built-in retry with `retry_on_status: [429]` and consider adding delays.
+3. **Rate limiting external APIs** -- Tines can send requests faster than external APIs allow. Use `retry_on_status` for 429 and add `delay` Event Transforms.
 4. **Circular story references** -- Send to Story actions can create infinite loops if Story A calls Story B which calls Story A. Add termination conditions.
 5. **Large payload handling** -- Very large API responses (>1MB) may cause performance issues. Use transforms to extract only needed fields early.
-6. **Credential exposure in logs** -- Ensure credentials are referenced via `{{.CREDENTIAL.name}}` and never hardcoded in action configurations. Tines masks credentials in logs, but hardcoded values are not masked.
+6. **Credential exposure in logs** -- Ensure credentials are referenced via the `CREDENTIAL` namespace and never hardcoded in action configurations. Tines masks credentials in logs, but hardcoded values are not masked.
 
 ## Official Vendor Sources
 Cite and fetch only these domains for Tines; anything else needs owner vetting.
 - Vendor: Tines
-- Domains: `tines.com`
-- Key pages: https://www.tines.com/information-security-addendum-feb-2024/ , https://www.tines.com/docs/self-hosting/additional-configuration/turning-on-database-field-level-encryption/
+- Domains: `tines.com`, `explained.tines.com`, `github.com/tines`
+- Key pages: https://explained.tines.com/en/articles/9620399-understanding-tines-stories-pricing-and-packaging , https://explained.tines.com/en/articles/9653918-how-usage-in-tines-stories-is-calculated , https://www.tines.com/blog/whats-new-in-tines-November-2026-edition/ , https://github.com/tines/go-sdk , https://github.com/tines/stories , https://www.tines.com/information-security-addendum-feb-2024/ , https://www.tines.com/docs/self-hosting/additional-configuration/turning-on-database-field-level-encryption/
 
 ## Post-Quantum Cryptography (PQC)
 
 As of 2026-12-05, no PQC support or roadmap was found in Tines documentation. Tines Cloud's inbound TLS (webhooks, UI) and outbound HTTP Request TLS are vendor-operated; self-hosted Tines inherits the TLS of its ingress/reverse proxy and container runtime.
 
-- Always keep secrets in Tines Credentials (`{{.CREDENTIAL.name}}`), never in action options or Resources; credentials are masked, plain values are not.
+- Always keep secrets in Tines Credentials (`CREDENTIAL.name`), never in action options or Resources; credentials are masked, plain values are not.
 - Always prefer OAuth/short-lived credentials over static API keys, and rotate static keys on a schedule; harvested HTTPS traffic then yields expired secrets.
 - Always put self-hosted Tines behind a PQC-capable proxy (hybrid `X25519MLKEM768`) if webhooks are internet-facing.
 - Never send credentials to `http://` URLs or disable TLS verification in HTTP Request actions.

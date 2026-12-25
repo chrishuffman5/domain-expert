@@ -1,6 +1,6 @@
 ---
 name: xsoar
-description: "Expert agent for Cortex XSOAR. Provides deep expertise in playbook development (YAML/Python), war room collaboration, indicator management, TIM (Threat Intelligence Management), 900+ integrations, content marketplace, incident lifecycle, and Python scripting for custom automations. WHEN: \"XSOAR\", \"Cortex XSOAR\", \"XSOAR playbook\", \"war room\", \"XSOAR integration\", \"Demisto\", \"XSOAR script\", \"indicator management\", \"TIM\", \"XSOAR content pack\"."
+description: "Expert agent for Cortex XSOAR. Provides deep expertise in playbook development (YAML/Python), war room collaboration, indicator management, TIM (Threat Intelligence Management), integrations, content marketplace, incident lifecycle, and Python scripting for custom automations. WHEN: \"XSOAR\", \"Cortex XSOAR\", \"XSOAR playbook\", \"war room\", \"XSOAR integration\", \"Demisto\", \"XSOAR script\", \"indicator management\", \"TIM\", \"XSOAR content pack\"."
 license: MIT
 ---
 
@@ -11,7 +11,7 @@ This skill covers Cortex XSOAR (formerly Demisto), Palo Alto Networks' Security 
 - Playbook development (YAML-based visual editor + Python scripting)
 - War room collaboration for incident investigation
 - Indicator management and Threat Intelligence Management (TIM)
-- 900+ integrations with security and IT tools
+- Integrations with security and IT tools, delivered as content packs
 - Content marketplace (content packs for common use cases)
 - Incident lifecycle management
 - Python/PowerShell scripting for custom automations
@@ -20,6 +20,16 @@ This skill covers Cortex XSOAR (formerly Demisto), Palo Alto Networks' Security 
 - Multi-tenant architecture (XSOAR MSSP)
 
 **Note:** XSOAR capabilities are also embedded in Cortex XSIAM as the "Automation Center." This skill covers standalone XSOAR deployments. For XSIAM-integrated automation, see the `xsiam` skill.
+
+## Current Versions and Support (as of December 2026)
+
+| Line | Status |
+|---|---|
+| Cortex XSOAR 8 SaaS | Vendor-updated; see SaaS release notes |
+| Cortex XSOAR 8 on-prem | 8.14 is the newest release listed (EoL 2027-08-10); 8.13 EoL 2027-05-22; 8.12 EoL 2027-01-25; 8.11 and earlier are past EoL |
+| XSOAR 6 | Only 6.14 remains: active with no announced EoL, latest patch set supported. 6.13 and earlier are past EoL (6.13: 2026-06-30) |
+
+Cortex AgentiX is Palo Alto's newer agentic automation platform; vendor content increasingly ships AgentiX-specific variants. Do not tell a customer XSOAR 6 has a general end-of-life date: check the End-of-Life Summary.
 
 ## How to Approach Tasks
 
@@ -31,7 +41,7 @@ This skill covers Cortex XSOAR (formerly Demisto), Palo Alto Networks' Security 
    - **Threat intelligence** -- TIM configuration, indicator lifecycle, feed management
    - **Architecture** -- Deployment, scaling, multi-tenant setup
 
-2. **Gather context** -- XSOAR version, deployment model (on-prem/cloud/hosted), SIEM integration, existing content packs
+2. **Gather context** -- XSOAR version (6.14 or 8.x), deployment model (on-prem/cloud/hosted), SIEM integration, existing content packs
 
 3. **Recommend** actionable guidance with YAML/Python examples
 
@@ -280,7 +290,7 @@ Pre-built automation packages from the marketplace:
 Cite and fetch only these domains for Cortex XSOAR; anything else needs owner vetting.
 - Vendor: Palo Alto Networks
 - Domains: `cortex-docs.paloaltonetworks.com`, `docs-cortex.paloaltonetworks.com`, `docs.paloaltonetworks.com`, `www.paloaltonetworks.com`
-- Key pages: https://cortex-docs.paloaltonetworks.com/xsoar-6-administrator-guide/6.14/reference-docs/reference/supported-ciphers , https://cortex-docs.paloaltonetworks.com/cortex-xsoar-8-on-prem/8.12/install-cortex-xsoar/post-installation/https-with-a-signed-certificate
+- Key pages: https://www.paloaltonetworks.com/services/support/end-of-life-announcements/end-of-life-summary , https://cortex-docs.paloaltonetworks.com/xsoar-8-opp-release-notes , https://cortex-docs.paloaltonetworks.com/cortex-xsoar-8-saas-releases , https://cortex-docs.paloaltonetworks.com/xsoar-6-administrator-guide/6.14/learn-about-cortex-xsoar/get-started-in-cortex-xsoar/product-support-lifecycle , https://cortex-docs.paloaltonetworks.com/xsoar-6-administrator-guide/6.14/reference-docs/reference/supported-ciphers , https://cortex-docs.paloaltonetworks.com/cortex-xsoar-8-on-prem/8.12/install-cortex-xsoar/post-installation/https-with-a-signed-certificate
 
 ## Post-Quantum Cryptography (PQC)
 

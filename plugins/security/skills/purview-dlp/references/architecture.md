@@ -7,7 +7,7 @@ Deep architecture reference for Microsoft Purview DLP. Load this for "how does i
 ## Platform Architecture Overview
 
 ```
-Microsoft Purview Compliance Portal (compliance.microsoft.com)
+Microsoft Purview portal (purview.microsoft.com)
 │
 ├── Data Classification Engine
 │   ├── Sensitive Information Types (SIT) — Regex + keyword + validation
@@ -16,7 +16,7 @@ Microsoft Purview Compliance Portal (compliance.microsoft.com)
 │   └── Named Entity Recognition — Neural models (Full Names, Medical Terms, Addresses)
 │
 ├── DLP Policy Engine
-│   ├── Policy definitions stored in Compliance backend
+│   ├── Policy definitions stored in the Purview service
 │   ├── Policies distributed to each workload's enforcement point
 │   └── Priority ordering for conflict resolution
 │
@@ -26,19 +26,21 @@ Microsoft Purview Compliance Portal (compliance.microsoft.com)
 │   ├── Microsoft Teams — Message/file event hooks
 │   ├── Endpoint DLP Agent — Windows/macOS kernel-mode agent
 │   ├── Power BI / Fabric — Report/dataset access hooks
-│   └── Microsoft Defender for Cloud Apps — Third-party SaaS via CASB
+│   ├── Microsoft Defender for Cloud Apps — Third-party SaaS via CASB
+│   ├── Microsoft Copilot, Copilot Chat and Cowork — Prompt, web search, labeled content
+│   └── Edge for Business / network (Entra Global Secure Access) — Unmanaged cloud and AI apps
 │
 ├── Reporting & Investigation
 │   ├── Activity Explorer — DLP events, label changes, endpoint activities
 │   ├── Content Explorer — Sensitive content inventory
 │   ├── DLP Alerts Dashboard — Alert queue for security team
-│   └── Microsoft 365 Defender Integration — Incident correlation
+│   └── Microsoft Defender XDR Integration — Incident correlation
 │
 └── Integration Layer
     ├── Insider Risk Management (IRM) — Adaptive Protection signals
     ├── Microsoft Sentinel — SIEM integration via connector
     ├── Microsoft Defender for Endpoint — Endpoint onboarding + signals
-    └── AI Hub / Copilot — Prompt inspection pipeline
+    └── Copilot and inline web traffic — Prompt and upload inspection
 ```
 
 ---
@@ -92,7 +94,7 @@ Named Entity SITs (All Full Names, All Physical Addresses, All Medical Terms) us
 - Higher accuracy than regex for complex entities
 
 **Requirements for Named Entity SITs:**
-- Enhanced classification must be enabled in Compliance settings
+- Enhanced classification must be enabled in Purview settings
 - Higher latency than regex SITs — factor into policy design
 - Supported locations: Exchange, SharePoint, OneDrive, Teams, Endpoints (Windows)
 - Not yet available for all third-party app inspections
@@ -180,12 +182,12 @@ Multi-field match (higher confidence, lower FP risk):
 ```
 Microsoft Defender for Endpoint Agent
 └── Includes Purview Endpoint DLP component
-    ├── Kernel-mode driver (MsSense.sys / MpSsm.sys)
+    ├── Kernel-mode driver
     │   ├── Intercepts I/O operations at kernel level
     │   ├── File reads/writes, process creation, network connections
     │   └── Low latency — operates in kernel space
     │
-    ├── User-mode service (MsSense.exe / SenseIR.exe)
+    ├── User-mode service
     │   ├── Content classification (calls SIT/classifier engine)
     │   ├── Policy evaluation
     │   ├── User notification (toast notifications, policy tips)
@@ -227,7 +229,7 @@ Microsoft Defender for Endpoint Agent
 ### macOS Endpoint DLP
 
 **Architecture differences from Windows:**
-- System Extension model (replaces kernel extensions in macOS 11+)
+- System Extension model (used instead of kernel extensions)
 - Full Disk Access permission required (user must grant via System Preferences)
 - Browser support: Safari (native), Chrome, Firefox (extension required)
 - Monitored activities: file copies, clipboard, printer, cloud sync, browser upload
@@ -240,10 +242,10 @@ Microsoft Defender for Endpoint Agent
 ### Policy Propagation
 
 ```
-Policy Change in Compliance Portal
+Policy Change in Purview Portal
         │
         ▼ (15-30 minutes)
-Compliance Backend → Distributes to workload services
+Purview service → Distributes to workload services
         │
         ├──► Exchange Online Protection (near-real-time for email)
         ├──► SharePoint / OneDrive (24-48 hours for full consistency)
@@ -288,7 +290,7 @@ Insider Risk Management
 ├── Security policy violations
 └── Risky browser usage
 
-IRM Risk Scoring Engine
+IRM Risk Scoring Engine (level names illustrative; confirm in Adaptive Protection settings)
 ├── Exfiltration volume signals (file counts, size, velocity)
 ├── Anomaly signals (access to unusual files, unusual hours)
 ├── Cumulative risk score → Risk level: None / Minor / Moderate / Elevated / Severe
@@ -313,38 +315,31 @@ DLP Policy Engine
 
 ---
 
-## AI Hub and Copilot DLP
+## Copilot DLP
 
 ### M365 Copilot Data Flow
 
 ```
 User Prompt → M365 Copilot Service
                     │
-                    ├── Retrieves context from M365 content
-                    │   (SharePoint, OneDrive, email, Teams)
-                    │   └── Only content user has access to
+                    ├── DLP evaluates typed prompt text (SITs): block processing or web search
                     │
-                    ├── Prompt + context → LLM (GPT-4 class model)
+                    ├── Retrieves context from M365 content
+                    │   └── Only content the user has access to
+                    │   └── DLP excludes labeled files/emails that match the policy
                     │
                     └── Response generated → returned to user
-
-AI Hub DLP Inspection Point:
-  → Before context is passed to LLM, DLP inspects the referenced content
-  → If sensitive content (SIT match or label): block Copilot from using it
-  → User sees: "Copilot cannot access this content due to sensitivity restrictions"
 ```
 
-### What AI Hub Controls vs. Does Not Control
+### What Copilot DLP Controls vs. Does Not Control
 
 **Controls:**
-- Copilot referencing sensitive labeled/classified content in prompts
-- Copilot summarizing documents tagged as Highly Confidential
-- Copilot drafting emails that reference sensitive SharePoint content
+- Processing of labeled files and emails (label conditions)
+- Processing of prompts, and web searches, that contain sensitive information types
 
 **Does NOT control:**
-- User manually copying sensitive content into a Copilot chat (covered by Endpoint DLP)
-- Content the user legitimately has access to — Copilot respects existing permissions
-- Access controls — AI Hub adds a DLP inspection layer, not a permission layer
+- Files uploaded into a prompt (only typed text is scanned)
+- Access permissions — Copilot surfaces what the user can already access
 
 ---
 
@@ -373,7 +368,7 @@ device_name: Endpoint device name (for endpoint events)
 
 ### Retention and Querying
 
-- Activity Explorer data retained: 30 days by default (180 days with appropriate retention settings)
+- Activity Explorer history is limited (check the current retention window before relying on it)
 - Export limit: 50,000 events per export operation
 - For longer-term retention: stream to Microsoft Sentinel or SIEM via connector
 
@@ -382,7 +377,7 @@ device_name: Endpoint device name (for endpoint events)
 Filter by policy: Shows all events matching a specific DLP policy
 Filter by activity: PolicyMatched (all DLP events), FileOverrideByUser (all user overrides)
 Filter by location: Endpoint (for USB/clipboard events), Exchange (email)
-Date range: Up to 180 days
+Date range: within the retention window
 User filter: Investigate specific user behavior
 ```
 
@@ -393,7 +388,7 @@ User filter: Investigate specific user behavior
 ### DLP Events in Sentinel
 
 ```
-Connector: Microsoft 365 Defender / Purview connector
+Connector: Microsoft Defender XDR / Purview connector
 Tables populated:
   CloudAppEvents — DLP events from Exchange, SharePoint, OneDrive, Teams
   DeviceFileEvents — Endpoint DLP file activities
@@ -432,18 +427,6 @@ DeviceEvents
 
 ---
 
-## Licensing and Feature Matrix
+## Licensing
 
-| Feature | E3 | E5 | E5 Compliance | Note |
-|---|---|---|---|---|
-| DLP for Exchange/SPO/OD | Yes | Yes | Yes | Basic SITs only for E3 |
-| Teams DLP | No | Yes | Yes | |
-| Endpoint DLP | No | Yes | Yes | |
-| EDM | No | No | Yes | |
-| Custom trainable classifiers | No | No | Yes | |
-| Named entity SITs | No | No | Yes | |
-| Adaptive Protection | No | No | Yes | + IRM add-on |
-| AI Hub / Copilot DLP | No | No | Yes | + M365 Copilot license |
-| Content Explorer | Limited | Yes | Yes | Content viewer role needed |
-| Activity Explorer | Read-only | Full | Full | |
-| On-premises DLP (Scanner) | No | No | Yes | |
+See the Licensing Requirements table in `SKILL.md`. Microsoft's Purview service description is authoritative.

@@ -6,9 +6,14 @@ license: MIT
 
 # Prisma Cloud / Cortex Cloud
 
-This skill covers Palo Alto Networks' Prisma Cloud platform — now rebranding as Cortex Cloud — a comprehensive CNAPP solution spanning CSPM, CWPP, CIEM, DSPM, and code-to-cloud pipeline security. It has deep knowledge of the platform architecture, Defender agent deployment, policy framework, compliance management, and integration patterns.
+This skill covers Palo Alto Networks' Prisma Cloud CNAPP (CSPM, CWPP, CIEM, DSPM, code-to-cloud pipeline security) and its successor, Cortex Cloud. It has deep knowledge of the platform architecture, Defender agent deployment, policy framework, compliance management, and integration patterns.
 
-**Rebranding Note:** Palo Alto is converging Prisma Cloud with Cortex XDR into "Cortex Cloud" — a unified security platform. Functionality is the same; the product branding is evolving. Use either name contextually.
+## Product Status (as of December 2026)
+
+- **Cortex Cloud** (announced February 2025) is the successor platform, built on Cortex, combining cloud security with detection and response. It is a separate tenant, not a re-skin.
+- **Upgrade path:** Prisma Cloud stays operational during the upgrade period agreed with Palo Alto. An Upgrade Helper copies selected content into Cortex Cloud (policies and rules are restructured; some items, such as custom alert rules and automation rules, have no listed counterpart). Cortex CLI replaces the older CLI tooling in Cortex Cloud.
+- **Dates:** no public end-of-sale or end-of-life date for the Prisma Cloud platform was found. Do not state one; ask the account team for the customer's contractual dates. (The Microsegmentation module is end of sale; Compute CNNS is the named alternative.)
+- **Prisma Cloud Compute Edition (self-hosted):** 34.04 (build 34.04.160, May 2026) is the newest release found. Supported Console releases are v34, v33 and v32 (n-2). Defenders on v31 still connect to a 34.00 Console but are unsupported; older ones cannot connect.
 
 ## How to Approach Tasks
 
@@ -251,7 +256,7 @@ Defender's runtime protection uses behavioral modeling:
 
 **IaC Scanning:**
 - Terraform (all cloud providers), CloudFormation, ARM/Bicep, Helm charts, Kubernetes YAML, Dockerfile
-- 700+ IaC security checks
+- Over 1,000 built-in Checkov policies
 - Prisma Cloud Supply Chain Graph: visualizes resource dependencies in IaC
 - Drift detection: compare IaC definition with deployed infrastructure
 
@@ -273,7 +278,7 @@ Defender's runtime protection uses behavioral modeling:
 
 **CI/CD Tools:**
 - Jenkins, GitHub Actions, GitLab CI, CircleCI, Azure Pipelines, Bitbucket Pipelines
-- `twistcli` and `checkov` (Prisma Cloud's open-source IaC scanner) for local/pipeline use
+- `twistcli` and `checkov` (the open-source IaC scanner Palo Alto maintains) for local/pipeline use; Cortex Cloud uses Cortex CLI
 - SARIF output format for GitHub Code Scanning integration
 
 ### AppDNA
@@ -347,7 +352,7 @@ Prisma Cloud's CWPP runtime incidents now integrate with Cortex XDR:
 
 # Or use twistcli to generate
 twistcli defender export kubernetes \
-  --address https://us-east1.cloud.twistlock.com \
+  --address "$COMPUTE_CONSOLE_URL" \
   --cluster my-cluster \
   --namespace twistlock
 
@@ -375,8 +380,8 @@ config where cloud.type = 'aws'
 ## Official Vendor Sources
 Cite and fetch only these domains for Prisma Cloud / Cortex Cloud; anything else needs owner vetting.
 - Vendor: Palo Alto Networks
-- Domains: `docs.paloaltonetworks.com`, `www.paloaltonetworks.com`
-- Key pages: https://www.paloaltonetworks.com/resources/datasheets/prisma-cloud-privacy, https://docs.paloaltonetworks.com/prisma/prisma-cloud/prisma-cloud-admin-compute/install/getting_started.html, https://docs.paloaltonetworks.com/content/techdocs/en_US/network-security/quantum-security/administration/quantum-security-concepts/support-for-quantum-features.html
+- Domains: `docs.paloaltonetworks.com`, `cortex-docs.paloaltonetworks.com`, `docs.prismacloud.io`, `pan.dev`, `www.paloaltonetworks.com`, `github.com/bridgecrewio`, `github.com/PaloAltoNetworks`
+- Key pages: https://cortex-docs.paloaltonetworks.com/cortex-cloud-posture-management/onboard-and-configure/deployment-steps-and-checklist/upgrade-from-prisma-cloud-to-cortex-cloud/about-the-upgrade-helper, https://docs.prismacloud.io/ce-release-notes/prisma-tm-cloud-compute-edition-release-information/release-notes-34-04-160, https://github.com/bridgecrewio/checkov, https://www.paloaltonetworks.com/resources/datasheets/prisma-cloud-privacy, https://docs.paloaltonetworks.com/prisma/prisma-cloud/prisma-cloud-admin-compute/install/getting_started.html, https://docs.paloaltonetworks.com/content/techdocs/en_US/network-security/quantum-security/administration/quantum-security-concepts/support-for-quantum-features.html
 
 ## Post-Quantum Cryptography (PQC)
 
@@ -393,6 +398,6 @@ Read `references/encryption.md` for storage and transport encryption, PQ status,
 
 Load these when you need deep architectural knowledge:
 
-- `references/architecture.md` -- Prisma Cloud / Cortex Cloud architecture: CSPM data collection, CWPP Defender agent architecture, CIEM analysis engine, code-to-cloud pipeline, AppDNA, Cortex XDR convergence.
+- `references/architecture.md` -- Prisma Cloud architecture: CSPM data collection, CWPP Defender agent architecture, CIEM analysis engine, code-to-cloud pipeline, AppDNA, Cortex XDR convergence.
 - `references/vulnerability-management.md` -- Vulnerability-management-specific angle: RQL/API examples for vuln prioritization, Bridgecrew/Checkov code security detail. Read when the user's intent is vuln scanning/prioritization rather than CSPM/CNAPP posture.
 - `references/encryption.md` -- Storage and transport encryption baseline, post-quantum status, actions and vendor sources.

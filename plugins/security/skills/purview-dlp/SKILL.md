@@ -1,22 +1,27 @@
 ---
 name: purview-dlp
-description: "Expert agent for Microsoft Purview DLP. Covers sensitive info types, trainable classifiers, exact data match, endpoint DLP, M365 policy configuration, Adaptive Protection, Copilot/AI Hub leak prevention, and Activity Explorer. WHEN: \"Purview DLP\", \"M365 DLP\", \"sensitivity labels\", \"trainable classifier\", \"exact data match\", \"endpoint DLP\", \"compliance portal\", \"Activity Explorer\", \"Copilot DLP\", \"MIP\"."
+description: "Expert agent for Microsoft Purview DLP. Covers sensitive info types, trainable classifiers, exact data match, endpoint DLP, M365 policy configuration, Adaptive Protection, Copilot and AI app leak prevention, and Activity Explorer. WHEN: \"Purview DLP\", \"M365 DLP\", \"sensitivity labels\", \"trainable classifier\", \"exact data match\", \"endpoint DLP\", \"compliance portal\", \"Activity Explorer\", \"Copilot DLP\", \"MIP\"."
 license: MIT
 ---
 
 # Microsoft Purview DLP
 
-This skill covers Microsoft Purview Data Loss Prevention across the full M365 ecosystem. It covers DLP policy configuration, sensitive information types, trainable classifiers, exact data match (EDM), endpoint DLP, Adaptive Protection integration, and Copilot/AI Hub data leak prevention.
+This skill covers Microsoft Purview Data Loss Prevention across the full M365 ecosystem. It covers DLP policy configuration, sensitive information types, trainable classifiers, exact data match (EDM), endpoint DLP, Adaptive Protection integration, and Copilot and AI app data leak prevention.
+
+**Current state (as of December 2026):**
+- Policies are managed in the Microsoft Purview portal (https://purview.microsoft.com); alerts and incidents are also in the Defender portal.
+- Recent changes: Copilot location covers Copilot, Copilot Chat and Copilot Cowork (Cowork protections GA June 2026); Purview Network Data Security through Microsoft Entra Global Secure Access is GA (September 2026); Endpoint DLP monitors FTP and SFTP (GA October 2026); non-Microsoft connected apps (Box, Dropbox, Google Workspace, Salesforce) are in preview.
+- The former E5 Compliance suite is referred to as Microsoft Purview Suite in current licensing guidance.
 
 ## How to Approach Tasks
 
-1. **Identify the workload** — Exchange, SharePoint, OneDrive, Teams, Endpoints (Windows/macOS), Power BI, Fabric, or Copilot/AI Hub
+1. **Identify the workload** — Exchange, SharePoint, OneDrive, Teams, Endpoints (Windows/macOS), Power BI, Fabric, Copilot, or web/AI apps
 2. **Classify request type:**
    - **Policy design/configuration** — Load `references/architecture.md`, apply policy guidance
    - **Detection tuning** — Identify the SIT or classifier; tune confidence/count thresholds
    - **Endpoint DLP** — Understand OS and M365 Apps version; apply endpoint-specific guidance
    - **Incident investigation** — Use Activity Explorer and Content Explorer guidance
-   - **Copilot/AI protection** — Apply AI Hub and Adaptive Protection guidance
+   - **Copilot/AI protection** — Apply Copilot location, inline web traffic and Adaptive Protection guidance
 3. **Load context** — Read `references/architecture.md` for deep architecture knowledge
 4. **Provide specific guidance** — Include portal navigation paths, PowerShell commands, or API calls as appropriate
 
@@ -24,7 +29,7 @@ This skill covers Microsoft Purview Data Loss Prevention across the full M365 ec
 
 ### Sensitive Information Types (SITs)
 
-Purview includes 300+ built-in SITs. Each SIT has:
+Purview includes hundreds of built-in SITs. Each SIT has:
 - **Pattern**: Regex + keyword proximity + checksum validators
 - **Confidence levels**: Low (65%), Medium (75%), High (85%)
 - **Supporting evidence**: Keywords that boost confidence when near the primary match
@@ -50,7 +55,7 @@ Purview includes 300+ built-in SITs. Each SIT has:
 - Require Enhanced classification to be enabled in settings
 
 **Creating custom SITs:**
-1. Compliance portal → Data classification → Sensitive info types → Create
+1. Purview portal → Data classification → Sensitive info types → Create
 2. Define primary element: regex, keyword list, dictionary, or function
 3. Add supporting elements (boosters) within character proximity
 4. Set confidence levels (Low/Medium/High) per combination
@@ -95,7 +100,7 @@ ML models trained on document corpora. Used when content cannot be described wit
 - Custom trainable classifiers: provide 50+ positive seed documents + 200+ negative examples
 
 **Creating a custom trainable classifier:**
-1. Compliance portal → Data classification → Trainable classifiers → Create custom classifier
+1. Purview portal → Data classification → Trainable classifiers → Create custom classifier
 2. Upload positive seed content (SharePoint library, 50-500 documents)
 3. Wait for initial training (24-48 hours)
 4. Test with 100+ additional samples; review prediction quality
@@ -106,10 +111,10 @@ ML models trained on document corpora. Used when content cannot be described wit
 
 EDM fingerprints actual records from a sensitive data source (HR database, customer PII list). Only fires when actual data values appear, not just patterns.
 
-**EDM Setup Workflow:**
+**EDM Setup Workflow:** (confirm upload agent switches with `EdmUploadAgent.exe /?`; they differ between agent versions)
 ```
 1. Define Schema
-   → Compliance portal → EDM → Create EDM schema
+   → Purview portal → EDM → Create EDM schema
    → Define fields: First Name, Last Name, SSN, Date of Birth, etc.
    → Mark fields as searchable (indexed) vs. non-searchable
 
@@ -147,19 +152,22 @@ Register-ScheduledTask -TaskName "EDM-Weekly-Refresh" -Action $action -Trigger $
 
 | Location | What It Covers |
 |---|---|
-| Exchange email | Outbound email (SMTP); email attachments |
+| Exchange email | Outbound email and attachments |
 | SharePoint sites | Files stored in SharePoint; sharing events |
 | OneDrive accounts | Personal OneDrive files; external sharing |
 | Teams chat and channel messages | Teams messages; file shares in Teams |
-| Endpoint devices | Windows 10/11, macOS endpoints (requires onboarding) |
-| Microsoft Fabric and Power BI | Power BI reports, Fabric workspaces |
-| Microsoft 365 Copilot (AI Hub) | Copilot prompts and responses |
-| On-premises repositories | File shares, SharePoint on-prem (requires scanner) |
-| Third-party apps | Via Defender for Cloud Apps (CASB) integration |
+| Devices | Windows 10, Windows 11 and the three latest macOS releases (requires onboarding) |
+| Microsoft Fabric and Power BI workspaces | Power BI reports, Fabric workspaces |
+| Microsoft Copilot, Copilot Chat and Copilot Cowork | Prompts, web search, labeled files and emails (custom template only) |
+| On-premises repositories | File shares, on-premises SharePoint (requires scanner) |
+| Managed cloud apps | Via Defender for Cloud Apps |
+| Non-Microsoft connected apps (preview) | Box, Dropbox, Google Workspace, Salesforce |
 
-**Policy creation via Compliance Portal:**
+**Inline web traffic:** separate policies protect data sent to unmanaged cloud and AI apps (for example ChatGPT, Gemini, DeepSeek, consumer Copilot) through Edge for Business or the network, using collection policies. The network option is pay-as-you-go.
+
+**Policy creation in the Purview portal:**
 ```
-Microsoft Purview compliance portal (compliance.microsoft.com)
+Microsoft Purview portal (purview.microsoft.com)
 → Data loss prevention
 → Policies
 → + Create policy
@@ -259,7 +267,9 @@ Printer groups:
 ```
 
 **macOS Endpoint DLP requirements:**
-- macOS 11 (Big Sur) or later
+- One of the three latest released macOS versions
+- Restricted-apps policies are supported on Windows, not macOS
+- Preparing for macOS 27 permission changes needs client version 101.26072 or later
 - Microsoft Purview compliance extension for Safari, Chrome, Firefox
 - Full Disk Access permission granted to Microsoft Defender
 - Intune or JAMF enrollment required
@@ -270,54 +280,48 @@ Adaptive Protection integrates Insider Risk Management (IRM) risk scores with DL
 
 **How it works:**
 ```
-1. Insider Risk Management assigns risk levels to users:
-   Risk Level: Elevated → High → Severe (based on IRM policy triggers)
+1. Insider Risk Management assigns risk levels to users based on IRM policy triggers
+   (tiers below are illustrative; use the level names shown in Adaptive Protection settings, e.g. Elevated)
 
 2. Adaptive Protection creates dynamic DLP policy conditions:
-   IF user.riskLevel == "Elevated" THEN apply DLP policy tier 1 (warn)
-   IF user.riskLevel == "High"     THEN apply DLP policy tier 2 (block with override)
-   IF user.riskLevel == "Severe"   THEN apply DLP policy tier 3 (block, no override)
+   IF riskLevel is lowest tier   THEN warn
+   IF riskLevel is middle tier   THEN block with override
+   IF riskLevel is Elevated      THEN block, no override
 
 3. Risk level resets automatically when IRM clears the user's risk score
 ```
 
 **Adaptive Protection setup:**
-1. Enable Insider Risk Management (requires E5 Compliance or IRM add-on)
+1. Enable Insider Risk Management (Microsoft 365 E5, Microsoft Purview Suite, or the E5 Insider Risk Management add-on)
 2. Configure IRM policies (data theft, leaks, policy violations)
 3. Enable Adaptive Protection in IRM settings
 4. Create Adaptive Protection-enabled DLP policies in Purview DLP
 5. Map IRM risk levels to DLP policy tiers
 
-### AI Hub (Copilot DLP)
+### Copilot DLP
 
-AI Hub prevents sensitive data from being inputted into Microsoft Copilot and other AI interactions.
+Select the **Microsoft Copilot, Copilot Chat, and Copilot Cowork** location in a custom policy (selecting it disables all other locations in that policy).
 
-**What AI Hub protects:**
-- Microsoft 365 Copilot (Word, Excel, PowerPoint, Teams, Outlook Copilot)
-- Copilot Studio custom copilots
-- Third-party AI apps accessed via browser (when enabled)
+| Condition | Action | Status |
+|---|---|---|
+| Content contains sensitivity labels | Prevent processing of labeled files and emails | Not marked preview |
+| Content contains SITs | Prevent web searches | Not marked preview |
+| Content contains SITs | Prevent processing of the prompt | Preview |
+| Email received from external users | Prevent processing | Preview; not supported for Cowork |
 
-**AI Hub DLP policies:**
-```
-Compliance portal → Data loss prevention → Policies
-→ Select location: Microsoft 365 Copilot and AI Chat
+Rules:
+- Never mix SIT and sensitivity-label conditions in one rule; use separate rules.
+- Only typed prompt text is scanned, not files uploaded into the prompt.
+- Label blocking covers files and emails sent on or after January 1, 2025; not calendar invites.
+- Use simulation mode first; policy changes can take up to four hours.
+- Copilot only surfaces content the user can already access. DLP does not fix oversharing.
 
-Conditions:
-  → Sensitive info types detected in the prompt
-  → Sensitivity label on the referenced document
-
-Actions:
-  → Block Copilot from summarizing/analyzing the sensitive content
-  → Warn user that the content is sensitive
-  → Audit only (log prompt activity for review)
-```
-
-**Important note:** AI Hub DLP on M365 Copilot primarily controls whether Copilot can reference/surface sensitive content in responses. The underlying authorization model (who can access the document) still applies — Copilot can only surface data the user already has access to.
+Other AI apps are covered by inline web traffic policies (see Policy locations).
 
 ### Activity Explorer and Content Explorer
 
 **Activity Explorer:**
-- Compliance portal → Data classification → Activity explorer
+- Purview portal → Data classification → Activity explorer
 - Shows DLP events, label changes, and sensitive content activities
 - Filter by: activity type, location, user, SIT, label, date range
 - Use for: DLP incident investigation, policy effectiveness review, trend analysis
@@ -366,7 +370,7 @@ New-DlpComplianceRule -Name "Credit Card Rule" `
 # Enable a policy (change from test to enforce)
 Set-DlpCompliancePolicy -Identity "Credit Card Policy" -Mode Enable
 
-# Get DLP incidents (requires Compliance Data Administrator or higher)
+# Legacy detail report; if unavailable in your tenant, export from Activity Explorer
 Get-DlpDetailReport -StartDate (Get-Date).AddDays(-30) -EndDate (Get-Date) `
     -PageSize 5000 | Export-Csv -Path "dlp_incidents.csv" -NoTypeInformation
 
@@ -379,17 +383,19 @@ Get-DlpEdmSchema
 
 ### Licensing Requirements
 
-| Feature | Required License |
+Summary of the Microsoft Purview service description; check it before quoting entitlements.
+
+| Feature | Qualifying licenses |
 |---|---|
-| DLP for Exchange, SharePoint, OneDrive | M365 E3 / Business Premium |
-| Teams DLP | M365 E5 Compliance or add-on |
-| Endpoint DLP | M365 E5 Compliance or Endpoint DLP add-on |
-| EDM (Exact Data Match) | M365 E5 Compliance |
-| Trainable classifiers (built-in) | M365 E5 Compliance |
-| Custom trainable classifiers | M365 E5 Compliance |
-| Adaptive Protection | M365 E5 Compliance + IRM add-on |
-| AI Hub / Copilot DLP | M365 Copilot + E5 Compliance |
-| Named Entity SITs | M365 E5 Compliance |
+| DLP for Exchange, SharePoint, OneDrive | Microsoft 365 or Office 365 E3/E5, Business Premium, Purview Suite, certain Plan 2 standalones |
+| Teams DLP | Microsoft 365 E5, Purview Suite, or E5 Information Protection & Governance (not Office 365 E5) |
+| Endpoint DLP | Microsoft 365 E5, Purview Suite, or E5 Information Protection & Governance |
+| Copilot: restrict processing of files and emails | Microsoft 365 or Office 365 E5, Purview Suite, or E5 Information Protection & Governance |
+| Copilot: safeguard prompts | Available to all users of Copilot and Copilot Chat |
+| Browser DLP for cloud apps | E5-level licenses as above |
+| Network DLP for cloud apps | E5-level licenses plus pay-as-you-go billing |
+| Adaptive Protection (needs Insider Risk Management) | Microsoft 365 E5, Purview Suite, or E5 Insider Risk Management |
+| EDM, custom trainable classifiers, named entity SITs | Treat as E5-level and verify |
 
 ### Common Issues and Troubleshooting
 
@@ -403,7 +409,7 @@ Get-DlpEdmSchema
 **Endpoint DLP not logging:**
 1. Verify device is onboarded to Defender for Endpoint
 2. Check Endpoint DLP settings: Settings → Endpoint DLP settings
-3. Verify Windows version ≥ 1809 or macOS ≥ 11
+3. Verify the device runs Windows 10/11 or one of the three latest macOS releases
 4. Check MDE agent health in Defender portal
 
 **High false positive rate:**
@@ -422,7 +428,7 @@ Get-DlpEdmSchema
 Cite and fetch only these domains for Microsoft Purview DLP / Information Protection; anything else needs owner vetting.
 - Vendor: Microsoft
 - Domains: `learn.microsoft.com`, `microsoft.com`
-- Key pages: https://learn.microsoft.com/purview/rights-management-how-does-it-work, https://learn.microsoft.com/purview/rights-management-byok, https://learn.microsoft.com/en-us/purview/encryption
+- Key pages: https://learn.microsoft.com/en-us/purview/whats-new, https://learn.microsoft.com/en-us/purview/dlp-learn-about-dlp, https://learn.microsoft.com/en-us/purview/dlp-microsoft365-copilot-location-learn-about, https://learn.microsoft.com/en-us/office365/servicedescriptions/microsoft-365-service-descriptions/microsoft-365-tenantlevel-services-licensing-guidance/microsoft-purview-service-description, https://learn.microsoft.com/purview/rights-management-how-does-it-work, https://learn.microsoft.com/purview/rights-management-byok, https://learn.microsoft.com/en-us/purview/encryption
 
 ## Post-Quantum Cryptography (PQC)
 
@@ -439,5 +445,5 @@ Read `references/encryption.md` for storage and transport encryption, PQ status,
 
 ## Reference Files
 
-- `references/architecture.md` — Purview DLP architecture, data flow, SIT engine, endpoint DLP agent, Adaptive Protection, AI Hub, Activity Explorer deep reference
+- `references/architecture.md` — Purview DLP architecture, data flow, SIT engine, endpoint DLP agent, Adaptive Protection, Copilot DLP, Activity Explorer deep reference
 - `references/encryption.md` — Storage and transport encryption baseline, post-quantum status, actions and vendor sources.

@@ -8,6 +8,15 @@ license: MIT
 
 This skill covers Microsoft Defender for Cloud (formerly Azure Security Center / Azure Defender) — Microsoft's cloud security posture management and workload protection platform. It has deep knowledge of Defender for Cloud's architecture, Defender plans, secure score, regulatory compliance, multi-cloud support via Azure Arc, and integration with the broader Microsoft security ecosystem.
 
+## Current State (as of December 2026)
+
+- **Moving to the Defender portal (public preview, October 2026):** plan management moves to the Microsoft Defender portal and becomes view-only in the Azure portal, with billing in Defender Workload Units (DWUs); posture policies and a new server security experience are also in preview. Ask which portal and billing model the tenant uses
+- **Defender for Servers billing (1 November 2026):** Windows 10/11 desktops are no longer billed as servers under Plan 1, workstations are no longer auto-onboarded, and billable server identification changed
+- **Deprecated or retired:** adaptive application controls, adaptive network hardening, the standalone Defender for DNS plan, Qualys-based vulnerability recommendations, and the Log Analytics agent (retired 31 August 2024). Do not recommend them
+- **Upcoming:** the classic Defender for SQL APIs retire on 16 August 2027
+
+Release notes: https://learn.microsoft.com/en-us/azure/defender-for-cloud/release-notes
+
 ## How to Approach Tasks
 
 When you receive a request:
@@ -17,7 +26,7 @@ When you receive a request:
    - **Defender Plans** -- Cover which plan to enable, what it protects, costs, and configuration
    - **Regulatory Compliance** -- Cover compliance dashboards, framework mapping, evidence export
    - **Multi-cloud (Arc)** -- Cover Azure Arc connectivity for AWS/GCP/on-prem
-   - **Workload Protection** -- Cover JIT, FIM, adaptive controls, vulnerability assessment
+   - **Workload Protection** -- Cover JIT, FIM, agentless scanning, vulnerability assessment
    - **Container Security** -- Cover Defender for Containers capabilities and configuration
    - **DevOps Security** -- Cover GitHub/Azure DevOps/GitLab integration
    - **Integration** -- Cover Microsoft Sentinel integration, Logic Apps automation, export
@@ -39,7 +48,7 @@ This is the most important distinction in Defender for Cloud:
 Available to all Azure subscriptions at no additional cost:
 - **Secure score** — Aggregate health score based on security recommendations
 - **Security recommendations** — Actionable guidance to improve posture (mapped to controls)
-- **Regulatory compliance dashboard** — Assessment against CIS, PCI DSS, NIST, etc.
+- **Regulatory compliance dashboard** — Microsoft cloud security benchmark assessment (check which other standards need a paid plan)
 - **Asset inventory** — Centralized view of all resources with their security state
 - **Workbook templates** — Pre-built Azure Monitor Workbooks for security reporting
 
@@ -47,7 +56,7 @@ Available to all Azure subscriptions at no additional cost:
 - No threat detection (no alerts from workload activity)
 - No vulnerability assessment (no CVE scanning)
 - No runtime protection
-- Limited recommendation depth (e.g., no JIT, no FIM, no adaptive controls)
+- Limited recommendation depth (e.g., no JIT, no FIM)
 
 ### Enhanced CSPM (Paid)
 
@@ -73,13 +82,12 @@ Secure Score = Sum of points earned / Sum of maximum points available
 
 **Score structure:**
 - Controls are groups of related recommendations (e.g., "Remediate vulnerabilities" contains multiple recommendations)
-- Each control has a max score contribution (e.g., "Enable MFA" = 10 points)
-- A control contributes its points to the score only when ALL recommendations within it are healthy
-- Partial completion = zero points for that control (binary per control, not per recommendation)
+- Each control has a maximum score contribution; the points earned depend on resource health within the control
+- The Azure portal and Defender portal scoring models can differ; read the current secure score documentation before quoting a formula
 
 **Score impact:**
-- Prioritize controls with high max score and high number of unhealthy resources
-- Remediating one control with max score 10 adds 10 points; 10 controls each with max score 1 also add 10 points — prioritize efficiency
+- Prioritize controls with a high maximum score and many unhealthy resources
+- KSPM misconfiguration recommendations are scoped to the controller (Deployment, StatefulSet) since October 2026, which can shift scores
 
 ### Key Recommendations by Category
 
@@ -92,7 +100,6 @@ Secure Score = Sum of points earned / Sum of maximum points available
 **Network:**
 - Management ports of VMs should be closed
 - Internet-facing VMs should be protected with NSGs
-- Adaptive network hardening recommendations should be applied
 
 **Data and storage:**
 - Storage accounts should use private endpoints
@@ -108,46 +115,34 @@ Secure Score = Sum of points earned / Sum of maximum points available
 
 ### Defender for Servers
 
-Provides workload protection for Windows and Linux VMs (Azure, on-prem via Arc, AWS via Arc, GCP via Arc):
+Provides workload protection for Windows and Linux servers (Azure, on-premises and other clouds via Arc or cloud connectors):
 
 **Plan 1 (lower cost):**
-- Microsoft Defender for Endpoint (MDE) integration — brings EDR to Azure VMs
-- JIT VM access (just-in-time network access via locked-down NSG rules)
-- Basic vulnerability assessment (powered by MDE's vulnerability data)
+- Microsoft Defender for Endpoint (MDE) integration — brings EDR to servers
+- Vulnerability data from Microsoft Defender Vulnerability Management (MDVM)
+- Can also be set per resource (VMs, scale sets, Arc machines), not only per subscription
 
 **Plan 2 (full):**
-All Plan 1 capabilities plus:
-- Qualys or Defender Vulnerability Management (MDVM) for comprehensive vulnerability assessment
-- Adaptive application controls (application allowlisting — ML-based policy per VM group)
-- File integrity monitoring (FIM) — detect changes to critical OS files and registry
-- Network map — visualize network topology and exposure
-- Docker host assessment (CIS Docker Benchmark)
-- Free 500 MB/day of Log Analytics ingestion per server
+Plan 1 capabilities plus:
+- Agentless machine scanning (software, vulnerabilities, malware, secrets)
+- File integrity monitoring (FIM) — changes to operating system files, Windows registry and Linux system files
+- Just-in-time (JIT) VM access
+- Further hardening assessments and a log ingestion allowance (confirm current terms in the plan documentation)
 
-**JIT VM Access:**
+**JIT VM Access (Plan 2):**
 Locks down management ports (SSH 22, RDP 3389, WinRM) by default:
 ```
 Without JIT: Port 22 open to 0.0.0.0/0 in NSG
 With JIT enabled:
   - Default: Port 22 blocked in NSG
-  - On request: NSG rule added for specific IP, time-limited (1-8 hours)
+  - On request: NSG rule added for specific IP, time-limited
   - After expiry: NSG rule auto-removed
 ```
 
-Users request JIT access via Defender for Cloud console, Azure Portal, PowerShell, or API. Requests are logged for audit.
+Users request JIT access via the portal, PowerShell, or API. Requests are logged for audit.
 
-**Adaptive Application Controls:**
-- Defender for Cloud's ML analyzes process execution patterns across VM groups
-- Recommends allowlisting policies per group
-- Once policy is applied, unknown processes trigger alerts (audit mode) or are blocked (enforce mode)
-- Regularly updated recommendations as processes change
-
-**File Integrity Monitoring (FIM):**
-Tracks changes to:
-- Windows: Registry keys (HKLM\System, HKLM\Software), system files, system32
-- Linux: /etc/passwd, /etc/shadow, /etc/sudoers, /bin, /sbin, SSH authorized_keys
-- Custom paths configurable per workspace
-- Changes logged to Log Analytics; alerts on suspicious changes
+**File Integrity Monitoring (FIM, Plan 2):**
+Enabled as the `FileIntegrityMonitoring` extension on the Servers plan. Configure monitored files and registry keys in the plan settings.
 
 ### Defender for Containers
 
@@ -156,7 +151,7 @@ Protects Kubernetes clusters and container registries:
 **Cluster support:**
 - Azure Kubernetes Service (AKS) — natively integrated
 - Arc-enabled Kubernetes — for EKS, GKE, OpenShift, self-managed clusters
-- Requires Defender sensor (DaemonSet) deployed to cluster
+- Requires the Defender sensor (DaemonSet) deployed to the cluster
 
 **Capabilities:**
 - **Container image vulnerability scanning** — Scans images in ACR registries; flags CVEs before deployment
@@ -230,8 +225,7 @@ Protects Azure Blob Storage, Azure Files, and Azure Data Lake Storage Gen2:
 
 ### Defender for DNS
 
-- Monitors all DNS queries from Azure resources
-- Detects: data exfiltration via DNS tunneling, C2 communication over DNS, DNS rebinding attacks, communication with malicious domains (via Microsoft threat intelligence)
+The standalone DNS plan is deprecated; do not enable it for new subscriptions. DNS threat detection covered: data exfiltration via DNS tunneling, C2 communication over DNS, DNS rebinding attacks, communication with malicious domains (via Microsoft threat intelligence)
 
 ## Regulatory Compliance
 
@@ -239,19 +233,21 @@ Protects Azure Blob Storage, Azure Files, and Azure Data Lake Storage Gen2:
 
 Defender for Cloud ships with built-in assessments for:
 
-| Standard | Coverage |
+| Standard | Notes |
 |---|---|
-| CIS Microsoft Azure Foundations Benchmark | All levels (1, 2) |
-| NIST SP 800-53 R5 | Full control catalog |
-| PCI DSS v4.0 | All 12 requirements |
-| ISO 27001:2013 | Annex A controls |
-| SOC 2 Type II | Trust service criteria |
-| HIPAA/HITRUST | PHI protection controls |
+| Microsoft cloud security benchmark (MCSB) | Microsoft's baseline; a v2 initiative is also published |
+| CIS Microsoft Azure Foundations | v3.0.0 and v2.x initiatives |
+| NIST SP 800-53 Rev. 5 | R5.1.1 initiative also published |
+| PCI DSS | v4.0.1 |
+| ISO/IEC 27001 | 2022 (2013 is legacy) |
+| SOC 2 | SOC 2023 and SOC 2 Type 2 initiatives |
+| HIPAA/HITRUST | HITRUST CSF v11.3 |
 | FedRAMP Moderate / High | Federal requirements |
-| Azure Security Benchmark | Microsoft's own baseline |
-| UK Official / UK NHS | UK government standards |
+| UK OFFICIAL / UK NHS | UK government standards |
 | Canada Federal PBMM | Canadian federal standard |
-| CMMC Level 2 | US DoD contractor requirements |
+| CMMC | Level 2 and Level 3 |
+
+This list reflects published Azure Policy initiatives. The dashboard's own list can differ by cloud and plan; check it before promising coverage.
 
 **Adding a standard:**
 In the Azure portal: Defender for Cloud → Regulatory Compliance → Manage Compliance Policies → Add a standard
@@ -282,7 +278,7 @@ Azure Arc extends Azure management (including Defender for Cloud) to non-Azure r
 - Works on AWS EC2, GCP GCE, on-premises VMs, other clouds
 - Once Arc-enabled: the server appears in Azure as a resource
 - Can then enable Defender for Servers Plan 1 or 2 on Arc servers
-- Applies Azure policies, Defender for Cloud recommendations, JIT, FIM
+- Applies Azure policies, Defender for Cloud recommendations and plan features (check the Defender for Servers support matrix per feature)
 
 **Azure Arc-enabled Kubernetes:**
 - Connect any Kubernetes cluster (EKS, GKE, OpenShift, self-managed) to Azure
@@ -298,7 +294,7 @@ For AWS and GCP without Arc:
 - Native connectors provide CSPM visibility without Arc agent
 
 **AWS native connector capabilities:**
-- Import AWS Security Hub findings into Defender for Cloud
+- Import AWS Security Hub CSPM findings into Defender for Cloud (verify current support)
 - CSPM recommendations for AWS resources
 - Agentless VM scanning for AWS EC2 (with Defender CSPM plan)
 
@@ -364,7 +360,7 @@ Stream findings to external systems:
 Via Azure Portal:
 1. Defender for Cloud → Environment settings → Select subscription
 2. Defender plans blade → Toggle On the desired plan
-3. Configure settings (e.g., vulnerability assessment provider, monitoring coverage)
+3. Configure plan extensions (agentless scanning, FIM, and so on)
 4. Save
 
 Via Azure Policy (enterprise scale):
@@ -398,8 +394,8 @@ When secure score is low:
 ## Official Vendor Sources
 Cite and fetch only these domains for Microsoft Defender for Cloud; anything else needs owner vetting.
 - Vendor: Microsoft
-- Domains: `learn.microsoft.com`, `aka.ms`, `microsoft.com/security/blog`
-- Key pages: https://learn.microsoft.com/en-us/azure/defender-for-cloud/data-security , https://learn.microsoft.com/en-us/azure/azure-monitor/logs/customer-managed-keys , https://learn.microsoft.com/en-us/windows/win32/secauthn/tls-supported-groups-in-windows-11-24h2-and-later
+- Domains: `learn.microsoft.com`, `aka.ms`, `microsoft.com/security/blog`, `github.com/Azure`
+- Key pages: https://learn.microsoft.com/en-us/azure/defender-for-cloud/release-notes , https://github.com/Azure/azure-policy/tree/master/built-in-policies , https://github.com/Azure/azure-rest-api-specs/tree/main/specification/security , https://learn.microsoft.com/en-us/azure/defender-for-cloud/data-security , https://learn.microsoft.com/en-us/azure/azure-monitor/logs/customer-managed-keys , https://learn.microsoft.com/en-us/windows/win32/secauthn/tls-supported-groups-in-windows-11-24h2-and-later
 
 ## Post-Quantum Cryptography (PQC)
 
@@ -416,6 +412,6 @@ Read `references/encryption.md` for storage and transport encryption, PQ status,
 
 Load these when you need deep architectural knowledge:
 
-- `references/architecture.md` -- Defender for Cloud architecture: CSPM data pipeline, Defender plan agent deployment, MDE integration, Log Analytics workspace relationship, Arc connectivity architecture, regulatory compliance assessment engine.
+- `references/architecture.md` -- Defender for Cloud architecture: CSPM data pipeline, Defender plan deployment, MDE integration, Log Analytics workspace relationship, Arc connectivity architecture, regulatory compliance assessment engine.
 - `references/encryption.md` -- Where Defender for Cloud data is stored and how it is encrypted (Log Analytics MMK/CMK, dedicated clusters, double encryption), transport channels, PQ status, actions, sources.
 - `references/vulnerability-management.md` -- Vulnerability-management-specific angle: attack path analysis (Defender CSPM), governance rules, CWPP deep-dive. Read when the user's intent is vuln scanning/prioritization rather than CSPM posture.
