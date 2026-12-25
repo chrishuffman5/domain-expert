@@ -18,7 +18,7 @@
 
 ## Post-quantum status
 
-- **Site-to-Site VPN supports hybrid PQ key exchange since 2026-11-19** (opt-in, IKEv2 only, all commercial and GovCloud Regions, no charge): add RFC 9370 additional key-exchange rounds (1-7) for phase 1 and phase 2 with method 35 (ML-KEM-512), 36 (ML-KEM-768) or 37 (ML-KEM-1024). Round requirement defaults to `required`; the customer gateway must support RFC 9370 or the tunnel does not come up. Existing tunnels are unchanged.
+- **Site-to-Site VPN supports hybrid PQ key exchange since 2026-11-19** (opt-in, IKEv2 only, all commercial and GovCloud Regions, no charge): add RFC 9370 additional key-exchange rounds (1-7; API fields `Phase1AdditionalKeyExchanges` and `Phase2AdditionalKeyExchanges`) for phase 1 and phase 2 with method 35 (ML-KEM-512), 36 (ML-KEM-768) or 37 (ML-KEM-1024). Round requirement defaults to `required`; the customer gateway must support RFC 9370 or the tunnel does not come up. Existing tunnels are unchanged.
 - PrivateLink/endpoints: PQ depends on the service endpoint (KMS, ACM, Secrets Manager, S3 since 2025-11-19, S3 interface endpoints since 2026-11-17) and a PQ-capable SDK.
 - Endpoint services you publish: NLB `-PQ-2025-09` listener policy (see the `aws-lb` skill).
 - Details and verification: `pqc-security.md`.
@@ -33,7 +33,6 @@
 
 ## Verification gaps
 
-- API parameter spellings for the additional key-exchange rounds in `ModifyVpnTunnelOptions` were not shown on the pages read (console labels only).
 - Nitro in-transit cipher, inter-Region backbone encryption, Client VPN TLS versions and Direct Connect MACsec cipher suites not re-checked this pass.
 
 ## Sources

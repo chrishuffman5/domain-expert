@@ -63,10 +63,10 @@ Disable low data rates to improve airtime efficiency:
 - C9800-CL is deployed in public cloud (FlexConnect with local switching is required)
 
 ### FlexConnect Design Considerations
-- Configure FlexConnect groups for VLAN consistency across branch APs
+- Use one site tag and flex profile per branch for VLAN consistency
 - Enable split tunneling: corporate traffic centrally switched, guest/internet traffic locally switched
 - Pre-download AP images to reduce WAN traffic during upgrades
-- Enable OKC (Opportunistic Key Caching) within FlexConnect groups for fast roaming
+- Enable OKC (Opportunistic Key Caching) for fast roaming within a site
 - Test standalone mode behavior: verify APs continue servicing clients during WAN outage
 
 ## Security Best Practices

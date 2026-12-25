@@ -43,7 +43,7 @@ show sdwan system status
    ```
    show sdwan control connections
    ```
-   Expected: Connections to vBond (port 12346), vSmart (12346), vManage (12446)
+   Expected: Connections to vBond, vSmart and vManage (UDP ports from the 12346 base range with DTLS)
 
 3. **Check connection history**: Why did a connection fail?
    ```
@@ -153,7 +153,6 @@ NWPI provides end-to-end path tracing across the SD-WAN fabric:
 
 - **Visual topology**: Source branch to destination with per-hop detail
 - **Per-hop metrics**: Latency, jitter, loss overlaid on topology diagram
-- **20.18**: Automatic security alert tracing -- links IPS/UTD hits to specific path segments
 - **Exportable**: Trace data in JSON/CSV for ticketing system integration
 
 **Access**: SD-WAN Manager > Monitor > Network-Wide Path Insights
@@ -163,26 +162,19 @@ NWPI provides end-to-end path tracing across the SD-WAN fabric:
 - Security incident correlation -- link UTD/IPS alerts to specific tunnel segments
 - Capacity planning -- identify bottleneck hops in the path
 
-## Radioactive Tracing (Deep Debug)
+## Platform Tracing (Deep Debug)
 
-For deep packet-level debug on IOS-XE WAN Edge without impacting production:
-```
-! Enable radioactive trace for SD-WAN data plane
-debug platform condition feature sdwan-data-plane submode all level verbose
+For packet-level debugging on IOS XE WAN Edge, use conditional debugging or packet-trace (`debug platform condition ...`, `debug platform packet-trace ...`). The feature keywords vary by release: confirm them with `?` or in the command reference before use.
 
-! Start trace collection
-debug platform condition start
+**Warning**: platform tracing can generate heavy output and load. Always scope it with a condition (source IP, destination IP, interface) and stop it when done.
 
-! Reproduce the issue...
+## Compromise Checks (2026 Advisories)
 
-! Stop trace collection
-debug platform condition stop
-
-! Collect the trace file
-show platform software trace message ios level verbose
-```
-
-**Warning**: Radioactive tracing generates significant output. Use `platform condition` filters (source IP, destination IP, interface) to scope the trace to specific traffic flows.
+- Collect `request admin-tech` from every control component before upgrading or opening a TAC case.
+- On controllers, search `/var/log/auth.log` for `Accepted publickey for vmanage-admin` from addresses that are not known System IPs (CVE-2026-20127).
+- On every Manager, search `serviceproxy-access.log*` and `vmanage-server.log*` for percent-encoded `j_security_check` requests such as `/%6a_security_check` (CVE-2026-76504).
+- Validate control-connection peering events against maintenance windows, authorized public IPs and known system IPs.
+- Restrict TCP 22 and 830 on controllers to known controller and trusted management addresses.
 
 ## Common Troubleshooting Scenarios
 

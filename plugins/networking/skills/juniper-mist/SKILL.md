@@ -6,16 +6,26 @@ license: MIT
 
 # Juniper Mist Wireless
 
-This skill covers the Juniper Mist AI-driven cloud networking platform for wireless, wired, and WAN. Areas of expertise include:
+This skill covers the Juniper Mist AI-driven cloud networking platform for wireless, wired, and WAN.
+
+## Current Product State (as of December 2026)
+
+- Juniper Networks is an HPE company. HPE markets the platform as **HPE Mist Networking** (HPE Mist); "Juniper Mist" still appears in documentation and API text.
+- The assistant is **Marvis**; HPE's data sheet calls it **HPE Marvis AI Assistant**.
+- Mist is SaaS with no customer-selected cloud version. Check the dated product updates at `networkingdocs.hpe.com` for recent changes.
+- API: REST v1. The OpenAPI spec (https://github.com/mistsys/mist_openapi) is at 2611.1.5 (16 December 2026). Recent additions include an OAuth2 authorization code flow with PKCE.
+- Wi-Fi 7 APs are shipping (see AP Families).
+
+Areas of expertise include:
 
 - Mist AI cloud architecture and AI-native operations
 - Marvis conversational AI assistant for root-cause analysis
 - Marvis Minis virtual network sensors for proactive testing
 - Service Level Expectations (SLEs) and classifier-based root-cause analysis
 - Mist Edge on-premises gateway for tunnel termination and security
-- AP families: AP12/21 (Wi-Fi 6), AP32/43/45 (Wi-Fi 6E), AP63/64 (outdoor 6E)
-- Wired Assurance for Juniper EX switch management
-- WAN Assurance for Session Smart Router (SSR) SD-WAN management
+- AP families: Wi-Fi 7 (AP17, AP27, AP36, AP37, AP47, AP66, AP-723H) and earlier generations
+- Wired Assurance for Juniper EX switch management (the API also covers AOS-CX switches)
+- WAN Assurance for Session Smart Router (SSR) and SRX WAN edges
 - BLE and vBLE location services (asset tracking, wayfinding, proximity)
 - Mist REST API for automation and integration
 
@@ -25,7 +35,7 @@ This skill covers the Juniper Mist AI-driven cloud networking platform for wirel
    - **Troubleshooting** -- Use Marvis AI, SLE classifiers, and Mist dashboard event correlation
    - **Design / Deployment** -- Apply Mist architecture patterns, SLE-based design validation
    - **Architecture** -- Load `references/architecture.md` for Mist AI cloud, Marvis, Mist Edge, BLE, Wired/WAN Assurance
-   - **Monitoring / Operations** -- Use SLEs, Marvis Minis, Org Insights dashboard
+   - **Monitoring / Operations** -- Use SLEs, Marvis Minis, Marvis Actions
    - **Migration** -- Identify source platform (Cisco, Aruba) and map feature/operational gaps
 
 2. **Identify deployment scope** -- Wireless-only, or unified wired + wireless + WAN (full Mist stack)? Mist's value increases with unified visibility.
@@ -53,11 +63,11 @@ Mist is built as a cloud-native platform from the ground up (not a legacy platfo
 |---|---|
 | Mist Cloud | SaaS management plane; AI engine; provisioning; monitoring |
 | Mist APs | Intelligent APs with BLE radio; local forwarding; cloud-managed |
-| Mist Edge | On-premises gateway for tunnel termination, ZTNA, security |
+| Mist Edge | On-premises appliance for tunnel termination and RADIUS proxy |
 | EX Switches | Juniper EX access switches managed via Wired Assurance |
-| SSR Routers | Session Smart Routers managed via WAN Assurance |
+| SSR / SRX | WAN edges managed via WAN Assurance |
 | Marvis | Conversational AI assistant for troubleshooting and insights |
-| Marvis Minis | Virtual sensors that proactively test network connectivity |
+| Marvis Minis | Synthetic user connection tests run by the network devices themselves |
 
 ### Data Forwarding
 - APs forward data locally (bridge to VLAN) by default
@@ -67,47 +77,39 @@ Mist is built as a cloud-native platform from the ground up (not a legacy platfo
 
 ## Marvis AI Assistant
 
-Marvis is the AI engine embedded in the Mist platform:
+Marvis consists of Marvis Actions, Marvis Minis, the Conversational Assistant, Marvis Client and the Marvis Query Language.
 
 ### Natural Language Troubleshooting
 - Query: "Why is Wi-Fi slow at Building 3 Floor 2?"
-- Marvis correlates: RF metrics, client statistics, SLE data, switch port status, WAN SLA
-- Response: Root-cause identified (e.g., "Channel utilization on AP-3F-01 is 82% due to adjacent AP co-channel interference; recommend channel change")
+- Marvis correlates RF, client, SLE, switch port and WAN data and returns a probable root cause with a recommended action
 
 ### Marvis Actions
-Proactive, AI-driven actions:
-- **Detect**: Marvis identifies anomalies automatically (unusual authentication failures, AP flapping, DHCP latency spike)
-- **Diagnose**: Correlates across wired, wireless, and WAN to identify root cause
-- **Suggest**: Provides specific fix recommendation
-- **Agentic workflows (2025-2026)**: Marvis can autonomously investigate and resolve routine issues spanning wired/wireless/WAN without human intervention
+- **Detect** anomalies (authentication failures, AP flapping, DHCP latency)
+- **Diagnose** across wired, wireless and WAN
+- **Suggest** a fix; some Marvis actions push configuration changes, which are searchable and accept feedback (`/sites/{site_id}/marvis_configs`)
+- Check the current product updates before promising that a given issue is remediated without admin approval
 
 ### Cross-Domain Correlation
-Marvis correlates issues across network layers:
-- "Client Wi-Fi is slow" -> Marvis checks: AP RF, switch port, DHCP server, DNS resolution, WAN latency, application server health
-- Single issue identified even though symptoms span multiple domains
-- Reduces Mean Time to Repair (MTTR) by 50-80% compared to manual troubleshooting
+"Client Wi-Fi is slow" -> AP RF, switch port, DHCP, DNS, WAN and application health are examined together, so one root cause can be found for symptoms spanning domains.
 
 ## Marvis Minis
 
-Marvis Minis are virtual network sensors that simulate user connections:
+Marvis Minis are synthetic tests that simulate user connections to validate connectivity and application reachability.
 
 ### How They Work
-- Minis run on Mist APs (no additional hardware)
-- Each Mini simulates a complete client connection: association -> authentication -> DHCP -> DNS -> gateway reachability -> application reachability
-- Tests run continuously (configurable interval)
-- Results feed into SLE metrics and Marvis AI engine
+- No extra hardware or software; included at no extra charge with a **Marvis VNA** subscription
+- Run automatically every hour; an admin can also trigger them manually
+- Run on a few APs chosen from an automatically learned scope, expanding to other APs and switches when needed
+- Results feed Marvis and Marvis Actions
 
 ### Configuration
-- Configure per site or per AP
-- Define test parameters: SSID, authentication method, target applications
-- Custom application monitoring: specify application name and endpoint URL/IP
-- Results visible in: Mist Dashboard > Org Insights (single-pane-of-glass)
+- Site and org settings can disable Minis, set aggressiveness (`auto`, `high`, `med`, `low`) and define custom probes (`application`, `curl`, `icmp`, `reachability`, `tcp`)
+- Gateway LAN network tests and scheduled WAN speed tests are configurable
+- Trigger a site run with `POST /api/v1/sites/{site_id}/synthetic_test`; read results from `.../synthetic_test/search`
 
 ### Use Cases
-- **Proactive monitoring**: Detect DHCP server failure before users call helpdesk
-- **Baseline validation**: Verify network performance after changes (upgrade, configuration change)
-- **NOC visibility**: Org Insights dashboard shows all Minis status with pass/fail/degraded
-- **SLA verification**: Prove network meets defined service level to stakeholders
+- Detect DHCP, DNS or application failures before users report them
+- Validate the network after upgrades or configuration changes
 
 ## Service Level Expectations (SLEs)
 
@@ -124,6 +126,8 @@ SLEs are Mist's measurable KPI framework. Each SLE has a target percentage and c
 | Roaming | Successful fast roaming events | > 99% |
 | Capacity | Channel utilization vs threshold | < 70% |
 | AP Availability | AP uptime percentage | > 99.9% |
+
+API metric names include `time-to-connect`, `successful-connect`, `coverage`, `roaming`, `throughput`, `capacity`, `ap-availability` and `ap-health`. List what a site supports with `GET /api/v1/sites/{site_id}/sle/{scope}/{scope_id}/metrics`. The targets above are design examples, not Mist defaults.
 
 ### Wired SLEs
 
@@ -142,45 +146,37 @@ Each SLE failure is attributed to a classifier (root cause):
 
 ## Mist Edge
 
-Mist Edge is an on-premises appliance (physical or virtual) for:
+Mist Edge is a physical or virtual on-premises appliance that provides a central data path for user traffic and/or a RADIUS proxy, while control and management stay in the Mist cloud.
 
 ### Tunnel Termination
-- APs tunnel SSID traffic to Mist Edge via IPsec or GRE
-- Mist Edge terminates tunnels and forwards traffic to local network
-- Centralized policy enforcement without on-premises controller
-- Use case: corporate SSID traffic inspection, guest traffic isolation
+- APs carry selected user VLANs to Mist Edge over a **Mist Tunnel** (`udp` or `ip` encapsulation); IPsec support is an option on the tunnel. Enable it on untrusted paths
+- Primary and secondary Mist Edge clusters with failover and preemption; site-level Mist Edges and anchor tunnels (for example to a DMZ)
+- Tunnels to third-party concentrators use WxLan Tunnels (L2TPv3 or DMVPN, IPsec optional)
 
-### ZTNA Connector
-- Zero-trust access for private applications
-- Clients authenticate via Mist identity; Mist Edge brokers access to internal apps
-- No full VPN required; application-specific access
+### RADIUS Proxy (RadSec)
+- APs send authentication to the Mist Edge, which proxies to on-premises RADIUS servers, so APs need no direct path to them
 
-### RadSec Proxy
-- Secure RADIUS proxy (RADIUS over TLS)
-- APs send RADIUS traffic to Mist Edge; Mist Edge forwards to on-premises RADIUS server
-- Eliminates need for APs to directly reach RADIUS server (useful for distributed sites)
-
-### Guest Isolation
-- Dedicated internet path for guest SSIDs via Mist Edge
-- Guest traffic separated from corporate network at the edge
-- Configurable bandwidth limits and content filtering
+### Guest and Remote Access
+- Anchor guest VLANs to a Mist Edge in a DMZ to keep them off the corporate network
+- Confirm any ZTNA or remote-access feature against current documentation before designing around it
 
 ## AP Families
 
-| Family | Wi-Fi Standard | Bands | Key Features |
-|---|---|---|---|
-| AP12 | Wi-Fi 6 | 2.4/5 GHz | Entry-level indoor; cost-effective |
-| AP21 | Wi-Fi 6 | 2.4/5 GHz | General-purpose indoor enterprise |
-| AP32 | Wi-Fi 6E | 2.4/5/6 GHz | Indoor tri-band; first 6 GHz Mist AP |
-| AP41 | Wi-Fi 6 | 2.4/5 GHz | General indoor enterprise |
-| AP43/45 | Wi-Fi 6E | 2.4/5/6 GHz | High-density indoor; flagship 6E |
-| AP63/64 | Wi-Fi 6E outdoor | 2.4/5/6 GHz | Outdoor/ruggedized; IP67 |
+| Wi-Fi 7 model | Placement | Radios and notes |
+|---|---|---|
+| AP17 | Wall jack / desktop | Tri-band 2x2; needs 802.3bt |
+| AP27 / AP27E | Indoor ceiling | Tri-band 2x2; AP27E external antenna; 802.3at |
+| AP36 / AP36M | Indoor ceiling | 4x4 on 5/6 GHz, 2x2 on 2.4 GHz; AP36M steerable directional antenna; 802.3bt |
+| AP37 | Indoor ceiling | As AP36, plus virtual BLE; 802.3bt |
+| AP47 / D / E | Indoor | Tri-band 4x4, dual 5 GHz and 6 GHz modes, UWB, virtual BLE, dual 10GbE; 802.3bt |
+| AP66 / D / E | Indoor or outdoor | Tri-band 2x2, virtual BLE; 802.3at |
+| AP-723H | Wall jack / desktop | Tri-band 2x2; manageable by Mist or Aruba Central; 802.3bt |
 
-All Mist APs include:
-- Integrated BLE radio for location services
-- USB port for IoT sensor connectivity
-- Cloud-managed via Mist cloud
-- Zero-touch provisioning (DHCP/DNS-based cloud discovery)
+Source: https://networkingdocs.hpe.com/documentation/us/en/software/mist/wi-fi-7-guide/wi-fi-7/topics/topic-map/wi-fi-7-choose-the-right-ap.html
+
+Earlier generations still found in deployments include AP12, AP21, AP32, AP34, AP41, AP43, AP45 and AP63/AP64 (outdoor). Confirm radio generation, bands, BLE type and power on each datasheet; do not infer them from the model number.
+
+Check end-of-sale notices before ordering. All Mist APs are cloud-managed with zero-touch provisioning.
 
 ## Wired Assurance
 
@@ -192,26 +188,28 @@ Wired Assurance extends Mist AI to Juniper EX switch management:
 - **Unified dashboard**: Switches, APs, and WAN devices in single Mist dashboard
 
 ### Supported Switches
-- EX2300, EX3400, EX4100, EX4300, EX4400, EX4650 series
+- EX series, for example EX2300, EX3400, EX4000, EX4100, EX4300, EX4400, EX4650
+- The Mist API also has device operations for AOS-CX switches and EdgeConnect; confirm the supported feature set before promising parity
 - Configuration via Mist cloud or Junos CLI (Mist manages Junos configuration)
 - Port-level visibility: per-port traffic, PoE status, connected device identification
 
 ## WAN Assurance
 
-WAN Assurance integrates Juniper Session Smart Routing (SSR) into Mist AI:
-- **SD-WAN**: SSR routers managed from Mist dashboard alongside wireless and wired
+WAN Assurance brings Session Smart Routers (SSR) and SRX gateways into Mist:
+- **SD-WAN**: WAN edges managed from Mist dashboard alongside wireless and wired
 - **Application-aware routing**: Per-application SLA steering across WAN links
 - **AI operations**: Mist AI detects WAN anomalies, correlates with wireless/wired issues
-- **MTTR reduction**: AI correlation across all network layers for faster root-cause analysis
+- **Correlation**: AI correlation across network layers for faster root-cause analysis
 - **Marvis Minis in WAN**: Simulate user flows through WAN paths to detect issues proactively
 
 ## BLE and Location Services
 
 ### vBLE (Virtual BLE)
 Mist's patented directional BLE technology:
-- Software-defined BLE antenna arrays in Mist APs
-- Sub-meter accuracy for indoor location (vs 3-5 meter for traditional Wi-Fi triangulation)
-- No additional BLE beacons or infrastructure needed
+- Directional BLE antenna arrays on APs that support virtual BLE (some models have omnidirectional BLE only)
+- Virtual beacons (vBeacons) are placed on the floor plan in software, with no physical beacons
+- Location accuracy depends on AP model, density and placement; validate it with a site test
+- Asset tracking requires the Asset Visibility subscription
 
 ### Use Cases
 - **Asset tracking**: BLE tags on equipment tracked in real-time on floor maps
@@ -221,26 +219,27 @@ Mist's patented directional BLE technology:
 
 ### Wi-Fi Location
 Also available for devices without BLE:
-- RSSI triangulation combined with AI for 3-5 meter accuracy
+- RSSI-based location, typically coarser than BLE
 - Works with any Wi-Fi client (no BLE required)
 - Adequate for zone-level location (room, area) but not precise positioning
 
 ## Mist REST API
 
-Mist provides comprehensive REST APIs:
+Use the API host of the org's cloud instance (`api.mist.com`, `api.eu.mist.com`, `api.gc1.mist.com`, `api.ac2.mist.com` and others listed in the OpenAPI spec).
 ```
-GET  /api/v1/orgs/{org_id}/sites                    # List sites
-GET  /api/v1/sites/{site_id}/devices                 # List APs/switches
+GET  /api/v1/orgs/{org_id}/sites                     # List sites
+GET  /api/v1/sites/{site_id}/devices                 # List devices
 GET  /api/v1/sites/{site_id}/stats/devices           # Device statistics
 GET  /api/v1/sites/{site_id}/stats/clients           # Client statistics
 POST /api/v1/sites/{site_id}/wlans                   # Create WLAN
-GET  /api/v1/orgs/{org_id}/sles/{sle_metric}         # SLE data
-POST /api/v1/sites/{site_id}/devices/claim           # Claim device
+GET  /api/v1/orgs/{org_id}/insights/sites-sle        # Per-site SLE scores
+GET  /api/v1/sites/{site_id}/sle/{scope}/{scope_id}/metric/{metric}/summary
+POST /api/v1/orgs/{org_id}/inventory                 # Claim devices with claim codes
 ```
 
-**Webhook events**: Mist streams events via webhook for real-time integration:
-- Client connect/disconnect, AP status change, alert triggers, Marvis Action events
-- Integration with ServiceNow, PagerDuty, Slack, custom event handlers
+- Authentication: API tokens (user or org) or OAuth2; rate limits apply per token
+- Terraform: `Juniper/mist` provider
+- **Webhooks**: topics include `client-join`, `client-sessions`, `device-events`, `device-updowns`, `alarms`, `audits`, `nac-events`, `site-sle`, `location` variants and Minis results
 
 ## Common Pitfalls
 
@@ -250,20 +249,20 @@ POST /api/v1/sites/{site_id}/devices/claim           # Claim device
 
 3. **Deploying without Wired Assurance** -- Mist's AI correlation is most powerful when it sees wireless + wired + WAN. Deploying wireless-only limits Marvis's ability to identify root causes that involve switch ports or WAN links.
 
-4. **Over-relying on Mist Edge** -- Mist Edge is needed for tunnel termination and ZTNA, but many deployments work well with local bridging. Only deploy Mist Edge when centralized policy enforcement is truly required.
+4. **Over-relying on Mist Edge** -- Mist Edge is needed for tunnel termination and RADIUS proxy, but many deployments work well with local bridging. Only deploy Mist Edge when centralized policy enforcement is truly required.
 
-5. **Not configuring Marvis Minis** -- Marvis Minis are included with the platform but must be configured. Without Minis, proactive monitoring is limited to reactive alerts. Configure Minis for at least the primary SSID at every site.
+5. **Ignoring Marvis Minis** -- Minis run automatically but require the Marvis VNA subscription. Check that they are licensed and not disabled, and add custom probes for business-critical applications.
 
 6. **BLE deployment without floor maps** -- vBLE location requires accurate floor maps imported into Mist with correct scale and AP placement. Without floor maps, location accuracy degrades significantly.
 
-7. **Expecting precise Wi-Fi location** -- Wi-Fi-based location provides 3-5 meter accuracy (zone-level). For sub-meter accuracy (asset tracking, wayfinding), BLE tags with vBLE are required.
+7. **Expecting precise Wi-Fi location** -- Wi-Fi location is zone-level. Use BLE (vBLE) for asset tracking and wayfinding.
 
 8. **Cloud connectivity requirements** -- Mist requires outbound HTTPS (port 443) from APs to Mist cloud. Ensure firewall rules permit this. If internet fails, APs continue forwarding but lose management, monitoring, and Marvis AI.
 
 ## Official Vendor Sources
 Cite and fetch only these domains for Juniper Mist; anything else needs owner vetting.
 - Vendor: Juniper Networks (an HPE company)
-- Domains: `www.juniper.net`, `support.juniper.net`, `supportportal.juniper.net`, `www.mist.com`
+- Domains: `www.juniper.net`, `support.juniper.net`, `supportportal.juniper.net`, `www.mist.com`, `www.hpe.com`, `networkingdocs.hpe.com`, `github.com/mistsys`, `github.com/Juniper`
 - Key pages: https://support.juniper.net/support/pdf/guidelines/mist-ai-cloud-service-description.pdf, https://www.mist.com/documentation/tls-protocol-mist-use/, https://www.juniper.net/documentation/us/en/software/mist/mist-access/topics/concept/mist-nac-architecture.html
 
 ## Post-Quantum Cryptography (PQC)
@@ -272,7 +271,7 @@ As of 2026-12, no Juniper Mist PQC support or roadmap was found for the Mist clo
 
 - Always prefer WPA3-Enterprise with EAP-TLS and PMF. Recorded EAP plus a future quantum break decrypts the captured Wi-Fi session.
 - Never describe WPA3-SAE or multi-PSK as quantum-safe. Use long random keys.
-- Always choose IPsec over GRE for Mist Edge tunnels on untrusted paths, and use the RadSec proxy instead of UDP RADIUS across the WAN.
+- Always enable IPsec for Mist Edge tunnels on untrusted paths, and use the RadSec proxy instead of UDP RADIUS across the WAN.
 - Always protect the Mist org with SSO and MFA and scoped, rotated API tokens. The cloud holds every PSK and RADIUS secret.
 
 Read `references/encryption.md` for storage and transport encryption, PQ status, actions and sources. Read `references/pqc-security.md` for the exposure inventory, EAP sizing, verification and interim hardening.

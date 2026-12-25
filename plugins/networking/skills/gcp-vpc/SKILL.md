@@ -6,10 +6,16 @@ license: MIT
 
 # GCP VPC
 
-This skill covers Google Cloud Platform VPC networking. Areas of expertise include:
+This skill covers Google Cloud VPC networking. Current state as of December 2026:
+
+- Firewalling is VPC firewall rules plus firewall policies (hierarchical, global network, regional network)
+- Cloud Armor project tiers are Standard and Enterprise (Paygo or Annual); "Managed Protection Plus" is the old name of Enterprise
+- Cloud Deployment Manager reached end of support on 2026-03-31; use Infrastructure Manager or Terraform
+
+Areas of expertise include:
 
 - Global VPC architecture (VPC spans all regions by default)
-- VPC firewall rules (stateful, tag-based) and hierarchical firewall policies
+- VPC firewall rules (stateful, tag-based), hierarchical and network firewall policies
 - Cloud NAT for private instance egress
 - Cloud Armor for WAF and DDoS protection
 - Cloud Interconnect (Dedicated and Partner)
@@ -28,7 +34,7 @@ This skill covers Google Cloud Platform VPC networking. Areas of expertise inclu
    - **Security** -- Apply firewall rules, hierarchical policies, Cloud Armor, and VPC Service Controls guidance
    - **Connectivity** -- Determine if intra-VPC, inter-VPC, hybrid, or internet and apply relevant guidance
    - **Troubleshooting** -- Use VPC Flow Logs, Firewall Rules Logging, Connectivity Tests
-   - **Automation** -- Apply gcloud CLI, Terraform, or Deployment Manager guidance
+   - **Automation** -- Apply gcloud CLI, Terraform, or Infrastructure Manager guidance; migrate any Deployment Manager configs (service turned down after 2027-06-30)
 
 2. **Gather context** -- Number of projects, VPCs, regions, traffic patterns, existing Interconnect or VPN, GKE cluster requirements
 
@@ -61,7 +67,8 @@ GCP VPC is **global by default**:
 - No automatic subnets -- administrator controls all subnet creation
 - Full CIDR flexibility
 - Required for production workloads
-- Required for Shared VPC host projects
+- Recommended for Shared VPC host projects
+- An auto-mode VPC can be converted with `gcloud compute networks update --switch-to-custom-subnet-mode` (one-way)
 
 ### Subnets
 
@@ -146,11 +153,21 @@ gcloud compute firewall-policies create \
 # Add rule to block known-bad IPs
 gcloud compute firewall-policies rules create 100 \
   --firewall-policy=org-security-policy \
+  --organization=123456789 \
   --direction=INGRESS \
   --action=deny \
   --src-ip-ranges=198.51.100.0/24 \
   --layer4-configs=all
+
+# The policy does nothing until it is associated with the organization or a folder
+gcloud compute firewall-policies associations create \
+  --firewall-policy=org-security-policy \
+  --organization=123456789
 ```
+
+### Network Firewall Policies
+
+Global and regional network firewall policies attach to a VPC network and support FQDN, threat-intelligence and secure-tag matching. The evaluation order between them and VPC firewall rules is set per network with `--network-firewall-policy-enforcement-order`; the default is `AFTER_CLASSIC_FIREWALL` (hierarchical, then VPC firewall rules, then network policies). Hierarchical and global network policies can also use `apply_security_profile_group`.
 
 ### Default VPC Rules
 
@@ -165,11 +182,12 @@ Default VPC includes permissive rules:
 ## Cloud NAT
 
 Managed NAT service for private instances:
-- Regional resource; one per region per Cloud Router
+- Regional resource configured on a Cloud Router
 - Fully managed -- no NAT VM instances required
 - Auto-scales based on traffic demand
 - Supports configurable port allocation per VM
 - NAT logging for translation events
+- Public NAT (`PUBLIC`, default) and Private NAT (`PRIVATE`) types
 
 ```bash
 # Create Cloud Router
@@ -187,14 +205,14 @@ gcloud compute routers nats create prod-nat \
 
 ### Port Allocation
 
-- Default: 64 ports per VM (supports 64 concurrent connections to the same destination)
+- Default minimum: 64 ports per VM with static allocation (64 concurrent connections to the same destination), 32 with dynamic allocation
 - Increase for high-connection workloads: `--min-ports-per-vm=2048`
-- Dynamic port allocation (DPA): automatically scales ports per VM based on demand
-- Monitor with Cloud Monitoring: `nat/allocated_ports` vs `nat/used_ports`
+- Dynamic port allocation (DPA): scales ports per VM on demand; disabled by default and incompatible with endpoint-independent mapping
+- Monitor NAT port usage and dropped-packet metrics in Cloud Monitoring
 
 ## Cloud Armor
 
-WAF and DDoS protection applied at the global load balancer:
+WAF and DDoS protection applied to load balancers. Policy types: `CLOUD_ARMOR` (backend), `CLOUD_ARMOR_EDGE` (before Cloud CDN cache and backend buckets) and `CLOUD_ARMOR_NETWORK` (L3/L4):
 
 ### Security Policies
 
@@ -205,7 +223,7 @@ gcloud compute security-policies create web-policy
 # Add OWASP rule (SQLi protection)
 gcloud compute security-policies rules create 1000 \
   --security-policy=web-policy \
-  --expression="evaluatePreconfiguredExpr('sqli-v33-stable')" \
+  --expression="evaluatePreconfiguredWaf('sqli-v33-stable')" \
   --action=deny-403
 
 # Rate limiting
@@ -229,15 +247,15 @@ gcloud compute backend-services update web-backend \
 
 - ML-based detection of L7 DDoS attacks
 - Automatically generates suggested mitigation rules when anomalous traffic detected
-- Admin reviews and applies suggestions (not auto-applied)
-- Requires Cloud Armor Managed Protection Plus tier
+- Admin reviews and applies suggestions; automatic deployment of suggested rules is an opt-in (`auto_deploy_config`)
+- Check which Adaptive Protection features your tier (Standard or Enterprise) includes before designing on them
 
 ### Cloud Armor vs Cloud Firewall
 
 | Aspect | Cloud Armor | VPC Firewall Rules |
 |---|---|---|
-| Layer | L7 (HTTP/HTTPS) | L3/L4 (IP/port) |
-| Attachment | Global Load Balancer | VPC / instances |
+| Layer | L7 (HTTP/HTTPS); L3/L4 with network policies | L3/L4 (IP/port) |
+| Attachment | Load balancers | VPC / instances |
 | WAF | Yes (OWASP rules) | No |
 | DDoS | Yes (volumetric + L7) | No |
 | Rate limiting | Yes | No |
@@ -247,17 +265,21 @@ gcloud compute backend-services update web-backend \
 
 ### Dedicated Interconnect
 
-- Physical 10 Gbps or 100 Gbps connections at colocation facilities
+- Physical 10, 100 or 400 Gbps connections at colocation facilities
 - VLAN attachments connect to Cloud Routers in specific regions
 - BGP routing between customer router and Cloud Router
 - 99.9% SLA (single interconnect), 99.99% SLA (redundant in separate metros)
 
 ### Partner Interconnect
 
-- 50 Mbps to 10 Gbps via connectivity partners (Megaport, Equinix, etc.)
+- 50 Mbps upward via connectivity partners (Megaport, Equinix, etc.); the partner sets the attachment capacity
 - No physical presence at Google colocation required
 - VLAN attachment through partner's infrastructure
 - Lower cost entry point for hybrid connectivity
+
+### Cross-Cloud Interconnect
+
+Dedicated physical links between Google Cloud and another cloud provider, ordered as an Interconnect with `--remote-location`.
 
 ### Design Pattern
 
@@ -276,7 +298,7 @@ On-prem Router-B -> Dedicated Interconnect (Metro-2) -> VLAN Attachment -> Cloud
 High-availability VPN with 99.99% SLA:
 - Two interfaces per HA VPN gateway
 - BGP required (no static routing with HA VPN)
-- Each tunnel supports up to 3 Gbps
+- Size tunnel count from the current per-tunnel packet-rate and bandwidth limits in the Cloud VPN quotas page
 - Create 4 tunnels (2 per interface) for full redundancy
 
 ```bash
@@ -294,12 +316,13 @@ gcloud compute routers create vpn-router \
 # Create VPN tunnel
 gcloud compute vpn-tunnels create tunnel-0 \
   --vpn-gateway=ha-vpn-gw \
-  --peer-gcp-gateway=peer-vpn-gw \  # or --peer-external-gateway
+  --peer-gcp-gateway=peer-vpn-gw \
   --region=us-central1 \
   --ike-version=2 \
   --shared-secret=<secret> \
   --router=vpn-router \
   --vpn-gateway-interface=0
+# For a non-Google peer use --peer-external-gateway and --peer-external-gateway-interface
 ```
 
 ### HA VPN to AWS
@@ -349,13 +372,14 @@ Service Project C (App Team C)
 Hub-and-spoke transit for GCP and hybrid connectivity:
 
 - **Hub**: Central network resource owning the topology
-- **Spokes**: VPN tunnels, Interconnect VLANs, SD-WAN appliances, or VPC networks
+- **Spokes**: VPC networks, producer VPC networks, VPN tunnels, VLAN attachments, router appliances (SD-WAN), or gateways
+- **Topologies**: preset `mesh` (default), `star` or `hybrid-inspection`
 - VPC spokes enable transitive routing between VPCs via NCC hub
 - Export filters control route propagation between spokes
 
 ### PSC via NCC
 
-Private Service Connect endpoints in spoke VPCs are accessible from all other spokes:
+PSC connection propagation makes endpoints in one spoke VPC reachable from other spokes. Enable it on the hub (`--export-psc`, or separately `--export-psc-global-google-apis` and `--export-psc-published-services-and-regional-google-apis`):
 - Single PSC endpoint serves multiple VPCs through NCC hub
 - Eliminates per-VPC PSC endpoint duplication
 - Reduces cost and management overhead for multi-VPC architectures
@@ -367,14 +391,16 @@ Private Service Connect endpoints in spoke VPCs are accessible from all other sp
 Access Google APIs (Storage, BigQuery, etc.) via private IP:
 
 ```bash
-# Create PSC endpoint for Google APIs
+# PSC endpoint for global Google APIs: global address outside every subnet range
 gcloud compute addresses create google-apis-endpoint \
-  --region=us-central1 \
-  --subnet=app-subnet \
-  --addresses=10.0.1.100
+  --global \
+  --purpose=PRIVATE_SERVICE_CONNECT \
+  --network=prod-vpc \
+  --addresses=10.110.0.10
 
-gcloud compute forwarding-rules create google-apis-psc \
-  --region=us-central1 \
+# Rule name: 1-20 lowercase letters and digits, starting with a letter
+gcloud compute forwarding-rules create googleapispsc \
+  --global \
   --network=prod-vpc \
   --address=google-apis-endpoint \
   --target-google-apis-bundle=all-apis
@@ -394,20 +420,21 @@ API-level security perimeters preventing data exfiltration:
 
 ```bash
 # Create access policy
-gcloud access-context-manager policies create --organization=123456789
+gcloud access-context-manager policies create --organization=123456789 --title="org-policy"
 
 # Create service perimeter
 gcloud access-context-manager perimeters create prod-perimeter \
   --policy=<policy-id> \
   --title="Production Perimeter" \
-  --resources=projects/prod-project-1,projects/prod-project-2 \
+  --resources=projects/111111111111,projects/222222222222 \
   --restricted-services=storage.googleapis.com,bigquery.googleapis.com
 ```
 
 - Projects inside the perimeter can access restricted services
 - Requests from outside (even with valid credentials) are blocked
 - Bridges: controlled access between perimeters
-- Audit mode: log violations without blocking (test before enforcing)
+- `--resources` takes project numbers, not project IDs
+- Dry-run mode: log violations without blocking (`gcloud access-context-manager perimeters dry-run`), then `dry-run enforce`
 
 ## Common Pitfalls
 
@@ -423,12 +450,12 @@ gcloud access-context-manager perimeters create prod-perimeter \
 
 6. **HA VPN without BGP** -- HA VPN requires BGP. Static routing with HA VPN is not supported and results in deployment failure. Always configure Cloud Router with BGP peering for HA VPN tunnels.
 
-7. **VPC Service Controls blocking legitimate traffic** -- VPC SC blocks all API requests from outside the perimeter, including CI/CD pipelines, developer workstations, and partner integrations. Use access levels and ingress/egress policies to allow legitimate access patterns. Test in audit mode first.
+7. **VPC Service Controls blocking legitimate traffic** -- VPC SC blocks all API requests from outside the perimeter, including CI/CD pipelines, developer workstations, and partner integrations. Use access levels and ingress/egress policies to allow legitimate access patterns. Test in dry-run mode first.
 
 ## Official Vendor Sources
 Cite and fetch only these domains for Google Cloud VPC networking; anything else needs owner vetting.
 - Vendor: Google (Google Cloud)
-- Domains: `docs.cloud.google.com`, `cloud.google.com`, `blog.google`
+- Domains: `docs.cloud.google.com`, `cloud.google.com`, `blog.google`, `github.com/hashicorp/terraform-provider-google` (provider arguments)
 - Key pages: https://docs.cloud.google.com/network-connectivity/docs/vpn/concepts/supported-ike-ciphers, https://docs.cloud.google.com/load-balancing/docs/post-quantum-tls, https://docs.cloud.google.com/docs/security/encryption-in-transit, https://docs.cloud.google.com/docs/security/encryption/default-encryption
 
 ## Post-Quantum Cryptography (PQC)

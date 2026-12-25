@@ -57,7 +57,7 @@ Organization
 
 - One host project per Shared VPC network
 - A service project can only be associated with one host project
-- Max 100 service projects per host project (default, adjustable)
+- The number of service projects per host project is quota-limited; check the current VPC quotas
 - Firewall rules are managed in the host project only
 - Service project admins cannot create or modify firewall rules
 
@@ -67,7 +67,7 @@ Resources in service projects use subnets from the host project:
 - VMs: specify the Shared VPC subnet during creation
 - GKE: node pools and pods use Shared VPC subnets (secondary ranges for pods/services)
 - Cloud SQL: Private IP connects to Shared VPC via private service access
-- Cloud Run: Serverless VPC Connector in Shared VPC subnet
+- Cloud Run: Direct VPC egress into a Shared VPC subnet (or a Serverless VPC Access connector)
 
 ## Network Connectivity Center (NCC) Architecture
 
@@ -86,7 +86,7 @@ NCC Hub
 
 - VPC spokes can communicate transitively through the NCC hub
 - Before NCC: VPC peering was non-transitive (A<->Hub, B<->Hub does not allow A<->B)
-- With NCC: all spokes can reach each other via the hub
+- With NCC mesh topology all spokes reach each other via the hub; star topology restricts edge spokes to the center group
 - Export filters control which routes are propagated between spokes
 
 ### NCC Routing
@@ -98,8 +98,9 @@ NCC Hub
 
 ### PSC Propagation via NCC
 
-- PSC endpoints in one spoke VPC accessible from all other spoke VPCs
-- Single PSC endpoint serves the entire NCC topology
+- Off unless enabled on the hub (`--export-psc` or the two finer-grained `--export-psc-*` flags)
+- PSC endpoints in one spoke VPC become reachable from other spoke VPCs, subject to topology
+- Single PSC endpoint serves the NCC topology
 - Reduces management: no need to create PSC endpoints in every VPC
 - Route to PSC endpoint injected into all spoke VPC routing tables
 
@@ -109,7 +110,7 @@ NCC Hub
 
 ```
 Customer Router (BGP AS 65001)
-  |-- Physical Cross-Connect (10G/100G)
+  |-- Physical Cross-Connect (10G/100G/400G)
   |
 Google Peering Edge Router
   |-- VLAN Attachment (802.1Q tagged)
@@ -124,7 +125,8 @@ Cloud Router (BGP AS 16550 or custom)
 - Each VLAN attachment connects to one Cloud Router in one region
 - Multiple VLAN attachments per Interconnect for multi-region access
 - Each attachment has its own BGP session with the Cloud Router
-- Bandwidth: configurable from 50 Mbps to 50 Gbps per attachment
+- Bandwidth: 50 Mbps to 400 Gbps per attachment (bounded by the underlying link)
+- MTU: 1440 (default), 1460, 1500 or 8896
 
 ### Redundancy Models
 
@@ -168,7 +170,7 @@ gcloud compute routers update my-router \
 Client -> Google Front End (GFE) -> Cloud Armor Policy -> Backend Service -> VM/GKE/Serverless
 ```
 
-- Cloud Armor evaluates at the Google Front End (edge POP closest to client)
+- For external Application Load Balancers, Cloud Armor evaluates at the Google Front End (edge POP closest to client)
 - DDoS traffic absorbed before reaching customer infrastructure
 - WAF rules evaluated per HTTP request
 - Allowed traffic forwarded to backend service
@@ -212,7 +214,7 @@ origin.region_code in ['US', 'CA', 'GB']
 - Detects anomalies: unusual request rates, geographic shifts, header patterns
 - Generates mitigation rules with confidence scores
 - Admin reviews and deploys suggested rules
-- Alert-only mode available (monitor without auto-blocking)
+- Alerts and suggestions only, unless auto-deploy of suggested rules is configured
 
 ## VPC Service Controls Architecture
 
@@ -273,10 +275,10 @@ ingressPolicies:
 
 ```
 VM (10.0.1.10)
-  |-- Route to PSC endpoint IP (10.0.1.100)
+  |-- Route to PSC endpoint IP (10.110.0.10)
   |
-PSC Endpoint (10.0.1.100)
-  |-- Forwarding rule -> Google APIs bundle
+PSC Endpoint (10.110.0.10, global address outside subnet ranges)
+  |-- Global forwarding rule -> Google APIs bundle
   |
 Google API (storage.googleapis.com)
   |-- Request arrives from PSC endpoint IP, not VM IP

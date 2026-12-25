@@ -13,7 +13,8 @@
 
 - **Route 53 API** (and Resolver APIs): AWS API calls over HTTPS through the SDK/CLI; PQ hybrid support follows the client minimums in the AWS SDK PQ TLS page.
 - **Resolver inbound endpoints**: protocol is Do53 (default), DoH or DoH-FIPS. Do53 is relayed "without additional encryption" (readable within AWS networks). DoH-FIPS is "compliant with the FIPS 140-2 cryptographic standard" and is "supported for inbound endpoints only". Delegation inbound endpoints support only Do53. DoH needs TCP 443 in the security group.
-- **Resolver outbound endpoints**: protocol options are on the outbound endpoint values page (not fetched); confirm DoH support there before relying on it.
+- **Resolver outbound endpoints**: Do53 (default), DoH, or both; no DoH-FIPS.
+- **Route 53 Global Resolver**: offers Do53, DoT and DoH; prefer DoT or DoH.
 - To move an inbound endpoint from Do53 to DoH you must enable both, then remove Do53; a direct switch is refused.
 - **Public authoritative DNS**: plain DNS (UDP/TCP 53); integrity via DNSSEC only, no confidentiality.
 - TLS versions for Resolver DoH endpoints: not stated on the pages read.
@@ -36,7 +37,6 @@
 
 - Route 53-specific at-rest encryption statement: not on the pages read (2026-12-05).
 - TLS versions, certificates and key-exchange groups of Resolver DoH endpoints: not stated on the inbound endpoint values page.
-- Outbound endpoint protocol page located but not fetched.
 
 ## Sources
 

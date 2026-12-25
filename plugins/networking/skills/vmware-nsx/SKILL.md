@@ -1,10 +1,16 @@
 ---
 name: vmware-nsx
-description: "Expert coverage of VMware NSX across all versions: NSX Manager, transport nodes, Distributed Firewall (DFW), T0/T1 gateways, Geneve overlay, Federation, NSX ALB, and vDefend security. Use for \"VMware NSX\", \"NSX Manager\", \"DFW\", \"distributed firewall\", \"T0 gateway\", \"T1 gateway\", \"Geneve\", \"NSX Federation\", \"vDefend\", \"NSX ALB\". Do NOT use for cross-vendor comparison, platform selection, or category-wide architecture -- use the `dc-fabric` skill."
+description: "Expert coverage of VMware NSX across all versions: NSX Manager, transport nodes, Distributed Firewall (DFW), T0/T1 gateways, Geneve overlay, Federation, Avi Load Balancer (NSX ALB), and vDefend security. Use for \"VMware NSX\", \"NSX Manager\", \"DFW\", \"distributed firewall\", \"T0 gateway\", \"T1 gateway\", \"Geneve\", \"NSX Federation\", \"vDefend\", \"NSX ALB\", \"Avi Load Balancer\". Do NOT use for cross-vendor comparison, platform selection, or category-wide architecture -- use the `dc-fabric` skill."
 license: MIT
 ---
 
 # VMware NSX
+
+**Releases (as of December 2026):**
+- Newest: NSX 9.1.2.0 (24 November 2026), part of VMware Cloud Foundation (VCF) 9.1.2: https://techdocs.broadcom.com/us/en/vmware-cis/vcf/vcf-9-0-and-later/9-1/release-notes/vmware-cloud-foundation-9-1-2-0-release-notes/nsx-9-1-2-0-release-notes.html
+- Newest 4.x: NSX 4.2.5 (19 November 2026, bug fixes only): https://techdocs.broadcom.com/us/en/vmware-cis/nsx/vmware-nsx/4-2/release-notes/vmware-nsx-425-release-notes.html
+- Terraform `vmware/nsxt` provider 3.12.1 lists NSX 9.0.0, 9.1.0 and 9.1.1 as supported.
+- Check end-of-support dates for 4.x and 9.x on the Broadcom Product Lifecycle page before advising on timelines: https://support.broadcom.com/group/ecx/productlifecycle
 
 This skill covers VMware NSX (now under Broadcom) across all supported versions. Areas of expertise include:
 
@@ -14,8 +20,8 @@ This skill covers VMware NSX (now under Broadcom) across all supported versions.
 - T0 and T1 logical gateways for north-south and east-west routing
 - Geneve overlay networking and segment management
 - NSX Federation for multi-site deployments
-- NSX ALB (Avi Networks) load balancing
-- NSX Intelligence for flow visualization and security recommendations
+- VMware Avi Load Balancer (formerly NSX Advanced Load Balancer, NSX ALB)
+- Flow visualization and security recommendations (NSX Intelligence on 4.x; Security Services Platform is the successor to NSX Application Platform)
 - VDS-based deployment on vSphere 7+
 - REST API, Terraform NSX provider, Ansible
 - Broadcom licensing changes and VCF integration
@@ -31,7 +37,7 @@ When a question is version-specific, consult the matching `references/versions/`
    - **Routing** -- Apply T0/T1 gateway design guidance below
    - **Automation** -- Apply REST API, Terraform, or Ansible guidance
 
-2. **Identify version** -- Determine which NSX version. If unclear, ask. Version matters for feature availability (VDS mode requires 3.2+, vDefend Turbo mode requires 4.1+, TEP HA with BFD requires 4.2.1+).
+2. **Identify version** -- Determine which NSX version. If unclear, ask. Version matters for feature availability (9.x removes the Manager `/api` configuration APIs and changes packaging; check the matching version file before assuming a feature exists).
 
 3. **Load context** -- Read the relevant reference file for deep knowledge.
 
@@ -54,7 +60,7 @@ Centralized management and control plane deployed as 3 virtual appliances:
 **Manager responsibilities:**
 - REST API endpoint for all configuration
 - Policy engine translating intent to data plane configuration
-- Certificate management (auto-renewal in 4.2.1+)
+- Certificate management (internal certificate auto-renewal on later 4.2.x releases)
 - Integration with vCenter, Kubernetes, and cloud platforms
 - Upgrade orchestration
 
@@ -81,8 +87,8 @@ Hypervisors and Edge appliances participating in the NSX overlay:
 
 ### VDS vs N-VDS
 
-**N-VDS (legacy):** Separate NSX virtual switch on each host. Replaced in NSX 3.2+.
-**VDS (current):** NSX runs on top of the standard vSphere Distributed Switch. Single switch for all vSphere networking and NSX overlay. Recommended for NSX 4.x on vSphere 7+.
+**N-VDS (legacy):** Separate NSX virtual switch on each ESXi host. Migrate to VDS before moving to current releases.
+**VDS (current):** NSX runs on top of the standard vSphere Distributed Switch. Single switch for all vSphere networking and NSX overlay. Standard for NSX 4.x and later. On 9.x, Enhanced Datapath (EDP) Standard is the default switch mode and the "Standard" mode is deprecated.
 
 Benefits of VDS mode:
 - Single switch management for all networking
@@ -189,16 +195,16 @@ Centralized management across geographically distributed NSX deployments:
 - Define security policies once, enforce consistently across all sites
 - Stretched segments for workload mobility between sites
 - Federated gateway firewall for inter-site traffic policy
-- VRF configuration at Global Manager level (4.2.1+)
+- VRF configuration at Global Manager level (later 4.2.x)
 
 **When to use Federation:**
 - Multiple data centers requiring consistent DFW policies
 - Workload mobility between sites (vMotion/cold migration)
 - Centralized security governance with distributed enforcement
 
-## NSX ALB (Avi Networks)
+## VMware Avi Load Balancer (formerly NSX ALB)
 
-NSX Advanced Load Balancer for L4-L7 load balancing:
+Avi Load Balancer for L4-L7 load balancing:
 
 **Architecture:**
 - **Avi Controller**: 3-node management cluster; integrates with NSX Manager and vCenter
@@ -213,16 +219,14 @@ NSX Advanced Load Balancer for L4-L7 load balancing:
 - Multi-cloud (vSphere, AWS, Azure, GCP)
 - Kubernetes ingress via AKO (Avi Kubernetes Operator)
 
-**Note**: NSX ALB replaces the deprecated NSX Edge load balancer in VCF environments.
+**Load balancer entitlement**: The built-in NSX load balancer is deprecated. Existing entitlement continues for the NSX 4.x release series; from VCF 9.0 general-purpose NSX load balancer features are not included. Use Avi Load Balancer.
 
-## Broadcom Licensing Impact
+## Packaging and Licensing (Broadcom)
 
-- NSX no longer sold standalone; bundled into VMware Cloud Foundation (VCF) SKUs
-- VCF bundles: vSphere + vSAN + NSX + Aria in per-core subscription pricing
-- Legacy perpetual NSX-T licenses honored but no longer sold to new customers
-- NSX ALB licensing included in specific VCF tiers
-- Support via Broadcom portal (not VMware MyPortal)
-- Documentation at techdocs.broadcom.com
+- NSX is delivered as part of VMware Cloud Foundation (VCF). Do not quote SKU contents or prices from memory; confirm entitlements with Broadcom.
+- VCF 9.0 does not support standalone NSX install or upgrade. NSX 9.1.2 restores an independent NSX lifecycle (install, upgrade and operate outside the full VCF fleet lifecycle) and allows NSX and vDefend to be deployed in VMware vSphere Foundation (VVF).
+- vDefend is the security portfolio (firewalling, IDS/IPS, advanced threat prevention) with its own release notes and entitlement.
+- Documentation is at techdocs.broadcom.com, knowledge articles at knowledge.broadcom.com.
 
 ## Automation
 
@@ -254,7 +258,7 @@ provider "nsxt" {
   host                 = "nsx-mgr.example.com"
   username             = "admin"
   password             = var.nsx_password
-  allow_unverified_ssl = true
+  allow_unverified_ssl = false
 }
 
 resource "nsxt_policy_segment" "web" {
@@ -280,15 +284,15 @@ resource "nsxt_policy_group" "web_servers" {
 
 ## Common Pitfalls
 
-1. **Forgetting physical underlay MTU** -- NSX Geneve overlay adds ~54 bytes. Physical switches carrying TEP traffic must have MTU set to 9000+ or encapsulated frames will be silently dropped. NSX does not manage the physical underlay.
+1. **Forgetting physical underlay MTU** -- Geneve adds encapsulation overhead. The TEP path must carry the guest MTU plus that overhead (check the documented minimum; jumbo frames are recommended) or large frames are dropped. NSX does not manage the physical underlay.
 
 2. **DFW rule explosion without Applied-To** -- Without scoping rules via Applied-To, every rule is pushed to every host. In large environments this exhausts host memory and degrades DFW performance. Always scope policies.
 
 3. **Edge node sizing** -- Edge nodes handle all north-south traffic, NAT, VPN, and gateway firewall. Undersized Edge VMs create a bottleneck. Use bare-metal Edge for high-throughput environments.
 
-4. **T0 Active-Active with stateful services** -- Active-Active T0 requires stateless services or ECMP-aware upstream routers. NAT and stateful firewall on T0 require Active-Standby mode.
+4. **T0 Active-Active with stateful services** -- Stateful services in active-active need release-specific support and design. vDefend Gateway Firewall on active-active Edges is deprecated (4.2.5); use Active-Standby for gateway firewalling.
 
-5. **VCF licensing confusion** -- NSX is no longer a standalone product. New customers must purchase VCF bundles. Existing perpetual license holders should evaluate renewal costs against VCF subscription pricing.
+5. **Assuming one packaging model across releases** -- Standalone lifecycle and VVF deployment differ between 9.0 and 9.1.2. Confirm release and entitlement before designing.
 
 6. **Federation stretched segment latency** -- Stretched segments across sites introduce WAN latency for BUM traffic. Keep stretched L2 to a minimum; prefer L3 connectivity between sites.
 
@@ -297,12 +301,12 @@ resource "nsxt_policy_group" "web_servers" {
 ## Official Vendor Sources
 Cite and fetch only these domains for VMware NSX; anything else needs owner vetting.
 - Vendor: Broadcom (VMware)
-- Domains: `techdocs.broadcom.com`, `knowledge.broadcom.com`
+- Domains: `techdocs.broadcom.com`, `knowledge.broadcom.com`, `support.broadcom.com`, `github.com/vmware`
 - Key pages: https://techdocs.broadcom.com/us/en/vmware-cis/nsx/vmware-nsx/4-0/administration-guide/virtual-private-network-vpn/adding-profiles/add-ike-profiles.html, https://techdocs.broadcom.com/us/en/vmware-cis/nsx/vmware-nsx/4-2/administration-guide/operations-and-management/managing-the-nsx-manager-cluster/update-api-service-configuration-of-the-nsx-manager-cluster.html
 
 ## Post-Quantum Cryptography (PQC)
 
-As of 2026-12, no NSX PQC support or roadmap was found in Broadcom documentation; IKE profiles offer only classical DH groups (up to 21) and the Manager API service has no key-exchange group setting. Edge IPsec/L2 VPN, Manager/Federation TLS and NSX ALB use classical key exchange only, and Geneve/RTEP overlay traffic is not encrypted at all.
+As of 2026-12, no NSX PQC support or roadmap was found in Broadcom documentation; IKE profiles offer only classical DH groups (up to 21) and the Manager API service has no key-exchange group setting (from NSX 4.0/4.2 pages; 9.x documentation has not been reviewed for PQC). Edge IPsec/L2 VPN and Manager/Federation TLS use classical key exchange only (Avi Load Balancer PQC support is unverified), and Geneve/RTEP overlay traffic is not encrypted at all.
 
 - Always use IKEv2, AES-256-GCM, DH group 20/21, PFS and short SA lifetimes on Edge IPsec profiles. Disable IKEv1.
 - Never send Federation RTEP or L2 VPN traffic across untrusted links without an encrypted underlay. Prefer a PQ-capable IPsec gateway or MACsec beneath it.
@@ -314,7 +318,9 @@ Read `references/encryption.md` for storage and transport encryption, PQ status,
 
 | Version | Reference | What's version-specific |
 |---|---|---|
-| 4.2 | `references/versions/4.2.md` | vDefend Turbo mode, TEP HA with BFD, VRF at Global Manager, VCF integration |
+| 9.1 | `references/versions/9.1.md` | Independent NSX lifecycle and VVF deployment (9.1.2), TEP-less support |
+| 9.0 | `references/versions/9.0.md` | Manager `/api` and Advanced UI removed, EDP Standard default, load balancer entitlement |
+| 4.2 | `references/versions/4.2.md` | 4.x line: deprecations to clear before 9.x |
 
 ## Reference Files
 

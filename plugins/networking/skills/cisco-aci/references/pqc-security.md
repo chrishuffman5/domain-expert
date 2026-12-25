@@ -12,7 +12,7 @@ Research note: the shared web-search and web-fetch budgets ran out during this p
 | SSH to APIC and switches (including `rescue-user`) | SSH key exchange; host keys | HNDL | **Urgent** |
 | Certificate-based API auth (X.509 user certificates signing requests) | RSA signatures | Forgery later | Medium |
 | APIC-to-leaf/spine infra (OpFlex, internal TLS/SSL, device SUDI/certificates) | TLS and Cisco device certificates | HNDL if infra traffic is captured; forgery later | Medium (in-band infra VLAN is internal) |
-| Multi-Site (NDO/Nexus Dashboard) and inter-site links | HTTPS to sites; inter-site data plane via ISN (CloudSec or MACsec where used) | HNDL on controller traffic; data plane symmetric | Medium/high |
+| Multi-Site (NDO/Nexus Dashboard) and inter-site links | HTTPS to sites; inter-site data plane via ISN (MACsec where used; CloudSec is deprecated from 6.0(6)) | HNDL on controller traffic; data plane symmetric | Medium/high |
 | Catalyst 8000V cloud routers (IPsec to cloud sites) | IKEv2 | HNDL | **Urgent** (see the `cisco-ios-xe` and `ipsec` skills) |
 | Firmware images, switch Secure Boot / Trust Anchor | Vendor signatures | Forgery later | Vendor-owned |
 
@@ -34,7 +34,7 @@ Re-check 2026-12-05: the roadmap (still "Last updated Nov 4, 2026") lists the AC
 - After upgrading to the APIC release that implements the roadmap, test what the APIC HTTPS and SSH endpoints negotiate (see Verification). Do not restrict the Fabric > Fabric Policies > Pod > Management Access policy to classical-only ciphers or groups if PQ options appear; keep TLS 1.3 enabled. [UNVERIFIED: exact PQ options in the Management Access policy]
 - Point automation (Cobra, `cisco.aci` Ansible, Terraform `aci` provider, NDO) at APIC from hosts with OpenSSL 3.5+ or Go 1.24+, so they negotiate hybrid as soon as APIC offers it.
 - Until APIC offers hybrid TLS, keep APIC out-of-band management reachable only from a management network behind a PQ-capable jump host or VPN.
-- Inter-site: encrypt the ISN path (CloudSec/MACsec with 256-bit keys) and use PQ-capable IPsec on cloud routers (IOS XE 26.1+ `pqc mlkem768`).
+- Inter-site: encrypt the ISN path (MACsec or IPsec with 256-bit keys; CloudSec is deprecated from 6.0(6)) and use PQ-capable IPsec on cloud routers (IOS XE 26.1+ `pqc mlkem768`).
 
 ## Verification
 

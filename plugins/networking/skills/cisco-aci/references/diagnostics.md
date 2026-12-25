@@ -17,13 +17,7 @@ ACI uses a 0-100 health score system (higher is healthier) across all objects:
 
 ### Health Score Calculation
 
-Health scores degrade based on fault severity:
-- Critical fault: -25 points per fault
-- Major fault: -10 points per fault
-- Minor fault: -5 points per fault
-- Warning: -1 point per fault
-
-A score of 100 means no active faults on the object.
+Scores drop as faults are raised on the object or its children, with more severe faults weighing more. Read the faults themselves instead of inferring them from the score.
 
 ### API Query for Health
 
@@ -67,14 +61,11 @@ GET /api/node/class/faultInst.json?query-target-filter=and(eq(faultInst.severity
 
 ### Common Fault Codes
 
-| Code | Description | Resolution |
-|---|---|---|
-| F0532 | Interface Physical Down | Check cabling, SFP, port status |
-| F0467 | Resolution failure (EPG to domain) | Verify domain/AAEP/VLAN pool binding |
-| F1386 | Contract scope mismatch | Ensure VRF scope matches contract scope |
-| F0952 | Endpoint is rogue | Tune rogue EP detection parameters or fix duplicate IP |
-| F0103 | APIC cluster health degraded | Check APIC node status, disk, services |
-| F0321 | VLAN pool exhausted | Expand VLAN pool range |
+Read each fault instance's `code`, `cause` and `descr` attributes and look the code up in the APIC system messages reference for the running release. Do not rely on a remembered code meaning.
+
+```bash
+moquery -c faultInst -f 'fault.Inst.code=="F0532"'      # All instances of one code
+```
 
 ## ELAM (Embedded Logic Analyzer Module)
 
@@ -108,19 +99,9 @@ status
 report
 ```
 
-### ELAM Report Fields
+### Reading the Report
 
-| Field | Meaning |
-|---|---|
-| `src_id` | Source interface or VTEP |
-| `dst_id` | Destination interface or VTEP |
-| `vpc` | VPC ID if applicable |
-| `epg_vnid` | EPG VNID of the packet |
-| `bd_vnid` | Bridge Domain VNID |
-| `vrf_vnid` | VRF VNID |
-| `sup_redirect` | Whether packet was redirected to supervisor |
-| `acl_hit` | Whether an ACL (contract) was matched |
-| `drop` | Whether packet was dropped and drop reason |
+The report shows the ingress and egress lookups, the policy (contract) result and any drop reason. Field names and supported `debug platform internal` syntax differ by switch ASIC generation; confirm with `?` on the switch.
 
 ### When to Use ELAM
 
@@ -141,8 +122,6 @@ Tenants > [tenant] > Application Profiles > [app] > EPGs > [epg] > Operational >
 # SSH to leaf switch
 show zoning-rule                           # All zoning rules on this leaf
 show zoning-rule scope <vrf-vnid>          # Rules for specific VRF
-show zoning-rule filter <epg-vnid>         # Rules matching specific EPG
-show zoning-rule statistics                # Hit counts per rule
 ```
 
 ### Interpreting Zoning Rules
@@ -159,7 +138,7 @@ Each contract between EPGs translates to one or more zoning rules on each leaf:
 # On leaf switch
 show system internal policy-mgr prefix    # EPG to pcTag mappings
 show system internal epm endpoint ip <ip> # Endpoint details including pcTag
-show zoning-rule scope <vrf> filter <src-pcTag> <dst-pcTag>  # Specific rule
+show zoning-rule scope <vrf-vnid>           # Rules in the VRF; match on source and destination pcTag
 ```
 
 ## Endpoint Reachability
@@ -229,6 +208,8 @@ fabric <node-id> show vpc                    # vPC status
 ```
 
 ## Atomic Counters
+
+Atomic counters are off by default from 6.1(1) and deprecated from 6.1(2); use them only on older releases or where already enabled.
 
 Atomic counters measure packet drops between two EPGs or endpoints at the leaf level:
 

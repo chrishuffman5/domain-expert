@@ -14,7 +14,7 @@
 - **AP to cloud:** HTTPS/TLS 1.2+ with AES-128; mutual authentication by device certificate plus a per-AP shared key set at manufacturing. An older Mist page (2018) says APs use TLS 1.2 only.
 - **Switches and gateways (Junos) to cloud:** SSH to the Mist cloud, so SSH key exchange decides HNDL exposure (see `juniper-junos`).
 - **Portal and API:** HTTPS/TLS 1.2+ encrypted with AES-256; management console certificate uses a 2048-bit RSA key; 4096-bit key for certificate signature.
-- **AP to Mist Edge:** IPsec or GRE tunnels; use IPsec on untrusted paths. **RADIUS:** use the RadSec (RADIUS over TLS) proxy across the WAN.
+- **AP to Mist Edge:** Mist Tunnel (`udp` or `ip` encapsulation) with optional IPsec; enable IPsec on untrusted paths. **RADIUS:** use the RadSec (RADIUS over TLS) proxy across the WAN.
 - **Wi-Fi:** WPA3-Enterprise/EAP-TLS with PMF; WPA3-SAE and PSK are classical.
 
 ## Post-quantum status
@@ -26,7 +26,7 @@
 ## Actions
 
 1. Test the cloud and API endpoints from an OpenSSL 3.5+ client (`openssl s_client -groups X25519MLKEM768`) and record the negotiated group.
-2. Use IPsec, not GRE, for Mist Edge tunnels on untrusted paths, and RadSec instead of UDP RADIUS across the WAN.
+2. Enable IPsec for Mist Edge tunnels on untrusted paths, and RadSec instead of UDP RADIUS across the WAN.
 3. Enforce SSO with MFA on the org; scope and rotate API tokens.
 4. Prefer WPA3-Enterprise EAP-TLS with PMF; never call SAE or multi-PSK quantum-safe.
 5. Ask Juniper/HPE for a Mist PQC roadmap and any BYOK option at renewal.

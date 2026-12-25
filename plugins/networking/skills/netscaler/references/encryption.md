@@ -21,7 +21,7 @@
 ## Post-quantum status
 
 - Hybrid X25519 + ML-KEM-768 on the front end (client to vServer, TLS 1.3): Private Tech Preview April 2025, generally available August 2025 (NetScaler blog); documented for 14.1 and 13.1.
-- Back-end PQC, ML-DSA certificates, CLI curve identifier and minimum builds: not stated [UNVERIFIED]. The vendor page body is client-rendered. Read `pqc-security.md` for configuration, verification and interim hardening.
+- Curve identifier: `X25519_MLKEM768` (NetScaler Ansible collection). Back-end PQC, ML-DSA certificates and minimum builds: not stated [UNVERIFIED]. The vendor page body is client-rendered. Read `pqc-security.md` for configuration, verification and interim hardening.
 
 ## Actions
 
@@ -33,7 +33,7 @@
 
 ## Verification gaps
 
-- Default TLS protocols of the default profile, KEK algorithm, back-end PQC and the PQ curve name are not stated in the documents read (2026-12-05).
+- Default TLS protocols of the default profile, KEK algorithm, back-end PQC and minimum PQC builds are not stated in the documents read (2026-12-05).
 
 ## Sources
 

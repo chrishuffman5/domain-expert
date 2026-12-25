@@ -6,11 +6,24 @@ license: MIT
 
 # AWS Route 53
 
-This skill covers Amazon Route 53 -- AWS's highly available, anycast DNS service. Areas of expertise include:
+This skill covers Amazon Route 53 -- AWS's highly available, anycast DNS service.
+
+**Current state (as of December 2026).** Managed service with no version to select (Terraform AWS provider is at 6.75.0). The VPC resolver is now called Route 53 VPC Resolver in places; the API namespace is still `route53resolver`. Recent changes:
+
+| When | Change |
+|---|---|
+| Late 2025 | Accelerated recovery for public hosted zones (record changes keep working if us-east-1 is unavailable) |
+| Mar 2026 | **Route 53 Global Resolver** GA: internet-reachable anycast resolver (Do53, DoT, DoH); separate API, `--region us-east-2` |
+| Sep 2026 | VPC Resolver on second-generation Outposts racks; Palo Alto Networks Advanced DNS Security in DNS Firewall |
+| Nov 2026 | AZ-affinity routing; Advanced hosted zones tier; public DNS fallback for private zones; Global Resolver over Cloud WAN |
+
+AWS has also announced an availability change for ARC readiness checks: read https://docs.aws.amazon.com/r53recovery/latest/dg/arc-readiness-availability-change.html before designing on them.
+
+Areas of expertise include:
 
 - Public and private hosted zones
 - Alias records (zone apex support, free queries, auto-updating)
-- All routing policies: simple, weighted, latency, failover, geolocation, geoproximity, multivalue, IP-based
+- All routing policies: simple, weighted, latency, failover, geolocation, geoproximity, multivalue, IP-based, AZ-affinity
 - Health checks (endpoint, calculated, CloudWatch-based, ARC routing controls)
 - DNSSEC signing (KMS-based KSK, auto-managed ZSK)
 - Route 53 Resolver (inbound/outbound endpoints, forwarding rules)
@@ -37,7 +50,8 @@ This skill covers Amazon Route 53 -- AWS's highly available, anycast DNS service
 ### Hosted Zones
 
 **Public**: Route internet traffic; accessible from anywhere; support DNSSEC signing.
-**Private**: Route within VPCs; requires `enableDnsHostNames` and `enableDnsSupport` on VPC. Cross-account association via `associate-vpc-with-hosted-zone`.
+**Private**: Route within VPCs; requires `enableDnsHostnames` and `enableDnsSupport` on the VPC. Cross-account association: the zone owner runs `create-vpc-association-authorization`, then the VPC owner runs `associate-vpc-with-hosted-zone`. Public DNS fallback (optional) retries against public DNS when the private zone returns NXDOMAIN.
+**Tiers**: hosted zones are `STANDARD` or `ADVANCED`; the tier decides which optional features are available (see Route 53 pricing).
 
 ### Alias Records
 
@@ -57,16 +71,17 @@ Supported targets: ALB, NLB, CLB, CloudFront, API Gateway, S3 website, Elastic B
 | **Weighted** | A/B testing, canary, traffic splitting | Weight 0-255 per record |
 | **Latency** | Multi-region lowest latency | Specify AWS region per record |
 | **Failover** | Active/passive DR | PRIMARY/SECONDARY with health check |
-| **Geolocation** | Country/continent-based routing | Geographic identifier; default record required |
-| **Geoproximity** | Distance-based with bias tuning | Bias -99 to +99; requires Traffic Flow |
+| **Geolocation** | Country/continent-based routing | Geographic identifier; add a default (`*`) record |
+| **Geoproximity** | Distance-based with bias tuning | Bias -99 to +99; record sets or Traffic Flow |
 | **Multivalue** | Simple client-side load balancing | Up to 8 healthy records per query |
 | **IP-based** | CIDR-based routing | CIDR collections + location mapping |
+| **AZ-affinity** | Keep clients on same-location endpoints | AZ ID, Zone Group, Region, partition or global; falls back to less specific |
 
 ### Health Checks
 
 **Types:**
 - Endpoint monitoring (HTTP/HTTPS/TCP with optional string matching)
-- Calculated (AND/OR/NOT of child health checks, up to 256)
+- Calculated (healthy when at least `HealthThreshold` child checks are healthy, up to 256 children; any check can be inverted)
 - CloudWatch alarm-based (for private endpoints Route 53 cannot reach)
 - ARC routing controls (manual/automated DR traffic switching)
 
@@ -76,38 +91,41 @@ Supported targets: ALB, NLB, CLB, CloudFront, API Gateway, S3 website, Elastic B
 
 Split KSK/ZSK model:
 - **KSK**: Customer-managed via AWS KMS (must be in us-east-1, ECC_NIST_P256)
-- **ZSK**: Auto-managed and rotated by Route 53 (~7 days)
+- **ZSK**: Managed by Route 53
 - KSK does NOT auto-rotate; manual rotation process required
 
 ### Route 53 Resolver
 
 **Inbound endpoints**: On-prem DNS forwards to AWS (resolves EC2, RDS, private hosted zones)
 **Outbound endpoints**: AWS DNS forwards to on-prem (resolves AD, on-prem resources)
+**Delegation inbound endpoints**: on-prem DNS delegates subdomains to private hosted zones (Do53 only)
+**Protocols**: Do53, DoH; DoH-FIPS on default inbound endpoints only
 **Rules**: Forward rules specify which domains go to which IPs. Most specific match wins.
 
 ### DNS Firewall
 
 Filters outbound DNS queries from VPCs:
 - Managed domain lists (AWS threat intelligence) + custom domain lists
+- DNS Firewall Advanced: detects DGA, DNS tunneling and dictionary DGA; content and threat categories; partner threat protection via AWS Marketplace subscription
 - Actions: ALLOW, ALERT, BLOCK (NXDOMAIN/NODATA/override)
 - Rule groups associated with VPCs; managed centrally via Firewall Manager
 
 ### Application Recovery Controller (ARC)
 
 Fine-grained DNS-based DR traffic control:
-- Readiness checks validate recovery environments
+- Readiness checks validate recovery environments (see the availability change above)
 - Routing controls: binary on/off switches updating health check states
 - Safety rules enforce minimum controls in ON state
-- Region Switch capability with post-recovery workflows
+- Region switch: orchestrated multi-Region failover plans
 
 ## Common Pitfalls
 
 1. **CNAME at zone apex** -- Route 53 does not allow CNAME at zone apex. Use Alias record instead.
-2. **Missing default geolocation record** -- Geolocation routing requires a default record for unmatched locations. Without it, clients from unmapped regions get NXDOMAIN.
+2. **Missing default geolocation record** -- Geolocation routing requires a default record for unmatched locations. Without it, queries from unmatched or unlocatable IPs get a "no answer" response.
 3. **Health check from public IPs** -- Route 53 health checkers use public IPs. Private endpoints need CloudWatch alarm-based health checks.
 4. **DNSSEC KMS key region** -- KMS key for DNSSEC must be in us-east-1, regardless of where the hosted zone operates.
 5. **DNSSEC KSK rotation is manual** -- Unlike ZSK, KSK does not auto-rotate. Set CloudWatch alarms for `DNSSECKeySigningKeysNeedingAction`.
-6. **Geoproximity requires Traffic Flow** -- Geoproximity routing is only configurable through Route 53 Traffic Flow (Traffic Policies), not standard record sets.
+6. **HTTPS health checks and TLS 1.3-only endpoints** -- The API documents HTTPS health checks as requiring TLS 1.0, 1.1 or 1.2 on the endpoint. Keep TLS 1.2 enabled on health check targets.
 7. **Private hosted zone VPC association** -- Private hosted zones must be explicitly associated with each VPC. VPC peering does NOT automatically share DNS.
 
 ## Terraform Quick Reference
@@ -145,7 +163,7 @@ resource "aws_route53_health_check" "primary" {
 Cite and fetch only these domains for Route 53; anything else needs owner vetting.
 - Vendor: Amazon Web Services
 - Domains: `docs.aws.amazon.com`, `aws.amazon.com`
-- Key pages: https://docs.aws.amazon.com/Route53/latest/DeveloperGuide/dns-configuring-dnssec-cmk-requirements.html , https://docs.aws.amazon.com/Route53/latest/DeveloperGuide/resolver-forwarding-inbound-queries-values.html , https://docs.aws.amazon.com/sdkref/latest/guide/pqtls-details.html
+- Key pages: https://docs.aws.amazon.com/Route53/latest/DeveloperGuide/dns-configuring-dnssec-cmk-requirements.html , https://docs.aws.amazon.com/Route53/latest/DeveloperGuide/resolver-forwarding-inbound-queries-values.html , https://docs.aws.amazon.com/sdkref/latest/guide/pqtls-details.html , https://docs.aws.amazon.com/Route53/latest/DeveloperGuide/History.html
 
 ## Post-Quantum Cryptography (PQC)
 

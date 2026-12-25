@@ -26,14 +26,15 @@ From Cisco's Quantum-Safe Communications roadmap (fetched; column reading approx
 - **DTLS** for RADSec, TACACS, LDAP, CAPWAP and VxLAN is listed alongside the over-the-air row. Timeline placement is [UNVERIFIED].
 - CW9800-family controller SKUs (CW9800H1, CW9800H2, CW9800M, CW9800L and MCG variants) appear among future shipments marked quantum-safe. Their mapping to the Catalyst 9800 WLCs covered here is [UNVERIFIED].
 - **IOS XE IKEv2 ML-KEM** (`pqc mlkem768`, IOS XE 26.1+, see the `ipsec` skill) is router-focused. Applicability to the 9800's rarely used IPsec features is [UNVERIFIED].
-- **Releases in this skill (17.x, including 17.15):** no PQC feature found. [UNVERIFIED]
+- **IOS XE 26.2.1** (release notes updated October 16, 2026): the controller web server migrates to TLS 1.3, which enables PQC algorithms such as ML-KEM. Group names and configuration commands are [UNVERIFIED].
+- **17.x releases:** no PQC feature found. [UNVERIFIED]
 
 ## Configuration
 
 Where PQC is decided:
 
 - **EAP tunnels:** negotiated between the RADIUS server (ISE/ClearPass) TLS stack and the client supplicant. The WLC only relays EAP. Windows SChannel hybrid groups are **off by default** (see the `windows-client` and `windows-server` skills in the os plugin). wpa_supplicant/Android/Apple each follow their own TLS stack. See the `cisco-ise` and `clearpass` skills.
-- **CAPWAP DTLS, RadSec, WebUI, SSH:** decided by the 9800's IOS XE crypto stack. No group-list command is documented for 17.x. [UNVERIFIED] Watch the IOS XE 26.x wireless release notes for the roadmap items above.
+- **CAPWAP DTLS, RadSec, WebUI, SSH:** decided by the 9800's IOS XE crypto stack. No group-list command is documented for 17.x. [UNVERIFIED] 26.2.1 adds PQC-capable TLS 1.3 on the web server; watch later 26.x release notes for the other roadmap items.
 
 What to configure now:
 
@@ -82,6 +83,7 @@ show radius server-group all / show aaa servers  ! RADIUS/RadSec status
 
 ## Sources
 
+- https://www.cisco.com/c/en/us/td/docs/wireless/controller/9800/26-2/release-notes/rn-26-2-x-9800.html (IOS XE 26.2.1 wireless release notes)
 - https://www.cisco.com/c/dam/en_us/about/doing_business/trust-center/docs/quantum-safe-communications-roadmap.pdf (fetched 2026-12-04; "Last updated Nov 4, 2026")
 - https://csrc.nist.gov/pubs/fips/204/final (NIST FIPS 204 ML-DSA parameter sizes)
 - https://blogs.cisco.com/developer/post-quantum-key-exchange-on-cisco-routers-ipsec-series-part-9 (IOS XE 26.1 IKEv2 ML-KEM; fetched 2026-12-04 by a sibling agent)

@@ -9,7 +9,7 @@ Mist is an AI-native cloud networking platform built on microservices:
 **Infrastructure:**
 - Hosted on AWS with multi-region availability
 - Microservices architecture: each function (monitoring, config, AI/ML, analytics, firmware) scales independently
-- Real-time event streaming: APs and switches stream telemetry every second to cloud
+- Real-time event streaming: devices stream telemetry to the cloud
 - ML pipeline: dedicated compute for AI/ML model training and inference
 - Global clusters: NA, EU, APAC regions for data sovereignty compliance
 
@@ -76,47 +76,24 @@ Marvis is not a chatbot -- it is a purpose-built AI engine for network operation
 | WAN | Link down, SLA violation, path failover, high latency |
 | Security | Rogue AP, unauthorized client, anomalous traffic pattern |
 
-### Agentic AI (2025-2026)
+### Automated Actions
 
-Marvis agentic workflows represent the next evolution:
-- **Autonomous investigation**: Marvis initiates multi-step investigation without human prompt
-- **Cross-domain remediation**: Identifies issue in wireless, traces to wired cause, suggests switch fix
-- **Automated resolution**: For routine issues (AP reboot, channel change), Marvis can act autonomously with admin approval
-- **Escalation**: Complex issues escalated to human operator with full diagnostic context
+- Marvis can apply some configuration changes itself; these are searchable and accept feedback through the site `marvis_configs` API
+- Confirm in current product updates which actions run automatically and which need admin approval
 
 ## Marvis Minis Architecture
 
-### Virtual Sensor Model
+### Synthetic Test Model
 
-Marvis Minis run as virtual clients on Mist APs:
 ```
-AP Hardware -> Dedicated Mini radio slice -> Simulates full client lifecycle:
-  1. Association to configured SSID
-  2. Authentication (802.1X, PSK, or open)
-  3. DHCP (obtain IP address, measure response time)
-  4. DNS (resolve configured domain, measure response time)
-  5. Gateway reachability (ping default gateway)
-  6. Application reachability (HTTP GET to configured URL)
+AP or switch -> runs a synthetic user connection -> authentication, DHCP, DNS, ARP, application reachability
 ```
 
-### Mini Test Results
-
-Each Mini test produces:
-- Pass/Fail status for each step (association, auth, DHCP, DNS, gateway, app)
-- Latency measurements for each step
-- Error details for failed steps (timeout, rejection, unreachable)
-
-Results feed into:
-- SLE metrics (improve or degrade SLE scores based on Mini results)
-- Marvis AI (anomaly detection uses Mini data as additional signal)
-- Org Insights dashboard (NOC view of all Minis across all sites)
-
-### Configuration Options
-- **SSID selection**: Which SSID to test (one Mini per SSID per AP)
-- **Authentication**: PSK, 802.1X (with test credentials), or open
-- **Test interval**: How often to run the full test cycle
-- **Custom application**: URL or IP to test for application-specific reachability
-- **Alert threshold**: Trigger alert when Mini fails N consecutive tests
+- Runs hourly and on demand; no extra hardware; included with the Marvis VNA subscription
+- Scope is learned automatically: a few APs first, more APs and switches when needed
+- On-demand device tests include `arp`, `curl`, `dhcp`, `dns`, `lan_connectivity`, `radius` and `speedtest` (availability depends on device type)
+- Custom probes: `application`, `curl`, `icmp`, `reachability`, `tcp`, each with an aggressiveness level
+- Results feed Marvis Actions; `minis-reachability` and `minis-application` webhook topics export them
 
 ## Service Level Expectations (SLEs)
 
@@ -164,30 +141,22 @@ AP telemetry (per-client events) -> Cloud event processor -> SLE calculator
 
 ### Deployment Model
 ```
-AP -> IPsec/GRE tunnel -> Mist Edge (on-premises) -> Local network/WAN
-                                                   -> ZTNA connector -> Private apps
-                                                   -> RadSec -> RADIUS server
-                                                   -> Guest isolation -> Internet
+AP -> Mist Tunnel (udp|ip, optional IPsec) -> Mist Edge (on-premises) -> Local VLANs / DMZ
+AP -> RadSec -> Mist Edge (RADIUS proxy) -> RADIUS server
 ```
 
 ### Mist Edge Models
 - **Physical appliance**: Dedicated hardware for high-throughput environments
-- **Virtual appliance**: VM on ESXi/KVM for flexible deployment
+- **Virtual appliance**: VM for flexible deployment
 - **Clustered**: Multiple Mist Edge instances for HA and load balancing
 
 ### Mist Edge Functions
 
 **Tunnel Termination:**
-- APs establish IPsec or GRE tunnels to Mist Edge
+- APs establish Mist Tunnels to Mist Edge (IPsec optional)
 - Per-SSID tunnel configuration (corporate tunneled, guest bridged)
 - Mist Edge decapsulates and forwards traffic to local VLAN or WAN
 - Centralized policy enforcement point without on-premises controller
-
-**ZTNA (Zero Trust Network Access):**
-- Mist Edge acts as application proxy for private resources
-- Clients authenticate via Mist identity; access granted per-application
-- No full network access (VPN replacement for specific applications)
-- Integration with IdP (Okta, Azure AD, Google Workspace) for identity
 
 **RadSec Proxy:**
 - Mist Edge receives RADIUS from APs and forwards to on-premises RADIUS/NPS/ClearPass
@@ -228,7 +197,7 @@ Mist manages Juniper EX switches natively:
 
 ### Session Smart Router (SSR) Integration
 
-WAN Assurance manages Juniper SSR (formerly 128 Technology) routers:
+WAN Assurance manages SRX gateways and Session Smart Routers (SSR, formerly 128 Technology). For SSR:
 - SSR uses session-based routing (not tunnel-based like traditional SD-WAN)
 - Zero-trust WAN: no tunnels between sites; encrypted sessions with identity-based policy
 - Application-aware routing: per-application SLA steering across MPLS, broadband, LTE links
@@ -252,10 +221,10 @@ Marvis investigation:
 ### vBLE Technology
 
 Mist's patented Virtual BLE (vBLE):
-- Each Mist AP contains a 16-element BLE antenna array
+- APs with virtual BLE contain a directional BLE antenna array (other models have omnidirectional BLE)
 - Software-defined beamforming creates directional BLE beams
 - AP can determine angle-of-arrival for BLE tag signals
-- Multiple APs triangulate BLE tag position with sub-meter accuracy
+- Multiple APs triangulate the BLE tag position
 - No external BLE beacons needed (AP is the beacon and the sensor)
 
 ### Location Engine
@@ -269,8 +238,8 @@ BLE tag transmits -> Multiple APs receive (angle-of-arrival + RSSI)
 ```
 
 Accuracy:
-- vBLE: 1-3 meter accuracy (with proper floor map and AP density)
-- Wi-Fi: 3-5 meter accuracy (RSSI triangulation + AI)
+- vBLE: finer than Wi-Fi; depends on floor map accuracy, AP model and density
+- Wi-Fi: zone-level (RSSI-based)
 - Hybrid (vBLE + Wi-Fi): Best accuracy for devices with both radios
 
 ### Location Data Access

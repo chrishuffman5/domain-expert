@@ -1,35 +1,53 @@
 ---
 name: cisco-wireless
-description: "Expert coverage of Cisco Catalyst 9800 wireless controllers and Catalyst APs across all IOS-XE versions: deployment modes (centralized/FlexConnect/fabric/embedded), RRM, radioactive tracing, WLAN profiles, AP management, and Catalyst Center integration. Use for \"Cisco wireless\", \"C9800\", \"Catalyst 9800\", \"FlexConnect\", \"Catalyst AP\", \"CW9100\", \"CW9170\", \"DNA Spaces\", \"IOS-XE wireless\", \"CAPWAP\". Do NOT use for cross-vendor comparison, platform selection, or category-wide architecture -- use the `wireless` skill."
+description: "Expert coverage of Cisco Catalyst 9800 wireless controllers and Catalyst APs across all IOS-XE versions: deployment modes (centralized/FlexConnect/fabric/embedded), RRM, radioactive tracing, WLAN profiles, AP management, and Catalyst Center integration. Use for \"Cisco wireless\", \"C9800\", \"Catalyst 9800\", \"FlexConnect\", \"Catalyst AP\", \"Catalyst 9100\", \"CW917x\", \"CW9800\", \"Cisco Spaces\", \"DNA Spaces\", \"IOS-XE wireless\", \"CAPWAP\". Do NOT use for cross-vendor comparison, platform selection, or category-wide architecture -- use the `wireless` skill."
 license: MIT
 ---
 
 # Cisco Wireless
 
-This skill covers Cisco Catalyst 9800 wireless LAN controllers and Catalyst AP families across all supported IOS-XE versions. Areas of expertise include:
+This skill covers Cisco Catalyst 9800 wireless LAN controllers and Catalyst AP families for IOS XE 17.x and 26.x. Areas of expertise include:
 
 - Catalyst 9800 WLC architecture (IOS-XE based, YANG/NETCONF/RESTCONF)
 - Deployment modes: centralized (Local Mode), FlexConnect, SD-Access Fabric, Embedded WLC (EWC)
-- AP families: CW9100 (Wi-Fi 6), CW9160/9166 (Wi-Fi 6E), CW9170/9178 (Wi-Fi 7)
+- AP families: Catalyst 9100 (Wi-Fi 6), Catalyst 9160 series (Wi-Fi 6E), Cisco Wireless CW917x (Wi-Fi 7)
 - RRM (DCA, TPC, CHD, CleanAir, FRA)
 - WLAN profiles, policy profiles, AP join profiles, tags
 - Client troubleshooting with radioactive tracing
 - Rolling AP upgrades and Nonstop Wireless (NSF)
-- Catalyst Center (DNA Center) integration and DNA Spaces
+- Catalyst Center (formerly DNA Center) integration and Cisco Spaces (formerly DNA Spaces)
 - ISE integration for 802.1X, guest, BYOD
 
 When a question is version-specific, consult the matching `references/versions/` file. When the version is unknown, provide general guidance and note where behavior differs by release.
+
+## Current Releases (as of December 2026)
+
+- **Newest:** IOS XE 26.2.1. It is generally available but not yet Cisco's recommended release; neither is 26.1.1.
+- **Recommended by Cisco** (document revised October 15, 2026):
+
+| Deployment | Recommended release |
+|---|---|
+| C9800-L/40/80/CL, CW9800L/M/H1/H2 | 17.18.4a with APSP2 |
+| Any controller serving CW917x (Wi-Fi 7) APs | 17.18.4a with APSP2 |
+| Embedded Wireless Controller on Catalyst switches | 17.18.4 |
+| Embedded Wireless Controller on APs | 17.15.5 with APSP5 |
+
+- 17.18.5 is under evaluation. Do not run 17.18.1; use 17.18.3 or later.
+- **Lifecycle:** 17.3, 17.6 and 17.9 are past end of software maintenance (move 17.9 to 17.15 or 17.18). 17.14, 17.16 and 17.17 are short-lived with no maintenance releases.
+- **AP support dropped:** 26.1 drops C9117; 26.2 drops the 802.11ac Wave 2 APs (1800/2800/3800/4800). Inventory APs before any 26.x upgrade.
+- **Security:** Cisco's August 2026 IOS XE hardening builds are 17.9.10, 17.12.8, 17.15.6, 17.18.4a and 26.1.2; read the accompanying remediation document before adopting them, and move 26.1 deployments to 26.1.2 or later. 17.15.5 fixed the CAPWAP DoS CVE-2026-20086.
+- **AireOS is at end of life** (3504, 5520, 8540, virtual controller): 8.10 maintenance releases ended May 1, 2023 and security-only fixes ran to January 2025. Treat any AireOS controller as unsupported software and migrate to C9800/CW9800.
 
 ## How to Approach Tasks
 
 1. **Classify** the request:
    - **Troubleshooting** -- Load `references/diagnostics.md` for radioactive tracing, show commands, WLC debug workflows
    - **Design / Deployment** -- Load `references/best-practices.md` for RF design, WLAN config, FlexConnect vs centralized, RRM tuning
-   - **Architecture** -- Load `references/architecture.md` for 9800 WLC platforms, deployment modes, AP models, DNA Spaces
+   - **Architecture** -- Load `references/architecture.md` for 9800 WLC platforms, deployment modes, AP models, Cisco Spaces
    - **Configuration** -- Apply tag/profile model guidance below
    - **Migration** -- Identify source platform (AireOS, Aruba, Mist) and map feature gaps
 
-2. **Identify version** -- Determine which IOS-XE version. If unclear, ask. Version matters for feature availability (Wi-Fi 7 requires 17.15+, MLO requires 17.15+).
+2. **Identify version** -- Determine which IOS-XE version. If unclear, ask. Version matters for feature availability (Wi-Fi 7 and MLO require 17.15 or later; newer CW917x models need later releases).
 
 3. **Load context** -- Read the relevant reference file for deep knowledge.
 
@@ -51,6 +69,7 @@ The Catalyst 9800 runs IOS-XE, providing full network operating system capabilit
 | C9800-40 | 2,000 APs / 32,000 clients | 1RU | Mid-size campus |
 | C9800-80 | 6,000 APs / 64,000 clients | 2RU | Large campus / data center |
 | C9800-CL | 6,000 APs | Virtual (ESXi/KVM/AWS/Azure) | Cloud or virtualized environments |
+| CW9800L / CW9800M / CW9800H1 / CW9800H2 | See data sheet | Appliance | Current Cisco Wireless controller appliances |
 | C9800 Embedded | Varies | Catalyst 9000 switch-embedded | SD-Access fabric only |
 | C9800 AP Embedded | ~100 APs (cluster) | Catalyst 9100 AP-embedded | Ultra-small sites |
 
@@ -134,12 +153,12 @@ APs belong to RRM groups; within a group, WLC coordinates RF decisions globally.
 
 ## AP Families
 
-| Family | Wi-Fi Standard | Bands | Use Case |
+| Family | Wi-Fi Standard | Bands | Notes |
 |---|---|---|---|
-| CW9100 | Wi-Fi 6 (802.11ax) | 2.4/5 GHz | Cost-effective enterprise indoor |
-| CW9160/9162/9164/9166 | Wi-Fi 6E | 2.4/5/6 GHz | High-density, modern enterprise |
-| CW9170/9172/9176/9178 | Wi-Fi 7 (802.11be) | 2.4/5/6 GHz | High-performance enterprise, MLO |
-| CW9186 | Wi-Fi 7 outdoor | All bands | Outdoor campus, stadium, warehouse |
+| Catalyst 9100 (C9105 to C9130) | Wi-Fi 6 (802.11ax) | 2.4/5 GHz (some models add 6 GHz) | C9117 is not supported from 26.1 |
+| Catalyst 9136, 9162, 9163E, 9164, 9166 | Wi-Fi 6E | 2.4/5/6 GHz | 9163E is outdoor |
+| Cisco Wireless CW9172, CW9174, CW9176, CW9178, CW9179F | Wi-Fi 7 (802.11be) | 2.4/5/6 GHz | MLO; check the compatibility matrix for each model's minimum release |
+| Cisco Wireless CW9177I/D/E | Wi-Fi 7 | 2.4/5/6 GHz | New in 26.2.1 |
 
 ## ISE Integration
 
@@ -148,7 +167,7 @@ Cisco ISE provides the authentication and authorization backend for C9800:
 - **MAB**: MAC Authentication Bypass for IoT/headless devices
 - **Guest**: CWA (Central Web Authentication) with ISE guest portal
 - **BYOD**: My Devices portal with certificate provisioning
-- **Posture**: Endpoint compliance checking via AnyConnect/Secure Client agent
+- **Posture**: Endpoint compliance checking via the Cisco Secure Client agent
 - **AAA Override**: ISE returns VLAN, ACL, SGT via RADIUS attributes that override policy profile defaults
 
 ## Catalyst Center (DNA Center) Integration
@@ -160,18 +179,17 @@ Catalyst Center provides:
 - **Software Image Management (SWIM)**: Centralized AP/WLC image management and compliance
 - **AI Network Analytics**: Anomaly detection, guided remediation, baseline comparison
 
-## DNA Spaces
+## Cisco Spaces (formerly DNA Spaces)
 
 Cloud-based platform for wireless location analytics:
 - Location tracking with floor map visualization and client/asset heatmaps
 - Presence analytics (dwell time, repeat visits, footfall)
 - IoT device profiling and management
 - API for third-party location-based integrations
-- Meraki Cloud Monitoring integration for unified Catalyst + Meraki visibility
 
 ## Common Pitfalls
 
-1. **Mixing deployment modes per WLC** -- All APs on a WLC should use the same Site Tag deployment mode (all local or all FlexConnect). Mixing creates unpredictable behavior.
+1. **Mixing deployment modes in a site tag** -- Keep local-mode and FlexConnect APs in separate site tags; the site tag decides which mode applies.
 
 2. **FlexConnect VLAN mismatch** -- Ensure the local VLAN on the FlexConnect AP matches the switch trunk configuration. Misconfigured VLANs cause silent client failures.
 
@@ -191,11 +209,11 @@ Cloud-based platform for wireless location analytics:
 Cite and fetch only these domains for Cisco Catalyst 9800 wireless; anything else needs owner vetting.
 - Vendor: Cisco
 - Domains: `cisco.com`, `blogs.cisco.com`
-- Key pages: https://www.cisco.com/c/en/us/td/docs/wireless/controller/9800/17-18/config-guide/b_wl_17_18_cg/m-fips.html, https://www.cisco.com/c/en/us/products/collateral/wireless/catalyst-9800-series-wireless-controllers/guide-c07-743627.html, https://www.cisco.com/c/dam/en_us/about/doing_business/trust-center/docs/quantum-safe-communications-roadmap.pdf
+- Key pages: https://www.cisco.com/c/en/us/support/docs/wireless/catalyst-9800-series-wireless-controllers/214749-tac-recommended-ios-xe-builds-for-wirele.html, https://www.cisco.com/c/en/us/td/docs/wireless/controller/9800/26-2/release-notes/rn-26-2-x-9800.html, https://www.cisco.com/c/en/us/td/docs/wireless/compatibility/matrix/compatibility-matrix.html, https://www.cisco.com/c/en/us/td/docs/wireless/controller/9800/17-18/config-guide/b_wl_17_18_cg/m_wi-fi-7_operations.html, https://www.cisco.com/c/en/us/products/collateral/wireless/8500-series-wireless-controllers/wireless-software-8-10-pb.html, https://www.cisco.com/c/en/us/td/docs/wireless/controller/9800/17-18/config-guide/b_wl_17_18_cg/m-fips.html, https://www.cisco.com/c/en/us/products/collateral/wireless/catalyst-9800-series-wireless-controllers/guide-c07-743627.html, https://www.cisco.com/c/dam/en_us/about/doing_business/trust-center/docs/quantum-safe-communications-roadmap.pdf
 
 ## Post-Quantum Cryptography (PQC)
 
-As of 2026-12, the 17.x releases in this skill have no PQC features. Cisco's Quantum-Safe roadmap lists wireless IOS XE IPsec/MACsec/SSH/TLS for delivery by December 2026, more TLS use cases by June 2027, and over-the-air PQC via "security profiles 16 and 18" in early January 2027. Release and command details are unverified.
+As of 2026-12, 17.x releases have no PQC features. IOS XE 26.2.1 moves the controller web server to TLS 1.3, which enables PQC algorithms such as ML-KEM. Cisco's Quantum-Safe roadmap lists further wireless IOS XE transport items by June 2027 and over-the-air PQC via "security profiles 16 and 18" in early January 2027; release and command details for those are unverified.
 
 - Always prefer WPA3-Enterprise with EAP-TLS. The (EC)DHE inside EAP decides whether recorded Wi-Fi traffic can be decrypted later, and that is negotiated between the RADIUS server and the supplicant, not the WLC (see the `cisco-ise` skill).
 - Never describe WPA3-SAE as quantum-safe. Its elliptic-curve PAKE lets a future quantum attacker run offline guessing against recordings, so use long random passphrases.
@@ -208,12 +226,14 @@ Read `references/encryption.md` for storage and transport encryption, PQ status,
 
 | Version | Reference | What's version-specific |
 |---|---|---|
-| 17.15 | `references/versions/17.15.md` | Wi-Fi 7 support, MLO, 802.11be profiles, CW9170/9178 AP support |
+| 26.2 (and 26.1) | `references/versions/26.2.md` | Newest release, CW9177, PQC web server, dropped APs |
+| 17.18 | `references/versions/17.18.md` | Recommended train for most controllers and Wi-Fi 7 |
+| 17.15 | `references/versions/17.15.md` | First Wi-Fi 7 / MLO release; recommended for EWC on APs |
 
 ## Reference Files
 
 Load these when you need deep knowledge:
-- `references/architecture.md` -- 9800 WLC platform details, deployment modes, AP models, DNA Spaces, CAPWAP internals. Read for "how does X work" architecture questions.
+- `references/architecture.md` -- 9800 WLC platform details, deployment modes, AP models, Cisco Spaces, CAPWAP internals. Read for "how does X work" architecture questions.
 - `references/diagnostics.md` -- Radioactive tracing, show wireless commands, client troubleshooting, AP join debugging, WLC health monitoring. Read when troubleshooting.
 - `references/best-practices.md` -- RF design, WLAN configuration, FlexConnect vs centralized selection, security, RRM tuning, upgrade procedures. Read for design and operations questions.
 - `references/encryption.md` -- Config-secret encryption, CAPWAP DTLS, WebUI/RadSec TLS, FIPS/CC notes, PQ status, actions, sources. Read for any encryption or TLS question.

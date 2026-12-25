@@ -2,7 +2,7 @@
 
 Last verified: 2026-12-05 against vendor documentation. Claims marked [UNVERIFIED] were not confirmed in a vendor source.
 
-Research note (2026-12-05): Broadcom TechDocs IKE profile (NSX 4.0) and API service configuration (NSX 4.2) pages were fetched; neither mentions PQC, PPK, RFC 9370 or ML-KEM. No NSX PQC roadmap was found. Re-check the NSX release notes for your version.
+Research note (2026-12-05): Broadcom TechDocs IKE profile (NSX 4.0) and API service configuration (NSX 4.2) pages were fetched; neither mentions PQC, PPK, RFC 9370 or ML-KEM. No NSX PQC roadmap was found. Re-check the NSX release notes for your version; NSX 9.x documentation has not been reviewed for PQC. "NSX ALB" is now VMware Avi Load Balancer.
 
 ## Quantum exposure inventory
 

@@ -4,7 +4,7 @@
 
 ### Rate Limit Management
 
-The Meraki API enforces 10 calls per second per organization. Strategies to stay within limits:
+The Meraki API enforces 10 requests per second per organization (burst of 10 extra in the first second) and 100 per second per source IP. Strategies to stay within limits:
 
 **Exponential backoff:**
 ```python
@@ -34,9 +34,10 @@ dashboard = meraki.DashboardAPI(
 ```
 
 **Action batches for bulk operations:**
-- Instead of 100 individual API calls (10 seconds minimum), use one action batch
-- Synchronous: up to 100 actions, immediate result
-- Asynchronous: up to 1000 actions, poll for completion
+- Instead of 100 individual API calls (about 10 seconds minimum), use one asynchronous action batch
+- Synchronous: up to 20 actions, immediate result
+- Asynchronous: up to 100 actions, poll for completion
+- At most 5 batches running at once
 - Atomic: all-or-nothing execution
 
 ### Pagination Handling
@@ -57,16 +58,13 @@ while url:
     response = requests.get(url, headers=headers)
     all_results.extend(response.json())
     # Check for next page in Link header
-    links = response.headers.get('Link', '')
-    url = None
-    if 'rel=next' in links:
-        url = links.split(';')[0].strip('<> ')
+    url = response.links.get('next', {}).get('url')
 ```
 
 ### API Key Security
 
 - Store API keys in environment variables or secrets managers (never in code)
-- Use organization-scoped API keys (not full admin keys when possible)
+- Grant the least privilege needed; prefer scoped OAuth for integrations
 - Rotate API keys periodically
 - Audit API key usage via Dashboard: Organization > API & Webhooks
 - Use webhook shared secrets for payload validation
@@ -85,28 +83,28 @@ while url:
 **Small branch (< 50 users):**
 ```
 MX67/MX68 (firewall, AutoVPN, DHCP)
-  |- MS120/MS125 (access switch, PoE)
-  |- MR46 (Wi-Fi 6 AP)
+  |- MS130/MS150 (access switch, PoE)
+  |- CW916x/CW917x AP
 ```
 
 **Medium branch (50-200 users):**
 ```
-MX84/MX95 (firewall, AutoVPN)
-  |- MS250 (distribution, L3 routing)
-      |- MS120/MS125 (access, PoE)
-      |- MS120/MS125 (access, PoE)
-  |- MR46 x 4-8 (Wi-Fi 6 APs)
+MX75/MX85/MX95 (firewall, AutoVPN)
+  |- Catalyst 9300-M (distribution, L3 routing)
+      |- MS130/MS150 (access, PoE)
+      |- MS130/MS150 (access, PoE)
+  |- CW916x/CW917x x 4-8 APs
 ```
 
 **Large campus (200+ users):**
 ```
 MX250/MX450 (firewall, AutoVPN)
-  |- MS425 (core, 40G uplinks)
-      |- MS390 stack (distribution, L3)
-          |- MS130/MS210 (access, PoE)
-      |- MS390 stack (distribution, L3)
-          |- MS130/MS210 (access, PoE)
-  |- MR56/MR78 x 20+ (Wi-Fi 6/6E APs)
+  |- MS450 (aggregation/core)
+      |- Catalyst 9300-M stack (distribution, L3)
+          |- MS130/MS150 (access, PoE)
+      |- Catalyst 9300-M stack (distribution, L3)
+          |- MS130/MS150 (access, PoE)
+  |- CW916x/CW917x x 20+ APs
 ```
 
 ### VLAN Design
@@ -138,12 +136,12 @@ MX250/MX450 (firewall, AutoVPN)
 
 ### License Planning
 
-- **New deployments**: Use Per-Device Licensing (PDL) for flexibility
+- **New deployments**: Evaluate subscription licensing; per-device and co-term organizations can convert (see the conversion article on documentation.meraki.com)
 - **Uniform deployments**: Co-term licensing simplifies renewal but locks all devices to same expiry
 - **Budget**: 3-year licenses offer best per-year pricing vs 1-year
 - **MX tier**: Choose Advanced Security for IDS/IPS-required environments; Enterprise is sufficient for basic SD-WAN
 
-### License Tier Comparison
+### License Tier Comparison (co-term and per-device)
 
 | Feature | Enterprise | Advanced Security | Secure SD-WAN Plus |
 |---|---|---|---|
@@ -159,11 +157,10 @@ MX250/MX450 (firewall, AutoVPN)
 
 ### License Gotchas
 
-- MX licenses must be uniform per organization (cannot mix Enterprise and Advanced Security)
+- Under co-term and per-device licensing, MX licenses must be uniform per organization (cannot mix Enterprise and Advanced Security)
 - MS and MR licenses are independent of MX tier
-- License expiration = device becomes non-functional after 30-day grace period
+- Co-term and per-device: expiry becomes enforced after the 30-day grace period
 - Renewals should be initiated 90+ days before expiry to avoid gaps
-- Co-term to PDL migration is possible but requires Cisco account team involvement
 
 ## When Meraki vs Traditional
 
@@ -177,7 +174,7 @@ MX250/MX450 (firewall, AutoVPN)
 | **Policy consistency** | Same config across 100+ sites -- templates enforce uniformity |
 | **Skill availability** | Network generalists -- Dashboard accessible without deep protocol knowledge |
 | **Cloud-first** | SaaS comfort -- organization accepts cloud management dependency |
-| **Cisco ecosystem** | Integration with Cisco SecureX, Umbrella, Duo, ISE |
+| **Cisco ecosystem** | Integration with Cisco XDR, Secure Access, Umbrella, Duo, ISE |
 
 ### Choose Traditional When
 
@@ -220,7 +217,7 @@ Existing network: MPLS + internet at each site
 ### Migration Considerations
 
 - Meraki MX replaces edge firewall/router (ASA, ISR, FortiGate)
-- MS switches replace access/distribution layer (Catalyst 2960, 3850)
+- MS or cloud-managed Catalyst switches replace access/distribution layer (Catalyst 2960, 3850)
 - MR APs replace wireless (Aironet, Aruba, Ruckus)
 - Migration can be phased: wireless first (lowest risk), then switching, then security appliance
 - Dashboard API can automate Day-1 configuration for large-scale migrations
@@ -251,7 +248,7 @@ Enhanced monitoring for WAN and application health:
 - **SNMP**: Supported for device monitoring (CPU, memory, interface stats)
 - **Webhooks**: Real-time event notifications to ITSM, Slack, PagerDuty
 - **API polling**: Custom scripts query Dashboard API for metrics (respect rate limits)
-- **Cisco SecureX**: Unified security dashboard integrating Meraki, Umbrella, AMP, Duo
+- **Cisco XDR**: Dashboard integration for security detection and response
 
 ## Troubleshooting Tools
 
