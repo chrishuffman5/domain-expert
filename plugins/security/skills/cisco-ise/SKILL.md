@@ -394,7 +394,7 @@ Administration > System > Health Dashboard  -- System metrics
 ## Official Vendor Sources
 Cite and fetch only these domains for Cisco ISE; anything else needs owner vetting.
 - Vendor: Cisco Systems
-- Domains: `www.cisco.com` (`/c/en/us/td/docs/security/ise/`, `/c/en/us/support/docs/security/`)
+- Domains: `www.cisco.com` (`/c/en/us/td/docs/security/ise/`, `/c/en/us/support/docs/security/`), `github.com/CiscoISE`
 - Key pages: https://www.cisco.com/c/en/us/support/docs/security/identity-services-engine-33/221570-configure-ciphers-in-ise-3-3-and-later.html, https://www.cisco.com/c/en/us/td/docs/security/ise/3-5/release_notes/cisco-ise-release-notes-35.html, https://www.cisco.com/c/en/us/td/docs/security/ise/3-5/admin_guide/b_ise_admin_3_5/b_ISE_admin_maintain_monitor.html
 
 ## Post-Quantum Cryptography (PQC)

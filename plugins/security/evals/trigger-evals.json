@@ -1142,6 +1142,24 @@
       "should_trigger": false
     },
     {
+      "id": "black-duck-pos-human",
+      "skill": "black-duck",
+      "prompt": "black duck scan fails in jenkins: 'synopsys detect FAILURE_POLICY_VIOLATION'",
+      "should_trigger": true
+    },
+    {
+      "id": "black-duck-pos-agent",
+      "skill": "black-duck",
+      "prompt": "The pipeline runs bash <(curl -s -L https://detect.blackduck.com/detect10.sh); add blackduck.url, token and a policy severity gate.",
+      "should_trigger": true
+    },
+    {
+      "id": "black-duck-neg-sca",
+      "skill": "black-duck",
+      "prompt": "should we go with snyk, mend or black duck for open source scanning?",
+      "should_trigger": false
+    },
+    {
       "id": "dependabot-pos",
       "skill": "dependabot",
       "prompt": "Dependabot opened a security update PR for a transitive dependency but our lockfile isn't getting updated correctly alongside it, what's going on with grouped updates in dependabot.yml?",

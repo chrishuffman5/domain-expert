@@ -1,6 +1,6 @@
 # AD CS Vulnerability Reference (ESC1-ESC17)
 
-ESC numbering and detection coverage follow Certipy 5.x (https://github.com/ly4k/Certipy/wiki). Certify syntax below is 2.x (https://github.com/GhostPack/Certify).
+ESC numbering and detection coverage follow Certipy 5.x (open-source tool). Certify syntax below is 2.x.
 
 Comprehensive documentation of Active Directory Certificate Services attack paths, detection methods, and remediation steps.
 

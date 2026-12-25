@@ -283,7 +283,7 @@ Migration questions arise from the QRadar SaaS sale. On-premises QRadar remains 
 ## Official Vendor Sources
 Cite and fetch only these domains for IBM QRadar SIEM; anything else needs owner vetting.
 - Vendor: IBM
-- Domains: `www.ibm.com/docs`, `www.ibm.com/support`
+- Domains: `www.ibm.com/docs`, `www.ibm.com/support`, `www.paloaltonetworks.com` (owner of the former QRadar SaaS)
 - Vendor (acquirer of QRadar SaaS), for that transaction only: `paloaltonetworks.com`
 - Key pages: https://www.ibm.com/support/pages/ibm-qradar-support-lifecycle, https://www.ibm.com/support/pages/release-qradar-760-fix-pack-6-20264020261028164120, https://www.ibm.com/support/pages/ibm-qradar-siem-saassaas-divestiture-notification, https://www.paloaltonetworks.com/company/press/2024/palo-alto-networks--closes-acquisition-of-ibm-s-qradar-saas-assets, https://www.ibm.com/docs/SSKMKU/com.ibm.qradar.doc/c_qradar_adm_encryption.html, https://www.ibm.com/docs/en/qradar-common?topic=destinations-configuring-tls-log-source
 

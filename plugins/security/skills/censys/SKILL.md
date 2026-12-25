@@ -195,7 +195,7 @@ host.services.cert.parsed.issuer.common_name="MetasploitSelfSignedCA"
 ## Official Vendor Sources
 Cite and fetch only these domains for Censys; anything else needs owner vetting.
 - Vendor: Censys, Inc.
-- Domains: `censys.com`, `docs.censys.com`, `trust.censys.com`, `search.censys.io`
+- Domains: `censys.com`, `docs.censys.com`, `trust.censys.com`, `search.censys.io`, `platform.censys.io`, `app.censys.io`
 - Key pages: https://trust.censys.com/controls, https://docs.censys.com/docs/platform-host-dataset, https://docs.censys.com/docs/platform-certificate-dataset, https://docs.censys.com/docs/platform-api-transition-guide
 - Official GitHub org: `github.com/censys`
 

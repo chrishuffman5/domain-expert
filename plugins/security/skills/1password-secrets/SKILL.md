@@ -390,7 +390,7 @@ Always use `op://` references in config files and scripts. Never copy secret val
 ## Official Vendor Sources
 Cite and fetch only these domains for 1Password; anything else needs owner vetting.
 - Vendor: 1Password (AgileBits Inc.)
-- Domains: `1password.com`, `support.1password.com`, `developer.1password.com` (redirects to `www.1password.dev`), `agilebits.github.io/security-design`, `github.com/1Password`
+- Domains: `1password.com`, `support.1password.com`, `developer.1password.com` (redirects to `www.1password.dev`), `agilebits.github.io/security-design`, `github.com/1Password`, `cache.agilebits.com`
 - Key pages: https://agilebits.github.io/security-design/secureItems.html , https://www.1password.dev/connect/server-configuration , https://support.1password.com/secure-remote-password/ , https://1password.com/blog/post-quantum-tls-without-code-changes
 
 ## Post-Quantum Cryptography (PQC)

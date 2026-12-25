@@ -324,7 +324,7 @@ Terraform: `rubrikinc/polaris` provider.
 ## Official Vendor Sources
 Cite and fetch only these domains for Rubrik; anything else needs owner vetting.
 - Vendor: Rubrik
-- Domains: `www.rubrik.com`, `docs.rubrik.com`
+- Domains: `www.rubrik.com`, `docs.rubrik.com`, `github.com/rubrikinc`
 - Key pages: https://www.rubrik.com/content/dam/rubrik/en/resources/data-sheet/Data-Sheet-Data-Encryption.pdf , https://docs.rubrik.com/en-us/saas/saas/rsc_data_at_rest_encryption.html , https://www.rubrik.com/trust
 
 ## Post-Quantum Cryptography (PQC)

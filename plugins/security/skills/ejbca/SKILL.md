@@ -376,7 +376,7 @@ For a `ClusterIssuer`, both Secrets live in the issuer's controller namespace (`
 ## Official Vendor Sources
 Cite and fetch only these domains for EJBCA; anything else needs owner vetting.
 - Vendor: Keyfactor (Chrome trust-policy claims: Google, `blog.google`)
-- Domains: `docs.keyfactor.com`, `keyfactor.com`, `github.com/Keyfactor`
+- Domains: `docs.keyfactor.com`, `keyfactor.com`, `github.com/Keyfactor`, `keyfactor.github.io`
 - Key pages: https://docs.keyfactor.com/ejbca/9.6/post-quantum-cryptography-keys-and-signatures , https://docs.keyfactor.com/ejbca/9.5/ejbca-security , https://docs.keyfactor.com/ejbca/latest/wildfly-32 , https://docs.keyfactor.com/ejbca/latest/supported-versions , https://docs.keyfactor.com/ejbca/latest/ejbca-release-notes-summary
 
 ## Post-Quantum Cryptography (PQC)

@@ -389,7 +389,7 @@ Mend can export SBOMs in CycloneDX and SPDX formats. Take the current UI path or
 ## Official Vendor Sources
 Cite and fetch only these domains for Mend; anything else needs owner vetting.
 - Vendor: Mend.io (also maintains Renovate)
-- Domains: `docs.mend.io`, `www.mend.io`, `docs.renovatebot.com`, `github.com/renovatebot`
+- Domains: `docs.mend.io`, `www.mend.io`, `docs.renovatebot.com`, `github.com/renovatebot`, `downloads.mend.io`
 - Key pages: https://docs.mend.io/platform/latest/data-encryption-configuration-guide, https://www.mend.io/data-and-privacy-security/, https://docs.renovatebot.com/self-hosting/
 
 ## Post-Quantum Cryptography (PQC)

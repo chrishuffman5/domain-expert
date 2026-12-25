@@ -1,6 +1,6 @@
 ---
 name: black-duck
-description: "Expert agent for Black Duck SCA (Black Duck Software, formerly part of Synopsys). Covers binary analysis, SOUP lists for medical device compliance, export control, BDBA (binary analysis), Detect CLI, SBOM generation, and enterprise license compliance. WHEN: \"Black Duck\", \"Synopsys Black Duck\", \"BDBA\", \"Black Duck binary analysis\", \"SOUP list\", \"Black Duck Detect\", \"Black Duck Hub\", \"Synopsys SCA\"."
+description: "Black Duck, the SCA product of Black Duck Software (formerly part of Synopsys). Covers Black Duck Detect (detect.sh, synopsys-detect) scans and CI failures, policy violations, project BOM and component match edits, notices files, binary analysis (BDBA), SOUP lists for medical device compliance, export control, SBOM generation, and license compliance. Use for any question that names Black Duck; use the `sca` skill only to choose or compare SCA tools. WHEN: \"Black Duck\", \"Synopsys Black Duck\", \"BDBA\", \"SOUP list\", \"Black Duck Detect\", \"Black Duck Hub\", \"Synopsys SCA\"."
 license: MIT
 ---
 
