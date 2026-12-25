@@ -46,7 +46,7 @@ Controllers use the API server's **watch** endpoint to receive a stream of chang
 - The initial list of resources (at a specific `resourceVersion`)
 - A stream of ADDED, MODIFIED, and DELETED events
 
-If the watch disconnects, the controller re-lists from the last known `resourceVersion` and resumes watching.
+If the watch disconnects, the client resumes from the last known `resourceVersion`. It re-lists only when that version has expired (`410 Gone`).
 
 ---
 
@@ -85,7 +85,6 @@ Managed Resources --- creates/updates Pods, Services, ConfigMaps, PVCs
 Common frameworks:
 - **Kubebuilder**: Go-based, generates scaffolding, uses controller-runtime
 - **Operator SDK**: Supports Go, Ansible, and Helm-based operators
-- **KUDO**: Declarative operator development (simpler but less flexible)
 - **Metacontroller**: Lightweight, webhook-based custom controllers
 
 ---
@@ -230,6 +229,8 @@ spec:
     message: "Replica count must not exceed 50"
 ```
 
+A policy has no effect until a `ValidatingAdmissionPolicyBinding` references it. `MutatingAdmissionPolicy`, the CEL alternative to mutating webhooks, is stable since Kubernetes 1.36.
+
 CEL-based policies are faster (no network call), more reliable (no webhook availability concern), and simpler to deploy than webhook-based validation.
 
 ---
@@ -299,4 +300,4 @@ Key isolation mechanisms:
 - **ResourceQuota**: cap resource consumption per namespace
 - **LimitRange**: enforce per-pod resource boundaries
 - **Pod Security Standards**: enforce security baselines per namespace
-- **User namespaces** (K8s 1.35 beta): map container root to unprivileged host UID
+- **User namespaces** (stable since K8s 1.36): map container root to unprivileged host UID

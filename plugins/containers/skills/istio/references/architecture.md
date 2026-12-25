@@ -14,9 +14,8 @@ istiod
   |
   |-- Citadel (Certificate Authority)
   |     |-- Issues workload certificates (SPIFFE X.509 SVIDs)
-  |     |-- Certificate rotation (configurable, default varies by version)
-  |     |-- Root CA management (self-signed, Vault, cert-manager integration)
-  |     +-- mTLS handshake orchestration
+  |     |-- Certificate rotation (agent-driven)
+  |     +-- Root CA management (self-signed, plug-in cacerts, external CA)
   |
   +-- Galley (Configuration Validation)
         |-- Validates Istio CRD syntax and semantics
@@ -41,11 +40,11 @@ istiod (xDS server)
   |
   gRPC streaming (ADS - Aggregated Discovery Service)
   |
-  Envoy sidecar / ztunnel / waypoint
+  Envoy sidecar / waypoint / gateway
   (applies LDS, RDS, CDS, EDS, SDS configuration)
 ```
 
-Configuration changes propagate within seconds (typically < 2s) via streaming updates.
+ztunnel also uses xDS, but receives purpose-built workload/service and authorization resources instead of Envoy's LDS/RDS/CDS/EDS.
 
 ### istiod Scaling
 
@@ -63,10 +62,7 @@ spec:
   # Leader election for singleton operations (CA root rotation)
 ```
 
-Resource sizing:
-- Small cluster (< 100 pods): 500m CPU, 512Mi memory
-- Medium cluster (100-1000 pods): 1 CPU, 1Gi memory
-- Large cluster (1000+ pods): 2+ CPU, 2Gi+ memory
+Size istiod from observed load: CPU and memory scale with the amount of configuration and the number of connected proxies. Set requests from measurements and enable HPA.
 
 ## Data Plane: Ambient Mode
 
@@ -75,45 +71,40 @@ Resource sizing:
 ```
 ztunnel (DaemonSet, one per node)
   |-- Rust-based (not Envoy)
-  |-- Intercepts pod traffic via eBPF or iptables
-  |-- mTLS handshake using workload certificates from istiod
+  |-- istio-cni node agent sets iptables/nftables redirection inside each pod's network namespace;
+  |   ztunnel listens in that namespace (15008, 15006, 15001)
+  |-- mTLS handshake using per-identity workload certificates from istiod
   |-- HBONE tunnel establishment (HTTP/2 CONNECT)
   |-- L4 authorization policy evaluation
   |-- L4 telemetry emission (connection metrics)
-  |-- Transparent to applications (no config needed)
+  |-- Transparent to applications
   |
-  |-- Traffic flow (same node):
-  |     Pod A --> ztunnel --> mTLS --> Pod B (same node, no HBONE needed)
-  |
-  +-- Traffic flow (cross node):
-        Pod A --> ztunnel (Node 1) --HBONE--> ztunnel (Node 2) --> Pod B
+  +-- Traffic flow (same node or cross node):
+        Pod A --> ztunnel --HBONE (mTLS)--> ztunnel --> Pod B
 ```
+
+Works with any Kubernetes CNI plugin (`istio-cni` chains after it).
 
 ### HBONE Protocol Details
 
-HBONE uses HTTP/2 CONNECT to create tunnels between ztunnel instances:
+HBONE combines HTTP/2, HTTP CONNECT and mTLS on TCP port 15008:
 
 ```
-1. ztunnel on Node 1 establishes HTTP/2 connection to ztunnel on Node 2
-2. Sends CONNECT request with destination pod identity
-3. ztunnel on Node 2 verifies mTLS certificate and authorization
+1. Source ztunnel opens an mTLS HTTP/2 connection for a source/destination identity pair
+2. Sends a CONNECT request for the destination address
+3. Destination side verifies the peer certificate and authorization
 4. Tunnel established -- TCP traffic flows bidirectionally
-5. Connection multiplexed -- multiple pod connections share one HBONE tunnel
+5. Further application connections for the same identity pair are multiplexed onto it
 ```
-
-Benefits over raw mTLS:
-- HTTP/2 multiplexing reduces connection overhead between nodes
-- Metadata propagation via HTTP/2 headers
-- Compatible with existing HTTP infrastructure (load balancers, proxies)
 
 ### Waypoint Proxy Architecture
 
 ```
-Waypoint Proxy (Envoy-based Deployment)
-  |-- Created per namespace or per service
-  |-- Processes only L7 traffic (HTTP, gRPC)
-  |-- Applies VirtualService routing rules
-  |-- Enforces L7 AuthorizationPolicy (methods, paths, headers)
+Waypoint Proxy (Envoy-based Deployment, GatewayClass istio-waypoint)
+  |-- Created per namespace, service, or pod; used after istio.io/use-waypoint enrollment
+  |-- Adds L7 processing (HTTP, gRPC)
+  |-- Applies HTTPRoute rules (VirtualService in ambient is Alpha; TCPRoute/TLSRoute Alpha)
+  |-- Enforces L7 AuthorizationPolicy (methods, paths, headers) attached via targetRefs
   |-- Generates L7 metrics (request count, latency, error rate)
   |-- Only deployed when L7 features are needed
   |
@@ -121,31 +112,39 @@ Waypoint Proxy (Envoy-based Deployment)
     ztunnel (source) --> waypoint proxy --> ztunnel (destination) --> Pod
 ```
 
+`EnvoyFilter` is not supported on waypoints. Traffic from sidecars bypasses waypoints. Ingress gateways bypass them unless the Service or Namespace is labeled `istio.io/ingress-use-waypoint=true`.
+
 Waypoint provisioning:
 ```bash
-# Deploy waypoint for a namespace
-istioctl waypoint apply --namespace production
+# Deploy a waypoint and enroll the namespace
+istioctl waypoint apply --namespace production --enroll-namespace
 
-# Deploy waypoint for a specific service
-istioctl waypoint apply --namespace production --for service --service-account myapp
+# Deploy a waypoint for one service, then enroll that service
+istioctl waypoint apply -n production --name myapp-waypoint --for service
+kubectl label service myapp -n production istio.io/use-waypoint=myapp-waypoint
 
-# List waypoints
-istioctl waypoint list
+# List / check
+istioctl waypoint list -n production
+istioctl waypoint status -n production
 
-# Delete waypoint
-istioctl waypoint delete --namespace production
+# Delete (by name, or --all)
+istioctl waypoint delete myapp-waypoint -n production
+istioctl waypoint delete --all -n production
 ```
+
+`--for` accepts `service` (default), `workload`, `all`, `none`. A missing or unready waypoint is bypassed, not fail-closed: if L7 policy is a security requirement, also add an L4 `AuthorizationPolicy` that allows only the waypoint's identity.
 
 ### Ambient vs Sidecar Resource Comparison
 
-| Resource | Sidecar Mode | Ambient Mode |
+Istio's published benchmark (Istio 1.24; 1000 RPS, 1 KB payload; 2 worker threads for Envoy):
+
+| Proxy | vCPU | Memory |
 |---|---|---|
-| Per-pod proxy memory | ~50 MB (Envoy) | None (ztunnel is per-node) |
-| Per-node overhead | None | ~50-100 MB (ztunnel) |
-| 100-pod cluster | 5 GB (100 x 50 MB) | ~500 MB (10 nodes x 50 MB) |
-| 1000-pod cluster | 50 GB (1000 x 50 MB) | ~1 GB (20 nodes x 50 MB) |
-| L7 features | Always available | Requires waypoint deployment |
-| Pod restart for injection | Yes | No |
+| Sidecar (one per pod) | ~0.20 | ~60 MB |
+| Waypoint (shared) | ~0.25 | ~60 MB |
+| ztunnel (one per node) | ~0.06 | ~12 MB |
+
+Envoy memory grows with the configuration it holds. Sidecar injection requires a pod restart; ambient enrollment does not. L7 features are always available with sidecars and need a waypoint in ambient.
 
 ## Data Plane: Sidecar Mode
 
@@ -155,8 +154,8 @@ Istio uses a Kubernetes mutating admission webhook (`istio-sidecar-injector`) to
 
 1. Pod creation request arrives at API server
 2. Webhook intercepts and adds:
-   - `istio-init` init container (configures iptables rules)
-   - `istio-proxy` sidecar container (Envoy proxy)
+   - `istio-init` init container (configures iptables rules; not used with the Istio CNI node agent)
+   - `istio-proxy` (Envoy), as a native sidecar (init container with `restartPolicy: Always`) by default for eligible pods since 1.27
 3. iptables redirects:
    - Outbound: All TCP traffic from app redirected to Envoy port 15001
    - Inbound: All TCP traffic to pod redirected to Envoy port 15006
@@ -194,8 +193,8 @@ spec:
         sidecar.istio.io/proxyCPU: "100m"
         sidecar.istio.io/proxyCPULimit: "500m"
         # Exclude ports from interception
-        traffic.istio.io/excludeOutboundPorts: "3306,6379"
-        traffic.istio.io/excludeInboundPorts: "9090"
+        traffic.sidecar.istio.io/excludeOutboundPorts: "3306,6379"
+        traffic.sidecar.istio.io/excludeInboundPorts: "9090"
 ```
 
 ## Installation Profiles
@@ -214,8 +213,11 @@ istioctl install --set profile=minimal
 istioctl install -f custom-istiooperator.yaml
 
 # Verify installation
-istioctl verify-install
+kubectl get pods -n istio-system
+istioctl analyze --all-namespaces
 ```
+
+Other built-in profiles: `demo`, `remote`, `empty`, `preview`. Platform settings are separate (`--set values.global.platform=...`).
 
 ### IstioOperator Custom Configuration
 
@@ -267,31 +269,27 @@ istiod generates a self-signed root CA at startup and issues workload certificat
 ```
 Root CA (istiod self-signed or external)
   |
-  Workload Certificate (per pod)
-    Subject: O=<trust-domain>
+  Workload Certificate (per service account identity)
     SAN: spiffe://cluster.local/ns/<namespace>/sa/<service-account>
     Validity: 24h (default, configurable)
-    Key type: RSA 2048 or EC P256
+    Key type: sidecars RSA 2048 by default (ECDSA via ECC_SIGNATURE_ALGORITHM); ztunnel P-256
 ```
 
 ### External CA Integration
 
-```yaml
-# Use cert-manager as external CA
-apiVersion: install.istio.io/v1alpha1
-kind: IstioOperator
-spec:
-  meshConfig:
-    caCertificates:
-    - pem: |
-        -----BEGIN CERTIFICATE-----
-        ...
-        -----END CERTIFICATE-----
+For production, plug in your own intermediate CA instead of the self-signed root:
+
+```bash
+kubectl create secret generic cacerts -n istio-system \
+  --from-file=ca-cert.pem --from-file=ca-key.pem \
+  --from-file=root-cert.pem --from-file=cert-chain.pem
 ```
+
+cert-manager can be integrated through `istio-csr`. Set `PILOT_DISABLE_SELF_SIGNED_CA=true` (1.32+) to make istiod fail instead of falling back to a self-signed root.
 
 ### Certificate Rotation
 
-Workload certificates are automatically rotated before expiry. The default rotation triggers at 80% of certificate lifetime. No application restart required.
+Workload certificates are rotated automatically before expiry; the sidecar agent's default grace period ratio is 0.5 (`SECRET_GRACE_PERIOD_RATIO`). No application restart required.
 
 ## Multi-Cluster Topologies
 
@@ -312,6 +310,11 @@ Cluster West:  istiod-west + workloads
 Both share root CA for cross-cluster mTLS
 ```
 
-### Ambient Multi-Cluster (Alpha, 1.27)
+### Ambient Multi-Cluster (multi-network: Beta since 1.29)
 
-Multi-cluster support for ambient mesh is in alpha. Each cluster has its own ztunnel DaemonSet. Cross-cluster traffic flows through east-west gateways with HBONE tunnels.
+Each cluster has its own istiod and ztunnel; cross-cluster traffic flows through east-west gateways over HBONE. Current limits (check the ambient multicluster install page):
+
+- Multi-primary, multi-network only. Primary-remote does not work; single-network is untested.
+- Waypoints must have identical names and configuration in all clusters.
+- Service scope configuration must match across clusters.
+- Mixing with sidecar multicluster in existing production deployments is not recommended.

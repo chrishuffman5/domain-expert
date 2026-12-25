@@ -19,7 +19,7 @@ docker logs -t <container>
 docker logs <dead-container-id>
 ```
 
-**Note**: `docker logs` only works with `json-file` and `journald` logging drivers. If using fluentd, syslog, or other drivers, query the backend directly.
+**Note**: `docker logs` reads `json-file`, `local`, and `journald` directly. For other drivers it reads the dual-logging cache (on by default); if that cache is disabled, query the backend.
 
 ### Inspect
 
@@ -29,7 +29,7 @@ docker inspect <container>
 
 # Extract specific fields with Go templates
 docker inspect --format '{{.State.Status}}' <container>
-docker inspect --format '{{.NetworkSettings.IPAddress}}' <container>
+docker inspect --format '{{range .NetworkSettings.Networks}}{{.IPAddress}} {{end}}' <container>
 docker inspect --format '{{.HostConfig.RestartPolicy.Name}}' <container>
 docker inspect --format '{{json .Mounts}}' <container> | jq .
 docker inspect --format '{{.Config.Healthcheck}}' <container>
@@ -116,7 +116,7 @@ docker info
 
 # Key fields to check:
 # - Server Version
-# - Storage Driver (overlay2, fuse-overlayfs)
+# - Storage Driver (overlayfs with driver-type io.containerd.snapshotter.v1, or overlay2)
 # - Logging Driver
 # - Cgroup Driver (systemd vs cgroupfs)
 # - Cgroup Version (1 vs 2)
@@ -150,13 +150,13 @@ docker system df -v
 # Remove stopped containers, unused networks, dangling images, build cache
 docker system prune
 
-# Also remove unused images (not just dangling) and volumes
+# Also remove unused images (not just dangling) and anonymous volumes
 docker system prune -a --volumes
 
 # Targeted cleanup
 docker container prune            # stopped containers
 docker image prune -a             # all unused images
-docker volume prune               # unused volumes
+docker volume prune               # unused anonymous volumes (-a adds named ones)
 docker builder prune              # BuildKit cache
 docker network prune              # unused networks
 
@@ -204,9 +204,12 @@ docker port <container>
 # Check bridge network
 docker network inspect <network-name>
 
-# Check iptables rules (host)
+# Check firewall rules (host, iptables backend)
 iptables -t nat -L DOCKER -n -v
 iptables -L DOCKER-USER -n -v
+
+# nftables backend (experimental)
+nft list table ip docker-bridges
 
 # Verify embedded DNS is working (custom bridge only)
 docker exec <container> cat /etc/resolv.conf
@@ -218,6 +221,9 @@ docker exec <container> cat /etc/resolv.conf
 ```bash
 # Check which storage driver is in use
 docker info | grep "Storage Driver"
+
+# Classic overlay2 reports "Storage Driver: overlay2"; the containerd store reports
+# "Storage Driver: overlayfs" with "driver-type: io.containerd.snapshotter.v1"
 
 # Check container's writable layer size
 docker ps -s
@@ -286,7 +292,8 @@ curl --unix-socket /var/run/docker.sock http://localhost/version
 
 ```bash
 # Check if container is being throttled (cgroup v2)
-cat /sys/fs/cgroup/docker/<container-id>/cpu.stat
+cat /sys/fs/cgroup/system.slice/docker-<container-id>.scope/cpu.stat   # systemd cgroup driver
+# cgroupfs driver: /sys/fs/cgroup/docker/<container-id>/cpu.stat
 # Look for nr_throttled and throttled_usec
 
 # Check CPU quota and period

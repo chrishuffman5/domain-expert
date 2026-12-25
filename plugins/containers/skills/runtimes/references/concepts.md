@@ -74,7 +74,7 @@ Cgroups limit, account for, and isolate resource usage of process groups.
 - Always set memory limits to prevent OOM kills of other workloads
 - Set CPU limits for multi-tenant environments; use CPU shares for priority-based scheduling
 - PID limits prevent fork bombs (`--pids-limit 256` is a reasonable default)
-- In Kubernetes, `requests` map to cpu.weight/memory.min (guaranteed), `limits` map to cpu.max/memory.max (ceiling)
+- In Kubernetes, CPU `requests` map to cpu.weight and `limits` map to cpu.max/memory.max (ceiling). Memory requests drive scheduling and eviction; they set memory.min or memory.low only when Memory QoS reservation is configured on the kubelet
 
 ## Union Filesystems and Layers
 
@@ -91,8 +91,8 @@ Container images use a layered filesystem model where each instruction in a Dock
 
 | Driver | Mechanism | Performance | Notes |
 |---|---|---|---|
-| OverlayFS (overlay2) | Kernel-native (3.18+), upper/lower/merged dirs | Best for most workloads | Default for Docker, Podman, containerd |
-| fuse-overlayfs | FUSE-based OverlayFS | Moderate | Required for rootless on kernels < 5.11 |
+| OverlayFS (overlay2) | Kernel-native (3.18+), upper/lower/merged dirs | Best for most workloads | Default for Podman and containerd; fresh Docker 29+ installs use containerd's overlayfs snapshotter |
+| fuse-overlayfs | FUSE-based OverlayFS | Moderate | Rootless on older kernels (Podman needs 5.12.9+ for native rootless overlay) |
 | Btrfs | Btrfs subvolumes per layer | Good with Btrfs | Copy-on-write at block level |
 | ZFS | ZFS datasets per layer | Good with ZFS | Enterprise features (compression, dedup) |
 | VirtioFS | Hypervisor filesystem passthrough | Good | Used by Docker Desktop, podman machine |
@@ -171,7 +171,7 @@ Registries store and distribute OCI images. They implement the OCI Distribution 
 | Docker Hub | Public/private | Default registry, rate-limited for free tier, official images |
 | GitHub Container Registry (ghcr.io) | Public/private | GitHub Actions integration, free for public images |
 | Amazon ECR | Private | IAM auth, cross-region replication, image scanning |
-| Azure ACR | Private | AAD auth, geo-replication, ACR Tasks for builds |
+| Azure ACR | Private | Microsoft Entra ID auth, geo-replication, ACR Tasks for builds |
 | Google Artifact Registry | Private | IAM auth, multi-format (Docker, Maven, npm) |
 | Harbor | Self-hosted | CNCF graduated, vulnerability scanning, RBAC, replication |
 | Quay.io | Public/private | Red Hat, Clair scanning, geo-replication |
@@ -194,8 +194,8 @@ registry.example.com/team/api:v1.0@sha256:... # Private with digest pin
 ### Image Signing and Verification
 
 - **cosign** (Sigstore): Keyless signing with OIDC identity, transparency log (Rekor)
-- **Notary v2**: OCI-native signing, attached as referrer artifacts
-- **Docker Content Trust**: Legacy, uses Notary v1, deprecated in favor of cosign
+- **Notation** (Notary Project): OCI-native signing, attached as referrer artifacts
+- **Docker Content Trust**: Retired (Notary v1). Do not start using it; move to cosign or Notation
 
 ```bash
 # Sign with cosign (keyless)

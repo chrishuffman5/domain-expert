@@ -20,7 +20,7 @@ containerd (single daemon process)
   |     +-- Introspection Service (plugins)
   |
   |-- Plugin System (everything is a plugin)
-  |     |-- CRI plugin (io.containerd.grpc.v1.cri)
+  |     |-- CRI plugins (io.containerd.cri.v1.images / .runtime, io.containerd.grpc.v1.cri)
   |     |-- Runtime plugin (io.containerd.runtime.v2.task)
   |     |-- Snapshotter plugins
   |     |-- Content plugin
@@ -34,62 +34,66 @@ containerd (single daemon process)
         +-- containerd-shim-runsc-v1
 ```
 
-### Configuration (config.toml v3)
+### Configuration (config.toml v4, containerd 2.3+)
+
+On 2.0.x use `version = 3`, with `[grpc]`, `[debug]`, and `[metrics]` as top-level tables; 2.3+ migrates that form automatically.
 
 ```toml
 # /etc/containerd/config.toml
-version = 3
+version = 4
 
 # Global settings
 root = "/var/lib/containerd"
 state = "/run/containerd"
 oom_score = -999
 
-[grpc]
+[plugins.'io.containerd.server.v1.grpc']
   address = "/run/containerd/containerd.sock"
   max_recv_message_size = 16777216
   max_send_message_size = 16777216
 
-[debug]
+[plugins.'io.containerd.server.v1.debug']
   address = "/run/containerd/debug.sock"
+
+[debug]
   level = "info"    # debug, info, warn, error
 
-[metrics]
+[plugins.'io.containerd.server.v1.metrics']
   address = "127.0.0.1:1338"
-  grpc_histogram = false
 
-# CRI plugin configuration
-[plugins."io.containerd.grpc.v1.cri"]
-  sandbox_image = "registry.k8s.io/pause:3.10"
+# CRI image and runtime plugins
+[plugins.'io.containerd.cri.v1.images']
+  snapshotter = "overlayfs"
+  [plugins.'io.containerd.cri.v1.images'.pinned_images]
+    sandbox = "registry.k8s.io/pause:3.10.2"
+  [plugins.'io.containerd.cri.v1.images'.registry]
+    config_path = "/etc/containerd/certs.d"
+
+[plugins.'io.containerd.cri.v1.runtime']
   max_container_log_line_size = 16384
-  enable_cdi = true                    # Container Device Interface
 
-  [plugins."io.containerd.grpc.v1.cri".containerd]
-    snapshotter = "overlayfs"
+  [plugins.'io.containerd.cri.v1.runtime'.containerd]
     default_runtime_name = "runc"
 
-    [plugins."io.containerd.grpc.v1.cri".containerd.runtimes.runc]
+    [plugins.'io.containerd.cri.v1.runtime'.containerd.runtimes.runc]
       runtime_type = "io.containerd.runc.v2"
-      [plugins."io.containerd.grpc.v1.cri".containerd.runtimes.runc.options]
+      [plugins.'io.containerd.cri.v1.runtime'.containerd.runtimes.runc.options]
         SystemdCgroup = true
         BinaryName = "/usr/bin/runc"
 
-    [plugins."io.containerd.grpc.v1.cri".containerd.runtimes.kata]
+    [plugins.'io.containerd.cri.v1.runtime'.containerd.runtimes.kata]
       runtime_type = "io.containerd.kata.v2"
       pod_annotations = ["io.katacontainers.*"]
 
-    [plugins."io.containerd.grpc.v1.cri".containerd.runtimes.gvisor]
+    [plugins.'io.containerd.cri.v1.runtime'.containerd.runtimes.gvisor]
       runtime_type = "io.containerd.runsc.v1"
 
-  [plugins."io.containerd.grpc.v1.cri".cni]
-    bin_dir = "/opt/cni/bin"
+  [plugins.'io.containerd.cri.v1.runtime'.cni]
+    bin_dirs = ["/opt/cni/bin"]
     conf_dir = "/etc/cni/net.d"
 
-  [plugins."io.containerd.grpc.v1.cri".registry]
-    config_path = "/etc/containerd/certs.d"
-
 # NRI configuration
-[plugins."io.containerd.nri.v1.nri"]
+[plugins.'io.containerd.nri.v1.nri']
   disable = false
   socket_path = "/var/run/nri/nri.sock"
   plugin_path = "/opt/nri/plugins"
@@ -189,7 +193,7 @@ Overlay mount:
 eStargz (seekable tar gzip) format enables lazy pulling:
 
 1. Image is pushed in eStargz format with a table of contents (TOC)
-2. On pull, only the TOC is downloaded (~1% of image size)
+2. On pull, the TOC is read first instead of whole layers
 3. Container starts immediately
 4. File contents are fetched on-demand from the registry via HTTP range requests
 5. Prefetch hints in the TOC optimize access patterns
@@ -207,11 +211,10 @@ ctr-remote image optimize docker.io/library/node:22 \
 
 ### Nydus Snapshotter
 
-Nydus uses RAFS (Registry Acceleration File System) v6 format:
-- Block-level deduplication (vs stargz's file-level)
-- Better compression ratios than eStargz
-- Chunk-level caching with pluggable backends (local, S3, OSS)
-- Compatible with EROFS (Enhanced Read-Only File System) in kernel
+Nydus uses the RAFS (Registry Acceleration File System) format:
+- Chunk-based deduplication
+- Lazy pulling through `nydus-snapshotter`, run as a proxy snapshot plugin
+- Can use EROFS (Enhanced Read-Only File System) in the kernel
 
 ## NRI Architecture
 
@@ -243,34 +246,33 @@ type ContainerAdjustment struct {
     Hooks       *Hooks
     Linux       *LinuxContainerAdjustment  // resources, devices, cgroups
     Rlimits     []*POSIXRlimit
+    CDIDevices  []*CDIDevice
+    Args        []string
 }
 
 type LinuxContainerAdjustment struct {
     Devices   []*LinuxDevice
     Resources *LinuxResources   // CPU, memory, hugepages
     CgroupsPath string
+    // also: OomScoreAdj, IoPriority, SeccompPolicy, Namespaces, Sysctl,
+    // NetDevices, Scheduler, Rdt, MemoryPolicy
 }
 ```
 
 ### Common NRI Plugin Use Cases
 
-**Topology-aware scheduling:**
-```
-Pod annotation: topology.nri/cpu-affinity=0-3
-NRI plugin reads annotation -> sets cpuset.cpus=0-3 in container cgroup
-```
+Sample plugins in `github.com/containerd/nri/tree/main/plugins`:
 
-**Device injection:**
-```
-Pod annotation: devices.nri/gpu=nvidia0
-NRI plugin reads annotation -> adds /dev/nvidia0 to container devices
-```
+| Plugin | Purpose |
+|---|---|
+| `device-injector`, `network-device-injector` | Add devices or network devices to containers |
+| `hook-injector` | Inject OCI hooks |
+| `ulimit-adjuster` | Set rlimits |
+| `rdt`, `writable-cgroups` | Adjust Intel RDT settings or cgroup mount writability |
+| `default-validator` | Restrict what other plugins may adjust |
+| `logger`, `differ`, `template` | Debugging and starting points |
 
-**Resource balancing:**
-```
-NRI plugin monitors node CPU pressure
-When pressure detected -> reduces CPU quota of best-effort containers
-```
+The default validator is built into containerd and configured under `[plugins.'io.containerd.nri.v1.nri'.default_validator]`.
 
 ## Sandbox API Deep Dive
 
@@ -286,7 +288,7 @@ service Controller {
   rpc Status(ControllerStatusRequest) returns (ControllerStatusResponse);
   rpc Shutdown(ControllerShutdownRequest) returns (ControllerShutdownResponse);
   rpc Metrics(ControllerMetricsRequest) returns (ControllerMetricsResponse);
-  rpc Update(ControllerUpdateRequest) returns (ControllerUpdateResponse);  // containerd 2.x
+  rpc Update(ControllerUpdateRequest) returns (ControllerUpdateResponse);  // containerd 2.0+
 }
 ```
 
@@ -322,26 +324,24 @@ Transfer source (registry, archive, OCI dir)
 ### Usage
 
 ```bash
-# Registry to registry transfer
-ctr transfer docker.io/library/nginx:latest localhost:5000/nginx:latest
-
-# Archive to containerd
-ctr transfer --local archive.tar containerd://nginx:latest
-
-# Containerd to archive
-ctr transfer containerd://nginx:latest --local /tmp/nginx.tar
+# These ctr commands go through the Transfer Service
+ctr images pull docker.io/library/nginx:latest
+ctr images import archive.tar
+ctr images export /tmp/nginx.tar docker.io/library/nginx:latest
 ```
+
+Registry-to-registry mirroring is not implemented in the local transfer plugin.
 
 ## Garbage Collection
 
-containerd uses a reference-counting system with leases:
+containerd garbage-collects resources that are not reachable from images, containers, or leases:
 
 ```bash
 # List leases
 ctr leases ls
 
-# Manual garbage collection
-ctr content gc
+# A synchronous image delete triggers collection before returning
+ctr images delete --sync docker.io/library/nginx:latest
 
 # Garbage collection removes:
 # - Unreferenced content blobs
@@ -349,21 +349,21 @@ ctr content gc
 # - Expired leases
 ```
 
-Leases prevent content from being garbage collected while in use. Images, containers, and tasks hold leases on their content.
+Leases protect in-progress content (for example during a pull) from collection. The scheduler is configured under `io.containerd.gc.v1.scheduler`.
 
 ## Metrics and Monitoring
 
 containerd exposes Prometheus metrics at the configured metrics address:
 
 ```
-# Key metrics:
-containerd_container_count                    # total containers
-containerd_image_count                        # total images
-containerd_task_count{status}                 # tasks by status
-containerd_grpc_server_handled_total          # gRPC call counts
-containerd_grpc_server_handling_seconds       # gRPC latency
-containerd_snapshotter_usage_bytes            # snapshotter disk usage
-containerd_content_store_bytes                # content store size
+# Metric families:
+containerd_build_info_total                   # version and revision
+containerd_cri_*                              # CRI operations, image pulls
+containerd_gc_*                               # garbage collection
+containerd_transfer_*                         # transfer service
+containerd_nri_*                              # NRI
+container_*                                   # per-container cgroup metrics
+grpc_server_handled_total                     # gRPC call counts
 ```
 
 ```bash
@@ -399,4 +399,5 @@ journalctl -u containerd -f
 # Validate config
 containerd config dump    # show effective config
 containerd config default # show default config
+containerd config migrate # print the config in the latest version
 ```

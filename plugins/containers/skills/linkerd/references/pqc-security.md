@@ -8,8 +8,8 @@ Linkerd's data plane, linkerd2-proxy (Rust), handles all meshed TLS. Since 2.19 
 
 | Channel | Crypto | Risk | Priority |
 |---|---|---|---|
-| Meshed pod <-> pod mTLS (linkerd2-proxy, inbound/outbound) | TLS 1.3 key exchange + SPIFFE-style X.509 identity certs | Harvest-now-decrypt-later (HNDL) of east-west traffic | Urgent; covered by 2.19+ |
-| Proxy -> identity (CSR) and destination (discovery) controllers | mTLS (proxy client side) | HNDL of discovery and identity data | Urgent [UNVERIFIED whether 2.19 PQ applies on these control-plane links, since the server side is Go] |
+| Meshed pod <-> pod mTLS (linkerd2-proxy, inbound/outbound) | TLS 1.3 key exchange + X.509 workload identity certs | Harvest-now-decrypt-later (HNDL) of east-west traffic | Urgent; covered by 2.19+ |
+| Proxy -> identity (CSR) and destination (discovery) controllers | mTLS (proxy client side) | HNDL of discovery and identity data | Urgent; the docs state control-plane communication is meshed and mTLS'd [UNVERIFIED that PQ applies to the first CSR connection] |
 | Multi-cluster gateway traffic (cross-cluster mTLS) | Proxy-to-gateway mTLS | HNDL over WAN | Urgent [UNVERIFIED coverage; it is proxy-to-proxy, so likely covered] |
 | Ingress controller -> meshed pods | The ingress pod's own injected proxy handles the mesh hop. Client -> ingress TLS is the ingress controller's own stack | HNDL on the internet edge | Urgent; not decided by Linkerd |
 | Trust anchor (default 1-year lifetime with the CLI) and issuer certificate | ECDSA signatures | Forgery once a CRQC exists | Medium; rotation discipline matters |
@@ -21,6 +21,7 @@ Linkerd's data plane, linkerd2-proxy (Rust), handles all meshed TLS. Since 2.19 
 - **Linkerd 2.19** (announced 2025-10-31): "modernized TLS stack that uses post-quantum key exchange algorithms by default". It adds the ML-KEM-768 key exchange and the AES_256_GCM cipher suite for "all communication between meshed pods". The proxy's core crypto module moved from `ring` to `aws-lc`.
 - **Hybrid**: the Linkerd mTLS feature page (2-edge docs, fetched 2026-12-05) states TLS 1.3 with "Key exchange via hybrid ML-KEM-768 + X25519" and the `AES_128_GCM` cipher suite. The exact codepoint name (`X25519MLKEM768`) is not printed there.
 - **Observability**: 2.19 exports the negotiated TLS cipher, key exchange, and signature algorithms in the standard proxy metrics.
+- **Current**: 2.20 is the latest version as of 2026-12 (stable builds from vendors; open source ships edge releases).
 - **Earlier versions (2.18 and below)**: classical key exchange only.
 - **Signatures/certificates**: unchanged in 2.19; trust anchor and issuer remain ECDSA (P-256). No ML-DSA support was announced.
 - **FIPS**: the open-source announcement does not discuss FIPS. Buoyant Enterprise for Linkerd 2.19 advertises FIPS 140-3 and post-quantum cryptography together [UNVERIFIED whether ML-KEM runs inside the FIPS-validated boundary or in FIPS mode].
@@ -36,13 +37,13 @@ Linkerd's data plane, linkerd2-proxy (Rust), handles all meshed TLS. Since 2.19 
 ```bash
 linkerd version                        # client, control plane
 linkerd check --proxy                  # every proxy at the control-plane version
-kubectl get pods -A -o jsonpath='{range .items[*]}{.metadata.namespace}/{.metadata.name}{"\t"}{.spec.containers[?(@.name=="linkerd-proxy")].image}{"\n"}{end}' | sort -k2   # spot proxies older than 2.19
+kubectl get pods -A -o jsonpath='{range .items[*]}{.metadata.namespace}/{.metadata.name}{"\t"}{.spec.initContainers[?(@.name=="linkerd-proxy")].image}{.spec.containers[?(@.name=="linkerd-proxy")].image}{"\n"}{end}' | sort -k2   # spot proxies older than 2.19
 
-# Proxy metrics: look for the TLS key-exchange label on connection metrics
-linkerd diagnostics proxy-metrics -n <ns> po/<pod> | grep -iE 'kex|key_exchange|tls' | head
+# Proxy metrics: supported cipher suites and key exchange groups
+linkerd diagnostics proxy-metrics -n <ns> po/<pod> | grep rustls_info   # labels tls_suites, tls_kx_groups, tls_fips
 ```
 
-Metric and label names for the exported key-exchange algorithm should come from the 2.19 proxy metrics reference [UNVERIFIED exact names]. Grep for `ML` or `MLKEM` in the label values. A packet capture between two meshed pods shows supported group `0x11ec` (X25519MLKEM768) in the ClientHello if the hybrid codepoint is used.
+`rustls_info` shows what the proxy offers, not what a connection negotiated; check the TLS labels on connection metrics for that [UNVERIFIED exact label names]. A packet capture between two meshed pods shows group `0x11ec` (X25519MLKEM768) in the ClientHello if the hybrid codepoint is used.
 
 ## Interim hardening (pre-2.19 or for links Linkerd does not cover)
 
@@ -59,6 +60,8 @@ Metric and label names for the exported key-exchange algorithm should come from 
 
 ## Sources
 
+- Linkerd proxy metrics reference (`rustls_info`): https://linkerd.io/2-edge/reference/proxy-metrics/
+- Releases and versions: https://linkerd.io/releases/
 - Linkerd blog, "Announcing Linkerd 2.19: Post-quantum cryptography": https://linkerd.io/2025/10/31/announcing-linkerd-2.19 (fetched 2026-12-05)
 - Linkerd docs, "Automatic mTLS" (hybrid ML-KEM-768 + X25519, TLS 1.3): https://linkerd.io/2-edge/features/automatic-mtls/ (fetched 2026-12-05)
 - Buoyant Enterprise for Linkerd 2.19.0 release notes: https://docs.buoyant.io/release-notes/buoyant-enterprise-linkerd/enterprise-2.19.0/ (listed; not fetched)

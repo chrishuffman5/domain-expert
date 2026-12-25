@@ -45,8 +45,8 @@ az aks create --resource-group myRG --name myAKS \
 |---------|----------|
 | `none` | Manual upgrades only |
 | `patch` | Auto-apply latest patch version |
-| `stable` | Auto-apply latest GA-1 minor version |
-| `rapid` | Auto-apply latest GA minor version |
+| `stable` | Auto-apply latest patch on minor N-1 |
+| `rapid` | Auto-apply latest patch on the latest GA minor |
 | `node-image` | Auto-apply latest node image (weekly) |
 
 ```bash
@@ -87,9 +87,10 @@ az aks nodepool upgrade --resource-group myRG --cluster-name myAKS \
 
 ### OS Options
 
-- **Ubuntu** (default for Linux pools): full-featured Linux
-- **Azure Linux** (formerly Mariner): Microsoft's container-optimized Linux, smaller image, faster boot
-- **Windows Server 2022**: for Windows containers (requires separate node pool)
+- **Ubuntu** (default for Linux pools): 24.04 on current versions; `Ubuntu2604` is preview
+- **Azure Linux** 3.0 (formerly Mariner): Microsoft's container-optimized Linux. Azure Linux 2.0 is retired
+- **Azure Container Linux**: GA from 1.34
+- **Windows Server 2025 / 2022**: for Windows containers (separate node pool). 2022 is not supported on 1.37+
 
 ```bash
 az aks nodepool add --resource-group myRG --cluster-name myAKS \
@@ -100,21 +101,15 @@ az aks nodepool add --resource-group myRG --cluster-name myAKS \
 
 ## Networking Deep Dive
 
-### kubenet
+### kubenet (retires 2028-03-31)
 
-Simplest option. Pods get IPs from a separate address space (not VNet IPs):
-- Node gets a VNet IP
-- Pods get IPs from `--pod-cidr` (default 10.244.0.0/16)
-- AKS creates UDR (User Defined Routes) for cross-node pod traffic
-- NAT applied for pod → VNet communication
+Pods get IPs from a separate address space (`--pod-cidr`), cross-node traffic uses route tables, and traffic to the VNet is NATed. Do not create new kubenet clusters. Upgrade existing ones to Azure CNI Overlay before the retirement date.
 
-**Limitations**: max 400 nodes, no VNet integration for pods, Azure NetworkPolicy not supported (Calico only).
-
-### Azure CNI
+### Azure CNI Node Subnet (legacy)
 
 Pods get real VNet IPs from the node subnet:
 - Every pod consumes a VNet IP
-- Pre-allocated: each node reserves `max-pods` IPs at creation (default 30 or 250 depending on mode)
+- Pre-allocated: each node reserves `max-pods` IPs at creation (default 30)
 - Direct VNet routing for pod traffic (no NAT, no UDR)
 
 **IP planning**: subnet size must accommodate `(nodes * max-pods) + nodes + overhead`. For 10 nodes with max-pods=30: need ~310 IPs minimum.
@@ -124,7 +119,7 @@ Pods get real VNet IPs from the node subnet:
 Pods get IPs from a private overlay CIDR, nodes get VNet IPs:
 - Pod CIDR: configurable (e.g., 10.244.0.0/16)
 - Node CIDR: from VNet subnet
-- VXLAN encapsulation for cross-node pod traffic
+- Cross-node pod traffic is routed by the Azure networking stack, without route tables to manage
 - No IP exhaustion concerns (overlay IPs are free)
 
 ```bash
@@ -149,9 +144,8 @@ az aks create --resource-group myRG --name myAKS \
 
 **Benefits**:
 - kube-proxy replacement (eBPF-based service load balancing)
-- NetworkPolicy enforcement in eBPF (faster than iptables)
-- Hubble observability (network flow logs, DNS visibility)
-- FQDN-based NetworkPolicy (egress to specific domains)
+- NetworkPolicy enforcement in eBPF
+- With Advanced Container Networking Services: network flow and DNS observability, FQDN-based and L7 policies
 
 ---
 
@@ -196,11 +190,11 @@ az role assignment create \
    - AZURE_TENANT_ID environment variable
    - AZURE_FEDERATED_TOKEN_FILE (projected SA token)
 3. Azure SDK in the app reads these variables
-4. SDK exchanges the projected SA token for an Azure AD token via OIDC federation
-5. App authenticates to Azure services with the Azure AD token
+4. SDK exchanges the projected SA token for a Microsoft Entra ID token via OIDC federation
+5. App authenticates to Azure services with the Microsoft Entra ID token
 ```
 
-**Key difference from IRSA**: AKS Workload Identity uses Azure AD federated credentials (not STS AssumeRoleWithWebIdentity). The trust relationship is between the AKS OIDC issuer and the Azure AD application/managed identity.
+**Key difference from IRSA**: AKS Workload Identity uses Microsoft Entra ID federated credentials (not STS AssumeRoleWithWebIdentity). The trust relationship is between the AKS OIDC issuer and the Microsoft Entra application or managed identity.
 
 ---
 
@@ -212,7 +206,7 @@ az role assignment create \
 apiVersion: storage.k8s.io/v1
 kind: StorageClass
 metadata:
-  name: managed-premium-zrs
+  name: premium-v2
 provisioner: disk.csi.azure.com
 parameters:
   skuName: PremiumV2_LRS    # Premium_LRS, StandardSSD_LRS, Premium_ZRS, etc.
@@ -227,7 +221,7 @@ volumeBindingMode: WaitForFirstConsumer
 - Standard SSD (StandardSSD_LRS): light production
 - Premium SSD (Premium_LRS): production workloads
 - Premium SSD v2 (PremiumV2_LRS): high-performance, configurable IOPS/throughput
-- Ultra Disk: extreme IOPS (up to 160,000)
+- Ultra Disk: highest IOPS
 
 **ZRS (Zone-Redundant Storage)**: replicate disk across 3 AZs. Supports Premium_ZRS and StandardSSD_ZRS. Enables pod failover across zones without data loss.
 
@@ -288,13 +282,13 @@ az aks enable-addons --resource-group myRG --name myAKS --addons azure-policy
 
 Built-in policy initiatives:
 - **Baseline**: restrict host namespaces, capabilities, volume types
-- **Restricted**: enforce non-root, drop all capabilities, read-only root FS
+- **Restricted**: enforce non-root, restrict privilege escalation and capabilities
 - **Custom**: define custom Rego policies via ConstraintTemplates
 
 ### Network Security
 
 - **Azure NSG**: applied to node subnet (controls north-south traffic)
-- **NetworkPolicy**: controls east-west pod traffic (requires Azure CNI or Calico)
+- **NetworkPolicy**: controls east-west pod traffic (requires a policy engine: Cilium, Azure Network Policy Manager, or Calico)
 - **Private cluster**: no public API endpoint
 - **Authorized IP ranges**: restrict API server access to specific source IPs
 - **Azure Firewall / NVA**: control egress from nodes to the internet

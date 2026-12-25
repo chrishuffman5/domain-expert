@@ -7,7 +7,7 @@ Deep technical detail on Helm internals, chart structure, template rendering, ho
 ## Chart Metadata (Chart.yaml)
 
 ```yaml
-apiVersion: v2                 # Required. v2 for Helm 3/4 charts. v1 is legacy Helm 2.
+apiVersion: v2                 # Required. v2 for Helm 3/4 charts. v1 is legacy Helm 2. v3 is experimental in Helm 4.
 name: myapp                    # Required. Chart name.
 description: My application    # Optional. One-line summary.
 type: application              # application (default) or library
@@ -44,7 +44,7 @@ Template engine (Go template + Sprig)
     ↓
 YAML parse and validate
     ↓
-Kubernetes manifests sent to cluster (SSA in Helm 4, 3-way merge in Helm 3)
+Kubernetes manifests sent to cluster (SSA or client-side apply in Helm 4, 3-way merge in Helm 3)
 ```
 
 ### Values Merge Order
@@ -53,8 +53,9 @@ Values are merged in this order (later overrides earlier):
 1. `values.yaml` in the chart
 2. Parent chart's `values.yaml` (for sub-chart values)
 3. `-f` / `--values` files (in order specified)
-4. `--set` and `--set-string` flags
-5. `--set-file` flags
+4. `--set-json`
+5. `--set`, then `--set-string`
+6. `--set-file`, then `--set-literal`
 
 **Helm 4 multi-document values**: values files can contain multiple YAML documents separated by `---`. Later documents override earlier ones within the same file.
 
@@ -117,8 +118,8 @@ Use `include` (not `template`) to call named templates -- `include` captures out
 1. `helm install` invoked
 2. Templates rendered
 3. `pre-install` hooks executed (in weight order)
-4. Release resources created (SSA/apply)
-5. Wait for readiness (kstatus in Helm 4)
+4. Release resources created (SSA by default in Helm 4)
+5. Wait for readiness if `--wait` is set (Helm 4 default is `hookOnly`)
 6. `post-install` hooks executed
 7. Release marked as deployed
 
@@ -126,8 +127,8 @@ Use `include` (not `template`) to call named templates -- `include` captures out
 1. `helm upgrade` invoked
 2. Templates rendered with new values
 3. `pre-upgrade` hooks executed
-4. Release resources updated (SSA/apply)
-5. Wait for readiness
+4. Release resources updated (SSA or client-side, following the previous release)
+5. Wait for readiness if `--wait` is set
 6. `post-upgrade` hooks executed
 7. Release revision incremented
 
@@ -135,27 +136,23 @@ Use `include` (not `template`) to call named templates -- `include` captures out
 
 ### Hook Resource Management
 
-Hooks are NOT managed as part of the release. They are created, executed, and optionally deleted based on `hook-delete-policy`. Without a delete policy, hook resources persist in the namespace.
+Hooks are NOT managed as part of the release, and `helm uninstall` does not remove what they created. Without an annotation the delete policy is `before-hook-creation`, so a hook resource persists until the next run of that hook.
 
 ---
 
 ## Server-Side Apply (Helm 4)
 
-Helm 4 uses Kubernetes Server-Side Apply (SSA) instead of client-side 3-way merge:
+Helm 4 uses Kubernetes Server-Side Apply (SSA) for new installs. `--server-side` controls it: `true`/`false` on install (default `true`), `true`/`false`/`auto` on upgrade and rollback (default `auto`, which follows the previous release). Releases created by Helm 3 therefore stay on client-side apply until you switch them.
 
 **How SSA works**:
-1. Each field in a resource has a "field manager" (owner)
-2. Helm sets its field manager to `helm` when applying resources
-3. Fields not managed by Helm can be modified by other tools without conflict
-4. Conflicts occur only when two managers try to own the same field
+1. Each field in a resource has a field manager (owner)
+2. The `helm` CLI applies with field manager `helm`
+3. Fields Helm does not set can be owned and changed by other managers
+4. A conflict occurs when Helm sets a different value for a field another manager owns
 
-**Benefits over 3-way merge**:
-- No "has been modified by another client" errors for non-Helm-managed fields
-- Annotations added by operators/controllers are preserved
-- No need for `--force` to resolve conflicts
-- Metadata labels added outside Helm are not removed on upgrade
+**Resolving conflicts**: remove the field from the chart (for example `replicas` when an HPA owns it), or pass `--force-conflicts` to take ownership. `--force-replace` (formerly `--force`) is a different operation that replaces objects, and cannot be combined with `--force-conflicts`.
 
-**Force conflicts**: if another field manager owns a field Helm wants to manage, use `--force` to take ownership.
+**Adopting existing objects**: `--take-ownership` skips the check for Helm ownership annotations. It is unrelated to SSA field conflicts.
 
 ---
 
@@ -175,7 +172,7 @@ registry.example.com/charts/myapp:1.5.0
 - Legacy: `helm repo add` downloads an `index.yaml` listing all charts. Client-side index management.
 - OCI: each chart version is an OCI artifact. No index file. Registry handles discovery.
 
-**Authentication**: uses the same credential mechanisms as container image registries (Docker config, credential helpers).
+**Authentication**: `helm registry login <host>` stores credentials in Helm's registry config; container-style credential helpers are supported.
 
 ---
 
@@ -189,8 +186,8 @@ sh.helm.release.v1.<release-name>.v<revision>
 
 Each Secret contains:
 - Release metadata (name, namespace, version, status)
-- Chart metadata
-- Rendered manifest (compressed, base64-encoded)
+- Chart contents and metadata
+- Rendered manifest (the whole record is gzipped and base64-encoded)
 - Values used for the release
 - Hook results
 
@@ -199,7 +196,7 @@ Each Secret contains:
 **Implications**:
 - Release data is scoped to the namespace (two releases with the same name in different namespaces are independent)
 - RBAC for Secrets in the namespace = RBAC for Helm releases
-- Large charts with many templates can produce large Secrets (etcd has a 1.5MB per-object limit)
+- Large charts can exceed the 1MiB Secret size limit
 
 ---
 
@@ -253,7 +250,7 @@ Condition takes precedence over tags. If condition is set and evaluates to false
 ## CRD Handling
 
 Files in the `crds/` directory:
-- Applied before any templates
+- Installed before any templates
 - Not templated (no Go template processing)
 - Not upgraded on `helm upgrade` (CRDs are install-only)
 - Not deleted on `helm uninstall`

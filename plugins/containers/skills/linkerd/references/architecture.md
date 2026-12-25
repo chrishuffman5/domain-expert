@@ -12,31 +12,25 @@ Linkerd Control Plane (namespace: linkerd)
   |     |-- Policy distribution: pushes ServiceProfile, Server, AuthorizationPolicy to proxies
   |     |-- Endpoint selection: provides weighted endpoint lists to proxies
   |     |-- Protocol hint: tells proxies whether to use HTTP/2 for backend connections
-  |     +-- NATS: internal messaging for multi-replica coordination
+  |     +-- Serves ServiceProfile and route configuration to proxies
   |
   |-- identity (Deployment)
   |     |-- Certificate Authority: issues X.509 workload certificates
-  |     |-- SPIFFE identity: spiffe://root.linkerd.cluster.local/ns/<ns>/sa/<sa>
+  |     |-- Identity: <sa>.<ns>.serviceaccount.identity.linkerd.cluster.local
   |     |-- Certificate rotation: 24-hour default lifetime, auto-rotated
   |     |-- Trust anchor management: root CA that all proxies trust
   |     +-- CSR handling: proxies request certs via gRPC
   |
   +-- proxy-injector (Deployment)
         |-- Mutating admission webhook
-        |-- Injects linkerd2-proxy sidecar + linkerd-init init container
+        |-- Injects linkerd2-proxy (native sidecar by default since 2.20) + linkerd-init
         |-- Configures iptables for traffic interception
         +-- Applies annotations for proxy configuration
 ```
 
 ### Control Plane Sizing
 
-| Cluster Size | destination | identity | proxy-injector | Total |
-|---|---|---|---|---|
-| Small (< 100 pods) | 100m / 128Mi | 50m / 64Mi | 50m / 64Mi | ~200-300 MB |
-| Medium (100-500 pods) | 200m / 256Mi | 100m / 128Mi | 100m / 128Mi | ~400-500 MB |
-| Large (500+ pods) | 500m / 512Mi | 200m / 256Mi | 100m / 128Mi | ~600-800 MB |
-
-Compare with Istio: istiod alone requires 600 MB - 2 GB for equivalent cluster sizes.
+Use HA mode in production (`linkerd install --ha`): replicas plus resource requests. Destination controller memory scales with cluster size and pod churn; 2.20 cut it by almost 85% in some cases.
 
 ## Data Plane: linkerd2-proxy
 
@@ -58,7 +52,7 @@ linkerd2-proxy (Rust, per pod)
   |     |-- Service discovery lookup (via destination service)
   |     |-- Load balance across endpoints
   |     |-- Establish mTLS to destination proxy
-  |     |-- Apply retries, timeouts from ServiceProfile
+  |     |-- Apply routing, retries, timeouts (HTTPRoute/annotations, or ServiceProfile)
   |     +-- Emit outbound metrics
   |
   |-- Admin listener (:4191)
@@ -69,8 +63,8 @@ linkerd2-proxy (Rust, per pod)
   |
   +-- Identity client
         |-- Request workload certificate from identity service
-        |-- Rotate certificate before expiry (at 70% of lifetime)
-        +-- Store cert and key in memory (never on disk)
+        |-- Rotate certificate before expiry
+        +-- Key kept in a tmpfs emptyDir; never leaves the pod
 ```
 
 ### Protocol Detection
@@ -91,29 +85,9 @@ metadata:
 
 Opaque ports are forwarded as raw TCP with mTLS. No L7 metrics, retries, or routing.
 
-### Memory Layout
+### Declaring Protocols
 
-```
-linkerd2-proxy typical memory breakdown (~20-30 MB):
-  - TLS state (certificates, session cache): ~5 MB
-  - Connection buffers (active connections): ~5-10 MB
-  - Service discovery cache: ~3-5 MB
-  - Metrics aggregation: ~2-3 MB
-  - Code + static data: ~5 MB
-```
-
-### Performance Characteristics
-
-| Metric | linkerd2-proxy | Envoy (Istio) |
-|---|---|---|
-| p50 latency overhead | < 1 ms | 1-2 ms |
-| p99 latency overhead | 2-5 ms | 5-15 ms |
-| Memory per proxy | 20-30 MB | 50-100 MB |
-| CPU per proxy (1k RPS) | 10-20m | 30-50m |
-| Startup time | < 1 s | 2-5 s |
-| Connection setup (mTLS) | < 1 ms | 1-2 ms |
-
-Independent benchmark (2025): At 2,000 RPS sustained load, Linkerd showed 163ms lower p99 latency than Istio sidecar mode.
+For server-speaks-first protocols declare the protocol (Service `appProtocol`) or mark the port opaque; otherwise detection waits up to 10 seconds. Default opaque ports: 25, 587, 3306, 4444, 5432, 6379, 9300, 11211.
 
 ## mTLS Implementation
 
@@ -125,9 +99,7 @@ Trust Anchor (Root CA)
   Issuer Certificate (Intermediate CA, managed by identity service)
   |
   Workload Certificate (per proxy, 24h lifetime)
-    Subject: O=root.linkerd.cluster.local
-    SAN: spiffe://root.linkerd.cluster.local/ns/production/sa/myapp
-    Key: EC P-256 (or P-384)
+    Identity: myapp.production.serviceaccount.identity.linkerd.cluster.local
     Not After: 24 hours from issuance
 ```
 
@@ -161,7 +133,7 @@ If quantum computer breaks X25519 --> ML-KEM-768 still protects
 If ML-KEM-768 is broken         --> X25519 still protects
 ```
 
-ML-KEM-768 key encapsulation:
+ML-KEM-768 key encapsulation (FIPS 203 sizes):
 - Public key: 1184 bytes (vs X25519's 32 bytes)
 - Ciphertext: 1088 bytes
 - Shared secret: 32 bytes
@@ -195,7 +167,9 @@ linkerd install-cni | kubectl apply -f -
 Benefits:
 - No init container needed (faster pod startup)
 - No `NET_ADMIN` capability required on init container
-- Required in environments that restrict init container capabilities (OpenShift, GKE Autopilot)
+- Useful where policy forbids `NET_ADMIN` in init containers
+
+The `linkerd-cni` DaemonSet must be installed first, then install the control plane with `linkerd install --linkerd-cni-enabled`. With Cilium set `cni.exclusive=false`.
 
 ## Multi-Cluster Architecture
 
@@ -228,22 +202,13 @@ Pod (west) --> linkerd-proxy --> myapp-east service
 
 ```bash
 # Export service for mirroring
-kubectl --context=east annotate svc myapp mirror.linkerd.io/exported=true
+kubectl --context=east label svc myapp mirror.linkerd.io/exported=true
 
 # Service appears in west cluster
 kubectl --context=west get svc myapp-east
-
-# Traffic splitting between local and remote
-apiVersion: split.smi-spec.io/v1alpha1
-kind: TrafficSplit
-spec:
-  service: myapp
-  backends:
-  - service: myapp          # local
-    weight: 80
-  - service: myapp-east     # remote
-    weight: 20
 ```
+
+Traffic can be split between `myapp` and `myapp-east` with weighted `HTTPRoute` backends. Flat-network (`exported=remote-discovery`) and federated (`mirror.linkerd.io/federated=member`) modes skip the gateway.
 
 ## Extension Architecture
 
@@ -258,21 +223,14 @@ linkerd-viz namespace:
   +-- prometheus: scrapes proxy metrics (optional, can use external)
 ```
 
-### Jaeger Extension
+### Tracing
 
-```
-linkerd-jaeger namespace:
-  |-- jaeger: trace storage and UI
-  |-- collector: receives spans from proxies via OpenCensus
-  +-- injector: configures proxies to emit trace spans
-```
+The `linkerd-jaeger` extension is deprecated since 2.19. Configure proxies to export traces to your own OpenTelemetry collector (see https://linkerd.io/2-edge/tasks/distributed-tracing/).
 
-### Custom Extensions
+### Third-party Integrations
 
-Linkerd supports third-party extensions that follow the extension model:
-- SMI extension: Full SMI spec support (TrafficSplit, TrafficMetrics)
-- Flagger: Progressive delivery automation with Linkerd metrics
-- Argo Rollouts: Canary and blue-green with Linkerd TrafficSplit
+- Flagger and Argo Rollouts: progressive delivery using Linkerd metrics
+- `linkerd-smi` (SMI TrafficSplit): deprecated
 
 ## Operational Commands
 
@@ -301,7 +259,7 @@ linkerd viz edges deployment -n production
 # Golden signals per deployment
 linkerd viz stat deployment -n production
 
-# Golden signals per route (requires ServiceProfile)
+# Golden signals per route (ServiceProfile routes)
 linkerd viz routes deployment/myapp -n production
 
 # Live traffic tap

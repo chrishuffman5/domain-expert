@@ -16,14 +16,14 @@ This skill covers container orchestration technology selection. Use it to determ
 | Helm charts, templates, values, Helmfile, helm-secrets | `helm` |
 | Amazon EKS, Karpenter on AWS, IRSA, Fargate, VPC CNI, EKS Anywhere | `eks` |
 | Azure AKS, workload identity (Azure), Azure CNI, AKS Automatic | `aks` |
-| Google GKE, Autopilot, Config Sync, Policy Controller, GKE Enterprise | `gke` |
+| Google GKE, Autopilot, Config Sync, ComputeClasses, fleets (formerly GKE Enterprise) | `gke` |
 | OpenShift, OCP, OKD, Routes, SCC, BuildConfigs, OLM, ImageStreams | `openshift` |
 | Rancher, RKE2, K3s, Fleet GitOps, Harvester, multi-cluster at scale | `rancher` |
 
 ## How to Route
 
 1. **Extract technology signals** from the user's question -- product names, CLI tools, API resources, cloud provider context.
-2. **Check for version specifics** -- if a Kubernetes version is mentioned (1.34, 1.35), read the `kubernetes` skill, which further points to the version-specific reference under its Version-specific guidance section.
+2. **Check for version specifics** -- if a Kubernetes version is mentioned (supported as of 2026-12: 1.35 through 1.38), read the `kubernetes` skill, which further points to the version-specific reference under its Version-specific guidance section.
 3. **Comparison requests** -- if the user is comparing platforms, handle directly using the comparison framework below; no need to read a technology skill.
 4. **Ambiguous requests** -- if the user says "Kubernetes" but the context is clearly EKS/AKS/GKE-specific (mentions AWS resources, Azure networking, GCP billing), read the matching managed-provider skill.
 
@@ -47,27 +47,31 @@ Use this when users ask "which platform should I use" or "X vs Y":
 
 **When to choose**: Cloud-native workloads. Desire to offload control plane operations. Integration with cloud provider IAM, networking, storage, and observability. Team prefers to focus on applications over infrastructure.
 
+Versions, prices and SLAs as of 2026-12; recheck in the provider skill before quoting.
+
 | Dimension | EKS | AKS | GKE |
 |-----------|-----|-----|-----|
-| Control plane SLA | 99.95% (uptime) | 99.95% (free tier: 99.5%) | 99.95% (regional) |
-| Node autoscaling | Karpenter (recommended) or CA | Karpenter (NAP, GA 2026) or CA | NAP (CA-based) or CA |
+| Kubernetes versions in standard support | 1.35-1.37 | 1.35-1.37 (default 1.36) | 1.34-1.37 (Regular channel default 1.36) |
+| Longer support | Extended: 12 more months | LTS: 2 years total, Premium tier | Extended channel: up to 24 months total |
+| Control plane SLA | 99.95% (99.99% with Provisioned Control Plane) | 99.95% with availability zones, 99.9% without; Free tier: none | 99.95% (regional, Autopilot), 99.5% (zonal) |
+| Node autoscaling | Auto Mode, Karpenter or CA | NAP (Karpenter-based) or CA | Node pool auto-creation with ComputeClasses, or CA |
 | Serverless pods | Fargate | Virtual Nodes (ACI) | Autopilot mode |
-| IAM integration | IRSA / Pod Identity | Workload Identity | Workload Identity Federation |
-| Default CNI | VPC CNI (pod IPs from VPC) | Azure CNI / kubenet | GKE CNI (VPC-native) |
-| GitOps built-in | Flux (add-on) | Flux (add-on) | Config Sync (Enterprise) |
-| Policy engine | OPA/Gatekeeper (add-on) | Azure Policy (built-in) | Policy Controller (Enterprise) |
-| Cost model | Per-cluster ($0.10/hr) + nodes | Free control plane + nodes | Per-cluster ($0.10/hr) + nodes; Autopilot: per-pod |
+| IAM integration | Pod Identity / IRSA | Workload Identity | Workload Identity Federation |
+| Default CNI | VPC CNI (pod IPs from VPC) | Azure CNI Overlay (kubenet retires 2028-03-31) | GKE CNI (VPC-native) |
+| GitOps built-in | Managed Argo CD (EKS Capabilities) | Flux (extension) | Config Sync |
+| Policy engine | OPA/Gatekeeper (add-on) | Azure Policy (add-on) | Built-in admission policies (Policy Controller is deprecated, support ends 2027-12-31) |
+| Cost model | $0.10/hr per cluster ($0.60 in extended support) + nodes | Free tier, or paid Standard/Premium tier, + nodes | $0.10/hr per cluster ($0.60 in extended support) + nodes; Autopilot: per-pod |
 | Best for | AWS-heavy orgs, Karpenter-first | Azure/hybrid orgs, .NET workloads | GCP orgs, ML/AI, Autopilot simplicity |
 
 ### OpenShift
 
 **When to choose**: Enterprise requiring integrated CI/CD (S2I builds), operator marketplace, hardened-by-default security (SCC), integrated monitoring/logging stack, and Red Hat enterprise support. Common in financial services, government, and regulated industries.
 
-**Trade-offs**: Higher licensing cost. Opinionated platform -- some upstream K8s patterns work differently (Routes vs Ingress, SCC vs PSS). Slower version adoption (typically 1-2 K8s versions behind upstream).
+**Trade-offs**: Higher licensing cost. Opinionated platform -- some upstream K8s patterns work differently (Routes vs Ingress, SCC vs PSS). Slower version adoption (as of 2026-12, OpenShift 5.0 ships Kubernetes 1.36 while upstream is at 1.38).
 
 ### Rancher
 
-**When to choose**: Multi-cluster management across clouds and on-prem. Centralized RBAC and policy for dozens to hundreds of clusters. Edge deployments (K3s). Need to manage heterogeneous cluster types (EKS + AKS + on-prem RKE2) from a single pane.
+**When to choose**: Multi-cluster management across clouds and on-prem. Centralized RBAC and policy for dozens to hundreds of clusters. Edge deployments (K3s). Need to manage heterogeneous cluster types (EKS + AKS + on-prem RKE2) from a single pane. Rancher 2.16 manages Kubernetes 1.35-1.37 (as of 2026-12); RKE1 is end of life.
 
 **Trade-offs**: Rancher is a management layer, not a distribution itself (uses RKE2/K3s underneath). Fleet GitOps is powerful but adds complexity. Rancher server is a single point of management failure (deploy HA).
 
@@ -75,12 +79,12 @@ Use this when users ask "which platform should I use" or "X vs Y":
 
 **When to choose**: Edge locations, IoT gateways, CI/CD runners, development environments. Resource-constrained nodes (ARM, <2GB RAM).
 
-| Distribution | Binary Size | Default Store | Target |
+| Distribution | Packaging | Default Store | Target |
 |-------------|-------------|---------------|--------|
-| K3s | <100MB | SQLite | Edge, IoT, dev |
-| MicroK8s | ~200MB | dqlite | Dev, single-node |
-| Kind | N/A (Docker) | N/A | CI/CD testing |
-| Minikube | ~300MB | etcd | Local dev |
+| K3s | Single binary, <100 MB | SQLite (embedded etcd for HA) | Edge, IoT, dev |
+| MicroK8s | Snap | dqlite | Dev, single-node |
+| Kind | Nodes run as containers | etcd | CI/CD testing |
+| Minikube | VM or container | etcd | Local dev |
 
 ## Disambiguation Patterns
 
@@ -88,7 +92,7 @@ Use this when users ask "which platform should I use" or "X vs Y":
 - "Kubernetes help" with no cloud context -- read the `kubernetes` skill.
 - "Kubernetes on AWS" -- read the `eks` skill.
 - "Deploy to my cluster" with Helm chart context -- read the `helm` skill.
-- "Manage multiple clusters" -- explore Rancher vs cloud-native multi-cluster (GKE Enterprise, EKS with ArgoCD).
+- "Manage multiple clusters" -- explore Rancher vs cloud-native multi-cluster (GKE fleets, EKS with managed Argo CD).
 - "OpenShift or Kubernetes" -- handle as comparison using the framework above.
 
 ## Cross-Cutting Concerns
@@ -108,11 +112,11 @@ This is a cross-vendor routing skill: it has no single vendor. Cite each product
 
 ## Post-Quantum Cryptography (PQC)
 
-As of 2026-12, orchestrators inherit PQC from the Go TLS stack they are built with: Kubernetes v1.33+ (Go 1.24) negotiates hybrid `X25519MLKEM768` by default, etcd lags, and no distribution offers ML-DSA cluster certificates.
+As of 2026-12, orchestrators inherit PQC from the Go TLS stack they are built with: Kubernetes v1.33+ (Go 1.24) negotiates hybrid `X25519MLKEM768` by default and etcd lags. ML-DSA certificates and ServiceAccount token signing first arrive in Kubernetes 1.38, which no managed service offers yet.
 
 - Always treat API-server, kubelet, and etcd links as harvest-now-decrypt-later targets, and keep every component and client on the same Go generation. Why: version skew silently falls back to classical key exchange.
 - Always check the hop that terminates TLS (managed endpoint, load balancer, ingress, mesh), because that hop decides PQC.
-- Distribution specifics are in the PQC sections of the `kubernetes`, `openshift` (4.20 control plane, Service Mesh), `rancher`, `eks`, `aks`, `gke`, and `helm` skills. Standards detail is in the security plugin's `pki` skill.
+- Distribution specifics are in the PQC sections of the `kubernetes`, `openshift` (control plane, Service Mesh), `rancher`, `eks`, `aks`, `gke`, and `helm` skills. Standards detail is in the security plugin's `pki` skill.
 
 ## Reference Files
 
@@ -122,8 +126,8 @@ As of 2026-12, orchestrators inherit PQC from the Go TLS stack they are built wi
 
 - `kubernetes` -- Core Kubernetes (all versions). Architecture, workloads, networking, storage, security, scheduling.
 - `helm` -- Helm package manager. Charts, templates, OCI registries, Helmfile, helm-secrets.
-- `eks` -- Amazon EKS. Managed control plane, Karpenter, Fargate, IRSA, VPC CNI.
+- `eks` -- Amazon EKS. Managed control plane, Auto Mode, Karpenter, Fargate, Pod Identity/IRSA, VPC CNI.
 - `aks` -- Azure AKS. Node pools, workload identity, Azure CNI, AKS Automatic.
-- `gke` -- Google GKE. Autopilot, Config Sync, Policy Controller, GKE Enterprise.
+- `gke` -- Google GKE. Autopilot, Config Sync, ComputeClasses, fleets, Policy Controller migration.
 - `openshift` -- Red Hat OpenShift. OLM, Routes, SCC, BuildConfigs, ImageStreams.
 - `rancher` -- SUSE Rancher. Multi-cluster, RKE2, K3s, Fleet GitOps, Harvester.

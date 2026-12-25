@@ -16,13 +16,13 @@
 
 ## Post-quantum status
 
-- Linkerd 2.19+ (October 2025) uses ML-KEM-768 hybrid key exchange by default for all meshed pod-to-pod traffic, and adds the AES_256_GCM cipher suite. Cipher, key-exchange and signature algorithms are exported as standard proxy metrics.
+- Linkerd 2.19+ (October 2025) uses ML-KEM-768 hybrid key exchange by default for all meshed pod-to-pod traffic, and adds the AES_256_GCM cipher suite. Cipher, key-exchange and signature algorithms are exported as standard proxy metrics; `rustls_info` lists the proxy's `tls_suites`, `tls_kx_groups` and `tls_fips`.
 - Not documented: behavior with pre-2.19 peers, coverage of proxy-to-control-plane links, FIPS interplay. No ML-DSA certificates.
 - Details: `pqc-security.md`.
 
 ## Actions
 
-1. Upgrade control plane and every proxy to 2.19+, then confirm the negotiated key exchange from proxy metrics.
+1. Run the control plane and every proxy on 2.19+ (latest is 2.20 as of 2026-12), then confirm the negotiated key exchange from proxy metrics.
 2. Require mTLS for sensitive workloads with authorization policy; do not rely on the plaintext-accepting default.
 3. Move the issuer key out of a plain Secret (cert-manager with an external CA or HSM) or ensure etcd encryption with KMS v2.
 4. Automate trust-anchor and issuer rotation before the one-year expiry.

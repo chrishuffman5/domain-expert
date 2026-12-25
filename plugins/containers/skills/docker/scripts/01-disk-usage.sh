@@ -7,7 +7,7 @@
 #                 Dangling images = untagged layers from rebuilds (safe to prune). Stopped containers holding volumes
 #                 are why "docker volume prune" alone recovers little. Build cache growing unbounded = no cache GC
 #                 policy on a busy build host. NEVER prune volumes without confirming nothing stateful lives there.
-# Next step:      Targeted cleanup with user signoff: image prune (dangling first), container prune, builder prune --keep-storage
+# Next step:      Targeted cleanup with user signoff: image prune (dangling first), container prune, builder prune --reserved-space <size>
 
 set -euo pipefail
 

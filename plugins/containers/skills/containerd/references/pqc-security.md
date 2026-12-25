@@ -17,7 +17,7 @@ containerd is a Go daemon. Its only network-facing crypto by default is the **re
 ## Vendor PQC status
 
 - No containerd-project PQC statement or roadmap was found in vendor documentation as of 2026-12-05.
-- **Inherited TLS**: containerd built with Go 1.24+ (and a `go.mod` `go` line >= 1.24) offers `X25519MLKEM768` by default when the TLS config leaves `CurvePreferences` unset (Go 1.24 behavior). A code search of github.com/containerd/containerd on 2026-12-05 found no `CurvePreferences` setting. Branch `go.mod` lines on 2026-12-05: `release/1.7` 1.25.0, `release/2.1` 1.24.2, `release/2.2` 1.25.0, `main` 1.27.0. Older patch releases may differ; check the build with `containerd --version` / `ctr version`.
+- **Inherited TLS**: containerd built with Go 1.24+ (and a `go.mod` `go` line >= 1.24) offers `X25519MLKEM768` by default when the TLS config leaves `CurvePreferences` unset (Go 1.24 behavior). A code search of github.com/containerd/containerd on 2026-12-05 found no `CurvePreferences` setting. `go.mod` lines (checked 2026-12-25): v2.0.15 1.26.0, v2.3.9 1.26.0, v2.4.4 1.26.3, `main` 1.27.0. Older patch releases may differ; check the build with `containerd --version` / `ctr version`.
 - **Version skew**: Go 1.23 and Go 1.24+ peers share no PQ group, so an older build silently uses classical X25519 (see the `kubernetes` skill).
 - **ocicrypt**: layer encryption wraps keys with RSA/EC (JWE), PKCS#7, or OpenPGP. There is no ML-KEM key-wrapping protocol [UNVERIFIED roadmap]. This is the most quantum-exposed feature, because ciphertext images are stored long-term by design.
 - **Registries**: PQ support depends on each registry's TLS front end (for Amazon ECR, see the `eks` skill).
@@ -61,7 +61,7 @@ sudo tcpdump -i any -w pull.pcap host registry.example.com   # during: crictl pu
 
 ## Sources
 
-- containerd `go.mod` (branches `main`, `release/1.7`, `release/2.1`, `release/2.2`): https://github.com/containerd/containerd/blob/main/go.mod (fetched 2026-12-05)
+- containerd `go.mod` (`main` and tags v2.0.15, v2.3.9, v2.4.4): https://github.com/containerd/containerd/blob/main/go.mod (checked 2026-12-25)
 - containerd registry host configuration: https://github.com/containerd/containerd/blob/main/docs/hosts.md (fetched 2026-12-05)
 - Go 1.24 release notes (`X25519MLKEM768` default): https://go.dev/doc/go1.24 (repo-wide verified fact; not re-fetched)
 - NIST FIPS 203 (ML-KEM): https://csrc.nist.gov/pubs/fips/203/final (standard; not re-fetched in this pass)

@@ -11,9 +11,9 @@ This skill covers Google Kubernetes Engine (GKE), including:
 - Autopilot mode (recommended for most workloads)
 - Standard mode (full control over nodes)
 - Config Sync (GitOps at fleet scale)
-- Policy Controller (OPA/Gatekeeper-based policy enforcement)
-- GKE Enterprise features (multi-cluster, fleet management)
-- Node Auto Provisioning (NAP)
+- Policy Controller (deprecated 2026-11; migration to built-in admission policies)
+- Fleet and multi-cluster features (formerly the GKE Enterprise tier)
+- Node pool auto-creation (node auto-provisioning) and custom ComputeClasses
 - Networking (VPC-native, Dataplane V2/Cilium, Gateway API)
 - Security (Binary Authorization, Workload Identity Federation, GKE Sandbox)
 - Storage (Persistent Disk CSI, Filestore CSI)
@@ -22,13 +22,13 @@ This skill covers Google Kubernetes Engine (GKE), including:
 ## How to Approach Tasks
 
 1. **Classify** the request:
-   - **Architecture** -- Load `references/architecture.md` for Autopilot vs Standard, networking, enterprise features
+   - **Architecture** -- Load `references/architecture.md` for Autopilot vs Standard, networking, fleet features
    - **Mode selection** -- Autopilot vs Standard decision guidance
-   - **GitOps/Policy** -- Config Sync, Policy Controller configuration
+   - **GitOps/Policy** -- Config Sync configuration, admission policy, Policy Controller migration
    - **Multi-cluster** -- Fleet management, MCS, multi-cluster ingress
    - **Troubleshooting** -- Node issues, networking, IAM errors
 
-2. **Identify mode** -- Autopilot or Standard? GKE Enterprise or standalone? Ask if unclear.
+2. **Identify mode** -- Autopilot or Standard? Which release channel and minor version? Fleet member or standalone? Ask if unclear.
 
 3. **Load context** -- Read the reference file for deep technical detail.
 
@@ -36,22 +36,40 @@ This skill covers Google Kubernetes Engine (GKE), including:
 
 5. **Validate** -- Suggest `gcloud container clusters describe`, `kubectl get nodes`, Cloud Monitoring dashboards.
 
+## Versions, Channels and Pricing (as of 2026-12)
+
+Check the [release schedule](https://docs.cloud.google.com/kubernetes-engine/docs/release-schedule) before quoting any of this.
+
+| Minor | End of standard support | End of extended support |
+|-------|------------------------|-------------------------|
+| 1.33 | 2026-08-12 (ended) | 2027-06-12 |
+| 1.34 | 2027-01-25 | 2027-11-25 |
+| 1.35 | 2027-04-11 | 2028-02-11 |
+| 1.36 | 2027-08-09 | 2028-06-09 |
+| 1.37 | 2027-12-22 | 2028-10-22 |
+
+1.32 is in extended support only (until 2027-02-11); 1.31 and older are out of support. Channel defaults on 2026-12-10: Rapid 1.37, Regular 1.36, Stable 1.35.
+
+- Channels: Rapid, Regular (default), Stable, Extended (up to 24 months on a minor). "No channel" is deprecated and is removed on 2027-06-14, when remaining clusters move to Stable.
+- Pricing: $0.10 per cluster-hour management fee; Extended-channel clusters past standard support add $0.50 (total $0.60). $74.40 monthly free-tier credit per billing account (zonal and Autopilot clusters only).
+- SLA: control plane 99.95% (regional, Autopilot), 99.5% (zonal); Autopilot Pods in multiple zones 99.9% (lower figures in some regions, e.g. Stockholm). Not covered: minors offered only in Rapid, or past standard support without the Extended channel.
+
 ## Autopilot vs Standard
 
 | Dimension | Autopilot | Standard |
 |-----------|-----------|---------|
 | Node management | Fully managed by Google | User-managed node pools |
-| Billing | Per pod (CPU/memory/GPU/storage) | Per node (VM cost) |
-| Security | Hardened by default (Restricted PSS) | Configurable |
+| Billing | Per Pod requests (general-purpose) | Per node (VM cost) |
+| Security | Hardened by default (Baseline plus many Restricted constraints) | Configurable |
 | Node SSH | No | Yes |
-| Custom node pools | No | Yes |
-| DaemonSets | Limited (Google-managed only by default) | Full support |
-| Privileged pods | No | Yes |
+| Custom node pools | No (use ComputeClasses) | Yes |
+| DaemonSets | Yes, unprivileged (privileged only for allowlisted partners) | Full support |
+| Privileged pods | No (allowlisted partners excepted) | Yes |
 | Max pods/node | Managed | Configurable |
 | GPU support | Yes (auto-provisioned) | Yes (dedicated node pools) |
 | Cost optimization | Automatic (right-sized pods) | Manual |
 
-**Autopilot is recommended** for most workloads in 2025-2026. Choose Standard when you need: SSH access to nodes, custom node images, privileged containers, specific kernel parameters, or DaemonSets with host access.
+**Autopilot is recommended** for most workloads (as of 2026-12). Choose Standard when you need: SSH access to nodes, a node image other than Container-Optimized OS, privileged containers, specific kernel parameters, or DaemonSets with host access.
 
 ```bash
 # Create Autopilot cluster
@@ -82,15 +100,12 @@ Pods are billed based on their resource requests (not actual usage). Right-sizin
 
 ### Compute Classes
 
-Autopilot supports compute classes for workload-specific hardware:
+Autopilot has built-in compute classes, requested with a node selector (general-purpose is the default and needs none):
 
 ```yaml
-metadata:
-  annotations:
-    cloud.google.com/compute-class: "Scale-Out"    # general, Scale-Out, Balanced, Performance
 spec:
   nodeSelector:
-    cloud.google.com/compute-class: "Scale-Out"
+    cloud.google.com/compute-class: "Scale-Out"    # Balanced, Performance, Scale-Out
 ```
 
 | Class | Best For |
@@ -100,23 +115,37 @@ spec:
 | Balanced | Production, balanced CPU/memory |
 | Performance | CPU-intensive, low-latency |
 
+Custom ComputeClasses (Autopilot and Standard) define an ordered fallback list and can create node pools:
+
+```yaml
+apiVersion: cloud.google.com/v1
+kind: ComputeClass
+metadata:
+  name: batch
+spec:
+  priorities:
+  - machineFamily: n4
+    spot: true
+  - machineFamily: n4
+  nodePoolAutoCreation:
+    enabled: true
+  whenUnsatisfiable: DoNotScaleUp
+```
+
+Select it with `cloud.google.com/compute-class: batch`.
+
 ### Spot Pods (Autopilot)
 
 ```yaml
 spec:
   nodeSelector:
-    cloud.google.com/gke-spot: "true"
-  tolerations:
-  - key: cloud.google.com/gke-spot
-    operator: Equal
-    value: "true"
-    effect: NoSchedule
-  terminationGracePeriodSeconds: 25   # spot pods get 25s notice
+    cloud.google.com/gke-spot: "true"      # GKE adds the matching toleration
+  terminationGracePeriodSeconds: 15        # preemption honors at most 15s
 ```
 
-## GKE Enterprise
+## Fleet Features
 
-GKE Enterprise is a paid tier that adds fleet-wide management capabilities:
+The GKE Enterprise edition was folded into GKE (September 2025): GKE is a single offering with no tiers. Config Sync, Policy Controller, fleets and teams carry no extra charge; hybrid and multi-cloud is billed separately per vCPU. The service mesh is named Cloud Service Mesh.
 
 ### Config Sync
 
@@ -155,36 +184,53 @@ spec:
     branch: main
     dir: config
     auth: ssh
+    secretRef:
+      name: git-creds
 ```
 
 **Config Sync features**:
 - Drift detection and auto-remediation
-- Hierarchical config (cluster-level + namespace-level)
-- OCI artifact support (sync from OCI registries, not just Git)
+- Root (cluster-wide) and namespace-scoped syncs
+- Sources: `git`, `oci`, or `helm` (`sourceType`)
+- Set `sourceFormat: unstructured` on RootSync; the default is `hierarchy`
 - Multi-cluster: same RootSync deployed to all fleet clusters
 
-### Policy Controller
+### Policy Controller (deprecated)
 
-OPA/Gatekeeper-based policy enforcement:
+Policy Controller was deprecated on 2026-11-12, reaches end of support on 2027-12-31, and blocks upgrades to GKE 1.39+ while installed. Do not deploy it on new clusters. Uninstalling deletes its CRDs and every constraint, so back them up first.
+
+| Policy type | Replacement |
+|-------------|-------------|
+| Single-resource validation | ValidatingAdmissionPolicy (GKE 1.30+) |
+| Pod security bundles | Pod Security Admission |
+| Referential, Rego, or audit of existing objects | Self-managed OPA Gatekeeper (not supported by Google) |
+| Mutation | MutatingAdmissionPolicy (GKE 1.36+) or Gatekeeper |
 
 ```yaml
-# Constraint: require labels
-apiVersion: constraints.gatekeeper.sh/v1beta1
-kind: K8sRequiredLabels
+apiVersion: admissionregistration.k8s.io/v1
+kind: ValidatingAdmissionPolicy
 metadata:
   name: require-team-label
 spec:
-  match:
-    kinds:
+  failurePolicy: Fail
+  matchConstraints:
+    resourceRules:
     - apiGroups: [""]
-      kinds: ["Namespace"]
-  parameters:
-    labels:
-    - key: team
-    - key: cost-center
+      apiVersions: ["v1"]
+      operations: ["CREATE", "UPDATE"]
+      resources: ["namespaces"]
+  validations:
+  - expression: "has(object.metadata.labels) && 'team' in object.metadata.labels"
+    message: "namespaces need a team label"
+---
+apiVersion: admissionregistration.k8s.io/v1
+kind: ValidatingAdmissionPolicyBinding
+metadata:
+  name: require-team-label
+spec:
+  policyName: require-team-label
+  validationActions: ["Deny"]
 ```
-
-**Policy bundles**: pre-built policy libraries (CIS Benchmark, Pod Security Standards, Cost management).
 
 ### Multi-Cluster
 
@@ -193,11 +239,11 @@ spec:
 | Fleet | Logical grouping of clusters for centralized management |
 | Multi-Cluster Services (MCS) | Export services across clusters with unified DNS |
 | Multi-Cluster Ingress (MCI) | Global L7 load balancing across regional clusters |
-| Fleet RBAC | Centralized role-based access across all fleet clusters |
+| Team scopes | Group fleet clusters and namespaces per application team |
 
 ```yaml
 # Export a service to the fleet
-apiVersion: networking.gke.io/v1
+apiVersion: net.gke.io/v1
 kind: ServiceExport
 metadata:
   name: myapp
@@ -206,29 +252,29 @@ metadata:
 
 Other clusters in the fleet can access this service via `myapp.production.svc.clusterset.local`.
 
-## Node Auto Provisioning (NAP)
+## Node Pool Auto-Creation (Node Auto-Provisioning)
 
-GKE's auto-provisioning creates new node pools automatically when no existing pool satisfies pending pod requirements:
+GKE creates node pools when no existing pool satisfies pending Pods. Enable it per ComputeClass (`nodePoolAutoCreation`) or cluster-wide with limits:
 
 ```bash
 gcloud container clusters update prod-cluster \
+  --location=us-central1 \
   --enable-autoprovisioning \
   --min-cpu=1 --max-cpu=100 \
-  --min-memory=1 --max-memory=400 \
-  --autoprovisioning-scopes=https://www.googleapis.com/auth/cloud-platform
+  --min-memory=1 --max-memory=400
 ```
 
-NAP creates ephemeral node pools optimized for the specific workload. Unlike Karpenter, NAP uses Cluster Autoscaler under the hood and creates node pools (not individual nodes).
+Unlike Karpenter, it works through Cluster Autoscaler and creates node pools (not individual nodes).
 
 ## Networking
 
 ### Dataplane V2 (Cilium)
 
-GKE's default network dataplane uses Cilium/eBPF:
+Dataplane V2 uses Cilium/eBPF. It is on by default for new Autopilot clusters; on Standard, request it at cluster creation (existing clusters cannot be converted):
 - eBPF-based service load balancing (replaces kube-proxy)
 - Native NetworkPolicy enforcement
 - Built-in network policy logging
-- FQDN-based NetworkPolicy support
+- FQDN network policies (`--enable-fqdn-network-policy`)
 
 ```bash
 gcloud container clusters create prod-cluster \
@@ -256,7 +302,7 @@ spec:
       - name: my-cert
 ```
 
-GatewayClasses: `gke-l7-global-external-managed` (Global External), `gke-l7-regional-external-managed` (Regional External), `gke-l7-rilb` (Internal).
+GatewayClasses: `gke-l7-global-external-managed` (Global External), `gke-l7-regional-external-managed` (Regional External), `gke-l7-rilb` (Internal), `gke-l7-gxlb` (classic). Multi-cluster variants end in `-mc`.
 
 ## Security
 
@@ -310,7 +356,7 @@ Only allows images signed by trusted attestors. Prevents deploying unscanned or 
 Cite and fetch only these domains for GKE; anything else needs owner vetting.
 - Vendor: Google Cloud (Google Kubernetes Engine), plus the Kubernetes project for upstream components
 - Domains: `cloud.google.com`, `docs.cloud.google.com`, `kubernetes.io`, `github.com/kubernetes`
-- Key pages: https://docs.cloud.google.com/kubernetes-engine/docs/concepts/control-plane-security, https://docs.cloud.google.com/kubernetes-engine/docs/how-to/encrypting-secrets, https://docs.cloud.google.com/docs/security/encryption-in-transit
+- Key pages: https://docs.cloud.google.com/kubernetes-engine/docs/release-schedule, https://docs.cloud.google.com/kubernetes-engine/docs/deprecations, https://cloud.google.com/kubernetes-engine/pricing, https://cloud.google.com/kubernetes-engine/sla, https://docs.cloud.google.com/kubernetes-engine/docs/concepts/control-plane-security, https://docs.cloud.google.com/kubernetes-engine/docs/how-to/encrypting-secrets, https://docs.cloud.google.com/docs/security/encryption-in-transit
 
 ## Post-Quantum Cryptography (PQC)
 
@@ -324,5 +370,5 @@ Read `references/encryption.md` for storage and transport encryption, PQ status,
 
 ## Reference Files
 
-- `references/architecture.md` -- Autopilot internals, Standard mode details, Config Sync architecture, Policy Controller deep dive, multi-cluster networking, storage, security model. Read for architecture and design questions.
+- `references/architecture.md` -- Autopilot internals, Standard mode details, Config Sync architecture, Policy Controller migration, multi-cluster networking, storage, security model. Read for architecture and design questions.
 - `references/encryption.md` -- Storage and transport encryption baseline, PQ status, actions, vendor sources. Read for encryption-at-rest, TLS/mTLS, or quantum-safe questions.

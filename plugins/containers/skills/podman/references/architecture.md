@@ -42,25 +42,25 @@ conmon is a minimal C program (~1 MB) that:
 | Aspect | crun | runc |
 |---|---|---|
 | Language | C | Go |
-| Startup time | ~50ms | ~500ms |
-| Memory usage | ~1 MB | ~10 MB |
-| cgroup v2 | First-class | Supported |
+| Speed | Faster (about half the time in crun's 100-run `/bin/true` benchmark) | Slower |
+| Memory footprint | Much lower | Higher |
+| cgroup v2 | Supported | Supported |
 | User namespace | Full support | Full support |
 | Default in | Podman, CRI-O | Docker, containerd |
 | OCI compliant | Yes | Yes (reference implementation) |
 
-crun is the default runtime for Podman because of its significantly faster container startup and lower resource usage.
+Most distributions ship Podman with crun as the runtime because it starts faster and uses less memory.
 
 ## Networking: Netavark + Aardvark-DNS
 
 ### Netavark Architecture
 
-Netavark replaced CNI plugins in Podman 4.0. It is a Rust-based network stack purpose-built for Podman:
+Netavark is a Rust-based network stack purpose-built for Podman. It arrived in 4.0 and is the only backend since 6.0 (CNI removed):
 
 ```
 podman --> Netavark (network setup)
              |-- Creates bridge networks (Linux bridge + veth pairs)
-             |-- Configures iptables/nftables rules for port mapping
+             |-- Configures nftables (or firewalld) rules for port mapping; iptables removed in 6.0
              |-- Manages macvlan/ipvlan networks
              |-- Handles firewall rules per container
              |
@@ -92,7 +92,7 @@ podman network create -d macvlan \
 
 ### Rootless Networking
 
-In rootless mode, Podman cannot modify host iptables or create veth pairs directly. It uses pasta (or legacy slirp4netns):
+In rootless mode, Podman cannot modify the host firewall or create host veth pairs. It uses pasta (slirp4netns exists only on 5.x and older):
 
 ```
 Rootless: podman --> pasta --> container network namespace
@@ -101,9 +101,11 @@ Rootless: podman --> pasta --> container network namespace
                   using unprivileged network namespace operations
 ```
 
-**pasta** (Podman 5.x+ default): Uses Linux network namespaces for better performance than slirp4netns. Supports TCP, UDP, and ICMP passthrough.
+**pasta** (default since 5.0): connects the container network namespace to the host without privileges.
 
-**slirp4netns** (legacy): Userspace TCP/IP stack. Higher latency, but works on older kernels.
+**Rootless bridge networks** forward ports with `rootlessport` by default, which does not preserve client source IPs. `rootless_port_forwarder="pasta"` under `[network]` preserves them (experimental as of 2026-12, needs a passt build that ships `pesto`).
+
+Since 6.0, network isolation between bridge networks is on by default.
 
 ## Storage Architecture
 
@@ -132,8 +134,8 @@ Directory structure:
 
 | Driver | Mechanism | Notes |
 |---|---|---|
-| overlay | OverlayFS (kernel) | Default; requires kernel 4.0+ |
-| fuse-overlayfs | FUSE OverlayFS | Required for rootless on kernel < 5.11 |
+| overlay | OverlayFS (kernel) | Default; native rootless needs kernel 5.12.9+ |
+| overlay + fuse-overlayfs | FUSE mount program | Rootless on older kernels |
 | btrfs | Btrfs subvolumes | Native CoW |
 | zfs | ZFS datasets | Enterprise features |
 | vfs | Simple copy | No CoW, slow, works everywhere |
@@ -156,7 +158,7 @@ mountopt = "nodev,metacopy=on"
 
 ## containers.conf Configuration
 
-Global Podman configuration:
+Global Podman configuration. 6.0 rewrote config-file parsing: a user `containers.conf`, `storage.conf` or `registries.conf` replaces the `/etc` and `/usr/share` main file, while `*.conf.d/` drop-ins still layer on top. Put partial overrides in drop-ins.
 
 ```toml
 # /etc/containers/containers.conf (system)
@@ -166,11 +168,11 @@ Global Podman configuration:
 default_capabilities = [
   "CHOWN", "DAC_OVERRIDE", "FOWNER", "FSETID",
   "KILL", "NET_BIND_SERVICE", "SETFCAP", "SETGID",
-  "SETPCAP", "SETUID"
+  "SETPCAP", "SETUID", "SYS_CHROOT"
 ]
 log_driver = "k8s-file"          # or journald
 pids_limit = 2048
-userns = "host"                   # or "auto" for rootless
+userns = "host"                   # or "auto"
 ipcns = "private"
 seccomp_profile = "/usr/share/containers/seccomp.json"
 
@@ -180,7 +182,7 @@ cgroup_manager = "systemd"        # or "cgroupfs"
 events_logger = "journald"
 
 [network]
-network_backend = "netavark"      # or "cni" (legacy)
+network_backend = "netavark"      # the only value since 6.0
 dns_bind_port = 53
 ```
 
@@ -217,19 +219,20 @@ On macOS and Windows, containers require a Linux kernel. Podman runs a lightweig
 
 ```
 macOS/Windows:
-  podman CLI --> gRPC API --> podman machine VM (Fedora CoreOS)
-                                |
-                                podman (inside VM) --> crun --> containers
+  podman CLI --> REST API over SSH --> podman machine VM
+                                        |
+                                        podman (inside VM) --> OCI runtime --> containers
 ```
 
-### VM Backends
+### VM Providers (6.x)
 
-| Platform | Backend | Notes |
+| Platform | Providers | Notes |
 |---|---|---|
-| macOS (M-series) | Apple Virtualization.framework | Default since Podman 5.x, supports VirtioFS |
-| macOS (Intel) | QEMU | Legacy backend |
-| macOS (M3+) | VZ with nested virtualization | Podman 5.6+, enables running VMs inside containers |
-| Windows | WSL2 | Windows Subsystem for Linux 2 |
+| macOS (Apple silicon) | `libkrun` (default), `applehv` | Intel Macs unsupported since 6.0; nested virtualization on by default with `libkrun`, M3+, macOS 15+ (5.6+) |
+| Windows 11 | `wsl` (default), `hyperv` | Windows 10 unsupported since 6.0; WSL 2.5.1+ for 6.2 |
+| Linux | `qemu` | virtiofs host mounts (needs `virtiofsd`) |
+
+On 6.0+, `podman machine init --provider <name>` picks the provider per machine, and every `machine` command sees machines from all providers. On 5.x, macOS defaults to `applehv`.
 
 ### Machine Management
 
@@ -241,13 +244,15 @@ podman machine ssh                    # SSH into the VM
 podman machine set --rootful          # enable rootful access
 podman machine ls
 podman machine inspect
+podman machine restart                # 6.1+
+podman machine os update              # 6.0+, not for the wsl provider
 ```
 
 ### Volume Mounts
 
-Volumes between host and VM use VirtioFS (macOS VZ) or 9p filesystem (QEMU/WSL2):
+Host directories are shared into the VM (set at creation with `podman machine init -v host:vm`):
 ```bash
-# Host paths are automatically available inside the VM
+# Default shared paths (e.g. /Users on macOS) are available inside the VM
 podman run -v /Users/myuser/data:/data myimage
 ```
 
@@ -266,9 +271,9 @@ systemctl enable --now podman.socket
 
 # Query API
 curl --unix-socket $XDG_RUNTIME_DIR/podman/podman.sock \
-  http://localhost/v5.0.0/libpod/containers/json
+  http://localhost/v6.0.0/libpod/containers/json
 ```
 
 The API has two endpoint namespaces:
-- `/v5.0.0/libpod/` -- Podman-native endpoints (pods, Quadlet, etc.)
-- `/v5.0.0/` -- Docker-compatible endpoints (containers, images, networks)
+- `/v6.0.0/libpod/` -- Podman-native endpoints (pods, Quadlet, etc.); the version tracks the Podman release, minimum 4.0.0
+- `/v1.44/` -- Docker-compatible endpoints (compat API 1.44 as of 6.2)

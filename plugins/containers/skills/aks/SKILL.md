@@ -10,8 +10,8 @@ This skill covers Azure Kubernetes Service (AKS), including:
 
 - AKS managed control plane (free and paid tiers, SLA)
 - Node pools (system vs user, VM sizes, autoscaling, taints)
-- AKS Automatic (fully managed, GA since 2026)
-- Node Auto Provisioning (Karpenter on AKS, GA 2026)
+- AKS Automatic (preconfigured, Azure-operated clusters)
+- Node Auto Provisioning (Karpenter on AKS)
 - Networking (Azure CNI, kubenet, Azure CNI Overlay, Cilium-powered CNI)
 - Workload Identity (replacing AAD Pod Identity)
 - AKS add-ons (monitoring, policy, Istio, secrets CSI, Defender)
@@ -39,10 +39,23 @@ This skill covers Azure Kubernetes Service (AKS), including:
 ## AKS Control Plane
 
 - Managed by Azure: API server and etcd run in Azure-managed infrastructure
-- **Free tier**: no SLA, no uptime guarantee (dev/test only)
-- **Standard tier**: 99.95% SLA (or 99.99% with Availability Zones), Cluster Autoscaler, multiple node pools
-- **Premium tier**: Standard + long-term support (LTS), Microsoft-backed patch SLA
+- **Free tier**: all features, no financially backed SLA, up to 1,000 nodes; recommended for dev/test under 10 nodes
+- **Standard tier**: API server SLA of 99.95% with Availability Zones, 99.9% without; up to 5,000 nodes
+- **Premium tier**: Standard plus Long-Term Support (LTS). Enable both together: `--tier premium --k8s-support-plan AKSLongTermSupport`
 - Upgrade: one minor version at a time; automatic upgrades available (patch, stable, rapid, node image channels)
+
+### Kubernetes Versions (as of 2026-12)
+
+| Version | AKS GA | End of community support | End of LTS (Premium) |
+|---|---|---|---|
+| 1.37 (latest) | Oct 2026 | Oct 2027 | Oct 2028 |
+| 1.36 (default) | Jun 2026 | Jun 2027 | Jun 2028 |
+| 1.35 | Mar 2026 | Mar 2027 | Mar 2028 |
+| 1.34 | Nov 2025 | Nov 2026 (ended) | Nov 2027 |
+| 1.33 | Jun 2025 | Jul 2026 (ended) | Jul 2027 |
+| 1.32 | Apr 2025 | Mar 2026 (ended) | Mar 2027 |
+
+Community support covers the latest three minors (N-2). N-3 gets platform support only. From 2027-06-01, AKS upgrades clusters that stay unsupported past a 60-day grace period, ignoring maintenance windows. Check regional availability with `az aks get-versions --location <region> -o table`.
 
 ```bash
 # Create AKS cluster
@@ -99,7 +112,7 @@ az aks nodepool add \
   --resource-group myRG \
   --cluster-name myAKS \
   --name gpu \
-  --node-vm-size Standard_NC6s_v3 \
+  --node-vm-size Standard_NC4as_T4_v3 \
   --node-count 1 \
   --node-taints sku=gpu:NoSchedule \
   --labels workload=gpu
@@ -120,52 +133,58 @@ az aks nodepool add \
 
 ## AKS Automatic
 
-GA since 2026. Removes infrastructure decisions -- Azure manages node pools, autoscaling, OS patching, and security hardening automatically. Comparable to GKE Autopilot.
+Removes most infrastructure decisions: Azure manages system node pools, node provisioning, upgrades, and security defaults. Comparable to GKE Autopilot. Runs in the Standard tier with an API server uptime SLA and a pod readiness SLA (99.9% of qualifying operations within 5 minutes).
 
 ```bash
+# Azure CLI 2.86.0+
 az aks create \
   --resource-group myRG \
   --name myAKS-auto \
-  --sku automatic
+  --sku automatic \
+  --enable-hosted-system
 ```
 
 **What AKS Automatic manages**:
-- Node pool creation and sizing based on workload requirements
-- OS patching and security updates
-- Default security hardening (Pod Security Standards enforced)
-- Network policy enforcement
-- Built-in monitoring and logging
+- Node pools through Node Auto Provisioning; system components on managed system node pools
+- HPA, KEDA, and VPA enabled
+- Upgrades on the `stable` channel plus node image upgrades; upgrades stop when deprecated API usage is detected
+- Deployment Safeguards and baseline Pod Security Standards in enforce mode
+- Azure RBAC for authorization, Workload ID, image cleaner, API server VNet integration
+- On 1.36+, new clusters use Gateway API through the application routing add-on instead of managed NGINX
 
 **When NOT to use AKS Automatic**:
-- Custom node configurations needed (kernel tuning, custom kubelet settings)
-- Specific VM SKUs required (GPU, high-memory, confidential computing)
-- Windows containers
-- Need for SSH access to nodes
+- You need to change a preconfigured setting (for example, relax enforced safeguards cluster-wide)
+- Windows containers in production (NAP Windows support is preview)
+- Need for SSH access to system nodes or control over system components
 
 ## Node Auto Provisioning (NAP)
 
-Karpenter-based node provisioning for AKS (GA early 2026):
+Karpenter-based node provisioning for AKS:
 
 ```bash
-az aks update --resource-group myRG --name myAKS --enable-node-auto-provisioning
+az aks update --resource-group myRG --name myAKS --node-provisioning-mode Auto
 ```
 
-NAP dynamically creates nodes matching pending pod requirements, similar to Karpenter on EKS. Selects optimal VM sizes and consolidates underutilized nodes.
+NAP creates nodes matching pending pod requirements, selects VM sizes, and consolidates underutilized nodes. It is configured with Karpenter `NodePool` and Azure `AKSNodeClass` resources. Needs Azure CLI 2.76.0+.
+
+Limits (as of 2026-12): Windows node pools and dual-stack are preview, no service principals, no cluster stop, outbound type cannot change after creation. Prefer Azure CNI Overlay with Cilium.
 
 ## Networking
 
 ### CNI Options
 
-| CNI | Pod IP Source | Performance | Use Case |
-|-----|-------------|-------------|----------|
-| kubenet | Non-VNet IPs (NAT) | Lower (NAT overhead) | Simple, IP conservation |
-| Azure CNI | VNet IPs per pod | High (direct routing) | VNet integration needed |
-| Azure CNI Overlay | Overlay IPs, node VNet IPs | High | Scale + VNet integration |
-| Azure CNI + Cilium | eBPF dataplane | Highest | Best performance + observability |
+| CNI | Pod IP Source | Status | Use Case |
+|-----|-------------|--------|----------|
+| Azure CNI Overlay | Overlay CIDR; nodes use VNet IPs | Recommended | Most clusters |
+| Azure CNI Pod Subnet | VNet IPs from a pod subnet | Recommended | Pods must be directly reachable in the VNet |
+| Azure CNI Node Subnet | VNet IPs from the node subnet | Legacy | Existing clusters |
+| kubenet | Non-VNet IPs (NAT, route tables) | **Retires 2028-03-31** | Migrate to Overlay |
 
-**Azure CNI Overlay** (recommended for most new clusters): pods get IPs from a private overlay CIDR (e.g., 10.244.0.0/16), nodes get VNet IPs. Eliminates IP exhaustion issues while maintaining VNet integration for node-level communication.
+Cilium is a dataplane (`--network-dataplane cilium`), not a separate IPAM mode.
 
-**Azure CNI powered by Cilium**: eBPF-based dataplane for service load balancing, NetworkPolicy enforcement, and observability (Hubble). Replaces kube-proxy.
+**Azure CNI Overlay**: pods get IPs from a private overlay CIDR (e.g., 10.244.0.0/16), nodes get VNet IPs. Eliminates IP exhaustion issues while maintaining VNet integration for node-level communication.
+
+**Azure CNI powered by Cilium**: eBPF-based dataplane for service load balancing and NetworkPolicy enforcement. Replaces kube-proxy. FQDN filtering, L7 policies, and container network observability need Advanced Container Networking Services (ACNS). On 1.37+ (Cilium 1.20), Kafka-aware policies are no longer enforced.
 
 ```bash
 az aks create \
@@ -180,10 +199,13 @@ az aks create \
 
 | Option | Type | Managed By |
 |--------|------|-----------|
-| Application Gateway Ingress Controller (AGIC) | L7 | Azure (add-on) |
-| NGINX Ingress | L7 | Self-managed |
-| Azure Service Mesh (Istio) | L7 + mTLS | Azure (add-on) |
+| Application routing add-on, Gateway API | L7 | Azure (add-on) |
+| Application Gateway for Containers | L7 | Azure |
+| Istio service mesh add-on (Gateway API ingress) | L7 + mTLS | Azure (add-on) |
+| Application routing add-on, managed NGINX | L7 | Security patches ended Nov 2026; migrate |
 | Internal Load Balancer | L4 | Azure (annotation) |
+
+Never build new ingress on ingress-nginx: upstream maintenance ended March 2026. Basic Load Balancer retired on 2025-09-30; use Standard.
 
 ```yaml
 # Internal load balancer annotation
@@ -198,7 +220,7 @@ spec:
 
 ## Workload Identity
 
-Replaces the deprecated AAD Pod Identity. Federated credentials between Azure AD and Kubernetes ServiceAccounts:
+Microsoft Entra Workload ID replaces pod-managed identity (deprecated 2022; add-on support ended September 2025). Federated credentials between Microsoft Entra ID and Kubernetes ServiceAccounts. When one managed identity must serve many clusters and hits federated credential limits, use identity bindings.
 
 ```yaml
 apiVersion: v1
@@ -234,11 +256,27 @@ az identity federated-credential create \
 |--------|---------|
 | Azure Monitor (Container Insights) | Metrics, logs, Live View |
 | Azure Policy | OPA/Gatekeeper-based policy enforcement |
-| Istio Service Mesh | mTLS, traffic management |
+| Istio Service Mesh | mTLS, traffic management (revisions up to `asm-1-31` as of 2026-12) |
 | Secrets Store CSI (Key Vault) | Mount Key Vault secrets as volumes |
 | Defender for Containers | Runtime threat detection |
 | Blob CSI Driver | Azure Blob storage volumes |
-| Web App Routing | Managed NGINX ingress + cert management |
+| Application routing | Managed Gateway API (or legacy NGINX) ingress |
+
+## Node OS and Retirements (as of 2026-12)
+
+| Item | Status |
+|---|---|
+| Azure Linux 3.0; Azure Container Linux (1.34+) | Supported |
+| Azure Linux 2.0 | Support ended 2025-11-30; node images removed from 2026-03-31 |
+| Ubuntu 24.04 | Supported; `Ubuntu` SKU moves to 26.04 at 1.38 (26.04 is preview) |
+| Ubuntu 22.04 | Support ends 2027-06-30 |
+| Windows Server 2025 | Default for new Windows pools on 1.37+ |
+| Windows Server 2022 | Retires 2028-06-30; not supported on 1.37+ |
+| Windows Server 2019 | Retired 2026-03-01 |
+
+## Deployment Safeguards
+
+Policy-based guardrails that warn on or enforce Kubernetes best practices; enforce mode also mutates some workloads (for example, adds default resource requests). Enforced on AKS Automatic.
 
 ## Common Patterns
 

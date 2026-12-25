@@ -6,7 +6,7 @@ license: MIT
 
 # Docker Engine
 
-This skill covers Docker Engine across all supported versions (25.0 through 29.x), including:
+This skill covers Docker Engine 25.0 through 29.x (latest: 29.10.2, released 2026-12-10, as of 2026-12), including:
 
 - Docker daemon (`dockerd`) and its delegation to containerd and runc
 - BuildKit build engine, multi-stage builds, cache optimization, multi-platform builds
@@ -18,7 +18,7 @@ This skill covers Docker Engine across all supported versions (25.0 through 29.x
 - Docker Scout vulnerability scanning and SBOM generation
 - Registry interaction (Docker Hub, private registries, Harbor)
 
-When a question is version-specific, read the matching file in the Version-specific guidance section below. When the version is unknown, provide guidance based on the latest stable release (29.x).
+When a question is version-specific, read the matching file in the Version-specific guidance section below. When the version is unknown, provide guidance based on the latest stable release (29.x). Docker Compose is at 5.8.1, Buildx at 0.39.1, and BuildKit at 0.35.2 (as of 2026-12).
 
 ## How to Approach Tasks
 
@@ -29,7 +29,7 @@ When a question is version-specific, read the matching file in the Version-speci
    - **Compose** -- Apply Compose v2 patterns, profiles, watch mode, depends_on conditions
    - **Security** -- Apply rootless, seccomp, capabilities, image scanning guidance
 
-2. **Identify version** -- Determine Docker Engine version. Key boundaries: v25 (BuildKit default), v28 (nftables experimental), v29 (containerd image store default). If unclear, ask.
+2. **Identify version** -- Determine Docker Engine version. Key boundaries: v23 (BuildKit default), v25 (devicemapper removed), v29 (containerd image store default on fresh installs, experimental nftables, Content Trust removed from the CLI). If unclear, ask.
 
 3. **Load context** -- Read the relevant reference file below.
 
@@ -53,15 +53,15 @@ The daemon listens on a Unix socket (`/var/run/docker.sock`), TCP socket, or nam
 - Volume and network management
 - Plugin system (storage, network, authorization plugins)
 
-The daemon delegates all container execution to containerd. As of Docker Engine v29, the daemon no longer manages its own image store -- that responsibility moved to containerd's content store.
+The daemon delegates all container execution to containerd. On fresh installs of Docker Engine 29+, image storage also lives in containerd's content store and snapshotters; upgraded hosts keep the classic graph driver until you enable the containerd image store.
 
 ### containerd Integration
 
-Docker Engine bundles containerd as its execution backend:
+Docker Engine uses containerd as its execution backend:
 - Image pull, push, and storage (content-addressable store)
 - Container execution and supervision via shims
 - containerd namespaces isolate Docker ("moby" namespace) from other clients
-- Docker Engine v29 ships containerd 2.2.2 with config version 3
+- deb/rpm installs use the separate `containerd.io` package; the 29.10.2 static binaries ship containerd 2.4.3 and runc 1.5.3
 
 ### runc and Shims
 
@@ -78,7 +78,7 @@ The primary mechanism for minimal production images:
 
 ```dockerfile
 # Build stage
-FROM golang:1.23-alpine AS builder
+FROM golang:1.27-alpine AS builder
 WORKDIR /app
 COPY go.mod go.sum ./
 RUN go mod download
@@ -189,7 +189,7 @@ target "api" {
 
 ## Docker Compose v2
 
-Compose v2 is a Go rewrite integrated as a Docker CLI plugin (`docker compose`). Legacy Python `docker-compose` (v1) is EOL. Compose Specification v5.0.0 (Dec 2025) removed the internal builder in favor of Docker Bake.
+Compose is a Go CLI plugin (`docker compose`). Legacy Python `docker-compose` (v1) is EOL. Releases jumped from v2 to v5 (5.0.0, Dec 2025) to avoid confusion with the old "v2"/"v3" file formats; v5 adds an official Go SDK and drops the internal BuildKit builder in favor of Bake. Current: 5.8.1 (as of 2026-12). The Compose file's top-level `version` element is obsolete; omit it.
 
 ### Key Features
 
@@ -244,7 +244,7 @@ Custom bridges provide automatic DNS resolution between containers by name.
 
 ### nftables (Docker Engine v29)
 
-Experimental support for generating nftables rules directly instead of routing through iptables-nft translation. Requires `"experimental": true` in daemon.json.
+Experimental backend that creates nftables rules directly instead of iptables rules. Enable with `"firewall-backend": "nftables"` in daemon.json (or `--firewall-backend=nftables`). Docker does not enable IP forwarding in this mode, and there is no `DOCKER-USER` chain. Swarm support arrived, still experimental, in 29.10.0.
 
 ## Storage
 
@@ -256,16 +256,17 @@ Experimental support for generating nftables rules directly instead of routing t
 
 ### Storage Drivers (Docker Engine v29)
 
-| Driver | Status | Notes |
+| Backend | Status | Notes |
 |---|---|---|
-| overlay2 | Default | Requires ftype=1 on XFS |
-| fuse-overlayfs | Supported | Required for rootless on older kernels |
-| btrfs | Supported | Native snapshotting |
-| zfs | Supported | Enterprise features |
-| devicemapper | Removed (v29) | Migrate to overlay2 |
-| aufs | Removed (v29) | Migrate to overlay2 |
+| containerd snapshotter (overlayfs) | Default on fresh 29+ installs | Multi-platform images and attestations; not available with `userns-remap` |
+| overlay2 | Classic driver, kept on upgraded hosts | Requires ftype=1 on XFS |
+| fuse-overlayfs | Supported | Rootless on kernels older than 5.11 |
+| btrfs, zfs | Supported | Need a matching backing filesystem |
+| vfs | Testing only | No copy-on-write |
+| overlay, aufs | Removed (24.0) | Migrate to overlay2 before upgrading |
+| devicemapper | Removed (25.0) | Migrate to overlay2 before upgrading |
 
-With the containerd image store (default in v29), storage is managed by containerd's overlayfs snapshotter.
+The containerd image store uses more disk than the classic drivers (it keeps compressed and unpacked layers), and its data lives in containerd's data directory, not Docker's `data-root`.
 
 ## Security
 
@@ -278,7 +279,7 @@ dockerd-rootless-setuptool.sh install
 export DOCKER_HOST=unix://$XDG_RUNTIME_DIR/docker.sock
 ```
 
-Limitations: no macvlan/ipvlan, no AppArmor by default, ports < 1024 require `net.ipv4.ip_unprivileged_port_start=0`.
+Limitations: no AppArmor, checkpoint, overlay networks, or SCTP port publishing; cgroup limits need cgroup v2 with systemd; publishing ports < 1024 needs `net.ipv4.ip_unprivileged_port_start=0` or `CAP_NET_BIND_SERVICE` on `rootlesskit`.
 
 ### Runtime Security Controls
 
@@ -309,8 +310,8 @@ docker scout recommendations myimage      # Upgrade suggestions
 | Feature | Docker Desktop | Docker Engine (Linux) |
 |---|---|---|
 | Platform | macOS, Windows, Linux | Linux only |
-| License | Paid for large orgs (>250 employees / >$10M revenue) | Apache 2.0 (free) |
-| VM isolation | HyperKit/WSL2/Virtualization.framework | Native (no VM) |
+| License | Paid subscription for commercial use at companies with more than 250 employees or more than $10M annual revenue | Apache 2.0 (free) |
+| VM isolation | Docker VMM, Apple Virtualization framework, WSL 2/Hyper-V (HyperKit deprecated) | Native (no VM) |
 | GUI | Yes (dashboard, extensions) | No |
 | Kubernetes | Built-in (optional) | No |
 
@@ -333,11 +334,11 @@ Cite and fetch only these domains for Docker; anything else needs owner vetting.
 
 ## Post-Quantum Cryptography (PQC)
 
-As of 2026-12, Docker CE has no PQC setting or statement. Daemon API, registry, and Swarm TLS inherit Go `crypto/tls`, which in Go 1.24+ builds offers hybrid `X25519MLKEM768` in TLS 1.3 by default. Mirantis Container Runtime 29.6.1+ adds `CC_PQC_TLS_MODE` (`migrate`/`strict`/`off`) with FIPS-mode hybrids. Image signatures (DCT, cosign) remain classical.
+As of 2026-12, Docker CE has no PQC setting. TLS comes from Go `crypto/tls`: Engine 29.x daemons (Go module `go` line >= 1.24) offer hybrid `X25519MLKEM768` in TLS 1.3 by default, and the Docker CLI does so from 29.10.2. Mirantis Container Runtime 29.6.1+ adds `CC_PQC_TLS_MODE` (`migrate`/`strict`/`off`) with FIPS-mode hybrids. Image signatures (cosign, Notation) remain classical.
 
-- Always check `docker version` Go versions (1.24+) and verify registries and the daemon endpoint with OpenSSL 3.5+ `s_client -groups X25519MLKEM768`. Why: the far end (registry, proxy) must also support ML-KEM.
+- Always run CLI and Engine 29.10.2+ (a Go 1.24+ version in `docker version` alone does not prove the CLI offers hybrid) and verify registries and the daemon endpoint with OpenSSL 3.5+ `s_client -groups X25519MLKEM768`. Why: the far end (registry, proxy) must also support ML-KEM.
 - Never expose the daemon on `tcp://2375`. Prefer `ssh://` contexts or mTLS on 2376.
-- Always sign with KMS-backed cosign/Notation keys rather than new Docker Content Trust setups. Why: algorithm agility is needed for a later ML-DSA move.
+- Always sign with KMS-backed cosign/Notation keys. Docker Content Trust is retired: removed from the CLI in 29.0, and `notary.docker.io` shut down on 2026-12-08. Why: algorithm agility is needed for a later ML-DSA move.
 
 Read `references/encryption.md` for storage and transport encryption, PQ status, actions and sources. Read `references/pqc-security.md` for the exposure inventory, MCR settings, verification, and interim hardening.
 
@@ -345,13 +346,14 @@ Read `references/encryption.md` for storage and transport encryption, PQ status,
 
 | Version | Reference | What's version-specific |
 |---|---|---|
-| 29.x | `references/versions/29.md` | containerd image store default, nftables, API minimum 1.44 |
+| 29.x (29.10.2 current) | `references/versions/29.md` | containerd image store default, nftables, API minimum 1.40 (1.44 in 29.0-29.2), Content Trust removal, per-minor changes |
 
 ## Reference Files
 
 Read these for implementation depth:
 
 - `references/architecture.md` -- Daemon/containerd/runc internals, BuildKit, networking drivers, storage drivers. Read for "how does X work" questions.
+- `references/versions/29.md` -- 29.x release timeline, breaking changes, upgrade steps. Read for upgrades.
 - `references/diagnostics.md` -- docker logs, inspect, stats, events, system df, troubleshooting workflows. Read when troubleshooting.
 - `references/best-practices.md` -- Dockerfile patterns, multi-stage builds, security hardening, Compose patterns, image optimization. Read for design questions.
 - `references/pqc-security.md` -- Post-quantum TLS inheritance (Go), Mirantis MCR `CC_PQC_TLS_MODE`, registry/daemon verification, signing gaps. Read for PQC/quantum-safe questions.

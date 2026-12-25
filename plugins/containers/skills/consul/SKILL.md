@@ -17,6 +17,22 @@ This skill covers Consul Connect, HashiCorp Consul's service mesh capability. Co
 - Vault integration for CA and secrets management
 - Kubernetes Helm deployment and CRD-based configuration
 
+## Releases, License, and Support (as of 2026-12)
+
+| Line | Status | Envoy | Kubernetes (consul-k8s) |
+|---|---|---|---|
+| 2.1 (latest: 2.1.1) | Current; 2.1.0 released 2026-10-21 | 1.39, 1.38, 1.37 | 1.32-1.37 (2.1.x) |
+| 2.0 (latest: 2.0.4) | Enterprise: in support | 1.38, 1.37, 1.35 | 1.30-1.35 (2.0.x) |
+| 1.22 | Planned end of support 2026-10-31 (passed) | 1.35, 1.34, 1.33 | 1.30-1.35 (1.9.x) |
+| 1.21 LTS | Enterprise LTS until 2027-04-30; the last LTS release | 1.34-1.31 (CE row; LTS differs) | 1.30-1.37 (1.8.x) |
+
+- consul-k8s 2.1.1 is the matching chart and CLI release. Since 2.0, consul-k8s and Consul share version numbers.
+- Versioning is IBM `V.M.F`, not semver: `V` (April) starts a support lifecycle, `M` (October) adds features within it, `F` is a monthly fix. 2.1 is a modification release of 2, not a new lifecycle.
+- Enterprise 2.x follows IBM Support Cycle-2; planned end of support for 2.y is 2028-04-30 (paid extended support to 2029-04-30, ongoing to 2032-04-30).
+- Community Edition is under the Business Source License 1.1 (1.17.0 and later, licensor IBM; each version converts to MPL 2.0 after four years). The documented compatibility matrix covers only the latest major release for CE.
+- Enterprise 2.x requires an IBM license: upgrade to 1.21.7+ent or later and switch licenses before moving to 2.0.
+- Enterprise-only: namespaces, admin partitions, sameness groups, network areas, redundancy zones, audit logging, multi-port mesh routing, LTS.
+
 ## How to Approach Tasks
 
 1. **Classify** the request:
@@ -49,8 +65,8 @@ Consul Server Cluster (3 or 5 nodes, Raft consensus)
   Per Service Instance (Kubernetes or VM):
     Consul Dataplane (lightweight sidecar process)
     |-- Manages local Envoy proxy configuration
-    |-- Talks to Consul servers via xDS and gRPC
-    |-- No full Consul client agent needed (since 1.14+)
+    |-- Receives xDS from Consul servers over one gRPC connection
+    |-- No full Consul client agent needed (since 1.14)
     |
     Envoy Proxy (sidecar)
     |-- Enforces intentions (L4 and L7)
@@ -63,7 +79,7 @@ Consul Server Cluster (3 or 5 nodes, Raft consensus)
 
 | Aspect | Client Agent (Legacy) | Consul Dataplane |
 |---|---|---|
-| Architecture | Full Consul agent per node | Lightweight process per service |
+| Architecture | Full Consul agent per node | Sidecar per service instance, bundling Envoy |
 | Resource usage | High (gossip, health checks, cache) | Low (gRPC to servers only) |
 | Networking | Agent port exposure (8301, 8500, etc.) | gRPC only |
 | Kubernetes | DaemonSet of agents | Sidecar per pod |
@@ -77,6 +93,7 @@ Consul Server Cluster (3 or 5 nodes, Raft consensus)
 ```bash
 helm repo add hashicorp https://helm.releases.hashicorp.com
 helm install consul hashicorp/consul \
+  --version 2.1.1 \
   --namespace consul \
   --create-namespace \
   --values consul-values.yaml
@@ -88,7 +105,7 @@ helm install consul hashicorp/consul \
 global:
   name: consul
   datacenter: dc1
-  image: hashicorp/consul:1.20
+  image: hashicorp/consul:2.1.1
   tls:
     enabled: true
     enableAutoEncrypt: true
@@ -119,8 +136,9 @@ connectInject:
   metrics:
     defaultEnabled: true
     defaultPrometheusScrapePort: 20200
-  consulNamespaces:
-    mirrorK8S: true          # mirror K8s namespaces to Consul
+  # Enterprise only (also set global.enableConsulNamespaces: true):
+  # consulNamespaces:
+  #   mirroringK8S: true     # mirror K8s namespaces to Consul
 
 meshGateway:
   enabled: true
@@ -130,14 +148,7 @@ meshGateway:
   wanAddress:
     source: Service
 
-ingressGateway:
-  enabled: true
-  defaults:
-    replicas: 2
-    service:
-      type: LoadBalancer
-
-terminatingGateway:
+terminatingGateways:
   enabled: true
   defaults:
     replicas: 1
@@ -158,14 +169,15 @@ Intentions are Consul's service-to-service authorization rules.
 ### L4 Intentions (Connection-Level)
 
 ```bash
-# CLI: Allow frontend to call api
+# CLI (create is deprecated; prefer a service-intentions config entry)
 consul intention create -allow frontend api
 
 # CLI: Default deny all
 consul intention create -deny '*' '*'
 
-# List intentions
+# List and check intentions
 consul intention list
+consul intention check frontend api
 ```
 
 ### L7 Intentions (Request-Level)
@@ -192,6 +204,8 @@ spec:
         methods: ["POST"]
         pathPrefix: /api/v1/orders
     - action: deny       # deny everything else from frontend
+      http:
+        pathPrefix: /
 
   - name: admin-service
     action: allow         # full access for admin
@@ -204,10 +218,14 @@ spec:
 
 ### Intention Precedence
 
+Destination specificity ranks above source specificity:
+
 1. **Exact source + exact destination** (most specific)
-2. **Exact source + wildcard destination**
-3. **Wildcard source + exact destination**
-4. **Wildcard source + wildcard destination** (least specific, default deny)
+2. **Wildcard source + exact destination**
+3. **Exact source + wildcard destination**
+4. **Wildcard source + wildcard destination** (least specific)
+
+With no matching intention, the ACL default policy decides.
 
 ## L7 Traffic Management
 
@@ -297,45 +315,20 @@ spec:
   requestTimeout: 10s
 ```
 
-### L7 Traffic Chain
-
-```
-Request --> ServiceRouter (path/header matching)
-              |
-              v
-           ServiceSplitter (weight-based distribution)
-              |
-              v
-           ServiceResolver (subset selection, failover)
-              |
-              v
-           Endpoint (actual service instance)
-```
+Order of evaluation: ServiceRouter, then ServiceSplitter, then ServiceResolver.
 
 ## Multi-Datacenter / Multi-Cluster
 
-### WAN Federation
+Two strategies link datacenters:
 
-Consul natively supports multi-datacenter federation:
+| Strategy | Model | Use when |
+|---|---|---|
+| Cluster peering | Independent clusters exchange a peering token; services are shared with `exported-services` | Separate teams or lifecycles; on Kubernetes use the `PeeringAcceptor` and `PeeringDialer` CRDs |
+| WAN federation | Secondary datacenters join a primary and share its CA, ACLs, and intentions | One operator runs all datacenters as one unit |
 
-```yaml
-# consul-values.yaml for federated cluster
-global:
-  datacenter: dc2
-  tls:
-    enabled: true
-    caCert:
-      secretName: consul-federation    # shared CA across DCs
-  federation:
-    enabled: true
-    primaryDatacenter: dc1
+Community Edition covers basic peering and federation. Network areas and peering between multiple admin partitions require Enterprise.
 
-server:
-  extraVolumes:
-  - type: secret
-    name: consul-federation
-    load: true
-```
+Enable `global.peering.enabled` (peering) or `global.federation.enabled` (WAN federation) in Helm. See `references/architecture.md` for WAN federation values.
 
 ### Mesh Gateways
 
@@ -350,9 +343,9 @@ DC2:                                 Mesh Gateway (DC2) --> Envoy sidecar --> Se
 ```
 
 Gateway modes:
-- **local**: Traffic exits through the local datacenter's mesh gateway (default)
-- **remote**: Traffic enters through the remote datacenter's mesh gateway
-- **none**: Direct pod-to-pod (requires flat network)
+- **local**: Sidecar connects to a mesh gateway in its own datacenter, which forwards to the destination
+- **remote**: Sidecar connects directly to a gateway in the destination datacenter (default for peered clusters)
+- **none**: Sidecar connects directly to the destination (default for WAN federation; treated as `remote` for peers)
 
 ### Service Discovery Across DCs
 
@@ -369,8 +362,11 @@ curl http://consul:8500/v1/health/service/api?dc=dc2
 | Gateway | Purpose | Use Case |
 |---|---|---|
 | Mesh Gateway | Cross-datacenter service mesh traffic | Multi-DC communication |
-| Ingress Gateway | Expose mesh services to external clients | External access without sidecar |
+| API Gateway | Expose mesh services to external clients | North-south traffic; use for all new ingress |
+| Ingress Gateway (deprecated) | Older ingress mechanism | Existing deployments only; migrate to API Gateway |
 | Terminating Gateway | Allow meshed services to reach external services | Database, API outside mesh |
+
+On Kubernetes, API Gateway uses Gateway API resources with `gatewayClassName: consul`. In 2.1, the Standard API gateway uses Gateway API v1.6 CRDs; check the upgrade steps before changing `global.crds` values.
 
 ### Terminating Gateway
 
@@ -388,7 +384,7 @@ spec:
 
 ## Transparent Proxy (Kubernetes)
 
-Transparent proxy captures all TCP traffic from pods via iptables, routing it through the Envoy sidecar without application changes:
+Transparent proxy captures all TCP traffic from pods via nftables (iptables before 2.1), routing it through the Envoy sidecar without application changes:
 
 ```yaml
 connectInject:
@@ -411,6 +407,7 @@ global:
       enabled: true
       consulServerRole: consul-server
       consulClientRole: consul-client
+      consulCARole: consul-ca
       connectCA:
         address: https://vault.example.com
         rootPKIPath: connect-root
@@ -423,10 +420,10 @@ global:
 1. **Forgetting ServiceDefaults protocol**: L7 intentions and routing require `protocol: http` in ServiceDefaults. Without it, everything is L4 TCP.
 2. **ACL token management**: Production requires ACLs. Ensure `manageSystemACLs: true` for automatic bootstrap.
 3. **Mesh gateway sizing**: Mesh gateways handle all cross-DC traffic. Under-provisioning causes bottlenecks.
-4. **Transparent proxy + external services**: External services not in the mesh need a terminating gateway or explicit ServiceEntry.
+4. **Transparent proxy + external services**: Outbound traffic to non-mesh destinations passes through unencrypted by default; route external services through a terminating gateway to apply intentions, and set `TransparentProxy.MeshDestinationsOnly` in the `mesh` entry to block the rest.
 5. **Consul server resource limits**: Raft consensus requires consistent performance. Use SSDs and adequate CPU/memory for server pods.
-6. **Namespace mirroring**: Enable `consulNamespaces.mirrorK8S` to keep Kubernetes and Consul namespaces aligned.
-7. **Health check ports**: With transparent proxy, ensure health check endpoints are exposed via `expose.checks: true` in ServiceDefaults.
+6. **Namespace mirroring**: Enterprise only: enable `connectInject.consulNamespaces.mirroringK8S` to keep Kubernetes and Consul namespaces aligned.
+7. **Health check ports**: On Kubernetes, the injector rewrites HTTP probes by default (`connectInject.transparentProxy.defaultOverwriteProbes`). Elsewhere, expose health check endpoints with `expose.checks: true` in ServiceDefaults.
 
 ## Official Vendor Sources
 Cite and fetch only these domains for Consul; anything else needs owner vetting.
@@ -444,9 +441,18 @@ As of 2026-12, Consul 2.1+ supports hybrid `X25519MLKEM768` key exchange for age
 
 Read `references/encryption.md` for storage and transport encryption, PQ status, actions and sources. Read `references/pqc-security.md` for config (CLI, agent HCL, Kubernetes Mesh CRD), verification, FIPS caveats, and uncovered paths.
 
+## Version-specific guidance
+
+| Version | Read | Headline |
+|---|---|---|
+| 2.1 | `references/versions/2.1.md` | nftables transparent proxy, API gateway TLS behavior change, hybrid PQ TLS, request limits |
+| 2.0 | `references/versions/2.0.md` | IBM `V.M.F` versioning and license, Enterprise multi-port routing |
+
 ## Reference Files
 
 Read these for implementation depth:
+
+- `references/versions/2.1.md`, `references/versions/2.0.md` -- Changes, breaking changes, and upgrade notes. Read before any upgrade.
 
 - `references/pqc-security.md` -- Post-quantum TLS for agents and mesh (Consul 2.1+), migration order, verification, gaps. Read for PQC/quantum-safe questions.
 

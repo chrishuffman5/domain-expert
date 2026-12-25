@@ -6,7 +6,7 @@
 
 ```bash
 # 1. Verify kernel supports user namespaces
-cat /proc/sys/kernel/unprivileged_userns_clone   # should be 1
+cat /proc/sys/kernel/unprivileged_userns_clone   # Debian-family sysctl; should be 1 if present
 # If 0: sysctl -w kernel.unprivileged_userns_clone=1 (persist in /etc/sysctl.d/)
 
 # 2. Check sub-UID/GID configuration
@@ -15,8 +15,8 @@ cat /etc/subgid    # username:100000:65536
 # If missing: usermod --add-subuids 100000-165535 --add-subgids 100000-165535 username
 
 # 3. Verify cgroup v2 with user delegation
-cat /sys/fs/cgroup/cgroup.controllers     # should list cpu, memory, io, pids
-ls /sys/fs/cgroup/user.slice/             # should exist
+podman info --format '{{.Host.CgroupsVersion}}'   # should be v2
+cat /sys/fs/cgroup/user.slice/user-$(id -u).slice/user@$(id -u).service/cgroup.controllers
 
 # 4. Enable lingering (keeps user systemd running after logout)
 loginctl enable-linger $USER
@@ -33,7 +33,7 @@ podman info --format '{{.Host.Security.Rootless}}'   # should be true
 | `ERRO cannot setup namespace` | Kernel rejects user namespace | Set `kernel.unprivileged_userns_clone=1` |
 | Container exits with permission denied | SELinux or file ownership | Use `:z`/`:Z` volume label or `--userns=keep-id` |
 | Cannot bind port 80/443 | Privileged port | Set `net.ipv4.ip_unprivileged_port_start=0` |
-| Slow networking | Using slirp4netns | Switch to pasta (default in Podman 5+) |
+| Slow networking on 5.x | Using slirp4netns | Switch to pasta (default since 5.0; slirp4netns removed in 6.0) |
 | `XDG_RUNTIME_DIR not set` | No systemd user session | `loginctl enable-linger $USER` and re-login |
 
 ### Rootless Volume Permissions
@@ -103,7 +103,7 @@ After=webapp-api.service
 
 [Container]
 Pod=webapp.pod
-Image=nginx:1.27-alpine
+Image=docker.io/library/nginx:1.30-alpine
 ContainerName=webapp-nginx
 Volume=./nginx.conf:/etc/nginx/nginx.conf:ro,z
 
@@ -129,11 +129,11 @@ Restart=on-failure
 # webapp-db.container
 [Container]
 Pod=webapp.pod
-Image=postgres:16-alpine
+Image=docker.io/library/postgres:18-alpine
 ContainerName=webapp-db
 Environment=POSTGRES_DB=myapp
 EnvironmentFile=%h/.config/webapp/db.env
-Volume=webapp-pgdata.volume:/var/lib/postgresql/data:Z
+Volume=webapp-pgdata.volume:/var/lib/postgresql:Z
 
 [Service]
 Restart=on-failure
@@ -147,7 +147,6 @@ Restart=on-failure
 Driver=bridge
 Subnet=172.20.0.0/16
 Gateway=172.20.0.1
-DNS=true
 
 # webapp-data.volume
 [Volume]
@@ -167,20 +166,23 @@ Label=component=database
 # After creating or modifying Quadlet files:
 systemctl --user daemon-reload
 
-# Enable and start
-systemctl --user enable --now webapp-nginx
-systemctl --user enable --now webapp-api
-systemctl --user enable --now webapp-db
-
-# Or for pods, start the pod service:
+# Generated units cannot be `systemctl enable`d; add [Install] WantedBy=default.target
+# to the Quadlet file for start at boot/login.
+# Starting the pod service starts its containers:
 systemctl --user start webapp-pod
 
 # Check generated unit files
 systemctl --user cat webapp-nginx.service
 
-# Verify Quadlet generation
-/usr/lib/systemd/user-generators/podman-user-generator /tmp/quadlet-test
-ls /tmp/quadlet-test/
+# Debug Quadlet generation
+/usr/lib/systemd/system-generators/podman-system-generator --user --dryrun
+systemd-analyze --user --generators=true verify webapp-nginx.service
+
+# Manage Quadlet files (5.6+)
+podman quadlet install ./webapp.container
+podman quadlet list
+podman quadlet print webapp.container
+podman quadlet rm webapp.container
 ```
 
 ## Docker Migration Guide
@@ -238,7 +240,7 @@ Description=API Service
 After=db.service
 
 [Container]
-Image=myapp/api:v2.0
+Image=registry.example.com/myapp/api:v2.0
 PublishPort=8080:8080
 Environment=DATABASE_URL=postgresql://db:5432/myapp
 Network=myapp.network
@@ -281,9 +283,9 @@ Without lingering, all user systemd services (including Quadlet containers) stop
 ```ini
 # In .container file:
 [Container]
-AutoUpdate=registry        # Check for new image tags
+AutoUpdate=registry        # Pull when the registry digest for this fully-qualified reference changes
 # or
-AutoUpdate=local           # Use locally built images
+AutoUpdate=local           # Restart when the local image digest changes
 
 # Enable the timer:
 systemctl --user enable --now podman-auto-update.timer
@@ -310,7 +312,7 @@ LogDriver=journald
 
 ### Health Check Integration
 
-systemd can use container health status for dependency management:
+A failing health check does not restart anything by itself. Set `HealthOnFailure=kill` so systemd's `Restart=` takes over:
 
 ```ini
 [Container]
@@ -318,9 +320,10 @@ HealthCmd=curl -f http://localhost:8080/health
 HealthInterval=10s
 HealthRetries=3
 HealthStartPeriod=30s
+HealthOnFailure=kill
+Notify=healthy             # unit counts as started only once healthy
 
 [Service]
-# systemd will track unhealthy containers and can trigger restarts
 Restart=on-failure
 ```
 

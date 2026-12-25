@@ -12,11 +12,11 @@ OpenShift Container Platform builds on Kubernetes and adds a managed platform la
 ┌──────────────────────────────────────────┐
 │  OpenShift Platform Layer                │
 │  ┌────────────────────────────────────┐  │
-│  │ Web Console (admin + developer)    │  │
+│  │ Web Console                        │  │
 │  │ OLM (Operator Lifecycle Manager)   │  │
 │  │ Integrated Registry               │  │
 │  │ Integrated Monitoring (Prometheus) │  │
-│  │ Integrated Logging (Loki/ES)       │  │
+│  │ Logging add-on (Loki)              │  │
 │  │ Routes / HAProxy Router            │  │
 │  │ Machine Config Operator            │  │
 │  │ Build System (S2I, Docker builds)  │  │
@@ -27,14 +27,14 @@ OpenShift Container Platform builds on Kubernetes and adds a managed platform la
 │  │  Scheduler, Controller Manager)    │  │
 │  └────────────────────────────────────┘  │
 │  ┌────────────────────────────────────┐  │
-│  │ RHCOS / Fedora CoreOS (immutable)  │  │
+│  │ RHCOS / SCOS for OKD (immutable)   │  │
 │  └────────────────────────────────────┘  │
 └──────────────────────────────────────────┘
 ```
 
 ### RHCOS (Red Hat CoreOS)
 
-All control plane nodes must run RHCOS. Worker nodes can run RHCOS or RHEL.
+Control plane and compute nodes must run RHCOS (RHEL compute machines were removed in 4.19). cgroup v1 was removed in 4.19. crun is the default runtime for new installs since 4.18; runC is deprecated since 4.22.
 
 **Key characteristics**:
 - Immutable OS: no `yum install`, no SSH-based configuration changes
@@ -71,8 +71,8 @@ oc get clusteroperators
 | `kube-scheduler` | Scheduler |
 | `machine-api` | Machine API (MAPI) for node provisioning |
 | `machine-config` | MCO, node OS management |
-| `monitoring` | Prometheus, Alertmanager, Grafana |
-| `network` | OVN-Kubernetes or OpenShift SDN |
+| `monitoring` | Prometheus, Alertmanager, Thanos Querier, Metrics Server |
+| `network` | OVN-Kubernetes (OpenShift SDN is unsupported; migrate before 4.17) |
 | `node-tuning` | Tuned profiles for node optimization |
 | `openshift-apiserver` | OpenShift API extensions |
 | `storage` | CSI drivers, storage configuration |
@@ -151,7 +151,7 @@ spec:
 spec:
   config:
     ignition:
-      version: 3.4.0
+      version: 3.5.0
     systemd:
       units:
       - name: my-custom.service
@@ -170,16 +170,14 @@ spec:
 spec:
   config:
     ignition:
-      version: 3.4.0
+      version: 3.5.0
     storage:
       files:
       - path: /etc/pki/ca-trust/source/anchors/internal-ca.crt
         mode: 0644
+        overwrite: true
         contents:
-          inline: |
-            -----BEGIN CERTIFICATE-----
-            ...
-            -----END CERTIFICATE-----
+          source: data:text/plain;charset=utf-8;base64,<base64-encoded PEM>
 ```
 
 ---
@@ -217,11 +215,17 @@ OLM resolves dependencies between operators automatically:
 ### Custom Operator Catalogs (Air-Gapped)
 
 ```bash
-# Mirror operator catalog to internal registry
-oc adm catalog mirror \
-  registry.redhat.io/redhat/redhat-operator-index:v4.16 \
-  registry.internal.example.com/olm \
-  --insecure
+# imageset.yaml
+#   kind: ImageSetConfiguration
+#   apiVersion: mirror.openshift.io/v2alpha1
+#   mirror:
+#     operators:
+#     - catalog: registry.redhat.io/redhat/redhat-operator-index:v5.0
+#       packages:
+#       - name: aws-load-balancer-operator
+oc mirror -c imageset.yaml --workspace file://mirror-ws \
+  docker://registry.internal.example.com/olm --v2
+# Apply the generated CatalogSource/IDMS from the workspace, or write your own:
 
 # Create CatalogSource pointing to mirrored catalog
 cat <<EOF | oc apply -f -
@@ -232,7 +236,7 @@ metadata:
   namespace: openshift-marketplace
 spec:
   sourceType: grpc
-  image: registry.internal.example.com/olm/redhat-operator-index:v4.16
+  image: registry.internal.example.com/olm/redhat/redhat-operator-index:v5.0
   displayName: Custom Catalog
   updateStrategy:
     registryPoll:
@@ -313,7 +317,7 @@ OpenShift's default CNI uses OVN (Open Virtual Network):
 - Overlay networking via Geneve tunnels
 - Built-in NetworkPolicy enforcement
 - Hybrid networking (Linux + Windows nodes)
-- EgressFirewall (cluster-scoped egress rules)
+- EgressFirewall (per-namespace egress rules; one object named `default`)
 - EgressIP (stable source IPs for external communication)
 
 ### EgressFirewall
@@ -331,7 +335,7 @@ spec:
       cidrSelector: 10.0.0.0/8
   - type: Allow
     to:
-      dnsName: "*.internal.example.com"
+      dnsName: api.internal.example.com
   - type: Deny
     to:
       cidrSelector: 0.0.0.0/0
@@ -339,7 +343,7 @@ spec:
 
 ### EgressIP
 
-Assign stable egress IPs to pods in a namespace (useful for firewall allowlisting):
+Assign stable egress IPs to pods in a namespace (useful for firewall allowlisting). Label the hosting nodes `k8s.ovn.org/egress-assignable=""` first:
 
 ```yaml
 apiVersion: k8s.ovn.org/v1
@@ -364,9 +368,9 @@ spec:
 When a pod is created:
 
 ```
-1. Collect all SCCs accessible to the pod's ServiceAccount
-   (via RoleBindings/ClusterRoleBindings granting "use" verb on SCC resources)
-2. Sort SCCs by restrictiveness (most restrictive first)
+1. Collect all SCCs available to the requesting user and the pod's ServiceAccount
+   (SCC users/groups, or RBAC granting the "use" verb on the SCC)
+2. Sort by priority (higher first), then by restrictiveness
 3. For each SCC:
    a. Check if the pod's securityContext satisfies the SCC constraints
    b. If yes, mutate the pod to fill in missing fields with SCC defaults

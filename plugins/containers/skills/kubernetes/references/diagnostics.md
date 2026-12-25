@@ -116,8 +116,7 @@ kubectl port-forward svc/<service> 8080:80 -n <namespace>
 kubectl exec -it <pod> -- nslookup <service>.<namespace>.svc.cluster.local
 kubectl exec -it <pod> -- nslookup kubernetes.default.svc.cluster.local
 
-# Check endpoints (are pods registered with the service?)
-kubectl get endpoints <service> -n <namespace>
+# Check endpoints (are pods registered with the service?); the Endpoints API is deprecated, use EndpointSlices
 kubectl get endpointslices -l kubernetes.io/service-name=<service> -n <namespace>
 
 # Test connectivity from a debug pod
@@ -267,7 +266,7 @@ kubectl describe pod <pod>    # look for "Failed to pull image" in events
 **Common causes**:
 - Image name or tag typo
 - Private registry without imagePullSecrets
-- Registry rate limiting (Docker Hub: 100 pulls/6h for anonymous)
+- Registry rate limiting (anonymous pulls are the first to be throttled)
 - Image architecture mismatch (amd64 image on arm64 node)
 
 ---
@@ -276,7 +275,6 @@ kubectl describe pod <pod>    # look for "Failed to pull image" in events
 
 ```bash
 # Control plane health
-kubectl get componentstatuses    # deprecated but still works in some versions
 kubectl get --raw='/readyz?verbose'
 kubectl get --raw='/healthz?verbose'
 kubectl get --raw='/livez?verbose'
@@ -291,7 +289,7 @@ etcdctl endpoint health --endpoints=https://127.0.0.1:2379 \
   --cert=/etc/kubernetes/pki/etcd/server.crt \
   --key=/etc/kubernetes/pki/etcd/server.key
 
-# API server audit
+# Recent warning events
 kubectl get events -A --field-selector type=Warning --sort-by=.lastTimestamp | head -30
 
 # Certificate expiration (kubeadm clusters)
@@ -319,7 +317,7 @@ kubectl get --raw /metrics | grep apiserver_flowcontrol
 
 ```bash
 # Check etcd latency
-etcdctl endpoint status --write-table
+etcdctl endpoint status --write-out=table
 etcdctl check perf
 
 # Key metrics to monitor:

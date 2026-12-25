@@ -48,7 +48,6 @@ dockerd (Docker Daemon)
 ```json
 // /etc/docker/daemon.json
 {
-  "storage-driver": "overlay2",
   "log-driver": "json-file",
   "log-opts": {
     "max-size": "10m",
@@ -65,8 +64,8 @@ dockerd (Docker Daemon)
   },
   "default-runtime": "runc",
   "runtimes": {
-    "runsc": { "path": "/usr/local/bin/runsc" },
-    "kata": { "path": "/usr/local/bin/kata-runtime" }
+    "gvisor": { "runtimeType": "io.containerd.runsc.v1" },
+    "kata": { "runtimeType": "io.containerd.kata.v2" }
   }
 }
 ```
@@ -127,7 +126,7 @@ docker buildx build --provenance=true --sbom=true --push -t myapp:v1.0 .
 docker buildx imagetools inspect myapp:v1.0 --format '{{json .Provenance}}'
 ```
 
-Provenance records the build environment, source, and steps. SBOM records all packages in the image. Both are stored as OCI referrer artifacts.
+Provenance records the build environment, source, and steps. SBOM records all packages in the image. Both are attached to the image index as attestation manifests (the `docker` driver needs the containerd image store to keep them locally).
 
 ## Networking Internals
 
@@ -149,13 +148,13 @@ Per Container:
 
 ### iptables / nftables Rules
 
-Docker creates iptables rules for:
+With the default iptables backend, Docker creates rules for:
 - **MASQUERADE**: NAT for outbound container traffic (POSTROUTING chain)
 - **DNAT**: Port publishing (`-p 8080:80`) via DOCKER chain in nat table
 - **FORWARD**: Allow inter-container traffic on the same bridge
-- **DROP**: Isolate containers on different bridges (unless `--icc=false` on same bridge)
+- **DROP**: Isolate containers on different bridges (and, with `--icc=false`, containers on the same bridge)
 
-Docker Engine v29 experimental nftables support generates nftables rules directly, avoiding the iptables-nft translation layer.
+The experimental nftables backend (29.0+, `"firewall-backend": "nftables"`) creates its own `ip docker-bridges` and `ip6 docker-bridges` tables instead.
 
 ### Embedded DNS
 
@@ -174,7 +173,7 @@ Overlay uses VXLAN encapsulation (UDP port 4789):
 
 ## Storage Architecture
 
-### containerd Image Store (Docker Engine v29 default)
+### containerd Image Store (default on fresh Docker Engine 29+ installs)
 
 The containerd image store replaces Docker's legacy graphdriver-based storage:
 
@@ -200,11 +199,12 @@ Named volumes are stored at `/var/lib/docker/volumes/<name>/_data/`.
 
 Volume mount propagation controls how mounts propagate between host and container:
 - `rprivate` (default): No propagation
+- Propagation applies to bind mounts on Linux hosts, not to named volumes
 - `rshared`: Bidirectional propagation
 - `rslave`: Host-to-container propagation only
 
 ```bash
-docker run -v mydata:/app/data:rshared myimage   # bidirectional
+docker run -v /mnt/data:/app/data:rshared myimage   # bidirectional
 ```
 
 ### Logging Architecture
@@ -222,4 +222,4 @@ Docker supports pluggable logging drivers:
 | gcplogs | Cloud Logging | GCP native |
 | local | Compressed binary format | More efficient than json-file |
 
-Only `json-file` and `journald` support `docker logs`. Other drivers require querying the backend directly.
+`json-file`, `local`, and `journald` are read directly by `docker logs`; for other drivers, dual logging (on by default) keeps a local cache that `docker logs` reads.
