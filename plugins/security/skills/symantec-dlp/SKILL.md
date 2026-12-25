@@ -8,6 +8,19 @@ license: MIT
 
 This skill covers Symantec Data Loss Prevention (now Broadcom DLP), including the Enforce Platform, detection servers, network and endpoint enforcement, and advanced detection methods including IDM, EDM, VML, and OCR.
 
+## Versions and Support (as of December 2026)
+
+Broadcom's current release is **Symantec DLP 26.1** (GA April 27, 2026). Releases follow a nine-month cadence with 30 months of support.
+
+| Version | End of service |
+|---|---|
+| 26.1 | October 31, 2028 |
+| 25.1 | January 31, 2028 |
+| 16.1 | April 30, 2027 |
+| 16.0 and its release updates, 15.x and older | Ended (16.0.x on June 20, 2026) |
+
+Plan 16.1 upgrades now, and move any 16.0.x deployment off immediately. Check dates at https://support.broadcom.com/web/ecx/support-content-notification/-/external/content/product-advisories/End-of-Service-dates-for-Symantec-Data-Loss-Prevention/16164 and the upgrade path at https://knowledge.broadcom.com/external/article/250811/supported-upgrade-path-for-dlp-160-1601.html.
+
 ## How to Approach Tasks
 
 1. **Identify the detection server role** — Network Monitor, Network Prevent (email or web), Endpoint Discover, Endpoint Prevent, Classification Server
@@ -55,13 +68,13 @@ Detection Servers (enforce receives from these)
 
 **Indexed Document Matching (IDM) — Document Fingerprinting**
 - Fingerprints sensitive documents (PDFs, Word, Excel, emails, source code)
-- Detects partial matches — even 10-15% of a sensitive document triggers
+- Detects partial matches, at a configurable match threshold
 - Best for: protecting proprietary documents, financial reports, legal agreements, source code
 - Process:
   ```
   1. Index sensitive documents into IDM index (Enforce → Policies → IDM Index)
   2. Choose file types and locations to index
-  3. Set partial match threshold (typically 10-20%)
+  3. Set the partial match threshold (tune against test documents)
   4. Re-index regularly as documents change (scheduler available)
   5. Reference IDM index in DLP policy conditions
   ```
@@ -189,7 +202,7 @@ Browser/client → Corporate proxy
 - macOS agent: Symantec DLP Agent for Mac (system extension)
 - Agent communicates with Endpoint Server over HTTPS (port 443)
 
-**Monitored activities:**
+**Monitored activities** (coverage differs by OS; check the agent monitoring support matrix for your version: https://techdocs.broadcom.com/us/en/symantec-security-software/information-security/data-loss-prevention/26-1/about-discovering-and-preventing-data-loss-on-endpoints/dlp-agent-feature-level-support.html). In 26.1, CD/DVD, local drive, HTTP, FTP and copy-from-share-to-local monitoring are Windows only, and macOS clipboard monitoring covers paste into browsers only:
 ```
 Endpoint Prevent (enforcement mode):
   → USB/removable media copy → Block, Notify, or Allow
@@ -362,11 +375,11 @@ Phase 4: Optimize
   → Integrate with SIEM and SOAR
 ```
 
-**Performance sizing:**
-- Network Monitor/Prevent: 1 server per ~1 Gbps of inspected traffic
+**Performance sizing** (take server counts and hardware from the system requirements guide for your version):
+- Network Monitor/Prevent: size by peak inspected traffic
 - Enforce Platform: Oracle/PostgreSQL sizing based on incident volume
-- Endpoint Server: 1 server per ~5,000 endpoints (varies by incident volume)
-- IDM indexing: SSD recommended; index size ~2% of indexed document corpus
+- Endpoint Server: size by agent count and incident volume
+- IDM indexing: SSD recommended
 
 ## Common Issues and Troubleshooting
 
@@ -392,7 +405,7 @@ Phase 4: Optimize
 ## Official Vendor Sources
 Cite and fetch only these domains for Symantec DLP; anything else needs owner vetting.
 - Vendor: Broadcom (Symantec Enterprise division)
-- Domains: `techdocs.broadcom.com`, `knowledge.broadcom.com`
+- Domains: `techdocs.broadcom.com`, `knowledge.broadcom.com`, `support.broadcom.com`
 - Key pages: https://techdocs.broadcom.com/us/en/symantec-security-software/information-security/data-loss-prevention/16-1/install-dlp/planning-the-installation/about-fips-encryption.html, https://techdocs.broadcom.com/us/en/symantec-security-software/information-security/data-loss-prevention/25-1/install-dlp/post-installation-tasks/manage-dlp-shared-key-with-thales-hsm.html, https://knowledge.broadcom.com/external/article/159530/which-tables-and-columns-in-the-symantec.html
 
 ## Post-Quantum Cryptography (PQC)

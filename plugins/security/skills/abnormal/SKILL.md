@@ -1,12 +1,14 @@
 ---
 name: abnormal
-description: "Expert agent for Abnormal Security. Covers API-based behavioral AI email protection, BEC detection, vendor email compromise, account takeover, and native M365/Google Workspace integration without MX changes. WHEN: \"Abnormal Security\", \"Abnormal AI\", \"behavioral email security\", \"BEC detection\", \"vendor email compromise\", \"VEC\", \"API email security\", \"account takeover email\", \"Abnormal SIEM\"."
+description: "Expert agent for Abnormal AI (formerly Abnormal Security). Covers API-based behavioral AI email protection, BEC detection, vendor email compromise, account takeover, and native M365/Google Workspace integration without MX changes. WHEN: \"Abnormal Security\", \"Abnormal AI\", \"behavioral email security\", \"BEC detection\", \"vendor email compromise\", \"VEC\", \"API email security\", \"account takeover email\", \"Abnormal SIEM\"."
 license: MIT
 ---
 
-# Abnormal Security
+# Abnormal AI (formerly Abnormal Security)
 
-This skill covers Abnormal Security's AI-native email security platform. Abnormal uses behavioral AI and API integration (no MX change required) to detect sophisticated attacks that evade traditional secure email gateways — primarily BEC, vendor email compromise, supply chain fraud, and account takeover.
+This skill covers Abnormal AI's email security platform. Abnormal uses behavioral AI and API integration (no MX change required) to detect sophisticated attacks that evade traditional secure email gateways — primarily BEC, vendor email compromise, supply chain fraud, and account takeover.
+
+**Current state (as of December 2026):** the company renamed from Abnormal Security to Abnormal AI (https://abnormal.ai/newsroom/press-releases/announcing-abnormal-ai) and positions the product as a behavioral security platform that goes beyond email, including account takeover protection and security posture management for Microsoft 365. It is SaaS with no customer version number; check https://abnormal.ai/platform/whats-new for current modules. API hostnames and some product assets still use the older name.
 
 ## How to Approach Tasks
 
@@ -34,11 +36,11 @@ Abnormal connects entirely via platform APIs — no MX record modification, no D
 - **M365:** Microsoft Graph API (via Azure App Registration with admin consent)
 - **Google Workspace:** Gmail API + Directory API (via Service Account with domain-wide delegation)
 
-**Deployment time:** 30-60 minutes for initial connection; detection and baselining begin immediately; full behavioral model maturity in 7-14 days.
+**Onboarding:** API connection is quick; allow a baselining period before judging detection quality.
 
 ### M365 Integration (Microsoft Graph API)
 
-**Required Azure App Registration permissions:**
+**Typical Microsoft Graph application permissions** (the authoritative list is the one on the admin consent screen and current setup guide; review it before approving):
 ```
 Microsoft Graph - Application Permissions:
 - Mail.ReadWrite            # Read and delete messages (for remediation)
@@ -56,11 +58,11 @@ Microsoft Graph - Application Permissions:
 - Email messages (metadata + content for analysis)
 - User sign-in logs (for ATO detection via impossible travel, new locations)
 - Mailbox rules (detect suspicious forwarding rules post-compromise)
-- Calendar, Teams (extended behavioral context for Abnormal's higher tiers)
+- Additional sources depending on licensed modules
 
 ### Google Workspace Integration
 
-**Required Service Account scopes:**
+**Typical service account scopes** (confirm against the current setup guide):
 ```
 https://www.googleapis.com/auth/gmail.readonly        # Read messages
 https://www.googleapis.com/auth/gmail.modify          # Remediate messages
@@ -200,13 +202,7 @@ Multi-stage attacks (e.g., initial reconnaissance, then wire transfer request) s
 ### Remediation Actions
 
 **Automatic remediation:**
-Abnormal can automatically move detected attacks to junk or delete them, configurable by attack type and confidence threshold.
-
-```
-High-confidence BEC (score > 90): Auto-move to junk
-High-confidence phishing with malware: Auto-delete
-Medium-confidence: Hold for analyst review
-```
+Abnormal can automatically remediate detected attacks. Set behavior by attack type in the portal; do not assume specific score thresholds.
 
 **Manual remediation:**
 From the case, analysts can:
@@ -215,11 +211,11 @@ From the case, analysts can:
 - Trigger user notification
 - Initiate ATO response workflow
 
-**Remediation API:**
+**Remediation API:** threats and cases are managed by posting an action to the object (allowed values are in the API documentation):
 ```
-POST /v1/cases/{caseId}/actions/remediate
+POST https://api.abnormalplatform.com/v1/threats/{threatId}
 Authorization: Bearer {api_key}
-Body: {"action": "move_to_junk"}
+Body: {"action": "<action>"}
 ```
 
 ## SIEM and SOAR Integration
@@ -234,22 +230,21 @@ Authorization: Bearer {api_key}
 ```
 API keys generated in Abnormal portal under Settings → Integrations.
 
-**Key endpoints:**
+**Key endpoints** (base `https://api.abnormalplatform.com/v1`):
 ```
-GET  /v1/cases                          # List attack cases
-GET  /v1/cases/{caseId}                # Case details
-GET  /v1/cases/{caseId}/messages        # Messages in case
-POST /v1/cases/{caseId}/actions         # Remediate case
-GET  /v1/threats                        # Threat feed
-GET  /v1/employee_change_events         # ATO-related identity events
+GET  /threats                          # Detected threats
+GET  /threats/{threatId}               # Threat detail and messages
+POST /threats/{threatId}               # Act on a threat
+GET  /cases                            # Account takeover cases
+GET  /cases/{caseId}                   # Case detail
+GET  /cases/{caseId}/analysis          # Analysis and timeline
+POST /cases/{caseId}                   # Act on a case
+GET  /abusecampaigns                   # User-reported (abuse mailbox) campaigns
+GET  /vendors, /vendor-cases           # Vendor email compromise context
+GET  /employee/{email}                 # Employee profile (also /identity, /logins)
 ```
 
-**Webhooks:**
-Abnormal supports webhooks for real-time alert delivery to SIEM:
-```
-POST {webhook_url}
-Payload: {case_id, attack_type, severity, detection_time, remediation_status}
-```
+For push-style alerting, confirm the available integrations in the portal.
 
 **SIEM integrations (native):**
 - Splunk (Abnormal App for Splunk)
@@ -295,17 +290,15 @@ Board-ready metrics:
 
 ## Abnormal vs. SEG Comparison
 
-| Capability | SEG (Proofpoint/Mimecast) | Abnormal |
+The difference is architectural. Compare specific products and licensed modules for detection capability, since gateway vendors also sell API-based and identity protection add-ons.
+
+| Aspect | Gateway (MX) deployment | Abnormal (API) |
 |---|---|---|
-| Deployment | MX record change required | API only, no MX change |
-| Detection method | Signature + heuristics + sandbox | Behavioral AI |
-| BEC (display name) | Rule-based, limited | Behavioral — catches sophisticated variants |
-| Vendor email compromise | Limited (sender is legitimate) | Core strength |
-| Account takeover | Cannot detect | Detects via behavioral + sign-in analysis |
-| Internal email scanning | No (only processes inbound via MX) | Yes (full internal visibility via API) |
-| URL rewriting | Yes | No (post-delivery model) |
-| Pre-delivery blocking | Yes | No (post-delivery detection + remediation) |
-| On-prem Exchange support | Yes | No (requires M365 or Google Workspace API) |
+| Deployment | MX record change | API connection, no MX change |
+| Point of action | Before delivery | After delivery (detect and remediate) |
+| URL rewriting | Commonly offered | Not part of the API model |
+| Internal mail visibility | Only mail routed through the gateway | Mailbox-level via API |
+| Mail platforms | Any SMTP mail server | Cloud mail APIs (M365, Google Workspace) |
 
 **Best practice:** Deploy Abnormal alongside EOP/Defender for O365 (or alongside a SEG). The layers complement each other — SEG handles bulk spam, malware, and signature-based phishing; Abnormal handles behavioral BEC, VEC, and ATO that evades signature-based tools.
 

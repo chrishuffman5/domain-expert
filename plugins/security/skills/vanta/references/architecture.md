@@ -1,6 +1,6 @@
 # Vanta Platform Architecture Reference
 
-Deep architecture reference for Vanta compliance automation. Load this for "how does it work" questions, integration design, or advanced configuration.
+Deep architecture reference for Vanta compliance automation. Load this for "how does it work" questions, integration design, or advanced configuration. Apart from the API section, it is a conceptual model, not vendor-published internals: verify names and schedules in help.vanta.com.
 
 ---
 
@@ -207,8 +207,8 @@ Control:
     SOC 2: CC6.1
     ISO 27001:2022: A.8.5
     HIPAA: §164.312(d)
-    PCI DSS 4.0: Req 8.4.2
-    NIST CSF: PR.AC-7
+    PCI DSS 4.0.1: Req 8.4.2
+    NIST CSF 2.0: PR.AA-03
     GDPR: Art 32 (technical measures)
 ```
 
@@ -394,44 +394,23 @@ Supported questionnaire formats:
 
 ---
 
-## API and Webhooks
+## API
 
-### Vanta API
-
-Vanta exposes a REST API for programmatic access:
+REST API, base URL `https://api.vanta.com`, OAuth 2.0 client credentials:
 
 ```
-Authentication: Bearer token (OAuth 2.0 client credentials)
+POST /oauth/token
+  {"client_id": "...", "client_secret": "...",
+   "grant_type": "client_credentials", "scope": "vanta-api.all:read"}
+→ bearer access_token with expires_in
 
-Key endpoints:
-  GET /v1/tests — List all tests with status
-  GET /v1/controls — List all controls with framework mappings
-  GET /v1/vendors — List all vendors with review status
-  GET /v1/employees — List all employees with compliance status
-  GET /v1/risks — List all risks in risk register
-  POST /v1/evidence — Upload evidence artifacts programmatically
-
-Use cases:
-  → Custom dashboards pulling Vanta data into internal tools
-  → Automated evidence upload from internal systems
-  → SIEM integration: pull compliance status into Splunk/Sentinel
-  → Custom reporting beyond Vanta's built-in reports
+Resource paths (examples):
+  /v1/tests            /v1/controls        /v1/frameworks
+  /v1/documents        /v1/people          /v1/policies
+  /v1/vendors          /v1/risk-scenarios  /v1/integrations
+  /v1/vulnerabilities
 ```
 
-### Webhooks (Outbound)
-
-```
-Events Vanta can send:
-  test.failed — A previously passing test has started failing
-  test.passed — A previously failing test is now passing
-  vendor.review_due — Vendor annual review is coming due
-  employee.training_overdue — Employee hasn't completed training
-  evidence.expiring — Manual evidence expiring within 30 days
-  exception.expiring — Test exception expiring
-
-Webhook destinations:
-  → Slack (via incoming webhook)
-  → Jira (create issues for failing tests)
-  → PagerDuty (critical compliance failures)
-  → Custom HTTP endpoint
-```
+- Request the read scope unless the job writes data; keep the client secret in a secrets manager.
+- Check https://developer.vanta.com for request bodies, write scopes, pagination, rate limits, and regional base URLs before coding.
+- Do not assume an outbound webhook or event name exists; confirm it in the developer docs, otherwise poll the API.

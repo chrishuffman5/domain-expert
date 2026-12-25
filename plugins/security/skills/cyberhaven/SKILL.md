@@ -8,13 +8,24 @@ license: MIT
 
 This skill covers Cyberhaven's data lineage-based DLP platform, including data flow tracking, behavioral analysis, real-time classification, AI data protection, and policy configuration.
 
+## Product Names (as of December 2026)
+
+Cyberhaven markets its platform as **Cyberhaven Flow**, a unified AI and data security platform (https://www.cyberhaven.com/product):
+
+- **Human Data Security:** DLP and insider risk management (IRM).
+- **Agentic Data Security:** agentic DLP and IRM for AI agent workflows.
+- **DSPM:** data posture across SaaS, PaaS, IaaS and AI; generally available since February 3, 2026 (https://www.cyberhaven.com/press-releases/cyberhaven-launches-unified-ai-data-security-platform-dspm).
+- **Linea AI:** AI agents including detection and analyst agents.
+
+Data lineage underpins classification and detection. The endpoint component is called a sensor in the vendor's security policy. Confirm which modules a tenant is licensed for before promising a feature.
+
 ## How to Approach Tasks
 
 1. **Identify the protection scenario** — generative AI leakage, insider risk, cloud exfiltration, endpoint controls, or data discovery
 2. **Classify the request:**
    - **Data lineage questions** — Explain how Cyberhaven tracks data origin and movement
    - **Policy configuration** — Apply policy and rule guidance
-   - **AI/GenAI protection** — Apply AI Hub and browser extension guidance
+   - **AI/GenAI protection** — Apply browser extension and AI data protection guidance
    - **Incident investigation** — Apply data lineage graph investigation guidance
    - **Integration** — SIEM, SOAR, or identity provider integration
 
@@ -133,7 +144,7 @@ Why this works without content inspection:
 ```
 Policy: GenAI Platform Data Protection
 Trigger:
-  → Destination: chatgpt.com, gemini.google.com, claude.ai, bard.google.com
+  → Destination: chatgpt.com, gemini.google.com, claude.ai
   → Data classification: Confidential or Restricted (any of: origin-based OR content-based)
 Action: Block sensitive data; Warn for unclassified data
 
@@ -177,7 +188,7 @@ Approved list examples:
 Cyberhaven's browser extension provides deep visibility into GenAI interactions.
 
 **Platforms monitored:**
-- ChatGPT (chat.openai.com)
+- ChatGPT (chatgpt.com)
 - Google Gemini (gemini.google.com)
 - Microsoft Copilot (copilot.microsoft.com)
 - Anthropic Claude (claude.ai)
@@ -267,7 +278,7 @@ Lineage chain depth:
 ```
 Splunk:
   → REST API pull or Syslog CEF push
-  → Cyberhaven Splunk App available
+  → Check Splunkbase for a current Cyberhaven app before building custom parsing
   → Events: dlp_alert, policy_match, data_movement, lineage_event
 
 Microsoft Sentinel:
@@ -277,7 +288,7 @@ Microsoft Sentinel:
 
 QRadar:
   → CEF Syslog format
-  → DSM (Device Support Module) for Cyberhaven available
+  → Check for a supported DSM; otherwise map the events with a custom DSM
 ```
 
 ### Identity Provider Integration
@@ -309,7 +320,7 @@ PAN Cortex XSOAR:
 
 Splunk SOAR:
   → Similar webhook-based integration
-  → Pre-built Cyberhaven playbook available on Splunk marketplace
+  → Check Splunkbase for a current connector
 ```
 
 ## Deployment and Configuration
@@ -359,7 +370,7 @@ Reduce false negatives:
 
 Performance:
   → Endpoint agent: minimal CPU overhead for typical users
-  → Browser extension: ~5-15ms latency on web operations
+  → Browser extension: measure added latency on web operations during the pilot
   → Large file uploads: inspection adds latency proportional to file size
 ```
 
@@ -372,7 +383,7 @@ Performance:
 
 **Browser extension not blocking AI uploads:**
 - Verify extension is deployed and enabled in enterprise policy
-- Check if user is on an unsupported browser (IE is not supported)
+- Check that the browser is on the vendor's supported list
 - Ensure extension permissions include clipboard access
 - Review extension logs in developer tools: chrome://extensions/ → Cyberhaven → Background page
 

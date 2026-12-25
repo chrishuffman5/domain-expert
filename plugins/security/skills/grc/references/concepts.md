@@ -66,7 +66,7 @@ Score ranges:
 
 ### Quantitative Risk Assessment (FAIR Methodology)
 
-Factor Analysis of Information Risk (FAIR) — industry standard for quantitative risk:
+Factor Analysis of Information Risk (FAIR) — a widely used model for quantitative risk:
 
 ```
 FAIR Risk Model:
@@ -165,7 +165,7 @@ Type I: Point-in-time assessment
 
 Type II: Period assessment (typically 6-12 months)
   → Controls are suitably designed AND operating effectively over the period
-  → Industry standard for B2B SaaS
+  → What B2B SaaS customers usually request
   → First Type II is hardest — requires 6-12 months of documented evidence
   → Annual renewal typically 6-12 months
 ```
@@ -204,7 +204,7 @@ ISO 27001:2022 reorganized controls into 4 themes and 93 controls:
 - Web filtering (8.23)
 - Secure coding (8.28)
 
-### PCI DSS v4.0 Key Requirements
+### PCI DSS v4.0.1 Key Requirements
 
 ```
 Req 1-2: Network Security Controls
@@ -222,7 +222,7 @@ Req 5-6: Vulnerability Management
 
 Req 7-8: Access Control
   → Restrict access by business need-to-know
-  → Identify and authenticate access (MFA required everywhere in v4.0)
+  → Identify and authenticate access (MFA for all access into the cardholder data environment, Req 8.4.2)
 
 Req 9: Physical Security
   → Restrict physical access to cardholder data
@@ -408,9 +408,9 @@ Low (Tier 4):
 
 **SIG (Standardized Information Gathering):**
 - Maintained by Shared Assessments
-- SIG Core: ~270 questions across 20 domains
-- SIG Lite: ~70 questions — faster review
-- Industry standard for financial services, healthcare, enterprise
+- SIG Core: detailed question set for higher-risk vendors
+- SIG Lite: shorter set for faster review
+- Content and question counts change with each annual release
 
 **CSA CAIQ (Cloud Security Alliance):**
 - Focused on cloud service providers
@@ -426,7 +426,7 @@ Low (Tier 4):
 ### Continuous Vendor Monitoring
 
 ```
-Security rating services (SecurityScorecard, BitSight, Bitsight):
+Security rating services (SecurityScorecard, Bitsight):
   → Passive external scan of vendor's internet presence
   → Score: 0-100 (or letter grade A-F)
   → Factors: patch frequency, SSL/TLS configuration, DNS health, 

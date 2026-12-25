@@ -301,7 +301,7 @@ FWaaS delivers next-generation firewall capabilities (L7 inspection, IPS, applic
 | Control Area | NIST 800-207 | CIS Controls v8 | ISO 27001 topic |
 |---|---|---|---|
 | Identity verification | Tenant #3, #6 | CIS 5 (Account Management) | Access control |
-| Device health | Tenant #5 | CIS 4 (Enterprise Asset Mgmt) | Asset management |
+| Device health | Tenant #5 | CIS 4 (Secure Configuration) | Asset management |
 | Network segmentation | Tenant #2, #3 | CIS 12 (Network Infrastructure) | Network security |
 | Continuous monitoring | Tenant #7 | CIS 8 (Audit Log Management) | Logging and monitoring |
 | Data protection | Tenant #1 | CIS 3 (Data Protection) | Data protection and compliance |

@@ -13,7 +13,7 @@ This skill covers the Qualys Cloud Platform and its modules: VMDR (Vulnerability
 - The platform is the **Qualys Enterprise TruRisk Platform**. **Enterprise TruRisk Management (ETM)** is Qualys's cross-source risk management product (https://docs.qualys.com/en/etm/latest/introduction/what_is_etm.htm); VMDR, CSAM, TotalCloud, WAS and Patch Management remain module names.
 - **Qualys Policy Audit** (introduced 2025) is the current compliance offering; "Policy Compliance" still appears in docs, APIs and integrations (https://blog.qualys.com/product-tech/2025/04/24/introducing-qualys-policy-audit-the-new-standard-for-audit-readiness).
 - **APIs are versioned and older versions are retired on a schedule.** Check the current version of every endpoint before building on it: https://notifications.qualys.com/api/2025/08/17/updates-on-api-versioning-standards-deprecation-timelines
-- **WAS 3.0 and its APIs** have end-of-support notices dated 2026-11-30; read them for dates and replacements: https://notifications.qualys.com/notifications/2026/11/30/end-of-support-eos-and-end-of-life-eol-notice-for-web-application-scanning-version-3-0
+- **WAS API v3 (`/qps/rest/3.0/...`)** reaches end of support on May 31, 2027 and end of life on December 31, 2027. Move to the TotalAppSec (TAS) Public API v4 (`/rest/<resource>/4.0/...`); catalog and OWASP ZAP endpoints have no v4 equivalent yet (https://notifications.qualys.com/api/2026/11/30/end-of-support-eos-noticeweb-application-scanning-apis-version-3-0). The WAS 3.0 product notice is separate: https://notifications.qualys.com/notifications/2026/11/30/end-of-support-eos-and-end-of-life-eol-notice-for-web-application-scanning-version-3-0
 - **Appliances:** older virtual and containerized scanner appliance versions have an end-of-support notice (https://notifications.qualys.com/product/2026/09/10/end-of-support-for-older-qualys-virtual-and-containerized-scanner-appliance-versions), and legacy QGS appliance OS versions reach end of support on 2027-01-29 (https://notifications.qualys.com/notifications/2026/04/27/upcoming-breaking-change-eos-for-legacy-qgs-appliance-os-versions-effective-october-1-2026).
 
 ## How to Approach Tasks
@@ -287,6 +287,8 @@ Qualys WAS is a DAST module for web application and API security testing.
 - Authentication: form-based, OAuth 2.0, SAML, API keys
 - Selenium script recording for multi-step authentication flows
 - Scan scheduling: on-demand, scheduled, CI/CD triggered
+
+**API automation:** build on the v4 TotalAppSec API; v3 is retired after December 31, 2027 (see the lifecycle notices above).
 
 **WAS scan types:**
 - **Discovery scan:** Map all URLs and pages (no vulnerability testing)

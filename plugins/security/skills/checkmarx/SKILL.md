@@ -157,7 +157,7 @@ KICS is Checkmarx's open-source IaC scanner (available at github.com/Checkmarx/k
 **Running KICS standalone:**
 ```bash
 # Docker
-docker run -v $(pwd):/path checkmarx/kics:latest scan \
+docker run -v $(pwd):/path checkmarx/kics:v2.2.3 scan \
   -p /path/terraform \
   -o /path/results \
   --report-formats json,sarif
@@ -172,7 +172,7 @@ kics scan -p ./infrastructure/ \
 **KICS in GitHub Actions:**
 ```yaml
 - name: KICS IaC Scan
-  uses: checkmarx/kics-github-action@v2.2.3   # pin to a full commit SHA in production
+  uses: checkmarx/kics-github-action@5452991e26981bafd49ea1b871c116e49b27fdb7 # v2.2.3
   with:
     path: './terraform'
     output_formats: 'json,sarif'
@@ -191,6 +191,21 @@ Checkmarx One correlates findings across engines — if the same vulnerability a
 - Same application risk aggregated across finding types
 
 **Value:** Reduces duplicate tickets, helps prioritize — a vulnerability with SAST evidence (code-level) + DAST evidence (runtime-confirmed) is definitively exploitable, not theoretical.
+
+## 2026 Supply Chain Incident
+
+Checkmarx's own tooling was compromised in 2026. Audit any pipeline or workstation that used it (https://checkmarx.com/blog/ongoing-security-updates/):
+
+| Component | Affected | Action |
+|---|---|---|
+| `kics-github-action` | Tampered on March 23 (12:58-16:50 UTC); `@main` references exposed | Pin a current release by commit SHA |
+| `ast-github-action` | Malicious tag 2.3.35 (April 22) | Use 2.3.36 or later, pinned by SHA |
+| `checkmarx/kics` Docker images | `latest`, `alpine`, `debian`, v2.1.20, v2.1.21 and `-debian` variants malicious on April 22 (12:31-12:59 UTC) | Delete cached copies, re-pull, pin by digest |
+| VS Code `ast-results` | 2.53.0, 2.63, 2.66 | 2.67.0 or later |
+| VS Code `cx-dev-assist` | 1.7.0, 1.17, 1.19 | Reinstall a clean version (1.18.0 or 1.20.0) |
+| Jenkins AST plugin | 2026.5.09 (May 9-10) | Remove it; check the advisory for safe builds |
+
+If any affected item ran in an environment, rotate every secret that runner or workstation could reach, review CI logs, and check the advisory's indicators of compromise. Never reference these actions by branch or `latest`.
 
 ## CI/CD Integration
 
@@ -217,7 +232,7 @@ cx scan create \
 
 ```yaml
 - name: Checkmarx One Scan
-  uses: checkmarx/ast-github-action@2.3.49   # pin to a full commit SHA in production
+  uses: checkmarx/ast-github-action@35c983073232cb7a26d19c5c9726a75b35c964e6 # 2.3.49
   with:
     base_uri: ${{ vars.CX_BASE_URI }}
     cx_tenant: ${{ vars.CX_TENANT }}

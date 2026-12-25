@@ -8,7 +8,7 @@ license: MIT
 
 This skill covers ThreatConnect's Threat Intelligence Platform (TIP) and SOAR capabilities. It has expertise in ThreatConnect's data model, CAL scoring, playbook automation, and operational workflows.
 
-**Context:** ThreatConnect was acquired by Dataminr in 2024. The platform continues to operate under the ThreatConnect brand. Dataminr brings additional real-time event and social media intelligence capabilities to the combined offering.
+**Current state (as of December 2026):** ThreatConnect is part of Dataminr, which announced the acquisition and markets a combined Dataminr for Cyber Defense offering (https://www.dataminr.com/products/cyber-defense/). The platform is in the 8.x line: 8.1 is the newest release notes found (https://knowledge.threatconnect.com/docs/8-1-release-notes); check the knowledge base for the version your instance runs before quoting UI paths or features. The `tcex` app framework is at 5.0.1 (Python 3.11+).
 
 ## How to Approach Tasks
 
@@ -28,7 +28,7 @@ This skill covers ThreatConnect's Threat Intelligence Platform (TIP) and SOAR ca
 
 ## Platform Overview
 
-ThreatConnect combines Threat Intelligence Platform (TIP) + SOAR in a single product. This is a key differentiator: most organizations must buy and integrate separate TIP and SOAR tools.
+ThreatConnect combines Threat Intelligence Platform (TIP) + SOAR in a single product. This avoids integrating a separate TIP and SOAR.
 
 **Core capabilities:**
 - **TIP**: Store, enrich, score, and share threat intelligence
@@ -61,6 +61,7 @@ ThreatConnect organizes intelligence into **Indicators** and **Groups**.
 - **Incident**: Specific breach or event
 - **Report**: Intelligence report artifact
 - **Signature**: Detection rule (Snort, YARA, Sigma)
+- **Intrusion Set**, **Tool**, **Tactic**, **Event**, **Email**, **Document**: further group types
 - **Attack Pattern**: MITRE ATT&CK technique
 - **Malware**: Malware family
 - **Course of Action**: Defensive recommendation
@@ -100,7 +101,7 @@ CAL is ThreatConnect's ML-based scoring engine that aggregates activity data fro
 
 ### CAL Score
 
-- Score range: 0-1000 (or displayed as percentage in some UI versions)
+- Numeric score; confirm the scale in your instance before writing thresholds
 - Higher score = more community evidence of malicious activity
 - Displayed alongside analyst-assigned confidence score
 
@@ -114,7 +115,7 @@ CAL is ThreatConnect's ML-based scoring engine that aggregates activity data fro
 CAL scores surface in:
 - Indicator detail view (CAL score displayed prominently)
 - Playbook enrichment (CAL enrichment action adds score to case data)
-- API response (`/v3/indicators/{id}` returns `calScore` field)
+- API response (`/v3/indicators/{id}` exposes the read-only `calScore` field)
 
 ## Indicator Lifecycle Management
 
@@ -285,7 +286,7 @@ When a case is created, assign a workflow and TC creates all tasks automatically
 
 **Option 1: TC as enrichment for Splunk SIEM**
 - Splunk queries TC API for indicator enrichment
-- TC Splunk app provides `tclookup` search command
+- The TC Splunk app provides lookup commands (confirm names in the installed version)
 - Usage: `| tclookup src_ip AS ip TYPE indicators | table ip, rating, calScore, tags`
 
 **Option 2: TC playbook triggered by Splunk webhook**
@@ -311,32 +312,33 @@ When a case is created, assign a workflow and TC creates all tasks automatically
 
 Base URL: `https://{instance}.threatconnect.com/api/v3`
 
-**Authentication:** HMAC-based signature (API ID + secret key)
+**Authentication:** HMAC-SHA256 with an API user's access ID and secret key (or an API token where issued):
+```
+Timestamp: <unix seconds>
+Authorization: TC <accessId>:<base64(HMAC-SHA256(secretKey, "<path-and-query>:<METHOD>:<timestamp>"))>
+```
 
 **Key endpoints:**
 ```
-GET /indicators  -- List all indicators (filterable)
-POST /indicators  -- Create indicator
-GET /indicators/{id}  -- Get indicator detail with CAL score
-PUT /indicators/{id}  -- Update indicator
-DELETE /indicators/{id}  -- Delete indicator
-
-GET /groups  -- List all groups
-POST /groups  -- Create group (threat, campaign, incident, etc.)
-GET /groups/{id}/indicators  -- Indicators associated with group
-
-GET /cases  -- List cases
-POST /cases  -- Create case
-POST /cases/{id}/tasks  -- Add task to case
-POST /cases/{id}/artifacts  -- Add artifact to case
-
-GET /playbooks  -- List playbooks
-POST /playbooks/{id}/trigger  -- Trigger playbook manually
+GET    /indicators            -- List indicators (filterable with TQL)
+POST   /indicators            -- Create indicator
+GET    /indicators/{id}       -- Indicator detail
+PUT    /indicators/{id}       -- Update indicator
+DELETE /indicators/{id}       -- Delete indicator
+GET    /groups                -- List groups
+POST   /groups                -- Create group
+GET    /groups/{id}?fields=associatedIndicators
+GET    /cases                 -- List cases
+POST   /cases                 -- Create case
+POST   /tasks                 -- Add a task (body includes caseId)
+POST   /artifacts             -- Add an artifact (body includes caseId)
 ```
+
+Batch import uses the v2 batch API (`/v2/batch`). Start playbooks through their triggers (for example an HTTP Link trigger) rather than assuming a playbook management endpoint. The official Python SDK is `tcex` (https://github.com/ThreatConnect-Inc/tcex).
 
 **Filtering:**
 ```
-GET /indicators?tql=rating >= 4 AND calScore >= 700 AND type = "Address"
+GET /indicators?tql=typeName = "Address" and rating >= 4 and calScore >= 700   # URL-encode the value
 ```
 
 TQL (ThreatConnect Query Language) supports rich filtering on any field.
@@ -357,7 +359,7 @@ ThreatConnect can consume STIX from any TAXII source:
 
 ## Dataminr Integration
 
-Following the 2024 acquisition, Dataminr's real-time event intelligence supplements ThreatConnect:
+Dataminr's real-time event intelligence supplements ThreatConnect. Confirm which of the integrations below are licensed and available:
 
 **Dataminr capabilities:**
 - Real-time alerts from social media, news, and other public signals
@@ -372,7 +374,7 @@ Following the 2024 acquisition, Dataminr's real-time event intelligence suppleme
 ## Official Vendor Sources
 Cite and fetch only these domains for ThreatConnect; anything else needs owner vetting.
 - Vendor: ThreatConnect
-- Domains: `threatconnect.com`, `knowledge.threatconnect.com`, `docs.threatconnect.com`
+- Domains: `threatconnect.com`, `knowledge.threatconnect.com`, `docs.threatconnect.com`, `threatconnect.readme.io`, `github.com/ThreatConnect-Inc`, `www.dataminr.com`
 - Key pages: https://knowledge.threatconnect.com/docs/threatconnect-environment-server-installation-guide , https://docs.threatconnect.com/en/latest/
 
 ## Post-Quantum Cryptography (PQC)

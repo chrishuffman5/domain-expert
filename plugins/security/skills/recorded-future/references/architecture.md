@@ -5,7 +5,7 @@
 ### Data Ingestion Pipeline
 
 ```
-Raw Sources (1M+)
+Raw Sources
     ↓
 Collectors (web crawlers, API connectors, human analysts)
     ↓
@@ -31,8 +31,6 @@ The Intelligence Graph is the core data model:
 - **Nodes**: Any entity (IP, domain, hash, CVE, threat actor, organization, location, malware family, etc.)
 - **Edges**: Typed relationships between nodes (sighted-on, used-by, resolves-to, attributed-to, exploits, etc.)
 - **Evidence**: Each edge has supporting evidence (source documents, timestamps, confidence)
-
-**Scale:** Hundreds of billions of entities and relationships.
 
 **Example graph traversal (analyst POV):**
 - Start: IP address 198.51.100.42
@@ -117,101 +115,39 @@ Rules with `Confirmed` confidence contribute more to the risk score than `Possib
 
 All API requests require:
 ```
-Authorization: Token {your_api_key}
+X-RFToken: {your_api_key}
 ```
-
-Rate limits:
-- Default: 10 requests/second per API key
-- Bulk endpoints: Lower per-request rate; higher throughput per request
-- Contact RF for rate limit increases if needed for large integrations
+Base URL `https://api.recordedfuture.com`. Rate and volume limits depend on the licence; handle HTTP 429 with backoff.
 
 ### Entity Enrichment Endpoints
 
-**IP enrichment with fields parameter:**
 ```
-GET /v2/ip/{ip}?fields=risk,relatedEntities,metrics,timestamps
+GET /v2/ip/{ip}?fields=entity,risk,timestamps
+GET /v2/domain/{domain}?fields=entity,risk,timestamps
+GET /v2/hash/{hash}?fields=entity,risk,timestamps
 ```
+Add further fields as the API reference for that entity type allows. Some v2 search calls cannot page past 1,000 results.
 
-Fields available:
-- `risk`: Score, rules, criticality
-- `relatedEntities`: Related threat actors, malware, vulnerabilities (with relationship type)
-- `metrics`: Mention count by source type
-- `timestamps`: First seen, last seen
-- `location`: Geolocation, ASN, organization
+### Bulk Enrichment
 
-**Domain enrichment:**
-```
-GET /v2/domain/{domain}?fields=risk,relatedEntities,dnsEntries,whois
-```
-
-Extra fields:
-- `dnsEntries`: Passive DNS history (IP resolutions over time)
-- `whois`: Registration data history
-
-**Hash enrichment:**
-```
-GET /v2/hash/{hash}?fields=risk,relatedEntities,analysisResults
-```
-
-Extra fields:
-- `analysisResults`: Sandbox/AV analysis results
-- `hashAlgorithm`: MD5, SHA-1, or SHA-256
-
-### Bulk Lookup
-
-For SIEM enrichment (process many indicators at once):
-
-```
-POST /v2/ip/lookup
-Content-Type: application/json
-{
-  "ips": ["1.1.1.1", "2.2.2.2", "3.3.3.3"],
-  "fields": ["risk"]
-}
-```
-
-Response:
 ```json
-{
-  "data": {
-    "results": [
-      {"ip": "1.1.1.1", "risk": {"score": 92, "criticality": 4, "criticalityLabel": "Very Malicious"}},
-      ...
-    ]
-  }
-}
+POST /soar/v3/enrichment
+{"ip": ["198.51.100.1", "198.51.100.2"], "hash": ["<sha256>"]}
 ```
+Accepted keys: `ip`, `domain`, `url`, `hash`, `vulnerability`, `companybydomain`; at most 1,000 values per request.
 
-Bulk limits: Up to 1,000 entities per request.
-
-### Alert API
+### Alerts
 
 ```
-GET /v2/alert/search?triggered=datetimeRange:[2024-11-01T00:00:00Z,2024-11-02T00:00:00Z]&limit=100
-
-POST /v2/alert/{alert_id}/update
-{
-  "assignee": "analyst@example.com",
-  "status": "Actioned"
-}
+GET  /v3/alerts/                  # classic alert search
+GET  /v3/alerts/{id}
+POST /v2/alert/update             # status and assignee changes
+POST /playbook-alert/search       # playbook alerts
 ```
 
-### STIX/TAXII Endpoint
+### STIX/TAXII
 
-RF provides a TAXII 2.1 server for SIEM/TIP integration:
-
-Discovery URL: `https://api.recordedfuture.com/taxii2/`
-
-Collections available (varies by module subscription):
-- `indicators`: IOC feed (IP, domain, hash, URL indicators)
-- `threat-actors`: Threat actor intelligence
-- `malware`: Malware family intelligence
-- `vulnerabilities`: CVE intelligence
-
-Polling for new indicators:
-```
-GET /taxii2/{api_root}/collections/indicators/objects/?added_after=2024-11-01T00:00:00Z&type=indicator
-```
+If a TIP or SIEM needs STIX/TAXII delivery, confirm availability, discovery URL and collections with Recorded Future for the licensed package; do not assume them.
 
 ---
 
@@ -257,12 +193,12 @@ SOAR Playbook: Triage
 ### Splunk App Architecture
 
 The RF Splunk app provides:
-- `rfetch` command: Fetch RF intelligence for IPs, domains, hashes from within SPL queries
+- Commands and lookups for enriching IPs, domains and hashes from SPL (names depend on the app version)
 - Lookup tables: Pre-cached RF risk scores (refreshed daily)
 - Dashboard: RF intelligence overview panel
 - Alert action: Automatic RF lookup when alert fires
 
-SPL usage:
+Illustrative SPL (check the installed app for actual lookup names):
 ```spl
 | lookup rf_ip_threat_intel ip AS src_ip OUTPUTNEW risk_score, risk_rules, related_malware
 | where risk_score >= 65
@@ -272,13 +208,13 @@ SPL usage:
 ### Microsoft Sentinel Architecture
 
 RF integrates with Sentinel via:
-1. Threat Intelligence data connector (TAXII-based): Pulls STIX indicators from RF
+1. Threat intelligence ingestion (vendor solution or TAXII connector, depending on licence)
 2. Sentinel Threat Intelligence Matching Analytics: Auto-creates incidents when matching IOCs appear in logs
 3. Workbook: RF-enriched visualizations
 
 Configuration:
-- Add RF TAXII server URL to Sentinel Threat Intelligence connector
-- Set polling interval (hourly recommended)
+- Follow Recorded Future's current Sentinel integration guide
+- Set polling to match indicator freshness needs
 - Configure TI matching analytics to alert on RF indicators with score ≥ 65
 
 ---
@@ -310,13 +246,6 @@ The extension sends recognized entities to RF API for lookup:
 
 Following Mastercard's 2024 acquisition of Recorded Future:
 
-**Enhanced capabilities being developed:**
-- Financial transaction fraud intelligence feeding into RF risk scores
-- Payment network telemetry for financial sector threat actors
-- Integration with Mastercard CyberSecure and RiskRecon (third-party risk) products
-- Enhanced coverage of financially-motivated threat actor infrastructure
+Do not assume that Mastercard payment data feeds a given RF risk score or module; confirm any integration with Mastercard products with the vendor.
 
-**Operational continuity:**
-- RF platform continues as independent product
-- Existing API contracts and integrations unchanged
-- Pricing/licensing administered through RF and Mastercard
+Mastercard completed the acquisition in December 2024, and Recorded Future continues under its own brand.

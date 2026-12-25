@@ -8,6 +8,8 @@ license: MIT
 
 This skill covers Mimecast's cloud-based email security platform covering the Secure Email Gateway, Targeted Threat Protection (TTP), Email Continuity, DMARC Analyzer, Security Awareness Training, and Mimecast Archive.
 
+**Current state (as of December 2026):** Mimecast's gateway product is Email Security Cloud Gateway, with Email Security Cloud Integrated as the API-based M365 option. Integrations are moving from API 1.0 to API 2.0 (OAuth 2.0): creation of generic API 1.0 applications stays available only until the end of 2026 (https://mimecastsupport.zendesk.com/hc/en-us/articles/43572890309651-API-Integrations-API-1-0-End-of-Life-Project-Extension-Aug-2025). Build everything new on API 2.0 and inventory any 1.0 integrations now.
+
 ## How to Approach Tasks
 
 When you receive a request:
@@ -20,7 +22,7 @@ When you receive a request:
    - **Archive/compliance** — Retention policies, legal hold, eDiscovery
    - **Awareness training** — Phishing simulations, training campaigns
 
-2. **Identify the Mimecast plan** — Gateway (core filtering), Mimecast Cloud Integrated (M365 API-based), Advanced Email Security, or the full suite with Archive.
+2. **Identify the Mimecast plan** — Email Security Cloud Gateway (MX-based), Email Security Cloud Integrated (M365 API-based), Advanced Email Security, or the full suite with Archive.
 
 3. **Recommend** — Provide guidance with Mimecast Administration Console (MAC) navigation paths, policy priority concepts, and PowerShell/API references where applicable.
 
@@ -65,12 +67,9 @@ For each policy type, the first matching policy wins. Policies can be scoped to:
 
 ### Anti-Spam and Anti-Malware
 
-**Spam scoring:** Mimecast uses a 0-100 spam score. Configurable thresholds:
-- **Spam** (typically 70+): Route to spam folder or quarantine
-- **Graymail/Bulk** (50-70): Route to bulk folder or tag
-- **Clean** (< threshold): Deliver normally
+**Spam scanning:** policy definitions control detection sensitivity and the action for spam and bulk/graymail (hold, tag, bounce or deliver). Take the available levels from the console rather than assuming score thresholds.
 
-**Anti-malware engines:** Mimecast uses multiple AV engines (Sophos + Mimecast proprietary).
+**Anti-malware engines:** Mimecast uses multiple anti-virus engines.
 
 **Dangerous file types:** Pre-defined list of blocked extensions; customizable. Similar to Proofpoint's common attachments filter.
 
@@ -112,7 +111,7 @@ https://protect-{region}.mimecast.com/s/<encoded-url>?d=<domain>&c=<campaign>&p=
 - **Sandbox:** Hold while detonating; deliver clean or block malicious
 - **Block:** Block all attachments of specified types
 
-**Safe file delivery** is Mimecast's differentiator — the document is converted to a clean format and delivered immediately, with the original released after sandbox verdict. Similar in concept to MDO's Dynamic Delivery.
+**Safe file delivery:** the document is converted to a clean format and delivered immediately, with the original released after sandbox verdict. Similar in concept to MDO's Dynamic Delivery.
 
 ### TTP Impersonation Protection
 
@@ -144,7 +143,7 @@ Mimecast's Email Continuity service maintains email access during primary mail s
 Mimecast SEG → Deliver to M365/Exchange (direct)
                        ↓
               Messages spooled in Mimecast continuity store
-              (rolling 30-day local copy maintained)
+              (retention of the continuity copy depends on the subscription)
 ```
 
 **During M365 outage:**
@@ -159,7 +158,7 @@ Outbound email → From emergency inbox via Mimecast
 - Accessible via Mimecast Personal Portal (web browser)
 - Mimecast mobile app (iOS/Android)
 - Mimecast Outlook plugin (Windows, Mac)
-- Last 30 days of email available during outage
+- Recent mail available during an outage (window depends on the subscription)
 
 **Sync on recovery:**
 When M365 comes back online:
@@ -168,9 +167,7 @@ When M365 comes back online:
 3. Messages sent via emergency inbox synced to Sent Items
 4. Resolution confirmed by automated health checks
 
-**RTO / RPO:**
-- RPO: Near-zero for inbound email (spooled in Mimecast)
-- RTO: < 5 minutes (emergency inbox available immediately during outage)
+**RTO / RPO:** take recovery commitments from the contract SLA, and test continuity activation before relying on it.
 
 ### Continuity for Compliance
 
@@ -192,7 +189,7 @@ Mimecast DMARC Analyzer is a stand-alone or add-on product for DMARC deployment 
 
 **Enforcement journey tracking:**
 DMARC Analyzer guides organizations through the `p=none → quarantine → reject` journey:
-1. Current policy and percentage shown on dashboard
+1. Current published policy shown on dashboard (the `pct` tag was removed from DMARC by RFC 9989; do not plan percentage ramps)
 2. Recommendations engine identifies remaining non-compliant senders
 3. Step-by-step policy tightening with risk assessment
 4. Automated alerts when new senders appear or pass rates drop
@@ -223,7 +220,7 @@ Mimecast Archive provides cloud-based email archiving for compliance, legal hold
 
 **Retention:** Configurable retention policies (1 year, 7 years, indefinitely). Automatic deletion after retention period.
 
-**Compression:** Mimecast uses single-instance storage — duplicate messages (same hash) stored once. Reduces storage footprint by 20-40%.
+**Compression:** Mimecast uses single-instance storage — duplicate messages (same hash) stored once.
 
 ### eDiscovery and Legal Hold
 
@@ -243,8 +240,8 @@ Mimecast Archive provides cloud-based email archiving for compliance, legal hold
 
 Mimecast Archive provides REST API for integration with legal discovery platforms (Relativity, Nuix, Everlaw):
 ```
-POST /api/archive/get-message-list
-Authorization: MC <encoded-credentials>
+POST https://api.services.mimecast.com/api/archive/get-message-list
+Authorization: Bearer <access_token>
 Body: {"data": [{"start": "2024-01-01", "end": "2024-01-31", "searchReason": "litigation-hold-001"}]}
 ```
 
@@ -269,24 +266,17 @@ Mimecast Security Awareness Training (acquired Ataata) provides adaptive trainin
 - Training completion
 - Threat exposure (if integrated with TTP)
 
-**CyberGraph integration:** Browser extension that provides real-time coaching when users interact with suspicious email links. Shows relationship graphs between sender and recipient.
-
 ## PowerShell and API
 
-**Mimecast API authentication:**
+**API 2.0 authentication (use this):** create an API application in the Administration Console, then use the OAuth 2.0 client credentials flow (migration guide: https://developer.services.mimecast.com/api-1-0-to-2-0-migration-guide):
 ```powershell
-# Mimecast uses HMAC-SHA1 signed requests
-# Application ID + Application Key from Administration Console
-$AppId = "your-app-id"
-$AppKey = "your-app-key"
-$AccessKey = "your-access-key"
-$SecretKey = "your-secret-key"
-
-# Headers required:
-# Authorization: MC {AccessKey}:{HMAC-SHA1 signature}
-# x-mc-date: {RFC 2822 date}
-# x-mc-app-id: {AppId}
+$token = Invoke-RestMethod -Method Post -Uri 'https://api.services.mimecast.com/oauth/token' `
+  -Body @{ grant_type = 'client_credentials'; client_id = $ClientId; client_secret = $ClientSecret }
+$headers = @{ Authorization = "Bearer $($token.access_token)" }
 ```
+Tokens are short-lived; renew them based on `expires_in`.
+
+**API 1.0 (legacy, being retired):** HMAC-SHA1 signed requests with application ID and key plus access and secret keys (`Authorization: MC ...`, `x-mc-date`, `x-mc-app-id`). Do not build new integrations on it.
 
 **Common API endpoints:**
 ```
@@ -304,7 +294,7 @@ Provides users with: Archive search, spam management, large file send, email sig
 ## Official Vendor Sources
 Cite and fetch only these domains for Mimecast; anything else needs owner vetting.
 - Vendor: Mimecast
-- Domains: `mimecast.com`, `www.mimecast.com`
+- Domains: `mimecast.com`, `www.mimecast.com`, `developer.services.mimecast.com`, `mimecastsupport.zendesk.com` (vendor knowledge base)
 - Key pages: https://mimecast.com/company/mimecast-trust-center/technical-and-organizational-measures/email-and-web-security-services
 
 ## Post-Quantum Cryptography (PQC)

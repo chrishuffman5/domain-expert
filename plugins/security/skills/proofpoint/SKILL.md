@@ -6,7 +6,8 @@ license: MIT
 
 # Proofpoint Email Protection
 
-This skill covers Proofpoint's email security platform, covering the full product suite: Secure Email Gateway (SEG), Targeted Attack Protection (TAP), URL Defense, Nexus People Risk Explorer, and Threat Response Auto-Pull (TRAP). Proofpoint secures email for approximately 83% of the Fortune 100.
+This skill covers Proofpoint's email security platform, covering the full product suite: Secure Email Gateway (SEG), Targeted Attack Protection (TAP), URL Defense, Nexus People Risk Explorer, and Threat Response Auto-Pull (TRAP). 
+**Current state (as of December 2026):** Proofpoint sells these capabilities as cloud services and bundles that it repackages over time (for example the Collaboration Security Prime packaging), so match module names to the customer's contract and the product terms (https://www.proofpoint.com/us/legal/license/product-terms). Proofpoint completed the acquisition of Hornetsecurity on December 8, 2025 (Microsoft 365 security, backup and compliance, aimed largely at SMB and MSP channels) and has also acquired Acuvity (AI security and governance). The TAP API in use is v2.
 
 ## How to Approach Tasks
 
@@ -42,10 +43,7 @@ Internet → Proofpoint SEG (MX: *.pphosted.com) → Filtering → Customer mail
 Customer mail server → Proofpoint SEG (SMTP smarthost) → Internet
 ```
 
-**MX record (Proofpoint hosted):**
-```
-example.com  MX  10  mail.pphosted.com.
-```
+**MX records:** use the tenant-specific hostnames (`*.pphosted.com`) shown in your Proofpoint console or onboarding material; do not copy example hostnames.
 
 **Locking M365 to Proofpoint (prevent SEG bypass):**
 In Exchange Admin Center → Mail flow → Connectors:
@@ -55,9 +53,9 @@ In Exchange Admin Center → Mail flow → Connectors:
 
 ### Filtering Stack (Inbound, in order)
 
-1. **Connection-level filtering** — IP reputation, senderscore, blocklists (Cloudmark, Spamhaus, Proofpoint's own)
+1. **Connection-level filtering** — IP reputation, senderscore, blocklists (Proofpoint and third-party sources)
 2. **Reputation scoring** — Dynamic Reputation (DR) — ML-based IP and domain reputation
-3. **Anti-virus** — Multiple AV engines (McAfee, Sophos, Proofpoint's own)
+3. **Anti-virus** — Multiple anti-virus engines
 4. **Anti-spam** — Machine learning + rules; configurable spam threshold (score 0-100)
 5. **TAP Sandbox** — Detonation for suspicious attachments (if TAP licensed)
 6. **URL Defense** — URL rewriting and analysis (if TAP licensed)
@@ -112,16 +110,7 @@ TAP provides sandboxing and URL analysis for advanced threats that evade traditi
 
 URL Defense rewrites all URLs at delivery time and performs time-of-click analysis.
 
-**Rewritten URL format:**
-```
-Original: https://attacker.com/malware
-Rewritten: https://urldefense.proofpoint.com/v2/url?u=https-3A__attacker.com_malware&d=...&c=...&r=...&m=...&s=...
-```
-
-**Version 3 (newer) format:**
-```
-https://urldefense.com/v3/__https://attacker.com/malware__;<signature>
-```
+**Rewritten URL formats:** `https://urldefense.proofpoint.com/v2/url?u=...` (older v2) and `https://urldefense.com/v3/__<url>__;...` (v3). Decode with Proofpoint's URL Decoder API (`POST https://tap-api-v2.proofpoint.com/v2/url/decode`, documented at https://help.proofpoint.com/Threat_Insight_Dashboard/API_Documentation/URL_Decoder_API) instead of hand-parsing.
 
 **Time-of-click analysis:**
 When a user clicks a URL Defense-wrapped link:
@@ -149,9 +138,9 @@ TAP → Email Filtering → URL Defense
 - Permitted click-throughs: Off (strictest)
 ```
 
-## Nexus People Risk Explorer
+## People Risk and Very Attacked People
 
-Nexus integrates threat data with identity to quantify human risk across the organization.
+Proofpoint's people-risk reporting (Nexus People Risk Explorer and the TAP People views) quantifies which users are targeted. Confirm the current module name in the customer's console.
 
 ### Very Attacked People (VAP)
 
@@ -169,13 +158,12 @@ VAP identifies users who are disproportionately targeted by advanced threats (cr
 - Provide security coaching to high-VAP executives
 - Feed VAP list to incident response prioritization
 
-**VAP API integration:**
-Nexus exposes VAP data via REST API for integration with HR systems, PAM tools, and SIEM:
+**VAP API integration:** the TAP People API returns VAPs and top clickers for SIEM, IAM or training workflows. It uses the TAP service principal and secret with HTTP Basic auth (https://help.proofpoint.com/Threat_Insight_Dashboard/API_Documentation/People_API):
 ```
-GET /v2/people/vap
-Authorization: Bearer {api_key}
-Response: [{email, firstName, lastName, vap_score, attack_count, ...}]
+GET https://tap-api-v2.proofpoint.com/v2/people/vap?window=30&size=100&page=1
+GET https://tap-api-v2.proofpoint.com/v2/people/top-clickers?window=30
 ```
+`window` is 14, 30 or 90 days.
 
 ### Attack Index
 
@@ -202,7 +190,7 @@ TRAP automates post-delivery email remediation, removing malicious messages from
 **TRAP remediation flow:**
 1. Malicious message identified (by hash, message ID, or TAP verdict)
 2. TRAP queries mail server for all mailboxes containing the message
-3. TRAP connects to mail server via API (EWS for Exchange, Graph API for M365, IMAP for Google)
+3. TRAP connects to mail server via API (the mail platform's APIs, for example Microsoft Graph for Microsoft 365 and the Gmail API for Google Workspace)
 4. Message moved to Deleted Items or permanently deleted based on policy
 5. Forwarded copies (if message was forwarded by user) also remediated
 6. Audit trail maintained for all actions
@@ -274,10 +262,9 @@ Exception: If recipient is HR@example.com or Payroll@example.com
 
 On-demand or policy-based email encryption for regulatory compliance.
 
-**Encryption modes:**
-- **Push:** Recipient receives notification, clicks link to Proofpoint Secure Reader portal to view message
-- **Pull:** Recipient receives encrypted message as attachment (TLS-wrapped ZIP) — requires password or M365 identity
-- **S/MIME / PGP:** Proofpoint can sign/encrypt with S/MIME if certificates are available
+**Delivery styles:**
+- **Portal delivery:** the recipient gets a notification and reads the message in the Proofpoint Secure Reader portal.
+- **S/MIME / PGP:** certificate or key based encryption where configured. Confirm the options licensed for the tenant.
 
 **Auto-encryption triggers:**
 - DLP policy match (encrypt instead of block)
@@ -292,12 +279,12 @@ On-demand or policy-based email encryption for regulatory compliance.
 - **Tap Syslog (SIEM format):** Threat events, click events, blocked messages
 - **TRAP audit logs:** Remediation actions
 
-**Proofpoint SIEM API (TAP):**
+**Proofpoint SIEM API (TAP):** (https://help.proofpoint.com/Threat_Insight_Dashboard/API_Documentation/SIEM_API)
 ```
-GET https://tap-api-v2.proofpoint.com/v2/siem/all
-?format=json&sinceSeconds=3600
-Authorization: Basic {encoded_credentials}
+GET https://tap-api-v2.proofpoint.com/v2/siem/all?format=json&sinceSeconds=3600
+Authorization: Basic {base64(servicePrincipal:secret)}
 ```
+Each request covers between 30 seconds and 1 hour, and data can be fetched at most about one week back, so poll continuously and checkpoint. Related paths: `/v2/siem/clicks/blocked`, `/v2/siem/clicks/permitted`, `/v2/siem/messages/blocked`, `/v2/siem/messages/delivered`, `/v2/campaign/ids`, `/v2/forensics`.
 
 Response includes: `messagesDelivered`, `messagesBlocked`, `clicksPermitted`, `clicksBlocked`
 
@@ -349,5 +336,5 @@ Read `references/encryption.md` for storage and transport encryption, PQ status,
 
 Load for deep product architecture knowledge:
 
-- `references/architecture.md` — Proofpoint SEG architecture, TAP Nexus threat intelligence, URL Defense v3 format, TRAP API integration, Proofpoint on-premises vs. cloud deployment.
+- `references/architecture.md` — Proofpoint SEG architecture, TAP Nexus threat intelligence, URL Defense formats, TRAP API integration, Proofpoint on-premises vs. cloud deployment.
 - `references/encryption.md` — Storage and transport encryption baseline, post-quantum status, actions and vendor sources.

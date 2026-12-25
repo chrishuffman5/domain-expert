@@ -1,6 +1,6 @@
 # Drata Platform Architecture Reference
 
-Deep architecture reference for Drata compliance automation. Load this for "how does it work" questions, integration design, Autopilot configuration, or advanced troubleshooting.
+Deep architecture reference for Drata compliance automation. Load this for "how does it work" questions, integration design, or advanced troubleshooting. It is a conceptual model, not vendor-published internals: verify object names, schedules, and permissions in help.drata.com.
 
 ---
 
@@ -15,13 +15,11 @@ Drata SaaS Platform (cloud-hosted)
 │   ├── Scheduled polling engine (runs integration checks every 4-24 hours)
 │   └── Data normalization layer (converts raw API responses to Drata schema)
 │
-├── Autopilot Engine
-│   ├── Automated evidence generator (creates evidence artifacts from integration data)
-│   ├── Remediation executor (applies fixes where technically feasible + approved)
-│   ├── Remediation queue (pending approval items)
-│   └── Audit log (every automated action logged with timestamp)
+├── Autopilot (automated evidence)
+│   ├── Evidence generator (creates evidence from integration data)
+│   └── Audit log
 │
-├── Control Testing Engine (1,200+ tests)
+├── Control Testing Engine
 │   ├── Test definition library (what to check, how to evaluate, evidence format)
 │   ├── Test scheduler (continuous, daily, weekly, monthly, annual)
 │   ├── Result aggregator (resource-level results → control-level status)
@@ -149,67 +147,9 @@ DeviceRecord:
 
 ---
 
-## Autopilot Engine
+## Evidence Automation
 
-### Remediation Decision Tree
-
-```
-Test fails
-    │
-    ▼
-Is auto-remediation available for this test?
-    │
-    ├── No → Create alert; notify control owner; require manual fix
-    │
-    └── Yes
-           │
-           ▼
-        Is auto-remediation enabled in Autopilot settings?
-           │
-           ├── No → Alert only (remediation available but disabled)
-           │
-           └── Yes
-                  │
-                  ▼
-               Does this remediation require approval?
-                  │
-                  ├── Yes → Add to approval queue; notify approver
-                  │          → Approver clicks Approve → remediation executes
-                  │
-                  └── No → Execute remediation automatically
-                             → Log: what was changed, when, by Autopilot
-                             → Notify: configured recipients
-                             → Re-run test → should PASS
-                             → Auto-generate evidence with remediation context
-```
-
-### Remediations Available
-
-```
-GitHub:
-  Action: Enable branch protection on default branch
-  What it does: Creates branch protection rule via GitHub API
-    → Requires PR reviews: 1
-    → Dismisses stale reviews on new commits
-    → Prevents force push to default branch
-  Requires approval: Yes (modifies repo settings)
-  Permission needed: GitHub OAuth with repo admin scope
-
-AWS:
-  Action: Enable CloudTrail in region
-  What it does: Creates CloudTrail trail via AWS CloudTrail API
-  Requires approval: Yes (creates new resource, may incur cost)
-  Permission needed: IAM role with cloudtrail:CreateTrail
-
-  Action: Enable S3 bucket versioning
-  What it does: Enables versioning on non-compliant buckets
-  Requires approval: Yes
-  Permission needed: IAM role with s3:PutBucketVersioning
-
-  Note: Most AWS remediations require approval; few run fully automated
-  Note: Drata IAM role needs write permissions for specific remediations
-        (default setup uses read-only; write must be explicitly added)
-```
+Connected integrations are used to read configuration and record evidence. Fix failing controls in the source system through change management; do not assume Drata modifies connected systems.
 
 ### Evidence Generation
 
@@ -306,8 +246,8 @@ Reviewer action:
 
 Remediation:
   → Revoked access: Drata creates revocation task for IT
-  → If Autopilot enabled with write access: Drata directly deactivates in system
-  → Completion confirmed: IT marks task done or Drata auto-confirms via integration check
+  → IT deactivates the account in the source system
+  → Completion confirmed: IT marks task done and the next integration sync shows the change
 
 Evidence:
   → Complete access review report: reviewer, users reviewed, decisions, timestamps

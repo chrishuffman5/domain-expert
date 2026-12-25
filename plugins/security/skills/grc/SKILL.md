@@ -58,16 +58,17 @@ When you receive a GRC request:
 
 ### ServiceNow GRC
 **Read `servicenow-grc` when:**
-- ServiceNow platform (GRC module)
+- ServiceNow platform (GRC/IRM applications)
 - Risk Management application
 - Policy and Compliance Management
 - Audit Management
+- Third-party Risk Management (formerly Vendor Risk Management)
 - Integration with ITSM, ITOM, or SecOps
 - Keywords: "ServiceNow GRC", "ServiceNow risk", "Now Platform compliance", "IRM ServiceNow", "ServiceNow audit", "ServiceNow vendor risk"
 
-### Archer (RSA)
+### Archer
 **Read `archer` when:**
-- RSA Archer platform (on-premises or Archer SaaS)
+- Archer (formerly RSA Archer) platform (on-premises or Archer SaaS)
 - Enterprise GRC with quantitative risk
 - Highly customizable GRC data model
 - Operational risk, IT risk, audit management
@@ -102,29 +103,40 @@ Load `references/concepts.md` for general GRC architecture, framework guidance, 
 
 | Framework | Governing Body | Focus | Audience |
 |---|---|---|---|
-| SOC 2 Type II | AICPA | Trust Service Criteria (security, availability, confidentiality) | B2B SaaS companies |
+| SOC 2 Type II | AICPA | 2017 Trust Services Criteria (security, availability, processing integrity, confidentiality, privacy) | B2B SaaS companies |
 | ISO 27001 | ISO/IEC | ISMS — Information Security Management System | Global; international contracts |
 | HIPAA | HHS OCR | Healthcare data (PHI) protection | US healthcare organizations |
 | PCI DSS | PCI SSC | Payment card data security | Organizations processing card payments |
 | GDPR | EU/EEA | Personal data privacy rights | Organizations processing EU resident data |
 | CCPA/CPRA | California AG | California resident privacy rights | Organizations with California customers |
-| NIST CSF | NIST | Cybersecurity risk framework | US federal contractors + voluntary |
-| FedRAMP | GSA | Cloud service security for US government | Cloud providers serving federal agencies |
+| NIST CSF 2.0 | NIST | Cybersecurity risk framework, including a Govern function | Voluntary, any organization |
+| FedRAMP | GSA | Cloud service certification for US government | Cloud providers serving federal agencies |
 | SOC 1 | AICPA | Internal controls over financial reporting | Companies impacting customer financial reporting |
 | HITRUST CSF | HITRUST Alliance | Healthcare + security unified framework | Healthcare-adjacent organizations |
 | CIS Controls | CIS | Prioritized security controls | Any organization; practical implementation |
+
+### Regulatory Status to Check (as of December 2026)
+
+- **PCI DSS:** assess against v4.0.1.
+- **ISO 27001:** use the 2022 edition; treat 2013 mappings as historical.
+- **FedRAMP:** the Consolidated Rules for 2026 replace Low/Moderate/High-style authorization with Certification Classes, with a 20x path (pipelines opened August 2026). Mandatory adoption is 1 January 2027; new Rev5 Certification applications end 11 June 2027. Source: https://www.fedramp.gov/2026/timeline/
+- **CMMC:** the Department of War suspended the Phase II requirements in 2026. Do not quote the original phase schedule; check https://dodcio.defense.gov/CMMC/ and the contract.
+- **HIPAA Security Rule:** the proposed amendments (NPRM) are not the rule in force unless HHS has published a final rule; check https://www.hhs.gov/hipaa/for-professionals/security/hipaa-security-rule-nprm/factsheet/index.html
+- **EU AI Act:** amended in 2026 by Regulation (EU) 2026/1744; verify application dates on EUR-Lex before planning against them.
 
 ### Control Framework Mapping
 
 One technical control can satisfy requirements across multiple frameworks simultaneously.
 
-**Example: Multi-tenant access control**
+**Example: Access control**
 
 | Control | SOC 2 | ISO 27001 | PCI DSS | HIPAA | NIST CSF |
 |---|---|---|---|---|---|
-| MFA enforced on all production systems | CC6.1 | A.8.5 | Req 8.4 | §164.312(d) | PR.AC-7 |
-| Access reviewed quarterly | CC6.2 | A.5.18 | Req 7.2 | §164.312(a)(2)(i) | PR.AC-4 |
-| Least privilege enforced | CC6.3 | A.8.2 | Req 7.3 | §164.312(a)(1) | PR.AC-3 |
+| MFA enforced on all production systems | CC6.1 | A.8.5 | Req 8.4 | §164.312(d) | PR.AA-03 |
+| Access reviewed quarterly | CC6.2 | A.5.18 | Req 7.2 | §164.312(a)(1) | PR.AA-05 |
+| Least privilege enforced | CC6.3 | A.8.2 | Req 7.3 | §164.312(a)(1) | PR.AA-05 |
+
+NIST CSF references are version 2.0 identifiers; CSF 1.1 `PR.AC-*` identifiers are obsolete.
 
 **Benefits of control mapping:**
 - Single evidence artifact satisfies multiple frameworks
@@ -301,7 +313,7 @@ SOC 2 Trust Service Criteria — Security category (required):
   CC4 — Monitoring Activities (internal audits, continuous monitoring)
   CC5 — Control Activities (controls designed and operating)
   CC6 — Logical and Physical Access Controls (IAM, MFA, access reviews)
-  CC7 — System Operations (change management, incident response)
+  CC7 — System Operations (monitoring, incident detection and response)
   CC8 — Change Management (SDLC, deployment controls)
   CC9 — Risk Mitigation (vendor management, business continuity)
 
@@ -309,7 +321,7 @@ Common gaps found in first SOC 2 audits:
   → No formal risk assessment process (CC3)
   → MFA not enforced on all production systems (CC6.1)
   → No formal access review process (CC6.2)
-  → No documented incident response plan or tested DR plan (CC7)
+  → No documented incident response plan or tested recovery plan (CC7)
   → Change management process not formalized (CC8)
   → Vendor security reviews not documented (CC9)
 ```
@@ -352,18 +364,18 @@ ISO 27001:2022 update: 93 controls (reorganized into 4 themes)
 
 Read these sibling skills for platform-specific work:
 
-- `vanta` — Vanta (automated compliance, 400+ integrations, 35+ frameworks)
+- `vanta` — Vanta (compliance automation, trust center, vendor risk)
 - `drata` — Drata (Autopilot, automated evidence, personnel management)
 - `onetrust` — OneTrust (privacy, consent, data mapping, AI governance)
 - `servicenow-grc` — ServiceNow GRC (enterprise, ITSM integration)
-- `archer` — Archer/RSA (enterprise, quantitative risk, highly customizable)
+- `archer` — Archer, formerly RSA Archer (enterprise, quantitative risk, configurable)
 
 ## Official Vendor Sources
 This is a cross-vendor routing skill: it has no single vendor. Cite each product only from the `## Official Vendor Sources` block of its own technology skill, plus approved standards hosts (`csrc.nist.gov`, `nvlpubs.nist.gov`, `www.nist.gov`, `rfc-editor.org`, `datatracker.ietf.org`, `media.defense.gov`, `www.cisa.gov`, the OWASP family). Anything else needs owner vetting.
 
 ## Post-Quantum Cryptography (PQC)
 
-As of 2026-12, PQC migration is a dated compliance obligation: NIST IR 8547 (final 2026-10) deprecates RSA/ECC after 2030 and disallows them after 2035; NSA CNSA 2.0 (FAQ v2.1, Dec 2024) requires new National Security System acquisitions to be CNSA 2.0 compliant from 2027-01-01, phases out non-supporting equipment by 2030-12-31, mandates CNSA 2.0 algorithms by 2031-12-31, with all NSS quantum-resistant by 2035 (NSM-10); OMB M-23-02 requires US federal agencies to submit an annual inventory of cryptographic systems; the EU coordinated PQC implementation roadmap (2025-06-23) asks Member States to start transitioning by end of 2026 and move critical infrastructure (high-risk use cases) by end of 2030 [UNVERIFIED]; PCI DSS 4.0 requirement 12.3.3 requires an inventory of cipher suites and protocols reviewed at least every 12 months with a strategy for anticipated changes; DORA's ICT risk-management RTS (Delegated Regulation (EU) 2024/1774, Article 6(4)) requires the encryption policy to provide for updating cryptographic technology "on the basis of developments in cryptanalysis", with mitigation and monitoring where it cannot be updated [UNVERIFIED]. OMB M-23-02 and PCI DSS 12.3.3 wording were not re-fetched on 2026-12-05 [UNVERIFIED].
+As of 2026-12, PQC migration is a dated compliance obligation: NIST IR 8547 (final 2026-10) deprecates RSA/ECC after 2030 and disallows them after 2035; NSA CNSA 2.0 (FAQ v2.1, Dec 2024) requires new National Security System acquisitions to be CNSA 2.0 compliant from 2027-01-01, phases out non-supporting equipment by 2030-12-31, mandates CNSA 2.0 algorithms by 2031-12-31, with all NSS quantum-resistant by 2035 (NSM-10); OMB M-23-02 requires US federal agencies to submit an annual inventory of cryptographic systems; the EU coordinated PQC implementation roadmap (2025-06-23) asks Member States to start transitioning by end of 2026 and move critical infrastructure (high-risk use cases) by end of 2030 [UNVERIFIED]; PCI DSS 4.0.1 requirement 12.3.3 requires an inventory of cipher suites and protocols reviewed at least every 12 months with a strategy for anticipated changes; DORA's ICT risk-management RTS (Delegated Regulation (EU) 2024/1774, Article 6(4)) requires the encryption policy to provide for updating cryptographic technology "on the basis of developments in cryptanalysis", with mitigation and monitoring where it cannot be updated [UNVERIFIED]. OMB M-23-02 and PCI DSS 12.3.3 wording were not re-fetched on 2026-12-05 [UNVERIFIED].
 
 Sources (fetched 2026-12-05): NSA CNSA 2.0 FAQ v2.1 https://media.defense.gov/2022/Sep/07/2003071836/-1/-1/0/CSI_CNSA_2.0_FAQ_.PDF ; NIST IR 8547 final (2026-10-27) https://csrc.nist.gov/news/2026/transition-to-pqc-standards-nist-ir-8547.
 
