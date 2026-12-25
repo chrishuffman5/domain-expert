@@ -1,12 +1,12 @@
 ---
 name: spring-boot
-description: "Expert skill for Spring Boot across all supported versions (3.x and 4.0). Provides deep expertise in IoC/DI, auto-configuration, Spring MVC, WebFlux, Spring Data, Spring Security, Actuator, configuration management, testing, and embedded servers. WHEN: \"Spring Boot\", \"Spring MVC\", \"WebFlux\", \"Spring Data\", \"Spring Security\", \"auto-configuration\", \"@SpringBootApplication\", \"Actuator\", \"Spring JPA\", \"Spring REST\", \"DispatcherServlet\", \"@RestController\", \"@ConfigurationProperties\", \"Spring profiles\", \"Spring testing\"."
+description: "Expert skill for Spring Boot across versions 3.x and 4.x (4.0, 4.1, 4.2). Provides deep expertise in IoC/DI, auto-configuration, Spring MVC, WebFlux, Spring Data, Spring Security, Actuator, configuration management, testing, and embedded servers. WHEN: \"Spring Boot\", \"Spring MVC\", \"WebFlux\", \"Spring Data\", \"Spring Security\", \"auto-configuration\", \"@SpringBootApplication\", \"Actuator\", \"Spring JPA\", \"Spring REST\", \"DispatcherServlet\", \"@RestController\", \"@ConfigurationProperties\", \"Spring profiles\", \"Spring testing\"."
 license: MIT
 ---
 
 # Spring Boot
 
-This skill covers Spring Boot, the opinionated Java/Kotlin framework for building production-grade applications on the Spring ecosystem, across all actively supported versions: the 3.x line (3.0 through 3.5) and Spring Boot 4.0 (current major, GA November 2025).
+This skill covers Spring Boot, the opinionated Java/Kotlin framework for building production-grade applications on the Spring ecosystem, covering the 3.x line (3.0 through 3.5) and the 4.x line (4.0, 4.1, 4.2). Spring Boot 4.2 is current (GA November 19, 2026; patch 4.2.1). Only 4.1 and 4.2 still get open source fixes.
 
 For foundational backend/API design knowledge (REST principles, auth paradigms, framework comparisons), see the `overview` skill.
 
@@ -20,11 +20,11 @@ For foundational backend/API design knowledge (REST principles, auth paradigms, 
 
 2. **Identify the version** -- Ask or infer from context. Key signals:
    - `javax.*` imports = Spring Boot 2.x (unsupported, recommend upgrade)
-   - `jakarta.*` imports = Spring Boot 3.x or 4.0
+   - `jakarta.*` imports = Spring Boot 3.x or 4.x
    - `@MockBean` = Boot 3.x (removed in 4.0, replaced by `@MockitoBean`)
-   - `com.fasterxml.jackson` = Boot 3.x (Boot 4.0 uses `tools.jackson`)
+   - `com.fasterxml.jackson` = Boot 3.x (Boot 4.x uses `tools.jackson`; annotations stay in `com.fasterxml.jackson.annotation`)
    - `WebSecurityConfigurerAdapter` = Boot 2.x (removed in 3.0)
-   - `spring.threads.virtual.enabled=true` = Boot 3.2+ (default in 4.0 on Java 21+)
+   - `spring.threads.virtual.enabled=true` = Boot 3.2+ on Java 21+ (opt-in in every release, including 4.x)
 
 3. **Load context** -- Read the relevant reference file or version reference.
 
@@ -131,7 +131,7 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
 |---|---|---|---|
 | **Tomcat** | Servlet | MVC | General purpose, thread-per-request |
 | **Jetty** | Servlet | -- | Lower memory footprint |
-| **Undertow** | Servlet | -- | Removed in Boot 4.0 (no Servlet 6.1 support) |
+| **Undertow** | Servlet | -- | Boot 3.x only; removed in Boot 4.0 (no Servlet 6.1 support) |
 | **Netty** | Reactive | WebFlux | Event loop, highest concurrency |
 
 ## Key Patterns
@@ -219,9 +219,9 @@ Testcontainers with `@ServiceConnection` (Boot 3.1+) auto-wires datasource prope
 | **Debugging** | Standard stack traces | Complex async traces |
 | **Libraries** | Blocking ecosystem (most JVM libs) | Non-blocking throughout required |
 | **Use case** | CRUD APIs, traditional web apps | Streaming, gateways, fan-out orchestration |
-| **Virtual threads** | MVC + virtual threads (Boot 3.2+/4.0) often eliminates the need for WebFlux | Still preferred for true streaming and backpressure |
+| **Virtual threads** | MVC + virtual threads (Boot 3.2+) often eliminates the need for WebFlux | Still preferred for true streaming and backpressure |
 
-**Recommendation**: For most new projects on Boot 3.2+ or 4.0, use Spring MVC with virtual threads. This gives blocking-code simplicity with reactive-level concurrency. Reserve WebFlux for true streaming use cases (SSE, WebSocket, Spring Cloud Gateway) or when the entire stack is non-blocking (R2DBC, reactive Mongo).
+**Recommendation**: For most new projects on Boot 4.x, use Spring MVC with virtual threads (`spring.threads.virtual.enabled=true`, Java 21+). This gives blocking-code simplicity with reactive-level concurrency. Reserve WebFlux for true streaming use cases (SSE, WebSocket, Spring Cloud Gateway) or when the entire stack is non-blocking (R2DBC, reactive Mongo).
 
 ## Official Vendor Sources
 Cite and fetch only these domains for Spring Boot; anything else needs owner vetting.
@@ -242,19 +242,22 @@ Read `references/encryption.md` for storage and transport encryption, PQ status,
 
 ## Version-specific guidance
 
-| Version | Status (April 2026) | Reference |
+| Version | Status (December 2026) | Reference |
 |---|---|---|
-| 3.0 - 3.2 | EOL | Recommend upgrade to 3.5 or 4.0 |
-| 3.3 | Commercial support only | `references/versions/3.x.md` |
-| 3.4 | Commercial support only | `references/versions/3.x.md` |
-| 3.5 | OSS support (ends Jun 2026) | `references/versions/3.x.md` |
-| 4.0 | Current major (GA Nov 2025) | `references/versions/4.0.md` |
+| 3.0 - 3.4 | No open source support | `references/versions/3.x.md`; upgrade to 3.5, then 4.x |
+| 3.5 | Open source support ended June 2026 (last release 3.5.16); commercial only | `references/versions/3.x.md` |
+| 4.0 | Open source support ended December 17, 2026 (last release 4.0.11); commercial only | `references/versions/4.0.md` |
+| 4.1 | Supported (GA 2026; patch 4.1.4) | `references/versions/4.1-4.2.md` |
+| 4.2 | Current (GA November 19, 2026; patch 4.2.1) | `references/versions/4.1-4.2.md` |
+
+**New projects:** start on 4.2 with Java 25. **3.5 and 4.0 users:** both lines are out of open source support, so plan the move to 4.1 or 4.2 now.
 
 **Version-specific questions**: Read the matching reference above. Version references cover only what changed in that version -- fundamentals live here in this SKILL.md.
 
 **Migration questions**:
 - 2.x to 3.0: Read `references/versions/3.x.md` (Jakarta migration, Security 6, Java 17 baseline)
-- 3.x to 4.0: Read `references/versions/4.0.md` (Jackson 3, `@MockitoBean`, virtual threads default, Spring Framework 7)
+- 3.x to 4.0: Read `references/versions/4.0.md` (Jackson 3, `@MockitoBean`, modular starters, Spring Framework 7)
+- 4.0 to 4.1 or 4.2: Read `references/versions/4.1-4.2.md` (gRPC, `RestTemplate` deprecation, AMQP starter rename, forwarded headers)
 
 ## Reference Files
 

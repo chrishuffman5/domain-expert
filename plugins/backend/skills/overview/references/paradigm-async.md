@@ -50,11 +50,12 @@ async def get_user(user_id: int):
 - `asyncio.to_thread()` — offload to a thread (bypasses GIL for I/O, not CPU)
 - `ProcessPoolExecutor` — true parallelism for CPU work
 - Use Rust/C extensions for CPU-heavy operations
+- The free-threaded build is officially supported since Python 3.14, but it is a separate build and every C extension must support it
 
 ### Tokio (Actix Web, Axum)
 
 ```rust
-use axum::{Router, routing::get, Json};
+use axum::{Router, extract::Path, routing::get, Json};
 
 async fn get_user(Path(id): Path<u32>) -> Json<User> {
     // Tokio manages a thread pool of async workers
@@ -65,7 +66,7 @@ async fn get_user(Path(id): Path<u32>) -> Json<User> {
 
 #[tokio::main]
 async fn main() {
-    let app = Router::new().route("/users/:id", get(get_user));
+    let app = Router::new().route("/users/{id}", get(get_user));
     let listener = tokio::net::TcpListener::bind("0.0.0.0:3000").await.unwrap();
     axum::serve(listener, app).await.unwrap();
 }
@@ -79,8 +80,18 @@ async fn main() {
 func getUser(w http.ResponseWriter, r *http.Request) {
     // Each request gets its own goroutine (lightweight green thread)
     // Goroutines are multiplexed onto OS threads by the Go scheduler
-    user, err := db.QueryRow("SELECT * FROM users WHERE id = $1", id)
-    json.NewEncoder(w).Encode(user)
+    var u User
+    err := db.QueryRowContext(r.Context(),
+        "SELECT id, name FROM users WHERE id = $1", r.PathValue("id")).Scan(&u.ID, &u.Name)
+    if errors.Is(err, sql.ErrNoRows) {
+        http.NotFound(w, r)
+        return
+    }
+    if err != nil {
+        http.Error(w, "internal error", http.StatusInternalServerError)
+        return
+    }
+    json.NewEncoder(w).Encode(u)
 }
 ```
 
@@ -99,7 +110,7 @@ public async Task<ActionResult<User>> GetUser(int id)
 }
 ```
 
-**ThreadPool-based**: .NET uses `SynchronizationContext` and a managed thread pool. `await` doesn't create new threads — it returns the current thread to the pool. When the I/O completes, any available thread continues the work. Excellent for I/O-bound server workloads.
+**ThreadPool-based**: ASP.NET Core uses a managed thread pool and has no `SynchronizationContext`. `await` doesn't create new threads — it returns the current thread to the pool. When the I/O completes, any available thread continues the work. Excellent for I/O-bound server workloads.
 
 ## When Async Helps vs Hurts
 
@@ -134,16 +145,16 @@ Async code has real costs:
 
 ### Framework Performance Context
 
-Benchmarks (TechEmpower, techempower.com) show relative framework performance, but context matters:
+These tiers are a rough guide to minimal-handler throughput, not measured results. Test your own workload before you decide.
 
-| Tier | Frameworks | RPS (JSON serialization) | Note |
-|---|---|---|---|
-| **Top** | Actix, Axum, Drogon, h2o | 500K-1M+ | Highly optimized, systems languages |
-| **High** | Go net/http, Gin, ASP.NET Core | 200K-500K | Great performance with productive languages |
-| **Good** | FastAPI, NestJS, Express | 50K-150K | Good enough for most workloads |
-| **Moderate** | Django, Rails, Flask | 10K-50K | Framework overhead, but DB is usually the bottleneck |
+| Tier | Frameworks | Note |
+|---|---|---|
+| **Top** | Actix, Axum | Highly optimized, systems languages |
+| **High** | Go net/http, Gin, ASP.NET Core | Great performance with productive languages |
+| **Good** | FastAPI, NestJS, Express | Good enough for most workloads |
+| **Moderate** | Django, Rails, Flask | Framework overhead, but DB is usually the bottleneck |
 
-**The uncomfortable truth**: The difference between 50K and 500K RPS almost never matters. Your database caps out at 10K QPS long before your framework becomes the bottleneck. Optimize the database layer and architecture first.
+**The uncomfortable truth**: The database is usually the bottleneck long before the framework is. Optimize the database layer and architecture first.
 
 ## Structured Concurrency
 

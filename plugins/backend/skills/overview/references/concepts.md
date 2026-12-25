@@ -41,7 +41,9 @@
 | **503** | Service Unavailable | Server overloaded or in maintenance. Include `Retry-After`. |
 | **504** | Gateway Timeout | Upstream service timed out |
 
-### Error Response Format (RFC 7807 Problem Details)
+### Error Response Format (RFC 9457 Problem Details)
+
+RFC 9457 replaced RFC 7807. The format is compatible.
 
 ```json
 {
@@ -69,10 +71,12 @@ Content-Type: `application/problem+json`. Extensible — add custom fields along
 
 **Deprecation signaling**:
 ```
-Sunset: Sat, 01 Nov 2026 00:00:00 GMT
-Deprecation: true
+Deprecation: @1798761600
+Sunset: Mon, 01 Nov 2027 00:00:00 GMT
 Link: <https://api.example.com/v3/users>; rel="successor-version"
 ```
+
+`Deprecation` (RFC 9745) takes a Unix timestamp with an `@` prefix, not `true`. `Sunset` (RFC 8594) must not be earlier than the deprecation date.
 
 ## Pagination
 
@@ -184,11 +188,11 @@ Access-Control-Allow-Credentials: true
 | **Fixed Window** | Count requests per calendar window (per minute) | Simple but allows 2x burst at window boundary. |
 | **Leaky Bucket** | Requests queue and drain at fixed rate | Smoothest output but adds latency. |
 
-**Response headers** (draft standard):
+**Response headers**: many APIs and libraries send three separate headers. The names are a convention, not a finished standard, so document what yours mean. Newer IETF drafts use `RateLimit` and `RateLimit-Policy` instead.
 ```
 RateLimit-Limit: 100
 RateLimit-Remaining: 42
-RateLimit-Reset: 1700000060
+RateLimit-Reset: 30
 Retry-After: 30
 ```
 
@@ -295,7 +299,7 @@ Every backend framework needs database connection pooling. Creating a connection
 
 | Framework | Default Pool |
 |---|---|
-| Django | `CONN_MAX_AGE` (per-thread, not a pool by default — use `django-db-connection-pool`) |
+| Django | `CONN_MAX_AGE` keeps one connection per thread. Django 5.1+ has a native PostgreSQL pool: `OPTIONS: {"pool": True}` with psycopg 3 |
 | Rails | `pool: 5` in `database.yml` (connection pool per process) |
 | Spring Boot | HikariCP (10 connections default, excellent defaults) |
 | ASP.NET Core | ADO.NET built-in pool (100 max default) |
@@ -328,4 +332,4 @@ Response: 202 Accepted
 }
 ```
 
-Frameworks with built-in job support: Rails (Active Job + Solid Queue), Django (Celery, django-q2, Huey), Spring Boot (Spring Batch, `@Async`), ASP.NET Core (Hangfire, hosted services).
+Frameworks with built-in job support: Rails (Active Job + Solid Queue), Django 6.0+ (`django.tasks` API; it needs a separate worker backend), Spring Boot (Spring Batch, `@Async`), ASP.NET Core (hosted services). Common add-ons: Celery, Hangfire, BullMQ.

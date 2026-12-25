@@ -130,14 +130,14 @@ router.get('/orgs/:orgId/repos/:repoId', (req, res) => {
 });
 
 // Optional param (Express 5 syntax)
-router.get('/users/:id?', (req, res) => {
+router.get('/users{/:id}', (req, res) => {
   if (!req.params.id) return res.json({ users: [] });
   res.json({ userId: req.params.id });
 });
 
-// Wildcard (Express 5 uses :name* instead of bare *)
-router.get('/files/:filepath*', (req, res) => {
-  res.json({ path: req.params.filepath });
+// Wildcard (Express 5 needs a name; the value is an array of segments)
+router.get('/files/*filepath', (req, res) => {
+  res.json({ path: req.params.filepath.join('/') });
 });
 
 // router.param -- middleware that runs for a specific param
@@ -180,8 +180,10 @@ req.params  // { category: 'shirts', id: '42' }
 // req.query -- parsed query string
 // ?color=red&size=L
 req.query   // { color: 'red', size: 'L' }
-// ?tags[]=a&tags[]=b
+// ?tags=a&tags=b
 req.query   // { tags: ['a', 'b'] }
+// ?tags[]=a needs app.set('query parser', 'extended') in Express 5
+// req.query is a read-only getter in Express 5
 
 // req.body -- requires body-parsing middleware
 // POST with JSON body { "name": "Alice" }
@@ -253,13 +255,14 @@ app.get('/users/*', handler);             // bare wildcard
 app.get('/files/(.*)', handler);          // unnamed regex group
 
 // Express 5 equivalents
-app.get('/users/:splat*', handler);       // named wildcard required
-app.get('/files/:filepath(.*)', handler); // named capture group
+app.get('/users/*splat', handler);        // named wildcard required
+app.get('/files/*filepath', handler);     // no inline regex; param is an array
+app.get('/users{/:id}', handler);         // optional segment, replaces /users/:id?
 ```
 
 **Breaking implications:**
-- Wildcard `*` routes must become named wildcard params (`:name*`)
-- Regex-like patterns in paths require named groups
+- Wildcard `*` routes must be named (`/*name`), and their params are arrays
+- Inline regex and `?` are not supported in string paths; use braces, an array of paths or a RegExp
 - Path validation errors surface at app startup (not at runtime)
 - Unescaped special regex chars in paths cause startup errors
 
@@ -476,7 +479,7 @@ app.use('/assets', express.static(path.join(__dirname, 'public'), {
 
 // SPA fallback
 app.use('/app', express.static(path.join(__dirname, 'dist')));
-app.get('/app/*', (req, res) => {
+app.get('/app/*splat', (req, res) => {
   res.sendFile(path.join(__dirname, 'dist', 'index.html'));
 });
 ```
@@ -679,7 +682,7 @@ npm install express@5
 **Migration checklist:**
 1. Replace `app.del()` with `app.delete()`
 2. Fix `res.send(status, body)` to `res.status(status).send(body)`
-3. Update wildcard routes: `*` to `:name*` or specific named params
+3. Update wildcard routes: `/*` to `/*name`, and `:param?` to `{/:param}`
 4. Remove `express-async-errors` package -- no longer needed
 5. Remove manual `try/catch` wrapping in async route handlers
 6. Replace `req.param()` with `req.params`, `req.query`, or `req.body`

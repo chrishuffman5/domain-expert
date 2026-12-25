@@ -13,7 +13,7 @@
 set -euo pipefail
 
 echo "== Express version and key security middleware presence"
-node -e "const p=require('./package.json'); const d={...p.dependencies,...p.devDependencies}; for (const m of ['express','helmet','express-rate-limit','cors','csurf']) console.log((d[m]?'present':'MISSING').padEnd(8), m, d[m]||'')"
+node -e "const p=require('./package.json'); const d={...p.dependencies,...p.devDependencies}; for (const m of ['express','helmet','express-rate-limit','cors']) console.log((d[m]?'present':'MISSING').padEnd(8), m, d[m]||'')"
 
 echo
 echo "== npm audit (production deps)"

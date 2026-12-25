@@ -126,8 +126,8 @@ export class UsersService { ... }
 ```typescript
 {
   provide: 'ASYNC_CONNECTION',
-  useFactory: async (config: ConfigService): Promise<Connection> => {
-    return await createConnection(config.get('DB_URL'));
+  useFactory: async (config: ConfigService): Promise<DataSource> => {
+    return new DataSource({ type: 'postgres', url: config.getOrThrow('DB_URL') }).initialize();
   },
   inject: [ConfigService],
 }
@@ -519,7 +519,7 @@ app.useGlobalFilters(new AllExceptionsFilter());
       driver: ApolloDriver,
       autoSchemaFile: join(process.cwd(), 'src/schema.gql'),
       sortSchema: true,
-      playground: true,
+      graphiql: true, // replaces `playground`; turn off in production
       subscriptions: { 'graphql-ws': true },
     }),
   ],
@@ -761,7 +761,7 @@ export class EmailConsumer extends WorkerHost {
 CacheModule.registerAsync({
   isGlobal: true,
   useFactory: (config: ConfigService) => ({
-    ttl: 60_000, max: 100,
+    ttl: 60_000, // milliseconds
   }),
   inject: [ConfigService],
 });
@@ -805,7 +805,7 @@ export class HealthController {
   @HealthCheck()
   check() {
     return this.health.check([
-      () => this.db.pingCheck('database'),
+      () => this.db.pingCheck('database').withTimeout(1000), // v12; on v11 use { timeout: 1000 }
       () => this.http.pingCheck('external-api', 'https://api.example.com/health'),
       () => this.memory.checkHeap('memory_heap', 300 * 1024 * 1024),
     ]);
@@ -823,10 +823,11 @@ export class HealthController {
     ConfigModule.forRoot({
       isGlobal: true,
       envFilePath: ['.env.local', '.env'],
-      validationSchema: Joi.object({
-        NODE_ENV: Joi.string().valid('development', 'production', 'test').required(),
-        PORT: Joi.number().default(3000),
-        JWT_SECRET: Joi.string().min(32).required(),
+      // v12: any Standard Schema library. Joi still works, but needs Joi 18+.
+      validationSchema: z.object({
+        NODE_ENV: z.enum(['development', 'production', 'test']),
+        PORT: z.coerce.number().default(3000),
+        JWT_SECRET: z.string().min(32),
       }),
     }),
   ],

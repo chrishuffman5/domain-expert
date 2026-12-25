@@ -288,7 +288,7 @@ app.use((err, req, res, next) => {
 
 ### path-to-regexp v8 Startup Errors
 
-**Symptom:** App fails to start with `TypeError: Invalid path` or `Unexpected character`.
+**Symptom:** App fails to start with `TypeError: Missing parameter name at index N` or `TypeError: Unexpected ( at index N` (also `?`, `[`, `+`).
 
 **Root cause:** Express 5 uses path-to-regexp v8 which is stricter.
 
@@ -299,8 +299,8 @@ app.get('/files/(.*)', handler);       // unnamed regex group
 app.get('/a(b)?c', handler);           // inline regex
 
 // Fixed for Express 5
-app.get('/users/:splat*', handler);    // named wildcard
-app.get('/files/:path(.*)', handler);  // named group
+app.get('/users/*splat', handler);     // named wildcard, param is an array
+app.get('/files/*path', handler);      // no inline regex in string paths
 app.get('/a{b}c', handler);           // optional segment
 ```
 
@@ -308,7 +308,9 @@ app.get('/a{b}c', handler);           // optional segment
 
 ### Removed API Errors
 
-**Symptom:** `TypeError: res.send is not a function` or `req.param is not a function`.
+**Symptom:** `req.param is not a function`, `app.del is not a function`, or `Invalid status code: "/url". Status code must be an integer.` from an old `res.redirect(url, status)` call.
+
+`res.json(201, data)` raises no error: the client gets status 200 with the body `201`.
 
 **Fix:** Replace deprecated APIs:
 

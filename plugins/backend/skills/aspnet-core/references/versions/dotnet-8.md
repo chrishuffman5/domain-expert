@@ -1,6 +1,6 @@
 # ASP.NET Core on .NET 8 LTS
 
-This reference covers ASP.NET Core on .NET 8, the Long-Term Support release (Nov 2023 - Nov 2026), focusing on what is new or changed relative to prior versions.
+This reference covers ASP.NET Core on .NET 8, a Long-Term Support release that **reached end of support on November 10, 2026** (final patch 8.0.34). It gets no further security fixes: plan the move to .NET 10. This file focuses on what is new or changed relative to prior versions.
 
 For foundational ASP.NET Core knowledge (middleware pipeline, DI, Kestrel, routing, controllers vs Minimal APIs), see the `aspnet-core` skill's SKILL.md.
 
@@ -219,7 +219,7 @@ app.MapPost("/contact", ([FromForm] ContactForm form) => Results.Ok(form));
 record ContactForm(string Name, string Email, string Message);
 ```
 
-Antiforgery validation is automatic with `[FromForm]`. Opt out with `[IgnoreAntiforgeryToken]`.
+Antiforgery validation is automatic with `[FromForm]`. Opt out per endpoint with `.DisableAntiforgery()`.
 
 ---
 
@@ -317,7 +317,7 @@ Requires Windows 11+ or Linux with `libmsquic`. Not supported on macOS.
 
 ## Compatibility
 
-- **LTS:** Supported until November 10, 2026
+- **End of support:** November 10, 2026 (final patch 8.0.34)
 - **TFM:** `net8.0`
-- **Enterprise migration:** .NET 8 LTS -> .NET 10 LTS (skip .NET 9 STS)
+- **Enterprise migration:** .NET 8 LTS -> .NET 10 LTS (or .NET 11; skip .NET 9, which ended the same day)
 - **C# version:** C# 12

@@ -59,7 +59,8 @@ def register_cli(app: Flask) -> None:
 import os
 from myapp import create_app
 
-app = create_app(os.environ.get("FLASK_ENV", "production"))
+# APP_ENV is this project's own variable. Flask removed FLASK_ENV in 2.3; use FLASK_DEBUG for debug mode.
+app = create_app(os.environ.get("APP_ENV", "production"))
 ```
 
 **Key benefits:**
@@ -82,9 +83,9 @@ cache = Cache()
 
 ---
 
-## Context Stacks
+## Contexts
 
-Flask uses two context stacks pushed around each request and CLI command. Understanding contexts is critical for avoiding `RuntimeError: Working outside of application context`.
+Flask pushes an application context and a request context around each request, and an application context around each CLI command. Understanding contexts is critical for avoiding `RuntimeError: Working outside of application context`.
 
 ### Context Objects
 
@@ -97,7 +98,7 @@ Flask uses two context stacks pushed around each request and CLI command. Unders
 
 ### How Contexts Work
 
-When a request arrives, Flask pushes both an application context and a request context. They are popped when the request ends.
+When a request arrives, Flask pushes both an application context and a request context. They are popped when the request ends. Contexts are stored in `contextvars`, not in thread-local stacks. In Flask 3.2 (unreleased), `RequestContext` merges into `AppContext`, so avoid `RequestContext` and `_request_ctx_stack` in extensions.
 
 ```python
 from flask import g, current_app, session, request
@@ -106,7 +107,7 @@ from flask import g, current_app, session, request
 @app.before_request
 def load_logged_in_user():
     user_id = session.get("user_id")
-    g.user = User.query.get(user_id) if user_id else None
+    g.user = db.session.get(User, user_id) if user_id else None
 
 
 @app.route("/profile")
@@ -125,7 +126,7 @@ Useful in scripts, Celery tasks, or tests where there is no HTTP request:
 # Push app context manually
 with app.app_context():
     db.create_all()
-    User.query.all()
+    db.session.scalars(db.select(User)).all()
 
 # Push contexts in CLI commands or background tasks
 ctx = app.app_context()
@@ -141,7 +142,7 @@ finally:
 ```python
 from flask import session
 
-# Session is a signed, client-side cookie (Werkzeug's SecureCookieSession)
+# Session is a signed, client-side cookie (flask.sessions.SecureCookieSession, signed by ItsDangerous)
 # SECRET_KEY must be set; tamper detection is cryptographic
 session["user_id"] = user.id
 session.permanent = True  # Respect PERMANENT_SESSION_LIFETIME
@@ -162,7 +163,7 @@ Flask is built on Werkzeug, which provides:
 - **Routing:** URL map, converters, rule matching
 - **Request/Response:** `Request` and `Response` wrapper classes around WSGI environ
 - **Exceptions:** HTTP exception classes (`NotFound`, `Forbidden`, `BadRequest`, etc.)
-- **Security:** Password hashing (`generate_password_hash`, `check_password_hash`), `SecureCookieSession`
+- **Security:** Password hashing (`generate_password_hash`, `check_password_hash`)
 - **Development server:** Auto-reloader, debugger (never use in production)
 - **Proxy support:** `ProxyFix` middleware for apps behind reverse proxies
 
@@ -232,8 +233,8 @@ from flask.views import MethodView
 class UserResource(MethodView):
     def get(self, user_id: int | None = None):
         if user_id is None:
-            return jsonify([u.to_dict() for u in User.query.all()])
-        return jsonify(User.query.get_or_404(user_id).to_dict())
+            return jsonify([u.to_dict() for u in db.session.scalars(db.select(User))])
+        return jsonify(db.get_or_404(User, user_id).to_dict())
 
     def post(self):
         data = request.get_json(force=True)
@@ -243,7 +244,7 @@ class UserResource(MethodView):
         return jsonify(user.to_dict()), 201
 
     def delete(self, user_id: int):
-        user = User.query.get_or_404(user_id)
+        user = db.get_or_404(User, user_id)
         db.session.delete(user)
         db.session.commit()
         return "", 204
@@ -372,7 +373,7 @@ resp.headers["X-Custom"] = "value"
 resp.set_cookie("session_id", "abc123", httponly=True, samesite="Lax")
 return resp
 
-return redirect(url_for("auth.login"), 302)
+return redirect(url_for("auth.login"), 303)  # default: 302 in 3.1, 303 in 3.2
 return send_file("path/to/file.pdf", as_attachment=True, download_name="report.pdf")
 abort(404)
 abort(400, "Invalid request body")
@@ -476,7 +477,7 @@ def register_template_filters(app):
     def inject_globals():
         return {
             "app_name": app.config["APP_NAME"],
-            "current_year": datetime.utcnow().year,
+            "current_year": datetime.now(timezone.utc).year,
         }
 ```
 
@@ -601,7 +602,7 @@ app.wsgi_app = ProxyFix(app.wsgi_app, x_for=1, x_proto=1, x_host=1, x_prefix=1)
 
 ## Async Support
 
-Flask 2.0+ supports `async def` view functions natively via `asgiref`. Flask remains a WSGI framework -- async views run in a thread pool, not on an event loop.
+Flask 2.0+ supports `async def` view functions natively via `asgiref`. Flask remains a WSGI framework: for each async view it starts an event loop in a thread, runs the view, and stops the loop.
 
 ```python
 # Install: pip install flask[async]
@@ -621,8 +622,9 @@ async def load_data():
 
 ### Limitations
 
-- Flask is still synchronous at the server level. One request per thread.
-- True concurrency requires an ASGI server with a compatible framework (FastAPI, Quart).
+- Flask is still synchronous at the server level. An async view ties up a worker like a sync view does.
+- Tasks started with `asyncio.create_task` are cancelled if they are still running when the view returns.
+- True concurrency requires an ASGI framework: Quart (the Pallets project with Flask's API) or FastAPI.
 - `asyncio.run()` inside a sync Flask view blocks the thread -- avoid it.
 - For CPU-bound work, use `concurrent.futures.ProcessPoolExecutor`.
 - For truly concurrent I/O, migrate to FastAPI or use Celery for background tasks.
@@ -630,21 +632,22 @@ async def load_data():
 ### Celery Integration (Standard Flask Background Task Pattern)
 
 ```python
-from celery import Celery
+from celery import Celery, Task, shared_task
 
-def make_celery(app: Flask) -> Celery:
-    celery = Celery(app.name)
-    celery.conf.update(app.config.get("CELERY", {}))
-
-    class FlaskTask(celery.Task):
-        def __call__(self, *args, **kwargs):
+def celery_init_app(app: Flask) -> Celery:
+    class FlaskTask(Task):
+        def __call__(self, *args: object, **kwargs: object) -> object:
             with app.app_context():
                 return self.run(*args, **kwargs)
 
-    celery.Task = FlaskTask
-    return celery
+    celery_app = Celery(app.name, task_cls=FlaskTask)
+    celery_app.config_from_object(app.config["CELERY"])
+    celery_app.set_default()
+    app.extensions["celery"] = celery_app
+    return celery_app
 
-@celery.task
+# shared_task does not need the Celery app at import time, so it works with a factory
+@shared_task(ignore_result=True)
 def send_email_task(user_id: int) -> None:
     user = db.session.get(User, user_id)
     send_welcome_email(user)

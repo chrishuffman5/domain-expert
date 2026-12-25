@@ -1,12 +1,12 @@
 ---
 name: django
-description: "Expert skill for Django web framework across versions 4.2 LTS, 5.2 LTS, and 6.0. Covers ORM (QuerySet, managers, migrations), URL routing, views (FBV/CBV), middleware pipeline, admin, authentication, Django REST Framework, settings, ASGI/WSGI, and async support. WHEN: \"Django\", \"Django ORM\", \"QuerySet\", \"Django REST Framework\", \"DRF\", \"Django admin\", \"Django migrations\", \"makemigrations\", \"Django middleware\", \"Django views\", \"Django auth\", \"Django signals\", \"Django forms\", \"Django settings\", \"ASGI Django\", \"WSGI Django\", \"select_related\", \"prefetch_related\", \"ModelSerializer\", \"ViewSet\", \"Django router\", \"Django CSRF\", \"Django deployment\", \"Gunicorn Django\". Do NOT use for general Python scripting, automation, or CLI-tool questions unrelated to the Django framework — that's the `cli-scripting` plugin's `python` skill."
+description: "Expert skill for Django web framework across versions 4.2, 5.2 LTS, 6.0, and 6.1. Covers ORM (QuerySet, managers, migrations), URL routing, views (FBV/CBV), middleware pipeline, admin, authentication, Django REST Framework, settings, ASGI/WSGI, and async support. WHEN: \"Django\", \"Django ORM\", \"QuerySet\", \"Django REST Framework\", \"DRF\", \"Django admin\", \"Django migrations\", \"makemigrations\", \"Django middleware\", \"Django views\", \"Django auth\", \"Django signals\", \"Django forms\", \"Django settings\", \"ASGI Django\", \"WSGI Django\", \"select_related\", \"prefetch_related\", \"ModelSerializer\", \"ViewSet\", \"Django router\", \"Django CSRF\", \"Django deployment\", \"Gunicorn Django\". Do NOT use for general Python scripting, automation, or CLI-tool questions unrelated to the Django framework — that's the `cli-scripting` plugin's `python` skill."
 license: MIT
 ---
 
 # Django Web Framework
 
-This skill covers the Django web framework across Django 4.2 LTS, 5.2 LTS, and 6.0. Django is a batteries-included Python web framework following the model-template-view (MTV) architectural pattern. It provides an ORM, admin interface, authentication system, URL routing, template engine, form handling, and middleware pipeline out of the box.
+This skill covers the Django web framework across Django 5.2 LTS, 6.0, and 6.1 (current, 6.1.4), plus 4.2 (end of life) for upgrades. Django is a batteries-included Python web framework following the model-template-view (MTV) architectural pattern. It provides an ORM, admin interface, authentication system, URL routing, template engine, form handling, and middleware pipeline out of the box.
 
 ## How to Approach Tasks
 
@@ -334,28 +334,32 @@ Read the matching reference when the question involves features from a specific 
 
 | Version | Status | Reference | What's version-specific |
 |---|---|---|---|
-| 4.2 | LTS (EOL Apr 2026) | `references/versions/4.2.md` | Psycopg 3, db_comment, STORAGES setting, async streaming |
+| 4.2 | **End of life** (Apr 2026) | `references/versions/4.2.md` | Psycopg 3, db_comment, STORAGES setting, async streaming |
 | 5.2 | LTS (Apr 2025 - Apr 2028) | `references/versions/5.2.md` | Composite PKs, GeneratedField, db_default, LoginRequiredMiddleware, connection pooling |
-| 6.0 | Current (Dec 2025 - Apr 2027) | `references/versions/6.0.md` | Background tasks, CSP middleware, template partials, AsyncPaginator |
+| 6.0 | Security fixes only (Dec 2025 - Apr 2027) | `references/versions/6.0.md` | Background tasks, CSP middleware, template partials, AsyncPaginator |
+| 6.1 | Current (Aug 2026 - Dec 2027) | `references/versions/6.1.md` | ORM fetch modes, database-level deletes, `MAILERS`, raised database minimums |
 
-**Enterprise migration path:** Django 4.2 LTS -> Django 5.2 LTS (skip 5.0/5.1). Then 5.2 LTS -> 6.0 when ready.
+**Enterprise migration path:** Django 4.2 LTS -> Django 5.2 LTS (skip 5.0/5.1). Then either 5.2 LTS -> 6.0 -> 6.1, or stay on 5.2 until 6.2 LTS (expected April 2027, supported to April 2030). 5.2 itself gets security fixes only, until April 2028.
 
 ## Cross-Version Feature Matrix
 
-| Feature | 4.2 | 5.2 | 6.0 |
-|---|---|---|---|
-| Async views | Yes | Yes | Yes |
-| Async ORM (`aget`, `acreate`) | Yes | Yes | Yes |
-| `async for` on QuerySets | Partial | Full | Full |
-| `select_related` / `prefetch_related` | Yes | Yes | Yes |
-| `GeneratedField` | No | Yes (5.0) | Yes |
-| `db_default` | No | Yes (5.0) | Yes |
-| `CompositePrimaryKey` | No | Yes | Yes |
-| `LoginRequiredMiddleware` | No | Yes (5.1) | Yes |
-| Connection pooling (psycopg3) | No | Yes (5.1) | Yes |
-| Background tasks (`django.tasks`) | No | No | Yes |
-| CSP middleware | No | No | Yes |
-| Template partials | No | No | Yes |
+| Feature | 4.2 | 5.2 | 6.0 | 6.1 |
+|---|---|---|---|---|
+| Async views | Yes | Yes | Yes | Yes |
+| Async ORM (`aget`, `acreate`) | Yes | Yes | Yes | Yes |
+| `async for` on QuerySets | Partial | Full | Full | Full |
+| `select_related` / `prefetch_related` | Yes | Yes | Yes | Yes |
+| `GeneratedField` | No | Yes (5.0) | Yes | Yes |
+| `db_default` | No | Yes (5.0) | Yes | Yes |
+| `CompositePrimaryKey` | No | Yes | Yes | Yes |
+| `LoginRequiredMiddleware` | No | Yes (5.1) | Yes | Yes |
+| Connection pooling (psycopg3) | No | Yes (5.1) | Yes | Yes |
+| Background tasks (`django.tasks`) | No | No | Yes | Yes |
+| CSP middleware | No | No | Yes | Yes |
+| Template partials | No | No | Yes | Yes |
+| ORM fetch modes (`FETCH_PEERS`, `FETCH_RAISE`) | No | No | No | Yes |
+| Database-level `on_delete` (`DB_CASCADE`) | No | No | No | Yes |
+| `MAILERS` setting | No | No | No | Yes |
 
 ## Reference Files
 

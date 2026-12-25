@@ -93,27 +93,9 @@ func NewUserHandler(repo UserRepository, email EmailService, log *slog.Logger) *
 }
 ```
 
-### Wire (Compile-Time DI)
+### Wire (No Longer Maintained)
 
-For larger applications, `google/wire` generates DI code at compile time:
-
-```go
-// wire.go (build tag ensures it's not compiled normally)
-//go:build wireinject
-
-func InitializeApp(cfg Config) (*App, error) {
-    wire.Build(
-        NewPostgresRepo,
-        NewEmailService,
-        NewUserHandler,
-        NewOrderHandler,
-        NewApp,
-    )
-    return nil, nil
-}
-```
-
-Run `wire ./...` to generate `wire_gen.go` with concrete wiring code.
+The `google/wire` README says that the project is no longer maintained. Its generated `wire_gen.go` is plain Go, so an existing project can delete the `wire` step and maintain that file by hand. For new projects, wire dependencies manually and split `main()` into small constructor functions as it grows.
 
 ### Wiring in main()
 
@@ -238,7 +220,7 @@ func TestWithPostgres(t *testing.T) {
 
     pgC, err := testcontainers.GenericContainer(ctx, testcontainers.GenericContainerRequest{
         ContainerRequest: testcontainers.ContainerRequest{
-            Image:        "postgres:16-alpine",
+            Image:        "postgres:18-alpine",
             ExposedPorts: []string{"5432/tcp"},
             Env: map[string]string{
                 "POSTGRES_USER":     "test",
@@ -264,15 +246,32 @@ func TestWithPostgres(t *testing.T) {
 
 ### Fiber Testing
 
-Fiber cannot use `httptest.NewRecorder`. Use `app.Test()`:
+Fiber cannot use `httptest.NewRecorder`. Use `app.Test()`. In v3 it takes a `fiber.TestConfig` instead of a timeout value:
 
 ```go
 func TestGetUser(t *testing.T) {
     app := setupApp()
     req := httptest.NewRequest("GET", "/users/123", nil)
-    resp, err := app.Test(req, 1000) // timeout in ms
+    resp, err := app.Test(req, fiber.TestConfig{Timeout: time.Second, FailOnTimeout: true})
     require.NoError(t, err)
     assert.Equal(t, 200, resp.StatusCode)
+}
+```
+
+### Testing Time and Concurrency
+
+`testing/synctest` (stable since Go 1.25) runs a test with a fake clock, so timeouts and retries need no real sleeping:
+
+```go
+func TestTimeout(t *testing.T) {
+    synctest.Test(t, func(t *testing.T) {
+        ctx, cancel := context.WithTimeout(t.Context(), 30*time.Second)
+        defer cancel()
+        time.Sleep(31 * time.Second) // returns immediately in the bubble
+        if ctx.Err() == nil {
+            t.Fatal("expected the context to expire")
+        }
+    })
 }
 ```
 
@@ -437,11 +436,15 @@ var (
 
 // Wrap with context
 func (r *repo) FindByID(ctx context.Context, id string) (*User, error) {
-    err := r.db.QueryRowContext(ctx, `SELECT ...`, id).Scan(&u)
-    if err == sql.ErrNoRows {
+    var u User
+    err := r.db.QueryRowContext(ctx, `SELECT id, name FROM users WHERE id = $1`, id).Scan(&u.ID, &u.Name)
+    if errors.Is(err, sql.ErrNoRows) {
         return nil, fmt.Errorf("user %s: %w", id, ErrNotFound)
     }
-    return &u, err
+    if err != nil {
+        return nil, fmt.Errorf("find user %s: %w", id, err)
+    }
+    return &u, nil
 }
 
 // Check with errors.Is
@@ -462,7 +465,12 @@ func (e *ValidationError) Error() string {
     return fmt.Sprintf("validation: %s - %s", e.Field, e.Message)
 }
 
-// Check with errors.As
+// Go 1.26+: type-safe and faster than errors.As
+if ve, ok := errors.AsType[*ValidationError](err); ok {
+    c.JSON(400, ve)
+}
+
+// Before Go 1.26
 var ve *ValidationError
 if errors.As(err, &ve) {
     c.JSON(400, ve)
@@ -512,7 +520,7 @@ GOOS=windows GOARCH=amd64  go build -o server-windows.exe   ./cmd/server
 ### Docker (scratch / distroless)
 
 ```dockerfile
-FROM golang:1.24-alpine AS builder
+FROM golang:1.27-alpine AS builder
 WORKDIR /app
 COPY go.mod go.sum ./
 RUN go mod download
@@ -529,7 +537,7 @@ ENTRYPOINT ["/server"]
 
 ```dockerfile
 # distroless -- adds nonroot user, tzdata; easier debugging
-FROM gcr.io/distroless/static-debian12:nonroot
+FROM gcr.io/distroless/static-debian13:nonroot
 COPY --from=builder /app/server /server
 EXPOSE 8080
 ENTRYPOINT ["/server"]
@@ -652,6 +660,8 @@ func handler(w http.ResponseWriter, r *http.Request) {
 GOGC=150 GOMEMLIMIT=512MiB ./server
 ```
 
+- `GOMAXPROCS`: Since Go 1.25, the default respects the container CPU limit on Linux. Remove `uber-go/automaxprocs` and hand-set values.
+- Go 1.26 made the Green Tea garbage collector the default. Measure again before you keep old `GOGC` settings.
 - `GOGC`: Set higher (e.g., 200) to trade memory for CPU.
 - `GOMEMLIMIT` (Go 1.19+): Soft memory limit, triggers aggressive GC before OOM.
 - Short-lived per-request allocations are collected efficiently.
@@ -715,7 +725,7 @@ srv.ListenAndServeTLS("cert.pem", "key.pem")
 | Logging | `log/slog` (stdlib) | Structured logging, Go 1.21+ |
 | Validation | `go-playground/validator/v10` | Struct tag validation |
 | HTTP client | `net/http` (stdlib) | Built-in with connection pooling |
-| WebSocket | `nhooyr.io/websocket` | Modern, stdlib-compatible |
+| WebSocket | `github.com/coder/websocket` | Stdlib-compatible; the new home of `nhooyr.io/websocket` |
 | UUID | `google/uuid` | UUID generation/parsing |
 | Config | `spf13/viper` | Config files + env + flags |
 | Config (lighter) | `koanf` | Lighter alternative to viper |

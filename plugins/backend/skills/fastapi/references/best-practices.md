@@ -127,7 +127,7 @@ class UserRepository(BaseRepository[User]):
 
 
 # app/api/deps.py -- inject via Depends
-def get_user_repo(session: AsyncSession = Depends(get_session)) -> UserRepository:
+def get_user_repo(session: SessionDep) -> UserRepository:
     return UserRepository(session)
 ```
 
@@ -180,22 +180,26 @@ async def create_user(data: UserCreate, service: UserService = Depends(get_user_
 
 ```python
 # app/core/security.py
-from passlib.context import CryptContext
-from jose import jwt, JWTError
+# pip install pyjwt "pwdlib[argon2]"  -- the packages used in the FastAPI security tutorial
+import jwt
+from pwdlib import PasswordHash
 from datetime import datetime, timedelta, timezone
 
-pwd_context = CryptContext(schemes=["bcrypt"], deprecated="auto")
+password_hash = PasswordHash.recommended()  # Argon2id
 
 def hash_password(plain: str) -> str:
-    return pwd_context.hash(plain)
+    return password_hash.hash(plain)
 
 def verify_password(plain: str, hashed: str) -> bool:
-    return pwd_context.verify(plain, hashed)
+    return password_hash.verify(plain, hashed)
 
 def create_token(subject: str, expires_delta: timedelta, secret: str) -> str:
     expire = datetime.now(timezone.utc) + expires_delta
     payload = {"sub": subject, "exp": expire, "iat": datetime.now(timezone.utc)}
     return jwt.encode(payload, secret, algorithm="HS256")
+
+def decode_token(token: str, secret: str) -> dict:
+    return jwt.decode(token, secret, algorithms=["HS256"])
 
 def create_access_token(subject: str) -> str:
     return create_token(subject, timedelta(minutes=15), settings.JWT_SECRET)
@@ -216,7 +220,7 @@ async def get_current_user(
     try:
         payload = decode_token(credentials.credentials, settings.JWT_SECRET)
         user_id = int(payload["sub"])
-    except (JWTError, KeyError, ValueError):
+    except (jwt.InvalidTokenError, KeyError, ValueError):
         raise HTTPException(status_code=401, detail="Invalid token")
     user = await repo.get(user_id)
     if not user or not user.is_active:
@@ -259,6 +263,7 @@ async def admin_endpoint(): ...
 
 ```python
 from starlette.middleware.base import BaseHTTPMiddleware
+from starlette.responses import JSONResponse
 
 EXEMPT_PATHS = {"/health", "/docs", "/openapi.json"}
 
@@ -268,7 +273,8 @@ class APIKeyMiddleware(BaseHTTPMiddleware):
             return await call_next(request)
         api_key = request.headers.get("X-API-Key")
         if api_key not in settings.VALID_API_KEYS:
-            raise HTTPException(status_code=403, detail="Invalid API key")
+            # Return, do not raise: HTTPException raised in middleware becomes a 500
+            return JSONResponse({"detail": "Invalid API key"}, status_code=403)
         return await call_next(request)
 
 app.add_middleware(APIKeyMiddleware)
@@ -278,7 +284,9 @@ app.add_middleware(APIKeyMiddleware)
 
 ## Database Patterns
 
-### Async SQLAlchemy 2.0 Session Management
+### Async SQLAlchemy 2.x Session Management
+
+Install `sqlalchemy[asyncio]`. SQLAlchemy 2.1 no longer installs `greenlet` by default, and async imports fail without it.
 
 ```python
 # app/db/session.py
@@ -299,7 +307,7 @@ AsyncSessionLocal = async_sessionmaker(
     autoflush=False,
 )
 
-async def get_session() -> AsyncSession:
+async def get_session() -> AsyncGenerator[AsyncSession, None]:
     async with AsyncSessionLocal() as session:
         try:
             yield session
@@ -307,6 +315,9 @@ async def get_session() -> AsyncSession:
         except Exception:
             await session.rollback()
             raise
+
+# scope="function": commit before the response goes out, so a failed commit returns an error
+SessionDep = Annotated[AsyncSession, Depends(get_session, scope="function")]
 ```
 
 ### Base Model with Timestamps
@@ -395,42 +406,51 @@ async def run_migrations() -> None:
 # tests/conftest.py
 import pytest
 import pytest_asyncio
-from httpx import AsyncClient, ASGITransport
-from sqlalchemy.ext.asyncio import create_async_engine, async_sessionmaker, AsyncSession
+from httpx2 import AsyncClient, ASGITransport
+from sqlalchemy.ext.asyncio import create_async_engine, AsyncSession
 from app.main import app
 from app.db.base import Base
 from app.db.session import get_session
 
 TEST_DATABASE_URL = "sqlite+aiosqlite:///:memory:"
 
-@pytest_asyncio.fixture(scope="session")
+@pytest_asyncio.fixture(scope="session", loop_scope="session")
 async def engine():
-    engine = create_async_engine(TEST_DATABASE_URL)
+    # autocommit=False makes the SQLite driver honor SAVEPOINT. Omit it for PostgreSQL.
+    engine = create_async_engine(TEST_DATABASE_URL, connect_args={"autocommit": False})
     async with engine.begin() as conn:
         await conn.run_sync(Base.metadata.create_all)
     yield engine
     await engine.dispose()
 
-@pytest_asyncio.fixture
+@pytest_asyncio.fixture(loop_scope="session")
 async def session(engine):
+    # Code under test can commit; the outer transaction still rolls everything back
     async with engine.connect() as conn:
-        await conn.begin_nested()
-        async_session = async_sessionmaker(conn, expire_on_commit=False)
-        async with async_session() as session:
+        trans = await conn.begin()
+        async with AsyncSession(
+            bind=conn, expire_on_commit=False, join_transaction_mode="create_savepoint"
+        ) as session:
             yield session
-        await conn.rollback()
+        await trans.rollback()
 
-@pytest_asyncio.fixture
+@pytest_asyncio.fixture(loop_scope="session")
 async def client(session: AsyncSession):
-    def override_get_session():
-        yield session
-
-    app.dependency_overrides[get_session] = override_get_session
+    app.dependency_overrides[get_session] = lambda: session
     async with AsyncClient(
         transport=ASGITransport(app=app), base_url="http://test"
     ) as client:
         yield client
     app.dependency_overrides.clear()
+```
+
+Session-scoped async fixtures need every test on the same event loop. Set this in `pyproject.toml` (pytest-asyncio 1.x):
+
+```toml
+[tool.pytest.ini_options]
+asyncio_mode = "auto"
+asyncio_default_fixture_loop_scope = "session"
+asyncio_default_test_loop_scope = "session"
 ```
 
 ### Factory Fixtures
@@ -534,7 +554,7 @@ class ForbiddenError(AppException):
     code = "forbidden"
 ```
 
-### Problem Details Format (RFC 7807)
+### Problem Details Format (RFC 9457)
 
 ```python
 # app/core/exception_handlers.py
@@ -612,6 +632,16 @@ class CorrelationIDMiddleware(BaseHTTPMiddleware):
 ```
 
 ### OpenTelemetry
+
+FastAPI creates spans and metrics itself since 0.142. Configure the OpenTelemetry providers before the app starts, or let FastAPI set up the OTLP exporters:
+
+```bash
+export FASTAPI_OTEL_AUTO_CONFIGURE=true   # opt-in since 0.143
+export OTEL_SERVICE_NAME=my-api
+export OTEL_EXPORTER_OTLP_ENDPOINT=https://collector.example.com
+```
+
+Install `fastapi[standard]` for the exporter packages. Do not combine this with `FastAPIInstrumentor`, or each request can produce two spans. On versions before 0.142, use the instrumentation package:
 
 ```python
 from opentelemetry.instrumentation.fastapi import FastAPIInstrumentor
@@ -834,7 +864,7 @@ settings = get_settings()
 ### Docker Multi-Stage Build
 
 ```dockerfile
-FROM python:3.12-slim AS base
+FROM python:3.14-slim AS base
 WORKDIR /app
 ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1 PIP_NO_CACHE_DIR=1
 
@@ -855,19 +885,20 @@ COPY alembic.ini .
 RUN adduser --disabled-password --no-create-home appuser
 USER appuser
 EXPOSE 8000
-CMD ["gunicorn", "app.main:app", \
-     "--worker-class", "uvicorn.workers.UvicornWorker", \
-     "--workers", "4", "--bind", "0.0.0.0:8000", "--timeout", "30"]
+# One process per container; scale with replicas. On a single host, add "--workers", "4".
+CMD ["fastapi", "run", "app/main.py", "--port", "8000", "--proxy-headers"]
 ```
 
 ### Gunicorn + Uvicorn Configuration
+
+Uvicorn restarts its own workers, so new deployments do not need Gunicorn. Keep it if you rely on its other features, and install the separate `uvicorn-worker` package: the `uvicorn.workers` module is deprecated.
 
 ```python
 # gunicorn.conf.py
 import multiprocessing, os
 
-workers = int(os.getenv("GUNICORN_WORKERS", multiprocessing.cpu_count() * 2 + 1))
-worker_class = "uvicorn.workers.UvicornWorker"
+workers = int(os.getenv("GUNICORN_WORKERS", multiprocessing.cpu_count()))
+worker_class = "uvicorn_worker.UvicornWorker"
 bind = f"0.0.0.0:{os.getenv('PORT', '8000')}"
 timeout = 30
 graceful_timeout = 10
@@ -899,7 +930,7 @@ services:
         condition: service_started
 
   db:
-    image: postgres:16-alpine
+    image: postgres:18-alpine
     environment:
       POSTGRES_USER: user
       POSTGRES_PASSWORD: pass
@@ -911,7 +942,7 @@ services:
       retries: 5
 
   redis:
-    image: redis:7-alpine
+    image: redis:8-alpine
 ```
 
 ---
@@ -982,8 +1013,8 @@ class DeprecationMiddleware(BaseHTTPMiddleware):
     async def dispatch(self, request, call_next):
         response = await call_next(request)
         if request.url.path.startswith("/api/v1"):
-            response.headers["Deprecation"] = "true"
-            response.headers["Sunset"] = "Sat, 01 Jan 2027 00:00:00 GMT"
+            response.headers["Deprecation"] = "@1782864000"  # RFC 9745: Unix time of 2026-07-01
+            response.headers["Sunset"] = "Thu, 01 Jul 2027 00:00:00 GMT"
             response.headers["Link"] = '</api/v2>; rel="successor-version"'
         return response
 ```
@@ -994,7 +1025,7 @@ class DeprecationMiddleware(BaseHTTPMiddleware):
 
 ```python
 # Session
-session: AsyncSession = Depends(get_session)
+session: SessionDep
 
 # Repos
 user_repo: UserRepository = Depends(get_user_repo)

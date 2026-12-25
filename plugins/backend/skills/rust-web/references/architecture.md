@@ -93,7 +93,6 @@ async fn get_user(
 
 ```rust
 use axum::{
-    async_trait,
     extract::FromRequestParts,
     http::{request::Parts, StatusCode},
 };
@@ -103,7 +102,6 @@ struct AuthUser {
     role: String,
 }
 
-#[async_trait]
 impl<S> FromRequestParts<S> for AuthUser
 where
     S: Send + Sync,
@@ -131,7 +129,7 @@ where
 ```rust
 // Tuple: (StatusCode, Json<T>) -> response with status + JSON body
 async fn create_item(Json(payload): Json<NewItem>) -> impl IntoResponse {
-    (StatusCode::CREATED, Json(Item { id: 1, ..payload }))
+    (StatusCode::CREATED, Json(Item { id: 1, name: payload.name }))
 }
 
 // Custom response
@@ -180,15 +178,18 @@ let app = Router::new()
     .nest("/api", api_router)
     .layer(
         tower::ServiceBuilder::new()
-            .layer(TimeoutLayer::new(Duration::from_secs(30)))
+            .layer(TraceLayer::new_for_http()) // first = outermost, so it sees every response
+            .layer(TimeoutLayer::with_status_code(
+                StatusCode::SERVICE_UNAVAILABLE, Duration::from_secs(30)))
             .layer(CompressionLayer::new())
-            .layer(CorsLayer::new()
+            .layer(CorsLayer::new() // Any suits public APIs without cookies only
                 .allow_origin(Any)
                 .allow_methods(Any)
-                .allow_headers(Any))
-            .layer(TraceLayer::new_for_http()),
+                .allow_headers(Any)),
     );
 ```
+
+`ServiceBuilder` runs layers top to bottom. Repeated `Router::layer` calls run in the opposite order: the last one added is the outermost. For cookie-based sessions, add `tower_http::csrf::CsrfLayer` (tower-http 0.7+), which rejects cross-origin state-changing requests.
 
 ### Error Handling
 
@@ -257,7 +258,7 @@ async fn main() {
     });
 
     let app = Router::new()
-        .route("/users/:id", get(get_user))
+        .route("/users/{id}", get(get_user))
         .with_state(state);
 
     let listener = tokio::net::TcpListener::bind("0.0.0.0:3000").await.unwrap();
@@ -271,8 +272,8 @@ async fn main() {
 fn orders_router() -> Router<Arc<AppState>> {
     Router::new()
         .route("/", get(list_orders).post(create_order))
-        .route("/:id", get(get_order).put(update_order).delete(delete_order))
-        .route("/:id/items", get(list_order_items))
+        .route("/{id}", get(get_order).put(update_order).delete(delete_order))
+        .route("/{id}/items", get(list_order_items))
 }
 
 let app = Router::new()
@@ -297,7 +298,7 @@ async fn handle_socket(mut socket: WebSocket, state: Arc<AppState>) {
     while let Some(Ok(msg)) = socket.recv().await {
         match msg {
             Message::Text(text) => {
-                if socket.send(Message::Text(format!("echo: {text}"))).await.is_err() {
+                if socket.send(Message::Text(format!("echo: {text}").into())).await.is_err() {
                     break;
                 }
             }
@@ -364,11 +365,11 @@ async fn test_get_user() {
 
 ## Actix Web
 
-Actix Web 4.x runs on Tokio but retains the Actix actor runtime for WebSocket handling and background actors. Its `App` builder pattern provides a different ergonomic feel from Axum's functional composition.
+Actix Web 4.x (Rust 1.89+) runs on Tokio. It does not need the `actix` actor crate. Its `App` builder pattern provides a different ergonomic feel from Axum's functional composition.
 
-### Actor System and Runtime
+### Workers and Optional Actors
 
-Actix Web's `HttpServer` spawns one worker per CPU core, each running its own single-threaded Tokio runtime. The `actix` crate provides actors (`Actor` trait, `Addr<A>`) for managing stateful concurrent processes.
+Actix Web's `HttpServer` spawns one worker per CPU core, each running its own single-threaded Tokio runtime. Handlers stay on their worker, so blocking code in one handler stalls every request on that worker. The separate `actix` crate provides actors (`Actor` trait, `Addr<A>`). Existing code uses them for stateful processes; for new code, a Tokio task with an `mpsc` channel does the same job.
 
 ```rust
 use actix::prelude::*;
@@ -449,9 +450,28 @@ async fn get_user(
 }
 ```
 
-### Middleware -- Transform Trait
+### Middleware
 
-Full custom Actix middleware requires implementing `Transform`. This is more verbose than Tower layers:
+Use `from_fn` for most custom middleware:
+
+```rust
+use actix_web::{body::MessageBody, dev::{ServiceRequest, ServiceResponse},
+    error, middleware::{from_fn, Next}, web, Error};
+
+async fn require_auth(
+    req: ServiceRequest,
+    next: Next<impl MessageBody>,
+) -> Result<ServiceResponse<impl MessageBody>, Error> {
+    if !req.headers().contains_key("Authorization") {
+        return Err(error::ErrorUnauthorized("Missing token"));
+    }
+    next.call(req).await
+}
+
+web::scope("/admin").wrap(from_fn(require_auth));
+```
+
+Libraries that need configuration or per-service state implement `Transform`. The matching `Service` implementation is omitted here:
 
 ```rust
 use actix_web::{
@@ -480,7 +500,7 @@ where
 }
 ```
 
-For simpler cases, use `wrap_fn`:
+For inline cases, use `wrap_fn` (import `actix_web::dev::Service`):
 
 ```rust
 App::new()
@@ -530,7 +550,7 @@ pub enum AppError {
     NotFound(String),
     #[error("Validation failed: {0}")]
     Validation(String),
-    #[error("Database error: {0}")]
+    #[error("Database error")]
     Database(#[from] sqlx::Error),
     #[error("Unauthorized")]
     Unauthorized,
@@ -547,6 +567,7 @@ impl ResponseError for AppError {
     }
 
     fn error_response(&self) -> HttpResponse {
+        // The response uses the Display text, so never put {0} of a database error in it
         HttpResponse::build(self.status_code())
             .json(serde_json::json!({"error": self.to_string()}))
     }
@@ -572,33 +593,36 @@ async fn increment(state: web::Data<AppState>) -> HttpResponse {
 }
 ```
 
-### WebSocket with Actix Actors
+### WebSocket with actix-ws
+
+`actix-web-actors` is deprecated. Use `actix-ws`, which needs no actors:
 
 ```rust
-use actix_web_actors::ws;
+use actix_web::{rt, web, HttpRequest, HttpResponse, Result};
+use actix_ws::Message;
 
-struct WsSession { heartbeat: std::time::Instant }
+async fn ws_route(req: HttpRequest, stream: web::Payload) -> Result<HttpResponse> {
+    let (response, mut session, stream) = actix_ws::handle(&req, stream)?;
+    let mut stream = stream.max_frame_size(64 * 1024);
 
-impl Actor for WsSession {
-    type Context = ws::WebsocketContext<Self>;
-    fn started(&mut self, ctx: &mut Self::Context) {
-        self.schedule_heartbeat(ctx);
-    }
-}
-
-impl StreamHandler<Result<ws::Message, ws::ProtocolError>> for WsSession {
-    fn handle(&mut self, msg: Result<ws::Message, ws::ProtocolError>, ctx: &mut Self::Context) {
-        match msg {
-            Ok(ws::Message::Ping(m))  => ctx.pong(&m),
-            Ok(ws::Message::Text(t))  => ctx.text(format!("echo: {t}")),
-            Ok(ws::Message::Close(r)) => { ctx.close(r); ctx.stop(); }
-            _ => {}
+    rt::spawn(async move {
+        let mut reason = None;
+        while let Some(Ok(msg)) = stream.recv().await {
+            match msg {
+                Message::Ping(bytes) => {
+                    if session.pong(&bytes).await.is_err() { return; }
+                }
+                Message::Text(text) => {
+                    if session.text(format!("echo: {text}")).await.is_err() { return; }
+                }
+                Message::Close(r) => { reason = r; break; }
+                _ => {}
+            }
         }
-    }
-}
+        let _ = session.close(reason).await;
+    });
 
-async fn ws_route(req: HttpRequest, stream: web::Payload) -> actix_web::Result<HttpResponse> {
-    ws::start(WsSession { heartbeat: std::time::Instant::now() }, &req, stream)
+    Ok(response)
 }
 ```
 
@@ -641,7 +665,7 @@ async fn test_create_user() {
 async fn main() {
     // Equivalent to:
     tokio::runtime::Builder::new_multi_thread()
-        .worker_threads(num_cpus::get())
+        .worker_threads(std::thread::available_parallelism().map_or(1, |n| n.get()))
         .enable_all()
         .build()
         .unwrap()
@@ -683,17 +707,13 @@ async fn with_timeout(rx: oneshot::Receiver<String>) {
     }
 }
 
-// Graceful shutdown
+// Graceful shutdown. shutdown_signal() waits for Ctrl+C or SIGTERM; see SKILL.md.
+// Without a SIGTERM handler, a container that runs the server as PID 1 ignores the
+// signal and is killed after the grace period.
 async fn serve_with_shutdown(app: Router) {
-    let (tx, rx) = oneshot::channel::<()>();
-    tokio::spawn(async move {
-        tokio::signal::ctrl_c().await.ok();
-        let _ = tx.send(());
-    });
-
     let listener = tokio::net::TcpListener::bind("0.0.0.0:3000").await.unwrap();
     axum::serve(listener, app)
-        .with_graceful_shutdown(async { rx.await.ok(); })
+        .with_graceful_shutdown(shutdown_signal())
         .await.unwrap();
 }
 ```
@@ -738,27 +758,28 @@ trait Service<Request> {
 ### Layer Trait and ServiceBuilder
 
 ```rust
-use tower::ServiceBuilder;
+use tower::{limit::GlobalConcurrencyLimitLayer, ServiceBuilder};
 use tower_http::{
     timeout::TimeoutLayer,
     limit::RequestBodyLimitLayer,
     cors::CorsLayer,
     compression::CompressionLayer,
     trace::TraceLayer,
-    concurrency_limit::ConcurrencyLimitLayer,
 };
 
 let service = ServiceBuilder::new()
     .layer(TraceLayer::new_for_http())
-    .layer(TimeoutLayer::new(Duration::from_secs(30)))
-    .layer(ConcurrencyLimitLayer::new(100))
+    .layer(TimeoutLayer::with_status_code(StatusCode::SERVICE_UNAVAILABLE, Duration::from_secs(30)))
+    .layer(GlobalConcurrencyLimitLayer::new(100)) // from tower, feature "limit"
     .layer(CompressionLayer::new())
     .layer(CorsLayer::permissive())
     .layer(RequestBodyLimitLayer::new(10 * 1024 * 1024))
     .service(inner_service);
 ```
 
-### Common Tower Middleware (tower-http)
+On an Axum router, use `GlobalConcurrencyLimitLayer`, because `ConcurrencyLimitLayer` creates a separate limit per route. Axum's extractors also apply their own 2 MB body limit. To accept larger bodies, add `DefaultBodyLimit::disable()` together with `RequestBodyLimitLayer`.
+
+### Common Tower Middleware (tower-http unless noted)
 
 | Layer | Purpose |
 |---|---|
@@ -766,9 +787,11 @@ let service = ServiceBuilder::new()
 | `TimeoutLayer` | Request timeout |
 | `CorsLayer` | CORS headers |
 | `CompressionLayer` | Response compression (gzip, br, zstd) |
-| `ConcurrencyLimitLayer` | Max concurrent requests |
+| `GlobalConcurrencyLimitLayer` (`tower`) | Max concurrent requests |
 | `RequestBodyLimitLayer` | Body size limit |
-| `RequireAuthorizationLayer` | Basic/bearer auth |
+| `CsrfLayer` | Cross-origin request protection (0.7+) |
+| `CatchPanicLayer` | Turns a handler panic into a 500 response |
+| `ValidateRequestHeaderLayer`, `AsyncRequireAuthorizationLayer` | Header checks and custom auth |
 
 ---
 
@@ -818,8 +841,12 @@ pub enum IdOrName {
 ### Flatten and Deny Unknown Fields
 
 ```rust
+// Serde does not support deny_unknown_fields together with flatten. Use one or the other.
 #[derive(Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
+pub struct CreateUser { pub name: String }
+
+#[derive(Serialize, Deserialize)]
 pub struct PaginatedRequest {
     #[serde(flatten)]
     pub pagination: Pagination,

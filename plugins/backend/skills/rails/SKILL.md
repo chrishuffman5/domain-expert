@@ -6,7 +6,7 @@ license: MIT
 
 # Ruby on Rails
 
-This skill covers Ruby on Rails web development across Rails 7.2, 8.0 (current LTS-equivalent), and 8.1 (current stable). Rails is a full-stack, batteries-included web framework built on the Model-View-Controller pattern, emphasizing convention over configuration and developer happiness. It runs on Ruby 3.2+ and is served by Puma behind an optional reverse proxy.
+This skill covers Ruby on Rails web development across Rails 7.2 (end of life), 8.0 (support ends January 31, 2027), and 8.1 (current stable, patch 8.1.4.1). Rails is a full-stack, batteries-included web framework built on the Model-View-Controller pattern, emphasizing convention over configuration and developer happiness. It runs on Ruby 3.2+ and is served by Puma behind an optional reverse proxy.
 
 ## How to Approach Tasks
 
@@ -301,11 +301,11 @@ Read the matching reference when the question involves features introduced in a 
 
 | Version | Status | Reference | What's version-specific |
 |---|---|---|---|
-| Rails 7.2 | Security only (EOL Aug 2026) | `references/versions/7.2.md` | Dev containers, health check endpoint, YJIT default, Brakeman default, PWA support |
-| Rails 8.0 | Security fixes (until Nov 2026) | `references/versions/8.0.md` | Solid trilogy (Queue/Cache/Cable), Kamal 2, authentication generator, Propshaft, Thruster, strict locals |
-| Rails 8.1 | Current stable (Oct 2025) | `references/versions/8.1.md` | Active Job Continuations, structured event reporting, enhanced rate limiting, deprecated associations, local CI |
+| Rails 7.2 | **End of life** (August 2026) | `references/versions/7.2.md` | Dev containers, health check endpoint, YJIT default, Brakeman default, PWA support |
+| Rails 8.0 | Bug and security fixes until January 31, 2027 | `references/versions/8.0.md` | Solid trilogy (Queue/Cache/Cable), Kamal 2, authentication generator, Propshaft, Thruster, strict locals |
+| Rails 8.1 | Current stable (bug fixes to July 1, 2027; security to October 10, 2027) | `references/versions/8.1.md` | Active Job Continuations, structured event reporting, enhanced rate limiting, deprecated associations, local CI |
 
-**For new projects:** Use Rails 8.1 with Ruby 3.4.
+**For new projects:** Use Rails 8.1 with Ruby 4.0 (or 3.4). Rails 8.2 is still in development as of December 2026; it will require Ruby 3.3.5 or newer.
 
 **Migration path:** Always upgrade one minor version at a time: 7.2 -> 8.0 -> 8.1. Fix all deprecation warnings before each upgrade.
 
@@ -315,7 +315,10 @@ Read the matching reference when the question involves features introduced in a 
 |---|---|---|
 | 7.2.x | 3.1.0 | 3.4.x |
 | 8.0.x | 3.2.0 | 3.4.x |
-| 8.1.x | 3.2.0 | 3.4.x |
+| 8.1.x | 3.2.0 | 4.0.x or 3.4.x |
+| 8.2 (in development) | 3.3.5 | -- |
+
+Ruby 3.2 reached end of life in April 2026 and 3.3 gets security fixes only until March 2027, so do not stop at the minimum. Ruby 4.1.0 was tagged on December 25, 2026; wait for your gems to confirm support.
 
 ## Key Patterns Quick Reference
 

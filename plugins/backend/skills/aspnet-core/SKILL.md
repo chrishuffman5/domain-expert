@@ -1,12 +1,12 @@
 ---
 name: aspnet-core
-description: "Expert skill for ASP.NET Core Web API across .NET 8, 9, and 10. Covers middleware pipeline, dependency injection, Kestrel, routing, controllers vs Minimal APIs, model binding, filters, configuration, error handling, and deployment. WHEN: \"ASP.NET Core\", \"ASP.NET\", \".NET Web API\", \"Kestrel\", \"Minimal API\", \"controller API\", \"[ApiController]\", \"MapGet\", \"MapPost\", \"middleware pipeline\", \"UseRouting\", \"UseAuthorization\", \"ProblemDetails\", \"IExceptionHandler\", \"output caching\", \"SignalR\", \"Blazor Web App\", \"WebApplication.CreateBuilder\". For deep Minimal API patterns (parameter binding, endpoint filters, organizing at scale), use the `aspnet-minimal-apis` skill instead."
+description: "Expert skill for ASP.NET Core Web API across .NET 8 through 11. Covers middleware pipeline, dependency injection, Kestrel, routing, controllers vs Minimal APIs, model binding, filters, configuration, error handling, and deployment. WHEN: \"ASP.NET Core\", \"ASP.NET\", \".NET Web API\", \"Kestrel\", \"Minimal API\", \"controller API\", \"[ApiController]\", \"MapGet\", \"MapPost\", \"middleware pipeline\", \"UseRouting\", \"UseAuthorization\", \"ProblemDetails\", \"IExceptionHandler\", \"output caching\", \"SignalR\", \"Blazor Web App\", \"WebApplication.CreateBuilder\". For deep Minimal API patterns (parameter binding, endpoint filters, organizing at scale), use the `aspnet-minimal-apis` skill instead."
 license: MIT
 ---
 
 # ASP.NET Core Web API
 
-This skill covers ASP.NET Core Web API development across .NET 8 LTS, .NET 9 STS, and .NET 10 LTS. ASP.NET Core is a cross-platform, high-performance web framework built on the .NET runtime. It uses Kestrel as its web server, a middleware pipeline for request processing, and built-in dependency injection as a first-class citizen.
+This skill covers ASP.NET Core Web API development across .NET 10 LTS and .NET 11 STS (both supported), plus .NET 8 and .NET 9 (both end of support since November 10, 2026). ASP.NET Core is a cross-platform, high-performance web framework built on the .NET runtime. It uses Kestrel as its web server, a middleware pipeline for request processing, and built-in dependency injection as a first-class citizen.
 
 ## How to Approach Tasks
 
@@ -17,7 +17,7 @@ This skill covers ASP.NET Core Web API development across .NET 8 LTS, .NET 9 STS
    - **Minimal APIs** -- Use the `aspnet-minimal-apis` skill for deep Minimal API patterns, parameter binding, endpoint filters, organizing at scale
    - **Version-specific** -- Read the matching version reference (see Version-specific guidance below)
 
-2. **Identify version** -- Determine the target .NET version from the project's `<TargetFramework>` (net8.0, net9.0, net10.0), `global.json`, or explicit mention. Default to .NET 10 for new projects.
+2. **Identify version** -- Determine the target .NET version from the project's `<TargetFramework>` (net8.0, net9.0, net10.0, net11.0), `global.json`, or explicit mention. Default to .NET 10 LTS for new projects; choose .NET 11 when the project needs its features (both reach end of support on November 14, 2028). Always flag net8.0 and net9.0 as unsupported.
 
 3. **Load context** -- Read the relevant reference file before answering.
 
@@ -113,11 +113,11 @@ orders.MapGet("/{id:int}", (int id, IOrderService svc) =>
 | **Performance** | Slightly higher overhead | Faster startup and throughput |
 | **Organization** | Natural grouping per class | Route groups + extension methods |
 | **Filter pipeline** | Full MVC filters (auth, resource, action, exception, result) | Endpoint filters only (lighter) |
-| **Validation** | Auto via `[ApiController]` | Manual (.NET 6-9); auto in .NET 10 |
+| **Validation** | Auto via `[ApiController]` | Manual (.NET 6-9); auto with `AddValidation()` in .NET 10+ (async validators in .NET 11) |
 | **AOT support** | Not supported | Full (with RDG) |
 | **OpenAPI** | Attributes + ApiExplorer | Built-in `AddOpenApi()` (.NET 9+) |
 
-**Use Controllers when:** OData, JsonPatch, complex model binding, large teams with MVC experience.
+**Use Controllers when:** custom model binders, full MVC filter pipeline, large teams with MVC experience.
 **Use Minimal APIs when:** New projects, microservices, performance-critical, Native AOT required.
 
 Both coexist in the same app -- migrate incrementally.
@@ -208,11 +208,12 @@ Read the matching reference when the question involves features introduced in a 
 
 | Version | Status | Reference | What's version-specific |
 |---|---|---|---|
-| .NET 8 | LTS (Nov 2023 - Nov 2026) | `references/versions/dotnet-8.md` | Native AOT, Identity API, output caching, keyed DI, IExceptionHandler, metrics |
-| .NET 9 | STS (Nov 2024 - May 2026) | `references/versions/dotnet-9.md` | Built-in OpenAPI, HybridCache, MapStaticAssets, SignalR AOT |
-| .NET 10 | LTS (Nov 2025 - Nov 2028) | `references/versions/dotnet-10.md` | OpenAPI 3.1, built-in validation, SSE TypedResults, Aspire 13, .NET 8 migration |
+| .NET 8 | **End of support** Nov 10, 2026 (final patch 8.0.34) | `references/versions/dotnet-8.md` | Native AOT, Identity API, output caching, keyed DI, IExceptionHandler, metrics |
+| .NET 9 | **End of support** Nov 10, 2026 (final patch 9.0.23) | `references/versions/dotnet-9.md` | Built-in OpenAPI, HybridCache, MapStaticAssets, SignalR AOT |
+| .NET 10 | LTS (Nov 2025 - Nov 14, 2028) | `references/versions/dotnet-10.md` | OpenAPI 3.1, built-in validation, SSE TypedResults, Aspire 13, .NET 8 migration |
+| .NET 11 | STS, latest release (Nov 10, 2026 - Nov 14, 2028) | `references/versions/dotnet-11.md` | Automatic CSRF protection, async validation, OpenAPI 3.2 default, zstd, native OpenTelemetry tags, C# 15 unions |
 
-**Enterprise migration path:** .NET 8 LTS -> .NET 10 LTS (skip .NET 9 STS).
+**Enterprise migration path:** .NET 8 or 9 -> .NET 10 LTS now, because neither receives security patches. .NET 11 is STS but ends on the same day as .NET 10, so going straight to it costs no support time.
 
 ## Feature Skills
 
@@ -250,17 +251,19 @@ Read `references/encryption.md` for storage (Data Protection key ring) and trans
 
 ## Cross-Version Feature Matrix
 
-| Feature | .NET 8 | .NET 9 | .NET 10 |
-|---|---|---|---|
-| Minimal APIs + Route Groups | Yes | Yes | Yes |
-| Keyed DI | Yes | Yes | Yes |
-| Native AOT (Minimal APIs) | Partial | Partial | Expanded |
-| Built-in OpenAPI | No | Yes (3.0) | Yes (3.1 + YAML) |
-| Built-in Validation (Minimal) | No | No | Yes |
-| HybridCache | No | Preview | Stable |
-| IExceptionHandler | Yes | Yes | Yes |
-| Server-Sent Events | No | No | Yes |
-| HTTP/3 | Stable | Stable | Stable |
+| Feature | .NET 8 | .NET 9 | .NET 10 | .NET 11 |
+|---|---|---|---|---|
+| Minimal APIs + Route Groups | Yes | Yes | Yes | Yes |
+| Keyed DI | Yes | Yes | Yes | Yes |
+| Native AOT (Minimal APIs) | Partial | Partial | Expanded | Expanded |
+| Built-in OpenAPI | No | Yes (3.0) | Yes (3.1 + YAML) | Yes (3.2 default) |
+| Built-in Validation (Minimal) | No | No | Yes | Yes (+ async, localized) |
+| Automatic CSRF protection (Fetch Metadata) | No | No | No | Yes |
+| HybridCache | No | Stable (package 9.3+) | Stable | Stable |
+| IExceptionHandler | Yes | Yes | Yes | Yes |
+| Server-Sent Events | No | No | Yes | Yes (typed in OpenAPI) |
+| Zstandard compression | No | No | No | Yes |
+| HTTP/3 | Stable | Stable | Stable | Stable |
 
 ## Reference Files
 

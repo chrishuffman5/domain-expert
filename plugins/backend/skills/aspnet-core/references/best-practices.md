@@ -146,7 +146,6 @@ app.Use(async (context, next) =>
 {
     context.Response.Headers["X-Content-Type-Options"] = "nosniff";
     context.Response.Headers["X-Frame-Options"] = "DENY";
-    context.Response.Headers["X-XSS-Protection"] = "1; mode=block";
     context.Response.Headers["Referrer-Policy"] = "strict-origin-when-cross-origin";
     context.Response.Headers["Content-Security-Policy"] = "default-src 'self'";
     await next();
@@ -159,7 +158,9 @@ app.Use(async (context, next) =>
 builder.Services.AddAntiforgery();
 app.UseAntiforgery();
 
-// Minimal API form binding validates antiforgery tokens automatically (.NET 8+)
+// Minimal API form binding validates antiforgery tokens automatically (.NET 8+).
+// .NET 11 also adds automatic cross-origin CSRF protection (Sec-Fetch-Site/Origin) to every
+// WebApplication.CreateBuilder app; see references/versions/dotnet-11.md.
 app.MapPost("/form", ([FromForm] string name) => Results.Ok(name));
 ```
 
@@ -481,7 +482,7 @@ builder.Services.AddApiVersioning(options =>
 ### Pagination
 
 ```csharp
-app.MapGet("/api/orders", async (int page = 1, int size = 20, OrderDb db) =>
+app.MapGet("/api/orders", async (OrderDb db, int page = 1, int size = 20) =>
 {
     var total = await db.Orders.CountAsync();
     var items = await db.Orders
@@ -496,7 +497,7 @@ app.MapGet("/api/orders", async (int page = 1, int size = 20, OrderDb db) =>
 
 ### Consistent Response Envelope
 
-Keep responses consistent across endpoints. Use ProblemDetails for errors (RFC 7807) and a simple wrapper for success:
+Keep responses consistent across endpoints. Use ProblemDetails for errors (RFC 9457, which replaced RFC 7807) and a simple wrapper for success:
 
 ```csharp
 // Success: return the resource directly (REST standard)

@@ -290,6 +290,15 @@ outer.AddEndpointFilter(/* outer filter */);
 - **Empty string -> null** for nullable form values
 - **`DisableValidation()`** per-endpoint opt-out
 
+### .NET 11 -- Async Validation, CSRF Protection, OpenAPI 3.2
+
+- **Async validators** (`AsyncValidationAttribute`, `IAsyncValidatableObject`) run by `AddValidation()`
+- **Automatic CSRF protection** for form endpoints, based on `Sec-Fetch-Site` and `Origin`
+- **Endpoint filters run when parameter binding fails**, so a filter can see `StatusCode == 400` and replace the body (in Development, set `RouteHandlerOptions.ThrowOnBadRequest = false`)
+- **`[ShortCircuit]`** attribute runs an endpoint right after routing, skipping later middleware
+- **C# union types** in JSON request and response bodies; not supported for route, query, header or form binding
+- **OpenAPI 3.2 default**, `itemSchema` for SSE streams, HTTP QUERY operations, `[Obsolete]` mapped to `deprecated: true`
+
 ---
 
 ## CreateSlimBuilder vs CreateBuilder vs CreateEmptyBuilder

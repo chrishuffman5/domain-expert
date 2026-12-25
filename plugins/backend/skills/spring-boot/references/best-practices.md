@@ -495,7 +495,7 @@ public class UserController { ... }
 | Closed-world assumption | All code and deps must be known at build time |
 | No `@Profile` switching | Profile selection happens at runtime |
 | `@ConditionalOnProperty` limited | Cannot evaluate runtime conditions |
-| No `@MockBean`/`@SpyBean` | Use `@DisabledInNativeImage` on those tests |
+| Mockito beans (`@MockBean`/`@SpyBean`, `@MockitoBean`) | Use `@DisabledInNativeImage` on those tests |
 | Reflection requires hints | Any reflective access must be declared |
 | Slower builds | AOT adds significant build time |
 
@@ -522,6 +522,8 @@ java -XX:ArchiveClassesAtExit=./application.jsa \
 # Production run
 java -XX:SharedArchiveFile=application.jsa -jar target/myapp.jar
 ```
+
+On Java 24+, prefer the JDK's AOT cache (`-XX:AOTCacheOutput=app.aot` for the training run on JDK 25+, then `-XX:AOTCache=app.aot`); it supersedes the CDS archive.
 
 ---
 

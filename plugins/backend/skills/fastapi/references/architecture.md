@@ -28,7 +28,7 @@ FastAPI -> Starlette -> Uvicorn handles this contract transparently. Understandi
 | `BackgroundTasks` | Same class, injected via DI |
 | `WebSocket` | Same class |
 | `StaticFiles` | Mounted via `app.mount()` |
-| `TestClient` | Used in tests (wraps httpx) |
+| `TestClient` | Used in tests (wraps `httpx2`; plain `httpx` still works but is deprecated) |
 
 FastAPI adds: decorator-based route registration, automatic parameter extraction from path/query/body, and Pydantic-powered validation and serialization.
 
@@ -177,7 +177,7 @@ class UserRead(BaseModel):
 user.model_dump(include={"id", "username"})
 user.model_dump(exclude_none=True)
 user.model_dump(mode="json")          # serializes datetime to ISO string
-user.model_dump_json()                # returns JSON bytes
+user.model_dump_json()                # returns a JSON string
 ```
 
 ---
@@ -253,7 +253,8 @@ async def get_db() -> AsyncGenerator[AsyncSession, None]:
             await session.rollback()
             raise
 
-DB = Annotated[AsyncSession, Depends(get_db)]
+# scope="function" (0.121+) runs the commit before the response is sent
+DB = Annotated[AsyncSession, Depends(get_db, scope="function")]
 
 @app.post("/users")
 async def create_user(user_in: UserCreate, db: DB) -> UserRead:
@@ -262,6 +263,16 @@ async def create_user(user_in: UserCreate, db: DB) -> UserRead:
     await db.flush()
     return UserRead.model_validate(user)
 ```
+
+### Dependency Scopes
+
+| `Depends(..., scope=)` | Exit code runs | Use for |
+|---|---|---|
+| `"request"` (default) | After the response is sent | Resources that a `StreamingResponse` still reads |
+| `"function"` | After the handler returns, before the response is sent | Database transactions, so a failed commit returns an error |
+| `"lifespan"` (0.166+) | At application shutdown | Engines, HTTP clients, ML models |
+
+Add `max_concurrency=N` (0.163+) to limit how many requests hold a dependency at once. Share one `Annotated` alias, because each new `Depends()` object has its own limit.
 
 ### Dependency Caching
 
@@ -333,11 +344,11 @@ from fastapi import Header, Cookie, Form, File, UploadFile
 
 @router.post("/")
 async def create_item(
-    q: str | None = None,                              # Query param
-    item: ItemCreate,                                   # Body (Pydantic model)
-    metadata: Annotated[dict, Body(embed=True)] = {},   # Embedded body field
-    user_agent: str | None = Header(None),              # Header (auto underscore-to-hyphen)
-    session_id: str | None = Cookie(None),              # Cookie
+    item: ItemCreate,                                        # Body (Pydantic model)
+    metadata: Annotated[dict | None, Body()] = None,         # Second body field
+    q: str | None = None,                                    # Query param
+    user_agent: Annotated[str | None, Header()] = None,      # Header (underscore to hyphen)
+    session_id: Annotated[str | None, Cookie()] = None,      # Cookie
 ) -> ItemRead:
     ...
 ```
@@ -350,14 +361,14 @@ async def create_item(
 async def get_user(id: int) -> Any:
     return await db.get(User, id)  # ORM model filtered by response_model
 
-# Approach 2: Return type annotation (modern, cleaner)
+# Approach 2: Return type annotation (preferred when the types match)
 @app.get("/users/{id}")
 async def get_user(id: int) -> UserRead:
     user = await db.get(User, id)
-    return UserRead.model_validate(user)  # explicit validation
+    return UserRead.model_validate(user)
 ```
 
-Key difference: `response_model` causes FastAPI to run `jsonable_encoder()` + model validation on the return value (filtering extra fields). Return type annotation skips this automatic validation.
+FastAPI treats both the same way: it validates the output, removes fields that are not in the model and documents the schema. Invalid output returns a 500 in both cases. The difference is for type checkers: `response_model` lets the function return another type, and it wins if both are present. Since 0.130, a Pydantic return type or response model is serialized to JSON bytes in Rust.
 
 ### Multiple Response Types
 
@@ -446,8 +457,9 @@ app = FastAPI(docs_url=None, redoc_url=None) if ENV == "prod" else FastAPI()
 5. Request body is parsed and validated via Pydantic
 6. Path operation function executes
 7. Response is serialized (via `response_model` or return type)
-8. Middleware stack processes response (innermost first)
-9. Yield dependencies execute cleanup (after response is sent)
+8. `scope="function"` yield dependencies run their exit code
+9. Middleware stack processes response (innermost first)
+10. Request-scoped yield dependencies run their exit code (after the response is sent)
 
 ---
 
@@ -498,7 +510,7 @@ async def call_sync_in_thread(blocking_func, *args):
 
 ## Middleware
 
-Middleware wraps every request/response. FastAPI/Starlette middleware runs in the order added (outermost first for requests, innermost first for responses).
+Middleware wraps every request/response. `add_middleware` puts each new middleware on the outside. The last one added is the first to see the request and the last to see the response.
 
 ### Built-in Middleware
 
@@ -544,7 +556,7 @@ app.add_middleware(RequestIDMiddleware)
 
 ### Pure ASGI Middleware (Maximum Performance)
 
-`BaseHTTPMiddleware` buffers responses and has overhead. For high-throughput:
+`BaseHTTPMiddleware` adds overhead to every request, and `contextvars` changes made in the handler do not reach it. For high throughput:
 
 ```python
 class RawASGIMiddleware:
@@ -681,14 +693,15 @@ async def get_api_key(
 ```python
 from fastapi.responses import (
     JSONResponse, StreamingResponse, FileResponse,
-    HTMLResponse, PlainTextResponse, RedirectResponse, ORJSONResponse
+    HTMLResponse, PlainTextResponse, RedirectResponse
 )
 from fastapi.encoders import jsonable_encoder
 
-# ORJSONResponse: faster JSON using orjson (handles datetime, UUID natively)
-@app.get("/fast", response_class=ORJSONResponse)
-async def fast_json() -> dict:
-    return {"ts": datetime.now(), "id": uuid4()}
+# Fast JSON: declare a Pydantic return type. ORJSONResponse and UJSONResponse are
+# deprecated since 0.131, because Pydantic now writes the JSON bytes directly.
+@app.get("/fast")
+async def fast_json() -> Reading:
+    return Reading(ts=datetime.now(timezone.utc), id=uuid4())
 
 # StreamingResponse for large data
 @app.get("/export/csv")
@@ -701,17 +714,38 @@ async def export_csv(db: DB) -> StreamingResponse:
                              headers={"Content-Disposition": "attachment; filename=users.csv"})
 
 # FileResponse
-@app.get("/download/{filename}")
-async def download(filename: str) -> FileResponse:
-    return FileResponse(path=f"/files/{filename}", filename=filename)
-
-# Set default response class for entire app
-app = FastAPI(default_response_class=ORJSONResponse)
+@app.get("/download/{file_id}")
+async def download(file_id: UUID, db: DB) -> FileResponse:
+    record = await db.get(StoredFile, file_id)  # look the path up; never take it from the URL
+    if record is None:
+        raise HTTPException(404)
+    return FileResponse(path=record.path, filename=record.original_name)
 ```
 
 ---
 
 ## Lifespan Events and Sub-Applications
+
+### Lifespan Dependencies (0.166+, recommended)
+
+```python
+async def get_engine() -> AsyncGenerator[AsyncEngine, None]:
+    engine = create_async_engine(DATABASE_URL, pool_size=20)
+    yield engine
+    await engine.dispose()
+
+Engine = Annotated[AsyncEngine, Depends(get_engine, scope="lifespan")]
+
+# Request-scoped code can use the shared resource
+async def get_db(engine: Engine) -> AsyncGenerator[AsyncSession, None]:
+    async with AsyncSession(engine, expire_on_commit=False) as session:
+        yield session
+
+# A startup task that no endpoint needs
+app = FastAPI(dependencies=[Depends(warm_cache, scope="lifespan")])
+```
+
+A mounted sub-application has its own lifespan, and starting the main app does not run it.
 
 ### Lifespan Context Manager
 
@@ -738,8 +772,8 @@ app = FastAPI(lifespan=lifespan)
 
 ```python
 main_app = FastAPI(lifespan=lifespan)
-v1_app = FastAPI(prefix="/v1")
-v2_app = FastAPI(prefix="/v2")
+v1_app = FastAPI(title="API v1")  # FastAPI() has no prefix parameter; the mount path is the prefix
+v2_app = FastAPI(title="API v2")
 
 # Mount sub-apps (each has its own OpenAPI schema)
 main_app.mount("/v1", v1_app)
@@ -798,23 +832,19 @@ async def websocket_endpoint(websocket: WebSocket, client_id: str):
 
 ### Server-Sent Events (SSE)
 
+Built in since 0.135. Yield from the handler; each item becomes a JSON `data:` field.
+
 ```python
-from fastapi.responses import StreamingResponse
-import asyncio, json
+from collections.abc import AsyncIterable
+from fastapi.sse import EventSourceResponse, ServerSentEvent
 
-async def event_generator(topic: str):
+@app.get("/events/{topic}", response_class=EventSourceResponse)
+async def sse_endpoint(topic: str) -> AsyncIterable[Message]:
     async for message in subscribe_to_topic(topic):
-        yield f"data: {json.dumps(message)}\n\n"
-        await asyncio.sleep(0)
-
-@app.get("/events/{topic}")
-async def sse_endpoint(topic: str) -> StreamingResponse:
-    return StreamingResponse(
-        event_generator(topic),
-        media_type="text/event-stream",
-        headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"},
-    )
+        yield message
 ```
+
+Yield `ServerSentEvent(data=..., event="update", id="42", retry=5000)` to set the other SSE fields. Before 0.135, return a `StreamingResponse` with `media_type="text/event-stream"` and format the `data:` lines yourself.
 
 ---
 
@@ -822,8 +852,11 @@ async def sse_endpoint(topic: str) -> StreamingResponse:
 
 ```python
 from fastapi import File, UploadFile, Form
+from pathlib import Path
+from uuid import uuid4
 import aiofiles, hashlib
 
+# 0.164+: app.post(..., max_body_size=...) rejects oversized bodies with a 413 while reading
 MAX_FILE_SIZE = 10 * 1024 * 1024  # 10 MB
 
 @app.post("/upload")
@@ -836,7 +869,10 @@ async def upload_file(
 
     sha256 = hashlib.sha256()
     size = 0
-    async with aiofiles.open(f"/uploads/{file.filename}", "wb") as f:
+    # Never build the path from file.filename: the client controls it (path traversal)
+    suffix = {"image/jpeg": ".jpg", "image/png": ".png", "image/webp": ".webp"}[file.content_type]
+    stored = f"{uuid4()}{suffix}"
+    async with aiofiles.open(Path("/uploads") / stored, "wb") as f:
         while chunk := await file.read(65536):
             size += len(chunk)
             if size > MAX_FILE_SIZE:
@@ -844,7 +880,7 @@ async def upload_file(
             sha256.update(chunk)
             await f.write(chunk)
 
-    return {"filename": file.filename, "size": size, "sha256": sha256.hexdigest()}
+    return {"stored_as": stored, "size": size, "sha256": sha256.hexdigest()}
 
 # Multiple files
 @app.post("/upload/batch")

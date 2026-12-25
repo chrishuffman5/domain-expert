@@ -33,7 +33,8 @@ The most common FastAPI error. Returned when Pydantic validation fails on reques
 
 | Symptom | Cause | Fix |
 |---|---|---|
-| 422 on POST with correct JSON | Missing `Content-Type: application/json` header | Set header, or use `Body(media_type=...)` |
+| 422 on POST with correct JSON | Missing or wrong `Content-Type` header; rejected by default since 0.132 | Send `Content-Type: application/json`. For clients you cannot change, `FastAPI(strict_content_type=False)` |
+| 422 after upgrading to 0.151+ | Client sends `null` for a field with a default | Omit the field, or make the type nullable |
 | 422 on GET with query params | Query param type mismatch (string sent, int expected) | Check param types in function signature |
 | 422 "field required" on optional field | Missing `= None` default | Use `field: str \| None = None` |
 | 422 on nested model | Inner model validation failed | Check nested error `loc` path |
@@ -95,15 +96,9 @@ async def validation_exception_handler(request: Request, exc: RequestValidationE
 - Cause: `@field_validator` without `@classmethod`
 - Fix: Add `@classmethod` decorator below `@field_validator`
 
-### Compatibility Mode
+### No Compatibility Mode in Current FastAPI
 
-For gradual migration, use the v1-v2 compatibility shim:
-
-```python
-# pip install pydantic[v1]
-# Temporary: import from v1 namespace
-from pydantic.v1 import BaseModel as BaseModelV1
-```
+FastAPI 0.126 dropped Pydantic v1, and 0.128 dropped models imported from `pydantic.v1`. To migrate an old app in steps, stop at FastAPI 0.119 to 0.125, which accepts `pydantic.v1` models next to v2 models. Convert every model there, and then upgrade FastAPI.
 
 ---
 
@@ -297,7 +292,7 @@ def count_queries(conn, cursor, statement, parameters, context, executemany):
 | Large response payloads | High latency, memory usage | Use pagination, `response_model_include` |
 | Connection pool exhaustion | Timeouts, `QueuePool limit reached` | Increase `pool_size`, check for leaked sessions |
 | No connection pooling | High latency on first request | Configure `pool_size` and `max_overflow` |
-| Serialization overhead | CPU-bound bottleneck | Use `ORJSONResponse` instead of default JSON |
+| Serialization overhead | CPU-bound bottleneck | Declare a Pydantic return type or `response_model` (Rust serialization since 0.130); `ORJSONResponse` is deprecated |
 | Missing GZip | Large payloads over network | Add `GZipMiddleware(minimum_size=1024)` |
 
 ### Connection Pool Exhaustion
@@ -355,18 +350,21 @@ async def get_db():
 
 **Problem:** Tests pollute each other's data.
 
-**Fix:** Use nested transactions with rollback:
+**Fix:** Wrap each test in an outer transaction, and let the session use savepoints:
 
 ```python
-@pytest_asyncio.fixture
+@pytest_asyncio.fixture(loop_scope="session")
 async def session(engine):
     async with engine.connect() as conn:
-        await conn.begin_nested()  # SAVEPOINT
-        async_session = async_sessionmaker(conn, expire_on_commit=False)
-        async with async_session() as session:
+        trans = await conn.begin()
+        async with AsyncSession(
+            bind=conn, expire_on_commit=False, join_transaction_mode="create_savepoint"
+        ) as session:
             yield session
-        await conn.rollback()  # Rolls back everything
+        await trans.rollback()  # undoes commits made by the code under test
 ```
+
+With `aiosqlite`, create the engine with `connect_args={"autocommit": False}`. Without it, the SQLite driver does not open the outer transaction and the data survives the rollback.
 
 ---
 
@@ -420,13 +418,14 @@ uvicorn app.main:app --port 8001
 **Symptom:** Browser CORS errors despite `CORSMiddleware` being added.
 
 **Causes:**
-1. `CORSMiddleware` added after other middleware that returns early
+1. `CORSMiddleware` added before other middleware that returns early, which makes it the inner one
 2. `allow_origins` does not include the requesting origin
 3. `allow_credentials=True` with `allow_origins=["*"]` (not allowed by spec)
 
 **Fix:**
 ```python
-# Add CORS middleware FIRST (outermost)
+app.add_middleware(RequestIDMiddleware)
+# Add CORS middleware LAST: the last one added is the outermost
 app.add_middleware(
     CORSMiddleware,
     allow_origins=["https://app.example.com"],  # Not ["*"] with credentials
@@ -434,8 +433,6 @@ app.add_middleware(
     allow_methods=["*"],
     allow_headers=["*"],
 )
-# Then add other middleware
-app.add_middleware(RequestIDMiddleware)
 ```
 
 ### Authentication Middleware Blocking Health Checks

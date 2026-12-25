@@ -293,7 +293,7 @@ Security filter chain: [
 - Pre-flight `OPTIONS` requests must be permitted.
 
 **antMatchers vs requestMatchers**:
-- Boot 3.x uses `requestMatchers()`. The old `antMatchers()` was removed.
+- Boot 3.x and 4.x use `requestMatchers()`. The old `antMatchers()` was removed.
 - `requestMatchers("/api/**")` uses path pattern matching.
 
 ---
@@ -404,11 +404,11 @@ curl -X POST http://localhost:9090/actuator/loggers/com.example.OrderService \
    }
    ```
 
-3. **Open Session in View** (disabled by default in Boot 3.x):
+3. **Open Session in View** (**enabled by default**; Boot logs a warning at startup):
    ```yaml
-   spring.jpa.open-in-view: true  # NOT recommended for APIs
+   spring.jpa.open-in-view: false  # recommended for APIs
    ```
-   This keeps the Hibernate session open for the entire HTTP request. Not recommended -- it masks N+1 issues and couples the view layer to JPA.
+   When enabled, it keeps the Hibernate session open for the entire HTTP request. Turn it off -- it masks N+1 issues and couples the view layer to JPA.
 
 ---
 
