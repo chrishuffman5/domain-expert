@@ -43,14 +43,14 @@ Messages are consumed and removed (or expired). The broker is a transient interm
 - Multi-protocol (AMQP 0-9-1, AMQP 1.0, MQTT, STOMP)
 - Quorum queues provide Raft-based replication for durability
 - Streams add append-only log semantics for replay within RabbitMQ
-- Rich plugin ecosystem (shovel, federation, delayed message exchange)
+- Rich plugin ecosystem (shovel, federation)
 - Strong open-source community; no vendor lock-in
 
 **Weaknesses:**
 - Operational overhead for self-hosted clusters (Erlang runtime, clustering, upgrades)
 - No native replay after acknowledgment (streams address this partially)
 - Throughput ceiling vs. streaming platforms
-- Cluster recovery from network partitions requires careful strategy selection
+- Clusters need a majority of nodes online to keep working through a network partition
 
 **Best for:** Multi-protocol environments, complex routing requirements, work queues, teams that need an open-source broker without cloud lock-in.
 
@@ -91,12 +91,12 @@ Messages are consumed and removed (or expired). The broker is a transient interm
 - Cost-effective at low volumes (pay per request)
 
 **Weaknesses:**
-- 256 KB message size limit (Extended Client Library for S3 overflow)
+- 1 MiB message size limit (Extended Client Library for S3 overflow)
 - 14-day maximum retention
 - No replay after deletion
-- FIFO throughput: 300 msg/s without batching, 3,000 with batching (70,000 in high-throughput mode)
+- FIFO throughput: 300 msg/s without batching, 3,000 with batching (2,400 to 70,000 transactions/s in high-throughput mode, by Region)
 - HTTPS-only protocol (no AMQP, MQTT)
-- SNS FIFO topics can only deliver to SQS FIFO queues
+- SNS FIFO topics deliver only to SQS queues, and keep strict order only with FIFO queues
 
 **Best for:** AWS-native serverless architectures, Lambda-driven event processing, zero-ops requirements, fan-out patterns.
 
@@ -131,7 +131,7 @@ All three provide native DLQ support:
 
 ### Delayed/Scheduled Message Pattern
 
-- RabbitMQ: `x-delayed-message` plugin or TTL + DLX chain
+- RabbitMQ: `x-opt-delivery-time` header on quorum queues (4.4+); TTL + DLX chain on older versions
 - SQS: `DelaySeconds` per message (up to 900s) or queue-level delay
 - Service Bus: `ScheduledEnqueueTimeUtc` property with cancel support
 
@@ -145,6 +145,6 @@ All three provide native DLQ support:
 | Complex routing | Best (exchanges) | Good (filters) | Good (SNS filters) |
 | Ordering | Queue-level | Sessions | FIFO message groups |
 | Transactions | Publisher confirms | Cross-entity | No |
-| Max message size | 16 MB (default) | 100 MB (Premium) | 256 KB |
-| Replay | Streams only | No | No |
+| Max message size | 16 MB (default) | 100 MB (Premium) | 1 MiB |
+| Replay | Streams only | No | SNS FIFO topics only |
 | Cost model | Infrastructure | Per MU/hour (Premium) | Per request |

@@ -4,17 +4,28 @@
 
 Named resource for publishing. Key properties:
 - **Message retention:** 10 min to 31 days (default: none -- retained only until all subscriptions ack)
-- **Message ordering:** Must be enabled at creation (immutable). Ordering keys route messages.
+- **Message ordering:** Not a topic setting. Publishers set an ordering key, and each subscription turns ordering on at creation (immutable).
 - **Schema:** Optional Avro or Protocol Buffers. Non-conforming messages rejected at publish.
 - **CMEK:** Customer-managed encryption keys per topic.
 
 ```bash
-gcloud pubsub topics create orders-topic --message-ordering-enabled
+gcloud pubsub topics create orders-topic
+gcloud pubsub topics publish orders-topic --message=m1 --ordering-key=order-123
 gcloud pubsub topics create events --message-retention-duration=7d
 gcloud pubsub topics create typed-events --schema=event-schema --message-encoding=json
 ```
 
+**Import topics** pull data in from Amazon Kinesis Data Streams, Amazon MSK, Azure Event Hubs, Confluent Cloud or Cloud Storage without a separate pipeline.
+
+**Limits:** 10 MB per message, 100 attributes per message, 10,000 topics and 10,000 subscriptions per project (https://docs.cloud.google.com/pubsub/quotas).
+
+## Single Message Transforms
+
+Change, filter or redact messages inside Pub/Sub, on a topic or a subscription. Up to 5 per resource. Types: JavaScript user-defined functions and AI inference. Pass them with `--message-transforms-file`. Use one when a subscription filter is not enough, for example to filter on the message body. Source: https://docs.cloud.google.com/pubsub/docs/smts/smts-overview
+
 ## Subscription Types
+
+Every subscription expires after 31 days of inactivity unless you create it with `--expiration-period=never`.
 
 ### Pull Subscriptions
 Client requests messages (poll model). Streaming pull for lowest latency (bidirectional gRPC). Multiple subscribers compete (each message to one subscriber). Supports exactly-once delivery.
@@ -49,13 +60,16 @@ gcloud pubsub subscriptions create gcs-sub --topic=my-topic \
   --cloud-storage-bucket=my-bucket --cloud-storage-max-duration=300s
 ```
 
+### Bigtable Subscriptions (Preview)
+Direct export to an existing Bigtable table, which must have a column family named `data`, through a single-cluster app profile. Source: https://docs.cloud.google.com/pubsub/docs/create-bigtable-subscription
+
 ## Ordering Keys
 
 Publishers attach ordering key (up to 1 KB). Same key = delivered in publish order. Different keys = parallel. Strictly regional.
 
 **Throughput limit:** 1 MBps per ordering key. Overall topic throughput not limited by ordering.
 
-**Redelivery with ordering:** When a message is redelivered, all subsequent messages for that key are also redelivered (maintains order integrity).
+**Redelivery with ordering:** When a message is redelivered, all subsequent messages for that key are also redelivered, even ones already acknowledged (maintains order integrity).
 
 **Hot keys:** One key receiving messages faster than subscriber can process. Mitigate with high-cardinality keys.
 
@@ -67,7 +81,7 @@ gcloud pubsub subscriptions create ordered-sub --topic=orders-topic --enable-mes
 
 Pull subscriptions only (not push or export). Subscribers determine ack success. No redelivery after successful ack. Requires same-region clients.
 
-**Trade-offs:** Higher latency than standard. ~1,000 msg/s per ordering key limit.
+**Trade-offs:** Higher latency than standard. Combined with ordering, a client is limited to the order of thousands of messages per second.
 
 ```bash
 gcloud pubsub subscriptions create eo-sub --topic=my-topic --enable-exactly-once-delivery
@@ -75,7 +89,7 @@ gcloud pubsub subscriptions create eo-sub --topic=my-topic --enable-exactly-once
 
 ## Dead-Letter Topics
 
-Messages forwarded after max delivery attempts (5-100). Best-effort delivery count tracking.
+Messages forwarded after max delivery attempts (5-100, default 5). Best-effort delivery count tracking.
 
 ```bash
 gcloud pubsub topics create dlq-topic
@@ -121,7 +135,7 @@ gcloud pubsub schemas validate-message --schema-name=event-schema --message-enco
 
 **Snapshots:** Capture ack state at point in time. Max 7-day lifetime. Seek to snapshot replays specific messages.
 
-**Seek to timestamp:** Requires `retainAckedMessages=true`. Replays all messages after timestamp.
+**Seek to timestamp:** To replay acknowledged messages, set message retention on the topic or `retainAckedMessages=true` on the subscription. Replays all messages after timestamp.
 
 **Seek to now:** Purges all backlog.
 
@@ -148,8 +162,8 @@ gcloud pubsub subscriptions seek my-sub --time="$(date -u +%Y-%m-%dT%H:%M:%SZ)" 
 | Level | Default | Maximum |
 |---|---|---|
 | Topic retention | None | 31 days |
-| Subscription backlog | 7 days | 7 days |
-| Acked message retention | Disabled | 7 days |
+| Subscription backlog | 7 days | 31 days |
+| Acked message retention | Disabled | 31 days (uses the subscription's retention duration) |
 | Snapshot retention | 7 days - oldest unacked age | 7 days |
 
 ## IAM Roles

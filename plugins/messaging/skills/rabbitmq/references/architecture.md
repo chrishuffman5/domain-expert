@@ -45,9 +45,19 @@ Exchanges can be bound to other exchanges. Messages route through combined bindi
 
 Replicated via Raft consensus (Multi-Raft). Default replication factor: 3 (or cluster size if smaller).
 
-**Features:** Durable, delivery limits (default 20), DLX (at-least-once), two-tier priority (normal/high in 4.0+), checkpoints for sub-linear recovery.
+**Features:** Durable, delivery limits (default 20), DLX (at-least-once), strict priorities (32 levels, 0-31, in 4.3+; two tiers in 4.0 to 4.2), checkpoints for sub-linear recovery.
 
-**Does NOT support:** Non-durable, exclusive, global QoS, server-named queues, full priority levels.
+**Priorities (4.3+):** publish with priority 0-31. Messages without a priority get 4. No queue argument is needed; `x-max-priority` is ignored on quorum queues.
+
+**Delayed messages (4.4+):** set the `x-opt-delivery-time` header to a future Unix timestamp in milliseconds. The queue confirms the message at once and delivers it at that time. No plugin is needed; the `rabbitmq-delayed-message-exchange` plugin is archived.
+
+**Deferred messages (4.4+):** a consumer can set a message aside and retrieve it later by token.
+
+**Consumer timeout (4.3+):** enforced by quorum queues, no longer by classic queues or streams. Default 30 minutes. Set it with the `consumer-timeout` policy or the `x-consumer-timeout` argument.
+
+Source: https://www.rabbitmq.com/docs/quorum-queues
+
+**Does NOT support:** Non-durable, exclusive, global QoS, server-named queues.
 
 **Declaration:**
 ```python
@@ -75,7 +85,7 @@ quorum_queue.continuous_membership_reconciliation.target_group_size = 3
 
 ### Classic Queues (Non-Replicated)
 
-**Not replicated** in 4.x (mirroring removed in 4.0). CQv2 storage only. Supports full priority levels (`x-max-priority`, 1-10 in practice), per-message TTL, queue TTL, DLX, max-length. Best for scratch queues and short-lived data.
+**Not replicated** in 4.x (mirroring removed in 4.0). CQv2 storage only. Supports priorities (`x-max-priority`, 1-10 in practice), per-message TTL, queue TTL, DLX, max-length. Best for scratch queues and short-lived data.
 
 ### Streams
 
@@ -107,11 +117,11 @@ rabbitmq-streams add_super_stream invoices --partitions 3
 
 Raft-based, tree-structured replicated database replacing Mnesia.
 
-**Status timeline:** 3.13 (experimental) -> 4.0 (stable, opt-in) -> 4.1 (stable) -> 4.2 (default for new deployments) -> 4.3+ (Mnesia dropped)
+**Status timeline:** 3.13 (experimental) -> 4.0 (stable, opt-in) -> 4.1 (stable) -> 4.2 (default for new deployments) -> 4.3 (the only option; Mnesia removed)
 
 **Advantages over Mnesia:** Unified Raft consensus (same as quorum queues), well-defined partition behavior, eliminates binding inconsistency bugs, hierarchical data model.
 
-**Migration:** Runs in parallel with normal operations. Brief pause near end. Irreversible.
+**Migration (4.2 and earlier):** Runs in parallel with normal operations. Brief pause near end. Irreversible.
 
 ```bash
 rabbitmqctl enable_feature_flag khepri_db
@@ -132,16 +142,19 @@ rabbitmq-diagnostics metadata_store_status
 
 ### Network Partition Handling
 
+**4.3 and later:** there are no strategies to choose. `cluster_partition_handling` is accepted but has no effect. Khepri, quorum queues and streams follow Raft majority rules: the majority side elects leaders and keeps working, operations on the minority side wait or time out, and returning nodes catch up on their own. Run 3, 5 or 7 nodes. Source: https://www.rabbitmq.com/docs/partitions
+
+**4.2 and earlier on Mnesia:** set `cluster_partition_handling`.
+
 | Strategy | Behavior | Use Case |
 |---|---|---|
 | `ignore` | No action; nodes diverge | Same rack, reliable network |
-| `pause_minority` | Minority pauses | Cross-rack/AZ, 3+ nodes |
+| `pause_minority` | Minority pauses | Cross-rack/AZ, 3+ nodes; never with 2 nodes |
 | `autoheal` | Restart losing partition | Prioritize continuity |
 | `pause_if_all_down` | Pause if specified nodes unreachable | Custom topology |
 
-**Do NOT use `pause_minority` with 2-node clusters** -- any failure pauses both.
-
 ### Manual Cluster Operations
+Joining a cluster discards the joining node's own data.
 ```bash
 rabbitmqctl cluster_status
 rabbitmqctl stop_app

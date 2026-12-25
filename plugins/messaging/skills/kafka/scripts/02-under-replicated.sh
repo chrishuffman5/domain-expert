@@ -13,13 +13,19 @@ set -euo pipefail
 
 BOOTSTRAP="__BOOTSTRAP__"
 
+# Apache tarballs ship <name>.sh; Confluent packages drop the suffix
+tool() {
+    local name="$1"; shift
+    if command -v "$name" >/dev/null 2>&1; then "$name" "$@"; else "$name.sh" "$@"; fi
+}
+
 echo "== Under-replicated partitions"
-kafka-topics --bootstrap-server "$BOOTSTRAP" --describe --under-replicated-partitions
+tool kafka-topics --bootstrap-server "$BOOTSTRAP" --describe --under-replicated-partitions
 
 echo
 echo "== Under min-ISR partitions (producer-visible failures with acks=all)"
-kafka-topics --bootstrap-server "$BOOTSTRAP" --describe --under-min-isr-partitions
+tool kafka-topics --bootstrap-server "$BOOTSTRAP" --describe --under-min-isr-partitions
 
 echo
 echo "== Unavailable partitions (no leader - full outage for these)"
-kafka-topics --bootstrap-server "$BOOTSTRAP" --describe --unavailable-partitions
+tool kafka-topics --bootstrap-server "$BOOTSTRAP" --describe --unavailable-partitions

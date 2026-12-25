@@ -20,7 +20,7 @@
 ### Investigate DLQ Messages
 ```bash
 # Check DLQ depth
-aws sqs get-queue-attributes --queue-url ... --attribute-names ApproximateNumberOfMessagesVisible
+aws sqs get-queue-attributes --queue-url ... --attribute-names ApproximateNumberOfMessages
 
 # Read DLQ messages (peek without deleting)
 aws sqs receive-message --queue-url DLQ_URL --max-number-of-messages 10 \
@@ -54,7 +54,7 @@ aws sqs list-message-move-tasks --source-arn arn:aws:sqs:...:MyQueue-DLQ
 | Single MessageGroupId | Use many distinct group IDs per entity |
 | Content-based dedup with identical bodies | Use explicit MessageDeduplicationId |
 | Consumer not deleting fast enough | Increase consumer count; reduce processing time |
-| Region does not support high-throughput | Use supported region (us-east-1, us-west-2, eu-west-1) |
+| Regional high-throughput quota reached | The quota ranges from 2,400 to 70,000 transactions/s by Region; batch requests or ask for an increase |
 
 ### Deduplication Rejects
 **Symptom:** Messages accepted (200 OK) but not delivered -- they are duplicates within 5-minute window.
@@ -109,7 +109,7 @@ def handler(event, context):
 | `NumberOfMessagesReceived` | Drop to 0 | Consumer stopped polling |
 | `NumberOfMessagesDeleted` | Drop to 0 | Consumer not completing |
 | `NumberOfEmptyReceives` | High count | Not using long polling |
-| `SentMessageSize` | Approaching 256 KB | Consider Extended Client |
+| `SentMessageSize` | Approaching 1 MiB | Consider Extended Client |
 
 ### SNS Metrics
 

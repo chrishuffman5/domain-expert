@@ -1,6 +1,10 @@
 {
   "plugin": "messaging",
   "cases": [
+    {"id": "rabbitmq-upgrade-human-pos", "skill": "rabbitmq", "prompt": "going from 3.13 to 4.4, mirrored queues are still in our policies. what breaks and what order do i upgrade in", "should_trigger": true},
+    {"id": "pulsar-upgrade-human-pos", "skill": "pulsar", "prompt": "upgrading pulsar 4.0 LTS to 5.x, do i do bookies or brokers first and can i roll back", "should_trigger": true},
+    {"id": "nats-upgrade-agent-pos", "skill": "nats", "prompt": "helm values show image nats:2.11-alpine with jetstream enabled and replicas 3. I need to verify the lame duck rolling upgrade procedure before bumping it.", "should_trigger": true},
+
     {"id": "overview-pos", "skill": "overview", "prompt": "We're designing a new order-processing platform from scratch and need to decide between RabbitMQ, Kafka, and just using SQS/SNS -- what should drive that decision?", "should_trigger": true},
     {"id": "overview-neg", "skill": "overview", "prompt": "Our RabbitMQ quorum queue keeps failing to elect a leader after a node restart -- how do I fix it?", "should_trigger": false},
 

@@ -13,10 +13,15 @@ Durable, low-latency storage as distributed WAL. Key abstractions:
 - **Entry Log:** Long-term data storage. Entries from multiple ledgers multiplexed.
 - **RocksDB Index:** Maps (ledgerId, entryId) to entry log positions.
 
-**Replication:** E (ensemble), Qw (write quorum), Qa (ack quorum). Default: E=3, Qw=3, Qa=2.
+**Replication:** E (ensemble), Qw (write quorum), Qa (ack quorum). Broker defaults are E=2, Qw=2, Qa=2 (`managedLedgerDefaultEnsembleSize`, `managedLedgerDefaultWriteQuorum`, `managedLedgerDefaultAckQuorum`). Production clusters commonly raise them to E=3, Qw=3, Qa=2. Always keep E >= Qw >= Qa.
 
 ### Metadata Store
-ZooKeeper (default), etcd, RocksDB (dev), Oxia (large clusters, 4.x).
+- **Oxia:** recommended for new production clusters.
+- **ZooKeeper:** fully supported.
+- **RocksDB or local memory:** standalone and development only.
+- **etcd:** removed (PIP-462). `etcd:` URLs are unsupported, so migrate off it before upgrading.
+
+5.0 adds live migration from ZooKeeper to Oxia (PIP-454, `pulsar-admin migration`). Source: https://pulsar.apache.org/docs/5.0.x/administration-metadata-store/
 
 ### Pulsar Proxy
 Optional stateless gateway. Single entry point for clients. Handles broker routing transparently.
@@ -35,7 +40,7 @@ bin/pulsar-admin tenants create acme-corp --admin-roles admin --allowed-clusters
 **Namespaces:** Logical topic groupings. All policies configured here: retention, TTL, backlog quotas, dispatch rates, replication, encryption.
 ```bash
 bin/pulsar-admin namespaces create acme-corp/payments
-bin/pulsar-admin namespaces set-retention acme-corp/payments --size 100M --time 10080m
+bin/pulsar-admin namespaces set-retention acme-corp/payments --size 20G --time 10080m
 bin/pulsar-admin namespaces set-message-ttl --messageTTL 3600 acme-corp/payments
 bin/pulsar-admin namespaces set-backlog-quota --limit 10G --policy producer_request_hold acme-corp/payments
 ```
@@ -117,9 +122,9 @@ bin/pulsar-admin namespaces set-offload-threshold --size 1073741824 acme-corp/pa
 
 ## Schema Registry
 
-Built-in per-topic. Types: AVRO, JSON, PROTOBUF, PROTOBUF_NATIVE (4.2), KEY_VALUE, primitives. Compatibility: BACKWARD, FORWARD, FULL, ALWAYS_COMPATIBLE.
+Built-in per-topic. Types: AVRO, JSON, PROTOBUF, PROTOBUF_NATIVE, KEY_VALUE, primitives. Compatibility: BACKWARD, FORWARD, FULL (each also as `_TRANSITIVE`), ALWAYS_COMPATIBLE, ALWAYS_INCOMPATIBLE. Default: FULL for Avro and JSON, ALWAYS_INCOMPATIBLE for other types.
 
-## Transactions (4.0+)
+## Transactions
 
 Atomic consume-process-produce across topics. Transaction Coordinator manages lifecycle. Read-committed isolation.
 
@@ -148,7 +153,35 @@ Serverless compute. Java, Python, Go. Thread/Process/Kubernetes deployment. Stat
 Source and sink connectors. Kafka, Debezium, Cassandra, Elasticsearch, JDBC, HDFS. Processing guarantees: ATMOST_ONCE, ATLEAST_ONCE, EFFECTIVELY_ONCE.
 
 ### Pulsar SQL
-Trino (Presto) integration. SQL queries on topics reading directly from BookKeeper. Requires registered schema.
+Not part of current releases. The project announced in January 2024 that the Trino integration would move out of the main repository (https://pulsar.apache.org/blog/2024/01/12/pulsar-2023-year-in-review/). Do not assume a 4.x or 5.x install includes it.
 
 ### KoP (Kafka-on-Pulsar)
-Kafka protocol handler. Existing Kafka clients connect to Pulsar without code changes.
+A third-party protocol handler that lets Kafka clients connect to Pulsar. It is listed on the Pulsar ecosystem page but is not part of Apache Pulsar. Confirm that a build exists for your exact broker version before relying on it.
+
+## Pulsar 5.0
+
+### What is new
+- **Scalable Topics** (`topic://tenant/namespace/topic`): grow and shrink while preserving per-key ordering, so no fixed partition count. Converting a regular topic is one-way, and v4 clients cannot use them.
+- **v5 Java client API:** stream, queue and checkpoint consumers. The v4 API keeps working for `persistent://` topics.
+- **Admin commands:** `pulsar-admin scalable-topics` and `pulsar-admin migration`.
+
+### Breaking changes to check before upgrading
+| Area | Change |
+|---|---|
+| Java | Servers need 21+ (25 recommended); Java clients need 17+ |
+| TLS | Hostname verification is on by default for brokers, proxies, functions and clients. Certificates must carry the right SANs |
+| Proxy auth | mTLS or SASL through the proxy needs `authenticateOriginalAuthData=false` |
+| Metadata | etcd removed |
+| Images | `pulsar-all` is replaced by `pulsar`; supply IO connector NARs yourself |
+| JVM flags | Remove old `PULSAR_GC` overrides |
+| Shadow topics | Need `enableShadowTopics=true` |
+| Plugins | Custom broker plugins move from `javax` to `jakarta`; `sslFactoryPlugin` is replaced by TLS factory settings |
+
+### Changed defaults
+- Load shedding and placement use `AvgShedder`; `maxUnloadPercentage` goes from 0.2 to 0.5
+- `defaultNumberOfNamespaceBundles` goes from 4 to 32
+
+### Upgrade path
+Upgrade from 4.0.x or 4.2.x. Set `scalableTopicsEnabled=false` before the first 5.0 broker joins so you can still roll back, and enable it once the cluster is stable.
+
+Sources (fetched 2026-12-25): https://pulsar.apache.org/blog/2026/10/05/announcing-apache-pulsar-5-0/, https://pulsar.apache.org/docs/next/release-highlights/, https://pulsar.apache.org/docs/5.0.x/administration-upgrade-to-5.0.x-configuration/

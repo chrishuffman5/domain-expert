@@ -84,7 +84,7 @@ For inter-node TLS, confirm with a packet capture of port 25672 (ServerHello `ke
 
 ## Gaps and roadmap
 
-- Whether OTP 28.x offers `x25519mlkem768` by default, and the minimum OpenSSL the `crypto` app needs for ML-KEM [UNVERIFIED].
+- Whether OTP 28.x offers `x25519mlkem768` by default [UNVERIFIED]. The minimum OpenSSL for ML-KEM in `crypto` is 3.5 (RabbitMQ 4.4 announcement, https://www.rabbitmq.com/blog/2026/10/20/rabbitmq-4.4-release; confirmed 2026-12-25 on the `rabbitmq:4.4-management` image: OTP 29.2, OpenSSL 3.5.10, `x25519mlkem768` first in `ssl:groups()`).
 - Classic `rabbitmq.conf` has no documented `supported_groups` key; use `advanced.config` [UNVERIFIED: absence on the TLS guide, not an explicit statement].
 - No RabbitMQ PQC statement or roadmap beyond the compatibility-matrix note.
 

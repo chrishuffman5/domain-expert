@@ -44,10 +44,11 @@ Alert: > 0 (any unexpected count)
 Each forwarded message includes attributes:
 - `CloudPubSubDeadLetterSourceSubscription`
 - `CloudPubSubDeadLetterSourceTopicPublishTime`
-- `CloudPubSubDeadLetterSourceMessageId`
+- `CloudPubSubDeadLetterSourceSubscriptionProject`
+- `CloudPubSubDeadLetterSourceDeliveryErrorMessage` (export subscriptions only)
 - `CloudPubSubDeadLetterSourceDeliveryCount`
 
-Correlate with application logs using source message ID.
+The original message ID is not included. Put your own ID in an attribute at publish time to correlate with application logs.
 
 ### Common DLT Causes
 | Cause | Resolution |
@@ -107,7 +108,7 @@ pubsub.googleapis.com/subscription/dead_letter_message_count > 0
 
 ### Replay from Point in Time
 ```bash
-# Prerequisites: enable retainAckedMessages
+# Prerequisite: message retention on the topic, or retained acked messages on the subscription
 gcloud pubsub subscriptions update my-sub --retain-acked-messages
 
 # Seek to timestamp
@@ -128,7 +129,7 @@ gcloud pubsub subscriptions seek my-sub --time="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
 ## Ordering Key Troubleshooting
 
 ### Hot Key Detection
-Monitor `subscription/oldest_unacked_message_age_by_region` -- if one key's backlog grows while others are healthy, it is a hot key.
+Monitor `subscription/oldest_unacked_message_age_by_region` for growing age on the subscription. The metric has no per-key breakdown, so log ordering keys in the subscriber to see which one is behind.
 
 ### Resolution
 - Increase key cardinality (per-entity rather than per-region)
@@ -143,9 +144,9 @@ When publishing with ordering keys fails, the client library blocks subsequent m
 ### Unexpected Storage Charges
 - Check for orphaned subscriptions with no consumers (accumulate backlog)
 - Verify `retainAckedMessages` is not enabled unnecessarily
-- Reduce subscription `messageRetentionDuration` from default 7 days
+- Reduce subscription `messageRetentionDuration` if consumers never need the default 7 days
 
 ### High Throughput Costs
-- Verify batching is enabled (small messages billed as 1 KB minimum)
+- Verify batching is enabled (1 KB minimum per request)
 - Reduce subscription count (each is a full copy)
 - Use BigQuery/Cloud Storage subscriptions for ETL instead of Dataflow

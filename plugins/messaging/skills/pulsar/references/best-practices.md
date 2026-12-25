@@ -60,9 +60,9 @@ producer.newMessage().value(data).deliverAfter(30, TimeUnit.SECONDS).send();
 
 ### Retention (How Long to Keep Data)
 ```bash
-bin/pulsar-admin namespaces set-retention acme-corp/payments --size 100M --time 10080m
+bin/pulsar-admin namespaces set-retention acme-corp/payments --size 20G --time 10080m
 ```
-Both size and time limits apply (whichever triggers first). Set -1 for unlimited. 0 = delete immediately after ack.
+Retention covers acknowledged messages and is off by default (0/0). Set both limits; whichever is reached first applies. -1 means no limit on that dimension, and 0 on only one side is invalid. Retention must be larger than the backlog quota, or Pulsar rejects the setting.
 
 ### Backlog Quotas (How Much Unacked Data to Allow)
 ```bash

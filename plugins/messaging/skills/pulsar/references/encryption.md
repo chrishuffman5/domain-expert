@@ -22,7 +22,7 @@
 
 ## Post-quantum status
 
-- No Pulsar PQC statement found. With `tlsProvider=JDK` and SunJSSE, hybrid `X25519MLKEM768` needs JDK 27+ or 25.0.5+ (JEP 527).
+- No Pulsar PQC statement found. With `tlsProvider=JDK` and SunJSSE, hybrid `X25519MLKEM768` needs JDK 27+ or 25.0.5+ (JEP 527). Pulsar 5.0 recommends Java 25; deploy 25.0.5.1+ (CVE-2026-114938).
 - The `OPENSSL` provider and alternative `jsseProvider` values are the documented hooks for a non-JDK TLS stack; whether any bundled build offers ML-KEM groups, and how to set groups through Pulsar, is not documented [UNVERIFIED].
 - E2EE wraps session keys with RSA/EC only: retained encrypted messages are quantum-exposed.
 - Read `pqc-security.md` for the exposure inventory, configuration, verification and interim hardening.

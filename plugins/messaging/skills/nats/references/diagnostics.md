@@ -40,7 +40,9 @@ nats stream info ORDERS  # check state, limits
 | Cause | Resolution |
 |---|---|
 | DiscardNew with limits reached | Increase limits or switch to DiscardOld |
-| Stream sealed | Unseal or create new stream |
+| Stream sealed | Create a new stream; a sealed stream accepts no further changes |
+| Write error after a disk I/O fault (2.14+) | The stream freezes and the health check reports it; fix the disk, then restart the server |
+| Maximum consumers reached (2.15+) | New default is 1000 per stream; raise `MaxConsumers` or remove abandoned consumers |
 | No JetStream meta-leader | Restore cluster quorum |
 | Strict mode rejection (2.12) | Fix invalid API request; or set `strict: false` |
 
@@ -51,7 +53,7 @@ nats server report jetstream  # shows lag per stream/consumer
 ```
 
 **Cause:** Network latency between cluster nodes, overloaded follower, disk I/O saturation.
-**Resolution:** Check network between nodes, verify disk performance, ensure RAFT group has quorum.
+**Resolution:** Check network between nodes, verify disk performance, ensure RAFT group has quorum. During an upgrade to 2.15, scale and move operations stall until every server runs 2.15.
 
 ## Cluster Health
 
@@ -71,7 +73,7 @@ nats server cluster peer-remove <name>  # Remove permanently failed peer
 nats server ls                # List all servers
 nats server ping              # Connectivity check
 nats server info              # Detailed server info
-nats server check             # Health checks
+nats server check server --name <server-name>  # Health checks (also: jetstream, stream, consumer, meta)
 nats server report connections  # Connection details
 ```
 
@@ -171,8 +173,8 @@ nats stream add ORDERS --subjects "orders.>" --storage file --replicas 3
 nats stream info ORDERS
 nats stream purge ORDERS
 nats stream rm ORDERS
-nats stream backup ORDERS /backup/
-nats stream restore ORDERS /backup/
+nats backup stream ORDERS /backup/ORDERS
+nats backup restore stream /backup/ORDERS
 ```
 
 ### Consumers
@@ -181,7 +183,7 @@ nats consumer ls ORDERS
 nats consumer add ORDERS proc --pull --deliver all --ack explicit --max-deliver 5
 nats consumer info ORDERS proc
 nats consumer next ORDERS proc --count 10 --wait 5s
-nats consumer pause ORDERS proc --until "2026-04-11T00:00:00Z"  # 2.11+
+nats consumer pause ORDERS proc "2027-04-11 00:00:00"  # 2.11+
 nats consumer rm ORDERS proc
 ```
 
@@ -199,7 +201,7 @@ nats kv del config db.host
 ```bash
 nats object add files --replicas 3
 nats object put files /path/to/file
-nats object get files filename --output /tmp/out
+nats object get files /path/to/file --output /tmp/out
 nats object ls files
 ```
 
@@ -208,8 +210,8 @@ nats object ls files
 nats server ls
 nats server ping
 nats server info
-nats server check
-nats server check --prometheus-output
+nats server check jetstream
+nats server check jetstream --format prometheus
 nats server report jetstream
 nats server report connections
 nats server report accounts
@@ -219,7 +221,7 @@ nats server cluster peer-remove <name>
 
 ### Benchmarking
 ```bash
-nats bench js --pub 10 --sub 10 --size 512 --msgs 1000000 orders
+nats bench js pub async --clients 10 --size 512 --msgs 1000000 --create bench.orders
 nats cheat    # show all command examples
 ```
 

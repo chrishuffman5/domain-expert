@@ -118,7 +118,7 @@ A message is processed exactly once -- no loss, no duplicates -- even across fai
 
 **Broker-level EOS implementations:**
 - **Kafka:** Idempotent producer + transactions + `read_committed` consumers. Strongest implementation.
-- **Azure Service Bus:** `requiresDuplicateDetection` with message ID deduplication window (up to 7 days).
+- **Azure Service Bus:** `requiresDuplicateDetection` with message ID deduplication window (20 seconds to 7 days).
 - **SQS FIFO:** `MessageDeduplicationId` with 5-minute window.
 - **NATS JetStream:** `Nats-Msg-Id` header deduplication plus `AckSync()`.
 - **Pulsar:** Producer deduplication via sequence IDs plus transactions.
@@ -215,8 +215,9 @@ A DLQ holds messages that cannot be processed successfully after max delivery at
 | SQS | Separate DLQ queue via `RedrivePolicy` with `maxReceiveCount` |
 | Azure Service Bus | Built-in DLQ per entity: `/<entity>/$deadletterqueue` |
 | GCP Pub/Sub | Dead-letter topic with `max_delivery_attempts` |
-| NATS JetStream | No native DLQ; use `MaxDeliver` + route to separate stream |
-| Kafka | No native DLQ; route to `<topic>-dlt` in consumer error handler |
+| NATS JetStream | No native DLQ; act on the `MAX_DELIVERIES` advisory or route to a separate stream |
+| Kafka | Share groups: native DLQ topic (4.4+). Consumer groups: none; route to `<topic>-dlt` in the consumer error handler |
+| Redis Streams | No native DLQ; check the delivery counter and copy to a separate stream |
 | Pulsar | `deadLetterPolicy` with `maxRedeliverCount` |
 
 ### Poison Message Handling
@@ -306,7 +307,7 @@ traceId:       OpenTelemetry trace ID (W3C Trace Context)
 | Kafka | SASL/SCRAM, mTLS, OAUTHBEARER, Kerberos |
 | NATS | Username/password, NKey (Ed25519), JWT (decentralized), mTLS |
 | SQS/SNS | AWS IAM (SigV4) |
-| Service Bus | SAS tokens, Azure AD (OAuth 2.0 / RBAC) |
+| Service Bus | SAS tokens, Microsoft Entra ID (OAuth 2.0 / RBAC) |
 | GCP Pub/Sub | Google OAuth 2.0, Workload Identity |
 | Pulsar | JWT, Athenz, Kerberos, OAuth 2.0, mTLS |
 

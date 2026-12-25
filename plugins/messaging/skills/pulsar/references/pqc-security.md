@@ -13,7 +13,7 @@ Pulsar retains messages in BookKeeper and tiered storage, often for long periods
 | Client to broker / proxy (`pulsar+ssl://`, 6651) | TLS, optional mTLS | High: message payloads | Broker/proxy certs |
 | Admin/REST (`https://`, 8443) | TLS | Medium | Server certs |
 | Broker to BookKeeper bookies | TLS (when `bookkeeperTLSClientAuthentication` etc. enabled) | High: every stored entry | Bookie certs |
-| Broker to metadata store (ZooKeeper / Oxia / etcd) | TLS | Medium | Metadata store certs |
+| Broker to metadata store (Oxia / ZooKeeper) | TLS | Medium | Metadata store certs |
 | Geo-replication (broker to remote cluster) | TLS client | Very high: bulk WAN copies | Remote certs |
 | Tiered storage offload (S3/GCS/Azure) | TLS to cloud endpoint | High: whole ledgers | Cloud endpoint + SDK |
 | JWT token auth (`AuthenticationProviderToken`) | RS256/ES256 or HS256 | Low | Token forgery later if asymmetric signing keys are long-lived |

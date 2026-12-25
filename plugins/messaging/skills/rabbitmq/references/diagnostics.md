@@ -10,18 +10,20 @@
 
 ### Configuration
 ```ini
-# rabbitmq.conf -- relative (fraction of total RAM)
+# rabbitmq.conf -- set ONE of these
+# Relative (fraction of total RAM; default 0.6)
 vm_memory_high_watermark.relative = 0.6
 
 # Absolute (recommended for containers)
-vm_memory_high_watermark.absolute = 4Gi
+# vm_memory_high_watermark.absolute = 4Gi
 ```
 
 ### Diagnosis
 ```bash
 rabbitmq-diagnostics memory_breakdown --unit megabytes
 rabbitmq-diagnostics status
-rabbitmqctl list_queues name messages memory --sort-by memory --limit 20
+# list_queues has no sort or limit option; sort in the shell
+rabbitmqctl list_queues name messages memory --quiet --no-table-headers | sort -t$'\t' -k3 -nr | head -20
 ```
 
 ### Resolution
@@ -46,9 +48,9 @@ rabbitmqctl set_vm_memory_high_watermark absolute "6G"
 
 ### Configuration
 ```ini
-# Production: match RAM size or set absolute minimum
+# Production: match RAM size, or set an absolute minimum. Set ONE; absolute wins if both are present
 disk_free_limit.relative = 1.0
-disk_free_limit.absolute = 4G
+# disk_free_limit.absolute = 4G
 ```
 
 Default 50 MB is dangerously low for production.
@@ -63,7 +65,7 @@ rabbitmq-diagnostics status  # shows disk_free_limit and free_disk_space
 - Increase disk space
 - Purge unnecessary queues: `rabbitmqctl purge_queue -p /vhost queue-name`
 - Reduce message retention (TTL, max-length)
-- Enable tiered storage (streams) or offload to external storage
+- For streams, tighten retention (`max-age`, `max-length-bytes`)
 
 ## Queue Buildup
 
@@ -75,8 +77,8 @@ rabbitmq-diagnostics status  # shows disk_free_limit and free_disk_space
 ### Diagnostic Commands
 ```bash
 # Top queues by message count
-rabbitmqctl list_queues -p /vhost name messages consumers memory \
-  --sort-by messages --limit 20
+rabbitmqctl list_queues -p /vhost name messages consumers memory --quiet --no-table-headers |
+  sort -t$'\t' -k2 -nr | head -20
 
 # Check consumer count per queue
 rabbitmqctl list_queues name consumers messages_unacknowledged
@@ -92,11 +94,20 @@ rabbitmq-diagnostics list_unresponsive_queues
 | Slow consumers | Optimize processing; increase prefetch; add consumers |
 | Consumer crash loop | Fix application bugs; check DLX for poison messages |
 | Publisher outpacing consumers | Add consumers; implement backpressure; reduce publish rate |
-| Unacked message buildup | Check `max.poll.interval.ms` equivalent; verify ack logic |
+| Unacked message buildup | Verify ack logic. On 4.3+ quorum queues return messages held past the consumer timeout (default 30 min; `consumer-timeout` policy) |
+| Same message redelivered endlessly (4.3+) | `basic.nack` with requeue does not count toward the delivery limit; use `basic.reject` or a DLX |
 
 ## Network Partitions
 
-### Detection
+### 4.3 and Later
+There is nothing to configure and no trusted partition to pick. The majority side keeps working and minority nodes catch up when they reconnect.
+```bash
+rabbitmq-diagnostics metadata_store_status   # Raft state of each Khepri member
+rabbitmq-diagnostics cluster_status
+```
+Restore the network or enough nodes for a majority. Delete any `cluster_partition_handling` lines; they are ignored.
+
+### 4.2 and Earlier on Mnesia: Detection
 ```bash
 rabbitmq-diagnostics cluster_status
 # Look for "partitions" field in output
@@ -104,13 +115,13 @@ rabbitmq-diagnostics cluster_status
 - Management UI: warning banner on overview page
 - Log: `mnesia_event got {inconsistent_database, running_partitioned_network}`
 
-### Recovery (Manual)
+### 4.2 and Earlier on Mnesia: Recovery
 1. Identify trusted partition (most up-to-date state)
 2. Stop all nodes NOT in trusted partition
 3. Restart them -- they rejoin and adopt trusted state
 4. Restart trusted partition nodes to clear warnings
 
-### Prevention
+### 4.2 and Earlier on Mnesia: Prevention
 - Use `pause_minority` for cross-rack/AZ deployments (3+ nodes)
 - Never use `pause_minority` with 2-node clusters
 - Use quorum queues (Raft handles partitions gracefully)
@@ -133,7 +144,7 @@ Quorum queues store metadata in memory (~32 bytes per message). Large backlogs c
 
 ```bash
 # Check per-queue memory
-rabbitmqctl list_queues name type messages memory --sort-by memory
+rabbitmqctl list_queues name type messages memory --quiet --no-table-headers | sort -t$'\t' -k4 -nr
 ```
 
 **Resolution:** Consume backlog, set delivery limits, add consumers, increase memory allocation.
@@ -204,6 +215,8 @@ openssl s_client -connect localhost:5671 -CAfile ca.pem
 
 ## Khepri Migration Issues
 
+Applies to 4.2 and earlier. From 4.3 on, Khepri is the only metadata store.
+
 ### Migration Stuck
 ```bash
 rabbitmq-diagnostics metadata_store_status
@@ -245,7 +258,7 @@ rabbitmq-diagnostics maybe_stuck                      # Erlang process stacks
 rabbitmq-diagnostics observer                         # Top-like interface
 rabbitmq-diagnostics log_tail                         # Stream logs
 rabbitmq-diagnostics consume_event_stream             # Real-time events
-rabbitmq-diagnostics metadata_store_status            # Khepri/Mnesia status
+rabbitmq-diagnostics metadata_store_status            # Khepri Raft status
 ```
 
 ### rabbitmq-queues
@@ -264,23 +277,26 @@ rabbitmq-streams add_replica -p /vhost stream rabbit@node
 rabbitmq-streams delete_replica -p /vhost stream rabbit@node
 rabbitmq-streams stream_status -p /vhost stream
 rabbitmq-streams restart_stream -p /vhost stream
-rabbitmq-streams add_super_stream name --partitions 3
+rabbitmq-streams add_super_stream name --partitions 3   # needs the rabbitmq_stream plugin
 rabbitmq-streams delete_super_stream name
 ```
 
 ### rabbitmqadmin v2 (4.1+)
 ```bash
-pip install rabbitmqadmin
-rabbitmqadmin list queues
-rabbitmqadmin list exchanges
-rabbitmqadmin declare queue name=my.queue durable=true arguments='{"x-queue-type":"quorum"}'
-rabbitmqadmin declare exchange name=my.exchange type=direct durable=true
-rabbitmqadmin declare binding source=my.exchange destination=my.queue routing_key=my.key
-rabbitmqadmin publish exchange=my.exchange routing_key=my.key payload="test"
-rabbitmqadmin get queue=my.queue count=5
-rabbitmqadmin export /tmp/definitions.json
-rabbitmqadmin import /tmp/definitions.json
+# A standalone binary, not a Python package; the docker management image includes it
+brew tap rabbitmq/tap && brew install rabbitmqadmin   # or a GitHub release binary, or: cargo install rabbitmqadmin
+rabbitmqadmin queues list
+rabbitmqadmin exchanges list
+rabbitmqadmin queues declare --name my.queue --type quorum --durable true
+rabbitmqadmin exchanges declare --name my.exchange --type direct --durable true
+rabbitmqadmin bindings declare --source my.exchange --destination-type queue \
+  --destination my.queue --routing-key my.key
+rabbitmqadmin publish message --exchange my.exchange --routing-key my.key --payload "test"   # dev/test only
+rabbitmqadmin get messages --queue my.queue --count 5   # dev/test only; ack-mode default REMOVES the messages
+rabbitmqadmin definitions export --file /tmp/definitions.json
+rabbitmqadmin definitions import --file /tmp/definitions.json
 ```
+The Python `key=value` syntax of rabbitmqadmin v1 does not work in v2. Source: https://www.rabbitmq.com/docs/management-cli
 
 ## Health Check Sequence
 

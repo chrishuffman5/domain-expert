@@ -42,14 +42,14 @@ The fundamental difference: consuming does not destroy the message. Multiple ind
 
 ### Apache Kafka
 
-**Architecture:** Brokers store data on local disk. Topics are divided into partitions distributed across brokers. KRaft consensus (4.0+) manages metadata.
+**Architecture:** Brokers store data on local disk. Topics are divided into partitions distributed across brokers. KRaft consensus manages metadata and is the only mode since 4.0.
 
 **Strengths:**
 - Largest ecosystem: Kafka Connect (200+ connectors), Kafka Streams, ksqlDB, Schema Registry
 - Exactly-once semantics (idempotent producer + transactions + read_committed)
 - KRaft removes ZooKeeper dependency (4.0+), supports millions of partitions
 - Tiered storage (3.9+) offloads cold segments to S3/GCS/Azure Blob
-- Share Groups (4.2 GA) add queue-style semantics for non-ordered workloads
+- Share Groups (GA in 4.2) add queue-style semantics for non-ordered workloads, with dead-letter topics since 4.4
 - Massive community, extensive tooling, mature operational practices
 
 **Weaknesses:**
@@ -61,7 +61,7 @@ The fundamental difference: consuming does not destroy the message. Multiple ind
 
 ### Apache Pulsar
 
-**Architecture:** Stateless brokers serve requests. BookKeeper (bookies) provides durable storage. Metadata in ZooKeeper/etcd/Oxia. Serving and storage scale independently.
+**Architecture:** Stateless brokers serve requests. BookKeeper (bookies) provides durable storage. Metadata in Oxia or ZooKeeper. Serving and storage scale independently.
 
 **Strengths:**
 - Decoupled compute and storage: add brokers without data rebalancing, zero-copy failover
@@ -71,7 +71,8 @@ The fundamental difference: consuming does not destroy the message. Multiple ind
 - Tiered storage built-in: offload sealed ledgers to S3/GCS/Azure Blob with erasure coding
 - End-to-end encryption: broker never sees plaintext (unique among streaming platforms)
 - Pulsar Functions: serverless compute for lightweight stream processing
-- Kafka compatibility via KoP (Kafka-on-Pulsar) protocol handler
+- Scalable Topics (5.0) grow and shrink without a fixed partition count
+- Kafka clients can connect through KoP, a third-party protocol handler that is not part of Apache Pulsar
 
 **Weaknesses:**
 - Smaller ecosystem than Kafka (fewer connectors, less tooling)

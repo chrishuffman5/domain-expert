@@ -27,15 +27,17 @@ This skill covers Azure Service Bus, Microsoft's fully managed enterprise messag
    - **Best practices** -- Load `references/best-practices.md` for tier selection, connection management, prefetch, session design, security
    - **Troubleshooting** -- Load `references/diagnostics.md` for throttling, DLQ analysis, session issues, connectivity, cost
 
-2. **Gather context** -- Tier (Basic/Standard/Premium), partitioned vs non-partitioned, session-enabled, receive mode, connection method (connection string vs Azure AD)
+2. **Gather context** -- Tier (Basic/Standard/Premium), partitioned vs non-partitioned, session-enabled, receive mode, connection method (connection string vs Microsoft Entra ID)
 
-3. **Recommend** -- Provide actionable guidance with Azure CLI commands, SDK code, Bicep templates, and monitoring queries.
+3. **Check for retired clients** -- `WindowsAzure.ServiceBus`, `Microsoft.Azure.ServiceBus`, `com.microsoft.azure.servicebus` and the SBMP protocol were retired on 2026-09-30. Flag any of them and load the retirement note in `references/architecture.md`.
+
+4. **Recommend** -- Provide actionable guidance with Azure CLI commands, SDK code, Bicep templates, and monitoring queries.
 
 ## Core Architecture
 
 ### Namespace Model
 
-A namespace is the scoping container: `<namespace>.servicebus.windows.net`. Contains queues, topics, and subscriptions. Premium namespaces are zone-redundant.
+A namespace is the scoping container: `<namespace>.servicebus.windows.net`. Contains queues, topics, and subscriptions. All tiers are zone-redundant in Regions with availability zones.
 
 ### Queues
 Point-to-point FIFO delivery. PeekLock (default, at-least-once) or ReceiveAndDelete (at-most-once). Max delivery count default 10. Built-in DLQ at `<queue>/$deadletterqueue`.
@@ -47,7 +49,7 @@ Pub/sub fan-out. Up to 2,000 subscriptions per topic. Three filter types: Boolea
 `SessionId` property groups messages for ordered per-entity processing. Consumer acquires exclusive session lock. Session state storage (256 KB Standard, 100 MB Premium).
 
 ### Premium Tier
-Dedicated compute (1-16 MUs). VNET integration. Messages up to 100 MB (AMQP only). Geo-DR and geo-replication. Zone redundancy. JMS 2.0. Auto-scale.
+Dedicated compute (1-16 MUs). VNET integration. Messages up to 100 MB (AMQP only). Geo-DR and geo-replication. JMS 2.0. Auto-scale.
 
 ## Anti-Patterns
 
@@ -55,7 +57,7 @@ Dedicated compute (1-16 MUs). VNET integration. Messages up to 100 MB (AMQP only
 |---|---|---|
 | Recreating `ServiceBusClient` per message | Connection setup is expensive | Singleton pattern; register in DI |
 | ReceiveAndDelete for critical workloads | Messages lost on consumer crash | Use PeekLock with manual complete |
-| SQL filters everywhere | Each evaluation costs 1 credit; reduces throughput | Use correlation filters when possible |
+| SQL filters everywhere | Evaluating them lowers throughput for the namespace | Use correlation filters when possible |
 | Ignoring DLQ messages | Processing failures go unnoticed | Monitor DeadletteredMessages metric; set up alerts |
 | Standard tier for predictable latency | Shared infrastructure with throttling risk | Use Premium for production workloads |
 | Large prefetch with slow consumers | Lock expires before processing; messages redelivered | Size prefetch to processable within lock timeout |
@@ -63,7 +65,7 @@ Dedicated compute (1-16 MUs). VNET integration. Messages up to 100 MB (AMQP only
 ## Official Vendor Sources
 Cite and fetch only these domains for Azure Service Bus; anything else needs owner vetting.
 - Vendor: Microsoft
-- Domains: `learn.microsoft.com`, `support.microsoft.com`
+- Domains: `learn.microsoft.com`, `support.microsoft.com`, `azure.microsoft.com`
 - Key pages: https://learn.microsoft.com/en-us/azure/service-bus-messaging/transport-layer-security-enforce-minimum-version, https://learn.microsoft.com/en-us/windows/win32/secauthn/tls-supported-groups-in-windows-11-24h2-and-later
 
 ## Post-Quantum Cryptography (PQC)

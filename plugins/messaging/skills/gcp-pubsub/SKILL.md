@@ -8,8 +8,9 @@ license: MIT
 
 This skill covers Google Cloud Pub/Sub, a fully managed serverless messaging service, including:
 
-- Topics (message ordering, schema validation, retention, CMEK encryption)
-- Subscription types: Pull (streaming pull), Push (HTTPS webhooks), BigQuery export, Cloud Storage export
+- Topics (schema validation, retention, CMEK encryption)
+- Subscription types: Pull (streaming pull), Push (HTTPS webhooks), BigQuery export, Cloud Storage export, Bigtable export (Preview)
+- Import topics and Single Message Transforms
 - Message ordering (ordering keys, per-key throughput, hot key mitigation)
 - Exactly-once delivery (pull subscriptions only, regional requirements)
 - Dead-letter topics (DLT with max delivery attempts, IAM requirements)
@@ -35,13 +36,14 @@ This skill covers Google Cloud Pub/Sub, a fully managed serverless messaging ser
 Each message is individually leased to a subscriber. No partition management. Any subscriber can receive any message. Serverless auto-scaling.
 
 ### Topics
-Named resource for publishing. Optional: message retention (10 min to 31 days), ordering (immutable at creation), schema validation, CMEK.
+Named resource for publishing. Optional: message retention (10 min to 31 days), schema validation, CMEK, import from external sources. Message ordering is a subscription setting, not a topic one.
 
 ### Subscription Types
 - **Pull:** Client requests messages. Best for high throughput, exactly-once. Streaming pull for lowest latency.
 - **Push:** Pub/Sub sends HTTP POST to HTTPS endpoint. Best for Cloud Run, Cloud Functions.
 - **BigQuery:** Direct export via Storage Write API. Schema mapping.
 - **Cloud Storage:** Batch messages into files (text or Avro).
+- **Bigtable (Preview):** Direct export to an existing table.
 
 ### Dead-Letter Topics
 Messages forwarded after 5-100 delivery attempts. Requires IAM permissions for Pub/Sub service account.
@@ -54,6 +56,8 @@ Messages forwarded after 5-100 delivery attempts. Requires IAM permissions for P
 | Acking before processing complete | Recovery requires seek; messages lost | Ack only after successful processing |
 | Push to unreliable endpoint | 5xx triggers exponential backoff; delivery stalls | Use pull for unreliable consumers; fix endpoint |
 | Large message retention without monitoring | Storage costs accumulate silently | Set appropriate retention; monitor orphaned subs |
+| Leaving DR or dead-letter subscriptions idle | A subscription expires after 31 days without activity by default | Create them with `--expiration-period=never` |
+| Planning on Pub/Sub Lite | The service was turned down on 2026-03-18 | Use Pub/Sub or Managed Service for Apache Kafka |
 | Ignoring ack deadline expiration | Messages redelivered; duplicate processing | Match ack deadline to P99 processing time |
 
 ## Official Vendor Sources

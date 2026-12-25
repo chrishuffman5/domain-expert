@@ -16,7 +16,7 @@ Azure Monitor > Metrics > ThrottledRequests (split by MessagingErrorSubCode)
 | Cause | Resolution |
 |---|---|
 | Standard tier at capacity | Upgrade to Premium with dedicated MUs |
-| Premium CPU > 70% | Scale up MUs (1 -> 2 -> 4 -> 8 -> 16) |
+| Premium CPU > 75% or memory > 60% | Scale up MUs (1 -> 2 -> 4 -> 8 -> 16) |
 | Too many concurrent operations | Reduce client concurrency; use batching |
 | Entity size limit reached | Increase entity max size; archive old messages |
 
@@ -46,6 +46,7 @@ foreach (var msg in messages) {
 | `MaxDeliveryCountExceeded` | Consumer failed 10+ times | Fix processing bug; increase max delivery count |
 | `TTLExpiredException` | Message expired before consumption | Add consumers; reduce TTL; investigate slow consumers |
 | `HeaderSizeExceeded` | Message metadata too large | Reduce header/property size |
+| `MaxTransferHopCountExceeded` | Auto-forwarding chain longer than 4 hops | Shorten the chain |
 | `Session ID is null` | Missing SessionId on session-enabled entity | Set SessionId on all messages to session entities |
 
 ### Redrive DLQ Messages
@@ -55,7 +56,7 @@ Use Azure Portal Service Bus Explorer or SDK to read DLQ messages and resend to 
 ## Session Issues
 
 ### Session Lock Lost
-- SDK throws `SessionLockLostException`
+- SDK throws `ServiceBusException` with `Reason = SessionLockLost`
 - Cause: Processing exceeds lock duration; network interruption
 - Resolution: Extend session lock; reduce per-message processing time; increase lock duration
 
@@ -72,7 +73,7 @@ Use Azure Portal Service Bus Explorer or SDK to read DLQ messages and resend to 
 ## Lock Expiration
 
 ### Symptoms
-- `MessageLockLostException` when calling `CompleteMessageAsync`
+- `ServiceBusException` with `Reason = MessageLockLost` when calling `CompleteMessageAsync`
 - Messages redelivered despite successful processing
 
 ### Resolution
@@ -96,13 +97,13 @@ var lockRenewalTask = Task.Run(async () => {
 ### Connection Failures
 | Symptom | Cause | Resolution |
 |---|---|---|
-| `ServiceBusException: Unauthorized` | Invalid credentials or expired SAS | Refresh credentials; use Azure AD |
+| `ServiceBusException: Unauthorized` | Invalid credentials or expired SAS | Refresh credentials; use Microsoft Entra ID |
 | `SocketException` | Network or firewall blocking | Check VNET rules; verify AMQP port 5671 |
 | `TimeoutException` | Server overloaded or network latency | Retry with backoff; check throttling |
 
 ### AMQP Connection Limits
-- Premium: 1,000 concurrent connections per MU
-- Standard: 1,000 concurrent connections per namespace
+- 5,000 concurrent AMQP connections per namespace, on every tier
+- 5,000 concurrent receive requests per entity
 - Resolution: Use connection pooling; reduce connection count; singleton clients
 
 ## Azure Monitor Metrics
@@ -120,9 +121,9 @@ var lockRenewalTask = Task.Run(async () => {
 
 ### Log Analytics Tables
 - `AZMSOperationalLogs` -- Management operations
-- `AZMSRuntimeAuditLogs` -- Data plane operations (Premium only)
+- `AZMSRunTimeAuditLogs` -- Data plane operations (Premium only)
 - `AZMSDiagnosticErrorLogs` -- Client errors, throttling
-- `AZMSVNetConnectionEvents` -- VNET/IP filter logs
+- `AZMSVnetConnectionEvents` -- VNET/IP filter logs
 
 ### Useful KQL Queries
 
@@ -134,7 +135,7 @@ AZMSDiagnosticErrorLogs
 | summarize count() by bin(TimeGenerated, 5m), EntityName
 
 // DLQ message reasons
-AZMSRuntimeAuditLogs
+AZMSRunTimeAuditLogs
 | where TimeGenerated > ago(24h)
 | where ActivityName == "DeadLetter"
 | summarize count() by EntityName, Properties.deadLetterReason
@@ -145,17 +146,17 @@ AZMSRuntimeAuditLogs
 ### Premium Tier Sizing
 - Start with 1 MU
 - Monitor `NamespaceCpuUsage` and `NamespaceMemoryUsage`
-- Scale when CPU > 70% sustained
+- Scale when CPU > 75% or memory > 60% sustained
 - Each MU: ~4 MB/s throughput
 - Consider partitioned namespace for high throughput
 
 ### Standard Tier Cost Drivers
-- Operations (send/receive/peek): $0.05 per million
+- Hourly base charge that includes the first 13 million operations a month, then tiered charges per million (https://azure.microsoft.com/en-us/pricing/details/service-bus/)
 - Relay hours, hybrid connections
 - Optimize: batch operations, long polling, reduce unnecessary peeks
 
 ### Common Cost Mistakes
 1. Premium MUs left running with no workload -- stop or scale down
 2. Too many subscriptions (each receives a copy) -- consolidate with filters
-3. Large messages on Premium -- charged per 64 KB chunk
+3. Large messages on Basic/Standard -- operations are billed in 64 KB units, so a 96 KB message counts as two. Premium is billed per MU-hour
 4. Orphaned namespaces with no active usage
