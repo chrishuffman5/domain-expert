@@ -1,6 +1,6 @@
 # OPNsense Encryption and Post-Quantum Status
 
-> Baseline from vendor documentation fetched 2026-12-05 (26.7 release notes through 26.7.10). Documentation baseline, not a runtime audit: verify against the running release.
+> Baseline from vendor documentation (26.7 release notes through 26.7.11, checked 2026-12-25). Documentation baseline, not a runtime audit: verify against the running release.
 
 ## Storage encryption
 
@@ -13,14 +13,14 @@
 - Base: 26.7 (2026-07-15) moved to FreeBSD 15.1, OpenSSL 3.5 (from 3.0), OpenVPN 2.7, PHP 8.5, Python 3.13. Current patch levels: OpenSSL 3.5.10, OpenVPN 2.7.10 (26.7.10 patch 2), OpenSSH 10.6p2 (26.7.9).
 - OpenSSL 3.5 forcefully rejects DTLSv1.1: migrate such peers to DTLSv1.2 (26.7.1).
 - Web GUI and REST API: lighttpd 1.4.85 on the system OpenSSL; web GUI KTLS disabled "for the time being" (26.7.1). No TLS group setting documented.
-- IPsec: strongSwan 6.1.0 (26.7.4); IKEv1 deprecation made more visible in 26.7.8.
+- IPsec: strongSwan 6.2.0 (26.7.11; 6.1.0 arrived in 26.7.4); IKEv1 deprecation made more visible in 26.7.8.
 - OpenVPN: OpenSSL 3.5 TLS; `tls-crypt`/`tls-crypt-v2` add a symmetric wrapper.
 - WireGuard: kernel Noise IK (X25519); optional per-peer pre-shared key.
 - SSH: OpenSSH from the base system.
 
 ## Post-quantum status
 
-- IPsec: 26.7.4 "added some hybrid post-quantum variants as additional key exchange"; the GUI offers "a small recommended set of post-quantum key exchanges" (strongSwan 6.1.0, RFC 9370 `ke1_` style).
+- IPsec: 26.7.4 "added some hybrid post-quantum variants as additional key exchange"; the GUI offers "a small recommended set of post-quantum key exchanges" (introduced with strongSwan 6.1.0, RFC 9370 `ke1_` style).
 - OpenVPN, GUI: OpenSSL 3.5 includes `X25519MLKEM768` in its default groups, so TLS 1.3 peers on OpenSSL 3.5+ can negotiate it.
 - SSH: OpenSSH 10.x defaults to `mlkem768x25519-sha256`. Experimental `mldsa44-ed25519` host keys arrived in 26.7.3 and were removed in 26.7.8 (OpenSSH 10.6 rejects keys made with 10.5).
 - WireGuard: no ML-KEM; use per-peer PSKs. Read `pqc-security.md` for configuration and verification.
@@ -39,6 +39,6 @@
 
 ## Sources
 
-- https://docs.opnsense.org/releases/CE_26.7.html (fetched 2026-12-05)
+- https://docs.opnsense.org/releases/CE_26.7.html (checked 2026-12-25)
 - https://docs.opnsense.org/releases/CE_26.1.html (located via search 2026-12-05, not fetched)
 - https://docs.strongswan.org/docs/latest/config/proposals.html (fetched 2026-12-04, strongSwan runtime; see `pqc-security.md`)

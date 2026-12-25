@@ -12,7 +12,7 @@
 
 - **Web interface / API**: choose "Secure HTTPS server (port 443, recommended, mandatory for internet access)" or "Unsecure HTTP server (default port 80, not recommended)". Paessler warns that without connection security attackers "could potentially spy on credentials". The default certificate is not trusted by browsers; install your own certificate.
 - **PRTG application server to core server**: "uses TLS 1.2 and TLS 1.3", authenticated with an access key.
-- **Remote probes to core** (port 23560 per this skill): TLS details are not on the portions read. Restrict "Allow IP Addresses"; the value `any` (default when a classic remote probe is installed from the device tree) admits any probe that has the access key.
+- **Remote probes to core** (TCP 23560; multi-platform probes use 23563 over QUIC or TCP): TLS details are not on the portions read. Restrict "Allow IP Addresses"; the value `any` (default when a classic remote probe is installed from the device tree) admits any probe that has the access key.
 - **Audit log to syslog**: UDP, TCP or TLS; Paessler recommends TLS.
 - **Monitoring traffic**: SNMPv3 authPriv (AES) encrypts polling; SNMPv1/v2c and many sensor protocols are cleartext.
 - TLS library and cipher/group configuration: not documented on the pages read; the core runs on Windows, but whether it uses SChannel is unconfirmed.
@@ -40,6 +40,7 @@
 
 ## Sources
 
+- https://www.paessler.com/manuals/prtg/list_of_default_ports (fetched 2026-12-25)
 - https://www.paessler.com/manuals/prtg/system_website_settings (fetched 2026-12-05)
 - https://www.paessler.com/manuals/prtg/probes_settings (fetched 2026-12-05)
 - https://www.paessler.com/manuals/prtg/remote_probes_and_multiple_probes (located via search 2026-12-05, not fetched)

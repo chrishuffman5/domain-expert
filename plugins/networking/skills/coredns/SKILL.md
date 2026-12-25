@@ -6,7 +6,7 @@ license: MIT
 
 # CoreDNS
 
-This skill covers CoreDNS (1.13), the cloud-native DNS server written in Go that serves as the default DNS service for Kubernetes (since 1.13). Areas of expertise include:
+This skill covers CoreDNS, the cloud-native DNS server written in Go that serves as the default DNS service for Kubernetes (since 1.13). Areas of expertise include:
 
 - Plugin-chain architecture with Corefile configuration
 - Kubernetes DNS specification: service/pod resolution, headless services, ExternalName, SRV records
@@ -16,6 +16,17 @@ This skill covers CoreDNS (1.13), the cloud-native DNS server written in Go that
 - Custom Go plugin development (plugin.Handler interface)
 - Conditional forwarding for hybrid DNS (Kubernetes + corporate DNS)
 - DNS performance optimization in microservices architectures
+
+## Versions (as of December 2026)
+
+The latest release is **CoreDNS 1.15.0** (2026-10-20, built with Go 1.27.3). Kubernetes ships its own pinned version in the cluster add-on, so check the running image before citing a feature. The `kubernetes/kubernetes` add-on manifest (`https://raw.githubusercontent.com/kubernetes/kubernetes/v1.37.0/cluster/addons/dns/coredns/coredns.yaml.base`) pins:
+
+| Kubernetes (.0 release) | CoreDNS |
+|---|---|
+| 1.34 | 1.12.1 |
+| 1.35 | 1.13.1 |
+| 1.36 | 1.14.2 |
+| 1.37 | 1.14.6 |
 
 ## How to Approach Tasks
 
@@ -101,18 +112,18 @@ corp.internal:53 {
 
 ```
 kubernetes cluster.local in-addr.arpa ip6.arpa {
-    pods insecure                          # pod record mode: disabled|insecure|verified
+    pods insecure                          # pod record mode: disabled (default)|insecure|verified
     fallthrough in-addr.arpa ip6.arpa      # pass unresolved reverse to next plugin
-    ttl 30                                 # TTL for DNS records
+    ttl 30                                 # TTL for DNS records (default 5s, max 3600)
     endpoint_pod_names                     # use pod names in A record responses
     namespaces <ns1> <ns2>                 # restrict to specific namespaces
 }
 ```
 
 Pod modes:
-- `disabled`: no pod records
-- `insecure`: return pod IP for any query matching pod IP format (default)
-- `verified`: verify pod exists in Kubernetes API before returning record
+- `disabled`: no pod records, always NXDOMAIN (default)
+- `insecure`: return the IP embedded in the name without checking the API (kube-dns compatibility; can be abused with wildcard TLS certificates)
+- `verified`: return the record only if a pod with that IP exists in the namespace (watches all pods: more memory and API load)
 
 ### ConfigMap Hot-Reload
 
@@ -122,7 +133,7 @@ The `reload` plugin watches for ConfigMap changes and hot-reloads without pod re
 kubectl edit configmap coredns -n kube-system
 ```
 
-Changes take effect within the reload interval (default 30s, configurable).
+CoreDNS checks for a changed Corefile every 30s (plus or minus 15s jitter by default), after the kubelet has synced the mounted ConfigMap. An invalid new Corefile is rejected and the old one keeps serving.
 
 ### Conditional Forwarding (Hybrid DNS)
 
@@ -138,7 +149,7 @@ corp.internal:53 {
 consul.local:53 {
     errors
     cache 15
-    forward . 10.0.0.8600
+    forward . 10.0.0.53:8600
 }
 ```
 
@@ -155,16 +166,21 @@ Pod ──► NodeLocal DNSCache (169.254.20.10) ──► kube-dns ClusterIP �
 - Each node has local cache at link-local IP `169.254.20.10`
 - **Eliminates iptables DNAT and conntrack for DNS** -- critical at scale
 - Conntrack table exhaustion is a common DNS failure mode in large clusters
-- Cache misses forwarded to kube-dns ClusterIP
-- Reduces p99 DNS latency significantly for DNS-heavy workloads
+- Cache misses for cluster names are forwarded to CoreDNS over TCP
+- Reduces DNS latency for DNS-heavy workloads
 
 ### Deployment
 
+The sample manifest (`cluster/addons/dns/nodelocaldns/nodelocaldns.yaml` in `kubernetes/kubernetes`) contains `__PILLAR__` placeholders. Never apply it unmodified. Download it, substitute, then create it (kube-proxy iptables mode shown):
+
 ```bash
-kubectl apply -f https://raw.githubusercontent.com/kubernetes/kubernetes/master/cluster/addons/dns/nodelocaldns/nodelocaldns.yaml
+kubedns=$(kubectl get svc kube-dns -n kube-system -o jsonpath={.spec.clusterIP})
+sed -i "s/__PILLAR__LOCAL__DNS__/169.254.20.10/g; s/__PILLAR__DNS__DOMAIN__/cluster.local/g; s/__PILLAR__DNS__SERVER__/$kubedns/g" nodelocaldns.yaml
+kubectl create -f nodelocaldns.yaml
 ```
 
-Requires kubelet `--cluster-dns=169.254.20.10` configuration.
+- **iptables mode**: node-local-dns listens on both the kube-dns ClusterIP and the local address; no kubelet change is needed.
+- **IPVS mode**: it listens only on the local address, so set kubelet `--cluster-dns=169.254.20.10`; the `sed` expression also differs (see the Kubernetes NodeLocal DNSCache task page).
 
 ## Core Plugins
 
@@ -184,21 +200,22 @@ Requires kubelet `--cluster-dns=169.254.20.10` configuration.
 | `hosts` | Zone from hosts file format | Inline entries, fallthrough |
 | `dnssec` | Inline DNSSEC signing | Key file, zones |
 | `transfer` | AXFR zone transfer | To/from configuration |
-| `etcd` | SkyDNS v1 compatibility | etcd endpoints |
+| `etcd` | SkyDNS service discovery from etcd (not general zone data) | etcd endpoints |
 | `grpc` | gRPC DNS backend | Server address |
 
 ### Forward Plugin Options
 
 ```
 forward . 8.8.8.8 1.1.1.1 {
-    max_concurrent 1000                    # concurrent queries per upstream
-    policy round_robin                     # round_robin | random | sequential
-    health_check 5s                        # upstream health check interval
-    tls_servername dns.google              # only applies to tls:// upstreams (DoT)
-    force_tcp                              # force TCP transport
-    expire 10s                             # connection expiry
+    max_concurrent 1000                    # total concurrent queries; excess gets REFUSED
+    policy round_robin                     # random (default) | round_robin | sequential
+    health_check 5s                        # health check interval (default 0.5s)
+    force_tcp                              # use TCP for plain-DNS upstreams
+    expire 10s                             # cached connection expiry (default 10s)
 }
 ```
+
+Upstreams may be plain DNS, `tls://` (DoT), `https://` (DoH, 1.14.5+) or `quic://` (DoQ, 1.15.0+). Set `tls_servername` (or `tls://9.9.9.9%dns.quad9.net`) for encrypted upstreams addressed by IP.
 
 ### Rewrite Plugin
 
@@ -208,14 +225,11 @@ rewrite name suffix .old.example.com .new.example.com answer auto
 rewrite type AAAA A                        # rewrite query type
 ```
 
-## CoreDNS 1.13 Features
+## Recent Releases
 
-- **DoH3 (DNS over HTTP/3)**: experimental QUIC/HTTP3 transport support
-- **Regex length limit**: security hardening in `rewrite` plugin
-- **QUIC listener initialization**: safer startup preventing race conditions
-- **Kubernetes API rate limiting**: improved rate limiting with metrics
-- **Reduced SOA warnings**: fewer misleading log entries
-- **Data race fix in `uniq` plugin**: stability for response deduplication
+- **1.15.0**: DoQ upstreams in `forward`; opt-in JSON query logging; authenticated RFC 2136 dynamic updates (`dynupdate`, experimental); new `siit` plugin; expr-lang support in `template`; PROXY protocol v2 metadata; `cache` no longer sets AA on cached answers.
+- **1.14.x**: `proxyproto` plugin (1.14.2); DoH upstreams (1.14.5); ACME-managed TLS in `tls`, topology-aware (`zonal`) headless names, connection limits for DoQ and DoH3 (1.14.7).
+- **1.13.2**: basic DoH3 support.
 
 ## Custom Go Plugins
 
@@ -251,11 +265,11 @@ Compile: `go generate && go build`
 
 ## Common Pitfalls
 
-1. **Loop detection false positive** -- The `loop` plugin detects forwarding loops by sending a test query. If CoreDNS forwards to itself (e.g., via /etc/resolv.conf pointing to localhost), it shuts down. Fix: ensure `forward . <upstream>` does not point back to CoreDNS.
+1. **Forwarding loop halts CoreDNS** -- The `loop` plugin detects forwarding loops by sending a random HINFO query and halts the process when it sees it come back repeatedly. This happens when CoreDNS forwards to itself (e.g., /etc/resolv.conf pointing to localhost). Fix: ensure `forward . <upstream>` does not point back to CoreDNS.
 2. **Conntrack exhaustion without NodeLocal DNSCache** -- In large clusters, DNS queries through kube-proxy iptables consume conntrack entries. At scale, conntrack table exhaustion causes DNS failures. Deploy NodeLocal DNSCache.
-3. **ConfigMap edit syntax errors** -- YAML indentation errors in CoreDNS ConfigMap cause CoreDNS to crash-loop. Always validate YAML before applying. Use `kubectl logs -n kube-system -l k8s-app=kube-dns` to check for errors.
+3. **ConfigMap edit syntax errors** -- A broken Corefile is ignored on reload but makes the next pod restart crash-loop. Use `kubectl logs -n kube-system -l k8s-app=kube-dns` to check for errors.
 4. **Stub domain ordering** -- More specific zones must have separate server blocks. Zone matching is longest-suffix-first, but plugin chain order within a block matters.
-5. **Cache TTL too high for dynamic environments** -- Default 30s cache is fine for stable services. For rapidly changing endpoints (canary, blue-green), reduce or disable cache for specific zones.
+5. **Cache TTL too high for dynamic environments** -- `cache` with no TTL caps at 3600s (1800s for denial); `cache 30`, as in Kubernetes Corefiles, is fine for stable services. For rapidly changing endpoints (canary, blue-green), reduce or disable cache for specific zones.
 6. **Missing `fallthrough` on kubernetes plugin** -- Without `fallthrough`, reverse DNS queries for non-Kubernetes IPs return NXDOMAIN instead of forwarding to upstream. Add `fallthrough in-addr.arpa ip6.arpa`.
 
 ## Official Vendor Sources
@@ -266,7 +280,7 @@ Cite and fetch only these domains for CoreDNS; anything else needs owner vetting
 
 ## Post-Quantum Cryptography (PQC)
 
-As of 2026-12, CoreDNS has no PQC option or statement; its DoT/DoH/DoQ listeners and `forward . tls://` upstreams use Go `crypto/tls` defaults (CurvePreferences left nil), so hybrid `X25519MLKEM768` is negotiated when the binary is built with Go 1.24+ and a go.mod `go` line >= 1.24. DNSSEC signing is classical only.
+As of December 2026, CoreDNS has no PQC option or statement; its DoT/DoH/DoQ listeners and `forward . tls://` upstreams use Go `crypto/tls` defaults (CurvePreferences left nil), so hybrid `X25519MLKEM768` is negotiated when the binary is built with Go 1.24+ and a go.mod `go` line >= 1.24 (1.15.0 meets both: Go 1.27.3, `go 1.26.0`). DNSSEC signing is classical only.
 
 - **Always check the binary, not the Corefile**: `go version -m /coredns` must show go1.24+ and no `tlsmlkem=0` default; otherwise rebuild or set `GODEBUG=tlsmlkem=1`.
 - **Always encrypt legs that leave the cluster** (`forward . tls://...` with `tls_servername`) and choose PQ-capable upstreams; this is the harvest-now-decrypt-later exposure.
@@ -277,5 +291,5 @@ Read `references/encryption.md` for storage and transport encryption, PQ status,
 ## Reference Files
 
 - `references/architecture.md` -- Plugin architecture, Corefile, Kubernetes DNS, NodeLocal DNSCache
-- `references/encryption.md` -- Secrets/keys at rest, tls plugin (TLS 1.2 minimum, client_auth), DoT/DoH/gRPC upstreams, PQ status, actions, sources
+- `references/encryption.md` -- Secrets/keys at rest, tls plugin (TLS 1.2 minimum, client_auth), encrypted upstreams, PQ status, actions, sources
 - `references/pqc-security.md` -- PQC: Go crypto/tls inheritance, GODEBUG tlsmlkem, DoT/DoH verification, DNSSEC status

@@ -2,13 +2,13 @@
 
 Last verified: 2026-12-05 against vendor documentation. Claims marked [UNVERIFIED] were not confirmed in a vendor source.
 
-Windows DNS Server does not ship its own TLS or signature code. Encrypted DNS (server-side DoH preview on Server 2025, the Windows DNS **client** DoH on Server 2022+/Windows 11) runs over the Windows TLS stack, **SChannel**, and DNSSEC keys use **CNG**. PQC therefore depends on the Windows build and the SChannel group order, not on any DNS Server setting.
+Windows DNS Server does not ship its own TLS or signature code. Encrypted DNS (server-side DoH on Server 2025, the Windows DNS **client** DoH on Server 2022+/Windows 11) runs over the Windows TLS stack, **SChannel**, and DNSSEC keys use **CNG**. PQC therefore depends on the Windows build and the SChannel group order, not on any DNS Server setting.
 
 ## Quantum exposure inventory
 
 | Use of crypto | Where | Quantum risk | Urgency |
 |---|---|---|---|
-| Server-side DoH (Server 2025, public preview via KB5075899) | DoH endpoint on TCP/443, server TLS certificate | Harvest-now-decrypt-later (HNDL) of client queries | **Urgent** once used beyond lab; preview only today |
+| Server-side DoH (Server 2025, KB5094125 or later) | DoH endpoint on TCP/443, server TLS certificate | Harvest-now-decrypt-later (HNDL) of client queries | **Urgent** where enabled |
 | Client-side DoH (Server 2022+, Windows 11) | DNS Client to DoH resolvers (`Add-DnsClientDohServerAddress`) | HNDL of the endpoint's lookups | Urgent for roaming/off-network clients |
 | Forwarder / recursion upstream | Port 53 (no DoH upstream yet per the 2025 version notes) | Plaintext: no PQC question, already readable | Encrypt via a DoT/DoH forwarder appliance if needed |
 | DNSSEC signing (Key Master) | `Invoke-DnsServerZoneSign`, signing key descriptors | Signature forgery later | Lower; planning item |
@@ -32,7 +32,7 @@ ML-DSA-44 signatures are 2420 bytes, public keys 1312 bytes (FIPS 204); SLH-DSA-
 
 ## Configuration
 
-Enable hybrid ML-KEM in SChannel on the DNS server (for DoH preview) and on DoH clients, keeping classical groups as fallback:
+Enable hybrid ML-KEM in SChannel on the DNS server (for DoH) and on DoH clients, keeping classical groups as fallback:
 
 ```powershell
 Get-TlsEccCurve                                         # current order
@@ -56,7 +56,7 @@ Get-DnsServerSigningKey -ZoneName contoso.com     # DNSSEC algorithms in use
 ```
 
 ```bash
-# From a Linux host with OpenSSL 3.5+, against the DoH preview endpoint
+# From a Linux host with OpenSSL 3.5+, against the DoH endpoint
 openssl s_client -connect dns01.contoso.com:443 -tls1_3 -groups X25519MLKEM768 -brief </dev/null
 # expect: Negotiated TLS1.3 group: X25519MLKEM768
 ```
@@ -65,14 +65,14 @@ Wireshark: `tls.handshake.extensions_key_share_group` on the DoH session.
 
 ## Interim hardening
 
-- Do not put server-side DoH into production while it is preview; front DoH with a PQC-capable proxy if you need encrypted DNS now.
+- Front DoH with a PQC-capable proxy if you need post-quantum key exchange before SChannel hybrids can be enabled.
 - Patch to the 2026 SChannel updates before relying on DoH for confidentiality.
 - Keep DNSSEC on ECDSA P-256 with NSEC3 and regular ZSK rollovers; publish DS updates promptly.
 - Restrict zone transfers to named secondaries; use IPsec on transfer paths if confidentiality is required (see the `ipsec` skill for PQC IKEv2 options).
 
 ## Gaps and roadmap
 
-- No DNS-Server-specific PQC statement; DoH server still preview; no DoH to upstream forwarders yet.
+- No DNS-Server-specific PQC statement; no DoH to upstream forwarders yet.
 - SChannel hybrid groups are opt-in; the Microsoft Learn supported-groups page states no default-on date (fetched 2026-12-05).
 - No PQC DNSSEC algorithm in Windows.
 

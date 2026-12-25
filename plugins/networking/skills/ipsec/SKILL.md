@@ -17,6 +17,14 @@ This skill covers IPsec/IKEv2 VPN across all major platforms. Areas of expertise
 - NAT Traversal (NAT-T), DPD, PFS, anti-replay
 - Multi-vendor interoperability troubleshooting
 
+## Current Versions and Standards (as of December 2026)
+
+- **strongSwan 6.2.0** is the latest release. It removes 3DES and SHA-1 from the default proposals; since 6.1.0 IKEv1 is disabled by default and will be removed later. Both releases fix numerous CVEs, so upgrade older 6.x.
+- **libreswan 5.4.2** (2026-11-16). ML-KEM-768 since 5.4; 5.4.2 fixes an IKE_INTERMEDIATE additional-key-exchange bypass (CVE-2026-115846), so never stay on 5.4.0/5.4.1 with PQ enabled. IKEv1 is dropped by default since 5.0.
+- **IKEv1** is deprecated by RFC 9395, which also updates the algorithm requirements of RFC 8221 (ESP/AH) and RFC 8247 (IKEv2).
+- **NIST SP 800-77 Rev. 1** (June 2020) is the current NIST IPsec VPN guide; it predates the PQ standards.
+- **ML-KEM for IKEv2** is still draft-ietf-ipsecme-ikev2-mlkem-09: approved and in the RFC Editor queue, with no RFC number yet.
+
 ## How to Approach Tasks
 
 1. **Classify**: Configuration, troubleshooting, algorithm selection, or architecture design
@@ -25,7 +33,7 @@ This skill covers IPsec/IKEv2 VPN across all major platforms. Areas of expertise
 4. **Analyze** with protocol-level understanding (not just config templates)
 5. **Recommend** with platform-specific CLI and caveats
 
-## Crypto Suite Recommendations (2025/2026)
+## Crypto Suite Recommendations
 
 ### CNSA 1.0 (Use Today)
 ```
@@ -43,7 +51,8 @@ ML-KEM-768 is the common commercial choice; ML-KEM-1024 is the CNSA 2.0 requirem
 ### Avoid
 - DH Groups 1, 2, 5, 22, 23, 24 (broken/weak)
 - MD5 or SHA-1 for integrity/PRF
-- DES or 3DES, IKEv1
+- DES or 3DES
+- IKEv1 (deprecated, RFC 9395)
 
 ## Vendor Configuration Patterns
 
@@ -99,9 +108,9 @@ Central hub with per-spoke tunnels. Spoke-to-spoke via hub unless shortcuts.
 
 ### DMVPN (Cisco)
 mGRE + IPsec + NHRP + dynamic routing:
-- Phase 1: All traffic via hub
-- Phase 2: Spoke-to-spoke shortcuts via NHRP redirect
-- Phase 3: NHRP shortcut routing; direct spoke-to-spoke after discovery
+- Phase 1: mGRE on the hub only, static spoke tunnels; all traffic via hub
+- Phase 2: mGRE on every site; dynamic spoke-to-spoke tunnels, no summarization toward the spokes
+- Phase 3: NHRP redirect and shortcut switching; direct spoke-to-spoke tunnels with summarized routes. Requires `ip nhrp redirect` on the hub and `ip nhrp shortcut` on the spokes
 - Scales to thousands of spokes
 
 ### ADVPN (Fortinet/Juniper)
@@ -117,10 +126,10 @@ Hub notifies spokes of better paths via IKEv2 extensions:
 - **Proposal mismatch**: Most common. Verify both sides have overlapping encryption + integrity + DH group + PRF.
 - **Auth failure**: PSK case-sensitive mismatch, cert untrusted, wrong identity type (FQDN vs IP)
 - **Reachability**: UDP/500 and UDP/4500 must be open. ESP (protocol 50) for non-NAT-T.
-- **Clock skew**: >5 minutes breaks certificate validation. NTP critical.
+- **Clock skew**: Wrong clocks break certificate validity checks. NTP critical.
 
 ### Phase 2 Failures
-- **PFS mismatch**: One side requires PFS (DH group), other sends PFS=none. Fails silently or TS_UNACCEPTABLE.
+- **PFS mismatch**: The first Child SA is keyed from IKE_AUTH without a separate key exchange, so a DH group mismatch often appears only at the first Child SA rekey (typically NO_PROPOSAL_CHOSEN or INVALID_KE_PAYLOAD).
 - **Traffic selector mismatch**: Subnet disagreement between peers. Check local/remote selectors.
 - **Anti-replay drops**: Increase replay window to 512 or 1024 for high-throughput or asymmetric routing.
 
@@ -154,13 +163,13 @@ Hub notifies spokes of better paths via IKEv2 extensions:
 ## Official Vendor Sources
 Cite and fetch only these domains for IPsec; anything else needs owner vetting.
 - Vendor: IETF (protocol standards) and the strongSwan project (reference implementation)
-- Domains: `www.rfc-editor.org`, `datatracker.ietf.org`, `docs.strongswan.org`, `strongswan.org`
+- Domains: `www.rfc-editor.org`, `datatracker.ietf.org`, `csrc.nist.gov`, `docs.strongswan.org`, `strongswan.org`, `github.com/strongswan`, `libreswan.org`, `github.com/libreswan`
 - Platform rows: cite each covered vendor's own docs only (Cisco `blogs.cisco.com`, Palo Alto `docs.paloaltonetworks.com`, Fortinet `docs.fortinet.com`); deeper claims belong in those vendors' skills.
 - Key pages: https://www.rfc-editor.org/rfc/rfc9370, https://datatracker.ietf.org/doc/html/draft-ietf-ipsecme-ikev2-mlkem, https://docs.strongswan.org/docs/latest/config/proposals.html
 
 ## Post-Quantum Cryptography (PQC)
 
-As of 2026-12, hybrid IKEv2 uses RFC 9370 additional key exchanges carried in RFC 9242 IKE_INTERMEDIATE, with ML-KEM transform IDs 35/36/37 defined in draft-ietf-ipsecme-ikev2-mlkem-09 (not yet an RFC); RFC 8784 PPK is the fallback. Shipping: IOS XE 26.1+, PAN-OS 11.2+, FortiOS 7.6.1+, strongSwan 6.0+; ASA 9.25 / FTD 10.5 on roadmap. Other platforms (Check Point, Sophos): see their own skills.
+As of 2026-12, hybrid IKEv2 uses RFC 9370 additional key exchanges carried in RFC 9242 IKE_INTERMEDIATE, with ML-KEM transform IDs 35/36/37 defined in draft-ietf-ipsecme-ikev2-mlkem-09 (in the RFC Editor queue, not yet an RFC); RFC 8784 PPK is the fallback. Shipping: IOS XE 26.1+, PAN-OS 11.2+, FortiOS 7.6.1+, strongSwan 6.0+, libreswan 5.4+ (ML-KEM-768); ASA 9.25 / FTD 10.5 on roadmap. Other platforms (Check Point, Sophos): see their own skills.
 
 - Always keep a classical group in IKE_SA_INIT and add ML-KEM as ADDKE1 (hybrid); never put ML-KEM-768/1024 alone in IKE_SA_INIT over UDP, because IKE_SA_INIT cannot be fragmented.
 - Always enable IKE fragmentation and match every ADDKE round in order on both peers for IKE and Child SA proposals; mismatches often fail only at rekey.

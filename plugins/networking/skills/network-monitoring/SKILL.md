@@ -42,6 +42,10 @@ This skill covers all network monitoring and observability technologies, providi
 
 5. **Qualify** -- State assumptions about scale, network architecture, and operational maturity
 
+## Current Releases (as of December 2026)
+
+SolarWinds Platform and NPM 2026.4.1; LibreNMS 26.12.2; PRTG 26.4.126 (stable channel); ThousandEyes and Kentik are SaaS (Kentik API v6; v5 is deprecated). Check the technology skill before quoting details.
+
 ## Monitoring Paradigms
 
 ### 1. SNMP Polling (Device Health)
@@ -129,30 +133,30 @@ Adapted from Google's SRE golden signals:
 ### SolarWinds NPM
 **Type:** On-premises enterprise NMS
 **Strengths:** Comprehensive SNMP monitoring, SQL-backed, NetPath, PerfStack correlation, large module ecosystem
-**Considerations:** High cost (per-module licensing), Windows/IIS/SQL dependency, complex deployment
+**Considerations:** Commercial licensing (standalone modules, or SolarWinds Observability Self-Hosted tiers, formerly Hybrid Cloud Observability), Windows/IIS/SQL Server dependency, complex deployment
 **Best for:** Mid-to-large enterprises with on-premises infrastructure and dedicated monitoring teams
 
 ### ThousandEyes
 **Type:** SaaS synthetic monitoring + internet intelligence
 **Strengths:** Global cloud agent network, path visualization, Internet Insights outage detection, Cisco SD-WAN integration
-**Considerations:** High cost (consumption-based), no SNMP/device monitoring, focused on connectivity and SaaS
+**Considerations:** Commercial subscription, not a replacement for a device-monitoring NMS, focused on connectivity and SaaS
 **Best for:** Organizations relying on SaaS/cloud apps, multi-ISP environments, Cisco SD-WAN shops
 
 ### Kentik
-**Type:** SaaS flow analytics + BGP + synthetic
-**Strengths:** Massive-scale flow analytics, BGP monitoring, DDoS detection, AI insights, natural language queries
-**Considerations:** High cost (enterprise pricing), flow-centric (limited SNMP), focused on traffic analysis
+**Type:** SaaS flow analytics + BGP + synthetic + NMS
+**Strengths:** Large-scale flow analytics, BGP monitoring, DDoS detection, AI Advisor natural-language assistant, SNMP-based Kentik NMS
+**Considerations:** Commercial SaaS, strongest in traffic analysis
 **Best for:** Service providers, large enterprises with heavy traffic analysis needs, DDoS-sensitive environments
 
 ### LibreNMS
 **Type:** Open-source self-hosted NMS
-**Strengths:** Free, 10,000+ device definitions, auto-discovery, Oxidized config backup, Grafana integration, distributed polling
-**Considerations:** Self-managed (hosting, updates, scaling), community support, no commercial SLA without third-party
+**Strengths:** Free, 800+ OS definitions, auto-discovery, Oxidized config backup, Grafana integration, distributed polling
+**Considerations:** Self-managed (hosting, updates, scaling), community-maintained
 **Best for:** Budget-conscious organizations, homelab to mid-enterprise, teams comfortable with self-hosted open source
 
 ### PRTG
-**Type:** On-premises + SaaS NMS (sensor-based licensing)
-**Strengths:** Free 100-sensor tier, auto-discovery, visual maps, easy setup, sensor-based pricing is predictable
+**Type:** On-premises + Hosted Monitor (SaaS) NMS (subscription by sensor count)
+**Strengths:** Free 100-sensor edition, auto-discovery, visual maps, easy setup, built-in failover cluster (on-premises)
 **Considerations:** Windows-based (on-premises), sensor count can grow quickly, limited flow analytics
 **Best for:** SMB to mid-market, organizations wanting quick deployment with predictable costs
 
@@ -194,7 +198,7 @@ Adapted from Google's SRE golden signals:
 |---|---|
 | SolarWinds, NPM, Orion, NetPath, PerfStack, NTA, SAM | the `solarwinds-npm` skill |
 | ThousandEyes, path visualization, Internet Insights, Cloud Agent, synthetic test | the `thousandeyes` skill |
-| Kentik, flow analytics, BGP monitoring, DDoS detection, AI insights | the `kentik` skill |
+| Kentik, flow analytics, BGP monitoring, DDoS detection, Kentik NMS, AI Advisor | the `kentik` skill |
 | LibreNMS, Oxidized, auto-discovery, open-source NMS, distributed polling | the `librenms` skill |
 | PRTG, sensor, Paessler, PRTG Hosted Monitor, remote probe | the `prtg` skill |
 
@@ -203,7 +207,7 @@ This is a cross-vendor routing skill: it has no single vendor. Cite each product
 
 ## Post-Quantum Cryptography (PQC)
 
-As of 2026-12, none of the NMS platforms covered here (SolarWinds NPM, ThousandEyes, Kentik, LibreNMS, PRTG) document PQC. Their quantum exposure is the TLS of web consoles, APIs and agent/probe links, decided by the OS/web server or the SaaS front end. SNMPv3 USM (HMAC + AES with shared secrets) uses no public-key crypto.
+As of 2026-12, ThousandEyes announces hybrid post-quantum cipher suites rolling out from January 2027 (general availability targeted June 1, 2027); no PQC statement was found for SolarWinds NPM, Kentik, LibreNMS or PRTG. Their quantum exposure is the TLS of web consoles, APIs and agent/probe links, decided by the OS/web server or the SaaS front end. SNMPv3 USM (HMAC + AES with shared secrets) uses no public-key crypto.
 
 - **Always prioritise TLS links that carry credentials or topology over untrusted networks** (remote probes and pollers, cloud collectors, APIs). They are harvest-now-decrypt-later exposed; front on-prem consoles with a PQC-capable reverse proxy where the platform cannot negotiate ML-KEM.
 - **Always use SNMPv3 authPriv with AES.** Never send v1/v2c communities over untrusted paths. Flow export (NetFlow/IPFIX/sFlow) is unencrypted, so keep it on private paths or inside tunnels.

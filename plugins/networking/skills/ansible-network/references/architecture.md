@@ -168,7 +168,7 @@ eAPI returns native JSON, making it the preferred connection:
 ansible_connection: httpapi
 ansible_network_os: arista.eos.eos
 ansible_httpapi_use_ssl: true
-ansible_httpapi_validate_certs: false
+ansible_httpapi_validate_certs: true
 ```
 
 eAPI must be enabled:
@@ -181,7 +181,7 @@ management api http-commands
 
 ### junipernetworks.junos (Junos)
 
-**Connection:** `netconf` (exclusively for configuration modules)
+**Connection:** `netconf` (configuration modules). Not part of the Ansible package from version 14: install with `ansible-galaxy collection install junipernetworks.junos`. The source now lives in `github.com/Juniper/ansible-junos-stdlib`, which also publishes `juniper.device`.
 
 Junos is unique in that nearly all automation uses NETCONF:
 ```yaml
@@ -276,7 +276,7 @@ ip vrf {{ vrf.name }}
 **Per-run backup (Ansible ios_config):**
 ```yaml
 - cisco.ios.ios_config:
-    backup: yes
+    backup: true
     backup_options:
       filename: "{{ inventory_hostname }}_{{ '%Y%m%d_%H%M' | strftime }}.cfg"
       dir_path: "/backups/"

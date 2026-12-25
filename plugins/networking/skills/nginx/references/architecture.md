@@ -77,13 +77,12 @@ NGINX Plus adds a real-time API that exposes and modifies internal state:
 - Add/remove upstream servers dynamically
 - Modify server parameters (weight, max_conns, down)
 - Drain servers gracefully
-- Changes persist until next reload (not saved to config file)
+- Changes are not written to the config file; use the `state` directive to keep dynamically managed servers across reloads
 
 ### Active Health Check Architecture
 
 NGINX Plus health checks run inside the worker processes:
-- Each worker independently probes upstream servers
-- Health state stored in shared memory zone (consistent across workers)
+- Health state is kept in the upstream shared memory zone (consistent across workers)
 - Probe runs on configurable interval regardless of client traffic
 - Server marked down after `fails` consecutive failures
 - Server marked up after `passes` consecutive successes
@@ -110,7 +109,7 @@ location / {
 
 ### Session Persistence Architecture
 
-NGINX Plus session persistence is implemented in the upstream module:
+Session persistence (`sticky`) is implemented in the upstream module, in open source since 1.29.6 and in NGINX Plus:
 
 **Cookie Insert** (`sticky cookie`):
 1. First request from client: no session cookie present
@@ -171,7 +170,7 @@ NGINX Plus provides an in-memory key-value store:
 - Custom error pages
 - Per-route health checks
 - Rate limiting per route
-- WAF integration (App Protect)
+- WAF integration (F5 WAF for NGINX)
 
 **VirtualServerRoute CRD**: Delegated routing for multi-team ownership of paths under a single hostname.
 
@@ -185,14 +184,9 @@ NGINX Ingress Controller configuration comes from multiple sources (in priority 
 3. **ConfigMap**: Global default configuration
 4. **Command-line arguments**: Controller startup options
 
-### Current Stable Version (5.x)
+### Current Version (December 2026)
 
-NGINX Ingress Controller 5.x features:
-- IPv6 support for VirtualServer/VirtualServerRoute CRDs
-- Overwriting default client proxy headers in VirtualServer
-- WAF (NGINX App Protect) integration
-- mTLS and JWT/OIDC auth with NGINX Plus
-- Gateway API support (evolving)
+NGINX Ingress Controller 5.8.2 is the newest Continuous Release; a separate LTS line is published for NGINX Plus users ([changelog](https://docs.nginx.com/nginx-ingress-controller/changelog/), [LTS changelog](https://docs.nginx.com/nginx-ingress-controller/lts/changelog/)). The 5.8 line is tested on Kubernetes 1.30-1.37. It supports F5 WAF for NGINX and, with NGINX Plus, JWT/OIDC authentication. For the Gateway API use NGINX Gateway Fabric.
 
 ## Performance Characteristics
 

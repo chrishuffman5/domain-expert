@@ -22,7 +22,7 @@ This skill covers all routing and switching technologies, providing cross-platfo
 - "Configure BGP EVPN on a Nexus 9000" --> the `cisco-nxos` skill
 - "Catalyst 9300 StackWise configuration" --> the `cisco-ios-xe` skill
 - "Arista MLAG with VXLAN setup" --> the `arista-eos` skill
-- "IOS-XE 17.12 upgrade procedure" --> the `cisco-ios-xe` skill's `references/versions/17.12.md`
+- "IOS-XE 17.18 upgrade procedure" --> the `cisco-ios-xe` skill's `references/versions/17.18.md`
 - "NX-OS vPC fabric peering" --> the `cisco-nxos` skill
 
 ## How to Approach Tasks
@@ -44,12 +44,24 @@ This skill covers all routing and switching technologies, providing cross-platfo
 
 ## Platform Comparison
 
+### Current Releases (as of December 2026)
+
+| Platform | Newest | Recommended or long-lived release |
+|---|---|---|
+| Cisco IOS-XE | 26.2.1 | Catalyst 9200-9600: 17.18.4 and 17.15.6 |
+| Cisco NX-OS | 10.7(1)F | Nexus 9000: 10.6(4)M or 10.5(6)M for hardware that runs them |
+| Arista EOS | 4.37.1F | Fixed maintenance releases: see the `arista-eos` skill's security advisory table |
+| Juniper Junos | 26.2R1 | Check Juniper's suggested releases |
+| Aruba AOS-CX | 10.19 (LSR) | Check the release notes per switch platform |
+
+Newest is not the same as recommended. Confirm the build in the technology skill before quoting it.
+
 ### When to Use Each Platform
 
 | Platform | Best For | Key Strengths |
 |---|---|---|
 | **Cisco IOS-XE** | Campus networks, branch/WAN, SD-Access | Broadest campus portfolio, Catalyst Center, Wi-Fi integration, StackWise |
-| **Cisco NX-OS** | Data center spine-leaf, VXLAN/EVPN fabrics | vPC, VXLAN/EVPN maturity, Nexus Dashboard, ACI option |
+| **Cisco NX-OS** | Data center spine-leaf, VXLAN/EVPN fabrics | vPC, VXLAN/EVPN, Nexus Dashboard, ACI option |
 | **Arista EOS** | Data center fabrics, cloud-scale, hyperscaler | Sysdb resilience, CloudVision, AVD automation, eAPI programmability |
 
 ### CLI Differences
@@ -61,15 +73,15 @@ This skill covers all routing and switching technologies, providing cross-platfo
 | Checkpoint/rollback | `configure replace` | `checkpoint` / `rollback` | `configure checkpoint` |
 | API | RESTCONF/NETCONF | NX-API | eAPI (JSON-RPC) |
 | Telemetry | gNMI/MDT | gRPC/gNMI | gNMI + Sysdb |
-| Management platform | Catalyst Center | Nexus Dashboard (NDFC) | CloudVision (CVP/CVaaS) |
+| Management platform | Catalyst Center | Nexus Dashboard 4.x (formerly NDFC, NDI, NDO) | CloudVision (CVP/CVaaS) |
 
 ### Routing Protocol Support
 
 All three platforms support BGP, OSPF, IS-IS, EIGRP (Cisco only), static routing, PBR, and VRF. Key differences:
 
 - **EIGRP**: Cisco-only (IOS-XE and NX-OS). Not available on Arista EOS.
-- **EVPN-VXLAN**: All three support it. NX-OS and EOS are most mature for DC fabrics. IOS-XE added campus EVPN in 17.12+.
-- **Segment Routing**: IOS-XE and NX-OS support SR-MPLS and SRv6. EOS supports SR-MPLS.
+- **EVPN-VXLAN**: All three support it. NX-OS and EOS are the usual DC fabric choices; IOS-XE supports campus EVPN on Catalyst 9000 (check licence tier).
+- **Segment Routing**: SR-MPLS and SRv6 support varies by platform, release and licence; confirm in the vendor's feature matrix.
 - **BFD**: All three support hardware-offloaded BFD for sub-second failover.
 
 ## Architecture Selection
@@ -81,7 +93,7 @@ All three platforms support BGP, OSPF, IS-IS, EIGRP (Cisco only), static routing
 | Collapsed core | <500 endpoints | IOS-XE (Cat 9300/9500) | Two switches, L3 at core, simple STP domain |
 | Three-tier | 500-10K endpoints | IOS-XE (Cat 9200/9300/9400/9500) | Core + distribution + access, STP bounded at distribution |
 | SD-Access fabric | Any scale | IOS-XE + Catalyst Center | LISP/VXLAN overlay, SGT policy, automated provisioning |
-| Arista campus | Any scale | EOS (720XP, 756) | BGP-based campus, CloudVision managed |
+| Arista campus | Any scale | EOS (720XP) | BGP-based campus, CloudVision managed |
 
 ### Data Center Networks
 
@@ -116,13 +128,14 @@ All three platforms support BGP, OSPF, IS-IS, EIGRP (Cisco only), static routing
 | Request Pattern | Route To |
 |---|---|
 | Cisco IOS-XE, Catalyst switches, ISR/ASR routers, SD-Access, Catalyst Center | the `cisco-ios-xe` skill |
-| IOS-XE 17.12 LTS specifics | the `cisco-ios-xe` skill's `references/versions/17.12.md` |
-| IOS-XE 17.18 current release specifics | the `cisco-ios-xe` skill's `references/versions/17.18.md` |
+| IOS-XE version specifics | the `cisco-ios-xe` skill's `references/versions/`: `26.2.md` (newest), `26.1.md`, `17.18.md`, `17.15.md`, `17.12.md` (no more maintenance rebuilds) |
 | Cisco NX-OS, Nexus switches, vPC, DC VXLAN/EVPN, Nexus Dashboard | the `cisco-nxos` skill |
-| NX-OS 10.5 maintenance release specifics | the `cisco-nxos` skill's `references/versions/10.5.md` |
-| NX-OS 10.6 feature release specifics | the `cisco-nxos` skill's `references/versions/10.6.md` |
+| NX-OS version specifics | the `cisco-nxos` skill's `references/versions/`: `10.7.md`, `10.6.md`, `10.5.md`, `10.4.md` |
 | Arista EOS, eAPI, CloudVision, AVD, MLAG | the `arista-eos` skill |
-| EOS 4.35 current train specifics | the `arista-eos` skill's `references/versions/4.35.md` |
+| EOS version specifics | the `arista-eos` skill's `references/versions/`: `4.37.md` (newest), `4.36.md`, `4.35.md`, `4.34.md`, `4.33.md`, `4.32.md` |
+| Juniper Junos, EX/QFX/MX | the `juniper-junos` skill (`references/versions/`: `26.2.md`, `25.4.md`, `25.2.md`, `24.4.md`) |
+| Aruba AOS-CX switches | the `aruba-aoscx` skill (`references/versions/`: `10.19.md`, `10.15.md`) |
+| Meraki MS switches, MX | the `meraki` skill |
 
 ## Common Pitfalls
 
@@ -144,7 +157,7 @@ Routing and switching data planes and routing-protocol authentication (OSPF/IS-I
 - Always verify each platform's actual handshake after upgrades and never pin classical-only SSH/TLS algorithm lists.
 - Prefer MACsec with 256-bit ciphers and static CAKs for link encryption, and hybrid ML-KEM or RFC 8784 PPK for IPsec.
 
-Platform status lives in the `cisco-ios-xe` (IKEv2 ML-KEM in 26.1+), `cisco-nxos`, `juniper-junos` (PPK/QKD on SRX), `arista-eos`, `aruba-aoscx`, `sonic` and `dent` skills; IPsec design is in the `ipsec` skill.
+Platform status lives in the `cisco-ios-xe` (IKEv2 ML-KEM in 26.1+ on Cisco 8000 Series Secure Routers; MACsec PQC in 26.2.1 on Catalyst 9300), `cisco-nxos` (PQ SSH in 10.7(1)F), `juniper-junos` (PPK/QKD on SRX), `arista-eos`, `aruba-aoscx`, `sonic` and `dent` skills; IPsec design is in the `ipsec` skill.
 
 ## Reference Files
 

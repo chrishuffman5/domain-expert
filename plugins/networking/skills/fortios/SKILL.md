@@ -6,9 +6,15 @@ license: MIT
 
 # FortiOS
 
-This skill covers Fortinet FortiOS across all supported versions (7.2 through 7.6). Areas of expertise include:
+This skill covers Fortinet FortiOS, focused on the 7.4, 7.6 and 8.0 release branches.
 
-- FortiASIC hardware acceleration (NP7, SP5/SoC5)
+**Latest releases (as of December 2026):** 8.0.3 (newest), 7.6.9 and 7.4.14. Newest is not the same as recommended: before choosing a build, check its maturity level (Feature or Mature), its release notes, and the lifecycle dates on `support.fortinet.com`. 7.2 and earlier are legacy branches.
+
+**SSL VPN:** tunnel mode is removed from 7.6.3 onward (including 8.0); use IPsec VPN or ZTNA. Web mode continues as **Agentless VPN** and is not available on some models.
+
+Areas of expertise include:
+
+- FortiASIC hardware acceleration (NP7, NP7Lite on SoC5/SP5)
 - Packet flow architecture (fast path NP-offloaded vs. software path)
 - Flow-based vs. proxy-based UTM inspection (per-policy selection)
 - Virtual Domains (VDOMs) and multi-tenancy
@@ -46,12 +52,12 @@ When a question is version-specific, consult the matching `references/versions/`
 
 ### FortiASIC Hardware Acceleration
 FortiGate platforms use purpose-built ASICs for high-performance processing:
-- **NP7**: Network processor for L3/L4 forwarding, NAT, IPsec, QoS. Up to 200 Gbps. Hardware session table.
-- **SP5/SoC5**: Content processor for L7 inspection -- SSL/TLS, pattern matching (IPS), AV, application ID.
+- **NP7**: Network processor for L3/L4 forwarding, NAT, IPsec, VXLAN, DoS protection. Up to 200 Gbps. Hardware session table.
+- **SoC5 (SP5)**: System-on-chip used in smaller models; includes **NP7Lite** (up to 40 Gbps, no Hyperscale, no fragment reassembly).
 - **Fast Path**: After CPU establishes a session, NP handles all subsequent packets at hardware speed.
 
 **NP offloading restrictions** (sessions that cannot be hardware-accelerated):
-- Proxy-based inspection traffic
+- Proxy-based inspection traffic (flow-based sessions need NTurbo support to be offloaded)
 - Sessions using session helpers/ALGs (FTP, DNS, SIP, H.323, PPTP)
 - PPPoE interfaces
 - Software-switch traffic (unless `intra-switch-policy = explicit`)
@@ -105,7 +111,7 @@ SD-WAN is built into FortiOS (no separate license):
 - **SD-WAN Zones**: Virtual zones used in firewall policies
 - **Members**: Physical or VPN interfaces included in SD-WAN
 - **Performance SLA (Health Checks)**: Monitors per link (ping, http, dns, tcp-echo, twamp)
-- **SD-WAN Rules**: Traffic steering strategies (manual, best-quality, lowest-cost, maximize-bandwidth)
+- **SD-WAN Rules**: CLI `mode` is `auto`, `manual`, `priority` (Best Quality) or `sla` (Lowest Cost); spread sessions with `set load-balance enable` (7.4.1+)
 - **ADVPN**: Hub-spoke IPsec with dynamic spoke-to-spoke shortcuts
 
 Key commands:
@@ -166,7 +172,11 @@ Zero Trust Network Access replaces broad VPN with per-application access:
 
 7. **Phase2 selector mismatch in VPN**: IKE negotiates but traffic never flows. Verify local/remote subnet selectors match on both sides.
 
-8. **Firmware version selection**: Community guidance often recommends specific patch builds (e.g., 7.4.11+). Check the Fortinet community and release notes, not just the latest available build.
+8. **Firmware version selection**: Do not pick a build only because it is the newest. Check its maturity level, release notes (known issues, special notices) and lifecycle dates.
+
+9. **SSL VPN tunnel mode on upgrade**: Upgrading to 7.6.3 or later does not carry over tunnel-mode or SSL VPN client configuration, including the related firewall policies. Migrate to IPsec before upgrading.
+
+10. **2 GB RAM models**: In 8.0 they no longer support most proxy-related features, Security Rating or Security Fabric topology.
 
 ## Official Vendor Sources
 Cite and fetch only these domains for FortiOS (FortiGate); anything else needs owner vetting.
@@ -189,12 +199,13 @@ Read `references/encryption.md` for storage and transport encryption, PQ status,
 
 | Version | Reference | What's version-specific |
 |---|---|---|
-| 7.4 | `references/versions/7.4.md` | Hybrid Mesh Firewall, ZTNA enhancements, Multi-Instance 3100, OT/ICS security |
-| 7.6 | `references/versions/7.6.md` | FortiAI, 20+ SD-WAN features, ADVPN 2.0, ZTNA UDP/QUIC, PQC (IPsec ML-KEM 7.6.1, TLS inspection/agentless VPN 7.6.5), Wi-Fi 7 MLO |
+| 7.4 | `references/versions/7.4.md` | Hybrid Mesh Firewall, ZTNA policy types, OT/ICS security |
+| 7.6 | `references/versions/7.6.md` | FortiAI, SSL VPN tunnel mode removal (7.6.3), ZTNA UDP/QUIC, PQC (IPsec ML-KEM 7.6.1, TLS inspection/agentless VPN 7.6.5), Wi-Fi 7 MLO |
+| 8.0 | `references/versions/8.0.md` | Newest branch: ML-DSA/SLH-DSA for IKEv2, SD-WAN volume quotas, 2 GB model restrictions |
 
 ## Reference Files
 
-- `references/architecture.md` -- FortiASIC (NP7, SP5), packet flow, VDOMs, Security Fabric, HA (FGCP/FGSP), VXLAN, SD-WAN architecture. Read for "how does X work" questions.
+- `references/architecture.md` -- FortiASIC (NP7, NP7Lite/SoC5), packet flow, VDOMs, Security Fabric, HA (FGCP/FGSP), VXLAN, SD-WAN architecture. Read for "how does X work" questions.
 - `references/diagnostics.md` -- diagnose commands, debug flow, session table, sniffer, routing, VPN, HA, NP offload, SD-WAN health checks. Read when troubleshooting.
 - `references/best-practices.md` -- Policy design, SSL inspection, firmware lifecycle, HA deployment, logging, FortiManager ADOM design, performance tuning, security hardening. Read for design and operations.
 - `references/encryption.md` -- Storage/transport encryption baseline, PQ status, actions, sources.

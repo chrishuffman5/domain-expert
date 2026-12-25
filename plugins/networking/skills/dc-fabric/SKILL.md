@@ -43,11 +43,23 @@ This skill covers data center fabric technologies, providing deep expertise in s
 
 ## Platform Comparison
 
+### Current Releases (as of December 2026)
+
+| Platform | Newest | Recommended and notes |
+|---|---|---|
+| Cisco ACI (APIC) | 6.3(1f) | 6.1(6i); 6.0(9e) for the 6.0 train |
+| Cisco NX-OS | 10.7(1)F | 10.6(4)M or 10.5(6)M for hardware that runs them |
+| VMware NSX | 9.1.2.0 (in VCF 9.1.2) | 4.2.5 is the newest 4.x (bug fixes only) |
+| Arista EOS | 4.37.1F | Check the security advisory's fixed releases |
+| SONiC | 202605 (newest with release notes) | |
+| DENT | 3.2 (2023) | |
+| Containerlab | 0.83.0 | |
+
 ### When to Use Each Platform
 
 | Platform | Best For | Key Strengths |
 |---|---|---|
-| **Cisco ACI** | Large enterprise/SP DCs, Cisco-heavy environments | Policy model (EPG/contract), APIC automation, multi-site NDO, Cloud ACI |
+| **Cisco ACI** | Large enterprise/SP DCs, Cisco-heavy environments | Policy model (EPG/contract), APIC automation, Multi-Site with Nexus Dashboard Orchestration |
 | **VMware NSX** | vSphere-centric DCs, micro-segmentation priority | DFW kernel-level firewall, T0/T1 logical routing, VCF integration |
 | **Open EVPN (NX-OS/EOS)** | Multi-vendor fabrics, maximum flexibility | Standards-based, no controller lock-in, CLI/API driven |
 
@@ -60,7 +72,7 @@ This skill covers data center fabric technologies, providing deep expertise in s
 | **Control plane** | OpFlex (declarative) | NSX Manager (policy API) | BGP EVPN (RFC 7432) |
 | **Policy model** | Tenant/VRF/BD/EPG/Contract | T0/T1/Segment/DFW Groups | VRF/VNI/ACL (manual) |
 | **Micro-segmentation** | EPG contracts (whitelist) | DFW rules (kernel-level) | ACLs on leaf (limited) |
-| **Multi-site** | NDO (Multi-Pod/Multi-Site) | Federation (Global Manager) | BGW with EVPN re-origination |
+| **Multi-site** | Multi-Pod (one APIC cluster) or Multi-Site (Nexus Dashboard Orchestration, formerly NDO) | Federation (Global Manager) | BGW with EVPN re-origination |
 | **Underlay** | IS-IS (auto-provisioned) | Physical network (independent) | eBGP or OSPF/IS-IS (manual) |
 | **Hardware lock-in** | Nexus 9000 only | Any x86 hypervisor host | Multi-vendor (Cisco, Arista, etc.) |
 
@@ -104,7 +116,7 @@ Ratio: 1200:600 = 2:1 (acceptable for most workloads)
 ### MTU Considerations
 
 VXLAN adds 50 bytes of overhead. All fabric links (leaf-to-spine, spine-to-spine) must support jumbo frames:
-- Minimum fabric MTU: 9214 bytes
+- Set jumbo frames (commonly 9214-9216 bytes) on fabric links; the hard floor is the workload MTU plus encapsulation overhead
 - ACI: Fabric MTU auto-configured by APIC
 - NSX: Physical underlay MTU must be set manually on physical switches
 - Open EVPN: Set MTU on all fabric interfaces manually
@@ -124,21 +136,20 @@ VXLAN adds 50 bytes of overhead. All fabric links (leaf-to-spine, spine-to-spine
 
 | Request Pattern | Route To |
 |---|---|
-| Cisco ACI, APIC, EPG, contracts, OpFlex, policy model | the `cisco-aci` skill |
-| ACI 6.1, ESG, endpoint security groups | the `cisco-aci` skill's `references/versions/6.1.md` |
-| VMware NSX, DFW, T0/T1, Geneve, NSX Manager | the `vmware-nsx` skill |
-| NSX 4.2, vDefend, TEP HA, VCF integration | the `vmware-nsx` skill's `references/versions/4.2.md` |
+| Cisco ACI, APIC, EPG, contracts, ESG, OpFlex, policy model | the `cisco-aci` skill (`references/versions/`: `6.3.md`, `6.2.md`, `6.1.md`, `6.0.md`) |
+| VMware NSX, DFW, vDefend, T0/T1, Geneve, NSX Manager, VCF | the `vmware-nsx` skill (`references/versions/`: `9.1.md`, `9.0.md`, `4.2.md`) |
 | SONiC, SAI, SwSS, syncd, ConfigDB, whitebox switch, DASH | the `sonic` skill |
 | Containerlab, clab, network lab, container topology, vrnetlab | the `containerlab` skill |
 | DENT, DentOS, switchdev, enterprise edge NOS, Just Walk Out | the `dent` skill |
 | Open EVPN on NX-OS, Nexus standalone | the `cisco-nxos` skill |
 | Open EVPN on Arista EOS, CloudVision | the `arista-eos` skill |
+| Juniper QFX fabrics, Apstra Data Center Director (HPE) | the `juniper-junos` skill |
 
 ## Common Pitfalls
 
 1. **Choosing fabric technology before defining requirements** -- ACI, NSX, and open EVPN solve different problems. Define segmentation, automation, multi-site, and operational maturity requirements before selecting a platform.
 
-2. **Ignoring underlay MTU** -- VXLAN/Geneve overhead causes silent packet drops if fabric MTU is not set to 9214+. This is the most common Day-1 fabric issue.
+2. **Ignoring underlay MTU** -- VXLAN/Geneve overhead causes silent packet drops if the fabric MTU does not cover workload MTU plus encapsulation; set jumbo frames. This is the most common Day-1 fabric issue.
 
 3. **Over-engineering multi-site** -- Stretched L2 across data centers should be a deliberate architectural decision, not a convenience shortcut. L3 DCI with independent failure domains is almost always more resilient.
 
@@ -155,8 +166,8 @@ This is a cross-vendor routing skill: it has no single vendor. Cite each product
 
 VXLAN/EVPN overlays are unencrypted and fabric routing authentication is symmetric, so quantum risk in a DC fabric sits in controller and management channels (APIC, NSX Manager, Nexus Dashboard, Apstra and CloudVision HTTPS/API, SSH, gNMI) and in DCI encryption.
 
-- Always encrypt DCI and multi-site paths: MACsec or CloudSec with 256-bit keys, or IPsec with hybrid ML-KEM or RFC 8784 PPK on a PQ-capable edge.
-- Always verify controller handshakes from a client (`openssl s_client -groups X25519MLKEM768`) after upgrades. Cisco's roadmap lists ACI SSH and HTTPS/API TLS, plus NX-OS SSH and MACsec, "by 2026 Dec".
+- Always encrypt DCI and multi-site paths: MACsec with 256-bit keys (ACI CloudSec is deprecated from 6.0(6)), or IPsec with hybrid ML-KEM or RFC 8784 PPK on a PQ-capable edge.
+- Always verify controller handshakes from a client (`openssl s_client -groups X25519MLKEM768`) after upgrades. Cisco's roadmap lists ACI SSH and HTTPS/API TLS, plus NX-OS MACsec, "by 2026 Dec"; NX-OS 10.7(1)F adds post-quantum SSH key exchange.
 - Never pin classical-only TLS/SSH algorithm lists on controllers or switches, because that blocks hybrids as vendors ship them.
 
 See the `cisco-aci`, `cisco-nxos`, `arista-eos`, `juniper-junos` and `sonic` skills for platform status, and the `ipsec` skill for PQ IPsec design.

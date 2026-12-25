@@ -11,7 +11,7 @@ In-memory centralized key-value store -- the authoritative source of all switch 
 
 100+ independent agents (Bgp, Ospf, Isis, Stp, Mlag, Vxlanctl, etc.) as separate Linux processes. ProcMgr monitors health and enforces restart policies.
 
-ISSU: new agent binary staged, old stopped (Sysdb retains state), new starts and resumes. MLAG ISSU: one peer upgrades while other forwards, then swap.
+Agent restart: the agent stops, Sysdb retains state, the new process reads it and resumes. For MLAG pairs, upgrade one peer while the other forwards, then swap.
 
 ## eAPI (JSON-RPC 2.0)
 
@@ -72,4 +72,4 @@ High-performance event-driven API (C++/Python) for custom agents that interact w
 
 ## On-Box Linux
 
-Unmodified Linux kernel (AlmaLinux base). Direct bash access, tcpdump, Python 3, standard GNU tools. Custom daemons and containers supported (EOS 4.28+).
+Linux kernel with direct bash access, tcpdump, Python 3 and standard GNU tools. Custom daemons and containers are supported.

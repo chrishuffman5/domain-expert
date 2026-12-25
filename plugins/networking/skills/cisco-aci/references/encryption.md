@@ -16,7 +16,7 @@
 - **SSH** to APIC and switches (including `rescue-user`): SSHv2 on the FIPS module; settings in the same Management Access policy (`commSsh`).
 - **SNMP**: SNMPv3 on the FIPS module; never use v1/v2c communities on untrusted networks.
 - **Fabric infra** (APIC to leaf/spine, OpFlex to hypervisors): runs over the internal infra VLAN with device certificates; encryption details were not fetched this pass.
-- **Inter-site / ISN**: not encrypted by default; CloudSec (Multi-Site) or MACsec on links where supported.
+- **Inter-site / ISN**: not encrypted by default; use MACsec or an encrypted underlay. CloudSec is deprecated from 6.0(6).
 - **Automation clients** (Cobra, Ansible `cisco.aci`, Terraform `aci`, NDO): negotiate with the APIC HTTPS endpoint using their own TLS stack.
 
 ## Post-quantum status
@@ -31,7 +31,7 @@
 2. Replace the default self-signed APIC certificate with an enterprise-CA certificate (RSA 3072+ or ECDSA P-384) and a short lifetime.
 3. Set the global AES encryption passphrase before taking configuration exports, and store exports on encrypted, access-controlled targets.
 4. Restrict OOB management and `rescue-user` SSH to a management network or PQ-capable jump host until APIC ships PQ key exchange.
-5. Encrypt inter-site links (CloudSec/MACsec) and test APIC handshakes after each upgrade (`openssl s_client -groups X25519MLKEM768`, `ssh -vv`).
+5. Encrypt inter-site links (MACsec or IPsec) and test APIC handshakes after each upgrade (`openssl s_client -groups X25519MLKEM768`, `ssh -vv`).
 
 ## Verification gaps
 

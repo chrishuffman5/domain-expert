@@ -6,7 +6,31 @@ license: MIT
 
 # Cisco Meraki
 
-This skill covers Cisco Meraki cloud-managed networking across all product families. Areas of expertise include:
+This skill covers Cisco Meraki cloud-managed networking across all product families.
+
+## Current Releases (as of December 2026)
+
+| Item | Current | Source |
+|---|---|---|
+| Dashboard API | v1; OpenAPI spec release 1.77.0 (2 December 2026) | https://github.com/meraki/openapi |
+| Python SDK `meraki` | 4.7.0 stable on PyPI, Python 3.11+; 4.8.0 betas tagged | https://github.com/meraki/dashboard-api-python/tags |
+| MR firmware | Recommended Release MR 32.2.6 (default for new networks); Generally Available (newest) MR 33.1.4 | https://documentation.meraki.com/Wireless/Product_Information/Compatibility_and_Firmware/MR_Firmware_Release_Status_and_Nomenclature |
+| MX firmware | The API documents MX 26.2 features (such as eBGP options). Read the recommended build from Organization > Firmware Upgrades | https://github.com/meraki/openapi |
+
+Always name the recommended release separately from the newest one. Never assume a model can run the latest train:
+
+| Models | Firmware ceiling |
+|---|---|
+| MX64(W), MX65(W), MX84, MX100, vMX100 | MX 18.1 |
+| Z3, Z3C | MX 19.2 |
+| MS22, MS42, MS320 | MS 17.2.2 |
+| MS220 / MS420 | MS 16.9 / MS 15.23 |
+| MR42, MR52, MR53, MR84, MR30H, MR33, MR74, MR42E, MR53E, MR20, MR70 | MR 30 |
+| MR45, MR55 | MR 31 |
+
+Full list: https://documentation.meraki.com/Platform_Management/Product_Information/Compatibility_and_Firmware/Firmware_Upgrades/Product_Firmware_Version_Restrictions
+
+Areas of expertise include:
 
 - Meraki Dashboard (SaaS management plane) and organizational hierarchy
 - MX security and SD-WAN appliances (firewall, AutoVPN, IDS/IPS, content filtering)
@@ -16,7 +40,8 @@ This skill covers Cisco Meraki cloud-managed networking across all product famil
 - Action Batches for bulk API operations
 - Webhooks for real-time event notification
 - MT IoT sensors and MV smart cameras
-- Licensing models (co-term vs per-device, MX license tiers)
+- Licensing models (subscription, co-term, per-device, MX license tiers)
+- Cloud management of Cisco Catalyst switches and Cisco Wireless (CW) access points
 - Hybrid deployments (Meraki + traditional networking)
 - When to choose Meraki vs traditional (Catalyst, Nexus, Juniper)
 
@@ -46,7 +71,7 @@ Every Meraki device maintains a persistent HTTPS connection to Meraki's cloud in
 - Configuration changes pushed to devices within seconds of Dashboard save
 - If cloud connectivity is lost, devices continue forwarding with last-known configuration
 - Management plane is cloud-dependent; data plane operates independently
-- All management traffic uses TCP 443 (HTTPS) and TCP/UDP 7351
+- Management tunnel: mutual TLS on TCP 443 on newer firmware (Nextunnel); the older tunnel uses UDP 7351 and TCP 7734. Allow what Help > Firewall info lists for the organization
 
 ### Organizational Hierarchy
 
@@ -65,7 +90,7 @@ Organization (company or MSP customer account)
   |- Templates (configuration templates applied to multiple networks)
 ```
 
-- **Organization**: Top-level container. API key scoped to org.
+- **Organization**: Top-level container.
 - **Network**: Logical site. Can be combined (appliance + switch + wireless in one network) or split.
 - **Templates**: Apply consistent configuration across networks (SSIDs, firewall rules, VLANs). Template changes propagate to all bound networks.
 - **Tags**: Label networks and devices for filtering and bulk operations.
@@ -126,6 +151,7 @@ Security & SD-WAN > Site-to-site VPN
 
 - Snort-based engine with Cisco Talos signatures (auto-updated)
 - Modes: Detection (log), Prevention (block), Disabled
+- Rulesets: connectivity, balanced (default), security; custom intrusion policies can be defined per organization
 - Custom allow-lists for false positives
 - **Requires**: Advanced Security or Secure SD-WAN Plus license tier
 
@@ -138,19 +164,24 @@ Security & SD-WAN > Site-to-site VPN
 
 ### MX Models
 
-| Model | Max Users | Stateful Throughput | Use Case |
-|---|---|---|---|
-| MX67/MX68 | 50/300 | 450/750 Mbps | Small branch |
-| MX84 | 500 | 500 Mbps | Mid-size branch |
-| MX95/MX105 | - | 1/3 Gbps | Branch and campus edge |
-| MX250/MX450 | - | 6/10 Gbps | Data center / campus |
-| vMX | - | Varies | AWS, Azure, VMware virtual deployment |
+| Model | Use case | Lifecycle |
+|---|---|---|
+| MX67/MX68 families | Small branch | MX67C and MX68CW reach end of sale 27 November 2026 |
+| MX75, MX85 | Small to mid-size branch | Current |
+| MX95, MX105 | Large branch and campus edge | Current |
+| MX250, MX450 | Data center / campus hub | Current |
+| vMX (S, M, L) | Public and private cloud | Current; vMX100 is capped at MX 18.1 |
+
+- MX64 (support ends 26 July 2027), MX65 (ended 28 May 2026), MX84 (ended 31 October 2026) and MX100 (ends 1 February 2027) are legacy. Never propose them; plan replacement.
+- Cisco 8000 Series Secure Routers can run Meraki (MX) OS; see the ordering guide on documentation.meraki.com.
+- Size from the current MX Sizing Guide with security features enabled, never from stateful firewall throughput alone.
+- EOL dates: https://documentation.meraki.com/Platform_Management/Product_Information/End-of-Life_Notices/Meraki_End-of-Life_(EOL)_Products_and_Dates
 
 ### Non-Meraki VPN Peers
 
 MX supports site-to-site VPN to non-Meraki endpoints:
 - Manual IPsec configuration (IKE version, encryption, DH group, PSK)
-- Supports BGP-over-VPN for dynamic routing (limited BGP features)
+- Route-based peers with BGP are supported from MX 19.1
 - Use case: Connect Meraki branch to traditional HQ firewall (ASA, Palo Alto, FortiGate)
 
 ## MS Managed Switches
@@ -167,7 +198,7 @@ Reusable port configurations applied to switch ports:
 ### Layer 3 Routing
 
 Select MS models support inter-VLAN routing:
-- MS250, MS350, MS355, MS390, MS410, MS425
+- MS250, MS350, MS355, MS390, MS410, MS425 and cloud-managed Catalyst switches
 - Static routes and OSPF (MS390 with firmware 16+)
 - Configure SVIs (Switch Virtual Interfaces) with IP addresses
 - Useful for local routing at branch sites without a dedicated router
@@ -189,7 +220,17 @@ Physical stacking for high availability:
 - RADIUS/MAB/802.1X per-port authentication
 - Adaptive Policy: SGT-like segmentation using group policies (requires MR + MS390)
 
-## MR Wireless Access Points
+### Switch Lifecycle and Catalyst Convergence
+
+- MS120, MS125, MS210, MS225, MS250, MS350 (most variants), MS390, MS410 and MS425 are past end of sale. Never propose them for new designs.
+- Current switch lines include MS130, MS150, MS450 and cloud-managed Cisco Catalyst 9300 (`C9300-M`, and `C9300-M/L` running IOS XE).
+- Catalyst switches under Meraki cloud management run Cisco IOS XE ("CS" firmware), released separately from MS firmware.
+
+## MR and Cisco Wireless Access Points
+
+- Current Cisco Wireless models under Dashboard include the CW916x and CW917x families.
+- MR36 and MR46 (with MR36H, MR44, MR46E) reach end of sale 31 December 2026; MR56 ended sale 7 August 2025.
+- 802.11be is a per-RF-profile setting on Wi-Fi 7 capable APs; confirm the radio generation on each datasheet.
 
 ### SSID Configuration
 
@@ -227,7 +268,9 @@ Remote on-AP packet capture accessible from Dashboard:
 
 ```
 Base URL: https://api.meraki.com/api/v1
-Authentication: X-Cisco-Meraki-API-Key: <api_key>
+Authentication: Authorization: Bearer <api_key>
+                (X-Cisco-Meraki-API-Key: <api_key> is also accepted; OAuth 2.0 for integrations)
+Regional hosts: api.meraki.ca, api.meraki.in, api.meraki.cn, api.gov-meraki.com
 Content-Type: application/json
 ```
 
@@ -243,7 +286,7 @@ Content-Type: application/json
 /networks/{networkId}/appliance/firewall/l3FirewallRules
 /networks/{networkId}/switch/accessPolicies
 /networks/{networkId}/wireless/ssids
-/devices/{serial}/switchPorts
+/devices/{serial}/switch/ports
 ```
 
 ### Common Operations
@@ -275,7 +318,8 @@ GET /organizations/{orgId}/appliance/vpn/statuses
 
 ### Rate Limiting
 
-- Default: 10 API calls per second per organization
+- 10 requests per second per organization, shared by every application using the API (plus a burst of 10 extra in the first second)
+- 100 requests per second per source IP
 - Rate limit response: HTTP 429 with `Retry-After` header
 - Meraki Python SDK handles rate limiting automatically with exponential backoff
 - Use action batches for bulk operations to reduce API call count
@@ -292,7 +336,7 @@ Follow the `rel=next` link until no more pages remain.
 ### Action Batches
 
 Bulk API operations in a single atomic call:
-- Up to 100 actions (synchronous) or 1000 actions (asynchronous)
+- Up to 20 actions (synchronous) or 100 actions (asynchronous); at most 5 batches running at once
 - All-or-nothing: if any action fails, the batch rolls back
 - Use cases: mass VLAN deployment, bulk port configuration, multi-site firewall updates
 
@@ -326,14 +370,17 @@ Real-time event notifications via HTTP POST:
 
 ## Licensing
 
-### Per-Device Licensing (Current Model)
+### Licensing Models
 
-- Each device has its own license term (1, 3, 5, or 7 years)
-- Different devices can have different expiry dates
-- Licenses reusable -- can be reassigned to replacement hardware
-- Default for new organizations
+| Model | How it works |
+|---|---|
+| **Subscription** | Term subscriptions with two feature tiers; one organization can hold several subscriptions and tiers |
+| **Co-termination** | All licenses in the organization share one expiry date |
+| **Per-Device (PDL)** | Each device license has its own term |
 
-### MX License Tiers
+Check which model the organization uses (Organization > License Info) before quoting rules. Subscription docs: https://documentation.meraki.com/Platform_Management/Product_Information/Meraki_Licensing
+
+### MX License Tiers (co-term and per-device)
 
 | Tier | Features |
 |---|---|
@@ -341,14 +388,13 @@ Real-time event notifications via HTTP POST:
 | **Advanced Security** | Enterprise + IDS/IPS, AMP, URL category filtering |
 | **Secure SD-WAN Plus** | Advanced Security + Meraki Insight (WAN/app health monitoring) |
 
-**All MX devices in an organization must have the same license tier.**
+**Under co-term and per-device licensing, all MX devices in an organization share one tier.** Subscription licensing uses its own tier names and rules; check the MX subscription documentation.
 
 ### License Expiration
 
-- Meraki devices become non-functional 30 days after license expiration
-- Dashboard access is revoked for expired organizations
-- Devices stop receiving configuration updates
-- **Critical**: Plan license renewals well in advance. Meraki is a subscription service.
+- Under co-term and per-device licensing, expiry plus the 30-day grace period stops devices and Dashboard access from working normally
+- Subscription organizations follow the license compliance workflow shown in Dashboard
+- **Critical**: Plan renewals well in advance.
 
 ## Common Pitfalls
 
@@ -356,22 +402,22 @@ Real-time event notifications via HTTP POST:
 
 2. **AutoVPN subnet conflicts** -- AutoVPN advertises all local subnets automatically. Overlapping subnets at different sites cause routing conflicts. Plan CIDR allocation carefully across all sites.
 
-3. **MX license tier mismatch** -- All MX devices in an org must share the same license tier. Upgrading one MX to Advanced Security requires upgrading all MX devices.
+3. **MX license tier mismatch** -- Under co-term and per-device licensing, all MX devices in an org must share the same tier. Upgrading one MX to Advanced Security requires upgrading all MX devices.
 
-4. **API rate limiting** -- 10 calls/second per org is easily exceeded with multi-site automation scripts. Use action batches for bulk operations and implement exponential backoff.
+4. **API rate limiting** -- 10 requests/second per org is easily exceeded with multi-site automation scripts. Use action batches for bulk operations and implement exponential backoff.
 
 5. **Template binding gotchas** -- Changes made directly to a template-bound network are overwritten when the template pushes. Make all changes in the template, not the bound network.
 
 6. **Missing PoE budget planning** -- MS switches have finite PoE power budgets. Adding more APs or phones than the budget supports causes unpredictable power cycling. Check Dashboard > Switch > PoE before deploying new powered devices.
 
-7. **Expecting CLI access** -- Meraki devices have no traditional CLI. Engineers accustomed to Cisco IOS must adapt to Dashboard-only management. Local status page (my.meraki.com) provides limited diagnostics only.
+7. **Expecting CLI access** -- Meraki devices have no traditional CLI. Engineers accustomed to Cisco IOS must adapt to Dashboard-only management on MX, MS and MR (cloud-managed Catalyst switches run IOS XE). Local status page (my.meraki.com) provides limited diagnostics only.
 
 8. **vMX throughput expectations** -- vMX virtual appliances have lower throughput than physical MX. Size appropriately for cloud workloads. vMX is not a replacement for a physical MX at a high-traffic site.
 
 ## Official Vendor Sources
 Cite and fetch only these domains for Cisco Meraki; anything else needs owner vetting.
 - Vendor: Cisco Meraki (Cisco Systems)
-- Domains: `documentation.meraki.com`, `developer.cisco.com/meraki`, `meraki.cisco.com`, `www.cisco.com`, `blogs.cisco.com`
+- Domains: `documentation.meraki.com`, `developer.cisco.com/meraki`, `meraki.cisco.com`, `www.cisco.com`, `blogs.cisco.com`, `github.com/meraki`
 - Key pages: https://documentation.meraki.com/Platform_Management/Dashboard_Administration/Design_and_Configure/Architectures_and_Best_Practices/Cisco_Meraki_Best_Practice_Design/Meraki_Cloud_Architecture, https://documentation.meraki.com/Platform_Management/Product_Information/Compatibility_and_Firmware/Firmware_Upgrades/Meraki_Device-to-Cloud_Connectivity_-_FIPS, https://www.cisco.com/c/dam/en_us/about/doing_business/trust-center/docs/quantum-safe-communications-roadmap.pdf
 
 ## Post-Quantum Cryptography (PQC)

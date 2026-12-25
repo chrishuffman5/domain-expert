@@ -8,7 +8,7 @@ Last verified: 2026-12-05 against vendor documentation. Claims marked [UNVERIFIE
 |---|---|---|---|
 | Site-to-site IPsec (IKEv1/IKEv2, crypto maps, VTI) | (EC)DH key exchange; PSK or RSA/ECDSA certs | Harvest-now-decrypt-later (HNDL) | **Urgent** |
 | Remote access VPN for Secure Client (TLS + DTLS, or IKEv2) | TLS/DTLS ECDHE, IKEv2 DH, server and client certs | HNDL | High |
-| Clientless WebVPN | TLS | HNDL | High |
+| Clientless WebVPN (9.16 and earlier) | TLS | HNDL | High |
 | ASDM / HTTPS management, SSH, SNMPv3, syslog over TLS | TLS, SSH | HNDL on admin sessions and configs | Medium |
 | Local CA, identity certificates, SAML signing | RSA/ECDSA signatures | Forgery once a CRQC exists | Medium |
 | Image signing / Secure Boot | Vendor signatures, hardware root of trust | Forgery later; hardware-bound | Vendor-owned |

@@ -6,10 +6,10 @@ license: MIT
 
 # Cisco IOS-XE
 
-This skill covers Cisco IOS-XE across all supported versions (17.x). Areas of expertise include:
+This skill covers Cisco IOS XE 17.x and 26.x. Areas of expertise include:
 
 - Linux-based architecture with IOSd process, YANG models, and model-driven programmability
-- Catalyst 9000 campus switches (9200, 9300, 9400, 9500, 9600)
+- Catalyst 9000 campus switches (9200, 9300, 9400, 9500, 9600) and C9350/C9610 Smart Switches
 - ISR and ASR branch/WAN routers
 - SD-Access (LISP/VXLAN/CTS) and Catalyst Center integration
 - NETCONF, RESTCONF, gNMI, and model-driven telemetry
@@ -19,6 +19,12 @@ This skill covers Cisco IOS-XE across all supported versions (17.x). Areas of ex
 - Zero-Touch Provisioning (ZTP) and Plug and Play (PnP)
 
 This skill's guidance spans IOS-XE holistically. When a question is version-specific, consult the matching `references/versions/` file.
+
+## Current Releases (as of December 2026)
+
+- **Newest:** IOS XE 26.2.1 (September 2026). Numbering moved from 17.x to year-based 26.x with 26.1.1 (April 2026); two releases a year.
+- **Recommended for Catalyst 9200/9300/9400/9500/9600:** 17.18.4 and 17.15.6 (Cisco TAC list, revised September 2026; no 26.x release listed yet). Catalyst 9800, ISR and ASR have their own guidance; check it before quoting a build.
+- **Support:** 17.15, 17.18 and every release from 26.1.1 are Extended Support releases. 17.12 no longer gets maintenance rebuilds (ended March 2026); its security support ends September 30, 2027.
 
 ## How to Approach Tasks
 
@@ -63,7 +69,7 @@ IOS-XE supports three families of YANG models:
 | OpenConfig | Vendor-neutral subset | Multi-vendor environments |
 | IETF | Standards-based minimal | Basic interface/routing state |
 
-Models are published per-release in the community YangModels `yang` repository under `vendor/cisco/xe` (unofficial community org; vet first) [UNVERIFIED].
+Models differ by release and platform. Read the device's own capability list (NETCONF hello, `get-schema`, or `ietf-yang-library`) before relying on a path.
 
 ### Programmability Interfaces
 
@@ -71,7 +77,7 @@ Models are published per-release in the community YangModels `yang` repository u
 |---|---|---|---|---|
 | NETCONF | SSH | 830 | XML | Full config/operational CRUD; candidate datastore |
 | RESTCONF | HTTPS | 443 | JSON/XML | Stateless HTTP API; integration-friendly |
-| gNMI | gRPC | 9339 | Protobuf | Streaming telemetry; high-performance config |
+| gNMI | gRPC | 9339 (secure default) | Protobuf | Streaming telemetry; high-performance config |
 | CLI | SSH | 22 | Text | Manual operations; legacy scripts |
 
 ### StackWise and StackWise Virtual
@@ -139,6 +145,7 @@ Best for: greenfield Catalyst 9000 deployments, SGT micro-segmentation, centrali
 ## Security Hardening
 
 - Disable Telnet; SSH only with `transport input ssh` and `ip ssh version 2`
+- On 26.1+, insecure legacy commands (line transport, file transfer, SNMP, passwords) are blocked by default; `system mode insecure` re-enables them only as a temporary measure. 26.2.1 also disables HTTPS servers by default (with exceptions), so check RESTCONF and Web UI after upgrade
 - Disable unused services: `no ip http server`, `no service pad`, `no ip bootp server`
 - Configure AAA with TACACS+ and local fallback
 - Apply management ACL on VTY lines
@@ -148,22 +155,22 @@ Best for: greenfield Catalyst 9000 deployments, SGT micro-segmentation, centrali
 
 ## Common Pitfalls
 
-1. **Running features without licensing** -- DNA Advantage vs Essentials determines SD-Access, security features. Verify with `show license summary`.
+1. **Running features without licensing** -- The licence level (Essentials vs Advantage, named Network/DNA on most releases) determines SD-Access and security features. Verify with `show license summary`.
 2. **StackWise Virtual without DAD** -- Always configure Dual Active Detection to prevent split-brain after SVL link failure.
 3. **VLAN 1 as native** -- Change native VLAN on all trunks to a dedicated unused VLAN (e.g., 999) to prevent VLAN hopping attacks.
 4. **Ignoring TCAM** -- SDM template determines TCAM allocation for ACLs, routes, MAC entries. Check with `show sdm prefer` and adjust for your use case.
-5. **Telnet still enabled** -- IOS-XE 17.18+ warns on insecure protocols. Disable Telnet proactively.
+5. **Telnet/FTP/TFTP/HTTP still enabled** -- 26.x blocks or warns on insecure protocols. Move to SSH, SCP/SFTP and HTTPS before upgrading.
 6. **No config archive** -- Configure `archive` for automatic configuration backups on every write.
 
 ## Official Vendor Sources
 Cite and fetch only these domains for Cisco IOS XE; anything else needs owner vetting.
 - Vendor: Cisco
 - Domains: `www.cisco.com`, `blogs.cisco.com`, `sec.cloudapps.cisco.com`, `github.com/CiscoDevNet`
-- Key pages: https://www.cisco.com/c/en/us/td/docs/routers/ios-xe/security-vpn/security-vpn/pqc-for-ssh.html, https://www.cisco.com/c/en/us/td/docs/routers/ios-xe/security-vpn/security-vpn/m-pqc-ikev2.html, https://blogs.cisco.com/developer/post-quantum-key-exchange-on-cisco-routers-ipsec-series-part-9, https://www.cisco.com/c/dam/en_us/about/doing_business/trust-center/docs/quantum-safe-communications-roadmap.pdf
+- Key pages: https://www.cisco.com/c/en/us/support/docs/switches/catalyst-9300-series-switches/214814-recommended-releases-for-catalyst-9200-9.html, https://www.cisco.com/c/en/us/products/collateral/ios-nx-os-software/ios-xe-26/bulletin-c25-2378701.html, https://www.cisco.com/c/en/us/td/docs/routers/ios-xe/security-vpn/security-vpn/pqc-for-ssh.html, https://www.cisco.com/c/en/us/td/docs/routers/ios-xe/security-vpn/security-vpn/m-pqc-ikev2.html, https://blogs.cisco.com/developer/post-quantum-key-exchange-on-cisco-routers-ipsec-series-part-9, https://www.cisco.com/c/dam/en_us/about/doing_business/trust-center/docs/quantum-safe-communications-roadmap.pdf
 
 ## Post-Quantum Cryptography (PQC)
 
-As of 2026-12, IOS XE 26.1+ on Cisco 8000 Series Secure Routers supports hybrid IKEv2 with ML-KEM (`pqc mlkem768` in the IKEv2 proposal), RFC 8784 PPK, and hybrid ML-KEM SSH key exchange (`mlkem768x25519-sha256`, `mlkem768nistp256-sha256`, `mlkem1024nistp384-sha384`), which is off by default and not supported in FIPS mode. TLS and MACsec PQC remain roadmap items ("by 2026 Dec").
+As of 2026-12, IOS XE 26.1+ on Cisco 8000 Series Secure Routers supports hybrid IKEv2 with ML-KEM (`pqc mlkem768` in the IKEv2 proposal), RFC 8784 PPK, and hybrid ML-KEM SSH key exchange (`mlkem768x25519-sha256`, `mlkem768nistp256-sha256`, `mlkem1024nistp384-sha384`), which is off by default and not supported in FIPS mode. IOS XE 26.2.1 adds MACsec PQC (ML-KEM in the TLS 1.3 handshake) on Catalyst 9300; confirm support per platform. Broader TLS PQC remains a roadmap item.
 
 - Always keep a classical group in IKEv2 and add `pqc mlkem768 optional`, then switch to `required` once every peer supports it; use `ppk manual` for peers without ML-KEM.
 - Always enable PQ SSH explicitly (`ip ssh server algorithm kex mlkem768x25519-sha256 curve25519-sha256`) and keep a classical fallback; verify with `show ip ssh` and `ssh -vv`. Never leave a PQC-only KEX list, because non-PQ clients then fail.
@@ -176,8 +183,11 @@ Read `references/encryption.md` for storage and transport encryption (config sec
 
 | Version | Reference | What's version-specific |
 |---|---|---|
-| 17.12 | `references/versions/17.12.md` | Dublin LTS release; campus EVPN, MACsec, gNMI ON_CHANGE |
-| 17.18 | `references/versions/17.18.md` | Fuentes LTS; SSHv1 removal, SRv6, Wi-Fi 7, legacy protocol deprecation |
+| 26.2 | `references/versions/26.2.md` | Newest; HTTPS off by default, MACsec PQC, unified switching licensing |
+| 26.1 | `references/versions/26.1.md` | First year-numbered release; insecure commands blocked by default, PQC on Secure Routers |
+| 17.18 | `references/versions/17.18.md` | Recommended (17.18.4) for Catalyst 9200-9600 |
+| 17.15 | `references/versions/17.15.md` | Also recommended (17.15.6) |
+| 17.12 | `references/versions/17.12.md` | No more maintenance rebuilds; security support to September 2027 |
 
 ## Reference Files
 

@@ -6,18 +6,15 @@
 - Max throughput: 200 Gbps (dual 100GigE)
 - IPv4/IPv6 offloading, IPsec VPN, GTP, CAPWAP, VXLAN, multicast, NAT, DoS protection
 - Hyperscale Firewall license adds: hardware session establishment, CGNAT, hardware logging, HA sync
-- Models: FortiGate 400F/G, 600F, 700G, 900G, 1000F, 1800F, 2600F, 3700F, 4200F, 4400F, 4800F
+- Models (8.0 hardware acceleration guide): FortiGate 400F, 600F, 700G, 900G, 1000F, 1800F, 2600F, 3000F, 3200F, 3500F, 3700F, 4200F, 4400F, 4800F (and their x01 storage variants), 7081F, 7121F, and the FIM-7921F, FIM-7941F and FPM-7620F modules
 
-### NP7Lite
-- All NP7 features except Hyperscale; no fragmented packet defrag; max 40 Gbps
-
-### SP5/SoC5 Content Processor
-- SSL/TLS acceleration, IPS pattern matching, AV scanning, application ID, web filtering
-- Works in tandem with NP: NP handles L3/L4; SP handles L7
+### NP7Lite (part of SoC5 / SP5)
+- SoC5, also called SP5, is a system-on-chip; NP7Lite is its network processor
+- All NP7 features except Hyperscale; no fragmented packet defrag/reassembly; max 40 Gbps
 
 ### NP Offload Restrictions
 Sessions that CANNOT be NP-offloaded:
-- Proxy-based UTM inspection
+- Proxy-based UTM inspection (flow-based sessions need NTurbo support to be offloaded)
 - Session helpers/ALGs (FTP, DNS, SIP, H.323, PPTP)
 - PPPoE interfaces
 - Software-switch traffic (unless `intra-switch-policy = explicit`)
@@ -105,9 +102,9 @@ NP bypasses CPU entirely for established offloaded sessions.
 - **Zones**: Group of SD-WAN member interfaces; used in policies
 - **Members**: Physical/VPN interfaces with priority and cost
 - **Performance SLA**: Health monitors (ping, http, dns, tcp-echo, twamp, ftp)
-- **Rules**: Traffic steering (manual, best-quality, lowest-cost, maximize-bandwidth)
+- **Rules**: Traffic steering (`mode auto`, `manual`, `priority` = Best Quality, `sla` = Lowest Cost; `load-balance enable` to spread sessions, 7.4.1+)
 - **ADVPN**: Hub-spoke IPsec with dynamic spoke-to-spoke shortcuts
-- ADVPN 2.0 (7.6+): enhanced shortcut triggering
+- ADVPN 2.0 (7.4.2+): SD-WAN-aware shortcut selection (`set advpn-select enable` on the SD-WAN zone)
 
 ## VXLAN
 - VXLAN interfaces with VNI and remote VTEP IP

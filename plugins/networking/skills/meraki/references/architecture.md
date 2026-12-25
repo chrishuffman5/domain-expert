@@ -13,8 +13,8 @@ Meraki Dashboard runs on Cisco-managed cloud infrastructure (hosted on AWS):
 ### Device-to-Cloud Communication
 
 ```
-Meraki Device <-- HTTPS (TCP 443) --> dashboard.meraki.com
-                 <-- Tunnel (TCP/UDP 7351) --> Meraki cloud endpoints
+Meraki Device <-- Nextunnel: mutual TLS (TCP 443), newer firmware --> Meraki cloud
+              <-- Older tunnel: UDP 7351 / TCP 7734            --> Meraki cloud
 ```
 
 **Communication flow:**
@@ -26,9 +26,9 @@ Meraki Device <-- HTTPS (TCP 443) --> dashboard.meraki.com
 6. If connection lost, device continues forwarding with cached configuration
 
 **Required connectivity:**
-- TCP 443 to `dashboard.meraki.com` and regional endpoints
-- TCP/UDP 7351 to Meraki cloud (configuration tunnel)
-- UDP 7351 for cloud connectivity checks
+- TCP 443 to the Meraki cloud
+- UDP 7351 and TCP 7734 for devices on the older tunnel (also the fallback when TCP 443 is unreachable)
+- Take the exact destinations from Help > Firewall info in Dashboard
 - Devices must have internet access for management (NAT or proxy supported)
 
 ### Configuration Model
@@ -161,7 +161,7 @@ MX continuously monitors WAN link health:
 - Dashboard: Wireless > Radio Settings > RF Spectrum
 
 **Air Marshal:**
-- Dedicated scanning radio on capable APs (MR46, MR56, MR78)
+- Dedicated scanning radio on capable APs (check the AP datasheet)
 - Detects rogue APs, ad-hoc networks, and wireless threats
 - Containment: send deauthentication frames to clients on rogue APs
 - Configurable: always-on scanning or time-scheduled
@@ -226,7 +226,7 @@ Meraki manages firmware lifecycle:
 - Schedule upgrade windows (day of week, time range)
 - Staged rollout: upgrade percentage of devices, validate, then proceed
 - Rollback: revert to previous firmware if issues detected
-- Release tracks: Stable (production), RC (release candidate), Beta
+- Release stages (wireless): Recommended Release, Generally Available, Beta (opt-in per network); other products may label releases stable, release candidate and beta
 
 ### Upgrade Behavior
 

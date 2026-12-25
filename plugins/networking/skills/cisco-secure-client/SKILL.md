@@ -20,7 +20,7 @@ This skill covers Cisco Secure Client (formerly AnyConnect Secure Mobility Clien
 - Profile XML configuration
 - Troubleshooting with DART and debug commands
 
-**Current version (as of 2026):** 5.1.14.145 (MR14)
+**Current version (as of December 2026):** 5.1.20.333 (released 2026-09-11) is the newest release in the 5.1 release notes; check the download page for a later build or a suggested-release mark. All 5.x fixes ship in 5.1.x only, so 5.0.x clients must upgrade. Caution: Cisco advises SAML external-browser users not to upgrade to build 5.1.17.3382; use a later build.
 
 ## How to Approach Tasks
 
@@ -33,27 +33,28 @@ This skill covers Cisco Secure Client (formerly AnyConnect Secure Mobility Clien
 ## VPN Protocols
 
 ### SSL/TLS with DTLS (Primary)
-- **TLS (TCP 443)**: Initial connection and fallback. TLS 1.2 minimum; TLS 1.3 on ASA 9.10.1+
-- **DTLS (UDP 443)**: Preferred data transport. Avoids TCP-over-TCP retransmission issues. ~30-50% throughput improvement over TLS-only.
+- **TLS (TCP 443)**: Initial connection and fallback. Set TLS 1.2 as the headend minimum; TLS 1.3 needs ASA 9.19(1)+ and client 5.0.01242+
+- **DTLS (UDP 443)**: Preferred data transport. Avoids TCP-over-TCP retransmission issues. Use DTLS 1.2; do not rely on DTLS 1.0.
 - Protocol flow: TLS establishes control channel -> DTLS negotiated in parallel -> data over DTLS; TLS fallback if UDP/443 blocked
 
 ### IPsec/IKEv2
-- Supported on FTD headends
-- Better performance than SSL for high-throughput
-- IKEv2 attempted first if configured; falls back to SSL
+- Supported on ASA and FTD headends (on FTD, enabled per access interface in the remote access VPN policy)
+- Client-side IKEv2 is included with the Advantage license on Windows, macOS and Linux
 
 ## Module Architecture
 
 | Module | Function | License |
 |---|---|---|
-| VPN | Core remote access | Base license |
-| Umbrella Roaming Security | DNS-layer security off-network | Umbrella subscription |
-| AMP Enabler | Deploy Cisco Secure Endpoint | Secure Endpoint license |
-| ISE Posture | Endpoint compliance for ISE NAC | ISE Premier |
-| Secure Firewall Posture | Posture for ASA/FTD (formerly HostScan) | Secure Client Plus |
-| NVM | Endpoint flow telemetry (IPFIX) | NVM license |
+| VPN | Core remote access | Advantage, Premier or VPN Only |
+| Umbrella | DNS-layer security off-network (Windows, macOS) | Advantage or Premier, plus Umbrella licensing |
+| AMP Enabler | Deploy Cisco Secure Endpoint (not on macOS from 5.1.10) | Secure Endpoint licensing |
+| ISE Posture | Endpoint compliance for ISE NAC | Premier for most features (CoA and ACIDex: Advantage) |
+| Secure Firewall Posture | Posture for ASA/FTD (formerly HostScan) | Premier |
+| NVM | Endpoint flow telemetry (IPFIX) | Premier |
 | ZTA | Per-app zero trust access | Cisco Secure Access |
-| Start Before Login | VPN before Windows login | Included |
+| Start Before Login | VPN before Windows login | Advantage (Windows) |
+
+Tiers are **Advantage**, **Premier** and the perpetual **VPN Only**. TND and Always-On need Advantage (Always-On: Windows and macOS only). SAML SSO and the external browser package need Premier or VPN Only. Release 5.1.20 also added an Endpoint Data Loss Prevention capability (Windows and macOS predeploy, Apple silicon only on Mac).
 
 ## Authentication
 
@@ -72,7 +73,7 @@ tunnel-group CORP-VPN webvpn-attributes
   saml identity-provider https://sts.windows.net/<tenant>/
 ```
 
-**Embedded vs system browser**: Profile setting `<UseExternalBrowser>true</UseExternalBrowser>` enables system browser for true SSO (biometric, hardware tokens, existing browser sessions).
+**Embedded vs system browser**: this is a headend setting, not a client profile XML element. Select the default OS browser on the connection profile (in FMC, together with the external browser package object) to get true SSO (biometric, hardware tokens, existing browser sessions).
 
 ### Certificate + SAML (Dual Auth)
 ```
@@ -115,19 +116,19 @@ group-policy GP attributes
 ```
 
 ### Exclude List (All Except)
-All traffic via VPN except specified destinations:
+All traffic via VPN except specified destinations. List the excluded networks as the ACL network (source) entries:
 ```
-access-list SPLIT-EXCLUDE permit ip any 192.168.1.0 255.255.255.0
+access-list SPLIT-EXCLUDE standard permit 192.168.1.0 255.255.255.0
 group-policy GP attributes
   split-tunnel-policy excludespecified
   split-tunnel-network-list value SPLIT-EXCLUDE
 ```
 
 ### Dynamic Split Tunneling (FQDN-based)
-Exclude FQDNs (e.g., `*.zoom.us`, `*.microsoft.com`) dynamically:
+Exclude FQDNs (e.g., `zoom.us`, `microsoft.com`) dynamically using the `dynamic-split-exclude-domains` custom attribute. It is defined under `webvpn`, given a named value, and referenced from the group policy; verify the exact syntax in the ASA VPN configuration guide for your release:
 ```
 group-policy GP attributes
-  anyconnect-custom dynamic-split-exclude-domains value "zoom.us,*.microsoft.com"
+  anyconnect-custom dynamic-split-exclude-domains value EXCLUDED-DOMAINS
 ```
 
 ## Always-On VPN
@@ -170,7 +171,7 @@ User browses to `https://vpn.example.com`; downloads and installs client.
 ```
 webvpn
   enable outside
-  anyconnect image disk0:/cisco-secure-client-win-5.1.14.145-webdeploy-k9.pkg 1
+  anyconnect image disk0:/cisco-secure-client-win-5.1.20.333-webdeploy-k9.pkg 1
   anyconnect enable
 ```
 
@@ -208,13 +209,15 @@ show run tunnel-group <name>       # Tunnel group config
 2. **DAP overriding split tunnel**: DAP rules take precedence over group policy. If split tunneling isn't working, check DAP configuration.
 3. **SAML certificate expiry**: SAML signing certificates expire. Calendar reminders for renewal.
 4. **Always-On with captive portals**: Configure CaptivePortalRemediationBrowserFailover to allow hotel/airport captive portal access.
-5. **ARM64 Windows 11**: Web deploy from 5.1.0.x fails on ARM64. Use pre-deploy or upgrade to 5.1.1+.
+5. **ARM64 Windows**: Windows 11 ARM64 is supported except for Network Access Manager and ThousandEyes; Windows 10 ARM64 support ended in 5.1.2.
+
+6. **Upgrade surprises**: the Start Before Login preference was removed in 5.1.13, the Linux script installer was replaced by RPM/DEB packages in 5.1.15, and 5.1.17 removed non-PFS RSA cipher suites in FIPS mode.
 
 ## Official Vendor Sources
 Cite and fetch only these domains for Cisco Secure Client; anything else needs owner vetting.
 - Vendor: Cisco
 - Domains: `www.cisco.com`, `blogs.cisco.com`, `sec.cloudapps.cisco.com`, `github.com/CiscoDevNet`
-- Key pages: https://www.cisco.com/c/en/us/td/docs/security/vpn_client/anyconnect/Cisco-Secure-Client-5/release/notes/release-notes-cisco-secure-client-5-1.html, https://blogs.cisco.com/security/preparing-for-post-quantum-cryptography-the-secure-firewall-roadmap
+- Key pages: https://www.cisco.com/c/en/us/td/docs/security/vpn_client/anyconnect/Cisco-Secure-Client-5/release/notes/release-notes-cisco-secure-client-5-1.html, https://www.cisco.com/c/en/us/td/docs/security/vpn_client/anyconnect/Cisco-Secure-Client-5/feature/guide/cisco-secure-client-features-licenses-and-oss-release-5.html, https://github.com/CiscoDevNet/terraform-provider-fmc/blob/main/docs/resources/vpn_ra.md, https://blogs.cisco.com/security/preparing-for-post-quantum-cryptography-the-secure-firewall-roadmap
 
 ## Post-Quantum Cryptography (PQC)
 

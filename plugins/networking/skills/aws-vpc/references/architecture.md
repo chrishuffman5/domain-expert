@@ -22,7 +22,7 @@ Every instance, Lambda VPC, and AWS managed service uses ENIs:
 
 - Static public IPv4 address that can be associated with an ENI
 - Persists across instance stop/start (unlike auto-assigned public IPs)
-- AWS charges for EIPs not associated with a running instance
+- Billed like every public IPv4 address, whether in use or idle
 - Limited to 5 per region by default (request increase)
 
 ## Transit Gateway Architecture
@@ -54,7 +54,7 @@ Every instance, Lambda VPC, and AWS managed service uses ENIs:
 ### TGW Connect
 
 - Attach SD-WAN or third-party NVAs to TGW via GRE tunnels
-- Higher bandwidth than VPN (up to 20 Gbps per Connect attachment)
+- Higher bandwidth than a single VPN tunnel; runs over an existing VPC or Direct Connect attachment (check quotas for throughput)
 - BGP peering between NVA and TGW over GRE tunnel
 - Use case: integrate Cisco SD-WAN, Palo Alto Prisma, or similar with TGW
 
@@ -66,9 +66,9 @@ Every instance, Lambda VPC, and AWS managed service uses ENIs:
 Customer Router <--Cross-Connect--> DX Partner/Location Router <--AWS Backbone--> AWS Region
 ```
 
-- Dedicated connection: customer owns the port (1/10/100 Gbps)
-- Hosted connection: partner provisions a sub-rate connection (50 Mbps - 10 Gbps)
-- LAG: Link Aggregation Group of up to 4 connections at a single DX location
+- Dedicated connection: customer owns the port (1/10/100/400 Gbps)
+- Hosted connection: partner provisions a sub-rate connection (50 Mbps - 25 Gbps, speed depends on the partner)
+- LAG: LACP bundle of same-speed dedicated connections terminating on one DX endpoint
 
 ### Virtual Interface Details
 
@@ -76,11 +76,11 @@ Customer Router <--Cross-Connect--> DX Partner/Location Router <--AWS Backbone--
 - Connects to a VGW (Virtual Private Gateway) in a single VPC, or DX Gateway for multi-VPC
 - BGP peering: customer AS <-> AWS AS (default 64512)
 - Advertises VPC CIDR to customer; customer advertises on-prem routes to AWS
-- Supports jumbo frames (9001 MTU) for private VIFs
+- MTU defaults to 1500; jumbo frames are optional on private and transit VIFs (confirm the current maximum for the VIF type)
 
 **Transit VIF:**
 - Connects to TGW via DX Gateway
-- Supports up to 3 TGW attachments per DX Gateway
+- TGW associations per DX Gateway are quota-limited
 - Enables transitive routing to all TGW-attached VPCs
 - BGP communities for route prioritization across multiple DX connections
 
@@ -127,6 +127,7 @@ Consumer VPC                              AWS Service / Provider VPC
   [Private DNS: svc.us-east-1.vpce.amazonaws.com -> 10.0.1.50]
 ```
 
+- Endpoint types: `Interface`, `Gateway`, `GatewayLoadBalancer`, `Resource`, `ServiceNetwork`, `Tunnel`
 - ENI placed in consumer's subnet with a private IP from the subnet CIDR
 - Security Group on the ENI controls who can access the endpoint
 - Private DNS: AWS creates a Route 53 private hosted zone mapping the service FQDN to the ENI IP
@@ -150,16 +151,20 @@ Customer Gateway (on-prem) <-- 2 IPsec tunnels --> VPN Gateway (AWS)
 ```
 
 - Two tunnels per VPN connection for HA (each tunnel terminates on a different AWS endpoint)
-- IKEv1 or IKEv2 with AES-256 encryption
+- IKEv1 or IKEv2 (use IKEv2); AES128/AES256, CBC or GCM
 - BGP (dynamic routing) or static routing
-- ~1.25 Gbps per tunnel; use ECMP across multiple tunnels for higher throughput
+- `standard` tunnels up to 1.25 Gbps; `large` up to 5 Gbps (Transit Gateway or Cloud WAN only); ECMP across tunnels for more
 - Accelerated Site-to-Site VPN: uses AWS Global Accelerator for optimized internet path
 
 ### VPN + TGW
 
 - VPN attachment to TGW enables transitive routing
-- ECMP across multiple VPN connections to TGW (up to 50 Gbps aggregate)
+- ECMP across multiple VPN connections to TGW
 - BGP route propagation from VPN to TGW route tables
+
+## VPC Route Server
+
+BGP peers on appliances in the VPC advertise routes to Route Server endpoints, which update subnet, VPC and internet gateway route tables for automatic failover.
 
 ## AWS Network Firewall
 
@@ -210,11 +215,13 @@ TGW -> Inspection VPC -> Network Firewall -> TGW -> Destination VPC
 | Transitive routing | No | Yes |
 | Max connections | 125 per VPC | 5,000 per TGW |
 | Cost | Free (data transfer only) | Per-attachment + data processing |
-| Bandwidth | No limit | 50 Gbps burst per attachment |
+| Bandwidth | No aggregate limit | Per-attachment quota |
 | Complexity | O(n^2) for full mesh | O(n) hub-and-spoke |
 | Best for | Few VPCs, low cost | Many VPCs, centralized control |
 
 ## Service Limits (Key Defaults)
+
+Defaults change. Confirm with `aws service-quotas list-service-quotas --service-code vpc` (and `ec2` for Transit Gateway and Elastic IPs) before designing against them.
 
 | Resource | Default Limit | Adjustable |
 |---|---|---|

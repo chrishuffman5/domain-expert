@@ -6,13 +6,25 @@ license: MIT
 
 # AWS Elastic Load Balancing
 
-This skill covers AWS Elastic Load Balancing across all three load balancer types. Areas of expertise include:
+This skill covers AWS Elastic Load Balancing across all three load balancer types. The older Classic Load Balancer (`aws elb` API) is outside its scope; use ALB, NLB or GWLB for new designs.
 
-- ALB (Application Load Balancer): L7 HTTP/HTTPS/gRPC routing, path/host/header-based rules, weighted target groups, Lambda targets, WAF integration, Cognito auth, URL rewrite
-- NLB (Network Load Balancer): L4 TCP/UDP/TLS, static IPs, PrivateLink, ultra-low latency, TLS passthrough, weighted target groups, QUIC pass-through
+**Current state (as of December 2026).** ELB is a managed service with no version to select; the API is `elbv2`. Tooling: AWS Load Balancer Controller for Kubernetes is at v3.8.0, Terraform AWS provider at 6.75.0. Recent changes:
+
+| When | Change |
+|---|---|
+| Oct-Nov 2025 | ALB host/URL rewrite transforms, JWT validation, Target Optimizer; NLB QUIC/TCP_QUIC and weighted target groups; `*-PQ-2025-09` TLS policies |
+| Jul 2026 | NLB listener rules (route by source IP address type) |
+| Sep 2026 | Zonal shift for more NLB target group configurations |
+| Nov 2026 | NLB mutual TLS on TLS listeners; CNSA 2.0 security policies on ALB |
+| Dec 2026 | NLB service-managed Elastic IPs are visible in your account |
+
+Areas of expertise include:
+
+- ALB (Application Load Balancer): L7 HTTP/HTTPS/gRPC routing, path/host/header-based rules, weighted target groups, Lambda targets, WAF integration, Cognito auth, URL rewrite, JWT validation
+- NLB (Network Load Balancer): L4 TCP/UDP/TLS, static IPs, PrivateLink, ultra-low latency, TLS passthrough, mTLS, security groups, listener rules, weighted target groups, QUIC pass-through
 - GWLB (Gateway Load Balancer): L3 transparent appliance insertion, GENEVE encapsulation, symmetric hashing, security appliance fleet scaling
 - Target groups: Instance, IP, Lambda, ALB-type targets, health check configuration
-- Health checks: HTTP, HTTPS, TCP, gRPC checks with configurable thresholds
+- Health checks: HTTP, HTTPS, TCP (plus gRPC on ALB) checks with configurable thresholds
 - Integration: AWS WAF, ACM certificates, CloudWatch, Access Logs, Route 53
 - IaC: CloudFormation, Terraform (aws_lb, aws_lb_target_group, aws_lb_listener), CDK
 
@@ -56,6 +68,8 @@ ALB operates at **Layer 7** (HTTP/HTTPS/gRPC):
 | **Source IP** | Client CIDR | `10.0.0.0/8` -> internal targets |
 | **HTTP method** | Request method | `POST` -> write targets |
 
+Host-header, path and HTTP-header conditions also accept regular expressions (`RegexValues`).
+
 ### Weighted Target Groups
 
 Distribute traffic across multiple target groups by percentage:
@@ -75,22 +89,24 @@ Enables blue/green and canary deployments without DNS changes.
 | Type | Description | Use Case |
 |---|---|---|
 | **Instance** | EC2 instance ID | Standard EC2 workloads |
-| **IP** | Direct IP routing | On-premises via VPN/DX, ECS tasks, containers |
+| **IP** | Private IP (VPC subnet, RFC 1918 or 100.64.0.0/10; no public IPs) | On-premises via VPN/DX, ECS tasks, containers |
 | **Lambda** | Invoke Lambda per request | Serverless backends |
 | **ALB** | Another ALB as target (via NLB) | NLB static IP + ALB L7 routing |
 
 ### Key Integrations
 
 - **AWS WAF v2** -- OWASP protection, custom rules, bot control, account takeover prevention
-- **Amazon Cognito** -- Offload user authentication; redirect to login, validate JWT
+- **Amazon Cognito / OIDC** -- Offload user authentication (`authenticate-cognito`, `authenticate-oidc` actions)
+- **JWT validation** -- `jwt-validation` action on HTTPS listeners for service-to-service tokens
 - **AWS Certificate Manager (ACM)** -- Free TLS certificates auto-renewed and deployed
 - **Access Logs** -- Per-request logs to S3 (client IP, latency, response code, SSL cipher)
 - **CloudWatch** -- Metrics: RequestCount, TargetResponseTime, HTTPCode_Target_5XX_Count
 
-### ALB Features (2025+)
+### Newer ALB Features
 
-- **Target Optimizer** -- Routes AI/ML workloads requiring single-task concurrency to appropriate targets; prevents GPU contention
-- **URL/Host Header Rewrite** -- Regex-based rewrite of request URL and host header before forwarding to backend
+- **Target Optimizer** -- Enforces a per-target cap on concurrent requests (for example single-request inference workers). Set a target control port when the target group is created (it cannot be changed) and run the AWS target control agent on each target.
+- **Transforms** -- `host-header-rewrite` and `url-rewrite` rule transforms use regex to rewrite the request before forwarding.
+- **Algorithms** -- `round_robin` (default), `least_outstanding_requests`, or `weighted_random` with optional anomaly mitigation.
 
 ### ALB Configuration (Terraform)
 
@@ -163,8 +179,11 @@ NLB operates at **Layer 4** (TCP/UDP/TLS):
 | **TLS passthrough** | Forward encrypted traffic without termination |
 | **PrivateLink** | NLB is the entry point for PrivateLink services |
 | **Cross-zone** | Enable/disable per NLB; affects AZ distribution |
-| **Weighted target groups** | Blue/green for TCP services (Nov 2025) |
-| **QUIC pass-through** | Forward QUIC (UDP 443) to targets unmodified |
+| **Weighted target groups** | Blue/green and canary for NLB traffic |
+| **QUIC pass-through** | `QUIC` / `TCP_QUIC` listeners; not available with dualstack |
+| **Security groups** | Attach at creation; if none are attached then, they cannot be added later |
+| **Mutual TLS** | `verify` mode on TLS listeners, with optional client certificate identity filters |
+| **Listener rules** | Dual-stack NLB: send IPv4 and IPv6 clients to different target groups |
 | **ALB as target** | Register ALB as NLB target (static IP + L7 routing) |
 
 ### When to Use NLB over ALB
@@ -222,7 +241,7 @@ Traffic Flow:
 | **Symmetric hashing** | Forward and return paths guaranteed to same appliance |
 | **Auto-scaling** | Security appliances in ASG behind GWLB |
 | **Cross-AZ** | Distribute across appliances in multiple AZs |
-| **Health checks** | TCP or HTTP checks against appliance management plane |
+| **Health checks** | TCP, HTTP or HTTPS checks against the appliance (default port 80) |
 
 ### Use Cases
 
@@ -233,11 +252,13 @@ Traffic Flow:
 
 ## Health Checks
 
-| LB Type | Protocols | Min Interval | Notes |
+| LB Type | Protocols | Interval (range / default) | Notes |
 |---|---|---|---|
-| **ALB** | HTTP, HTTPS | 5 seconds | Configurable path, port, codes, thresholds |
-| **NLB** | TCP, HTTP, HTTPS, gRPC | 10 seconds | TCP check is fastest |
-| **GWLB** | TCP, HTTP | 10 seconds | Against appliance management plane |
+| **ALB** | HTTP, HTTPS (gRPC target groups check a gRPC method) | 5-300 s / 30 s | Configurable path, port, codes, thresholds |
+| **NLB** | TCP (default), HTTP, HTTPS | 5-300 s / 30 s | TCP check is fastest |
+| **GWLB** | TCP (default), HTTP, HTTPS | 5-300 s / 10 s | Against the appliance |
+
+Thresholds are 2-10; for non-Lambda targets the defaults are 5 healthy and 2 unhealthy.
 
 ### Health Check Best Practices
 
@@ -251,9 +272,10 @@ Traffic Flow:
 
 | Setting | ALB | NLB | GWLB |
 |---|---|---|---|
-| **Default** | Enabled (always on) | Disabled | Disabled |
+| **Default** | Enabled (cannot be disabled at load balancer level) | Disabled | Disabled |
+| **Target group override** | Yes | Yes | No |
 | **Behavior when enabled** | Even distribution across all AZs | Even distribution; may increase cross-AZ data transfer cost | Even distribution to appliances |
-| **Behavior when disabled** | N/A | Each AZ independently distributes to local targets only | Each AZ routes to local appliances |
+| **Behavior when disabled** | Per target group: zone-local targets only | Each AZ independently distributes to local targets only | Each AZ routes to local appliances |
 
 **Cost note**: Cross-zone traffic on NLB incurs inter-AZ data transfer charges. Evaluate cost vs distribution evenness.
 
@@ -265,13 +287,13 @@ Traffic Flow:
 
 3. **GWLB appliance GENEVE mismatch** -- Appliances must support GENEVE encapsulation with AWS TLV format. Verify appliance compatibility before deployment.
 
-4. **Slow health check intervals** -- NLB minimum interval is 10 seconds. With unhealthy threshold of 3, detection takes 30+ seconds. Plan for this in failover scenarios.
+4. **Slow health check intervals** -- Defaults (30 s interval, 2 failures) take about a minute to mark a target unhealthy. Lower the interval (minimum 5 s) where failover speed matters.
 
-5. **Security group omission on ALB** -- ALB requires security groups allowing inbound traffic. NLB does not use security groups (traffic passes through). Common confusion when switching between LB types.
+5. **Security groups on NLB** -- NLB supports security groups, but only if at least one is attached at creation; attach one from the start. ALB requires security groups allowing inbound traffic.
 
 6. **ACM certificate not in same region** -- ACM certificates must be in the same region as the ALB/NLB. For CloudFront, certificates must be in us-east-1.
 
-7. **PrivateLink requires NLB** -- PrivateLink services require NLB as the endpoint. ALB and GWLB cannot serve as PrivateLink endpoints directly.
+7. **PrivateLink endpoint services** -- An endpoint service is fronted by an NLB or a GWLB, not an ALB. To publish an ALB, register it as an NLB target.
 
 8. **Ignoring access logs** -- ALB access logs provide essential debugging data (latency, error codes, client IPs). Enable from Day 1 and configure S3 lifecycle for cost management.
 
@@ -279,7 +301,7 @@ Traffic Flow:
 Cite and fetch only these domains for AWS Elastic Load Balancing; anything else needs owner vetting.
 - Vendor: Amazon Web Services
 - Domains: `docs.aws.amazon.com`, `aws.amazon.com`
-- Key pages: https://docs.aws.amazon.com/elasticloadbalancing/latest/application/describe-ssl-policies.html, https://docs.aws.amazon.com/elasticloadbalancing/latest/network/describe-ssl-policies.html, https://docs.aws.amazon.com/elasticloadbalancing/latest/application/enable-access-logging.html, https://aws.amazon.com/about-aws/whats-new/2025/11/network-load-balancers-post-quantum-key-exchange-tls
+- Key pages: https://docs.aws.amazon.com/elasticloadbalancing/latest/application/describe-ssl-policies.html, https://docs.aws.amazon.com/elasticloadbalancing/latest/network/describe-ssl-policies.html, https://docs.aws.amazon.com/elasticloadbalancing/latest/application/enable-access-logging.html, https://aws.amazon.com/about-aws/whats-new/2025/11/network-load-balancers-post-quantum-key-exchange-tls, https://docs.aws.amazon.com/elasticloadbalancing/latest/application/doc-history.html, https://docs.aws.amazon.com/elasticloadbalancing/latest/network/doc-history.html
 
 ## Post-Quantum Cryptography (PQC)
 

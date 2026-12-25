@@ -2,7 +2,7 @@
 
 Last verified: 2026-12-05 against vendor documentation. Claims marked [UNVERIFIED] were not confirmed in a vendor source.
 
-> Research note: the NetScaler documentation page for this feature is rendered client-side and its body could not be retrieved during verification. Feature existence, title and scope below come from the vendor page metadata; build numbers, curve names and CLI syntax are therefore marked [UNVERIFIED]. Read the vendor page before changing production. Re-fetched 2026-12-05: body still client-rendered.
+> Research note: the NetScaler documentation page for this feature is rendered client-side and its body could not be retrieved during verification. Feature existence, title and scope below come from the vendor page metadata; build numbers and CLI syntax are therefore marked [UNVERIFIED]. Read the vendor page before changing production. Re-fetched 2026-12-05: body still client-rendered.
 
 ## Quantum exposure inventory
 
@@ -21,7 +21,7 @@ Last verified: 2026-12-05 against vendor documentation. Claims marked [UNVERIFIE
 
 - NetScaler documents **"Support for Hybrid Post-Quantum Cryptography on the front end"** under *SSL offload and acceleration* for **NetScaler ADC 14.1 (current release)** and also publishes the topic in the **13.1** documentation set; the page was last modified 2026-11-23. [NetScaler docs, page metadata]
 - Scope per the title: **front end only** (client to NetScaler). Back-end (NetScaler to server) PQ key exchange is not covered by that page. [UNVERIFIED that it is unsupported; no back-end PQC doc found]
-- Algorithm: hybrid classical + ML-KEM key exchange in TLS 1.3 (the IETF hybrid group is `X25519MLKEM768`). The exact NetScaler curve identifier and minimum 14.1/13.1 builds: [UNVERIFIED].
+- Algorithm: hybrid classical + ML-KEM key exchange in TLS 1.3 (the IETF hybrid group is `X25519MLKEM768`). The NetScaler curve identifier is `X25519_MLKEM768` (NetScaler Ansible collection, `sslvserver_ecccurve_binding`, https://github.com/netscaler/ansible-collection-netscaleradc). Minimum 14.1/13.1 builds: [UNVERIFIED].
 - Platform coverage (MPX hardware SSL offload, VPX, CPX, SDX, BLX, MPX FIPS): [UNVERIFIED]; hardware SSL chips may process hybrid ML-KEM differently from software paths.
 - NetScaler's blog: hybrid "X25519 + ML-KEM768" entered Private Tech Preview in April 2025 and became generally available in August 2025. [NetScaler blog, fetched 2026-12-05]
 - Citrix (a sister business unit of NetScaler under Cloud Software Group, not its parent) published a December 2026 blog on preparing for the shortened PQC timeline. [Citrix blog]
@@ -29,7 +29,7 @@ Last verified: 2026-12-05 against vendor documentation. Claims marked [UNVERIFIE
 
 ## Configuration
 
-NetScaler binds key-exchange curves to SSL vServers (or front-end SSL profiles) with `-eccCurveName`; classical names include `P_256`, `P_384`, `P_521`, `X_25519`. The hybrid PQ curve is enabled the same way, using the identifier listed in the vendor page for your build.
+NetScaler binds key-exchange curves to SSL vServers (or front-end SSL profiles) with `-eccCurveName`; classical names include `P_256`, `P_384`, `P_521`, `X_25519`. The hybrid PQ curve is enabled the same way, using `X25519_MLKEM768` on a build that supports it.
 
 ```
 # Discover what this build supports (look for an ML-KEM / hybrid entry)
@@ -40,9 +40,8 @@ show ssl vserver VS_APP      # lists bound ECC curves and protocols
 set ssl vserver VS_APP -tls13 ENABLED
 
 # Bind the hybrid curve first, keep classical curves as fallback
-# <PQ_CURVE_NAME> = identifier from the vendor "Hybrid Post-Quantum Cryptography" page for your build
 unbind ssl vserver VS_APP -eccCurveName ALL
-bind ssl vserver VS_APP -eccCurveName <PQ_CURVE_NAME>
+bind ssl vserver VS_APP -eccCurveName X25519_MLKEM768
 bind ssl vserver VS_APP -eccCurveName X_25519
 bind ssl vserver VS_APP -eccCurveName P_256
 bind ssl vserver VS_APP -eccCurveName P_384
@@ -76,7 +75,7 @@ openssl s_client -groups X25519 -tls1_3 -connect vip.example.com:443 </dev/null 
 ## Gaps and roadmap
 
 - Back-end (server-side) PQC: not documented. [UNVERIFIED]
-- Exact curve name, minimum builds and platform matrix: confirm on the vendor page. [UNVERIFIED]
+- Minimum builds and platform matrix: confirm on the vendor page. [UNVERIFIED]
 - No ML-DSA certificate or PQ IPsec roadmap found. [UNVERIFIED]
 
 ## Sources

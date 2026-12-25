@@ -3,26 +3,22 @@
 ## XGS Hardware Platform
 
 ### Xstream Flow Processor
-All XGS appliances include a dedicated FPGA-based Xstream Flow Processor alongside general-purpose CPUs:
+XGS appliances pair general-purpose CPUs with Xstream hardware acceleration (check the datasheet for the model's acceleration hardware):
 
 - **TLS acceleration** -- Hardware decrypt/re-encrypt for TLS 1.3 at line rate; offloads CPU entirely for TLS operations
 - **FastPath forwarding** -- Trusted traffic forwarded at wire speed without CPU involvement
 - **Packet classification** -- Initial packet parsing and flow classification in hardware
 
-### Hardware Tiers
-
-| Model Range | Target | FW Throughput | NGFW Throughput | Key Interfaces |
-|---|---|---|---|---|
-| XGS 87-136 | SOHO/Branch | 3-7 Gbps | 1-3 Gbps | 4-8x GbE copper |
-| XGS 2100-2300 | SMB | 15-20 Gbps | 5-8 Gbps | 8x GbE, 2x SFP+ |
-| XGS 3100-3300 | Mid-market | 30-50 Gbps | 12-20 Gbps | 8x GbE, 4x SFP+, expansion |
-| XGS 4300-4500 | Enterprise | 80-100 Gbps | 30-50 Gbps | 4x SFP+, 2x QSFP+, modular |
-| XGS 5500-6500 | DC/Carrier | 170-320 Gbps | 70-130 Gbps | 8x QSFP+, 2x QSFP28 |
+### Model Lines
+- Desktop: XGS 88-138 (current); XGS 87-136 first generation is end of sale
+- 1U: XGS 2100-4580
+- High end: XGS 5500-8500
+- XG and SG hardware cannot run SFOS 23.0
 
 ### Deployment Options
 - **Physical** -- XGS appliances (purpose-built hardware)
-- **Virtual** -- XGV images for VMware ESXi, Microsoft Hyper-V, KVM
-- **Cloud** -- AWS, Azure, GCP marketplace images
+- **Virtual and software** -- Virtual appliance images (VMware, Hyper-V, KVM) and software ISO (graphical UEFI boot from v23)
+- **Cloud** -- Public cloud images, including AWS and Azure; IONOS Cloud from v23
 - **HA** -- Active/passive and active/active (SD-WAN load balancing) on all form factors
 
 ## Xstream Architecture
@@ -48,7 +44,7 @@ All XGS appliances include a dedicated FPGA-based Xstream Flow Processor alongsi
 - **Purpose**: Full content inspection for new and untrusted flows
 - **Processing**: IPS signatures, application identification, malware scanning (AV), web filtering, content policy
 - **CPU-bound**: Runs on general-purpose processors
-- **v22 containerization**: DPI services run as isolated containers; independent restart and update
+- **v22 containerization**: The new control plane supports running services such as IPS as containers
 - **Output**: Accept (graduate to FastPath for remaining flow), block (drop/reset), or continue monitoring
 
 ### Adaptive Routing Logic
@@ -66,7 +62,7 @@ New flow arrives
 
 ### Security Heartbeat Protocol
 - Sophos Endpoint agent establishes a persistent encrypted channel to Sophos Firewall
-- Heartbeat transmitted at regular intervals (configurable, default ~15 seconds)
+- Heartbeat transmitted at regular intervals
 - Each heartbeat carries the endpoint's current health status
 
 ### Health Status Levels
@@ -89,11 +85,13 @@ When an endpoint reports Red:
 Synchronized Security connects: Sophos Firewall, Sophos Endpoint (Intercept X), Sophos Email, Sophos Mobile, Sophos Wireless. Each product contributes telemetry; firewall enforces network-level policy decisions.
 
 ### Active Threat Response
-- SOC analysts using Sophos MDR or XDR can manually push threat feed entries
+- SOC analysts using Sophos MDR or XDR (including Taegis, from v22) can push threat feed entries
 - Firewall receives analyst signals and enforces corresponding blocks
 - Extends automated response to human-driven threat hunting
 
 ## Sophos Central Cloud Management
+
+v23 release material calls the cloud console Sophos Fusion. v23 pushes pending changes to the firewall immediately instead of waiting for per-minute polling.
 
 ### Architecture
 - SaaS management platform hosted by Sophos
@@ -149,19 +147,17 @@ Entirely from Sophos Central; no gateway-side configuration required.
 ## v22 Architecture Enhancements
 
 ### Containerized Services
-- DPI, IPS, and other security services run as isolated containers
-- Each container can be independently updated, restarted, and scaled
-- Container isolation reduces blast radius of potential exploits
-- `system service restart <service>` restarts individual services without OS reboot
+- New control plane supports containerization, so services such as IPS run like separate applications
+- Do not assume a CLI command to restart individual services; follow the vendor documentation or Support
 
 ### Hardened Kernel (Linux 6.6+ LTS)
 - KASLR -- Randomized kernel memory layout
 - Stack canaries -- Compile-time buffer overflow protection
 - Hardened usercopy -- Protected kernel/user memory operations
 - Tighter process isolation -- Reduced inter-process attack surface
-- CPU side-channel mitigations -- Spectre, Meltdown, L1TF, MDS, Retbleed, ZenBleed, Downfall
+- CPU side-channel mitigations
 
-### CIS Health Check
+### Firewall Health Check
 - Dashboard-accessible configuration audit
 - Compares against CIS benchmarks and Sophos best practices
 - Severity levels: Critical, High, Medium, Low
@@ -199,9 +195,12 @@ Entirely from Sophos Central; no gateway-side configuration required.
 ### Local Firewall API
 - Base URL: `https://<firewall-ip>:4444/webconsole/APIController`
 - XML-based request/response format
-- Authentication: admin credentials in XML payload; returns session token
-- Methods: GET, SET, ADD, REMOVE
+- Authentication: admin login in the XML payload
+- Operations: get, set, remove
 - Covers: firewall rules, NAT, hosts/networks, users, VPN, services, zones
+
+### Firewall REST API (v23+)
+- API-key authentication, OpenAPI 3.0 description
 
 ### Sophos Central API
 - REST API with JSON format

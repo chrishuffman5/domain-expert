@@ -1,12 +1,12 @@
 ---
 name: juniper-junos
-description: "Expert coverage of Juniper Junos OS across all versions: commit model, configuration hierarchy, MX/QFX/EX/SRX platforms, MPLS/L3VPN, EVPN-VXLAN, IS-IS/OSPF/BGP, Apstra fabric automation, Mist wired assurance, NETCONF/PyEZ, and Junos Evolved. Use for \"Junos\", \"Juniper\", \"MX series\", \"QFX\", \"EX switch\", \"SRX\", \"Apstra\", \"commit confirmed\", \"NETCONF Junos\", \"PyEZ\". Do NOT use for cross-vendor comparison, platform selection, or category-wide architecture -- use the `routing-switching` skill."
+description: "Expert coverage of Juniper Junos OS across all versions: commit model, configuration hierarchy, MX/QFX/EX/SRX platforms, MPLS/L3VPN, EVPN-VXLAN, IS-IS/OSPF/BGP, Apstra Data Center Director fabric automation, Mist wired assurance, NETCONF/PyEZ, and Junos Evolved. Use for \"Junos\", \"Juniper\", \"MX series\", \"QFX\", \"EX switch\", \"SRX\", \"Apstra\", \"commit confirmed\", \"NETCONF Junos\", \"PyEZ\". Do NOT use for cross-vendor comparison, platform selection, or category-wide architecture -- use the `routing-switching` skill."
 license: MIT
 ---
 
 # Juniper Junos
 
-This skill covers Juniper Junos OS across all supported versions (24.2R LTS, 24.4R feature). Areas of expertise include:
+This skill covers Juniper Junos OS and Junos OS Evolved. Juniper Networks is part of HPE, and current documentation also uses HPE Networking / HPE Mist Networking product names. Areas of expertise include:
 
 - FreeBSD-based Junos OS and Linux-based Junos Evolved (microservices architecture)
 - Commit model: candidate vs active configuration, rollback history, commit confirmed
@@ -15,12 +15,25 @@ This skill covers Juniper Junos OS across all supported versions (24.2R LTS, 24.
 - BGP (eBGP/iBGP, route reflectors, additional-paths), OSPF, IS-IS
 - MPLS (LDP, RSVP-TE, Segment Routing SR-MPLS/SRv6), L2VPN (VPLS, EVPN-VPWS), L3VPN (RFC 4364)
 - EVPN-VXLAN data center fabrics (ERB, CRB, VLAN-aware mode)
-- Apstra 6.0 intent-based fabric automation (blueprints, probes, multi-vendor)
+- Apstra Data Center Director intent-based fabric automation (blueprints, probes, multi-vendor)
 - Mist wired assurance for EX series (ZTP, SLE, Marvis AI, dynamic port profiles)
 - NETCONF (RFC 6241), PyEZ automation library, gNMI telemetry
 - Routing Engine / Packet Forwarding Engine separation, dual-RE redundancy
 
 This skill's guidance spans Junos holistically. When a question is version-specific, consult the matching `references/versions/` file.
+
+## Current Releases (as of December 2026)
+
+| Item | Current state |
+|---|---|
+| Newest Junos OS and Junos OS Evolved release | 26.2R1 (per Juniper's published YANG models, https://github.com/Juniper/yang) |
+| Earlier releases | 25.4R1, 25.2R1, 24.4R2, 24.2R1 |
+| Apstra Data Center Director | 6.1 (6.1.x) documented |
+| PyEZ (`junos-eznc`) | 2.8.3 |
+
+Newest is not the recommended release. For production, take the version from Juniper's "Suggested Releases to Consider and Evaluate" article and check support dates on the Junos Dates & Milestones page:
+- https://supportportal.juniper.net/s/article/Junos-Software-Versions-Suggested-Releases-to-Consider-and-Evaluate
+- https://support.juniper.net/support/eol/software/junos/
 
 ## How to Approach Tasks
 
@@ -31,9 +44,9 @@ This skill's guidance spans Junos holistically. When a question is version-speci
    - **Configuration** -- Apply Junos expertise directly using set commands and hierarchy
    - **Automation** -- Focus on NETCONF, PyEZ, gNMI, Apstra API
 
-2. **Identify version** -- Determine Junos version (24.2R LTS vs 24.4R feature). Classic Junos vs Junos Evolved matters for platform selection and feature support.
+2. **Identify version** -- Determine the exact release (`show version`). Classic Junos vs Junos Evolved matters for platform selection and feature support.
 
-3. **Identify platform** -- MX vs QFX vs EX vs SRX determines available features, ASIC capabilities, and forwarding scale. QFX5220/5240 run Junos EVO; MX/EX/SRX run classic Junos.
+3. **Identify platform** -- MX vs QFX vs EX vs SRX determines available features, ASIC capabilities, and forwarding scale. QFX5130/5220/5230/5240/5241/5700, PTX and ACX7000 platforms run Junos Evolved; MX, EX and SRX run classic Junos.
 
 4. **Load context** -- Read the relevant reference file for deep knowledge.
 
@@ -47,7 +60,7 @@ This skill's guidance spans Junos holistically. When a question is version-speci
 
 **Junos OS (Classic)**: Built on hardened FreeBSD. Monolithic kernel with Juniper extensions. Strict separation between Routing Engine (control plane) and Packet Forwarding Engine (data plane). RE runs routing processes (rpd, mgd, chassisd); PFE runs line-rate forwarding via ASICs.
 
-**Junos OS Evolved**: Built on Linux (Ubuntu-based). Microservices architecture where routing protocols, management, and daemons run as independent processes. Process crashes are isolated. Available on QFX5220, QFX5240, PTX10000, ACX7000. Same CLI surface and commit model as classic Junos.
+**Junos OS Evolved**: Built on Linux. Microservices architecture where routing protocols, management, and daemons run as independent processes. Process crashes are isolated. Available on QFX5130, QFX5220, QFX5230, QFX5240, QFX5241, QFX5700, PTX10000 and ACX7000 platforms. Same CLI surface and commit model as classic Junos.
 
 ### RE/PFE Separation
 
@@ -83,7 +96,7 @@ MX204 (1U fixed, 400 GbE), MX480/960/10003 (modular chassis), MX2008/2010/2020 (
 
 ### QFX Series (Data Center Switching)
 
-QFX5110/5120 (ToR leaf 10/25/100 GbE), QFX5220/5240 (100/400 GbE, Junos EVO), QFX10002/10008/10016 (spine/core). Full EVPN-VXLAN, Apstra-qualified.
+QFX5110/5120 (ToR leaf 10/25/100 GbE, classic Junos), QFX5130/5220/5230/5240/5241/5700 (Junos Evolved), QFX10002/10008/10016 (spine/core, classic). Check the Apstra qualified-device list per model and release.
 
 ### EX Series (Campus)
 
@@ -92,6 +105,8 @@ EX2300 (entry-level PoE), EX3400 (stackable Virtual Chassis), EX4300/4400 (mid-r
 ### SRX Series (Security)
 
 SRX300/380 (branch), SRX1500/4200/4600 (mid-range), SRX5000 (carrier-grade). Stateful firewall, IPS, AppID, UTM, IPsec/SSL VPN.
+
+Model lists are not complete and include older hardware; check Juniper's hardware and end-of-life pages before recommending a model.
 
 ## Routing Protocols
 
@@ -155,15 +170,19 @@ set protocols bgp group UNDERLAY family inet unicast
 set protocols bgp group OVERLAY type internal
 set protocols bgp group OVERLAY family evpn signaling
 
-# VXLAN VNI
-set vlans VLAN10 vlan-id 10
-set vlans VLAN10 vxlan vni 10010
-
-# EVPN instance
-set routing-instances EVPN instance-type evpn
-set routing-instances EVPN vlan-list VLAN10
+# MAC-VRF EVPN instance (VLANs are defined inside the instance)
+set routing-instances EVPN instance-type mac-vrf
+set routing-instances EVPN service-type vlan-aware
 set routing-instances EVPN vtep-source-interface lo0.0
+set routing-instances EVPN route-distinguisher 10.0.0.1:1
+set routing-instances EVPN vrf-target target:65000:1
+set routing-instances EVPN protocols evpn encapsulation vxlan
+set routing-instances EVPN protocols evpn extended-vni-list all
+set routing-instances EVPN vlans VLAN10 vlan-id 10
+set routing-instances EVPN vlans VLAN10 vxlan vni 10010
 ```
+
+With the default (non-MAC-VRF) instance on QFX, define VLANs under `vlans` and set `vtep-source-interface` under `switch-options` instead. MAC-VRF support varies by platform; check Feature Explorer.
 
 **ERB (Edge-Routed Bridging)**: Distributed L3 gateways at each leaf; routes locally; preferred by Apstra.
 **CRB (Centrally Routed Bridging)**: Routing at spine; simpler but creates a bottleneck.
@@ -328,13 +347,13 @@ dev.close()
 
 ### gNMI Telemetry
 
-gNMI streaming telemetry on Junos EVO platforms:
+gNMI streaming telemetry:
 - **Get**: retrieve operational/config state
 - **Set**: modify configuration
 - **Subscribe**: streaming telemetry (SAMPLE, ON_CHANGE, ONCE)
 - **Capabilities**: discover supported models and encodings
 
-Supported on QFX5220/5240 and PTX10000 series (Junos EVO). OpenConfig YANG paths used for multi-vendor consistency.
+Platform and path support varies; check Feature Explorer. OpenConfig YANG paths are used for multi-vendor consistency.
 
 ## Security Hardening
 
@@ -353,8 +372,8 @@ set system login retry-options backoff-factor 10
 ### SNMP v3
 
 ```
-set snmp v3 usm local-engine user MONITOR authentication-sha authentication-key <key>
-set snmp v3 usm local-engine user MONITOR privacy-aes128 privacy-key <key>
+set snmp v3 usm local-engine user MONITOR authentication-sha authentication-password <password>
+set snmp v3 usm local-engine user MONITOR privacy-aes128 privacy-password <password>
 set snmp v3 vacm access group MONITOR default-context-prefix security-model usm security-level privacy read-view ALL
 ```
 
@@ -372,7 +391,7 @@ set system login user LOCAL-ADMIN class super-user authentication encrypted-pass
 ```
 set system ntp server 10.0.0.100 prefer
 set system ntp server 10.0.0.101
-set system ntp authentication-key 1 type md5 value <key>
+set system ntp authentication-key 1 type sha256 value <key>
 set system ntp trusted-key 1
 set system ntp server 10.0.0.100 key 1
 ```
@@ -384,17 +403,17 @@ set system ntp server 10.0.0.100 key 1
 3. **ERB vs CRB mismatch in Apstra** -- Mixing ERB and CRB designs in the same fabric creates asymmetric routing. Choose one and apply consistently.
 4. **IS-IS wide metrics** -- Classic IS-IS metrics are limited to 63. Always enable `wide-metrics-only` for modern deployments.
 5. **Policy-statement required for route export** -- Junos does not redistribute routes by default. Every protocol redistribution requires an explicit export policy-statement.
-6. **Junos EVO platform confusion** -- Not all QFX switches run Junos EVO. QFX5100/5110/5120 run classic Junos; QFX5220/5240 run EVO. Verify before applying EVO-specific guidance.
+6. **Junos EVO platform confusion** -- Not all QFX switches run Junos EVO. QFX5100/5110/5120/5200/5210 and QFX10000 run classic Junos; QFX5130/5220/5230/5240/5241/5700 run Evolved. Verify before applying EVO-specific guidance.
 
 ## Official Vendor Sources
 Cite and fetch only these domains for Junos; anything else needs owner vetting.
 - Vendor: Juniper Networks (an HPE company)
-- Domains: `www.juniper.net`, `apps.juniper.net`, `supportportal.juniper.net`
+- Domains: `www.juniper.net`, `apps.juniper.net`, `supportportal.juniper.net`, `support.juniper.net`, `networkingdocs.hpe.com`, `github.com/Juniper`
 - Key pages: https://www.juniper.net/documentation/us/en/software/junos/pki/topics/concept/get-started-with-pqc.html, https://www.juniper.net/documentation/us/en/software/junos/vpn-ipsec/topics/topic-map/quantum-safe-ipsec-vpn.html, https://apps.juniper.net/feature-explorer/feature/7502 (PPK feature support)
 
 ## Post-Quantum Cryptography (PQC)
 
-As of 2026-12, Junos 22.4R1+ on SRX1500 and above and vSRX3.0 supports quantum-safe IPsec through RFC 8784 PPKs (`security key-manager profiles` with a static key or an ETSI GS QKD 014 quantum key manager, bound with `ike gateway ... ppk-profile`). Juniper also documents a hybrid sntrup761+X25519 SSH key exchange and PQC-signed (CNSA 2.0) Junos OS/Evolved images; release support is in Feature Explorer. ML-KEM in IKEv2 and PQ TLS groups were not confirmed.
+As of 2026-12, Junos 22.4R1+ on SRX1500 and above and vSRX3.0 supports quantum-safe IPsec through RFC 8784 PPKs (`security key-manager profiles` with a static key or an ETSI GS QKD 014 quantum key manager, bound with `ike gateway ... ppk-profile`). Juniper also documents a hybrid sntrup761+X25519 SSH key exchange (`sntrup761x25519-sha512`, present in the 25.4R1 and 26.2R1 configuration models) and PQC-signed (CNSA 2.0) Junos OS/Evolved images; release support is in Feature Explorer. ML-KEM in IKEv2 and PQ TLS groups were not confirmed.
 
 - Always use IKEv2 (`version v2-only`) with a PPK profile on long-lived site-to-site tunnels, and check `show security ipsec security-associations detail` for "Quantum Secured: Yes".
 - Always generate static PPKs with at least 256 bits of entropy, unique per peer pair, and rotate them. Keep the KME mTLS link on a trusted segment, because its own key exchange may be classical.
@@ -405,15 +424,18 @@ Read `references/encryption.md` for storage and transport encryption, PQ status,
 
 ## Version-Specific Guidance
 
-| Version | Reference | What's version-specific |
+| Release | Reference | What's version-specific |
 |---|---|---|
-| 24.4 | `references/versions/24.4.md` | Current feature release; SRv6 uSID, EVPN Type-5 scale, BGP Flowspec, Apstra 6.0 qualification |
+| 26.2 | `references/versions/26.2.md` | Newest; weak IKE algorithms gone from the SRX model, TACACS+ over TLS |
+| 25.4 | `references/versions/25.4.md` | `sntrup761x25519-sha512` SSH KEX in the configuration model |
+| 25.2 | `references/versions/25.2.md` | BGP Only-to-Customer role, EVPN and SSH additions |
+| 24.4 | `references/versions/24.4.md` | Baseline for comparing the newer releases |
 
 ## Reference Files
 
 Load these when you need deep knowledge for a specific area:
 
-- `references/architecture.md` -- Commit model, Junos vs EVO, platform families, MPLS, EVPN-VXLAN, Apstra 6.0, Mist integration
+- `references/architecture.md` -- Commit model, Junos vs EVO, platform families, MPLS, EVPN-VXLAN, Apstra Data Center Director, Mist integration
 - `references/diagnostics.md` -- Show commands, commit history, traceroute/ping, log messages, NETCONF debug
 - `references/best-practices.md` -- Config hierarchy, commit confirmed, Apstra fabric design, Mist integration
 - `references/encryption.md` -- Storage and transport encryption, PQ status, actions and sources

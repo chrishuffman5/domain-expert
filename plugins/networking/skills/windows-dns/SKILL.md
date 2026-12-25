@@ -6,7 +6,11 @@ license: MIT
 
 # Windows DNS Server
 
-This skill covers Windows DNS Server across all supported versions (Server 2016, 2019, 2022, 2025). Areas of expertise include:
+This skill covers Windows DNS Server across all supported versions (Server 2016, 2019, 2022, 2025).
+
+**Versions as of December 2026:** Windows Server 2025 is the newest release (LTSC, mainstream support to 2029-11-13, extended to 2034-11-14). Windows Server 2022 receives updates to 2031-10-14 and 2019 to 2029-01-09. **Windows Server 2016 support ends 2027-01-12**: plan the upgrade now, or buy Extended Security Updates (up to three years from 2027-01-13). Windows Server 2028 is in Insider preview only. Source: https://learn.microsoft.com/en-us/windows/release-health/windows-server-release-info
+
+Areas of expertise include:
 
 - AD-integrated zones with replication scopes (ForestDnsZones, DomainDnsZones)
 - Zone types: primary, secondary, stub, conditional forwarder, reverse lookup
@@ -26,7 +30,7 @@ This skill covers Windows DNS Server across all supported versions (Server 2016,
    - **Troubleshooting** -- Event IDs, debug logging, resolution failures
    - **Scavenging** -- Aging/scavenging configuration, stale record cleanup
 
-2. **Identify version** -- Server 2016 introduced DNS Policies. Server 2022 added client DoH. Server 2025 adds server-side DoH (preview).
+2. **Identify version** -- Server 2016 introduced DNS Policies. Server 2022 added client DoH. Server 2025 adds server-side DoH (requires the 2026-06 security update, KB5094125, or later).
 
 3. **Identify AD integration** -- Is DNS running on a Domain Controller? AD-integrated vs file-based zones have different replication and security models.
 
@@ -40,7 +44,7 @@ When DNS runs on a Domain Controller, zones stored in AD provide:
 - Multi-master updates (any DC can accept dynamic updates)
 - Automatic replication via AD replication topology
 - Secure-only dynamic updates (only authenticated domain computers register)
-- Encrypted storage as AD DS objects
+- Zone data stored as AD DS objects (not encrypted by the DNS role; use BitLocker)
 
 ### Replication Scopes
 
@@ -73,7 +77,8 @@ Windows supports DNSSEC on primary zones (file-backed and AD-integrated):
 - Key Master: authoritative server generating/distributing signing keys
 - KSK rollover: double-signature method; DS record at parent updated manually
 - ZSK rollover: prepublish method; fully automatic
-- Recommended algorithm: ECDSAP256/SHA-256 with NSEC3
+- Default signing algorithm is RSA/SHA-256 (what `-SignWithDefault` uses); prefer ECDSAP256/SHA-256 with NSEC3, set through custom signing keys
+- NSEC3: use 0 additional iterations and no salt (RFC 9276, https://www.rfc-editor.org/rfc/rfc9276)
 
 ### Aging and Scavenging
 
@@ -82,6 +87,8 @@ Removes stale dynamically-registered records:
 - **Refresh interval** (default 7 days): window for record refresh
 - Total record lifetime before scavenging = no-refresh + refresh = 14 days
 - Must be enabled at BOTH server level AND zone level
+- Keep no-refresh + refresh equal to or less than the DHCP lease duration (Microsoft guidance)
+- Scavenge each zone from one server (`Set-DnsServerZoneAging -ScavengeServers`); confirm runs with event ID 2501
 - Only dynamic records (non-zero timestamp) are eligible
 
 ```powershell
@@ -131,11 +138,28 @@ Set-DnsServerDiagnostics -Queries $True -Answers $True
 ## Common Pitfalls
 
 1. **Scavenging not enabled at both levels** -- Scavenging requires enablement at server level AND zone level. Missing either means no cleanup.
-2. **Scavenging too aggressive** -- Setting scavenging interval shorter than DHCP lease duration deletes records for active clients. Rule: scavenging period = DHCP lease + 1 day.
+2. **Scavenging too aggressive** -- A refresh interval shorter than the time clients take to re-register deletes records for active clients. Keep no-refresh + refresh equal to or less than the DHCP lease duration.
 3. **Static records aged out** -- Manually created records have timestamp 0 (exempt). But `dnscmd /ageallrecords` makes ALL records eligible -- use with caution.
 4. **DNS Policies invisible in GUI** -- DNS Policies are PowerShell-only. Admins using only DNS Manager will not see configured policies.
 5. **Conditional forwarder not AD-replicated** -- If not using `-ReplicationScope`, conditional forwarders must be configured on each DNS server manually.
-6. **DNSSEC DS record not updated at parent** -- After KSK rollover, the DS record at the parent zone must be updated manually. Failure causes validation failures.
+6. **Forwarders unresponsive on 2022 and later** -- If no forwarder answers, the server keeps using only the first server in the dynamic list until the DNS service restarts. Disable reordering (`Set-DnsServerForwarder -EnableReordering $false`) to cycle through all forwarders.
+7. **DoH bypasses transport filters** -- DNS policies filtering on Transport Protocol (for example `EQ,TCP`) do not match DoH queries.
+8. **DNSSEC DS record not updated at parent** -- After KSK rollover, the DS record at the parent zone must be updated manually. Failure causes validation failures.
+
+## DNS over HTTPS (Server 2025)
+
+Requires KB5094125 (2026-06) or later and a server certificate (Server Authentication EKU, SAN matching the URI host, private key without strong protection).
+
+```powershell
+netsh http add sslcert ipport=0.0.0.0:443 certhash=<thumbprint> appid="{<guid>}"
+Set-DnsServerEncryptionProtocol -EnableDoh $true -UriTemplate "https://dns.contoso.com:443/dns-query"
+Restart-Service -Name DNS
+Get-DnsServerEncryptionProtocol
+```
+
+- Event ID 822 confirms the listener; 823-826 are startup failures. Counters: `\DNS-over-HTTPS\*`.
+- Plain port 53 keeps answering unless you disable it. Forwarders, zone transfers and (by default) dynamic updates stay unencrypted.
+- Source: https://learn.microsoft.com/en-us/windows-server/networking/dns/enable-dns-over-https-server
 
 ## Official Vendor Sources
 Cite and fetch only these domains for Windows DNS Server; anything else needs owner vetting.
@@ -145,7 +169,7 @@ Cite and fetch only these domains for Windows DNS Server; anything else needs ow
 
 ## Post-Quantum Cryptography (PQC)
 
-As of 2026-12, Windows DNS Server has no DNS-specific PQC feature; DoH (server preview on 2025, client on 2022+/Windows 11) inherits SChannel, whose hybrid `x25519_mlkem768` groups exist in 2026 updates but are off by default. DNSSEC supports only RSA/ECDSA.
+As of December 2026, Windows DNS Server has no DNS-specific PQC feature; DoH (server on 2025 with KB5094125+, client on 2022+/Windows 11) inherits SChannel, whose hybrid `x25519_mlkem768` groups exist in 2026 updates but are off by default. DNSSEC supports only RSA/ECDSA.
 
 - **Always enable hybrid groups in SChannel** (`Enable-TlsEccCurve -Name "x25519_mlkem768" -Position 0`, or the ECC Curve Order GPO) before relying on DoH for confidentiality; the order is system-wide, so pilot first.
 - **Never treat forwarder traffic as protected** -- upstream queries are still plaintext port 53; encrypt via a DoT/DoH-capable forwarder if needed.
@@ -157,8 +181,10 @@ Read `references/encryption.md` for storage and transport encryption, PQ status,
 
 | Version | Reference | What's version-specific |
 |---|---|---|
-| 2022 | `references/versions/2022.md` | Client-side DoH, DNSSEC improvements, Azure Arc integration |
-| 2025 | `references/versions/2025.md` | Server-side DoH (preview), continued DNS Policy support |
+| 2016 | `references/versions/2016.md` | DNS policies, RRL, DANE, unknown records; support ends 2027-01-12 |
+| 2019 | `references/versions/2019.md` | No DNS Server changes listed; support to 2029-01-09 |
+| 2022 | `references/versions/2022.md` | Client-side DoH, forwarder reordering behavior |
+| 2025 | `references/versions/2025.md` | Server-side DoH |
 
 ## Reference Files
 

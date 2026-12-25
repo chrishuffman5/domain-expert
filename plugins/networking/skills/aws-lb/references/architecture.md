@@ -23,7 +23,7 @@ ALB Node (per-AZ)
     |     +-- Rule 2: host=admin.* -> authenticate(Cognito) + forward to admin-tg
     |     +-- Default: forward to web-tg
     +-- Target group selection
-    +-- Load balancing algorithm (round robin or least outstanding requests)
+    +-- Load balancing algorithm (round robin, least outstanding requests, weighted random)
     +-- Target health check (skip unhealthy)
     +-- Forward to target (EC2, IP, Lambda)
 ```
@@ -34,7 +34,7 @@ ALB Node (per-AZ)
 - Each node is an AWS-managed load balancer instance
 - Nodes auto-scale based on traffic (transparent to customer)
 - DNS name resolves to node IPs (changes as nodes scale)
-- Cross-zone load balancing is always enabled (cannot disable on ALB)
+- Cross-zone load balancing is always on at load balancer level; it can be turned off per target group
 
 ### Listener Rules
 
@@ -43,7 +43,8 @@ Rules are evaluated in priority order (1-50000, lowest first):
 | Rule Component | Options |
 |---|---|
 | **Conditions** | path-pattern, host-header, http-header, query-string, source-ip, http-request-method |
-| **Actions** | forward, redirect, fixed-response, authenticate-cognito, authenticate-oidc |
+| **Actions** | forward, redirect, fixed-response, authenticate-cognito, authenticate-oidc, jwt-validation |
+| **Transforms** | host-header-rewrite, url-rewrite |
 
 Multiple conditions on a single rule use AND logic. Multiple values within a condition use OR logic.
 
@@ -58,8 +59,8 @@ Multiple conditions on a single rule use AND logic. Multiple values within a con
 
 - **Idle timeout**: Default 60 seconds; configurable 1-4000 seconds
 - **Deregistration delay**: Default 300 seconds; time to drain connections from deregistering target
-- **Slow start**: Gradually increase traffic to newly registered targets (0-900 seconds)
-- **HTTP/2**: Supported on frontend (client-to-ALB); backend uses HTTP/1.1 by default
+- **Slow start**: Gradually increase traffic to newly registered targets (30-900 seconds; 0 disables)
+- **HTTP/2**: Supported on frontend; backend uses HTTP/1.1 unless the target group protocol version is `HTTP2` or `GRPC`
 - **gRPC**: Full gRPC support including health checks, routing by package/service/method
 
 ### WAF Integration
@@ -81,17 +82,16 @@ Client request -> ALB -> Cognito User Pool
         +-- Adds headers: x-amzn-oidc-identity, x-amzn-oidc-data
 ```
 
-### URL and Host Rewrite (2025)
+### URL and Host Rewrite
 
-- Regex-based rewrite of request URL path before forwarding
-- Host header rewrite for backend routing
+- Rule transforms (`url-rewrite`, `host-header-rewrite`) apply a regex and replacement before forwarding
 - Eliminates need for application-level URL normalization
 
-### Target Optimizer (2025)
+### Target Optimizer
 
-- Routes AI/ML inference requests to targets based on concurrency
-- Prevents multiple concurrent requests to single-concurrency GPU workers
-- Target group attribute: `target_group_health.concurrency_config`
+- Caps concurrent requests per target (single-concurrency GPU inference and similar)
+- Enabled by setting `TargetControlPort` at target group creation; the port cannot be changed afterwards
+- Each target runs the AWS target control agent, an inline proxy that signals the ALB when it can take more work
 
 ---
 
@@ -116,8 +116,9 @@ NLB Node (per-AZ, static IP)
 
 - NLB provisions nodes with **static IPs** per AZ
 - Optional: assign Elastic IPs for fixed public addresses
-- No security groups on NLB itself (traffic passes through)
-- Client IP preserved by default (no SNAT for instance targets)
+- Security groups are supported; attach at creation (they cannot be added to an NLB created without one)
+- Client IP preserved by default, except for IP-type TCP/TLS target groups
+- TCP idle timeout: listener attribute `tcp.idle_timeout.seconds`, 60-6000 s (default 350)
 - Handles millions of requests per second with minimal latency
 
 ### Static IP and Elastic IP
@@ -136,7 +137,7 @@ Clients can hardcode these IPs in firewall rules or DNS records.
 |---|---|
 | **TLS termination** | NLB terminates TLS; forwards plaintext to targets |
 | **TLS passthrough** | NLB forwards encrypted traffic; target handles TLS |
-| **mTLS** | Not supported on NLB; use ALB for mTLS |
+| **mTLS** | TLS listeners, `off` or `verify` with a trust store; optional client certificate identity filters |
 
 ### PrivateLink Architecture
 
@@ -146,12 +147,12 @@ Consumer VPC                         Provider VPC
                  (ENI in consumer)
 ```
 
-- NLB is the required entry point for PrivateLink services
+- Endpoint services are fronted by an NLB (or a GWLB for appliance insertion)
 - Consumer creates VPC Endpoint (Interface type) pointing to NLB service
 - Traffic stays on AWS backbone (no internet traversal)
-- Cross-account and cross-region support
+- Cross-account and cross-Region support (the provider lists supported Regions)
 
-### Weighted Target Groups (Nov 2025)
+### Weighted Target Groups
 
 ```
 NLB Listener:
@@ -160,11 +161,15 @@ NLB Listener:
     - green-tg: weight 10
 ```
 
-Enables canary and blue/green deployments for TCP services (previously ALB-only feature).
+Enables canary and blue/green deployments without DNS changes.
+
+### Listener Rules
+
+On a dual-stack NLB, `source-ip` rules match the client IP address type (`ipv4` or `ipv6`) so each can use its own target group.
 
 ### QUIC Pass-Through
 
-- NLB forwards QUIC (UDP 443) to targets without modification
+- `QUIC` and `TCP_QUIC` listeners forward QUIC to targets; not available with dualstack
 - Client establishes QUIC/HTTP/3 directly with backend
 - Reduces mobile client latency (connection migration, 0-RTT)
 
@@ -193,10 +198,9 @@ Outer UDP Header:
 GENEVE Header:
   Version: 0
   Option Length: variable
-  Protocol Type: 0x6558 (Transparent Ethernet Bridging)
   VNI: GWLB-assigned
   Options:
-    Type: 0x0108 (AWS GWLB)
+    Option Class: 0x0108 (AWS GWLB)
     Length: variable
     Data: flow metadata (VPC, subnet, ENI, flow hash)
 
@@ -233,7 +237,7 @@ Application VPC                     Security VPC
 |---|---|
 | **GENEVE support** | Must encapsulate/decapsulate GENEVE on UDP 6081 |
 | **AWS TLV** | Must handle AWS-specific TLV option class 0x0108 |
-| **Health check** | Must respond to GWLB health checks (TCP or HTTP) |
+| **Health check** | Must respond to GWLB health checks (TCP, HTTP or HTTPS) |
 | **Inline mode** | Must forward inspected traffic back to GWLB |
 
 ---
@@ -270,7 +274,8 @@ Application VPC                     Security VPC
 | `stickiness.enabled` | Enable sticky sessions |
 | `stickiness.type` | `lb_cookie` or `app_cookie` |
 | `slow_start.duration_seconds` | Gradual traffic ramp-up for new targets |
-| `load_balancing.algorithm.type` | `round_robin` or `least_outstanding_requests` |
+| `load_balancing.algorithm.type` | `round_robin`, `least_outstanding_requests` or `weighted_random` (ALB) |
+| `load_balancing.cross_zone.enabled` | `true`, `false` or `use_load_balancer_configuration` |
 | `deregistration_delay.timeout_seconds` | Connection draining duration |
 
 ---
@@ -295,26 +300,21 @@ Health Check Response:
 
 ### Health Check Parameters
 
-| Parameter | ALB Range | NLB Range |
+| Parameter | Range | Default (instance/IP targets) |
 |---|---|---|
-| **Interval** | 5-300s | 10-300s |
-| **Timeout** | 2-120s | 2-120s |
-| **Healthy threshold** | 2-10 | 2-10 |
-| **Unhealthy threshold** | 2-10 | 2-10 |
-| **Matcher** | HTTP codes (200-499) | HTTP codes or TCP success |
+| **Interval** | 5-300s | 30s (GWLB 10s) |
+| **Timeout** | 2-120s | Depends on target group protocol |
+| **Healthy threshold** | 2-10 | 5 |
+| **Unhealthy threshold** | 2-10 | 2 |
+| **Matcher** | HTTP target groups 200-499; TCP/TLS/UDP/QUIC 200-599; GENEVE 200-399 | |
+
+Lambda targets default to a 35s interval and have health checks disabled by default.
 
 ### Health Check Timing
 
 ```
-Time to detect unhealthy target:
-  = Interval x Unhealthy_Threshold
-  = 15s x 3 = 45 seconds (ALB default)
-  = 30s x 3 = 90 seconds (NLB default)
-
-Time to restore healthy target:
-  = Interval x Healthy_Threshold
-  = 15s x 2 = 30 seconds (ALB)
-  = 30s x 2 = 60 seconds (NLB)
+Time to detect unhealthy target ~= Interval x Unhealthy_Threshold = 30s x 2 = 60 seconds
+Time to restore healthy target  ~= Interval x Healthy_Threshold   = 30s x 5 = 150 seconds
 ```
 
 ---

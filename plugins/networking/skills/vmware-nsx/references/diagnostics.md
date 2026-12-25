@@ -63,6 +63,8 @@ vmkping -S vxlan <remote-tep-ip> -d -s 8972  # Jumbo ping test for MTU validatio
 
 ## NSX Manager REST API Debugging
 
+NSX 9.0 no longer supports the Manager (`/api`) APIs where Policy APIs replace them. Use `/policy/api/v1` on 9.x and treat the `/api/v1` calls below as 4.x forms to verify against the API guide.
+
 ### Common API Calls for Troubleshooting
 
 ```bash
@@ -262,4 +264,4 @@ get logical-router <t0-id> route-table
 3. **Check routing**: Is the T1 DR routing correctly? Does the T0 have a route to the destination?
 4. **Check overlay**: Can TEPs ping each other? Is MTU correct? Is the segment realized?
 5. **Check Edge**: Is BGP established? Are routes being advertised/received?
-6. **Check physical**: Are physical switch uplinks up? Is VLAN tagging correct? Is MTU 9000+?
+6. **Check physical**: Are physical switch uplinks up? Is VLAN tagging correct? Is MTU large enough for Geneve?

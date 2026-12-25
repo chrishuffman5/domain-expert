@@ -6,7 +6,11 @@ license: MIT
 
 # ISC BIND
 
-This skill covers ISC BIND (Berkeley Internet Name Domain) across all supported versions (9.18 ESV, 9.20 stable). Areas of expertise include:
+This skill covers ISC BIND (Berkeley Internet Name Domain) 9.20 and migration from older branches.
+
+**Current versions (as of December 2026):** 9.20 is the supported stable/Extended Support branch (latest 9.20.32, supported until at least March 2028). 9.21 is the development branch (9.21.29); its stable successor 9.22 is not released. 9.18 reached end of life with 9.18.50 in June 2026 -- treat any 9.18 server as an upgrade item.
+
+Areas of expertise include:
 
 - `named.conf` configuration (options, logging, ACLs, keys, zones, views)
 - Zone file format (SOA, NS, A, AAAA, CNAME, MX, TXT, SRV, PTR)
@@ -27,7 +31,7 @@ This skill covers ISC BIND (Berkeley Internet Name Domain) across all supported 
    - **Troubleshooting** -- Load `references/diagnostics.md` for rndc, query logging, validation
    - **Architecture** -- Load `references/architecture.md` for named.conf structure, views, zone files
 
-2. **Identify version** -- 9.18 is ESV (Extended Support). 9.20 is current stable with breaking changes (RBTDB removed, auto-dnssec removed). Version matters significantly.
+2. **Identify version** -- run `named -V`. 9.20 is the supported branch; 9.18 is end of life. Upgrading to 9.20 has breaking changes (`auto-dnssec` removed, `allow-transfer` denies by default). Version matters significantly.
 
 3. **Identify role** -- Authoritative-only, recursive-only, or combined? Best practice is separate instances.
 
@@ -103,8 +107,8 @@ www IN  A    192.0.2.10
 KASP (`dnssec-policy`) is the recommended automated signing method:
 
 ```
-dnssec-policy "default";    # Built-in: ECDSAP256SHA256 CSK, 1-year lifetime
-inline-signing yes;         # Default in 9.20 when dnssec-policy set
+dnssec-policy "default";    # Built-in: ECDSAP256SHA256 CSK, unlimited lifetime (no automatic roll)
+inline-signing yes;         # Already the default in 9.20 when dnssec-policy is set
 
 # Custom policy:
 dnssec-policy "my-policy" {
@@ -156,10 +160,10 @@ Automated zone provisioning: primary maintains list of zones as DNS records; sec
 ## Common Pitfalls
 
 1. **Recursion open to internet** -- Never set `recursion yes` without `allow-recursion` restricting to trusted clients. Open recursion enables amplification attacks.
-2. **auto-dnssec removed in 9.20** -- `auto-dnssec` is removed in BIND 9.20. Use `dnssec-policy` (KASP) instead. Migration required before upgrading.
+2. **auto-dnssec removed in 9.20** -- configurations that still contain it must be changed. Use `dnssec-policy` (KASP) instead. Migrate before upgrading.
 3. **Zone file serial not incremented** -- Secondaries check SOA serial to determine if zone changed. Manual zone file edits must increment serial.
 4. **Views not covering all zones** -- Once any view is defined, ALL zones must be inside a view, including root hints, localhost, and loopback zones.
-5. **RPZ startup race** -- Without `servfail-until-ready yes`, BIND serves unprotected queries before RPZ zones load. Enable in production.
+5. **RPZ startup race** -- By default BIND answers before RPZ zones finish loading. Set `servfail-until-ready yes` (9.20.13+) in production.
 6. **KSK rollover DS update** -- KASP automates timing, but admin must submit DS record to parent/registrar and confirm with `rndc dnssec -checkds`.
 
 ## Official Vendor Sources
@@ -167,11 +171,11 @@ Cite and fetch only these domains for BIND 9; anything else needs owner vetting.
 - Vendor: ISC (Internet Systems Consortium)
 - Domains: `isc.org`, `bind9.readthedocs.io`, `kb.isc.org`, `gitlab.isc.org`
 - Embedded runtime vendor: OpenSSL (`openssl-library.org`) for TLS and DNSSEC crypto
-- Key pages: https://bind9.readthedocs.io/en/latest/notes.html, https://bind9.readthedocs.io/en/v9.20.26/chapter5.html, https://gitlab.isc.org/isc-projects/bind9
+- Key pages: https://bind9.readthedocs.io/en/latest/notes.html, https://bind9.readthedocs.io/en/v9.20.32/chapter5.html, https://kb.isc.org/docs/aa-00896, https://gitlab.isc.org/isc-projects/bind9
 
 ## Post-Quantum Cryptography (PQC)
 
-As of 2026-12, BIND's DoT/DoH/XoT inherit hybrid `X25519MLKEM768` from OpenSSL 3.5+ (BIND has no group option); stable 9.18/9.20 DNSSEC is classical only, and ML-DSA-44 DNSSEC (algorithm 18, OpenSSL 3.5+ builds only) exists only in the 9.21 development branch (9.21.28).
+As of 2026-12, BIND's DoT/DoH/XoT inherit hybrid `X25519MLKEM768` from OpenSSL 3.5+ (BIND has no group option); stable 9.20 DNSSEC is classical only, and ML-DSA-44 DNSSEC (algorithm 18, OpenSSL 3.5+ builds only) exists only in the 9.21 development branch (9.21.28).
 
 - **Always fix transport first.** DoT/DoH/XoT key exchange is harvest-now-decrypt-later exposed; DNSSEC signatures are not (forgery risk only). Check `named -V` for OpenSSL 3.5+ and set `protocols { TLSv1.3; };` in `tls` blocks.
 - **Never look for a `groups` option in `tls`** -- there is none; pin groups via `openssl.cnf` `Groups =` or RHEL crypto policies.
@@ -184,8 +188,8 @@ Read `references/pqc-security.md` for the exposure inventory, OpenSSL inheritanc
 
 | Version | Reference | What's version-specific |
 |---|---|---|
-| 9.18 | `references/versions/9.18.md` | ESV (Extended Support); DoT server, KASP available, RBTDB default |
-| 9.20 | `references/versions/9.20.md` | Current stable; QP-trie database, zone templates, auto-dnssec removed, manual-mode KASP |
+| 9.20 | `references/versions/9.20.md` | Supported stable/ESV; QP-trie database, `auto-dnssec` removed, `manual-mode` KASP, later deprecations |
+| 9.18 | `references/versions/9.18.md` | End of life (June 2026); read only to migrate off it |
 
 ## Reference Files
 

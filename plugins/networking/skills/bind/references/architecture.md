@@ -43,7 +43,7 @@ SOA record fields: Serial (YYYYMMDDnn), Refresh, Retry, Expire, Minimum (negativ
 
 ## DNSSEC with KASP
 
-Built-in policies: `default` (ECDSAP256SHA256 CSK, 1-year), `insecure` (removes signing).
+Built-in policies: `default` (ECDSAP256SHA256 CSK, unlimited lifetime), `insecure` (removes signing).
 
 Custom policy supports: KSK/ZSK separation, algorithm selection, NSEC3 params, signature lifetimes.
 
@@ -51,9 +51,9 @@ Inline signing (default in 9.20): unsigned zone file stays editable; signed zone
 
 Key state tracked in `.state` files. KASP handles ZSK rollover automatically. KSK rollover: semi-automatic (admin must submit DS to parent and confirm with `rndc dnssec -checkds`).
 
-Manual-mode (9.20): pauses at each key state transition; advance with `rndc dnssec -step`.
+Manual-mode (9.20.13+): pauses at each key state transition; advance with `rndc dnssec -step`.
 
-Zone templates (9.20): reusable zone configuration blocks.
+Zone `template` blocks exist only in the 9.21 development branch, not in 9.20.
 
 ## RPZ Configuration
 
@@ -79,7 +79,7 @@ GSS-TSIG for AD integration: `tkey-gssapi-keytab "/etc/named.keytab";`
 
 ## Catalog Zones
 
-Primary maintains zone list as DNS records. Secondaries auto-provision zones. 9.20 adds `notify-defer` and stalled transfer restart.
+Primary maintains zone list as DNS records. Secondaries auto-provision zones. 9.20.10+ has the `notify-defer` option.
 
 ## RRL (Rate Limiting)
 

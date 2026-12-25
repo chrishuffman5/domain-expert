@@ -81,7 +81,7 @@ Microsoft Enterprise Edge (MSEE) Router
 - Customer provides: /30 primary + /30 secondary subnet, VLAN ID, peer ASN
 - BGP session between CE and MSEE
 - Customer advertises on-prem routes; Azure advertises VNet routes
-- Supports up to 4000 routes from customer (default), 10000 with premium add-on
+- Up to 4,000 routes from the customer on a Standard circuit, 10,000 with Premium
 
 **Microsoft Peering (Public service access):**
 - Requires public IP prefixes owned by customer (for NAT)
@@ -90,22 +90,25 @@ Microsoft Enterprise Edge (MSEE) Router
 
 ### ExpressRoute Gateway SKUs
 
-| SKU | Max Connections | Throughput | FastPath | Zone-Redundant |
+| SKU | Max circuit connections | Throughput (estimate) | FastPath | Zone-redundant |
 |---|---|---|---|---|
-| Standard | 4 circuits | 1 Gbps | No | No |
-| HighPerformance | 4 circuits | 2 Gbps | No | No |
-| UltraPerformance | 4 circuits | 10 Gbps | Yes | No |
-| ErGw1AZ | 4 circuits | 1 Gbps | No | Yes |
-| ErGw2AZ | 4 circuits | 2 Gbps | No | Yes |
-| ErGw3AZ | 4 circuits | 10 Gbps | Yes | Yes |
+| Standard | 4 | 1 Gbps | No | No |
+| HighPerformance | 8 | 2 Gbps | No | No |
+| UltraPerformance | 16 | 10 Gbps | Yes | No |
+| ErGw1Az | 4 | 1 Gbps | No | Yes |
+| ErGw2Az | 8 | 2 Gbps | No | Yes |
+| ErGw3Az | 16 | 10 Gbps | Yes | Yes |
+| ErGwScale | 4, 8 (2+ scale units) or 16 (10+) | 1 Gbps per scale unit, up to 40 units | Yes, at 10+ scale units | See scalable gateway docs |
+
+At most 4 circuits from the same peering location can connect to one VNet. Eligible Standard, HighPerformance and UltraPerformance gateways move to Az SKUs with the gateway migration experience.
 
 ### FastPath Implementation
 
-- Data plane bypasses the ExpressRoute Gateway entirely
+- Data plane bypasses the ExpressRoute Gateway
 - Traffic flows directly from MSEE to VNet NIC
 - Reduces latency by eliminating gateway hop
 - Control plane still uses the gateway (route exchange, circuit management)
-- Limitations: does not work with VNet peering in some configurations
+- VNet peering, UDR and Private Link over FastPath require ExpressRoute Direct (Private Link is limited GA); IP-address limits per circuit apply, and excess routes fall back to the gateway
 
 ## Azure Firewall Implementation
 
@@ -115,14 +118,15 @@ Microsoft Enterprise Edge (MSEE) Router
 - Backend: multiple VM instances behind an internal load balancer
 - Public IP(s) for SNAT (outbound) and DNAT (inbound)
 - Private IP: first usable IP in AzureFirewallSubnet (typically .4)
-- Auto-scales from 2 to 20+ instances based on throughput
+- Standard and Premium autoscale up to 20 instances (up to 50 with prescaling); Basic does not autoscale
 
 ### Rule Processing Order
 
 ```
 1. DNAT Rules (inbound NAT)
    - Evaluated first for inbound traffic
-   - If match: translate destination, then evaluate Network Rules
+   - If match: translate and allow; network rules are not evaluated for that traffic
+   - Application rules are not applied to inbound connections (use WAF for inbound HTTP/S)
 
 2. Network Rules (L3/L4)
    - Evaluated for all non-DNAT traffic
@@ -148,11 +152,11 @@ Microsoft Enterprise Edge (MSEE) Router
 
 ### IDPS Implementation (Premium)
 
-- Suricata-based signature engine
-- 58,000+ signatures updated automatically
+- Signature-based engine
+- 67,000+ signatures updated automatically
 - Signature categories: malware, phishing, C2, exploit, policy violation
 - Private IP ranges define what is considered internal traffic
-- Custom signatures via Azure Firewall Policy API (Suricata format)
+- Per-signature mode overrides (Disabled, Alert, Alert and Deny), up to 10,000 rules
 
 ## Private Link DNS Architecture
 
@@ -174,7 +178,7 @@ With Private DNS Zone (privatelink.blob.core.windows.net):
 
 For on-premises clients to resolve private endpoints:
 1. Deploy DNS forwarder/proxy VMs in Azure (or use Azure DNS Private Resolver)
-2. Configure on-prem DNS to conditionally forward `privatelink.*` zones to the DNS proxy
+2. Configure on-prem DNS to conditionally forward the public service zones (for example `database.windows.net`, not `privatelink.database.windows.net`) to the DNS proxy
 3. DNS proxy forwards to Azure DNS (168.63.129.16)
 4. Azure DNS resolves via Private DNS Zone
 
@@ -200,7 +204,7 @@ NVA (BGP AS 65001) <-- eBGP --> Route Server (BGP AS 65515)
 ### Route Server Behavior
 
 - Always uses AS 65515 (not configurable)
-- Peers with up to 8 NVAs per Route Server
+- Up to 16 BGP peers per Route Server; NVAs must peer with both Route Server instances
 - Supports ECMP across multiple NVAs (branch-to-branch via NVA)
 - Does NOT sit in the data path -- only injects/learns routes
 - Route Server routes have lower priority than UDRs (UDR always wins)
@@ -219,8 +223,8 @@ NVA (BGP AS 65001) <-- eBGP --> Route Server (BGP AS 65515)
 | Traffic path | Optimal (Azure backbone) | Via private endpoint NIC |
 | DNS | No change | Requires Private DNS Zone |
 | Firewall rules | Source IP = subnet range | Source IP = private endpoint IP |
-| Cross-region | Same region only | Cross-region supported |
-| VNet peering access | Not accessible from peered VNet | Accessible from peered VNet |
+| Cross-region | Azure SQL: same region only; Storage via `Microsoft.Storage.Global`; most others any region | Cross-region supported |
+| Peered VNets | Enable the endpoint on each peered subnet separately | Accessible from peered VNet |
 | Cost | Free | Per-hour + per-GB |
 | Security | Restricts PaaS to VNet source | Full network isolation |
 

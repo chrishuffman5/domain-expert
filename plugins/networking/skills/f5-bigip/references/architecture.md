@@ -71,7 +71,7 @@ CMP allows TMM to scale across multiple CPU cores:
 - State shared between TMMs when necessary (persistence mirror, HA state)
 
 ### CMP on Different Platforms
-- **Appliances (i-series, r-series)**: TMM instances across physical cores
+- **Appliances (iSeries; rSeries as F5OS tenants)**: TMM instances across the assigned cores
 - **VIPRION chassis**: TMM instances across blades, each blade has multiple cores
 - **Virtual Edition (VE)**: TMM instances across vCPUs assigned to the VM
 

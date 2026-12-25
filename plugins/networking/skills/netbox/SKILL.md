@@ -6,7 +6,11 @@ license: MIT
 
 # NetBox
 
-This skill covers NetBox IPAM (IP Address Management) and DCIM (Data Center Infrastructure Management) across all versions. Areas of expertise include:
+This skill covers NetBox IPAM (IP Address Management) and DCIM (Data Center Infrastructure Management) across all versions.
+
+**Current release (as of December 2026): NetBox 4.7.8** (2026-12-22); 4.8.0-beta1 is a pre-release, not for production. Requirements for 4.7: Python 3.12, 3.13 or 3.14, PostgreSQL 15+, Redis 6.0+. Minor releases ship in April, August and December, though 4.6 and 4.7 arrived in May and September 2026. Matching clients: pynetbox 7.9.0 (tested with 4.7), `netbox.netbox` Ansible collection 3.24.0 (requires ansible-core 2.16+).
+
+Areas of expertise include:
 
 - NetBox data model: sites, racks, devices, interfaces, IP addresses, prefixes, VLANs, VRFs, cables, circuits
 - REST API for CRUD operations and bulk management
@@ -125,12 +129,12 @@ Region
 ## REST API
 
 ### Authentication
-All API requests require a token:
+API requests use a token. Use v2 tokens (NetBox 4.5+):
 ```
-Authorization: Token <api-token>
+Authorization: Bearer nbt_<key>.<token>
 ```
 
-Create tokens via NetBox UI: Admin > API Tokens
+Legacy v1 tokens (`Authorization: Token <token>`) are deprecated and are removed in NetBox 5.0. v2 tokens require `API_TOKEN_PEPPERS` on the server, and the plaintext is shown only once at creation. Create tokens from the API Tokens page in your user profile.
 
 ### Common Operations
 
@@ -168,10 +172,14 @@ Content-Type: application/json
 }
 ```
 
-**Get available IPs from prefix:**
+**List or allocate available IPs from a prefix:**
 ```
-GET /api/ipam/prefixes/15/available-ips/?prefix_length=30
+GET /api/ipam/prefixes/15/available-ips/
+
+POST /api/ipam/prefixes/15/available-ips/
+{"prefix_length": 32}
 ```
+`prefix_length` (4.5+) sets the mask on the new address; the default is the parent prefix's mask. To carve a /30, use `available-prefixes/`.
 
 **Bulk create:**
 ```
@@ -188,7 +196,7 @@ Content-Type: application/json
 ```
 GET /api/dcim/devices/?limit=50&offset=100
 ```
-Response includes `count`, `next`, `previous` for navigation.
+Response includes `count`, `next`, `previous` for navigation. For large tables on 4.6+, use cursor mode (`?start=0&limit=100`, then follow `next`); `count` and `previous` are null in that mode.
 
 ### Filtering Reference
 Most list endpoints support:
@@ -207,9 +215,9 @@ Endpoint: `/graphql/`
 **Devices with interfaces and IPs:**
 ```graphql
 {
-  device_list(site_id: [1], status: "active") {
+  device_list(filters: {status: {exact: STATUS_ACTIVE}}) {
     name
-    device_role { name }
+    role { name }
     primary_ip4 { address }
     interfaces {
       name
@@ -222,10 +230,10 @@ Endpoint: `/graphql/`
 }
 ```
 
-**Filter components by location (v4.5+):**
+**Filter components by rack (4.5+):**
 ```graphql
 {
-  interface_list(device__rack_id: [5]) {
+  interface_list(filters: {rack: {id: {exact: 5}}}) {
     name
     type
     speed
@@ -236,29 +244,24 @@ Endpoint: `/graphql/`
 
 GraphQL is read-only. Use REST API for write operations.
 
-### Cursor-Based Pagination (v4.5.2+)
-For large datasets, cursor-based pagination is more efficient than offset:
+### Pagination
+Offset: `pagination: {offset: 0, limit: 20}`. Cursor (4.5.2+, keyed on primary key):
 ```graphql
 {
-  device_list(first: 50, after: "cursor_value") {
-    edges {
-      node { name }
-      cursor
-    }
-    pageInfo {
-      hasNextPage
-      endCursor
-    }
+  device_list(pagination: {start: 0, limit: 100}) {
+    id
+    name
   }
 }
 ```
+For the next page, set `start` to the last returned `id` plus 1. NetBox does not use Relay-style `first`/`after`/`edges`.
 
 ## pynetbox Python Client
 
 ```python
 import pynetbox
 
-nb = pynetbox.api("https://netbox.example.com", token="your-token")
+nb = pynetbox.api("https://netbox.example.com", token="nbt_<key>.<token>")
 
 # Query devices
 devices = nb.dcim.devices.filter(site="nyc", status="active")
@@ -299,20 +302,22 @@ ip = nb.ipam.ip_addresses.create(
 # inventory/netbox.yml
 plugin: netbox.netbox.nb_inventory
 api_endpoint: https://netbox.example.com
-token: "{{ lookup('env', 'NETBOX_TOKEN') }}"
+token:
+  type: Bearer                  # v2 token; a plain string is sent as "Token <value>" (v1)
+  value: "{{ lookup('env', 'NETBOX_TOKEN') }}"
 config_context: true
+flatten_config_context: true    # expose context keys as individual host variables
 group_by:
   - device_roles
   - sites
   - platforms
-  - regions
+  - region
 query_filters:
   - status: active
   - has_primary_ip: true
-compose:
-  ansible_host: primary_ip4.address | ansible.utils.ipaddr('address')
-  ansible_network_os: platform.napalm_driver
 ```
+
+The plugin sets `ansible_host` from the primary IP. Set `ansible_network_os` per platform group in `group_vars/` or with `compose` (see `references/best-practices.md`).
 
 ### Using NetBox Data in Playbooks
 ```yaml
@@ -320,7 +325,7 @@ compose:
   uri:
     url: "https://netbox.example.com/api/dcim/interfaces/?device={{ inventory_hostname }}"
     headers:
-      Authorization: "Token {{ netbox_token }}"
+      Authorization: "Bearer {{ netbox_token }}"
   register: nb_interfaces
 
 - name: Configure interfaces from NetBox data
@@ -367,7 +372,9 @@ See the `nginx` and `haproxy` skills for proxy configuration. Read `references/e
 
 | Version | Reference | What's version-specific |
 |---|---|---|
-| 4.5 | `references/versions/4.5.md` | NetBox v4.5 specific features, API changes, migration guidance |
+| 4.7 | `references/versions/4.7.md` | Current release line: breaking changes, deprecations, upgrade requirements |
+| 4.6 | `references/versions/4.6.md` | ETag/If-Match, REST cursor pagination, v1 token deprecation |
+| 4.5 | `references/versions/4.5.md` | v2 tokens, ownership, port mappings, GraphQL changes |
 
 ## Reference Files
 

@@ -62,7 +62,7 @@ A handshake failure when only the hybrid group is offered means no hybrid suppor
 - Keep the data-plane rekey timer at or below the default and enable pairwise keys.
 - Use IKEv2 only for SIG/third-party tunnels, with AES-256-GCM, DH 20/21 and PFS.
 - Restrict Manager GUI/API/SSH to management networks. Front API consumers with a PQ-capable proxy where practical.
-- Track Cisco's roadmap page for the SD-WAN IPsec PQC release, and plan controller-before-edge upgrades as usual (see the version alignment pitfall in SKILL.md).
+- Plan the 26.2.1 move where PQC is required, and controller-before-edge upgrades as usual (see the version alignment pitfall in SKILL.md).
 
 ## Gaps and roadmap
 

@@ -6,7 +6,16 @@ license: MIT
 
 # ThousandEyes
 
-This skill covers Cisco ThousandEyes, the synthetic monitoring and internet intelligence platform. Areas of expertise include:
+This skill covers Cisco ThousandEyes, the synthetic monitoring and internet intelligence platform.
+
+**Current state (as of December 2026):** SaaS with REST API v7. Recent changes ([changelog](https://docs.thousandeyes.com/whats-new/changelog)):
+- API Keys (bearer, 180-day expiry) are generally available; Basic Authentication tokens stop being supported on March 31, 2027
+- Hybrid post-quantum cipher suites start rolling out in January 2027, with general availability across in-scope services targeted for June 1, 2027
+- Enterprise Agent certificate revocation checks start January 2027 (fail-open) and become fail-closed in April 2027
+- New Enterprise Agent options include a Kubernetes agent, Cisco Catalyst 9550 and RHEL/AlmaLinux/Rocky 10; a generic agent for broadband routers (OpenWrt, RDK-B, embedded Linux) is generally available
+- NTLM is hidden for new configurations, with support planned to end January 2027
+
+Areas of expertise include:
 
 - Cloud Agent, Enterprise Agent, and Endpoint Agent deployment and management
 - All test types (HTTP, Page Load, Web Transaction, DNS, BGP, Network, API, Voice)
@@ -37,7 +46,7 @@ This skill covers Cisco ThousandEyes, the synthetic monitoring and internet inte
 ## Agent Types
 
 ### Cloud Agents
-- Deployed and managed by Cisco ThousandEyes in 1,057+ globally distributed vantage points across 271 cities
+- Deployed and managed by Cisco ThousandEyes at globally distributed vantage points (the portal lists current locations)
 - Hosted in Tier 1/2/3 ISPs, broadband providers, cloud regions
 - No customer infrastructure required
 - **Use cases**: Monitor SaaS applications from customer geographies, test website reachability from diverse ISPs, BGP route visibility from global vantage points
@@ -47,7 +56,8 @@ This skill covers Cisco ThousandEyes, the synthetic monitoring and internet inte
 - Customer-deployed probes on:
   - Linux VMs (Ubuntu, RHEL, CentOS)
   - Docker containers
-  - Cisco IOS XE routers (native ThousandEyes integration)
+  - Kubernetes (YAML manifest)
+  - Cisco IOS XE routers and Catalyst switches (native ThousandEyes integration)
   - Physical appliances
 - Placed at data centers, branch offices, cloud VPCs/VNets
 - **Use cases**: Internal application monitoring, LAN performance, cross-site path analysis, SD-WAN overlay/underlay visibility
@@ -73,7 +83,11 @@ This skill covers Cisco ThousandEyes, the synthetic monitoring and internet inte
 | Network (ICMP) | L3 | Latency, jitter, packet loss | Cloud, Enterprise |
 | Network (TCP) | L4 | TCP connection time, path analysis | Cloud, Enterprise |
 | API | L7 | REST API endpoint testing with response assertions | Cloud, Enterprise |
-| Voice (RTP) | L4/L7 | MOS score, jitter, packet loss for VoIP | Enterprise |
+| Voice (RTP) | L4/L7 | MOS score, jitter, packet loss for VoIP | Cloud or Enterprise source, Enterprise target |
+| Agent-to-Agent | L3/L4 | Loss, latency, throughput between two agents | Enterprise, Cloud |
+| SIP Server | L7 | SIP registration/availability | Cloud, Enterprise |
+| DNSSEC | L7 | DNSSEC validation chain | Cloud, Enterprise |
+| FTP Server | L7 | FTP/SFTP availability and transfer | Cloud, Enterprise |
 
 ### Test Design Best Practices
 - **Frequency**: Critical services at 1-2 minute intervals; standard at 5-15 minutes
@@ -174,19 +188,23 @@ Licensed by provider type and geography:
 
 ### REST API
 - Base URL: `https://api.thousandeyes.com/v7/`
-- Authentication: Bearer token (OAuth2) or Basic Auth (email + API token)
+- Authentication: Bearer token (OAuth2 token or API Key). Do not build new integrations on Basic Authentication; it ends March 31, 2027
 - JSON response format
 
 ### Key Endpoints
 ```
-GET /tests                  # List all tests
-POST /tests/http-server     # Create HTTP Server test
-GET /test-results/{testId}/network  # Network test results
-GET /test-results/{testId}/path-vis # Path visualization data
-GET /alerts                 # Active alerts
-GET /agents                 # List agents (Cloud + Enterprise)
-GET /internet-insights/outages  # Internet Insights outages
+GET  /tests                               # List all tests
+POST /tests/http-server                   # Create HTTP Server test
+GET  /test-results/{testId}/network       # Network test results
+GET  /test-results/{testId}/path-vis      # Path visualization data
+GET  /alerts                              # Alerts
+GET  /alerts/rules                        # Alert rules
+GET  /agents                              # List Cloud and Enterprise agents
+GET  /endpoint/agents                     # List Endpoint agents
+POST /internet-insights/outages/filter    # Internet Insights outages
 ```
+
+Official tooling: [Python SDK](https://github.com/thousandeyes/thousandeyes-sdk-python) and [Terraform provider](https://github.com/thousandeyes/terraform-provider-thousandeyes).
 
 ### Use Cases
 - Automated test provisioning for new applications
@@ -221,12 +239,12 @@ GET /internet-insights/outages  # Internet Insights outages
 ## Official Vendor Sources
 Cite and fetch only these domains for ThousandEyes; anything else needs owner vetting.
 - Vendor: Cisco (ThousandEyes)
-- Domains: `docs.thousandeyes.com`
+- Domains: `docs.thousandeyes.com`, `developer.cisco.com`, `github.com/thousandeyes`
 - Key pages: https://docs.thousandeyes.com/product-documentation/global-vantage-points/enterprise-agents/configuring/secure-access-to-thousandeyes-appliances, https://docs.thousandeyes.com/product-documentation/browser-synthetics/transaction-tests/use-cases/api-monitoring/tls-module
 
 ## Post-Quantum Cryptography (PQC)
 
-As of 2026-12, no PQC statement was found in ThousandEyes documentation. The SaaS portal/API and agent-to-platform TLS are decided by Cisco's front end and the agent build. No HTTP Server or Agent-to-Server test option to pin or report TLS key-exchange groups (e.g. `X25519MLKEM768`) is documented [UNVERIFIED]; the transaction-test `net.connectTls()` page documents no group option or negotiated-group output either (docs.thousandeyes.com, fetched 2026-12-05), so ThousandEyes cannot be relied on to prove PQ negotiation.
+As of 2026-12, the ThousandEyes changelog announces hybrid post-quantum cipher suites rolling out from January 2027, targeting general availability across in-scope services on June 1, 2027. Until a service is confirmed migrated, assume classical key exchange. The SaaS portal/API and agent-to-platform TLS are decided by Cisco's front end and the agent build. No HTTP Server or Agent-to-Server test option to pin or report TLS key-exchange groups (e.g. `X25519MLKEM768`) is documented [UNVERIFIED]; the transaction-test `net.connectTls()` page documents no group option or negotiated-group output either (docs.thousandeyes.com, fetched 2026-12-05), so ThousandEyes cannot be relied on to prove PQ negotiation.
 
 - **Verify PQ TLS on your own endpoints with an explicit client** (`openssl s_client -groups X25519MLKEM768 -tls1_3`, OpenSSL 3.5+), for example from an Enterprise Agent host, and use ThousandEyes for availability and path impact after enabling hybrid groups. ML-KEM key shares make ClientHellos larger, so watch for middlebox fragmentation issues.
 - **Keep Enterprise Agents patched** so their TLS stacks pick up hybrid ML-KEM, and restrict agent egress to the documented ThousandEyes endpoints.

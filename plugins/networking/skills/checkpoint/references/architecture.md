@@ -9,7 +9,7 @@ SmartConsole is the primary management interface (Windows desktop and web-based)
 - **Revision Control** -- Every policy publish creates a versioned snapshot; roll back to any previous state
 - **Software Deployment** -- Central patch management for gateways and cluster members
 - **SmartEvent Integration** -- Embedded event analysis, threat timeline, SmartLog search
-- **AI Copilot (R82+)** -- Natural language queries for policy search, log analysis, threat hunting (Take 1027+ desktop, Take 125+ web)
+- **AI Copilot (R82+)** -- Natural language queries for policy search, log analysis, threat hunting (availability depends on Take and SmartConsole build)
 - **Web SmartConsole** -- Browser-based alternative; feature parity growing with each Take
 
 ## SmartCenter and Multi-Domain Management
@@ -106,7 +106,7 @@ Real-time threat intelligence network:
 - Detonates suspicious files in isolated virtual environments
 - Cloud-based (ThreatCloud) or on-premises (TE appliance)
 - MITRE ATT&CK mapping of detected techniques; forensic reports
-- CPU-level emulation (TE250X hardware) defeats VM-aware malware evasion
+- CPU-level emulation counters VM-aware malware evasion
 
 ## ClusterXL High Availability
 
@@ -140,7 +140,7 @@ Allows rolling upgrades between minor versions without downtime. Members can run
 ### Scaling
 - 2 to 52 gateways per Security Group
 - Add members without downtime; dynamic session rebalancing
-- Multi-Terabit/second combined threat prevention (26000-series)
+- Size from current datasheets for the chosen member appliance
 
 ### Session Distribution
 - Stateful session distribution across all members
@@ -153,21 +153,14 @@ Allows rolling upgrades between minor versions without downtime. Members can run
 - Carrier-grade security / ISP peering
 - Large enterprise internet edge requiring elastic scaling
 
-## Quantum Security Gateway Hardware
+## Security Gateway Hardware
 
-### Quantum Spark (Entry / Branch)
-- 1500 / 1600 / 1800 Series -- Branch office; unified firewall, VPN, IPS, URL filtering
-- Managed via local WebUI or Quantum Spark Cloud Management
+Appliances listed as supported by R82.20 (December 2026). Confirm sizing figures on the current datasheets.
 
-### Mid-Range Quantum
-- 3600 -- 4 Gbps NGFW; 1U, dual PSU option
-- 6200 / 6400 / 6600 / 6800 -- 10-30 Gbps NGFW; 40 GbE; hardware acceleration
-- 7000 Series -- Up to 52 Gbps NGFW with SecureXL
-
-### High-End Quantum
-- 16000 Series -- Multi-terabit with Maestro; 100 GbE, NIC expansion
-- 26000 Series -- Flagship; Tbps threat prevention with Maestro; 400 GbE ready
-- 28000 Series -- Ultra-high density carrier/DC chassis; modular blade design
+- **Check Point Firewall (formerly Quantum) appliances**: 3600/3800 (with ElasticXL limits), 3920-3980, 6200-6900, 7000, 9100-9800, 16000/16200/16600HS/16600T, 19100/19200, 26000/26000T, 28000/28600HS, 29100/29200, MLS200/400, QLS250/450/650/800
+- **Maestro Orchestrators**: MHO-140, MHO-170, MHO-175
+- **Threat Emulation**: TE250XN, TE2000XN
+- **Spark Firewall (branch/SMB)**: 1500 PRO, 1600, 1800, 1900, 2000, 25x0 run R82.00.xx; 1530/1550/1570/1590 run R81.10.xx
 
 ## SecureXL Acceleration
 

@@ -6,23 +6,30 @@
 
 APIC cluster uses a distributed hash table (DHT) for shard-based data distribution:
 - Each APIC owns a set of shards (data partitions)
-- Minimum 3 nodes for quorum (2 of 3 must be reachable)
-- 5 or 7 APICs distribute shards for larger fabrics
+- Minimum 3 nodes; a majority must be reachable for configuration changes
+- Larger clusters distribute shards and raise fabric limits
 - Cluster health visible at: Fabric > Inventory > Controllers
 
 ### APIC Sizing
 
-| Cluster Size | Max Leaf Switches | Max Endpoints | Use Case |
-|---|---|---|---|
-| 3 APICs | 80 | 10,000 | Standard enterprise |
-| 5 APICs | 200 | 50,000 | Large enterprise |
-| 7 APICs | 400 | 100,000 | Service provider / hyperscale |
+Verified scalability limits for 6.2(1) to 6.2(3). Check the guide for the running release before quoting a limit.
+
+| Limit | 3 APICs | 4 APICs | 5 or 6 APICs | 7 APICs |
+|---|---|---|---|---|
+| Leaf switches per fabric | 85 | 200 | 300 | 500 |
+| Pods | 6 | 6 | 25 | 25 |
+| Tenants | 1,000 | 1,000 | 3,000 | 3,000 |
+| VRFs | 1,000 | 1,000 | 10,000 | 10,000 |
+
+Endpoint scale depends on spine type (fabric-wide proxy database: 180,000 on fixed spines, 360,000 on 4-slot and 450,000 on 8- and 16-slot modular spines).
+
+Source: https://www.cisco.com/c/en/us/td/docs/dcn/aci/apic/6x/verified-scalability/cisco-aci-verified-scalability-guide-621.html
 
 ### APIC Communication
 
 - **Northbound**: REST API (HTTPS), GUI, CLI, SDK
 - **Southbound**: OpFlex over TCP to leaf and spine switches
-- **East-West**: Cluster sync (Raft consensus for APIC election, DHT for data)
+- **East-West**: Cluster synchronization of the sharded data
 
 ## OpFlex Protocol Details
 
@@ -113,7 +120,7 @@ ACI integrates with hypervisor managers for automatic endpoint classification:
 
 ## Fabric Discovery Process
 
-1. APIC connects to leaf switch 1 via its management port (typically Eth1/1 on leaf)
+1. APIC connects to a leaf switch through its fabric-facing interfaces (not the out-of-band management port)
 2. APIC discovers leaf 1 via LLDP
 3. Leaf 1 discovers spine switches via LLDP on fabric uplinks
 4. Spines discover remaining leaf switches via IS-IS and LLDP
@@ -161,7 +168,7 @@ Spines run COOP to maintain a distributed endpoint database:
 
 Requirements for the IPN connecting pods:
 - OSPF for underlay reachability between pods
-- PIM BiDir or BGP EVPN for multicast/BUM handling
+- PIM BiDir for multicast/BUM traffic; MP-BGP EVPN runs between the pods' spines
 - DHCP relay for APIC discovery across pods
 - MTU 9150+ for VXLAN encapsulation
 - Latency: <50ms RTT recommended
@@ -176,7 +183,7 @@ Requirements for the IPN connecting pods:
 
 ### Schema and Template Model
 
-NDO uses schemas and templates to organize policy:
+Nexus Dashboard Orchestration (NDO) uses schemas and templates to organize policy:
 - **Schema**: Top-level container (e.g., "Production-Network")
 - **Template**: A set of objects (tenants, VRFs, BDs, EPGs, contracts) assigned to one or more sites
 - **Stretched template**: Template deployed to multiple sites (objects exist on all associated sites)
@@ -188,4 +195,4 @@ Requirements:
 - BGP EVPN peering between site spine switches (or dedicated border leaf/spine)
 - VXLAN encapsulation over IP underlay
 - No OSPF or PIM required (unlike Multi-Pod IPN)
-- Latency: <500ms RTT supported (but stretched L2 should be <100ms for practical use)
+- Check the supported inter-site round-trip time in the Orchestration documentation for the running release; keep stretched L2 to low-latency links

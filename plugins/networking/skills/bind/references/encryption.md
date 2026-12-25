@@ -21,7 +21,7 @@
 ## Post-quantum status
 
 - DoT/DoH/XoT inherit OpenSSL's group list: OpenSSL 3.5+ offers hybrid `X25519MLKEM768` by default; BIND has no knob (inferred from source, [UNVERIFIED] in `pqc-security.md` until tested).
-- Stable 9.18/9.20 DNSSEC is classical only. 9.21.28 (development) adds ML-DSA-44 as DNSSEC algorithm 18 on OpenSSL 3.5+ builds; signatures of about 2.4 KB exceed the 1232-byte EDNS buffer.
+- Stable 9.20 DNSSEC is classical only. 9.21.28 (development) adds ML-DSA-44 as DNSSEC algorithm 18 on OpenSSL 3.5+ builds; signatures of about 2.4 KB exceed the 1232-byte EDNS buffer.
 - TSIG HMAC-SHA256+ is symmetric and needs no PQ change. Details: `pqc-security.md`.
 
 ## Actions

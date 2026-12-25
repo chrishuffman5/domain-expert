@@ -11,7 +11,7 @@
 
 ## Transport encryption
 
-- **GUI and REST API**: HTTPS (`https://<solidserver>/rest/`), Basic Auth or OAuth2. Supported TLS versions, ciphers and how to replace the appliance certificate are not stated in public pages [UNVERIFIED].
+- **GUI and REST API**: HTTPS (`https://<solidserver>/rest/`); credentials in `X-IPM-Username`/`X-IPM-Password` headers (Base64, not encryption) or signed API tokens (8.4+). Supported TLS versions, ciphers and how to replace the appliance certificate are not stated in public pages [UNVERIFIED].
 - **Appliance-to-appliance** (HA replication, management of remote DNS/DHCP servers): protocol and encryption not stated publicly [UNVERIFIED]. Keep these links on a management network.
 - **DNS**: plain DNS on 53 by default; EfficientIP markets DoH for remote-worker protection (solution overview), but DoT/DoH listener configuration and TLS details for SOLIDserver are [UNVERIFIED]. Zone transfers use TSIG (HMAC) for authentication, not encryption.
 - **Automation clients** (Python SOLIDserver library, Ansible, Terraform) inherit their own TLS stack: verify the appliance certificate, never disable verification.
@@ -25,7 +25,7 @@
 ## Actions
 
 1. Keep GUI/API and HA replication on an isolated management network, or behind a PQ-capable VPN/proxy.
-2. Use OAuth2 or scoped service accounts for automation; never embed admin Basic Auth in scripts.
+2. Use API tokens or scoped service accounts for automation; never embed admin credentials in scripts.
 3. Encrypt and access-control exported backups yourself until EfficientIP documents backup encryption.
 4. Ask EfficientIP for: TLS versions/ciphers, replication encryption, database/backup encryption, FIPS status, and PQC/CNSA 2.0 roadmap.
 5. Use TSIG HMAC-SHA256+ on all zone transfers.

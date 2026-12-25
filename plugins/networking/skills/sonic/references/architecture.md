@@ -3,10 +3,10 @@
 ## Origins and Governance
 
 - Originated at **Microsoft Azure** as a replacement for vendor-bundled NOS on whitebox switches
-- Open-sourced in 2016; contributed to **Linux Foundation** as the **SONiC Foundation** (2023+)
-- Production deployments: Microsoft Azure, Alibaba Cloud (100,000+ devices across 28 regions / 86 AZs), Orange Telecom, growing enterprise adoption
-- **Arista Networks** joined SONiC Foundation as Premier Member (2025), alongside Auradine, Nexthop.ai, and STORDIS
-- Release cadence: ~semi-annual; **2025.11** the most recent major release
+- Open-sourced in 2016; moved to the **Linux Foundation** in April 2022, now run as the **SONiC Foundation**
+- Production deployments: Microsoft Azure and other large cloud operators; growing enterprise adoption
+- **Arista Networks** joined the SONiC Foundation as a Premier Member in April 2025 (Auradine, Nexthop.ai and STORDIS joined as General Members)
+- Release cadence: two branches a year, named `YYYYMM`; as of December 2026, **202605** is the newest with release notes and **202611** is branched but has none yet
 
 ---
 
@@ -63,7 +63,7 @@ LLDP_ENTRY_TABLE   -- LLDP neighbor information
 ### STATE_DB
 
 - **Purpose**: Operational state feedback from hardware and system
-- **Written by**: syncd (ASIC notifications), portsyncd (link state), system monitors
+- **Written by**: SwSS daemons (for example portsyncd and orchagent), platform monitors, system daemons
 - **Read by**: CLI (show commands), monitoring, alerting
 
 Key tables:
@@ -127,20 +127,14 @@ Each ASIC vendor provides a libsai shared library:
 ```
 /usr/lib/libsai.so -> vendor-specific implementation
 
-Broadcom:  libsai.so linked against Memory Allocation (MA) + MEMORY ABSTRACTION (SAL) + NPL
+Broadcom:  libsai.so built on the Broadcom SDK
 Mellanox:  libsai.so linked against sx_sdk (Spectrum SDK)
 Marvell:   libsai.so linked against cpss (Common Platform Support System)
 ```
 
-### SAI Attributes per ASIC
+### Scale Limits per ASIC
 
-| Feature | Broadcom TH4 | Mellanox Spectrum-4 | Marvell Prestera |
-|---|---|---|---|
-| Max routes | 128K+ IPv4 | 512K+ IPv4 | 16K-64K IPv4 |
-| ECMP groups | 4K | 4K | 1K |
-| ACL entries | 4K-16K (TCAM) | 16K+ (algorithmic) | 2K-8K |
-| VXLAN tunnels | 4K | 4K | 1K |
-| LAG groups | 256 | 256 | 128 |
+Route, ECMP, ACL, tunnel and LAG limits differ by ASIC, SDK/SAI version, forwarding profile and SONiC branch. Never size from generic figures: take limits from the ASIC or switch vendor's datasheet and confirm on the box with `crm show resources all`.
 
 ---
 
@@ -177,7 +171,7 @@ The main orchestrator daemon in SONiC:
 |---|---|
 | **portsyncd** | Monitors kernel netlink for port events; writes to APP_DB |
 | **neighsyncd** | Monitors kernel neighbor table; writes to APP_DB |
-| **intfsyncd** | Monitors interface IP changes; writes to APP_DB |
+| **intfmgrd** | Applies CONFIG_DB interface/IP configuration to the kernel; writes to APP_DB |
 | **fpmsyncd** | Receives routes from FRR via FPM (Forwarding Plane Manager); writes to APP_DB |
 | **natsyncd** | NAT table synchronization |
 | **fdbsyncd** | FDB (MAC table) synchronization from kernel |
@@ -208,9 +202,8 @@ ASIC Hardware (forwarding tables)
 
 | Mode | Description |
 |---|---|
-| **Normal** | Full SAI programming; production mode |
-| **Virtual** | No actual ASIC; SAI calls go to virtual switch (testing) |
-| **mlnx_sai / memory_sai** | Vendor-specific SAI stubs for debugging |
+| **Hardware** | syncd linked with the vendor libsai; production |
+| **Virtual switch (vs)** | No physical ASIC; SAI calls go to the virtual switch implementation (testing, labs) |
 
 ---
 
@@ -225,7 +218,7 @@ SONiC uses FRRouting for all routing protocols:
 | **bgpd** | BGP-4, MP-BGP (IPv4/IPv6 unicast, EVPN, VPNv4) |
 | **zebra** | Routing table manager; kernel route installation; redistribution |
 | **ospfd** | OSPFv2 |
-| **ospf6d** | OSPFv3 |
+| **pimd** | PIM multicast |
 | **staticd** | Static routes |
 | **bfdd** | BFD (Bidirectional Forwarding Detection) |
 
@@ -245,10 +238,10 @@ BGP peer advertises route
 
 ### FRR Configuration in SONiC
 
-FRR configuration is managed in two ways:
+FRR configuration depends on the routing configuration mode (`docker_routing_config_mode`):
 
-1. **Integrated config mode** -- FRR reads from `/etc/sonic/frr/bgpd.conf`, etc.
-2. **ConfigDB-driven** -- BGP configuration in CONFIG_DB translated to FRR config via bgpcfgd
+1. **ConfigDB-driven** -- `bgpcfgd` (or `frrcfgd`) translates CONFIG_DB into FRR configuration
+2. **File-based** -- FRR configuration files are persisted under `/etc/sonic/frr/`. 202605 makes `unified` (single FRR config file) the default and drops per-daemon files for the separated mode
 
 ```
 # FRR vtysh access
@@ -303,7 +296,7 @@ router bgp 65001
 ### sonic-cfggen
 
 - Generates CONFIG_DB from templates (Jinja2 + YAML variables)
-- Converts between ConfigDB JSON and YANG representation
+- Reads and writes CONFIG_DB (`-d`, `--write-to-db`); accepts JSON, YAML, minigraph and YANG-format input
 - Used in zero-touch provisioning (ZTP) workflows
 
 ```bash
@@ -331,7 +324,7 @@ YANG validation prevents invalid configurations from being applied to CONFIG_DB.
 
 ## SONiC-DASH Architecture
 
-DASH (Disaggregated API for SONiC Hosts) extends SAI to SmartNICs:
+DASH (Disaggregated APIs for SONiC Hosts) extends SAI to stateful services on DPUs and SmartNICs (the pipeline below is conceptual; check the `sonic-net/DASH` docs for implemented services):
 
 ```
 VM / Container workload
@@ -377,9 +370,9 @@ Physical network
 
 ### Telco Disaggregation
 
-- Orange running SONiC for IP/MPLS edge
+- Operator edge use is possible but community MPLS coverage is limited; verify features per branch
 - Carrier-grade support via Broadcom Jericho ASICs
-- MPLS and segment routing support evolving
+- MPLS and SRv6 support evolving
 
 ### AI/ML Networking
 
@@ -395,7 +388,7 @@ Physical network
 ### Redis Database Inspection
 
 ```bash
-# Connect to Redis
+# Connect to Redis (sonic-db-cli CONFIG_DB ... also works by name)
 redis-cli -n 4   # CONFIG_DB
 redis-cli -n 0   # APP_DB
 redis-cli -n 1   # ASIC_DB

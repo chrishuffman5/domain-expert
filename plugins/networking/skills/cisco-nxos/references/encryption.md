@@ -23,7 +23,7 @@ NX-OS stores configuration secrets, SSH host keys, certificates and images. No u
 
 ## Post-quantum status
 
-- The 10.6(x) SSH guide lists **no ML-KEM or sntrup KEX** as of 2026-12-05.
+- The 10.6(x) SSH guide lists **no ML-KEM or sntrup KEX** as of 2026-12-05. NX-OS 10.7(1)F adds post-quantum and hybrid SSH key exchange (https://www.cisco.com/c/en/us/td/docs/dcn/nx-os/nexus9000/107x/release-notes/cisco-n9000-series-nxos-release-notes-1071F.html).
 - Cisco's Quantum-Safe roadmap lists NX-OS SSH and MACsec PQC "by 2026 Dec", with the N9300 (P200) as the "Core" DC platform.
 - No TLS (NX-API/gNMI) or IKEv2 PQC is documented. Put PQ IPsec on an IOS XE 26.1+ router or a firewall.
 - See `references/pqc-security.md`.
@@ -34,7 +34,7 @@ NX-OS stores configuration secrets, SSH host keys, certificates and images. No u
 2. Use ECDSA P-384/521 or RSA-3072 host keys and keep ssh-dss denied.
 3. Encrypt every DCI and untrusted link with MACsec `GCM-AES-XPN-256` and rotated static CAKs.
 4. Restrict NX-API and gNMI to the management VRF. Disable HTTP.
-5. Reach switches through a PQ-capable jump host (OpenSSH 10.0+) until NX-OS ships PQ SSH.
+5. Reach switches through a PQ-capable jump host (OpenSSH 10.0+) on releases earlier than 10.7(1)F.
 
 ## Verification gaps
 

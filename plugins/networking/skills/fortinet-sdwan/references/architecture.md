@@ -18,7 +18,7 @@ Fortinet SD-WAN is built natively into FortiOS. The FortiGate is the SD-WAN edge
 
 - **No controller dependency**: FortiGate operates autonomously for SD-WAN decisions. If FortiManager goes down, all SD-WAN steering continues locally.
 - **Converged security**: NGFW inspection (AV, IPS, web filtering, sandboxing) runs on the same appliance as SD-WAN -- no additional security device needed.
-- **FortiASIC acceleration**: NP7/SP5 hardware acceleration handles IPsec encryption, routing, and firewall at wire speed (limitations: proxy-mode and some ALG traffic cannot be offloaded).
+- **FortiASIC acceleration**: NP7 and NP7Lite (SoC5/SP5) hardware acceleration handles IPsec encryption, routing, and firewall at wire speed (limitations: proxy-mode and some ALG traffic cannot be offloaded).
 
 ## SD-WAN Configuration Structure
 
@@ -41,10 +41,11 @@ Recommended zone design:
 - **OVERLAY**: IPsec tunnel interfaces (hub overlays per transport)
 - Optionally: separate zones per transport type (OVERLAY-MPLS, OVERLAY-INET)
 
-Zone attribute `service-sla-tie-breaking` controls tie-break behavior:
+Zone attribute `service-sla-tie-break` controls tie-break behavior:
 - `cfg-order` (default): Use member order in configuration
 - `fib-best-match`: Use routing table best match
 - `input-device`: Use the interface the traffic arrived on
+- `priority`: Use member priority (7.6.4+)
 
 ### Members
 
@@ -54,10 +55,11 @@ Key attributes:
 - **interface**: The WAN or tunnel interface name
 - **zone**: Which SD-WAN zone the member belongs to
 - **gateway**: Next-hop gateway for underlay interfaces
-- **cost**: Relative cost (used by lowest-cost strategy); lower = preferred
+- **cost**: Relative cost (used by `mode sla` lowest-cost steering); lower = preferred
 - **priority**: Failover priority; lower number = higher priority
-- **weight**: Distribution weight for maximize-bandwidth strategy
-- **volume-ratio**: Alternative to weight for bandwidth-proportional distribution
+- **weight**: Distribution weight for load balancing
+- **volume-ratio**: Share used for measured-volume-based load balancing
+- **transport-group**: Underlay grouping for ADVPN 2.0 (7.4.2+)
 - **status**: Enable/disable without removing from configuration
 
 ### Health Checks (Performance SLAs)
@@ -68,7 +70,9 @@ Health checks actively probe remote endpoints to measure path quality.
 - ICMP (ping) -- simplest, lowest overhead
 - TCP-echo -- tests TCP port reachability
 - UDP-echo -- tests UDP path
+- TCP-connect -- measures the TCP handshake to a port
 - HTTP/HTTPS -- full application-layer probe (validates web server response)
+- FTP -- downloads a file from an FTP server
 - DNS -- probes DNS resolution
 - TWAMP -- Two-Way Active Measurement Protocol (RFC 5357)
 
@@ -83,7 +87,7 @@ Health checks actively probe remote endpoints to measure path quality.
 - `failtime`: Consecutive probe failures before marking member as SLA-failed
 - `recoverytime`: Consecutive probe successes before marking member as SLA-recovered
 
-**Passive health checks** (FortiOS 7.4.1+):
+**Passive health checks** (`set detect-mode passive` or `prefer-passive`):
 - Derive SLA metrics from actual application traffic passing through the FortiGate
 - No active probing required -- reduces bandwidth overhead
 - Useful for applications with known traffic patterns where probe overhead is undesirable
@@ -100,21 +104,19 @@ Rules define traffic matching criteria and steering strategy:
 - Users/groups
 - Protocol, port numbers
 
-**Steering strategies** (detailed):
+**Steering modes** (`set mode`):
 
-**Manual**: Static interface selection. Traffic goes to the first available interface in `priority-members` list. No dynamic quality assessment. Use for traffic that must always use a specific path.
+- **`auto`**: Member chosen automatically from link quality.
+- **`manual`**: Fixed order in `priority-members`; no quality ranking.
+- **`priority`** (Best Quality): Ranks members by `link-cost-factor` (latency, jitter, packet-loss, inbandwidth, outbandwidth, bibandwidth or custom-profile-1). Use for real-time applications.
+- **`sla`** (Lowest Cost): Considers members that meet the referenced SLA targets (`config sla`), then applies cost and order. Use for cost-sensitive traffic with a quality floor.
+- **`load-balance enable`** (7.4.1+, with `manual` or `sla`): Distributes sessions across eligible members using `hash-mode`. It replaces the `load-balance` mode, which exists only up to 7.4.0.
 
-**Best Quality**: Continuously evaluates health check metrics. Selects the member with the best value for the specified `link-cost-factor` (latency, jitter, packet-loss, or MOS). Re-evaluates at every health check interval. Use for real-time applications.
-
-**Lowest Cost**: Selects the member with the lowest `cost` attribute among those meeting SLA thresholds. Only switches away if current member violates SLA. Use for cost-sensitive traffic with quality minimums.
-
-**Maximize Bandwidth**: Distributes sessions across multiple members proportionally to their `weight` or `volume-ratio`. ECMP-style load sharing. Use for bulk data transfers or aggregate throughput optimization.
-
-**Minimum SLA**: Stays on the current member as long as it meets SLA thresholds. Only switches when the current member fails SLA. Minimizes reroutes for stability-sensitive applications. Use for applications sensitive to path changes (long-lived sessions).
+`hold-down-time` delays fail-back and limits flapping.
 
 ## ADVPN Architecture
 
-### Classic ADVPN (FortiOS 7.2 and earlier)
+### Classic ADVPN
 
 Classic ADVPN uses NHRP-like signaling piggybacked on IKE:
 
@@ -129,19 +131,18 @@ Classic ADVPN uses NHRP-like signaling piggybacked on IKE:
 ```
 
 **Limitations**:
-- Single shortcut path per spoke-pair (no multi-path)
 - Shortcut selection not SD-WAN-aware (no quality-based shortcut choice)
 - Hub must process initial traffic before shortcut forms
 - Shortcut lifecycle not tied to SD-WAN health checks
 
-### ADVPN 2.0 (FortiOS 7.4+ / Enhanced 7.6)
+### ADVPN 2.0 (FortiOS 7.4.2+)
 
-ADVPN 2.0 is a complete redesign with native SD-WAN integration:
+ADVPN 2.0 integrates shortcut selection with SD-WAN:
 
 **Architecture**:
 - Hub serves as discovery broker but does NOT make path decisions for spokes
 - Spokes make autonomous path selection using local SD-WAN rules and health checks
-- Shortcuts are SD-WAN members and participate in SD-WAN steering decisions
+- Shortcuts participate in SD-WAN steering decisions
 
 **Three control-plane mechanisms**:
 
@@ -160,21 +161,36 @@ ADVPN 2.0 is a complete redesign with native SD-WAN integration:
    - Path selection continuously re-evaluates shortcut quality
    - Can switch to alternate shortcut or fall back to hub path if quality degrades
 
-**FortiOS 7.6 Enhancements**:
-- Multiple shortcuts per spoke-pair (one per underlay combination)
-- SD-WAN maximize-bandwidth distributes traffic across multiple shortcuts
-- Dynamic shortcut lifecycle: shortcuts created/removed aligned with health check state
-- Improved convergence time for shortcut establishment
-
-**Hub Configuration (ADVPN 2.0)**:
+**Configuration pieces**:
 ```
+# Hub phase1
 config vpn ipsec phase1-interface
   edit "HUB_OVERLAY"
     set type dynamic
     set auto-discovery-sender enable
-    set auto-discovery-forwarder enable
-    set advpn-sla-failure-node "VOICE-SLA"
   next
+end
+
+# Spoke phase1
+config vpn ipsec phase1-interface
+  edit "HUB_OVERLAY"
+    set auto-discovery-receiver enable
+  next
+end
+
+# Spoke SD-WAN
+config system sdwan
+  config zone
+    edit "OVERLAY"
+      set advpn-select enable
+      set advpn-health-check "OVERLAY-SLA"
+    next
+  end
+  config members
+    edit 3
+      set transport-group 1
+    next
+  end
 end
 ```
 
@@ -233,10 +249,15 @@ FortiManager provides organization-wide SD-WAN visibility:
 
 ### FortiAnalyzer SD-WAN Reports
 
-Enable SD-WAN performance SLA logs for FortiAnalyzer ingestion:
+Set SLA log periods on each health check so FortiAnalyzer receives SLA data:
 ```
-config log setting
-  set sdwan-log enable
+config system sdwan
+  config health-check
+    edit "INTERNET-SLA"
+      set sla-fail-log-period 10
+      set sla-pass-log-period 30
+    next
+  end
 end
 ```
 

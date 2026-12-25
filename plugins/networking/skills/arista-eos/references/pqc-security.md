@@ -31,11 +31,11 @@ Research note (updated 2026-12-05): the EOS 4.37.0F User Security chapter was re
 
 Because the platform status is unconfirmed, start by measuring what the device actually offers.
 
-- Always test the SSH server offer (Verification below) after every EOS upgrade. If a PQ hybrid appears, never remove it with a hand-pinned list. EOS exposes SSH algorithm selection under `management ssh` (cipher, key-exchange, MAC lists) [UNVERIFIED keyword spelling]; keep any PQ hybrid first and a classical fallback after it.
+- Always test the SSH server offer (Verification below) after every EOS upgrade. If a PQ hybrid appears, never remove it with a hand-pinned list. EOS exposes SSH algorithm selection under `management ssh` (`cipher`, `key-exchange`, `mac` lists); keep any PQ hybrid first and a classical fallback after it.
 - Manage EOS through a PQ-capable jump host (OpenSSH 10.0 defaults to `mlkem768x25519-sha256`) in the management VRF so the long-haul leg is hybrid.
 - Point eAPI and gNMI clients (AVD/Ansible, collectors) at the device only over the management VRF; run clients on OpenSSL 3.5+ or Go 1.24+ so they negotiate hybrid as soon as EOS offers it.
 - CloudVision as a service: the device-to-CVaaS TLS leg is decided by EOS TerminAttr and the CVaaS front end; ask Arista for its PQ status before treating it as protected [UNVERIFIED].
-- MACsec: 256-bit cipher (`aes256-gcm-xpn`) and a high-entropy static CAK with key rotation on DCI and core links. A static CAK has no public-key exchange to harvest. [UNVERIFIED cipher keyword spelling]
+- MACsec: 256-bit cipher (`aes256-gcm-xpn`) and a high-entropy static CAK with key rotation on DCI and core links. A static CAK has no public-key exchange to harvest.
 
 ## Verification
 

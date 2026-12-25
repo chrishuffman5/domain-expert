@@ -14,13 +14,13 @@
 - **`tls CERT KEY [CA]`** turns on DoT (`tls://`), DoH (`https://`) and DNS-over-gRPC (`grpc://`) listeners. CoreDNS sets the **minimum TLS version to 1.2**; maximum version, TLS 1.2 cipher suites and key exchange use Go `crypto/tls` defaults, and there is no directive for curves/groups.
 - **Client auth**: `client_auth` accepts `nocert` (default), `request`, `require`, `verify_if_given`, `require_and_verify`. Use `require_and_verify` with a CA for mTLS.
 - **`keylog FILE`** exports TLS secrets; it is debugging-only and compromises every session it records.
-- **Upstreams**: `forward . tls://<ip>` with `tls_servername` gives DoT to the upstream; plain-IP upstreams are unencrypted.
-- **DoQ/DoH3** listeners (1.13, experimental) use QUIC; their TLS follows Go via quic-go [UNVERIFIED].
+- **Upstreams**: `forward . tls://<ip>` with `tls_servername` gives DoT; `https://` (DoH, 1.14.5+) and `quic://` (DoQ, 1.15.0+) also encrypt. Plain-IP upstreams are unencrypted. DoQ is TLS 1.3 only.
+- **DoQ and DoH3** (`quic://`, `https3://`; DoH3 from 1.13.2) listeners use QUIC; their TLS follows Go via quic-go [UNVERIFIED].
 
 ## Post-quantum status
 
 - No CoreDNS PQC statement. TLS listeners and DoT upstreams leave `CurvePreferences` nil, so Go defaults apply: hybrid `X25519MLKEM768` when built with Go 1.24+ and a go.mod `go` line >= 1.24 (else `GODEBUG=tlsmlkem=1`).
-- Which Go version a given CoreDNS release image uses is [UNVERIFIED]; check the binary.
+- CoreDNS 1.15.0 is built with Go 1.27.3 and declares `go 1.26.0`; for other releases and distro images, check the binary.
 - `dnssec` plugin signing is classical only (no ML-DSA-44 algorithm 18). Details: `pqc-security.md`.
 
 ## Actions
@@ -33,7 +33,7 @@
 
 ## Verification gaps
 
-- Not stated in CoreDNS docs: Go toolchain/go.mod version per release image, whether official images use the Go FIPS 140-3 module, TLS settings of the DoQ/DoH3 listeners.
+- Not stated in CoreDNS docs: whether official images use the Go FIPS 140-3 module, TLS settings of the DoQ/DoH3 listeners.
 
 ## Sources
 

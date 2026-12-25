@@ -79,9 +79,9 @@ HTTP methods: GET (read), PUT (create/replace), POST (create), PATCH (merge), DE
 
 ```
 gnmi-yang
-gnmi-yang server
-gnmi-yang port 9339
 ```
+
+The gNxI server has separate secure and insecure listeners. Always enable only the secure one (TLS, default port 9339). The insecure listener (default port 50052) is deprecated. Take the exact CLI keywords from the programmability guide for the running release, because they differ between releases.
 
 Operations: Get, Set, Subscribe (SAMPLE, ON_CHANGE, ONCE), Capabilities
 
@@ -100,7 +100,7 @@ telemetry ietf subscription 101
 | Plane | Technology | Function |
 |---|---|---|
 | Management | Catalyst Center | Intent, automation, assurance |
-| Control | LISP (RFC 6830) | EID-to-RLOC mapping database |
+| Control | LISP (RFC 9300) | EID-to-RLOC mapping database |
 | Data | VXLAN (RFC 7348) | Overlay encapsulation (UDP 4789) |
 | Policy | CTS/TrustSec (SGT) | Group-based policy enforcement |
 
@@ -116,6 +116,7 @@ telemetry ietf subscription 101
 
 ## Catalyst Center Integration
 
+- Formerly DNA Center; match the Catalyst Center version to the device release with the compatibility matrix (Cisco's Python SDK covers API versions 2.3.7.x and 3.1.x to 3.2.3)
 - Intent-based provisioning, network discovery, REST API
 - SD-Access fabric automation (LISP/VXLAN/SGT config across all nodes)
 - Assurance: health scores, AI-driven anomaly detection, path trace

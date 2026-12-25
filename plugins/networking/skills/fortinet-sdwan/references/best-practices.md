@@ -7,24 +7,24 @@
 SD-WAN rules are processed top-down, first-match. Order rules from most specific to least specific:
 
 ```
-Rule 1: VOICE (best-quality, latency metric, specific destination)
-Rule 2: VIDEO (best-quality, jitter metric, specific apps)
-Rule 3: CRITICAL-SAAS (lowest-cost, ISDB: O365, Salesforce)
-Rule 4: GENERAL-INTERNET (lowest-cost, all internet-service)
-Rule 5: BULK-TRANSFER (maximize-bandwidth, backup/replication subnets)
+Rule 1: VOICE (mode priority, latency metric, specific destination)
+Rule 2: VIDEO (mode priority, jitter metric, specific apps)
+Rule 3: CRITICAL-SAAS (mode sla, ISDB: O365, Salesforce)
+Rule 4: GENERAL-INTERNET (mode sla, all internet-service)
+Rule 5: BULK-TRANSFER (load-balance enable, backup/replication subnets)
 Implicit: All other traffic uses default SD-WAN behavior
 ```
 
 ### Strategy Selection Guide
 
-| Application Type | Recommended Strategy | link-cost-factor | Why |
+| Application Type | Rule setting | link-cost-factor | Why |
 |---|---|---|---|
-| VoIP / UCaaS | best-quality | latency | Minimizes call quality issues |
-| Video conferencing | best-quality | jitter | Reduces video artifacts |
-| ERP / Database | minimum-SLA | N/A | Avoids session disruption from path switches |
-| SaaS (O365, SFDC) | lowest-cost | N/A | Uses cheapest path that meets quality bar |
-| Backup / Replication | maximize-bandwidth | N/A | Aggregate throughput across all paths |
-| General internet | lowest-cost | N/A | Cost-optimized with basic quality floor |
+| VoIP / UCaaS | `mode priority` | latency | Best path for call quality |
+| Video conferencing | `mode priority` | jitter | Reduces video artifacts |
+| ERP / Database | `mode sla` with `hold-down-time` | N/A | Limits path switches |
+| SaaS (O365, SFDC) | `mode sla` | N/A | Cheapest path that meets the quality bar |
+| Backup / Replication | `load-balance enable` | N/A | Aggregate throughput across paths |
+| General internet | `mode sla` | N/A | Cost-optimized with a quality floor |
 
 ### Health Check Design
 
@@ -62,10 +62,15 @@ config system sdwan
   config service
     edit 10
       set name "O365-STEERING"
-      set mode lowest-cost
+      set mode sla
       set internet-service enable
       set internet-service-name "Microsoft-Office365" "Microsoft-Teams"
-      set health-check "INTERNET-SLA"
+      config sla
+        edit "INTERNET-SLA"
+          set id 1
+        next
+      end
+      set priority-members 1 2
     next
   end
 end
@@ -80,33 +85,24 @@ end
 - VDI traffic between branches and distributed desktop pools
 - Applications requiring lowest-latency branch-to-branch paths
 
-### ADVPN 2.0 Prerequisites (FortiOS 7.4+)
+### ADVPN 2.0 Prerequisites (FortiOS 7.4.2+)
 
-1. Hub FortiGate running FortiOS 7.4 or later (7.6 recommended for multi-shortcut)
-2. All spoke FortiGates on FortiOS 7.4+ (feature requires matching versions)
-3. Hub-spoke IPsec overlays already established and healthy
-4. SD-WAN health checks configured for overlay members
-5. SD-WAN rules referencing overlay zone members
+1. Hub and spokes on 7.4.2 or later; keep them on the same branch where possible
+2. Hub-spoke IPsec overlays established and healthy
+3. SD-WAN health checks covering overlay members
+4. SD-WAN rules referencing the overlay zone
 
 ### ADVPN 2.0 Configuration Checklist
 
 **Hub**:
-- Enable `auto-discovery-sender` on hub phase1 (sends shortcut advice)
-- Enable `auto-discovery-forwarder` (forwards discovery info between spokes)
-- Set `advpn-sla-failure-node` to reference the health check used for SLA evaluation
-- Ensure hub has routes to all spoke subnets (typically via dynamic routing over overlay)
+- Enable `auto-discovery-sender` on the hub phase1 (sends shortcut advice)
+- Ensure routes to all spoke subnets (typically dynamic routing over the overlay)
 
 **Spoke**:
-- Enable `auto-discovery-receiver` on spoke phase1
-- Configure SD-WAN rules that apply to overlay zone (shortcuts inherit zone membership)
-- Health checks must include overlay members
-
-### ADVPN 2.0 7.6 Multi-Shortcut
-
-FortiOS 7.6 allows multiple shortcuts per spoke-pair:
-- One shortcut per underlay transport combination (e.g., MPLS-to-MPLS, INET-to-INET)
-- SD-WAN maximize-bandwidth strategy distributes traffic across shortcuts
-- Provides aggregate throughput between spokes across all available transports
+- Enable `auto-discovery-receiver` on the spoke phase1
+- On the SD-WAN overlay zone, `set advpn-select enable` and `set advpn-health-check <name>`
+- Set `transport-group` on overlay members
+- Configure SD-WAN rules that apply to the overlay zone
 
 ## FortiSASE Integration Design
 
@@ -173,12 +169,7 @@ end
 
 ### SD-WAN Logging
 
-Enable SD-WAN performance SLA logging for analytics:
-```
-config log setting
-  set sdwan-log enable
-end
-```
+Generate SLA logs for analytics by setting `sla-fail-log-period` and `sla-pass-log-period` (seconds, default 0) on each health check.
 
 ### Key Diagnostic Commands
 
@@ -218,19 +209,15 @@ diagnose vpn tunnel list
 
 ## Scaling Guidelines
 
-| Component | Guideline |
-|---|---|
-| SD-WAN members per FortiGate | Up to 255 (platform-dependent) |
-| SD-WAN rules | Up to 512 (practical limit ~50-100 for maintainability) |
-| Health checks | Up to 4 per SD-WAN rule reference; avoid redundant probes |
-| ADVPN shortcuts per spoke | Platform-dependent; monitor IKE SA table size |
-| FortiManager managed devices | Thousands (ADOM-based partitioning recommended) |
+- Member, rule and health-check limits depend on model and FortiOS version: check the Maximum Values table on `docs.fortinet.com` for the target release
+- ADVPN shortcut count is platform-dependent; monitor the IKE SA table
+- Partition large FortiManager estates with ADOMs
 
 ## Common Design Anti-Patterns
 
 1. **Single health check for all rules** -- Different applications have different SLA requirements. Use dedicated health checks per application class with appropriate targets and intervals.
 
-2. **Maximize-bandwidth for voice** -- Voice requires consistent single-path delivery, not load balancing. Use best-quality with latency metric for voice.
+2. **Load balancing for voice** -- Voice needs consistent single-path delivery. Use `mode priority` with the latency metric.
 
 3. **ADVPN without SD-WAN rules for overlay** -- ADVPN 2.0 shortcuts participate in SD-WAN steering only if SD-WAN rules reference the overlay zone. Without rules, shortcuts form but traffic may not use them.
 

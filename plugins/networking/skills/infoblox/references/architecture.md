@@ -2,7 +2,7 @@
 
 ## NIOS (Network Identity Operating System)
 
-NIOS is Infoblox's on-premises DDI operating system. Current major version: **NIOS 9.0** (9.0.1 through 9.0.6 as of April 2025). Runs on dedicated Infoblox hardware appliances, virtual appliances (VMware, KVM, Hyper-V, AWS, Azure, GCP), or cloud-based deployments.
+NIOS is Infoblox's on-premises DDI operating system. Newest release line as of December 2026: **NIOS 9.1** (WAPI 2.14); 9.0.6 (WAPI 2.13.6) remains in wide use. Runs on dedicated Infoblox hardware appliances, virtual appliances (VMware, KVM, Hyper-V, AWS, Azure, GCP), or cloud-based deployments.
 
 ---
 
@@ -20,10 +20,10 @@ The Grid Master is the single authoritative management node for the entire Infob
 
 ### Grid Master Candidate (GMC)
 
-- **Hot standby** for the Grid Master
-- Receives continuous database replication from GM
-- **Automatic promotion**: If GM becomes unreachable, GMC promotes to GM automatically (configurable failover threshold)
-- After promotion, the former GM must be manually reset and re-joined as a Member or new GMC
+- **Standby** for the Grid Master
+- Receives database replication from GM
+- **Manual promotion**: an operator runs `set promote_master` on the candidate (https://docs.infoblox.com/space/nios91x/2397407075)
+- Keep the failed GM offline until you have checked its state, so two masters never run at once
 - **Recommendation**: Always deploy at least one GMC in production; place it in a different physical location than the GM
 
 ### Grid Members
@@ -35,7 +35,7 @@ Grid Members are distributed service nodes deployed at branch offices, data cent
 - Service DNS and DHCP queries locally with low latency
 - Upload lease data, DNS query logs, and health metrics to GM
 - Can be assigned specific roles: DNS only, DHCP only, or combined
-- **Physical appliance models**: IB-810 (branch), IB-1410 (medium), IB-2210 (large), IB-4030 (data center)
+- **Physical appliances**: choose the model from current Infoblox datasheets
 - **Virtual**: vNIOS on VMware, KVM, Hyper-V, AWS, Azure, GCP
 
 ### Reporting Members
@@ -94,7 +94,7 @@ Primary DC                 Secondary DC               100+ Branch Sites
 | Method | Description |
 |---|---|
 | **HTTP Basic Auth** | Username:password per request; simplest but sends credentials each time |
-| **Session cookie** | POST to `/wapi/v2.12/login` to get `ibapauth` cookie; reuse for subsequent calls |
+| **Session cookie** | Authenticate once with Basic Auth and reuse the returned `ibapauth` cookie |
 | **Certificate auth** | Client certificate for service accounts; requires NIOS cert configuration |
 
 ### URL Structure
@@ -103,7 +103,7 @@ Primary DC                 Secondary DC               100+ Branch Sites
 https://<grid-master>/wapi/v<version>/<object_type>[/<object_ref>][?<parameters>]
 ```
 
-- **version**: 2.12, 2.13, etc. (tied to NIOS version)
+- **version**: e.g. 2.13.6 (NIOS 9.0.6), 2.14 (NIOS 9.1.0)
 - **object_type**: `network`, `record:host`, `zone_auth`, `lease`, etc.
 - **object_ref**: Base64-encoded reference string (returned by WAPI on creation)
 
@@ -113,19 +113,20 @@ https://<grid-master>/wapi/v<version>/<object_type>[/<object_ref>][?<parameters>
 |---|---|---|
 | `field=value` | Exact match | `name=server01.corp.example.com` |
 | `field~=regex` | Regex match | `name~=server.*corp` |
-| `field<=value` | Less than or equal | `network<=10.0.0.0/16` (subnets within container) |
-| `field>=value` | Greater than or equal | Used for range queries |
-| `*field=value` | Case-insensitive match | `*name=SERVER01.CORP.EXAMPLE.COM` |
+| `*EA=value` | Extensible attribute search | `*Site=NYC-HQ` |
+| `network_container=cidr` | Networks within a container | `network_container=10.0.0.0/16` |
+
+Supported modifiers differ per object field; check the WAPI reference guide.
 
 ### Pagination
 
 ```bash
 # First page
-curl -k -u admin:pass "https://gm/wapi/v2.12/record:host?_max_results=100&_paging=1&_return_as_object=1"
+curl -u admin:"$WAPI_PASSWORD" "https://gm/wapi/v2.13.6/record:host?_max_results=100&_paging=1&_return_as_object=1"
 # Response includes: "next_page_id": "abc123..."
 
 # Subsequent pages
-curl -k -u admin:pass "https://gm/wapi/v2.12/record:host?_page_id=abc123..."
+curl -u admin:"$WAPI_PASSWORD" "https://gm/wapi/v2.13.6/record:host?_page_id=abc123..."
 ```
 
 ### Advanced Operations
@@ -133,81 +134,70 @@ curl -k -u admin:pass "https://gm/wapi/v2.12/record:host?_page_id=abc123..."
 **Function calls (next available IP):**
 ```bash
 # Next available IP from a network
-POST /wapi/v2.12/network/ZG5z.../next_available_ip
+POST /wapi/v2.13.6/network/ZG5z...?_function=next_available_ip
 {"num": 5, "exclude": ["10.1.1.1", "10.1.1.2"]}
 ```
 
-**Scheduled tasks:**
+**CSV import:**
 ```bash
-# Schedule a CSV import
-POST /wapi/v2.12/fileop?_function=uploadinit
+# Initialize upload, upload the CSV, then start the import
+POST /wapi/v2.13.6/fileop?_function=uploadinit
 # Upload CSV file
-POST /wapi/v2.12/fileop?_function=csv_import
+POST /wapi/v2.13.6/fileop?_function=csv_import
 ```
 
 **Multi-object operations:**
 ```bash
 # Request with _return_fields to get specific attributes
-GET /wapi/v2.12/network?_return_fields=network,comment,extattrs&network=10.1.0.0/16
+GET /wapi/v2.13.6/network?_return_fields=network,comment,extattrs&network=10.1.0.0/16
 ```
 
 ---
 
-## BloxOne DDI Architecture
+## Universal DDI Architecture
 
-### Cloud-Native DDI
+### SaaS DDI
 
-BloxOne DDI delivers DNS, DHCP, and IPAM as a SaaS service:
+Infoblox Universal DDI Management (formerly BloxOne DDI) is managed from the Infoblox Portal:
 
 ```
-Infoblox Cloud (SaaS)
-  -> BloxOne DDI Service (DNS, DHCP, IPAM)
-  -> Cloud Services Portal (CSP) management UI
-  -> BloxOne API (REST, OAuth2)
+Infoblox Portal (SaaS management, csp.infoblox.com)
+  -> Universal DDI (DNS, DHCP, IPAM configuration and API)
+  -> Threat Defense policy
        |
-       |  (Secure tunnel)
        v
-On-Premises Data Connectors (OPDC)
-  -> Lightweight agents on Linux VM or container
-  -> Proxy DNS/DHCP traffic to cloud service
-  -> Local caching for resilience
+NIOS-X servers (virtual or physical)  or  NIOS-X as a Service
+  -> serve DNS/DHCP near clients
+NIOS Grid (optional)
+  -> connected to the Portal; reachable through WAPI passthrough
 ```
 
-### Universal DDI (2025+)
+Source: https://www.infoblox.com/products/universal-ddi/
 
-Universal DDI is Infoblox's unified management strategy:
-
-- **Single portal** for both NIOS Grid and BloxOne DDI
-- Manage NIOS Grid Members directly from Infoblox Portal
-- **Single API surface** for both on-prem and cloud DDI
-- Migration path: existing NIOS customers can manage both platforms without rip-and-replace
-- Gradual cloud transition: move workloads from Grid to BloxOne at your own pace
-
-### BloxOne API
+### API
 
 | Aspect | Detail |
 |---|---|
 | **Base URL** | `https://csp.infoblox.com/api/ddi/v1/` |
 | **Auth** | API key (header: `Authorization: Token <key>`) |
 | **Format** | JSON |
-| **SDK** | Python SDK available (`bloxone` package) |
-| **Rate limits** | Per-tenant; consult Infoblox documentation |
+| **SDKs** | `universal-ddi-go-client` (successor to `bloxone-go-client`) |
+| **Rate limits** | Per tenant; consult Infoblox documentation |
 
 ---
 
-## BloxOne Threat Defense
+## Infoblox Threat Defense
 
-### DNS Security Architecture
+### DNS Security Flow
 
 ```
 Client DNS query
-  -> OPDC or BloxOne DNS resolver
-  -> RPZ evaluation (threat feeds)
+  -> NIOS-X / Threat Defense resolver
+  -> RPZ and policy evaluation (threat feeds)
        |
        +-- Match: Block (NXDOMAIN) / Redirect (sinkhole) / Log
        +-- No match: Resolve normally
-  -> DGA detection (ML model)
-  -> DNS tunneling analysis (statistical)
+  -> DGA and tunneling analytics
   -> Response to client
 ```
 
@@ -216,18 +206,13 @@ Client DNS query
 | Feed | Description |
 |---|---|
 | **Malware** | Known malware distribution domains |
-| **Ransomware C2** | Command-and-control domains for ransomware variants |
+| **Ransomware C2** | Command-and-control domains |
 | **Phishing** | Credential harvesting and social engineering domains |
-| **DGA** | Algorithmically generated domains (ML detection) |
-| **Data exfiltration** | Domains used for DNS tunneling exfiltration |
+| **DGA** | Algorithmically generated domains |
+| **Data exfiltration** | Domains used for DNS tunneling |
 | **Suspicious** | Newly observed or low-reputation domains |
 
-### PDNS (Passive DNS)
-
-- Historical record of DNS resolutions observed across all BloxOne customers (anonymized)
-- Query by domain or IP to see resolution history
-- **Use cases**: Threat hunting, incident investigation, brand protection
-- Retention: 12+ months of resolution history
+Feed names and availability depend on the subscription tier.
 
 ---
 
@@ -255,32 +240,9 @@ Client DNS query
 
 ## Performance and Scaling
 
-### DNS Performance (NIOS)
-
-| Appliance | Authoritative QPS | Recursive QPS |
-|---|---|---|
-| IB-810 | ~10,000 | ~5,000 |
-| IB-1410 | ~50,000 | ~25,000 |
-| IB-2210 | ~100,000 | ~50,000 |
-| IB-4030 | ~200,000+ | ~100,000+ |
-| vNIOS (8 vCPU) | ~50,000 | ~25,000 |
-
-### Grid Scaling Limits
-
-| Dimension | Guideline |
-|---|---|
-| **Grid Members** | Up to 2,000+ per Grid |
-| **DNS zones** | 10,000+ zones per Grid |
-| **DNS records** | Millions of records |
-| **DHCP leases** | Millions of concurrent leases |
-| **Networks (IPAM)** | 100,000+ managed networks |
-
-### WAPI Performance
-
-- Individual WAPI calls: 10-100ms typical latency
-- Bulk operations: Use CSV import for 1,000+ objects
-- Concurrent connections: Limit to 10-20 concurrent WAPI sessions per GM
-- Rate limiting: NIOS may throttle at high request rates; implement exponential backoff
+- Take QPS, lease rate and Grid size limits from the datasheet and release notes for your model and NIOS version
+- Use CSV import for 1,000+ objects instead of individual WAPI calls
+- Keep concurrent WAPI sessions against the GM low and implement exponential backoff
 
 ---
 
@@ -288,55 +250,29 @@ Client DNS query
 
 ### Grid Health
 
+Check member and service status in Grid Manager, or through WAPI:
+
 ```bash
-# Check Grid status (from GM CLI)
-show status
-
-# Check replication to members
-show grid_replication
-
-# Check DNS service status
-show dns status
-
-# Check DHCP service status
-show dhcp status
+curl -u admin:"$WAPI_PASSWORD" "https://gm.example.com/wapi/v2.13.6/member?_return_fields=host_name,service_status"
 ```
 
-### DNS Troubleshooting
+On an appliance console, `show status` reports the node's Grid role; use the CLI help and the NIOS CLI Guide for service-specific `show` commands rather than guessing names.
+
+### DNS and DHCP
 
 ```bash
-# Test DNS resolution from NIOS
+# Test resolution against a member
 dig @<member-ip> server01.corp.example.com
 
-# Check zone transfer status
-show dns zone corp.example.com
-
-# View RPZ hit log
-show dns rpz-log
+# Search a lease by MAC
+curl -u admin:"$WAPI_PASSWORD" "https://gm.example.com/wapi/v2.13.6/lease?hardware=aa:bb:cc:dd:ee:ff"
 ```
 
-### DHCP Troubleshooting
+Use syslog on the member (Grid Manager) for DNS, RPZ and DHCP failover messages.
+
+### WAPI
 
 ```bash
-# Check DHCP lease count
-show dhcp lease_count
-
-# Search lease by MAC
-show dhcp lease hardware aa:bb:cc:dd:ee:ff
-
-# Check failover status
-show dhcp failover
-```
-
-### WAPI Troubleshooting
-
-```bash
-# Test WAPI connectivity
-curl -k -u admin:password "https://gm.example.com/wapi/v2.12/?_schema"
-
-# Get WAPI version
-curl -k -u admin:password "https://gm.example.com/wapi/v2.12/?_schema&_schema_version=2"
-
-# Check Grid member status via API
-curl -k -u admin:password "https://gm.example.com/wapi/v2.12/member?_return_fields=host_name,service_status"
+# Schema, including the WAPI versions the Grid supports
+curl -u admin:"$WAPI_PASSWORD" "https://gm.example.com/wapi/v2.13.6/?_schema"
 ```

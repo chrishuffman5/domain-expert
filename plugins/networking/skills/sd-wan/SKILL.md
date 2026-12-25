@@ -42,6 +42,11 @@ This skill covers all SD-WAN technologies, providing cross-platform expertise in
 
 5. **Qualify** -- State assumptions about site count, bandwidth, and application requirements
 
+## Current Releases (as of December 2026)
+
+- **Cisco Catalyst SD-WAN:** 26.2.1 is newest (26.x follows 20.18 / IOS XE 17.18). Never deploy an SD-WAN Manager build below the CVE-2026-76504 fixed release of its train (20.9.10.1, 20.12.8.2, 20.15.6.1, 20.18.4.1, 26.1.2.1, 26.2.1).
+- **Fortinet:** FortiOS 8.0.3 is newest; 7.6.9 and 7.4.14 are the latest in their branches. SSL VPN tunnel mode is removed from 7.6.3.
+
 ## SD-WAN vs MPLS vs Hybrid
 
 ### When SD-WAN Makes Sense
@@ -53,7 +58,7 @@ This skill covers all SD-WAN technologies, providing cross-platform expertise in
 | Branch count > 20 with diverse WAN | Centralized orchestration simplifies management at scale |
 | Application performance SLAs vary | App-aware routing steers voice/video to best path |
 | Rapid branch deployment needed | ZTP eliminates per-site CLI configuration |
-| MPLS costs are significant | Broadband + SD-WAN overlay often 40-60% cheaper than MPLS |
+| MPLS costs are significant | Broadband + SD-WAN overlay can replace costlier private circuits; price it from real quotes |
 
 ### When MPLS Still Wins
 
@@ -145,7 +150,7 @@ The defining capability of SD-WAN. AAR steers application traffic to the transpo
 - Mature controller architecture with clear separation of management, control, and data planes
 - OMP provides BGP-like overlay route distribution with rich policy attributes (TLOC, color, preference)
 - Deep Cisco IOS-XE integration -- full router feature set on WAN Edge
-- Enhanced AAR (EAAR) for sub-second path switching (17.12+)
+- Enhanced AAR (EAAR) for faster path switching (17.12+)
 - Cloud OnRamp for SaaS, IaaS (AWS/Azure/GCP), and colocation
 - Strong API (vManage REST API) for automation and integration
 - UTD (Unified Threat Defense) for on-box security (ZBFW, IPS, URL filtering, AMP)
@@ -154,8 +159,8 @@ The defining capability of SD-WAN. AAR steers application traffic to the transpo
 **Considerations:**
 - Requires dedicated controller infrastructure (vManage/vSmart/vBond) -- higher baseline cost
 - Template framework has a learning curve (feature templates, device templates, configuration groups)
-- vEdge (Viptela hardware) is end-of-life; all new deployments on Catalyst 8000 / IOS-XE
-- Controller cluster (3-node minimum for HA) requires careful sizing
+- Deploy new sites on IOS XE platforms (Catalyst 8000 family), not legacy vEdge hardware
+- SD-WAN Manager cluster (3-node minimum for HA) requires careful sizing
 
 **Best for:** Large enterprises with Cisco-centric infrastructure, complex multi-cloud requirements, and teams experienced with IOS-XE.
 
@@ -165,21 +170,20 @@ The defining capability of SD-WAN. AAR steers application traffic to the transpo
 
 **Strengths:**
 - Converged NGFW + SD-WAN in a single device -- no separate security appliance needed
-- ADVPN 2.0 (7.4+/7.6) provides intelligent dynamic mesh with SD-WAN-aware shortcut selection
+- ADVPN 2.0 (7.4.2+) provides dynamic mesh with SD-WAN-aware shortcut selection
 - FortiGuard ISDB eliminates manual SaaS IP prefix management
-- Five steering strategies (manual, best-quality, lowest-cost, maximize-bandwidth, minimum-SLA) cover all use cases
-- Passive health checks (7.4.1+) derive SLA metrics from real traffic without probe overhead
+- Steering modes: automatic, manual, best quality (`mode priority`), lowest cost (`mode sla`), with `load-balance enable` for distribution (7.4.1+)
+- Passive health checks derive SLA metrics from real traffic, reducing probe overhead
 - FortiSASE integration for cloud-delivered security
 - ZTNA built into the platform (access proxy + FortiClient)
-- Strong price/performance ratio, especially at branch scale
 
 **Considerations:**
 - FortiManager required for centralized orchestration at scale (not included with FortiGate)
-- No dedicated control plane separation -- FortiGate handles routing, security, and SD-WAN in one process
-- ADVPN 2.0 is relatively new; classic ADVPN limitations remain on older FortiOS versions
+- No dedicated control plane separation -- the FortiGate handles routing, security, and SD-WAN itself
+- Classic ADVPN limitations remain on FortiOS releases without ADVPN 2.0
 - Health check tuning requires understanding of interval/failtime/recoverytime interaction
 
-**Best for:** Organizations wanting converged security + SD-WAN in one platform, Fortinet Security Fabric environments, cost-conscious deployments with strong security requirements.
+**Best for:** Organizations wanting converged security + SD-WAN in one platform, Fortinet Security Fabric environments, deployments with strong security requirements.
 
 ### Decision Matrix
 
@@ -190,9 +194,9 @@ The defining capability of SD-WAN. AAR steers application traffic to the transpo
 | Dynamic mesh | Full-mesh by default (TLOC-based) | ADVPN 2.0 (hub-spoke + shortcuts) |
 | SaaS optimization | Cloud OnRamp for SaaS | FortiGuard ISDB |
 | Multi-cloud | Cloud OnRamp for IaaS | FortiGate-VM in cloud + FortiSASE |
-| Price point | Higher (controller infra + edge) | Lower (edge-only + FortiManager) |
+| Cost drivers | Controller infrastructure or cloud-hosted control + edge licences | Edge subscriptions + FortiManager |
 | Operational model | Separate SD-WAN + security teams | Single team for both |
-| Scale ceiling | 10,000+ edges per controller cluster | FortiManager supports thousands |
+| Scale limits | Size from Cisco's computing-resources page for the release | Check FortiManager and FortiOS maximum values |
 
 ## SD-WAN Security Integration
 
@@ -240,8 +244,9 @@ For traffic that should be inspected in the cloud:
 
 | Request Pattern | Route To |
 |---|---|
-| Cisco SD-WAN, vManage, vSmart, OMP, TLOC, Catalyst 8000, AAR | the `cisco-sdwan` skill (see `references/versions/20.15.md` for version specifics) |
-| Fortinet SD-WAN, FortiGate SD-WAN, ADVPN, FortiManager SD-WAN | the `fortinet-sdwan` skill (see `references/versions/7.6.md` for version specifics) |
+| Cisco SD-WAN, vManage, vSmart, OMP, TLOC, Catalyst 8000, AAR | the `cisco-sdwan` skill (`references/versions/`: `26.2.md`, `20.18.md`, `20.15.md`) |
+| Fortinet SD-WAN, FortiGate SD-WAN, ADVPN, FortiManager SD-WAN | the `fortinet-sdwan` skill (`references/versions/`: `8.0.md`, `7.6.md`, `7.4.md`) |
+| Meraki MX, AutoVPN, Meraki SD-WAN | the `meraki` skill |
 
 ## Official Vendor Sources
 This is a cross-vendor routing skill: it has no single vendor. Cite each product only from the `## Official Vendor Sources` block of its own technology skill, plus approved standards hosts (`csrc.nist.gov`, `nvlpubs.nist.gov`, `www.nist.gov`, `rfc-editor.org`, `datatracker.ietf.org`, `media.defense.gov`, `www.cisa.gov`, the OWASP family). Anything else needs owner vetting.
@@ -251,7 +256,7 @@ This is a cross-vendor routing skill: it has no single vendor. Cite each product
 SD-WAN overlays carry branch traffic over the internet, so their key exchange is a prime harvest-now-decrypt-later target. As of 2026-12, PQ readiness differs by platform:
 
 - FortiOS 7.6.1+ supports hybrid ML-KEM via IKEv2 `addke*` (`fortinet-sdwan`).
-- Cisco Catalyst SD-WAN distributes data-plane keys over its classical DTLS/TLS control plane, and Cisco's roadmap lists "SD-WAN IPsec" PQC for delivery by December 2026 (`cisco-sdwan`).
+- Cisco Catalyst SD-WAN by default distributes data-plane keys over its classical DTLS/TLS control plane; 26.2.1 adds optional IKEv2 data-plane keying with ML-KEM or PPK (`cisco-sdwan`).
 - Meraki AutoVPN has no documented PQC (`meraki`).
 
 Directives:

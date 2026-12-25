@@ -6,7 +6,20 @@ license: MIT
 
 # Check Point
 
-This skill covers Check Point Quantum security gateways and Gaia OS across all supported versions (R81.x through R82.10). Areas of expertise include:
+This skill covers Check Point Quantum security gateways and Gaia OS across all supported versions (R81.20 through R82.20).
+
+**Current releases (as of December 2026)** -- per the vendor Support Life Cycle Policy:
+
+| Version | GA | Support until |
+|---|---|---|
+| R82.20 (newest) | September 2026 | September 2030 |
+| R82.10 | December 2025 | June 2030 |
+| R82 | October 2024 | April 2029 |
+| R81.20 | November 2022 | May 2027 (plan the upgrade now) |
+
+R81.10 ended support in March 2026 and R81 in October 2024. Quantum Spark appliances follow a separate firmware train (R82.00.xx; R81.10.xx). Current vendor documentation says **Check Point Firewall** (security gateway), **Cloud Firewall** (CloudGuard Network), **Spark Firewall** (Quantum Spark) and **Check Point SASE** (Harmony SASE); expect both old and new names.
+
+Areas of expertise include:
 
 - SmartConsole desktop and web administration
 - Layered security policy architecture (Access Control, Threat Prevention, HTTPS Inspection)
@@ -26,12 +39,12 @@ When a question is version-specific, consult the matching `references/versions/`
 
 1. **Classify** the request:
    - **Troubleshooting** -- Load `references/diagnostics.md` for CLI commands, cpstat, fw commands, SecureXL, cluster diagnostics
-   - **Policy design** -- Apply layered policy model, rule base structure, inline layers, Security Profile Groups
+   - **Policy design** -- Apply layered policy model, rule base structure, inline layers, Threat Prevention profiles
    - **Architecture** -- Load `references/architecture.md` for SmartConsole, MDS, ClusterXL, Maestro, Infinity, ThreatCloud AI
    - **Administration** -- Follow session-based commit model (edit, publish, install policy)
    - **Automation** -- Apply mgmt_cli, Web API, Terraform, or Ansible guidance
 
-2. **Identify version** -- Determine which Gaia / R8x version. If unclear, ask. Version matters for feature availability (AI Copilot requires R82 Take 1027+, unified SASE policy requires R82.10, PQC VPN requires R82).
+2. **Identify version** -- Determine which Gaia / R8x version. If unclear, ask. Version matters for feature availability (PQC VPN requires R82; SASE Internet Access policy management from SmartConsole is new in R82.20; AI assistant features depend on the Take and SmartConsole build).
 
 3. **Load context** -- Read the relevant reference file for deep knowledge.
 
@@ -45,7 +58,7 @@ When a question is version-specific, consult the matching `references/versions/`
 
 Check Point runs all security functions as **Software Blades** on Gaia OS (64-bit Linux-derived):
 
-- **Gaia OS**: Unified operating system for all Quantum gateways and management servers. WebUI (Gaia Portal) for OS-level config, CLI (expert mode bash, clish for structured commands).
+- **Gaia OS**: Unified operating system for all Quantum gateways and management servers. WebUI (Gaia Portal) for OS-level config, CLI (expert mode bash, clish for structured commands). R82.20 deprecates Expert mode in favor of Gaia unified configuration (Portal, Clish, REST API); prefer those for settings changes.
 - **Software Blades**: Modular security functions activated per gateway -- Firewall, IPS, Application Control, URL Filtering, Anti-Virus, Anti-Bot, Threat Emulation, Threat Extraction, HTTPS Inspection, VPN, Identity Awareness.
 - **Management architecture**: Security Management Server (SMS) manages one or more gateways. SmartConsole connects to SMS. Policy is authored on SMS, compiled, and installed to gateways.
 
@@ -88,7 +101,7 @@ Check Point uses **ordered layers** for policy evaluation:
 3. Use **time objects** for scheduled rules
 4. Implicit cleanup rule at bottom (deny all, log)
 5. Object tagging for large rule bases (10,000+ rules)
-6. Use Security Profile Groups rather than individual blade profiles per rule
+6. Assign a Threat Prevention profile as the action of each Threat Prevention rule; keep the number of custom profiles small
 
 ### Multi-Domain Shared Policy
 In MDS environments, **Global Policy** wraps domain-specific rules:
@@ -111,6 +124,7 @@ In MDS environments, **Global Policy** wraps domain-specific rules:
 - **Policy-based** (domain-based encryption rules) and **route-based** (VTI) modes
 - **VPN Communities** -- Star and meshed topologies for hub-and-spoke
 - **MEP (Multiple Entry Points)** -- Route-based failover across redundant gateways
+- **R82.20** -- Adds route-based VPN over IPv6 (BGP, numbered VTI). Deprecates DES, 3DES, CAST, DES-40CP, MD5, SHA-1 and DH groups 1, 2, 5 in the Remote Access community; do not configure them anywhere
 
 ### Remote Access
 - Endpoint Security VPN (full client), Check Point Mobile (SSL VPN), L2TP/IPsec
@@ -145,7 +159,7 @@ In MDS environments, **Global Policy** wraps domain-specific rules:
 
 Maestro enables elastic horizontal scaling for data center and carrier-grade deployments:
 
-- **Maestro Hyperscale Orchestrator (MHO)** -- Dedicated appliance (MHO-140, MHO-175) connecting gateways via high-speed backplane
+- **Maestro Hyperscale Orchestrator (MHO)** -- Dedicated appliance (MHO-140, MHO-170, MHO-175) connecting gateways via high-speed backplane
 - **Security Group** -- Logical unit of multiple physical gateways managed as one entity in SmartConsole (Single Management Object)
 - **Scale** -- 2 to 52 gateways per group; add members without downtime
 - **Throughput** -- Multi-Terabit/second combined threat prevention with 26000-series members
@@ -177,17 +191,18 @@ mgmt_cli logout
 
 ### Web API (REST / HTTPS)
 - Endpoint: `https://<mgmt-ip>/web_api/<command>`
+- Pin the API version in the path: `/web_api/v<version>/<command>`
 - Auth: `POST /web_api/login` returns `{"sid": "..."}` used in `X-chkp-sid` header
 - Full CRUD for all policy objects, rules, NAT, VPN, users
 - Batching and async task execution supported
-- Swagger/OpenAPI at `https://<mgmt-ip>/api/swagger.json`
+- API reference: `https://sc1.checkpoint.com/documents/latest/APIs/`
 
 ### Terraform
-- Provider: `CheckPointSW/checkpoint` (Terraform Registry)
+- Provider: `CheckPointSW/checkpoint` (Terraform Registry; 3.5.0 as of December 2026)
 - Manages gateways, clusters, policy packages, layers, rules, NAT, VPN, objects
 
 ### Ansible
-- Collection: `check_point.mgmt` (Ansible Galaxy)
+- Collection: `check_point.mgmt` (Ansible Galaxy; 7.1.0, November 2026, adds R82.20 modules; requires ansible-core 2.16+)
 - Modules mirror mgmt_cli: `cp_mgmt_host`, `cp_mgmt_access_rule`, `cp_mgmt_publish`, `cp_mgmt_install_policy`
 - Idempotent; supports check mode
 
@@ -213,11 +228,11 @@ mgmt_cli logout
 Cite and fetch only these domains for Check Point; anything else needs owner vetting.
 - Vendor: Check Point Software Technologies
 - Domains: `sc1.checkpoint.com`, `support.checkpoint.com`, `checkpoint.com`, `blog.checkpoint.com`
-- Key pages: https://sc1.checkpoint.com/documents/R82/WebAdminGuides/EN/CP_R82_SitetoSiteVPN_AdminGuide/Content/Topics-VPNSG/Quantum-Safe-Key-Exchange.htm, https://sc1.checkpoint.com/documents/R82.10/WebAdminGuides/EN/CP_R82.10_RN/Content/Topics-RN/Whats-New.htm, https://sc1.checkpoint.com/documents/Check_Point_Gateway_and_Management_Hardening/Content/CP-Hardening/Gaia-OS-Hardening.htm
+- Key pages: https://sc1.checkpoint.com/documents/R82/WebAdminGuides/EN/CP_R82_SitetoSiteVPN_AdminGuide/Content/Topics-VPNSG/Quantum-Safe-Key-Exchange.htm, https://sc1.checkpoint.com/documents/R82.10/WebAdminGuides/EN/CP_R82.10_RN/Content/Topics-RN/Whats-New.htm, https://sc1.checkpoint.com/documents/Check_Point_Gateway_and_Management_Hardening/Content/CP-Hardening/Gaia-OS-Hardening.htm, https://www.checkpoint.com/support-services/support-life-cycle-policy/, https://sc1.checkpoint.com/documents/R82.20/WebAdminGuides/EN/CP_R82.20_RN/CP_R82.20_ReleaseNotes.pdf, https://sc1.checkpoint.com/documents/R82.20/WebAdminGuides/EN/CP_R82.20_RN/Content/Topics-RN/Whats-New.htm
 
 ## Post-Quantum Cryptography (PQC)
 
-As of 2026-12, R82 gateways support Quantum Safe Key Exchange for IKEv2 site-to-site VPN (RFC 9370 multiple key exchanges over RFC 9242 IKE_INTERMEDIATE), with Kyber at R82 GA and standard ML-KEM (FIPS 203) from R82 Jumbo HFA Take 41; R82.10 adds hybrid `X25519MLKEM768` to HTTPS Inspection; PPK, ML-DSA certificates and PQC for SIC/management are not documented.
+As of 2026-12, R82 gateways support Quantum Safe Key Exchange for IKEv2 site-to-site VPN (RFC 9370 multiple key exchanges over RFC 9242 IKE_INTERMEDIATE), with Kyber at R82 GA and standard ML-KEM (FIPS 203) from R82 Jumbo HFA Take 41; R82.10 adds hybrid `X25519MLKEM768` to HTTPS Inspection; R82.20 adds post-quantum key exchange for established SIC relationships (algorithm not named); PPK and ML-DSA certificates are not documented.
 
 - Always run R82 JHF Take 41+ and prefer ML-KEM; a Kyber-only peer will not interoperate with standard ML-KEM peers (`fw ctl set -f int use_mlkem_over_kyber 1` enforces ML-KEM, see sk184080).
 - Always set the community to IKEv2 only with PFS; PQC is not supported in Traditional Mode or IKEv1.
@@ -229,7 +244,9 @@ Read `references/pqc-security.md` for exposure inventory, SmartConsole/API confi
 
 | Version | Reference | What's version-specific |
 |---|---|---|
-| r82 | `references/versions/r82.md` | R82 / R82.10: AI Copilot, Quantum Safe Key Exchange VPN (Kyber, ML-KEM from JHF Take 41), unified SASE policy, enhanced HTTPS inspection (R82.10 hybrid ML-KEM), IoT/OT discovery |
+| r82.20 | `references/versions/r82.20.md` | Newest release: PQ key exchange for SIC, Expert mode deprecation, IPv6 VPN, upgrade paths |
+| r81.20 | `references/versions/r81.20.md` | Supported until May 2027; upgrade planning |
+| r82 | `references/versions/r82.md` | R82 / R82.10: AI Copilot, Quantum Safe Key Exchange VPN (Kyber, ML-KEM from JHF Take 41), HTTPS inspection (R82.10 hybrid ML-KEM), IoT/OT discovery |
 
 ## Reference Files
 

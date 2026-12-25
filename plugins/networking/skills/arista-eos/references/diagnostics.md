@@ -41,6 +41,7 @@ show vxlan address-table                   # VTEP MAC/IP table
 show vxlan address-table evpn              # EVPN-learned remote MACs
 show vxlan flood vtep                      # Head-end replication VTEPs
 show vxlan vni                             # VNI-to-VLAN mapping
+show vxlan vtep                            # Discovered remote VTEPs
 show bgp evpn summary                      # EVPN peer summary
 show bgp evpn route-type mac-ip            # Type-2 routes
 show bgp evpn route-type imet              # Type-3 routes
@@ -75,7 +76,7 @@ show sflow                                 # sFlow config and stats
 ```
 show version                               # EOS version, model, uptime
 show running-config                        # Active configuration
-show diff running-config startup-config    # Unsaved changes
+show running-config diffs                  # Unsaved changes
 show processes top                         # CPU/memory per process
 show environment all                       # Temperature, fans, power
 show management api http-commands          # eAPI service status

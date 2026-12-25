@@ -5,14 +5,14 @@
 ## Storage encryption
 
 - Junos is a network OS: data at rest is the configuration (with secrets such as PSKs, RADIUS/TACACS+ secrets, SNMPv3 keys), local logs, key-manager PPK profiles, and certificates/private keys in the PKI store.
-- Local user passwords are stored hashed (`authentication encrypted-password`). How other config secrets are protected at rest, and any master-password option, was not checked in this pass (see Verification gaps).
+- Local user passwords are stored hashed (`authentication encrypted-password`). The configuration models include `system master-password` and `system encrypt-configuration-files`; use them where the platform and policy call for protection of config secrets at rest.
 - Software images: Juniper ships PQC-signed Junos OS and Junos OS Evolved images stated to comply with CNSA 2.0 (algorithm not named).
 - Crypto libraries named by Juniper: OpenSSL 3.5 (PQC algorithm support) and Leancrypto (kernel).
 
 ## Transport encryption
 
 - **Management:** SSH (CLI, NETCONF over SSH, SCP/SFTP) with configurable `system services ssh key-exchange`; J-Web and gNMI/gRPC over TLS. Disable telnet/FTP/HTTP management.
-- **SSH KEX:** Juniper documents a hybrid Streamlined NTRU Prime 761 + X25519 key exchange; exact keyword and first release not stated on the page.
+- **SSH KEX:** Juniper documents a hybrid Streamlined NTRU Prime 761 + X25519 key exchange; the keyword is `sntrup761x25519-sha512` (in the 25.4R1 and 26.2R1 configuration models, not in 24.4R2 or 25.2R1). Platform support: check Feature Explorer.
 - **IPsec (SRX/vSRX; MX/EX PPK support not confirmed):** IKEv2 with RFC 8784 PPKs on Junos 22.4R1+ (SRX1500 and higher, vSRX3.0), static or ETSI GS QKD 014 key manager over HTTPS with mutual TLS.
 - **MACsec:** symmetric (GCM-AES-XPN-256 with static CAK); dynamic CAK inherits EAP-TLS key exchange.
 - **SNMPv3** USM and routing-protocol auth (TCP-AO, MD5, keychains) are symmetric.
@@ -35,7 +35,7 @@
 ## Verification gaps
 
 - Release/platform matrix for the SSH hybrid KEX and PQC-signed images not stated on the PQC page.
-- Configuration-secret encryption at rest (master password, `$9$` handling) not covered by pages fetched 2026-12-05.
+- Behavior of master-password and `$9$` secret handling not covered by the pages read.
 - No Juniper statement on ML-KEM for IKEv2, SSH or TLS.
 
 ## Sources
@@ -44,4 +44,5 @@
 - https://www.juniper.net/documentation/us/en/software/junos/vpn-ipsec/topics/topic-map/quantum-safe-ipsec-vpn.html (fetched 2026-12-04)
 - https://apps.juniper.net/feature-explorer/feature/7502 (located via search 2026-12-05, not fetched)
 - https://www.juniper.net/documentation/us/en/software/junos/release-notes/22.4/junos-release-notes-22.4r1/topics/new-features/feature-descriptions/vpns-13.html (located via search 2026-12-05, not fetched)
+- https://github.com/Juniper/yang (configuration models, releases 24.2-26.2)
 - https://www.rfc-editor.org/rfc/rfc8784 (IETF, PPK)

@@ -5,14 +5,15 @@
 ## Storage encryption
 
 - **State is the sensitive asset**: `terraform.tfstate` holds device credentials, API tokens and full device configuration in plaintext JSON. Never commit it to Git.
-- HashiCorp Terraform has no client-side state encryption; protection comes from the backend: e.g. S3 with `encrypt = true` (server-side encryption, KMS-backed where configured) plus DynamoDB locking, azurerm or gcs with their platform encryption, or HCP Terraform workspaces.
+- HashiCorp Terraform has no client-side state encryption; protection comes from the backend: e.g. S3 with `encrypt = true` (server-side encryption, KMS-backed where configured) plus `use_lockfile` locking, azurerm or gcs with their platform encryption, or HCP Terraform workspaces.
 - OpenTofu 1.7+ adds client-side state encryption (symmetric AES-GCM, keys from PBKDF2 or a cloud KMS key provider); it is a fork, not HashiCorp Terraform.
+- Terraform 1.10+ ephemeral values and 1.11+ write-only arguments keep secrets out of plan and state where the provider supports them.
 - Plan files (`terraform plan -out`) and `.terraform/` caches also contain secrets; treat CI artifacts the same as state.
 - Variables: pass device tokens via environment or a secrets manager, never in committed `.tfvars`.
 
 ## Transport encryption
 
-- **Provider to device API**: HTTPS from the provider plugin (ACI APIC, Meraki Dashboard, PAN-OS, FortiOS, BIG-IP). The providers shown in this skill (e.g. ACI, FortiOS) expose an `insecure` (skip TLS verification) flag; `insecure = true` is common in lab examples and disables server authentication.
+- **Provider to device API**: HTTPS from the provider plugin (ACI APIC, Meraki Dashboard, PAN-OS, FortiOS, BIG-IP). The providers shown in this skill (e.g. ACI, FortiOS) expose an `insecure` (skip TLS verification) flag; `insecure = true` is common in lab examples and disables server authentication. `F5Networks/bigip` skips verification by default (`validate_certs_disable = true`).
 - **TLS stack**: each provider is a separate Go binary; TLS versions and groups come from the Go toolchain it was built with and its go.mod `go` line.
 - **Runner to backend / registry**: HTTPS to the state backend API and to `registry.terraform.io` for provider downloads (Terraform/OpenTofu core binary's Go TLS).
 

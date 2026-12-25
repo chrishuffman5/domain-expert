@@ -21,7 +21,7 @@ pfSense builds on FreeBSD stable branch:
 ### Configuration Storage
 - All configuration in `/conf/config.xml` (XML)
 - Config history maintained with automatic backups on every change
-- Netgate Global Config Sync for cloud backup (pfSense Plus)
+- AutoConfigBackup service uploads encrypted configuration backups to Netgate over HTTPS (most recent 100 kept per device)
 - Export/import via WebGUI for migration and disaster recovery
 
 ## pf (Packet Filter) Engine
@@ -70,8 +70,8 @@ pfSense builds on FreeBSD stable branch:
 
 ### NAT Reflection
 - Allows internal clients to access port-forwarded services using the external IP
-- **NAT+proxy mode**: Uses a proxy (relayd) for reflection; most compatible
-- **Pure NAT mode**: Uses pf rules; more efficient but has limitations with some configurations
+- **Pure NAT mode**: pf NAT rules only; TCP, UDP and other protocols
+- **NAT+Proxy mode**: proxy daemon; TCP only, single forwards or ranges under 500 ports
 
 ## CARP High Availability
 
@@ -122,12 +122,12 @@ pfSense builds on FreeBSD stable branch:
 - **IP blocking**: Creates pf firewall aliases from IP feed URLs; auto-updates on schedule
 - **GeoIP**: MaxMind database integration; block/allow by country
 - **Feed management**: Multiple feed categories (ads, malware, tracking, adult); per-feed enable/disable
-- Python-based v3 (pfBlockerNG-devel) with significant performance improvements
+- Packaged as `pfBlockerNG` and `pfBlockerNG-devel`
 
 #### Suricata IDS/IPS
-- **Inline mode (IPS)**: Blocks matching traffic using `divert` sockets
+- **Inline mode (IPS)**: Drops matching traffic in line; depends on NIC driver support
 - **IDS mode**: Alerts only; no blocking
-- **Rule sources**: Emerging Threats Open/Pro, Snort Community, custom
+- **Rule sources**: Emerging Threats Open/Pro, Snort rulesets, custom
 - **EVE JSON logging**: Structured output for SIEM (ELK, Splunk)
 - Per-interface deployment; multiple instances supported
 - SID management for rule enable/disable/suppress
@@ -140,12 +140,9 @@ pfSense builds on FreeBSD stable branch:
 - SSL termination with Let's Encrypt (via ACME package)
 - Sticky sessions and connection persistence
 
-#### Squid / SquidGuard
-- HTTP/HTTPS caching proxy
-- **SSL Bump**: HTTPS interception for content filtering (requires CA certificate distribution)
-- **SquidGuard**: URL categorization and web filtering
-- WCCP support for transparent proxy without client configuration
-- **Limitation**: SSL Bump breaks certificate pinning; exempt known-pinned sites
+#### Squid / SquidGuard / Lightsquid (deprecated)
+- Deprecated on Plus and CE due to unfixed upstream vulnerabilities; to stop working in future major releases
+- Uninstall rather than extend existing deployments
 
 ## Traffic Shaping
 
@@ -158,7 +155,7 @@ Queuing disciplines available:
 
 Configuration: Create queues on interfaces, then assign traffic to queues via firewall rules.
 
-**Limitation**: ALTQ does not work with multi-queue NICs (most modern 10G+ NICs), LAGG interfaces, or PPPoE. Check NIC compatibility before configuring.
+**Limitation**: ALTQ requires driver support (pfSense also supports it on VLAN and IPsec `enc` interfaces). Check the NIC driver before configuring; otherwise use limiters.
 
 ### Limiters (dummynet)
 - **Per-connection limits**: Cap bandwidth per individual connection
@@ -170,18 +167,13 @@ Configuration: Create queues on interfaces, then assign traffic to queues via fi
 
 ## Netgate Hardware
 
-### Hardware Architecture
-All Netgate appliances are x86_64 or ARM-based:
+### Current Lineup (December 2026)
+- Sold: 1100, 2100, 4200 MAX, 5200, 6100, 8200 MAX, 8300
+- 4100 reached end-of-life 2026-12-14 (replacement: 4200); 7100 end-of-life; 1537/1541 end-of-life 2027-06-15 (replacement: 8300)
 
-- **ARM platforms (1100, 2100)**: Low-power, fanless; suitable for SOHO/branch
-- **Intel Atom/Core (4100, 6100)**: Mid-range; 2.5G/10G ports
-- **Intel Xeon (7100, 8200)**: Enterprise; multi-core; SFP+ connectivity
-- **Server-class (1537, 1541)**: DC edge; dual PSU; 25 GbE
-
-### Platform Optimization
-- pfSense Plus optimized for Netgate hardware: driver tuning, thermal management, boot sequence
-- Hardware crypto acceleration (AES-NI) utilized for VPN throughput
-- Netgate Global Support subscription available for commercial support
+### Platform
+- Appliances ship with pfSense Plus
+- Netgate Global Support subscriptions provide commercial support
 
 ## VPN Architecture
 
@@ -193,7 +185,7 @@ All Netgate appliances are x86_64 or ARM-based:
 - Client Export package generates platform-specific configuration bundles
 
 ### WireGuard
-- Kernel module (pfSense Plus); modern cryptography
+- Package on Plus and CE using the FreeBSD kernel WireGuard
 - Stateless protocol; peers exchange handshake, then forward packets
 - No TLS overhead; lower CPU usage than OpenVPN
 - Each peer has a public/private key pair; pre-shared key optional for additional security

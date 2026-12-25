@@ -6,7 +6,7 @@ license: MIT
 
 # Cisco Catalyst SD-WAN
 
-This skill covers Cisco Catalyst SD-WAN (formerly Cisco SD-WAN / Viptela) across all supported versions (20.12 through 20.18 controller releases, IOS-XE 17.12 through 17.18 WAN Edge releases). Areas of expertise include:
+This skill covers Cisco Catalyst SD-WAN (formerly Cisco SD-WAN / Viptela) for the 20.x and 26.x release lines. Areas of expertise include:
 
 - SD-WAN Manager (vManage), SD-WAN Controller (vSmart), SD-WAN Validator (vBond) architecture
 - OMP (Overlay Management Protocol) -- route types, TLOC, best-path selection, graceful restart
@@ -21,6 +21,25 @@ This skill covers Cisco Catalyst SD-WAN (formerly Cisco SD-WAN / Viptela) across
 
 When a question is version-specific, consult the matching `references/versions/` file. When the version is unknown, provide general guidance and note where behavior differs across releases.
 
+## Current Releases (as of December 2026)
+
+- **Newest:** 26.2.1 (SD-WAN Manager and IOS XE edges). 26.x replaces 20.x / 17.x numbering: after 20.18 / 17.18 come 26.1 and 26.2.
+- **Trains that receive security fixes:** 20.9, 20.12, 20.15, 20.18, 26.1, 26.2.
+- **Minimum safe SD-WAN Manager builds** (fix CVE-2026-76504, a Manager API authentication bypass, CVSS 9.8, actively exploited since September 2026, no workaround):
+
+| Train | First fixed release |
+|---|---|
+| 20.9 | 20.9.10.1 |
+| 20.12 | 20.12.8.2 |
+| 20.15 | 20.15.6.1 |
+| 20.18 | 20.18.4.1 |
+| 26.1 | 26.1.2.1 |
+| 26.2 | 26.2.1 |
+
+- **Also actively exploited in 2026:** authentication bypasses CVE-2026-20127 (February) and CVE-2026-20182 (May), both CVSS 10.0. Any build at or above the table meets the fixed releases for both; re-check the advisories before quoting a minimum.
+- Cisco's recommended-versions document can trail these security fixes. Never recommend a build below the first fixed release, even if that page still lists it.
+- Upgrade suspected-exposed systems only after collecting `request admin-tech` from every control component, so evidence is preserved.
+
 ## How to Approach Tasks
 
 1. **Classify** the request:
@@ -30,7 +49,7 @@ When a question is version-specific, consult the matching `references/versions/`
    - **Administration** -- Follow template/policy workflow guidance below
    - **Automation** -- Apply SD-WAN Manager REST API guidance
 
-2. **Identify version** -- Determine controller release (20.x) and WAN Edge IOS-XE release (17.x). If unclear, ask. Version alignment matters: controller 20.18 pairs with IOS-XE 17.18.
+2. **Identify version** -- Determine the Control Components release (20.x or 26.x) and the WAN Edge IOS XE release. If unclear, ask. Version alignment matters: 20.18 pairs with 17.18, 26.2 with 26.2.
 
 3. **Load context** -- Read the relevant reference file for deep knowledge.
 
@@ -48,14 +67,14 @@ Cisco Catalyst SD-WAN separates management, control, and data planes into dedica
 - Single-pane NMS: GUI, REST API, dashboard analytics
 - Manages device onboarding, templates, policy distribution, software upgrades, certificate provisioning
 - Cluster mode: minimum 3 nodes for HA; internal Elasticsearch + Cassandra data layer
-- Communicates via DTLS/TLS on port 12446 (NETCONF) to controllers and edge routers
+- Manages controllers and edge routers with NETCONF carried over the DTLS/TLS control connections
 
 ### SD-WAN Controller (vSmart)
 - Runs OMP as route reflector for the overlay
 - Distributes routes (vRoutes), TLOCs, service routes, and encryption keys
 - Applies centralized control policy before advertising routes
 - Failure does NOT break existing data-plane tunnels (BFD sessions stay up; OMP graceful restart caches routes for 12 hours default)
-- Scale: 1 vSmart per ~2,000 WAN Edge devices; up to 6 instances
+- Size instance count from Cisco's Recommended Computing Resources page for the running release
 
 ### SD-WAN Validator (vBond)
 - First contact for new WAN Edge devices during ZTP
@@ -269,11 +288,11 @@ Key endpoints:
 - `/statistics/approute` -- App-route statistics
 - `/certificate` -- Certificate management
 
-Authentication: Session-based (POST to `/j_security_check`), then use JSESSIONID cookie. Token-based auth also supported.
+Authentication: session-based (POST `j_username`/`j_password` to `/j_security_check`), then send the session cookie and the `X-XSRF-TOKEN` header. API-key login also exists. For automation, Cisco maintains the Sastre CLI and the `CiscoDevNet/sdwan` Terraform provider in github.com/CiscoDevNet.
 
 ## Common Pitfalls
 
-1. **Version mismatch between controller and edge** -- Controller major.minor must match IOS-XE release (20.18 pairs with 17.18). Controller can be one version ahead during upgrades.
+1. **Version mismatch between controller and edge** -- Pair Control Components and IOS XE releases (20.18 with 17.18, 26.2 with 26.2). Upgrade controllers first and confirm the combination in Cisco's compatibility matrix.
 
 2. **BFD timer tuning without understanding impact** -- Aggressive BFD timers (100ms hello) increase CPU and bandwidth on devices with many tunnels. Calculate: (number of tunnels) x (probe size) x (1/hello-interval).
 
@@ -285,7 +304,7 @@ Authentication: Session-based (POST to `/j_security_check`), then use JSESSIONID
 
 6. **Upgrading vManage cluster without proper procedure** -- Must upgrade one node at a time; verify cluster health between nodes. Never upgrade all nodes simultaneously.
 
-7. **OMP graceful restart expiration** -- If vSmart is down longer than the graceful-restart timer (default 12h), WAN Edge devices purge cached routes and lose overlay connectivity.
+7. **OMP graceful restart expiration** -- If vSmart is down longer than the graceful-restart timer (default 12h), WAN Edge devices purge cached routes and lose overlay connectivity. 26.2.1 adds a resilient data plane option that keeps IPsec tunnels and per-VRF BGP running through control-component outages.
 
 8. **Not enabling DIA for SaaS traffic** -- Backhauling SaaS traffic to the data center negates one of SD-WAN's key benefits. Use centralized data policy for DIA with appropriate security (UTD or Umbrella).
 
@@ -293,7 +312,7 @@ Authentication: Session-based (POST to `/j_security_check`), then use JSESSIONID
 Cite and fetch only these domains for Cisco Catalyst SD-WAN; anything else needs owner vetting.
 - Vendor: Cisco
 - Domains: `www.cisco.com`, `blogs.cisco.com`, `sec.cloudapps.cisco.com`, `github.com/CiscoDevNet`
-- Key pages: https://www.cisco.com/c/en/us/td/docs/routers/sdwan/26x-later/security/security-configuration-guide/sd-wan-ikev2-and-post-quantum-encryption.html, https://sec.cloudapps.cisco.com/security/center/resources/Cisco-Catalyst-SD-WAN-HardeningGuide, https://www.cisco.com/c/dam/en_us/about/doing_business/trust-center/docs/quantum-safe-communications-roadmap.pdf
+- Key pages: https://www.cisco.com/c/en/us/td/docs/routers/sdwan/release/notes/26-x/sdwan-release-26-2-x.html, https://sec.cloudapps.cisco.com/security/center/content/CiscoSecurityAdvisory/cisco-sa-sdwan-webauth-xr8beuuU, https://sec.cloudapps.cisco.com/security/center/content/CiscoSecurityAdvisory/cisco-sa-sdwan-rpa2-v69WY2SW, https://sec.cloudapps.cisco.com/security/center/content/CiscoSecurityAdvisory/cisco-sa-sdwan-rpa-EHchtZk, https://www.cisco.com/c/en/us/support/docs/routers/sd-wan/215676-cisco-tac-and-bu-recommended-sd-wan-soft.html, https://www.cisco.com/c/en/us/td/docs/routers/sdwan/release/notes/compatibility-and-server-recommendations.html, https://www.cisco.com/c/en/us/td/docs/routers/sdwan/26x-later/security/security-configuration-guide/sd-wan-ikev2-and-post-quantum-encryption.html, https://sec.cloudapps.cisco.com/security/center/resources/Cisco-Catalyst-SD-WAN-HardeningGuide, https://www.cisco.com/c/dam/en_us/about/doing_business/trust-center/docs/quantum-safe-communications-roadmap.pdf
 
 ## Post-Quantum Cryptography (PQC)
 
@@ -309,14 +328,16 @@ Read `references/encryption.md` for storage and transport encryption (config sec
 
 | Version | Reference | What's version-specific |
 |---|---|---|
-| 20.15 | `references/versions/20.15.md` | SD-WAN Manager 20.15 LTS, paired with IOS-XE 17.15, SLA threshold improvements, EAAR enhancements |
+| 26.2 | `references/versions/26.2.md` | Newest release: IKEv2 PQC data plane, resilient data plane, removed features |
+| 20.18 | `references/versions/20.18.md` | Last 20.x train, paired with IOS XE 17.18 |
+| 20.15 | `references/versions/20.15.md` | Extended Maintenance train, paired with IOS XE 17.15 |
 
 ## Reference Files
 
 Load these when you need deep knowledge:
 
 - `references/architecture.md` -- Controller roles, OMP internals, TLOC mechanics, BFD, IPsec tunnel formation, data plane architecture. Read for "how does X work" questions.
-- `references/diagnostics.md` -- CLI troubleshooting commands (show sdwan), NWPI, BFD session debugging, tunnel statistics, radioactive tracing. Read when troubleshooting.
+- `references/diagnostics.md` -- CLI troubleshooting commands (show sdwan), NWPI, BFD session debugging, tunnel statistics, platform tracing. Read when troubleshooting.
 - `references/best-practices.md` -- Template design strategy, policy design patterns, security integration, multi-cloud architecture, upgrade procedures. Read for design and operations questions.
 - `references/pqc-security.md` -- Post-quantum exposure inventory, vendor PQC status, configuration, verification, interim hardening. Read for any PQC, ML-KEM, ML-DSA, harvest-now-decrypt-later or CNSA 2.0 question.
 - `references/encryption.md` -- Config/secret storage encryption (master key, password types), transport encryption (TLS/SSH/IPsec), post-quantum status, actions, vendor sources. Read for any encryption, FIPS or hardening-of-crypto question.

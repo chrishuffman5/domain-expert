@@ -35,15 +35,14 @@
 ## Firmware Lifecycle
 
 ### Version Selection
-- **New deployments**: FortiOS 7.6 (longest support window, current recommended)
-- **Stability-first**: 7.4 (mature with extensive bug fixes)
-- **Avoid**: 7.2 (past EOES), 7.0 (near/past EOS)
-- Check Fortinet community for recommended patch builds
+- **Latest as of December 2026**: 8.0.3, 7.6.9, 7.4.14
+- **Choosing a branch**: 7.6 and 7.4 have more patch releases behind them; take 8.0 when you need its features. Confirm maturity level (Feature or Mature) and release notes for the exact build
+- **Lifecycle**: read End of Engineering Support and End of Support dates on `support.fortinet.com`; plan every 7.2-or-older device off its branch
 
 ### Upgrade Path
 - Always use Fortinet Upgrade Path Tool: `https://docs.fortinet.com/upgrade-tool`
-- Never skip intermediate builds on major version jumps
-- Common paths: 7.4.x -> 7.6.x (direct); 7.2.x -> 7.4.x -> 7.6.x; 7.0.x -> 7.2.x -> 7.4.x -> 7.6.x
+- Never skip the intermediate builds the tool returns for your model, current and target version
+- Before upgrading to 7.6.3 or later, migrate SSL VPN tunnel mode to IPsec: that configuration and its policies are not carried over
 
 ### Pre-Upgrade Checklist
 1. Verify upgrade path via tool
@@ -64,7 +63,7 @@
 - Set meaningful priorities (`set priority 200` vs default 128)
 - Configure monitored interfaces for uplink failure detection
 - Management IP on dedicated interface for independent access
-- Enable `session-pickup` for UDP/ICMP if stateful failover required
+- Enable `session-pickup` for stateful failover; add `session-pickup-connectionless` for UDP/ICMP
 
 ### FGSP Design
 - Use with ECMP routing or external load balancers
@@ -97,7 +96,7 @@
 
 ### ADOM Segmentation
 - By customer/tenant (MSP)
-- By FortiOS version (separate 7.4 and 7.6 ADOMs)
+- By FortiOS version (separate 7.4, 7.6 and 8.0 ADOMs)
 - By geography/team
 - By criticality (prod vs non-prod)
 
@@ -134,8 +133,8 @@ Disable unused helpers to enable NP offloading:
 ### Admin Access
 ```
 config system admin > edit admin > set trusthost1 <mgmt-subnet>
-config system global > set admin-port 8443 > set admin-ssh-port 2222
-config system password-policy > set minimum-length 12
+config system global > set admin-sport 8443 > set admin-ssh-port 2222      # admin-sport = HTTPS, admin-port = HTTP
+config system password-policy > set status enable > set minimum-length 12   # 12 is the floor from 7.6.5
 config system admin > set two-factor fortitoken
 ```
 

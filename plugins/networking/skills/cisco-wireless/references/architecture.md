@@ -68,11 +68,10 @@ Control: AP ←─ CAPWAP control ─→ WLC (management only)
 - ACL enforcement: AP applies ACLs locally (downloaded from WLC)
 - Standalone mode: If WAN link to WLC fails, AP uses cached authentication state
 
-**FlexConnect Groups:**
-- Group APs that share the same local VLANs and switching behavior
-- VLAN-to-SSID mapping configured per FlexConnect group
-- CCKM/OKC key caching shared within a FlexConnect group for fast roaming
-- Efficient image download: one AP in group downloads image, others pull from that AP
+**Grouping on C9800:**
+- APs that share local VLANs and switching behavior get the same site tag and flex profile
+- The flex profile holds the VLAN mapping and local-authentication settings
+- Fast-roaming key caching and efficient image download are scoped to the site
 
 ### SD-Access Fabric Mode Internals
 
@@ -96,40 +95,31 @@ Control: AP ←─ CAPWAP control ─→ C9800 WLC (fabric wireless controller)
 
 ## AP Model Details
 
-### CW9100 Series (Wi-Fi 6)
-- 2.4 GHz + 5 GHz radios
-- 2x2:2 or 4x4:4 MIMO (model dependent)
-- Suitable for standard enterprise density
-- PoE powered (802.3at)
+### Catalyst 9100 Series (Wi-Fi 6 / 6E)
+- Wi-Fi 6 models (C9105 to C9130) are dual-band 2.4/5 GHz; MIMO and PoE class vary by model
+- C9136 adds 6 GHz (Wi-Fi 6E)
+- C9117 is not supported from IOS XE 26.1
 
-### CW9160 Series (Wi-Fi 6E)
+### Catalyst 9160 Series (Wi-Fi 6E)
 - Tri-band: 2.4 GHz + 5 GHz + 6 GHz
-- CW9166: Flagship 6E AP; 4x4:4 on 5 GHz and 6 GHz
-- 6 GHz support requires IOS-XE 17.9+
-- Requires 802.3bt (PoE++) for full tri-band operation at maximum power
+- CW9166: flagship 6E model
+- 6 GHz support requires IOS XE 17.9 or later
+- PoE class for full operation varies by model: check the data sheet
 - AFC support for 6 GHz standard power mode
 
-### CW9170 Series (Wi-Fi 7)
-- Tri-band: 2.4 GHz + 5 GHz + 6 GHz
-- 802.11be support with MLO (Multi-Link Operation)
-- CW9178: Highest performance; 4x4:4 per radio with Wi-Fi 7
-- Requires IOS-XE 17.15+ for Wi-Fi 7 features
-- 320 MHz channel support in 6 GHz
-- 4096-QAM support
-- Requires 802.3bt (PoE++) for full operation
+### Cisco Wireless CW917x (Wi-Fi 7)
+- Models: CW9172, CW9174, CW9176, CW9177I/D/E (26.2.1+), CW9178, CW9179F
+- Tri-band with MLO, 320 MHz channels in 6 GHz and 4096-QAM
+- Wi-Fi 7 requires IOS XE 17.15 or later; minimum release differs by model
+- Cisco recommends 17.18.4a with APSP2 for controllers serving these APs (October 2026)
+- Check each data sheet for radio configuration and PoE requirement
 
-### CW9186 (Wi-Fi 7 Outdoor)
-- All-band outdoor AP with Wi-Fi 7
-- IP67 rated for outdoor/harsh environments
-- External antenna options for directional deployment
-- Stadium, warehouse, outdoor campus use cases
+## Cisco Spaces Architecture
 
-## DNA Spaces Architecture
-
-DNA Spaces is a cloud-based platform that connects to C9800 WLCs:
-- **Data flow**: WLC sends NMSP (Network Mobility Services Protocol) or telemetry data to DNA Spaces cloud
+Cisco Spaces (formerly DNA Spaces) is a cloud-based platform that connects to C9800 WLCs:
+- **Data flow**: WLC sends NMSP (Network Mobility Services Protocol) or telemetry data to the Cisco Spaces cloud
 - **Location engine**: Triangulates client position using RSSI reports from multiple APs
-- **Floor maps**: Imported from Catalyst Center or configured directly in DNA Spaces
+- **Floor maps**: Imported from Catalyst Center or configured directly in Cisco Spaces
 - **APIs**: REST APIs for location data, presence analytics, IoT telemetry
 - **Privacy**: Supports opt-in/opt-out via MAC randomization detection and consent mechanisms
 

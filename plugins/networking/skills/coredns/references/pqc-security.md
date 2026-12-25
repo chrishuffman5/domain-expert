@@ -2,13 +2,13 @@
 
 Last verified: 2026-12-05 against vendor documentation. Claims marked [UNVERIFIED] were not confirmed in a vendor source.
 
-CoreDNS is a Go program. All of its TLS (DoT `tls://`, DoH `https://`, DoH3/DoQ `quic://`, gRPC `grpc://`, `forward` to `tls://` upstreams, the `kubernetes` plugin's API client, `etcd`) uses Go's `crypto/tls`. PQC key exchange is therefore decided by the **Go toolchain and go.mod `go` line the CoreDNS binary was built with**, not by any Corefile directive.
+CoreDNS is a Go program. All of its TLS (DoT `tls://`, DoH `https://`, DoH3 `https3://`, DoQ `quic://`, gRPC `grpc://`, `forward` to `tls://` upstreams, the `kubernetes` plugin's API client, `etcd`) uses Go's `crypto/tls`. PQC key exchange is therefore decided by the **Go toolchain and go.mod `go` line the CoreDNS binary was built with**, not by any Corefile directive.
 
 ## Quantum exposure inventory
 
 | Use of crypto | Corefile / component | Quantum risk | Urgency |
 |---|---|---|---|
-| DoT / DoH / DoQ / gRPC listeners | `tls://.:853`, `https://.:443`, `quic://.:853`, `grpc://` + `tls` plugin | Harvest-now-decrypt-later (HNDL) of client queries | **Urgent** where exposed beyond the node/cluster |
+| DoT / DoH / DoQ / gRPC listeners | `tls://.:853`, `https://.:443`, `https3://.:443`, `quic://.:853`, `grpc://` + `tls` plugin | Harvest-now-decrypt-later (HNDL) of client queries | **Urgent** where exposed beyond the node/cluster |
 | Encrypted forwarding | `forward . tls://9.9.9.9 { tls_servername ... }` | HNDL of the aggregated upstream leg | **Urgent** -- carries every pod's external lookups |
 | Kubernetes API watch | `kubernetes` plugin (client-go) | HNDL of Service/Endpoint data; inherits cluster TLS | Medium; follows the cluster's Go/API-server versions |
 | etcd backend | `etcd` plugin with TLS | HNDL of records | Medium |
@@ -21,7 +21,7 @@ CoreDNS is a Go program. All of its TLS (DoT `tls://`, DoH `https://`, DoH3/DoQ 
 - **No PQC statement found in CoreDNS documentation or release notes as of 2026-12-04.**
 - CoreDNS's shared TLS helper leaves `tls.Config.CurvePreferences` **nil "to use Go defaults"** (CoreDNS test `plugin/pkg/tls/tls_test.go`), so Go's default group list applies.
 - **Go 1.24+** `crypto/tls` enables hybrid `X25519MLKEM768` by default, **but only if the main module's go.mod `go` line is >= 1.24** (otherwise GODEBUG `tlsmlkem=0` is the default). Go 1.26 [UNVERIFIED for CoreDNS builds] continues this default.
-- Which Go version and go.mod `go` line a given CoreDNS release uses is not stated in CoreDNS docs here [UNVERIFIED]; check the binary (below). Kubernetes 1.33+ control-plane components are PQ by default (see the `kubernetes` skill); the CoreDNS image shipped with the cluster is versioned separately.
+- CoreDNS 1.15.0 is built with Go 1.27.3 (release notes) and declares `go 1.26.0` in go.mod, so the hybrid default is active; 1.14.7 was built with Go 1.26.6. For other releases and distro images, check the binary (below). Kubernetes 1.33+ control-plane components are PQ by default (see the `kubernetes` skill); the CoreDNS image shipped with the cluster is versioned separately.
 - **DNSSEC**: the `dnssec` plugin signs with classical keys (RSA, ECDSA, ED25519 key files). The plugin supports no PQC algorithm. ML-DSA-44 DNSSEC (algorithm 18) exists elsewhere (BIND 9.21 development branch; see the `bind` and `dns` skills), not in CoreDNS.
 - **FIPS**: Go 1.24+ has a native FIPS 140-3 module (`GOFIPS140`); whether a CoreDNS build uses it is a build decision [UNVERIFIED for official images].
 
@@ -86,6 +86,7 @@ For the forward leg, capture on port 853 from the CoreDNS pod and check the Serv
 
 ## Sources
 
+- CoreDNS 1.15.0 release notes and go.mod: https://github.com/coredns/coredns/tree/v1.15.0 (fetched 2026-12-25)
 - CoreDNS source, `plugin/pkg/tls/tls_test.go` ("want nil to use Go defaults") and `core/dnsserver/tlsconfig.go`, https://github.com/coredns/coredns (located via GitHub code search 2026-12-04, not fetched)
 - Go 1.24 release notes: https://go.dev/doc/go1.24 (fetched 2026-12-04 by a sibling agent; reused)
 - Go GODEBUG history (`tlsmlkem`): https://go.dev/doc/godebug (fetched 2026-12-04 by a sibling agent; reused)

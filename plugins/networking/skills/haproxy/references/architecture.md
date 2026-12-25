@@ -5,8 +5,8 @@
 HAProxy is a high-performance, event-driven TCP/HTTP load balancer designed for maximum reliability and throughput.
 
 ### Single-Process Model
-- HAProxy runs as a single process (not master/worker like NGINX)
-- Multi-threaded since version 2.x: `nbthread` directive scales across CPU cores
+- One worker process serves traffic; in master-worker mode (`-W`/`-Ws`) a master process supervises it and handles reloads
+- Multi-threaded: `nbthread` directive scales across CPU cores
 - Threads share a single process address space with fine-grained locking
 - No inter-process communication overhead (vs multi-process models)
 
@@ -18,7 +18,7 @@ HAProxy is a high-performance, event-driven TCP/HTTP load balancer designed for 
 
 ### Memory Architecture
 - Pre-allocates buffers at startup based on `tune.bufsize` and `maxconn`
-- Memory formula: `(tune.bufsize * 2 + ~17kB) * maxconn` per process
+- Size memory from `maxconn` and `tune.bufsize` (each connection uses buffers, plus more for TLS)
 - Buffer pool eliminates runtime allocation overhead
 - Stick tables use dedicated memory with configurable size limits
 
@@ -153,9 +153,9 @@ backend app_backend
     stick-table type ip size 100k expire 10m store http_req_rate(1m) peers HAPROXY_PEERS
 ```
 
-**HAProxy 3.0**: Sharded tree structure -- table divided across multiple tree heads with separate locks. ~6x performance improvement on 80-thread systems.
+**HAProxy 3.0**: Keys are split across multiple shards with separate locks to reduce contention.
 
-**HAProxy 3.2**: Dedicated sync thread for peer synchronization -- 5-8 million updates/second (up from 500k-1M) on 128-thread systems.
+**HAProxy 3.2**: A single dedicated thread updates the peer-sync tree; the vendor measured 5-8 million updates/second (up from 500k-1M) on a 128-thread server.
 
 ## Runtime API Architecture
 
@@ -182,7 +182,7 @@ haproxy process <-> Unix socket <-> socat/haproxy-cli client
 - `show errors`: Recent error details
 
 **Management commands** (state-changing):
-- `disable server`: Stop sending new connections (drain)
+- `disable server`: Put the server in maintenance (checks stop); use `set server ... state drain` to drain
 - `enable server`: Resume traffic
 - `set weight`: Change server weight dynamically
 - `set maxconn server`: Change server connection limit
@@ -190,8 +190,8 @@ haproxy process <-> Unix socket <-> socat/haproxy-cli client
 - `clear counters`: Reset statistics counters
 
 **3.2 enhancements**:
-- `show events`: Event stream with `-0` delimiter for multi-line events
-- Array index access: `data.gpt[1]` for stick table array data
+- `show events -0`: NUL-delimited events, allowing multi-line messages
+- `set table`, `clear table` and `show table` accept array syntax such as `data.gpt[1]`
 
 ### Socket Configuration
 ```haproxy
@@ -203,10 +203,10 @@ global
 
 **Access levels**:
 - `user`: Read-only statistics
-- `operator`: Read + server enable/disable
-- `admin`: Full access including weight changes and table manipulation
+- `operator` (default): Read all data; only non-sensitive changes such as clearing max counters
+- `admin`: Everything, including enable/disable server, weights and tables
 
-**`expose-fd listeners`**: Critical for zero-downtime reloads. Allows the new HAProxy process to inherit listener file descriptors from the old process.
+**`expose-fd listeners`**: Lets a new process fetch the listener file descriptors (`-x <socket>`). Not needed in master-worker mode.
 
 ## Multi-Threading Architecture
 
@@ -240,7 +240,7 @@ global
 
 Practical thread count guidelines:
 - Start with `nbthread` equal to CPU core count
-- Monitor per-thread CPU usage with `show info per-thread`
+- Monitor per-thread activity with `show activity`
 - For SSL-heavy workloads, threads scale nearly linearly up to ~16 cores
 - Beyond 16 cores, stick table locking becomes the bottleneck (improved in 3.0/3.2)
 
@@ -249,15 +249,15 @@ Practical thread count guidelines:
 ### How Reload Works
 
 ```
-1. Signal: systemctl reload haproxy (sends SIGUSR2 or equivalent)
-2. New process starts with new configuration
-3. New process inherits listener sockets via expose-fd
-4. Old process stops accepting new connections
-5. Old process drains existing connections
-6. Old process exits after all connections complete (or hard-stop-after timeout)
+1. systemctl reload haproxy signals the master process (master-worker mode)
+2. A new worker starts with the new configuration
+3. Listener sockets are passed over internally (without a master: expose-fd listeners + -x)
+4. Old worker stops accepting new connections
+5. Old worker drains existing connections
+6. Old worker exits after all connections complete (or hard-stop-after timeout)
 ```
 
-**Key requirement**: `expose-fd listeners` on the stats socket. Without it, the new process cannot inherit sockets, causing a brief connection reset window.
+**Outside master-worker mode**: without `expose-fd listeners` and `-x`, a reload leaves a brief window where connections can be reset. The `master-worker` global keyword was removed in 3.5; use `-W` or `-Ws`.
 
 ### hard-stop-after
 
@@ -292,11 +292,11 @@ defaults
 
 HAProxy's termination flags in logs indicate how and why a connection ended:
 - `--`: Normal completion
-- `CD`: Client disconnected
-- `SD`: Server disconnected
-- `sH`: Server timeout (read)
-- `cD`: Client timeout
-- `SC`: Server connection refused
-- `PH`: Proxy protocol error
+- `CD`: Client aborted during data transfer
+- `SD`: Server connection died with an error during data transfer
+- `sH`: Server timeout before response headers
+- `cD`: Client timeout during data transfer
+- `SC`: Server (or equipment in between) explicitly refused the connection
+- `PH`: Proxy blocked an invalid server response
 
 These flags are invaluable for diagnosing connection issues.

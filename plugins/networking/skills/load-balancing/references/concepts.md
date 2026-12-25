@@ -167,7 +167,7 @@ The load balancer injects or reads an HTTP cookie that identifies the assigned s
 **SSL Session ID Persistence**:
 Use the TLS session identifier to map the client to a server (pre-decryption).
 - Works before SSL termination
-- Short-lived (TLS session cache typically 5-10 minutes)
+- Short-lived (limited by the TLS session cache timeout)
 - Less reliable with TLS 1.3 (session tickets change behavior)
 
 **Application-Level Persistence**:
@@ -250,8 +250,8 @@ When removing a server from the pool (maintenance, deployment, scaling):
 
 All platforms support connection draining:
 - F5: Set member to "Disabled" (allows existing connections, rejects new)
-- NGINX Plus: `drain` parameter via API
-- HAProxy: `disable server` via runtime API (new connections rejected, existing complete)
+- NGINX: `drain` server parameter (with `sticky`, open source from 1.29.6; set live through the NGINX Plus API)
+- HAProxy: `set server <backend>/<server> state drain` via the Runtime API (`disable server` is maintenance mode, not a drain)
 
 ## High Availability Patterns
 
@@ -260,7 +260,7 @@ All platforms support connection draining:
 One LB handles all traffic; standby takes over on failure:
 - Virtual IP (VIP) floats between active and standby
 - Heartbeat/health monitoring between LBs detects failure
-- Failover time: 1-10 seconds depending on implementation
+- Failover time depends on the implementation and timers; test it
 - Simplest HA model; standby resources are idle
 
 ### Active-Active
@@ -276,7 +276,7 @@ Both LBs handle traffic simultaneously:
 Multiple LBs share load and state:
 - F5 BIG-IP: Device groups with config sync and traffic groups
 - HAProxy: Stick table peer synchronization across instances
-- NGINX Plus: Zone-based state sharing across workers (not cross-instance)
+- NGINX Plus: Shared zones across workers; `zone_sync` synchronizes supported zones (for example `sticky learn`) across instances
 
 ## Rate Limiting
 
@@ -315,8 +315,8 @@ Most load balancers use the token bucket algorithm for rate limiting:
 ### Platform Support
 
 - **NGINX**: Robust proxy cache (proxy_cache_path, proxy_cache_valid, stale-while-revalidate)
-- **HAProxy**: No built-in cache (external cache like Varnish recommended)
-- **F5 BIG-IP**: RAM cache profile (WebAccelerator module for advanced caching)
+- **HAProxy**: Built-in small-object cache (`cache` section); use an external cache for larger content
+- **F5 BIG-IP**: Web Acceleration (RAM cache) profile
 
 ## Observability
 

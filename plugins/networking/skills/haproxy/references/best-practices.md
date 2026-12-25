@@ -35,7 +35,7 @@ frontend https_front
 HAProxy expects the PEM bundle in a single file, in this order:
 1. Server certificate
 2. Intermediate certificate(s)
-3. Private key
+3. Private key (may instead be kept in a separate `.key` file)
 
 ```
 -----BEGIN CERTIFICATE-----
@@ -87,7 +87,7 @@ backend app_backend
     option httpchk
     http-check send meth GET uri /health ver HTTP/1.1 hdr Host app.internal
     http-check expect status 200
-    http-check expect string "status.*ok"    # regex match on body
+    http-check expect rstring "status.*ok"   # regex match on body
     
     server app1 192.168.10.11:8080 check inter 5s rise 2 fall 3
 ```
@@ -107,6 +107,10 @@ backend app_backend
 
 For complex application health validation:
 ```haproxy
+global
+    external-check
+    insecure-fork-wanted        # both are required; disabled by default for security
+
 backend app_backend
     option external-check
     external-check path "/usr/bin:/bin"
@@ -115,7 +119,7 @@ backend app_backend
     server app1 192.168.10.11:8080 check inter 10s
 ```
 
-Script receives: server IP, server port, server state. Returns 0 for healthy, non-zero for unhealthy.
+Script arguments: `<proxy_address> <proxy_port> <server_address> <server_port>` (more context in `HAPROXY_*` environment variables). Exit 0 means healthy.
 
 ## Rate Limiting Patterns
 
@@ -138,7 +142,7 @@ frontend http_front
     
     http-request track-sc0 src
     
-    # Rate limit login attempts (10 per minute)
+    # Rate limit: deny /login once the client exceeds 10 requests (all paths) per minute
     acl login_page path_beg /login
     acl too_many_logins sc_http_req_rate(0) gt 10
     http-request deny deny_status 429 if login_page too_many_logins
@@ -154,11 +158,11 @@ frontend http_front
     
     http-request track-sc0 src
     
-    # Soft limit: add delay (tarpit) above 50 req/10s
-    http-request tarpit if { sc_http_req_rate(0) gt 50 }
-    
-    # Hard limit: deny above 200 req/10s
+    # Hard limit: deny immediately above 200 req/10s (place before the tarpit rule so it can match)
     http-request deny deny_status 429 if { sc_http_req_rate(0) gt 200 }
+    
+    # Soft limit: hold the request for "timeout tarpit", then reject it, above 50 req/10s
+    http-request tarpit if { sc_http_req_rate(0) gt 50 }
     
     # Connection limit: deny if more than 100 concurrent connections
     http-request deny deny_status 429 if { sc_conn_cur(0) gt 100 }
@@ -172,7 +176,7 @@ frontend http_front
     
     http-request track-sc0 src
     
-    # Block IPs generating more than 50% error rate with significant traffic
+    # Block IPs with more than 50 errors and more than 20 requests per minute
     acl high_error_rate sc_http_err_rate(0) gt 50
     acl significant_traffic sc_http_req_rate(0) gt 20
     http-request deny deny_status 403 if high_error_rate significant_traffic
@@ -207,9 +211,9 @@ defaults
 
 **http-reuse modes**:
 - `never`: No connection reuse (one connection per request)
-- `safe`: Reuse only idle connections (safe default)
-- `aggressive`: Reuse connections even with pending responses
-- `always`: Maximum reuse
+- `safe` (default, recommended): the first request of a session uses its own connection; later ones may reuse others
+- `aggressive`: first requests may also use connections that have already been reused at least once
+- `always`: first requests may use any idle connection; only for paths that do not drop idle connections
 
 ### Timeout Configuration
 
@@ -235,14 +239,14 @@ defaults
 
 ### HAProxy Ingress Controller Configuration
 
-**Key annotations**:
+**Key annotations** (`timeout-connect` is ConfigMap-only; the others work on Ingress, most also in the ConfigMap):
 ```yaml
 annotations:
   haproxy.org/load-balance: "leastconn"       # LB algorithm
-  haproxy.org/timeout-connect: "5s"            # Connect timeout
   haproxy.org/timeout-server: "30s"            # Server timeout
   haproxy.org/rate-limit-requests: "100"        # Rate limit per source
   haproxy.org/rate-limit-period: "1m"           # Rate limit window
+  haproxy.org/rate-limit-status-code: "429"     # Default is 403
   haproxy.org/cookie-persistence: "SERVERID"    # Session persistence
   haproxy.org/ssl-redirect: "true"              # HTTP->HTTPS redirect
   haproxy.org/check: "true"                     # Enable health checks
@@ -263,7 +267,7 @@ data:
   timeout-connect: "5s"
   timeout-client: "30s"
   timeout-server: "30s"
-  syslog-server: "address:10.0.0.5:514, facility:local0"
+  syslog-server: "address:10.0.0.5, port:514, facility:local0"
 ```
 
 ## Performance Tuning
@@ -307,7 +311,7 @@ listen stats
     stats uri /stats
     stats refresh 10s
     stats auth admin:secure_password
-    stats admin if TRUE    # enable admin actions via stats page
+    stats admin if { src 10.0.0.0/8 }   # admin actions only from the management network
 ```
 
 **Key stats to monitor**:
@@ -354,9 +358,7 @@ listen mysql_cluster
     bind *:3306
     balance leastconn
     
-    option tcp-check
-    tcp-check connect
-    tcp-check send-binary 00    # MySQL handshake
+    option mysql-check user haproxy post-80   # match the check user's auth plugin (post-80-sha2 in 3.5+)
     
     server db1 192.168.10.20:3306 check inter 5s
     server db2 192.168.10.21:3306 check inter 5s backup

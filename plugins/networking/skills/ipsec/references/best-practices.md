@@ -21,7 +21,9 @@
 - DH Groups 1-5, 22-24
 - MD5, SHA-1 for integrity/PRF
 - DES, 3DES encryption
-- IKEv1 (ISAKMP)
+- IKEv1 (ISAKMP), deprecated by RFC 9395
+
+Baseline references: RFC 8221 (ESP/AH) and RFC 8247 (IKEv2) algorithm requirements as updated by RFC 9395, and NIST SP 800-77 Rev. 1.
 
 ## AEAD Note
 When using AES-GCM (AEAD encryption), do NOT include a separate integrity algorithm in the same IKE proposal. Include an explicit PRF instead. AES-GCM provides both encryption and integrity.
@@ -35,6 +37,8 @@ When using AES-GCM (AEAD encryption), do NOT include a separate integrity algori
 | Rekeying | ~90% of lifetime | Platforms differ (FortiGate rekeys at 80%) |
 | Byte-based | 4GB (optional) | Some platforms support byte limits |
 
+strongSwan swanctl defaults: IKE `rekey_time` 4h, Child SA rekey 1h.
+
 ## DPD (Dead Peer Detection)
 - Enable on all tunnels
 - Interval: 30-60s
@@ -44,7 +48,7 @@ When using AES-GCM (AEAD encryption), do NOT include a separate integrity algori
 - Test DPD by simulating peer failure
 
 ## Anti-Replay
-- Default window: 64 packets
+- Default window varies by platform (often 64; strongSwan `replay_window` defaults to 32)
 - High-throughput or asymmetric routing: increase to 512 or 1024
 - Cisco: `crypto ipsec security-association replay window-size 1024`
 - FortiGate: `set anti-replay loose` or `strict`

@@ -10,10 +10,10 @@ ThousandEyes measures the network from the **outside in** -- rather than polling
 ## Agent Architecture
 
 ### Cloud Agents
-- **Count**: 1,057+ globally distributed vantage points across 271 cities
+- **Coverage**: Globally distributed vantage points; the portal lists current locations
 - **Hosting**: Deployed in Tier 1/2/3 ISP networks, broadband providers, major cloud regions (AWS, Azure, GCP)
 - **Management**: Fully managed by Cisco; no customer operational burden
-- **Capabilities**: Run all test types except Voice/RTP; execute path visualization probes
+- **Capabilities**: Run most test types, including path visualization probes
 - **Limitations**: Cannot access private/internal networks; external perspective only
 - **Selection**: When creating a test, choose Cloud Agents by geography, ISP, or cloud region to match your user base
 
@@ -26,6 +26,8 @@ ThousandEyes measures the network from the **outside in** -- rather than polling
 | Docker | Container image | Kubernetes, container platforms |
 | Cisco IOS XE | Native integration | SD-WAN routers (no extra hardware) |
 | Physical appliance | Cisco-provided device | Branch offices without VMs |
+| Kubernetes | YAML manifest | Cluster-hosted vantage points |
+| Broadband routers | Generic agent (OpenWrt, RDK-B, embedded Linux) | Service provider and home-edge monitoring |
 
 #### Requirements
 - Outbound HTTPS (443) to ThousandEyes SaaS platform
@@ -132,10 +134,10 @@ ThousandEyes measures the network from the **outside in** -- rather than polling
 - Use cases: monitor API availability, verify response correctness, track performance trends
 
 ### Voice Test (RTP Stream)
-- Simulates VoIP call between two Enterprise Agents
+- Simulates a VoIP stream from a source agent to a target Enterprise Agent
 - Measures: MOS (Mean Opinion Score), jitter, packet loss, latency
 - Uses RTP protocol with configurable codec (G.711, G.729)
-- Requires two Enterprise Agents (caller and callee)
+- Requires a target Enterprise Agent
 - Use cases: VoIP quality monitoring, UC platform health
 
 ## Path Visualization
@@ -227,7 +229,7 @@ When an outage is detected:
 
 ### REST API v7
 - Base URL: `https://api.thousandeyes.com/v7/`
-- Authentication: OAuth2 Bearer token or Basic Auth (email + API token)
+- Authentication: Bearer token (OAuth2 token or API Key); Basic Authentication ends March 31, 2027
 - Rate limiting: Per-endpoint limits; 429 response with retry-after header
 - Pagination: Link headers for multi-page results
 
@@ -237,11 +239,13 @@ When an outage is detected:
 | /tests | CRUD for all test types |
 | /test-results | Read test results (metrics, path-vis, BGP) |
 | /agents | List Cloud and Enterprise agents |
-| /alert-rules | CRUD for alert rules |
+| /alerts/rules | CRUD for alert rules |
 | /alerts | Read active and historical alerts |
-| /internet-insights/outages | Read Internet Insights outage data |
+| /internet-insights/outages/filter | Query Internet Insights outages (POST) |
 | /dashboards | CRUD for dashboards |
-| /endpoint-agents | List and manage Endpoint agents |
+| /endpoint/agents | List and manage Endpoint agents |
+| /endpoint/tests, /endpoint/test-results | Endpoint tests and results |
+| /tags, /credentials, /usage | Tags, credential store, unit usage |
 
 ### Streaming API
 - Webhook-based real-time data delivery

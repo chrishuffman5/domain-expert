@@ -98,7 +98,7 @@ Use when: Enterprise-scale deployments with team isolation, billing separation, 
 
 ### Reserved IP Addresses
 
-**AWS** (5 per subnet): .0 network, .1 router, .2 DNS, .3 future, .255 broadcast
+**AWS** (5 per subnet): the first four addresses and the last (for a /24: .0 network, .1 router, .2 DNS, .3 future, .255 broadcast)
 **Azure** (5 per subnet): .0 network, .1 gateway, .2-.3 DNS, .255 broadcast
 **GCP** (4 per subnet): .0 network, .1 gateway, broadcast, reserved
 
@@ -115,7 +115,7 @@ Use when: Enterprise-scale deployments with team isolation, billing separation, 
 | Aspect | VPN (IPsec) | Dedicated Line |
 |---|---|---|
 | Setup time | Minutes | Weeks to months |
-| Bandwidth | 1-10 Gbps | 1-100 Gbps |
+| Bandwidth | Up to a few Gbps per tunnel; up to 10 Gbps aggregate per gateway (provider-dependent) | 50 Mbps to 400 Gbps |
 | Latency | Variable (internet path) | Consistent (private path) |
 | Encryption | Always (IPsec) | Optional (MACsec on DX/ER) |
 | Cost | Low (pay per hour) | High (port + cross-connect fees) |
@@ -142,8 +142,8 @@ Use when: Enterprise-scale deployments with team isolation, billing separation, 
 ### Stateful Security (Security Groups / NSGs / GCP Firewall Rules)
 
 - Track connection state: if outbound traffic is allowed, return traffic is automatically allowed
-- Rules are "allow" only (AWS SG, GCP) or "allow/deny" (Azure NSG)
-- Applied per instance/NIC (not per subnet)
+- Rules are "allow" only (AWS SG) or "allow/deny" (Azure NSG, GCP firewall rules)
+- Evaluated per instance/NIC (Azure NSGs can also attach to subnets)
 - Can reference other security groups (AWS) or ASGs (Azure) as source/destination
 - Easier to manage but less granular than stateless controls
 
@@ -160,9 +160,9 @@ Use when: Enterprise-scale deployments with team isolation, billing separation, 
 ```
 Organization-level:  AWS SCPs / Azure Policy / GCP Org Policies
   |
-Network-level:       AWS Network Firewall / Azure Firewall / Cloud Armor
+Network-level:       AWS Network Firewall / Azure Firewall / GCP network firewall policies
   |
-Subnet-level:        AWS NACLs / Azure NSG on subnet / GCP Hierarchical FW
+Subnet-level:        AWS NACLs / Azure NSG on subnet (GCP has no subnet-level ACL)
   |
 Instance-level:      AWS Security Groups / Azure NSG on NIC / GCP FW Rules (tags)
   |
@@ -176,7 +176,7 @@ Application-level:   Host firewall (iptables/Windows FW) / WAF rules
 ### AWS Transit Gateway
 
 - Regional hub connecting VPCs, VPNs, and Direct Connect
-- Up to 5,000 attachments per TGW
+- Attachment and bandwidth limits are quota-bound (check current TGW quotas)
 - Route tables enable segmentation (Dev, Prod, Shared)
 - Inter-region: TGW peering (non-transitive, static routes only)
 - Pricing: per-attachment per-hour + per-GB data processed
@@ -192,9 +192,10 @@ Application-level:   Host firewall (iptables/Windows FW) / WAF rules
 ### GCP Network Connectivity Center
 
 - Hub-and-spoke model for GCP and hybrid connectivity
-- Spoke types: VPN tunnels, Interconnect VLANs, SD-WAN appliances, VPC networks
+- Spoke types: VPC and producer VPC networks, VPN tunnels, VLAN attachments, router appliances, gateways
+- Topologies: `mesh` (default), `star`, `hybrid-inspection`
 - VPC spokes enable transitive routing between VPCs via NCC hub
-- PSC propagation: Private Service Connect endpoints accessible from all spokes
+- PSC propagation (off until enabled on the hub): Private Service Connect endpoints reachable from other spokes, subject to topology
 - Export filters control route propagation between spokes
 
 ## Private Service Access Comparison
@@ -202,10 +203,10 @@ Application-level:   Host firewall (iptables/Windows FW) / WAF rules
 | Aspect | AWS PrivateLink | Azure Private Link | GCP PSC |
 |---|---|---|---|
 | **Consumer** | Interface Endpoint (ENI) | Private Endpoint (NIC) | Consumer Endpoint (forwarding rule) |
-| **Producer** | NLB-backed service | Standard LB-backed service | ILB-backed service |
+| **Producer** | NLB or GWLB service; resource and service-network endpoints need no load balancer | Standard LB-backed service | ILB-backed service |
 | **DNS** | VPC-local resolution to private IP | Private DNS Zone | Service Directory integration |
 | **Cross-account** | Yes | Yes | Yes (cross-project) |
-| **Cross-region** | Yes (since 2023) | Yes | Yes |
+| **Cross-region** | Yes (cross-Region endpoints) | Yes | Yes |
 | **For cloud services** | Gateway endpoints (S3/DDB) + Interface endpoints | Private endpoints for PaaS | PSC for Google APIs |
 | **Cost** | Per-hour + per-GB | Per-hour + per-GB | Per-hour + per-GB |
 
@@ -213,14 +214,16 @@ Application-level:   Host firewall (iptables/Windows FW) / WAF rules
 
 ### Comparison
 
-| Aspect | AWS VPC Flow Logs | Azure NSG Flow Logs | GCP VPC Flow Logs |
+| Aspect | AWS VPC Flow Logs | Azure VNet Flow Logs | GCP VPC Flow Logs |
 |---|---|---|---|
-| **Scope** | VPC, subnet, or ENI | NSG (subnet or NIC) | VPC, subnet, or VM |
+| **Scope** | VPC, subnet, or ENI | VNet, subnet, or NIC | VPC, subnet, or VM |
 | **Fields** | src/dst IP, ports, protocol, action, bytes | Similar + tuple hash | Similar + RTT samples |
-| **Destination** | CloudWatch, S3, Firehose | Storage Account, Log Analytics | Cloud Logging, BigQuery, Pub/Sub |
-| **Aggregation** | 10-min windows (default) | 1-min windows | 5-sec to 15-min configurable |
+| **Destination** | CloudWatch, S3, Firehose | Storage account; Traffic Analytics (Log Analytics) | Cloud Logging, BigQuery, Pub/Sub |
+| **Aggregation** | 10-min default, 1-min option (1 min or less on Nitro) | 1-min windows | 5-sec to 15-min configurable |
 | **Sampling** | No sampling (all flows) | No sampling | Configurable sampling rate |
 | **Cost concern** | Storage + query costs at scale | Storage + Log Analytics costs | Logging ingestion costs |
+
+Azure NSG flow logs retire on 30 September 2027 and new ones cannot be created; use VNet flow logs.
 
 ### Flow Log Use Cases
 

@@ -6,7 +6,7 @@ WireGuard implements Noise_IKpsk2_25519_ChaChaPoly_BLAKE2s:
 - **IK pattern**: Initiator's static key sent immediately; responder's key pre-known
 - 1-RTT handshake (one round-trip)
 - Key-compromise impersonation (KCI) resistance
-- Forward secrecy (session keys rotate every 180 seconds)
+- Forward secrecy (new handshake after 120 seconds; keys expire at 180)
 - Identity hiding (initiator's static key encrypted)
 - Replay resistance (timestamp + counter nonces)
 
@@ -19,7 +19,7 @@ WireGuard implements Noise_IKpsk2_25519_ChaChaPoly_BLAKE2s:
 | Hashing | BLAKE2s | General hashing, keyed MAC |
 | Hash table | SipHash24 | DoS prevention |
 | KDF | HKDF | Derive keys from DH output |
-| MAC fields | HMAC-BLAKE2s | mac1 and mac2 in handshakes |
+| MAC fields | Keyed BLAKE2s | mac1 and mac2 in handshakes |
 
 ## Handshake Flow
 
@@ -37,44 +37,39 @@ WireGuard implements Noise_IKpsk2_25519_ChaChaPoly_BLAKE2s:
 3. Derive final session keys: send_key, recv_key
 4. Zero all ephemeral keys (forward secrecy)
 
-**Data packets:** ChaCha20-Poly1305 with 64-bit counter nonces. Sliding window ~2000 for out-of-order UDP delivery.
+**Data packets:** ChaCha20-Poly1305 with 64-bit counter nonces. A sliding replay window (over 8000 counters in wireguard-go) tolerates out-of-order UDP delivery.
 
 ## DoS Protection (Cookie Mechanism)
 
 Under load, responder avoids expensive DH:
-1. Responder sends encrypted Cookie Reply (HMAC of sender IP)
-2. Initiator retries with mac2 = HMAC(cookie, message)
+1. Responder sends an encrypted Cookie Reply (cookie = keyed BLAKE2s MAC of the sender address)
+2. Initiator retries with mac2 = keyed BLAKE2s(cookie, message)
 3. Only after validation does responder perform DH
 
 ## Key Timers
 
-| Timer | Default | Description |
+| Constant | Value | Description |
 |---|---|---|
-| REKEY_AFTER_TIME | 180s | New handshake after this |
+| REKEY_AFTER_TIME | 120s | Initiate a new handshake after this |
 | REJECT_AFTER_TIME | 180s | Stop using session keys |
-| REKEY_TIMEOUT | 5s | Retry handshake with jitter |
-| KEEPALIVE_TIMEOUT | 10s | Keepalive if no data |
-| MAX_TIMER_HANDSHAKES | 90 | Give up after this many |
+| REKEY_TIMEOUT | 5s | Retry handshake (with jitter) |
+| REKEY_ATTEMPT_TIME | 90s | Give up retrying after this (18 attempts) |
+| KEEPALIVE_TIMEOUT | 10s | Passive keepalive if nothing was sent |
 
 ## Implementations
 
-| Implementation | Platform | Performance |
+| Implementation | Platform | Notes |
 |---|---|---|
-| Linux kernel module | Linux 5.6+ | Near-wire-speed (kernel space) |
-| wireguard-go | Cross-platform | ~400-600 Mbps |
-| NT kernel driver | Windows | Native Windows client |
-| Network Extension | macOS/iOS | Apple clients |
+| Linux kernel module | Linux 5.6+ | Preferred on Linux |
+| wireguard-go | Cross-platform | Userspace (Go) |
+| WireGuardNT / WireGuard for Windows | Windows | Kernel driver with official client |
+| Apple and Android apps | macOS/iOS, Android | Official clients |
 | BoringTun | Cross-platform (Rust) | Cloudflare userspace |
 
-## Performance Benchmarks
+## Performance
 
-| Protocol | Throughput | Connection Time |
-|---|---|---|
-| WireGuard (kernel) | ~940 Mbps - 8+ Gbps | <100ms |
-| WireGuard (userspace) | ~400-600 Mbps | <100ms |
-| OpenVPN (UDP) | ~480 Mbps | ~300ms |
-| IPsec/IKEv2 | ~900 Mbps+ | ~200ms |
-| Tailscale (userspace WG) | ~300-500 Mbps | ~200ms |
+- Kernel implementations are generally faster than userspace ones.
+- Throughput depends on CPU, NIC, MTU and offloads. Measure with `iperf3` on the target hardware; do not quote generic figures.
 
 ## Container Deployment
 

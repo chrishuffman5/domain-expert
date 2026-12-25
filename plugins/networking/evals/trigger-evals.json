@@ -244,7 +244,7 @@
     {
       "id": "opnsense-pos",
       "skill": "opnsense",
-      "prompt": "We're running OPNsense and need help with HardenedBSD -- can you walk me through it?",
+      "prompt": "We're running OPNsense and need help with a CARP HA pair -- can you walk me through it?",
       "should_trigger": true
     },
     {

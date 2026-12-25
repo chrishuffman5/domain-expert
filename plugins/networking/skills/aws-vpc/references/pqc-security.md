@@ -47,7 +47,7 @@ aws ec2 modify-vpn-tunnel-options --vpn-connection-id vpn-0123 \
     "Phase2DHGroupNumbers":[{"Value":20}]}'
 ```
 
-Value spellings (`AES256-GCM-16`, `SHA2-384`, `ikev2`, DH group numbers) match the AWS tunnel-options page (fetched 2026-12-05); the JSON field names for the RFC 9370 additional key-exchange rounds were not shown there, so take them from `aws ec2 modify-vpn-tunnel-options help` on a current CLI. Then add a phase 1 and phase 2 additional key-exchange round permitting 36 or 37 (start `optional` if the gateway's RFC 9370 support is unproven). AWS endpoints evaluate proposals starting from the lowest configured value, whatever order the customer gateway sends. Restrict the list rather than relying on preference order.
+Value spellings (`AES256-GCM-16`, `SHA2-384`, `ikev2`, DH group numbers) match the AWS tunnel-options page (fetched 2026-12-05); the EC2 API fields for the RFC 9370 additional key-exchange rounds are `Phase1AdditionalKeyExchanges` and `Phase2AdditionalKeyExchanges` (nested syntax: `aws ec2 modify-vpn-tunnel-options help`). Then add a phase 1 and phase 2 additional key-exchange round permitting 36 or 37 (start `optional` if the gateway's RFC 9370 support is unproven). AWS endpoints evaluate proposals starting from the lowest configured value, whatever order the customer gateway sends. Restrict the list rather than relying on preference order.
 
 ### Getting PQ protection on hybrid links now
 
@@ -87,7 +87,7 @@ openssl s_client -groups X25519MLKEM768 -tls1_3 \
 
 ## Gaps and roadmap
 
-- Site-to-Site VPN: ML-KEM via RFC 9370 is documented (2026-11-19); RFC 8784 PPK is not. API field names for the additional rounds not confirmed in the pages read.
+- Site-to-Site VPN: ML-KEM via RFC 9370 is documented (2026-11-19); RFC 8784 PPK is not. The EC2 API fields are `Phase1AdditionalKeyExchanges` and `Phase2AdditionalKeyExchanges`.
 - Client VPN: PQ status not documented. [UNVERIFIED]
 - AWS backbone and inter-region encryption key establishment: not publicly documented. [UNVERIFIED]
 - Network Firewall TLS inspection PQ groups: not documented. [UNVERIFIED]

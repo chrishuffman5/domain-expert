@@ -21,7 +21,7 @@
 
 ## Post-quantum status
 
-- No PQC feature found in the 17.x releases this skill covers; the 17.18 FIPS/CC chapter does not mention PQC.
+- IOS XE 26.2.1 moves the web server to TLS 1.3, enabling PQC algorithms such as ML-KEM. No PQC feature found in 17.x; the 17.18 FIPS/CC chapter does not mention PQC.
 - Cisco's Quantum-Safe roadmap (updated Nov 4, 2026) lists wireless IOS XE IPsec/MACsec/SSH/TLS by December 2026 and over-the-air PQC via "security profiles 16 and 18" in early January 2027; release and commands are [UNVERIFIED].
 - WPA3-SAE is not quantum-safe; EAP-TLS PQ depends on ISE/ClearPass and supplicants. Windows SChannel ML-KEM groups are off by default (see the os plugin's `windows-client` skill). Details: `pqc-security.md`.
 
@@ -39,6 +39,7 @@
 
 ## Sources
 
+- https://www.cisco.com/c/en/us/td/docs/wireless/controller/9800/26-2/release-notes/rn-26-2-x-9800.html
 - https://www.cisco.com/c/en/us/td/docs/wireless/controller/9800/17-18/config-guide/b_wl_17_18_cg/m-fips.html (fetched 2026-12-05)
 - https://www.cisco.com/c/en/us/products/collateral/wireless/catalyst-9800-series-wireless-controllers/guide-c07-743627.html (fetched 2026-12-05)
 - https://www.cisco.com/c/en/us/td/docs/wireless/controller/9800/17-14/config-guide/b_wl_17_14_cg/m_data_dtls.pdf (fetched 2026-12-05)

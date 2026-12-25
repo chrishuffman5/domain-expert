@@ -30,7 +30,7 @@ Start with strict profiles, then add exceptions for false-positive threat IDs.
 ### Rule Shadowing Detection
 - `test security-policy-match` to verify which rule matches
 - Panorama Policy Optimizer: identifies unused rules, unused App-IDs, shadow rules
-- Rule hit counts: `show running security-policy` -- zero-hit rules need review
+- Rule hit counts: check the security policy rule usage (hit count) columns in the web UI; zero-hit rules need review
 
 ## NAT Design
 
@@ -98,7 +98,7 @@ For internal users accessing internal servers via public IP: requires DNAT + SNA
 4. Verify licenses are valid
 5. Check disk space: `show system disk-space`
 6. Check Panorama version compatibility (Panorama >= firewall version)
-7. Validate upgrade path via official matrix
+7. Validate the upgrade path against the official matrix (skip-version upgrades exist from 10.1 onward; limit how many releases you skip and check every hop)
 
 ### Upgrade Order
 1. Panorama first
@@ -113,23 +113,17 @@ For internal users accessing internal servers via public IP: requires DNAT + SNA
 
 ## IronSkillet
 
-Open-source Day-One best practice configuration from Palo Alto Networks:
+Open-source Day One configuration templates from Palo Alto Networks:
 - Strict security profiles (AV, Anti-Spyware with DNS sinkhole, Vuln Protection strict, URL Filtering, WildFire Analysis, File Blocking)
 - Profile groups: outbound, inbound, internal
 - Log forwarding profiles, interface management profiles, zone protection profiles
 - Device hardening: NTP, DNS, password complexity, session timeouts
 
-### Applying IronSkillet
-1. Clone: `git clone https://github.com/PaloAltoNetworks/iron-skillet`
-2. Edit variables file for your environment
-3. Push via Panhandler (web UI) or SLI CLI
-4. Review and commit
+The repository's version branches stop at `panos_v10.2`. On 11.x and 12.x, treat it as a reference and validate every setting against current vendor best practices; do not load it unreviewed.
 
 ## BPA (Best Practice Assessment)
-- Available through Expedition migration/optimization tool
-- Evaluates: device config, security policy, threat prevention, decryption, User-ID/App-ID adoption
-- Scores compared against industry averages
-- Aligned with Palo Alto Best Practices documentation and CIS Benchmark for PAN-OS
+- Run it from Strata Cloud Manager (including on-demand BPA reports)
+- Evaluates device configuration, security policy, threat prevention, decryption and User-ID/App-ID adoption against Palo Alto Networks best practices
 
 ## Log Management
 

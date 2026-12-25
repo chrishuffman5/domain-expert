@@ -66,7 +66,9 @@ all:
 # inventory/netbox.yml
 plugin: netbox.netbox.nb_inventory
 api_endpoint: https://netbox.example.com
-token: "{{ lookup('env', 'NETBOX_TOKEN') }}"
+token:
+  type: Bearer               # NetBox v2 token
+  value: "{{ lookup('env', 'NETBOX_TOKEN') }}"
 config_context: true
 group_by:
   - device_roles
@@ -75,9 +77,9 @@ group_by:
 query_filters:
   - status: active
   - has_primary_ip: true
-compose:
-  ansible_host: primary_ip4.address | ansible.utils.ipaddr('address')
 ```
+
+The plugin sets `ansible_host` from the primary IP. Map each platform group to `ansible_network_os` in `group_vars/`.
 
 Run: `ansible-inventory -i inventory/netbox.yml --list`
 
@@ -243,22 +245,23 @@ export ANSIBLE_VAULT_PASSWORD_FILE=/secrets/vault-pass.txt
         dest: "{{ gateway_ip }}"
         count: 5
       register: ping_result
-      failed_when: ping_result.packet_loss | int > 20
+      failed_when: ping_result.packet_loss | regex_replace('%', '') | int > 20
+
+    - name: Save running config only after verification
+      cisco.ios.ios_config:
+        save_when: modified
 
   rescue:
-    - name: Restore config from backup
+    - name: Re-apply lines from the backup (merge only; added config is not removed)
       cisco.ios.ios_config:
         src: "{{ backup_result.backup_path }}"
 
     - name: Alert on failure
       debug:
-        msg: "VLAN deployment failed on {{ inventory_hostname }}. Config restored."
-
-  always:
-    - name: Save running config
-      cisco.ios.ios_config:
-        save_when: modified
+        msg: "VLAN deployment failed on {{ inventory_hostname }}. Check the running config."
 ```
+
+Re-pushing a backup is not a rollback. Where a true revert is required, use the platform's native facility (IOS `configure replace`, a Junos `rollback`, EOS config sessions) or `state: replaced`/`overridden` with the previous data.
 
 ### Retry Logic
 ```yaml
@@ -349,7 +352,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - name: Install dependencies
-        run: pip install ansible ansible-lint
+        run: pip install ansible ansible-lint ansible-pylibssh
       - name: Install collections
         run: ansible-galaxy collection install -r requirements.yml
       - name: Lint
@@ -373,21 +376,23 @@ jobs:
 
 ### Requirements File
 ```yaml
-# requirements.yml
+# requirements.yml  (pin to the major versions you have tested)
 collections:
   - name: cisco.ios
-    version: ">=7.0.0"
+    version: ">=12.0.0,<13.0.0"
   - name: cisco.nxos
-    version: ">=6.0.0"
+    version: ">=14.0.0,<15.0.0"
   - name: arista.eos
-    version: ">=9.0.0"
+    version: ">=12.0.0,<13.0.0"
   - name: ansible.netcommon
-    version: ">=6.0.0"
+    version: ">=8.8.0,<9.0.0"
   - name: ansible.utils
-    version: ">=4.0.0"
+    version: ">=6.0.0,<7.0.0"
   - name: netbox.netbox
-    version: ">=3.18.0"
+    version: ">=3.24.0,<4.0.0"
 ```
+
+cisco.ios 12.0.0 removes `bmp.server` in the BGP modules (use `bmp.servers`). The Ansible 15.1.0 package bundles cisco.ios 11.7.1 and cisco.nxos 13.0.0, so these pins install newer majors than the package does. Install `ansible-pylibssh` (1.4.0+) on the controller.
 
 Pin collection versions to prevent unexpected breaking changes in CI/CD pipelines.
 

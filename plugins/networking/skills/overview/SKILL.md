@@ -89,15 +89,15 @@ This skill routes across all networking technologies and disciplines, covering n
 | Cisco IOS-XE, Catalyst, ISR, ASR, SD-Access | the `cisco-ios-xe` skill |
 | Cisco NX-OS, Nexus, VXLAN/EVPN data center | the `cisco-nxos` skill |
 | Arista EOS, eAPI, CloudVision | the `arista-eos` skill |
-| Juniper Junos, MX, QFX, EX, SRX, Apstra | the `juniper-junos` skill |
+| Juniper Junos, MX, QFX, EX, SRX, Apstra Data Center Director | the `juniper-junos` skill |
 | Cisco Meraki, Dashboard, AutoVPN | the `meraki` skill |
 | Aruba AOS-CX, CX switches, NAE | the `aruba-aoscx` skill |
 | **Firewall / NGFW** | |
 | Palo Alto PAN-OS, App-ID, Panorama | the `panos` skill |
 | Fortinet FortiOS, FortiGate, Security Fabric | the `fortios` skill |
 | Cisco FTD, Secure Firewall, Snort 3, FMC | the `cisco-ftd` skill |
-| Cisco ASA, ASDM, legacy firewall | the `cisco-asa` skill |
-| Check Point, SmartConsole, Quantum | the `checkpoint` skill |
+| Cisco ASA, ASDM | the `cisco-asa` skill |
+| Check Point Firewall, SmartConsole, Gaia | the `checkpoint` skill |
 | Sophos Firewall, XGS, Xstream | the `sophos-firewall` skill |
 | pfSense, pfBlockerNG | the `pfsense` skill |
 | OPNsense, Zenarmor | the `opnsense` skill |
@@ -120,16 +120,41 @@ This skill routes across all networking technologies and disciplines, covering n
 | F5 BIG-IP, iRules, LTM | the `f5-bigip` skill |
 | NGINX, reverse proxy, Plus | the `nginx` skill |
 | HAProxy | the `haproxy` skill |
+| NetScaler ADC, Citrix Gateway | the `netscaler` skill |
+| Envoy, xDS, Envoy Gateway | the `envoy` skill |
+| Caddy, Caddyfile | the `caddy` skill |
+| AWS ALB, NLB, GWLB | the `aws-lb` skill |
+| Azure Application Gateway, WAF v2 | the `azure-appgw` skill |
 | **SD-WAN** | |
 | Cisco Catalyst SD-WAN | the `cisco-sdwan` skill |
 | Fortinet SD-WAN | the `fortinet-sdwan` skill |
 | **Wireless** | |
 | Cisco Wireless, Catalyst 9800 WLC | the `cisco-wireless` skill |
 | Aruba Wireless, AOS, Central | the `aruba-wireless` skill |
-| Juniper Mist, Marvis AI | the `juniper-mist` skill |
+| HPE Mist Networking (Juniper Mist), Marvis AI | the `juniper-mist` skill |
+| **DC Fabric** | |
+| Cisco ACI, APIC | the `cisco-aci` skill |
+| VMware NSX, distributed firewall | the `vmware-nsx` skill |
+| SONiC | the `sonic` skill |
+| DENT | the `dent` skill |
+| **Cloud Networking** | |
+| AWS VPC, Transit Gateway | the `aws-vpc` skill |
+| Azure VNet, Virtual WAN | the `azure-vnet` skill |
+| Google Cloud VPC, Cloud Interconnect | the `gcp-vpc` skill |
+| **IPAM / DDI** | |
+| Infoblox NIOS, Universal DDI | the `infoblox` skill |
+| EfficientIP SOLIDserver | the `efficientip` skill |
 | **Network Automation** | |
-| Ansible Network, Terraform Network | the `network-automation` skill |
+| Ansible for network devices | the `ansible-network` skill |
+| Terraform for network devices | the `terraform-network` skill |
 | NetBox, IPAM/DCIM | the `netbox` skill |
+| Containerlab, network labs | the `containerlab` skill |
+| **Network Monitoring** | |
+| PRTG | the `prtg` skill |
+| SolarWinds NPM | the `solarwinds-npm` skill |
+| LibreNMS | the `librenms` skill |
+| ThousandEyes | the `thousandeyes` skill |
+| Kentik | the `kentik` skill |
 
 ## Troubleshooting Methodology
 
@@ -154,7 +179,7 @@ This is a cross-vendor routing skill: it has no single vendor. Cite each product
 
 ## Post-Quantum Cryptography (PQC)
 
-As of 2026-12, post-quantum support in networking is uneven: hybrid ML-KEM TLS is shipping in proxies, load balancers and CDNs (OpenSSL 3.5+, cloud L7 edges), IPsec PQ key exchange (RFC 9370 ML-KEM, RFC 8784 PPK) is on some firewalls and routers, SSH hybrid KEX needs OpenSSH 10-class implementations on both ends, and most device management planes and managed cloud VPNs are still classical.
+As of 2026-12, post-quantum support in networking is uneven: hybrid ML-KEM TLS is shipping in proxies, load balancers and CDNs (OpenSSL 3.5+, cloud L7 edges), IPsec PQ key exchange (RFC 9370 ML-KEM, RFC 8784 PPK) is on some firewalls and routers, SSH hybrid KEX needs OpenSSH 10-class implementations on both ends, and most device management planes are still classical. AWS Site-to-Site VPN offers ML-KEM; check other managed cloud VPNs before assuming it.
 
 - **Always fix key exchange before signatures.** Recorded VPN, TLS and SSH traffic is harvest-now-decrypt-later exposed today, while forged certificates need a working quantum computer. Long-lived roots and firmware signing are the exception.
 - **Always choose hybrid (classical + ML-KEM), never PQ-only**, and verify on the wire that both ends negotiate it; most stacks fall back silently.

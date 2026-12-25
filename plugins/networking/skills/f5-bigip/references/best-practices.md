@@ -181,7 +181,7 @@ create ltm monitor http MONITOR_APP_HTTP {
 2. Upload new software image to both devices
 3. Install and reboot standby device first
 4. Verify standby is healthy on new version
-5. Force failover to newly upgraded device
+5. Force failover to the newly upgraded device (run `tmsh run sys failover standby` on the active unit)
 6. Install and reboot the now-standby (formerly active) device
 7. Verify both devices healthy and in sync
 8. Optional: fail back to original active device

@@ -25,7 +25,7 @@ Wi-Fi 6E uses identical 802.11ax PHY/MAC technology but operates in the 6 GHz ba
 - 14 non-overlapping 80 MHz channels, 7 non-overlapping 160 MHz channels
 - No legacy clients -- only 802.11ax and newer devices operate on 6 GHz
 - No DFS requirements -- no radar coexistence needed on 6 GHz
-- WPA3 mandatory -- no WPA2 permitted in 6 GHz band
+- WPA3 or OWE mandatory -- no WPA2 permitted in 6 GHz band
 
 **6 GHz Regulatory Modes:**
 - **Low Power Indoor (LPI)**: Default mode for indoor APs. Lower transmit power. No AFC required.
@@ -47,14 +47,16 @@ Wi-Fi 6E uses identical 802.11ax PHY/MAC technology but operates in the 6 GHz ba
 
 - **4096-QAM (12-bit)**: 20% throughput improvement over 1024-QAM. Requires SNR > 40 dB -- only practical at very short range with line-of-sight.
 
-- **16x16 MU-MIMO**: Doubled from Wi-Fi 6's 8x8. In practice, most enterprise APs will implement 4x4 or 8x8 per radio.
+- **Spatial streams**: enterprise APs typically implement 2x2 or 4x4 per radio; check each model's data sheet.
 
 - **Multi-Resource Unit (MRU)**: Enhancement to OFDMA allowing a single client to be allocated non-contiguous resource units within a channel. Improves spectral efficiency when some RUs are blocked by incumbents or interference (preamble puncturing).
 
 - **Preamble Puncturing**: Allows a wide channel (160 or 320 MHz) to continue operating even if a portion of the channel is occupied by interference or an incumbent. The punctured sub-channel is excluded while the rest continues. Critical for 320 MHz operation where finding completely clean 320 MHz blocks is difficult.
 
+**Wi-Fi 8 (802.11bn, Ultra High Reliability):** still a draft amendment; final approval is projected for 2028. Do not plan procurement around it.
+
 **Wi-Fi 7 Security Requirements:**
-- WPA3-Enterprise: mandatory for enterprise deployments
+- WPA3-Enterprise for enterprise 802.1X WLANs; OWE for open access, with PMF required
 - WPA3-Personal: SAE with Extended Key (SAE-EXT-KEY) using GCMP-256
 - WPA2 not permitted in Wi-Fi 7 certified deployments
 - Transition mode (WPA2+WPA3 mixed) not available on Wi-Fi 7 SSIDs
@@ -92,8 +94,8 @@ Rules:
 **Channel Width Guidance:**
 - 20 MHz: Maximum channel reuse; best for very high-density
 - 40 MHz: Good balance for most enterprise deployments
-- 80 MHz: Higher throughput per client; fewer non-overlapping channels (5 channels in UNII-1/3)
-- 160 MHz: Only 2 non-overlapping channels without DFS; use selectively for specific high-bandwidth SSIDs
+- 80 MHz: Higher throughput per client; few channels (only 36-48 and 149-161 avoid DFS)
+- 160 MHz: the 36-64 and 100-128 blocks both include DFS channels; use selectively
 
 ### 6 GHz Band (5.925-7.125 GHz)
 
@@ -184,7 +186,7 @@ AP can suggest or direct clients to roam:
 
 ### OKC (Opportunistic Key Caching)
 A vendor-specific fast roaming mechanism (predates 802.11r):
-- Client caches the PMK-R0 and derives PMK-R1 for new APs in the same mobility domain
+- Reuses the PMK cached from the initial 802.1X authentication at other APs that share it
 - Avoids full 802.1X reauthentication during roam
 - Widely supported by Cisco, Aruba, and most enterprise platforms
 - Functions as a fallback when 802.11r is not supported by the client
@@ -225,7 +227,7 @@ Allows WPA2 and WPA3 clients on the same SSID:
 - SSID advertises both WPA2-PSK and WPA3-SAE (or WPA2-Enterprise and WPA3-Enterprise)
 - Legacy clients connect with WPA2; capable clients use WPA3
 - Security trade-off: WPA2 clients remain vulnerable to offline dictionary attacks
-- **Not available on 6 GHz** -- 6 GHz SSIDs are WPA3-only
+- **Not available on 6 GHz** -- 6 GHz SSIDs are WPA3 or OWE only
 
 ### PMF (Protected Management Frames / 802.11w)
 - **Required** for WPA3 (both Personal and Enterprise)

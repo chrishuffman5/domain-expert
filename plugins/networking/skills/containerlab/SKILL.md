@@ -6,17 +6,25 @@ license: MIT
 
 # Containerlab
 
-This skill covers Containerlab (v0.73+), the open-source container-based network lab orchestration tool. Areas of expertise include:
+This skill covers Containerlab, the open-source container-based network lab orchestration tool.
+
+**Current release (as of December 2026): containerlab 0.83.0** (2026-11-06). Recent changes that break or change older topologies:
+- 0.81 removed the node `extras` field; its keys now sit directly on the node (for example FRR `daemons`, cEOS `copy-to-flash`), and `CLAB_*` node environment variables were replaced by kind-specific config keys.
+- 0.83 deprecated the per-node `runtime` key (use `--runtime` or `CLAB_RUNTIME`), added `containerlab capture` and `logs`, and requires clabernetes 0.11+ for the `c9s` runtime.
+- The `clab config` command and the Ignite runtime have been removed.
+- VM kinds take `QEMU_SMP` and `QEMU_MEMORY` for CPU and memory overrides, replacing `VCPU` and `RAM`.
+
+Areas of expertise include:
 
 - Topology YAML files (.clab.yml): Node definitions, kinds, links, startup configuration
 - Lab lifecycle: deploy, inspect, destroy, graph, save
-- Supported NOS kinds: Nokia SR Linux, Arista cEOS, Cisco XRd, SONiC VS/VM, Juniper cRPD/vMX, FRR, Linux
-- vrnetlab: VM-based network nodes (vMX, XRv9K, CSR1000v) running inside containers
+- Supported NOS kinds: Nokia SR Linux and SR-SIM, Arista cEOS/vEOS, Cisco XRd/IOL/n9kv, SONiC VS/VM, Juniper cRPD/vJunos, MikroTik CHR, FRR, Linux
+- vrnetlab: VM-based network nodes (built with the srl-labs/vrnetlab fork) running inside containers
 - Link types: point-to-point, bridge, macvlan, host interface attachment
-- Graph visualization: HTML, draw.io, Mermaid, Graphviz DOT output
+- Graph visualization: interactive HTML, draw.io, Mermaid, Graphviz DOT output
 - CI/CD integration: GitHub Actions, GitLab CI, automated network testing
-- VS Code extension: IDE integration for topology management
-- WSL2 and macOS support: Cross-platform lab environments
+- GUI: VS Code extension, desktop and web apps (containerlab.app)
+- Linux hosts, WSL2 on Windows, and a Linux VM or devcontainer on macOS
 
 ## How to Approach Tasks
 
@@ -28,7 +36,7 @@ This skill covers Containerlab (v0.73+), the open-source container-based network
    - **Troubleshooting** -- Container issues, link problems, image availability
    - **Visualization** -- Graph command output options
 
-2. **Gather context** -- Target NOS platforms, number of nodes, link topology (leaf-spine, ring, full-mesh), available container images, host platform (Linux, WSL2, macOS)
+2. **Gather context** -- Target NOS platforms, number of nodes, link topology (leaf-spine, ring, full-mesh), available container images, host platform (Linux, WSL2, macOS VM)
 
 3. **Analyze** -- Consider container image licensing (cEOS requires Arista download, XRd requires Cisco entitlement), host resource requirements (CPU, memory per node), and topology complexity.
 
@@ -52,18 +60,20 @@ topology:
       kind: nokia_srlinux
       image: ghcr.io/nokia/srlinux:latest
     leaf1:
-      kind: ceos
-      image: ceos:4.32.0F
+      kind: arista_ceos
+      image: ceos:4.32.0F     # use the tag you imported
     leaf2:
-      kind: ceos
+      kind: arista_ceos
       image: ceos:4.32.0F
 
   links:
-    - endpoints: ["spine1:e1-1", "leaf1:et1"]
-    - endpoints: ["spine1:e1-2", "leaf2:et1"]
-    - endpoints: ["spine2:e1-1", "leaf1:et2"]
-    - endpoints: ["spine2:e1-2", "leaf2:et2"]
+    - endpoints: ["spine1:e1-1", "leaf1:eth1"]
+    - endpoints: ["spine1:e1-2", "leaf2:eth1"]
+    - endpoints: ["spine2:e1-1", "leaf1:eth2"]
+    - endpoints: ["spine2:e1-2", "leaf2:eth2"]
 ```
+
+cEOS data ports are `eth1+` (mapped to `Ethernet1+`). Use `etN` names only with the `INTFTYPE: et` environment variable.
 
 ### Advanced Features
 
@@ -77,7 +87,7 @@ topology:
 
   kinds:
     nokia_srlinux:
-      type: ixrd2l
+      type: ixr-d2l
     linux:
       image: alpine:latest
 
@@ -120,18 +130,20 @@ topology:
 | Kind | NOS | Image Source | License |
 |---|---|---|---|
 | `nokia_srlinux` | Nokia SR Linux | ghcr.io/nokia/srlinux | Free (community) |
-| `ceos` | Arista cEOS | Arista download portal | Requires Arista account |
-| `xrd` | Cisco XRd | Cisco software download | Requires entitlement |
+| `arista_ceos` | Arista cEOS | Arista download portal | Requires Arista account |
+| `cisco_xrd` | Cisco XRd | Cisco software download | Requires entitlement |
 | `linux` | Any Linux/FRR | Docker Hub / any registry | Varies |
 | `sonic-vs` | SONiC Virtual Switch | docker-sonic-vs image | Open source |
 | `sonic-vm` | SONiC VM (vrnetlab) | SONiC .img via vrnetlab | Open source |
 | `juniper_crpd` | Juniper cRPD | Juniper download | Requires license |
-| `vr-vmx` | Juniper vMX | VM via vrnetlab | Requires license |
-| `vr-xrv9k` | Cisco XRv9K | VM via vrnetlab | Requires license |
-| `vr-csr` | Cisco CSR1000v | VM via vrnetlab | Requires license |
+| `juniper_vmx` | Juniper vMX | VM via vrnetlab | Requires license |
+| `cisco_xrv9k` | Cisco XRv9k | VM via vrnetlab | Requires license |
+| `cisco_csr1000v` | Cisco CSR1000v | VM via vrnetlab | Requires license |
 | `dell_sonic` | Dell Enterprise SONiC | Dell image | Requires agreement |
 | `ovs-bridge` | Open vSwitch | openvswitch image | Open source |
 | `bridge` | Linux bridge | Kernel bridge | N/A |
+
+Short forms such as `ceos`, `xrd`, `crpd` and `vr-vmx` remain accepted aliases. Many more kinds exist (`cisco_iol`, `cisco_n9kv`, `juniper_vjunosrouter`, `nokia_srsim`, `mikrotik_chr`, `ale_vaos`, ...); check https://containerlab.dev/manual/kinds/ before naming one.
 
 ### vrnetlab
 
@@ -140,7 +152,7 @@ vrnetlab wraps traditional VM-based network images in containers:
 - VM runs inside a Docker container with a lightweight wrapper
 - Provides SSH access on standard ports
 - Significantly heavier than native container images (2-8 GB RAM per node)
-- Required for NOS platforms without native container support (vMX, XRv9K, CSR)
+- Required for NOS platforms without native container support (vMX, XRv9k, CSR1000v)
 
 ## Lab Lifecycle Commands
 
@@ -157,7 +169,7 @@ sudo clab inspect -a
 # Inspect specific lab
 sudo clab inspect -t topology.clab.yml
 
-# Connect to a node via SSH
+# Connect to a node via SSH (user depends on the kind: admin on SR Linux/cEOS, clab on XRd)
 ssh admin@clab-<lab-name>-<node-name>
 
 # Connect via docker exec
@@ -169,23 +181,26 @@ sudo clab save -t topology.clab.yml
 # Destroy lab (remove containers and links)
 sudo clab destroy -t topology.clab.yml
 
-# Destroy all labs
-sudo clab destroy -a
+# Destroy all labs (prompts unless --yes)
+sudo clab destroy --all
 
 # Generate topology graph
 sudo clab graph -t topology.clab.yml
+
+# Capture packets on a lab link (0.83+)
+sudo clab capture -t topology.clab.yml --target leaf1:eth1 --duration 30s -w leaf1.pcapng
 ```
 
 ## Graph Visualization
 
-`clab graph` generates topology diagrams in multiple formats:
+`clab graph` generates topology diagrams in multiple formats. The default HTML server listens on `:50080` on all interfaces with no authentication; use `--srv 127.0.0.1:50080` on shared hosts.
 
 | Format | Command | Output |
 |---|---|---|
 | **HTML** (interactive) | `clab graph -t topo.clab.yml` | Browser-based interactive diagram |
-| **draw.io** | `clab graph -t topo.clab.yml -o draw.io` | draw.io/diagrams.net format |
-| **Mermaid** | `clab graph -t topo.clab.yml -o mermaid` | Mermaid markdown diagram |
-| **Graphviz** | `clab graph -t topo.clab.yml -o dot` | DOT format for Graphviz |
+| **draw.io** | `clab graph -t topo.clab.yml --drawio` | draw.io/diagrams.net format |
+| **Mermaid** | `clab graph -t topo.clab.yml --mermaid` | Mermaid markdown diagram |
+| **Graphviz** | `clab graph -t topo.clab.yml --dot` | DOT format for Graphviz |
 
 ## CI/CD Integration
 
@@ -222,18 +237,17 @@ jobs:
 
 ### GitLab CI
 
+Run lab jobs on a self-managed runner with the shell executor on a Linux host that already has Docker and containerlab. Containerlab creates network namespaces and links on the host, so a generic Docker-in-Docker job is not a safe default.
+
 ```yaml
 network-test:
-  image: docker:latest
-  services:
-    - docker:dind
+  tags: [clab]
   script:
-    - bash -c "$(curl -sL https://get.containerlab.dev)"
-    - clab deploy -t tests/topology.clab.yml
+    - clab deploy -t tests/topology.clab.yml --reconfigure
     - sleep 30
     - python -m pytest tests/test_network.py -v
   after_script:
-    - clab destroy -t tests/topology.clab.yml
+    - clab destroy -t tests/topology.clab.yml --cleanup
 ```
 
 ### Testing Patterns
@@ -253,7 +267,9 @@ network-test:
 | linux/FRR | 256-512 MB | 0.5 vCPU | 100 MB |
 | sonic-vs | 2-4 GB | 2 vCPU | 1 GB |
 | vr-vmx (vrnetlab) | 4-8 GB | 4 vCPU | 2 GB |
-| vr-xrv9k (vrnetlab) | 8-16 GB | 4 vCPU | 4 GB |
+| vr-xrv9k (vrnetlab) | 16 GB (default; 14 GB minimum) | 2 vCPU (default) | 4 GB |
+
+Figures are planning estimates; check each kind page and override VM resources with `QEMU_SMP`/`QEMU_MEMORY`.
 
 **Rule of thumb**: A 16-core, 64 GB RAM server can run a 4-spine, 8-leaf fabric with native container images. vrnetlab nodes require significantly more resources.
 
@@ -263,15 +279,15 @@ network-test:
 
 2. **Insufficient host resources** -- vrnetlab nodes (vMX, XRv9K) consume 4-16 GB RAM each. Plan host capacity before building large topologies.
 
-3. **Interface naming mismatch** -- Each NOS kind uses different interface naming conventions (e1-1 for SR Linux, et1 for cEOS, Ethernet0 for SONiC). Check kind documentation for correct naming.
+3. **Interface naming mismatch** -- Each NOS kind uses different interface naming conventions (`e1-1` for SR Linux, `eth1` for cEOS and for `sonic-vs`, where `eth1` is `Ethernet0`). Check kind documentation for correct naming.
 
 4. **Convergence timing in CI/CD** -- BGP convergence takes 30-90 seconds after deploy. Add adequate wait time or poll for convergence before running tests.
 
-5. **Running without sudo** -- Containerlab requires root privileges for network namespace manipulation. Use `sudo clab` or configure rootless Docker.
+5. **Privileges** -- Containerlab needs root. Package installs make it a SUID binary usable without `sudo` by members of the `clab_admins` group; treat membership of that group as root-equivalent access.
 
 6. **WSL2 networking** -- WSL2 uses a NAT bridge. Container management IPs are accessible from WSL but may not be reachable from the Windows host without port forwarding.
 
-7. **Not saving configs** -- `clab destroy` removes all container state. Use `clab save` or startup-config files to preserve configuration across lab restarts.
+7. **Not saving configs** -- `clab destroy` removes the containers. Run `clab save` first; saved configs stay in the lab directory unless you add `--cleanup`.
 
 ## Official Vendor Sources
 Cite and fetch only these domains for containerlab; anything else needs owner vetting.

@@ -28,7 +28,7 @@ Each NSX Manager node runs all three roles simultaneously:
 
 - NSX Manager uses self-signed certificates by default
 - Replace with CA-signed certificates for production (recommended)
-- NSX 4.2.1+: Auto-renewal of internal platform certificates
+- Later 4.2.x releases auto-renew internal platform certificates
 - Certificate replacement via API: `PUT /api/v1/node/services/http?action=apply_certificate`
 
 ## Transport Node Lifecycle
@@ -38,7 +38,7 @@ Each NSX Manager node runs all three roles simultaneously:
 1. NSX VIB installation on ESXi host (via vCenter cluster-level preparation or manual)
 2. Transport Zone association (overlay and/or VLAN)
 3. TEP IP assignment (IP pool or DHCP)
-4. N-VDS or VDS migration (VDS is current standard for NSX 4.x)
+4. N-VDS or VDS migration (VDS is the standard for NSX 4.x and later)
 5. Transport node state transitions: `NOT_PREPARED -> IN_PROGRESS -> SUCCESS`
 
 ### TEP (Tunnel Endpoint)
@@ -47,7 +47,7 @@ Each NSX Manager node runs all three roles simultaneously:
 - TEP used for Geneve encapsulation between hosts
 - TEP IP must be routable between all hosts in the same transport zone
 - Best practice: dedicated VLAN and subnet for TEP traffic
-- MTU on TEP VLAN: 9000+ (Geneve adds ~54 bytes overhead)
+- MTU on TEP VLAN: guest MTU plus Geneve overhead at minimum; jumbo frames recommended
 
 ### TEP Communication
 
@@ -83,7 +83,7 @@ Edge nodes provide centralized services that cannot run distributed:
 
 ### Edge Cluster
 
-- Group of 2-8 Edge nodes for HA and load distribution
+- Group of Edge nodes (at least two for HA) for load distribution
 - T0 and T1 Service Routers placed on Edge cluster members
 - T0 Active-Active: ECMP across all Edge nodes in the cluster
 - T0 Active-Standby: Primary on one Edge, standby on another with BFD failover
@@ -115,15 +115,14 @@ When a VM sends a packet, the DFW processes it in this order:
 DFW is stateful:
 - First packet creates a connection tracking entry
 - Subsequent packets in the same flow are fast-pathed (no rule re-evaluation)
-- Connection table size per host: ~2 million entries (varies by host memory)
+- Connection table size per host depends on release and host memory
 - Idle timeout: configurable per service (default TCP: 3600s, UDP: 120s)
 
 ### DFW Performance
 
-- DFW throughput scales linearly with host count (each host processes its own traffic)
-- Per-host throughput: ~100 Gbps for DFW-only (no IDS/IPS)
-- With Turbo mode (SCRX) in NSX 4.x: deterministic resource allocation for higher sustained throughput
-- IDS/IPS reduces throughput by ~40-50% depending on signature count
+- DFW capacity scales with host count (each host processes its own traffic)
+- Turbo (SCRX) mode raises throughput at the cost of host CPU
+- IDS/IPS lowers throughput; size from the published configuration maximums and testing, not rules of thumb
 
 ## T0/T1 Data Path Details
 
@@ -142,7 +141,7 @@ SR runs on Edge nodes for services that require centralization:
 - VPN (IPsec, L2VPN)
 - Gateway Firewall
 - DHCP server
-- Load balancing (legacy; replaced by NSX ALB)
+- Load balancing (deprecated built-in load balancer; use Avi Load Balancer)
 - DNS forwarding
 
 ### T0-to-Physical Peering
@@ -208,6 +207,8 @@ Federation supports location-aware policy:
 
 ## NSX Intelligence
 
+On NSX 4.x. Its platform, NSX Application Platform, reached end of life in May 2026; move to Security Services Platform.
+
 ### Flow Visualization
 
 - Collects NetFlow-like data from all host transport nodes
@@ -221,10 +222,3 @@ Federation supports location-aware policy:
 - Suggests DFW rules to implement least-privilege micro-segmentation
 - Recommendations include source/destination groups, services, and rule actions
 - Review and approve recommendations before applying -- do not auto-apply
-
-### Deployment
-
-NSX Intelligence runs on NSX Application Platform (NAPP):
-- Kubernetes-based platform on a dedicated cluster
-- Minimum: 4 worker nodes with 16 vCPU / 64 GB RAM each
-- Licensed separately (NSX Enterprise Plus or above)

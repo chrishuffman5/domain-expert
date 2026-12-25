@@ -10,7 +10,7 @@
 
 ## Transport encryption
 
-- **Client to server (port 53 UDP/TCP)**: cleartext. Server-side DoH is a Windows Server 2025 public preview (KB5075899, Feb 2026) on TCP/443 with a server TLS certificate.
+- **Client to server (port 53 UDP/TCP)**: cleartext. Server-side DoH is available on Windows Server 2025 with KB5094125 (2026-06) or later, on TCP/443 with a server TLS certificate (https://learn.microsoft.com/en-us/windows-server/networking/dns/enable-dns-over-https-server).
 - **Client DoH (Server 2022+, Windows 11)**: `Add-DnsClientDohServerAddress`; set `-AllowFallbackToUdp $false` to require encryption.
 - **Forwarders / recursion upstream**: plaintext port 53; no DoH/DoT upstream in the role.
 - **Zone transfers**: plaintext; restrict to named secondaries, protect paths with IPsec if confidentiality is needed.
@@ -34,7 +34,7 @@
 ## Verification gaps
 
 - Microsoft does not state that the DNS DoH components use the system SChannel group order (assumed).
-- The DoH server preview's TLS version and certificate requirements were not re-fetched in this pass.
+- Microsoft's DoH server article states certificate requirements but no minimum TLS version.
 
 ## Sources
 

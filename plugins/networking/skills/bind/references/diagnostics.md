@@ -21,15 +21,15 @@ rndc querylog off              # Disable query logging
 
 # DNSSEC key management
 rndc dnssec -checkds -key <keyid> published example.com
-rndc dnssec -step example.com  # Advance manual-mode rollover
+rndc dnssec -step example.com  # Advance manual-mode rollover (9.20.13+)
 ```
 
 ## Validation Tools
 
 ```bash
 named-checkconf /etc/named.conf       # Validate configuration
-named-checkconf -e                     # Print effective config with defaults (9.20)
-named-checkconf -k                     # Check key-directory alignment (9.20)
+named-checkconf -p                     # Print config in canonical form (does not add defaults)
+named-checkconf -k                     # Check dnssec-policy keys against key files (9.20.15+)
 named-checkzone example.com example.com.zone  # Validate zone file
 ```
 

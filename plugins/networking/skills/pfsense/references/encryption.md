@@ -20,7 +20,7 @@
 
 ## Post-quantum status
 
-- No Netgate PQC statement or roadmap found. The Phase 1 GUI lists no ML-KEM / RFC 9370 additional key exchange, so IPsec stays classical through supported configuration.
+- The 26.10 release notes add ML-KEM key exchange methods for IPsec (26.10 listed as future as of 2026-12-25). Plus 26.07.x and CE 2.9.x documentation lists no ML-KEM option, so treat their IPsec as classical unless the GUI shows otherwise.
 - CE 2.9.0: OpenSSL 3.5.7 gives OpenVPN and the WebGUI hybrid `X25519MLKEM768` by OpenSSL default; OpenSSH 10.3p1 defaults to `mlkem768x25519-sha256` (release notes: SSH changes "include post-quantum key exchange algorithms").
 - WireGuard has no PQ option; set the PSK. Full inventory and commands: `pqc-security.md`.
 
@@ -43,4 +43,5 @@
 
 - https://docs.netgate.com/pfsense/en/latest/vpn/ipsec/configure-p1.html (fetched 2026-12-05)
 - https://docs.netgate.com/pfsense/en/latest/releases/2-9-0.html (fetched 2026-12-05)
+- https://docs.netgate.com/pfsense/en/latest/releases/26-10.html (checked 2026-12-25)
 - https://docs.strongswan.org/docs/latest/config/proposals.html (strongSwan, embedded IKE daemon; fetched 2026-12-04)

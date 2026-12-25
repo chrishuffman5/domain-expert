@@ -189,7 +189,7 @@ tcpdump -nni external host 10.10.0.100
 # Capture on both sides of the proxy (client-side and server-side)
 tcpdump -nni 0.0:nnnp host 10.10.0.100 or host 192.168.10.11
 
-# Capture with SSL key logging (for Wireshark decryption)
+# Decode TLS handshake records
 # WARNING: Performance impact; use only in maintenance
 ssldump -Adn -i external host 10.10.0.100
 

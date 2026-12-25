@@ -113,7 +113,7 @@ Order enforcement policies from most specific to most general:
 ## RF Design and Tuning
 
 ### AirMatch Configuration
-- **Enable AirMatch** for all production sites (default in AOS 10)
+- **Enable AirMatch** for all production sites
 - **Maintenance window**: Schedule AirMatch plan application during off-peak hours (e.g., 2:00-4:00 AM)
 - **Exclude APs**: If specific APs require static channel/power (e.g., in regulated environments), exclude them from AirMatch
 - **Monitor AirMatch effectiveness**: Check Central > RF Health dashboard after each daily optimization

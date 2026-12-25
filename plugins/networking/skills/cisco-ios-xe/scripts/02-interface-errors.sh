@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Purpose:        Interface error and drop sweep - CRC/input errors, drops, err-disabled ports, and flap counts
-# Applies to:     Cisco IOS-XE 17.x (SSH exec, read-only)
+# Applies to:     Cisco IOS-XE 17.x and 26.x (SSH exec, read-only)
 # Read-only:      yes
 # Inputs:         __DEVICE__ and __USER__
 # Interpretation: CRC/input errors climbing = layer-1 (cable, SFP, duplex) - counters only matter as DELTAS, so run

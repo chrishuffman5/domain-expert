@@ -43,7 +43,7 @@ VRF TENANT-B --> VNI 50002 (L3 VNI)
 router bgp 65101
    neighbor SPINE bfd
 router bfd
-   interval 100 min-rx 100 multiplier 3        # 300ms detection
+   interval 100 min-rx 100 multiplier 3 default   # 300ms detection
    multihop interval 300 min-rx 300 multiplier 3
 ```
 
@@ -97,22 +97,24 @@ management api http-commands
 1. Define fabric intent in YAML (topology, ASNs, VRFs, VLANs)
 2. `eos_designs` generates per-device data model
 3. `eos_cli_config_gen` renders EOS CLI configs
-4. `cv_deploy` pushes to CVaaS (or `eos_config_deploy_eapi` direct)
-5. `eos_validate_state` post-deployment validation
+4. `cv_deploy` pushes to CloudVision (or `eos_config_deploy_eapi` direct)
+5. `anta_runner` post-deployment validation
 
 Key AVD settings:
 ```yaml
-p2p_uplinks_mtu: 9214
+p2p_uplinks_mtu: 9214          # default; some platform_settings override it to 9194
 bgp_peer_groups:
   evpn_overlay_peers:
     bfd: true
-    ebgp_multihop: 3
+evpn_ebgp_multihop: 3
 bfd_multihop:
   interval: 300
   min_rx: 300
   multiplier: 3
-spanning_tree_mode: mstp
-spanning_tree_priority: 4096
+l3leaf:                        # spanning tree is set under the node type
+  defaults:
+    spanning_tree_mode: mstp
+    spanning_tree_priority: 4096
 ```
 
 ## CloudVision Upgrade Workflow

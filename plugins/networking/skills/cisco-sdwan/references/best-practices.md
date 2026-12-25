@@ -201,7 +201,7 @@ Configuration approach:
 ### Controller Upgrade Sequence
 
 ```
-1. Backup: Export all configurations from SD-WAN Manager
+1. Backup: Export all configurations from SD-WAN Manager and collect request admin-tech
 2. Upgrade SD-WAN Manager cluster (one node at a time)
    a. Upgrade first node
    b. Verify cluster health (all services running)
@@ -229,21 +229,14 @@ Configuration approach:
 
 ### Rollback Plan
 
-- SD-WAN Manager supports one-click rollback to previous software version
-- Keep previous software image on the device (dual-bank flash)
-- Test rollback procedure in lab before production upgrade window
+- Keep the previous software image on the device and SD-WAN Manager repository until the upgrade is validated
+- Test the rollback procedure in a lab before the production window
 - Document the rollback trigger criteria (e.g., >5% tunnel failures post-upgrade)
+- Never roll back to a build below the security-fixed releases listed in SKILL.md
 
 ## Scaling Guidelines
 
-| Component | Recommended Limit | Notes |
-|---|---|---|
-| WAN Edge per vSmart | ~2,000 | Deploy additional vSmart for scale |
-| vSmart instances | Up to 6 | Distributed across availability zones |
-| vManage cluster nodes | 3 or 6 | Odd numbers avoid split-brain |
-| Tunnels per WAN Edge | ~1,000 | Platform-dependent; C8500 handles more |
-| VPNs per WAN Edge | Up to 64 | Per device limit; typical: 4-8 |
-| Centralized policies | Test at scale | Large site-lists can increase push time |
+Take device, tunnel, VPN and cluster limits from Cisco's Recommended Computing Resources page for the release and the platform data sheet. Tunnel capacity is platform-dependent; restrict topology with control policy before it becomes the constraint.
 
 ## Operational Monitoring Checklist
 

@@ -51,21 +51,22 @@ Envoy Proxy
 
 Resource dependencies create an ordering requirement:
 
+Make-before-break push order:
+
 ```
-1. LDS (Listener) -- defines what ports/protocols to listen on
-   -> References filter chains and RDS route config names
-   
-2. RDS (Route) -- defines how to route requests
-   -> References cluster names
-   
-3. CDS (Cluster) -- defines upstream service groups
+1. CDS (Cluster) -- upstream service groups
    -> References EDS endpoint discovery
-   
-4. EDS (Endpoint) -- defines individual backend instances
+
+2. EDS (Endpoint) -- backend instances for those clusters
    -> Contains IP:port and health status
 
-5. SDS (Secret) -- provides TLS material
-   -> Referenced by listeners and clusters
+3. LDS (Listener) -- ports/protocols to listen on
+   -> References filter chains and RDS route config names
+
+4. RDS (Route) -- request routing for the new listeners
+   -> References cluster names
+
+SDS (Secret) -- TLS material referenced by listeners and clusters
 ```
 
 Without ADS (Aggregated Discovery Service), these can arrive out of order. ADS ensures correct sequencing.
@@ -76,7 +77,7 @@ Without ADS (Aggregated Discovery Service), these can arrive out of order. ADS e
 |---|---|---|
 | **SotW (State of the World)** | gRPC | Full resource set on every update |
 | **Delta (Incremental)** | gRPC | Only changed resources; more efficient |
-| **REST** | HTTP | Polling-based; less efficient than gRPC |
+| **REST-JSON** | HTTP | Polling-based; no ADS support |
 | **ADS** | gRPC | All xDS types on single stream; ordered |
 
 ### Resource Versioning
@@ -151,7 +152,7 @@ Incoming HTTP request
     |
     +-- jwt_authn (validate token)
     +-- ext_authz (external authorization)
-    +-- rate_limit (rate limiting)
+    +-- ratelimit (rate limiting)
     +-- router (route to upstream cluster)
     |
     v
@@ -257,7 +258,7 @@ Automatic ejection of unhealthy endpoints:
 Envoy worker thread
     |
     v
-WASM VM (V8 or Wasmtime)
+WASM VM (V8, Wasmtime or WAMR)
     |
     +-- WASM module loaded
     +-- Proxy-WASM ABI (standard interface)
@@ -286,7 +287,7 @@ The standard interface between Envoy and WASM modules:
 | `send_local_response` | Return response without forwarding |
 | `make_http_call` | Make HTTP call to external service |
 | `get_shared_data` | Read shared key-value store |
-| `log` | Write to Envoy access log |
+| `log` | Write to the Envoy application log |
 
 ---
 
@@ -326,14 +327,14 @@ kind: BackendTrafficPolicy
 metadata:
   name: circuit-breaker
 spec:
-  targetRef:
-    group: gateway.networking.k8s.io
-    kind: HTTPRoute
-    name: api-route
+  targetRefs:
+    - group: gateway.networking.k8s.io
+      kind: HTTPRoute
+      name: api-route
   circuitBreaker:
     maxConnections: 2000
     maxPendingRequests: 500
-    maxRequests: 2000
+    maxParallelRequests: 2000
   timeout:
     http:
       connectionIdleTimeout: 60s
@@ -342,7 +343,11 @@ spec:
     numRetries: 3
     perRetry:
       timeout: 2s
-    retryOn: "5xx,connect-failure"
+    retryOn:
+      httpStatusCodes:
+        - 503
+      triggers:
+        - connect-failure
 ```
 
 ---
@@ -397,13 +402,13 @@ access_log:
 
 ### Admin Interface
 
-Default: `localhost:9901`
+Envoy has no admin listener unless the bootstrap `admin` block configures one; `localhost:9901` is the usual choice.
 
 | Endpoint | Purpose |
 |---|---|
 | `/config_dump` | Full Envoy configuration |
 | `/clusters` | Upstream cluster and endpoint status |
-| `/stats` | Prometheus-format metrics |
+| `/stats` | All statistics as text (`?format=prometheus` for Prometheus) |
 | `/stats/prometheus` | Prometheus scrape endpoint |
 | `/listeners` | Active listeners |
 | `/ready` | Readiness probe |
@@ -411,6 +416,6 @@ Default: `localhost:9901`
 
 ### Distributed Tracing
 
-- Supports: Zipkin, Jaeger, OpenTelemetry, Datadog, LightStep
+- Supports: Zipkin, Jaeger, OpenTelemetry, Datadog, SkyWalking, AWS X-Ray, Fluentd
 - Propagates trace context headers (B3, W3C TraceContext)
 - Generates spans for: downstream request, upstream request, retries

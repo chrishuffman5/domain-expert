@@ -6,7 +6,25 @@ license: MIT
 
 # HAProxy
 
-This skill covers HAProxy across all supported versions (2.8 LTS through 3.2 LTS and 3.3 current). Areas of expertise include:
+This skill covers HAProxy across all supported versions.
+
+**Community branches as of December 2026** ([haproxy.org](https://www.haproxy.org/)):
+
+| Branch | Type | Latest | End of life |
+|---|---|---|---|
+| 3.5 | stable (newest, released December 2026) | 3.5.2 | 2028-Q1 |
+| 3.4 | LTS (newest LTS) | 3.4.11 | 2031-Q2 |
+| 3.3 | stable | 3.3.21 | 2027-Q1 |
+| 3.2 | LTS | 3.2.31 | 2030-Q2 |
+| 3.0 | LTS | 3.0.35 | 2029-Q2 |
+| 2.8 | critical fixes only | 2.8.35 | 2028-Q2 |
+| 2.6 | critical fixes only | 2.6.39 | 2027-Q2 |
+
+3.1, 2.9 and 2.4 and older are unmaintained. 3.6 is in development. HAProxy Enterprise has its own release line (newest 3.4r1; see the [end-of-life dates](https://www.haproxy.com/documentation/haproxy-enterprise/end-of-life-dates/)). Recommend 3.4 LTS for new long-lived deployments.
+
+**Security (December 2026):** HTTP/3 (CVE-2026-155439, CE 3.2+) and HTTP/2 (CVE-2026-155440, CE 3.4+) denial-of-service fixes are in 3.2.29, 3.3.20, 3.4.10, 3.5.1 or later; upgrade anything below these ([bulletin](https://www.haproxy.com/blog/december-2026-cve-security-bulletin)).
+
+Areas of expertise include:
 
 - Frontend/backend/listen architecture with global and defaults sections
 - ACL (Access Control List) system for complex routing and filtering
@@ -16,7 +34,7 @@ This skill covers HAProxy across all supported versions (2.8 LTS through 3.2 LTS
 - L4 (TCP mode) and L7 (HTTP mode) proxying
 - Runtime API for dynamic configuration without reload
 - Multi-threaded architecture (nbthread)
-- Zero-downtime reloads (listener socket passing)
+- Seamless reloads (listener socket passing)
 - Kubernetes Ingress Controller
 - Logging architecture (async, no file I/O in data path)
 
@@ -31,7 +49,7 @@ When a question is version-specific, consult the matching `references/versions/`
    - **Rate limiting** -- Apply stick table patterns below
    - **Kubernetes** -- Apply Ingress Controller guidance below
 
-2. **Identify version** -- Determine HAProxy version (2.x or 3.x). If unclear, ask. Version matters for stick table features (3.0 sharding, 3.2 arrays), multi-threading behavior, and LTS status.
+2. **Identify version** -- Determine HAProxy version (2.x or 3.x). If unclear, ask. Version matters for defaults (`balance` is `random` since 3.3), removed keywords (3.3, 3.5) and LTS status.
 
 3. **Load context** -- Read the relevant reference file for deep knowledge.
 
@@ -44,11 +62,11 @@ When a question is version-specific, consult the matching `references/versions/`
 ## Core Architecture
 
 ### Process Model
-- Single-process, multi-threaded (since 2.x)
+- Multi-threaded; a single worker process, usually supervised by a master process (master-worker mode, `-W`/`-Ws`)
 - `nbthread` directive scales across CPU cores
 - Event-driven: uses epoll (Linux) / kqueue (BSD) for non-blocking I/O
 - No file I/O in data path: all logging is async (syslog UDP/TCP)
-- Zero-downtime reload: new process inherits listener sockets from old process
+- Seamless reload: the new worker receives the listener sockets from the old one
 
 ### Configuration Structure
 ```
@@ -79,7 +97,8 @@ Defines the server pool and load balancing behavior:
 ```haproxy
 backend web_backend
     balance leastconn
-    option httpchk GET /health HTTP/1.1\r\nHost:\ app.internal
+    option httpchk
+    http-check send meth GET uri /health ver HTTP/1.1 hdr Host app.internal
     http-check expect status 200
     
     server web1 192.168.10.11:8080 check weight 10
@@ -149,7 +168,7 @@ frontend http_front
 ### Session Tracking
 ```haproxy
 backend app_backend
-    stick-table type ip size 100k expire 10m store conn_cur,http_req_rate(1m),http_err_rate(1m)
+    stick-table type ip size 100k expire 10m store server_id,conn_cur,http_req_rate(1m),http_err_rate(1m)
     
     stick on src          # persist client IP to same server
     
@@ -164,6 +183,7 @@ backend app_backend
 - `http_err_rate(period)`: HTTP error rate (4xx/5xx)
 - `gpc0`, `gpc1`: General Purpose Counters
 - `gpt0`: General Purpose Tag
+- `gpc(n)`, `gpc_rate(n,period)`, `gpt(n)`: Arrays of up to 100 counters or tags (since 2.5)
 - `bytes_in_rate`, `bytes_out_rate`: Bandwidth tracking
 
 ## Health Checks
@@ -171,7 +191,8 @@ backend app_backend
 ### HTTP Health Check
 ```haproxy
 backend app_backend
-    option httpchk GET /health HTTP/1.1\r\nHost:\ app.internal
+    option httpchk
+    http-check send meth GET uri /health ver HTTP/1.1 hdr Host app.internal
     http-check expect status 200
     http-check expect string "healthy"
     
@@ -195,7 +216,12 @@ backend db_backend
 ```
 
 ### External Script Health Check
+Disabled by default as a security precaution. It needs both global directives below.
 ```haproxy
+global
+    external-check
+    insecure-fork-wanted
+
 backend custom_backend
     option external-check
     external-check command /usr/local/bin/check_app.sh
@@ -287,7 +313,7 @@ echo "show info" | socat stdio /run/haproxy/admin.sock
 # Show all server/backend statistics
 echo "show stat" | socat stdio /run/haproxy/admin.sock
 
-# Disable server (drain connections)
+# Put a server in maintenance (to drain instead: "set server app_backend/app1 state drain")
 echo "disable server app_backend/app1" | socat stdio /run/haproxy/admin.sock
 
 # Enable server
@@ -313,19 +339,19 @@ echo "show errors" | socat stdio /run/haproxy/admin.sock
 
 | Algorithm | Directive | Description |
 |---|---|---|
-| Round Robin | `balance roundrobin` | Sequential distribution with weights |
+| Round Robin | `balance roundrobin` | Sequential distribution with weights (default before 3.3) |
 | Static Round Robin | `balance static-rr` | No dynamic weight changes; faster |
 | Least Connections | `balance leastconn` | Fewest active connections |
 | Source | `balance source` | Client IP hash (session affinity) |
 | URI | `balance uri` | Hash of URI (cache optimization) |
 | Header | `balance hdr(name)` | Hash of HTTP header value |
-| Random | `balance random` | Random; `random(2)` for P2C |
+| Random | `balance random` | Default since 3.3; draws 2 servers and picks the less loaded (`random(n)` changes n) |
 | First | `balance first` | Fill first server before moving to next |
 | rdp-cookie | `balance rdp-cookie(name)` | RDP session persistence |
 
 ## Kubernetes Ingress Controller
 
-HAProxy Technologies provides an official Kubernetes Ingress Controller:
+HAProxy Technologies provides an official Kubernetes Ingress Controller. As of December 2026 the newest community release is 3.4 (3.4.4; Kubernetes 1.35-1.37); 3.2 reaches end of life in January 2027 and 3.1 and older are unsupported ([end-of-life dates](https://www.haproxy.com/documentation/kubernetes-ingress/community/end-of-life-dates/)). For the Gateway API, HAProxy Technologies also ships HAProxy Unified Gateway (1.1.x).
 
 ```yaml
 apiVersion: networking.k8s.io/v1
@@ -334,7 +360,7 @@ metadata:
   name: app-ingress
   annotations:
     haproxy.org/load-balance: "leastconn"
-    haproxy.org/timeout-connect: "5s"
+    haproxy.org/timeout-server: "30s"
     haproxy.org/rate-limit-requests: "100"
     haproxy.org/rate-limit-period: "1m"
 spec:
@@ -363,23 +389,23 @@ Features:
 
 2. **Forgetting `check` on server lines** -- Without the `check` keyword, no health checking is performed for that server. Always add `check` to enable health monitoring.
 
-3. **Stick table memory sizing** -- `stick-table type ip size 100k` allocates space for 100,000 entries. If the table fills up, new entries are rejected. Size based on expected unique client count.
+3. **Stick table memory sizing** -- `stick-table type ip size 100k` holds up to 100,000 entries. When it is full, some of the oldest entries are flushed to make room (with `nopurge`, new entries cannot be stored). Size based on expected unique client count.
 
 4. **ACL evaluation order** -- `use_backend` rules are evaluated top-down. If a broad ACL is listed before a specific one, the specific rule never matches. Order from most specific to least specific.
 
 5. **Runtime API changes not persistent** -- Changes made via the runtime API (disable server, set weight) are lost on reload. For permanent changes, update haproxy.cfg.
 
-6. **SSL certificate ordering in bundle** -- HAProxy requires the certificate bundle in order: server cert, intermediate(s), root. Incorrect ordering causes validation failures.
+6. **SSL certificate ordering in bundle** -- HAProxy requires the certificate bundle in order: server cert first, then intermediate(s); the private key may be in the same file or separate. Do not include the root.
 
 7. **Not using `option httplog`** -- Without `option httplog`, HAProxy uses `tcplog` format which lacks HTTP-specific fields (URL, status code, response time). Always enable `option httplog` for HTTP mode.
 
-8. **Zero-downtime reload failure** -- `expose-fd listeners` must be set on the stats socket for seamless listener socket transfer during reload. Without it, reload causes brief connection drops.
+8. **Reload drops connections** -- In master-worker mode (`-W`/`-Ws`) listeners are passed to the new worker automatically. Outside it, set `expose-fd listeners` on the stats socket and reload with `-x <socket>`.
 
 ## Official Vendor Sources
 Cite and fetch only these domains for HAProxy; anything else needs owner vetting.
 - Vendor: HAProxy Technologies (Community and Enterprise); embedded TLS libraries: AWS-LC (AWS), OpenSSL
 - Domains: `www.haproxy.com`, `cdn.haproxy.com`, `docs.haproxy.org`, `github.com/haproxy`, `aws.amazon.com`, `github.com/aws/aws-lc`, `openssl-library.org`
-- Key pages: https://cdn.haproxy.com/blog/how-to-enable-post-quantum-cryptography-and-tls-termination-with-haproxy, https://docs.haproxy.org/3.2/configuration.html, https://www.haproxy.com/documentation/haproxy-configuration-manual/latest/
+- Key pages: https://www.haproxy.org/ (branch status; domain `www.haproxy.org`), https://cdn.haproxy.com/blog/how-to-enable-post-quantum-cryptography-and-tls-termination-with-haproxy, https://docs.haproxy.org/3.2/configuration.html, https://www.haproxy.com/documentation/haproxy-configuration-manual/latest/
 
 ## Post-Quantum Cryptography (PQC)
 
@@ -397,7 +423,13 @@ Read `references/encryption.md` for storage and transport encryption, PQ status,
 
 | Version | Reference | What's version-specific |
 |---|---|---|
-| 3.2 | `references/versions/3.2.md` | HAProxy 3.2 LTS, stick table peer sync thread, array data types, enhanced show events |
+| 3.5 | `references/versions/3.5.md` | Newest stable: removed keywords, chroot and certificate verification changes, HTTP hardening |
+| 3.4 | `references/versions/3.4.md` | Newest LTS: dynamic backends, QMux, OpenTelemetry |
+| 3.3 | `references/versions/3.3.md` | `random` default, `program` section removed, ECH, kTLS |
+| 3.2 | `references/versions/3.2.md` | LTS: peer sync thread, CLI array syntax, `show events -0` |
+| 3.0 | `references/versions/3.0.md` | LTS: sharded stick tables, `crt-store` |
+| 2.8 | `references/versions/2.8.md` | Critical fixes only |
+| 2.6 | `references/versions/2.6.md` | Critical fixes only |
 
 ## Reference Files
 

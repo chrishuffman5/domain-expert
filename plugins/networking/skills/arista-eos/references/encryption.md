@@ -13,11 +13,11 @@ On a switch, "storage" means the secrets in the configuration and on flash.
 
 ## Transport encryption
 
-- **SSH** (CLI, SCP, NETCONF over SSH): configured under `management ssh`. Cipher, key-exchange, MAC and host-key list keywords were not on the page read [UNVERIFIED keyword spelling]; check `management ssh` `?` on the release.
-- **SSL/TLS profiles**: `management security` > `ssl profile <name>` supports `tls version`, `cipher-list`, `fips restrictions`, certificate and `trust certificate` / `crl` commands. The page read shows profiles applied to LDAP (a server failing TLS or x509 verification is not used for authentication); attaching the same profile to eAPI and gNMI is standard EOS practice [UNVERIFIED in pages read].
+- **SSH** (CLI, SCP, NETCONF over SSH): configured under `management ssh`. The list commands are `cipher`, `key-exchange`, `mac` and `hostkey server`; check the values offered with `?` on the release.
+- **SSL/TLS profiles**: `management security` > `ssl profile <name>` supports `tls versions`, `cipher v1.0` (TLS 1.0-1.2) and `cipher v1.3` suites (EOS 4.32.0F and later; `cipher-list` is the older form), `fips restrictions`, certificate, `trust certificate` and `crl` commands. The page read shows profiles applied to LDAP (a server failing TLS or x509 verification is not used for authentication); attaching the same profile to eAPI and gNMI is standard EOS practice [UNVERIFIED in pages read].
 - **eAPI** (`management api http-commands`): HTTPS with an SSL profile; disable HTTP and unix-socket exposure beyond on-box use.
 - **gNMI/gNOI** (`management api gnmi`) and TerminAttr to CloudVision: TLS, mutual TLS for collectors. Never run plaintext gRPC transport in production.
-- **MACsec**: data-plane link encryption with static CAK or 802.1X-derived keys; cipher keyword not re-checked this pass.
+- **MACsec**: data-plane link encryption with static CAK or 802.1X-derived keys; set under a `mac security` profile (`cipher aes256-gcm-xpn` for the 256-bit XPN suite).
 
 ## Post-quantum status
 
@@ -28,19 +28,19 @@ On a switch, "storage" means the secrets in the configuration and on flash.
 ## Actions
 
 1. Replace type-7 keys with `8a` (AES-256-GCM) keys and use `secret sha512` for local users.
-2. Create one hardened `ssl profile` (TLS 1.2+ / 1.3, AEAD `cipher-list`, `fips restrictions` where FIPS is required) and attach it to eAPI, gNMI and LDAP.
+2. Create one hardened `ssl profile` (TLS 1.2+ / 1.3, AEAD `cipher v1.0` / `cipher v1.3` suites, `fips restrictions` where FIPS is required) and attach it to eAPI, gNMI and LDAP.
 3. Disable eAPI HTTP and plaintext gRPC; keep management APIs in the management VRF behind a PQ-capable jump host.
 4. Re-test the SSH KEX offer and the TLS group after every EOS upgrade; never pin classical-only algorithm lists.
 5. Encrypt DCI and inter-site links with MACsec (256-bit cipher, high-entropy CAK) or PQ-capable IPsec on an edge device.
 
 ## Verification gaps
 
-- `management ssh` algorithm keywords, default KEX list and bundled OpenSSH/OpenSSL versions: not in the pages read.
+- Default `management ssh` KEX list and bundled OpenSSH/OpenSSL versions: not documented in the pages read.
 - Location of the `8a` key-encryption key and any flash/at-rest encryption: not stated.
-- MACsec cipher keywords (e.g. XPN 256-bit) not re-checked.
 
 ## Sources
 
+- https://github.com/aristanetworks/avd (EOS CLI templates and schema, read December 2026)
 - https://www.arista.com/en/um-eos/eos-user-security (fetched 2026-12-05; first 100k characters read)
 - https://www.arista.com/en/um-eos/eos-session-management-commands (located via search 2026-12-05, not fetched)
 - https://www.arista.com/en/um-eos/eos-control-plane-security (located via search 2026-12-05, not fetched)

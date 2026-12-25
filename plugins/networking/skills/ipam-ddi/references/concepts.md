@@ -52,7 +52,7 @@ Without DDI integration, each step requires manual coordination -- the primary s
 DNSSEC (DNS Security Extensions) adds cryptographic authentication to DNS responses:
 
 - **ZSK (Zone Signing Key)** -- Signs individual DNS records within a zone. Rotated frequently (30-90 days).
-- **KSK (Key Signing Key)** -- Signs the ZSK; published as DS record in parent zone. Rotated less frequently (1-2 years).
+- **KSK (Key Signing Key)** -- Signs the DNSKEY record set (including the ZSK); published as DS record in parent zone. Rotated less frequently (1-2 years).
 - **NSEC/NSEC3** -- Authenticated denial of existence (proves a record does not exist without exposing all zone contents). NSEC3 uses hashed names to prevent zone enumeration.
 - **Chain of Trust** -- Root zone (signed) -> TLD (signed) -> domain zone (signed). Validators follow the chain to verify authenticity.
 
@@ -182,7 +182,7 @@ Organization (10.0.0.0/8)
 Grid Master (GM)
   -> Replicates config to all Grid Members
   -> Hosts management GUI and API (WAPI)
-  -> Grid Master Candidate (GMC) for HA
+  -> Grid Master Candidate (GMC) for recovery (an operator promotes it manually)
 
 Grid Member (DNS)     Grid Member (DHCP)     Grid Member (DNS+DHCP)
   -> Serves DNS         -> Serves DHCP          -> Both services
@@ -201,27 +201,23 @@ Reporting Member
 ### Primary/Secondary (EfficientIP Model)
 
 ```
-Primary Appliance
-  -> Master configuration database
+Management appliance pair
+  -> Replicated database
   -> SOLIDserver management console
   -> REST API endpoint
 
-Secondary Appliance
-  -> Replicated database
-  -> Automatic failover
-  -> Read-only management (promotes on primary failure)
+DNS/DHCP servers
+  -> Managed from the management appliance
 ```
 
-- Simpler topology than Grid; suitable for smaller deployments
-- Can scale to multiple appliance pairs per region
+- Confirm failover behavior (automatic or operator-driven) in the admin guide for your release, and test it
 
 ### SaaS / Hybrid
 
-Both Infoblox (BloxOne DDI) and EfficientIP (Cloud DDI) offer SaaS-delivered DDI:
+Infoblox (Universal DDI Management, formerly BloxOne DDI) and EfficientIP offer SaaS-delivered options (confirm EfficientIP's current packaging):
 
-- **On-premises data connectors** proxy DNS/DHCP traffic to cloud-hosted service
-- **Hybrid management** -- Mix of cloud-managed and on-premises appliances
-- **Universal DDI** (Infoblox 2025+) -- Single management portal for both NIOS Grid and BloxOne DDI
+- **Universal DDI servers** -- NIOS-X servers (virtual or physical) or NIOS-X as a Service deliver DNS/DHCP, managed from the Infoblox Portal
+- **Hybrid management** -- The portal can also manage NIOS Grids
 
 ---
 
@@ -239,15 +235,15 @@ DDI platforms integrate with IT Service Management tools for IP provisioning wor
 
 | Tool | Infoblox | EfficientIP |
 |---|---|---|
-| **Terraform** | `infoblox/infoblox` provider | `efficientip/solidserver` provider |
-| **Ansible** | `infoblox.nios_modules` collection | `EfficientIP.solidserver` collection |
-| **Python** | `infoblox-client` library + WAPI | REST API client |
+| **Terraform** | `infobloxopen` providers (see the `infoblox` skill) | `EfficientIP-Labs/solidserver` provider |
+| **Ansible** | `infoblox.nios_modules` collection | No verified collection; use the REST API |
+| **Python** | `infoblox-client` library + WAPI | `SOLIDserverRest` library |
 
 ### CMDB Synchronization
 
 DDI platforms serve as authoritative source for IP-to-device mapping:
 
-- Export IP records to CMDB (ServiceNow, Device42, Netbox)
+- Export IP records to CMDB (ServiceNow, Device42, NetBox)
 - Import server records from CMDB to pre-populate IPAM
 - Bi-directional sync ensures consistency between DDI and CMDB
 
@@ -262,7 +258,7 @@ DDI platforms serve as authoritative source for IP-to-device mapping:
 | **DNS tunneling** | Data exfiltration through DNS queries | Statistical analysis of query patterns |
 | **DGA domains** | Algorithmically generated C2 domains | ML-based detection (both vendors) |
 | **Cache poisoning** | Inject false records into resolver cache | DNSSEC validation, transaction ID randomization |
-| **DNS DDoS** | Volumetric attack against DNS infrastructure | Rate limiting, DNS Guardian (EfficientIP), RPZ (Infoblox) |
+| **DNS DDoS** | Volumetric attack against DNS infrastructure | Rate limiting and vendor DNS protection features such as DNS Guardian (RPZ blocks domains; it is not DDoS protection) |
 | **DNS amplification** | Abuse open resolvers for reflected DDoS | Restrict recursive queries to authorized clients |
 | **Phantom domains** | Slow resolver with non-responsive delegations | Aggressive NSEC caching, resolver tuning |
 
@@ -280,14 +276,14 @@ DDI platforms serve as authoritative source for IP-to-device mapping:
 
 ### DNS Sizing
 
-- **Queries per second (QPS)** -- Enterprise recursive: 1,000-50,000 QPS per site typical
-- **Cache hit ratio** -- 80-90% for well-tuned resolvers; size for cache-miss QPS
-- **Zone count** -- Large enterprises: 100-1,000+ zones (internal + reverse)
-- **Record count** -- 10,000-500,000+ records across all zones
+- **Queries per second (QPS)** -- Measure peak QPS per site from existing resolver logs
+- **Cache hit ratio** -- Measure it; size for cache-miss load
+- **Zones and records** -- Inventory forward and reverse zones and record counts
+- Take appliance ratings from the vendor's current datasheet for the exact model
 
 ### DHCP Sizing
 
-- **Leases per server** -- Modern DDI appliances: 100,000-1,000,000+ concurrent leases
+- **Leases per server** -- Check the current datasheet for the exact appliance or VM size
 - **Scope count** -- One per VLAN/subnet; plan for growth
 - **Transactions per second** -- Size for peak (morning login surge, BYOD events)
 

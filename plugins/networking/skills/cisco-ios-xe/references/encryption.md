@@ -30,7 +30,7 @@ IOS XE holds configuration secrets, key pairs and trustpoints in NVRAM/flash. No
 - **IKEv2 hybrid ML-KEM** (`pqc mlkem768` in the IKEv2 proposal) and RFC 8784 PPK ship from 26.1. Cisco documents them as "Post-Quantum Cryptography on Cisco 8000 Series Secure Routers for IKEv2 Sessions". ESR6300 and Catalyst 9000 IPsec guides exist too.
 - **ML-DSA certificates** are covered in Cisco's IPsec blog series, part 10.
 - **SSH hybrid ML-KEM KEX** ships in 26.1+ on Cisco 8000 Secure Routers, opt-in and non-FIPS. IR1800 and ESR6300 guides document the same feature.
-- TLS and MACsec PQC remain roadmap items ("by Dec 2026"). See `references/pqc-security.md`.
+- MACsec PQC (ML-KEM in the TLS 1.3 handshake) ships in 26.2.1, per the Catalyst 9300 release notes: https://www.cisco.com/c/en/us/td/docs/switches/lan/catalyst9300/software/release/26-2/release_notes/ol-26-2-x-9300.html. Broader TLS PQC remains a roadmap item. See `references/pqc-security.md`.
 
 ## Actions
 

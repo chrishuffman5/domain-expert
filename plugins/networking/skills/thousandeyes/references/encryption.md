@@ -10,14 +10,14 @@
 
 ## Transport encryption
 
-- **Portal and API** (`https://api.thousandeyes.com/v7/`): HTTPS with OAuth2 bearer tokens or Basic Auth (email + API token); tokens are protected only by TLS.
+- **Portal and API** (`https://api.thousandeyes.com/v7/`): HTTPS with bearer tokens (OAuth2 or API Keys, which expire after 180 days); Basic Authentication tokens are supported only until March 31, 2027. Tokens are protected only by TLS.
 - **Agent to platform**: outbound TLS from Enterprise/Endpoint Agents to ThousandEyes collectors; agents can use a proxy. Minimum TLS version and groups are not stated in the pages reached.
 - **Appliance local access**: ThousandEyes documents securing access to its virtual/physical appliances (Secure Access page located via search, not fetched).
 - **Tests**: HTTP Server and transaction tests measure TLS handshake time and can open raw TLS (`net.connectTls()` in transaction scripts) but document no option to set or report key-exchange groups.
 
 ## Post-quantum status
 
-- No ThousandEyes PQC statement found as of 2026-12-05. Platform and agent TLS follow Cisco's front end and the agent build.
+- As of December 2026 the changelog announces hybrid post-quantum cipher suites rolling out from January 2027, with general availability across in-scope services targeted for June 1, 2027. Until then assume classical key exchange.
 - ThousandEyes cannot prove hybrid ML-KEM negotiation on monitored endpoints; verify with `openssl s_client -groups X25519MLKEM768 -tls1_3` (OpenSSL 3.5+) and use ThousandEyes for availability and path impact.
 
 ## Actions
@@ -29,11 +29,12 @@
 
 ## Verification gaps
 
-- At-rest encryption, BYOK, platform TLS versions and PQ roadmap: not stated in the pages reached (2026-12-05).
+- At-rest encryption, BYOK, platform TLS versions, and which services and agents fall within the PQC rollout: not stated in the pages reached.
 - HTTP Server test TLS options were not re-fetched.
 
 ## Sources
 
+- https://docs.thousandeyes.com/whats-new/changelog (fetched 2026-12-25)
 - https://docs.thousandeyes.com/product-documentation/browser-synthetics/transaction-tests/use-cases/api-monitoring/tls-module (fetched 2026-12-05)
 - https://docs.thousandeyes.com/product-documentation/global-vantage-points/enterprise-agents/configuring/secure-access-to-thousandeyes-appliances (located via search 2026-12-05, not fetched)
 - https://docs.thousandeyes.com/product-documentation/global-vantage-points/enterprise-agents/proxy/configuring-an-enterprise-agent-to-use-a-proxy-server (located via search 2026-12-05, not fetched)

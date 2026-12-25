@@ -42,6 +42,12 @@ This skill covers all IPAM, DNS, and DHCP (DDI) technologies, providing cross-pl
 
 5. **Qualify** -- State assumptions about scale, deployment model, and operational maturity
 
+## Current Products (as of December 2026)
+
+- **Infoblox**: NIOS 9.1 is the newest on-premises line; the SaaS service is Universal DDI Management (formerly BloxOne DDI) with NIOS-X servers; DNS security is Infoblox Threat Defense.
+- **EfficientIP**: SOLIDserver 9.1. Francisco Partners announced its acquisition of EfficientIP in June 2026.
+- **NetBox** (IPAM/DCIM, no DNS or DHCP service): 4.7.8.
+
 ## DDI Fundamentals
 
 ### Why DDI Matters
@@ -91,37 +97,30 @@ An integrated DDI platform automates the lifecycle: DHCP assigns an IP, DNS reco
 
 ### Infoblox vs EfficientIP
 
-| Dimension | Infoblox NIOS / BloxOne | EfficientIP SOLIDserver |
+| Dimension | Infoblox NIOS / Universal DDI | EfficientIP SOLIDserver |
 |---|---|---|
-| **Architecture** | Grid (GM + Members) + SaaS (BloxOne) | Primary/Secondary appliance + SaaS |
-| **Threat Defense** | BloxOne Threat Defense (extensive) | DNS Guardian (DDoS/tunneling focus) |
-| **API** | WAPI (mature, REST) + Universal DDI API | REST API + ecosystem connectors |
-| **IaC** | Terraform + Ansible (mature) | Terraform + Ansible |
+| **Architecture** | Grid (GM + Members) + SaaS (Universal DDI) | Physical, virtual or cloud appliances, paired management + SaaS option |
+| **DNS security** | Infoblox Threat Defense | DNS Guardian |
+| **API** | WAPI (REST) + Universal DDI API | REST API |
+| **IaC** | Terraform + `infoblox.nios_modules` Ansible collection | Terraform + Python (`SOLIDserverRest`) |
 | **DNSSEC** | Full (ZSK/KSK automation) | Full |
-| **DDoS Defense** | RPZ + DNS security feeds | DNS Guardian (hardware-accelerated) |
-| **Multi-tenancy** | Views + MDM-style domains | Multi-tenant architecture |
-| **Market position** | Dominant enterprise DDI | Strong European market; DDoS specialization |
-| **SaaS option** | BloxOne DDI (mature) | EfficientIP Cloud DDI |
-| **ITSM integration** | ServiceNow, BMC | ServiceNow native connector |
-| **Migration tooling** | N/A (incumbent) | Infoblox migration tools available |
+| **Multi-tenancy** | DNS and network views | Per-tenant DNS views |
+| **SaaS option** | Universal DDI Management | Vendor-managed offering; confirm current packaging |
+| **Hybrid/cloud DNS** | Universal DDI | Route 53, Azure DNS, Google Cloud DNS management |
 
 ### Platform Selection Guide
 
 ```
-Is DNS-layer security (threat defense) a primary requirement?
-  Yes -> Infoblox (BloxOne Threat Defense is market-leading)
-  
-Is high-performance DNS DDoS protection the priority?
-  Yes -> EfficientIP (DNS Guardian hardware-accelerated)
+Is DNS-layer security a primary requirement?
+  -> Compare Infoblox Threat Defense and DNS Guardian against your threat model in a proof of concept
 
 Is the environment primarily cloud/SaaS?
-  Yes -> Infoblox BloxOne DDI (most mature SaaS DDI)
-
-Is budget constrained with strong European presence?
-  Yes -> EfficientIP (competitive pricing, strong EU support)
+  -> Compare Universal DDI with EfficientIP's current SaaS packaging
 
 Is there an existing Infoblox Grid?
-  Yes -> Expand with BloxOne (Universal DDI hybrid management)
+  Yes -> Evaluate Universal DDI for portal-managed hybrid operation
+
+Always compare current quotes and regional support rather than assuming either is cheaper
 ```
 
 ## DDI and Security
@@ -160,8 +159,9 @@ DNS is both a critical service and a primary attack vector:
 
 | Request Pattern | Route To |
 |---|---|
-| Infoblox, NIOS, Grid, WAPI, BloxOne, Threat Defense, NetMRI, RPZ | the `infoblox` skill |
+| Infoblox, NIOS, Grid, WAPI, Universal DDI, BloxOne, NIOS-X, Threat Defense, NetMRI, RPZ | the `infoblox` skill |
 | EfficientIP, SOLIDserver, DNS Guardian, DNS Blast | the `efficientip` skill |
+| NetBox, open-source IPAM/DCIM, source of truth | the `netbox` skill |
 
 ## Common Pitfalls
 

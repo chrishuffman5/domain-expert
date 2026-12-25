@@ -2,7 +2,7 @@
 
 ## Orion Platform Overview
 
-SolarWinds NPM is built on the Orion Platform, a modular observability framework designed for on-premises enterprise network monitoring.
+SolarWinds NPM is built on the SolarWinds Platform (formerly the Orion Platform), a modular observability framework designed for on-premises enterprise network monitoring.
 
 ### Core Components
 
@@ -15,7 +15,7 @@ SolarWinds NPM is built on the Orion Platform, a modular observability framework
 
 #### SQL Server Backend
 - All configuration, polling data, events, and alerts stored in Microsoft SQL Server
-- Supported versions: SQL Server 2016-2022, Enterprise or Standard edition
+- Supported versions (2026.4): SQL Server 2017, 2019, 2022 (CU1 or later) and 2025; Standard or Enterprise edition (Express for evaluation only). SQL Server 2016 is not supported
 - **SQL Always On Availability Groups** for high availability
 - Schema optimized for time-series data with automatic rollup (detailed -> hourly -> daily)
 - Key databases: `SolarWindsOrion` (main), `SolarWindsOrionLog` (syslog/traps)
@@ -32,7 +32,7 @@ SolarWinds NPM is built on the Orion Platform, a modular observability framework
 - Communicate back to main Orion over HTTPS (port 17777)
 - Devices assigned to specific APEs (manual or auto-distribution)
 - Use cases:
-  - Large environments exceeding single poller capacity (>1,200 nodes)
+  - Large environments (capacity-driven additional engines are relevant above 12,000 monitored elements)
   - Remote sites with WAN latency (local poller reduces SNMP round-trips)
   - Security zones requiring local polling (DMZ, restricted networks)
   - Redundancy (if one poller fails, reassign nodes)
@@ -70,7 +70,7 @@ Core module providing:
 - **Interface monitoring**: Bandwidth utilization (in/out octets), errors, discards, operational/admin status
 - **Hardware health**: Temperature, fan, power supply status via vendor MIBs
 - **Custom SNMP pollers**: Poll arbitrary OIDs and graph/alert on results
-- **Network Atlas**: Manual topology mapping tool
+- **Intelligent Maps**: Topology mapping (Network Atlas is deprecated)
 
 ### NTA (NetFlow Traffic Analyzer)
 Flow-based traffic analysis module:
@@ -189,7 +189,7 @@ Time-synchronized cross-domain metric correlation:
 |---|---|
 | Orion.Nodes | All monitored nodes |
 | Orion.NPM.Interfaces | Network interfaces |
-| Orion.AlertStatus | Active and historical alerts |
+| Orion.AlertActive | Currently active alerts |
 | Orion.Events | System and device events |
 | Orion.NetFlow.Flows | Flow data (NTA) |
 | Orion.NCM.Configs | Configuration snapshots (NCM) |
@@ -197,21 +197,22 @@ Time-synchronized cross-domain metric correlation:
 
 ### Access Methods
 - **SWQL Studio**: Desktop application (part of Orion SDK); interactive query editor with entity browser
-- **REST API**: `GET https://<server>:17778/SolarWinds/InformationService/v3/Json/Query?query=<URL-encoded-SWQL>`
+- **REST API**: `GET https://<server>:17774/SolarWinds/InformationService/v3/Json/Query?query=<URL-encoded-SWQL>`
 - **Web Console**: Report builder uses SWQL; custom query widgets available
 - **PowerShell**: `Get-SwisData -SwisConnection $conn -Query "SELECT ..."`
 
 ## Orion SDK / REST API
 
 ### Endpoints
-- Base: `https://<orion-server>:17778/SolarWinds/InformationService/v3/Json/`
+- Base: `https://<orion-server>:17774/SolarWinds/InformationService/v3/Json/` (17778 is the legacy REST port)
 - Query: `GET /Query?query=<SWQL>`
-- CRUD: `POST /Create/<entity>`, `POST /<entity>/Update`, `POST /<entity>/Delete`
+- CRUD: `POST /Create/<entity>`; then `GET`, `POST` (update) or `DELETE` on the object's `swis://` URI; `POST /BulkUpdate` and `POST /BulkDelete`
 - Invoke: `POST /Invoke/<entity>/<verb>`
 
 ### Authentication
 - Windows Integrated Authentication (Kerberos/NTLM)
 - Basic Authentication (username/password, Orion account)
+- OAuth and user API tokens (2026.4 and later)
 
 ### Common Automations
 - **Auto-onboarding**: Query CMDB, create nodes via API, assign to polling engines
@@ -222,12 +223,9 @@ Time-synchronized cross-domain metric correlation:
 ## Scalability
 
 ### Sizing Guidelines
-| Metric | Single Engine | Multi-Engine |
-|---|---|---|
-| Nodes | Up to 1,200 | 10,000+ (with APEs) |
-| Interfaces | Up to 50,000 | 250,000+ |
-| Pollers | 1 | 5-20 APEs |
-| SQL Server | Standard | Enterprise (Always On AG) |
+- Size the platform by monitored elements, not only nodes. Additional engines for capacity are relevant above 12,000 elements
+- Recommended server specification for large deployments: 8 CPU cores, 32 GB RAM, 100 GB SSD; extra large (up to 1,000,000 elements): 12 cores, 64 GB RAM, 150 GB SSD
+- Source: https://documentation.solarwinds.com/en/success_center/orionplatform/content/system_requirements/solarwinds_platform_2026-4_system_requirements.htm
 
 ### Performance Tuning
 - **SQL I/O**: SSD storage for SQL data and tempdb; most common bottleneck

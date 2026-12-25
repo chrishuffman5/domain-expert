@@ -6,11 +6,15 @@ license: MIT
 
 # Fortinet SD-WAN
 
-This skill covers Fortinet SD-WAN built natively into FortiOS across all supported versions (7.2 through 7.6). Areas of expertise include:
+This skill covers Fortinet SD-WAN built natively into FortiOS, focused on the 7.4, 7.6 and 8.0 release branches.
+
+**Latest releases (as of December 2026):** FortiOS 8.0.3 (newest), 7.6.9 and 7.4.14. Check maturity level, release notes and lifecycle dates (`support.fortinet.com`) before choosing a build. SSL VPN tunnel mode is removed from 7.6.3, so remote access designs use IPsec or ZTNA.
+
+Areas of expertise include:
 
 - FortiGate as converged SD-WAN edge and NGFW (no separate SD-WAN appliance)
 - SD-WAN zones, members, health checks (performance SLAs)
-- SD-WAN rules with five steering strategies (manual, best-quality, lowest-cost, maximize-bandwidth, minimum-SLA)
+- SD-WAN rules and steering modes (auto, manual, best quality, lowest cost, load balancing)
 - ADVPN (classic) and ADVPN 2.0 dynamic mesh architecture
 - ISDB (Internet Service Database) and FortiGuard application steering
 - IPsec overlay creation (hub-spoke, per-transport overlays)
@@ -31,7 +35,7 @@ When a question is version-specific, consult the matching `references/versions/`
    - **Administration** -- Follow FortiManager orchestration guidance below
    - **Integration** -- FortiSASE, ZTNA, FortiClient guidance
 
-2. **Identify version** -- Determine FortiOS version. If unclear, ask. Version matters significantly for ADVPN 2.0 (7.4+), passive health checks (7.4.1+), and ADVPN 2.0 enhancements (7.6).
+2. **Identify version** -- Determine FortiOS version. If unclear, ask. Version matters for ADVPN 2.0 (7.4.2+), rule load balancing syntax (7.4.1+), and SD-WAN volume quotas (8.0).
 
 3. **Load context** -- Read the relevant reference file for deep knowledge.
 
@@ -95,9 +99,10 @@ end
 ```
 
 Member attributes:
-- **cost**: Relative cost for lowest-cost steering strategy
-- **priority**: Lower number = higher priority for manual/failover steering
-- **weight**: Used by maximize-bandwidth strategy for proportional distribution
+- **cost**: Relative cost for lowest-cost (`mode sla`) steering
+- **priority**: Lower number = higher priority for failover ordering
+- **weight** / **volume-ratio**: Proportional distribution when load balancing
+- **transport-group**: Underlay grouping used by ADVPN 2.0 (7.4.2+)
 - **status**: enable/disable member without removing it
 
 ### Health Checks (Performance SLAs)
@@ -112,15 +117,22 @@ config system sdwan
       set failtime 5
       set recoverytime 5
       set members 1 2
+      config sla
+        edit 1
+          set latency-threshold 150
+          set jitter-threshold 30
+          set packetloss-threshold 2
+        next
+      end
     next
   end
 end
 ```
 
-**Probe protocols**: ICMP (ping), TCP-echo, UDP-echo, HTTP, HTTPS, DNS, TWAMP
+**Probe protocols** (`set protocol`): `ping`, `tcp-echo`, `udp-echo`, `tcp-connect`, `http`, `https`, `dns`, `ftp`, `twamp`
 **Metrics collected**: latency, jitter, packet loss, MOS (for VoIP quality)
 
-**Passive health checks** (7.4.1+): Derive SLA metrics from actual application traffic without active probing. Reduces probe overhead; useful for applications with known SLA profiles.
+**Passive health checks** (`set detect-mode passive` or `prefer-passive`): Derive SLA metrics from real traffic instead of, or before, active probes. Reduces probe overhead.
 
 ## SD-WAN Rules (Traffic Steering)
 
@@ -128,13 +140,15 @@ Rules are processed top-down; first matching rule governs path selection.
 
 ### Steering Strategies
 
-| Strategy | Behavior | Best For |
-|---|---|---|
-| **Manual** | Explicitly specify preferred interface; no dynamic selection | Static traffic paths, simple failover |
-| **Best Quality** | Select interface with best metric (lowest latency/jitter/loss); re-evaluates continuously | Voice, video, real-time applications |
-| **Lowest Cost** | Prefer lowest-cost interface meeting quality thresholds | Cost-sensitive general traffic |
-| **Maximize Bandwidth** | Distribute sessions across interfaces for aggregate throughput | Bulk transfers, high-bandwidth applications |
-| **Minimum SLA** | Stay on current link unless SLA violated; minimize reroutes | Stability-first, avoid flapping |
+| Strategy (GUI) | CLI | Behavior | Best For |
+|---|---|---|---|
+| **Automatic** | `set mode auto` | Choose by link quality automatically | Simple designs |
+| **Manual** | `set mode manual` | Fixed interface preference order | Static paths, simple failover |
+| **Best Quality** | `set mode priority` + `link-cost-factor` | Prefer the member with the best metric | Voice, video, real-time |
+| **Lowest Cost (SLA)** | `set mode sla` + `config sla` | Among members meeting the SLA, prefer lowest cost / configured order | General and SaaS traffic |
+| **Load balancing** | `set load-balance enable` (7.4.1+, on `manual` or `sla`) | Distribute sessions across eligible members | Bulk transfers, aggregate throughput |
+
+`best-quality`, `lowest-cost` and `maximize-bandwidth` are not CLI values. The `load-balance` rule mode exists only up to 7.4.0. Use `hold-down-time` or SLA stickiness to limit path changes for long-lived sessions.
 
 ### Rule Configuration
 ```
@@ -142,7 +156,7 @@ config system sdwan
   config service
     edit 1
       set name "VOICE-STEERING"
-      set mode best-quality
+      set mode priority
       set link-cost-factor latency
       set health-check "VOICE-SLA"
       set dst "VOICE-SERVERS"
@@ -150,8 +164,13 @@ config system sdwan
     next
     edit 2
       set name "SAAS-TRAFFIC"
-      set mode lowest-cost
-      set health-check "INTERNET-SLA"
+      set mode sla
+      config sla
+        edit "INTERNET-SLA"
+          set id 1
+        next
+      end
+      set priority-members 1 2
       set internet-service enable
       set internet-service-name "Microsoft-Office365" "Salesforce"
     next
@@ -174,30 +193,44 @@ set internet-service-name "Microsoft-Office365" "Microsoft-Teams"
 ### FortiGuard Application Signatures
 DPI engine classifies applications using L7 signatures, TLS SNI, behavioral analysis:
 ```
-set application 1234 5678   # application ID references
+set internet-service enable
+set internet-service-app-ctrl 1234 5678   # application control IDs, inside an SD-WAN rule
 ```
 
 ## ADVPN (Auto Discovery VPN)
 
-### ADVPN Classic (7.2 and earlier)
+### ADVPN Classic
 Hub-spoke IPsec overlay with automatic shortcut tunnels:
 - Hub receives spoke-to-spoke traffic and sends "shortcut advice" to both spokes
-- Spokes negotiate direct IPsec tunnel bypassing the hub
-- Shortcut maintained while traffic active; torn down after idle timeout
-- **Limitation**: Single shortcut per spoke-pair; no SD-WAN awareness for shortcut selection
+- Spokes negotiate a direct IPsec tunnel bypassing the hub
+- Shortcut maintained while traffic is active; torn down after idle timeout
+- **Limitation**: Shortcut selection is not driven by SD-WAN quality data
 
-### ADVPN 2.0 (7.4+ / Enhanced in 7.6)
-Ground-up redesign natively integrated with SD-WAN:
+### ADVPN 2.0 (FortiOS 7.4.2+)
+Shortcut selection integrated with SD-WAN:
 
-**Three control-plane mechanisms**:
-1. **Discovery**: Spoke discovers remote spoke topology (available WAN interfaces, overlay colors, health)
-2. **Path Selection**: Spoke locally selects optimal shortcut based on SD-WAN SLA metrics -- no hub involvement
-3. **Health Updates**: Periodic health updates over active shortcuts; continuous re-evaluation
+1. **Discovery**: Spoke learns the remote spoke's available underlays and their health
+2. **Path Selection**: Spoke selects the shortcut locally from SD-WAN health data
+3. **Health Updates**: Health is exchanged over active shortcuts and re-evaluated
 
-**FortiOS 7.6 Enhancements**:
-- Multiple shortcuts per spoke-pair for load balancing
-- Traffic distributed across shortcuts using SD-WAN maximize-bandwidth strategy
-- Dynamic shortcut lifecycle aligned with health check state
+Enable it on the spoke SD-WAN overlay zone:
+```
+config system sdwan
+  config zone
+    edit "OVERLAY"
+      set advpn-select enable
+      set advpn-health-check "OVERLAY-SLA"
+    next
+  end
+  config members
+    edit 3
+      set transport-group 1
+    next
+  end
+end
+```
+
+FortiOS 7.6 extends ADVPN 2.0 shortcut handling; see `references/versions/7.6.md`.
 
 ## FortiManager Orchestration
 
@@ -277,9 +310,9 @@ diagnose sniffer packet wan1 "host 8.8.8.8" 4 0 l
 
 4. **Confusing priority-members with member priority** -- `priority-members` in an SD-WAN rule specifies the preferred member order for that rule. `priority` on the member object is a global attribute used for failover ordering.
 
-5. **Not enabling SD-WAN logging** -- SD-WAN performance SLA logs are disabled by default. Enable them for FortiAnalyzer ingestion: `config log setting` > `set sdwan-log enable`.
+5. **No SLA log periods** -- `sla-fail-log-period` and `sla-pass-log-period` on a health check default to 0, so periodic SLA logs are not generated. Set both when FortiAnalyzer SLA trending is needed.
 
-6. **ADVPN classic limitations on 7.2** -- Classic ADVPN does not integrate with SD-WAN path selection for shortcut tunnels. Upgrade to 7.4+ for ADVPN 2.0.
+6. **Expecting ADVPN 2.0 below 7.4.2** -- Zone `advpn-select` does not exist on earlier builds; shortcuts there are not selected from SD-WAN health data.
 
 7. **Forgetting to reference health check in SD-WAN rule** -- An SD-WAN rule without a health check reference cannot perform quality-based steering. Always associate a health check with non-manual rules.
 
@@ -307,7 +340,9 @@ Read `references/encryption.md` for storage and transport encryption, PQ status,
 
 | Version | Reference | What's version-specific |
 |---|---|---|
-| 7.6 | `references/versions/7.6.md` | FortiOS 7.6, ADVPN 2.0 enhancements, multiple shortcuts per spoke-pair, SD-WAN maximize-bandwidth across shortcuts |
+| 7.4 | `references/versions/7.4.md` | ADVPN 2.0 introduction (7.4.2), rule load-balance syntax change (7.4.1) |
+| 7.6 | `references/versions/7.6.md` | ADVPN 2.0 enhancements, ML-KEM overlays, SSL VPN tunnel mode removal |
+| 8.0 | `references/versions/8.0.md` | Volume quotas and overage, duplication thresholds, ML-DSA/SLH-DSA |
 
 ## Reference Files
 

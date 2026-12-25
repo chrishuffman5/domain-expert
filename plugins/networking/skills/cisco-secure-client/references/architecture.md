@@ -11,9 +11,9 @@
 ### SSL/TLS + DTLS
 - TLS (TCP 443): Control channel and data fallback
 - DTLS (UDP 443): Preferred data transport
-- DTLS avoids TCP-over-TCP retransmission (~30-50% throughput gain)
-- TLS 1.2 minimum; TLS 1.3 on ASA 9.10.1+
-- DTLS 1.0 default; DTLS 1.2 on ASA 9.10.1+
+- DTLS avoids TCP-over-TCP retransmission
+- Set TLS 1.2 as the headend minimum; TLS 1.3 needs ASA 9.19(1)+ and client 5.0.01242+
+- Use DTLS 1.2; do not rely on DTLS 1.0
 
 ### Protocol Flow
 1. Client connects TCP/443 (TLS)
@@ -23,17 +23,17 @@
 5. If DTLS fails, data falls back to TLS automatically
 
 ### IPsec/IKEv2
-- Supported on FTD headends
+- Supported on ASA and FTD headends
 - IKEv2 for key exchange; ESP tunnel for data
 - Better performance than SSL for high throughput
-- On FTD: `IKEv2 enable outside` in Platform Settings
+- On FTD: enable IPsec IKEv2 on the access interface in the remote access VPN policy
 
 ## Headend Platforms
 
 | Platform | Protocols | Management |
 |---|---|---|
-| Cisco ASA | SSL/DTLS, IKEv2 | ASDM, CLI, CDO |
-| Cisco FTD | SSL/DTLS, IKEv2 | FMC, FDM, CDO |
+| Cisco ASA | SSL/DTLS, IKEv2 | ASDM, CLI, Security Cloud Control |
+| Cisco FTD | SSL/DTLS, IKEv2 | FMC, FDM, Security Cloud Control |
 | Catalyst SD-WAN | SSL (client VPN) | vManage |
 | Cisco Secure Access | Cloud ZTNA + VPN | Dashboard |
 
@@ -42,7 +42,7 @@
 ### SAML 2.0
 - Azure AD/Entra ID, Okta, Ping Identity
 - System browser support: true SSO with biometric, hardware tokens
-- Profile: `<UseExternalBrowser>true</UseExternalBrowser>`
+- External (system) browser is selected on the headend connection profile, not in the client profile XML
 
 ### Certificate
 - Machine cert for device trust
@@ -126,7 +126,7 @@ iOS/Android: only specified app traffic through VPN. Configured via MDM.
 - Full compliance via ISE Policy Service Node
 - RADIUS CoA for dynamic policy enforcement
 - Compliant/Non-Compliant/Unknown status
-- Requires ISE Premier license
+- Most features need Secure Client Premier (CoA and ACIDex: Advantage), in addition to ISE licensing
 
 ## Deployment
 
@@ -145,33 +145,41 @@ msiexec /package cisco-secure-client-*-core-vpn-predeploy-k9.msi /quiet /noresta
 msiexec /package cisco-secure-client-*-isecposture-predeploy-k9.msi /quiet /norestart
 ```
 
-## Platform Support (5.1.x)
+## Platform Support (5.1.x, as of December 2026)
 
-| Platform | Notes |
+| Platform | Supported |
 |---|---|
-| Windows 10/11 x64 | Fully supported |
-| Windows 11 ARM64 | Native ARM64 binaries; SBL supported |
-| macOS 12-15 | Network Extension framework |
-| Linux (RHEL, Ubuntu) | Core VPN + select modules |
-| iOS 16+ | Per-app VPN, IKEv2, SSL |
-| Android 10+ | SSL/DTLS VPN |
+| Windows | Microsoft-supported Windows 11 and 10 (x64) |
+| Windows 11 ARM64 | Yes, except Network Access Manager and ThousandEyes |
+| macOS | 15 (5.1.6.103+), 26 (5.1.12.146+), 27 (5.1.20.333+) |
+| Linux x86_64 | RHEL 9.x and 10.x; Ubuntu 22.04, 24.04, 26.04; SLES 15 (limited VPN, for ISE Posture installation) |
+| Linux ARM64 | RHEL 9.x; Ubuntu 22.04, 24.04 (ZTA is beta) |
+| iOS / Android | Separate mobile releases; check their own release notes |
 
 ## Version Reference
 
-| Version | Key Changes |
-|---|---|
-| 5.1.14 (MR14, Jan 2026) | Cloud management default; flexible deploy |
-| 5.1.13 (MR13) | Device serial for device ID |
-| 5.0.x (2022-2023) | Initial rebrand from AnyConnect 4.x |
+| Version | Date | Key changes |
+|---|---|---|
+| 5.1.20.333 | 2026-09-11 | macOS 27; Endpoint Data Loss Prevention; NAM machine-authentication fallback on smart card removal |
+| 5.1.19.1862 | 2026-07-31 | Maintenance release |
+| 5.1.18.314 | 2026-06-25 | Maintenance release |
+| 5.1.17.3394 | 2026-05-11 | Maintenance release (SAML external-browser users: avoid 5.1.17.3382) |
+| 5.1.16.194 | 2026-03-11 | Maintenance release |
+| 5.1.15.287 | 2026-02-19 | Linux moves to RPM/DEB packages |
+| 5.1.14.145 | 2025-12-19 | Maintenance release |
+| 5.0.x | 2022-2023 | First releases under the Secure Client name; upgrade to 5.1.x |
 
 ## Licensing
 
-| Tier | Modules |
+| Tier | Covers |
 |---|---|
-| Advantage | VPN, Umbrella (limited) |
-| Premier | VPN, Posture, NVM, AMP Enabler |
-| Secure Access | ZTA, cloud SASE |
-| ISE Premier (separate) | ISE Posture activation |
+| Advantage | VPN, IKEv2, TND, Always-On, SBL, basic endpoint context, 802.1X supplicant, FIPS |
+| Premier | Advantage plus NVM, posture, clientless VPN (ASA 9.16 and earlier), Suite B, SAML |
+| VPN Only (perpetual) | VPN, clientless VPN termination on ASA (9.16 and earlier), FIPS, Suite B, SAML; no Umbrella, ISE Posture, NVM or NAM |
+
+Zero Trust Access is licensed through Cisco Secure Access.
+
+Sources: https://www.cisco.com/c/en/us/td/docs/security/vpn_client/anyconnect/Cisco-Secure-Client-5/release/notes/release-notes-cisco-secure-client-5-1.html and https://www.cisco.com/c/en/us/td/docs/security/vpn_client/anyconnect/Cisco-Secure-Client-5/feature/guide/cisco-secure-client-features-licenses-and-oss-release-5.html
 
 ## Troubleshooting Commands (ASA)
 

@@ -3,7 +3,7 @@
 ## Hosted Zones
 
 **Public**: anycast-served from AWS edge locations; four nameservers per zone.
-**Private**: accessible from associated VPCs only; requires enableDnsHostNames and enableDnsSupport.
+**Private**: accessible from associated VPCs only; requires enableDnsHostnames and enableDnsSupport. Optional public DNS fallback applies on NXDOMAIN.
 
 ## Alias Records
 
@@ -12,7 +12,7 @@ Zone-apex compatible, free queries, auto-updating. Targets: ALB, NLB, CLB, Cloud
 ## Routing Policies
 
 ### Weighted
-Weight 0-255 per record. Proportion = weight / sum. Use for A/B testing, canary.
+Weight 0-255 per record. Proportion = weight / sum (all zero = equal). Up to 100 weighted records per name and type. Use for A/B testing, canary.
 
 ### Latency
 Routes to lowest-latency AWS region. Specify region per record.
@@ -21,10 +21,10 @@ Routes to lowest-latency AWS region. Specify region per record.
 PRIMARY + SECONDARY. Health check required on primary.
 
 ### Geolocation
-Routes by country/continent/US state. Default record required.
+Routes by country/continent/US state. Without a `*` default record, unmatched queries get "no answer".
 
 ### Geoproximity
-Distance-based with bias (-99 to +99). Requires Traffic Flow. Positive bias = more traffic.
+Distance-based with bias (-99 to +99). Configure as record sets (AWS Region, Local Zone Group or coordinates) or in Traffic Flow. Positive bias = more traffic.
 
 ### IP-Based
 CIDR collections with named locations. Routes by client IP CIDR blocks.
@@ -32,16 +32,20 @@ CIDR collections with named locations. Routes by client IP CIDR blocks.
 ### Multivalue Answer
 Up to 8 healthy records per query. Not a true load balancer.
 
+### AZ-Affinity
+Answers from the most specific matching location (AZ ID such as `use1-az1`, Zone Group, Region, partition, global), falling back when there is no healthy record. Cannot be combined with another routing policy on the same record.
+
 ## Health Checks
 
 Endpoint: HTTP/HTTPS/TCP, 10s or 30s interval, 1-10 failure threshold, optional string match.
-Calculated: AND/OR/NOT of up to 256 child checks.
+Calculated: healthy when at least HealthThreshold of up to 256 child checks are healthy; optional inversion.
+HTTPS checks require TLS 1.0-1.2 on the endpoint.
 CloudWatch alarm: for private endpoints. Monitors alarm state.
 ARC routing controls: manual/automated DR switching.
 
 ## DNSSEC
 
-KSK: customer-managed via KMS (us-east-1, ECC_NIST_P256). ZSK: auto-managed (~7 day rotation).
+KSK: customer-managed via KMS (us-east-1, ECC_NIST_P256). ZSK: managed by Route 53.
 
 Enable: create KSK, enable zone DNSSEC, publish DS at registrar. KSK rotation is manual.
 
@@ -49,13 +53,15 @@ Alarms: `DNSSECInternalFailure`, `DNSSECKeySigningKeysNeedingAction`.
 
 ## Route 53 Resolver
 
-Inbound endpoints: ENIs in VPC subnets for on-prem to query AWS. 10K QPS per IP.
+Inbound endpoints (default or delegation): ENIs in VPC subnets for on-prem to query AWS. QPS per IP is quota-bound; create at least two IPs.
 Outbound endpoints: ENIs for AWS to forward to on-prem.
-Rules: FORWARD (domain to IPs), SYSTEM (auto for private zones), auto-defined (catch-all).
+Rule types: FORWARD (domain to IPs), SYSTEM, RECURSIVE (auto-defined catch-all), DELEGATE.
+
+Global Resolver (separate service, `aws route53globalresolver`, us-east-2): anycast Do53/DoT/DoH for clients outside the VPC.
 
 ## DNS Firewall
 
-Domain lists (managed + custom), rule groups with priority, actions (ALLOW/ALERT/BLOCK).
+Domain lists (managed + custom), rule groups with priority, actions (ALLOW/ALERT/BLOCK; block responses NODATA, NXDOMAIN or OVERRIDE). Advanced rules detect DGA, tunneling and dictionary DGA.
 Managed via Firewall Manager for multi-account. CloudWatch Logs for match events.
 
 ## ARC

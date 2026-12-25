@@ -2,7 +2,7 @@
 
 ## Platform Overview
 
-NetScaler ADC (Application Delivery Controller) is Citrix's flagship load balancing and application delivery platform. Current version: **14.1** (ongoing build releases through 2026). NetScaler is the current brand name, rebranded from Citrix ADC / NetScaler in 2022 by Cloud Software Group.
+NetScaler ADC (Application Delivery Controller), formerly Citrix ADC, is the load balancing and application delivery platform of NetScaler (Cloud Software Group). Current release train: **14.1** (builds 14.1-73.x as of December 2026). Build and lifecycle details are in `SKILL.md`.
 
 ---
 
@@ -38,7 +38,7 @@ NetScaler ADC (Application Delivery Controller) is Citrix's flagship load balanc
 
 - Single physical chassis hosting multiple isolated VPX instances
 - Each VPX instance has dedicated CPU, memory, and network resources
-- Hypervisor-based isolation (XenServer or KVM)
+- Hypervisor-based isolation, managed by the SDX Management Service (SVM), which needs its own security patching
 - Use cases: Service providers, shared infrastructure, dev/test environments
 - Central management of all VPX instances on the chassis
 
@@ -47,7 +47,7 @@ NetScaler ADC (Application Delivery Controller) is Citrix's flagship load balanc
 - NetScaler software running directly on Linux servers without hypervisor
 - DPDK-based packet processing for high performance
 - Eliminates hypervisor overhead while running on commodity x86 hardware
-- Supported Linux distributions: Ubuntu, RHEL/CentOS
+- Check the BLX documentation for supported Linux distributions per build
 - Best for: organizations wanting MPX-class performance on standard servers
 
 ---
@@ -223,30 +223,30 @@ Site NYC                              Site LON
 Internet -> K8s NodePort/LB -> CPX Pod -> Backend Pods
 ```
 - CPX runs as a pod inside the cluster
-- CIC sidecar translates Ingress resources to NetScaler config
+- Ingress Controller sidecar translates Ingress resources to NetScaler config
 - Best for: cloud-native deployments, per-namespace isolation
 
 **Model 2: VPX/MPX external (Ingress)**
 ```
 Internet -> VPX/MPX (external) -> K8s NodePort -> Backend Pods
 ```
-- CIC runs in-cluster; programs external VPX/MPX via NITRO API
+- Ingress Controller runs in-cluster; programs external VPX/MPX via NITRO API
 - Best for: enterprise deployments with existing NetScaler infrastructure
 
-**Model 3: CPX sidecar (Service Mesh)**
+**Model 3: Service mesh lite**
 ```
-Pod A [App + CPX sidecar] <-> Pod B [App + CPX sidecar]
+Pod A -> standalone CPX -> Pod B
 ```
-- CPX injected as sidecar proxy for east-west traffic
-- CIC manages sidecar configuration
-- Provides mTLS, traffic shaping, observability between services
+- A standalone CPX handles selected east-west traffic instead of a sidecar per pod
+- Same Ingress resources and controller as north-south traffic
 
-### Citrix Ingress Controller (CIC)
+### NetScaler Ingress Controller
 
+- Named NetScaler Ingress Controller (NSIC)
 - Watches Kubernetes API for Ingress, Service, Endpoint changes
 - Translates K8s state to NetScaler configuration via NITRO API
-- Supports: Ingress resources, Gateway API (alpha), NetScaler-specific CRDs
-- CRDs: `VirtualServer`, `Listener`, `HTTPRoute` for advanced routing beyond Ingress spec
+- Supports Ingress resources and NetScaler CRDs; Gateway API is handled by the separate NetScaler Kubernetes Gateway Controller
+- CRDs: `Listener` and `HTTPRoute` for advanced content routing, plus policy CRDs (rewrite-responder, rate limit, auth, WAF, bot, CORS)
 
 ---
 
@@ -265,7 +265,7 @@ Pod A [App + CPX sidecar] <-> Pod B [App + CPX sidecar]
 - Configurable TTL and cache invalidation rules
 - Cache policies based on URL, query string, headers
 - Reduces origin server load; improves response time for repeat requests
-- Flash cache: microsecond-level caching for extremely hot content
+- Flash cache option on content groups for sudden request surges (mutually exclusive with Poll Every Time)
 
 ---
 
@@ -282,7 +282,8 @@ Pod A [App + CPX sidecar] <-> Pod B [App + CPX sidecar]
 
 - Up to 32 NetScaler nodes in a cluster
 - Active-Active: all nodes process traffic
-- Striped IP (CLIP): single management IP; configuration synced across all nodes
+- Cluster IP (CLIP): single management address; configuration synced across all nodes
+- Striped IP: active on all nodes
 - Spotted IP: node-specific IPs for services requiring affinity
 
 ### Configuration Sync
@@ -345,23 +346,23 @@ curl "https://ns/nitro/v1/stat/interface"
 
 ## Licensing
 
-### License Types
+### License State (as of December 2026)
 
-| Type | Description | Status |
-|---|---|---|
-| **File-based** | Manual license file per appliance | **EOL April 15, 2026** |
-| **Pooled** | Central license pool (ADM-managed) | Current |
-| **Subscription** | Annual/multi-year subscription | Current |
-| **Express** | Free tier (limited features, 20 Mbps) | Available |
+| Type | Status |
+|---|---|
+| **File-based** | End of life April 15, 2026 |
+| **LAS activation (Pooled / Flexed entitlements)** | Current; online or offline |
+| **CPX Express** | Unlicensed CPX runs at 20 Mbps |
+
+LAS minimum builds: 14.1-51.80, 13.1-60.29, 13.1-37.247 (FIPS).
 
 ### Migration Path
 
-1. Inventory all NetScaler instances and current license types
-2. Contact Cloud Software Group for license conversion entitlements
-3. Deploy NetScaler Console (ADM) for pooled license management
-4. Apply new licenses to each instance
-5. Verify feature availability and throughput post-migration
-6. Decommission file-based license infrastructure
+1. Inventory all NetScaler instances, builds and current license types
+2. Upgrade each to a build that meets the LAS minimum and the current security bulletins
+3. Allocate entitlements (bandwidth in multiples of 10 Mbps for Pooled/Flexed on VPX, BLX, CPX)
+4. Activate through LAS (online, or offline token for isolated appliances)
+5. Verify feature availability and throughput, then retire license files
 
 ---
 

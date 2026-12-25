@@ -10,13 +10,10 @@
 - Manages device onboarding, feature/device templates, policy distribution, software upgrades, certificate provisioning
 - Single instance or cluster (minimum 3 nodes) for HA and scale
 - Cluster uses internal Elasticsearch + Cassandra data layer
-- Communicates to controllers and edge routers via DTLS/TLS on port 12446 (NETCONF)
+- Manages controllers and edge routers with NETCONF carried over the DTLS/TLS control connections
 - Release 20.18 added global search across devices, templates, policies, logs; guided Day-0 task flow
 
-**Cluster Sizing**:
-- 3-node cluster: Up to 2,000 devices
-- 6-node cluster: Up to 6,000 devices
-- Each node requires minimum 32 vCPU, 64 GB RAM, 500 GB SSD for production
+**Cluster Sizing**: node counts, device limits, vCPU, RAM and disk change per release. Take them from Cisco's Recommended Computing Resources page for the running release (linked from the Control Components compatibility matrix); never quote figures from memory.
 
 ### SD-WAN Controller (vSmart)
 
@@ -27,8 +24,7 @@
 - Applies centralized control policy before advertising routes
 - Failure does NOT break existing data-plane tunnels (BFD stays up)
 - No new route/policy changes until recovery
-- Scale: 1 vSmart per ~2,000 WAN Edge devices; up to 6 instances in large deployments
-- Sizing: 8 vCPU, 16 GB RAM minimum per instance
+- Scale and sizing: per the Recommended Computing Resources page for the release
 
 ### SD-WAN Validator (vBond)
 
@@ -40,7 +36,6 @@
 - Advertises vSmart and vManage addresses to authenticating edge devices
 - Must have a public IP (or 1:1 NAT); deployed in DMZ
 - Port 12346 UDP (DTLS)
-- Lightweight: 2 vCPU, 4 GB RAM
 
 ## OMP (Overlay Management Protocol) Internals
 
@@ -71,6 +66,7 @@ A TLOC is a 3-tuple: `(System-IP, Color, Encapsulation)`
 - `private1` through `private6` -- Custom private labels
 - `lte` -- Cellular WAN
 - `3g` -- Legacy cellular
+- Also available: `default`, `metro-ethernet`, `red`, `green`, `blue`, `gold`, `silver`, `bronze`, `custom1` to `custom3`
 
 Color determines tunnel formation behavior:
 - **Public colors** (public-internet, biz-internet): Attempt NAT traversal; use STUN via vBond
@@ -101,7 +97,7 @@ Remote WAN Edges receive routes, build IPsec tunnels to learned TLOCs
 - During vSmart unavailability, WAN Edge preserves cached OMP routes
 - Data plane continues forwarding based on cached state
 - If timer expires before vSmart recovery, WAN Edge purges all OMP routes
-- Configurable: `omp graceful-restart-timer <seconds>`
+- Configurable in the OMP feature (graceful restart timer, seconds)
 
 ## Data Plane Architecture
 
@@ -158,14 +154,15 @@ Catalyst Center (formerly DNA Center) integrates with SD-WAN Manager:
 
 ## Version Compatibility Matrix
 
-| Controller Release | IOS-XE Release | Track | Notes |
+| Control Components | IOS XE | First fixed release for CVE-2026-76504 | Notes |
 |---|---|---|---|
-| 20.12.x | 17.12.x | LTS | Stable; recommended for production LTS |
-| 20.13.x | 17.13.x | Standard | |
-| 20.14.x | 17.14.x | Standard | |
-| 20.15.x | 17.15.x | LTS | SLA threshold improvements; EAAR enhancements |
-| 20.16.x | 17.16.x | Standard | |
-| 20.17.x | 17.17.x | Standard | |
-| 20.18.x | 17.18.x | Current | Global search; NWPI security alert tracing |
+| 20.9.x | 17.9.x | 20.9.10.1 | |
+| 20.12.x | 17.12.x | 20.12.8.2 | |
+| 20.15.x | 17.15.x | 20.15.6.1 | Extended Maintenance |
+| 20.18.x | 17.18.x | 20.18.4.1 | Last 20.x train |
+| 26.1.x | 26.1.x | 26.1.2.1 | First of the 26.x numbering |
+| 26.2.x | 26.2.x | 26.2.1 | Newest as of December 2026 |
 
-**Version alignment rule**: Controller major.minor must match IOS-XE release (20.18 pairs with 17.18). Controller can be one version ahead of edge routers during upgrades.
+Trains not listed (20.10, 20.11, 20.13, 20.14, 20.16, 20.17) are interim releases: plan a move to a listed train. Cisco's Standard Maintenance releases get 12 months of support from first shipment, Extended Maintenance releases 36 months.
+
+**Version alignment rule**: pair Control Components and IOS XE releases as above and upgrade controllers before edges. Confirm mixed combinations in Cisco's compatibility matrix.

@@ -51,7 +51,7 @@ The iterator performs recursive resolution:
 
 Optimizations:
 - **Prefetch**: re-resolves popular entries before TTL expiry (`prefetch: yes`)
-- **Qname minimisation**: sends minimal labels to each server (RFC 7816)
+- **Qname minimisation**: sends minimal labels to each server (RFC 9156)
 - **Aggressive NSEC**: uses cached NSEC records to answer negative queries without upstream query
 
 ## Module Pipeline
@@ -69,7 +69,7 @@ module-config: "validator cachedb iterator"
 # With Python scripting
 module-config: "validator python iterator"
 
-# With response IP policy
+# With response IP policy / RPZ
 module-config: "respip validator iterator"
 ```
 
@@ -129,7 +129,7 @@ def operate(id, event, qstate, qdata):
 Response IP policy for filtering based on answer content:
 - Block responses containing specific IP ranges
 - Redirect responses to different IPs
-- Apply EDNS Client Subnet policies
+- Applies RPZ zones (QNAME, response-IP, nsdname, nsip, client-IP triggers); EDNS Client Subnet is the separate `subnetcache` module
 - Use case: block responses pointing to known-malicious IPs
 
 ## DNSSEC Implementation
@@ -140,8 +140,8 @@ Response IP policy for filtering based on answer content:
 auto-trust-anchor-file: "/var/lib/unbound/root.key"
 ```
 
-- Initial trust anchor: IANA root zone KSK (RFC 7958)
-- Auto-update via RFC 5011 (DNS trust anchor sentinel)
+- Initial trust anchor: the IANA root zone KSK (`unbound-anchor -l` lists the built-in keys, including 38696)
+- Auto-update via RFC 5011
 - `unbound-anchor` utility: bootstrap trust anchor download
 - Key rollover: tracked via hold-down timer (30 days per RFC 5011)
 
@@ -191,7 +191,7 @@ server:
     http-notls-downstream: no              # require TLS (default)
 ```
 
-Available since Unbound 1.17. Provides encrypted DNS for clients. Combine with DoT upstream for full encrypted path.
+Available since Unbound 1.12.0. Provides encrypted DNS for clients. Combine with DoT upstream for full encrypted path.
 
 ### DNS over TLS (DoT) -- Incoming Server
 
@@ -219,7 +219,7 @@ Pi-hole (port 53) -> Unbound (port 5335, full recursion). Pi-hole handles ad/tra
 
 ### OPNsense / pfSense Appliance
 
-Unbound as system resolver with GUI management. DHCP lease registration. Local overrides via GUI. DoT upstream via GUI configuration. DNSBL plugin for DNS-based blocking.
+Unbound as system resolver with GUI management. DHCP lease registration. Local overrides via GUI. DoT upstream via GUI configuration. DNS blocklists (built in on OPNsense).
 
 ### Clustered with Redis Cache
 
@@ -234,11 +234,13 @@ Multiple Unbound instances behind load balancer sharing Redis cache via cachedb 
 | `num-threads` | 1 | Worker threads (set to CPU count) |
 | `msg-cache-size` | 4m | Message cache size |
 | `rrset-cache-size` | 4m | RRset cache size (set to 2x msg) |
-| `outgoing-range` | 4096 | Max concurrent outgoing queries |
-| `num-queries-per-thread` | 1024 | Max queries per thread |
-| `so-reuseport` | no | Distribute sockets across threads |
+| `outgoing-range` | 4096 (libevent; 960 minievent) | Ports opened per thread |
+| `num-queries-per-thread` | 2048 (libevent; 512 minievent) | Max queries per thread |
+| `so-reuseport` | yes | Per-thread listening sockets |
 | `prefetch` | no | Refresh popular entries before expiry |
-| `serve-expired` | no | Return stale records on upstream failure |
+| `serve-expired` | no | Return stale records when resolution fails or is slow |
+| `serve-expired-ttl` | 86400 | Max stale age in seconds (0 = no limit) |
+| `serve-expired-client-timeout` | 1800 | Milliseconds before answering with stale data |
 | `cache-min-ttl` | 0 | Minimum TTL floor for cached records |
 | `cache-max-ttl` | 86400 | Maximum TTL cap for cached records |
 | `aggressive-nsec` | yes | Use NSEC for synthesized negative answers |

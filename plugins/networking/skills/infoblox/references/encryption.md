@@ -6,7 +6,7 @@
 
 - **NIOS appliances:** hold the Grid database (DNS zones, DHCP leases, IPAM, admin accounts, TSIG keys), DNSSEC keys, certificates and backups. Appliance at-rest encryption of the database and backups is not confirmed from docs read [UNVERIFIED]; encrypt and access-control exported backups yourself.
 - **HSM:** WAPI exposes HSM group objects for SafeNet, Thales, Thales Luna and Entrust nShield (`hsm:safenetgroup`, `hsm:thalesgroup`, `hsm:thaleslunagroup`, `hsm:entrustnshieldgroup`), so keys can live in an external HSM (which keys NIOS places there not read on this pass).
-- **BloxOne / Universal DDI (SaaS at csp.infoblox.com):** at-rest statement and BYOK options not confirmed in this pass [UNVERIFIED].
+- **Universal DDI (SaaS at csp.infoblox.com):** at-rest statement and BYOK options not confirmed in this pass [UNVERIFIED].
 
 ## Transport encryption
 
@@ -18,7 +18,7 @@
 
 ## Post-quantum status
 
-- No Infoblox PQC statement or roadmap found for NIOS, BloxOne or Universal DDI [UNVERIFIED: portal pages unreadable].
+- No Infoblox PQC statement or roadmap found for NIOS or Universal DDI [UNVERIFIED: portal pages unreadable].
 - PQ key exchange on GUI/WAPI depends on the appliance TLS stack; front it with a PQ-capable proxy or VPN until Infoblox documents support.
 - DNSSEC has no standardized PQ algorithm; keep ECDSA P-256 or RSA.
 
@@ -28,11 +28,11 @@
 2. Install a CA-issued GUI/WAPI certificate and remove `curl -k` from automation.
 3. Where compliance requires HSM-held keys, configure a supported HSM group and confirm which keys NIOS stores there.
 4. Encrypt and restrict exported Grid backups.
-5. Ask Infoblox for its PQC/CNSA 2.0 roadmap and BloxOne key-management options at renewal.
+5. Ask Infoblox for its PQC/CNSA 2.0 roadmap and Universal DDI key-management options at renewal.
 
 ## Verification gaps
 
-- TLS versions and defaults, Grid VPN algorithms, appliance at-rest encryption and BloxOne BYOK: pages located but not readable on 2026-12-05.
+- TLS versions and defaults, Grid VPN algorithms, appliance at-rest encryption and Universal DDI BYOK: pages located but not readable on 2026-12-05.
 
 ## Sources
 

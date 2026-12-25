@@ -11,7 +11,7 @@
 ### SD-Access Fabric
 - Deployment stages: Discovery, Design, Policy, Provision, Assurance
 - Border node types: Default (Internet), External (WAN/DC), Internal (fusion/other fabric)
-- Requires Catalyst Center + DNA Advantage licensing
+- Requires Catalyst Center + Advantage-level (DNA Advantage) licensing
 
 ## Spanning Tree Configuration
 
@@ -54,7 +54,7 @@ line vty 0 15
   login local
   access-class MGMT-ACL in
 ip ssh version 2
-ip ssh dh-min-size 2048
+ip ssh dh min size 2048
 ```
 
 ### AAA
@@ -91,20 +91,25 @@ interface range GigabitEthernet1/0/25 - 48
 ## Upgrade Procedures
 
 ### Pre-Upgrade Checklist
-1. Review release notes and field notices
+1. Review release notes and field notices; on 26.x also remove insecure protocol commands (see `versions/26.1.md`)
 2. `show version` -- current version
 3. `dir flash:` -- verify storage space
 4. Backup config to TFTP/SCP
 5. `show redundancy states` -- verify SSO state
 6. `show switch` -- stack health (stacked switches)
 
-### ISSU (Stacked Switches)
+### Install-Mode Upgrade
 ```
-request platform software package install switch all file flash:<image>.bin
-show install log detail
+install add file flash:<image>.bin activate commit
 show install summary
-install commit
 ```
+The switch reloads. The older `request platform software package install` commands are deprecated since 16.10.1.
+
+### ISSU (Dual Supervisors, Install Mode Only)
+```
+install add file bootflash:<image>.bin activate issu commit
+```
+Catalyst 9200 and 9300 do not support ISSU, so plan a reload window for stacks.
 
 ### Post-Upgrade Verification
 ```

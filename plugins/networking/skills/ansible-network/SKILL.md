@@ -1,15 +1,22 @@
 ---
 name: ansible-network
-description: "Expert coverage of Ansible network automation across all ansible-core versions: network collections (cisco.ios, arista.eos, junipernetworks.junos), resource modules, connection plugins, Jinja2 templates, inventory design, config backup, and playbook patterns. Use for \"Ansible network\", \"network_cli\", \"resource module\", \"cisco.ios\", \"arista.eos\", \"junos\", \"Ansible playbook network\", \"Jinja2 template network\", \"Ansible VLAN\", \"Ansible BGP\". Do NOT use for cross-vendor comparison, platform selection, or category-wide architecture -- use the `network-automation` skill. Do NOT use for general-purpose Ansible (playbooks, roles, AWX/Tower, non-network modules) -- that's the `ansible` skill (in the `devops` plugin)."
+description: "Expert coverage of Ansible network automation across all ansible-core versions: network collections (cisco.ios, arista.eos, junipernetworks.junos), resource modules, connection plugins, Jinja2 templates, inventory design, config backup, and playbook patterns. Use for \"Ansible network\", \"network_cli\", \"resource module\", \"cisco.ios\", \"arista.eos\", \"junos\", \"Ansible playbook network\", \"Jinja2 template network\", \"Ansible VLAN\", \"Ansible BGP\". Do NOT use for cross-vendor comparison, platform selection, or category-wide architecture -- use the `network-automation` skill. Do NOT use for general-purpose Ansible (playbooks, roles, AWX/AAP, non-network modules) -- that's the `ansible` skill (in the `devops` plugin)."
 license: MIT
 ---
 
 # Ansible Network Automation
 
-This skill covers Ansible for network automation across all supported ansible-core versions. Areas of expertise include:
+This skill covers Ansible for network automation across all supported ansible-core versions.
+
+**Current releases (as of December 2026):** ansible-core 2.22.1 (supported: 2.20, 2.21, 2.22; 2.22 needs Python 3.13+ on the control node) and the Ansible community package 15.1.0, the only maintained package line. Key changes for network users:
+- ansible-core 2.21 removed the `paramiko` connection plugin. `ansible.netcommon.network_cli` should use `libssh` (`ansible-pylibssh`); its Paramiko backend is deprecated for removal after 2028-02-01.
+- The Ansible package no longer includes `junipernetworks.junos` from version 14. Install it explicitly or use Juniper's `juniper.device`.
+- ansible-core 2.22 masks registered secrets (vault values, `no_log` options) as `$REDACTED$` in output.
+
+Areas of expertise include:
 
 - Network connection plugins (network_cli, netconf, httpapi)
-- Vendor collections (cisco.ios, cisco.nxos, cisco.iosxr, arista.eos, junipernetworks.junos, paloaltonetworks.panos)
+- Vendor collections (cisco.ios, cisco.nxos, cisco.iosxr, arista.eos, junipernetworks.junos, juniper.device, paloaltonetworks.panos)
 - Network resource modules (declarative, idempotent resource management)
 - Platform-agnostic modules (ansible.netcommon: cli_command, cli_config, netconf_config, netconf_get)
 - Jinja2 templating for config generation
@@ -59,7 +66,7 @@ ansible_connection: netconf
 ansible_network_os: junipernetworks.junos.junos
 ```
 - Connects via SSH on port 830, exchanges structured XML
-- Preferred for Junos (all modules use NETCONF)
+- Preferred for Junos
 - Available for IOS-XE, NX-OS, IOS-XR (specific modules)
 - Returns structured data (no text parsing needed)
 
@@ -71,7 +78,7 @@ ansible_httpapi_use_ssl: true
 ```
 - Connects via HTTPS to device REST API
 - Preferred for Arista EOS (eAPI returns structured JSON)
-- Used for PAN-OS XML API, F5 iControl REST
+- Used by NX-API (NX-OS) and available for the PAN-OS XML API
 - Returns structured data natively
 
 ## Network Resource Modules
@@ -151,8 +158,10 @@ Resource modules are the preferred approach for network configuration. They mana
 - name: Configure BGP
   cisco.ios.ios_bgp_global:
     config:
-      as_number: 65001
-      router_id: 10.0.0.1
+      as_number: "65001"
+      bgp:
+        router_id:
+          address: 10.0.0.1
       neighbors:
         - neighbor_address: 10.0.0.2
           remote_as: 65002
@@ -196,8 +205,9 @@ Resource modules are the preferred approach for network configuration. They mana
 | `cisco.nxos` | NX-OS | network_cli / httpapi | nxos_vlans, nxos_interfaces, nxos_ospfv2, nxos_bgp_global, nxos_vrf |
 | `cisco.iosxr` | IOS-XR | network_cli / netconf | iosxr_config, iosxr_command, iosxr_interfaces |
 | `arista.eos` | Arista EOS | httpapi / network_cli | eos_vlans, eos_interfaces, eos_bgp_global, eos_ospfv2, eos_acls |
-| `junipernetworks.junos` | Junos | netconf | junos_config, junos_command, junos_interfaces, junos_vlans |
-| `paloaltonetworks.panos` | PAN-OS | httpapi | panos_security_rule, panos_address_object, panos_nat_rule |
+| `junipernetworks.junos` | Junos | netconf | junos_config, junos_command, junos_interfaces, junos_vlans (install separately with Ansible 14+) |
+| `juniper.device` | Junos | NETCONF (PyEZ) | rpc, config, facts, software |
+| `paloaltonetworks.panos` | PAN-OS | local (`provider`) or httpapi | panos_security_rule, panos_address_object, panos_nat_rule |
 
 ## Jinja2 Templating
 
@@ -224,14 +234,15 @@ Usage in playbook:
 ```yaml
 - name: Generate and push interface config
   cisco.ios.ios_config:
-    src: "{{ lookup('template', 'ios_interface.j2') }}"
+    content: "{{ lookup('ansible.builtin.template', 'ios_interface.j2') }}"
 ```
 
 ### Template Best Practices
 - Use `| default()` filter for optional values
 - Use `{% if %}` blocks for conditional config sections
 - Use `{% for %}` loops for repetitive structures (interfaces, VLANs, neighbors)
-- Test templates with `state: rendered` (generates config without connecting to device)
+- Test resource-module data with `state: rendered` (generates config without connecting to device)
+- Use `content:` with a template lookup on `ios_config`; Jinja2 processing inside `src:` is deprecated (cisco.ios 11.4+)
 - Keep templates small and focused (one template per config section)
 
 ## Config Backup
@@ -241,7 +252,7 @@ Usage in playbook:
   cisco.ios.ios_config:
     backup: yes
     backup_options:
-      filename: "{{ inventory_hostname }}_{{ ansible_date_time.date }}.cfg"
+      filename: "{{ inventory_hostname }}_{{ '%Y-%m-%d' | strftime }}.cfg"
       dir_path: /backups/configs/
 ```
 
@@ -253,16 +264,18 @@ Automate scheduled backups via cron or CI/CD pipeline. Compare backups over time
 - name: Gather device facts
   cisco.ios.ios_facts:
     gather_subset:
-      - default
+      - min
+    gather_network_resources:
+      - vlans
       - interfaces
-      - routing
+      - ospfv2
 
 - name: Display network resources
   debug:
-    var: ansible_network_resources
+    var: ansible_facts['network_resources']
 ```
 
-`ansible_network_resources` contains structured data for all resource types (VLANs, interfaces, routing). Use this data to build dynamic playbooks.
+`ansible_facts['network_resources']` contains structured data for the requested resource types. Use the `ansible_facts` dictionary; top-level injected fact variables are deprecated and stop by default in 2.24. Use this data to build dynamic playbooks.
 
 ## Common Pitfalls
 
@@ -290,10 +303,10 @@ Cite and fetch only these domains for Ansible network automation; anything else 
 
 ## Post-Quantum Cryptography (PQC)
 
-As of 2026-12, Ansible has no PQC setting of its own. Key exchange is negotiated by the controller's SSH/TLS library and the device: `network_cli` uses Paramiko or ansible-pylibssh (libssh), `netconf` uses ncclient over Paramiko, and `httpapi` uses Python's OpenSSL build. Hybrid ML-KEM needs both ends: OpenSSH 10.0 defaults to `mlkem768x25519-sha256`, libssh 0.12 adds ML-KEM [UNVERIFIED], and Paramiko 5.1.0 (2026-10-17) added `mlkem768x25519-sha256`, used automatically when the installed `cryptography` exposes ML-KEM. Most network OSes do not offer PQ SSH yet.
+As of 2026-12, Ansible has no PQC setting of its own. Key exchange is negotiated by the controller's SSH/TLS library and the device: `network_cli` uses Paramiko or ansible-pylibssh (libssh), `netconf` uses ncclient over Paramiko (or libssh with `ansible_netconf_libssh`), and `httpapi` uses Python's OpenSSL build. Hybrid ML-KEM needs both ends: OpenSSH 10.0 defaults to `mlkem768x25519-sha256`, libssh 0.12 adds ML-KEM [UNVERIFIED], and Paramiko 5.1.0 (2026-10-17) added `mlkem768x25519-sha256`, used automatically when the installed `cryptography` exposes ML-KEM. Most network OSes do not offer PQ SSH yet.
 
 - **Always check what the device offers first** (`ssh -vv` or `nmap --script ssh2-enum-algos -p22 <device>`). If it lists no `mlkem768x25519-sha256`/`sntrup761x25519-sha512@openssh.com`, nothing on the controller will make the session PQ.
-- **Prefer `ansible_network_cli_ssh_type: libssh`** with a current libssh on the controller (the `paramiko` choice is deprecated for removal after 2028-02-01); keep Paramiko 5.1+ for `netconf`, so PQ KEX is used wherever devices support it. For `httpapi`, run the controller on OpenSSL 3.5+ Python builds.
+- **Prefer `ansible_network_cli_ssh_type: libssh`** with a current libssh on the controller (the `paramiko` choice is deprecated for removal after 2028-02-01); for `netconf` set `ansible_netconf_libssh: true` or keep Paramiko 5.1+, so PQ KEX is used wherever devices support it. For `httpapi`, run the controller on OpenSSL 3.5+ Python builds.
 - **Never weaken KEX lists to reach old devices on untrusted paths.** Keep automation on an out-of-band management network, and encrypt credentials with Ansible Vault (AES-256, symmetric) or an external secrets backend.
 
 See the device vendor skills for device-side SSH/TLS PQC status. Read `references/encryption.md` for storage and transport encryption, PQ status, actions and sources.
@@ -302,7 +315,10 @@ See the device vendor skills for device-side SSH/TLS PQC status. Read `reference
 
 | Version | Reference | What's version-specific |
 |---|---|---|
-| 2.18 | `references/versions/2.18.md` | ansible-core 2.18+ features, collection updates, deprecations |
+| 2.22 | `references/versions/2.22.md` | Current: secret masking, Python 3.13+ |
+| 2.21 | `references/versions/2.21.md` | `paramiko` connection plugin removed |
+| 2.20 | `references/versions/2.20.md` | Fact-injection deprecation, 2.19 templating changes |
+| 2.18 | `references/versions/2.18.md` | End of life (May 2026); migration notes |
 
 ## Reference Files
 
