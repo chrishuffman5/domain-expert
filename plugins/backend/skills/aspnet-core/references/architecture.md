@@ -440,6 +440,22 @@ App runs inside `w3wp.exe`. Server is `IISHttpServer` (not Kestrel). Higher thro
 
 App runs in separate `dotnet.exe`. Kestrel is the server. IIS forwards requests.
 
+### Patching IIS Hosts
+
+In both IIS models, requests pass through HTTP.sys and IIS before they reach your app. Windows Update patches those components. A new .NET runtime or hosting bundle does not.
+
+Microsoft fixed three flaws in December 2026 that matter on these servers:
+
+| CVE | Component | Relevance to ASP.NET Core |
+|---|---|---|
+| CVE-2026-142748 ("NemesIIS") | Runtime compilation in ASP.NET on .NET Framework 3.5 and 4.x | Not in ASP.NET Core code. Exploited remote code execution, so a classic ASP.NET app on the same server puts the whole server at risk |
+| CVE-2026-105519 | IIS on supported Windows versions | Patch every IIS host. The fix is a separate out-of-band update from 2026-12-10 |
+| CVE-2026-145705 | HTTP.sys, information disclosure | HTTP.sys is in front of IIS, and is also the server when you call `UseHttpSys()` |
+
+- Install the December 2026 Windows and .NET Framework updates, then restart the server. Restarting only the app or IIS is not enough.
+- If you suspect that a server was exploited, replace the `machineKey` values of its classic ASP.NET apps. Patching does not remove access gained with stolen keys.
+- ASP.NET Core uses Data Protection keys instead of `machineKey`. If the server may have been compromised, revoke those keys and rotate every secret that the app could read.
+
 ### Self-Hosted (Linux)
 
 ```ini
