@@ -42,5 +42,5 @@
 - https://www.postfix.org/postconf.5.html (TLS entries read 2026-12-25 from the same manual in the 3.11.7 source package)
 - https://www.postfix.org/announcements/postfix-3.11.0.html (fetched 2026-12-25)
 - https://www.postfix.org/TLSRPT_README.html (read 2026-12-25 from the 3.11.7 source package)
-- https://www.postfix.org/TLS_README.html (not fetched; vendor TLS guide to read next)
+- https://www.postfix.org/TLS_README.html (fetched 2026-12-25, final section not read)
 - https://openssl-library.org/news/openssl-3.5-notes (fetched 2026-12-04 by an earlier agent)
