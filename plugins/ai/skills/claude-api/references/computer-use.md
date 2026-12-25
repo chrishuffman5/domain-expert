@@ -6,13 +6,17 @@ Read when wiring screenshot/mouse/keyboard control, or when clicks land in the w
 
 > Source: https://platform.claude.com/docs/en/agents-and-tools/tool-use/computer-use-tool
 
-Computer use is a **beta** feature as of 2026-08-05 giving Claude screenshot capture, mouse control, and keyboard input. It is schema-less — you never supply an `input_schema`; the schema is built into the model.
+Computer use gives Claude screenshot capture, mouse control, and keyboard input. It is schema-less — you never supply an `input_schema`; the schema is built into the model.
+
+**Current tool: the `computer_toolset_20260801` client toolset (GA on the Claude API since 2026-08-19, no beta header).** Declare it as a single entry, `{"type": "computer_toolset_20260801"}`, with no `name` or display dimensions; it exposes 17 member tools. Calls arrive as `tool_use` blocks whose `name` is the member (e.g. `left_click`) with `"toolset_name": "computer"`; answer each with a `tool_result` carrying `"toolset_name": "computer"`. Claude may return several blocks per turn (batch actions) — run them in order, stop at the first failure, and answer skipped ones with `is_error: true` and the text "Not executed: an earlier computer action in this turn failed." `zoom` is on by default (disable with `configs`). Oversized screenshots are **rejected, not downscaled** — resize yourself. A companion `browser_toolset_20260801` also exists. The toolset is not available in Managed Agents.
+
+**`computer_20251124` returns 400 on Opus 5.6 and Sonnet 5.6 on every platform, and on Fable 5.2, Mythos 5.2, Opus 5.5, Sonnet 5.5 and Haiku 5.5 on the Claude API (Bedrock accepts it for those five with `computer-use-2025-11-24`).** Migrating: drop the beta header; delete `name`, `display_*`, `enable_zoom`; dispatch on `name`+`toolset_name`, not `input.action`; support `repeat` (1-100) on `key`; move `defer_loading` into `configs`; replace the `fine-grained-tool-streaming-2025-05-14` header with `eager_input_streaming: true` per tool. Opus 4.7, Opus 4.6, Sonnet 4.6 and Opus 4.5 support computer use only through `computer_20251124`. The older-tool sections below apply to those versions.
 
 Beta header (required only for the computer use tool; other tools in the same request don't need it):
 
 | Header | Models |
 |---|---|
-| `computer-use-2025-11-24` | Opus 5, Sonnet 5, Opus 4.8, Opus 4.7, Opus 4.6, Sonnet 4.6, Opus 4.5 |
+| `computer-use-2025-11-24` | Fable/Mythos 5.1 and 5, Opus 5, Sonnet 5, Opus 4.8, Opus 4.7, Opus 4.6, Sonnet 4.6, Opus 4.5 |
 | `computer-use-2025-01-24` | Sonnet 4.5, Haiku 4.5, Opus 4.1, Sonnet 4, Opus 4 (the last three retired except on Bedrock/Google Cloud) |
 
 ```json
@@ -30,7 +34,7 @@ Beta header (required only for the computer use tool; other tools in the same re
 
 cURL adds `-H "anthropic-beta: computer-use-2025-11-24"`.
 
-Computer use is a **client-side** tool. Your application must run the sandboxed computing environment (virtual X11 display via Xvfb, window manager, pre-installed apps) and implement every action handler — Claude only issues calls. Anthropic's reference implementation (Docker container, web UI, agent loop) is at https://github.com/anthropics/anthropic-quickstarts/tree/main/computer-use-demo.
+Computer use is a **client-side** tool. Your application must run the sandboxed computing environment (virtual X11 display via Xvfb, window manager, pre-installed apps) and implement every action handler — Claude only issues calls. Anthropic's reference implementation (Docker container, web UI, agent loop) is at https://github.com/anthropics/claude-quickstarts/tree/main/computer-use-demo.
 
 ## Actions
 
@@ -40,7 +44,7 @@ Computer use is a **client-side** tool. Your application must run the sandboxed 
 
 **`computer_20250124` and `computer_20251124`**: `scroll`, `left_click_drag`, `right_click`, `middle_click`, `double_click`, `triple_click`, `left_mouse_down`, `left_mouse_up`, `hold_key`, `wait`.
 
-**`computer_20251124` only** (Opus 5, Sonnet 5, Opus 4.8, Opus 4.7, Opus 4.6, Sonnet 4.6, Opus 4.5): `zoom`, which views a screen region at full resolution. Requires `enable_zoom: true` in the tool definition.
+**`computer_20251124` only** (models in the table above): `zoom`, which views a screen region at full resolution. Requires `enable_zoom: true` in the tool definition.
 
 ```json
 {"action": "zoom", "region": [100, 200, 400, 350]}
@@ -69,11 +73,11 @@ Tool definition parameters:
 
 > Source: https://platform.claude.com/docs/en/agents-and-tools/tool-use/computer-use-tool
 
-Screenshots must fit Claude's image limits. The API **silently downscales** oversized images before Claude sees them — which destroys the scale factor you need to map coordinates back, so downscale yourself. Only images over the API's hard request limits (e.g. more than 8,000 px on a side) are rejected outright.
+Screenshots must fit Claude's image limits. With `computer_20251124` and earlier the API **silently downscales** oversized images (the toolset instead rejects them) before Claude sees them — which destroys the scale factor you need to map coordinates back, so downscale yourself. Only images over the API's hard request limits (e.g. more than 8,000 px on a side) are rejected outright.
 
 Per-model long-edge limits:
 
-- Opus 5, Sonnet 5, Opus 4.8, Opus 4.7: up to **2576 px**.
+- Opus 4.7 and later (all toolset models): up to **2576 px** on the long edge (4,784 visual tokens, ~3.75 MP); beyond 20 images per request a stricter per-side limit applies.
 - Earlier models: up to **1568 px** long edge and ~**1.15 megapixels** total.
 
 Resize, set `display_width_px`/`display_height_px` to the **resized** dimensions, and scale returned coordinates back up:
@@ -127,7 +131,7 @@ Requesting an Anthropic-schema computer-use tool auto-generates a computer-use s
 
 **Effort recommendations**: Opus 4.7 — `high` by default, `low` for high-throughput or cost-sensitive workloads. Sonnet 4.6 / Opus 4.6 — `medium` by default for the best accuracy-to-cost ratio; avoid `max` (cost without accuracy gain on UI tasks); `low` consumes *fewer* output tokens than disabling thinking entirely, because fewer mistakes mean fewer retries.
 
-**Pricing**: standard tool-use pricing plus 466–499 tokens of system prompt overhead, 735 input tokens per computer-use tool definition on Claude 4.x, screenshot image tokens, and tool-result tokens. Bash and text editor tools alongside carry their own costs.
+**Pricing**: standard tool-use pricing. `computer_toolset_20260801` adds ~4,500 input tokens (see `models-and-pricing.md`); the earlier `computer_20251124`/`computer_20250124` add 466–499 system-prompt tokens plus ~735 per definition, plus screenshot and tool-result tokens. Bash and text editor tools alongside carry their own costs.
 
 **Data retention**: screenshots, actions, and files live in your environment, not Anthropic's — Anthropic processes images and action requests in real time per API call. Computer use is therefore ZDR-eligible.
 
@@ -137,5 +141,8 @@ Requesting an Anthropic-schema computer-use tool auto-generates a computer-use s
 
 - https://platform.claude.com/docs/en/agents-and-tools/tool-use/computer-use-tool
 - https://platform.claude.com/docs/en/about-claude/pricing
+- https://platform.claude.com/docs/en/release-notes/overview
 
 Fetched: 2026-08-05
+Re-verified 2026-12-14: https://platform.claude.com/docs/en/agents-and-tools/tool-use/computer-use-tool.md (first 100k chars), https://platform.claude.com/docs/en/about-claude/pricing.md, https://platform.claude.com/docs/en/release-notes/overview.md
+Re-verified 2026-12-25: https://platform.claude.com/docs/en/agents-and-tools/tool-use/computer-use-tool.md (toolset, earlier tool versions, model support), https://platform.claude.com/docs/en/about-claude/pricing.md

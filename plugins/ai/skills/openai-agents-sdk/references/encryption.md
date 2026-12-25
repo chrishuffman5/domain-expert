@@ -5,7 +5,7 @@
 ## Storage encryption
 
 - **Sessions:** the SDK persists conversation items in the backend you choose. `SQLiteSession("id")` without a path is in-memory; with a path it is a plaintext SQLite file, and the docs say the application must restrict access to the file, its storage and backups. Redis, SQLAlchemy, MongoDB and Dapr backends inherit that store's at-rest encryption; the docs make no encryption claim for them.
-- **`EncryptedSession`** (`agents.extensions.memory`, `pip install 'openai-agents[encrypt]'`): a wrapper around any session that applies Fernet encryption with a per-session key derived by HKDF (master key, session ID as non-secret salt, info `agents.session-store.hkdf.v1`). Optional `ttl` (seconds) skips expired items on read; the docs do not say they are deleted. Use a random key from `Fernet.generate_key()`, not a password. Store the key apart from the database; losing it makes records unreadable; changing it does not re-encrypt old records. The wrapper "does not verify the completeness or order of conversation history" and accepts unencrypted items.
+- **`EncryptedSession`** (`agents.extensions.memory`, `pip install 'openai-agents[encrypt]'`): a wrapper around any session that applies Fernet encryption with a per-session key derived by HKDF (master key, session ID as non-secret salt, info `agents.session-store.hkdf.v1`). `ttl` (seconds, default 600) skips expired items on read; the docs do not say they are deleted. Use a random key from `Fernet.generate_key()`, not a password. Store the key apart from the database; losing it makes records unreadable; changing it does not re-encrypt old records. The wrapper "does not verify the completeness or order of conversation history" and accepts unencrypted items.
 - **TypeScript:** ships `MemorySession`, `OpenAIConversationsSession` and `OpenAIResponsesCompactionSession`; no encrypted wrapper is documented.
 - **RunState:** serialized approval state is yours to store; the SDK does not encrypt it.
 - **Server-side state:** `OpenAIConversationsSession` and `previous_response_id` keep data at OpenAI (Conversations until deleted; stored Responses 30 days). OpenAI states AES-256 at rest and offers EKM (see the `openai-api` skill's `references/encryption.md`).
@@ -43,3 +43,4 @@
 - https://openai.com/enterprise-privacy/ (fetched 2026-12-05)
 - https://developers.openai.com/api/docs/guides/your-data (fetched 2026-12-05)
 - https://nodejs.org/en/blog/release/v22.20.0 (fetched 2026-12-05)
+Re-verified 2026-12-25: https://github.com/openai/openai-agents-python (v0.30.0, `EncryptedSession` signature)

@@ -21,7 +21,7 @@ echo "Copilot configuration inventory for: $ROOT"
 hr "Copilot CLI"
 if command -v copilot >/dev/null 2>&1; then
   copilot version 2>/dev/null || echo "  copilot present, version command failed"
-  echo "  For resolved plugins/MCP/skills/instruction sources run: copilot plugins list --json"
+  echo "  For resolved plugins/MCP/skills/instruction sources run: copilot plugin list, copilot mcp list, copilot skill list, copilot instruction list --json"
 else
   echo "  copilot not on PATH"
 fi

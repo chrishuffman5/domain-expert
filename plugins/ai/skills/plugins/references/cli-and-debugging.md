@@ -23,8 +23,10 @@ After editing, `/reload-plugins` picks up changes without a restart: plugins, sk
 - Agents: `/context` under Custom Agents, or @-mention by scoped name
 - Hooks: trigger the matching event; matched hooks, exit codes, and output are recorded in the debug log
 
+`claude plugins` is an alias for `claude plugin`. Exit codes: `0` success, `1` failure; `validate` adds `2` (validator itself failed), `eval` adds more. `--json` on install/uninstall/update/enable/disable/marketplace add|remove|update prints one result object on the last stdout line (v2.1.268+; marketplace add `--json` v2.1.287+). Run `claude plugin <subcommand> --help` for the full option list of your version.
+
 ## `claude plugin init`
-> Source: https://code.claude.com/docs/en/plugins-reference
+> Source: https://code.claude.com/docs/en/plugins/cli-reference
 
 Scaffolds a plugin at `~/.claude/skills/<name>/`, loading automatically next session as `<name>@skills-dir` — no marketplace, no install step. Alias: `new`.
 
@@ -50,13 +52,15 @@ Admins can block the `@skills-dir` source via `strictKnownMarketplaces`, or by a
 > Source: https://code.claude.com/docs/en/plugins-reference
 
 ```bash
-claude plugin install <plugin> [-s user|project|local] [--config key=value]
+claude plugin install <plugin> [-s user|project|local] [--config key=value] [-y] [--accept-command <sha256>] [--json] [--marketplace <source>]
 claude plugin uninstall <plugin> [-s <scope>] [--keep-data] [--prune] [-y]   # aliases: remove, rm
 claude plugin prune [-s <scope>] [--dry-run] [-y]                            # alias: autoremove
 claude plugin enable <plugin> [-s <scope>]
 claude plugin disable [plugin] [-a] [-s <scope>]
 claude plugin update <plugin> [-s user|project|local|managed]
 ```
+
+`install` has alias `i`. `--config` sets a `userConfig` option (repeatable; `<server>.<key>` for a bundled MCPB server, v2.1.285+). A plugin whose marketplace entry runs a command to install it (a `command` source) or sets a `headersHelper` prompts `Run this command now? [y/N]`; `-y` accepts it from your own terminal (ignored when run from Claude's Bash tool), and `--accept-command <sha256>` accepts exactly the command a prior `--json` run reported in `shownCommand` (v2.1.271+). Without a TTY and without `-y`/`--accept-command` the install is refused with exit 1. `--marketplace <source>` adds the marketplace first, then installs the bare-named plugin (v2.1.292+). In a session, `/plugin install name@marketplace` installs at user scope immediately on v2.1.339+.
 
 `<plugin>` is a plugin name or `plugin-name@marketplace-name`. Install default scope is `user`; `--scope project` writes `enabledPlugins` in `.claude/settings.json`, shared with everyone who clones the repo.
 
@@ -71,7 +75,7 @@ Uninstalling from the last remaining scope also deletes `${CLAUDE_PLUGIN_DATA}` 
 claude plugin list [--json] [--available]
 ```
 
-`--available` includes not-yet-installed marketplace plugins and requires `--json`. Plugins with dependency problems include an `errors` field in JSON output; clean plugins omit it.
+`--available` includes not-yet-installed marketplace plugins and requires `--json`. `--data-size [plugin]` (with `--json`, v2.1.285+) measures saved data directories. JSON entries always carry `id`, `version`, `scope`, `enabled`, `installPath`; plugin ids end `@<marketplace>`, `@inline`, `@skills-dir`, or `@synced`. Optional fields include `errors`/`notes` (with `errorDetails`/`noteDetails`, v2.1.268+), `hasUserConfig` (v2.1.285+), `mcpServerNamespace` (v2.1.335+), and `requiredByOrganization`.
 
 Interactive `/plugin list` covers **marketplace-installed plugins only**:
 
@@ -112,8 +116,21 @@ Per-component (rounded)
 
 The always-on total is computed via the `count_tokens` API for the active model, with per-component numbers proportionally scaled; it falls back to a character-based estimate when the API is unreachable.
 
+## `claude plugin configure`, `restore-set-aside`, `eval`, `test`
+> Source: https://code.claude.com/docs/en/plugins/cli-reference
+
+- `claude plugin configure <plugin> [--values-stdin] [--json]` (v2.1.285+): list an installed plugin's `userConfig` options and whether each is set, or save values piped as a JSON object of single-line strings. Never prints sensitive values.
+- `claude plugin restore-set-aside <qualified-plugin> [--discard]` (v2.1.321+): restore or delete options and secrets set aside when an organization replaced a marketplace of the same name.
+- `claude plugin eval` (v2.1.269+): run the plugin's eval cases (default dir `evals/`, or `experimental.evals`, or `--eval-dir`). Flags include `--runs`, `-j/--concurrency` (1-8), `--model`, `--judge-model`, `--ablation none|with-without`, `--threshold <0..1>` (default 1.0), `--max-cost-usd`, `--allow-tools`, `--scaffold`, `--trust-plugin` (CI), `--mocks record|off`, `--json [path]`, `--no-publish`. Exit 0 pass, 1 failing case/load error/untrusted dir, 2 partial run, 130 interrupted, 143 terminated. `claude plugin eval init` scaffolds a suite. Details: https://code.claude.com/docs/en/plugin-evals
+- `claude plugin test [directory]`: runs a mod's `*.test.ts(x)` files; needs no session, sign-in, or network.
+
+## `claude plugin validate`
+> Source: https://code.claude.com/docs/en/plugins/cli-reference
+
+`claude plugin validate <path> [--strict] [--json] [--profile directory]` (`--json` v2.1.259+; `--profile directory`, which fails the run on problems Anthropic's directory would refuse, v2.1.305+). Exit `0` pass (warnings allowed unless `--strict`), `1` failed, `2` unexpected validator error. Accepts a plugin dir, marketplace dir, manifest file, or a `skills`/`agents`/`commands`/`.claude` directory without a manifest; a directory holding both manifests validates both (v2.1.289+). It does not follow symlinks, does not read a root `SKILL.md`, warns on a root `CLAUDE.md`, and reports `bin/` files as a note (not a warning). It also checks `.mcp.json` entries (v2.1.281+). An `Advice` block (v2.1.295+) flags a README lacking a marketplace install line such as `/plugin install <plugin> --marketplace <owner>/<repo>`; advice never changes the verdict.
+
 ## `claude plugin tag`
-> Source: https://code.claude.com/docs/en/plugins-reference
+> Source: https://code.claude.com/docs/en/plugins/cli-reference
 
 ```bash
 claude plugin tag [path] [--push] [--dry-run] [-f] [-m <msg>] [--remote <name>]
@@ -125,13 +142,13 @@ Creates a release git tag named `{plugin-name}--v{version}`, the convention used
 > Source: https://code.claude.com/docs/en/plugin-marketplaces
 
 ```bash
-claude plugin marketplace add <source> [--scope user|project|local] [--sparse <paths...>]
+claude plugin marketplace add <source> [--scope user|project|local] [--sparse <paths...>] [--claudeai] [--json]
 claude plugin marketplace list [--json]
 claude plugin marketplace remove <name> [--scope <scope>]     # alias: rm
 claude plugin marketplace update [name]
 ```
 
-`<source>` is a GitHub `owner/repo` shorthand, a git URL, a remote URL to `marketplace.json`, or a local directory. Pin a ref with `@ref` (GitHub shorthand) or `#ref` (git URL). `--sparse` limits the checkout to specific directories via git sparse-checkout, for monorepos.
+`--claudeai` reads the argument as the name of a marketplace hosted on claude.ai (v2.1.273+). `<source>` is a GitHub `owner/repo` shorthand, a git URL, a remote URL to `marketplace.json`, or a local directory. Pin a ref with `@ref` (GitHub shorthand) or `#ref` (git URL). `--sparse` limits the checkout to specific directories via git sparse-checkout, for monorepos.
 
 A URL must include its scheme: as of v2.1.196 a schemeless host (e.g. `gitlab.example.com/team/plugins`) is rejected as an invalid `owner/repo` shorthand with an error telling you to add `https://` or `./`. Earlier versions misread it as a GitHub path and fail at clone time.
 
@@ -153,7 +170,7 @@ claude plugin marketplace add acme-corp/monorepo --sparse .claude-plugin plugins
 ## Interactive marketplace and plugin commands
 > Source: https://code.claude.com/docs/en/discover-plugins
 
-Shortcuts: `/plugin market` for `/plugin marketplace`, `rm` for `remove`.
+Shortcuts: `/plugin market` for `/plugin marketplace`, `rm` for `remove`. Other subcommands: `/plugin help` (v2.1.337+), `/plugin manage` (Installed tab), `/plugin stats`, `/plugin configure <plugin>` (alias `config`), `/plugin validate <path>`, `/plugin tag [path] [--push] [--dry-run] [--force]`, `/plugin install <git address>` (type or paste a `git@`, `https://`, or `owner/repo` address; v2.1.339+), `/plugin install <plugin> --marketplace <source>` (v2.1.275+).
 
 ```shell
 /plugin marketplace add anthropics/claude-code
@@ -176,7 +193,7 @@ For non-GitHub git URLs include the `.git` suffix so Claude Code clones the repo
 ## `/plugin` interactive UI
 > Source: https://code.claude.com/docs/en/discover-plugins
 
-Tabs (Tab / Shift+Tab to cycle): **Discover**, **Installed**, **Marketplaces**, **Errors**.
+Tabs (Tab / Shift+Tab to cycle): **Discover**, **Installed**, **Marketplaces**, **Errors** (plus **Built-in** and **Stats** where available).
 
 Discover detail pane, version-gated: **Context cost** estimate in tokens (v2.1.143+), **Last updated** date (v2.1.144+), **Will install** listing commands/agents/skills/hooks/MCP/LSP servers before install (v2.1.145+; local or custom marketplaces may show "Components will be discovered at installation").
 
@@ -197,9 +214,9 @@ Install summary states: `Plugin is now active.`; `Run /reload-plugins to activat
 
 Background refresh runs after session start with a random delay up to **10 minutes**; the running session keeps using launch-time versions. If plugins updated you are notified to `/reload-plugins`, or new versions load next launch.
 
-Toggle per marketplace in `/plugin` → **Marketplaces** → **Enable/Disable auto-update**. Official Anthropic marketplaces default **on**; third-party and local dev marketplaces default **off**. Admins can force it org-wide with `"autoUpdate": true` on an `extraKnownMarketplaces` entry in managed settings.
+Toggle per marketplace in `/plugin` → **Marketplaces** → **Enable/Disable auto-update**. Resolution order: `autoUpdate` on its `extraKnownMarketplaces` entry, then `autoUpdate` in `known_marketplaces.json` (what the toggle writes), then the default. Defaults: **on** for Anthropic's official marketplaces such as `claude-plugins-official` and for marketplaces added from claude.ai; **off** for `knowledge-work-plugins`, `first-party-plugins`, and every other marketplace. Admins can force it org-wide with `"autoUpdate": true|false` on a managed `extraKnownMarketplaces` entry (the user's toggle is then refused). The changelog announced that a future release, on or after 2026-11-30, will auto-update managed `extraKnownMarketplaces` entries by default; the org docs (read 2026-12-25) still say an unset field leaves the user's toggle in force, so set `autoUpdate` explicitly in managed entries.
 
-`DISABLE_AUTOUPDATER` disables *all* automatic updates including Claude Code's own. To keep plugin auto-updates while disabling the CLI's:
+`DISABLE_AUTOUPDATER`, `DISABLE_UPDATES`, or `CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC` disable *all* automatic updates including Claude Code's own (`command`-source plugins still re-run each session unless the last variable is set). To keep plugin auto-updates while disabling the CLI's:
 
 ```bash
 export DISABLE_AUTOUPDATER=1
@@ -256,13 +273,14 @@ When pointed at a marketplace directory the validator also checks each local-pat
 > Source: https://code.claude.com/docs/en/discover-plugins
 
 - **`claude-plugins-official`** — curated by Anthropic, registered automatically on first interactive launch. If blocked: `claude plugin marketplace add anthropics/claude-plugins-official`. Install with `/plugin install <name>@claude-plugins-official`.
+- **Deprecated**: `claude-code-plugins` (the `anthropics/claude-code` repo marketplace); install from `claude-plugins-official` instead.
 - **`claude-community`** (catalog repo `anthropics/claude-plugins-community`) — third-party submissions after automated validation and safety screening. Add manually: `/plugin marketplace add anthropics/claude-plugins-community`.
 
 Submission forms feed the **community** marketplace only; the official marketplace has no application process. claude.ai: `claude.ai/admin-settings/directory/submissions/plugins/new` (Team/Enterprise org with directory management access). Console: `platform.claude.com/plugins/submit` (individual authors).
 
 Run `claude plugin validate ./your-plugin` before submitting — the review pipeline runs the same check plus safety screening (`✔ Validation passed` or `✔ Validation passed with warnings`; warnings do not fail unless `--strict`). Approved plugins are pinned to a specific commit SHA in the community catalog and CI auto-bumps the pin on new commits. The public catalog syncs **nightly**, so there is a delay between approval and installability — check by searching the plugin name in `github.com/anthropics/claude-plugins-community/blob/main/.claude-plugin/marketplace.json`.
 
-Demo marketplace (not auto-added): the `anthropics/claude-code` repo, marketplace name `claude-code-plugins`.
+Demo marketplace `claude-code-plugins` (the `anthropics/claude-code` repo) is deprecated; do not follow tutorial steps that add it.
 
 ## Security
 > Source: https://code.claude.com/docs/en/discover-plugins
@@ -275,5 +293,9 @@ Plugins and marketplaces are **highly trusted components** that execute arbitrar
 - https://code.claude.com/docs/en/plugins-reference
 - https://code.claude.com/docs/en/plugin-marketplaces
 - https://code.claude.com/docs/en/discover-plugins
+- https://code.claude.com/docs/en/plugins/cli-reference
+- https://code.claude.com/docs/en/plugins/loading
 
 Fetched: 2026-08-05
+Re-verified 2026-12-14: https://code.claude.com/docs/en/plugins/cli-reference, https://code.claude.com/docs/en/plugins/loading, https://code.claude.com/docs/en/plugins/anthropic-marketplaces, https://code.claude.com/docs/en/plugins/org, https://raw.githubusercontent.com/anthropics/claude-code/main/CHANGELOG.md
+Re-verified 2026-12-25: https://code.claude.com/docs/en/plugins/cli-reference, https://code.claude.com/docs/en/plugins/org, claude-code CHANGELOG.md

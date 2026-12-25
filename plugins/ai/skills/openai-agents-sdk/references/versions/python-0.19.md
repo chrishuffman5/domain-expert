@@ -1,8 +1,10 @@
-# Version-gated behavior — Python `openai-agents` 0.19.x (and the JS package as of 2026-08-05)
+# Version-gated behavior — Python `openai-agents` 0.19.x (and the JS package on 2026-08-05)
 
 Read this first when a documented feature "doesn't exist" in the user's install, when an import fails, or when a dependency-resolution conflict appears.
 
-## Python package baseline
+This file records the 0.19.x baseline for older installs. The current release is 0.30.0: see `python-0.30.md` for everything that changed.
+
+## Python package baseline (2026-08-05, historical)
 
 > Source: https://raw.githubusercontent.com/openai/openai-agents-python/main/pyproject.toml, https://openai.github.io/openai-agents-python/quickstart/
 
@@ -21,7 +23,7 @@ Runtime dependency floors — a resolver conflict against any of these is the fi
 | `typing-extensions` | `>=4.12.2,<5` | – |
 | `requests` | `>=2.0,<3` | – |
 | `websockets` | `>=15.0,<17` | realtime WebSocket transport |
-| `mcp` | `>=1.19.0,<3` (Python >=3.10) | MCP client transports |
+| `mcp` | `>=1.19.0,<2` (Python >=3.10) | MCP client transports |
 
 Optional extras: `[voice]` (STT/TTS pipeline), `[redis]` (`RedisSession`), `[litellm]` (`LitellmModel`), `[any-llm]` (`AnyLLMModel`).
 
@@ -37,7 +39,7 @@ Optional extras: `[voice]` (STT/TTS pipeline), `[redis]` (`RedisSession`), `[lit
 
 > Source: https://openai.github.io/openai-agents-python/models/
 
-With no `model` set, agents default to **`gpt-5.4-mini`** with `reasoning.effort="none"` and `verbosity="low"`. Override globally with `OPENAI_DEFAULT_MODEL`, per-run with `RunConfig(model=...)`, or per-agent. Realtime agents document **`gpt-realtime-2.1`**; computer-use examples document **`gpt-5.4`**.
+With no `model` set (on 0.19; `gpt-5.6-luna` since 0.20), agents default to **`gpt-5.4-mini`** with `reasoning.effort="none"` and `verbosity="low"`. Override globally with `OPENAI_DEFAULT_MODEL`, per-run with `RunConfig(model=...)`, or per-agent. Realtime agents document **`gpt-realtime-2.1`**; computer-use examples document **`gpt-5.4`**.
 
 Do not restate these defaults as permanent — verify against the user's installed version before debugging a "wrong model" report.
 
@@ -53,16 +55,12 @@ Do not restate these defaults as permanent — verify against the user's install
 | `toolChoice: 'computer'` selecting the GA built-in computer tool | `computerTool()` on OpenAI Responses; older preview selectors still accepted for legacy integrations |
 | Browser WebRTC realtime | TypeScript SDK only — Python realtime is server WebSocket only |
 | `VoicePipeline` (STT→agent→TTS) | Python only, `openai-agents[voice]` |
-| Tool-level guardrails | documented for the TypeScript SDK |
+| Tool-level guardrails | function tools in both SDKs |
 | `await using` MCP disposal | `esnext.disposable` in `tsconfig.json` |
 
-## Naming instability to watch
+## Naming
 
-> Source: https://raw.githubusercontent.com/openai/openai-agents-python/main/docs/quickstart.md, https://raw.githubusercontent.com/openai/openai-agents-python/main/docs/tools.md
-
-Every current Python doc page fetched on 2026-08-05 (`quickstart.md`, `tools.md`, `human_in_the_loop.md`) shows the tool decorator as **`@tool` imported from `agents.decorators`**.
-
-> Unverified: whether `@function_tool` still exists in the package as a separate, more configurable decorator. This could not be confirmed against the SDK source or changelog in this pass. If a user's code imports `@function_tool`, check their installed version rather than asserting it was removed or renamed.
+`@tool` from `agents.decorators` and `function_tool` from `agents` are the same object in 0.30.0.
 
 `RunItemStreamEvent.name` includes `handoff_occured` — misspelled deliberately for backward compatibility. Do not "fix" it in user code.
 
@@ -83,3 +81,5 @@ Every current Python doc page fetched on 2026-08-05 (`quickstart.md`, `tools.md`
 - https://developers.openai.com/api/docs/guides/structured-outputs
 
 Fetched: 2026-08-05
+Re-verified 2026-12-14: https://raw.githubusercontent.com/openai/openai-agents-python/main/pyproject.toml, https://github.com/openai/openai-agents-python/releases, https://github.com/openai/openai-agents-js/releases, https://openai.github.io/openai-agents-python/models/, https://openai.github.io/openai-agents-python/tools/
+Re-verified 2026-12-25: https://github.com/openai/openai-agents-python (tag v0.19.4, `pyproject.toml`)

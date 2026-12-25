@@ -1,6 +1,6 @@
 ---
 name: pi
-description: "pi (pi.dev) harness operations end-to-end — Earendil's minimal open-source coding agent: install/auth, the four modes (TUI, `-p`/`--mode json`, `--mode rpc`, embedded SDK), settings precedence and models.json, AGENTS.md/SYSTEM.md context, project trust, TypeScript extensions and packages, 15+ providers with mid-session switching, tree-structured sessions, compaction, and its deliberate exclusions (no MCP, sub-agents, plan mode, permission popups, to-dos, background bash) plus the extension-based alternatives. WHEN: \"pi\", \"pi.dev\", \"Earendil\", \"@earendil-works/pi-coding-agent\", \"pi --mode rpc\", \"pi --mode json\", \"~/.pi/agent\", \".pi/settings.json\", \"models.json\", \"AGENTS.override.md\", \"APPEND_SYSTEM.md\", \"pi.registerTool\", \"pi.registerProvider\", \"ExtensionAPI\", \"pi install npm:\", \"pi-package\", \"gondolin\", \"PI_CODING_AGENT_DIR\", \"keepRecentTokens\", \"thinkingLevelMap\", \"/tree\", \"/trust\". Do NOT use for: Claude Code (use `claude-code`); OpenAI Codex (use `codex`); GitHub Copilot (use `github-copilot`); Cursor (use `cursor`); building agents with the Claude Agent SDK, OpenAI Agents SDK, or Google ADK (use `claude-agent-sdk`, `openai-agents-sdk`, `google-adk`); comparing or choosing harnesses/SDKs/APIs (use `overview`); the MCP spec or writing MCP servers (use `mcp`); authoring SKILL.md content (use `agent-skills`); cross-vendor model choice (use `model-selection`); the Claude Messages API (use `claude-api`); isolation/egress architecture (use `sandboxing`); prompt injection and threat modeling (use `ai-security`); testing agents (use `evals`). Not Raspberry Pi hardware."
+description: "pi (pi.dev) harness operations end-to-end — Earendil's minimal open-source coding agent: install/auth, the four modes (TUI, `-p`/`--mode json`, `--mode rpc`, embedded SDK), settings precedence and models.json, AGENTS.md/SYSTEM.md context, project trust, TypeScript extensions and packages, 40+ providers with mid-session switching, tree-structured sessions, compaction, and built-in MCP client with codemode (since 0.99, 2026-09-29), and what it leaves out (no sandbox, sub-agents, plan mode, or approval prompts) plus the extension-based alternatives. WHEN: \"pi\", \"pi.dev\", \"Earendil\", \"@earendil-works/pi-coding-agent\", \"pi --mode rpc\", \"pi --mode json\", \"~/.pi/agent\", \".pi/settings.json\", \"models.json\", \"AGENTS.override.md\", \"APPEND_SYSTEM.md\", \"pi.registerTool\", \"pi.registerProvider\", \"ExtensionAPI\", \"pi install npm:\", \"pi mcp\", \"codemode\", \"Radius\", \"pi-package\", \"gondolin\", \"PI_CODING_AGENT_DIR\", \"keepRecentTokens\", \"thinkingLevelMap\", \"/tree\", \"/trust\". Do NOT use for: Claude Code (use `claude-code`); OpenAI Codex (use `codex`); GitHub Copilot (use `github-copilot`); Cursor (use `cursor`); building agents with the Claude Agent SDK, OpenAI Agents SDK, or Google ADK (use `claude-agent-sdk`, `openai-agents-sdk`, `google-adk`); comparing or choosing harnesses/SDKs/APIs (use `overview`); the MCP spec or writing MCP servers (use `mcp`); authoring SKILL.md content (use `agent-skills`); cross-vendor model choice (use `model-selection`); the Claude Messages API (use `claude-api`); isolation/egress architecture (use `sandboxing`); prompt injection and threat modeling (use `ai-security`); testing agents (use `evals`). Not Raspberry Pi hardware."
 license: MIT
 ---
 
@@ -8,17 +8,19 @@ license: MIT
 
 Configure, extend, and operate `pi` — the minimal coding agent harness from Earendil (`@earendil-works/pi-coding-agent`). This skill covers install/auth, the four run modes, configuration precedence, context files, providers, TypeScript extensions, packages, sessions/compaction, and the security model.
 
-Corpus fetched 2026-08-05 against `pi.dev/docs/latest` and the GitHub README. The docs are published under a `latest` path with **no per-release version pages** — there is no documented "this changed in pi X.Y" surface to check. The one versioned artifact is the session JSONL format (`"version": 3`), documented in `references/versions/session-format-v3.md`.
+Latest release: **pi 1.11.0** (2026-12-21), as of 2026-12-25. Check with `pi --version`; update with `pi update`.
+
+Re-verified 2026-12-25 against the docs and changelog in `github.com/earendil-works/pi` (`packages/coding-agent/docs/`, published at `docs.pi.dev/latest`) and the 1.11.0 CLI. See `references/versions/1.x-changes.md` for what changed since 0.84 and `references/versions/session-format-v3.md` for the session JSONL format (`"version": 3`).
 
 ## The one thing to get right
 
-pi is **minimal by design, and the design excludes several controls other harnesses treat as safety features**. It ships no sandbox, no permission prompts, no MCP client, and no sub-agents. Never describe pi to an enterprise reader as if those exist or as if an extension recreates them at equal strength. Read "Design exclusions" below before answering any question that assumes a Claude-Code-shaped or Copilot-shaped feature set.
+pi is **minimal by design, and it omits several controls other harnesses treat as safety features**. It ships no sandbox, no built-in approval prompts, no sub-agents, and no plan mode (an MCP client was added in 0.99 — MCP tools run with the same full-user access as everything else). Never describe pi to an enterprise reader as if those exist or as if an extension recreates them at equal strength. Read "What pi leaves out" below before answering any question that assumes a Claude-Code-shaped or Copilot-shaped feature set.
 
 ## Answering rules
 
 Always state which scope a change belongs in before editing config — global (`~/.pi/agent/settings.json`) or project (`.pi/settings.json`). Project wins, and objects **deep-merge** rather than replace, so a project file that sets one nested key inherits the rest from global.
 
-Always check **project trust** first when project-local resources "aren't loading". `.pi/settings.json`, `.pi/extensions/`, `.pi/skills/`, `.pi/prompts/`, and `.pi/themes/` are only read for a trusted project. `/trust` saves the decision to `~/.pi/agent/trust.json`; `-a`/`--approve` and `-na`/`--no-approve` force it per invocation.
+Always check **project trust** first when project-local resources "aren't loading". `.pi/settings.json`, `.pi/mcp.json`, `.pi/extensions/`, `.pi/skills/` (and project `.agents/skills`), `.pi/prompts/`, `.pi/themes/`, and `.pi/SYSTEM.md`/`APPEND_SYSTEM.md` are only read for a trusted project; `AGENTS.md`/`CLAUDE.md` context files load regardless of trust. `/trust` saves the decision to `~/.pi/agent/trust.json`; `-a`/`--approve` and `-na`/`--no-approve` force it per invocation; in print/JSON/RPC modes the global `defaultProjectTrust` (`"ask"` default, `"always"`, `"never"`; agent-directory settings only) decides.
 
 Never call project trust a security boundary. The docs are explicit: it prevents a repo from silently changing settings before you approve it, and "does not make untrusted code, untrusted prompts, or untrusted model output safe."
 
@@ -26,13 +28,15 @@ Never recommend running pi against untrusted code on a workstation. pi runs with
 
 Always prefer an **extension** over a prose instruction when the user wants a guarantee (a confirmation prompt, a blocked command, a required check). The `tool_call` event can block a call before it executes; text in AGENTS.md cannot.
 
-Always distinguish pi's own `SKILL.md` support (a real, documented feature) from MCP (absent). A user asking "how do I add tools to pi" usually needs `pi.registerTool()` or a CLI-tool-plus-README skill, not an MCP server.
+Always distinguish pi's own `SKILL.md` support from MCP support. MCP is built in (stdio and streamable HTTP; legacy SSE unsupported): `pi mcp add|list|login|logout|remove`, `/mcp`, user servers in `~/.pi/agent/mcp.json`, project servers in `.pi/mcp.json` (trust required), `--no-mcp` for one run, tool exposure via `exposure`/`toolExposure`, and **codemode** (a built-in tool, off by default until an MCP server needs it, in which the model runs JavaScript that calls tools in parallel). A user asking "how do I add tools to pi" may still just need `pi.registerTool()` or a CLI-tool-plus-README skill.
 
 ## Install and authenticate
 
 ```bash
-npm install -g --ignore-scripts @earendil-works/pi-coding-agent   # documented install
-curl -fsSL https://pi.dev/install.sh | sh                          # alternative (README)
+curl -fsSL https://pi.dev/install.sh | sh                          # installer (pins deps; update with `pi update`)
+powershell -c "irm https://pi.dev/install.ps1 | iex"               # Windows
+npm install -g --ignore-scripts @earendil-works/pi-coding-agent   # npm (Node.js 22.19+; transitive deps not pinned)
+nix profile add github:earendil-works/pi/stable                    # Nix (pi update cannot update it)
 npm uninstall -g @earendil-works/pi-coding-agent                   # keeps ~/.pi/agent/
 ```
 
@@ -40,7 +44,7 @@ npm uninstall -g @earendil-works/pi-coding-agent                   # keeps ~/.pi
 
 Auth, two paths:
 
-- **Subscription login** — start `pi`, run `/login`, choose Claude Pro/Max, ChatGPT Plus/Pro, or GitHub Copilot. Credentials land in `~/.pi/agent/auth.json`.
+- **Subscription login** — start `pi`, run `/login`, choose a plan: the Subscriptions page lists ChatGPT plan, GitHub Copilot, Google AI Ultra, Kimi Code, Meta Muse, SuperGrok/X Premium, OpenCode Go, Z.AI GLM, Qwen Token Plan, Xiaomi MiMo (the table has no Claude entry, but the 1.11.0 `anthropic` provider still registers an "Anthropic (Claude Pro/Max)" OAuth login, and the containerization doc describes using a `claude setup-token` token via `ANTHROPIC_OAUTH_TOKEN`; check Anthropic's terms before relying on either). Credentials land in `~/.pi/agent/auth.json`. Shell equivalents: `pi auth login <provider> [--api-key|--no-browser]`, `pi auth logout`, `pi auth check`. **Radius** (Earendil's optional paid inference service) is a first-class `/login` provider.
 - **API key env var** exported before launch, e.g. `ANTHROPIC_API_KEY`. `/login` can also store API-key credentials into the same `auth.json`.
 
 Run `pi` from the project directory; `AGENTS.md` loads automatically with no flag.
@@ -55,7 +59,7 @@ Run `pi` from the project directory; `AGENTS.md` loads automatically with no fla
 | RPC | `pi --mode rpc` | Embedding pi behind another process over stdin/stdout JSONL |
 | SDK | `import { createAgentSession } from "@earendil-works/pi-coding-agent"` | Embedding pi **in-process** in a TypeScript app |
 
-JSON mode emits `{"type":"session","version":3,…}` first, then events: `agent_start`/`agent_end`, `turn_start`/`turn_end`, `message_start`/`message_update`/`message_end`, `tool_execution_start`/`_update`/`_end`, `queue_update`, `compaction_start`/`compaction_end`. **`message_update` is delta-only** — it omits the cumulative message and `assistantMessageEvent.partial` to keep stream size linear, so a consumer must accumulate deltas itself.
+JSON mode emits `{"type":"session","version":3,…}` first, then events: `agent_start`/`agent_end`, `turn_start`/`turn_end`, `message_start`/`message_update`/`message_end`, `tool_execution_start`/`_update`/`_end`, `queue_update`, `compaction_start`/`compaction_end`, `agent_settled`, and retry events (`auto_retry_start`/`auto_retry_end`, `summarization_retry_*`). **`message_update` is delta-only** — it omits the cumulative message and `assistantMessageEvent.partial` to keep stream size linear, so a consumer must accumulate deltas itself.
 
 RPC mode is **strict JSONL with LF as the only record delimiter** (a trailing `\r` on input is stripped). Commands in on stdin, `{"type":"response",…}` plus async `{"type":"event_name",…}` out on stdout.
 
@@ -68,7 +72,7 @@ Precedence: **project `.pi/settings.json` over global `~/.pi/agent/settings.json
 ```json
 {
   "defaultProvider": "anthropic",
-  "defaultModel": "claude-sonnet-4-20250514",
+  "defaultModel": "claude-haiku-5-5",
   "defaultThinkingLevel": "medium",
   "theme": "dark",
   "compaction": { "enabled": true, "reserveTokens": 16384, "keepRecentTokens": 20000 },
@@ -77,13 +81,13 @@ Precedence: **project `.pi/settings.json` over global `~/.pi/agent/settings.json
 }
 ```
 
-`/settings` edits common options interactively; anything else is a direct file edit.
+`/settings` edits common options interactively; anything else is a direct file edit. The TUI runs **fullscreen by default** since 1.0.0 (`tuiMode: "regular"` or `--tui-mode regular` restores normal scrollback). Published `$schema` URLs exist for `settings.json`, `models.json`, `mcp.json`, keybindings and themes (`https://pi.dev/schemas/*.schema.json`).
 
-Custom models live in a separate file, `~/.pi/agent/models.json`, keyed by provider with `baseUrl`, `api`, `apiKey`, `models`. Supported `api` values: `openai-completions` (most compatible), `openai-responses`, `anthropic-messages`, `google-generative-ai`. That is the hook for Ollama, LM Studio, vLLM, or any OpenAI-compatible endpoint.
+Custom models live in a separate file, `~/.pi/agent/models.json`, keyed by provider with `baseUrl`, `api`, `apiKey`, `models` (field-by-field reference: `docs.pi.dev/latest/models-configuration`). `api` values include `openai-completions` (most compatible), `openai-responses`, `anthropic-messages`, `bedrock-converse-stream`, `mistral-conversations`, `google-generative-ai`. Since 1.11.0, `"type": "classifier"` or `"type": "image"` entries declare decision and image models (with APIs such as `typesafe-system-one`). That is the hook for Ollama, LM Studio, vLLM, or any OpenAI-compatible endpoint.
 
 Thinking levels are pi-wide: `off`, `minimal`, `low`, `medium`, `high`, `xhigh`, `max`. A model maps them via `thinkingLevelMap`; set a level to `null` to hide it in the UI when the model doesn't support it.
 
-Environment variables split into three groups — injected into bash-tool commands (`PI_SESSION_ID`, `PI_SESSION_FILE`, `PI_PROVIDER`, `PI_MODEL`, `PI_REASONING_LEVEL`), read at startup (`PI_CODING_AGENT_DIR`, `PI_CODING_AGENT_SESSION_DIR`, `PI_PACKAGE_DIR`, `PI_OFFLINE`, `PI_SKIP_VERSION_CHECK`, `PI_TELEMETRY`, `PI_CACHE_RETENTION`, `PI_SHARE_VIEWER_URL`, `HTTP_PROXY`/`HTTPS_PROXY`, …), and the marker `PI_CODING_AGENT=true` that scripts can test to detect they are running under pi.
+Environment variables split into three groups — injected into bash-tool commands (`PI_SESSION_ID`, `PI_SESSION_FILE`, `PI_PROVIDER`, `PI_MODEL`, `PI_REASONING_LEVEL`), read at startup (`PI_CODING_AGENT_DIR`, `PI_CODING_AGENT_SESSION_DIR`, `PI_PACKAGE_DIR`, `PI_OFFLINE`, `PI_SKIP_VERSION_CHECK`, `PI_SELF_UPDATE_COMMAND`, `PI_CACHE_RETENTION`, `PI_SHARE_VIEWER_URL`, `HTTP_PROXY`/`HTTPS_PROXY`, …), and the marker `PI_CODING_AGENT=true` that scripts can test to detect they are running under pi.
 
 For locked-down or air-gapped installs, `PI_OFFLINE` disables startup network operations including update checks; `PI_SKIP_VERSION_CHECK` disables version-check requests alone.
 
@@ -110,7 +114,7 @@ Reach for `APPEND_SYSTEM.md` by default. A `SYSTEM.md` discards pi's default pro
 
 ## Providers and model switching
 
-The providers doc enumerates 15+: Anthropic, OpenAI, Azure OpenAI, DeepSeek, NVIDIA NIM, Google Gemini, Amazon Bedrock, Mistral, Groq, Cerebras, Cloudflare (AI Gateway & Workers AI), xAI, OpenRouter, Hugging Face, Fireworks, Together AI, plus regional providers Qwen, Xiaomi, MiniMax, Kimi. The README's "40+" counts individual regional/local variants — cite the enumerated list, not the marketing number, when a user needs to know whether a specific provider is supported.
+The providers doc's API-key table enumerates 30+ entries, including Anthropic, OpenAI, Azure OpenAI (provider ID `azure`, renamed from `azure-openai-responses` in 1.0.3), DeepSeek, NVIDIA NIM, Google Gemini, GitHub Copilot, Mistral, Groq, Cerebras, xAI, OpenRouter, Vercel AI Gateway, Radius, TypeSafe (decision models), Hugging Face, Fireworks, Together AI, Baseten, Kimi, Meta, MiniMax, Moonshot, Qwen, Xiaomi, plus Bedrock, Cloudflare, Vertex and local llama.cpp; pi.dev says "40+ model providers". Cite the doc table, not the marketing number, when a user needs to know whether a specific provider is supported.
 
 Switch mid-session with `/model`; authenticate another provider with `/login <provider>`; clear with `/logout`. Non-interactively: `--provider`, `--model` (pattern `provider/id:thinking`), `--thinking`, and `--models` for the Ctrl+P cycling set. RPC uses `{"type":"set_model","provider":…,"modelId":…}`; the SDK uses `session.setModel()` / `session.cycleModel()`.
 
@@ -132,13 +136,13 @@ export default function (pi: ExtensionAPI) {
 }
 ```
 
-Event families: lifecycle (`project_trust`, `session_start`, `session_shutdown`, `resources_discover`, `session_info_changed`), agent (`before_agent_start`, `agent_start`/`agent_end`/`agent_settled`, `turn_*`, `message_*`), tool (`tool_call` — blocking, `tool_result` — can modify, `tool_execution_*`), input/model (`input`, `model_select`, `thinking_level_select`).
+`pi.registerPendingNamespace()` declares a tool namespace whose tools are still arriving; `pi.appendUsage()` records usage a session's messages do not carry. Event families: lifecycle (`project_trust`, `session_start`, `session_shutdown`, `resources_discover`, `session_info_changed`), agent (`before_agent_start`, `agent_start`/`agent_end`/`agent_settled`, `turn_*`, `message_*`), tool (`tool_call` — blocking, `tool_result` — can modify, `tool_execution_*`), input/model (`input`, `model_select`, `thinking_level_select`).
 
 Registration API highlights: `pi.registerTool()`, `pi.registerCommand()`, `pi.registerShortcut()`, `pi.registerFlag()`, `pi.registerProvider()`, `pi.setActiveTools()`, `pi.sendMessage()`, `pi.appendEntry()`, `pi.exec()`.
 
 Two patterns worth naming because they carry safety weight:
 
-- **Approval gate** — `tool_call` blocking plus `ctx.ui.confirm` is the documented way to get a confirmation flow, since pi has none built in.
+- **Approval gate** — `tool_call` blocking plus `ctx.ui.confirm` gives a confirmation flow, since pi has none built in (example: `examples/extensions/permission-gate.ts`).
 - **Branch-safe state** — store data in a tool result's `details` field so tree navigation and forking can reconstruct state; extension state that must not reach the LLM goes through `pi.appendEntry()` (a `CustomEntry`).
 
 Read `references/extensions.md` before writing one — it carries the full event list, the `registerTool` definition shape, `ExtensionContext`/`ExtensionCommandContext` members, the TUI component contract, and the recommended patterns.
@@ -149,7 +153,7 @@ pi loads **Agent Skills** — a directory with `SKILL.md` (frontmatter `name`, `
 
 Prompt templates are `*.md` in `~/.pi/agent/prompts/` or `.pi/prompts/`; filename becomes the command (`review.md` → `/review`), with `$1`/`$@`/`$ARGUMENTS`/`${1:-default}`/`${@:N:L}` expansion and an optional `argument-hint`. Discovery is **non-recursive** — subdirectory templates need explicit settings or package-manifest entries.
 
-Themes are JSON in `themes/` dirs; `name` is required, unique, no slashes; `colors` must supply **51 required tokens** (plus optional `thinkingMax`, `scrollbarThumb`).
+Themes are JSON in `themes/` dirs; `name` is required, unique, has no `/`, and cannot be `system`; `colors` must supply the required tokens listed in the theme JSON schema.
 
 All four resource kinds ship as a **package**:
 
@@ -177,7 +181,7 @@ Sessions are one JSONL file per session under `~/.pi/agent/sessions/--<path>--/<
 
 - `/tree` — navigate history; selecting a **user** message moves the leaf to that message's parent and loads its text into the editor for editing/resubmission, while selecting a non-user entry moves the leaf there with an empty editor.
 - `/fork` (or `--fork`) — new session file from an earlier user message; `/clone` — duplicate the active branch; `/resume` or `pi -r` — browse; `-c`/`--continue` — most recent; `--session <path|id>`; `--no-session` for ephemeral runs (and note `PI_SESSION_FILE` is then unset).
-- `/export [file]` — HTML or JSONL. `/share` — uploads as a **private GitHub gist** with a shareable HTML link. Treat `/share` as an exfiltration path: a session transcript can contain source, secrets echoed by tools, and internal URLs. Confirm before suggesting it; `PI_SHARE_VIEWER_URL` only changes the viewer base URL, not where the gist goes.
+- `/export [file]` — HTML or JSONL. `/share` — uploads to a **Radius artifact when Radius auth is configured, otherwise a private GitHub gist** (`sessionShareDestination`: `auto`|`gist`|`radius`), with a shareable HTML link. Treat `/share` as an exfiltration path: a session transcript can contain source, secrets echoed by tools, and internal URLs. Confirm before suggesting it; `PI_SHARE_VIEWER_URL` only changes the viewer base URL, not where the gist goes.
 
 Auto-compaction triggers when `contextTokens > contextWindow - reserveTokens` (defaults: `reserveTokens` 16384, `keepRecentTokens` 20000). It walks backward to the `keepRecentTokens` threshold, picks a cut point that must land on a user/assistant boundary (**never mid-tool-result**), summarizes from the previous compaction boundary to the cut, appends a `CompactionEntry`, and reloads with summary + kept messages. On repeated compactions the summarized span starts at the previous compaction's `firstKeptEntryId`, not at the compaction entry, so content survives multiple cycles.
 
@@ -185,32 +189,31 @@ Auto-compaction triggers when `contextTokens > contextWindow - reserveTokens` (d
 
 Read `references/sessions-and-compaction.md` for the entry-type catalog and `references/versions/session-format-v3.md` when parsing `.jsonl` files programmatically.
 
-## Design exclusions — answer these honestly
+## What pi leaves out — answer these honestly
 
-Per the GitHub README, pi favors aggressive extensibility over baked-in features so the harness doesn't dictate a workflow. Six exclusions are documented, each with an alternative:
+The README states the position: "Pi ships with powerful defaults but skips features like sub-agents and plan mode. Ask Pi to build what you want, or install a package that does it your way." The security doc adds that pi "does not ask for approval before every tool call".
 
-| Excluded | Documented alternative | What to tell the reader |
+| Not built in | Alternative | What to tell the reader |
 |---|---|---|
-| **MCP** | Build CLI tools with READMEs (as skills), or an extension that adds MCP support | No MCP client ships; an extension is third-party code you own and maintain. Protocol questions → `mcp` |
-| **Sub-agents** | Separate pi instances under tmux, an extension, or a community package | No isolation between "agents" — separate processes share the same user account |
-| **Plan mode** | Write plans to a file (PLAN.md), extension, or community package | There is no read-only mode enforced by the harness |
-| **Permission popups** | Run in containers, or build a confirmation flow via an extension | The critical one — see below |
-| **Built-in to-dos** | `TODO.md`, or an extension | Deliberate: avoids confusing the model with a redundant mechanism |
-| **Background bash** | Use tmux for full observability of long-running processes | pi will not manage detached shells for you |
+| **Sub-agents** | `examples/extensions/subagent/`, a package, or separate pi instances | No isolation between "agents": they share the same user account |
+| **Plan mode** | `examples/extensions/plan-mode/`, a package, or a plan file | pi enforces no read-only mode; restrict tools with `--tools` |
+| **Approval prompts** | `examples/extensions/permission-gate.ts`, or run pi in an isolated environment | The critical one |
+| **Sandbox** | Container, VM, or policy sandbox (see "Containment") | Project trust does not sandbox tool calls |
 
-On permissions, quote the rationale rather than paraphrasing it: pi assumes the OS already governs file/process access through normal user permissions, and dialogs "would create a false sense of security without actual isolation." Similarly on sandboxing: "A partial in-process sandbox would be easy to misunderstand as a security boundary while still depending on the host shell, filesystem, package managers, credentials, and extension code."
+MCP is built in since 0.99. MCP servers run with full user access; `.pi/mcp.json` is trust-gated; protocol questions go to `mcp`.
 
-That reasoning is coherent, and it also means **the containment decision is entirely the operator's**. An enterprise evaluating pi must supply isolation externally; there is no managed-policy file, no deny-list, and no admin-enforced setting documented anywhere in the corpus. Say that plainly rather than implying a config key exists.
+The security doc is explicit: "Safety comes from limiting the files, credentials, processes, and network services Pi can access and affect", and watching the transcript, project trust, and reviewing changes "do not create a security boundary". **The containment decision is the operator's.** No managed-policy file, deny-list, or admin-enforced setting is documented. Say that plainly rather than implying a config key exists.
 
 ## Containment
 
-Three documented patterns, summarized here — isolation architecture, egress policy, and multi-tenant design belong to the `sandboxing` sibling:
+Documented patterns, summarized here — isolation architecture, egress policy, and multi-tenant design belong to the `sandboxing` sibling:
 
-- **Gondolin** (micro-VM extension shipped in `examples/extensions/`): mounts host cwd at `/workspace` and **overrides `read`, `write`, `edit`, `bash`, `grep`, `find`, `ls`**. Needs Node.js ≥ 23.6.0 and QEMU.
+- **Gondolin** (micro-VM extension shipped in `examples/extensions/`): keeps pi and its credentials on the host, mounts the host cwd at `/workspace`, and **routes built-in tools and `!` commands into the VM**; other extension tools still run on the host. Needs Node.js ≥ 23.6.0 and QEMU.
 - **Plain Docker**: `node:24-bookworm-slim` + global pi install, bind-mount the project at `/workspace` and a named volume at `/root/.pi/agent`. Full Dockerfile in `references/security-and-exclusions.md`.
+- **Docker Sandboxes**: runs the whole pi process in a managed sandbox whose proxy can keep the real provider credential on the host.
 - **OpenShell**: policy-controlled sandbox via `openshell gateway add/select` and `openshell sandbox create --from pi -- pi`.
 
-Tool-surface reduction is a real, cheap control even without a container: `--tools`/`-t` allowlists, `--exclude-tools`/`-xt` denies, `-nbt` drops built-ins, `-nt` drops all tools. Combine with `-na` on untrusted repos.
+Tool-surface reduction is a real, cheap control even without a container: `--tools`/`-t` allowlists, `--exclude-tools`/`-xt` denies, `-nbt` drops built-ins, `-nt` drops all tools. A `--tools` allowlist **keeps MCP tools** unless an entry starts with `mcp__`, so add `--no-mcp` (or `--exclude-tools 'mcp__*'`). Combine with `-na` on untrusted repos.
 
 Threat modeling — prompt injection through repo content, tool output, or a package — is the `ai-security` sibling's job.
 
@@ -222,11 +225,10 @@ Work this order: is the project trusted (`~/.pi/agent/trust.json`, `/trust`, `-a
 
 ## Documented gaps — do not fill these from memory
 
-- No long-form design-philosophy page exists under `/docs/latest/`; the exclusion list comes from the GitHub README rendering.
-- `models.json` has **no published field-by-field schema** (required vs optional, validation rules). The docs favor `pi.registerProvider()`. Say so instead of inventing fields.
-- No dedicated non-JSON "print mode" page — treat `-p` as "print final response and exit".
+- `models.json` now has a field-by-field reference (`models-configuration`) and a `$schema`; cite it rather than inventing fields.
+- Treat `-p` as "print the final response and exit".
 - `/share` gist retention, expiry, and visibility options beyond "private" are undocumented.
-- Platform-setup pages (Windows, Termux, tmux, shell aliases), `keybindings.json`, and the development guide were not fetched — treat as unverified here.
+- Platform-setup pages (Windows, Termux, tmux, shell aliases) and `keybindings.json` are not covered here; read the matching file in `packages/coding-agent/docs/`.
 
 ## Official Vendor Sources
 Cite and fetch only these domains for pi; anything else needs owner vetting.
@@ -253,6 +255,7 @@ Sources: https://docs.pi.dev/latest/providers (fetched 2026-12-05); https://docs
 - `references/security-and-exclusions.md` — permission model, containment patterns, exclusions and alternatives
 - `references/encryption.md` — credential and session storage, transport, PQ status, actions and sources
 - `references/versions/session-format-v3.md` — the `"version": 3` session JSONL entry schema
+- `references/versions/1.x-changes.md` — changelog digest 0.84 to 1.11 (MCP/codemode, fullscreen TUI, renames, removed telemetry, breaking API changes)
 
 ## Diagnostic script
 
@@ -260,6 +263,12 @@ Sources: https://docs.pi.dev/latest/providers (fetched 2026-12-05); https://docs
 
 ## Sources
 
+- https://docs.pi.dev/latest (docs moved here from pi.dev/docs/latest)
+- https://docs.pi.dev/latest/mcp
+- https://docs.pi.dev/latest/codemode
+- https://docs.pi.dev/latest/subscriptions
+- https://docs.pi.dev/latest/models-configuration
+- https://raw.githubusercontent.com/earendil-works/pi/main/packages/coding-agent/CHANGELOG.md
 - https://pi.dev
 - https://pi.dev/docs/latest/quickstart
 - https://pi.dev/docs/latest/usage
@@ -285,3 +294,5 @@ Sources: https://docs.pi.dev/latest/providers (fetched 2026-12-05); https://docs
 - https://github.com/earendil-works/pi/tree/main/packages/coding-agent
 
 Fetched: 2026-08-05
+Re-verified 2026-12-25: https://github.com/earendil-works/pi (README, packages/coding-agent/docs, CHANGELOG), https://pi.dev
+Re-verified 2026-12-14: https://docs.pi.dev/latest (index, quickstart, security, how-pi-works, cli, settings, providers, subscriptions, mcp, models-configuration, sessions, session-format, compaction, packages, skills, prompt-templates, themes, containerization, environment-variables), https://pi.dev, https://raw.githubusercontent.com/earendil-works/pi/main/packages/coding-agent/README.md, https://raw.githubusercontent.com/earendil-works/pi/main/packages/coding-agent/CHANGELOG.md

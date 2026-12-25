@@ -53,6 +53,8 @@ Minimal form from the Create Plugins tutorial:
 |---|---|---|
 | `name` | string | Unique identifier, kebab-case, no spaces. When a marketplace entry lists the plugin under a different name, the **marketplace entry name** is what `enabledPlugins` keys and `/plugin` use. |
 
+Reserved plugin names: `claude plugin validate` errors on a name starting `claude-`, `anthropic-`, `anthropics-`, or `cc-plugin-`, equal to `claude`/`anthropic`/`anthropics`/`claude-code`/`claude-mods`, or pairing `official` with `claude`/`anthropic`; it warns when those words appear as a whole word elsewhere. `claude plugin init` and `claude plugin tag` refuse a name that errors.
+
 `name` namespaces every component: agent `agent-creator` in plugin `plugin-dev` appears as `plugin-dev:agent-creator`; skill directory `hello/` in `my-first-plugin` becomes `/my-first-plugin:hello`.
 
 ## Metadata fields
@@ -62,7 +64,7 @@ Minimal form from the Create Plugins tutorial:
 |---|---|---|
 | `$schema` | string | JSON Schema URL for editor autocomplete. Ignored at load time. |
 | `displayName` | string | Human-readable name in `/plugin` and UI; falls back to `name`. May contain spaces/casing. Not used for namespacing or lookup. Requires v2.1.143+. |
-| `version` | string | Semver. Setting it **pins** the plugin — users only get updates when you bump it. Omit to fall back to the git commit SHA. If also set in the marketplace entry, `plugin.json` wins. |
+| `version` | string | Version string (not checked against semver). Setting it **pins** the plugin — users only get updates when you bump it. Omit to fall back to the git commit SHA. If also set in the marketplace entry, `plugin.json` wins. |
 | `description` | string | Brief purpose statement. |
 | `author` | object | `{name, email?, url?}`. |
 | `homepage` | string | Documentation URL. |
@@ -71,6 +73,10 @@ Minimal form from the Create Plugins tutorial:
 | `keywords` | array | Discovery tags. |
 | `metadata` | object | Free-form; Claude Code never reads it. Non-object value → warning. Before v2.1.222 it was treated as an unrecognized field. |
 | `defaultEnabled` | boolean | Whether the plugin starts enabled with no explicit user setting. Default `true`. Requires v2.1.154+. |
+| `engines` | object | Claude Code versions the plugin works on, as a semver range under `claude-code`, e.g. `{"claude-code": ">=2.1.400"}`. Requires v2.1.323+; v2.0.15 through v2.1.75 reject a manifest that has it with `Unrecognized key`. |
+| `network` | object | `{"hosts": ["api.example.com"]}` in `sandbox.network.allowedDomains` syntax. `claude plugin validate` lists them; it does not allow or block any host. Requires v2.1.328+. |
+| `types` | path | A `.d.ts` declaring the `$.state` values and `$` nouns of a mod. |
+| `icon`, `documentationUrl`, `supportUrl`, `privacyPolicyUrl`, `termsOfServiceUrl` | string | Directory-listing fields for Anthropic's directory; Claude Code ignores them at load. Set only in `plugin.json` (a marketplace entry reports them as unknown fields). v2.1.281+ validators do not flag them. |
 
 ### Default enablement
 
@@ -86,9 +92,11 @@ The same field in a *marketplace entry* takes precedence over the `plugin.json` 
 ## Unrecognized fields and type mismatches
 > Source: https://code.claude.com/docs/en/plugins-reference
 
-Claude Code ignores unrecognized top-level fields — you can keep VS Code/Cursor extension metadata, npm `package.json` keys, or MCPB/DXT bundle fields in the same file and the plugin still loads.
+Claude Code strips unrecognized top-level fields (the plugin still loads) — you can keep VS Code/Cursor extension metadata, npm `package.json` keys, or MCPB/DXT bundle fields in the same file and the plugin still loads.
 
 `claude plugin validate` reports unrecognized fields as **warnings**, not errors, and suggests a likely intended name when a field is one or two characters off. A plugin with only such warnings passes validation and loads.
+
+Strict objects: an unknown key inside a `userConfig` option, a `channels` entry, an `lspServers` config, or a `monitors` entry is an **error** and the plugin does not load.
 
 Type mismatches differ by field:
 
@@ -107,15 +115,16 @@ claude plugin validate ./my-plugin --strict
 | Field | Type | Description |
 |---|---|---|
 | `skills` | string\|array | Skill directories containing `<name>/SKILL.md`. **Adds to** the default `skills/` scan. |
-| `commands` | string\|array | Flat `.md` skill files or directories. **Replaces** default `commands/`. |
-| `agents` | string\|array | Agent files. **Replaces** default `agents/`. |
+| `commands` | string\|array\|object | Flat `.md` files, directories, or an object map of command name to `{source \| content, description?, argumentHint?, model?, allowedTools?}` (exactly one of `source`/`content`). **Replaces** default `commands/`. |
+| `agents` | string\|array | Agent `.md` files (directories not accepted). **Replaces** default `agents/`. |
 | `workflows` | string\|array | Workflow script files/dirs. **Replaces** default `workflows/`. |
 | `hooks` | string\|array\|object | Hook config paths or inline config. |
-| `mcpServers` | string\|array\|object | MCP config paths or inline config. |
+| `mcpServers` | string\|array\|object | `.json` paths, `.mcpb`/`.dxt` bundle paths or `https://` URLs, or inline config. Loaded after `.mcp.json`; a later same-named server replaces an earlier one. |
 | `outputStyles` | string\|array | Output style files/dirs. Replaces default `output-styles/`. |
 | `lspServers` | string\|array\|object | LSP configs. |
 | `experimental.themes` | string\|array | Theme files/dirs. Replaces default `themes/`. |
 | `experimental.monitors` | string\|array | Background monitor configs; start automatically when the plugin is active. |
+| `experimental.evals` | string\|array | Directory of eval cases when not the default `evals/` (first entry only; `claude plugin eval --eval-dir` overrides). |
 | `userConfig` | object | Values prompted at enable time. |
 | `channels` | array | Channel declarations for message injection. |
 | `dependencies` | array | Other required plugins, optionally with semver constraints. |
@@ -160,11 +169,12 @@ Keys must be valid identifiers.
 | `description` | Yes | Help text |
 | `sensitive` | No | Masks input and stores in secure storage instead of `settings.json` |
 | `required` | No | Validation fails when empty |
+| `options` | No | For non-`multiple`, non-`sensitive` `string`: fixed list of 1-64 char labels shown as a picker in `/config`. Requires v2.1.271+ (older versions cannot load a plugin that declares it). |
 | `default` | No | Value used when the user provides nothing |
 | `multiple` | No | For `string`, allow an array of strings |
 | `min` / `max` | No | Bounds for `number` |
 
-Substitution: `${user_config.KEY}` works in MCP/LSP server configs and hook commands. Non-sensitive values also substitute into skill and agent content. All values export to hook processes as `CLAUDE_PLUGIN_OPTION_<KEY>` (KEY uppercased).
+Substitution: `${user_config.KEY}` works in MCP/LSP server configs, exec-form hook `args`, and skill/agent content (non-sensitive values only; a sensitive value there becomes a placeholder). Each non-sensitive option also appears as a row in `/config` (v2.1.269+). All values export to hook processes as `CLAUDE_PLUGIN_OPTION_<KEY>` (KEY uppercased).
 
 **Shell-injection guard** — fields that run in a shell reject `${user_config.*}` with an error:
 
@@ -176,7 +186,7 @@ Substitution: `${user_config.KEY}` works in MCP/LSP server configs and hook comm
 
 Before v2.1.207 these fields *did* substitute — update plugins relying on the old behavior.
 
-**Storage**: non-sensitive values go to `pluginConfigs[<plugin-id>].options` in user `settings.json`. Sensitive values go to the macOS Keychain, or `~/.claude/.credentials.json` where no keychain exists (shared with OAuth tokens, ~2 KB total — keep sensitive values small).
+**Storage**: non-sensitive values go to `pluginConfigs[<plugin-id>].options` in user `settings.json`. Sensitive values go to Claude Code's credential store (macOS Keychain, or `~/.claude/.credentials.json` where no keychain exists — shared with OAuth tokens, ~2 KB total; keep sensitive values small). The shell `claude plugin install` never prompts for `userConfig`: pass `--config KEY=VALUE` or pipe JSON to `claude plugin configure <plugin> --values-stdin` (v2.1.285+).
 
 `pluginConfigs` is read from only three sources, precedence managed > `--settings` > user settings. **Project (`.claude/settings.json`) and local (`.claude/settings.local.json`) entries are ignored** — a cloned repo could otherwise inject values into hook commands and MCP configs (restriction added v2.1.207). This restriction is specific to `pluginConfigs`; `enabledPlugins` still honors project and local scopes.
 
@@ -197,7 +207,7 @@ Before v2.1.207 these fields *did* substitute — update plugins relying on the 
 }
 ```
 
-`server` is required and must match a key in the plugin's `mcpServers`. Per-channel `userConfig` uses the same schema as the top-level field.
+`server` is required and must match a key in the plugin's `mcpServers`. Optional `displayName` (dialog title; defaults to the server name). Per-channel `userConfig` uses the same schema as the top-level field and substitutes into the server's `env`.
 
 ## Path variables
 > Source: https://code.claude.com/docs/en/plugins-reference
@@ -301,5 +311,7 @@ On Windows use `mklink /D` from an elevated Command Prompt, or enable Developer 
 - https://code.claude.com/docs/en/plugins
 - https://code.claude.com/docs/en/plugins-reference
 - https://code.claude.com/docs/en/plugin-marketplaces
+- https://code.claude.com/docs/en/plugins/manifest-reference
 
 Fetched: 2026-08-05
+Re-verified 2026-12-14: https://code.claude.com/docs/en/plugins/manifest-reference, https://code.claude.com/docs/en/plugins/loading, https://code.claude.com/docs/en/plugins/cli-reference

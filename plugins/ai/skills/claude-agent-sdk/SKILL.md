@@ -6,7 +6,9 @@ license: MIT
 
 # Claude Agent SDK
 
-The Claude Agent SDK is a library (Python and TypeScript only, as of 2026-08-05) that runs the same agent loop, tools, and context management that power Claude Code inside your own process. This skill covers building, permissioning, persisting, and hosting agents with it.
+The Claude Agent SDK is a library (Python and TypeScript only) that runs the same agent loop, tools, and context management that power Claude Code inside your own process. This skill covers building, permissioning, persisting, and hosting agents with it.
+
+Latest as of 2026-12-25: TypeScript `@anthropic-ai/claude-agent-sdk` **0.3.358** (bundles Claude Code 2.1.358), Python `claude-agent-sdk` **0.2.205** (bundles CLI 2.1.358). With no `model` set, 0.3.354+ uses the Claude 5.6 defaults on most plans and providers; see `references/versions/claude-code-2.1.md`.
 
 ## Pick the right product first
 
@@ -23,7 +25,7 @@ Never ship claude.ai login or subscription rate limits in a third-party product 
 
 ## Install and authenticate
 
-Prerequisites: **Node.js 18+** or **Python 3.10+**.
+Prerequisites: **Node.js 18.14+** or **Python 3.10+**.
 
 ```bash
 npm install @anthropic-ai/claude-agent-sdk && npm install --save-dev tsx   # TypeScript
@@ -75,11 +77,11 @@ There is no session-holding client object in TypeScript. Python has `ClaudeSDKCl
 | Resume after process restart | `continue_conversation=True` (most recent session in that directory) | `continue: true` |
 | Resume a specific session | `resume="<session-id>"` | `resume: sessionId` |
 | Branch without touching the original | `fork_session=True` | `forkSession: true` |
-| Nothing written to disk | **not available — Python always persists** | `persistSession: false` |
+| Nothing written to disk | no `persistSession` field — set `CLAUDE_CODE_SKIP_PROMPT_HISTORY` in `env` to suppress transcript writes | `persistSession: false` |
 
 Never reach for the experimental V2 session API (`createSession()` with send/stream) — removed in TypeScript Agent SDK 0.3.142.
 
-Read `references/sessions-and-subagents.md` before writing any resume, fork, multi-host, or `SessionStore` code — the cwd-encoding gotcha silently returns a fresh session instead of erroring.
+Read `references/sessions-and-subagents.md` before writing any resume, fork, multi-host, or `SessionStore` code — a missing session file (or, on Claude Code before v2.1.223, a different cwd) silently returns a fresh session instead of erroring.
 
 ## Options
 
@@ -98,11 +100,9 @@ Field choices that change behavior most:
 
 Prefer `thinking` over the deprecated `max_thinking_tokens`/`maxThinkingTokens`.
 
-### Cross-language discrepancy: `PermissionMode` literals
+### `PermissionMode` literals
 
-The Python reference declares six modes — `"default"`, `"acceptEdits"`, `"plan"`, `"dontAsk"`, `"bypassPermissions"`, `"auto"`. The TypeScript reference page declares only four in its type union: `'default' | 'plan' | 'dontAsk' | 'bypassPermissions'`, while the permissions page documents `acceptEdits` and `auto` for both languages and the TS quickstart itself passes `permissionMode: "acceptEdits"`.
-
-Treat all six as runtime-valid in both languages; treat the four-member TS union as a documentation lag. If a TypeScript build rejects `"acceptEdits"` or `"auto"`, pin the mode at runtime via `query.setPermissionMode(mode)` rather than assuming the mode is unsupported. Whether a given TS SDK build actually type-errors is **unverified** — the corpus records only the doc-page discrepancy.
+Python and TypeScript declare the same six modes: `"default"`, `"acceptEdits"`, `"plan"`, `"dontAsk"`, `"bypassPermissions"`, `"auto"`. With Claude Code v2.1.302 or later an omitted `permissionMode` starts in `default` mode unless a settings file's `permissions.defaultMode` sets one; in `default` mode a call needing approval with no allow rule, hook, or `canUseTool` is denied. Always set the mode explicitly in headless services.
 
 ## Custom tools are in-process MCP servers
 
@@ -118,7 +118,7 @@ options = ClaudeAgentOptions(mcp_servers={"weather": weather_server},
 
 Always set `readOnlyHint: true` on tools that don't mutate anything — it is the only annotation with behavior (enables parallel batching); the rest are informational. Always catch exceptions in the handler and return `is_error: true` with your own message: an uncaught exception does not stop the agent loop, it just hands Claude the raw exception text.
 
-In-process SDK servers never delay the first turn. stdio and uncached HTTP/SSE servers do — default 30s, `MCP_TIMEOUT` to raise.
+Every stdio/HTTP/SSE server in `mcpServers` and every in-process SDK server delays the first turn until it connects (or fails) — default 30s, `MCP_TIMEOUT` to raise; HTTP/SSE servers with a cached tool list start without waiting. Set `CLAUDE_CODE_MCP_STARTUP_WAIT_MS` (Claude Code v2.1.274+) to tune the wait.
 
 Read `references/custom-tools-and-mcp.md` for schema forms and optional params, annotations, image/resource/audio block handling, the Python-only `structuredContent` limitation, external stdio/HTTP/SSE config, OAuth behavior (`needs-auth`), and MCP troubleshooting.
 
@@ -201,7 +201,7 @@ Start capacity planning at **1 GiB RAM, 5 GiB disk, 1 CPU per agent**, then meas
 
 **`total_cost_usd`/`costUSD` are client-side estimates from a bundled price table — never bill end users or trigger financial decisions from them.** Use the Usage and Cost API or the Console for authoritative numbers.
 
-Use `model_usage`/`modelUsage` for whole-tree accounting: `usage` excludes subagent activity and undercounts as soon as subagents run. There is no session-level total across `resume`-linked calls — accumulate it yourself. Dedupe per-step usage by message ID; parallel tool calls share one ID.
+Use `model_usage`/`modelUsage` for whole-tree accounting: `usage` excludes subagent activity and undercounts as soon as subagents run. On Claude Code v2.1.277+ a call that resumes a session already includes that session's earlier spend in `total_cost_usd`, so read the latest result rather than summing (summing double-counts); independent calls with no `resume`/`continue` still need manual accumulation. Dedupe per-step usage by message ID; parallel tool calls share one ID.
 
 Read `references/hosting-and-cost.md` for session patterns, egress/proxy and OpenTelemetry setup, scaling math, known limitations, and cache-TTL tuning.
 
@@ -209,7 +209,7 @@ Read `references/hosting-and-cost.md` for session patterns, egress/proxy and Ope
 
 | Symptom | Cause |
 |---|---|
-| `resume` silently starts a fresh session | Process ran from a different `cwd`; transcripts key off `~/.claude/projects/<encoded-cwd>/` |
+| `resume` silently starts a fresh session | Session file not on this machine, or (Claude Code before v2.1.223) process ran from a different `cwd`; transcripts live under `~/.claude/projects/<encoded-cwd>/` |
 | MCP tools never called | `allowedTools` lacks `mcp__server__*`; `acceptEdits` does not cover MCP tools |
 | `canUseTool` never fires | `bypassPermissions`, a bare `allowedTools` entry, or `dontAsk` mode |
 | Tool result replaced by an error naming a file | MCP output exceeded 25,000 tokens — raise `MAX_MCP_OUTPUT_TOKENS` |
@@ -269,3 +269,5 @@ Read `references/encryption.md` for storage and transport encryption, PQ status,
 - https://code.claude.com/docs/en/agent-sdk/cost-tracking
 
 Fetched: 2026-08-05
+Re-verified 2026-12-25: https://code.claude.com/docs/en/agent-sdk/permissions, https://code.claude.com/docs/en/agent-sdk/mcp, the npm and PyPI registries, the published SDK type definitions, https://github.com/anthropics/claude-agent-sdk-typescript/blob/main/CHANGELOG.md
+Re-verified 2026-12-14: https://code.claude.com/docs/en/agent-sdk/overview, https://code.claude.com/docs/en/agent-sdk/quickstart, https://code.claude.com/docs/en/agent-sdk/typescript, https://code.claude.com/docs/en/agent-sdk/python, https://code.claude.com/docs/en/agent-sdk/custom-tools, https://code.claude.com/docs/en/agent-sdk/mcp, https://code.claude.com/docs/en/agent-sdk/permissions, https://code.claude.com/docs/en/agent-sdk/hooks, https://code.claude.com/docs/en/agent-sdk/sessions, https://code.claude.com/docs/en/agent-sdk/subagents, https://code.claude.com/docs/en/agent-sdk/structured-outputs, https://code.claude.com/docs/en/agent-sdk/hosting, https://code.claude.com/docs/en/agent-sdk/cost-tracking, https://raw.githubusercontent.com/anthropics/claude-agent-sdk-typescript/main/CHANGELOG.md, https://raw.githubusercontent.com/anthropics/claude-agent-sdk-python/main/CHANGELOG.md, npm registry and PyPI

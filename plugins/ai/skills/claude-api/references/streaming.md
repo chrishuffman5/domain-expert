@@ -35,7 +35,7 @@ That is the streaming form of HTTP 529. During server-side fallback, a `fallback
 - **`text_delta`** — `{"type":"content_block_delta","index":0,"delta":{"type":"text_delta","text":"ello frien"}}`
 - **`input_json_delta`** (on `tool_use` blocks) — partial JSON strings. Accumulate and parse **only after `content_block_stop`**; current models emit one complete key/value at a time but chunk it across multiple deltas, so any intermediate parse can fail.
   `{"type":"content_block_delta","index":1,"delta":{"type":"input_json_delta","partial_json":"{\"location\": \"San Fra"}}}`
-- **`thinking_delta`** — `{"delta":{"type":"thinking_delta","thinking":"I need to find the GCD..."}}`. A `signature_delta` fires just before `content_block_stop` on a thinking block, verifying its integrity. With `display: "omitted"` on the thinking config, no `thinking_delta` events fire at all — only the `signature_delta`, so do not treat their absence as a stalled stream.
+- **`thinking_delta`** — `{"delta":{"type":"thinking_delta","thinking":"I need to find the GCD..."}}`. A `signature_delta` fires just before `content_block_stop` on a thinking block, verifying its integrity. On Opus 5.6 and Sonnet 5.6 a `"summarized"` summary arrives only after the reasoning ends, and `thinking_delta` events during the wait are empty, so reset idle timeouts on any event. With `display: "omitted"` on the thinking config, no `thinking_delta` events fire at all — only the `signature_delta`, so do not treat their absence as a stalled stream.
 
 ## Full basic stream
 
@@ -43,7 +43,7 @@ That is the streaming form of HTTP 529. During server-side fallback, a `fallback
 
 ```sse
 event: message_start
-data: {"type":"message_start","message":{"id":"msg_...","type":"message","role":"assistant","content":[],"model":"claude-opus-5","stop_reason":null,"stop_sequence":null,"usage":{"input_tokens":25,"output_tokens":1}}}
+data: {"type":"message_start","message":{"id":"msg_...","type":"message","role":"assistant","content":[],"model":"claude-opus-5-6","stop_reason":null,"stop_sequence":null,"usage":{"input_tokens":25,"output_tokens":1}}}
 
 event: content_block_start
 data: {"type":"content_block_start","index":0,"content_block":{"type":"text","text":""}}
@@ -90,3 +90,4 @@ Tool-use and thinking blocks cannot be partially recovered. Resume only from the
 - https://platform.claude.com/docs/en/build-with-claude/streaming
 
 Fetched: 2026-08-05
+Re-verified 2026-12-25: https://platform.claude.com/docs/en/build-with-claude/streaming.md (delta types, thinking stream, error recovery)

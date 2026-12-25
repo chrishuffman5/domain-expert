@@ -1,6 +1,6 @@
 ---
 name: cursor
-description: "Cursor editor and its agents end-to-end: Agent/Plan/Ask modes and checkpoints, Run Modes and `.cursor/permissions.json`, sandboxing, the `.cursor/rules/*.mdc` rule format and AGENTS.md precedence, @-mention context and codebase indexing, Tab completions, `.cursor/mcp.json`, `.cursor/hooks.json` lifecycle hooks, Cloud/background agents and `.cursor/environment.json`, the `cursor-agent` CLI incl. headless CI, Agent Review/Bugbot, model pools and Max Mode, and enterprise SSO/SCIM/Privacy Mode. WHEN: \"Cursor\", \"Cursor IDE\", \"cursor-agent\", \".cursor/rules\", \".mdc rule\", \"alwaysApply\", \"globs frontmatter\", \"Cursor Plan Mode\", \"Shift+Tab modes\", \"Run Mode\", \"auto-review\", \"cursor permissions.json\", \"cursor hooks.json\", \"beforeShellExecution\", \"cursor mcp.json\", \"environment.json\", \"Cursor cloud agent\", \"background agent\", \"Bugbot\", \"BUGBOT.md\", \"Cursor Tab\", \"Composer 2.5\", \"Max Mode\", \"Auto Cost\", \"Cursor Privacy Mode\", \"CURSOR_API_KEY\", \"@cursor on a PR\". Do NOT use for: Claude Code harness config, settings.json, or its hooks (use `claude-code`); OpenAI Codex CLI/cloud/IDE extension (use `codex`); GitHub Copilot IDE features, coding agent, or enterprise policies (use `github-copilot`); pi/pi.dev (use `pi`); Gemini CLI or choosing between harnesses/SDKs/raw API (use `overview`); building agents with an SDK (use `claude-agent-sdk`, `openai-agents-sdk`, `google-adk`); the MCP spec itself or writing MCP servers (use `mcp`); authoring SKILL.md Agent Skills (use `agent-skills`); cross-vendor model catalog and tier choice (use `model-selection`); prompt-injection threat modeling (use `ai-security`); sandbox/egress architecture at fleet scale (use `sandboxing`). SIEM/EDR/WAF/SAST belong to the security plugin; Kubernetes and container runtime depth to the containers plugin."
+description: "Cursor editor and its agents end-to-end: Agent/Plan/Ask modes and checkpoints, Run Modes and `.cursor/permissions.json`, sandboxing, the `.cursor/rules/*.mdc` rule format and AGENTS.md precedence, @-mention context and codebase indexing, Tab completions, `.cursor/mcp.json`, `.cursor/hooks.json` lifecycle hooks, Cloud/background agents and `.cursor/environment.json`, the `cursor-agent` CLI incl. headless CI, Agent Review/Bugbot, model pools and Max Mode, and enterprise SSO/SCIM/Privacy Mode. WHEN: \"Cursor\", \"Cursor IDE\", \"cursor-agent\", \".cursor/rules\", \".mdc rule\", \"alwaysApply\", \"globs frontmatter\", \"Cursor Plan Mode\", \"Shift+Tab modes\", \"Run Mode\", \"auto-review\", \"cursor permissions.json\", \"cursor hooks.json\", \"beforeShellExecution\", \"cursor mcp.json\", \"environment.json\", \"Cursor cloud agent\", \"background agent\", \"Bugbot\", \"BUGBOT.md\", \"Cursor Tab\", \"Composer 2.5\", \"Grok Build\", \"Grok 4.7\", \"grok CLI\", \"Max Mode\", \"Auto Cost\", \"Cursor Privacy Mode\", \"CURSOR_API_KEY\", \"@cursor on a PR\". Do NOT use for: Claude Code harness config, settings.json, or its hooks (use `claude-code`); OpenAI Codex CLI/cloud/IDE extension (use `codex`); GitHub Copilot IDE features, coding agent, or enterprise policies (use `github-copilot`); pi/pi.dev (use `pi`); Gemini CLI or choosing between harnesses/SDKs/raw API (use `overview`); building agents with an SDK (use `claude-agent-sdk`, `openai-agents-sdk`, `google-adk`); the MCP spec itself or writing MCP servers (use `mcp`); authoring SKILL.md Agent Skills (use `agent-skills`); cross-vendor model catalog and tier choice (use `model-selection`); prompt-injection threat modeling (use `ai-security`); sandbox/egress architecture at fleet scale (use `sandboxing`). SIEM/EDR/WAF/SAST belong to the security plugin; Kubernetes and container runtime depth to the containers plugin."
 license: MIT
 ---
 
@@ -8,7 +8,9 @@ license: MIT
 
 Configure, secure, and operate Cursor: the desktop IDE agent, its rule and context system, MCP and hook wiring, cloud agents, the CLI, and enterprise/privacy administration.
 
-Corpus fetched 2026-08-05 from `cursor.com/docs`, `cursor.com/pricing`, `cursor.com/security`, and `cursor.com/privacy`. Several documented sub-pages were not retrieved — see **Documentation gaps** before asserting anything not stated here. `docs.cursor.com` now 308-redirects to `cursor.com/docs`; both are the same vendor source.
+Corpus fetched 2026-08-05 from `cursor.com/docs`, `cursor.com/pricing`, `cursor.com/security`, and `cursor.com/privacy`; re-verified 2026-12-14, with releases, models, plans, and the `grok` CLI re-checked 2026-12-25. **Latest releases listed as of 2026-12-25: Desktop 3.35 (2026-12-16), CLI 2.0.13 (2026-12-05), iOS 1.19.0, Android 0.4.0 beta** (https://grok.com/product/build/changelog). Several documented sub-pages were not retrieved — see **Documentation gaps** before asserting anything not stated here.
+
+**Rebrand:** Cursor was acquired by SpaceX (announced 2026-08-14). `cursor.com/docs/*` now redirects to `docs.grok.com/build/agents-window/*`, where the product is called **Grok Build** ("Agents Window" = the desktop editor; the `grok` CLI is documented at `docs.grok.com/build/overview`), and `cursor.com/pricing` redirects to `grok.com/pricing`. cursor.com marketing, the changelog, and the installer still say "Cursor". Config paths are unchanged (`.cursor/rules`, `.cursor/mcp.json`, `.cursor/hooks.json`, `.cursor/permissions.json`, `.cursor/environment.json`, `~/.cursor/`). Treat "Cursor" and "Grok Build (Agents Window)" as the same editor and mirror the user's wording; CLI 2.0.5 (2026-11-30) unified Grok Build 2.0 with Cursor's agent harness, so confirm which binary and version the user has before quoting `agent` flags from the section below.
 
 ## Answering rules
 
@@ -22,7 +24,7 @@ Never present Run Mode "Run Everything" as acceptable outside an isolated VM or 
 
 Never claim Cursor has a Memories feature separate from Rules. No such documentation page was findable on 2026-08-05 (see gaps); say so and route the user to Rules + `AGENTS.md` for persistent instructions.
 
-Never state per-model context-window sizes for Cursor's model list. Per-model reference pages were not fetched; that detail is unverified.
+Never state per-model context-window sizes beyond what the models-and-pricing page says (e.g. Grok 4.7 256k default / 500k variant, Opus 5.6 300k default, up to 1M); other per-model sizes are unverified.
 
 ## Install and platforms
 
@@ -49,7 +51,7 @@ Plans save to the **home directory by default**; "Save to workspace" moves a pla
 
 When Agent Mode output misses the intent, **revert and refine the plan** rather than patching with follow-up prompts. That is Cursor's own documented recovery strategy.
 
-Ask mode exists in the CLI (`--mode=ask`, read-only exploration). A dedicated IDE Ask-mode docs page was not found; treat IDE Ask behavior as unverified.
+Ask mode exists in the CLI (`--mode=ask`, read-only exploration) and in the `grok` TUI (Shift+Tab cycles Agent → Plan → Ask → Auto → Always-approve). A dedicated IDE Ask-mode docs page was not found; treat IDE Ask behavior as unverified.
 
 Read `references/agent-and-permissions.md` for the full mode/tool detail, Agent Review triggers and depths, and Tab configuration.
 
@@ -88,6 +90,8 @@ Three actions always require approval regardless of Run Mode: **browser tool exe
 Sandbox defaults: workspace read/write (respecting `.cursorignore`), protected paths (`.git/config`, `.vscode`, sensitive configs), **network blocked by default**, writable temp dirs. Network policy has three modes — custom domains from `sandbox.json`, custom plus Cursor's defaults (package managers, language tools), or unrestricted. Implementation is Seatbelt (`sandbox-exec`) on macOS, Landlock on Linux (kernel 6.2+, seccomp fallback), AppArmor on some distros for Remote/CLI.
 
 Sandboxed processes get `CURSOR_SANDBOX`, `CURSOR_ORIG_UID`, and `CURSOR_ORIG_GID`. The UID/GID pair matters for Docker workflows where the container needs the host user identity.
+
+**Read Access** (Settings → Agents → Approvals & Execution, Cursor/Grok Build 3.23+): `System` (default) lets the agent read outside the workspace; `Workspace` asks first for outside reads unless on the Read Allowlist; set per project via `readBoundary` / `additionalReadPaths` in `sandbox.json`. Auto-review's classifier uses Gemini 3.5 Flash Lite with a Haiku fallback; blocking the fallback model via enterprise model controls can disable Auto-review. A team Auto-review configuration in the dashboard overrides user/project `permissions.json`.
 
 For isolation architecture and egress control beyond Cursor's own mechanics, defer to the `sandboxing` sibling.
 
@@ -206,7 +210,7 @@ Read `references/hooks.md` before writing a hook — it carries every event, mat
 
 ## Cloud (background) agents
 
-Cloud Agents run in **isolated Ubuntu VMs** with full dev environments, working for minutes or hours in parallel with independent internet access. Launch from Cursor Desktop ("Cloud" in the agent dropdown), `cursor.com/agents`, the iOS app or Android PWA, a `@cursor` comment on a GitHub/Bitbucket PR or issue, `@cursor` in Slack or Linear, the API, or scheduled Automations.
+Cloud Agents run in **isolated Ubuntu VMs** with full dev environments, working for minutes or hours in parallel with independent internet access. Launch from Cursor Desktop ("Cloud" in the agent dropdown), the web app, the iOS app or Android PWA, a `@cursor` comment on a GitHub PR/issue (`@build` on Bitbucket PRs), `@Build` in Slack, Microsoft Teams, or Linear, the API, or scheduled Automations. Cloud Agents are now **multiplayer** (2026-12-07 changelog): on shared surfaces they run under team-owned service accounts, teammates in the same team can steer, and personal secrets/files/skills are not loaded. Agents can run multi-repo environments, on Ubuntu or Windows, or on **Self-Hosted Machines**. Cloud Agents and Automations require the Premium plan or above (or a Teams/Enterprise seat).
 
 Agents attach videos, screenshots, and logs to pull requests so results can be validated without checking out the branch; remote desktop access allows direct testing.
 
@@ -220,7 +224,7 @@ Prerequisites: an account admin connects source control (GitHub, GitLab, Bitbuck
 }
 ```
 
-`.cursor/environment.json` sections: `build`, `install` (once per Build — **must be idempotent**, no long-running processes/DBs/Docker/dev servers), `start` (every boot), `terminals` (processes kept alive in shared tmux sessions), `snapshot`. Resolution priority: repo `.cursor/environment.json` → personal saved environment → team saved environment.
+`.cursor/environment.json` sections: `build`, `install` (once per Build — **must be idempotent**, no long-running processes/DBs/Docker/dev servers), `start` (every boot), `terminals` (processes kept alive in shared tmux sessions), `snapshot`. Resolution order (first match wins; changed since August): **personal saved environment → team saved environment → repo `.cursor/environment.json`** (single-repo runs only; Self-Hosted Machine runs never read the file). New fields: `baseInstall` (beta, long-lived toolchains), `image`, `clone`, `repositoryDependencies`; `install` was formerly the "update script".
 
 Secrets live in the dashboard Secrets tab, never the repo — environment-scoped or standard/global, plus AWS IAM role assumption via `CURSOR_AWS_ASSUME_IAM_ROLE_ARN` and TOTP via a stored shared secret.
 
@@ -231,7 +235,7 @@ Read `references/cloud-agents-and-cli.md` for networking (Tailscale userspace mo
 ## CLI and headless CI
 
 ```bash
-curl https://cursor.com/install -fsS | bash            # macOS/Linux/WSL
+curl https://cursor.com/install -fsS | bash            # macOS/Linux/WSL; installs `agent` (primary) and `cursor-agent` (legacy name)
 irm 'https://cursor.com/install?win32=true' | iex      # Windows PowerShell
 
 agent "refactor the auth module to use JWT tokens"     # interactive with an objective
@@ -248,30 +252,29 @@ In headless mode, `--force` (alias `--yolo`) lets the agent write files directly
 
 The CLI reads `.cursor/rules`, loads root `AGENTS.md` and `CLAUDE.md` as rules, and auto-detects `mcp.json`. Worktrees land in `~/.cursor/worktrees/<reponame>/<name>`.
 
-Exhaustive flag/parameter reference, authentication, permissions, slash commands, shell mode, ACP, and the GitHub Actions integration are documented pages that were **not fetched** — treat specifics beyond the above as unverified.
+The `agent` CLI docs (`cursor.com/docs/cli/*`) redirect to Grok Build pages. The current CLI is `grok`: install `curl -fsSL https://x.ai/cli/unified/install.sh | bash` (Windows: `irm https://x.ai/cli/unified/install.ps1 | iex`); headless `grok -p "..."` with `--output-format plain|json|streaming-json` and `--always-approve` (alias `--yolo`); `--allow`/`--deny`, `--sandbox`, `--max-turns`; `grok agent stdio` for ACP; sign-in via browser, `grok login --device-auth`, or `XAI_API_KEY`; config in `~/.grok/config.toml`; `grok update`. Add `--no-auto-update` in CI. The `agent` commands and flags above date from 2026-08-05 pages and are unverified against the unified CLI, including whether `CURSOR_API_KEY` still applies.
 
 ## Agent Review and Bugbot
 
-Agent Review analyzes local changes in the editor. Trigger it automatically after each committed change (when enabled), by typing `/agent-review` in the agent input, or from the Source Control tab (all local modifications vs. the main branch).
+Agent Review analyzes local changes in the editor. Trigger it automatically after each committed change (when enabled), by typing `/agent-review` in the agent input, or from the Source Control tab (all local modifications vs. the main branch). Current docs say configure it under **Settings → Source Control → Agent Review**.
 
 Depth is **Quick** (fast, low-cost, minor changes and formatting) or **Deep** (thorough, higher-cost, complex logic, security-critical code, large refactors).
 
-Repo-specific review guidelines go in **`BUGBOT.md`** files. Settings live under Cursor Settings → Agents → Agent Review; on **Cursor 3.11+** that setting moved — see `references/versions/3.11.md`.
+Repo-specific review guidelines go in **`BUGBOT.md`** files. Settings location moved over time (Agents → Agent Review, then Git & PRs, now documented as Source Control) — see `references/versions/3.11.md`.
 
 Bugbot is billed usage-based on Pro and above, and is the agentic code-review offering bundled into Teams.
 
 ## Models, pools, and cost
 
-Two usage pools, both resetting monthly:
+Plans changed (docs.grok.com/build/agents-window/models-and-pricing, grok.com/pricing): Grok Build is sold through **The X Subscription** — Free, Plus ($8/mo), Premium ($30), Super ($100), Ultra ($200), plus Teams and Enterprise. Paid plans have **one weekly pool** of included usage (Plus 1x, Premium 4x, Super 15x, Ultra 50x) covering Grok 4.7, 4.6, 4.5 and Composer 2.5, shared across the editor, TUI, Cloud Agents, and Grok apps. Third-party models (Claude, GPT, Gemini, Muse) are available from Premium up at API list price from prepaid credit; Teams/Enterprise add the **Grok Build Token Rate** on eligible models. Cloud Agents/Automations/Bugbot start at Premium. The old Pro / Pro+ / Ultra / Start / Teams Standard-Premium plans are now "legacy plans" that keep their two monthly pools; Max Mode applies only to legacy request-based plans (+20%).
 
-- **Cursor Models** — Cursor Grok 4.5 (jointly trained with SpaceXAI for long-running work) and Composer 2.5 (Cursor's proprietary agentic coding model). Significantly more included usage.
-- **Other Models** — 50+ third-party models (OpenAI, Anthropic, Google, others) charged at the model's API price. The India-only Start plan excludes this pool entirely.
+**Newest third-party models listed (2026-12-25):** Claude Opus 5.6 ($4 / $20 per 1M), Claude Sonnet 5.6 ($2 / $10), Claude Fable 5.2, GPT-6.3 Astra, Gemini Helium ($1.50 / $7.50).
 
-**Auto modes:** *Auto Cost* (flat per-million-token rate regardless of the model used), *Auto Balance* (real API rate for the model used), *Auto Intelligence* (selection optimized for capability). On Teams/Enterprise, Cursor Router picks the model per request based on the chosen optimization mode.
+**Auto modes:** Auto/Router optimizes for Cost, Balance, or Intelligence (Cursor Router announced 2026-07-22; now "Grok Build Router" on Teams/Enterprise, which picks among included and third-party models per request). Auto is not available on the Plus plan.
 
-**Max Mode** extends a model's context window beyond the default and applies **only to legacy request-based plans**, billed at API rate **+20%**. Some models (Claude 4.5 Opus, GPT-5.5) *require* Max Mode on those legacy plans. On current Teams/Enterprise plans the relevant surcharge is instead the **Cursor Token Rate** of $0.25/M tokens on third-party requests — exempt for first-party models and Auto Cost. Regional data residency adds a 10% uplift.
+**Max Mode** extends a model's context window beyond the default and applies **only to legacy request-based plans**, billed at API rate **+20%**. Some current capabilities (for example Fast mode and 1M context on Claude Opus 5.6) require Max Mode on those legacy plans. On Teams/Enterprise the surcharge is the **Grok Build Token Rate** of $0.25 per million tokens on eligible third-party requests. Regional data residency adds a 10% uplift.
 
-For cross-vendor model capability comparison and tier choice, defer to `model-selection`. Plan tiers and per-model rates as of 2026-08-05 are in `references/models-and-pricing.md`.
+For cross-vendor model capability comparison and tier choice, defer to `model-selection`. Plan tiers and per-model rates as of 2026-12-25 are in `references/models-and-pricing.md`.
 
 ## Enterprise and privacy
 
@@ -285,11 +288,11 @@ Admin dashboard controls: role-based permissions, model and MCP server allow/blo
 
 **Privacy Mode** is enabled per team from the dashboard and can be **enforced** so members cannot disable it. Pair it with the MDM "Allowed Team IDs" policy to stop users signing into personal accounts on corporate devices — without that, enforcement has a hole.
 
-Under Privacy Mode most models run under Cursor's **Zero Data Retention** agreements, so providers neither store nor train on inputs/outputs. **Exception: Claude Fable 5 requires data retention** — Anthropic stores inputs and outputs to run automatic and human harm-prevention reviews — and needs explicit admin approval from the dashboard before use on Enterprise and Privacy-Mode teams. Surface this whenever a ZDR-committed org asks about that model.
+Under Privacy Mode most models run under Cursor's **Zero Data Retention** agreements, so providers neither store nor train on inputs/outputs. **Exception: Claude Fable 5, 5.1 and 5.2 require data retention** — Anthropic stores inputs and outputs to run automatic and human harm-prevention reviews, and guardrail-tripping requests are routed to Claude Opus — and need explicit data-retention approval from an admin before use on Enterprise and Privacy-Mode teams. Privacy Mode is on by default for Enterprise teams. Surface this whenever a ZDR-committed org asks about those models.
 
-Compliance posture: SOC 2 Type II (reports via trust.cursor.com), at-least-annual third-party penetration testing, no infrastructure or subprocessors in China, published subprocessor list, MFA-enforced least-privilege access, CMEK, audit logging. Vulnerability reports go to security-reports@cursor.com, acknowledged within 5 business days.
+Compliance posture: SOC 2 Type II, AIUC-1, ISO/IEC 27001:2022 and ISO/IEC 42001:2023 (reports and certificates via trust.cursor.com), at-least-annual third-party penetration testing, no infrastructure or subprocessors in China, published subprocessor list, MFA-enforced least-privilege access, CMEK, audit logging. Vulnerability reports go to security-reports@cursor.com, acknowledged within 5 business days.
 
-**Hard limitation:** Cursor runs on AWS only — **no on-premises or VPC deployment** is available (per cursor.com/enterprise, 2026-08-05). Data residency is US-only today; EU/APAC are "in development" with no stated timeline. Say this plainly to any org with a residency or self-hosting requirement.
+**Hard limitation:** Cursor runs on AWS only — **no on-premises or VPC deployment** is available (per cursor.com/enterprise, re-confirmed 2026-12-14). Data residency is US-only per the current docs ("contact your account executive … to ask about other regions"; the August "EU/APAC in development" wording is gone). Say this plainly to any org with a residency or self-hosting requirement.
 
 Training: Cursor does not use inputs or suggestions to train models, or permit third parties to, except when flagged for security review, explicitly reported as feedback, or explicitly agreed to.
 
@@ -301,8 +304,8 @@ State these as unknown rather than guessing:
 
 - **Memories** — no official page for a Memories feature distinct from Rules was findable on 2026-08-05 (direct URL attempts 404'd, `llms.txt` has zero "memor" hits, no changelog entry). Do not describe its storage, scope, or UI.
 - **`.cursorignore`** — referenced by the agent/sandbox docs but its file format and precedence were never documented on a fetched page.
-- **Per-model context windows** for Grok 4.5, Composer 2.5, and third-party models — the per-model reference pages were not fetched.
-- **Exhaustive CLI reference** — parameters, authentication, permissions, configuration, output-format, terminal-setup, slash commands, shell mode, ACP, and GitHub Actions pages exist but were not fetched.
+- **Per-model context windows** beyond those on the pricing page — per-model reference pages were not fetched.
+- **Legacy `agent` CLI reference** — the cursor.com/docs/cli pages redirect to Grok Build pages; `agent` flags and their fate after the CLI 2.0 unification are unconfirmed since August.
 - **Debug Mode and Design Mode**, and the browser/search/canvas tool pages — listed but not fetched.
 - **Enterprise sub-pages** — admin-setup-guide, organizations, network-configuration, endpoint-security, llm-safety-and-controls, pooled-usage, compliance-and-monitoring, BAA, deployment-patterns, security-hardening. Admin API endpoints/schemas, service-account setup, and audit-log schema are unconfirmed.
 - **Whether Privacy Mode changes indexing behavior** (e.g. skipping embeddings) is not stated on the indexing page.
@@ -311,7 +314,7 @@ State these as unknown rather than guessing:
 ## Official Vendor Sources
 Cite and fetch only these domains for Cursor; anything else needs owner vetting.
 - Vendor: Anysphere (Cursor)
-- Domains: `cursor.com`, `trust.cursor.com`
+- Domains: `cursor.com`, `trust.cursor.com`, `docs.grok.com`, `grok.com`
 - Key pages: https://cursor.com/security, https://cursor.com/privacy, https://trust.cursor.com/faq
 
 ## Post-Quantum Cryptography (PQC)
@@ -344,6 +347,12 @@ Read `references/encryption.md` for storage and transport encryption, PQ status,
 
 ## Sources
 
+- https://docs.grok.com/build/agents-window/models-and-pricing (cursor.com/docs/models redirect target)
+- https://docs.grok.com/build/overview (Terminal UI)
+- https://docs.grok.com/build/agents-window/cloud-agent/configuration-in-code
+- https://cursor.com/blog/joining-spacex
+- https://cursor.com/changelog
+- https://grok.com/pricing
 - https://cursor.com/docs/get-started/installation
 - https://cursor.com/docs/agent/overview
 - https://cursor.com/docs/agent/modes
@@ -376,3 +385,4 @@ Read `references/encryption.md` for storage and transport encryption, PQ status,
 - https://cursor.com/privacy
 
 Fetched: 2026-08-05
+Re-verified 2026-12-14: cursor.com/docs/* (all redirect to docs.grok.com/build/...; fetched models-and-pricing, run-modes, rules, hooks, mcp, cloud-agent, cloud-agent/setup, cloud-agent/configuration-in-code, agent-review, enterprise IAM and privacy pages, TUI overview/modes/headless), cursor.com/changelog (pages 1-7), cursor.com/blog, cursor.com/install, cursor.com/enterprise, cursor.com/security, grok.com/pricing

@@ -4,7 +4,7 @@
 
 ## Storage encryption (data handling and residency)
 
-- **Anthropic:** AES-256 at rest; CMEK (AWS KMS, Google Cloud KMS, Azure Key Vault) by account-team enablement; ZDR per feature. Fable 5.2 requires 30-day retention unless expressly authorized. `inference_geo: "us"` costs 1.1x. Detail: `claude-api` skill's `references/encryption.md`.
+- **Anthropic:** AES-256 at rest; CMEK (AWS KMS, Google Cloud KMS, Azure Key Vault) by account-team enablement; ZDR per feature. Fable 5.2 and Opus 5.6 require 30-day retention unless the organization is eligible for ZDR on them. `inference_geo: "us"` costs 1.1x. Detail: `claude-api` skill's `references/encryption.md`.
 - **OpenAI:** AES-256 at rest; EKM/BYOK with AWS KMS, Google Cloud, Azure Key Vault; 30-day abuse-monitoring logs; ZDR/MAM by approval, not available for Conversations, Files, Vector stores or Batch. Regional residency +10% for models released on/after 2026-03-05; some models are residency-limited (see `openai-catalog.md`). Detail: `openai-api` skill's `references/encryption.md`.
 - **Google (Gemini API / Vertex):** at-rest, CMEK and residency are documented by Google Cloud; not re-fetched here. Regional endpoints cost +10% over global.
 - **Clouds (Bedrock, Foundry, Vertex):** the cloud's KMS, retention and residency apply instead of the model maker's; verify the model is offered in the region you need (`cloud-availability.md`).

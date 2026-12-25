@@ -12,8 +12,9 @@ Claude Code is developed according to Anthropic's security program. The SOC 2 Ty
 
 > Source: https://code.claude.com/docs/en/security
 
-- **Strict read-only permissions by default.** Additional actions — editing files, running tests or commands — require explicit approval; users choose to approve once or allow automatically.
-- Bash commands that can modify the system require approval. A built-in set of **read-only commands** (`ls`, `cat`, `git status`, and similar) runs without a prompt.
+- **Permission mode sets what runs without asking.** As of 2026-12-25 the page says **Auto mode is the built-in starting mode for interactive terminal and VS Code sessions** (a separate classifier model reviews actions and blocks those it judges unsafe; explicit ask/deny rules still apply; an organization can turn auto mode off). Which mode a session starts in on other surfaces/older versions: `https://code.claude.com/docs/en/permission-modes.md#which-mode-a-session-starts-in`. For enterprise reviews state which mode is in force — "read-only by default" is only true of **Manual mode**.
+- **Manual mode: strict read-only permissions.** Additional actions — editing files, running tests or commands — require explicit approval; users choose to approve once or allow automatically.
+- In Manual mode, Bash commands that can modify the system require approval. A built-in set of **read-only commands** (`ls`, `cat`, `git status`, and similar) runs without a prompt.
 - Permissions are configured directly by users or organizations.
 
 ## Built-in protections
@@ -21,7 +22,7 @@ Claude Code is developed according to Anthropic's security program. The SOC 2 Ty
 > Source: https://code.claude.com/docs/en/security
 
 - **Sandboxed bash tool** — filesystem and network isolation for bash commands, reducing prompts while maintaining security. Boundaries configured via `/sandbox`.
-- **Working directory boundary** — Claude Code can only *write* to the folder it was started in and its subfolders; it cannot modify parent-directory files without explicit permission. *Reading* paths outside the boundary via Read/Grep/Glob is possible after an approval prompt. Extend the writable boundary with additional-directories config to skip prompts, or restrict read access further with sandbox `denyRead` rules (which apply only when sandboxing is enabled).
+- **Working directory boundary** — in Manual mode the file tools ask before reading *or* writing outside the folder Claude Code was started in and its subfolders (some of its own files, e.g. auto memory, are read/written without asking). **The boundary is a permission prompt, not OS enforcement: a Bash command you approve can still write anywhere your user account can.** Extend it with additional directories, or restrict Bash at the OS level by turning on sandboxing (filesystem isolation).
 - **Prompt fatigue mitigation** — allowlisting of frequently used safe commands per user, per codebase, or per organization.
 - **Accept Edits mode** — auto-approves file edits and a fixed set of filesystem bash commands (`mkdir`, `touch`, `rm`, `mv`, `cp`, `sed`) scoped to the working directory; other bash commands and out-of-scope paths still prompt.
 - **User responsibility** — Claude Code only has the permissions granted to it; users are responsible for reviewing proposed code and commands before approval.
@@ -33,13 +34,14 @@ Claude Code is developed according to Anthropic's security program. The SOC 2 Ty
 - **Permission system** — sensitive operations require explicit approval.
 - **Context-aware analysis** — detects potentially harmful instructions by analyzing the full request rather than matching keywords.
 - **Input sanitization** — processes user inputs to prevent command injection.
-- **Network command approval** — `curl`/`wget`-style commands are not auto-approved by default; they prompt like any other non-read-only bash command. Can be allow-listed (`Bash(curl *)`) or blocked entirely via `permissions.deny`.
-- **Isolated context windows** — web fetch uses a separate context window so fetched content cannot inject prompts into the main agent context.
-- **Trust verification** — first-time codebase runs and new MCP servers require trust verification. Disabled when running non-interactively with `-p`. When started directly in the home directory, trust acceptance is session-only and not persisted.
+- **Network command approval** — in Manual mode `curl`/`wget`-style commands prompt by default. Can be allow-listed (`Bash(curl *)`) or blocked via `permissions.deny`; a deny rule matches the command *as written*, so for network enforcement that does not depend on command text use sandbox network isolation.
+- **Web page summaries** — for most WebFetch fetches a separate model call reads the page and Claude receives that call's answer instead of the raw page (replaces the older "isolated context window" wording).
+- **Trust verification** — the workspace trust dialog appears in interactive sessions for untrusted folders; `.mcp.json` servers have their own approval prompt. **A `-p` session shows neither prompt** (the docs list "what runs before you trust a folder" in the permissions page). When started directly in the home directory, trust acceptance is session-only, not persisted, and there is no setting to persist it.
 - **Command injection detection** — suspicious bash commands require manual approval even if previously allow-listed.
-- **Fail-closed matching** — unmatched commands default to requiring manual approval.
+- **Prompts for commands Claude Code can't analyze** — in Manual mode an allow rule for part of a command (e.g. `Bash(git *)`) does not skip the prompt; sandboxed commands in auto-allow mode can run without it.
+- **Fail-closed matching** — in Manual mode unmatched commands default to requiring manual approval.
 - **Natural-language command explanations** — complex bash commands include plain-language explanations for user review.
-- **Secure credential storage** — API keys and tokens are stored in the macOS Keychain where available and protected by file permissions on Windows and Linux.
+- **Secure credential storage** — API keys and tokens are stored in the macOS Keychain where available and on Linux in a file with mode `0600`, on Windows in a file inheriting the user-profile ACLs.
 
 ### Windows-specific warning
 
@@ -63,7 +65,7 @@ Explicit caveat from the documentation: "While these protections significantly r
 
 > Source: https://code.claude.com/docs/en/security
 
-- Allowed MCP servers are configured in source-controlled Claude Code settings — a reviewable, auditable artifact.
+- Project-scoped servers live in `.mcp.json` (checkable into source control), but servers at other scopes, claude.ai connectors, and plugins are configured outside the repo, so reviewing `.mcp.json` does not show every server a session can load. Restrict org-wide with Managed MCP configuration (`https://code.claude.com/docs/en/managed-mcp.md`).
 - Anthropic recommends writing your own MCP servers or using only servers from trusted providers.
 - Permissions for MCP servers are independently configurable.
 - Anthropic reviews connectors against listing criteria before adding them to the Anthropic Directory (`claude.ai/directory`) but does **not** security-audit or manage any MCP server.
@@ -72,10 +74,10 @@ Explicit caveat from the documentation: "While these protections significantly r
 
 > Source: https://code.claude.com/docs/en/security
 
-- **Isolated VMs** — each cloud session runs in an isolated, Anthropic-managed VM.
+- **Isolated VMs** — each cloud session runs in an isolated, Anthropic-managed VM by default; sessions routed to a **self-hosted environment** run on your infrastructure, where isolation, egress and git credentials are your responsibility.
 - **Network access controls** — limited by default; configurable to disable entirely or allow only specific domains.
-- **Credential protection** — authentication via a secure proxy using a scoped credential inside the sandbox, translated to the real GitHub token; the real token never enters the sandbox.
-- **Branch restrictions** — git push is restricted to the current working branch.
+- **Credential protection** — GitHub credentials are stored encrypted server-side and never enter the VM; the VM holds a short-lived session-scoped credential and GitHub traffic goes through an Anthropic proxy that attaches the real credential.
+- **Push restrictions** — the proxy rejects branch deletions and non-branch pushes (e.g. tags); which branches can be updated is decided by your repo's branch protection/rulesets applied to the connected GitHub access (a rule that access can bypass does not block a push). This replaces the older "push restricted to the current branch" wording.
 - **Audit logging** — all cloud-session operations are logged for compliance and audit.
 - **Automatic cleanup** — session VMs are reclaimed after inactivity.
 
@@ -88,7 +90,7 @@ Explicit caveat from the documentation: "While these protections significantly r
 **Working with sensitive code**
 - Review all suggested changes before approval.
 - Use project-specific permission settings for sensitive repos.
-- Use dev containers for additional isolation.
+- For additional isolation run the whole local Claude Code process inside the sandbox runtime or a dev container.
 - Regularly audit permission settings with `/permissions`.
 
 **Team security**
@@ -106,6 +108,7 @@ Explicit caveat from the documentation: "While these protections significantly r
 
 - Security guidance plugin — has Claude review and fix vulnerabilities in its own changes during a session.
 - `/security-review` — on-demand security pass over current-branch changes.
+- Auto mode / permission modes doc (`permission-modes.md`) — how the classifier evaluates actions.
 - Sandbox environments doc — compares isolation approaches by threat model.
 - Sandboxing doc — filesystem and network isolation mechanics for the bash tool.
 - Permissions doc — full permission and access-control configuration reference.
@@ -116,3 +119,4 @@ Explicit caveat from the documentation: "While these protections significantly r
 - https://code.claude.com/docs/en/security
 
 Fetched: 2026-08-05
+Re-verified 2026-12-25: https://code.claude.com/docs/en/security

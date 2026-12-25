@@ -101,12 +101,21 @@ async def test_agent():
     )
 ```
 
-`eval_dataset_file_path_or_dir` accepts a directory, so a suite can grow file-by-file without changing the test.
+`AgentEvaluator.evaluate` defaults to `num_runs=2`. `eval_dataset_file_path_or_dir` accepts a directory, so a suite can grow file-by-file without changing the test.
 
 For eval methodology that is not ADK-specific — suite design, judge prompts, regression gating, statistical confidence — use the `evals` sibling skill.
 
+## Newer eval features (Python release notes, not yet in the fetched docs)
+
+> Source: https://github.com/google/adk-python/releases
+
+v2.14.0 graduated eval from experimental and added multi-run eval and `ToolArgsMatcher`; v2.15.0 added pass@k and pass^k metrics and partial-credit tool-parameter matching; v2.10.0 added efficiency metrics and made `AgentEvaluator` raise when no cases run. Verify flags on the user's installed version before quoting.
+
 ## Sources
 
+- https://github.com/google/adk-python/releases
 - https://adk.dev/evaluate/
 
 Fetched: 2026-08-05
+Re-verified 2026-12-25: CLI options, default criteria and `AgentEvaluator.evaluate` signature against google-adk 2.17.1 (`--num_runs` and `--parallelism` also exist).
+Re-verified 2026-12-14: https://github.com/google/adk-python/releases (eval items only; adk.dev/evaluate/ not re-fetched)

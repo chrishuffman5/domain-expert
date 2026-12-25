@@ -79,7 +79,7 @@ description: Greet the user with a personalized message
 Greet the user named "$ARGUMENTS" warmly and ask how you can help them today.
 ```
 
-`/reload-plugins` picks up the change. Note: the reload summary's skills count covers only `commands/` directories, so it can report `0 skills` even though a `skills/`-based skill reloaded correctly.
+`/reload-plugins` picks up the change.
 
 ## Develop in your skills directory instead
 > Source: https://code.claude.com/docs/en/plugins
@@ -155,20 +155,16 @@ After migrating, remove the originals from `.claude/` to avoid duplicates:
 - **Agents**: project/user `.claude/agents/` definitions *override* same-named plugin agents, so the plugin version only takes effect once the originals are removed.
 - **Skills**: plugin skills are namespaced (`/plugin-name:skill-name`), so the original `/skill-name` and the plugin copy both remain available — neither overrides the other.
 
-## Official marketplace catalog (as of 2026-08-05)
+## Official marketplace catalog
 > Source: https://code.claude.com/docs/en/discover-plugins
 
 Registered automatically on first interactive launch as `claude-plugins-official`; browse via `/plugin` → **Discover** or claude.com/plugins. Install with `/plugin install <name>@claude-plugins-official`.
 
 If install fails with `Marketplace "claude-plugins-official" not found`, run `/plugin marketplace add anthropics/claude-plugins-official` and retry. A plugin-not-found triggers an automatic catalog refresh and retry; with auto-update off, refresh manually via `/plugin marketplace update claude-plugins-official`.
 
-Categories:
+As of 2026-12-14 the docs no longer list the catalog ("it changes often") — browse `/plugin` **Discover** or claude.com/marketplace/plugins. Most entries come from partners and other authors; Anthropic maintains a smaller set (e.g. `commit-commands`, `code-review`, `feature-dev`, and the language-server plugins). The earlier per-category listing from 2026-08-05 is superseded; do not rely on it.
 
-- **Code intelligence** — the LSP plugins (see `components.md`).
-- **External integrations** (bundled MCP servers): source control `github`, `gitlab`; project management `atlassian`, `asana`, `linear`, `notion`; design `figma`; infrastructure `vercel`, `firebase`, `supabase`; communication `slack`; monitoring `sentry`.
-- **Automatic security review**: `security-guidance` reviews each change for common vulnerabilities and has Claude fix findings in the same session.
-- **Development workflows**: `commit-commands`, `pr-review-toolkit`, `agent-sdk-dev`, `plugin-dev`.
-- **Output styles**: `explanatory-output-style`, `learning-output-style`.
+The `claude-code-plugins` marketplace (in `anthropics/claude-code`) is deprecated: use `claude plugin install <plugin>@claude-plugins-official`. `ralph-wiggum` is now `ralph-loop`; `claude-opus-4-5-migration` is retired. The community marketplace is `claude-community` (repo `anthropics/claude-plugins-community`), added manually.
 
 The official marketplace is curated at Anthropic's sole discretion — there is no application process, and the submission forms feed the **community** marketplace instead.
 
@@ -181,5 +177,8 @@ If Claude reports that `/plugin` is not available (some non-terminal environment
 
 - https://code.claude.com/docs/en/plugins
 - https://code.claude.com/docs/en/discover-plugins
+- https://code.claude.com/docs/en/plugins/anthropic-marketplaces
 
 Fetched: 2026-08-05
+Re-verified 2026-12-14: https://code.claude.com/docs/en/plugins/anthropic-marketplaces
+Re-verified 2026-12-25: https://code.claude.com/docs/en/plugins/cli-reference

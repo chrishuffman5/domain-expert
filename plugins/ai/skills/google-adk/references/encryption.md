@@ -6,7 +6,7 @@
 
 ADK is a framework; it stores what its pluggable services store.
 - **Credentials:** `adk create` writes `.env` with `GOOGLE_API_KEY` in plaintext for the API-key path. Never commit it. In production, prefer Vertex AI with Application Default Credentials / service accounts over API keys.
-- **Sessions:** `InMemoryService` (dev, nothing persisted), `DatabaseSessionService` (your database, so encryption at rest is that database's: see the `database` plugin), `VertexAiSessionService` (Google-managed). `--session_service_uri sqlite://` writes a local unencrypted SQLite file unless the volume is encrypted.
+- **Sessions:** `InMemorySessionService` (dev, nothing persisted), `DatabaseSessionService` (your database, so encryption at rest is that database's: see the `database` plugin), `VertexAiSessionService` (Google-managed). `--session_service_uri sqlite://` writes a local unencrypted SQLite file unless the volume is encrypted.
 - **Artifacts:** `InMemoryArtifactService` (dev) or `GcsArtifactService` (Cloud Storage bucket you own; encrypted at rest by Google, with CMEK set on the bucket).
 - **Model-side retention (Gemini on Google Cloud):** in-memory caching is deleted within 24 hours. Durable cache is "encrypted with Google default encryption", deleted within 24 hours, and **does not support CMEK**. Disable caching per project with `cacheConfig` `disableCache: true`, or set retention type `EPHEMERAL` to keep only in-memory caching.
 - **Abuse logging:** Google may log prompts for abuse detection under the GCP Terms of Service. Grounding with Google Search stores derived queries for up to 3 days and cannot be disabled. Google states it won't train or fine-tune on your data without permission.

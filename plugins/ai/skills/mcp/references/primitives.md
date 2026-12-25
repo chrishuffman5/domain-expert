@@ -1,6 +1,6 @@
 # MCP Primitives — server-side (tools, resources, prompts) and client-side (elicitation, roots, sampling)
 
-Read this when designing a server's surface, writing raw JSON-RPC, or implementing a client capability. Wire formats marked "draft" belong to `2026-07-28` — see `versions/2026-07-28.md`.
+Read this when designing a server's surface, writing raw JSON-RPC, or implementing a client capability. Wire formats marked "draft" belong to `2026-07-28`, which is now the **current** revision (not a draft) - see `versions/2026-07-28.md`.
 
 ## Server primitives at a glance
 
@@ -47,7 +47,7 @@ Tool definition:
 
 > Source: https://modelcontextprotocol.io/docs/learn/architecture
 
-The envelope below reflects the **2026-07-28 draft** (`_meta` on every request, `resultType`). On stable 2025-11-25 the equivalent calls omit the `_meta` discovery fields and follow the classic initialize-once lifecycle, but the `tools/list` / `tools/call` method names and the `inputSchema` / `content` shapes are unchanged.
+The envelope below reflects **2026-07-28 (current)** (`_meta` on every request, `resultType`). On stable 2025-11-25 the equivalent calls omit the `_meta` discovery fields and follow the classic initialize-once lifecycle, but the `tools/list` / `tools/call` method names and the `inputSchema` / `content` shapes are unchanged.
 
 ```json
 // Request
@@ -74,7 +74,7 @@ The envelope below reflects the **2026-07-28 draft** (`_meta` on every request, 
 }
 ```
 
-`tools/list` accepts an optional `cursor` parameter for pagination. `ttlMs` / `cacheScope` are caching hints from the draft-only caching utility.
+`tools/list` accepts an optional `cursor` parameter for pagination. `ttlMs` / `cacheScope` are required caching hints on list/read results in 2026-07-28.
 
 ```json
 // tools/call request
@@ -102,7 +102,7 @@ Key rules: `name` **must exactly match** the discovered tool name; `arguments` m
 
 > Source: https://modelcontextprotocol.io/docs/learn/architecture
 
-Servers that declare `"tools": {"listChanged": true}` in their capabilities can notify clients when the tool set changes. In the 2026-07-28 draft this becomes opt-in via `subscriptions/listen`:
+Servers that declare `"tools": {"listChanged": true}` in their capabilities can notify clients when the tool set changes. In 2026-07-28 this becomes opt-in via `subscriptions/listen`:
 
 ```json
 // Client opens a subscription
@@ -131,7 +131,7 @@ Two discovery patterns:
 | `resources/list` | List direct resources | Array of resource descriptors |
 | `resources/templates/list` | Discover resource templates | Array of resource template definitions |
 | `resources/read` | Retrieve resource contents | Resource data + metadata |
-| `subscriptions/listen` (draft) | Monitor resource changes | Stream of update notifications |
+| `subscriptions/listen` (2026-07-28) | Monitor resource changes | Stream of update notifications |
 
 ```json
 {
@@ -143,7 +143,7 @@ Two discovery patterns:
 }
 ```
 
-To watch a resource for changes in the draft revision, the client sends `subscriptions/listen` with `resourceSubscriptions` naming the URIs; the server delivers `notifications/resources/updated` on the resulting stream.
+To watch a resource for changes in 2026-07-28, the client sends `subscriptions/listen` with `resourceSubscriptions` naming the URIs; the server delivers `notifications/resources/updated` on the resulting stream.
 
 **User interaction model.** Resources are **application-driven**, not user- or model-driven: tree/list browsing UIs, search and filter, automatic context inclusion via heuristics or AI selection, manual and bulk selection, integration with file browsers. No UI pattern is mandated.
 
@@ -186,7 +186,7 @@ A single AI application can connect multiple MCP servers (Travel, Weather, Calen
 
 Clients can offer capabilities back to servers, enabling richer server-authored interactions.
 
-| Feature | Explanation | Status as of 2026-08-05 |
+| Feature | Explanation | Status as of 2026-12-25 |
 |---|---|---|
 | **Elicitation** | Server requests specific info from the user mid-interaction. | Current (not deprecated) |
 | **Roots** | Client tells the server which directories/URIs to scope operations to. | **Deprecated** as of protocol `2026-07-28`, scheduled for removal |
@@ -205,7 +205,7 @@ Two modes:
 - **Form mode** — the server sends a JSON Schema; the client builds and validates a structured input form.
 - **URL mode** — the server gives a URL for the user to open out-of-band; response data never passes through the client. Appropriate for **sensitive flows** (credentials, third-party OAuth).
 
-Flow (2026-07-28 draft MRTR pattern): when a server needs input while processing `tools/call`, it responds with an `InputRequiredResult` whose `inputRequests` field carries one or more `elicitation/create` requests. The client gathers input and **retries the original request**, attaching `inputResponses` and echoing back any `requestState` the server included.
+Flow (2026-07-28 MRTR pattern): when a server needs input while processing `tools/call`, it responds with an `InputRequiredResult` whose `inputRequests` field carries one or more `elicitation/create` requests. The client gathers input and **retries the original request**, attaching `inputResponses` and echoing back any `requestState` the server included.
 
 ```
 Client -> Server: tools/call (id: 1)
@@ -283,7 +283,7 @@ Server -> Client: final result
 {
   messages: [ { role: "user", content: { type: "text", text: "Analyze these flight options and recommend the best choice:\n[47 flights...]\nUser preferences: morning departure, max 1 layover" } } ],
   modelPreferences: {
-    hints: [{ name: "claude-sonnet-4-20250514" }],
+    hints: [{ name: "claude-sonnet" }],
     costPriority: 0.3,
     speedPriority: 0.2,
     intelligencePriority: 0.9
@@ -303,3 +303,4 @@ Server -> Client: final result
 - https://github.com/modelcontextprotocol/servers/tree/main/src/filesystem
 
 Fetched: 2026-08-05
+Re-verified 2026-12-14: https://modelcontextprotocol.io/specification/2026-07-28/changelog.md

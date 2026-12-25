@@ -7,7 +7,7 @@
 - **Vendor-side at-rest algorithm: not stated.** cursor.com/security lists a "Data Encryption and CMEK" document but gives no cipher or key hierarchy on the page itself.
 - **CMEK: Enterprise only, set up through "contact our team"**, not self-service (same for data residency and enforced Privacy Mode). Where the KEK lives (which KMS) is not stated on the pages read.
 - **Codebase index:** embeddings are built without storing raw source. Filenames are obfuscated, code chunks and file paths are encrypted before transmission, and decryption happens client-side at retrieval. Whether Privacy Mode changes indexing is not stated.
-- **Prompts and code at model providers:** Privacy Mode (any plan, admin-enforceable on teams) means "we will not train on your data". Most models then run under Cursor's Zero Data Retention agreements with providers. **Exception: Claude Fable 5 requires retention** (Anthropic stores inputs/outputs for harm-prevention review) and needs explicit admin approval.
+- **Prompts and code at model providers:** Privacy Mode (any plan, admin-enforceable on teams) means "we will not train on your data". Most models then run under Cursor's Zero Data Retention agreements with providers. **Exception: Claude Fable models (5, 5.1, 5.2) require retention** (Anthropic stores inputs/outputs for harm-prevention review) and needs explicit admin approval.
 - **Personal-account bypass:** enforce Privacy Mode together with the MDM "Allowed Team IDs" policy, or users can sign into a personal account on a corporate device.
 - **Local secrets:** `.cursor/mcp.json` supports `${env:NAME}` interpolation; never put literal tokens in committed config. How the desktop app stores its own session/API keys on disk is not stated.
 - **Cloud agents:** secrets live in the dashboard Secrets tab (standard or environment-scoped), not in the repo. Prefer `CURSOR_AWS_ASSUME_IAM_ROLE_ARN` role assumption over long-lived AWS keys. Encryption of those secrets at rest is not stated.
@@ -27,7 +27,7 @@
 ## Actions
 
 1. Enforce Privacy Mode team-wide and deploy the "Allowed Team IDs" MDM policy.
-2. Block or approve Claude Fable 5 deliberately: it is the documented retention exception.
+2. Block or approve Claude Fable models deliberately: it is the documented retention exception.
 3. Enterprise customers with key-custody requirements: request CMEK through Cursor and record which KMS holds the key.
 4. Keep MCP and cloud-agent credentials in env interpolation or the Secrets tab; prefer IAM role assumption.
 5. Test PQ per endpoint with `openssl s_client -connect <host>:443 -tls1_3 -groups X25519MLKEM768` (OpenSSL 3.5+), including through your proxy.

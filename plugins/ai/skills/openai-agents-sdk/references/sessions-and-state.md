@@ -12,10 +12,10 @@ Protocol (`SessionABC`) — implement these four to build a custom backend:
 
 ```python
 class MyCustomSession(SessionABC):
-    async def get_items(limit: int | None = None) -> List[TResponseInputItem]
-    async def add_items(items: List[TResponseInputItem]) -> None
-    async def pop_item() -> TResponseInputItem | None
-    async def clear_session() -> None
+    async def get_items(limit: int | None = None) -> List[TResponseInputItem]: ...
+    async def add_items(items: List[TResponseInputItem]) -> None: ...
+    async def pop_item() -> TResponseInputItem | None: ...
+    async def clear_session() -> None: ...
 ```
 
 Built-in implementations:
@@ -134,3 +134,5 @@ Cost and lifetime facts that change design decisions:
 - https://developers.openai.com/api/docs/guides/conversation-state
 
 Fetched: 2026-08-05
+Re-verified 2026-12-14: https://openai.github.io/openai-agents-python/sessions/
+Re-verified 2026-12-25: https://github.com/openai/openai-agents-python (v0.30.0)

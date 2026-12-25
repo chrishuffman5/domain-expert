@@ -42,7 +42,7 @@ Validate the file before uploading with `scripts/validate-batch-jsonl.py` — a 
 
 > Source: https://developers.openai.com/api/docs/guides/batch
 
-Only `"24h"` is currently available, guaranteeing completion within 24 hours. There is no faster tier to buy — if a workload cannot tolerate a 24-hour worst case, it is not a batch workload.
+Only `"24h"` is currently available, guaranteeing completion within 24 hours. The Batch API itself offers no faster tier. Separately, Responses background mode now has beta `2h` (30% off) and `8h` (40% off) completion windows (see `responses-api.md`); they share the Batch/Background queued-input-token limit. Output/error files expire 30 days after creation by default and `output_expires_after` can set 1 hour to 30 days. Endpoints include `/v1/responses`, `/v1/chat/completions`, `/v1/embeddings`, `/v1/completions`, `/v1/moderations`, `/v1/images/generations`, `/v1/images/edits`.
 
 ## Limits
 
@@ -93,3 +93,4 @@ Batch queued-token limits are described as "model-specific" but exact numbers we
 - https://developers.openai.com/api/docs/guides/batch
 
 Fetched: 2026-08-05
+Re-verified 2026-12-14: https://developers.openai.com/api/docs/guides/batch, https://developers.openai.com/api/docs/guides/background

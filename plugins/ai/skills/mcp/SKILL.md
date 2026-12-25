@@ -1,6 +1,6 @@
 ---
 name: mcp
-description: "Model Context Protocol expert: spec revisions (2025-11-25 stable, 2026-07-28 draft), client-host-server architecture, stdio and Streamable HTTP transports and message flow, server primitives (tools/resources/prompts), client capabilities (elicitation, deprecated sampling/roots), OAuth 2.1 authorization (RFC 9728 discovery, RFC 8707 audience binding), protocol-level security mitigations, building servers with the official SDKs, and consuming MCP from Claude Code, the Claude API MCP connector, and OpenAI's Responses API. WHEN: \"MCP\", \"Model Context Protocol\", \"MCP server\", \"MCP client\", \"Streamable HTTP\", \"stdio transport\", \"tools/list\", \"tools/call\", \"resources/read\", \"prompts/get\", \"elicitation\", \"sampling\", \"roots\", \"Mcp-Session-Id\", \"MCP-Protocol-Version\", \".mcp.json\", \"claude mcp add\", \"mcp_toolset\", \"MCP connector\", \"MCP Inspector\", \"protected resource metadata\", \"tool poisoning\". Do NOT use for: Claude Code harness configuration (settings.json, permissions, hooks, subagents, plugins) — `claude-code`; the Messages API beyond the MCP connector (model IDs, pricing, caching, non-MCP tool use) — `claude-api`; building an agent loop around MCP tools — `claude-agent-sdk`, `openai-agents-sdk`, or `google-adk`; wiring MCP servers into another harness — `codex`, `github-copilot`, `cursor`, `pi`; the broad LLM/agent threat catalog (OWASP GenAI Top 10, prompt-injection taxonomy, governance) — `ai-security`; container/VM isolation mechanics — `sandboxing` (containers plugin for Kubernetes depth); authoring SKILL.md files — `agent-skills`."
+description: "Model Context Protocol expert: spec revisions (2026-07-28 current and stateless, 2025-11-25 prior handshake-based), client-host-server architecture, stdio and Streamable HTTP transports and message flow, server primitives (tools/resources/prompts), client capabilities (elicitation, deprecated sampling/roots), OAuth 2.1 authorization (RFC 9728 discovery, RFC 8707 audience binding), protocol-level security mitigations, building servers with the official SDKs, and consuming MCP from Claude Code, the Claude API MCP connector, and OpenAI's Responses API. WHEN: \"MCP\", \"Model Context Protocol\", \"MCP server\", \"MCP client\", \"Streamable HTTP\", \"stdio transport\", \"server/discover\", \"MRTR\", \"tools/list\", \"tools/call\", \"resources/read\", \"prompts/get\", \"elicitation\", \"sampling\", \"roots\", \"Mcp-Session-Id\", \"MCP-Protocol-Version\", \".mcp.json\", \"claude mcp add\", \"mcp_toolset\", \"MCP connector\", \"MCP Inspector\", \"protected resource metadata\", \"tool poisoning\". Do NOT use for: Claude Code harness configuration (settings.json, permissions, hooks, subagents, plugins) — `claude-code`; the Messages API beyond the MCP connector (model IDs, pricing, caching, non-MCP tool use) — `claude-api`; building an agent loop around MCP tools — `claude-agent-sdk`, `openai-agents-sdk`, or `google-adk`; wiring MCP servers into another harness — `codex`, `github-copilot`, `cursor`, `pi`; the broad LLM/agent threat catalog (OWASP GenAI Top 10, prompt-injection taxonomy, governance) — `ai-security`; container/VM isolation mechanics — `sandboxing` (containers plugin for Kubernetes depth); authoring SKILL.md files — `agent-skills`."
 license: MIT
 ---
 
@@ -8,16 +8,18 @@ license: MIT
 
 MCP is an open, JSON-RPC 2.0 protocol that standardizes how LLM applications connect to external data and tools — LSP for AI context instead of programming languages. This skill covers the protocol itself: the spec, transports, primitives, authorization, and the mechanics of building and consuming servers.
 
+Latest as of 2026-12-25: spec revision `2026-07-28`; Python SDK `mcp` 2.4.1 (Python 3.11+); TypeScript `@modelcontextprotocol/server` and `client` 2.6.0 (v1 `@modelcontextprotocol/sdk` 1.32.3); MCP Inspector 2.20.0.
+
 ## Target the right spec revision first
 
 Always establish which revision the user is on before answering wire-level questions. Behavior differs materially.
 
-| Revision | Status (2026-08-05) | Use it when |
+| Revision | Status (2026-12-25) | Use it when |
 |---|---|---|
-| `2025-11-25` | **Stable** | Default for anything shipping to production |
-| `2026-07-28` | Release candidate / draft | Only when the user explicitly targets it or is reading draft docs |
+| `2026-07-28` | **Current** (stateless: no `initialize`, no `Mcp-Session-Id`) | Default for new servers/clients and for any user who does not name a revision |
+| `2025-11-25` | Prior (handshake-based, sessions) | Peer or SDK has not upgraded; legacy code; wire-level questions that name it |
 
-Default every answer to `2025-11-25` unless told otherwise. The draft removes and renames enough (mandatory `server/discover`, per-request `_meta`, deprecation of sampling/roots/logging, `subscriptions/listen`) that mixing revisions produces code that will not connect. Read `references/versions/2025-11-25.md` and `references/versions/2026-07-28.md` before writing revision-sensitive wire format.
+Spec releases are published roughly every six months (last Tuesday of March and September); a `draft` revision accumulates post-release changes (currently only a CIMD draft-03 reference and `_meta` schema fixes). Always establish which revision the user is on before answering wire-level questions - the two eras are not wire-compatible: `2026-07-28` removed the `initialize` handshake, protocol-level sessions, the HTTP GET stream, SSE resumability, `ping`, `logging/setLevel`, and server-initiated requests (replaced by MRTR `InputRequiredResult`), and added mandatory `server/discover`, per-request `_meta`, `Mcp-Method`/`Mcp-Name` headers, `subscriptions/listen`, and `ttlMs`/`cacheScope` caching. Sections below that describe sessions, `initialize`, GET streams, or `Last-Event-ID` are the **2025-11-25-and-earlier** behavior. Read `references/versions/2026-07-28.md` and `references/versions/2025-11-25.md` before writing revision-sensitive wire format. SDKs adopt revisions on their own schedule - check the SDK's docs for the revisions it supports.
 
 ## Routing
 
@@ -42,7 +44,7 @@ Three roles. Never conflate them.
 
 Two layers: a **data layer** (JSON-RPC 2.0 — version/capability negotiation, primitives, notifications) and a **transport layer** (stdio, Streamable HTTP, or a custom transport). The message format is identical across transports; only carriage changes. Design against the data layer and let the SDK own the transport.
 
-Connections are **stateful with explicit capability negotiation** — each side may only use features the other declared. Never call a method whose capability the peer did not advertise; that is a protocol error, not a graceful degradation.
+Capabilities are **explicit** — each side may only use features the other declared. In `2025-11-25` they are negotiated once on a stateful connection; in `2026-07-28` the client declares them in `_meta` on every request and the server answers `server/discover`. Never call a method whose capability the peer did not advertise; that is a protocol error, not a graceful degradation.
 
 ### Where MCP stops
 
@@ -58,8 +60,8 @@ MCP standardizes context exchange only. It does not dictate how an application u
 - The server **MUST NOT** write anything to stdout that is not a valid MCP message. This is the single most common stdio server bug — one stray `print()` corrupts the stream.
 - `stderr` is free for logging. Clients **SHOULD NOT** treat stderr output as an error signal.
 
-**Streamable HTTP — one endpoint, POST and GET:**
-- A single MCP endpoint (e.g. `https://example.com/mcp`) accepting POST and GET. Replaces the deprecated 2024-11-05 HTTP+SSE transport.
+**Streamable HTTP — one endpoint (2025-11-25: POST and GET; 2026-07-28: POST only, GET/DELETE answer `405`):**
+- A single MCP endpoint (e.g. `https://example.com/mcp`) accepting POST (and GET in 2025-11-25 and earlier). Replaces the deprecated 2024-11-05 HTTP+SSE transport.
 - Client POSTs every message; `Accept: application/json, text/event-stream` is mandatory — the server may answer a request with either a single JSON object or an SSE stream, and the client **MUST** handle both.
 - Responses and notifications POSTed by the client get `202 Accepted` with no body.
 - Server **MUST NOT** broadcast one JSON-RPC message across multiple streams — each message goes on exactly one stream.
@@ -70,7 +72,9 @@ MCP standardizes context exchange only. It does not dictate how an application u
 - Bind local servers to `127.0.0.1`, never `0.0.0.0`.
 - Implement authentication for all connections.
 
-**Session and version headers:** if the server issues `Mcp-Session-Id` on the `InitializeResult`, the client **MUST** echo it on every subsequent request; a `404` means the session is gone and the client **MUST** re-initialize without an ID. The client **MUST** send `MCP-Protocol-Version: <negotiated>` on all post-initialization HTTP requests; a server seeing no such header **SHOULD** assume `2025-03-26`. Read `references/transports.md` for resumability, `Last-Event-ID` replay rules, and the backwards-compatibility probe for pre-2025 servers.
+**2026-07-28 Streamable HTTP differences:** no sessions (servers ignore any `Mcp-Session-Id`, never mint one; cross-call state uses server-minted handles passed as tool arguments); every POST carries `MCP-Protocol-Version`, `Mcp-Method`, and (for `tools/call`, `resources/read`, `prompts/get`) `Mcp-Name`, which must match the body or the server returns `400` + `HeaderMismatch` (`-32020`); unsupported versions get `400` + `UnsupportedProtocolVersionError`; unknown methods get `404` + `-32601`; closing the response SSE stream **is** cancellation (no `notifications/cancelled` over HTTP); a broken stream loses the in-flight request, so the client re-issues it with a new ID; servers must not send requests on the stream (use MRTR); long-lived change notifications come from a `subscriptions/listen` POST stream; tools may mirror parameters to `Mcp-Param-<Name>` headers via `x-mcp-header`.
+
+**Session and version headers (2025-11-25 and earlier):** if the server issues `Mcp-Session-Id` on the `InitializeResult`, the client **MUST** echo it on every subsequent request; a `404` means the session is gone and the client **MUST** re-initialize without an ID. The client **MUST** send `MCP-Protocol-Version: <negotiated>` on all post-initialization HTTP requests; a server seeing no such header **SHOULD** assume `2025-03-26`. Read `references/transports.md` for resumability, `Last-Event-ID` replay rules, and the backwards-compatibility probe for pre-2025 servers.
 
 ## Server primitives
 
@@ -106,17 +110,17 @@ Reject or fix a server design that does any of these:
 
 Servers can call back into the client — but only where the client advertised support.
 
-| Capability | Status (2026-08-05) | Guidance |
+| Capability | Status (2026-12-25) | Guidance |
 |---|---|---|
 | **Elicitation** | Current | Use it to ask the user for missing input mid-operation instead of failing |
-| **Roots** | **Deprecated** in `2026-07-28` | Pass directories via tool params, resource URIs, or server config in new work |
-| **Sampling** | **Deprecated** in `2026-07-28` | Integrate directly with an LLM provider API in new work |
+| **Roots** | **Deprecated** in `2026-07-28` (functional; removable from the first revision on or after 2027-07-28) | Pass directories via tool params, resource URIs, or server config in new work |
+| **Sampling** | **Deprecated** in `2026-07-28` (same removal window) | Integrate directly with an LLM provider API in new work |
 
 **Elicitation has two modes and one hard privacy rule.** Form mode sends a JSON Schema the client renders and validates. URL mode hands the user a URL to complete out-of-band so the data never transits the client. **Never request passwords, API keys, access tokens, or payment credentials in form mode** — those belong in URL mode so secrets never enter client or model context. Clients must show which server is asking and why, must show the full URL, and must never auto-fetch a URL-mode target.
 
 **Roots are advisory, not a security boundary.** The spec says servers SHOULD respect them; a server runs code the client does not control. Enforce real boundaries with OS permissions and sandboxing. Roots prevent accidents, not attacks — say so explicitly when a user proposes them as containment.
 
-Sampling, where still used, carries two human-in-the-loop checkpoints: approval of the outbound request and approval of the returned generation. Read `references/primitives.md` for the full elicitation schema example and the draft's `InputRequiredResult` multi-round-trip pattern.
+Sampling, where still used, carries two human-in-the-loop checkpoints: approval of the outbound request and approval of the returned generation. Read `references/primitives.md` for the full elicitation schema example and the `2026-07-28` `InputRequiredResult` multi-round-trip pattern (in that revision, server-to-client elicitation/sampling/roots travel as `inputRequests` inside a result, not as standalone requests; `notifications/elicitation/complete` and `elicitationId` were removed).
 
 ## Authorization
 
@@ -127,7 +131,8 @@ The MCP server is an OAuth **resource server**; the MCP client is the OAuth **cl
 - Client **MUST** implement PKCE (S256) and **MUST** refuse to proceed if the AS does not advertise `code_challenge_methods_supported`.
 - Client **MUST** send RFC 8707 `resource` on both the authorization and token requests, set to the server's canonical URI (scheme required, no fragment) — **even if the AS does not advertise support**. This is what binds the token's audience.
 - Tokens go in `Authorization: Bearer` on **every** request, never in a query string. Servers **MUST** validate audience and reject anything else with `401`.
-- Prefer registration in this order: pre-registered credentials → Client ID Metadata Documents (`client_id` is an HTTPS URL to a JSON doc) → Dynamic Client Registration → manual entry.
+- Prefer registration in this order: pre-registered credentials → Client ID Metadata Documents (`client_id` is an HTTPS URL to a JSON doc) → Dynamic Client Registration (**deprecated** in 2026-07-28, kept for ASes without CIMD) → manual entry.
+- 2026-07-28 additions: clients **MUST** validate an RFC 9207 `iss` in the authorization response against the issuer recorded from AS metadata before redeeming the code; set `application_type` in DCR; key persisted client credentials by issuer and re-register if the AS changes.
 
 **Scope strategy:** use the `scope` from the `401` challenge when present; otherwise request `scopes_supported`. Servers should start clients on a minimal scope set and escalate through targeted `403` + `WWW-Authenticate: Bearer error="insufficient_scope"` step-up challenges rather than granting a catalog up front. Read `references/authorization.md` for the discovery probe order, CIMD document shape, and the full flow sequence.
 
@@ -152,7 +157,7 @@ Read `references/security.md` for the eight attack classes with full flows and r
 - Let the SDK derive schemas: Python type hints + docstrings via `@mcp.tool()`, TypeScript Zod objects via `registerTool`. Hand-written JSON Schema drifts from the implementation.
 - **Build TypeScript servers before connecting a client** — an unbuilt project will not connect.
 - Use absolute paths in host config (`claude_desktop_config.json`, `.mcp.json`); relative paths and bare interpreter names are the usual "failed to connect" cause.
-- Develop against **MCP Inspector** (`npx @modelcontextprotocol/inspector`) before wiring a host — it also produces OAuth access tokens for testing remote authenticated servers.
+- Develop against **MCP Inspector** (`npx @modelcontextprotocol/inspector`; web by default, `--cli` or `--tui`) before wiring a host — it also runs OAuth flows against remote servers. Set `--protocol-era modern` to test `2026-07-28`; the default is `legacy`.
 
 Read `references/building-servers.md` for Python and TypeScript quickstart code, per-language SDK notes, and host config examples.
 
@@ -166,11 +171,11 @@ claude mcp add playwright -- npx -y @playwright/mcp@latest
 claude mcp add --scope project --transport http docs https://code.claude.com/docs/mcp
 ```
 
-Scope is fixed at add time — remove and re-add to change it. `local` (default) is you-only and **tied to the exact project directory**, `project` writes committable `.mcp.json`, `user` applies across your projects. Claude Code reads only `~/.claude.json` and `<project>/.mcp.json` (or under `$CLAUDE_CONFIG_DIR`) — no other path is consulted, which is the answer to most "my config is ignored" reports. Authenticate OAuth servers with `/mcp` inside a session.
+Scope is fixed at add time — remove and re-add to change it. `local` (default) is you-only and **tied to the exact project directory**, `project` writes committable `.mcp.json`, `user` applies across your projects. Claude Code reads server definitions from `~/.claude.json` and `<project>/.mcp.json` (or under `$CLAUDE_CONFIG_DIR`), plus plugin-provided servers, claude.ai connectors, and managed configuration (`managed-mcp.json` / `managedMcpServers`, which outranks the rest); no `~/.claude/.mcp.json` or similar path is consulted, which is the answer to most "my config is ignored" reports. Precedence: local > project > user > plugin > claude.ai connectors. SSE transport is deprecated (`--transport http` auto-falls back to SSE on v2.1.265+); v2.1.323+ connects through a runtime that speaks `2026-07-28` and falls back to the earlier handshake; `ws` is configurable via `.mcp.json`/`add-json` only. Use `claude mcp login <name>` or `/mcp` for OAuth; `--callback-port` / `--client-id` cover servers needing a fixed redirect or no DCR. Authenticate OAuth servers with `/mcp` inside a session.
 
-**Claude API MCP connector** — remote servers only, tool calls only. Send `anthropic-beta: mcp-client-2025-11-20`, declare servers in `mcp_servers`, and reference each by exactly one `mcp_toolset` in `tools`. Local stdio servers, MCP prompts, and MCP resources require the client-side SDK helpers instead. Not covered by Zero Data Retention.
+**Claude API MCP connector** — remote servers only, tool calls only. Send one `mcp-client` beta header: `mcp-client-2026-11-21` (pinnable tool lists and images from tools), `mcp-client-2026-09-15` (pinning only), or `mcp-client-2025-11-20` (neither). Declare servers in `mcp_servers`, and reference each by exactly one `mcp_toolset` in `tools`. Local stdio servers, MCP prompts, and MCP resources require the client-side SDK helpers instead. Not covered by Zero Data Retention.
 
-**OpenAI Responses API** — `type: "mcp"` tools over Streamable HTTP or HTTP/SSE, with `require_approval` policies and first-party `connector_id` connectors. The `authorization` token is **not persisted** and must be resent on every request.
+**OpenAI Responses API** — `type: "mcp"` tools over Streamable HTTP or HTTP/SSE, with `require_approval` policies and first-party `connector_id` connectors (`connector_id` is deprecated for models released after 2026-09-01; use `server_url` or `tunnel_id`). The `authorization` token is **not persisted** and must be resent on every request.
 
 **Every other host** — this skill covers the protocol plus the three clients above and nothing further. Send per-harness server wiring to the harness's own skill (`codex`, `github-copilot`, `cursor`, `pi`) and MCP-consuming agent loops to the owning SDK skill (`claude-agent-sdk`, `openai-agents-sdk`, `google-adk`). Take the protocol rules from this skill with you — transport choice, capability negotiation, the protocol-level security mitigations — and get the config surface there.
 
@@ -209,18 +214,18 @@ Sources: https://modelcontextprotocol.io/specification/2025-11-25/basic/authoriz
 ## Reference files
 
 - `references/transports.md` — stdio and Streamable HTTP in full: message flow, SSE rules, multiple connections, resumability, session lifecycle, protocol-version header, backwards compatibility with HTTP+SSE.
-- `references/primitives.md` — tools/resources/prompts with JSON-RPC examples and schemas; elicitation, roots, sampling including the draft MRTR pattern; multi-server composition.
+- `references/primitives.md` — tools/resources/prompts with JSON-RPC examples and schemas; elicitation, roots, sampling including the MRTR pattern; multi-server composition.
 - `references/authorization.md` — OAuth 2.1 profile: discovery order, CIMD vs DCR, scope selection, `resource` canonical URIs, token usage, status codes, step-up authorization.
 - `references/security.md` — the eight attack classes from the spec's security best practices, each with the vulnerable conditions and required mitigations.
 - `references/encryption.md` — storage (token storage) and transport encryption, PQ status, actions and sources.
 - `references/building-servers.md` — Python and TypeScript quickstarts, the stdout prohibition per language, other-language SDK notes, host config, MCP Inspector.
 - `references/consuming-mcp.md` — Claude Code CLI and scopes, Claude API MCP connector fields and patterns, client-side SDK helpers, OpenAI Responses API MCP tools and connectors.
-- `references/versions/2025-11-25.md` — the stable baseline: what is normative in this revision.
-- `references/versions/2026-07-28.md` — draft deltas: `server/discover`, per-request `_meta`, `subscriptions/listen`, deprecations, extensions.
+- `references/versions/2026-07-28.md` — the current revision: stateless protocol, `server/discover`, per-request `_meta`, MRTR, `subscriptions/listen`, removals, deprecations, extensions.
+- `references/versions/2025-11-25.md` — the prior handshake-based revision: what is normative there.
 
 ## Scripts
 
-- `scripts/probe-mcp-http-endpoint.sh` — read-only reachability and OAuth-discovery probe for a remote MCP endpoint (HEAD/POST reachability, `WWW-Authenticate` parsing, protected-resource and authorization-server metadata fetch). Makes no state-changing calls.
+- `scripts/probe-mcp-http-endpoint.sh` — read-only reachability and OAuth-discovery probe for a remote MCP endpoint (HEAD/GET reachability, `WWW-Authenticate` parsing, protected-resource and authorization-server metadata fetch). Makes no state-changing calls.
 
 ## Sources
 
@@ -228,6 +233,14 @@ Sources: https://modelcontextprotocol.io/specification/2025-11-25/basic/authoriz
 - https://modelcontextprotocol.io/specification/2025-11-25/basic/transports
 - https://modelcontextprotocol.io/specification/2025-11-25/basic/authorization
 - https://modelcontextprotocol.io/specification/2025-11-25/basic/security_best_practices
+- https://modelcontextprotocol.io/specification/versioning
+- https://modelcontextprotocol.io/specification/2026-07-28/changelog
+- https://modelcontextprotocol.io/specification/2026-07-28/basic/transports/streamable-http
+- https://modelcontextprotocol.io/specification/2026-07-28/basic/authorization
+- https://modelcontextprotocol.io/specification/draft/changelog
+- https://modelcontextprotocol.io/community/release-cycle
+- https://modelcontextprotocol.io/extensions/overview
+- https://modelcontextprotocol.io/docs/2026-07-28/sdk
 - https://modelcontextprotocol.io/docs/learn/architecture
 - https://modelcontextprotocol.io/docs/learn/server-concepts
 - https://modelcontextprotocol.io/docs/learn/client-concepts
@@ -238,3 +251,4 @@ Sources: https://modelcontextprotocol.io/specification/2025-11-25/basic/authoriz
 - https://developers.openai.com/api/docs/guides/tools-connectors-mcp
 
 Fetched: 2026-08-05
+Re-verified 2026-12-25: https://modelcontextprotocol.io/specification/versioning, .../extensions/overview, .../community/release-cycle, .../specification/draft/changelog (read from the modelcontextprotocol GitHub repository), https://pypi.org/pypi/mcp/json, https://registry.npmjs.org/@modelcontextprotocol/server, https://platform.claude.com/docs/en/agents-and-tools/mcp-connector, https://code.claude.com/docs/en/mcp

@@ -30,7 +30,7 @@ Claude Code follows the Agent Skills open standard (agentskills.io) and extends 
 
 > Source: https://code.claude.com/docs/en/skills
 
-Claude Code ships bundled skills such as `/doctor`, `/code-review`, `/batch`, `/debug`, `/loop`, `/claude-api`. Bundled skills are prompt-based (Claude orchestrates via tools); most built-in *commands* instead execute fixed logic directly. `/verify` and `/code-review` run only on explicit invocation (not automatically) as of Claude Code v2.1.215+. Disable all bundled skills except `/doctor` via the `disableBundledSkills` setting.
+Claude Code ships bundled skills such as `/doctor`, `/code-review`, `/batch`, `/debug`, `/loop`, `/claude-api`. Bundled skills are prompt-based (Claude orchestrates via tools); most built-in *commands* instead execute fixed logic directly. `/verify` and `/code-review` run only on explicit invocation (not automatically) as of Claude Code v2.1.215+. The `disableBundledSkills` setting turns bundled skills off; `/doctor` stays typable (hide it with `DISABLE_DOCTOR_COMMAND` or `skillOverrides`).
 
 Three bundled skills for running/verifying an app (require v2.1.145+):
 
@@ -50,8 +50,12 @@ Three bundled skills for running/verifying an app (require v2.1.145+):
 | Personal | `~/.claude/skills/<skill-name>/SKILL.md` | All your projects |
 | Project | `.claude/skills/<skill-name>/SKILL.md` | This project only |
 | Plugin | `<plugin>/skills/<skill-name>/SKILL.md` | Where the plugin is enabled |
+| claude.ai account | Skills enabled for the account (downloaded to `~/.claude/skills/synced/`) | Cowork, cloud sessions, and terminal sessions signed in with that account (v2.1.273+) |
+| MCP server | Skills served by a connected server (v2.1.331+; claude.ai connectors v2.1.347+) | Where the server is connected |
 
 Precedence on name collision: enterprise > personal > project. Any of these overrides a bundled skill with the same name. Plugin skills use a `plugin-name:skill-name` namespace so they never conflict. If a skill and a `.claude/commands/` file share a name, the skill wins.
+
+Don't name a skill folder `synced` or `anthropic-skills` (reserved for claude.ai sync). Stop terminal sync with `"syncClaudeAiSkills": false`; run a synced skill whose name collides as `/anthropic-skills:<name>`. MCP-served skills ignore `allowed-tools`, `disallowed-tools`, `hooks`, `model`, `effort`, `context`, `agent`, `background`, `shell`, `paths`, `metadata`, `!` commands and `@` references.
 
 **Discovery scope.** Project skills load from `.claude/skills/` in the starting directory and every parent up to the repo root. `--add-dir` adds another directory's `.claude/skills/` at startup — normally `--add-dir` / `/add-dir` grant only file access, not configuration discovery; skills are the one exception. The `permissions.additionalDirectories` setting does **not** load skills.
 
@@ -61,7 +65,7 @@ Precedence on name collision: enterprise > personal > project. Any of these over
 
 **Skills-as-plugins.** Add `.claude-plugin/plugin.json` to a skill folder and it loads as a plugin named `<name>@skills-dir`, able to bundle agents, hooks, and MCP servers too. Inside a project's `.claude/skills/`, this requires accepting the workspace trust dialog first.
 
-**Live change detection.** Claude Code watches skill directories and picks up SKILL.md text edits within the current session — except a brand-new top-level skills directory (restart required) and plugin skill non-text changes (`hooks/`, `.mcp.json`, `agents/`, `output-styles/`), which need `/reload-plugins`.
+**Live change detection.** Claude Code watches skill directories and picks up added, edited and removed skills within the current session (not in bare mode); run `/reload-skills` if a new skill does not appear. In a skill folder that is also a plugin, changes to `hooks/`, `.mcp.json`, `agents/` and `output-styles/` need `/reload-plugins`.
 
 **Skill directory layout**
 
@@ -95,7 +99,7 @@ Keep the body concise: once loaded, content stays in context across turns, so ev
 
 > Source: https://code.claude.com/docs/en/skills
 
-`$ARGUMENTS` holds everything typed after the skill name (`/fix-issue 123`). If the skill does not reference `$ARGUMENTS`, Claude Code appends `ARGUMENTS: <input>` at the end. Individual args: `$ARGUMENTS[N]` or `$N`. Stacking: `/write-tests /fix-issue 123` loads both skills and passes trailing text `123` as `$ARGUMENTS` to each — up to 6 skills stacked, stopping at the first non-inline-invocable skill (e.g. one with `context: fork`).
+`$ARGUMENTS` holds everything typed after the skill name (`/fix-issue 123`). If the skill does not reference `$ARGUMENTS`, Claude Code appends `ARGUMENTS: <input>` at the end. Individual args: `$ARGUMENTS[N]` or `$N`. Stacking: `/write-tests /fix-issue 123` loads both skills and passes trailing text `123` as `$ARGUMENTS` to each — up to 6 skills stacked, stopping at the first non-inline-invocable skill (e.g. one with `context: fork`). Stacking works at the terminal prompt only; `-p` and the Agent SDK load just the first skill.
 
 ## Dynamic context injection
 
@@ -121,13 +125,13 @@ allowed-tools: Bash(gh *)
 Summarize this pull request...
 ```
 
-Only recognized when `!` starts a line or follows whitespace. For multi-line commands use a fenced ` ```! ` block. Substitution runs once — output is not re-scanned for further placeholders. Disable entirely with `"disableSkillShellExecution": true` in settings (bundled/managed skills unaffected).
+Only recognized when `!` starts a line or follows whitespace. For multi-line commands use a fenced ` ```! ` block. Substitution runs once — output is not re-scanned for further placeholders. Disable entirely with `"disableSkillShellExecution": true` in settings (bundled/managed skills unaffected). A `PreSkillShellCommand` hook can block individual commands.
 
 ## Running a skill in a subagent
 
 > Source: https://code.claude.com/docs/en/skills
 
-`context: fork` runs the skill content as the prompt for an isolated subagent with no access to conversation history, in the **background** by default (the session keeps working; the result arrives when done). `background: false` blocks the invoking turn instead (requires v2.1.218+). `agent:` picks the subagent type (`Explore`, `Plan`, `general-purpose`, or a custom `.claude/agents/` subagent); default `general-purpose`. A forked background skill's edits fall outside session checkpoints — `/rewind` will not undo them, use git.
+`context: fork` runs the skill content as the prompt for an isolated subagent with no access to conversation history, in the **background** by default (the session keeps working; the result arrives when done). `background: false` blocks the invoking turn instead (requires v2.1.218+); `-p`, the Agent SDK and the VS Code chat panel wait for the result anyway. `agent:` picks the subagent type (`Explore`, `Plan`, `general-purpose`, or a custom `.claude/agents/` subagent); default `general-purpose`. A forked background skill's edits fall outside session checkpoints — `/rewind` will not undo them, use git.
 
 ```yaml
 ---
@@ -153,7 +157,7 @@ Once invoked, rendered SKILL.md content enters the conversation as a single mess
 
 > Source: https://code.claude.com/docs/en/skills
 
-`allowed-tools` grants tool access without prompting **for the invoking turn only**; it does not restrict which tools otherwise exist. For project-checked-in skills this takes effect only after the workspace trust dialog is accepted — review project skills before trusting a repo, since a skill can grant itself broad tool access.
+`allowed-tools` grants tool access without prompting **for the invoking turn only**; it does not restrict which tools otherwise exist. A project skill's `allowed-tools` applies even in a `-p` run in a folder you have never trusted — review checked-in skills before running Claude Code there, since a skill can grant itself broad tool access.
 
 ```yaml
 ---
@@ -167,6 +171,8 @@ allowed-tools: Bash(git add *) Bash(git commit *) Bash(git status *)
 ## Evaluating skills with skill-creator
 
 > Source: https://code.claude.com/docs/en/skills
+
+For a skill shipped in a plugin, `claude plugin eval` compares runs with and without the plugin and can gate CI. Its case format is not interchangeable with skill-creator's `evals/evals.json`.
 
 ```text
 /plugin install skill-creator@claude-plugins-official
@@ -188,7 +194,7 @@ If the marketplace is not found: `/plugin marketplace add anthropics/claude-plug
 
 If Claude does not trigger your skill: check that the description includes natural user keywords, verify it appears via "What skills are available?", try rephrasing to match the description, or invoke directly with `/skill-name`. If it triggers too often: make the description more specific or set `disable-model-invocation: true`.
 
-The skill listing (names + descriptions loaded into context) is budgeted at **1% of the model's context window** by default (`skillListingBudgetFraction`, e.g. `0.02` for 2%; or the `SLASH_COMMAND_TOOL_CHAR_BUDGET` env var for a fixed char count). On overflow, descriptions are dropped starting with the least-invoked skills. `/doctor` estimates the listing's context cost. Each entry's combined `description` + `when_to_use` text is separately capped at 1,536 chars (`skillListingMaxDescChars`).
+The skill listing (names + descriptions loaded into context) is budgeted at **1% of the model's context window** by default (`skillListingBudgetFraction`, e.g. `0.02` for 2%; or the `SLASH_COMMAND_TOOL_CHAR_BUDGET` env var for a fixed char count). Set low-priority skills to `"name-only"` in `skillOverrides` to list them without a description, and run `/skill-doctor` to find unused skills. On overflow, descriptions are dropped starting with the least-invoked skills. `/doctor` estimates the listing's context cost. Each entry's combined `description` + `when_to_use` text is separately capped at 1,536 chars (`skillListingMaxDescChars`; configurable).
 
 ## Sharing
 
@@ -203,3 +209,5 @@ The skill listing (names + descriptions loaded into context) is budgeted at **1%
 - https://code.claude.com/docs/en/skills
 
 Fetched: 2026-08-05
+Re-verified 2026-12-14: https://code.claude.com/docs/en/skills.md
+Re-verified 2026-12-25: https://code.claude.com/docs/en/skills.md

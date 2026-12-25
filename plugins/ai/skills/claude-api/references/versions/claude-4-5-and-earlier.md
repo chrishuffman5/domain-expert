@@ -1,6 +1,6 @@
 # Model Generation: Claude 4.5 and Earlier
 
-Covers Opus 4.5 (`claude-opus-4-5-20251101`), Sonnet 4.5 (`claude-sonnet-4-5-20250929`), Haiku 4.5 (`claude-haiku-4-5-20251001`), and the retired Opus 4.1 / Opus 4 / Sonnet 4 / Haiku 3.5. Read when maintaining an older integration or planning a migration off one.
+Covers Opus 4.5 (`claude-opus-4-5-20251101`), Sonnet 4.5 (`claude-sonnet-4-5-20250929`), Haiku 4.5 (`claude-haiku-4-5-20251001`), and the retired Opus 4.1 / Opus 4 / Sonnet 4 / Haiku 3.5. **Sonnet 4.5 was retired Nov 30, 2026 (except Bedrock `bedrock-runtime`); Opus 4.5 is deprecated with retirement Jan 22, 2027; Opus 4.1 retired Aug 5, 2026.** Read when maintaining an older integration or planning a migration off one.
 
 ## Capability envelope
 
@@ -8,7 +8,7 @@ Covers Opus 4.5 (`claude-opus-4-5-20251101`), Sonnet 4.5 (`claude-sonnet-4-5-202
 
 - Context **200k**, max output **64k** on Opus 4.5, Sonnet 4.5, and Haiku 4.5 — a quarter of the 1M/128k envelope on 4.6+. Prompts designed for 1M context do not port down.
 - Model IDs are dated snapshots; the dateless aliases `claude-opus-4-5`, `claude-sonnet-4-5`, `claude-haiku-4-5` map to them.
-- Opus 4.1 is retired except on Bedrock and Google Cloud; Opus 4 is retired except on Google Cloud; Haiku 3.5 is retired except on Bedrock and Google Cloud.
+- Opus 4.1 is retired except on Bedrock and Google Cloud (Google managed); Opus 4 and Sonnet 4 are retired except on Google Cloud (Google managed); Haiku 3.5 is retired except on Bedrock and Google Cloud.
 - Uses the pre-4.7 tokenizer — token counts are roughly **30% lower** than Fable 5 / Mythos 5 / Opus 4.7+ for identical text.
 
 ## Thinking
@@ -59,8 +59,8 @@ On 4.5 and earlier, resume an interrupted stream by re-sending the captured part
 
 - `inference_geo` — passing it returns 400 on pre-4.6 models.
 - The 1M-context-at-standard-pricing arrangement (4.6+ and Mythos Preview only).
-- Fast mode (Opus 5 / Opus 4.8 only).
-- The `output-300k-2026-03-24` batch extended-output beta (Opus 5/4.8/4.7/4.6 and Sonnet 5/4.6 only).
+- Fast mode (newer models only).
+- The `output-300k-2026-03-24` batch extended-output beta (Opus 4.6 and later and Sonnet 4.6 and later, except the 5.6 models).
 - Structured outputs are supported on Opus 4.5, Sonnet 4.5, and Haiku 4.5 — but **not** on Opus 4.1 or earlier.
 
 ## Sources
@@ -77,3 +77,4 @@ On 4.5 and earlier, resume an interrupted stream by re-sending the captured part
 - https://platform.claude.com/docs/en/agents-and-tools/tool-use/tool-search-tool
 
 Fetched: 2026-08-05
+Re-verified 2026-12-14: https://platform.claude.com/docs/en/release-notes/overview.md (retirements only; rest of file not re-checked)

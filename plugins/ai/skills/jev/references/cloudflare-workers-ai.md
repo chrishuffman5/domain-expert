@@ -8,6 +8,7 @@ Read this when you are calling jev from a Worker, through Cloudflare's REST API,
 
 - Cloudflare now lists **two** TypeSafe cards: `typesafe/jev` (version 1.13) and `typesafe/jev-1.14.0` (version 1.14, "successor to Jev 1.13", adds Box).
 - `typesafe/jev` has **not** rolled forward to 1.14; it stays 1.13. Use the explicit 1.14 id when you need 1.14 or Box.
+- No `jev-1.16.0` card was seen on the provider listing on 2026-12-25 (the page was only partly read). Check it before assuming 1.16 is or is not available.
 - Cards now show a price ($0.042 per 1M input) and "Zero data retention: Yes".
 - Image input is listed as beta on both cards: "not recommended for production".
 - The path `/workers-ai/models/jev/` returns 404; the live cards are under `/ai/models/typesafe/`.
@@ -113,7 +114,7 @@ Neither Cloudflare changelog mentions jev: there is no dated addition, no 1.14 a
 ## Third-party adapters that call this route
 
 > Source: https://www.truefoundry.com/docs/ai-gateway/typesafe.md
-> Source: https://vercel.com/i/jev-integrations
+> Source: https://www.npmjs.com/package/@tanstack/ai-cloudflare
 
 - TrueFoundry can front Cloudflare: base URL `https://api.cloudflare.com/client/v4/accounts/<account_id>`, model `typesafe/jev`; it unwraps the Cloudflare envelope. Do not call `/ai/run` directly through it.
 - TanStack AI ships `cloudflareDecider('typesafe/jev')` in `@tanstack/ai-cloudflare` (auth `CLOUDFLARE_ACCOUNT_ID` + `CLOUDFLARE_API_TOKEN`).
@@ -134,6 +135,6 @@ Neither Cloudflare changelog mentions jev: there is no dated addition, no 1.14 a
 - https://developers.cloudflare.com/workers-ai/platform/limits/
 - https://developers.cloudflare.com/workers-ai/changelog/
 - https://www.truefoundry.com/docs/ai-gateway/typesafe.md
-- https://vercel.com/i/jev-integrations
+- https://www.npmjs.com/package/@tanstack/ai-cloudflare
 
 Fetched: 2026-11-13

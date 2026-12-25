@@ -13,7 +13,7 @@ Anthropic's guardrails documentation splits attacks into two threat models with 
 
 ### Defenses against jailbreaks and direct injection
 
-- **Harmlessness screen** — pre-screen user input with a lightweight model (e.g. Claude Haiku 4.5) before it reaches the main conversation, constraining the screen's response with a JSON schema:
+- **Harmlessness screen** — pre-screen user input with a lightweight model (e.g. Claude Haiku 5.5, whose safety classifiers can decline the screening call — treat `stop_reason: "refusal"` as a harmful verdict) before it reaches the main conversation, constraining the screen's response with a JSON schema:
 
 ```json
 {
@@ -58,7 +58,7 @@ Anthropic's guardrails documentation splits attacks into two threat models with 
 
 - **Do not put your own instructions inside tool results** — Claude may flag or ignore them as injection. Send instructions in a following `user` turn, or (on supported models) a mid-conversation system message.
 - **Least privilege** — scope model access to secrets and actions to only what the task needs; sandbox tool execution.
-- **Screen tool outputs before the model acts on them** — run each tool, pass raw output to a small classifier call (e.g. Claude Haiku 4.5) asking whether it contains redirect or override instructions, and forward as a `tool_result` only if the screen reports clean. When `injection_suspected` is true, return a stripped summary instead of raw content and surface the attempt to the user.
+- **Screen tool outputs before the model acts on them** — run each tool, pass raw output to a small classifier call (e.g. Claude Haiku 5.5) asking whether it contains redirect or override instructions, and forward as a `tool_result` only if the screen reports clean. When `injection_suspected` is true, return a stripped summary instead of raw content and surface the attempt to the user.
 - **Red-team your own agent** with documents, emails, and tool outputs deliberately containing injection attempts before deploying.
 - **Computer-use tool** — Anthropic runs additional classifiers on screenshots specifically to detect prompt injection and steers Claude toward asking for user confirmation before acting.
 - **Continuous monitoring** — regularly analyze outputs for signs of successful injection and feed findings back into prompts, validation, and filtering.
@@ -73,7 +73,7 @@ Three layers used for Claude in agentic and browser contexts:
 2. **Classifier-based detection** — scans untrusted content entering the context window for hidden text, manipulated images, and deceptive UI elements, adjusting model behavior when flagged. Classifiers have been improved since initial preview.
 3. **Human red-teaming** — internal security researchers continuously probe for vulnerabilities; Anthropic also participates in external Arena-style challenges for industry benchmarking.
 
-**Measured result (as of 2026-08-05):** Claude Opus 4.5 shows substantially improved robustness over prior versions. Against an internal Best-of-N adaptive attacker (100 attempts per environment), attack success rate is **~1%** — a significant improvement, still characterized as "meaningful risk."
+**Measured result (2025-11-24 publication; re-checked 2026-12-14):** Claude Opus 4.5 shows substantially improved robustness over prior versions. Against an internal Best-of-N adaptive attacker (100 attempts per environment), attack success rate is **~1.4%** with the improved safeguards (8.0% model-only), per the 2025-11-24 write-up (still the latest figures on that page on 2026-12-14) — a significant improvement, still characterized as "meaningful risk."
 
 **Stated limitation:** "No browser agent is immune to prompt injection." The attack surface (webpages, ads, scripts) plus the diversity of agent actions amplifies risk; Anthropic treats this as ongoing research, not a solved problem.
 
@@ -88,6 +88,8 @@ Two primary vulnerability classes named:
 1. **Prompt injections** — malicious text attempting to override instructions, potentially causing data exfiltration or unintended actions.
 2. **Private data leakage** — models unintentionally sharing sensitive information with connected tools beyond user intent.
 
+OpenAI shut down Agent Builder itself on 2026-11-30; apply these mitigations to Agents SDK or your own orchestration code.
+
 Concrete mitigations:
 
 - **Message-hierarchy awareness** — developer messages carry the highest precedence and are therefore the prime injection target. Pass untrusted input through **user** messages, not developer-level instructions, to limit its influence.
@@ -95,7 +97,7 @@ Concrete mitigations:
 - **Guardrail nodes** — sanitize incoming data: redact PII and detect jailbreak attempts before data reaches the model.
 - **Tool confirmations** — human-approval nodes so users review and confirm every sensitive operation before execution.
 - **Validation extraction** — pull only specific structured fields out of external inputs rather than passing raw freeform text through.
-- **Model selection** — GPT-5 and GPT-5-mini are described as exhibiting stronger robustness against jailbreaks and indirect prompt injections; recommended for higher-risk workflows.
+- **Model selection** — the 2026-08-05 fetch of this page recommended GPT-5 / GPT-5-mini for higher-risk workflows; the 2026-12-14 page no longer names models (it now lists: protect data across workflow steps, check each handoff for untrusted input, check what data each tool receives, identify where a reviewer must approve sensitive actions, re-evaluate the workflow with boundary-testing cases). Do not cite a specific OpenAI model as injection-robust without a current source.
 - **Monitoring and testing** — trace grading and evaluation frameworks to understand model decisions and catch mistakes in specific trace components.
 - **Stated limitation:** "even with these mitigations, agents won't be perfect and can still make mistakes or be tricked" — mitigations reduce, not eliminate, risk.
 
@@ -121,3 +123,6 @@ Additionally referenced (from search; the page `openai.com/safety/prompt-injecti
 - https://openai.com/index/prompt-injections/
 
 Fetched: 2026-08-05
+Re-verified 2026-12-25: https://platform.claude.com/docs/en/test-and-evaluate/strengthen-guardrails/mitigate-jailbreaks, https://developers.openai.com/api/docs/deprecations.md
+
+Re-verified 2026-12-14: https://platform.claude.com/docs/en/test-and-evaluate/strengthen-guardrails/mitigate-jailbreaks, https://www.anthropic.com/research/prompt-injection-defenses, https://developers.openai.com/api/docs/guides/agent-builder-safety

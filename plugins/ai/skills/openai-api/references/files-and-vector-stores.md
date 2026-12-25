@@ -28,7 +28,7 @@ That delete behavior is global. There is no per-store detach; deleting a file to
 
 Eight supported values: `assistants`, `assistants_output`, `batch`, `batch_output`, `fine-tune`, `fine-tune-results`, `vision`, `user_data`.
 
-Note `assistants` is the purpose used for vector-store/file-search uploads even though the Assistants **API** is sunsetting on 2026-08-26 — the purpose string and the deprecated product are not the same thing.
+Note `assistants` is the purpose used for vector-store/file-search uploads even though the Assistants **API** shut down on 2026-08-26 — the purpose string and the retired product are not the same thing. The Files API reference (2026-12-14) also lists an `evals` upload purpose, but the Evals platform shut down 2026-11-30.
 
 ### File object schema
 
@@ -52,7 +52,8 @@ Do not build logic on `status`; it is marked deprecated. For retrieval readiness
 |---|---|
 | Individual file | 512 MB |
 | Batch API input file | 200 MB, `.jsonl` only |
-| Assistants API per-file tokens | 2,000,000 (Assistants API sunsets 2026-08-26) |
+| Assistants API per-file tokens | 2,000,000 (Assistants API shut down 2026-08-26; historical) |
+| File search tool, tokens per file | 5,000,000 (file-search guide, 2026-12-14); file no larger than 512 MB |
 
 ## Vector Stores API
 
@@ -145,3 +146,4 @@ The container-files sub-API used for code interpreter outputs was not fetched; i
 - https://developers.openai.com/api/docs/api-reference/vector-stores
 
 Fetched: 2026-08-05
+Re-verified 2026-12-14: https://developers.openai.com/api/docs/api-reference/files, https://developers.openai.com/api/docs/guides/tools-file-search

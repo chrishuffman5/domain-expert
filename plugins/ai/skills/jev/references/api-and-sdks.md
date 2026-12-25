@@ -11,6 +11,12 @@ Read this when calling jev through TypeSafe's own endpoint: raw HTTP, `typesafe-
 - Waitlist status is unresolved: the quickstart no longer mentions one, while vendor posts through 2026-10-14 still say "early access". If a new account cannot create keys, that is the likely reason.
 - Try questions without code in the Playground: `https://console.typesafe.ai/playground`.
 
+## Base URLs
+
+> Source: https://typesafe.ai/blog/jev-1-16 (vendor blog)
+
+`https://api.typesafe.ai` is the default. `https://api.us.typesafe.ai` processes in the US only at 1.1 times the token rate. From mid-January 2027 (not before 2027-01-16) the default host also processes in the EU and APAC.
+
 ## Raw HTTP
 
 > Source: https://docs.typesafe.ai/api/system-one.md
@@ -19,7 +25,7 @@ Read this when calling jev through TypeSafe's own endpoint: raw HTTP, `typesafe-
 ```bash
 curl --fail-with-body -sS https://api.typesafe.ai/v1/systemone \
   -H "Authorization: Bearer $TYPESAFE_API_KEY" -H "Content-Type: application/json" \
-  -d '{"model": "jev-1.14.0", "state": "text",
+  -d '{"model": "jev-1.16.0", "state": "text",
        "questions": {"q": {"type": "noul", "instructions": "..."}}}'
 ```
 
@@ -30,17 +36,17 @@ curl --fail-with-body -sS https://api.typesafe.ai/v1/systemone \
 - `GET /v1/models` returns `{models: [{name, description, release_date}]}` and currently lists the aliases. Issue #7 notes `release_date` is a full timestamp though the schema says `YYYY-MM-DD`.
 - No server-side configuration exists beyond the account key; everything is per request.
 
-## Python SDK `typesafe-sdk` (0.7.5)
+## Python SDK `typesafe-sdk` (0.7.6)
 
 > Source: https://docs.typesafe.ai/sdk/python.md
 > Source: https://docs.typesafe.ai/sdk/python/usage/basic.md
 
-`pip install typesafe-sdk` or `uv add typesafe-sdk`; Python ≥ 3.10. Extras: `zstd` (needed below Python 3.14 for compression), `http2`, `pil`.
+`pip install typesafe-sdk` or `uv add typesafe-sdk`; Python ≥ 3.11 per PyPI metadata for 0.7.6 (earlier releases declared ≥ 3.10). Extras: `zstd` (needed below Python 3.14 for compression), `http2`, `pil`.
 
 ```python
 from typesafe_sdk import Choice, Noul, Score, TypeSafeClient
 
-with TypeSafeClient(model="jev-1.14.0") as client:       # reads TYPESAFE_API_KEY
+with TypeSafeClient(model="jev-1.16.0") as client:       # reads TYPESAFE_API_KEY
     r = client.system_one(
         state={"ticket": "I was charged twice...", "account_tier": "business"},
         questions={
@@ -101,7 +107,7 @@ Timeout 10.0 s per HTTP operation. `RetryPolicy` defaults: `max_retries` 2, `bac
 
 ```ts
 import { choice, noul, score, TypeSafeClient } from "@typesafe-ai/sdk";
-const client = new TypeSafeClient({ defaultModel: "jev-1.14.0" });   // reads TYPESAFE_API_KEY
+const client = new TypeSafeClient({ defaultModel: "jev-1.16.0" });   // reads TYPESAFE_API_KEY
 const res = await client.systemOne({
   state: { ticket: "I was charged twice. Please fix this ASAP." },
   questions: {
@@ -117,7 +123,7 @@ res.answers.category.choice;   // typed "billing" | "technical" | "other"
 - `systemOne<Q>(request, options?)` returns an `APIPromise<SystemOneResult<Q>>`; since 0.7.0 invalid requests (empty `questions`, bad Score criteria) **reject** the promise instead of throwing synchronously. `.withResponse()` adds the HTTP response and request id; `.asResponse()` returns the raw `Response`.
 - `usage` keeps snake_case (`input_tokens`, `output_tokens`), and token counts may be `null`.
 - Images: `image(bytesOrBlob)` or `Image.fromBase64()`; place them in content, inside `withAssets` tagged templates (`withAssets.join` for lists), or under `assets` with named references. An image in an untagged template literal rejects before sending. Opt in with `defaultHeaders: { "TypeSafe-Danger-Zone-Images": "true" }` or per-call `headers`.
-- Box answers: `answers.x.box` (`top`, `bottom`, `left`, `right`) and `confidence` that may be `null`. The JS docs say to use `jev-preview` for Box; pin `jev-1.14.0` instead.
+- Box answers: `answers.x.box` (`top`, `bottom`, `left`, `right`) and `confidence` that may be `null`. The JS docs say to use `jev-preview` for Box; pin a versioned id (`jev-1.16.0` or `jev-1.14.0`) instead.
 
 | Config field | Env var | Default |
 |---|---|---|
@@ -167,3 +173,4 @@ If the endpoint rejects compressed bodies, disable SDK compression. Local server
 - https://docs.typesafe.ai/sdk/javascript/api/classes/APIPromise.md (2026-09-23)
 
 Fetched: 2026-11-13
+Re-verified 2026-12-25: https://pypi.org/pypi/typesafe-sdk/json, https://registry.npmjs.org/@typesafe-ai/sdk, https://typesafe.ai/blog/jev-1-16 (SDK defaults and signatures also checked against the installed 0.7.6 and 0.7.0 packages)

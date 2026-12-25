@@ -21,7 +21,7 @@ A session is the accumulated conversation history — prompt, tool calls, tool r
 | Resume after process restart | `continue_conversation=True` / `continue: true` — resumes the most recent session in the directory |
 | Resume a specific past session | Capture the session ID, pass to `resume` |
 | Try an alternative without losing the original | Fork (`fork_session`/`forkSession`) |
-| Stateless, nothing written to disk | `persistSession: false` — **TypeScript only; Python always persists to disk** |
+| Stateless, nothing written to disk | `persistSession: false` — **TypeScript only**; in Python set `CLAUDE_CODE_SKIP_PROMPT_HISTORY` in the `env` option to suppress transcript writes |
 
 ### Python multi-turn client
 
@@ -100,7 +100,7 @@ options: { resume: sessionId, allowedTools: ["Read", "Edit", "Write", "Glob", "G
 
 Common reasons to resume: follow up on a completed task; recover from `error_max_turns`/`error_max_budget_usd` with a higher limit; restart your process.
 
-**cwd gotcha:** sessions are stored at `~/.claude/projects/<encoded-cwd>/*.jsonl` (or `$CLAUDE_CONFIG_DIR/projects/<encoded-cwd>/*.jsonl`), where `<encoded-cwd>` replaces every non-alphanumeric character with `-` (`/Users/me/proj` → `-Users-me-proj`). If `resume` runs from a different directory, the SDK looks in the wrong place and silently returns a fresh session.
+**Session file location:** sessions are stored at `~/.claude/projects/<encoded-cwd>/*.jsonl` (or `$CLAUDE_CONFIG_DIR/projects/<encoded-cwd>/*.jsonl`), where `<encoded-cwd>` replaces every non-alphanumeric character with `-` (`/Users/me/proj` → `-Users-me-proj`); names over 200 characters are truncated with a hash appended. On Claude Code v2.1.223+ `resume` searches beyond the current project directory for the session ID, so a different cwd no longer breaks it, but the file must exist on this machine. Before v2.1.223 (SDK versions bundling an older CLI) the lookup was scoped to the current project directory and its git worktrees, and a wrong cwd silently returned a fresh session. `CLAUDE_CODE_PROJECT_DIR_NAME` (TS SDK 0.3.234+/Python 0.2.140+) sets the project directory name yourself.
 
 ### Fork
 
@@ -118,7 +118,7 @@ Forking branches conversation history, not the filesystem. If a forked agent edi
 
 ### Resume across hosts
 
-Session files are local to the machine that created them. Two options: (1) move the `.jsonl` file to the same path on the new host before `resume` — `cwd` must match; (2) do not rely on resume — capture results as application state and pass them into a fresh session's prompt.
+Session files are local to the machine that created them. Options: (1) attach a `sessionStore` adapter and resume from a `cwd` matching the original run's (the store lookup key derives from cwd); (2) move the `.jsonl` file under `~/.claude/projects/` on the new host before `resume`; (3) do not rely on resume — capture results as application state and pass them into a fresh session's prompt.
 
 Enumerate and inspect sessions with `listSessions()`/`list_sessions()`, `getSessionMessages()`/`get_session_messages()`, `getSessionInfo()`/`get_session_info()`, `renameSession()`/`rename_session()`, `tagSession()`/`tag_session()`.
 
@@ -188,14 +188,16 @@ Python uses **camelCase** for multi-word fields here — it matches the wire for
 | `tools` | `string[]` | No | Allowed tool names; omit to inherit all subagent-available tools |
 | `disallowedTools` | `string[]` | No | Tools to remove; MCP patterns `mcp__server`, `mcp__server__*`, `mcp__*` |
 | `model` | `string` | No | Alias (`'fable'`, `'opus'`, `'sonnet'`, `'haiku'`, `'inherit'`) or full model ID |
-| `skills` | `string[]` | No | Skills preloaded at startup; others remain invocable via the Skill tool |
+| `skills` | `string[]` | No | Skills preloaded at startup (first 32 distinct names); others remain invocable via the Skill tool |
 | `memory` | `'user'\|'project'\|'local'` | No | Memory source |
 | `mcpServers` | `(string\|object)[]` | No | MCP servers, by name or inline config |
 | `initialPrompt` | `string` | No | Auto-submitted first turn when run as a main-thread agent (ignored as a subagent) |
-| `maxTurns` | `number` | No | Max agentic turns |
+| `maxTurns` | `number` | No | Max agentic turns; output is marked partial at the limit (Claude Code v2.1.246+) and the agent can be resumed |
 | `background` | `boolean` | No | Run as a non-blocking background task |
 | `effort` | `'low'\|'medium'\|'high'\|'xhigh'\|'max'\|number` | No | Reasoning effort |
-| `permissionMode` | `PermissionMode` | No | Override parent's mode (except when parent uses `bypassPermissions`/`acceptEdits`/`auto`) |
+| `permissionMode` | `PermissionMode` | No | Mode for this agent; the parent's `plan`/`acceptEdits`/`auto`/`bypassPermissions` wins, and a `"bypassPermissions"` value here is never applied (see `permissions-and-hooks.md`) |
+| `autoCompactWindow` | `number` | No | Lower the auto-compact window (>= 100000 tokens) for this subagent; TypeScript only, v0.3.296+ |
+| `omitClaudeMd` | `boolean` | No | Leave user/project/local CLAUDE.md out of the agent's initial context; TypeScript only, v0.3.271+ |
 
 ### What subagents inherit
 
@@ -239,6 +241,10 @@ Built-in `Explore`/`Plan` agents are one-shot and return no `agentId` — use a 
 
 A tool left out of `tools` is not in the subagent's session at all — no permission prompt, no error; Claude simply works without it.
 
+### Forks, depth, and concurrency
+
+From Claude Code v2.1.302 Claude can start fork subagents (`subagent_type: "fork"`, copy of the conversation) with no configuration; deny them with `disallowed_tools=["Agent(fork)"]`. `CLAUDE_AGENT_SDK_DISABLE_BUILTIN_AGENTS=1` removes the default `general-purpose` agent. Caps (TS SDK 0.3.219+/Python 0.2.127+): `CLAUDE_CODE_MAX_SUBAGENT_SPAWN_DEPTH` default 3 (`1` disables nesting), `CLAUDE_CODE_MAX_CONCURRENT_SUBAGENTS` default 64, or 32 on machines with 4 GB or less (Claude Code v2.1.349+; lower before), plus `maxBudgetUsd`/`max_budget_usd` (spend cap includes subagents). In the TypeScript SDK a `createSdkMcpServer()` server inside `AgentDefinition.mcpServers` is ignored with a `CLAUDE_SDK_AGENT_IN_PROCESS_SERVER` warning (v0.3.327+); put it in top-level `mcpServers`. Claude Opus 5 delegates more readily, so set these limits on Opus 5 runs.
+
 ### Scaling beyond a few subagents
 
 For dozens-to-hundreds of coordinated agents, use the `Workflow` tool (TypeScript Agent SDK v0.3.149+), which moves orchestration into a script executed outside the conversation context rather than turn-by-turn delegation. Include `"Workflow"` in `allowedTools`.
@@ -255,3 +261,5 @@ For dozens-to-hundreds of coordinated agents, use the `Workflow` tool (TypeScrip
 - https://code.claude.com/docs/en/agent-sdk/subagents
 
 Fetched: 2026-08-05
+Re-verified 2026-12-25: https://code.claude.com/docs/en/env-vars (subagent caps).
+Re-verified 2026-12-14: https://code.claude.com/docs/en/agent-sdk/sessions, https://code.claude.com/docs/en/agent-sdk/subagents, https://code.claude.com/docs/en/agent-sdk/typescript

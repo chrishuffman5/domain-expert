@@ -1,6 +1,6 @@
 # jev examples cookbook
 
-Read this when you need working code: a request plus the code that acts on the answer. Each recipe is labelled **verbatim** (copied from the source), **adapted** (source code with caching or notebook scaffolding removed, logic unchanged) or **constructed** (written for this skill from documented fields; the source's own request sat behind a Playground link). Values shown were recorded by the sources on `jev-1.14.0` and can change between releases. Patterns behind each recipe: `patterns.md`.
+Read this when you need working code: a request plus the code that acts on the answer. Each recipe is labelled **verbatim** (copied from the source), **adapted** (source code with caching or notebook scaffolding removed, logic unchanged) or **constructed** (written for this skill from documented fields; the source's own request sat behind a Playground link). Values shown were recorded by the sources on `jev-1.14.0` and can change between releases; recipes that pin `jev-1.14.0` keep it to match those values. For new work pin `jev-1.16.0` and re-tune thresholds. Patterns behind each recipe: `patterns.md`.
 
 Setup for all Python recipes: `pip install typesafe-sdk` (≥ 0.7.5 for images and Box) and `export TYPESAFE_API_KEY=...`. JS/TS: `npm install @typesafe-ai/sdk` on Node ≥ 22.
 

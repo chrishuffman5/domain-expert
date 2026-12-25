@@ -54,10 +54,8 @@ done
 echo "  NOTE: project config is loaded only when the project is trusted."
 
 hr "Admin-managed policy"
-exists "/etc/codex/managed_config.toml"
-exists "/etc/codex/requirements.toml"
-exists "$CODEX_DIR/managed_config.toml"     # Windows location
-exists "$CODEX_DIR/requirements.toml"
+exists "/etc/codex/requirements.toml"       # Windows: %ProgramData%\\OpenAI\\Codex\\requirements.toml
+exists "/etc/codex/managed_config.toml"     # legacy managed defaults (Unix only)
 if command -v defaults >/dev/null 2>&1; then
   echo "  -- macOS MDM preference domain com.openai.codex --"
   for key in config_toml_base64 requirements_toml_base64; do
@@ -94,7 +92,7 @@ printf '%s\n' "$chain" | while IFS= read -r dir; do
   fi
 done
 echo "  Files merge root-down; later (deeper) files override earlier guidance."
-echo "  Default size cap is project_doc_max_bytes = 32 KiB per file."
+echo "  Default size cap is project_doc_max_bytes = 32 KiB, shared across project files."
 echo "  Definitive check: codex debug prompt-input"
 
 hr "Skill directories (.agents/skills on the discovery path)"
@@ -104,7 +102,8 @@ printf '%s\n' "$chain" | while IFS= read -r dir; do
 done
 exists "$HOME/.agents/skills"
 exists "/etc/codex/skills"
-echo "  NOTE: the directory is .agents/skills, not .codex/skills."
+exists "$CODEX_DIR/skills"                   # deprecated user location, still read
+echo "  NOTE: put new skills in .agents/skills; .codex/skills is a deprecated location."
 
 hr "Configured MCP servers"
 if command -v codex >/dev/null 2>&1; then
@@ -155,4 +154,4 @@ EOF
 #   https://learn.chatgpt.com/docs/sandboxing
 #   https://learn.chatgpt.com/docs/enterprise/managed-configuration
 #   https://learn.chatgpt.com/docs/developer-commands?surface=cli
-# Fetched: 2026-08-05
+# Fetched: 2026-08-05; paths re-checked against openai/codex 2026-12-25

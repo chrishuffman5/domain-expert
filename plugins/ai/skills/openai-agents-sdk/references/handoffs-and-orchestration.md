@@ -53,7 +53,7 @@ Customization options: `agent`, `toolNameOverride` (default `transfer_to_<agent_
 `handoff()` always transfers to the specific `agent` passed in. For several possible destinations, register one handoff per destination and let the model choose. A custom `Handoff` is only needed when your own code must decide the destination at invocation time.
 
 ```typescript
-import { RECOMMENDED_PROMPT_PREFIX } from '@openai/agents';
+import { RECOMMENDED_PROMPT_PREFIX } from '@openai/agents-core/extensions';
 ```
 
 ### `inputType` semantics — the common misunderstanding
@@ -124,3 +124,5 @@ Worked examples live in the JS repo's `examples/agent-patterns` directory.
 - https://raw.githubusercontent.com/openai/openai-agents-js/main/docs/src/content/docs/guides/multi-agent.md
 
 Fetched: 2026-08-05
+Re-verified 2026-12-14: https://openai.github.io/openai-agents-python/handoffs/
+Re-verified 2026-12-25: https://github.com/openai/openai-agents-js (@openai/agents 0.25.0)

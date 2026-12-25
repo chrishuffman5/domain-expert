@@ -10,24 +10,26 @@ Read when answering "can my plan do X," when configuring org/enterprise policy, 
 |---|---|---|---|
 | Copilot Free | free | Individuals without org/enterprise access | Limited features and models, **auto model selection only** |
 | Copilot Student | free (verified) | Verified students | Unlimited completions, an AI credit allowance, limited chat/agent usage, auto selection only |
-| Copilot Pro | $10/mo | Individuals (free for eligible teachers and OSS maintainers) | Unlimited completions, **manual model selection**, cloud agent, monthly AI credits |
-| Copilot Pro+ | $39/mo | Individuals | Pro plus higher AI credits and premium model access |
-| Copilot Max | $100/mo | Individuals | Pro+ plus the highest credit allowance and priority access to new models/features |
-| Copilot Business | $19/seat/mo | Orgs on GitHub Free/Team, and enterprises | Cloud agent, broad model catalog, monthly AI credit pool, centralized management, policy controls |
-| Copilot Enterprise | $39/seat/mo | GitHub Enterprise Cloud | Business plus priority access, larger credit pool, enterprise capabilities |
+| Copilot Pro | $10/mo | Individuals (free for some users) | Unlimited inline suggestions, a selection of models, cloud agent, **1,500 AI credits/mo** (1,000 base + 500 flex) |
+| Copilot Pro+ | $39/mo | Individuals | **7,000 credits** (3,900 + 3,100), premium models |
+| Copilot Max | $100/mo | Individuals | **20,000 credits** (10,000 + 10,000), priority access to premium models |
+| Copilot Business | $19/seat/mo | Orgs on GitHub Free/Team, and enterprises | **1,900 credits/user/mo**, pooled; premium models, centralized management, policy controls |
+| Copilot Enterprise | $39/seat/mo | GitHub Enterprise Cloud | **3,900 credits/user/mo**, pooled; priority access, enterprise capabilities |
+| Copilot access | $0 seat with GitHub Enterprise Cloud licence; $10/user/mo Standalone | Enterprise users | No included allowance; metered usage billed separately |
+
+Credits: 1 AI credit = $0.01; usage beyond allowances is billed per credit; inline suggestions are unlimited and use no credits (Free: 2,000 completions/month). Spend controls and budgets (e.g. a $0 "Bundled AI credits" budget with stop-at-limit) cap overage.
 
 Feature gating that matters most often:
 
-- **Cloud (coding) agent**: Student tier and above — **not** in Free.
+- **Cloud agent / Copilot in the cloud**: the plans table includes agent work from Student upward, not Free, while a note on the same page says Copilot in the cloud is on all plans. Confirm in the product for Free.
 - **Code review**: Free is limited to "Review selection" in VS Code; full code review starts at Student.
 - **Model selection**: Free and Student get auto selection only; Pro through Enterprise get manual selection.
-- **Claude Opus models (4.5–5)** require Enterprise/Business tiers or higher-tier individual plans (Pro+/Max).
-- **Newer premium models** (Opus 4.7+ and other "5"-class models) require Pro+/Max/Enterprise access.
+- **Premium models**: availability per plan is a per-model table on the plans page (e.g. Sonnet 5.6 is on Pro/Pro+/Max; Opus 5.6 is not on Pro).
 - **Management**: Business and Enterprise provide centralized administration and policy controls. Enterprise can assign Copilot Enterprise or Business to specific organizations or teams.
 
-Time-sensitive as of 2026-08-05: "Starting April 22, 2026, new self-serve sign-ups for Copilot Business for organizations on GitHub Free and GitHub Team plans are temporarily paused." Verify current status before advising a new signup.
+Signups: the April 2026 pause on new Copilot Business signups no longer appears on the plans page; GitHub reopened Business and Enterprise signups for card/PayPal customers from 2026-09-01 (gradually over a few weeks), with each new seat requiring upfront payment before access, and existing card/PayPal customers moving to upfront per-seat charging from 2026-10-01; prices and prorating unchanged (changelog 2026-08-28, 2026-09-03). From 2026-08-31 a user with seats in several orgs gets model access only from the org paying for their usage. Aug-28 changelog also announced a single "Copilot in the cloud" policy replacing separate cloud-agent and Chat policies (no earlier than 2026-09-28) and a Copilot code review default effort of Balanced.
 
-**Unverified gap**: exact premium-request / AI-credit multipliers per model and per plan. The plans page references a separate models-and-pricing page that could not be fetched at a working URL. State this as unknown; do not estimate multipliers.
+Per-model cost is published as per-token prices (input, cached input, cache write, output per 1M tokens, with long-context tiers) at https://docs.github.com/en/copilot/reference/copilot-billing/models-and-pricing; cite that page rather than estimating.
 
 ## Enterprise policy controls
 
@@ -134,9 +136,9 @@ Attaching a repository uses smart search across it (good for large-scale queries
 
 ## Content exclusion
 
-> No source: searched for on 2026-08-05 and not found. Nothing below is a documented claim.
+> Source: https://docs.github.com/en/copilot/how-tos/configure-content-exclusion/exclude-content-from-copilot
 
-**Unverified gap.** A canonical, fetchable page describing content exclusion — preventing Copilot from using specific repositories or paths across chat, completions, and the cloud agent — could not be located under the current docs.github.com structure on 2026-08-05; several plausible slugs returned 404 or did not mention it. Treat both the configuration format and the current feature name as unconfirmed and direct the user to their org/enterprise Copilot policy settings to check in-product. Do not reproduce a remembered YAML schema.
+Available on Copilot Business and Enterprise. Repository admins, org owners, and enterprise owners configure it: repository **Settings → Copilot → Content exclusion** (repo-level only for org-owned repositories, not personal repos), paths as `- "/path"` YAML lines, fnmatch patterns, case-insensitive, `#` comments, inherited org/enterprise exclusions shown read-only. Content exclusions are also honored in cloud sandboxes and (GA 2026-09-02) the Copilot app and CLI. Full supported-client list lives on the 'Content exclusion for GitHub Copilot' concept page (not fetched).
 
 ## Sources
 
@@ -148,5 +150,12 @@ Attaching a repository uses smart search across it (good for large-scale queries
 - https://docs.github.com/en/copilot/how-tos/administer-copilot/manage-for-enterprise/manage-enterprise-policies
 - https://docs.github.com/en/copilot/how-tos/administer-copilot/manage-for-enterprise/review-audit-logs
 - https://docs.github.com/en/copilot/how-tos/copilot-on-github/customize-copilot/copilot-spaces/create-copilot-spaces
+- https://docs.github.com/en/copilot/how-tos/configure-content-exclusion/exclude-content-from-copilot
+- https://docs.github.com/en/copilot/reference/copilot-billing/models-and-pricing
+- https://github.blog/changelog/2026-09-03-reopening-copilot-business-and-enterprise-signups/
+- https://github.blog/changelog/2026-08-28-upcoming-changes-to-github-copilot-policies-and-billing/
+- https://github.blog/changelog/2026-08-31-copilot-model-access-update-for-github-team-plans/
 
 Fetched: 2026-08-05
+Re-verified 2026-12-14: https://docs.github.com/en/copilot/get-started/plans, .../manage-for-enterprise/review-audit-logs (180 days, action:copilot, actor:Copilot, no client-session data: confirmed), .../manage-for-enterprise/manage-enterprise-policies (AI controls path and MCP-policy note: confirmed); org policies, access-request, Spaces pages not re-fetched
+Re-verified 2026-12-25 (docs source): plans page, model table, audit-log retention.

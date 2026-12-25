@@ -171,7 +171,20 @@ curl -X POST https://<resource-name>.services.ai.azure.com/anthropic/v1/messages
   }'
 ```
 
-**Claude Mythos 5 and Claude Mythos Preview support Microsoft Entra ID authentication only** — API-key auth is unavailable for those two models on Foundry. Plan the identity story before designing around a key.
+**Claude Mythos models support Microsoft Entra ID authentication only** — API-key auth is unavailable for them on Foundry (Microsoft's page, updated 2026-11-24, names Mythos 5-1, Mythos 5, and Mythos Preview; Anthropic's page says "Claude Mythos models"). Plan the identity story before designing around a key.
+
+### Current model list, API version, hosting-specific gaps
+
+> Source: https://platform.claude.com/docs/en/build-with-claude/claude-in-microsoft-foundry
+> Source: https://learn.microsoft.com/en-us/azure/foundry/foundry-models/how-to/use-foundry-models-claude
+
+- Default deployment names (= model IDs): `claude-opus-5-6`, `claude-sonnet-5-6`, `claude-fable-5-2`, `claude-mythos-5-2`, `claude-fable-5-1`, `claude-mythos-5-1`, `claude-fable-5`, `claude-mythos-5`, `claude-opus-5-5`, `claude-opus-5`, `claude-opus-4-8`, `claude-opus-4-7`, `claude-opus-4-6`, `claude-opus-4-5` (deprecated), `claude-sonnet-5-5`, `claude-sonnet-5`, `claude-sonnet-4-6`, `claude-haiku-5-5`, `claude-haiku-4-5`. **Hosted on Azure** (also Data Zone US): Sonnet 5.6, Opus 5.5, Opus 5, Opus 4.8, Sonnet 5.5, Sonnet 5, Haiku 5.5, Haiku 4.5. All others (Opus 5.6, Fable 5.x, Mythos, Opus 4.7/4.6/4.5, Sonnet 4.6) are **Hosted on Anthropic** only (Global Standard only). Deployment name cannot be changed after creation.
+- **`anthropic-version`:** Anthropic's page uses `2026-10-21` in examples and accepts either `api-key` or `x-api-key` for key auth; Microsoft's page still shows `2023-06-01` with `x-api-key`. Use the SDK default unless a model rejects it.
+- **Not supported on Foundry (any hosting):** Admin API, advisor tool, Claude Managed Agents, Compliance API, Models API, Message Batches API, server-side `fallbacks`, signing in with Claude, `/v1/user_profiles`. **Not supported when Hosted on Azure** (400 by design): code execution, web search/fetch beyond `web_search_20250305` / `web_fetch_20250910`, Agent Skills, programmatic tool calling, Files API.
+- Context: 1M tokens on all listed models except Opus 4.5 and Haiku 4.5 (200k).
+- Data retention: "Covered Models" (including Opus 5.6 and Fable 5.x) require 30-day retention unless the organization qualifies to use them with zero data retention. A subscription with Legacy ZDR needs the Covered Model retention practices applied first (https://platform.claude.com/docs/en/manage-claude/microsoft-foundry-data-handling).
+- Foundry does not return Anthropic's `anthropic-ratelimit-*` headers; quotas are per subscription tier (see Microsoft's "Claude model quotas and rate limits" page, not fetched). Include `request-id` and `apim-request-id` when contacting support.
+- From Microsoft's deployment-types page (2026-12-14): "instant access (preview)" lets you call supported models by name without a deployment; SKU list and `DeveloperTier` (24-hour lifetime, fine-tune eval only) are unchanged. Microsoft docs moved from `.../azure/ai-foundry/...` to `.../azure/foundry/...`.
 
 ### Troubleshooting inference
 
@@ -217,5 +230,7 @@ This CCU model is **distinct from** the generic "Foundry Models from partners an
 - https://learn.microsoft.com/en-us/azure/ai-foundry/foundry-models/concepts/deployment-types
 - https://learn.microsoft.com/en-us/azure/ai-foundry/foundry-models/how-to/use-foundry-models-claude
 - https://platform.claude.com/docs/en/about-claude/pricing
+- https://platform.claude.com/docs/en/build-with-claude/claude-in-microsoft-foundry
 
 Fetched: 2026-08-05
+Re-verified 2026-12-25: https://platform.claude.com/docs/en/build-with-claude/claude-in-microsoft-foundry (by targeted search). 2026-12-14: https://learn.microsoft.com/en-us/azure/foundry/foundry-models/how-to/use-foundry-models-claude, .../concepts/deployment-types (subscription eligibility, SKU codes, CCU $0.01).

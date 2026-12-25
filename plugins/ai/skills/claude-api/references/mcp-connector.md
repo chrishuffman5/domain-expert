@@ -6,7 +6,15 @@ Read when wiring remote MCP servers into a Messages request. The protocol itself
 
 > Source: https://platform.claude.com/docs/en/agents-and-tools/mcp-connector
 
-Current beta header as of 2026-08-05: **`anthropic-beta: mcp-client-2025-11-20`**. The older `mcp-client-2025-04-04` is deprecated — see migration below.
+Send exactly one `mcp-client-*` beta header (as of 2026-12-25); combining `mcp-client-2026-11-21` with another returns 400.
+
+| Header | Pinned tool lists | Images from tools | Platforms |
+|---|---|---|---|
+| **`mcp-client-2026-11-21`** (latest) | yes | yes | all that carry the connector |
+| `mcp-client-2026-09-15` | yes | no | Claude API, Google Cloud (Anthropic managed) |
+| `mcp-client-2025-11-20` | no | no | all that carry the connector |
+
+`mcp-client-2025-04-04` is deprecated — see migration below. With `2026-09-15` or `2026-11-21` a response can start with an `mcp_tool_listing` block per server; pin that list so a server-side tool change does not break preserved thinking mid-conversation. With `2026-11-21`, `mcp_tool_result.content` can hold `image` blocks; keep sending the header on later turns that contain them. Opus 5.6 and Sonnet 5.6 reject some server names (empty, too long, or containing characters such as the colon in `localhost:8080`): use ASCII letters, digits, hyphens and underscores.
 
 Two components, both required:
 
@@ -15,7 +23,7 @@ Two components, both required:
 
 ```json
 {
-  "model": "claude-opus-5",
+  "model": "claude-opus-5-6",
   "max_tokens": 1000,
   "messages": [{"role": "user", "content": "What tools do you have available?"}],
   "mcp_servers": [
@@ -98,7 +106,7 @@ Two block types appear when Claude uses MCP tools — handle both; neither takes
 - **Auth is yours**: pass `authorization_token` in the server definition. The API does not run the OAuth flow or refresh tokens — you do. For testing, `npx @modelcontextprotocol/inspector` obtains a token via its Quick OAuth Flow.
 - **Tool calls only**: the server-side connector does not support MCP prompts or resources.
 - **Public HTTPS only**: the server must be exposed over Streamable HTTP or SSE. Local STDIO servers cannot connect.
-- **Availability**: Claude API, Claude Platform on AWS, and Microsoft Foundry (Hosted-on-Anthropic deployment). **Not** on Amazon Bedrock or Google Cloud.
+- **Availability**: Claude API, Claude Platform on AWS, Claude Models on Google Cloud (Anthropic managed), and Microsoft Foundry (beta). **Not** on Amazon Bedrock or Google Cloud (Google managed).
 - **Batches**: `mcp_servers` may be included in Message Batches requests, priced the same as regular Messages requests.
 - **Data retention**: the MCP connector is **not** covered by ZDR arrangements. Tool definitions and execution results are retained under Anthropic's standard retention policy — a decisive factor for regulated workloads.
 
@@ -141,3 +149,4 @@ After (current):
 - https://platform.claude.com/docs/en/agents-and-tools/tool-use/tool-search-tool
 
 Fetched: 2026-08-05
+Re-verified 2026-12-25: https://platform.claude.com/docs/en/agents-and-tools/mcp-connector.md

@@ -12,7 +12,7 @@ Read this when configuring an `Agent` beyond name/instructions/tools, when picki
 |---|---|
 | `name` | `str` — required |
 | `instructions` | `str \| Callable \| None = None` |
-| `prompt` | `Prompt \| DynamicPromptFunction \| None = None` — Responses API stored prompt |
+| `prompt` | `Prompt \| DynamicPromptFunction \| None = None` — saved prompt objects, unsupported since 2026-11-30 |
 | `handoff_description` | `str \| None = None` |
 | `handoffs` | `list[Agent \| Handoff] = []` |
 | `model` | `str \| Model \| None = None` |
@@ -46,7 +46,9 @@ Two built-in model implementations:
 - **`OpenAIResponsesModel`** — recommended; calls the Responses API; supports structured outputs, tool search, and the rest of the hosted-tool surface.
 - **`OpenAIChatCompletionsModel`** — Chat Completions, for broader provider compatibility.
 
-With no `model` set, agents default to **`"gpt-5.4-mini"`** with `reasoning.effort="none"` and `verbosity="low"` for lower latency. Override globally with the `OPENAI_DEFAULT_MODEL` env var, per-run with `RunConfig(model=...)`, or per-agent with `Agent.model`.
+With no `model` set, agents default to **`"gpt-5.6-luna"`** with `reasoning.effort="none"` and `verbosity="low"` (Python 0.20+ and JS 0.25) for cost-sensitive, high-volume work. Override globally with the `OPENAI_DEFAULT_MODEL` env var (docs example `gpt-6.2-sol`), per-run with `RunConfig(model=...)`, or per-agent with `Agent.model`.
+
+For GPT-6.2 Sol the SDK defaults to low text verbosity and lets the API choose reasoning effort (set `Reasoning(effort="low")` to pin it). GPT-5.6 extras on the Responses path: reasoning `mode`, effort `"max"`, `context="all_turns"` (needs `previous_response_id`, a server conversation, or resent reasoning items); `mode`/`context` are Responses-only. `OpenAIHostedMultiAgentModel` (experimental, GPT-5.6 root model) is documented in Python. JS can run Responses over WebSocket (`setOpenAIResponsesTransport('websocket')`) and `OpenAIProvider.openAIClient` needs `openai` 7.2+.
 
 `ModelSettings` common fields: `temperature`, `parallel_tool_calls`, `top_logprobs`, `include_usage`.
 
@@ -89,7 +91,7 @@ Troubleshooting, in the order these actually occur:
 |---|---|---|
 | `name` | yes | short human-readable identifier |
 | `instructions` | yes | string or `(runContext, agent) => string \| Promise<string>` |
-| `prompt` | no | Responses stored-prompt config; static object or callback |
+| `prompt` | no | saved-prompt config, unsupported by OpenAI since 2026-11-30 |
 | `handoffDescription` | no | used when offered as a handoff tool |
 | `handoffs` | no | specialist agents / `Handoff` objects |
 | `model` | no | model name or custom `Model` implementation |
@@ -148,3 +150,5 @@ Python's equivalent is the `hooks: AgentHooks` field on `Agent`; the corpus did 
 - https://raw.githubusercontent.com/openai/openai-agents-js/main/docs/src/content/docs/guides/agents.mdx
 
 Fetched: 2026-08-05
+Re-verified 2026-12-14: https://openai.github.io/openai-agents-python/models/, https://raw.githubusercontent.com/openai/openai-agents-js/main/docs/src/content/docs/guides/models.mdx, https://raw.githubusercontent.com/openai/openai-agents-js/main/docs/src/content/docs/guides/agents.mdx
+Re-verified 2026-12-25: https://github.com/openai/openai-agents-python (v0.30.0), https://github.com/openai/openai-agents-js (@openai/agents 0.25.0)

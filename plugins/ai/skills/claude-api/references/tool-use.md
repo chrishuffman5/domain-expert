@@ -33,7 +33,7 @@ Request 1 carries `tools` and `tool_choice`:
 
 ```json
 {
-  "model": "claude-opus-5",
+  "model": "claude-opus-5-6",
   "max_tokens": 1024,
   "tools": [ /* tool defs */ ],
   "tool_choice": {"type": "auto", "disable_parallel_tool_use": true},
@@ -72,6 +72,10 @@ The SDKs ship a **Tool Runner** helper that executes your tools and returns resu
 | `{"type":"tool","name":"..."}` | Force a specific tool |
 | `{"type":"none"}` | No tool calls |
 
+**Forced tool use is rejected on newer models.** `{"type":"any"}` and `{"type":"tool",...}` return **400** on Fable 5.2, Mythos 5.2, Fable 5.1, Mythos 5.1, **Opus 5.6, Opus 5.5, Sonnet 5.6 and Sonnet 5.5** (also under manual extended thinking everywhere). Use `auto` plus `strict: true` tools, or structured outputs, and steer with the prompt. `auto` and `none` always work. Where forcing is accepted (e.g. Opus 5, Haiku 5.5 with adaptive thinking) the response starts with the tool call and has no thinking block. Changing `tool_choice` between requests invalidates cached message blocks.
+
+**Async tools** (Messages API, 2026-12-09 release notes): answer a slow tool call with a `tool_result` whose `status` is `"running"` and send the real result later; declare the `wait_20261101` tool in `tools`. Check `capabilities.async_tools.supported` in the Models API (400 when unsupported, or with HIPAA readiness).
+
 `disable_parallel_tool_use: true` restricts Claude to at most one tool call per turn. Note that `any`/`tool` raise the tool-use system-prompt overhead (see `models-and-pricing.md`).
 
 Steer frequency through the system prompt, not the schema: "Use the tools to investigate before responding" nudges calls up; "Use your judgment about whether to call a tool" keeps them conservative.
@@ -93,7 +97,7 @@ Two variants:
 | Regex | `tool_search_tool_regex_20251119` | Python `re.search()` patterns, case-insensitive (`"get_.*_data"`) | 200-char pattern |
 | BM25 | `tool_search_tool_bm25_20251119` | Natural-language queries | 500-char query |
 
-Model compatibility (both variants): Fable 5, Mythos 5, Opus 5, Opus 4.8, Opus 4.7, Opus 4.6, Sonnet 4.6, Opus 4.5 (`claude-opus-4-5-20251101`), Sonnet 4.5 (`claude-sonnet-4-5-20250929`), Haiku 4.5 (`claude-haiku-4-5-20251001`). Opus 4.1 and earlier do **not** support it. Generally available on the Claude API. On Amazon Bedrock, server-side tool search works only via **InvokeModel**, not Converse; on Claude Platform on AWS it behaves exactly like the Claude API.
+Model compatibility (both variants): Claude 4.5 and later models. Opus 4.1 and earlier do **not** support it. Generally available on the Claude API, Claude Platform on AWS, Amazon Bedrock, Google Cloud (both kinds) and Microsoft Foundry. On Amazon Bedrock, server-side tool search works only via **InvokeModel**, not Converse; on Claude Platform on AWS it behaves exactly like the Claude API.
 
 ### How it works
 
@@ -105,7 +109,7 @@ Model compatibility (both variants): Fable 5, Mythos 5, Opus 5, Opus 4.8, Opus 4
 
 ```json
 {
-  "model": "claude-opus-5",
+  "model": "claude-opus-5-6",
   "max_tokens": 2048,
   "messages": [{"role": "user", "content": "What is the weather in San Francisco?"}],
   "tools": [
@@ -148,7 +152,7 @@ Never return a `tool_result` for the search's `srvtoolu_...` ID — the API reje
 
 Tool-result-level errors arrive with HTTP 200: `error_code` in `invalid_tool_input`, `unavailable`, `too_many_requests`, `execution_time_exceeded`. HTTP 400s: all tools deferred, or `tool_reference` naming a tool absent from `tools`.
 
-Limits: max 10,000 deferred tools per request; up to 5 matches returned per search by default.
+Limits: max 10,000 deferred tools per request; up to 5 matches returned per search by default (Claude can set `limit` from 1 to 10,000).
 
 Billing: tool search is not metered as a server tool (no `usage.server_tool_use` entry); the definitions it loads count as ordinary input tokens.
 
@@ -167,5 +171,8 @@ Every referenced tool still needs a full definition in the top-level `tools` arr
 - https://platform.claude.com/docs/en/agents-and-tools/tool-use/overview
 - https://platform.claude.com/docs/en/agents-and-tools/tool-use/tool-search-tool
 - https://platform.claude.com/docs/en/about-claude/pricing
+- https://platform.claude.com/docs/en/agents-and-tools/tool-use/define-tools
+- https://platform.claude.com/docs/en/release-notes/overview
 
 Fetched: 2026-08-05
+Re-verified 2026-12-25: https://platform.claude.com/docs/en/agents-and-tools/tool-use/tool-search-tool.md, https://platform.claude.com/docs/en/agents-and-tools/tool-use/define-tools.md, https://platform.claude.com/docs/en/release-notes/overview.md, https://platform.claude.com/docs/en/about-claude/models/overview.md

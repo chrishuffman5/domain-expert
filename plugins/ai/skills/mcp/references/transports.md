@@ -1,6 +1,6 @@
 # MCP Transports — stdio and Streamable HTTP
 
-Read this when choosing a transport, debugging session or SSE behavior, implementing resumption, or supporting pre-2025 servers. Baseline revision: **2025-11-25**.
+Read this when choosing a transport, debugging session or SSE behavior, implementing resumption, or supporting pre-2025 servers. Baseline revision: **2025-11-25** (handshake era; sessions, GET stream, `Last-Event-ID` resumption below are all REMOVED in `2026-07-28`, the current revision - see `versions/2026-07-28.md` and SKILL.md "2026-07-28 Streamable HTTP differences". stdio rules below still apply).
 
 ## Common rules
 
@@ -130,3 +130,4 @@ Server -> Client: ... SSE messages ...
 - https://modelcontextprotocol.io/specification/2025-11-25/basic/transports
 
 Fetched: 2026-08-05
+Re-verified 2026-12-14: https://modelcontextprotocol.io/specification/2026-07-28/basic/transports/streamable-http.md

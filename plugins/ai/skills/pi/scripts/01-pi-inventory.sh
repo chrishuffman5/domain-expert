@@ -41,6 +41,7 @@ hdr "Global config ($AGENT_DIR)"
 have "$AGENT_DIR/settings.json"
 have "$AGENT_DIR/models.json"
 have "$AGENT_DIR/trust.json"
+have "$AGENT_DIR/mcp.json"
 have "$AGENT_DIR/AGENTS.md"
 have "$AGENT_DIR/SYSTEM.md"
 have "$AGENT_DIR/APPEND_SYSTEM.md"
@@ -60,6 +61,7 @@ count_dir "$HOME/.agents/skills" '*' 'entries'
 
 hdr "Project config (.pi/ — loaded only if the project is trusted)"
 have ".pi/settings.json"
+have ".pi/mcp.json"
 have ".pi/SYSTEM.md"
 have ".pi/APPEND_SYSTEM.md"
 count_dir ".pi/extensions" '*' 'entries'
@@ -106,7 +108,7 @@ fi
 
 hdr "pi environment variables set (names only)"
 for v in PI_CODING_AGENT_DIR PI_CODING_AGENT_SESSION_DIR PI_PACKAGE_DIR PI_OFFLINE \
-         PI_SKIP_VERSION_CHECK PI_TELEMETRY PI_CACHE_RETENTION PI_SHARE_VIEWER_URL \
+         PI_SKIP_VERSION_CHECK PI_CACHE_RETENTION PI_SHARE_VIEWER_URL \
          PI_HARDWARE_CURSOR PI_CODING_AGENT VISUAL EDITOR HTTP_PROXY HTTPS_PROXY; do
   eval "val=\${$v:-}"
   [ -n "$val" ] && printf '  set: %s\n' "$v"
@@ -143,4 +145,4 @@ printf '\n'
 # - https://pi.dev/docs/latest/usage
 # - https://pi.dev/docs/latest/security
 #
-# Fetched: 2026-08-05
+# Fetched: 2026-08-05; paths re-checked 2026-12-25

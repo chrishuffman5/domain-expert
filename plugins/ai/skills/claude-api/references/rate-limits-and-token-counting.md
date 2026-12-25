@@ -27,7 +27,7 @@ Only **uncached** input counts toward ITPM on most models:
 
 - `input_tokens` (after the last breakpoint) → counts
 - `cache_creation_input_tokens` → counts
-- `cache_read_input_tokens` → does **not** count. Exception: **Claude Haiku 3.5** does count cache reads.
+- `cache_read_input_tokens` → does **not** count.
 
 A 2,000,000 ITPM limit with an 80% hit rate effectively processes ~10,000,000 input tokens/minute (2M counted uncached + 8M free cached).
 
@@ -37,47 +37,27 @@ OTPM is evaluated in real time against tokens actually generated — `max_tokens
 
 > Source: https://platform.claude.com/docs/en/api/rate-limits
 
-**Start tier**
+Columns are RPM / ITPM / OTPM.
 
-| Model | RPM | ITPM | OTPM |
+| Model | Start | Build | Scale |
 |---|---|---|---|
-| Claude Fable 5 | 1,000 | 500,000 | 100,000 |
-| Claude Opus 5 | 1,000 | 2,000,000 | 400,000 |
-| Claude Opus 4.x* | 1,000 | 2,000,000 | 400,000 |
-| Claude Sonnet 5 | 1,000 | 2,000,000 | 400,000 |
-| Claude Sonnet 4.x** | 1,000 | 2,000,000 | 400,000 |
-| Claude Haiku 4.5 | 1,000 | 2,000,000 | 400,000 |
-| Claude Haiku 3.5† | 1,000 | 100,000 | 20,000 |
+| Claude Fable 5.2 | 4,000 / 500k / 100k | 10,000 / 1.5M / 300k | 13,000 / 4M / 800k |
+| Claude Fable 5.1 and Fable 5 (combined)* | 4,000 / 500k / 100k | 10,000 / 1.5M / 300k | 13,000 / 4M / 800k |
+| Claude Opus 5.6 and 5.5 (combined) | 4,000 / 2M / 400k | 10,000 / 5M / 1M | 13,000 / 10M / 2M |
+| Claude Opus 5 | 1,000 / 2M / 400k | 5,000 / 5M / 1M | 10,000 / 10M / 2M |
+| Claude Opus 4.x** | 1,000 / 2M / 400k | 5,000 / 5M / 1M | 10,000 / 10M / 2M |
+| Claude Sonnet 5.6 and 5.5 (combined) | 4,000 / 2M / 400k | 10,000 / 5M / 1M | 13,000 / 10M / 2M |
+| Claude Sonnet 5 | 1,000 / 2M / 400k | 5,000 / 5M / 1M | 10,000 / 10M / 2M |
+| Claude Sonnet 4.6 | 1,000 / 2M / 400k | 5,000 / 5M / 1M | 10,000 / 10M / 2M |
+| Claude Haiku 5.5 | 4,000 / 2M / 400k | 10,000 / 5M / 1M | 13,000 / 10M / 2M |
+| Claude Haiku 4.5 | 1,000 / 2M / 400k | 5,000 / 5M / 1M | 10,000 / 10M / 2M |
 
-**Build tier**
+\* Fable 5.1 and Fable 5 share one bucket; **Fable 5.2 has its own separate limit**. Mythos 5.2, 5.1 and 5 share a separate combined limit.
+\*\* Opus 4.x is a **combined** bucket across Opus 4.8/4.7/4.6/4.5 (Opus 4.5 is deprecated); Opus 5.6/5.5 share one bucket and Opus 5 has its own.
 
-| Model | RPM | ITPM | OTPM |
-|---|---|---|---|
-| Claude Fable 5 | 2,000 | 1,500,000 | 300,000 |
-| Claude Opus 5 | 5,000 | 5,000,000 | 1,000,000 |
-| Claude Opus 4.x* | 5,000 | 5,000,000 | 1,000,000 |
-| Claude Sonnet 5 | 5,000 | 5,000,000 | 1,000,000 |
-| Claude Sonnet 4.x** | 5,000 | 5,000,000 | 1,000,000 |
-| Claude Haiku 4.5 | 5,000 | 5,000,000 | 1,000,000 |
-| Claude Haiku 3.5† | 2,000 | 200,000 | 40,000 |
+Fable's ITPM/OTPM stay markedly lower than Opus/Sonnet at every tier — plan Fable throughput separately. Claude 5.5 and 5.6 models get 4,000 RPM at Start (vs 1,000 for their 5/4.x predecessors). The page no longer lists Haiku 3.5 (retired).
 
-**Scale tier**
-
-| Model | RPM | ITPM | OTPM |
-|---|---|---|---|
-| Claude Fable 5 | 4,000 | 4,000,000 | 800,000 |
-| Claude Opus 5 | 10,000 | 10,000,000 | 2,000,000 |
-| Claude Opus 4.x* | 10,000 | 10,000,000 | 2,000,000 |
-| Claude Sonnet 5 | 10,000 | 10,000,000 | 2,000,000 |
-| Claude Sonnet 4.x** | 10,000 | 10,000,000 | 2,000,000 |
-| Claude Haiku 4.5 | 10,000 | 10,000,000 | 2,000,000 |
-| Claude Haiku 3.5† | 4,000 | 400,000 | 80,000 |
-
-\* Opus 4.x is a **combined** bucket across Opus 4.8/4.7/4.6/4.5; Opus 5 has its own.
-\*\* Sonnet 4.x is a combined bucket across Sonnet 4.6/4.5; Sonnet 5 has its own.
-† Haiku 3.5 counts `cache_read_input_tokens` toward ITPM, unlike every other model.
-
-Note Fable 5's markedly lower ITPM at every tier — plan Fable 5 throughput separately rather than assuming parity with Opus 5.
+**Ramp limits** (new): a separate cap on how fast per-model token usage can grow; a sharp burst can 429 even under ITPM/OTPM. `error.details.error_code` is `ramp_limit_exceeded` (vs `enforced_spend_limit_reached` for the monthly cap, which has no `retry-after`). Hold traffic steady and raise by at most one step per minute; batches are exempt. **Fast mode** has dedicated rate limits and ramp limits (separate from standard speed; Opus 5.6 and 5.5 share one where both offer it), returning `anthropic-fast-*` headers.
 
 Custom tier limits above Scale are negotiated with sales.
 
@@ -111,20 +91,20 @@ Create endpoints (agents/sessions/environments) 300 req/min; read endpoints (ret
 
 > Source: https://platform.claude.com/docs/en/api/rate-limits
 
-Set lower per-Workspace spend and rate limits to protect shared org capacity; unused Workspace capacity remains available to other Workspaces. You cannot set limits on the default Workspace, and org-wide limits always apply even when Workspace limits sum to more.
+Set lower per-Workspace spend and rate limits to protect shared org capacity; unused Workspace capacity remains available to other Workspaces. Org-wide limits always apply even when Workspace limits sum to more.
 
-Request increases via **Request rate limit increase** on the Limits page in the Claude Console. That path is not available for Claude Platform on AWS — contact your account representative instead.
+Request increases via **Request tier increase** on the Rate limits page in the Claude Console (**Request higher limits** on Claude Platform on AWS and Google Cloud Anthropic-managed). Spend-cap breach returns HTTP 429 with `error_code: enforced_spend_limit_reached` and no `retry-after`; a self-set spend limit returns HTTP 400.
 
 ## Token counting endpoint
 
 > Source: https://platform.claude.com/docs/en/build-with-claude/token-counting
 
-`POST /v1/messages/count_tokens` accepts the same structured inputs as Messages (system, tools, images, PDFs, thinking blocks) and returns only the input estimate. It is **free** and does not consume Messages rate limit — it has its own RPM pool: Start 2,000/min, Build 4,000/min, Scale 8,000/min.
+`POST /v1/messages/count_tokens` accepts the same structured inputs as Messages (system, tools, images, PDFs, thinking blocks) and returns only the input estimate. It is **free** and does not consume Messages rate limit — it has its own RPM pool: Start 5,000/min, Build 10,000/min, Scale 20,000/min.
 
 ```bash
 curl https://api.anthropic.com/v1/messages/count_tokens \
   -H "x-api-key: $ANTHROPIC_API_KEY" -H "anthropic-version: 2023-06-01" -H "content-type: application/json" \
-  -d '{"model":"claude-opus-5","system":"You are a scientist","messages":[{"role":"user","content":"Hello, Claude"}]}'
+  -d '{"model":"claude-opus-5-6","system":"You are a scientist","messages":[{"role":"user","content":"Hello, Claude"}]}'
 ```
 
 Response: `{"input_tokens": 14}`.
@@ -135,7 +115,7 @@ Caveats that make the number differ from your bill:
 - Server-tool token counts reflect only the first sampling call.
 - Thinking blocks from **previous** assistant turns are ignored; current-turn thinking counts.
 - Caching logic is not applied — `cache_control` blocks are accepted but ignored, since caching only happens during actual message creation.
-- Fable 5 and Mythos 5 use the post-Opus-4.7 tokenizer (~30% more tokens for the same text). Recount against the target model; never reuse counts across that boundary.
+- Claude 4.7+ models (all Fable/Mythos/Opus 5.x, Sonnet 5.x, Haiku 5.5) use the newer tokenizer (~30% more tokens for the same text than Sonnet 4.6 and earlier). Recount against the target model; never reuse counts across that boundary.
 
 ## Sources
 
@@ -143,3 +123,4 @@ Caveats that make the number differ from your bill:
 - https://platform.claude.com/docs/en/build-with-claude/token-counting
 
 Fetched: 2026-08-05
+Re-verified 2026-12-25: https://platform.claude.com/docs/en/api/rate-limits.md, https://platform.claude.com/docs/en/build-with-claude/token-counting.md (rate limits)

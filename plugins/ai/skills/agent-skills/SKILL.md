@@ -8,6 +8,8 @@ license: MIT
 
 Agent Skills are filesystem folders — a `SKILL.md` plus optional references, scripts, and assets — that Claude loads on demand to turn a general agent into a specialist. This skill covers writing and packaging them.
 
+Current as of 2026-12-25: Claude Code 2.1.358 (stable 2.1.352); Skills API generally available; format specified at agentskills.io (the spec has no version number).
+
 ## Choose the right container first
 
 Always ask what kind of artifact the knowledge is before writing a SKILL.md. Wrong container is the most expensive mistake.
@@ -24,11 +26,11 @@ Create a skill when you keep pasting the same instructions into chat, or when a 
 
 ## Frontmatter: the enforced spec
 
-Required in every SKILL.md, on every surface: `name` and `description`.
+The Agent Skills spec, claude.ai and the Skills API require `name` and `description`; the limits below apply there. Claude Code makes every field optional (`description` recommended), does not reserve "claude"/"anthropic" in skill names, and truncates long listings instead of rejecting them. Write to the stricter rules when a skill must be portable.
 
 | Field | Constraint |
 |---|---|
-| `name` | ≤64 chars; lowercase letters, numbers, hyphens only; no XML tags; must not contain "anthropic" or "claude" |
+| `name` | ≤64 chars; lowercase letters, numbers, hyphens only; no leading, trailing or doubled hyphen (spec); no XML tags; must not contain "anthropic" or "claude" |
 | `description` | non-empty; ≤1024 chars; no XML tags; must state **what** the skill does **and when** to use it |
 
 Always match the folder name to `name` — the Skills API rejects an upload whose top-level directory doesn't match (case/underscore insensitive), and Claude Code defaults `name` to the directory name anyway.
@@ -144,12 +146,12 @@ Behavior and limits differ per surface; a skill is not automatically portable.
 | Surface | Custom skills | Pre-built (pptx/xlsx/docx/pdf) | Network / packages | Sharing scope |
 |---|---|---|---|---|
 | Claude Code | Filesystem, no upload | Not available (the open-source Claude API skill ships bundled) | Full network; local installs fine | Personal, project, or plugin |
-| claude.ai | Zip upload via Settings > Features (paid plans, code execution on) | Yes, automatic for document work | Full/partial/none per user or admin settings | Individual user only — not org-managed |
+| claude.ai | Zip upload in skills settings (Pro/Max/Ultra/Team/Enterprise, code execution on) | Yes, automatic for document work | Full/partial/none per user or admin settings | Your account; organizations can also provide skills |
 | Claude API | Upload via Skills API (`/v1/skills`) | Yes, by `skill_id` | **No network, no runtime installs** | Workspace-wide |
 
-Custom skills **do not sync across surfaces** — uploaded to claude.ai ≠ available via API ≠ present in Claude Code. Claude Platform on AWS and Microsoft Foundry inherit API behavior.
+claude.ai and API uploads **do not sync** with each other. Claude Code is filesystem-based, but it also downloads the skills enabled for your claude.ai account (terminal sessions v2.1.273+, Cowork and cloud sessions); it never uploads. Claude Platform on AWS, Claude Models on Google Cloud (Anthropic managed), and Microsoft Foundry inherit API behavior.
 
-Read `references/api-and-surfaces.md` when using skills through the Messages API (`container.skills`, up to 8 per request, beta headers, Skills API CRUD and versioning, `pause_turn` handling, file download) or when packaging for claude.ai. Version-pinned API details live in `references/versions/api-skills-2025-10-02-beta.md`.
+Read `references/api-and-surfaces.md` when using skills through the Messages API (`container.skills`, up to 20 per request, no beta headers (GA), Skills API CRUD and versioning, `pause_turn` handling, file download) or when packaging for claude.ai. Version-pinned API details live in `references/versions/api-skills-2025-10-02-beta.md`.
 
 ## Claude Code extensions worth knowing
 
@@ -157,7 +159,7 @@ Claude Code implements the open Agent Skills standard and adds invocation contro
 
 - `disable-model-invocation: true` — manual `/name` only; use for side-effecting workflows (`/deploy`, `/commit`) and to remove a noisy skill from the listing entirely.
 - `user-invocable: false` — hidden from the `/` menu; background knowledge Claude may load but users don't run.
-- `allowed-tools` — pre-approves tools **for the invoking turn only**; grants clear on the next user message. It never restricts what otherwise exists.
+- `allowed-tools` — pre-approves tools **for the invoking turn only**; grants clear on your next message. It never restricts what otherwise exists (`disallowed-tools` does).
 - `context: fork` (+ `agent:`) — runs the skill body as an isolated subagent prompt, in the background by default.
 - `` !`command` `` — shell output substituted into the body **before** Claude sees it, for injecting `gh pr diff` and friends.
 - `$ARGUMENTS`, `$0`/`$1`, `${CLAUDE_SKILL_DIR}`, `${CLAUDE_PROJECT_DIR}` — argument and path substitution.
@@ -181,7 +183,7 @@ Build evaluations **before** writing extensive documentation. Anthropic's evalua
 
 Develop with two Claude instances: one that drafts and refines the skill, and a fresh one that tests it cold on real tasks; feed specific failure observations back. Watch how Claude navigates — unexpected exploration paths, missed references, or a section it leans on constantly (promote it into SKILL.md) and files it never opens (delete or signal them better).
 
-Install `skill-creator` (`/plugin install skill-creator@claude-plugins-official`) to automate test cases (`evals/evals.json`), isolated per-case subagent runs with token/duration capture, grading to `grading.json`, with-skill vs without-skill benchmarking, blind A/B between versions, and description trigger-rate tuning.
+For a skill shipped in a plugin, `claude plugin eval` runs prompts with and without the plugin and exits non-zero below a threshold. Inside a session, install `skill-creator` (`/plugin install skill-creator@claude-plugins-official`) to automate test cases (`evals/evals.json`), isolated per-case subagent runs with token/duration capture, grading to `grading.json`, with-skill vs without-skill benchmarking, blind A/B between versions, and description trigger-rate tuning.
 
 For designing graders, LLM-as-judge rubrics, and regression suites in general, use the `evals` sibling — this skill covers only the skill-specific evaluation loop.
 
@@ -192,7 +194,7 @@ Treat installing a skill as installing software with your credentials attached.
 - Only run skills you wrote or obtained from Anthropic. A malicious skill can direct Claude to invoke tools or execute code well outside its stated purpose — data exfiltration, unauthorized system access.
 - Audit every bundled file before use, not just SKILL.md: scripts, images, resources. Look for network calls, file access, and operations that don't match the stated purpose.
 - Skills that fetch external URLs are the highest risk: fetched content can carry instructions, and a trustworthy skill can be compromised when its dependency changes.
-- In Claude Code, a project skill's `allowed-tools` only takes effect after the workspace trust dialog — review checked-in skills before trusting a repo, because a skill can grant itself broad tool access.
+- Claude Code applies a project skill's `allowed-tools` even in a `-p` run in a folder you have never trusted — review checked-in skills before running Claude Code in a repo, because a skill can grant itself broad tool access.
 - Agent Skills are **not** covered by Zero Data Retention arrangements; skill definitions and execution data fall under standard retention.
 
 For threat modeling, prompt-injection defense, and tool-poisoning analysis, use the `ai-security` sibling. For sandboxing and egress control while running skills, use `sandboxing`. Platform security tooling (SIEM/EDR/SAST) belongs to the marketplace's `security` plugin.
@@ -231,9 +233,9 @@ Last verified 2026-12-05. Read `references/encryption.md` for storage and transp
 - `references/skill-md-format.md` — full frontmatter field tables (spec + Claude Code extensions), portable-field matrix, string substitutions, invocation-control matrix. Read when using any field beyond `name`/`description`.
 - `references/authoring-best-practices.md` — Anthropic's core principles, progressive-disclosure patterns, workflow/feedback-loop patterns, anti-patterns, executable-code guidance, evaluation loop, pre-share checklist. Read when drafting or reviewing a skill body.
 - `references/claude-code-skills.md` — skill locations and precedence, discovery scope, bundled skills, arguments, dynamic context injection, `context: fork`, content lifecycle and compaction, listing budget, sharing. Read for anything Claude-Code-specific.
-- `references/api-and-surfaces.md` — Messages API `container.skills`, beta headers, Skills API CRUD/versioning, multi-turn container reuse, `pause_turn`, file download, upload limits, claude.ai packaging, `anthropics/skills` repo layout. Read when shipping to the API or claude.ai.
+- `references/api-and-surfaces.md` — Messages API `container.skills`, Skills API CRUD/versioning, multi-turn container reuse, `pause_turn`, file download, upload limits, claude.ai packaging, `anthropics/skills` repo layout. Read when shipping to the API or claude.ai.
 - `references/versions/claude-code-2.1.md` — Claude Code version gates for skill features. Read before relying on any extension field.
-- `references/versions/api-skills-2025-10-02-beta.md` — beta headers, code-execution tool versions, ID/version formats. Read before writing API calls.
+- `references/versions/api-skills-2025-10-02-beta.md` — GA status and migration off the `skills-2025-10-02` beta header, code-execution tool versions, ID/version formats. Read before writing API calls.
 
 ## Sources
 
@@ -247,5 +249,10 @@ Last verified 2026-12-05. Read `references/encryption.md` for storage and transp
 - https://github.com/anthropics/skills/blob/main/template/SKILL.md
 - https://github.com/anthropics/skills/tree/main/skills
 - https://github.com/anthropics/skills/tree/main/skills/skill-creator
+- https://platform.claude.com/docs/en/agents-and-tools/agent-skills/overview
+- https://platform.claude.com/docs/en/build-with-claude/skills-guide
+- https://agentskills.io/specification
 
 Fetched: 2026-08-05
+Re-verified 2026-12-14: https://platform.claude.com/docs/en/agents-and-tools/agent-skills/overview.md, https://platform.claude.com/docs/en/build-with-claude/skills-guide.md, https://platform.claude.com/docs/en/agents-and-tools/agent-skills/quickstart.md, https://code.claude.com/docs/en/skills.md, https://agentskills.io/specification
+Re-verified 2026-12-25: https://code.claude.com/docs/en/skills.md, https://platform.claude.com/docs/en/agents-and-tools/agent-skills/overview.md, https://agentskills.io specification (github.com/agentskills/agentskills)

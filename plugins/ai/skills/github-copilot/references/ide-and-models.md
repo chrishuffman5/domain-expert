@@ -8,7 +8,7 @@ Read when configuring Copilot inside an editor, when a chat/agent feature is mis
 
 | Surface | Purpose | Access |
 |---|---|---|
-| Agents Window | Agent-first orchestration across projects | "Open in Agents" in the title bar, or `code --agents` |
+| Agents Window | Agent-first orchestration across projects | "Open in Agents" in the title bar, or Command Palette **Chat: Open Agents window** or `code --agents` |
 | Chat View | Code-focused sidebar assistance | Chat icon in the title bar, or `Ctrl+Alt+I` |
 | Inline Chat | Quick in-place edits | `Ctrl+I` |
 | Quick Chat | Lightweight top panel | `Ctrl+Shift+Alt+L` |
@@ -39,6 +39,12 @@ Custom agents (formerly "chat modes") adopt personas tailored to roles — secur
 - **Files**: `.agent.md` at workspace level (`.github/agents`) or user-profile level (`~/.copilot/agents`). Field reference in `customization-files.md`.
 - **Tool control**: restrict tools per agent — a planning agent given only read-only tools cannot make accidental changes.
 
+## Local harness retirement
+
+> Source: https://github.blog/changelog/2026-11-16-vs-code-retires-the-local-harness-in-february-2027/
+
+VS Code 1.146 deprecates the **Local harness**; it is removed in **February 2027**. The **Copilot harness** (default for new sessions since VS Code 1.143; built on the Copilot SDK, shared with Copilot CLI and the Copilot app) replaces it. Switch via **Session Target → Copilot**. Customizations are not all auto-converted; the temporary enterprise setting `vscode.temporaryDefaultToLocalHarness` is removed with the Local harness.
+
 ## VS Code `settings.json` keys
 
 > Source: https://code.visualstudio.com/docs/copilot/reference/copilot-settings
@@ -63,25 +69,26 @@ Custom agents (formerly "chat modes") adopt personas tailored to roles — secur
 
 | Key | Default | Effect |
 |---|---|---|
-| `chat.instructionsFilesLocations` | includes `.github/instructions` and `~/.claude/rules` | Directories searched for instruction files |
-| `chat.promptFilesLocations` | `{ ".github/prompts": true }` | Locations for reusable prompt files |
-| `chat.useAgentsMdFile` | `true` | Enable `AGENTS.md` as chat context |
+| `chat.instructionsFilesLocations` | `.github/instructions`, `.claude/rules`, `~/.copilot/instructions`, `~/.claude/rules` | Extra instruction directories (not inherited by other clients; prefer native harness locations) |
+| `chat.promptFilesLocations` | `{ ".github/prompts": true }` | **Deprecated** (Local harness only; use prompt-file migration to skills) |
+| `chat.useAgentsMdFile` | `true` | Attach workspace-root `AGENTS.md` (Local harness sessions only) |
 | `chat.useClaudeMdFile` | `true` | Enable `CLAUDE.md` as custom instructions |
 
 **MCP**
 
 | Key | Default | Effect |
 |---|---|---|
-| `chat.mcp.access` | — | Manage which MCP servers may be used in VS Code |
+| `chat.mcp.access` | `true` | Manage which MCP servers may be used in VS Code |
 | `chat.mcp.discovery.enabled` | `false` | Auto-discover MCP configs |
-| `chat.mcp.autoStart` | `"newAndOutdated"` | Auto-start MCP servers on config changes |
+| `chat.mcp.autostart` | `"newAndOutdated"` | (Experimental) MCP servers VS Code starts on chat submit |
 
 **Agent customization**
 
 | Key | Default | Effect |
 |---|---|---|
-| `chat.agentFilesLocations` | `{ ".github/agents": true }` | Where custom agents are found |
-| `chat.agentSkillsLocations` | — | Search locations for agent skills across multiple directories |
+| `chat.agentFilesLocations` | `.github/agents`, `.claude/agents`, `~/.copilot/agents` | Where custom agents are found |
+| `chat.agentSkillsLocations` | `.agents/skills`, `.github/skills`, `.claude/skills` (+ `~/` equivalents) | **Deprecated**; move skills to native harness locations |
+| `chat.useAgentSkills` | `true` | Enable agent skills |
 
 Debug order for "my instructions/agent/prompt file isn't picked up": confirm the file is under a directory listed in the corresponding `*Locations` setting, then confirm the frontmatter is valid (`applyTo` for instruction files, `description` for agents), then check whether an org/enterprise policy disabled the feature.
 
@@ -99,17 +106,21 @@ When a user asks "is feature X available in my IDE," the answer is a two-step lo
 
 > Source: https://docs.github.com/en/copilot/reference/ai-models/supported-models
 
-Catalog as of 2026-08-05, by provider:
+Catalog as of 2026-12-25 (all listed GA), by provider:
 
-- **OpenAI** — GPT-5 mini, GPT-5.3-Codex, GPT-5.4, GPT-5.4 mini, GPT-5.4 nano, GPT-5.5, GPT-5.6 Luna/Sol/Terra
-- **Anthropic** — Claude Fable 5, Claude Haiku 4.5, Claude Opus 4.5–4.8, Claude Opus 5, Claude Sonnet 4.5–5
-- **Google** — Gemini 3.1 Pro (preview), Gemini 3.5–3.6 Flash
-- **Microsoft** — MAI-Code-1-Flash
-- **Other** — Raptor mini (fine-tuned GPT-5 mini), Kimi K2.7 Code (Moonshot AI), Grok 4.5 (xAI)
+- **OpenAI** — GPT-5.3-Codex (long-term-support fallback model), GPT-5.4 nano, GPT-5.6 Luna/Sol, GPT-6 Astra/Luna/Sol, GPT-6.1 Sol/Terra, GPT-6.2 Astra/Sol, GPT-6.3 Astra
+- **Anthropic** — Claude Opus 5.6, Sonnet 5.6 (newest); Fable 5.1, 5.2; Haiku 5.5; Opus 5.5; Sonnet 5, 5.5; older, restricted to some individual plans: Haiku 4.5, Opus 4.8, Sonnet 4.6
+- **Google** — Gemini Helium, Gemini 4 Carbon/Hydrogen/Neon
+- **Microsoft** — MAI Code 2, MAI Code 2 Flash
+- **Other** — Kimi K3.1 Pro (Moonshot AI), Grok 4.5/4.7 (xAI)
+
+**Retirements**: 2026-12-18 Kimi K3, MAI-Code-1.1-Flash. 2026-12-14 Claude Fable 5, Haiku 4.5 (still on Pro/Pro+ per the plan table), Gemini 3.8 Flash, Gemini 4 Argon, Grok 4.6. 2026-11-30 Opus 4.8 fast. 2026-11-16 Opus 4.8 (still on Pro+ per the plan table), Opus 5, GPT-5.6 Terra. 2026-10-19 GPT-5.5, 5.4, 5.4 mini, 5 mini, Gemini 3.7 Flash. Per-token prices: https://docs.github.com/en/copilot/reference/copilot-billing/models-and-pricing.
+
+**Data retention**: with Claude Fable 5.1, Fable 5.2 or Opus 5.6, Anthropic retains prompts and outputs by default for safety classifiers. Eligible Business/Enterprise customers may be approved for zero data retention.
 
 Extended capabilities: select models support a **1 million token context window** — "available in Visual Studio Code and Copilot CLI only" — and **configurable reasoning levels**, which work across VS Code, the CLI, and the cloud agent.
 
-Product availability: Copilot Chat supports most models (exceptions include GPT-5 mini and Raptor mini). Copilot CLI has broad support with some gaps (Raptor mini excluded). GitHub.com and IDE availability varies by model and plan tier. All default models pass through GitHub Copilot's content filters for harmful, offensive, or off-topic content.
+Availability varies by plan, client and admin policy; check the picker. All default models pass through GitHub Copilot's content filters for harmful, offensive, or off-topic content.
 
 Model IDs and pricing outside Copilot's catalog, and cross-vendor tier choice, belong to the `model-selection` sibling skill.
 
@@ -121,7 +132,7 @@ Two systems combine: one monitors real-time system health and availability, one 
 
 - **Selection criteria**: task complexity, real-time performance metrics, subscription tier, and admin policy. Routing is **language-independent** — it depends on the task, not the programming language.
 - **Plan availability**: individual plans get auto selection for Copilot Chat, Copilot CLI, and the GitHub Copilot app. Business/Enterprise plans additionally get it for the **Copilot cloud agent**.
-- **IDE availability**: generally available in VS Code; available with reliability optimization in JetBrains, Eclipse, and Xcode; public preview in Visual Studio.
+- **Surfaces** (docs list): Copilot in the cloud, github.com (Free plan), Mobile, Eclipse, Xcode, Visual Studio. **Efficiency / balance / intelligence** tiers select how Auto weighs cost against quality. Where the picker shows **Copilot Fusion** instead of Auto (VS Code, Visual Studio, CLI, app, JetBrains, web, Mobile), it offers Standard effort on all plans and High/Max on Pro+ and above, with a 30% discount on paid plans through 2026-12-31.
 - **Cost**: paid-plan users get a **10% discount on model costs** while using auto model selection.
 - **Exclusions**: auto will not select models that are unavailable on the plan, administratively blocked, FedRAMP-restricted, or excluded evaluation models. Individuals can disable evaluation models in auto selection at any time.
 - **Attribution**: users can see which model processed a response via hover-over or terminal display.
@@ -137,5 +148,11 @@ Recommend auto for mixed day-to-day workloads (cost discount plus availability r
 - https://docs.github.com/en/copilot/reference/copilot-feature-matrix
 - https://docs.github.com/en/copilot/reference/ai-models/supported-models
 - https://docs.github.com/en/copilot/concepts/models/auto-model-selection
+- https://docs.github.com/en/copilot/reference/copilot-billing/models-and-pricing
+- https://docs.github.com/en/copilot/concepts/models/copilot-fusion
+- https://github.blog/changelog/2026-11-16-vs-code-retires-the-local-harness-in-february-2027/
+- https://github.blog/changelog/2026-11-13-upcoming-deprecation-of-selected-github-copilot-models-in-december/
 
 Fetched: 2026-08-05
+Re-verified 2026-12-14: https://docs.github.com/en/copilot/reference/ai-models/supported-models, https://docs.github.com/en/copilot/concepts/models/auto-model-selection, https://docs.github.com/en/copilot/concepts/models/copilot-fusion, https://code.visualstudio.com/docs/copilot/reference/copilot-settings, https://code.visualstudio.com/docs/copilot/chat/copilot-chat; Ctrl+Alt+I / Ctrl+Shift+Alt+L / Ctrl+Alt+Up-Down shortcuts and chat-modes/chat-agent-mode text were NOT re-confirmed
+Re-verified 2026-12-25 (docs sources): supported models, plan table, retirement history, model hosting, auto selection, Fusion, VS Code settings reference and `code --agents`. Keyboard shortcuts not re-confirmed.

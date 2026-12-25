@@ -67,3 +67,4 @@ The generalizable lesson: enforce a hard cap on how much of the token budget any
 - https://code.claude.com/docs/en/skills.md
 
 Fetched: 2026-08-05
+Re-verified 2026-12-14: https://www.anthropic.com/engineering/effective-context-engineering-for-ai-agents (context rot, n^2 attention, JIT retrieval as part of a hybrid, compaction, note-taking, subagent summaries 'often' 1,000-2,000 tokens, Goldilocks altitude: confirmed; NOTES.md is only an example, not a named feature), https://code.claude.com/docs/en/skills.md (descriptions load at start and bodies on invocation; description + when_to_use truncated at 1,536 characters in the listing; post-compaction 5,000 tokens per skill and 25,000 combined, most recent first; SKILL.md under 500 lines: confirmed)

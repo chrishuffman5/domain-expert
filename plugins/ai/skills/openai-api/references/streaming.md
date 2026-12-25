@@ -10,7 +10,7 @@ Read when building or debugging an SSE consumer for the Responses API, or when p
 from openai import OpenAI
 client = OpenAI()
 stream = client.responses.create(
-    model="gpt-5.6",
+    model="gpt-6.2-sol",
     input=[{"role": "user", "content": "Your prompt here"}],
     stream=True,
 )
@@ -22,7 +22,7 @@ for event in stream:
 import { OpenAI } from "openai";
 const client = new OpenAI();
 const stream = await client.responses.create({
-  model: "gpt-5.6",
+  model: "gpt-6.2-sol",
   input: [{ role: "user", content: "Your prompt here" }],
   stream: true,
 });
@@ -40,7 +40,9 @@ Responses emits **named typed events**, not Chat Completions' `choices[].delta` 
 Lifecycle:
 
 - `response.created`
+- `response.queued`
 - `response.in_progress`
+- `response.incomplete`
 - `response.failed`
 - `response.completed`
 
@@ -55,7 +57,7 @@ Text and refusals:
 
 - `response.output_text.delta`
 - `response.output_text.annotation.added`
-- `response.text.done`
+- `response.output_text.done`
 - `response.refusal.delta`
 - `response.refusal.done`
 
@@ -72,11 +74,18 @@ File search progress:
 
 Code interpreter progress:
 
-- `response.code_interpreter.in_progress`
+- `response.code_interpreter_call.in_progress`
 - `response.code_interpreter_call_code.delta`
 - `response.code_interpreter_call_code.done`
 - `response.code_interpreter_call.interpreting`
 - `response.code_interpreter_call.completed`
+
+Other tools and reasoning (from the SDK event types):
+
+- `response.web_search_call.in_progress` / `.searching` / `.completed`
+- `response.image_generation_call.in_progress` / `.generating` / `.partial_image` / `.completed`
+- `response.mcp_call.in_progress` / `.completed` / `.failed`, `response.mcp_call_arguments.delta` / `.done`
+- `response.reasoning_summary_text.delta` / `.done`
 
 Errors:
 
@@ -86,7 +95,7 @@ Errors:
 
 Accumulate `response.function_call_arguments.delta` fragments and parse only after the matching `.done` — partial JSON is not valid JSON, and a parser that tries mid-stream will throw on nearly every call.
 
-Handle unknown event types gracefully. The list above is what was documented on 2026-08-05; OpenAI adds events, and a consumer that raises on an unrecognized `type` breaks on a docs update you never read.
+Handle unknown event types gracefully. The list above is not exhaustive; OpenAI adds events, and a consumer that raises on an unrecognized `type` breaks on a docs update you never read.
 
 Treat `error` as an in-band event, not a transport failure. It arrives on a 200 stream.
 
@@ -108,3 +117,5 @@ Per-event JSON payload schemas (the exact fields on, say, `response.output_text.
 - https://developers.openai.com/api/docs/guides/background
 
 Fetched: 2026-08-05
+Re-verified 2026-12-14: https://developers.openai.com/api/docs/guides/streaming-responses
+Re-verified 2026-12-25: https://github.com/openai/openai-python (`src/openai/types/responses`, event types, 3.76.1)

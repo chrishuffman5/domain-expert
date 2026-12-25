@@ -17,7 +17,7 @@
 #
 # Sources: https://docs.aws.amazon.com/bedrock/latest/userguide/model-access.html
 #          https://docs.aws.amazon.com/bedrock/latest/userguide/inference-profiles-support.html
-#          https://platform.claude.com/docs/en/api/claude-on-amazon-bedrock
+#          https://platform.claude.com/docs/en/build-with-claude/claude-on-amazon-bedrock-legacy
 # Fetched: 2026-08-05
 
 set -uo pipefail
@@ -77,7 +77,7 @@ fi
 
 echo
 echo "Reminders:"
-echo " - Anthropic models need a one-time first-time-use form per account/Org before first invoke"
+echo " - Anthropic models earlier than Opus 4.7 need a one-time first-time-use form per account/Org before first invoke"
 echo "   (does not apply on the bedrock-mantle endpoint)."
 echo " - First invoke in a fresh account can AccessDenied for up to 15 min while Marketplace"
 echo "   auto-subscription propagates. Wait before rewriting IAM."
@@ -88,6 +88,6 @@ echo " - Inference profiles and Provisioned Throughput are mutually exclusive pu
 # - https://docs.aws.amazon.com/bedrock/latest/userguide/inference-profiles-support.html
 # - https://docs.aws.amazon.com/bedrock/latest/userguide/cross-region-inference.html
 # - https://docs.aws.amazon.com/bedrock/latest/userguide/prov-throughput.html
-# - https://platform.claude.com/docs/en/api/claude-on-amazon-bedrock
+# - https://platform.claude.com/docs/en/build-with-claude/claude-on-amazon-bedrock-legacy
 #
 # Fetched: 2026-08-05

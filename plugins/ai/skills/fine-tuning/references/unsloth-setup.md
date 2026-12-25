@@ -1,6 +1,6 @@
 # Unsloth Setup, Hardware, and Model Coverage
 
-Read when installing Unsloth, diagnosing an install/CUDA mismatch, sizing hardware for a run, or checking whether a model family or modality is supported. Facts as of 2026-08-05.
+Read when installing Unsloth, diagnosing an install/CUDA mismatch, sizing hardware for a run, or checking whether a model family or modality is supported. Current release as of 2026-12-25: `unsloth` 2026.12.16.
 
 Unsloth's docs site 301-redirects `docs.unsloth.ai/*` → `unsloth.ai/docs/*`; content is identical and cited here under the canonical `docs.unsloth.ai` paths.
 
@@ -9,7 +9,8 @@ Unsloth's docs site 301-redirects `docs.unsloth.ai/*` → `unsloth.ai/docs/*`; c
 > Source: https://docs.unsloth.ai/get-started/beginner-start-here/unsloth-requirements
 
 - OS: Linux and WSL (Ubuntu 20.04+), Windows 10/11 (64-bit), macOS 12 Monterey or newer.
-- Python: ≥3.11 and <3.14 (3.13 explicitly supported).
+- Python: 3.11–3.13 per the docs. The package metadata accepts `>=3.9,<3.15`.
+- Version caps in `unsloth` 2026.12.16 metadata: `torch>=2.4.0,<2.15.0`, `transformers<=5.18.0` (several releases excluded), `trl<=1.20.0`, `datasets<5.0.0`, `peft>=0.18.0`.
 - CUDA Toolkit 12.4+; 12.8+ for Blackwell GPUs.
 - Also required: Git, CMake, a C++ compiler, and a Python environment manager (uv, venv, or conda/mamba).
 - Core dependencies: xformers, torch, bitsandbytes, triton.
@@ -21,7 +22,8 @@ Unsloth's docs site 301-redirects `docs.unsloth.ai/*` → `unsloth.ai/docs/*`; c
 
 - NVIDIA: minimum CUDA Capability 7.0 — GPUs from 2018 onward, including Blackwell RTX 50. Confirmed working: V100, T4, Titan V, RTX 20 and 50 series, A100, H100, L40. GTX 1070/1080 work but are slow.
 - AMD and Intel GPUs: supported through platform-specific install guides.
-- Apple Silicon / MLX: in development, not GA as of the fetch date. Do not present it as supported.
+- Apple Silicon / MLX: as of 2026-12-14 the requirements page says Unsloth **Studio** supports training, MLX and GGUF inference on Apple Silicon, but the Core entry still says "Apple/Silicon/MLX is in the works" (self-contradictory). Confirm per product before promising it.
+- Unsloth Studio training "works on NVIDIA, AMD, MLX, Intel devices"; Core runs on AMD and Intel via separate guides (Intel extras tag `intel-gpu-torch290`).
 
 ## VRAM requirements by model size
 
@@ -77,13 +79,11 @@ uv pip install unsloth --torch-backend=auto
 Pin an exact CUDA/Torch combination when auto-detection misfires:
 
 ```bash
-# Torch 2.4 + CUDA 12.1
-pip install "unsloth[cu121-torch240] @ git+https://github.com/unslothai/unsloth.git"
-# Torch 2.5 + CUDA 12.4
-pip install "unsloth[cu124-torch250] @ git+https://github.com/unslothai/unsloth.git"
+# Torch 2.10 + CUDA 12.8
+pip install "unsloth[cu128-torch2100] @ git+https://github.com/unslothai/unsloth.git"
 ```
 
-Supported CUDA tags: `cu118`, `cu121`, `cu124`. For Ampere and newer (A100, H100, RTX 3090+), append `-ampere` to the extras tag.
+Extras are named `cuXXX-torchYYY`. The repository's `pyproject.toml` defines CUDA tags `cu118`, `cu121`, `cu124`, `cu126`, `cu128`, `cu130`, `cu132`, `cu134` and `cu135`, each with specific torch versions; read it before choosing a pair. For Ampere and newer (A100, H100, RTX 3090+), insert `-ampere` (`unsloth[cu128-ampere-torch2100]`). Do not use these extras with Conda. The `torch<2.15.0` cap applies to the released package, so check it before picking a newer torch extra.
 
 Install platforms covered: macOS, Linux, Windows (PowerShell), WSL. Separate guides exist for Docker, AMD GPUs, Intel GPUs, and Windows-specific setup.
 
@@ -91,9 +91,9 @@ Install platforms covered: macOS, Linux, Windows (PowerShell), WSL. Separate gui
 
 > Source: https://docs.unsloth.ai/get-started/unsloth-model-catalog
 
-Families with dedicated Unsloth support: Qwen (2, 2.5, 3, 3.5, 3.6 variants), Llama (2, 3, 3.1, 3.2, 3.3, 4), Gemma (2, 3, 3n, 4), DeepSeek (V3, V3.1, R1 and distilled variants), Mistral (Small, Large, NeMo, Magistral, Devstral, Pixtral, Mixtral), GLM (4.5 through 5), Phi (3, 3.5, 4), Kimi (K2, K2.5, K2.6, K2.7-Code, K3), plus NVIDIA Nemotron, gpt-oss, MiniMax, TinyLlama, SmolLM, and others.
+Families with dedicated Unsloth support (2026-12-14 catalog; the "New & recommended" table leads with Qwen4 35B-A3B, Inkling 2 Mini, DeepSeek-V4.1 Flash-1017, Qwen3.8, MiniMax H3, GLM-5.3, Nemotron 3.5 Bolt): Qwen (through Qwen3.8 and Qwen4 35B-A3B), Llama (through Llama 4 Scout/Maverick), Gemma (2, 3, 3n, 4: E2B/E4B/12B/26B-A4B/31B), DeepSeek (V3, V3.1, R1 distills, V4.1 Flash), Mistral (Ministral 3 up to Mistral Large 4 1T-A52B; Magistral, Devstral, Pixtral, Mixtral), GLM (4 through 5.3), Phi (3, 3.5, 4 — carried over from 2026-08-05; not in the readable part of the 2026-12-14 page), Kimi (K3 / K3.1 Pro), Nemotron (3.5), MiniMax (H3), gpt-oss (carried over, same caveat), TinyLlama, SmolLM, and others. The catalog page was truncated at 100k chars.
 
-Size range: 270M/1B at the small end up to 675B (Mistral Large 3) and 397B-A17B (Qwen3.5 MoE). The most common working range is 3B–70B.
+Size range: 270M/1B at the small end; the 2026-12-14 catalog lists MoEs up to 2.4T-A95B (Qwen3.8) and 1T-A52B (Mistral Large 4) (2026-08-05: 675B Mistral Large 3, 397B-A17B Qwen3.5). The most common working range is 3B–70B.
 
 Distribution formats per model: GGUF (llama.cpp / Unsloth Studio), 4-bit safetensors (inference or QLoRA fine-tuning), and 16-bit instruct/base weights.
 
@@ -113,5 +113,9 @@ Distribution formats per model: GGUF (llama.cpp / Unsloth Studio), 4-bit safeten
 - https://docs.unsloth.ai/get-started/install-and-update
 - https://docs.unsloth.ai/get-started/unsloth-model-catalog
 - https://docs.unsloth.ai/get-started/unsloth-notebooks
+- https://unsloth.ai/docs/get-started/install/pip-install.md
 
 Fetched: 2026-08-05
+Re-verified 2026-12-25: https://unsloth.ai/docs/get-started/fine-tuning-for-beginners/unsloth-requirements, https://unsloth.ai/docs/get-started/install/pip-install, https://github.com/unslothai/unsloth/blob/main/pyproject.toml
+
+Re-verified 2026-12-14: https://unsloth.ai/docs/get-started/fine-tuning-for-beginners/unsloth-requirements, https://unsloth.ai/docs/get-started/install/pip-install.md, https://unsloth.ai/docs/get-started/unsloth-model-catalog, https://unsloth.ai/docs/get-started/unsloth-notebooks

@@ -10,15 +10,17 @@ ADK is Google's open-source framework for building, debugging, and deploying age
 
 **Docs domain**: the canonical `https://google.github.io/adk-docs/` now **301-redirects to `https://adk.dev/`** (confirmed 2026-08-05). Send users to `adk.dev`; a stale bookmark still works but the URL in their browser will change.
 
-Corpus fetched 2026-08-05. Where this skill says a detail is unverified, it is genuinely absent from the fetched docs — say so rather than guessing.
+Latest releases as of 2026-12-25: Python **2.17.1**, TypeScript **2.7.0**, Go **2.11.0**, Java **2.0.1**, Kotlin **2.2.0**. Corpus fetched 2026-08-05. Where this skill says a detail is unverified, it is genuinely absent from the fetched docs — say so rather than guessing.
 
 ## Answering rules
 
-Always establish **which language and which major line** before answering. ADK ships in five languages (Python, TypeScript, Go, Java, Kotlin) but only **Python 2.0 (GA 2026-05-19) and Go 2.0 (GA 2026-06-30)** have reached the 2.0 graph-based line; Java, Kotlin, and TypeScript are still 1.x. A 2.0 answer given to a Java user is wrong.
+Always establish **which language and which major line** before answering. ADK ships in five languages (Python, TypeScript, Go, Java, Kotlin) and all five now have 2.0 lines (Java 2.0 GA 2026-12-14). 1.x lines still receive releases (Python 1.40.0 and Go 1.12.0, both 2026-12-18), so a graph-workflow answer is wrong for a project still pinned to 1.x.
 
 Always confirm the app defines a module-level **`root_agent`** before debugging "my agent doesn't load". `adk create`, `adk run`, and `adk eval` all resolve the agent through that symbol.
 
 Never propose `adk web` as a production surface. The docs state plainly: "ADK Web is not meant for use in production deployments." Production goes to Agent Runtime, Cloud Run, GKE, or a custom container.
+
+On Python and TypeScript, `SequentialAgent`, `ParallelAgent` and `LoopAgent` are **deprecated** in favour of `Workflow` and will be removed. Write new orchestration as a graph workflow; keep the template agents for existing code, or where one must be an `LlmAgent` sub-agent (a `Workflow` cannot be yet).
 
 Never leave a `LoopAgent` without a termination mechanism. The docs are explicit that `LoopAgent` does **not** inherently decide when to stop — set `max_iterations` *and* give a sub-agent an escalation path (`tool_context.actions.escalate = True`).
 
@@ -43,7 +45,7 @@ adk create my_agent
 
 `adk create` generates `agent.py`, `.env`, and `__init__.py`. The `.env` holds `GOOGLE_API_KEY="YOUR_API_KEY"` for the API-key path.
 
-**Java** — two artifacts: `com.google.adk:google-adk` (library) and `com.google.adk:google-adk-dev` (a Spring Boot server for running agents), both pinned at **1.6.0** in the docs as of 2026-08-05. Gradle builds must pass `-parameters` to `javac` — ADK Java relies on parameter-name reflection.
+**Java** — two artifacts: `com.google.adk:google-adk` (library) and `com.google.adk:google-adk-dev` (a Spring Boot server for running agents). The install page still shows **1.14.0**; the latest release is 2.0.1, so pin the line deliberately. Gradle builds must pass `-parameters` to `javac` — ADK Java relies on parameter-name reflection.
 
 Minimal Python agent — note the module-level `root_agent`:
 
@@ -55,7 +57,7 @@ def get_current_time(city: str) -> dict:
     return {"status": "success", "city": city, "time": "10:30 AM"}
 
 root_agent = Agent(
-    model='gemini-flash-latest',
+    model='gemini-flash-latest',  # floating alias, fine for a quickstart; pin a snapshot ID in production (see `model-selection`)
     name='root_agent',
     description="Tells the current time in a specified city.",
     instruction="You are a helpful assistant...",
@@ -65,23 +67,32 @@ root_agent = Agent(
 
 Run locally: `adk run my_agent` (CLI chat), `adk web --port 8000` (dev UI at `http://localhost:8000`), `adk api_server` (REST endpoints).
 
+Database sessions need `pip install "google-adk[db]"`; A2A needs `"google-adk[a2a]"`.
+
 ## Agent types
 
 | Type | Control flow | Decided by |
 |---|---|---|
 | `LlmAgent` / `Agent` | Reasoning loop over tools | The model |
-| `SequentialAgent` | Sub-agents in fixed order | Code (deterministic) |
-| `ParallelAgent` | Sub-agents concurrently | Code (deterministic) |
-| `LoopAgent` | Sub-agents in order, repeated | Code + explicit termination |
+| `Workflow` (2.0) | Graph of agents and functions | Code, with optional model routing |
+| `SequentialAgent` (deprecated) | Sub-agents in fixed order | Code (deterministic) |
+| `ParallelAgent` (deprecated) | Sub-agents concurrently | Code (deterministic) |
+| `LoopAgent` (deprecated) | Sub-agents in order, repeated | Code + explicit termination |
 | Custom (`BaseAgent` subclass) | Arbitrary | Your code |
 
-`LlmAgent` requires `name` and `model`; the parameters that actually shape behavior are `instruction`, `description` (used by *other* agents to route to this one), `tools`, `output_key` (writes the final response text into session state), `output_schema` / `input_schema`, `generate_content_config`, `include_contents`, `planner`, and `code_executor`.
+`LlmAgent` requires `name`; an unset `model` is inherited or falls back to the built-in default (`gemini-3.5-flash` in Python 2.17.1), so set it explicitly. The parameters that actually shape behavior are `instruction`, `description` (used by *other* agents to route to this one), `tools`, `output_key` (writes the final response text into session state), `output_schema` / `input_schema`, `generate_content_config`, `include_contents`, `planner`, and `code_executor`.
 
 Instructions support template variables resolved from state: `{var}`, `{artifact.var}` for artifact text, and `{var?}` for an optional variable. Only the `?` form is documented as "missing variable is ignored without error" — use it for anything not guaranteed to be set.
 
 `SequentialAgent` passes the **same `InvocationContext`** to every sub-agent, so state (including `temp:`) flows step to step; that is what makes `output_key` → `{key}` chaining work. `ParallelAgent` does not.
 
-Custom agents subclass `BaseAgent` and implement one async generator method — `_run_async_impl` (Python), `runAsyncImpl` (TypeScript/Java), `Run` (Go) — yielding events. Reach for one only when conditional branching on runtime results, dynamic agent selection, or external calls inside the orchestration itself rule out the built-ins. **On ADK 2.0, agents subclass `BaseNode` and overrides of legacy `_run_async_impl()` are bypassed** — see `references/versions/2.0.md` before porting a custom agent.
+```python
+from google.adk.workflow import START, Workflow
+
+root_agent = Workflow(name="data_pipeline", edges=[(START, validator, processor)])
+```
+
+Custom agents subclass `BaseAgent` and implement one async generator method — `_run_async_impl` (Python), `runAsyncImpl` (TypeScript/Java), `Run` (Go) — yielding events. Reach for one only when conditional branching on runtime results, dynamic agent selection, or external calls inside the orchestration itself rule out the built-ins. **On ADK 2.0, `BaseAgent` subclasses `BaseNode`.** The migration guide says the graph engine bypasses 1.x overrides such as `_run_async_impl()`, while the custom-agents page still documents it (a standalone custom agent does run it in 2.17.1). Test a ported agent inside its real workflow — see `references/versions/2.0.md`.
 
 Read `references/agents-and-workflows.md` for the full `LlmAgent` parameter table, per-language constructor shapes for all workflow agents, worked pipeline/gather/refinement examples, and the escalation pattern.
 
@@ -144,7 +155,7 @@ Delegation behavior is governed by the sub-agent's **mode**:
 | Mode | User interaction | Return to parent | Notes |
 |---|---|---|---|
 | `chat` (default) | Full | Manual | Not recommended for structured workflows |
-| `task` | Clarifications only | Automatic on `finish_task` | Cannot itself have sub-agents; **disabled in graph workflows** on Python 2.0.0 |
+| `task` | Clarifications only | Automatic on `finish_task` | Cannot itself have sub-agents; documented as disabled in graph workflows on Python 2.0.0 (2026-08); the current collaboration docs no longer state this and list task agents as usable graph nodes - verify on the user's version |
 | `single_turn` | None | Automatic on completion | Supports parallel execution of multiple sub-agents |
 
 ```python
@@ -176,9 +187,9 @@ A `Session` is one ongoing user↔agent interaction: `id`, `user_id`, `state` (m
 | `app:` | Application-wide, all users |
 | *(none)* | This session |
 
-`SessionService` implementations: `InMemoryService` (dev/testing), `DatabaseSessionService` (production, database-backed), `VertexAiSessionService` (cloud-managed). Writes like `context.state["key"] = value` are auto-tracked into `EventActions.state_delta` and applied by the service when persisting the event — which is what preserves the audit trail and scope hierarchy. Never mutate persisted state out of band.
+`SessionService` implementations: `InMemorySessionService` (dev/testing), `DatabaseSessionService` (production, database-backed), `VertexAiSessionService` (cloud-managed). Writes like `context.state["key"] = value` are auto-tracked into `EventActions.state_delta` and applied by the service when persisting the event — which is what preserves the audit trail and scope hierarchy. Never mutate persisted state out of band.
 
-`MemoryService` searches historical context and external knowledge, reached from a tool: `tool_context.search_memory("query about topic")`.
+`MemoryService` searches historical context and external knowledge, reached from a tool: `await tool_context.search_memory("query about topic")`.
 
 **Artifacts** are named, versioned binary data (`google.genai.types.Part` with `inline_data` + `mime_type`), session-scoped by plain filename or cross-session with a `user:` prefix:
 
@@ -200,13 +211,13 @@ Six hook points, each with a documented return contract that is the whole reason
 | Callback | Returning `None` | Returning a value |
 |---|---|---|
 | `before_agent_callback` | Normal execution | `Content` → skips agent logic, becomes the final response |
-| `after_agent_callback` | — | `Content` replaces the agent's output |
+| `after_agent_callback` | Output unchanged | `Content` is appended as an extra response |
 | `before_model_callback` | Proceeds with the LLM call | `LlmResponse` → **bypasses the LLM entirely** |
 | `after_model_callback` | — | modified `LlmResponse` |
 | `before_tool_callback` | Executes the tool | `Dict` → **skips the tool**, used as its result |
 | `after_tool_callback` | — | modified tool result `Dict` |
 
-Register them as `LlmAgent` constructor kwargs. Use them for guardrails (validate inputs/outputs, enforce safety rules), caching (`before_model_callback` returning a cached `LlmResponse`), observation/logging, and state management — the documented use cases.
+Register them as `LlmAgent` constructor kwargs. Use these parameter names: `callback_context` (agent), `callback_context, llm_request` / `llm_response` (model), `tool, args, tool_context` (before tool), plus `tool_response` (after tool). A falsy value such as `{}` does not skip a tool. Use them for guardrails (validate inputs/outputs, enforce safety rules), caching (`before_model_callback` returning a cached `LlmResponse`), observation/logging, and state management — the documented use cases.
 
 Prefer a callback over prompt wording whenever the user wants a guarantee. `before_tool_callback` returning a dict is an enforced block; an instruction asking the model not to call the tool is not.
 
@@ -258,7 +269,7 @@ adk deploy cloud_run --project=$GOOGLE_CLOUD_PROJECT --region=$GOOGLE_CLOUD_LOCA
 
 `--project` and `--region` are required; `--with_ui` ships the web interface; `--session_service_uri` (e.g. `sqlite://`, `agentengine://`) and `--artifact_service_uri` wire persistence. Raw `gcloud` flags pass through after `--`.
 
-`adk deploy agent_engine` packages the code, builds a container, and deploys to the managed service. **Language support is Python and Go v1.2.0+ only** as of 2026-08-05 — and the Python package deliberately **excludes the ADK API server and web UI libraries** while Go includes the dedicated API server. A user expecting `adk web` on a Python Agent Runtime deployment will not find it.
+`adk deploy agent_engine` packages the code, builds a container, and deploys to the managed service. **Language support is Python and Go v1.2.0+ only** as of 2026-12-14 (Go agents must use the `agentengine` launcher from `google.golang.org/adk/v2/cmd/launcher/agentengine` and `adkgo deploy agentengine`) — and the Python package deliberately **excludes the ADK API server and web UI libraries** while Go includes the dedicated API server. A user expecting `adk web` on a Python Agent Runtime deployment will not find it.
 
 Read `references/deployment-and-a2a.md` for the manual `gcloud`/`Dockerfile`/`main.py` path, the TypeScript/Go/Java commands, GKE cluster + Workload Identity setup, deployed-agent smoke tests, the A2A surface, and Live/bidi streaming (`run_live()`, `LiveRequestQueue`, `RunConfig` streaming mode).
 
@@ -266,7 +277,7 @@ Read `references/deployment-and-a2a.md` for the manual `gcloud`/`Dockerfile`/`ma
 
 ADK 2.0 replaces the hierarchical agent executor with a **graph-based execution engine** where agents, tools, and functions are nodes. Four things break on upgrade: event schema gains `node_info` and `output` (custom DB schemas must accommodate them), agents subclass `BaseNode` so legacy `_run_async_impl()` overrides are bypassed, broad `try...except` masks the automatic retry mechanism, and the Go import path moves to `google.golang.org/adk/v2`.
 
-The **1.x line is still maintained in parallel** (v1.37.0 shipped 2026-07-30, same day as v2.6.0) — a team not ready for graph workflows can stay on 1.x rather than being forced forward.
+The **1.x line is still maintained in parallel** (`pip install "google-adk~=1.0"` stays on 1.x) — a team not ready for graph workflows can stay there. Go needs 1.26.10+ from v2.7.0. Skim the Python v2.10-v2.17 breaking changes in `references/versions/2.0.md` when a user upgrades.
 
 Read `references/versions/2.0.md` first whenever a user reports a behavior that "used to work", names a version, or is on Java/Kotlin/TypeScript.
 
@@ -308,7 +319,7 @@ Read `references/encryption.md` for storage and transport encryption, PQ status,
 State these rather than filling them from memory:
 
 - Built-in tool import paths and code samples (Google Search, code execution, Vertex AI Search) — deferred by the docs to the `/integrations/` catalog, not fetched.
-- Exact `Runner.run_async()` signature and the full `RunConfig` field list — the `/runtime/` sub-pages were not fetched individually.
+- The full `RunConfig` field list — the `/runtime/` sub-pages were not fetched individually.
 - `/agents/routing/` — LLM-driven transfer, `AgentTool`, and `transfer_to_agent` mechanics.
 - The "Agents CLI" accelerated deployment path with CI/CD and infrastructure-as-code.
 - Java parity for workflow agents, callbacks, and tools beyond the install/deploy snippets — the fetched pages default to Python samples.
@@ -346,5 +357,13 @@ State these rather than filling them from memory:
 - https://adk.dev/live/
 - https://adk.dev/2.0/
 - https://github.com/google/adk-python/releases
+- https://github.com/google/adk-js/releases
+- https://github.com/google/adk-go/releases
+- https://github.com/google/adk-java/releases
+- https://github.com/google/adk-kotlin/releases
+- https://aistudio.google.com/docs/models
+- https://adk.dev/2.0/adk-python/
 
 Fetched: 2026-08-05
+Re-verified 2026-12-25: release tags of https://github.com/google/adk-{python,go,java,kotlin,js}, https://github.com/google/adk-docs (2.0, callbacks, workflow agents, collaboration, installation, Agent Runtime deploy pages), and Python samples against google-adk 2.17.1.
+Re-verified 2026-12-14: https://adk.dev/2.0/, https://adk.dev/2.0/adk-python/, https://adk.dev/get-started/installation/, https://adk.dev/workflows/collaboration/, https://adk.dev/deploy/agent-runtime/deploy/, https://github.com/google/adk-{python,js,go,java,kotlin}/releases, https://aistudio.google.com/docs/models (gemini-flash-latest alias still valid)

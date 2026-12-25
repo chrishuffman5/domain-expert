@@ -6,7 +6,7 @@ license: MIT
 
 # Local Inference (Ollama, vLLM, llama.cpp)
 
-This skill owns running an inference server you control: serving, configuration, sizing, exposure and troubleshooting. Versions seen on 2026-12-24: Ollama 0.40.25, vLLM 0.35.0, llama.cpp v1.2.0 (builds near b13700). All three change defaults often, so check the installed version before quoting one.
+This skill owns running an inference server you control: serving, configuration, sizing, exposure and troubleshooting. Latest versions as of 2026-12-25: Ollama 0.40.26, vLLM 0.36.0 (git tag; PyPI still serves 0.35.0), llama.cpp v1.2.0 (builds near b13700). All three change defaults often, so check the installed version before quoting one.
 
 Statements marked **(estimate)** are arithmetic or judgment, not vendor figures.
 
@@ -204,7 +204,7 @@ Treat every one of these as an unauthenticated service. Anyone who can reach the
 
 The traps:
 
-- **vLLM's `--api-key` is not full protection.** It guards only `/v1`, `/v2`, `/inference` and `/cohere`. `/invocations` runs the same inference with no key, as do `/pooling`, `/classify`, `/score`, `/rerank` and others. In 0.35.0, `/pause`, `/abort_requests` and `/update_weights` are open too.
+- **vLLM's `--api-key` is not full protection.** It guards only `/v1`, `/v2`, `/inference` and `/cohere`. `/invocations` runs the same inference with no key, as do `/pooling`, `/classify`, `/score`, `/rerank` and others. In 0.35.0, `/pause`, `/abort_requests` and `/update_weights` are open too; 0.36.0 registers the `/pause` to weight-update endpoints only under `VLLM_SERVER_DEV_MODE=1`.
 - **Ollama's Host-header check protects only loopback binds.** `OLLAMA_HOST=0.0.0.0:11434` turns it off. A tunnel with no login of its own publishes an open API.
 - **llama-server allows any browser origin by default**, with credentials. Set `--cors-origins`. `/health` stays public, and `/slots` is on unless you pass `--no-slots`.
 - Never enable llama-server's `--tools`, `--agent` or MCP options, the llama.cpp RPC backend, or `VLLM_SERVER_DEV_MODE=1` on a network you do not fully trust.
@@ -289,6 +289,7 @@ Read `references/encryption.md` for storage and transport encryption, PQ status,
 - https://github.com/vllm-project/vllm/blob/main/docs/configuration/optimization.md
 - https://github.com/vllm-project/vllm/blob/main/docs/usage/security.md
 - https://github.com/vllm-project/vllm/blob/v0.35.0/docs/usage/security.md
+- https://github.com/vllm-project/vllm/blob/v0.36.0/docs/usage/security.md
 - https://github.com/vllm-project/vllm/blob/main/docs/usage/troubleshooting.md
 - https://github.com/vllm-project/vllm/blob/main/docs/features/tool_calling.md
 - https://github.com/vllm-project/vllm/blob/main/docs/features/structured_outputs.md

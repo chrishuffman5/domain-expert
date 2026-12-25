@@ -39,7 +39,7 @@ CLI: `--skill <path>` (repeatable) loads a skill for one invocation; `--no-skill
 
 The docs cite community examples: Anthropic Skills (document processing, web development) and Pi Skills (web search, browser automation, Google APIs).
 
-Because pi has no MCP client, a **CLI tool plus a skill describing it** is the documented pattern for giving the agent new external capability without writing an extension. For authoring high-quality SKILL.md content, use the `agent-skills` sibling skill.
+pi now has a built-in MCP client (0.99+), so MCP servers (`pi mcp add`, `.pi/mcp.json`) are the first option for external capability; a **CLI tool plus a skill describing it** remains the lightweight pattern that needs no server. For authoring high-quality SKILL.md content, use the `agent-skills` sibling skill.
 
 ## Prompt templates
 
@@ -96,9 +96,9 @@ Locations: built-in `dark` and `light`; global `~/.pi/agent/themes/*.json`; proj
 }
 ```
 
-Requirements: `name` is required, unique, and must not contain forward slashes. `vars` is an optional block of reusable color definitions. `colors` must include **51 required tokens**, with 2 optional extras (`thinkingMax`, `scrollbarThumb`) — a theme missing required tokens is incomplete.
+Requirements: `name` is required, unique, and must not contain forward slashes. `vars` is an optional block of reusable color definitions. `colors` must include the required tokens defined by the theme JSON schema (`https://pi.dev/schemas/theme.schema.json`); `appearance` (`dark`|`light`) is optional, and `name` cannot be `system`.
 
-Color value formats: hex RGB (`"#ff0000"`), 256-color palette index (`39`, range 0–255), a variable reference resolved from `vars` (`"primary"`), or empty string `""` for the default terminal color.
+Color value formats: hex RGB (`"#0af"` or `"#00aaff"`), `oklch(...)`, `okhsl(...)`, 256-color palette index (`39`, range 0–255), a variable reference resolved from `vars` (`"primary"`), or empty string `""` for the default terminal color.
 
 ## Packages
 
@@ -165,3 +165,5 @@ Deduplication: when the same package is declared in both global and project sett
 - https://pi.dev/docs/latest/packages
 
 Fetched: 2026-08-05
+Re-verified 2026-12-25: docs/themes.md, docs/packages.md in github.com/earendil-works/pi
+Re-verified 2026-12-14: https://docs.pi.dev/latest/skills (.agents/skills, disable-model-invocation, allowed-tools parsed-but-ignored: confirmed), /prompt-templates ($ARGUMENTS, argument-hint: confirmed), /packages (version pinning, autoload:false project/personal delta, pi-package keyword: confirmed), /themes (schema)

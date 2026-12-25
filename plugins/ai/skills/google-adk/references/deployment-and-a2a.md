@@ -36,7 +36,7 @@ adk deploy cloud_run \
 
 Key flags: `--project` (required), `--region` (required), `--service_name`, `--app_name`, `--with_ui` (deploy the web interface), `--session_service_uri` (e.g. `sqlite://`, `agentengine://`), `--artifact_service_uri`.
 
-Raw `gcloud` flags pass through after `--`:
+Raw `gcloud` flags pass through after `--` (or `--provider-args`):
 
 ```bash
 adk deploy cloud_run --project=$GOOGLE_CLOUD_PROJECT --region=$GOOGLE_CLOUD_LOCATION \
@@ -105,7 +105,7 @@ go build ./cmd/adkgo
   --proxy_port=8081 --server_port=8080 -e ./main.go --a2a --api --webui
 ```
 
-**Java** — `pom.xml` dependency `com.google.adk:google-adk:1.6.0`; the Dockerfile builds via Maven (`mvn compile exec:java ...`); deploy with the same `gcloud run deploy --source .` pattern as Python.
+**Java** — `pom.xml` dependency `com.google.adk:google-adk` (the install page shows 1.14.0; the latest release is 2.0.1 as of 2026-12-25); the Dockerfile builds via Maven (`mvn compile exec:java ...`); deploy with the same `gcloud run deploy --source .` pattern as Python.
 
 **Smoke-testing a deployed agent**:
 
@@ -137,7 +137,7 @@ This "packages your code, builds it into a container, and deploys it to the mana
 
 **Prerequisites**: Agent Platform API enabled, Cloud Resource Manager API enabled, `gcloud auth login` plus `gcloud auth application-default login`, and a project folder containing `agent.py` and its dependencies.
 
-**Language support as of 2026-08-05: Python and Go v1.2.0+.** For Python, the deployed package does **not** include the ADK API server or ADK web UI libraries; for Go, it **does** include the dedicated ADK API server. Set expectations accordingly — a Python Agent Runtime deployment has no `adk web`.
+**Language support as of 2026-12-14: Python and Go v1.2.0+.** For Python, the deployed package does **not** include the ADK API server or ADK web UI libraries; for Go, it **does** include the dedicated ADK API server. Set expectations accordingly — a Python Agent Runtime deployment has no `adk web`.
 
 Access a deployed agent via the Vertex AI SDK:
 
@@ -218,7 +218,7 @@ Kubernetes runtime depth beyond this path — networking, autoscaling, security 
 
 "The Agent2Agent (A2A) Protocol is the standard that allows [specialized] agents to communicate with each other" across network boundaries.
 
-- **Exposing** — convert an existing ADK agent into an `A2AServer` to make it reachable by remote agents.
+- **Exposing** — make an ADK agent reachable as an A2A server: in Python, `to_a2a(root_agent)` or `adk api_server --a2a` (install `google-adk[a2a]`).
 - **Consuming** — use a `RemoteA2aAgent` component to connect to remote A2A-compatible agents.
 
 **Use A2A when**: integrating separate standalone services maintained by different teams; connecting agents across different languages or frameworks; building microservice architectures needing network-based communication; enforcing formal API contracts between components.
@@ -267,3 +267,4 @@ Sitemap sub-pages under `/live/`: configuration, streaming-tools, dev guides, ge
 - https://adk.dev/live/
 
 Fetched: 2026-08-05
+Re-verified 2026-12-14: https://adk.dev/get-started/installation/, https://adk.dev/deploy/agent-runtime/deploy/

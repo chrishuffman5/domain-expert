@@ -85,9 +85,9 @@ def check_messages(value, field: str, errs: list) -> None:
         has_calls = bool(msg.get("tool_calls"))
         if not has_content and not has_calls:
             errs.append(f"{field}[{i}]: no 'content' and no 'tool_calls'")
-    convo = [r for r in roles if r in ("user", "assistant")]
+    convo = [r for r in roles if r in ("user", "assistant", "tool")]
     for i in range(1, len(convo)):
-        if convo[i] == convo[i - 1]:
+        if convo[i] == convo[i - 1] and convo[i] != "tool":
             errs.append(f"{field}: consecutive {convo[i]!r} turns (non-alternating)")
             break
 

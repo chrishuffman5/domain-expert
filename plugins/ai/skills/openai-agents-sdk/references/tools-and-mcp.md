@@ -6,7 +6,7 @@ Read this when defining tools beyond a trivial function, when choosing between a
 
 > Source: https://openai.github.io/openai-agents-python/tools/, https://raw.githubusercontent.com/openai/openai-agents-python/main/docs/tools.md
 
-The decorator shown in current Python docs (`docs/quickstart.md` and `docs/tools.md` on `main`, 2026-08-05) is `@tool` from `agents.decorators`:
+Current Python docs use `@tool` from `agents.decorators`; it is the same object as `agents.function_tool`:
 
 ```python
 from agents.decorators import tool
@@ -36,8 +36,6 @@ Behavior options:
 | `defer_loading=True` | Responses models only; hides the tool until `ToolSearchTool()` loads it, cutting prompt tokens on large tool surfaces |
 | `allowed_callers=["programmatic"]` | tool is invocable only by model-generated programs (Programmatic Tool Calling), not by direct model calls |
 | `needs_approval` | human-in-the-loop gate (below) |
-
-> Unverified: whether `@function_tool` still exists as a separate, more configurable decorator alongside `@tool`. Both names appear across the SDK's documentation history; the corpus could not confirm the current package's exports. Do not tell a user `@function_tool` is removed.
 
 ### Hosted tools (Python)
 
@@ -97,7 +95,7 @@ The JS SDK groups tools into seven categories: hosted OpenAI tools, built-in exe
 
 ### Built-in execution tools
 
-- **Computer use** — implement the `Computer` interface, pass to `computerTool()`, and use a computer-capable model such as `gpt-5.4`. GA computer calls batch `actions[]` into one `computer_call`; the SDK executes them in order, evaluates `needsApproval` per action, and returns the final screenshot as the tool output. `onSafetyCheck` acknowledges or rejects pending safety checks.
+- **Computer use** — implement the `Computer` interface, pass to `computerTool()`, and use a computer-capable model (the Python docs' examples use `gpt-6.2-sol`; the SDK default `gpt-5.6-luna` is named as computer-capable). GA computer calls batch `actions[]` into one `computer_call`; the SDK executes them in order, evaluates `needsApproval` per action, and returns the final screenshot as the tool output. `onSafetyCheck` acknowledges or rejects pending safety checks.
 - **Shell** — `shellTool()` in local mode (`shell` plus optional `environment: { type: 'local', skills }`, `needsApproval`, `onApproval`) or hosted container mode (`environment.type: 'container_auto' | 'container_reference'` with `networkPolicy`, `fileIds`, `memoryLimit`, `skills`). Hosted mode does **not** accept `shell`/`needsApproval`/`onApproval`.
 - **Apply patch** — implement `Editor`, pass to `applyPatchTool()`; supports `needsApproval`/`onApproval`.
 - **Sandbox capability tools** — `shell()`, `filesystem()`, `skills()`, `memory()`, `compaction()` on a `SandboxAgent`, scoped to the live sandbox session.
@@ -146,7 +144,7 @@ const t = triageAgent.asTool({ toolName: '...', toolDescription: '...' });
 
 Internally this creates a function tool with a single `input` parameter, runs the sub-agent with that input, and returns the last message or `customOutputExtractor`'s result. `asTool()` uses a default `Runner` unless you pass `runConfig`/`runOptions`. It also supports `needsApproval` and `isEnabled`.
 
-Structured-input options: `inputBuilder` (maps structured args into the nested agent's input), `includeInputSchema` (exposes the input JSON schema to the nested run), `resumeState` (`'merge'` default, `'replace'`, `'preferSerialized'` — how nested `RunState` reconciles on resume).
+Structured-input options: `inputBuilder` (maps structured args into the nested agent's input), `includeInputSchema` (exposes the input JSON schema to the nested run), `resumeState: { contextStrategy }` (`'merge'` default, `'replace'`, `'preferSerialized'` — how nested `RunState` reconciles on resume).
 
 Streaming from agent tools: event types match `RunStreamEvent['type']` (`raw_model_stream_event`, `run_item_stream_event`, `agent_updated_stream_event`). Supply an `onStream` catch-all or `on(eventName, handler)` for selective subscription; providing either auto-enables streaming for the nested run, and handlers run in parallel.
 
@@ -237,3 +235,5 @@ Common across transports: approval policies via `require_approval` (`always`/`ne
 - https://raw.githubusercontent.com/openai/openai-agents-js/main/docs/src/content/docs/guides/mcp.mdx
 
 Fetched: 2026-08-05
+Re-verified 2026-12-14: https://openai.github.io/openai-agents-python/tools/, https://openai.github.io/openai-agents-python/mcp/
+Re-verified 2026-12-25: https://github.com/openai/openai-agents-python (v0.30.0), https://github.com/openai/openai-agents-js (@openai/agents 0.25.0)

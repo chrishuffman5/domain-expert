@@ -11,7 +11,7 @@
 
 ## Transport encryption
 
-- TLS 1.2+ for API traffic (stated for Claude Code's API traffic on the data-usage page; the retention and CMEK pages make no TLS statement).
+- TLS 1.2+ for API traffic (stated for Claude Code's API traffic on the data-usage page; the retention and CMEK pages make no TLS statement). The certificates for `api.anthropic.com` are changing to P-384 keys: a TLS 1.2 client or proxy needs P-384 (`secp384r1`), and the Claude API will require TLS 1.3 in the future. Enable TLS 1.3 and remove leaf or intermediate certificate pins. (https://platform.claude.com/docs/en/api/errors#tls-handshake-errors, read 2026-12-25)
 - The SDK's runtime decides the TLS stack: Python `ssl` (system OpenSSL), Node.js bundled OpenSSL, Go `crypto/tls`, Java JSSE. Custom `httpx`/undici clients passed to the SDK inherit their own TLS config.
 - Bedrock, Google Cloud's Agent Platform and Foundry endpoints are TLS-terminated by those clouds.
 - Remote MCP servers used through the MCP connector are reached by Anthropic's servers, not your client.

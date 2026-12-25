@@ -41,7 +41,7 @@ Local and cloud-based sandboxing options are offered to mitigate the risk of aut
 
 > Source: https://docs.github.com/en/copilot/concepts/agents/copilot-cli/about-copilot-cli
 
-Switch with the `/model` slash command or the `--model` flag. Latest models support **1M-token context windows** and configurable reasoning levels. **Custom model providers are supported via environment variables** — OpenAI-compatible endpoints, Azure OpenAI, Anthropic, and local instances such as Ollama.
+Switch with the `/model` slash command or the `--model` flag. A self-hosted computer/VM can be registered as a custom environment with `copilot --host-environment "HOST-NAME"` (`--environment-host` was renamed). Latest models support **1M-token context windows** and configurable reasoning levels. **Custom model providers are supported via environment variables** — OpenAI-compatible endpoints, Azure OpenAI, Anthropic, and local instances such as Ollama.
 
 ## Top-level commands
 
@@ -51,19 +51,25 @@ Switch with the `/model` slash command or the `--model` flag. Latest models supp
 |---|---|
 | `copilot login [--host HOST]` | Authenticate via OAuth device flow |
 | `copilot init` | Initialize Copilot custom instructions for the current repository |
-| `copilot logout` | End the current session |
+| `/logout` (inside a session) | Sign out; there is no top-level `logout` subcommand |
 | `copilot` | Launch the interactive interface |
 | `copilot version` | Display version and check for updates |
 | `copilot update` | Install the latest version |
 | `copilot completion SHELL` | Enable tab completion for bash, zsh, or fish |
-| `copilot plugins list [--kind KINDS] [--scope SCOPES] [--json]` | Inspect every plugin, MCP server, skill, instruction source, and language server |
-| `copilot plugins enable\|disable\|remove [--plugin\|--mcp\|--skill]` | Manage individual plugins / MCP servers / skills |
-| `copilot skill` | Manage agent skills |
-| `copilot mcp` | Manage MCP server configurations |
-| `copilot plugin` | Manage plugins and marketplaces |
+| `copilot plugin` | Manage plugins and marketplaces (list, enable, disable, uninstall). `copilot plugins` (plural) is a legacy alias |
+| `copilot skill` | Manage agent skills (list, add, remove, enable, disable) |
+| `copilot mcp` | Manage MCP server configurations (`copilot mcp list`) |
+| `copilot instruction list [--json]` | List custom instruction sources (replaces retired `copilot plugins list --kind instruction`) |
+| `copilot lsp list [--json]` | List configured language servers (replaces retired `copilot plugins list --kind lsp`) |
+| `copilot config [KEY [VALUE]] [--list] [--global\|--repo\|--local]` | Read/change settings outside a session |
+| `copilot sandbox ca` | Manage the sandbox proxy certificate authority |
+| `copilot app` | Open the GitHub Copilot app in the current directory |
 | `copilot help [TOPIC]` | Access documentation topics |
+| `copilot sessions` | Manage saved sessions |
+| `copilot memories import FILE` | Import memories from JSONL (`--dry-run` to validate) |
+| `copilot workflow run NAME` | Run an extension's dynamic workflow (needs experimental mode) |
 
-`copilot plugins list --json` is the first diagnostic to run when a skill, MCP server, or instruction file appears not to load — it reports what the CLI actually resolved rather than what the filesystem suggests.
+Run `copilot plugin list`, `copilot skill list`, `copilot mcp list`, `copilot instruction list --json`, or `/env` in a session first when a skill, MCP server, or instruction file appears not to load — they report what the CLI actually resolved rather than what the filesystem suggests. Note `copilot instruction list` resolves plugin instructions against global user settings only.
 
 ## Slash commands (inside interactive sessions)
 
@@ -72,15 +78,17 @@ Switch with the `/model` slash command or the `--model` flag. Latest models supp
 **Context and navigation**
 
 - `/add-dir PATH` — expand file access permissions
-- `/cwd [PATH]` — change or display the working directory
-- `/env` — show loaded environment details
+- `/cwd [PATH]` (alias `/cd`) — change or display the working directory
+- `/env` — show loaded environment details (instructions, MCP servers, skills, agents, hooks, plugins, LSPs, extensions)
 
 **Workflow**
 
 - `/delegate [PROMPT]` — delegate changes to a remote repository with an AI-generated pull request (this is the CLI's handoff to the cloud agent)
 - `/diff` — review local changes
 - `/plan [PROMPT]` — create an implementation plan
-- `/charter` — generate skill proposals from usage patterns
+- `/chronicle <standup|tips|improve|reindex|skills create|review|status>` — session history tools and skill proposals (`/charter` is no longer documented)
+- `/goal [OBJECTIVE]`, `/autopilot` — start or refocus autopilot; `/worktree` / `/new worktree` — new Git worktree session
+- `/remote [on|off]` — steer the session from another device; `/sandbox [config|status|policy|enable|disable]` — filesystem/network sandbox
 
 **Session management**
 
@@ -90,17 +98,34 @@ Switch with the `/model` slash command or the `--model` flag. Latest models supp
 
 **AI control**
 
-- `/model [MODEL]` — select a model or auto-selection
-- `/limits` — configure response cost constraints
-- `/ask QUESTION` — a quick side question that does not affect history
+- `/model [--session|--global|--repo|--local] [MODEL|auto TIER]` (alias `/models`) — select a model, reasoning effort, context window, or Auto tier
+- `/limits` (`/limits set max-ai-credits VALUE`, `/limits unset`) — soft per-response AI-credit cap
+- `/ask QUESTION` (alias `/btw`) — a quick side question that does not affect history
 
 **Advanced**
 
-- `/after [DELAY PROMPT]` — schedule a one-off task
-- `/every [INTERVAL PROMPT]` — schedule a recurring task
+- `/permissions [default|assisted|allow-all|show]` — permission mode; `/allow-all` and `/yolo` are aliases
+- `/after [DELAY PROMPT]` — schedule a one-off task (experimental)
+- `/every [INTERVAL] PROMPT` — schedule a recurring task (experimental)
 - `/fleet [PROMPT]` — enable parallel subagent execution
 - `/compact [FOCUS-INSTRUCTIONS]` — summarize the conversation to reduce token usage
 - `/context` — show token-usage visualization
+
+## Programmatic options (1.0.129)
+
+> Source: `copilot --help` on 1.0.129; https://github.com/github/copilot-cli/blob/main/changelog.md
+
+| Flag | Effect |
+|---|---|
+| `--output-format text\|json` | `json` is JSONL |
+| `--assisted-approval` | A safety judge reviews permission requests in non-interactive runs; probabilistic, not a security boundary |
+| `--decision boolean\|choice` | One-shot decision inference instead of the agent loop (with `-p`; `--choice` at least twice) |
+| `--max-ai-credits N` | Session credit cap |
+| `--sandbox` | OS-level sandbox for this run's shell commands |
+| `--secret-env-vars` | Remove named variables from shell and MCP environments |
+| `--trust-folder` | Trust the working directory's configuration for one prompt-mode session |
+
+In non-interactive mode, a tool request that no allow rule (or `--assisted-approval`) approves is denied. Deny rules win over every allow, including `--allow-all`.
 
 ## Keyboard shortcuts
 
@@ -136,5 +161,9 @@ Audit-log caveat that matters for CI: GitHub's audit log does **not** capture cl
 
 - https://docs.github.com/en/copilot/concepts/agents/copilot-cli/about-copilot-cli
 - https://docs.github.com/en/copilot/reference/copilot-cli-reference/cli-command-reference
+- https://github.com/github/copilot-cli/blob/main/changelog.md
+- https://github.blog/changelog/2026-10-28-work-from-anywhere-with-a-new-connected-copilot-cloud-experience/
 
 Fetched: 2026-08-05
+Re-verified 2026-12-14: https://docs.github.com/en/copilot/reference/copilot-cli-reference/cli-command-reference, https://docs.github.com/en/copilot/concepts/agents/copilot-cli/about-copilot-cli (fetched; modes/OS list not re-diffed line by line)
+Re-verified 2026-12-25: CLI command reference (docs source), changelog, and `--help` on 1.0.129.

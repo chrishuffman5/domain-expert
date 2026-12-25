@@ -8,6 +8,8 @@ license: MIT
 
 Building the corpus a tuning run reads: exact on-disk shapes, dataset types, sizing, quality gates, synthetic generation, and the license/PII metadata that has to travel with it.
 
+Current releases as of 2026-12-25: `trl` 1.20.0, `datasets` 5.2.0, `unsloth` 2026.12.16. `unsloth` 2026.12.16 requires `datasets<5`, so give Unsloth and newest-`datasets` work separate environments. OpenAI's self-serve fine-tuning shut down on 2026-12-15: its JSONL shapes below are for reading and converting existing corpora, not for new jobs.
+
 **Scope boundary.** This skill stops at the file you hand the trainer. Everything downstream of `train_dataset=` — LoRA rank, epochs, GPU memory, adapter export — is the `fine-tuning` skill. Everything that measures the result is `evals`.
 
 ## Decide the dataset type first
@@ -21,9 +23,9 @@ The type dictates column names, and column names are not negotiable per trainer.
 | Prompts only, rewards computed online (GRPO/RLOO) | Prompt-only | `prompt` |
 | "A is better than B" | Preference | `prompt`, `chosen`, `rejected` |
 | "This one response was good/bad" (KTO) | Unpaired preference | `prompt`, `completion`, `label` (bool) |
-| Score each reasoning step (PRM) | Stepwise supervision | `prompt`, `completions[]`, `labels[]` |
+| Score each reasoning step (PRM; `trl` 1.20.0 ships no PRM trainer) | Stepwise supervision | `prompt`, `completions[]`, `labels[]` |
 
-TRL's trainer→type mapping (`SFTTrainer`, `DPOTrainer`, `GRPOTrainer`, `KTOTrainer`, `RewardTrainer`, `PRMTrainer`, …) is tabulated in `references/formats-trl.md` — read it before picking columns for any Hugging Face-based run.
+TRL's trainer→type mapping (`SFTTrainer`, `DPOTrainer`, `GRPOTrainer`, `KTOTrainer`, `RewardTrainer`, …) is tabulated in `references/formats-trl.md` — read it before picking columns for any Hugging Face-based run.
 
 Orthogonal to type is **format**: `standard` (plain strings) vs `conversational` (list of `{"role","content"}` messages). Prefer conversational for anything an instruct model will serve, because the trainer applies the model's chat template for you and inference-time shape then matches training-time shape.
 
@@ -39,7 +41,7 @@ Always ensure each example contains all information needed to produce its target
 
 Read the matching reference before generating rows — the shapes differ in ways that silently fail validation.
 
-- **OpenAI hosted fine-tuning (SFT and DPO JSONL)** → `references/formats-openai.md`. SFT is one `{"messages": [...]}` object per line with optional `tools` / `parallel_tool_calls`, uploaded with purpose `"fine-tune"`. DPO is a different three-field shape (`input`, `preferred_output`, `non_preferred_output`) and supports only one-turn preference deltas.
+- **OpenAI-format corpora (SFT and DPO JSONL; hosted tuning shut down)** → `references/formats-openai.md`. SFT is one `{"messages": [...]}` object per line with optional `tools` / `parallel_tool_calls`, formerly uploaded with purpose `"fine-tune"`. DPO is a different three-field shape (`input`, `preferred_output`, `non_preferred_output`) and supports only one-turn preference deltas.
 - **Hugging Face TRL (any local trainer, including Unsloth-driven runs)** → `references/formats-trl.md`. Full type×format matrix, trainer table, tool-calling rows, Harmony/gpt-oss channels, vision rows, and the `extract_prompt` / `unpair_preference_dataset` conversion helpers.
 - **Unsloth chat templates (Alpaca / ShareGPT / ChatML)** → `references/formats-unsloth.md`. `standardize_sharegpt()`, `get_chat_template()` with role mapping, and the supported template-name list.
 - **Gemini / Vertex AI supervised tuning** → `references/formats-google.md`. Rows are built from `contents[]` with `role: user|model` and `parts[]`; JSONL is referenced by a `gs://` URI. Note that fine-tuning is no longer offered through the Gemini API or AI Studio.
@@ -50,7 +52,7 @@ Version-gated shapes (`datasets>=4.7.0` for mixed-type tool arguments, `transfor
 
 Enough to start writing rows without opening a reference; open the reference for tool calling, vision, Harmony, and every trainer kwarg.
 
-OpenAI SFT — one line per example, purpose `"fine-tune"`:
+OpenAI SFT (legacy hosted format; TRL reads `messages` rows) — one line per example:
 ```json
 {"messages": [{"role": "user", "content": "..."}, {"role": "assistant", "content": "..."}]}
 ```
@@ -118,9 +120,11 @@ Only these numbers are vendor-documented — use them as floors, not targets.
 
 | Source | Floor | Recommendation |
 |---|---|---|
-| OpenAI SFT | 10 examples (hard minimum to submit a job) | Start at 50; visible improvement reported at 50–100 |
-| OpenAI DPO | No documented minimum | Treat the SFT floor as a practical floor; prefer far more, DPO is noise-sensitive |
+| OpenAI SFT (historical; service shut down) | 10 examples | Start at 50; visible improvement reported at 50–100 |
 | Unsloth | 100 rows for reasonable results | Over 1,000 preferred |
+| Vertex AI Gemini SFT | Not stated | "At least 100 to 500 examples" (2026-12-14); per-example limit 131,072 tokens, 1 GB JSONL |
+
+Never plan a new OpenAI-bound dataset. DPO has no documented minimum; prefer far more rows than the SFT floor, DPO is noise-sensitive.
 
 Always determine "enough data" empirically rather than by rule of thumb: train on the full dataset and on half of it, compare eval performance, and if the full run is meaningfully better, doubling again is likely to keep helping. This halving experiment is the only documented sizing method and it beats any guessed row count.
 
@@ -133,7 +137,7 @@ Apply these before training; each maps to a specific documented failure mode.
 - **Consistency check.** If two competent annotators would write different "correct" completions for the same prompt, achievable model performance is capped there. Resolve the ambiguity in the spec, not in the model.
 - **Proofread for propagated errors.** Grammar, logic, and style defects in examples get learned and reproduced.
 - **Match class balance to inference-time distribution.** Training that is 60% refusals when ~5% of production traffic warrants refusal produces an over-refusing model. Sample to the serving distribution, not to what was easy to collect.
-- **Split train/held-out early.** Submit both a training and a validation file so the platform reports per-step train-vs-test statistics — that comparison is the primary convergence/overfitting signal. `dataset.train_test_split(test_size=0.1)` for local sets.
+- **Split train/held-out early.** Give the trainer both a training and an evaluation set so it reports train-vs-eval statistics — that comparison is the primary convergence/overfitting signal. `dataset.train_test_split(test_size=0.1)` for local sets.
 - **Review-and-regenerate loop.** Remove or rewrite irrelevant and poor-quality responses; for an imbalanced set, feed the cleaned data back to an LLM with more explicit guidance to generate the missing slices.
 
 When a dataset behaves badly in training, prefer a dataset fix over a hyperparameter fix. The documented hyperparameter responses are narrow: raise epochs by 1–2 if the model under-follows the data (classification-style tasks especially), lower them if output diversity collapses, raise learning rate on stalled convergence, raise batch size for gradient stability at the cost of speed.
@@ -174,9 +178,9 @@ The `datasets` library is the working surface for everything between raw source 
 
 Full operation catalog with parameters: `references/tooling-quality-licensing.md`.
 
-## Validate before you upload
+## Validate before you train
 
-Run `scripts/validate-training-jsonl.py` on any JSONL you are about to submit. It is read-only and stdlib-only: it parses each line, checks the shape against the documented OpenAI SFT / OpenAI DPO / TRL preference / TRL stepwise schemas, flags empty or non-alternating message arrays, reports exact-duplicate rows and prompt collisions with conflicting completions, and prints per-field length distributions.
+Run `scripts/validate-training-jsonl.py` on any JSONL you are about to train on. It is read-only and stdlib-only: it parses each line, checks the shape against the documented OpenAI SFT / OpenAI DPO / TRL preference / TRL stepwise schemas, flags empty or non-alternating message arrays, reports exact-duplicate rows and prompt collisions with conflicting completions, and prints per-field length distributions.
 
 ```bash
 python scripts/validate-training-jsonl.py train.jsonl --schema openai-sft
@@ -199,7 +203,7 @@ Never treat a clean run as proof of quality — it proves shape, not content. Th
 
 ## Official Vendor Sources
 Cite and fetch only these domains for training datasets; cite each vendor only for its own platform; anything else needs owner vetting.
-- Vendors: OpenAI; Hugging Face (Hub, `datasets`, TRL); Unsloth; Google (Gemini API, Vertex AI)
+- Vendors: OpenAI (legacy formats); Hugging Face (Hub, `datasets`, TRL); Unsloth; Google (Gemini API, Vertex AI)
 - Domains: `platform.openai.com`, `developers.openai.com`, `openai.com/enterprise-privacy`, `huggingface.co/docs`, `docs.unsloth.ai`, `unsloth.ai`, `ai.google.dev`, `docs.cloud.google.com`, `cloud.google.com`
 - Dataset owners' own Hub orgs (e.g. `huggingface.co/datasets/bigcode`) only for that dataset's terms.
 - Key pages: https://openai.com/enterprise-privacy/, https://huggingface.co/docs/hub/security, https://huggingface.co/docs/datasets/en/about_dataset_load, https://huggingface.co/docs/trl/en/dataset_formats
@@ -209,7 +213,7 @@ Cite and fetch only these domains for training datasets; cite each vendor only f
 As of 2026-12, dataset formats carry no crypto; PQC matters where datasets are stored and moved. Training data is long-lived and a prime harvest-now-decrypt-later target.
 
 - Always encrypt datasets at rest with AES-256 and wrap data keys in a KMS reached over hybrid ML-KEM TLS (Google `*.googleapis.com` endpoints offer it; for other clouds see the `cloud-platforms` skills); never use RSA key transport for archives.
-- Always upload to tuning APIs from runtimes on OpenSSL 3.5+ so the transfer can negotiate `X25519MLKEM768`.
+- Always upload datasets (Hub, cloud storage, tuning APIs) from runtimes on OpenSSL 3.5+ so the transfer can negotiate `X25519MLKEM768`.
 - Record dataset hashes and keep any signing crypto-agile; ML-DSA dataset-signing tooling is not confirmed [UNVERIFIED] (last verified 2026-12-05).
 
 Sources: https://cloud.google.com/blog/products/identity-security/pqc-in-plaintext-google-clouds-post-quantum-cryptography-roadmap (fetched 2026-12-04 by an earlier agent)
@@ -218,7 +222,7 @@ Read `references/encryption.md` for storage and transport encryption, PQ status,
 
 ## Reference files
 
-- `references/formats-openai.md` — OpenAI SFT and DPO JSONL shapes, `beta`, size floors, dataset-focused best practices.
+- `references/formats-openai.md` — legacy OpenAI SFT and DPO JSONL shapes, conversion to TRL, dataset-focused best practices.
 - `references/formats-trl.md` — TRL type×format matrix, trainer→type table, tool calling, Harmony, vision, SFT/DPO dataset kwargs, conversion helpers.
 - `references/formats-unsloth.md` — Alpaca / ShareGPT / ChatML shapes, chat-template application, sizing and synthetic-data guidance.
 - `references/formats-google.md` — Gemini `Content`/`Part` schema, Gemini API tuning availability, Vertex AI SFT job launch.
@@ -242,6 +246,7 @@ Read `references/encryption.md` for storage and transport encryption, PQ status,
 - https://docs.unsloth.ai/basics/datasets-guide
 - https://unsloth.ai/docs/get-started/fine-tuning-llms-guide/datasets-guide
 - https://ai.google.dev/gemini-api/docs/model-tuning
+- https://aistudio.google.com/docs/model-tuning
 - https://ai.google.dev/api/generate-content
 - https://ai.google.dev/api/caching
 - https://docs.cloud.google.com/vertex-ai/generative-ai/docs/samples/generativeaionvertexai-tuning-basic
@@ -251,3 +256,6 @@ Read `references/encryption.md` for storage and transport encryption, PQ status,
 - https://huggingface.co/datasets/bigcode/bigcode-pii-dataset
 
 Fetched: 2026-08-05
+Re-verified 2026-12-25: https://developers.openai.com/api/docs/deprecations, https://github.com/huggingface/trl (docs and `trl` 1.20.0 package)
+
+Re-verified 2026-12-14: https://huggingface.co/docs/trl/en/dataset_formats, https://huggingface.co/docs/trl/en/sft_trainer, https://huggingface.co/docs/trl/en/dpo_trainer, https://developers.openai.com/api/docs/guides/supervised-fine-tuning, https://developers.openai.com/api/docs/guides/direct-preference-optimization, https://unsloth.ai/docs/get-started/fine-tuning-llms-guide/datasets-guide, https://aistudio.google.com/docs/model-tuning

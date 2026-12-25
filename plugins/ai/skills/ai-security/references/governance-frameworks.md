@@ -50,8 +50,9 @@ The SAIF Map organizes these across the AI lifecycle with a three-part lens per 
 - Developed through a consensus-driven, open, transparent process with input from **240+ contributing organizations** across private industry, academia, civil society, and government.
 - **Four core functions**, presented as a circular/cyclical model: **Govern, Map, Measure, Manage**.
 - **Gap:** the fetched pages did not enumerate sub-category detail for each function. Do not invent sub-categories — consult the AI RMF Playbook and Crosswalk resources directly when a control-level mapping is required.
-- Supporting resources: **AI RMF Playbook**, **AI RMF Roadmap**, **AI RMF Crosswalk**, various "Perspectives," and the **NIST AI Resource Center (AIRC)**, launched March 30, 2023.
-- **April 7, 2026:** NIST released a concept note for an **AI RMF Profile on Trustworthy AI in Critical Infrastructure**, guiding critical-infrastructure operators on risk-management practices for AI-enabled capabilities — the framework is still actively being extended as of 2026-08-05.
+- Supporting resources: **AI RMF Playbook**, **AI RMF Roadmap**, **AI RMF Crosswalk**, various "Perspectives," and the **NIST AI Resource Center (AIRC)**, launched March 30, 2023 at `airc.nist.gov`.
+- **2026-12-09:** NIST's AI RMF page now announces a **draft RMF 2.0**, the first update to the 2023 framework (responding to the July 2025 White House AI Action Plan). Public comments are due **2027-02-08** and NIST held a webinar on 2026-12-15; Playbook/Roadmap/Crosswalk will be revised after a final version. The page's wording renames it "Super Intelligence Risk Management Framework (SI RMF) 2.0" and its resource center "SIRC" — quote the page's exact title in formal citations and check nist.gov before relying on it. AI RMF 1.0 remains the final published framework.
+- NIST also has a concept note for a profile on trustworthy use in critical infrastructure (the page now words it "Trustworthy SI"), guiding operators on risk-management practices.
 
 ### Generative AI Profile (NIST AI 600-1)
 
@@ -79,3 +80,6 @@ The SAIF Map organizes these across the AI lifecycle with a three-part lens per 
 - https://www.nist.gov/publications/artificial-intelligence-risk-management-framework-generative-artificial-intelligence
 
 Fetched: 2026-08-05
+Re-verified 2026-12-25: https://www.nist.gov/itl/ai-risk-management-framework
+
+Re-verified 2026-12-14: https://saif.google/secure-ai-framework/saif-map

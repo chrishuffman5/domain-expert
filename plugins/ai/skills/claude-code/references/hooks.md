@@ -7,14 +7,17 @@ Read before writing or debugging any hook. Covers every event, matcher semantics
 > Source: https://code.claude.com/docs/en/hooks.md
 
 - **Once per session**: `SessionStart`, `SessionEnd`
-- **Once per turn**: `UserPromptSubmit`, `Stop`, `StopFailure`
+- **Once per turn**: `UserPromptSubmit`, `Stop`, `StopFailure`, `Interrupt` (matcher `user` | `session` | `system`; no decision control)
 - **Per tool call (agentic loop)**: `PreToolUse`, `PostToolUse`, `PostToolUseFailure`, `PostToolBatch`
 - **Async/standalone**: `WorktreeCreate`, `WorktreeRemove`, `FileChanged`, `DirectoryAdded`, `CwdChanged`, `ConfigChange`, `InstructionsLoaded`, `Notification`, `MessageDisplay`
 - **Permission & MCP**: `PermissionRequest`, `PermissionDenied`, `Elicitation`, `ElicitationResult`
 - **Agent/team**: `SubagentStart`, `SubagentStop`, `TeammateIdle`, `TaskCreated`, `TaskCompleted`
 - **Compaction**: `PreCompact`, `PostCompact`
 - **Setup**: `Setup` (one-time, CLI-flag-triggered)
-- **User commands**: `UserPromptExpansion` (slash command expansion, can block)
+- **User commands**: `UserPromptExpansion` (slash command expansion, can block), `PreSkillShellCommand` (matcher `Bash` | `PowerShell`; can block a skill/command's inline shell commands as it loads; `prompt`/`agent` handlers cannot run here and block every matching command)
+- **Model switching**: `PreModelSwitch` (matcher model name; can block via `permissionDecision` or `decision: "block"`), `PostModelSwitch` (context only)
+
+`onFailure: "block"` (v2.1.295+, v2.1.328+ for `mcp_tool`) on a handler makes any hook failure (cannot start, exit other than 0/2, non-2xx HTTP, MCP error, timeout, invalid JSON) act like exit 2; it has no effect on `Stop`, `SubagentStop`, `TaskCompleted`, `TeammateIdle`, or async hooks.
 
 ## Config format
 
@@ -30,7 +33,8 @@ Read before writing or debugging any hook. Covers every event, matcher semantics
             "if": "PermissionRule(pattern)",
             "timeout": 600,
             "statusMessage": "Custom message",
-            "once": false
+            "once": false,
+            "onFailure": "continue|block"
           }
         ]
       }
@@ -57,7 +61,7 @@ Project-level hooks — including skill/agent frontmatter hooks in project files
 | Pattern | Evaluated as |
 |---|---|
 | `"*"`, `""`, omitted | Match all |
-| Only `[a-zA-Z0-9_\- ,\|]` chars | Exact string or `\|`-separated list, e.g. `Bash`, `Edit\|Write` |
+| Only `[a-zA-Z0-9_\- ,\|]` chars | Exact string or `\|`/`,`-separated list, e.g. `Bash`, `Edit\|Write` (`FileChanged`/`StopFailure`: `\|` only) |
 | Contains other chars | Unanchored JS regex, e.g. `^Notebook`, `mcp__memory__.*` |
 
 Matcher values by event:
@@ -66,7 +70,8 @@ Matcher values by event:
 - `SessionStart` → `startup` | `resume` | `clear` | `compact` | `fork`
 - `Setup` → `init` | `maintenance`
 - `SessionEnd` → `clear` | `resume` | `logout` | `prompt_input_exit` | `other`
-- `Notification` → `permission_prompt` | `idle_prompt` | `auth_success`
+- `Notification` → `permission_prompt` | `idle_prompt` | `auth_success` | `auth_storage_failure` | `elicitation_dialog` | `elicitation_url_dialog` | `elicitation_complete` | `elicitation_response` | `agent_needs_input` | `agent_completed` | `quota_auto_resume_fired` | `quota_auto_resume_stale`
+- `PreSkillShellCommand` → `Bash` | `PowerShell`
 - `SubagentStart` / `SubagentStop` → agent type name
 - `PreCompact` / `PostCompact` → `manual` | `auto`
 - `ConfigChange` → `user_settings` | `project_settings` | `local_settings` | `policy_settings` | `skills`
@@ -91,8 +96,8 @@ MCP tool matching: `mcp__<server>__<tool>`, `mcp__memory__.*` (all tools on a se
 
 - `args` present → exec form: no shell interpretation, literal args, placeholders substituted as plain strings.
 - `args` omitted → shell form: tokenized, expands `$VAR`, pipes, `&&`, globs.
-- `shell`: `"bash"` (default) or `"powershell"`.
-- `async` runs in background; `asyncRewake` runs in background and wakes on exit code 2 (implies async).
+- `shell`: `"bash"` (default; `powershell` on Windows without Git Bash) or `"powershell"`.
+- `once` is honored only in skill frontmatter. `async` runs in background; `asyncRewake` runs in background and wakes on exit code 2 (implies async).
 
 ### `http`
 
@@ -115,7 +120,7 @@ Tool text output is treated like stdout; valid JSON is parsed as decisions. A di
 ### `prompt`
 
 ```json
-{ "type": "prompt", "prompt": "Is this command safe to run? Command: $ARGUMENTS", "model": "claude-3-5-sonnet-20241022" }
+{ "type": "prompt", "prompt": "Is this command safe to run? Command: $ARGUMENTS", "model": "claude-haiku-5-5" }
 ```
 
 `$ARGUMENTS` is the hook input JSON as text. Default timeout 30s. The model returns a yes/no decision as JSON.
@@ -154,9 +159,9 @@ Delivered on stdin for `command` hooks, as the POST body for `http` hooks:
 | 2 | Blocking error | stdout/JSON ignored; stderr shown to Claude as an error |
 | other | Non-blocking error | action proceeds; stderr preview in transcript |
 
-**Blockable via exit 2**: `PreToolUse` (blocks tool), `PermissionRequest` (denies), `UserPromptSubmit` (blocks and erases prompt), `UserPromptExpansion` (blocks expansion), `Stop`/`SubagentStop` (prevents stop, continues), `TeammateIdle` (prevents idle), `TaskCreated` (rolls back), `TaskCompleted` (prevents completion), `ConfigChange` (blocks the change, except `policy_settings`), `PreCompact` (blocks compaction), `PostToolBatch` (stops before the next model call), `Elicitation` (denies), `ElicitationResult` (becomes decline), `WorktreeCreate` (any non-zero fails creation).
+**Blockable via exit 2**: `PreToolUse` (blocks tool), `PermissionRequest` (denies), `UserPromptSubmit` (blocks and erases prompt), `UserPromptExpansion` (blocks expansion), `Stop`/`SubagentStop` (prevents stop, continues), `TeammateIdle` (keeps working), `TaskCreated` (cancels the task), `PreModelSwitch` (cancels the switch), `PreSkillShellCommand` (blocks the inline shell), `WorktreeRemove` (fails removal if the directory remains), `TaskCompleted` (prevents completion), `ConfigChange` (blocks the change, except `policy_settings`), `PreCompact` (blocks compaction), `PostToolBatch` (stops before the next model call), `Elicitation` (denies), `ElicitationResult` (becomes decline), `WorktreeCreate` (any non-zero fails creation).
 
-**Non-blocking / informational**: `PostToolUse`, `PostToolUseFailure` (tool already ran or failed — stderr is shown to Claude), `PermissionDenied` (use JSON `retry: true` instead), `Notification`, `SubagentStart`, `SessionStart`, `Setup`, `SessionEnd`, `CwdChanged`, `DirectoryAdded` (debug log only), `FileChanged`, `PostCompact`, `StopFailure` (output and code ignored), `InstructionsLoaded` (exit code ignored), `MessageDisplay`, `WorktreeRemove` (debug log only).
+**Non-blocking / informational**: `PostToolUse`, `PostToolUseFailure` (tool already ran or failed — stderr is shown to Claude), `PermissionDenied` (use JSON `retry: true` instead), `Notification`, `SubagentStart`, `SessionStart`, `Setup`, `SessionEnd`, `CwdChanged`, `DirectoryAdded` (debug log only), `FileChanged`, `PostCompact`, `StopFailure` (output and code ignored), `InstructionsLoaded` (exit code ignored), `MessageDisplay`, `PostModelSwitch`, `Interrupt`.
 
 ## JSON output schema (exit 0)
 
@@ -164,7 +169,6 @@ Delivered on stdin for `command` hooks, as the POST body for `http` hooks:
 {
   "continue": true,
   "stopReason": "Optional stop message",
-  "suppressOutput": false,
   "systemMessage": "Optional warning for user",
   "terminalSequence": "\u001b]777;notify;Title;Message\u0007",
   "decision": "block|allow",
@@ -185,9 +189,9 @@ Delivered on stdin for `command` hooks, as the POST body for `http` hooks:
 }
 ```
 
-Universal fields: `continue` (default true; false stops all processing), `stopReason`, `suppressOutput`, `systemMessage`, `terminalSequence` (allowlisted OSC 0/1/2 titles, OSC 9/99/777 notifications, and bare BEL only — CSI, palette, and OSC 8/52/1337 are rejected).
+Universal fields: `continue` (default true; false stops all processing), `stopReason`, `systemMessage`, `terminalSequence` (allowlisted OSC 0/1/2 titles, OSC 9/99/777 notifications, and bare BEL only — CSI, palette, and OSC 8/52/1337 are rejected).
 
-- **Top-level `decision` + `reason`** (block): `UserPromptSubmit`, `UserPromptExpansion`, `PostToolUse`, `PostToolUseFailure`, `PostToolBatch`, `Stop`, `SubagentStop`, `ConfigChange`, `PreCompact`.
+- **Top-level `decision` + `reason`** (block): `UserPromptSubmit`, `UserPromptExpansion`, `PostToolUse`, `PostToolUseFailure`, `PostToolBatch`, `Stop`, `SubagentStop`, `ConfigChange`, `PreCompact`, `TeammateIdle`, `TaskCreated`, `TaskCompleted`.
 - **`hookSpecificOutput.permissionDecision`**: `PreToolUse` → `allow`/`deny`/`ask`/`defer`, plus `updatedInput` to modify tool arguments.
 - **`hookSpecificOutput.decision.behavior`**: `PermissionRequest` → `allow`/`deny`, plus `updatedInput`.
 - **`hookSpecificOutput.retry`**: `PermissionDenied` → `retry: true` lets the model retry.
@@ -204,17 +208,19 @@ Env vars exported to the hook subprocess: `CLAUDE_PROJECT_DIR`, `CLAUDE_PLUGIN_R
 
 ## Per-event input fields and examples
 
-**`SessionStart`** — input `{hook_event_name, source: "startup|resume|fork|clear|compact"}`. Output can set `additionalContext`, `initialUserMessage`, `watchPaths`, `sessionTitle`, `reloadSkills`. Exit 2 is shown but the session proceeds.
+Every event also gets the common fields; only the event-specific ones are listed.
 
-**`UserPromptSubmit`** — input `{hook_event_name, prompt}`. Default timeout 30s (lowered from 600). Cannot rewrite the prompt, only inject `additionalContext`.
+**`SessionStart`** — `source` (`startup|resume|clear|compact|fork`), optional `model`, `agent_type`, `session_title`; resumes add `seconds_since_last_response`, `context_tokens`, `prompt_cache_likely_expired`. Output can set `additionalContext`, `initialUserMessage`, `watchPaths`, `sessionTitle`, `reloadSkills`. It cannot block.
+
+**`UserPromptSubmit`** — `prompt`. Default timeout 30s. It cannot rewrite the prompt: inject `additionalContext`, set `sessionTitle`, or block (`suppressOriginalPrompt` hides the text).
 
 ```json
-{"hooks":{"UserPromptSubmit":[{"hooks":[{"type":"command","command":"git rev-parse --short HEAD | jq -nR '{hookSpecificOutput: {hookEventName: \"UserPromptSubmit\", additionalContext: \"Current commit: \\(inputs.line)\"}}'","timeout":5}]}]}}
+{"hooks":{"UserPromptSubmit":[{"hooks":[{"type":"command","command":"git rev-parse --short HEAD | jq -nR '{hookSpecificOutput: {hookEventName: \"UserPromptSubmit\", additionalContext: \"Current commit: \\(input)\"}}'","timeout":5}]}]}}
 ```
 
-**`UserPromptExpansion`** — input `{hook_event_name, command_name}`. Exit 2 or `decision: "block"` blocks skill/command expansion.
+**`UserPromptExpansion`** — `expansion_type`, `command_name`, `command_args`, `command_source`, `prompt`. Exit 2 or `decision: "block"` blocks the expansion.
 
-**`PreToolUse`** — input `{hook_event_name, tool_name, tool_input, tool_use_id}`. The `if` field narrows matching, e.g. `"if": "Bash(rm *)"`.
+**`PreToolUse`** — `tool_name`, `tool_input`, `tool_use_id`. The `if` field narrows matching, e.g. `"if": "Bash(rm *)"`; it is best-effort, so enforce with permission rules.
 
 ```bash
 #!/bin/bash
@@ -230,59 +236,63 @@ fi
 {"hooks":{"PreToolUse":[{"matcher":"Bash","hooks":[{"type":"command","if":"Bash(rm *)","command":"${CLAUDE_PROJECT_DIR}/.claude/hooks/block-rm.sh"}]}]}}
 ```
 
-**`PostToolUse`** — input adds `tool_result: {success, output}`. Exit 2 shows stderr to Claude (the tool already ran); `updatedToolOutput` replaces the result Claude sees.
+**`PostToolUse`** — adds `tool_response`, `duration_ms`. Exit 2 shows stderr to Claude (the tool already ran); `updatedToolOutput` replaces the result Claude sees.
 
 ```json
-{"hooks":{"PostToolUse":[{"matcher":"Write|Edit","hooks":[{"type":"command","if":"Edit(*.ts)","command":"eslint --fix '${tool_input.file_path}'","timeout":30}]}]}}
+{"hooks":{"PostToolUse":[{"matcher":"Write|Edit","hooks":[{"type":"command","if":"Edit(*.ts)","command":"jq -r '.tool_input.file_path' | xargs eslint --fix","timeout":30}]}]}}
 ```
 
-**`PostToolUseFailure`** — input adds `tool_error` instead of `tool_result`.
+**`PostToolUseFailure`** — `error`, `is_interrupt`, `duration_ms` in place of `tool_response`.
 
-**`PostToolBatch`** — input `{hook_event_name, tool_calls: [{tool_name, tool_input, tool_result}]}`. Exit 2 or `decision: "block"` stops before the next model call.
+**`PostToolBatch`** — `tool_calls` (each with `tool_name`, `tool_input`, `tool_use_id`, `tool_response`). Exit 2 or `decision: "block"` stops before the next model call.
 
-**`Stop`** — input `{hook_event_name, last_assistant_message, turn_duration_ms}`. Exit 2 or `decision: "block"` + `reason` prevents stopping and continues the conversation.
+**`Stop`** — `stop_hook_active`, `last_assistant_message`, `background_tasks`, `session_crons`. Exit 2 or `decision: "block"` + `reason` continues the conversation; after eight consecutive continuations without a tool call Claude Code ends the turn anyway.
 
-**`SubagentStop`** — input adds `agent_id`, `agent_type`. Same decision semantics as `Stop`; frontmatter `Stop` hooks auto-convert to `SubagentStop` at runtime.
+**`SubagentStop`** — adds `agent_id`, `agent_type`, `agent_transcript_path`. Same decision semantics as `Stop`; frontmatter `Stop` hooks convert to `SubagentStop` at runtime.
 
-**`PermissionRequest`** — input `{hook_event_name, tool_name, tool_input}`. Output `hookSpecificOutput.decision.behavior: allow|deny` plus `updatedInput`. Exit 2 denies.
+**`PermissionRequest`** — `tool_name`, `tool_input`, `permission_suggestions`. Output `hookSpecificOutput.decision.behavior: allow|deny` plus `updatedInput`.
 
-**`PermissionDenied`** — fires when the auto-mode classifier denies a tool. Output `hookSpecificOutput.retry: true` lets the model retry.
+**`PermissionDenied`** — `tool_name`, `tool_input`, `tool_use_id`, `reason`; fires on auto-mode classifier denials. `hookSpecificOutput.retry: true` lets the model retry.
 
-**`Notification`** — input `{hook_event_name, notification_type, message}`. No blocking.
+**`Notification`** — `message`, `notification_type`. No blocking.
 
-**`WorktreeCreate`** — input `{hook_event_name, base_path}`. Command hooks return the path on stdout; HTTP hooks return `worktreePath` in JSON. Any non-zero exit aborts creation.
+**`WorktreeCreate`** — `name`. Command hooks print the worktree path on stdout; HTTP hooks return `hookSpecificOutput.worktreePath`. Any non-zero exit aborts creation.
 
-**`WorktreeRemove`** — input `{hook_event_name, worktree_path}`. Cleanup only.
+**`WorktreeRemove`** — `worktree_path`.
 
-**`FileChanged`** — input `{hook_event_name, file_path}`. Matcher is literal filenames only.
+**`FileChanged`** — `file_path`, `event` (`change|add|unlink`). The matcher builds the watch list from literal filenames; extend it with `watchPaths`.
 
 ```json
 {"hooks":{"FileChanged":[{"matcher":".envrc|.env","hooks":[{"type":"command","command":"direnv allow"}]}]}}
 ```
 
-**`CwdChanged`** — input `{hook_event_name, new_cwd}`. No matcher support.
+**`CwdChanged`** — `old_cwd`, `new_cwd`. No matcher support.
 
-**`DirectoryAdded`** — input `{hook_event_name, directory_path, source: "slash_command|register_repo_root"}`.
+**`DirectoryAdded`** — `directory`, `source` (`slash_command|register_repo_root`).
 
-**`ConfigChange`** — input `{hook_event_name, config_source}`. Exit 2 or `decision: "block"` blocks the change except for `policy_settings`.
+**`ConfigChange`** — `source`, `file_path`. Exit 2 or `decision: "block"` blocks the reload, except for `policy_settings`.
 
-**`InstructionsLoaded`** — input `{hook_event_name, file_path, load_reason}`. Informational; the practical use is debugging which CLAUDE.md/rules loaded and why.
+**`InstructionsLoaded`** — `file_path`, `memory_type`, `load_reason`. Informational; use it to see which CLAUDE.md and rules loaded and why.
 
-**`PreCompact` / `PostCompact`** — input `{hook_event_name, trigger_reason: "manual|auto"}`. `PreCompact` exit 2 or `decision: "block"` prevents compaction.
+**`PreCompact` / `PostCompact`** — `trigger` (`manual|auto`); `PreCompact` adds `custom_instructions`, `PostCompact` adds `compact_summary`. `PreCompact` can block.
 
-**`Elicitation` / `ElicitationResult`** — input includes `mcp_server` and `elicitation_request`/`user_response`. Output `hookSpecificOutput: {action: accept|decline|cancel, content}`.
+**`PreModelSwitch`** — `from_model`, `to_model`, `requested_model`, `source`, cache and cost fields. **`PostModelSwitch`** adds context only.
 
-**`MessageDisplay`** — input `{hook_event_name, message_text}`. `displayContent` replaces on-screen text only. Default timeout 10s.
+**`Elicitation` / `ElicitationResult`** — `mcp_server_name`, `mode`, plus the request or the response (`action`, `content`). Output `hookSpecificOutput: {action: accept|decline|cancel, content}`.
 
-**`StopFailure`** — input `{hook_event_name, error_type, error_message}`. Matcher values: `rate_limit`, `overloaded`, `authentication_failed`, `oauth_org_not_allowed`, `billing_error`, `invalid_request`, `model_not_found`, `server_error`, `max_output_tokens`, `unknown`. Not blockable; exit code and output ignored.
+**`MessageDisplay`** — `turn_id`, `message_id`, `index`, `final`, `delta` (batch of new lines). `displayContent` replaces on-screen text only. Default timeout 10s.
 
-**`TeammateIdle`** — input `{hook_event_name, agent_id, agent_type}`. Exit 2, `continue: false`, or `decision: "block"` prevents idle.
+**`StopFailure`** — `error`, optional `error_details`, `last_assistant_message`. Matcher values: `rate_limit`, `overloaded`, `authentication_failed`, `oauth_org_not_allowed`, `account_on_hold`, `billing_error`, `invalid_request`, `model_not_found`, `server_error`, `max_output_tokens`, `cloud_credential_error`, `unknown`. Not blockable.
 
-**`TaskCreated` / `TaskCompleted`** — input `{hook_event_name, task_id, task_description}`. Exit 2 rolls back creation or prevents completion respectively.
+**`Interrupt`** — `source` (`user|session|system`), `reason`, optional `via`. Default timeout 30s.
 
-**`SessionEnd`** — input `{hook_event_name, end_reason: "clear|resume|logout|prompt_input_exit|other"}`. Shared 1.5s timeout budget, raised to match a longer per-hook timeout up to 60s. Cleanup only.
+**`TeammateIdle`** — `teammate_name`, `team_name`. Exit 2 or `decision: "block"` keeps the teammate working.
 
-**`Setup`** — input `{hook_event_name, setup_mode: "init|maintenance"}`. Triggered by `--init-only`, or `--init`/`--maintenance` in plugin-development `-p` mode. Use for CI/Docker one-time setup. Exit 2 shows stderr and continues.
+**`TaskCreated` / `TaskCompleted`** — `task_id`, `task_subject`, `task_description`, optional `teammate_name`, `team_name`. Exit 2 cancels creation or completion.
+
+**`SessionEnd`** — `reason` (`clear|resume|logout|prompt_input_exit|other`). Default 1.5s budget, raised by per-hook `timeout` up to 60s (or `CLAUDE_CODE_SESSIONEND_HOOKS_TIMEOUT_MS`).
+
+**`Setup`** — `trigger` (`init|maintenance`), from `claude --init-only`, `-p --init`, or `-p --maintenance`. Cannot block.
 
 ## Hooks in skill/agent frontmatter
 
@@ -303,9 +313,9 @@ Scoped to the component, run only while it is active, cleaned up on finish. Proj
 
 ## Controls and debugging
 
-- Disable everything: `{"disableAllHooks": true}` — settings-level only. Managed hooks require `disableAllHooks` set in managed settings to be disabled.
+- Disable everything: `{"disableAllHooks": true}`. Only `disableAllHooks` in managed settings disables managed hooks; a user-level `true` wins over a project's `.claude/settings.json` (v2.1.353+) but not over `settings.local.json`.
 - `/hooks` — read-only browser of all hook events, matchers, handler details, and source (User/Project/Local/Plugin/Session/Built-in).
-- `CLAUDE_CODE_DEBUG=1 claude code` — captures full hook stderr, JSON validation failures, non-blocking errors, and subprocess output.
+- `claude --debug` or `claude --debug-file <path>` — writes hook execution details to the debug log (`CLAUDE_CODE_DEBUG_LOG_LEVEL=verbose` for matcher counts).
 
 ## Common issues
 
@@ -320,3 +330,4 @@ Scoped to the component, run only while it is active, cleaned up on finish. Proj
 - https://code.claude.com/docs/en/hooks.md
 
 Fetched: 2026-08-05
+Re-verified 2026-12-25: https://code.claude.com/docs/en/hooks.md

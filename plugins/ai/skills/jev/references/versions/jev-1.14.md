@@ -1,6 +1,6 @@
-# Jev 1.14 (current) and the SDK releases that target it
+# Jev 1.14 (served by `jev-latest`) and the SDK releases
 
-Read this when you are pinning a model id, checking where an alias points, upgrading an SDK, or deciding whether a feature (Box, images, long context) works on the version you call. For 1.13-only facts see `jev-1.13.md`.
+Read this when you are pinning a model id, checking where an alias points, upgrading an SDK, or deciding whether a feature (Box, images, long context) works on the version you call. As of 2026-12-25 the newest release is `jev-1.16.0` (`jev-1.16.md`); 1.14 remains what `jev-latest` resolves to. For 1.13-only facts see `jev-1.13.md`.
 
 ## Model
 
@@ -11,29 +11,26 @@ Read this when you are pinning a model id, checking where an alias points, upgra
 |---|---|---|
 | Model id | `jev-1.14.0` | `jev-1.13.0` |
 | Released | "Available from October 14, 2026" | not stated (launch 2026-09-15) |
-| Status | "Newest Jev release" | still callable; no deprecation date listed |
+| Status | callable; deprecation notice expected (see `jev-1.16.md`) | same |
 | Price | $0.042 per 1M input tokens ($42 per billion); output free | same |
 | Context (default) | 64k per request, 32k per question | same |
 | Context (opt-in) | 262k for both, with `TypeSafe-Danger-Zone-Long-Context: true` | same ("also works on Jev 1.13") |
 | Input | Text, PNG/JPEG images (images need `TypeSafe-Danger-Zone-Images: true`) | same ("also works on Jev 1.13") |
 | Question types | Choice, Score, Noul, **Box** | Choice, Score, Noul |
 
-Changelog entry for Jev 1.14 (the page's only entry): better multilingual support; new Box question type (needs 1.14); images in `state`, `instructions` or `criteria`; long-context header.
+Changelog entry for Jev 1.14: better multilingual support; new Box question type; images in `state`, `instructions` or `criteria`; long-context header.
 
-- No newer model was found: models.md, changelog.md, llms.txt and the blog index list nothing past `jev-1.14.0` as of 2026-11-13. That is absence from fetched pages, not a vendor statement.
 - Audio and video input are not supported on either version.
 
 ## Aliases
 
-> Source: https://docs.typesafe.ai/models.md
-> Source: https://typesafe.ai/blog/jev-1-14 (vendor blog)
+> Source: https://docs.typesafe.ai/models
 
-- `jev-latest` → `jev-1.14.0`: "Most recent stable official release and the SDK default."
-- `jev-preview` → `jev-1.14.0`: no preview build is currently available, so it matches `jev-latest`.
+- `jev-latest` → `jev-1.14.0`: the SDK default.
+- `jev-preview` → `jev-1.16.0`. It tracks `jev-latest` when no preview is available.
 - `GET /v1/models` lists the aliases; versioned ids are accepted whether or not they appear in the list.
-- The blog announced 1.14 under `jev-preview` first, with `jev-latest` to move "in about a week". **The date the alias actually moved is undocumented.** Treat models.md (current state) as authoritative over the blog (point-in-time).
-- The JS SDK docs still say to use `jev-preview` for Box. Both aliases resolve to 1.14.0 today; pin `jev-1.14.0` instead of relying on either alias.
-- Third-party pages lag: Netlify's changelog documents `jev-latest` as 1.13.0, Cloudflare's `typesafe/jev` card is 1.13, and DigitalOcean lists only 1.13.0. See `../purchase-routes.md`.
+- Pin a versioned id instead of relying on either alias. The JS SDK docs' advice to use `jev-preview` for Box predates 1.16.
+- Third-party pages lag: Netlify's original changelog documents `jev-latest` as 1.13.0, Cloudflare's `typesafe/jev` card is 1.13, and DigitalOcean listed only 1.13.0. See `../purchase-routes.md`.
 
 ## Deprecation intent (not yet a policy)
 
@@ -41,7 +38,7 @@ Changelog entry for Jev 1.14 (the page's only entry): better multilingual suppor
 
 - 60 days' notice before `jev-1.13.0` is deprecated; 30 days for `jev-1.14.0`.
 - `jev-1.13.0` "stays available for a while."
-- A formal deprecation policy is "promised but not yet published."
+- TypeSafe's 2026-12-16 post expects notices for both "in the next month" and sets 12 months' notice for LTSafe models from 1.16 on (`jev-1.16.md`).
 
 ## What 1.14 does NOT have
 
@@ -59,7 +56,8 @@ Changelog entry for Jev 1.14 (the page's only entry): better multilingual suppor
 
 | Version | Date (PyPI UTC) | Change |
 |---|---|---|
-| **0.7.5** | 2026-10-14 | **zstd request compression ON by default** ("non-official APIs may not support it yet"); `Image` assets from bytes, path, base64 or PIL; `Box` questions and answers; `attach_assets`. |
+| **0.7.6** | 2026-11-25 | Bug fix: non-finite numbers in question models serialized as strings. PyPI metadata now requires Python ≥ 3.11 (0.7.5 and earlier declared ≥ 3.10). |
+| 0.7.5 | 2026-10-14 | **zstd request compression ON by default** ("non-official APIs may not support it yet"); `Image` assets from bytes, path, base64 or PIL; `Box` questions and answers; `attach_assets`. |
 | 0.7.4 | 2026-10-09 | Non-finite numbers serialized as strings instead of invalid JSON. |
 | 0.7.3 | 2026-10-09 | Async crash with `truststore<=0.10.4` fixed; pooled connections kept alive 30 s. |
 | 0.7.2 | 2026-09-26 | `http2` extra. |
@@ -68,7 +66,7 @@ Changelog entry for Jev 1.14 (the page's only entry): better multilingual suppor
 | 0.6.0 | 2026-09-15 | **Breaking**: `Score.criteria` is an ordered sequence, not an int-keyed dict. |
 | 0.5.7 | 2026-09-11 | First public release (changelog says 09-14 and GitHub 09-12; PyPI upload time wins). |
 
-Python ≥ 3.10. Extras: `http2`, `pil`, `zstd` (install `typesafe-sdk[zstd]` on Python < 3.14).
+Python ≥ 3.11 for 0.7.6 (≥ 3.10 earlier). Extras: `http2`, `pil`, `zstd` (install `typesafe-sdk[zstd]` on Python < 3.14).
 
 ## JS SDK `@typesafe-ai/sdk`
 
@@ -94,6 +92,7 @@ TypeSafe's own `typesafe-ai/skills` repo shipped "Release v0.6.2" on 2026-10-23,
 ## Sources
 - https://docs.typesafe.ai/models.md
 - https://docs.typesafe.ai/changelog.md
+- https://typesafe.ai/blog
 - https://docs.typesafe.ai/llms.txt
 - https://docs.typesafe.ai/model-jaggedness.md
 - https://docs.typesafe.ai/model-jaggedness/jev-1.14.md (404)
@@ -108,3 +107,4 @@ TypeSafe's own `typesafe-ai/skills` repo shipped "Release v0.6.2" on 2026-10-23,
 - https://github.com/typesafe-ai/skills/commits/main
 
 Fetched: 2026-11-13
+Re-verified 2026-12-25: https://docs.typesafe.ai/models, https://docs.typesafe.ai/changelog, https://typesafe.ai/blog/jev-1-16, https://pypi.org/pypi/typesafe-sdk/json, https://registry.npmjs.org/@typesafe-ai/sdk

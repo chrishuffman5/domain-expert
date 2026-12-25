@@ -19,7 +19,9 @@ Best fit: **low-to-medium complexity tasks in well-tested codebases**. A reposit
 
 > Source: https://docs.github.com/en/copilot/concepts/agents/cloud-agent/about-cloud-agent
 
-- **59 minutes maximum execution time per session**, cannot be extended.
+Since 2026-10-28 docs distinguish **GitHub Actions-based** sessions from **cloud sandbox** sessions ("Copilot in the cloud"). Cloud is the default where an environment choice is offered; sandboxes have no one-hour limit, can span repositories, and follow the same firewall settings but do not support `copilot-setup-steps.yml` or larger/self-hosted runners. Sandboxes can join a Tailscale network, and repository administrators can choose their size. Sandbox compute is billed since 2026-11-23 against the account's included compute allowance. Limits below are for Actions-based sessions unless noted.
+
+- **59 minutes maximum execution time per Actions-based session**, cannot be extended.
 - Changes only in the repository specified when the task starts — **no cross-repository modifications** in one run.
 - Single branch, **exactly one pull request per task**.
 - Context access limited to the specified repository by default; broader access requires MCP configuration.
@@ -32,8 +34,8 @@ Best fit: **low-to-medium complexity tasks in well-tested codebases**. A reposit
 
 > Source: https://docs.github.com/en/copilot/concepts/agents/cloud-agent/about-cloud-agent
 
-- All paid Copilot plans; **not** Copilot Free.
-- Copilot Business and Enterprise require **administrator enablement**.
+- The plans page lists cloud agent work as included from Student upward and not in Free; it also says "Copilot in the cloud" is on all plans. Confirm in the product for Free users.
+- Business and Enterprise access is governed by the **Copilot in the cloud** policy and the organization's **Repository access** selection.
 - Repository owners can opt individual repositories out.
 - Usage consumes **GitHub Actions minutes and AI credits** within included allocations.
 - Enhanced features (Copilot Memory, public preview) require Pro, Pro+, or Max/Enterprise-tier plans.
@@ -114,12 +116,14 @@ The `on:` triggers above exist so the setup workflow is validated by CI whenever
 
 > Source: https://docs.github.com/en/copilot/how-tos/use-copilot-agents/cloud-agent/customize-the-agent-environment
 
-Allowlisted for all setups:
+The integrated firewall always allows a set of GitHub hosts and, by default, a recommended allowlist (OS and language package registries, container registries, certificate authorities, Playwright browser downloads). Full list: https://docs.github.com/en/copilot/reference/copilot-allowlist-reference.
+
+When you run your own firewall (self-hosted or larger runners), allow these hosts in addition to the standard Actions runner hosts:
 
 - `uploads.github.com`
 - `user-images.githubusercontent.com`
 
-Plan-scoped Copilot API endpoint, allowlisted based on the calling account's subscription:
+Plan-scoped Copilot API endpoint, by the calling account's subscription:
 
 | Endpoint | Plan |
 |---|---|
@@ -127,7 +131,7 @@ Plan-scoped Copilot API endpoint, allowlisted based on the calling account's sub
 | `api.business.githubcopilot.com` | Copilot Business |
 | `api.enterprise.githubcopilot.com` | Copilot Enterprise |
 
-When the OpenAI Codex third-party agent is enabled, these are also allowlisted: `npmjs.org`, `npmjs.com`, `registry.npmjs.com`, `registry.npmjs.org`, `skimdb.npmjs.com`. (Codex's own operation is the `codex` sibling skill's territory.)
+For the OpenAI Codex third-party agent, also allow: `npmjs.org`, `npmjs.com`, `registry.npmjs.com`, `registry.npmjs.org`, `skimdb.npmjs.com`. (Codex's own operation is the `codex` sibling skill's territory.)
 
 **Incompatibilities — both are hard:**
 
@@ -219,7 +223,7 @@ Workflow: describe the change in chat ("expand unit test coverage") → Copilot 
 
 > Derived from the sourced sections above; ordering is judgement, every constraint cited is sourced earlier in this file.
 
-1. **Plan and admin enablement** — paid plan; Business/Enterprise admin has enabled the cloud agent; the repository is not opted out.
+1. **Plan and admin enablement** — plan includes agent work; the Copilot in the cloud policy and repository access allow it; the repository is not opted out.
 2. **Setup not applied** — is the job in `.github/workflows/copilot-setup-steps.yml` named exactly `copilot-setup-steps`?
 3. **Runner ignored** — did the org disable per-repository runner overrides?
 4. **Network failures during a session** — firewall allowlist; self-hosted or Windows runners require the firewall to be off and proxy env vars set.
@@ -245,5 +249,9 @@ The docs also carry a dedicated `troubleshoot-cloud-agent` how-to page under `/e
 - https://docs.github.com/en/copilot/how-tos/copilot-on-github/copilot-for-github-tasks/use-copilot-to-create-or-update-issues
 - https://github.blog/ai-and-ml/github-copilot/assigning-and-completing-issues-with-coding-agent-in-github-copilot/
 - https://github.blog/news-insights/product-news/github-copilot-meet-the-new-coding-agent/
+- https://github.blog/changelog/2026-10-28-work-from-anywhere-with-a-new-connected-copilot-cloud-experience/
+- https://github.blog/changelog/2026-08-28-upcoming-changes-to-github-copilot-policies-and-billing/
 
 Fetched: 2026-08-05
+Re-verified 2026-12-14: https://docs.github.com/en/copilot/concepts/agents/cloud-agent/about-cloud-agent (59 min, one branch/PR, repo rules, GitHub-hosted only: confirmed), https://docs.github.com/en/copilot/how-tos/use-copilot-agents/cloud-agent/customize-the-agent-environment (job name, 59 timeout, firewall hosts, self-hosted/Windows incompatibility, checkout@v6/setup-node@v7: confirmed), https://docs.github.com/en/copilot/how-tos/use-copilot-agents/cloud-agent/configuring-agent-settings (now also documents .github/copilot/settings.json plugins; the two toggles were not re-confirmed on the fetched text); entry points, automations, JetBrains/VS Code IDE pages not re-fetched
+Re-verified 2026-12-25 (docs source): copilot-on-github limitations, cloud sandboxes, setup steps, required hosts, firewall page.

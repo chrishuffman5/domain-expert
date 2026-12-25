@@ -11,7 +11,7 @@ Read when the response must be machine-parseable, or when tool inputs must valid
 
 Use the first when you want data back; use the second when you want a reliable call into your own code. They compose.
 
-Supported models: `claude-opus-5`, `claude-opus-4-8`, `claude-opus-4-7`, `claude-opus-4-6`, `claude-sonnet-5`, `claude-sonnet-4-6`, `claude-sonnet-4-5-20250929`, `claude-haiku-4-5-20251001`, `claude-mythos-5`, `claude-mythos-preview`, `claude-opus-4-5-20251101`. Available on the Claude API, Claude Platform on AWS, Amazon Bedrock, Google Cloud, and Microsoft Foundry — notably broader platform coverage than the server tools.
+Supported models (as of 2026-12-25): `claude-opus-5-6`, `claude-sonnet-5-6`, `claude-fable-5-2`, `claude-mythos-5-2`, `claude-fable-5-1`, `claude-mythos-5-1`, `claude-fable-5`, `claude-mythos-5`, `claude-mythos-preview`, `claude-opus-5-5`, `claude-opus-5`, `claude-sonnet-5-5`, `claude-sonnet-5`, `claude-haiku-5-5`, `claude-haiku-4-5-20251001`, `claude-opus-4-8`, `claude-opus-4-7`, `claude-opus-4-6`, `claude-sonnet-4-6`, `claude-opus-4-5-20251101` (Sonnet 4.5 is no longer listed; it is retired). On models that reject forced `tool_choice` (Opus 5.5/5.6, Sonnet 5.5/5.6, Fable/Mythos 5.1/5.2) structured outputs and strict tool use are the replacement. Available on the Claude API, Claude Platform on AWS, Amazon Bedrock, Google Cloud, and Microsoft Foundry — notably broader platform coverage than the server tools.
 
 ## JSON output
 
@@ -43,9 +43,15 @@ Claude returns valid JSON matching the schema directly in the text content block
 
 > Source: https://platform.claude.com/docs/en/build-with-claude/structured-outputs
 
-**Supported**: `object`, `array`, `string`, `integer`, `number`, `boolean`, `null`; `enum`; `const`; `anyOf`; `allOf`; `$ref` / `$def` / `definitions`; string `format` values `date-time`, `time`, `date`, `email`, `uri`, `ipv4`, `uuid`; array `minItems` (only 0 or 1); `required`; `additionalProperties: false`.
+**Supported**: `object`, `array`, `string`, `integer`, `number`, `boolean`, `null`; `enum` and `const` (scalar values only); `anyOf`; `allOf`; `$ref` / `$defs` / `definitions`; `default`; `required`; `additionalProperties: false`; string `format` values `date-time`, `time`, `date`, `duration`, `email`, `hostname`, `uri`, `ipv4`, `ipv6`, `uuid`; simple `pattern` regexes (no backreferences, lookarounds or `\b`); array `minItems` (only 0 or 1).
 
-**Not supported**: recursive schemas; numeric constraints (`minimum`, `maximum`, `multipleOf`); string length constraints (`minLength`, `maxLength`); `additionalProperties` set to anything other than `false`; external `$ref` URLs; complex types inside `enum`.
+**Not supported** (400): recursive schemas; `oneOf`; `not`; numeric constraints (`minimum`, `maximum`, `multipleOf`); other array constraints; `additionalProperties` other than `false`; external `$ref`; complex types inside `enum`. `minLength`/`maxLength` are accepted but **not enforced**.
+
+On Opus 5.6 and Sonnet 5.6, most keywords outside JSON Schema (such as OpenAPI's `nullable`) also return 400; use `"type": ["string", "null"]`. Earlier models can differ: https://platform.claude.com/docs/en/build-with-claude/structured-outputs/earlier-models.
+
+Limits: at most 256 `strict` tools per request on the 5.6 models (20 on Opus 5.5 and Sonnet 5.5), plus internal complexity limits and a 180-second compilation timeout.
+
+A response on a model later than Claude 5.5 can stop with `stop_reason: "schema_enforcement_failed"`: discard it and run none of its tool calls (Amazon Bedrock returns an error instead).
 
 Design to the supported subset and enforce the rest in your code. A schema using `minimum` or `maxLength` is not a working guardrail here — validate those server-side after parsing.
 
@@ -83,7 +89,7 @@ The same schema subset applies. Strict mode composes with `defer_loading` (tool 
 | C# | Generic `Create<T>()` |
 | Go | Raw JSON schema via `OutputConfigParam` |
 
-Schema-grammar compilation is cached automatically for **24 hours**, so repeated requests with the same schema do not re-pay the compile cost. Keep schemas stable rather than generating them per request.
+The compiled schema is cached for up to **24 hours** since last use. Keep schemas stable rather than generating them per request.
 
 ## Sources
 
@@ -91,3 +97,4 @@ Schema-grammar compilation is cached automatically for **24 hours**, so repeated
 - https://platform.claude.com/docs/en/agents-and-tools/tool-use/tool-search-tool
 
 Fetched: 2026-08-05
+Re-verified 2026-12-25: https://platform.claude.com/docs/en/build-with-claude/structured-outputs.md, https://platform.claude.com/docs/en/build-with-claude/structured-outputs/schema-rules.md

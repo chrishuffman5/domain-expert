@@ -13,7 +13,7 @@ Callbacks are hook functions executing at predefined points in an agent's execut
 Runs before the agent processes a request.
 
 ```python
-def before_agent_callback(callback_context: CallbackContext) -> Optional[Content]
+def before_agent_callback(callback_context: CallbackContext) -> Optional[types.Content]
 ```
 
 - `None` → normal execution continues.
@@ -21,13 +21,13 @@ def before_agent_callback(callback_context: CallbackContext) -> Optional[Content
 
 ### `after_agent_callback`
 
-Runs after the agent completes processing, before returning results.
+Runs after the agent completes successfully; skipped if `before_agent_callback` returned content.
 
 ```python
-def after_agent_callback(callback_context: CallbackContext, content: Content) -> Content
+def after_agent_callback(callback_context: CallbackContext) -> Optional[types.Content]
 ```
 
-Returns the (possibly modified) `Content` to replace the agent's output.
+It cannot rewrite the agent's output; returned `Content` is appended as an extra response. To change model output, use `after_model_callback`.
 
 ### `before_model_callback`
 
@@ -47,18 +47,18 @@ Processes the LLM response before the agent uses it.
 
 ```python
 def after_model_callback(callback_context: CallbackContext,
-                         llm_response: LlmResponse) -> LlmResponse
+                         llm_response: LlmResponse) -> Optional[LlmResponse]
 ```
 
-Returns the (possibly modified) `LlmResponse`.
+Return `None` to keep the response, or an `LlmResponse` to replace it.
 
 ### `before_tool_callback`
 
 Validates or modifies tool arguments before execution.
 
 ```python
-def before_tool_callback(callback_context: CallbackContext, tool: Tool,
-                         args: Dict[str, Any]) -> Optional[Dict[str, Any]]
+def before_tool_callback(tool: BaseTool, args: Dict[str, Any],
+                         tool_context: ToolContext) -> Optional[Dict[str, Any]]
 ```
 
 - `None` → executes the tool with the (possibly modified) arguments.
@@ -69,18 +69,18 @@ def before_tool_callback(callback_context: CallbackContext, tool: Tool,
 Post-processes tool results.
 
 ```python
-def after_tool_callback(callback_context: CallbackContext, tool: Tool,
-                        args: Dict[str, Any], result: Dict[str, Any]) -> Dict[str, Any]
+def after_tool_callback(tool: BaseTool, args: Dict[str, Any], tool_context: ToolContext,
+                        tool_response: Dict[str, Any]) -> Optional[Dict[str, Any]]
 ```
 
-Returns the (possibly modified) tool result.
+Return `None` to keep the result, or a dict to replace it. Use these exact parameter names. Falsy returns such as `{}` do not stop the chain or skip the tool. `callback_context` is not a parameter of either tool callback.
 
 ### Registration
 
 ```python
 my_agent = LlmAgent(
     name="MyAgent",
-    model="gemini-2.0-flash",
+    model="gemini-flash-latest",
     instruction="Be helpful.",
     before_model_callback=my_before_model_logic,
     after_tool_callback=my_after_tool_logic
@@ -89,7 +89,7 @@ my_agent = LlmAgent(
 
 **Documented use cases**: observation ("Log detailed information at critical steps for monitoring"), customization of data flow, guardrails ("Enforce safety rules, validate inputs/outputs"), state management (read/update session state during execution), and integration (trigger external actions, implement caching).
 
-On ADK 2.0 the callback mechanisms are the *supported* extension point — legacy `_run_async_impl()` overrides are bypassed under the graph engine, so logic that lived there moves here. See `versions/2.0.md`.
+On ADK 2.0 the migration guide moves custom logic from 1.x execution overrides into these callbacks. See `versions/2.0.md`.
 
 ## Runtime
 
@@ -116,7 +116,7 @@ The `/runtime/` sub-pages listed in the sitemap — `runtime/ambient-agents`, `r
 
 Consequences, state them rather than guessing:
 
-- The exact `Runner.run_async()` signature (parameter names, ordering, optional arguments) is not verified here.
+- `Runner.run_async()` in Python 2.17.1 takes keyword arguments: `user_id`, `session_id`, `invocation_id`, `new_message`, `state_delta`, `run_config`, `yield_user_message`, `abort_signal`.
 - The complete `RunConfig` field list is not verified here.
 - Resume/cancel semantics beyond the one-line summaries above are not verified here.
 
@@ -126,3 +126,5 @@ Consequences, state them rather than guessing:
 - https://adk.dev/runtime/
 
 Fetched: 2026-08-05
+Re-verified 2026-12-25: https://github.com/google/adk-docs/blob/main/docs/callbacks/types-of-callbacks.md and signatures in google-adk 2.17.1 (the runtime section was not re-read).
+Re-verified 2026-12-14: https://aistudio.google.com/docs/models (gemini-2.0-flash is listed as shut down; gemini-flash-latest is the current Flash alias)

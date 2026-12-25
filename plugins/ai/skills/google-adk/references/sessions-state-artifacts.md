@@ -35,8 +35,8 @@ Examples: `context.state["temp:current_user_id"]` versus `context.state["user:di
 
 | Type | Scope | Use case |
 |---|---|---|
-| `InMemoryService` | Runtime only | Development, testing |
-| `DatabaseSessionService` | Persistent | Production with a database backend |
+| `InMemorySessionService` | Runtime only | Development, testing |
+| `DatabaseSessionService` | Persistent | Production with a database backend (`pip install "google-adk[db]"`) |
 | `VertexAiSessionService` | Cloud-managed | Google Cloud integration |
 
 `SessionService` manages the full lifecycle: creation, retrieval, updating (appending Events, modifying State), deletion. In-memory implementations are for "local testing and fast development" only — they lose all data on restart, so cloud-based or database options are recommended for production persistence.
@@ -52,7 +52,7 @@ Sub-pages under Sessions (sitemap-listed): Rewind Sessions (`session/rewind/`), 
 `MemoryService` enables searching historical context and external knowledge, accessed through `ToolContext`:
 
 ```python
-relevant_docs = tool_context.search_memory("query about topic")
+relevant_docs = await tool_context.search_memory("query about topic")  # inside an async tool
 ```
 
 ## Artifacts

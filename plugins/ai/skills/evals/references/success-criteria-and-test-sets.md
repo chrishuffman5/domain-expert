@@ -123,3 +123,4 @@ The Claude Console "Evaluation" tool UI page (`platform.claude.com/docs/en/test-
 - https://developers.openai.com/api/docs/guides/evaluation-best-practices
 
 Fetched: 2026-08-05
+Re-verified 2026-12-14: https://platform.claude.com/docs/en/test-and-evaluate/define-success.md, https://platform.claude.com/docs/en/test-and-evaluate/develop-tests.md (SMART properties, eight criteria, F1 0.85 / 0.1% toxicity examples, volume examples 1,000/50/200/100/500: confirmed; Console Evaluation tool page not re-fetched)

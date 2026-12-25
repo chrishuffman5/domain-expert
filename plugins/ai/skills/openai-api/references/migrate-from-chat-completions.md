@@ -2,13 +2,13 @@
 
 Read when porting an existing `chat.completions` codebase, or when deciding whether to port at all.
 
-## Status as of 2026-08-05
+## Status as of 2026-12-14
 
 > Source: https://developers.openai.com/api/docs/guides/migrate-to-responses
 
 Chat Completions **remains fully operational and supported, with no announced deprecation date.** OpenAI's guidance is a recommendation, not a forced migration: "While Chat Completions remains supported, Responses is recommended for all new projects."
 
-Separately and much more urgently: **the Assistants API — a different, older product — is being deprecated, with full sunset on 2026-08-26.** Code calling Assistants, Threads, or Runs needs a migration plan now. Do not conflate the two; telling a team their Chat Completions code has a sunset date is wrong.
+Separately and much more urgently: **the Assistants API — a different, older product — was shut down on 2026-08-26 and is no longer available** (the migration guide says it "was officially sunset on August 26, 2026"). Code still calling Assistants, Threads, or Runs is broken; move to Responses and the Conversations API. Do not conflate the two; telling a team their Chat Completions code has a sunset date is wrong.
 
 ## Field-by-field mapping
 
@@ -30,7 +30,7 @@ Side-by-side:
 ```javascript
 // Chat Completions
 const completion = await client.chat.completions.create({
-  model: "gpt-5.6",
+  model: "gpt-6.2-sol",
   messages: [
     { role: "system", content: "You are a helpful assistant." },
     { role: "user", content: "Hello!" },
@@ -40,7 +40,7 @@ console.log(completion.choices[0].message.content);
 
 // Responses
 const response = await client.responses.create({
-  model: "gpt-5.6",
+  model: "gpt-6.2-sol",
   instructions: "You are a helpful assistant.",
   input: "Hello!",
 });
@@ -82,3 +82,4 @@ Step 6 is a full rewrite, not a tweak: Chat Completions streaming deltas and Res
 - https://developers.openai.com/api/docs/guides/migrate-to-responses
 
 Fetched: 2026-08-05
+Re-verified 2026-12-14: https://developers.openai.com/api/docs/guides/migrate-to-responses, https://developers.openai.com/api/docs/deprecations

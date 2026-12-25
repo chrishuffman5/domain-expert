@@ -28,6 +28,8 @@ delta = 1.5,             # two-sided clipping constraint
 mask_truncated_completions = True
 ```
 
+These are the tutorial's choices. `GRPOConfig` defaults in TRL differ: `loss_type="dapo"`, `epsilon_high=None`, `delta=None`, `mask_truncated_completions=False`, `beta=0.0`. TRL also accepts `cispo`, `sapo`, `luspo` and `vespo` loss types in its current source.
+
 Other key fields: `use_vllm` (enable vLLM for fast rollout/inference during training), `learning_rate`, `num_generations` (completions sampled per prompt), `max_steps` (recommended minimum: 300).
 
 ## Reward functions and verifiers
@@ -73,3 +75,4 @@ model.push_to_hub_gguf("hf/repo", tokenizer)       # GGUF for llama.cpp / Ollama
 - https://docs.unsloth.ai/get-started/reinforcement-learning-rl-guide/tutorial-train-your-own-reasoning-model-with-grpo
 
 Fetched: 2026-08-05
+Re-verified 2026-12-14: https://unsloth.ai/docs/get-started/reinforcement-learning-rl-guide/tutorial-train-your-own-reasoning-model-with-grpo (loss_type bnpo/grpo/dr_grpo/dapo, epsilon 0.2, epsilon_high 0.28, delta 1.5, mask_truncated_completions, >=300 steps, params-in-B ~ VRAM-in-GB all unchanged)

@@ -2,9 +2,9 @@
 # count-tokens.sh — read-only: pre-flight the input token count of a Messages request body.
 #
 # Why: /v1/messages/count_tokens is FREE, does not consume Messages rate limit, and has its
-# own RPM pool (Start 2,000/min, Build 4,000/min, Scale 8,000/min). Use it before sizing cost
+# own RPM pool (Start 5,000/min, Build 10,000/min, Scale 20,000/min). Use it before sizing cost
 # or context, especially when migrating across the Claude 4.7 tokenizer boundary (~30% more
-# tokens for the same text on Opus 4.7+/Fable 5/Mythos 5).
+# tokens for the same text on Claude 4.7 and later).
 #
 # Usage:  ANTHROPIC_API_KEY=sk-ant-... ./count-tokens.sh request.json
 #         cat request.json | ANTHROPIC_API_KEY=sk-ant-... ./count-tokens.sh -
@@ -17,7 +17,7 @@
 # Read-only: generates no completion and stores nothing.
 #
 # Source: https://platform.claude.com/docs/en/build-with-claude/token-counting
-# Fetched: 2026-08-05
+# Fetched: 2026-12-25
 
 set -euo pipefail
 

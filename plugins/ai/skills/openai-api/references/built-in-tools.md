@@ -17,12 +17,14 @@ tools: [{ type: "web_search" }]
 | Option | Values / notes |
 |---|---|
 | `search_context_size` | `"low"` \| `"medium"` \| `"high"` — how much retrieved context reaches the model |
-| `return_token_budget` | `"unlimited"` for extensive research runs; GPT-5+ reasoning models only |
+| `return_token_budget` | `"default"` \| `"unlimited"`; GPT-5+ reasoning models only. `unlimited` raises latency and cost; the Python SDK 3.76.1 type does not list it, so pass it as an extra field |
 | `external_web_access` | boolean, default `true`; `false` gives cache-only mode |
 | `search_content_types` | array of `"image"` and/or `"text"` for mixed-media search |
 | `image_settings` | `max_results`, `caption` |
 | `filters` | up to 100 `allowed_domains` or `blocked_domains`; omit the `http(s)://` scheme |
 | `user_location` | approximate geography — country code, city, region, or timezone |
+
+The top-level `max_tool_calls` request field caps calls across all built-in tools. `include: ["web_search_call.action.sources"]` returns every URL consulted.
 
 `search_context_size` is the main cost/quality dial: retrieved context is billed as input tokens, so `"high"` on a chatty endpoint is a real line item. `external_web_access: false` is the control to reach for when a workload must not make live outbound fetches.
 
@@ -35,7 +37,7 @@ Response shape:
 
 ```python
 response = client.responses.create(
-    model="gpt-5.6",
+    model="gpt-6.2-sol",
     tools=[{"type": "web_search"}],
     input="What was a positive news story from today?"
 )
@@ -100,7 +102,7 @@ Language support: Python is primary; the tool also processes documents, images, 
 
 ```javascript
 const resp = await client.responses.create({
-  model: "gpt-5.6",
+  model: "gpt-6.2-sol",
   tools: [{ type: "code_interpreter", container: { type: "auto", memory_limit: "4g" } }],
   input: "solve the equation 3x + 11 = 14"
 });
@@ -112,7 +114,7 @@ const resp = await client.responses.create({
 
 > Source: https://developers.openai.com/api/docs/guides/tools-computer-use
 
-**Tool type:** `computer`. **Required model:** `gpt-5.6`, or `gpt-5.4` for earlier support. Other models will not drive this loop.
+**Tool type:** `computer`. The page gives no complete model list (check the model's Tools section); its examples use `gpt-6.2-sol`. For GPT-6 Astra it recommends code execution, with `computer` remaining supported as an alternative. `computer-use-preview` shut down 2026-07-23.
 
 The loop:
 
@@ -128,7 +130,7 @@ Supported actions: `click`, `double_click`, `drag` (path array), `move`, `scroll
 
 ```javascript
 const response = await client.responses.create({
-  model: "gpt-5.6",
+  model: "gpt-6.2-sol",
   tools: [{ type: "computer" }],
   input: "Check if Filters panel is open. Click Show filters if needed."
 });
@@ -147,21 +149,21 @@ Two paths:
 - **Image API** — standalone generation/editing endpoints. Best for single-image workflows.
 - **Responses API `image_generation` tool** — image generation inside conversational/agentic flows, with multi-turn editing.
 
-Models: `gpt-image-2` (latest), `gpt-image-1.5`, `gpt-image-1`, `gpt-image-1-mini`. **Organization verification may be required.**
+Models: `gpt-image-2.6-sunburst` / `gpt-image-2.6-flare` (SVG and animated GIF output via the Image API, markup-guided edits, `complexity` low/medium/high defaulting to high) and `gpt-image-2.5-sunburst` / `gpt-image-2.5-flare`; `gpt-image-2` variants shut down 2027-02-10. In the Responses `image_generation` tool, pick a mainline model at top level and the image model in the tool `model` field; `action` is `auto`/`generate`/`edit`. Use `safety_identifier` instead of the deprecated `user`. `gpt-image-1`, `-1.5` and `-1-mini` have shut down. API Organization Verification may be required before using GPT Image models.
 
 Capabilities: text-to-image generation; editing via new prompts or mask-based partial edits; image references as input; multi-turn iterative refinement via `previous_response_id` or image ids; streaming with `partial_images` set to 0–3.
 
 | Option | Values |
 |---|---|
 | size | `1024x1024` up to `3840x2160`, or `auto` |
-| quality | `low` / `medium` / `high` / `auto` |
-| format | PNG (default) / JPEG / WebP |
+| quality | `low` / `medium` / `high` / `auto`; the SDK types also list `xhigh` and `max` (per-model support unverified) |
+| output_format | `png` (default) / `jpeg` / `webp`; `svg` and `gif` on 2.6 models |
 | compression | 0–100% for JPEG/WebP |
-| background | opaque or automatic — **transparent background is not supported on `gpt-image-2`** |
+| background | `transparent` / `opaque` / `auto` in the SDK types; per-model support of `transparent` is unverified |
 
-If a design requires transparency, `gpt-image-2` is the wrong model; that constraint drives model choice, not a post-processing step.
+If a design requires transparency, confirm current support on the model you pin before committing; do not assume.
 
-Pricing: `gpt-image-2` bills by output tokens based on resolution and quality; older models used per-image pricing. Text prompts and reference images consume input tokens. Rates in `models-and-pricing.md`.
+Pricing: current image models bill by output tokens based on resolution and quality; older models used per-image pricing. Text prompts and reference images consume input tokens. Rates in `models-and-pricing.md`.
 
 ## Gaps — do not fill from memory
 
@@ -177,3 +179,5 @@ Pricing: `gpt-image-2` bills by output tokens based on resolution and quality; o
 - https://developers.openai.com/api/docs/guides/image-generation
 
 Fetched: 2026-08-05
+Re-verified 2026-12-14: https://developers.openai.com/api/docs/guides/tools-computer-use, https://developers.openai.com/api/docs/guides/image-generation, https://developers.openai.com/api/docs/guides/tools-code-interpreter, https://developers.openai.com/api/docs/guides/tools-web-search, https://developers.openai.com/api/docs/changelog
+Re-verified 2026-12-25: https://developers.openai.com/api/docs/guides/tools-web-search, https://developers.openai.com/api/docs/guides/image-generation, https://github.com/openai/openai-python (tool parameter types, 3.76.1)

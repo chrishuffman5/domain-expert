@@ -5,7 +5,7 @@
 ## Storage encryption
 
 - **TypeSafe side:** no fetched TypeSafe page states an at-rest algorithm, key hierarchy or customer-managed key (BYOK/HYOK) option. The privacy policy promises only "reasonable efforts to protect your data" and "no guarantees"; the DPA (Schedule I) defers technical measures to the Trust Center (`trust.typesafe.ai`, JavaScript-rendered, unfetchable). Encryption at rest is [UNVERIFIED].
-- **Location:** "The Services are hosted in the United States"; EEA/UK users transfer data to the US (privacy policy). No regional residency option is documented.
+- **Location:** "The Services are hosted in the United States"; EEA/UK users transfer data to the US (privacy policy). TypeSafe's Jev 1.16 post (https://typesafe.ai/blog/jev-1-16, read 2026-12-25) adds that `api.us.typesafe.ai` guarantees US processing and that `api.typesafe.ai` also processes in the EU and APAC from mid-January 2027, not before 2027-01-16.
 - **Retention:** personal data kept "as long as reasonably necessary"; DPA Schedule I says "as long as necessary", with no deletion/return obligation at termination stated. MCA telemetry (logs, hashes, statistics) is kept perpetually (see `limitations-and-security.md`).
 - **Zero data retention:** enterprise-only, requested via `https://support.typesafe.ai/forms/support-request`. No training on input.
 - **Client side:** `TYPESAFE_API_KEY` is a bearer secret in your environment; the SDKs do not encrypt it. Gated tool-call arguments and `state` are sent to TypeSafe (or the route's provider) whatever the verdict, so keep secrets out of them.

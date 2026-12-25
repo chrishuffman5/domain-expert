@@ -1,6 +1,6 @@
 # pi session format — version 3
 
-Read this when writing a parser, exporter, or audit tool over pi's `.jsonl` session files. This is the only versioned artifact documented in pi's docs; the docs themselves are published under an unversioned `/docs/latest/` path with no per-release changelog pages, so there is no other version-gated behavior to record here as of 2026-08-05.
+Read this when writing a parser, exporter, or audit tool over pi's `.jsonl` session files. This is the only versioned artifact documented in pi's docs; the docs are published under an unversioned `/docs/latest/` path; per-release changes are in the changelog (see `1.x-changes.md`). Facts as of 2026-12-25 (pi 1.11.0).
 
 ## Version marker
 
@@ -14,7 +14,7 @@ The version lives on the header line, which is always the first line of the file
 
 The same header shape appears as the first record of the `--mode json` event stream (see `../modes-and-cli.md`), so a stream consumer and a file parser can share the version check.
 
-**Always branch on `version` before parsing.** Only `version: 3` is documented; treat any other value as unknown and refuse rather than guessing. Versions 1 and 2 are not described in the fetched documentation — their entry shapes are unverified here.
+**Always branch on `version` before parsing.** Version 1 is a legacy linear sequence, version 2 added the `id`/`parentId` tree, version 3 renamed the `hookMessage` role to `custom`. pi migrates older files to 3 on load; an external parser should refuse versions it does not handle.
 
 ## File layout in version 3
 
@@ -45,7 +45,9 @@ Entries form a **tree** through `id`/`parentId`; the current position is the act
 | `SessionMessageEntry` | Wraps `AgentMessage` objects; roles `user`, `assistant`, `toolResult`, `bashExecution`, `custom` |
 | `ModelChangeEntry` (`model_change`) | `provider`, `modelId` |
 | `ThinkingLevelChangeEntry` (`thinking_level_change`) | `thinkingLevel` |
-| `CompactionEntry` | Summary of earlier context; optional `retainedTail` array of messages; `tokensBefore` count |
+| `CompactionEntry` (`compaction`) | `summary`, required `firstKeptEntryId`, `tokensBefore`, optional `usage` |
+| `UsageEntry` (`usage`) | `kind`, `provider`, `model`, `usage` — not part of model context; treat unknown `kind` as normal usage |
+| `ContextEditEntry` (`context_edit`) | `targetId`, `replacement` (null omits) — apply the latest per target when rebuilding context |
 | `BranchSummaryEntry` | Written on branch switch; `fromId` references the branched-from entry |
 | `CustomEntry` (`custom`) | `customType`, `data` — extension state, **never sent to the LLM** |
 | `CustomMessageEntry` | `content`, `display` boolean, optional `details` — extension-injected and **sent to the LLM** |
@@ -62,7 +64,7 @@ Entries form a **tree** through `id`/`parentId`; the current position is the act
 - `ModelChangeEntry` and `ThinkingLevelChangeEntry` let an audit tool attribute each turn to a specific provider/model and reasoning level.
 - Ephemeral runs (`--no-session`) write no file at all, and `PI_SESSION_FILE` is unset.
 
-**Unverified:** field-level types beyond those listed (e.g. the full `AgentMessage` shape, `retainedTail` element schema) are not published on the fetched pages. Inspect a real session file rather than assuming.
+**Unverified:** field-level types beyond those listed : see `docs/message-types.md` for `AgentMessage` shapes, and inspect a real session file rather than assuming.
 
 ## Sources
 
@@ -72,4 +74,9 @@ Entries form a **tree** through `id`/`parentId`; the current position is the act
 - https://pi.dev/docs/latest/json
 - https://pi.dev/docs/latest/environment-variables
 
+A header may also carry `parentSession` (sessions created by `/fork`, `/clone`, or `newSession`).
+- https://docs.pi.dev/latest/session-format
+
 Fetched: 2026-08-05
+Re-verified 2026-12-25: docs/session-format.md in github.com/earendil-works/pi
+Re-verified 2026-12-14: https://docs.pi.dev/latest/session-format (header version 3 still current; ContextEditEntry present)

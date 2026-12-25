@@ -2,7 +2,7 @@
 """Read-only preflight for the OpenAI Agents SDK (Python).
 
 Reports the interpreter version, installed package versions against the
-dependency floors documented in pyproject.toml on main (2026-08-05), and which
+dependency floors documented in pyproject.toml on main (v0.30.0, verified 2026-12-25), and which
 SDK-relevant environment variables are set. Values of secrets are NEVER printed
 -- only whether the variable is present.
 
@@ -22,14 +22,14 @@ except ImportError:  # pragma: no cover - Python < 3.8
 
 # (distribution name, documented floor, note)
 DEPENDENCIES = [
-    ("openai-agents", "0.19.4 pinned on main 2026-08-05", "the SDK itself"),
-    ("openai", ">=2.45.0,<3", "Responses API client"),
+    ("openai-agents", "0.30.0 current on 2026-12-25", "the SDK itself"),
+    ("openai", ">=3.48.0,<4", "Responses API client"),
     ("pydantic", ">=2.12.2,<3", "tool schemas and output_type"),
     ("griffelib", ">=2,<3", "docstring parsing for tool descriptions"),
     ("typing-extensions", ">=4.12.2,<5", ""),
     ("requests", ">=2.0,<3", ""),
-    ("websockets", ">=15.0,<17", "realtime WebSocket transport"),
-    ("mcp", ">=1.19.0,<3", "MCP client transports"),
+    ("websockets", ">=15.0,<18", "realtime WebSocket transport"),
+    ("mcp", ">=1.30.0,<3 (not 2.0.*, 2.1.*)", "MCP client transports"),
 ]
 
 OPTIONAL_EXTRAS = [
@@ -69,7 +69,7 @@ def main():
     print(f"  python {v.major}.{v.minor}.{v.micro}  (requires-python >=3.10: {'ok' if ok else 'TOO OLD'})")
     print(f"  executable: {sys.executable}")
 
-    print("\n== Core packages (documented floors, 2026-08-05) ==")
+    print("\n== Core packages (documented floors, openai-agents 0.30.0) ==")
     for dist, floor, note in DEPENDENCIES:
         got = installed(dist)
         suffix = f"  # {note}" if note else ""
@@ -104,3 +104,4 @@ if __name__ == "__main__":
 # - https://openai.github.io/openai-agents-python/tracing/
 # - https://raw.githubusercontent.com/openai/openai-agents-python/main/docs/config.md
 # Fetched: 2026-08-05
+# Re-verified 2026-12-25: dependency floors against v0.30.0 pyproject.toml

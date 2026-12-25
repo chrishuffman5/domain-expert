@@ -1,5 +1,7 @@
 # Hugging Face TRL: dataset formats and types
 
+Current release as of 2026-12-25: `trl` 1.20.0.
+
 Read when preparing data for any TRL-based trainer (including Unsloth runs, which drive TRL trainers underneath): choosing columns, adding tool calls or images, or converting between dataset types.
 
 ## Format vs type
@@ -87,16 +89,16 @@ Stepwise supervision (process reward / PRM data — per-step completions with pe
 | `SFTTrainer` | Language modeling or Prompt-completion |
 | `DPOTrainer` | Preference (explicit prompt recommended) |
 | `GRPOTrainer` | Prompt-only |
-| `KTOTrainer` | Unpaired preference or Preference |
+| `KTOTrainer` | Unpaired preference or Preference (explicit prompt recommended) |
 | `RewardTrainer` | Preference (implicit prompt recommended) |
 | `RLOOTrainer` | Prompt-only |
-| `experimental.bco.BCOTrainer` | Unpaired preference or Preference |
 | `experimental.cpo.CPOTrainer` | Preference |
 | `experimental.gkd.GKDTrainer` | Prompt-completion |
-| `experimental.online_dpo.OnlineDPOTrainer` | Prompt-only (both formats; auto-applies chat template) |
+| `AsyncGRPOTrainer`, `DistillationTrainer` | Prompt-only |
+| `experimental.online_dpo.OnlineDPOTrainer` (in 1.20.0; absent from the main branch) | Prompt-only (both formats; auto-applies chat template) |
 | `experimental.orpo.ORPOTrainer` | Preference |
-| `experimental.ppo.PPOTrainer` | Tokenized language modeling |
-| `experimental.prm.PRMTrainer` | Stepwise supervision |
+
+`trl` 1.20.0 has no BCO, PPO or PRM trainer; pin an older release if a pipeline depends on one.
 
 ## Tool calling in datasets
 
@@ -162,10 +164,11 @@ Mixing text-only and vision-language rows in one dataset requires `transformers>
 - Supports **pre-tokenized** datasets (an `input_ids` column). An optional `labels` column (`-100` marks tokens excluded from loss) is used as-is if present; otherwise labels are built from `assistant_masks` / `completion_mask` columns, else default to a copy of `input_ids`.
 - `dataset_text_field` (default `"text"`) — column holding text for the standard/language-modeling path.
 - `packing` (default `False`) — pack multiple examples into fixed-length blocks. `packing_strategy` is `"bfd"` (best-fit decreasing, default), `"bfd_split"`, or `"wrapped"`.
-- `completion_only_loss` — for prompt-completion datasets, loss is computed on completion tokens only by default (`True`); set `False` to train on the full sequence.
+- `completion_only_loss` (default `None`) — `None` means completion-only for prompt-completion datasets and full sequence for language modeling; set `False` to train on the full sequence.
+- `loss_type` (default `"nll"`; also `"dft"`), `learning_rate` default `2e-5`.
 - `assistant_only_loss` (default `False`) — for conversational datasets, restrict loss to assistant turns. Requires the chat template to include `{% generation %}` / `{% endgeneration %}` Jinja keywords (TRL auto-patches known families like Qwen3; custom templates must add them manually).
 - `max_length` (default `1024`) — tokenized sequences are truncated (`truncation_mode="keep_start"` is the only supported mode; `"keep_end"` is deprecated). Set `max_length=None` for VLMs so truncation doesn't strip image tokens.
-- `eos_token` — override when a base model's tokenizer chat template doesn't match its default EOS (e.g. for `Qwen/Qwen2.5-1.5B`, set `eos_token="<|im_end|>"`).
+- `eos_token` — overrides `processing_class.eos_token` as the end-of-turn token. For Qwen-style base models with a built-in chat template, the trainer adds `<|im_end|>` to the generation config's stop tokens itself. `truncation_mode="keep_end"` is removed in TRL v2.0.0.
 
 Example preprocessing (arbitrary dataset → prompt-completion, reasoning wrapped in `<think>` tags):
 ```python
@@ -194,7 +197,7 @@ def preprocess_function(example):
     }
 dataset = dataset.map(preprocess_function, remove_columns=["instruction", "input", "accepted", "ID"])
 ```
-- Key `DPOConfig` fields: `beta` (default `0.1`; controls deviation from the reference model — higher beta = less deviation), `loss_type` (default `["sigmoid"]`; also `hinge`, `ipo`, `exo_pair`, `nca_pair`, `robust`, `bco_pair`, `sppo_hard`, `aot` / `aot_unpaired`, `apo_zero` / `apo_down`, `discopop`, `sft`, `sigmoid_norm` — combinable via `loss_weights`), `label_smoothing` (default `0.0`; Robust DPO expects `[0.0, 0.5)`, EXO recommends `1e-3`), `max_length` (default `1024`), `truncation_mode="keep_start"` (only supported value).
+- Key `DPOConfig` fields: `beta` (default `0.1`; controls deviation from the reference model — higher beta = less deviation), `loss_type` (default `["sigmoid"]`; also `hinge`, `ipo`, `exo_pair`, `nca_pair`, `robust`, `bco_pair`, `sppo_hard`, `aot` / `aot_unpaired`, `apo_zero` / `apo_down`, `discopop`, `sft`, `sigmoid_norm`, `udpo` — combinable via `loss_weights`), `label_smoothing` (default `0.0`; Robust DPO expects `[0.0, 0.5)`, EXO recommends `1e-3`), `max_length` (default `1024`), `truncation_mode="keep_start"` (only supported value).
 - Vision preference datasets: provide `image` / `images`, same as SFT; set `max_length=None` to avoid truncating image tokens.
 - Tool calling with DPO: `prompt` / `chosen` / `rejected` conversations may include `tool_calls` and `tool`-role messages, plus a `tools` column of JSON schemas — same shape as SFT tool calling.
 
@@ -222,3 +225,6 @@ Other documented conversions: prompt-completion → language modeling (concatena
 - https://huggingface.co/docs/trl/en/dpo_trainer
 
 Fetched: 2026-08-05
+Re-verified 2026-12-25: https://github.com/huggingface/trl (docs/source/dataset_formats.md, sft_trainer.md, config classes) and the `trl` 1.20.0 package (config defaults, `extract_prompt`, `unpair_preference_dataset` run on sample rows)
+
+Re-verified 2026-12-14: https://huggingface.co/docs/trl/en/dataset_formats, https://huggingface.co/docs/trl/en/sft_trainer, https://huggingface.co/docs/trl/en/dpo_trainer (these now serve TRL v1.20.0 docs with transformers v5.27 / datasets v5.2 links). Table changes: the v1.20.0 trainer table no longer lists experimental BCO, PPO or PRM trainers (UNVERIFIED whether removed or just not listed); SFTConfig adds `loss_type` (`nll` default, `dft`), `learning_rate` default 2e-5 (DPOConfig 1e-6); SFT with a vision dataset and `assistant_only_loss` needs `transformers>=5.18.0`; DPOConfig `loss_type` list now also includes `sigmoid_norm` and `udpo`.

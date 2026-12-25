@@ -1,121 +1,72 @@
-# Cursor models, plans, and cost mechanics
+# Cursor / Grok Build models, plans, and cost mechanics
 
-Read this when explaining Cursor's two usage pools, choosing an Auto mode, deciding whether Max Mode applies, estimating third-party model cost, or mapping a feature to a plan tier.
+Read this when explaining usage pools, choosing an Auto mode, deciding whether Max Mode applies, estimating third-party model cost, or mapping a feature to a plan tier.
 
-All figures are as fetched on 2026-08-05 and are the kind of thing that changes — restate them as "as of 2026-08-05" and point users at `cursor.com/pricing` for current numbers.
+Figures are as of 2026-12-25 and change often; restate them with that date and point users at `grok.com/pricing` (`cursor.com/pricing` redirects there) for current numbers. Cursor was acquired by SpaceX in August 2026; the docs brand the product **Grok Build**, sold as part of **The X Subscription**.
 
 For cross-vendor model capability comparison and tier selection independent of Cursor, use the `model-selection` sibling skill.
 
-## Available models and the two pools
-
-> Source: https://cursor.com/docs/models
-
-Cursor exposes models from two usage pools, both resetting monthly:
-
-**Cursor Models pool**
-
-- **Cursor Grok 4.5** — described as "jointly trained with SpaceXAI for long-running work"
-- **Composer 2.5** — Cursor's own proprietary agentic coding model
-
-This pool carries "significantly more included usage" than the third-party pool. Steering a cost-sensitive user toward Composer 2.5 or Grok 4.5 is the main lever for staying inside a plan's included usage.
-
-**Other Models pool**
-
-50+ third-party options from OpenAI (GPT-5 series variants), Anthropic (Claude models), Google (Gemini series), and others — "charged at the model's API price," with at least $20/month of included usage on Pro and above.
-
-Per-model context-window sizes were **not** stated on the fetched pages; individual `docs/models/<model>.md` reference pages exist but were not fetched. Treat context-window claims as unverified.
-
 ## Plans
 
-> Source: https://cursor.com/docs/models-and-pricing.md
+> Source: https://docs.grok.com/build/agents-window/models-and-pricing
+> Source: https://grok.com/pricing
 
-**Individual:**
+| Plan | Price (monthly, personal) | Included usage | Third-party models |
+|---|---|---|---|
+| Free | $0 | Limited Agent and Chat | Not available |
+| Plus | $8 | Base pool; Grok 4.7/4.6/4.5 and Composer 2.5 at fixed settings (Fast off, medium effort, Grok 4.7 at 256k); no Auto, Cloud Agents, Automations, Bugbot, Origin | Not available |
+| Premium | $30 | 4x Plus; adds Cloud Agents, Automations, Origin code hosting, Bugbot, Grok Bot | API list price from prepaid credit |
+| Super | $100 | 15x Plus, priority access at peak | API list price from prepaid credit |
+| Ultra | $200 | 50x Plus, earliest access to new models | API list price from prepaid credit |
+| Teams | per seat, matches the seat tier | | API list price plus the Grok Build Token Rate on eligible models |
+| Enterprise | custom, pooled | | API list price plus the Grok Build Token Rate on eligible models |
 
-| Plan | Price | Included third-party model usage |
-|---|---|---|
-| Start (India only) | ₹649/month | None — Cursor Models pool only |
-| Pro | $20/month | $20 |
-| Pro Plus | $60/month | $70 |
-| Ultra | $200/month | $400 |
+Paid plans share **one weekly-refreshing pool** across the editor Agent, the Grok Build TUI, Cloud Agents, Grok Bot, and the Grok apps; remaining usage shows in editor settings and at grok.com/dashboard.
 
-**Business:**
+**Legacy plans** (Pro $20, Pro+, Ultra, Start, Teams Standard/Premium) "keep working as they are, with two monthly usage pools and on-demand usage"; Max Mode applies only to them. The August figures for those plans (Pro $20 with $20 third-party usage, Pro Plus $60/$70, Ultra $200/$400, Teams $40/$120) were not re-listed on the current page and are unconfirmed.
 
-| Plan | Price |
-|---|---|
-| Teams — Standard | $40/user/month |
-| Teams — Premium | $120/user/month (5x Standard agent limits) |
-| Enterprise | Custom pricing, priority support |
+## Included models and third-party list prices
 
-Example third-party rates, per million tokens (input/output):
+> Source: https://docs.grok.com/build/agents-window/models-and-pricing
 
-| Model | Input | Output |
-|---|---|---|
-| Claude Sonnet 5 | $3 | $15 (launch promo $2 / $10 through August 2026) |
-| GPT-5.4 | $2.50 | $15 |
-| Gemini 3.1 Pro | $2 | $12 |
-| Claude Opus 5 | $5 | $25 |
+**Included pool**: Composer 2.5 (SpaceXSI; $0.50 in / $2.50 out per 1M), Grok 4.5 ($2 / $6), Grok 4.6 ($2 / $6), Grok 4.7 ($2 / $6; 500k-context variant $4 / $12; long context above 256k input bills at 2x; Fast mode 2x). Each has a Fast variant at higher rates. Grok 4.7 launched 2026-09-21.
 
-## Plan feature gates
+**Third-party list prices (per 1M tokens, input / output)**: Claude Fable 5.2 $8 / $40, Claude Opus 5.6 $4 / $20, Claude Opus 5.5 $4 / $20, Claude Sonnet 5.6 $2 / $10, Claude Sonnet 5.5 $2 / $10, Claude Haiku 5.5 $0.10 / $0.50 (5x above 100k input), GPT-6 Astra $10 / $50, GPT-6 Sol $2 / $10, GPT-6 Luna $0.10 / $0.50, GPT-6.1 Sol $2 / $10, GPT-6.1 Terra $1 / $5, GPT-6.2 Astra $8 / $40, GPT-6.2 Sol $2 / $10, GPT-6.3 Astra $8 / $40, Gemini Helium $1.50 / $7.50, Gemini 3.8 Flash $0.75 / $3.75, Gemini 4 Argon/Carbon $4 / $20, Gemini 4 Hydrogen $1.50 / $7.50, Gemini 4 Neon $3 / $15, Gemini 3.1 Pro $2 / $12, Muse Wonder (Meta) $4 / $20, Muse Ember 1.1 (Meta) $0.07 / $0.35 (its free period ended 2026-12-15; the table may still say Free). Fast mode costs 2x on Claude Opus 5.6 and GPT-6.x. OpenAI long context above about 272k input bills 2x input and 1.5x output. Claude Opus 5.6 defaults to 300k context, up to 1M in Max Mode, 128k max output; Sonnet 5.6 reaches 1M with no surcharge. Regional/US-only endpoints are +10%.
 
-> Source: https://cursor.com/pricing
-
-| Tier | What it unlocks |
-|---|---|
-| **Hobby (Free)** | No credit card; limited Agent requests; access to Composer |
-| **Pro ($20/mo)** | Extended Agent limits, generous Grok & Composer allowances, frontier model access, MCPs/skills/hooks, cloud agents, usage-based Bugbot billing |
-| **Pro+** | 3x Pro Agent limits; same frontier model and Composer access; MCPs, skills, hooks, cloud agents; usage-based Bugbot |
-| **Ultra** | 20x Pro Agent limits; frontier models and Composer; priority access to new features; usage-based Bugbot |
-| **Teams (Standard & Premium)** | All Individual features plus centralized billing/administration, internal marketplace for rules/skills/plugins, agentic code review via Bugbot, shared team context for agents/automations, usage analytics dashboard, **team-wide privacy mode**, SAML/OIDC SSO. Premium adds 5x Standard agent limits |
-| **Enterprise (custom)** | All Teams features plus pooled usage, invoice/PO billing, SCIM seat management, repository/model/MCP access controls, auto-run/browser/network controls, audit logs, service accounts, AI code tracking API, priority support |
-
-Two gates worth surfacing early in a purchase conversation: **MCP servers, hooks, and cloud agents start at Pro** (not Free), and **SCIM plus model/MCP access controls are Enterprise-only**.
+**Older models** (Claude 4.x, Fable 5/5.1, Opus 4.8/5, Gemini 3.x, Kimi K2.7 Code, Kimi K3, DeepSeek, GLM, ...) are listed separately or dropped; some are still pickable. Per-model context-window sizes beyond those stated above remain unverified.
 
 ## Max Mode
 
-> Source: https://cursor.com/docs/models
+> Source: https://docs.grok.com/build/agents-window/models-and-pricing
 
-**Definition:** "Max Mode extends a model's context window beyond the default limit," and applies only to **legacy request-based plans**.
+"Max Mode" applies only to **legacy request-based plans**, billed at the model's API rate **plus 20%**. On those plans some capabilities (Fast mode and 1M context on Claude Opus 5.6, for example) require it. It does not apply to current plans; the equivalent surcharge is the Token Rate on Teams/Enterprise.
 
-**Cost:** billed at the model's API rate **plus 20%**.
+## Auto and Router
 
-**Availability:** some models — Claude 4.5 Opus and GPT-5.5 are named — **require** Max Mode on legacy request-based plans; other models support it as an optional toggle.
+> Source: https://cursor.com/changelog (2026-07-22 "Cursor Router")
 
-If a user on a current (non-legacy) plan asks about Max Mode, the answer is that it does not apply to them — the equivalent modern surcharge is the Cursor Token Rate below.
-
-## Auto modes
-
-> Source: https://cursor.com/docs/models, https://cursor.com/docs/models-and-pricing.md
-
-Three automatic model-selection strategies:
-
-1. **Auto Cost** — "charged at per million tokens rate regardless of which model is used" (flat rate). Most predictable spend.
-2. **Auto Balance** — "charged at Model API rates for the model used, based on actual usage."
-3. **Auto Intelligence** — similar to Auto Balance, with model selection optimized for capability rather than cost.
-
-On Teams/Enterprise, "Cursor Router picks the model for each Auto request based on your optimization mode."
-
-Auto Cost is also the mode exempt from the Cursor Token Rate — see below — which makes it doubly the choice for a team optimizing predictability over peak capability.
+Select **Auto**, then choose how the router optimizes: **Cost, Balance, or Intelligence**; per-request classification by task type and complexity; routed model can be shown or hidden (hidden by default); soft and hard enforcement for standardizing a team on Auto. Docs now say "Grok Build Router" picks among included and third-party models on Teams/Enterprise. The older names (Auto Cost / Auto Balance / Auto Intelligence) and the Cost mode's flat-rate/Token-Rate exemption were not re-confirmed.
 
 ## Additional cost factors
 
-> Source: https://cursor.com/docs/models-and-pricing.md
-
-- **Max Mode surcharge** — +20% on API pricing, legacy request-based plans only
-- **Cursor Token Rate** (Teams/Enterprise) — **$0.25 per million tokens** applied to third-party model requests; **exempt** for first-party models and for Auto Cost mode
-- **Regional data residency** — **10% uplift** on eligible models
-- **Cloud Agents** — charged at API pricing for the selected model, scaling with the selected context window; a spend limit is set on first activation
+- **Grok Build Token Rate** (Teams/Enterprise) — $0.25 per million tokens on eligible third-party requests; it does not apply to included models or Cost mode, and models with cache reads under $0.10 per million are exempt.
+- **Regional data residency** — **10% uplift** on eligible models (US-only residency).
+- **Cloud Agents** — billed at the selected model's rates; set a spend limit on first activation (August docs; not re-confirmed).
 
 ## Unverified
 
-- `cursor.com/docs/account/plans-and-usage` returned 404; plan facts above come from `models-and-pricing.md` and `/pricing`, which may differ in exact plan-limit wording from the canonical account-settings docs.
-- Per-model context-window sizes for Grok 4.5, Composer 2.5, and third-party models — the per-model reference pages were not fetched.
-- The docs did not describe a dedicated model-picker UI beyond noting that models can be selected individually or via automated routing.
+- Exact Teams seat prices on the new plan structure (grok.com/pricing Teams tab not captured).
+- Whether Cloud Agent spend-limit wording is unchanged.
 
 ## Sources
 
-- https://cursor.com/docs/models
-- https://cursor.com/docs/models-and-pricing.md
-- https://cursor.com/pricing
-- https://cursor.com/docs/get-started/installation
+- https://docs.grok.com/build/agents-window/models-and-pricing
+- https://grok.com/pricing
+- https://cursor.com/changelog
+- https://cursor.com/blog/joining-spacex
 
 Fetched: 2026-08-05
+
+Re-verified 2026-12-14: https://docs.grok.com/build/agents-window/models-and-pricing (cursor.com/docs/models and /models-and-pricing.md redirect here), https://grok.com/pricing (cursor.com/pricing redirects here), https://cursor.com/changelog, https://cursor.com/blog/joining-spacex
+
+Re-verified 2026-12-25: https://docs.grok.com/build/agents-window/models-and-pricing, https://docs.grok.com/build/agents-window/models/claude-opus-5-6, https://grok.com/pricing (plan names and prices).

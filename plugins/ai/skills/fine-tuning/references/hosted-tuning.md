@@ -1,72 +1,15 @@
-# Hosted Tuning: OpenAI and Vertex AI
+# Hosted Tuning: Vertex AI (and the OpenAI shutdown)
 
-Read when evaluating managed fine-tuning instead of self-hosted Unsloth, or when writing against the OpenAI fine-tuning API or Vertex AI Gemini supervised tuning. Facts as of 2026-08-05. Gaps are listed at the bottom and must not be filled from memory.
+Read when evaluating managed fine-tuning instead of self-hosted Unsloth, when writing against Vertex AI Gemini supervised tuning, or when migrating off OpenAI fine-tuning. Gaps are listed at the bottom and must not be filled from memory.
 
-## OpenAI fine-tuning API
+## OpenAI fine-tuning: shut down
 
-> Source: https://platform.openai.com/docs/guides/supervised-fine-tuning
+> Source: https://developers.openai.com/api/docs/deprecations (read 2026-12-25)
 
-**Platform status (2026-08-05):** OpenAI's fine-tuning platform is being wound down. It is "no longer accessible to new users"; existing users can still create training jobs "for the coming months," and already fine-tuned models remain servable for inference until their base model is deprecated. State this before recommending it for a new project.
-
-`platform.openai.com/docs/guides/supervised-fine-tuning` and `platform.openai.com/docs/pricing` now 301-redirect to `developers.openai.com/api/docs/...` — same publisher and content, cited here under the original `platform.openai.com` paths.
-
-### JSONL training-data schema
-
-Upload a JSONL file where each line is one training example in chat format:
-
-```json
-{
-  "messages": [
-    { "role": "user", "content": "..." },
-    { "role": "assistant", "content": "..." }
-  ],
-  "tools": [ ],
-  "parallel_tool_calls": false
-}
-```
-
-- One complete JSON object per line.
-- Minimum 10 lines (the dashboard/API hard floor). Best-practices guidance separately recommends 50+ examples as a realistic starting point for meaningful results.
-- Supports the full chat-completions structure: optional `tools` definitions and function/tool calls embedded in the conversation, not just plain user/assistant text.
-
-### API workflow
-
-1. Upload the dataset file — `POST https://api.openai.com/v1/files` with `purpose="fine-tune"` and the JSONL attached.
-2. Create the job — `POST https://api.openai.com/v1/fine_tuning/jobs`. Required parameters:
-   - `training_file` — the file ID from step 1.
-   - `model` — base model ID to tune (e.g. `gpt-4.1-nano-2025-04-14`).
-   - `method` — defaults to supervised fine-tuning (SFT); other methods (e.g. reinforcement/preference-based) are configured through this same field.
-3. Poll status — `GET https://api.openai.com/v1/fine_tuning/jobs/{job_id}`.
-4. List checkpoints produced during training — `GET https://api.openai.com/v1/fine_tuning/jobs/{job_id}/checkpoints`.
-5. On completion, read `fine_tuned_model` off the job object and call it via Chat Completions or the Responses API like any other model ID.
-
-### Hyperparameters
-
-Illustrative standard configuration referenced in the guide:
-
-- `n_epochs`: 10
-- `batch_size`: 1
-- `learning_rate_multiplier`: 1.0
-
-These are illustrative walkthrough values, not universal minimums. OpenAI auto-selects hyperparameters per job unless overridden. Best-practices guidance: raise epochs if the model isn't matching the training data closely; lower epochs if output diversity collapses; raise the LR multiplier if the run isn't converging.
-
-### Pricing (per 1M tokens)
-
-> Source: https://platform.openai.com/docs/pricing
-
-| Model | Training | Input (standard) | Cached input | Output (standard) |
-|---|---|---|---|---|
-| o4-mini-2025-04-16 | $100/hour | $4.00 | $1.00 | $16.00 |
-| o4-mini (data sharing enabled) | $100/hour | $2.00 | $0.50 | $8.00 |
-| gpt-4.1-2025-04-14 | $25.00 | $3.00 | $0.75 | $12.00 |
-| gpt-4.1-mini-2025-04-14 | $5.00 | $0.80 | $0.20 | $3.20 |
-| gpt-4.1-nano-2025-04-14 | $1.50 | $0.20 | $0.05 | $0.80 |
-| gpt-4o-2024-08-06 | $25.00 | $3.75 | $1.875 | $15.00 |
-| gpt-4o-mini-2024-07-18 | $3.00 | $0.30 | $0.15 | $1.20 |
-
-- o4-mini training is metered by wall-clock compute time ($/hour); all other listed models bill per token for training.
-- Inference discounts are available when data sharing is enabled at job creation — the o4-mini row shows the concrete shape (roughly half price on input and output).
-- Reinforcement fine-tuning: tokens consumed for model-graded scoring during RFT bill at the grading model's normal per-token rate, on top of the job's own cost.
+- The self-serve fine-tuning API and the dashboard Fine-tuning tab shut down on 2026-12-15. `/v1/fine_tuning` endpoints, including `/jobs`, `/model_limits` and grader run/validate, return HTTP 410. No new jobs.
+- Existing fine-tuned models serve inference until their base model shuts down; listing accessible models still works.
+- Base shutdowns: gpt-4.1-nano and gpt-4o-2024-05-13 on 2026-10-23 (past); gpt-4.1, gpt-4.1-mini, gpt-4o and gpt-4o-mini snapshots on 2027-01-14, with `gpt-6-luna` named as replacement.
+- Migration: move inference to a current model with prompting and retrieval, or tune an open-weight model with Unsloth or TRL. Keep your training JSONL; it converts directly to TRL conversational rows (see `training-datasets`).
 
 ## Vertex AI supervised tuning for Gemini
 
@@ -99,7 +42,9 @@ Both Gemini 1.5- and 2.0-generation models were confirmed to share this JSONL st
 
 > Source: https://cloud.google.com/vertex-ai/generative-ai/docs/model-reference/tuning
 
-Tuning-job configuration knobs referenced by the docs: `epochs` (passes over the training set), `learning_rate_multiplier` (scales the base LR), and `adapter_size` (the parameter-efficient adapter's capacity — Vertex's equivalent of LoRA rank).
+Tuning-job configuration (`supervisedTuningSpec.hyperParameters`, re-verified 2026-12-14): `epochCount` (optional; unset = default adjusted to dataset size, no numeric default), `learningRateMultiplier` (optional float; console default 1), and `adapterSize` (enum `ADAPTER_SIZE_ONE/TWO/FOUR/EIGHT/SIXTEEN`; the SFT page lists 1, 2, 4, 8, 16 for Gemini 3.8 Flash, 3.5 Flash, 3.5 Flash-Lite, 3.1 Flash-Lite, 2.5 Flash, 2.5 Flash-Lite and 1, 2, 4, 8 for 2.5 Pro; no default stated; larger needs more data and time — Vertex's equivalent of LoRA rank). REST: `POST https://aiplatform.<region>.rep.googleapis.com/v1/projects/<p>/locations/<r>/tuningJobs`, plus list/get/`:cancel` (the 2026-08-05 text also listed `rebaseTunedModel`; not on the re-fetched reference page). Also `trainingDatasetUri`, optional `validationDatasetUri`.
+
+**Supported models and limits (2026-12-14):** Gemini 3.8 Flash, 3.5 Flash, 3.5 Flash-Lite, 3.1 Flash-Lite, 2.5 Pro, 2.5 Flash, 2.5 Flash-Lite (display names; exact IDs are on the model pages). Max 131,072 tokens per example; training file ≤ 1 GB JSONL; ≤ 10M text-only or 300K multimodal examples; validation ≤ 5,000 examples (or 30% of training when >1,000 validation examples). "At least 100 to 500 examples" recommended. Set thinking budget 0 (2.5 and earlier), thinking level LOW (3.8 Flash) or MINIMAL (other Gemini 3) for tuning. Tuning for Gemini 3.8/3.5/3.1 runs only on the `us` and `eu` multi-region endpoints; 2.5 and earlier use `us-central1`. Console only supports Gemini 2.5 and earlier; newer models via `google-genai` `client.tunings.tune(base_model="gemini-3.5-flash", ...)`. Concurrent jobs limited by a global quota (request "Global concurrent tuning jobs").
 
 ### Pricing
 
@@ -111,17 +56,20 @@ Tuning-job configuration knobs referenced by the docs: `epochs` (passes over the
 
 ## Gaps — unverified, check live before relying on these
 
-- **Vertex hyperparameter defaults and ranges** for `epochs`, `learning_rate_multiplier`, and `adapter_size` were not present in the fetched page content.
-- **Vertex dataset limits** — exact minimum/maximum example counts and maximum file size were not resolved from the fetched pages.
-- **Vertex rates for Gemini 2.5 Pro/Flash and 3.x-generation models** — figures of $5.00/1M for a Pro-tier model and $1.00/1M for a Lite-tier model appeared in search-summarized results but were not confirmed against the fetched pricing page. Treat as unverified.
+- **Vertex adapterSize default** and numeric epoch/LR defaults — still not stated (2026-12-14).
+- **Vertex facts on this page** — last read 2026-12-14 (role names and pricing earlier); not re-read 2026-12-25.
+- **Vertex JSONL role names/schema** — neither SFT page restates them on 2026-12-14 (they point to per-modality dataset pages); the `user`/`model` text above is from 2026-08-05 and unverified now.
+- **Vertex pricing** — the pricing page returned only its title on 2026-12-14; the $3.00 / $1.00 per-1M figures for Gemini 2.0 Flash/Flash-Lite above are 2026-08-05 data for models that are not in the current SFT supported list. UNVERIFIED for any current model. The "same price as base" tuned-endpoint statement was also not re-confirmed.
 
 ## Sources
 
-- https://platform.openai.com/docs/guides/supervised-fine-tuning
-- https://platform.openai.com/docs/pricing
+- https://developers.openai.com/api/docs/deprecations
 - https://cloud.google.com/vertex-ai/generative-ai/docs/models/gemini-supervised-tuning
 - https://cloud.google.com/vertex-ai/generative-ai/docs/models/gemini-use-supervised-tuning
 - https://cloud.google.com/vertex-ai/generative-ai/docs/model-reference/tuning
 - https://cloud.google.com/vertex-ai/generative-ai/pricing
 
 Fetched: 2026-08-05
+Re-verified 2026-12-25: https://developers.openai.com/api/docs/deprecations
+
+Re-verified 2026-12-14: https://docs.cloud.google.com/vertex-ai/generative-ai/docs/models/gemini-supervised-tuning, https://docs.cloud.google.com/vertex-ai/generative-ai/docs/models/gemini-use-supervised-tuning, https://docs.cloud.google.com/vertex-ai/generative-ai/docs/model-reference/tuning, https://cloud.google.com/vertex-ai/generative-ai/pricing (title only)

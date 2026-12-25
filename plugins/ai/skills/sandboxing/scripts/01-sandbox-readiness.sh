@@ -114,7 +114,7 @@ fi
 if [ -f "$HOME/.srt-settings.json" ]; then
   pass "~/.srt-settings.json exists"
 else
-  warn "~/.srt-settings.json missing - srt still STARTS without it (all network blocked, writes confined to built-in runtime paths). A clean start is NOT proof your settings loaded; pass --settings explicitly so a load failure fails closed."
+  warn "~/.srt-settings.json missing - srt still STARTS on built-in defaults (no network, default write paths only, reads unrestricted). Pass --settings explicitly; a missing or invalid file then stops srt."
 fi
 
 # --- Settings files -----------------------------------------------------------
@@ -137,20 +137,24 @@ do
 done
 
 # --- Credential exposure ------------------------------------------------------
-section "Credential files readable by default"
+section "Credential files and the default read policy"
 
-info "The Bash sandbox has NO built-in credential deny list; default read policy covers the whole machine."
-for f in "$HOME/.aws/credentials" "$HOME/.ssh" "$HOME/.config/gcloud/application_default_credentials.json" \
-         "$HOME/.kube/config" "$HOME/.docker/config.json" "$HOME/.git-credentials" "$HOME/.npmrc"
+info "Claude Code v2.1.341+ hides some credential locations from sandboxed commands by default; older versions hide none."
+for f in "$HOME/.aws/credentials" "$HOME/.ssh" "$HOME/.config/gcloud/application_default_credentials.json"
 do
-  [ -e "$f" ] && warn "exists and is readable by sandboxed commands unless denied: $f"
+  [ -e "$f" ] && info "exists; hidden by default only on v2.1.341+ (and not from the Read tool): $f"
 done
-info "Add each to sandbox.credentials.files with mode \"deny\" (Claude Code v2.1.187+) or to sandbox.filesystem.denyRead."
+for f in "$HOME/.kube/config" "$HOME/.docker/config.json" "$HOME/.git-credentials" "$HOME/.npmrc"
+do
+  [ -e "$f" ] && warn "exists; check it is denied to sandboxed commands: $f"
+done
+info "To deny a path, add it to sandbox.credentials.files with mode \"deny\" (v2.1.187+) or to sandbox.filesystem.denyRead."
 
 printf '\nDone. Nothing was modified.\n'
 
 # ## Sources
 # - https://code.claude.com/docs/en/sandboxing
-# - https://github.com/anthropic-experimental/sandbox-runtime
+# - https://github.com/anthropics/sandbox-runtime
 # - https://code.claude.com/docs/en/network-config
 # Fetched: 2026-08-05
+# Re-verified 2026-12-25: https://code.claude.com/docs/en/sandbox-reference.md, https://github.com/anthropics/sandbox-runtime

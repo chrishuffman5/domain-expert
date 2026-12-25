@@ -69,12 +69,12 @@ Isolation *mechanics* (how to configure gVisor, Seatbelt, bubblewrap, egress pro
 
 > Source: https://code.claude.com/docs/en/security
 
-- The list of allowed MCP servers is configured in source code as part of Claude Code settings checked into version control — MCP trust is a reviewable, auditable artifact, not a runtime prompt users click through blind.
+- Permissions for MCP servers are configurable independently. Project servers live in `.mcp.json`; other scopes, connectors and plugins are configured outside the repository, so enforce an organization allowlist with managed MCP configuration.
 - Anthropic's guidance: write your own MCP servers, or use only servers from providers you trust.
 - Anthropic reviews connectors against its listing criteria (`https://claude.com/docs/connectors/building/review-criteria`) before adding them to the Anthropic Directory (`claude.ai/directory`) — but explicitly **does not security-audit or manage any MCP server** listed there.
-- First-time codebase runs and first-time use of a new MCP server require **trust verification**. Trust verification is disabled when running non-interactively with the `-p` flag. Started directly in the home directory, trust acceptance is session-only and is not persisted to disk — start from a project subdirectory for persisted trust.
-- Network-fetching commands (`curl`, `wget`) are not auto-approved by default even when other Bash commands are allow-listed; they prompt individually unless an explicit `Bash(curl *)` allow rule is added, or can be blocked entirely via `permissions.deny`.
-- Web fetch uses an **isolated context window** specifically so potentially malicious prompts in fetched content do not enter the main agent context.
+- Interactive sessions show a workspace trust dialog for untrusted folders, and `.mcp.json` servers have their own approval prompt. A `-p` session shows neither prompt. Started directly in the home directory, trust acceptance is session-only.
+- In Manual mode, network-fetching commands (`curl`, `wget`) prompt unless an allow rule exists; block them with `permissions.deny` or sandbox network isolation.
+- For most WebFetch fetches a separate model call reads the page and Claude receives that call's answer instead of the raw page.
 
 ## Sources
 
@@ -83,3 +83,6 @@ Isolation *mechanics* (how to configure gVisor, Seatbelt, bubblewrap, egress pro
 - https://code.claude.com/docs/en/security
 
 Fetched: 2026-08-05
+Re-verified 2026-12-25: https://code.claude.com/docs/en/security
+
+Re-verified 2026-12-14: https://www.anthropic.com/engineering/how-we-contain-claude, https://code.claude.com/docs/en/security

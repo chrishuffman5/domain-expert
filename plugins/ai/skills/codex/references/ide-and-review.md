@@ -12,7 +12,7 @@ Supported editors:
 - **Xcode** (native integration)
 - **JetBrains IDEs** (native integration)
 
-Install: add the extension from the IDE's marketplace — VS Code Marketplace link `https://marketplace.visualstudio.com/items?itemName=openai.chatgpt` — then open Codex from the sidebar icon or the "Codex: Open Codex Sidebar" command, sign in with the OpenAI account, and start chatting with code context already loaded.
+Install: add the extension from the IDE's marketplace — VS Code Marketplace extension ID `openai.chatgpt` — then open Codex from the sidebar icon or the "Codex: Open Codex Sidebar" command, sign in with the OpenAI account, and start chatting with code context already loaded.
 
 JetBrains- and Xcode-specific UI differences beyond "native integration" are **not detailed in the fetched corpus**. Neither is the keyboard-shortcut list.
 
@@ -108,9 +108,9 @@ When Codex has GitHub access and the project is on a PR branch: view PR context 
 Setup:
 
 1. Set up Codex cloud for the target repository first.
-2. Open Codex code-review settings at `chatgpt.com/codex/settings/code-review`.
-3. Toggle **Code review** on for the repository.
-4. Optionally enable **Automatic reviews** for all new PRs on that repo.
+2. Open Codex code-review settings at `chatgpt.com/settings/code-review` (turn on **Automatic review** and set a **Review trigger**; `@codex security review` is a research preview).
+3. Choose the repository under **Review code**.
+4. Optionally enable **Auto security review** under "Review security vulnerabilities".
 
 Request a review by commenting on a PR:
 
@@ -137,3 +137,5 @@ The exact GitHub App OAuth permission scopes requested at install are **not stat
 - https://learn.chatgpt.com/docs/developer-commands?surface=cli
 
 Fetched: 2026-08-05
+Re-verified 2026-12-25: https://learn.chatgpt.com/docs/third-party/github
+Re-verified 2026-12-14: https://learn.chatgpt.com/docs/third-party/github, https://learn.chatgpt.com/docs/code-review, https://learn.chatgpt.com/docs/developer-settings, https://learn.chatgpt.com/docs/ide

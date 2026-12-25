@@ -82,7 +82,7 @@ tokenizer = get_chat_template(
 )
 ```
 
-**Supported chat template names** (as of 2026-08-05): `zephyr`, `chatml`, `mistral`, `llama`, `alpaca`, `vicuna`, `vicuna_old`, `unsloth`, `gemma`, `gemma2`, `phi-3`, `phi-4`, `qwen-2.5`, and Llama variants (`llama-3`, `3.1`, `3.2`, `3.3`).
+**Supported chat template names** (`unsloth` 2026.12.16 source; not exhaustive): `alpaca`, `chatml`, `mistral`, `vicuna`, `zephyr`, `unsloth`, `yi-chat`, `starling`, `hermes-3`, `llama`, `llama-3`, `llama-3.1`, `phi-3`, `phi-3.5`, `phi-4`, `qwen-2.5`, `qwen-3`, `qwen3-instruct`, `qwen3-thinking`, `gemma`, `gemma2`, `gemma-3`, `gemma-3n`, `gemma-4`, `gemma-4-thinking`, `lfm-2`, `lfm-2.5`, `gpt-oss`. Check `unsloth/chat_templates.py` for the installed list.
 
 ## End-to-end formatting workflow
 
@@ -136,3 +136,6 @@ Approach: use a local LLM (example given: Llama 3.3 70B) or a hosted model (exam
 - https://unsloth.ai/docs/get-started/fine-tuning-llms-guide/datasets-guide
 
 Fetched: 2026-08-05
+Re-verified 2026-12-14: https://unsloth.ai/docs/get-started/fine-tuning-llms-guide/datasets-guide (Alpaca/ShareGPT/ChatML formats, standardize_sharegpt, get_chat_template names, >=100 rows minimum / >1000 preferable confirmed; page now also promotes Unsloth Data Recipes for building datasets from PDFs/CSVs; standardize_data_formats not mentioned on the page; https://unsloth.ai/docs/basics/chat-templates not re-fetched)
+
+Re-verified 2026-12-25: https://github.com/unslothai/unsloth/blob/main/unsloth/chat_templates.py (and the 2026.12.16 package)

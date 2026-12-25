@@ -29,6 +29,7 @@ The loop, quoted: "We call the LLM for the current agent, with the current input
 | `input_guardrails` / `output_guardrails` | run-level guardrails |
 | `conversation_id` | server-managed conversation |
 | `previous_response_id` | Responses API chaining |
+| `input_guardrail_input_format` | `"preserve"` or `"input_items"` for initial input guardrails (0.30) |
 
 Exceptions: `MaxTurnsExceeded`, `ModelBehaviorError` (invalid model output — malformed JSON, unexpected tool behavior), `UserError` (incorrect SDK usage), `ModelRefusalError` (model declined).
 
@@ -77,7 +78,7 @@ Event families:
 | `RunItemStreamEvent` (`run_item_stream_event`) | an item is fully generated |
 | `AgentUpdatedStreamEvent` (`agent_updated_stream_event`) | the active agent changes, e.g. on handoff |
 
-`RunItemStreamEvent.name` fixed set: `message_output_created`, `handoff_requested`, `handoff_occured` (intentionally misspelled for backward compatibility), `tool_called`, `tool_search_called`, `tool_search_output_created`, `tool_output`, `reasoning_item_created`, `mcp_approval_requested`, `mcp_approval_response`, `mcp_list_tools`. A handoff call emits only `handoff_requested`, not also `tool_called`; ordinary function-tool calls in the same turn still emit `tool_called`.
+`RunItemStreamEvent.name` fixed set: `message_output_created`, `handoff_requested`, `handoff_occured` (intentionally misspelled for backward compatibility), `tool_called`, `tool_search_called`, `tool_search_output_created`, `tool_output`, `reasoning_item_created`, `mcp_approval_requested`, `mcp_approval_response`, `mcp_list_tools`, `provider_item_created`. A handoff call emits only `handoff_requested`, not also `tool_called`; ordinary function-tool calls in the same turn still emit `tool_called`.
 
 Item types seen on `event.item.type` while branching: `tool_call_item`, `tool_call_output_item`, `message_output_item`.
 
@@ -229,3 +230,5 @@ Redact logs with `OPENAI_AGENTS_DONT_LOG_MODEL_DATA=1` and `OPENAI_AGENTS_DONT_L
 - https://raw.githubusercontent.com/openai/openai-agents-js/main/docs/src/content/docs/guides/tracing.mdx
 
 Fetched: 2026-08-05
+Re-verified 2026-12-14: https://openai.github.io/openai-agents-python/running_agents/, https://openai.github.io/openai-agents-python/streaming/, https://raw.githubusercontent.com/openai/openai-agents-js/main/docs/src/content/docs/guides/running-agents.mdx
+Re-verified 2026-12-25: https://github.com/openai/openai-agents-python (v0.30.0)

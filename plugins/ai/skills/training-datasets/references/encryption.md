@@ -6,7 +6,7 @@
 
 Dataset formats (JSONL, Arrow, Parquet) carry no encryption; protection comes from where the files sit.
 
-- **OpenAI (hosted fine-tuning files):** customer data encrypted at rest with AES-256; data submitted for fine-tuning is retained until you delete the files; API data is not used for training by default. No customer-managed key option is stated on the enterprise-privacy page.
+- **OpenAI (files left from the shut-down fine-tuning service):** customer data encrypted at rest with AES-256; data submitted for fine-tuning is retained until you delete the files; API data is not used for training by default. No customer-managed key option is stated on the enterprise-privacy page.
 - **Hugging Face Hub:** private repositories, access tokens, resource groups (advanced access control), MFA, commit signatures, and malware/pickle/secrets scanning; SOC 2 Type 2 and GDPR. Storage regions (US, EU) are a Team/Enterprise feature; other users' repositories are always stored in the US. No at-rest encryption statement on the security or storage-regions pages.
 - **Hugging Face `datasets` local cache:** files are downloaded and cached as Arrow tables on local disk with no stated encryption: rely on disk encryption and file permissions.
 - **Google Vertex AI tuning:** Vertex AI documents customer-managed encryption keys (CMEK) for its resources; check the CMEK page for which tuning resources are covered before relying on it. Gemini API (`ai.google.dev`) tuning storage is not described on the pages this skill cites.
@@ -29,7 +29,7 @@ Dataset formats (JSONL, Arrow, Parquet) carry no encryption; protection comes fr
 
 1. Keep raw and prepared datasets in private, access-controlled storage (private Hub repos with scoped access tokens and resource groups; bucket IAM; CMEK where offered).
 2. Record a SHA-256 manifest for every dataset version you train on; when loading from the Hub, turn on checksum verification instead of relying on the default.
-3. Delete uploaded OpenAI training files once a job finishes; they are retained until you delete them.
+3. Delete leftover OpenAI training files; they are retained until you delete them.
 4. Pick the Hub storage region (Team/Enterprise) to match data-residency rules before the first upload.
 5. Run upload/download clients on OpenSSL 3.5+ and don't pin classical TLS groups.
 

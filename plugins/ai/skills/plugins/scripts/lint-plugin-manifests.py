@@ -27,15 +27,24 @@ import sys
 
 # --- Constants taken verbatim from the docs --------------------------------
 
-# plugin-marketplaces: names reserved for Anthropic, re-checked on every load.
+# marketplace-reference: names reserved for Anthropic, re-checked on every load.
 RESERVED_MARKETPLACE_NAMES = {
     "claude-code-marketplace", "claude-code-plugins", "claude-plugins-official",
     "claude-plugins-community", "claude-community", "anthropic-marketplace",
     "anthropic-plugins", "agent-skills", "anthropic-agent-skills",
     "knowledge-work-plugins", "life-sciences", "claude-for-legal",
     "claude-for-financial-services", "financial-services-plugins",
-    "first-party-plugins", "healthcare",
+    "first-party-plugins", "healthcare", "claude-tag-plugins",
+    "anthropic-plugin-directory", "claude-plugin-directory",
+    # names Claude Code uses for non-marketplace plugin origins
+    "inline", "builtin", "skills-dir", "synced", "claude-plugin-test",
 }
+# marketplace-reference: JavaScript object member names (v2.1.296+), case-sensitive.
+JS_MEMBER_NAMES = {"constructor", "hasOwnProperty", "isPrototypeOf",
+                   "propertyIsEnumerable", "toLocaleString", "toString", "valueOf"}
+# plugins/manifest-reference: keys of one userConfig option (unknown keys are errors).
+USER_CONFIG_KEYS = {"type", "title", "description", "required", "default",
+                    "options", "multiple", "sensitive", "min", "max"}
 # plugin-marketplaces: rejected by Claude Desktop's managed sync, any casing.
 DESKTOP_RESERVED = {"org", "org-provisioned", "unknown"}
 # plugin-marketplaces: Desktop accepts <=128 chars, letters/digits/./_/-,
@@ -50,10 +59,12 @@ PLUGIN_FIELDS = {
     "homepage", "repository", "license", "keywords", "metadata",
     "defaultEnabled", "skills", "commands", "agents", "workflows", "hooks",
     "mcpServers", "outputStyles", "lspServers", "experimental", "userConfig",
-    "channels", "dependencies", "settings",
+    "channels", "dependencies", "settings", "engines", "network", "types",
+    "icon", "documentationUrl", "supportUrl", "privacyPolicyUrl", "termsOfServiceUrl",
 }
 # plugin-marketplaces: entries accept any plugin field plus these.
-MARKETPLACE_ONLY_ENTRY_FIELDS = {"source", "category", "tags", "strict", "relevance"}
+MARKETPLACE_ONLY_ENTRY_FIELDS = {"source", "category", "tags", "strict", "relevance",
+                                 "headers", "headersHelper"}
 
 # plugins-reference: fields whose values are plugin-root-relative paths.
 PATH_FIELDS = ("skills", "commands", "agents", "workflows", "outputStyles")
@@ -65,12 +76,14 @@ PATH_OR_INLINE_FIELDS = ("hooks", "mcpServers", "lspServers")
 MISPLACED_COMPONENT_DIRS = ("skills", "commands", "agents", "hooks", "monitors",
                             "output-styles", "themes", "workflows", "bin")
 
-VALID_SOURCE_TYPES = {"github", "url", "git-subdir", "npm"}
+VALID_SOURCE_TYPES = {"github", "url", "git-subdir", "npm", "archive", "command"}
 SOURCE_REQUIRED_FIELDS = {
     "github": ("repo",),
     "url": ("url",),
     "git-subdir": ("url", "path"),
     "npm": ("package",),
+    "archive": ("url",),
+    "command": ("command",),
 }
 
 
@@ -129,6 +142,20 @@ def check_name(name, rep, what):
         rep.warn('%s: name "%s" is not accepted by Claude Desktop '
                  "(<=128 chars, letters/digits/./_/-, starting with a letter or digit)"
                  % (what, name))
+
+
+def check_reserved_plugin_name(name, rep, what):
+    """plugin manifest reference: names that pass as one of Anthropic's own."""
+    if not isinstance(name, str) or not name:
+        return
+    norm = re.sub(r"[^a-z0-9]+", "-", name.lower()).strip("-")
+    words = norm.split("-")
+    if (norm.startswith(("claude-", "anthropic-", "anthropics-", "cc-plugin-"))
+            or norm in ("claude", "anthropic", "anthropics", "claude-code", "claude-mods")
+            or ("official" in words and ("claude" in words or "anthropic" in words))):
+        rep.error('%s: plugin name "%s" is reserved: it passes as one of Anthropic\'s own' % (what, name))
+    elif any(w in words for w in ("claude", "anthropic", "anthropics")):
+        rep.warn('%s: plugin name "%s" reads as one of Anthropic\'s own' % (what, name))
 
 
 def check_path_value(value, field, rep, allow_dot=False):
@@ -195,6 +222,24 @@ def check_dependencies(manifest, rep, allowed_marketplaces=None, marketplace_nam
     return cross
 
 
+def check_user_config(manifest, rep):
+    config = manifest.get("userConfig")
+    if config is None:
+        return
+    if not isinstance(config, dict):
+        rep.error("userConfig: must be an object")
+        return
+    for key, option in config.items():
+        if not isinstance(option, dict):
+            rep.error("userConfig.%s: must be an object" % key)
+            continue
+        for req in ("type", "title", "description"):
+            if req not in option:
+                rep.error("userConfig.%s: `%s` is required" % (key, req))
+        for unknown in sorted(set(option) - USER_CONFIG_KEYS):
+            rep.error('userConfig.%s: unrecognized key "%s" -- the plugin does not load' % (key, unknown))
+
+
 def lint_plugin_manifest(manifest, rep, plugin_dir=None, context="plugin.json",
                          known_fields=None, allowed_marketplaces=None,
                          marketplace_name=None):
@@ -204,6 +249,7 @@ def lint_plugin_manifest(manifest, rep, plugin_dir=None, context="plugin.json",
         return
 
     check_name(manifest.get("name"), rep, context)
+    check_reserved_plugin_name(manifest.get("name"), rep, context)
 
     for field in ("displayName", "version", "description", "homepage", "repository", "license"):
         if field in manifest and not isinstance(manifest[field], str):
@@ -238,6 +284,12 @@ def lint_plugin_manifest(manifest, rep, plugin_dir=None, context="plugin.json",
             rep.note('%s: unrecognized field "%s" -- ignored by Claude Code, '
                      "reported by the validator as a warning" % (context, key))
 
+    agents = manifest.get("agents")
+    for agent in agents if isinstance(agents, list) else [agents]:
+        if isinstance(agent, str) and not agent.endswith(".md"):
+            rep.error('agents: "%s" must be a .md file (directories are not accepted)' % agent)
+
+    check_user_config(manifest, rep)
     check_dependencies(manifest, rep, allowed_marketplaces, marketplace_name)
 
     if plugin_dir:
@@ -273,7 +325,9 @@ def lint_plugin_dir(plugin_dir, manifest, rep):
         if os.path.isfile(candidate):
             try:
                 with open(candidate, "r", encoding="utf-8") as fh:
-                    json.load(fh)
+                    hooks = json.load(fh)
+                if not isinstance(hooks, dict) or not ("hooks" in hooks or "modules" in hooks):
+                    rep.error('%s must have a top-level "hooks" or "modules" key' % subdir)
             except json.JSONDecodeError as exc:
                 rep.error("%s is malformed JSON (%s) -- a malformed hooks.json blocks the "
                           "ENTIRE plugin from loading" % (subdir, exc))
@@ -309,8 +363,13 @@ def lint_marketplace(path, rep):
     name = data.get("name")
     check_name(name, rep, "marketplace.json")
     if isinstance(name, str) and name.lower() in RESERVED_MARKETPLACE_NAMES:
-        rep.error('marketplace name "%s" is reserved for Anthropic -- it will stop loading and '
-                  'report "registered from an untrusted source"' % name)
+        rep.error('marketplace name "%s" is reserved -- Claude Code refuses to register it '
+                  "(unless added from a github.com/anthropics/ source)" % name)
+    if name in JS_MEMBER_NAMES:
+        rep.error('marketplace name "%s" is reserved (JavaScript object member name)' % name)
+    if isinstance(name, str) and name.lower().startswith("claudeai-"):
+        rep.error('marketplace name "%s": names starting with "claudeai-" are reserved for '
+                  "marketplaces hosted on claude.ai" % name)
 
     owner = data.get("owner")
     if not isinstance(owner, dict):
@@ -363,8 +422,9 @@ def lint_marketplace(path, rep):
                 rep.error("%s.source: absolute path -- use a path relative to the marketplace root"
                           % ctx)
             else:
-                if not source.startswith("./") and not plugin_root_prefix and source != ".":
-                    rep.warn('%s.source: relative path "%s" should start with "./"' % (ctx, source))
+                bare = bool(plugin_root_prefix) and "/" not in source
+                if not source.startswith("./") and not bare and source != ".":
+                    rep.error('%s.source: relative path "%s" must start with "./"' % (ctx, source))
                 entry_dir = resolve_entry_dir(marketplace_root, source, plugin_root_prefix)
                 if entry_dir is None:
                     rep.error("%s: plugin directory not found for source \"%s\" -- check the "
@@ -510,4 +570,7 @@ if __name__ == "__main__":
 # - https://code.claude.com/docs/en/plugins-reference
 # - https://code.claude.com/docs/en/plugin-marketplaces
 # - https://code.claude.com/docs/en/plugin-dependencies
+# - https://code.claude.com/docs/en/plugins/manifest-reference
+# - https://code.claude.com/docs/en/plugins/marketplace-reference
 # Fetched: 2026-08-05
+# Re-verified 2026-12-25: plugins/manifest-reference, plugins/marketplace-reference

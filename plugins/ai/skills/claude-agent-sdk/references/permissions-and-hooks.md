@@ -11,7 +11,7 @@ When Claude requests a tool, the SDK checks permissions in this **fixed order**:
 1. **Hooks** — run first. A hook can deny outright or pass on. An `allow` from a hook does **not** skip the deny/ask rules below.
 2. **Deny rules** — from `disallowed_tools`/`disallowedTools` and `settings.json`. A match blocks the call even under `bypassPermissions`. Bare-name deny rules (`Bash`) removed the tool from context before this step; only scoped rules (`Bash(rm *)`) are checked here.
 3. **Ask rules** — from `settings.json`. Fall through to `canUseTool` even under `bypassPermissions`. `AskUserQuestion` and MCP tools carrying `_meta["anthropic/requiresUserInteraction"]` always fall through to the callback even when an allow rule matched (in `dontAsk` mode they are denied instead, without a callback). Org-set connector tools marked `ask` behave the same, with callback reason `"Your organization requires approval for this tool"`.
-4. **Permission mode** — `bypassPermissions` approves everything reaching this step; `acceptEdits` approves file ops; `plan` routes file-edit and shell-write tools to `canUseTool` regardless of allow rules (writes can never be auto-approved while planning); other modes fall through.
+4. **Permission mode** — `bypassPermissions` approves everything reaching this step; `acceptEdits` approves file ops; `plan` routes file-tool edits outside protected paths to `canUseTool` even when an allow rule or hook approves; shell commands and web fetches that no allow rule approves go to the auto-mode classifier or to `canUseTool`; other modes fall through.
 5. **Allow rules** — from `allowed_tools`/`allowedTools` and `settings.json`. A match approves.
 6. **`canUseTool` callback** — only if unresolved above. Skipped entirely in `dontAsk` mode (denied instead).
 
@@ -52,12 +52,14 @@ Declarative rules also live in `.claude/settings.json`, loaded when the `project
 | `dontAsk` | Deny instead of prompting | Anything not pre-approved is denied; `canUseTool` never called; connector `ask` tools and user-interaction tools denied even if pre-approved |
 | `acceptEdits` | Auto-accept file edits | File edits + filesystem ops auto-approved, scoped to the working directory / `additionalDirectories` |
 | `bypassPermissions` | Bypass checks | Runs without prompts except explicit `ask` rules, org connector `ask` tools, and user-interaction tools (use with extreme caution) |
-| `plan` | Planning | Explores and plans without editing; file edits always prompt via `canUseTool` |
+| `plan` | Planning | Explores and plans without editing; file-tool edits reach `canUseTool`; while auto mode is available, its classifier reviews unapproved shell and fetch calls (`useAutoModeDuringPlan: false` turns that off) |
 | `auto` | Model-classified | A model classifier approves or denies prompts |
 
-`acceptEdits` auto-approved filesystem commands: `mkdir`, `touch`, `rm`, `rmdir`, `mv`, `cp`, `sed` — plus the Edit/Write tools. Scoped to the working directory and `additionalDirectories`; outside or protected paths still prompt.
+`acceptEdits` auto-approved filesystem commands: `mkdir`, `touch`, `rm`, `rmdir`, `mv`, `cp`, `sed` — plus the Edit/Write tools (the permissions page still lists `mv`; the TypeScript changelog for 0.3.340 says `acceptEdits` no longer covers `mv` — treat `mv` as needing an explicit `Bash(mv *)` allow rule). Scoped to the working directory and `additionalDirectories`; outside or protected paths still prompt; `rm`/`rmdir` of recognized critical paths and `touch` with options, globs, or prefixes also still prompt.
 
-**Subagent inheritance:** subagents inherit the parent's permission mode. `AgentDefinition.permissionMode` can override it — **except** when the parent uses `bypassPermissions`, `acceptEdits`, or `auto`, which always apply to every subagent and cannot be overridden per-subagent.
+With Claude Code v2.1.302 or later an omitted mode starts in `default` (or `permissions.defaultMode` from loaded settings). `bypassPermissions` refuses to start as root/`sudo` on Linux/macOS outside a recognized sandbox. In the TypeScript SDK, `askWhenAutoModeCannotCheck` (v0.3.339+) routes actions auto mode cannot check to `canUseTool`, and `permissionPrompts: 'none'` (Claude Code v2.1.259+) stops `canUseTool` being called.
+
+**Subagent inheritance:** a subagent inherits `plan`, `acceptEdits`, `auto`, or `bypassPermissions` from the main session and `AgentDefinition.permissionMode` cannot override it (a plan-mode parent keeps even an `acceptEdits` subagent in plan mode). Under a `default`- or `dontAsk`-mode parent the subagent runs in the mode you set — but Claude Code never applies a `"bypassPermissions"` value there (requires v2.1.267+) and applies `"auto"` only when auto mode is available to that subagent.
 
 ### Change mode mid-session
 
@@ -113,13 +115,14 @@ const protectEnvFiles: HookCallback = async (input, toolUseID, { signal }) => {
 // options: { hooks: { PreToolUse: [{ matcher: "Write|Edit", hooks: [protectEnvFiles] }] } }
 ```
 
-### Hook events (as of 2026-08-05)
+### Hook events (as of 2026-12-25)
 
 | Event | Python | TS | Trigger |
 |---|---|---|---|
 | `PreToolUse` | Yes | Yes | Tool call request (can block/modify) |
 | `PostToolUse` | Yes | Yes | Tool execution result |
 | `PostToolUseFailure` | Yes | Yes | Tool execution failure |
+| `PreSkillShellCommand` | No | Yes | Before a skill's injected shell command runs (can block) |
 | `PostToolBatch` | No | Yes | Full batch of tool calls resolves |
 | `UserPromptSubmit` | Yes | Yes | User prompt submission |
 | `UserPromptExpansion` | No | Yes | Typed command/MCP prompt expands into a prompt |
@@ -131,7 +134,9 @@ const protectEnvFiles: HookCallback = async (input, toolUseID, { signal }) => {
 | `PreCompact` | Yes | Yes | Compaction requested |
 | `PostCompact` | No | Yes | Compaction completes |
 | `PermissionRequest` | Yes | Yes | Tool call needs a permission decision |
-| `PermissionDenied` | No | Yes | Auto-mode classifier denies a call |
+| `PermissionDenied` | No | Yes | Auto mode denies a call, including denials without a classifier verdict |
+| `Interrupt` | No | Yes | An interrupt ends the main conversation's turn |
+| `PreModelSwitch` / `PostModelSwitch` | No | Yes | A model switch is requested (can block) / the model changes, incl. automatic fallback |
 | `SessionStart` | No | Yes | Session init (Python: only via settings-file shell hooks) |
 | `SessionEnd` | No | Yes | Session termination (Python: only via settings-file shell hooks) |
 | `Notification` | Yes | Yes | Agent status messages |
@@ -159,7 +164,7 @@ const protectEnvFiles: HookCallback = async (input, toolUseID, { signal }) => {
 - `StopFailure` and `FileChanged` use a narrower exact-match set (letters/digits/`_`/`|` only); only `|` separates alternatives.
 - `*`, an empty string, or an omitted matcher matches every occurrence.
 
-`HookMatcher` fields: `matcher` (pattern string), `hooks` (`HookCallback[]`, required), `timeout` (seconds; default 600s for most events, 30s for `UserPromptSubmit`, 10s for `MessageDisplay`, ~1.5s budget for `SessionEnd`).
+`HookMatcher` fields: `matcher` (pattern string), `hooks` (`HookCallback[]`, required), `timeout` (seconds; default 600s for most events, 30s for `UserPromptSubmit`/`Interrupt`/`PreModelSwitch`/`PostModelSwitch`, 10s for `MessageDisplay`, 1.5s budget for `SessionEnd`), `onFailure` (`"continue"` default or `"block"`; Python `on_failure`, Python SDK 0.2.177+).
 
 ### Callback inputs and outputs
 
@@ -224,3 +229,5 @@ Hooks may not fire when the agent hits `max_turns`, because the session ends bef
 - https://code.claude.com/docs/en/agent-sdk/hooks
 
 Fetched: 2026-08-05
+Re-verified 2026-12-25: https://code.claude.com/docs/en/agent-sdk/permissions, https://code.claude.com/docs/en/hooks, the published `HookEvent` types of both SDKs.
+Re-verified 2026-12-14: https://code.claude.com/docs/en/agent-sdk/hooks, https://raw.githubusercontent.com/anthropics/claude-agent-sdk-typescript/main/CHANGELOG.md, https://raw.githubusercontent.com/anthropics/claude-agent-sdk-python/main/CHANGELOG.md

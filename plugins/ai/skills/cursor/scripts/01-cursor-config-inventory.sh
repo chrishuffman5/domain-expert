@@ -20,6 +20,9 @@ command -v cursor-agent >/dev/null 2>&1 && echo "  cursor-agent on PATH: $(comma
 command -v agent >/dev/null 2>&1 && echo "  agent on PATH: $(command -v agent)" \
   || echo "  agent not on PATH"
 
+command -v grok >/dev/null 2>&1 && echo "  grok on PATH: $(command -v grok)" \
+  || echo "  grok not on PATH"
+
 hr "Hooks by scope (precedence: Enterprise > Team > Project > User)"
 # Team hooks are dashboard-delivered and have no local path to check.
 exists "/Library/Application Support/Cursor/hooks.json"      # enterprise, macOS

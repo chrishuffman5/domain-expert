@@ -8,7 +8,7 @@ Read when configuring `settings.json` at any scope, debugging "my setting isn't 
 
 ### Login methods
 
-- **Claude Pro/Max subscription** — log in with a claude.ai account.
+- **Claude Pro/Max/Ultra subscription** — log in with a claude.ai account.
 - **Claude for Teams/Enterprise** — log in with the claude.ai account an admin invited.
 - **Claude Console** — API-based billing. Admin invites with the **Claude Code** role (can create Claude Code API keys only) or **Developer** role (any API key).
 - **Cloud providers** — Amazon Bedrock, Google Cloud's Agent Platform, Microsoft Foundry. Set env vars before running `claude`, or pick **3rd-party platform** at the login prompt for a setup wizard.
@@ -26,7 +26,7 @@ Read when configuring `settings.json` at any scope, debugging "my setting isn't 
 
 `CLAUDE_CONFIG_DIR` overrides the location on Linux/Windows.
 
-`apiKeyHelper` is a shell script that prints an API key; it is re-invoked after 5 minutes or on HTTP 401 by default. Override the interval with `CLAUDE_CODE_API_KEY_HELPER_TTL_MS`.
+`apiKeyHelper` is a shell command whose output is sent as both `X-Api-Key` and `Authorization: Bearer`; it is re-invoked after 5 minutes or on HTTP 401 by default. Override the interval with `CLAUDE_CODE_API_KEY_HELPER_TTL_MS`.
 
 ### Precedence (highest to lowest)
 
@@ -35,7 +35,10 @@ Read when configuring `settings.json` at any scope, debugging "my setting isn't 
 3. `ANTHROPIC_API_KEY` — sent as `X-Api-Key`; prompts once for approval interactively, always used in `-p` mode
 4. `apiKeyHelper` script output — dynamic/rotating credentials
 5. `CLAUDE_CODE_OAUTH_TOKEN` — long-lived token from `claude setup-token`
-6. Subscription OAuth credentials from `/login`
+6. Anthropic profile / federation credentials (`ANTHROPIC_PROFILE`, or `ANTHROPIC_FEDERATION_RULE_ID` + `ANTHROPIC_ORGANIZATION_ID`; an active `user_oauth` profile ranks below `/login`). Not read in `--bare`, Desktop, or cloud sessions
+7. Subscription OAuth credentials from `/login`
+
+With `ANTHROPIC_AUTH_TOKEN` and a custom `ANTHROPIC_BASE_URL`, `x-api-key` is set only by `ANTHROPIC_API_KEY`, `apiKeyHelper`, or a custom header (v2.1.353+). Cloud sessions always use subscription credentials.
 
 A signed-in Claude apps gateway session sits outside this list and outranks Bedrock/Vertex/Foundry provider selection when present.
 
@@ -47,7 +50,7 @@ claude setup-token
 export CLAUDE_CODE_OAUTH_TOKEN=your-token
 ```
 
-Requires Pro/Max/Team/Enterprise. Can make model requests only — no Remote Control sessions, no claude.ai connector fetching. `--bare` mode does **not** read it; use `ANTHROPIC_API_KEY` or `apiKeyHelper` there.
+Requires Pro/Max/Ultra/Team/Enterprise. Can make model requests only — no Remote Control sessions, no claude.ai connector fetching. `--bare` mode does **not** read it; use `ANTHROPIC_API_KEY` or `apiKeyHelper` there.
 
 ### Restrict login to one organization
 
@@ -63,7 +66,7 @@ It also blocks `ANTHROPIC_API_KEY` / `ANTHROPIC_AUTH_TOKEN` / `apiKeyHelper` ses
 
 > Source: https://code.claude.com/docs/en/settings.md
 
-Priority order (as of 2026-08-05):
+Priority order:
 
 1. **Managed** (highest) — server-managed, MDM/OS-level, or file-based policies
 2. **Command line arguments** — temporary session overrides
@@ -94,10 +97,10 @@ Precedence rules: higher-priority values override lower ones, **except** that pe
 ```json
 {
   "$schema": "https://json.schemastore.org/claude-code-settings.json",
-  "model": "claude-opus-4-1",
-  "fallbackModel": ["claude-sonnet-5", "claude-haiku-4-5"],
+  "model": "claude-opus-5-6",
+  "fallbackModel": ["claude-sonnet-5-6", "claude-haiku-5-5"],
   "alwaysThinkingEnabled": true,
-  "effortLevel": "xhigh",
+  "modelSettings": { "claude-opus-5-6": { "effortLevel": "xhigh" } },
   "autoMemoryEnabled": true,
   "autoMemoryDirectory": "~/my-memory-dir",
   "autoCompactEnabled": true,
@@ -126,13 +129,13 @@ Precedence rules: higher-priority values override lower ones, **except** that pe
 
 ### Settings key catalog by area
 
-**Model & performance**: `model`, `fallbackModel`, `advisorModel`, `availableModels`, `enforceAvailableModels`, `alwaysThinkingEnabled`, `effortLevel`, `fastMode`, `modelOverrides` (model ID → provider-specific ARN, used for Bedrock inference profiles).
+**Model & performance**: `model`, `fallbackModel`, `advisorModel`, `availableModels`, `enforceAvailableModels`, `alwaysThinkingEnabled`, `effortLevel` (ignored in user settings for Opus/Sonnet 5.5+, Haiku 5.5, Fable 5.2+), `modelSettings` (per-model saved effort), `fastMode`, `modelOverrides` (model ID → provider-specific ARN, used for Bedrock inference profiles).
 
 **Memory & context**: `autoMemoryEnabled`, `autoMemoryDirectory`, `autoCompactEnabled`, `autoCompactWindow`, `claudeMd`, `claudeMdExcludes`.
 
 **Permissions & security**: `permissions.allow` / `.deny` / `.ask` / `.defaultMode`, `disableAutoMode`, `allowManagedPermissionRulesOnly`, `disableBypassPermissionsMode`.
 
-**Tools & features**: `disableArtifact`, `enableArtifact`, `disableAgentView`, `disableBundledSkills`, `disableWorkflows`, `disableRemoteControl`, `channelsEnabled`, `disableSkillShellExecution`, `skillOverrides`.
+**Tools & features**: `enableArtifact` (`disableArtifact` is deprecated), `disableAgentView`, `disableBundledSkills`, `disableWorkflows`, `disableRemoteControl`, `channelsEnabled`, `disableSkillShellExecution`, `skillOverrides`.
 
 **MCP servers**: `allowedMcpServers`, `deniedMcpServers`, `allowManagedMcpServersOnly`, `disableClaudeAiConnectors`, `disabledMcpjsonServers`, `enabledMcpjsonServers`, `enableAllProjectMcpServers`.
 
@@ -157,7 +160,7 @@ Read only from managed settings:
   "forceLoginOrgUUID": "org-uuid-here",
   "allowAllClaudeAiMcps": true,
   "blockedMarketplaces": [{ "source": "github", "repo": "untrusted/plugins" }],
-  "strictKnownMarketplaces": true,
+  "strictKnownMarketplaces": [{ "source": "github", "repo": "your-org/claude-plugins" }],
   "allowedChannelPlugins": [{ "marketplace": "claude-plugins-official", "plugin": "telegram" }],
   "allowedHttpHookUrls": ["https://hooks.example.com/*"],
   "disableSideloadFlags": true,
@@ -171,7 +174,7 @@ Read only from managed settings:
 ### Environment-variable overrides
 
 ```bash
-CLAUDE_CODE_MODEL=claude-opus-4-1
+ANTHROPIC_MODEL=claude-opus-5-6
 CLAUDE_CODE_EFFORT_LEVEL=xhigh
 CLAUDE_CODE_AUTO_COMPACT_WINDOW=500000
 CLAUDE_CODE_DISABLE_AUTO_MEMORY=0
@@ -179,7 +182,6 @@ CLAUDE_CODE_DISABLE_ARTIFACT=0
 CLAUDE_CODE_DISABLE_AGENT_VIEW=0
 CLAUDE_CODE_DISABLE_WORKFLOWS=0
 CLAUDE_CODE_DISABLE_BUNDLED_SKILLS=0
-CLAUDE_CODE_DISABLE_REMOTE_CONTROL=0
 CLAUDE_AX_SCREEN_READER=false
 DISABLE_AUTOUPDATER=0
 CLAUDE_CODE_API_KEY_HELPER_TTL_MS=3600000
@@ -190,7 +192,7 @@ DISABLE_AUTO_COMPACT=0
 ### When settings take effect
 
 - **Immediate (live reload)**: `permissions`, `hooks`, `apiKeyHelper`, `env`, most other keys (surfaced via the `ConfigChange` hook).
-- **On restart only**: `model` (use `/model` mid-session instead) and `outputStyle` (part of the system prompt).
+- **Read at session start only**: `model` (use `/model`), `effortLevel` and `modelSettings` (use `/effort`), plus some admin keys such as `requiredMinimumVersion`.
 
 ### Verification commands
 
@@ -290,7 +292,7 @@ Blocks CLI startup until remote settings are freshly fetched and exits if the fe
 
 Requires a direct connection to `api.anthropic.com` plus org OAuth login or a directly configured API key. **Not available** with Amazon Bedrock, Google Cloud's Agent Platform, Microsoft Foundry, Claude Platform on AWS, or a custom `ANTHROPIC_BASE_URL`/LLM gateway — exporting any `CLAUDE_CODE_USE_*` var or a non-default `ANTHROPIC_BASE_URL` skips the fetch entirely for that session. For those providers, a self-hosted Claude apps gateway can deliver equivalent managed settings.
 
-Current limitations: settings apply uniformly to all org users (no per-group configuration); `managed-mcp.json` cannot be distributed this way (use `allowedMcpServers`/`deniedMcpServers` instead); `policyHelper` and `wslInheritsWindowsSettings` are OS-level only and require MDM or a system `managed-settings.json`. Only Primary Owner and Owner roles can manage server-managed settings.
+Current limitations: on Team plans settings apply uniformly (group configurations require Enterprise); `managed-mcp.json` cannot be distributed this way (use `allowedMcpServers`/`deniedMcpServers` instead); `policyHelper` and `wslInheritsWindowsSettings` are OS-level only and require MDM or a system `managed-settings.json`. Only Primary Owner and Owner roles can manage server-managed settings.
 
 ### Security posture
 
@@ -303,3 +305,4 @@ Server-managed settings are a **client-side control, not a security boundary**. 
 - https://code.claude.com/docs/en/server-managed-settings.md
 
 Fetched: 2026-08-05
+Re-verified 2026-12-25: https://code.claude.com/docs/en/authentication.md, https://code.claude.com/docs/en/settings.md, https://code.claude.com/docs/en/settings-reference.md, https://code.claude.com/docs/en/server-managed-settings.md

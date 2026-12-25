@@ -1,6 +1,6 @@
 ---
 name: github-copilot
-description: "GitHub Copilot end-to-end across every surface: IDE chat and agent mode (VS Code chat surfaces, `settings.json` keys, custom agents and handoffs, JetBrains cloud-agent integration), the asynchronous cloud/coding agent (issue assignment, `@copilot`, session limits, `copilot-setup-steps.yml`, the integrated firewall, runner selection, automations, MCP entry points), Copilot CLI (commands, slash commands, tool-approval flags), repository customization file formats with exact syntax (`.github/copilot-instructions.md`, `*.instructions.md` `applyTo` frontmatter, `*.prompt.md`, `*.agent.md`, `AGENTS.md`/`CLAUDE.md` precedence), Copilot Spaces, model catalog and auto model selection, plans/seats, and enterprise/org policy plus audit-log administration. WHEN: \"GitHub Copilot\", \"Copilot coding agent\", \"Copilot cloud agent\", \"assign an issue to Copilot\", \"@copilot\", \"copilot-setup-steps.yml\", \"copilot-instructions.md\", \"applyTo\", \".instructions.md\", \".prompt.md\", \".agent.md\", \"Copilot CLI\", \"copilot -p\", \"/delegate\", \"Copilot Spaces\", \"Copilot Business\", \"Copilot Enterprise\", \"AI credits\", \"Copilot policies\", \"action:copilot audit log\", \"Copilot firewall allowlist\", \"auto model selection\", \"chat.agent.enabled\". Do NOT use for: the Claude Code CLI harness (use `claude-code`); OpenAI Codex CLI/cloud/IDE operations, even when Codex is enabled as a third-party coding agent inside GitHub (use `codex`); the Cursor editor (use `cursor`); the pi harness (use `pi`); building agents with an SDK (use `claude-agent-sdk`, `openai-agents-sdk`, or `google-adk`); the Model Context Protocol spec, transports, or writing MCP servers (use `mcp`); authoring SKILL.md Agent Skills content (use `agent-skills`); cross-vendor model tier choice (use `model-selection`); prompt-injection and agent threat modeling (use `ai-security`); sandbox/egress isolation architecture (use `sandboxing`); harness-vs-SDK-vs-API architecture selection (use `overview`); testing agents or skills (use `evals`). GitHub Advanced Security / SAST / secret-scanning depth is the security plugin; Actions runner and container runtime depth is the containers plugin."
+description: "GitHub Copilot end-to-end across every surface: IDE chat and agent mode (VS Code chat surfaces, `settings.json` keys, custom agents and handoffs, JetBrains cloud-agent integration), the asynchronous cloud/coding agent (issue assignment, `@copilot`, session limits, `copilot-setup-steps.yml`, the integrated firewall, runner selection, automations, MCP entry points), Copilot CLI (commands, slash commands, tool-approval flags), repository customization file formats with exact syntax (`.github/copilot-instructions.md`, `*.instructions.md` `applyTo` frontmatter, `*.prompt.md`, `*.agent.md`, `AGENTS.md`/`CLAUDE.md` precedence), Copilot Spaces, model catalog and auto model selection, plans/seats, and enterprise/org policy plus audit-log administration. WHEN: \"GitHub Copilot\", \"Copilot coding agent\", \"Copilot cloud agent\", \"assign an issue to Copilot\", \"@copilot\", \"copilot-setup-steps.yml\", \"copilot-instructions.md\", \"applyTo\", \".instructions.md\", \".prompt.md\", \".agent.md\", \"Copilot CLI\", \"copilot -p\", \"/delegate\", \"Copilot Spaces\", \"Copilot Business\", \"Copilot Enterprise\", \"AI credits\", \"Copilot in the cloud\", \"Copilot Fusion\", \"Copilot policies\", \"action:copilot audit log\", \"Copilot firewall allowlist\", \"auto model selection\", \"chat.agent.enabled\". Do NOT use for: the Claude Code CLI harness (use `claude-code`); OpenAI Codex CLI/cloud/IDE operations, even when Codex is enabled as a third-party coding agent inside GitHub (use `codex`); the Cursor editor (use `cursor`); the pi harness (use `pi`); building agents with an SDK (use `claude-agent-sdk`, `openai-agents-sdk`, or `google-adk`); the Model Context Protocol spec, transports, or writing MCP servers (use `mcp`); authoring SKILL.md Agent Skills content (use `agent-skills`); cross-vendor model tier choice (use `model-selection`); prompt-injection and agent threat modeling (use `ai-security`); sandbox/egress isolation architecture (use `sandboxing`); harness-vs-SDK-vs-API architecture selection (use `overview`); testing agents or skills (use `evals`). GitHub Advanced Security / SAST / secret-scanning depth is the security plugin; Actions runner and container runtime depth is the containers plugin."
 license: MIT
 ---
 
@@ -8,7 +8,7 @@ license: MIT
 
 Configure, operate, and govern GitHub Copilot across its five surfaces: IDE (chat + agent mode), the asynchronous **cloud agent** (formerly "coding agent") on GitHub's infrastructure, **Copilot CLI** in the terminal, github.com features (Chat, Spaces, code review), and the **admin/policy plane** for orgs and enterprises.
 
-Corpus fetched 2026-08-05 against `docs.github.com` and `code.visualstudio.com`. Copilot's docs and product surfaces move fast — see "Known gaps" at the bottom and `references/versions/2026-08.md` before asserting that a named feature exists or is GA.
+Corpus fetched 2026-08-05; checked 2026-12-25 against the GitHub docs source, the Copilot CLI changelog and binary, and the VS Code docs source. **Latest Copilot CLI: 1.0.129 (2026-12-18), as of 2026-12-25.** See "Known gaps" at the bottom and `references/versions/2026-08.md` (state as of 2026-08-05) and `references/versions/2026-12.md` (changes since) before asserting that a named feature exists or is GA.
 
 ## Naming: "coding agent" vs "cloud agent"
 
@@ -16,9 +16,9 @@ GitHub's docs renamed **coding agent** → **cloud agent** (`/copilot/concepts/a
 
 ## Answering rules
 
-Always establish **which surface** before answering. "Copilot won't do X" has completely different causes in agent mode (a tool approval or `#`-mention issue), the cloud agent (firewall, 59-minute cap, ruleset conflict), and the CLI (a `--deny-tool` rule or a missing plugin). Surfaces do not share configuration except the repository instruction files.
+Always establish **which surface** before answering. "Copilot won't do X" has completely different causes in agent mode (a tool approval or `#`-mention issue), the cloud agent (firewall, 59-minute cap on Actions-based sessions, ruleset conflict), and the CLI (a `--deny-tool` rule or a missing plugin). Surfaces do not share configuration except the repository instruction files.
 
-Always establish **the plan** before promising a feature. Free has no cloud agent and no manual model selection; Claude Opus-class and other newer premium models require Business/Enterprise or Pro+/Max. Business/Enterprise additionally require an **administrator to enable** the cloud agent — a correct repo config still does nothing without it.
+Always establish **the plan** before promising a feature. Free and Student get auto model selection only; premium models depend on plan tier (Pro does not include Opus 5.5, Opus 5.6 or Fable). GitHub's plans page lists cloud agent work as not included in Free, while also saying the "Copilot in the cloud" experience is on all plans, so confirm in the product before promising agent sessions to a Free user. Business/Enterprise policy can disable it; a correct repo config does nothing without access.
 
 Always put durable project guidance in a **repository instruction file**, not in chat. `.github/copilot-instructions.md` and `.github/instructions/*.instructions.md` are automatically included in requests on save; chat context is not.
 
@@ -98,10 +98,12 @@ Assign by adding **Copilot** as an assignee on an issue (github.com, GitHub Mobi
 
 The agent reacts 👀, starts a session on GitHub Actions, pushes commits to a **draft pull request**, and streams step-by-step session logs. It does **not** react to comments added to the issue after assignment — put follow-ups in the PR.
 
+**Copilot in the cloud (since 2026-10-28).** Cloud agent, Copilot Chat on github.com, and Chat in GitHub Mobile are one experience under a single **"Copilot in the cloud"** policy. Where an environment choice is offered, **Cloud** (a GitHub-hosted sandbox) is the default; **Actions** is the other choice, and a registered custom environment (`copilot --host-environment "HOST-NAME"`) is available in clients that support it. Assigning an issue or `@copilot` in a PR always runs on Actions. The CLI runs locally unless started with `copilot --cloud`. Sandboxes have no one-hour limit, can work across repositories, follow the agent firewall settings, and do **not** support `copilot-setup-steps.yml` or larger/self-hosted runners; sandbox compute is billed since 2026-11-23, separately from AI credits. Everything below about 59 minutes, one repository and `copilot-setup-steps.yml` describes **Actions-based sessions**.
+
 Hard constraints to quote before anyone plans around it:
 
-- **59 minutes** maximum per session; cannot be extended.
-- One repository, one branch, one PR per task. Cross-repo context requires MCP.
+- **59 minutes** maximum per **Actions-based** session; cannot be extended (cloud sandboxes have no such cap).
+- One branch and one PR per task; Actions-based sessions are one repository (sandbox sessions can span repositories). Cross-repo context for Actions sessions requires MCP.
 - GitHub-hosted repositories only.
 - Some branch-protection rulesets block it unless an admin grants bypass.
 - It **cannot** satisfy rules restricting commit authorship to specific identities.
@@ -133,7 +135,7 @@ jobs:
 
 Only `steps`, `permissions`, `runs-on`, `services`, `snapshot`, and `timeout-minutes` are customizable at job level.
 
-**Firewall.** The integrated firewall allowlists `uploads.github.com` and `user-images.githubusercontent.com` for everyone, plus one plan-scoped API host: `api.individual.githubcopilot.com` (Pro/Pro+/Max), `api.business.githubcopilot.com`, or `api.enterprise.githubcopilot.com`. It is **incompatible with self-hosted runners and with Windows runners** — disable it in repository settings and use `https_proxy`/`no_proxy`/`ssl_cert_file`/`node_extra_ca_certs` env vars in the job instead.
+**Firewall.** The integrated firewall is configured per organization or repository (recommended allowlist on by default, plus custom rules). It is **incompatible with self-hosted runners and with Windows runners**: disable it in repository settings and control egress yourself, using `https_proxy`/`no_proxy`/`ssl_cert_file`/`node_extra_ca_certs` env vars in the job. Your own firewall must then allow `uploads.github.com`, `user-images.githubusercontent.com` and the plan-scoped API host: `api.individual.githubcopilot.com` (Pro/Pro+/Max), `api.business.githubcopilot.com`, or `api.enterprise.githubcopilot.com`.
 
 **Per-repo settings** (Settings → Copilot → Cloud agent, admin only): *Validation tools* (built-in security/code-review checks — default **enabled**) and *Require approval for workflow runs* (default **enabled**).
 
@@ -141,7 +143,7 @@ Only `steps`, `permissions`, `runs-on`, `services`, `snapshot`, and `timeout-min
 
 **MCP**: the GitHub and Playwright MCP servers are enabled by default. To drive the cloud agent from any MCP-capable host, install the **remote** GitHub MCP Server and enable the `create_pull_request_with_copilot` tool — remote servers only.
 
-Read `references/cloud-agent.md` for the full entry-point matrix, session/review workflow, automations, IDE differences (VS Code needs the GitHub Pull Requests extension; JetBrains is built-in and public preview), and troubleshooting order.
+Read `references/cloud-agent.md` and `references/versions/2026-12.md` for the full entry-point matrix, session/review workflow, automations, IDE differences (VS Code needs the GitHub Pull Requests extension; JetBrains is built-in and public preview), and troubleshooting order.
 
 ## Copilot CLI
 
@@ -150,20 +152,23 @@ copilot                       # interactive; Shift+Tab cycles standard / plan / 
 copilot -p "run the tests and fix failures"   # programmatic, exits when done
 copilot login [--host HOST]   # OAuth device flow
 copilot init                  # scaffold custom instructions for this repo
-copilot plugins list --json   # every plugin, MCP server, skill, instruction source, language server
+copilot plugin list           # plugins (singular; `copilot plugins` is a legacy alias); also `copilot skill list`, `copilot mcp list`,
+copilot instruction list      # instruction sources (replaces retired `plugins list --kind instruction`); `copilot lsp list` for language servers
 ```
 
-Runs on Linux, macOS, and Windows (PowerShell and WSL). Model via `/model` or `--model`; custom providers (OpenAI-compatible, Azure OpenAI, Anthropic, local Ollama) via environment variables.
+Runs on Linux, macOS, and Windows (PowerShell and WSL). Authenticate headless runs with `COPILOT_GITHUB_TOKEN`, `GH_TOKEN` or `GITHUB_TOKEN` (classic `ghp_` tokens are not supported). Model via `/model` (also `auto TIER`) or `--model`; custom providers (OpenAI-compatible, Azure OpenAI, Anthropic, local Ollama) via environment variables.
 
 Tool approval is the safety boundary: single-use, session-wide, or automatic via `--allow-all-tools` / `--allow-tool` / `--deny-tool`. Prefer a narrow `--allow-tool` list over `--allow-all-tools` in any non-sandboxed context; the CLI executes and modifies files and runs shell commands.
 
-High-value slash commands: `/delegate` (hand off to the cloud agent as a PR), `/plan`, `/diff`, `/fleet` (parallel subagents), `/compact`, `/context`, `/limits` (cost constraints), `/after` and `/every` (one-off and recurring scheduled tasks), `/add-dir` (widen file access).
+High-value slash commands: `/delegate` (hand off to the cloud agent as a PR), `/plan`, `/diff`, `/fleet` (parallel subagents), `/compact`, `/context`, `/limits set max-ai-credits N` (soft per-response AI-credit cap), `/after` and `/every` (one-off and recurring scheduled tasks, experimental), `/permissions default|assisted|allow-all`, `/add-dir` (widen file access), `/sandbox` (filesystem/network restrictions), `/remote on|off` (steer the session from another device), `/goal` (autopilot objective), `/chronicle` (session history and skill proposals; replaces `/charter`), `/env` (loaded instructions, MCP, skills, plugins). Run `copilot config` to read/write settings non-interactively.
 
 Read `references/cli.md` for the complete command and slash-command tables and the keyboard-shortcut reference.
 
 ## IDE (VS Code focus)
 
-Four chat surfaces: **Agents Window** (`code --agents`), **Chat View** (`Ctrl+Alt+I`), **Inline Chat** (`Ctrl+I`), **Quick Chat** (`Ctrl+Shift+Alt+L`).
+Four chat surfaces: **Agents Window** ("Open in Agents" in the title bar or Command Palette **Chat: Open Agents window**), **Chat View**, **Inline Chat** (`Ctrl+I`), **Quick Chat**. (The `code --agents` flag and the Chat View / Quick Chat shortcuts from the 2026-08 corpus were not re-confirmed.)
+
+**Harness**: VS Code 1.146 deprecates the **Local harness**; it is removed in **February 2027**. The built-in **Copilot harness** (default for new sessions since VS Code 1.143; shared runtime with Copilot CLI and the Copilot app) replaces it — pick **Copilot** under Session Target. `chat.promptFilesLocations` is Deprecated (prompt files are a Local-harness feature; use prompt-file migration to convert prompts to skills).
 
 Context comes from implicit context (active file, selection), `#`-mentions (`#file`, `#codebase`, `#terminalSelection`, `#fetch`), image/vision attachments, and MCP servers or extensions for external systems. `/` runs slash commands and agent skills; `!` runs shell commands directly in chat (Agent Host sessions only).
 
@@ -173,14 +178,14 @@ Settings keys worth knowing when behavior is missing:
 |---|---|---|
 | `chat.agent.enabled` | `true` | Agents on/off (VS Code 1.99+) |
 | `chat.disableAIFeatures` | — | Hides built-in AI features entirely |
-| `chat.instructionsFilesLocations` | incl. `.github/instructions` | Where instruction files are found |
-| `chat.promptFilesLocations` | `{".github/prompts": true}` | Where prompt files are found |
-| `chat.agentFilesLocations` | `{".github/agents": true}` | Where `.agent.md` agents are found |
-| `chat.useAgentsMdFile` | `true` | `AGENTS.md` as chat context |
+| `chat.instructionsFilesLocations` | `.github/instructions`, `.claude/rules`, `~/.copilot/instructions`, `~/.claude/rules` | Extra instruction locations (not inherited by other clients) |
+| `chat.promptFilesLocations` | `{".github/prompts": true}` | **Deprecated**; Local harness only |
+| `chat.agentFilesLocations` | `.github/agents`, `.claude/agents`, `~/.copilot/agents` | Where `.agent.md` agents are found |
+| `chat.useAgentsMdFile` | `true` | Attach root `AGENTS.md` (Local harness sessions only) |
 | `chat.useClaudeMdFile` | `true` | `CLAUDE.md` as custom instructions |
 | `chat.mcp.discovery.enabled` | `false` | Auto-discover MCP configs |
-| `chat.mcp.autoStart` | `"newAndOutdated"` | Auto-start MCP servers on config change |
-| `chat.mcp.access` | — | Which MCP servers may be used |
+| `chat.mcp.autostart` | `"newAndOutdated"` | (Experimental) Auto-start MCP servers on chat submit |
+| `chat.mcp.access` | `true` | Which MCP servers may be used |
 
 Custom agents (formerly "chat modes") add **handoffs** — a planning agent can hand context to an implementation agent, or to a code-review agent. Give a planning agent read-only `tools` so it cannot edit by accident.
 
@@ -188,25 +193,27 @@ Read `references/ide-and-models.md` for the rest of the settings catalog, agent-
 
 ## Models and plans
 
-| Plan | Price | Cloud agent | Model selection |
+| Plan | Price | Monthly AI credits | Model selection |
 |---|---|---|---|
-| Free | — | No | Auto only |
-| Student | free (verified) | Yes | Auto only |
-| Pro | $10/mo | Yes | Manual |
-| Pro+ | $39/mo | Yes | Manual + premium models |
-| Max | $100/mo | Yes | Manual + priority access |
-| Business | $19/seat/mo | Yes (admin must enable) | Manual + central policy |
-| Enterprise | $39/seat/mo | Yes (admin must enable) | Manual + larger credit pool |
+| Free | — | small allowance | Auto only |
+| Student | free (verified) | allowance | Auto only |
+| Pro | $10/mo | 1,500 (1,000 base + 500 flex) | A selection of models |
+| Pro+ | $39/mo | 7,000 (3,900 + 3,100) | Premium models |
+| Max | $100/mo | 20,000 (10,000 + 10,000) | Priority access to premium models |
+| Business | $19/seat/mo | 1,900/user, pooled (admin must enable cloud features) | Premium + central policy |
+| Enterprise | $39/seat/mo | 3,900/user, pooled | Priority access + policy |
 
-Catalog spans OpenAI (GPT-5 family), Anthropic (Claude Fable/Haiku/Opus/Sonnet), Google (Gemini 3.x), Microsoft (MAI-Code-1-Flash), and others (Raptor mini, Kimi K2.7 Code, Grok 4.5). The **1M-token context window is VS Code and Copilot CLI only**; configurable reasoning levels also work in the cloud agent.
+Billing is **usage-based in GitHub AI Credits (1 credit = $0.01)** converted from per-token model prices (see `references/ide-and-models.md`); overage is billed per credit, inline suggestions never consume credits.
 
-**Auto model selection** routes on task complexity plus live system health, respects plan and admin policy, is language-independent, and carries a **10% model-cost discount** on paid plans. It never picks models that are unavailable on the plan, admin-blocked, FedRAMP-restricted, or excluded evaluation models. Recommend it as the default for mixed workloads; recommend manual selection when a specific model's behavior is being evaluated.
+Catalog as of 2026-12-25: OpenAI (GPT-5.3-Codex, GPT-5.4 nano, GPT-5.6, GPT-6 / 6.1 / 6.2 / 6.3), Anthropic (newest Opus 5.6 and Sonnet 5.6; also Fable 5.1/5.2, Haiku 5.5, Opus 5.5, Sonnet 5/5.5 and some annual-plan-only older models), Google (Gemini Helium, Gemini 4 Carbon/Hydrogen/Neon), Microsoft (MAI Code 2, MAI Code 2 Flash), Moonshot Kimi K3.1 Pro, and xAI Grok 4.5/4.7. Claude Fable 5, Gemini 3.8 Flash, Gemini 4 Argon and Grok 4.6 were retired 2026-12-14; Kimi K3 and MAI-Code-1.1-Flash on 2026-12-18. **Claude Fable 5.1, Fable 5.2 and Opus 5.6 are outside zero data retention by default.** The **1M-token context window is VS Code and Copilot CLI only**; configurable reasoning levels also work in the cloud agent.
+
+**Auto model selection** routes on task complexity plus live system health, respects plan and admin policy, offers **efficiency / balance / intelligence** tiers, and carries a **10% model-cost discount** on paid plans. **Copilot Fusion** (picker entry instead of Auto where available) picks models and a Single, Cascade, or Critique pattern, with Standard effort on all plans and High/Max on Pro+ and above; paid plans get a 30% model-cost discount through 2026-12-31. Neither picks models that are unavailable on the plan, admin-blocked, FedRAMP-restricted, or excluded evaluation models. Recommend them for mixed workloads; recommend manual selection when a specific model's behavior is being evaluated.
 
 For picking models across vendors on capability/price grounds rather than within Copilot's catalog, defer to the `model-selection` sibling.
 
 ## Administration and governance
 
-Enterprise: settings → **AI controls** → **Agents** / **Copilot** / **MCP** policy sections. **Enterprise policies override organization policies** — an org owner cannot loosen what the enterprise set. "Suggestions matching public code" defaults to **Blocked** for Copilot Business.
+Enterprise: settings → **AI controls** → **Agents** / **Copilot** / **MCP** policy sections. **Enterprise policies override organization policies** — an org owner cannot loosen what the enterprise set. "Suggestions matching public code" defaults to **Blocked** for Copilot Business. Business/Enterprise signups paying by card/PayPal reopened from 2026-09-01 with upfront per-seat payment (existing customers from 2026-10-01); prices unchanged.
 
 Organization: **Policies** (privacy and feature availability) and **Models** (access beyond the default set). Named policies include *MCP servers in Copilot*, *third-party coding agents* (enabling Anthropic Claude and OpenAI Codex as alternative coding agents), and *Copilot in GitHub.com*. Note the **MCP servers in Copilot** policy governs MCP inside Copilot only — it does not control access to GitHub's own MCP server used from third-party apps like Cursor or Claude.
 
@@ -246,21 +253,34 @@ Read `references/encryption.md` for storage and transport encryption, PQ status,
 - `references/ide-and-models.md` — VS Code surfaces and settings keys, agent mode, custom agents/handoffs, model catalog, auto selection
 - `references/admin-and-governance.md` — plans, enterprise/org policies, audit logs, usage dashboards, Spaces
 - `references/versions/2026-08.md` — what was preview vs GA, renamed, or time-limited as of 2026-08-05
+- `references/versions/2026-12.md` — changes through 2026-12-25: AI-credit billing, Copilot in the cloud, model catalog/retirements, Local harness removal
 - `references/encryption.md` — storage and transport encryption, retention/CMEK, PQ status, actions and sources
 
 ## Known gaps (unverified — do not fill from memory)
 
 State these as unknown rather than guessing; every one was searched for and not found in the fetched corpus on 2026-08-05.
 
-- **Premium-request / AI-credit multipliers** per model and per plan. The plans page references a separate models-and-pricing page that was not retrievable.
-- **MCP server configuration syntax for the cloud agent** (the equivalent of VS Code's `mcp.json`). Only the default-enabled GitHub and Playwright servers and the remote GitHub MCP Server's `create_pull_request_with_copilot` tool are confirmed.
-- **Content exclusion** (excluding specific repos/paths from all Copilot surfaces) — no working canonical URL or config format found under the current docs structure.
+- Per-model rates are now published as per-token prices in AI credits (`docs.github.com/en/copilot/reference/copilot-billing/models-and-pricing`); the older premium-request multipliers no longer apply except for annual Pro/Pro+ legacy multipliers (not captured here).
+- **MCP server configuration syntax for the cloud agent** at repo level. Confirmed: default-enabled GitHub and Playwright servers, `create_pull_request_with_copilot`, an `mcp-servers` property in `.agent.md` profiles (not used in IDEs), and connectors/personal MCP in cloud sandboxes.
+- Content exclusion is documented (repo Settings → Copilot → Content exclusion, fnmatch paths; Business/Enterprise) — see `references/admin-and-governance.md`.
+- **Latest VS Code release number** is not stated here.
 - **A complete enumerated list of enterprise/org Copilot policies** with default enforcement values; only the named examples above are confirmed.
 - **JetBrains IDE chat/edit/completion feature detail** beyond cloud-agent integration.
 - **The legacy Ask/Edit/Agent chat-mode trio and its keybindings** — current VS Code docs document the four surfaces above and custom agents/handoffs instead.
 
 ## Sources
 
+- https://docs.github.com/en/copilot/reference/copilot-billing/models-and-pricing
+- https://docs.github.com/en/copilot/concepts/models/copilot-fusion
+- https://docs.github.com/en/copilot/concepts/copilot-surfaces/copilot-on-github
+- https://docs.github.com/en/copilot/get-started/whats-changing-with-copilot-in-the-cloud
+- https://docs.github.com/en/copilot/reference/ai-models/model-hosting
+- https://docs.github.com/en/copilot/how-tos/configure-content-exclusion/exclude-content-from-copilot
+- https://github.blog/changelog/2026-10-28-work-from-anywhere-with-a-new-connected-copilot-cloud-experience/
+- https://github.blog/changelog/2026-11-16-vs-code-retires-the-local-harness-in-february-2027/
+- https://github.blog/changelog/2026-11-13-upcoming-deprecation-of-selected-github-copilot-models-in-december/
+- https://github.blog/changelog/2026-09-14-configure-cost-and-quality-in-copilot-auto-model-selection/
+- https://github.blog/changelog/2026-08-28-upcoming-changes-to-github-copilot-policies-and-billing/
 - https://docs.github.com/copilot/concepts/agents/coding-agent/about-coding-agent
 - https://docs.github.com/en/copilot/concepts/agents/cloud-agent/about-cloud-agent
 - https://docs.github.com/en/copilot/how-tos/copilot-on-github/copilot-for-github-tasks/use-copilot-to-create-or-update-issues
@@ -296,3 +316,4 @@ State these as unknown rather than guessing; every one was searched for and not 
 - https://github.blog/news-insights/product-news/github-copilot-meet-the-new-coding-agent/
 
 Fetched: 2026-08-05
+Re-verified 2026-12-25 (from the github/docs, github/copilot-cli and microsoft/vscode-docs sources): supported models, plans, auto selection, Fusion, cloud agent limits and environments, setup steps, self-hosted runner hosts, CLI command reference, VS Code settings. Items not listed keep earlier dates.

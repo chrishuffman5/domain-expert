@@ -22,11 +22,13 @@ Verify by looking for the `claude_code.session.count` metric, or the `claude_cod
 
 Signal-specific overrides: `OTEL_EXPORTER_OTLP_METRICS_PROTOCOL` / `_METRICS_ENDPOINT`, `OTEL_EXPORTER_OTLP_LOGS_PROTOCOL` / `_LOGS_ENDPOINT`.
 
+A repository's `.claude/settings.json` and `settings.local.json` cannot turn telemetry on or choose its destination: Claude Code ignores OTel exporter variables there. Use user settings, the shell, or managed settings.
+
 ## Content logging
 
 Off by default for privacy. Enable deliberately and only with the user's or org's explicit decision:
 
-`OTEL_LOG_USER_PROMPTS`, `OTEL_LOG_ASSISTANT_RESPONSES` (falls back to `OTEL_LOG_USER_PROMPTS`), `OTEL_LOG_TOOL_DETAILS`, `OTEL_LOG_TOOL_CONTENT`, `OTEL_LOG_RAW_API_BODIES`.
+`OTEL_LOG_USER_PROMPTS`, `OTEL_LOG_ASSISTANT_RESPONSES` (falls back to `OTEL_LOG_USER_PROMPTS`), `OTEL_LOG_TOOL_DETAILS`, `OTEL_LOG_TOOL_CONTENT`, `OTEL_LOG_RAW_API_BODIES`, `OTEL_LOG_SYSTEM_PROMPTS` (custom and appended system prompts on trace spans).
 
 ## Metrics
 
@@ -36,7 +38,7 @@ Standard attributes: `session.id`, `user.id`, `user.email`, `organization.id`, `
 
 ## Events
 
-Exported as `claude_code.<event_type>`: `user_prompt`, `assistant_response`, `api_request`, `api_error`, `api_refusal`, `tool_decision`, `tool_result`, `auth`, `mcp_server_connection`, `permission_mode_changed`, `plugin_installed`, `plugin_loaded`.
+Exported as `claude_code.<event_type>`: `user_prompt`, `assistant_response`, `api_request`, `api_error`, `api_refusal`, `tool_decision`, `tool_result`, `auth`, `mcp_server_connection`, `permission_mode_changed`, `plugin_installed`, `plugin_loaded`, `compaction`, `skill_activated`, `subagent_completed`, `safety_event`, `managed_settings_resolved` (and others; see the docs).
 
 Correlation IDs: `prompt.id` (all events from one prompt), `message.uuid` (matches transcript entries), `client_request_id` (equals the `x-client-request-id` header), `tool_use_id`.
 
@@ -102,6 +104,7 @@ export OTEL_METRICS_INCLUDE_SESSION_ID=false            # default true
 export OTEL_METRICS_INCLUDE_VERSION=true                # default false
 export OTEL_METRICS_INCLUDE_ACCOUNT_UUID=false          # default true
 export OTEL_METRICS_INCLUDE_ENTRYPOINT=true             # default false
+export OTEL_METRICS_INCLUDE_REPOSITORY=true             # default false (v2.1.269+)
 export OTEL_METRICS_INCLUDE_RESOURCE_ATTRIBUTES=false   # default true
 export OTEL_EXPORTER_OTLP_METRICS_TEMPORALITY_PREFERENCE=cumulative   # default delta
 ```
@@ -139,3 +142,4 @@ Applies to model responses, tool content, system prompts, and raw API bodies, an
 - https://code.claude.com/docs/en/monitoring-usage.md
 
 Fetched: 2026-08-05
+Re-verified 2026-12-25: https://code.claude.com/docs/en/monitoring-usage.md
