@@ -1,6 +1,6 @@
 # SLES Diagnostics Reference
 
-Diagnostic procedures for SUSE Linux Enterprise Server 15 SP5+. Covers supportconfig, YaST logs, zypper diagnostics, system health indicators, and Btrfs error analysis.
+Diagnostic procedures for SUSE Linux Enterprise Server 15 SP5 to SP7 and 16. Covers supportconfig, YaST logs (15), zypper diagnostics, system health indicators, and Btrfs error analysis.
 
 ---
 
@@ -14,14 +14,12 @@ Diagnostic procedures for SUSE Linux Enterprise Server 15 SP5+. Covers supportco
 # Full collection (most comprehensive)
 supportconfig -A
 
-# Interactive mode (choose what to collect)
-supportconfig -i
-
-# Collect specific features only
-supportconfig -i lsof,memory,network,rpm,security,y2logs
+# List feature keywords, then include only some of them
+supportconfig -F
+supportconfig -i MEM,NET
 
 # Upload to SUSE support (requires SR number)
-supportconfig -u -r <SR-number>
+supportconfig -ur <SR-number>
 
 # Specify output directory
 supportconfig -R /tmp/support
@@ -38,7 +36,8 @@ rpm.txt                — installed package list
 network.txt            — network configuration
 memory.txt             — memory info
 y2log.txt              — YaST logs
-security-apparmor.txt  — AppArmor profiles and status
+security-apparmor.txt  — AppArmor profiles and status (15)
+security-selinux.txt   — SELinux status (16)
 systemd.txt            — systemd unit status
 ```
 
@@ -55,8 +54,9 @@ grep "SUSE Linux" basic-environment.txt
 # Check for recent errors
 grep -i "error\|fail\|panic\|oops" messages.txt | tail -50
 
-# AppArmor denials
-grep "DENIED" security-apparmor.txt | tail -20
+# MAC denials
+grep "DENIED" security-apparmor.txt | tail -20     # 15
+grep -i "avc:.*denied" security-selinux.txt | tail -20   # 16
 
 # Failed systemd units
 grep "failed" systemd.txt
@@ -64,7 +64,9 @@ grep "failed" systemd.txt
 
 ---
 
-## YaST Logs
+## YaST Logs (SLES 15)
+
+On SLES 16 use `journalctl` and, for installer logs, `agama logs store`.
 
 ### Log Locations
 
@@ -151,7 +153,7 @@ SUSEConnect --status
 zypper refresh --force
 
 # Check for pending security patches
-zypper patches --category security | grep "Needed"
+zypper patch-check
 ```
 
 ### systemd Health
@@ -161,7 +163,7 @@ zypper patches --category security | grep "Needed"
 systemctl --failed
 
 # Check critical services
-for svc in wickedd wicked sshd chronyd firewalld apparmor; do
+for svc in NetworkManager wickedd sshd chronyd firewalld apparmor; do
     echo "$svc: $(systemctl is-active $svc 2>/dev/null || echo 'not-found')"
 done
 
@@ -185,8 +187,8 @@ journalctl -k -b -p err..crit --no-pager | tail -30
 # OOM events (last 7 days)
 journalctl --since "7 days ago" -k --no-pager | grep -i "oom\|killed process" | tail -20
 
-# AppArmor denials
-journalctl --since "24 hours ago" --no-pager | grep -i "apparmor.*DENIED" | tail -20
+# AppArmor (15) and SELinux (16) denials
+journalctl --since "24 hours ago" --no-pager | grep -iE "apparmor.*DENIED|avc: +denied" | tail -20
 
 # Btrfs warnings/errors
 journalctl --since "7 days ago" -k --no-pager | grep -i "btrfs" | tail -20
@@ -198,7 +200,7 @@ journalctl --since "24 hours ago" -u sshd.service --no-pager | grep -i "fail\|in
 ### Reboot Status
 
 ```bash
-# Check if reboot is required
+# Check if reboot is required (exit 102 = yes, 0 = no)
 zypper needs-rebooting
 [ -f /run/reboot-needed ] && echo "REBOOT REQUIRED"
 
@@ -268,7 +270,7 @@ btrfs filesystem defragment -r /usr     # If fragmentation is confirmed
 
 ```bash
 snapper list | head -30                 # Check snapshot count
-btrfs qgroup show -reF / | sort -k4 -h  # Find largest exclusive-use snapshots
+btrfs qgroup show --sort=excl /         # Largest exclusive usage listed last
 snapper delete 1-50                     # Delete old snapshots
 ```
 
@@ -276,7 +278,16 @@ snapper delete 1-50                     # Delete old snapshots
 
 ## Network Diagnostics
 
-### Wicked Diagnostics
+### NetworkManager Diagnostics (16, or 15 when selected)
+
+```bash
+nmcli general status
+nmcli device status
+nmcli connection show
+journalctl -u NetworkManager --since "1 hour ago"
+```
+
+### Wicked Diagnostics (15)
 
 ```bash
 # Show all interfaces with status

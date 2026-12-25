@@ -42,9 +42,9 @@ echo "  Release Files:"
 
 echo ""
 echo "  RPM Release Package:"
-rpm -q rocky-release 2>/dev/null     && echo "  -> Rocky Linux release package present"
-rpm -q almalinux-release 2>/dev/null && echo "  -> AlmaLinux release package present"
-rpm -q centos-release 2>/dev/null    && echo "  -> CentOS release package present"
+rpm -q rocky-release &>/dev/null     && echo "  -> Rocky Linux release package present"
+rpm -q almalinux-release &>/dev/null && echo "  -> AlmaLinux release package present"
+rpm -qa 'centos*release*' | grep . >/dev/null && echo "  -> CentOS release package present"
 
 SUBM_STATUS="OK (subscription-manager absent — expected)"
 rpm -q subscription-manager &>/dev/null && SUBM_STATUS="WARNING: subscription-manager installed"
@@ -59,7 +59,7 @@ echo "  Hostname     : $(hostname -f 2>/dev/null || hostname)"
 
 if [[ "$(uname -m)" == "x86_64" ]]; then
     for level in v2 v3 v4; do
-        if /lib64/ld-linux-x86-64.so.2 --help 2>/dev/null | grep -q "x86-64-$level (supported)"; then
+        if /lib64/ld-linux-x86-64.so.2 --help 2>/dev/null | grep "x86-64-$level (supported" >/dev/null; then
             echo "  x86_64 Level : x86_64-$level supported"
         fi
     done
@@ -67,12 +67,12 @@ fi
 
 echo ""
 echo "  CPU Info:"
-grep -m1 'model name' /proc/cpuinfo 2>/dev/null | sed 's/model name\s*: /  CPU Model   : /'
+grep -m1 'model name' /proc/cpuinfo 2>/dev/null | sed 's/model name\s*: /  CPU Model   : /' || true
 echo "  CPU Cores    : $(nproc)"
 
 echo ""
 echo "  Memory:"
-free -h | awk '/^Mem:/{printf "  Total: %s  Used: %s  Free: %s  Available: %s\n",$2,$3,$4,$7}'
+free -h 2>/dev/null | awk '/^Mem:/{printf "  Total: %s  Used: %s  Free: %s  Available: %s\n",$2,$3,$4,$7}' || echo "  free not available"
 
 # -- Section 3: Uptime and Boot -------------------------------------------
 section "SECTION 3 - Uptime and Boot"
@@ -86,21 +86,22 @@ dnf repolist 2>/dev/null | head -30 || echo "  dnf not available"
 
 echo ""
 echo "  Repo Configuration Files:"
-ls /etc/yum.repos.d/*.repo 2>/dev/null | while read f; do
-    enabled=$(grep -c '^enabled=1' "$f" 2>/dev/null || echo 0)
-    echo "  $(basename $f): ${enabled} enabled section(s)"
+for f in /etc/yum.repos.d/*.repo; do
+    [[ -f "$f" ]] || continue
+    enabled=$(grep -c '^enabled=1' "$f" || true)
+    echo "  $(basename "$f"): ${enabled} enabled section(s)"
 done
 
 # -- Section 5: EPEL and CRB Status ---------------------------------------
 section "SECTION 5 - EPEL and CRB Status"
 
-for repo in epel epel-next crb powertools; do
-    status=$(dnf repolist all 2>/dev/null | grep "^${repo}" | awk '{print $NF}' || echo "not configured")
-    [[ -n "$status" ]] && echo "  $repo: $status" || echo "  $repo: not configured"
+for repo in epel crb powertools; do
+    status=$(dnf repolist all 2>/dev/null | awk -v r="$repo" '$1==r {print $NF}' || true)
+    echo "  $repo: ${status:-not configured}"
 done
 
 echo ""
-rpm -q epel-release 2>/dev/null && echo "  EPEL package installed: yes" || echo "  EPEL package installed: no"
+rpm -q epel-release &>/dev/null && echo "  EPEL package installed: yes" || echo "  EPEL package installed: no"
 
 # -- Section 6: SIG and Extra Repos ---------------------------------------
 section "SECTION 6 - SIG and Extra Repos"
@@ -114,7 +115,7 @@ rpm -qa | grep -E '^almalinux-release-' | sort || echo "  No AlmaLinux extra rep
 
 echo ""
 echo "  ELRepo:"
-rpm -q elrepo-release 2>/dev/null && echo "  ELRepo: installed" || echo "  ELRepo: not installed"
+rpm -q elrepo-release &>/dev/null && echo "  ELRepo: installed" || echo "  ELRepo: not installed"
 
 echo ""
 echo "$SEP"

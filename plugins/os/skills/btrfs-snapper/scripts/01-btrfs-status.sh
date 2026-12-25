@@ -6,7 +6,7 @@
 #           block group allocation, compression ratio, metadata
 #           saturation warning, and scrub history.
 # Version : 1.0.0
-# Targets : SLES 15+ with Btrfs root filesystem
+# Targets : SLES 15 and 16 with Btrfs root filesystem
 # Safety  : Read-only. No modifications to system configuration.
 #
 # Sections:
@@ -29,7 +29,7 @@ section() {
 }
 
 echo "$SEP"
-echo "  Btrfs Filesystem Status - $(hostname) - $(date '+%Y-%m-%d %H:%M:%S')"
+echo "  Btrfs Filesystem Status - $(uname -n) - $(date '+%Y-%m-%d %H:%M:%S')"
 echo "$SEP"
 
 # Discover Btrfs mount points
@@ -61,26 +61,25 @@ for MOUNT in $BTRFS_MOUNTS; do
 
     # Metadata saturation check
     echo ""
-    META_USED=$(btrfs filesystem df "$MOUNT" 2>/dev/null \
-        | awk '/^Metadata/ {gsub(/[^0-9.]/,"",$3); print int($3)}')
-    META_TOTAL=$(btrfs filesystem df "$MOUNT" 2>/dev/null \
-        | awk '/^Metadata/ {gsub(/[^0-9.]/,"",$4); print int($4)}')
+    META_LINE=$(btrfs filesystem df -b "$MOUNT" 2>/dev/null | grep '^Metadata' || true)
+    META_TOTAL=$(echo "$META_LINE" | sed -n 's/.*total=\([0-9]*\).*/\1/p')
+    META_USED=$(echo "$META_LINE" | sed -n 's/.*used=\([0-9]*\).*/\1/p')
     if [[ -n "${META_USED:-}" && -n "${META_TOTAL:-}" && "${META_TOTAL:-0}" -gt 0 ]]; then
         PCT=$(( META_USED * 100 / META_TOTAL ))
         if [[ "$PCT" -ge 90 ]]; then
-            echo "  [ERROR] Metadata at ${PCT}% -- ENOSPC risk"
-            echo "          Run: btrfs balance start -musage=50 $MOUNT"
+            echo "  [WARN]  Metadata block groups ${PCT}% full -- check unallocated space"
+            echo "          Consider: btrfs balance start -musage=50 $MOUNT"
         elif [[ "$PCT" -ge 75 ]]; then
-            echo "  [WARN]  Metadata at ${PCT}% -- monitor closely"
+            echo "  [INFO]  Metadata block groups ${PCT}% full"
         else
-            echo "  [OK]    Metadata at ${PCT}%"
+            echo "  [OK]    Metadata block groups ${PCT}% full"
         fi
     fi
 
     # Device error counters
     echo ""
     echo "  --- Device Error Counters ---"
-    STATS=$(btrfs device stats "$MOUNT" 2>/dev/null)
+    STATS=$(btrfs device stats "$MOUNT" 2>/dev/null || true)
     if [[ -n "$STATS" ]]; then
         echo "$STATS" | sed 's/^/    /'
         ERROR_SUM=$(echo "$STATS" | awk '{sum += $2} END {print sum}')
@@ -93,9 +92,9 @@ for MOUNT in $BTRFS_MOUNTS; do
 
     # Subvolume count
     echo ""
-    SUBVOL_COUNT=$(btrfs subvolume list "$MOUNT" 2>/dev/null | wc -l)
+    SUBVOL_COUNT=$(btrfs subvolume list "$MOUNT" 2>/dev/null | wc -l || true)
     echo "  --- Subvolumes: $SUBVOL_COUNT ---"
-    btrfs subvolume list "$MOUNT" 2>/dev/null | head -15 | sed 's/^/    /'
+    btrfs subvolume list "$MOUNT" 2>/dev/null | head -15 | sed 's/^/    /' || true
     if [[ "$SUBVOL_COUNT" -gt 100 ]]; then
         echo "  [WARN] High subvolume count may impact performance"
     fi
@@ -103,7 +102,7 @@ for MOUNT in $BTRFS_MOUNTS; do
     # Default subvolume
     echo ""
     echo "  --- Default Subvolume ---"
-    btrfs subvolume get-default "$MOUNT" 2>/dev/null | sed 's/^/    /'
+    btrfs subvolume get-default "$MOUNT" 2>/dev/null | sed 's/^/    /' || true
 
     # Compression ratio
     echo ""
@@ -122,19 +121,20 @@ done
 section "SCRUB STATUS"
 for MOUNT in $BTRFS_MOUNTS; do
     echo "  $MOUNT:"
-    SCRUB=$(btrfs scrub status "$MOUNT" 2>/dev/null)
+    SCRUB=$(btrfs scrub status "$MOUNT" 2>/dev/null || true)
     echo "$SCRUB" | sed 's/^/    /'
-    if echo "$SCRUB" | grep -q "no errors found"; then
-        echo "  [OK]    Last scrub: no errors"
-    elif echo "$SCRUB" | grep -qE "error|corrupt"; then
-        echo "  [ERROR] Scrub found errors"
-    elif echo "$SCRUB" | grep -q "not yet run"; then
+    # "no stats available" is printed together with "no errors found"
+    if grep -q "no stats available" <<<"$SCRUB"; then
         echo "  [WARN]  Scrub has never been run"
+    elif grep -q "no errors found" <<<"$SCRUB"; then
+        echo "  [OK]    Last scrub: no errors"
+    elif grep -q "Error summary:" <<<"$SCRUB"; then
+        echo "  [ERROR] Scrub found errors"
     fi
     echo ""
 done
 
 echo "$SEP"
-echo "  Btrfs tools: $(btrfs --version 2>/dev/null | head -1)"
+echo "  Btrfs tools: $(btrfs --version 2>/dev/null | head -1)" || true
 echo "  Generated: $(date '+%Y-%m-%d %H:%M:%S')"
 echo "$SEP"

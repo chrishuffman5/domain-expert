@@ -16,7 +16,8 @@
 #   4. Livepatch Status
 #   5. Hardware Summary
 # ============================================================================
-set -euo pipefail
+# No 'set -e': a failing probe must not stop the report.
+set -uo pipefail
 
 SEP="$(printf '=%.0s' {1..70})"
 

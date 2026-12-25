@@ -53,7 +53,7 @@ check_enrollment_status() {
     info "MDM Server URL: $server_url"
   fi
 
-  if echo "$enroll_output" | grep -q "DEP enrollment: Yes\|Automated"; then
+  if echo "$enroll_output" | grep -q "Enrolled via DEP: Yes"; then
     ok "Enrollment type: Automated Device Enrollment (ADE/DEP)"
   elif [[ "$enrolled" == "true" ]]; then
     info "Enrollment type: User Approved MDM (UAMDM) or manual"
@@ -62,10 +62,12 @@ check_enrollment_status() {
   local supervised
   supervised=$(profiles status -type enrollment 2>/dev/null \
     | grep -i "supervised" | awk -F': ' '{print $2}' | head -1 | xargs 2>/dev/null || echo "unknown")
-  if [[ "$supervised" == "Yes" ]] || echo "$enroll_output" | grep -qi "supervised: yes"; then
+  if [[ "$supervised" == "Yes" ]]; then
     ok "Device is supervised"
-  else
+  elif [[ "$supervised" == "No" ]]; then
     warn "Device is NOT supervised (limited restriction capability)"
+  else
+    info "Supervision state not reported by this command; check the MDM inventory"
   fi
 }
 
@@ -105,7 +107,7 @@ check_push_certificate() {
 
   local identity_certs
   identity_certs=$(security find-certificate -a -c "MDM" /Library/Keychains/System.keychain 2>/dev/null \
-    | grep -c "labl" || echo "0")
+    | grep -c "labl" || true)
   if [[ "$identity_certs" -gt 0 ]]; then
     ok "MDM identity certificate(s) found in System Keychain: $identity_certs"
   else
@@ -119,15 +121,15 @@ check_ade_profile() {
 
   local dep_enrolled
   dep_enrolled=$(profiles status -type enrollment 2>/dev/null \
-    | grep -i "DEP enrollment" | awk -F': ' '{print $2}' | xargs 2>/dev/null || echo "")
-  [[ -n "$dep_enrolled" ]] && info "DEP enrollment status: $dep_enrolled"
+    | grep -i "Enrolled via DEP" | awk -F': ' '{print $2}' | xargs 2>/dev/null || echo "")
+  if [[ -n "$dep_enrolled" ]]; then info "DEP enrollment status: $dep_enrolled"; fi
 
   local activation_record="/private/var/db/MobileAsset/AssetsV2/com_apple_MobileAsset_MDMProfileURL/activation_record.plist"
   if [[ -f "$activation_record" ]]; then
     ok "ADE activation record present"
     local mdm_url
     mdm_url=$(defaults read "$activation_record" "url" 2>/dev/null || echo "")
-    [[ -n "$mdm_url" ]] && info "ADE MDM URL: $mdm_url"
+    if [[ -n "$mdm_url" ]]; then info "ADE MDM URL: $mdm_url"; fi
   else
     info "ADE activation record not found at expected path (may vary by macOS version)"
   fi
@@ -143,7 +145,7 @@ check_enrollment_record() {
     for key in ServerURL OrganizationName MDMServiceURL EnrollmentProfileName; do
       local val
       val=$(defaults read "$record" "$key" 2>/dev/null || echo "")
-      [[ -n "$val" ]] && info "$key: $val"
+      if [[ -n "$val" ]]; then info "$key: $val"; fi
     done
   else
     info "Enrollment record not found at $record"

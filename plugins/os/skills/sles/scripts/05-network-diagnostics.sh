@@ -6,7 +6,7 @@
 #           status, interface configuration, routing table, DNS
 #           resolution, firewall rules, and connectivity checks.
 # Version : 1.0.0
-# Targets : SLES 15 SP5+
+# Targets : SLES 15 SP5+ and 16.x
 # Safety  : Read-only. No modifications to system configuration.
 #
 # Sections:
@@ -36,7 +36,7 @@ echo "$SEP"
 # ── Section 1: Network Daemon Status ────────────────────────────────────────
 section "SECTION 1 - Network Daemon Status"
 
-for svc in wickedd wicked NetworkManager; do
+for svc in NetworkManager wickedd wicked; do
     status=$(systemctl is-active "$svc" 2>/dev/null || echo "not-found")
     enabled=$(systemctl is-enabled "$svc" 2>/dev/null || echo "not-found")
     printf "  %-20s active=%-12s enabled=%s\n" "$svc" "$status" "$enabled"
@@ -58,10 +58,10 @@ fi
 # ── Section 2: Interface Configuration ──────────────────────────────────────
 section "SECTION 2 - Interface Configuration"
 
-ip addr show 2>/dev/null | sed 's/^/  /'
+ip addr show 2>/dev/null | sed 's/^/  /' || echo "  ip not available"
 
 echo ""
-echo "  Wicked config files (if present):"
+echo "  Wicked config files (SLES 15 only):"
 if [[ -d /etc/sysconfig/network ]]; then
     ls -la /etc/sysconfig/network/ifcfg-* 2>/dev/null | sed 's/^/    /' || echo "    No ifcfg files found"
 fi
@@ -69,7 +69,7 @@ fi
 # ── Section 3: Routing Table ────────────────────────────────────────────────
 section "SECTION 3 - Routing Table"
 
-ip route show 2>/dev/null | sed 's/^/  /'
+ip route show 2>/dev/null | sed 's/^/  /' || echo "  ip not available"
 echo ""
 echo "  Default gateway:"
 ip route show default 2>/dev/null | sed 's/^/    /' || echo "    No default route"
@@ -106,10 +106,10 @@ fi
 section "SECTION 6 - Listening Ports"
 
 echo "  TCP listeners:"
-ss -tlnp 2>/dev/null | head -30 | sed 's/^/    /'
+ss -tlnp 2>/dev/null | head -30 | sed 's/^/    /' || echo "    ss not available"
 echo ""
 echo "  UDP listeners:"
-ss -ulnp 2>/dev/null | head -20 | sed 's/^/    /'
+ss -ulnp 2>/dev/null | head -20 | sed 's/^/    /' || echo "    ss not available"
 
 # ── Section 7: Interface Error Counters ─────────────────────────────────────
 section "SECTION 7 - Interface Error Counters"
@@ -121,7 +121,7 @@ ip -s link show 2>/dev/null | awk '
 
 echo ""
 echo "  Full interface statistics:"
-ip -s link show 2>/dev/null | grep -E "^[0-9]+:|RX:|TX:|errors" | head -40 | sed 's/^/    /'
+ip -s link show 2>/dev/null | grep -E "^[0-9]+:|RX:|TX:|errors" | head -40 | sed 's/^/    /' || true
 
 echo ""
 echo "$SEP"

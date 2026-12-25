@@ -35,7 +35,7 @@ networksetup -listnetworkserviceorder 2>/dev/null | head -20 | sed 's/^/    /'
 section "SECTION 2 - Active Interface Details"
 
 # Get the primary interface
-PRIMARY=$(route -n get default 2>/dev/null | awk '/interface:/{print $2}')
+PRIMARY=$(route -n get default 2>/dev/null | awk '/interface:/{print $2}' || true)
 if [[ -n "$PRIMARY" ]]; then
     echo "  Primary interface: $PRIMARY"
     ifconfig "$PRIMARY" 2>/dev/null | sed 's/^/    /'
@@ -55,8 +55,9 @@ scutil --dns 2>/dev/null | grep -E "nameserver|domain|search" | sort -u | head -
 
 echo ""
 echo "  Configured DNS servers per service:"
-for svc in $(networksetup -listallnetworkservices 2>/dev/null | tail -n +2); do
-    DNS=$(networksetup -getdnsservers "$svc" 2>/dev/null | head -5)
+networksetup -listallnetworkservices 2>/dev/null | tail -n +2 | while IFS= read -r svc; do
+    svc="${svc#\*}"  # disabled services are prefixed with an asterisk
+    DNS=$(networksetup -getdnsservers "$svc" 2>/dev/null | head -5 || true)
     if ! echo "$DNS" | grep -q "aren't any"; then
         echo "    $svc: $DNS"
     fi

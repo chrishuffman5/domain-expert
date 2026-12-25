@@ -75,7 +75,7 @@ section "SECTION 6 - MDM-Installed Certificates"
 
 # List certificates from System keychain that may be MDM-related
 CERTS=$(security find-certificate -a /Library/Keychains/System.keychain 2>/dev/null \
-    | grep "labl" | sed 's/.*<blob>=//' | sort -u)
+    | grep "labl" | sed 's/.*<blob>=//' | sort -u || true)
 if [[ -n "$CERTS" ]]; then
     echo "  System keychain certificates:"
     echo "$CERTS" | head -20 | sed 's/^/    /'
@@ -100,7 +100,7 @@ fi
 # -- Section 8: Supervised Status --------------------------------------------
 section "SECTION 8 - Supervision and ADE"
 
-SUPERVISED=$(sudo profiles status -type enrollment 2>/dev/null | grep -i "supervised" || echo "Unknown")
+SUPERVISED=$(sudo profiles status -type enrollment 2>/dev/null | grep -i "supervised" || echo "Supervision: not reported by this command")
 echo "  $SUPERVISED"
 
 ADE=$(sudo profiles status -type enrollment 2>/dev/null | grep -i "DEP\|Automated" || echo "Unknown")

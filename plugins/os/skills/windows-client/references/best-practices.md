@@ -21,11 +21,11 @@
 Download from Microsoft Security Compliance Toolkit; apply with LGPO.exe:
 
 ```powershell
-# Apply Windows 11 security baseline
-LGPO.exe /g ".\Windows 11 v23H2 Security Baseline\GPOs"
+# Apply the baseline that matches the target Windows 11 release
+LGPO.exe /g ".\<Windows 11 Security Baseline folder>\GPOs"
 
 # Verify with Policy Analyzer
-PolicyAnalyzer.exe /l ".\Baselines\Win11-v23H2.PolicyRules"
+PolicyAnalyzer.exe /l ".\Baselines\<baseline>.PolicyRules"
 ```
 
 ### Attack Surface Reduction (ASR) Rules
@@ -119,7 +119,7 @@ OEM ships device with pre-registered Hardware ID
 Compliance policies define the minimum security bar; non-compliant devices get Conditional Access blocked:
 - Require BitLocker: OS drive encrypted
 - Require Secure Boot: Secure Boot state = Enabled
-- Minimum OS version: e.g., 10.0.19045 (Win10 22H2)
+- Minimum OS version: e.g., 10.0.26200 (Windows 11 25H2)
 - Defender real-time protection: On
 - Firewall: On
 
@@ -186,7 +186,7 @@ Get-DeliveryOptimizationPerfSnapThisMonth
 Set-ItemProperty 'HKLM:\SOFTWARE\Policies\Microsoft\Windows\WindowsUpdate' `
     -Name 'TargetReleaseVersion' -Value 1
 Set-ItemProperty 'HKLM:\SOFTWARE\Policies\Microsoft\Windows\WindowsUpdate' `
-    -Name 'TargetReleaseVersionInfo' -Value '24H2'
+    -Name 'TargetReleaseVersionInfo' -Value '25H2'
 ```
 
 ---

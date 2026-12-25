@@ -17,7 +17,8 @@
 #   6. ESM (Ubuntu Pro) Package Info
 #   7. Snap Packages
 # ============================================================================
-set -euo pipefail
+# No 'set -e': a failing probe must not stop the report.
+set -uo pipefail
 
 SEP="$(printf '=%.0s' {1..70})"
 
@@ -77,7 +78,7 @@ fi
 # -- Section 6: ESM Package Counts -----------------------------------------
 section "SECTION 6 - ESM (Ubuntu Pro) Package Info"
 if command -v pro &>/dev/null; then
-    echo "  ESM-eligible packages from 'pro security-status':"
+    echo "  Package support status from 'pro security-status':"
     pro security-status 2>/dev/null | head -30 | sed 's/^/  /' \
         || echo "  Run: pro security-status"
 else

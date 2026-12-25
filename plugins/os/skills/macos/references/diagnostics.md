@@ -1,6 +1,6 @@
 # macOS Diagnostics Reference
 
-Cross-version coverage: macOS 14 Sonoma through macOS 26 Tahoe.
+Cross-version coverage: macOS 14 Sonoma through macOS 27 Golden Gate.
 
 ---
 
@@ -380,4 +380,4 @@ log stream --predicate 'subsystem == "com.apple.AuthenticationServices"' --level
 
 ---
 
-*Coverage: macOS 14 Sonoma, 15 Sequoia, 26 Tahoe. Diagnostic commands are consistent across these versions unless noted.*
+*Coverage: macOS 14 Sonoma, 15 Sequoia, 26 Tahoe, 27 Golden Gate. Diagnostic commands are consistent across these versions unless noted.*

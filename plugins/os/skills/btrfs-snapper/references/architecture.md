@@ -1,6 +1,6 @@
 # Btrfs/Snapper Architecture Reference
 
-Deep architecture reference for Btrfs filesystem and Snapper snapshot management on SLES 15+.
+Deep architecture reference for Btrfs filesystem and Snapper snapshot management on SLES 15 and 16.
 
 ---
 
@@ -20,7 +20,7 @@ CoW introduces write amplification: a small write causes the data block, leaf no
 - Write amplification proportional to tree depth
 - Increased I/O latency due to metadata contention
 
-Mitigation: `nodatacow` mount option or `chattr +C` per file/directory. This disables CoW and checksums for that inode. SLES ships `/var/lib/libvirt` with `nodatacow` recommended.
+Mitigation: `nodatacow` mount option or `chattr +C` per file/directory. This disables CoW and checksums for that inode. SLES installs `/var` with CoW disabled, which covers libvirt images and databases under `/var`.
 
 ### Data and Metadata Profiles
 
@@ -32,8 +32,8 @@ Every data and metadata block has a checksum stored in the checksum tree:
 
 | Algorithm | Notes |
 |---|---|
-| crc32c | Hardware accelerated, fast, default pre-5.5 |
-| xxhash | Faster than crc32c on modern CPUs, SLES 15 SP3+ |
+| crc32c | Default; hardware accelerated |
+| xxhash | Fast non-cryptographic hash (kernel 5.5+) |
 | sha256 | Cryptographic, slow |
 | blake2b | Cryptographic, faster than sha256 |
 
@@ -49,23 +49,21 @@ When a read fails checksum verification and redundant data exists (RAID 1, RAID 
 
 A subvolume is an independently mountable B-tree within the filesystem. Each has its own inode namespace and can be snapshot independently.
 
-### SLES Default Flat Layout
+### SLES Default Layout
 
-All subvolumes are children of the top-level (subvolid=5) container, with `@` as the root:
+The installer creates subvolumes under `@`. The installed root is Snapper snapshot 1, set as the Btrfs default subvolume; a rollback makes another snapshot the default.
 
 ```
-/                   → @          (snapshotted by Snapper)
-/home               → @/home     (excluded from snapshots)
-/var                → @/var      (excluded)
-/var/log            → @/var/log  (excluded)
-/var/crash          → @/var/crash (excluded)
-/var/spool          → @/var/spool (excluded)
-/var/tmp            → @/var/tmp  (excluded)
-/opt                → @/opt      (excluded)
-/srv                → @/srv      (excluded)
-/tmp                → @/tmp      (excluded)
-/usr/local          → @/usr/local (excluded)
-/.snapshots         → snapshot store
+/                    → @/.snapshots/N/snapshot  (snapshotted by Snapper)
+/.snapshots          → @/.snapshots             (snapshot store)
+/boot/grub2/<arch>   → @/boot/grub2/<arch>      (excluded)
+/home                → @/home                   (excluded)
+/opt                 → @/opt                    (excluded)
+/root                → @/root                   (excluded)
+/srv                 → @/srv                    (excluded)
+/usr/local           → @/usr/local              (excluded)
+/var                 → @/var                    (excluded, CoW disabled)
+/tmp                 → @/tmp on 15 (excluded); tmpfs on 16
 ```
 
 ### Subvolume vs Directory
@@ -77,7 +75,7 @@ A directory is part of its parent subvolume's B-tree. A subvolume is its own B-t
 
 ### Nested vs Flat Layout
 
-SLES uses flat layout. Flat is preferred for Snapper rollback because it allows the default subvolume to be changed without restructuring the tree.
+Data subvolumes sit beside the snapshots, not inside the root snapshot, so the default subvolume can change without moving them. Keep this layout: rollback is supported only when it is unchanged.
 
 ---
 
@@ -94,10 +92,10 @@ Btrfs implements software RAID across multiple devices. Profiles apply separatel
 | RAID 1C3 | 3 | Mirror -- 3 copies | Yes |
 | RAID 1C4 | 4 | Mirror -- 4 copies | Yes |
 | RAID 10 | 4 | Stripe of mirrors | Yes |
-| RAID 5 | 3 | Parity -- **DO NOT USE** | No |
-| RAID 6 | 4 | Double parity -- **DO NOT USE** | No |
+| RAID 5 | 3 | Parity -- **DO NOT USE** | No (SUSE: unsupported) |
+| RAID 6 | 4 | Double parity -- **DO NOT USE** | No (SUSE: unsupported) |
 
-RAID 5/6 have a known write hole bug causing silent data corruption during power failure.
+Upstream lists RAID 5/6 as unstable, and SUSE does not support them. SUSE lists RAID 0, 1 and 10 as supported.
 
 ```bash
 # Check current profile
@@ -121,7 +119,7 @@ A snapshot is a subvolume that shares its initial state with another subvolume. 
 After a snapshot, all existing extents are shared. As the filesystem evolves, new extents become exclusive to either the snapshot or the live system.
 
 ```bash
-btrfs qgroup show -reF /      # Per-subvolume shared and exclusive usage (requires qgroups)
+btrfs qgroup show /           # Referenced and exclusive usage (requires qgroups)
 ```
 
 ---
@@ -158,7 +156,7 @@ Qgroups enable per-subvolume space accounting. Without them, there is no way to 
 ```bash
 btrfs quota enable /
 btrfs quota rescan /
-btrfs qgroup show -reF /
+btrfs qgroup show -reF /      # -r/-e add the limit columns
 btrfs qgroup limit 10G 0/256 /
 ```
 
@@ -168,7 +166,7 @@ Each subvolume gets a level-0 qgroup (0/subvolid). Higher levels (1/0, 2/0) prov
 
 ### Performance Impact
 
-Qgroups add 10-30% write overhead on systems with many snapshots. Each write must update qgroup accounting trees. Consider disabling if performance is critical and snapshot size reporting is not needed.
+Qgroup accounting gets expensive as snapshot counts grow. Snapper uses it for space-aware cleanup, so reduce snapshot counts before disabling it.
 
 ---
 
@@ -177,8 +175,8 @@ Qgroups add 10-30% write overhead on systems with many snapshots. Each write mus
 ### Configuration
 
 - `/etc/snapper/configs/root` -- root filesystem config
-- `/etc/sysconfig/snapper` -- global daemon settings
-- Zypper plugin: `/usr/lib/zypp/plugins/commit/snapper`
+- `/etc/sysconfig/snapper` -- list of active configs
+- Zypper integration: package `snapper-zypp-plugin`, rules in `/etc/snapper/zypp-plugin.conf`; uninstall the package to stop installation snapshots
 
 ### Snapshot Types
 
@@ -187,7 +185,7 @@ Qgroups add 10-30% write overhead on systems with many snapshots. Each write mus
 | single | Manual (`snapper create`) | Point-in-time capture |
 | pre | Zypper/YaST (before operation) | Pre-change state |
 | post | Zypper/YaST (after operation) | Post-change state |
-| timeline | systemd timer (hourly) | Scheduled snapshots |
+| timeline | systemd timer (hourly), when `TIMELINE_CREATE=yes` (off for `/` by default) | Scheduled snapshots |
 
 ### Cleanup Algorithms
 

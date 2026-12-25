@@ -20,7 +20,7 @@
 #   8. Listening Ports
 #   9. check-support-status
 # ============================================================================
-set -euo pipefail
+set -uo pipefail
 
 echo "=== DEBIAN SECURITY AUDIT ==="
 echo "Date: $(date -u '+%Y-%m-%d %H:%M:%S UTC')"
@@ -81,13 +81,14 @@ echo ""
 
 echo "--- debsecan CVE Summary ---"
 if command -v debsecan &>/dev/null; then
-    total=$(debsecan --suite "$(lsb_release -cs 2>/dev/null || echo bookworm)" 2>/dev/null | wc -l)
-    fixable=$(debsecan --suite "$(lsb_release -cs 2>/dev/null || echo bookworm)" --only-fixed 2>/dev/null | wc -l)
+    suite=$(. /etc/os-release && echo "${VERSION_CODENAME:-}")
+    total=$(debsecan --suite "$suite" 2>/dev/null | wc -l)
+    fixable=$(debsecan --suite "$suite" --only-fixed 2>/dev/null | wc -l)
     echo "Total CVEs affecting this system: $total"
     echo "CVEs with available fixes: $fixable"
     echo ""
     echo "Top CVEs with fixes (first 10):"
-    debsecan --suite "$(lsb_release -cs 2>/dev/null || echo bookworm)" --only-fixed 2>/dev/null | head -10
+    debsecan --suite "$suite" --only-fixed 2>/dev/null | head -10
 else
     echo "debsecan not installed (apt-get install debsecan)"
 fi

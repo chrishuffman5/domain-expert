@@ -49,42 +49,47 @@ ls /var/log/leapp/ &>/dev/null && {
 section "SECTION 2 - ELevate Availability"
 
 echo "  ELevate (AlmaLinux project) — major version upgrades"
-echo "  Supported targets as of 2026: AlmaLinux, CentOS Stream, Oracle Linux"
-echo "  Note: Rocky Linux support removed from ELevate as of 2025-11-03"
+echo "  Targets: AlmaLinux, AlmaLinux Kitten, CentOS Stream (7->8, 8->9, 9->10)"
+echo "  Note: Rocky Linux targets removed 2025-11-03; Oracle Linux not supported"
 echo ""
 
-rpm -q leapp 2>/dev/null && {
+if rpm -q leapp &>/dev/null; then
     pass "leapp installed: $(rpm -q leapp)"
-    leapp --version 2>/dev/null && true
-} || echo "  leapp: not installed"
+else
+    echo "  leapp: not installed"
+fi
 
-rpm -q leapp-data-almalinux 2>/dev/null && \
-    pass "leapp-data-almalinux installed" || \
+if rpm -q leapp-data-almalinux &>/dev/null; then
+    pass "leapp-data-almalinux installed"
+else
     echo "  leapp-data-almalinux: not installed"
+fi
 
 [[ -f /var/log/leapp/leapp-report.txt ]] && {
     echo ""
     echo "  ELevate Pre-Upgrade Report Summary:"
-    grep -E 'Risk Factor|Title' /var/log/leapp/leapp-report.txt | head -20 | sed 's/^/    /'
-}
+    grep -E 'Risk Factor|Title' /var/log/leapp/leapp-report.txt | head -20 | sed 's/^/    /' || true
+} || true
 
 # -- Section 3: migrate2rocky Eligibility ----------------------------------
 section "SECTION 3 - migrate2rocky Eligibility"
 
-echo "  migrate2rocky: converts EL8/EL9 systems to Rocky Linux (same version)"
+echo "  Same-major conversion: migrate2rocky.sh (EL8), migrate2rocky9.sh (EL9); none for EL10"
 echo ""
 
-EL_VER="${VERSION_ID%%.*}"
+EL_VER="${VERSION_ID:-}"; EL_VER="${EL_VER%%.*}"
 [[ "$EL_VER" =~ ^[89]$ ]] && pass "EL version $EL_VER is supported by migrate2rocky" || \
-    warn "EL version $EL_VER may not be supported; check Rocky docs"
+    warn "EL version ${EL_VER:-unknown} is not supported by migrate2rocky"
+[[ "$(cat /proc/sys/crypto/fips_enabled 2>/dev/null)" == "1" && "$EL_VER" == "9" ]] && \
+    fail "FIPS mode enabled: migrate2rocky9 refuses to run" || true
 
 echo ""
 echo "  Disk Space Requirements:"
 for mountpoint in /usr /var /boot; do
-    available=$(df -BM "$mountpoint" 2>/dev/null | awk 'NR==2{gsub("M","",$4); print $4}')
+    available=$(df -BM "$mountpoint" 2>/dev/null | awk 'NR==2{gsub("M","",$4); print $4}' || true)
     case $mountpoint in
         /usr)  min=250 ;;
-        /var)  min=1500 ;;
+        /var)  min=1536 ;;
         /boot) min=50 ;;
     esac
     if [[ -n "$available" ]] && (( available >= min )); then
@@ -101,20 +106,25 @@ for pkg in plesk cpanel directadmin cloudlinux-release; do
         pass "$pkg: not installed"
 done
 
-THIRD_PARTY_KERNELS=$(rpm -qa 'kernel*' | grep -Ev 'kernel(-core|-modules|-headers|-devel|-tools)?' | grep -v "^kernel-[0-9]")
-[[ -n "$THIRD_PARTY_KERNELS" ]] && warn "Non-standard kernel packages: $THIRD_PARTY_KERNELS" || \
-    pass "No non-standard kernel packages detected"
+THIRD_PARTY_KERNELS=$(rpm -qa 'kernel*' --qf '%{NAME}-%{VERSION} [%{VENDOR}]\n' |
+    grep -E '^kernel-(uek|ml|lt)|\[' | grep -Ev '^kernel-[^ ]* \[(Rocky|AlmaLinux|CentOS|Red Hat)' || true)
+if [[ -n "$THIRD_PARTY_KERNELS" ]]; then
+    warn "Third-party kernel packages:"
+    echo "$THIRD_PARTY_KERNELS" | sed 's/^/    /'
+else
+    pass "No third-party kernel packages detected"
+fi
 
 # -- Section 4: Post-Migration Verification --------------------------------
 section "SECTION 4 - Post-Migration Verification"
 
 echo "  Verifying RHEL compatibility markers:"
 
-PLAT=$(grep PLATFORM_ID /etc/os-release | cut -d= -f2 | tr -d '"')
+PLAT="${PLATFORM_ID:-}"
 [[ "$PLAT" =~ ^platform:el ]] && pass "PLATFORM_ID is EL-compatible: $PLAT" || \
     warn "Unexpected PLATFORM_ID: $PLAT"
 
-RH_REPOS=$(dnf repolist all 2>/dev/null | grep -c 'cdn.redhat.com' || echo 0)
+RH_REPOS=$(cat /etc/yum.repos.d/*.repo 2>/dev/null | grep -c '^[^#]*cdn\.redhat\.com' || true)
 (( RH_REPOS == 0 )) && pass "No Red Hat CDN repos (expected)" || \
     warn "$RH_REPOS repo(s) still pointing to Red Hat CDN"
 
@@ -124,7 +134,7 @@ rpm -q subscription-manager &>/dev/null && \
 
 echo ""
 echo "  Installed GPG Keys:"
-rpm -qa gpg-pubkey --qf '  %{SUMMARY}\n' | sort
+rpm -qa gpg-pubkey --qf '  %{SUMMARY}\n' | sort || true
 
 # -- Section 5: Leftover Packages from Prior Distro -----------------------
 section "SECTION 5 - Leftover Packages from Prior Distro"

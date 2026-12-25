@@ -17,7 +17,8 @@
 #   6. Unattended Upgrades Configuration
 #   7. Services Requiring Restart
 # ============================================================================
-set -euo pipefail
+# No 'set -e': a failing probe must not stop the report.
+set -uo pipefail
 
 SEP="$(printf '=%.0s' {1..70})"
 
@@ -59,7 +60,9 @@ getent group admin 2>/dev/null | sed 's/^/  /' || true
 
 # -- Section 4: SSH Hardening Review ---------------------------------------
 section "SECTION 4 - SSH Hardening Review"
-sshd_config="/etc/ssh/sshd_config"
+# "sshd -T" (root) prints the effective config, including sshd_config.d
+effective=$(sshd -T 2>/dev/null)
+[[ -z "$effective" ]] && echo "  [INFO] sshd -T unavailable (need root and openssh-server); skipping"
 checks=(
     "PermitRootLogin:PermitRootLogin no"
     "PasswordAuthentication:PasswordAuthentication no"
@@ -69,8 +72,9 @@ checks=(
 for check in "${checks[@]}"; do
     key="${check%%:*}"
     expected="${check#*:}"
-    val=$(grep -iE "^${key}\s" "$sshd_config" 2>/dev/null | tail -1 | xargs || echo "not set")
-    if [[ "$val" == "$expected" ]]; then
+    [[ -z "$effective" ]] && break
+    val=$(echo "$effective" | grep -i "^${key} " | head -1)
+    if [[ "${val,,}" == "${expected,,}" ]]; then
         echo "  [OK]   $val"
     else
         echo "  [WARN] $key = $val (expected: $expected)"
@@ -98,7 +102,7 @@ systemctl is-active unattended-upgrades 2>/dev/null | sed 's/^/  Status: /'
 # -- Section 7: needrestart ------------------------------------------------
 section "SECTION 7 - Services Requiring Restart"
 if command -v needrestart &>/dev/null; then
-    sudo needrestart -b 2>/dev/null | sed 's/^/  /' \
+    needrestart -b -r l 2>/dev/null | sed 's/^/  /' \
         || echo "  Run as root for full results"
 else
     echo "  [INFO] needrestart not installed"

@@ -52,7 +52,7 @@ try {
         Write-Host "OK: No pending updates found."
     } else {
         Write-Warning "$($updates.Count) pending update(s) found:"
-        for ($i = 0; $i -lt $updates.Count; $i++) {
+        $(for ($i = 0; $i -lt $updates.Count; $i++) {
             $u = $updates.Item($i)
             [PSCustomObject]@{
                 Title       = $u.Title.Substring(0, [Math]::Min(80, $u.Title.Length))
@@ -61,7 +61,7 @@ try {
                 SizeMB      = [math]::Round($u.MaxDownloadSize / 1MB, 1)
                 IsDownloaded = $u.IsDownloaded
             }
-        } | Format-Table -AutoSize
+        }) | Format-Table -AutoSize
     }
 } catch {
     Write-Warning "Windows Update COM not available: $($_.Exception.Message)"

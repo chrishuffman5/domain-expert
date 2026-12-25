@@ -45,7 +45,7 @@ $criticalServices = @(
     @{Name='Schedule';        Display='Task Scheduler'}
 )
 
-foreach ($svc in $criticalServices) {
+$(foreach ($svc in $criticalServices) {
     $service = Get-Service -Name $svc.Name -ErrorAction SilentlyContinue
     if ($service) {
         [PSCustomObject]@{
@@ -66,7 +66,7 @@ foreach ($svc in $criticalServices) {
             Assessment = 'INFO: Service not installed'
         }
     }
-} | Format-Table -AutoSize
+}) | Format-Table -AutoSize
 #endregion
 
 #region Section 2: Auto-Start Services Not Running
@@ -119,7 +119,7 @@ Write-Host " SECTION 4 - Service Recovery Configuration (Critical Services)"
 Write-Host $sep
 
 $checkServices = @('EventLog', 'Winmgmt', 'WinRM', 'LanmanServer', 'Netlogon', 'CryptSvc', 'Schedule')
-foreach ($svcName in $checkServices) {
+$(foreach ($svcName in $checkServices) {
     $scOutput = sc.exe qfailure $svcName 2>&1
     $resetPeriod = ($scOutput | Select-String 'RESET_PERIOD').ToString() -replace '.*:\s*', '' -replace '\s.*', ''
     $actions = ($scOutput | Select-String 'FAILURE_ACTIONS').ToString() -replace '.*:\s*', ''
@@ -130,7 +130,7 @@ foreach ($svcName in $checkServices) {
         FailureAction = $actions.Trim()
         Assessment    = if ($actions -match 'NONE') { 'WARNING: No recovery action configured' } else { 'OK' }
     }
-} | Format-Table -AutoSize
+}) | Format-Table -AutoSize
 #endregion
 
 #region Section 5: Services with Non-Standard Accounts

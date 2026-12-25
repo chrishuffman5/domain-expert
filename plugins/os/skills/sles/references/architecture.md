@@ -1,10 +1,12 @@
 # SLES Architecture Reference
 
-Comprehensive architecture reference for SUSE Linux Enterprise Server 15 SP5+. Covers the module/extension system, YaST administration framework, zypper package management, Btrfs filesystem layout, Wicked networking, transactional updates, and RMT repository mirroring.
+Comprehensive architecture reference for SUSE Linux Enterprise Server 15 SP5 to SP7, with SLES 16 differences noted per section. Covers the module/extension system, YaST administration framework, zypper package management, Btrfs filesystem layout, Wicked networking, transactional updates, and RMT repository mirroring.
 
 ---
 
 ## Module and Extension System
+
+SLES 16 has no modules; this section is SLES 15 except for extensions.
 
 ### Layered Architecture
 
@@ -21,13 +23,13 @@ SLES 15 Base Subscription
 ├── Web and Scripting Module
 ├── Legacy Module
 ├── Public Cloud Module        (cloud-init, provider agents)
-├── HPC Module                 (MPI, Slurm — moved from separate product in SP6)
+├── HPC Module                 (MPI, Slurm)
 └── SAP Applications Module    (bundled with SLES for SAP)
 
 Paid Extensions (separate entitlement):
 ├── SUSE Linux Enterprise High Availability Extension
 ├── SUSE Linux Enterprise Live Patching
-├── SUSE Manager Client Tools
+├── SUSE Multi-Linux Manager Client Tools
 ├── SUSE Linux Enterprise Workstation Extension
 └── Confidential Computing Module (SP6 tech preview)
 ```
@@ -61,7 +63,7 @@ Each product activation adds new zypper repositories. Deregistering a product re
 
 ---
 
-## YaST Administration Framework
+## YaST Administration Framework (SLES 15 only)
 
 ### Architecture
 
@@ -96,13 +98,13 @@ Profile delivery: `autoyast=http://server/autoyast.xml` as kernel boot parameter
 
 ### YaST vs Cockpit vs Agama
 
-| Tool | Status | Use Case |
+| Tool | SLES 15 | SLES 16 |
 |---|---|---|
-| YaST | Current default (SLES 15) | Full system administration, ncurses TUI |
-| Cockpit | Available via module | Web-based remote management |
-| Agama | SLE 16 installer (preview) | Next-gen replacement for YaST installer |
+| YaST | Default administration tool | Removed |
+| Cockpit | Optional web management | Default single-host management |
+| Agama | Not used | Installer (web, CLI, profiles) |
 
-YaST's installation component is being phased out in favor of Agama for SLE 16. Post-install administration modules remain supported in SLES 15.
+See `versions/16.0.md`.
 
 ### YaST Logs
 
@@ -120,7 +122,7 @@ Zypper uses a patch-based model for security compliance, distinct from RHEL's er
 |---|---|---|
 | `zypper patch` | Applies SUSE-curated patches (security/recommended) | Routine patching |
 | `zypper update` | Updates individual packages to latest version | Specific package updates |
-| `zypper dup` | Full distribution upgrade with vendor/package changes | SP migration only |
+| `zypper dup` | Full distribution upgrade with vendor/package changes | Planned upgrades only |
 
 ### Repository Priority
 
@@ -143,9 +145,9 @@ zypper modifyrepo --priority 50 SUSE_Updates_SLE-Module-Basesystem_15-SP5_x86_64
 
 Transaction history: `/var/log/zypp/history`. Solver debugging: `zypper --debug install <package>`. Dry-run: `zypper install --dry-run <package>`.
 
-### zypper search-packages (SP6+)
+### zypper search-packages
 
-SP6 adds `zypper search-packages` to search across ALL modules and extensions, not just enabled repositories. Output includes the module name and the SUSEConnect command to enable it.
+`zypper search-packages <name>` searches all modules and extensions, including unactivated ones, and shows the `SUSEConnect` command to activate the module (SLES 15).
 
 ---
 
@@ -166,15 +168,12 @@ Btrfs pool on / partition:
 ├── @/srv           → /srv                       (excluded)
 ├── @/tmp           → /tmp                       (excluded)
 ├── @/usr/local     → /usr/local                 (excluded)
-├── @/var           → /var                        (excluded — logs, databases)
-├── @/var/log       → /var/log                   (excluded)
-├── @/var/crash     → /var/crash                 (excluded)
-├── @/var/spool     → /var/spool                 (excluded)
-├── @/var/tmp       → /var/tmp                   (excluded)
+├── @/var           → /var                       (excluded; single subvolume, CoW disabled)
+├── @/boot/grub2/<arch> → /boot/grub2/<arch>     (excluded)
 └── @/.snapshots    → /.snapshots                (Snapper snapshot storage)
 ```
 
-Excluded subvolumes are NOT rolled back with the root subvolume. This preserves runtime data (logs, database state, user data) across rollbacks.
+SLES 16 has no `@/tmp` subvolume (`/tmp` is tmpfs). Excluded subvolumes are NOT rolled back with the root subvolume. This preserves runtime data (logs, database state, user data) across rollbacks.
 
 ### Subvolume Mounting
 
@@ -201,11 +200,13 @@ SLES uses a flat layout (all subvolumes as children of subvolid=5). Flat is pref
 
 ### Maintenance Schedule
 
-SUSE runs Btrfs scrub and balance via systemd timers. Configuration in `/etc/sysconfig/btrfsmaintenance`. Verify with `systemctl status btrfsmaintenance-scrub.timer`.
+SUSE runs Btrfs scrub and balance via systemd timers. Configuration in `/etc/sysconfig/btrfsmaintenance`. Verify with `systemctl status btrfs-scrub.timer btrfs-balance.timer`.
 
 ---
 
-## Wicked Networking
+## Wicked Networking (SLES 15 only)
+
+SLES 16 removes wicked; NetworkManager is the only network stack.
 
 ### Architecture
 
@@ -232,9 +233,9 @@ Wicked is SLES's default network management daemon for server deployments. It us
 | Config files | /etc/sysconfig/network/ifcfg-* | /etc/NetworkManager/system-connections/ |
 | CLI tool | wicked | nmcli |
 | TUI tool | yast2 network | nmtui |
-| Future status | Being replaced | Future default for SLES |
+| SLES 16 | Removed | Only option |
 
-Wicked is being phased out. SUSE is replacing it with NetworkManager in future SLE releases. Plan migration for post-SLES 15 environments.
+Migrate to NetworkManager before or during the upgrade to SLES 16.
 
 ---
 
@@ -242,7 +243,7 @@ Wicked is being phased out. SUSE is replacing it with NetworkManager in future S
 
 ### Architecture
 
-Transactional updates provide atomic OS updates using Btrfs snapshots with a read-only root filesystem. This is the update model for SLE Micro and MicroOS.
+Transactional updates provide atomic OS updates using Btrfs snapshots with a read-only root filesystem. This is the update model for SUSE Linux Micro, MicroOS and SLES 16.1 immutable mode.
 
 How it works:
 1. Creates a new Btrfs snapshot of the current root

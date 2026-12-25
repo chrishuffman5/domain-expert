@@ -6,7 +6,7 @@
 #           current membership, quorum votes, runtime statistics,
 #           authentication key, and recent errors.
 # Version : 1.0.0
-# Targets : SLES 15+ with SUSE HA Extension
+# Targets : SLE High Availability 15 and 16
 # Safety  : Read-only. No modifications to cluster configuration.
 #
 # Sections:
@@ -32,13 +32,13 @@ section() {
 }
 
 echo "$SEP"
-echo "  Corosync Health Check - $(hostname) - $(date '+%Y-%m-%d %H:%M:%S')"
+echo "  Corosync Health Check - $(uname -n) - $(date '+%Y-%m-%d %H:%M:%S')"
 echo "$SEP"
 
 # ── Service Status ──────────────────────────────────────────────────────────
 section "COROSYNC SERVICE STATUS"
 
-systemctl status corosync --no-pager -l 2>/dev/null | head -20 | sed 's/^/  /' \
+systemctl status corosync --no-pager -l 2>/dev/null | head -n 20 | sed 's/^/  /' \
     || echo "  ERROR: corosync status failed"
 
 # ── Ring / Link Status ──────────────────────────────────────────────────────
@@ -50,10 +50,12 @@ if command -v corosync-cfgtool &>/dev/null; then
 
     echo ""
     ring_output=$(corosync-cfgtool -s 2>/dev/null || true)
-    if echo "$ring_output" | grep -qi "fault\|error\|faulty"; then
-        echo "  [ERROR] RING FAULT DETECTED -- investigate corosync network"
+    if [[ -z "$ring_output" ]]; then
+        echo "  [WARN] No link status returned"
+    elif grep -qE "FAULTY|disconnected" <<<"$ring_output"; then
+        echo "  [ERROR] LINK OR RING FAULT DETECTED -- investigate corosync network"
     else
-        echo "  [OK]   Ring status: no faults detected"
+        echo "  [OK]   No faulty or disconnected links reported"
     fi
 else
     echo "  corosync-cfgtool not found"
@@ -65,9 +67,6 @@ section "QUORUM STATUS"
 if command -v corosync-quorumtool &>/dev/null; then
     corosync-quorumtool -s 2>/dev/null | sed 's/^/  /' \
         || echo "  ERROR: corosync-quorumtool failed"
-    echo ""
-    echo "  Expected votes:"
-    corosync-quorumtool -e 2>/dev/null | sed 's/^/    /' || echo "    Not available"
 else
     echo "  corosync-quorumtool not found"
 fi
@@ -78,12 +77,12 @@ section "TOTEM CONFIGURATION"
 if [ -f "$COROSYNC_CONF" ]; then
     echo "  Cluster name, transport, token settings:"
     grep -E "cluster_name|transport|token|consensus|join|max_messages" \
-        "$COROSYNC_CONF" 2>/dev/null | sed 's/^/    /'
+        "$COROSYNC_CONF" 2>/dev/null | sed 's/^/    /' || true
 
     echo ""
     echo "  Interface / nodelist:"
     grep -E "bindnetaddr|mcastaddr|mcastport|ring._addr|node\b|nodeid" \
-        "$COROSYNC_CONF" 2>/dev/null | head -20 | sed 's/^/    /'
+        "$COROSYNC_CONF" 2>/dev/null | head -20 | sed 's/^/    /' || true
 else
     echo "  $COROSYNC_CONF not found"
 fi
@@ -99,13 +98,9 @@ corosync-quorumtool -s 2>/dev/null | grep -A20 "Membership information" \
 section "RUNTIME STATISTICS"
 
 if command -v corosync-cmapctl &>/dev/null; then
-    echo "  Token retransmits:"
-    corosync-cmapctl stats.totem.total_token_retransmitted 2>/dev/null \
-        | sed 's/^/    /' || echo "    Not available"
-
-    echo "  Commit retransmits:"
-    corosync-cmapctl stats.totem.total_commit_retransmitted 2>/dev/null \
-        | sed 's/^/    /' || echo "    Not available"
+    echo "  Retransmit counters (stats map):"
+    corosync-cmapctl -m stats 2>/dev/null | grep -E "retx|rtr|token_rx" | sed 's/^/    /' \
+        || echo "    Not available"
 else
     echo "  corosync-cmapctl not available"
 fi

@@ -29,10 +29,12 @@ echo "Hostname:  $(hostname -f 2>/dev/null || hostname)"
 # ── Section 1: Journal Storage Status ───────────────────────────────────────
 section "1. Journal Storage Status"
 
-journalctl --disk-usage 2>/dev/null | sed 's/^/  /'
+journalctl --disk-usage 2>/dev/null | sed 's/^/  /' || true
 echo ""
 
-storage_mode=$(grep -E "^Storage=" /etc/systemd/journald.conf 2>/dev/null | awk -F= '{print $2}')
+# RHEL 10 ships journald.conf under /usr/lib; /etc may only hold overrides
+storage_mode=$(cat /usr/lib/systemd/journald.conf /etc/systemd/journald.conf \
+    /etc/systemd/journald.conf.d/*.conf 2>/dev/null | awk -F= '/^Storage=/ {v=$2} END {print v}' || true)
 echo "  Storage mode: ${storage_mode:-auto (default)}"
 
 if [[ -d /var/log/journal ]]; then
@@ -44,16 +46,16 @@ fi
 
 echo ""
 echo "  Boot history:"
-journalctl --list-boots 2>/dev/null | tail -5 | sed 's/^/    /'
+journalctl --list-boots 2>/dev/null | tail -5 | sed 's/^/    /' || true
 
 # ── Section 2: Boot Analysis ────────────────────────────────────────────────
 section "2. Boot Analysis"
 
 if command -v systemd-analyze &>/dev/null; then
-    systemd-analyze 2>/dev/null | sed 's/^/  /'
+    systemd-analyze 2>/dev/null | sed 's/^/  /' || true
     echo ""
     echo "  Slowest units (top 10):"
-    systemd-analyze blame 2>/dev/null | head -10 | sed 's/^/    /'
+    systemd-analyze blame 2>/dev/null | head -10 | sed 's/^/    /' || true
 else
     echo "  [INFO] systemd-analyze not available"
 fi
@@ -61,8 +63,8 @@ fi
 # ── Section 3: Critical and Error Messages (Last 24h) ──────────────────────
 section "3. Critical and Error Messages (Last 24h)"
 
-error_count=$(journalctl --since "24 hours ago" -p err --no-pager -q 2>/dev/null | wc -l)
-crit_count=$(journalctl --since "24 hours ago" -p crit --no-pager -q 2>/dev/null | wc -l)
+error_count=$(journalctl --since "24 hours ago" -p err --no-pager -q 2>/dev/null | wc -l || true)
+crit_count=$(journalctl --since "24 hours ago" -p crit --no-pager -q 2>/dev/null | wc -l || true)
 
 echo "  Critical messages (24h): $crit_count"
 echo "  Error messages (24h):    $error_count"
@@ -82,7 +84,7 @@ fi
 # ── Section 4: Failed Systemd Units ─────────────────────────────────────────
 section "4. Failed Systemd Units"
 
-failed_units=$(systemctl --failed --no-pager --no-legend 2>/dev/null)
+failed_units=$(systemctl --failed --no-pager --no-legend 2>/dev/null || true)
 if [[ -z "$failed_units" ]]; then
     echo "  [OK]   No failed units"
 else
@@ -96,7 +98,7 @@ fi
 section "5. Recent Crash Events"
 
 if command -v coredumpctl &>/dev/null; then
-    core_count=$(coredumpctl list --no-pager 2>/dev/null | tail -n +2 | wc -l)
+    core_count=$(coredumpctl list --no-pager 2>/dev/null | tail -n +2 | wc -l || true)
     if [[ "$core_count" -gt 0 ]]; then
         echo "  [WARN] $core_count core dump(s) recorded:"
         coredumpctl list --no-pager 2>/dev/null | tail -10 | sed 's/^/    /'
@@ -108,7 +110,7 @@ else
 fi
 
 # Check for kernel panics
-panic_count=$(journalctl -k --since "7 days ago" --no-pager -q 2>/dev/null | grep -ci "panic\|oops\|bug:" || echo 0)
+panic_count=$(journalctl -k --since "7 days ago" --no-pager -q 2>/dev/null | grep -ci "panic\|oops\|bug:" || true)
 if [[ "$panic_count" -gt 0 ]]; then
     echo ""
     echo "  [WARN] $panic_count kernel panic/oops/BUG events in last 7 days"
@@ -120,7 +122,7 @@ fi
 # ── Section 6: OOM Killer Events ────────────────────────────────────────────
 section "6. OOM Killer Events"
 
-oom_count=$(journalctl -k --since "7 days ago" --no-pager -q 2>/dev/null | grep -ci "oom\|killed process" || echo 0)
+oom_count=$(journalctl -k --since "7 days ago" --no-pager -q 2>/dev/null | grep -ci "oom\|killed process" || true)
 if [[ "$oom_count" -gt 0 ]]; then
     echo "  [WARN] $oom_count OOM events in last 7 days:"
     journalctl -k --since "7 days ago" --no-pager -q 2>/dev/null | grep -i "oom\|killed process" | tail -10 | sed 's/^/    /'
@@ -131,7 +133,7 @@ fi
 # ── Section 7: Authentication Failures ──────────────────────────────────────
 section "7. Authentication Failures (Last 24h)"
 
-auth_fail=$(journalctl --since "24 hours ago" -u sshd --no-pager -q 2>/dev/null | grep -ci "failed\|invalid" || echo 0)
+auth_fail=$(journalctl --since "24 hours ago" -u sshd --no-pager -q 2>/dev/null | grep -ci "failed\|invalid" || true)
 echo "  SSH authentication failures (24h): $auth_fail"
 
 if [[ "$auth_fail" -gt 20 ]]; then

@@ -6,7 +6,7 @@
 #           kernel, uptime, SUSEConnect registration, registered modules,
 #           enabled repositories, and hardware summary.
 # Version : 1.0.0
-# Targets : SLES 15 SP5+
+# Targets : SLES 15 SP5+ and 16.x
 # Safety  : Read-only. No modifications to system configuration.
 #
 # Sections:
@@ -33,7 +33,7 @@ section() {
 # ── Section 1: OS Identity and Version ──────────────────────────────────────
 section "SECTION 1 - OS Identity and Version"
 
-echo "  Hostname     : $(hostname -f 2>/dev/null || hostname)"
+echo "  Hostname     : $(hostname -f 2>/dev/null || uname -n)"
 echo "  Kernel       : $(uname -r)"
 echo "  Architecture : $(uname -m)"
 
@@ -45,15 +45,15 @@ if [[ -f /etc/os-release ]]; then
     echo "  PRETTY_NAME  : ${PRETTY_NAME:-unknown}"
 fi
 
-echo "  Kernel cmdline: $(cat /proc/cmdline 2>/dev/null | head -c 200)"
+echo "  Kernel cmdline: $(cat /proc/cmdline 2>/dev/null | head -c 200)" || true
 
 # ── Section 2: Uptime and Boot Time ─────────────────────────────────────────
 section "SECTION 2 - Uptime and Boot Time"
 
-uptime_str=$(uptime -p 2>/dev/null || uptime)
+uptime_str=$(uptime -p 2>/dev/null || uptime 2>/dev/null || echo "unknown")
 echo "  Uptime       : $uptime_str"
 
-boot_time=$(who -b 2>/dev/null | awk '{print $3, $4}')
+boot_time=$(who -b 2>/dev/null | awk '{print $3, $4}' || true)
 echo "  Last Boot    : ${boot_time:-unknown}"
 
 uptime_days=$(awk '{printf "%.1f", $1/86400}' /proc/uptime 2>/dev/null || echo "0")
@@ -68,9 +68,9 @@ fi
 # ── Section 3: Hardware Summary ─────────────────────────────────────────────
 section "SECTION 3 - Hardware Summary"
 
-cpu_model=$(grep -m1 'model name' /proc/cpuinfo 2>/dev/null | awk -F: '{print $2}' | xargs)
+cpu_model=$(grep -m1 'model name' /proc/cpuinfo 2>/dev/null | awk -F: '{print $2}' | xargs) || true
 cpu_count=$(nproc 2>/dev/null || echo "unknown")
-total_mem=$(free -h 2>/dev/null | awk '/^Mem:/ {print $2}')
+total_mem=$(free -h 2>/dev/null | awk '/^Mem:/ {print $2}') || true
 
 echo "  CPU Model    : ${cpu_model:-unknown}"
 echo "  CPU Cores    : ${cpu_count}"
@@ -124,7 +124,7 @@ fi
 section "SECTION 7 - Failed Units and Reboot Status"
 
 echo "  Failed systemd units:"
-failed=$(systemctl --failed --no-legend 2>/dev/null)
+failed=$(systemctl --failed --no-legend 2>/dev/null || true)
 if [[ -n "$failed" ]]; then
     echo "$failed" | sed 's/^/    /'
 else
@@ -136,7 +136,13 @@ echo "  Reboot required:"
 if [ -f /run/reboot-needed ]; then
     echo "    YES -- /run/reboot-needed exists"
 elif command -v zypper &>/dev/null; then
-    zypper needs-rebooting 2>/dev/null && echo "    YES (zypper)" || echo "    NO"
+    rc=0
+    zypper needs-rebooting >/dev/null 2>&1 || rc=$?
+    case "$rc" in
+        0)   echo "    NO" ;;
+        102) echo "    YES (zypper)" ;;
+        *)   echo "    Unable to determine (zypper exit $rc)" ;;
+    esac
 else
     echo "    Unable to determine"
 fi

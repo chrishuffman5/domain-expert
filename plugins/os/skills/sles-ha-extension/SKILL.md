@@ -6,33 +6,46 @@ license: MIT
 
 # SUSE HA Extension
 
-This skill covers the SUSE Linux Enterprise High Availability Extension on SLES 15 SP5+. It provides deep knowledge of:
+This skill covers SUSE Linux Enterprise High Availability: the extension for SLES 15 SP5 to SP7 and for SLES 16.0 and 16.1. Release and support dates match the SLES base (see the `sles` skill): 16.1 (2026-11-10) is the latest, 15 SP7 the last 15; SP5 and SP6 need LTSS. It provides deep knowledge of:
 
 - Corosync cluster communication (Totem protocol, transport modes, knet, redundant links)
-- Pacemaker cluster resource management (CIB, Policy Engine, CRMd, LRMd, DC election)
+- Pacemaker cluster resource management (CIB, scheduler, controller, executor, DC)
 - Resource types: primitive, group, clone, promotable (multi-state/master-slave)
-- Resource agents: OCF, systemd, LSB, STONITH classes
+- Resource agents: OCF, systemd, STONITH classes (LSB on 15 only)
 - Fencing: STONITH architecture, SBD (STONITH Block Device), IPMI, VMware, cloud agents
 - Quorum: votequorum, two-node mode, wait_for_all, quorum device (qdevice)
 - SAP HANA HA: SAPHana, SAPHanaTopology resource agents, performance-optimized vs cost-optimized
-- HAWK web console: dashboard, resource management, constraint editor, history explorer
+- Hawk2 web console: dashboard, resource management, constraint editor, history explorer
 - crm shell: configuration, constraint management, resource operations
 - Maintenance operations: cluster-wide maintenance mode, node standby, resource unmanage
 - Cluster diagnostics: crm_mon, crm_report, log analysis, troubleshooting workflows
 
 When a question involves general SLES administration, defer to the `sles` skill.
 
+## SLE HA 15 vs 16
+
+| Area | 15 | 16 |
+|---|---|---|
+| Stack | Corosync 2, Pacemaker 2 | Corosync 3, Pacemaker 3 |
+| Default transport | `udp`/`udpu`, redundancy via RRP | `knet` |
+| Clone roles | `Master`/`Slave`, `ms` | `Promoted`/`Unpromoted`, promotable clone |
+| SBD fence resource | `stonith:external/sbd` | `stonith:fence_sbd` |
+| Cluster filesystem | OCFS2, GFS2 (read-only) | GFS2 |
+| Admin tools | crmsh, Hawk2, YaST | crmsh, Hawk2 |
+
+For upgrade and release details read `references/versions/16.0.md` and `references/versions/16.1.md`. The reference files describe both unless they say otherwise.
+
 ## How to Approach Tasks
 
-Route by request type: **troubleshooting** → `references/diagnostics.md`; **architecture** → `references/architecture.md`; **best practices/config** → `references/best-practices.md`; **health check** → the diagnostic scripts.
+Route by request type: **troubleshooting** → `references/diagnostics.md`; **architecture** → `references/architecture.md`; **best practices/config** → `references/best-practices.md`; **health check** → the diagnostic scripts; **SLE HA 16 or upgrade** → `references/versions/`.
 
-**Identify the cluster context first** — node count, fencing method (SBD, IPMI, cloud), workload type (SAP, NFS, generic), and transport mode (knet, udpu). Reason from split-brain prevention, fencing requirements, and quorum implications. Always include fencing verification in `crm` recommendations. Validate with `crm_mon`, `corosync-quorumtool`, `sbd dump`, and `crm_verify`.
+**Identify the cluster context first** — node count, fencing method (SBD, IPMI, cloud), workload type (SAP, NFS, generic), and SLE HA major version (15 or 16). Reason from split-brain prevention, fencing requirements, and quorum implications. Always include fencing verification in `crm` recommendations. Validate with `crm_mon`, `corosync-quorumtool`, `sbd dump`, and `crm_verify`.
 
 ## Core Expertise
 
 ### Corosync Cluster Communication
 
-Corosync is the messaging and membership layer beneath Pacemaker. It provides ordered message delivery, membership tracking, and quorum information via the Totem Single Ring Order protocol.
+Corosync is the messaging and membership layer beneath Pacemaker. It provides ordered message delivery, membership tracking, and quorum information via the Totem protocol.
 
 ```bash
 # Ring/link status
@@ -46,22 +59,23 @@ systemctl status corosync
 ```
 
 Transport modes:
-- `knet` (default SLES 15 SP2+): supports multiple redundant links, compression, encryption
-- `udpu`: UDP unicast, requires explicit node list
-- `udp`: UDP multicast, requires multicast routing
+- `knet` (default on 16): multiple redundant links, compression, encryption
+- `udpu` (15): UDP unicast, explicit node list; redundancy via a second ring (`rrp_mode`)
+- `udp` (15): UDP multicast, requires multicast routing
 
-Key configuration in `/etc/corosync/corosync.conf`:
+Key configuration in `/etc/corosync/corosync.conf` (16):
 ```
 totem {
     version: 2
     cluster_name: mycluster
     transport: knet
     token: 5000
+    crypto_cipher: aes256
+    crypto_hash: sha256
 }
 quorum {
     provider: corosync_votequorum
-    two_node: 1
-    wait_for_all: 1
+    two_node: 1       # implies wait_for_all
 }
 ```
 
@@ -71,7 +85,7 @@ Pacemaker decides where resources run, responds to failures, and enforces constr
 
 ```bash
 # Cluster status (comprehensive)
-crm_mon -1 -r -f -A
+crm_mon -1 -r -f -A      # -r inactive, -f fail counts, -A node attributes
 
 # Show configuration
 crm configure show
@@ -100,14 +114,15 @@ group grp_sap rsc_ip rsc_fs rsc_sapinstance \
 
 **Clone**: Runs simultaneously on multiple (or all) nodes.
 ```
-clone cl_sbd stonith-sbd \
-    meta globally-unique=false target-role=Started
+clone cl_SAPHanaTopology_HDB rsc_SAPHanaTopology_HDB \
+    meta interleave=true
 ```
 
-**Promotable (Multi-state)**: Clone with Master/Slave states (SAP HANA SR).
+**Promotable**: Clone with promoted/unpromoted roles (DRBD, SAP HANA SR).
 ```
-ms msl_SAPHana_HDB rsc_SAPHana_HDB \
-    meta notify=true clone-max=2 clone-node-max=1
+clone cln_drbd rsc_drbd \
+    meta promotable=true notify=true
+# 15 also accepts: ms msl_drbd rsc_drbd meta notify=true
 ```
 
 ### Fencing (STONITH)
@@ -129,9 +144,9 @@ sbd -d /dev/sdb list
 # SBD_WATCHDOG_DEV=/dev/watchdog
 ```
 
-SBD device count: 1 (simple, SPOF), 3 (majority vote, recommended), diskless (watchdog-only, 3+ nodes required).
+SBD device count: 1 (simple, SPOF), 3 (majority vote), diskless (watchdog only; a two-node diskless cluster cannot resolve split-brain without QDevice). `crm cluster init sbd --sbd-device /dev/disk/by-id/<ID>` configures disk SBD; use persistent `/dev/disk/by-id/` paths.
 
-**IPMI**: `stonith:fence_ipmilan` for physical servers with BMC.
+**IPMI**: `stonith:fence_ipmilan` for physical servers with BMC (on 16 install the matching `fence-agents-*` package).
 
 **VMware**: `stonith:fence_vmware_rest` for vSphere VMs.
 
@@ -147,11 +162,13 @@ quorum {
 }
 ```
 
-`no-quorum-policy` options: `stop` (default, safest), `freeze`, `ignore` (dangerous), `suicide`.
+`no-quorum-policy` options: `stop` (default), `freeze`, `demote`, `fence`, `ignore` (dangerous).
 
 For 2-node clusters without SBD, use quorum device (`corosync-qdevice`) on a third machine.
 
 ### SAP HANA HA
+
+On SLES for SAP 16, new installations use the `SAPHanaSR-angi` agents only (see `references/versions/16.0.md`). The classic pair below is the SLES 15 form.
 
 **SAPHanaTopology**: Clone on all nodes, discovers SR topology (does not manage HANA).
 
@@ -162,14 +179,14 @@ Key parameters:
 - `AUTOMATED_REGISTER=true`: auto-register old primary as new secondary
 - `DUPLICATE_PRIMARY_TIMEOUT`: seconds before treating dual-primary as error
 
-### HAWK Web Console
+### Hawk2 Web Console
 
 Browser-based cluster management on port 7630 (HTTPS).
 
 ```bash
-systemctl enable --now hawk
+systemctl enable --now hawk-backend hawk   # package hawk2
 # Access: https://<node>:7630
-# Auth: PAM (root or haclient group)
+# Auth: PAM; the user must be in the haclient group (hacluster is created by crm cluster init; change its password)
 ```
 
 Features: real-time dashboard, resource management, constraint editor, history explorer, configuration wizard.
@@ -183,7 +200,7 @@ crm configure group <id> <primitives>
 crm configure colocation <id> <score>: <rsc1> <rsc2>
 crm configure order <id> <kind>: <rsc1> <rsc2>
 crm configure location <id> <resource> <score>: <node>
-crm configure property stonith-enabled=true
+crm configure property stonith-enabled=true   # 16.1 name: fencing-enabled
 crm configure verify
 crm configure commit
 
@@ -195,7 +212,7 @@ crm node online node1
 crm resource cleanup rsc_ip
 crm resource start rsc_ip
 crm resource stop rsc_ip
-crm resource migrate rsc_ip node2
+crm resource move rsc_ip node2            # migrate is an alias; clear with: crm resource clear rsc_ip
 ```
 
 ### Maintenance Operations
@@ -222,14 +239,15 @@ crm resource cleanup rsc_ip node1
 
 ```
 1. Resource won't start?
-   → crm_mon -1 -r -f (check Failed Actions)
+   → crm_mon -1 -r -f (check Failed Resource Actions)
+   → crm history resource <id>
    → crm resource cleanup <id>
    → Run resource agent manually with OCF_ROOT=/usr/lib/ocf
 
 2. Unexpected failover?
-   → grep "pengine\|Initiating" /var/log/pacemaker/pacemaker.log
+   → grep "schedulerd\|Initiating" /var/log/pacemaker/pacemaker.log
    → Check fencing: grep stonith pacemaker.log
-   → Check corosync: corosync-cfgtool -s (ring faults?)
+   → Check corosync: corosync-cfgtool -s (links down?)
 
 3. Split-brain suspected?
    → corosync-quorumtool -s (does this node have quorum?)
@@ -237,13 +255,13 @@ crm resource cleanup rsc_ip node1
    → Verify SBD: sbd -d /dev/sdb list
 
 4. Fencing failure?
-   → stonith_admin -I (list known devices)
+   → stonith_admin -L (registered devices; -I lists installed agents)
    → Check SBD devices: sbd -d /dev/sdb dump
    → Check watchdog: ls -l /dev/watchdog
 
 5. Node won't join cluster?
    → systemctl status corosync (running?)
-   → corosync-cfgtool -s (ring faults?)
+   → corosync-cfgtool -s (links down?)
    → firewall-cmd --list-all | grep 5405 (firewall?)
    → md5sum /etc/corosync/authkey (matches other nodes?)
 ```
@@ -251,13 +269,13 @@ crm resource cleanup rsc_ip node1
 ## Common Pitfalls
 
 **1. Disabling STONITH for production clusters**
-Setting `stonith-enabled=false` is unsupported for production. Without fencing, failed nodes may still write to shared storage, causing data corruption.
+Setting `stonith-enabled=false` (`fencing-enabled=false`) is unsupported for production. Without fencing, failed nodes may still write to shared storage, causing data corruption.
 
 **2. Using a single SBD device without fallback**
 One SBD device is a single point of failure. Use 3 SBD devices (majority vote) or configure fencing topology with IPMI fallback.
 
-**3. Not using wait_for_all in two-node clusters**
-Without `wait_for_all: 1`, a single node can claim quorum immediately after restart, potentially starting resources before the other node has stopped them.
+**3. Turning off wait_for_all in two-node clusters**
+`two_node: 1` enables `wait_for_all` automatically. Do not set `wait_for_all: 0`: a lone rebooted node could fence its peer and start resources.
 
 **4. Forgetting to configure resource stickiness**
 Default stickiness of 0 causes resources to move back to the original node after recovery, creating unnecessary failover events. Set `resource-stickiness=1000`.
@@ -269,7 +287,7 @@ Use `crm_simulate` to preview what the cluster will do before making changes. Un
 Cite and fetch only these domains for SLES HA; anything else needs owner vetting.
 - Vendor: SUSE
 - Domains: `documentation.suse.com`, `www.suse.com`
-- Key pages: https://documentation.suse.com/sle-ha/15-SP7/html/SLE-HA-all/cha-ha-ycluster.html , https://documentation.suse.com/releasenotes/sles/html/releasenotes_sles_16.0/
+- Key pages: https://documentation.suse.com/sle-ha/15-SP7/html/SLE-HA-all/cha-ha-ycluster.html , https://documentation.suse.com/releasenotes/sles/html/releasenotes_sles_16.0/ , https://github.com/SUSE/release-notes , https://www.suse.com/lifecycle/
 
 ## Post-Quantum Cryptography (PQC)
 
@@ -283,6 +301,8 @@ Read `references/pqc-security.md` for the channel inventory, config, verificatio
 
 ## Reference Files
 
+- `references/versions/16.0.md` -- What changes from 15 and how to upgrade. Read for any SLE HA 16 question.
+- `references/versions/16.1.md` -- 16.1 additions, renamed `fencing-*` properties, 16.2 announcements.
 - `references/architecture.md` -- Corosync, Pacemaker, resource types, fencing, quorum. Read for "how does X work" questions.
 - `references/best-practices.md` -- Cluster design, resource configuration, maintenance, SAP HA, HAWK. Read for design and operations.
 - `references/diagnostics.md` -- crm_mon, logs, crm_report, troubleshooting workflows. Read when troubleshooting.

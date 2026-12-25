@@ -20,13 +20,15 @@ This skill covers Hyper-V on Windows Server across versions 2016, 2019, 2022, an
 - GPU partitioning (GPU-P), Discrete Device Assignment (DDA), nested virtualization
 - Failover Clustering integration for VM high availability
 
+Released versions (2026-12): Windows Server 2025 is the latest (mainstream to 2029-11-13, extended to 2034-11-14). 2022 is in extended support to 2031-10-14, 2019 to 2029-01-09, 2016 ends 2027-01-12. Windows Server 2028 is PREVIEW only; see "Windows Server 2028 Preview" below.
+
 When a question is version-specific, note the relevant version differences. When the version is unknown, provide general guidance and flag where behavior varies. For general Windows Server administration, see the `windows-server` skill.
 
 ## How to Approach Tasks
 
 Route by request type: **troubleshooting** → `references/diagnostics.md`; **architecture** → `references/architecture.md`; **best practices/config** → `references/best-practices.md`; **performance analysis** → the diagnostic scripts; **administration** → apply Hyper-V management expertise directly.
 
-**Identify the Windows Server version first** — feature availability shifts by version (nested virt on AMD requires 2022+, GPU-P live migration requires 2025). Reason from NUMA topology, I/O paths, hypervisor overhead, and guest enlightenments — not generic virtualization advice. Validate with performance counters, event logs, `Test-VMMigration`, and `Get-VHD` checks.
+**Identify the Windows Server version first** — feature availability shifts by version (nested virt on AMD requires 2022+, GPU-P live migration requires 2025). Reason from NUMA topology, I/O paths, hypervisor overhead, and guest enlightenments — not generic virtualization advice. Validate with performance counters, event logs, `Compare-VM`, and `Get-VHD` checks.
 
 ## Core Expertise
 
@@ -49,7 +51,8 @@ Key components:
 | Secure Boot | Not supported | Supported (default: on) |
 | vTPM | Not supported | Supported |
 | Max boot VHDX | 2 TB (MBR) | 64 TB (GPT) |
-| Hot-add NIC/Memory | Not supported | Supported (2016+) |
+| Hot add/remove NIC | Not supported | Supported |
+| Runtime memory resize (2016+) | Supported | Supported |
 | Use for | Legacy OS, 32-bit guests | All new deployments |
 
 Use Gen2 for all new VMs. Gen1 only for legacy OS compatibility (Windows Server 2008 R2 or older, 32-bit guests, or specific emulated hardware requirements).
@@ -81,7 +84,7 @@ Get-VMHostNumaNode | Select-Object NodeId, MemoryTotal, MemoryAvailable, Process
 | Internal | No | Yes | Yes | Host-only |
 | Private | No | No | Yes | Complete |
 
-**Switch Embedded Teaming (SET)**: Replaces legacy NIC teaming (LBFO) for Hyper-V. Integrates into the vSwitch, supports 1-8 NICs, RDMA, and SR-IOV. Required for S2D deployments.
+**Switch Embedded Teaming (SET)**: Integrates teaming into the vSwitch, 1-8 NICs, RDMA and SR-IOV. Windows Server 2022+ no longer lets a Hyper-V vSwitch bind to an LBFO team, so use SET (LBFO remains supported for non-Hyper-V uses).
 
 **SR-IOV**: Hardware-level NIC virtualization. Physical NIC exposes Virtual Functions (VFs) directly to VMs, bypassing the software vSwitch. Near line-rate throughput with minimal CPU overhead. VF is released during live migration (falls back to synthetic NIC).
 
@@ -131,12 +134,12 @@ Types:
 - **Shared-Nothing**: Transfers both VM state and storage. No shared storage required.
 - **Storage Migration**: Moves VHDX files while the VM runs. No host migration.
 
-Performance options: SMBTransport (fastest on RDMA/10 GbE+) > Compression (faster on slow networks) > TCP (default).
+Performance options: `Compression` (default), `SMB` (SMB Direct/Multichannel, for RDMA networks), `TCPIP` (uncompressed). Default simultaneous live migrations: 2.
 
-Prerequisites: Both hosts in the same domain (Kerberos) or CredSSP configured; compatible processors or Compatibility Mode enabled; firewall rules for TCP 6600 (live migration) and TCP 445 (SMB).
+Prerequisites: Kerberos with constrained delegation, or CredSSP; compatible processors or compatibility mode; firewall rules for TCP 6600 (live migration) and TCP 445 (SMB). On Windows Server 2025, Credential Guard is on by default on domain-joined non-DC servers and breaks CredSSP-based live migration: use Kerberos constrained delegation.
 
 ```powershell
-Set-VMHost -VirtualMachineMigrationPerformanceOption SMBTransport
+Set-VMHost -VirtualMachineMigrationPerformanceOption SMB
 Set-VMHost -MaximumVirtualMachineMigrations 4
 ```
 
@@ -145,7 +148,7 @@ Set-VMHost -MaximumVirtualMachineMigrations 4
 Asynchronous VM replication to a secondary host for disaster recovery.
 
 Key settings:
-- **Replication interval**: 30 seconds (default), 5 minutes, or 15 minutes
+- **Replication interval**: 30 seconds, 5 minutes (PowerShell default), or 15 minutes
 - **Recovery points**: Up to 24 additional hourly snapshots at the replica
 - **Authentication**: Kerberos (same domain) or certificate (workgroup/DMZ)
 
@@ -153,88 +156,94 @@ Extended Replication: Primary -> Replica -> Extended Replica (three-site chain).
 
 ```powershell
 Enable-VMReplication -VMName "VM1" -ReplicaServerName "DR-HOST" `
-    -ReplicaServerPort 8080 -AuthenticationType Kerberos `
+    -ReplicaServerPort 80 -AuthenticationType Kerberos `
     -ReplicationFrequencySec 300 -CompressionEnabled $true
 Measure-VMReplication -VMName "VM1"
 ```
 
 ### Integration Services
 
-Integration Services enable the synthetic device stack (VMBus) and cooperative hypervisor features. Starting with Windows Server 2016, IS for Windows guests are delivered via Windows Update -- no separate installer or VM downtime needed.
+Integration Services enable the synthetic device stack (VMBus) and cooperative hypervisor features. On Windows Server 2016+ hosts, integration services for Windows guests arrive through Windows Update; there is no `vmguest.iso` install step.
 
-Key components: Operating System Shutdown, Time Synchronization, Data Exchange (KVP), Heartbeat, VSS (backup coordination), Guest Services (PowerShell Direct file copy), Dynamic Memory balloon driver.
+Key components: Operating System Shutdown, Time Synchronization, Data Exchange (KVP), Heartbeat, VSS (backup coordination), Guest Service Interface (`Copy-VMFile`, off by default), PowerShell Direct, Dynamic Memory balloon driver.
 
-Linux guests: Enlightenment drivers are built into the mainline Linux kernel since 3.4+ (hv_vmbus, hv_storvsc, hv_netvsc, hv_utils). RHEL 7+, Ubuntu 16.04+, SUSE 12+ include them out of the box.
+Linux guests: Linux Integration Services (hv_vmbus, hv_storvsc, hv_netvsc, hv_utils) are in the upstream kernel and ship with current distributions.
 
 ## Version-Specific Changes
 
 | Feature | 2016 | 2019 | 2022 | 2025 |
 |---|---|---|---|---|
-| Config Version | 8.0 | 9.0 | 10.0 | 12.0 |
-| Nested Virtualization | Intel only | Intel only | Intel + AMD | Improved perf |
-| Production Checkpoints | Introduced (default) | -- | -- | -- |
-| Hot-add vNIC/Memory (Gen2) | Introduced | Broader | -- | -- |
-| Shielded VMs | Windows only | Windows + Linux | -- | -- |
-| DDA (PCIe passthrough) | Introduced | -- | -- | -- |
-| PowerShell Direct | Introduced | -- | -- | -- |
-| RDMA Live Migration | Basic | Improved | -- | Enhanced SR-IOV |
-| vTPM for Linux | -- | -- | Introduced | -- |
-| AMD Nested Virt | -- | -- | Introduced | -- |
-| SMB over QUIC | -- | -- | Introduced | -- |
-| Secured-core / HVCI | -- | -- | Introduced | -- |
-| GPU-P Live Migration | -- | -- | -- | Introduced |
-| GPU-P with Clustering | -- | -- | -- | Introduced |
-| Max vCPUs per VM | 240 | 240 | 1024 | 2048 |
-| Max RAM per VM | 12 TB | 12 TB | 12 TB | 240 TB |
-| WAC (built-in) | -- | Separate install | Separate install | Integrated |
+| Default VM config version | 8.0 | 9.0 | 10.0 | 12.0 |
+| Nested virtualization | Intel | Intel | Intel + AMD (config 9.3+) | Intel + AMD |
+| Max vCPUs per Gen2 VM | 240 | 240 | 1,024 | 2,048 |
+| Max RAM per Gen2 VM | 12 TB | 12 TB | 240 TB | 240 TB |
+| Max virtual NICs per Gen2 VM | 8 | 64 | 64 | 64 |
+| Host logical processors | 512 | 512 | 1,024 | 2,048 |
+| Host memory | 24 TB | 24 TB | 4 PB | 4 PB |
+| vSwitch on LBFO team | Yes | Yes | No (use SET) | No (use SET) |
+| GPU-P live migration | -- | -- | -- | Introduced |
+| Dynamic processor compatibility | -- | -- | -- | Introduced |
+
+Supported host config versions: 2016 5.0, 6.2, 7.0, 7.1, 8.0; 2019 5.0-9.0; 2022 8.0-10.0; 2025 8.0-12.0. Gen1 limits stay 64 vCPUs and 1 TB RAM. Source: learn.microsoft.com Hyper-V maximum scale limits and virtual machine version pages (2025-2026).
 
 ### Windows Server 2016 Highlights
 
-- **Nested Virtualization (Intel VT-x only)**: Run Hyper-V inside a VM. Enable with `Set-VMProcessor -ExposeVirtualizationExtensions $true`. Requires Gen2 VM, static memory, MAC spoofing enabled.
-- **Production Checkpoints (default)**: VSS-based checkpoints replace saved-state as default. Application-consistent.
-- **VM Configuration Version 8.0**: New binary format (.vmcx/.vmrs) replaces XML. Faster, atomic writes, reduced corruption.
-- **Hot-add vNIC and Memory (Gen2)**: Add vNICs and increase memory on running Gen2 VMs.
-- **Shielded VMs**: Encrypted VMs protected by Host Guardian Service (HGS). Uses vTPM + BitLocker.
-- **Discrete Device Assignment (DDA)**: Pass PCIe devices (GPU, NVMe, FPGA) directly to a VM. Not live-migratable.
-- **PowerShell Direct**: Run commands inside a VM via VMBus without network. `Enter-PSSession -VMName "VM1"`.
-- **Container Integration**: Hyper-V isolation containers introduced.
+- Nested virtualization (Intel VT-x with EPT, config 8.0+).
+- Production checkpoints (default).
+- Binary configuration files (`.vmcx`, `.vmrs`).
+- Runtime memory resize and hot add/remove of virtual NICs (Gen2).
+- Shielded VMs with Host Guardian Service (HGS).
+- Discrete Device Assignment (DDA). Not live-migratable.
+- PowerShell Direct: `Enter-PSSession -VMName "VM1"`.
+- Hyper-V isolation for Windows containers.
 
 ### Windows Server 2019 Highlights
 
-- **Improved RDMA**: Better SMB Direct for live migration and CSV. 25/40/100 GbE RDMA consistency.
-- **VM CPU/Memory Hot-Resize (Gen2)**: More scenarios for online vCPU and memory addition.
-- **Shielded VMs for Linux**: Ubuntu 16.04+, RHEL 7.3+ can be protected by HGS.
-- **S2D Improvements**: Better resync, mixed media tiers, deduplication on ReFS.
-- **Windows Admin Center**: Full Hyper-V management through browser-based WAC interface.
+- Linux guests in shielded VMs; HGS offline mode and fallback HGS.
+- Persistent memory projected into VMs.
+- `.vmgs` guest state file (config 8.2+).
+- Dynamic VMMQ.
 
 ### Windows Server 2022 Highlights
 
-- **Nested Virtualization on AMD**: AMD EPYC/Ryzen processors now support nested Hyper-V.
-- **vTPM for Linux VMs**: Linux guests can use virtual TPM 2.0 for dm-crypt/LUKS encryption.
-- **SMB over QUIC**: File share access over QUIC protocol without VPN.
-- **Azure Arc Integration**: Hyper-V hosts register with Azure Arc for hybrid management.
-- **Secured-core Server**: HVCI (Hypervisor-Protected Code Integrity) for hardware-based security.
-- **ARM64 Guest Support (preview)**: Early support for ARM64 VMs.
+- Nested virtualization on AMD processors.
+- Hyper-V vSwitch can no longer bind to an LBFO team.
+- Secured-core server (VBS/HVCI).
 
 ### Windows Server 2025 Highlights
 
-- **GPU Partitioning (GPU-P) with Live Migration**: GPU partitions live-migrate between hosts. Enables VDI and AI/ML workloads with HA.
-- **GPU-P with Failover Clustering**: GPU-enabled VMs participate fully in cluster failover.
-- **2048 vCPUs per VM**: Doubled from 1024 in 2022. Enables extreme in-memory computing.
-- **240 TB RAM per VM**: Increased from 12 TB. Targets SAP HANA, Oracle TimesTen at extreme scale.
-- **NUMA Performance**: Improved automatic NUMA-aware VM placement algorithms.
-- **Windows Admin Center (built-in)**: WAC integrated without separate download.
+- GPU partitioning with live migration and cluster failover (see below).
+- Up to 2,048 vCPUs per Gen2 VM; 4 PB and 2,048 logical processors per host.
+- Dynamic processor compatibility mode for clusters (config 10.0+).
+- Hyper-V Manager creates Generation 2 VMs by default.
+- Workgroup clusters can live migrate VMs.
+- Hypervisor-enforced paging translation (HVPT), on where hardware supports it.
+- Accelerated Networking for SR-IOV on clusters (preview).
+
+### Removed or retired
+
+- RemoteFX 3D vGPU: removed from development in 2019; use DDA or GPU-P.
+- WMI v1 namespace `root\virtualization`: last available in Windows Server 2012; use `root\virtualization\v2`.
+- Free standalone Microsoft Hyper-V Server: 2019 is the last release with its own lifecycle (extended support ends 2029-01-09). On 2022 and later, use the Hyper-V role of Windows Server.
+
+### Windows Server 2028 Preview
+
+Pre-release (Insider builds, latest documented 29706); features can change. Do not plan production on it.
+
+- Guest VMs must be Generation 2; legacy BIOS boot is removed. Gen1 VMs running earlier guest OSes are unaffected.
+- Shielded VMs are listed for removal. Trusted Launch for Gen2 VMs (Secure Boot, vTPM, encrypted guest state) is the alternative; in preview it does not support moving the VM to another server, failover clusters or Hyper-V Replica.
 
 ## GPU Partitioning (GPU-P) and Discrete Device Assignment (DDA)
 
 **Discrete Device Assignment (DDA)** (2016+) passes an entire PCIe device (GPU, NVMe, FPGA) directly to a VM. The host loses access to the device. DDA VMs cannot be live-migrated because the PCIe device is physically bound to the host.
 
-**GPU Partitioning (GPU-P)** shares a single GPU across multiple VMs by creating partitions. Each VM gets a fraction of the GPU's compute and memory resources. Starting in Windows Server 2025, GPU-P supports live migration and failover clustering, enabling GPU-accelerated VMs to benefit from HA.
+**GPU Partitioning (GPU-P)** shares a single GPU across multiple VMs by creating partitions. Each VM gets a fraction of the GPU's compute and memory resources. Starting in Windows Server 2025, GPU-P supports live migration and failover (configuration version 12.0; clustering requires Datacenter edition).
 
 GPU-P requirements:
-- Compatible GPU hardware (consult the GPU vendor's Hyper-V GPU-P support list)
-- Matching GPU driver versions on all cluster hosts (for live migration)
-- Windows Server 2025 for GPU-P live migration and clustering
+- Supported GPU: NVIDIA A2, A10, A16, A40, L2, L4, L40, L40S, RTX Pro 6000 Blackwell Server Edition, AMD Radeon PRO V710 (check the current list)
+- Same GPU make, model and partition count on all cluster hosts; NVIDIA vGPU software v18.x or later for live migration
+- IOMMU DMA bit tracking for live migration (for example AMD EPYC 7003+, Intel 4th Gen Xeon SP+); EPYC 7002 partitions but cannot live migrate
+- A live migration with a GPU partition falls back to TCP/IP with compression
 
 ```powershell
 # View GPU partitioning capability
@@ -250,11 +259,11 @@ Set-VMGpuPartitionAdapter -VMName "GPU-VM" -MinPartitionVRAM 80000000 `
 Nested virtualization allows running Hyper-V inside a Hyper-V VM. This is valuable for lab environments, CI/CD testing, and container host development.
 
 Requirements:
-- Intel VT-x hosts (2016+) or AMD-V hosts (2022+)
-- Gen2 VM recommended
-- Static memory (Dynamic Memory must be disabled for the nested VM)
-- MAC spoofing enabled on the VM's vNIC if nested VMs need network access
-- Minimum 4 GB RAM, 2 vCPUs recommended
+- Intel VT-x with EPT (2016+, config 8.0+) or AMD EPYC/Ryzen (2022+, config 9.3+)
+- VM must be off when enabling
+- Memory does not resize while a hypervisor runs inside the VM, even with Dynamic Memory enabled
+- MAC spoofing on the VM's vNIC, or a NAT switch inside the VM, for nested VM networking
+- Not suitable for failover clustering or performance-sensitive workloads; non-Microsoft hypervisors inside Hyper-V are unsupported
 
 ```powershell
 # Enable nested virtualization (VM must be stopped)
@@ -264,7 +273,7 @@ Set-VMProcessor -VMName "NestedHost" -ExposeVirtualizationExtensions $true
 Set-VMNetworkAdapter -VMName "NestedHost" -MacAddressSpoofing On
 ```
 
-Performance considerations: Nested virtualization adds hypervisor overhead to every VMEXIT in the nested guest. It is suitable for development and testing but not recommended for production workloads where performance is critical.
+Performance considerations: Nested virtualization adds hypervisor overhead to every VMEXIT in the nested guest. Microsoft supports Hyper-V on Hyper-V in production, but validate the workload.
 
 ## Shielded VMs
 
@@ -274,7 +283,7 @@ Shielded VMs (2016+) protect VMs from unauthorized inspection or tampering, even
 - **BitLocker**: Full disk encryption inside the guest, keyed to the vTPM
 - **Key protector**: Ensures the VM can only start on HGS-attested hosts
 
-Shielded VMs for Windows guests are available since 2016. Linux guest support (Ubuntu, RHEL) was added in 2019.
+Shielded VMs for Windows guests are available since 2016. Linux guest support (Ubuntu, RHEL, SLES) was added in 2019. Windows Server 2028 Preview lists shielded VMs for removal.
 
 ## Common Pitfalls
 
@@ -343,10 +352,10 @@ Run these for rapid Hyper-V assessment:
 
 | Port | Protocol | Purpose |
 |---|---|---|
-| 2179 | TCP | Hyper-V Remote Management (vmms) |
+| 2179 | TCP | VMConnect (vmms) |
 | 6600 | TCP | Live Migration |
 | 445 | TCP | SMB (storage migration, CSV) |
 | 135 | TCP | RPC Endpoint Mapper |
-| 8080 | TCP | Hyper-V Replica (Kerberos, default) |
+| 80 | TCP | Hyper-V Replica (Kerberos, default) |
 | 443 | TCP | Hyper-V Replica (certificate) |
 | 3343 | UDP | Cluster Heartbeat |

@@ -112,7 +112,7 @@ Separate physical NICs (or SET-team groups) for each traffic type:
 
 ```powershell
 # Restrict live migration to a specific network
-Set-VMMigrationNetwork -ComputerName "HV-HOST01" -Subnet "192.168.10.0/24" -Priority 1
+Add-VMMigrationNetwork -ComputerName "HV-HOST01" -Subnet "192.168.10.0/24" -Priority 1
 ```
 
 ### NUMA-Aware VM Placement
@@ -121,11 +121,8 @@ Set-VMMigrationNetwork -ComputerName "HV-HOST01" -Subnet "192.168.10.0/24" -Prio
 # View physical NUMA topology
 Get-VMHostNumaNode | Select-Object NodeId, MemoryAvailable, MemoryTotal, ProcessorsAvailable
 
-# View VM NUMA placement
-Get-VM | ForEach-Object {
-    $vm = $_
-    Get-VMNumaNodeStatus -VM $vm | Select-Object @{n="VM";e={$vm.Name}}, NodeId, MemoryAssigned, ProcessorCount
-}
+# View VM placement per NUMA node
+Get-VMHostNumaNodeStatus
 ```
 
 Strategy:
@@ -141,19 +138,19 @@ Strategy:
 
 | Option | Best For | Mechanism |
 |---|---|---|
-| SMBTransport | RDMA NICs, 10 GbE+ | SMB Direct; fastest on high-bandwidth networks |
-| Compression | Slower networks, no RDMA | CPU-based compression; reduces network usage |
-| TCP (default) | Fallback | Uncompressed TCP; slowest |
+| SMB | RDMA NICs | SMB Direct and SMB Multichannel |
+| Compression (default) | Networks without RDMA | Compresses VM memory over TCP/IP |
+| TCPIP | Troubleshooting, fallback | Uncompressed TCP |
 
 ```powershell
-Set-VMHost -VirtualMachineMigrationPerformanceOption SMBTransport
+Set-VMHost -VirtualMachineMigrationPerformanceOption SMB
 Set-VMHost -MaximumVirtualMachineMigrations 4 -MaximumStorageMigrations 2
 ```
 
 ### Authentication
 
-- **Kerberos** (recommended): Both hosts in the same domain. Secure, no additional config.
-- **CredSSP**: For non-domain or complex trust scenarios. Requires credential delegation setup.
+- **Kerberos** (recommended): configure constrained delegation on the hosts' computer accounts.
+- **CredSSP**: requires signing in to the source host. Breaks on Windows Server 2025 domain-joined non-DC hosts because Credential Guard is on by default.
 
 ```powershell
 Set-VMHost -VirtualMachineMigrationAuthenticationType Kerberos
@@ -161,7 +158,7 @@ Set-VMHost -VirtualMachineMigrationAuthenticationType Kerberos
 
 ### Prerequisites
 
-1. Both hosts in the same domain (Kerberos) or CredSSP configured
+1. Kerberos constrained delegation, or CredSSP, configured
 2. Firewall rules: TCP 6600 (live migration), TCP 445 (SMB), TCP 135 (RPC)
 3. Processors compatible or Compatibility Mode enabled on the VM
 4. Shared storage accessible from both hosts (for standard live migration) or sufficient bandwidth (for shared-nothing)
@@ -169,7 +166,8 @@ Set-VMHost -VirtualMachineMigrationAuthenticationType Kerberos
 ### Pre-Flight Testing
 
 ```powershell
-Test-VMMigration -VMName "VM1" -DestinationHost "HV-HOST02"
+# Compatibility report for moving the VM; review Incompatibilities
+(Compare-VM -Name "VM1" -DestinationHost "HV-HOST02").Incompatibilities
 ```
 
 ---
@@ -185,7 +183,7 @@ Test-VMMigration -VMName "VM1" -DestinationHost "HV-HOST02"
 
 ```powershell
 Enable-VMReplication -VMName "VM1" -ReplicaServerName "DR-HOST" `
-    -ReplicaServerPort 8080 -AuthenticationType Kerberos `
+    -ReplicaServerPort 80 -AuthenticationType Kerberos `
     -ReplicationFrequencySec 300 -CompressionEnabled $true
 Start-VMInitialReplication -VMName "VM1"
 ```

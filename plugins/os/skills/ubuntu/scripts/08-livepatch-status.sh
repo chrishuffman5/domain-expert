@@ -15,7 +15,8 @@
 #   4. Applied Livepatch Details
 #   5. HWE Kernel Stack
 # ============================================================================
-set -euo pipefail
+# No 'set -e': a failing probe must not stop the report.
+set -uo pipefail
 
 SEP="$(printf '=%.0s' {1..70})"
 
@@ -77,12 +78,12 @@ fi
 # -- Section 5: HWE Kernel Stack -------------------------------------------
 section "SECTION 5 - HWE Kernel Stack"
 echo "  HWE kernel packages:"
-dpkg -l linux-generic-hwe-* linux-image-generic-hwe-* 2>/dev/null \
+dpkg -l 'linux-generic-hwe-*' 'linux-image-generic-hwe-*' 2>/dev/null \
     | awk '/^ii/{print "  [installed] "$2, $3}' || echo "  No HWE kernel installed (using GA kernel)"
 
 echo ""
 echo "  Current kernel vs HWE availability:"
-apt-cache policy linux-generic-hwe-$(lsb_release -sr 2>/dev/null || echo "22.04") \
+apt-cache policy "linux-generic-hwe-$(. /etc/os-release; echo "$VERSION_ID")" \
     2>/dev/null | head -5 | sed 's/^/  /' || echo "  Cannot determine HWE availability"
 
 echo ""

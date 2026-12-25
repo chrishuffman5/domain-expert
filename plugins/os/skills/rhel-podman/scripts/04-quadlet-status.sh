@@ -46,9 +46,9 @@ fi
 # -- 2. Unit File Inventory --------------------------------------------------
 header "QUADLET UNIT FILE INVENTORY"
 
-SYS_DIRS=("/etc/containers/systemd" "/usr/share/containers/systemd" "/usr/lib/containers/systemd")
+SYS_DIRS=("/run/containers/systemd" "/etc/containers/systemd" "/usr/share/containers/systemd")
 USR_DIR="${HOME}/.config/containers/systemd"
-EXTS=("container" "volume" "network" "pod" "image" "kube")
+EXTS=("container" "volume" "network" "pod" "image" "kube" "build" "artifact")
 TOTAL=0
 
 for DIR in "${SYS_DIRS[@]}"; do
@@ -57,7 +57,7 @@ for DIR in "${SYS_DIRS[@]}"; do
   for EXT in "${EXTS[@]}"; do
     while IFS= read -r f; do
       [[ -z "$f" ]] && continue
-      echo "  [.${EXT}] $f"; (( TOTAL++ ))
+      echo "  [.${EXT}] $f"; TOTAL=$(( TOTAL + 1 ))
     done < <(find "$DIR" -name "*.${EXT}" 2>/dev/null | sort)
   done
 done
@@ -67,7 +67,7 @@ if [[ -d "$USR_DIR" ]]; then
   for EXT in "${EXTS[@]}"; do
     while IFS= read -r f; do
       [[ -z "$f" ]] && continue
-      echo "  [.${EXT}] $f"; (( TOTAL++ ))
+      echo "  [.${EXT}] $f"; TOTAL=$(( TOTAL + 1 ))
     done < <(find "$USR_DIR" -name "*.${EXT}" 2>/dev/null | sort)
   done
 fi
@@ -87,7 +87,7 @@ for DIR in "${SYS_DIRS[@]}" "$USR_DIR"; do
   [[ -d "$DIR" ]] || continue
   find "$DIR" -name "*.container" 2>/dev/null | while read -r cfile; do
     UNIT=$(basename "$cfile" .container).service
-    STATE=$(systemctl $SC_OPTS is-active "$UNIT" 2>/dev/null || echo "unknown")
+    STATE=$(systemctl $SC_OPTS is-active "$UNIT" 2>/dev/null || true)
     case "$STATE" in
       active)   pass "$UNIT -- active" ;;
       failed)   fail "$UNIT -- failed" ;;
@@ -104,12 +104,12 @@ info "Containers with autoupdate label:"
 podman ps -a --format '{{.Names}}' 2>/dev/null | while read -r NAME; do
   [[ -z "$NAME" ]] && continue
   LABEL=$(podman inspect --format '{{index .Config.Labels "io.containers.autoupdate"}}' "$NAME" 2>/dev/null || echo "")
-  [[ -n "$LABEL" ]] && pass "  $NAME: autoupdate=$LABEL"
-done
+  if [[ -n "$LABEL" ]]; then pass "  $NAME: autoupdate=$LABEL"; fi
+done || true
 
 for SCOPE in "" "--user"; do
   LBL="system"; [[ "$SCOPE" == "--user" ]] && LBL="user"
-  ACTIVE=$(systemctl $SCOPE is-active podman-auto-update.timer 2>/dev/null || echo "not-found")
+  ACTIVE=$(systemctl $SCOPE is-active podman-auto-update.timer 2>/dev/null || true)
   if [[ "$ACTIVE" == "active" ]]; then
     pass "Auto-update timer active ($LBL)"
   elif [[ "$ACTIVE" == "inactive" ]]; then
@@ -118,8 +118,6 @@ for SCOPE in "" "--user"; do
 done
 
 # Deprecation notice
-PFULL=$(podman --version 2>/dev/null | grep -oP '\d+' | head -1 || echo "0")
-(( PFULL >= 5 )) && warn "'podman generate systemd' removed in Podman 5 -- use Quadlet"
-(( PFULL == 4 )) && warn "'podman generate systemd' deprecated -- migrate to Quadlet"
+warn "'podman generate systemd' is deprecated (still shipped) -- use Quadlet"
 
 echo -e "\n${BOLD}Quadlet status check complete.${NC}"

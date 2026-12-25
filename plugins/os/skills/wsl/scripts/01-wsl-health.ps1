@@ -7,8 +7,8 @@
     WSLg availability, systemd status per distro, VHD sizes, Windows
     feature status, and .wslconfig configuration summary.
 .NOTES
-    Version : 1.0.0
-    Targets : Windows 10/11 with WSL installed
+    Version : 1.1.0
+    Targets : Windows 10/11 with WSL installed (Windows PowerShell 5.1 or 7)
     Safety  : Read-only. No modifications to system configuration.
     Sections:
         1. Windows Features
@@ -26,6 +26,7 @@
 
 Set-StrictMode -Version Latest
 $ErrorActionPreference = 'SilentlyContinue'
+$env:WSL_UTF8 = '1'   # wsl.exe prints UTF-16 by default
 
 function Write-Section {
     param([string]$Title)
@@ -51,7 +52,8 @@ $features = @(
 foreach ($feature in $features) {
     $state = (Get-WindowsOptionalFeature -Online -FeatureName $feature -ErrorAction SilentlyContinue).State
     $color = if ($state -eq 'Enabled') { 'Green' } else { 'Red' }
-    Write-Item $feature ($state ?? 'Not found') $color
+    if (-not $state) { $state = 'Not found (query needs elevation)' }
+    Write-Item $feature "$state" $color
 }
 
 # ── 2. WSL Version Information ──────────────────────────────────────────────
@@ -77,7 +79,7 @@ if ($LASTEXITCODE -eq 0 -or $distroList -match 'NAME') {
 # ── 4. Default Distribution ─────────────────────────────────────────────────
 Write-Section "Default Distribution"
 
-$defaultDistro = (wsl --list 2>&1 | Select-String '\(Default\)').ToString().Trim()
+$defaultDistro = [string](wsl --list 2>&1 | Select-String '\(Default\)' | Select-Object -First 1)
 if ($defaultDistro) {
     Write-Item "Default distro" ($defaultDistro -replace '\(Default\)', '').Trim()
 } else {
@@ -101,9 +103,11 @@ $wslgCheck = wsl -- ls /mnt/wslg 2>&1
 if ($LASTEXITCODE -eq 0) {
     Write-Item "WSLg" "Available" 'Green'
     $wayland = wsl -- sh -c 'echo $WAYLAND_DISPLAY' 2>&1
-    Write-Item "WAYLAND_DISPLAY" ($wayland ?? '(not set)')
+    if (-not $wayland) { $wayland = '(not set)' }
+    Write-Item "WAYLAND_DISPLAY" $wayland
     $display = wsl -- sh -c 'echo $DISPLAY' 2>&1
-    Write-Item "DISPLAY" ($display ?? '(not set)')
+    if (-not $display) { $display = '(not set)' }
+    Write-Item "DISPLAY" $display
 } else {
     Write-Item "WSLg" "Not available or not enabled" 'Yellow'
 }
@@ -125,21 +129,21 @@ foreach ($distro in $distros) {
 # ── 8. Virtual Hard Disk Sizes ──────────────────────────────────────────────
 Write-Section "Virtual Hard Disk Sizes"
 
-$vhdPaths = @(
-    "$env:LOCALAPPDATA\Packages",
-    "$env:USERPROFILE"
-)
-
-$vhds = Get-ChildItem -Path $vhdPaths -Recurse -Filter 'ext4.vhdx' -ErrorAction SilentlyContinue
-if ($vhds) {
-    foreach ($vhd in $vhds) {
-        $sizeGB = [math]::Round($vhd.Length / 1GB, 2)
-        $parent = $vhd.DirectoryName -replace [regex]::Escape($env:LOCALAPPDATA), '%LOCALAPPDATA%'
-        Write-Item ($vhd.Name) ("{0} GB — {1}" -f $sizeGB, $parent)
+# Each registered distribution records its folder under the Lxss key
+$lxss = Get-ChildItem -Path 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Lxss' -ErrorAction SilentlyContinue
+$found = $false
+foreach ($key in $lxss) {
+    $name = $key.GetValue('DistributionName')
+    $basePath = $key.GetValue('BasePath')
+    if (-not $name -or -not $basePath) { continue }
+    $vhd = Get-Item -LiteralPath (Join-Path $basePath 'ext4.vhdx') -ErrorAction SilentlyContinue
+    if ($vhd) {
+        $found = $true
+        Write-Item $name ("{0} GB - {1}" -f [math]::Round($vhd.Length / 1GB, 2), $vhd.DirectoryName)
     }
-} else {
-    Write-Host "  No ext4.vhdx files found in standard locations" -ForegroundColor Yellow
-    Write-Host "  (Custom import locations will not be scanned)" -ForegroundColor Gray
+}
+if (-not $found) {
+    Write-Host "  No ext4.vhdx found (WSL1 distros have none)" -ForegroundColor Yellow
 }
 
 # ── 9. .wslconfig Configuration ─────────────────────────────────────────────

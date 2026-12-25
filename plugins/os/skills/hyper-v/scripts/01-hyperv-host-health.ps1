@@ -45,7 +45,6 @@ $vmHost = Get-VMHost
     LogicalCPUs      = $cs.NumberOfLogicalProcessors
     Sockets          = $cs.NumberOfProcessors
     HyperVEnabled    = (Get-WindowsFeature Hyper-V -ErrorAction SilentlyContinue).Installed
-    ServerCore       = ($os.Caption -notmatch 'Desktop Experience')
     MigrationAuth    = $vmHost.VirtualMachineMigrationAuthenticationType
     MigrationEnabled = $vmHost.VirtualMachineMigrationEnabled
     MaxLiveMig       = $vmHost.MaximumVirtualMachineMigrations
@@ -98,12 +97,12 @@ $physLPs = $cs.NumberOfLogicalProcessors
 Write-Section "Hyper-V Role and Features"
 $features = @('Hyper-V', 'Hyper-V-Tools', 'Hyper-V-PowerShell',
     'RSAT-Clustering', 'Failover-Clustering', 'FS-SMB1')
-foreach ($feat in $features) {
+$(foreach ($feat in $features) {
     $f = Get-WindowsFeature $feat -ErrorAction SilentlyContinue
     if ($f) {
         [PSCustomObject]@{Feature=$f.Name; DisplayName=$f.DisplayName; Installed=$f.Installed}
     }
-} | Format-Table -AutoSize
+}) | Format-Table -AutoSize
 
 # ── 6. SCVMM Agent Status ────────────────────────────────────────────────────
 Write-Section "SCVMM Agent Status"

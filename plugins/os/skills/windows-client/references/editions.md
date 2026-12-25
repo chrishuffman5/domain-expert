@@ -2,31 +2,26 @@
 
 ---
 
-## Windows 10 Editions -- Supported as of April 2026
+## Windows 10 Editions -- Status at 2026-12-25
 
-Home and Pro 22H2 reached end of life October 14, 2025. Only the following editions remain in support:
+All 22H2 editions (Home, Pro, Enterprise, Education) reached end of support on October 14, 2025. Only LTSC releases remain in servicing:
 
-| Edition | Build / Version | End of Life |
+| Edition | Build / Version | End of Support |
 |---|---|---|
-| Enterprise 22H2 | 19045 | October 14, 2027 |
 | Enterprise LTSC 2021 | 19044 (21H2) | January 12, 2027 |
-| Enterprise LTSC 2019 | 17763 (1809) | January 9, 2029 |
 | IoT Enterprise LTSC 2021 | 19044 (21H2) | January 13, 2032 |
-| Education 22H2 | 19045 | October 14, 2027 |
+| Enterprise LTSC 2019 | 17763 (1809) | January 9, 2029 |
 
-### Extended Security Updates (ESU)
+### Extended Security Updates (ESU) for 22H2
 
-Microsoft offers paid ESU coverage for Windows 10 after mainstream EOL:
-- **Coverage start:** October 15, 2025 (day after Home/Pro EOL)
-- **Duration:** Up to 3 years of additional security patches (years 1, 2, 3 priced separately)
-- **Year 1 pricing:** ~$61/device commercial, ~$30/device education; price doubles each year
-- **Coverage scope:** Critical and Important security patches only; no features, no hardware support
-- **Not covered:** LTSC editions (they carry their own extended timelines)
-- **Azure benefit:** ESU included at no extra cost for Windows 10 VMs in Azure / Windows 365
+- **Commercial:** $61 USD per device for year one, price doubles each year, maximum three years. Cumulative: joining in year two means paying year one too.
+- **Consumer:** through October 12, 2027. Free by syncing PC settings, or 1,000 Microsoft Rewards points, or $30 USD once; one license covers up to 10 devices.
+- **No extra cost:** Windows 10 VMs in Azure, Azure Virtual Desktop, Azure Local and similar, and Windows 365; Windows 10 endpoints connecting to Windows 365 Cloud PCs.
+- Critical and Important security updates only; no features, no technical support.
 
 ### Enterprise vs LTSC Feature Matrix
 
-| Feature | Enterprise 22H2 | LTSC 2021 | LTSC 2019 |
+| Feature | Enterprise 22H2 (ESU only) | LTSC 2021 | LTSC 2019 |
 |---|---|---|---|
 | Microsoft Store (consumer apps) | Yes | No | No |
 | Edge (Chromium) | Yes | Added via update | Not included |
@@ -55,19 +50,21 @@ Microsoft offers paid ESU coverage for Windows 10 after mainstream EOL:
 | Enterprise LTSC 2024 | Stable/regulated env | Based on 24H2 (build 26100); no annual feature updates |
 | IoT Enterprise LTSC 2024 | Embedded / IoT | Based on 24H2; 10-year support lifecycle |
 
-### Supported Version Lifecycle (as of April 2026)
+### Supported Version Lifecycle (at 2026-12-25)
 
-| Version | Build | Home/Pro EOL | Ent/Edu EOL |
+| Version | Build | Home/Pro end | Ent/Edu end |
 |---|---|---|---|
-| 23H2 | 22631 | N/A (EOL for Home/Pro) | November 10, 2026 |
-| 24H2 | 26100 | October 13, 2026 | October 12, 2027 |
-| 25H2 | TBD | October 2027 (est.) | October 2028 (est.) |
-| LTSC 2024 | 26100 | Mainstream Oct 2029 | Extended Oct 2034 (IoT) |
+| 24H2 | 26100 | Ended | October 12, 2027 |
+| 25H2 | 26200 | October 12, 2027 | October 10, 2028 |
+| 26H1 (new devices only) | 28000 | March 14, 2028 | March 13, 2029 |
+| 26H2 | 26300 | October 10, 2028 | October 9, 2029 |
+| Enterprise LTSC 2024 | 26100 | n/a | October 9, 2029 |
+| IoT Enterprise LTSC 2024 | 26100 | n/a | October 10, 2034 |
 
 **Support model:**
 - Home and Pro: 24 months per feature version
 - Enterprise and Education: 36 months per feature version
-- LTSC: 5 years mainstream + 5 years extended (Enterprise); 10 years total (IoT)
+- Enterprise LTSC 2024: 5 years; IoT Enterprise LTSC 2024: 10 years
 
 ---
 
@@ -121,7 +118,7 @@ Microsoft offers paid ESU coverage for Windows 10 after mainstream EOL:
 | Hyper-V | No | Yes | Yes | Yes |
 | Windows Sandbox | No | Yes | Yes | Yes |
 | WSL / WSL 2 | Yes | Yes | Yes | Yes |
-| Dev Drive (ReFS-backed) | No | Yes | Yes | Yes |
+| Dev Drive (ReFS-backed) | Yes | Yes | Yes | Yes |
 
 ---
 
@@ -179,7 +176,7 @@ Microsoft offers paid ESU coverage for Windows 10 after mainstream EOL:
 - LTSC licenses purchased separately from GA channel; not included in most standard Enterprise agreements
 - Does not receive new Store apps, new Edge versions, or annual feature updates
 - LTSC 2024 (build 26100) shares codebase with Windows 11 24H2
-- IoT Enterprise LTSC 2024 extends support to October 2034 (10-year lifecycle)
+- IoT Enterprise LTSC 2024 is supported to October 10, 2034; non-IoT Enterprise LTSC 2024 ends October 9, 2029
 
 ---
 
@@ -207,7 +204,7 @@ Get-ComputerInfo | Select-Object OsName, OsVersion, WindowsEditionId, OsBuildNum
 
 | If you need... | Choose... |
 |---|---|
-| Maximum compatibility and features | Enterprise 24H2 or 25H2 |
+| Maximum compatibility and features | Enterprise 26H2 or 25H2 |
 | 5-year stable baseline | Enterprise LTSC 2024 |
 | 10-year embedded / kiosk | IoT Enterprise LTSC 2024 |
 | Workstation >2 TB RAM or 4-socket | Pro for Workstations |

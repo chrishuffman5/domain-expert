@@ -31,13 +31,13 @@ dnf repolist 2>/dev/null | sed 's/^/  /' || echo "  Error running dnf repolist"
 
 echo ""
 echo "  All Repositories (including disabled):"
-dnf repolist all 2>/dev/null | awk '{printf "  %-40s %s\n", $1, $NF}' | head -40
+dnf repolist all 2>/dev/null | awk 'NR<=40 {printf "  %-40s %s\n", $1, $NF}' || true
 
 # -- Section 2: GPG Key Verification --------------------------------------
 section "SECTION 2 - GPG Key Verification"
 
 echo "  Installed GPG Public Keys:"
-rpm -qa gpg-pubkey --qf '  %-40{SUMMARY}\n' 2>/dev/null | head -20
+rpm -qa gpg-pubkey --qf '  %{SUMMARY}\n' 2>/dev/null | head -20 || true
 
 echo ""
 echo "  GPG Key Files Present:"
@@ -48,9 +48,10 @@ echo "  Expected Keys by Distro:"
 source /etc/os-release 2>/dev/null || true
 case "${ID:-unknown}" in
     rocky)
-        [[ -f /etc/pki/rpm-gpg/RPM-GPG-KEY-rockyofficial ]] && \
-            pass "Rocky official GPG key present" || \
-            fail "Rocky official GPG key MISSING"
+        key="/etc/pki/rpm-gpg/RPM-GPG-KEY-Rocky-${VERSION_ID%%.*}"
+        [[ -f "$key" || -f /etc/pki/rpm-gpg/RPM-GPG-KEY-rockyofficial ]] && \
+            pass "Rocky GPG key present" || \
+            fail "Rocky GPG key MISSING ($key)"
         ;;
     almalinux)
         ls /etc/pki/rpm-gpg/RPM-GPG-KEY-AlmaLinux* &>/dev/null && \
@@ -72,15 +73,15 @@ for repofile in /etc/yum.repos.d/*.repo; do
     [[ -f "$repofile" ]] || continue
     echo "  File: $(basename $repofile)"
 
-    GPGCHECK_DISABLED=$(grep -c 'gpgcheck=0' "$repofile" 2>/dev/null || echo 0)
+    GPGCHECK_DISABLED=$(grep -c '^gpgcheck=0' "$repofile" 2>/dev/null || true)
     (( GPGCHECK_DISABLED > 0 )) && warn "  gpgcheck=0 found in $(basename $repofile)" || \
         pass "  gpgcheck enabled"
 
-    RH_URL=$(grep -c 'cdn.redhat.com\|subscription.rhsm.redhat.com' "$repofile" 2>/dev/null || echo 0)
+    RH_URL=$(grep -c '^[^#]*\(cdn\.redhat\.com\|subscription\.rhsm\.redhat\.com\)' "$repofile" 2>/dev/null || true)
     (( RH_URL > 0 )) && fail "  Red Hat CDN URL found in $(basename $repofile)" || \
         pass "  No Red Hat CDN URLs"
 
-    ENABLED=$(grep -c '^enabled=1' "$repofile" 2>/dev/null || echo 0)
+    ENABLED=$(grep -c '^enabled=1' "$repofile" 2>/dev/null || true)
     echo "  Enabled sections: $ENABLED"
     echo ""
 done
@@ -107,7 +108,8 @@ case "${ID:-unknown}" in
         )
         ;;
     *)
-        MIRRORS=("mirror.centos.org")
+        MIRRORS=()
+        warn "Not Rocky or AlmaLinux; skipping mirror test"
         ;;
 esac
 
@@ -140,8 +142,8 @@ echo "  Cache Size    : $CACHE_SIZE"
 
 echo ""
 echo "  Last Metadata Refresh:"
-ls -la /var/cache/dnf/*/repomd.xml 2>/dev/null | sort -k6,7 | tail -5 | \
-    awk '{printf "  %-30s %s %s %s\n", $9, $6, $7, $8}' || echo "  No cache metadata found"
+ls -l /var/cache/dnf/*/repodata/repomd.xml 2>/dev/null |
+    awk '{printf "  %s  %s %s %s\n", $9, $6, $7, $8}' || echo "  No cache metadata found"
 
 echo ""
 echo "  Module Stream Status:"

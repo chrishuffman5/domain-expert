@@ -20,7 +20,7 @@ Additional profiles available in the `apparmor-profiles` package.
 
 ```bash
 apt-get install debsecan
-debsecan --suite bookworm            # all CVEs affecting installed packages
+debsecan --suite trixie              # all CVEs affecting installed packages
 debsecan --only-fixed                # only CVEs with available fixes
 debsecan --format detail             # verbose with CVE descriptions
 debsecan --update                    # update CVE database
@@ -78,13 +78,13 @@ MaxAuthTries 3
 
 ### User and Password Security
 
-Debian 11+ uses yescrypt as the default password hashing algorithm (stronger against GPU attacks than sha512crypt). Both hash formats are forward-compatible.
+Debian 11+ uses yescrypt as the default password hashing algorithm. Existing sha512crypt hashes keep working until the password is changed.
 
 ## Backports Strategy
 
 ### When to Use Backports
 
-`bookworm-backports` provides newer package versions built for stable. Use when:
+`trixie-backports` provides newer package versions built for stable. Use when:
 - Software stack needs features not in stable
 - Security fix exists in upstream but stable version is too old
 - Development toolchain needs newer versions
@@ -95,21 +95,26 @@ Never use backports for: libc6, systemd, or kernel unless specifically required 
 
 ```bash
 # Enable backports
-echo "deb http://deb.debian.org/debian bookworm-backports main" \
-  > /etc/apt/sources.list.d/backports.list
+cat > /etc/apt/sources.list.d/backports.sources <<'EOF'
+Types: deb
+URIs: http://deb.debian.org/debian
+Suites: trixie-backports
+Components: main
+Signed-By: /usr/share/keyrings/debian-archive-keyring.pgp
+EOF
 apt-get update
 
 # Install from backports (explicit)
-apt-get install -t bookworm-backports nginx
+apt-get install -t trixie-backports nginx
 
 # Pin only specific packages to backports
 # /etc/apt/preferences.d/backports
 Package: *
-Pin: release a=bookworm-backports
+Pin: release n=trixie-backports
 Pin-Priority: 100
 
 Package: nginx nginx-common
-Pin: release a=bookworm-backports
+Pin: release n=trixie-backports
 Pin-Priority: 600
 ```
 
@@ -125,15 +130,16 @@ apt-mark showhold                    # list held packages
 
 ### Upgrade Process (Stable to Next Stable)
 
-Debian supports in-place upgrades between releases:
+Debian supports in-place upgrades one release at a time (example: bookworm to trixie; read the release notes first, see `versions/13.md`):
 
 ```bash
 # Step 1: Fully update current release
 apt-get update && apt-get upgrade && apt-get dist-upgrade
 
 # Step 2: Update sources.list to new release codename
-sed -i 's/bullseye/bookworm/g' /etc/apt/sources.list
-sed -i 's/bullseye/bookworm/g' /etc/apt/sources.list.d/*.list 2>/dev/null
+# Edit every file that exists (.list and deb822 .sources)
+grep -rl bookworm /etc/apt/sources.list /etc/apt/sources.list.d/ 2>/dev/null | \
+  xargs -r sed -i 's/bookworm/trixie/g'
 
 # Step 3: Minimal upgrade (less risky first pass)
 apt-get update
@@ -149,7 +155,7 @@ apt-get autoclean
 
 ### Known Upgrade Gotchas
 
-- **Held packages** block dist-upgrade. Always check `apt-mark showhold`.
+- **Held packages** can block a full upgrade. Always check `apt-mark showhold`.
 - **Third-party repos** must be disabled or updated before upgrading.
 - **debconf prompts** may ask about config file conflicts.
 - **Config file diffs:** Use `dpkg -l | grep ^rc` and `find /etc -name "*.dpkg-new"`.
@@ -174,11 +180,11 @@ Unattended-Upgrade::Automatic-Reboot "false";
 Creates a minimal Debian base system in a directory:
 
 ```bash
-debootstrap bookworm /srv/chroot http://deb.debian.org/debian
+debootstrap trixie /srv/chroot http://deb.debian.org/debian
 chroot /srv/chroot /bin/bash
 
 # Cross-arch bootstrap
-debootstrap --arch=arm64 bookworm /srv/arm64-chroot
+debootstrap --arch=arm64 trixie /srv/arm64-chroot
 ```
 
 ### debconf State Backup
@@ -205,10 +211,10 @@ apt-get dselect-upgrade
 ## Orphan Management
 
 ```bash
-apt-get install deborphan
-deborphan                            # list orphaned libraries
-deborphan --all-packages             # all orphaned packages
-apt-get purge $(deborphan)           # remove orphans (review first)
+# deborphan is not in Debian 13; use apt
+apt-get -s autoremove                # simulate first
+apt-get autoremove --purge           # remove unneeded dependencies and their config
+apt list '~o'                        # installed packages no repository provides; review by hand
 ```
 
 ## popularity-contest (popcon)

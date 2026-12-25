@@ -6,7 +6,7 @@ Read this for: where WSL data sits at rest, which TLS/SSH stack a command uses (
 
 ## Storage encryption
 
-- WSL adds no encryption layer of its own. WSL2 distro filesystems are `ext4.vhdx` files under `%LOCALAPPDATA%\Packages\<distro>\LocalState\` (or wherever `--import` placed them), so they are protected only by the **host volume's BitLocker** (see `windows-client`). The VHDX is not encrypted when copied off the host or exported with `wsl --export`.
+- WSL adds no encryption layer of its own. WSL2 distro filesystems are `ext4.vhdx` files under `%LOCALAPPDATA%\wsl\` or `%LOCALAPPDATA%\Packages\<distro>\LocalState\` (or wherever `--import` placed them), so they are protected only by the **host volume's BitLocker** (see `windows-client`). The VHDX is not encrypted when copied off the host or exported with `wsl --export`.
 - WSL1 distro files live directly on NTFS and are likewise covered only by host BitLocker.
 - Secrets inside a distro (SSH keys, tokens, `~/.aws`) can be read by any process in that distro and by Windows through `\\wsl.localhost\`. Use a credential manager or agent rather than plain files.
 - LUKS inside a WSL2 distro is not a documented Microsoft scenario [UNVERIFIED]. Rely on host BitLocker.

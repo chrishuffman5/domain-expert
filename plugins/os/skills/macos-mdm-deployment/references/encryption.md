@@ -9,7 +9,7 @@ Read this for: enforcing FileVault, recovery-key escrow, what the MDM server end
 - **Internal storage is always encrypted** on Apple silicon and T2 Macs: every APFS volume gets a volume encryption key (VEK) wrapped by a key encryption key (KEK); with FileVault off the KEK is protected only by the Secure Enclave hardware UID, so a stolen running-or-booted Mac is not protected.
 - **FileVault** (AES-XTS) binds the KEK to the user password plus hardware UID; all key handling happens in the Secure Enclave. Turning it on is immediate because data is already encrypted, and an anti-replay mechanism retires the UID-only key.
 - **Recovery key:** a 24-character FileVault recovery key; on managed Macs the MDM service can optionally escrow it. The MDM database therefore holds disk-unlock secrets: protect it like a key vault (access control, encryption at rest, audit) per your MDM vendor's documentation.
-- macOS 26 on Apple silicon: FileVault can be unlocked over SSH after restart when Remote Login is on; treat that as a new remote unlock path to govern.
+- macOS 26+ on Apple silicon: FileVault can be unlocked over SSH after restart when Remote Login is on; treat that as a new remote unlock path to govern.
 - Device identity keys (SCEP/ACME, Secure Enclave-backed where supported) live in the System keychain; they are classical (ECC/RSA).
 
 ## Transport encryption

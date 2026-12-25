@@ -6,7 +6,7 @@
 #           TLS certificate status, firewall rules, and cluster
 #           connectivity through HAWK.
 # Version : 1.0.0
-# Targets : SLES 15+ with SUSE HA Extension
+# Targets : SLE High Availability 15 and 16
 # Safety  : Read-only. No modifications to cluster configuration.
 #
 # Sections:
@@ -15,15 +15,19 @@
 #   3. HTTPS Connectivity Test
 #   4. TLS Certificate Status
 #   5. Firewall Check
-#   6. HAWK Log Tail
+#   6. HAWK Journal
 # ============================================================================
 set -euo pipefail
 
 SEP="$(printf '=%.0s' {1..70})"
 HAWK_PORT=7630
+# SLE HA 16 uses /etc/hawk/; the 15 documentation uses /etc/ssl/certs/hawk.pem
 HAWK_CERT="/etc/hawk/hawk.pem"
 HAWK_KEY="/etc/hawk/hawk.key"
-HAWK_LOG="/var/log/hawk/hawk.log"
+if [ ! -f "$HAWK_CERT" ] && [ -f /etc/ssl/certs/hawk.pem ]; then
+    HAWK_CERT="/etc/ssl/certs/hawk.pem"
+    HAWK_KEY="/etc/ssl/certs/hawk.key"
+fi
 
 section() {
     echo ""
@@ -33,14 +37,14 @@ section() {
 }
 
 echo "$SEP"
-echo "  HAWK Status Check - $(hostname) - $(date '+%Y-%m-%d %H:%M:%S')"
+echo "  HAWK Status Check - $(uname -n) - $(date '+%Y-%m-%d %H:%M:%S')"
 echo "$SEP"
 
 # ── Service Status ──────────────────────────────────────────────────────────
 section "HAWK SERVICE STATUS"
 
-systemctl status hawk --no-pager -l 2>/dev/null | head -20 | sed 's/^/  /' \
-    || echo "  hawk service not found"
+systemctl status hawk hawk-backend --no-pager -l 2>/dev/null | head -n 30 | sed 's/^/  /' \
+    || echo "  hawk service not running or not found"
 
 echo ""
 echo "  Package:"
@@ -59,17 +63,18 @@ fi
 # ── HTTPS Test ──────────────────────────────────────────────────────────────
 section "HAWK HTTPS CONNECTIVITY TEST"
 
-local_ip=$(hostname -I 2>/dev/null | awk '{print $1}' || echo "127.0.0.1")
+local_ip=$(hostname -I 2>/dev/null | awk '{print $1}' || true)
+local_ip=${local_ip:-127.0.0.1}
 hawk_url="https://${local_ip}:${HAWK_PORT}"
 echo "  Testing: $hawk_url"
 
 if command -v curl &>/dev/null; then
     http_code=$(curl -sk -o /dev/null -w "%{http_code}" \
-        --connect-timeout 5 "$hawk_url" 2>/dev/null || echo "FAILED")
+        --connect-timeout 5 "$hawk_url" 2>/dev/null || true)
     echo "  HTTP response: $http_code"
     if [[ "$http_code" =~ ^[23] ]]; then
         echo "  [OK]   HAWK is reachable"
-    elif [ "$http_code" = "FAILED" ]; then
+    elif [ -z "$http_code" ] || [ "$http_code" = "000" ]; then
         echo "  [WARN] HAWK is NOT reachable -- check service and firewall"
     else
         echo "  [INFO] Unexpected response code: $http_code"
@@ -142,16 +147,10 @@ else
 fi
 
 # ── HAWK Log ────────────────────────────────────────────────────────────────
-section "RECENT HAWK LOG ENTRIES"
+section "RECENT HAWK JOURNAL ENTRIES"
 
-if [ -f "$HAWK_LOG" ]; then
-    tail -20 "$HAWK_LOG" 2>/dev/null | sed 's/^/  /'
-else
-    echo "  $HAWK_LOG not found"
-    echo "  Checking journal:"
-    journalctl -u hawk --no-pager -n 10 2>/dev/null | sed 's/^/  /' \
-        || echo "  No hawk entries in journal"
-fi
+journalctl -u hawk -u hawk-backend --no-pager -n 20 2>/dev/null | sed 's/^/  /' \
+    || echo "  No hawk entries in journal"
 
 echo ""
 echo "$SEP"

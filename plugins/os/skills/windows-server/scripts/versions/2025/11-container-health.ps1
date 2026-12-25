@@ -1,8 +1,8 @@
 <#
 .SYNOPSIS
-    Windows Server 2025 - Container Health (containerd)
+    Windows Server 2025 - Container Health
 .DESCRIPTION
-    Checks containerd runtime, container images, running containers,
+    Checks containerd and Docker services, container images, running containers,
     OS version compatibility, and Kubernetes node readiness.
 .NOTES
     Version : 2025.1.0
@@ -27,8 +27,8 @@ $docker = Get-Service docker -EA SilentlyContinue
 if ($ctrd) {
     [PSCustomObject]@{ Service=$ctrd.Name; Status=$ctrd.Status; StartType=$ctrd.StartType } | Format-List
     if ($ctrd.Status -eq 'Running') { try { containerd --version 2>&1 | Write-Host } catch {} }
-} else { Write-Warning "containerd not found. Install: winget install --id Microsoft.ContainerD" }
-if ($docker) { Write-Warning "Legacy Docker detected ($($docker.Status)). Migrate to containerd." }
+} else { Write-Host "containerd not found (install script: github.com/microsoft/Windows-Containers, helpful_tools)." }
+if ($docker) { Write-Host "Docker: $($docker.Status)" }
 
 Write-Host "--- Section 2: Runtime Version ---"
 $hostOS = Get-CimInstance Win32_OperatingSystem

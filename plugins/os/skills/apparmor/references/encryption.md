@@ -6,7 +6,7 @@ Read this for: whether AppArmor encrypts anything, how it interacts with key mat
 
 ## Storage encryption
 
-- AppArmor is a Linux Security Module (mandatory access control); it holds no user data and implements no encryption. Profiles (`/etc/apparmor.d/`) and the compiled cache (`/etc/apparmor.d/cache/` or `/var/cache/apparmor/`, by release) are stored in plaintext and are not secrets.
+- AppArmor is a Linux Security Module (mandatory access control); it holds no user data and implements no encryption. Profiles (`/etc/apparmor.d/`) and the compiled cache (`/var/cache/apparmor/`) are stored in plaintext and are not secrets.
 - At-rest protection is the host's job: LUKS2/dm-crypt on the volumes (see the `ubuntu`, `debian` and `sles` skills).
 - AppArmor's role for storage encryption is access control: profiles decide which confined processes may read private keys (e.g. the `ssl_certs` abstraction, custom key paths, `/etc/ssh/ssh_host_*_key`).
 

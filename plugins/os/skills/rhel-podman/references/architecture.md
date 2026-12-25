@@ -16,7 +16,7 @@ Podman eliminates the central daemon process that Docker requires.
 | Runtime | RHEL Version | Language | Notes |
 |---|---|---|---|
 | `runc` | RHEL 8 default | Go | Established compatibility |
-| `crun` | RHEL 9+ default | C | Faster startup, lower memory, newer cgroup features |
+| `crun` | RHEL 9+ default (only runtime on 10) | C | Faster startup, lower memory, newer cgroup features |
 
 ```bash
 # Check active runtime
@@ -85,14 +85,14 @@ podman unshare cat /proc/self/uid_map
 
 | Backend | RHEL Version | Mechanism |
 |---|---|---|
-| `slirp4netns` | RHEL 8 / early RHEL 9 | Userspace TCP/IP stack |
-| `pasta` (passt) | RHEL 9.2+ | Native performance, passt backend |
+| `slirp4netns` | RHEL 8, 9 before 9.5 (deprecated in 9, removed in Podman 6) | Userspace TCP/IP stack |
+| `pasta` (passt) | Default from Podman 5.0 (RHEL 9.5+, 10) | Better performance, passt project |
 
 ```bash
-# Check active mode
+# Check the bridge network backend (netavark or cni)
 podman info --format '{{.Host.NetworkBackend}}'
 
-# Force pasta in containers.conf
+# Select the rootless network tool (Podman 4.x/5.x) in containers.conf
 # [network]
 # default_rootless_network_cmd = "pasta"
 ```
@@ -102,7 +102,7 @@ podman info --format '{{.Host.NetworkBackend}}'
 - Cannot bind ports < 1024 without `net.ipv4.ip_unprivileged_port_start` sysctl
 - cgroup v1 (RHEL 8): no resource limits in rootless mode
 - cgroup v2 (RHEL 9+): resource limits work with delegation enabled
-- No MACVLAN networking
+- No MACVLAN networking on host interfaces
 - Some kernel capabilities unavailable even with `--privileged`
 
 Enable privileged port binding:
@@ -132,6 +132,7 @@ Shared Go library used by Podman, Buildah, and CRI-O. Manages image layers and c
 Config files:
 - System: `/etc/containers/storage.conf`
 - User: `~/.config/containers/storage.conf`
+- RHEL 10.3 (Podman 6): vendor defaults are under `/usr/share/containers/`; `/etc` overrides them
 
 ### Storage Drivers
 
@@ -140,7 +141,6 @@ Config files:
 | `overlay` | Default, production | Linux kernel 4.0+; fuse-overlayfs for rootless on RHEL 8 |
 | `vfs` | Compatibility fallback | Any kernel; slow (full copy per layer) |
 | `btrfs` | Btrfs filesystems | Btrfs mount |
-| `devmapper` | Legacy RHEL 8 | Device Mapper; complex setup |
 
 ```bash
 podman info --format '{{.Store.GraphDriverName}}'
@@ -187,7 +187,7 @@ mount_program = "/usr/bin/fuse-overlayfs"
 
 | Feature | CNI (RHEL 8) | Netavark (RHEL 9+) |
 |---|---|---|
-| Implementation | Plugin-based | Rust-based monolithic |
+| Implementation | Plugin-based (removed in RHEL 10) | Rust-based |
 | DNS | dnsmasq plugin | Aardvark-DNS |
 | Config location | `/etc/cni/net.d/` | Podman-managed |
 | Performance | Adequate | Faster, more features |
@@ -265,19 +265,19 @@ podman pod logs mypod
 
 ```bash
 # Generate YAML from running pod
-podman generate kube mypod > mypod.yaml
+podman kube generate mypod > mypod.yaml
 
 # Deploy from YAML
-podman play kube mypod.yaml
+podman kube play mypod.yaml
 
 # Play with specific network
-podman play kube --network mynet mypod.yaml
+podman kube play --network mynet mypod.yaml
 
 # Tear down
-podman play kube --down mypod.yaml
+podman kube down mypod.yaml
 ```
 
-Supported Kubernetes resource types: Pod, Deployment, DaemonSet, ConfigMap, Secret, PersistentVolumeClaim.
+Supported Kubernetes kinds (current upstream): Pod, Deployment, DaemonSet, Job, ConfigMap, Secret, PersistentVolumeClaim. Older RHEL Podman supports fewer.
 
 ---
 

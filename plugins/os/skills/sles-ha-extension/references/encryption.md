@@ -11,7 +11,7 @@ Read this for: which HA channels are encrypted (Corosync, csync2, QNetd, Pacemak
 
 ## Transport encryption
 
-- **Corosync** (knet, UDP 5405): YaST "secure authentication" uses a shared key (HMAC/SHA1 in the YaST wording) written to `/etc/corosync/authkey`. Joining nodes must copy the existing key, never generate a new one. Cipher/hash values (`crypto_cipher`, `crypto_hash`) are not covered by the YaST page [UNVERIFIED defaults].
+- **Corosync** (UDP 5405; `udp`/`udpu` on 15, `knet` on 16): on 15, YaST "secure authentication" uses a shared key (HMAC/SHA1 in the YaST wording) written to `/etc/corosync/authkey`. Joining nodes must copy the existing key, never generate a new one. Cipher/hash values (`crypto_cipher`, `crypto_hash`) are not covered by the YaST page [UNVERIFIED defaults].
 - **csync2**: authenticates by IP address plus a pre-shared key per sync group. SUSE's YaST page does not mention TLS for csync2 [UNVERIFIED whether payload is encrypted].
 - **QNetd/QDevice**: TLS with client-certificate checking, with modes off / on / required. Use `required`.
 - **Hawk2** (HTTPS 7630) and **crmsh bootstrap** (SSH): inherit the SLES OpenSSL/OpenSSH and crypto-policy defaults.

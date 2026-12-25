@@ -16,8 +16,8 @@ Read this for: LUKS2/TPM disk encryption on SLES 15/16, crypto-policies, TLS/SSH
 ## Transport encryption
 
 - **System crypto-policies** (`update-crypto-policies`: DEFAULT, FUTURE, LEGACY, FIPS) set OpenSSL, GnuTLS, NSS and OpenSSH defaults. SLES 16 re-enabled the X25519 group in the DEFAULT policy so hybrid PQ SSH KEX works.
-- **TLS**: OpenSSL 3 on SLES 16 (version not stated in the release notes; legacy algorithms such as MD2 need the legacy provider explicitly). OpenSSL 3.1.4 on 15 SP6/SP7. 15 SP5 deprecated TLS 1.0/1.1.
-- **SSH**: SLES 16 disables password-based root login by default (keys still work). On 15 SP6, OpenSSH 9.6 enforces the RSA key policy.
+- **TLS**: OpenSSL 3 on SLES 16 (version not stated in the release notes; legacy algorithms such as MD2 need the legacy provider explicitly). OpenSSL 3.1.4 on 15 SP6, 3.2.3 on SP7. 15 SP5 deprecated TLS 1.0/1.1.
+- **SSH**: SLES 16 disables password-based root login by default (keys still work). 15 SP6 and SP7 ship OpenSSH 9.6p1.
 - **NFS over TLS** is available from 15 SP6. SELinux, not AppArmor, is the enforcing default on SLES 16.
 - **FIPS**: SLES 16.0 is "prepared for" FIPS 140-3; validation "is not available" yet. FIPS mode disables SHA-1 and other algorithms.
 

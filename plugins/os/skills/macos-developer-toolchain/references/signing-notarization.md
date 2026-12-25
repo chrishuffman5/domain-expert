@@ -18,6 +18,8 @@ Code signing is Apple's mechanism to cryptographically assert the identity of so
 
 **Developer ID** is the critical certificate type for enterprise/independent Mac software. Without it, Gatekeeper blocks execution by default.
 
+**Developer ID intermediate expiry:** the previous Developer ID intermediate certificate expires **February 1, 2027**; its successor expires September 16, 2031. Certificates issued from the previous one cannot outlive it. Before that date, check which intermediate issued your Developer ID certificates, create new ones if needed, and keep both intermediates installed while anything still uses the old one. Signatures meant for notarization need a secure timestamp. Source: https://developer.apple.com/support/developer-id-intermediate-certificate/
+
 ---
 
 ## Keychain and Identity Storage
@@ -76,6 +78,9 @@ codesign --display --verbose=4 MyApp.app
 
 # Deep verification (nested bundles)
 codesign --verify --deep --strict --verbose=2 MyApp.app
+
+# Installer packages use pkgutil, not codesign
+pkgutil --check-signature MyInstaller.pkg
 ```
 
 **Key flags:**
@@ -111,7 +116,7 @@ Entitlements declare capabilities the signed binary is granted:
 
 **Inspect entitlements:**
 ```bash
-codesign --display --entitlements :- MyApp.app
+codesign --display --entitlements - --xml MyApp.app | plutil -convert xml1 -o - -
 ```
 
 ---
@@ -153,7 +158,9 @@ security cms -D -i profile.provisionprofile | plutil -convert json -o - - | jq .
 
 ### notarytool (Xcode 13+)
 
-`notarytool` replaced the deprecated `altool`. Uses App Store Connect API keys (JWT) rather than Apple ID + app-specific password.
+`notarytool` replaced `altool`; the notary service has rejected uploads from `altool` and Xcode 13 or earlier since November 1, 2023. Authenticate with an App Store Connect API key (shown below) or with `--apple-id`, `--team-id` and an app-specific `--password`.
+
+The service accepts UDIF disk images, signed flat installer packages and ZIP archives. You cannot staple a ZIP or a standalone binary: staple the items, then re-zip. Submissions are limited to 75 per day.
 
 **API Key Setup:**
 1. Create key at https://appstoreconnect.apple.com/access/integrations/api
@@ -214,9 +221,10 @@ xcrun notarytool log "$(jq -r .id submission.json)" \
 
 ### What Apple Checks
 
-- Hardened Runtime enabled on all binaries
+- Hardened Runtime enabled on all executables, signed with a Developer ID certificate
+- No `com.apple.security.get-task-allow` entitlement set to true
+- Linked against the macOS 10.9 SDK or later
 - No known malware signatures
-- No private entitlements (reserved Apple-only)
 - Secure timestamp present
 - All binaries and frameworks are signed
 
@@ -280,11 +288,11 @@ Manual signing in CI: set `CODE_SIGN_IDENTITY`, `PROVISIONING_PROFILE_SPECIFIER`
 ```yaml
 jobs:
   build:
-    runs-on: macos-15
+    runs-on: macos-26        # or xcode-27 for Xcode 27
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - name: Select Xcode
-        run: sudo xcode-select --switch /Applications/Xcode_16.app
+        run: sudo xcode-select --switch /Applications/Xcode_26.6.app
       - name: Import signing certificate
         env:
           P12_BASE64: ${{ secrets.CERT_P12_BASE64 }}
@@ -302,6 +310,8 @@ jobs:
       - name: Build and archive
         run: xcodebuild archive -scheme MyApp -archivePath MyApp.xcarchive
 ```
+
+Installed Xcode paths differ per runner image; check the image readme in github.com/actions/runner-images.
 
 ### Key CI Principles
 

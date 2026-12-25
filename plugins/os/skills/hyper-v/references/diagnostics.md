@@ -169,8 +169,8 @@ bcdedit /enum | Select-String "hypervisorlaunchtype"
 | Migration extremely slow | Wrong NIC used | Configure migration network binding |
 
 ```powershell
-# Pre-flight migration test
-Test-VMMigration -VMName "VM1" -DestinationHost "HV-HOST02"
+# Pre-flight compatibility report
+(Compare-VM -Name "VM1" -DestinationHost "HV-HOST02").Incompatibilities
 
 # Check migration network configuration
 Get-VMMigrationNetwork -ComputerName "HV-HOST01"
@@ -181,13 +181,8 @@ Get-VMMigrationNetwork -ComputerName "HV-HOST01"
 **NUMA misalignment**:
 ```powershell
 # Detect VMs spanning multiple NUMA nodes
-Get-VM | ForEach-Object {
-    $vm = $_
-    $numaNodes = Get-VMNumaNodeStatus -VM $vm
-    if ($numaNodes.Count -gt 1) {
-        Write-Warning "VM '$($vm.Name)' spans $($numaNodes.Count) NUMA nodes"
-    }
-}
+# One entry per NUMA node and VM; a VM listed under several nodes spans them
+Get-VMHostNumaNodeStatus
 ```
 
 NUMA misalignment causes higher memory latency for ~50% of accesses (cross-node) and scheduler overhead as vCPUs migrate between nodes.
@@ -235,7 +230,9 @@ RPO violation causes:
 Get-VM | ForEach-Object {
     $vm = $_
     $services = Get-VMIntegrationService -VMName $vm.Name
-    $issues = $services | Where-Object { -not $_.Enabled -or $_.PrimaryStatusDescription -notin 'OK','No Contact' }
+    $issues = $services | Where-Object {
+        $_.Name -ne 'Guest Service Interface' -and
+        (-not $_.Enabled -or $_.PrimaryStatusDescription -notin 'OK','No Contact') }
     if ($issues) {
         [PSCustomObject]@{
             VM = $vm.Name

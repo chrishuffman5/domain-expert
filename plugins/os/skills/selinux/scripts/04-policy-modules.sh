@@ -28,18 +28,18 @@ info()   { echo -e "  ${CYAN}[INFO]${RESET}  $1"; }
 # -- 1. Policy Module Summary ------------------------------------------------
 header "Policy Module Summary"
 
-FULL_LIST=$(semodule -lfull 2>/dev/null || semodule -l 2>/dev/null)
+FULL_LIST=$(semodule -lfull 2>/dev/null || semodule -l 2>/dev/null || true)
 
-TOTAL=$(echo "$FULL_LIST" | grep -c "." || echo "0")
-BASE=$(echo "$FULL_LIST" | grep -c "^100 " || echo "0")
-CONTRIB=$(echo "$FULL_LIST" | grep -c "^200 " || echo "0")
-LOCAL=$(echo "$FULL_LIST" | grep -cE "^[3-9][0-9]{2} " || echo "0")
-DISABLED=$(echo "$FULL_LIST" | grep -c "disabled" || echo "0")
+TOTAL=$(echo "$FULL_LIST" | grep -c "." || true)
+BASE=$(echo "$FULL_LIST" | grep -c "^100 " || true)
+CONTRIB=$(echo "$FULL_LIST" | grep -c "^200 " || true)
+LOCAL=$(echo "$FULL_LIST" | grep -cE "^[3-9][0-9]{2} " || true)
+DISABLED=$(echo "$FULL_LIST" | grep -c "disabled" || true)
 
 info "Total loaded modules: $TOTAL"
-info "  Priority 100 (base):    $BASE"
-info "  Priority 200 (contrib): $CONTRIB"
-info "  Priority 300+ (local):  $LOCAL"
+info "  Priority 100 (distro policy):    $BASE"
+info "  Priority 200 (packaged add-ons): $CONTRIB"
+info "  Priority 300+ (400 is default):  $LOCAL"
 if [[ "$DISABLED" -gt 0 ]]; then
   warn "  Disabled modules: $DISABLED"
 fi
@@ -53,7 +53,7 @@ if [[ -z "$LOCAL_MODULES" ]]; then
   ok "No custom/local policy modules installed"
 else
   info "Custom modules:"
-  printf "  %-9s %-25s %-10s %s\n" "Priority" "Module Name" "Version" "Status"
+  printf "  %-9s %-25s %-10s %s\n" "Priority" "Module Name" "Lang" "Status"
   printf "  %-9s %-25s %-10s %s\n" "--------" "-------------------------" "---------" "------"
   echo "$LOCAL_MODULES" | while IFS= read -r line; do
     PRI=$(echo "$line" | awk '{print $1}')
@@ -94,8 +94,9 @@ fi
 # -- 4. Booleans Changed from Default ----------------------------------------
 header "Booleans Changed from Default"
 
+# Output: name (state , default) description
 CHANGED=$(semanage boolean -l --noheading 2>/dev/null | \
-  awk '{ if ($3 != $4) print }' || echo "")
+  awk '{ gsub(/[(),]/, " "); if ($2 != $3) print $1, $2, $3 }' || true)
 
 if [[ -z "$CHANGED" ]]; then
   ok "All booleans at default values"
@@ -107,8 +108,8 @@ else
   printf "  %-45s %-10s %-10s\n" "---------------------------------------------" "-------" "-------"
   echo "$CHANGED" | while IFS= read -r line; do
     NAME=$(echo "$line" | awk '{print $1}')
-    CURR=$(echo "$line" | awk '{print $3}')
-    DEFT=$(echo "$line" | awk '{print $4}')
+    CURR=$(echo "$line" | awk '{print $2}')
+    DEFT=$(echo "$line" | awk '{print $3}')
     printf "  %-45s %-10s %-10s\n" "$NAME" "$CURR" "$DEFT"
   done
 fi
@@ -116,23 +117,23 @@ fi
 # -- 5. Recent Policy Changes ------------------------------------------------
 header "Recent Policy Changes"
 
-info "SELinux-related RPM changes (last 30 days):"
-rpm -qa --queryformat "%{INSTALLTIME:date} %{NAME}-%{VERSION}\n" 2>/dev/null | \
+info "SELinux-related packages, newest install first:"
+rpm -qa --last 2>/dev/null | \
   grep -iE "selinux|setroubleshoot|policycoreutils|container-selinux|udica" | \
-  sort -k1,3 -r | head -15 | while IFS= read -r line; do
+  head -15 | while IFS= read -r line; do
     info "  $line"
   done
 
 echo
 info "Recent policy load events:"
-ausearch -m MAC_POLICY_LOAD -ts today 2>/dev/null | \
+ausearch --input-logs -m MAC_POLICY_LOAD -ts today 2>/dev/null | \
   grep "^type=MAC_POLICY_LOAD" | head -5 | \
   awk '{print "  " $0}' || ok "No policy load events today"
 
 # -- 6. Policy Integrity -----------------------------------------------------
 header "Policy Integrity"
 
-POLICY_FILE=$(ls /etc/selinux/targeted/policy/policy.* 2>/dev/null | tail -1)
+POLICY_FILE=$(ls /etc/selinux/targeted/policy/policy.* 2>/dev/null | sort -V | tail -1 || true)
 if [[ -n "$POLICY_FILE" ]]; then
   info "Active policy file: $POLICY_FILE"
   info "Policy file size: $(du -sh "$POLICY_FILE" | cut -f1)"

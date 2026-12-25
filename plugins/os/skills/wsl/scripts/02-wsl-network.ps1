@@ -7,7 +7,7 @@
     per-distro DNS configuration, port forwarding rules, firewall rules,
     localhost connectivity, internet connectivity, and VPN detection.
 .NOTES
-    Version : 1.0.0
+    Version : 1.1.0
     Targets : Windows 10/11 with WSL installed
     Safety  : Read-only. No modifications to system configuration.
     Sections:
@@ -26,6 +26,7 @@
 
 Set-StrictMode -Version Latest
 $ErrorActionPreference = 'SilentlyContinue'
+$env:WSL_UTF8 = '1'   # wsl.exe prints UTF-16 by default
 
 function Write-Section {
     param([string]$Title)
@@ -48,7 +49,7 @@ $configContent  = $null
 
 if (Test-Path $wslConfigPath) {
     $configContent = Get-Content $wslConfigPath -Raw
-    if ($configContent -match 'networkingMode\s*=\s*(\S+)') {
+    if ($configContent -match '(?im)^\s*networkingMode\s*=\s*(\w+)') {
         $networkingMode = $Matches[1]
     }
 }
@@ -56,8 +57,9 @@ if (Test-Path $wslConfigPath) {
 $modeColor = if ($networkingMode -match 'mirrored') { 'Green' } else { 'White' }
 Write-Item "Networking mode" $networkingMode $modeColor
 
-$dnsTunneling = if ($configContent -match 'dnsTunneling\s*=\s*true') { 'true' } else { 'false (default)' }
-$autoProxy    = if ($configContent -match 'autoProxy\s*=\s*true')    { 'true' } else { 'false (default)' }
+# Both default to true (dnsTunneling needs Windows 11 22H2+, autoProxy needs Windows 11)
+$dnsTunneling = if ($configContent -match '(?im)^\s*dnsTunneling\s*=\s*false') { 'false' } else { 'true (default)' }
+$autoProxy    = if ($configContent -match '(?im)^\s*autoProxy\s*=\s*false')    { 'false' } else { 'true (default)' }
 Write-Item "DNS tunneling" $dnsTunneling
 Write-Item "Auto proxy" $autoProxy
 
@@ -209,7 +211,7 @@ if ($vpnAdapters) {
     Write-Host ""
     Write-Host "  Recommendations:" -ForegroundColor Cyan
     Write-Host "    - Use networkingMode=mirrored in ~/.wslconfig (Win11 22H2+)" -ForegroundColor Gray
-    Write-Host "    - Enable dnsTunneling=true in ~/.wslconfig" -ForegroundColor Gray
+    Write-Host "    - Keep dnsTunneling enabled (the default) in ~/.wslconfig" -ForegroundColor Gray
     Write-Host "    - Run 'wsl --shutdown' then relaunch WSL after connecting VPN" -ForegroundColor Gray
 } else {
     Write-Item "VPN adapters" "None detected" 'Green'

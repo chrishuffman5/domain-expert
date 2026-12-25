@@ -6,7 +6,7 @@
 #           watchdog health, fence device inventory, fencing topology,
 #           and recent fence actions from logs.
 # Version : 1.0.0
-# Targets : SLES 15+ with SUSE HA Extension
+# Targets : SLE High Availability 15 and 16
 # Safety  : Read-only. No modifications to cluster configuration.
 #
 # Sections:
@@ -29,19 +29,19 @@ section() {
 }
 
 echo "$SEP"
-echo "  Fencing / STONITH Audit - $(hostname) - $(date '+%Y-%m-%d %H:%M:%S')"
+echo "  Fencing / STONITH Audit - $(uname -n) - $(date '+%Y-%m-%d %H:%M:%S')"
 echo "$SEP"
 
 # ── STONITH Property ────────────────────────────────────────────────────────
 section "STONITH CLUSTER PROPERTY"
 
 stonith_enabled=$(crm configure show 2>/dev/null \
-    | grep 'stonith-enabled' | grep -oP 'stonith-enabled=\K\S+' || echo "not-set (default=true)")
-echo "  stonith-enabled: ${stonith_enabled}"
+    | grep -oP '(stonith|fencing)-enabled=\K\S+' || echo "not-set (default=true)")
+echo "  stonith-enabled / fencing-enabled: ${stonith_enabled}"
 
 stonith_timeout=$(crm configure show 2>/dev/null \
-    | grep 'stonith-timeout' | grep -oP 'stonith-timeout=\K\S+' || echo "not-set (default=60s)")
-echo "  stonith-timeout: ${stonith_timeout}"
+    | grep -oP '(stonith|fencing)-timeout=\K\S+' || echo "not-set (default=60s)")
+echo "  stonith-timeout / fencing-timeout: ${stonith_timeout}"
 
 # ── Configured Fence Devices ────────────────────────────────────────────────
 section "CONFIGURED STONITH RESOURCES"
@@ -56,8 +56,8 @@ crm configure show 2>/dev/null | grep -E "^primitive.*stonith:" \
 
 echo ""
 if command -v stonith_admin &>/dev/null; then
-    echo "  Known STONITH devices:"
-    stonith_admin -I 2>/dev/null | sed 's/^/    /' || echo "    stonith_admin -I failed"
+    echo "  Registered fence devices:"
+    stonith_admin -L 2>/dev/null | sed 's/^/    /' || echo "    stonith_admin -L failed or no devices"
 fi
 
 # ── SBD Status ──────────────────────────────────────────────────────────────

@@ -6,7 +6,7 @@
 #           constraints, current placement, failure counts, and
 #           orphaned/unmanaged resources.
 # Version : 1.0.0
-# Targets : SLES 15+ with SUSE HA Extension
+# Targets : SLE High Availability 15 and 16
 # Safety  : Read-only. No modifications to cluster configuration.
 #
 # Sections:
@@ -29,7 +29,7 @@ section() {
 }
 
 echo "$SEP"
-echo "  HA Resource Health Check - $(hostname) - $(date '+%Y-%m-%d %H:%M:%S')"
+echo "  HA Resource Health Check - $(uname -n) - $(date '+%Y-%m-%d %H:%M:%S')"
 echo "$SEP"
 
 # ── All Resources ───────────────────────────────────────────────────────────
@@ -44,7 +44,7 @@ crm_mon -1 -r -f -A 2>/dev/null | sed 's/^/  /' || {
 section "FAILED RESOURCE ACTIONS"
 
 failed=$(crm_mon -1 -r 2>/dev/null | awk '/Failed Resource Actions/,0' || true)
-if [ -z "$failed" ] || echo "$failed" | grep -q "No failed"; then
+if [ -z "$failed" ] || grep -q "No failed" <<<"$failed"; then
     echo "  No failed resource actions"
 else
     echo "$failed" | sed 's/^/  /'
@@ -67,24 +67,25 @@ crm configure show 2>/dev/null | grep "^order" | sed 's/^/    /' || echo "    no
 # ── Current Placement ───────────────────────────────────────────────────────
 section "CURRENT RESOURCE PLACEMENT"
 
-crm_mon -1 2>/dev/null | grep -E "^\s+(Started|Master|Slave|Stopped|FAILED)" \
+crm_mon -1 2>/dev/null | grep -E "Started|Promoted|Unpromoted|Masters?|Slaves?|Stopped|FAILED" \
     | sed 's/^/  /' || echo "  No placement data"
 
 # ── Failure Counts ──────────────────────────────────────────────────────────
 section "RESOURCES WITH FAILURE COUNTS"
 
-cibadmin -Q --scope status 2>/dev/null \
-    | grep -E 'fail-count|migration-threshold' \
-    | grep -v 'fail-count="0"' \
-    | sed 's/^/  /' \
-    || echo "  No elevated failure counts"
+counts=$(crm_mon -1 -f 2>/dev/null | sed -n '/Migration Summary/,$p' || true)
+if [ -n "$counts" ]; then
+    sed 's/^/  /' <<<"$counts"
+else
+    echo "  No failure counts reported"
+fi
 
 # ── Orphaned/Unmanaged ──────────────────────────────────────────────────────
 section "ORPHANED/UNMANAGED RESOURCES"
 
-crm_mon -1 -r 2>/dev/null | grep -iE "unmanaged|orphan" \
+crm_mon -1 -r 2>/dev/null | grep -iE "unmanaged|orphan|\(removed\)" \
     | sed 's/^/  /' \
-    || echo "  No unmanaged or orphaned resources detected"
+    || echo "  No unmanaged, orphaned or removed resources detected"
 
 echo ""
 echo "$SEP"

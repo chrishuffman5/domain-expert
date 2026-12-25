@@ -1,6 +1,6 @@
 # HA Extension Architecture Reference
 
-Architecture reference for the SUSE Linux Enterprise High Availability Extension on SLES 15+.
+Architecture reference for the SUSE Linux Enterprise High Availability Extension on SLES 15 and 16. SLE HA 15 runs Corosync 2 and Pacemaker 2; 16 runs Corosync 3 and Pacemaker 3.
 
 ---
 
@@ -10,13 +10,13 @@ Corosync is the messaging and membership layer beneath Pacemaker. It tracks whic
 
 ### Totem Protocol
 
-Corosync uses the Totem Single Ring Order (TSRO) protocol:
+Corosync uses the Totem protocol:
 - A token circulates around a virtual ring of nodes
 - Only the token holder may transmit messages
 - Guarantees total ordering and virtual synchrony
 
 Key parameters in `corosync.conf`:
-- `token`: ms before token loss declared (default 1000)
+- `token`: ms before token loss declared (Corosync 3 default 3000; check `corosync.conf(5)` on the node)
 - `consensus`: ms for consensus before reconfiguration (default token * 1.2)
 - `join`: ms node waits for join messages
 
@@ -24,15 +24,15 @@ Key parameters in `corosync.conf`:
 
 | Transport | Description | Use Case |
 |---|---|---|
-| knet | Kernel net, default SLES 15 SP2+ | Multiple redundant links, encryption |
-| udpu | UDP unicast, explicit node list | Cloud, NAT environments |
-| udp | UDP multicast | Simple on-premises clusters |
+| knet | Kronosnet, default on 16 | Multiple redundant links, encryption |
+| udpu | UDP unicast, explicit node list (15) | Cloud, networks without multicast |
+| udp | UDP multicast (15) | On-premises networks with multicast |
 
-knet replaces the deprecated Redundant Ring Protocol (RRP) with native multi-link support.
+knet provides native multiple links; on 15 redundancy uses a second ring with the Redundant Ring Protocol (`rrp_mode`). `udp`/`udpu` are announced for removal in 16.2.
 
 ### Membership and Quorum
 
-Corosync tracks membership via the CPG (Closed Process Group) API. Membership changes are delivered to all subscribers including Pacemaker's CRMd. The `votequorum` plugin provides quorum calculation.
+Corosync tracks membership via the CPG (Closed Process Group) API. Membership changes are delivered to all subscribers including Pacemaker's controller. The `votequorum` plugin provides quorum calculation.
 
 ---
 
@@ -44,21 +44,21 @@ The CIB is the single source of truth: an XML document replicated across all nod
 
 CIB epoch tracks configuration versions. Highest epoch wins on conflict.
 
-### Policy Engine (PE)
+### Scheduler (pacemaker-schedulerd)
 
-Runs on the Designated Controller (DC). Calculates desired cluster state from CIB, node health, and resource states. Produces a transition graph (DAG of actions). Use `crm_simulate` for offline testing.
+Runs on the Designated Controller (DC). Calculates the desired state from the CIB, node health and resource states and produces a transition graph. Use `crm_simulate` to preview it. Older text calls it the Policy Engine (`pengine`).
 
-### CRMd (Cluster Resource Manager Daemon)
+### Controller (pacemaker-controld)
 
-Receives the transition graph from PE and coordinates action execution. On DC: distributes actions to remote LRMd instances. Handles DC election on DC failure.
+Coordinates execution of the transition graph and handles DC election. Older name: CRMd.
 
-### LRMd (Local Resource Manager Daemon)
+### Executor (pacemaker-execd)
 
-Runs on every node. Directly executes resource agent scripts with appropriate environment variables (OCF_RESOURCE_INSTANCE, OCF_RESKEY_*).
+Runs on every node and executes resource agents with the `OCF_*` environment. Older name: LRMd.
 
 ### Designated Controller (DC)
 
-One Pacemaker node acts as DC. Runs PE and coordinates decisions. DC election: highest Pacemaker version wins, ties broken by corosync node ID.
+One node is elected DC and runs the scheduler for the cluster. `crm_mon -1` shows the current DC.
 
 ---
 
@@ -74,11 +74,11 @@ Ordered set that always runs on the same node. Members start/stop in order. If a
 
 ### Clone
 
-Runs simultaneously on multiple or all nodes. Used for: cluster filesystems, SBD daemons, network bonding.
+Runs simultaneously on multiple or all nodes. Used for: cluster filesystems, DLM, SAPHanaTopology.
 
-### Promotable Clone (Multi-state)
+### Promotable Clone
 
-Clone with Master (promoted) and Slave (unpromoted) states. Used for: DRBD replication, SAP HANA System Replication.
+Clone with promoted and unpromoted roles (`Master`/`Slave` and `ms` syntax on 15). Used for: DRBD replication, SAP HANA System Replication.
 
 ### Resource Agent Classes
 
@@ -86,8 +86,8 @@ Clone with Master (promoted) and Slave (unpromoted) states. Used for: DRBD repli
 |---|---|---|
 | ocf:\<provider\>:\<type\> | /usr/lib/ocf/resource.d/ | IPaddr2, Filesystem, SAPHana |
 | systemd:\<unit\> | systemd units | systemd:httpd |
-| lsb:\<name\> | SysV init scripts | lsb:apache2 |
-| stonith:\<type\> | /usr/sbin/fence_* | fence_sbd, fence_ipmilan |
+| lsb:\<name\> | SysV init scripts (15 only) | lsb:apache2 |
+| stonith:\<type\> | /usr/sbin/fence_* (one package per agent on 16) | fence_sbd, fence_ipmilan |
 
 ---
 
@@ -99,13 +99,13 @@ If a node loses network but continues running, it may write to shared storage. T
 
 ### SBD Architecture
 
-- SBD daemon (`sbdd`) runs on every node, continuously reading the SBD device
+- The `sbd` daemon runs on every node and monitors the SBD device and Pacemaker state
 - Shared SBD disk contains a header and one slot per node
 - To fence: write a POISON PILL to the target node's slot
-- Target's sbdd reads the poison pill and calls `sbd --notime reboot`
-- Hardware watchdog guarantees reboot even if OS hangs
+- The target's `sbd` reads the message and self-fences (reboot or power off)
+- A watchdog (hardware preferred) resets the node if `sbd` stops feeding it
 
-SBD device count: 1 (SPOF), 3 (majority vote, recommended), diskless (watchdog-only, 3+ nodes).
+SBD device count: 1 (SPOF), 3 (majority vote), diskless (watchdog only; two nodes need QDevice).
 
 ### Fencing Topology
 
@@ -146,4 +146,5 @@ zypper install corosync-qdevice corosync-qnetd
 | stop (default) | All resources stopped -- safest |
 | freeze | Resources stay but no new starts |
 | ignore | Operates without quorum -- dangerous |
-| suicide | Surviving nodes fence themselves |
+| demote | Demotes promotable resources, stops the rest |
+| fence | Fences all nodes in the partition without quorum (older name `suicide`) |

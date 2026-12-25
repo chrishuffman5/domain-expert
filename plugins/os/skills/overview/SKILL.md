@@ -21,19 +21,19 @@ This skill covers cross-platform operating systems fundamentals: service managem
 
 | OS | Skill | Versions (see version-specific guidance) | Related skills |
 |---|---|---|---|
-| Windows Server | `windows-server` | 2016, 2019, 2022, 2025 | `failover-clustering`, `hyper-v` |
-| Windows Client | `windows-client` | 10, 11 | `wsl` |
-| RHEL | `rhel` | 8, 9, 10 | `selinux`, `rhel-podman` |
-| Rocky Linux / AlmaLinux | `rocky-alma` | 8, 9, 10 | (RHEL rebuilds — shared skill) |
-| Ubuntu | `ubuntu` | 20.04, 22.04, 24.04, 26.04 | `apparmor` |
-| Debian | `debian` | 11, 12, 13 | — |
-| SLES | `sles` | 15-sp5, 15-sp6 | `btrfs-snapper`, `sles-ha-extension` |
-| macOS | `macos` | 14, 15, 26 | `macos-developer-toolchain`, `macos-mdm-deployment`, `macos-platform-sso` |
+| Windows Server | `windows-server` | 2016, 2019, 2022, 2025 (latest); 2028 preview | `failover-clustering`, `hyper-v` |
+| Windows Client | `windows-client` | 10 (ESU/LTSC only), 11 (latest 26H2) | `wsl`, `intune` |
+| RHEL | `rhel` | 8.10, 9 (latest 9.9), 10 (latest 10.3) | `selinux`, `rhel-podman` |
+| Rocky Linux / AlmaLinux | `rocky-alma` | 8.10, 9.9, 10.3 | (RHEL rebuilds — shared skill) |
+| Ubuntu | `ubuntu` | 20.04 (ESM only), 22.04, 24.04, 26.04 (latest LTS), 26.10 interim | `apparmor` |
+| Debian | `debian` | 11 (LTS ended), 12 (LTS), 13 (stable) | — |
+| SLES | `sles` | 15 SP5 to SP7, 16.0, 16.1 (latest) | `btrfs-snapper`, `sles-ha-extension` |
+| macOS | `macos` | 14, 15, 26, 27 (latest) | `macos-developer-toolchain`, `macos-mdm-deployment`, `macos-platform-sso` |
 
 **Layout conventions within each OS skill:**
 - `SKILL.md` — cross-version administration knowledge
 - `references/versions/<v>.md` — version-specific features, changes, and support notes
-- `scripts/` — **tested diagnostic and administration scripts; always check here before writing a script from scratch** — delivering a shipped script verbatim is the deterministic path; `scripts/versions/<v>/` holds version-specific scripts
+- `scripts/` — **diagnostic and administration scripts; always check here before writing a script from scratch** — delivering a shipped script verbatim is the deterministic path; `scripts/versions/<v>/` holds version-specific scripts
 - Related skills — deep dives (security frameworks, clustering, virtualization roles, MDM)
 
 ## How to Approach Tasks
@@ -57,9 +57,9 @@ This skill covers cross-platform operating systems fundamentals: service managem
 
 | Platform | Package system | Patch mechanism |
 |---|---|---|
-| RHEL / Rocky / Alma | rpm + dnf (modules, streams) | dnf update, errata (RHSA), Satellite |
+| RHEL / Rocky / Alma | rpm + dnf (modules, streams) | dnf update, errata (RHSA), Satellite (RHEL 10 ships no module streams) |
 | Ubuntu / Debian | deb + apt | unattended-upgrades, Landscape; Ubuntu Pro/ESM for extended coverage |
-| SLES | rpm + zypper | patches vs. updates distinction, SUSE Manager |
+| SLES | rpm + zypper | patches vs. updates distinction, SUSE Multi-Linux Manager (formerly SUSE Manager) |
 | Windows | MSI/MSIX + winget | Windows Update, WSUS, Autopatch/Intune |
 | macOS | pkg + Homebrew (unmanaged) | softwareupdate, MDM-driven enforcement |
 
@@ -67,8 +67,8 @@ This skill covers cross-platform operating systems fundamentals: service managem
 
 | Platform | Mandatory access control | Policy & configuration control |
 |---|---|---|
-| RHEL family / SLES | SELinux (contexts, booleans, permissive-first testing) | firewalld, OpenSCAP |
-| Ubuntu / Debian | AppArmor (profiles, complain-first testing) | ufw, CIS tooling |
+| RHEL family / SLES 16 | SELinux (contexts, booleans, permissive-first testing) | firewalld, OpenSCAP |
+| Ubuntu / Debian / SLES 15 | AppArmor (profiles, complain-first testing) | ufw, CIS tooling |
 | Windows | — (integrity levels, AppLocker/WDAC) | Group Policy, Intune, Defender stack |
 | macOS | SIP, TCC, Gatekeeper | MDM configuration profiles |
 
@@ -96,5 +96,5 @@ This is a cross-vendor routing skill: it has no single vendor. Cite each product
 
 - The OS is usually where PQC is decided for everything that uses the system TLS/crypto stack: Windows Schannel/CNG, macOS URLSession/Network.framework/CryptoKit, Linux OpenSSL/GnuTLS/NSS and OpenSSH. Apps that bundle their own stack (browsers, Go, Java, Node) do not inherit it.
 - Always prioritize key exchange (TLS 1.3 hybrid ML-KEM, SSH `mlkem768x25519-sha256`) over signatures; recorded traffic is the harvest-now-decrypt-later risk.
-- Status differs: macOS 26 enables hybrid TLS by default; Windows 11/Server 2025 ship hybrid groups but disabled by default; Linux depends on the distro's OpenSSL/OpenSSH versions.
+- Status differs: macOS 26 and later enables hybrid TLS by default; Windows 11/Server 2025 ship hybrid groups but disabled by default; Linux depends on the distro's OpenSSL/OpenSSH versions.
 - See the `windows-server`, `windows-client`, `macos`, `rhel`/`ubuntu` and other OS skills for per-platform configuration, and the security plugin's `pki` and `overview` skills for standards detail.

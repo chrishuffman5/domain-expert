@@ -9,19 +9,19 @@ Edition comparison, module/extension details, lifecycle, and LTSS information fo
 | Feature | SLES (Server) | SLED (Desktop) |
 |---|---|---|
 | Full name | SUSE Linux Enterprise Server | SUSE Linux Enterprise Desktop |
-| Default network daemon | Wicked | NetworkManager |
+| Default network daemon (15) | Wicked | NetworkManager |
 | Desktop environment | None (optional) | GNOME (default) |
 | Target workload | Server, virtualization, cloud | Developer workstations |
-| GUI admin tool | YaST (ncurses primary) | YaST (GUI primary) |
+| Admin tool | YaST (15), Cockpit (16) | YaST (15) |
 | Available modules | All server modules | Workstation-oriented subset |
 | SAP support | Yes (with extension) | No |
 | HA support | Yes (with extension) | No |
 
 ---
 
-## SLE Micro
+## SUSE Linux Micro (formerly SLE Micro)
 
-SLE Micro is SUSE's immutable/minimal OS for containers and edge deployments:
+SUSE Linux Micro (latest 6.2, supported to 2029-11-30) is SUSE's immutable/minimal OS for containers and edge deployments:
 
 - Uses transactional updates (read-only root filesystem)
 - Minimal footprint -- no YaST GUI, minimal package set
@@ -40,13 +40,16 @@ Separate product bundling SLES with SAP-specific capabilities:
 - SAP-certified kernel configuration
 - Includes SUSE HA Extension for SAP system replication
 - Extended support lifecycle aligned with SAP product lifecycle
-- SAP-specific YaST modules
-- Resource agents for SAP HANA (SAPHana, SAPHanaTopology)
+- SAP-specific YaST modules (15)
+- SAP HANA resource agents: SAPHana/SAPHanaTopology on 15; SAPHanaSR-angi is the standard for new installations on 16
+- On 16: SELinux is permissive by default, each minor release has 5 years of support
 - Separate product SKU -- not a module/extension of base SLES
 
 ---
 
 ## Modules and Extensions Detail
+
+The module list applies to SLES 15. SLES 16 has no modules; only extensions remain.
 
 ### Modules (Included in Base Subscription)
 
@@ -62,74 +65,53 @@ Separate product bundling SLES with SAP-specific capabilities:
 | Legacy | sle-module-legacy | Older libraries for compatibility |
 | Public Cloud | sle-module-public-cloud | cloud-init, provider agents |
 | HPC | sle-module-hpc | MPI, Slurm (moved from separate product in SP6) |
-| Systems Management (SP5+) | sle-module-systems-management | Salt, Ansible |
+| Systems Management | sle-module-systems-management | Salt, Ansible |
 
 ### Extensions (Separate License Required)
 
 | Extension | Identifier | Purpose |
 |---|---|---|
 | HA Extension | sle-ha | Pacemaker, Corosync, HAWK, SBD |
-| Live Patching | sle-module-live-patching | kGraft rebootless kernel patches |
+| Live Patching (15) | sle-module-live-patching | Rebootless kernel patches; included in the base subscription on 16 |
 | Workstation Extension | sle-we | Additional desktop tools for SLES |
-| SUSE Manager Client | suse-manager-client | SUSE Manager integration |
+| SUSE Multi-Linux Manager client tools (formerly SUSE Manager) | see SCC product list | Fleet management integration |
 | Confidential Computing (SP6) | sle-module-confidential-computing | Intel TDX, AMD SEV (tech preview) |
 
 ---
 
 ## Lifecycle
 
-### Support Lifecycle Structure
+Dates from suse.com/lifecycle, checked 2026-12-25.
 
-```
-SLES 15 General Availability: July 2018
-│
-├── SP1: Jun 2019
-├── SP2: Dec 2019
-├── SP3: Jun 2021
-├── SP4: Dec 2022
-├── SP5: Jun 2023
-└── SP6: Dec 2024
-
-General Support: 10 years from GA (until July 2028 for SLES 15)
-LTSS: +3 years after end of General Support
-Each SP supported 6 months after successor SP release
-```
+| Release | GA | General support ends | LTSS / LTS ends |
+|---|---|---|---|
+| 15 SP4 | 2022-06-21 | 2023-12-31 | 2026-12-31 |
+| 15 SP5 | 2023-06-20 | 2024-12-31 | 2027-12-31 |
+| 15 SP6 | 2024-06-26 | 2025-12-31 | 2028-12-31 |
+| 15 SP7 (last 15) | 2025-06-17 | 2031-07-31 | 2034-07-31 |
+| 16.0 | 2025-11-04 | 2027-11-30 | 2030-11-30 |
+| 16.1 | 2026-11-10 | 2028-11-30 | 2031-11-30 |
 
 ### Lifecycle Rules
 
-- **General Support**: 10 years from initial GA (SLES 15 = July 2028)
-- **Service Pack Overlap**: Each SP receives updates for 6 months after the next SP releases
-- **LTSS (Long Term Service Pack Support)**: Additional 3 years of security patches for specific SPs, separately licensed
-- **Module Lifecycle**: Modules may EOL before the base -- check `SUSEConnect --list-extensions` for per-module dates
+- **SLES 15**: earlier service packs have short overlap after the successor; SP7 carries general support to 2031.
+- **SLES 16**: a minor release every year; 16.0 to 16.5 get 2 years of general support, 16.6 (planned last) gets 4. LTS is bought in 12-month steps up to 3 years.
+- **Module lifecycle (15)**: modules may end before the base; check the module's dates on suse.com/lifecycle.
 
 ### Lifecycle Commands
 
 ```bash
-# Check current SLES release and SP
-cat /etc/os-release
-
-# Check SUSE Support status
-SUSEConnect --status
-
-# Check subscription expiry
-SUSEConnect --status | grep -i expir
+cat /etc/os-release                # Release and service pack
+SUSEConnect --status-text          # Registration and subscription state
 ```
 
 ---
 
-## LTSS (Long Term Service Pack Support)
+## LTSS (15) and LTS (16)
 
-LTSS extends security patch support for a specific SP beyond the standard overlap window. It is separately licensed and intended for systems that cannot migrate to the latest SP.
+Separately licensed extension of security fixes for one release beyond general support, for systems that cannot move yet. No new features.
 
-LTSS covers:
-- Critical and important security patches
-- No new feature development
-- No recommended (non-security) bug fixes
-
-When to use LTSS:
-- Application certification tied to a specific SP
-- Regulatory requirements preventing SP upgrades
-- Large fleet where SP migration is staged over extended periods
+Use it for application certification tied to a release, regulatory constraints, or staged fleet migrations.
 
 ---
 
@@ -143,7 +125,7 @@ SCC is the cloud-hosted registration and content delivery service. All SLES syst
 
 For air-gapped or bandwidth-limited environments. RMT syncs content from SCC and serves it locally.
 
-### SUSE Manager
+### SUSE Multi-Linux Manager (formerly SUSE Manager)
 
 Enterprise-scale systems management platform providing:
 - Centralized patch management across large fleets
@@ -156,14 +138,11 @@ Enterprise-scale systems management platform providing:
 
 ## Migration Paths
 
-### SP Migration
+- **Within 15**: `zypper migration` moves the base product and all modules to the next service pack (target SP7).
+- **15 to 16**: Distribution Migration System (`suse-migration-sle16-activation`), offline. 16.0 accepts SP6 and SP7; 16.1 accepts SP5, SP6 and SP7.
+- **16.0 to 16.1**: online upgrade.
+- **SLES 12 to 15**: supported through the SUSE upgrade documentation; plan it as a major migration.
 
-Within SLES 15: SP4 -> SP5 -> SP6 using `zypper dup` after re-registering modules.
+### Migration from Other Distributions
 
-### Cross-Version Migration
-
-SLES 12 to SLES 15 requires a fresh installation or the SUSE-supported migration tool. In-place upgrades from SLES 12 are complex and require careful planning.
-
-### Convert2SLES
-
-For migrating from CentOS, Oracle Linux, or other RHEL-compatible distributions. Available as a SUSE-supported tool with documented conversion procedures.
+SUSE documents conversion from RHEL-compatible systems; verify the supported tool and source releases in current SUSE documentation before using it.

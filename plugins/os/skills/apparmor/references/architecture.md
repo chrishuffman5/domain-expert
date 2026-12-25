@@ -16,7 +16,7 @@ Both must allow an access for it to succeed. A confined root process cannot read
 
 ### Linux Security Modules (LSM) Architecture
 
-LSM is a framework in the Linux kernel that provides hooks for security modules to intercept and mediate kernel operations. AppArmor registers as an LSM at boot via the kernel command line (`security=apparmor` or as a secondary LSM via `lsm=` ordering in Linux 5.1+).
+LSM is a framework in the Linux kernel that provides hooks for security modules to intercept and mediate kernel operations. AppArmor registers as an LSM at boot via the kernel command line (`security=apparmor`, or its position in the `lsm=` list).
 
 LSM hook categories AppArmor uses:
 - `inode_permission` -- file and directory access control
@@ -24,7 +24,8 @@ LSM hook categories AppArmor uses:
 - `socket_*` -- network access control (connect, bind, listen)
 - `task_alloc` / `task_kill` -- signal and process control
 - `sb_mount` -- filesystem mount mediation
-- `dbus_*` -- D-Bus message mediation (Ubuntu kernel patch)
+
+D-Bus mediation is not a kernel hook: it is done in conjunction with the D-Bus daemon.
 
 Each hook calls into AppArmor's policy engine to make an allow/deny decision before the kernel completes the operation.
 
@@ -52,16 +53,15 @@ Policy engine components:
 - **Profile DFA** -- compiled from path glob patterns; evaluated per-access
 - **Mediation cache** -- per-task profile cache for performance
 - **Notification queue** -- feeds denial records to userspace (aa-notify, journalctl)
-- **Policy namespace** -- isolation boundary; used by containers and snaps
+- **Policy namespace** -- isolation boundary; used by containers
 
-Policy namespace hierarchy (Ubuntu 24.04+):
+Policy namespace hierarchy:
 ```
-root namespace (system profiles)
-+-- snap.firefox namespace (snap-generated profiles)
-+-- lxd.container-name namespace (container profiles)
+root namespace (system and snap profiles)
++-- lxd-<container> namespace (profiles loaded inside the container)
 ```
 
-Namespaces provide isolation: a profile in a child namespace cannot reference or affect profiles in the parent namespace. This is the foundation for snap and container confinement.
+Namespaces provide isolation: a profile in a child namespace cannot reference or affect profiles in the parent namespace. Snap profiles are ordinary profiles named `snap.<snap>.<app>`, not separate namespaces.
 
 ## Profile Modes
 
@@ -87,7 +87,7 @@ Complain mode logs appear in `/var/log/syslog` and `journalctl` with `apparmor="
 
 ### Unconfined Mode
 
-The process runs with no AppArmor restrictions. `aa-disable` moves the profile symlink to `/etc/apparmor.d/disable/` and removes it from the kernel.
+The process runs with no AppArmor restrictions. `aa-disable` creates a symlink in `/etc/apparmor.d/disable/` and removes the profile from the kernel.
 
 ```bash
 sudo aa-disable /etc/apparmor.d/usr.sbin.mysqld
@@ -95,7 +95,7 @@ sudo aa-disable /etc/apparmor.d/usr.sbin.mysqld
 
 ### Kill Mode (Ubuntu 22.04+)
 
-The process is killed immediately upon any denial, rather than just having the access denied. Used for high-security confinement where any violation is treated as a compromise.
+The access is denied and the task is also sent a signal to kill it (`kill.signal=` changes the signal). Used for high-security confinement where any violation is treated as a compromise.
 
 ```bash
 # Set via profile flags
@@ -103,6 +103,10 @@ profile myapp /usr/bin/myapp flags=(kill) {
     ...
 }
 ```
+
+### Default Allow and Prompt (AppArmor 4.0+)
+
+`flags=(default_allow)` allows everything not explicitly denied. `flags=(prompt)` asks a userspace daemon on unmatched access. `flags=(unconfined)` applies no restrictions but still lets rules such as `userns,` take effect.
 
 ### Viewing Profile Modes
 
@@ -171,7 +175,8 @@ profile mysqld /usr/sbin/mysqld {
 | `m` | Memory map (mmap with PROT_EXEC) |
 | `k` | File locking (flock, fcntl) |
 | `l` | Create hard links |
-| `d` | Delete (unlink) |
+
+There is no `d` flag; creating and deleting files is covered by `w`. `w` and `a` cannot be combined.
 
 ### Execute Transition Modes
 
@@ -206,14 +211,20 @@ network unix stream,            # Unix domain sockets
 network raw,                    # Raw sockets (requires privilege)
 ```
 
-### Signal Rules (Ubuntu 22.04+)
+AppArmor 4.x added `userns,`, `io_uring,`, `mqueue,` and `all,` rules; 4.1 added the `priority=` qualifier; 5.0 added network port ranges and interface conditions:
+```
+network port=8080-8084,
+network inet interface=eth0 port=8080,
+```
+
+### Signal Rules
 
 ```
 signal (send) set=(term) peer=@{profile_name},
 signal (receive) set=(term kill hup) peer=unconfined,
 ```
 
-### D-Bus Rules (Ubuntu Kernel Patch)
+### D-Bus Rules
 
 ```
 dbus (send, receive) bus=system path=/com/example/myapp,
@@ -245,7 +256,7 @@ profile mysqld /usr/sbin/mysqld { ... }
 profile python3 /usr/bin/python3* { ... }
 ```
 
-### Profile Stacking (Ubuntu 22.04+, Linux 5.1+)
+### Profile Stacking (AppArmor 2.11+)
 
 Profile stacking allows multiple profiles to apply to a single process simultaneously. Access is allowed only when all stacked profiles permit it (intersection).
 
@@ -257,7 +268,7 @@ Use case: broad base profile plus narrow application profile. Used by containers
 
 ## Abstractions
 
-Abstractions are reusable rule snippets in `/etc/apparmor.d/abstractions/`. Ubuntu ships approximately 50:
+Abstractions are reusable rule snippets in `/etc/apparmor.d/abstractions/`. Ubuntu ships roughly 100 to 135, depending on release:
 
 | Abstraction | Purpose |
 |------------|---------|
@@ -289,7 +300,7 @@ Variables in `/etc/apparmor.d/tunables/` substituted at profile load time:
 ```
 @{HOME}=/home/*/ /root/
 @{PROC}=/proc/
-@{SYS}=/sys/
+@{sys}=/sys/
 @{run}=/run/ /var/run/
 @{HOMEDIRS}=/home/
 ```
@@ -314,9 +325,9 @@ Snap interfaces map to AppArmor rules:
 | Interface | Permissions Granted |
 |-----------|---------------------|
 | `home` | Read/write `@{HOME}/` (not dotfiles) |
-| `removable-media` | Read/write `/media/`, `/mnt/` |
+| `removable-media` | Read/write under `/media/`, `/run/media/`, `/mnt/` |
 | `network` | Full network access |
-| `network-bind` | `capability net_bind_service` |
+| `network-bind` | Act as a network server (listen and accept) |
 | `camera` | `/dev/video*` access |
 | `audio-playback` | PulseAudio socket access |
 | `x11` | X11 socket access |
@@ -340,9 +351,11 @@ Linux user namespaces allow unprivileged processes to create isolated environmen
 
 ### The Restriction
 
-Ubuntu 24.04 introduced AppArmor-based restriction: unprivileged processes cannot create user namespaces unless:
-1. The process has an AppArmor profile with the `userns` rule, OR
-2. The system-wide sysctl `kernel.apparmor_restrict_unprivileged_userns` is set to 0
+Ubuntu 24.04 introduced AppArmor-based restriction of unprivileged user namespaces:
+1. Unprivileged, unconfined programs can create a namespace but are placed in the `unprivileged_userns` profile, which denies capabilities inside it.
+2. Confined programs need the `userns` rule in their profile (policy ABI 4.0 or later).
+3. A `flags=(unconfined)` profile containing `userns,` is the usual per-program exception.
+4. `kernel.apparmor_restrict_unprivileged_userns=0` turns the restriction off. Ubuntu 26.04 also sets `kernel.apparmor_restrict_unprivileged_unconfined=1`.
 
 ### Control and Exceptions
 
@@ -353,27 +366,22 @@ cat /proc/sys/kernel/apparmor_restrict_unprivileged_userns
 # Temporarily disable (resets on reboot)
 sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
 
-# Permanently disable (not recommended)
+# Permanently disable (not recommended), then reboot
 echo 'kernel.apparmor_restrict_unprivileged_userns=0' | \
-    sudo tee /etc/sysctl.d/99-userns.conf
+    sudo tee /etc/sysctl.d/60-apparmor-namespace.conf
 
-# Per-application exception in profile
+# Per-application exception inside a profile
 userns,
 ```
 
 ### Affected Applications
 
-| Application | Fix |
-|------------|-----|
-| Google Chrome | AppArmor profile ships with `userns` rule |
-| Firefox (snap) | Snap profile handles via interface |
-| Podman (rootless) | AppArmor profile or sysctl exception |
-| Buildah | AppArmor profile or sysctl exception |
-| VSCode | AppArmor profile included in package |
-| Electron apps | May need `--no-sandbox` flag or profile |
+Ubuntu ships profiles granting `userns` for many archive and third-party programs (for example Chrome, Firefox, VS Code, Podman, Buildah). Check `/etc/apparmor.d/` first; for anything else, add a profile. Running a sandboxed app with `--no-sandbox` drops its own isolation and is not recommended.
 
 Diagnose userns denials:
 ```bash
 sudo journalctl -xe | grep 'apparmor="DENIED"' | grep 'userns'
 sudo dmesg | grep 'apparmor="DENIED"' | grep 'userns'
+# capability denials after userns creation
+sudo journalctl -k | grep 'profile="unprivileged_userns"'
 ```

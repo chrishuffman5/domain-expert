@@ -4,7 +4,7 @@
 
 ### Kernel Versions
 
-| RHEL | Kernel Base | Released |
+| RHEL | Kernel Base | GA |
 |------|-------------|----------|
 | 8    | 4.18        | May 2019 |
 | 9    | 5.14        | May 2022 |
@@ -14,9 +14,9 @@ RHEL ships a single kernel version per major release. Minor updates deliver secu
 
 ### Backporting and kABI
 
-Red Hat selectively backports features from newer upstream kernels. The kABI (Kernel ABI) guarantee ensures binary kernel modules compiled against the initial major release continue to work across all minor updates. kABI-stable symbols are whitelisted in `/usr/src/kernels/<version>/Module.symvers`.
+Red Hat selectively backports features from newer upstream kernels. The kABI (Kernel ABI) guarantee ensures binary kernel modules compiled against the initial major release continue to work across all minor updates. `/usr/src/kernels/<version>/Module.symvers` lists exported symbols; the stable list is narrower.
 
-- `kernel-abi-whitelists` package documents the allowed symbol set
+- `kernel-abi-stablelists` package documents the allowed symbol set
 - Third-party drivers certified against kABI work across minor releases without recompilation
 - Driver Update Programs (DUPs) allow modules to ship outside the main kernel RPM
 - Module loading: `/etc/modules-load.d/` for persistent, `/etc/modprobe.d/` for parameters
@@ -27,7 +27,7 @@ Separate package set for deterministic latency (telecoms, NFV, finance). Based o
 
 ### kpatch (Live Patching)
 
-Applies kernel security patches without rebooting via ftrace function replacement. Patches are cumulative per kernel version. Service: `kpatch.service`. Storage: `/var/lib/kpatch/`. Requires separate entitlement.
+Applies kernel security patches without rebooting via ftrace function replacement. Patches are cumulative per kernel version. Service: `kpatch.service`. Storage: `/var/lib/kpatch/`.
 
 ---
 
@@ -57,7 +57,8 @@ Applies kernel security patches without rebooting via ftrace function replacemen
 ### cgroup Integration
 
 - RHEL 8: cgroup v1 default; v2 available via `systemd.unified_cgroup_hierarchy=1`
-- RHEL 9/10: cgroup v2 (unified hierarchy) is default and only supported mode
+- RHEL 9: cgroup v2 (unified hierarchy) is default; v1 is deprecated
+- RHEL 10: use cgroup v2
 - All controllers (cpu, memory, io, pids) under unified tree at `/sys/fs/cgroup/`
 
 ### journald
@@ -96,7 +97,7 @@ Binary RPM: CPIO archive with metadata (name, version, release, arch, dependenci
 ### dnf Architecture
 
 - **libdnf**: core C++ library for repo metadata and transaction solving (SAT-solver via libsolv)
-- **libdnf5** (RHEL 10): full rewrite; `dnf5` replaces `dnf`
+- RHEL 8, 9 and 10 ship dnf 4; dnf5/libdnf5 is not in RHEL
 - Config: `/etc/dnf/dnf.conf`; cache: `/var/cache/dnf/`
 - Plugin directory: `/usr/lib/python3.x/site-packages/dnf-plugins/`
 
@@ -104,9 +105,9 @@ Binary RPM: CPIO archive with metadata (name, version, release, arch, dependenci
 
 Files in `/etc/yum.repos.d/*.repo` with `baseurl`, `metalink`, `gpgcheck`, `sslclientcert` directives. Entitlement certificates authenticate to Red Hat CDN via mutual TLS.
 
-### Module Streams (RHEL 8/9 Only)
+### Module Streams (RHEL 8/9)
 
-Application Streams allow multiple versions of software. A module groups packages; a stream is a version track. Only one stream active per module. `dnf module list`, `enable`, `install`, `reset`. RHEL 10 removes modules entirely -- versions managed via standard versioned package names.
+Application Streams allow multiple versions of software. A module groups packages; a stream is a version track. Only one stream active per module. `dnf module list`, `enable`, `install`, `reset`. RHEL 10 ships no modules (modularity is deprecated; the `dnf module` subcommand still exists but has nothing to manage) -- alternate versions are separate packages such as `nodejs24`.
 
 ### BaseOS vs AppStream
 
@@ -116,7 +117,7 @@ Application Streams allow multiple versions of software. A module groups package
 
 ### rpm-ostree / bootc (Image Mode)
 
-Transactional image-based package management. Used in RHEL for Edge and RHEL 10 Image Mode. `bootc status`, `bootc upgrade`, `bootc rollback`. Changes require reboot.
+Transactional image-based package management. rpm-ostree is used by RHEL for Edge; `bootc` drives image mode on RHEL 9 and 10. `bootc status`, `bootc upgrade`, `bootc rollback`. Changes require reboot.
 
 ---
 
@@ -138,9 +139,9 @@ All content served from `cdn.redhat.com` over HTTPS. Entitlement certs authentic
 
 On-premises content mirror with Content Views (repo snapshots), Lifecycle Environments (Dev/QA/Prod), activation keys. Systems connect to Satellite instead of CDN.
 
-### Insights Client
+### Insights Client (Red Hat Lightspeed)
 
-Lightweight agent sending system config metadata to Red Hat Insights SaaS. Registration: `insights-client --register`. Provides drift analysis, CVE exposure, advisor recommendations, patch planning.
+Red Hat Insights is now named Red Hat Lightspeed; the client command is still `insights-client`. Lightweight agent sending system config metadata to Red Hat Insights SaaS. Registration: `insights-client --register`. Provides drift analysis, CVE exposure, advisor recommendations, patch planning.
 
 ---
 
@@ -189,8 +190,8 @@ Zone-based host firewall using nftables backend. Zones: `drop`, `block`, `public
 
 ### nftables
 
-- RHEL 8: nftables backend; `iptables-nft` compatibility layer
-- RHEL 9+: iptables package removed; only nftables and `iptables-nft` wrapper
+- RHEL 8: nftables backend; `iptables` is the `iptables-nft` compatibility layer (no legacy backend)
+- RHEL 9: use nftables; `iptables-nft` is a deprecated compatibility wrapper
 - Direct: `nft list ruleset`, `nft add rule`
 
 ### Bonding and Teaming
@@ -222,7 +223,7 @@ Central mechanism across OpenSSL, GnuTLS, NSS, Java, libssh, Kerberos. Policies:
 
 ### FIPS 140 Mode
 
-`fips-mode-setup --enable` adds `fips=1` to kernel cmdline. Verify: `/proc/sys/crypto/fips_enabled`. Restricts algorithms and key sizes.
+RHEL 8/9: `fips-mode-setup --enable` adds `fips=1` to the kernel cmdline. RHEL 10 has no `fips-mode-setup`: enable FIPS at install time or in the image. Verify: `/proc/sys/crypto/fips_enabled`. Restricts algorithms and key sizes.
 
 ### auditd
 
@@ -258,20 +259,20 @@ TPM 2.0 extends boot component hashes into PCR registers. Integration with LUKS 
 
 Three-tier architecture: browser (React SPA) <-> `cockpit-ws` (WebSocket gateway, port 9090) <-> `cockpit-bridge` (per-session process). Socket-activated: `cockpit.socket`. PAM authentication with Kerberos SSO support. TLS certs in `/etc/cockpit/ws-certs.d/`.
 
-Plugins: `cockpit-storaged`, `cockpit-networkmanager`, `cockpit-machines`, `cockpit-podman`, `cockpit-composer`, `cockpit-pcp`.
+Plugins: `cockpit-storaged`, `cockpit-networkmanager`, `cockpit-machines`, `cockpit-podman`, `cockpit-pcp`.
 
 ---
 
-## 10. Image Mode / bootc (RHEL 10)
+## 10. Image Mode / bootc (RHEL 9 and 10)
 
-RHEL 10 introduces Image Mode as a first-class deployment model alongside traditional package mode. The OS is an immutable OCI container image built with standard container tools, delivered from a registry.
+Image mode is a deployment model alongside traditional package mode (first announced in 2024, during RHEL 9). The OS is an immutable OCI container image built with standard container tools, delivered from a registry.
 
 - `bootc upgrade` -- pull and stage new image
 - `bootc rollback` -- revert to previous image
 - `bootc switch` -- switch to different image
 - `systemctl soft-reboot` -- userspace-only restart for faster updates
 
-Build with standard Containerfile from `registry.redhat.io/rhel10/rhel-bootc:10`. Convert to disk images with `bootc-image-builder`.
+Build with standard Containerfile from `registry.redhat.io/rhel10/rhel-bootc:10`. Convert to disk images with `image-builder` (`bootc-image-builder` is deprecated).
 
 ## Key Config File Locations
 

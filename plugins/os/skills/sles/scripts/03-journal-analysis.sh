@@ -2,11 +2,11 @@
 # ============================================================================
 # SLES - Journal Analysis
 #
-# Purpose : Analyze systemd journal for errors, OOM events, AppArmor
+# Purpose : Analyze systemd journal for errors, OOM events, AppArmor/SELinux
 #           denials, Btrfs warnings, network events, SSH failures,
 #           and boot performance.
 # Version : 1.0.0
-# Targets : SLES 15 SP5+
+# Targets : SLES 15 SP5+ and 16.x
 # Safety  : Read-only. No modifications to system configuration.
 #
 # Sections:
@@ -16,9 +16,9 @@
 #   4. Critical/Error Messages (24h)
 #   5. Kernel Errors
 #   6. OOM Events
-#   7. AppArmor Denials
+#   7. AppArmor / SELinux Denials
 #   8. Btrfs Warnings/Errors
-#   9. Wicked/NetworkManager Events
+#   9. NetworkManager/Wicked Events
 #  10. SSH Login Failures
 #  11. Boot Time Analysis
 # ============================================================================
@@ -40,7 +40,7 @@ echo "$SEP"
 # ── Section 1: Journal Disk Usage ──────────────────────────────────────────
 section "SECTION 1 - Journal Disk Usage"
 
-journalctl --disk-usage 2>/dev/null | sed 's/^/  /'
+journalctl --disk-usage 2>/dev/null | sed 's/^/  /' || echo "  journalctl not available"
 
 # ── Section 2: Boot Analysis ──────────────────────────────────────────────
 section "SECTION 2 - Recent Boots"
@@ -50,7 +50,7 @@ journalctl --list-boots 2>/dev/null | tail -5 | sed 's/^/  /' || echo "  journal
 # ── Section 3: Failed Units ──────────────────────────────────────────────
 section "SECTION 3 - Failed systemd Units"
 
-failed=$(systemctl --failed --no-legend 2>/dev/null)
+failed=$(systemctl --failed --no-legend 2>/dev/null || true)
 if [[ -n "$failed" ]]; then
     echo "$failed" | sed 's/^/  /'
 else
@@ -77,10 +77,10 @@ journalctl --since "7 days ago" -k --no-pager 2>/dev/null \
     | tail -20 | sed 's/^/  /' || echo "  None found"
 
 # ── Section 7: AppArmor Denials ──────────────────────────────────────────
-section "SECTION 7 - AppArmor Denials (last 24h)"
+section "SECTION 7 - AppArmor / SELinux Denials (last 24h)"
 
 journalctl --since "24 hours ago" --no-pager 2>/dev/null \
-    | grep -i "apparmor.*DENIED" \
+    | grep -iE "apparmor.*DENIED|avc: +denied" \
     | tail -20 | sed 's/^/  /' || echo "  None found"
 
 # ── Section 8: Btrfs Warnings/Errors ────────────────────────────────────

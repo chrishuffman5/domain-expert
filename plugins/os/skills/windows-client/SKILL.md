@@ -25,6 +25,17 @@ This skill covers Windows desktop operating systems (Windows 10 and Windows 11).
 
 Route by request type: **troubleshooting** → `references/diagnostics.md`; **security hardening** → `references/best-practices.md`; **architecture** → `references/architecture.md`; **edition selection or licensing** → `references/editions.md`; **administration** → the guidance below.
 
+**Current releases (2026-12-25):**
+
+| Release | Build | Home/Pro end | Enterprise/Education end |
+|---|---|---|---|
+| 11 26H2 (2026-09-29, newest) | 26300 | 2028-10-10 | 2029-10-09 |
+| 11 26H1 (preinstalled on select new hardware only) | 28000 | 2028-03-14 | 2029-03-13 |
+| 11 25H2 | 26200 | 2027-10-12 | 2028-10-10 |
+| 11 24H2 | 26100 | ended | 2027-10-12 |
+| 11 LTSC 2024 | 26100 | n/a | 2029-10-09 (IoT: 2034-10-10) |
+| 10 22H2 | 19045 | ended 2025-10-14 | ended 2025-10-14 (ESU only) |
+
 **Identify Windows 10 vs Windows 11 first** — feature availability, UI behavior, hardware requirements, and support status all differ. Apply Windows desktop-specific reasoning, not generic OS or server advice. Validate with cmdlets, event log checks, and Settings app confirmation.
 
 ## Core Expertise
@@ -69,7 +80,7 @@ WUfB provides policy-based update management without on-premises WSUS:
 | Update Type | Typical Deferral | Notes |
 |---|---|---|
 | Quality (monthly CU) | 0-30 days | Security + non-security |
-| Feature (annual) | 0-365 days | Major version upgrade |
+| Feature (annual) | 0-365 days | 26H2 is an enablement package from 24H2/25H2 |
 | Driver | 0-30 days | Optional via WUfB |
 | Microsoft products | Via WUfB setting | Office, .NET, etc. |
 
@@ -86,7 +97,7 @@ Get-ItemProperty 'HKLM:\SOFTWARE\Policies\Microsoft\Windows\WindowsUpdate' -EA S
 Set-ItemProperty 'HKLM:\SOFTWARE\Policies\Microsoft\Windows\WindowsUpdate' `
     -Name 'TargetReleaseVersion' -Value 1
 Set-ItemProperty 'HKLM:\SOFTWARE\Policies\Microsoft\Windows\WindowsUpdate' `
-    -Name 'TargetReleaseVersionInfo' -Value '24H2'
+    -Name 'TargetReleaseVersionInfo' -Value '25H2'
 
 # Check DO mode
 Get-DeliveryOptimizationStatus | Select-Object DownloadMode, DownloadModeSrc
@@ -160,8 +171,8 @@ Windows 11 strictly requires TPM 2.0 and UEFI Secure Boot. Verify before upgrade
 **2. Not backing up BitLocker recovery keys before hardware changes**
 Any TPM reset, BIOS update, or motherboard replacement invalidates the TPM protector. Always ensure recovery keys are backed up to AD, Entra ID, or a secure file share before hardware changes.
 
-**3. Running Windows 10 Home/Pro past EOL without ESU**
-Home and Pro 22H2 reached EOL October 14, 2025. Devices on these editions receive no security updates unless enrolled in the paid ESU program. Enterprise/Education 22H2 is supported until October 2027.
+**3. Running Windows 10 22H2 without ESU**
+All 22H2 editions, including Enterprise and Education, reached end of support on October 14, 2025. They get security updates only with ESU: consumer through October 12, 2027; commercial for up to three years, bought per year and cumulative. Only LTSC releases have later end dates.
 
 **4. Over-deferring quality updates**
 Deferring monthly security updates beyond 14 days increases vulnerability exposure. Use ring-based deployment (Pilot 0d, Early 7d, Broad 14d) rather than blanket long deferrals.
@@ -182,17 +193,17 @@ DO peer-to-peer traffic can saturate LAN segments. Monitor with `Get-DeliveryOpt
 `perfmon /rel` is the fastest way to correlate a user-reported issue with the first crash event. It shows application failures, Windows failures, and software installs on a timeline.
 
 **10. Deploying LTSC as a general-purpose desktop**
-LTSC is designed for fixed-function devices (kiosks, medical, industrial). It lacks Store, Edge (in 2019), and annual feature updates. Using LTSC for general knowledge workers creates app compatibility and user experience gaps.
+LTSC is designed for fixed-function devices (kiosks, medical, industrial). It lacks Store, Edge (in LTSC 2019), and annual feature updates. Using LTSC for general knowledge workers creates app compatibility and user experience gaps.
 
 ## Official Vendor Sources
 Cite and fetch only these domains for Windows client; anything else needs owner vetting.
 - Vendor: Microsoft
 - Domains: `learn.microsoft.com`, `support.microsoft.com`, `techcommunity.microsoft.com/blog`, `microsoft.com`
-- Key pages: https://learn.microsoft.com/en-us/windows/security/operating-system-security/data-protection/bitlocker/ , https://learn.microsoft.com/en-us/windows/win32/secauthn/tls-supported-groups-in-windows-11-24h2-and-later , https://support.microsoft.com/en-us/topic/november-11-2025-kb5068861-os-build-26100-7171-24e553d1-2338-433e-9cc3-61733148530c
+- Key pages: https://learn.microsoft.com/en-us/windows/release-health/windows11-release-information , https://learn.microsoft.com/en-us/windows/whats-new/extended-security-updates , https://learn.microsoft.com/en-us/windows/security/operating-system-security/data-protection/bitlocker/ , https://learn.microsoft.com/en-us/windows/win32/secauthn/tls-supported-groups-in-windows-11-24h2-and-later , https://support.microsoft.com/en-us/topic/november-11-2025-kb5068861-os-build-26100-7171-24e553d1-2338-433e-9cc3-61733148530c
 
 ## Post-Quantum Cryptography (PQC)
 
-As of 2026-12, Windows 11 24H2/25H2 has ML-KEM/ML-DSA in CNG (KB5068861, Nov 2025) and opt-in hybrid ML-KEM TLS 1.3 groups in Schannel (`x25519_mlkem768` etc., KB5089573, May 2026), **disabled by default**; Windows 10 has no announced PQC support.
+As of 2026-12, Windows 11 24H2 and later has ML-KEM/ML-DSA in CNG (KB5068861, Nov 2025) and opt-in hybrid ML-KEM TLS 1.3 groups in Schannel (`x25519_mlkem768` etc., KB5089573, May 2026), **disabled by default**; Windows 10 has no announced PQC support.
 
 - Always pilot `Enable-TlsEccCurve -Name "x25519_mlkem768" -Position 0` (or the ECC Curve Order policy via GPO/Intune) in a ring before fleet rollout; the setting is system-wide and some legacy servers reject the larger ClientHello.
 - Never assume browsers follow Schannel policy; Edge/Chrome/Firefox negotiate with their own TLS stacks.
@@ -206,7 +217,7 @@ Read `references/pqc-security.md` for the client exposure inventory, KB/build mi
 | Version | Reference | What's version-specific |
 |---|---|---|
 | 10 | `references/versions/10.md` | LTSC management, ESU enrollment, migration to Windows 11, Enterprise features, end-of-life posture |
-| 11 | `references/versions/11.md` | Snap Layouts, Dev Drive, Widgets, Copilot, Windows Studio Effects, ARM64 support, AI features, 24H2/25H2 |
+| 11 | `references/versions/11.md` | 24H2, 25H2, 26H1, 26H2, LTSC 2024; removed features, hotpatch, Recall/Copilot+, Dev Drive, hardware requirements |
 
 ## Reference Files
 

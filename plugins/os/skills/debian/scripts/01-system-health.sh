@@ -17,7 +17,7 @@
 #   5. Hardware Summary
 #   6. Package Counts
 # ============================================================================
-set -euo pipefail
+set -uo pipefail
 
 SEP="$(printf '=%.0s' {1..70})"
 
@@ -56,7 +56,7 @@ if [[ -f /var/run/reboot-required ]]; then
         sed 's/^/    /' /var/run/reboot-required.pkgs
     fi
 else
-    echo "  [OK]   No reboot required"
+    echo "  No reboot flag (Debian does not always set one; check: needrestart -k)"
 fi
 
 # -- Section 3: APT Sources Configuration ----------------------------------
@@ -66,7 +66,7 @@ echo "  == /etc/apt/sources.list =="
 grep -v '^#' /etc/apt/sources.list 2>/dev/null | grep -v '^$' || echo "  (empty or absent)"
 echo ""
 echo "  == /etc/apt/sources.list.d/ =="
-for f in /etc/apt/sources.list.d/*.list /etc/apt/sources.list.d/*.sources 2>/dev/null; do
+for f in /etc/apt/sources.list.d/*.list /etc/apt/sources.list.d/*.sources; do
     [ -f "$f" ] || continue
     echo "  -- $f --"
     grep -v '^#' "$f" | grep -v '^$' || echo "  (empty)"
@@ -75,12 +75,11 @@ done
 # -- Section 4: Security Repository Check ----------------------------------
 section "SECTION 4 - Security Repository Check"
 
-if grep -qr 'security.debian.org' /etc/apt/sources.list /etc/apt/sources.list.d/ 2>/dev/null; then
-    echo "  [OK]   security.debian.org is configured"
-    grep -rh 'security.debian.org' /etc/apt/sources.list /etc/apt/sources.list.d/ 2>/dev/null | \
-        grep -v '^#' | sed 's/^/  /'
+sec_re='(security\.debian\.org|debian-security)'
+if grep -rhE "^[^#]*$sec_re" /etc/apt/sources.list /etc/apt/sources.list.d/ 2>/dev/null | sed 's/^/  /' | grep .; then
+    echo "  [OK]   Debian security archive is configured"
 else
-    echo "  [WARN] security.debian.org NOT found in sources"
+    echo "  [WARN] Debian security archive NOT found in sources"
     echo "         Security updates may not be applied"
 fi
 
@@ -98,8 +97,8 @@ echo "  Virtualization: $virt"
 # -- Section 6: Package Counts --------------------------------------------
 section "SECTION 6 - Package Counts"
 
-echo "  Installed    : $(dpkg --get-selections 2>/dev/null | grep -c ' install$') packages"
-echo "  Held         : $(dpkg --get-selections 2>/dev/null | grep -c ' hold$' || echo 0) packages"
+echo "  Installed    : $(dpkg --get-selections 2>/dev/null | grep -c '[[:space:]]install$' || true) packages"
+echo "  Held         : $(dpkg --get-selections 2>/dev/null | grep -c '[[:space:]]hold$' || true) packages"
 echo "  Last Update  : $(stat /var/lib/apt/lists/ 2>/dev/null | grep Modify | sed 's/Modify: //' || echo 'Unknown')"
 
 echo ""

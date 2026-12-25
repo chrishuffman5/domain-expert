@@ -95,10 +95,10 @@ journalctl -u snapd
 
 ```bash
 sudo apt install sosreport
-sudo sosreport
-sudo sosreport --tmp-dir /tmp/sos
-sudo sosreport --enable-plugins networking,apt,systemd
-sudo sosreport --skip-plugins kernel,hardware
+sudo sos report
+sudo sos report --tmp-dir /tmp/sos
+sudo sos report --enable-plugins networking,apt,systemd
+sudo sos report --skip-plugins kernel,hardware
 ```
 
 Output: `/tmp/sosreport-hostname-date.tar.xz`
@@ -136,8 +136,8 @@ iostat -xz 1                   # disk I/O extended
 ```bash
 ubuntu-drivers devices
 ubuntu-drivers list
-sudo ubuntu-drivers autoinstall
-sudo apt install nvidia-driver-535
+sudo ubuntu-drivers install                # recommended driver
+sudo ubuntu-drivers install nvidia:595     # specific branch; check `list` first
 ```
 
 ### lm-sensors
@@ -279,7 +279,6 @@ ls /etc/apt/sources.list.d/
 snap info <snap>
 snap list
 snap connections <snap>
-snap interfaces
 snap services
 snap changes
 snap find <term>

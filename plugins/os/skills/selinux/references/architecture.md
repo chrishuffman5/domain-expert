@@ -22,7 +22,7 @@ Key LSM hook locations:
 - `inode_permission` -- file/directory access
 - `file_open` -- file open operations
 - `socket_connect` -- network connections
-- `task_create` -- process creation (fork/exec)
+- `task_alloc`, `bprm_check_security` -- process creation and exec
 - `ipc_permission` -- IPC operations (shared memory, message queues)
 - `sb_mount` -- filesystem mount operations
 
@@ -52,7 +52,7 @@ cat /sys/fs/selinux/avc/cache_stats
 cat /sys/fs/selinux/avc/hash_stats
 ```
 
-AVC misses generate audit messages. Denials are logged as AVC messages in `/var/log/audit/audit.log`.
+Denials are logged as AVC messages in `/var/log/audit/audit.log`.
 
 ---
 
@@ -108,7 +108,7 @@ semodule -B    # Re-enable dontaudit, rebuild policy
 
 ### Neverallow Rules
 
-Compile-time assertions that certain access combinations must never be allowed. Enforced by `checkpolicy`. They cannot be overridden by allow rules. If a module contains a contradicting allow rule, it fails to compile.
+Assertions that certain access combinations must never be allowed. They are checked when the policy is built or linked, not at runtime, and cannot be overridden by an allow rule.
 
 ---
 
@@ -162,7 +162,7 @@ WARNING: `setenforce 0` affects the entire system. Prefer per-domain permissive 
 
 ### Disabled
 
-SELinux completely disabled in the kernel. No labeling, no enforcement, no audit. Requires reboot to change. When re-enabled after being disabled, a full filesystem relabel is required (`touch /.autorelabel && reboot`).
+No labeling, no enforcement. Requires reboot to change. On current kernels and userspace, `SELINUX=disabled` in the config file is deprecated (hooks still run, no policy is loaded); boot with `selinux=0` to disable fully. When re-enabled, a full filesystem relabel is required (`fixfiles -F onboot` or `touch /.autorelabel && reboot`).
 
 ### Per-Domain Permissive Mode
 
@@ -255,7 +255,8 @@ In strict/MLS environments, users map to `staff_u`, `user_u`, or custom SELinux 
 
 | Type | Default Ports |
 |---|---|
-| `http_port_t` | 80, 443, 8080, 8443 |
+| `http_port_t` | 80, 81, 443, 488, 8008, 8009, 8443, 9000 |
+| `http_cache_port_t` | 8080, 8118, 8123, 10001-10010 |
 | `ssh_port_t` | 22 |
 | `mysqld_port_t` | 3306 |
 | `postgresql_port_t` | 5432 |

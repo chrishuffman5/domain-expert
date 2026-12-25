@@ -22,7 +22,7 @@ fail() { echo -e "${RED}[FAIL]${NC} $*"; }
 info() { echo -e "${CYAN}[INFO]${NC} $*"; }
 header() { echo -e "\n${BOLD}=== $* ===${NC}"; }
 
-CURRENT_USER="${SUDO_USER:-$USER}"
+CURRENT_USER="${SUDO_USER:-${USER:-$(id -un)}}"
 CURRENT_UID=$(id -u "$CURRENT_USER")
 
 # -- 1. User and subuid/subgid -----------------------------------------------
@@ -64,11 +64,17 @@ CGROUP_TYPE=$(stat -fc %T /sys/fs/cgroup/ 2>/dev/null || echo "unknown")
 case "$CGROUP_TYPE" in
   cgroup2fs)
     pass "cgroup v2 active -- rootless resource limits supported"
-    DELEGATE="/etc/systemd/system/user@.service.d/delegate.conf"
-    if [[ -f "$DELEGATE" ]] && grep -q "Delegate=yes" "$DELEGATE"; then
-      pass "cgroup delegation configured"
+    # Check the controllers actually delegated to the user manager
+    CTRL_FILE="/sys/fs/cgroup/user.slice/user-${CURRENT_UID}.slice/user@${CURRENT_UID}.service/cgroup.controllers"
+    if [[ -r "$CTRL_FILE" ]]; then
+      CTRLS=$(cat "$CTRL_FILE")
+      if [[ " $CTRLS " == *" memory "* && " $CTRLS " == *" cpu "* ]]; then
+        pass "delegated controllers: $CTRLS"
+      else
+        warn "delegated controllers: ${CTRLS:-none} -- cpu/memory limits need delegation"
+      fi
     else
-      warn "cgroup delegation not configured -- rootless resource limits may not work"
+      info "No user@ cgroup for UID ${CURRENT_UID}; cannot check delegation"
     fi
     ;;
   tmpfs) warn "cgroup v1 active -- rootless resource limits NOT available" ;;

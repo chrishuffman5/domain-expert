@@ -122,7 +122,7 @@ $voteData | Format-Table -AutoSize
 # ── 4. Quorum Math ───────────────────────────────────────────────────────────
 Write-Section "QUORUM MATH"
 $activeVotes  = ($voteData | Where-Object { $_.DynamicWeight -eq 1 }).Count
-$witnessVote  = if ($quorum.QuorumType -ne 'NodeMajority') { 1 } else { 0 }
+$witnessVote  = if ($quorum.QuorumResource) { 1 } else { 0 }
 $totalVotes   = $activeVotes + $witnessVote
 $quorumNeeded = [math]::Floor($totalVotes / 2) + 1
 $margin       = $activeVotes + $witnessVote - $quorumNeeded

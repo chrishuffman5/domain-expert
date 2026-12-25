@@ -40,9 +40,12 @@ if ($cfg) {
 
 Write-Host "`n--- Section 3: Compression Status ---"
 if ($cfg) {
-    Write-Host "Server compression: $(if($cfg.EnableSmbCompression){'Enabled'}else{'Disabled'})"
+    Write-Host "Server DisableCompression: $($cfg.DisableCompression)"
+    Write-Host "Server RequestCompression: $($cfg.RequestCompression)"
     $clientCfg = Get-SmbClientConfiguration -EA SilentlyContinue
-    Write-Host "Client compression: $(if($clientCfg.EnableSmbCompression){'Enabled'}else{'Disabled'})"
+    Write-Host "Client DisableCompression: $($clientCfg.DisableCompression)"
+    Write-Host "Client RequestCompression: $($clientCfg.RequestCompression)"
+    Get-SmbShare -EA SilentlyContinue | Where-Object CompressData | Select-Object Name, CompressData | Format-Table -AutoSize
 }
 
 Write-Host "`n--- Section 4: SMB over QUIC ---"
@@ -52,7 +55,8 @@ if ($quicMappings) {
     $quicMappings | Select-Object Name, Subject, Thumbprint, StoreName | Format-Table -AutoSize
 } else {
     $edition = (Get-ItemProperty "HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion" -EA SilentlyContinue).EditionID
-    if ($edition -match 'Azure') { Write-Host "Azure Edition detected but no QUIC mapping configured." }
+    $build = [int](Get-CimInstance Win32_OperatingSystem).BuildNumber
+    if ($edition -match 'Azure' -or $build -ge 26100) { Write-Host "SMB over QUIC supported but no certificate mapping configured." }
     else { Write-Host "SMB over QUIC: Not available (Azure Edition only in 2022)." }
 }
 

@@ -64,17 +64,18 @@ unstable (Sid) -> testing (next release) -> stable (current release)
 | Suite | Codename | Description |
 |---|---|---|
 | `unstable` | Sid | Always "Sid". Packages enter here first. No guaranteed stability. |
-| `testing` | Next release name | Packages migrate from unstable after 10 days with no RC bugs. |
-| `stable` | Current release name | Frozen, then released. Security updates only. |
-| `oldstable` | Previous release | Supported ~1 year after next stable (then LTS). |
+| `testing` | Next release name (forky) | Packages migrate from unstable after an urgency-based delay with no new RC bugs. |
+| `stable` | Current release name (trixie) | Frozen, then released. Security and point-release fixes. |
+| `oldstable` | Previous release (bookworm) | Security Team support ends about 1 year after the next stable, then LTS. |
 
 ### Release Codenames (Toy Story)
 
-| Release | Codename | Release Date | EOL (LTS) |
-|---|---|---|---|
-| Debian 11 | Bullseye | Aug 2021 | Jun 2026 |
-| Debian 12 | Bookworm | Jun 2023 | ~Jun 2028 |
-| Debian 13 | Trixie | Aug 2025 | TBD |
+| Release | Codename | Released | Security EOL | LTS end | ELTS end |
+|---|---|---|---|---|---|
+| Debian 11 | Bullseye | 2021-08-14 | 2024-08-14 | 2026-08-31 | 2031-06-30 |
+| Debian 12 | Bookworm | 2023-06-10 | 2026-07-11 | 2028-06-30 | 2033-06-30 |
+| Debian 13 | Trixie | 2025-08-09 | 2028-08-09 | 2030-06-30 | 2035-06-30 |
+| Debian 14 | Forky | testing | -- | -- | -- |
 
 ### Freeze and Release Cycle
 
@@ -86,22 +87,22 @@ unstable (Sid) -> testing (next release) -> stable (current release)
 ### Support Lifecycle
 
 ```
-Stable release -> ~3 years standard support (Debian Security Team)
-              -> +2 years LTS (volunteer, ~230 packages)
-              -> +2 years ELTS (Freexian commercial, smaller subset)
+Stable release -> ~3 years security support (Debian Security Team)
+              -> LTS to ~5 years total (LTS team)
+              -> ELTS to ~10 years total (Freexian, paid)
 ```
 
-Debian LTS is a community effort funded by Freexian. ELTS is a commercial Freexian product requiring a paid contract.
+LTS does not cover every package or architecture: run `check-support-status`. ELTS is a commercial Freexian service.
 
 ### Security Team (DSA)
 
 - Issues Debian Security Advisories (DSAs): `DSA-NNNN-N`
 - Fixes delivered via `security.debian.org` (CDN-backed, not mirrored)
 - Backports minimal security patches -- does NOT ship new upstream versions
-- DLA (Debian LTS Advisories) issued by the LTS team for oldstable
+- DLA (Debian LTS Advisories) issued by the LTS team for releases in LTS
 
 ```
-deb http://security.debian.org/debian-security bookworm-security main
+deb https://security.debian.org/debian-security trixie-security main
 ```
 
 ## Package Management Internals
@@ -154,36 +155,36 @@ debconf-set-selections < answers.txt # restore answers for automation
 
 **Legacy format** (`/etc/apt/sources.list`):
 ```
-deb http://deb.debian.org/debian bookworm main contrib non-free-firmware
-deb-src http://deb.debian.org/debian bookworm main
-deb http://security.debian.org/debian-security bookworm-security main
-deb http://deb.debian.org/debian bookworm-updates main
+deb http://deb.debian.org/debian trixie main contrib non-free-firmware
+deb-src http://deb.debian.org/debian trixie main
+deb https://security.debian.org/debian-security trixie-security main
+deb http://deb.debian.org/debian trixie-updates main
 ```
 
 **deb822 format** (`/etc/apt/sources.list.d/*.sources`):
 ```
 Types: deb deb-src
 URIs: http://deb.debian.org/debian
-Suites: bookworm bookworm-updates
+Suites: trixie trixie-updates
 Components: main contrib non-free-firmware
-Signed-By: /usr/share/keyrings/debian-archive-keyring.gpg
+Signed-By: /usr/share/keyrings/debian-archive-keyring.pgp
 ```
 
-deb822 is the modern preferred format (Debian 12+). Supports `Signed-By` per-repo, `Architectures`, `Languages`, and `Enabled: no` toggles.
+deb822 is the format trixie uses (`apt modernize-sources` converts). Supports `Signed-By` per-repo, `Architectures`, `Languages`, and `Enabled: no` toggles.
 
 ### Reproducible Builds
 
-Over 90% of Debian packages are reproducible as of Debian 12. Uses `SOURCE_DATE_EPOCH` environment variable and `debrebuild` tool.
+Uses `SOURCE_DATE_EPOCH` environment variable and `debrebuild` tool.
 
 ## Installer
 
 ### Variants
 
-| ISO Type | Size | Notes |
-|---|---|---|
-| netinst | ~400MB | Minimal; downloads packages during install |
-| DVD | ~4GB | Full offline install |
-| live | ~1-3GB | Desktop tryout + graphical installer |
+| ISO Type | Notes |
+|---|---|
+| netinst | Minimal; downloads packages during install |
+| DVD | Offline install |
+| live | Desktop tryout + graphical installer |
 
 ### Preseed Automation
 
@@ -214,7 +215,7 @@ Debian has no paid tiers, subscription variants, or commercial distributions. Th
 | Layer | Provider | Cost | Scope |
 |---|---|---|---|
 | Stable support | Debian Security Team | Free | All of main (~60k packages) |
-| LTS | Debian LTS volunteers | Free | ~230 packages |
-| ELTS | Freexian (commercial) | Paid | Smaller subset; older releases |
+| LTS | Debian LTS team | Free | Most packages, limited architectures |
+| ELTS | Freexian (commercial) | Paid | Selected packages; older releases |
 
 Debian does not ship snapd, Snap packages, Ubuntu Pro, or ESM. Flatpak is available via apt but not installed by default.

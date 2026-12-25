@@ -51,5 +51,5 @@ if ($hotpatches) {
 Write-Host "--- Section 4: Baseline Assessment ---"
 $os = Get-CimInstance Win32_OperatingSystem
 Write-Host "Current build: $($os.Version) (UBR: $((Get-ItemProperty 'HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion').UBR))"
-Write-Host "Hotpatch cycle: Quarterly baseline (reboot) + monthly hotpatch (no reboot)"
+Write-Host "Baseline months reboot; hotpatch months do not. See the published hotpatch calendar for this year."
 Write-Host "`n$sep`n Hotpatch Check Complete`n$sep"

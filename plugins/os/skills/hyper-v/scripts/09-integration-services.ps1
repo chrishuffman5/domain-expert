@@ -30,10 +30,10 @@ $isReport = Get-VM | ForEach-Object {
     $services = Get-VMIntegrationService -VMName $vm.Name -ErrorAction SilentlyContinue
 
     $heartbeat = $services | Where-Object Name -eq 'Heartbeat'
-    $shutdown  = $services | Where-Object Name -eq 'Operating System Shutdown'
+    $shutdown  = $services | Where-Object Name -eq 'Shutdown'
     $timeSync  = $services | Where-Object Name -eq 'Time Synchronization'
-    $dataEx    = $services | Where-Object Name -eq 'Data Exchange'
-    $vss       = $services | Where-Object Name -eq 'Volume Shadow Copy'
+    $dataEx    = $services | Where-Object Name -eq 'Key-Value Pair Exchange'
+    $vss       = $services | Where-Object Name -eq 'VSS'
     $guestSvc  = $services | Where-Object Name -eq 'Guest Service Interface'
 
     [PSCustomObject]@{
@@ -46,8 +46,9 @@ $isReport = Get-VM | ForEach-Object {
         DataExchange = if ($dataEx)    { if ($dataEx.Enabled)    {"OK"} else {"Disabled"} } else { "N/A" }
         VSS          = if ($vss)       { $vss.PrimaryStatusDescription } else { "N/A" }
         GuestSvc     = if ($guestSvc)  { if ($guestSvc.Enabled)  {"OK"} else {"Disabled"} } else { "N/A" }
-        IssueCount   = ($services | Where-Object {
-            -not $_.Enabled -or $_.PrimaryStatusDescription -notin 'OK','No Contact'
+        IssueCount   = @($services | Where-Object {
+            $_.Name -ne 'Guest Service Interface' -and
+            (-not $_.Enabled -or $_.PrimaryStatusDescription -notin 'OK','No Contact')
         }).Count
     }
 }

@@ -6,7 +6,7 @@
 #           space usage via qgroups, cleanup configuration, and
 #           systemd timer health.
 # Version : 1.0.0
-# Targets : SLES 15+ with Snapper managing Btrfs snapshots
+# Targets : SLES 15 and 16 with Snapper managing Btrfs snapshots
 # Safety  : Read-only. No modifications to system configuration.
 #
 # Sections:
@@ -30,7 +30,7 @@ section() {
 }
 
 echo "$SEP"
-echo "  Snapper Snapshot Inventory - $(hostname) - $(date '+%Y-%m-%d %H:%M:%S')"
+echo "  Snapper Snapshot Inventory - $(uname -n) - $(date '+%Y-%m-%d %H:%M:%S')"
 echo "$SEP"
 
 if ! command -v snapper &>/dev/null; then
@@ -38,7 +38,7 @@ if ! command -v snapper &>/dev/null; then
     exit 1
 fi
 
-CONFIGS=$(snapper list-configs 2>/dev/null | awk 'NR>2 {print $1}')
+CONFIGS=$(snapper list-configs 2>/dev/null | awk 'NR>2 {print $1}' || true)
 if [[ -z "$CONFIGS" ]]; then
     echo "  [ERROR] No Snapper configurations found"
     exit 1
@@ -60,10 +60,10 @@ for CONFIG in $CONFIGS; do
     # Full snapshot list
     echo ""
     echo "  --- Snapshot List ---"
-    snapper -c "$CONFIG" list 2>/dev/null | head -25 | sed 's/^/    /' \
+    snapper -c "$CONFIG" list 2>/dev/null | head -n 25 | sed 's/^/    /' \
         || { echo "    Could not list snapshots"; continue; }
 
-    TOTAL=$(snapper -c "$CONFIG" list 2>/dev/null | awk 'NR>2 && NF>1 {c++} END {print c+0}')
+    TOTAL=$(snapper -c "$CONFIG" list 2>/dev/null | awk 'NR>2 && NF>1 {c++} END {print c+0}' || true)
     echo ""
     echo "  Total snapshots: $TOTAL"
     if [[ "$TOTAL" -ge 100 ]]; then
@@ -98,10 +98,10 @@ for CONFIG in $CONFIGS; do
     echo ""
     echo "  --- Type Breakdown ---"
     SNAP_LIST=$(snapper -c "$CONFIG" list 2>/dev/null)
-    PRE_COUNT=$(echo "$SNAP_LIST" | awk 'NR>2 {print $3}' | grep -c "pre" || echo "0")
-    POST_COUNT=$(echo "$SNAP_LIST" | awk 'NR>2 {print $3}' | grep -c "post" || echo "0")
-    SINGLE_COUNT=$(echo "$SNAP_LIST" | awk 'NR>2 {print $3}' | grep -c "single" || echo "0")
-    TIMELINE_COUNT=$(echo "$SNAP_LIST" | grep -c "timeline" || echo "0")
+    PRE_COUNT=$(echo "$SNAP_LIST" | awk 'NR>2 {print $3}' | grep -c "pre" || true)
+    POST_COUNT=$(echo "$SNAP_LIST" | awk 'NR>2 {print $3}' | grep -c "post" || true)
+    SINGLE_COUNT=$(echo "$SNAP_LIST" | awk 'NR>2 {print $3}' | grep -c "single" || true)
+    TIMELINE_COUNT=$(echo "$SNAP_LIST" | grep -c "timeline" || true)
     echo "    pre:      $PRE_COUNT"
     echo "    post:     $POST_COUNT"
     echo "    single:   $SINGLE_COUNT"
@@ -110,28 +110,30 @@ for CONFIG in $CONFIGS; do
     # Space usage via qgroups
     echo ""
     echo "  --- Space Usage (qgroups) ---"
-    if btrfs qgroup show / &>/dev/null 2>&1; then
+    SUBVOL=$(sed -n 's/^SUBVOLUME="\(.*\)"$/\1/p' "$CONFIG_FILE" 2>/dev/null || true)
+    SUBVOL=${SUBVOL:-/}
+    if btrfs qgroup show "$SUBVOL" &>/dev/null; then
         echo "    [OK] Qgroups enabled"
         echo ""
         echo "    Top 10 snapshots by exclusive space:"
-        btrfs qgroup show -reF / 2>/dev/null \
-            | awk 'NR>2 && /^0\// {print $1, $4}' \
-            | sort -k2 -h | tail -10 \
+        btrfs qgroup show --sort=excl "$SUBVOL" 2>/dev/null \
+            | awk '$1 ~ /^0\// {print $1, $3}' \
+            | tail -10 \
             | while read qid size; do
                 echo "      qgroup $qid: $size exclusive"
-            done
+            done || true
     else
         echo "    [INFO] Qgroups not enabled -- snapshot space accounting unavailable"
-        echo "    Enable with: btrfs quota enable / && btrfs quota rescan /"
+        echo "    Enable with: btrfs quota enable $SUBVOL && btrfs quota rescan $SUBVOL"
     fi
 
     # Timer status
     echo ""
     echo "  --- Systemd Timer Status ---"
     for TIMER in snapper-timeline.timer snapper-cleanup.timer; do
-        status=$(systemctl is-active "$TIMER" 2>/dev/null || echo "not-found")
-        enabled=$(systemctl is-enabled "$TIMER" 2>/dev/null || echo "not-found")
-        printf "    %-30s active=%-10s enabled=%s\n" "$TIMER" "$status" "$enabled"
+        status=$(systemctl is-active "$TIMER" 2>/dev/null || true)
+        enabled=$(systemctl is-enabled "$TIMER" 2>/dev/null || true)
+        printf "    %-30s active=%-10s enabled=%s\n" "$TIMER" "${status:-not-found}" "${enabled:-not-found}"
     done
 
     echo ""
@@ -139,7 +141,11 @@ done
 
 # Cleanup recommendations
 section "CLEANUP RECOMMENDATIONS"
-TOTAL_ALL=$(snapper list 2>/dev/null | awk 'NR>2 && NF>1 {c++} END {print c+0}')
+TOTAL_ALL=0
+for CONFIG in $CONFIGS; do
+    n=$(snapper -c "$CONFIG" list 2>/dev/null | awk 'NR>2 && NF>1 {c++} END {print c+0}' || true)
+    TOTAL_ALL=$((TOTAL_ALL + ${n:-0}))
+done
 echo "  Total snapshots (all configs): $TOTAL_ALL"
 echo ""
 echo "  To run cleanup:"

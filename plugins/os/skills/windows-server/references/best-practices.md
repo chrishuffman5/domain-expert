@@ -107,7 +107,7 @@ $cipherPath = "HKLM:\SYSTEM\CurrentControlSet\Control\SecurityProviders\SCHANNEL
 }
 ```
 
-Server 2022+ disables TLS 1.0/1.1 by default and enables TLS 1.3. Server 2016/2019 require manual hardening. Use IISCrypto (Nartac) for GUI-based configuration.
+Server 2022+ enables TLS 1.3. The Schannel protocol table still lists TLS 1.0/1.1 as enabled by default on 2022 and 2025 (the removed-features page says disabled on 2025), so disable them explicitly on every version. Use IISCrypto (Nartac) for GUI-based configuration.
 
 ---
 
@@ -161,6 +161,8 @@ PolicyAnalyzer.exe /l ".\Baselines\WS2022-Member-Server-Baseline.PolicyRules"
 
 ### WSUS Architecture
 
+WSUS is deprecated (no new features; still supported on 2025) and the role is removed in the Windows Server 2028 preview. Plan its replacement for new designs.
+
 WSUS database on SQL Server (not WID) for >500 clients. Decline superseded updates monthly:
 ```powershell
 Get-WsusUpdate -Classification All -Approval AnyExceptDeclined -Status Any |
@@ -182,13 +184,14 @@ Get-WsusUpdate -Classification All -Approval AnyExceptDeclined -Status Any |
 
 ### Hotpatch (Server 2025)
 
-Quarterly baseline (reboot required) + monthly hotpatch (no reboot):
+Periodic baseline (reboot required) with hotpatch months (no reboot) between, for example:
 - January: Baseline CU (reboot)
-- February: Hotpatch (no reboot)
-- March: Hotpatch (no reboot)
+- February, March: Hotpatch (no reboot)
 - April: Baseline CU (reboot)
 
-Requirements: Azure Arc enrollment + Hotpatch subscription ($1.50/core/month for non-Azure Edition). Azure Edition on Azure: included at no extra cost.
+The calendar can add baselines: the 2026 Windows Server 2025 calendar had baselines in January, April, June, July, September and October. Plan from the published hotpatch release notes, not a fixed quarterly count.
+
+Requirements (Standard/Datacenter): Azure Arc-connected machine, build 26100.1742+, virtualization-based security running. Arc-enabled Hotpatch is available at no extra cost. Azure Edition needs no Arc.
 
 ---
 
@@ -196,7 +199,7 @@ Requirements: Azure Arc enrollment + Hotpatch subscription ($1.50/core/month for
 
 ### When to Use Server Core
 
-Advantages: ~40% smaller attack surface, fewer patches, smaller disk/memory footprint.
+Advantages: smaller attack surface, fewer patches, smaller disk/memory footprint.
 
 Roles well-suited for Server Core: AD DS, AD LDS, DNS, DHCP, File Server, Hyper-V, IIS, WSUS, Failover Clustering.
 
@@ -287,7 +290,7 @@ wbadmin enable backup -addtarget:\\NAS01\Backups -schedule:02:00 -include:C: -qu
 wbadmin start systemstatebackup -backuptarget:E: -quiet
 
 # Authoritative restore:
-# 1. Boot to DSRM (F8)
+# 1. Boot to DSRM (bcdedit /set safeboot dsrepair, then reboot)
 # 2. wbadmin start systemstaterecovery -version:<version>
 # 3. ntdsutil "authoritative restore" "restore subtree <DN>"
 # 4. Reboot
@@ -319,7 +322,7 @@ Follow the 3-2-1 rule: 3 copies, 2 media types, 1 offsite. Test restores monthly
 | Self-healing | chkdsk (offline) | Online, automatic |
 | Hyper-V VHDX | Either | Preferred (block cloning) |
 | S2D volumes | Either | Recommended |
-| Max file size | 256 TB | 35 PB |
+| Max file/volume size | 8 PB (2019+); 256 TB earlier | 35 PB |
 
 ### Allocation Unit Sizes
 
@@ -344,7 +347,7 @@ Get-Disk | Select-Object Number, PartitionStyle, AlignmentInBytes
 
 ### NIC Teaming vs SET
 
-- Use LBFO for non-Hyper-V servers requiring NIC redundancy
+- Use LBFO only on non-Hyper-V servers requiring NIC redundancy (Server 2022+ Hyper-V switches require SET)
 - Use SET for Hyper-V hosts, especially with RDMA NICs
 - Never team RDMA NICs with LBFO -- use SET instead
 
@@ -358,7 +361,7 @@ Get-SmbServerConfiguration | Select-Object EnableSMB1Protocol
 # Enable encryption for sensitive shares
 Set-SmbShare -Name 'SecureData' -EncryptData $true
 
-# Enable SMB signing (required by default in 2022+)
+# Require SMB signing (Server 2025 requires it outbound by default; DCs require it inbound)
 Set-SmbServerConfiguration -RequireSecuritySignature $true
 ```
 

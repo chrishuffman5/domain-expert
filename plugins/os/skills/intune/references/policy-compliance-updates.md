@@ -7,7 +7,7 @@
 - Devices with no compliance policy are treated as Compliant by default. Change this when compliance gates access.
 - Status validity period: default 30 days, range 1-120.
 - Evaluation follows device check-in and policy refresh.
-- Custom compliance with discovery scripts covers Windows, macOS, and Linux (Ubuntu Desktop 24.04/26.04 LTS, RHEL 9/10). On Windows the discovery script runs through the IME, so it follows IME timing.
+- Custom compliance with discovery scripts covers Windows, macOS, and Linux (Ubuntu Desktop 24.04/26.04 LTS, RHEL 9/10). On Windows the discovery script runs through the IME, so it follows IME timing unless you set its evaluation interval (15 minutes to 8 hours, from 2611).
 
 ## Noncompliance actions
 

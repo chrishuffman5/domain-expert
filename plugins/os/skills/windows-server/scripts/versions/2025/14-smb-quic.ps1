@@ -35,7 +35,7 @@ if ($mappings) {
     $mappings | Select-Object Name, Subject, Thumbprint, StoreName, DisplayName | Format-Table -AutoSize
 } else {
     Write-Warning "No SMB over QUIC certificate mappings found."
-    Write-Host "Configure: New-SmbServerCertificateMapping -Name 'QuicCert' -Thumbprint '<thumb>' -StoreName 'My' -Subject '<FQDN>'"
+    Write-Host "Configure: New-SmbServerCertificateMapping -Name '<server FQDN>' -Thumbprint '<thumb>' -StoreName 'My'"
 }
 
 Write-Host "--- Section 3: Firewall Rules (UDP 443) ---"

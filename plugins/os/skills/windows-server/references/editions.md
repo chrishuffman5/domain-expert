@@ -10,9 +10,9 @@
 | Datacenter: Azure Edition | No | No | Yes | Yes |
 | Hyper-V Server (free) | Yes | Yes | Discontinued | Discontinued |
 
-- **Hyper-V Server** (free standalone hypervisor): 2016 and 2019 only. Users needing a free hypervisor are directed to Azure Stack HCI.
+- **Hyper-V Server** (free standalone hypervisor): 2016 and 2019 only. Azure Local is Microsoft's current hypervisor platform offering (subscription, not free).
 - **Essentials 2022/2025**: OEM-only; not available through volume licensing.
-- **Datacenter: Azure Edition**: Azure or Azure Stack HCI only -- not for on-premises bare metal.
+- **Datacenter: Azure Edition**: Azure or Azure Local only -- not for general bare-metal installs.
 
 ---
 
@@ -23,12 +23,12 @@
 | Hyper-V VM rights | 2 VMs | Unlimited | Unlimited |
 | Storage Spaces Direct | No | Yes | Yes |
 | Host Guardian Hyper-V Support | No | Yes | Yes |
-| Storage Replica | Limited (1 partnership, 2 TB) | Unlimited | Unlimited |
+| Storage Replica | 2019+: 1 partnership, 1 resource group, one volume up to 2 TB (2016: none) | Unlimited | Unlimited |
 | Network Controller (SDN) | No | Yes | Yes |
 | SMB over QUIC (2022) | No | No | Yes |
 | SMB over QUIC (2025) | Yes | Yes | Yes |
 | Hotpatch (2022) | No | No | Yes |
-| Hotpatch (2025) | Arc + subscription | Arc + subscription | Built-in |
+| Hotpatch (2025) | Arc-connected, no extra cost | Arc-connected, no extra cost | Built-in |
 | GPU Partitioning (2025) | Standalone only | Full (clustered) | Full |
 
 ### SMB over QUIC Availability
@@ -38,9 +38,9 @@
 
 ### Hotpatch Availability
 
-- 2022: Azure Edition only (on Azure)
-- 2025 Standard/Datacenter: Requires Azure Arc + $1.50/core/month subscription
-- 2025 Azure Edition: Built-in, no Arc needed
+- 2022: Azure Edition only (Azure or Azure Local)
+- 2025 Standard/Datacenter: Azure Arc-connected machines, at no extra cost. Needs build 26100.1742+ and virtualization-based security running
+- 2025 Azure Edition: built-in, no Arc needed
 
 ---
 
@@ -89,7 +89,9 @@
 | Standard VM rights | 2 VMs per license |
 | Datacenter VM rights | Unlimited VMs |
 
-Standard edition: purchase additional licenses for more VMs (each full license = 2 more VMs). Datacenter break-even: ~6-8 VMs (Datacenter costs ~3-4x Standard).
+Standard edition: purchase additional licenses for more VMs (each full license = 2 more VMs).
+
+US list price per 16 cores (checked 2026-12): Standard $1,176, Datacenter $6,771 (about 5.8x). At list price, stacking Standard licenses passes Datacenter at about 11-12 VMs per 16-core host (six Standard licenses, 12 VMs, cost more). Recalculate with the customer's actual agreement price.
 
 ### CAL Requirements
 
@@ -102,7 +104,13 @@ Standard edition: purchase additional licenses for more VMs (each full license =
 
 ### PAYG Licensing (2025)
 
-New in 2025: ~$33.58/core/month via Azure Arc. CALs waived (RDS CALs still required). Requires Azure Arc + Azure subscription.
+New in 2025: $33.58 per physical core per month ($0.046 per hour), same rate for Standard and Datacenter, billed through Azure Arc with a 7-day trial. Windows Server CALs are not needed (RDS CALs still are). Requires Azure Arc (agent 1.47+) and an Azure subscription; AVMA is not supported.
+
+---
+
+## Windows Server 2016 End of Support
+
+Extended support ends 2027-01-12. Extended Security Updates (Standard and Datacenter) then run up to three years: Year 1 to 2028-01-11, Year 2 to 2029-01-09, Year 3 to 2030-01-08. Routes and prerequisites are in `versions/2016.md`.
 
 ---
 
@@ -112,11 +120,13 @@ New in 2025: ~$33.58/core/month via Azure Arc. CALs waived (RDS CALs still requi
 
 | From | To 2019 | To 2022 | To 2025 |
 |---|---|---|---|
+| 2012 R2 | Yes | No | Yes |
 | 2016 | Yes | Yes | Yes |
 | 2019 | -- | Yes | Yes |
 | 2022 | -- | -- | Yes |
 
 - 2025 target: up to 4 versions back (2012 R2+)
+- 2022 and earlier targets: up to 2 versions back
 - Cluster OS Rolling Upgrade: 1 version at a time only
 
 ### Edition Conversion
@@ -149,7 +159,7 @@ DISM /online /Set-Edition:ServerDatacenter /ProductKey:XXXXX-XXXXX-XXXXX-XXXXX-X
 | Scenario | Recommended | Reason |
 |---|---|---|
 | Physical server, few or no VMs | Standard | 2 VM rights sufficient |
-| Dense virtualization (3+ VMs) | Datacenter | Unlimited VMs; breaks even ~7-8 VMs |
+| Dense virtualization (about 12+ VMs per 16 cores) | Datacenter | Unlimited VMs; cheaper at list price |
 | Storage Spaces Direct | Datacenter | S2D is Datacenter-only |
 | Shielded VMs / Guarded Fabric | Datacenter | Host Guardian Hyper-V is Datacenter-only |
 | SDN with Network Controller | Datacenter | Network Controller is Datacenter-only |
@@ -168,7 +178,7 @@ DISM /online /Set-Edition:ServerDatacenter /ProductKey:XXXXX-XXXXX-XXXXX-XXXXX-X
 # Method 3: SKU number
 $os = Get-CimInstance Win32_OperatingSystem
 $os.OperatingSystemSKU
-# 7=Standard(full), 8=Datacenter(full), 12=Datacenter(core), 13=Standard(core), 98=Essentials
+# 7=Standard, 13=Standard(core), 8=Datacenter, 12=Datacenter(core), 50=Essentials, 407=Datacenter: Azure Edition
 
 # Method 4: DISM
 DISM /online /Get-CurrentEdition

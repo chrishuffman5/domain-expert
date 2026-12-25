@@ -6,7 +6,7 @@
 #           balance need assessment, timer health, snapshot cleanup
 #           status, and provide actionable recommendations.
 # Version : 1.0.0
-# Targets : SLES 15+ with Btrfs root filesystem
+# Targets : SLES 15 and 16 with Btrfs root filesystem
 # Safety  : Read-only. No modifications to system configuration.
 #
 # Sections:
@@ -29,10 +29,10 @@ section() {
 }
 
 echo "$SEP"
-echo "  Btrfs Maintenance Status - $(hostname) - $(date '+%Y-%m-%d %H:%M:%S')"
+echo "  Btrfs Maintenance Status - $(uname -n) - $(date '+%Y-%m-%d %H:%M:%S')"
 echo "$SEP"
 
-BTRFS_MOUNTS=$(findmnt -t btrfs -n -o TARGET 2>/dev/null | sort -u)
+BTRFS_MOUNTS=$(findmnt -t btrfs -n -o TARGET 2>/dev/null | sort -u || true)
 
 if [[ -z "$BTRFS_MOUNTS" ]]; then
     echo "  [ERROR] No Btrfs filesystems found"
@@ -46,17 +46,19 @@ section "SCRUB HISTORY"
 
 for mp in $BTRFS_MOUNTS; do
     echo "  $mp:"
-    SCRUB=$(btrfs scrub status "$mp" 2>/dev/null)
+    SCRUB=$(btrfs scrub status "$mp" 2>/dev/null || true)
     echo "$SCRUB" | sed 's/^/    /'
 
-    if echo "$SCRUB" | grep -q "not yet run"; then
+    if grep -q "no stats available" <<<"$SCRUB"; then
         echo "  [WARN] Scrub has NEVER been run on $mp"
         RECS+=("Run initial scrub: btrfs scrub start $mp")
-    elif echo "$SCRUB" | grep -qE "error|corrupt"; then
+    elif grep -q "Error summary:" <<<"$SCRUB" && ! grep -q "no errors found" <<<"$SCRUB"; then
         echo "  [ERROR] Last scrub found errors on $mp"
         RECS+=("Investigate scrub errors on $mp: btrfs device stats $mp")
-    else
+    elif grep -q "no errors found" <<<"$SCRUB"; then
         echo "  [OK]   Last scrub completed without errors"
+    else
+        echo "  [WARN] Could not determine scrub result"
     fi
     echo ""
 done
@@ -68,8 +70,8 @@ for mp in $BTRFS_MOUNTS; do
     echo "  $mp:"
 
     # Check if balance is currently running
-    BAL_STATUS=$(btrfs balance status "$mp" 2>/dev/null)
-    if echo "$BAL_STATUS" | grep -q "No balance"; then
+    BAL_STATUS=$(btrfs balance status "$mp" 2>/dev/null || true)
+    if grep -q "No balance" <<<"$BAL_STATUS"; then
         echo "    No balance currently running"
     else
         echo "    Balance in progress:"
@@ -77,10 +79,9 @@ for mp in $BTRFS_MOUNTS; do
     fi
 
     # Check metadata saturation
-    META_USED=$(btrfs filesystem df "$mp" 2>/dev/null \
-        | awk '/^Metadata/ {gsub(/[^0-9.]/,"",$3); print int($3)}')
-    META_TOTAL=$(btrfs filesystem df "$mp" 2>/dev/null \
-        | awk '/^Metadata/ {gsub(/[^0-9.]/,"",$4); print int($4)}')
+    META_LINE=$(btrfs filesystem df -b "$mp" 2>/dev/null | grep '^Metadata' || true)
+    META_TOTAL=$(echo "$META_LINE" | sed -n 's/.*total=\([0-9]*\).*/\1/p')
+    META_USED=$(echo "$META_LINE" | sed -n 's/.*used=\([0-9]*\).*/\1/p')
     if [[ -n "${META_USED:-}" && -n "${META_TOTAL:-}" && "${META_TOTAL:-0}" -gt 0 ]]; then
         PCT=$(( META_USED * 100 / META_TOTAL ))
         echo "    Metadata usage: ${PCT}%"
@@ -92,7 +93,7 @@ for mp in $BTRFS_MOUNTS; do
 
     # Check unallocated space
     UNALLOC=$(btrfs filesystem usage "$mp" 2>/dev/null \
-        | grep "Unallocated:" | head -1 | awk '{print $2}')
+        | awk '/Device unallocated:/ {print $3}' || true)
     if [[ -n "$UNALLOC" ]]; then
         echo "    Unallocated space: $UNALLOC"
     fi
@@ -103,13 +104,14 @@ done
 # ── Maintenance Timers ───────────────────────────────────────────────────────
 section "MAINTENANCE TIMERS"
 
-for timer in btrfsmaintenance-scrub.timer btrfsmaintenance-balance.timer \
-             btrfs-scrub@-.timer snapper-timeline.timer snapper-cleanup.timer; do
-    status=$(systemctl is-active "$timer" 2>/dev/null || echo "not-found")
-    enabled=$(systemctl is-enabled "$timer" 2>/dev/null || echo "not-found")
+for timer in btrfs-scrub.timer btrfs-balance.timer btrfs-trim.timer \
+             snapper-timeline.timer snapper-cleanup.timer; do
+    status=$(systemctl is-active "$timer" 2>/dev/null || true)
+    status=${status:-not-found}
+    enabled=$(systemctl is-enabled "$timer" 2>/dev/null || true)
     if [[ "$status" == "active" ]]; then
         printf "  [OK]   %-42s active  enabled=%s\n" "$timer" "$enabled"
-    elif [[ "$status" == "not-found" ]]; then
+    elif [[ -z "$enabled" || "$enabled" == "not-found" ]]; then
         printf "  [--]   %-42s not installed\n" "$timer"
     else
         printf "  [WARN] %-42s %s  enabled=%s\n" "$timer" "$status" "$enabled"
@@ -131,7 +133,7 @@ fi
 section "SNAPSHOT CLEANUP STATUS"
 
 if command -v snapper &>/dev/null; then
-    SNAP_TOTAL=$(snapper list 2>/dev/null | awk 'NR>2 && NF>1 {c++} END {print c+0}')
+    SNAP_TOTAL=$(snapper list 2>/dev/null | awk 'NR>2 && NF>1 {c++} END {print c+0}' || true)
     echo "  Total snapshots: $SNAP_TOTAL"
 
     if [[ "$SNAP_TOTAL" -gt 100 ]]; then
@@ -156,9 +158,11 @@ section "DEVICE HEALTH SUMMARY"
 
 for mp in $BTRFS_MOUNTS; do
     echo "  $mp:"
-    STATS=$(btrfs device stats "$mp" 2>/dev/null)
+    STATS=$(btrfs device stats "$mp" 2>/dev/null || true)
     NON_ZERO=$(echo "$STATS" | grep -v " 0$" | grep -v "^$" || true)
-    if [[ -n "$NON_ZERO" ]]; then
+    if [[ -z "$STATS" ]]; then
+        echo "  [WARN] Could not read device stats (run as root)"
+    elif [[ -n "$NON_ZERO" ]]; then
         echo "  [ERROR] Non-zero error counters:"
         echo "$NON_ZERO" | sed 's/^/    /'
         RECS+=("Investigate device errors on $mp: check dmesg and hardware logs")

@@ -7,7 +7,7 @@
     boot mode. Also scans for driver compatibility issues and BitLocker
     recovery key backup status.
 .NOTES
-    Version : 10.1.0
+    Version : 10.2.0
     Targets : Windows 10 Enterprise / LTSC
     Safety  : Read-only. No modifications to system configuration.
     Sections:
@@ -92,9 +92,9 @@ $cpuNote = ''
 
 if ($cpuName -match 'Intel') {
     # Intel 8th gen (Coffee Lake) and later
-    if ($cpuName -match 'Core i\d-[89]\d{3}|Core i\d-1[0-9]\d{3}|Core i\d-[2-9][0-9]{4}|Xeon (Gold|Platinum|Silver|Bronze) [23][0-9]{3}') {
+    if ($cpuName -match 'i[3579]-([89]\d{3}|1[0-9]\d{3}|1[0-3]\d{2}G)|Core\(TM\) Ultra|Xeon.*(Gold|Platinum|Silver|Bronze) [23]\d{3}') {
         $cpuPass = $true; $cpuNote = 'Intel 8th gen or later detected (PASS)'
-    } elseif ($cpuName -match 'Core i\d-[0-7]\d{3}') {
+    } elseif ($cpuName -match 'i[3579]-[2-7]\d{3}') {
         $cpuNote = 'Intel 7th gen or earlier detected (FAIL) -- not on Windows 11 supported CPU list'
     } else {
         $cpuNote = 'Intel CPU detected -- verify against aka.ms/CPUlist'
@@ -132,14 +132,15 @@ if (-not $disk) { $disk = Get-CimInstance Win32_LogicalDisk -Filter "DeviceID='$
 $freeGB  = if ($disk.Free) { [Math]::Round($disk.Free / 1GB, 1) } else { [Math]::Round($disk.FreeSpace / 1GB, 1) }
 $totalGB = if ($disk.Used) { [Math]::Round(($disk.Free + $disk.Used) / 1GB, 1) } else { [Math]::Round($disk.Size / 1GB, 1) }
 Write-Host "System Drive: $sysDrive -- $freeGB GB free of $totalGB GB total"
-$diskPass = $freeGB -ge 64
-Write-Host "Disk Space:   $(if($diskPass){'Sufficient (PASS)'}else{'Insufficient (FAIL) -- 64 GB free required for upgrade'})"
-if ($diskPass) { $score++ } else { $issues.Add("Insufficient free disk space: $freeGB GB free. Need at least 64 GB free on $sysDrive") }
+# The Windows 11 requirement is a 64 GB or larger storage device, not 64 GB free
+$diskPass = $totalGB -ge 60   # a 64 GB device reports less than 64 after partitioning
+Write-Host "Disk Size:    $(if($diskPass){'Sufficient (PASS)'}else{'Too small (FAIL) -- 64 GB or larger device required'})"
+if ($diskPass) { $score++ } else { $issues.Add("System drive is $totalGB GB. Windows 11 requires a 64 GB or larger storage device") }
 
 # --- Section 5: Driver Compatibility ---
 Write-Host "`n--- Section 5: Driver Compatibility ---"
 try {
-    $allDrivers   = Get-WmiObject Win32_PnPSignedDriver -EA SilentlyContinue
+    $allDrivers   = Get-CimInstance Win32_PnPSignedDriver -EA SilentlyContinue
     $unsignedList = $allDrivers | Where-Object { $_.IsSigned -eq $false }
     $noVersionList = $allDrivers | Where-Object { -not $_.DriverVersion -and $_.IsSigned -ne $false }
 

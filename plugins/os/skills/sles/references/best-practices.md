@@ -1,14 +1,30 @@
 # SLES Best Practices Reference
 
-Best practices for SUSE Linux Enterprise Server 15 SP5+. Covers hardening, patching workflow, SAP tuning, Live Patching, SP upgrade procedure, firewalld configuration, and crypto policies.
+Best practices for SUSE Linux Enterprise Server 15 SP5 to SP7 and 16. Covers hardening, patching workflow, SAP tuning, Live Patching, upgrade procedures, firewalld configuration, and crypto policies.
 
 ---
 
-## AppArmor Hardening
+## SELinux Hardening (SLES 16)
+
+SLES 16 enforces SELinux (permissive on SLES for SAP) and ships no AppArmor.
+
+```bash
+getenforce
+sestatus
+ausearch -m avc -ts recent                     # Denials
+journalctl -g 'avc: +denied' -b
+semanage fcontext -a -t httpd_sys_content_t "/srv/www2(/.*)?"
+restorecon -Rv /srv/www2
+getsebool -a | grep httpd                      # Available booleans
+```
+
+Fix labels, ports (`semanage port`) or booleans; do not switch to permissive as a fix.
+
+## AppArmor Hardening (SLES 15)
 
 ### Overview
 
-SLES uses AppArmor as its default Mandatory Access Control system. AppArmor profiles are path-based and simpler to write than SELinux Type Enforcement rules.
+SLES 15 uses AppArmor as its default Mandatory Access Control system. AppArmor profiles are path-based and simpler to write than SELinux Type Enforcement rules.
 
 ### Profile Management
 
@@ -41,7 +57,7 @@ grep -i apparmor /var/log/audit/audit.log
 
 ---
 
-## YaST Security Module
+## YaST Security Module (SLES 15)
 
 ```bash
 # Launch YaST security configuration
@@ -59,10 +75,10 @@ yast2 security
 
 ## FIPS Mode
 
-SLES supports FIPS 140-2/140-3 validated cryptographic modules:
+SUSE publishes FIPS 140-2/140-3 validated modules for specific releases; check the certificate status for yours. SLES 16.0 is not yet FIPS 140-3 certified, and on 16 FIPS mode is set with the `fips=1` boot parameter at installation.
 
 ```bash
-# Enable FIPS mode (requires reboot)
+# SLES 15 (package crypto-policies-scripts; requires reboot)
 fips-mode-setup --enable
 
 # Check FIPS status
@@ -79,7 +95,7 @@ cat /proc/sys/crypto/fips_enabled          # 1 = enabled
 
 ## Crypto Policies
 
-SLES 15 SP3+ supports system-wide crypto policies:
+SLES supports system-wide crypto policies:
 
 ```bash
 # View current policy
@@ -90,18 +106,20 @@ update-crypto-policies --set FUTURE
 update-crypto-policies --set FIPS
 ```
 
-| Policy | TLS 1.0/1.1 | SHA-1 Signatures | RSA < 2048 | Use Case |
-|---|---|---|---|---|
-| LEGACY | Allowed | Allowed | Allowed | Legacy application compatibility |
-| DEFAULT | Deprecated (SP5), Disabled (SP6) | Allowed | Allowed | General purpose |
-| FUTURE | Disabled | Disabled | Disabled | Forward-looking security |
-| FIPS | Disabled | Disabled | Disabled | Government/compliance |
+| Policy | Minimum TLS | Minimum RSA | Use case |
+|---|---|---|---|
+| LEGACY | 1.0 | 1024 | Old peers only |
+| DEFAULT | 1.2 | 2048 | General purpose |
+| FUTURE | 1.2 | 3072 | Stricter, may break clients |
+| FIPS | 1.2 | 2048 | With FIPS mode |
+
+Values from the 16.x policy files; on 15 read `/usr/share/crypto-policies/policies/<NAME>.pol`.
 
 ---
 
 ## Firewalld Configuration
 
-SLES 15 uses firewalld (replaced SuSEfirewall2):
+SLES uses firewalld (enabled by default on 16.1):
 
 ```bash
 # Status and zones
@@ -180,80 +198,65 @@ zypper --non-interactive patch --category security 2>&1 | mail -s "Patch Report"
 
 ---
 
-## Live Patching (kGraft)
+## Live Patching
 
-SLES Live Patching allows kernel security patches without reboot:
+Applies kernel security fixes without a reboot. Each live patch is supported for 13 months from the kernel's release.
 
 ```bash
-# Install Live Patching (requires Live Patching extension)
-SUSEConnect --product sle-module-live-patching/15.5/x86_64 --regcode <KEY>
-zypper install kernel-livepatch-tools
+# SLES 15: separate extension with its own registration code
+SUSEConnect -p sle-module-live-patching/15.7/x86_64 -r <KEY>
 
-# Live patch status
-klp status                                 # Show loaded live patches
-klp patches                               # List available patches
+# SLES 16: included in the standard subscription
+zypper install -t pattern kernel_livepatching
 
-# Live patches are applied automatically when packages are installed
-# Verify active patches:
-cat /proc/livepatch_info 2>/dev/null || klp status
+klp status                                 # Ready / not ready
+klp -v patches                             # Loaded and installed live patches
 ```
 
-Live Patching does not replace regular reboots indefinitely. Plan periodic reboot windows (quarterly) to load a fresh kernel. Live patches accumulate and have a finite support window.
+Plan periodic reboots into a current kernel. SP7 also offers userspace live patching (libpulp) for glibc and openssl.
 
 ---
 
-## Service Pack Upgrade Procedure
+## Upgrade Procedures
 
-### Pre-Upgrade Steps
+### Pre-Upgrade
 
 ```bash
-# 1. Take a Snapper snapshot
-snapper create --description "Pre-SP-upgrade" --type single
-
-# 2. Verify current registration
-SUSEConnect --status
-
-# 3. Check for pending patches (apply first)
-zypper patch
+snapper create --description "Pre-upgrade" --type single
+SUSEConnect --status-text
+zypper patch                                # Apply pending patches first
 ```
 
-### Upgrade Procedure
+### Within 15 (service pack)
 
 ```bash
-# 4. Register the new SP products
-SUSEConnect --product SLES/15.6/x86_64
-
-# 5. Migrate all modules to new SP
-SUSEConnect --product sle-module-basesystem/15.6/x86_64
-SUSEConnect --product sle-module-server-applications/15.6/x86_64
-# Repeat for all registered modules
-
-# 6. Refresh and perform distribution upgrade
-zypper refresh
-zypper dup --allow-vendor-change
-
-# 7. Reboot
+zypper install zypper-migration-plugin
+zypper migration                            # Moves base and modules together
 reboot
 ```
 
-### Post-Upgrade Validation
+### 15 to 16
+
+Offline, through the Distribution Migration System. 16.0 accepts SP6 and SP7; 16.1 accepts SP5 to SP7.
 
 ```bash
-# 8. Verify new version
+zypper install suse-migration-sle16-activation
+reboot                                      # Boots the migration system
+```
+
+Read `versions/16.0.md` for what must be converted first (wicked, AppArmor, SysV scripts, removed packages).
+
+### Validation and Rollback
+
+```bash
 cat /etc/os-release
 uname -r
-
-# 9. Check registration
-SUSEConnect --status
-
-# 10. Run health check
+SUSEConnect --status-text
 systemctl --failed
 zypper verify
 ```
 
-### Rollback If Upgrade Fails
-
-Boot from the GRUB snapshot entry created before the upgrade, then run `snapper rollback` to make it the permanent default.
+For a failed service pack upgrade, boot the pre-upgrade snapshot from GRUB and run `snapper rollback`. A rollback restores only the root subvolume, not `/var`; keep a full backup for a major-version upgrade.
 
 ---
 
@@ -261,7 +264,7 @@ Boot from the GRUB snapshot entry created before the upgrade, then run `snapper 
 
 ### Overview
 
-saptune is SUSE's tool for applying SAP-certified performance profiles. It configures kernel parameters, I/O schedulers, hugepages, and other settings.
+saptune is SUSE's tool for applying SAP Note tuning. It sets kernel parameters, I/O scheduler, limits and more. On SLES 16 it replaces `sapconf`.
 
 ### Applying SAP Solutions
 
@@ -283,26 +286,14 @@ saptune note verify 2382421
 
 # Check saptune status
 saptune status
-saptune daemon status
+saptune service status
 
-# Enable at boot
-systemctl enable saptune.service
-saptune daemon start
-
-# Simulate changes before applying
-saptune solution simulate HANA
+# Enable at boot and start (takeover also stops conflicting sapconf/tuned)
+saptune service enablestart
+saptune service takeover
 ```
 
-### Key SAP HANA Parameters Set by saptune
-
-```bash
-vm.swappiness = 10
-vm.dirty_ratio = 10
-kernel.numa_balancing = 0
-net.ipv4.tcp_timestamps = 1
-# Transparent Huge Pages per SAP Note recommendation
-# I/O scheduler: noop/none for SSD, deadline for HDD
-```
+The `daemon` and `simulate` actions of saptune 2.x are removed on SLES 16. To see what a Note changes, run `saptune note verify <NoteID>`; values come from the SAP Notes and change between releases, so do not copy them into sysctl files.
 
 ### Hugepages Configuration
 
@@ -320,7 +311,7 @@ sysctl -w vm.nr_hugepages=2048
 
 ### saptune vs tuned
 
-SLES uses saptune instead of tuned for SAP workloads. Do not run both simultaneously -- they will conflict. saptune reads SAP Notes directly and applies vendor-certified configurations.
+Use saptune for SAP workloads. Do not let `tuned` (installed by default on 16) manage the same host: `saptune service takeover` disables competing tuning services.
 
 ---
 
@@ -365,18 +356,15 @@ auditctl -w /etc/sudoers -p wa -k sudoers_changes
 
 ### Snapper Snapshot Strategy
 
-Recommended retention policy for `/etc/snapper/configs/root`:
+SLES defaults for `/etc/snapper/configs/root` keep timeline snapshots off and bound zypper and installation snapshots:
 
 ```ini
-TIMELINE_CREATE="yes"
-TIMELINE_LIMIT_HOURLY="4"
-TIMELINE_LIMIT_DAILY="7"
-TIMELINE_LIMIT_WEEKLY="4"
-TIMELINE_LIMIT_MONTHLY="6"
-TIMELINE_LIMIT_YEARLY="0"
-NUMBER_LIMIT="50"
-NUMBER_LIMIT_IMPORTANT="10"
+TIMELINE_CREATE="no"
+NUMBER_LIMIT="2-10"
+NUMBER_LIMIT_IMPORTANT="4-10"
 ```
+
+Turn on timeline snapshots only for data volumes that need them.
 
 Plan for 20-40% extra disk space beyond OS data for snapshots.
 
@@ -402,5 +390,5 @@ rsync -avz --delete /.snapshots/42/snapshot/etc /backup/etc/
 3. **Apply tuning profile**: `saptune solution apply HANA` for SAP, or manual sysctl for other workloads
 4. **Monitor Btrfs**: Schedule monthly scrubs, watch metadata saturation
 5. **Manage snapshots**: Configure Snapper retention, run cleanup regularly
-6. **Check qgroup overhead**: Disable qgroups on high-IOPS systems if snapshot size reporting is not needed
-7. **Disable CoW for databases**: Use `chattr +C` or `nodatacow` mount option for VM images and database files
+6. **Check qgroup overhead**: Keep snapshot counts low; Snapper needs qgroups for space-aware cleanup
+7. **Disable CoW for databases**: `/var` is already nodatacow by default; elsewhere use `chattr +C` on an empty directory

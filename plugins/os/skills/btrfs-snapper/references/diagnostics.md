@@ -1,6 +1,6 @@
 # Btrfs/Snapper Diagnostics Reference
 
-Troubleshooting procedures for Btrfs filesystem and Snapper snapshot issues on SLES 15+.
+Troubleshooting procedures for Btrfs filesystem and Snapper snapshot issues on SLES 15 and 16.
 
 ---
 
@@ -32,12 +32,13 @@ Common error patterns:
 | `No space left` but df shows space | Metadata full; run balance |
 | `Transaction aborted` | I/O error; check device stats and dmesg |
 
-### Monitoring Commands
+### Offline Check and Repair
 
 ```bash
-btrfs check --readonly /dev/sda2           # Offline check (read-only safe)
-btrfs rescue zero-log /dev/sda2            # Clear log tree if blocking mount
-btrfs rescue super-recover /dev/sda2       # Try backup superblocks
+btrfs check --readonly /dev/sda2           # Read-only, unmounted filesystem
+# The next two MODIFY the filesystem; back up the device and involve SUSE support first
+btrfs rescue zero-log /dev/sda2            # Discards the log tree
+btrfs rescue super-recover /dev/sda2       # Rewrites bad superblocks from backups
 ```
 
 ---
@@ -114,7 +115,7 @@ btrfs filesystem defragment -r /usr
 
 ```bash
 snapper list | wc -l                      # Total snapshot count
-btrfs qgroup show -reF / | sort -k4 -h   # Largest exclusive-use snapshots
+btrfs qgroup show --sort=excl /           # Largest exclusive usage listed last
 btrfs filesystem usage /                  # Overall space status
 ```
 

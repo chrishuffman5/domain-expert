@@ -26,7 +26,7 @@ From SUSE's end-of-2025 PQC status table:
 | SLES 15 SP6 / SP7, SL Micro 6.0/6.1 | OpenSSL 3 + oqs provider, liboqs | OpenSSL 3 + oqs provider, liboqs, Go 1.24+ | OpenSSL 3 + oqs provider | Go 1.24+, mozilla-nss | Not available (needs OpenSSH 10; "not yet available in SUSE Linux Enterprise products") |
 | SLES 16.0, SL Micro 6.2 | native OpenSSL, GnuTLS, mozilla-nss, libgcrypt, leancrypto | native OpenSSL, GnuTLS, leancrypto, liboqs | native OpenSSL, leancrypto | OpenSSL, GnuTLS, mozilla-nss, Go 1.24+ | Not available per the same statement |
 
-- SLES 15 SP6/SP7 ship OpenSSL 3.1.4, which has no native ML-KEM; PQC in OpenSSL there comes only via the oqs provider (OpenSSL before 3.5 used liboqs through a provider).
+- SLES 15 SP6 ships OpenSSL 3.1.4 and SP7 ships 3.2.3, neither with native ML-KEM; PQC in OpenSSL there comes only via the oqs provider (OpenSSL before 3.5 used liboqs through a provider).
 - SLES 16.0 lists ML-KEM/ML-DSA/SLH-DSA in "openssl" without the oqs provider, consistent with an OpenSSL 3.5-series base [UNVERIFIED exact version].
 - Whether SLES 16.0 enables the hybrid TLS group by default, and whether `crypto-policies` on SLES has a PQ subpolicy, is not stated by SUSE [UNVERIFIED]. Measure it with the verification commands below.
 - FIPS: SUSE notes that FIPS 203/204/205 are available for FIPS 140-3 validation; no SUSE FIPS certificate covering ML-KEM/ML-DSA was found as of 2026-12-04 [UNVERIFIED].
@@ -48,7 +48,7 @@ ssl_ecdh_curve X25519MLKEM768:X25519:prime256v1;
 SSLOpenSSLConfCmd Groups X25519MLKEM768:X25519:prime256v1
 ```
 
-- Always move internet-facing TLS terminators to SLES 16.0 (or front 15 SP7 hosts with a SLES 16 / PQC-capable proxy) for ML-KEM; SP7 OpenSSL 3.1.4 cannot do it natively.
+- Always move internet-facing TLS terminators to SLES 16.0 (or front 15 SP7 hosts with a SLES 16 / PQC-capable proxy) for ML-KEM; SP7 OpenSSL 3.2.3 cannot do it natively.
 - Never run the oqs provider in production on 15 SP6/SP7 for TLS interop without testing; it predates standardized codepoints in some versions [UNVERIFIED] and is not part of any FIPS boundary.
 - Always keep a classical fallback group after the hybrid; SP6/SP7 peers do not offer ML-KEM in OpenSSL.
 - For SSH, keep the OpenSSH default KEX list (which includes `sntrup761x25519-sha512@openssh.com` on OpenSSH 9.x [UNVERIFIED for SUSE builds]) and never pin `curve25519-sha256` alone.

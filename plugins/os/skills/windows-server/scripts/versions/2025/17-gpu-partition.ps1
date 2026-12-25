@@ -28,7 +28,7 @@ try {
             [PSCustomObject]@{
                 Name               = $_.Name
                 ValidPartitions    = $_.ValidPartitionCounts -join ', '
-                CurrentPartitions  = $_.CurrentPartitionCount
+                CurrentPartitions  = $_.PartitionCount
                 TotalVRAM_MB       = [math]::Round($_.TotalVRAM / 1MB)
                 TotalEncode        = $_.TotalEncode
                 TotalDecode        = $_.TotalDecode
@@ -49,7 +49,7 @@ Write-Host "--- Section 2: GPU Partition Configuration ---"
 $gpus | ForEach-Object {
     Write-Host "GPU: $($_.Name)"
     Write-Host "  Valid partition counts: $($_.ValidPartitionCounts -join ', ')"
-    Write-Host "  Current partitions: $($_.CurrentPartitionCount)"
+    Write-Host "  Current partitions: $($_.PartitionCount)"
 }
 
 Write-Host "`n--- Section 3: VMs with GPU Assignments ---"

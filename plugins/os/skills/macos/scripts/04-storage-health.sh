@@ -93,7 +93,7 @@ echo ""
 echo "  Local APFS snapshots:"
 SNAPS=$(tmutil listlocalsnapshots / 2>/dev/null || echo "")
 if [[ -n "$SNAPS" ]]; then
-    SNAP_COUNT=$(echo "$SNAPS" | grep -c "com.apple" || echo "0")
+    SNAP_COUNT=$(echo "$SNAPS" | grep -c "com.apple" || true)
     echo "    Count: $SNAP_COUNT"
     echo "$SNAPS" | tail -5 | sed 's/^/    /'
 else

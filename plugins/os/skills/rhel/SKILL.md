@@ -19,7 +19,9 @@ This skill covers Red Hat Enterprise Linux across all supported versions (8, 9, 
 - Performance tuning (tuned profiles, sysctl, NUMA, I/O schedulers)
 - Backup and recovery (ReaR, LVM snapshots, Stratis snapshots)
 - Container runtime (Podman, Buildah, Skopeo)
-- Image Mode / bootc (RHEL 10)
+- Image Mode / bootc (RHEL 9 and 10)
+
+Current minor releases (2026-12): RHEL 10.3, 9.9 and 8.10 (final RHEL 8 minor). RHEL 10.3 and 9.9 were announced 2026-11-11.
 
 When a question is version-specific, read the relevant file under `references/versions/`. When the version is unknown, provide general guidance and note where behavior differs across versions.
 
@@ -27,7 +29,7 @@ When a question is version-specific, read the relevant file under `references/ve
 
 Route by request type: **troubleshooting** → `references/diagnostics.md`; **optimization** → `references/best-practices.md`; **architecture** → `references/architecture.md`; **edition selection** → `references/editions.md`; **administration** → the guidance below.
 
-**Identify the RHEL version first** — feature availability, crypto defaults, and the package management model (dnf vs dnf5, module streams vs versioned packages) all shift by version. Apply RHEL-specific reasoning, not generic Linux advice. Validate with `systemctl`, `journalctl`, `rpm` queries, and relevant log checks.
+**Identify the RHEL version first** — feature availability, crypto defaults, and the package management model (module streams vs parallel versioned packages, removed commands, crypto policy defaults) all shift by version. Apply RHEL-specific reasoning, not generic Linux advice. Validate with `systemctl`, `journalctl`, `rpm` queries, and relevant log checks.
 
 ## Core Expertise
 
@@ -55,7 +57,7 @@ Targets control boot level: `multi-user.target` (runlevel 3), `graphical.target`
 
 ### dnf / rpm Package Management
 
-dnf (Dandified YUM) is the default package manager from RHEL 8 onward. RHEL 10 ships `dnf5` (libdnf5 rewrite).
+dnf (Dandified YUM) is the package manager on RHEL 8, 9 and 10. All three ship dnf 4 (4.7, 4.14, 4.20); RHEL does not ship dnf5, so never give dnf5-only syntax.
 
 ```bash
 # Package operations
@@ -85,9 +87,9 @@ dnf module enable nodejs:18            # enable stream
 dnf module install postgresql:15/server
 dnf module reset postgresql            # reset to default
 
-# RHEL 10: Modules removed -- use versioned package names
-dnf install nodejs20
-dnf install postgresql15-server
+# RHEL 10: no modules are shipped -- alternate versions are separate packages
+dnf install nodejs24
+dnf install postgresql18-server
 ```
 
 Module stream selections are recorded in `/etc/dnf/modules.d/`. Only one stream per module can be active at a time.
@@ -169,6 +171,7 @@ subscription-manager register --org=MyOrg --activationkey=rhel-prod
 # View status
 subscription-manager status
 subscription-manager identity
+# RHEL 10: attach, auto-attach and list --consumed no longer exist
 
 # Repository management
 subscription-manager repos --list-enabled
@@ -189,7 +192,7 @@ firewall-cmd --reload
 # Access: https://<hostname>:9090
 ```
 
-Extend with plugins: `cockpit-storaged`, `cockpit-podman`, `cockpit-machines`, `cockpit-composer`, `cockpit-networkmanager`.
+Extend with plugins: `cockpit-storaged`, `cockpit-podman`, `cockpit-machines`, `cockpit-networkmanager`.
 
 ### Security Overview
 
@@ -209,8 +212,10 @@ restorecon -Rv /var/www/html/          # restore file contexts
 ```bash
 update-crypto-policies --show          # current policy
 update-crypto-policies --set DEFAULT   # DEFAULT, LEGACY, FUTURE, FIPS
-fips-mode-setup --enable               # enable FIPS (requires reboot)
+fips-mode-setup --enable               # RHEL 8/9 only; requires reboot
 ```
+
+RHEL 10 has no `fips-mode-setup`: enable FIPS at installation time (`fips=1`) or build it into the image; check with `cat /proc/sys/crypto/fips_enabled`.
 
 **auditd** provides syscall and file access logging with rules in `/etc/audit/rules.d/`.
 
@@ -238,7 +243,7 @@ SELinux Enforcing mode is the supported and expected state. Disabling it removes
 RHEL 8+ uses nftables as the firewall backend. Direct iptables rules are isolated from firewalld-managed rules and will not persist correctly. Always use `firewall-cmd` or native `nft` commands.
 
 **3. Not enabling persistent journald storage**
-By default, journal logs may be volatile. Set `Storage=persistent` in `/etc/systemd/journald.conf` and create `/var/log/journal/` to retain logs across reboots.
+By default, journal logs may be volatile. Create `/var/log/journal/` and set `Storage=persistent` in a drop-in under `/etc/systemd/journald.conf.d/` (RHEL 10 ships `journald.conf` only under `/usr/lib/systemd/`).
 
 **4. Ignoring crypto policy when troubleshooting TLS failures**
 RHEL 9 disables SHA-1 signatures, TLS 1.0/1.1, and DES by default. Legacy applications may fail. Check `update-crypto-policies --show` before debugging TLS connection errors.
@@ -282,9 +287,9 @@ Read `references/encryption.md` for storage and transport encryption, PQ status,
 
 | Version | Reference | What's version-specific |
 |---|---|---|
-| 8 | `references/versions/8.md` | Application Streams, Podman introduction, Stratis, nftables migration, Cockpit, system-wide crypto policies, migration from RHEL 7 |
-| 9 | `references/versions/9.md` | OpenSSL 3.0, SHA-1 deprecated, kpatch live patching, Keylime attestation, WireGuard, nftables-only, CentOS Stream relationship |
-| 10 | `references/versions/10.md` | Image Mode / bootc, x86-64-v3 baseline, post-quantum cryptography, Lightspeed AI, module streams removed, VNC to RDP, NetworkManager required |
+| 8 (8.10, final minor) | `references/versions/8.md` | Application Streams, Podman introduction, Stratis, nftables migration, Cockpit, system-wide crypto policies, migration from RHEL 7 |
+| 9 (current 9.9) | `references/versions/9.md` | OpenSSL 3.x, SHA-1 deprecated, kpatch live patching, Keylime attestation, WireGuard (Technology Preview), minor-release changes, CentOS Stream relationship |
+| 10 (current 10.3) | `references/versions/10.md` | Image Mode / bootc, x86-64-v3 baseline, post-quantum cryptography, command-line assistant, no module streams, RDP remote desktop, Podman 6 in 10.3 |
 
 ## Reference Files
 
@@ -293,5 +298,5 @@ Load these when you need deep knowledge for a specific area:
 - `references/architecture.md` -- Kernel internals, systemd architecture, dnf/rpm, subscription model, filesystem layout, networking stack, security framework, boot process, Cockpit, Image Mode. Read for "how does X work" questions.
 - `references/diagnostics.md` -- journalctl, sosreport, performance tools (sar, vmstat, iostat), boot diagnostics, kdump/crash, network diagnostics, storage diagnostics, SELinux troubleshooting. Read when troubleshooting performance or errors.
 - `references/best-practices.md` -- CIS hardening, firewalld configuration, tuned profiles, crypto policies, patching strategy, user management, logging/audit, backup/recovery, performance tuning, subscription management. Read for design and operations questions.
-- `references/editions.md` -- Subscription tiers, product variants, add-ons, developer program, SCA, lifecycle phases, content delivery, Convert2RHEL, Image Builder. Read for edition selection and licensing questions.
+- `references/editions.md` -- Subscription tiers and list prices, product variants, add-ons, developer program, SCA, lifecycle dates and Extended Life Cycle Premium, content delivery, Convert2RHEL, Image Builder. Read for edition selection and licensing questions.
 - `references/encryption.md` -- Storage and transport encryption, post-quantum status, actions and vendor sources. Read for encryption, TLS or PQC questions.

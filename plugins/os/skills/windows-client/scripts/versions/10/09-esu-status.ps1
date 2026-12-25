@@ -1,164 +1,90 @@
 <#
 .SYNOPSIS
-    Windows 10 - ESU Enrollment and Coverage Status
+    Windows 10 - ESU and end-of-support status
 .DESCRIPTION
-    Checks ESU enrollment status, validates ESU license key activation,
-    determines ESU eligibility by edition, calculates remaining coverage
-    time, and identifies the active update source (WSUS, WU, or Intune).
+    Reports edition and build, the end-of-support date that applies, ESU
+    prerequisite updates, ESU MAK activation state, and the update source.
+    Consumer ESU enrollment is not read here; check Settings > Update &
+    Security > Windows Update.
 .NOTES
-    Version : 10.1.0
-    Targets : Windows 10 Enterprise / LTSC
+    Version : 10.2.0
+    Targets : Windows 10 22H2 and LTSC
     Safety  : Read-only. No modifications to system configuration.
-    Sections:
-        1. Edition and EOL Eligibility
-        2. ESU Key and Activation Status
-        3. Azure Arc ESU Enrollment
-        4. Intune ESU Policy Status
-        5. Update Source Detection
-        6. Remaining Coverage Summary
+    Data    : dates verified 2026-12-25
 #>
 #Requires -RunAsAdministrator
 Set-StrictMode -Version Latest
 $ErrorActionPreference = 'Continue'
 $sep = '=' * 70
-Write-Host "`n$sep`n ESU Enrollment and Coverage Status`n$sep"
+Write-Host "`n$sep`n ESU and End-of-Support Status`n$sep"
 
-# --- Section 1: Edition and EOL Eligibility ---
-Write-Host "`n--- Section 1: Edition and EOL Eligibility ---"
-$osInfo = Get-CimInstance Win32_OperatingSystem
-$buildStr = (Get-ItemProperty 'HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion').CurrentBuild
-$ubr     = (Get-ItemProperty 'HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion').UBR
-$edition = (Get-ItemProperty 'HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion').EditionID
-$displayVersion = (Get-ItemProperty 'HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion' -EA SilentlyContinue).DisplayVersion
-
-Write-Host "OS:             $($osInfo.Caption)"
+# --- Section 1: Edition and end of support ---
+Write-Host "`n--- Section 1: Edition and End of Support ---"
+$cv      = Get-ItemProperty 'HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion'
+$build   = [int]$cv.CurrentBuild
+$edition = $cv.EditionID
 Write-Host "Edition ID:     $edition"
-Write-Host "Version:        $displayVersion"
-Write-Host "Build:          $buildStr.$ubr"
+Write-Host "Build:          $build.$($cv.UBR)"
 
-# EOL date lookup by edition and build
-$today = Get-Date
-$eolTable = @{
-    'Enterprise'          = [datetime]'2027-10-14'
-    'Education'           = [datetime]'2027-10-14'
-    'EnterpriseS'         = [datetime]'2027-01-12'   # LTSC 2021
-    'EnterpriseSN'        = [datetime]'2027-01-12'
-    'EnterpriseG'         = [datetime]'2029-01-09'   # LTSC 2019 (17763)
-    'Professional'        = [datetime]'2025-10-14'
-    'Core'                = [datetime]'2025-10-14'
-}
-
-# LTSC 2019 detection by build number
-if ($buildStr -eq '17763') {
-    $eolDate = [datetime]'2029-01-09'
-    Write-Host "LTSC Detection: LTSC 2019 (Build 17763) -- EOL January 9, 2029"
-} elseif ($buildStr -eq '19044' -and $edition -match 'Enterprise') {
-    $eolDate = [datetime]'2027-01-12'
-    Write-Host "LTSC Detection: LTSC 2021 (Build 19044) -- EOL January 12, 2027"
+$isLtsc = $edition -match 'EnterpriseS'   # EnterpriseS, EnterpriseSN, IoTEnterpriseS
+if ($isLtsc -and $build -eq 17763) {
+    $eol = [datetime]'2029-01-09'; $channel = 'LTSC 2019'
+} elseif ($isLtsc -and $build -eq 19044) {
+    $channel = 'LTSC 2021'
+    $eol = if ($edition -like 'IoT*') { [datetime]'2032-01-13' } else { [datetime]'2027-01-12' }
+} elseif ($build -ge 10240 -and $build -le 19045 -and -not $isLtsc) {
+    $eol = [datetime]'2025-10-14'; $channel = 'General Availability (all editions)'
 } else {
-    $eolDate = $eolTable[$edition]
-    if (-not $eolDate) { $eolDate = [datetime]'2025-10-14' }
-    Write-Host "EOL Date:       $($eolDate.ToString('MMMM d, yyyy'))"
+    $eol = $null; $channel = 'Not covered by this script'
+}
+Write-Host "Channel:        $channel"
+if ($eol) {
+    $days = ($eol - (Get-Date)).Days
+    Write-Host "End of support: $($eol.ToString('yyyy-MM-dd')) ($days days from today)"
+}
+if ($channel -like 'General*') {
+    Write-Host "Security updates after end of support require ESU."
+    Write-Host "Consumer ESU ends 2027-10-12. Commercial ESU: up to three years, bought per year."
 }
 
-$daysToEol = ($eolDate - $today).Days
-$esuEligible = $edition -match 'Enterprise|Education|EnterpriseS'
-
-Write-Host "Days to EOL:    $daysToEol"
-Write-Host "ESU Eligible Edition: $(if($esuEligible){'Yes'}else{'No -- ESU requires Enterprise, Education, or LTSC'})"
-
-if ($daysToEol -gt 0 -and $today -lt $eolDate) {
-    Write-Host "Coverage Status: IN SUPPORT -- Standard updates still applicable"
-} else {
-    Write-Host "Coverage Status: PAST EOL -- ESU enrollment required for security updates"
-}
-
-# --- Section 2: ESU Key and Activation Status ---
-Write-Host "`n--- Section 2: ESU Key and Activation Status ---"
-try {
-    $slmgrOutput = & cscript.exe //Nologo "$env:windir\system32\slmgr.vbs" /dlv 2>&1
-    $licenseStatus = $slmgrOutput | Select-String 'License Status'
-    $partialKey    = $slmgrOutput | Select-String 'Partial Product Key'
-    $description   = $slmgrOutput | Select-String 'Description'
-
-    Write-Host "License Status: $($licenseStatus -replace '.*:\s*','')"
-    Write-Host "Partial Key:    $($partialKey -replace '.*:\s*','')"
-
-    # Detect ESU key by description string
-    $isEsuKey = ($description -join '') -match 'Extended Security'
-    Write-Host "ESU Key Detected: $(if($isEsuKey){'Yes'}else{'No -- standard Windows license key active'})"
-} catch {
-    Write-Warning "Could not query Software Licensing Manager: $_"
-}
-
-# --- Section 3: Azure Arc ESU Enrollment ---
-Write-Host "`n--- Section 3: Azure Arc ESU Enrollment ---"
-$arcAgent = 'C:\Program Files\AzureConnectedMachineAgent\azcmagent.exe'
-if (Test-Path $arcAgent) {
-    try {
-        $arcStatus = & $arcAgent show 2>&1
-        $arcConnected = ($arcStatus | Select-String 'status.*Connected') -ne $null
-        Write-Host "Arc Agent:      Installed"
-        Write-Host "Arc Connected:  $(if($arcConnected){'Yes -- ESU eligible at no additional cost (Year 1)'}else{'Not connected'})"
-        $arcStatus | Select-String 'subscriptionId|resourceGroup|location|status' |
-            ForEach-Object { Write-Host "  $_" }
-    } catch {
-        Write-Warning "Arc agent present but query failed: $_"
+# --- Section 2: ESU prerequisites ---
+Write-Host "`n--- Section 2: ESU Prerequisite Updates ---"
+if ($build -eq 19045) {
+    foreach ($kb in 'KB5066791', 'KB5072653') {
+        $hit = Get-HotFix -Id $kb -ErrorAction SilentlyContinue
+        Write-Host "$kb : $(if ($hit) { 'installed' } else { 'not listed (KB5066791 may be superseded by a later update)' })"
     }
 } else {
-    Write-Host "Arc Agent:      Not installed"
+    Write-Host "ESU applies to 22H2 (build 19045) only."
 }
 
-# --- Section 4: Intune ESU Policy Status ---
-Write-Host "`n--- Section 4: Intune ESU Policy Status ---"
-$intuneKey = 'HKLM:\SOFTWARE\Microsoft\PolicyManager\current\device\WindowsUpdateForBusiness'
-if (Test-Path $intuneKey) {
-    $intuneProps = Get-ItemProperty $intuneKey -EA SilentlyContinue
-    $esuEnabled  = $intuneProps.ESUEnabled
-    $esuStatus   = $intuneProps.ESUActivationStatus
-    Write-Host "Intune ESU Enabled:           $(if($esuEnabled -eq 1){'Yes'}elseif($null -eq $esuEnabled){'Not configured'}else{'No'})"
-    Write-Host "Intune ESU Activation Status: $(if($esuStatus){"$esuStatus"}else{'Not reported'})"
-} else {
-    Write-Host "Intune WUfB policy key not present -- device may not be Intune-managed"
+# --- Section 3: ESU MAK activation ---
+Write-Host "`n--- Section 3: Commercial ESU Activation ---"
+$esuIds = @{
+    'f520e45e-7413-4a34-a497-d2765967d094' = 'Year 1'
+    '1043add5-23b1-4afb-9a0f-64343c8f3f8d' = 'Year 2'
+    '83d49986-add3-41d7-ba33-87c7bfb5c0fb' = 'Year 3'
 }
-
-# --- Section 5: Update Source Detection ---
-Write-Host "`n--- Section 5: Update Source Detection ---"
-$wuKey = 'HKLM:\SOFTWARE\Policies\Microsoft\Windows\WindowsUpdate'
-$wuAu  = 'HKLM:\SOFTWARE\Policies\Microsoft\Windows\WindowsUpdate\AU'
-
-if (Test-Path $wuKey) {
-    $wuServer     = (Get-ItemProperty $wuKey -EA SilentlyContinue).WUServer
-    $wuStatusSrv  = (Get-ItemProperty $wuKey -EA SilentlyContinue).WUStatusServer
-    $useWuServer  = (Get-ItemProperty $wuAu  -EA SilentlyContinue).UseWUServer
-
-    if ($useWuServer -eq 1 -and $wuServer) {
-        Write-Host "Update Source:  WSUS"
-        Write-Host "WSUS Server:    $wuServer"
-        Write-Host "Status Server:  $wuStatusSrv"
-    } elseif (Test-Path $intuneKey) {
-        Write-Host "Update Source:  Intune (Windows Update for Business)"
-    } else {
-        Write-Host "Update Source:  Windows Update (Microsoft CDN)"
+$products = Get-CimInstance -ClassName SoftwareLicensingProduct -ErrorAction SilentlyContinue |
+    Where-Object { $esuIds.ContainsKey([string]$_.ID) }
+if ($products) {
+    foreach ($p in $products) {
+        $state = if ($p.LicenseStatus -eq 1) { 'Licensed' } else { "Not licensed (status $($p.LicenseStatus))" }
+        Write-Host "ESU $($esuIds[[string]$p.ID]) : $state"
     }
 } else {
-    Write-Host "Update Source:  Windows Update (no WSUS policy found)"
+    Write-Host "No ESU MAK license found (consumer and Azure/Windows 365 entitlements do not appear here)."
 }
 
-# --- Section 6: Remaining Coverage Summary ---
-Write-Host "`n--- Section 6: Remaining Coverage Summary ---"
-$esuMaxEnd = $eolDate.AddYears(3)
-$remainingEsuDays = ($esuMaxEnd - $today).Days
-
-Write-Host "Standard EOL Date:      $($eolDate.ToString('MMMM d, yyyy'))"
-Write-Host "ESU Max Coverage End:   $($esuMaxEnd.ToString('MMMM d, yyyy')) (3-year ESU maximum)"
-Write-Host "Days of ESU Coverage Remaining (if enrolled through max): $([Math]::Max(0, $remainingEsuDays))"
-
-if ($today -ge $eolDate -and $today -le $esuMaxEnd) {
-    $esuYear = [Math]::Ceiling(($today - $eolDate).Days / 365.25)
-    Write-Host "Current ESU Year:       Year $esuYear of 3"
-} elseif ($today -gt $esuMaxEnd) {
-    Write-Host "Current ESU Year:       PAST maximum ESU coverage -- no further updates available"
+# --- Section 4: Update source ---
+Write-Host "`n--- Section 4: Update Source ---"
+$wu = Get-ItemProperty 'HKLM:\SOFTWARE\Policies\Microsoft\Windows\WindowsUpdate' -ErrorAction SilentlyContinue
+$au = Get-ItemProperty 'HKLM:\SOFTWARE\Policies\Microsoft\Windows\WindowsUpdate\AU' -ErrorAction SilentlyContinue
+if ($au -and $au.PSObject.Properties['UseWUServer'] -and $au.UseWUServer -eq 1 -and
+    $wu -and $wu.PSObject.Properties['WUServer']) {
+    Write-Host "Update Source:  WSUS ($($wu.WUServer))"
+} else {
+    Write-Host "Update Source:  Windows Update (directly or policy-managed)"
 }
 
 Write-Host "`n$sep`n ESU Status Assessment Complete`n$sep"

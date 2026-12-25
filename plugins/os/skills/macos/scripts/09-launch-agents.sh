@@ -76,7 +76,7 @@ for dir_label_pair in \
     LABEL="${dir_label_pair##*|}"
     TOTAL=$(count_plists "$DIR")
     if [[ -d "$DIR" ]]; then
-        NON_APPLE=$(find "$DIR" -name "*.plist" 2>/dev/null | xargs -I{} basename {} .plist | grep -cv "^com\.apple\." || echo "0")
+        NON_APPLE=$(find "$DIR" -name "*.plist" 2>/dev/null | xargs -I{} basename {} .plist | grep -cv "^com\.apple\." || true)
     else
         NON_APPLE=0
     fi

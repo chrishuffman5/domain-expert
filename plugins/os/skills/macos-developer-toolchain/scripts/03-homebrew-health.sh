@@ -2,7 +2,7 @@
 # ============================================================================
 # macOS Developer Toolchain - Homebrew Health Check
 #
-# Version : 1.0.0
+# Version : 1.1.0
 # Targets : macOS 14+ with Homebrew installed
 # Safety  : Read-only. No modifications to system configuration.
 #
@@ -10,6 +10,7 @@
 #         outdated packages, tap inventory, cask inventory, disk usage
 # ============================================================================
 set -euo pipefail
+export HOMEBREW_NO_AUTO_UPDATE=1
 
 RED='\033[0;31m'; YELLOW='\033[1;33m'; GREEN='\033[0;32m'
 CYAN='\033[0;36m'; NC='\033[0m'; BOLD='\033[1m'
@@ -34,6 +35,7 @@ if [[ "$ARCH" == "arm64" ]]; then
 elif [[ "$ARCH" == "x86_64" ]]; then
   BREW_PREFIX="/usr/local"
   info "Intel Mac -- expected prefix: $BREW_PREFIX"
+  warn "Intel macOS is Homebrew Tier 3; Homebrew stops running on Intel after 2027-09-01"
 else
   BREW_PREFIX=""
   warn "Unknown architecture: $ARCH"
@@ -93,8 +95,8 @@ if echo "$DOCTOR_OUTPUT" | grep -q "Your system is ready to brew"; then
 elif echo "$DOCTOR_OUTPUT" | grep -q "Warning"; then
   WARN_COUNT=$(echo "$DOCTOR_OUTPUT" | grep -c "Warning:" || echo "0")
   warn "brew doctor found $WARN_COUNT warning(s):"
-  echo "$DOCTOR_OUTPUT" | grep -A2 "Warning:" | while read -r line; do
-    [[ -n "$line" ]] && warn "  $line"
+  echo "$DOCTOR_OUTPUT" | { grep -A2 "Warning:" || true; } | while read -r line; do
+    if [[ -n "$line" ]]; then warn "  $line"; fi
   done
 else
   warn "brew doctor output unclear -- review manually"
@@ -105,7 +107,7 @@ fi
 header "OUTDATED PACKAGES"
 
 info "Checking for outdated formulae (requires network)..."
-OUTDATED=$("$BREW_BIN" outdated 2>/dev/null || echo "")
+OUTDATED=$("$BREW_BIN" outdated --formula 2>/dev/null || echo "")
 
 if [[ -z "$OUTDATED" ]]; then
   pass "All installed formulae are up to date"
@@ -134,6 +136,7 @@ if [[ -z "$TAPS" ]]; then
 else
   TAP_COUNT=$(echo "$TAPS" | wc -l | tr -d ' ')
   info "Configured taps ($TAP_COUNT):"
+  info "Third-party taps must be trusted with brew trust (Homebrew 6+)"
   echo "$TAPS" | while read -r tap; do
     case "$tap" in
       homebrew/core|homebrew/cask) pass "  $tap (official)" ;;

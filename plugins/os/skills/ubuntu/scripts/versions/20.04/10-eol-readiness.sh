@@ -17,7 +17,8 @@
 #   6. Upgrade Readiness
 #   7. ZFS / zsys Status
 # ============================================================================
-set -euo pipefail
+# No 'set -e': a failing probe must not stop the report.
+set -uo pipefail
 
 SEP="$(printf '=%.0s' {1..70})"
 
@@ -38,21 +39,22 @@ fi
 section "SECTION 2 - Ubuntu Pro / ESM Status"
 if command -v pro &>/dev/null; then
     PRO_STATUS=$(pro status 2>/dev/null || echo "error")
-    if echo "${PRO_STATUS}" | grep -q "attached: yes" 2>/dev/null; then
+    ATTACHED=$(pro status --format json 2>/dev/null | python3 -c 'import sys,json; print(json.load(sys.stdin).get("attached"))' 2>/dev/null)
+    if [[ "${ATTACHED}" == "True" ]]; then
         echo "  [OK]   System is attached to Ubuntu Pro"
-        if echo "${PRO_STATUS}" | grep -q "esm-infra.*enabled"; then
+        if grep -q "esm-infra.*enabled" <<<"${PRO_STATUS}"; then
             echo "  [OK]   ESM Infrastructure enabled"
         else
             echo "  [WARN] ESM Infrastructure not enabled -- run: pro enable esm-infra"
         fi
-        if echo "${PRO_STATUS}" | grep -q "esm-apps.*enabled"; then
+        if grep -q "esm-apps.*enabled" <<<"${PRO_STATUS}"; then
             echo "  [OK]   ESM Apps enabled"
         else
             echo "  [WARN] ESM Apps not enabled -- run: pro enable esm-apps"
         fi
     else
         echo "  [CRIT] System is NOT attached to Ubuntu Pro"
-        echo "         Ubuntu 20.04 standard support ended April 2025"
+        echo "         Ubuntu 20.04 standard support ended May 2025"
         echo "         No security updates without ESM enrollment"
         echo "  Action: Visit https://ubuntu.com/pro for a token"
         echo "  Action: Run: pro attach <token>"
@@ -72,9 +74,9 @@ fi
 section "SECTION 3 - Kernel Version & HWE Status"
 CURRENT_KERNEL=$(uname -r)
 echo "  Running kernel: ${CURRENT_KERNEL}"
-if echo "${CURRENT_KERNEL}" | grep -q "^5\.15\|generic-hwe"; then
+if grep -q "^5\.15" <<<"${CURRENT_KERNEL}"; then
     echo "  [OK]   Using HWE kernel (Hardware Enablement Stack)"
-elif echo "${CURRENT_KERNEL}" | grep -q "^5\.4"; then
+elif grep -q "^5\.4" <<<"${CURRENT_KERNEL}"; then
     echo "  [INFO] Using GA kernel 5.4"
     echo "  Consider HWE for newer hardware: apt install linux-generic-hwe-20.04"
 fi
@@ -111,9 +113,9 @@ else
 fi
 
 section "SECTION 6 - Upgrade Readiness Check"
-if ! dpkg -l update-manager-core &>/dev/null; then
-    echo "  [WARN] update-manager-core not installed"
-    echo "  Install: apt install update-manager-core"
+if ! command -v do-release-upgrade &>/dev/null; then
+    echo "  [WARN] do-release-upgrade not available"
+    echo "  Install: apt install ubuntu-release-upgrader-core"
 fi
 
 ROOT_FREE=$(df -BG / | tail -1 | awk '{print $4}' | tr -d 'G')
@@ -129,18 +131,18 @@ echo "  Recommended upgrade path:"
 echo "    1. Enroll in Ubuntu Pro: pro attach <token>"
 echo "    2. Enable ESM: pro enable esm-infra && pro enable esm-apps"
 echo "    3. Upgrade to 22.04: do-release-upgrade"
-echo "    4. Then optionally upgrade to 24.04: do-release-upgrade"
+echo "    4. Then upgrade to 24.04: do-release-upgrade (22.04 standard support ends May 2027)"
 
 section "SECTION 7 - ZFS / zsys Status (20.04 Feature)"
-if df -T / 2>/dev/null | grep -q zfs; then
+if grep -q zfs <<<"$(df -T / 2>/dev/null)"; then
     echo "  [INFO] System uses ZFS root filesystem"
     echo "  ZFS pool status:"
     zpool status 2>/dev/null | grep -E "(pool:|state:|status:)" | sed 's/^/    /'
 
     if command -v zsysctl &>/dev/null; then
-        echo "  zsys states:"
-        zsysctl state list 2>/dev/null | head -10 || echo "    Unable to list zsys states"
-        echo "  [NOTE] zsys is deprecated. Not available on 22.04+"
+        echo "  zsys:"
+        zsysctl show 2>/dev/null | head -20 || echo "    Unable to query zsys"
+        echo "  [NOTE] Do not depend on zsys after upgrading (gone in 26.04)"
     fi
 
     SNAP_COUNT=$(zfs list -t snapshot 2>/dev/null | wc -l)

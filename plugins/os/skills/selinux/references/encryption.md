@@ -7,7 +7,7 @@ Read this for: how SELinux interacts with encrypted storage, TLS/SSH key files a
 ## Storage encryption
 
 - SELinux stores no data needing encryption beyond its own policy store (`/etc/selinux/<policy>/`), which holds no secrets. File labels are xattrs on the (possibly LUKS-encrypted) filesystem.
-- Disk encryption is the distro's job (LUKS2 on RHEL, see `rhel`; on SLES 16, where SELinux is now the enforcing default, see `sles`). SELinux confines who can read keyfiles and `/etc/crypttab` targets; it does not protect data at rest.
+- Disk encryption is the distro's job (LUKS2 on RHEL, see `rhel`; on SLES 16, where SELinux is the enforcing default except SLES for SAP, see `sles`). SELinux confines who can read keyfiles and `/etc/crypttab` targets; it does not protect data at rest.
 
 ## Transport encryption
 

@@ -33,7 +33,7 @@ ausearch -m AVC -ts recent
 ausearch -m AVC -ts today
 
 # Specific time range
-ausearch -m AVC -ts "04/08/2026 08:00:00" -te "04/08/2026 18:00:00"
+ausearch -m AVC -ts 12/08/2026 08:00:00 -te 12/08/2026 18:00:00   # date and time are separate arguments
 
 # Filter by process/command
 ausearch -m AVC -c httpd
@@ -61,8 +61,8 @@ ausearch -m AVC -ts recent | audit2allow
 # Generate a policy module from denials
 ausearch -m AVC -ts recent | audit2allow -M myfix
 
-# Generate CIL format (RHEL 9+)
-ausearch -m AVC -ts recent | audit2allow --cil -M myfix
+# Generate CIL (userspace 3.7+, RHEL 10; cannot be combined with -M)
+ausearch -m AVC -ts recent | audit2allow -C > myfix.cil
 ```
 
 ### sealert -- setroubleshoot Analysis
@@ -71,8 +71,7 @@ ausearch -m AVC -ts recent | audit2allow --cil -M myfix
 # Install setroubleshoot
 dnf install setroubleshoot-server
 
-# Enable the daemon
-systemctl enable --now setroubleshootd
+# setroubleshootd is started on demand over D-Bus; nothing to enable
 
 # Analyze the audit log
 sealert -a /var/log/audit/audit.log
@@ -231,7 +230,7 @@ semodule -i mypolicy.cil /usr/share/udica/templates/*.cil
 
 **Diagnosis**:
 ```bash
-ausearch -m AVC -ts "04/08/2026 06:00:00"
+ausearch -m AVC -ts 12/08/2026 06:00:00
 rpm -qa --last | head -20    # Check what was updated
 ```
 
@@ -353,7 +352,7 @@ restorecon -Rvn /path/           # Dry-run restore
 
 # Boolean inspection
 getsebool -a | grep <service>
-semanage boolean -l | awk '$3 != $4'
+semanage boolean -l -C            # Local changes
 
 # Policy inspection
 semodule -lfull                   # All modules with priorities

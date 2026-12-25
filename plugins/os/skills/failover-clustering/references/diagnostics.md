@@ -105,19 +105,23 @@ When reading cluster logs, these prefixes indicate the subsystem generating the 
 
 ## Critical Event IDs
 
-| Event ID | Source | Description | Severity |
-|---|---|---|---|
-| 1069 | FailoverClustering | Cluster resource failed | Error |
-| 1135 | FailoverClustering | Node removed from active cluster membership | Error |
-| 1146 | FailoverClustering | Cluster quorum resource lost | Critical |
-| 1177 | FailoverClustering | Lost communication with cluster node | Warning |
-| 1196 | FailoverClustering | Cluster IP address resource failed | Error |
-| 1222 | FailoverClustering | Failed to create Kerberos principal for cluster name | Error |
-| 1254 | FailoverClustering | CSV node is in redirected I/O mode | Warning |
-| 1561 | FailoverClustering | S2D disk ineligible | Warning |
-| 5120 | FailoverClustering | CSV is unavailable (device error) | Critical |
-| 5142 | FailoverClustering | CSV blocked due to transient error | Warning |
-| 5145 | FailoverClustering | CSV file system check required | Warning |
+| Event ID | Meaning | Severity |
+|---|---|---|
+| 1069 | A resource in a clustered role failed | Error |
+| 1135 | Node removed from active cluster membership | Critical |
+| 1146 | Resource Hosting Subsystem (RHS) terminated and will restart | Critical |
+| 1177 | Cluster service shutting down because quorum was lost | Critical |
+| 1196 | Network name DNS registration failed | Error |
+| 1205 | Clustered role not fully brought online or offline | Error |
+| 1254 | Role exceeded its failover threshold and remains failed | Error |
+| 1561 | Node lacks the latest cluster configuration; service failed to start | Error |
+| 1564 | File share witness failed to arbitrate for the share | Error |
+| 1672 | Node quarantined after repeated membership losses | Critical |
+| 5120 | CSV paused; I/O queued until a path is restored | Warning |
+| 5121 | CSV no longer directly accessible; I/O redirected over the network | Informational |
+| 5142 | CSV no longer accessible from this node | Error |
+
+Source: https://learn.microsoft.com/en-us/previous-versions/troubleshoot/windows-server/failover-clustering-system-log-events
 
 ---
 
@@ -182,8 +186,7 @@ Split-brain occurs when two partitions of the cluster each believe they are auth
 
 1. Identify which CSVs are in redirected mode:
    ```powershell
-   Get-ClusterSharedVolume | Select-Object Name, State,
-       @{N='Redirected';E={$_.SharedVolumeInfo.RedirectedIOReason}}
+   Get-ClusterSharedVolumeState | Format-List *
    ```
 2. Check storage path health:
    ```powershell
@@ -199,22 +202,8 @@ Split-brain occurs when two partitions of the cluster each believe they are auth
    ```powershell
    Get-SmbMultichannelConnection
    ```
-6. Review the CSV state info for the specific redirection reason:
-   ```powershell
-   Get-ClusterSharedVolume | Select-Object Name, State, StateInfo
-   ```
-7. Common causes: VSS snapshot in progress, BitLocker initialization, storage firmware issue, transient connectivity loss
-
-**Redirected I/O reason codes**:
-| Code | Meaning |
-|---|---|
-| 1 | Not blocked or redirected (direct I/O) |
-| 2 | No disk connectivity |
-| 4 | File system not mounted |
-| 8 | In maintenance mode |
-| 16 | Volume too large for direct I/O |
-| 32 | BitLocker initialization in progress |
-| 64 | Disk timeout |
+6. Read the per-node state and redirection reason from `Get-ClusterSharedVolumeState` (step 1). Two modes exist: file system redirection (per volume, for example during snapshots or when set manually) and block redirection (per block, for example on lost storage connectivity)
+7. Common causes: VSS snapshot in progress, BitLocker operations, storage connectivity loss, ReFS-formatted CSV on a SAN (always redirected)
 
 ### Node Isolation (Cannot Communicate)
 
@@ -248,7 +237,7 @@ Split-brain occurs when two partitions of the cluster each believe they are auth
 
 - All cluster resources immediately go offline (ungraceful stop)
 - Cluster Service stops on all remaining nodes
-- Event ID 1146 is logged: "The cluster quorum resource failed"
+- Event ID 1177 is logged: the Cluster service is shutting down because quorum was lost
 
 ### Forced Quorum Start (Emergency)
 
@@ -270,8 +259,8 @@ Start-ClusterNode -FixQuorum
 
 ### Quorum Investigation Events
 
-- Event ID 1177: "The cluster lost the connection to cluster node"
-- Event ID 1146: "The cluster quorum resource failed"
+- Event ID 1177: Cluster service shutting down because quorum was lost
+- Event ID 1564: file share witness failed to arbitrate
 - Event ID 1135: "Cluster node was removed from the active failover cluster membership"
 - Event ID 1069: "Cluster resource failed" (includes quorum resource failures)
 

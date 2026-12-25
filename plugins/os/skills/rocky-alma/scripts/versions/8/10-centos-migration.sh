@@ -25,9 +25,9 @@ PASS=0
 WARN=0
 FAIL=0
 
-pass()  { echo "[PASS] $*"; ((PASS++));  }
-warn()  { echo "[WARN] $*"; ((WARN++));  }
-fail()  { echo "[FAIL] $*"; ((FAIL++));  }
+pass()  { echo "[PASS] $*"; PASS=$((PASS+1));  }
+warn()  { echo "[WARN] $*"; WARN=$((WARN+1));  }
+fail()  { echo "[FAIL] $*"; FAIL=$((FAIL+1));  }
 info()  { echo "[INFO] $*"; }
 
 echo "=== CentOS Migration Status Check ==="
@@ -58,8 +58,8 @@ fi
 # --- CentOS-signed packages ---
 echo ""
 info "Checking for packages signed with CentOS GPG key..."
-CENTOS_SIGNED=$(rpm -qa --qf '%{NAME}-%{VERSION}-%{RELEASE} %{SIGPGP:pgpsig}\n' 2>/dev/null \
-    | grep -i "Key ID" | grep -i "8483c65d\|483c65d" || true)
+CENTOS_SIGNED=$(rpm -qa --qf '%{NAME}-%{VERSION}-%{RELEASE} %{RSAHEADER:pgpsig} %{SIGPGP:pgpsig}\n' 2>/dev/null \
+    | grep -i "Key ID [0-9a-f]*8483c65d" || true)
 if [ -n "$CENTOS_SIGNED" ]; then
     warn "Packages still signed with CentOS GPG key detected:"
     echo "$CENTOS_SIGNED" | head -20
@@ -87,7 +87,7 @@ for logpath in /var/log/migrate2rocky.log /var/log/almalinux-deploy.log; do
         info "Migration log found: $logpath"
         LAST_LINE=$(tail -1 "$logpath")
         info "Last log entry: $LAST_LINE"
-        if echo "$LAST_LINE" | grep -qi "complete\|success\|done"; then
+        if grep -qi "complete\|success\|done" <<<"$LAST_LINE"; then
             pass "Migration log indicates successful completion"
         else
             warn "Migration log last entry does not confirm success — review $logpath"
@@ -98,7 +98,7 @@ done
 # --- Orphaned packages ---
 echo ""
 info "Checking for orphaned packages not from active repos..."
-ORPHANS=$(dnf list extras 2>/dev/null | grep -v "^Extra" | grep -v "^Loaded" | grep -v "^$" || true)
+ORPHANS=$(dnf -q list extras 2>/dev/null | grep -v "^Extra Packages" || true)
 if [ -n "$ORPHANS" ]; then
     ORPHAN_COUNT=$(echo "$ORPHANS" | wc -l)
     warn "$ORPHAN_COUNT orphaned package(s) not from any active repo:"

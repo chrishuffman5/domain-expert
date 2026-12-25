@@ -27,7 +27,7 @@ When a question is version-specific, note the relevant version differences. When
 
 Route by request type: **troubleshooting** → `references/diagnostics.md`; **architecture** → `references/architecture.md`; **best practices/config** → `references/best-practices.md`; **health check** → the diagnostic scripts; **policy development** → `references/best-practices.md`.
 
-**Identify the RHEL version first** — available tooling shifts by version (CIL output requires RHEL 9+, Quadlet container integration requires RHEL 9.2+). Reason from the source domain, target type, object class, and permissions — not generic Linux security advice. Prefer the least-privilege fix: boolean > fcontext > port > custom module. Validate with `ausearch`, `sealert`, a `restorecon -Rvn` dry run, and `getenforce` confirmation.
+**Identify the distro and version first** — available tooling shifts by version (`audit2allow --cil` needs userspace 3.7+, so RHEL 10 but not RHEL 9). Reason from the source domain, target type, object class, and permissions — not generic Linux security advice. Prefer the least-privilege fix: boolean > fcontext > port > custom module. Validate with `ausearch`, `sealert`, a `restorecon -Rvn` dry run, and `getenforce` confirmation.
 
 ## Core Expertise
 
@@ -37,7 +37,7 @@ SELinux implements MAC as a kernel-level enforcement mechanism layered on top of
 
 SELinux registers with the Linux Security Modules (LSM) framework at boot time. The security server loads the compiled binary policy and evaluates access requests through LSM hooks at key kernel operations: file access, socket operations, process creation, IPC, and mount operations.
 
-The Access Vector Cache (AVC) stores results of recent security decisions for performance. Cache misses generate audit messages. Denials are logged as AVC messages in `/var/log/audit/audit.log`.
+The Access Vector Cache (AVC) stores results of recent security decisions for performance. Denials are logged as AVC messages in `/var/log/audit/audit.log`.
 
 ### Type Enforcement
 
@@ -100,7 +100,7 @@ Booleans are pre-defined on/off switches that enable or disable specific policy 
 ```bash
 getsebool -a | grep httpd              # List booleans for a service
 setsebool -P httpd_can_network_connect on  # Set persistently
-semanage boolean -l | awk '$3 != $4'   # Show changed booleans
+semanage boolean -l -C                  # Locally changed booleans
 ```
 
 Common booleans by service:
@@ -151,6 +151,7 @@ For complex container policies, use `udica` to generate least-privilege SELinux 
 ```bash
 podman inspect mycontainer | udica mypolicy
 semodule -i mypolicy.cil /usr/share/udica/templates/*.cil
+# then run with: --security-opt label=type:mypolicy.process
 ```
 
 ### Custom Policy Modules
@@ -167,7 +168,7 @@ When no boolean, file context, or port label covers the required access:
 
 Module file types: `.te` (type enforcement rules), `.fc` (file contexts), `.if` (interfaces), `.pp` (compiled package).
 
-Module priorities: 100 (base), 200 (contrib), 300 (local), 400 (custom overrides).
+Module priorities (1-999, highest wins): 100 distro policy, 200 packaged add-on modules (RPM macros, e.g. container-selinux), 400 default for `semodule -i`.
 
 ## Troubleshooting Decision Tree
 
@@ -213,47 +214,35 @@ Module priorities: 100 (base), 200 (contrib), 300 (local), 400 (custom overrides
    +-- getenforce --> must show Enforcing
 ```
 
-## Version-Specific Changes
+## Versions (as of 2026-12-25)
 
-| Feature | RHEL 8 | RHEL 9 | RHEL 10 |
+Upstream userspace (`github.com/SELinuxProject/selinux`) is at **3.12.1** (2026-12-14). RHEL ships older releases:
+
+| | RHEL 8 | RHEL 9 | RHEL 10 |
 |---|---|---|---|
-| Policy store location | `/var/lib/selinux/` | Same | Same |
-| udica (container policy) | Introduced (8.1) | Improved | Enhanced auto-labeling |
-| container-selinux MCS | Full MCS isolation default | Improved transitions | Improved rootless confinement |
-| audit2allow CIL output | Not available | `--cil` flag added | CIL-first recommended |
-| setroubleshoot accuracy | Baseline | Improved pattern matching | Further improvements |
-| selinux-policy-doc man pages | Available | Expanded | Expanded |
-| AVC cache performance | Baseline | ~5% overhead reduction | Further optimization |
-| Per-service confinement | Expanded (cockpit, sssd) | keylime, grafana, IPA | More services confined |
-| Policy development tools | audit2allow, sepolicy | CIL tooling | sepolicy generate improved |
-| Confined user improvements | Baseline | staff_u/sysadm_r improved | Further expansion |
-| Audit filtering | Standard | Standard | Granular AVC filters |
+| Current minor | 8.10 | 9.9 | 10.3 |
+| SELinux userspace | 2.9 | 3.6 (from 9.4) | 3.8 at 10.0, 3.11 at 10.3 |
+| selinux-policy | 3.14 series | 38.1 series | 42.1 series |
+| CIL `deny` rules (3.6) | No | Yes, 9.4+ | Yes |
+| `audit2allow -C/--cil` (3.7) | No | No | Yes |
+| `sandbox` Wayland support (3.7) | No | No | Yes |
 
-### RHEL 8 Highlights
+- **RHEL 10:** the file context equivalence is inverted to `/var/run = /run`; write new fcontext rules against `/run`.
+- **RHEL 9 and 10:** `SELINUX=disabled` in the config file is deprecated: hooks still run without a policy. Use the `selinux=0` kernel argument if SELinux must really be off.
+- `udica`, `container-selinux` and `setroubleshoot-server` come from the distro repositories on all three.
+- Upstream 3.8 adds extended permissions in conditional policy, 3.9 `setfiles`/`restorecon` changes to user and role portions, 3.10 a relabeled-file count option in `restorecon` and DNF5 support in `sepolicy`. Do not assume a feature is in RHEL until the shipped version includes it.
 
-- Full MCS isolation for containers became default and well-tested
-- `udica` introduced in RHEL 8.1 for custom container SELinux policies
-- Targeted policy expanded to confine more system services (cockpit, sssd)
-- `semanage` gained `--noheading` and `-C` (customizations only) flags
-- Policy store moved to `/var/lib/selinux/` with `/etc/selinux/` for configuration
+## SELinux Beyond RHEL
 
-### RHEL 9 Highlights
+| Distribution | Default |
+|---|---|
+| Fedora, CentOS Stream, AlmaLinux, Rocky Linux | SELinux enforcing |
+| SLES 16.0/16.1 | SELinux enforcing, replaces AppArmor (SLES for SAP: permissive) |
+| openSUSE Leap 16.x | SELinux on new installs; upgraded 15.6 systems may keep AppArmor |
+| SL Micro | SELinux enforcing |
+| Debian, Ubuntu | AppArmor (use the `apparmor` skill) |
 
-- AVC cache optimized for lower overhead on high-throughput workloads
-- `audit2allow --cil` generates native CIL policy (smaller, cleaner than .te macros)
-- New confined domains: `keylime_t`, `grafana_t`, improved `podman_t`/`container_t`
-- `selinux-policy-doc` package provides per-service man pages (`man httpd_selinux`)
-- Improved `setroubleshoot` with better fix suggestions for container and NFS scenarios
-- Improved `staff_u` and `sysadm_r` configurations for user confinement
-
-### RHEL 10 Highlights
-
-- CIL-first policy approach: `semodule` prefers CIL input, `audit2allow --cil` is recommended
-- Improved `container_t` policy aligned with Podman 5.x model
-- Better automatic label management for container volumes in common scenarios
-- Enhanced `sepolicy` tooling for generating policy scaffolds
-- Granular AVC audit filtering to reduce log noise in high-volume environments
-- Continued expansion of confined domains, reducing the unconfined attack surface
+Policy packages, booleans and types differ per vendor; check them on the host instead of copying RHEL names.
 
 ## Common Pitfalls
 
@@ -270,12 +259,12 @@ This generates allow rules for all denials on the system, potentially creating a
 Relabeling `/home`, `/etc`, or `/var` with container-private labels breaks system services. Use dedicated directories for container bind mounts.
 
 **5. Disabling SELinux after encountering issues**
-Disabling SELinux removes all labels. Re-enabling requires a full filesystem relabel (`touch /.autorelabel && reboot`). Fix the specific issue instead.
+Files created while SELinux is off get no label. Re-enabling requires a full filesystem relabel (`fixfiles -F onboot`, or `touch /.autorelabel && reboot`). Fix the specific issue instead.
 
 ## Official Vendor Sources
 Cite and fetch only these domains for SELinux; anything else needs owner vetting.
 - Vendor: SELinux Project (upstream) / Red Hat (RHEL implementation)
-- Domains: `github.com/SELinuxProject`, `selinuxproject.org`, `docs.redhat.com`, `access.redhat.com`
+- Domains: `github.com/SELinuxProject`, `selinuxproject.org`, `docs.redhat.com`, `access.redhat.com`; for container tooling `github.com/containers` (udica, container-selinux); for SUSE defaults `documentation.suse.com`
 - Key pages: https://docs.redhat.com/en/documentation/red_hat_enterprise_linux/10/html-single/using_selinux/index
 
 ## Post-Quantum Cryptography (PQC)
@@ -344,6 +333,9 @@ setsebool -P BOOLEAN on
 # Policy modules
 ausearch -m AVC -c APP | audit2allow -M myfix
 semodule -i myfix.pp
+# RHEL 10, CIL instead of .pp (--cil cannot be combined with -M)
+ausearch -m AVC -c APP | audit2allow -C > myfix.cil
+semodule -i myfix.cil
 
 # Per-domain permissive
 semanage permissive -a DOMAIN

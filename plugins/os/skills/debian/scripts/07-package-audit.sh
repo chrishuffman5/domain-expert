@@ -21,16 +21,16 @@
 #   9. Package Integrity
 #  10. Unattended-Upgrades Status
 # ============================================================================
-set -euo pipefail
+set -uo pipefail
 
 echo "=== DEBIAN PACKAGE AUDIT ==="
 echo "Date: $(date -u '+%Y-%m-%d %H:%M:%S UTC')"
 echo ""
 
 echo "--- Package Counts ---"
-dpkg --get-selections | grep -c ' install$' | xargs echo "Installed:"
-dpkg --get-selections | grep -c ' hold$' | xargs echo "Held:" || echo "Held: 0"
-dpkg --get-selections | grep -c ' deinstall$' | xargs echo "Deinstall-marked:" || echo "Deinstall-marked: 0"
+echo "Installed: $(dpkg --get-selections | grep -c '[[:space:]]install$' || true)"
+echo "Held: $(dpkg --get-selections | grep -c '[[:space:]]hold$' || true)"
+echo "Deinstall-marked: $(dpkg --get-selections | grep -c '[[:space:]]deinstall$' || true)"
 echo ""
 
 echo "--- Pending Security Updates ---"
@@ -68,15 +68,11 @@ dpkg -l | grep '^rc' | awk '{print $2}' | head -20
 echo ""
 
 echo "--- Orphaned Packages ---"
-if command -v deborphan &>/dev/null; then
-    echo "Library orphans:"
-    deborphan 2>/dev/null | head -20
-    echo ""
-    echo "All orphans:"
-    deborphan --all-packages 2>/dev/null | head -20
-else
-    echo "deborphan not installed (apt-get install deborphan)"
-fi
+echo "Unneeded dependencies (simulated autoremove):"
+apt-get -s autoremove 2>/dev/null | awk '/^Remv/ {print "  " $2}' | sed -n '1,20p'
+echo ""
+echo "Obsolete (in no configured repository; run apt update first):"
+apt list '~o' 2>/dev/null | sed -n '2,21p'
 echo ""
 
 echo "--- APT Pinning (priorities) ---"

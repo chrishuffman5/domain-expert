@@ -34,14 +34,14 @@ info "Analyzing AVC denials from the last ${HOURS} hours..."
 TMPFILE=$(mktemp /tmp/selinux-avc-XXXXXX.log)
 trap 'rm -f "$TMPFILE"' EXIT
 
-TS=$(date -d "${HOURS} hours ago" "+%m/%d/%Y %H:%M:%S" 2>/dev/null || echo "")
-if [[ -n "$TS" ]]; then
-  ausearch -m AVC -ts "$TS" 2>/dev/null > "$TMPFILE" || true
+# ausearch takes date and time as two separate arguments, in the locale format
+if START=$(LC_ALL=C date -d "${HOURS} hours ago" "+%m/%d/%Y %H:%M:%S" 2>/dev/null); then
+  LC_ALL=C ausearch --input-logs -m AVC -ts "${START% *}" "${START#* }" 2>/dev/null > "$TMPFILE" || true
 else
-  ausearch -m AVC -ts today 2>/dev/null > "$TMPFILE" || true
+  ausearch --input-logs -m AVC -ts today 2>/dev/null > "$TMPFILE" || true
 fi
 
-TOTAL=$(grep -c "^type=AVC" "$TMPFILE" 2>/dev/null || echo "0")
+TOTAL=$(grep -c "^type=AVC" "$TMPFILE" 2>/dev/null || true)
 
 # -- 1. Summary --------------------------------------------------------------
 header "AVC Denial Summary (last ${HOURS}h)"
@@ -65,9 +65,9 @@ header "Top Denied Source Domains"
 echo "  Count  Domain"
 echo "  -----  ----------------------------------------"
 grep "^type=AVC" "$TMPFILE" | \
-  grep -oP 'scontext=\S+:\S+:\K[^:]+' | \
+  grep -oP 'scontext=[^:]+:[^:]+:\K[^: ]+' | \
   sort | uniq -c | sort -rn | head -10 | \
-  awk '{ printf "  %-6s %s\n", $1, $2 }'
+  awk '{ printf "  %-6s %s\n", $1, $2 }' || true
 
 # -- 3. Top Denied Target Types ----------------------------------------------
 header "Top Denied Target Types"
@@ -75,9 +75,9 @@ header "Top Denied Target Types"
 echo "  Count  Target Type"
 echo "  -----  ----------------------------------------"
 grep "^type=AVC" "$TMPFILE" | \
-  grep -oP 'tcontext=\S+:\S+:\K[^:]+' | \
+  grep -oP 'tcontext=[^:]+:[^:]+:\K[^: ]+' | \
   sort | uniq -c | sort -rn | head -10 | \
-  awk '{ printf "  %-6s %s\n", $1, $2 }'
+  awk '{ printf "  %-6s %s\n", $1, $2 }' || true
 
 # -- 4. Top Denied Object Classes -------------------------------------------
 header "Top Denied Object Classes"
@@ -87,7 +87,7 @@ echo "  -----  ----------------------------------------"
 grep "^type=AVC" "$TMPFILE" | \
   grep -oP 'tclass=\K\S+' | \
   sort | uniq -c | sort -rn | head -10 | \
-  awk '{ printf "  %-6s %s\n", $1, $2 }'
+  awk '{ printf "  %-6s %s\n", $1, $2 }' || true
 
 # -- 5. Top Denied Permissions -----------------------------------------------
 header "Top Denied Permissions"
@@ -95,10 +95,10 @@ header "Top Denied Permissions"
 echo "  Count  Permission"
 echo "  -----  ----------------------------------------"
 grep "^type=AVC" "$TMPFILE" | \
-  grep -oP 'denied \{ \K[^}]+' | \
+  grep -oP 'denied\s+\{ \K[^}]+' | \
   tr ' ' '\n' | grep -v '^$' | \
   sort | uniq -c | sort -rn | head -10 | \
-  awk '{ printf "  %-6s %s\n", $1, $2 }'
+  awk '{ printf "  %-6s %s\n", $1, $2 }' || true
 
 # -- 6. audit2why Analysis --------------------------------------------------
 header "audit2why Analysis (Top 5 Unique Denial Patterns)"
@@ -112,7 +112,7 @@ grep "^type=AVC" "$TMPFILE" | \
       echo "$SAMPLE" | audit2why 2>/dev/null | sed 's/^/    /' || \
         echo "    (audit2why not available or no explanation)"
     fi
-  done
+  done || true
 
 # -- 7. Suggested Fixes -----------------------------------------------------
 header "Suggested Fixes (audit2allow)"
@@ -122,14 +122,14 @@ echo -e "  ${YELLOW}NOTE: Review all suggestions before applying. Never blindly 
 info "Checking for applicable boolean fixes..."
 cat "$TMPFILE" | audit2allow 2>/dev/null | grep -E "^#" | head -20 | sed 's/^/  /' || true
 
-UNFIXED=$(cat "$TMPFILE" | audit2allow 2>/dev/null | grep -v "^#" | grep -v "^$" | wc -l || echo "0")
+UNFIXED=$(audit2allow 2>/dev/null < "$TMPFILE" | grep -c '^allow ' || true)
 if [[ "$UNFIXED" -gt 0 ]]; then
   echo
   warn "Denials not covered by booleans ($UNFIXED rules needed):"
-  cat "$TMPFILE" | audit2allow 2>/dev/null | grep -v "^#" | grep -v "^$" | head -20 | sed 's/^/    /'
+  cat "$TMPFILE" | audit2allow 2>/dev/null | grep -v "^#" | grep -v "^$" | head -20 | sed 's/^/    /' || true
   echo
   info "To generate a policy module (review before installing):"
-  echo "    ausearch -m AVC -ts today | audit2allow -M myfix"
+  echo "    ausearch -m AVC -ts today -c <comm> | audit2allow -M myfix"
   echo "    cat myfix.te   # REVIEW THIS FILE"
   echo "    semodule -i myfix.pp"
 fi
@@ -137,8 +137,8 @@ fi
 # -- 8. Permissive vs Enforcing Activity -------------------------------------
 header "Permissive-Mode Activity"
 
-PERMISSIVE_AVC=$(grep "^type=AVC" "$TMPFILE" | grep -c "permissive=1" || echo "0")
-ENFORCING_AVC=$(grep "^type=AVC" "$TMPFILE" | grep -c "permissive=0" || echo "0")
+PERMISSIVE_AVC=$(grep "^type=AVC" "$TMPFILE" | grep -c "permissive=1" || true)
+ENFORCING_AVC=$(grep "^type=AVC" "$TMPFILE" | grep -c "permissive=0" || true)
 
 info "Denials in enforcing mode (blocked): $ENFORCING_AVC"
 if [[ "$PERMISSIVE_AVC" -gt 0 ]]; then

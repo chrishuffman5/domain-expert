@@ -16,7 +16,9 @@ This skill covers Debian across supported releases (11 Bullseye, 12 Bookworm, an
 - AppArmor mandatory access control (default since Debian 10)
 - debsecan CVE tracking, needrestart, check-support-status
 - reportbug, BTS (Bug Tracking System), debconf, debootstrap
-- Reproducible builds, popularity-contest, deborphan
+- Reproducible builds, popularity-contest, orphaned-package cleanup
+
+Releases (2026-12): 13 trixie is stable (13.8, 2026-11-21; security support to 2028-08-09, LTS to 2030-06-30). 12 bookworm is oldstable (12.15), in LTS since 2026-07-11 until 2028-06-30. 11 bullseye LTS ended 2026-08-31; it is archived, with only paid third-party ELTS (to 2031-06-30). 14 forky is testing with no release date: not for production.
 
 Ubuntu shares Debian's dpkg/apt foundation. For Ubuntu-specific tooling (snap, Netplan, cloud-init, UFW, Ubuntu Pro), see the `ubuntu` skill. This skill focuses on Debian-specific philosophy, governance, release process, and tooling.
 
@@ -44,11 +46,11 @@ The Debian Free Software Guidelines (DFSG) define what "free" means in Debian. O
 unstable (Sid) -> testing (next release) -> stable (current release)
 ```
 
-Packages enter unstable first. After 10 days without RC bugs, they auto-migrate to testing. Testing freezes (soft, then hard), gets released as the next stable, and receives only security patches thereafter.
+Packages enter unstable first and migrate to testing after an urgency-based delay if they add no new RC bugs. Testing freezes (soft, then hard), gets released as the next stable, and receives only security patches thereafter.
 
 **Sid is permanent** -- it never becomes a release. The name is from Toy Story: the kid who breaks toys.
 
-**Support lifecycle:** ~3 years standard (Debian Security Team), +2 years LTS (volunteer, ~230 packages), +2 years ELTS (Freexian commercial, smaller subset).
+**Support lifecycle:** about 3 years from the Debian Security Team, then LTS to about 5 years total (LTS team), then paid ELTS from Freexian (to about 10 years). Take exact dates from https://www.debian.org/releases/.
 
 ### dpkg / apt Package Management
 
@@ -77,11 +79,11 @@ Pinning controls version selection when multiple repos offer a package. Essentia
 ```
 # /etc/apt/preferences.d/backports-selective
 Package: *
-Pin: release a=bookworm-backports
+Pin: release n=trixie-backports
 Pin-Priority: 100
 
 Package: nginx
-Pin: release a=bookworm-backports
+Pin: release n=trixie-backports
 Pin-Priority: 600
 ```
 
@@ -91,18 +93,18 @@ Priority rules: <0 never install, 100 installed packages, 500 default for repos,
 
 **Legacy format** (`/etc/apt/sources.list`):
 ```
-deb http://deb.debian.org/debian bookworm main contrib non-free-firmware
-deb http://security.debian.org/debian-security bookworm-security main
-deb http://deb.debian.org/debian bookworm-backports main
+deb http://deb.debian.org/debian trixie main contrib non-free-firmware
+deb https://security.debian.org/debian-security trixie-security main
+deb http://deb.debian.org/debian trixie-backports main
 ```
 
-**deb822 format** (`/etc/apt/sources.list.d/*.sources`, preferred in Debian 12+):
+**deb822 format** (`/etc/apt/sources.list.d/*.sources`; used by trixie, where `apt modernize-sources` converts old `.list` files):
 ```
 Types: deb deb-src
 URIs: http://deb.debian.org/debian
-Suites: bookworm bookworm-updates
+Suites: trixie trixie-updates
 Components: main contrib non-free-firmware
-Signed-By: /usr/share/keyrings/debian-archive-keyring.gpg
+Signed-By: /usr/share/keyrings/debian-archive-keyring.pgp
 ```
 
 ### Preseed Automated Installation
@@ -123,11 +125,11 @@ Load via boot parameter: `preseed/url=http://server/preseed.cfg`
 
 ### Security: DSA and debsecan
 
-The Debian Security Team issues DSAs (Debian Security Advisories) with fixes via `security.debian.org`. This repo must always be configured separately from the main mirror.
+The Debian Security Team issues DSAs (Debian Security Advisories); LTS issues DLAs. Fixes ship in the `<codename>-security` suite (`https://security.debian.org/debian-security`), which must be configured in addition to the main archive.
 
 ```bash
 # debsecan -- CVE tracking for installed packages
-debsecan --suite bookworm            # all CVEs affecting this system
+debsecan --suite trixie              # all CVEs affecting this system
 debsecan --only-fixed                # CVEs with available fixes
 debsecan --format detail             # verbose with descriptions
 ```
@@ -176,8 +178,8 @@ debconf-set-selections < answers.txt # restore answers for automation
 
 ## Common Pitfalls
 
-**1. Missing security.debian.org in sources.list**
-The security repo is NOT mirrored with the main archive. It must be configured separately and always point to `security.debian.org` directly (CDN-backed). Without it, systems receive no security patches.
+**1. Missing the security suite in APT sources**
+`<codename>-security` is a separate archive (`debian-security`), not part of the main one. Without it, systems receive no security patches.
 
 **2. Mixing stable and testing/unstable repos without pinning**
 Adding testing or unstable sources without proper pinning pulls hundreds of packages forward, creating a Frankenstein system. Always use explicit pinning in `/etc/apt/preferences.d/` when mixing suites.
@@ -220,15 +222,21 @@ Read `references/pqc-security.md` for the per-release matrix, nginx/Apache/OpenS
 
 | Version | Reference | What's version-specific |
 |---|---|---|
-| 11 Bullseye | `references/versions/11.md` | Near-EOL (June 2026), kernel 5.10, OpenSSL 1.1.1, cgroups v2 introduced, yescrypt default, migration focus |
-| 12 Bookworm | `references/versions/12.md` | Current oldstable, kernel 6.1, non-free-firmware policy change, Secure Boot on ARM64, merged /usr, PipeWire, OpenSSL 3.0 |
-| 13 Trixie | `references/versions/13.md` | Current stable, kernel 6.12, RISC-V official, APT 3.0, 64-bit time_t, Landlock LSM, KDE Plasma 6 Wayland-first, Podman 5 |
+| 11 Bullseye | `references/versions/11.md` | LTS ended 2026-08-31 (archived), kernel 5.10, OpenSSL 1.1.1, migration focus |
+| 12 Bookworm | `references/versions/12.md` | Oldstable in LTS, kernel 6.1, non-free-firmware, merged /usr, OpenSSL 3.0 |
+| 13 Trixie | `references/versions/13.md` | Current stable, kernel 6.12, APT 3.0, deb822, `/tmp` on tmpfs, 64-bit time_t, no i386 installs, riscv64 |
+
+Forky (14, testing) has no release notes yet. The trixie notes already announce that GSS-API support leaves the main OpenSSH packages in forky.
+
+## Diagnostic Scripts
+
+Read-only. `scripts/01-system-health.sh` to `08-service-health.sh` cover health, performance, journal, storage, network, security, packages and services. Release-specific: `scripts/versions/11/10-eol-migration.sh`, `scripts/versions/12/10-firmware-audit.sh`, `scripts/versions/13/10-trixie-features.sh`.
 
 ## Reference Files
 
 Load these when you need deep knowledge for a specific area:
 
 - `references/architecture.md` -- Debian philosophy, release process, package management internals, installer, backports, archive structure. Read for "how does X work" questions.
-- `references/diagnostics.md` -- reportbug, dpkg tools, apt diagnostics, debsecan, security tracking, debootstrap, deborphan. Read when troubleshooting errors.
+- `references/diagnostics.md` -- reportbug, dpkg tools, apt diagnostics, debsecan, security tracking, debootstrap, orphaned packages. Read when troubleshooting errors.
 - `references/best-practices.md` -- Hardening, backports strategy, release upgrades, debsecan, needrestart, unattended-upgrades, CIS hardening. Read for design and operations questions.
 - `references/encryption.md` -- Storage (disk/volume) and transport encryption defaults, post-quantum status, actions and vendor sources. Read for encryption-at-rest, TLS/SSH or PQC questions.

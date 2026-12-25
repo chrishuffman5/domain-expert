@@ -134,12 +134,12 @@ mount | grep -E "^/dev" 2>/dev/null | sed 's/^/    /'
 
 echo ""
 echo "  fstab entries:"
-grep -v "^#\|^$" /etc/fstab 2>/dev/null | sed 's/^/    /'
+grep -v "^#\|^$" /etc/fstab 2>/dev/null | sed 's/^/    /' || true
 
 # Check for noexec/nosuid on /tmp
-tmp_opts=$(mount 2>/dev/null | grep "on /tmp " | grep -oP '\(.*?\)')
+tmp_opts=$(mount 2>/dev/null | grep "on /tmp " | grep -oP '\(.*?\)' || true)
 if [[ -n "$tmp_opts" ]]; then
-    if echo "$tmp_opts" | grep -q "noexec"; then
+    if echo "$tmp_opts" | grep >/dev/null "noexec"; then
         echo ""
         echo "  [OK]   /tmp has noexec"
     else

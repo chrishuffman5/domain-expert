@@ -1,6 +1,6 @@
 # macOS Architecture Reference
 
-Cross-version coverage: macOS 14 Sonoma through macOS 26 Tahoe.
+Cross-version coverage: macOS 14 Sonoma through macOS 27 Golden Gate.
 
 ---
 
@@ -41,7 +41,7 @@ system_profiler SPUSBDataType     # USB devices via IOKit
 **Kexts (legacy):** Loaded into kernel address space. Deprecated on Apple Silicon; require SIP reduced or Apple approval on Intel.
 
 ```bash
-kextstat | grep -v com.apple     # list non-Apple kexts
+kmutil showloaded | grep -v com.apple   # list non-Apple kexts
 ```
 
 **System Extensions (preferred, macOS 10.15+):** Run in user space, mediated by `sysextd`. Types: DriverKit, NetworkExtension, EndpointSecurity. Approved via System Settings > Privacy & Security.
@@ -179,7 +179,7 @@ sysctl hw.perflevel1.physicalcpu    # Efficiency cores
 
 ### Rosetta 2
 
-AOT translation at first launch; translation cache in `/var/db/oah/`. `oahd` is the translation daemon.
+AOT translation at first launch; translation cache in `/var/db/oah/`. `oahd` is the translation daemon. macOS 27 is the last release with general-purpose Rosetta.
 
 ```bash
 arch -x86_64 /bin/bash              # run shell via Rosetta 2
@@ -429,4 +429,4 @@ security list-keychains
 
 ---
 
-*Coverage: macOS 14 Sonoma, 15 Sequoia, 26 Tahoe. Core kernel and framework behavior is consistent across these versions; version-specific differences noted in `references/versions/`.*
+*Coverage: macOS 14 Sonoma, 15 Sequoia, 26 Tahoe, 27 Golden Gate. Core kernel and framework behavior is consistent across these versions; version-specific differences noted in `references/versions/`.*

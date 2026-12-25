@@ -1,13 +1,15 @@
 #!/usr/bin/env bash
 # ============================================================================
 # Rocky/AlmaLinux v9 - ELevate Status and Upgrade Path Assessment
+# Usage   : 10-elevate-status.sh [--run-preupgrade]
 #
-# Purpose : Check ELevate tooling availability on EL9, assess upgrade path
-#           readiness to v10, and run pre-upgrade assessment if leapp is
-#           installed.
+# Purpose : Check ELevate tooling on EL9 for the 9 to 10 path and summarize
+#           the leapp report.
 # Version : 1.0.0
 # Targets : Rocky Linux 9 / AlmaLinux 9
-# Safety  : Read-only (leapp preupgrade is read-only assessment).
+# Safety  : Read-only by default. --run-preupgrade runs "leapp preupgrade",
+#           which installs nothing on the OS but writes logs, reports and
+#           temporary upgrade data.
 #
 # Sections:
 #   1. Distro Identification
@@ -23,9 +25,9 @@ PASS=0
 WARN=0
 INFO_COUNT=0
 
-pass()  { echo "[PASS] $*"; ((PASS++)); }
-warn()  { echo "[WARN] $*"; ((WARN++)); }
-info()  { echo "[INFO] $*"; ((INFO_COUNT++)); }
+pass()  { echo "[PASS] $*"; PASS=$((PASS+1)); }
+warn()  { echo "[WARN] $*"; WARN=$((WARN+1)); }
+info()  { echo "[INFO] $*"; INFO_COUNT=$((INFO_COUNT+1)); }
 fail()  { echo "[FAIL] $*"; }
 
 echo "=== ELevate / Upgrade Path Status Check ==="
@@ -56,16 +58,15 @@ fi
 # --- ELevate repo availability ---
 echo ""
 info "Checking ELevate repo availability..."
-if dnf repolist all 2>/dev/null | grep -q "elevate"; then
+if dnf repolist all 2>/dev/null | grep "elevate" >/dev/null; then
     pass "ELevate repo is configured"
 else
     warn "ELevate repo not found"
     if [ "$DISTRO" = "almalinux" ]; then
         info "To add ELevate repo for AlmaLinux 9:"
-        info "  curl -O https://repo.almalinux.org/elevate/elevate-release-latest-el9.noarch.rpm"
-        info "  rpm -ivh elevate-release-latest-el9.noarch.rpm"
+        info "  dnf install -y http://repo.almalinux.org/elevate/elevate-release-latest-el9.noarch.rpm"
     elif [ "$DISTRO" = "rocky" ]; then
-        warn "Rocky Linux does not officially support in-place major version upgrades"
+        warn "Rocky Linux does not support major upgrades; ELevate has no Rocky target"
         info "Recommended: Deploy fresh Rocky 10 and migrate workloads"
     fi
 fi
@@ -73,53 +74,44 @@ fi
 # --- leapp availability ---
 echo ""
 info "Checking leapp-upgrade package availability..."
-if rpm -q leapp-upgrade &>/dev/null; then
-    LEAPP_VER=$(rpm -q leapp-upgrade --qf '%{VERSION}')
-    pass "leapp-upgrade installed: $LEAPP_VER"
-    LEAPP_INSTALLED=true
+LEAPP_PKG=$(rpm -q --whatprovides leapp-upgrade 2>/dev/null) && LEAPP_INSTALLED=true || LEAPP_INSTALLED=false
+if [ "$LEAPP_INSTALLED" = "true" ]; then
+    pass "leapp-upgrade installed: $LEAPP_PKG"
 else
     warn "leapp-upgrade not installed"
-    LEAPP_INSTALLED=false
     if [ "$DISTRO" = "almalinux" ]; then
         info "Install with: dnf install -y leapp-upgrade leapp-data-almalinux"
     fi
 fi
 
-# --- EL10 upgrade data ---
+# --- EL10 target data ---
 echo ""
-info "Checking for EL10 upgrade data..."
-if [ "$DISTRO" = "almalinux" ]; then
-    if rpm -q leapp-data-almalinux &>/dev/null; then
-        DATA_VER=$(rpm -q leapp-data-almalinux --qf '%{VERSION}')
-        pass "leapp-data-almalinux installed: $DATA_VER"
-        if ls /etc/leapp/files/ 2>/dev/null | grep -q "10\|alma10"; then
-            pass "EL10 leapp data files found — 9->10 upgrade path may be available"
-        else
-            warn "No EL10 leapp data files found in /etc/leapp/files/"
-            warn "ELevate 9->10 support may not yet be available"
-            info "Monitor: https://wiki.almalinux.org/elevate/"
-        fi
-    else
-        warn "leapp-data-almalinux not installed"
-    fi
+info "Checking for EL10 target data..."
+DATA_PKGS=$(rpm -qa 'leapp-data-*')
+if [ -n "$DATA_PKGS" ]; then
+    pass "Target data installed: $DATA_PKGS"
+else
+    warn "No leapp-data package (leapp-data-almalinux, or -x86_64_v2 for v2-only CPUs)"
 fi
 
 # --- leapp preupgrade ---
 echo ""
-if [ "$LEAPP_INSTALLED" = "true" ]; then
-    info "leapp is installed — running preupgrade assessment (read-only)..."
-    info "This may take several minutes..."
-    echo ""
-    if leapp preupgrade 2>&1; then
-        pass "leapp preupgrade completed"
+if [ "$LEAPP_INSTALLED" = "true" ] || [ -f /var/log/leapp/leapp-report.txt ]; then
+    if [ "${1:-}" = "--run-preupgrade" ] && [ "$LEAPP_INSTALLED" = "true" ]; then
+        info "Running leapp preupgrade (may take several minutes)..."
+        if leapp preupgrade 2>&1; then
+            pass "leapp preupgrade completed"
+        else
+            warn "leapp preupgrade reported issues"
+        fi
     else
-        warn "leapp preupgrade reported issues — review /var/log/leapp/leapp-report.txt"
+        info "Reading the existing report (use --run-preupgrade to generate one)"
     fi
     echo ""
     info "Preupgrade report summary:"
     if [ -f /var/log/leapp/leapp-report.txt ]; then
-        INHIBITORS=$(grep -c "^Risk Factor: inhibitor" /var/log/leapp/leapp-report.txt 2>/dev/null || echo 0)
-        HIGH_RISK=$(grep -c "^Risk Factor: high" /var/log/leapp/leapp-report.txt 2>/dev/null || echo 0)
+        INHIBITORS=$(grep -c "^Risk Factor:.*inhibitor" /var/log/leapp/leapp-report.txt || true)
+        HIGH_RISK=$(grep -c "^Risk Factor: high" /var/log/leapp/leapp-report.txt || true)
         echo "  Inhibitors (upgrade blockers): $INHIBITORS"
         echo "  High risk items: $HIGH_RISK"
         if [ "$INHIBITORS" -gt 0 ]; then
@@ -129,10 +121,10 @@ if [ "$LEAPP_INSTALLED" = "true" ]; then
             pass "No upgrade inhibitors found"
         fi
     else
-        warn "/var/log/leapp/leapp-report.txt not found after preupgrade"
+        warn "/var/log/leapp/leapp-report.txt not found"
     fi
 else
-    info "leapp not installed — skipping preupgrade assessment"
+    info "leapp not installed and no report present"
 fi
 
 # --- Disk space ---
@@ -159,6 +151,6 @@ echo "=== Summary ==="
 echo "PASS: $PASS | WARN: $WARN"
 if [ "$DISTRO" = "rocky" ]; then
     echo ""
-    echo "NOTE: Rocky Linux does not provide an official in-place 9->10 upgrade."
+    echo "NOTE: Rocky Linux does not support in-place 9->10 upgrades."
     echo "Recommended: Deploy a fresh Rocky 10 instance and migrate workloads."
 fi

@@ -18,7 +18,7 @@
 #   7. Recent Service Crashes (24h)
 #   8. Journal Errors by Unit (24h)
 # ============================================================================
-set -euo pipefail
+set -uo pipefail
 
 echo "=== DEBIAN SERVICE HEALTH ==="
 echo "Date: $(date -u '+%Y-%m-%d %H:%M:%S UTC')"

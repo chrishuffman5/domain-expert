@@ -174,9 +174,9 @@ governor=performance
 ```bash
 update-crypto-policies --show
 update-crypto-policies --set DEFAULT
-update-crypto-policies --set DEFAULT:NO-SHA1   # sub-policy
+update-crypto-policies --set DEFAULT:NO-SHA1   # sub-policy (module ships on RHEL 8 and 9)
 
-# FIPS mode
+# FIPS mode (RHEL 8/9; RHEL 10 has no fips-mode-setup, enable at install time)
 fips-mode-setup --enable                       # requires reboot
 fips-mode-setup --check
 cat /proc/sys/crypto/fips_enabled
@@ -205,6 +205,8 @@ dnf updateinfo list security           # list advisories
 - **RHEA** -- Enhancement Advisory
 
 ### dnf-automatic
+
+Install with `dnf install dnf-automatic`.
 
 Config: `/etc/dnf/automatic.conf`. Set `upgrade_type = security` and `apply_updates = yes`. Enable: `systemctl enable --now dnf-automatic.timer`.
 
@@ -254,7 +256,7 @@ Config: `/etc/sssd/sssd.conf`. Domain join: `realm join example.com`. Profile ma
 
 ### Persistent Journal
 
-`/etc/systemd/journald.conf`:
+`/etc/systemd/journald.conf.d/persistent.conf`:
 ```ini
 [Journal]
 Storage=persistent
@@ -372,7 +374,7 @@ subscription-manager repos --list-enabled
 subscription-manager repos --enable=rhel-9-for-x86_64-appstream-rpms
 ```
 
-### Red Hat Insights
+### Red Hat Insights (now Red Hat Lightspeed)
 
 ```bash
 dnf install insights-client -y
@@ -383,9 +385,10 @@ insights-client --compliance           # run compliance scan
 
 ### Convert2RHEL
 
-In-place conversion from CentOS, Oracle Linux, Rocky, AlmaLinux:
+In-place conversion from CentOS Linux, Oracle Linux, Rocky Linux, AlmaLinux:
 
 ```bash
+# Source must be a supported version, see editions.md
 dnf install convert2rhel
 convert2rhel analyze --username <user>   # pre-check
 convert2rhel --org MyOrg --activationkey key   # execute
