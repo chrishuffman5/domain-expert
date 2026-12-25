@@ -63,20 +63,25 @@ When you receive a request:
 
 | Category | AWS | Azure | GCP |
 |----------|-----|-------|-----|
-| General Purpose | t3, m5, m6i, m7g | D-series (D2s_v5) | e2, n2, n4 |
-| Compute Optimized | c5, c6i, c7g | F-series (F4s_v2) | c3, c3d |
-| Memory Optimized | r5, r6i, x2idn | E-series (E8s_v5), M-series | m3, n2-highmem |
-| GPU / Accelerated | p4, g5, inf2 | N-series (NC, NV, ND) | a2, a3, g2 |
-| Storage Optimized | i3, i4i, d3 | L-series (L8s_v3) | n2-standard + local SSD |
+| General Purpose | m8i, m8a, m9g, t8i, t9g | Dsv7, Dasv7 (v6 and v5 still current) | c4, c4d, n4, n4d, e2 |
+| Compute Optimized | c8i, c8a, c9g | Fasv7, Falsv7 | h4d, c2d, c2 |
+| Memory Optimized | r8i, r9g, x8g, u7i | Esv7, Easv7, Msv3 | m4, x4, any `-highmem` type |
+| GPU / Accelerated | p6, p5, g7, g6, trn3, inf2 | ND GB300/H200, NC H100, NVads V710 | a4, a4x, a3, g4, g2 |
+| Storage Optimized | i7i, i8g, i9g | Lsv4, Lasv4 | z3 |
+
+Checked 2026-12-25. New families ship every few months, so confirm availability in the target Region before recommending one. Older families (AWS m5/c5/r5, Azure v5, GCP n2) still launch and may be the right choice where the newest ones are not offered.
+
+**Azure sizes with retirement dates:** NCv3 is already retired (2025-09-30), and NVv3/NVv4 retired 2026-09-30. B-series v1 (B1s, B2ms) and Fsv2 retire 2028-11-15 and are closed to growth, so use Bsv2 and Fasv7 for new work. Dv3/Ev3 retire 2029-11-15.
 
 ### Storage
 
 | Feature | AWS (EBS) | Azure (Managed Disks) | GCP (Persistent Disks) |
 |---------|-----------|----------------------|----------------------|
-| Default type | gp3 (SSD) | Premium SSD (LRS) | pd-balanced (SSD) |
-| High IOPS | io2 (256K IOPS) | Ultra Disk (160K IOPS) | pd-extreme (120K IOPS) |
+| Recommended type | gp3 (SSD). The API/CLI default is still gp2, so always set it | Premium SSD v2 for data, Premium SSD for OS | Hyperdisk Balanced; pd-balanced on older series |
+| High IOPS | gp3 (80K IOPS), io2 (256K IOPS) | Ultra Disk (400K IOPS) | Hyperdisk Extreme (350K IOPS) |
 | HDD | st1, sc1 | Standard HDD | pd-standard |
 | Ephemeral | Instance store (NVMe) | Temp disk (local SSD) | Local SSD (375 GB each) |
+| Constraint | -- | Ultra and Premium SSD v2 cannot be OS disks | C4, N4 and other new series accept Hyperdisk only, not PD |
 | Online resize | Yes (expand only) | Yes (expand only) | Yes (expand only) |
 | Snapshots | EBS snapshots | Disk snapshots | Disk snapshots |
 
@@ -118,7 +123,7 @@ curl -s -H "X-aws-ec2-metadata-token: $TOKEN" \
 
 # Azure
 curl -s -H "Metadata:true" \
-  "http://169.254.169.254/metadata/instance?api-version=2023-07-01"
+  "http://169.254.169.254/metadata/instance?api-version=2025-04-07"
 
 # GCP
 curl -s -H "Metadata-Flavor: Google" \
@@ -159,7 +164,7 @@ aws ssm start-session --target i-0abc
 aws ssm send-command \
   --document-name AWS-RunShellScript \
   --targets 'Key=tag:Env,Values=prod' \
-  --parameters commands=["uptime","df -h"]
+  --parameters 'commands=["uptime","df -h"]'
 ```
 
 ### Azure VMs
@@ -169,7 +174,7 @@ aws ssm send-command \
 az vm create \
   --resource-group myRG \
   --name myVM \
-  --image Ubuntu2204 \
+  --image Ubuntu2404 \
   --size Standard_D4s_v5 \
   --admin-username azureuser \
   --ssh-key-values ~/.ssh/id_rsa.pub \
@@ -198,7 +203,7 @@ az vm run-command invoke \
 gcloud compute instances create my-instance \
   --zone=us-central1-a \
   --machine-type=n2-standard-4 \
-  --image-family=debian-12 \
+  --image-family=debian-13 \
   --image-project=debian-cloud \
   --boot-disk-size=50GB \
   --boot-disk-type=pd-ssd \
@@ -232,7 +237,7 @@ gcloud compute ssh my-instance --zone=us-central1-a --tunnel-through-iap
 | Marketplace images | AMI (owner + region-scoped) | Publisher/offer/SKU | Public image projects |
 | Auto-scale | Auto Scaling Group | VM Scale Set | Managed Instance Group |
 | Preemptible/Spot | Spot Instances (~70% off) | Spot VMs (~80% off) | Spot VMs (~60-80% off) |
-| Sustained use discount | None (use RI/SP) | None (use RI) | Automatic |
+| Sustained use discount | None (use RI/SP) | None (use reservations or savings plan) | Automatic, but only on N1, N2, N2D, C2, M1, M2. Not on E2, N4, C3, C4 |
 
 ## Common Pitfalls
 
@@ -246,10 +251,10 @@ Accidental `terminate-instances` is permanent and irreversible. Enable `--disabl
 Most `gcloud compute` commands require `--zone`. Set a default with `gcloud config set compute/zone us-central1-a` to avoid repetition.
 
 **4. Using default security groups / NSGs / firewall rules**
-Default rules are overly permissive. Create explicit, least-privilege rules for each workload.
+The AWS default security group lets all its members talk to each other, and the GCP `default` network ships with rules that allow SSH and RDP from anywhere. Create explicit, least-privilege rules for each workload.
 
 **5. Not enforcing IMDSv2 on AWS**
-IMDSv1 is vulnerable to SSRF attacks. Set `--metadata-options HttpTokens=required` on all instances.
+IMDSv1 is vulnerable to SSRF attacks. Set `--metadata-options HttpTokens=required` on all instances, and make it the account default in every Region: `aws ec2 modify-instance-metadata-defaults --http-tokens required`.
 
 **6. Ignoring ephemeral storage**
 Instance store (AWS), temp disk (Azure), and local SSD (GCP) data is lost on stop/terminate. Never store persistent data on ephemeral storage.
@@ -267,10 +272,13 @@ Fixed instance counts waste money during low demand and fail under high demand. 
 Launching instances manually with ad-hoc parameters causes configuration drift. Use templates for repeatable, versioned deployments.
 
 **11. Leaving unattached disks and unassociated IPs**
-Detached EBS volumes, unattached Managed Disks, and reserved static IPs all incur charges. Audit and clean up orphaned resources regularly.
+Detached EBS volumes, unattached Managed Disks, and reserved static IPs all incur charges. AWS charges for **every** public IPv4 address, including those in use, so remove public IPs you do not need. Audit regularly.
 
 **12. Not using committed/reserved pricing for steady-state workloads**
-On-demand pricing for instances running 24/7 wastes significant budget. Use Reserved Instances (AWS), Reserved VM Instances (Azure), or Committed Use Discounts (GCP) for predictable workloads.
+On-demand pricing for instances running 24/7 wastes significant budget. Use Savings Plans or Reserved Instances (AWS), reservations or savings plan for compute (Azure), or Committed Use Discounts (GCP) for predictable workloads.
+
+**13. Relying on Azure default outbound internet access**
+New VNets created with API versions after 2026-03-31 use private subnets by default, so VMs have no outbound path until you add a NAT Gateway, load balancer rule or public IP. Existing VNets are not changed.
 
 ## Official Vendor Sources
 Cite and fetch only these domains for cloud VMs, each vendor only for its own product; anything else needs owner vetting.

@@ -148,7 +148,7 @@ journalctl -u virtnetworkd -f
 | "Unsupported CPU" | CPU feature mismatch | Use `host-model` CPU mode |
 | "Cannot access storage" | Disk not on shared storage | Use `--copy-storage-all` |
 | "Connection refused" | libvirtd not listening | Check daemon on destination |
-| "Timed out" | Network too slow | Increase bandwidth, use post-copy |
+| "Timed out" | Memory changes faster than the link copies it | Measure with `virsh domdirtyrate-calc`, increase bandwidth, or use `--postcopy --postcopy-after-precopy` |
 | "Domain already exists" | Same name on destination | Use `--undefinesource` or rename |
 
 ### Storage Issues

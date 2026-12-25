@@ -6,10 +6,10 @@ license: MIT
 
 # VMware vSphere
 
-This skill covers VMware vSphere across all supported versions (8.x and 9.x). It covers:
+This skill covers VMware vSphere across the supported versions (8.x and 9.x). As of 2026-12-25 the latest release is **9.1.2.0** (2026-11-24) and the latest 8.0 patch is **8.0 Update 3m** (2026-11-19). vSphere 7 general support ended 2025-10-02. Broadcom names the hypervisor **ESX** from 9.0 and **ESXi** through 8.x; this skill says ESXi where a fact applies to both. It covers:
 
-- ESXi hypervisor architecture (VMkernel, userworlds, CIM providers, DCUI)
-- vCenter Server (VCSA deployment, PSC, linked mode, statistics, alarms)
+- ESXi/ESX hypervisor architecture (VMkernel, userworlds, DCUI)
+- vCenter Server (VCSA deployment, linked mode, statistics, alarms)
 - Virtual machine lifecycle (VMX, VMDK, snapshots, hardware versions, VMware Tools)
 - vMotion and Storage vMotion (EVC, cross-vCenter migration)
 - vSphere HA (heartbeating, admission control, FDM, VM restart priority)
@@ -35,7 +35,7 @@ When you receive a request:
    - **Administration** -- Follow the admin guidance below
    - **Scripting** -- Apply PowerCLI, esxcli, or govc expertise directly
 
-2. **Identify version** -- Determine which vSphere version the user is running. If unclear, ask. Feature availability varies significantly between 8.x and 9.x.
+2. **Identify version** -- Determine which vSphere version the user is running. If unclear, ask. Feature availability varies significantly between 8.x and 9.x, and 9.0 removed several 8.x features (see `references/versions/9.md` before giving 9.x advice).
 
 3. **Load context** -- Read the relevant reference file for deep knowledge.
 
@@ -55,13 +55,13 @@ Key processes (userworlds):
 - `hostd` -- local VM management and VI API handler
 - `vpxa` -- vCenter agent relaying commands from vCenter to hostd
 - `fdm` -- Fault Domain Manager for HA heartbeating and failover
-- `sfcbd` -- CIM broker for hardware health via WBEM
+- `sfcbd` -- CIM broker for hardware health via WBEM (8.x only; removed in ESX 9.0)
 
 Management interfaces: DCUI (local console), ESXi Shell (busybox CLI), SSH, vSphere Client (HTML5). Lockdown mode forces all management through vCenter.
 
 ### vCenter Server
 
-vCenter Server Appliance (VCSA) is the sole deployment option (Windows vCenter removed in vSphere 7+). Embedded PostgreSQL database. Deployment sizes from Tiny (10 hosts / 100 VMs) to X-Large (2,500 hosts / 35,000 VMs).
+vCenter Server Appliance (VCSA) is the sole deployment option (Windows vCenter removed in vSphere 7+). Embedded PostgreSQL database. Deployment sizes from Tiny (10 hosts / 100 VMs) to X-Large (2,000 hosts / 35,000 VMs on 9.1; check the hardware requirements page for the exact release).
 
 ```powershell
 # Connect to vCenter
@@ -76,7 +76,7 @@ Get-VMHost | Select-Object Name, Version, Build, ConnectionState, PowerState
 
 ### Virtual Machines
 
-Each VM consists of a `.vmx` configuration file, one or more `.vmdk` virtual disks, and optional snapshot delta files. Disk provisioning types: thin (grows on demand), thick lazy zeroed (allocated but not pre-zeroed), thick eager zeroed (allocated and pre-zeroed, required for FT).
+Each VM consists of a `.vmx` configuration file, one or more `.vmdk` virtual disks, and optional snapshot delta files. Disk provisioning types: thin (grows on demand), thick lazy zeroed (allocated but not pre-zeroed), thick eager zeroed (allocated and pre-zeroed).
 
 ```powershell
 # Get VM inventory with key details
@@ -134,7 +134,7 @@ DRS balances CPU and memory load across cluster hosts using vMotion. Modes: Full
 Get-Cluster | Select-Object Name, DrsEnabled, DrsAutomationLevel
 
 # Get and apply DRS recommendations
-Get-DrsRecommendation -Cluster "Production" | Apply-DrsRecommendation
+Get-DrsRecommendation -Cluster "Production" | Invoke-DrsRecommendation
 
 # Create anti-affinity rule (separate HA pairs)
 New-DrsRule -Cluster "Production" -Name "Separate-DB-Nodes" -KeepTogether $false `
@@ -145,7 +145,7 @@ New-DrsRule -Cluster "Production" -Name "Separate-DB-Nodes" -KeepTogether $false
 
 vSAN pools local storage across ESXi hosts into a shared datastore. Two architectures:
 - **OSA (Original Storage Architecture)** -- Disk groups with dedicated cache + capacity devices
-- **ESA (Express Storage Architecture, vSAN 8+)** -- Single flat pool, all-NVMe, always-on compression/dedup
+- **ESA (Express Storage Architecture, vSAN 8+)** -- Single flat pool, all-NVMe, compression on by default. Deduplication is not part of ESA 8.x: opt-in global deduplication arrived as limited availability in 9.0 and is generally available in 9.1
 
 Storage policies enforce data protection: FTT (Failures to Tolerate), RAID method (mirror or erasure coding), stripe width.
 
@@ -154,7 +154,7 @@ Storage policies enforce data protection: FTT (Failures to Tolerate), RAID metho
 Get-VsanClusterConfiguration -Cluster "Production"
 
 # Check vSAN health
-Get-VsanHealthSummary -Cluster "Production"
+Test-VsanClusterHealth -Cluster "Production"
 ```
 
 ### Networking
@@ -175,7 +175,7 @@ VLAN modes: VST (switch tags at port group), EST (physical switch tags), VGT (tr
 | NFS | NFS v3/v4.1 | Simple setup, v4.1 adds Kerberos and trunking |
 | iSCSI | Block over IP | Software initiator, port binding for multipath |
 | Fibre Channel | FC/FCoE | Lowest latency, enterprise SAN |
-| vVols | VASA provider | Per-VM array objects, policy-driven |
+| vVols | VASA provider | Per-VM array objects, policy-driven. Deprecated in 9.0: do not start new vVols designs |
 | vSAN | Distributed | Hyper-converged, SPBM policies |
 
 ```bash
@@ -192,8 +192,9 @@ esxcli storage nmp device set --device=naa.xxxx --psp=VMW_PSP_RR
 ### PowerCLI Essentials
 
 ```powershell
-# Install PowerCLI
-Install-Module -Name VMware.PowerCLI -Scope CurrentUser -Force
+# Install PowerCLI. VCF.PowerCLI replaces VMware.PowerCLI from 9.0 (latest 9.1.2.0, 2026-11-24).
+# Supported on PowerShell 7.4+. Uninstall VMware.PowerCLI first; do not keep both.
+Install-Module -Name VCF.PowerCLI -Scope CurrentUser
 
 # Host inventory report
 Get-VMHost | Select-Object Name, ConnectionState, NumCpu, MemoryTotalGB,
@@ -267,11 +268,11 @@ More vCPUs than needed increases CPU scheduler overhead (co-stop, ready time). S
 **3. Running without EVC when CPU generations differ**
 Without EVC, vMotion fails between hosts with different CPU features. Enable EVC at the cluster level before deploying VMs.
 
-**4. Disabling SELinux/firewall in ESXi**
+**4. Disabling the ESXi firewall**
 ESXi has its own firewall. Do not disable it. Use `esxcli network firewall ruleset` to manage rules. Keep lockdown mode enabled in production.
 
 **5. Using thick eager zeroed disks unnecessarily**
-Thick eager zeroed is required only for FT. Use thin provisioning for general workloads to conserve datastore space.
+Use thin provisioning for general workloads to conserve datastore space. Reserve eager zeroed for workloads that need the first-write penalty removed or a vendor that requires it (for example, clustered shared disks).
 
 **6. Not configuring syslog forwarding**
 ESXi logs are volatile across reboots on diskless or USB-boot hosts. Forward to a central syslog server immediately after deployment.
@@ -288,10 +289,13 @@ vDS provides NetIOC, LACP, port mirroring, and centralized management. There is 
 **10. Not testing backup restores**
 VADP backups with CBT can have silent integrity issues. Regularly test full VM restores in an isolated environment.
 
+**11. Giving 8.x advice to a 9.x site**
+vSphere 9.0 removed vLCM baselines (VUM), CIM/SFCB, Integrated Windows Authentication, smart card login, vSphere Trust Authority, NPIV, and Storage DRS I/O balancing with SIOC. Check the version before recommending any of them.
+
 ## Official Vendor Sources
 Cite and fetch only these domains for VMware vSphere; anything else needs owner vetting.
 - Vendor: Broadcom (VMware by Broadcom)
-- Domains: `techdocs.broadcom.com`, `knowledge.broadcom.com`, `blogs.vmware.com`
+- Domains: `techdocs.broadcom.com`, `knowledge.broadcom.com`, `developer.broadcom.com`, `blogs.vmware.com`
 - Key pages: https://techdocs.broadcom.com/us/en/vmware-cis/vsphere/vsphere/8-0/vsphere-security/virtual-machine-encryption/how-vmcrypt-protects-your-environment.html, https://techdocs.broadcom.com/us/en/vmware-cis/vsphere/vsphere/8-0/vsphere-security/virtual-machine-encryption/encrypted-vsphere-vmotion.html, https://techdocs.broadcom.com/us/en/vmware-cis/vsphere/vsphere/8-0/vsphere-security/managing-tls-protocol-configuration-with-the-tls-reconfiguration-utility/managing-vsphere-tls.html
 
 ## Post-Quantum Cryptography (PQC)
@@ -308,8 +312,8 @@ Read `references/encryption.md` for storage and transport encryption, PQ status,
 
 | Version | Reference | What's version-specific |
 |---|---|---|
-| vSphere 8.x | `references/versions/8.md` | vSAN ESA, DPU/SmartNIC support, vLCM image-based management, vSphere+, Configuration Profiles, VM hardware versions 20-21 |
-| vSphere 9.x | `references/versions/9.md` | Broadcom licensing changes (subscription-only, per-core), AI/ML workload support (GPU partitioning, vGPU live migration), Confidential Computing (SEV-SNP/TDX), REST API v9, GraphQL API |
+| vSphere 8.x | `references/versions/8.md` | vSAN ESA, DPU/SmartNIC support, vLCM image-based management, Configuration Profiles, VM hardware versions 20-21, build table through 8.0 U3m |
+| vSphere 9.x | `references/versions/9.md` | 9.0 and 9.1 features (NVMe memory tiering, vSAN global dedup, SEV-SNP/TDX), features removed or deprecated in 9.0, discontinued CPUs, licensing, VCF.PowerCLI, support dates, build table through 9.1.2.0 |
 
 ## Reference Files
 

@@ -1,4 +1,4 @@
-# Citrix Hypervisor / XenServer Diagnostics Reference
+# XenServer Diagnostics Reference
 
 ## xe Diagnostic Commands
 
@@ -8,7 +8,7 @@
 # List all hosts with key parameters
 xe host-list params=name-label,uuid,enabled,host-metrics-live
 
-# Pool configuration and master identity
+# Pool configuration and coordinator identity
 xe pool-list params=all
 
 # Check HA status
@@ -102,7 +102,7 @@ chronyc tracking
 
 | Symptom | Likely Cause | Resolution |
 |---------|-------------|------------|
-| Pool management unavailable | Pool master down | `xe pool-emergency-transition-to-master` on a slave, then `xe pool-recover-slaves` |
+| Pool management unavailable | Pool coordinator down | `xe pool-emergency-transition-to-master` on a surviving host, then `xe pool-recover-slaves` |
 | VM fails to start | Insufficient memory or full SR | Check `free -m` in dom0; check SR utilisation with `xe sr-list` |
 | Live migration fails | No shared SR, CPU mismatch, or local ISO | Verify SR access on both hosts; apply CPU masking; detach local ISOs |
 | HA false fencing | Heartbeat disk I/O timeout or NTP skew | Check NFS/iSCSI connectivity; verify NTP with `chronyc tracking` |
@@ -119,7 +119,7 @@ chronyc tracking
 # Restart XAPI toolstack (running VMs are unaffected)
 xe-toolstack-restart
 
-# Emergency pool master transition
+# Emergency pool coordinator transition
 xe pool-emergency-transition-to-master
 xe pool-recover-slaves
 
@@ -137,5 +137,5 @@ xe pool-restore-database file-name=pool-db-backup.xml
 xen-bugtool --yestoall
 
 # Output saved to /var/opt/xen/bug-report/ as a tar.bz2 archive
-# Upload to Citrix Support for analysis
+# Upload to XenServer support for analysis
 ```

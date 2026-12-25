@@ -5,7 +5,8 @@
 # alarm summary, host connection state, VM tools status, snapshot age,
 # datastore capacity, and vSAN health (if applicable).
 #
-# Prerequisites: VMware.PowerCLI module installed
+# Prerequisites: VCF.PowerCLI module (9.x, PowerShell 7.4+), or the older
+#   VMware.PowerCLI on sites that have not moved yet
 #
 # Usage:
 #   .\03-powercli-health.ps1 -VCenterServer "vcenter.corp.local"

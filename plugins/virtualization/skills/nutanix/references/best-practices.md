@@ -14,7 +14,7 @@
 ## Replication Factor Selection
 
 - **RF2** -- Suitable for development, test, and non-critical workloads. Tolerates one node failure. Lower capacity overhead (2x raw).
-- **RF3** -- Required for production databases, ERP systems, and workloads where a second failure during rebuild would cause data loss. Tolerates two node failures. Higher capacity overhead (3x raw) and double write I/O.
+- **RF3** -- Required for production databases, ERP systems, and workloads where a second failure during rebuild would cause data loss. Tolerates two node failures. Higher capacity overhead (3x raw) and about 1.5x the write I/O of RF2.
 - Set RF per storage container, not per VM. Group workloads with similar criticality into the same container.
 
 ## Data Locality Optimization
@@ -41,11 +41,13 @@
 
 ## Upgrade Order and Rules
 
-1. Foundation (if applicable)
-2. AOS (cluster operating system)
-3. AHV (hypervisor)
-4. NCC (diagnostic framework)
-5. Prism Central
+1. Prism Central, because it must support the AOS versions it manages
+2. NCC and LCM on each cluster, then run `ncc health_checks run_all` and clear the findings
+3. Foundation (if applicable)
+4. AOS
+5. AHV and firmware
+
+This order is [UNVERIFIED]: Nutanix's page needs a browser to read. Confirm it for your LCM version at https://portal.nutanix.com/docs/Life-Cycle-Manager-Guide-v3_4:top-upgrade-recommended-order-t.html before starting.
 
 - AOS and AHV upgrades are rolling -- one node at a time, cluster stays online.
 - Use LCM (Life Cycle Manager) in Prism to manage firmware and software versions.
@@ -64,7 +66,7 @@
 
 - **Define RPO per workload** -- Not all workloads need NearSync or Metro. Match protection level to business impact.
 - **Configure remote sites before creating protection domain schedules** -- Replication fails silently without a valid target.
-- **Test DR regularly** -- Use Leap test failover (non-disruptive) to validate recovery plans quarterly.
+- **Test DR regularly** -- Use a recovery plan test failover (non-disruptive) to validate recovery plans quarterly.
 - **Monitor replication lag** -- NearSync and async DR show replication status in Prism. Alert if lag exceeds RPO target.
 - **Separate replication traffic** -- Dedicate network bandwidth for async/NearSync replication to prevent impact on production traffic.
 

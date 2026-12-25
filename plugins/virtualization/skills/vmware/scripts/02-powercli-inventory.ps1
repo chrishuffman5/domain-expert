@@ -4,8 +4,9 @@
 # Connects to vCenter and generates a comprehensive inventory report covering
 # hosts, VMs, datastores, networks, and clusters.
 #
-# Prerequisites: VMware.PowerCLI module installed
-#   Install-Module -Name VMware.PowerCLI -Scope CurrentUser
+# Prerequisites: VCF.PowerCLI module (9.x, PowerShell 7.4+), or the older
+#   VMware.PowerCLI on sites that have not moved yet
+#   Install-Module -Name VCF.PowerCLI -Scope CurrentUser
 #
 # Usage:
 #   .\02-powercli-inventory.ps1 -VCenterServer "vcenter.corp.local"

@@ -119,13 +119,14 @@ aws ec2 describe-security-groups \
 
 # ── Section 7: Elastic IP Usage ────────────────────────────────────────────
 section "SECTION 7 - Elastic IP Usage"
+echo "  Note: AWS bills every public IPv4 address, associated or idle."
 
 aws ec2 describe-addresses \
   --query 'Addresses[].[PublicIp,AllocationId,InstanceId,AssociationId]' \
   --output text 2>/dev/null | \
   while IFS=$'\t' read -r ip alloc instance assoc; do
     status="associated"
-    [[ -z "$instance" || "$instance" == "None" ]] && status="UNASSOCIATED (billing)"
+    [[ -z "$assoc" || "$assoc" == "None" ]] && status="UNASSOCIATED (idle)"
     printf "  %-15s | %-28s | Instance: %-19s | %s\n" \
       "$ip" "$alloc" "${instance:-none}" "$status"
   done || echo "  [INFO] No Elastic IPs allocated"

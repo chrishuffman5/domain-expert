@@ -1,4 +1,4 @@
-# Citrix Hypervisor / XenServer Architecture Reference
+# XenServer Architecture Reference
 
 ## Xen Hypervisor -- Type-1 Bare-Metal
 
@@ -6,7 +6,7 @@ Xen runs directly on hardware below all operating systems. It is intentionally m
 
 ### CPU Scheduling
 
-The Credit2 scheduler (default since XenServer 7.1) is work-conserving and proportional-share. Each vCPU receives a weight and optional cap. Credit2 replaced Credit1 for better fairness under contention and NUMA awareness.
+Xen's credit schedulers are work-conserving and proportional-share: each VM receives a weight and an optional cap. Upstream Xen made Credit2 the default in Xen 4.12. Which scheduler a XenServer release boots with is [UNVERIFIED]; check with `xl info | grep xen_scheduler`. XenServer 9 adds NUMA awareness.
 
 vCPU-to-pCPU pinning is possible via `xe vm-param-set VCPUs-params:mask` but rarely needed -- the scheduler handles placement automatically.
 
@@ -38,7 +38,15 @@ dom0 is a privileged Linux VM (CentOS 7-based in XenServer 8.x) that boots autom
 
 ### dom0 Sizing
 
-dom0 is a single point of failure per host. Default RAM allocation is 2-4 GB. For hosts running more than 20 VMs, increase to 4-8 GB. dom0 CPU allocation defaults to all pCPUs but runs at low priority relative to domU vCPUs.
+dom0 is a single point of failure per host. The default RAM allocation is 1 GiB plus 5% of physical memory, capped at 8 GiB. Raise it on dense hosts if dom0 is short of memory:
+
+```bash
+xe host-list uuid=<host-uuid> params=control-domain-uuid
+xe vm-memory-set uuid=<control-domain-uuid> memory=8192M
+# then migrate guests away and reboot the host
+```
+
+ dom0 CPU allocation defaults to all pCPUs but runs at low priority relative to domU vCPUs.
 
 Monitor dom0 with `top`, `free -m`, and `iostat` from within dom0 itself.
 
@@ -48,7 +56,7 @@ Monitor dom0 with `top`, `free -m`, and `iostat` from within dom0 itself.
 
 ### Paravirtualization (PV)
 
-The guest OS is aware it runs on Xen and uses Xen-optimized split drivers (frontend in guest, backend in dom0) for disk and network via shared-memory rings. Very low overhead; requires a PV-aware kernel. Pure PV mode is deprecated in favor of HVM with PV drivers.
+The guest OS is aware it runs on Xen and uses Xen-optimized split drivers (frontend in guest, backend in dom0) for disk and network via shared-memory rings. Pure PV guests were deprecated and then removed in Citrix Hypervisor 8.1. Convert any remaining PV guest to HVM before upgrading. The PV *drivers* remain in use inside HVM guests.
 
 ### Hardware Virtual Machine (HVM)
 
@@ -56,7 +64,7 @@ Full hardware emulation via Intel VT-x or AMD-V extensions. Supports unmodified 
 
 ### PVH (Paravirtualized Hardware)
 
-Hybrid mode introduced in XenServer 7.0. Uses hardware virtualization for privileged instructions, paravirtualization for I/O. Recommended for modern Linux guests -- provides the best combination of security and performance.
+Hybrid mode. Uses hardware virtualization for privileged instructions, paravirtualization for I/O. Do not assume a release supports PVH for ordinary guests; use HVM with the VM Tools unless the release documentation says otherwise [UNVERIFIED].
 
 ---
 
@@ -76,15 +84,14 @@ XAPI is the management plane -- an OCaml-based daemon running in dom0 that expos
 
 ### Pool Database
 
-The pool database is a distributed store replicated across all pool members and mastered by the pool master host. It contains all VM definitions, SR metadata, network configuration, and pool settings. Backup regularly with `xe pool-dump-database`.
+The pool database is a distributed store replicated across all pool members and mastered by the pool coordinator (`master` in the CLI). It contains all VM definitions, SR metadata, network configuration, and pool settings. Backup regularly with `xe pool-dump-database`.
 
 ### API Access
 
 All management operations route through XAPI:
 - **XenCenter** -- Windows GUI; connects via HTTPS to XAPI
 - **xe CLI** -- Shell client that communicates with the local XAPI daemon (or remote with `-s`, `-u`, `-pw`)
-- **Web console** -- Browser-based (newer releases)
-- **Terraform** -- via the XenServer provider
+- **Terraform** -- via the official `xenserver/xenserver` provider (github.com/xenserver/terraform-provider-xenserver)
 - **OpenStack** -- via Nova compute driver
 
 ---
@@ -101,11 +108,14 @@ XenServer abstracts storage through Storage Repositories (SRs) containing Virtua
 |---------|---------|---------------|--------|----------|
 | Local LVM | LVM on local disk | No (thick) | No | Single-host, high IOPS |
 | ext | ext3/ext4 on local disk | Yes (VHD) | No | Local with snapshots/cloning |
+| XFS | XFS on local disk | Yes (QCOW2) | No | Local disks larger than 2 TiB |
 | NFS | VHD files on NFS export | Yes | Yes | Mid-tier, simple operations |
 | lvmoiscsi | LVM over iSCSI LUN | No | Yes | High-throughput block I/O |
 | lvmohba | LVM over FC HBA | No | Yes | Lowest-latency block storage |
-| GFS2 | Clustered FS over SAN | Yes | Yes | Active-active, vGPU migration |
+| GFS2 | Clustered FS over SAN | Yes (QCOW2) | Yes | Thin provisioning on shared block storage; max 16 hosts |
 | SMB | VHD files on SMB share | Yes | Yes | Windows file server integration |
+
+Virtual disk limits: 2,040 GiB on VHD-based SRs and 16 TiB on QCOW2-based SRs (GFS2, XFS).
 
 ### VHD Chains and Coalescing
 
@@ -115,7 +125,7 @@ Coalescing merges parent-child VHDs to flatten chains. It runs as a background S
 
 ### IntelliCache
 
-IntelliCache uses local SSD storage on the host as a read cache for shared SRs. Reduces network I/O for read-heavy workloads (e.g., VDI boot storms). Configured per-host with a local caching SR.
+IntelliCache uses local SSD storage on the host as a read cache for shared SRs. Reduces network I/O for read-heavy workloads (e.g., VDI boot storms). Configured per-host with a local caching SR. Not available for disks on GFS2.
 
 ---
 
@@ -123,7 +133,7 @@ IntelliCache uses local SSD storage on the host as a read cache for shared SRs. 
 
 ### Open vSwitch (OVS)
 
-XenServer uses OVS as its default virtual switch (since version 6.0). OVS provides VLANs (802.1Q), bonding, QoS, and OpenFlow support for SDN integration.
+XenServer uses OVS as its default virtual switch. XenServer 9 removed the older Linux bridge stack, so OVS is the only option there. OVS provides VLANs (802.1Q), bonding, QoS, and OpenFlow support for SDN integration.
 
 ### Network Objects
 
@@ -165,9 +175,9 @@ HA requires shared storage for a heartbeat disk. Hosts exchange UDP heartbeats o
 - Set `ha-host-failures-to-tolerate` to define how many host failures the pool can absorb
 - Reserve N+1 capacity -- HA cannot guarantee restarts if the pool lacks resources
 
-### Pool Master Election
+### Pool Coordinator Election
 
-If the pool master fails with HA enabled, surviving hosts elect a new master automatically. Without HA, management operations halt until an administrator manually promotes a slave with `xe pool-emergency-transition-to-master`.
+If the pool coordinator fails with HA enabled, surviving hosts elect a new one automatically. Without HA, management operations halt until an administrator manually promotes another host with `xe pool-emergency-transition-to-master`.
 
 ---
 
@@ -200,13 +210,19 @@ When mixing CPU generations within the same vendor family, use CPU masking to hi
 
 | Release | Key Changes |
 |---------|-------------|
-| XenServer 6.x | Open vSwitch introduced; XenMotion GA |
-| XenServer 7.0 | PVH guest support |
-| XenServer 7.1 | Credit2 scheduler default; LTSR designation |
-| XenServer 8.0 | CentOS 7-based dom0; improved secure boot |
-| XenServer 8.2 | Changed Block Tracking (CBT) API for backup; LTSR |
-| XenServer 8.3+ | Citrix Hypervisor rebranding; web console |
+| XenServer 7.0 to 7.6 (2016-2018) | 7.1 was an LTSR; 7.3 added the Changed Block Tracking (CBT) API. End of life |
+| Citrix Hypervisor 8.0 (2019) | Renamed from XenServer. End of life |
+| Citrix Hypervisor 8.1 (2019) | PV guests removed. End of life |
+| Citrix Hypervisor 8.2 CU1 LTSR (2020) | End of life 2025-06-25 |
+| XenServer 8.4 (preview 2023) | Renamed back to XenServer; update channels replace hotfixes. Supported to November 2028 |
+| XenServer 9 (GA 2026-07-02) | NUMA awareness, host UEFI Secure Boot, OVS only, Python 2 and BIOS host boot removed. Supported to July 2031 |
+
+Sources (fetched 2026-12-25): https://www.xenserver.com/resources/lifecycle, https://docs.xenserver.com/en-us/xenserver/9/document-history.html, https://docs.xenserver.com/us/en/xenserver/9/whats-new/removed-features.html, https://docs.xenserver.com/en-us/xenserver/8/whats-new/removed-features.html
 
 ### XCP-ng
 
-XCP-ng is the community open-source fork of XenServer. Functionally equivalent for most workloads, uses the same xe CLI and XAPI, and is compatible with Xen Orchestra (web-based management alternative to XenCenter). Citrix Hypervisor requires a commercial license for advanced features (IntelliCache, GPU passthrough, live patching, HA).
+XCP-ng is the open-source fork of XenServer, maintained by Vates. It uses the same `xe` CLI and XAPI and is managed with Xen Orchestra. Vendor facts, checked 2026-12-25:
+- **8.3 LTS** is the production release, supported until 2028-11-30. **8.2 LTS** ended 2025-09-16.
+- **9.0** is at alpha (2026-12-18): AlmaLinux 10 dom0, Xen 4.21, kernel 6.12. It is developed separately from XenServer 9, so do not assume the two match.
+
+XenServer Premium features include dynamic Workload Balancing, NVIDIA vGPU, thin provisioning on shared block storage, SMB storage, CBT, SR-IOV, and SNMP/NRPE monitoring. Check the current feature matrix before saying whether another feature needs a licence.

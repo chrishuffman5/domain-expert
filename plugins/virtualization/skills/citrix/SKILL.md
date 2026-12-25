@@ -1,12 +1,33 @@
 ---
 name: citrix
-description: "Citrix Hypervisor (XenServer) expertise across all versions (6.x through 8.x, XCP-ng): Xen Type-1 hypervisor, dom0/domU architecture, XAPI toolstack, xe CLI, Storage Repositories (NFS, iSCSI, FC, GFS2), Open vSwitch networking, XenMotion live migration, pool management, HA with fencing, VM lifecycle, snapshots, backup strategies, and XenCenter/web console administration. Use for \"XenServer\", \"Citrix Hypervisor\", \"Xen\", \"xe \", \"XenCenter\", \"XenMotion\", \"dom0\", \"XAPI\"."
+description: "Citrix Hypervisor (XenServer) expertise (XenServer 8.4 and 9, older Citrix Hypervisor and XenServer releases, XCP-ng): Xen Type-1 hypervisor, dom0/domU architecture, XAPI toolstack, xe CLI, Storage Repositories (NFS, iSCSI, FC, GFS2), Open vSwitch networking, XenMotion live migration, pool management, HA with fencing, VM lifecycle, snapshots, backup strategies, and XenCenter/web console administration. Use for \"XenServer\", \"Citrix Hypervisor\", \"Xen\", \"xe \", \"XenCenter\", \"XenMotion\", \"dom0\", \"XAPI\"."
 license: MIT
 ---
 
-# Citrix Hypervisor / XenServer
+# XenServer (formerly Citrix Hypervisor)
 
-This skill covers Citrix Hypervisor (XenServer) across all versions (6.x through 8.x and XCP-ng). It covers:
+This skill covers XenServer, its earlier Citrix Hypervisor releases, and XCP-ng.
+
+## Current Versions
+
+Checked 2026-12-25 against the vendor lifecycle pages.
+
+| Product | Status | Supported until |
+|---|---|---|
+| **XenServer 9** | Latest, GA 2026-07-02 | July 2031 |
+| XenServer 8.4 (documented as "XenServer 8") | Supported | November 2028 |
+| Citrix Hypervisor 8.2 CU1 LTSR | **End of life** | Ended 2025-06-25 |
+| XenServer 7.x and older | End of life | Ended |
+| **XCP-ng 8.3 LTS** (Vates) | Current production release | 2028-11-30 |
+| XCP-ng 8.2 LTS | **End of life** | Ended 2025-09-16 |
+| XCP-ng 9.0 | Alpha (2026-12-18), not for production | -- |
+
+- **Name:** XenServer became Citrix Hypervisor at 8.0 and went back to XenServer at 8 (2023). Use "XenServer" for current releases.
+- **Editions:** new licences are Premium or Trial (3 hosts, 90 days). Standard only runs until existing licences expire. Licences are per socket and use the License Activation Service; file-based licensing is being withdrawn.
+- **Terminology:** current docs say "pool coordinator" and "supporter". The `xe` commands still use `master` and `slaves`.
+- **XenServer 9 removes** the Linux bridge network stack (Open vSwitch only), Python 2 in dom0, BIOS boot for hosts, and software FCoE. It adds NUMA awareness and host UEFI Secure Boot. Check these before upgrading from 8.4.
+
+It covers:
 
 - Xen Type-1 bare-metal hypervisor architecture (dom0, domU, PV, HVM, PVH)
 - XAPI toolstack (OCaml daemon, XML-RPC/JSON-RPC API, pool database)
@@ -16,10 +37,10 @@ This skill covers Citrix Hypervisor (XenServer) across all versions (6.x through
 - Open vSwitch networking (VLANs, bonds, QoS, PIFs, VIFs)
 - Network separation (management, storage, VM, migration traffic)
 - XenMotion and Storage XenMotion live migration
-- Pool architecture, pool master election, and CPU masking
+- Pool architecture, pool coordinator election, and CPU masking
 - High Availability with heartbeat disks and self-fencing
 - VM lifecycle (create, start, stop, snapshot, checkpoint, export/import)
-- XenCenter GUI and web console administration
+- XenCenter GUI administration
 - Backup strategies (VM export, CBT, pool database backup)
 - Performance monitoring (RRDD metrics, dom0 resource tuning)
 
@@ -35,7 +56,7 @@ When you receive a request:
    - **Migration** -- Apply XenMotion and Storage XenMotion expertise
    - **Scripting** -- Reference xe CLI patterns and dom0 shell access
 
-2. **Identify version** -- Determine which XenServer version or XCP-ng release the user is running. Version matters for CBT support, PVH availability, and feature licensing.
+2. **Identify version** -- Determine which XenServer version or XCP-ng release the user is running. Version matters for the update method (update channels on 8.4 and 9, hotfixes before that), virtual disk limits, and feature licensing. If the release is end of life, say so first.
 
 3. **Load context** -- Read the relevant reference file for deep knowledge.
 
@@ -49,10 +70,10 @@ When you receive a request:
 
 ### Xen Hypervisor Architecture
 
-Xen is a Type-1 bare-metal hypervisor. It manages CPU scheduling (Credit2 scheduler) and memory partitioning. I/O is delegated to the privileged dom0 domain via a split-driver model.
+Xen is a Type-1 bare-metal hypervisor. It manages CPU scheduling and memory partitioning. I/O is delegated to the privileged dom0 domain via a split-driver model.
 
 - **dom0** -- Privileged Linux VM (CentOS-based) with direct hardware access. Runs XAPI, all device drivers, and I/O backends. Single point of failure per host.
-- **domU** -- Unprivileged guest VMs. PV (paravirtualized), HVM (full hardware virtualization), or PVH (hybrid).
+- **domU** -- Unprivileged guest VMs. HVM (full hardware virtualization) or PVH (hybrid). PV guests were removed in 8.1; convert them to HVM.
 - **XAPI** -- OCaml management daemon exposing XML-RPC/JSON-RPC API. All management flows through XAPI.
 
 ### xe CLI Operations
@@ -91,12 +112,15 @@ XenServer abstracts storage through SRs containing VDIs attached to VMs as VBDs.
 | SR Type | Backend | Thin Provisioning | Best For |
 |---------|---------|-------------------|----------|
 | Local LVM | LVM on local disk | No (thick) | Single-host, high IOPS |
-| ext | ext3 on local disk | Yes (VHD) | Local with snapshots/cloning |
+| ext | ext3/ext4 on local disk | Yes (VHD) | Local with snapshots/cloning |
+| XFS | XFS on local disk | Yes (QCOW2) | Local disks larger than 2 TiB |
 | NFS | VHD on NFS share | Yes | Mid-tier, simple operations |
 | iSCSI (lvmoiscsi) | LVM over iSCSI LUN | No | High-throughput block I/O |
 | Fibre Channel | LVM over FC HBA | No | Lowest-latency block storage |
-| GFS2 | Clustered FS over SAN | Yes | Active-active, vGPU migration |
+| GFS2 | Clustered FS over SAN | Yes (QCOW2) | Thin provisioning on shared block storage |
 | SMB | VHD on Windows share | Yes | Windows file server integration |
+
+Virtual disk size limits: 2,040 GiB on VHD-based SRs (NFS, LVM, ext) and 16 TiB on QCOW2-based SRs (GFS2, XFS). GFS2 pools are limited to 16 hosts.
 
 ```bash
 # Create NFS SR
@@ -137,7 +161,7 @@ Network separation best practice: dedicate NICs or VLANs for management, storage
 
 ### Pool Management and HA
 
-A pool is a group of identically-versioned hosts sharing storage. One host is the pool master; all XAPI writes route through it.
+A pool is a group of identically-versioned hosts sharing storage. One host is the pool coordinator (called `master` in the CLI); all XAPI writes route through it.
 
 ```bash
 # Enable HA with heartbeat SR
@@ -148,7 +172,7 @@ xe vm-param-set uuid=<vm-uuid> ha-restart-priority=restart
 xe host-evacuate uuid=<host-uuid>
 xe host-disable uuid=<host-uuid>
 
-# Emergency master recovery
+# Emergency coordinator recovery (run on a surviving host)
 xe pool-emergency-transition-to-master
 xe pool-recover-slaves
 
@@ -186,7 +210,7 @@ xe vm-import filename=my-vm.xva sr-uuid=<sr-uuid>
 ## Common Pitfalls
 
 **1. dom0 undersized for VM density**
-Default dom0 RAM (2-4 GB) is insufficient for hosts running many VMs. Increase to 4-8 GB to prevent dom0 memory pressure that degrades all guest I/O.
+The default is 1 GiB plus 5% of physical memory, capped at 8 GiB. Check it on hosts running many VMs and raise it if dom0 swaps, because dom0 memory pressure degrades all guest I/O. Change it with `xe vm-memory-set` on the control domain, then reboot the host.
 
 **2. Deep VHD snapshot chains causing slow I/O**
 NFS and ext SRs build VHD parent-child chains on snapshot. Chains deeper than 10 levels degrade read performance. Limit snapshots and run `xe sr-scan` to trigger coalescing.
@@ -212,14 +236,17 @@ Shared networks cause management timeouts during storage-heavy operations. Dedic
 **9. Ignoring coalesce tasks after snapshot deletion**
 Deleting a snapshot does not immediately reclaim space. Coalescing runs as a background SM task. Check `xe task-list | grep -i coalesce` and run `xe sr-scan` if space is not recovered.
 
-**10. Applying patches without testing on a non-production host first**
-XenServer hotfixes can cause regressions. Always test on a non-production host and verify `xe patch-list` output before rolling across the pool.
+**10. Using the old hotfix process on XenServer 8.4 or 9**
+Current releases take updates from a channel (Early Access, Normal, or Offline bundles), not from individual hotfixes, and `xe patch-list` does not describe them. Test on a pool that follows Early Access. Always update the pool coordinator first, then the other hosts one at a time. See `references/best-practices.md` for the commands.
+
+**11. Upgrading supporters before the coordinator**
+Major upgrades and updates both start with the pool coordinator. The reverse order leaves the pool unmanageable.
 
 ## Official Vendor Sources
 Cite and fetch only these domains for Citrix Hypervisor/XenServer; anything else needs owner vetting.
 - Vendor: Cloud Software Group (Citrix, XenServer, NetScaler). XCP-ng is a separate project (Vates): its domains are not yet confirmed, vet before citing.
-- Domains: `docs.xenserver.com`, `docs.citrix.com`, `support.citrix.com`, `www.citrix.com`, `docs.netscaler.com`
-- Key pages: https://docs.xenserver.com/us/en/xenserver/8/hosts-pools/certificate-verification.html, https://docs.xenserver.com/en-us/xencenter/8-2/hosts-certificates.html, https://docs.netscaler.com/en-us/citrix-adc/current-release/ssl/hybrid-pqc.html
+- Domains: `docs.xenserver.com`, `www.xenserver.com`, `docs.citrix.com`, `support.citrix.com`, `www.citrix.com`, `docs.netscaler.com`
+- Key pages: https://www.xenserver.com/resources/lifecycle, https://docs.xenserver.com/en-us/xenserver/9/document-history.html, https://docs.xenserver.com/us/en/xenserver/8/update.html, https://docs.xenserver.com/us/en/xenserver/8/hosts-pools/certificate-verification.html, https://docs.xenserver.com/en-us/xencenter/8-2/hosts-certificates.html, https://docs.netscaler.com/en-us/citrix-adc/current-release/ssl/hybrid-pqc.html
 
 ## Post-Quantum Cryptography (PQC)
 

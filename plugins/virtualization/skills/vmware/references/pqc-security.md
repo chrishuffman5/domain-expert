@@ -23,7 +23,7 @@ Last verified: 2026-12-05 against vendor documentation. Claims marked [UNVERIFIE
 ## Vendor PQC status
 
 - **TLS profiles**: vSphere 8.0 Update 3 introduced TLS profiles (`COMPATIBLE` default, `MANUAL` for custom ciphers; vCenter profiles API-only) and ESXi 9.0 adds `NIST_2024_TLS_13_ONLY` (Broadcom TechDocs and KB 440138, fetched 2026-12-05). The `NIST_2024` name on 8.0 U3 was not confirmed on the pages read [UNVERIFIED]. No profile documented as offering ML-KEM groups [UNVERIFIED].
-- **vSphere 9 / VCF 9**: no PQC (ML-KEM key exchange, ML-DSA certificates) statement found [UNVERIFIED]. The skill's `versions/9.md` notes ACME certificate support and automated certificate rotation, which make a later certificate-algorithm change cheaper.
+- **vSphere 9 / VCF 9**: no PQC (ML-KEM key exchange, ML-DSA certificates) statement found [UNVERIFIED].
 - **Underlying TLS library**: ESXi and vCenter ship VMware-built OpenSSL; whether any release ships OpenSSL 3.5+ with hybrid groups enabled is [UNVERIFIED]. Nothing is inherited from the guest OS.
 - **KMIP / key providers**: no PQ KMIP TLS documented [UNVERIFIED]; the KMS vendor's TLS stack also matters.
 - **FIPS**: vSphere has FIPS 140-validated modules for classical algorithms; no PQC algorithm validation published [UNVERIFIED].
@@ -74,7 +74,7 @@ If `X25519MLKEM768` is ever negotiated, record the build that introduced it; unt
 - Apply the strictest TLS profile your clients support (`NIST_2024` on 8.0 U3+), disable TLS 1.0/1.1, and prefer TLS 1.3.
 - Carry cross-site vMotion, vSphere Replication and VCF links over a PQC-capable IPsec/VPN (see the `ipsec` skill) until vSphere offers hybrid key exchange.
 - Keep ESXi SSH and the vCenter appliance shell disabled; enable only for break-glass.
-- Shorten certificate lifetimes (ACME on vSphere 9) and inventory the VMCA root and SSO signing certificates for later ML-DSA migration.
+- Shorten certificate lifetimes where your CA process allows it and inventory the VMCA root and SSO signing certificates for later ML-DSA migration.
 - Put the vSphere Client behind a PQC-capable reverse proxy only if your support policy permits it [UNVERIFIED support status]; never proxy ESXi-to-vCenter traffic.
 
 ## Gaps and roadmap

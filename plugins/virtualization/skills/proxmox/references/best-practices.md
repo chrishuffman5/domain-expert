@@ -82,21 +82,24 @@ Enable jumbo frames (MTU 9000) on Ceph, NFS, and migration networks:
 
 ## HA Fencing
 
-### Always Configure Fencing Before Enabling HA
+### How Fencing Works
 
-Without working fencing, HA cannot safely restart VMs. If a node is unresponsive, its state is unknown -- it might still be running VMs.
+PVE fences by watchdog only: a node that loses quorum resets itself. It works out of the box with `softdog`. IPMI/iDRAC/iLO power fencing is not supported; keep the BMC for manual recovery.
 
-### Fencing Priority
+### Choosing the Watchdog
 
-1. **IPMI/iDRAC/iLO (best):** Out-of-band power management. Works even when OS is hung. Most reliable.
-2. **Hardware watchdog:** Timer that triggers hard reboot if not reset by the HA manager. Good fallback.
-3. **Softdog (acceptable):** Software watchdog. Less reliable than hardware but better than nothing.
+1. **Hardware watchdog (best):** works even when the kernel is hung. Set `WATCHDOG_MODULE` in `/etc/default/pve-ha-manager` and reboot. Disable vendor BMC software that drives the same watchdog.
+2. **Softdog (default):** Linux kernel watchdog. Works without setup, but depends on the kernel still running.
+
+### Protect the Corosync Network
+
+Most unexpected HA reboots are corosync latency problems, not host failures. Give corosync a dedicated link and a second link on another network, and never share its only link with Ceph, backup or migration traffic.
 
 ### Testing Fencing
 
-- Simulate node failure by blocking Corosync traffic (not by pulling power in production)
-- Verify HA fences the node and restarts resources on another node
-- Test power-off via IPMI: `ipmitool -H <bmc-ip> -U admin -P pass power off`
+- In a maintenance window, cut one node's cluster network and confirm that it resets itself after about a minute
+- Verify its HA resources restart on another node
+- Use `ha-manager crm-command node-maintenance enable <node>` for planned work instead of letting HA react
 - Monitor HA state: `ha-manager status`
 
 ---
@@ -109,7 +112,7 @@ CPU overcommit is normal and expected. Proxmox schedules vCPUs on physical cores
 
 **Guidelines:**
 - 4:1 to 8:1 vCPU-to-pCPU ratio is typical for mixed workloads
-- Use `cpu_units` to set relative priority (default 1024; higher = more CPU time)
+- Use `cpuunits` to set relative priority (default 100 with cgroup v2, which is all of 9.x; higher = more CPU time)
 - Use `cpulimit` to cap a VM's CPU usage (e.g., `cpulimit=2` = max 2 cores equivalent)
 - Monitor CPU steal time inside guests to detect contention
 

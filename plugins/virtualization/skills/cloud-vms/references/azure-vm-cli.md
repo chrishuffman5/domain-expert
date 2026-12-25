@@ -13,7 +13,7 @@ Complete `az vm` CLI reference for instance lifecycle, images, disks, networking
 az vm create \
   --resource-group myRG \
   --name myVM \
-  --image Ubuntu2204 \
+  --image Ubuntu2404 \
   --size Standard_D4s_v5 \
   --admin-username azureuser \
   --ssh-key-values ~/.ssh/id_rsa.pub \
@@ -110,7 +110,7 @@ az vm resize \
 
 # Resize with explicit deallocate
 az vm deallocate --resource-group myRG --name myVM
-az vm resize --resource-group myRG --name myVM --size Standard_F8s_v2
+az vm resize --resource-group myRG --name myVM --size Standard_F8as_v6
 az vm start --resource-group myRG --name myVM
 ```
 
@@ -137,7 +137,8 @@ az vm show \
 ### Marketplace Images
 
 ```bash
-# Common images (cached list)
+# Common image aliases. As of 2026-12-25 there is no alias for Ubuntu 26.04 or
+# Windows Server 2025: use the full publisher:offer:sku:version URN for those.
 az vm image list --output table
 
 # Search by publisher
@@ -146,10 +147,12 @@ az vm image list-publishers --location eastus --output table | grep -i canonical
 # List offers and SKUs
 az vm image list-offers --location eastus --publisher Canonical --output table
 az vm image list-skus --location eastus --publisher Canonical \
-  --offer 0001-com-ubuntu-server-jammy --output table
+  --offer ubuntu-24_04-lts --output table
 ```
 
 ### Custom Images
+
+New Gen2 VMs use Trusted Launch by default. For those, skip managed images and capture straight into a Compute Gallery with `az sig image-version create --virtual-machine <vm-id>` (next section). `az image create` is for older Gen1/standard-security VMs.
 
 ```bash
 # Generalize VM (run waagent -deprovision inside Linux first)
@@ -176,7 +179,7 @@ az vm create \
 ### Azure Compute Gallery (Shared Image Gallery)
 
 ```bash
-# Create gallery and image definition
+# Create gallery and image definition (defaults: Hyper-V generation V2, Trusted Launch supported)
 az sig create --resource-group myRG --gallery-name myGallery --location eastus
 
 az sig image-definition create \
@@ -186,7 +189,8 @@ az sig image-definition create \
   --publisher myOrg --offer myApp --sku 1.0 \
   --os-type Linux --os-state Generalized
 
-# Create image version with multi-region replication
+# Create image version with multi-region replication.
+# For a Trusted Launch source, replace --managed-image with --virtual-machine <vm-resource-id>
 az sig image-version create \
   --resource-group myRG \
   --gallery-name myGallery \
@@ -218,8 +222,11 @@ az disk list --resource-group myRG --output table
 # Resize (no downtime for data disks)
 az disk update --resource-group myRG --name myDataDisk --size-gb 1024
 
-# Change SKU
-az disk update --resource-group myRG --name myDataDisk --sku UltraSSD_LRS
+# Change SKU (between Standard and Premium SSD)
+az disk update --resource-group myRG --name myDataDisk --sku StandardSSD_LRS
+
+# Ultra Disk: create it new and copy the data; an existing disk cannot be switched to Ultra
+az disk create --resource-group myRG --name myUltraDisk --size-gb 512 --sku UltraSSD_LRS --zone 1
 ```
 
 ### Attach and Detach
@@ -277,9 +284,14 @@ az network vnet create \
   --resource-group myRG --name myVNet \
   --address-prefix 10.0.0.0/16 --location eastus
 
-az network subnet create \
+az network vnet subnet create \
   --resource-group myRG --vnet-name myVNet \
   --name mySubnet --address-prefix 10.0.1.0/24
+
+# New VNets have no default outbound internet access: add a NAT Gateway
+az network public-ip create --resource-group myRG --name natIP --sku Standard --allocation-method Static
+az network nat gateway create --resource-group myRG --name myNat --public-ip-addresses natIP
+az network vnet subnet update --resource-group myRG --vnet-name myVNet --name mySubnet --nat-gateway myNat
 ```
 
 ### NSG and Rules
@@ -372,7 +384,7 @@ az vm run-command invoke \
 az vm run-command invoke \
   --resource-group myRG --name myWinVM \
   --command-id RunPowerShellScript \
-  --scripts "Get-Service | Where-Object {$_.Status -eq 'Running'}"
+  --scripts 'Get-Service | Where-Object {$_.Status -eq "Running"}'
 
 # List available run commands
 az vm run-command list --location eastus --output table

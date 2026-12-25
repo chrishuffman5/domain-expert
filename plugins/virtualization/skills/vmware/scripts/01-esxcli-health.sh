@@ -31,7 +31,7 @@ echo ""
 echo "Maintenance Mode:"
 esxcli system maintenanceMode get
 
-# --- Hardware Health (CIM) ---
+# --- Hardware Health (esxcli) ---
 echo ""
 echo "2. HARDWARE HEALTH"
 echo "$SECTION"

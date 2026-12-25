@@ -143,9 +143,9 @@ echo "$SECTION"
 if command -v virsh >/dev/null 2>&1; then
     virsh list --all 2>/dev/null
 
-    total=$(virsh list --all --name 2>/dev/null | grep -c '.' || echo 0)
-    running=$(virsh list --state-running --name 2>/dev/null | grep -c '.' || echo 0)
-    shutoff=$(virsh list --state-shutoff --name 2>/dev/null | grep -c '.' || echo 0)
+    total=$(virsh list --all --name 2>/dev/null | grep -c '.' || true)
+    running=$(virsh list --state-running --name 2>/dev/null | grep -c '.' || true)
+    shutoff=$(virsh list --state-shutoff --name 2>/dev/null | grep -c '.' || true)
 
     echo ""
     echo "Total: $total  Running: $running  Shut off: $shutoff"

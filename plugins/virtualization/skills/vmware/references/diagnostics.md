@@ -125,7 +125,7 @@ A PSOD is ESXi's kernel panic. The host halts and displays a diagnostic screen.
 
 ### Prevention
 - Keep ESXi, drivers, and firmware at HCL-validated versions
-- Monitor CIM hardware health for early warnings
+- Monitor hardware health for early warnings (CIM on 8.x; BMC/Redfish or vendor plugin on 9.x, where CIM was removed)
 - Enable network core dump collection for headless hosts
 - Deploy HA so VMs auto-restart on surviving hosts
 

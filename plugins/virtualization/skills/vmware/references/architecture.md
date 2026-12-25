@@ -45,7 +45,7 @@ Userworlds run in a restricted environment on top of the VMkernel:
 | `hostd` | Local VM management, VI API, authentication | `/etc/init.d/hostd restart` |
 | `vpxa` | vCenter agent, relays management commands | `/etc/init.d/vpxa restart` |
 | `fdm` | HA Fault Domain Manager, heartbeating | Automatic via HA |
-| `sfcbd` | CIM broker for hardware health (WBEM) | `/etc/init.d/sfcbd-watchdog restart` |
+| `sfcbd` | CIM broker for hardware health (WBEM); 8.x only, removed in ESX 9.0 | `/etc/init.d/sfcbd-watchdog restart` |
 | `ntpd` | Time synchronization | `/etc/init.d/ntpd restart` |
 | `vobd` | vSphere Observability daemon | Automatic |
 
@@ -94,7 +94,7 @@ VMDKs consist of two files:
 Provisioning types:
 - **Thin**: grows on demand. Best for general use. Monitor datastore free space.
 - **Thick Lazy Zeroed**: full space allocated, zeroed on first write. Default for some operations.
-- **Thick Eager Zeroed**: allocated and pre-zeroed at creation. Required for FT. Best I/O performance.
+- **Thick Eager Zeroed**: allocated and pre-zeroed at creation. Avoids the first-write penalty.
 
 ### Snapshots
 
@@ -113,10 +113,12 @@ Snapshot files:
 | vSphere Version | Hardware Version | Key Capabilities |
 |---|---|---|
 | vSphere 6.7 | 14 | USB 3.0, NVDIMM |
-| vSphere 7.0 | 19 | Precision clock, vTPM |
-| vSphere 8.0 | 20 | 4 NVMe controllers, PTP clock, USB 3.2 |
-| vSphere 8.0 U2 | 21 | Improved NUMA topology, enhanced encryption |
-| vSphere 9.0 | 21+ | Confidential VM support |
+| vSphere 7.0 | 17 | Precision clock, watchdog timer |
+| vSphere 7.0 U1 | 18 | Larger VM maximums |
+| vSphere 7.0 U2 / U3 | 19 | |
+| vSphere 8.0 / 8.0 U1 | 20 | 4 NVMe controllers, PTP clock, USB 3.2 |
+| vSphere 8.0 U2 / U3 | 21 | Improved NUMA topology, enhanced encryption |
+| vSphere 9.0 / 9.1 | 22 | Up to 960 vCPUs, newer vTPM revision |
 
 VMs are backward-compatible but not forward-compatible. Upgrade requires VM power cycle (not just reboot). Always upgrade VMware Tools before hardware version.
 
@@ -181,8 +183,8 @@ HA provides automated VM restart on surviving hosts after host failure.
 - Datastore heartbeating: secondary check via VMFS on-disk lock. Distinguishes network partition from host failure
 
 **Host Roles:**
-- Primary host: elected by FDM. Monitors secondaries, initiates VM restarts. Up to 5 primaries per cluster.
-- Secondary hosts: report status to primary, execute restart instructions.
+- Primary host: exactly one per cluster, elected by FDM. Monitors secondaries, initiates VM restarts. (Five primaries was the pre-vSphere 5 design.)
+- Secondary hosts: all others. Report status to the primary, execute restart instructions, and re-elect if the primary fails.
 
 **Admission Control Policies:**
 - **Percentage-based** (recommended): reserves X% of cluster CPU and memory for failover
@@ -199,10 +201,9 @@ FT provides zero-downtime protection by maintaining a live shadow VM in lockstep
 
 Requirements:
 - FT Logging VMkernel port (10 GbE minimum, dedicated NIC recommended)
-- Thick eager zeroed disks
-- Up to 8 vCPUs (SMP-FT, vSphere 7+)
+- vCPUs per FT VM depend on licence: 2 with Standard, 8 with Enterprise Plus or VVF. Per host, the defaults are 4 FT VMs (`das.maxftvmsperhost`) and 8 FT vCPUs (`das.maxftvcpusperhost`)
 - Shared storage
-- No snapshots, linked clones, or Storage vMotion for FT VMs
+- No snapshots (except disk-only backup snapshots), linked clones, Storage vMotion, vVols, or I/O filters for FT VMs
 
 ### DRS (Distributed Resource Scheduler)
 
@@ -226,7 +227,7 @@ DRS continuously monitors CPU and memory utilization across cluster hosts and us
 
 **DRS Groups:** Organize VMs and hosts into named groups. Rules reference groups, not individual VMs/hosts.
 
-**Predictive DRS:** Uses vRealize/Aria Operations forecasting to preemptively migrate VMs before predicted contention.
+**Predictive DRS:** Uses VCF Operations (formerly Aria/vRealize Operations) forecasting to preemptively migrate VMs before predicted contention.
 
 ---
 
@@ -315,11 +316,11 @@ SPBM decouples storage requirements from physical storage. Define VM storage pol
 
 ### Storage DRS (SDRS)
 
-Balances I/O load and space across datastores in a Datastore Cluster. Uses Storage vMotion to migrate VMDKs. Thresholds: space utilization (default 80%), I/O latency (default 15 ms).
+Balances I/O load and space across datastores in a Datastore Cluster. Uses Storage vMotion to migrate VMDKs. Thresholds: space utilization (default 80%), I/O latency (default 15 ms). vSphere 9.0 removed I/O-latency balancing and SIOC: on 9.x only space balancing and initial placement remain.
 
 ### vVols (Virtual Volumes)
 
-Maps individual VM objects directly to array objects. VASA provider communicates capabilities from array to vCenter. SPBM policies enforced natively by the array. Per-VM snapshots, replication, and encryption without VMFS overhead.
+Maps individual VM objects directly to array objects. VASA provider communicates capabilities from array to vCenter. SPBM policies enforced natively by the array. Per-VM snapshots, replication, and encryption without VMFS overhead. Deprecated in vSphere 9.0 and due for removal in a later release: plan migrations to VMFS, NFS or vSAN.
 
 ---
 
@@ -342,7 +343,7 @@ All writes flow through cache tier before destaging to capacity.
 
 - Single flat pool -- no disk groups, no cache/capacity distinction
 - All NVMe drives contribute equally
-- Always-on compression and deduplication
+- Compression on by default; no deduplication in 8.x. Global deduplication is opt-in: limited availability in 9.0, generally available in 9.1 (3-64 host clusters, not stretched or 2-node)
 - ~4x IOPS improvement over OSA
 - Improved snapshot performance (no traditional delta chains)
 - All-NVMe storage required; separate ESA HCL
@@ -368,7 +369,7 @@ vSAN stretched cluster spans two sites with a witness at a third site. FTT=1 wit
 ### vSAN Health
 
 Monitor via Cluster > Monitor > vSAN > Health in vSphere Client. Key checks:
-- Network health: multicast connectivity, MTU consistency
+- Network health: unicast connectivity between hosts, MTU consistency
 - Data health: object health, rebuild status
 - Physical disk health: disk failures, endurance
 - Cluster health: host status, time sync
