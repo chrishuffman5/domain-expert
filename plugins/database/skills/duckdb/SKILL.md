@@ -6,7 +6,7 @@ license: MIT
 
 # DuckDB
 
-DuckDB is an in-process analytical (OLAP) SQL database. This skill owns the engine angle: internals, storage, configuration, the SQL dialect, extensions, Quack, versions and diagnostics. **DuckDB 2.0.0 LTS (released 2026-10-21) is the current release and the default for every answer**; 1.5 and 1.4 are covered for users still on them.
+DuckDB is an in-process analytical (OLAP) SQL database. This skill owns the engine angle: internals, storage, configuration, the SQL dialect, extensions, Quack, versions and diagnostics. **DuckDB 2.0 LTS (2.0.0 released 2026-10-21, latest patch 2.0.1 of 2026-11-20) is the current release and the default for every answer**; 1.5 and 1.4 are covered for users still on them.
 
 ## Routing
 
@@ -25,14 +25,14 @@ DuckDB is an in-process analytical (OLAP) SQL database. This skill owns the engi
 
 ## Versions and Support
 
-| Version | Status (2026-11-13) | Key features | Reference |
+| Version | Status (2026-12-25) | Key features | Reference |
 |---|---|---|---|
-| **DuckDB 2.0** "Cinnamon Teal" | **Current LTS**, released 2026-10-21, EOL 2027-10-22 | Quack + `CONNECT`, async I/O, VARIANT shredding, triggers, PEG parser default, CLI agent mode, extension repositories, storage version 69 | `references/versions/2.0.md` |
+| **DuckDB 2.0** "Cinnamon Teal" | **Current LTS**, released 2026-10-21, EOL 2027-10-22; latest 2.0.1 | Quack + `CONNECT`, async I/O, VARIANT shredding, triggers, PEG parser default, CLI agent mode, extension repositories, storage version 69 | `references/versions/2.0.md` |
 | **DuckDB 1.5** "Variegata" | Non-LTS, support extended to 2027-03-01; latest 1.5.6 | VARIANT and GEOMETRY types, Friendly CLI, opt-in PEG parser, ODBC scanner, Azure writes, Quack beta (1.5.3) | `references/versions/1.5.md` |
-| **DuckDB 1.4** "Andium" | Previous LTS, **EOL 2026-11-17**; latest 1.4.5 | Encryption (AES-256-GCM), MERGE, Iceberg writes, materialized CTEs | `references/versions/1.4.md` |
+| **DuckDB 1.4** "Andium" | **End of life since 2026-11-17**; last patch 1.4.5 | Encryption (AES-256-GCM), MERGE, Iceberg writes, materialized CTEs | `references/versions/1.4.md` |
 
 - **Always determine the version first** when behavior differs: VARIANT shredding, triggers, `CONNECT` and `$var` are 2.0+; VARIANT/GEOMETRY types 1.5+; MERGE and encryption 1.4+. Ask if unclear; check with `SELECT version();`.
-- **2.0.1 is planned for 2026-11-18; 2.1 ("Islandica") for 2027 H1.** For mission-critical systems, the official advice is to test 2.0.0 on a shadow system and consider waiting for 2.0.1.
+- **Never run 2.0.0: use 2.0.1 or later.** 2.0.0 could miss rows with `NULL` values when filtering tables in files written by 1.x, and 2.0.1 also fixes a path traversal under `enable_external_access = false`. 2.0.2 is planned for 2027-01-13 and 2.1 for 2027 H1.
 - **Never assume a file written by 2.0 is readable by 1.x** -- see Storage below.
 
 ## In-Process OLAP Architecture
@@ -174,7 +174,7 @@ FROM users q LEFT JOIN products t NEAREST 1
 ```
 
 - **Triggers break upserts:** `MERGE INTO` fails on any table with triggers, and `INSERT ... ON CONFLICT` / `INSERT OR REPLACE` / `INSERT OR IGNORE` fail on tables with UPDATE or DELETE triggers. `BEFORE ... FOR EACH ROW` and `UPDATE ... FOR EACH ROW` are not supported yet.
-- **MERGE INTO** errors when a target row matches several source rows; `UPDATE ... FROM` silently picks an arbitrary matching row. Deduplicate sources.
+- **`MERGE INTO` and `UPDATE ... FROM` apply every match in 2.0.1**, as in 1.x: when several source rows match one target row, the final value is non-deterministic and no error is raised. Only 2.0.0 raised an error for `MERGE`. Always deduplicate the source.
 - Also new: `JOIN BY (TYPE semi|anti|mark|...)`, `setval()`, `regexp_extract(s, p, 'i')` options, `CREATE SECURE VIEW`, `SHOW <setting>` (and `SHOW <table>` deprecated -- use `DESCRIBE`).
 
 ## Joins, Top-N, Windows, PIVOT
@@ -271,10 +271,10 @@ UPDATE EXTENSIONS;                    -- always after upgrading DuckDB
 | `quack` | Secondary | Remote client-server protocol |
 | `legacy_parser` | Secondary | Pre-2.0 parser bridge |
 | `autocomplete`, `tpch`, `tpcds` | Secondary | CLI completion; benchmark generators |
-| `lance`, `vortex`, `ui`, `motherduck`, `sirius` | Third party | Not covered by DuckDB team support |
+| `lance`, `vortex`, `ui`, `motherduck`, `sirius` | Third party | Not covered by DuckDB team support. `sirius` (2.0.1+, Linux) runs supported queries on NVIDIA GPUs and falls back to the CPU |
 
 - Autoloading applies only to core extensions. Extension binaries are tied to a DuckDB version and platform.
-- **2.0 custom extension repositories** (`CREATE EXTENSION REPOSITORY ... WITH PREFIX ...`, gated by `allow_extension_repositories`) let organizations host extensions signed with their own keys. The syntax may change. See `references/versions/2.0.md`.
+- **2.0 custom extension repositories** (`CREATE EXTENSION REPOSITORY <host>` in 2.0.1+, or `... WITH PREFIX ...`; gated by `allow_extension_repositories`) let organizations host extensions signed with their own keys. The syntax may change. See `references/versions/2.0.md`.
 - `substrait` is no longer in the core catalog; `osx_amd64` support is dropped in 2.1.
 
 ## Client Integrations
@@ -327,13 +327,14 @@ SELECT * FROM duckdb_indexes();
 
 - Rely on zonemaps first; sort or partition data on common filter columns to tighten them.
 - ART indexes speed up point lookups and very selective (<0.1%) filters on a single non-expression column, and enforce PK/UNIQUE. They do nothing for joins, aggregations or sorts.
-- **ART indexes are not buffer-managed in 2.0.0:** index buffers are never evicted and an index must fit in memory at creation. Create indexes after bulk loads; `DETACH` + `ATTACH` to shed index memory. UPDATEs on indexed columns run as DELETE + INSERT.
+- **ART indexes are not buffer-managed in 2.0:** index buffers are never evicted and an index must fit in memory at creation. Create indexes after bulk loads; `DETACH` + `ATTACH` to shed index memory. UPDATEs on indexed columns run as DELETE + INSERT.
 
 ## Security Essentials
 
 ```sql
--- Encryption (1.4+): AES-256-GCM over the file, WAL and temp files
-LOAD httpfs;                                                  -- OpenSSL backend, much faster
+-- Encryption (1.4+): AES-256-GCM over the file and WAL
+LOAD httpfs;                                                  -- required to write: the built-in crypto is read-only
+SET temp_file_encryption = true;                              -- default is false
 ATTACH 'secure.duckdb' AS secure (ENCRYPTION_KEY 'from-a-secret-manager');
 
 -- Lockdown order matters and is irreversible until restart
@@ -344,6 +345,7 @@ SET disabled_filesystems = 'LocalFileSystem';
 SET lock_configuration = true;
 ```
 
+- **Always load `httpfs` before creating or writing an encrypted database.** Without it `ATTACH` fails with "read-only crypto module loaded"; only `READ_ONLY` attaches work. Never work around it with `force_mbedtls_unsafe`, which the error message itself calls not secure.
 - Never write `ENCRYPTION_CONFIG {key: ...}` -- the options are `ENCRYPTION_KEY` and `ENCRYPTION_CIPHER` (`GCM` default, `CBC`, `CTR`).
 - SQL runs with the invoking user's privileges. Run untrusted SQL in a sandbox (container, VM, duckdb-wasm); settings are defense in depth only.
 - Persistent secrets are stored unencrypted on disk. Use `CREATE SECRET ... IN connection` (2.0) for connection-scoped, temporary secrets.
@@ -361,7 +363,7 @@ Full checklist: `references/best-practices.md`.
 6. **Adding triggers to upserted tables** -- MERGE and `INSERT OR REPLACE` / `ON CONFLICT` stop working on those tables.
 7. **Raising `threads` for remote Parquet on 2.0** -- async I/O already overlaps reads; tune `async_threads` / `read_ahead_depth`.
 8. **Setting `memory_limit` too low** -- forces spilling; reduce threads first. Remember `string_agg()` cannot spill.
-9. **Expecting ART indexes to be evicted** -- in 2.0.0 they stay in memory; avoid indexes that do not fit.
+9. **Expecting ART indexes to be evicted** -- in 2.0 they stay in memory; avoid indexes that do not fit.
 10. **Credentials in `SET s3_*` or URLs** -- deprecated and, for URL parameters, ignored in 2.0. Use `CREATE SECRET`.
 11. **Docker without a volume for the database file** -- data is lost when the container stops.
 12. **Skipping `UPDATE EXTENSIONS` after an upgrade** -- extension binaries are version-specific; community extensions publish per-version compatibility matrices.
@@ -403,6 +405,7 @@ Read `references/encryption.md` for storage encryption, TLS settings, PQ status,
 
 - https://duckdb.org/release_calendar
 - https://duckdb.org/2026/10/21/announcing-duckdb-200.html
+- https://duckdb.org/2026/11/20/announcing-duckdb-201.html
 - https://duckdb.org/2026/10/26/gems-of-duckdb-200.html
 - https://duckdb.org/docs/2.0/operations_manual/migration.html
 - https://duckdb.org/docs/2.0/internals/storage.html
@@ -444,4 +447,4 @@ Read `references/encryption.md` for storage encryption, TLS settings, PQ status,
 - https://duckdb.org/roadmap
 - https://github.com/duckdb/duckdb-skills
 
-Fetched: 2026-11-13
+Fetched: 2026-11-13. Re-checked 2026-12-25 against the duckdb.org documentation source and by running 2.0.1.

@@ -36,7 +36,7 @@ Root: `${CLAUDE_PLUGIN_ROOT}/skills/<tool>/` — each with `SKILL.md` + `referen
 | `superset` | — |
 | `metabase` | — |
 | `thoughtspot` | — |
-| `duckdb` | (single SKILL.md — local/embedded SQL analytics, BI-integration angle) |
+| `duckdb` | `references/analytical-sql.md`, `bi-serving.md`, `performance.md` (analytics-engine angle: analytical SQL, marts, serving BI tools) |
 
 Strategy references — `${CLAUDE_PLUGIN_ROOT}/skills/overview/references/`: `concepts.md` plus `paradigm-enterprise-bi.md`, `paradigm-sql-analytics.md`, `paradigm-operational.md`, `paradigm-reporting.md`.
 

@@ -1,6 +1,6 @@
 # DuckDB Architecture Reference
 
-Current as of DuckDB 2.0.0 LTS (2026-10-21). Version-qualified where behavior differs from 1.4/1.5.
+Current as of DuckDB 2.0.1 LTS (2026-11-20). Version-qualified where behavior differs from 1.4/1.5.
 
 ## In-Process Execution Model
 
@@ -230,7 +230,7 @@ Zonemaps work best on naturally ordered data (timestamps, auto-increment IDs); s
 - Budget: `memory_limit` (default 80% of RAM; 2.0 also accepts percentages, e.g. `'60%'`). It limits the buffer manager only -- actual process memory can be higher.
 - 2.0: per-connection `operator_memory_limit` caps sort/hash intermediates.
 - Larger-than-memory GROUP BY, JOIN, ORDER BY and window functions spill to `temp_directory` (default `<database_file>.tmp`, or `.tmp` for in-memory), bounded by `max_temp_directory_size` (default 90% of free disk). 2.0 also spills aggregate states. `string_agg()` cannot spill; queries with several blocking operators can still OOM.
-- **ART indexes are not buffer-managed in 2.0.0.** Index memory is registered with the buffer manager but never evicted, an index must fit in memory at creation, and large indexes can take much of the budget. Mitigate with `DETACH` + `ATTACH` (indexes deserialize lazily). The "buffer managed indexes" PRs in 2.0 are groundwork only.
+- **ART indexes are not buffer-managed in 2.0.** Index memory is registered with the buffer manager but never evicted, an index must fit in memory at creation, and large indexes can take much of the budget. Mitigate with `DETACH` + `ATTACH` (indexes deserialize lazily). The "buffer managed indexes" PRs in 2.0 are groundwork only.
 
 ```sql
 SELECT * FROM duckdb_memory();        -- buffer usage by tag
@@ -330,7 +330,7 @@ SELECT * FROM recent_orders(7);
 
 - **Core extensions** -- 31 listed in the 2.0 catalog: primary tier (community support) is only `httpfs`, `icu`, `json`, `parquet`; 22 DuckDB-team secondary-tier extensions (e.g. `spatial`, `iceberg`, `delta`, `ducklake`, `quack`, `legacy_parser`, `postgres`, `sqlite`, `mysql`, `odbc`, `avro`, `excel`, `vss`); third-party with no support tier: `lance`, `motherduck`, `sirius`, `ui`, `vortex`.
 - **Community extensions** -- `INSTALL name FROM community;`. Built and signed by DuckDB's CI from published source, but not reviewed: treat as third-party code.
-- **Custom repositories (new in 2.0)** -- organizations host extensions signed with their own RSA keys, pinned at `CREATE EXTENSION REPOSITORY ... WITH PREFIX '...'` time. Requires `SET allow_extension_repositories = 'allowed'` (default `undecided`, not persisted). The announcement flags the syntax as work in progress that may change. Details: `best-practices.md`.
+- **Custom repositories (new in 2.0)** -- organizations host extensions signed with their own RSA keys, pinned at `CREATE EXTENSION REPOSITORY` time. From 2.0.1 the default `allow_extension_repositories = 'hosts'` allows adding a repository by host name; adding one `WITH PREFIX '...'` still requires `'allowed'`. The announcement flags the syntax as work in progress that may change. Details: `best-practices.md`.
 - 2.0: `icu` now implements time zones, calendars and collations natively (no ICU library dependency; no query changes). C API v2 is revamped but not yet stable.
 
 ### Autoloading

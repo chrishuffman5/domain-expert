@@ -1,7 +1,7 @@
 # DuckDB Language Integrations Reference
 
 Python, WASM (browser/Node.js), R, and other client notes for DuckDB 2.0. All primary clients (C, CLI,
-Java, Go, Node.js node-neo, ODBC, Python, R, Rust, WebAssembly) ship 2.0.0; the C# (.NET) client was
+Java, Go, Node.js node-neo, ODBC, Python, R, Rust, WebAssembly) shipped 2.0.0 (the Python package is at 2.0.1); the C# (.NET) client was
 still on 1.5.6 at fetch time. Only the Python and Go clients have official 2.0 migration notes -- for
 other clients, test before upgrading rather than assuming compatibility.
 
@@ -115,7 +115,7 @@ version before relying on it.
 
 ## R Integration
 
-> Source: https://duckdb.org/docs/2.0/clients/r.html
+> Source: https://duckdb.org/docs/2.0/clients/r/overview.html
 
 ```r
 library(duckdb)
@@ -174,7 +174,7 @@ dbDisconnect(con)
 - https://duckdb.org/docs/2.0/clients/wasm/overview.html
 - https://duckdb.org/2026/09/18/opfs-wasm.html
 - https://duckdb.org/docs/2.0/operations_manual/securing_duckdb/overview.html
-- https://duckdb.org/docs/2.0/clients/r.html
+- https://duckdb.org/docs/2.0/clients/r/overview.html
 - https://duckdb.org/docs/2.0/clients/go/overview.html
 - https://duckdb.org/docs/2.0/clients/node_neo/overview.html
 - https://duckdb.org/docs/2.0/clients/java/overview.html

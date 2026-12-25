@@ -1,6 +1,6 @@
 # DuckDB Best Practices Reference
 
-Current as of DuckDB 2.0.0 LTS. Version-specific behavior is labeled; upgrade hazards live in `versions/2.0.md`.
+Current as of DuckDB 2.0.1 LTS. Version-specific behavior is labeled; upgrade hazards live in `versions/2.0.md`.
 
 ## Memory and Resource Configuration
 
@@ -179,8 +179,7 @@ DELETE FROM orders WHERE year = 2025 AND month = 1;
 INSERT INTO orders SELECT * FROM read_parquet('2025/01/*.parquet');
 ```
 
-- **2.0:** a target row matched by more than one source row in an UPDATE/DELETE branch raises `MERGE INTO command cannot affect the same target row more than once`. Deduplicate the source or make the `ON` condition unique.
-- `UPDATE ... FROM` with multiple matches updates the row from one arbitrary source row; it is deterministic only when each target matches at most one source row.
+- **Deduplicate the source yourself.** In 2.0.1 (and 1.x), `MERGE` and `UPDATE ... FROM` update a target row once per matching source row, so the final value can be non-deterministic and no error is raised. Only 2.0.0 raised `MERGE INTO command cannot affect the same target row more than once`; the `MERGE` docs page still describes that error. Source: https://duckdb.org/2026/11/20/announcing-duckdb-201.html
 - MERGE also supports `WHEN NOT MATCHED BY SOURCE THEN DELETE` and `RETURNING`. MERGE is not supported on tables with triggers (2.0).
 
 ### Loading from Multiple Sources
@@ -379,7 +378,7 @@ with con.appender("events") as appender:
 
 ## R Integration Best Practices
 
-> Source: https://duckdb.org/docs/2.0/clients/r.html
+> Source: https://duckdb.org/docs/2.0/clients/r/overview.html
 
 ```r
 library(duckdb)
@@ -555,7 +554,7 @@ con = duckdb.connect(config={
 - Signatures are checked on every load. Default trust is core + community. `SET allow_community_extensions = false;` blocks community extensions and locks the setting.
 - `allow_unsigned_extensions` can only be set at startup (`duckdb -unsigned` or the client config); `SET` while running fails. Development only.
 - Turn off autoinstall/autoload for locked-down hosts: `SET autoinstall_known_extensions = false; SET autoload_known_extensions = false;`.
-- **2.0 custom extension repositories** are gated by `allow_extension_repositories` (`undecided` default, `allowed`, `forbidden`; not persisted). Set `'forbidden'` to distrust all custom repositories.
+- **2.0 custom extension repositories** are gated by `allow_extension_repositories` (2.0.1 values: `hosts` is the default and allows adding a repository by host name, `allowed` also allows prefixes, `hosts_only`, `forbidden`; 2.0.0's `undecided` is no longer accepted). Set `'forbidden'` on locked-down hosts, because the 2.0.1 default no longer needs an opt-in.
 
 ```sql
 SELECT extension_name, install_mode, installed_from, signature_key_fingerprint
@@ -565,12 +564,13 @@ FROM duckdb_extensions() WHERE installed;
 ### Database Encryption (since 1.4)
 
 ```sql
-LOAD httpfs;   -- OpenSSL via httpfs is much faster than the built-in mbedtls
+LOAD httpfs;   -- required for writes (OpenSSL); the built-in mbedtls module is read-only
 ATTACH 'secure.duckdb' AS secure (ENCRYPTION_KEY 'my_secret_key');
 ATTACH 'secure2.duckdb' AS secure2 (ENCRYPTION_KEY 'my_secret_key', ENCRYPTION_CIPHER 'GCM');  -- CBC, CTR, or GCM
 ```
 
-- Default AES-256-GCM. Covers the main database file, WAL, and temporary files. Requires storage version 1.4.0 or later.
+- Default AES-256-GCM. Covers the main database file and WAL (temporary files: see `temp_file_encryption` below). Requires storage version 1.4.0 or later.
+- **Load `httpfs` before creating or writing an encrypted database.** The built-in crypto module is read-only, so `ATTACH` without `httpfs` fails unless it is `READ_ONLY` (observed on 1.4.5, 1.5.6, 2.0.0 and 2.0.1; the docs describe `httpfs` only as faster).
 - `ENCRYPTION_CONFIG {key: ...}` is not valid syntax; always use `ENCRYPTION_KEY`.
 - `temp_file_encryption` (default `false`) is listed as a separate setting; set it explicitly if spill files must be encrypted, since the docs do not reconcile it with the statement that temp files are covered.
 
@@ -597,7 +597,7 @@ DROP SECRET my_s3;
 ```
 
 - Never use `SET s3_access_key_id` and the other `s3_*` settings; they are deprecated. 2.0 also disables S3 settings in URL query strings (`?s3_access_key_id=...` becomes part of the object key).
-- `SCOPE 's3://my-bucket'` restricts a secret to a prefix; the longest matching prefix wins. Any query can use any defined secret, so a write-capable secret lets queries write to that bucket.
+- `SCOPE 's3://my-bucket'` restricts a secret to a prefix; the longest matching prefix wins. From 2.0.1 a host or bucket scope matches only the exact name or a path below it, so `s3://bucket-` no longer matches `s3://bucket-1/`, and a URL with an explicit port needs the port in the scope. Any query can use any defined secret, so a write-capable secret lets queries write to that bucket.
 - `CREATE PERSISTENT SECRET` writes the secret **unencrypted** to `~/.duckdb/stored_secrets` (mode 600). Prefer temporary or `IN connection` secrets on shared hosts.
 - `allow_unredacted_secrets` can only be set at startup. Avoid it.
 
@@ -791,7 +791,7 @@ Other useful flags: `-readonly`, `-json`, `-markdown`, `-safe`, `-ui`, and in 2.
 - https://duckdb.org/docs/2.0/clients/python/overview.html
 - https://duckdb.org/docs/2.0/clients/python/migration
 - https://github.com/duckdb/duckdb-python/releases/tag/v2.0.0
-- https://duckdb.org/docs/2.0/clients/r.html
+- https://duckdb.org/docs/2.0/clients/r/overview.html
 - https://duckdb.org/docs/2.0/clients/wasm/overview.html
 - https://duckdb.org/docs/2.0/clients/cli/arguments.html
 - https://duckdb.org/docs/2.0/quack/security.html

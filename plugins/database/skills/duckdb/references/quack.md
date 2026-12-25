@@ -1,11 +1,14 @@
 # DuckDB Quack Remote Protocol Reference
 
-> **Status (as of DuckDB 2.0.0, 2026-10-21).** Quack first shipped as a core extension in **v1.5.3**
+> **Status (as of DuckDB 2.0.1; FAQ re-checked 2026-12-25).** Quack first shipped as a core extension in **v1.5.3**
 > (2026-05-20, beta). DuckDB 2.0.0 ships "a polished version of the Quack protocol with substantial
 > performance and stability improvements" and adds `CONNECT` plus `duckdb -serve` / `-connect`.
 > **The Quack FAQ still labels it beta and says the protocol is not yet stable** -- breaking changes
 > to the protocol, function names, and default settings are expected. Never call it GA or stable.
-> Pin the DuckDB version on client and server, and re-review settings on every upgrade.
+> Pin the DuckDB version on client and server, and re-review settings on every upgrade. **1.5 and 2.0 do not
+> interoperate:** MotherDuck's Metabase driver documentation reports deserialization errors and `HTTP 500`
+> between a 1.5 and a 2.0 endpoint, so upgrade both ends together.
+> (https://github.com/motherduckdb/metabase_duckdb_driver)
 
 > Source: https://duckdb.org/quack/faq
 > Source: https://duckdb.org/2026/10/21/announcing-duckdb-200.html

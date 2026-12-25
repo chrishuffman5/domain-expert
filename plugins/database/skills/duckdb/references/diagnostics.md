@@ -1,6 +1,6 @@
 # DuckDB Diagnostics Reference
 
-Current as of DuckDB 2.0.0 LTS. Version-specific changes are marked "2.0". Assign settings with `SET name = value`; the `PRAGMA name = value` assignment form is deprecated in 2.0 and emits a warning (function-style PRAGMAs such as `PRAGMA table_info('t')` are unaffected).
+Current as of DuckDB 2.0.1 LTS. Version-specific changes are marked "2.0". Assign settings with `SET name = value`; the `PRAGMA name = value` assignment form is deprecated in 2.0 and emits a warning (function-style PRAGMAs such as `PRAGMA table_info('t')` are unaffected).
 
 ## System Catalog Queries
 
@@ -163,7 +163,7 @@ SELECT repository_name, prefix, key_fingerprints FROM duckdb_extension_repositor
 ```
 
 - `allow_unsigned_extensions` can only be set at startup (CLI `duckdb -unsigned`, or the client's config), not with `SET` on a running database.
-- 2.0 custom extension repositories need `SET allow_extension_repositories = 'allowed';` (default `undecided`, not persisted). Extensions from them are never autoloaded, plain `LOAD my_ext;` does not find them (use `LOAD my_ext FROM my_repo;`), and `UPDATE EXTENSIONS` skips them (use `FORCE INSTALL my_ext FROM my_repo;`). The announcement calls the syntax work in progress.
+- 2.0.1 custom extension repositories can be added by host name by default (`allow_extension_repositories = 'hosts'`); adding one by prefix needs `SET allow_extension_repositories = 'allowed';`. Extensions from them are never autoloaded, plain `LOAD my_ext;` does not find them (use `LOAD my_ext FROM my_repo;`), and `UPDATE EXTENSIONS` skips them (use `FORCE INSTALL my_ext FROM my_repo;`). The announcement calls the syntax work in progress.
 - Extension binaries are tied to a DuckDB version and platform; after upgrading DuckDB run `UPDATE EXTENSIONS;`.
 
 ## Configuration and Settings
@@ -226,8 +226,7 @@ SET enable_external_access = true;
 -- enable_fsst_vectors (default false) is a scan optimization, not an access control.
 
 -- 41. Reset
-RESET memory_limit;
-RESET ALL;
+RESET memory_limit;   -- one setting at a time; RESET ALL is a syntax error
 ```
 
 ## Query Profiling and EXPLAIN
@@ -349,7 +348,7 @@ FROM duckdb_external_file_cache();
 ```
 
 - `memory_limit` bounds the buffer manager only; process RSS can be higher.
-- ART indexes are NOT buffer-managed in 2.0.0: index memory is registered with the buffer manager but never evicted, so indexes can occupy a large share of memory. Mitigate with `DETACH` + `ATTACH` (index memory is deserialized lazily). An ART index must fit in memory when it is created.
+- ART indexes are NOT buffer-managed in 2.0: index memory is registered with the buffer manager but never evicted, so indexes can occupy a large share of memory. Mitigate with `DETACH` + `ATTACH` (index memory is deserialized lazily). An ART index must fit in memory when it is created.
 - Blocking operators that can spill: GROUP BY, JOIN, ORDER BY, window functions. Queries with several blocking operators can still run out of memory; `string_agg()` cannot spill.
 
 ## File Scanning and Format Diagnostics
@@ -727,7 +726,10 @@ Multi-process writes to the native format are not supported in-process: use the 
 | `'abc' ~ 'b'` now true; `2 * 3!` = 12 | PEG parser default: partial regex match, tighter factorial | `SET regex_match_operator_semantics = 'full';` / `(2 * 3)!` |
 | Query that parsed on 1.x is a syntax error | PEG parser | Compare with `INSTALL AND LOAD legacy_parser; SET enable_legacy_parser = true;` and report a regression |
 | Insert into CTAS column fails | untyped NULL column has type "NULL" | `NULL::VARCHAR AS x`; `SET legacy_disable_null_type = true;` |
-| MERGE fails "cannot affect the same target row more than once" | multiple source rows match one target row | deduplicate the source or make the ON condition unique |
+| MERGE fails "cannot affect the same target row more than once" | 2.0.0 only: multiple source rows match one target row | upgrade to 2.0.1 and deduplicate the source: 2.0.1 applies every match without an error |
+| ATTACH with `ENCRYPTION_KEY` fails "read-only crypto module loaded" | `httpfs` is not loaded | `INSTALL httpfs; LOAD httpfs;` before attaching for writes |
+| A secret stopped matching after 2.0.1 | host and bucket scopes match exactly | put the full host or bucket name (and port) in `SCOPE` |
+| Filters miss `NULL` rows in a file from 1.x | 2.0.0 bug | upgrade to 2.0.1 |
 | S3 credentials in URL ignored | URL parameters disabled | use secrets; `SET s3_enable_deprecated_url_parameters = true;` |
 
 Check whether a statement parses without running it: `SELECT json_serialize_sql('SELEC 42')::JSON->>'error' AS parse_error;` (returns true on a parse error).
