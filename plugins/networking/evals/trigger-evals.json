@@ -124,13 +124,13 @@
     {
       "id": "cloudflare-dns-pos",
       "skill": "cloudflare-dns",
-      "prompt": "We're running Cloudflare DNS and need help with proxy mode -- can you walk me through it?",
+      "prompt": "Repoint every A record in our Cloudflare zone from the old load balancer address to the new one with the cf CLI, and give me a way to roll it back.",
       "should_trigger": true
     },
     {
       "id": "cloudflare-dns-neg",
       "skill": "cloudflare-dns",
-      "prompt": "We're picking a new platform for this project -- should we go with Cloudflare DNS or Azure DNS, and why?",
+      "prompt": "Set up a scoped API token so our GitHub Actions job can run cf without an interactive login.",
       "should_trigger": false
     },
     {

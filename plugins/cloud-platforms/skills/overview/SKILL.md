@@ -1,6 +1,6 @@
 ---
 name: overview
-description: "Strategic, vendor-neutral guidance across AWS, Azure, and GCP: cloud selection, multi-cloud strategy, cross-cloud service equivalence mapping, Well-Architected design principles, migration patterns (7 Rs), and FinOps cost management. Use when deciding which cloud to use, evaluating multi-cloud, mapping a service from one cloud to another, planning a cloud migration, or setting up cost governance -- \"cloud\", \"multi-cloud\", \"cloud migration\", \"FinOps\", \"Well-Architected\", \"which cloud\", \"cloud comparison\", \"cloud strategy\". Do NOT use for single-provider service selection -- use the `aws`, `azure`, or `gcp` skill. Do NOT use for CLI syntax (`cli-scripting`), Terraform/CloudFormation/Bicep authoring (`devops`), EKS/AKS/GKE ops (`containers`), database engine internals (`database`), VPC/VNet depth (`networking`), object storage depth (`storage`), or cloud IAM/CSPM depth (`security`)."
+description: "Strategic, vendor-neutral guidance across AWS, Azure, and GCP: cloud selection, multi-cloud strategy, cross-cloud service equivalence mapping, Well-Architected design principles, migration patterns (7 Rs), and FinOps cost management. Use when deciding which cloud to use, evaluating multi-cloud, mapping a service from one cloud to another, planning a cloud migration, or setting up cost governance -- \"cloud\", \"multi-cloud\", \"cloud migration\", \"FinOps\", \"Well-Architected\", \"which cloud\", \"cloud comparison\", \"cloud strategy\". Do NOT use for single-provider service selection -- use the `aws`, `azure`, `gcp`, or `cloudflare` skill; use `cloudflare` also when comparing Cloudflare with another cloud. Do NOT use for CLI syntax (`cli-scripting`), Terraform/CloudFormation/Bicep authoring (`devops`), EKS/AKS/GKE ops (`containers`), database engine internals (`database`), VPC/VNet depth (`networking`), object storage depth (`storage`), or cloud IAM/CSPM depth (`security`)."
 license: MIT
 ---
 
@@ -275,6 +275,7 @@ For vendor-specific implementation guidance, use:
 - `aws` skill -- EC2, S3, Lambda, RDS, Aurora, DynamoDB, EKS, ECS, VPC, IAM, CloudFront, cost optimization. Compute selection, storage tiering, database selection, networking, security, serverless patterns.
 - `azure` skill -- Virtual Machines, App Service, Functions, Blob Storage, Azure SQL, Cosmos DB, AKS, Entra ID, networking, cost optimization.
 - `gcp` skill -- Compute Engine, Cloud Run, GKE, Cloud Storage, BigQuery, Cloud SQL, AlloyDB, Spanner, Vertex AI, networking, cost optimization.
+- `cloudflare` skill -- Workers, Durable Objects, D1, KV, Queues, Workflows, Containers, Workers AI. An edge developer platform rather than a full hyperscaler, so the comparison tables here leave it out.
 
 ## Official Vendor Sources
 This is a cross-vendor routing skill: it has no single vendor. Cite each product only from the `## Official Vendor Sources` block of its own technology skill, plus approved standards hosts (`csrc.nist.gov`, `nvlpubs.nist.gov`, `www.nist.gov`, `rfc-editor.org`, `datatracker.ietf.org`, `media.defense.gov`, `www.cisa.gov`, the OWASP family). Anything else needs owner vetting.

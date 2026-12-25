@@ -11,7 +11,7 @@ A **Claude Code plugin marketplace** with one plugin per IT domain. Each domain 
 
 Install only the domains you work with. A DBA might install `database` and `os`; a platform team might add `containers`, `devops`, and `monitoring`.
 
-**21 plugins | 20 domains | 468 skills | 210+ version references | ~415 diagnostic scripts | 26 agents**
+**21 plugins | 20 domains | 471 skills | 210+ version references | ~415 diagnostic scripts | 26 agents**
 
 📊 **[Live Evaluation Dashboard](https://chrishuffman5.github.io/domain-expert/)** — per-domain accuracy, script coverage, and agent-vs-baseline results.
 
@@ -74,16 +74,16 @@ Before v1.0 this repository was a single `domain-expert` plugin. The marketplace
 | **etl** | 19 | Airflow, dbt, Spark, Kafka (pipelines), SSIS, ADF, Glue, Fivetran, NiFi, DuckDB | etl-specialist |
 | **containers** | 17 | Kubernetes, EKS/AKS/GKE, Helm, OpenShift, Docker, Podman, containerd, Istio, Linkerd, Consul | containers-specialist |
 | **frontend** | 15 | React (+ Server Components), Next.js (+ App Router), Vue, Nuxt, Angular (+ Signals), Svelte, Astro, Blazor | frontend-specialist |
-| **storage** | 13 | NetApp ONTAP, Pure, Dell, Ceph, MinIO, GlusterFS, S3, Azure Blob, GCS, Storage Spaces Direct | storage-specialist |
+| **storage** | 14 | NetApp ONTAP, Pure, Dell, Ceph, MinIO, GlusterFS, S3, Azure Blob, GCS, Cloudflare R2, Storage Spaces Direct | storage-specialist |
 | **analytics** | 12 | Power BI, Tableau, Looker, Qlik, SSAS/SSRS, Superset, Metabase, ThoughtSpot, Grafana (BI), DuckDB (BI) | analytics-specialist |
 | **monitoring** | 12 | Prometheus, Grafana, ELK, OpenTelemetry, Datadog, New Relic, Dynatrace, Splunk (observability), PagerDuty | monitoring-specialist |
 | **backend** | 12 | ASP.NET Core (+ Minimal APIs), Spring Boot, Django, Rails, Express, FastAPI, NestJS, Flask, Go, Rust | backend-specialist |
 | **api-realtime** | 9 | REST, GraphQL, gRPC, OData, WebSocket, SSE, SignalR, Socket.IO | api-realtime-specialist |
 | **messaging** | 9 | Kafka (brokers), RabbitMQ, Pulsar, NATS, SQS/SNS, Service Bus, Pub/Sub, Redis Streams | messaging-specialist |
-| **cli-scripting** | 8 | PowerShell, Bash, Python, Node.js, AWS CLI, Azure CLI, kubectl | cli-scripting-specialist |
+| **cli-scripting** | 9 | PowerShell, Bash, Python, Node.js, AWS CLI, Azure CLI, Cloudflare CLI (cf), kubectl | cli-scripting-specialist |
 | **virtualization** | 7 | VMware vSphere, Proxmox, KVM/QEMU, Nutanix, Citrix, cloud VMs | virtualization-specialist |
 | **mail-collab** | 5 | Exchange, Microsoft 365, Google Workspace, Postfix | mail-collab-specialist |
-| **cloud-platforms** | 4 | AWS, Azure, GCP architecture, Well-Architected, migration, FinOps | cloud-platforms-specialist |
+| **cloud-platforms** | 5 | AWS, Azure, GCP and Cloudflare architecture, Well-Architected, migration, FinOps | cloud-platforms-specialist |
 | **domain-expert-core** | 4 | Cross-domain task agents (below) + update-plugin, security-first ultimate-tech-stack, skill-builder (multi-agent research → curated skill pipeline), and plugin-builder (interactive skills-repo → plugin architecture) skills | — |
 
 Overlapping technologies are deliberately split by angle, with each skill's description excluding the others — e.g. Kafka broker ops (`messaging`) vs Kafka pipelines (`etl`), Grafana observability (`monitoring`) vs Grafana BI (`analytics`), Splunk platform ops (`monitoring`) vs Splunk SIEM (`security`), DuckDB engine (`database`) vs ETL (`etl`) vs BI (`analytics`). The `ai` plugin follows the same discipline internally (22 skills with mutual negative triggers) and defers SIEM/EDR platform depth to `security` and container runtime depth to `containers`. Uniquely, every `ai` skill file is distilled from official vendor docs fetched at build time and ends with a `## Sources` section (URLs + fetch date), since this domain changes faster than any other.

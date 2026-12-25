@@ -24,5 +24,7 @@
   {"id": "gcs-pos", "skill": "gcs", "prompt": "Objects in our Autoclass-enabled bucket aren't transitioning to Nearline even though they haven't been touched in over a month -- what am I missing?", "should_trigger": true},
   {"id": "gcs-neg", "skill": "gcs", "prompt": "We're setting up our GCP project hierarchy and org policies for a new landing zone -- how should the storage buckets be organized across projects?", "should_trigger": false},
   {"id": "storage-spaces-direct-pos", "skill": "storage-spaces-direct", "prompt": "One node in our S2D cluster is stuck 'in maintenance mode' after patching and the repair job won't progress past 40% -- how do I check what's blocking it?", "should_trigger": true},
-  {"id": "storage-spaces-direct-neg", "skill": "storage-spaces-direct", "prompt": "We have a 3-node Windows failover cluster (no S2D, just shared SAN LUNs) and the quorum keeps flipping to a partitioned state -- how do we fix the witness config?", "should_trigger": false}
+  {"id": "storage-spaces-direct-neg", "skill": "storage-spaces-direct", "prompt": "We have a 3-node Windows failover cluster (no S2D, just shared SAN LUNs) and the quorum keeps flipping to a partitioned state -- how do we fix the witness config?", "should_trigger": false},
+  {"id": "cloudflare-r2-pos", "skill": "cloudflare-r2", "prompt": "Our Java app gets 403 SignatureDoesNotMatch uploading to Cloudflare R2, and does R2 support versioning so we can undo overwrites?", "should_trigger": true},
+  {"id": "cloudflare-r2-neg", "skill": "cloudflare-r2", "prompt": "Should this Cloudflare Worker keep session data in KV, D1 or R2?", "should_trigger": false}
 ]}

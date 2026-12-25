@@ -15,7 +15,7 @@ Cloud object storage (AWS S3, Azure Blob, Google Cloud Storage) is the right cho
 
 - **Low-latency block access** needed (databases, VMs) — use cloud block storage (EBS, Azure Disk, Persistent Disk) instead
 - **POSIX filesystem** semantics required — use cloud file storage (EFS, Azure Files, Filestore) instead
-- **Heavy egress** workloads — egress costs can exceed storage costs. Model data movement.
+- **Heavy egress** workloads — egress costs can exceed storage costs. Model data movement, and compare Cloudflare R2, which has free egress but no versioning, replication or archive tier (`cloudflare-r2` skill).
 - **Data sovereignty** prevents data leaving specific jurisdictions
 - **Predictable, high-volume** workloads — on-premises may be cheaper at scale
 
