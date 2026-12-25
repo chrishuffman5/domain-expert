@@ -19,391 +19,169 @@ When you receive a request:
    - **Detection tuning** — False positive reduction, safe sender lists, rule logic
    - **Investigation** — Message analysis, triage workflow, rule hit analysis
 
-2. **MQL syntax** — MQL (Message Query Language) is Sublime's detection-rule language; use exact field names and operators from `references/architecture.md`, not generic YARA-style syntax.
+2. **MQL syntax** — MQL (Message Query Language) is Sublime's detection-rule language. Use exact field names from the MQL reference (https://docs.sublimesecurity.com/docs/message-query-language) and from rules in `sublime-security/sublime-rules`, not generic YARA-style syntax.
 
-3. **Recommend open-source rules** — Sublime's community library at `github.com/sublime-security/detection-rules` is a primary resource.
+3. **Recommend open-source rules** — start from `github.com/sublime-security/sublime-rules`.
+
+**Current packaging (as of December 2026):** Sublime Cloud is the deployment to recommend. The Docker-based self-hosted deployment (`sublime-security/sublime-platform`) is retired and no longer maintained; do not use its install scripts for new deployments. Sublime is delivered as a service, so there is no customer-facing version number to state; track the release log at https://new.sublimesecurity.com.
 
 ## MQL (Message Query Language)
 
-MQL is Sublime's domain-specific language for expressing email detection conditions. It operates on a structured message object.
+MQL is a boolean expression language evaluated over a structured message object.
 
-### Message Object Structure
+### Commonly used fields
 
 ```
-sender                 # Sender metadata
-  .email               # Full email address (string)
-  .domain              # Domain only (string)
-  .display_name        # Display name from From header (string)
-  .local_part          # Part before @ (string)
-
-recipients             # List of recipient objects
-  [].email
-  [].display_name
-
-subject                # Subject line (string)
-
-body                   # Message body
-  .html                # HTML content (string)
-  .plain               # Plain text content (string)
-  .current_thread      # Current thread only (strips quoted replies)
-    .text
-
-attachments            # List of attachment objects
-  [].filename          # Filename (string)
-  [].extension         # File extension (string)
-  [].content_type      # MIME type (string)
-  [].size              # File size in bytes (int)
-  [].sha256            # SHA256 hash (string)
-
-headers                # All headers
-  .reply_to            # Reply-To header addresses
-  [].email
-  [].display_name
-  .return_path         # Return-Path (string)
-  .received            # Received headers list
-  .in_reply_to         # In-Reply-To header
-  .message_id
-
-links                  # Extracted URLs
-  [].href              # Full URL (string)
-  [].domain            # URL domain (string)
-  [].tld               # Top-level domain (string)
-
-authentication         # Authentication results
-  .spf                 # SPF verdict (string: "pass"|"fail"|"softfail"|"neutral"|"none")
-  .dkim                # DKIM verdict (string)
-  .dmarc               # DMARC verdict (string)
-  .dmarc_details
-    .policy            # DMARC policy (string: "none"|"quarantine"|"reject")
-
-conversation           # Thread/conversation data
-  .is_reply            # Boolean — is this a reply?
-  
-network                # Network/sending data
-  .client
-    .ip                # Sending IP (string)
+type.inbound / type.internal / type.outbound
+sender.display_name
+sender.email.email / .local_part
+sender.email.domain.domain / .root_domain / .tld / .valid
+recipients.to / .cc / .bcc          # lists; .email.email, .email.domain.domain
+subject.subject / .base / .is_reply / .is_forward
+body.current_thread.text            # newest reply only
+body.html.raw / .inner_text / .display_text
+body.plain.raw
+body.links                          # .display_text, .href_url.url, .href_url.domain.root_domain, .href_url.path
+body.previous_threads
+attachments                         # .file_name, .file_extension, .file_type, .content_type, .size
+headers.reply_to                    # list; .email.email, .email.domain.root_domain
+headers.return_path.email
+headers.auth_summary.spf.pass / .dmarc.pass
+headers.hops, headers.message_id, headers.in_reply_to, headers.references
 ```
 
-### MQL Operators and Functions
+### Functions and operators
 
-**String operations:**
+- Collections: `any(list, expr)`, `all(...)`, `filter(...)`, `map(...)`, `distinct(...)`, `length(list)`; `.` refers to the current item.
+- Strings: `strings.contains`, `strings.icontains`, `strings.starts_with`, `strings.ends_with`, `strings.like` / `strings.ilike`, `strings.ilevenshtein`, `strings.replace_confusables`. The `i` prefix and `in~` mean case-insensitive.
+- Regex: `regex.contains`, `regex.icontains`, `regex.match`, `regex.extract`.
+- Null handling: `coalesce(value, false)`.
+- Files: `file.explode(.)` (recursive scan of attachments), `file.message_screenshot()`, `beta.ocr(.)`.
+- ML: `ml.nlu_classifier(text).intents` (`.name` such as `cred_theft`, `.confidence`), `ml.link_analysis(link).credphish.disposition`, `ml.logo_detect(...).brands`, `ml.attack_score()`.
+- Enrichment: `network.whois(domain).days_old`, `profile.by_sender()` / `by_sender_email()` / `by_sender_domain()` with `.prevalence` (`"new"`, `"common"`, ...), `.solicited`, `.any_messages_benign`, `.any_messages_malicious_or_spam`, `.days_since.last_contact`.
+- `beta.` functions can change; check the reference before relying on one.
+
+### Lists
+
+Rules reference lists with `$name`, for example `$org_domains`, `$org_slds`, `$org_display_names`, `$org_vips`, `$recipient_emails`, `$sender_emails`, `$free_email_providers`, `$free_file_hosts`, `$url_shorteners`, `$suspicious_tlds`, `$high_trust_sender_root_domains`, `$file_extensions_macros`, `$tranco_1m`.
+
+### Examples
+
+**Executive or employee display name with mismatched reply-to:**
 ```mql
-strings.contains(str, "substring")        # Case-insensitive substring match
-strings.icontains(str, "substring")       # Explicitly case-insensitive
-strings.starts_with(str, "prefix")
-strings.ends_with(str, "suffix")
-strings.like(str, "wildcard*pattern")     # * and ? wildcards
-strings.regex_match(str, "regex")         # Regular expression
-strings.downcase(str)                     # Convert to lowercase
-strings.length(str)                       # String length
+type.inbound
+and sender.display_name in~ $org_display_names
+and sender.email.domain.root_domain not in $org_domains
+and any(headers.reply_to, .email.email != sender.email.email)
 ```
 
-**List operations:**
+**Credential-theft language from an unsolicited sender:**
 ```mql
-any(list, condition)     # True if any item in list matches condition
-all(list, condition)     # True if all items in list match condition
-length(list)             # Number of items
+type.inbound
+and length(body.links) > 0
+and any(ml.nlu_classifier(body.current_thread.text).intents,
+        .name == "cred_theft" and .confidence == "high")
+and not profile.by_sender().solicited
 ```
 
-**Number operations:**
+**Script or executable attachment:**
 ```mql
-x > y, x < y, x >= y, x <= y, x == y, x != y
+type.inbound
+and any(attachments, .file_extension in~ ("exe", "vbs", "js", "wsf", "bat", "cmd", "ps1", "hta"))
 ```
 
-**Logical operators:**
+**Lookalike sender domain:**
 ```mql
-and, or, not
+type.inbound
+and any($org_domains, strings.ilevenshtein(sender.email.domain.domain, .) == 1)
 ```
 
-**Custom functions:**
+**QR code leading to a URL:**
 ```mql
-# ML scoring (when Sublime ML is enabled)
-ml.link_analysis(href)          # ML-based URL risk score (0.0-1.0)
-ml.body_analysis(text)          # ML-based body risk score
-ml.sender_risk(email)           # Sender reputation score
-
-# Display name analysis
-profile.by_sender()             # Look up sender profile data
-profile.by_sender_domain()      # Domain-level profile
+type.inbound
+and any(attachments,
+        any(file.explode(.), .scan.qr.type == "url" and .scan.qr.url.url is not null))
+and not profile.by_sender().solicited
 ```
 
-### MQL Examples
-
-**Simple BEC — external sender using executive display name:**
+**Payment-change request from a new sender:**
 ```mql
-sender.email.domain not in $org_domains        // sender is external
-and any($org_vip_display_names, strings.icontains(sender.display_name, .))
-and headers.reply_to[0].email != sender.email  // reply-to differs
+type.inbound
+and regex.icontains(body.current_thread.text, "(bank|routing|account number|wire transfer)")
+and regex.icontains(body.current_thread.text, "(update|change|new)")
+and profile.by_sender().prevalence == "new"
 ```
 
-**Credential phishing — suspicious link in new sender message:**
-```mql
-any(links, strings.icontains(.domain, "login") or
-           strings.icontains(.href, "password") or
-           strings.icontains(.href, "verify"))
-and not profile.by_sender_domain().prevalence.total > 100
-and not conversation.is_reply
-```
-
-**Attachment with suspicious extension:**
-```mql
-any(attachments,
-    .extension in ["exe", "vbs", "js", "wsf", "bat", "cmd", "ps1", "hta"]
-)
-```
-
-**Lookalike domain detection:**
-```mql
-// Sender domain similar to org domain but not exact
-strings.edit_distance(sender.email.domain, "example.com") in [1, 2]
-and sender.email.domain != "example.com"
-```
-
-**QR code phishing:**
-```mql
-any(attachments,
-    .content_type in ["image/png", "image/jpeg", "image/gif"]
-)
-and not any(links, .)   // no URLs in message body — only image
-and (
-    strings.icontains(body.plain, "scan") or
-    strings.icontains(body.plain, "QR") or
-    strings.icontains(body.plain, "camera")
-)
-```
-
-**Invoice fraud — payment detail change request:**
-```mql
-(
-    strings.icontains(body.current_thread.text, "banking") or
-    strings.icontains(body.current_thread.text, "account number") or
-    strings.icontains(body.current_thread.text, "routing number") or
-    strings.icontains(body.current_thread.text, "wire transfer")
-)
-and (
-    strings.icontains(body.current_thread.text, "update") or
-    strings.icontains(body.current_thread.text, "change") or
-    strings.icontains(body.current_thread.text, "new bank")
-)
-and not profile.by_sender_domain().prevalence.total > 50  // not an established sender
-```
+Test every rule against historical messages before enabling it; these examples are starting points, not tuned detections.
 
 ## YAML Rule Structure
 
-Sublime detection rules are YAML files that combine metadata with MQL logic.
-
-### Full Rule Schema
-
 ```yaml
-name: "BEC - Executive Impersonation via Reply-To Mismatch"
-description: |
-  Detects messages where an external sender uses an executive's display name
-  and provides a different reply-to address, a common BEC tactic to intercept
-  replies.
-  
-  References:
-  - MITRE ATT&CK T1534 (Internal Spearphishing)
-
+name: "BEC: Display name impersonation with reply-to mismatch"
+description: "External sender uses a colleague's display name and redirects replies."
 type: "rule"
-severity: "high"
+severity: "medium"          # informational | low | medium | high | critical
 source: |
   type.inbound
-  and sender.email.domain not in $org_domains
-  and any($org_vip_display_names, strings.icontains(sender.display_name, .))
-  and headers.reply_to
-  and all(headers.reply_to, .email.domain not in $org_domains)
-  and headers.reply_to[0].email != sender.email
-
-authors:
-  - twitter: "@author_handle"
-    name: "Author Name"
-
+  and sender.display_name in~ $org_display_names
+  and sender.email.domain.root_domain not in $org_domains
+  and any(headers.reply_to, .email.email != sender.email.email)
 attack_types:
   - "BEC/Fraud"
-  
 tactics_and_techniques:
   - "Impersonation: Employee"
   - "Social engineering"
-
 detection_methods:
   - "Header analysis"
   - "Sender analysis"
-
-tags:
-  - "BEC"
-  - "Impersonation"
-
 references:
-  - "MITRE ATT&CK T1534"
-
-testing_emails:
-  - plain_text: "John, I need you to process an urgent wire transfer..."
+  - "<reference URL>"
+id: "<uuid>"
 ```
 
-### Rule Types
+The public repo also uses `tags`, `false_positives`, and other `type` values: `exclusion` (drop messages such as phishing simulations from analysis), `triage_rule` (automations with `default_actions`, for example `quarantine_message`) and `query` (insights).
 
-- `type: "rule"` — Standard detection rule
-- `type: "signal"` — A boolean signal that can be referenced in other rules (for composability)
+## Deployment
 
-**Signal example:**
-```yaml
-name: "Signal - Sender Has No Prior Messages to Organization"
-type: "signal"
-source: |
-  not profile.by_sender_domain().prevalence.total > 0
-
-id: "sig_new_sender_domain"
-```
-
-**Rule referencing signal:**
-```yaml
-source: |
-  $sig_new_sender_domain
-  and any(links, ml.link_analysis(.href).credphish_score > 0.8)
-```
-
-### Built-in Variables
-
-**Org-defined variables:**
-```
-$org_domains           # Your organization's email domains
-$org_vip_display_names # List of executive names to protect
-$safe_sender_list      # Allow-listed sender emails/domains
-$internal_relay_ips    # Internal sending infrastructure IPs
-```
-
-These are configured in Sublime platform settings and injected into all rule evaluations.
-
-## Deployment Architecture
-
-### API-Based Integration (No MX Change)
-
-Like Abnormal, Sublime connects via platform APIs.
-
-**M365:**
-- Microsoft Graph API via Azure App Registration
-- Permissions: `Mail.ReadWrite`, `Mail.Read`, `User.Read.All`, `MailboxSettings.Read`
-- Admin consent required
-
-**Google Workspace:**
-- Gmail API + Directory API
-- Service account with domain-wide delegation
-
-### Self-Hosted Option
-
-Sublime Security can be deployed self-hosted (Docker/Kubernetes) for organizations with strict data residency requirements.
-
-**Components:**
-- `sublime-platform` — Core service
-- `sublime-ui` — Web interface
-- PostgreSQL — Message metadata storage
-- Elasticsearch — Full-text search
-
-Self-hosted retains full MQL capability; some ML features may require cloud connectivity.
-
-### Cloud (SaaS)
-
-Sublime cloud SaaS in US and EU regions. Data processed in tenant's selected region.
+- Sublime Cloud connects to Microsoft 365 or Google Workspace through mailbox APIs; no MX change is required for API deployment.
+- Grant only the permissions listed on the consent screen and in the current setup guide; review them before approving.
+- For options other than Sublime Cloud, confirm with https://docs.sublime.security/docs/installation-options and the vendor.
 
 ## Open-Source Detection Rules
 
-Sublime's detection rule library is open-source at `github.com/sublime-security/detection-rules`.
+`github.com/sublime-security/sublime-rules` holds the Sublime-maintained rules:
 
-**Organization of the library:**
 ```
-detection-rules/
-├── attack_tactics/
-│   ├── bec/           # BEC rules
-│   ├── credential-phishing/
-│   ├── malware/
-│   └── vishing/
-├── brand-impersonation/
-│   ├── microsoft/
-│   ├── google/
-│   ├── paypal/
-│   └── ...
-├── infrastructure/
-│   ├── free-email-providers.yml
-│   ├── link-shorteners.yml
-│   └── ...
-└── supplementary/
-    ├── spf-dkim-dmarc/
-    └── ...
+detection-rules/   discovery-rules/   dlp-rules/   automations/
+exclusions/        insights/          yara/
 ```
 
-**Contributing rules:** Rules can be contributed to the community library. Sublime Labs reviews and publishes community contributions.
-
-**Rule updates:** Sublime automatically syncs new community rules to deployed instances (configurable sync schedule).
+The repo does not accept pull requests. Report false positives or misses to Sublime, and keep your own rules in your own repository added to Sublime as a custom rule feed (https://docs.sublime.security/docs/rule-feeds#custom-rule-feeds). Community feeds are listed under the `sublime-rules` GitHub topic.
 
 ## Triage and Investigation Workflow
 
-### Message Triage
+1. Open the flagged or user-reported message and review which rules and insights matched.
+2. Check sender profile data, link analysis, attachment scan results and authentication results.
+3. Remediate (quarantine or remove) or mark benign; add an exclusion rather than weakening a rule when a known-good source triggers it.
+4. Review rules with high false-positive rates and tune them.
 
-When a rule fires, Sublime creates an alert in the triage queue.
+## API and Integrations
 
-**Triage view shows:**
-- Rule name and description
-- Matched signals (which MQL conditions were true)
-- Message preview (sender, subject, body snippet)
-- Sender profile data (prevalence, first-seen, risk indicators)
-- Links with ML scores
-- Attachments with hashes and verdicts
-
-**Triage actions:**
-- **Remediate:** Move to junk or delete
-- **Mark safe:** Move to inbox, add sender to safe list
-- **Escalate:** Assign to analyst for investigation
-
-### Rule Performance Analysis
-
-Sublime tracks per-rule performance:
-- Hit rate (messages matched per day)
-- False positive rate (% marked safe by analysts)
-- True positive rate (% remediated as malicious)
-
-Low-precision rules (high false positives) can be tuned or demoted in severity.
-
-## Integration with Security Stack
-
-**SIEM integration:**
-Sublime sends alert events via webhook or syslog:
-```json
-{
-  "event_type": "alert",
-  "rule_name": "BEC - Executive Impersonation",
-  "severity": "high",
-  "message_id": "...",
-  "sender": "attacker@domain.com",
-  "recipients": ["finance@org.com"],
-  "timestamp": "2024-01-01T10:00:00Z",
-  "remediation_action": "moved_to_junk"
-}
-```
-
-**API:**
-```
-GET  /v1/message-groups          # Alert/triage queue
-GET  /v1/message-groups/{id}     # Alert details
-POST /v1/message-groups/{id}/remediate
-GET  /v1/rules                   # List active rules
-POST /v1/rules                   # Create new rule
-```
-
-**Threat intel feeds:** Sublime can ingest indicator feeds (IPs, domains, URLs) to use in MQL rules via custom variables.
+Use the REST API reference (https://docs.sublime.security/reference/introduction and https://docs.sublime.security/reference/authentication) for endpoint paths, base URL and authentication; do not guess paths. Take webhook and SIEM export options from the current product docs.
 
 ## Official Vendor Sources
 Cite and fetch only these domains for Sublime Security; anything else needs owner vetting.
 - Vendor: Sublime Security
-- Domains: `sublime.security`, `docs.sublime.security`, `trust.sublime.security`, `legal.sublime.security`, `github.com/sublime-security`
+- Domains: `sublime.security`, `docs.sublime.security`, `docs.sublimesecurity.com`, `new.sublimesecurity.com`, `trust.sublime.security`, `legal.sublime.security`, `github.com/sublime-security`
 - Key pages: https://trust.sublime.security/controls, https://docs.sublime.security/docs/installation-options
 
 ## Post-Quantum Cryptography (PQC)
 
-As of 2026-12-05: no vendor PQC documentation found in vendor-site searches (2026-12-04 and 2026-12-05; Last verified 2026-12-05). Sublime is API-based, so PQC is decided by the Microsoft Graph / Gmail API endpoints it calls and, for self-hosted deployments, by the ingress or load balancer you put in front of it.
+As of 2026-12-05: no vendor PQC documentation found in vendor-site searches (2026-12-04 and 2026-12-05; Last verified 2026-12-05). Sublime Cloud is API-based, so PQC is decided by the Microsoft Graph / Gmail API endpoints it calls and by Sublime's own service endpoints.
 
-- For self-hosted deployments, terminate TLS on a PQC-capable proxy or load balancer (OpenSSL 3.5+ NGINX/HAProxy, Envoy on BoringSSL, or cloud load balancers with PQ policies) and verify with `openssl s_client -connect <host>:443 -groups X25519MLKEM768`.
-- Always protect the OAuth app credentials and API keys (`/v1/...` API) Sublime uses; they grant mailbox access regardless of transport crypto.
-- MQL `.dkim` verdicts reflect classical RSA/Ed25519 DKIM; there is no PQ DKIM standard, so no rule change is needed yet.
+- If you still run the retired self-hosted deployment, plan the move to Sublime Cloud; until then terminate TLS on a PQC-capable proxy (OpenSSL 3.5+) and verify with `openssl s_client -connect <host>:443 -groups X25519MLKEM768`.
+- Always protect the OAuth app credentials and API keys Sublime uses; they grant mailbox access regardless of transport crypto.
+- MQL DKIM verdicts reflect classical RSA/Ed25519 DKIM; there is no PQ DKIM standard, so no rule change is needed yet.
 - See `email-security` for SMTP/S/MIME PQC standards and the `pki` and `overview` skills for algorithm detail.
 
 Read `references/encryption.md` for storage and transport encryption, PQ status, actions and sources.

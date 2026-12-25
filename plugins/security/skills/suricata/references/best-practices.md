@@ -139,10 +139,12 @@ app-layer:
   protocols:
     http:
       memcap: 134217728  # 128MB
-      request-body-limit: 102400    # 100KB body inspection limit
-      response-body-limit: 102400
-      double-decode-path: yes
-      double-decode-query: yes
+      libhtp:
+        default-config:
+          request-body-limit: 100 KiB    # body inspection limit
+          response-body-limit: 100 KiB
+          double-decode-path: yes
+          double-decode-query: yes
 
 # Detection engine
 detect:
@@ -156,7 +158,7 @@ detect:
 
 **Profile which rules consume the most CPU:**
 ```bash
-# Enable rule profiling in suricata.yaml
+# Requires a build configured with --enable-profiling
 profiling:
   rules:
     enabled: yes
@@ -166,7 +168,7 @@ profiling:
     sort: avgticks  # Sort by average CPU ticks per evaluation
 
 # After running for 10 minutes, check the output
-sort -t',' -k5 -rn /var/log/suricata/rule_perf.log | head -20
+head -40 /var/log/suricata/rule_perf.log
 ```
 
 **Strategies for expensive rules:**
@@ -217,13 +219,13 @@ suricata-update update-sources
 # Enable free rulesets
 suricata-update enable-source et/open             # Emerging Threats Open (recommended baseline)
 suricata-update enable-source oisf/trafficid      # Protocol identification rules
-suricata-update enable-source ptresearch/attack-detection  # PT Research attack detection
+suricata-update list-sources                                # Confirm source names before enabling others
 suricata-update enable-source sslbl/ssl-fp-blacklist  # SSLBL certificate blacklist
 suricata-update enable-source abuse.ch/urlhaus    # URLhaus malware URLs
 suricata-update enable-source abuse.ch/threatfox-recent  # ThreatFox IOCs
 
 # For ET Pro (paid, contact proofpoint.com)
-suricata-update enable-source et/pro --set-setting secret-code YOUR_KEY_HERE
+suricata-update enable-source et/pro secret-code=YOUR_KEY_HERE
 
 # Initial update
 suricata-update
@@ -233,40 +235,33 @@ suricata-update
 
 **`/etc/suricata/disable.conf`** -- Rules to never load:
 ```
-# Disable by regex on signature message
-re:POLICY Protocols-Prohibited           # Policy rules not relevant to us
-re:P2P                                   # P2P detection
-re:emerging-games.rules                  # Gaming rules
+# Disable by regex against the rule text
+re:POLICY Protocols-Prohibited
+re:P2P
 
-# Disable entire rule files
-group:emerging-trojan-*.rules            # Too noisy; using EDR for this
-group:emerging-scan.rules                # Replace with our custom scanning rules
+# Disable every rule from a rule file (wildcards allowed)
+group:emerging-games.rules
+group:emerging-scan.rules
 
 # Disable specific SIDs
-sid:2013028                              # FP-prone rule in our environment
-sid:2018959                              # Conflicts with legitimate application
+2013028
+2018959
 ```
 
 **`/etc/suricata/enable.conf`** -- Enable disabled-by-default rules:
 ```
 # Enable specific SIDs that are disabled in source ruleset
-sid:2402000
+2402000
 group:emerging-info.rules               # Enable info category
 ```
 
 **`/etc/suricata/modify.conf`** -- Modify existing rules:
 ```
 # Convert high-confidence rules from alert to drop (IPS mode)
-2019401 "alert" "drop"
-2019402 "alert" "drop"
+2019401 "^alert" "drop"
+2019402 "^alert" "drop"
 
-# Add threshold to noisy rules instead of disabling
-2027865 "noalert" "threshold:type limit,track by_src,count 1,seconds 300"
-
-# Modify severity in metadata
-2018959 "severity 1" "severity 3"
-
-# Restrict to internal hosts only (reduce noise from external scanners)
+# Restrict a rule to internal sources
 2009582 "alert tcp any any" "alert tcp $HOME_NET any"
 ```
 
@@ -307,7 +302,7 @@ jq -r 'select(.event_type=="alert" and (.dest_ip | startswith("10.") | not)) | .
   /var/log/suricata/eve.json | sort | uniq -c | sort -rn | head -20
 
 # DNS queries for high-entropy domain names (potential DGA)
-jq -r 'select(.event_type=="dns" and .dns.type=="query") | .dns.rrname' \
+jq -r 'select(.event_type=="dns" and .dns.type=="request") | .dns.queries[].rrname' \
   /var/log/suricata/eve.json | grep -E '^[a-z0-9]{15,}\.' | sort | uniq -c | sort -rn
 
 # TLS connections without SNI (suspicious)
@@ -333,11 +328,14 @@ jq 'select(.event_type=="http" and .http.length > 10000000)' \
 ```yaml
 # filebeat.yml
 filebeat.inputs:
-  - type: log
+  - type: filestream        # the older `log` input is deprecated
+    id: suricata-eve
     paths:
       - /var/log/suricata/eve.json
-    json.keys_under_root: true
-    json.add_error_key: true
+    parsers:
+      - ndjson:
+          target: ""
+          add_error_key: true
     fields:
       source: suricata
       environment: production

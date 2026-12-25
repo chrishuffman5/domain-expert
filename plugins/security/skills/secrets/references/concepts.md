@@ -47,7 +47,7 @@ Applications must tolerate credential rotation without restarting. Patterns:
 |---|---|---|
 | Database passwords | 24h (dynamic) or 30d | Vault DB engine / AWS SM Lambda |
 | API keys | 90d (static) | Custom Lambda or Vault agent |
-| TLS certificates | 90d (ACME) or 6d (Let's Encrypt new) | cert-manager / ACME renewal |
+| TLS certificates | 90d or less via ACME (Let's Encrypt also offers 160h) | cert-manager / ACME renewal |
 | SSH host keys | Annual or on compromise | Manual + automation |
 | JWT signing keys | 7-30d | JWKS endpoint rotation |
 | Cloud IAM credentials | Avoid static — use roles | STS / Managed Identity |
@@ -137,11 +137,7 @@ The Transit engine provides encryption-as-a-service. Applications never see the 
 | Level 3 | Tamper-resistant (zeroizes on attack), identity-based auth, physical security |
 | Level 4 | Complete envelope protection, detects environmental attacks |
 
-Cloud services typically provide Level 3:
-- AWS CloudHSM: FIPS 140-3 Level 3
-- Azure Managed HSM: FIPS 140-3 Level 3
-- Azure Key Vault Premium (multi-tenant HSM): FIPS 140-3 Level 3
-- GCP Cloud HSM: FIPS 140-3 Level 3
+Cloud HSM services generally offer Level 3, but the validation depends on the hardware generation and service tier. Check each provider's CMVP certificate. For example, AWS KMS uses FIPS 140-3 Level 3 HSMs and Azure Managed HSM is FIPS 140-3 Level 3, while older Azure Key Vault Premium keys may sit on FIPS 140-2 Level 2 hardware (see `azure-key-vault`).
 
 ### HSM vs. Software Key Store
 
@@ -149,13 +145,13 @@ Cloud services typically provide Level 3:
 |---|---|---|
 | Key extraction | Physically impossible | Possible if host is compromised |
 | Performance | Hardware-accelerated crypto | CPU-bound |
-| Cost | Significant (CloudHSM ~$1.45/hr) | Low |
+| Cost | Significant | Low |
 | Compliance | PCI-DSS, FedRAMP High | Generally insufficient for HSM-mandated controls |
 | Operational complexity | High (quorum management, backup) | Lower |
 
 ### When HSM Is Required
 
-- Payment card data (PCI-DSS Requirement 3.5)
+- Payment card environments whose assessor or card-scheme rules require hardware key storage (check the PCI DSS requirement that applies)
 - FedRAMP High or DoD IL4+ workloads
 - eIDAS qualified signatures
 - Code signing for critical infrastructure
@@ -193,8 +189,8 @@ Operating systems and browsers ship with a set of trusted Root CA certificates. 
 | macOS | System Keychain |
 | Windows | Cert Store (certmgr.msc) |
 | Java | `$JAVA_HOME/lib/security/cacerts` |
-| Firefox | Bundled NSS store (ignores OS) |
-| Chrome/Safari | OS trust store |
+| Firefox | Bundled Mozilla NSS store (not the OS store by default) |
+| Chrome/Safari | Browser or OS root program; check the vendor's current root policy |
 
 ---
 
@@ -277,9 +273,11 @@ Real-time protocol: client sends serial number, OCSP responder returns `good`, `
 - Availability dependency (OCSP responder must be up)
 - Performance (extra round-trip per TLS handshake)
 
+OCSP is optional for publicly-trusted CAs under the CA/Browser Forum rules, and Let's Encrypt has shut its OCSP service off (CRLs only). Check the issuing CA before designing around OCSP.
+
 ### OCSP Stapling
 
-Server fetches its own OCSP response and staples it to the TLS handshake. Addresses privacy and performance issues. The stapled response is signed by the OCSP responder, so it cannot be forged. Certificate must have `must-staple` extension to prevent stripping.
+Server fetches its own OCSP response and staples it to the TLS handshake. Addresses privacy and performance issues. The stapled response is signed by the OCSP responder, so it cannot be forged. A `must-staple` extension prevents stripping where the CA still supports it (Let's Encrypt does not).
 
 ### CAA (Certification Authority Authorization) DNS Record
 
@@ -299,13 +297,12 @@ All publicly-trusted CAs are required (per Chrome and Apple policies) to submit 
 
 CT logs are append-only, cryptographically verifiable logs using a Merkle tree structure. They enable:
 - Detection of misissued certificates for your domain
-- Monitoring: tools like `crt.sh`, Facebook CT Monitor, Cloudflare CT Monitor
+- Monitoring: tools like `crt.sh`, Censys Platform, Cloudflare CT Monitoring
 - Post-breach forensics
 
 Monitoring CT logs for your domain is an essential security practice. Subscribe to alerts via:
 - `https://crt.sh/?q=example.com` — Search issued certificates
-- Certificate Transparency Policy API
-- Commercial CLM tools (Venafi, DigiCert TLM)
+- Commercial CLM tools (CyberArk Certificate Manager, DigiCert Trust Lifecycle Manager)
 
 ---
 
@@ -356,27 +353,27 @@ ACME (Automatic Certificate Management Environment, RFC 8555) is the protocol us
 
 ### ACME Certificate Lifetimes
 
-| CA | Standard Lifetime | Short-Lived Option |
-|---|---|---|
-| Let's Encrypt | 90 days (current) | 6 days (launched March 2025) |
-| Let's Encrypt | 45 days opt-in | (May 2026) |
-| ZeroSSL | 90 days | — |
-| Google Trust Services | 90 days | — |
-| Smallstep | Configurable (default 24h) | Minutes |
+As of December 2026. The `lets-encrypt` skill has the current detail.
 
-Short-lived certificates (6-day Let's Encrypt) eliminate the need for revocation — by the time a compromise is detected, the certificate has likely already expired. This is the direction the industry is moving.
+| CA | Default | Short-lived option |
+|---|---|---|
+| Let's Encrypt | 90 days (`classic` profile); 64 days from 2027-02-10, 45 days from 2028-02-16 | `shortlived` profile, 160 hours, generally available; `tlsserver` profile is already 45 days |
+| step-ca (private) | 24 hours | Configurable down to minutes |
+
+Other public CAs set their own lifetimes within the CA/Browser Forum maximum (200 days now, 100 from 2027-03-15, 47 from 2029-03-15). Check the CA's documentation.
+
+Short-lived certificates reduce reliance on revocation: a stolen key is useful only until the certificate expires. Automate renewal before adopting them.
 
 ### Rate Limits (Let's Encrypt)
 
 | Limit | Value |
 |---|---|
-| Certificates per Registered Domain | 50/week |
-| Duplicate Certificates | 5/week |
-| Failed Validations | 5/hour per account per hostname |
-| Accounts per IP | 10/3 hours |
-| Pending Authorizations | 300 |
+| New orders per account | 300 per 3 hours |
+| Certificates per registered domain (or IPv4 address, IPv6 /64) | 50 per 7 days |
+| Certificates per exact set of identifiers | 5 per 7 days |
+| Authorization failures per identifier per account | 5 per hour |
 
-Staging environment (`acme-staging-v02.api.letsencrypt.org`) has higher limits for testing.
+ARI renewals (RFC 9773) are exempt. Check https://letsencrypt.org/docs/rate-limits/ for current values. The staging environment (`acme-staging-v02.api.letsencrypt.org`) has significantly higher limits.
 
 ---
 

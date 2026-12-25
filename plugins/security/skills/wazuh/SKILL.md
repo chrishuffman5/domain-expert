@@ -14,7 +14,9 @@ When you receive a request:
 
 1. **Identify the deployment model** — Single-node (all-in-one) vs. distributed cluster. Large environments (>100 agents) should use distributed deployment for scalability.
 
-2. **Determine the version** — Wazuh 4.x is current (4.7.x as of 2024). Significant architecture changes between versions; confirm version before providing specific configuration guidance.
+2. **Determine the version** — As of December 2026 the current release is Wazuh 5.0.0 (15 December 2026). The 4.x line is still receiving releases (4.14.12, 21 December 2026). 5.0 is a different architecture with new paths, configuration format, agent protocol and detection engine, so confirm the major version before giving any configuration.
+   - **The configuration, rule, decoder, active response and API examples in this file and in `references/` (other than `versions/5.0.md`) are for 4.14.** Never apply them to 5.0.
+   - For 5.0, load `references/versions/5.0.md`. For 4.14 specifics, load `references/versions/4.14.md`.
 
 3. **Classify the request type:**
    - **Deployment / installation** — Load `references/architecture.md`
@@ -28,16 +30,16 @@ When you receive a request:
 
 4. **Analyze** — Apply Wazuh-specific reasoning. Wazuh is highly configurable but requires more manual tuning than commercial EDR products. The quality of detections depends heavily on rule and decoder quality.
 
-## Architecture Overview
+## Architecture Overview (4.x)
 
 See `references/architecture.md` for full architecture details.
 
 **Core components:**
 - **Wazuh Manager** — Receives agent data, runs detection rules, generates alerts
 - **Wazuh Agent** — Lightweight agent on monitored endpoints (Linux, Windows, macOS)
-- **Wazuh Indexer** — OpenSearch-based event storage and search (replaces Elasticsearch in older versions)
-- **Wazuh Dashboard** — Kibana-based web console for analysis and management
-- **Filebeat** — Forwards manager output to Wazuh Indexer (in distributed setups)
+- **Wazuh Indexer** — OpenSearch-based event storage and search
+- **Wazuh Dashboard** — OpenSearch Dashboards-based web console for analysis and management
+- **Filebeat** — Forwards 4.x manager output to the Wazuh Indexer (removed in 5.0, where the manager writes to the indexer directly)
 
 ## Agent Deployment
 
@@ -184,13 +186,13 @@ Wazuh rules are XML-based and stored in `/var/ossec/etc/rules/` (custom) or `/va
   <!-- Rule structure -->
   <rule id="100001" level="10">
     <!-- Match criteria -->
-    <if_sid>5501</if_sid>                        <!-- Match if parent rule 5501 fires -->
+    <if_sid>5760</if_sid>                        <!-- Child of 5760 (sshd: authentication failed) -->
     <match>sshd</match>                          <!-- String match in log -->
     <regex>Failed password for root</regex>      <!-- Regex match -->
     <field name="srcip">192\.168\.0\.\d+</field> <!-- Match specific field -->
     
     <!-- Alert metadata -->
-    <description>SSH brute force: Multiple failed logins for root</description>
+    <description>SSH failed login for root</description>
     <group>authentication_failed,pci_dss_10.2.4,gpg13_7.1,gdpr_IV_35.7.d,</group>
     <mitre>
       <id>T1110</id>  <!-- Brute Force -->
@@ -199,7 +201,7 @@ Wazuh rules are XML-based and stored in `/var/ossec/etc/rules/` (custom) or `/va
   </rule>
 
   <!-- Frequency-based rule (trigger after N events in T seconds) -->
-  <rule id="100002" level="12">
+  <rule id="100002" level="12" frequency="8" timeframe="120">
     <if_matched_sid>100001</if_matched_sid>     <!-- Based on rule 100001 firing -->
     <same_source_ip />                           <!-- Same IP must trigger repeatedly -->
     <description>SSH brute force: Source IP with multiple root login failures</description>
@@ -207,8 +209,6 @@ Wazuh rules are XML-based and stored in `/var/ossec/etc/rules/` (custom) or `/va
       <id>T1110.001</id>
     </mitre>
     <options>no_full_log</options>
-    <frequency>8</frequency>                     <!-- 8 occurrences -->
-    <timeframe>120</timeframe>                   <!-- Within 120 seconds -->
   </rule>
 </group>
 ```
@@ -250,12 +250,12 @@ Decoders parse raw log lines into named fields used by rules.
 <!-- Example log: 2024-01-15 14:30:00 AUTH FAILED user=jsmith src=192.168.1.100 -->
 
 <decoder name="custom_auth_app">
-  <prematch>^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2} AUTH</prematch>
+  <prematch type="pcre2">^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2} AUTH</prematch>
 </decoder>
 
 <decoder name="custom_auth_app_fields">
   <parent>custom_auth_app</parent>
-  <regex>(\w{4}-\w{2}-\w{2} \w{2}:\w{2}:\w{2}) AUTH (\w+) user=(\w+) src=(\d+\.\d+\.\d+\.\d+)</regex>
+  <regex type="pcre2">(\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}) AUTH (\w+) user=(\w+) src=(\d+\.\d+\.\d+\.\d+)</regex>
   <order>timestamp, action, user, srcip</order>
 </decoder>
 
@@ -359,7 +359,7 @@ checks:
     compliance:
       - pci_dss: "2.2.4"
     rules:
-      - 'f:/etc/sshd_config -> r:PermitRootLogin\s*no'
+      - 'f:/etc/ssh/sshd_config -> r:PermitRootLogin\s*no'
     condition: all
 
   - id: 10002
@@ -392,11 +392,7 @@ Wazuh's vulnerability detection module compares installed packages against CVE d
 </vulnerability-detection>
 ```
 
-**Supported OS vulnerability databases:**
-- OVAL (RedHat, Debian, Ubuntu, Canonical, SUSE, Arch, Fedora)
-- NVD (National Vulnerability Database) — for Windows and macOS
-- MSU (Microsoft Security Updates)
-- Canonical USN
+Since 4.8 the manager no longer downloads vendor feeds itself. It takes a curated feed from the Wazuh Cyber Threat Intelligence (CTI) platform, which aggregates operating system vendor advisories, NVD, Microsoft Security Updates (MSU), OSV and CISA. Detection requires the manager to be connected to the Wazuh indexer.
 
 ### Vulnerability Alerts
 
@@ -443,22 +439,25 @@ Each compliance dashboard shows:
 Cite and fetch only these domains for Wazuh; anything else needs owner vetting.
 - Vendor: Wazuh
 - Domains: `documentation.wazuh.com`, `wazuh.com`, `packages.wazuh.com`
-- Key pages: https://documentation.wazuh.com/4.11/user-manual/reference/ossec-conf/auth.html, https://documentation.wazuh.com/5.0-rc/user-manual/agent/agent-enrollment/security-options/manager-identity-verification.html
+- Key pages: https://documentation.wazuh.com/current/release-notes/index.html, https://documentation.wazuh.com/4.14/user-manual/reference/ossec-conf/index.html, https://documentation.wazuh.com/current/migration-guide/index.html
 
 ## Post-Quantum Cryptography (PQC)
 
-As of 2026-12, Wazuh documents no PQC support. In self-hosted deployments you own every crypto leg: agent enrollment TLS (authd, 1515), agent-manager messages (1514, symmetric AES with a per-agent pre-shared key), the manager API (55000), Filebeat to indexer, the indexer (OpenSearch/JDK) and the dashboard.
+As of December 2026 the answer depends on the version. In self-hosted deployments you own every crypto leg.
 
-- Always protect enrollment first. The agent key travels over the 1515 TLS session, so a recorded enrollment decrypted later exposes all of that agent's 1514 traffic. Enroll on trusted networks, verify the manager certificate, and rotate agent keys.
-- Always front the dashboard and API with a PQC-capable reverse proxy (OpenSSL 3.5+) when harvest-now-decrypt-later matters. authd allows only TLS 1.2 by default and documents no key-exchange group setting (4.11 reference), so enrollment is classical; the API's settings are [UNVERIFIED].
-- Never keep the default demo certificates or long-lived self-signed CAs for the indexer. Reissue them with short lifetimes so the move to an ML-DSA CA is a routine rotation.
+- **5.0:** agents connect and enroll over HTTPS on 1517 with TLS 1.3 as the minimum, and the listener's `<remote><https><groups>` setting accepts hybrid ML-KEM groups (`X25519MLKEM768`, `SecP256r1MLKEM768`, `SecP384r1MLKEM1024`). Unset, it uses the TLS library's default groups. Verify the negotiated group; do not exclude the `*MLKEM*` groups.
+- **4.14:** enrollment (authd, 1515) allows only TLS 1.2 by default and documents no key-exchange group setting, so it is classical. The agent key travels over that session, and a recorded enrollment decrypted later exposes all of that agent's 1514 traffic (symmetric AES under that key). Enroll on trusted networks, verify the manager certificate and rotate agent keys, or move to 5.0.
+- Always front the dashboard and API with a PQC-capable reverse proxy (OpenSSL 3.5+) when harvest-now-decrypt-later matters and you cannot show the endpoint negotiates a hybrid group.
+- Never keep demo certificates or long-lived self-signed CAs for the indexer. Reissue them with short lifetimes so the move to an ML-DSA CA is a routine rotation.
 
-Read `references/pqc-security.md` for the per-leg exposure inventory, the config knobs that do exist, verification commands and interim hardening. Read `references/encryption.md` for storage and transport encryption, PQ status, actions and sources.
+Read `references/pqc-security.md` for the per-leg exposure inventory, the config knobs that exist, verification commands and interim hardening. Read `references/encryption.md` for storage and transport encryption, PQ status, actions and sources.
 
 ## Reference Files
 
 Load for deep knowledge:
 
+- `references/versions/5.0.md` — Wazuh 5.0 architecture, paths, ports, enrollment tokens, agent install, Sigma rules, active response, migration from 4.14.
+- `references/versions/4.14.md` — State of the 4.x line and what differs from 5.0.
 - `references/architecture.md` — Wazuh manager/agent/indexer/dashboard architecture, cluster deployment, agent groups, enrollment methods, Filebeat configuration, API reference
 - `references/agent-deployment.md` — Full agent install commands for Linux (RPM/APT), Windows (MSI), and macOS (PKG).
 - `references/rule-examples.md` — Example custom XML rules for PowerShell encoded commands, Office macro execution, and ransomware shadow-copy deletion.

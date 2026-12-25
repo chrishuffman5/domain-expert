@@ -5,7 +5,7 @@
 ## Storage encryption
 
 - **No built-in at-rest encryption of the data store** is described in the MISP pages read. Events and attributes live in MySQL/MariaDB, cache and job queues in Redis, and attachments/malware samples on the filesystem (see `architecture.md`). Encrypt with volume encryption (LUKS/dm-crypt, cloud disk encryption) or the database's own TDE (`database:mysql`, `database:mariadb` skills).
-- **Secrets in settings:** MISP has a `Security.encryption_key` setting used to encrypt sensitive settings stored in the database [UNVERIFIED: seen only in search snippets of MISP source/issues, 2026-12-05; algorithm not confirmed]. Keep it out of images and version control.
+- **Secrets in settings:** MISP has a `Security.encryption_key` setting used to encrypt sensitive settings stored in the database (source: `app/Model/Server.php` in github.com/MISP/MISP; key of at least 32 characters; empty means stored unencrypted; algorithm not confirmed). Keep it out of images and version control.
 - **Attachments and malware samples** on the filesystem are not described as encrypted at rest; treat the files directory as sensitive.
 - **Redis** is unencrypted in memory and on disk (RDB/AOF); bind it to localhost or require TLS (`database:redis` skill).
 - **GnuPG/S-MIME keys** for alert email sit on the MISP host; protect the GPG homedir.

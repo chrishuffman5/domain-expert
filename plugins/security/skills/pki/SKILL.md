@@ -29,11 +29,21 @@ When you receive a request:
 | If the request involves... | Delegate to |
 |---|---|
 | Let's Encrypt, ACME automation, certbot, acme.sh | `lets-encrypt` |
-| Venafi, TLS Protect, CodeSign Protect, CyberArk Machine Identity | `venafi` |
+| Venafi, now CyberArk Certificate Manager (formerly TLS Protect), Code Sign Manager, Next-Gen Trust Security | `venafi` |
 | DigiCert, CertCentral, Trust Lifecycle Manager, DigiCert ONE | `digicert` |
 | cert-manager, Kubernetes certificates, Issuers, ClusterIssuers | `cert-manager` |
 | EJBCA, Keyfactor, enterprise CA, ACME/EST/SCEP/CMP protocols | `ejbca` |
 | smallstep, step-ca, step CLI, internal PKI, SSH certificates | `smallstep` |
+
+## Public TLS Limits (as of December 2026)
+
+| Certificates issued from | Maximum validity |
+|---|---|
+| 2026-03-15 | 200 days (current) |
+| 2027-03-15 | 100 days |
+| 2029-03-15 | 47 days |
+
+Source: CA/Browser Forum Ballot SC-081v3, https://cabforum.org/2025/04/11/ballot-sc081v3-introduce-schedule-of-reducing-validity-and-data-reuse-periods/. The ballot also shortens domain-validation reuse. CAs may issue shorter than the maximum (Let's Encrypt: 90 days now, 64 from 2027-02-10, 45 from 2028-02-16). Public CAs are also removing the client authentication EKU from TLS certificates, so issue mTLS client certificates from a private CA.
 
 ## Certificate Strategy
 
@@ -55,15 +65,15 @@ Use a private CA (Vault PKI, EJBCA, smallstep, internal AD CS) for:
 
 ### Short-Lived vs. Long-Lived Certificates
 
-| Dimension | Long-Lived (1 year) | Short-Lived (≤24h) |
+| Dimension | Longer-Lived (months to years) | Short-Lived (hours to days) |
 |---|---|---|
 | Revocation needed? | Yes (CRL/OCSP required) | No (expiry is revocation) |
 | Automation required? | Recommended | Mandatory |
 | Risk on key compromise | High (valid until expiry) | Low (expires soon anyway) |
 | Operational complexity | Lower (less frequent renewal) | Higher (constant renewal) |
-| Emerging industry direction | Declining (Let's Encrypt moving to 6-day) | Growing |
+| Industry direction | Declining (public maximum falls to 47 days) | Growing (Let's Encrypt offers 160-hour certificates) |
 
-The industry is moving toward short-lived certificates. Let's Encrypt launched 6-day certificates in March 2025 as an opt-in, with 45-day certificates as an opt-in from May 2026.
+Let's Encrypt's 6-day (160-hour) `shortlived` profile and IP address certificates are generally available since January 2026. See `lets-encrypt`.
 
 ### CA Hierarchy Design
 
@@ -72,7 +82,7 @@ The industry is moving toward short-lived certificates. Let's Encrypt launched 6
 ```
 External Root CA (DigiCert, Let's Encrypt, etc.)
   └── Their Intermediate CA (managed by CA)
-        └── Your TLS certificates (90 days, automated)
+        └── Your TLS certificates (within the current maximum, automated)
 ```
 
 Use ACME for automation. No intermediate CA management needed.
@@ -128,14 +138,14 @@ ACME clients:
 The standard for certificate management in Kubernetes. Supports multiple issuers:
 - ACME (Let's Encrypt, ZeroSSL)
 - Vault PKI
-- Venafi
-- AWS Private CA
+- CyberArk Certificate Manager (the `venafi` issuer)
+- AWS Private CA (external issuer)
 - Self-signed
 - Custom CA
 
 See `cert-manager` for complete guidance.
 
-### Venafi / DigiCert TLM (Enterprise CLM)
+### CyberArk Certificate Manager (Venafi) / DigiCert TLM (Enterprise CLM)
 
 For large enterprises requiring:
 - Visibility across all certificates (discovery)
@@ -149,10 +159,10 @@ For large enterprises requiring:
 Before automating, discover your existing certificate estate:
 
 **Methods**:
-- **CT log scanning**: `crt.sh`, Censys, Shodan for internet-facing certs
+- **CT log scanning**: `crt.sh`, Censys Platform, Shodan for internet-facing certs
 - **Network scanning**: Nmap/Masscan with TLS negotiation, Qualys SSL Labs
 - **Active Directory**: AD CS enrollment records
-- **Venafi/DigiCert TLM**: Continuous discovery agents
+- **CyberArk Certificate Manager / DigiCert Trust Lifecycle Manager**: Continuous discovery
 
 **Why it matters**: Organizations typically have 2-5x more certificates than they track. Undiscovered expiring certs cause outages.
 
@@ -173,12 +183,11 @@ Before automating, discover your existing certificate estate:
 
 ### CA/Browser Forum (Public CAs)
 
-- Maximum 398 days for publicly-trusted TLS certificates (enforced since 2020)
+- Maximum validity follows the SC-081v3 schedule above (200 days now)
 - SAN required (CN deprecated for hostname)
 - CAA DNS records checked at issuance
 - CT log submission required
-- OCSP stapling recommended
-- Ballot SC-081v3 (April 2025) cuts maximum validity to 200 days (2026-03-15), 100 days (2027-03-15), and 47 days (2029-03-15)
+- OCSP is optional for CAs; do not assume a responder exists (Let's Encrypt has shut its OCSP service off)
 
 ### US Federal / FedRAMP
 

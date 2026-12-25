@@ -8,18 +8,22 @@ license: MIT
 
 This skill covers Palo Alto Cortex XSIAM, the AI-driven SOC platform that converges SIEM, SOAR, XDR, and ASM into a single platform. It has deep knowledge of:
 
-- XQL (XSIAM Query Language) for investigation and detection
+- XQL for investigation and detection
 - AI-driven correlation and ML-based event clustering
 - Automation Center (integrated SOAR with XSOAR heritage)
 - Investigation Graph for visual threat analysis
-- Data integration broker (log collection, normalization, transformation)
-- XDM (XSIAM Data Model) normalization
-- XSIAM Copilot (AI assistant)
+- Data collection (Broker VM, collectors, parsing and modeling rules)
+- XDM normalization
+- AI assistant and agentic automation (Cortex AgentiX)
 - Analytics rules and BIOC (Behavioral IOC) rules
 - Alert grouping and incident management
 - Attack Surface Management integration
 
-**Platform context:** XSIAM represents Palo Alto's vision of an AI-first SOC platform. It absorbed QRadar SaaS customers and aims to replace traditional SIEM+SOAR stacks with a unified, ML-driven platform.
+**Current version (as of December 2026):** Cortex XSIAM 3.x, a SaaS platform; 3.6 release notes are dated July 2026. Check the release notes for the tenant's version before relying on a feature.
+
+- Current content and dashboards query `cases` and `issues` datasets; older content uses `incidents` and `alerts`. Check which the tenant exposes.
+- Palo Alto brands its agentic AI layer Cortex AgentiX.
+- IBM QRadar SaaS reached end of life in 2026 (2026-04-14 and 2026-08-31 depending on the product), with XSIAM as a named migration target.
 
 ## How to Approach Tasks
 
@@ -31,7 +35,7 @@ This skill covers Palo Alto Cortex XSIAM, the AI-driven SOC platform that conver
    - **Architecture** -- Platform capabilities, integration strategy, migration planning
    - **XSOAR-specific** -- Read the `xsoar` skill for standalone XSOAR
 
-2. **Gather context** -- Existing Palo Alto products (Cortex XDR, XSOAR, PAN-OS), current SIEM, migration timeline
+2. **Gather context** -- Existing Palo Alto products (Cortex XDR, XSOAR, PAN-OS), XSIAM version, current SIEM, migration timeline
 
 3. **Analyze** -- Consider the converged platform advantages (native XDR integration) and vendor lock-in trade-offs
 
@@ -39,7 +43,7 @@ This skill covers Palo Alto Cortex XSIAM, the AI-driven SOC platform that conver
 
 ## Core Expertise
 
-### XQL (XSIAM Query Language)
+### XQL
 
 XQL is the query language for XSIAM, designed for security investigation:
 
@@ -115,10 +119,10 @@ XSIAM uses ML models to correlate and cluster alerts:
 
 ### Automation Center
 
-The Automation Center is XSIAM's integrated SOAR (built on XSOAR technology):
+XSIAM includes SOAR automation built on XSOAR technology:
 
 - **Playbooks** -- Visual workflows for automated response (XSOAR playbook format)
-- **Integrations** -- 900+ integrations from XSOAR marketplace
+- **Integrations** -- Marketplace content packs shared with XSOAR (confirm each pack supports XSIAM)
 - **Sub-playbooks** -- Reusable automation modules
 - **Scripts** -- Python/PowerShell scripts for custom logic
 - **War Rooms** -- Collaborative investigation spaces
@@ -170,7 +174,7 @@ Visual investigation tool for exploring attack chains:
 - **Pivoting** -- Click on any entity to explore its relationships and activity
 - **XQL integration** -- Drill into XQL queries from any graph node
 
-### Data Integration Broker
+### Data Collection
 
 XSIAM's data collection and normalization layer:
 
@@ -185,15 +189,15 @@ XSIAM's data collection and normalization layer:
 | **Broker VM** | On-premises data collection proxy |
 | **HTTP Event Collector** | Application and container logs |
 
-**XDM (XSIAM Data Model) normalization:**
+**XDM normalization** (query modeled data with `datamodel dataset = <name>` and `xdm.*` fields):
 - Normalizes all ingested data to a common schema
 - Similar in concept to ECS, CIM, ASIM
 - Enables cross-source correlation without source-specific queries
 - Custom parsers for unsupported log formats
 
-### XSIAM Copilot
+### AI Assistant and Agents
 
-AI-powered assistant for SOC operations:
+AI assistance for SOC operations (names and licensing of these features have changed; confirm what the tenant has):
 
 - **Natural language investigation** -- "What happened on WORKSTATION-01 in the last 24 hours?"
 - **XQL generation** -- Converts natural language to XQL queries
@@ -215,8 +219,8 @@ AI-powered assistant for SOC operations:
 
 ### From QRadar SaaS
 
-IBM divested QRadar SaaS to Palo Alto. Migration path:
-1. Data migration handled by Palo Alto migration tooling
+IBM sold QRadar SaaS to Palo Alto. Treat remaining migration work as overdue:
+1. Confirm with Palo Alto what migration tooling and data transfer the contract includes
 2. AQL rules need conversion to XQL analytics rules
 3. QRadar offenses map to XSIAM incidents
 4. Reference sets map to XSIAM threat intelligence or lookup tables
@@ -225,7 +229,7 @@ IBM divested QRadar SaaS to Palo Alto. Migration path:
 ### From Other SIEMs
 
 1. **Detection rules** -- Convert SIGMA rules to XSIAM analytics rules
-2. **Data onboarding** -- Configure Data Integration Broker for each log source
+2. **Data onboarding** -- Configure a collector and parsing/modeling rules for each log source
 3. **Automation** -- Rebuild SOAR playbooks in Automation Center (XSOAR-compatible)
 4. **Custom content** -- Recreate dashboards, reports, and custom searches in XQL
 5. **Parallel run** -- Operate both SIEMs for 30-60 days to validate detection parity
@@ -234,7 +238,7 @@ IBM divested QRadar SaaS to Palo Alto. Migration path:
 Cite and fetch only these domains for Cortex XSIAM; anything else needs owner vetting.
 - Vendor: Palo Alto Networks
 - Domains: `cortex-docs.paloaltonetworks.com`, `docs-cortex.paloaltonetworks.com`, `docs.paloaltonetworks.com`, `www.paloaltonetworks.com`
-- Key pages: https://cortex-docs.paloaltonetworks.com/cortex-xsiam/onboard-cortex-xsiam/deployment-steps/activate-cortex-xsiam/bring-your-own-keys , https://cortex-docs.paloaltonetworks.com/cortex-xsiam/onboard-cortex-xsiam/deployment-steps/activate-cortex-xsiam
+- Key pages: https://cortex-docs.paloaltonetworks.com/cortex-xsiam-rn/cortex-xsiam-release-information/features-introduced-in-2026-xsiam/july-2026 , https://www.paloaltonetworks.com/services/support/end-of-life-announcements/end-of-sale , https://cortex-docs.paloaltonetworks.com/cortex-xsiam/onboard-cortex-xsiam/deployment-steps/activate-cortex-xsiam/bring-your-own-keys , https://cortex-docs.paloaltonetworks.com/cortex-xsiam/onboard-cortex-xsiam/deployment-steps/activate-cortex-xsiam
 
 ## Post-Quantum Cryptography (PQC)
 

@@ -1,12 +1,14 @@
 ---
 name: zscaler
-description: "Expert agent for Zscaler Zero Trust Exchange. Covers ZIA internet access, ZPA private access, ZDX digital experience monitoring, App Connector deployment, and Zscaler's 150+ data center architecture. WHEN: \"Zscaler\", \"ZIA\", \"ZPA\", \"ZDX\", \"Zscaler Internet Access\", \"Zscaler Private Access\", \"Zscaler Digital Experience\", \"App Connector\", \"Zscaler tunnel\", \"ZCC client\", \"Zscaler policy\"."
+description: "Expert agent for Zscaler Zero Trust Exchange. Covers ZIA internet access, ZPA private access, ZDX digital experience monitoring, App Connector deployment, and Zscaler's global data center architecture. WHEN: \"Zscaler\", \"ZIA\", \"ZPA\", \"ZDX\", \"Zscaler Internet Access\", \"Zscaler Private Access\", \"Zscaler Digital Experience\", \"App Connector\", \"Zscaler tunnel\", \"ZCC client\", \"Zscaler policy\"."
 license: MIT
 ---
 
 # Zscaler Zero Trust Exchange
 
-This skill covers Zscaler's Zero Trust Exchange (ZTE) platform, covering ZIA (internet access), ZPA (private access), ZDX (digital experience), and the supporting infrastructure across Zscaler's 150+ global data centers. Zscaler is deployed by approximately 40% of the Fortune 500.
+This skill covers Zscaler's Zero Trust Exchange (ZTE) platform, covering ZIA (internet access), ZPA (private access), ZDX (digital experience), and the supporting infrastructure across Zscaler's global data centers.
+
+**Current state (as of December 2026):** Zscaler reports more than 200 public data centers, plus private edges at customer sites. It completed the acquisition of Red Canary (managed detection and response, part of its security operations offering). API automation goes through OneAPI with credentials issued by ZIdentity, which recent Zscaler pages also call the Authentication Service; tenants not yet migrated still use the per-product legacy APIs. The official Python SDK is 1.x GA (1.11.x) with an OneAPI-only 2.x beta. Product and bundle names change often, so confirm SKU names on zscaler.com before quoting them.
 
 ## How to Approach Tasks
 
@@ -61,7 +63,7 @@ Zscaler Zero Trust Exchange
 
 ### Global Infrastructure
 
-**150+ data centers:** Zscaler operates data centers in every major metro globally. Each data center is a fully functional node capable of processing all ZTE functions.
+**200+ public data centers:** Check the tenant's cloud and the data centers listed for it, because available locations and services differ.
 
 **Node redundancy:** Each metro has multiple nodes. Traffic routed to nearest available node. Node failure causes instant failover to next-nearest.
 
@@ -69,9 +71,6 @@ Zscaler Zero Trust Exchange
 - ZCC agent: DNS resolution of `gateway.zscaler.net` returns nearest node IP
 - Office IPsec/GRE tunnel: Configured to nearest PoP; secondary PoP for failover
 - PAC file: Returns proxy PAC pointing to nearest node
-
-**Zscaler Enforcement Node naming:**
-Nodes are named by city and number: `nyc1.zscaler.net`, `lon1.zscaler.net`, etc.
 
 **Peering:** Zscaler has direct peering with Microsoft (Azure, M365), Google (GCP, Workspace), Salesforce, ServiceNow, and hundreds of other SaaS providers at IXPs globally. This means SaaS traffic exits Zscaler's network directly to the provider without transiting the public internet.
 
@@ -282,27 +281,13 @@ For users who cannot install ZCC (contractors, BYOD):
 - No agent required; accessed via a Zscaler-hosted proxy portal
 - Less device posture visibility; use for lower-sensitivity apps
 
-### App Connector Deployment (AWS Example)
+### App Connector Deployment
 
-```bash
-# Deploy App Connector in AWS via AMI
-# 1. Launch EC2 instance from Zscaler AMI (available in AWS Marketplace)
-# 2. Instance type: m5.large minimum for production
+1. Create the App Connector group and a provisioning key in the ZPA console (or the `zpa_provisioning_key` Terraform resource).
+2. Deploy the Zscaler-provided image for your platform, or install the package on a supported Linux host, following the current App Connector deployment guide on help.zscaler.com. Check the guide for supported OS releases before building.
+3. Supply the provisioning key at first boot, then confirm the connector shows as connected in the console.
 
-# App Connector provisioning key (from ZPA Admin Portal)
-export PROVISIONING_KEY="base64encodedkey..."
-
-# After first boot, register connector:
-/opt/zscaler/bin/zpa-connector register --key $PROVISIONING_KEY
-
-# Verify connector status
-/opt/zscaler/bin/zpa-connector status
-```
-
-**Network configuration for App Connector in AWS:**
-- Security Group: Outbound 443/TCP to `*.zpa.zscaler.com` (egress-only)
-- No inbound rules required
-- Route private application subnets through App Connector's VPC
+Allow outbound 443 to the Zscaler cloud as listed for your tenant; no inbound rules are required.
 
 ## ZDX — Zscaler Digital Experience
 
@@ -368,14 +353,14 @@ ZDX analysis:
 ### ZDX API
 
 ```bash
-# Get ZDX app metrics
-curl -H "Authorization: Bearer {token}" \
-     "https://zdxapi.zscaler.com/api/v1/apps/{app_id}/metrics?since=3600"
-
-# Get user experience score
-curl -H "Authorization: Bearer {token}" \
-     "https://zdxapi.zscaler.com/api/v1/users/{user_email}/experience_score"
+# Application list, score and metrics (since = hours to look back)
+curl -H "Authorization: Bearer {token}" "https://api.zsapi.net/zdx/v1/apps"
+curl -H "Authorization: Bearer {token}" "https://api.zsapi.net/zdx/v1/apps/{app_id}/score?since=24"
+curl -H "Authorization: Bearer {token}" "https://api.zsapi.net/zdx/v1/apps/{app_id}/metrics?since=24"
+curl -H "Authorization: Bearer {token}" "https://api.zsapi.net/zdx/v1/users/{user_id}"
 ```
+
+Some SDK paths still require legacy ZDX credentials on unmigrated tenants.
 
 ## Zscaler Client Connector (ZCC)
 
@@ -436,21 +421,21 @@ NSS streams ZIA logs to SIEM/log management platforms in real time.
 
 ### API
 
-**Authentication:** OAuth 2.0 (client credentials)
+Use OneAPI for new automation: create an API client in ZIdentity, request a token from `https://<vanity-domain>.zslogin.net/oauth2/v1/token` (client secret or signed JWT), then call `https://api.zsapi.net`. Use the legacy per-product authentication only for tenants not migrated to ZIdentity. SDKs: `zscaler-sdk-python`, `zscaler-sdk-go`; Terraform providers: `zscaler/zia` 4.8.x, `zscaler/zpa` 4.4.x, `zscaler/ztc`.
 
-**Key ZIA API endpoints:**
+**ZIA paths (OneAPI):**
 ```
-GET  /api/v1/urlCategories           # URL category list
-POST /api/v1/urlFilteringRules       # Create URL filter rule
-GET  /api/v1/dlpIncidents            # DLP incidents
-GET  /api/v1/reports/sandbox         # Sandbox reports
+GET  /zia/api/v1/urlCategories               # URL categories
+GET  /zia/api/v1/urlFilteringRules           # URL filtering rules (POST to create)
+GET  /zia/api/v1/sslInspectionRules          # SSL inspection rules
+GET  /zia/api/v1/sandbox/report/{md5_hash}   # Sandbox report
 ```
 
-**Key ZPA API endpoints:**
+**ZPA paths (OneAPI):**
 ```
-GET  /zpa/api/v1/application         # Application segments
-GET  /zpa/api/v1/appConnector        # App connector status
-POST /zpa/api/v1/accessPolicy/rules  # Create access policy rule
+GET  /zpa/mgmtconfig/v1/admin/customers/{customerId}/application   # Application segments
+GET  /zpa/mgmtconfig/v1/admin/customers/{customerId}/connector     # App Connectors
+POST /zpa/mgmtconfig/v1/admin/customers/{customerId}/policySet/{policySetId}/rule   # Access rule
 ```
 
 ## Official Vendor Sources
@@ -474,4 +459,4 @@ Read `references/encryption.md` for storage and transport encryption, PQ status,
 Load for deep architecture knowledge:
 
 - `references/encryption.md` — Storage and transport encryption across ZIA/ZPA/tunnels/control plane, PQ status, actions and sources.
-- `references/architecture.md` — ZTE data center topology, Z-Tunnel protocol details, ZPA broker architecture, single-pass processing, SSMA (Secure Service Mesh for Apps), Zscaler Deception, Browser Isolation.
+- `references/architecture.md` — ZTE data center topology, Z-Tunnel protocol details, ZPA broker architecture, single-pass processing, workload-to-workload access, Zscaler Deception, Browser Isolation.

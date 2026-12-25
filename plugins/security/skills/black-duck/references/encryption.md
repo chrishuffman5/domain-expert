@@ -6,7 +6,7 @@
 
 - **Self-hosted Black Duck SCA (Docker Swarm / Kubernetes):** "secrets encryption" gives at-rest encryption of critical data, keyed from a secret that the orchestration environment provisions to the installation. The sub-points below come from Black Duck product help read on a legacy Synopsys-hosted instance pending vetting [UNVERIFIED]:
   - Covers SCM integration OAuth tokens, SCM provider OAuth client secrets, LDAP credentials, SAML private signing certificates and RSA keys. It does not cover the whole database.
-  - Off unless you set `SYNOPSYS_CRYPTO_ENABLED=true`. Once enabled it **can never be disabled**.
+  - Off unless you set `BLACKDUCK_CRYPTO_ENABLED=true` (`blackduck-config.env` in current Docker Swarm files). Once enabled it **can never be disabled**.
   - Three symmetric keys come from orchestrator secrets `crypto-root-seed`, `crypto-backup-seed` and `crypto-prev-seed`; backup and previous seeds are used only during rotation.
 - The PostgreSQL database (bundled or external) and scan/BOM data: no at-rest encryption is stated. Use volume or managed-database encryption, and encrypt the orchestrator's secret store (etcd or Swarm raft).
 - Keep a copy of the root seed outside both the orchestrator and the backups; without it encrypted secrets are lost.

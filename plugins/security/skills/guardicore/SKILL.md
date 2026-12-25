@@ -8,6 +8,8 @@ license: MIT
 
 This skill covers Akamai Guardicore (formerly Guardicore Centra), the micro-segmentation and network visibility platform acquired by Akamai in 2021. It has deep knowledge of Guardicore's agent and agentless deployment, real-time visibility map, process-level segmentation, deception capabilities, and label-based security policies.
 
+**Current state (as of December 2026):** The product is sold as Akamai Guardicore Segmentation; recent releases are versioned v5x (v54.1.0 is the newest referenced in agent release notes, October 2026). The endpoint-side Akamai Guardicore Platform Agent has its own versions: 7.4.2 generally available (August 2026) and 7.5.0 in limited availability (October 2026, requires Segmentation v54.1.0). Check techdocs.akamai.com for later releases.
+
 ## How to Approach Tasks
 
 When you receive a request:
@@ -24,19 +26,6 @@ When you receive a request:
 3. **Gather context** -- Environment mix (Windows/Linux/cloud/containers), existing network topology, compliance requirements, deception interest.
 
 ## Core Expertise
-
-### Guardicore vs. Illumio
-
-Key differences to inform platform choice:
-
-| Feature | Guardicore | Illumio |
-|---|---|---|
-| Agentless support | Yes (network-based visibility) | Limited (primarily agent-based) |
-| Process-level visibility | Yes (process name in policy) | No (workload-level only) |
-| Deception/honeypots | Built-in Centra Deception | Separate product required |
-| Policy model | Flexible label-based | Structured 4D label model |
-| Cloud support | Via agent + cloud sensors | Via CloudSecure (cloud-native) |
-| Enforcement mechanism | Agent (OS firewall) or network | Agent (iptables/WFP) only |
 
 ### Centra Platform Architecture
 
@@ -57,13 +46,7 @@ Key differences to inform platform choice:
 
 The agent provides the richest visibility and enables process-level policy enforcement:
 
-**Supported platforms:**
-- Windows Server 2008 R2 through 2022
-- Windows 10/11
-- RHEL/CentOS 6-9
-- Ubuntu 14-22
-- SLES, Debian, Amazon Linux
-- Containers (via pod annotation or DaemonSet)
+**Supported platforms:** Server workload support depends on the Segmentation release; take the OS matrix from Akamai TechDocs, especially before committing to legacy systems. The Guardicore Platform Agent 7.5.0 (endpoints) supports Windows 10 1803+, Windows 11 21H2 to 25H2 (x86_64, ARM64), macOS 14, 15 and 26 (not Intel Macs; macOS 27 not yet), and Ubuntu 22.04/24.04 with GNOME (x86_64).
 
 **Agent capabilities:**
 - Full flow visibility (src/dst IP, port, process name, user)
@@ -71,21 +54,7 @@ The agent provides the richest visibility and enables process-level policy enfor
 - Process-level policy (block specific process from making connections)
 - Deception agent (detect port scans and lateral movement attempts)
 
-**Agent installation:**
-```bash
-# Linux
-curl -s https://guardicore.corp.local/install | sudo bash -s -- \
-  --management-url https://guardicore.corp.local \
-  --token YOUR_INSTALL_TOKEN
-
-# Verify agent
-systemctl status guardicore-agent
-gc-agent status
-
-# Windows (PowerShell)
-Invoke-WebRequest -Uri "https://guardicore.corp.local/windows-agent.msi" -OutFile "gc-agent.msi"
-Start-Process msiexec.exe -ArgumentList '/i gc-agent.msi /qn MANAGEMENT_URL="https://guardicore.corp.local" TOKEN="YOUR_TOKEN"' -Wait
-```
+**Agent installation:** Generate the installer or command from the management console, which embeds the correct server addresses and credentials, and follow the Akamai deployment guide for your release. Always verify the download's source and integrity; never pipe an unverified script into a root shell. Confirm the agent reports as connected in the console.
 
 ### Agentless Deployment (Network Sensor)
 
@@ -269,55 +238,15 @@ Destination: External IPs
 - Pod-to-pod flows visible in Centra Map with K8s namespace context
 - Policy can target specific K8s workloads by namespace/label
 
-**Container deployment:**
-```yaml
-# DaemonSet for Guardicore agent on Kubernetes
-apiVersion: apps/v1
-kind: DaemonSet
-metadata:
-  name: guardicore-agent
-  namespace: guardicore
-spec:
-  selector:
-    matchLabels:
-      app: guardicore-agent
-  template:
-    metadata:
-      labels:
-        app: guardicore-agent
-    spec:
-      hostNetwork: true
-      hostPID: true
-      containers:
-        - name: guardicore-agent
-          image: guardicore/agent:latest
-          env:
-            - name: GC_MANAGEMENT_URL
-              value: "https://guardicore.corp.local"
-            - name: GC_INSTALL_TOKEN
-              valueFrom:
-                secretKeyRef:
-                  name: guardicore-token
-                  key: token
-          securityContext:
-            privileged: true
-```
+**Container deployment:** Deploy with the manifests or Helm chart supplied by Akamai for your release. Never hand-write a privileged DaemonSet with a guessed image name.
 
 ## Troubleshooting
 
 ### Agent Connectivity Issues
 
-```bash
-# Check agent status
-gc-agent status
-
-# Verify connectivity to management server
-gc-agent connectivity-test
-
-# Agent logs
-journalctl -u guardicore-agent -n 100
-tail -f /var/log/guardicore/agent.log
-```
+1. Check the agent's state and last-seen time in the management console
+2. Check the agent service and its logs on the host (Platform Agent: collect logs with `gpactl`)
+3. Verify firewall and proxy rules permit the agent to reach the aggregators and management addresses listed for your deployment
 
 ### Policy Not Enforcing
 

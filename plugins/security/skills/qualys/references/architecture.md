@@ -281,7 +281,7 @@ TotalCloud connects to cloud providers via read-only API access:
 4. No agents required; scans run every 4 hours against AWS APIs
 
 **Azure Connection:**
-1. Register Qualys enterprise application in Azure AD
+1. Register Qualys enterprise application in Microsoft Entra ID
 2. Assign Reader role at Management Group or Subscription scope
 3. Grant API permissions: Microsoft.ResourceHealth/Read, Microsoft.Security/Read, etc.
 4. Qualys pulls resource data every 4 hours

@@ -18,9 +18,11 @@ vault write pki/config/urls \
 
 # Create Intermediate CA
 vault secrets enable -path=pki_int pki
-vault write pki_int/intermediate/generate/internal common_name="My Intermediate CA"
+vault write -format=json pki_int/intermediate/generate/internal common_name="My Intermediate CA" \
+    | jq -r '.data.csr' > pki_int.csr
 # Sign with root, then set signed cert
-vault write pki/root/sign-intermediate csr=@pki_int.csr format=pem_bundle ttl=43800h
+vault write -format=json pki/root/sign-intermediate csr=@pki_int.csr format=pem_bundle ttl=43800h \
+    | jq -r '.data.certificate' > signed.pem
 vault write pki_int/intermediate/set-signed certificate=@signed.pem
 
 # Create a role for issuing certs

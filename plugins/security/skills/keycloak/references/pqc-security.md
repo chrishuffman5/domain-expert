@@ -19,7 +19,8 @@ Keycloak runs on Quarkus on the JVM. Its TLS (inbound HTTPS, outbound LDAP/broke
 
 ## Vendor PQC status (as of 2026-12-04)
 
-- **Keycloak project**: no PQC statement, roadmap item, ML-DSA key provider, or RFC 9964 ML-DSA JWS algorithm found; the Keycloak TLS and FIPS guides (fetched 2026-12-05) mention no PQC, ML-KEM, ML-DSA, or named groups. Release notes not re-checked. Token signing stays RSA/ECDSA (and EdDSA where your version offers it).
+- **Keycloak 26.8 (current)**: no PQC settings in the server guides or 26.8 release notes. Token signing stays RSA/ECDSA (and EdDSA).
+- **Keycloak 27.0 (unreleased)**: the main-branch guide "Using post-quantum cryptography" adds two experimental features, disabled by default: `tls-hybrid-key-exchange` (prefers `X25519MLKEM768`, `SecP256r1MLKEM768`, `SecP384r1MLKEM1024` on the HTTPS, management and all outgoing TLS connections; needs a JDK with hybrid support such as 25.0.5+) and `webauthn-ml-dsa` (ML-DSA-44/65/87 for WebAuthn). No ML-DSA realm token signing is described.
 - **TLS key exchange comes from the JDK**:
   - JDK 24 added ML-KEM (JEP 496) and ML-DSA (JEP 497) as JCA primitives; they do not change TLS.
   - JEP 527 adds TLS 1.3 hybrid groups `X25519MLKEM768`, `SecP256r1MLKEM768`, `SecP384r1MLKEM1024`, with `X25519MLKEM768` first in the default list. It shipped in JDK 27 (2026-09-15) and was backported to OpenJDK 25.0.5 (2026-10-20), on by default in both. JDK 21 and 17 have no hybrid TLS in current releases (Oracle plans backports for the first half of 2027).
@@ -77,13 +78,14 @@ JAVA_OPTS_APPEND="-Djavax.net.debug=ssl:handshake" bin/kc.sh start ...   # look 
 
 ## Gaps and roadmap
 
-- No ML-DSA realm key provider or RFC 9964 JWS algorithm in Keycloak [UNVERIFIED]. Even with JDK 24+ ML-DSA primitives available, a Keycloak key provider and client library support are both needed.
+- No ML-DSA realm key provider or RFC 9964 JWS algorithm in Keycloak 26.8 [UNVERIFIED: absence only]. Even with JDK 24+ ML-DSA primitives available, a Keycloak key provider and client library support are both needed.
 - No hybrid TLS on JDK 21/25 LTS [UNVERIFIED for backports]; FIPS guide documents no PQC TLS (checked 2026-12-05).
 - SAML ML-DSA: no standard XML-DSig algorithm URI as of 2026-12-04 [UNVERIFIED].
 
 ## Sources
 
 - https://www.keycloak.org/server/enabletls (Keycloak TLS options; fetched 2026-12-05)
+- https://github.com/keycloak/keycloak/blob/main/docs/guides/server/post-quantum-cryptography.adoc (27.0 development docs; checked 2026-12)
 - https://www.keycloak.org/server/fips (FIPS mode; fetched 2026-12-05)
 - https://www.keycloak.org/server/reverseproxy (proxy-headers; referenced, not fetched)
 - https://openjdk.org/jeps/527 (fetched 2026-12-04, wave-1 research)

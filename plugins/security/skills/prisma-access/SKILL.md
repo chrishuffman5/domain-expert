@@ -8,6 +8,16 @@ license: MIT
 
 This skill covers Palo Alto Networks Prisma Access — the company's SASE platform combining ZTNA 2.0, cloud-delivered NGFW, SWG, CASB, DLP, and ADEM (Autonomous Digital Experience Management). Prisma Access runs on PAN-OS, extending Palo Alto's NGFW capabilities to the cloud.
 
+## Current Versions and Names (as of December 2026)
+
+- **Panorama-managed:** the Cloud Services plugin tracks Prisma Access releases. 7.0.0 (November 2026) is the newest; 6.2.0 is supported to 2027-12-31, 6.1.0 to 2027-05-31; 6.0 and 5.2 end 2027-02-28 (hotfixes ended 2026-09-30); 5.1 is past EoL.
+- **GlobalProtect app:** 6.3 is the newest version on the End-of-Life Summary (EoL 2028-06-30); 6.2 ends 2027-06-30; 6.0 and desktop 6.1 are past EoL (some mobile and FIPS-CC builds have extensions).
+- **Prisma Access Agent** is the newer endpoint agent. The GlobalProtect SKU for the NGFW form factor went end of sale on 2025-08-15 in favor of Prisma Access Agent SKUs. This is a SKU change, not an end of life for the GlobalProtect app.
+- **Prisma Browser** (also called Prisma Access Browser) is the enterprise browser in the SASE portfolio.
+- **Licensing:** the older Prisma Access SKU families (Business, Local and others) went end of sale in 2025, and ADEM Observability was replaced by AI-Powered ADEM SKUs. Read the entitlement on the tenant; do not quote old edition names.
+- **Logging:** Cortex Data Lake is now Strata Logging Service.
+- **Prisma SD-WAN:** 6.5 is the newest release on the End-of-Life Summary (EoL 2028-02-15).
+
 ## How to Approach Tasks
 
 When you receive a request:
@@ -32,7 +42,7 @@ When you receive a request:
 
 ```
 Prisma Access Platform
-├── Compute Locations (110+ PoPs globally)
+├── Compute Locations (global PoPs)
 │   - Palo Alto's cloud infrastructure running PAN-OS
 │   - Full NGFW stack per PoP
 │
@@ -45,7 +55,7 @@ Prisma Access Platform
 │   ├── ZTNA 2.0 (private application access)
 │   └── CASB (inline + API)
 │
-├── GlobalProtect (mobile user agent)
+├── GlobalProtect or Prisma Access Agent (mobile users)
 │   - Windows, macOS, Linux, iOS, Android
 │   - Connects mobile users to nearest compute location
 │
@@ -170,12 +180,12 @@ Profile Group: Best-Practice (AV, IPS, URL, DNS, WildFire, DLP)
 
 **App-ID on Prisma Access:**
 Prisma Access uses the same App-ID engine as PAN-OS NGFWs:
-- Identifies 3,500+ applications by behavior (not just port/protocol)
+- Identifies applications by behavior (not just port/protocol)
 - Classifies application risk, category, subcategory, technology
-- Update frequency: App-ID content updates weekly
+- App-ID definitions arrive through content updates; review new App-IDs before they change policy behavior
 
 **URL Filtering (PAN-DB):**
-PAN-DB is Palo Alto's URL database with 40+ billion URLs across 80+ categories.
+PAN-DB is Palo Alto's URL categorization database.
 
 Categories for block list: Malware, Phishing, Command-and-Control, Grayware, Proxy-Avoidance-and-Anonymizers
 Categories for monitor: Social-networking, Video-streaming, Personal-email
@@ -195,7 +205,7 @@ Categories for monitor: Social-networking, Video-streaming, Personal-email
 **WildFire sandbox:**
 - Cloud sandbox shared across all Palo Alto customers (threat intelligence sharing)
 - Supports: PE, DLL, Office, PDF, APK, JAR, SWF, archives
-- Analysis environments: Windows 7/10, macOS, Linux, Android
+- Analysis environments cover Windows, macOS, Linux and Android
 - Verdict returned: Benign, Grayware, Malware, Phishing
 - Verdicts shared to all WildFire subscribers within minutes
 
@@ -230,7 +240,7 @@ But block: google-drive-upload
 **Tenant restrictions:**
 For M365, Prisma Access injects tenant restriction headers to enforce corporate tenant access.
 
-### API CASB (SaaS Security Posture Management — SSPM)
+### API CASB and SaaS Security Posture Management (SSPM)
 
 Prisma Access API CASB connects to SaaS APIs to:
 - Discover sensitive data stored in M365 SharePoint, OneDrive, Google Drive
@@ -320,10 +330,12 @@ ION supports active-active dual ISP:
 - **Monitor → ADEM:** Digital experience dashboard
 - **Insights:** AI-assisted policy recommendations, posture scoring
 
-### PAN-OS CLI for Prisma Access Troubleshooting
+### Troubleshooting Access
+
+Prisma Access compute nodes are vendor-operated; do not assume PAN-OS CLI access to them. Use Strata Cloud Manager or Panorama monitoring and logs. The commands below apply to PAN-OS firewalls you operate yourself (for example internal gateways).
 
 ```bash
-# From a Prisma Access compute location (accessed via SCM terminal or Panorama CLI)
+# On a customer-operated PAN-OS firewall
 
 # Check GlobalProtect gateway status
 show global-protect-gateway statistics
@@ -344,13 +356,13 @@ show wildfire status
 show url-cloud status
 ```
 
-### Cortex Data Lake Integration
+### Strata Logging Service
 
-Prisma Access streams all logs to Cortex Data Lake for long-term retention and analytics.
+Prisma Access streams logs to Strata Logging Service (formerly Cortex Data Lake).
 
-**Log types:** Traffic, threat, URL, DNS, authentication, GlobalProtect, ADEM
+**Log types:** Traffic, threat, URL, DNS, authentication, GlobalProtect
 
-**Retention:** Default 30 days; configurable up to 1 year with additional storage
+**Retention:** Depends on the licensed storage quota; check it rather than assuming a period.
 
 **Cortex XDR integration:** Prisma Access network telemetry correlates with Cortex XDR endpoint telemetry for unified threat investigation.
 
@@ -358,7 +370,7 @@ Prisma Access streams all logs to Cortex Data Lake for long-term retention and a
 Cite and fetch only these domains for Prisma Access; anything else needs owner vetting.
 - Vendor: Palo Alto Networks
 - Domains: `docs.paloaltonetworks.com`, `www.paloaltonetworks.com`
-- Key pages: https://docs.paloaltonetworks.com/prisma-access/release-notes/6-1/prisma-access-about/new-features, https://docs.paloaltonetworks.com/content/techdocs/en_US/network-security/quantum-security/administration/quantum-security-concepts/support-for-quantum-features.html, https://docs.paloaltonetworks.com/prisma-sd-wan/administration/prisma-sd-wan-sites-and-devices/prisma-sd-wan-ports-and-interfaces/post-quantum-cryptography-overview
+- Key pages: https://www.paloaltonetworks.com/services/support/end-of-life-announcements/end-of-life-summary, https://www.paloaltonetworks.com/services/support/end-of-life-announcements/end-of-sale, https://docs.paloaltonetworks.com/prisma-access/release-notes/6-1/prisma-access-about/new-features, https://docs.paloaltonetworks.com/content/techdocs/en_US/network-security/quantum-security/administration/quantum-security-concepts/support-for-quantum-features.html, https://docs.paloaltonetworks.com/prisma-sd-wan/administration/prisma-sd-wan-sites-and-devices/prisma-sd-wan-ports-and-interfaces/post-quantum-cryptography-overview
 
 ## Post-Quantum Cryptography (PQC)
 
@@ -374,5 +386,5 @@ Read `references/encryption.md` for storage and transport encryption, PQ status,
 
 Load for architecture details:
 
-- `references/architecture.md` — Prisma Access compute location architecture, GlobalProtect gateway architecture, ZTNA 2.0 policy engine, Prisma SD-WAN ION device internals, Panorama vs. SCM management, Cortex Data Lake log schema.
+- `references/architecture.md` — Prisma Access compute location architecture, GlobalProtect gateway architecture, ZTNA 2.0 policy engine, Prisma SD-WAN ION device internals, Panorama vs. SCM management, Strata Logging Service log fields.
 - `references/encryption.md` — Storage and transport encryption baseline, post-quantum status, actions and vendor sources.

@@ -146,7 +146,7 @@ Minimum deployment: 3 search heads (for captain election quorum).
 
 ### SmartStore
 
-SmartStore offloads warm/cold buckets to remote object storage (S3, Azure Blob, GCS):
+SmartStore keeps warm buckets in remote object storage (S3 or S3-compatible, Google Cloud Storage, Azure Blob) behind a local cache. Hot buckets stay local, and the cold stage normally does not exist:
 
 ```
 Hot buckets (local SSD)
@@ -239,9 +239,9 @@ DMZ: dedicated indexers for external-facing data
 **Splunk Cloud:**
 - Indexers and search heads managed by Splunk
 - Customer manages: forwarders, inputs, apps, searches, knowledge objects
-- Inputs Data Manager (IDM) for cloud-to-cloud data collection
 - Admin Config Service (ACS) for self-service configuration
-- Victoria experience (latest architecture) uses SmartStore by default
+- SmartStore is the default storage model
+- The Cloud Experience (Victoria, current, or Classic) determines which self-service features exist
 
 ## Data Pipeline Deep Dive
 

@@ -3,8 +3,10 @@
 Mount certificates directly as volumes (without creating Kubernetes Secrets):
 
 ```bash
-helm install cert-manager-csi-driver jetstack/cert-manager-csi-driver \
-    --namespace cert-manager
+helm upgrade cert-manager-csi-driver oci://quay.io/jetstack/charts/cert-manager-csi-driver \
+    --install \
+    --namespace cert-manager \
+    --wait
 ```
 
 ```yaml

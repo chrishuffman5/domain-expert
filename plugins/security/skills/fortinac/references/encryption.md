@@ -38,6 +38,7 @@
 
 ## Verification gaps
 
+- F 7.6.7 and 7.6.8 release notes were not reviewed for TLS or PQC changes.
 - Appliance at-rest encryption, HA sync protection, TLS versions per channel, FIPS mode, and agent TLS minimum: not stated in FortiNAC-F 7.6 release/agent notes as of 2026-12-05.
 
 ## Sources

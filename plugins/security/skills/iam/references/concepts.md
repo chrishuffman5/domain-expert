@@ -10,7 +10,7 @@ OIDC is an identity layer on top of OAuth 2.0. It answers "who is this user?" wh
 
 ### Authorization Code Flow with PKCE
 
-The recommended flow for all client types (web apps, SPAs, native apps):
+The recommended flow for all user-facing client types (web apps, SPAs, native apps). RFC 9700 is the current OAuth security BCP; do not use the implicit or resource owner password grants:
 
 ```
 1. Client generates code_verifier (random string, 43-128 chars)
@@ -50,7 +50,7 @@ The recommended flow for all client types (web apps, SPAs, native apps):
 ```
 
 **Validation checklist:**
-1. Verify JWT signature against IdP's JWKS (/.well-known/jwks.json)
+1. Verify JWT signature against the IdP's JWKS (take `jwks_uri` from discovery; the path is not standardized)
 2. Check `iss` matches expected IdP
 3. Check `aud` contains your client_id
 4. Check `exp` > current time
@@ -231,13 +231,15 @@ Client                     KDC (DC)                    Service
 - **KRBTGT account** -- The KDC's own account. Its password hash encrypts all TGTs. Compromise = Golden Ticket.
 - **PAC (Privilege Attribute Certificate)** -- Embedded in tickets, contains user SID, group SIDs, used for authorization.
 
+- **Encryption types** -- Windows updates in 2026 made AES, not RC4, the KDC default for accounts without an explicit setting. See the `ad-ds` skill before relying on RC4-based guidance or detections.
+
 ### Kerberos Attacks
 
 | Attack | Mechanism | Detection | Mitigation |
 |---|---|---|---|
 | **Kerberoasting** | Request ST for service with SPN, crack offline | Event 4769 with RC4 encryption | Use AES, long service account passwords, gMSA |
 | **AS-REP Roasting** | Request TGT for accounts without pre-auth, crack offline | Event 4768 with RC4 | Require pre-auth for all accounts |
-| **Golden Ticket** | Forge TGT with compromised KRBTGT hash | Impossible to detect without PAC validation | Rotate KRBTGT password twice, deploy ATA/Defender for Identity |
+| **Golden Ticket** | Forge TGT with compromised KRBTGT hash | Hard to detect; look for anomalous ticket lifetimes and encryption types | Rotate KRBTGT password twice, deploy Defender for Identity |
 | **Silver Ticket** | Forge ST with compromised service account hash | Service-side PAC validation (rare) | Use gMSA, enable PAC validation |
 | **Pass-the-Ticket** | Steal and reuse Kerberos tickets from memory | Anomalous ticket use patterns | Credential Guard, Protected Users group |
 | **Delegation abuse** | Abuse unconstrained/constrained delegation | Event 4624 with delegation flags | Use resource-based constrained delegation, avoid unconstrained |
@@ -306,7 +308,7 @@ Policy: PERMIT if subject.clearance >= resource.classification
 **Signing:**
 - Use RS256 or ES256 for asymmetric signing (allows public key verification)
 - Never use `alg: none` or allow algorithm switching
-- Rotate signing keys periodically (90 days recommended)
+- Rotate signing keys on a defined schedule and on suspected compromise
 
 **Claims:**
 - Set short expiration (`exp`): 5-15 minutes for access tokens

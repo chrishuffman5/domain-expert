@@ -19,7 +19,9 @@ When you receive a request:
    - **EVE log analysis** -- Load `references/best-practices.md`
    - **Troubleshooting** -- Apply diagnostic methodology below
 
-2. **Identify version** -- Suricata 7.x is current stable; 8.0 adds significant features. Ask if unclear; some EVE fields and keywords differ.
+2. **Identify version** -- As of December 2026 the current release is Suricata 8.0.9 (15 December 2026) and 8.0 is the supported branch. 7.0 reached end of life on 7 July 2026 (final release 7.0.17): tell 7.0 users to upgrade. 9.0 is in development, not released. Before an upgrade, read the upgrade guide for every patch release crossed, because 8.0.x patches change defaults:
+   - 8.0.9: `stream.reassembly.max-region-size` (default 4 MiB); datasets with no `memcap` now get 32 MiB; `lua` rule scripts must be source, not bytecode.
+   - 8.0.0: new DNS EVE format (version 3), rewritten `suricatasc`, PF_RING and Napatech moved to plugins, `ssh.protoversion` and `ssh.softwareversion` removed, new `threading.cpu-affinity` layout. The `http-log`, `tls-log` and standalone `syslog` outputs are deprecated for removal in 9.0 (EVE output to syslog stays).
 
 3. **Gather context** -- Throughput (Gbps), deployment mode (IDS/IPS), OS (Linux preferred), NIC type, capture method (AF_PACKET/DPDK/PF_RING/NFQ), existing ruleset.
 
@@ -101,7 +103,7 @@ alert http any any -> any any (
 
 Keywords not in Snort rules that leverage Suricata's capabilities:
 
-**JA3/JA4 fingerprinting:**
+**JA3/JA4 fingerprinting** (controlled by `app-layer.protocols.tls.ja3-fingerprints` / `ja4-fingerprints`):
 ```suricata
 alert tls any any -> any any (
     msg:"Suspicious TLS Fingerprint (Cobalt Strike Default)";
@@ -116,16 +118,16 @@ alert tls any any -> any any (
 )
 ```
 
-**Datasets (IP/domain/hash reputation lists):**
+**IP reputation and file hash lists:**
 ```suricata
-# Load a file of malicious IPs
+# Match an IP reputation category
 alert ip $EXTERNAL_NET any -> $HOME_NET any (
     msg:"Connection from Threat Intel IP";
     iprep:any,MaliciousIPs,>,30;
     sid:9000006; rev:1;
 )
 
-# Dataset with file hash matching
+# Match downloads against a list of MD5 hashes
 alert http any any -> any any (
     msg:"Known Malware Hash Download";
     filemd5:malware-md5.lst;
@@ -133,7 +135,7 @@ alert http any any -> any any (
 )
 ```
 
-**Lua scripting for complex detection:**
+**Lua scripting for complex detection** (sandboxed and enabled by default since 8.0):
 ```suricata
 alert http any any -> any any (
     msg:"Custom Lua Detection";
@@ -157,7 +159,7 @@ EVE JSON is Suricata's structured logging system. All event types are written to
 - `ssh` -- SSH handshakes
 - `smb` -- SMB sessions
 - `ftp` -- FTP sessions
-- `dhcp` -- DHCP transactions (8.0+)
+- `dhcp` -- DHCP transactions
 
 **Sample alert EVE event:**
 ```json
@@ -205,8 +207,7 @@ outputs:
             http-body-printable: yes
         - http:
             extended: yes
-        - dns:
-            version: 2
+        - dns                    # 8.0 defaults to the version 3 format
         - tls:
             extended: yes
         - files:
@@ -268,7 +269,7 @@ suricata-update enable-source et/open   # Enable Emerging Threats Open (free)
 suricata-update enable-source oisf/trafficid  # OISF traffic ID rules
 
 # For ET Pro (paid subscription):
-suricata-update enable-source et/pro --set-setting secret-code YOUR_KEY
+suricata-update enable-source et/pro secret-code=YOUR_KEY
 
 # Update all enabled sources
 suricata-update
@@ -279,20 +280,17 @@ suricata-update && suricatasc -c ruleset-reload-nonblocking
 
 **Rule disable/enable customization (`/etc/suricata/disable.conf`):**
 ```
-# Disable noisy rules by SID
-re:2013028         # Disable entire rule group by SID regex
-group:emerging-p2p.rules  # Disable entire file
-sid:2019401        # Disable specific SID
+2019401                      # A single signature ID
+re:heartbleed                # Every rule matching the regex
+group:emerging-p2p.rules     # Every rule from a rule file
 ```
 
 **Rule modification (`/etc/suricata/modify.conf`):**
 ```
-# Change alert to drop for high-confidence rules
-2019401 "alert" "drop"
-
-# Add threshold to noisy rule
-2027865 "noalert" "threshold:type limit,track by_src,count 1,seconds 300"
+# <sid or re:pattern> "<regex to find>" "<replacement>"
+2019401 "^alert" "drop"
 ```
+To rate-limit a noisy rule, use `threshold.config` instead of rewriting it.
 
 ### threshold.config
 
@@ -386,7 +384,7 @@ jq 'select(.event_type=="alert") | .alert.signature' /var/log/suricata/eve.json 
 jq 'select(.event_type=="alert") | .src_ip' /var/log/suricata/eve.json | sort | uniq -c | sort -rn | head -20
 
 # DNS queries to a specific domain
-jq 'select(.event_type=="dns" and .dns.rrname=="evil.example.com")' /var/log/suricata/eve.json
+jq 'select(.event_type=="dns" and any(.dns.queries[]?; .rrname=="evil.example.com"))' /var/log/suricata/eve.json
 
 # TLS connections with expired certificates
 jq 'select(.event_type=="tls" and .tls.notafter < "2024-01-01")' /var/log/suricata/eve.json
@@ -413,7 +411,7 @@ jq 'select(.event_type=="fileinfo" and .fileinfo.mimetype=="application/x-dosexe
 Cite and fetch only these domains for Suricata; anything else needs owner vetting.
 - Vendor: Open Information Security Foundation (OISF)
 - Domains: `suricata.io`, `docs.suricata.io`, `github.com/OISF`
-- Key pages: https://docs.suricata.io/en/suricata-8.0.4/_generated/eve-index.html, https://docs.suricata.io/en/latest/rules/tls-keywords.html, https://docs.suricata.io/en/latest/rules/ja-keywords.html
+- Key pages: https://suricata.io/our-story/eol-policy/, https://docs.suricata.io/en/latest/upgrade.html, https://docs.suricata.io/en/suricata-8.0.4/_generated/eve-index.html, https://docs.suricata.io/en/latest/rules/tls-keywords.html, https://docs.suricata.io/en/latest/rules/ja-keywords.html
 
 ## Post-Quantum Cryptography (PQC)
 

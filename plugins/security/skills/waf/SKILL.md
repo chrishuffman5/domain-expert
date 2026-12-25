@@ -25,9 +25,9 @@ This skill covers Web Application Firewalls and WAAP (Web Application and API Pr
 | User mentions | Route to |
 |---|---|
 | Cloudflare, Cloudflare WAF, Cloudflare Workers, Cloudflare Bot Management | `cloudflare-waf` |
-| AWS WAF, WebACL, ALB WAF, API Gateway WAF, AWS Shield | `aws-waf` |
-| Akamai, App and API Protector, Akamai WAF, Adaptive Security Engine | `akamai-waf` |
-| F5, Advanced WAF, BIG-IP, ASM, DataSafe, F5 WAF | `f5-waf` |
+| AWS WAF, web ACL / protection pack, ALB WAF, API Gateway WAF, AWS Shield | `aws-waf` |
+| Akamai, App & API Protector (incl. Hybrid), Akamai WAF, Adaptive Security Engine | `akamai-waf` |
+| F5, Advanced WAF, BIG-IP, ASM, DataSafe, F5 WAF for NGINX (formerly NGINX App Protect), Distributed Cloud WAF | `f5-waf` |
 
 ## WAF Fundamentals
 
@@ -66,23 +66,25 @@ A WAF does not replace a network firewall. Deploy both.
 **Machine learning / AI:**
 - Trained models classify requests as malicious or benign
 - Adapts to application-specific traffic patterns
-- Reduces false positives over time
-- Akamai Adaptive Security Engine, F5 Advanced WAF ML components
+- Still needs monitoring and exception handling
+- Examples: Akamai Adaptive Security Engine, F5 Advanced WAF learning features
 
 ### OWASP Core Rule Set (CRS)
 
-ModSecurity CRS is the industry-standard open-source WAF rule set, used as the foundation for many commercial WAFs:
+OWASP CRS (formerly the ModSecurity Core Rule Set) is the open-source rule set for ModSecurity-compatible engines such as ModSecurity and Coraza.
 
-- **3,000+ rules** covering OWASP Top 10 and more
-- **Paranoia levels (PL1-PL4):** Higher levels = more rules active = more coverage = more false positives
-  - PL1: Basic protection, minimal false positives (start here)
-  - PL2: Standard enterprise protection
-  - PL3: High security, some tuning required
-  - PL4: Maximum security, significant tuning required
-- **Anomaly scoring:** Requests accumulate scores; threshold determines block
-- **CRS 4.x:** Current major version (2024+)
+- **Current releases (as of December 2026):** 4.32.0 is the newest tag. The 4.25.x LTS line receives security fixes until Q3 2027. 3.3.x reached end of life in Q3 2026. Patch promptly: 4.32.0 fixes several security issues. https://github.com/coreruleset/coreruleset/blob/main/SECURITY.md
+- **Paranoia levels (PL1-PL4):** Higher levels enable more rules, with more coverage and more false positives. PL1 is the default; raise it only with time budgeted for tuning.
+- **Anomaly scoring:** Requests accumulate scores; a threshold decides the block (defaults: inbound 5, outbound 4).
 
-Most cloud WAFs (Cloudflare, AWS WAF, etc.) use CRS-derived rules in their managed rulesets.
+Commercial WAF managed rulesets differ from upstream CRS. Some derive from older CRS versions (for example Cloudflare implements CRS 3.3.0) and others are the vendor's own, so do not assume upstream rule IDs or tuning guidance apply.
+
+### Risk Lists to Map Coverage Against
+
+- **OWASP Top 10:2025** is the current edition: Broken Access Control, Security Misconfiguration, Software Supply Chain Failures, Cryptographic Failures, Injection, Insecure Design, Authentication Failures, Software or Data Integrity Failures, Security Logging and Alerting Failures, Mishandling of Exceptional Conditions. https://owasp.org/Top10/2025/
+- **OWASP API Security Top 10 2023** is the current API list. https://owasp.org/API-Security/editions/2023/en/0x11-t10/
+
+A WAF addresses only part of either list; access control and design flaws need fixes in the application.
 
 ### WAF Deployment Models
 
@@ -105,7 +107,7 @@ Internet → Application (mirrored traffic) → [WAF monitoring]
 WAF receives copy of traffic. Cannot block — only detects and alerts. Used during initial deployment to tune rules before enabling blocking.
 
 **Cloud-native embedded:**
-WAF is built into the platform's load balancer or CDN edge (AWS ALB, CloudFront, API Gateway). Traffic is automatically inspected without separate routing configuration.
+WAF is built into the platform's load balancer or CDN edge (AWS ALB, CloudFront, API Gateway). No separate traffic routing is needed, but the policy (on AWS, a web ACL) must be associated with the resource.
 
 ### WAF Operational Modes
 
@@ -239,7 +241,7 @@ WAFs terminate TLS to inspect encrypted traffic:
 
 - **TLS 1.2 minimum:** Enforce across all applications behind WAF
 - **HSTS injection:** WAF can add HSTS headers to all responses
-- **Certificate pinning:** Configure WAF to present specific certificate for each backend
+- **Certificates and SNI:** Present the correct certificate per hostname and validate origin certificates
 - **Mutual TLS (mTLS):** Require client certificates for API-to-API communication
 
 ### WAF Log Analysis
@@ -254,7 +256,7 @@ WAF logs are security telemetry. Key fields:
   "uri": "/api/v1/users/login",
   "user_agent": "Mozilla/5.0...",
   "rule_id": "942100",
-  "rule_message": "SQL Injection Attack via LIBINJECTION",
+  "rule_message": "SQL Injection Attack Detected via libinjection",
   "matched_data": "' OR 1=1--",
   "matched_location": "request_body.password",
   "action": "block",

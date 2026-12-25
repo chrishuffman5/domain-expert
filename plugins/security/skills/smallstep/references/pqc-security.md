@@ -1,6 +1,6 @@
 # smallstep (step-ca / step CLI) Post-Quantum Cryptography (PQC)
 
-Last verified: 2026-12-05 against vendor documentation. Claims marked [UNVERIFIED] were not confirmed in a vendor source.
+Last verified: 2026-12-25 against vendor documentation. Claims marked [UNVERIFIED] were not confirmed in a vendor source.
 
 Standards background is in the `pki` skill's PQC reference.
 
@@ -17,30 +17,16 @@ Standards background is in the `pki` skill's PQC reference.
 
 ## 2. Vendor PQC status
 
-- **Hybrid TLS key exchange**: Smallstep states its open-source and commercial products support **X25519MLKEM768** (X25519 + ML-KEM-768), in **step-ca above v0.28.3 and step-cli above v0.28.6**. At the time of the post (updated 2025-04-01) it was **off by default** and enabled with `GODEBUG=tlsmlkem=1`, because the project's `go.mod` had not moved to Go 1.24 (planned with Go 1.25, August 2025). The post also used the older name X25519Kyber768; confirm the name your build logs.
-- Later releases (v0.29.0 2025-12-03, v0.30.x 2026-03) reference Go 1.25 tooling; with a `go.mod` at Go 1.24+ the Go standard library enables X25519MLKEM768 by default [UNVERIFIED: whether current step-ca releases negotiate it without `GODEBUG` is not stated in release notes].
-- **ML-DSA / PQC certificates**: **not supported**. Smallstep cites signature size and performance and the absence of PQ signature deployment in browsers/clients.
+- **Hybrid TLS key exchange**: X25519MLKEM768 is on by default in current releases (step-ca 0.31.0 declares `go 1.26.0`; Go 1.24+ enables it). Older releases above 0.28.3 (CLI above 0.28.6) built before Go 1.24 needed `GODEBUG=tlsmlkem=1`.
+- **ML-DSA (FIPS 204)**: step-ca 0.31.0 adds ML-DSA keys when built with Go 1.27 or newer, and ML-DSA-44/65/87 ACME account keys; JWK/JWS/JWT token flows in step-ca do not support ML-DSA yet. step CLI 0.31.1 adds ML-DSA JWKs and JWK provisioners and certificate inspection; `step certificate create --kty ML-DSA-65` is documented. Whether the official binaries are built with Go 1.27 is [UNVERIFIED]; test before planning a rollout.
 - **Roadmap** (stated, not dated): hybrid X.509 certificates and a hybrid CA holding classical and PQ key pairs; update infrastructure to use PQ keys; eventually PQ-only certificates. Smallstep says it will revisit after NIST's additional signature process yields smaller signatures.
 - **SSH CA**: no PQC signature algorithm exists for OpenSSH certificates; KEX for SSH sessions is OpenSSH's (OpenSSH 10.0 defaults to `mlkem768x25519-sha256`) [UNVERIFIED in this pass; see the OS/OpenSSH skill].
 - **FIPS**: no PQC-specific FIPS statement found.
 
 ## 3. Configuration
 
-Enable hybrid key exchange on releases that still require the opt-in:
+Current releases need no opt-in for hybrid key exchange. Upgrade rather than setting `GODEBUG=tlsmlkem=1`; use that variable only on an old build you cannot yet replace.
 
-```bash
-# systemd drop-in for step-ca
-sudo systemctl edit step-ca
-#   [Service]
-#   Environment=GODEBUG=tlsmlkem=1
-sudo systemctl restart step-ca
-
-# step CLI client side
-export GODEBUG=tlsmlkem=1
-step ca health
-```
-
-- Kubernetes (Helm `step-certificates`): add `GODEBUG=tlsmlkem=1` to the container env if your image predates default-on behavior [UNVERIFIED: chart value name; set it via the pod spec/env override your chart version exposes].
 - Never set `tlsmlkem=0` to "fix" a broken middlebox without recording it; that silently removes HNDL protection. Fix the middlebox (large ClientHello) instead.
 - Clients that lack ML-KEM fall back to classical key exchange silently, so PQ protection requires both ends.
 
@@ -58,17 +44,18 @@ Packet capture: the ClientHello key_share contains group 0x11EC (X25519MLKEM768)
 
 - Keep the default short leaf lifetimes (24h) and passive revocation; quantum forgery risk on leaves is negligible.
 - Protect the root offline and keep intermediate keys in KMS/HSM; plan a root ceremony for a future PQ or hybrid root.
-- Use ECDSA P-384 for any new root if your policy requires a classical bridge (`step certificate create <name> root_ca.crt root_ca_key --profile root-ca --kty EC --crv P-384`; flags confirmed in the Smallstep CLI reference 2026-12-05; the CLI defaults to P-256), and do not give it a 20+ year validity. Never keep P-256 CA keys for a CA that browsers trust: Chrome intends to stop trusting ECDSA P-256 CA keys from 2027-03-15 (Google, 2026-12-03); whether privately installed roots are in scope is [UNVERIFIED].
+- New hierarchies from `step ca init` (CLI 0.31.1) are ECDSA P-384; do not give a classical root a 20+ year validity. Never keep P-256 CA keys for a CA that browsers trust: Chrome intends to stop trusting ECDSA P-256 CA keys from 2027-03-15 (Google, 2026-12-03); whether privately installed roots are in scope is [UNVERIFIED].
 - Front step-ca with a PQC-capable proxy only if you cannot run a version that negotiates ML-KEM.
 - Prefer OpenSSH 10+ on hosts trusting the step SSH CA so session KEX is hybrid ML-KEM.
 
 ## 6. Gaps and roadmap
 
-- No ML-DSA, SLH-DSA, composite, or hybrid certificates; no PQ SSH certificates.
+- No SLH-DSA signing, composite or hybrid certificates, or PQ SSH certificates.
 - Hybrid CA design announced as intent only, no dates.
 
 ## Sources
 
+- https://github.com/smallstep/certificates/blob/master/CHANGELOG.md and https://github.com/smallstep/cli/blob/master/CHANGELOG.md (read 2026-12-25)
 - https://smallstep.com/blog/post-quantum-cryptography-at-smallstep/ (fetched 2026-12-04)
 - https://github.com/smallstep/certificates/releases (fetched 2026-12-04)
 - https://smallstep.com/docs/step-cli/reference/certificate/create/ (fetched 2026-12-05)

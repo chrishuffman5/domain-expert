@@ -8,6 +8,10 @@ license: MIT
 
 This skill covers Digital Guardian Data Loss Prevention, including the kernel-level endpoint agent, cloud-managed platform, data classification, policy enforcement, and Analytics & Reporting Cloud (ARC).
 
+## Product Names (as of December 2026)
+
+Digital Guardian is now **Fortra DLP**. Fortra lists these as formerly Digital Guardian: Endpoint DLP, Network DLP (appliances), Data Discovery (appliance), Cloud Data Protection, Data Classification, Analytics & Reporting Cloud (ARC), Secure Web Gateway and ZTNA (https://www.fortra.com/digital-guardian). Related current products include Fortra DSPM and Fortra Data Classification (DCS), whose labels can drive Endpoint DLP controls. Read current releases at https://www.fortra.com/support/product-releases/cybersecurity/digital-guardian and take agent version and OS support from Fortra's release notes.
+
 ## How to Approach Tasks
 
 1. **Identify the deployment** — Digital Guardian SaaS (cloud-managed) vs. on-premises management server
@@ -39,7 +43,7 @@ Digital Guardian Endpoint Agent
 Analytics & Reporting Cloud (ARC)
 ├── Big-data analytics backend (cloud-hosted)
 ├── Pre-built dashboards for DLP, threat, and compliance
-├── Custom query builder (SQL-like query language)
+├── Custom reports and filtering
 ├── Alert and watchlist management
 └── Forensic investigation tools
 
@@ -73,13 +77,13 @@ Result: Complete data lineage from creation to destination
 ```
 Windows:
   → MSI deployed via SCCM, Intune, or Group Policy
-  → Supported: Windows 10, 11, Windows Server 2016+
+  → Confirm supported Windows client and server versions in the release notes for your agent
   → Agent operates at NTFS filter driver level (kernel mode)
-  → Minimal CPU overhead: ~1-3% average; higher during file copy operations
+  → Measure CPU overhead on a pilot group; it rises during bulk file operations
 
 macOS:
   → PKG deployed via JAMF or other MDM
-  → Supported: macOS 11 (Big Sur)+
+  → Confirm supported macOS versions in the release notes for your agent
   → System Extension model (replaced kernel extension)
   → Full Disk Access required
 ```
@@ -129,7 +133,10 @@ Rule types:
 
 ### Third-Party Classification Integration
 
-**Microsoft Purview / MIP Labels:**
+**Fortra Data Classification (DCS):**
+- DCS labels can drive Endpoint DLP controls, with DCS One reporting in ARC
+
+**Microsoft Purview sensitivity labels:**
 - DG can read MIP sensitivity labels applied to documents
 - Labels mapped to DG classification levels
 - MIP: Highly Confidential → DG: Restricted
@@ -185,6 +192,8 @@ Policy: Restricted Data Protection
 ```
 
 ### Operation Types
+
+The names below are descriptive categories for designing rules, not product syntax.
 
 ```
 File Operations:
@@ -261,9 +270,9 @@ Trusted application rules allow bypassing certain DLP policies while still loggi
 - PCI, HIPAA, GDPR breakdown
 - Evidence export for audit purposes
 
-### ARC Query Language
+### Investigation Queries
 
-ARC supports a SQL-like query language for custom investigation:
+Build these investigations with the reporting and filtering tools in ARC. The SQL below is pseudocode that states the question to answer; it is not ARC syntax, and the table and field names are placeholders.
 
 ```sql
 -- Find all Restricted data moved to USB in past 7 days
@@ -391,8 +400,7 @@ Enrichment: Pull user/device context from DG into incident
 **ARC not showing recent events:**
 - Check agent telemetry pipeline: agent → cloud connector → ARC
 - Verify agent service is running and cloud endpoint is reachable
-- ARC event latency: typically 5-15 minutes; up to 60 minutes under high load
-- Check ARC ingestion health dashboard for pipeline errors
+- Allow for ingestion delay before treating events as lost; ask Fortra support for the expected latency
 
 ## Official Vendor Sources
 Cite and fetch only these domains for Digital Guardian (Fortra DLP); anything else needs owner vetting.

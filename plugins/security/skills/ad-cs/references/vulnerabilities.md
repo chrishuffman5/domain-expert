@@ -1,4 +1,6 @@
-# AD CS Vulnerability Reference (ESC1-ESC16)
+# AD CS Vulnerability Reference (ESC1-ESC17)
+
+ESC numbering and detection coverage follow Certipy 5.x (open-source tool). Certify syntax below is 2.x.
 
 Comprehensive documentation of Active Directory Certificate Services attack paths, detection methods, and remediation steps.
 
@@ -21,8 +23,8 @@ certipy req -u lowpriv@example.com -p 'Password' -ca 'CORP-CA' \
     -template 'VulnerableTemplate' -upn 'administrator@example.com'
 
 # Using Certify
-Certify.exe request /ca:CA01.example.com\CORP-CA /template:VulnerableTemplate \
-    /altname:administrator
+Certify.exe request --ca CA01.example.com\CORP-CA --template VulnerableTemplate \
+    --upn administrator@example.com
 ```
 
 The attacker requests a certificate with the administrator's UPN in the SAN field. The CA issues it. The attacker uses it for Kerberos PKINIT authentication as the administrator.
@@ -30,7 +32,7 @@ The attacker requests a certificate with the administrator's UPN in the SAN fiel
 **Detection:**
 - Event ID 4887 (certificate issued) -- Check for certificates where the SAN does not match the requester
 - Monitor for Certify/Certipy execution (process creation, command-line logging)
-- Audit template configurations with `Certify.exe find /vulnerable` or `certipy find`
+- Audit template configurations with `Certify.exe enum-templates --filter-vulnerable` or `certipy find`
 
 **Remediation:**
 1. Remove `CT_FLAG_ENROLLEE_SUPPLIES_SUBJECT` flag from template
@@ -213,7 +215,7 @@ ntlmrelayx.py -t http://ca.example.com/certsrv/certfnsh.asp \
 
 **Remediation:**
 1. Remove `CT_FLAG_NO_SECURITY_EXTENSION` from template enrollment flags
-2. Enforce strong certificate mapping (compatibility mode ends with future Windows updates)
+2. Patch all DCs. Strong mapping is enforced by current updates and compatibility mode no longer exists (since the September 9, 2025 updates)
 
 ---
 
@@ -221,16 +223,18 @@ ntlmrelayx.py -t http://ca.example.com/certsrv/certfnsh.asp \
 
 **Severity:** High
 
-**Condition:** Domain controllers use weak certificate mapping:
-- Registry: `HKLM\SYSTEM\CurrentControlSet\Services\Kdc\StrongCertificateBindingEnforcement = 0` (disabled)
-- Or `CertificateMappingMethods` includes weak methods (0x0004 UPN mapping, 0x0008 S4U2Self)
+**Condition:** Weak certificate-to-account mapping is possible:
+- DCs not patched past September 2025 with `HKLM\SYSTEM\CurrentControlSet\Services\Kdc\StrongCertificateBindingEnforcement` set to `0` or `1` (the value is ignored by current updates)
+- Schannel `CertificateMappingMethods` re-enabled for weak methods (the default is `0x18`; `0x1F` restores Subject/Issuer, Issuer, and UPN mapping)
 
 **Exploitation:** Attacker obtains a certificate for one account and uses weak mapping to authenticate as another account. Combined with the ability to modify UPN or DNS attributes.
 
 **Remediation:**
-1. Set `StrongCertificateBindingEnforcement = 2` (full enforcement mode)
-2. Remove weak certificate mapping methods
-3. Deploy KB5014754 compatibility mode, then move to enforcement mode
+1. Install current updates on every DC (strong mapping only)
+2. Keep `CertificateMappingMethods` at `0x18`
+3. Replace weak explicit mappings (`X509IssuerSubject`, `X509SubjectOnly`, `X509RFC822`) with strong ones (`X509IssuerSerialNumber`, `X509SKI`, `X509SHA1PublicKey`)
+
+Source: https://support.microsoft.com/help/5014754
 
 ---
 
@@ -300,29 +304,44 @@ Restart-Service certsvc
 
 ---
 
-## ESC15 -- Application Policy with EKU in Schema v1 Templates
+## ESC15 -- Application Policies on Schema v1 Templates (CVE-2024-49019)
 
-**Severity:** Medium
+**Severity:** High
 
-**Condition:** Schema version 1 certificate templates use the Application Policy extension (instead of EKU) to specify allowed uses. Some implementations do not properly validate Application Policy, allowing abuse.
+**Condition:** A schema version 1 template with "Supply in the request" is enrollable by low-privileged users, on a CA without the security update for CVE-2024-49019. The requester injects application policies (for example Client Authentication) that override the template's intended use.
 
 **Remediation:**
-1. Upgrade schema v1 templates to schema v2 or later
-2. Ensure EKU (not just Application Policy) is properly configured
-3. Test certificate validation behavior in your environment
+1. Patch every CA for CVE-2024-49019
+2. Duplicate v1 templates to schema v2 or later and unpublish the originals
+3. Remove "Supply in the request", or require manager approval
 
 ---
 
-## ESC16 -- Extended Schema v1 Issues
+## ESC16 -- Security Extension Disabled on the CA
 
-**Severity:** Medium
+**Severity:** High
 
-**Condition:** Similar to ESC15, additional schema v1 template interpretation issues across different Windows versions and certificate validation implementations.
+**Condition:** The CA's policy module `DisableExtensionList` contains `1.3.6.1.4.1.311.25.2`, so no certificate it issues carries the SID security extension (CA-wide equivalent of ESC9).
+
+```powershell
+certutil -config "CA01\CORP-CA" -getreg policy\DisableExtensionList
+```
 
 **Remediation:**
-1. Migrate all templates from schema v1 to v2+
-2. Audit certificate validation across all relying parties
-3. Apply latest Windows security updates (KB5014754 and related)
+1. Remove the OID from `DisableExtensionList` and restart `certsvc`
+2. Reissue authentication certificates issued while it was disabled
+
+---
+
+## ESC17 -- Server Authentication with Enrollee-Supplied Subject
+
+**Severity:** High
+
+**Condition:** A low-privileged user can enroll in a template that has Server Authentication and lets the requester supply the subject. Exploitation depends on further prerequisites, such as the ability to redirect clients to a rogue server.
+
+**Remediation:**
+1. Restrict enrollment to the hosts or groups that need it
+2. Build names from AD, or require manager approval
 
 ---
 
@@ -337,7 +356,7 @@ Run these tools regularly (monthly minimum):
 certipy find -u auditor@example.com -p 'AuditPass' -dc-ip 10.0.0.1 -vulnerable -stdout
 
 # Certify -- Windows-native C# tool
-Certify.exe find /vulnerable /currentuser
+Certify.exe enum-templates --filter-enabled --filter-vulnerable
 
 # Locksmith (PowerShell)
 Import-Module Locksmith

@@ -1,6 +1,6 @@
 # SonarQube Architecture Reference
 
-Deep reference for SonarQube internals: analysis pipeline, Compute Engine, quality gate evaluation, quality profiles, SonarCloud architecture, and the Clean Code taxonomy implementation.
+Deep reference for SonarQube internals: analysis pipeline, Compute Engine, quality gate evaluation, quality profiles, SonarQube Cloud architecture, and the Clean Code taxonomy implementation.
 
 ---
 
@@ -69,7 +69,7 @@ SonarQube uses a heuristic algorithm to match issues across scans:
 - Secondary: match on file + rule + hash only (line moved)
 - Tertiary: match on file + rule only (large refactor)
 
-This allows "Won't Fix" and "False Positive" markings to persist even when code moves.
+This allows "Accept" and "False Positive" markings to persist even when code moves.
 
 ### Elasticsearch
 
@@ -77,11 +77,11 @@ Used for fast search across issues, measures, and components. Not a primary data
 
 In Data Center Edition, Elasticsearch runs as a cluster for high availability.
 
-**Important:** Elasticsearch indices can be rebuilt from the database if corrupted (sonar-app-upgrade or manual reindex API call). Never use the Elasticsearch instance directly — always go through the SonarQube API.
+**Important:** The index is derived from the database. Follow the vendor's documented procedure if it needs rebuilding; do not edit or delete index files ad hoc. Never use the Elasticsearch instance directly — always go through the SonarQube API.
 
 ### Database (PostgreSQL)
 
-SonarQube requires PostgreSQL (10+ as of 2026.x versions). Oracle and MSSQL support was deprecated and removed.
+SonarQube Server 2026.x supports PostgreSQL 15-18, Microsoft SQL Server 2017-2025 and Oracle 19c, 21c, 26ai and XE. Check the database page for the exact release you run.
 
 **Key tables:**
 - `projects` — Project and branch registry
@@ -172,7 +172,7 @@ Gates operate on **metrics** computed from the analysis. Key metrics:
 | `reliability_rating` | Overall reliability rating (A-E) |
 | `sqale_rating` | Overall maintainability rating (A-E) |
 
-**Rating scale:**
+**Rating scale (Standard Experience):**
 - A: 0 issues
 - B: At least 1 minor issue
 - C: At least 1 major issue
@@ -265,13 +265,13 @@ Write a Java plugin implementing `RulesDefinition` and `JavaFileScanner`. Deploy
 
 ---
 
-## SonarCloud Architecture
+## SonarQube Cloud Architecture
 
-SonarCloud is a multi-tenant SaaS deployment of SonarQube hosted on AWS.
+SonarQube Cloud is a multi-tenant SaaS deployment of SonarQube hosted on AWS.
 
 **Key architectural differences from self-managed:**
 
-| Aspect | SonarQube Self-Managed | SonarCloud |
+| Aspect | SonarQube Self-Managed | SonarQube Cloud |
 |---|---|---|
 | Infrastructure | Customer managed | Sonar managed (AWS) |
 | Updates | Customer controlled | Automatic (always latest) |
@@ -283,14 +283,14 @@ SonarCloud is a multi-tenant SaaS deployment of SonarQube hosted on AWS.
 | PR decoration | Developer Edition+ | Included |
 | Pricing | License per instance | Per LOC analyzed (private) |
 
-**SonarCloud organization model:**
+**SonarQube Cloud organization model:**
 - Organization → Projects → Branches
 - Organization binds to GitHub/GitLab/Bitbucket/Azure DevOps org
 - Members inherit from VCS org membership
-- Admin permissions managed via SonarCloud org admin
+- Admin permissions managed via SonarQube Cloud org admin
 
 **Automatic analysis (GitHub only):**
-SonarCloud can analyze GitHub repositories without any CI/CD configuration using "Automatic Analysis." This uses GitHub Actions internally and covers Java, JavaScript, TypeScript, Python, C#, PHP, Ruby, Go, Kotlin, Scala, CSS, HTML.
+SonarQube Cloud can analyze some repositories without any CI/CD configuration using "Automatic Analysis", which runs on Sonar's side. Check the current language and platform support before relying on it.
 
 Limitations of automatic analysis:
 - Cannot configure custom scanner properties
@@ -299,20 +299,18 @@ Limitations of automatic analysis:
 
 ---
 
-## LTA (Long-Term Active) Release Model
+## Release Model (as of December 2026)
 
-As of 2024+, SonarQube moved from LTS (Long-Term Support) to LTA (Long-Term Active):
-
-- **LTA release:** Maintained for 18 months with bug fixes and security patches. Recommended for organizations that cannot update frequently.
-- **Current release (latest):** Latest features and fixes. Updated quarterly. Active development.
-- **2026.x:** Current version series (major.minor.patch).
+- **SonarQube Server:** a release every two months, numbered `YYYY.ReleaseNumber.Patch`; current 2026.6.
+- **LTA:** two releases a year; current 2026.5 LTA. From 2026.5, patches for 12 months (18 for Enterprise and Data Center with Enterprise Support). LTA replaced the older LTS term.
+- **Community Build:** monthly `YY.M.0.Build` releases, no LTA; current 26.12.
 
 **Migration between versions:**
 1. Back up database
 2. Stop SonarQube
 3. Replace `$SONARQUBE_HOME` with new version (keep `data/`, `conf/`, `logs/` directories)
 4. Update `conf/sonar.properties` if needed
-5. Start — Compute Engine auto-migrates DB schema
+5. Start and complete the database migration as the vendor's update guide describes
 6. Verify all plugins are compatible (check plugin changelog)
 
 **Plugin compatibility:** Each SonarQube version has a range of compatible plugin API versions. When upgrading, check each installed plugin for compatibility.
@@ -335,7 +333,7 @@ Compute Engine memory depends on project size. For large Java projects (>1M LOC)
 ### Database Connection Pool
 
 ```properties
-sonar.jdbc.maxActive=60     # Default 60; increase for high concurrency
+sonar.jdbc.maxActive=60     # Default 60
 sonar.jdbc.minIdle=10
 ```
 
@@ -348,8 +346,4 @@ For large instances (>100 projects, >10M lines):
 
 ### Analysis Parallelism
 
-Multiple projects can be analyzed simultaneously. The Compute Engine processes tasks one at a time per project (to maintain ordering) but handles different projects in parallel:
-
-```properties
-sonar.ce.workerCount=4  # Number of parallel CE workers (Enterprise+)
-```
+The number of Compute Engine workers is configured in the UI on editions that support it. The `sonar.ce.workerCount` property is no longer supported and is ignored with a warning.

@@ -94,7 +94,7 @@ Content-ID scans files in streaming fashion (as data arrives) rather than buffer
 - WildFire integration: Unknown files forwarded; verdict returned
 
 **URL Filtering:**
-- PAN-DB lookup: Categorize URL against 40B+ URL database
+- PAN-DB lookup: Categorize the URL
 - Real-time lookup: Newly seen URLs checked against cloud PAN-DB
 - Inline ML: ML-based phishing detection (does not require prior category)
 
@@ -255,7 +255,7 @@ Admin → Panorama (on-prem or cloud-hosted) → Prisma Access Cloud Service plu
 Admin → Strata Cloud Manager (cloud SaaS) → Prisma Access
                     ↓
             AI Security Assistant
-            (Strata Copilot — AI-powered policy analysis)
+            (AI-assisted policy analysis)
             Security Score (posture assessment)
             Best Practice Check
             Change Impact Analysis
@@ -284,11 +284,11 @@ Panorama
         └── Server zone rules
 ```
 
-## Cortex Data Lake Integration
+## Strata Logging Service Integration
 
 ### Log Forwarding
 
-All Prisma Access logs are automatically forwarded to Cortex Data Lake.
+Prisma Access logs are forwarded to Strata Logging Service (formerly Cortex Data Lake).
 
 **Log schema (key fields for Traffic log):**
 ```
@@ -313,29 +313,7 @@ srccountry           # Source country
 dstcountry           # Destination country
 ```
 
-**Querying via Cortex Query Language (CQL):**
-```sql
--- Find all blocked connections from external sources
-SELECT src, dst, app, rule, action, time_generated
-FROM `firewall.traffic`
-WHERE action = 'deny' AND srcloc != 'US'
-ORDER BY time_generated DESC
-LIMIT 1000
-
--- Top applications by bandwidth in last hour
-SELECT app, SUM(bytes_sent + bytes_received) AS total_bytes
-FROM `firewall.traffic`
-WHERE time_generated > NOW() - INTERVAL 1 HOUR
-GROUP BY app
-ORDER BY total_bytes DESC
-LIMIT 20
-```
-
-**Integration with Microsoft Sentinel:**
-Cortex Data Lake can forward logs to Microsoft Sentinel via the Palo Alto Networks Cortex Sentinel connector.
-
-**Integration with Splunk:**
-Cortex Data Lake → Splunk (via Palo Alto Networks Splunk App for Cortex Data Lake).
+**Querying and export:** query logs in the Strata Cloud Manager log viewer, or forward them from Strata Logging Service to a SIEM (Sentinel, Splunk and others) with the vendor connector or log forwarding profile. Check current field names in the log schema reference before building parsers.
 
 ## WildFire Sandbox Architecture
 
@@ -349,8 +327,7 @@ Hash lookup in WildFire cloud verdict cache
 Return known verdict             Submit to WildFire for analysis
 (milliseconds)                          ↓
                                 Analysis environments:
-                                  Windows 10 (multiple versions)
-                                  Windows 7
+                                  Windows
                                   macOS
                                   Linux
                                   Android
@@ -368,14 +345,14 @@ Return known verdict             Submit to WildFire for analysis
                                 Verdict: Benign / Grayware / Malware / Phishing
                                         ↓
                                 Verdict cached and distributed to all WildFire
-                                subscribers within 5 minutes
+                                subscribers within minutes
 ```
 
 ### WildFire Inline vs. Hold Mode
 
 **Hold (blocking) mode:**
 - Prisma Access holds file delivery until WildFire verdict
-- User experience: Waiting spinner for 30-90 seconds during detonation
+- User experience: delivery is delayed while the verdict is pending
 - Best for high-security environments
 
 **Inline (non-blocking) mode:**
@@ -393,14 +370,14 @@ Return known verdict             Submit to WildFire for analysis
 ### Probe Infrastructure
 
 **Endpoint probes:**
-ZCC/GlobalProtect agent runs lightweight probes every 5 minutes:
+The endpoint agent runs lightweight probes on a schedule:
 - HTTP GET to monitored application endpoints
 - DNS query to application FQDN
 - ICMP traceroute to Prisma Access gateway
 - ICMP traceroute to application server
 
 **Probe results:**
-Telemetry sent to Cortex Data Lake via Prisma Access control plane.
+Telemetry is sent to the Palo Alto cloud service and shown in ADEM.
 
 **ADEM synthetic test infrastructure:**
 Beyond endpoint probes, ADEM has synthetic test agents deployed in Prisma Access compute locations. These test the application-side performance independently of user device issues.

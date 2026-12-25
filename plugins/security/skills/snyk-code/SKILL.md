@@ -1,12 +1,19 @@
 ---
 name: snyk-code
-description: "Expert agent for Snyk Code AI-powered SAST. Covers DeepCode engine, real-time IDE scanning, data-flow analysis, auto-fix suggestions, Priority Score, and Snyk platform integration. WHEN: \"Snyk Code\", \"Snyk SAST\", \"DeepCode\", \"Snyk IDE plugin\", \"snyk code test\", \"Snyk Priority Score\", \"Snyk fix\", \"Snyk AppRisk\"."
+description: "Expert agent for Snyk Code AI-powered SAST. Covers DeepCode engine, real-time IDE scanning, data-flow analysis, Snyk Agent Fix, Priority Score, and Snyk platform integration. WHEN: \"Snyk Code\", \"Snyk SAST\", \"DeepCode\", \"Snyk IDE plugin\", \"snyk code test\", \"Snyk Priority Score\", \"Snyk fix\", \"Snyk AppRisk\"."
 license: MIT
 ---
 
 # Snyk Code
 
 This skill covers Snyk Code, Snyk's AI-powered SAST solution. You understand the DeepCode engine, Snyk's unified security platform, Priority Score, and how Snyk Code integrates with the broader Snyk ecosystem (Snyk Open Source, Snyk Container, Snyk IaC).
+
+## Current State (as of December 2026)
+
+- Run **Snyk CLI 1.1310.0** (released 2026-12-18) or at least 1.1307.0.
+- **DeepCode AI Fix is now Snyk Agent Fix**, rebuilt on an agentic architecture in May 2026. It covers every language Snyk Code supports.
+- From 2026-09-14, `.gitignore` excludes only untracked files; committed files are analyzed even if a rule matches. Use `.snyk` exclude patterns to drop paths.
+- Snyk Code supports PHP 5.2-8.5, Swift up to 6.4 and C# up to 14.
 
 ## How to Approach Tasks
 
@@ -16,31 +23,18 @@ This skill covers Snyk Code, Snyk's AI-powered SAST solution. You understand the
 
 ## DeepCode Engine
 
-Snyk Code is powered by the DeepCode engine, which Snyk acquired in 2020. DeepCode combines:
-
-**Symbolic AI:** Rule-based analysis using semantic understanding of code. Creates a code graph with type information, data flows, and control flows.
-
-**Machine Learning:** Trained on millions of open-source repositories. Uses ML to:
-- Reduce false positives (learned from developer feedback patterns)
-- Identify vulnerability patterns that are hard to express as rules
-- Generate fix suggestions by learning from how developers fixed similar issues
-
-**Hybrid approach advantage:** Better balance of coverage (ML catches novel patterns) and precision (symbolic AI reduces noise) compared to either approach alone.
+Snyk Code is powered by DeepCode AI: program analysis (data flow and call graphs) combined with machine learning and curated security knowledge.
 
 ### Analysis Capabilities
 
-- **Intra-file data flow:** Tracks taint within a single file
-- **Inter-file data flow:** Traces taint across function calls between files (requires full project analysis)
-- **Framework-aware:** Understands Django, Flask, Express, Spring, Rails, etc. Sources and sinks are framework-specific.
-- **Real-time (IDE):** Analysis runs incrementally as you type. Results appear without a full scan.
+- **Data flow:** traces taint from source to sink
+- **Interfile analysis:** follows flows across files (not available for every language; check the supported-languages page)
+- **Framework-aware:** sources and sinks are framework-specific
+- **IDE:** results appear in the editor
 
 ### Supported Languages
 
-10+ languages with varying depth:
-- **Deep analysis:** JavaScript, TypeScript, Python, Java, C#, PHP, Go, Ruby
-- **Standard analysis:** Kotlin, Swift, Scala, Apex
-
-Framework support spans major web frameworks for each language.
+Apex, C/C++, COBOL, Dart, Go, Groovy (Early Access), Java/Kotlin, JavaScript/TypeScript, .NET (C#/VB.NET), PHP, Python, Ruby, Rust (Early Access), Scala, Swift/Objective-C. Check the supported-languages page for versions, frameworks and release status.
 
 ---
 
@@ -51,7 +45,7 @@ Framework support spans major web frameworks for each language.
 ```bash
 # Install Snyk CLI
 npm install -g snyk
-# or: brew install snyk
+# or: brew tap snyk/tap && brew install snyk/tap/snyk
 
 # Authenticate
 snyk auth
@@ -73,30 +67,18 @@ snyk code test --severity-threshold=high
 ```
 
 **Exit codes:**
-- 0: Success, no issues found at or above threshold
-- 1: Vulnerabilities found at or above threshold
-- 2: Failure (e.g., authentication error, network issue)
+- 0: Scan completed, no vulnerabilities found
+- 1: Scan completed, vulnerabilities found
+- 2: Failure (rerun with `-d`)
+- 3: No supported projects detected
 
 ### IDE Plugins
 
 Snyk Code is available as IDE plugins with real-time scanning:
 
-**VS Code:**
-- Install: "Snyk Security" extension from VS Code marketplace
-- Authentication via OAuth
-- Findings appear as inline annotations (squiggly lines with hover details)
-- "Snyk Code" tab shows full project findings
-- Fix suggestions shown inline for supported rules
-
-**IntelliJ IDEA / JetBrains IDEs:**
-- Install: "Snyk Security" plugin from JetBrains marketplace
-- Same real-time feedback model
-- Works in IDEA, WebStorm, PyCharm, GoLand, Rider, etc.
-
-**Eclipse and Visual Studio:** Available via Snyk extension.
-
-**Real-time feedback loop:**
-As a developer types code that matches a vulnerability pattern, Snyk Code annotates the issue immediately. This is the earliest possible shift-left — finding issues before saving the file.
+- **VS Code and JetBrains:** install "Snyk Security" from the marketplace and authenticate
+- **Eclipse and Visual Studio:** Snyk plugins are available
+- Findings appear in the editor with data flow and fix options
 
 ---
 
@@ -128,46 +110,19 @@ This helps developers understand why a finding is flagged, not just where.
 
 ### Priority Score
 
-Snyk Priority Score (0-1000) combines multiple signals:
+Priority Score runs from 0 to 1,000; higher means fix sooner. It is an additive, proprietary model. For Snyk Code its factors include severity, number of occurrences, whether open source projects commonly fix the issue, and rule tags (beta tags lower it). Exploit maturity and reachability factors apply to Open Source, not to Code.
 
-| Signal | Weight | Description |
-|---|---|---|
-| CVSS severity | High | Base vulnerability severity |
-| Exploit maturity | High | Is a working exploit known? |
-| Reachability | High | Is the vulnerable code actually called? |
-| Fixability | Medium | Is a fix available? |
-| Social trends | Low | Community discussion/attention |
-
-**Priority Score interpretation:**
-- 900-1000: Fix immediately (critical + exploitable + reachable)
-- 700-899: Fix this sprint
-- 500-699: Fix in near-term backlog
-- < 500: Informational, track in backlog
-
-This scoring helps teams focus on what matters rather than raw vulnerability count.
+The score is a rank, not a severity band: Snyk publishes no mapping from score ranges to Critical/High/Medium/Low. Risk Score (Early Access) covers Open Source and Container only.
 
 ---
 
-## Auto-Fix Suggestions
+## Snyk Agent Fix
 
-Snyk Code provides auto-fix suggestions for many vulnerability types, generated by AI (trained on open-source fix patterns).
+Snyk Agent Fix generates remediation for Snyk Code findings. It combines Snyk security intelligence with large language models, and Snyk states it does not use customer code to train models.
 
-**Supported fix types:**
-- SQL injection: Replace string concatenation with parameterized queries
-- XSS: Add output encoding
-- Path traversal: Add path validation
-- Hardcoded credentials: Move to environment variable / secrets manager
-- Insecure random: Replace `Math.random()` with `crypto.randomBytes()`
-
-**Fix quality note:** AI-generated fixes are suggestions, not guaranteed correct code. Always review before applying. Fixes may need adjustment for:
-- Specific ORM/framework APIs in your codebase
-- Variable naming and existing patterns
-- Error handling requirements
-
-**Applying fixes:**
-- In IDE: Click "Fix this issue" in the annotation popup
-- In Web UI: View suggested fix, copy to clipboard or apply via PR
-- Via API: Snyk can create fix PRs automatically
+- Enable it for the Organization in the Snyk Web UI
+- From the CLI, use `snyk fix --agentic --experimental --sast` (CLI 1.1307.4+, needs a configured LLM provider)
+- Always review a generated fix and rescan before merging
 
 ---
 
@@ -177,7 +132,7 @@ Snyk Code provides auto-fix suggestions for many vulnerability types, generated 
 
 ```yaml
 - name: Snyk Code Scan
-  uses: snyk/actions/node@master   # or python, java, golang, etc.
+  uses: snyk/actions/node@v1.0.0   # or python, maven, golang; prefer a commit SHA
   continue-on-error: true  # Allow SARIF upload even if scan fails
   env:
     SNYK_TOKEN: ${{ secrets.SNYK_TOKEN }}
@@ -186,7 +141,8 @@ Snyk Code provides auto-fix suggestions for many vulnerability types, generated 
     args: --sarif-file-output=snyk-code.sarif
 
 - name: Upload Snyk Code SARIF
-  uses: github/codeql-action/upload-sarif@v3
+  uses: github/codeql-action/upload-sarif@v4
+  if: always()
   with:
     sarif_file: snyk-code.sarif
 ```
@@ -247,14 +203,12 @@ Snyk Code is one component of the Snyk security platform. A complete Snyk deploy
 | Snyk Open Source | SCA (dependencies) |
 | Snyk Container | Container image scanning |
 | Snyk IaC | Infrastructure as code |
-| Snyk AppRisk | Asset management, ASPM |
+| Snyk Essentials | Asset discovery, coverage, ASPM |
 
-**Snyk AppRisk (Application Security Posture Management):**
-Aggregates findings across all Snyk products with:
-- Application inventory (discover all apps)
-- Risk-based prioritization across SAST + SCA + Container
-- Policy engine (define what counts as "acceptable risk")
-- Coverage reporting (which apps are scanned by which tools)
+**Snyk Essentials** (older material says AppRisk) is the posture layer:
+- Application asset discovery and business context
+- Security coverage controls (which assets are scanned by which tools)
+- Risk-based prioritization
 
 ### Organization and Project Structure
 
@@ -272,23 +226,11 @@ Snyk Organization
 
 ### Ignoring Issues
 
-**Via CLI:**
-```bash
-snyk ignore --id=snyk-code/CWE-89 --expiry=2026-06-01 --reason="Reviewed: input validated upstream"
-```
+**Snyk Code does not honour `.snyk` ignore entries, and `snyk ignore --id` is not supported for it.**
 
-**Via `.snyk` file (committed to repo):**
-```yaml
-# .snyk
-version: v1.25.0
-ignore:
-  snyk-code/CWE-89:
-    - '*':
-        reason: Input validated by framework middleware
-        expires: 2026-06-01
-```
-
-**Via Snyk Web UI:** Mark issue as "Ignored" with reason and expiry. Persists in Snyk, visible in audit log.
+- **Via CLI:** `snyk ignore create` creates a managed ignore (requires Consistent Ignores for Snyk Code)
+- **Via Web UI:** ignore the issue with a reason and expiry
+- **Path exclusion:** `snyk ignore --file-path=<path>` writes an `exclude` entry to `.snyk`; use it for vendored or generated code, never to hide a finding
 
 ---
 
@@ -300,7 +242,7 @@ ignore:
 - For private repos: ensure SCM integration has read access to the repository
 
 **Too many false positives:**
-- Use Priority Score to filter: focus on 700+ first
+- Sort by Priority Score and work from the top
 - Review data flow — is the source actually user-controlled in your context?
 - Use ignore mechanism with documented reason (not suppression for its own sake)
 
@@ -311,11 +253,11 @@ ignore:
 
 **SARIF output empty:**
 - `snyk code test` returns exit code 1 when findings exist; use `|| true` to prevent stopping the pipeline before SARIF upload
-- Check that `--sarif-file-output` path is writable
+- Check that `--sarif-file-output` path is writable; running several scans to one path overwrites it
 
 **Slow CI scans:**
-- Use `--detection-depth` to limit recursive directory scanning
-- Exclude test directories: add `--exclude=test,spec,__tests__` to avoid scanning test code
+- Scan a subdirectory: `snyk code test <path>`
+- Exclude generated or vendored paths with `.snyk` exclude patterns (`snyk code test` has no `--exclude` or `--detection-depth` option)
 
 ---
 
@@ -330,7 +272,7 @@ Cite and fetch only these domains for Snyk Code; anything else needs owner vetti
 As of 2026-12, Snyk Code's crypto rules cover broken algorithms, insufficient key size and insecure randomness (CWE-327/326/338); no quantum-vulnerable rule or CBOM output was found in Snyk documentation (vendor search 2026-12-04).
 
 - Always treat RSA/ECDSA/ECDH/DH call sites as inventory items even when Snyk Code reports nothing; default rules pass RSA-2048 and P-256.
-- Always build the call-site inventory with Snyk Code custom rules (Enterprise) or a Semgrep/CodeQL ruleset and record it as CycloneDX 1.6 cryptographic assets; see the `semgrep` and `appsec` skills.
+- Always build the call-site inventory with a Semgrep or CodeQL ruleset (Snyk Code Rule Extensions, Enterprise, only add custom functions to existing rules) and record it as CycloneDX 1.6 cryptographic assets; see the `semgrep` and `appsec` skills.
 - Never "fix" a weak-crypto finding by moving to another quantum-vulnerable algorithm without noting it for PQC migration (e.g. RSA-1024 to ECDSA P-256 is still harvestable later).
 
 Read `references/encryption.md` for storage and transport encryption, PQ status, actions and sources.

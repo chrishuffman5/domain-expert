@@ -1,5 +1,7 @@
 # Wazuh Architecture Reference
 
+Describes Wazuh 4.14. Wazuh 5.0 (current as of December 2026) replaces Filebeat, `analysisd`, the paths and the agent protocol; see `versions/5.0.md`.
+
 ## Core Component Architecture
 
 Wazuh is a distributed security monitoring platform with four primary components:
@@ -109,7 +111,7 @@ The agent is a lightweight process running on monitored endpoints:
 Agent → Manager communication:
 - Port: 1514 (TCP, default) or UDP
 - Encryption: Pre-shared key (generated during registration)
-- Heartbeat: Every 30 seconds (configurable)
+- Check-in: `notify_time`, 20 seconds by default
 - Data format: OSSEC log format → decoded server-side
 
 Agent registration (enrollment):
@@ -206,7 +208,7 @@ For devices where an agent cannot be installed (network devices, legacy systems)
 </agentless>
 ```
 
-Supported agentless types: `ssh_integrity_check_linux`, `ssh_integrity_check_bsd`, `ssh_generic_diff`, `ciscat` (network device config auditing)
+Supported agentless types: `ssh_integrity_check_linux`, `ssh_integrity_check_bsd`, `ssh_generic_diff`, `ssh_pixconfig_diff` (Cisco PIX/router configuration changes)
 
 ---
 
@@ -278,7 +280,7 @@ Note: Enabling `logall=yes` multiplies storage 5-10x. Only enable for specific i
 
 ### Architecture
 
-Built on OpenSearch Dashboards (fork of Kibana):
+Built on OpenSearch Dashboards:
 - Provides web console at HTTPS port 443 (default after 4.x install)
 - Connects to Wazuh Indexer for data
 - Wazuh plugin adds security-specific views
@@ -425,9 +427,9 @@ The Wazuh Manager exposes a REST API for automation and integration.
 ### Authentication
 
 ```bash
-# Get JWT token (default credentials: admin/SecurePassword)
-TOKEN=$(curl -su admin:SecurePassword \
-  -X GET https://wazuh-manager:55000/security/user/authenticate?raw=true \
+# Get a JWT token with a Server API user (-k only for self-signed lab certificates)
+TOKEN=$(curl -su <api_user>:<api_password> \
+  -X POST "https://wazuh-manager:55000/security/user/authenticate?raw=true" \
   -k)
 
 # Use token in subsequent requests
@@ -459,16 +461,15 @@ PUT /agents/restart
 # SCA results
 GET /sca/{agent_id}/checks/{policy_id}
 
-# Vulnerability findings
-GET /vulnerability/{agent_id}
+# Vulnerability findings: the /vulnerability API endpoints were removed in 4.8.
+# Query the wazuh-states-vulnerabilities indices through the indexer API.
 
 # Active response (run command on agent)
-PUT /active-response
+# A leading "!" runs the named script instead of a configured command
+PUT /active-response?agents_list=003
 Body: {
-  "command": "firewall-drop",
-  "alert": {"data": {"srcip": "192.168.1.100"}},
-  "arguments": ["add", "-", "192.168.1.100"],
-  "agents_list": ["003"]
+  "command": "!firewall-drop",
+  "alert": {"data": {"srcip": "192.168.1.100"}}
 }
 ```
 
@@ -527,13 +528,13 @@ For high-event-volume environments:
   <agents_disconnection_time>3m</agents_disconnection_time>
   <agents_disconnection_alert_time>60s</agents_disconnection_alert_time>
 </global>
+```
 
-<!-- Analysis threads (default: 4; increase for high-volume) -->
-<analysis>
-  <max_output_size>2M</max_output_size>
-  <event_threads>8</event_threads>  <!-- Match CPU core count -->
-  <rule_threads>8</rule_threads>
-</analysis>
+Analysis threads are internal options, not `ossec.conf` sections. Override them in `/var/ossec/etc/local_internal_options.conf`:
+
+```
+analysisd.event_threads=8
+analysisd.rule_matching_threads=8
 ```
 
 ### Agent Performance
@@ -546,13 +547,6 @@ Reduce agent CPU/memory impact:
   <frequency>86400</frequency>  <!-- Daily instead of 12-hourly -->
   <scan_on_start>no</scan_on_start>  <!-- Disable startup scan on servers -->
 </syscheck>
-
-<!-- Limit log collection rate -->
-<localfile>
-  <log_format>syslog</log_format>
-  <location>/var/log/syslog</location>
-  <max_size_mb>10</max_size_mb>  <!-- Max log size per rotation -->
-</localfile>
 ```
 
 ### Indexer Performance (OpenSearch)

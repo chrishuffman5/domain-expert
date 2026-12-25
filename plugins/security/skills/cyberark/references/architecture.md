@@ -46,11 +46,7 @@ DR Vault (Passive)
   └── Promote to Primary on failover (manual or with cluster manager)
 ```
 
-**Failover**: CyberArk uses Windows Server Failover Clustering (WSFC) for automated failover. A cluster resource (VIP/DNS) floats between nodes. On failover:
-1. Cluster detects Primary Vault failure
-2. DR Vault is promoted to Primary (service starts)
-3. Cluster resource moves to new Primary
-4. CPM, PVWA, PSM reconnect automatically
+**Failover**: keep the two mechanisms distinct. A Vault cluster provides local HA by moving a shared virtual IP between cluster nodes; DR failover promotes the separate, replicated DR Vault and components reconnect to it. Verify the procedure for the installed version in CyberArk's documentation.
 
 ---
 
@@ -235,7 +231,7 @@ CyberArk Vault / Conjur (source of truth)
   │
   │ Secrets Hub monitors for changes
   ▼
-Secrets Hub Service (cloud-hosted or self-hosted)
+Secrets Hub Service (SaaS)
   │ Transforms secret format if needed
   ▼
 Target Store (AWS SM / Azure KV)

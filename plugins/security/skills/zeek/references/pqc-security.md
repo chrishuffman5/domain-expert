@@ -4,7 +4,7 @@ Last verified: 2026-12-05 against vendor documentation. Claims marked [UNVERIFIE
 
 Research note: the shared web-fetch budget was exhausted during this pass, so Zeek documentation pages were found through search but not fetched. TLS codepoints and sizes below come from the IETF draft. Every Zeek field and event name that was not confirmed in fetched docs is marked.
 
-Zeek does not negotiate application crypto. It observes it. PQC matters to Zeek in three ways. It must keep parsing handshakes that are now larger. It is the best passive source for a **crypto inventory** (which flows already use hybrid ML-KEM and which do not). And its own cluster transport (Broker) uses TLS.
+Zeek does not negotiate application crypto. It observes it. PQC matters to Zeek in three ways. It must keep parsing handshakes that are now larger. It is the best passive source for a **crypto inventory** (which flows already use hybrid ML-KEM and which do not). And its own cluster transport (ZeroMQ by default since 8.1, Broker before) needs protecting.
 
 ## 1. Quantum exposure inventory
 
@@ -12,7 +12,7 @@ Zeek does not negotiate application crypto. It observes it. PQC matters to Zeek 
 |---|---|---|---|
 | Observed TLS/QUIC/SSH traffic | Key exchange of monitored hosts | Harvest-now-decrypt-later (HNDL) on any flow still using classical ECDHE | High. This is what you inventory |
 | Observed certificates (x509.log) | RSA/ECDSA signatures | Forgery once a CRQC exists | Medium. Track long-lived internal roots |
-| Zeek cluster (manager/logger/proxy/workers over Broker) | TLS when Broker SSL options are set | HNDL on log/event traffic between nodes | Medium. Usually inside a management network |
+| Zeek cluster (manager/logger/proxy/workers) | CurveZMQ (8.2+, not post-quantum); Broker TLS on older or Broker-based clusters | HNDL on log/event traffic between nodes | Medium. Usually inside a management network |
 | Log shipping (Kafka, syslog-TLS, Filebeat) | Inherited from the shipper's TLS stack | HNDL on log contents | Medium |
 | Captured PCAP / log archives at rest | Symmetric (disk/object encryption) | Grover only. AES-256 is sufficient | Low |
 
@@ -20,8 +20,8 @@ Zeek does not negotiate application crypto. It observes it. PQC matters to Zeek 
 
 - No Zeek release note or doc page stating PQC-specific features was confirmed in this pass. [UNVERIFIED]
 - Zeek's SSL analyzer exposes TLS extension events, including `ssl_extension_key_share` and `ssl_extension_elliptic_curves`. Those are the hooks for group-level PQC detection. The event docs exist for Zeek 8.0/8.2 (located via search, not fetched). Check the exact signatures for your version.
-- The policy script `protocols/ssl/ssl-log-ext.zeek` adds handshake detail to ssl.log, such as client curves and supported versions (located via search, not fetched). Its key-share fields (`client_key_share_groups`, `server_key_share_group`) are [UNVERIFIED]. Run `zeek -NN` or read the script to confirm them in your version.
-- Whether `SSL::ec_curves` maps 4588 to the name `X25519MLKEM768` in your version is [UNVERIFIED]. An unmapped code typically shows as `unknown-4588`. Match on both.
+- The policy script `protocols/ssl/ssl-log-ext.zeek` adds handshake detail to ssl.log, such as client curves and supported versions . Its key-share fields are `client_key_share_groups` (vector of codepoints) and `server_key_share_group` (confirmed in 9.0.2 source).
+- `SSL::ec_curves` maps 4587, 4588 and 4589 to their ML-KEM group names in 8.0 and later; 7.0 has no mapping and shows `unknown-4588`. Match on both.
 
 ## 3. What hybrid ML-KEM looks like on the wire
 
@@ -112,20 +112,19 @@ How ML-DSA or composite certificate OIDs render in `certificate.sig_alg` depends
 
 ## 6. Interim hardening for Zeek itself
 
-- Enable Broker TLS between cluster nodes, or isolate cluster traffic on a dedicated management VLAN/IPsec. Build Zeek against OpenSSL 3.5+ so Broker can negotiate hybrid groups if it does not pin curves. Whether Broker pins curves is [UNVERIFIED].
+- Encrypt cluster traffic. ZeroMQ (default since 8.1) offers CurveZMQ encryption from 8.2, which is not post-quantum; isolate it on a management VLAN or tunnel it over a PQ-capable VPN. Broker is deprecated.
 - Ship logs over TLS 1.3 from a PQ-capable shipper. Encrypt archives with AES-256.
 - Feed the PQC inventory log to the SIEM and track the classical-only server count as a migration KPI.
 
 ## 7. Gaps and roadmap
 
-- Native PQC labelling in ssl.log (group name mapping for 4587/4588/4589) is unconfirmed. [UNVERIFIED]
 - QUIC multi-Initial ClientHello parsing completeness is unconfirmed. [UNVERIFIED]
 - Passive decryption is unaffected: TLS 1.3 forward secrecy already prevents it. Hybrid KEX changes nothing for keylog-based decryption, but some third-party dissectors have had bugs with keylog secrets for ML-KEM sessions. [UNVERIFIED]
 
 ## Sources
 
 - https://docs.zeek.org/en/v8.2.1/_sources/scripts/base/bif/plugins/Zeek_SSL.events.bif.zeek.rst.txt (located via search 2026-12-04, not fetched)
-- https://docs.zeek.org/en/lts/scripts/policy/protocols/ssl/ssl-log-ext.zeek.html (fetched 2026-12-05: Zeek 9.0.x LTS; field list not in returned text, key-share fields still unconfirmed)
+- https://docs.zeek.org/en/lts/scripts/policy/protocols/ssl/ssl-log-ext.zeek.html (fields confirmed in https://github.com/zeek/zeek/blob/v9.0.2/scripts/policy/protocols/ssl/ssl-log-ext.zeek)
 - https://docs.zeek.org/en/lts/logs/ssl.html (located via search 2026-12-04, not fetched)
 - https://datatracker.ietf.org/doc/draft-ietf-tls-ecdhe-mlkem/05/ (located via search 2026-12-04, not fetched)
 - https://www.rfc-editor.org/rfc/rfc10024 — PQ/T hybrid key agreement for TLS 1.3 (located via search 2026-12-04, not fetched)

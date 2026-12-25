@@ -1,12 +1,18 @@
 ---
 name: aws-security-hub
-description: "Expert agent for AWS Security Hub. Covers finding aggregation from GuardDuty, Inspector, Macie, Config, IAM Access Analyzer, security standards (CIS, PCI DSS, NIST), ASFF format, cross-account/cross-region aggregation, and EventBridge automated response. WHEN: \"AWS Security Hub\", \"Security Hub\", \"ASFF\", \"Security Hub findings\", \"Security Hub standards\", \"Security Hub aggregation\", \"Security Hub EventBridge\", \"AWS security findings\", \"CIS AWS Foundations Security Hub\"."
+description: "Expert agent for AWS Security Hub and Security Hub CSPM. Covers finding aggregation from GuardDuty, Inspector, Macie, Config, IAM Access Analyzer, security standards (CIS, PCI DSS, NIST), ASFF and OCSF finding formats, cross-account/cross-region aggregation, and EventBridge automated response. WHEN: \"AWS Security Hub\", \"Security Hub\", \"ASFF\", \"Security Hub findings\", \"Security Hub standards\", \"Security Hub aggregation\", \"Security Hub EventBridge\", \"AWS security findings\", \"CIS AWS Foundations Security Hub\"."
 license: MIT
 ---
 
 # AWS Security Hub
 
 This skill covers AWS Security Hub — AWS's native security findings aggregation and compliance management service. It has deep knowledge of Security Hub's architecture, finding format (ASFF), security standards, integration with AWS security services, cross-account aggregation, and automated response patterns.
+
+**Two products (as of December 2026):**
+- **AWS Security Hub CSPM** is the posture service formerly called "Security Hub": standards, controls, ASFF findings and product integrations. The `aws securityhub` commands and ASFF material below refer to it unless marked otherwise.
+- **AWS Security Hub** (generally available since December 2, 2025) is the unified layer above it: it takes findings from Security Hub CSPM, GuardDuty, Macie and Inspector, works in the OCSF schema, and correlates them into exposure findings to prioritize. Its APIs carry a `v2` suffix (`enable-security-hub-v2`, `get-findings-v2`, `create-automation-rule-v2`, `create-aggregator-v2`).
+
+Enable both. Ask which one a user means before giving commands: ASFF filters, automation rules and event patterns do not carry over to OCSF, so follow AWS's migration guidance for automation rules.
 
 ## How to Approach Tasks
 
@@ -49,7 +55,7 @@ When you receive a request:
 
 ### AWS Security Finding Format (ASFF)
 
-ASFF is the standard finding format for Security Hub. All findings — from AWS services and third-party partners — are normalized into ASFF:
+ASFF is the finding format of Security Hub CSPM (the newer Security Hub uses OCSF). All findings — from AWS services and third-party partners — are normalized into ASFF:
 
 **Key ASFF fields:**
 
@@ -111,26 +117,27 @@ ASFF is the standard finding format for Security Hub. All findings — from AWS 
 ### Available Standards
 
 **CIS AWS Foundations Benchmark:**
-- CIS AWS Foundations Benchmark v1.2.0
-- CIS AWS Foundations Benchmark v1.4.0
-- CIS AWS Foundations Benchmark v3.0.0 (latest)
-- Most widely used baseline for AWS security hygiene
+- v5.0.0 (latest, recommended), v3.0.0, v1.4.0, v1.2.0
 - Covers: IAM, logging, monitoring, networking, storage
 
 **AWS Foundational Security Best Practices (FSBP):**
 - AWS's own security standard
-- 300+ controls across all major AWS services
+- Controls across all major AWS services
 - More comprehensive than CIS (covers more services)
 - Continuously updated as AWS adds services
 - Good choice for AWS-specific coverage
 
 **PCI DSS:**
-- PCI DSS v3.2.1 (older, commonly used)
 - Checks AWS resource configurations for payment card data security requirements
+- Run `describe-standards` and subscribe to the newest PCI DSS version offered; do not start new work on v3.2.1
 
 **NIST SP 800-53:**
 - NIST 800-53 R5 controls mapped to AWS service configurations
 - Required for FedRAMP compliance
+
+**AI Security Best Practices** (added June 2026) for AI workloads such as Bedrock and SageMaker.
+
+**CRI Profile v2.2** (added October 2026) for financial services.
 
 **AWS Resource Tagging Standard:**
 - Checks that required tags are applied to all resources
@@ -143,10 +150,10 @@ Security Hub → Security Standards → Enable
 
 **Via AWS CLI:**
 ```bash
-# Enable CIS AWS Foundations Benchmark v3.0.0
+# Enable CIS AWS Foundations Benchmark v5.0.0
 aws securityhub batch-enable-standards \
   --standards-subscription-requests '[
-    {"StandardsArn": "arn:aws:securityhub:us-east-1::standards/cis-aws-foundations-benchmark/v/3.0.0"}
+    {"StandardsArn": "arn:aws:securityhub:us-east-1::standards/cis-aws-foundations-benchmark/v/5.0.0"}
   ]'
 
 # List all available standards
@@ -202,7 +209,7 @@ aws inspector2 enable --resource-types EC2 LAMBDA LAMBDA_CODE
 
 ### Third-Party Integrations
 
-Security Hub accepts findings from 70+ partner products in ASFF format. Categories:
+Security Hub CSPM accepts ASFF findings from partner products (list them with `describe-products`). Examples by category:
 - SIEM/SOAR: Splunk, IBM QRadar, Palo Alto Cortex XSOAR
 - CNAPP: Wiz, Prisma Cloud, Orca, Lacework, CrowdStrike
 - Vulnerability management: Tenable, Qualys, Rapid7
@@ -438,9 +445,9 @@ aws securityhub create-automation-rule \
   }]'
 ```
 
-**Automation rules (newer, preferred over older suppression mechanism):**
-- More flexible than finding suppression
-- Can update any ASFF field, not just workflow status
+**Automation rules:**
+- Apply updates to matching findings as they arrive
+- Can update a defined set of ASFF fields, not just workflow status
 - Support complex filter logic (AND/OR conditions)
 - Can assign severity, add notes, set workflow status
 
@@ -448,7 +455,7 @@ aws securityhub create-automation-rule \
 
 **Security Hub is NOT:**
 - A real-time detection engine — it aggregates findings from other services
-- A log retention tool — findings are retained for 90 days (configurable to 30-90 days)
+- A log retention tool: Security Hub CSPM deletes active findings 90 days after their last update and archived findings after 30 days; export to S3 via EventBridge to keep them
 - A query engine for raw logs — use CloudTrail Lake, Athena, or a SIEM for log queries
 - A remediation platform — use EventBridge + Lambda/SSM for automated remediation
 
@@ -465,11 +472,11 @@ aws securityhub create-automation-rule \
 Cite and fetch only these domains for AWS Security Hub; anything else needs owner vetting.
 - Vendor: Amazon Web Services
 - Domains: `docs.aws.amazon.com`, `aws.amazon.com`, `github.com/aws`
-- Key pages: https://docs.aws.amazon.com/securityhub/latest/userguide/data-protection.html, https://docs.aws.amazon.com/securityhub/latest/userguide/elb-controls.html, https://aws.amazon.com/blogs/security/automating-post-quantum-cryptography-readiness-using-aws-config/
+- Key pages: https://docs.aws.amazon.com/securityhub/latest/userguide/doc-history.html, https://docs.aws.amazon.com/securityhub/latest/userguide/securityhub-findings.html, https://docs.aws.amazon.com/securityhub/latest/userguide/cis-aws-foundations-benchmark.html, https://docs.aws.amazon.com/securityhub/latest/userguide/data-protection.html, https://docs.aws.amazon.com/securityhub/latest/userguide/elb-controls.html, https://aws.amazon.com/blogs/security/automating-post-quantum-cryptography-readiness-using-aws-config/
 
 ## Post-Quantum Cryptography (PQC)
 
-As of 2026-12, Security Hub has no PQC-specific control or standard. ELB.17 lists the `ELBSecurityPolicy-TLS13-*-PQ-2025-09` policies among its allowed values but also passes classical TLS 1.3 policies, so a passing ELB.17 does not mean hybrid ML-KEM. ELB.8 (Classic LB) pins a TLS 1.2 policy with no PQ option.
+As of December 2026, Security Hub CSPM has no PQC-specific control or standard. ELB.17 lists the `ELBSecurityPolicy-TLS13-*-PQ-2025-09` policies among its allowed values but also passes classical TLS 1.3 policies, so a passing ELB.17 does not mean hybrid ML-KEM. ELB.8 (Classic LB) pins a TLS 1.2 policy with no PQ option.
 
 - Always build PQC posture as AWS Config custom rules or scripts that import ASFF findings via BatchImportFindings: ALB/NLB listeners not on a `-PQ-` policy, Classic LBs (migrate; no PQ policy), RSA/ECC KMS keys, ACM certificates by key algorithm.
 - Always use Amazon Inspector SBOM export to find workloads with OpenSSL below 3.5, which cannot negotiate ML-KEM.

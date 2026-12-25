@@ -44,11 +44,11 @@ Operational guidance, security hardening, and best practices for Microsoft Entra
 
 - **At least 2 accounts** -- Survive if one is compromised or locked out
 - **Cloud-only** -- Not synced from on-premises (survive AD outage)
-- **Excluded from ALL Conditional Access policies** -- Including MFA requirements
+- **Excluded from Conditional Access policies that block or restrict sign-in** -- Microsoft's mandatory MFA for Azure and admin portals still applies
 - **Strong, unique passwords** -- 24+ characters, stored in physical safe (not digital)
 - **Permanent Global Admin role** -- Not eligible via PIM (needs immediate access)
 - **No phone number or email for SSPR** -- Prevent social engineering
-- **MFA with FIDO2 key** -- Store key in physical safe alongside password
+- **Phishing-resistant MFA** -- Passkey (FIDO2) or certificate, different from normal admin methods; store securely
 
 ### Monitoring
 
@@ -102,9 +102,8 @@ Every break-glass sign-in should trigger an immediate investigation. These accou
 
 ### Application Credential Monitoring
 
-```kusto
-// Find apps with expiring credentials
-// Microsoft Graph PowerShell
+```powershell
+# Find apps with expiring credentials (Microsoft Graph PowerShell)
 Get-MgApplication -All | ForEach-Object {
     $app = $_
     $app.KeyCredentials + $app.PasswordCredentials | Where-Object {
@@ -161,10 +160,10 @@ Configure per-organization inbound/outbound policies:
 
 | Log | Location | Retention |
 |---|---|---|
-| Sign-in logs | Entra ID > Monitoring > Sign-in logs | 30 days (free), 30 days (P1/P2), extended via Diagnostic Settings |
-| Audit logs | Entra ID > Monitoring > Audit logs | 30 days, extend via export |
+| Sign-in logs | Entra ID > Monitoring > Sign-in logs | 7 days (Free), 30 days (P1/P2); extend via Diagnostic Settings |
+| Audit logs | Entra ID > Monitoring > Audit logs | 7 days (Free), 30 days (P1/P2); extend via export |
 | Provisioning logs | Entra ID > Monitoring > Provisioning logs | 30 days |
-| Identity Protection | Entra ID > Security > Risky users / Risk detections | 90 days for risk detections |
+| ID Protection | Risky users / Risky sign-ins | Risky users: no limit. Risky sign-ins: 7 days (Free), 30 (P1), 90 (P2) |
 
 **Export to SIEM:** Configure Diagnostic Settings to stream logs to Log Analytics, Event Hub, or Storage Account. Integrate with Microsoft Sentinel or third-party SIEM for long-term retention and correlation.
 
@@ -180,14 +179,14 @@ Configure per-organization inbound/outbound policies:
 - **Credential Guard** -- Enable on the Entra Connect server
 - **Limit admin access** -- Only Entra Connect admins (separate accounts)
 - **Monitor** -- All sign-ins and changes to the sync configuration
-- **Update regularly** -- Entra Connect is frequently updated for security fixes
+- **Update regularly** -- Run the latest release (2.6.92.0 as of December 2026 contains security fixes); versions older than 2.6.84.0 stop synchronizing on April 7, 2027
 
 ### Entra Connect Accounts
 
 | Account | Purpose | Security |
 |---|---|---|
 | AD Connector account | Reads/writes AD objects | Least privilege (only required AD permissions), not Domain Admin |
-| Entra ID Connector account | Syncs to Entra ID | Auto-created during setup, Global Admin or Hybrid Identity Admin |
+| Entra ID connector identity | Syncs to Entra ID | Application identity with certificate credentials (required by April 7, 2027). Setup needs Hybrid Identity Administrator; the legacy sync account holds Directory Synchronization Accounts |
 | ADSync service account | Runs the sync engine | Local service account or gMSA |
 
 **Never use Domain Admin for the AD Connector account.** Grant only the specific permissions needed (replicate directory changes, password hash sync permissions, etc.).

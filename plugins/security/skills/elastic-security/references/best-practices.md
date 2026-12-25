@@ -4,7 +4,7 @@
 
 ### Rule Enablement Strategy
 
-Don't enable all 1,300+ prebuilt rules at once. Phase approach:
+Don't enable all prebuilt rules at once. Phase approach:
 
 **Phase 1 -- Foundation (Week 1-2):**
 - Enable high-confidence, low-false-positive rules
@@ -45,13 +45,11 @@ sequence by user.name with maxspan=30m
 until [authentication where event.action == "logged-out"]
 ```
 
-**EQL pipe operations:**
+**EQL pipes** -- only `head` and `tail` exist; filter inside the event conditions:
 ```eql
-// Filter sequence results
 sequence by host.name with maxspan=10m
-  [process where event.type == "start" and process.name == "cmd.exe"]
+  [process where event.type == "start" and process.name == "cmd.exe" and process.parent.name != "explorer.exe"]
   [file where event.type == "creation" and file.extension == "exe"]
-| filter process.parent.name != "explorer.exe"
 | head 100
 ```
 
@@ -104,23 +102,7 @@ FROM logs-*
 
 ### Detection Rule Testing
 
-```json
-// Rule unit test (JSON-based)
-{
-  "rule_id": "custom-powershell-encoded",
-  "test_data": [
-    {
-      "@timestamp": "2026-04-08T12:00:00Z",
-      "event.type": "start",
-      "process.name": "powershell.exe",
-      "process.args": ["-EncodedCommand", "SQBFAFgA"],
-      "host.name": "WORKSTATION-01",
-      "user.name": "jsmith"
-    }
-  ],
-  "expected_result": "alert"
-}
-```
+Use rule preview (in the rule create/edit UI) to run the query over a historical range, for example 7 to 14 days, without creating alerts. For Elastic-style rules as code, `elastic/detection-rules` provides validation and unit tests.
 
 ## ML Anomaly Detection
 
@@ -138,10 +120,9 @@ FROM logs-*
 | `auth_high_count_logon_fails` | Brute force | Authentication logs (ECS) |
 | `auth_rare_source_ip_for_a_user` | Impossible travel | Authentication logs with GeoIP |
 | `suspicious_login_activity` | Anomalous login patterns | Authentication logs |
-| `rare_process_by_host` | Unusual process execution | Process events (Elastic Defend) |
-| `v3_dns_tunneling` | DNS exfiltration | DNS logs (ECS) |
+| `v3_rare_process_by_host_windows` / `_linux` | Unusual process execution | Process events (Elastic Defend) |
+| `packetbeat_dns_tunneling` | DNS exfiltration | Packetbeat DNS data |
 | `high_count_network_events` | Port scanning | Network events |
-| `high_sent_bytes_destination_ip` | Data exfiltration | Network flow data |
 
 ### Anomaly Score Interpretation
 
@@ -218,8 +199,7 @@ GET _cat/thread_pool?v&h=node_name,name,active,rejected,completed
     "settings": {
       "number_of_shards": 1,
       "number_of_replicas": 1,
-      "index.lifecycle.name": "security-default-policy",
-      "index.lifecycle.rollover_alias": "logs-custom"
+      "index.lifecycle.name": "security-default-policy"
     },
     "mappings": {
       "properties": {
@@ -232,6 +212,7 @@ GET _cat/thread_pool?v&h=node_name,name,active,rejected,completed
     }
   },
   "composed_of": ["ecs-mappings", "logs-settings"],
+  "data_stream": {},
   "priority": 200
 }
 ```

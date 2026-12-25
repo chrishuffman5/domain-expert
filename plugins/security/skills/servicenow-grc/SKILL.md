@@ -1,16 +1,24 @@
 ---
 name: servicenow-grc
-description: "Expert agent for ServiceNow GRC (IRM). Covers Risk Management, Policy and Compliance Management, Audit Management, Vendor Risk Management, Continuous Authorization and Monitoring, integration with ITSM/SecOps, and Now Platform configuration. WHEN: \"ServiceNow GRC\", \"ServiceNow IRM\", \"ServiceNow risk\", \"ServiceNow compliance\", \"ServiceNow audit\", \"Now Platform GRC\", \"ServiceNow vendor risk\", \"Policy and Compliance ServiceNow\"."
+description: "Expert agent for ServiceNow GRC (IRM). Covers Risk Management, Policy and Compliance Management, Audit Management, Third-party (Vendor) Risk Management, Continuous Authorization and Monitoring, integration with ITSM/SecOps, and Now Platform configuration. WHEN: \"ServiceNow GRC\", \"ServiceNow IRM\", \"ServiceNow risk\", \"ServiceNow compliance\", \"ServiceNow audit\", \"Now Platform GRC\", \"ServiceNow vendor risk\", \"Policy and Compliance ServiceNow\"."
 license: MIT
 ---
 
 # ServiceNow GRC
 
-This skill covers ServiceNow Governance, Risk, and Compliance (GRC) / Integrated Risk Management (IRM), covering Risk Management, Policy and Compliance Management, Audit Management, Vendor Risk Management, and Continuous Authorization and Monitoring (CAM) applications on the Now Platform.
+This skill covers ServiceNow Governance, Risk, and Compliance (GRC) / Integrated Risk Management (IRM), covering Risk Management, Policy and Compliance Management, Audit Management, Third-party Risk Management, and Continuous Authorization and Monitoring (CAM) applications on the ServiceNow AI Platform (Now Platform).
+
+## Current Release (as of December 2026)
+
+- The current release family is **Brazil** (early availability 24 September 2026, general availability 5 November 2026). Families are named alphabetically; ask which one the instance runs before giving navigation or table advice. Release notes: https://downloads.docs.servicenow.com/pdf/enus/servicenow-brazil-release-notes-enus.pdf
+- The Brazil release notes group these under Governance, Risk, and Compliance, with entries including Policy and Compliance Management, Advanced Risk, AI Risk and Compliance, Regulatory Change Management, Third-party Risk Management, Operational Resilience, Business Continuity Management, and Continuous Authorization and Monitoring.
+- "Vendor Risk Management" is the older name of Third-party Risk Management; older instances and scope or table names may still use it.
+- GRC applications are installed separately from the base platform; check the installed application versions as well as the family.
+- The AI assistant branding in Brazil is ServiceNow Otto, replacing Now Assist naming.
 
 ## How to Approach Tasks
 
-1. **Identify the GRC application** — Risk Management, Policy and Compliance, Audit Management, Vendor Risk Management, or CAM
+1. **Identify the GRC application** — Risk Management, Policy and Compliance, Audit Management, Third-party Risk Management, or CAM
 2. **Identify the integration scope** — standalone GRC or integrated with ITSM (incidents, changes), ITOM (discoveries), or SecOps (vulnerabilities)
 3. **Classify the request:**
    - **Risk Management** — Risk registers, assessments, heat maps, treatment
@@ -44,11 +52,11 @@ GRC Applications (separate installable scoped apps):
 ├── Audit Management (sn_audit)
 │   └── Audit plans, audit engagements, findings, remediation tasks
 │
-├── Vendor Risk Management (sn_vr)
+├── Third-party Risk Management (formerly Vendor Risk; sn_vr)
 │   └── Vendor portal, questionnaires, vendor profiles, assessment workflows
 │
 └── Continuous Authorization and Monitoring (sn_cam)
-    └── Automated control tests, configuration monitoring, cloud compliance
+    └── Authorization-to-operate processes and monitoring (confirm scope in product docs)
 ```
 
 ### Integration with Other ServiceNow Applications
@@ -131,18 +139,7 @@ Risk Framework (sn_risk_framework)
 
 ### Risk Heat Map
 
-```
-Heat map configuration:
-  → 5×5 matrix (or 3×3, 4×4 — configurable)
-  → Color zones: Green (low) / Yellow (medium) / Orange (high) / Red (critical)
-  → Hover: see which risks fall in each cell
-  → Click cell: drill into risks in that quadrant
-
-Dashboard widget:
-  → Risk Management homepage: embedded heat map
-  → Executive dashboard: high-level summary view
-  → Custom reports: trend over time (heat map evolution)
-```
+Matrix size and colour zones are configurable (for example 5×5); drill from a cell into its risks.
 
 ## Policy and Compliance Management
 
@@ -175,7 +172,7 @@ Control: "MFA required for privileged accounts"
   Citations (regulatory mappings):
     → SOC 2 CC6.1 → Standard: AICPA Trust Service Criteria
     → ISO 27001 A.8.5 → Standard: ISO/IEC 27001:2022
-    → PCI DSS Req 8.4.2 → Standard: PCI DSS v4.0
+    → PCI DSS Req 8.4.2 → Standard: PCI DSS v4.0.1
     → HIPAA §164.312(d) → Standard: HIPAA Security Rule
     → NIST SP 800-53 IA-2 → Standard: NIST SP 800-53
 
@@ -290,7 +287,7 @@ Audit findings → ITSM:
   → GRC tracks remediation status via linked ITSM ticket
 ```
 
-## Vendor Risk Management
+## Third-party Risk Management (formerly Vendor Risk Management)
 
 ### Vendor Assessment Workflow
 
@@ -302,7 +299,7 @@ Audit findings → ITSM:
 
 2. Questionnaire Assignment
    → Based on risk tier: assign appropriate questionnaire
-   → OneTrust SIG, custom questionnaire, or abbreviated form
+   → SIG (Shared Assessments), custom questionnaire, or abbreviated form
    → Vendor portal: vendor accesses external portal (no ServiceNow license needed)
 
 3. Questionnaire Completion
@@ -331,7 +328,7 @@ Audit findings → ITSM:
 
 ## Continuous Authorization and Monitoring (CAM)
 
-CAM provides automated, ongoing control testing connected to live infrastructure data.
+CAM addresses system authorization and monitoring. Automated control checks against live data are commonly built with indicators in the GRC applications; confirm which the instance uses before configuring.
 
 ### CAM Data Sources
 
@@ -380,6 +377,8 @@ Evidence:
 ## Now Platform Administration
 
 ### Table Structure for GRC
+
+Verify table and role names in the instance dictionary before scripting against them; they vary by application version.
 
 ```
 Key tables (for customization and reporting):
@@ -478,20 +477,20 @@ Performance Analytics (add-on):
 **Heat map not reflecting current risk scores:**
 1. Verify risk scores are calculated (Business Rules should auto-calculate on save)
 2. Trigger recalculation: Risk → [risk record] → recalculate score
-3. Clear cache if display issue: sys_cache.do in browser
+3. For a display-only issue, hard-refresh the browser; do not flush the instance cache on production
 4. Check if likelihood/impact fields are populated on all risk records
 
 ## Official Vendor Sources
 Cite and fetch only these domains for ServiceNow GRC / IRM; anything else needs owner vetting (never the `servicenow.com/community` forum).
 - Vendor: ServiceNow
-- Domains: `servicenow.com`, `www.servicenow.com`
+- Domains: `servicenow.com`, `www.servicenow.com`, `downloads.docs.servicenow.com`
 - Key pages: https://www.servicenow.com/content/dam/servicenow-assets/public/en-us/doc-type/resource-center/white-paper/wp-data-encryption-with-servicenow.pdf
 
 ## Post-Quantum Cryptography (PQC)
 
 As of 2026-12, no PQC-specific ServiceNow GRC feature or instance PQ TLS statement exists in vendor documentation (Data Encryption white paper, 2026-06; re-checked 2026-12-05). PQC for the instance itself is decided by ServiceNow's hosted TLS edge (TLS 1.2 minimum; 1.3 on Support request); for MID Server it is decided by the bundled Java runtime (hybrid TLS is on by default in JDK 27+ and 25.0.5+ (JEP 527)), and for on-prem targets by their own TLS stacks.
 
-- Always load NIST IR 8547, CNSA 2.0, OMB M-23-02 and PCI DSS 4.0 req. 12.3.3 as authority documents with citations, then link one "cryptographic inventory" control objective and one "PQC migration" policy statement to all of them.
+- Always load NIST IR 8547, CNSA 2.0, OMB M-23-02 and PCI DSS 4.0.1 req. 12.3.3 as authority documents with citations, then link one "cryptographic inventory" control objective and one "PQC migration" policy statement to all of them.
 - Always hold the crypto inventory in the CMDB (custom CI attributes or a related table: algorithm, key size, protocol, owning service, data retention), populated by Discovery or a scanner import, so control scope and indicators derive from it.
 - Always create a risk statement for harvest-now-decrypt-later exposure and drive remediation through tasks against CIs, ordered by data retention.
 - Always ask ServiceNow (via your account team or its trust portal) for its PQC roadmap for instance endpoints and record it as vendor-risk evidence; never assume it.

@@ -39,12 +39,14 @@ Released February 2024. Applies to all organizations, not just critical infrastr
 - CIS 9: Email and Web Browser Protections
 - CIS 10: Malware Defenses
 - CIS 11: Data Recovery
-- CIS 13: Network Monitoring and Defense
+- CIS 12: Network Infrastructure Management
 - CIS 14: Security Awareness and Skills Training
+- CIS 15: Service Provider Management
+- CIS 17: Incident Response Management
 
-**IG2 (adds 74 safeguards):** Controls 12, 15, 16 added; deeper implementation of IG1 controls.
+**IG2 (adds 74 safeguards):** Brings in controls 13 (Network Monitoring and Defense), 16 (Application Software Security), and 18 (Penetration Testing), plus deeper implementation of the IG1 controls.
 
-**IG3 (adds 23 safeguards):** Controls 17, 18 added; full implementation depth.
+**IG3 (adds 23 safeguards):** Full implementation depth across all 18 controls.
 
 ### ISO 27001:2022
 
@@ -69,7 +71,9 @@ Security (Common Criteria) is always in scope. Other criteria are optional based
 
 ## MITRE ATT&CK
 
-### Enterprise Matrix (key techniques per tactic)
+### Enterprise Matrix v20 (key techniques per tactic, as of December 2026)
+
+ATT&CK v20 split Defense Evasion into Stealth (keeps TA0005) and Defense Impairment (TA0112). T1562 is revoked; its tool-tampering technique is now T1685.
 
 | Tactic | ID | Common Techniques |
 |---|---|---|
@@ -79,7 +83,8 @@ Security (Common Criteria) is always in scope. Other criteria are optional based
 | Execution | TA0002 | Command/scripting interpreter (T1059), scheduled task (T1053), user execution (T1204) |
 | Persistence | TA0003 | Account manipulation (T1098), boot/logon autostart (T1547), scheduled task (T1053) |
 | Privilege Escalation | TA0004 | Abuse elevation control (T1548), access token manipulation (T1134), exploitation (T1068) |
-| Defense Evasion | TA0005 | Impair defenses (T1562), masquerading (T1036), obfuscation (T1027), indicator removal (T1070) |
+| Stealth | TA0005 | Masquerading (T1036), obfuscation (T1027), indicator removal (T1070) |
+| Defense Impairment | TA0112 | Disable or modify tools (T1685), clear Windows event logs (T1685.005) |
 | Credential Access | TA0006 | Brute force (T1110), OS credential dumping (T1003), steal/forge Kerberos tickets (T1558) |
 | Discovery | TA0007 | Account discovery (T1087), network scanning (T1046), permission groups (T1069) |
 | Lateral Movement | TA0008 | Remote services (T1021), pass the hash (T1550.002), exploitation of remote services (T1210) |
@@ -134,13 +139,13 @@ Defensive countermeasure knowledge graph that maps to ATT&CK:
 
 ### TLS
 
-Current standard: **TLS 1.3** (RFC 8446, August 2018)
+Current standard: **TLS 1.3** (RFC 9846, July 2026, which obsoletes RFC 8446)
 
 TLS 1.3 improvements over 1.2:
-- Removed insecure algorithms (RC4, 3DES, SHA-1, static RSA, DHE)
+- Removed insecure algorithms (RC4, 3DES, SHA-1 cipher suites, static RSA and static DH); all public-key exchange is ephemeral (EC)DHE or hybrid ML-KEM
 - 1-RTT handshake (0-RTT optional with replay risk)
 - Only AEAD cipher suites (AES-GCM, ChaCha20-Poly1305)
-- Encrypted SNI extension (ECH) emerging
+- Encrypted Client Hello (RFC 9849) hides the server name where client and server both support it
 
 **Minimum acceptable:** TLS 1.2 with strong cipher suites. TLS 1.0 and 1.1 are deprecated (RFC 8996).
 
@@ -236,7 +241,11 @@ Automation through Identity Governance and Administration (IGA) tools reduces or
 
 ## Incident Response
 
-### NIST SP 800-61 Rev 2 Phases
+### NIST SP 800-61 Rev 3
+
+Rev 3 (April 2025) replaced Rev 2, which NIST has withdrawn. Rev 3 is a CSF 2.0 community profile: it places preparation in Govern, Identify and Protect, and incident handling in Detect, Respond and Recover. Source: https://csrc.nist.gov/pubs/sp/800/61/r3/final
+
+The classic four-phase lifecycle from Rev 2 remains a useful way to structure a playbook:
 
 1. **Preparation** -- IR plan, team, tools, communication templates, playbooks
 2. **Detection & Analysis** -- SIEM alerts, EDR detections, indicator analysis, severity classification

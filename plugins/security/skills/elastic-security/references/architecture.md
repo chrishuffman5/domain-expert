@@ -9,8 +9,8 @@
 | **Master-eligible** | Cluster coordination | Manages cluster state, index creation, shard allocation |
 | **Data (hot)** | Active indexing and search | SSD storage, high CPU for recent data |
 | **Data (warm)** | Less-frequent search | Larger, slower storage for aging data |
-| **Data (cold)** | Infrequent search | Cheapest storage, searchable snapshots |
-| **Data (frozen)** | Rarely accessed | Fully mounted searchable snapshots from object storage |
+| **Data (cold)** | Infrequent search | Fully mounted searchable snapshots (no replicas) |
+| **Data (frozen)** | Rarely accessed | Partially mounted searchable snapshots backed by object storage |
 | **Ingest** | Pipeline processing | Runs ingest pipelines (parsing, enrichment, GeoIP) |
 | **Coordinating** | Query routing | Distributes search requests, merges results |
 | **ML** | Machine learning | Dedicated resources for anomaly detection jobs |
@@ -85,7 +85,7 @@ ILM automates index transitions through tiers:
         "actions": {
           "shrink": {"number_of_shards": 1},
           "forcemerge": {"max_num_segments": 1},
-          "allocate": {"require": {"data": "warm"}}
+          "set_priority": {"priority": 50}
         }
       },
       "cold": {
@@ -112,10 +112,10 @@ ILM automates index transitions through tiers:
 ### Shard Strategy
 
 **Sizing guidelines:**
-- Target 25-50 GB per shard (hot tier)
-- Avoid shards smaller than 1 GB (overhead) or larger than 65 GB (recovery time)
+- Aim for 10-50 GB per shard and under 200 million documents
 - Number of shards per index = expected daily size / target shard size
-- Total cluster shards: aim for < 20 shards per GB of heap memory
+- Master-eligible nodes: keep fewer than 3000 indices per GB of heap
+- Default hard limits: 1000 non-frozen shards per data node, 3000 per frozen node
 
 **Shard allocation awareness:**
 ```yaml
@@ -129,7 +129,7 @@ cluster.routing.allocation.awareness.force.zone.values: zone1,zone2
 
 ### Fleet Server
 
-Fleet Server runs as an Elastic Agent integration:
+Fleet Server is an Elastic Agent running in Fleet Server mode:
 
 ```
 Kibana (Fleet UI)
@@ -139,18 +139,17 @@ Fleet Server (API endpoint for agents)
     |
     ├── Agent enrollment
     ├── Policy distribution
-    ├── Agent check-in (default: 30 seconds)
+    ├── Agent check-in (long poll, default 5 minutes)
     ├── Action dispatching (response actions)
     └── Status reporting
     |
     v
-Elastic Agents (10,000+ per Fleet Server)
+Elastic Agents
 ```
 
 **Scaling Fleet Server:**
-- Single Fleet Server: up to ~10,000 agents
+- Size from Elastic's scalability table (for example 10,000 agents: 4 GiB Fleet Server memory, 32 GiB hot tier on Elastic Cloud)
 - Fleet Server cluster: multiple Fleet Servers behind a load balancer
-- Fleet Server on Elasticsearch: co-locate for small deployments
 - Dedicated Fleet Server: separate hosts for large deployments
 
 ### Elastic Agent Integrations
@@ -163,7 +162,7 @@ Integrations are modular data collection packages:
 | **Operating System** | System, Windows, Linux | Auth logs, system metrics, syslog |
 | **Network** | Palo Alto, Fortinet, Cisco, Suricata | Firewall logs, IDS/IPS alerts |
 | **Cloud** | AWS, Azure, GCP | CloudTrail, Activity logs, Audit logs |
-| **Identity** | Okta, Azure AD, Google Workspace | Authentication, admin activity |
+| **Identity** | Okta, Microsoft Entra ID, Google Workspace | Authentication, admin activity |
 | **Custom** | Custom logs, CEF, Syslog | Any structured/unstructured data |
 
 ### Ingest Pipelines

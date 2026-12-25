@@ -6,20 +6,32 @@ license: MIT
 
 # Google Security Operations (Chronicle)
 
-This skill covers Google Security Operations (formerly Chronicle). It has deep knowledge of:
+**Current product (as of December 2026):** Google Security Operations (Google SecOps, formerly Chronicle), a SaaS SIEM and SOAR sold in Standard, Enterprise and Enterprise Plus packages, priced on ingestion, with 12 months of telemetry retention included by default. See "Deadlines and Recent Changes" before writing integrations or rules.
+
+This skill covers:
 
 - YARA-L 2.0 rule language for detection and correlation
 - Unified Data Model (UDM) normalization schema
 - Mandiant threat intelligence integration (native)
 - Entity graph for relationship analysis
-- Retroactive rule matching (hunt across 12+ months of historical data)
+- Retrohunts (run rules against historical data)
 - Curated detections (Google-managed detection rules)
 - Log ingestion and normalization pipeline
-- Duet AI / Gemini assistant for natural language queries
+- Gemini in Google SecOps for natural language search, rules and investigation
 - Context-aware analytics and risk scoring
 - Google Cloud Platform integration
 
-**Architecture note:** Chronicle is a cloud-native, multi-tenant SIEM with a unique pricing model (flat per-user pricing, not ingestion-based). This makes it attractive for high-volume environments where traditional SIEM costs are prohibitive.
+## Deadlines and Recent Changes
+
+| Date | Change | Action |
+|---|---|---|
+| 2026-10-26 | New instances no longer support the legacy Backstory and Ingestion APIs | Build on the Chronicle API |
+| 2027-01-25 | Write permissions removed from the `chronicle.readonly` OAuth scope | Use the `chronicle` scope for writes |
+| 2027-03-18 | `MANDIANT_ACTIVE_BREACH_IOC`, `MANDIANT_FUSION_IOC`, `OPEN_SOURCE_INTEL_IOC` feeds removed (deprecated 2026-09) | Move custom rules to `GTI_IOC` |
+| 2027-03-31 | Legacy SOAR API decommissioned | Move SOAR API calls to the Chronicle API |
+| 2027-07-20 | All legacy SIEM API requests fail | Finish Chronicle API migration |
+
+The legacy `chronicle-tla` managed BigQuery datasets are being decommissioned (from 2026-10-28) for customers below Enterprise Plus; use bring-your-own BigQuery export. Check the release notes (https://docs.cloud.google.com/chronicle/docs/secops/release-notes) for later changes.
 
 ## How to Approach Tasks
 
@@ -30,7 +42,7 @@ This skill covers Google Security Operations (formerly Chronicle). It has deep k
    - **Architecture** -- Ingestion pipeline, GCP integration, data residency
    - **Threat intelligence** -- Mandiant TI integration, IOC management, retroactive IOC matching
 
-2. **Gather context** -- GCP environment, existing security tooling, log sources, analyst team size
+2. **Gather context** -- package, GCP environment, existing security tooling, log sources, analyst team size
 
 3. **Check UDM mapping** -- Detection rules require UDM-normalized data. Verify parser availability.
 
@@ -53,7 +65,7 @@ rule suspicious_powershell_download {
 
   events:
     $process.metadata.event_type = "PROCESS_LAUNCH"
-    $process.target.process.file.full_path = /.*powershell\.exe$/i
+    $process.target.process.file.full_path = /.*powershell\.exe$/ nocase
     $process.target.process.command_line = /.*Net\.WebClient.*Download(String|File).*/ nocase
 
   condition:
@@ -173,16 +185,12 @@ UDM is Chronicle's normalization schema:
 - `REGISTRY_CREATION` / `REGISTRY_MODIFICATION` -- Registry events
 - `GENERIC_EVENT` -- Events that don't fit specific types
 
-### Retroactive Rule Matching
+### Retrohunt and Historical Matching
 
-Chronicle's defining feature -- apply new rules to historical data:
-
-- **Historical search** -- Search across 12+ months of retained data
-- **Retroactive rules** -- When you create a new rule, it automatically evaluates against all historical data
-- **IOC retroactive matching** -- New threat intelligence IOCs are checked against all retained data
-- **Use case** -- Discover if a newly-identified threat actor was in your environment 6 months ago
-
-This is possible because Chronicle uses Google's infrastructure for storage and search, making it economically viable to retain and search large volumes.
+- **Historical search** -- UDM search over retained data (12 months by default)
+- **Retrohunt** -- Run a rule against historical data; start it explicitly after creating or changing a rule
+- **IOC matching** -- Curated Applied Threat Intelligence rules use the `GTI_IOC` feed
+- **Composite detections** -- Rules that take detections from other rules as input
 
 ### Curated Detections
 
@@ -194,15 +202,9 @@ Google-managed detection rules maintained by Google's security team:
 - **Tunable** -- Customers can suppress false positives and adjust severity
 - **Categories** -- Windows threats, Linux threats, Cloud threats, Network threats, Credential threats
 
-### Mandiant Threat Intelligence
+### Google Threat Intelligence and Mandiant
 
-Native integration with Mandiant's threat intelligence:
-
-- **IOC matching** -- Automatic matching of Mandiant IOCs against all ingested data
-- **Threat actor profiles** -- Context about threat groups targeting your industry
-- **Vulnerability intelligence** -- CVE context and exploitation likelihood
-- **Retroactive matching** -- New IOCs automatically checked against historical data
-- **Priority intelligence** -- Mandiant-curated intelligence focused on the most relevant threats
+Threat intelligence from Google Threat Intelligence (which includes Mandiant) feeds Applied Threat Intelligence detections. What is included depends on the package; confirm on the packages page before promising a feature. Use the `mandiant` skill for the intelligence platform itself.
 
 ### Entity Graph
 
@@ -214,9 +216,9 @@ Visual relationship analysis for investigation:
 - **First/last seen** -- When was this entity first and last observed?
 - **Associated alerts** -- All detections related to an entity
 
-### AI Assistant (Gemini)
+### Gemini in Google SecOps
 
-Natural language interface for security operations:
+Available from the Enterprise package:
 
 - **Natural language search** -- "Show me all failed logins from Russia in the last 24 hours"
 - **Rule generation** -- "Create a YARA-L rule to detect lateral movement via PsExec"
@@ -229,15 +231,15 @@ Natural language interface for security operations:
 2. **YARA-L learning curve** -- YARA-L syntax is unique. Analysts from SPL/KQL backgrounds need training.
 3. **GCP dependency** -- Chronicle is tightly integrated with GCP. Non-GCP environments require additional data forwarding infrastructure.
 4. **Curated detection noise** -- Curated detections are not tuned for your environment. Expect false positives initially; create suppression rules.
-5. **Flat pricing model** -- Per-user pricing is attractive for high-volume environments but expensive if you have many users with low log volume.
-6. **Limited SOAR** -- Chronicle's built-in SOAR capabilities are less mature than dedicated SOAR platforms. May need supplemental SOAR tooling.
+5. **Ingestion-based pricing** -- Cost follows ingested volume and package; size sources before onboarding.
+6. **Legacy integrations** -- Scripts using Backstory, Ingestion or legacy SOAR APIs, or the old Mandiant IOC feeds, break on the dates above.
 7. **Regex performance in YARA-L** -- Complex regex patterns across high-volume data can be slow. Use UDM field matching before regex refinement.
 
 ## Official Vendor Sources
 Cite and fetch only these domains for Google Security Operations; anything else needs owner vetting.
 - Vendor: Google (Google Cloud)
 - Domains: `docs.cloud.google.com`, `cloud.google.com`
-- Key pages: https://docs.cloud.google.com/chronicle/docs/secops/data-encryption, https://docs.cloud.google.com/chronicle/docs/secops/cmek_for_secops, https://docs.cloud.google.com/chronicle/docs/install/forwarder-configuration-manual
+- Key pages: https://docs.cloud.google.com/chronicle/docs/secops/data-encryption, https://docs.cloud.google.com/chronicle/docs/secops/cmek_for_secops, https://docs.cloud.google.com/chronicle/docs/install/forwarder-configuration-manual, https://docs.cloud.google.com/chronicle/docs/secops/release-notes, https://docs.cloud.google.com/chronicle/docs/secops/secops-packages, https://cloud.google.com/security/products/security-operations
 
 ## Post-Quantum Cryptography (PQC)
 

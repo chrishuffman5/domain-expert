@@ -30,24 +30,24 @@ Runmodes define how Suricata's internal thread pools are configured:
 
 | Runmode | Description | Use When |
 |---|---|---|
-| `autofp` | Auto-detect, flow-pinning | Default for most deployments |
+| `autofp` | Capture threads pass flow-pinned packets to worker threads | Default; useful for PCAP and NFQ |
 | `workers` | Single thread per CPU, combined packet processing | Best performance for AF_PACKET |
-| `single` | Single thread for all processing | Development/testing only |
+| `single` | Workers mode with a single thread | Development/testing only |
 
-Configure in `suricata.yaml`:
+Configure in `suricata.yaml` (8.0 uses a mapping for `cpu-affinity`; the older list form is still accepted):
 ```yaml
 threading:
   set-cpu-affinity: yes
   cpu-affinity:
-    - management-cpu-set:
-        cpu: [ 0 ]
-    - receive-cpu-set:
-        cpu: [ 0 ]
-    - worker-cpu-set:
-        cpu: [ "all" ]
-        mode: "exclusive"
-        prio:
-          default: "high"
+    management-cpu-set:
+      cpu: [ 0 ]
+    receive-cpu-set:
+      cpu: [ 0 ]
+    worker-cpu-set:
+      cpu: [ "all" ]
+      mode: "exclusive"
+      prio:
+        default: "high"
 ```
 
 ## Capture Layer
@@ -64,11 +64,10 @@ af-packet:
     cluster-id: 99
     cluster-type: cluster_flow    # Hash-based flow distribution
     defrag: yes
-    use-mmap: yes          # Memory-mapped ring buffer
     mmap-locked: yes       # Lock buffer in RAM (prevent swap)
-    tpacket-v3: yes        # Use TPACKET_V3 (batch processing, better performance)
+    tpacket-v3: yes        # Default in 8.0 for IDS; leave off in IPS/TAP mode (latency)
     ring-size: 200000      # Number of slots in ring buffer
-    block-size: 32768      # Block size in bytes
+    block-size: 131072     # TPACKET_V3 block size (8.0 default is 128k)
     buffer-size: 134217728 # Ring buffer size (128MB per thread)
     checksum-checks: no    # Skip checksum validation (TAP copies may have invalid checksums)
 ```
@@ -100,15 +99,14 @@ DPDK (Data Plane Development Kit) bypasses the kernel entirely. Suricata 7.0+ ha
 dpdk:
   eal-params:
     proc-type: primary
-
-dpdk-interfaces:
-  - interface: 0000:03:00.0    # PCI address of DPDK-bound NIC
-    threads: 8
-    promisc: yes
-    multicast: yes
-    checksum-checks: no
-    copy-mode: none            # Set to "ips" for inline mode
-    copy-iface: 0000:03:00.1   # Paired interface for inline
+  interfaces:
+    - interface: 0000:03:00.0    # PCI address of DPDK-bound NIC
+      threads: 8
+      promisc: true
+      multicast: true
+      checksum-checks: false
+      copy-mode: none            # Set to "ips" for inline mode
+      copy-iface: 0000:03:00.1   # Paired interface for inline
 ```
 
 **Hugepages setup (required for DPDK):**
@@ -119,7 +117,7 @@ echo "vm.nr_hugepages = 1024" >> /etc/sysctl.conf
 
 ### PF_RING (Alternative High-Performance Capture)
 
-PF_RING ZC (Zero Copy) provides similar performance to DPDK using kernel module approach. Less common in new deployments now that DPDK is supported natively.
+PF_RING ZC (Zero Copy) provides similar performance to DPDK using kernel module approach. Since 8.0 PF_RING support is a capture plugin that must be built and loaded separately.
 
 ```yaml
 pfring:
@@ -184,11 +182,11 @@ suricata --list-app-layer-protos
 - `tls.cert_serial`
 - `ja3.hash`, `ja3.string` -- Client fingerprint
 - `ja3s.hash`, `ja3s.string` -- Server fingerprint
-- `ja4.hash` -- JA4 fingerprint (8.0+)
+- `ja4.hash` -- JA4 fingerprint
 
 *DNS:*
 - `dns.query` -- Query name
-- `dns.answer` -- Response records
+- `dns.answers.rrname` -- Answer record names (8.0+)
 
 *SMB:*
 - `smb.named_pipe`
@@ -348,18 +346,18 @@ http.memuse                -- HTTP parser memory usage
 suricatasc -c dump-counters | python3 -m json.tool
 
 # Live stats stream
-suricatasc -c iface-stat eth0
+suricatasc -c "iface-stat eth0"
 ```
 
-## Suricata 8.0 Features
+## Suricata 8.0 Changes
 
-Notable additions in Suricata 8.0:
+- DNS EVE logging version 3: queries are logged in a `queries` array and the record types are `request`/`response`.
+- New parsers/loggers: LDAP, SDP, ARP (logger off by default), DNS over HTTP/2 (`doh2`); SIP inspection over TCP.
+- Lua rules run in a sandbox and are enabled by default.
+- libhtp replaced by a Rust implementation; `suricatasc` and `suricatactl` rewritten in Rust.
+- PF_RING and Napatech moved to plugins.
+- AF_PACKET defaults: TPACKET_V3 for non-inline modes, 128k block size, defrag off for inline `cluster_flow`.
+- DPDK settings such as descriptors and mempool size accept `auto`.
+- `from_base64` transform (preferred over `base64_decode`).
 
-- **JA4 fingerprinting** -- Improved TLS client fingerprinting replacing JA3 in many use cases
-- **DPDK improvements** -- Stable DPDK support, including DPDK inline IPS mode
-- **DHCP parser improvements** -- Better DHCP logging in EVE
-- **HTTP/2 full support** -- Complete HTTP/2 application layer inspection
-- **DNS over HTTPS detection** -- Detection of DoH traffic patterns
-- **Rust-based parsers** -- Several parsers rewritten in Rust for memory safety
-- **Improved anomaly detection** -- Enhanced protocol anomaly logging
-- **Performance improvements** -- Reduced CPU usage for high-throughput deployments
+Source: https://docs.suricata.io/en/latest/upgrade.html

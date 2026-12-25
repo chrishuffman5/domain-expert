@@ -6,14 +6,16 @@ license: MIT
 
 # Akamai App & API Protector
 
-This skill covers Akamai App & API Protector (formerly Kona Site Defender), Akamai's Web Application and API Protection (WAAP) platform. It covers WAF policies, the Adaptive Security Engine, DDoS protection, Bot Manager, API Security, and Akamai's edge network security capabilities.
+This skill covers Akamai App & API Protector (successor to Kona Site Defender), Akamai's Web Application and API Protection (WAAP) platform. It covers WAF policies, the Adaptive Security Engine, DDoS protection, Bot Manager, API Security, and Akamai's edge network security capabilities.
+
+**Product state (as of December 2026):** App & API Protector is the current WAAP product; it is SaaS, so there is no version to pick. A Hybrid deployment option runs protections on a self-hosted reverse proxy VM (generally available February 2026), with its own feature set and release notes. Current configuration features include Behavioral DDoS protection profiles, rapid rules, WAF AI rules, malware protection, URL protection policies and penalty box. The Akamai Terraform provider is 12.1.0.
 
 ## How to Approach Tasks
 
 1. **Identify the product generation:**
-   - **App & API Protector** -- Current product (2022+), unified WAAP
-   - **Kona Site Defender** -- Legacy product (still in use, predecessor to App & API Protector)
-   - **Web Application Protector** -- Entry-level tier (simpler configuration)
+   - **App & API Protector** -- Current product, unified WAAP
+   - **Kona Site Defender** -- Predecessor; confirm the customer's contract before assuming features
+   - **Web Application Protector** -- Older entry tier; its Terraform hostname resources are deprecated in favor of the `akamai_appsec_aap_*` ones
 2. **Identify the concern:**
    - **WAF rules** -- Attack groups, rule tuning, false positive management
    - **Bot management** -- Bot Manager Premier, bot categories, challenges
@@ -23,7 +25,7 @@ This skill covers Akamai App & API Protector (formerly Kona Site Defender), Akam
 
 ## Akamai Platform Architecture
 
-Akamai operates the world's largest CDN network (~240,000 servers in 130+ countries). App & API Protector runs at the edge — all customer traffic passes through Akamai's edge nodes before reaching origin:
+App & API Protector runs on Akamai's globally distributed edge — all customer traffic passes through Akamai's edge nodes before reaching origin:
 
 ```
 Internet → Akamai Edge Network → Origin Server
@@ -38,7 +40,7 @@ Internet → Akamai Edge Network → Origin Server
     └────────────────────────────┘
 ```
 
-**Configuration delivery:** Configurations are pushed to Akamai edge nodes via the Akamai Property Manager (delivered through "activations"). Changes take minutes to propagate globally.
+**Configuration delivery:** security configurations are versioned and activated to the staging or production network, separately from Property Manager property activations.
 
 ---
 
@@ -83,31 +85,31 @@ Akamai groups rules into attack groups by vulnerability category:
 | Web Shells | Web shell uploads |
 | Shellshock | Shellshock exploitation |
 
-### Policy Modes
+### WAF Modes
 
-**ASE Auto (Adaptive Security Engine Auto):**
-- ASE analyzes traffic patterns and automatically adjusts rule sensitivity
-- Reduces false positives by learning what is normal for your application
-- Recommended for most deployments
+Each security policy has one upgrade mode:
 
-**Structured Rule Sets:**
-- Manual rule management
-- More control, but requires tuning effort
-- Better when you need deterministic behavior
+| Mode | Meaning |
+|---|---|
+| `ASE_AUTO` | Adaptive Security Engine; rules updated automatically |
+| `ASE_MANUAL` | Adaptive Security Engine; you apply rule updates |
+| `AAG` | Automated Attack Groups |
+| `KRS` | Kona Rule Sets, managed rule by rule |
 
-### Alert vs. Block Mode
+Use evaluation mode to test new rule versions before applying them.
 
-Per rule / per attack group:
-- **Alert:** Log the event, allow the request
-- **Deny (Block):** Return 403, deny the request
+### Rule and Group Actions
+
+Per rule or attack group: `alert` (log, allow), `deny`, a custom deny, or `none` (off).
 
 **Deployment approach:**
-1. Set all attack groups to Alert mode
-2. Deploy to production
-3. Review Security Center → attack event logs
-4. Identify false positives by attack group
-5. Tune specific rules within problematic groups
-6. Switch to Deny mode group by group after validating
+1. Set attack groups to alert
+2. Activate to staging, then production
+3. Review attack events
+4. Add conditions and exceptions for false positives
+5. Move group by group to deny
+
+---
 
 ---
 
@@ -115,32 +117,19 @@ Per rule / per attack group:
 
 The Adaptive Security Engine continuously analyzes traffic to reduce false positives automatically.
 
-### How ASE Works
+### How to Use It
 
-1. **Traffic analysis:** ASE builds a model of normal request patterns for your application
-   - Which endpoints exist
-   - What request patterns (parameters, sizes, encodings) are normal
-   - What attack group triggers are legitimately used by your app
+The Adaptive Security Engine adapts protections to the application's traffic and produces tuning recommendations to reduce false positives.
 
-2. **Tuning recommendations:** ASE surfaces recommendations to:
-   - Increase sensitivity (rules that catch attacks but aren't generating false positives)
-   - Decrease sensitivity (rules generating false positives for your specific app)
+- In `ASE_AUTO`, rule updates apply automatically; still review events after updates.
+- In `ASE_MANUAL`, review and apply updates yourself; use this where change control is required.
+- Review each tuning recommendation against the events behind it before accepting; accepting all at once can open gaps.
 
-3. **Auto-update:** In ASE Auto mode, recommendations are automatically applied
+### Behavioral DDoS and Rapid Rules
 
-4. **Manual review:** In ASE Manual mode, you review and approve recommendations
-
-### ASE Tuning Recommendations
-
-In Akamai Control Center → Security → App & API Protector → Your Config → Tuning:
-
-Recommendations are shown per attack group and per rule:
-- "Increase sensitivity: SQL Injection group is not triggering false positives"
-- "Decrease sensitivity: XSS rule 3000001 generated 450 false positive events in 24h"
-
-**Accepting tuning recommendations:**
-- Accept individually: precise control
-- Accept all: faster, but review before production
+- **Behavioral DDoS Engine:** protection profiles in the security configuration, with an action per security policy.
+- **Rapid rules:** rules for emerging threats with a default action per policy, per-rule overrides and, for some, an expiry date.
+- **Penalty box:** penalizes clients that triggered a deny for a period.
 
 ---
 
@@ -150,29 +139,16 @@ Akamai maintains a real-time IP reputation database built from global traffic an
 
 ### Reputation Categories
 
-| Category | Description |
+| Context | Targets |
 |---|---|
-| Web attacks | IPs that actively attack websites |
-| DOS attacks | IPs involved in denial of service attacks |
-| Scanning tools | IPs running vulnerability scanners |
-| Content scrapers | IPs scraping content |
-| Web spam | IPs sending spam via web forms |
-| Web crawlers | Aggressive crawlers |
-| Known anonymizers | Tor, VPNs, proxies |
+| `WEBATCK` | Web attackers |
+| `DOSATCK` | DoS attackers |
+| `SCANTL` | Scanning tools |
+| `WEBSCRP` | Web scrapers |
 
-### Reputation Policy Configuration
+A reputation profile has a context and a score threshold; each security policy assigns an action (alert, deny, none) to the profile.
 
-```
-Security Policy → Reputation Controls
-  → Web attacks: Deny (score ≥ 5)
-  → Scanning tools: Deny (score ≥ 5)
-  → DOS attacks: Alert (score ≥ 5)
-  → Known anonymizers: Alert (score ≥ 5)
-```
-
-Reputation scores: 0 (clean) to 10 (high confidence malicious).
-
-**Tuning:** Threshold "score ≥ 5" means any IP with that reputation category scores 5+ gets the configured action. Higher threshold = fewer blocks, lower false positive rate.
+**Tuning:** a higher threshold matches fewer clients and gives fewer false positives. Start in alert. Use IP/Geo firewall and network lists for explicit allow and block decisions.
 
 ---
 
@@ -209,7 +185,7 @@ Akamai's enterprise bot management solution:
 **Cognitive challenges:**
 - JavaScript challenges (invisible to users, stops simple bots)
 - Device fingerprint challenges
-- CAPTCHA (traditional reCAPTCHA/hCaptcha)
+- Interactive challenges
 
 ### Bot Scoring
 
@@ -228,27 +204,24 @@ Bot score 0-49   → Allow (likely human)
 
 ## Rate Controls
 
-### Network-Layer Rate Controls
+### Rate Policies
 
-**Request-rate threshold:** Max requests per time window per client IP:
+**Request-rate threshold** per client, applied through rate policies (define thresholds, match criteria and an action per security policy):
 ```
 Path: /api/v1/login
 Method: POST
-Threshold: 10 requests per 60 seconds
 Action: Deny
 ```
 
-**Slow POST detection:** Detects attacks that send HTTP bodies extremely slowly to exhaust connections.
+**Slow POST protection:** detects request bodies sent extremely slowly to exhaust connections.
 
-### Bot-Aware Rate Limiting
-
-Separate thresholds for bots vs. humans:
-- Human users: 100 requests/minute allowed
-- Bot traffic: 10 requests/minute before challenge
+For endpoint-specific protection under load, also evaluate URL protection policies.
 
 ---
 
-## API Security
+## API Protection
+
+"Akamai API Security" is also a separate Akamai product; confirm which one the customer owns.
 
 ### API Definition Enforcement
 
@@ -263,7 +236,7 @@ Import OpenAPI (Swagger) specifications to enforce API contracts at the edge:
 
 ### JWT Validation
 
-Validate JWTs at the edge:
+Confirm availability and option names in the current docs before relying on this outline:
 ```
 API Security → JWT Validation
   → JWKS URL: https://auth.example.com/.well-known/jwks.json
@@ -313,23 +286,16 @@ Akamai integrates with:
 
 ---
 
-## Property Manager Integration
-
-WAF configuration is part of Akamai Property Manager rules:
+## Configuration and Activation
 
 ```
-Property Manager Rule
-└── Criteria: match type (hostname, path, user-agent)
-    └── Behavior: Application Security
-        ├── Security Configuration: MyConfig
-        └── Security Policy: ProductionPolicy
+Security configuration (versioned)
+  ├── Selected hostnames
+  ├── Match targets  → security policy
+  └── Activation     → STAGING or PRODUCTION
 ```
 
-**Activation:** Changes require "activation" to push to Akamai's edge network. Test in staging network first, then activate to production.
-
-**Networks:**
-- **Staging network:** `*.akamai-staging.net` — test configurations without affecting production
-- **Production network:** Live traffic
+Activate to staging first, test, then activate the same version to production. For infrastructure as code use the `akamai_appsec_*` and `akamai_botman_*` Terraform resources (`akamai_appsec_activations` for activation). The property must still deliver the hostname through Akamai.
 
 ---
 
@@ -337,18 +303,18 @@ Property Manager Rule
 
 **High false positive rate after initial deployment:**
 - Use Alert mode universally first — do not start with Deny
-- Review Tuning tab in Security Center for ASE recommendations
+- Review the ASE tuning recommendations
 - Focus on highest-volume false positive attack groups first
 - Check Match Targets — ensure security policy applies to correct hostnames/paths
 
 **API returning false positives for JSON bodies:**
 - Verify attack group sensitivity — JSON often contains patterns that trigger XSS/SQLi rules
 - Use Adaptive Security Engine to learn what your API's normal request patterns look like
-- Consider a separate security policy for API endpoints with lower paranoia level
+- Consider a separate security policy and match target for API endpoints with targeted exceptions
 
 **Reputation blocks affecting partner IPs:**
 - Add partner IP ranges to allowlist (network list) with "Allow" action before reputation evaluation
-- Use Security Policy → IP/Geo Firewall → Add to allowlist
+- Use a network list referenced by the security policy's IP/Geo firewall
 
 **Bot Manager blocking legitimate automation:**
 - Identify bot category in Security Center events
@@ -358,8 +324,8 @@ Property Manager Rule
 ## Official Vendor Sources
 Cite and fetch only these domains for Akamai; anything else needs owner vetting.
 - Vendor: Akamai Technologies
-- Domains: `techdocs.akamai.com`, `akamai.com`
-- Key pages: https://techdocs.akamai.com/property-mgr/docs/pqc-client-to-edge , https://techdocs.akamai.com/property-mgr/docs/pqc-origin , https://techdocs.akamai.com/cps/docs/view-edit-network-deploy-settings , https://techdocs.akamai.com/property-mgr/docs/akamai-managed-tls-profile
+- Domains: `techdocs.akamai.com`, `akamai.com`, `github.com/akamai`
+- Key pages: https://techdocs.akamai.com/cloud-security/changelog , https://github.com/akamai/terraform-provider-akamai/blob/master/CHANGELOG.md , https://techdocs.akamai.com/property-mgr/docs/pqc-client-to-edge , https://techdocs.akamai.com/property-mgr/docs/pqc-origin , https://techdocs.akamai.com/cps/docs/view-edit-network-deploy-settings , https://techdocs.akamai.com/property-mgr/docs/akamai-managed-tls-profile
 
 ## Post-Quantum Cryptography (PQC)
 

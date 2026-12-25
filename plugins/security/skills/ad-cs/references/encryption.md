@@ -28,7 +28,7 @@ AD CS is a signing service more than an encryption service: its crown jewels are
 
 ## Actions
 
-1. Remediate ESC1 to ESC16 first, especially ESC8 (HTTPS + EPA) and ESC11 (`IF_ENFORCEENCRYPTICERTREQUEST`).
+1. Remediate ESC1 to ESC17 first, especially ESC8 (HTTPS + EPA) and ESC11 (`IF_ENFORCEENCRYPTICERTREQUEST`).
 2. Keep CA keys in an HSM (or an offline standalone root); never leave an online root with a software key.
 3. Minimize key archival; treat KRA-protected archives and CA database backups as HNDL-exposed secrets.
 4. Encrypt CA server volumes and backups; restrict CA backup operators to tier 0.

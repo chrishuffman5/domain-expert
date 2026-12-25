@@ -16,9 +16,18 @@ Auth0 is a developer-focused CIAM platform that provides:
 - Organizations for B2B multi-tenancy
 - Connections to identity sources (social, enterprise, database)
 - Attack Protection (brute force, breached password detection, bot detection)
-- Fine-Grained Authorization (FGA) with Okta FGA (based on OpenFGA/Zanzibar)
+- Auth0 FGA (Fine-Grained Authorization, relationship-based)
+- Auth0 for AI Agents (Token Vault, user-delegated access for agents)
 
 **Auth0 vs. Okta:** Auth0 is for customer-facing identity (CIAM). Okta is for workforce identity. They are complementary products under the same company.
+
+**Current state (as of December 2026):** Auth0 is SaaS, so there is no product version to pin. Rules and Hooks reached end-of-life on November 18, 2026; Actions is the extensibility mechanism. Open migrations are listed at https://auth0.com/docs/troubleshoot/product-lifecycle/deprecations-and-migrations; check it before advising on tenant behaviour.
+
+- **Legacy custom DB user import** -- deprecated October 2026, end-of-life January 20, 2027.
+- **10 KB user profile limit** -- end-of-life for larger profiles March 4, 2027.
+- **Third-party applications** -- since October 23, 2026, `POST /api/v2/clients` without `third_party_security_mode` creates third-party apps with `strict` controls on affected tenants.
+- **Connection `enabled_clients` field** -- end-of-life July 13, 2026; use the dedicated connection-clients endpoints.
+- **Weak TLS 1.2 cipher suites** (CBC and static RSA) -- end-of-life June 10, 2026.
 
 ## How to Approach Tasks
 
@@ -59,17 +68,17 @@ company.auth0.com         --> Production (custom domain: auth.company.com)
 
 Auth0's hosted login page:
 
-**New Universal Login (recommended):**
+**Universal Login (recommended):**
 - Rendered by Auth0 (not your application)
-- Customizable via branding settings (logo, colors, fonts)
-- Supports Lock and custom HTML/CSS
+- Customizable via branding settings (logo, colors, fonts) and page templates
+- Advanced Customizations for Universal Login (ACUL) replaces the screens with your own React or JavaScript app while Auth0 drives the authentication flow
 - Automatic feature upgrades (new MFA methods, passkeys)
 - Redirect-based flow (SPA redirects to Auth0 for login)
 
-**Classic Universal Login (legacy):**
-- Fully customizable HTML/JS/CSS hosted on Auth0
+**Classic Login (no longer updated):**
+- Custom HTML/JS/CSS (Lock or SDK) hosted on Auth0
 - Full control but requires manual maintenance
-- No automatic feature upgrades
+- Receives no new features
 
 **Why hosted login over embedded:**
 - Security: credentials never touch your application servers
@@ -129,7 +138,9 @@ Serverless functions that hook into Auth0's authentication and authorization pip
 | **Pre User Registration** | Before user is created | Validate email domain, check deny lists |
 | **Post User Registration** | After user is created | Send welcome email, create downstream accounts |
 | **Post Change Password** | After password change | Notify user, audit log, sync to legacy system |
-| **Send Phone Message** | When SMS/Voice OTP is sent | Custom SMS provider (Twilio, MessageBird) |
+| **Send Phone Message** | When an MFA SMS/voice message is sent with a custom provider | Custom SMS provider |
+| **Password Reset / Post Challenge** | After the first reset challenge, before the password is reset | Extra verification |
+| **Custom Token Exchange** | First step of a custom token exchange request | Validate the subject token |
 
 **Action example (add custom claims to token):**
 ```javascript
@@ -156,8 +167,7 @@ exports.onExecutePostLogin = async (event, api) => {
 
 **Actions vs. Rules vs. Hooks:**
 - **Actions** -- Current, recommended extensibility mechanism. Serverless Node.js functions with clear triggers.
-- **Rules** -- Legacy (deprecated). Migrate to Actions.
-- **Hooks** -- Legacy (deprecated for most triggers). Migrate to Actions.
+- **Rules and Hooks** -- End-of-life November 18, 2026: they stop executing and are removed. Recreate any remaining logic as Actions.
 
 ### Organizations
 
@@ -173,16 +183,14 @@ Multi-tenancy support for B2B SaaS applications:
 const ManagementClient = require('auth0').ManagementClient;
 const management = new ManagementClient({ domain, clientId, clientSecret });
 
-await management.organizations.addMembers(
-  { id: 'org_abc123' },
-  { members: ['auth0|user_id_123'] }
-);
+await management.organizations.members.create('org_abc123', {
+  members: ['auth0|user_id_123']
+});
 
 // Assign roles within an organization
-await management.organizations.addMemberRoles(
-  { id: 'org_abc123', user_id: 'auth0|user_id_123' },
-  { roles: ['rol_admin'] }
-);
+await management.organizations.members.roles.assign('org_abc123', 'auth0|user_id_123', {
+  roles: ['rol_admin']
+});
 ```
 
 ### RBAC
@@ -215,13 +223,13 @@ Auth0's role-based access control:
 | **Suspicious IP Throttling** | Rate limits login from IPs with high failure rates | Throttle after anomalous failure rate |
 | **Adaptive MFA** | Risk-based MFA challenges | Challenge based on impossible travel, new device, new IP |
 
-### Auth0 for AI Agents (Machine-to-Machine)
+### Machine-to-Machine and Auth0 for AI Agents
 
-Auth0 supports machine-to-machine authentication for AI agents and services:
+Auth0 for AI Agents covers user authentication for agents, Token Vault (agents call third-party APIs with tokens Auth0 holds) and FGA for retrieval authorization. Service-to-service building blocks:
 
 - **Client Credentials flow** -- Service-to-service authentication without user context
 - **Token exchange** -- Exchange user tokens for service tokens with reduced scope
-- **Fine-Grained Authorization (FGA)** -- Okta FGA (based on OpenFGA/Google Zanzibar) for relationship-based access control
+- **Fine-Grained Authorization** -- Auth0 FGA for relationship-based access control
 - **Audience and scopes** -- Different access tokens for different APIs
 
 ## Deployment and Operations
@@ -273,12 +281,12 @@ resource "auth0_client" "my_app" {
 
 ## Common Pitfalls
 
-1. **Rules/Hooks instead of Actions** -- Rules and Hooks are deprecated. All new extensibility should use Actions.
+1. **Leftover Rules/Hooks logic** -- Rules and Hooks are past end-of-life. Confirm that every claim, check and side effect they performed now exists in an Action.
 2. **Embedded login** -- Using Lock.js embedded in your SPA instead of redirect to Universal Login. Redirect-based is more secure and feature-rich.
 3. **Storing secrets in Actions code** -- Use `event.secrets` for API keys and credentials, not hardcoded values.
 4. **Not using custom domain in production** -- Third-party cookie restrictions break flows without a custom domain.
 5. **Token storage in localStorage** -- Access tokens in localStorage are vulnerable to XSS. Use in-memory storage or secure cookies.
-6. **Ignoring rate limits** -- Management API rate limit: 50 requests/second. Plan for bulk operations accordingly.
+6. **Ignoring rate limits** -- Management API limits depend on the plan and tenant environment (Enterprise: production 16/second sustained with a burst of 50, non-production 2/second; Free: 2/second), plus per-endpoint limits. Check the rate limit policy before bulk operations.
 7. **Single tenant for all environments** -- Use separate tenants for dev/staging/production. Avoid testing in production.
 
 ## Official Vendor Sources

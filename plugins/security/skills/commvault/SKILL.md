@@ -6,7 +6,14 @@ license: MIT
 
 # Commvault Cloud
 
-This skill covers Commvault Cloud (formerly Commvault Complete) and Metallic.io. It has deep expertise in Commvault's architecture, broad workload coverage, and advanced recovery capabilities including Cloud Rewind and Cleanroom Recovery.
+This skill covers Commvault Cloud, both self-managed and SaaS (Metallic is the earlier SaaS brand): architecture, workload coverage and recovery, including Cloud Rewind and Cleanroom Recovery.
+
+## Releases (as of December 2026)
+
+- **11.44**: the current Long-Term Support release. **11.46**: the current Innovation Release. Prefer LTS for production unless a feature requires the Innovation track.
+- **Commvault Cloud Unity** is the name of Commvault's current platform release announcement; the management interface is Command Center.
+- Commvault has announced an intent to acquire Satori Cyber (data and AI security); confirm status before presenting it as a shipping capability.
+- Check release tracks, support windows and deprecations before advising an upgrade: https://documentation.commvault.com/v11/software/commvault_software_releases_release_types_and_release_tracks.html and https://documentation.commvault.com/v11/software/deprecation_notices.html
 
 ## How to Approach Tasks
 
@@ -20,7 +27,7 @@ This skill covers Commvault Cloud (formerly Commvault Complete) and Metallic.io.
 
 2. **Identify deployment model:**
    - **Self-managed** (CommServe + MediaAgent on-premises)
-   - **Metallic.io** (SaaS delivery)
+   - **SaaS** (Commvault-hosted; formerly Metallic)
    - **Commvault Cloud** (hybrid: SaaS control plane + on-premises data movement)
 
 3. **Load context** -- Read `references/architecture.md` for component details.
@@ -34,7 +41,7 @@ See `references/architecture.md` for full detail. Core components:
 - **Commvault agents**: Installed on protected workloads (Windows, Linux, databases)
 - **Cloud Library**: Object storage targets (S3, Azure Blob, GCS)
 - **Metallic**: SaaS BaaS -- cloud-delivered CommServe + MediaAgent infrastructure
-- **Unity Platform**: Unified management UI for self-managed + Metallic
+- **Command Center**: Web management interface
 
 ## Workload Coverage
 
@@ -75,7 +82,7 @@ Plans can be applied to:
 
 **Auto-discovery:**
 - Commvault auto-discovers VMs, databases, and cloud assets
-- Unprotected assets visible in Unity Platform dashboard
+- Unprotected assets visible in Command Center dashboards
 - Alert on unprotected critical assets
 
 ## Immutable Backups
@@ -171,7 +178,7 @@ For Azure:
 - Azure DNS records
 - Application Gateway / Load Balancer
 - Azure SQL configuration
-- Azure AD application registrations (service principals)
+- Microsoft Entra ID application registrations (service principals)
 
 ### Why Cloud Rewind Matters for Ransomware
 
@@ -195,9 +202,9 @@ Traditional backup recovers data. Cloud Rewind recovers the entire application d
 - Stored in CommServe database + cloud storage
 - Not the same as data backup; this is configuration/state capture
 
-## Metallic (BaaS)
+## Commvault Cloud SaaS (formerly Metallic)
 
-Metallic.io is Commvault's Backup as a Service offering.
+Commvault SaaS backup was launched as Metallic and is now offered under the Commvault Cloud name.
 
 ### Architecture
 
@@ -235,50 +242,27 @@ Metallic.io is Commvault's Backup as a Service offering.
 - Metallic provides genuine backup with point-in-time restore (not just retention holds)
 - Recover individual emails, specific files, or entire mailboxes
 
-## Unity Platform
+## Command Center and Unity
 
-Unity Platform is the unified management UI for Commvault Cloud.
-
-**Features:**
-- Single pane: Self-managed CommServe + Metallic tenants in one UI
-- Protection coverage: Which workloads are protected vs. unprotected
-- Threat assessment: Ransomware risk score per environment
-- Recovery testing: Schedule and report on cleanroom tests
-- Compliance: Regulation-specific compliance views (GDPR, HIPAA, PCI, etc.)
-
-**Threat Assessment Dashboard:**
-- Commvault analyzes backup job history and infrastructure configuration
-- Flags: Backups without immutability, old restore point (exceeds RPO), unprotected critical VMs, disabled jobs
-- Risk score: Aggregate risk based on above factors
-- Recommendations: Specific remediations prioritized by impact
+Command Center is the web interface for policy, job and recovery management, with coverage dashboards that show unprotected assets. Which security and compliance dashboards appear depends on licence and release.
 
 ## HyperScale X
 
-HyperScale X is Commvault's converged scale-out appliance (compute + storage + CommServe/MediaAgent).
+HyperScale X is Commvault's scale-out storage and MediaAgent platform. Check the current appliance and reference hardware line-up with Commvault before sizing.
 
 **Use case:** Organizations wanting an on-premises turnkey backup appliance rather than deploying CommServe + MediaAgent + storage separately.
 
 **Architecture:**
-- Nodes: 2-4 nodes minimum; scale by adding nodes
-- Storage: Shared-nothing architecture across nodes
-- CommServe: Runs on HyperScale X cluster
-- Built-in deduplication at scale-out storage layer
-
-**Differentiation from other appliances:**
-- Software is full Commvault (not a stripped-down version)
-- Can manage external CommServe deployments from HyperScale X
-- Scale-out: Add nodes to increase capacity and performance
+- Scale-out nodes with shared-nothing storage and built-in deduplication
+- Node counts, resiliency levels and CommServe placement are release- and model-specific; take them from the vendor documentation
 
 ## Key Operational Guidance
 
 ### Ransomware Detection
 
-Commvault does not have built-in ML-based anomaly detection like Rubrik or Cohesity. Options:
-
-1. **SIEM integration**: Forward CommServe and MediaAgent logs to SIEM; detect backup job failures, disabled jobs, unusual deletion activity
-2. **Metallic Threat Assessment**: Provides risk scoring and configuration-based recommendations
-3. **Integration with EDR**: Commvault can trigger backup jobs from external security events (via API)
-4. **Proactive scanning**: Integrate with AV/malware scanning for specific restore operations (similar to Veeam Secure Restore but requires third-party integration)
+1. **Built-in detection**: Check which anomaly and threat scanning features the customer's release and licence include, and enable them
+2. **SIEM integration**: Forward CommServe and MediaAgent events; alert on job failures, disabled jobs and unusual deletions
+3. **Security tool integration**: Use the REST API to start protection or recovery workflows from external security events
 
 ### Backup Job Failure Alerting
 
@@ -319,4 +303,4 @@ Read `references/encryption.md` for storage and transport encryption (including 
 
 - `references/encryption.md` -- Software encryption algorithms, DEK/KEK/master-key hierarchy and KMS options, Tomcat and CommCell TLS, PQ status, actions, sources.
 - `references/pqc-security.md` -- Commvault PQC: exposure inventory (CVD traffic, aux copy, cloud libraries, KMS), announced PQC/HQC capabilities, configuration order, verification, interim hardening.
-- `references/architecture.md` -- CommServe internals, MediaAgent data movement, Commvault agent types, Cloud Library configuration, metallic.io SaaS architecture, Unity Platform, HyperScale X, Cloud Rewind cloud infrastructure capture, Cleanroom Recovery provisioning, deduplication architecture, and retention policies.
+- `references/architecture.md` -- CommServe internals, MediaAgent data movement, Commvault agent types, Cloud Library configuration, SaaS (formerly Metallic) architecture, Command Center, HyperScale X, Cloud Rewind cloud infrastructure capture, Cleanroom Recovery provisioning, deduplication architecture, and retention policies.

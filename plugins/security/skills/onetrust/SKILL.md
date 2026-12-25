@@ -8,6 +8,13 @@ license: MIT
 
 This skill covers OneTrust's platform covering privacy management, GRC, third-party risk, and AI governance, with particular depth in GDPR/CCPA compliance, consent management, and data subject rights automation.
 
+## Current Packaging and Releases (as of December 2026)
+
+- OneTrust is SaaS with monthly releases numbered YYYYMM (202612.1.0, 4 December 2026) and larger seasonal releases (Fall '26: 202611.1.0). Release notes: https://docs.onetrust.com/en/news--release-notes/all-solutions/december-4-2026---202612.1.0/all-solutions-release-notes
+- Current solution names: **AI Governance**, **Consent & Preferences** (CMP), **Privacy Automation**, **Tech Risk & Compliance**, **Third-Party Management**. The headings below use functional names; map them to these.
+- Fall '26 added a foundation-model library and AI lineage view (AI Governance), risk hierarchy visualization (Tech Risk & Compliance), and a Deep Research AI skill triggered by workflow rules (Third-Party Management).
+- Confirm licensed modules in the tenant, especially for Ethics & Compliance features.
+
 ## How to Approach Tasks
 
 1. **Identify the OneTrust module** — Privacy (consent, DSAR, data mapping), Tech Risk, Third-Party Risk, Ethics & Compliance, or AI Governance
@@ -22,7 +29,7 @@ This skill covers OneTrust's platform covering privacy management, GRC, third-pa
 
 ## Platform Overview
 
-OneTrust is a broad platform spanning privacy, risk, compliance, and trust. It is the market leader in privacy management and increasingly covers enterprise GRC.
+OneTrust is a broad platform spanning privacy, risk, compliance, and trust. It also covers technology risk and compliance.
 
 **Strengths:**
 - Privacy-first (GDPR, CCPA, global privacy laws)
@@ -31,7 +38,7 @@ OneTrust is a broad platform spanning privacy, risk, compliance, and trust. It i
 - DSAR (Data Subject Access Request) automation
 - AI governance (AI inventory, risk assessment, EU AI Act)
 
-**300+ integrations including:**
+**Integrations include:**
 - Cloud providers: AWS, Azure, GCP
 - CRM: Salesforce, HubSpot
 - Analytics: Google Analytics, Adobe Analytics, Mixpanel
@@ -67,7 +74,7 @@ Articles 15-22: Data Subject Rights (DSARs)
   → Deadline tracking (30-day GDPR deadline)
 
 Article 7: Consent Management
-  → Cookie banners with IAB TCF 2.2 support
+  → Cookie banners with IAB TCF support
   → Preference center: granular consent capture
   → Consent record storage and audit log
 ```
@@ -133,7 +140,7 @@ OneTrust Cookie Compliance → Properties → Create property
       Functional: Personalization, chat widgets (consent required)
       Targeting/Advertising: Ad tracking, retargeting (consent required)
   → Banner design: customize appearance to match brand
-  → Language: multi-language support (OneTrust auto-translates to 40+ languages)
+  → Language: multi-language support (with auto-translation)
 ```
 
 **Consent Record Storage:**
@@ -156,15 +163,15 @@ Consent audit log:
   → Retention: configurable (recommend 3+ years)
 ```
 
-**IAB TCF 2.2 (for advertising-heavy sites):**
-- OneTrust is a certified Consent Management Platform (CMP) for IAB TCF
+**IAB TCF (for advertising-heavy sites):**
+- OneTrust offers a Consent Management Platform (CMP) for IAB TCF; confirm registration and use the framework version IAB Europe currently requires
 - TCF consent strings propagate to ad tech vendors automatically
 - Required for: programmatic advertising with Google, The Trade Desk, etc.
-- Configure: OneTrust → Cookie Compliance → TCF Settings → Enable IAB TCF 2.2
+- Configure: enable IAB TCF in the Consent & Preferences (cookie) settings
 
 ### DSAR Automation
 
-Data Subject Access Requests require response within 30 days (GDPR) or 45 days (CCPA).
+Data subject requests have statutory deadlines: one month under GDPR (extendable in limited cases, Art. 12(3)) and 45 days under CCPA.
 
 **DSAR intake methods:**
 ```
@@ -214,7 +221,7 @@ Stage 5: Response (by Day 30)
 Deadline tracking:
   → Dashboard shows: overdue, due today, due this week, on track
   → Escalation: auto-alert if < 5 days to deadline with no action
-  → Clock extension: document if additional 30-day extension used (GDPR allows 1 extension)
+  → Clock extension: document the reason and notify the requester (GDPR Art. 12(3))
 ```
 
 ## Tech Risk Management
@@ -355,11 +362,11 @@ AI System: "Customer Churn Prediction Model"
     → EU AI Act: not prohibited; not high-risk — no notified body required
 ```
 
-**EU AI Act risk categories in OneTrust:**
+**EU AI Act risk categories in OneTrust** (the Act was amended in 2026 by Regulation (EU) 2026/1744; verify current application dates on EUR-Lex before stating any deadline):
 ```
 Prohibited AI (Article 5 — not allowed):
-  → Social scoring by public authorities
-  → Real-time remote biometric surveillance in public spaces (with exceptions)
+  → Social scoring
+  → Real-time remote biometric identification in public spaces for law enforcement (with exceptions)
   → OneTrust flags these automatically if discovered in inventory
 
 High-Risk AI (Annex III — significant obligations):
@@ -402,7 +409,7 @@ Limited and Minimal Risk AI:
 
 ```
 Regulatory change monitoring:
-  → OneTrust monitors: 2,000+ regulatory sources across 100+ jurisdictions
+  → OneTrust monitors regulatory sources across jurisdictions
   → Alert: "GDPR guidance updated by DPA in Germany — review your cookie practices"
   → Link to: affected policies and controls
   → Task: assigned to policy owner to review and update
@@ -461,14 +468,14 @@ Ethics and compliance use cases:
 ## Official Vendor Sources
 Cite and fetch only these domains for OneTrust; anything else needs owner vetting.
 - Vendor: OneTrust
-- Domains: `onetrust.com`, `my.onetrust.com`
+- Domains: `onetrust.com`, `my.onetrust.com`, `docs.onetrust.com`
 - Key pages: https://www.onetrust.com/content/dam/onetrust/brand/content/asset/certifications/ot-security-privacy-and-architecture-overview-whitepaper.pdf, https://my.onetrust.com/s/article/UUID-d0a20390-cf02-bb28-7efa-ecddceb15112
 
 ## Post-Quantum Cryptography (PQC)
 
 As of 2026-12, no PQC-specific OneTrust feature or statement was found (research budget limited; re-check). OneTrust is SaaS: PQC on its endpoints is decided by OneTrust's hosting edge, so treat it as a vendor attestation, not a setting.
 
-- Always track the cryptographic inventory in Tech Risk Management with a custom assessment template (algorithm, key size, protocol, owner, data retention, PQC target date) and map it to NIST IR 8547, PCI DSS 4.0 req. 12.3.3, DORA and the EU PQC roadmap.
+- Always track the cryptographic inventory in Tech Risk Management with a custom assessment template (algorithm, key size, protocol, owner, data retention, PQC target date) and map it to NIST IR 8547, PCI DSS 4.0.1 req. 12.3.3, DORA and the EU PQC roadmap.
 - Always use the data-mapping inventory to find processing activities whose personal data must stay confidential past ~2030; these carry harvest-now-decrypt-later risk and should be prioritised.
 - Always add PQC questions (hybrid ML-KEM, PQC roadmap, FIPS 203/204 modules) to TPRM questionnaires for critical vendors.
 

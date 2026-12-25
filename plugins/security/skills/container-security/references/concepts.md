@@ -77,10 +77,10 @@ Not all CVEs are equal. Priority ordering:
 6. **CVSS < 7.0** — fix in regular patching cycles
 
 **Fix availability matters:**
-If no fix is available, the severity is unchanged but the remediation changes — document acceptance, apply virtual patching (Aqua vShield, Prisma WAAS), consider mitigating controls.
+If no fix is available, the severity is unchanged but the remediation changes — document acceptance, apply virtual patching (Aqua vShield, Prisma Cloud WAAS), consider mitigating controls.
 
 **"In use" context:**
-Advanced scanners (Sysdig, Wiz) can correlate CVEs with runtime data to determine if the vulnerable package/function is actually loaded and called at runtime. A CVE in a library that is never loaded at runtime poses less immediate risk than one in a library called on every request.
+Advanced scanners (for example Sysdig, Wiz) can correlate CVEs with runtime data to determine if the vulnerable package/function is actually loaded and called at runtime. A CVE in a library that is never loaded at runtime poses less immediate risk than one in a library called on every request.
 
 ### SBOM (Software Bill of Materials)
 
@@ -121,6 +121,7 @@ API Server authenticates request
 API Server authorizes request (RBAC)
   ↓
 Mutating Admission Webhooks (modify the object)
+  │  └── MutatingAdmissionPolicy (CEL, in-process)
   │  └── OPA Gatekeeper mutation
   │  └── Kyverno mutation
   │  └── Istio sidecar injection
@@ -128,6 +129,7 @@ Mutating Admission Webhooks (modify the object)
 Object schema validation
   ↓
 Validating Admission Webhooks (approve or reject)
+  │  └── ValidatingAdmissionPolicy (CEL, in-process)
   │  └── OPA Gatekeeper validation
   │  └── Kyverno validation
   │  └── Pod Security Admission
@@ -156,7 +158,8 @@ Forbidden:
 - `hostPID: true` or `hostIPC: true` or `hostNetwork: true`
 - Hostpath volumes (with specific exceptions)
 - Dangerous capabilities: `NET_ADMIN`, `SYS_ADMIN`, `SYS_PTRACE`, etc.
-- AppArmor annotation overrides (setting to `unconfined`)
+- AppArmor overrides to `Unconfined`
+- `host` field in HTTP/TCP probes and lifecycle hooks (v1.34+)
 - Seccomp: `Unconfined` profile
 
 **Restricted profile** (heavily hardened):
@@ -229,7 +232,7 @@ kubectl get secrets --all-namespaces -o json | \
 
 **Cloud-specific identity (preferred over SA tokens for cloud API access):**
 - AWS: IRSA (IAM Roles for Service Accounts) — OIDC federation
-- Azure: Azure AD Workload Identity — OIDC federation
+- Azure: Microsoft Entra Workload ID — OIDC federation
 - GCP: Workload Identity — GSA ↔ KSA binding
 
 ```yaml
@@ -274,7 +277,6 @@ spec:
     - --enable-admission-plugins=NodeRestriction,PodSecurity
     - --encryption-provider-config=/etc/kubernetes/encryption-config.yaml  # etcd encryption
     - --tls-min-version=VersionTLS12
-    - --insecure-port=0                # disable http
 ```
 
 ## Network Policy Deep Dive
@@ -285,9 +287,8 @@ spec:
 |---|---|---|
 | Calico | Full K8s NetworkPolicy + extended CalicoNetworkPolicy | Host endpoint policies, BGP, WireGuard encryption |
 | Cilium | Full K8s NetworkPolicy + CiliumNetworkPolicy (L7) | eBPF-based, L7 HTTP/gRPC policies, Hubble observability, WireGuard |
-| Weave Net | Full K8s NetworkPolicy | Simple deployment, less feature-rich |
 | Flannel | None (network policy not supported) | Simple overlay — use Calico for policy with Flannel for routing |
-| AWS VPC CNI | Requires Calico for network policy | Native VPC networking; use with Calico policy engine |
+| Amazon VPC CNI | Native K8s NetworkPolicy (v1.14+, must be enabled) | Native VPC networking; eBPF node agent |
 
 ### Kubernetes Network Policy Limitations
 
@@ -295,7 +296,7 @@ Standard Kubernetes Network Policies have important limitations:
 - No DNS-based policies (can't say "allow outbound to api.github.com")
 - No L7 HTTP policies (can't say "allow GET /health but not POST /admin")
 - No logging of policy decisions
-- Namespace-level granularity only (no cluster-level default policy)
+- Namespaced only; a cluster-wide default needs CNI-specific policy resources
 - No egress policies to specific external IPs without knowing IP in advance
 
 **Cilium fills these gaps:**
@@ -323,19 +324,33 @@ spec:
           path: "/health"     # only allow GET /health, not any other path
 
 ---
-# Cilium DNS-based egress policy
+# Cilium DNS-based egress policy (the DNS rule is required for toFQDNs to resolve)
 apiVersion: "cilium.io/v2"
 kind: CiliumNetworkPolicy
+metadata:
+  name: allow-github-api-egress
 spec:
   endpointSelector:
     matchLabels:
       app: my-app
   egress:
+  - toEndpoints:
+    - matchLabels:
+        "k8s:io.kubernetes.pod.namespace": kube-system
+        "k8s:k8s-app": kube-dns
+    toPorts:
+    - ports:
+      - port: "53"
+        protocol: ANY
+      rules:
+        dns:
+        - matchName: "api.github.com"
   - toFQDNs:
     - matchName: "api.github.com"
-  - toPorts:
+    toPorts:          # same rule as toFQDNs, so 443 is allowed only to that name
     - ports:
       - port: "443"
+        protocol: TCP
 ```
 
 ## Service Mesh Security (mTLS)
@@ -350,14 +365,14 @@ A service mesh like Istio or Linkerd provides mutual TLS (mTLS) between all serv
 - No cryptographic identity verification between services
 
 **With mTLS (Istio strict mode):**
-- Every sidecar proxy has a cryptographic identity (SPIFFE SVID X.509 cert)
+- In sidecar mode, every proxy has a cryptographic identity (SPIFFE SVID X.509 cert)
 - All service-to-service communication is TLS-encrypted
 - Services can verify the identity of the caller
 - Non-mTLS traffic is rejected
 
 ```yaml
 # Istio: Enable strict mTLS for entire mesh
-apiVersion: security.istio.io/v1beta1
+apiVersion: security.istio.io/v1
 kind: PeerAuthentication
 metadata:
   name: default
@@ -368,7 +383,7 @@ spec:
 
 ---
 # Istio AuthorizationPolicy: service-level access control
-apiVersion: security.istio.io/v1beta1
+apiVersion: security.istio.io/v1
 kind: AuthorizationPolicy
 metadata:
   name: allow-frontend-only
@@ -489,8 +504,8 @@ The CIS Kubernetes Benchmark provides configuration hardening guidance organized
 - Use resource limits
 
 **Tools to audit against CIS benchmark:**
-- `kube-bench` (open source, Aqua) — runs CIS benchmark checks on the node
-- `kube-hunter` (open source, Aqua) — active security testing of Kubernetes cluster
+- `kube-bench` (open source, Aqua; 0.17.0 as of December 2026) — runs CIS benchmark checks on the node
+- (`kube-hunter` is no longer under active development; do not adopt it for new work)
 - Defender for Cloud Kubernetes CIS checks
 - Sysdig Secure KSPM
 - Aqua KSPM

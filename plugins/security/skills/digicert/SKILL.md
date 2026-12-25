@@ -8,6 +8,15 @@ license: MIT
 
 This skill covers DigiCert's certificate management platform. It has deep knowledge of CertCentral, Trust Lifecycle Manager (TLM), DigiCert ONE, certificate types, validation processes, and automation.
 
+## Current State (as of December 2026)
+
+- **Public TLS validity**: DigiCert caps certificates at 199 days (since 2026-02-24; CA/Browser Forum limit 200). The CA/Browser Forum limit falls to 100 days on 2027-03-15 (DigiCert: 99) and 47 days on 2029-03-15 (DigiCert: 46). Multi-year plans cover up to three years of reissues, not one long certificate.
+- **New default hierarchy**: since 2026-11-12, browser-trusted TLS issues by default from DigiCert TLS RSA4096 Root G5 / TLS ECC P384 Root G5. Global G2/G3 can still be selected, but G2/G3 issuance leaves CertCentral on 2027-06-08 (exceptions until 2027-09-14) and Chrome stops trusting certificates from G2/G3 on 2027-09-15. Never pin roots or intermediates.
+- **Client authentication EKU**: off by default in public TLS since 2025-10-01; removed entirely, including reissues, on 2027-03-01. Move mTLS client certificates to a private PKI (or X9 PKI).
+- **Code signing**: maximum validity 459 days since 2026-02-24.
+- **CertCentral Discovery and Managed Automation** retired on 2026-10-01 for Enterprise and Partner accounts; use Trust Lifecycle Manager.
+- **Domain validation**: DigiCert began retiring the "Email to DNS TXT/CAA contact" methods on 2026-12-17. Prefer DNS or HTTP-based validation.
+
 ## How to Approach Tasks
 
 1. **Identify the platform**: CertCentral (standard cert ordering/management) vs. Trust Lifecycle Manager (enterprise CLM, vendor-agnostic).
@@ -33,15 +42,16 @@ Enterprise-grade CLM (Certificate Lifecycle Management) platform:
 - Policy enforcement
 - Automation workflows
 - Reporting and compliance dashboards
-- Supersedes DigiCert CertCentral Manager for enterprise customers
+- Takes over the discovery and managed automation that CertCentral offered
 
 ### DigiCert ONE
 
 Unified platform umbrella containing:
 - Trust Lifecycle Manager
+- Private CA
 - Software Trust Manager (code signing)
-- IoT Trust Manager (device certificates)
-- Document Trust Manager
+- Device Trust (device certificates)
+- Document Trust
 
 ---
 
@@ -59,7 +69,7 @@ Unified platform umbrella containing:
 **EV certificate limitations**: EV certificates cannot be wildcards (CA/Browser Forum rule). Each SAN must be individually validated.
 
 **Current CA/Browser Forum rules**:
-- Maximum validity: 398 days (enforced)
+- Maximum validity: 200 days (DigiCert issues 199); 100 days from 2027-03-15
 - CN deprecated; use SAN
 - SHA-256 minimum
 - 2048-bit RSA or P-256 ECDSA minimum
@@ -68,11 +78,11 @@ Unified platform umbrella containing:
 
 | Type | Use Case | HSM Required? |
 |---|---|---|
-| OV Code Signing | Standard software signing | No (software key) |
-| EV Code Signing | Immediate SmartScreen reputation | Yes (hardware token or cloud HSM required) |
-| DigiCert Secure Software | Enterprise code signing via DigiCert KeyLocker (HSM) | Yes (DigiCert-managed HSM) |
+| OV Code Signing | Standard software signing | Yes (hardware token or HSM) |
+| EV Code Signing | Extended vetting; needed for some Windows driver signing programs | Yes (hardware token or HSM) |
+| DigiCert KeyLocker | Cloud key storage for code signing | Yes (DigiCert-managed HSM) |
 
-**EV Code Signing**: Required for kernel-mode drivers on Windows. Provides immediate SmartScreen bypass (OV requires history for SmartScreen trust). As of June 2023, CA/Browser Forum requires hardware-based key storage (HSM or physical USB token) for OV code signing as well.
+Since June 2023 the CA/Browser Forum requires hardware-protected keys for both OV and EV code signing. EV no longer grants immediate Microsoft SmartScreen reputation: since 2024 reputation accumulates over time for OV and EV alike (https://learn.microsoft.com/en-us/windows/apps/package-and-deploy/distribution-feature-status).
 
 ---
 
@@ -106,39 +116,35 @@ curl -X POST https://www.digicert.com/services/v2/order/certificate/ssl_multi_do
         "payment_method": "balance",
         "auto_renew": 30
     }'
+# Certificate lifetime is capped at 199 days regardless of the order term.
 ```
 
 ### Automation: ACME with DigiCert
 
-DigiCert supports ACME for DV and OV certificates. CertCentral ACME enables automated issuance:
+DigiCert supports ACME with External Account Binding. Copy the directory URL and EAB key from the ACME credential you create; the URL depends on product and region (current credentials use a DigiCert ONE base such as `https://one.digicert.com/mpki/api/v1/acme/v2/directory`, with regional hosts for EU, US and Japan).
 
 ```bash
-# DigiCert ACME directory URL (CertCentral)
-# DV: https://acme.digicert.com/v2/OV/directory
-# OV: https://acme.digicert.com/v2/OV/directory
-
-# certbot with DigiCert ACME
 certbot certonly \
-    --server https://acme.digicert.com/v2/OV/directory \
-    --eab-kid <eab-kid-from-certcentral> \
-    --eab-hmac-key <eab-hmac-key-from-certcentral> \
+    --server <ACME-directory-URL-from-your-credential> \
+    --eab-kid <eab-kid> \
+    --eab-hmac-key <eab-hmac-key> \
     --email admin@example.com \
     --agree-tos \
     --standalone \
     -d example.com
-
-# cert-manager ClusterIssuer for DigiCert ACME
 ```
 
 ```yaml
 apiVersion: cert-manager.io/v1
 kind: ClusterIssuer
 metadata:
-  name: digicert-ov-acme
+  name: digicert-acme
 spec:
   acme:
-    server: https://acme.digicert.com/v2/OV/directory
+    server: <ACME-directory-URL-from-your-credential>
     email: admin@example.com
+    privateKeySecretRef:
+      name: digicert-acme-account-key
     externalAccountBinding:
       keyID: <eab-kid>
       keySecretRef:
@@ -147,7 +153,7 @@ spec:
     solvers:
     - http01:
         ingress:
-          class: nginx
+          ingressClassName: <your-ingress-class>
 ```
 
 ---
@@ -167,7 +173,7 @@ spec:
 Policy examples:
   - No SHA-1 or MD5 signatures
   - RSA key >= 2048 bits, ECDSA >= P-256
-  - Maximum validity: 397 days (leave buffer below 398)
+  - Maximum validity: 199 days for public TLS (99 from 2027-03-15)
   - Issuing CA must be in approved list
   - Subject must include Organization (OV minimum)
   - Alert threshold: 60 days before expiry
@@ -203,15 +209,16 @@ POST /mpki/api/v1/certificate
   "csr": "<PEM-encoded-CSR>",
   "validity": {"days": 397}
 }
+# 397 days suits a private CA profile only; public TLS is capped at 199
 ```
 
 ---
 
 ## CT Log Monitoring
 
-DigiCert provides CT log monitoring for domains you own:
+DigiCert offers CT log monitoring for domains you own (confirm which console provides it for your account):
 
-1. **Verify domain ownership** in CertCentral
+1. **Verify domain ownership**
 2. **Enable CT monitoring** for the verified domain
 3. **Receive alerts** when any CA issues a certificate for your domain
 
@@ -253,7 +260,7 @@ example.com. IN CAA 0 iodef "mailto:security@example.com"
 
 ### Code Signing
 
-1. **EV for production software releases**: Immediate SmartScreen reputation
+1. **Keep one signing identity**: SmartScreen publisher reputation builds over time; EV gives no instant bypass
 2. **Hardware token or DigiCert KeyLocker**: Required by CA/B Forum since June 2023
 3. **Limit signing to CI/CD pipeline**: Never allow developers to sign with production keys locally
 4. **Timestamp all signatures**: Timestamps extend validity beyond certificate expiry for already-signed code
@@ -261,8 +268,8 @@ example.com. IN CAA 0 iodef "mailto:security@example.com"
 ## Official Vendor Sources
 Cite and fetch only these domains for DigiCert; anything else needs owner vetting.
 - Vendor: DigiCert (Chrome trust-policy claims: Google, `blog.google`)
-- Domains: `digicert.com`, `docs.digicert.com`, `dev.digicert.com`, `knowledge.digicert.com`
-- Key pages: https://docs.digicert.com/en/platform-overview/digicert-solutions-for-post-quantum-computing.html , https://docs.digicert.com/en/trust-lifecycle-manager/post-quantum-cryptography-pqc.html , https://docs.digicert.com/en/digicert-private-ca/set-up-a-private-ca/set-up-hsms-and-keypools/key-management.html , https://www.digicert.com/legal-repository/security
+- Domains: `learn.microsoft.com` (SmartScreen behavior only), `digicert.com`, `docs.digicert.com`, `dev.digicert.com`, `knowledge.digicert.com`
+- Key pages: https://docs.digicert.com/en/platform-overview/digicert-solutions-for-post-quantum-computing.html , https://docs.digicert.com/en/trust-lifecycle-manager/post-quantum-cryptography-pqc.html , https://docs.digicert.com/en/digicert-private-ca/set-up-a-private-ca/set-up-hsms-and-keypools/key-management.html , https://www.digicert.com/legal-repository/security , https://docs.digicert.com/en/whats-new/change-log/certcentral-change-log.html
 
 ## Post-Quantum Cryptography (PQC)
 

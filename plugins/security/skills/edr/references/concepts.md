@@ -70,7 +70,7 @@ Indicators of Attack (IOA) focus on the intent and behavior of an adversary, not
 
 The MITRE ATT&CK framework documents adversary tactics, techniques, and sub-techniques observed in real-world attacks. It provides a common language for describing adversary behavior.
 
-**Enterprise ATT&CK Matrix (major tactics):**
+**Enterprise ATT&CK Matrix (tactics, ATT&CK v20, v20.2 data as of December 2026):**
 
 | Tactic | ID | Description |
 |---|---|---|
@@ -80,7 +80,8 @@ The MITRE ATT&CK framework documents adversary tactics, techniques, and sub-tech
 | Execution | TA0002 | Running malicious code |
 | Persistence | TA0003 | Maintaining foothold across reboots |
 | Privilege Escalation | TA0004 | Gaining higher permissions |
-| Defense Evasion | TA0005 | Avoiding detection |
+| Stealth | TA0005 | Avoiding detection (formerly part of Defense Evasion) |
+| Defense Impairment | TA0112 | Breaking or disabling defenses |
 | Credential Access | TA0006 | Stealing account credentials |
 | Discovery | TA0007 | Mapping the environment |
 | Lateral Movement | TA0008 | Moving through the network |
@@ -99,12 +100,12 @@ The MITRE ATT&CK framework documents adversary tactics, techniques, and sub-tech
 - T1047 — WMI: `wmic process call create`
 - T1053 — Scheduled Tasks: `schtasks /create`
 
-**Defense Evasion (TA0005) — hardest to detect:**
+**Stealth (TA0005) and Defense Impairment (TA0112) — hardest to detect:**
 - T1055 — Process Injection: all sub-techniques
 - T1036 — Masquerading: process names mimicking system binaries
-- T1070.001 — Clear Windows Event Logs
-- T1562.001 — Impair Defenses: disabling AV/EDR
-- T1218 — Signed Binary Proxy Execution (LOLBins)
+- T1685.005 — Clear Windows Event Logs (replaces T1070.001)
+- T1685 — Disable or Modify Tools: disabling AV/EDR (replaces T1562.001)
+- T1218 — System Binary Proxy Execution (LOLBins)
 - T1027 — Obfuscated Files: encoding, packing, encryption
 
 **Credential Access (TA0006) — high impact:**
@@ -274,7 +275,7 @@ XDR platforms correlate across:
 - Endpoint (EDR data)
 - Network (NDR — firewall logs, proxy, DNS)
 - Cloud (CSPM, CWPP — cloud workload telemetry)
-- Identity (Azure AD sign-in logs, AD event logs)
+- Identity (Microsoft Entra sign-in logs, AD event logs)
 - Email (phishing, malicious attachments)
 - SIEM (third-party log sources)
 
@@ -315,11 +316,7 @@ Key sensor health indicators:
 
 ### EDR Performance Impact
 
-Typical endpoint performance overhead:
-- CrowdStrike: ~1-3% CPU, ~25MB disk
-- MDE: ~1-5% CPU (varies by scan configuration), built-in on Windows
-- SentinelOne: ~1-3% CPU, ~100MB disk
-- Wazuh: ~1-3% CPU, ~200MB disk (depends on rules/FIM scope)
+Overhead depends on workload, scan settings, and FIM scope. Measure CPU, memory, disk and I/O in a pilot on your own build, database, and VDI hosts instead of relying on published averages.
 
 Performance tuning levers:
 - Reduce FIM (File Integrity Monitoring) scope to critical directories only

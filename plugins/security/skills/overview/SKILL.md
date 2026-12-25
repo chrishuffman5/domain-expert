@@ -73,7 +73,7 @@ Never trust, always verify. Apply these principles regardless of network locatio
 
 ### MITRE ATT&CK Framework
 
-Use ATT&CK to map threats to controls:
+Use ATT&CK to map threats to controls. Tactic names follow ATT&CK v20 (as of December 2026), which split Defense Evasion into Stealth and Defense Impairment; remap detections that still use the old name.
 
 | Tactic | Description | Key Mitigations |
 |---|---|---|
@@ -81,11 +81,13 @@ Use ATT&CK to map threats to controls:
 | Execution | Running malicious code | Application control, EDR, script blocking |
 | Persistence | Maintaining access | Monitoring scheduled tasks, startup items, implants |
 | Privilege Escalation | Gaining higher access | PAM, least privilege, patch management |
-| Defense Evasion | Avoiding detection | EDR, AMSI, logging integrity, behavioral analytics |
+| Stealth | Hiding or blending in | EDR, AMSI, behavioral analytics, threat hunting |
+| Defense Impairment | Disabling or degrading security tools and logs | EDR tamper protection, log forwarding off the host, alerting on sensor or log gaps |
 | Credential Access | Stealing credentials | MFA, credential hygiene, PAM, secrets management |
 | Discovery | Mapping the environment | Network segmentation, honeytokens, deception |
 | Lateral Movement | Moving through the network | Micro-segmentation, NAC, EDR, identity analytics |
 | Collection | Gathering target data | DLP, data classification, access controls |
+| Command and Control | Communicating with compromised hosts | Egress filtering, DNS security, network detection |
 | Exfiltration | Stealing data | DLP, network monitoring, CASB, encryption |
 | Impact | Disrupting operations | Immutable backups, DR, incident response |
 
@@ -93,12 +95,12 @@ Use ATT&CK to map threats to controls:
 
 The six core functions for organizing security programs:
 
-1. **Govern (GV)** -- Establish and monitor security risk management strategy, expectations, and policy
-2. **Identify (ID)** -- Understand your assets, business environment, governance, risk assessment, supply chain
-3. **Protect (PR)** -- Implement safeguards (access control, awareness training, data security, protective technology)
-4. **Detect (DE)** -- Discover security events (continuous monitoring, detection processes, anomaly detection)
-5. **Respond (RS)** -- Take action on detected events (response planning, communications, analysis, mitigation)
-6. **Recover (RC)** -- Restore capabilities (recovery planning, improvements, communications)
+1. **Govern (GV)** -- Establish and monitor risk management strategy, roles, policy, oversight, and supply chain risk
+2. **Identify (ID)** -- Understand your assets, risks, and improvement needs
+3. **Protect (PR)** -- Implement safeguards (identity and access control, awareness and training, data security, platform security, infrastructure resilience)
+4. **Detect (DE)** -- Discover security events (continuous monitoring, adverse event analysis)
+5. **Respond (RS)** -- Take action on detected events (incident management, analysis, reporting and communication, mitigation)
+6. **Recover (RC)** -- Restore capabilities (recovery plan execution, communication)
 
 ## Subcategory Routing
 

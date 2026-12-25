@@ -1,10 +1,10 @@
 # Mandiant Platform Architecture Reference
 
-## Mandiant Advantage Platform
+## Platform (Google Threat Intelligence, formerly Mandiant Advantage)
 
 ### Architecture Overview
 
-Mandiant Advantage is a SaaS platform built on Google Cloud infrastructure (post-2022 acquisition).
+As of December 2026 Mandiant Advantage customers are served by Google Threat Intelligence (GTI), a SaaS platform combining Mandiant intelligence and VirusTotal.
 
 ```
 Mandiant Intelligence Production
@@ -22,9 +22,9 @@ Mandiant Intelligence Database
   ├── Vulnerability Intelligence
   └── Event Records (news, advisories, etc.)
          ↓
-Advantage API (REST + GraphQL)
+GTI API v3 (REST)
          ↓
-Advantage Modules:
+Modules:
   ├── Threat Intelligence (portal + API)
   ├── Breach Analytics (SIEM connector)
   ├── Attack Surface Management
@@ -32,66 +32,27 @@ Advantage Modules:
   └── Security Validation
 ```
 
-### Intelligence Database Scale
-
-- Actor profiles: 2,000+ threat actors (APT, UNC, FIN, ransomware groups, hacktivists)
-- Malware families: 4,000+ tracked families
-- IOCs: Tens of millions (curated; not raw community IOC dumps)
-- Reports: Thousands of finished intelligence reports
-- Vulnerabilities: All CVEs with exploitation evidence overlay
-
 ### API Architecture
 
-**Base URL:** `https://api.intelligence.mandiant.com`
+**GTI base URL:** `https://www.virustotal.com/api/v3/` (DTM under `/api/v3/dtm/`, ASM under `/api/v3/asm/`)
 
-**Authentication:** API key via HTTP header
-```
-X-App-Name: my-integration
-Authorization: Bearer {api_key}
-```
+**Authentication:** API key in the `x-apikey` header. Send an `X-tool` header naming your integration; without it, endpoints that return the Google TI score omit it. All reads use GET.
 
-**Key endpoints:**
+**Migrating from the legacy Mandiant API** (`api.intelligence.mandiant.com/v4/`, Bearer or Basic auth; ASM `asm-api.advantage.mandiant.com/api/v1/`):
 
-```
-# Threat actors
-GET /v4/actor  -- List all actors
-GET /v4/actor/{actor_id}  -- Actor profile
-GET /v4/actor/{actor_id}/indicators  -- IOCs associated with actor
+| Legacy v4 | GTI v3 |
+|---|---|
+| `/v4/actor` | `/collections` with `collection_type:threat-actor` |
+| `/v4/malware` | `/collections` with `collection_type:malware-family` |
+| `/v4/campaign` | `/collections` with `collection_type:campaign` |
+| `/v4/report` | `/collections` with `collection_type:report` |
+| `/v4/vulnerability` | `/collections` with `collection_type:vulnerability` |
+| `/v4/indicator` | `/files/{id}`, `/domains/{domain}`, `/ip_addresses/{ip}`, `/urls/{id}`, `/threat_lists` |
+| `/v4/yara`, `/v4/search` | `/intelligence/hunting_rulesets`, `/intelligence/search` |
 
-# Malware
-GET /v4/malware  -- List malware families
-GET /v4/malware/{malware_id}  -- Malware profile
-GET /v4/malware/{malware_id}/indicators  -- IOCs for malware family
+Response differences: pagination moves from `next` to `links.next`; indicator types `ipv4`/`md5`/`fqdn` become `ip_address`/`file`/`domain`.
 
-# Indicators
-GET /v4/indicator  -- Search indicators
-GET /v4/indicator/{indicator_id}  -- Single indicator
-
-# Reports
-GET /v4/report  -- List intelligence reports
-GET /v4/report/{report_id}  -- Full report
-GET /v4/report/{report_id}/indicators  -- IOCs extracted from report
-
-# Vulnerabilities
-GET /v4/vulnerability  -- List vulnerabilities
-GET /v4/vulnerability/{cve_id}  -- CVE details with Mandiant context
-
-# Campaigns
-GET /v4/campaign  -- List campaigns
-GET /v4/campaign/{campaign_id}  -- Campaign details
-```
-
-**STIX Export:**
-Mandiant provides STIX 2.1 output via API:
-```
-GET /v4/actor/{id}?format=stix2.1
-GET /v4/indicator?format=stix2.1&updated_since=2024-11-01T00:00:00Z
-```
-
-**TAXII Server:**
-Mandiant exposes a TAXII 2.1 server for bulk indicator consumption:
-- Discovery: `https://advantage.mandiant.com/taxii2/`
-- Collections: `indicators`, `actor`, `malware`, `vulnerability`
+Source: https://gtidocs.virustotal.com/docs/mati-api-migration-guide
 
 ---
 
@@ -115,7 +76,7 @@ Mandiant exposes a TAXII 2.1 server for bulk indicator consumption:
 
 **Google SecOps (Chronicle):**
 - Native integration (both Google products)
-- GTI indicators automatically available in SecOps without separate connector
+- GTI indicators available through Applied Threat Intelligence (`GTI_IOC` feed; legacy `MANDIANT_*_IOC` feeds removed after 2027-03-18)
 - SecOps YARA-L rules reference GTI lookups directly
 
 ### IOC Curation (Quality Differentiation)

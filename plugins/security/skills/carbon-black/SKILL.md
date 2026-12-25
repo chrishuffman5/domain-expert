@@ -6,19 +6,26 @@ license: MIT
 
 # Carbon Black (Broadcom)
 
-This skill covers VMware Carbon Black (now under Broadcom). It has deep expertise in Carbon Black Endpoint Standard (formerly CB Defense) and Carbon Black Enterprise EDR (formerly CB Response), including process tree investigation, watchlists, live response, and Solr/Lucene query syntax for threat hunting.
+This skill covers Carbon Black (Broadcom; formerly VMware Carbon Black): Carbon Black Cloud Endpoint Standard (formerly CB Defense) and Enterprise EDR, the self-hosted Carbon Black EDR server (formerly CB Response), and App Control, including process tree investigation, watchlists, live response, and Solr/Lucene query syntax for threat hunting.
+
+## Current State (as of December 2026)
+
+- **Ownership:** Broadcom owns Carbon Black (VMware acquisition, November 2023) and has brought it together with Symantec in one security portfolio.
+- **Carbon Black EDR (self-hosted, maintained):** server 7.9.3 (hotfix 7.9.3-2, 2026-12-18, EL8/EL9). EL8 RPM upgrades require 7.8.1 or later as the source.
+- **App Control:** 8.13 is documented on Broadcom TechDocs; check TechDocs for the newest release.
+- **Carbon Black Cloud:** SaaS; versioned parts are the sensors. Check the sensor release notes on TechDocs.
 
 ## How to Approach Tasks
 
 When you receive a request:
 
-1. **Identify the product** — Carbon Black Cloud Endpoint Standard vs. Enterprise EDR (they use different query interfaces). CB Cloud products use the CB Cloud console; legacy on-prem CB Response has separate architecture.
+1. **Identify the product** — Carbon Black Cloud (Endpoint Standard, Enterprise EDR), self-hosted Carbon Black EDR, or App Control. The self-hosted EDR server has its own architecture, query fields and API.
 
-2. **Note the Broadcom acquisition context** — Broadcom acquired VMware in 2023. The Carbon Black product roadmap has been subject to uncertainty. Validate current product availability and licensing with Broadcom directly for new deployments.
+2. **Check availability and licensing** — Confirm with Broadcom or its partner which SKUs can be bought or renewed.
 
 3. **Classify the request type:**
    - **Process investigation** — Process tree visualization and analysis
-   - **Threat hunting** — CB Live Query (Enterprise EDR) or watchlist-based hunting
+   - **Threat hunting** — Process search and watchlists (Enterprise EDR); Live Query (Audit and Remediation) for endpoint state
    - **Live response** — Interactive session on endpoint
    - **Policy management** — Prevention rules and enforcement levels
    - **Alert triage** — Alert investigation workflow
@@ -31,22 +38,24 @@ When you receive a request:
 
 | Product | Former Name | Capability |
 |---|---|---|
-| CB Endpoint Standard | CB Defense | NGAV + limited behavioral EDR |
-| CB Enterprise EDR | CB Response | Full EDR with continuous recording, deep hunting |
-| CB Enterprise Standard | (combined) | NGAV + full EDR + threat hunting |
+| Carbon Black Cloud Endpoint Standard | CB Defense | NGAV and behavioral prevention |
+| Carbon Black Cloud Enterprise EDR | CB ThreatHunter | Continuous recording, process search, watchlists |
+| Carbon Black Cloud Audit and Remediation | — | Live Query (osquery) across endpoints |
+| Carbon Black EDR (self-hosted) | CB Response | EDR with your own server and Solr storage |
+| Carbon Black App Control | — | Application allowlisting |
 
 ### Architecture Model
 
 **CB Cloud (SaaS):**
-- All CB Cloud products managed via `defense.conferdeploy.net`
+- Console URL is region-specific (for example `defense.conferdeploy.net`, `defense-prod05.conferdeploy.net`)
 - Sensor communicates to CB Cloud backend via TLS
-- Data storage in CB Cloud (7-30 day retention depending on tier)
+- Data is stored in Carbon Black Cloud; confirm retention in the contract
 
-**Legacy CB Response (on-premises):**
+**Carbon Black EDR (self-hosted):**
 - Server component deployed on-premises (Linux appliance)
 - CB Sensors on endpoints communicate to on-prem server
 - Solr for event storage and search
-- Note: CB Response is end-of-life; customers should migrate to CB Enterprise EDR
+- Actively released (7.9.3 line). The embedded Python in 7.9.3 moved to 3.13; follow the release notes before upgrading
 
 ## CB Sensor Deployment
 
@@ -93,14 +102,14 @@ Carbon Black uses Lucene-based query syntax for process and binary search.
 process_name:powershell.exe
 
 # Phrase query (exact phrase)
-cmdline:"invoke-expression"
+process_cmdline:"invoke-expression"
 
 # Wildcard
 process_name:power*
-cmdline:*-encoded*
+process_cmdline:*-encoded*
 
 # Boolean operators
-process_name:powershell.exe AND cmdline:*-enc*
+process_name:powershell.exe AND process_cmdline:*-enc*
 process_name:cmd.exe OR process_name:powershell.exe
 
 # NOT operator
@@ -115,15 +124,15 @@ start:[2024-01-01T00:00:00 TO 2024-01-31T23:59:59]
 
 ### Key CB Query Fields
 
-**CB Cloud Enterprise EDR fields:**
+**Carbon Black Cloud Enterprise EDR fields** (self-hosted EDR uses different names such as `cmdline` and `username`):
 | Field | Description | Example |
 |---|---|---|
 | `process_name` | Process filename | `process_name:powershell.exe` |
-| `cmdline` | Full command line | `cmdline:*-encodedcommand*` |
+| `process_cmdline` | Full command line | `process_cmdline:*-encodedcommand*` |
 | `parent_name` | Parent process name | `parent_name:winword.exe` |
 | `process_hash` | SHA256 of process | `process_hash:<sha256>` |
 | `device_name` | Endpoint hostname | `device_name:WORKSTATION001` |
-| `username` | Executing user | `username:CORP\\jsmith` |
+| `process_username` | Executing user | `process_username:CORP\\jsmith` |
 | `netconn_domain` | DNS domain in connection | `netconn_domain:evil.example.com` |
 | `netconn_ipv4` | Remote IPv4 address | `netconn_ipv4:192.168.1.100` |
 | `filemod_name` | Files written/modified | `filemod_name:*.exe` |
@@ -136,7 +145,7 @@ start:[2024-01-01T00:00:00 TO 2024-01-31T23:59:59]
 **Suspicious PowerShell execution:**
 ```
 process_name:powershell.exe AND
-(cmdline:*-enc* OR cmdline:*encodedcommand* OR cmdline:*-nop* OR cmdline:*bypass*)
+(process_cmdline:*-enc* OR process_cmdline:*encodedcommand* OR process_cmdline:*-nop* OR process_cmdline:*bypass*)
 ```
 
 **Office apps spawning scripting engines:**
@@ -168,7 +177,7 @@ AND process_name:(NOT services.exe NOT msiexec.exe NOT setup.exe)
 
 **Ransomware pre-execution (shadow copy deletion):**
 ```
-cmdline:(*vssadmin*delete* OR *wmic*shadowcopy*delete* OR *bcdedit*recoveryenabled*)
+process_cmdline:(*vssadmin*delete* OR *wmic*shadowcopy*delete* OR *bcdedit*recoveryenabled*)
 ```
 
 ## Process Tree Investigation
@@ -245,8 +254,8 @@ netconn_ipv4:[1.0.0.0 TO 223.255.255.255]
 
 **Watchlist: New services installed from unusual paths**
 ```
-process_name:sc.exe AND cmdline:*create* AND
-cmdline:(NOT "C:\\Windows\\*" NOT "C:\\Program Files\\*")
+process_name:sc.exe AND process_cmdline:*create* AND
+process_cmdline:(NOT "C:\\Windows\\*" NOT "C:\\Program Files\\*")
 ```
 
 **Watchlist: LSASS access from non-system processes**
@@ -255,7 +264,7 @@ crossproc_name:lsass.exe AND
 process_name:(NOT MsMpEng.exe NOT csrss.exe NOT werfault.exe NOT svchost.exe)
 ```
 
-## Live Response (CB Enterprise EDR)
+## Live Response (Carbon Black Cloud and Carbon Black EDR)
 
 Live Response provides an interactive shell session for incident response.
 
@@ -359,29 +368,23 @@ For environments where trusted applications are being blocked:
 2. Add by: File hash, certificate, or path
 3. Apply to: All devices or specific policy group
 
-## Important Note: Broadcom Acquisition
+## Broadcom Ownership
 
-Broadcom acquired VMware (and Carbon Black) in November 2023. Key considerations:
-
-- **Roadmap uncertainty**: Product direction, integration, and licensing terms may change
-- **Licensing changes**: Broadcom has reorganized VMware licensing; verify current Carbon Black licensing with Broadcom sales
-- **Migration consideration**: Organizations evaluating new EDR deployments should compare Carbon Black against competitive platforms given roadmap uncertainty
-- **Existing customers**: Existing deployments continue to function; evaluate renewal decisions carefully
-- **Support**: Support is now through Broadcom support channels
-
-For new EDR deployments, compare CB against CrowdStrike Falcon, SentinelOne, or Microsoft Defender for Endpoint with explicit attention to vendor stability and roadmap.
+- Support, documentation (TechDocs) and licensing run through Broadcom; self-hosted EDR packages come from the Broadcom registry and need an access token.
+- For renewals and new deployments, confirm roadmap, SKU availability and support terms for the specific product, as for any EDR vendor.
 
 ## Official Vendor Sources
 Cite and fetch only these domains for Carbon Black; anything else needs owner vetting.
 - Vendor: Broadcom (Carbon Black)
-- Domains: `techdocs.broadcom.com`, `knowledge.broadcom.com`, `docs.broadcom.com`, `developer.carbonblack.com`
+- Domains: `techdocs.broadcom.com`, `knowledge.broadcom.com`, `docs.broadcom.com`, `developer.carbonblack.com`, `github.com/carbonblack`
+- Current release sources (December 2026): https://techdocs.broadcom.com/us/en/carbon-black/edr/carbon-black-edr/7-9-3/edr-server-releases/edr-rn-7-9-3.html, https://techdocs.broadcom.com/us/en/carbon-black/app-control/carbon-black-app-control/8-13-0/carbon-black-app-control-server-8-13-0-release-notes.html, https://jp.broadcom.com/company/news/articles/security/broadcom-brings-together-two-proven-portfolios-to-deliver-complete-hybrid-cloud-cybersecurity, https://github.com/carbonblack/carbon-black-cloud-sdk-python
 - Key pages: https://techdocs.broadcom.com/us/en/carbon-black/cloud/carbon-black-cloud-sensors/index/cbc-sensor-installation-guide-tile/GUID-8DD05446-4094-4019-AA0C-D2ED1CB15FC0-en/GUID-E304D9FC-8B74-4139-BA11-1825B07F4CC2-en.html, https://knowledge.broadcom.com/external/article/288254/edr-is-the-solr-data-at-rest-encrypted.html
 
 ## Post-Quantum Cryptography (PQC)
 
 As of 2026-12, Broadcom's Carbon Black Cloud Cryptographic Protocol Requirements list TLS 1.2/1.3 suites with ECDHE key exchange only and no PQC statement (fetched 2026-12-05), so sensor-to-cloud TLS is classical. Sensor signing is Broadcom-controlled; no PQC statement was found for it. On-prem EDR servers terminate TLS on infrastructure you run.
 
-- Always confirm the sensor-backend TLS groups and code-signing algorithm with Broadcom support. Treat this as part of the roadmap-uncertainty review below.
+- Always confirm the sensor-backend TLS groups and code-signing algorithm with Broadcom support. Include it in the vendor review.
 - For self-hosted Carbon Black EDR servers, always enforce TLS 1.3 and put a PQC-capable reverse proxy or OS crypto policy in front of the console where supported. The server's bundled TLS stack decides whether ML-KEM is possible [UNVERIFIED].
 - Use Live Query (osquery) to inventory OpenSSL and OpenSSH package versions on endpoints that cannot negotiate ML-KEM. Carbon Black has no native crypto/CBOM inventory [UNVERIFIED].
 - See the `pki` skill for certificate migration.

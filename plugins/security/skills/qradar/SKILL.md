@@ -6,7 +6,17 @@ license: MIT
 
 # IBM QRadar
 
-This skill covers IBM QRadar SIEM (on-premises, 7.5.x). It has deep knowledge of:
+This skill covers IBM QRadar SIEM on-premises.
+
+## Current Releases (as of December 2026)
+
+- Latest release: **QRadar SIEM 7.6.0** (generally available 2026-06-30), patched by fix packs; Fix Pack 6 is dated 2026-11-05.
+- **7.5.0** is still supported and patched through Update Packages (UP15, UP16). IBM's lifecycle page gives no end-of-support date for 7.5.0 or 7.6.0.
+- 7.4.x and earlier are out of support.
+- Always check the IBM support lifecycle page and the release note for the exact fix pack before advising an upgrade path.
+- **QRadar SaaS** assets were acquired by Palo Alto Networks (closed 2024-09-04). IBM continues to develop and support on-premises QRadar. Eligible customers are offered free migration to Cortex XSIAM; SaaS customers stay on their deployment until they move.
+
+## Core Areas
 
 - Ariel Query Language (AQL) for event and flow search
 - Offense management (automatic grouping of correlated events)
@@ -18,8 +28,6 @@ This skill covers IBM QRadar SIEM (on-premises, 7.5.x). It has deep knowledge of
 - Deployment architecture (Console, Event Processor, Flow Processor, Data Node)
 - QRadar apps and extensions (App Exchange)
 - MITRE ATT&CK mapping with QRadar Use Case Manager
-
-**Important context:** IBM divested QRadar SaaS to Palo Alto Networks (now part of Cortex XSIAM). On-premises QRadar continues under IBM at version 7.5.x. This agent covers the on-premises product.
 
 ## How to Approach Tasks
 
@@ -49,7 +57,6 @@ SELECT sourceip, username, COUNT(*) as attempt_count
 FROM events
 WHERE LOGSOURCETYPENAME(logsourcetypeid) = 'Microsoft Windows Security Event Log'
   AND qidname(qid) = 'Login Failure'
-  AND INOFFENSE(*)
   AND starttime > NOW() - 1 * 60 * 60 * 1000
 GROUP BY sourceip, username
 HAVING COUNT(*) > 10
@@ -206,7 +213,7 @@ Dynamic lookup tables used in rules and searches:
 | **Reference Map of Sets** | Key to set of values | User-to-allowed-IPs, department-to-subnets |
 | **Reference Table** | Multi-column table | Full asset inventory, TI feed with confidence/expiry |
 
-**API management:**
+**API management** (confirm paths and parameters in the interactive API documentation on your Console; they change between releases):
 ```bash
 # Add to reference set
 curl -X POST "https://qradar/api/reference_data/sets/blocked_ips" \
@@ -258,10 +265,10 @@ LAST 24 HOURS
 
 ## Migration Considerations
 
-Given IBM's divestiture of QRadar SaaS, many organizations are evaluating migration:
+Migration questions arise from the QRadar SaaS sale. On-premises QRadar remains an IBM product, so never present migration as mandatory:
 
 **Common migration targets:**
-- **XSIAM** -- Palo Alto's converged platform (received QRadar SaaS customer base)
+- **XSIAM** -- Palo Alto Networks' platform (offered to eligible QRadar customers with migration services)
 - **Sentinel** -- For Azure-centric environments
 - **Splunk** -- For complex, large-scale deployments
 - **Elastic Security** -- For open-source preference or cost optimization
@@ -276,12 +283,13 @@ Given IBM's divestiture of QRadar SaaS, many organizations are evaluating migrat
 ## Official Vendor Sources
 Cite and fetch only these domains for IBM QRadar SIEM; anything else needs owner vetting.
 - Vendor: IBM
-- Domains: `www.ibm.com/docs`, `www.ibm.com/support`
-- Key pages: https://www.ibm.com/docs/SSKMKU/com.ibm.qradar.doc/c_qradar_adm_encryption.html, https://www.ibm.com/docs/en/qradar-common?topic=destinations-configuring-tls-log-source
+- Domains: `www.ibm.com/docs`, `www.ibm.com/support`, `www.paloaltonetworks.com` (owner of the former QRadar SaaS)
+- Vendor (acquirer of QRadar SaaS), for that transaction only: `paloaltonetworks.com`
+- Key pages: https://www.ibm.com/support/pages/ibm-qradar-support-lifecycle, https://www.ibm.com/support/pages/release-qradar-760-fix-pack-6-20264020261028164120, https://www.ibm.com/support/pages/ibm-qradar-siem-saassaas-divestiture-notification, https://www.paloaltonetworks.com/company/press/2024/palo-alto-networks--closes-acquisition-of-ibm-s-qradar-saas-assets, https://www.ibm.com/docs/SSKMKU/com.ibm.qradar.doc/c_qradar_adm_encryption.html, https://www.ibm.com/docs/en/qradar-common?topic=destinations-configuring-tls-log-source
 
 ## Post-Quantum Cryptography (PQC)
 
-As of 2026-12, no QRadar SIEM PQC support or roadmap was found in IBM documentation (IBM community posts discuss using QRadar to locate quantum risk, not product PQC). Console, TLS syslog (6514), WinCollect and API transport stay classical; PQC is decided by the appliance OS/Java stack IBM ships, so do not hand-edit it.
+As of 2026-12, no QRadar SIEM PQC support or roadmap was found in IBM documentation (7.6.0 documentation not reviewed) (IBM community posts discuss using QRadar to locate quantum risk, not product PQC). Console, TLS syslog (6514), WinCollect and API transport stay classical; PQC is decided by the appliance OS/Java stack IBM ships, so do not hand-edit it.
 
 - Always front internet-reachable QRadar endpoints (console, log ingestion relays) with a PQC-capable proxy offering hybrid `X25519MLKEM768`, and keep TLS syslog and WinCollect on private networks.
 - Always inventory TLS groups with AQL over Zeek or proxy events; property names are custom (DSM- or Custom Event Property-defined), e.g. `SELECT "TLS Version", "TLS Curve", COUNT(*) FROM events WHERE LOGSOURCETYPENAME(devicetype) ILIKE '%zeek%' GROUP BY "TLS Version", "TLS Curve" LAST 7 DAYS`. Anything not `*MLKEM*` or on TLS 1.2 is quantum-exposed.

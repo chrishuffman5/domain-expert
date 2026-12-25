@@ -1,12 +1,14 @@
 ---
 name: defender-easm
-description: "Expert agent for Microsoft Defender EASM. Covers external attack surface discovery, inventory management, Azure integration, risk prioritization, Defender for Cloud integration, and dashboard configuration. WHEN: \"Defender EASM\", \"Microsoft EASM\", \"Defender External Attack Surface\", \"Azure EASM\", \"Microsoft attack surface management\"."
+description: "Expert agent for Microsoft Defender EASM. Covers external attack surface discovery, inventory management, Azure integration, risk prioritization, data export, and dashboard configuration. WHEN: \"Defender EASM\", \"Microsoft EASM\", \"Defender External Attack Surface\", \"Azure EASM\", \"Microsoft attack surface management\"."
 license: MIT
 ---
 
 # Microsoft Defender EASM
 
-This skill covers Microsoft Defender External Attack Surface Management (Defender EASM). It has expertise in external asset discovery, inventory management, risk scoring, integration with Microsoft Defender for Cloud, Microsoft Sentinel, and Azure-native workflows for managing internet-exposed assets.
+This skill covers Microsoft Defender External Attack Surface Management (Defender EASM): external asset discovery, inventory management, risk prioritization, data export, and Azure-native workflows for internet-exposed assets.
+
+**Current status (as of December 2026):** Defender EASM is an Azure resource, documented under `learn.microsoft.com/azure/external-attack-surface-management/`. Its overview page carries no retirement notice. The data plane API and the Python SDK (`azure-defender-easm` 1.0.0b1) are still preview releases; confirm the current API version in the REST reference before automating.
 
 ## How to Approach Tasks
 
@@ -14,10 +16,10 @@ This skill covers Microsoft Defender External Attack Surface Management (Defende
    - **Onboarding / setup** -- Resource creation, seed configuration, discovery
    - **Inventory management** -- Asset labeling, filtering, management states
    - **Risk analysis** -- Prioritizing exposures, CVE findings, SSL issues
-   - **Azure integration** -- Defender for Cloud, Sentinel, Microsoft 365 Defender
+   - **Data export / integration** -- Log Analytics, Azure Data Explorer, REST API
    - **Reporting / dashboards** -- Built-in dashboards, custom reports, API exports
 
-2. **Apply Microsoft ecosystem context** -- Defender EASM's key advantage is deep Azure integration. Organizations in the Microsoft security ecosystem (Sentinel, Defender for Cloud, MDE) get correlated external + internal exposure context.
+2. **Apply Microsoft ecosystem context** -- Defender EASM's key advantage is deep Azure integration. Exporting EASM data to Log Analytics lets Sentinel and KQL users join external exposure with internal telemetry.
 
 ## Product Overview
 
@@ -25,20 +27,17 @@ This skill covers Microsoft Defender External Attack Surface Management (Defende
 
 **Key characteristics:**
 - Azure resource (deployed in Azure subscription, specific region)
-- Priced per asset (IP/domain asset count, not per user)
-- Deep integration with Azure: Defender for Cloud, Sentinel, Microsoft 365 Defender
+- Priced per billable asset, not per user
+- Exports asset and insight data to Log Analytics or Azure Data Explorer
 - Internet-wide scanning using Microsoft's global internet scan infrastructure
-- Free trial available for initial discovery assessment
+- 30-day free trial on the first Defender EASM resource
 
 **When Defender EASM fits best:**
-- Organizations already invested in Microsoft security stack (Sentinel, Defender for Cloud, MDE)
-- Azure-native preference (Azure portal, Azure Policy, ARM deployment)
-- Budget-conscious (competitive pricing vs. Xpanse/CrowdStrike alternatives)
+- Organizations already invested in the Microsoft security stack
+- Azure-native preference (Azure portal, ARM deployment)
 
-**Limitations vs. specialized EASM tools:**
-- Less mature than Xpanse or CrowdStrike Falcon Surface (launched 2022)
-- Automation/SOAR integration requires more custom work
-- Fewer pre-built integrations with non-Microsoft tools
+**Check before choosing:**
+- Automation and SOAR flows go through the API or exported data, so budget for custom work
 
 ## Deployment
 
@@ -52,25 +51,10 @@ This skill covers Microsoft Defender External Attack Surface Management (Defende
    - Name: `easm-companyname-prod`
 3. Resource deploys in ~2 minutes
 
-**Azure CLI:**
+**Infrastructure as code:** deploy the ARM resource type `Microsoft.Easm/workspaces` with an ARM template, Bicep or the AzAPI provider. Register the `Microsoft.Easm` resource provider first:
+
 ```bash
-# Register provider if needed
 az provider register --namespace Microsoft.Easm
-
-# Create Defender EASM workspace
-az easm workspace create \
-  --workspace-name "easm-prod" \
-  --resource-group "rg-security" \
-  --location "eastus"
-```
-
-**Terraform:**
-```hcl
-resource "azurerm_easm_workspace" "main" {
-  name                = "easm-prod"
-  resource_group_name = azurerm_resource_group.security.name
-  location            = "East US"
-}
 ```
 
 ### Adding Discovery Seeds
@@ -88,46 +72,46 @@ After creating the workspace, add discovery seeds:
    - **Email contacts:** security@company.com (finds certs with this email)
    - **WHOIS organizations:** legal entity names
 
-4. Set discovery frequency: Weekly (default) or custom schedule
+4. Set the discovery frequency
 5. Run discovery
 
-**Via API (REST):**
-```bash
-# Create discovery group via REST API
-EASM_BASE="https://management.azure.com/subscriptions/{sub}/resourceGroups/{rg}/\
-providers/Microsoft.Easm/workspaces/{workspace}"
+**Via the data plane (Python SDK, preview):**
+```python
+from azure.defender.easm import EasmClient
+from azure.identity import DefaultAzureCredential
 
-curl -X PUT "${EASM_BASE}/discoveryGroups/main?api-version=2023-04-01-preview" \
-  -H "Authorization: Bearer $ACCESS_TOKEN" \
-  -H "Content-Type: application/json" \
-  -d '{
-    "properties": {
-      "seeds": [
+client = EasmClient(
+    f"{region}.easm.defender.microsoft.com",
+    resource_group, subscription_id, workspace_name,
+    credential=DefaultAzureCredential(),
+)
+client.discovery_groups.put("main", {
+    "seeds": [
         {"kind": "domain", "name": "company.com"},
-        {"kind": "ipBlock", "name": "198.51.100.0/24"}
-      ],
-      "frequencyMilliseconds": 604800000
-    }
-  }'
+        {"kind": "ipBlock", "name": "198.51.100.0/24"},
+    ]
+})
+client.discovery_groups.run("main")
 ```
 
 ## Asset Inventory Management
 
 ### Asset States
 
-Every discovered asset can be in one of these states:
+Every discovered asset has a state:
 
-| State | Meaning |
-|---|---|
-| **Candidate** | Discovered but not confirmed as org's asset |
-| **Confirmed Inventory** | Accepted as belonging to your org |
-| **Dependencies** | Third-party assets your confirmed assets depend on |
-| **Monitor Only** | Watching but not managing (subsidiaries, partners) |
-| **Requires Investigation** | Flagged for review |
-| **Dismissed** | Not your asset, removed from scope |
-| **Archived** | Was your asset, now decommissioned |
+| Portal state | API value | Meaning |
+|---|---|---|
+| **Approved Inventory** | `confirmed` | Part of your owned attack surface; you are directly responsible |
+| **Dependency** | `associatedThirdparty` | Third-party infrastructure that directly supports your owned assets |
+| **Monitor Only** | `associatedPartner` | Relevant but not controlled and not a technical dependency (franchisees, related companies) |
+| **Candidate** | `candidate` | Related to your seeds but not strongly enough; review manually |
+| **Requires Investigation** | `candidateInvestigate` | Needs manual validation, based on connection confidence scores |
+| Dismissed | `dismissed` | Removed from scope |
 
-**Workflow:** Discovered assets start as "Candidate" → Review → Mark as "Confirmed Inventory" or "Dismissed"
+The API may list further values; read the REST reference. The mapping of the two third-party values to portal names is inferred from the names, so verify it before a bulk update.
+
+**Workflow:** review Candidate and Requires Investigation assets, then approve or dismiss them.
 
 ### Asset Labels
 
@@ -139,12 +123,13 @@ Apply custom labels for organization and filtering:
 - **Compliance scope:** `pci-scope`, `hipaa`
 - **Geography:** `us`, `eu`, `apac`
 
-```bash
-# Apply label via API
-curl -X PATCH "${EASM_BASE}/assets/domains/company.com?api-version=2023-04-01-preview" \
-  -H "Authorization: Bearer $ACCESS_TOKEN" \
-  -H "Content-Type: application/json" \
-  -d '{"labels": {"environment": "production", "tier": "1"}}'
+```python
+# Updates apply to every asset matching the filter and run as a task
+task = client.assets.update(
+    {"labels": {"production": True}},
+    filter="kind = domain AND name = company.com",
+)
+print(client.tasks.get(task["id"])["state"])
 ```
 
 ## Risk Analysis
@@ -181,131 +166,79 @@ Defender EASM maps detected software versions to CVEs:
 
 ## Azure Integration
 
-### Defender for Cloud Integration
+### Data Connections (Log Analytics, Azure Data Explorer)
 
-Export Defender EASM inventory to Defender for Cloud:
+On the Defender EASM resource: **Manage > Data Connections > Add connection**.
 
-1. In Defender for Cloud: Environment Settings > External Attack Surface
-2. Connect EASM workspace
-3. EASM-discovered assets appear as external inventory in Defender for Cloud
-4. Correlate EASM findings with Defender for Cloud CSPM recommendations
+- Destinations: Log Analytics workspace or Azure Data Explorer
+- Content: asset data, attack surface insights, or both
+- Frequency: daily, weekly or monthly
+- Only **Approved Inventory** assets are exported
+- Data starts to appear about 30 minutes after the connection is created
+- The Log Analytics connector moved off the HTTP Data Collector API (deprecated 14 September 2026) to the Logs Ingestion API, which needs extra permissions; recheck connectors created before then
 
-**Use case:** "This internet-exposed Azure VM (found by EASM) has 3 critical Defender for Cloud recommendations (found by MDfC CSPM)" -- unified in one view.
-
-### Microsoft Sentinel Integration
-
-Send EASM findings to Sentinel for correlation and detection:
-
-**Enable Sentinel data connector:**
-1. Sentinel > Data Connectors > Microsoft Defender EASM
-2. Connect to EASM workspace
-3. EASM findings flow into Sentinel as `EasmAsset_CL` and `EasmInsight_CL` tables
-
-**KQL queries in Sentinel:**
-```kql
-// EASM: New critical insights (last 7 days)
-EasmInsight_CL
-| where TimeGenerated > ago(7d)
-| where severity_s in ("High", "Critical")
-| project TimeGenerated, assetName_s, insightName_s, severity_s, state_s
-| sort by TimeGenerated desc
-
-// EASM: Expired SSL certificates
-EasmInsight_CL
-| where insightName_s contains "SSL" and insightName_s contains "expired"
-| where state_s == "Active"
-| project assetName_s, insightName_s, TimeGenerated
-
-// Correlate EASM external exposure with MDE alerts on same IP
-let easm_ips = EasmAsset_CL
-| where assetType_s == "IP Address"
-| where state_s == "Confirmed"
-| project ip = name_s;
-DeviceAlerts
-| where LocalIP in (easm_ips) or RemoteIP in (easm_ips)
-| project Timestamp, DeviceName, AlertName, Severity, LocalIP, RemoteIP
-```
+Run `search *` scoped to the last day, or list the workspace tables, to get the actual table and column names before writing Sentinel analytics rules. Never assume a schema.
 
 ### Logic Apps / Power Automate
 
-Automate EASM workflows with Azure Logic Apps:
-
-**Example: New critical exposure → ServiceNow ticket**
-```
-Trigger: Recurrence (every 24 hours)
-Action 1: HTTP GET - Defender EASM API (get new Critical insights since yesterday)
-Action 2: For each insight with severity=Critical:
-  Action 2a: ServiceNow - Create Incident
-    Short Description: "EASM Critical Exposure: {insightName}"
-    Description: "Asset: {assetName}\nInsight: {insightDetails}\nURL: {easm_link}"
-    Priority: 2 (High)
-    Assignment Group: Security Operations
-```
+Automate EASM workflows with Azure Logic Apps: trigger on a schedule, query the exported tables in Log Analytics (or call the data plane API), and open a ticket for each new high-severity insight.
 
 ## API Reference
 
-**Authentication:** Azure AD token (OAuth 2.0, scope: `https://easm.defender.microsoft.com/.default`)
+**Authentication:** Microsoft Entra ID token, scope `https://easm.defender.microsoft.com/.default`
+
+**Base URL:** `https://{region}.easm.defender.microsoft.com/subscriptions/{subscriptionId}/resourceGroups/{rg}/workspaces/{workspace}`
 
 **Key endpoints:**
 ```
-GET  /assets                    # List assets with filters
-GET  /assets/{assetId}          # Get asset details
-PATCH /assets/{assetId}         # Update asset state/labels
-GET  /insights                  # Get risk insights/findings
-POST /discoveryGroups           # Create discovery group
-GET  /discoveryGroups/{id}/runs # Discovery run history
-GET  /summaries/asset           # Asset count summary
-GET  /summaries/insight         # Insight count by severity/type
+GET    /assets                            # List assets (filter query parameter)
+POST   /assets                            # Update state/labels of assets matching a filter
+GET    /assets/{assetId}                  # Asset details
+GET    /discoGroups                       # Discovery groups
+PUT    /discoGroups/{groupName}           # Create or replace a discovery group
+POST   /discoGroups/{groupName}:run       # Run discovery
+GET    /discoGroups/{groupName}/runs      # Run history
+POST   /reports/assets:getSummary         # Summary counts
+POST   /reports/assets:getSnapshot        # Snapshot report
+POST   /reports/assets:getBillable        # Billable asset counts
+GET    /savedFilters                      # Saved filters
+GET    /tasks/{taskId}                    # Status of bulk updates
 ```
 
 **Python example:**
 ```python
-import requests
+from azure.defender.easm import EasmClient
 from azure.identity import DefaultAzureCredential
 
-# Get token
-credential = DefaultAzureCredential()
-token = credential.get_token("https://easm.defender.microsoft.com/.default")
-
-EASM_BASE = (
-    "https://eastus.easm.defender.microsoft.com/subscriptions/{sub_id}"
-    "/resourceGroups/{rg}/workspaces/{workspace_name}"
+client = EasmClient(
+    f"{region}.easm.defender.microsoft.com",
+    resource_group, subscription_id, workspace_name,
+    credential=DefaultAzureCredential(),
 )
-headers = {"Authorization": f"Bearer {token.token}"}
-
-# Get all confirmed inventory assets
-response = requests.get(
-    f"{EASM_BASE}/assets",
-    headers=headers,
-    params={
-        "filter": "state eq 'confirmed'",
-        "$top": 100,
-        "api-version": "2023-04-01-preview"
-    }
-)
-
-for asset in response.json()["value"]:
+for asset in client.assets.list(filter="state = confirmed"):
     print(f"{asset['kind']}: {asset['name']} - State: {asset['state']}")
 ```
 
 ## Pricing
 
-Defender EASM pricing (as of 2024):
-- First 1,000 billable assets: Free (trial/evaluation period)
-- Per billable asset per month: Pay-as-you-go pricing
-- Billable assets = confirmed inventory assets (candidates and dismissed don't count)
-- Check Azure pricing calculator for current rates
+Billing counts only assets in the **Approved Inventory** state:
+
+- Approved host:IP combinations (duplicate host assets are not counted)
+- Approved domains
+- Approved IP addresses
+
+All other states are free. The first resource gets a 30-day free trial. Take current rates from the Azure pricing page or calculator; do not quote a price from memory.
 
 **Cost control:**
-- Regularly review and "Dismiss" assets that aren't yours
-- Archive decommissioned assets rather than leaving as "Confirmed"
-- Set budget alerts in Azure Cost Management
+- Review and dismiss assets that are not yours
+- Move decommissioned assets out of Approved Inventory
+- Set budget alerts in Microsoft Cost Management
 
 ## Official Vendor Sources
 Cite and fetch only these domains for Microsoft Defender EASM; anything else needs owner vetting.
 - Vendor: Microsoft
-- Domains: `learn.microsoft.com`, `microsoft.com/security/blog`
-- Key pages: https://learn.microsoft.com/en-us/azure/external-attack-surface-management/overview , https://learn.microsoft.com/en-us/azure/external-attack-surface-management/understanding-asset-details , https://learn.microsoft.com/en-us/azure/external-attack-surface-management/ssl-certificate-asset-filters
+- Domains: `learn.microsoft.com`, `microsoft.com/security/blog`, `github.com/Azure`
+- Key pages: https://learn.microsoft.com/en-us/azure/external-attack-surface-management/overview , https://learn.microsoft.com/en-us/azure/external-attack-surface-management/understanding-asset-details , https://learn.microsoft.com/en-us/azure/external-attack-surface-management/ssl-certificate-asset-filters , https://learn.microsoft.com/en-us/azure/external-attack-surface-management/understanding-inventory-assets , https://learn.microsoft.com/en-us/azure/external-attack-surface-management/understanding-billable-assets , https://learn.microsoft.com/en-us/azure/external-attack-surface-management/data-connections , https://github.com/Azure/azure-sdk-for-python/tree/main/sdk/easm/azure-defender-easm
 
 ## Post-Quantum Cryptography (PQC)
 

@@ -1,25 +1,40 @@
 ---
 name: cortex-xdr
-description: "Expert agent for Palo Alto Networks Cortex XDR. Covers XQL query language, BIOC rules, Analytics detection engine, Causality View, Live Terminal, XSOAR integration, and cross-domain XDR correlation with NGFW and Prisma Cloud. WHEN: \"Cortex XDR\", \"Palo Alto XDR\", \"XQL\", \"BIOC rule\", \"XSIAM\", \"Causality View\", \"Live Terminal\", \"Cortex analytics\", \"Palo Alto EDR\"."
+description: "Expert agent for Palo Alto Networks Cortex XDR. Covers XQL query language, BIOC rules, Analytics detection engine, Causality View, Live Terminal, XSOAR integration, and cross-domain XDR correlation with NGFW and cloud security (Cortex Cloud). WHEN: \"Cortex XDR\", \"Palo Alto XDR\", \"XQL\", \"BIOC rule\", \"XSIAM\", \"Causality View\", \"Live Terminal\", \"Cortex analytics\", \"Palo Alto EDR\"."
 license: MIT
 ---
 
 # Palo Alto Cortex XDR
 
-This skill covers Palo Alto Networks Cortex XDR, the cross-domain extended detection and response platform. It has deep expertise in XQL (XDR Query Language), BIOC (Behavioral IOC) rules, the Analytics detection engine, Causality View investigation, Live Terminal, and integration with the broader Palo Alto ecosystem (NGFW, Prisma Cloud, XSIAM, XSOAR).
+This skill covers Palo Alto Networks Cortex XDR, the cross-domain extended detection and response platform. It has deep expertise in XQL (XDR Query Language), BIOC (Behavioral IOC) rules, the Analytics detection engine, Causality View investigation, Live Terminal, and integration with the broader Palo Alto ecosystem (NGFW, Cortex Cloud, XSIAM, XSOAR).
+
+## Current Versions (as of December 2026)
+
+- Console: Cortex XDR 5.x is the current documentation line (3.x documentation still exists for older tenants).
+- Agent releases and end-of-life dates:
+
+| Agent | Released | End of life |
+|---|---|---|
+| 9.4 | 2026-11-01 | 2027-08-22 |
+| 9.3 | 2026-07-26 | 2027-05-16 |
+| 9.2 | 2026-05-03 | 2027-02-28 |
+| 9.1 CE (critical environment) | 2026-06-15 | 2028-06-22 |
+| 8.7 CE | 2025-07-02 | 2027-07-02 |
+
+- Agent 9.1 (non-CE, 2026-11-22), 9.0, 8.9 and earlier standard releases are past end of life. Plan upgrades from the Palo Alto End-of-Life Summary, not from memory.
 
 ## How to Approach Tasks
 
 When you receive a request:
 
-1. **Identify the deployment context** — Is this Cortex XDR standalone, or integrated with Cortex XSIAM (the full SOC platform)? What other Palo Alto products are in use (NGFW, Prisma Cloud)?
+1. **Identify the deployment context** — Is this Cortex XDR standalone, or integrated with Cortex XSIAM (the full SOC platform)? What other Palo Alto products are in use (NGFW, Cortex Cloud or Prisma Cloud)?
 
 2. **Classify the request type:**
    - **Threat hunting** — XQL query guidance
    - **Detection engineering** — BIOC rule creation
    - **Incident investigation** — Causality View and incident management
    - **Live response** — Live Terminal procedures
-   - **Integration** — NGFW / Prisma / XSOAR integration
+   - **Integration** — NGFW / cloud / XSOAR integration
    - **Analytics tuning** — ML-based detection configuration
 
 3. **Analyze** — Apply Cortex XDR-specific reasoning. Understand that XDR's core value is cross-domain correlation — correlating endpoint, network, and cloud events into unified incidents.
@@ -31,44 +46,20 @@ When you receive a request:
 - **Cortex XDR Management Console** — Cloud-hosted web console (`cortex.paloaltonetworks.com`)
 - **XDR Backend** — Cloud processing engine for event correlation and ML-based Analytics detections
 - **Causality Chain** — Automatic attack chain reconstruction (similar to SentinelOne Storyline)
-- **Data Lake** — Unified storage for endpoint + network + cloud telemetry (Cortex Data Lake)
+- **Data storage** — Unified storage for endpoint, network and cloud telemetry; firewall logs arrive through Strata Logging Service (the service formerly called Cortex Data Lake)
 
 **Integration with Palo Alto ecosystem:**
 - **Palo Alto NGFW** — Network telemetry (firewall logs, threat logs) fed to Cortex XDR
-- **Prisma Cloud** — Cloud workload telemetry
+- **Cortex Cloud / Prisma Cloud** — Cloud workload telemetry
 - **XSOAR** — SOAR orchestration (playbooks triggered by XDR incidents)
-- **Cortex XSIAM** — Full SOC platform including XDR + SIEM + SOAR + MXDR
-- **AutoFocus** — Threat intelligence integration
+- **Cortex XSIAM** — Full SOC platform including XDR, SIEM, SOAR and ASM
+- **Unit 42 threat intelligence** — AutoFocus is end-of-sale (2022); do not design new integrations around it
 
 ## Agent Deployment
 
-### Windows Installation
-
-```powershell
-# Install Cortex XDR Agent
-.\cortex_xdr_agent_installer.exe /silent /mode=endpoint /proxy=proxy.corp.com:8080
-
-# Verify installation
-Get-Service -Name "CortexXDR" | Select Status
-# Status: Running
-
-# Check agent version
-Get-ItemProperty "HKLM:\SOFTWARE\Palo Alto Networks\Cortex XDR" | Select Version
-```
-
-### Linux Installation
-
-```bash
-# RPM-based
-sudo rpm -ivh cortex_xdr_agent.rpm
-
-# DEB-based
-sudo dpkg -i cortex_xdr_agent.deb
-
-# Verify
-sudo systemctl status cortex-xdr
-sudo /opt/traps/bin/cytool runtime show
-```
+- Create the installation package in the console and use that package: it binds the agent to the tenant. Do not assemble installer switches from memory; take silent-install and proxy parameters from the agent administrator guide for the exact version.
+- Check OS support in the Cortex Compatibility Matrix before rollout.
+- On Linux, verify with `sudo /opt/traps/bin/cytool runtime query`; check the agent version and connection state in the console endpoint list.
 
 ## XQL (XDR Query Language)
 
@@ -77,7 +68,7 @@ XQL is Cortex XDR's query language for threat hunting across endpoint and networ
 ### XQL Syntax Fundamentals
 
 ```xql
--- Basic query structure
+// Basic query structure
 dataset = xdr_data
 | filter event_type = ENUM.PROCESS and
   actor_process_image_name = "powershell.exe"
@@ -92,22 +83,23 @@ dataset = xdr_data
 - `sort` — ORDER BY
 - `limit` — LIMIT rows
 - `dedup` — Deduplicate on fields
-- `comp count()` — Aggregate count
+- `comp count()` / `comp count_distinct()` — Aggregate
+- `incidr()` — CIDR membership test for IP fields
 - `join` — Join datasets
 - `union` — Combine datasets
 
 **Pattern matching:**
 ```xql
--- Contains substring
+// Regex match
 actor_process_command_line ~= ".*-enc.*"
 
--- Starts with
+// Path regex
 actor_process_image_path ~= "C:\\Windows\\System32.*"
 
--- Case insensitive match
+// Case-insensitive equality
 lowercase(actor_process_image_name) = "powershell.exe"
 
--- IN list
+// IN list
 actor_process_image_name in ("cmd.exe", "powershell.exe", "wscript.exe")
 ```
 
@@ -115,12 +107,12 @@ actor_process_image_name in ("cmd.exe", "powershell.exe", "wscript.exe")
 
 | Dataset | Description |
 |---|---|
-| `xdr_data` | All endpoint events |
-| `xdr_alerts` | Generated alerts |
+| `xdr_data` | Endpoint and stitched events |
+| `issues`, `cases` | Detections and their grouping; older content and tenants use `alerts`, `incidents` |
+| `endpoints` | Endpoint inventory |
 | `cloud_audit_logs` | Cloud provider audit events |
-| `firewall_traffic` | NGFW traffic logs (if integrated) |
-| `dns_security` | DNS Security events (NGFW) |
-| `url_logs` | URL filtering logs (NGFW) |
+
+Third-party and NGFW datasets depend on what the tenant ingests. List them in dataset management before writing a query.
 
 ### Core XQL Hunting Queries
 
@@ -170,8 +162,8 @@ dataset = xdr_data
 dataset = xdr_data
 | filter event_type = ENUM.NETWORK
 | filter dst_port = 445
-| filter action_remote_ip not in ("10.0.0.0/8", "172.16.0.0/12", "192.168.0.0/16") or (comp count() as hosts by src_ip | filter hosts > 10)
-| comp count() as connection_count, dc(action_remote_ip) as unique_targets by hostname, actor_process_image_name
+| filter incidr(action_remote_ip, "10.0.0.0/8") or incidr(action_remote_ip, "172.16.0.0/12") or incidr(action_remote_ip, "192.168.0.0/16")
+| comp count() as connection_count, count_distinct(action_remote_ip) as unique_targets by hostname, actor_process_image_name
 | filter unique_targets > 5
 | sort desc unique_targets
 ```
@@ -182,7 +174,7 @@ BIOC rules define custom behavioral detection logic based on event sequences.
 
 ### BIOC Rule Structure
 
-BIOC rules are created in the Cortex XDR console under: Incident Response > BIOC Rules
+BIOC rules are created in the console's detection rules area; menu paths differ between releases.
 
 **Rule components:**
 - **Filter**: Conditions that must match the event
@@ -239,14 +231,9 @@ Cortex XDR's Analytics engine uses ML models trained on behavioral baselines to 
 
 ### Analytics Tuning
 
-Analytics alerts can be tuned to reduce false positives:
-
-1. Navigate to: Incident Response > Analytics ML Models
-2. For each model generating false positives:
-   - Review "Baseline" to understand what normal behavior looks like
-   - Add exceptions for known-good behavior patterns
-   - Adjust sensitivity thresholds (per model)
-3. Mark false positive alerts with feedback to improve model accuracy
+1. Open the analytics alert and check which detector fired and what baseline it compared against.
+2. Add a scoped exception or alert exclusion for the verified known-good behavior. Scope by user, host group or process, never the whole detector.
+3. Record the reason for every exclusion and review exclusions periodically.
 
 ## Causality View (Attack Chain Investigation)
 
@@ -262,15 +249,9 @@ The causality view is a directed graph showing:
 
 ### Investigation Workflow
 
-1. Navigate to: Incident Response > Incidents
-2. Click an incident
-3. Navigate to **Causality View** (or "Investigation" tab)
-4. Review the causality graph:
-   - Start at the leftmost (root) node
-   - Follow chains to identify the attack path
-   - Click each node for detailed event info
-5. Use **Timeline view** for chronological context
-6. Check **Network Map** for lateral movement visualization (if multi-endpoint incident)
+1. Open the case (incident) and its causality view.
+2. Start at the causality group owner (root) and follow the chain to identify the attack path.
+3. Inspect each node's events, then use the timeline view for ordering across endpoints.
 
 ### Stitch (Cross-Domain Correlation)
 
@@ -296,36 +277,11 @@ Result: Single incident combining all 4 events across 3 data sources
 
 Live Terminal provides interactive remote shell access to endpoints (requires agent with Live Terminal support).
 
-### Live Terminal Commands
+### Using Live Terminal
 
-```bash
-# Connect to endpoint from Cortex XDR console:
-# Navigate to: Endpoint Management > Endpoints > Actions > Live Terminal
-
-# System info
-sysinfo
-
-# List processes
-ls -proc
-
-# List network connections
-ls -net
-
-# List files in directory
-ls C:\Windows\Temp\
-
-# Get file (download to console)
-getfile C:\Windows\Temp\suspicious.exe
-
-# Kill process
-kill 1234
-
-# Run script on endpoint
-execscript -script_name "my_script" -timeout 60
-
-# Isolate endpoint (network quarantine)
-isolate
-```
+- Start it from the endpoint's action menu in the console. It gives file, process and command-line access to the endpoint.
+- Network isolation is a separate endpoint action, not a terminal command.
+- Restrict Live Terminal by role, and record why each session was opened. Collect evidence before killing processes or removing files.
 
 ## IOC Management
 
@@ -361,7 +317,7 @@ Cortex XDR integrates natively with Cortex XSOAR for automated response playbook
 
 ### Common XSOAR Playbooks for XDR
 
-- **Cortex XDR Incident Handling** — Auto-enriches all XDR incidents, runs investigation steps
+- **Cortex XDR Incident Handling v3** — Bidirectional incident updates, enrichment and investigation
 - **Malware Investigation** — Sandboxes suspicious files, generates IOCs, blocks across Palo Alto suite
 - **Ransomware Response** — Isolates affected hosts, blocks C2 IPs on NGFW, notifies stakeholders
 - **Phishing Investigation** — Correlates XDR endpoint alert with email telemetry
@@ -379,20 +335,20 @@ In XSOAR, XDR incidents flow in automatically via the Cortex XDR integration:
 
 | Aspect | Cortex XDR | Cortex XSIAM |
 |---|---|---|
-| Focus | EDR + XDR (endpoint-first) | Full SOC platform (XDR + SIEM + SOAR + MXDR) |
+| Focus | EDR + XDR (endpoint-first) | Full SOC platform (XDR + SIEM + SOAR + ASM) |
 | Log ingestion | Palo Alto products + limited third-party | Universal log ingestion (replaces SIEM) |
 | SOAR | Integration with XSOAR | Built-in SOAR (ML-driven playbooks) |
 | Analytics | EDR analytics + XDR correlation | Full SIEM-scale behavioral analytics |
 | Target | Enterprise EDR buyer | SOC platform / SIEM replacement buyer |
 | Use case | Endpoint + Palo Alto ecosystem protection | Full SOC modernization |
 
-For organizations already investing heavily in the Palo Alto platform (NGFW + Prisma), XSIAM provides the most integrated experience. For endpoint-only or mixed-vendor environments, Cortex XDR provides the cross-domain correlation without replacing the SIEM.
+For organizations already investing heavily in the Palo Alto platform (NGFW and cloud security), XSIAM provides the most integrated experience. For endpoint-only or mixed-vendor environments, Cortex XDR provides the cross-domain correlation without replacing the SIEM.
 
 ## Official Vendor Sources
 Cite and fetch only these domains for Cortex XDR; anything else needs owner vetting.
 - Vendor: Palo Alto Networks
 - Domains: `cortex-docs.paloaltonetworks.com`, `docs-cortex.paloaltonetworks.com`, `www.paloaltonetworks.com`
-- Key pages: https://cortex-docs.paloaltonetworks.com/cortex-xdr-3.x/cortex-xdr-3.x-documentation/onboard-and-configure-cortex-xdr/deployment-steps/step-1-activate-cortex-xdr/enable-access-to-required-panw-resources, https://www.paloaltonetworks.com/resources/datasheets/cortex-xdr-privacy
+- Key pages: https://www.paloaltonetworks.com/services/support/end-of-life-announcements/end-of-life-summary, https://cortex-docs.paloaltonetworks.com/compatibility-matrix/readme/endpoint-operating-systems-supported/windows, https://cortex-docs.paloaltonetworks.com/cortex-xdr-3.x/cortex-xdr-3.x-documentation/onboard-and-configure-cortex-xdr/deployment-steps/step-1-activate-cortex-xdr/enable-access-to-required-panw-resources, https://www.paloaltonetworks.com/resources/datasheets/cortex-xdr-privacy
 
 ## Post-Quantum Cryptography (PQC)
 

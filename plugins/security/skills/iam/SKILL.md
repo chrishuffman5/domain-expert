@@ -30,6 +30,12 @@ This skill covers all Identity & Access Management (IAM) technologies. It provid
 - "Keycloak realm configuration" --> `keycloak`
 - "AWS IAM policy for cross-account access" --> `aws-iam`
 
+## Standards Baseline (as of December 2026)
+
+- Digital identity assurance: **NIST SP 800-63-4** (final, 2025) replaces 800-63-3. Assess AAL/IAL/FAL requirements against revision 4. https://csrc.nist.gov/pubs/sp/800/63/4/final
+- OAuth security: **RFC 9700** is the Best Current Practice. Use authorization code with PKCE; do not use the implicit grant or the resource owner password grant. https://www.rfc-editor.org/info/rfc9700/
+- **OAuth 2.1** is still an IETF draft, not an RFC. Do not cite it as a ratified standard. https://datatracker.ietf.org/doc/draft-ietf-oauth-v2-1/
+
 ## How to Approach Tasks
 
 When you receive a request:
@@ -111,7 +117,7 @@ The Joiner-Mover-Leaver (JML) lifecycle:
 - **SCIM push** -- IdP pushes changes to SPs via REST API. Standard approach.
 - **JIT provisioning** -- Account created on first SAML/OIDC login. Simple but no pre-provisioning for offline access.
 - **HR-driven** -- HR system (Workday, BambooHR, SAP SuccessFactors) is the source of truth. Changes flow: HR --> IdP --> Apps.
-- **Directory sync** -- AD Connect, LDAP sync. For hybrid environments bridging on-prem to cloud.
+- **Directory sync** -- Entra Connect Sync, Entra Cloud Sync, LDAP sync. For hybrid environments bridging on-prem to cloud.
 
 ### Identity Governance and Administration (IGA)
 
@@ -122,7 +128,7 @@ The Joiner-Mover-Leaver (JML) lifecycle:
 | **Separation of Duties (SOD)** | Prevent toxic combinations of access | SailPoint, Saviynt, Oracle |
 | **Role mining** | Discover roles from existing access patterns | SailPoint, Saviynt |
 | **Lifecycle workflows** | Automate JML processes | Entra ID Lifecycle Workflows, SailPoint, Okta Lifecycle Management |
-| **Privileged Access Management (PAM)** | Control and audit privileged access | CyberArk, Entra PIM, BeyondTrust, Delinea |
+| **Privileged Access Management (PAM)** | Control and audit privileged access | CyberArk (owned by Palo Alto Networks, Idira brand), Entra PIM, BeyondTrust, Delinea |
 
 ### Access Control Models
 
@@ -138,16 +144,16 @@ The Joiner-Mover-Leaver (JML) lifecycle:
 | Technology | Type | Best For | Deployment | Key Differentiator |
 |---|---|---|---|---|
 | **Entra ID** | Cloud IdP | Microsoft/Azure shops, hybrid with AD | Cloud (SaaS) | Deepest Microsoft integration, Conditional Access, PIM |
-| **Okta** | Cloud IdP | Multi-cloud, IdP-agnostic shops | Cloud (SaaS) | 7,000+ OIN integrations, Workflows, vendor-neutral |
+| **Okta** | Cloud IdP | Multi-cloud, IdP-agnostic shops | Cloud (SaaS) | Large OIN integration catalog, Workflows, vendor-neutral |
 | **Auth0** | CIAM | Customer-facing identity, developer-focused | Cloud (SaaS) | Actions extensibility, Organizations for B2B |
 | **Keycloak** | IdP | Self-hosted, open-source, customizable | Self-hosted | Full control, no licensing cost, extensible |
 | **Ping Identity** | Enterprise IdP | Large enterprise, complex federation | Hybrid/Cloud | DaVinci orchestration, decentralized identity |
 | **AD DS** | Directory | Windows-centric on-prem, GPO, Kerberos | On-premises | Group Policy, Windows device management, Kerberos |
-| **AD FS** | Federation | On-prem SAML/OIDC federation | On-premises | Claims-based auth, being replaced by Entra ID |
+| **AD FS** | Federation | On-prem SAML/OIDC federation | On-premises | Claims-based auth; Microsoft recommends migrating to Entra ID |
 | **AD CS** | PKI | Enterprise PKI, certificate-based auth | On-premises | Native Windows PKI, auto-enrollment |
 | **AWS IAM** | Cloud IAM | AWS resource access control | Cloud (AWS) | Fine-grained AWS policy language, Identity Center |
 | **GCP IAM** | Cloud IAM | Google Cloud resource access control | Cloud (GCP) | Workload Identity Federation, IAM Recommender |
-| **SailPoint** | IGA | Enterprise governance, certifications, SOD | Cloud (SaaS) | Deep IGA, IdentityAI, role mining |
+| **SailPoint** | IGA | Enterprise governance, certifications, SOD | Cloud (SaaS) | SailPoint Identity Security: certifications, SOD, AI-driven role mining |
 
 ## Technology Routing
 
@@ -169,7 +175,7 @@ Read these sibling skills for deep implementation guidance:
 | AWS IAM, IAM Identity Center, SCPs, permission sets | `aws-iam` |
 | Google Cloud IAM, Cloud Identity, Workload Identity Federation | `gcp-iam` |
 | **Identity Governance** | |
-| SailPoint, IdentityNow, access certifications, SOD, role mining | `sailpoint` |
+| SailPoint Identity Security (formerly Identity Security Cloud, IdentityNow), IdentityIQ, access certifications, SOD, role mining | `sailpoint` |
 
 ## IAM Architecture Patterns
 
@@ -179,9 +185,9 @@ Read these sibling skills for deep implementation guidance:
 Entra ID (primary IdP)
   |-- Conditional Access (policy engine)
   |-- PIM (privileged access)
-  |-- Entra Connect (hybrid sync from AD DS)
+  |-- Entra Connect Sync or Cloud Sync (hybrid sync from AD DS)
   |-- SCIM provisioning to SaaS apps
-  |-- B2B/B2C for external identities
+  |-- B2B collaboration and Entra External ID (Azure AD B2C is closed to new customers)
 ```
 
 Best for: Microsoft-centric organizations migrating to cloud
@@ -203,7 +209,7 @@ Best for: Multi-cloud organizations wanting vendor-neutral identity
 
 ```
 AD DS (on-prem directory, source of truth for Windows)
-  |-- AD FS or Entra Connect (federation/sync to cloud)
+  |-- Entra Connect Sync or Cloud Sync (avoid new AD FS deployments)
   |-- Entra ID or Okta (cloud IdP for SaaS apps)
   |-- AD CS (PKI for certificate-based auth)
   |-- PAM solution (CyberArk, Delinea) for privileged access

@@ -1,6 +1,8 @@
 # Wazuh Encryption and Post-Quantum Status
 
-> Baseline from vendor documentation fetched 2026-12-05 (4.11 authd reference). Documentation baseline, not a runtime audit: verify against the running version, especially 5.0, which renames manager configuration files.
+> Baseline from vendor documentation, December 2026. Describes 4.14 unless marked 5.0. Documentation baseline, not a runtime audit: verify against the running version.
+
+**5.0 differences:** agents use HTTPS on 1517 with TLS 1.3 minimum and configurable groups including hybrid ML-KEM; `wazuh-manager-authd` (1515) requires TLS 1.3; Filebeat is removed. See `versions/5.0.md`.
 
 ## Storage encryption
 
@@ -11,7 +13,7 @@
 
 ## Transport encryption
 
-- **Enrollment (`wazuh-authd`, 1515):** TLS. 4.11 defaults: "By default only TLS v1.2 is allowed"; `ssl_auto_negotiate` = `no`; `ciphers` = `HIGH:!ADH:!EXP:!MD5:!RC4:!3DES:!CAMELLIA:@STRENGTH`; `ssl_verify_host` = `no`; `use_password` = `no`; `ssl_agent_ca` unset (agent certificates not required). No key-exchange group setting is documented. Insecure defaults: no password, no agent certificate check, no host verification.
+- **Enrollment (`wazuh-authd`, 1515):** TLS. 4.14 defaults: "By default only TLS v1.2 is allowed"; `ssl_auto_negotiate` = `no`; `ciphers` = `HIGH:!ADH:!EXP:!MD5:!RC4:!3DES:!CAMELLIA:!kRSA:@STRENGTH`; `ssl_verify_host` = `no`; `use_password` = `no`; `ssl_agent_ca` unset (agent certificates not required). No key-exchange group setting is documented. Insecure defaults: no password, no agent certificate check, no host verification.
 - **Agent events (`wazuh-remoted`, 1514):** symmetric encryption with the per-agent key (`crypto_method` aes or blowfish); use aes.
 - **Manager API (55000):** HTTPS from the embedded Python stack; JWT auth. **Cluster (1516):** shared `<cluster><key>`.
 - **Filebeat to indexer (9200), indexer transport (9300), dashboard (443):** TLS from the installer's certificates; Filebeat OSS 7.10.2 (Go), OpenSearch security plugin (JDK/JSSE), OpenSearch Dashboards (Node.js/OpenSSL).
@@ -19,7 +21,7 @@
 
 ## Post-quantum status
 
-- No Wazuh PQC statement. Because authd allows only TLS 1.2 by default, enrollment cannot negotiate hybrid ML-KEM groups (TLS 1.3 only) unless the version policy changes; whether `ssl_auto_negotiate yes` yields TLS 1.3 is not stated [UNVERIFIED].
+- 5.0 offers hybrid ML-KEM groups on the 1517 listener. On 4.14, because authd allows only TLS 1.2 by default, enrollment cannot negotiate hybrid ML-KEM groups (TLS 1.3 only) unless the version policy changes; whether `ssl_auto_negotiate yes` yields TLS 1.3 is not stated [UNVERIFIED].
 - Indexer gets hybrid TLS only on JDK 27+ or 25.0.5+ (JEP 527); check its bundled JDK; Filebeat 7.10.2 predates Go ML-KEM. Details: `pqc-security.md`.
 
 ## Actions
@@ -35,5 +37,6 @@
 
 ## Sources
 
-- https://documentation.wazuh.com/4.11/user-manual/reference/ossec-conf/auth.html (fetched 2026-12-05)
-- https://documentation.wazuh.com/5.0-rc/user-manual/agent/agent-enrollment/security-options/manager-identity-verification.html (located via search 2026-12-04, not fetched)
+- https://documentation.wazuh.com/4.14/user-manual/reference/ossec-conf/auth.html
+- https://documentation.wazuh.com/current/user-manual/reference/wazuh-manager-conf/remote.html
+- https://documentation.wazuh.com/current/release-notes/release-5-0-0.html

@@ -11,21 +11,28 @@ This skill covers Let's Encrypt and the ACME protocol ecosystem. It has deep kno
 ## How to Approach Tasks
 
 1. **Identify the deployment context**: web server (nginx/Apache/Caddy), container (K8s), serverless, load balancer, or custom application.
-2. **Determine challenge type needed**: HTTP-01 (single servers with port 80), DNS-01 (wildcard, no port 80 access), TLS-ALPN-01 (only port 443).
+2. **Determine challenge type needed**: HTTP-01 (port 80 reachable), DNS-01 (wildcard, no port 80 access), TLS-ALPN-01 (only port 443; Certbot does not support it). IP address certificates use HTTP-01 or TLS-ALPN-01, never DNS-01.
 3. **Identify ACME client**: certbot (most common), acme.sh (scriptable), LEGO (Go), step CLI, or built-in (Caddy, Traefik).
-4. **Consider lifetime**: 90-day (current default), 6-day (available, requires renewal every ~4 days), 45-day opt-in (May 2026).
+4. **Consider lifetime**: see Current State below.
 
-## Certificate Lifetimes
+## Current State (as of December 2026)
 
-| Profile | Lifetime | Renewal Frequency | Launched |
-|---|---|---|---|
-| Default (90-day) | 90 days | Every ~60 days (at 2/3) | Always |
-| Short-lived (6-day) | 6 days | Every ~4 days | March 2025 |
-| 45-day opt-in | 45 days | Every ~30 days | May 2026 |
+- Default (`classic` profile) certificates last **90 days**. From **2027-02-10** the default becomes **64 days** (authorization reuse drops from 30 to 10 days), and from **2028-02-16** **45 days**. Never hardcode renewal at 60 or 80 days; renew at about 2/3 of lifetime or follow ARI (RFC 9773). ARI renewals are exempt from all rate limits.
+- **IP address certificates** (IPv4 and IPv6) and **6-day certificates** are generally available (since January 2026).
+- **No client authentication EKU**: removed from `classic` on 2026-02-11 and the transitional `tlsclient` profile ended 2026-07-08. Use a private CA for mTLS client certificates.
+- **No OCSP**: the OCSP service was shut off on 2025-08-06; revocation is published only via CRLs. Do not configure OCSP stapling for LE certificates.
+- **Generation Y hierarchy**: issuance is from intermediates YE1/YE2 (ECDSA P-384) and YR1/YR2 (RSA 2048). Roots YE and YR are not yet in major trust stores, so default chains lead to ISRG Root X1. Intermediates rotate at random; never pin them.
+- Public CA/Browser Forum maximum validity: 200 days now, 100 from 2027-03-15, 47 from 2029-03-15.
 
-**6-day certificates**: Require fully automated renewal. No OCSP needed (cert expires before compromise can be acted upon). Ideal for fully automated infrastructure.
+## Certificate Profiles
 
-**Recommendation**: Use 90-day unless you have full automation and want to eliminate revocation dependency.
+| Profile | Lifetime | Identifiers | Max names | Notes |
+|---|---|---|---|---|
+| `classic` (default) | 90 days | DNS | 100 | Common Name included |
+| `tlsserver` | 45 days (since 2026-05-13) | DNS | 25 | No Common Name, smaller certificate |
+| `shortlived` | 160 hours (~6 days) | DNS, IP | 25 | Opt-in; required for IP addresses |
+
+A client must support ACME profiles to select one (Certbot `--preferred-profile` / `--required-profile`, acme.sh `--cert-profile`, Traefik `acme.profile`). Choose `shortlived` only with fully reliable automation.
 
 ## certbot
 
@@ -38,10 +45,10 @@ sudo apt install certbot python3-certbot-nginx  # or python3-certbot-apache
 # macOS
 brew install certbot
 
-# pip (any platform)
+# pip (best-effort support only; Certbot 5.12 needs Python 3.11+)
 pip install certbot certbot-nginx certbot-apache
 
-# snap (recommended for Ubuntu)
+# snap
 sudo snap install --classic certbot
 sudo ln -s /snap/bin/certbot /usr/bin/certbot
 ```
@@ -68,13 +75,24 @@ sudo certbot certonly --dns-cloudflare \
     -d example.com -d "*.example.com"
 ```
 
+Certbot's latest release is 5.12.1 (December 2026). Since 5.11.0 new and renewed ECDSA keys default to P-384 (`secp384r1`); keys issued with `--reuse-key` stay P-256 until you pass `--new-key --elliptic-curve secp384r1`.
+
+### IP Address Certificates
+
+Needs Certbot 5.3+ (`standalone`/`manual`) or 5.4+ (`webroot`); the `nginx` and `apache` installers cannot install IP certificates, so add a `--deploy-hook` to reload the server.
+
+```bash
+sudo certbot certonly --preferred-profile shortlived \
+    --webroot --webroot-path /var/www/html \
+    --ip-address 203.0.113.10
+```
+
 ### DNS-01 Plugins
 
 certbot has plugins for major DNS providers:
 - `certbot-dns-cloudflare` — Cloudflare
 - `certbot-dns-route53` — AWS Route 53
 - `certbot-dns-google` — Google Cloud DNS
-- `certbot-dns-azure` — Azure DNS
 - `certbot-dns-digitalocean` — DigitalOcean
 - `certbot-dns-ovh` — OVH
 
@@ -160,22 +178,22 @@ deploy_hook = systemctl reload nginx
 
 ## acme.sh
 
-A pure Bash ACME client with broad DNS provider support (150+ providers).
+A pure shell ACME client with broad DNS provider support. Its default CA is ZeroSSL, so always pass `--server letsencrypt` (or run `acme.sh --set-default-ca --server letsencrypt`) when you want Let's Encrypt. It follows ARI automatically.
 
 ```bash
 # Install
 curl https://get.acme.sh | sh -s email=admin@example.com
 
 # Issue certificate (HTTP-01, webroot mode)
-acme.sh --issue -d example.com -w /var/www/html
+acme.sh --issue --server letsencrypt -d example.com -w /var/www/html
 
 # Issue certificate (standalone)
-acme.sh --issue -d example.com --standalone
+acme.sh --issue --server letsencrypt -d example.com --standalone
 
 # Issue wildcard (DNS-01, Cloudflare example)
 export CF_Token="your-cloudflare-api-token"
 export CF_Account_ID="your-account-id"
-acme.sh --issue -d example.com -d "*.example.com" --dns dns_cf
+acme.sh --issue --server letsencrypt -d example.com -d "*.example.com" --dns dns_cf
 
 # Install certificate to nginx
 acme.sh --install-cert -d example.com \
@@ -198,10 +216,10 @@ acme.sh --renew -d example.com --force
 
 ```bash
 # Use staging to test without hitting rate limits
-acme.sh --issue -d example.com --standalone --staging
+acme.sh --issue -d example.com --standalone --server letsencrypt_test
 
 # Switch from staging to production
-acme.sh --issue -d example.com --standalone --server letsencrypt
+acme.sh --issue -d example.com --standalone --server letsencrypt --force
 ```
 
 ## Built-in ACME Servers
@@ -247,7 +265,8 @@ certificatesResolvers:
       # OR:
       dnsChallenge:
         provider: cloudflare  # use DNS-01 challenge
-        delayBeforeCheck: 30
+        propagation:
+          delayBeforeChecks: 30
 
 ---
 # Docker label on service
@@ -265,20 +284,24 @@ labels:
 3. **Batch issuance**: Include all SANs in one certificate rather than separate certificates per domain
 4. **Monitor usage**: `https://crt.sh/?q=example.com` shows issued certificates
 
+### Main Production Limits
+
+| Limit | Value |
+|---|---|
+| New orders per account | 300 per 3 hours |
+| Certificates per registered domain (or IPv4 address, IPv6 /64) | 50 per 7 days |
+| Certificates per exact set of identifiers | 5 per 7 days (no override) |
+| Authorization failures per identifier per account | 5 per hour (no override) |
+
+ARI renewals are exempt from all of these. Check https://letsencrypt.org/docs/rate-limits/ for current values.
+
 ### When You Hit Rate Limits
 
-Let's Encrypt returns a `429 Too Many Requests` or specific error message indicating which limit was hit:
-- "too many certificates already issued for exact set of domains" — Duplicate limit (5/week)
-- "too many certificates already issued for this domain" — Domain limit (50/week)
-
-**Only solution**: Wait until the sliding window resets (7 days from oldest cert in that group).
+The ACME error names the limit and a `retry after` time (also in the `Retry-After` header). Limits use a token bucket and refill gradually; revoking certificates does not restore capacity and limits cannot be reset. Wait, then retry.
 
 ### Rate Limit Exceptions
 
-Apply for rate limit increases: `https://issuance-limit-requests.letsencrypt.org` for legitimate high-volume needs. Alternatives:
-- ZeroSSL (same ACME protocol, separate rate limits)
-- Google Trust Services (separate rate limits, requires Google Cloud project)
-- AWS Certificate Manager (ACM) for AWS-hosted workloads (no rate limits, free in ACM)
+For high-volume needs, request an override through the form linked from the rate limits page (processing takes a few weeks). Other ACME CAs have their own separate limits.
 
 ## Common Issues and Fixes
 
@@ -337,22 +360,21 @@ example.com. CAA 0 issuewild "letsencrypt.org"  # for wildcard
 - [ ] Set up reload hook (nginx/Apache reload after renewal)
 - [ ] Monitor certificate expiry independently (external monitoring, not just certbot)
 - [ ] Set up CAA DNS records
-- [ ] Configure OCSP stapling in web server
-- [ ] Test the HTTPS endpoint externally (`openssl s_client -connect <host>:443 -status`, or a TLS scanner your organization has vetted)
+- [ ] Test the HTTPS endpoint externally (`openssl s_client -connect <host>:443 -showcerts`, or a TLS scanner your organization has vetted)
 - [ ] Set up alerts for renewal failures (email or monitoring integration)
 
 ## Official Vendor Sources
 Cite and fetch only these domains for Let's Encrypt; anything else needs owner vetting.
 - Vendor: ISRG (Let's Encrypt); Certbot client: EFF; Chrome root policy: Google
-- Domains: `letsencrypt.org`, `issuance-limit-requests.letsencrypt.org`, `eff-certbot.readthedocs.io`, `certbot.eff.org`, `github.com/certbot`, `blog.google`
-- Key pages: https://letsencrypt.org/certificates/, https://letsencrypt.org/2026/06/03/pq-certs.html, https://eff-certbot.readthedocs.io/en/stable/using.html
+- Domains: `letsencrypt.org`, `eff-certbot.readthedocs.io`, `certbot.eff.org`, `github.com/certbot`, `blog.google`
+- Key pages: https://letsencrypt.org/docs/profiles/, https://letsencrypt.org/docs/rate-limits/, https://letsencrypt.org/certificates/, https://letsencrypt.org/2026/06/03/pq-certs.html, https://eff-certbot.readthedocs.io/en/stable/using.html
 
 ## Post-Quantum Cryptography (PQC)
 
-As of 2026-12, Let's Encrypt issues only RSA/ECDSA certificates; it plans Merkle Tree Certificates for post-quantum Web PKI, targeting staging in late 2026 and production in 2027. CA/Browser Forum rules permit no PQC in public TLS certs yet.
+As of December 2026, Let's Encrypt production issues only RSA/ECDSA certificates. It is building Merkle Tree Certificates (ML-DSA), with a staging-only `mtcshortlived` profile, and aims for general availability in early February 2027 (a target, not a commitment).
 
 - Always enable hybrid X25519MLKEM768 on your web server or load balancer; that is the quantum protection available today and it is independent of the certificate.
-- Always prefer ECDSA certificate keys and fully automated renewal so a future MTC/PQ profile is a client-config change. Google advises moving server keys off P-256, so prefer P-384 leaf keys (`certbot --key-type ecdsa --elliptic-curve secp384r1`; certbot 2.0+ defaults to P-256).
+- Always prefer ECDSA certificate keys and fully automated renewal so a future MTC/PQ profile is a client-config change. Use P-384 leaf keys (Let's Encrypt recommends 384-bit ECDSA, and RSA 3072 if you need RSA); Certbot 5.11.0+ does so by default.
 - Always check which key types the CA certificates (intermediate and root) in your Let's Encrypt chain use (`openssl s_client -showcerts`): Chrome intends to stop trusting ECDSA P-256 CA keys from 2027-03-15 (Google: https://blog.google/security/keeping-https-connections-safe-in-chrome/, fetched 2026-12-05). LE's current roots and intermediates are RSA or ECDSA P-384, not P-256 (https://letsencrypt.org/certificates/, fetched 2026-12-05). See `pki`.
 - Never wait for PQC certificates before fixing key exchange; harvest-now-decrypt-later applies now.
 

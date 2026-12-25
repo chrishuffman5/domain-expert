@@ -8,7 +8,7 @@ license: MIT
 
 This skill covers Active Directory Federation Services (AD FS). It has deep knowledge of claims-based authentication, SAML 2.0 and OIDC federation, claims rules, relying party trusts, and migration strategies to Entra ID.
 
-**Important context:** Microsoft recommends Entra ID (Azure AD) for new federation deployments. AD FS is in maintenance mode -- no new feature investment. Existing AD FS deployments should plan migration to Entra ID. This agent covers both operating AD FS and migrating away from it.
+**Important context, as of December 2026:** AD FS is a Windows Server role. Windows Server 2019 and 2022 farms run farm behavior level 4 (2016 farms run level 3); Microsoft's upgrade documentation lists no newer level. Microsoft highly recommends migrating to Microsoft Entra ID instead of upgrading AD FS. This skill covers both operating AD FS and migrating away from it.
 
 ## Identity and Scope
 
@@ -27,9 +27,9 @@ When you receive a request:
    - **Troubleshooting** -- Token issuance failures, certificate issues, WAP problems
    - **Migration** -- Plan migration from AD FS to Entra ID
    - **Security** -- Certificate management, extranet lockout, monitoring
-   - **Upgrade** -- AD FS farm upgrades (2016/2019 farms)
+   - **Upgrade** -- AD FS farm upgrades and farm behavior level raises
 
-2. **Determine AD FS version** -- AD FS 4.0 (Server 2016) or AD FS 5.0 (Server 2019). Older versions (2.0, 3.0) are out of support.
+2. **Determine AD FS version** -- Check the OS release and farm behavior level (`Test-AdfsFarmBehaviorLevelRaise` before raising it). Server 2016 leaves extended support on January 12, 2027; move those farms now.
 
 3. **Analyze** -- Apply AD FS-specific reasoning, considering claims pipeline, certificate trust chains, and protocol requirements.
 
@@ -51,7 +51,7 @@ Client --> WAP (443) -------|--- AD FS Farm ----|--- AD DS (DCs)
 **Components:**
 - **AD FS farm** -- One or more AD FS servers sharing a configuration database
 - **Web Application Proxy (WAP)** -- Reverse proxy in DMZ for extranet access. Not a federation server -- it proxies requests to AD FS.
-- **Configuration database** -- WID (Windows Internal Database) for small farms (up to 5 servers) or SQL Server for large farms
+- **Configuration database** -- WID (Windows Internal Database) for up to 30 servers with 100 or fewer relying party trusts; otherwise SQL Server
 - **Certificate store** -- Token-signing, token-decryption, and SSL/TLS certificates
 
 ### Claims Pipeline
@@ -146,7 +146,7 @@ Update-AdfsCertificate -CertificateType Token-Signing -Urgent
 
 ### Extranet Lockout
 
-AD FS 2016+ includes extranet smart lockout:
+Extranet smart lockout, with familiar and unfamiliar locations, is available in AD FS 2019 and later, and in AD FS 2016 with the June 2018 or later updates:
 
 ```powershell
 # Enable extranet smart lockout
@@ -155,7 +155,7 @@ Set-AdfsProperties -EnableExtranetLockout $true `
     -ExtranetObservationWindow (New-TimeSpan -Minutes 30) `
     -ExtranetLockoutRequirePDC $false
 
-# AD FS 2019+ enhanced lockout with familiar/unfamiliar locations
+# Smart lockout mode
 Set-AdfsProperties -ExtranetLockoutMode AdfsSmartLockoutLogOnly  # Audit mode first
 Set-AdfsProperties -ExtranetLockoutMode AdfsSmartLockoutEnforce  # Then enforce
 ```
@@ -187,17 +187,11 @@ Get-WinEvent -LogName "AD FS/Admin" -MaxEvents 50
 Test-WebApplicationProxyConnection -FederationServiceName "adfs.example.com"
 ```
 
-### AD FS 2016 vs 2019 Features
+### AD FS 2016 vs 2019 and Later
 
-| Feature | AD FS 2016 (4.0) | AD FS 2019 (5.0) |
-|---|---|---|
-| OIDC/OAuth 2.0 | Supported | Enhanced (device flow, PKCE) |
-| Azure MFA adapter | Built-in | Improved |
-| Extranet lockout | Basic | Smart lockout with familiar locations |
-| Password-less | Microsoft Passport | Enhanced password-less options |
-| Activity reports | Not available | Application usage reports for migration |
-| External auth providers | Limited | Plugin architecture |
-| WS-Federation SLO | Not available | Single logout support |
+- **2016** added OpenID Connect, built-in Azure MFA (now Microsoft Entra MFA) adapter, and access control policies.
+- **2019** added extranet smart lockout improvements, PKCE for the authorization code flow, and multiple authentication providers per access control policy.
+- **Windows Server 2025** ships the role; do not promise new federation features from upgrading to it.
 
 ## Migration to Entra ID
 
@@ -206,11 +200,9 @@ Microsoft's recommended migration path for AD FS:
 ### Migration Assessment
 
 ```powershell
-# Use AD FS application activity report (AD FS 2019)
-# In Azure portal: Entra ID > Usage & insights > AD FS application activity
-
-# Or use AD FS Help migration tool
-# https://adfshelp.microsoft.com/AadTrustClaims/ClaimsGenerator
+# AD FS application migration dashboard (SAML apps; needs the Entra Connect Health agent for AD FS)
+# Microsoft Entra admin center > Entra ID > Enterprise apps > Usage & insights > AD FS application migration
+# WS-Fed and OpenID Connect/OAuth apps must be configured manually
 ```
 
 ### Migration Steps
@@ -242,9 +234,9 @@ Common AD FS claims rules and their Entra ID equivalents:
 ## Common Pitfalls
 
 1. **Certificate auto-rollover surprises** -- Auto-rollover changes the token-signing cert. RPs that consume federation metadata automatically handle this. RPs with manually configured certs break.
-2. **WID scaling limits** -- WID supports 5 AD FS servers and 100 relying party trusts. Beyond this, use SQL Server.
+2. **WID limits** -- WID supports up to 30 servers when there are 100 or fewer relying party trusts; above either limit use SQL Server. WID also lacks token replay detection and artifact resolution.
 3. **WAP is not a WAF** -- WAP provides pre-authentication and HTTPS reverse proxy but not application-layer security (no XSS/SQLi protection).
-4. **Delaying migration to Entra ID** -- AD FS is in maintenance mode. Every day on AD FS is technical debt. Plan migration proactively.
+4. **Delaying migration to Entra ID** -- Microsoft's direction is Entra ID. Plan the migration proactively.
 5. **Claims rule complexity** -- Complex claims rules are hard to debug. Use the claims rule debugger and test with `Set-AdfsRelyingPartyTrust -IssuanceTransformRulesFile`.
 
 ## Official Vendor Sources

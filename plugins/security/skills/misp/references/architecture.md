@@ -1,5 +1,7 @@
 # MISP Architecture Reference
 
+Describes MISP 3.0 (3.0.2 current as of December 2026). 3.0 stores each distinct attribute value once in `attribute_values`; the API, exports and sync formats are unchanged from 2.5.
+
 ## Server Architecture
 
 ### Components
@@ -9,11 +11,11 @@ MISP Web Application (PHP / CakePHP)
     ↓
 MISP REST API (same PHP application, JSON responses)
     ↓
-MySQL / MariaDB Database (persistent storage)
+MariaDB 10.11+ / MySQL 8.4+ / PostgreSQL 16+
     ↓
 Redis (caching, background job queue)
     ↓
-Background Workers (CakeResque workers for async jobs)
+Background workers (SimpleBackgroundJobs under Supervisor)
     ↓
 Optional: misp-modules (Python enrichment service)
 ```
@@ -23,29 +25,28 @@ Optional: misp-modules (Python enrichment service)
 **Web/API process:**
 - PHP-FPM running the MISP CakePHP application
 - Handles all HTTP requests (web UI and API)
-- Writes to MySQL, reads from Redis cache
+- Writes to the database, reads from Redis cache
 
-**Background workers:**
-- **Default worker**: General tasks (feed fetching, event publishing)
-- **Email worker**: Send notifications
-- **Scheduler worker**: Cron-style recurring tasks (feed caching, correlation updates)
-- **Prio worker**: High-priority tasks (real-time correlation on new attributes)
+**Background worker queues** (Supervisor programs):
+`default`, `prio`, `email`, `cache`, `update`, `scheduler`.
 
 **Worker monitoring:**
-`Administration > Workers` -- Shows which workers are running; restart stuck workers here.
+`Administration > Workers` shows which workers are running; restart stuck workers there or with `supervisorctl`.
 
-### Database (MySQL/MariaDB)
+### Database
 
 **Key tables:**
 
 | Table | Content |
 |---|---|
 | `events` | Event metadata (info, date, distribution, threat_level, analysis) |
-| `attributes` | All attributes (type, value, to_ids, event_id, object_id) |
+| `attributes` | All attributes (type, to_ids, event_id, object_id) |
+| `attribute_values` | Distinct attribute values (3.0) |
 | `tags` | Tag definitions |
 | `event_tags` | Mapping of tags to events |
 | `attribute_tags` | Mapping of tags to attributes |
-| `correlations` | Pre-computed correlation pairs |
+| `default_correlations` / `no_acl_correlations` | Pre-computed correlations (depending on the correlation engine) |
+| `taxii_servers` | TAXII push targets |
 | `objects` | MISP objects (containers for attributes) |
 | `object_references` | Relationships between objects |
 | `feeds` | Feed configurations |
@@ -54,29 +55,19 @@ Optional: misp-modules (Python enrichment service)
 | `users` | User accounts |
 | `servers` | Remote MISP instance connections |
 
-**Database sizing:**
-- Small deployment (< 100K events): 10-50 GB
-- Medium (100K-1M events): 50-500 GB
-- Large (> 1M events): 500+ GB; consider partitioning attribute table by event_id or type
+**Database sizing:** do not use fixed rules of thumb. Measure a peak workload and use the capacity method at https://circl.lu/doc/misp/requirements/
 
 ### Performance Tuning
 
-**MySQL tuning for MISP:**
+**MariaDB/MySQL tuning for MISP (starting points, measure before keeping):**
 ```ini
 # /etc/mysql/my.cnf
 [mysqld]
-innodb_buffer_pool_size = 4G  # 70-80% of available RAM
-innodb_log_file_size = 512M
+innodb_buffer_pool_size = 4G
 innodb_flush_log_at_trx_commit = 2  # Performance tradeoff: less durable but faster
 max_connections = 200
-query_cache_size = 128M
 ```
-
-**Redis tuning:**
-```ini
-maxmemory 2gb
-maxmemory-policy allkeys-lru
-```
+**Redis:** Redis holds the background job queues as well as caches. Size memory with headroom so that nothing needs to be evicted.
 
 **PHP-FPM:**
 - `pm.max_children = 20` (adjust per available CPU/memory)
@@ -88,33 +79,24 @@ maxmemory-policy allkeys-lru
 
 ### Correlation Process
 
-When a new attribute is added:
-1. PHP adds attribute to `attributes` table
-2. Worker picks up `attribute_added` event from Redis queue
-3. Worker queries `attributes` table for all attributes with same value AND same type (or types in correlation group)
-4. For each match found: Insert row into `correlations` table (event_id_1, attribute_id_1, event_id_2, attribute_id_2, value)
-5. Correlation count updated in `events` table
+When an attribute is saved, MISP looks for other attributes with the same value in other events (by value, not restricted to the same type) and stores the links. Composite types can correlate on both parts.
 
-**Correlation groups:** MISP correlates across related types, not just identical types:
-- `ip-src` correlates with `ip-dst` (both are IP addresses)
-- `md5`, `sha1`, `sha256` correlate within the file hash group
-- `domain`, `hostname` correlate together
+- Types such as `comment`, `http-method`, `counter`, `integer`, `float`, `port` never correlate
+- CIDR containment and ssdeep fuzzy matching run only when `MISP.enable_advanced_correlations` is on (off by default)
+- `MISP.correlation_engine`: `default` enforces access control; the No ACL engine is leaner and only for single-organisation endpoint instances
 
 ### Correlation Performance
 
-Correlation is the most expensive operation:
-- Adding one attribute: Query against potentially millions of rows in `attributes` table
-- High-volume feed ingestion: Can create correlation backlog
+Correlation is the most expensive operation, and high-volume feed ingestion can create a backlog.
 
 **Optimizations:**
-1. **Correlation blocklist**: Add common/benign values (8.8.8.8, 1.1.1.1, etc.) to the correlation blocklist so they're never correlated
-2. **Disable correlation for specific types**: Types like `text` or `comment` rarely produce useful correlations; disable per-type
-3. **Attribute limit per event**: Very large events (10,000+ attributes) slow correlation; split large events
-4. **Database index**: Ensure `attributes` table has indexes on `value`, `type`, `event_id`
+1. **Correlation exclusions**: exclude common benign values (public DNS resolvers, CDN addresses)
+2. **Disable correlation** per attribute or event for noisy data
+3. **`MISP.correlation_limit`**: stop correlating extremely frequent values
+4. **Split very large events**
 
-**Correlation blocklist management:**
-`Administration > Correlation Exclusions > Add Exclusion`
-- Add Alexa Top 1M, RFC1918 ranges, CDN IPs, public DNS IPs
+**Correlation exclusion management:**
+`Correlation Exclusions` in the web UI
 
 ### Over-Correlation Problem
 
@@ -126,7 +108,7 @@ Signs of over-correlation:
 
 Solution:
 1. Add the problematic value to correlation exclusions
-2. For existing correlations: `Tools > Recalculate Correlations` (resource-intensive; run off-hours)
+2. For existing correlations: recorrelate (`Console/cake Admin jobGenerateCorrelation`; resource-intensive, run off-hours)
 
 ---
 
@@ -149,13 +131,14 @@ Remote URL (HTTPS)
   → MISP creates attributes or caches for lookup
 ```
 
-**TAXII feed:**
+**Freetext feed:**
 ```
-TAXII 2.1 server
-  → MISP polls /collections/{id}/objects/?added_after={last_poll_time}
-  → STIX objects converted to MISP events/attributes
-  → Imported or cached
+Remote URL (HTTPS)
+  → Text document; MISP extracts indicators with the freetext parser
+  → MISP creates attributes or caches for lookup
 ```
+
+There is no TAXII feed type; TAXII import is a misp-modules import module (`taxii21`).
 
 ### Feed Caching Architecture
 
@@ -164,16 +147,14 @@ Feed caching stores attribute values locally for fast lookup without creating fu
 **Cache storage:** Redis (for fast in-memory lookup)
 
 **Cache structure:**
-- Key: `misp:feed:{feed_id}:{attribute_type}:{value_hash}`
-- Value: JSON with feed metadata (feed name, feed source, seen count)
+- One Redis set per feed, `misp:feed_cache:<feed_id>`, holding MD5 hashes of values (internal detail; do not script against it)
 
 **When cache is checked:**
-- When a new attribute is added to any event: MISP checks the cache for a hit
-- Result: Attribute detail view shows "This value was seen in [feed name]"
+- When viewing attributes, MISP looks the values up in the cached sets and shows which feeds contain them
 
 **Cache refresh:**
 - Manual: `Sync Actions > Feeds > [Feed] > Fetch Now`
-- Automated via cron: `exec php /var/www/MISP/app/Console/cake Server cacheFeed all`
+- Automated via cron: `sudo -u www-data /var/www/MISP/app/Console/cake Server cacheFeed <user_id> all`
 - Recommended: Daily cron for all feeds
 
 ---
@@ -182,14 +163,14 @@ Feed caching stores attribute values locally for fast lookup without creating fu
 
 ### Roles
 
-| Role | Permissions |
+| Role (default) | Permissions |
 |---|---|
-| Admin | Full access to all MISP functions, including admin panel |
-| Org Admin | Full access within own organization; manage org users |
-| Sync User | Can sync events (used for machine-to-machine sync) |
-| Publisher | Can publish events (make them visible to others) |
-| User | Standard analyst; can create, edit own events |
-| Read Only | Can view events they have access to; cannot create |
+| admin | Site administration, all functions |
+| Org Admin | Manage own organisation and its users; publish |
+| User | Create and edit own organisation's events; cannot publish |
+| Publisher | User rights plus publish |
+| Sync user | Publish and synchronise (machine-to-machine) |
+| Read Only | View only |
 
 **Sync User accounts:** Create a dedicated Sync User account for machine-to-machine API access and server synchronization. Use role-specific API keys; do not use admin credentials for automation.
 
@@ -248,8 +229,8 @@ Manual or scheduled pull:
 
 **Scheduled pull:**
 ```bash
-# Cron entry for hourly pull from server ID 1
-0 * * * * php /var/www/MISP/app/Console/cake Server pull 1
+# Root crontab: hourly pull from server ID 1 as the given MISP user
+0 * * * * sudo -u www-data /var/www/MISP/app/Console/cake Server pull <user_id> 1
 ```
 
 ---
@@ -278,14 +259,15 @@ For `to_ids=True` attributes, MISP generates STIX patterns:
 - `sha256: abc123...` → `[file:hashes.SHA-256 = 'abc123...']`
 - `url: http://evil.com/path` → `[url:value = 'http://evil.com/path']`
 
-### TAXII Server Setup
+### TAXII Push Setup
 
-MISP can expose a TAXII 2.1 server (requires misp-taxii module):
+MISP does not host a TAXII server. It pushes STIX 2.1 to a TAXII 2.1 collection (for example on MISP/OpenTAXII):
 
-1. Install misp-taxii: `pip install misp-taxii`
-2. Configure in MISP: `Administration > Server Settings > Plugins > Taxii`
-3. Define collections (which MISP events/attributes to expose)
-4. Authenticate consumers via API key
+1. Install `misp-stix` and `taxii2-client` in the Python environment named by `MISP.python_bin`
+2. As site admin, add the target under TAXII Servers with its collection and filters
+3. Push manually or via a scheduled task, with a running background worker
+
+Walkthrough: https://circl.lu/doc/misp/taxii/
 
 ---
 
@@ -296,7 +278,7 @@ MISP can expose a TAXII 2.1 server (requires misp-taxii module):
 MISP does not natively support horizontal scaling (no built-in clustering). Options:
 
 **For high availability:**
-- Primary/replica MySQL setup (MISP writes to primary, can read from replica for some queries)
+- Database primary/replica setup with tested failover
 - Load balancer with session persistence (all requests from one user go to same PHP-FPM server)
 - Redis Sentinel for Redis HA
 
@@ -312,15 +294,11 @@ Large feed imports (1M+ attributes) can saturate workers.
 **Optimization strategy:**
 1. Schedule large feed imports during off-hours
 2. Use feed caching mode (cache-only, don't create events) for high-volume OSINT feeds
-3. Increase worker concurrency for feed processing: `Administration > Workers > Add Worker`
+3. Increase worker processes for the relevant queue (`numprocs` in the Supervisor program)
 
-### Database Partitioning (Large Deployments)
+### Large Deployments
 
-For > 100M attributes (enterprise-scale):
-- Partition `attributes` table by `event_id` range or by `type`
-- MySQL partitioning: `ALTER TABLE attributes PARTITION BY RANGE (event_id) (...)` 
-- Requires planned partitioning strategy before data growth becomes an issue
-- Consider: Moving to PostgreSQL (experimental MISP support) for better partition handling
+Do not hand-partition or alter MISP tables: upgrades own the schema (3.0 tracks it in `schema_migrations`). Scale by sizing the database buffer pool and storage, separating database, Redis and workers, and using the project guide: https://www.misp-project.org/misp-performance-tuning/
 
 ---
 
@@ -328,7 +306,7 @@ For > 100M attributes (enterprise-scale):
 
 ### API Key Management
 
-- API keys are stored hashed in the database
+- API keys (advanced auth keys) are stored hashed in the database
 - Rotate API keys regularly: `My Profile > Auth Key > Add Authentication Key`
 - Create separate API keys per integration (not one shared key for all tools)
 - Set key expiry dates for integration keys
@@ -347,7 +325,7 @@ MISP web interface should NOT be publicly accessible:
 # Disable unused features in MISP config
 # /var/www/MISP/app/Config/config.php
 'MISP' => [
-    'disable_emailing' => false,  # Enable for production
+    'disable_emailing' => false,  // false = e-mail is sent
     'block_event_alert' => false,
     'block_old_event_alert' => false,
 ]
@@ -355,6 +333,6 @@ MISP web interface should NOT be publicly accessible:
 
 Key settings to review:
 - `allow_complex_filters`: If not needed, disable to reduce DoS attack surface
-- `disable_emailing`: Keep enabled for alert notifications
+- `disable_emailing`: Leave `false` if you need alert notifications
 - `disable_auto_logout`: Set to false (auto logout after inactivity)
-- `session_timeout`: Set to reasonable value (1800 = 30 minutes)
+- `Session.timeout`: in **minutes** (for example 60); `0` expires sessions immediately

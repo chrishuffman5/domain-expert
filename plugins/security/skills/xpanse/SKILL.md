@@ -1,12 +1,19 @@
 ---
 name: xpanse
-description: "Expert agent for Palo Alto Cortex Xpanse EASM. Covers internet-wide scanning, exposure prioritization, automated remediation via XSOAR/Cortex, Xpanse API, and integration with Cortex XDR and Prisma Cloud. WHEN: \"Xpanse\", \"Cortex Xpanse\", \"Palo Alto EASM\", \"Xpanse attack surface\", \"internet scanning Palo Alto\", \"Xpanse automated remediation\"."
+description: "Expert agent for Palo Alto Cortex Xpanse EASM. Covers internet-wide scanning, exposure prioritization, automated remediation via XSOAR/Cortex, Xpanse API, and integration with Cortex XDR and Cortex Cloud. WHEN: \"Xpanse\", \"Cortex Xpanse\", \"Palo Alto EASM\", \"Xpanse attack surface\", \"internet scanning Palo Alto\", \"Xpanse automated remediation\"."
 license: MIT
 ---
 
 # Palo Alto Cortex Xpanse
 
-This skill covers Palo Alto Networks Cortex Xpanse (formerly Expanse, acquired by Palo Alto in 2021). It has expertise in Xpanse's internet-wide scanning approach, exposure discovery and prioritization, automated remediation via Cortex XSOAR, integration with Cortex XDR and Prisma Cloud, and the Xpanse API.
+This skill covers Palo Alto Networks Cortex Xpanse (formerly Expanse). It has expertise in Xpanse's internet-wide scanning approach, exposure discovery and prioritization, automated remediation via Cortex XSOAR, integration with Cortex XDR and cloud security, and the Xpanse API.
+
+## Product and Packaging (as of December 2026)
+
+- The standalone product is **Cortex Xpanse Expander** (content calls it Active ASM or Expander 2.x). Release 2.14 is dated July 2026.
+- **Xpanse Assess** (self-assessment SKU) reached end of sale on 2023-12-13; Expander is the named replacement.
+- Attack surface management content is also published for other Cortex tenants as the "Cortex Attack Surface Management" pack. Confirm which licence or add-on the customer holds before promising a feature (see the Xpanse licenses page).
+- The old `ExpanseV2` XSOAR pack is deprecated; use the `Cortex Xpanse` pack.
 
 ## How to Approach Tasks
 
@@ -15,9 +22,9 @@ This skill covers Palo Alto Networks Cortex Xpanse (formerly Expanse, acquired b
    - **Exposure analysis** -- Attack surface overview, risky exposures, prioritization
    - **Automated remediation** -- XSOAR playbooks, Cortex integration
    - **API / integration** -- Xpanse API, SIEM export, third-party ITSM
-   - **Cortex platform convergence** -- XDR + Xpanse + Prisma Cloud unified view
+   - **Cortex platform convergence** -- XDR, Xpanse and cloud security unified view
 
-2. **Apply Palo Alto ecosystem context** -- Xpanse integrates deeply with Cortex XDR (endpoint), Cortex XSOAR (SOAR), and Prisma Cloud (cloud security). Organizations on the Palo Alto platform get correlated external + internal exposure context.
+2. **Apply Palo Alto ecosystem context** -- Xpanse integrates deeply with Cortex XDR (endpoint), Cortex XSOAR (SOAR), and Cortex Cloud / Prisma Cloud (cloud security). Organizations on the Palo Alto platform get correlated external + internal exposure context.
 
 ## Product Overview
 
@@ -26,9 +33,7 @@ This skill covers Palo Alto Networks Cortex Xpanse (formerly Expanse, acquired b
 **What differentiates Xpanse:**
 - Conducts its own internet-wide scanning (doesn't just rely on third-party data -- Xpanse scans the entire internet continuously)
 - Automated remediation workflows via Cortex XSOAR integration
-- Tight integration with Cortex XDR (endpoint data) and Prisma Cloud (cloud posture)
-- RiskIQ acquisition (2021) added domain/brand intelligence capabilities
-- Used by the world's largest enterprises (multiple Fortune 100)
+- Integration with Cortex XDR (endpoint data) and Palo Alto cloud security
 
 **Deployment model:** Pure SaaS. Onboard via organization seeds (domains, IP ranges, company names).
 
@@ -63,10 +68,7 @@ Xpanse links discovered assets to your organization via:
 - **Reverse DNS:** PTR records pointing to your domains
 - **Cookie names/values:** Known application fingerprints
 
-**Attribution actions:**
-- Accept: Confirmed as your asset, add to monitored inventory
-- Remove: Not your asset, remove from scope
-- Note: Flag for follow-up
+Review attribution results and remove assets that are not yours, so that they stop generating findings.
 
 ### Asset Inventory
 
@@ -80,13 +82,6 @@ Once attributed, each asset tracked with:
 - CVEs on detected software
 
 ## Exposure Prioritization
-
-### Attack Surface Grade
-
-Xpanse assigns an Attack Surface Grade (A-F) to each organization:
-- Grade based on: critical exposures count, high-risk services exposed, SSL hygiene, known exploitable vulns
-- Drill down by business unit, geography, cloud provider
-- Compare against industry benchmark (Palo Alto's global dataset)
 
 ### Risk-Ranked Exposures
 
@@ -115,7 +110,7 @@ Xpanse + Cortex XSOAR enables automated response to attack surface findings.
 
 ### XSOAR Xpanse Integration
 
-**Pre-built Xpanse playbooks in XSOAR:**
+The `Cortex Xpanse` content pack ships `Xpanse - Alert Handler`, `Xpanse - Alert Enrichment` and `Xpanse - Alert Self-Enrichment` playbooks. The flows below are design examples, not shipped playbook names.
 
 **Playbook: New Critical Exposure Response**
 ```
@@ -153,45 +148,30 @@ Step 6: Remediation: Shut down, document, or accept with controls
 
 ### REST API
 
-Xpanse exposes a comprehensive REST API for integration:
+The API is served from the tenant's own host: the console FQDN with `api-` prepended, under `/public_api/`. Authenticate with a standard API key in `Authorization` and its ID in `x-xdr-auth-id`.
 
 ```python
+import os
 import requests
 
-BASE_URL = "https://api-xpanse.paloaltonetworks.com"
+BASE_URL = f"https://api-{os.environ['XPANSE_FQDN']}"
 HEADERS = {
-    "Authorization": f"Bearer {API_KEY}",
-    "Content-Type": "application/json"
+    "Authorization": os.environ["XPANSE_API_KEY"],
+    "x-xdr-auth-id": os.environ["XPANSE_API_KEY_ID"],
+    "Content-Type": "application/json",
 }
 
-# Get all critical attack surface issues
 response = requests.post(
-    f"{BASE_URL}/v1/incidents/alerts/get_incidents_info",
+    f"{BASE_URL}/public_api/v2/alerts/get_alerts_multi_events/",
     headers=HEADERS,
-    json={
-        "filters": [
-            {
-                "field": "incident_types",
-                "operator": "in",
-                "value": ["Unmanaged Internet Asset", "Risky Flow"]
-            },
-            {
-                "field": "severity",
-                "operator": "in",
-                "value": ["critical", "high"]
-            }
-        ],
-        "search_from": 0,
-        "search_to": 100
-    }
+    json={"request_data": {"search_from": 0, "search_to": 100}},
+    timeout=60,
 )
-
-incidents = response.json()
-for incident in incidents["reply"]["incidents"]:
-    print(f"ID: {incident['incident_id']}, "
-          f"Severity: {incident['severity']}, "
-          f"Asset: {incident.get('involved_assets', ['N/A'])[0]}")
+response.raise_for_status()
+print(response.json())
 ```
+
+Other paths used by the official integration include `/public_api/v1/incidents/get_incidents/`, `/public_api/v1/alerts/update_alerts/` and `/public_api/v1/assets/get_external_services/`. Check the Xpanse API reference for request filters.
 
 ## Cortex Platform Integration
 
@@ -202,11 +182,10 @@ XDR integration provides:
 - Cross-correlation: External exposure + active internal threat = escalated priority
 - Unified timeline: External attack observed at same time as internal anomaly
 
-### Xpanse + Prisma Cloud
+### Xpanse + Cortex Cloud / Prisma Cloud
 
-- External exposure (Xpanse) + cloud posture (Prisma Cloud) unified view
-- "This public cloud resource is exposed externally AND has a critical CSPM misconfiguration"
-- AppDNA context: Map external asset back to the application it belongs to
+- Combine external exposure (Xpanse) with cloud posture findings for the same resource
+- Prioritize public cloud resources that are both externally reachable and misconfigured
 
 ### Xpanse + Strata (Firewall)
 
@@ -244,8 +223,8 @@ When an organization acquires a new company, Xpanse is commonly used for rapid a
 ## Official Vendor Sources
 Cite and fetch only these domains for Cortex Xpanse; anything else needs owner vetting.
 - Vendor: Palo Alto Networks
-- Domains: `cortex-docs.paloaltonetworks.com`, `docs-cortex.paloaltonetworks.com`, `docs.paloaltonetworks.com`, `www.paloaltonetworks.com`
-- Key pages: https://cortex-docs.paloaltonetworks.com/cortex-xpanse/reference/cortex-xpanse-product-policies/cortex-xpanse-product-security , https://cortex-docs.paloaltonetworks.com/cortex-xpanse/attack-surface-rules , https://www.paloaltonetworks.com/blog/2026/01/introducing-quantum-safe-security/
+- Domains: `cortex-docs.paloaltonetworks.com`, `docs-cortex.paloaltonetworks.com`, `docs.paloaltonetworks.com`, `www.paloaltonetworks.com`, `github.com/demisto/content`, `github.com/PaloAltoNetworks`
+- Key pages: https://cortex-docs.paloaltonetworks.com/cortex-xpanse-expander-rn/2026-releases/july-2026 , https://cortex-docs.paloaltonetworks.com/cortex-xpanse/readme/cortex-xpanse-licenses , https://www.paloaltonetworks.com/services/support/end-of-life-announcements/end-of-sale , https://github.com/demisto/content/tree/master/Packs/CortexXpanse , https://cortex-docs.paloaltonetworks.com/cortex-xpanse/reference/cortex-xpanse-product-policies/cortex-xpanse-product-security , https://cortex-docs.paloaltonetworks.com/cortex-xpanse/attack-surface-rules , https://www.paloaltonetworks.com/blog/2026/01/introducing-quantum-safe-security/
 
 ## Post-Quantum Cryptography (PQC)
 

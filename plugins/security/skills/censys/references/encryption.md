@@ -11,9 +11,9 @@
 
 ## Transport encryption
 
-- Web UI (`search.censys.io`) and the API base this skill uses (`https://app.censys.io/api/v2`) are HTTPS only. Trust Center: "secure data transmission protocols" over public networks; production remote access only over "an approved encrypted connection".
+- The Platform API (`https://api.platform.censys.io`) and ASM API (`https://app.censys.io/api`) are HTTPS endpoints. Trust Center: "secure data transmission protocols" over public networks; production remote access only over "an approved encrypted connection".
 - TLS versions, cipher suites and key-exchange groups for Censys endpoints are not published. Test them yourself (see Actions).
-- Client side: the `censys` Python SDK/CLI uses the host Python's OpenSSL. Hybrid ML-KEM needs an OpenSSL 3.5+ build on the client and support on the Censys endpoint.
+- Client side: the `censys-platform` Python SDK uses the host Python TLS library; `cencli` is a Go binary with Go TLS. Hybrid ML-KEM needs client support (for Python, OpenSSL 3.5+) and support on the Censys endpoint.
 
 ## Post-quantum status
 

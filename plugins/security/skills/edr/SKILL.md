@@ -30,6 +30,8 @@ When you receive a request:
 
 ## Platform Routing
 
+Packaging that affects selection, as of December 2026 (confirm in the product skill): CrowdStrike sells Falcon Go, Pro, Enterprise and Complete bundles; SentinelOne sells Singularity Complete, Commercial and Enterprise; Defender for Endpoint P1 is in Microsoft 365 E3 and P2 in E5, E7 and Defender Suite; Sophos Central is now Sophos Fusion.
+
 Read the appropriate sibling skill based on the platform:
 
 | Platform | Agent | Trigger Keywords |
@@ -49,17 +51,17 @@ Read the appropriate sibling skill based on the platform:
 
 | Capability | CrowdStrike | Defender MDE | SentinelOne | Carbon Black | Cortex XDR | Elastic Defend | Sophos | Wazuh |
 |---|---|---|---|---|---|---|---|---|
-| Deployment model | Cloud-native | Cloud (M365) | Cloud/on-prem | Cloud/on-prem | Cloud | Cloud/self-hosted | Cloud (Central) | Self-hosted |
-| Agent footprint | ~25MB, lightweight | Built-in Windows | Light | Moderate | Moderate | Via Elastic Agent | Moderate | Lightweight |
+| Deployment model | Cloud-native | Cloud (M365) | Cloud/on-prem | Cloud/on-prem | Cloud | Cloud/self-hosted | Cloud (Fusion) | Self-hosted or Wazuh Cloud |
+| Agent | Falcon sensor | Built into current Windows | Singularity agent | CBC sensor | Cortex XDR agent | Elastic Agent integration | Sophos Endpoint | Wazuh agent |
 | NGAV prevention | Yes | Yes | Yes | Yes | Yes | Yes | Yes (Deep Learning) | Limited |
-| Behavioral EDR | Yes (IOA) | Yes (E5) | Yes (Storyline) | Yes | Yes (BIOC) | Yes | Yes | Yes (rules) |
-| Threat hunting | CQL / Falcon Insight | KQL Advanced Hunting | Deep Visibility | Solr/CB Search | XQL | Kibana / EQL | Sophos Central | OpenSearch |
+| Behavioral EDR | Yes (IOA) | Yes (P2) | Yes (Storyline) | Yes | Yes (BIOC) | Yes | Yes | Yes (rules) |
+| Threat hunting | CQL / Falcon Insight | KQL Advanced Hunting | Event Search / Deep Visibility | Carbon Black search | XQL | Kibana / EQL / ES\|QL | Sophos Fusion | Wazuh indexer |
 | Auto-response | Yes (RTR) | Yes (AIR) | Yes (1-click rollback) | Yes (Live Response) | Yes (Live Terminal) | Yes (response actions) | Yes (AAP) | Yes (active response) |
 | MITRE ATT&CK mapping | Yes | Yes | Yes | Yes | Yes | Yes | Yes | Yes |
-| XDR / SIEM integration | Falcon LogScale | Sentinel / Defender XDR | Singularity Data Lake | SIEM connectors | Cortex XSIAM | Elastic SIEM | Sophos MDR | Built-in SIEM |
-| Managed service | OverWatch / Complete MDR | Microsoft Threat Experts | Vigilance MDR | CB TAU | Unit 42 MXDR | N/A | Sophos MDR | N/A |
-| Open source | No | No | No | No | No | Partial (EL2.0) | No | Yes (GPLv2) |
-| Licensing model | Module tiers | M365 E3/E5 | Core/Control/Complete | Standard/Enterprise | Varies | Subscription | Central-based | Free (support paid) |
+| XDR / SIEM integration | Falcon Next-Gen SIEM / LogScale | Sentinel / Defender XDR | Singularity Data Lake | SIEM connectors | Cortex XSIAM | Elastic SIEM | Sophos MDR / XDR, Taegis | Built-in SIEM |
+| Managed service | OverWatch / Falcon Complete | Microsoft Defender Experts | Vendor MDR service | Confirm with Broadcom | Unit 42 MXDR | N/A | Sophos MDR | N/A |
+| Open source | No | No | No | No | No | Public repos, mixed licences | No | Yes (GPLv2) |
+| Licensing model | Bundles and modules | P1 (E3) / P2 (E5, E7, Defender Suite) | Complete/Commercial/Enterprise | Broadcom SKUs | Per product | Elastic subscription or serverless tier | Fusion subscription | Free (support paid) |
 
 ### Deployment Decision Guide
 
@@ -67,42 +69,42 @@ Read the appropriate sibling skill based on the platform:
 - Cloud-native architecture is required with no on-premises infrastructure
 - Managed threat hunting (OverWatch) is a priority
 - Large enterprise with strict sensor footprint requirements
-- CrowdStrike's Threat Graph AI correlation is valued
+- CrowdStrike's Threat Graph correlation is valued
 
 **Choose Defender for Endpoint when:**
 - Organization is Microsoft-centric (M365 E5 or E3)
-- Integration with Azure AD, Intune, Sentinel, and the full Defender XDR suite is needed
+- Integration with Microsoft Entra ID, Intune, Sentinel, and the full Defender XDR suite is needed
 - Want built-in vulnerability management (Plan 2)
 - Windows-heavy environment with ASR rules for hardening
 
 **Choose SentinelOne when:**
 - Autonomous response without cloud connectivity is required
 - 1-click rollback capability is a priority for ransomware recovery
-- Strong macOS and Linux coverage is needed
+- macOS and Linux coverage is needed (check the support matrix)
 - Natural language threat hunting (Purple AI) is appealing
 
 **Choose Carbon Black when:**
 - Deep process-level forensic visibility is required
 - Full endpoint recording (continuous data capture) is needed
 - Existing VMware/Broadcom infrastructure
-- Note: Evaluate roadmap carefully post-Broadcom acquisition (2023)
+- Note: Broadcom owns the line and sells it alongside Symantec; confirm which SKUs can be bought or renewed
 
 **Choose Cortex XDR when:**
-- Palo Alto NGFW and Prisma Cloud are already deployed (native integration)
+- Palo Alto NGFW and Cortex Cloud or Prisma Cloud are already deployed
 - Cross-domain correlation (endpoint + network + cloud + identity) is the priority
 - Built-in SOAR capabilities (XSOAR integration) are needed
 
 **Choose Elastic Defend when:**
 - Already running ELK/Elastic stack for SIEM
-- Open-source/cost-sensitive environment
+- Source-available detection content and self-managed cost control matter
 - Custom detection rule development is a core requirement
 - Flexibility in data pipeline is needed
 
 **Choose Sophos Intercept X when:**
 - SMB or mid-market organization
-- Deep learning malware detection without behavioral overhead is preferred
+- Deep learning malware detection plus anti-ransomware and exploit prevention is wanted
 - Integrated MDR service (Sophos MDR) is attractive
-- Simple central management via Sophos Central
+- Simple central management via Sophos Fusion
 
 **Choose Wazuh when:**
 - Open-source (GPLv2) is a hard requirement
@@ -160,9 +162,9 @@ Key distinction: An EDR may collect telemetry for an event without generating a 
 - Compliance (demonstrating data was collected)
 
 Telemetry retention varies by platform:
-- CrowdStrike Falcon Insight: 90 days (default)
-- Defender MDE: 30 days (Advanced Hunting)
-- SentinelOne Deep Visibility: 90 days (Complete tier)
+- CrowdStrike Falcon Insight: set by subscription; check the contract
+- Defender for Endpoint: 30 days (Advanced Hunting)
+- SentinelOne: 14 days (Complete), 90 days (Commercial and Enterprise)
 - Elastic: Configurable (limited by cluster storage)
 - Wazuh: Configurable (limited by indexer storage)
 

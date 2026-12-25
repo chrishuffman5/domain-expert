@@ -10,18 +10,15 @@ Deep reference covering Key Vault tiers, Managed HSM, soft-delete/purge mechanic
 
 - Keys protected by software (FIPS 140-2 Level 1)
 - Suitable for most development and non-regulated workloads
-- RSA 2048/3072/4096, EC P-256/P-384/P-521/K-256
+- RSA 2048/3072/4096, EC P-256/P-384/P-521/P-256K
 - No oct (symmetric) key type
-- SLA: 99.99% availability
 
 ### Premium Tier
 
-- Keys optionally protected by shared HSM (FIPS 140-3 Level 3)
+- Keys optionally protected by shared HSM; new keys and versions are FIPS 140-3 Level 3 (HSM Platform 2), older versions may be FIPS 140-2 Level 2 (Platform 1)
 - Add `-HSM` suffix to key type to request HSM protection: `RSA-HSM`, `EC-HSM`
-- oct-HSM (AES symmetric keys) available only in Premium
-- Suitable for PCI-DSS, HIPAA workloads requiring HSM-backed keys
-- Same SLA as Standard (99.99%)
-- Higher cost: ~4x per key operation vs. Standard
+- oct-HSM (AES symmetric keys) available in Premium and Managed HSM only
+- Suitable for workloads requiring HSM-backed keys
 
 ### Azure Managed HSM
 
@@ -29,8 +26,8 @@ Dedicated single-tenant HSM pool:
 - FIPS 140-3 Level 3 certified
 - Keys never leave the HSM in plaintext
 - Full administrative control: you manage the security domain
-- Required for highest compliance tiers: FedRAMP High, some financial regulations
-- Multi-region: create one HSM per region, use Managed HSM Pool for HA
+- For workloads that require single-tenant key custody
+- Multi-region: add regions to an HSM with `az keyvault region add`
 - HSM pool: 3 HSM instances (2 needed for quorum operations)
 
 **Security domain**: When provisioning a Managed HSM, a security domain is downloaded — a JSON file encrypted with your administrator keys that contains the key material necessary to recover the HSM. Store this securely offline.
@@ -41,7 +38,7 @@ az keyvault create \
     --hsm-name MyManagedHSM \
     --resource-group my-rg \
     --location eastus \
-    --administrators $(az ad signed-in-user show --query objectId -o tsv) \
+    --administrators $(az ad signed-in-user show --query id -o tsv) \
     --sku Standard_B1
 
 # Download security domain (one-time, requires quorum of signers)
@@ -81,8 +78,8 @@ When an object is soft-deleted:
 ### Vault-Level Soft-Delete
 
 If a Key Vault itself is deleted:
-- It enters a soft-deleted state for 90 days (fixed, regardless of secret retention)
-- The vault name is reserved globally — no other subscription can create a vault with the same name in the same region
+- It enters a soft-deleted state for the vault's retention period (7-90 days, set at creation, default 90)
+- The vault name stays reserved until the vault is purged or the period expires
 - Recover: `az keyvault recover --name MyVault`
 - After recovery, all secrets/keys/certs that were in the vault are restored
 
@@ -117,7 +114,7 @@ Access policies are stored directly on the Key Vault resource in Azure Resource 
 
 **Management vs. data plane split**: Azure RBAC controls the management plane (create/delete vault, view configuration). Access policies (or RBAC) control the data plane (read/write secrets).
 
-### RBAC Data Plane Model
+### RBAC Data Plane Model (default for new vaults from API 2026-02-01)
 
 When `--enable-rbac-authorization` is set to `true`:
 - Access policies are completely ignored
@@ -131,8 +128,8 @@ When `--enable-rbac-authorization` is set to `true`:
 ```
 Subscription: Key Vault Secrets User → access to ALL vaults in subscription
   Resource Group: Key Vault Secrets User → access to ALL vaults in RG
-    Vault: Key Vault Secrets User → access to THIS vault only
-      (No per-secret RBAC — vault is the minimum scope)
+    Vault: Key Vault Secrets User → access to THIS vault only (recommended)
+      Secret / key / certificate: single object (exceptions only)
 ```
 
 ---
@@ -166,30 +163,26 @@ az keyvault key import --vault-name MyVaultPremium --name my-byok-key \
     --byok-file wrapped-key.byok
 ```
 
-### Managed HSM Security Domain Transfer
+### Managed HSM Disaster Recovery
 
-For Managed HSM, the security domain enables transfer of keys between HSM instances (e.g., for DR or migration):
+The security domain lets you recover into a new Managed HSM instance:
 
-1. Export key with `az keyvault key export` (wraps key in security domain)
-2. Import into target HSM with `az keyvault key import`
+1. `az keyvault security-domain init-recovery` on the new HSM
+2. `az keyvault security-domain upload` with the quorum of private keys
+3. `az keyvault restore start` to restore a full backup taken with `az keyvault backup start`
 
 ---
 
 ## Geo-Redundancy and Availability
 
-### Automatic Replication
+### Replication and Failover
 
-Key Vault content is **automatically replicated**:
-- Within the primary region (paired zones within the same Azure region)
-- To the paired region (read-only replica during normal operation)
+- **Zones:** zone redundancy is on by default in regions with availability zones.
+- **Paired region:** contents replicate asynchronously to the paired region when it is in the same geography. Not available in Brazil South, Brazil Southeast, West US 3, or unpaired regions.
+- **Failover:** Microsoft-initiated only, best effort, possibly after hours. After failover the vault is **read-only**: list/get, encrypt/decrypt, wrap/unwrap, sign/verify, and backup work; writes and configuration changes do not. Recent writes can be lost.
+- **Tighter objectives:** run separate vaults per region, copy with backup/restore, and fail over in the application.
 
-The replica is used automatically if the primary region becomes unavailable. Failover is transparent to clients (same endpoint URL).
-
-**Failover behavior**:
-- During regional failover, Key Vault enters **read-only mode** for a period
-- Write operations (create/update/delete) may fail during this window
-- Read operations (get secret, decrypt, verify) continue to work
-- Applications must handle write failures gracefully during failover
+Source: https://learn.microsoft.com/en-us/azure/reliability/reliability-key-vault
 
 ### Cross-Region Access Pattern
 
@@ -244,10 +237,12 @@ az keyvault key rotation-policy update \
 
 ### Key Rotation for Disk Encryption
 
-Azure Disk Encryption (ADE) and Server-Side Encryption (SSE) with customer-managed keys (CMK):
+Azure Disk Encryption (ADE) **retires September 15, 2028**: after that, ADE-encrypted disks fail to unlock on reboot. Use encryption at host for new VMs and migrate existing ones (https://learn.microsoft.com/en-us/azure/virtual-machines/disk-encryption-migrate).
+
+For Server-Side Encryption (SSE) with customer-managed keys (CMK):
 - Key rotation does NOT require re-encrypting disk data
 - Envelope encryption: DEK is re-wrapped with new key version
-- New VM reads/writes use new key version for DEK unwrapping
+- DEK unwrapping then uses the new key version
 - Old key versions must be retained until all encrypted snapshots using that version are deleted
 
 ---
@@ -281,14 +276,22 @@ For on-premises or hybrid access:
 
 ## Throttling and Limits
 
-Key Vault enforces per-region, per-subscription, per-vault limits:
+Maximum transactions per 10 seconds, per vault per region (subscription-wide limit is five times the vault limit):
 
-| Operation Type | Vault Limit | Notes |
+| Operation | HSM keys | Software keys |
 |---|---|---|
-| Key operations | 2,000 / 10 sec | Per vault |
-| Secret operations | 4,000 / 10 sec | Per vault |
-| Certificate operations | 200 / 10 sec | Per vault |
-| Vault transactions | 20,000 / 10 sec | Across all types |
+| RSA 2048, EC (all curves) | 2,000 | 4,000 |
+| RSA 3072 | 500 | 1,000 |
+| RSA 4096 | 250 | 500 |
+| oct-HSM | 2,000 | n/a |
+| Key create / release | 10 | 20 |
+
+| Operation | Limit |
+|---|---|
+| Secret create, certificate import, key import (combined) | 300 |
+| All other secret and vault transactions | 4,000 |
+
+Source: https://learn.microsoft.com/en-us/azure/key-vault/general/service-limits
 
 **429 Too Many Requests**: Implement exponential backoff with jitter. SDK clients (Azure SDK) handle retry automatically with configurable policy.
 
@@ -302,10 +305,12 @@ Key Vault enforces per-region, per-subscription, per-vault limits:
 
 ## SLA and Compliance
 
-| Tier | Availability SLA | FIPS Level |
-|---|---|---|
-| Standard | 99.99% | FIPS 140-2 Level 1 |
-| Premium | 99.99% | FIPS 140-3 Level 3 (HSM-backed keys) |
-| Managed HSM | 99.9% | FIPS 140-3 Level 3 (all keys) |
+| Tier | FIPS level |
+|---|---|
+| Standard | 140-2 Level 1 |
+| Premium | 140-3 Level 3 for new HSM keys (Platform 2); 140-2 Level 2 for Platform 1 versions |
+| Managed HSM | 140-3 Level 3 (all keys) |
+
+Check the current Microsoft Service Level Agreement for availability commitments.
 
 Compliance certifications: PCI DSS, HIPAA, FedRAMP, ISO 27001, SOC 1/2, HITRUST. Check Azure compliance documentation for current certifications — the set expands regularly.

@@ -1,31 +1,46 @@
 ---
 name: venafi
-description: "Expert agent for Venafi / CyberArk Machine Identity Security. Covers TLS Protect (on-prem + cloud), CodeSign Protect, SSH Protect, certificate lifecycle management, machine identity policy, SPIFFE/SPIRE integration, and CyberArk acquisition context. WHEN: \"Venafi\", \"TLS Protect\", \"CodeSign Protect\", \"machine identity\", \"Venafi Trust Protection Platform\", \"Venafi Cloud\", \"Venafi Firefly\", \"certificate discovery\", \"MSSP\", \"certificate policy enforcement\"."
+description: "Expert agent for Venafi / CyberArk Machine Identity Security. Covers Certificate Manager (formerly TLS Protect; self-hosted and SaaS/NGTS), Code Sign Manager, SSH Manager, certificate lifecycle management, machine identity policy, SPIFFE/SPIRE integration, and CyberArk and Palo Alto Networks naming. WHEN: \"Venafi\", \"TLS Protect\", \"CodeSign Protect\", \"machine identity\", \"Venafi Trust Protection Platform\", \"Venafi Cloud\", \"Venafi Firefly\", \"certificate discovery\", \"MSSP\", \"certificate policy enforcement\"."
 license: MIT
 ---
 
 # Venafi / CyberArk Machine Identity Security
 
-This skill covers Venafi machine identity management products, now part of CyberArk following the October 2024 acquisition. It has deep knowledge of TLS Protect, CodeSign Protect, SSH Protect, and the broader machine identity lifecycle.
+This skill covers the Venafi machine identity products, which now sit under Palo Alto Networks: CyberArk acquired Venafi in October 2024, and Palo Alto Networks completed its acquisition of CyberArk on 2026-02-11.
 
-> **Acquisition context**: CyberArk acquired Venafi in October 2024 for $1.54B. Venafi products continue under the CyberArk Machine Identity Security brand. Existing Venafi customers maintain their products; integration with CyberArk PAM is being deepened.
+## Current Names and Releases (as of December 2026)
+
+| Former name | Current name |
+|---|---|
+| Venafi Trust Protection Platform (TPP) | Trust Protection Foundation (current docs: 26.2); hosts Certificate Manager - Self-Hosted |
+| TLS Protect Cloud / Venafi as a Service | CyberArk Certificate Manager, SaaS; Palo Alto Networks now offers Next-Gen Trust Security (NGTS) as this SaaS line |
+| CodeSign Protect | Code Sign Manager - Self-Hosted |
+| SSH Protect | SSH Manager |
+| Venafi Firefly | CyberArk Workload Identity Manager |
+| CyberArk Vault | Idira Vault (Idira is Palo Alto Networks' brand for CyberArk identity products) |
+
+- Users and old scripts still say "Venafi", "TPP" and "TLS Protect"; API paths, the `venafi` Terraform provider and the cert-manager `venafi` issuer keep those names.
+- SaaS API-key access and NGTS service-account access (through Strata Cloud Manager) are different connection types in client tools. Confirm which one the tenant uses.
+- Documentation is moving to Palo Alto Networks TechDocs and is temporarily split across sites.
+- Certificate Manager - Self-Hosted 26.1 and later no longer accepts username/password API authentication; use OAuth access tokens.
+- Publicly trusted TLS certificates are capped at 200 days, falling to 100 days on 2027-03-15 and 47 days on 2029-03-15; set policy-zone validity and renewal windows to match.
+- Current open-source clients: VCert 5.15.0, Terraform provider `Venafi/venafi` 0.25.0 (2026-12-11).
 
 ## How to Approach Tasks
 
-1. **Identify the product**: TLS Protect (TPP or Cloud), CodeSign Protect, SSH Protect, Venafi Firefly, or the Venafi as a Service (VaaS) platform.
-2. **Identify deployment model**: TLS Protect Platform (on-premises TPP), TLS Protect Cloud, or TLS Protect Datacenter.
+1. **Identify the product**: Certificate Manager (Self-Hosted, SaaS or NGTS), Code Sign Manager, SSH Manager, or Workload Identity Manager.
+2. **Identify deployment model**: self-hosted (Trust Protection Foundation) or SaaS.
 3. **Classify the request**: Discovery, policy, issuance, renewal, revocation, integration, or reporting.
 
 ## Product Portfolio
 
-### TLS Protect
+### Certificate Manager (formerly TLS Protect)
 
 Certificate lifecycle management for TLS/X.509 certificates.
 
 **Deployment options**:
-- **TLS Protect Platform (TPP)**: On-premises or IaaS; full control; suits regulated environments
-- **TLS Protect Cloud**: SaaS; managed infrastructure; integrates with cloud-native tools
-- **TLS Protect Datacenter**: For air-gapped / high-security environments
+- **Self-Hosted** (on Trust Protection Foundation): on-premises or IaaS; full control; suits regulated and isolated environments
+- **SaaS / NGTS**: managed service; integrates with cloud-native tools
 
 **Core capabilities**:
 - **Discovery**: Continuously scan networks, cloud environments, code repositories for certificates
@@ -34,7 +49,7 @@ Certificate lifecycle management for TLS/X.509 certificates.
 - **Automation**: Automate issuance, renewal, and provisioning to endpoints
 - **Integration**: 300+ integrations (F5, A10, NetScaler, IIS, nginx, Apache, Kubernetes, Terraform, Ansible)
 
-### CodeSign Protect
+### Code Sign Manager (formerly CodeSign Protect)
 
 Manage code signing certificate lifecycle:
 - Control who can sign code and with which certificates
@@ -43,7 +58,7 @@ Manage code signing certificate lifecycle:
 - HSM integration for key protection
 - Integrates with build pipelines (Jenkins, GitHub Actions, Azure DevOps)
 
-### SSH Protect
+### SSH Manager (formerly SSH Protect)
 
 Manage SSH keys and certificates:
 - Discover all SSH keys across infrastructure
@@ -51,18 +66,16 @@ Manage SSH keys and certificates:
 - Issue SSH certificates (short-lived via OpenSSH CA or step-ca integration)
 - Enforce SSH access policies
 
-### Venafi Firefly
+### Workload Identity Manager (formerly Firefly)
 
-Cloud-native, lightweight machine identity service:
-- Designed for Kubernetes and service mesh environments
-- Issues SPIFFE SVIDs (X.509 and JWT)
-- SPIRE-compatible
-- Extremely fast issuance (milliseconds) for short-lived workload identities
-- Backed by Venafi policy engine
+Lightweight issuer for cloud-native and Kubernetes workloads:
+- Issues short-lived certificates under policy managed centrally
+- Supports SPIFFE-style workload identities
+- `vcert enroll` supports it (VCert 5.1+)
 
 ---
 
-## TLS Protect Platform (TPP) Architecture
+## Self-Hosted (TPP) Architecture
 
 ```
 Venafi TPP
@@ -99,35 +112,34 @@ Policy Zone: "Production-TLS"
 ### Venafi API
 
 ```bash
-# Authenticate (get API key)
-curl -X POST https://tpp.example.com/vedauth/authorize \
-    -H "Content-Type: application/json" \
-    -d '{"Username":"svc-venafi","Password":"password"}'
-# Returns: APIKey, ValidUntil
+# Authenticate with an OAuth access token issued for an API Integration
+# (request and grant: see VCert `getcred`)
+vcert getcred -u https://tpp.example.com --username svc-venafi --password '<password>'
 
 # Request a certificate
 curl -X POST https://tpp.example.com/vedsdk/certificates/request \
-    -H "X-Venafi-Api-Key: <api-key>" \
+    -H "Authorization: Bearer <access-token>" \
     -H "Content-Type: application/json" \
     -d '{
         "PolicyDN": "\\VED\\Policy\\Production-TLS",
         "Subject": "api.example.com",
-        "SubjectAltNames": [{"TypeName":"DNS","Name":"api.example.com"}],
-        "CertificateType": "Server Certificate",
-        "KeyLength": 2048,
+        "SubjectAltNames": [{"Type": 2, "Name": "api.example.com"}],
+        "KeyAlgorithm": "RSA",
+        "KeyBitSize": 2048,
         "CADN": "\\VED\\Policy\\Administration\\CA-Templates\\DigiCert-OV"
     }'
-# Returns: CertificateDN (DN of certificate object in TPP)
+# Returns: CertificateDN (DN of certificate object)
 
 # Retrieve certificate (after issuance)
 curl -X POST https://tpp.example.com/vedsdk/certificates/retrieve \
-    -H "X-Venafi-Api-Key: <api-key>" \
-    -d '{"CertificateDN":"\\VED\\Policy\\Production-TLS\\api.example.com","Format":"PEM","IncludeChain":true}'
+    -H "Authorization: Bearer <access-token>" \
+    -H "Content-Type: application/json" \
+    -d '{"CertificateDN":"\\VED\\Policy\\Production-TLS\\api.example.com","Format":"Base64","IncludeChain":true}'
 ```
 
 ### Venafi Kubernetes Integration
 
-**cert-manager Venafi Issuer** (most common):
+**cert-manager CyberArk (`venafi`) Issuer** (most common):
 ```yaml
 apiVersion: cert-manager.io/v1
 kind: ClusterIssuer
@@ -139,25 +151,8 @@ spec:
     tpp:
       url: https://tpp.example.com/vedsdk
       credentialsRef:
-        name: venafi-tpp-secret  # K8s Secret with tpp-username + tpp-password or access-token
+        name: venafi-tpp-secret  # K8s Secret with access-token (username/password fails on 26.1+)
       caBundle: <base64-encoded-tpp-ca-cert>
-```
-
-**Venafi Kubernetes Operator (VKO)**:
-```yaml
-# VenafiClusterCertificate (VKO custom resource)
-apiVersion: jetstack.io/v1alpha1
-kind: VenafiCertificate
-metadata:
-  name: my-tls-cert
-spec:
-  zone: "Production-TLS"
-  request:
-    commonName: api.example.com
-    dnsNames:
-      - api.example.com
-    duration: 2160h   # 90 days
-    renewBefore: 360h # 15 days before expiry
 ```
 
 ### Terraform Provider
@@ -165,20 +160,19 @@ spec:
 ```hcl
 provider "venafi" {
   url          = "https://tpp.example.com/vedsdk"
-  tpp_username = var.venafi_username
-  tpp_password = var.venafi_password
+  access_token = var.venafi_access_token
   zone         = "\\VED\\Policy\\Production-TLS"
 }
 
 resource "venafi_certificate" "server_cert" {
-  common_name = "api.example.com"
-  san_dns     = ["api.example.com", "api-v2.example.com"]
-  key_length  = 2048
-  algorithm   = "RSA"
-  pkcs12_password = var.pfx_password
-  
-  # Trigger renewal when cert is within 15 days of expiry
-  # (handled by Terraform drift detection on expiry date)
+  common_name  = "api.example.com"
+  san_dns      = ["api.example.com", "api-v2.example.com"]
+  algorithm    = "RSA"
+  rsa_bits     = 2048
+  key_password = var.key_password
+
+  # Re-enroll when `terraform apply` runs within 360 hours (15 days) of expiry
+  expiration_window = 360
 }
 
 output "certificate_pem" {
@@ -217,27 +211,13 @@ Findings imported into:
 
 ---
 
-## SPIFFE / SPIRE Integration
+## SPIFFE Workload Identities
 
-Venafi Firefly acts as a SPIFFE Workload API provider:
-
-```
-SPIRE Server → delegates to Venafi Firefly (as upstream CA)
-  ↓
-SPIRE Agent (on each node)
-  ↓
-SVID issued to workload (X.509 SVID or JWT SVID)
-SVID contains SPIFFE ID: spiffe://example.com/ns/production/sa/api-service
-```
-
-### SPIFFE IDs in Venafi Policy
+Use Workload Identity Manager for short-lived workload certificates under central policy. Confirm the supported SPIRE integration pattern (for example, as upstream authority) and the SVID types in current documentation before designing around it.
 
 ```
-Venafi Policy Zone: "Kubernetes-SPIFFE"
-  Allowed SPIFFE IDs: spiffe://example.com/ns/production/*
-  Certificate Lifetime: 1h
-  Key Type: ECDSA P-256
-  Auto-approve: Yes
+Spiffe ID example: spiffe://example.com/ns/production/sa/api-service
+Recommended policy: 1h lifetime, ECDSA key, allowed ID prefix per namespace
 ```
 
 ---
@@ -270,7 +250,8 @@ Venafi provides out-of-box reports:
 **Manual renewal via API**:
 ```bash
 curl -X POST https://tpp.example.com/vedsdk/certificates/renew \
-    -H "X-Venafi-Api-Key: <api-key>" \
+    -H "Authorization: Bearer <access-token>" \
+    -H "Content-Type: application/json" \
     -d '{"CertificateDN":"\\VED\\Policy\\Production-TLS\\api.example.com"}'
 ```
 
@@ -278,13 +259,15 @@ curl -X POST https://tpp.example.com/vedsdk/certificates/renew \
 
 ```bash
 curl -X POST https://tpp.example.com/vedsdk/certificates/revoke \
-    -H "X-Venafi-Api-Key: <api-key>" \
+    -H "Authorization: Bearer <access-token>" \
+    -H "Content-Type: application/json" \
     -d '{
         "CertificateDN": "\\VED\\Policy\\Production-TLS\\api.example.com",
-        "Reason": 4,  # 4 = superseded
+        "Reason": 4,
         "Comments": "Replaced by new certificate",
-        "Disable": false  # false = revoke only, true = revoke and disable
+        "Disable": false
     }'
+# Reason 4 = superseded. Disable false = revoke only, true = revoke and disable
 ```
 
 ### Bulk Operations
@@ -296,13 +279,13 @@ Venafi supports bulk operations via API:
 
 ## Official Vendor Sources
 Cite and fetch only these domains for Venafi; anything else needs owner vetting.
-- Vendor: CyberArk (Venafi); current self-hosted docs are branded Trust Protection Foundation with a Palo Alto Networks copyright
-- Domains: `docs.venafi.com`, `venafi.com`, `docs.cyberark.com`, `cyberark.com`
-- Key pages: https://docs.venafi.com/Docs/current/TopNav/Content/EncryptionKeys/c-encryptionKeys-SystemKeys-Overview.php, https://www.cyberark.com/press/venafi-unveils-new-product-capabilities-to-help-organizations-prepare-for-a-multi-cloud-and-post-quantum-future/
+- Vendor: Palo Alto Networks / CyberArk (Venafi)
+- Domains: `docs.venafi.com`, `venafi.com`, `docs.cyberark.com`, `cyberark.com`, `paloaltonetworks.com`, `docs.paloaltonetworks.com`, `github.com/Venafi`
+- Key pages: https://www.paloaltonetworks.com/network-security/next-gen-trust-security/certificate-manager, https://docs.venafi.com/Docs/current/TopNav/Content/Release-Documents/Readme.php, https://docs.venafi.com/Docs/current/TopNav/Content/EncryptionKeys/c-encryptionKeys-SystemKeys-Overview.php, https://www.cyberark.com/press/venafi-unveils-new-product-capabilities-to-help-organizations-prepare-for-a-multi-cloud-and-post-quantum-future/
 
 ## Post-Quantum Cryptography (PQC)
 
-As of 2026-12, Venafi (CyberArk) TLS Protect and CodeSign Protect support ML-DSA and SLH-DSA (announced 2024-10-02); actual PQC certificates also depend on the downstream CA, and endpoint TLS key exchange is set on each endpoint, not by Venafi.
+As of December 2026, the products formerly called TLS Protect and CodeSign Protect support ML-DSA and SLH-DSA (announced 2024-10-02); actual PQC certificates also depend on the downstream CA, and endpoint TLS key exchange is set on each endpoint, not by Venafi.
 
 - Always use discovery and algorithm reports to inventory quantum-vulnerable certificates; that inventory is the migration plan.
 - Always report which certificates chain to an ECDSA P-256 CA key and restrict policy zones' issuing CAs accordingly: Chrome intends to stop trusting P-256 CA keys from 2027-03-15 (Google: https://blog.google/security/keeping-https-connections-safe-in-chrome/, fetched 2026-12-05). For private CAs, whether the change covers privately installed roots is [UNVERIFIED]; prefer P-384/RSA CA keys for new hierarchies.

@@ -2,7 +2,7 @@
 
 Last verified: 2026-12-05 against vendor documentation. Claims marked [UNVERIFIED] were not confirmed in a vendor source.
 
-Venafi is now part of CyberArk (products rebranded under CyberArk Certificate Manager / machine identity security). As of 2026-12-05 the self-hosted docs on docs.venafi.com (v26.2) call TPP "Trust Protection Foundation" and carry a Palo Alto Networks copyright; the encryption-drivers page read that day did not cover ML-DSA, so the markers below stand. Venafi is mainly a control plane: it enforces policy, discovers certificates, and brokers issuance from CAs (DigiCert, Entrust, AD CS, EJBCA, its own built-in CA). PQC certificates therefore also depend on the issuing CA. Standards background is in the `pki` skill's PQC reference.
+Venafi is now part of Palo Alto Networks via CyberArk (products rebranded as Certificate Manager; see SKILL.md for current names). As of 2026-12-05 the self-hosted docs on docs.venafi.com (v26.2) call TPP "Trust Protection Foundation" and carry a Palo Alto Networks copyright; the encryption-drivers page read that day did not cover ML-DSA, so the markers below stand. Venafi is mainly a control plane: it enforces policy, discovers certificates, and brokers issuance from CAs (DigiCert, Entrust, AD CS, EJBCA, its own built-in CA). PQC certificates therefore also depend on the issuing CA. Standards background is in the `pki` skill's PQC reference.
 
 ## 1. Quantum exposure inventory
 
@@ -41,7 +41,7 @@ Policy folder: \VED\Policy\PQC-Pilot
 
 ```bash
 # vcert (Venafi CLI) retrieves a cert; inspect its algorithms with OpenSSL 3.5+
-vcert pickup -u https://tpp.example.com --pickup-id '\VED\Policy\PQC-Pilot\app.example.com' --file app.pem
+vcert pickup -u https://tpp.example.com -t <access-token> --pickup-id '\VED\Policy\PQC-Pilot\app.example.com' --file app.pem
 openssl x509 -in app.pem -noout -text | grep -E "Public Key Algorithm|Signature Algorithm"
 openssl s_client -connect tpp.example.com:443 -groups X25519MLKEM768 -brief </dev/null 2>&1 | grep -i group
 ```

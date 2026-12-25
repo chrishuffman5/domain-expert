@@ -63,7 +63,7 @@ groups = X25519MLKEM768, SecP256r1MLKEM768, X25519
 
 Rules:
 
-- `sslVersions = tls1.3` is required for PQC; TLS 1.2 connections never negotiate ML-KEM. Before forcing TLS 1.3 everywhere, confirm every forwarder and API client speaks TLS 1.3 (9.4 already enforces TLS 1.2+; see `references/versions/9.4.md`).
+- `sslVersions = tls1.3` is required for PQC; TLS 1.2 connections never negotiate ML-KEM. Before forcing TLS 1.3 everywhere, confirm every forwarder and API client speaks TLS 1.3 (releases before 10.4 default to `tls1.2`).
 - Put the hybrid group first and keep one classical group last during migration; dropping all classical groups breaks any client not on 10.4+.
 - Prefer hybrid (`X25519MLKEM768`) over pure `MLKEM*` groups: hybrid stays secure if ML-KEM is broken, and Go sidecars only speak `X25519MLKEM768`.
 - Use `SecP256r1MLKEM768` / `SecP384r1MLKEM1024` only where a NIST-curve hybrid is required by policy (e.g. CNSA 2.0 alignment favours ML-KEM-1024).

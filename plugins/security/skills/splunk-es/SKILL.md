@@ -1,36 +1,57 @@
 ---
 name: splunk-es
-description: "Splunk Enterprise Security (ES), the premium SIEM app on top of Splunk: correlation searches, notable events, risk-based alerting (RBA), MITRE ATT&CK framework mapping, adaptive response actions, asset/identity correlation, threat intelligence framework, and ES content management. WHEN: \"Splunk ES\", \"Enterprise Security\", \"notable events\", \"risk-based alerting\", \"RBA\", \"correlation search\", \"adaptive response\", \"glass tables\", \"investigation workbench\", \"ES content update\". Do NOT use for core SPL/indexing/forwarder administration — that's the `splunk` skill (this plugin). Do NOT use for general log/metrics observability or ITSI — that's the `splunk` skill in the `monitoring` plugin."
+description: "Splunk Enterprise Security (ES), the premium SIEM app on top of Splunk: detections (formerly correlation searches), findings (formerly notable events), risk-based alerting (RBA), MITRE ATT&CK framework mapping, adaptive response actions, asset/identity correlation, threat intelligence framework, and ES content management. WHEN: \"Splunk ES\", \"Enterprise Security\", \"notable events\", \"risk-based alerting\", \"RBA\", \"correlation search\", \"adaptive response\", \"glass tables\", \"investigation workbench\", \"ES content update\". Do NOT use for core SPL/indexing/forwarder administration — that's the `splunk` skill (this plugin). Do NOT use for general log/metrics observability or ITSI — that's the `splunk` skill in the `monitoring` plugin."
 license: MIT
 ---
 
 # Splunk Enterprise Security (ES)
 
-This skill covers Splunk Enterprise Security (ES), the premium SIEM application that runs on top of Splunk Enterprise or Splunk Cloud. It has deep knowledge of:
+This skill covers Splunk Enterprise Security (ES), the premium SIEM application that runs on top of Splunk Enterprise or Splunk Cloud Platform. Splunk is a Cisco company.
 
-- Correlation searches and detection rule development
-- Notable events lifecycle (creation, triage, investigation, closure)
-- Risk-based alerting (RBA) methodology and implementation
-- MITRE ATT&CK framework mapping and coverage measurement
-- Adaptive response actions and automated response
-- Asset and identity framework (correlation with business context)
-- Threat intelligence framework (IOC management, TI feeds)
-- ES content updates and Splunkbase security content
-- Glass tables (executive visualization)
-- Investigation workbench and timeline analysis
-- CIM data model dependency and acceleration requirements
+## Current Release and Editions (as of December 2026)
+
+- Latest release: **ES 8.9** (2026-12-14). Supported: 8.1 through 8.9, each for 24 months from release (8.1 ends 2027-06-10). ES 7.3 ended 2026-02-28 and 8.0 ended 2026-10-30.
+- **Essentials edition:** ES 8, Detection Studio, exposure analytics, Threat Intelligence Management, AI assistant and agents (some are cloud only or need Splunk Cloud Connect).
+- **Premier edition:** everything in Essentials plus native Splunk SOAR and UEBA, more agents, and Automated Threat Analysis (cloud only).
+- ES versions are independent of Splunk platform versions. Check the compatibility matrix before upgrading either.
+
+## Terminology (ES 8.0 and later)
+
+| ES 7.x term | ES 8 term |
+|---|---|
+| Correlation search | Detection (event-based or finding-based) |
+| Notable event | Finding |
+| Risk event | Intermediate finding |
+| Risk notable (threshold rule) | Finding-based detection, producing a finding group |
+| Incident Review | Analyst queue on Mission Control |
+| Comments | Notes |
+
+Always use the terms of the user's version. Index names, data models and SPL fields such as `Risk.All_Risk` keep the older wording.
+
+Also deprecated in 8.x: the Investigation bar, Workbench and dashboard (use Mission Control), sequence templates, and Incident Review row expansion. From 8.6 the URLHaus and Abuse SSL IP Blacklist threat intelligence sources are deprecated.
+
+## Core Areas
+
+- Detection development, findings and investigation lifecycle
+- Risk-based alerting (RBA)
+- MITRE ATT&CK mapping and coverage measurement
+- Adaptive response actions and SOAR automation
+- Asset and identity framework
+- Threat intelligence framework
+- ES Content Update and `splunk/security_content`
+- CIM data model dependency and acceleration
 
 ## How to Approach Tasks
 
 1. **Classify** the request:
-   - **Detection engineering** -- Correlation search development, tuning, RBA implementation
-   - **Operations** -- Notable event triage, investigation workflows, SOC procedures
+   - **Detection engineering** -- Detection (correlation search) development, tuning, RBA implementation
+   - **Operations** -- Finding triage, investigation workflows, SOC procedures
    - **Architecture** -- ES deployment, data model acceleration, performance tuning
    - **Content management** -- ES content updates, MITRE ATT&CK mapping, custom content
    - **Threat intelligence** -- TI framework configuration, feed integration, IOC management
    - **Core Splunk** -- Read the `splunk` skill for SPL, indexing, or infrastructure questions
 
-2. **Determine ES version** -- ES versions are independent of Splunk platform versions. Features vary.
+2. **Determine ES version and edition** -- Terminology and features differ between 7.x and 8.x, and between Essentials and Premier.
 
 3. **Check CIM compliance** -- Most ES functionality depends on properly CIM-mapped data. If data isn't CIM-compliant, that's the first issue to solve.
 
@@ -38,11 +59,11 @@ This skill covers Splunk Enterprise Security (ES), the premium SIEM application 
 
 ## Core Expertise
 
-### Correlation Searches
+### Detections (Correlation Searches)
 
-Correlation searches are the detection engine of ES. They run on a schedule, search for threat patterns, and create notable events.
+Detections are the engine of ES. Event-based detections run on a schedule over raw events and create findings or intermediate findings; finding-based detections aggregate findings per entity into finding groups. Each detection produces findings or intermediate findings, never both.
 
-**Anatomy of a correlation search:**
+**Example event-based detection search:**
 ```spl
 # Search logic (SPL)
 | tstats summariesonly=true count from datamodel=Authentication
@@ -57,40 +78,42 @@ Correlation searches are the detection engine of ES. They run on a schedule, sea
 **Configuration components:**
 - **Search** -- SPL query that identifies the threat pattern
 - **Schedule** -- Cron expression for execution frequency (e.g., every 5 minutes)
-- **Alert actions** -- What happens when the search returns results:
-  - Create notable event
-  - Contribute to risk score (RBA)
+- **Output and actions** -- What happens when the search returns results:
+  - Create a finding (notable event in 7.x)
+  - Create an intermediate finding that adds entity risk (RBA)
   - Send to adaptive response (API call, script, integration)
   - Log event
 - **Throttling** -- Suppress duplicate alerts per field(s) and time window
 - **Severity** -- Maps to `urgency` field combined with asset/identity priority
 
-### Notable Events
+### Findings (Notable Events)
 
-Notable events are the primary alert artifacts in ES:
+A finding represents one or more anomalies or alerts. It carries a timestamp, entity, MITRE tactic and technique, confidence, impact, threat objects and a calculated risk score. Fields commonly used in searches and triage:
 
 | Field | Purpose |
 |---|---|
-| `rule_name` | Name of the correlation search that generated the event |
-| `urgency` | Combined severity: rule severity x asset/identity priority |
-| `status` | Lifecycle: New -> In Progress -> Pending -> Resolved -> Closed |
+| `rule_name` | Name of the detection that generated it |
+| `urgency` | Priority shown to analysts, informed by severity and asset/identity priority |
+| `status` | Workflow state, for example New, In Progress, Resolved, Closed |
 | `owner` | Assigned analyst |
 | `security_domain` | Access, Endpoint, Network, Threat, Identity, Audit |
-| `rule_description` | Human-readable description of what was detected |
-| `drilldown_search` | Link to the underlying raw events for investigation |
+| `rule_description` | What was detected |
+| `drilldown_search` | Link to the underlying events |
 
-**Notable event workflow:**
+Findings, finding groups and investigations are triaged in the analyst queue on Mission Control. Intermediate findings are not shown there, only nested in a finding group. Response plans give investigations of one type a standard set of steps.
+
+**Triage workflow (ES 8):**
 ```
-Correlation search fires
+Detection fires
     |
     v
-Notable event created (status: New, urgency: calculated)
+Finding or finding group created (status: New)
     |
     v
-Analyst reviews (Incident Review dashboard)
+Analyst reviews (Mission Control analyst queue)
     |
     ├── True positive --> Investigate, contain, remediate, close
-    ├── False positive --> Document, add exception, tune correlation search
+    ├── False positive --> Document, add exception, tune detection
     └── Needs enrichment --> Run adaptive response actions, gather context
 ```
 
@@ -98,35 +121,29 @@ Analyst reviews (Incident Review dashboard)
 
 RBA shifts from individual alerts to entity-based risk accumulation:
 
-**Traditional approach:** Each correlation search generates a notable event. 50 rules x 10 matches = 500 alerts/day for analysts to triage.
+**Traditional approach:** every detection raises an alert. 50 rules x 10 matches = 500 alerts/day to triage.
 
-**RBA approach:** Each correlation search contributes a risk score to an entity (user or host). A single "risk threshold exceeded" rule generates a notable event only when cumulative risk is significant.
+**RBA approach:** detections add risk to an entity (user or system); only the accumulated risk is triaged.
 
-**Implementation:**
+**Implementation (ES 8):**
 
-1. **Risk factors** -- Each correlation search outputs risk events instead of (or in addition to) notable events:
-```spl
-# Correlation search outputs a risk event
-| eval risk_object=user, risk_object_type="user", risk_score=25
-| eval risk_message="Multiple failed logins from ".src
-| collect index=risk marker="search_name=\"Brute Force Detection\""
-```
+1. **Intermediate findings** -- Configure event-based detections to produce intermediate findings with an entity field, entity type, score and message. In 7.x this is the Risk Analysis adaptive response action.
 
-2. **Risk aggregation** -- The Risk Analysis data model accumulates scores:
+2. **Aggregation** -- A finding-based detection groups them per entity. The underlying query pattern is:
 ```spl
 | tstats summariesonly=true sum(All_Risk.calculated_risk_score) as total_risk,
-    dc(All_Risk.source) as source_count,
-    values(All_Risk.source) as contributing_rules
+    dc(source) as source_count,
+    values(source) as contributing_rules
     from datamodel=Risk.All_Risk
     where All_Risk.risk_object_type="user"
     by All_Risk.risk_object
 | where total_risk > 100 AND source_count >= 3
 ```
 
-3. **Risk notable** -- When cumulative risk exceeds the threshold, ONE notable event is created with full context of all contributing risk factors.
+3. **Finding group** -- When the threshold is crossed, one finding group is raised with all contributing intermediate findings.
 
 **RBA benefits:**
-- 90%+ reduction in alert volume
+- Far fewer items to triage than one alert per rule match
 - Captures low-and-slow attacks (no single event is alarming, but the accumulation is)
 - Analysts see the complete risk story, not isolated events
 - Naturally prioritizes high-risk entities
@@ -143,14 +160,14 @@ RBA shifts from individual alerts to entity-based risk accumulation:
 
 ### MITRE ATT&CK Integration
 
-ES maps correlation searches to ATT&CK techniques:
+ES maps detections to ATT&CK techniques through annotations:
 
 - **ATT&CK Navigator** -- Visualize detection coverage as a heatmap
-- **Technique annotations** -- Each correlation search tagged with ATT&CK technique IDs
+- **Technique annotations** -- Each detection tagged with ATT&CK technique IDs
 - **Coverage gaps** -- Identify undetected techniques for detection engineering prioritization
 
 ```spl
-# Audit ATT&CK coverage
+# Audit ATT&CK coverage (detections are stored as saved searches)
 | rest /services/saved/searches
 | search disabled=0 action.correlationsearch.enabled=1
 | rex field=action.correlationsearch.annotations "mitre_attack\":\"(?<techniques>[^\"]+)"
@@ -161,7 +178,7 @@ ES maps correlation searches to ATT&CK techniques:
 
 ### Asset and Identity Framework
 
-ES correlates alerts with business context:
+ES correlates findings with business context. Assets and identities are the entities that carry risk:
 
 **Assets:** IP addresses, hostnames, MAC addresses mapped to:
 - Business unit, location, owner
@@ -191,7 +208,7 @@ ES ingests and operationalizes threat intelligence:
 - **TI feeds** -- STIX/TAXII, CSV, API-based feeds (Recorded Future, AlienVault OTX, MISP)
 - **IOC types** -- IP addresses, domains, URLs, file hashes (MD5, SHA256), email addresses
 - **Threat matching** -- Automated lookup of IOCs against indexed data
-- **Threat activity detected** -- Notable events generated when IOC matches are found
+- **Threat activity detected** -- Findings generated when IOC matches are found
 - **Intel management** -- Weight, confidence, expiration for each IOC
 
 ```spl
@@ -204,32 +221,36 @@ ES ingests and operationalizes threat intelligence:
 
 ### Adaptive Response Actions
 
-Adaptive response actions execute automated responses when correlation searches fire:
+Adaptive response actions execute automated responses when detections fire:
 
 | Action Type | Example | Integration |
 |---|---|---|
-| **Notable event** | Create a triageable alert | Built-in |
+| **Finding (notable event)** | Create a triageable item | Built-in |
 | **Risk modifier** | Add risk score to entity | Built-in |
 | **Send to UBA** | Forward to User Behavior Analytics | Splunk UBA |
 | **Run script** | Execute a custom Python script | Custom |
-| **Send to Phantom/SOAR** | Trigger SOAR playbook | Splunk SOAR |
+| **Send to SOAR** | Trigger a playbook | Splunk SOAR (included in Premier) |
 | **Add to threat intel** | Block IOC across the environment | TI framework |
 | **Stream to Kafka** | Forward alert to external system | Kafka add-on |
 
+### Security Content
+
+Splunk publishes detections, analytic stories and response playbooks in `github.com/splunk/security_content`, delivered to ES as Splunk ES Content Update. Each detection is a YAML file with a `type` (TTP, Anomaly, Hunting or Correlation), the SPL `search`, MITRE ATT&CK IDs, and either a `finding` or an `intermediate_findings` block. Start custom detection-as-code from that structure.
+
 ## ES Deployment Best Practices
 
-1. **CIM first** -- ES is useless without CIM-compliant data. Map data models before enabling correlation searches.
+1. **CIM first** -- ES is useless without CIM-compliant data. Map data models before enabling detections.
 2. **Accelerate data models** -- `tstats` performance depends on acceleration. Accelerate Authentication, Network_Traffic, Endpoint at minimum.
-3. **Start with RBA** -- Don't enable all 100+ correlation searches at once. Start with RBA risk contributors and tune.
+3. **Start with RBA** -- Don't enable every shipped detection at once. Start with intermediate-finding (risk) contributors and tune.
 4. **Asset/identity enrichment** -- Populate asset and identity lookups before go-live. Without business context, urgency calculation is meaningless.
-5. **Tune before operationalizing** -- Run correlation searches for 1-2 weeks in "log only" mode before creating notable events.
+5. **Tune before operationalizing** -- Run new detections as intermediate findings for 1-2 weeks before they raise findings.
 6. **ES content updates** -- Apply ES content updates regularly. They include new detections, bug fixes, and ATT&CK mapping updates.
 
 ## Common Pitfalls
 
-1. **Alert fatigue** -- Enabling all default correlation searches creates hundreds of untuned notable events. Curate ruthlessly.
+1. **Alert fatigue** -- Enabling all default detections creates hundreds of untuned findings. Curate ruthlessly.
 2. **Data model acceleration lag** -- Acceleration runs on a schedule. New data may not appear in `tstats` results for 5-15 minutes. Not suitable for real-time detection of fast-moving threats.
-3. **Urgency without asset data** -- Without asset/identity lookups, all notable events default to the rule's severity. Critical assets generate the same urgency as test systems.
+3. **Urgency without asset data** -- Without asset/identity lookups, all findings default to the rule's severity. Critical assets generate the same urgency as test systems.
 4. **RBA score inflation** -- Without careful score assignment, entities quickly exceed thresholds. Calibrate scores so the threshold represents genuine concern.
 5. **CIM mapping gaps** -- A field alias that maps the wrong vendor field to a CIM field produces incorrect detection results. Validate CIM compliance with `| datamodel Authentication search | head 10`.
 6. **ES performance** -- ES is resource-intensive. Dedicated search head(s) for ES. Don't share search heads with general user searches.
@@ -237,8 +258,8 @@ Adaptive response actions execute automated responses when correlation searches 
 ## Official Vendor Sources
 Cite and fetch only these domains for Splunk Enterprise Security; anything else needs owner vetting.
 - Vendor: Splunk (a Cisco company)
-- Domains: `help.splunk.com`, `docs.splunk.com`, `splunk.com`
-- Key pages: https://help.splunk.com/en/splunk-enterprise/administer/manage-users-and-security/10.4/secure-splunk-platform-communications-with-transport-layer-security-certificates/post-quantum-cryptography-support-in-splunk-enterprise-10.4, https://help.splunk.com/en/splunk-enterprise-security-8/administer/8.7/configuration-and-settings/pair-splunk-enterprise-security-with-splunk-soar, https://www.splunk.com/en_us/legal/splunk-cloud-security-exhibit.html
+- Domains: `help.splunk.com`, `docs.splunk.com`, `splunk.com`, `github.com/splunk/security_content`
+- Key pages: https://www.splunk.com/en_us/legal/splunk-software-support-policy.html, https://help.splunk.com/en/splunk-enterprise-security-8/enterprise-security-editions/overview-of-splunk-enterprise-security-editions, https://help.splunk.com/en/splunk-enterprise-security-8/release-notes-and-resources/8.7/splunk-enterprise-security-release-notes/release-notes-for-splunk-enterprise-security, https://help.splunk.com/en/splunk-enterprise-security-8/release-notes-and-resources/8.5/where-to-find-help/glossary, https://help.splunk.com/en/splunk-enterprise-security-8/administer/8.8/findings/monitor-your-security-operations-center-with-findings-in-splunk-enterprise-security, https://github.com/splunk/security_content, https://help.splunk.com/en/splunk-enterprise/administer/manage-users-and-security/10.4/secure-splunk-platform-communications-with-transport-layer-security-certificates/post-quantum-cryptography-support-in-splunk-enterprise-10.4, https://help.splunk.com/en/splunk-enterprise-security-8/administer/8.7/configuration-and-settings/pair-splunk-enterprise-security-with-splunk-soar, https://www.splunk.com/en_us/legal/splunk-cloud-security-exhibit.html
 
 ## Post-Quantum Cryptography (PQC)
 
@@ -246,7 +267,7 @@ As of 2026-12, ES itself has no PQC settings; transport PQC is decided by the un
 
 - Always build a PQC readiness dashboard from TLS telemetry: Zeek `ssl.log` (`version`, `curve`, `cipher`, `server_name`) and `x509.log` (`certificate.key_alg`, `certificate.sig_alg`, `certificate.key_length`), or CIM `Certificates` fields where your add-ons populate them. Count sessions by negotiated group; anything not `*MLKEM*` or on TLS 1.2 is quantum-exposed.
 - Always treat the inventory as an asset-framework enrichment (owner, criticality, data sensitivity) so migration is prioritized by harvest-now-decrypt-later exposure, not raw counts.
-- Never alert on "classical TLS" as a notable: it is a posture metric, not a threat. Do alert on downgrade signals (a server that previously negotiated hybrid ML-KEM now negotiating classical).
+- Never alert on "classical TLS" as a finding: it is a posture metric, not a threat. Do alert on downgrade signals (a server that previously negotiated hybrid ML-KEM now negotiating classical).
 - See the `splunk` skill's `references/pqc-security.md` for ready-to-adapt SPL.
 
 Read `references/encryption.md` for storage and transport encryption, PQ status, actions and sources.

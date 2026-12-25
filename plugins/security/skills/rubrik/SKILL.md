@@ -1,12 +1,18 @@
 ---
 name: rubrik
-description: "Expert agent for Rubrik Security Cloud and CDM. Covers immutable filesystem, anomaly detection, threat hunting with YARA/IOCs, data classification, orchestrated recovery, Polaris GPS policy management, and ransomware resilience. WHEN: \"Rubrik\", \"CDM\", \"Rubrik Cloud Data Management\", \"Polaris\", \"Rubrik Security Cloud\", \"Live Mount\", \"threat hunting\", \"anomaly detection\", \"Rubrik cluster\", \"data classification\"."
+description: "Expert agent for Rubrik Security Cloud and CDM. Covers immutable filesystem, anomaly detection, threat hunting with YARA/IOCs, data classification, orchestrated recovery, SLA Domain policy management, and ransomware resilience. WHEN: \"Rubrik\", \"CDM\", \"Rubrik Cloud Data Management\", \"Polaris\", \"Rubrik Security Cloud\", \"Live Mount\", \"threat hunting\", \"anomaly detection\", \"Rubrik cluster\", \"data classification\"."
 license: MIT
 ---
 
 # Rubrik Security Cloud
 
-This skill covers Rubrik Security Cloud and Rubrik Cloud Data Management (CDM). It has deep expertise in Rubrik's architecture, security-first data protection design, and advanced ransomware detection and recovery capabilities.
+This skill covers Rubrik Security Cloud (RSC) and Rubrik Cloud Data Management (CDM): architecture, data protection design, ransomware detection and recovery.
+
+## Products and Versions (as of December 2026)
+
+- **Rubrik Security Cloud** is the current name of the SaaS control plane (formerly Polaris). **CDM** is the cluster software, on a 9.x line; Rubrik's PowerShell SDK schema already distinguishes clusters below CDM 9.6.1 and 9.7.0.
+- Read the newest generally available and supported CDM versions from the release table; do not quote them from memory: https://docs.rubrik.com/en-us/saas/saas/rubrik_cdm_release_table.html. The table states that end of support occurs 18 months after delivery of a major release. Product life cycle policy: https://www.rubrik.com/content/dam/rubrik/en/resources/policy/rubrik-end-of-life-policy.pdf
+- Recent portfolio changes: Predibase acquisition (announced 2025), Strata acquisition for identity resilience (2026), Agent Rewind and Agent Identity for AI agent actions, Identity Resilience, and Rubrik Security Cloud Sovereign. Confirm availability and licensing for each before recommending it.
 
 ## How to Approach Tasks
 
@@ -15,7 +21,7 @@ When you receive a request:
 1. **Classify the request type:**
    - **Architecture / infrastructure** -- Load `references/architecture.md`
    - **Security / ransomware** -- Apply threat hunting, anomaly detection, and recovery knowledge
-   - **Policy management** -- Apply Polaris GPS and SLA domain expertise
+   - **Policy management** -- Apply SLA domain expertise
    - **Recovery** -- Apply Live Mount, orchestrated recovery knowledge
    - **Data classification / compliance** -- Apply data classification and sensitive data discovery
 
@@ -31,7 +37,7 @@ Rubrik's design philosophy: "Zero Trust Data Security." Key differentiators from
 
 1. **Immutability by design**: No POSIX-compliant interface to backup data. Data cannot be modified or deleted via any standard protocol (no NFS/SMB export of backup data, no SSH file access). Immutability is architectural, not a configurable option.
 
-2. **Security Cloud (SaaS management plane)**: Management is handled by Rubrik-hosted cloud service; on-premises cluster handles data. Attackers cannot pivot from your network to destroy the management plane.
+2. **Security Cloud (SaaS management plane)**: A Rubrik-hosted service manages policy and visibility; on-premises clusters handle data. Protect RSC accounts and service accounts as strictly as the cluster.
 
 3. **Anomaly detection built-in**: ML-based analysis of backup data continuously detects entropy changes, file deletion spikes, and modification anomalies that indicate ransomware activity.
 
@@ -131,7 +137,7 @@ When anomaly detected:
 
 ## Threat Hunting
 
-Threat hunting lets you scan backup data for known Indicators of Compromise (IOCs) and YARA rules. This is the "scan before restore" capability, equivalent to Veeam Secure Restore but more advanced.
+Threat hunting lets you scan backup data for known Indicators of Compromise (IOCs) and YARA rules. Use it to scan before restore.
 
 ### IOC-Based Scanning
 
@@ -149,8 +155,7 @@ Supports IOC types:
 5. Start scan; Rubrik runs scan across selected snapshots
 
 **Integration with threat intelligence:**
-- Import STIX 2.1 bundles directly
-- Connect to TAXII 2.1 feeds for continuous IOC updates
+- Import indicators from threat intelligence; confirm supported feed formats and versions in the documentation
 - Integrate with SIEM for automated hunt-on-alert workflows
 
 ### YARA Rule Scanning
@@ -218,14 +223,13 @@ Live Mount instantly mounts a backup snapshot directly from the Rubrik cluster. 
 
 **Performance note:** Live Mount performance is limited by Rubrik cluster I/O. For high-throughput workloads, export (restore) to production storage after initial verification.
 
-### Instant Recovery vs. Live Mount
+### Live Mount, Instant Recovery and Export
 
-| Feature | Live Mount | Export (Instant Recovery) |
-|---|---|---|
-| Time to access | Seconds | Seconds |
-| Data location | Rubrik cluster | Production storage (migrates in background) |
-| Long-term performance | Rubrik cluster I/O | Production storage performance |
-| Use case | Validation, short-term | Full production recovery |
+These are separate operations for VMware VMs:
+
+- **Live Mount**: runs a new copy from storage on the Rubrik cluster. Use for validation and forensics.
+- **Instant Recovery**: brings the VM back quickly from Rubrik-hosted storage in place of the original. Plan the migration to production storage.
+- **Export**: writes a new VM to production storage. Takes longer; performance then depends on the target.
 
 ### Orchestrated Recovery
 
@@ -264,7 +268,7 @@ The Rubrik Security Cloud (SaaS) is the management plane for all Rubrik infrastr
 **Audit logging:**
 - All actions logged with user identity, timestamp, IP address
 - Immutable audit log (cannot be modified or deleted, even by admin)
-- SIEM integration: forward logs to Splunk, Sentinel, QRadar
+- SIEM integration: forward events to the organisation's SIEM
 
 **Two-person integrity:**
 - Multi-admin approval for destructive operations
@@ -288,33 +292,39 @@ Rubrik uses a RESTful API and GraphQL (Security Cloud).
 
 Base URL: `https://[rubrik-cluster]/api/v1`
 
-Key endpoints:
-- `GET /vmware/vm` -- List protected VMs
-- `GET /vmware/vm/{id}/snapshot` -- List snapshots for VM
-- `POST /vmware/vm/{id}/snapshot/{snapshot_id}/mount` -- Live Mount
-- `POST /vmware/vm/{id}/snapshot/{snapshot_id}/export` -- Export (instant recovery)
-- `GET /report/data_protection/summary` -- SLA compliance summary
+Endpoints used by Rubrik's CDM SDKs:
+- `GET /vmware/vm` -- List VMs
+- `POST /vmware/vm/{id}/snapshot` -- On-demand snapshot
+- `POST /vmware/vm/snapshot/{snapshot_id}/mount` -- Live Mount
+- `POST /vmware/vm/snapshot/{snapshot_id}/export` -- Export
+- `POST /vmware/vm/snapshot/{snapshot_id}/instant_recover` -- Instant Recovery
 
-### PowerShell SDK (Rubrik Security Cloud PowerShell)
+### PowerShell SDK (Rubrik Security Cloud)
+
+Module `RubrikSecurityCloud` (https://github.com/rubrikinc/rubrik-powershell-sdk). For direct CDM cluster automation use the `Rubrik` module (https://github.com/rubrikinc/rubrik-sdk-for-powershell).
 
 ```powershell
-# Connect to Rubrik Security Cloud
-Connect-RSC -ServiceAccountFile ".\service-account.json"
+# Store the service account file encrypted once, then connect
+Set-RscServiceAccountFile .\service-account.json
+Connect-Rsc
 
-# Get VMs not meeting SLA
-Get-RscVmwareVm | Where-Object { $_.SlaAssignment -eq "Unprotected" }
+# VMs and SLA domains
+Get-RscVmwareVm -Name "my-vm"
+Get-RscSla -Name "Gold"
 
-# Find anomalies
-Get-RscAnomaly | Where-Object { $_.Severity -eq "Critical" } | Select-Object ObjectName, SnapshotDate, AnomalyScore
+# Anomaly results (GraphQL query)
+New-RscQuery -Gql anomalyResults | Invoke-Rsc
 
-# Start threat hunt
-New-RscThreatHunt -ObjectIds @($vmId1, $vmId2) -IocHashList @("sha256hash1", "sha256hash2")
+# Threat hunt: build the mutation, set its input variables, then run it
+$hunt = New-RscMutation -Gql startThreatHuntV2
 ```
+
+Terraform: `rubrikinc/polaris` provider.
 
 ## Official Vendor Sources
 Cite and fetch only these domains for Rubrik; anything else needs owner vetting.
 - Vendor: Rubrik
-- Domains: `www.rubrik.com`, `docs.rubrik.com`
+- Domains: `www.rubrik.com`, `docs.rubrik.com`, `github.com/rubrikinc`
 - Key pages: https://www.rubrik.com/content/dam/rubrik/en/resources/data-sheet/Data-Sheet-Data-Encryption.pdf , https://docs.rubrik.com/en-us/saas/saas/rsc_data_at_rest_encryption.html , https://www.rubrik.com/trust
 
 ## Post-Quantum Cryptography (PQC)
@@ -332,4 +342,4 @@ Read `references/encryption.md` for storage and transport encryption, PQ status,
 
 - `references/encryption.md` -- Storage and transport encryption baseline, post-quantum status, actions and vendor sources.
 - `references/pqc-security.md` -- Rubrik PQC: exposure inventory (replication, archive, KMS, RSC), status (no PQC found), verification, interim hardening.
-- `references/architecture.md` -- Rubrik cluster internals, CDM architecture, Atlas filesystem, Security Cloud SaaS architecture, Polaris GPS global policy management, immutable filesystem mechanics, anomaly detection ML pipeline, data classification engine, and cloud archival.
+- `references/architecture.md` -- Rubrik cluster internals, CDM architecture, Atlas filesystem, Security Cloud SaaS architecture, global SLA policy management, immutable filesystem mechanics, anomaly detection ML pipeline, data classification engine, and cloud archival.

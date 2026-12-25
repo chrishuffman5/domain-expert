@@ -30,15 +30,15 @@ When you receive a request:
 
 | If the request involves... | Read |
 |---|---|
-| HashiCorp Vault, Vault Agent, Vault Operator, HCP Vault, VSO | `vault` |
+| HashiCorp Vault, Vault Agent, HCP Vault Dedicated, Vault Secrets Operator (VSO) | `vault` |
 | Azure Key Vault, Azure Managed HSM, Key Vault references | `azure-key-vault` |
 | AWS Secrets Manager, AWS KMS, Parameter Store context | `aws-secrets` |
-| CyberArk PAM, PVWA, CPM, PSM, PTA, Conjur, Secrets Hub | `cyberark` |
+| CyberArk PAM (Idira), PVWA, CPM, PSM, PTA, Conjur (Secrets Manager), Secrets Hub | `cyberark` |
 | Doppler, Doppler CLI, Doppler integrations | `doppler` |
 | Infisical, Infisical self-hosted, Infisical operator | `infisical` |
 | 1Password, 1Password Connect, 1Password Service Accounts | `1password-secrets` |
 | SOPS, age encryption, encrypted git files | `sops` |
-| PKI, certificates, Let's Encrypt, cert-manager, Venafi, DigiCert, EJBCA, smallstep | `pki` |
+| PKI, certificates, Let's Encrypt, cert-manager, CyberArk Certificate Manager (Venafi), DigiCert, EJBCA, smallstep | `pki` |
 
 ## Secrets Management Fundamentals
 
@@ -120,10 +120,10 @@ Used by: AWS KMS, Azure Key Vault, GCP KMS, HashiCorp Transit engine. Enables ke
 
 A physical device designed to store cryptographic keys and perform operations:
 - Keys never leave the HSM in plaintext
-- FIPS 140-3 Level 3 certification means tamper-evident + tamper-resistant
+- FIPS 140-3 Level 3 means tamper-evident and tamper-resistant; some older cloud HSM key generations are validated only to FIPS 140-2 (see `azure-key-vault`)
 - Cloud equivalents: AWS CloudHSM, Azure Managed HSM, GCP Cloud HSM
 - Shared HSM pools: Azure Key Vault Premium, AWS KMS (AWS-managed HSM backing)
-- Required for: PCI-DSS Level 1, some FedRAMP High, certain financial regulations
+- Check whether a given regime (payment, FedRAMP High, financial regulation) mandates hardware key storage, and confirm the FIPS level on the module's CMVP certificate
 
 ## Cross-Cutting Patterns
 
@@ -137,7 +137,7 @@ Applications should never have long-lived static credentials. Use platform ident
 
 ### External Secrets Operator (ESO)
 
-Kubernetes-native way to sync secrets from external stores (Vault, AWS SM, AKV, GCP SM, 1Password, Doppler, Infisical) into Kubernetes Secrets. Preferred over vendor-specific operators when using multiple backends.
+Kubernetes-native way to sync secrets from external stores (Vault, AWS SM, AKV, GCP SM, 1Password, Doppler, Infisical) into Kubernetes Secrets. Current manifests use `external-secrets.io/v1`. Preferred over vendor-specific operators when using multiple backends.
 
 ### GitOps and Secrets
 

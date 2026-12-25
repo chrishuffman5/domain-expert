@@ -18,7 +18,7 @@ DeviceEvents
 // Identify specific ASR rule audit hits (replace GUID with target rule)
 DeviceEvents
 | where Timestamp > ago(7d)
-| where ActionType == "AsrOfficeMacrosWin32ApiCallsAudited"  // example rule
+| where ActionType == "AsrOfficeMacroWin32ApiCallsAudited"  // example rule
 | project Timestamp, DeviceName, AccountName, FileName, FolderPath, InitiatingProcessFileName, InitiatingProcessCommandLine
 | order by Timestamp desc
 
@@ -120,6 +120,7 @@ DeviceProcessEvents
 **Playbook: Data Exfiltration Indicators**
 ```kql
 // Large outbound data transfers to external IPs
+// Verify the byte-count columns exist in the DeviceNetworkEvents schema before using this query
 DeviceNetworkEvents
 | where Timestamp > ago(24h)
 | where ActionType == "ConnectionSuccess"
@@ -143,10 +144,10 @@ DeviceProcessEvents
 
 **Get all evidence for a specific alert:**
 ```kql
-let AlertId = "da637XXXXX";  // Replace with actual alert ID
+let targetAlert = "da637XXXXX";  // Replace with actual alert ID
 
 AlertEvidence
-| where AlertId == AlertId
+| where AlertId == targetAlert
 | project EntityType, EvidenceRole, FileName, FolderPath, ProcessCommandLine, RemoteIP, RegistryKey, RegistryValueData, AccountName
 
 // Get device timeline around alert time
@@ -348,32 +349,17 @@ DeviceProcessEvents
 
 ### High CPU Scenarios
 
-When MDE causes high CPU on endpoints:
+When Defender Antivirus causes high CPU, measure before excluding anything.
 
 ```powershell
-# Check exclusions (missing exclusions are common cause)
+# Review existing exclusions
 Get-MpPreference | Select ExclusionPath, ExclusionExtension, ExclusionProcess
-
-# Common high-CPU scenarios and exclusions:
-# 1. Build servers (compilers triggering intensive scanning)
-Add-MpPreference -ExclusionProcess "cl.exe"  # MSVC compiler
-Add-MpPreference -ExclusionProcess "link.exe"  # MSVC linker
-Add-MpPreference -ExclusionPath "C:\BuildOutput\"
-
-# 2. Database servers (constant file access)
-Add-MpPreference -ExclusionExtension "mdf", "ldf", "ndf"  # SQL Server data files
-Add-MpPreference -ExclusionPath "D:\SQLData\"
-
-# 3. Virtual machine hosts (constant disk I/O on VHD files)
-Add-MpPreference -ExclusionExtension "vhd", "vhdx", "vmdk", "vdi"
 ```
 
-**Exclusion best practices:**
-- Prefer process exclusions over path exclusions when possible
-- Never exclude entire drives or C:\Windows\
-- Document every exclusion with business justification
-- Review exclusions in Microsoft 365 Defender: Settings > Endpoints > Exclusions
-- Microsoft 365 Defender shows "attack surface" risk for broad exclusions
+- Use the Microsoft Defender Antivirus performance analyzer and the MDE Client Analyzer to find the files and processes that drive scan time
+- For server roles (database, virtualization host, mail), apply only the exclusions that Microsoft or the application vendor documents for that role and version
+- Never exclude a process by bare name, a whole drive, `C:\Windows\`, or broad extensions; each exclusion is a blind spot attackers can use
+- Record a business justification and review date for every exclusion
 
 ### Scan Schedule Optimization
 
@@ -382,9 +368,8 @@ Add-MpPreference -ExclusionExtension "vhd", "vhdx", "vmdk", "vdi"
 Set-MpPreference -ScanScheduleDay 0  # 0 = everyday
 Set-MpPreference -ScanScheduleTime "02:00:00"  # 2 AM
 
-# Disable quick scan during business hours if CPU is an issue
-Set-MpPreference -DisableScanningNetworkFiles $true  # For network-heavy servers
-Set-MpPreference -DisableArchiveScanning $false  # Keep archive scanning on
+# Keep archive scanning on
+Set-MpPreference -DisableArchiveScanning $false
 
 # Randomize scan start time (for VDI environments — prevents all VMs scanning simultaneously)
 Set-MpPreference -RandomizeScheduleTaskTimes $true

@@ -172,7 +172,7 @@ Each disk/cloud library has a MediaAgent-managed dedup database:
 ```
 Commvault Command Center (UI)
     ↑
-Unity Platform (Management API)
+Command Center and REST API
     ├── Commvault Cloud (SaaS CommServe)
     └── Self-managed CommServe
          ↑
@@ -226,7 +226,7 @@ Metallic Control Plane (CommServe SaaS)
 ```
 
 - No on-premises components needed for M365 protection
-- Authentication: Azure AD application registration with required Graph API scopes
+- Authentication: Microsoft Entra ID application registration with required Graph API scopes
 - Scopes required: `Mail.ReadWrite`, `Sites.Read.All`, `Files.ReadWrite.All`, etc.
 
 ### Salesforce Protection
@@ -246,6 +246,8 @@ Metallic Storage
 ---
 
 ## Cloud Rewind Architecture
+
+Supported cloud providers, resource types and export formats change between releases; confirm each against the current Commvault documentation before designing around it.
 
 ### Configuration Capture
 
@@ -285,7 +287,7 @@ Cloud Rewind recovery proceeds in this order:
 
 Cloud Rewind can export captured configuration as:
 - CloudFormation templates (AWS)
-- Terraform (planned/limited support)
+- Terraform (check current support)
 - ARM templates (Azure)
 
 This allows "immutable infrastructure" recovery: deploy fresh infrastructure from template, then restore data on top.
@@ -299,7 +301,7 @@ This allows "immutable infrastructure" recovery: deploy fresh infrastructure fro
 When Cleanroom Recovery is triggered:
 
 **AWS Cleanroom:**
-1. Commvault uses its own AWS sub-account (managed by Commvault) or customer's dedicated cleanroom account
+1. Use a dedicated cleanroom account, separate from production (hosting options vary; check the current documentation)
 2. Provisions VPC with no external peering
 3. Provisions EC2 instances (restored from backup)
 4. Provisions RDS instances (if included in cleanroom)
@@ -313,7 +315,7 @@ When Cleanroom Recovery is triggered:
 ### Access to Cleanroom
 
 Customer accesses cleanroom via:
-- Commvault Unity Platform portal (RDP/SSH proxy)
+- Commvault management portal (confirm the access method in current docs)
 - Time-limited credentials generated per session
 - All access logged
 
@@ -353,4 +355,4 @@ HyperScale X runs full Commvault software:
 **Management:**
 - Commvault Command Center (browser-based)
 - REST API (same as standard Commvault)
-- Unity Platform integration
+- Command Center integration

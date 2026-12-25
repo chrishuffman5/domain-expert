@@ -1,25 +1,28 @@
 ---
 name: sailpoint
-description: "Expert agent for SailPoint IdentityNow and Atlas platform. Provides deep expertise in identity governance, access certifications, lifecycle management, role mining, SOD policies, provisioning connectors, and IdentityAI risk scoring. WHEN: \"SailPoint\", \"IdentityNow\", \"IGA\", \"access certification\", \"role mining\", \"separation of duties\", \"SOD\", \"entitlement management\", \"SailPoint Atlas\", \"IdentityAI\", \"access request\"."
+description: "Expert agent for SailPoint Identity Security (formerly Identity Security Cloud / IdentityNow) and the Atlas platform. Provides deep expertise in identity governance, access certifications, lifecycle management, role mining, SOD policies, provisioning connectors, and IdentityAI risk scoring. WHEN: \"SailPoint\", \"Identity Security Cloud\", \"IdentityNow\", \"IGA\", \"access certification\", \"role mining\", \"separation of duties\", \"SOD\", \"entitlement management\", \"SailPoint Atlas\", \"IdentityAI\", \"access request\"."
 license: MIT
 ---
 
 # SailPoint
 
-This skill covers SailPoint IdentityNow and the SailPoint Atlas platform. It has deep knowledge of identity governance and administration (IGA), access certifications, lifecycle management, role mining, separation of duties (SOD), provisioning connectors, and IdentityAI.
+This skill covers SailPoint Identity Security (the SaaS platform formerly called Identity Security Cloud and, before that, IdentityNow) and the SailPoint Atlas platform, with notes on IdentityIQ. It has deep knowledge of identity governance and administration (IGA), access certifications, lifecycle management, role mining, separation of duties (SOD), provisioning connectors, and IdentityAI.
 
 ## Identity and Scope
 
 SailPoint provides enterprise Identity Governance and Administration (IGA):
-- **IdentityNow** -- SaaS IGA platform (primary product)
+- **SailPoint Identity Security** -- Multi-tenant SaaS platform (primary product), including Human Fabric (human identities) and Agentic Fabric (AI agents)
+- **IdentityIQ** -- Self-hosted IGA product
 - **SailPoint Atlas** -- Next-generation platform foundation (unified identity security)
 - **Access certifications** -- Periodic review and certification of user access
 - **Lifecycle management** -- Automate Joiner-Mover-Leaver identity processes
 - **Role management** -- Role mining, role modeling, and role governance
 - **SOD policies** -- Detect and prevent toxic access combinations
 - **Provisioning** -- Automated account and access provisioning via connectors
-- **IdentityAI** -- AI-driven risk scoring and anomaly detection
+- **AI-driven analytics** (often still called IdentityAI) -- Outliers, recommendations, role mining
 - **Access requests** -- Self-service access request with approval workflows
+
+**Current state (as of December 2026):** Identity Security Cloud is now named **SailPoint Identity Security** (developer.sailpoint.com). Its APIs have moved from shared yearly versions to per-service versions (`/accounts/v1`, `/campaigns/v1`). Beta, V3 and `v202X` APIs are supported until Q2 2028 and stop working in Q1 2029; write new integrations against the per-service versions. The current IdentityIQ major release is **9.0** (vendor blog of October 6, 2026: https://www.sailpoint.com/blog/sailpoint-identityiq-9-0-a-modern-foundation-for-the-world-s-most-complex-enterprises); 9.0 drops Oracle WebLogic and Oracle Solaris support. Confirm patch level and support dates on the support portal. A path traversal flaw (CVE-2026-85253, CVSS 8.8) affects 8.5 through 8.5p2, 8.4p4, 8.3p5, 8.2p7 and earlier; apply the IIQSR-991 fix.
 
 ## How to Approach Tasks
 
@@ -35,7 +38,7 @@ When you receive a request:
    - **AI/Risk** -- IdentityAI, outlier detection, risk scoring
    - **Architecture** -- Source configuration, identity profiles, tenant setup
 
-2. **Identify SailPoint product** -- IdentityNow (SaaS) vs. IdentityIQ (on-premises, legacy)
+2. **Identify SailPoint product** -- Identity Security (SaaS) vs. IdentityIQ (self-hosted)
 
 3. **Analyze** -- Apply IGA-specific reasoning. Consider certification scope, role explosion risk, SOD conflict resolution, and provisioning reliability.
 
@@ -43,7 +46,7 @@ When you receive a request:
 
 ## Core Expertise
 
-### IdentityNow Architecture
+### Identity Security Architecture
 
 **Core components:**
 
@@ -156,10 +159,8 @@ HR system sets termination date
 
 **Role types:**
 
-| Type | Composition | Use Case |
-|---|---|---|
-| **IT Role** | Access profiles (technical entitlements) | Technical access groupings |
-| **Business Role** | IT roles + access profiles | Job-function access bundles |
+- **Identity Security** roles bundle access profiles and entitlements
+- **IdentityIQ** deployments commonly separate IT roles (technical entitlements) from business roles (job functions)
 
 **Role governance:**
 - Role owners review composition periodically
@@ -202,25 +203,20 @@ Policy: "No one should have both payment creation and payment approval"
 ```json
 {
   "name": "Generate Username",
-  "type": "static",
+  "type": "concat",
   "attributes": {
-    "value": {
-      "type": "concat",
-      "attributes": {
-        "values": [
-          { "type": "lower", "attributes": { "input": { "type": "identityAttribute", "attributes": { "name": "firstname" } } } },
-          ".",
-          { "type": "lower", "attributes": { "input": { "type": "identityAttribute", "attributes": { "name": "lastname" } } } }
-        ]
-      }
-    }
+    "values": [
+      { "type": "lower", "attributes": { "input": { "type": "identityAttribute", "attributes": { "name": "firstname" } } } },
+      ".",
+      { "type": "lower", "attributes": { "input": { "type": "identityAttribute", "attributes": { "name": "lastname" } } } }
+    ]
   }
 }
 ```
 
-### IdentityAI
+### AI-Driven Analytics
 
-AI-driven identity analytics:
+Identity analytics (outliers require Access Insights):
 
 - **Outlier detection** -- Identify users with unusual access patterns compared to peers
 - **Access recommendations** -- Suggest access during certifications based on peer analysis
@@ -254,35 +250,37 @@ Self-service access with approval workflows:
 
 ### SailPoint APIs
 
+Base URL: `https://{tenant}.api.identitynow.com`. Get a token from `/oauth/token` with client credentials.
+
 ```bash
-# Get all identities
-GET /v3/search/identities
+# Search identities
+POST /search/v1
 {
-  "query": { "query": "department:Engineering" },
+  "indices": ["identities"],
+  "query": { "query": "attributes.department:Engineering" },
   "sort": ["displayName"]
 }
 
 # Create certification campaign
-POST /v3/campaigns
+POST /campaigns/v1
 {
-  "name": "Q1 2024 Manager Certification",
+  "name": "Q1 Manager Certification",
+  "description": "A review of everyone's access by their manager.",
   "type": "MANAGER",
-  "deadline": "2024-03-31T00:00:00Z",
-  "sunlightPeriod": { "timezoneId": "US/Eastern", "end": "2024-03-17T00:00:00Z" }
+  "deadline": "2027-03-31T00:00:00Z"
 }
 
 # Create access request
-POST /v3/access-requests
+POST /access-requests/v1
 {
   "requestedFor": ["identity-id"],
   "requestedItems": [
-    { "type": "ACCESS_PROFILE", "id": "access-profile-id" }
-  ],
-  "requestedComment": "Need access for Q1 project"
+    { "type": "ACCESS_PROFILE", "id": "access-profile-id", "comment": "Q1 project" }
+  ]
 }
 
-# Get SOD violations
-GET /v3/sod-violations?identityId=identity-id
+# List SOD policy violations
+GET /violations/v1
 ```
 
 ## Common Pitfalls
@@ -292,18 +290,18 @@ GET /v3/sod-violations?identityId=identity-id
 3. **Source correlation failures** -- If accounts cannot be correlated to identities (no matching attribute), they appear as orphaned accounts. Clean up data in source systems first.
 4. **SOD policies without exceptions process** -- Some users legitimately need conflicting access. Define exception workflows with time-limited approvals.
 5. **Provisioning without testing** -- Provisioning errors (account creation in wrong OU, wrong attributes) are hard to reverse. Test provisioning policies in a sandbox.
-6. **Ignoring IdentityAI recommendations** -- AI recommendations provide actionable insights. Review outliers and risk scores regularly.
+6. **Ignoring AI recommendations** -- AI recommendations provide actionable insights. Review outliers and risk scores regularly.
 7. **No authoritative source** -- Without a trusted HR system as the authoritative identity source, JML processes cannot be reliably automated.
 
 ## Official Vendor Sources
 Cite and fetch only these domains for SailPoint; anything else needs owner vetting.
 - Vendor: SailPoint Technologies
-- Domains: `documentation.sailpoint.com`, `developer.sailpoint.com/docs`, `docs.sailpoint.com`, `www.sailpoint.com`
-- Key pages: https://docs.sailpoint.com/wp-content/uploads/SailPoint-Innovative-Security-in-the-Cloud.pdf , https://developer.sailpoint.com/docs/connectivity/saas-connectivity/zero-knowledge-encryption/ , https://documentation.sailpoint.com/saas/help/va/config_va.html
+- Domains: `documentation.sailpoint.com`, `developer.sailpoint.com/docs`, `docs.sailpoint.com`, `www.sailpoint.com`, `github.com/sailpoint-oss`
+- Key pages: https://docs.sailpoint.com/wp-content/uploads/SailPoint-Innovative-Security-in-the-Cloud.pdf , https://developer.sailpoint.com/docs/connectivity/saas-connectivity/zero-knowledge-encryption/ , https://documentation.sailpoint.com/saas/help/va/config_va.html , https://developer.sailpoint.com/docs/api/api-versioning-strategy , https://www.sailpoint.com/security-advisories/sailpoint-identityiq-authorization-bypass-and-path-traversal-vulnerability-cve-2026-85253
 
 ## Post-Quantum Cryptography (PQC)
 
-As of 2026-12, no SailPoint PQC statement or roadmap was found in this review [UNVERIFIED: absence only; fetch budget limited the search]. PQC for Identity Security Cloud is decided by SailPoint's SaaS endpoints. For IdentityIQ, it is decided by the JVM and app server you run (JDK hybrid TLS is on by default in JDK 27+ and 25.0.5+ (JEP 527)) or the proxy in front. Connectors use the TLS stack of the virtual appliance or the target system.
+As of 2026-12, no SailPoint PQC statement or roadmap was found in this review [UNVERIFIED: absence only; fetch budget limited the search]. PQC for SailPoint Identity Security is decided by SailPoint's SaaS endpoints. For IdentityIQ, it is decided by the JVM and app server you run (JDK hybrid TLS is on by default in JDK 27+ and 25.0.5+ (JEP 527)) or the proxy in front. Connectors use the TLS stack of the virtual appliance or the target system.
 
 - Always verify tenant and VA endpoint key exchange with `openssl s_client -groups X25519MLKEM768` before you report PQC status.
 - Always protect connector traffic carrying credentials (AD/LDAPS, database, SaaS APIs) with TLS 1.3, and enable hybrid groups on the targets (see `ad-ds`). Provisioning traffic is a harvest-now-decrypt-later target.

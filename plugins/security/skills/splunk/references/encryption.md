@@ -6,7 +6,7 @@
 
 - **Splunk Enterprise (self-managed):** no native index (bucket) encryption is described on the pages read; use OS/volume encryption on indexers and search heads, and server-side encryption on SmartStore buckets (S3/Azure/GCS) [UNVERIFIED: not stated on the pages read 2026-12-05].
 - Passwords in `.conf` files are encrypted with the instance's `splunk.secret` key (`$SPLUNK_HOME/etc/auth/splunk.secret`) [UNVERIFIED: not re-fetched 2026-12-05]. Protect and back up that file; cluster members that share secrets need the same one.
-- FIPS 140-3 mode is covered in `versions/10.0.md`.
+- FIPS 140-3 approved suites are listed under Transport encryption.
 - **Splunk Cloud Platform:** Splunk-operated storage; Enterprise Managed Encryption Keys (EMEK) let customers supply their own key (located via search 2026-12-05, not fetched; check edition and region eligibility).
 
 ## Transport encryption

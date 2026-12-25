@@ -199,15 +199,14 @@ Deep Visibility captures raw telemetry regardless of whether a threat is detecte
 
 ### Retention and Storage
 
-| Tier | Deep Visibility Retention | Storage |
+| Package | Data retention | Storage |
 |---|---|---|
-| Core | 14 days | S1 cloud (limited) |
-| Control | 14 days | S1 cloud |
-| Complete | 90 days | S1 cloud |
-| Enterprise | 90 days + | Singularity Data Lake |
+| Complete | 14 days | SentinelOne cloud |
+| Commercial | 90 days | SentinelOne cloud |
+| Enterprise | 90 days | Singularity Data Lake |
 
-**Singularity Data Lake (Enterprise):**
-- Extended retention beyond 90 days
+**Singularity Data Lake:**
+- Confirm retention beyond the package default on the quote
 - Unified lake for endpoint + third-party log sources
 - Queryable via Deep Visibility interface and API
 - Used as SIEM/XDR data backend

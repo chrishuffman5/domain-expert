@@ -6,9 +6,11 @@ license: MIT
 
 # Elastic Security
 
-This skill covers Elastic Security across all supported versions (8.x through 9.x), with deep knowledge of:
+**Current release (as of December 2026):** Elastic Stack 9.6.0 is the latest; 9.5.x and 9.4.x also receive patches; 8.19.x is the final 8.x minor. **8.x end of maintenance is 2027-01-15 and end of support 2027-07-15** (plan 9.x upgrades now; 9.1+ requires upgrading from 8.19). 7.17 reached end of support 2026-01-15. 9.x maintenance runs to at least 2027-10-15. Elastic Cloud Serverless is versionless. Verify dates at https://www.elastic.co/support/eol.
 
-- Detection rules engine (1,300+ prebuilt rules, custom rules)
+This skill covers Elastic Security 8.x, 9.x and serverless:
+
+- Detection rules engine (large prebuilt rule set, custom rules)
 - Event Query Language (EQL) for sequence-based detection
 - ES|QL (Elasticsearch Query Language) for piped analytics (8.11+)
 - Kibana Query Language (KQL) and Lucene query syntax
@@ -57,8 +59,8 @@ EQL is Elastic's language for ordered event detection -- detecting sequences of 
 ```eql
 // Detect credential dumping: process accessing LSASS memory
 process where event.type == "start"
-  and process.name == "rundll32.exe"
-  and process.args : "comsvcs.dll*MiniDump*"
+  and process.name : "rundll32.exe"
+  and process.command_line : "*comsvcs*MiniDump*"
 ```
 
 **Sequence detection (EQL's killer feature):**
@@ -76,13 +78,13 @@ sequence by user.name with maxspan=10m
 - `until [event]` -- Sequence is abandoned if this event occurs
 - `[event] by field1 == field2` -- Join conditions between sequence events
 
-```eql
-// Detect lateral movement: authentication to multiple hosts
-sequence by source.ip with maxspan=30m
-  [authentication where event.outcome == "success"] by host.name
-  [authentication where event.outcome == "success"] by host.name
-  [authentication where event.outcome == "success"] by host.name
-| filter length(unique(host.name)) >= 3
+EQL supports only the `head` and `tail` pipes; do aggregation such as "one source authenticating to 3+ hosts" in ES|QL:
+
+```esql
+FROM logs-*
+| WHERE event.category == "authentication" AND event.outcome == "success"
+| STATS hosts = COUNT_DISTINCT(host.name) BY source.ip
+| WHERE hosts >= 3
 ```
 
 ### ES|QL (Elasticsearch Query Language)
@@ -113,11 +115,12 @@ FROM logs-*
 | `DROP` | Remove columns | `DROP message, tags` |
 | `RENAME` | Rename columns | `RENAME src AS source_ip` |
 | `DISSECT` / `GROK` | Parse strings | `DISSECT message "%{ip} %{method} %{path}"` |
-| `ENRICH` | Lookup enrichment | `ENRICH geoip ON source.ip` |
+| `ENRICH` | Enrich-policy enrichment | `ENRICH geoip ON source.ip` |
+| `LOOKUP JOIN` | Join a lookup-mode index (tech preview 8.19/9.0, GA 9.1) | `LOOKUP JOIN threat_list ON source.ip` |
 
 ### Detection Rules Engine
 
-Elastic Security includes 1,300+ prebuilt detection rules with MITRE ATT&CK mapping:
+Elastic Security ships prebuilt detection rules with MITRE ATT&CK mappings (ATT&CK v20.1 and MITRE ATLAS as of 9.6):
 
 **Rule types:**
 
@@ -157,7 +160,7 @@ Fleet provides centralized management for Elastic Agents:
 
 **Architecture:**
 ```
-Fleet Server (runs on Elasticsearch cluster or dedicated host)
+Fleet Server (an Elastic Agent in Fleet Server mode, on its own host or Elastic Cloud)
     |
     v
 Agent Policies (define integrations and configurations)
@@ -240,7 +243,7 @@ Elastic's ML module detects anomalies in security data:
 
 ### Response Actions
 
-Response actions enable direct containment from Elastic Security:
+Response actions enable direct containment from Elastic Security. In the Stack the response console is an Enterprise subscription feature; in serverless it needs the Complete tier with the endpoint add-on:
 
 | Action | Description | Requirement |
 |---|---|---|
@@ -249,16 +252,26 @@ Response actions enable direct containment from Elastic Security:
 | **Kill process** | Terminate a running process | Elastic Defend integration |
 | **Suspend process** | Suspend a running process | Elastic Defend integration |
 | **Get file** | Retrieve a file from endpoint | Elastic Defend integration |
-| **Execute command** | Run a command on endpoint | Elastic Defend integration |
+| **Execute command / runscript** | Run a command or script-library script (runscript: 9.4+) | Elastic Defend integration |
+| **Upload / scan / processes** | Push a file, malware-scan a path, list processes | Elastic Defend integration |
+| **Memory dump** | Kernel or process dump (9.3+; Linux 9.4+) | Elastic Defend integration |
+| **Cancel** | Cancel a pending action (Elastic Defend 9.5+) | Elastic Defend integration |
 | **Osquery** | Run live queries against hosts | Osquery integration |
+
+### AI Features and Serverless Tiers
+
+- Attack Discovery (LLM grouping of alerts into attacks) needs an LLM connector and an Enterprise subscription in the Stack (not Basic, Gold or Platinum).
+- Agent Builder is the current AI chat surface; Elastic marks AI Assistant as deprecated.
+- AlertZero (9.6, technical preview) runs agentic triage, hunting, detection tuning and forensics that return proposals for analyst review.
+- Serverless Security project tiers: **Elastic AI SOC Engine (EASE)** (complements a third-party SIEM), **Security Analytics Essentials**, **Security Analytics Complete** (adds entity analytics, AI features, extended content). Endpoint and cloud protection are add-ons; endpoint response actions need Complete. Downgrading a tier can permanently delete data.
 
 ## Common Pitfalls
 
 1. **ECS mapping gaps** -- Detection rules fail silently when data isn't ECS-mapped. Always verify field mappings before enabling rules.
 2. **EQL sequence performance** -- Sequences with wide `maxspan` on high-volume indices are expensive. Keep spans narrow and use `by` clauses to partition.
-3. **Fleet Server scaling** -- A single Fleet Server can manage ~10,000 agents. Scale horizontally for larger deployments.
+3. **Fleet Server scaling** -- Size from Elastic's Fleet Server scalability table (agent count drives Fleet Server, Elasticsearch and Kibana resources). At 10,000+ agents raise `xpack.security.authc.api_key.cache.max_keys` to about 2x the agent count.
 4. **ML job resource consumption** -- Each ML job reserves memory. Start with prebuilt jobs and add custom jobs gradually.
-5. **Detection rule conflicts** -- Enabling all 1,300+ prebuilt rules without tuning creates massive alert volume. Enable in phases, starting with high-confidence rules.
+5. **Detection rule conflicts** -- Enabling all prebuilt rules without tuning creates massive alert volume. Enable in phases, starting with high-confidence rules.
 6. **Index lifecycle management (ILM)** -- Forgetting to configure ILM leads to unbounded index growth. Set hot/warm/cold/frozen/delete phases.
 
 ## Official Vendor Sources
@@ -288,7 +301,7 @@ Read `references/encryption.md` for storage and transport encryption, PQ status,
 | Version | Reference | What's version-specific |
 |---|---|---|
 | Elastic 8.x | `references/versions/8.x.md` | ES\|QL introduction, detection rule improvements, Elastic Defend enhancements, Beats-to-Elastic-Agent transition |
-| Elastic 9.x | `references/versions/9.x.md` | Serverless GA, ES\|QL maturity with JOIN operations, Attack Discovery AI, logsdb index mode, migration from 8.x |
+| Elastic 9.x | `references/versions/9.x.md` | ES\|QL LOOKUP JOIN, Attack Discovery, logsdb, 9.6 changes, migration from 8.x |
 
 ## Reference Files
 

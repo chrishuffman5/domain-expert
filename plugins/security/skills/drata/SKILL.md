@@ -1,12 +1,19 @@
 ---
 name: drata
-description: "Expert agent for Drata compliance automation. Covers Autopilot, 1,200+ automated tests, 170+ integrations, continuous control monitoring, personnel management, asset inventory, policy center, risk management, and trust center for SOC 2, ISO 27001, HIPAA, PCI DSS, and GDPR. WHEN: \"Drata\", \"Drata autopilot\", \"Drata SOC 2\", \"Drata evidence\", \"Drata personnel\", \"Drata asset inventory\", \"Drata policy center\", \"Drata integrations\"."
+description: "Expert agent for Drata compliance automation. Covers Autopilot, automated tests, integrations, continuous control monitoring, personnel management, asset inventory, policy center, risk management, and trust center for SOC 2, ISO 27001, HIPAA, PCI DSS, and GDPR. WHEN: \"Drata\", \"Drata autopilot\", \"Drata SOC 2\", \"Drata evidence\", \"Drata personnel\", \"Drata asset inventory\", \"Drata policy center\", \"Drata integrations\"."
 license: MIT
 ---
 
 # Drata
 
 This skill covers Drata's compliance automation platform, covering Autopilot, automated control testing, personnel management, asset inventory, policy management, vendor risk, and multi-framework compliance.
+
+## Current Product (as of December 2026)
+
+- Drata is SaaS with no version number; verify features and plan entitlements in the tenant and at help.drata.com.
+- Acquisitions that changed the product line: SafeBase (Trust Center), oak9 (compliance as code), and Harmonize.
+- A Public API v2 and an MCP server are documented at https://developers.drata.com/ ; check the reference for v2 status and endpoints before writing integration code.
+- Test and integration counts change often; do not quote one without checking drata.com.
 
 ## How to Approach Tasks
 
@@ -23,8 +30,8 @@ This skill covers Drata's compliance automation platform, covering Autopilot, au
 ## Platform Overview
 
 Drata is a compliance automation platform with deep emphasis on:
-- **Autopilot**: automated evidence collection with some auto-remediation capabilities
-- **1,200+ automated tests** across cloud infrastructure, SaaS tools, endpoints, and code repos
+- **Autopilot**: automated evidence collection
+- **Automated tests** across cloud infrastructure, SaaS tools, endpoints, and code repos
 - **Personnel management**: tightly integrated employee tracking (training, BG checks, access reviews, equipment)
 - **Asset inventory**: auto-discovery of cloud assets and devices with compliance tracking
 
@@ -35,7 +42,7 @@ Drata is a compliance automation platform with deep emphasis on:
 | SOC 2 Type I & II | Full automation + auditor portal |
 | ISO 27001:2022 | Full — ISMS, SoA, risk register |
 | HIPAA | Full — Security Rule and Privacy Rule coverage |
-| PCI DSS v4.0 | Full — SAQ types and full assessment |
+| PCI DSS v4.0.1 | Full — SAQ types and full assessment |
 | GDPR | Full — privacy controls and data processing records |
 | CCPA/CPRA | Supported |
 | NIST CSF 2.0 | Supported |
@@ -47,59 +54,26 @@ Drata is a compliance automation platform with deep emphasis on:
 
 ## Integrations
 
-### Integration Coverage (170+)
+### Integration Coverage
 
 Covers Cloud Infrastructure (AWS, Azure, GCP), Identity Providers (Okta, Entra ID, Google Workspace, etc.), Endpoint Management (Jamf, Intune, CrowdStrike), Code/SDLC (GitHub, GitLab, Jira), and HR/Personnel (BambooHR, Checkr, KnowBe4, etc.) — each with the specific services/tests/auth method it uses. See `references/integrations.md` for the full per-category breakdown.
 
 ## Autopilot
 
-Drata Autopilot is the automated evidence collection and remediation engine.
-
-### How Autopilot Works
+Autopilot is Drata's automated evidence collection: integrations collect data, tests evaluate it, and results are kept as evidence.
 
 ```
-Standard flow (without Autopilot):
-  Integration collects data → Test evaluates → PASS or FAIL
-  FAIL: Control owner manually investigates and fixes
-  Evidence: Admin manually uploads screenshot or runs manual collection
-
-Autopilot flow:
-  Integration collects data → Test evaluates → PASS or FAIL
-  FAIL: Autopilot evaluates if auto-remediation is available
-    → If yes: Autopilot applies fix (e.g., enforces MFA requirement)
-    → Evidence: automatically generated and attached to control
-    → Ticket: optional — creates Jira/Linear ticket for tracking
-  Evidence: automatically generated without human action
+Integration collects data → Test evaluates → PASS or FAIL
+  PASS: evidence recorded automatically (what was checked, when, result)
+  FAIL: control owner is notified, fixes the source system, the next run re-tests
 ```
 
-**Autopilot capabilities:**
-```
-Automated remediation (where technically feasible):
-  → GitHub: enable branch protection if disabled (with approval workflow)
-  → AWS: enable CloudTrail in regions where disabled
-  → AWS: enable S3 bucket encryption on non-compliant buckets
-  → Intune/Jamf: flag non-compliant devices for IT follow-up
+- Treat integrations as read-only. Do not tell users Drata will change MFA, repository, or cloud settings for them unless help.drata.com documents that action for their plan.
+- Never grant an integration write permissions that the Drata setup guide does not ask for.
+- Make remediation a tracked ticket with an owner, applied through the normal change process.
+- Check each integration's last sync time; stale data means stale evidence.
 
-Automated evidence collection:
-  → Every passing test generates evidence automatically
-  → Evidence includes: timestamp, check performed, result, resources evaluated
-  → No manual screenshot required
-
-Evidence freshness:
-  → Automated evidence refreshes on each integration poll (4-24 hour cycle)
-  → Auditors see continuously fresh evidence — not stale screenshots
-```
-
-**Autopilot configuration:**
-```
-Drata → Autopilot → Settings
-  → Enable/disable per integration
-  → Configure approval requirement (some remediations require admin approval)
-  → Set notification preferences (email/Slack on remediation taken)
-  → Review remediation log (what was changed, when, by what automated action)
-```
-
-## Control Testing (1,200+ Tests)
+## Control Testing
 
 ### Test Organization
 
@@ -387,7 +361,7 @@ Audit timeline for SOC 2 Type II:
 Self-service portal for employees to complete compliance tasks:
 
 ```
-Employee portal access: portal.drata.com (or custom domain)
+Employee portal access: through the link Drata sends to employees
 
 Employee tasks visible:
   → Complete background check (link to Checkr/Sterling)
@@ -406,7 +380,7 @@ Benefits:
 
 **Integration failing to sync:**
 1. Drata → Integrations → [Integration] → Check sync status and last sync time
-2. Re-authenticate: many API tokens expire (Okta 30 days, GitHub tokens vary)
+2. Re-authenticate: API tokens and grants can expire or be revoked
 3. Check permissions: validate the service account still has required permissions
 4. Look for API rate limiting: large orgs may hit rate limits during collection
 
@@ -414,11 +388,6 @@ Benefits:
 1. Verify the integration the test depends on is connected and syncing
 2. Check if the test scope includes your resources (exclude/include filters)
 3. For new integrations: allow 24 hours for initial data collection
-
-**Autopilot remediation failed:**
-1. Review remediation log: Drata → Autopilot → Remediation history
-2. Check if required permissions were present (some remediations need write access)
-3. Some remediations require manual approval — check pending approval queue
 
 **Low compliance score before audit:**
 1. Prioritize: focus on failing tests in critical controls first
@@ -429,14 +398,14 @@ Benefits:
 ## Official Vendor Sources
 Cite and fetch only these domains for Drata; anything else needs owner vetting.
 - Vendor: Drata
-- Domains: `drata.com`, `help.drata.com`, `trust.drata.com`
+- Domains: `drata.com`, `help.drata.com`, `trust.drata.com`, `developers.drata.com`
 - Key pages: https://drata.com/security , https://trust.drata.com/ , https://help.drata.com/en/articles/5048935-aws-connection-details
 
 ## Post-Quantum Cryptography (PQC)
 
 As of 2026-12-05, Drata has no built-in PQC framework or test, and drata.com/security makes no PQC statement. Drata is SaaS: PQC on its endpoints and integration API calls is decided by Drata's hosting edge and the TLS stacks of the cloud APIs it calls.
 
-- Always build a custom framework (or custom controls inside PCI DSS / ISO 27001) for the cryptographic inventory and PQC migration, citing NIST IR 8547, PCI DSS 4.0 req. 12.3.3 and DORA where they apply.
+- Always build a custom framework (or custom controls inside PCI DSS / ISO 27001) for the cryptographic inventory and PQC migration, citing NIST IR 8547, PCI DSS 4.0.1 req. 12.3.3 and DORA where they apply.
 - Always back the inventory control with evidence that refreshes: a custom test over an integration (for example, load balancer TLS policies that should use a PQ policy) or a recurring uploaded CBOM export, not a one-time document.
 - Always add a PQC section to the Encryption Policy (Policy Center) and a vendor-risk question on hybrid ML-KEM support.
 - Never mark "encryption at rest" tests as PQC coverage; they check AES, which is not the quantum exposure.
@@ -445,6 +414,6 @@ Read `references/encryption.md` for storage and transport encryption, PQ status,
 
 ## Reference Files
 
-- `references/architecture.md` — Drata internal architecture, integration pipeline, Autopilot engine, evidence generation, control testing framework, personnel management data model
+- `references/architecture.md` — Drata internal architecture, integration pipeline, evidence generation, control testing framework, personnel management data model
 - `references/encryption.md` — Drata at-rest/in-transit statements, integration auth, PQ status, actions and sources
 - `references/integrations.md` — Full per-category integration breakdown (Cloud, IdP, Endpoint, Code/SDLC, HR/Personnel) with services, auth methods, and tests covered.

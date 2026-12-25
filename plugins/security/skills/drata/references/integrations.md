@@ -1,4 +1,6 @@
-# Drata Integration Coverage (170+)
+# Drata Integration Coverage
+
+Illustrative list; confirm each integration, its auth method, and its tests in help.drata.com before configuring.
 
 **Cloud Infrastructure:**
 ```

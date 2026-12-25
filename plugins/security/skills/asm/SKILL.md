@@ -24,13 +24,20 @@ Traditional VM programs manage known assets. But attackers don't limit themselve
 
 EASM discovers these from the attacker's perspective -- outside-in.
 
+## Current Product Names (as of December 2026)
+
+- **CrowdStrike:** external attack surface management is part of Falcon Exposure Management (the Falcon Surface capability).
+- **Palo Alto Networks:** Cortex Xpanse.
+- **Microsoft:** Defender External Attack Surface Management.
+- **Censys:** the Censys Platform replaces legacy Censys Search.
+
 ## How EASM Tools Work
 
 **Discovery methods:**
 1. **Domain enumeration:** Start with known domains (company.com), enumerate subdomains via DNS brute force, certificate transparency logs (crt.sh), zone transfers, passive DNS
 2. **IP range scanning:** Scan known IP ranges (BGP ASN ownership, WHOIS data) for open services
 3. **Certificate transparency:** SSL certificate logs reveal subdomains and associated IPs
-4. **Internet-wide scanning data:** Tools like Shodan, Censys, FOFA index the entire internet daily; EASM tools leverage or replicate this data
+4. **Internet-wide scanning data:** Tools like Shodan, Censys, FOFA continuously scan the public internet; EASM tools leverage or replicate this data
 5. **WHOIS / RDAP:** Ownership data for IP ranges and domains
 6. **Web crawling:** Discover linked assets, JavaScript-embedded endpoints, APIs
 7. **Correlation:** Link discovered assets back to the organization via certificate subjects, HTML content, technology fingerprints, email addresses in TLS certs
@@ -71,7 +78,7 @@ EASM discovers these from the attacker's perspective -- outside-in.
 
 ### Continuous Monitoring
 
-- Daily re-scan of all discovered assets
+- Recurring re-scan of all discovered assets (frequency varies by product)
 - Alert on: New asset discovered, new open port, SSL certificate expiring, new vulnerability on exposed service
 - Drift detection: Service was closed, now it's open again
 
@@ -99,10 +106,10 @@ Read these sibling skills for platform-specific implementation:
 
 | Request Pattern | Route To |
 |---|---|
-| CrowdStrike Falcon Surface, EASM + endpoint correlation | `falcon-surface` |
+| CrowdStrike Falcon Exposure Management EASM (Falcon Surface), endpoint correlation | `falcon-surface` |
 | Palo Alto Cortex Xpanse, automated remediation, Xpanse API | `xpanse` |
 | Microsoft Defender EASM, Azure integration | `defender-easm` |
-| Censys, internet scanning, certificate analysis | `censys` |
+| Censys Platform and Censys ASM, internet scanning, certificate analysis | `censys` |
 
 ## EASM Evaluation Criteria
 

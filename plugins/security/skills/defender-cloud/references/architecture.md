@@ -4,7 +4,7 @@
 
 Defender for Cloud is a cloud-native CSPM and workload protection platform built natively into Azure. It consists of:
 - A control plane hosted by Microsoft (the Defender for Cloud service)
-- Log Analytics agent or Azure Monitor Agent (AMA) deployed to VMs for monitoring
+- MDE sensor and agentless scanning for server protection (Azure Monitor Agent for specific scenarios such as SQL on machines)
 - Defender sensors deployed to Kubernetes clusters (DaemonSet)
 - Azure Policy engine for configuration assessment
 - Microsoft Defender for Endpoint (MDE) integration for deep endpoint protection
@@ -41,30 +41,9 @@ Defender for Cloud's built-in policies are packaged as "security initiatives":
 - Regulatory compliance initiatives (CIS, PCI DSS, NIST, etc.) applied separately
 - Custom initiatives for custom compliance frameworks
 
-### CWPP: Data Collection Agent Options
+### CWPP: Data Collection
 
-For workload protection (Defender for Servers), Defender for Cloud can use two agent types:
-
-**Log Analytics Agent (legacy, being deprecated):**
-- Windows: MicrosoftMonitoringAgent.msi service
-- Linux: omsagent
-- Data sent to Log Analytics Workspace
-- Being replaced by Azure Monitor Agent (AMA)
-
-**Azure Monitor Agent (AMA, current):**
-- Replaces Log Analytics Agent as primary collection mechanism
-- Configured via Data Collection Rules (DCRs)
-- More granular control over what data is collected and where it's sent
-- Supports multi-homing (send data to multiple workspaces)
-- Auto-provisioning: Defender for Cloud can auto-deploy AMA to all VMs in scope
-
-**What agents collect:**
-- Windows Security Events (for threat detection)
-- Syslog (Linux, for threat detection)
-- Performance counters
-- File integrity monitoring events
-- Process execution events (for adaptive application controls)
-- Network connection events
+The Log Analytics agent (MMA/OMS) was retired on 31 August 2024; never deploy it. Defender for Servers relies on the Defender for Endpoint sensor and, in Plan 2, agentless disk scanning. Azure Monitor Agent with Data Collection Rules is still used where a feature needs logs in a workspace, for example Defender for SQL servers on machines.
 
 ### MDE Integration Architecture
 
@@ -99,7 +78,7 @@ For AKS, Defender for Containers is deeply integrated:
 AKS Cluster
   └── Azure Kubernetes Service
         ├── Kubernetes audit logs → Azure Monitor → Defender analysis
-        ├── Defender profile (DaemonSet) deployed automatically
+        ├── Defender sensor (DaemonSet)
         │     └── Captures runtime events → Defender for Cloud threat detection
         ├── ACR (Azure Container Registry)
         │     └── Images scanned on push → vulnerability findings
@@ -107,7 +86,7 @@ AKS Cluster
               └── Enforces pod security policies, image source restrictions
 ```
 
-**Defender profile (DaemonSet) capabilities:**
+**Defender sensor (DaemonSet) capabilities:**
 - Collects kernel-level events via eBPF
 - Process execution, network connections, file system access within containers
 - Events analyzed by Defender for Cloud for behavioral threats
@@ -122,7 +101,7 @@ Non-AKS Kubernetes Cluster
   └── Azure Arc-enabled Kubernetes
         ├── Arc cluster connect agent (outbound only)
         └── Defender for Containers extension (DaemonSet)
-              └── Same capabilities as AKS Defender profile
+              └── Same capabilities as the AKS sensor
               └── Kubernetes audit log shipped via Azure Monitor
 ```
 
@@ -232,9 +211,7 @@ Defender for Cloud
 Defender for Cloud has a complex relationship with Log Analytics Workspaces (LAW):
 
 **Default workspace:**
-- Defender for Cloud auto-creates a default workspace per region (named `defaultworkspace-<subscriptionId>-<region>`)
-- Agent-collected data (events, syslog) goes to this workspace
-- Defender for Cloud queries this workspace for threat detection
+- Older deployments may have auto-created `defaultworkspace-*` workspaces left over from Log Analytics agent provisioning; review them for cost and cleanup
 
 **Custom workspace:**
 - Can configure Defender for Cloud to use a customer-managed workspace
@@ -251,25 +228,23 @@ Defender for Cloud has a complex relationship with Log Analytics Workspaces (LAW
 
 ## Defender Plans Pricing Model
 
-Defender for Cloud plans are billed per resource per plan per month:
+Azure-portal plans are billed by resource type. The Defender portal preview (October 2026) bills in Defender Workload Units. Never quote a price from memory; use the Defender for Cloud pricing page or the cost calculator.
 
-| Plan | Billing Unit | Typical Cost |
-|---|---|---|
-| Defender CSPM | Per billable resource | ~$0.007/resource-hour |
-| Defender for Servers P1 | Per server/month | ~$5/server/month |
-| Defender for Servers P2 | Per server/month | ~$15/server/month |
-| Defender for Containers | Per vCore/hour | Varies by cluster size |
-| Defender for SQL (Azure SQL) | Per instance/month | ~$15/instance/month |
-| Defender for SQL (SQL on VMs) | Per server/month | ~$15/server/month |
-| Defender for Storage | Per storage account + per-transaction | Varies |
-| Defender for Key Vault | Per 10K transactions/month | ~$0.02 per 10K |
-| Defender for App Service | Per App Service plan/month | ~$15/plan/month |
-| Defender for DNS | Per 1M queries | ~$0.20/1M |
+| Plan | Billing unit (check current terms) |
+|---|---|
+| Defender CSPM | Billable resource |
+| Defender for Servers P1 / P2 | Server |
+| Defender for Containers | vCore |
+| Defender for SQL | Instance or server |
+| Defender for Storage | Storage account, with per-GB malware scanning |
+| Defender for Key Vault, App Service, others | Per plan |
 
 **Cost management tips:**
-- Enable plans only where needed (can scope to resource group or tag-based exclusions)
-- Defender for Servers: start with Plan 1 for MDE integration + JIT; upgrade to Plan 2 for full CWPP
-- Use Management Group policy to enforce consistent plan enablement across all subscriptions
+- Enable plans only where needed (Servers P1 can be set per resource)
+- Defender for Servers: Plan 1 for MDE integration; Plan 2 for JIT, FIM and agentless scanning
+- Use Management Group policy to enforce consistent plan enablement across subscriptions
+
+---
 
 ## Workflow: Alert to Incident
 

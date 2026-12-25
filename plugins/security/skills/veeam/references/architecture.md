@@ -16,9 +16,8 @@ The Veeam Backup Server is the central management component. All other component
 - Configuration backup scheduler
 
 **Database:**
-- v12+: Bundled PostgreSQL instance (recommended) or external PostgreSQL/SQL Server
-- v11 and earlier: SQL Server (local or remote)
-- Configuration backup: Export of all Veeam settings to encrypted .bco file; schedule to external location
+- Holds job, infrastructure and restore point metadata; the supported engines depend on version and deployment type (check system requirements)
+- Configuration backup: export of Veeam settings to an encrypted .bco file; schedule it to an external location
 
 **Ports:**
 - 9392: Veeam Backup Service (intra-component)
@@ -150,7 +149,7 @@ Web-based multi-tenant management portal for large VBR deployments.
 - Central console for multiple VBR servers
 - Self-service file restore portal (users can restore their own files)
 - License reporting
-- RESTful API (older API; v12 REST API supersedes for automation)
+- Has its own REST API, separate from the backup server REST API
 
 **Security note:** VEM has access to all connected VBR servers. Secure VEM like the VBR server itself.
 
@@ -158,17 +157,14 @@ Web-based multi-tenant management portal for large VBR deployments.
 
 The hardened repository is a specific configuration of the Linux Server repository type.
 
-**Full security architecture:**
+**Security properties:**
 
-1. **Dedicated OS account**: Veeam creates a local Linux user (`veeamrepo` by default) with minimal permissions
-2. **No sudo/root access**: The transport account cannot escalate privileges
-3. **No persistent SSH**: SSH is used only during initial deployment. After deployment, the service communicates via a Veeam-proprietary protocol (not SSH)
-4. **Immutable flag mechanism**:
-   - Transport component writes backup files
-   - After write completes, a privileged component (running as root via a locked-down sudo rule for ONLY this operation) applies `chattr +i`
-   - The transport account has NO ability to remove `chattr +i`
-   - Only root can remove `chattr +i`, and root is only invoked at retention expiry by the authorized component
-5. **Single-use credentials** (v12+): Each backup write session uses credentials that are valid for one write operation and are not reusable
+1. A dedicated non-root account runs the data transport service
+2. SSH is needed only for deployment and maintenance; disable it afterwards
+3. Backup files are made immutable for the configured period with the Linux immutable attribute
+4. Root on the host can defeat immutability, so restrict root, console and BMC access
+
+See https://helpcenter.veeam.com/docs/vbr/userguide/hardened_repository_limitations.html?ver=13 for limitations. The Veeam Infrastructure Appliance is the vendor-built alternative to a self-managed distribution.
 
 **Filesystem recommendation:**
 - XFS: Supports `reflink` (fast file cloning for synthetic fulls without data copy)
@@ -204,7 +200,7 @@ In v12+, object storage can be used as a primary backup repository (not just SOB
 
 ### Veeam ONE Architecture
 
-Veeam ONE is a separate product (included in Veeam Universal License) that monitors VBR, vSphere, Hyper-V, and AWS/Azure/GCP environments.
+Veeam ONE is a separate product (licensing depends on edition) that monitors VBR, vSphere, Hyper-V, and AWS/Azure/GCP environments.
 
 **Components:**
 - Veeam ONE Server: Backend processing and database

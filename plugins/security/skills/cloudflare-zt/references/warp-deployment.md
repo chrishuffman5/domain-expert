@@ -1,48 +1,47 @@
-# WARP Client Deployment, Enrollment, and Posture Checks
+# Cloudflare One Client Deployment, Enrollment, and Posture Checks
+
+The Cloudflare One Client was formerly called WARP; installer and parameter names still use `WARP`.
 
 ### Deployment and Enrollment
 
-**MDM enrollment:**
-WARP can be mass-deployed via MDM with pre-configured organization enrollment:
+Set the `organization` parameter to your team name (not the full `cloudflareaccess.com` domain).
 
-**Intune deployment (Windows):**
+**Windows (MSI, for Intune or similar):**
 ```
-# WARP MSI installer with organization enrollment
-INSTALL_SERVICE=1 ORGANIZATION=your-org-name.cloudflareaccess.com
+msiexec /i "Cloudflare_WARP_<VERSION>.msi" /qn ORGANIZATION="your-team-name" SUPPORT_URL="https://support.example.com"
 ```
 
-**Jamf deployment (macOS):**
+**macOS (MDM managed preferences, for Jamf or similar):**
 ```xml
-<!-- Managed preferences for WARP enrollment -->
 <key>organization</key>
-<string>your-org-name.cloudflareaccess.com</string>
+<string>your-team-name</string>
 <key>auto_connect</key>
 <integer>1</integer>
 ```
 
+`auto_connect` is the number of minutes after which a client switched off by the user reconnects. `switch_locked` prevents users from switching it off. Current macOS releases require macOS 15 or later.
+
 **Split tunneling:**
-Configure traffic to bypass WARP (route directly):
-- Private IP ranges that should go to VPN/direct
-- M365 Optimize category endpoints (Microsoft's recommended bypass list)
-- Applications that break with proxying
+Configure traffic that bypasses the tunnel:
+- Private ranges that must stay on the local network or another VPN
+- Microsoft 365 Optimize endpoints
+- Applications that break when proxied
 
-### Posture Checks via WARP
+### Posture Checks
 
-WARP collects and reports device posture for Access policy enforcement:
-
+Configure under **Reusable components > Posture checks**:
 ```
-Zero Trust Dashboard → Settings → WARP Client → Device Posture
-Available checks:
-- OS Version (min version required)
-- Disk Encryption (BitLocker/FileVault)
-- Firewall enabled
-- Antivirus present + up-to-date
-- Specific serial numbers (allowlist)
+- OS version
+- Disk encryption
+- Firewall
+- Antivirus
 - Domain joined
-- Running process (verify EDR agent)
-- File present (custom agent check)
-- Certificate check (client cert on device)
-- CrowdStrike ZTA score
-- Intune compliance status
-- Tanium score
+- Application (process) check
+- File check
+- Client certificate
+- Device serial number list
+- Carbon Black, SentinelOne, Tanium
+- Require Gateway / Require WARP
+Service-to-service: CrowdStrike, Microsoft (Intune), SentinelOne, Tanium,
+  Uptycs, Kolide, Workspace ONE, custom provider
 ```

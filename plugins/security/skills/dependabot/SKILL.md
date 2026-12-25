@@ -6,13 +6,22 @@ license: MIT
 
 # Dependabot
 
-This skill covers GitHub Dependabot, GitHub's native dependency management and security alerting system. Dependabot is built into GitHub and requires no separate installation for public repositories or GitHub Advanced Security customers.
+This skill covers GitHub Dependabot, GitHub's native dependency management and security alerting system. Dependabot is built into GitHub and needs no installation; alerts, security updates and version updates do not require a paid security product.
+
+## Current State (as of December 2026)
+
+- GitHub Advanced Security is sold as two products, **GitHub Code Security** and **GitHub Secret Protection** (Team or Enterprise plans). Dependency review and Dependabot custom auto-triage rules on private repositories need Code Security.
+- Version updates now apply a **default 3-day cooldown** (not to security updates).
+- The `reviewers` option is gone; use a `CODEOWNERS` file.
+- `multi-ecosystem-groups` combines several ecosystems in one PR.
+- Newer ecosystems include `bun`, `uv`, `helm`, `docker-compose`, `dotnet-sdk`, `devcontainers`, `rust-toolchain`, `vcpkg`, `bazel`, `conda`, `deno`, `julia`, `nix`, `opentofu`, `pre-commit`, `sbt` and `apm` (GitHub Enterprise Server releases lag).
+- Current action majors: `actions/checkout@v7`, `actions/dependency-review-action@v5`, `dependabot/fetch-metadata@v3`.
 
 ## How to Approach Tasks
 
 1. **Identify the Dependabot feature:**
-   - **Security alerts** -- Alerts for known vulnerabilities in your dependencies (automatic, no config needed)
-   - **Security updates** -- Auto-PRs to fix security alerts (automatic, can be enabled)
+   - **Security alerts** -- Alerts for known vulnerabilities in your dependencies (enabled in settings, no config file)
+   - **Security updates** -- Auto-PRs to fix security alerts (enabled in settings)
    - **Version updates** -- Scheduled PRs to update dependencies to latest versions (requires `dependabot.yml`)
 2. **Identify the ecosystem** -- Configuration varies by package manager.
 3. **Identify the concern** -- PR management, auto-merge rules, private registry access, grouping.
@@ -21,11 +30,11 @@ This skill covers GitHub Dependabot, GitHub's native dependency management and s
 
 ```
 Dependabot
-├── Security Alerts        ← Automatic on all GitHub repos (public + GAS private)
+├── Security Alerts        ← Available on all plans; enable in settings
 │   └── Alerts for CVEs in your dependency graph
 │
 ├── Security Updates       ← Automatic PRs to fix security alerts
-│   └── Enabled via repository settings or dependabot.yml
+│   └── Enabled via settings; some dependabot.yml options also apply
 │
 └── Version Updates        ← Scheduled PRs to keep deps up-to-date
     └── Configured via .github/dependabot.yml
@@ -60,19 +69,17 @@ updates:
     schedule:
       interval: "weekly"
       day: "monday"              # monday-sunday (for weekly)
-      time: "09:00"              # HH:MM UTC
+      time: "09:00"              # HH:MM, in the timezone below
       timezone: "America/New_York"
     
     # PR management
-    open-pull-requests-limit: 10   # Max open PRs (default: 5)
-    target-branch: "develop"       # Branch to target (default: default branch)
+    open-pull-requests-limit: 10   # Max open version-update PRs (default: 5)
+    target-branch: "develop"       # Version updates only; options here then do not apply to security updates
     
     # Labels and assignees
     labels:
       - "dependencies"
       - "security"
-    reviewers:
-      - "security-team"
     assignees:
       - "platform-team"
     
@@ -82,6 +89,11 @@ updates:
       prefix-development: "chore"
       include: "scope"           # Include package name in commit message
     
+    # Delay new releases before proposing them (default 3 days)
+    cooldown:
+      default-days: 5
+      semver-major-days: 30      # SemVer-aware ecosystems only
+
     # Versioning strategy
     versioning-strategy: auto    # auto | lockfile-only | widen | increase | increase-if-necessary
     
@@ -164,8 +176,8 @@ updates:
 registries:
   npm-private:
     type: npm-registry
-    url: https://npm.pkg.github.com
-    token: ${{secrets.GITHUB_TOKEN}}
+    url: https://registry.example.com
+    token: ${{secrets.NPM_REGISTRY_TOKEN}}  # Dependabot secret
   
   maven-nexus:
     type: maven-repository
@@ -184,36 +196,61 @@ registries:
 
 | `package-ecosystem` | Language/Tool |
 |---|---|
+| `bun` | Bun |
 | `bundler` | Ruby |
 | `cargo` | Rust |
 | `composer` | PHP |
-| `docker` | Dockerfile |
+| `devcontainers` | Dev container Features |
+| `docker`, `docker-compose` | Images |
+| `dotnet-sdk` | .NET SDK |
 | `elm` | Elm |
 | `github-actions` | GitHub Actions workflows |
 | `gitsubmodule` | Git submodules |
 | `gomod` | Go |
-| `gradle` | Java/Kotlin Gradle |
-| `maven` | Java Maven |
+| `gradle`, `maven` | JVM |
+| `helm` | Helm charts |
 | `mix` | Elixir |
-| `npm` | JavaScript/TypeScript |
+| `npm` | npm, pnpm, Yarn |
 | `nuget` | .NET |
-| `pip` | Python |
+| `pip` | pip, pip-compile, pipenv, Poetry |
+| `uv` | uv |
+| `pre-commit` | pre-commit hooks |
 | `pub` | Dart/Flutter |
 | `swift` | Swift |
-| `terraform` | Terraform |
+| `terraform`, `opentofu` | IaC |
+
+Also available on github.com: `apm`, `bazel`, `conda`, `deno`, `julia`, `nix`, `rust-toolchain`, `sbt`, `vcpkg`. Security updates are not supported for every ecosystem (for example `docker`, `helm`, `terraform`); check the supported-ecosystems table.
+
+### Multi-ecosystem groups
+
+```yaml
+version: 2
+multi-ecosystem-groups:
+  infrastructure:
+    schedule:
+      interval: "weekly"
+updates:
+  - package-ecosystem: "docker"
+    directory: "/"
+    patterns: ["*"]
+    multi-ecosystem-group: "infrastructure"
+  - package-ecosystem: "terraform"
+    directory: "/infra"
+    patterns: ["*"]
+    multi-ecosystem-group: "infrastructure"
+```
 
 ---
 
 ## Security Alerts
 
-Dependabot Security Alerts are automatic — no `dependabot.yml` configuration needed.
+Dependabot alerts need no `dependabot.yml`; enable them in repository or organization security settings.
 
 ### Enabling Security Alerts
 
-Repository → Settings → Security → Dependabot alerts → Enable
+Repository → Settings → Advanced Security → Dependabot alerts → Enable
 
-For organization-wide enablement:
-Organization Settings → Code security → Dependabot alerts → Enable for all repositories
+For organization-wide enablement, apply a security configuration under the organization's Advanced Security settings.
 
 ### Understanding Alert Severity
 
@@ -232,7 +269,7 @@ Alerts are linked to the GitHub Advisory Database (GHSA records).
 | Open | Active vulnerability, not fixed |
 | Fixed | Resolved by dependency update |
 | Dismissed | Manually dismissed with reason |
-| Auto-dismissed | Dismissed because vulnerability doesn't affect default branch |
+| Auto-dismissed | Dismissed by a Dependabot auto-triage rule |
 
 **Dismissal reasons:**
 - Tolerable risk
@@ -242,7 +279,7 @@ Alerts are linked to the GitHub Advisory Database (GHSA records).
 
 ### Dependency Review
 
-GitHub Dependency Review (available with GitHub Advanced Security) shows security impact of dependency changes in PRs:
+GitHub Dependency Review (public repositories, or organization repositories with GitHub Code Security) shows security impact of dependency changes in PRs:
 
 ```yaml
 # .github/workflows/dependency-review.yml
@@ -253,11 +290,12 @@ jobs:
   dependency-review:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/dependency-review-action@v4
+      - uses: actions/checkout@v7
+      - uses: actions/dependency-review-action@v5
         with:
           fail-on-severity: high
-          deny-licenses: GPL-2.0, AGPL-3.0
+          # deny-licenses is deprecated; prefer an allow list
+          allow-licenses: MIT, Apache-2.0, BSD-2-Clause, BSD-3-Clause, ISC
           # Optionally allow specific CVEs
           allow-ghsas: GHSA-xxxx-xxxx-xxxx
 ```
@@ -275,15 +313,15 @@ Dependabot Security Updates automatically creates PRs to fix security alerts.
 
 ### Enabling Security Updates
 
-Repository → Settings → Security → Dependabot security updates → Enable
+Repository → Settings → Advanced Security → Dependabot security updates → Enable
 
-or in `dependabot.yml` (security updates cannot be configured here, only enabled/disabled via settings).
+`dependabot.yml` does not switch security updates on, but options such as `groups`, `ignore`, `allow`, `labels` and `commit-message` also shape security update PRs.
 
 ### Security Update PR Behavior
 
 - Created automatically when a security alert is published for a dependency you use
 - Targets the minimum version upgrade that resolves the vulnerability
-- One PR per vulnerability (not per dependency)
+- One PR per vulnerable dependency by default; grouped security updates can combine them
 - PR title: "Bump lodash from 4.17.20 to 4.17.21"
 - PR body includes: CVE details, CVSS score, vulnerability description, changelog
 
@@ -308,13 +346,11 @@ permissions:
 jobs:
   auto-merge:
     runs-on: ubuntu-latest
-    if: github.actor == 'dependabot[bot]'
+    if: github.event.pull_request.user.login == 'dependabot[bot]'
     steps:
-      - uses: actions/checkout@v4
-      
       - name: Get Dependabot metadata
         id: metadata
-        uses: dependabot/fetch-metadata@v2
+        uses: dependabot/fetch-metadata@v3   # pin to a commit SHA
         with:
           github-token: ${{ secrets.GITHUB_TOKEN }}
       
@@ -332,7 +368,9 @@ jobs:
 
 1. Enable "Allow auto-merge" in repository settings
 2. Require status checks (tests must pass)
-3. Dependabot PRs with passing tests auto-merge
+3. Enable auto-merge per PR (manually or with the workflow above); PRs do not merge themselves
+
+The `@dependabot merge` and other merge/close comment commands are no longer listed; use GitHub auto-merge or `gh pr merge`.
 
 ### Dependabot Metadata Action
 
@@ -340,7 +378,7 @@ The `dependabot/fetch-metadata` action extracts useful information about the Dep
 
 ```yaml
 - id: metadata
-  uses: dependabot/fetch-metadata@v2
+  uses: dependabot/fetch-metadata@v3
 
 # Available outputs:
 # steps.metadata.outputs.dependency-names        # e.g., "lodash"
@@ -348,9 +386,9 @@ The `dependabot/fetch-metadata` action extracts useful information about the Dep
 # steps.metadata.outputs.update-type             # e.g., "version-update:semver-patch"
 # steps.metadata.outputs.previous-version        # e.g., "4.17.20"
 # steps.metadata.outputs.new-version             # e.g., "4.17.21"
-# steps.metadata.outputs.ghsa-ids                # GitHub Advisory IDs
+# steps.metadata.outputs.ghsa-id                 # GitHub Advisory ID (needs alert-lookup)
 # steps.metadata.outputs.cvss                    # CVSS score
-# steps.metadata.outputs.compatible-updates      # Whether update is compatible
+# steps.metadata.outputs.compatibility-score     # Compatibility score (needs compat-lookup)
 ```
 
 ---
@@ -391,28 +429,12 @@ updates:
 
 ## GitHub Advanced Security Integration
 
-**Dependabot + Code Scanning + Secret Scanning = GitHub Advanced Security (GHAS)**
+Dependabot alerts are included in all plans. The paid products are:
 
-In GHAS:
-- Dependabot alerts appear in Security → Dependabot tab
-- Code scanning (CodeQL) alerts in Security → Code scanning tab
-- Secret scanning alerts in Security → Secret scanning tab
-- Unified Security Overview across all repositories in organization
+- **GitHub Code Security:** code scanning (CodeQL or third party), Copilot Autofix, dependency review, Dependabot custom auto-triage rules, security campaigns, security overview
+- **GitHub Secret Protection:** secret scanning and related controls
 
-**Security policy (SECURITY.md):**
-```markdown
-# Security Policy
-
-## Supported Versions
-| Version | Supported |
-|---------|-----------|
-| 2.x     | Yes       |
-| 1.x     | No        |
-
-## Reporting a Vulnerability
-Please report via GitHub Security Advisories or email security@example.com.
-Expected response time: 48 hours.
-```
+Code and secret scanning are free on public repositories. Alerts appear under the repository's security tab.
 
 ---
 
@@ -426,7 +448,7 @@ Expected response time: 48 hours.
 **Dependabot not creating PRs for a package manager:**
 - Check `directory` is correct (relative to repo root, starts with `/`)
 - Ensure manifest file exists at the specified directory
-- Review GitHub Actions logs for Dependabot: Security → Dependabot → Recent update jobs
+- Read job logs: repository dependency graph → Dependabot tab → Recent update jobs
 
 **Too many Dependabot PRs:**
 - Use `groups` to batch related updates
@@ -436,8 +458,8 @@ Expected response time: 48 hours.
 
 **Private registry authentication failing:**
 - Verify secret names match exactly what's in `dependabot.yml` (`${{secrets.SECRET_NAME}}`)
-- Dependabot uses repository secrets, not environment secrets
-- For GitHub Package Registry: use `GITHUB_TOKEN` — ensure correct permissions
+- Dependabot reads Dependabot secrets (repository or organization), not Actions or environment secrets
+- For GitHub Packages and the Container registry: no `registries` entry or PAT is needed; grant the repository under the package's "Manage Actions access"
 
 **`version-update:semver-major` creates breaking PRs:**
 - Add `ignore` rule for major updates on critical packages
@@ -450,7 +472,7 @@ Expected response time: 48 hours.
 Cite and fetch only these domains for Dependabot (GitHub); anything else needs owner vetting.
 - Vendor: GitHub (Dependabot is a GitHub service)
 - Domains: `docs.github.com`, `github.blog`
-- Key pages: https://docs.github.com/en/code-security/how-tos/secure-your-supply-chain/manage-your-dependency-security/configuring-access-to-private-registries-for-dependabot , https://docs.github.com/en/enterprise-cloud@latest/actions/concepts/security/secrets
+- Key pages: https://docs.github.com/en/code-security/how-tos/secure-your-supply-chain/manage-your-dependency-security/configure-access-to-private-registries , https://docs.github.com/en/enterprise-cloud@latest/actions/concepts/security/secrets
 
 ## Post-Quantum Cryptography (PQC)
 

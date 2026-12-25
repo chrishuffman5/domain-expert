@@ -34,7 +34,7 @@
 ## Verification gaps
 
 - The at-rest key type and the availability of a customer managed KMS key for findings are not stated on the data-protection page (2026-12-05).
-- The page names only Security Hub CSPM. The newer Security Hub data-protection page (`sh-data-protection.html`) was not read.
+- The page covers only Security Hub CSPM. Check `sh-data-protection.html` for the unified Security Hub.
 - Whether Security Hub endpoints accept hybrid ML-KEM is not stated.
 
 ## Sources

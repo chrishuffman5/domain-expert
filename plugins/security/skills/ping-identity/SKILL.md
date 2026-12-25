@@ -15,9 +15,20 @@ Ping Identity provides enterprise identity solutions across cloud and on-premise
 - **PingFederate** -- On-premises/hybrid federation server (SAML, OIDC, WS-Fed)
 - **PingAccess** -- API and application access gateway (reverse proxy with identity-aware policies)
 - **PingDirectory** -- High-performance LDAP directory server
-- **DaVinci** -- No-code identity orchestration (drag-and-drop flow builder)
+- **PingOne DaVinci** -- No-code identity orchestration (drag-and-drop flow builder)
 - **PingOne Protect** -- Risk assessment and fraud prevention (device intelligence, behavioral analytics)
-- **PingOne Neo** -- Decentralized identity (verifiable credentials, digital wallets)
+- **PingOne Neo** -- Decentralized identity (PingOne Verify and PingOne Credentials, digital wallets)
+- **PingOne Advanced Identity Cloud (AIC) and PingAM** -- The ForgeRock-lineage cloud platform and access manager; they use journeys, not DaVinci flows or PingFederate policies, so confirm which stack a customer runs
+
+**Current releases (as of December 2026):**
+
+| Product | Latest | Notes |
+|---|---|---|
+| PingFederate | **13.2.0** (docs.pingidentity.com) | Maintenance lines 13.1.5, 13.0.6, 12.3.10. Container images list 13.1.5 as latest |
+| PingAccess | **9.1.1** in Ping's container images | 9.0.5 is the other line shipped |
+| PingDirectory | **11.1.0.2** in Ping's container images | 11.0.0.4 is the other line shipped |
+
+Check the product's release notes for newer patches and its support lifecycle before planning an upgrade.
 
 ## How to Approach Tasks
 
@@ -224,14 +235,14 @@ Decentralized identity and verifiable credentials:
 ## Official Vendor Sources
 Cite and fetch only these domains for Ping Identity; anything else needs owner vetting.
 - Vendor: Ping Identity
-- Domains: `docs.pingidentity.com`, `pingidentity.com`, `cdn-docs.pingidentity.com`
-- Key pages: https://docs.pingidentity.com/pingfederate/13.0/administrators_reference_guide/pf_managing_configuration_encryption_keys.html, https://www.pingidentity.com/en/resources/blog/post/identity-foundation-secure-quantum-innovation.html
+- Domains: `docs.pingidentity.com`, `pingidentity.com`, `cdn-docs.pingidentity.com`, `github.com/pingidentity`, `github.com/ForgeRock`
+- Key pages: https://docs.pingidentity.com/pingfederate/13.0/administrators_reference_guide/pf_managing_configuration_encryption_keys.html, https://www.pingidentity.com/en/resources/blog/post/identity-foundation-secure-quantum-innovation.html, https://docs.pingidentity.com/pingfederate/13.2/release_notes/pf_release_notes.html, https://github.com/pingidentity/pingidentity-docker-builds
 
 ## Post-Quantum Cryptography (PQC)
 
 As of 2026-12, Ping says it "continues to evaluate" NIST PQC standards and will adopt them as standards mature (blog, 2026-06-30). It has no product PQC settings and no dates. PingFederate, PingAccess, and PingDirectory inherit TLS from the JVM, and JDK hybrid `X25519MLKEM768` is on by default in JDK 27+ and 25.0.5+ (JEP 527). PingOne is Ping-operated.
 
-- Always terminate client TLS for PingFederate/PingAccess on a PQC-capable load balancer or proxy now. Do not wait for Ping to support a JDK with JEP 527 (27+ or 25.0.5+).
+- Always terminate client TLS for PingFederate/PingAccess on a PQC-capable load balancer or proxy now. Ping's container images already use Java 25 for current releases, but hybrid TLS needs 25.0.5+ (JEP 527); check `java -version` and your product's supported JDK list first.
 - Always use signing-certificate rollover (active/secondary) and metadata/JWKS with partners. Pinned partner certificates turn an algorithm change into an outage.
 - Never treat encrypted SAML assertions or the PingAccess back-end leg as quantum-safe while they use RSA key transport or classical TLS.
 - Always verify PingOne endpoints with `openssl s_client -groups X25519MLKEM768` before you report PQC status.

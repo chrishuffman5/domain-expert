@@ -62,55 +62,39 @@ Falco monitors hundreds of syscalls but focuses on security-relevant ones:
 - `mprotect` — Memory protection change (shellcode injection indicator)
 - `ptrace` — Debugging/tracing
 
-### eBPF Probe Architecture
+### Modern eBPF Probe Architecture
 
 ```
 ┌──────────────────────────────────────────────────────┐
 │                 LINUX KERNEL                          │
-│                                                      │
 │  Process execve()                                    │
 │       ↓                                              │
-│  [kprobe/tracepoint on sys_enter_execve]             │
-│       ↓                                              │
-│  eBPF Program (verifier-approved bytecode)           │
-│  ├── Reads syscall arguments from pt_regs            │
-│  ├── Reads task_struct (PID, UID, cgroup)            │
-│  ├── Packs event into struct (fixed layout)          │
-│  └── Writes to BPF Ring Buffer (MPSC)                │
-│                    │                                 │
+│  eBPF program on syscall tracepoints (verified)      │
+│  ├── Reads arguments and task_struct                 │
+│  ├── Builds the event in a per-CPU auxiliary map     │
+│  └── Writes to a BPF ring buffer                     │
 └────────────────────│─────────────────────────────────┘
-                     │ (shared memory, zero-copy)
+                     │ (shared memory)
 ┌────────────────────│─────────────────────────────────┐
 │              FALCO USERSPACE                         │
-│                    ↓                                 │
-│  Ring Buffer Consumer (epoll-based)                 │
-│  └── Reads events in batches                        │
-│  └── Resolves paths (fd → path via /proc)           │
-│  └── K8s metadata enrichment (pod name, labels)     │
-│  └── Passes to Falco Rule Engine                    │
+│  libscap reads events → libsinsp keeps process,      │
+│  fd and container state → rule engine                │
 └──────────────────────────────────────────────────────┘
 ```
 
-**BPF Ring Buffer vs. BPF Perf Buffer:**
-- Old Falco used `perf_event_array` (one buffer per CPU)
-- Modern Falco uses `BPF_MAP_TYPE_RINGBUF` (single shared ring buffer)
-- Ring buffer: lower memory, no per-CPU ordering issues, better performance
+Ring buffers are shared by a configurable number of CPUs (`engine.modern_ebpf.cpus_for_each_buffer`, default 2). Since 0.45 the probe allocates two 128 KiB auxiliary map segments per possible CPU to protect events on preemptible kernels.
 
 **eBPF program safety:**
-The Linux kernel's eBPF verifier ensures eBPF programs cannot:
-- Access arbitrary kernel memory
-- Loop infinitely
-- Crash the kernel
-All Falco eBPF programs pass the verifier before loading.
+The kernel verifier rejects eBPF programs that access arbitrary kernel memory or loop without bound.
 
 ### Driver Options Comparison
 
-| Driver | Kernel Req | Compilation | Overhead | Notes |
-|---|---|---|---|---|
-| Modern eBPF (CO-RE) | 5.8+ with BTF | Pre-compiled | Lowest | Recommended; portable; no headers needed |
-| eBPF probe | 4.14+ | Per-kernel | Low | Auto-downloads/compiles for your kernel |
-| Kernel module | 3.x+ | Per-kernel | Low | Falls back if eBPF unavailable |
-| gVisor (runsc) | Any | N/A | Higher | For sandboxed workloads; different tracing model |
+| Driver (`engine.kind`) | Kernel requirement | Build | Notes |
+|---|---|---|---|
+| `modern_ebpf` (default) | BPF ring buffer and BTF, usually 5.8+ | Bundled in the binary | No headers or downloads; x86_64 and aarch64 |
+| `kmod` | 3.10+ | Per kernel (DKMS or `falcoctl driver`) | Needs full privileges |
+
+The legacy eBPF probe and the gVisor engine were removed in 0.44.0.
 
 **CO-RE (Compile Once, Run Everywhere):**
 Traditional eBPF required the eBPF program to be compiled for the exact kernel version it would run on (because kernel struct layouts vary between versions). CO-RE uses BTF (BPF Type Format) — metadata embedded in the kernel that describes struct layouts — allowing a single compiled eBPF program to run on any compatible kernel. This is why modern eBPF is the recommended choice.
@@ -132,29 +116,16 @@ grep CONFIG_DEBUG_INFO_BTF /boot/config-$(uname -r)
 ```
 Raw syscall event from ring buffer
   ↓
-EventReader (libscap)
-  └── Decodes raw event bytes into structured fields
-  └── Resolves FD numbers to file paths (via /proc/PID/fd/)
-  └── Resolves PID to process info (via /proc/PID/status)
+libscap: decodes the event
   ↓
-K8s Metadata Enrichment (libsinsp)
-  └── Looks up container ID in container runtime (containerd/docker)
-  └── Gets pod name, namespace, labels from K8s API server (or cache)
-  └── Adds: k8s.pod.name, k8s.ns.name, k8s.pod.label[*], container.image.*
+libsinsp: maintains process tree and fd table (/proc and BPF iterators at startup and for gaps)
   ↓
-Rule Engine (libsinsp)
-  └── For each loaded rule:
-        └── Evaluates condition against event fields
-        └── If condition matches: trigger output formatter
-              └── Format output string with field values
-              └── Generate Alert object (priority, text, fields)
+container plugin: container.* and basic k8s.* fields from the container runtime socket
+k8smeta plugin (optional): workload metadata from k8s-metacollector
   ↓
-Output Handlers
-  ├── stdout (JSON or human-readable)
-  ├── file (rotation support)
-  ├── syslog
-  ├── HTTP endpoint (for Falcosidekick)
-  └── gRPC (for programmatic consumers)
+Rule engine: evaluates loaded rules; by default the first matching rule wins (rule_matching: first)
+  ↓
+Output handlers: stdout, file, syslog, program, HTTP (Falcosidekick)
 ```
 
 ### Rule Condition Evaluation
@@ -166,18 +137,17 @@ condition: spawned_process and container and proc.name in (shell_binaries)
 
 Compiled AST:
   AND
-  ├── spawned_process (macro → AND(evt.type=execve, evt.dir=<))
+  ├── spawned_process (macro → IN(evt.type, [execve, execveat]))
   ├── container (macro → container.id != host)
   └── IN(proc.name, [bash, sh, zsh, ksh, tcsh, csh, fish])
 
 Evaluation per event:
-  1. Check evt.type = execve   → if false, short-circuit (fast fail)
-  2. Check evt.dir = <         → if false, short-circuit
-  3. Check container.id != host → if false, short-circuit
-  4. Check proc.name in list   → O(1) hash lookup
+  1. Check evt.type            → if no match, short-circuit (rules are indexed by event type)
+  2. Check container.id != host → if false, short-circuit
+  3. Check proc.name in list   → set lookup
 ```
 
-**Short-circuit evaluation:** Conditions are ordered by cost (cheapest first). `evt.type` checks are nearly free (integer comparison) and evaluated before expensive string operations.
+**Short-circuit evaluation:** Write `evt.type` checks first and expensive string operations last.
 
 ## Falco Plugin Framework
 
@@ -203,56 +173,9 @@ Falco loads plugin via:
 
 **Plugin isolation:** Plugins run in the same process as Falco but in their own execution context. A crashing plugin can destabilize Falco — use tested, stable plugins in production.
 
-### Writing a Custom Plugin (Python via SDK)
+### Writing a Custom Plugin
 
-Falco provides a Python SDK for writing plugins:
-
-```python
-import falco_plugin
-import json
-
-class MyPlugin(falco_plugin.Plugin):
-    # Define fields this plugin extracts
-    class MyEvent(falco_plugin.PluginEvent):
-        fields = {
-            "my.event.type": falco_plugin.FieldType.FTYPE_STRING,
-            "my.event.user": falco_plugin.FieldType.FTYPE_STRING,
-            "my.event.resource": falco_plugin.FieldType.FTYPE_STRING,
-        }
-
-    def get_name(self):
-        return "my_custom_source"
-
-    def get_description(self):
-        return "Custom event source for my application audit log"
-
-    def get_event_source(self):
-        return "my_app_audit"
-
-    def open(self, params):
-        # Open connection to event source
-        self.reader = open_kafka_consumer(topic="audit-log")
-        return None
-
-    def next_batch(self, context):
-        events = []
-        for msg in self.reader.poll(timeout=0.1):
-            data = json.loads(msg.value)
-            event = self.MyEvent(
-                data=msg.value,  # raw event data
-                timestamp=data["timestamp"]
-            )
-            events.append(event)
-        return events
-
-    def extract_fields(self, event, fields):
-        data = json.loads(event.data)
-        return {
-            "my.event.type": data.get("event_type"),
-            "my.event.user": data.get("user_email"),
-            "my.event.resource": data.get("resource_name"),
-        }
-```
+Falco maintains Go, C++ and Rust plugin SDKs (`falcosecurity/plugin-sdk-go`, `-cpp`, `-rs`). The plugin developer guide names the Go SDK as the production-ready one and walks through a source plugin with field extraction. There is no official Python SDK.
 
 ## Falcosidekick Internal Architecture
 
@@ -327,7 +250,7 @@ customfields:
   cluster: "production-eks"
   environment: "production"
 
-# Output throttling (prevent flood for same rule)
+# Output field formatting
 outputfieldformat: "text"
 bracketreplacer: ""
 
@@ -352,11 +275,9 @@ elasticsearch:
   minimumpriority: "debug"
   mutualtls: false
 
-webhook:
+talon:
   address: "http://falco-talon:2803"
   minimumpriority: "warning"
-  headers:
-    Authorization: "Bearer my-talon-token"
 ```
 
 ## falco-talon Engine Architecture
@@ -364,51 +285,23 @@ webhook:
 ### Response Rule Processing
 
 ```
-Alert received from Falcosidekick (HTTP POST)
+Alert received from Falco or Falcosidekick (HTTP POST, port 2803)
   ↓
-falco-talon rule matching:
-  ├── Match by rule name: does alert.rule match talon rule.name?
-  ├── Match by priority: does alert.priority >= talon rule.minimumpriority?
-  ├── Match by namespace: does k8s.ns.name match talon rule.namespace?
-  └── Match by output fields: custom field matching
+Deduplication (time window; leader election across replicas)
   ↓
-Action selection:
-  ├── Direct action: execute immediately
-  └── With approval: wait for human approval before executing
-        └── Approval request sent to configured channel (Slack, etc.)
-        └── Human approves/denies via Slack button or API
+Rule matching: rule name, priority, tags, output fields
   ↓
-Action execution:
-  ├── K8s actions: uses in-cluster SA (ServiceAccount with RBAC)
-  ├── AWS actions: uses IAM role (IRSA or instance role)
-  └── GCP actions: uses GCP Service Account (Workload Identity)
-  ↓
-Action audit log:
-  └── All actions logged with: alert details, action taken, user (if approval), timestamp
-  └── Sent to configured notification channels
+Actions run in order, each through an actionner; results go to notifiers,
+and produced artifacts (logs, captures) go to outputs such as S3-compatible storage
 ```
 
-### Built-in Actions
+### Built-in Actionners
 
-**Kubernetes actions:**
-- `Terminate Pod` — delete pod (forces recreation if managed by Deployment)
-- `Label Pod` — add labels to pod (for NetworkPolicy isolation, GitOps processing)
-- `Annotate Pod` — add annotations to pod
-- `Network Policy` — create or update NetworkPolicy for the pod
-- `Exec` — run a command inside the container (for evidence collection)
+- **Kubernetes:** `terminate`, `delete`, `label`, `annotation`, `networkpolicy`, `exec`, `script`, `log`, `tcpdump`, `sysdig`, `download`, `cordon`, `drain`
+- **Network policy engines:** `calico:networkpolicy`, `cilium:networkpolicy`
+- **Cloud functions:** `aws:lambda`, `gcp:function`
 
-**AWS actions:**
-- `Snapshot EBS` — create forensic snapshot before remediation
-- `Quarantine EC2` — change security group to isolation group
-- `Disable IAM User` — disable IAM user's console access + delete access keys
-- `Lambda Invoke` — invoke Lambda function with alert context
-
-**GCP actions:**
-- `Quarantine GCE Instance` — move instance to isolation VPC/firewall rule
-
-**Notification actions:**
-- `Slack` — post message to Slack (used for approval flows)
-- `Webhook` — send to arbitrary HTTP endpoint
+falco-talon 0.3.0 is an incubating project. Check its documentation (https://falco-talon.github.io/docs) for parameters before writing rules.
 
 ## Falco in Production: Operational Considerations
 
@@ -416,7 +309,7 @@ Action audit log:
 
 Falco itself is a DaemonSet — one pod per node. For the control plane:
 - **Falcosidekick:** Deploy with 2+ replicas; it's stateless
-- **falco-talon:** Stateful (approval workflows); deploy with 2 replicas + shared state (Redis)
+- **falco-talon:** Run more than one replica with `deduplication.leader_election: true`
 
 ### Log Management
 
@@ -455,18 +348,19 @@ file_output:
 
 ### Kernel Upgrade Impact
 
-When Kubernetes nodes are upgraded (new OS image, new kernel):
-- eBPF CO-RE (Modern eBPF): no action needed — CO-RE probes are portable
-- Legacy eBPF: Falco automatically recompiles/downloads the probe for the new kernel on next start
-- Kernel module: same as legacy eBPF — auto-recompile on restart
+When Kubernetes nodes get a new kernel:
+- Modern eBPF: no action needed; the probe is bundled and portable
+- Kernel module: a module for the new kernel must be built or downloaded (`falcoctl driver`, or the chart's driver-loader init container)
 
-**Recommendation:** Pin to Modern eBPF driver to eliminate kernel upgrade disruption.
+**Recommendation:** Use modern eBPF to eliminate kernel upgrade disruption. Upgrading Falco itself can require a matching kernel module (0.45.0 needs driver API 11.0.0).
 
 ### Security of Falco Itself
 
 Falco requires elevated privileges — it's important to secure it:
-- DaemonSet runs with `privileged: true` (required for kernel access)
+- Kernel module deployments need `privileged: true`; modern eBPF can run with capabilities (chart: `driver.modernEbpf.leastPrivileged=true`)
 - Falco's ServiceAccount should have minimal RBAC (only what's needed for K8s metadata)
 - Falcosidekick should not run with elevated privileges (it's just an HTTP relay)
 - Restrict access to Falco configuration (rules can be weakened if tampered with)
 - Integrity monitoring: use OPA/Kyverno to prevent modification of Falco DaemonSet without approval
+
+Sources: https://falco.org/docs/concepts/event-sources/kernel/, https://falco.org/docs/concepts/plugins/architecture/, https://github.com/falcosecurity/falco-talon

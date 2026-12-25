@@ -8,11 +8,17 @@ license: MIT
 
 This skill covers Microsoft Defender for Endpoint (MDE), Microsoft's enterprise EDR platform. It has deep expertise in MDE architecture, onboarding methods, Attack Surface Reduction rules, KQL-based advanced hunting, automated investigation and remediation, and integration with the broader Microsoft Defender XDR suite.
 
+**Current state (as of December 2026):** the product is Microsoft Defender for Endpoint, Plan 1 and Plan 2, managed in the Microsoft Defender portal (`security.microsoft.com`). Notable 2026 changes:
+- A Defender solution for Windows 7 SP1 and Windows Server 2008 R2 SP1 (GA May 2026)
+- Live response library management (GA March 2026)
+- Linux desktop support, tamper protection audit mode and memory scan on Linux (GA December 2026)
+- Legacy Linux network protection is unsupported from agent version 101.27012.x
+
 ## How to Approach Tasks
 
 When you receive a request:
 
-1. **Determine the plan tier** — MDE Plan 1 (M365 E3) vs. Plan 2 (M365 E5). EDR capabilities (advanced hunting, AIR, threat analytics) require Plan 2. Confirm what the user has before recommending features.
+1. **Determine the plan tier** — MDE Plan 1 (Microsoft 365 E3) vs. Plan 2 (Microsoft 365 E5, E7 or Microsoft Defender Suite). EDR capabilities (advanced hunting, AIR, threat analytics) require Plan 2. Confirm what the user has before recommending features.
 
 2. **Classify the request type:**
    - **Onboarding / deployment** — Load `references/architecture.md`
@@ -23,15 +29,15 @@ When you receive a request:
    - **Vulnerability management** — Use Defender Vulnerability Management guidance below
    - **Integration (Sentinel, Intune, etc.)** — Load `references/architecture.md`
 
-3. **Identify the management path** — Is the organization using Intune, GPO, SCCM, or local scripts for onboarding? This determines configuration options.
+3. **Identify the management path** — Is the organization using Intune, GPO, Configuration Manager, or local scripts for onboarding? This determines configuration options.
 
 4. **Load context** — Read the relevant reference file.
 
-5. **Provide actionable guidance** — Include specific Microsoft 365 Defender portal navigation, KQL queries, or PowerShell commands where applicable.
+5. **Provide actionable guidance** — Include specific Microsoft Defender portal navigation, KQL queries, or PowerShell commands where applicable.
 
 ## MDE Feature Matrix by Plan
 
-| Feature | Plan 1 (E3) | Plan 2 (E5) |
+| Feature | Plan 1 (E3) | Plan 2 (E5, E7, Defender Suite) |
 |---|---|---|
 | NGAV (next-gen antivirus) | Yes | Yes |
 | ASR (Attack Surface Reduction) rules | Yes | Yes |
@@ -61,20 +67,12 @@ When you receive a request:
 4. Sensor data appears in MDE portal within 24-48 hours
 
 **Method 2: Group Policy (on-premises AD)**
-```
-GPO Path: Computer Configuration > Administrative Templates > Windows Components > Microsoft Defender Antivirus > MDATP
 
-# Download onboarding package from:
-# security.microsoft.com > Settings > Endpoints > Device management > Onboarding
+Download the Group Policy onboarding package from the Defender portal (Settings > Endpoints > Onboarding) and deploy it as the Defender for Endpoint Group Policy documentation describes.
 
-# GPO script deployment
-# Copy WindowsDefenderATPOnboardingPackage.zip to SYSVOL
-# Extract and reference WindowsDefenderATPOnboardingScript.cmd in GPO startup script
+**Method 3: Microsoft Configuration Manager**
 ```
-
-**Method 3: SCCM (Configuration Manager)**
-```
-# In SCCM console:
+# In the Configuration Manager console:
 # Assets and Compliance > Endpoint Protection > Microsoft Defender ATP Policies
 # Import the onboarding package from MDE portal
 # Deploy to collection
@@ -120,34 +118,37 @@ curl -o microsoft.list https://packages.microsoft.com/config/rhel/8/prod.repo
 sudo cp ./microsoft.list /etc/yum.repos.d/microsoft-prod.repo
 sudo yum install -y mdatp
 
-# Onboard with package from MDE portal
-sudo mdatp onboard --onboarding-script WindowsDefenderATPOnboardingScript_RHEL.py
+# Onboard: run the Linux onboarding script downloaded from the Defender portal,
+# following the Defender for Endpoint on Linux installation docs
 
 # Verify
 mdatp health
 systemctl status mdatp
 ```
 
+The installer script, Ansible, Chef, Puppet and Saltstack are also supported. Linux servers onboarded through Defender for Cloud start with Defender Antivirus in passive mode.
+
 ### Server Onboarding
 
-**Windows Server 2019+ / Windows Server 2022:**
-- Same process as Windows clients via Intune, GPO, or local script
-- Requires MDE for Servers license (Plan 2 or Defender for Servers via Defender for Cloud)
+**Licensing (all servers):** Defender for Servers Plan 1 or 2 (Defender for Cloud), standalone Defender for Endpoint for servers, or Defender for Business servers (SMB). A user plan such as E5 does not cover servers.
 
-**Windows Server 2012 R2 / 2016 (modern unified agent):**
+**Windows Server 2019 and later:**
+- Defender Antivirus and the EDR sensor are built in; onboard with the package via local script, Configuration Manager, Group Policy or VDI scripts
+
+**Windows Server 2012 R2 / 2016 (unified solution):**
+- Download the latest unified solution package from the Defender portal, install it, then run the onboarding script
+- Prerequisites: servicing stack update from September 2021 or later, cumulative update from September 2018 or later, KB5005292, current Defender platform; on 2016, Defender Antivirus installed and updated first
+- Migrate any machine still using the Microsoft Monitoring Agent method
+
 ```powershell
-# Install the modern unified agent (not the older MMA-based agent)
-# Download md4ws.msi from MDE portal onboarding section
-.\md4ws.msi /quiet
-
-# Then run onboarding script
-.\WindowsDefenderATPOnboardingScript.cmd
+# After installing the unified solution and onboarding
+sc.exe query Windefend
+sc.exe query sense
 ```
 
-**Windows Server 2008 R2 SP1 (legacy, requires MMA):**
-- Uses Microsoft Monitoring Agent (MMA) with MDE workspace
-- Limited telemetry compared to modern agent
-- Upgrade path to Server 2016+ strongly recommended
+**Windows 7 SP1 / Windows Server 2008 R2 SP1:**
+- Use the dedicated Defender solution released in May 2026. The Microsoft Monitoring Agent (Log Analytics agent) was retired on August 31, 2024
+- Still plan the OS upgrade
 
 ## Attack Surface Reduction (ASR) Rules
 
@@ -171,8 +172,13 @@ ASR rules are a set of configurable controls targeting common exploitation techn
 | Block Adobe Reader from creating child processes | 7674BA52-37EB-4A4F-A9A1-F0F9A1619A2C | Adobe exploitation |
 | Block abuse of exploited vulnerable signed drivers | 56A863A9-875E-4185-98A7-B882C64B5CE5 | T1068 |
 | Use advanced protection against ransomware | C1DB55AB-C21A-4637-BB3F-A12568109D35 | T1486 ransomware |
-| Block Office communication applications from creating child processes | 26190899-1602-49E8-8B27-EB1D0A1CE869 | T1566 Outlook exploitation |
+| Block Office communication application from creating child processes | 26190899-1602-49E8-8B27-EB1D0A1CE869 | T1566 Outlook exploitation |
 | Block executable files from running unless they meet a prevalence, age, or trusted list criteria | 01443614-CD74-433A-B99E-2ECDC07BFC25 | Low prevalence executables |
+| Block rebooting machine in Safe Mode | 33DDEDF1-C6E0-47CB-833E-DE6133960387 | Defense evasion |
+| Block use of copied or impersonated system tools | C0033C00-D16D-4114-A5A0-DC9B3A7D2CEB | Masquerading |
+| Block Webshell creation for Servers | A8F5898E-1DC8-49A9-9878-85004B8A61E6 | Web shells (leave Not Configured in Group Policy and local settings) |
+
+**Standard protection rules:** vulnerable signed drivers, LSASS credential stealing, WMI event subscription persistence. Warn mode is not supported for the LSASS and Office process injection rules.
 
 ### ASR Rule Deployment Modes
 
@@ -192,8 +198,9 @@ $RuleGuids = @(
     "D4F940AB-401B-4EFC-AADC-AD5F3C50688A",
     # ... all rule GUIDs
 )
+# Add-MpPreference appends; Set-MpPreference would replace the whole rule list
 $RuleGuids | ForEach-Object {
-    Set-MpPreference -AttackSurfaceReductionRules_Ids $_ -AttackSurfaceReductionRules_Actions AuditMode
+    Add-MpPreference -AttackSurfaceReductionRules_Ids $_ -AttackSurfaceReductionRules_Actions AuditMode
 }
 ```
 
@@ -201,7 +208,7 @@ $RuleGuids | ForEach-Object {
 ```kql
 // Find ASR audit events
 DeviceEvents
-| where ActionType startswith "AsrOfficePolicies" or ActionType startswith "AsrLsass"
+| where ActionType startswith "Asr" and ActionType endswith "Audited"
 | summarize count() by ActionType, FileName, ProcessCommandLine, DeviceName
 | order by count_ desc
 ```
@@ -222,7 +229,7 @@ Priority order for enabling in block mode:
 
 ## KQL Advanced Hunting
 
-Advanced Hunting is the KQL-based threat hunting interface in Microsoft 365 Defender (Plan 2 required). Queries run against 30 days of telemetry.
+Advanced Hunting is the KQL-based threat hunting interface in the Microsoft Defender portal (Plan 2 required). Queries run against 30 days of telemetry.
 
 ### Key Tables
 
@@ -237,7 +244,7 @@ Advanced Hunting is the KQL-based threat hunting interface in Microsoft 365 Defe
 | `DeviceEvents` | Misc events (ASR, firewall, etc.) |
 | `AlertInfo` | Alert metadata |
 | `AlertEvidence` | Evidence attached to alerts |
-| `IdentityLogonEvents` | Azure AD / on-prem logon events |
+| `IdentityLogonEvents` | Microsoft Entra ID / on-prem logon events |
 | `EmailEvents` | Email messages (requires Defender for Office) |
 
 ### Essential KQL Hunting Queries
@@ -427,7 +434,7 @@ Navigate to: Settings > Endpoints > Roles
 
 ## Vulnerability Management
 
-Defender Vulnerability Management (DVM) is available with Plan 2 (basic) or as an add-on for extended capabilities.
+Microsoft Defender Vulnerability Management (MDVM) is available with Plan 2 (basic) or as an add-on for extended capabilities.
 
 ### Key DVM Features
 
@@ -464,7 +471,7 @@ DeviceTvmSoftwareVulnerabilities
 Cite and fetch only these domains for Microsoft Defender for Endpoint; anything else needs owner vetting.
 - Vendor: Microsoft
 - Domains: `learn.microsoft.com`, `aka.ms`, `microsoft.com/security/blog`, `packages.microsoft.com`
-- Key pages: https://learn.microsoft.com/en-us/defender-endpoint/data-storage-privacy , https://learn.microsoft.com/en-us/defender-endpoint/configure-environment , https://learn.microsoft.com/defender-vulnerability-management/tvm-certificate-inventory , https://learn.microsoft.com/en-us/windows/win32/secauthn/tls-supported-groups-in-windows-11-24h2-and-later
+- Key pages: https://learn.microsoft.com/en-us/defender-endpoint/data-storage-privacy , https://learn.microsoft.com/en-us/defender-endpoint/configure-environment , https://learn.microsoft.com/defender-vulnerability-management/tvm-certificate-inventory , https://learn.microsoft.com/en-us/defender-endpoint/whats-new-in-microsoft-defender-endpoint , https://learn.microsoft.com/en-us/defender-endpoint/onboard-server , https://learn.microsoft.com/en-us/defender-endpoint/attack-surface-reduction-rules-reference , https://learn.microsoft.com/en-us/entra/identity/users/licensing-service-plan-reference , https://learn.microsoft.com/en-us/windows/win32/secauthn/tls-supported-groups-in-windows-11-24h2-and-later
 
 ## Post-Quantum Cryptography (PQC)
 

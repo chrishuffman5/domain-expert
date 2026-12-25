@@ -1,12 +1,14 @@
 ---
 name: cato
-description: "Expert agent for Cato Networks SASE. Covers single-vendor SASE cloud, SD-WAN, SWG, CASB, FWaaS, ZTNA, XDR, and Cato's 80+ PoP single-pass cloud engine. WHEN: \"Cato Networks\", \"Cato SASE\", \"Cato SD-WAN\", \"Cato ZTNA\", \"Cato XDR\", \"Cato FWaaS\", \"Cato socket\", \"single-vendor SASE\", \"Cato CTRL\"."
+description: "Expert agent for Cato Networks SASE. Covers single-vendor SASE cloud, SD-WAN, SWG, CASB, FWaaS, ZTNA, XDR, and Cato's global single-pass cloud engine. WHEN: \"Cato Networks\", \"Cato SASE\", \"Cato SD-WAN\", \"Cato ZTNA\", \"Cato XDR\", \"Cato FWaaS\", \"Cato socket\", \"single-vendor SASE\", \"Cato CTRL\"."
 license: MIT
 ---
 
 # Cato Networks
 
-This skill covers Cato Networks' single-vendor SASE cloud platform. Cato differentiates itself by building SD-WAN and the complete security service edge into one cloud-native platform from inception — not assembled through acquisitions. All traffic flows through Cato's single-pass cloud engine across 80+ global PoPs.
+This skill covers Cato Networks' single-vendor SASE cloud platform. Cato delivers SD-WAN and the security service edge as one cloud-native platform. All traffic flows through Cato's single-pass cloud engine across Cato's global PoP network.
+
+**Current state (as of December 2026):** The offering is the Cato SASE Platform, with 85+ PoPs on the Cato Neural Edge backbone (March 2026). It can be adopted as four modules in any combination: AI Security, SD-WAN, SSE and Universal ZTNA. Cato acquired Aim Security for AI security. Automation uses the GraphQL API; `catocli` is at 3.6.x, the Go SDK at 1.6.x and the Terraform provider `catonetworks/cato` at 2.1.x.
 
 ## How to Approach Tasks
 
@@ -29,7 +31,7 @@ When you receive a request:
 
 ### Single-Vendor SASE Philosophy
 
-Cato Networks was founded (2015) with the explicit goal of building SASE as a unified platform — before the term "SASE" was coined by Gartner. Unlike competitors who assembled SASE by acquiring separate SWG, CASB, and SD-WAN companies, Cato built everything natively:
+Cato Networks (founded 2015) built its SD-WAN and security service edge as one cloud platform with a single policy and management model. It has since added acquired technology (Aim Security, AI security).
 
 **Native integration benefits:**
 - Single data model: One policy engine, one log schema, one management console
@@ -41,7 +43,7 @@ Cato Networks was founded (2015) with the explicit goal of building SASE as a un
 
 ```
 Cato SASE Cloud
-├── Global PoP Network (80+ PoPs)
+├── Global PoP Network (85+ PoPs)
 │   ├── Single-pass processing engine
 │   ├── SD-WAN: WAN optimization, active-active HA
 │   ├── NGFW / FWaaS: L4-L7 policy
@@ -97,11 +99,12 @@ TLS re-encrypt + forwarding
 The Cato Socket is a hardware or virtual SD-WAN device deployed at office/branch locations.
 
 **Socket models:**
-- **X1500:** Small offices (up to 100 Mbps)
-- **X1600:** Medium offices (up to 500 Mbps)
-- **X1700:** Large sites (up to 1 Gbps)
-- **X1700 (HA):** Hardware HA pair for high-availability deployments
-- **vSocket:** Virtual appliance for VMware, Hyper-V, AWS, Azure, GCP
+- **X1500:** Small sites
+- **X1600:** Mid-size sites; variants with LTE, 5G and Wi-Fi
+- **X1700:** Large sites and data centres
+- **vSocket:** Virtual appliance for hypervisors and public clouds
+
+Size from the current Socket data sheets (throughput depends on model, licence and enabled inspection). Deploy a second Socket for HA.
 
 **Socket connectivity:**
 - 2 WAN interfaces (broadband, MPLS, LTE)
@@ -151,7 +154,7 @@ Deploy a vSocket in the cloud VPC/VNet:
 
 ### Private Application Access
 
-**Cato SDP (Software-Defined Perimeter) for ZTNA:**
+**Universal ZTNA:**
 Users with Cato Client access private applications through Cato's cloud — applications never exposed to the internet.
 
 **Configuration:**
@@ -235,7 +238,7 @@ Cato IPS uses a combination of signature-based and behavioral detection.
 **IPS update mechanism:**
 Cato CTRL (threat research team) pushes IPS signature updates to all PoPs continuously. No customer-side action required.
 
-**Custom IPS rules:** Enterprise customers can add custom Snort-compatible signatures.
+**Custom signatures:** Confirm custom IPS signature support and format in the Cato Knowledge Base before promising it.
 
 ### Anti-Malware
 
@@ -347,7 +350,7 @@ Cato CTRL is Cato's threat research team. Functions:
 - Threat hunting across Cato's global customer base (anonymized)
 - Research publications: CTRL Cyber Threats Reports, vulnerability disclosures
 
-**Intelligence delivery:** Cato CTRL updates are pushed to all 80+ PoPs continuously. No customer action required for new IOCs or IPS signatures.
+**Intelligence delivery:** Cato CTRL updates are pushed to all PoPs continuously. No customer action required for new IOCs or IPS signatures.
 
 ## Management and Reporting
 
@@ -368,18 +371,17 @@ Single console at `cc.catonetworks.com`.
 ### SIEM Integration
 
 **Log export:**
-Cato supports syslog (CEF format) and REST API for log export.
+Export events through the GraphQL API, or use the event integrations offered in the Cato Management Application.
 
 **SIEM integrations:**
-- Splunk: Cato App for Splunk (Splunkbase)
-- Microsoft Sentinel: Cato connector
-- Generic CEF syslog: Any SIEM that accepts CEF
+- Splunk, Microsoft Sentinel and other SIEMs: check the Cato Knowledge Base for the currently supported connector or event export method, or collect with `catocli eventsFeed`
 
-**API:**
+**API:** Cato exposes a single GraphQL endpoint authenticated with an `x-api-key` header. Use `eventsFeed` (marker-based) for events and `auditFeed` for configuration audit records.
 ```bash
-# Cato REST API (v1)
-curl -H "x-api-key: {api_key}" \
-     "https://api.catonetworks.com/api/v1/account/{account_id}/events"
+python3 -m pip install --upgrade catocli
+catocli configure set --cato-token "$CATO_TOKEN" --account-id "$CATO_ACCOUNT_ID"
+catocli query eventsFeed --run --print-events --marker-file=./events-marker.txt
+# Endpoint: https://api.catonetworks.com/api/v1/graphql2
 ```
 
 ### Site Provisioning

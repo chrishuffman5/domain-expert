@@ -1,12 +1,19 @@
 ---
 name: rapid7
-description: "Expert agent for Rapid7 InsightVM. Covers console and distributed scan engine architecture, Insight Agent, Active Risk scoring, Remediation Hub, asset groups, SQL-like query for assets, dashboards, Metasploit integration, and InsightConnect SOAR automation. WHEN: \"Rapid7\", \"InsightVM\", \"Nexpose\", \"Insight Agent\", \"Active Risk\", \"Remediation Hub\", \"scan engine\", \"InsightConnect\", \"Rapid7 dashboard\"."
+description: "Expert agent for Rapid7 InsightVM. Covers console and distributed scan engine architecture, Insight Agent, Active Risk scoring, Remediation Hub, asset groups, SQL Query Export reporting, dashboards, Metasploit integration, and InsightConnect SOAR automation. WHEN: \"Rapid7\", \"InsightVM\", \"Nexpose\", \"Insight Agent\", \"Active Risk\", \"Remediation Hub\", \"scan engine\", \"InsightConnect\", \"Rapid7 dashboard\"."
 license: MIT
 ---
 
 # Rapid7 InsightVM
 
-This skill covers Rapid7 InsightVM (formerly Nexpose) and the Rapid7 Insight Platform. It has deep expertise in console architecture, distributed scan engine deployment, Insight Agent, Active Risk Score, Remediation Hub workflows, asset queries, dashboards, and integration with Metasploit and InsightConnect.
+This skill covers Rapid7 InsightVM (formerly Nexpose) and the Rapid7 Insight Platform. It has deep expertise in console architecture, distributed scan engine deployment, Insight Agent, Active Risk Score, Remediation Hub workflows, SQL reporting, dashboards, and integration with Metasploit and InsightConnect.
+
+## Current State (as of December 2026)
+
+- **Products:** InsightVM is the current vulnerability management product; Rapid7 also sells exposure management packages (https://www.rapid7.com/products/command/pricing/): **Surface Command** (asset inventory, CAASM and EASM); **Exposure Command Essentials** (adds agent and network vulnerability management, policy assessment, remediation workflows); **Exposure Command Ultimate** (adds cloud and container security, attack path analysis, cloud remediation). Nexpose names remain in documentation, paths and APIs.
+- **Versions:** InsightVM and Nexpose share one version line and ship frequently; 8.72.0 was released December 14, 2026. Check the console version against the monthly release notes (https://docs.rapid7.com/insight/release-notes-2026-december/). The Exposure Management view in the Command Platform covers InsightVM and shows CVSS v4 and EPSS scores.
+- **Retirements:** Rapid7 has published end-of-life announcements for InsightVM Container Security (https://docs.rapid7.com/insightvm/container-security-end-of-life-announcement/) and for the legacy risk strategies that preceded Active Risk (https://docs.rapid7.com/insightvm/legacy-risk-strategies-end-of-life-announcement/). Read them for dates before relying on either feature.
+- **Tooling:** the `nexpose` Ruby gem and `vm-console-client-python` repository are deprecated or archived; use the REST API v3 and generate a client from the console's Swagger file (https://github.com/rapid7/vm-console-client-python).
 
 ## How to Approach Tasks
 
@@ -91,60 +98,38 @@ Active Risk Score is Rapid7's proprietary risk metric that combines multiple dat
 - "Internet-Facing" tag increases priority in dashboards
 - Tags used to scope compliance reports and remediation projects
 
-### SQL-Like Asset Query
+### SQL Query Export (Reporting Data Model)
 
-InsightVM provides a powerful SQL-like query language for asset and vulnerability search.
+InsightVM runs read-only PostgreSQL queries against a dimensional reporting model through the SQL Query Export report. Tables are `dim_*` (assets, vulnerabilities, tags, sites) and `fact_*` (findings, ages, rollups). For interactive asset search use the console's filtered asset search instead.
 
-**Query interface:** Reports > Asset/Vulnerability Query
+Schema and examples: https://docs.rapid7.com/insightvm/understanding-the-reporting-data-model-facts/ , https://docs.rapid7.com/insightvm/understanding-the-reporting-data-model-dimensions , https://github.com/rapid7/insightvm-sql-queries
 
-**Asset query examples:**
 ```sql
--- Find Windows servers missing critical patches
-SELECT * FROM assets a
-WHERE a.os_name LIKE '%Windows Server%'
-AND a.id IN (SELECT asset_id FROM asset_vulnerabilities 
-             WHERE cvss_score >= 9.0)
+-- Riskiest assets
+SELECT da.host_name, da.ip_address, fa.riskscore, fa.vulnerabilities,
+       fa.malware_kits, fa.exploits
+FROM fact_asset fa
+JOIN dim_asset da ON da.asset_id = fa.asset_id
+ORDER BY fa.riskscore DESC
+LIMIT 10
 
--- Assets not scanned in 30 days
-SELECT * FROM assets 
-WHERE last_scan_date < now() - interval '30 days'
+-- Critical findings older than 30 days
+SELECT da.host_name, da.ip_address, dv.title, fava.age_in_days
+FROM fact_asset_vulnerability_age fava
+JOIN dim_asset da USING (asset_id)
+JOIN dim_vulnerability dv USING (vulnerability_id)
+WHERE dv.severity = 'Critical' AND fava.age_in_days > 30
+ORDER BY fava.age_in_days DESC
 
--- Internet-facing assets with high-severity vulns
-SELECT * FROM assets a
-JOIN asset_tags at ON a.id = at.asset_id
-JOIN tags t ON at.tag_id = t.id
-WHERE t.name = 'Internet-Facing'
-AND a.id IN (SELECT asset_id FROM asset_vulnerabilities 
-             WHERE cvss_score >= 7.0)
-```
-
-**Vulnerability query examples:**
-```sql
--- High EPSS vulnerabilities on production assets
-SELECT v.title, v.cvss_score, v.epss_probability, a.ip_address, a.host_name
-FROM vulnerabilities v
-JOIN asset_vulnerabilities av ON v.id = av.vulnerability_id
-JOIN assets a ON av.asset_id = a.id
-JOIN asset_tags at ON a.id = at.asset_id
-JOIN tags t ON at.tag_id = t.id
-WHERE v.epss_probability > 0.1
-AND t.name = 'Production'
-ORDER BY v.epss_probability DESC
-
--- CISA KEV entries
-SELECT * FROM vulnerabilities
-WHERE is_known_exploited = true
-AND status = 'AFFECTED'
-
--- Overdue critical vulns (open > 7 days)
-SELECT v.title, a.host_name, av.first_found_date, a.risk_score
-FROM vulnerabilities v
-JOIN asset_vulnerabilities av ON v.id = av.vulnerability_id
-JOIN assets a ON av.asset_id = a.id
-WHERE av.status = 'affected'
-AND v.cvss_score >= 9.0
-AND av.first_found_date < now() - interval '7 days'
-ORDER BY v.cvss_score DESC
+-- Findings with Metasploit exploits on tagged assets
+SELECT DISTINCT da.host_name, dv.title
+FROM fact_asset_vulnerability_finding f
+JOIN dim_asset da USING (asset_id)
+JOIN dim_vulnerability dv USING (vulnerability_id)
+JOIN dim_vulnerability_exploit dve USING (vulnerability_id)
+JOIN dim_tag_asset dta ON dta.asset_id = f.asset_id
+JOIN dim_tag dt ON dt.tag_id = dta.tag_id
+WHERE dve.source LIKE '%Metasploit%' AND dt.tag_name = 'Production'
 ```
 
 ## Scanning
@@ -267,21 +252,7 @@ InsightVM ships with pre-built dashboard cards:
 
 ### Custom Dashboard Cards
 
-Build custom cards using the SQL query engine:
-
-```sql
--- Card: Critical vulns on internet-facing assets
-SELECT COUNT(DISTINCT av.vulnerability_id) as vuln_count,
-       COUNT(DISTINCT av.asset_id) as asset_count
-FROM asset_vulnerabilities av
-JOIN assets a ON av.asset_id = a.id
-JOIN asset_tags at ON a.id = at.asset_id
-JOIN tags t ON at.tag_id = t.id
-JOIN vulnerabilities v ON av.vulnerability_id = v.id
-WHERE t.name = 'Internet-Facing'
-AND v.cvss_score >= 9.0
-AND av.status = 'affected'
-```
+Build cards from the dashboard card library and filter them with the dashboard's query filters. Dashboard filtering is not the SQL reporting model; use SQL Query Export when you need joins.
 
 ### Reports
 
@@ -303,17 +274,15 @@ AND av.status = 'affected'
 InsightVM integrates with Rapid7 Metasploit Pro for exploitability validation.
 
 **Integration capabilities:**
-- View which InsightVM findings have Metasploit exploit modules
-- Launch Metasploit campaigns from InsightVM console
-- "Confirmed Risk" -- vulns that have been actively exploited in test (validates scanning findings are real)
-- NeXpose results import into Metasploit Pro for targeted exploitation
+- Vulnerability records list known exploits, including Metasploit modules
+- Metasploit Framework ships a `nexpose` plugin (`load nexpose`, `nexpose_connect`, `nexpose_scan`) that runs scans on a Nexpose/InsightVM console and imports the results (https://github.com/rapid7/metasploit-framework)
+- Metasploit Pro can import scan data for validation of findings
 
 **Penetration testing workflow:**
 1. Run InsightVM scan to identify vulnerabilities
-2. Export targets with Metasploit modules to Metasploit Pro
-3. Launch exploitation campaign against scope
-4. Confirmed exploits elevate asset risk in InsightVM
-5. Report: "These 12 Critical vulns are confirmed exploitable in our environment"
+2. Select targets whose findings have Metasploit modules
+3. Validate in Metasploit within an authorized scope
+4. Report which findings were confirmed exploitable
 
 **Note:** Metasploit integration is for authorized penetration testing. Always ensure proper authorization before exploitation testing.
 
@@ -321,7 +290,7 @@ InsightVM integrates with Rapid7 Metasploit Pro for exploitability validation.
 
 **Base URL:** `https://CONSOLE_HOSTNAME:3780/api/3/`
 
-**Authentication:** HTTP Basic (username:password) or API key
+**Authentication:** HTTP Basic (console username and password)
 
 **Key endpoints:**
 ```
@@ -345,18 +314,18 @@ import requests
 BASE_URL = "https://insightvm.company.com:3780/api/3"
 AUTH = ("apiuser", "password")
 
-# Get critical vulns
+# The endpoint has no severity filter; page through and filter client-side
 response = requests.get(
     f"{BASE_URL}/vulnerabilities",
     auth=AUTH,
-    params={"severity": "critical", "page": 0, "size": 100},
+    params={"page": 0, "size": 100},
     verify=True
 )
-vulns = response.json()["resources"]
+vulns = [v for v in response.json()["resources"] if v["severity"] == "Critical"]
 
 for vuln in vulns:
     print(f"{vuln['id']}: {vuln['title']} "
-          f"CVSS={vuln.get('cvssV3', {}).get('score', 'N/A')}")
+          f"CVSS={vuln.get('cvss', {}).get('v3', {}).get('score', 'N/A')}")
 ```
 
 ## Troubleshooting
@@ -377,7 +346,7 @@ for vuln in vulns:
 - Check agent connectivity to `cloud.insight.rapid7.com` port 443
 - Verify agent service running: `Get-Service ir_agent` (Windows)
 - Review agent log: `C:\Program Files\Rapid7\Insight Agent\components\insight_agent\logs\`
-- Re-register agent if key expired: delete token file and restart service
+- If registration is broken, reinstall the agent with a current token following the Insight Agent documentation
 
 **Issue: Console performance / slow UI**
 - InsightVM console is resource-hungry; recommend 8 vCPU, 32GB+ RAM for large environments
@@ -386,6 +355,7 @@ for vuln in vulns:
 - Scale: use distributed scan engines to reduce load on console
 
 ## Official Vendor Sources
+- Official GitHub org: `github.com/rapid7`
 Cite and fetch only these domains for Rapid7 InsightVM / Nexpose; anything else needs owner vetting.
 - Vendor: Rapid7
 - Domains: `docs.rapid7.com`, `www.rapid7.com`

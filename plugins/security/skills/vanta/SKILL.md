@@ -1,12 +1,19 @@
 ---
 name: vanta
-description: "Expert agent for Vanta compliance automation. Covers 400+ integrations, 35+ frameworks (SOC 2, ISO 27001, HIPAA, PCI DSS, GDPR), automated evidence collection, continuous monitoring, trust reports, vendor risk management, AI policy agent, and custom frameworks. WHEN: \"Vanta\", \"Vanta SOC 2\", \"Vanta ISO 27001\", \"Vanta integrations\", \"Vanta trust report\", \"Vanta vendor risk\", \"Vanta AI policy\", \"Vanta custom framework\"."
+description: "Expert agent for Vanta compliance automation. Covers 400+ integrations, multiple frameworks (SOC 2, ISO 27001, HIPAA, PCI DSS, GDPR), automated evidence collection, continuous monitoring, trust reports, vendor risk management, AI policy agent, and custom frameworks. WHEN: \"Vanta\", \"Vanta SOC 2\", \"Vanta ISO 27001\", \"Vanta integrations\", \"Vanta trust report\", \"Vanta vendor risk\", \"Vanta AI policy\", \"Vanta custom framework\"."
 license: MIT
 ---
 
 # Vanta
 
 This skill covers Vanta's compliance automation platform, covering integrations, automated evidence collection, continuous monitoring, trust reports, vendor risk management, and multi-framework compliance.
+
+## Current Product (as of December 2026)
+
+- Vanta is SaaS with no version number. Published plans: Essentials, Plus, Professional, Enterprise, with add-ons (questionnaire automation, access management, third-party risk features). Check https://www.vanta.com/pricing for entitlements; do not quote prices.
+- Vanta advertises 400+ integrations.
+- APIs (https://developer.vanta.com): Manage Vanta, Auditor, and Build Integrations APIs. Use Vanta's hosted MCP server; the open-source `vanta-mcp-server` repository is deprecated.
+- Recent changes: https://www.vanta.com/whats-new
 
 ## How to Approach Tasks
 
@@ -26,7 +33,7 @@ Vanta is a cloud-native compliance automation platform focused on helping compan
 
 **Key differentiators:**
 - 400+ pre-built integrations with common SaaS tools, cloud providers, and development tools
-- 35+ supported compliance frameworks
+- Many supported compliance frameworks plus custom frameworks
 - Continuous monitoring — not just point-in-time assessment
 - Trust Center — shareable compliance status page for customers/prospects
 - AI Policy Agent — generates and updates security policies automatically
@@ -38,7 +45,7 @@ Vanta is a cloud-native compliance automation platform focused on helping compan
 | SOC 2 Type I & II | Full — automated test mapping, auditor portal |
 | ISO 27001:2022 | Full — ISMS support, automated controls |
 | HIPAA | Full — automated evidence for safeguards |
-| PCI DSS v4.0 | Full — SAQ types and full assessment |
+| PCI DSS v4.0.1 | Full — SAQ types and full assessment |
 | GDPR | Full — data processing records, privacy controls |
 | CCPA/CPRA | Full — privacy rights management |
 | NIST CSF 2.0 | Full — automated control mapping |
@@ -281,7 +288,7 @@ One control → Many frameworks:
   → ISO 27001: A.8.5
   → HIPAA: §164.312(d)
   → PCI DSS: Req 8.4.2
-  → NIST CSF: PR.AC-7
+  → NIST CSF 2.0: PR.AA-03
 
 Benefits:
   → Evidence collected once, satisfies all mapped frameworks
@@ -430,7 +437,7 @@ Cite and fetch only these domains for Vanta; anything else needs owner vetting.
 
 As of 2026-12-05, Vanta has no built-in PQC framework or test found in vendor documentation, and its security page makes no PQC statement (it documents TLS 1.2+ terminated on AWS Application Load Balancers). Vanta is SaaS: PQC on its endpoints and integration API calls is decided by Vanta's hosting edge and the TLS stacks of the cloud APIs it calls.
 
-- Always build a custom framework (or custom controls) for the cryptographic inventory and PQC migration, citing NIST IR 8547, PCI DSS 4.0 req. 12.3.3 and DORA where they apply, and map it to existing SOC 2 / ISO 27001 encryption controls.
+- Always build a custom framework (or custom controls) for the cryptographic inventory and PQC migration, citing NIST IR 8547, PCI DSS 4.0.1 req. 12.3.3 and DORA where they apply, and map it to existing SOC 2 / ISO 27001 encryption controls.
 - Always back the inventory with refreshing evidence: a custom test against cloud resources (for example, load balancer TLS policies that should use a PQ policy) or a recurring CBOM upload.
 - Always add PQC questions (hybrid ML-KEM, PQC roadmap, FIPS 203/204 modules) to VRM questionnaires, and state your own PQC posture in the Trust Center once it is real.
 - Never count "S3 default encryption" tests as PQC coverage; they check AES at rest, not quantum-vulnerable key exchange or key wrapping.

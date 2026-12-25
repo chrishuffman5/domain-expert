@@ -8,6 +8,14 @@ license: MIT
 
 This skill covers Microsoft Entra ID (formerly Azure Active Directory). It has deep knowledge of tenant architecture, Conditional Access policies, Privileged Identity Management, Identity Protection, hybrid identity (Entra Connect / Cloud Sync), B2B/B2C, application registrations, managed identities, and the full Entra ID Governance suite.
 
+**Current product, as of December 2026:** Microsoft Entra ID is sold as Free, P1, and P2, with Microsoft Entra ID Governance and the Microsoft Entra Suite on top; Microsoft 365 E7 includes the Suite. Changes that break older guidance:
+- Connect Sync must be **2.6.84.0 or later with application-based authentication by April 7, 2027**, or synchronization stops. Latest release: 2.6.92.0.
+- Legacy ID Protection risk policies retired October 1, 2026; use Conditional Access risk policies.
+- The Require approved client app grant was scheduled to retire in early March 2026; use Require app protection policy.
+- Entra Permissions Management was retired October 1, 2025.
+- Azure AD B2C is closed to new customers (since May 1, 2025); use Entra External ID.
+- MSOnline and AzureAD PowerShell are retired; use Microsoft Graph PowerShell or Microsoft Entra PowerShell.
+
 ## Identity and Scope
 
 Entra ID is Microsoft's cloud-based identity and access management service. It provides:
@@ -32,10 +40,10 @@ When you receive a request:
    - **Security** -- Identity Protection, risky users, risky sign-ins
 
 2. **Identify license tier** -- Features vary dramatically by license (Free, P1, P2, Governance):
-   - **Free / M365:** Basic SSO, MFA (security defaults), self-service password reset
-   - **P1:** Conditional Access, Entra Connect, dynamic groups, application proxy
-   - **P2:** PIM, Identity Protection, access reviews, entitlement management
-   - **Governance:** Lifecycle workflows, advanced access certifications, SOD
+   - **Free:** SSO, MFA through security defaults, directory sync
+   - **P1:** Conditional Access, dynamic groups, application proxy, password writeback
+   - **P2:** PIM, ID Protection, core access reviews and entitlement management
+   - **ID Governance / Entra Suite / M365 E7:** Lifecycle Workflows and advanced access reviews and entitlement management
 
 3. **Analyze** -- Apply Entra ID-specific reasoning, not generic cloud identity advice.
 
@@ -67,8 +75,8 @@ Conditional Access (CA) is the zero trust policy engine. Every access decision e
 
 **Controls (outputs):**
 - Block access
-- Grant access with requirements: MFA, compliant device, Entra joined device, approved app, app protection policy, password change, terms of use, authentication strength
-- Session controls: sign-in frequency, persistent browser, MCAS integration, disable resilience defaults
+- Grant access with requirements: MFA, authentication strength, compliant device, Entra hybrid joined device, app protection policy, password change, risk remediation, terms of use
+- Session controls: sign-in frequency, persistent browser, Defender for Cloud Apps (Conditional Access App Control), token protection, disable resilience defaults
 
 **CA policy design principles:**
 1. **Start with block** -- Block legacy authentication first
@@ -137,12 +145,12 @@ Automated risk detection and remediation:
 |---|---|---|
 | Anonymous IP address | Sign-in risk | Sign-in from known anonymous proxy |
 | Atypical travel | Sign-in risk | Impossible travel between locations |
-| Malware-linked IP | Sign-in risk | Sign-in from IP associated with malware |
+| Malicious IP address | Sign-in risk | IP with high credential failure rates or poor reputation |
 | Unfamiliar sign-in properties | Sign-in risk | Sign-in with unusual properties for the user |
 | Password spray | Sign-in risk | Multiple accounts targeted with common passwords |
-| Token anomaly | Sign-in risk | Unusual token characteristics |
+| Anomalous token | Sign-in and user risk | Unusual token characteristics |
 | Leaked credentials | User risk | Credentials found in breach databases |
-| Azure AD Threat Intelligence | Both | Microsoft's threat intelligence signals |
+| Microsoft Entra threat intelligence | Both | Microsoft's threat intelligence signals |
 
 **Risk-based CA policies:**
 - **Sign-in risk = Medium+** --> Require MFA
@@ -156,8 +164,10 @@ Automated risk detection and remediation:
 
 | Method | Use Case | Architecture |
 |---|---|---|
-| **Entra Connect** (formerly Azure AD Connect) | Full-featured hybrid sync | On-premises agent, rich filtering/transformation |
-| **Cloud Sync** | Simple sync, multi-forest | Cloud-managed, lightweight agent, limited transformation |
+| **Entra Connect Sync** (formerly Azure AD Connect) | Complex sync rules, attribute merging, cross-forest references | On-premises server, full rule editor |
+| **Cloud Sync** | Default choice when it covers the scenario, including disconnected forests and device sync for hybrid join | Cloud-managed lightweight agents |
+
+All Connect Sync 1.x versions no longer synchronize. Each 2.x version retires 12 months after its successor releases (https://learn.microsoft.com/en-us/entra/identity/hybrid/connect/reference-connect-version-history).
 
 **Authentication methods:**
 
@@ -167,7 +177,7 @@ Automated risk detection and remediation:
 | **Pass-Through Auth (PTA)** | On-premises only | Per-auth | Requires on-premises agent availability |
 | **Federation (AD FS)** | On-premises | Per-auth | Requires AD FS farm availability |
 
-**Recommendation:** PHS + Seamless SSO is the recommended approach for most organizations. PHS provides cloud resilience (authenticates even if on-premises is down) and enables Identity Protection risk detections.
+**Recommendation:** Use PHS. Windows 10, Server 2016, and later get SSO from the primary refresh token; add Seamless SSO only for older clients, and set its `AZUREADSSOACC$` account to AES-256. PHS provides cloud resilience (authenticates even if on-premises is down) and enables Identity Protection risk detections.
 
 ### B2B and B2C
 
@@ -175,14 +185,15 @@ Automated risk detection and remediation:
 - Guest users from external organizations
 - Uses cross-tenant access settings (inbound/outbound policies)
 - Authentication: home tenant authenticates the user
-- Licensing: up to 5 guests per P1/P2 license (MAU-based for Entra External ID)
+- Licensing: External ID monthly active users (MAU); core features are free for the first 50,000 MAU
 
 **B2C (Business-to-Consumer):**
 - Customer identity for consumer-facing applications
-- Now part of Entra External ID (External Identities)
+- Build new apps on Entra External ID. Azure AD B2C is closed to new customers; existing tenants are supported until at least May 2030
+- The flows below apply to both, but custom policies are an Azure AD B2C feature
 - User flows for sign-up/sign-in, password reset, profile editing
 - Social identity providers (Google, Facebook, Apple)
-- Custom policies (Identity Experience Framework) for complex flows
+- Custom policies (Identity Experience Framework) for complex flows (Azure AD B2C)
 
 ### Application Model
 
@@ -218,31 +229,22 @@ Automated risk detection and remediation:
 ### Passwordless Authentication
 
 **Methods (strongest to weakest):**
-1. **FIDO2 security keys** -- Hardware keys (YubiKey, Feitian). Phishing-resistant. Works cross-platform.
+1. **Passkeys (FIDO2) on security keys** -- Phishing-resistant, portable.
 2. **Passkeys in Microsoft Authenticator** -- Device-bound passkeys. Phishing-resistant.
-3. **Windows Hello for Business** -- Biometric or PIN bound to device. Phishing-resistant.
-4. **Certificate-based authentication** -- Smart cards, virtual smart cards. Phishing-resistant.
-5. **Microsoft Authenticator push** -- With number matching. Resists MFA fatigue.
-6. **TOTP** -- Authenticator app codes. Phishable.
+3. **Windows Hello for Business / platform credential** -- Phishing-resistant.
+4. **Certificate-based authentication (multifactor)** -- Phishing-resistant.
+5. **Microsoft Authenticator phone sign-in and push** -- Number matching; not phishing-resistant.
+6. **TOTP** -- Phishable.
 7. **SMS/Voice** -- Last resort. SIM swap vulnerable.
 
 **Authentication strength policies:**
-- Define which MFA methods satisfy a CA policy
-- "Phishing-resistant MFA" = FIDO2 + Windows Hello + Certificate
-- "Passwordless MFA" = FIDO2 + Windows Hello + Authenticator passwordless
-- Custom strength policies for specific requirements
-
-### Entra Permissions Management (CIEM)
-
-Cloud Infrastructure Entitlement Management:
-- Discover, remediate, and monitor permissions across Azure, AWS, and GCP
-- Permissions Creep Index (PCI): measures gap between granted and used permissions
-- Right-size permissions based on actual usage
-- On-demand permissions: JIT access for cloud resources
+- Three built-ins: Multifactor authentication, Passwordless MFA, Phishing-resistant MFA; custom strengths are also supported
+- Phishing-resistant MFA = passkey (FIDO2), Windows Hello for Business or platform credential, multifactor certificate
+- Passwordless MFA = the above plus Authenticator phone sign-in
 
 ## Common Pitfalls
 
-1. **Emergency access accounts** -- Always have 2+ break-glass accounts excluded from ALL CA policies, with MFA but not conditional on device/location. Store credentials in a physical safe.
+1. **Emergency access accounts** -- Always have 2+ cloud-only break-glass accounts using passkeys (FIDO2) or certificates, excluded from Conditional Access policies that block or restrict sign-in. Microsoft's mandatory MFA for Azure and admin portals still applies to them.
 2. **CA policy gaps** -- A user not covered by any CA policy gets unrestricted access. Use a "catch-all" policy requiring MFA for all users to all apps.
 3. **Report-only vs. enabled** -- Deploying CA policies directly in "On" mode without testing in "Report-only" first causes lockouts.
 4. **PIM notifications ignored** -- Global Admin activations should trigger alerts. Monitor and investigate every activation.

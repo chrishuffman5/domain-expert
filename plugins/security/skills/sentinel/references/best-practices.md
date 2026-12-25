@@ -177,8 +177,8 @@ SigninLogs
 
 ### Configuration
 
-1. **Enable UEBA** -- Settings > Entity behavior > Enable UEBA
-2. **Select data sources** -- Azure AD sign-in logs, Windows Security events, Azure Activity logs
+1. **Enable UEBA** -- Sentinel settings in the Defender portal > Entity behavior analytics
+2. **Select data sources** -- Microsoft Entra ID sign-in logs, Windows Security events, Azure Activity logs
 3. **Sync period** -- Initial sync takes 24-48 hours to build baselines
 4. **Entity identifiers** -- Configure how Sentinel identifies entities across data sources
 
@@ -212,7 +212,7 @@ Usage
 ```
 
 ```kql
-// Identify candidates for basic logs tier
+// Identify candidates for the data lake tier
 Usage
 | where TimeGenerated > ago(30d)
 | where IsBillable == true
@@ -229,19 +229,9 @@ Usage
 
 ### Commitment Tier Selection
 
-| Tier | Daily Commitment | Discount vs. Pay-As-You-Go |
-|---|---|---|
-| Pay-As-You-Go | None | Baseline |
-| 100 GB/day | 100 GB | ~50% |
-| 200 GB/day | 200 GB | ~52% |
-| 300 GB/day | 300 GB | ~53% |
-| 400 GB/day | 400 GB | ~54% |
-| 500 GB/day | 500 GB | ~55% |
-| 1,000 GB/day | 1,000 GB | ~58% |
-| 2,000 GB/day | 2,000 GB | ~60% |
-| 5,000 GB/day | 5,000 GB | ~63% |
+Published commitment tiers start at 100 GB/day (as of December 2026); take tier sizes and prices from the Sentinel pricing page.
 
-**Selection rule:** Choose the tier closest to your consistent daily ingestion without overage. Overage is billed at pay-as-you-go rates.
+**Selection rule:** Choose the tier closest to your consistent daily ingestion. Usage above it bills at the tier's effective per-GB rate. You can raise a tier at any time and lower it only every 31 days.
 
 ### Data Collection Rule Optimization
 
@@ -270,7 +260,7 @@ source
 
 | Category | Examples | Priority |
 |---|---|---|
-| **Identity** | Azure AD, Entra ID Protection | Critical -- enable first |
+| **Identity** | Microsoft Entra ID, Entra ID Protection | Critical -- enable first |
 | **Endpoint** | Microsoft Defender for Endpoint, Sysmon | Critical |
 | **Network** | Palo Alto, Fortinet, Cisco | High |
 | **Cloud** | AWS, GCP, Azure Activity | High |

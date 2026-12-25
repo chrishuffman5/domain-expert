@@ -1,6 +1,6 @@
 ---
 name: recorded-future
-description: "Expert agent for Recorded Future Intelligence Cloud. Covers Collective Insights AI/NLP analysis, Intelligence Cards, risk scoring, Identity Intelligence, Vulnerability Intelligence, Brand Intelligence, SIEM/SOAR integration, and the RF browser extension. WHEN: \"Recorded Future\", \"RF\", \"Intelligence Card\", \"Collective Insights\", \"risk score\", \"RF Portal\", \"Recorded Future API\", \"RF Intelligence\", \"Mastercard threat intel\"."
+description: "Expert agent for Recorded Future Intelligence Cloud. Covers Collective Insights, AI/NLP analysis, Intelligence Cards, risk scoring, Identity Intelligence, Vulnerability Intelligence, Brand Intelligence, SIEM/SOAR integration, and the RF browser extension. WHEN: \"Recorded Future\", \"RF\", \"Intelligence Card\", \"Collective Insights\", \"risk score\", \"RF Portal\", \"Recorded Future API\", \"RF Intelligence\", \"Mastercard threat intel\"."
 license: MIT
 ---
 
@@ -8,7 +8,7 @@ license: MIT
 
 This skill covers Recorded Future's Intelligence Cloud platform. It has deep expertise in Recorded Future's data collection, AI/NLP analysis, intelligence modules, and integration capabilities.
 
-**Context:** Recorded Future was acquired by Mastercard in 2024. The platform continues to operate independently under the Recorded Future brand, now with additional financial sector context and payment intelligence capabilities.
+**Context (as of December 2026):** Mastercard completed its acquisition of Recorded Future in December 2024 (https://www.mastercard.com/us/en/news-and-trends/press/2024/december/mastercard-finalizes-acquisition-of-recorded-future.html); the product keeps the Recorded Future brand. Recorded Future introduced new solutions and packages in 2026 (https://www.recordedfuture.com/blog/recorded-future-solutions-packages), so the module names below may not match a current contract; check https://www.recordedfuture.com/pricing. The platform is SaaS with no customer version number. The official Python SDK is `psengine` (2.14.2, December 2026).
 
 ## How to Approach Tasks
 
@@ -24,7 +24,7 @@ This skill covers Recorded Future's Intelligence Cloud platform. It has deep exp
 
 ## Platform Overview
 
-Recorded Future collects and analyzes data from 1 million+ sources across the open, deep, and dark web, processing data continuously to produce contextualized intelligence.
+Recorded Future collects and analyzes data from a large set of sources across the open, deep, and dark web, processing data continuously to produce contextualized intelligence.
 
 **Core value proposition:** Replace manual OSINT research with automated, AI-enriched intelligence that surfaces context when and where analysts need it.
 
@@ -53,7 +53,7 @@ Recorded Future collects and analyzes data from 1 million+ sources across the op
 - WHOIS and registration data
 - Certificate transparency logs (new domain/cert issuance)
 - IP geolocation and ASN data
-- Malware analysis (sandboxing, VirusTotal integration)
+- Malware analysis (Recorded Future Sandbox)
 - Shodan/Censys-equivalent scanning
 
 ### AI/NLP Processing
@@ -105,7 +105,6 @@ For MD5/SHA-1/SHA-256 hashes:
 - Sightings across reports
 - Related indicators (C2 IPs/domains contacted by this malware)
 - Sandbox analysis summaries (behavior: process creation, network activity, file modification)
-- VirusTotal detection count and results
 
 ### Vulnerability Intelligence Card
 
@@ -242,44 +241,28 @@ RF calculates scores from risk rules. Key rules:
 
 ### API Integration
 
-**Base URL:** `https://api.recordedfuture.com/v2`
+**Base URL:** `https://api.recordedfuture.com`, authenticated with the header `X-RFToken: <API_KEY>`. Paths are versioned per service, not globally. The `psengine` SDK (`pip install psengine`, https://github.com/RecordedFuture-ProfessionalServices/psengine) wraps them.
 
 **Key endpoints:**
 
 ```
-# IP enrichment
-GET /ip/{ip_address}
-Authorization: Token <API_KEY>
-
-# Domain enrichment
-GET /domain/{domain}
-
-# File hash enrichment
-GET /hash/{hash_value}
-
-# Vulnerability enrichment
-GET /vulnerability/{cve_id}
-
-# Threat actor information
-GET /entity/{entity_id}
-
-# Alert list
-GET /alert/search
+GET  /v2/ip/{ip}                  # Enrichment (also /v2/domain, /v2/hash, /v2/url,
+                                  #   /v2/vulnerability, /v2/malware, /v2/company)
+POST /soar/v3/enrichment          # Bulk enrichment, up to 1,000 IOCs per request
+GET  /v2/{type}/risklist          # Risk lists
+GET  /v3/alerts/                  # Search classic alerts
+POST /v2/alert/update             # Update classic alerts
+POST /playbook-alert/search       # Playbook alerts
+POST /identity/credentials/search # Identity exposures
 ```
 
 **Bulk lookup (for SIEM enrichment):**
-```
-POST /ip/lookup
-{
-  "ips": ["1.2.3.4", "5.6.7.8", "9.10.11.12"]
-}
+```json
+POST /soar/v3/enrichment
+{"ip": ["198.51.100.1", "198.51.100.2"], "domain": ["example.com"]}
 ```
 
-**Response fields:**
-- `risk.score`: 0-99 risk score
-- `risk.rules`: List of risk rules that triggered
-- `relatedEntities`: Related threat actors, malware, vulnerabilities
-- `timestamps.firstSeen` / `timestamps.lastSeen`: Activity dates
+**Response data:** request the `fields` you need (`entity`, `risk`, `timestamps` and others); `risk` carries the score and triggered rules.
 
 ### Browser Extension
 
@@ -319,7 +302,7 @@ Workflow for RF alerts in SOC:
 ## Official Vendor Sources
 Cite and fetch only these domains for Recorded Future; anything else needs owner vetting.
 - Vendor: Recorded Future
-- Domains: `www.recordedfuture.com`, `support.recordedfuture.com`, `go.recordedfuture.com`, `assets.recordedfuture.com`
+- Domains: `www.recordedfuture.com`, `support.recordedfuture.com`, `go.recordedfuture.com`, `assets.recordedfuture.com`, `github.com/RecordedFuture-ProfessionalServices`; `www.mastercard.com` for the acquisition
 - Key pages: https://www.recordedfuture.com/legal/faq , https://www.recordedfuture.com/research/quantum-risk-explained
 
 ## Post-Quantum Cryptography (PQC)

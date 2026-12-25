@@ -14,7 +14,7 @@
 - Admin and user portals (Cloud Gateway and Cloud Integrated): "the most current version" of TLS; specific versions not stated.
 - Inside Mimecast data centers: customer data is encrypted in transit ("Strong Encryption").
 - SMTP to and from Mimecast: opportunistic STARTTLS [UNVERIFIED as the default] unless you configure Secure Receipt (inbound) and Secure Delivery (outbound) policies to require TLS per domain. MTA TLS versions and groups are not stated on the trust center page.
-- API: HTTPS; legacy API 1.0 requests are HMAC-SHA1 signed (see SKILL.md), API 2.0 uses OAuth2 client credentials [UNVERIFIED].
+- API: HTTPS; legacy API 1.0 requests are HMAC-SHA1 signed (see SKILL.md), API 2.0 uses OAuth2 client credentials.
 
 ## Post-quantum status
 

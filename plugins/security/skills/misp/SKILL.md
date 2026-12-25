@@ -8,6 +8,14 @@ license: MIT
 
 This skill covers MISP (Malware Information Sharing Platform). It has deep expertise in MISP's data model, configuration, automation via PyMISP, and deployment for both internal intelligence management and community sharing.
 
+## Current Versions (as of December 2026)
+
+- **MISP 3.0.2** (tagged 24 December 2026) is current; 3.0.0 was tagged 10 December 2026 and `3.0` is the default branch used by the installers. The 2.5 branch still gets releases (2.5.57, 23 December 2026). Source: https://github.com/MISP/MISP/tags
+- **PyMISP 3.0.0** matches MISP 3.0 and requires Python 3.11+. Source: https://github.com/MISP/PyMISP
+- **3.0 requirements:** PHP 8.3+, MariaDB 10.11+ (used by the installers), MySQL 8.4+ or PostgreSQL 16+, Redis, and Supervisor-managed background workers. Source: https://circl.lu/doc/misp/requirements/
+- **Upgrading 2.5 to 3.0 is an offline database migration**, not a plain `git pull`. Always read `docs/UPGRADE.md` first, back up, check free disk (about 3.5x the `attributes` table), run `Console/cake Admin runUpgrade` as the web server user, restart PHP, then let recorrelation finish. Source: https://github.com/MISP/MISP/blob/3.0/docs/UPGRADE.md
+- **3.0 adds** Pivot Explorer, Value Intelligence, MispQL read-only queries and event templates.
+
 ## How to Approach Tasks
 
 1. **Classify the request type:**
@@ -31,7 +39,7 @@ MISP is an open-source threat intelligence platform licensed under AGPL. Origina
 **Key strengths:**
 - Community-driven: Large ecosystem of feeds, galaxies, and modules maintained by the security community
 - Flexible sharing: Granular control over who sees what
-- Open standards: Native STIX 2.1 and TAXII 2.1 support
+- Open standards: STIX import/export (via misp-stix) and pushing STIX 2.1 to TAXII 2.1 servers
 - Extensibility: Python ecosystem via PyMISP and misp-modules
 
 ## MISP Data Model
@@ -166,7 +174,7 @@ When a new attribute is added:
 
 **Correlation types:**
 - Direct: Same exact value (same IP in two events)
-- Fuzzy: Similar patterns (overlapping CIDR ranges -- disabled by default; high false positive risk)
+- Advanced: CIDR containment (ip-src/ip-dst) and ssdeep fuzzy matching. Both need `MISP.enable_advanced_correlations`, which is off by default
 
 ### Using Correlations
 
@@ -177,15 +185,16 @@ Shows all events connected to this event via shared indicators; pivot across cam
 **Correlation via API:**
 ```python
 # Get all events correlated with a specific attribute value
-results = misp.search(value="198.51.100.42", type_attribute="ip-dst", include_correlations=True)
+results = misp.search(controller="attributes", value="198.51.100.42",
+                      type_attribute="ip-dst", include_correlations=True)
 ```
 
 ### Performance Tuning
 
 Correlation is computationally expensive at scale. Tuning options:
 - **Warninglists**: Suppress correlation for benign values (see Warninglists section)
-- **Correlation threshold**: Skip correlation for attributes below a confidence threshold
-- **Exclude types**: Disable correlation for certain attribute types that produce high noise (e.g., `text`, `comment`)
+- **Correlation limit** (`MISP.correlation_limit`): stop correlating values that already exceed this many correlations
+- **Correlation exclusions** and the per-event / per-attribute disable-correlation flag for known noisy values. Types such as `comment`, `port`, `integer` never correlate
 
 ## Sharing and Distribution
 
@@ -212,7 +221,7 @@ Sharing groups define a specific list of MISP instances or organizations that ca
 - Name and description
 - Add organizations (by MISP UUID or manual search)
 - Add MISP instances (synchronization endpoints)
-- Set roaming (can members re-share with their own sharing groups?)
+- Roaming mode: passes the event to any connected instance whose sync connection belongs to an organisation in the group. Prefer listing instances explicitly
 
 **Use case:** Multi-sector ISAC participation
 - Create sharing group "FS-ISAC Financial Sector"
@@ -230,9 +239,9 @@ MISP can synchronize events between instances (federated model).
 - **Full mirror**: Push + pull (bidirectional sync)
 
 **Sync filters:**
-- Tag whitelist/blacklist: Sync only events with specific tags
-- Event filter: Sync only events above a certain threat level
-- Org filter: Sync events from specific organizations only
+- Tag allow/block lists: sync only (or never) events carrying specific tags
+- Organisation allow/block lists
+- Pull only: extra URL parameters (`timestamp`, `publish_timestamp`)
 
 **Configuration:**
 `Administration > Servers > Add Server`
@@ -248,34 +257,30 @@ Feeds allow MISP to import intelligence from external sources automatically.
 
 `Sync Actions > Feeds > Add Feed`
 
-**Feed types:**
-- **MISP feed**: Remote MISP instance export (JSON format)
-- **CSV feed**: Simple CSV with attribute values
-- **FreeTaxii feed**: TAXII 2.1 source
-- **OTX feed**: AlienVault OTX (built-in connector)
+**Feed source formats** (there is no built-in TAXII or OTX feed type):
+- **MISP feed**: MISP-format export (manifest plus per-event JSON)
+- **CSV**: simple CSV parsed by column
+- **Freetext**: any text list, indicators auto-extracted
 
-**Recommended free feeds:**
+**Free feeds shipped in the default feed metadata** (check each provider's terms before use):
 
-| Feed Name | URL | Content |
+| Feed Name | URL | Format |
 |---|---|---|
-| CIRCL OSINT Feed | https://www.circl.lu/doc/misp/feed-osint/ | OSINT IOCs from CIRCL |
-| Botvrij.eu | https://www.botvrij.eu/data/feed-osint/ | OSINT malware IOCs |
-| Abuse.ch MalwareBazaar | Via MISP connector | Malware hashes |
-| Abuse.ch URLhaus | Via MISP connector | Malware distribution URLs |
-| Abuse.ch ThreatFox | Via MISP connector | IOCs from ThreatFox community |
-| ESET MISP feed | Via MISP connector | ESET threat research |
+| CIRCL OSINT Feed | https://www.circl.lu/doc/misp/feed-osint | MISP |
+| Botvrij.eu | https://www.botvrij.eu/data/feed-osint | MISP |
+| abuse.ch MalwareBazaar | enable from the built-in default feed list | MISP |
+| abuse.ch URLhaus | enable from the built-in default feed list | MISP |
+| abuse.ch ThreatFox | enable from the built-in default feed list | MISP |
 
 **Feed caching:**
-Enable feed caching so MISP checks new attributes against all feeds locally (fast lookups without external API calls).
+Enable feed caching so MISP checks values against feeds locally (fast lookups without external API calls).
 
 `Sync Actions > Feeds > Cache all feeds`
-Schedule daily recaching via cron.
+Schedule daily recaching via cron (`cake Server cacheFeed <user_id> all`).
 
 ### Checking Attributes Against Feeds
 
-With caching enabled, MISP shows feed hits on attribute view:
-- Blue feed icon next to an attribute = this value was seen in a configured feed
-- Click to see which feeds contain this value and with what context
+With caching enabled, MISP shows which cached feeds contain an attribute's value.
 
 ## Warninglists
 
@@ -289,7 +294,7 @@ Warninglists tell MISP: "This value is on a known-good list; don't flag it as su
 
 ### Built-in Warninglists
 
-- Alexa Top 1 Million domains
+- Popular-domain lists (Tranco, Cisco Umbrella, Cloudflare). Do not rely on the old Alexa list; Alexa ranking is discontinued
 - RFC 1918 private IP ranges
 - RFC 5735 special-purpose IPv4 addresses
 - Common public DNS resolvers (8.8.8.8, 1.1.1.1, etc.)
@@ -302,9 +307,9 @@ Warninglists tell MISP: "This value is on a known-good list; don't flag it as su
 
 ### Effect
 
-- Attributes on warninglists display a warning triangle icon
-- `to_ids` is automatically set to false for warnlisted values
-- Correlation is suppressed (prevents spurious correlations from common infrastructure)
+- Matching attributes are flagged so analysts can review them
+- Exports and searches can drop them with `enforceWarninglist`
+- A warninglist hit alone does not change `to_ids` or stop correlation. Always set `to_ids` yourself and use correlation exclusions for noisy values
 
 ## PyMISP (Python Library)
 
@@ -349,39 +354,31 @@ Covers CRUD endpoints for events and attributes, advanced `restSearch` endpoints
 
 ### Exporting as STIX 2.1
 
-**Single event:**
-`Events > [Event] > Download > STIX 2.1 JSON`
+**Single event:** download as STIX 2 from the event view.
 
 **Via API:**
 ```
-GET /events/restSearch/stix2?type=ip-dst&to_ids=1&last=7d
+POST /events/restSearch
+{"returnFormat": "stix2", "type": "ip-dst", "to_ids": 1, "last": "7d"}
 ```
 
-**Via MISP TAXII server** (misp-stix module required):
-MISP can expose a TAXII 2.1 server to allow external consumers to pull STIX bundles.
+**TAXII:** MISP is a TAXII 2.1 *client* that pushes STIX 2.1 to an external server (`Sync Actions` > TAXII Servers, site admin). It does not serve collections itself; run a server such as MISP/OpenTAXII if consumers must pull. Needs the Python packages `misp-stix` and `taxii2-client`. Event filters select whole events, so always push from dedicated events containing only approved data. Source: https://circl.lu/doc/misp/taxii/
 
 ### Importing STIX
 
-**From TAXII:**
-`Sync Actions > Feeds > Add Feed > TAXII` 
-Enter TAXII server URL and credentials.
+**Manual:** import a STIX 1 or STIX 2 file from the event import menu.
 
-**Manual STIX import:**
-`Events > Import Events > STIX 2.x`
-Upload a STIX JSON bundle; MISP creates events from the STIX objects.
+**Via API** (the path version matters; without it MISP expects STIX 1 XML):
+```
+POST /events/upload_stix/2     # STIX 2.x JSON bundle
+POST /events/upload_stix       # STIX 1.x XML
+```
 
-**Via API:**
-```
-POST /events/upload_stix
-Content: STIX JSON bundle
-```
+To pull from a TAXII 2.1 server, use the `taxii21` import module from misp-modules.
 
 ### MISP ↔ OpenCTI Integration
 
-MISP and OpenCTI integrate bidirectionally:
-- OpenCTI can consume MISP events via MISP connector
-- MISP can receive intelligence from OpenCTI via TAXII
-- Organizations use MISP for sharing and OpenCTI for analysis/graph visualization
+Use OpenCTI's MISP connectors to exchange data (see the OpenCTI documentation). Organizations often use MISP for sharing and OpenCTI for analysis and graph visualization.
 
 ## misp-modules (Enrichment)
 
@@ -389,7 +386,7 @@ misp-modules is a separate service providing enrichment, import, and export modu
 
 ### Architecture
 
-- Separate Python service (`python3 -m misp_modules`)
+- Separate Python service (`misp-modules`, default 127.0.0.1:6666)
 - MISP calls misp-modules via REST
 - Each module: Takes an attribute value as input, returns enriched data
 
@@ -403,14 +400,14 @@ misp-modules is a separate service providing enrichment, import, and export modu
 - `urlscan`: URLScan.io submission and result
 - `hashlookup`: CIRCL Hashlookup for known file hashes (returns if hash is known good/malicious)
 - `greynoise`: GreyNoise IP classification
-- `emailheader`: Parse email headers into attributes
-- `cve_advanced`: CVE details from NVD
+- `cve_advanced`: CVE details from CIRCL's vulnerability API
 - `yara_syntax_validator`: Validate YARA rules
 
 **Import modules:**
-- `pdf_enrich`: Extract IOCs from PDF reports
+- `email_import`: Parse email messages into attributes and objects
 - `csvimport`: Flexible CSV import with field mapping
 - `goamlimport`: GoAML financial intelligence format
+- `taxii21`: Import from a TAXII 2.1 server
 
 **Using enrichment:**
 1. On any attribute: Click `Enrich Attribute`
@@ -420,19 +417,18 @@ misp-modules is a separate service providing enrichment, import, and export modu
 ### Installation
 
 ```bash
-git clone https://github.com/MISP/misp-modules.git
-cd misp-modules
-pip install -e ".[all]"
-python3 -m misp_modules -l 0.0.0.0 -s
+python3 -m venv .venv && . .venv/bin/activate
+pip install "misp-modules[all]"   # or [minimal]; [all] needs extra system packages
+misp-modules -l 127.0.0.1
 ```
 
-Configure in MISP: `Administration > Server Settings > MISP > Plugin` → set misp-modules URL
+Keep it bound to localhost unless the network path is protected. Configure in MISP: `Administration > Server Settings > Plugin` > Enrichment services URL and port. Source: https://misp.github.io/misp-modules/install/
 
 ## Official Vendor Sources
 Cite and fetch only these domains for MISP; anything else needs owner vetting.
 - Vendor: MISP Project (co-maintained by CIRCL)
 - Domains: `misp-project.org`, `github.com/MISP`, `circl.lu`
-- Key pages: https://www.misp-project.org/, https://github.com/MISP/MISP/wiki/Frequently-Asked-Questions, https://www.circl.lu/doc/misp/feed-osint/
+- Key pages: https://www.misp-project.org/, https://github.com/MISP/MISP/wiki/Frequently-Asked-Questions, https://www.circl.lu/doc/misp/feed-osint/, https://circl.lu/doc/misp/ (MISP 3.0 book), https://github.com/MISP/MISP/blob/3.0/docs/UPGRADE.md
 
 ## Post-Quantum Cryptography (PQC)
 

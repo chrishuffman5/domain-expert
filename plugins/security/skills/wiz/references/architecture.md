@@ -4,7 +4,7 @@
 
 Wiz is a SaaS CNAPP platform that connects to customer cloud environments via read-only API connectors. All scanning infrastructure runs in Wiz's own cloud tenancy — customers never deploy scanning infrastructure into their environments (except the optional Wiz Defend runtime sensor).
 
-**Google Acquisition (2025):** Wiz was acquired by Google for $32B. Wiz continues to operate as an independent multi-cloud product and is not limited to GCP.
+**Ownership:** Google completed the acquisition of Wiz on March 11, 2026. Wiz keeps its brand and stays multicloud.
 
 ## Agentless Scanning Architecture
 
@@ -95,7 +95,7 @@ The Security Graph is a property graph stored in a distributed graph database. N
 
 ### Graph Query Language (WQL)
 
-Wiz uses WQL (Wiz Query Language) for custom rules and Explorer queries. WQL is a declarative graph traversal language:
+Custom rules and Explorer queries traverse the Security Graph. The snippets below are pseudocode illustrating the logic, not product syntax:
 
 **Basic structure:**
 ```
@@ -242,9 +242,9 @@ A detection becomes much more critical if the affected workload has a path to se
 
 | Cloud | Coverage | Notes |
 |---|---|---|
-| AWS | Comprehensive | Deepest coverage; 400+ checks |
-| Microsoft Azure | Comprehensive | 350+ checks; Azure AD/Entra ID identity analysis |
-| Google Cloud | Comprehensive | 300+ checks; org-level connector supported |
+| AWS | Comprehensive | |
+| Microsoft Azure | Comprehensive | Entra ID identity analysis |
+| Google Cloud | Comprehensive | Org-level connector supported |
 | Oracle Cloud (OCI) | Good | Core compute, storage, IAM |
 | Alibaba Cloud | Good | Core resources |
 | GitHub/GitLab | Via Wiz Code | Source code, secrets, IaC |
@@ -328,6 +328,7 @@ Common API use cases:
 Used for CI/CD integration:
 
 ```bash
+# Illustrative syntax; confirm subcommands with `wizcli --help` for your CLI version
 # Scan a container image
 wizcli docker scan --image myapp:latest --policy my-policy
 
@@ -368,4 +369,4 @@ Customer Environments                    Wiz SaaS (Google Cloud)
 - Wiz offers US and EU data residency
 - Snapshots are scanned in the same region as the source (no cross-region data transfer for raw data)
 - Metadata (findings, graph data) resides in Wiz's SaaS region
-- GDPR and FedRAMP considerations: Wiz has FedRAMP Moderate authorization
+- GDPR and FedRAMP considerations: Wiz offers Wiz for Gov; confirm the current authorization level in the FedRAMP Marketplace or with Wiz

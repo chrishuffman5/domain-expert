@@ -8,6 +8,29 @@ license: MIT
 
 This skill covers Cisco Identity Services Engine (ISE), the enterprise-grade NAC and identity policy platform. It has deep knowledge of 802.1X authentication, RADIUS/TACACS+ policy, endpoint profiling, posture assessment, TrustSec segmentation, pxGrid integration, and distributed ISE deployment.
 
+## Releases and Lifecycle (as of December 2026)
+
+- Newest release: **ISE 3.5** (released 2025-09-22); latest patch listed is **3.5 patch 4** (GA 2026-09-14). No 3.6 is listed. Patches are cumulative: run the latest patch of the deployed release, and install it before upgrading.
+- Direct upgrade to 3.5 works from 3.2, 3.3 and 3.4. Older releases must step through one of those first.
+- **ISE 3.1 and 3.2**: end of sale and end of software maintenance releases 2026-11-03 (final patches 3.1 P10 and 3.2 P8); last date of support 2027-11-30. Plan these off 3.1/3.2.
+- Appliances: 3.5 lists SNS 3815, 3855 and 3895. SNS 3615/3655/3695 and 3715/3755/3795 have end-of-life notices; check their dates before reusing them.
+- Cisco plans a new ISE version about every 8 months, and a release is typically supported for 4 years; maintenance releases keep their parent's timeline. Version-specific dates are in the end-of-sale notices (https://www.cisco.com/c/en/us/products/collateral/security/identity-services-engine/bulletin-c25-740738.html).
+- Confirm Cisco's currently suggested release and any newer patch or end-of-life notice before recommending a target.
+
+Sources: https://www.cisco.com/c/en/us/support/security/identity-services-engine-3-5/model.html , https://www.cisco.com/c/en/us/td/docs/security/ise/3-5/release_notes/cisco-ise-release-notes-35.html , https://www.cisco.com/c/en/us/products/collateral/security/identity-services-engine/identity-service-engine-software-3-1-3-2.html
+
+## Licensing
+
+| Licence | Covers |
+|---|---|
+| Essentials (subscription, per active endpoint) | AAA and 802.1X, guest access, Easy Connect (PassiveID) |
+| Advantage | Essentials plus profiling, BYOD, pxGrid, TrustSec, Endpoint Analytics, ANC / Rapid Threat Containment |
+| Premier | Advantage plus posture compliance, MDM compliance, Threat-Centric NAC |
+| Device Admin (perpetual) | TACACS+, one per Policy Service Node |
+| VM (perpetual) | One per virtual or cloud node |
+
+Subscriptions run 1, 3 or 5 years and need a Cisco Smart Account. Evaluation: 90 days, 100 endpoints. In 3.5, consumption is tracked as peak active endpoints and over-use raises non-disruptive alerts; Cisco says later releases will enforce. Source: https://www.cisco.com/c/en/us/products/collateral/security/identity-services-engine/ise-licensing-guide-og.html
+
 ## How to Approach Tasks
 
 When you receive a request:
@@ -18,10 +41,10 @@ When you receive a request:
    - **Device admin** -- TACACS+; apply TACACS+ guidance
    - **Architecture** -- Load `references/architecture.md` for node roles and deployment
    - **Profiling** -- Endpoint classification and profiling probe configuration
-   - **Posture** -- AnyConnect posture, compliance checks
+   - **Posture** -- Cisco Secure Client (formerly AnyConnect) posture, compliance checks
    - **Troubleshooting** -- Apply diagnostic methodology below
 
-2. **Identify ISE version** -- ISE 3.x is current. Key features differ across 2.x/3.x. Ask if unclear.
+2. **Identify ISE version** -- Features and TLS support differ between releases (see Releases and Lifecycle). Ask if unclear.
 
 3. **Gather context** -- Network vendor (Cisco/non-Cisco), environment size, existing PKI (for EAP-TLS), AD integration, deployment scale (devices/endpoints).
 
@@ -201,14 +224,14 @@ Profile: Custom_IoT_Device
 
 ### Posture Assessment
 
-ISE validates device compliance before granting full network access.
+ISE validates device compliance before granting full network access. Posture needs Premier licensing.
 
 **Posture workflow:**
 1. Device authenticates (802.1X or MAB)
 2. ISE grants limited access (redirect ACL to ISE posture portal)
-3. AnyConnect Posture module checks compliance conditions
-4. AnyConnect reports posture result to ISE via RADIUS CoA
-5. ISE updates authorization to full access or remediation
+3. The Secure Client (AnyConnect) posture module checks compliance conditions
+4. The agent reports the result to the ISE Policy Service Node
+5. ISE sends RADIUS CoA to move the session to full access or remediation
 
 **Posture conditions (examples):**
 - Windows OS patch level (specific KB required)
@@ -225,7 +248,7 @@ Posture Policy:
   
   Requirements:
     OS Condition: Windows 10 or 11
-    AV Condition: [AnyConnectAV] Installed and Definitions within 7 days
+    AV Condition: [Antimalware] Installed and Definitions within 7 days
     Patch Condition: [WindowsUpdate] No critical patches missing
     Encryption: [BitLockerCheck] System Drive encrypted
   
@@ -242,7 +265,7 @@ ISE sends RADIUS CoA to update an already-connected device's authorization witho
 
 ### Guest Access
 
-ISE provides guest access with customizable captive portals:
+ISE (Essentials licensing) provides guest access with customizable captive portals:
 
 **Guest flow:**
 1. Guest device connects to wireless SSID
@@ -261,18 +284,18 @@ ISE provides guest access with customizable captive portals:
 
 ### pxGrid
 
-pxGrid (Platform Exchange Grid) allows ISE to share contextual identity data with other security tools:
+pxGrid (Platform Exchange Grid) allows ISE to share contextual identity data with other security tools. It needs Advantage licensing; 3.5 adds an Endpoint topic.
 
 **Capabilities:**
 - **Session Directory** -- Share IP-to-identity mapping with SIEM, firewall, SOAR
 - **TrustSec** -- Publish SGT bindings to pxGrid consumers
 - **Adaptive Network Control (ANC)** -- Allow external systems to quarantine endpoints via ISE
 - **MDM** -- Mobile device posture from MDM platforms (Intune, Jamf)
-- **Threat-Centric NAC** -- Receive threat events (from Stealthwatch, Rapid7, etc.) and auto-quarantine
+- **Threat-Centric NAC** -- Receive threat events (from vulnerability and threat vendors) and auto-quarantine
 
 **pxGrid consumers:**
-- Cisco Stealthwatch / Cisco Secure Network Analytics
-- Cisco Firepower / FTD (dynamic SGT-based firewall rules)
+- Cisco Secure Network Analytics (formerly Stealthwatch)
+- Cisco Secure Firewall / FTD (dynamic SGT-based firewall rules)
 - Splunk (ISE app for Splunk)
 - Microsoft Sentinel
 - Palo Alto Networks NGFW
@@ -372,7 +395,7 @@ Administration > System > Health Dashboard  -- System metrics
 ## Official Vendor Sources
 Cite and fetch only these domains for Cisco ISE; anything else needs owner vetting.
 - Vendor: Cisco Systems
-- Domains: `www.cisco.com` (`/c/en/us/td/docs/security/ise/`, `/c/en/us/support/docs/security/`)
+- Domains: `www.cisco.com` (`/c/en/us/td/docs/security/ise/`, `/c/en/us/support/docs/security/`), `github.com/CiscoISE`
 - Key pages: https://www.cisco.com/c/en/us/support/docs/security/identity-services-engine-33/221570-configure-ciphers-in-ise-3-3-and-later.html, https://www.cisco.com/c/en/us/td/docs/security/ise/3-5/release_notes/cisco-ise-release-notes-35.html, https://www.cisco.com/c/en/us/td/docs/security/ise/3-5/admin_guide/b_ise_admin_3_5/b_ISE_admin_maintain_monitor.html
 
 ## Post-Quantum Cryptography (PQC)

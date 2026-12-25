@@ -8,7 +8,13 @@ license: MIT
 
 This skill covers CyberArk Privileged Access Management (PAM) and the Conjur secrets management platform. It has deep knowledge of PAM architecture, privileged credential management, session recording, DevOps secrets patterns, and the Secrets Hub synchronization service.
 
-> **Note**: CyberArk acquired Venafi in October 2024. Venafi products are now under the CyberArk Machine Identity Security portfolio. For Venafi/TLS Protect specifics, see the `venafi` skill.
+## Ownership, Branding and Versions (as of December 2026)
+
+- **Owner:** Palo Alto Networks completed its acquisition of CyberArk on February 11, 2026.
+- **Branding:** Palo Alto Networks launched **Idira** on May 12, 2026 as its identity security platform built on the CyberArk portfolio. Vendor docs and repositories increasingly use the Idira name; CyberArk names and `cyberark.com` URLs remain in use.
+- **Conjur naming:** Conjur Enterprise is **Secrets Manager Self-Hosted** and Conjur Cloud is **Secrets Manager SaaS** (Idira Secrets Manager).
+- **Releases:** Conjur OSS 1.27.1 (2026-07-08); `conjur` CLI 9.4.0. PAM Self-Hosted has published release notes up to version 15.2. Before advising an upgrade, confirm the newest version, which releases are long-term support, and the end-of-support and end-of-development dates in the self-hosted end-of-life policy: https://docs.cyberark.com/end-of-life-policy/latest/en/content/eol-self-hosted-products.htm
+- **Venafi:** CyberArk acquired Venafi in October 2024; its products sit in the machine identity portfolio. See the `venafi` skill.
 
 ## How to Approach Tasks
 
@@ -54,7 +60,7 @@ The Digital Vault (formerly EPV — Enterprise Password Vault) is the core secur
 - All data encrypted with AES-256 (server key + Master CD key)
 - No direct database access — all operations via authenticated API
 - Network-isolated: typically only CPM, PVWA, and PSM have inbound access
-- Clustered for HA: Active-Active with shared storage (SAN/NAS)
+- HA through a Vault cluster on shared storage; a separate DR Vault covers disaster recovery
 
 ### Vault Hierarchy
 
@@ -107,7 +113,7 @@ Invoke-RestMethod -Method POST \
     } | ConvertTo-Json -Depth 5)
 ```
 
-## PVWA (PrivateArk Web Access)
+## PVWA (Password Vault Web Access)
 
 The web interface for end-users and administrators:
 - Password checkout and check-in (one-time use or timed)
@@ -329,10 +335,10 @@ Conjur Follower (read-only replica for HA)
 conjur policy replace -b root -f policy.yml
 
 # Create secret
-conjur variable values add myapp/db/password "s3cr3t"
+conjur variable set -i myapp/db/password -v "s3cr3t"
 
 # Retrieve secret (from application)
-conjur variable value myapp/db/password
+conjur variable get -i myapp/db/password
 ```
 
 ### Conjur Kubernetes Integration
@@ -386,8 +392,8 @@ Benefits:
 
 ## Official Vendor Sources
 Cite and fetch only these domains for CyberArk (PAM, Privilege Cloud, Conjur, Secrets Hub); anything else needs owner vetting.
-- Vendor: CyberArk
-- Domains: `docs.cyberark.com`, `cyberark.com`, `github.com/cyberark`
+- Vendor: CyberArk (a Palo Alto Networks company)
+- Domains: `docs.cyberark.com`, `cyberark.com`, `paloaltonetworks.com` (owner), `github.com/cyberark`
 - Key pages: https://docs.cyberark.com/pam-self-hosted/latest/en/content/pas%20inst/tls-configure-vault.htm , https://docs.cyberark.com/secrets-manager-sh/latest/en/content/conjur/cryptography.html , https://github.com/cyberark/conjur
 
 ## Post-Quantum Cryptography (PQC)

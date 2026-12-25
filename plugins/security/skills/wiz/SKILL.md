@@ -8,7 +8,7 @@ license: MIT
 
 This skill covers the Wiz cloud security platform — the CNAPP that pioneered agentless scanning and Security Graph-based risk correlation. It has deep knowledge of the Wiz architecture, capabilities, configuration, and operational patterns across CSPM, CWPP, CIEM, DSPM, CDR, shift-left (Wiz Code), and AI-SPM.
 
-Wiz was acquired by Google for $32B in 2025, making it part of Google Cloud — though it remains a standalone multi-cloud product.
+**Current state (as of December 2026):** Google completed its $32B acquisition of Wiz on March 11, 2026. Wiz is part of Google Cloud, keeps its brand, and remains multicloud (AWS, Azure, Google Cloud, Oracle Cloud and others). The main product names are Wiz Cloud, Wiz Code and Wiz Defend. Recent additions include Wiz agents and Workflows; as of the re:Invent 2026 announcements, the Green Agent, Cloud Remediation and Response, and Wiz SaaS Security are generally available, while Cloud Guardrails, the Code-to-Cloud Agent and the Workstation Sensor are in preview. Check availability before recommending a preview feature.
 
 ## How to Approach Tasks
 
@@ -85,12 +85,12 @@ This finds "publicly-reachable VM with exploitable CVE, whose IAM role can acces
 ### Wiz Rule Framework
 
 **Built-in rules (Wiz Policies):**
-- Wiz ships 1,400+ built-in detection rules across CSPM, CWPP, CIEM, DSPM
+- Wiz ships built-in detection rules across CSPM, CWPP, CIEM, DSPM
 - Rules are tagged by framework (CIS, NIST, PCI DSS, HIPAA, etc.)
 - Severity: Critical, High, Medium, Low, Informational
 
-**Custom rules (Wiz Query Language / WQL):**
-Wiz uses a graph query language for custom rules:
+**Custom rules:**
+Custom queries are built over the Security Graph. The block below is pseudocode that shows the logic, not product syntax; use the query builder and Wiz docs (customer login) for exact syntax:
 ```
 FIND VirtualMachine
 WHERE virtualMachineType = "EC2"
@@ -136,11 +136,11 @@ Wiz surfaces this as a **Critical toxic combination** with suggested remediation
 
 Coverage across all major cloud providers:
 
-**AWS:** 400+ checks across all AWS services — IAM, EC2, S3, RDS, EKS, Lambda, CloudTrail, GuardDuty status, KMS, Secrets Manager, VPC, Route53, CloudFront
+**AWS:** IAM, EC2, S3, RDS, EKS, Lambda, CloudTrail, GuardDuty status, KMS, Secrets Manager, VPC, Route53, CloudFront
 
-**Azure:** 350+ checks — RBAC, Azure AD, VM security, AKS, SQL, Key Vault, Storage, Defender for Cloud status, NSG, Activity Log
+**Azure:** RBAC, Microsoft Entra ID, VM security, AKS, SQL, Key Vault, Storage, Defender for Cloud status, NSG, Activity Log
 
-**GCP:** 300+ checks — Cloud IAM, GKE, Compute Engine, Cloud Storage, Cloud SQL, KMS, Logging, VPC, Cloud Functions
+**GCP:** Cloud IAM, GKE, Compute Engine, Cloud Storage, Cloud SQL, KMS, Logging, VPC, Cloud Functions
 
 **Compliance frameworks:** Wiz maps rules to CIS, NIST 800-53, SOC 2, PCI DSS, HIPAA, ISO 27001, FedRAMP, GDPR, and custom frameworks
 
@@ -155,8 +155,8 @@ Coverage across all major cloud providers:
 - EPSS scores: Wiz shows Exploit Prediction Scoring System scores alongside CVSS
 - "In use" context: Wiz can correlate vulnerabilities with whether the package is actually loaded at runtime (reduces noise)
 
-**Runtime Protection (Wiz Defend):**
-- Optional lightweight sensor deployed in workloads
+**Runtime Protection (Wiz Defend with the Wiz Runtime Sensor):**
+- Wiz Defend is the detection and response product; the optional sensor deployed in workloads feeds it runtime signals
 - Captures: process execution, file system events, network connections, syscalls
 - Detection: crypto mining, reverse shells, web shell activity, lateral movement, privilege escalation, credential theft
 - Requires sensor installation — contrasts with the rest of Wiz's agentless approach
@@ -201,7 +201,7 @@ Connectors authenticate Wiz to cloud providers:
 - One connector per AWS account, or use AWS Organizations for automated multi-account discovery
 
 **Azure Connector:**
-- Creates an App Registration (service principal) in Azure AD
+- Creates an App Registration (service principal) in Microsoft Entra ID
 - Assigns Reader + additional roles (Security Reader, Key Vault Reader)
 - One connector per subscription, or management group for bulk enrollment
 
@@ -219,7 +219,7 @@ Connectors authenticate Wiz to cloud providers:
 - Wiz Events → generic webhooks to any SOAR platform
 
 **CI/CD:**
-- Wiz CLI (`wizcli`) — scan images, IaC, and code directories locally or in pipelines
+- Wiz CLI (`wizcli`) — scan images, IaC, and code directories locally or in pipelines; subcommands differ between CLI major versions, so confirm with `wizcli --help`
 - GitHub Actions, GitLab CI, Jenkins, CircleCI integrations
 - Admission controller (Wiz Admission Controller for Kubernetes) — block non-compliant images from running
 
@@ -263,12 +263,12 @@ Connectors authenticate Wiz to cloud providers:
 ## Official Vendor Sources
 Cite and fetch only these domains for Wiz; anything else needs owner vetting.
 - Vendor: Wiz
-- Domains: `wiz.io`, `legal.wiz.io`
-- Key pages: https://wiz.io/blog/wiz-for-pqc-readiness, https://www.wiz.io/academy/cloud-security/how-to-evaluate-wiz-faq
+- Domains: `wiz.io`, `legal.wiz.io`, `googlecloudpresscorner.com` (acquisition)
+- Key pages: https://www.googlecloudpresscorner.com/2026-03-11-Google-Completes-Acquisition-of-Wiz, https://www.wiz.io/blog/wiz-at-reinvent-2026, https://wiz.io/blog/wiz-for-pqc-readiness, https://www.wiz.io/academy/cloud-security/how-to-evaluate-wiz-faq
 
 ## Post-Quantum Cryptography (PQC)
 
-As of 2026-12, Wiz for PQC Readiness is GA for all Wiz customers (announced 2026-05-18, also in Wiz for Gov): it inventories TLS/SSH on public endpoints, certificates and SSH keys (algorithm and length), crypto libraries in images and third-party apps, and AWS KMS/load balancer/API gateway configs, and ranks findings in a PQC Readiness Framework (Legacy Resiliency, HNDL Risk, Identity and Signature Resiliency).
+As of December 2026, Wiz for PQC Readiness is GA for all Wiz customers (announced 2026-05-18, also in Wiz for Gov): it inventories TLS/SSH on public endpoints, certificates and SSH keys (algorithm and length), crypto libraries in images and third-party apps, and AWS KMS/load balancer/API gateway configs, and ranks findings in a PQC Readiness Framework (Legacy Resiliency, HNDL Risk, Identity and Signature Resiliency).
 
 - Always work the framework phases in order: legacy weak crypto (short RSA, 3DES/RC4, TLS 1.1, SHA-1) first, then HNDL risk on internet-exposed key exchange, then long-term RSA/ECC signature migration.
 - Always rank PQC findings with Security Graph context (internet exposure plus sensitive data reachable via DSPM); a classical-only endpoint fronting regulated data outranks an internal one.

@@ -14,7 +14,7 @@
 
 - All IAM, STS, IAM Credentials and Cloud Identity APIs are served on `*.googleapis.com` over TLS from Google front ends; Google states these endpoints negotiate hybrid ML-KEM with capable clients (PQC roadmap blog).
 - Token exchange (Workload Identity Federation): the external IdP's token travels to `sts.googleapis.com` over TLS; the IdP's own JWKS/OIDC discovery endpoint TLS is decided by that IdP.
-- IAP / BeyondCorp: client-to-IAP TLS terminates on Google's load balancer; GCP load balancers offer X25519MLKEM768 by default since Oct 2026 (repo-wide verified fact, see the `pki`/`overview` skills). The IAP-to-backend leg uses your backend's TLS.
+- IAP / Chrome Enterprise Premium: client-to-IAP TLS terminates on Google's load balancer; GCP load balancers offer X25519MLKEM768 by default since Oct 2026 (repo-wide verified fact, see the `pki`/`overview` skills). The IAP-to-backend leg uses your backend's TLS.
 - Encryption in transit is documented separately (docs.cloud.google.com/docs/security/encryption-in-transit; not fetched this pass).
 
 ## Post-quantum status

@@ -6,7 +6,20 @@ license: MIT
 
 # Netskope One
 
-This skill covers Netskope's Unified SSE/SASE platform (Netskope One). Netskope is distinguished by its CASB-first heritage (40,000+ SaaS applications in catalog), NewEdge infrastructure with 75+ PoPs and direct SaaS peering, ML-powered DLP, and integrated UEBA.
+This skill covers Netskope's Unified SSE/SASE platform (Netskope One). Netskope is distinguished by its CASB-first heritage (40,000+ SaaS applications in catalog), the NewEdge private cloud network with direct SaaS peering, ML-powered DLP, and integrated UEBA.
+
+**Current state (as of December 2026):** The platform is Netskope One, built on the NewEdge network and the Zero Trust Engine. Recent additions cover AI security (Netskope One GenAI Security, AI Gateway, AI Guardrails, AI Red Teaming, Agentic Broker), Netskope Skylight and AgentSkope. Releases are numbered (14x). Lifecycle dates that affect integrations:
+
+| Item | End of support |
+|---|---|
+| REST API v1 alerts, events, role and updateUrlList endpoints | 2025-05-31 (passed) |
+| Advanced Analytics and Reports API v1 | 2026-06-30 (passed) |
+| Directory Importer legacy ADSync API (v1 token) | 2027-05-31 (needs Directory Importer 216.0.20263.22+) |
+| Classic API Data Protection | 2027-06-01 |
+| CASB-API entity endpoints | 2027-02-01 |
+| Netskope Client on Windows 10 | 2027-10-15 |
+
+Always use REST API v2 and check the EOL announcements page on docs.netskope.com before building on an API.
 
 ## How to Approach Tasks
 
@@ -48,9 +61,9 @@ Netskope One Platform
 ├── Advanced Analytics
 │   ├── Pre-built dashboards
 │   ├── Custom reports
-│   └── AI Analyst (AI-driven investigation)
+│   └── Investigation tooling
 │
-└── NewEdge Network (75+ PoPs globally)
+└── NewEdge Network (global private cloud)
     - Direct SaaS peering (M365, Google Workspace, Salesforce)
     - Private network backbone
     - Co-located with major cloud providers
@@ -58,7 +71,7 @@ Netskope One Platform
 
 ### NewEdge Infrastructure
 
-**75+ PoPs:** Netskope built NewEdge from the ground up as a private network, separate from the public internet. Each PoP is co-located in tier-1 carrier-neutral data centers with direct peering to SaaS providers.
+**Private network:** Netskope built NewEdge from the ground up as a private network, separate from the public internet. Each PoP is co-located in tier-1 carrier-neutral data centers with direct peering to SaaS providers.
 
 **Direct SaaS peering:**
 NewEdge has direct interconnections with:
@@ -70,7 +83,7 @@ NewEdge has direct interconnections with:
 **Benefit:** Traffic from Netskope to Microsoft 365 or Google Workspace travels on NewEdge's private network, not the public internet. Latency is often lower than going directly to M365 from a branch office.
 
 **PoP selection:**
-Netskope Client connects to the nearest PoP via anycast DNS resolution of `gateway.yo.ng` (Netskope's gateway domain). Automatic PoP failover.
+The Netskope Client selects a nearby NewEdge data center and fails over automatically. Take gateway hostnames and IP ranges for firewall allowlists from the current Netskope documentation for your tenant; do not hard-code them.
 
 ## CASB — Core Capability
 
@@ -254,7 +267,7 @@ Publisher: HQ-Publisher-Group
 ```
 Posture Profile: Corporate-Managed
 Requirements:
-  - OS: Windows 10/11 or macOS 12+
+  - OS: Windows 11 or macOS 14+
   - MDM enrolled: Yes (Intune or Jamf)
   - Disk encryption: BitLocker or FileVault enabled
   - AV agent: Running + updated within 24h
@@ -414,35 +427,18 @@ If user risk score > 80:
 
 **Insider Threat:** Top insider risk users, data exfiltration attempts.
 
-### AI Analyst
+### Custom Reports
 
-Netskope AI Analyst provides natural language investigation:
-- "Show me all data exfiltration attempts by engineering team in the last 30 days"
-- "Which users are accessing Salesforce from personal devices?"
-- "What cloud apps are used in the finance department?"
-
-**AI Analyst capabilities:**
-- Natural language → Netskope query language translation
-- Automated correlation of related events
-- Suggested next steps for investigation
-- Report generation for executives
-
-### Custom Reports and Dashboards
-
-Build custom dashboards with:
-- Query Builder: Filter by app, user, activity, date, risk level
-- Visualization: Bar chart, line chart, pie chart, table, geo map
-- Schedule: Daily/weekly report delivery via email
-- Export: CSV, PDF
+Build dashboards filtered by app, user, activity, date and risk level; schedule delivery or export. Confirm the current names of any AI-assisted investigation features before promising them.
 
 **SIEM integration:**
 ```
 # Netskope supports three integration methods:
 
 # 1. Syslog (CEF format) to SIEM
-# 2. REST API polling
+# 2. REST API v2 polling (confirm the event endpoint and type on docs.netskope.com)
 GET https://{tenant}.goskope.com/api/v2/events/data/
-Authorization: Netskope {api_token}
+Netskope-Api-Token: {api_token}
 Query params: type=alert, starttime=1700000000, endtime=1700086400
 
 # 3. Cloud Exchange (Netskope's integration platform)
@@ -453,7 +449,11 @@ Query params: type=alert, starttime=1700000000, endtime=1700086400
 
 ### Deployment
 
-**Supported platforms:** Windows (10/11), macOS (12+), Linux (Ubuntu/CentOS/RHEL), iOS, Android, ChromeOS.
+**Supported platforms (as of December 2026):**
+- Windows 10, 11 and 365; Windows Server 2012 R2 to 2025
+- macOS 14, 15, 26, 27 (26 needs client 131+)
+- Ubuntu 22.04, 24.04, 26.04; Linux Mint 21; RHEL 9.4/9.6/9.8 and 10/10.2; Debian 12, 13
+- iOS 15.1+ (iOS 27 needs client 140+), Android 14 to 17, ChromeOS 120 to 158
 
 **Distribution:** MSI (Windows), PKG/DMG (macOS), APT/RPM (Linux), MDM-deployed (Intune/Jamf/Workspace ONE).
 

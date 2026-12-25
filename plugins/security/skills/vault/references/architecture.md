@@ -80,7 +80,7 @@ vault operator raft autopilot state
 | Consul | Yes (via Consul) | Legacy; operational overhead of Consul cluster |
 | S3 | No | Single-node only; use with auto-unseal |
 | Azure Blob | No | Single-node only |
-| GCS | No | Single-node only; supports HA lock via GCS |
+| GCS | Yes (`ha_enabled`) | GCP deployments |
 | DynamoDB | Yes (via DDB locking) | AWS-native deployments |
 | Etcd | Yes | Kubernetes-native deployments |
 
@@ -90,20 +90,20 @@ vault operator raft autopilot state
 
 ### Performance Replication
 
-Creates one or more read-replica clusters (Performance Secondaries) that handle read requests:
+Creates one or more clusters (performance secondaries) that serve client requests:
 
 ```
 Primary Cluster (read+write)
   ↕ Replication stream (WAL)
-Performance Secondary 1 (read-only, full token passthrough)
-Performance Secondary 2 (read-only, full token passthrough)
+Performance Secondary 1 (serves reads, forwards shared-data writes)
+Performance Secondary 2 (serves reads, forwards shared-data writes)
 ```
 
 Key characteristics:
 - Secondaries can handle reads: auth, secret reads, token lookups
-- Writes must go to primary
-- Tokens created on primary are valid on secondaries (token passthrough)
-- Local auth mounts on secondary: generate tokens valid only on that secondary
+- Writes to replicated data are forwarded to the primary
+- Each secondary issues and manages its own tokens and leases; primary service tokens do not replicate
+- Local mounts keep their data on the cluster that created them (and its DR secondaries)
 - Replication lag: typically < 1 second on low-latency networks
 
 Use cases: geo-distributed applications, read scaling, regional compliance boundaries.
@@ -193,7 +193,7 @@ vault plugin register -sha256=<checksum> secret my-custom-plugin my-custom-plugi
 vault secrets enable -path=custom my-custom-plugin
 
 # Reload a plugin (after binary update)
-vault plugin reload -plugin=my-custom-plugin
+vault plugin reload -type=secret -plugin my-custom-plugin
 ```
 
 **Plugin catalog**: Lists all registered plugins.

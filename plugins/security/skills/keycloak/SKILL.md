@@ -16,9 +16,11 @@ Keycloak is an open-source IAM solution (CNCF project) that provides:
 - User federation (LDAP/AD integration)
 - Fine-grained authorization services (UMA, policy-based)
 - Customizable login pages via themes
-- Organizations for multi-tenancy (GA in 26.0)
+- Organizations for multi-tenancy (supported since 26.0, enabled by default)
 - Admin REST API for programmatic management
 - Self-hosted with full control over infrastructure
+
+**Current release (as of December 2026):** Keycloak **26.8.4** (`git ls-remote` tags of github.com/keycloak/keycloak). 27.0 is in development and not released. Upstream Keycloak fixes land on the current release line, so plan to stay on it; Red Hat build of Keycloak has its own support lifecycle. See `references/versions/26.md` for 26.6 to 26.8 changes.
 
 ## How to Approach Tasks
 
@@ -36,9 +38,11 @@ When you receive a request:
 2. **Identify Keycloak version** -- Significant changes between versions:
    - Pre-17.0: WildFly-based (legacy)
    - 17.0+: Quarkus-based (current)
-   - 22.0+: New admin console (React-based)
-   - 25.0+: Organizations (preview)
-   - 26.0+: Organizations (GA), performance improvements
+   - 19.0+: React-based Admin Console by default (old console removed in 21)
+   - 25.0: Organizations preview; Argon2 default password hashing
+   - 26.0+: Organizations supported
+   - 26.8: stateless multi-cluster and SCIM API supported; `multi-site` deprecated
+   - Java: OpenJDK 17, 21 and 25 supported on 26.8 (container image uses 21)
 
 3. **Analyze** -- Apply Keycloak-specific reasoning. Consider realm isolation, client scopes, protocol mappers, and authentication flows.
 
@@ -73,7 +77,7 @@ Clients are applications that delegate authentication to Keycloak:
 |---|---|---|---|
 | **Public** | OIDC | Authorization Code + PKCE | SPA, mobile app |
 | **Confidential** | OIDC | Authorization Code, Client Credentials | Backend web app, API |
-| **Bearer-only** | OIDC | Token validation only | REST API |
+| **Bearer-only** (deprecated) | OIDC | Token validation only | Legacy REST API clients |
 | **SAML** | SAML 2.0 | SAML SP-initiated/IdP-initiated | Enterprise legacy apps |
 
 **Client scopes:**
@@ -94,7 +98,7 @@ Transform user attributes and role assignments into token claims:
 | Group Membership | Group names | `groups` claim |
 | Audience | Client configuration | `aud` claim |
 | Hardcoded Claim | Static value | Fixed claim value |
-| Script Mapper | JavaScript logic | Dynamic claim value |
+| Script Mapper | JavaScript logic (`scripts` preview feature, deployed as a JAR) | Dynamic claim value |
 
 ### Identity Brokering
 
@@ -155,7 +159,7 @@ Keycloak provides a policy-based authorization framework:
   - User-based policy
   - Group-based policy
   - Time-based policy
-  - JavaScript policy
+  - JavaScript policy (`scripts` preview feature; scripts are deployed to the server, not uploaded in the console)
   - Aggregated policy (combine multiple policies)
 - **Permissions** -- Associate policies with resources/scopes
 
@@ -165,7 +169,7 @@ Keycloak provides a policy-based authorization framework:
 - Permission tickets for requesting access to protected resources
 - Useful for document sharing, file access, collaborative scenarios
 
-### Organizations (GA in 26.0)
+### Organizations (supported since 26.0)
 
 Multi-tenancy within a single realm:
 
@@ -206,7 +210,7 @@ Keycloak's authentication is built from configurable flows:
 ```bash
 # Start Keycloak in production mode
 bin/kc.sh start \
-  --hostname=auth.company.com \
+  --hostname=https://auth.company.com \
   --https-certificate-file=/etc/tls/cert.pem \
   --https-certificate-key-file=/etc/tls/key.pem \
   --db=postgres \
@@ -215,19 +219,20 @@ bin/kc.sh start \
   --db-password=secret
 
 # Build optimized image (pre-configures for startup performance)
-bin/kc.sh build --db=postgres --features=organizations
+bin/kc.sh build --db=postgres
 
 # Docker / Kubernetes
-docker run -e KC_HOSTNAME=auth.company.com \
+docker run -e KC_HOSTNAME=https://auth.company.com \
+           -e KC_BOOTSTRAP_ADMIN_USERNAME=admin -e KC_BOOTSTRAP_ADMIN_PASSWORD=change_me \
            -e KC_DB=postgres \
            -e KC_DB_URL=jdbc:postgresql://db:5432/keycloak \
-           quay.io/keycloak/keycloak:latest start
+           quay.io/keycloak/keycloak:26.8 start
 ```
 
 **Production checklist:**
 - External database (PostgreSQL recommended, MySQL/MariaDB supported)
 - TLS termination (Keycloak or reverse proxy)
-- Hostname configuration (`--hostname`)
+- Hostname configuration (`--hostname`, hostname v2; with a reverse proxy also set `--proxy-headers`)
 - Clustering (Infinispan for sessions, JGroups for discovery)
 - Metrics endpoint enabled (`--metrics-enabled=true`, Prometheus format)
 - Health endpoint enabled (`--health-enabled=true`)
@@ -236,22 +241,21 @@ docker run -e KC_HOSTNAME=auth.company.com \
 
 Keycloak uses Infinispan for distributed caching and JGroups for cluster communication:
 
-- **Session replication** -- User sessions replicated across cluster nodes
-- **Discovery** -- DNS_PING (Kubernetes), JDBC_PING (database), or UDP multicast
-- **Load balancing** -- Sticky sessions recommended (but not required with replicated sessions)
-- **Cross-DC deployment** -- Infinispan external mode for active-passive or active-active multi-DC
+- **Sessions** -- Persisted in the database by default and cached in Infinispan
+- **Discovery** -- `jdbc-ping` (database) is the default stack; `jdbc-ping-udp` is deprecated
+- **Load balancing** -- Sticky sessions no longer bring significant benefit since 26.6
+- **Multi-cluster** -- Use the `stateless` feature (multi-cluster v2, supported in 26.8, no external Infinispan). The `multi-site` feature (v1) is deprecated
 
 ### Admin REST API
 
 Full programmatic management:
 
 ```bash
-# Get admin token
+# Get admin token (service-account client in the master realm with the needed admin roles)
 TOKEN=$(curl -s -X POST "https://auth.company.com/realms/master/protocol/openid-connect/token" \
-  -d "client_id=admin-cli" \
-  -d "username=admin" \
-  -d "password=admin" \
-  -d "grant_type=password" | jq -r '.access_token')
+  -d "client_id=$ADMIN_CLIENT_ID" \
+  -d "client_secret=$ADMIN_CLIENT_SECRET" \
+  -d "grant_type=client_credentials" | jq -r '.access_token')
 
 # Create a user
 curl -X POST "https://auth.company.com/admin/realms/my-realm/users" \
@@ -284,11 +288,11 @@ Cite and fetch only these domains for Keycloak; anything else needs owner vettin
 
 ## Post-Quantum Cryptography (PQC)
 
-As of 2026-12, Keycloak publishes no PQC statement and has no ML-DSA realm key provider. TLS comes from the JDK: hybrid `X25519MLKEM768` is on by default in JDK 27+ and 25.0.5+ (JEP 527), but not in JDK 21 or in 25 before 25.0.5. FIPS mode (Bouncy Castle FIPS) does not get JEP 527.
+As of December 2026, Keycloak 26.8 has no PQC settings and no ML-DSA realm key provider. The unreleased 27.0 adds experimental `tls-hybrid-key-exchange` and `webauthn-ml-dsa` features. TLS comes from the JDK: hybrid `X25519MLKEM768` is on by default in JDK 27+ and 25.0.5+ (JEP 527), but not in JDK 21 or in 25 before 25.0.5. FIPS mode (Bouncy Castle FIPS) does not get JEP 527.
 
 - Always front Keycloak with a PQC-capable proxy (OpenSSL 3.5+ nginx/HAProxy, cloud LB `-PQ-` policies) and use `--proxy-headers`. It is the fastest route to hybrid key exchange.
 - Always check `java -version` in the Keycloak image before claiming PQ TLS, and only move to JDK 27+ or 25.0.5+ (JEP 527) on a Keycloak release that supports it.
 - Never set `jdk.tls.namedGroups` to a classical-only list. It would silently disable hybrid groups on JDK 27+ or 25.0.5+ (JEP 527).
 - Always rotate realm keys with active and passive providers, and make clients use the JWKS `kid`, so a future ML-DSA provider becomes a key rollover.
 
-Read `references/encryption.md` for storage and transport encryption, PQ status, actions and sources. Read `references/pqc-security.md` for the exposure inventory, JVM/proxy configuration, verification commands, and gaps.
+Read `references/versions/26.md` for release changes. Read `references/encryption.md` for storage and transport encryption, PQ status, actions and sources. Read `references/pqc-security.md` for the exposure inventory, JVM/proxy configuration, verification commands, and gaps.

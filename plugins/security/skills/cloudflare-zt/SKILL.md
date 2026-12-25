@@ -1,12 +1,18 @@
 ---
 name: cloudflare-zt
-description: "Expert agent for Cloudflare Zero Trust. Covers Access (ZTNA), Gateway (SWG/DNS), Browser Isolation, CASB, DLP, Email Security (Area 1), Magic WAN, and Cloudflare's 300+ city anycast network. WHEN: \"Cloudflare Zero Trust\", \"Cloudflare Access\", \"Cloudflare Gateway\", \"Cloudflare ZTNA\", \"Cloudflare CASB\", \"Cloudflare Browser Isolation\", \"Cloudflare Workers\", \"Cloudflare Email Security\", \"Area 1\"."
+description: "Expert agent for Cloudflare Zero Trust (Cloudflare One). Covers Access (ZTNA), Gateway (SWG/DNS), Browser Isolation, CASB, DLP, Email Security (formerly Area 1), Cloudflare WAN (formerly Magic WAN), the Cloudflare One Client (formerly WARP), and Cloudflare's anycast network. WHEN: \"Cloudflare Zero Trust\", \"Cloudflare Access\", \"Cloudflare Gateway\", \"Cloudflare ZTNA\", \"Cloudflare CASB\", \"Cloudflare Browser Isolation\", \"Cloudflare Workers\", \"Cloudflare Email Security\", \"Area 1\"."
 license: MIT
 ---
 
 # Cloudflare Zero Trust
 
-This skill covers Cloudflare Zero Trust, covering Cloudflare's SSE platform — Access (ZTNA), Gateway (SWG + DNS + network firewall), Browser Isolation, CASB, DLP, Email Security (Area 1), and Magic WAN (SD-WAN). Cloudflare operates the largest anycast network in the world, spanning 300+ cities.
+This skill covers Cloudflare One, Cloudflare's SASE platform (Zero Trust): Access (ZTNA), Gateway (SWG + DNS + network filtering), Browser Isolation, CASB, DLP, Email Security and Cloudflare WAN.
+
+**Product state (as of December 2026):**
+- SaaS; no server version to pick. Cloudflare One Client (formerly WARP) stable desktop releases are 2026.9.x (Windows 2026.9.4083.0, macOS/Linux 2026.9.3927.0); long-term support releases also exist. `cloudflared` is 2026.12.2.
+- Renames (February 2026): Magic WAN is now Cloudflare WAN, Magic WAN Connector is Cloudflare One Appliance, Magic Firewall is Cloudflare Network Firewall, Magic Network Monitoring is Network Flow.
+- Zero Trust and the main Cloudflare dashboard share one navigation (October 2026).
+- Terraform provider v5 (5.30.0) uses `cloudflare_zero_trust_*` resource names.
 
 ## How to Approach Tasks
 
@@ -17,11 +23,11 @@ When you receive a request:
    - **Gateway (SWG/DNS/Firewall)** — Web filtering, DNS-layer security, network firewall policies
    - **Browser Isolation** — RBI configuration, clientless access, isolation policies
    - **CASB** — API-based SaaS scanning, DLP, posture checks
-   - **Email Security (Area 1)** — Cloud email security, phishing prevention
-   - **Magic WAN** — SD-WAN, network on-ramp to Cloudflare
-   - **WARP client** — Device agent, tunnel configuration, posture integration
+   - **Email Security** — Cloud email security, phishing prevention
+   - **Cloudflare WAN** — Network on-ramp (IPsec, GRE, interconnect, Cloudflare One Appliance)
+   - **Cloudflare One Client** — Device agent, tunnel configuration, posture integration
 
-2. **Identify the tier** — Cloudflare Zero Trust has a free tier (up to 50 users) through Enterprise. Feature availability varies significantly.
+2. **Identify the tier** — Plans are Zero Trust Free, Pay-as-you-go and Enterprise. Feature availability varies significantly.
 
 3. **Apply Cloudflare networking context** — Cloudflare's anycast network and Workers platform are unique strengths. Consider how Workers can extend security logic.
 
@@ -31,7 +37,7 @@ When you receive a request:
 
 ### Network Foundation
 
-**Anycast network:** Cloudflare operates in 300+ cities. Unlike hub-and-spoke PoP models, Cloudflare's anycast routing means every city advertises the same IP addresses. User traffic routes to the physically closest Cloudflare data center automatically via BGP.
+**Anycast network:** Cloudflare operates in hundreds of cities. Unlike hub-and-spoke PoP models, Cloudflare's anycast routing means every city advertises the same IP addresses. User traffic routes to the physically closest Cloudflare data center automatically via BGP.
 
 **Benefit for Zero Trust:** Any user anywhere in the world connects to their nearest Cloudflare data center with minimal latency. ZTNA, SWG, and all security functions run at every PoP.
 
@@ -43,11 +49,11 @@ Cloudflare Zero Trust (SSE)
 ├── Remote Browser Isolation (RBI)
 ├── CASB (API-based)
 ├── DLP
-└── Email Security (Area 1)
+└── Email Security
 
 Cloudflare Network Services (WAN)
-├── Magic WAN (SD-WAN / IPsec on-ramp)
-├── Magic Firewall (network-level firewall)
+├── Cloudflare WAN (IPsec / GRE on-ramps)
+├── Cloudflare Network Firewall
 ├── Magic Transit (DDoS protection + routing)
 └── Cloudflare Tunnel (cloudflared, secure outbound connector)
 ```
@@ -71,7 +77,7 @@ User → Cloudflare Access → IdP auth → SAML assertion to SaaS app
 ```
 
 **SSH / RDP / arbitrary TCP:**
-Browser-based or WARP-tunneled access to SSH/RDP/TCP applications.
+Browser-rendered (SSH, VNC, RDP) or Cloudflare One Client access; Access for Infrastructure covers SSH targets with command logging.
 
 ### Cloudflare Tunnel (cloudflared)
 
@@ -125,8 +131,8 @@ Access Policy:
   Rule: Allow HR Team
   Decision: Allow
   Include: User Group = "HR" (from IdP group membership)
-  Require: Device posture = "compliant" (via WARP posture)
-  Require: Country = "United States" OR Country = "United Kingdom"
+  Require: Device posture check passes
+  Require: Rule group "Approved countries" (list countries in the group; Require entries are ANDed)
   
   Rule: Block Everyone Else
   Decision: Block
@@ -139,52 +145,23 @@ Access Policy:
 - **Bypass:** Skip authentication (for specific IP ranges, health check paths)
 - **Service Auth:** Allow machine-to-machine service tokens
 
-**Supported identity providers:**
-- Microsoft Entra ID (Azure AD)
-- Okta
-- Google Workspace
-- GitHub (for developer tools)
-- SAML 2.0 (any SAML-compatible IdP)
-- OIDC (any OpenID Connect provider)
-- One-time PIN (email OTP — for users without corporate IdP)
-- LinkedIn, GitHub (for external partners without corporate IdP)
+**Supported identity providers:** Microsoft Entra ID, Okta, Google and Google Workspace, GitHub, LinkedIn, OneLogin, PingOne, PingFederate, generic SAML 2.0 and OIDC, One-time PIN (email OTP for users without a corporate IdP), and others.
 
-### SSH Access via Browser
+### Browser-Rendered SSH, VNC and RDP
 
-Cloudflare Access provides browser-based SSH access without requiring the SSH client or any software installation.
+Access renders SSH, VNC and RDP sessions in the browser with no client software.
 
-**Configuration:**
-```yaml
-# cloudflared config for SSH
-ingress:
-  - hostname: ssh.example.com
-    service: ssh://localhost:22
-    originRequest:
-      httpHostHeader: ""
-```
+**Configuration:** publish the server through Cloudflare Tunnel as a self-hosted public application, then under **Zero Trust > Access controls > Applications** turn on **Allow access through browser-based RDP, SSH, or VNC sessions**.
 
-**Access policy:** Configure `ssh.example.com` in Access Applications as "SSH" type.
+**Limits:** public hostnames only (no private IPs or hostnames); the SSH username must match the user's email prefix; the session is not ended when the Access session expires.
 
-**User experience:** User goes to `https://ssh.example.com`, authenticates via IdP, gets a browser-based terminal.
-
-**Audit logging:** All SSH sessions (keystrokes optionally) are logged in Access logs.
+**Audit logging:** for SSH command logs use Access for Infrastructure and export with Logpush.
 
 ### Device Posture Integration
 
-**WARP-based posture checks:**
-When users have the Cloudflare WARP client installed, Access can require device posture:
-- **Serial number list:** Allow access only from specific devices (approved device list)
-- **OS version:** Minimum macOS/Windows version
-- **File check:** Verify a specific file exists (agent presence check)
-- **Process running:** Verify CrowdStrike, Carbon Black, or other EDR is running
-- **Disk encryption:** BitLocker/FileVault enabled
-- **Domain joined:** Windows machine is domain joined
+**Client-based posture checks** (Cloudflare One Client): OS version, disk encryption, firewall, antivirus, domain joined, file check, application (process) check, client certificate, device serial number lists, Carbon Black, SentinelOne, Tanium, and Require Gateway / Require WARP.
 
-**Third-party posture integrations:**
-- CrowdStrike (via CrowdStrike Zero Trust Assessment score)
-- Tanium (device health score)
-- Microsoft Intune (device compliance status)
-- Jamf (macOS/iOS compliance)
+**Service-to-service integrations:** CrowdStrike, Microsoft (Intune), SentinelOne, Tanium, Uptycs, Kolide, Workspace ONE, and a custom service provider API.
 
 ## Cloudflare Gateway (SWG + DNS + Network Firewall)
 
@@ -193,11 +170,11 @@ When users have the Cloudflare WARP client installed, Access can require device 
 DNS filtering is the lightest-weight layer — blocks malicious domains at DNS resolution.
 
 **DNS filtering policy:**
-1. User's device uses Cloudflare's DNS resolver (1.1.1.1 or custom DoH/DoT endpoint)
+1. User's device uses the organization's Gateway resolver (Cloudflare One Client or a DNS location endpoint)
 2. DNS query arrives at Cloudflare
 3. Domain checked against categories and custom block/allow lists
 4. Safe: Return DNS answer
-5. Blocked: Return NX (NXDOMAIN) or block page IP
+5. Blocked: return `0.0.0.0` / `::`, or the block page if enabled
 
 **Configuration:**
 - Block categories: Malware, Phishing, Botnet C2, Adult, etc.
@@ -206,8 +183,8 @@ DNS filtering is the lightest-weight layer — blocks malicious domains at DNS r
 - DNS over HTTPS (DoH): Configure endpoint for specific application enforcement
 - DNS over TLS (DoT): Port 853 for strict DoT
 
-**WARP DNS routing:**
-WARP client routes all DNS queries through Cloudflare Gateway by default. This ensures DNS filtering applies even when the user is on untrusted networks.
+**Client DNS routing:**
+The Cloudflare One Client sends DNS queries to Gateway in its default mode. This ensures DNS filtering applies even when the user is on untrusted networks.
 
 ### HTTP Filtering (SWG)
 
@@ -220,17 +197,17 @@ Full HTTP inspection including SSL decryption.
 - **Antivirus:** Scan downloads for malware
 - **DLP:** Inspect uploads for sensitive data
 
-**SSL inspection setup:**
-1. Generate or upload SSL certificate in Zero Trust dashboard
-2. Export certificate and deploy to managed devices via MDM
-3. Configure Gateway to inspect HTTPS traffic
+**TLS decryption setup:**
+1. Generate a Cloudflare certificate or upload your own root CA
+2. Deploy it to managed devices (MDM, or the client's certificate installation)
+3. Turn on TLS decryption in Gateway
 
-**Bypass rules for SSL inspection:**
+**Bypass rules for TLS decryption:**
 Create Do Not Inspect policies for financial, medical, and certificate-pinning destinations.
 
 ### Network Firewall Policies
 
-Layer 4/7 firewall rules controlling TCP/UDP traffic from WARP-connected devices.
+Network policies control TCP/UDP traffic from connected devices and networks.
 
 **Rule structure:**
 ```
@@ -252,8 +229,8 @@ Description: Allow SSH from sysadmins to internal servers
 
 ### How Cloudflare RBI Works
 
-**Pixel streaming approach:**
-Cloudflare runs a Chrome browser instance in an isolated Cloudflare data center. The browser renders the web page; only rendered pixels are streamed back to the user. No web code runs on the user's device.
+**Network Vector Rendering (NVR):**
+Cloudflare runs the browser remotely and sends lightweight draw instructions to the user's browser rather than a video stream of the page. No page code runs on the user's device. Browser Isolation is an add-on. Check the documented known limitations before isolating complex web apps.
 
 **Isolation policies:**
 ```
@@ -272,12 +249,12 @@ Action: Allow (no isolation)
 ```
 
 **Clientless isolation:**
-For users without WARP client, Browser Isolation can be accessed via a special Cloudflare URL prefix:
+Without the client, users open a prefixed URL (authentication and permissions are managed under Browser isolation settings):
 ```
-https://1dot1dot1dot1.cloudflare-gateway.com/browser/https://target-site.com
+https://<your-team-name>.cloudflareaccess.com/browser/https://target-site.com
 ```
 
-This allows BYOD/contractor access to risky sites without installing software.
+This allows BYOD/contractor access without installing software.
 
 **Controls in isolated session:**
 - Disable clipboard copy/paste
@@ -291,8 +268,8 @@ This allows BYOD/contractor access to risky sites without installing software.
 
 Combine Access and Browser Isolation for agentless ZTNA:
 1. Configure a self-hosted application in Access
-2. Set rendering as "Browser Isolation" in the Access application settings
-3. Users authenticate via browser (no WARP client)
+2. Require isolation in the application's Access policy (`isolation_required`)
+3. Users authenticate via browser (no client)
 4. Access to the internal application is rendered in Cloudflare's isolated browser
 5. No application traffic reaches user's device; no application client needed
 
@@ -300,15 +277,7 @@ Combine Access and Browser Isolation for agentless ZTNA:
 
 ### Supported Integrations
 
-Cloudflare CASB connects to SaaS APIs:
-- Microsoft 365 (SharePoint, OneDrive, Exchange, Teams)
-- Google Workspace (Drive, Gmail, Calendar)
-- GitHub
-- Salesforce
-- Slack
-- Jira/Confluence (Atlassian)
-- Dropbox
-- Box
+Cloudflare CASB connects to SaaS and cloud APIs, including Microsoft 365, Google Workspace, GitHub, Bitbucket, Salesforce, ServiceNow, Slack, Jira, Confluence, Box, Dropbox, Zoom, AWS S3, Google Cloud Storage, OpenAI and Anthropic. Findings appear under **Cloud & SaaS findings**.
 
 ### Findings Types
 
@@ -326,7 +295,9 @@ Cloudflare CASB connects to SaaS APIs:
 - Overly permissive service accounts
 - Unmonitored admin accounts
 
-### DLP in CASB
+### DLP
+
+DLP profiles apply both to CASB findings and inline in Gateway.
 
 **Inline DLP (Gateway):**
 DLP policies applied to HTTP traffic flowing through Gateway (uploads to cloud storage, SaaS apps).
@@ -345,47 +316,31 @@ DLP Policy: Block CC Upload
 
 **Custom DLP profiles:** Define custom regex patterns for organization-specific sensitive data.
 
-## Email Security (Area 1)
+## Email Security (formerly Area 1)
 
-Cloudflare acquired Area 1 Security in 2022, integrating it into the Zero Trust platform.
+Cloudflare Email Security analyzes inbound mail for phishing, malware, business email compromise, vendor email fraud and spam. The legacy Area 1 documentation is kept separately for older tenants.
 
-### Architecture
+### Deployment modes
+- **Post-delivery, API:** Microsoft Graph or Google Workspace integration; threats are removed after delivery.
+- **Post-delivery, BCC / journaling:** a copy of mail is analyzed; no MX change.
+- **Pre-delivery, MX/inline:** MX records point to Cloudflare; all providers support it.
 
-Area 1 is a cloud-based email security service using predictive threat intelligence.
+Choose MX/inline when mail must be stopped before the inbox; choose API or BCC/journaling to avoid changing mail flow.
 
-**Deployment modes:**
-- **MX record (inline):** MX record points to Area 1 — SEG-style deployment
-- **BCC/journaling:** Email copy sent to Area 1 for analysis — no MX change, detection only
-- **API (M365/Google):** Post-delivery API integration
-
-**Detection approach:**
-Area 1 crawls the internet (similar to a web crawler) to discover phishing infrastructure before it's used in campaigns. By mapping phishing domains and attack infrastructure early, Area 1 blocks attacks before they launch.
-
-**Key detections:**
-- Phishing (credential harvest pages)
-- BEC (business email compromise)
-- Malware delivery
-- Spam
-- Brand impersonation
-
-**Integration with Cloudflare Zero Trust:**
-- Email security findings feed into the CASB/DLP posture
-- Access policies can reference email risk signals
-- Unified dashboard within Zero Trust
-
-## WARP Client
+## Cloudflare One Client (formerly WARP)
 
 ### Client Modes
 
-**WARP mode:** Full tunnel — all traffic through Cloudflare Gateway. DNS filtering + HTTP inspection + firewall policies.
+- **Traffic and DNS mode (default):** all traffic and DNS through Gateway; full policy and posture support.
+- **DNS only mode:** DNS policies only.
+- **Traffic only mode:** network and HTTP filtering; DNS stays with the OS.
+- **Local proxy mode** and **Posture only mode** for narrower cases.
 
-**Zero Trust (Org) mode:** Same as WARP mode but enrolled in a Zero Trust organization. Required for Access policies and device posture.
-
-**WARP+ (paid):** Personal VPN mode — not relevant for enterprise Zero Trust.
+The default tunnel protocol is MASQUE; WireGuard remains selectable.
 
 ### Deployment, Enrollment, and Posture Checks
 
-WARP is mass-deployed via MDM (Intune, Jamf) with pre-configured organization enrollment, and collects device posture (OS version, disk encryption, EDR presence, domain-joined status, CrowdStrike ZTA score, etc.) for Access policy enforcement. See `references/warp-deployment.md` for full MDM enrollment snippets, split tunneling guidance, and the complete posture check list.
+Deploy with MDM (Intune, Jamf and others) using the `organization` parameter set to the team name. See `references/warp-deployment.md`.
 
 ## Cloudflare Workers for Security
 
@@ -393,15 +348,14 @@ Cloudflare Workers is a serverless platform running JavaScript (or WASM) at ever
 
 **Use cases in Zero Trust context:**
 
-**Custom access logic:**
+**Custom access logic** (Worker in front of a self-hosted application; validate the `Cf-Access-Jwt-Assertion` token before trusting identity headers):
 ```javascript
-// Worker: Check if user is in approved time window
 export default {
   async fetch(request, env) {
+    const email = request.headers.get('Cf-Access-Authenticated-User-Email') ?? '';
     const hour = new Date().getUTCHours();
-    const userGroup = request.headers.get('Cf-Access-Authenticated-User-Group');
-    
-    if (userGroup === 'contractors' && (hour < 8 || hour > 18)) {
+
+    if (email.endsWith('@contractor.example.com') && (hour < 8 || hour >= 18)) {
       return new Response('Access not permitted outside business hours', { status: 403 });
     }
     return fetch(request); // Forward to origin
@@ -410,41 +364,33 @@ export default {
 ```
 
 **Custom DLP logic:**
-Workers can intercept requests and responses through Gateway for custom data inspection.
+A Gateway HTTP policy with the Forward action (beta) sends permitted traffic to a Worker that can modify requests or responses. It does not override Block policies or replace Gateway inspection; WebSocket traffic bypasses the Worker.
 
 **Security headers injection:**
 Workers can add security headers (CSP, HSTS, X-Frame-Options) to all responses from protected applications.
 
 ## Administration
 
-### Zero Trust Dashboard
+### Dashboard
 
-Navigation: `one.dash.cloudflare.com` → Select account → Zero Trust
+Zero Trust pages are reached from the Cloudflare dashboard or `one.dash.cloudflare.com`.
 
 **Key sections:**
-- **Access → Applications:** Manage protected applications
-- **Access → Policies:** Access control rules
-- **Gateway → Policies:** HTTP, DNS, and Network filtering rules
-- **Gateway → Lists:** Custom block/allow lists for domains, IPs, URLs
-- **CASB → Findings:** SaaS posture and DLP findings
-- **Analytics → Access:** Authentication logs, blocked access attempts
-- **Analytics → Gateway:** Web/DNS filtering logs
-- **Settings → WARP Client:** Deployment configuration
-- **Settings → Custom Pages:** Branded block/allow pages
+- **Access controls:** applications and policies
+- **Traffic controls:** DNS, HTTP and network policies, resolvers and proxies
+- **Reusable components:** lists, posture checks, custom pages
+- **Cloud & SaaS findings:** CASB results
+- **Insights:** analytics and logs
+- **Team & Resources > Devices:** client profiles and enrollment
+- **Networks:** connectors (Tunnel, Mesh) and routes
 
 ### API and Terraform
 
-Cloudflare Zero Trust is fully API-driven and has an official Terraform provider covering all Zero Trust resources. See `references/api-terraform.md` for authentication, key API endpoints, and a full Terraform example (Access application + policy).
+Cloudflare One is API-driven, with `cloudflare_zero_trust_*` resources in the Terraform provider. See `references/api-terraform.md`.
 
-### Free Tier
+### Plans
 
-Cloudflare Zero Trust has a generous free tier:
-- Up to **50 users** — full Access + Gateway functionality
-- Browser Isolation: Limited (pay-per-use on free)
-- CASB: Not included in free tier
-- Email Security (Area 1): Not included in free tier
-
-This makes Cloudflare Zero Trust an excellent option for small organizations or for testing before enterprise deployment.
+The Zero Trust Free plan covers Access and Gateway for small teams (check the current seat limit on the pricing page) and allows up to 2 CASB integrations. Browser Isolation is an add-on. Some features are paid only, for example Access mTLS (Pay-as-you-go and Enterprise).
 
 ## Official Vendor Sources
 Cite and fetch only these domains for Cloudflare Zero Trust (Cloudflare One); anything else needs owner vetting.
@@ -456,7 +402,7 @@ Cite and fetch only these domains for Cloudflare Zero Trust (Cloudflare One); an
 
 As of 2026-12, every Cloudflare hostname offers hybrid `X25519MLKEM768` on TLS 1.3 to clients that support it, and Cloudflare prefers PQ key agreement to origins that support it (automatic). So Access-protected web apps are PQ on the browser leg by default. The Cloudflare One Client (MASQUE), Cloudflare Tunnel (`cloudflared`, PQ by default) and Cloudflare WAN IPsec (IKEv2 + ML-KEM-768/1024) are PQ; Gateway's origin leg is PQ when the origin supports it. PQ signatures are not yet available.
 
-- Always set WARP device profiles to the MASQUE tunnel protocol and keep the client at or above desktop 2025.5.893.0; PQ is documented only for MASQUE, so treat WireGuard-mode devices as classical.
+- Always keep device profiles on MASQUE (the default) and the client at or above desktop 2025.5.893.0; PQ is documented only for MASQUE, so treat WireGuard-mode devices as classical.
 - Always upgrade origins and `cloudflared` hosts to a PQ-capable TLS stack (OpenSSL 3.5+, Go 1.24+, rustls); the origin is usually the missing half.
 - Never use GRE on-ramps across untrusted networks; use IPsec.
 
@@ -468,5 +414,5 @@ Load these for deep knowledge on specific topics:
 
 - `references/encryption.md` — Storage (logs, DLP payload encryption) and transport encryption per channel, PQ status, actions, sources.
 - `references/pqc-security.md` — Per-component PQ exposure inventory, verification commands, gaps.
-- `references/warp-deployment.md` — Full WARP MDM enrollment (Intune, Jamf), split tunneling guidance, and the complete device posture check list.
+- `references/warp-deployment.md` — Cloudflare One Client MDM enrollment (Intune, Jamf), split tunneling guidance, and the complete device posture check list.
 - `references/api-terraform.md` — Cloudflare Zero Trust API authentication and key endpoints, plus a full Terraform example for Access application and policy.

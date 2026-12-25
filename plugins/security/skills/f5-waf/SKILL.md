@@ -1,12 +1,17 @@
 ---
 name: f5-waf
-description: "Expert agent for F5 Advanced WAF (BIG-IP ASM). Covers behavioral DoS protection, credential stuffing defense, bot defense, DataSafe client-side encryption, API protection, positive security model, iRules, and BIG-IP or SaaS deployment. WHEN: \"F5 WAF\", \"F5 Advanced WAF\", \"BIG-IP ASM\", \"BIG-IP WAF\", \"F5 DataSafe\", \"F5 bot defense\", \"F5 credential stuffing\", \"F5 iRule security\", \"F5 NGINX App Protect\"."
+description: "Expert agent for F5 Advanced WAF (BIG-IP ASM). Covers behavioral DoS protection, credential stuffing defense, bot defense, DataSafe client-side encryption, API protection, positive security model, iRules, and BIG-IP or SaaS deployment. WHEN: \"F5 WAF\", \"F5 Advanced WAF\", \"BIG-IP ASM\", \"BIG-IP WAF\", \"F5 DataSafe\", \"F5 bot defense\", \"F5 credential stuffing\", \"F5 iRule security\", \"F5 WAF for NGINX\", \"F5 NGINX App Protect\"."
 license: MIT
 ---
 
 # F5 Advanced WAF
 
-This skill covers F5 Advanced WAF (formerly BIG-IP Application Security Manager / ASM). It covers both the on-premise BIG-IP hardware/virtual appliance deployment and cloud/SaaS options. You also cover NGINX App Protect (the NGINX-native WAF) for modern deployments.
+This skill covers F5 Advanced WAF (formerly BIG-IP Application Security Manager / ASM). It covers both the on-premise BIG-IP hardware/virtual appliance deployment and cloud/SaaS options. You also cover F5 WAF for NGINX (formerly NGINX App Protect WAF) for modern deployments.
+
+**Current releases (as of December 2026):**
+- **BIG-IP:** 21.1 is the latest release line. F5 recommends 17.1 at minimum; 16.1 reached end of software development and technical support on July 31, 2025, and 15.1 on December 31, 2024. BIG-IP 21.x is not supported on iSeries or VIPRION hardware; keep those on 17.x. Check K5903 for current support dates.
+- **New in 21.1 for Advanced WAF:** WAF, Bot Defense and L7 DoS on HTTP/3 virtual servers (the LTM HTTP/3 implementation is still experimental and behavioral DoS is not supported on it), OpenAPI 3.1 import, an MCP protection policy template, and an extended Splunk logging format.
+- **F5 WAF for NGINX:** 5.16.3 (November 23, 2026). 5.16.0 added Device ID, JavaScript challenge and CAPTCHA.
 
 ## How to Approach Tasks
 
@@ -14,7 +19,7 @@ This skill covers F5 Advanced WAF (formerly BIG-IP Application Security Manager 
    - **BIG-IP hardware/virtual appliance** -- Traditional on-premise or private cloud
    - **BIG-IP VE (Virtual Edition)** -- Software-only, runs on hypervisors or public cloud
    - **F5 Distributed Cloud WAF** -- SaaS delivery (formerly Volterra)
-   - **NGINX App Protect WAF** -- Embedded in NGINX Plus for modern microservices
+   - **F5 WAF for NGINX** -- NGINX-native WAF for virtual machines, containers and Kubernetes
 2. **Identify the concern:**
    - **WAF policy** -- Security policies, attack signatures, positive/negative security
    - **Bot defense** -- F5 Bot Defense (requires cloud connectivity)
@@ -64,7 +69,7 @@ Define exactly what your application allows. Deny everything else.
 Block known attack patterns. Allow everything else.
 
 **Policy elements:**
-- Attack signatures library (9,000+ signatures)
+- Attack signature library
 - Bot signatures
 - Protocol compliance checks
 - Evasion technique detection
@@ -81,7 +86,7 @@ Most production deployments use a hybrid approach:
 
 ## Attack Signatures
 
-F5 Advanced WAF includes a library of attack signatures (9,000+) covering:
+F5 Advanced WAF includes a library of attack signatures covering:
 
 - SQL injection (all variants)
 - Cross-site scripting (reflected, stored, DOM)
@@ -193,10 +198,7 @@ Security Policies → [Policy] → Brute Force Attack Prevention
 
 ### Credential Hash Checking
 
-F5 can integrate with HaveIBeenPwned or internal breach databases:
-- Hash submitted username/password
-- Compare against known-breached credential hashes
-- Flag/block attempts using breached credentials
+Breached-credential checking compares submitted credentials with known-leaked data. Confirm what the installed version and licences provide (on-box data or an F5 cloud service) before designing around it.
 
 ### Device ID (Distributed Credential Stuffing)
 
@@ -232,7 +234,7 @@ DataSafe is F5's unique client-side protection feature. It encrypts form field v
 ### DataSafe Configuration
 
 ```
-Security → Data Guard → DataSafe
+DataSafe protection profile (attached to the virtual server)
   
   Login URLs: /login, /api/auth
   Protected Parameters:
@@ -240,8 +242,7 @@ Security → Data Guard → DataSafe
     - Field name: "creditCard"  → Encrypt + Mask in logs
     - Field name: "ssn"         → Mask in logs only
   
-  Encryption: RSA-2048 (per session key)
-  Anti-keylogger: Enabled (JavaScript keyboard event randomization)
+  Obfuscation and keylogger protections: enable as needed
 ```
 
 ---
@@ -295,42 +296,41 @@ Security → Application Security → GraphQL
 
 ---
 
-## NGINX App Protect WAF
+## F5 WAF for NGINX
 
-For microservices and Kubernetes deployments, F5 offers NGINX App Protect WAF — WAF capabilities embedded in NGINX Plus.
+Formerly NGINX App Protect WAF; package, module and directive names still use `app_protect`. Requires an F5 WAF for NGINX subscription. VM and bare-metal installs need NGINX Plus; Docker and Kubernetes deployments can also use NGINX Open Source. It also runs with NGINX Ingress Controller.
+
+Supported operating systems for 5.16: Alpine 3.22/3.24, Amazon Linux 2023, Debian 12/13, Oracle Linux 8, RHEL/Rocky 8-10, Ubuntu 22.04/24.04/26.04.
 
 ### Installation
 
 ```bash
-# NGINX Plus with App Protect WAF module
-apt-get install nginx-plus-module-appprotect
+# Ubuntu/Debian, after adding the F5 repositories and subscription credentials
+apt-get update && apt-get install app-protect
 ```
 
 ### Configuration
 
 ```nginx
 # nginx.conf
-user nginx;
-
 load_module modules/ngx_http_app_protect_module.so;
 
 http {
     app_protect_enable on;
     app_protect_security_log_enable on;
-    app_protect_security_log "/etc/app_protect/log-default.json" syslog:server=10.0.0.1:5144;
+    app_protect_security_log log_default syslog:server=10.0.0.1:5144;
 
     server {
         listen 80;
-        
-        app_protect_policy_file "/etc/nginx/app_protect_policy.json";
-        
+
+        app_protect_policy_file "/etc/app_protect/conf/NginxDefaultPolicy.json";
+
         location /api {
-            app_protect_enable on;
             proxy_pass http://backend;
         }
-        
+
         location /admin {
-            app_protect_policy_file "/etc/nginx/strict-policy.json";
+            app_protect_policy_file "/etc/app_protect/conf/NginxStrictPolicy.json";
             proxy_pass http://backend;
         }
     }
@@ -355,34 +355,17 @@ http {
       ]
     },
     "open-api-files": [
-      { "link": "file:///etc/nginx/openapi.yaml" }
+      { "link": "file:///etc/app_protect/conf/openapi.yaml" }
     ]
   }
 }
 ```
 
-### NGINX App Protect in Kubernetes
+Keep attack signature, bot signature and threat campaign packages updated; they ship separately from the engine.
 
-```yaml
-# Kubernetes deployment with NGINX App Protect
-apiVersion: apps/v1
-kind: Deployment
-metadata:
-  name: nginx-app-protect
-spec:
-  template:
-    spec:
-      containers:
-        - name: nginx-plus-app-protect
-          image: private-registry.example.com/nginx-plus-app-protect:latest
-          volumeMounts:
-            - name: nginx-config
-              mountPath: /etc/nginx
-      volumes:
-        - name: nginx-config
-          configMap:
-            name: nginx-config
-```
+### Kubernetes and Docker
+
+Container deployments run NGINX with the `waf-enforcer` and `waf-config-mgr` containers (Ubuntu 26.04 based from 5.16.0) and use compiled policy bundles. Follow the install guide at https://docs.nginx.com/waf/ rather than building a single custom image from memory. Range-dependent and subrequest-based NGINX modules are not supported in the same scope as `app_protect_enable on`.
 
 ---
 
@@ -432,24 +415,24 @@ when HTTP_RESPONSE {
 - Pre-configure BADoS seasonal adjustments for known high-traffic events
 - Increase stress-based detection threshold temporarily before planned traffic spikes
 
-**NGINX App Protect policy syntax errors:**
+**F5 WAF for NGINX policy errors:**
 - Use F5's declarative policy format — validate JSON before applying
 - Check `nginx -t` for configuration syntax errors
-- Review NGINX error log: `tail -f /var/log/nginx/error.log` for App Protect violations
+- Review NGINX error log: `tail -f /var/log/nginx/error.log` for enforcement engine errors
 
 ## Official Vendor Sources
-Cite and fetch only these domains for F5 Advanced WAF and NGINX App Protect; anything else needs owner vetting.
+Cite and fetch only these domains for F5 Advanced WAF and F5 WAF for NGINX; anything else needs owner vetting.
 - Vendor: F5 (owns BIG-IP and NGINX)
-- Domains: `f5.com`, `www.f5.com`, `techdocs.f5.com`
-- Key pages: https://techdocs.f5.com/en-us/bigip-17-5-1/big-ip-system-ssl-administration/integrating-pqc-on-the-client-side.html, https://techdocs.f5.com/en-us/bigip-15-1-0/big-ip-secure-vault-administration/what-is-secure-vault/about-unit-master-keys.html, https://www.f5.com/company/blog/f5-big-ip-v21-1-is-now-generally-available-bringing-pqc-and-ai-security-enhancements
+- Domains: `f5.com`, `www.f5.com`, `techdocs.f5.com`, `my.f5.com`, `docs.nginx.com`, `github.com/nginx`
+- Key pages: https://my.f5.com/manage/s/article/K5903, https://techdocs.f5.com/en-us/bigip-21-1-0/big-ip-release-notes/big-ip-new-features.html, https://docs.nginx.com/waf/changelog/, https://techdocs.f5.com/en-us/bigip-17-5-1/big-ip-system-ssl-administration/integrating-pqc-on-the-client-side.html, https://techdocs.f5.com/en-us/bigip-15-1-0/big-ip-secure-vault-administration/what-is-secure-vault/about-unit-master-keys.html, https://www.f5.com/company/blog/f5-big-ip-v21-1-is-now-generally-available-bringing-pqc-and-ai-security-enhancements
 
 ## Post-Quantum Cryptography (PQC)
 
-As of 2026-12, Advanced WAF inherits TLS from BIG-IP LTM: hybrid `X25519MLKEM768` on Client SSL profiles from TMOS 17.5.1 (TLS 1.3 only), and `SecP256r1ML-KEM-768` / `SecP384r1ML-KEM-1024` on client and server side plus SSL Forward Proxy from 21.1 ([F5 17.5.1 PQC](https://techdocs.f5.com/en-us/bigip-17-5-1/big-ip-system-ssl-administration/integrating-pqc-on-the-client-side.html), [21.1 GA](https://www.f5.com/company/blog/f5-big-ip-v21-1-is-now-generally-available-bringing-pqc-and-ai-security-enhancements), fetched 2026-12-04). NGINX App Protect inherits the OpenSSL that nginx links (3.5+ needed). No ML-DSA certificates.
+As of 2026-12, Advanced WAF inherits TLS from BIG-IP LTM: hybrid `X25519MLKEM768` on Client SSL profiles from TMOS 17.5.1 (TLS 1.3 only), and `SecP256r1ML-KEM-768` / `SecP384r1ML-KEM-1024` on client and server side plus SSL Forward Proxy from 21.1 ([F5 17.5.1 PQC](https://techdocs.f5.com/en-us/bigip-17-5-1/big-ip-system-ssl-administration/integrating-pqc-on-the-client-side.html), [21.1 GA](https://www.f5.com/company/blog/f5-big-ip-v21-1-is-now-generally-available-bringing-pqc-and-ai-security-enhancements), fetched 2026-12-04). F5 WAF for NGINX inherits the OpenSSL that nginx links (3.5+ needed). No ML-DSA certificates.
 
 - Always enable PQC on the virtual server's Client SSL profile through a cipher rule (`dh-groups X25519MLKEM768:DEFAULT`) in a cipher group; the WAF policy itself has no crypto setting.
 - Never assume the pool leg is PQ before 21.1; plan the Server SSL profile on 21.1 or keep backends on trusted segments.
-- For NGINX App Protect, check `nginx -V` for OpenSSL 3.5+ and set `ssl_ecdh_curve X25519MLKEM768:X25519:prime256v1;`.
+- For F5 WAF for NGINX, check `nginx -V` for OpenSSL 3.5+ and set `ssl_ecdh_curve X25519MLKEM768:X25519:prime256v1;`.
 - See the `f5-bigip` and `nginx` skills in the networking plugin for tmsh/nginx detail and verification.
 
 Read `references/encryption.md` for storage and transport encryption, PQ status, actions and sources.

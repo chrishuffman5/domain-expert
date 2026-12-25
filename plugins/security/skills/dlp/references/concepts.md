@@ -76,9 +76,9 @@ Tier 4 — RESTRICTED / HIGHLY CONFIDENTIAL
 
 | Data Type | Detection Method | Key Validation |
 |---|---|---|
-| US SSN | Regex `\d{3}-\d{2}-\d{4}` | Luhn-like checks, exclude invalid ranges (000, 666, 900+) |
+| US SSN | Regex `\d{3}-\d{2}-\d{4}` | No checksum; exclude invalid ranges (area 000, 666, 900+) |
 | Credit Card (PAN) | Regex + Luhn algorithm | 13-19 digit, passes Luhn checksum |
-| US Passport | Regex `[A-Z][0-9]{8}` | Less reliable without context |
+| US Passport | Regex `[A-Z0-9][0-9]{8}` | Formats vary; keyword context required |
 | EU IBAN | Regex + checksum | Country-specific format + mod-97 validation |
 | UK NI Number | Regex `[A-Z]{2}[0-9]{6}[A-D]` | Keyword context required |
 | ABA Routing Number | Regex 9-digit + checksum | Paired with account number |
@@ -259,7 +259,7 @@ DLP Policy:
 
 When multiple policies match a single event, the most restrictive action wins:
 - Block overrides Encrypt overrides Notify overrides Log
-- Policy with higher priority number evaluated first
+- Priority numbering differs by product (in Purview a lower number is higher priority)
 - First matching policy's actions apply (depends on platform — some are additive)
 
 ### Graduated Response Model

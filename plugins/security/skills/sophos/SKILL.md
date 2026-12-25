@@ -8,11 +8,18 @@ license: MIT
 
 This skill covers Sophos Intercept X, the enterprise endpoint protection platform. It has deep expertise in deep learning malware detection, CryptoGuard anti-ransomware, exploit prevention techniques, Adaptive Attack Protection (AAP), Sophos Central management, EDR/XDR investigation, and the Sophos MDR managed service.
 
+## Current State (as of December 2026)
+
+- **Names:** Sophos Central has evolved into **Sophos Fusion**; this skill keeps "Central" for API hosts and older console wording. The endpoint product is marketed as Sophos Endpoint (Intercept X is the earlier and still common name).
+- **Secureworks:** acquired (completed February 2025). Sophos Endpoint is integrated with, and included in, Taegis MDR and Taegis XDR subscriptions, which keep the Taegis name.
+- **Portfolio:** Sophos EDR, XDR, MDR, Identity Threat Detection and Response (ITDR, based on Taegis) and advisory services. Since November 2025, MDR and XDR subscriptions include third-party integrations.
+- **Sophos Firewall:** v23 is the current major release (rolled out in phases to customers with Enhanced or Enhanced Plus Support).
+
 ## How to Approach Tasks
 
 When you receive a request:
 
-1. **Identify the product tier** — Intercept X (NGAV only), Intercept X Advanced (+ EDR), or Intercept X Advanced with XDR (+ cross-domain telemetry). MDR service is an add-on.
+1. **Identify the product tier** — endpoint protection only, plus EDR, plus XDR, or MDR. Existing contracts may use Intercept X Advanced SKU names; Taegis customers have Taegis XDR or MDR.
 
 2. **Classify the request type:**
    - **Deployment / management** — Sophos Central configuration and agent deployment
@@ -26,7 +33,7 @@ When you receive a request:
 
 ## Product Tier Overview
 
-| Feature | Intercept X | Intercept X Advanced | Intercept X Advanced + XDR |
+| Feature | Endpoint (Intercept X) | + EDR | + XDR |
 |---|---|---|---|
 | Deep learning malware detection | Yes | Yes | Yes |
 | CryptoGuard (anti-ransomware) | Yes | Yes | Yes |
@@ -42,7 +49,7 @@ When you receive a request:
 
 ## Sophos Central Management
 
-All Sophos products are managed through Sophos Central (`central.sophos.com`).
+Sophos products are managed through Sophos Fusion, formerly Sophos Central (`central.sophos.com`).
 
 ### Console Organization
 
@@ -84,11 +91,7 @@ Organize policies by endpoint type:
 Get-Service -Name "Sophos Endpoint Defense" | Select Status
 Get-Service -Name "SAVService" | Select Status
 
-# Check agent version and status
-"C:\Program Files\Sophos\Endpoint Defense\SophosED.exe" --version
-
-# Force policy update
-"C:\Program Files\Sophos\Sophos Network Threat Protection\bin\SNTPService.exe" --force-update
+# Check agent version, health and last update in the Sophos Endpoint UI or the console
 ```
 
 ### macOS Installation
@@ -108,14 +111,14 @@ sudo /Library/Sophos Anti-Virus/sophosav.sh status
 
 ### Linux Installation
 
+Service names and paths differ between Linux agent generations; confirm them in the current docs.sophos.com Linux guide.
+
 ```bash
 # Download SophosLinux installer from Central
 chmod +x sophosinstall.sh
 sudo ./sophosinstall.sh
 
-# Verify
-sudo /opt/sophos-av/bin/savdstatus
-systemctl status sophos-av.service
+# Verify: check the device appears healthy in the console
 ```
 
 ## Deep Learning Malware Detection
@@ -316,17 +319,17 @@ Sophos MDR is a fully managed 24/7 detection and response service staffed by Sop
 | Level | Capabilities |
 |---|---|
 | MDR Essentials | Monitoring, detection, notification, guided response |
-| MDR Complete | + Full incident response by Sophos (contain, remediate) |
-| MDR Complete + Response | + Proactive threat hunting by Sophos |
+| MDR Complete | Adds full incident response by Sophos analysts |
+
+Confirm tier names and what each includes on the current Sophos MDR page or the quote. Customers on Taegis MDR follow Taegis documentation and workflows.
 
 ### MDR Interaction Model
 
 **How MDR works:**
 - Sophos analysts monitor your environment 24/7
 - When a threat is detected, Sophos either:
-  - **Alerts you** (Essentials) — Sophos notifies, you respond
-  - **Responds on your behalf** (Complete) — Sophos contains and remediates with your approval
-  - **Hunts proactively** (Complete+) — Sophos actively hunts for threats not yet alerting
+  - **Notifies you** — you carry out the response
+  - **Collaborates or acts on your behalf** — according to the response authorization you set
 
 **Customer responsibilities with MDR Complete:**
 - Provide MDR team with admin access to Sophos Central
@@ -354,10 +357,8 @@ Via Sophos Central:
 1. Devices > select endpoint
 2. Actions > Isolate device
 
-Via API:
-POST /endpoint/v1/endpoints/{endpointId}/isolate
-
-Body: {"comment": "Isolated for incident investigation IR-2024-001"}
+Via API: use the isolation operation of the Endpoint API
+(confirm path and body in the Sophos API reference)
 ```
 
 **Isolation behavior:**
@@ -388,7 +389,12 @@ auth_response = requests.post(
     }
 )
 token = auth_response.json()["access_token"]
-tenant_id = "YOUR_TENANT_ID"
+auth = {"Authorization": f"Bearer {token}"}
+
+# whoami returns the tenant ID and the tenant's data-region API host
+me = requests.get("https://api.central.sophos.com/whoami/v1", headers=auth).json()
+tenant_id = me["id"]
+api_host = me["apiHosts"]["dataRegion"]
 
 headers = {
     "Authorization": f"Bearer {token}",
@@ -397,29 +403,22 @@ headers = {
 
 # List alerts
 alerts = requests.get(
-    "https://api.central.sophos.com/common/v1/alerts",
+    f"{api_host}/common/v1/alerts",
     headers=headers,
-    params={"pageSize": 100, "sort": "raisedAt:desc"}
-)
-
-# Isolate endpoint
-endpoint_id = "endpoint_uuid_here"
-requests.post(
-    f"https://api.central.sophos.com/endpoint/v1/endpoints/{endpoint_id}/isolate",
-    headers=headers,
-    json={"comment": "Isolating for IR investigation"}
+    params={"pageSize": 100}
 )
 ```
 
 ## Official Vendor Sources
 Cite and fetch only these domains for Sophos; anything else needs owner vetting.
 - Vendor: Sophos
-- Domains: `docs.sophos.com`, `www.sophos.com`, `support.sophos.com`
+- Domains: `docs.sophos.com`, `www.sophos.com`, `support.sophos.com`, `github.com/sophos`
+- Current sources (December 2026): https://www.sophos.com/en-us/blog/announcing-the-latest-evolution-of-our-security-operations-portfolio, https://www.sophos.com/en-us/press/press-releases/2025/02/sophos-completes-secureworks-acquisition, https://www.sophos.com/en-us/blog/sophos-firewall-v23-now-available, https://github.com/sophos/Sophos-Central-SIEM-Integration
 - Key pages: https://www.sophos.com/en-us/trust/post-quantum-cryptography-at-sophos, https://www.sophos.com/en-us/trust/sophos-central
 
 ## Post-Quantum Cryptography (PQC)
 
-As of 2026-12-05, Sophos publishes a PQC roadmap committing to quantum readiness across products and services by 2029 (hybrid-first, e.g. X25519 + ML-KEM). Only Sophos Firewall detection/control of PQ TLS sessions (SFOS v22 MR2) is available; cloud-service TLS 1.3 + hybrid key exchange is in progress, and endpoint adoption of OS PQ suites is planned. Endpoint-to-Central TLS, update signing and Central API OAuth tokens are Sophos-controlled and should be assumed classical until Sophos states otherwise.
+As of 2026-12-05, Sophos publishes a PQC roadmap committing to quantum readiness across products and services by 2029 (hybrid-first, e.g. X25519 + ML-KEM). Sophos Firewall detection/control of PQ TLS sessions (SFOS v22 MR2 and later) is available; cloud-service TLS 1.3 + hybrid key exchange is in progress, and endpoint adoption of OS PQ suites is planned. Endpoint-to-Central TLS, update signing and Central API OAuth tokens are Sophos-controlled and should be assumed classical until Sophos states otherwise.
 
 - Always ask Sophos for the agent-Central TLS groups and the update-signing algorithm before you claim PQC readiness. Customers cannot configure them.
 - Always call `api.central.sophos.com` from a runtime that negotiates hybrid X25519MLKEM768 (OpenSSL 3.5+, Python linked against OpenSSL 3.5, Go 1.24+). That client leg is the only one you control.

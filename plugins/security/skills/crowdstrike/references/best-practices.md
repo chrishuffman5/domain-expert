@@ -54,7 +54,7 @@ ML sensitivity has a direct relationship with false positive rate:
 
 Monitor "Machine Learning Model" detections in Detections view. If legitimite software is being flagged:
 1. Identify the file hash in the detection
-2. Add hash to allowlist (IOC management, action = No Action)
+2. Add hash to allowlist (IOC management, action = `allow`)
 3. Document the exclusion with business justification
 
 ---
@@ -150,10 +150,10 @@ Process Path: C:\Windows\CCM\CcmExec.exe
 runscript -raw=```systeminfo | findstr /i "hostname os boot"```
 
 # Check running processes
-ps | sort by name
+ps
 
 # Check network connections
-netstat | filter_out state=ESTABLISHED  # Review ESTABLISHED for suspicious connections
+netstat  # Review established connections
 
 # Check logged-in users
 runscript -raw=```query user```
@@ -206,7 +206,7 @@ runscript -raw=```Get-CimInstance Win32_StartupCommand | Select Name, Command, L
 ```
 If confirmed malicious:
 1. Initiate host containment via Detections view > Host actions > Contain Host
-   OR via RTR: falcon-containment --host <device_id>
+   OR via the Hosts API: perform_action(action_name="contain", ids=<device_id>)
 2. Document all evidence collected
 3. Continue investigation in contained state (RTR still works through containment)
 4. Remediate before lifting containment
@@ -241,90 +241,47 @@ $output | ConvertTo-Json -Depth 3 | Out-File "C:\Temp\ir_collect_$(Get-Date -For
 
 ## CQL Hunting Playbooks
 
+CQL is the LogScale language (Advanced event search). Run each query separately.
+
 ### Playbook: Ransomware Activity
 
 ```cql
-# Phase 1: Identify mass file writes (encryption activity)
-event_simpleName = "FileOpenInfo"
-AND FileAttributes > 0
-AND FileName ENDS WITH ".encrypted" OR FileName ENDS WITH ".locked" OR FileName ENDS WITH ".crypto"
-| groupby([ComputerName, ProcessImageFileName])
-| sort(count(), order=desc)
-| head(25)
-
-# Phase 2: Shadow copy deletion (ransomware pre-encryption step)
-event_simpleName = "ProcessRollup2"
-AND CommandLine = "*vssadmin*delete*shadows*"
-OR CommandLine = "*wmic*shadowcopy*delete*"
-OR CommandLine = "*bcdedit*/set*recoveryenabled*no*"
-| groupby([ComputerName, CommandLine, UserName])
-
-# Phase 3: Large-scale file modification
-event_simpleName = "ProcessRollup2"
-AND ParentBaseFileName = "explorer.exe"
-AND FileName NOT IN ("notepad.exe", "calc.exe", "chrome.exe", "firefox.exe")
-AND FileCount > 100  # Custom field if available
+// Recovery inhibition
+#event_simpleName=ProcessRollup2 event_platform=Win
+(CommandLine=/vssadmin.*delete.*shadows/i OR CommandLine=/wmic.*shadowcopy.*delete/i OR CommandLine=/bcdedit.*recoveryenabled.*no/i)
+| groupBy([ComputerName, UserName, CommandLine], function=count())
 ```
 
-### Playbook: Credential Dumping Detection
-
 ```cql
-# LSASS memory access
-event_simpleName = "ProcessRollup2"
-AND TargetFileName = "*lsass*"
-AND ImageFileName NOT IN (
-    "*\\MsMpEng.exe",
-    "*\\csrss.exe",
-    "*\\werfault.exe",
-    "*\\taskmgr.exe"
-)
-| groupby([ComputerName, ImageFileName, CommandLine])
-
-# SAM / NTDS access
-event_simpleName = "FileOpenInfo"
-AND (FileName = "*\\SAM" OR FileName = "*\\NTDS\\ntds.dit" OR FileName = "*\\SYSTEM")
-AND ImageFileName NOT IN ("*\\services.exe", "*\\lsass.exe", "*\\svchost.exe")
-
-# Mimikatz-like command patterns
-event_simpleName = "ProcessRollup2"
-AND (
-    CommandLine = "*sekurlsa::*"
-    OR CommandLine = "*lsadump::*"
-    OR CommandLine = "*privilege::debug*"
-    OR CommandLine = "*kerberos::list*"
-)
+// Files written with common ransomware extensions
+#event_simpleName=/FileWritten$/ TargetFileName=/\.(encrypted|locked|crypto)$/i
+| groupBy([ComputerName], function=[count(), collect([TargetFileName])])
 ```
 
-### Playbook: Lateral Movement Detection
+### Playbook: Credential Dumping
 
 ```cql
-# PsExec activity
-event_simpleName = "ProcessRollup2"
-AND (FileName = "PsExec.exe" OR FileName = "PsExec64.exe" OR FileName = "psexesvc.exe")
-| groupby([ComputerName, UserName, FileName])
+#event_simpleName=ProcessRollup2 event_platform=Win
+CommandLine=/(sekurlsa::|lsadump::|privilege::debug|kerberos::list|comsvcs.*MiniDump|ntdsutil.*ifm)/i
+| groupBy([ComputerName, ImageFileName, CommandLine], function=count())
+```
 
-# WMI lateral movement
-event_simpleName = "ProcessRollup2"
-AND (
-    (ParentBaseFileName = "WmiPrvSE.exe" AND FileName IN ("cmd.exe", "powershell.exe"))
-    OR CommandLine = "*invoke-wmimethod*"
-    OR CommandLine = "*wmic*/node:*process*call*create*"
-)
+Also review credential-access alerts in the console: the sensor's own detections see LSASS access that command-line hunting misses.
 
-# RDP brute force indicators
-event_simpleName = "UserLogon"
-AND LogonType = "10"  # Remote Interactive (RDP)
-| groupby([ComputerName, UserName, UID])
-| where count() > 10
-| sort(count(), order=desc)
+### Playbook: Lateral Movement
 
-# Pass-the-Hash indicators (logon with NTLM where Kerberos expected)
-event_simpleName = "UserLogon"
-AND AuthenticationPackageName = "NTLM"
-AND LogonType = "3"  # Network logon
-AND UserName NOT ENDS WITH "$"  # Exclude computer accounts
-| groupby([ComputerName, UserName, RemoteAddress])
-| sort(count(), order=desc)
+```cql
+// PsExec and WMI-spawned shells
+#event_simpleName=ProcessRollup2 event_platform=Win
+(FileName=/^(psexec|psexec64|psexesvc)\.exe$/i OR (ParentBaseFileName=/^wmiprvse\.exe$/i FileName=/^(cmd|powershell)\.exe$/i))
+| groupBy([ComputerName, UserName, ParentBaseFileName, FileName], function=count())
+```
+
+```cql
+// Repeated RDP logons
+#event_simpleName=UserLogon event_platform=Win LogonType=10
+| groupBy([ComputerName, UserName, RemoteAddressIP4], function=count())
+| test(_count > 10)
 ```
 
 ---
@@ -348,17 +305,8 @@ OverWatch notifications appear in Detections view with source = "OverWatch".
 7. **Follow up with OverWatch** via the notification thread for ongoing investigation support
 
 **SLA expectations:**
-- OverWatch notifies within 1 minute of confirming malicious activity
 - Customer response time to OverWatch notifications tracked; aim for < 15 minutes
-- OverWatch will attempt to reach your emergency contact if critical activity is not acknowledged
-
-### OverWatch Managed Threat Hunting Cadence
-
-OverWatch provides:
-- Monthly threat hunting reports (portal and email)
-- Annual overwatch report (attack trends, industry patterns)
-- Ad-hoc notifications for critical findings
-- Vulnerability intelligence for newly disclosed CVEs affecting your hosts
+- Keep the OverWatch escalation contacts current in the console
 
 ---
 
@@ -385,7 +333,7 @@ New Detection Alert
    - Review detection details (process tree, command line)
    - Check if host is known-sensitive (server, executive endpoint)
    - Check if user is privileged (admin, service account)
-   - Review CrowdStrike Score (probability of malicious)
+   - Review the alert severity and technique
       |
       v
 4. Decision:
@@ -396,15 +344,7 @@ New Detection Alert
 
 ### False Positive Management
 
-Track false positive rates by detection category:
-```
-# Useful CQL to identify high-volume detection sources (for FP analysis)
-event_simpleName = "DetectionSummaryEvent"
-AND Status = "false_positive"
-| groupby([DetectName, FileName])
-| sort(count(), order=desc)
-| head(20)
-```
+Track false positives with the Alerts API or the alert dashboards: group closed alerts by name, pattern ID and host, and tune the largest groups first.
 
 **Target false positive rate:** < 5% of all detections (by volume)
 

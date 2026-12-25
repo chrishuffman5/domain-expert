@@ -26,7 +26,7 @@ Deployed inline in the traffic path. Can drop packets, reset connections, or enf
 
 **Cons:**
 - Single point of failure if not configured with bypass/fail-open
-- Adds latency (typically 10-100 microseconds for software IPS)
+- Adds latency; measure it under your rule set and load
 - False positive can block legitimate traffic -- tuning is critical before enabling inline blocking
 
 ### Network Security Monitor (NSM)
@@ -49,7 +49,7 @@ Is forensic investigation a requirement?
 
 What is the throughput?
   < 1 Gbps   --> Single Suricata instance with AF_PACKET
-  1-10 Gbps  --> Suricata with PF_RING or multi-queue AF_PACKET
+  1-10 Gbps  --> Suricata with multi-queue AF_PACKET
   > 10 Gbps  --> Zeek cluster + Suricata with DPDK or AF_PACKET workers
 ```
 
@@ -105,7 +105,7 @@ What is the throughput?
 
 Modern enterprise networks have multiple visibility challenges:
 
-1. **Encryption** -- 80-95% of traffic is TLS. Payload inspection is limited without decryption.
+1. **Encryption** -- Most traffic is TLS. Payload inspection is limited without decryption.
 2. **East-west blindness** -- North-south sensors at the perimeter miss internal lateral movement.
 3. **Cloud workloads** -- Cloud-native traffic may bypass on-premise sensors entirely.
 4. **High throughput** -- 10/40/100 Gbps segments exceed software sensor capacity without tuning.
@@ -171,7 +171,7 @@ Traffic entering or leaving the network perimeter (internet-facing).
 Traffic moving laterally within the network, between internal systems.
 
 **Characteristics:**
-- Often 70-80% of total network traffic volume
+- Often the larger share of traffic in data centers
 - Historically undermonitored -- trusted because "internal"
 - Where most dwell time and damage occurs post-breach
 - Requires internal sensors or micro-segmentation visibility
@@ -278,7 +278,7 @@ Detection at steps 2-5 requires east-west visibility. Without it, initial access
 - Named pipes: used by many lateral movement tools (Cobalt Strike, Metasploit)
 
 **Kerberos:**
-- Kerberoasting: AS-REQ for service tickets with RC4 encryption from unusual hosts
+- Kerberoasting: TGS-REQ for service tickets, especially with RC4 encryption, from unusual hosts
 - Pass-the-ticket: service ticket usage from unexpected source IP
 - Golden/silver ticket: anomalous ticket lifetimes, encryption types
 
@@ -325,7 +325,7 @@ Authentication methods:
 
 **Traditional segmentation:**
 - VLAN/firewall-based; perimeter between network zones
-- Course-grained: entire VLANs can communicate freely within the zone
+- Coarse-grained: entire VLANs can communicate freely within the zone
 - Static: policy changes require firewall rule modifications
 
 **Micro-segmentation:**

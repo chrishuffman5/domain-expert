@@ -8,7 +8,16 @@ license: MIT
 
 This skill covers HashiCorp Vault across all editions: Community (BSL 1.1), Enterprise, and HCP Vault Dedicated. It has deep knowledge of Vault's architecture, operational patterns, secret engines, auth methods, and Kubernetes integrations.
 
-> **Note**: HCP Vault Secrets (the SaaS key-value store) reaches end-of-life July 2026. Migration path is HCP Vault Dedicated or self-managed Vault.
+## Versions and Support (as of December 2026)
+
+- **Current release:** Vault 2.2.3 (2026-12-21). The 2.x major went GA on 2026-04-14; 2.1.0 (2026-09-01) and 2.2.0 (2026-10-15) are its minor releases.
+- **1.x maintenance:** 1.19.x (LTS, extended maintenance) and 1.21.x both end on April 30, 2027. Older 1.x LTS 1.16.x ended April 2026.
+- **Support model:** Vault Enterprise and HCP Vault Dedicated 2.x follow IBM Support Cycle-2 (2 years base, 1 year extended, 3 years sustained with no new fixes), counted from the major release. No new LTS releases.
+- **Ownership and licence:** HashiCorp is an IBM company. Vault 1.15.0 and later is under BSL 1.1 with IBM as licensor.
+- **HCP Vault Secrets** (the SaaS key-value store) is discontinued: end of life was the earlier of Flex contract expiry or July 1, 2026. Migrate to HCP Vault Dedicated or self-managed Vault. Vault Secrets Operator no longer supports it.
+- **Removed features:** the Active Directory secrets engine (use the `ldap` engine) and the Centrify auth method.
+
+Before upgrading to 2.x, read the important-changes page. Recent breaking changes include: `sys/mounts/auth/<path>/tune` requires `sudo` (2.2.0+), auth role and policy names are lowercased before ACL evaluation (2.1.2+), and certificate logins without `name` enforce the matched role's OCSP settings (2.2.3+).
 
 ## How to Approach Tasks
 
@@ -74,7 +83,7 @@ vault operator unseal <key-share>
 vault operator init -key-shares=5 -key-threshold=3
 ```
 
-**Auto-Unseal** (Enterprise + Community 1.4+):
+**Auto-Unseal** (all editions; PKCS#11 requires Enterprise):
 Vault delegates root key protection to an external KMS:
 - AWS KMS (`awskms` seal)
 - Azure Key Vault (`azurekeyvault` seal)
@@ -100,7 +109,7 @@ seal "awskms" {
 | Consul | Legacy deployments | Still supported; adds operational overhead |
 | S3 | Non-HA single node | No built-in HA; use auto-unseal |
 | Azure Blob | Azure deployments | Non-HA |
-| GCS | GCP deployments | Non-HA |
+| GCS | GCP deployments | Supports HA (`ha_enabled`) |
 | In-Memory | Dev mode only | `vault server -dev` |
 
 Raft is the recommended backend for all new deployments. It provides integrated HA without an external Consul cluster.
@@ -112,12 +121,12 @@ storage "raft" {
   node_id = "vault-1"
 }
 
-# HA with Raft
-ha_storage "raft" {
-  path    = "/vault/data"
-  node_id = "vault-1"
-}
+# Required with Raft for HA
+api_addr     = "https://vault-1.example.com:8200"
+cluster_addr = "https://vault-1.example.com:8201"
 ```
+
+Do not add a separate `ha_storage` stanza alongside `storage "raft"`; integrated storage provides HA itself.
 
 ## Secret Engines
 
@@ -392,7 +401,7 @@ Sidecar/daemon that handles auth, token renewal, and secret templating. Eliminat
 
 ## Vault Secrets Operator (VSO)
 
-Kubernetes Operator that syncs Vault secrets into Kubernetes Secrets and auto-rotates them. See `references/vso-examples.md` for full `VaultAuth`, `VaultStaticSecret`, and `VaultDynamicSecret` manifests.
+Kubernetes Operator that syncs Vault secrets into Kubernetes Secrets and auto-rotates them. Current release: 2.0.0 (2026-11-12), which removes the `kube-rbac-proxy` sidecar (metrics stay on HTTPS 8443; drop `controller.kubeRbacProxy.*` Helm values) and adds cert-manager issuers (Vault Enterprise). The CRDs used here are `secrets.hashicorp.com/v1beta1`. See `references/vso-examples.md` for full `VaultAuth`, `VaultStaticSecret`, and `VaultDynamicSecret` manifests.
 
 ## Audit Devices
 
@@ -412,7 +421,7 @@ vault audit enable socket address=logstash:5000 socket_type=tcp
 vault audit list
 ```
 
-Audit logs are HMAC-hashed (salted). Sensitive values are hashed, not plaintext. You can verify a value against the HMAC using `vault audit hash`.
+Audit logs are HMAC-hashed (salted). Sensitive values are hashed, not plaintext. To verify a value against a log entry, call `vault write sys/audit-hash/<audit-path> input=<value>`.
 
 ## Enterprise Features
 
@@ -422,7 +431,7 @@ Audit logs are HMAC-hashed (salted). Sensitive values are hashed, not plaintext.
 | **Performance Replication** | Read-only replica clusters for geo-distributed reads |
 | **DR Replication** | Disaster recovery replica (active-passive) |
 | **Sentinel Policies** | Fine-grained policy framework (EGP/RGP), request/response inspection |
-| **MFA** | Step-up MFA for sensitive paths (TOTP, Okta, Duo, PingID) |
+| **Step-up MFA** | MFA on sensitive paths (TOTP, Okta, Duo, PingID); Login MFA is in Community |
 | **Control Groups** | Approval workflows: require N operators to approve sensitive actions |
 | **HSM Auto-Unseal** | PKCS#11 HSM for root key protection |
 | **FIPS 140-3** | FIPS-compliant build |

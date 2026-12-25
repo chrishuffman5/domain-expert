@@ -6,7 +6,7 @@
 
 - Sublime Cloud (managed; regions US, UK, EU, Canada, Australia): "datastores housing sensitive customer data are encrypted at rest" (Trust Center controls). Algorithm, key hierarchy and customer-managed keys are not stated; privileged access to encryption keys is limited to authorized users.
 - Sublime holds message content and metadata pulled from Microsoft 365/Google Workspace plus OAuth tokens granting mailbox access; treat its datastore as a mail archive.
-- Self-hosted: at-rest encryption is whatever you configure on the hosting volumes, database and object storage; the self-hosted docs were not read in this pass [UNVERIFIED].
+- Self-hosted (Docker deployment now retired): at-rest encryption is whatever you configure on the hosting volumes, database and object storage; the self-hosted docs were not read in this pass [UNVERIFIED].
 
 ## Transport encryption
 

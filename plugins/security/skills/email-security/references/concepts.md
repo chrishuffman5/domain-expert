@@ -58,7 +58,7 @@ v=spf1 include:spf.protection.outlook.com    <- 1 (+ Microsoft's nested lookups)
        ip4:203.0.113.10                      <- 0 (no lookup)
        -all
 ```
-Microsoft's `spf.protection.outlook.com` internally uses 3-4 lookups; Google similar. This can easily exceed 10.
+Nested includes inside each provider record also count, so a few providers can exceed 10. Count with a resolver-based checker.
 
 **Flattening:** Replace `include:` entries with explicit `ip4:` ranges by resolving the included domains to IPs. Flattening services automate this but require ongoing maintenance.
 
@@ -139,13 +139,15 @@ For ESPs (Mailchimp, Salesforce, HubSpot), either:
 
 ## DMARC Deep Dive
 
+Specified by RFC 9989 (May 2026), with reporting in RFC 9990 (aggregate) and RFC 9991 (failure). The `pct`, `rf` and `ri` tags are historic; `np`, `psd` and `t` are part of the current record. See SKILL.md for the rollout steps.
+
 ### DMARC Alignment Rules
 
 DMARC alignment compares the **RFC5322.From** (visible From address) with:
 1. **SPF alignment:** RFC5321.MailFrom (envelope sender) domain
 2. **DKIM alignment:** `d=` domain in DKIM-Signature
 
-**Relaxed alignment (default):** Organizational domain match. `mail.example.com` aligns with `example.com` (same organizational domain per public suffix list).
+**Relaxed alignment (default):** Organizational domain match. `mail.example.com` aligns with `example.com`. RFC 9989 finds the organizational domain with a DNS Tree Walk, which replaces reliance on a public suffix list.
 
 **Strict alignment:** Exact domain match. `mail.example.com` does NOT align with `example.com`.
 

@@ -69,8 +69,8 @@ Retention requirements vary by compliance and operational needs:
 |---|---|---|
 | **Real-time detection** | 0-90 days (hot) | SOC operations, active investigations |
 | **Investigation / Hunt** | 90-365 days (warm) | Incident response, threat hunting |
-| **Compliance (PCI DSS)** | 1 year online, 1 year archive | PCI DSS Requirement 10.7 |
-| **Compliance (HIPAA)** | 6 years | HIPAA audit trail requirements |
+| **Compliance (PCI DSS)** | At least 1 year, with recent months immediately available | PCI DSS audit log history (Requirement 10) |
+| **Compliance (HIPAA)** | 6 years for required documentation; confirm whether your audit logs fall under it | HIPAA Security Rule |
 | **Compliance (SOX)** | 7 years | Financial audit trail |
 | **Legal hold** | Indefinite | Litigation preservation |
 
@@ -104,14 +104,14 @@ title: Descriptive name of the detection
 id: UUID (globally unique, persistent)
 related:
     - id: UUID-of-related-rule
-      type: derived | obsoletes | merged | renamed | similar
+      type: derived | obsolete | merged | renamed | similar
 status: test | stable | experimental | deprecated | unsupported
 description: What this rule detects and why
 references:
     - https://link-to-threat-research
 author: Author name
-date: YYYY/MM/DD
-modified: YYYY/MM/DD
+date: YYYY-MM-DD
+modified: YYYY-MM-DD
 tags:
     - attack.tactic_name        # e.g., attack.execution
     - attack.technique_id       # e.g., attack.t1059.001
@@ -145,25 +145,28 @@ level: informational | low | medium | high | critical
 | `base64` | Match base64-encoded value | `CommandLine\|base64: 'malicious string'` |
 | `re` | Regular expression | `CommandLine\|re: '.*-e[nc]{0,3}o[de]{0,2}.*'` |
 | `cidr` | CIDR range match | `DestinationIp\|cidr: '10.0.0.0/8'` |
-| `windash` | Match Windows dash variants (-, /) | `CommandLine\|windash\|contains: '-bypass'` |
+| `windash` | Match Windows dash variants (-, /, en/em dash) | `CommandLine\|windash\|contains: '-bypass'` |
+| `base64offset` | Match a value anywhere inside a base64 string | `CommandLine\|base64offset\|contains: 'IEX'` |
+| `cased` | Case-sensitive match (default is case-insensitive) | `CommandLine\|contains\|cased: 'Invoke'` |
+| `exists` | Field present or absent | `ParentImage\|exists: true` |
+| `fieldref`, `neq` | Compare with another field; not equal | `SubjectUserName\|fieldref: TargetUserName` |
+| `lt`, `lte`, `gt`, `gte` | Numeric comparison | `DestinationPort\|gte: 1024` |
 
 ### SIGMA Backends
 
-SIGMA rules compile to platform-specific queries using backends (formerly sigmac, now pySigma + sigma-cli):
+SIGMA rules convert to platform-specific queries with `sigma-cli` and pySigma backends (they replace the old `sigmac`). Backends are plugins:
 
 ```bash
-# Convert to Splunk SPL
+sigma plugin list
+sigma plugin install splunk          # also: elasticsearch, kusto (Sentinel/Defender), ibm-qradar-aql
+sigma list targets                   # names accepted by -t
+sigma list pipelines                 # names accepted by -p
+
 sigma convert -t splunk -p sysmon rule.yml
-
-# Convert to Sentinel KQL
-sigma convert -t microsoft365defender rule.yml
-
-# Convert to Elastic (Lucene)
-sigma convert -t lucene rule.yml
-
-# Convert to QRadar AQL
-sigma convert -t qradar rule.yml
+sigma convert -t esql -p ecs_windows rules/
 ```
+
+Pick the processing pipeline that matches your field schema; a conversion with the wrong pipeline runs but matches nothing.
 
 ## Detection Engineering Methodology
 
@@ -171,8 +174,8 @@ sigma convert -t qradar rule.yml
 
 Map detections to ATT&CK to measure coverage:
 
-1. **Identify relevant techniques** -- Not all 200+ techniques apply to every environment. Filter by platform (Windows, Linux, Cloud, Network) and threat profile.
-2. **Map data sources** -- Each technique lists required data sources. Verify you are collecting them.
+1. **Identify relevant techniques** -- ATT&CK v20 (v20.2 data, December 2026) splits the former Defense Evasion tactic into Stealth and Defense Impairment; update older mappings. Not every technique applies to every environment. Filter by platform (Windows, Linux, Cloud, Network) and threat profile.
+2. **Map telemetry** -- ATT&CK describes detection through detection strategies, analytics, and data components (the old data source objects are deprecated). Verify you collect what they need.
 3. **Write detections per technique** -- Aim for multiple detections per technique (different data sources, different fidelity levels).
 4. **Track coverage** -- Use ATT&CK Navigator to visualize detection coverage. Identify gaps.
 

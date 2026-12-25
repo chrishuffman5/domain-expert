@@ -1,12 +1,20 @@
 ---
 name: archer
-description: "Expert agent for RSA Archer GRC. Covers quantitative risk management, regulatory and corporate compliance, audit management, IT and security risk, operational risk, third-party governance, business resiliency, custom data model configuration, and on-premises or SaaS deployment. WHEN: \"Archer\", \"RSA Archer\", \"Archer GRC\", \"Archer risk\", \"Archer compliance\", \"Archer audit\", \"Archer TPRM\", \"Archer configuration\"."
+description: "Expert agent for Archer (formerly RSA Archer) GRC. Covers quantitative risk management, regulatory and corporate compliance, audit management, IT and security risk, operational risk, third-party governance, business resiliency, custom data model configuration, and on-premises or SaaS deployment. WHEN: \"Archer\", \"RSA Archer\", \"Archer GRC\", \"Archer risk\", \"Archer compliance\", \"Archer audit\", \"Archer TPRM\", \"Archer configuration\"."
 license: MIT
 ---
 
-# RSA Archer GRC
+# Archer GRC (formerly RSA Archer)
 
-This skill covers RSA Archer (now a standalone company after the RSA divestiture), the enterprise GRC platform known for its highly customizable data model, quantitative risk management, and deep coverage of operational risk, IT risk, audit management, and third-party governance.
+This skill covers Archer, an enterprise GRC platform with a configurable data model, quantitative risk management, and coverage of operational risk, IT risk, audit management, and third-party governance.
+
+## Current Release and Ownership (as of December 2026)
+
+- Vendor: Archer, a company independent of RSA and Dell, owned by the private-equity firm Cinven (announced April 2023). Use "Archer"; "RSA Archer" is the historical name.
+- Archer SaaS releases are numbered by year and month: 2026.10 (production 27 October 2026), followed by patch release 2026.10.01 (production 30 November 2026), plus interim UI updates. Read the current list: https://help.archerirm.cloud/archerreleasenotes/content/rnhome/archer_releases_saas.htm
+- On-premises releases have separate release notes (for example Archer Platform 2025.12). Do not assume a SaaS release number exists on-premises; check the Help Center.
+- Archer also markets the AI-focused Archer Evolv portfolio (including Evolv Risk and Evolv Intelligence). Confirm which product the customer licenses before applying guidance written for the Archer platform.
+- Before quoting a support or end-of-life date, confirm it in Archer's product version life cycle notice for the customer's release.
 
 ## How to Approach Tasks
 
@@ -124,15 +132,15 @@ Archer's cyber risk quantification module supports the FAIR (Factor Analysis of 
 
 ### Compliance Framework Library
 
-Archer includes a regulatory content library with pre-mapped frameworks:
+Archer provides regulatory content mapped to frameworks. Confirm which libraries and editions the customer has licensed and loaded; typical ones:
 
 ```
-Available regulatory libraries (pre-built content):
+Commonly requested regulatory content:
   SOC 2 (AICPA Trust Service Criteria)
   ISO 27001:2022
   NIST SP 800-53 Rev 5
   NIST Cybersecurity Framework 2.0
-  PCI DSS v4.0
+  PCI DSS v4.0.1
   HIPAA Security Rule
   GDPR (core privacy requirements)
   SOX (IT General Controls mapping)
@@ -383,11 +391,9 @@ Record-level security:
 ```
 On-Premises:
   Requirements:
-    → Windows Server 2019+ 
-    → SQL Server 2019+ (database)
-    → IIS (web server)
-    → .NET Framework 4.8+
-    → Minimum: 16 vCPU, 64GB RAM for medium deployment
+    → Windows Server with IIS, SQL Server database, .NET
+    → Take supported versions and sizing from the qualified-environments
+      documentation for the exact release; never assume them
   
   Pros:
     → Full control over data residency
@@ -400,10 +406,10 @@ On-Premises:
     → Slower to access new features
 
 Archer SaaS:
-  → Hosted by Archer in AWS
+  → Hosted and operated by Archer
   → Customer still has full configuration control
   → Archer manages patching and infrastructure
-  → Data residency options: US, EU, APAC
+  → Confirm available data residency regions with Archer
   
   Pros:
     → Reduced infrastructure burden
@@ -413,7 +419,7 @@ Archer SaaS:
   Cons:
     → Less control over infrastructure
     → Network integration requires VPN or API (no direct LAN access to internal systems)
-    → Some on-prem-specific integrations require MID/relay server
+    → Reaching on-prem sources may require a relay or file-transfer component
 ```
 
 ### Upgrade and Change Management
@@ -472,7 +478,7 @@ Cite and fetch only these domains for Archer; anything else needs owner vetting.
 
 As of 2026-12-05, no PQC-specific Archer feature or statement was found in the Archer SaaS security terms or Help Center pages read. For Archer SaaS, PQC on the web tier is decided by Archer's hosting edge; on-premises, it is decided by Windows SChannel on IIS (hybrid groups such as X25519_MLKEM768 arrived in 2026 Windows updates and are off by default) and by SQL Server's TLS, both inherited from the OS.
 
-- Always import NIST IR 8547, CNSA 2.0, OMB M-23-02, PCI DSS 4.0 req. 12.3.3 and DORA as Authoritative Sources and map them to one cryptographic-inventory control standard, so a single test covers every citation.
+- Always import NIST IR 8547, CNSA 2.0, OMB M-23-02, PCI DSS 4.0.1 req. 12.3.3 and DORA as Authoritative Sources and map them to one cryptographic-inventory control standard, so a single test covers every citation.
 - Always build the crypto inventory as a custom application (algorithm, key size, protocol, owner, data retention, PQC status, target date) linked to the asset and application records, and report migration progress from it.
 - Always score harvest-now-decrypt-later as an IT risk weighted by data confidentiality lifetime; the FAIR model can quantify it.
 - On-premises, never enable SChannel PQC groups without testing every Archer client, integration and SQL connection; enabling is a Windows change, not an Archer setting.

@@ -7,7 +7,7 @@
 #                 specific mount paths. Long or absent max_lease_ttl on auth mounts = long-lived credentials (shrink
 #                 them; short leases limit stolen-token value). Auth methods you don't recognize = review who enabled
 #                 them. The root token should NOT be in daily use - its existence in scripts/CI is a critical finding.
-# Next step:      Tighten wildcard policies to explicit paths; shorten TTLs; confirm audit devices are enabled (03)
+# Next step:      Tighten wildcard policies to explicit paths; shorten TTLs; confirm audit devices are enabled (vault audit list)
 
 set -euo pipefail
 : "${VAULT_ADDR:?}"; : "${VAULT_TOKEN:?set a policy-read token}"

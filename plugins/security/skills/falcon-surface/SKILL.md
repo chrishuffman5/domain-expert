@@ -6,7 +6,11 @@ license: MIT
 
 # CrowdStrike Falcon Surface
 
-This skill covers CrowdStrike Falcon Surface (formerly Reposify, acquired by CrowdStrike in 2021). It has expertise in Falcon Surface's internet asset discovery, exposure scoring, integration with the CrowdStrike Falcon platform, EDR-to-EASM correlation, and attack surface reduction workflows.
+This skill covers CrowdStrike Falcon Surface (formerly Reposify), CrowdStrike's external attack surface management (EASM) capability. It covers internet asset discovery, exposure scoring, integration with the CrowdStrike Falcon platform, EDR-to-EASM correlation, and attack surface reduction workflows.
+
+## Current State (as of December 2026)
+
+CrowdStrike's current data sheet delivers EASM as part of **Falcon Exposure Management** and does not use the Falcon Surface name. Treat "Falcon Surface" as the earlier product name: use Exposure Management when talking about licensing, console areas and the API, and confirm with the customer which subscription they hold.
 
 ## How to Approach Tasks
 
@@ -21,7 +25,7 @@ This skill covers CrowdStrike Falcon Surface (formerly Reposify, acquired by Cro
 
 ## Product Overview
 
-**Falcon Surface:** CrowdStrike's EASM module within the Falcon platform.
+**EASM in Falcon Exposure Management:** internet-facing asset discovery and exposure tracking inside the Falcon platform. Internet Exposure Identification links internet-facing assets to internal systems.
 
 **Key differentiators:**
 - Native integration with Falcon platform (same console as EDR, threat intelligence, exposure management)
@@ -45,22 +49,11 @@ This skill covers CrowdStrike Falcon Surface (formerly Reposify, acquired by Cro
 
 ### Discovery Process
 
-Falcon Surface uses:
-- **Certificate Transparency Logs:** Discovers subdomains via crt.sh and similar
-- **DNS enumeration:** Subdomain brute force, zone transfers, passive DNS
-- **Shodan/Censys data correlation:** Internet-wide scan data
-- **Web crawling:** Links, JavaScript endpoints, sitemap exploration
-- **WHOIS/BGP:** IP ownership attribution
-- **CrowdStrike intel enrichment:** Threat actors known to target discovered technologies
+CrowdStrike describes the discovery as continuous, real-time internet mapping that covers internet-facing assets, shadow IT, unknown exposures and external attack paths. Do not promise a particular collection method (certificate transparency, DNS brute force, third-party scan feeds) without vendor documentation for it.
 
 ### Attribution Confidence
 
-Each discovered asset is scored for attribution confidence:
-- **Confirmed:** Directly tied to seed domain/IP (same certificate, direct DNS)
-- **Probable:** Strong indicators (subdomain pattern, certificate with company name)
-- **Possible:** Indirect link (technology fingerprint, content analysis)
-
-Review "Possible" assets before accepting into monitored inventory.
+Each asset carries a `confidence` field. Review low-confidence assets before acting on them, and use the triage fields (`triage.status`, `triage.assigned_to`, `triage.action`) to record the decision.
 
 ## Exposure Analysis
 
@@ -152,7 +145,7 @@ CrowdStrike Adversary Intelligence enriches EASM findings:
 
 ## API
 
-Falcon Surface data accessible via CrowdStrike Falcon API:
+External assets are read through the Exposure Management service collection of the Falcon API (`/fem/...` endpoints; FalconPy `ExposureManagement`):
 
 ```python
 from falconpy import ExposureManagement
@@ -162,21 +155,23 @@ falcon = ExposureManagement(
     client_secret="YOUR_CLIENT_SECRET"
 )
 
-# Get attack surface findings
 response = falcon.query_external_assets(
-    filter="severity:'CRITICAL'",
+    filter="asset_type:'ip'+last_seen:>'now-7d'",
     limit=100
 )
-
-for asset_id in response['body']['resources']:
-    details = falcon.get_external_assets(ids=asset_id)
-    print(details['body']['resources'])
+ids = response["body"]["resources"]
+if ids:
+    details = falcon.get_external_assets(ids=ids)  # max 100 IDs per call
+    print(details["body"]["resources"])
 ```
+
+Useful filter fields: `asset_type`, `confidence`, `criticality`, `internet_exposure`, `ip.services.port`, `dns_domain.fqdn`, `ip.aid` (the Falcon sensor ID, for EDR correlation), `triage.status`.
 
 ## Official Vendor Sources
 Cite and fetch only these domains for Falcon Surface; anything else needs owner vetting.
 - Vendor: CrowdStrike
-- Domains: `crowdstrike.com`, `www.crowdstrike.com`, `trust.crowdstrike.com`
+- Domains: `crowdstrike.com`, `www.crowdstrike.com`, `trust.crowdstrike.com`, `github.com/CrowdStrike`
+- Current product sources (December 2026): https://www.crowdstrike.com/content/dam/crowdstrike/marketing/en-us/documents/pdfs/data-sheets/falcon-exposure-management-data-sheet.pdf, https://github.com/CrowdStrike/falconpy
 - Key pages: https://crowdstrike.com/products/security-and-it-operations/falcon-surface/faq, https://www.crowdstrike.com/en-us/resources/data-sheets/falcon-surface/, https://trust.crowdstrike.com/
 
 ## Post-Quantum Cryptography (PQC)

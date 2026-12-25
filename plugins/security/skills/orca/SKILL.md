@@ -8,6 +8,8 @@ license: MIT
 
 This skill covers Orca Security — the cloud security platform that pioneered SideScanning technology for agentless workload scanning. Orca provides a comprehensive CNAPP covering CSPM, CWPP, CIEM, DSPM, API security, and AI-SPM without requiring agents in customer workloads.
 
+**Current state (as of December 2026):** The Orca Platform is agentless-first around SideScanning, and Orca also offers the Orca Sensor for runtime visibility. Announcements in March 2026 added a Threat Investigation Agent, an AppSec Triage Agent, runtime AI threat detection, Orca Missions and code reachability analysis. Confirm general availability and licensing for each with Orca.
+
 ## How to Approach Tasks
 
 When you receive a request:
@@ -36,7 +38,7 @@ Orca's SideScanning is the core differentiator — it scans workload storage wit
 
 **Mechanism:**
 1. Orca reads cloud storage snapshots (EBS snapshots, Azure managed disk snapshots, GCS disk snapshots) — the same data that backs running VMs and containers
-2. Snapshots are mounted in Orca's own cloud infrastructure as read-only volumes
+2. Snapshots stay in your cloud account; Orca's engine reads them read-only, from Orca's environment by default or inside your account in in-account (Orca Pod) mode
 3. Orca's scanning engine reads the filesystems, package databases, configuration files, and sensitive data
 4. Snapshots are immediately deleted after scanning
 
@@ -49,7 +51,7 @@ Orca's SideScanning is the core differentiator — it scans workload storage wit
 - Active processes at time of snapshot (from `/proc` and OS state files)
 - User accounts, SSH keys, cron jobs → persistence indicators
 
-**What SideScanning does NOT cover:**
+**What SideScanning does NOT cover (consider the Orca Sensor or a runtime tool):**
 - Real-time runtime behavioral detection (what a process does at execution time)
 - In-memory threats
 - Network-level behavioral anomalies in real time
@@ -67,7 +69,7 @@ Orca's SideScanning is the core differentiator — it scans workload storage wit
 | Configuration analysis | Yes | Yes |
 | Secrets on disk | Yes | Yes |
 | Sensitive data classification | Yes | Varies |
-| Real-time runtime detection | No | Yes |
+| Real-time runtime detection | No (needs Orca Sensor) | Yes |
 | Process behavioral analytics | No (snapshot-time only) | Yes |
 | Zero performance impact | Yes | Near-zero (agent has small overhead) |
 | Deployment complexity | Low (no agents) | Medium (agent lifecycle management) |
@@ -100,7 +102,7 @@ Orca uses context-aware risk scoring to prioritize findings:
 - **Asset value:** Is this a production system? Does it hold sensitive data?
 - **Attack path depth:** How many steps to reach a critical asset?
 
-**The result:** An Orca risk score (0-100) that represents actual business risk — not just raw vulnerability count or CVSS scores in isolation.
+**The result:** An Orca score (check the scale shown in your console) that represents actual business risk — not just raw vulnerability count or CVSS scores in isolation.
 
 **Why this matters:**
 - A CVSS 9.8 CVE on an isolated dev VM with no network exposure = low risk
@@ -255,7 +257,7 @@ Orca often surfaces thousands of findings on initial deployment. Recommended tri
 1. **Focus on critical attack paths first** — Use Orca's attack path view, not the flat alert list
 2. **Filter by environment** — Tag production resources; prioritize prod over dev
 3. **Filter by internet exposure** — Internet-exposed assets with critical findings first
-4. **Use risk score threshold** — Start with risk score > 70 as the initial actionable set
+4. **Use a score threshold** — Start with the highest score band as the initial actionable set
 5. **Create suppression rules** for:
    - Known-good configurations (documented exceptions)
    - Dev/sandbox accounts with different risk tolerance
@@ -292,11 +294,11 @@ Track over time:
 Cite and fetch only these domains for Orca Security; anything else needs owner vetting.
 - Vendor: Orca Security
 - Domains: `orca.security`, `trustcenter.orca.security`
-- Key pages: https://orca.security/wp-content/uploads/2024/11/Orca-SideScanning-Technical-Brief-Digital.pdf, https://trustcenter.orca.security/
+- Key pages: https://orca.security/resources/press-releases/orca-advances-ai-first-cloud-defense/, https://orca.security/wp-content/uploads/2024/11/Orca-SideScanning-Technical-Brief-Digital.pdf, https://trustcenter.orca.security/
 
 ## Post-Quantum Cryptography (PQC)
 
-As of 2026-12, Orca offers a Post-Quantum Cryptography compliance framework (blog 2026-07-10, available to existing customers): an agentless cryptographic asset inventory that finds RSA/ECC use across the cloud estate and prioritizes findings as broken classically today, harvest-now-decrypt-later risk, then longer-term migration, aligned to NIST PQC standards. The vendor page does not say which asset types (certificates, KMS keys, TLS policies, library versions) the framework covers.
+As of December 2026, Orca offers a Post-Quantum Cryptography compliance framework (blog 2026-07-10, available to existing customers): an agentless cryptographic asset inventory that finds RSA/ECC use across the cloud estate and prioritizes findings as broken classically today, harvest-now-decrypt-later risk, then longer-term migration, aligned to NIST PQC standards. The vendor page does not say which asset types (certificates, KMS keys, TLS policies, library versions) the framework covers.
 
 - Always enable the PQC framework alongside existing compliance frameworks so findings flow into the same risk score and alerting.
 - Always confirm coverage per asset type against your own inventory (ELB/CDN TLS policies, KMS asymmetric keys, certificates, OpenSSL below 3.5 in workloads); build custom Orca queries for gaps rather than assuming the framework covers them.
@@ -309,5 +311,5 @@ Read `references/encryption.md` for storage and transport encryption, PQ status,
 
 Load this when you need deep architectural knowledge:
 
-- `references/vulnerability-management.md` -- Vulnerability-management-specific angle: Sonar Query Language examples, CNAPP capabilities, and an Orca-vs-Wiz-vs-Prisma-Cloud comparison. Read when the user's intent is vuln scanning/prioritization rather than CSPM/CNAPP posture.
+- `references/vulnerability-management.md` -- Vulnerability-management-specific angle: Sonar Query Language examples, CNAPP capabilities, and SideScanning versus agent-based scanning. Read when the user's intent is vuln scanning/prioritization rather than CSPM/CNAPP posture.
 - `references/encryption.md` -- Storage and transport encryption, post-quantum status, actions, and vendor sources.

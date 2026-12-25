@@ -26,9 +26,9 @@ Root: `${CLAUDE_PLUGIN_ROOT}/skills/<platform>/` — every platform is a sibling
 
 | Subdomain overview skill | Platform skills |
 |---|---|
-| `iam` | ad-ds (+ `references/versions/{2016,2019,2022,2025}.md`), ad-cs, ad-fs, entra-id, okta, auth0, keycloak, ping-identity, sailpoint, aws-iam, gcp-iam |
-| `edr` | crowdstrike, defender-endpoint, sentinelone, cortex-xdr, carbon-black, elastic-defend, sophos, wazuh |
-| `siem` | sentinel, splunk (+ `references/versions/{9.4,10.0}.md`), splunk-es, elastic-security (+ `references/versions/{8.x,9.x}.md`), qradar, chronicle, logscale, xsiam, and sub-discipline `soar` (sentinel-playbooks, splunk-soar, tines, torq, xsoar) |
+| `iam` | ad-ds (+ `references/versions/{2016,2019,2022,2025}.md`), ad-cs, ad-fs, entra-id, okta, auth0, keycloak (+ `references/versions/26.md`), ping-identity, sailpoint, aws-iam, gcp-iam |
+| `edr` | crowdstrike, defender-endpoint, sentinelone, cortex-xdr, carbon-black, elastic-defend, sophos, wazuh (+ `references/versions/{4.14,5.0}.md`) |
+| `siem` | sentinel, splunk (+ `references/versions/{9.4,10.0,10.4,10.9}.md`), splunk-es, elastic-security (+ `references/versions/{8.x,9.x}.md`), qradar, chronicle, logscale, xsiam, and sub-discipline `soar` (sentinel-playbooks, splunk-soar, tines, torq, xsoar) |
 | `secrets` | vault, cyberark, aws-secrets, azure-key-vault, 1password-secrets, doppler, infisical, sops, and sub-discipline `pki` (cert-manager, digicert, ejbca, lets-encrypt, smallstep, venafi) |
 | `cloud-security` | wiz, prisma-cloud, orca, defender-cloud, aws-security-hub (each also doubles as the vulnerability-management-angle skill for that platform — see below), and sub-discipline `container-security` (aqua, falco, sysdig) |
 | `network-security` | cisco-ise, clearpass, fortinac, illumio, guardicore, snort, suricata, zeek |
@@ -39,7 +39,7 @@ Root: `${CLAUDE_PLUGIN_ROOT}/skills/<platform>/` — every platform is a sibling
 | `zero-trust` | zscaler, netskope, prisma-access, cloudflare-zt, cato |
 | `threat-intel` | misp, recorded-future, mandiant, threatconnect |
 | `grc` | vanta, drata, onetrust, archer, servicenow-grc |
-| `backup-security` | veeam, rubrik, commvault, cohesity |
+| `backup-security` | veeam (+ `references/versions/{12.3,13}.md`), rubrik, commvault, cohesity |
 
 **Shipped diagnostic scripts** — read-only defensive audits, prefer verbatim: `entra-id/scripts/` (3 Graph PowerShell: privileged-role, conditional-access, stale-guest/app-credential audits), `ad-ds/scripts/` (2 RSAT: tier-0 group membership, Kerberoast/AS-REP exposure), `vault/scripts/` (2: seal/HA health, auth/policy over-breadth), `crowdstrike/scripts/` (1: detection summary by severity/tactic). All are posture review — no changes, no response actions.
 

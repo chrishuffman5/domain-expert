@@ -8,6 +8,13 @@ license: MIT
 
 This skill covers smallstep's step-ca (open-source CA) and step CLI. It has deep knowledge of internal PKI, OIDC-based issuance, short-lived certificates, SSH certificate authority patterns, and Kubernetes integration.
 
+## Current Releases (as of December 2026)
+
+- **step-ca** (`smallstep/certificates`) 0.31.0 and **step CLI** (`smallstep/cli`) 0.31.1, both released 2026-12-15.
+- New CAs from `step ca init` now use ECDSA **P-384** root, intermediate and SSH keys (was P-256); choose with `--kty`/`--crv`. `step certificate create` and `step ssh certificate` still default EC keys to P-256.
+- ML-DSA-44/65/87 keys are supported; step-ca needs a build with Go 1.27 or newer for this, and JWK/JWT token flows in step-ca do not accept ML-DSA yet (ACME account keys do).
+- step-ca needs Go 1.26+ to build from source.
+
 ## How to Approach Tasks
 
 1. **Classify the request**:
@@ -39,21 +46,15 @@ smallstep excels at:
 # macOS
 brew install step
 
-# Linux
-curl -L https://dl.smallstep.com/install/linux/amd64/step/latest/step.tar.gz | tar xz
-sudo install step /usr/local/bin/
+# Debian/Ubuntu and RHEL/Fedora: add the repository from https://smallstep.com/docs/step-cli/installation/
+# then install the `step-cli` (and `step-ca`) packages
 
 # Windows (scoop)
 scoop bucket add smallstep https://github.com/smallstep/scoop-bucket.git
-scoop install step
+scoop install smallstep/step
+scoop install smallstep/step-ca
 
-# Install step-ca
-# macOS
-brew install step-ca
-
-# Linux
-curl -L https://dl.smallstep.com/install/linux/amd64/step-ca/latest/step-ca.tar.gz | tar xz
-sudo install step-ca /usr/local/bin/
+# step-ca on macOS is installed together with step by `brew install step`
 ```
 
 ---
@@ -79,7 +80,7 @@ step ca init \
 #   Intermediate CA key: ~/.step/secrets/intermediate_ca_key (encrypted)
 ```
 
-Check the generated CA key type with `step certificate inspect ~/.step/certs/root_ca.crt` (the `step ca init` reference does not state its default; ECDSA P-256 assumed [UNVERIFIED for your version]). If browsers trust this CA, Chrome intends to stop trusting ECDSA P-256 CA keys from 2027-03-15 (whether private roots are in scope is [UNVERIFIED]); for new hierarchies create a P-384 root with `step certificate create "Example Root CA" root_ca.crt root_ca_key --profile root-ca --kty EC --crv P-384` (`step certificate create` itself defaults to EC P-256) and pass it via `step ca init --root root_ca.crt --key root_ca_key`; then inspect the intermediate init generates.
+`step ca init` from step CLI 0.31.1 creates P-384 keys. CAs initialized with earlier releases are usually P-256: check with `step certificate inspect ~/.step/certs/root_ca.crt`. If browsers trust the CA, Chrome intends to stop trusting ECDSA P-256 CA keys from 2027-03-15 (whether private roots are in scope is [UNVERIFIED]); plan a new P-384 hierarchy. Add `--ssh` to `step ca init` to create the SSH CA.
 
 ### Start the CA
 
@@ -143,17 +144,16 @@ step ca provisioner add acme --type ACME
 # ACME directory URL
 # https://ca.internal.example.com:8443/acme/acme/directory
 
-# certbot with step-ca
+# certbot with step-ca: trust the private root via REQUESTS_CA_BUNDLE
 step ca root root.crt  # Download root certificate
-certbot certonly \
+sudo REQUESTS_CA_BUNDLE=$PWD/root.crt certbot certonly \
     --server https://ca.internal.example.com:8443/acme/acme/directory \
     --standalone \
     -d myservice.internal.example.com \
     --email admin@example.com \
-    --agree-tos \
-    --no-verify-ssl  # Only if TLS uses private root (configure properly in production)
+    --agree-tos
 
-# Better: Install step root CA in system trust store
+# Install the step root CA in the system trust store for other clients
 sudo step certificate install root.crt
 ```
 
@@ -180,7 +180,7 @@ step ca certificate user@example.com user.crt user.key \
 
 ### Kubernetes Service Account Provisioner
 
-For pods to get certificates without static credentials:
+For pods to get certificates without static credentials. It performs little to no validation of the CSR (any valid token can request any SANs), so use it only in trusted setups:
 
 ```bash
 # Add K8sSA provisioner
@@ -191,7 +191,7 @@ step ca provisioner add k8s-sa \
 # Pod authentication: uses projected service account token
 step ca certificate myapp myapp.crt myapp.key \
     --provisioner k8s-sa \
-    --token $(cat /var/run/secrets/kubernetes.io/serviceaccount/token)
+    --k8ssa-token-path /var/run/secrets/kubernetes.io/serviceaccount/token
 ```
 
 ### Cloud Instance Provisioners
@@ -235,40 +235,43 @@ step ca provisioner add ssh-users \
     --configuration-endpoint https://dev-xxx.okta.com/.well-known/openid-configuration
 
 # User requests SSH certificate (after Okta login)
-step ssh certificate user@example.com \
+step ssh certificate user@example.com id_ecdsa \
     --provisioner ssh-users
-# Creates: ~/.step/ssh/id_ecdsa-cert.pub
+# Creates: id_ecdsa, id_ecdsa.pub, id_ecdsa-cert.pub (and adds the key to ssh-agent)
 
-# Certificate is valid for default duration (8-12 hours)
-# Extensions in certificate define principals, force-command, etc.
+# Default user certificate lifetime is 16h (maximum 24h)
 ```
 
-**Host trust**: Users' SSH config or authorized_keys replacement:
+**User CA trust**: on each host, put the user CA public key in `TrustedUserCAKeys`:
 ```bash
-# Add step-ca as SSH CA to known_hosts (for host cert verification)
-step ssh config --host --roots >> /etc/ssh/ssh_known_hosts
+step ssh config --roots > /etc/ssh/ssh_user_key.pub
+# sshd_config: TrustedUserCAKeys /etc/ssh/ssh_user_key.pub
 ```
 
 ### SSH Host Certificates
 
-Hosts present certificates signed by step-ca instead of generating self-signed host keys:
+Hosts present certificates signed by step-ca instead of relying on trust-on-first-use host keys:
 
 ```bash
-# On the server: get a host certificate (via systemd or init)
-step ssh certificate $(hostname) /etc/ssh/ssh_host_ecdsa_key-cert.pub \
-    --host \
-    --provisioner aws-prod \  # Uses EC2 instance identity for auth
-    --san $(hostname) \
-    --san $(hostname).internal.example.com
+# On the server: sign the existing host public key, authenticating with cloud instance identity
+step ssh certificate $(hostname) /etc/ssh/ssh_host_ecdsa_key.pub \
+    --host --sign \
+    --provisioner aws-dev \
+    --principal $(hostname) \
+    --principal $(hostname).internal.example.com
 
 # sshd_config: point to host certificate
 HostCertificate /etc/ssh/ssh_host_ecdsa_key-cert.pub
 ```
 
-**User trust**: Clients trust the step-ca SSH CA instead of individual host keys:
+Default and maximum host certificate lifetime is 30 days.
+
+**Host trust**: Clients trust the step-ca SSH host CA instead of individual host keys:
 ```bash
-# In ~/.ssh/known_hosts
-@cert-authority *.internal.example.com <step-ca-ssh-host-public-key>
+# Print the host CA public key, then add it to known_hosts
+step ssh config --host --roots
+# ~/.ssh/known_hosts:
+# @cert-authority *.internal.example.com <step-ca-ssh-host-public-key>
 ```
 
 ### SSH Certificate Rotation
@@ -278,10 +281,10 @@ Automate host certificate renewal with a systemd timer:
 ```bash
 # /usr/local/bin/renew-ssh-cert.sh
 #!/bin/bash
-step ssh certificate $(hostname) /etc/ssh/ssh_host_ecdsa_key-cert.pub \
-    --host \
-    --provisioner aws-prod \
-    --san $(hostname) \
+step ssh certificate $(hostname) /etc/ssh/ssh_host_ecdsa_key.pub \
+    --host --sign \
+    --provisioner aws-dev \
+    --principal $(hostname) \
     --force
 systemctl reload sshd
 ```
@@ -308,7 +311,7 @@ helm install step-certificates smallstep/step-certificates \
     --create-namespace
 
 # Or cert-manager integration:
-# step-ca as ClusterIssuer backend via step-issuer
+# step-ca as ClusterIssuer backend via step-issuer (uses a JWK provisioner)
 helm install step-issuer smallstep/step-issuer \
     --namespace step-ca
 ```
@@ -323,10 +326,11 @@ spec:
   url: https://step-ca.step-ca.svc.cluster.local
   caBundle: <base64-root-ca-cert>
   provisioner:
-    name: k8s-sa
+    name: admin                 # a JWK provisioner
     kid: <provisioner-key-id>
     passwordRef:
       name: step-ca-provisioner-password
+      namespace: step-ca
       key: password
 
 ---
@@ -373,9 +377,9 @@ spec:
       "minTLSCertDuration": "5m",
       "maxTLSCertDuration": "24h",
       "defaultTLSCertDuration": "24h",
-      "disableRenewalUntilPercentage": 66,
+      "disableRenewal": false,
       "minHostSSHCertDuration": "5m",
-      "maxHostSSHCertDuration": "1680h",
+      "maxHostSSHCertDuration": "720h",
       "defaultHostSSHCertDuration": "720h",
       "minUserSSHCertDuration": "5m",
       "maxUserSSHCertDuration": "24h",
@@ -383,36 +387,32 @@ spec:
     },
     "provisioners": [...],
     "template": {
-      "subject": {
-        "country": "US",
-        "organization": "Example Corp",
-        "commonName": "{{ .Subject.CommonName }}"
-      },
-      "sans": {{ toJson .SANs }},
-      "keyUsage": ["digitalSignature"],
-      "extKeyUsage": ["serverAuth", "clientAuth"]
+      "country": "US",
+      "organization": "Example Corp"
     }
   }
 }
 ```
+
+`authority.template` only sets default subject (ASN.1 DN) values. To control SANs, key usage or extended key usage, attach an X.509 template to a provisioner (`options.x509.templateFile`).
 
 ---
 
 ## Certificate Renewal
 
 ```bash
-# Renew certificate (must be within renewal window — last 1/3 of lifetime)
+# Renew a certificate (mTLS with the current certificate; expired ones are refused by default)
 step ca renew myservice.crt myservice.key \
     --ca-url https://ca.internal.example.com:8443 \
     --root root.crt
 
-# Force renewal (before window)
+# Overwrite the files without prompting
 step ca renew --force myservice.crt myservice.key
 
 # Daemon mode: auto-renew continuously
 step ca renew --daemon myservice.crt myservice.key \
     --exec "systemctl reload myservice"
-# Renews at 66% of lifetime, executes --exec command after successful renewal
+# Renews before 2/3 of the lifetime has elapsed, executes --exec command after successful renewal
 ```
 
 The `--daemon` mode is ideal for long-running services that need certificate rotation without restarts.
@@ -429,20 +429,19 @@ step ca certificate service-a service-a.crt service-a.key \
     --not-after 1h \
     --san service-a.internal.example.com \
     --provisioner k8s-sa \
-    --token $(cat /var/run/secrets/kubernetes.io/serviceaccount/token)
+    --k8ssa-token-path /var/run/secrets/kubernetes.io/serviceaccount/token
 
 # Service B trusts service-a's certificate because it's signed by the same CA
 # Both services' TLS library verifies the cert chain to the internal root CA
 
 # Renewal daemon keeps cert fresh
-step ca renew --daemon service-a.crt service-a.key \
-    --not-after 1h
+step ca renew --daemon service-a.crt service-a.key
 ```
 
 ### Replace SSH Keys with Certificates Org-Wide
 
 1. Initialize step-ca with OIDC + SSH provisioner
-2. Add step-ca SSH host public key to all hosts' `ssh_known_hosts`
+2. Add the step-ca SSH host CA public key to clients' `known_hosts` (`@cert-authority`)
 3. Add step-ca SSH user CA public key to all hosts' `TrustedUserCAKeys`
 4. Provision host certificates on all servers
 5. Users authenticate with `step ssh login` (browser-based OIDC)
@@ -453,15 +452,15 @@ step ca renew --daemon service-a.crt service-a.key \
 Cite and fetch only these domains for smallstep (step-ca, step CLI); anything else needs owner vetting.
 - Vendor: Smallstep
 - Domains: `smallstep.com`, `dl.smallstep.com`, `smallstep.github.io`, `github.com/smallstep`
-- Key pages: https://smallstep.com/docs/step-ca/configuration/, https://smallstep.com/docs/step-cli/reference/certificate/create/, https://smallstep.com/blog/post-quantum-cryptography-at-smallstep/, https://github.com/smallstep/certificates/releases
+- Key pages: https://smallstep.com/docs/step-ca/configuration/, https://smallstep.com/docs/step-cli/reference/certificate/create/, https://smallstep.com/blog/post-quantum-cryptography-at-smallstep/, https://github.com/smallstep/certificates/releases, https://github.com/smallstep/cli/releases
 
 ## Post-Quantum Cryptography (PQC)
 
-As of 2026-12, step-ca (> v0.28.3) and step CLI (> v0.28.6) support hybrid X25519MLKEM768 TLS key exchange (opt-in with `GODEBUG=tlsmlkem=1` on builds where it is not yet default); ML-DSA, hybrid, and PQ SSH certificates are not supported.
+As of December 2026, step-ca 0.31.0 and step CLI 0.31.1 build with Go 1.26+, where hybrid X25519MLKEM768 TLS key exchange is on by default (releases from 0.28.x built with older Go needed `GODEBUG=tlsmlkem=1`). ML-DSA keys are now supported (step-ca built with Go 1.27+); hybrid certificates and PQ SSH certificates are not.
 
 - Always enable and verify X25519MLKEM768 on the CA endpoint; enrollment traffic carries tokens and is harvest-now-decrypt-later exposed.
-- Always keep short leaf lifetimes and offline roots; signature migration waits on Smallstep's hybrid-CA roadmap.
+- Always keep short leaf lifetimes and offline roots; pilot ML-DSA hierarchies only after confirming every relying party can verify them.
 - Never assume PQ protection from the CA alone; both client and server must offer ML-KEM or the handshake falls back silently.
-- Always check whether your root/intermediate keys are ECDSA P-256 if browsers trust them: Chrome intends to stop trusting P-256 CA keys from 2027-03-15 (Google: https://blog.google/security/keeping-https-connections-safe-in-chrome/, fetched 2026-12-05); scope for private roots is [UNVERIFIED]. Prefer P-384 or RSA CA keys for new hierarchies.
+- Always check whether your root/intermediate keys are ECDSA P-256 if browsers trust them: Chrome intends to stop trusting P-256 CA keys from 2027-03-15 (Google: https://blog.google/security/keeping-https-connections-safe-in-chrome/, fetched 2026-12-05); scope for private roots is [UNVERIFIED]. New hierarchies from step CLI 0.31.1 are P-384 already.
 
-Read `references/encryption.md` for storage and transport encryption, PQ status, actions and sources. Read `references/pqc-security.md` for version details, GODEBUG configuration, verification, and the hybrid-CA roadmap.
+Read `references/encryption.md` for storage and transport encryption, PQ status, actions and sources. Read `references/pqc-security.md` for version details, ML-KEM and ML-DSA configuration, verification, and the hybrid-CA roadmap.

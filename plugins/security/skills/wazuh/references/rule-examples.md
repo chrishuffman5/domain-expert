@@ -1,4 +1,6 @@
-# Wazuh Custom Rule Examples
+# Wazuh Custom Rule Examples (4.14 XML)
+
+Wazuh 5.0 does not load these; it uses Sigma-based rules (`versions/5.0.md`).
 
 **Detect PowerShell with encoded command (from Sysmon Event ID 1):**
 ```xml
