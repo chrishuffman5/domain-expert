@@ -148,8 +148,10 @@ slow.net        smtp:[relay.slow.net]:25
 Milters plug into the smtpd pipeline via the Sendmail Milter API:
 
 ```ini
-smtpd_milters = inet:127.0.0.1:8891    # SMTP-received mail
-non_smtpd_milters = inet:127.0.0.1:8891 # Locally submitted mail
+# SMTP-received mail
+smtpd_milters = inet:127.0.0.1:8891
+# Locally submitted mail
+non_smtpd_milters = inet:127.0.0.1:8891
 ```
 
 **Socket formats:**
@@ -162,10 +164,12 @@ smtpd_milters = {
     inet:127.0.0.1:8891,
     connect_timeout=10s,
     default_action=accept
-}
+    }
 ```
 
-`milter_default_action` controls behavior when milter is unavailable: `accept`, `reject`, `tempfail` (default), `quarantine`.
+Indent the closing brace: a line that starts in column one begins a new setting, and Postfix then refuses to start.
+
+`milter_default_action` controls behavior when milter is unavailable: `accept`, `reject`, `tempfail` (default through 3.10), `shutdown` (3.11+ and its default: 421 and disconnect), `quarantine`.
 
 **Milter actions:** Accept, reject (with custom error), discard, quarantine, add/remove/change headers, add/remove recipients.
 
@@ -213,8 +217,9 @@ smtpd_recipient_restrictions = permit_mynetworks, permit_sasl_authenticated, rej
 
 | Type | Usage | Notes |
 |------|-------|-------|
-| `lmdb` | General key-value | Preferred on modern systems |
-| `hash` | General key-value | Berkeley DB; legacy |
+| `lmdb` | General key-value | Preferred; also for caches (`postscreen_cache_map`, TLS session cache) |
+| `hash` / `btree` | General key-value | Berkeley DB; legacy, being removed by Linux distros. Postfix 3.11 adds `postfix non-bdb` migration support |
+| `cdb` | Read-mostly key-value | Non-Berkeley-DB alternative to `lmdb` for static tables |
 | `pcre` | Regex matching | Read-only, full file in memory |
 | `regexp` | POSIX regex | Less powerful than pcre |
 | `ldap` | LDAP directory | No reload needed after changes |

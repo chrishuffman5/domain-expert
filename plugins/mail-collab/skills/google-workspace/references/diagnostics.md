@@ -23,10 +23,10 @@ Admin Console > Reporting > Email log search. Traces message delivery for the pa
 
 1. **Check MX records:** Verify MX points to Google Workspace servers:
 ```dns
-aspmx.l.google.com. (priority 1)
-alt1.aspmx.l.google.com. (priority 5)
-alt2.aspmx.l.google.com. (priority 5)
+smtp.google.com. (priority 1, the only record in a current setup)
 ```
+
+Accounts set up before 2023 may still use `aspmx.l.google.com` (priority 1) and its `alt1` to `alt4` alternates. That set is still supported. Do not mix in records for other mail systems unless you route on purpose.
 
 2. **Check SPF/DKIM/DMARC of sender:** If sender's authentication fails, Gmail may reject or spam-classify.
 
@@ -59,7 +59,7 @@ Common routing misconfigurations:
 |---|---|---|
 | External mail loops | Routing rule sends back to original sender's domain | Add exception for sender domain |
 | Duplicate messages | Multiple routing rules match same message | Review rule priority and conditions |
-| Internal mail not delivered | `mydestination` or default routing overridden | Check default routing and inbound gateway settings |
+| Internal mail not delivered | Default routing overridden, or split delivery misconfigured | Check default routing and inbound gateway settings |
 | Disclaimer not applied | Content compliance rule conditions too narrow | Broaden matching criteria |
 | Mail forwarded to wrong address | Catch-all or default routing misconfigured | Check default routing in Admin Console |
 
@@ -83,8 +83,8 @@ Common routing misconfigurations:
 | `User suspend conflict` | User exists in Google but not in AD | Check deletion policy; configure suspend vs. delete behavior |
 | `Group member does not exist in Google` | External email in AD group | Enable "ignore external members" or provision external contacts |
 | `Cannot create user: email already exists` | Email conflict with existing Google account | Delete or rename conflicting account, or merge |
-| `Token expired or revoked` | OAuth token invalid | Re-authorize GCDS with a super admin account |
-| `SSL handshake failure` | TLS version mismatch or proxy interference | Update Java trust store, check proxy settings |
+| `Token expired or revoked` | OAuth token invalid, or GCDS too old to authenticate (4.5.7 and earlier; before 4.7.14 for the command line) | Upgrade GCDS, then re-authorize with a super admin account |
+| `SSL handshake failure` | TLS version mismatch or proxy interference | Upgrade GCDS (it bundles its own Java), import the proxy CA into the GCDS trust store, check proxy settings |
 
 ### SCIM Provisioning Issues (Entra ID)
 
@@ -129,15 +129,16 @@ gam user compromised@example.com show forward
 # GAM: Check user's filters
 gam user compromised@example.com show filters
 
-# GAM: Revoke all OAuth tokens
-gam user compromised@example.com deprovision
+# GAM: Delete app passwords, backup codes and access tokens, and sign the user out
+# Run this before suspending: backup codes are not removed for suspended users
+gam user compromised@example.com deprovision signout
 
 # GAM: Force password change
 gam update user compromised@example.com password NewSecurePass123! changepassword on
 ```
 
 **Remediation steps:**
-1. Suspend account immediately if active compromise
+1. Suspend account immediately if active compromise (unsuspend briefly to delete backup codes with GAM)
 2. Reset password
 3. Revoke all OAuth tokens and app passwords
 4. Remove suspicious mail filters and forwarding
@@ -160,7 +161,7 @@ gam update user compromised@example.com password NewSecurePass123! changepasswor
 
 1. Verify user is a member of the Shared Drive
 2. Check permission level (Viewer cannot upload, Commenter cannot edit)
-3. Check if Shared Drive has reached 400,000 item limit
+3. Check if Shared Drive has reached the 500,000 item limit (trash counts)
 4. Verify user's account is active (not suspended)
 
 ### Drive API Errors

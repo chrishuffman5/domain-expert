@@ -47,7 +47,7 @@ Google Workspace automatically provisions a Cloud Identity Premium account:
 
 Enterprise features beyond consumer Gmail:
 - **Hosted S/MIME:** Admin uploads certificates; messages auto-encrypt between S/MIME parties. Admin Console > Apps > Gmail > User settings > S/MIME.
-- **Client-side encryption (CSE):** Customer-held keys via external KMS. Enterprise Plus only.
+- **Client-side encryption (CSE):** Customer-held keys via external KMS. Enterprise Plus, Frontline Plus, Education Standard and Education Plus.
 - **Advanced Phishing and Malware Protection:** Admin Console > Gmail > Safety. Pre-delivery scanning, unusual attachment quarantine, intra-domain auth checks.
 - **Confidential Mode:** Sender-set expiration, disable forwarding/downloading (not true E2EE).
 - **GWSMO:** Syncs Gmail/Calendar/Contacts to Outlook desktop.
@@ -57,8 +57,8 @@ Enterprise features beyond consumer Gmail:
 **My Drive:** Personal storage owned by user. Deleted with account unless transferred.
 
 **Shared Drives:** Organizational storage. Files owned by the organization, not individuals.
-- Up to 400,000 items per Shared Drive
-- Up to 100 members
+- Up to 500,000 items per Shared Drive, including items in the trash
+- Up to 600 direct members (users plus groups), of which at most 100 groups, and 50,000 people in total
 - Five permission levels: Manager, Content Manager, Contributor, Commenter, Viewer
 - Admin can create, manage, delete any Shared Drive regardless of membership
 
@@ -105,11 +105,11 @@ Information governance and eDiscovery. Included with Business Plus, Enterprise.
 |---|---|
 | Retention rules | By OU, service, or search query. 1-36,500 days |
 | Legal holds | Preserve indefinitely, override retention |
-| Search | By user, OU, date, keyword across Gmail, Drive, Chat, Groups, Voice |
+| Search | By user, OU, date, keyword across Gmail, Calendar, Drive, Chat, Groups, Voice, Gemini app |
 | Export | MBOX, PST, native format |
 | Audit trail | All Vault actions logged |
 
-**Services covered:** Gmail (including deleted/spam), Drive, Chat, Groups, Voice, Meet recordings.
+**Services covered:** Gmail (including deleted/spam), Calendar, Drive, Chat, Groups, Voice (Standard or Premier license), and Gemini app prompts and responses. Meet recordings, Vids and Sites follow Drive rules. Gemini in Workspace apps can be exported only: no retention, holds or search. Source: https://knowledge.workspace.google.com/vault/getting-started/supported-services-and-data-types (fetched 2026-12-25)
 
 ### Google Groups
 
@@ -129,22 +129,24 @@ Two functions:
 
 | Feature | Starter | Standard | Plus |
 |---|---|---|---|
-| Storage/user | 30 GB | 2 TB | 5 TB |
+| Pooled storage/user | 30 GB | 2 TB | 5 TB |
 | Meet recording | No | Yes | Yes |
-| Vault | No | Add-on | Included |
+| Vault | No | No | Included |
+| Data regions (at rest, one policy) | No | Yes | Yes |
+| Gemini | App and Gmail | Yes | Yes |
 | Advanced endpoint mgmt | No | No | Yes |
 
 ### Enterprise Plans (no user cap)
 
-| Feature | Starter | Standard | Plus |
-|---|---|---|---|
-| Storage/user | 1 TB | 5 TB | 5 TB |
-| Vault | Add-on | Yes | Yes |
-| Advanced DLP | Yes | Yes | Yes |
-| Context-Aware Access | Yes | Yes | Yes |
-| S/MIME | No | No | Yes |
-| Client-side encryption | No | No | Yes |
-| Data regions | Yes | Yes | Yes |
+| Feature | Standard | Plus |
+|---|---|---|
+| Pooled storage/user | 5 TB | 5 TB |
+| Vault | Yes | Yes |
+| Advanced DLP | Yes | Yes |
+| Context-Aware Access | Yes | Yes |
+| S/MIME | No | Yes |
+| Client-side encryption | No | Yes |
+| Data regions | At rest, one organization-wide policy | At rest and processing, per OU or group, with reports |
 
 ### Education Plans
 
@@ -169,6 +171,8 @@ Reads from on-prem AD/LDAP and syncs to Google Workspace. Does NOT sync password
 4. Define exclusion rules
 5. Dry run, then schedule (every 4 hours recommended)
 
+**Version:** 5.0.50 (2026-10-12) is current. GCDS 4.5.7 and earlier can no longer authenticate, and command-line authentication fails before 4.7.14. For AD sync without a server to run, compare Google's cloud-hosted Directory Sync. Source: https://knowledge.workspace.google.com/admin/users/google-cloud-directory-sync-release-notes (fetched 2026-12-25)
+
 **Common issues:**
 - `LDAP search returned too many results` -- Add pagination or refine filter
 - `User suspend conflict` -- Check deletion rules
@@ -189,7 +193,7 @@ Alternative to GCDS for Entra ID-sourced identity:
 ### SAML SSO
 
 Google as SAML SP (third-party IdP authenticates):
-1. Admin Console > Security > Authentication > SSO with third-party IdP
+1. Admin Console > Security > SSO with third-party IDPs > SSO profiles
 2. Create SAML SSO profile with IdP metadata
 3. Assign to OUs or groups
 4. Test with non-admin account before enforcing
@@ -213,13 +217,13 @@ Google as SAML SP (third-party IdP authenticates):
 
 ### GAM (Google Workspace Admin Manager)
 
-Open-source CLI for bulk administration:
+Open-source CLI for bulk administration. GAM7 is the current generation; GAMADV-XTD3 users have an upgrade guide to it. Source: https://github.com/GAM-team/GAM/wiki (fetched 2026-12-25)
 
 ```bash
 gam print users                              # List all users
 gam create user jdoe@example.com ...         # Create user
 gam update user jdoe@example.com org /Sales  # Move OU
-gam print teamdrives                         # List Shared Drives
+gam print shareddrives                       # List Shared Drives
 gam csv users.csv gam update user ~email ... # Bulk operations
 ```
 
@@ -233,9 +237,9 @@ JavaScript-based scripting in Google Workspace:
 
 ### Data Regions
 
-Pin covered data to US or EU at the OU level. Business or Enterprise required.
+Pin covered data to the US or EU. Business Standard and Plus and Enterprise Standard get one organization-wide policy for data at rest. Per-OU or per-group policies, processing location and reports need Enterprise Plus.
 
-**Covered:** Primary data at rest and some processing.
+**Covered:** Primary data at rest; processing with Enterprise Plus.
 **Not covered:** Metadata, indexing, some backup replicas.
 
 Admin Console > Account > Data regions.

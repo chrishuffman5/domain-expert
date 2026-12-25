@@ -1,8 +1,8 @@
 # Postfix: Post-Quantum Cryptography (PQC)
 
-Last verified: 2026-12-04 against vendor documentation. Claims marked [UNVERIFIED] were not confirmed in a vendor source.
+Last verified: 2026-12-25 against Postfix source-package documentation and a local handshake test; other vendor facts 2026-12-04. Claims marked [UNVERIFIED] were not confirmed in a vendor source.
 
-Postfix does not implement cryptography itself. `smtpd` (inbound STARTTLS, submission, SMTPS) and `smtp`/`lmtp` (outbound STARTTLS, relayhost) call the **OpenSSL library Postfix is linked against**, and `tlsproxy` / `postscreen` use the same library. Whether a session gets hybrid ML-KEM is therefore decided by (1) the linked OpenSSL version, (2) the distro crypto policy, (3) any Postfix group/curve parameters that override OpenSSL's defaults, and (4) the peer MTA. This research pass did not fetch postfix.org; Postfix-specific parameter behaviour below is marked accordingly.
+Postfix does not implement cryptography itself. `smtpd` (inbound STARTTLS, submission, SMTPS) and `smtp`/`lmtp` (outbound STARTTLS, relayhost) call the **OpenSSL library Postfix is linked against**, and `tlsproxy` / `postscreen` use the same library. Whether a session gets hybrid ML-KEM is therefore decided by (1) the linked OpenSSL version, (2) the distro crypto policy, (3) Postfix's own group list, which overrides OpenSSL's default and is classical-only before 3.11, and (4) the peer MTA.
 
 ## Quantum exposure inventory
 
@@ -20,8 +20,10 @@ Key exchange is the part to fix now: a recorded STARTTLS session can be decrypte
 
 ## Vendor PQC status
 
-- **Postfix:** No PQC statement was checked on postfix.org in this pass. Postfix 3.9/3.10 have no PQC-specific feature documented in this skill [UNVERIFIED for anything newer].
-- **Inherited from OpenSSL 3.5+:** OpenSSL 3.5 (LTS) adds ML-KEM, ML-DSA and SLH-DSA and sends the hybrid group `X25519MLKEM768` by default in TLS 1.3. Any Postfix built against OpenSSL 3.5+ offers it unless Postfix's own group parameters replace the list (see Configuration). Source: OpenSSL 3.5 notes; `email-security` skill.
+- **Postfix 3.11:** with OpenSSL 3.5+ the default is `tls_eecdh_auto_curves = ?X25519MLKEM768:DEFAULT`. The client advertises the hybrid group but sends its key share only after the server asks for it, which avoids an oversized first ClientHello that some SMTP servers mishandle. A server that accepts the classical key share at once therefore gives a classical session.
+- **Postfix 3.10 and earlier:** the default is `X25519 X448 prime256v1 secp384r1 secp521r1`, with no hybrid group, even on OpenSSL 3.5. From 3.6.17, 3.7.13, 3.8.8, 3.9.2 and all of 3.10, emptying both group parameters hands group selection to OpenSSL.
+- **Tested 2026-12-25** with Ubuntu 26.04 packages (Postfix 3.10.6, OpenSSL 3.5.5, `posttls-finger` against `openssl s_server`): default configuration negotiated `x25519`; both parameters empty negotiated `X25519MLKEM768`.
+- **Inherited from OpenSSL 3.5+:** OpenSSL 3.5 (LTS) adds ML-KEM, ML-DSA and SLH-DSA and sends the hybrid group `X25519MLKEM768` by default in TLS 1.3. Postfix's own group list replaces that default (see Configuration). Source: OpenSSL 3.5 notes; `email-security` skill.
 - **Distros that ship OpenSSL 3.5:** Debian 13, Ubuntu 26.04, RHEL 10.1+ (PQ in the DEFAULT crypto policy), SLES 16, Alpine 3.22. RHEL 9.7 has it opt-in via `update-crypto-policies --set DEFAULT:PQ`. Debian 12 and Ubuntu 22.04/24.04 ship OpenSSL 3.0.x and cannot negotiate ML-KEM. Sources: `debian`, `rhel`, `ubuntu` skills in the os plugin (earlier agents).
 - **SMTP ecosystem:** SMTP has no PQC-specific standard; hop-by-hop STARTTLS becomes hybrid only when both MTAs' TLS libraries support it. Which large mail providers' MX hosts offer hybrid groups must be checked in each provider's own docs or by testing (below).
 - **Certificates:** Public WebPKI allows no PQC TLS certificates yet (CA/B Forum), so keep RSA/ECDSA server certificates. DANE `3 1 1` records pin the key, so a future algorithm change is a TLSA rollover.
@@ -40,25 +42,27 @@ openssl list -kem-algorithms | grep -i mlkem         # ML-KEM present in the pro
 update-crypto-policies --show 2>/dev/null            # RHEL family: DEFAULT (10.1+) or DEFAULT:PQ (9.7)
 ```
 
-2. **Do not override OpenSSL's group list with a classical-only list.** Postfix has its own curve/group parameters for (EC)DHE: `tls_eecdh_auto_curves` (ECDHE curve list) and `tls_ffdhe_auto_groups` (FFDHE groups) [UNVERIFIED: parameter names and their defaults were not confirmed against postfix.org in this pass]. If your Postfix build's default curve list does not contain `X25519MLKEM768`, it may replace OpenSSL's default and silently remove the hybrid group [UNVERIFIED]. Check what is set:
+2. **Set the group list for your version.** `tls_eecdh_auto_curves` holds the curve and KEM list, `tls_ffdhe_auto_groups` the FFDHE groups. Check defaults and overrides:
 
 ```bash
 postconf -d | grep -E 'eecdh|ffdhe|tls_.*curve|tls_.*group'   # compiled defaults
 postconf -n | grep -E 'eecdh|ffdhe|tls_.*curve|tls_.*group'   # your overrides
 ```
 
-If a classical list is configured, put the hybrid first and keep classical fallbacks (peers without ML-KEM must still connect):
+- **3.11:** remove any override. The vendor strongly recommends the default.
+- **3.10, 3.9.2+, 3.8.8+ on OpenSSL 3.5+:** empty both parameters:
 
 ```ini
-# main.cf  [UNVERIFIED parameter name; confirm with postconf -d first]
-tls_eecdh_auto_curves = X25519MLKEM768 X25519 prime256v1 secp384r1
+# main.cf, Postfix 3.10 and earlier only
+tls_eecdh_auto_curves =
+tls_ffdhe_auto_groups =
 ```
 
-Run `postfix check` and `postfix reload`, then verify (below). If Postfix rejects the group name, remove the override and let OpenSSL 3.5 defaults apply.
+This applies OpenSSL's own list (plus any system OpenSSL configuration), which sends the ML-KEM key share in the first ClientHello. Run `postfix check` and `postfix reload`, verify (below), and watch the deferred queue for destinations that start to fail in the TLS handshake. Postfix skips group names its OpenSSL does not know, so an explicit list (`X25519MLKEM768 X25519 prime256v1 secp384r1`) also works, but it goes stale.
 
-3. **Make TLS 1.3 reachable.** Hybrid groups exist only in TLS 1.3. The skill's baseline (`smtpd_tls_protocols = !SSLv2, !SSLv3, !TLSv1, !TLSv1.1`) already allows 1.3; never cap at TLS 1.2. Keep TLS 1.2 allowed on port 25 for interoperability; on submission (587/465) and internal relays you may require TLS 1.3 with `>=TLSv1.3` style syntax [UNVERIFIED syntax for your Postfix version; the `!`-list form is documented in this skill].
+3. **Make TLS 1.3 reachable.** Hybrid groups exist only in TLS 1.3. The skill's baseline (`smtpd_tls_protocols = >=TLSv1.2`) already allows 1.3; never cap at TLS 1.2. Keep TLS 1.2 allowed on port 25 for interoperability; on submission (587/465) and internal relays you may require TLS 1.3 with `>=TLSv1.3` (syntax available from Postfix 3.6).
 
-4. **Distro crypto policy:** on RHEL-family hosts Postfix follows the system crypto policy; enabling PQ there (`DEFAULT:PQ` on 9.7) is usually the whole change.
+4. **Distro crypto policy:** on RHEL-family hosts the system crypto policy must allow the PQ groups (`DEFAULT:PQ` on 9.7), and the Postfix group list must include them as well. Verify the result; RHEL packaging was not tested here.
 
 5. **Unchanged:** keep `smtp_tls_security_level = dane` (DNSSEC domains) or MTA-STS via `smtp_tls_policy_maps`, and `smtpd_tls_auth_only = yes`. Neither needs PQC certificates today.
 
@@ -77,14 +81,14 @@ posttls-finger -c gmail.com        # -c: skip SMTP chat log; prints the TLS sess
 grep -E 'TLS connection established' /var/log/maillog | tail
 ```
 
-Postfix's "TLS connection established" log line includes the key-exchange name; whether it prints the hybrid group as `X25519MLKEM768` depends on the OpenSSL/Postfix version [UNVERIFIED]. Treat the `openssl s_client` result as authoritative. A failed handshake only when `-groups X25519MLKEM768` is forced means the server lacks the group, not that TLS is broken.
+Postfix's "TLS connection established" log line includes the key exchange, for example `key-exchange X25519MLKEM768` or `key-exchange x25519` (seen with 3.10.6 and OpenSSL 3.5.5). A failed handshake only when `-groups X25519MLKEM768` is forced means the server lacks the group, not that TLS is broken.
 
 Large ClientHello: the ML-KEM key share makes the ClientHello larger than one packet; buggy middleboxes on port 25 paths can drop it. If outbound delivery to one destination starts failing after an OpenSSL 3.5 upgrade, test with and without `-groups X25519MLKEM768` before rolling back.
 
 ## Interim hardening (hosts still on OpenSSL 3.0.x)
 
-- Upgrade the OS (Debian 13, Ubuntu 26.04, RHEL 10.1+, SLES 16) or rebuild Postfix against OpenSSL 3.5; that is the single most effective step.
-- Enforce TLS so it cannot be stripped: DANE (`smtp_tls_security_level = dane`) or MTA-STS; enable TLSRPT (Postfix 3.10) to see failures.
+- Upgrade the OS (Debian 13, Ubuntu 26.04, RHEL 10.1+, SLES 16) or rebuild Postfix against OpenSSL 3.5, then set the group list for your Postfix version (Configuration, step 2). Neither step is enough alone before 3.11.
+- Enforce TLS so it cannot be stripped: DANE (`smtp_tls_security_level = dane`) or MTA-STS; publish a TLSRPT record to see failures on your inbound mail.
 - Prefer TLS 1.3 and AEAD ciphers; keep `smtpd_tls_mandatory_ciphers = high`.
 - Route sensitive outbound mail through a smart host that you have verified negotiates `X25519MLKEM768`.
 - Keep DKIM keys RSA-2048+ and rotate selectors; publish DANE TLSA `3 1 1` with a planned rollover process.
@@ -92,8 +96,7 @@ Large ClientHello: the ML-KEM key share makes the ClientHello larger than one pa
 
 ## Gaps and roadmap
 
-- No Postfix-specific PQC documentation or roadmap was checked in this pass [UNVERIFIED]; behaviour follows OpenSSL.
-- Whether current Postfix defaults for the ECDHE curve list include `X25519MLKEM768` [UNVERIFIED].
+- Which server implementations request the hybrid key share from a Postfix 3.11 client was not surveyed.
 - PQ DKIM is draft-only; PQC S/MIME (RFC 9936 ML-KEM in CMS) is a client concern, not Postfix's.
 - PQC server certificates for SMTP are blocked on WebPKI policy; DANE-EE could technically carry other keys, but peer support is unknown [UNVERIFIED].
 
@@ -102,6 +105,7 @@ Large ClientHello: the ML-KEM key share makes the ClientHello larger than one pa
 - https://openssl-library.org/news/openssl-3.5-notes (fetched 2026-12-04 by an earlier agent, search listing only)
 - https://datatracker.ietf.org/doc/rfc9936/history/ (RFC 9936 ML-KEM in CMS; located via search 2026-12-04 by an earlier agent, not fetched)
 - https://datatracker.ietf.org/doc/draft-buck-dkim-pq-dkim1/ (PQ DKIM draft; located via search 2026-12-04 by an earlier agent, not fetched)
-- https://www.postfix.org/postconf.5.html (fetch attempted 2026-12-05; TLS parameter entries not reached, so parameter markers stay)
+- https://www.postfix.org/postconf.5.html (`tls_eecdh_auto_curves` entry read 2026-12-25 from the same manual in the 3.10.6 and 3.11.7 source packages)
+- https://www.postfix.org/announcements/postfix-3.11.0.html (fetched 2026-12-25)
 - https://www.rfc-editor.org/rfc/rfc10024 (IETF PQ/T hybrid key agreement for TLS 1.3; located 2026-12-04 by an earlier agent)
 - https://csrc.nist.gov/pubs/fips/203/final (NIST FIPS 203 ML-KEM; not re-fetched)

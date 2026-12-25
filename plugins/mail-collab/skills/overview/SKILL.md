@@ -65,7 +65,7 @@ This skill covers cross-platform mail, messaging, and collaboration expertise: e
 
 | Platform | Model | Best For | Trade-offs |
 |---|---|---|---|
-| **Exchange Server 2019/SE** | On-premises, self-managed | Regulated industries requiring on-prem data control, hybrid coexistence | High operational overhead, end-of-support (2019), annual subscription (SE) |
+| **Exchange Server SE** | On-premises, self-managed | Regulated industries requiring on-prem data control, hybrid coexistence | High operational overhead, annual subscription, twice-yearly CUs. Exchange 2016/2019 are out of support, and paid ESU ended in October 2026 |
 | **Exchange Online (M365)** | Cloud-managed | Enterprise email with compliance, hybrid identity, Defender integration | Microsoft ecosystem lock-in, licensing complexity, feature velocity |
 | **Google Workspace** | Cloud-managed | Cloud-native organizations, Google ecosystem, education | Limited hybrid AD integration, less granular compliance tooling vs. Purview |
 | **Postfix** | Open-source MTA | Linux mail relay, custom mail flow, ISP-scale delivery, edge transport | No built-in mailbox storage (pair with Dovecot), no GUI, requires Linux expertise |
@@ -74,7 +74,7 @@ This skill covers cross-platform mail, messaging, and collaboration expertise: e
 
 | Feature | Microsoft 365 | Google Workspace |
 |---|---|---|
-| Email | Exchange Online (100 GB E3/E5) | Gmail (pooled storage) |
+| Email | Exchange Online (100 GB on Business plans and E3/E5) | Gmail (pooled storage) |
 | Calendar | Outlook/Exchange Calendar | Google Calendar |
 | File storage | OneDrive + SharePoint | Google Drive + Shared Drives |
 | Real-time docs | Office Online (Word, Excel, PPT) | Docs, Sheets, Slides |
@@ -97,7 +97,7 @@ This skill covers cross-platform mail, messaging, and collaboration expertise: e
 | **Operational cost** | CapEx + skilled Exchange/Linux admins | OpEx subscription, lower admin overhead |
 | **Scalability** | Hardware-bound | Elastic |
 | **HA/DR** | DAG + site resilience (Exchange), clustered Postfix | Built-in (Microsoft/Google manage HA) |
-| **Feature velocity** | Slower (CU cadence) | Continuous updates |
+| **Feature velocity** | Slower (about two CUs a year) | Continuous updates |
 
 ### Step 2: Microsoft or Google ecosystem?
 
@@ -108,7 +108,7 @@ This skill covers cross-platform mail, messaging, and collaboration expertise: e
 | **Compliance depth** | Advanced (Purview, E5 compliance suite) | Standard (Vault, DLP, data regions) |
 | **Admin tooling** | PowerShell + Graph API + Admin Centers | Admin Console + GAM + APIs |
 | **Hybrid mail** | Native HCW, free/busy, shared namespace | Limited (GWSMO, no native hybrid) |
-| **Pricing (enterprise)** | E3 ~$36/user/mo, E5 ~$60/user/mo | Enterprise Standard ~$20, Plus ~$30 |
+| **Pricing (enterprise)** | Microsoft 365 E3 $39, E5 $60 per user/mo with Teams (since 2026-07-01) | Enterprise by quote; Business Starter $7, Standard $14, Plus $22 |
 | **Education** | A1 free, A3/A5 discounted | Education Fundamentals free |
 
 ### Step 3: Migration path?
@@ -116,7 +116,8 @@ This skill covers cross-platform mail, messaging, and collaboration expertise: e
 | Source | Target | Recommended Path |
 |---|---|---|
 | Exchange on-prem | Exchange Online | Full Hybrid (>150 mailboxes), Cutover (<150) |
-| Exchange on-prem | Google Workspace | GWMME + GCDS for directory sync |
+| Exchange on-prem | Google Workspace | GWMME or Google Workspace Migrate + GCDS for directory sync |
+| M365 | Google Workspace | Google data import or advanced data import (Google Workspace Migrate drops M365 sources at the end of 2026) |
 | Google Workspace | M365 | Native M365 migration endpoint + Entra ID |
 | M365 Tenant A | M365 Tenant B | Cross-tenant mailbox migration + BitTitan |
 | IMAP server | M365 or Google | IMAP migration batch (email only) |
@@ -154,7 +155,7 @@ Every mail domain requires a baseline set of DNS records. Missing any of these i
 |---|---|---|---|
 | MTA-STS | TXT + HTTPS | Enforce TLS for inbound SMTP | `v=STSv1; id=20240101T000000` |
 | TLS-RPT | TXT | TLS failure reporting | `v=TLSRPTv1; rua=mailto:tls@example.com` |
-| BIMI | TXT | Brand logo in email clients | `v=BIMI1; l=https://example.com/logo.svg` |
+| BIMI | TXT | Brand logo in email clients | `v=BIMI1; l=https://example.com/logo.svg; a=https://example.com/cert.pem` |
 | DANE/TLSA | TLSA | Certificate pinning (requires DNSSEC) | `_25._tcp.mail.example.com` |
 
 ### DNS Cutover Checklist (Migration)
@@ -229,7 +230,7 @@ Every mail domain requires a baseline set of DNS records. Missing any of these i
 | Request Pattern | Skill |
 |---|---|
 | **Exchange Server** | |
-| Exchange 2019, Exchange SE, DAG, mailbox database, transport rules, EAC (on-prem), hybrid, HCW, Edge Transport, Exchange migration to cloud | `exchange` |
+| Exchange SE, Exchange 2019, DAG, mailbox database, transport rules, EAC (on-prem), hybrid, HCW, Edge Transport, Exchange migration to cloud | `exchange` |
 | **Microsoft 365** | |
 | M365 admin, tenant setup, licensing, Entra ID, Conditional Access, Purview compliance, DLP, sensitivity labels, eDiscovery, Teams admin, SharePoint admin, Intune | `m365` |
 | **Google Workspace** | |
@@ -256,7 +257,7 @@ This is a cross-vendor routing skill: it has no single vendor. Cite each product
 
 As of 2026-12, PQC in email means hybrid ML-KEM on each STARTTLS hop, which happens only when both MTAs' TLS stacks support it; there is no SMTP-specific PQC standard and no PQ DKIM standard.
 
-- Prioritise transport key exchange (harvest-now-decrypt-later): self-hosted Postfix on OpenSSL 3.5 gets it by default (`postfix`); Exchange Server depends on SChannel hybrid groups that are off by default (`exchange`); M365 and Google Workspace are provider-decided and testable only (`m365`, `google-workspace`).
+- Prioritise transport key exchange (harvest-now-decrypt-later): self-hosted Postfix 3.11 on OpenSSL 3.5 gets it by default, while 3.10 and earlier need a setting (`postfix`); Exchange Server needs SE CU1 for TLS 1.3 on SMTP, plus SChannel hybrid groups that are off by default (`exchange`); M365 and Google Workspace are provider-decided and testable only (`m365`, `google-workspace`).
 - Always keep MTA-STS or DANE enforcing; signatures (DKIM, server certificates) are a later risk, so keep RSA-2048+ and plan rollovers.
 - In platform comparisons, count S/MIME-, OME- or CSE-encrypted archives as harvest-now-decrypt-later exposure; standards detail lives in `email-security` and `pki`.
 

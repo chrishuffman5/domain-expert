@@ -24,9 +24,9 @@
 ## Actions
 
 1. Require TLS for partner domains and publish an MTA-STS policy for your own domains.
-2. Run GAM/GCDS/scripts on PQ-capable runtimes (OpenSSL 3.5+, Go 1.24+ with `go.mod` `go` >= 1.24; Java on JDK 27+ or 25.0.5+ (JEP 527)).
+2. Run GAM and scripts on PQ-capable runtimes (OpenSSL 3.5+, Go 1.24+ with `go.mod` `go` >= 1.24; your own Java tools on JDK 27+ or 25.0.5+ (JEP 527)). GCDS bundles a Java 8 runtime, so its connections stay classical until Google changes that.
 3. Use CSE for regulated data on eligible editions, with a key service under your control.
-4. Test inbound MX: `openssl s_client -starttls smtp -connect aspmx.l.google.com:25 -groups X25519MLKEM768`.
+4. Test inbound MX: `openssl s_client -starttls smtp -connect smtp.google.com:25 -groups X25519MLKEM768`.
 
 ## Verification gaps
 

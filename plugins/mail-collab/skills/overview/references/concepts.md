@@ -129,9 +129,13 @@ example.com.    IN  MX  10  mail1.example.com.
 example.com.    IN  MX  20  mail2.example.com.
 
 ; Microsoft 365
+; (copy the exact host from the admin center: DNSSEC-enabled domains use a *.mx.microsoft name)
 example.com.    IN  MX  0   example-com.mail.protection.outlook.com.
 
 ; Google Workspace
+example.com.    IN  MX  1   smtp.google.com.
+
+; Google Workspace, set up before 2023 (still supported)
 example.com.    IN  MX  1   aspmx.l.google.com.
 example.com.    IN  MX  5   alt1.aspmx.l.google.com.
 example.com.    IN  MX  5   alt2.aspmx.l.google.com.
@@ -156,16 +160,19 @@ example.com. IN TXT "v=spf1 include:spf.protection.outlook.com -all"
 ; SPF for Google Workspace
 example.com. IN TXT "v=spf1 include:_spf.google.com -all"
 
-; DKIM (M365 uses CNAME delegation)
+; DKIM (M365 uses CNAME delegation; domains enabled since May 2025 get a
+; *.dkim.mail.microsoft target instead, so copy it from Get-DkimSigningConfig)
 selector1._domainkey.example.com. IN CNAME selector1-example-com._domainkey.example.onmicrosoft.com.
 
 ; DMARC enforcement
 _dmarc.example.com. IN TXT "v=DMARC1; p=reject; rua=mailto:dmarc@example.com; adkim=s; aspf=r"
 ```
 
+**DMARC standard:** RFC 9989 (May 2026, Standards Track) replaced RFC 7489, with reporting in RFC 9990 and RFC 9991. The `pct` tag is gone, `t=y` marks test mode, and `np` sets the policy for non-existent subdomains. The version tag is still `v=DMARC1`, so existing records keep working. Do not use `pct` in new records. Source: https://www.rfc-editor.org/info/rfc9989/ (fetched 2026-12-25)
+
 ### ARC -- Authenticated Received Chain (RFC 8617)
 
-ARC preserves authentication results through forwarding and mailing lists, solving SPF/DKIM breakage in forwarding chains. Each mail handler adds three ARC headers (AAR, AMS, AS). Final receiver evaluates the chain. Gmail and M365 both validate and generate ARC headers.
+ARC preserves authentication results through forwarding and mailing lists, solving SPF/DKIM breakage in forwarding chains. Each mail handler adds three ARC headers (AAR, AMS, AS). Final receiver evaluates the chain. Gmail and M365 both validate and generate ARC headers. ARC is still an experimental RFC: a 2026 IETF draft proposed marking it Historic but was not adopted as an RFC (checked 2026-12-25), so do not make it the basis of a new design.
 
 ### BIMI -- Brand Indicators for Message Identification
 
@@ -175,9 +182,9 @@ Displays brand logo in email clients when DMARC passes at `p=quarantine` or `p=r
 default._bimi.example.com. IN TXT "v=BIMI1; l=https://example.com/logo.svg; a=https://example.com/vmc.pem"
 ```
 
-**Requirements:** DMARC at quarantine/reject, SVG Tiny P/S logo, VMC from DigiCert/Entrust (for Gmail/Apple Mail).
+**Requirements:** DMARC at quarantine/reject, SVG Tiny P/S logo, and a mark certificate for Gmail and Apple Mail: a VMC (registered trademark) or a CMC (logo in prior use; check each mailbox provider's support). Issuers listed by the BIMI Group in December 2026: DigiCert, GlobalSign, GoDaddy and SSL.com. Entrust is no longer listed.
 
-**Supported:** Gmail, Yahoo Mail, Apple Mail (iOS 16+), Fastmail. Not supported in Outlook (as of 2025).
+**Supported:** Gmail, Yahoo Mail, Apple Mail (iOS 16+), Fastmail. Not supported in Outlook as of 2025; recheck before relying on it.
 
 ### DANE -- DNS-Based Authentication of Named Entities (RFC 7671, 7672)
 

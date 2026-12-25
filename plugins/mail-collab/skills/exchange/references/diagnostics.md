@@ -99,28 +99,33 @@ Get-TransportRule | Select Name, Priority, State | Sort Priority
 3. Check for exceptions that exclude the message
 4. Use message trace to verify rule evaluation:
 ```powershell
-Get-MessageTrace -SenderAddress sender@contoso.com -StartDate (Get-Date).AddHours(-4) -EndDate (Get-Date) | Get-MessageTraceDetail | Where {$_.Event -eq "Transport rule"}
+# Exchange Online; on-premises use Get-MessageTrackingLog
+Get-MessageTraceV2 -SenderAddress sender@contoso.com -StartDate (Get-Date).AddHours(-4) -EndDate (Get-Date) | Get-MessageTraceDetailV2 | Where {$_.Event -eq "Transport rule"}
 ```
 
 ### Back Pressure (Insufficient Resources)
 
 Exchange throttles message submission when resources are low:
 
-| Resource | Medium threshold | High threshold |
+| Resource | Low to Medium | Medium to High |
 |----------|-----------------|----------------|
-| Database used space | 180 GB | 200 GB |
-| Transport queue DB | 2 GB | 4 GB |
-| Available memory | < 94% used | < 96% used |
-| Commit memory | -- | > 95% used |
+| Queue database drive, used | 96% | 99% |
+| Queue database transaction log drive, used | 89% | 99% |
+| Content conversion temp drive, used | 89% | 99% |
+| System memory, used | 88% | 94% |
+| EdgeTransport.exe private bytes | 72% | 75% |
+| Version buckets | 999 | 1500 |
+| Submission queue messages | 9999 | 15000 |
 
 ```powershell
-# Check back pressure
-Get-ServerComponentState -Identity EX01 -Component HubTransport
-Get-EventLog -LogName Application -Source "MSExchange Back Pressure" -Newest 10
-
-# Immediate relief: increase transport database size limit
-Set-TransportServer -Identity EX01 -MessageTrackingLogMaxDirectorySize 2GB
+# Check back pressure: current level of each monitored resource
+[xml]$bp = Get-ExchangeDiagnosticInfo -Server EX01 -Process EdgeTransport -Component ResourceThrottling
+$bp.Diagnostics.Components.ResourceThrottling.ResourceTracker.ResourceMeter
 ```
+
+**Relief:** free space on the queue database and log drives, or move the queue database to a larger volume. Find the memory consumer before you add RAM. Avoid changing the thresholds.
+
+Source: https://learn.microsoft.com/en-us/exchange/mail-flow/back-pressure (fetched 2026-12-25)
 
 ### NDR / Bounce Troubleshooting
 
@@ -131,7 +136,7 @@ Set-TransportServer -Identity EX01 -MessageTrackingLogMaxDirectorySize 2GB
 | `5.2.2` | Mailbox full | Increase quota or clean mailbox |
 | `5.4.1` | No MX or A record | Check DNS for recipient domain |
 | `5.7.1` | Relay denied | Check relay restrictions, auth status |
-| `5.7.54` | SMTP AUTH disabled | Enable via security defaults or connector config |
+| `535 5.7.139` | SMTP AUTH disabled for the tenant or mailbox (Exchange Online) | Prefer OAuth, or relay through a connector. Basic auth for SMTP AUTH is disabled by default from late January 2027 (temporary exemption for up to 50 mailboxes until 2027-03-31) |
 | `4.4.1` | Connection timed out | Check DNS, firewall, target server availability |
 | `4.7.0` | Temporary TLS failure | Check certificates, TLS configuration |
 
@@ -163,7 +168,9 @@ Test-OAuthConnectivity -Service EWS -TargetUri https://outlook.office365.com/ews
 # Common causes:
 # - OAuth certificate expired (recreate with New-AuthServer/Set-AuthServer)
 # - Availability address space misconfigured
-# - Firewall blocking EWS traffic to outlook.office365.com
+# - Firewall blocking EWS traffic to outlook.office365.com, or Graph traffic on SE
+# - Dedicated Exchange hybrid app not configured (shared service principal blocked since 2025-10-31)
+# - EWS being disabled in Exchange Online (started October 2026, complete April 2027): move to SE and Graph
 ```
 
 ### Hybrid Mail Flow Issues
@@ -190,15 +197,21 @@ Get-ReceiveConnector | Where {$_.Name -like "*Hybrid*"} | Select Name, TlsCertif
 Get-MoveRequest -MoveStatus Failed | Get-MoveRequestStatistics | Select DisplayName, FailureCode, Message
 
 # Common failure codes:
-# MapiExceptionCorruptData -- Corrupt item in source mailbox. Increase BadItemLimit.
+# MapiExceptionCorruptData -- Corrupt item in source mailbox. Review skipped items (below).
 # MapiExceptionLockViolation -- Source mailbox locked. Retry during off-hours.
 # OverQuota -- Target mailbox quota exceeded. Increase quota or archive.
 # CommunicationError -- Network timeout. Check MRS Proxy connectivity.
 
-# Increase bad item limit and resume
+# Moves to Exchange Online: review skipped items, then approve them
+Get-MigrationUserStatistics user@contoso.com -IncludeSkippedItems | Select DataConsistencyScore, SkippedItems
+Set-MigrationUser user@contoso.com -ApproveSkippedItems
+
+# On-premises local moves only: raise the bad item limit and resume
 Set-MoveRequest -Identity user@contoso.com -BadItemLimit 100 -AcceptLargeDataLoss
 Resume-MoveRequest -Identity user@contoso.com
 ```
+
+`BadItemLimit` and `LargeItemLimit` are ignored for new migrations to Exchange Online; the Data Consistency Score replaces them. For a score of Poor, contact Microsoft support instead of approving.
 
 ### Migration Batch Stuck at Syncing
 
@@ -234,7 +247,7 @@ Remove-MigrationUser -Identity user@contoso.com
 
 ```powershell
 # Check message trace for filtering verdict
-Get-MessageTrace -RecipientAddress user@contoso.com -StartDate (Get-Date).AddDays(-1) | Get-MessageTraceDetail | Where {$_.Event -like "*spam*" -or $_.Event -like "*filter*"}
+Get-MessageTraceV2 -RecipientAddress user@contoso.com -StartDate (Get-Date).AddDays(-1) -EndDate (Get-Date) | Get-MessageTraceDetailV2 | Where {$_.Event -like "*spam*" -or $_.Event -like "*filter*"}
 
 # Check anti-spam policy SCL thresholds
 Get-HostedContentFilterPolicy | Select Name, SpamAction, HighConfidenceSpamAction, BulkThreshold

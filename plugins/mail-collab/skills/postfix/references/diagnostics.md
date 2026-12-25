@@ -29,6 +29,17 @@ postqueue -p | grep "^[A-F0-9]" | awk '{print $5}' | sort | uniq -c | sort -rn
 | `Sender address rejected` | Sender restrictions blocking | Review `smtpd_sender_restrictions` |
 | `Insufficient system resources` | Back pressure from disk/memory | Check disk space, memory, queue size |
 
+### Tables Fail After an OS Upgrade
+
+**Error:** `Berkeley DB support for 'hash:/etc/postfix/virtual' is not available for this build`
+
+The new OS dropped Berkeley DB. Change every `hash:` and `btree:` to `lmdb:` in `main.cf` and `master.cf`, set `default_database_type = lmdb`, then rebuild each table (`postmap lmdb:/etc/postfix/virtual`, `newaliases`). On Postfix 3.11, `postfix non-bdb status` shows the built-in migration level.
+
+```bash
+postconf -n | grep -E 'hash:|btree:'
+grep -nE 'hash:|btree:' /etc/postfix/master.cf
+```
+
 ### Flushing Stuck Mail
 
 ```bash
@@ -111,8 +122,8 @@ openssl x509 -in /etc/postfix/rsa.pem -noout -subject
 # Check certificate expiry
 openssl x509 -in /etc/postfix/cert.pem -noout -enddate
 
-# Verify DANE TLSA records
-posttls-finger -l secure -T 25 mail.example.com
+# Verify DANE TLSA records (argument is the mail domain)
+posttls-finger -c -l dane example.com
 ```
 
 ---
@@ -166,7 +177,7 @@ systemctl restart dovecot
 
 ```bash
 # Verify credentials file
-postmap -q "[smtp.provider.com]:587" /etc/postfix/sasl_passwd
+postmap -q "[smtp.provider.com]:587" lmdb:/etc/postfix/sasl_passwd
 
 # Test connection manually
 openssl s_client -connect smtp.provider.com:587 -starttls smtp
@@ -309,7 +320,7 @@ postfix/smtpd[1234]: NOQUEUE: milter-reject: END-OF-MESSAGE from client[5.6.7.8]
 
 ```bash
 # Check postscreen cache
-postmap -s lmdb:$data_directory/postscreen_cache
+postmap -s "lmdb:$(postconf -h data_directory)/postscreen_cache"
 
 # Allowlist a legitimate sender
 # /etc/postfix/postscreen_access.cidr

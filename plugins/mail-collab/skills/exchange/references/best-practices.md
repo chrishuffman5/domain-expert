@@ -29,16 +29,39 @@ Get-ExchangeServer | Select Name, AdminDisplayVersion, Edition
 - System disk: 60 GB SAS/SSD (RAID1)
 - Page file: RAM + 10 MB on system disk
 
+### Builds and Lifecycle
+
+| Release | Build | Notes |
+|---|---|---|
+| Exchange 2019 CU14 | 15.2.1544.x | Can upgrade in place to SE |
+| Exchange 2019 CU15 | 15.2.1748.x | Can upgrade in place to SE |
+| Exchange SE RTM | 15.2.2562.17 (2025-07-01); Dec 2026 SU 15.2.2562.58 | Supported as N-1 |
+| Exchange SE CU1 | 15.2.2956.4; Dec 2026 SU 15.2.2956.6 (2026-12-10) | Current |
+
+- Exchange 2016 and 2019 have no support: it ended 2025-10-14, and the ESU program ended in October 2026.
+- CUs are planned twice a year (H1/H2), and dates slip. The latest CU and the one before it get SUs. SUs ship as needed, usually on Patch Tuesday.
+- Exchange SE **CU2** setup will refuse to install alongside any Exchange version that is unsupported at that time. Remove 2016/2019 servers before then.
+- Build numbers change monthly: confirm at https://learn.microsoft.com/en-us/exchange/new-features/build-numbers-and-release-dates (fetched 2026-12-25).
+
 ### Exchange Server SE Upgrade
 
-In-place upgrade from Exchange 2019 CU14/CU15:
+In-place upgrade works from Exchange 2019 CU14/CU15 only. From Exchange 2016, install new SE servers, move mailboxes, then remove the old servers.
+
+Before installing SE **CU1**:
+
+- Get the new product key: CU1 needs it for new installs and for in-place upgrades from 2019 or SE RTM. Without it the server may run in trial mode. Servers used only for hybrid management are exempt when upgraded in place.
+- Install Visual C++ v14. UCMA 4.0 is no longer required.
+- Expect TLS 1.3 for SMTP and ECC certificates to be on by default.
+- From 2019 CU15 or SE RTM only `/PrepareAD` is needed, not `/PrepareSchema`.
+
+Source: https://techcommunity.microsoft.com/blog/exchange/released-exchange-subscription-edition-se-cumulative-update-1/4581076 (fetched 2026-12-25)
 
 ```powershell
 # Pre-upgrade: verify CU level
 (Get-ExchangeServer).AdminDisplayVersion
-# Must be 15.2.1118.x (CU14) or 15.2.1258.x (CU15)
+# Must be 15.2.1544.x (CU14) or 15.2.1748.x (CU15)
 
-# Pre-upgrade: prepare AD schema
+# Pre-upgrade: prepare AD (PrepareSchema only when coming from CU14)
 Setup.exe /PrepareSchema /IAcceptExchangeServerLicenseTerms_DiagnosticDataON
 Setup.exe /PrepareAD /IAcceptExchangeServerLicenseTerms_DiagnosticDataON
 
@@ -52,7 +75,7 @@ Setup.exe /Mode:Upgrade /IAcceptExchangeServerLicenseTerms_DiagnosticDataON
 
 ### HCW Pre-Requisites
 
-- Exchange 2016 CU8+ or Exchange 2019 (any CU) on-premises
+- Exchange SE on the latest CU or the one before it. HCW still accepts 2016/2019 at their final updates, but both are unsupported
 - Entra ID Connect configured and syncing
 - Valid third-party TLS certificate (not self-signed)
 - Autodiscover, EWS, and MAPI endpoints externally accessible (Classic Hybrid)
@@ -66,6 +89,13 @@ Download from `https://aka.ms/hybridwizard`. HCW configures:
 - Organization relationships for free/busy
 - Migration endpoints for mailbox moves
 - Accepted domain sharing
+
+**Dedicated Exchange hybrid app (required for free/busy, MailTips and photos):**
+
+- Minimum builds: SE 15.2.2562.17, 2019 CU15 15.2.1748.24, 2019 CU14 15.2.1544.25, 2016 CU23 15.1.2507.55.
+- Graph instead of EWS needs SE 15.2.2562.41 (May 2026 HU) or later. Known gaps: MailTips return automatic replies only, and Move to Archive does not work. Worldwide cloud only.
+- EWS is fully disabled in Exchange Online in April 2027: finish the switch to Graph first.
+- Source: https://learn.microsoft.com/en-us/exchange/hybrid-deployment/deploy-dedicated-hybrid-app (fetched 2026-12-25)
 
 ```powershell
 # Post-HCW validation
@@ -170,7 +200,7 @@ New-MigrationBatch -Name "CrossTenantBatch" -SourceEndpoint "CrossTenantEndpoint
     -CSVData ([System.IO.File]::ReadAllBytes("C:\CrossTenantUsers.csv")) -AutoStart
 ```
 
-**Note:** Application Impersonation RBAC role deprecated in Exchange Online (February 2025). Third-party tools must use Graph API permissions.
+**Note:** Application Impersonation RBAC role deprecated in Exchange Online (February 2025). EWS itself is fully disabled in April 2027, so confirm that any third-party migration tool runs on Graph.
 
 ---
 
@@ -191,7 +221,7 @@ Enable-ExchangeCertificate -Thumbprint <thumbprint> -Services IIS,SMTP,POP,IMAP
 
 ### TLS Configuration
 
-Exchange SE defaults to TLS 1.2 and 1.3 only. For Exchange 2019, disable legacy protocols:
+TLS 1.0/1.1 are off by default on Exchange 2019 and SE. TLS 1.3 needs Windows Server 2022+; SMTP uses it only from SE CU1. On servers upgraded from older builds, confirm that legacy protocols are off:
 
 ```powershell
 # Disable TLS 1.0/1.1 via registry (requires reboot)
@@ -223,10 +253,8 @@ New-MoveRequest -Identity user@contoso.com -TargetDatabase DB02
 ### Transport Tuning
 
 ```powershell
-# Adjust concurrent delivery limits
-Set-TransportServer -Identity EX01 `
-    -MaxConcurrentMailboxDeliveries 20 `
-    -MaxConcurrentMailboxSubmissions 20
+# Concurrent delivery limits (20 is the default; Microsoft advises against changing it)
+Get-TransportService -Identity EX01 | Select MaxConcurrentMailboxDeliveries, MaxConcurrentMailboxSubmissions
 
 # Message size limits
 Set-TransportConfig -MaxSendSize 150MB -MaxReceiveSize 150MB
