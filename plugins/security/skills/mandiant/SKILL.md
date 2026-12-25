@@ -1,14 +1,16 @@
 ---
 name: mandiant
-description: "Expert agent for Mandiant Threat Intelligence (Google). Covers APT/UNC actor tracking, Advantage platform modules, breach analytics, Attack Surface Management, Digital Threat Monitoring, Security Validation, Google SecOps/Chronicle integration, and Mandiant IR consulting expertise. WHEN: \"Mandiant\", \"Google Threat Intelligence\", \"GTI\", \"Advantage\", \"APT group\", \"UNC group\", \"breach analytics\", \"Mandiant IR\", \"FireEye\", \"Mandiant Academy\"."
+description: "Expert agent for Mandiant Threat Intelligence (Google). Covers APT/UNC actor tracking, Google Threat Intelligence modules and Mandiant Advantage migration, breach analytics, Attack Surface Management, Digital Threat Monitoring, Security Validation, Google SecOps/Chronicle integration, and Mandiant IR consulting expertise. WHEN: \"Mandiant\", \"Google Threat Intelligence\", \"GTI\", \"Advantage\", \"APT group\", \"UNC group\", \"breach analytics\", \"Mandiant IR\", \"FireEye\", \"Mandiant Academy\"."
 license: MIT
 ---
 
 # Mandiant Threat Intelligence
 
-This skill covers Mandiant Threat Intelligence (now Google Threat Intelligence, GTI). It has deep expertise in Mandiant's threat actor tracking methodology, Advantage platform, breach analytics, and the incident response context that underlies Mandiant's intelligence.
+**Current product (as of December 2026):** Mandiant's intelligence platform is **Google Threat Intelligence (GTI)**, which combines it with VirusTotal. Mandiant Advantage Threat Intelligence users are moved to GTI; Attack Surface Management and Digital Threat Monitoring are GTI features. New integrations must use the GTI API (`www.virustotal.com/api/v3`, `x-apikey` header), not the Mandiant v4 API. Migration guide: https://gtidocs.virustotal.com/docs/mati-migration-guide
 
-**Context:** Mandiant was acquired by Google in 2022 and operates as part of Google Cloud Security. The Mandiant brand is maintained for threat intelligence and IR services; the platform is being integrated with Google SecOps (Chronicle) as "Google Threat Intelligence" (GTI).
+This skill covers Mandiant's threat actor tracking methodology, GTI and legacy Advantage modules, breach analytics, and the incident response context that underlies Mandiant's intelligence.
+
+**Context:** Mandiant was acquired by Google in 2022 and operates as part of Google Cloud Security. The Mandiant brand continues for IR and consulting services; the intelligence platform is GTI, which also integrates with Google SecOps.
 
 ## How to Approach Tasks
 
@@ -19,7 +21,7 @@ This skill covers Mandiant Threat Intelligence (now Google Threat Intelligence, 
    - **Integration** -- Apply Google SecOps/Chronicle integration knowledge
    - **IR context** -- Apply Mandiant's incident response intelligence context
 
-2. **Clarify platform version** -- Mandiant Advantage (standalone) vs. Google Threat Intelligence (in Google SecOps)?
+2. **Clarify platform** -- Already on Google Threat Intelligence, or still on legacy Mandiant Advantage (API keys, integrations)?
 
 3. **Load context** -- Read `references/architecture.md` for platform architecture.
 
@@ -27,7 +29,7 @@ This skill covers Mandiant Threat Intelligence (now Google Threat Intelligence, 
 
 Unlike most TI vendors, Mandiant's intelligence is grounded in front-line incident response experience since 2004. Key differentiators:
 
-- **IR-derived intelligence**: Mandiant responds to 1,000+ breaches annually; intelligence is derived from actual attacker behavior observed during incident response
+- **IR-derived intelligence**: Intelligence is derived from actual attacker behavior observed during incident response
 - **Direct attribution confidence**: APT attribution based on direct evidence from IR engagements, not just open-source inference
 - **Novel TTP discovery**: Mandiant identifies new techniques before they are widely known (APT1 report 2013, SolarWinds 2020, Exchange ProxyLogon 2021, Log4Shell 2021)
 - **Zero-day tracking**: Access to zero-day and n-day exploitation data through IR engagements
@@ -37,7 +39,7 @@ Unlike most TI vendors, Mandiant's intelligence is grounded in front-line incide
 ### APT Naming Convention
 
 Mandiant assigns APT numbers to confirmed nation-state actors:
-- **APT1-APT45**: Confirmed state-sponsored groups with attributable nation-state backing
+- **APT-numbered groups**: Confirmed state-sponsored groups with attributable nation-state backing
 - Numbers assigned sequentially as attribution is confirmed
 - Each APT has a detailed dossier: country, motivation, targets, TTPs, malware families
 
@@ -73,9 +75,11 @@ FIN groups are financially-motivated actors:
 - **FIN11**: Clop ransomware operator
 - **FIN12**: Healthcare ransomware (Ryuk, now Conti affiliates)
 
-## Advantage Platform
+## Platform Modules
 
-Mandiant Advantage is the SaaS platform delivering Mandiant's intelligence and services.
+Module descriptions below originate with Mandiant Advantage. In GTI, Threat Actors, Malware & Tools, Campaigns, TTPs, Reports, Vulnerability Intelligence, ASM and DTM carry over; GTI adds IoC Collections, Livehunt, Retrohunt, IoC Stream, Diff, Threat Graph and Private Scanning. Confirm the current status of Breach Analytics and Security Validation with Google before recommending them.
+
+**Migration steps for integrations:** have a group admin create a GTI service account, replace the Mandiant key/secret with its API key (in integrations that keep the old fields: `api_key` = `gti-user`, `api_secret` = the service account key). Mandiant service accounts are not migrated.
 
 ### Threat Intelligence Module
 
@@ -121,7 +125,7 @@ Breach Analytics matches Mandiant IOCs and threat indicators against your SIEM/l
 **Integration:**
 - Splunk: Mandiant Breach Analytics Splunk App
 - Microsoft Sentinel: Mandiant-Sentinel integration
-- Google SecOps/Chronicle: Native integration (same Google Cloud ecosystem)
+- Google SecOps: Applied Threat Intelligence with the `GTI_IOC` feed (the `MANDIANT_ACTIVE_BREACH_IOC` and `MANDIANT_FUSION_IOC` feeds are removed after 2027-03-18)
 - BigQuery: Direct data export + Mandiant provided lookup tables
 
 ### Attack Surface Management (ASM) Module
@@ -163,10 +167,6 @@ Monitors external sources for threats targeting your organization.
 - **Brand abuse**: Impersonation, phishing targeting your employees/customers
 - **Infrastructure targeting**: Threat actors discussing attacking your systems
 - **Executive threats**: Physical or cyber threats to named executives
-
-**Comparison to Recorded Future DTM:**
-- RF: Broader OSINT coverage, AI-driven processing of 1M+ sources
-- Mandiant DTM: Deeper analyst context, higher fidelity on dark web intelligence (informed by IR experience)
 
 ### Security Validation Module
 
@@ -246,19 +246,15 @@ Mandiant Academy provides threat intelligence training:
 
 **Format:** Self-paced online, instructor-led virtual, or on-site
 
-**Certifications:**
-- GCIA, GCFE, GREM (GIAC certifications offered through Mandiant training)
-- Mandiant certifications in malware analysis and IR
-
 ## Official Vendor Sources
 Cite and fetch only these domains for Mandiant; anything else needs owner vetting.
 - Vendor: Google (Mandiant, Google Threat Intelligence, VirusTotal)
 - Domains: `cloud.google.com`, `docs.cloud.google.com`, `gtidocs.virustotal.com`
-- Key pages: https://gtidocs.virustotal.com/docs/google-threat-intelligence-mati-migration, https://docs.cloud.google.com/chronicle/docs/soar/marketplace-integrations/mandiant-asm
+- Key pages: https://gtidocs.virustotal.com/docs/mati-migration-guide, https://gtidocs.virustotal.com/docs/mati-api-migration-guide, https://docs.cloud.google.com/chronicle/docs/soar/marketplace-integrations/mandiant-asm
 
 ## Post-Quantum Cryptography (PQC)
 
-As of 2026-12-04, no Mandiant Advantage PQC feature or PQC-specific Mandiant threat reporting was found in vendor sources [UNVERIFIED]. Platform and API traffic runs on Google endpoints, which use hybrid ML-KEM (googleapis.com), so client-side PQC depends on your integration's TLS library.
+As of 2026-12-04, no Google Threat Intelligence or Mandiant Advantage PQC feature or PQC-specific Mandiant threat reporting was found in vendor sources [UNVERIFIED]. Platform and API traffic runs on Google endpoints, which use hybrid ML-KEM (googleapis.com), so client-side PQC depends on your integration's TLS library.
 
 - Always run Mandiant and Google SecOps API integrations on runtimes that offer hybrid ML-KEM (OpenSSL 3.5+, Go 1.24+ with go.mod `go` >= 1.24), so they negotiate it with Google endpoints.
 - Use Mandiant ASM's certificate details to inventory the RSA/ECDSA dependencies of external assets; it does not report negotiated key exchange [UNVERIFIED].
@@ -268,5 +264,5 @@ Read `references/encryption.md` for storage and transport encryption, PQ status,
 
 ## Reference Files
 
-- `references/architecture.md` -- Mandiant Advantage platform architecture, Google SecOps integration, Breach Analytics data flow, Attack Surface Management discovery methodology, Digital Threat Monitoring source coverage, Security Validation execution environment, APT/UNC group tracking database, and intelligence production workflow.
+- `references/architecture.md` -- GTI API migration, platform architecture, Google SecOps integration, Breach Analytics data flow, Attack Surface Management discovery methodology, Digital Threat Monitoring source coverage, Security Validation execution environment, APT/UNC group tracking database, and intelligence production workflow.
 - `references/encryption.md` -- Storage and transport encryption, PQ status, actions and sources.

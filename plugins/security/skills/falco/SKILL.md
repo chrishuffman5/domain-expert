@@ -1,12 +1,19 @@
 ---
 name: falco
-description: "Expert agent for Falco CNCF runtime security. Covers kernel syscall monitoring via eBPF/kernel module, rule syntax (conditions, macros, lists, exceptions), 70+ default rules, plugins (CloudTrail, K8s Audit, Okta, GitHub), Falcosidekick routing to 60+ outputs, and falco-talon automated response. WHEN: \"Falco\", \"Falco rules\", \"Falco eBPF\", \"Falco kernel module\", \"Falcosidekick\", \"falco-talon\", \"Falco plugins\", \"Falco CloudTrail\", \"Falco runtime detection\", \"CNCF Falco\"."
+description: "Expert agent for Falco CNCF runtime security. Covers kernel syscall monitoring via modern eBPF/kernel module, rule syntax (conditions, macros, lists, exceptions), the stable, incubating and sandbox rulesets, plugins (CloudTrail, K8s Audit, Okta, GitHub), Falcosidekick routing to 60+ outputs, and falco-talon automated response. WHEN: \"Falco\", \"Falco rules\", \"Falco eBPF\", \"Falco kernel module\", \"Falcosidekick\", \"falco-talon\", \"Falco plugins\", \"Falco CloudTrail\", \"Falco runtime detection\", \"CNCF Falco\"."
 license: MIT
 ---
 
 # Falco
 
 This skill covers Falco — the CNCF graduated open-source project for cloud-native runtime security. Falco monitors kernel-level syscall activity and generates alerts when behavior matches security rules. It has deep knowledge of Falco's architecture, rule syntax, kernel monitoring mechanisms, plugin system, and the ecosystem tools (Falcosidekick, falco-talon).
+
+**Current release (as of December 2026):** Falco 0.45.2 (libs 0.26.1, driver 11.0.1+driver, falcoctl 0.14.3, container plugin 0.7.6), Helm chart `falco` 9.2.2, stable rules `falco-rules` 5.2.0, Falcosidekick 2.35.1 (v3 is in beta; its configuration is not compatible with v2), falco-talon 0.3.0 (incubating). Recent breaking changes:
+
+- 0.44.0 removed the legacy eBPF probe, the gVisor engine and the gRPC output and server.
+- 0.45.0 requires driver API 11.0.0, so older kernel modules and probes are refused; `container_engines.*` settings are gone (configure the `container` plugin); field values keep their raw bytes for rule matching.
+- 0.45.2 bundles OpenSSL 3.5.9 with TLS security level 2 (RSA/DSA/DH 2048+ bits, EC 224+), and refreshes CA trust stores.
+- `evt.dir` is deprecated since 0.42.0: `evt.dir='<'` matches everything and `'>'` matches nothing. Remove it from custom rules.
 
 ## How to Approach Tasks
 
@@ -20,7 +27,7 @@ When you receive a request:
    - **Falcosidekick** -- Alert routing configuration, output channels, filtering
    - **falco-talon** -- Automated response rules (response engine)
    - **Integration** -- SIEM, SOAR, alerting integration via Falcosidekick
-   - **Performance** -- eBPF vs kernel module, ring buffer tuning, event dropping
+   - **Performance** -- modern eBPF vs kernel module, ring buffer tuning, event dropping
 
 2. **Identify environment** -- Kubernetes version and platform? Kernel version? Existing Falco deployment? What events need to be detected?
 
@@ -32,10 +39,9 @@ When you receive a request:
 
 ## Falco Architecture Overview
 
-Falco monitors Linux kernel syscalls in real-time using either:
-- **eBPF probe:** Modern approach; no kernel module; requires kernel 4.14+ with eBPF support
-- **Kernel module:** Traditional approach; compiled `.ko` module loaded into kernel
-- **Modern eBPF (CO-RE):** Kernel 5.8+ with BTF; portable, no per-kernel compilation
+Falco monitors Linux kernel syscalls in real time using one of two drivers (`engine.kind`):
+- **Modern eBPF (CO-RE), the default:** bundled in the Falco binary; needs BPF ring buffer and BTF (usually kernel 5.8+); no per-kernel build
+- **Kernel module (`kmod`):** kernel 3.10+; built or downloaded per kernel
 
 Events flow from kernel → Falco engine → rule evaluation → alerts → Falcosidekick → destinations.
 
@@ -87,7 +93,8 @@ condition: proc.args contains "--privileged"
 condition: fd.typechar in ('4', '6')    # in list
 condition: proc.name startswith "kube"
 condition: container.image.repository glob "*/suspicious-*"
-condition: proc.args pmatch (/.*\-\-listen.*\d{4,5}.*/)  # regex match
+condition: proc.args regex ".*--listen.*[0-9]{4,5}.*"      # RE2, POSIX syntax, full match
+condition: fd.name pmatch (/etc, /boot)                     # path prefix match, not a regex
 
 # Arithmetic
 condition: evt.buflen > 10000000   # greater than
@@ -124,7 +131,7 @@ condition: container.id != ""      # non-empty string check
 | `k8s.pod.name` | Pod name (K8s) | `my-app-7d9f8b-xyz` |
 | `k8s.pod.label[key]` | Pod label value | `k8s.pod.label[app]` = `my-app` |
 | `k8s.ns.name` | Kubernetes namespace | `production` |
-| `k8s.deployment.name` | Kubernetes deployment | `my-app` |
+| `k8smeta.deployment.name` | Deployment name (needs the `k8smeta` plugin; `k8s.deployment.name` is deprecated) | `my-app` |
 
 **File/network descriptor fields:**
 | Field | Description | Example |
@@ -132,17 +139,16 @@ condition: container.id != ""      # non-empty string check
 | `fd.name` | File/socket name | `/etc/shadow`, `10.0.0.1:80` |
 | `fd.directory` | Directory of file | `/etc` |
 | `fd.typechar` | FD type: `f`=file, `4`=IPv4, `6`=IPv6, `u`=unix | `f` |
-| `fd.sport` | Source port | `45123` |
-| `fd.dport` | Destination port | `80` |
-| `fd.sip` | Source IP | `10.0.1.5` |
-| `fd.dip` | Destination IP | `1.2.3.4` |
+| `fd.cport` | Client port | `45123` |
+| `fd.sport` | Server port | `80` |
+| `fd.cip` | Client IP | `10.0.1.5` |
+| `fd.sip` | Server IP | `1.2.3.4` |
 
 **Event fields:**
 | Field | Description |
 |---|---|
 | `evt.type` | Syscall name: `execve`, `open`, `connect`, `read`, `write`, etc. |
-| `evt.dir` | Direction: `>` = entering syscall, `<` = returning from syscall |
-| `evt.arg[n]` | Syscall argument by index |
+| `evt.arg[n]` | Syscall argument by name or index |
 | `evt.buflen` | Buffer length for read/write events |
 | `evt.time` | Event timestamp |
 
@@ -156,11 +162,11 @@ Macros are reusable named conditions:
   condition: container.id != host
 
 - macro: spawned_process
-  condition: evt.type = execve and evt.dir = <
+  condition: evt.type in (execve, execveat)
 
-- macro: shell_binaries
+- list: shell_binaries
   items: [bash, sh, zsh, ksh, tcsh, csh, fish]
-  
+
 # Use in rules
 - rule: Shell in Container
   condition: container and spawned_process and proc.name in (shell_binaries)
@@ -252,11 +258,11 @@ Example: "Detect when a container reads SSH private keys"
 
 **Step 4: Test with dry-run**
 ```bash
-# Test rule without running full Falco
-falco --dry-run -r my-rules.yaml
+# Validate rule syntax without running Falco
+falco -V my-rules.yaml
 
 # Test against a captured scap file
-falco -e capture.scap -r my-rules.yaml
+falco -o engine.kind=replay -o engine.replay.capture_file=capture.scap -r my-rules.yaml
 
 # Run Falco and watch for specific rule
 falco -r /etc/falco/falco_rules.yaml -r my-rules.yaml 2>&1 | grep "SSH private key"
@@ -264,14 +270,14 @@ falco -r /etc/falco/falco_rules.yaml -r my-rules.yaml 2>&1 | grep "SSH private k
 
 **Step 5: Check for noise**
 ```bash
-# Run in dry-run / verbose mode against live traffic
-falco -A -r my-rules.yaml 2>&1 | head -100
+# Run against live traffic for 60 seconds
+falco -M 60 -r /etc/falco/falco_rules.yaml -r my-rules.yaml 2>&1 | head -100
 # If too many events, add more specific conditions or exceptions
 ```
 
 ## Default Rules Reference
 
-Falco ships 70+ default rules in `/etc/falco/falco_rules.yaml`, covering container/process anomalies, sensitive file access, privilege escalation, Kubernetes, and network detections. See `references/default-rules.md` for the full categorized list of default rule names and what each detects.
+Falco installs only the stable ruleset (`/etc/falco/falco_rules.yaml`, 25 rules). Incubating and sandbox rulesets are separate artifacts that you opt into with falcoctl or the chart. See `references/default-rules.md` for names and which ruleset holds them.
 
 ## Falco Plugin System
 
@@ -298,12 +304,15 @@ See `references/plugin-examples.md` for full AWS CloudTrail plugin setup, rule f
 | Plugin | Event Source | Detects |
 |---|---|---|
 | `cloudtrail` | AWS CloudTrail | AWS API activity, IAM changes, config changes |
-| `k8s_audit` | Kubernetes Audit Log | K8s API activity, RBAC changes, pod creation |
+| `k8saudit` (also `-eks`, `-gke`, `-aks`, `-ovh`) | Kubernetes Audit Log | K8s API activity, RBAC changes, pod creation |
 | `okta` | Okta System Log | Okta authentication, user management, SSO |
-| `github` | GitHub Audit Log | Repo access, secret exposure, branch protection changes |
-| `gcp_auditlog` | GCP Cloud Audit | GCP API activity |
-| `azure` | Azure Activity Log | Azure ARM API activity |
-| `syslog` | Syslog | Parse syslog messages as Falco events |
+| `github` | GitHub webhooks | Repository and organization activity |
+| `gcpaudit` (source `gcp_auditlog`) | GCP Cloud Audit | GCP API activity |
+| `kafka` | Kafka topic | Events consumed from Kafka |
+| `container` | syscall (extraction) | `container.*` and basic `k8s.*` fields |
+| `k8smeta` | syscall (extraction) | Kubernetes workload metadata from k8s-metacollector |
+
+The registry in `falcosecurity/plugins` also lists third-party plugins.
 
 ## Falcosidekick
 
@@ -334,8 +343,9 @@ Falcosidekick (sidecar or separate service)
 ### Falcosidekick Configuration
 
 ```yaml
-# values.yaml for Falcosidekick Helm chart
+# values.yaml for the falco chart (Falcosidekick 2.x keys)
 falcosidekick:
+  enabled: true
   config:
     # Slack integration
     slack:
@@ -356,16 +366,13 @@ falcosidekick:
       index: "falco-events"
       minimumpriority: "debug"      # All events to Elasticsearch
 
-    # AWS Lambda for automated response
-    awslambda:
-      functionname: "falco-response-function"
-      minimumpriority: "critical"
-
     # falco-talon for automated response
-    webhook:
+    talon:
       address: "http://falco-talon:2803"
       minimumpriority: "warning"
 ```
+
+Falcosidekick v3 (beta, chart `falcosidekick-v2`) uses snake_case output files and `talon.host` instead of `talon.address`; follow its migration guide before moving.
 
 ### Falcosidekick-UI
 
@@ -392,11 +399,12 @@ Falcosidekick (routes to talon via webhook)
   ↓
 falco-talon
   └── Matches event to talon rules
-  └── Executes action:
-        ├── Kubernetes: terminate pod, label pod, add network policy, exec command
-        ├── AWS: quarantine EC2 (change security group), disable IAM user, snapshot instance
-        ├── GCP: quarantine GCE instance
-        └── Notification: alert additional channels
+  └── Runs the rule's actions (actionners):
+        ├── Kubernetes: terminate, delete, label, annotate, network policy, exec, script,
+        │   cordon, drain, log, tcpdump, sysdig capture, download
+        ├── Calico / Cilium network policy
+        ├── AWS Lambda or GCP Cloud Function invocation
+        └── Notifiers (Slack, SMTP, webhook, Kubernetes events)
 ```
 
 ### Talon Rule Syntax
@@ -404,56 +412,42 @@ falco-talon
 ```yaml
 # talon rules file
 - action: Terminate Pod
-  match:
-    rules:
-      - name: "Terminal shell in container"
-    namespaces:
-      - production
-      - staging
-    priority:
-      - CRITICAL
-      - WARNING
+  actionner: kubernetes:terminate
   parameters:
-    graceful_period: 5s
+    grace_period_seconds: 5
     ignore_daemonsets: true
     ignore_statefulsets: false
 
-- action: Label Pod
-  match:
-    rules:
-      - name: "Contact cloud metadata service from container"
+- action: Label Pod as Suspicious
+  actionner: kubernetes:label
   parameters:
     labels:
-      quarantine: "true"
-      reason: "imds_access_detected"
-  # Then use NetworkPolicy to isolate quarantined pods:
-  # podSelector: {matchLabels: {quarantine: "true"}}
-  # ingress/egress: []  (deny all)
+      suspicious: "true"
 
-- action: AWS - Quarantine EC2 Instance
+- rule: Terminal shell outside system namespaces
   match:
     rules:
-      - name: "Outbound Connection to C2 Servers"
-    priority:
-      - CRITICAL
-  parameters:
-    # Change instance security group to an isolation group
-    # (all inbound/outbound blocked except SSH for forensics)
-    security_group_id: "sg-quarantine-only"
+      - Terminal shell in container
+    output_fields:
+      - k8s.ns.name!=kube-system, k8s.ns.name!=falco
+  actions:
+    - action: Label Pod as Suspicious
 ```
+
+To act on cloud resources (isolating a VM, disabling a credential), invoke your own Lambda or Cloud Function and put that logic there.
 
 ### Automated Response Best Practices
 
 1. **Start with notification-only** — don't auto-terminate pods until rules are well-tuned
 2. **Test in non-production** — verify rules are accurate before enabling enforcement in production
-3. **Use label-based quarantine** — add a `quarantine=true` label + NetworkPolicy to isolate rather than delete (preserve forensic evidence)
-4. **Require human approval for destructive actions** — use talon's approval workflow for termination
+3. **Use label-based quarantine** — add a label plus NetworkPolicy to isolate rather than delete (preserve forensic evidence)
+4. **Keep destructive actions out of automatic rules** unless a human-approved workflow in your SOAR drives them
 5. **Log all automated actions** — audit trail for automated responses
 6. **Never auto-respond to noisy rules** — only automate responses for high-confidence, low-false-positive rules
 
 ## Performance and Tuning
 
-Covers eBPF ring buffer sizing, event drop diagnosis, and rule-condition performance (expensive `glob`/`pmatch` conditions, macro-based filtering, priority filtering). See `references/performance-tuning.md` for full tuning configuration and examples.
+Covers driver ring buffer sizing, event drop diagnosis, and rule-condition performance (expensive `glob`/`pmatch` conditions, macro-based filtering, priority filtering). See `references/performance-tuning.md` for full tuning configuration and examples.
 
 ## Deployment (Helm)
 
@@ -467,7 +461,8 @@ helm install falco falcosecurity/falco \
   --set driver.kind=modern_ebpf \
   --set falcosidekick.enabled=true \
   --set falcosidekick.webui.enabled=true \
-  --set collectors.kubernetes.enabled=true  # K8s metadata enrichment
+  --set collectors.kubernetes.enabled=true  # K8s metadata via k8smeta
+# The chart default is driver.kind=auto. Add --set responseActions.enabled=true to deploy falco-talon.
 
 kubectl get pods -n falco
 kubectl logs -n falco ds/falco | grep "Falco initialized"
@@ -477,22 +472,22 @@ kubectl logs -n falco ds/falco | grep "Falco initialized"
 Cite and fetch only these domains for Falco; anything else needs owner vetting.
 - Vendor: The Falco Project (falcosecurity, CNCF)
 - Domains: `falco.org`, `github.com/falcosecurity`, `falcosecurity.github.io`
-- Key pages: https://falco.org/blog/falco-0-43-0/, https://github.com/falcosecurity/falco/blob/master/falco.yaml
+- Key pages: https://falco.org/blog/falco-0-45-2/, https://falco.org/docs/setup/, https://github.com/falcosecurity/falco/blob/master/falco.yaml
 
 ## Post-Quantum Cryptography (PQC)
 
-As of 2026-12, Falco has no documented PQC configuration. Its TLS surfaces are the embedded webserver (`webserver.ssl_enabled`), `http_output` (with optional mutual TLS) and the gRPC output, which was deprecated in 0.43 (https://falco.org/blog/falco-0-43-0/, fetched 2026-12-05). All of them inherit Falco's bundled OpenSSL, so hybrid ML-KEM is possible only if that build is OpenSSL 3.5+ [UNVERIFIED for current release artifacts].
+As of December 2026, Falco has no documented PQC configuration. Its TLS surfaces are the embedded webserver (`webserver.ssl_enabled`) and `http_output` (with optional mutual TLS); the gRPC output was removed in 0.44.0. Falco 0.45.2 bundles OpenSSL 3.5.9, the line that adds ML-KEM, but Falco's docs do not state which key-exchange groups its endpoints negotiate, so confirm with a handshake test.
 
 - Always send alerts over `http_output` with mutual TLS to a local Falcosidekick or collector rather than across networks. Falcosidekick is Go, so build it with Go 1.24+ and a go.mod `go` line of 1.24 or higher to get X25519MLKEM768 by default.
-- Never expose the webserver or the deprecated gRPC endpoint beyond the node or pod network. Migrate gRPC consumers to `http_output` or Falcosidekick.
+- Never expose the webserver beyond the node or pod network. Former gRPC consumers use `http_output` or Falcosidekick.
 - Release artifacts and rules are signed with Cosign/Sigstore (ECDSA, classical). Verify the signatures anyway, and treat rule distribution as a classical-trust channel. See the `pki` skill for signature migration.
 
 Read `references/encryption.md` for storage and transport encryption, PQ status, actions and sources.
 
 ## Reference Files
 
-- `references/architecture.md` -- Falco kernel architecture: eBPF probe design, ring buffer mechanics, Falco rule evaluation pipeline, plugin framework internals, Falcosidekick routing logic, falco-talon response engine, kernel driver compatibility matrix.
-- `references/default-rules.md` -- Full categorized list of Falco's 70+ default rules (container/process, sensitive file access, privilege escalation, Kubernetes, network).
-- `references/encryption.md` -- `falco.yaml` TLS defaults (webserver, `http_output` mTLS), gRPC deprecation, storage, PQ status, actions, sources.
+- `references/architecture.md` -- Falco kernel architecture: modern eBPF probe design, ring buffer mechanics, Falco rule evaluation pipeline, plugin framework internals, Falcosidekick routing logic, falco-talon response engine, kernel driver compatibility matrix.
+- `references/default-rules.md` -- Rule names by ruleset (stable, incubating, sandbox).
+- `references/encryption.md` -- `falco.yaml` TLS defaults (webserver, `http_output` mTLS), gRPC removal, storage, PQ status, actions, sources.
 - `references/plugin-examples.md` -- AWS CloudTrail plugin setup, rule fields, and example rules; Kubernetes Audit plugin example rule.
-- `references/performance-tuning.md` -- eBPF ring buffer tuning, event drop diagnosis, and rule condition performance optimization.
+- `references/performance-tuning.md` -- Ring buffer tuning, event drop diagnosis, and rule condition performance optimization.

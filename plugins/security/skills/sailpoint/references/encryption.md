@@ -1,6 +1,6 @@
 # SailPoint Encryption and Post-Quantum Status
 
-> Baseline from vendor documentation fetched 2026-12-05. Documentation baseline, not a runtime audit. The only fetched SailPoint crypto source is a 2018 IdentityNow white paper (WP1185-1807); confirm current Identity Security Cloud (ISC) behavior with SailPoint.
+> Baseline from vendor documentation fetched 2026-12-05. Documentation baseline, not a runtime audit. The only fetched SailPoint crypto source is a 2018 IdentityNow white paper (WP1185-1807); confirm current behavior of SailPoint Identity Security (formerly Identity Security Cloud, abbreviated ISC below) with SailPoint.
 
 ## Storage encryption
 

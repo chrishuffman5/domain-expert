@@ -69,7 +69,7 @@ java -version    # on each PingFederate/PingAccess node: native hybrid TLS needs
 
 - No dated Ping PQC roadmap; only a commitment to "adopt" NIST PQC standards as they mature.
 - No ML-DSA (RFC 9964) JWT or SAML signing [UNVERIFIED].
-- JDK hybrid TLS needs JDK 27+ or 25.0.5+ (JEP 527); Ping support for such a JDK not announced.
+- JDK hybrid TLS needs JDK 27+ or 25.0.5+ (JEP 527); current Ping container images use Java 25, so confirm the patch level and supported JDK list per product [UNVERIFIED].
 
 ## Sources
 

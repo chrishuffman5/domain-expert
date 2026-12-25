@@ -21,7 +21,7 @@
 ## Post-quantum status
 
 - Ping (blog 2026-06-30) "continues to evaluate" NIST PQC standards; no product setting, no dates.
-- JDK hybrid `X25519MLKEM768` is on by default in JDK 27+ and 25.0.5+ (JEP 527); whether Ping supports those JDKs was not checked [UNVERIFIED]. Until then, front PingFederate/PingAccess with a PQC-capable terminator.
+- JDK hybrid `X25519MLKEM768` is on by default in JDK 27+ and 25.0.5+ (JEP 527); current Ping container images use Java 25, but check the patch level (25.0.5+) and your product's supported JDK list. Until then, front PingFederate/PingAccess with a PQC-capable terminator.
 - Full inventory, JVM settings and verification: `pqc-security.md`.
 
 ## Actions

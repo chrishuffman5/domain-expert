@@ -24,7 +24,7 @@ Okta agents enable hybrid connectivity between Okta cloud and on-premises infras
 | **AD Agent** | Sync AD users/groups to Okta, delegated authentication | Outbound HTTPS (443) | On-premises, 2+ for HA |
 | **LDAP Agent** | Sync LDAP directories to Okta | Outbound HTTPS (443) | On-premises, 2+ for HA |
 | **RADIUS Agent** | RADIUS authentication (VPN, Wi-Fi, network access) | Inbound UDP (1812/1813) + Outbound HTTPS | On-premises or DMZ |
-| **IWA Agent** | Integrated Windows Authentication (desktop SSO) | Inbound HTTP + Outbound HTTPS | On-premises, domain-joined |
+| **IWA Agent** | Integrated Windows Authentication desktop SSO (on Classic Engine, end of support March 5, 2027) | Inbound HTTP + Outbound HTTPS | On-premises, domain-joined |
 | **Okta On-Prem MFA Agent** | MFA for on-premises apps (RADIUS/IWA) | Outbound HTTPS | On-premises |
 
 **AD Agent details:**
@@ -169,17 +169,11 @@ Synchronous hooks that modify Okta's behavior in real-time:
 
 ## Rate Limits Reference
 
-### Endpoint Categories
+### Buckets
 
-| Category | Rate Limit | Key Endpoints |
-|---|---|---|
-| Authentication | 600/minute | `/api/v1/authn`, `/api/v1/sessions` |
-| User Management | 600/minute | `/api/v1/users` (CRUD operations) |
-| App Management | 600/minute | `/api/v1/apps` |
-| Group Management | 600/minute | `/api/v1/groups` |
-| Token Issuance | 2400/minute | `/oauth2/*/v1/token` |
-| System Log | 120/minute | `/api/v1/logs` |
-| Event Hooks | 100,000/day | Outbound webhook delivery |
+Limits are applied per bucket (a set of endpoints) with org, client or authenticated-user scope. The most specific matching bucket wins. Most counters allow N requests per minute. Quotas depend on subscription (Workforce or Customer Identity), method, licence count and add-ons, so read them from the org's rate limit dashboard or https://developer.okta.com/docs/reference/rl2-limits/.
+
+Event hooks and inline hooks time out after 3 seconds, with at most one retry.
 
 ### Rate Limit Headers
 
@@ -253,8 +247,7 @@ String.stringContains(user.email, "@company.com")
 - **Encryption at rest** -- AES-256 for all stored data
 - **Encryption in transit** -- TLS 1.2+ for all communications
 - **Key management** -- Okta-managed HSM for signing keys
-- **Data residency** -- US, EU, Australia, Japan cell options
-- **SOC 2 Type 2, ISO 27001, FedRAMP High** certified
+- **Data residency and certifications** -- Cell region and compliance scope depend on the offering; confirm with Okta before stating them
 
 ### Session Security
 
@@ -262,7 +255,7 @@ String.stringContains(user.email, "@company.com")
 - **Session binding** -- Optionally bind to client IP
 - **Session revocation** -- Admin can revoke all sessions for a user
 - **Idle timeout** -- Configurable per global session policy
-- **Max session lifetime** -- Configurable (default: 1 day)
+- **Max session lifetime** -- Configurable per global session policy
 
 ### Network Zones
 

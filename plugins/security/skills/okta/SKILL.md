@@ -12,13 +12,15 @@ This skill covers the Okta identity platform. It has deep knowledge of Universal
 
 Okta is a cloud-native identity platform that provides:
 - Universal Directory for centralized identity management
-- SSO via SAML 2.0, OIDC, and WS-Federation to 7,000+ OIN integrations
+- SSO via SAML 2.0, OIDC, and WS-Federation to thousands of OIN integrations
 - Adaptive MFA with risk-based authentication
 - Lifecycle Management for automated provisioning (SCIM, HR-driven)
 - Workflows for no-code identity automation
 - API Access Management (OAuth 2.0 authorization server)
 - Identity Governance for access certifications and SOD
 - ThreatInsight and Identity Threat Protection for security intelligence
+
+**Current state (as of December 2026):** Okta ships releases continuously (the 2026.51.0 API release is in the December 2026 notes). Two engines exist: **Identity Engine** (OIE, current) and **Classic Engine** (legacy). Establish which one an org runs first, because policy models and APIs differ. On Classic Engine, Self-Service Registration, Desktop SSO (IWA) and Device Trust reach end of support on **March 5, 2027**; no end date for Classic Engine as a whole is published in that notice.
 
 ## How to Approach Tasks
 
@@ -33,14 +35,14 @@ When you receive a request:
    - **Governance** -- Access certifications, entitlement management
    - **Security** -- ThreatInsight, Identity Threat Protection, log analysis
 
-2. **Identify Okta SKU** -- Features vary by license:
-   - **SSO** -- Basic SSO, MFA, Universal Directory, OIN
-   - **Adaptive SSO** -- Risk-based authentication, ThreatInsight
-   - **Lifecycle Management** -- SCIM provisioning, HR integrations
-   - **Workflows** -- No-code automation
-   - **API Access Management** -- Custom OAuth 2.0 authorization servers
-   - **Identity Governance** -- Access certifications, entitlement management, SOD
-   - **Identity Threat Protection** -- Continuous risk evaluation, CAEP
+2. **Identify the plan and engine** -- Features vary by licence. Workforce Identity suites (okta.com/pricing, December 2026):
+   - **Starter** -- SSO, MFA, Universal Directory, limited Workflows
+   - **Core Essentials** -- a smaller tier below Essentials, without its advanced security features
+   - **Essentials** -- adds Adaptive MFA, Lifecycle Management, Privileged Access, Access Governance
+   - **Professional** -- adds Device Access, Identity Security Posture Management, Identity Threat Protection
+   - **Enterprise** -- adds API Access Management, Access Gateway, machine-to-machine tokens
+
+   Several of these are also sold as add-ons to lower suites; Okta Identity Governance is an add-on. Confirm the customer's contract, since older per-product SKUs may still apply.
 
 3. **Analyze** -- Apply Okta-specific reasoning. Consider Universal Directory profile mappings, authentication policies, and Okta Expression Language.
 
@@ -76,13 +78,13 @@ Arrays.contains(user.groups, "Admin")
 
 ### Authentication Policies
 
-Okta uses authentication policies (formerly Sign-On Policies) to control how users authenticate:
+Identity Engine controls authentication with a global session policy plus app sign-in policies (also called authentication policies):
 
 **Global Session Policy:**
 - Controls session behavior (MFA requirements, session lifetime)
 - Evaluated first, determines if MFA is required for the session
 
-**Authentication Policies (per-app):**
+**App sign-in (authentication) policies, per app:**
 - Controls access to specific applications
 - Can require specific authenticators, device trust, network zones
 - Priority-ordered rules evaluated top-to-bottom
@@ -118,7 +120,7 @@ Okta's risk-based authentication evaluates context to determine authentication r
 | Phone (SMS/Voice) | Possession | No | SIM swap vulnerable, last resort |
 | Email | Possession | No | Account compromise risk |
 | Google Authenticator | Possession | No | Standard TOTP |
-| Security Question | Knowledge | No | Weak, being deprecated |
+| Security Question | Knowledge | No | Weak; avoid |
 
 **Recommendation:** Okta FastPass + FIDO2 for phishing-resistant passwordless. Okta Verify with number challenge as fallback.
 
@@ -202,7 +204,7 @@ IP-based threat intelligence:
 - Operates at the org level, before authentication policy evaluation
 - Exempt trusted proxy IPs (CDN, WAF) from ThreatInsight evaluation
 
-### Identity Threat Protection with Okta AI
+### Identity Threat Protection
 
 Continuous risk evaluation during active sessions:
 - Evaluates risk signals throughout the session (not just at login)
@@ -240,11 +242,7 @@ GET /api/v1/logs?filter=eventType eq "user.session.start"&since=2024-01-01T00:00
 
 ### Rate Limits
 
-Okta enforces rate limits per endpoint:
-- `/api/v1/authn` -- 600/minute (authentication)
-- `/api/v1/users` -- 600/minute (user CRUD)
-- `/api/v1/apps` -- 600/minute (app management)
-- `/oauth2/default/v1/token` -- 2400/minute (token issuance)
+Okta applies rate limits in buckets per endpoint (org, client and user scopes). Quotas vary by subscription, HTTP method, licence count and add-ons such as DynamicScale, so never hard-code them; read the org's rate limit dashboard and https://developer.okta.com/docs/reference/rate-limits/. Username/password calls (`/api/v1/authn`, `/oauth2/v1/token` password flow) are also limited per username.
 
 Monitor `X-Rate-Limit-Remaining` headers. Implement exponential backoff in automations.
 
@@ -260,8 +258,8 @@ Monitor `X-Rate-Limit-Remaining` headers. Implement exponential backoff in autom
 ## Official Vendor Sources
 Cite and fetch only these domains for Okta; anything else needs owner vetting.
 - Vendor: Okta (also owns Auth0, covered in the `auth0` skill)
-- Domains: `okta.com` (incl. `help.okta.com`, `support.okta.com`)
-- Key pages: https://www.okta.com/content/dam/okta---digital/en_us/legal/addendum-to-info-sec-doc-may-06-2025.pdf, https://www.okta.com/blog/product-innovation/quantum-computing-identity-security-risks/
+- Domains: `okta.com` (incl. `help.okta.com`, `support.okta.com`, `developer.okta.com`), `github.com/okta`
+- Key pages: https://www.okta.com/content/dam/okta---digital/en_us/legal/addendum-to-info-sec-doc-may-06-2025.pdf, https://www.okta.com/blog/product-innovation/quantum-computing-identity-security-risks/, https://developer.okta.com/docs/release-notes/2026-okta-identity-engine/, https://developer.okta.com/blog/2026/09/18/okta-classic-engine-deprecation/, https://www.okta.com/pricing/
 
 ## Post-Quantum Cryptography (PQC)
 

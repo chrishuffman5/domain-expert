@@ -8,6 +8,8 @@ license: MIT
 
 This skill covers Sysdig Secure — a cloud-native CNAPP built on the foundation of Falco (CNCF's runtime security standard) and extended with full CNAPP capabilities. Sysdig's key differentiator is using runtime intelligence to prioritize findings: identifying which vulnerabilities are actually "in use" at runtime reduces noise dramatically.
 
+**Current packaging (as of December 2026):** Kubernetes deployments use **Sysdig Shield**, one Helm chart (`sysdig/shield`, 1.59.5) with a host shield DaemonSet (agent 14.9.1) and a cluster shield (1.28.1). The `sysdig-deploy`, `agent`, `node-analyzer`, `kspm-collector`, `admission-controller` and `rapid-response` charts are marked deprecated: use Shield for new installs and plan migration of existing ones.
+
 ## How to Approach Tasks
 
 When you receive a request:
@@ -21,7 +23,7 @@ When you receive a request:
    - **Network Security** -- Kubernetes network security posture
    - **GRC** -- Governance, Risk, and Compliance reporting
    - **Observability** -- Sysdig Monitor, infrastructure monitoring (separate from Secure)
-   - **Sysdig Agent** -- Agent deployment, configuration, troubleshooting
+   - **Sysdig Shield / agent** -- Deployment, configuration, troubleshooting
 
 2. **Identify environment** -- Kubernetes platform (EKS, AKS, GKE)? Multi-cloud? Sysdig SaaS or on-prem? Scale (number of nodes)? Existing Falco deployment?
 
@@ -42,7 +44,7 @@ Sysdig Secure's runtime security is built on Falco, the CNCF graduated project f
 - Container network traffic (via network tracing)
 
 **Sysdig-curated Falco rules:**
-Sysdig ships 300+ production-ready Falco rules organized by threat category:
+Sysdig ships managed Falco-based rules in threat categories such as:
 - Shell spawned in container / unexpected process execution
 - Sensitive file access (SSH keys, /etc/shadow, cloud credential files)
 - Container escape techniques (namespace manipulation, device access)
@@ -89,7 +91,7 @@ Prioritized remediation list: 3 Critical (actually in-use, actually called)
 4. Findings are tagged: `in_use = true/false`
 
 **Practical impact:**
-- Reduces remediation workload by 85-90% in typical environments
+- Shrinks the urgent remediation list (measure the reduction in your own environment)
 - Teams focus on vulnerabilities that can actually be exploited in the running application
 - Better SLA adherence — fix the 10 things that matter, not the 1000 things that exist
 
@@ -219,84 +221,71 @@ Automated threat detection correlation engine that:
 - Groups related events into incidents
 - Maps detections to MITRE ATT&CK for Cloud framework
 
-### Sysdig Agent Deployment
+### Sysdig Shield Deployment
 
-**DaemonSet deployment (Kubernetes):**
 ```bash
-# Install via Helm (recommended)
 helm repo add sysdig https://charts.sysdig.com
 helm repo update
 
-helm install sysdig-agent sysdig/sysdig-agent \
-  --namespace sysdig-agent \
-  --create-namespace \
-  --set global.sysdig.accessKey=<your-access-key> \
-  --set global.sysdig.region=us2 \
-  --set agent.sysdig.settings.tags="env:production,cluster:my-eks-cluster" \
-  --set nodeAnalyzer.enabled=true \    # enables vulnerability scanning
-  --set rapidResponse.enabled=false    # optional: live response capability
+helm upgrade --install --atomic --create-namespace \
+  -n sysdig-agent -f values.yaml sysdig sysdig/shield
 ```
 
-**Agent resource requirements:**
 ```yaml
-resources:
-  requests:
-    cpu: 250m
-    memory: 512Mi
-  limits:
-    cpu: 2000m
-    memory: 1536Mi
+# values.yaml
+cluster_config:
+  name: my-eks-cluster
+sysdig_endpoint:
+  region: us2            # au1, eu1, eu2, in1, jp1, me2, us1-us4, or custom (on-prem)
+  access_key: <your-access-key>
+host:
+  driver: universal_ebpf # chart default is kmod
+features:
+  vulnerability_management:
+    host_vulnerability_management:
+      enabled: true
+    container_vulnerability_management:
+      enabled: true
+    in_use:
+      enabled: true
+      integration_enabled: true
+  posture:
+    host_posture:
+      enabled: true
+    cluster_posture:
+      enabled: true
+  respond:
+    rapid_response:
+      enabled: false     # live shell access; enable deliberately
 ```
 
-**Agent kernel monitoring modes:**
-1. **eBPF (recommended):** Low overhead; requires kernel 4.14+ with BTF support
-2. **Legacy eBPF:** Supports older kernels (4.x) with eBPF but without BTF
-3. **Kernel module:** Compiled kernel module; fallback for kernels without eBPF
-4. **Universal eBPF:** Newer approach; CO-RE (Compile Once, Run Everywhere); no kernel headers needed
+Most features are off by default; enable each one you need. On-prem backends must also set `on_prem_version`.
+
+**Host drivers (`host.driver`):**
+1. `universal_ebpf`: CO-RE eBPF, no per-kernel build; required to run unprivileged (`host.privileged: false`)
+2. `kmod` (chart default): kernel module
+3. `legacy_ebpf`: older eBPF probe for kernels that cannot run universal eBPF
+
+### Admission Control
+
+Admission control is part of the cluster shield:
 
 ```yaml
-# Select kernel monitoring mode in Helm values
-agent:
-  sysdig:
-    settings:
-      feature:
-        mode: "secure_light"    # Secure features only (smaller footprint)
-  slim:
-    enabled: false
-  ebpf:
-    enabled: true               # Use eBPF (recommended)
-    kind: universal_ebpf        # Use CO-RE eBPF
-```
-
-### Admission Control Integration
-
-Sysdig integrates with Kubernetes admission control:
-
-**Via OPA Gatekeeper:**
-Sysdig can push findings to Gatekeeper constraints:
-- Image scanning results as admission decisions
-- KSPM findings as validating webhook policies
-
-**Via Kyverno:**
-Similar integration for policy enforcement based on Sysdig scan results.
-
-**Sysdig Admission Controller (native):**
-```yaml
-# Sysdig native admission controller
-apiVersion: v1
-kind: ConfigMap
-metadata:
-  name: sysdig-admission-controller-values
-data:
-  features: |
-    policyEnforcement: true      # Enforce image scanning policies
-    kspmAdmission: true          # Block workloads with critical KSPM violations
+features:
+  admission_control:
+    enabled: true
+    dry_run: true            # default; set false to enforce
+    failure_policy: Ignore   # default; choose Fail only with an HA cluster shield
+    container_vulnerability_management:
+      enabled: true
+    posture:
+      enabled: true
 ```
 
 ## Governance, Risk, and Compliance (GRC)
 
 **Compliance frameworks:**
-- CIS Kubernetes Benchmark (1.6, 1.7, 1.8)
+- CIS Kubernetes Benchmark
 - CIS EKS / AKS / GKE Benchmarks
 - CIS AWS / Azure / GCP Foundations
 - NIST 800-53
@@ -314,9 +303,6 @@ data:
 4. Drill down to specific failing controls with remediation guidance
 5. Export compliance evidence (PDF, CSV) for audit purposes
 6. Track remediation progress with SLA tracking
-
-**Policy as code:**
-Sysdig supports exporting compliance policies as Rego (OPA) or Kyverno policies for GitOps-managed enforcement.
 
 ## Sysdig Monitor (Observability)
 
@@ -371,8 +357,8 @@ Rules:
 ## Official Vendor Sources
 Cite and fetch only these domains for Sysdig; anything else needs owner vetting.
 - Vendor: Sysdig, Inc. (Falco is a separate CNCF project: see the `falco` skill)
-- Domains: `docs.sysdig.com`, `sysdig.com`, `go.sysdig.com`
-- Key pages: https://docs.sysdig.com/en/administration/on-prem-architecture/ , https://go.sysdig.com/rs/067-QZT-881/images/Sysdig_SaaS_Agreement.pdf
+- Domains: `docs.sysdig.com`, `sysdig.com`, `go.sysdig.com`, `github.com/sysdiglabs`
+- Key pages: https://docs.sysdig.com/en/release-notes/ , https://docs.sysdig.com/en/deprecation/ , https://docs.sysdig.com/en/administration/on-prem-architecture/ , https://go.sysdig.com/rs/067-QZT-881/images/Sysdig_SaaS_Agreement.pdf
 
 ## Post-Quantum Cryptography (PQC)
 
@@ -389,5 +375,5 @@ Read `references/encryption.md` for storage and transport encryption, PQ status,
 
 Load these when you need deep architectural knowledge:
 
-- `references/architecture.md` -- Sysdig platform architecture: Sysdig agent deep-dive (kernel module vs. eBPF), Node Analyzer for vulnerability scanning, Sysdig backend pipeline for syscall event processing, Kubernetes audit log integration, CDR data correlation architecture, Rapid Response (live terminal) capability.
+- `references/architecture.md` -- Sysdig platform architecture: Shield components and agent drivers, vulnerability scanning on nodes, Sysdig backend pipeline for syscall event processing, Kubernetes audit log integration, CDR data correlation architecture, Rapid Response (live terminal) capability.
 - `references/encryption.md` -- Storage and transport encryption, post-quantum status, actions and vendor sources. Read for encryption, TLS, KMS/BYOK or PQC questions.

@@ -8,13 +8,15 @@ license: MIT
 
 This skill covers Elastic Defend, the endpoint security component of the Elastic Security platform. It has deep expertise in Elastic Agent deployment via Fleet, prevention capabilities (malware, ransomware, memory threats, behavior), detection rule development (EQL, KQL, threshold, ML), response actions, and Osquery integration.
 
+**Current release (as of December 2026):** Elastic Stack 9.6.0 is the latest; 9.5.x, 9.4.x and 8.19.x are also patched. 8.x end of maintenance is 2027-01-15, end of support 2027-07-15 (https://www.elastic.co/support/eol). 9.6 adds Linux ransomware protection (and a macOS ransomware setting in the UI), per-OS protection settings, custom YARA signatures and `kill-process --kill-descendants`.
+
 ## How to Approach Tasks
 
 When you receive a request:
 
 1. **Identify the deployment model** — Cloud (Elastic Cloud) vs. self-managed (on-premises Elasticsearch + Kibana). Self-managed allows more customization but requires infrastructure management.
 
-2. **Determine the license tier** — Elastic Basic (free), Gold, Platinum, or Enterprise. Prevention capabilities (ransomware, memory threat, behavioral) require at least Platinum/Enterprise license. Response actions require Platinum+.
+2. **Determine the license tier** — Elastic Basic (free), Gold, Platinum, or Enterprise. In the Stack, ransomware, memory threat and behavior protection require Platinum or Enterprise; response actions and the response console are Enterprise features. In serverless, protection needs the Endpoint Protection add-on and response actions need it on the Security Analytics Complete tier.
 
 3. **Classify the request type:**
    - **Agent deployment** — Fleet server setup and agent enrollment
@@ -35,18 +37,19 @@ When you receive a request:
 - **Elasticsearch** — Backend storage and search engine for all events and telemetry
 - **Detection Engine** — Runs detection rules against incoming events (built into Elasticsearch)
 
-**License tiers for Elastic Defend:**
+**License tiers for Elastic Defend (self-managed / Elastic Cloud Hosted):**
 
-| Capability | Basic (Free) | Platinum/Enterprise |
-|---|---|---|
-| Malware prevention | Yes | Yes |
-| Ransomware prevention | No | Yes |
-| Memory threat prevention | No | Yes |
-| Behavior prevention | No | Yes |
-| Response actions (isolate, etc.) | No | Yes |
-| Osquery integration | Yes (query only) | Yes |
-| ML-based detection rules | No | Yes |
-| Endpoint artifacts (file, process kill) | No | Yes |
+| Capability | Subscription |
+|---|---|
+| Malware prevention | Basic |
+| Ransomware, memory threat, behavior protection | Platinum or Enterprise |
+| Agent tamper protection, self-healing rollback | Platinum or Enterprise |
+| Response actions and response console | Enterprise |
+| Custom YARA signatures, registry credential hardening (9.6+) | Enterprise |
+
+Confirm other features (Osquery, ML rules) against https://www.elastic.co/pricing.
+
+**Serverless Security:** endpoint protection is an add-on to Security Analytics Essentials or Complete; response actions and advanced policy management require Complete.
 
 ## Elastic Agent Deployment via Fleet
 
@@ -66,7 +69,7 @@ For self-managed deployments, Fleet Server must be running before enrolling agen
 ### Enrolling Agents (Windows)
 
 ```powershell
-# Download Elastic Agent MSI
+# Download and extract the Elastic Agent Windows zip
 # From Kibana: Fleet > Add agent > Select OS > Copy enrollment command
 
 # Install and enroll
@@ -101,7 +104,7 @@ sudo ./elastic-agent install \
   --url=https://fleet-server:8220 \
   --enrollment-token=<token_from_fleet>
 
-# Grant Full Disk Access via MDM profile or System Preferences > Security & Privacy
+# Grant Full Disk Access via MDM profile or System Settings > Privacy & Security
 # Required for full telemetry collection
 ```
 
@@ -121,9 +124,10 @@ sudo ./elastic-agent install \
 - `prevent` — Block + Alert
 - `off` — Disabled
 
-**Ransomware protection (Platinum+):**
+**Ransomware protection (Platinum+; Windows, plus macOS and Linux from 9.6):**
 - Monitors for mass file encryption patterns + shadow copy deletion
-- Actions: Alert / Prevent
+- Actions: Detect / Prevent
+- On upgrade to 9.6, existing policies keep it off for macOS and Linux until enabled
 
 **Memory threat protection (Platinum+):**
 - Detects memory injection techniques (shellcode injection, reflective DLL loading, process hollowing)
@@ -133,32 +137,24 @@ sudo ./elastic-agent install \
 - Rules-based behavioral detection (complements signature-based malware prevention)
 - Uses Elastic's built-in behavioral rules
 - Actions: Detect / Prevent
+- Reputation service (Platinum+, cloud deployments only in the Stack)
+
+**Other policy sections:** attack surface reduction (LSASS credential hardening), device control for USB storage (9.2+), AI data collection (9.6, technical preview).
 
 ### Event Collection Configuration
 
 Control which events are collected (balances telemetry completeness vs. storage cost):
 
-```yaml
-# Example policy configuration
-windows:
-  events:
-    process: true      # Process create/terminate
-    network: true      # Network connections
-    file: true         # File create/modify/delete
-    registry: true     # Registry changes
-    dns: true          # DNS queries
-    security: true     # Windows Security events (logon, etc.)
-    system: true       # System events
+| Event category | Windows | macOS | Linux |
+|---|---|---|---|
+| API, DLL/driver load, Registry | Yes | No | No |
+| DNS | Yes | Yes | 9.3+ (eBPF only) |
+| File, Network, Process | Yes | Yes | Yes |
+| Security | Yes | Yes | No |
 
-linux:
-  events:
-    process: true
-    network: true
-    file: true
-    session_data: true  # TTY session recording (Platinum+)
-```
+Linux also offers session data and terminal output capture (eBPF for output).
 
-**Storage impact note:** Full event collection on endpoints generates significant data. Tune collection to match storage capacity and hunting requirements. Minimum recommended: process, network, dns.
+**Storage impact note:** Full event collection on endpoints generates significant data; measure per-host volume in a pilot. Tune collection to match storage capacity and hunting requirements. Minimum recommended: process, network, dns.
 
 ## Detection Rules
 
@@ -193,7 +189,7 @@ sequence with maxspan=5m
 // With session tracking (same process tree)
 sequence by process.entity_id
   [process where event.type == "start" and process.name == "powershell.exe"]
-  [network where network.direction == "outbound"]
+  [network where network.direction : ("egress", "outgoing")]
 ```
 
 ### Key EQL Fields for Elastic Defend
@@ -207,7 +203,7 @@ sequence by process.entity_id
 | `process.hash.sha256` | SHA256 hash |
 | `user.name` | Executing username |
 | `host.name` | Endpoint hostname |
-| `network.direction` | inbound / outbound |
+| `network.direction` | e.g. `ingress`/`incoming`, `egress`/`outgoing` |
 | `destination.ip` | Remote IP |
 | `destination.port` | Remote port |
 | `dns.question.name` | DNS query |
@@ -241,13 +237,6 @@ process where host.os.type == "windows" and event.type == "start" and
   process.name : ("procdump.exe", "procdump64.exe") and
   process.args : "*lsass*"
 ```
-```eql
-// Generic LSASS read via cross-process
-process where process.pe.original_file_name == "lsass.exe"
-  /* Exclude system processes */
-  and not process.parent.name in ("services.exe", "wininit.exe", "csrss.exe")
-```
-
 **Persistence via run key:**
 ```eql
 registry where host.os.type == "windows" and
@@ -268,16 +257,12 @@ sequence by process.entity_id with maxspan=2m
 
 ### Prebuilt Detection Rules
 
-Elastic provides 500+ prebuilt detection rules:
-1. Navigate to: Security > Rules > Detection Rules
+Elastic ships prebuilt detection rules (source: `elastic/detection-rules`):
+1. Navigate to: Security > Rules > Detection Rules (SIEM)
 2. Click "Add Elastic rules"
-3. Import rules by category (Lateral Movement, Credential Access, etc.)
-4. Enable rules appropriate for your environment
+3. Install by tag or MITRE ATT&CK technique, then enable what fits your data
 
-**Enable rules for MITRE ATT&CK coverage:**
-- Filter by: MITRE ATT&CK technique
-- Enable all High severity rules initially in Alert-only mode
-- Move to Block mode for highest-confidence rules
+Detection rules only alert; blocking is configured in the Elastic Defend policy protections. Enable high-severity rules first and tune before widening.
 
 ## Event Filters and Exceptions
 
@@ -304,9 +289,9 @@ Exceptions suppress alerts from specific rules for known-good activity:
    - Scope: This rule only, or shared exceptions list
 
 **Endpoint artifact exceptions** (for prevention policy):
-1. Navigate to: Security > Manage > Trusted Applications
+1. Navigate to: Trusted applications (on the Artifacts page in 9.4+)
    - Whitelist specific binaries from all behavioral analysis
-2. Navigate to: Security > Manage > Blocklist
+2. Navigate to: Blocklist (same area)
    - Block specific hashes globally regardless of prevention policy
 
 ## Response Actions (Platinum+)
@@ -315,15 +300,20 @@ Elastic Defend supports response actions directly from Security alerts.
 
 ### Available Actions
 
-| Action | Description |
+| Command | Description |
 |---|---|
-| Isolate host | Cut off all network except Elasticsearch/Fleet communication |
-| Release host | Remove network isolation |
-| Kill process | Terminate a running process by PID or entity ID |
-| Suspend process | Suspend (pause) a process for investigation |
-| Get file | Retrieve a file from endpoint to Kibana |
-| Run Osquery | Execute an Osquery query against the endpoint |
-| Execute script | Run a shell command (requires additional configuration) |
+| `isolate` / `release` | Network-isolate the host or restore it |
+| `processes` | List running processes |
+| `kill-process` / `suspend-process` | By `--pid` or `--entityId`; `--kill-descendants` on kill (9.6+) |
+| `get-file` / `upload` | Retrieve or push a file |
+| `execute` | Run a shell command |
+| `runscript` | Run a script-library script (Elastic Defend 9.4+) |
+| `scan` | Malware-scan a path |
+| `memory-dump` | Kernel/process dump (9.3+ Windows; Linux 9.4+) |
+| `cancel` | Cancel a pending action (Elastic Defend 9.5+) |
+| `status` | Endpoint status |
+
+Endpoints need Elastic Agent 8.4+. Pending actions expire after two weeks. Each command needs its own Kibana privilege. Osquery live queries are a separate integration.
 
 ### Initiating Response Actions
 
@@ -357,19 +347,16 @@ response = requests.post(
 )
 ```
 
-### Response Console (Beta/Preview)
+### Response Console
 
-For direct shell-like interaction with endpoints:
-1. Navigate to: Security > Manage > Endpoints > click endpoint
-2. Click "Respond" button > "Response Console"
-3. Available commands:
+1. Navigate to: Endpoints > actions menu > "Respond" (also from the alert details flyout)
+2. Enter commands:
    ```
    isolate
    release
    kill-process --pid 1234
    suspend-process --pid 1234
    get-file --path "C:\Windows\Temp\suspicious.exe"
-   status  (check action status)
    ```
 
 ## Osquery Integration
@@ -379,7 +366,7 @@ Osquery enables live SQL queries against endpoint state — powerful for investi
 ### Osquery Query Examples
 
 **Run ad-hoc Osquery from Kibana:**
-1. Navigate to: Security > Osquery > Live Queries
+1. Add the **Osquery Manager** integration to the agent policy, then open **Osquery** from the navigation menu
 2. Select target host(s) or groups
 3. Enter Osquery SQL and execute
 
@@ -415,38 +402,28 @@ WHERE path LIKE 'C:\%' AND filename LIKE '%lsass%' AND filename LIKE '%.dmp';
 
 Configure recurring Osquery queries to run on a schedule (for continuous monitoring):
 
-1. Navigate to: Fleet > Agent Policies > select policy
-2. Elastic Defend integration > Osquery Manager
-3. Add query pack with schedule (cron expression)
-4. Results flow into Elasticsearch and are visible in Kibana
+1. Open **Osquery** and create or import a pack (prebuilt Elastic packs are available)
+2. Set a schedule (interval, or date and time from 9.6 with Elastic Agent 9.5+) and assign agent policies
+3. Results are stored in Elasticsearch and visible in Kibana
 
 ## Key Considerations for Elastic Defend
 
 ### Cost Awareness
 
-Elastic Defend telemetry can generate significant Elasticsearch storage costs:
-- Process events: ~1-2GB/endpoint/day (varies by activity)
-- Full event collection (all categories): ~5-10GB/endpoint/day
-- Implement Index Lifecycle Management (ILM) to automatically tier and delete old data
+Elastic Defend telemetry can generate significant Elasticsearch storage costs; volume varies widely by host role, so measure before sizing and use Index Lifecycle Management (ILM) to tier and delete old data.
 
 **Cost optimization:**
 - Use event filters to reduce high-volume, low-value events
 - Configure ILM hot/warm/cold/delete phases for endpoint data index
 - Consider shorter retention for raw events (7-14 days hot) vs. alerts (90+ days)
 
-### Open-Source Core
+### Public Repositories
 
-Elastic Defend's core detection rules and agent code are available on GitHub:
 - Detection rules: `github.com/elastic/detection-rules`
 - Elastic Agent: `github.com/elastic/elastic-agent`
-- Protections artifacts: `github.com/elastic/protections-artifacts`
+- Endpoint protection artifacts: `github.com/elastic/protections-artifacts`
 
-This allows:
-- Reviewing exactly what detection rules do
-- Contributing custom rules back to the community
-- Running the stack without vendor lock-in (Elastic License 2.0 for most components)
-
-Note: Some features (ML rules, some response actions) require a paid license even with self-managed deployment.
+Use these to review rule logic. Repository licenses differ (Elastic License for much of the content); publishing these does not make every component open source.
 
 ## Official Vendor Sources
 Cite and fetch only these domains for Elastic Defend; anything else needs owner vetting.

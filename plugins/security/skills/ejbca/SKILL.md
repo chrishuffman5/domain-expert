@@ -1,6 +1,6 @@
 ---
 name: ejbca
-description: "Expert agent for Keyfactor EJBCA enterprise PKI platform. Covers CA hierarchy setup, ACME/EST/CMP/SCEP/OCSP protocols, Registration Authority (RA), HSM integration, Common Criteria EAL4+ certification, Kubernetes deployment, and REST/WS APIs. WHEN: \"EJBCA\", \"Keyfactor EJBCA\", \"enterprise PKI\", \"EJBCA ACME\", \"EJBCA EST\", \"EJBCA CMP\", \"EJBCA SCEP\", \"registration authority\", \"EJBCA Kubernetes\", \"Common Criteria PKI\"."
+description: "Expert agent for Keyfactor EJBCA enterprise PKI platform. Covers CA hierarchy setup, ACME/EST/CMP/SCEP/OCSP protocols, Registration Authority (RA), HSM integration, Common Criteria, Kubernetes deployment, and REST/WS APIs. WHEN: \"EJBCA\", \"Keyfactor EJBCA\", \"enterprise PKI\", \"EJBCA ACME\", \"EJBCA EST\", \"EJBCA CMP\", \"EJBCA SCEP\", \"registration authority\", \"EJBCA Kubernetes\", \"Common Criteria PKI\"."
 license: MIT
 ---
 
@@ -8,16 +8,21 @@ license: MIT
 
 This skill covers EJBCA (formerly PrimeKey, now Keyfactor EJBCA), the open-source and enterprise PKI platform. It has deep knowledge of EJBCA architecture, CA management, enrollment protocols, HSM integration, and enterprise deployments.
 
+## Current Releases (as of December 2026)
+
+- **EJBCA Enterprise**: 9.9 (December 2026) is the newest release; 9.8.3 also shipped in December 2026. EJBCA 9.4 and 9.5 are supported until May 2027, and 9.3 support ends December 2026. Check https://docs.keyfactor.com/ejbca/latest/supported-versions before planning.
+- **EJBCA Community**: 9.6.3 is the latest tag of `Keyfactor/ejbca-ce`. Community trails Enterprise, lacks some features, and Keyfactor states it is not intended for production use.
+
 ## How to Approach Tasks
 
-1. **Identify edition**: Community (LGPL, free), Enterprise (commercial), or Keyfactor Command (cloud-managed).
+1. **Identify edition**: Community (LGPL, free), Enterprise (commercial), or EJBCA Cloud. (Keyfactor Command is a separate certificate lifecycle product.)
 2. **Classify the request**: CA setup, enrollment protocol, RA configuration, protocol integration, HSM, or Kubernetes deployment.
 3. **Identify enrollment protocol**: ACME, EST, CMP, SCEP, REST, WS (Web Services), or EJBCA RA UI.
 
 ## EJBCA Overview
 
 EJBCA is a full-featured, open-source (Java EE) PKI platform with:
-- **Common Criteria EAL4+ certified** (Enterprise edition)
+- **Common Criteria certification** for Enterprise releases (verify the certified version and assurance level)
 - **Multiple enrollment protocols**: ACME, EST, CMP, SCEP, REST, Web Services
 - **Multi-CA**: Run hundreds of CAs in a single instance
 - **HSM integration**: PKCS#11 (Thales, nCipher, Utimaco, AWS CloudHSM, etc.)
@@ -173,10 +178,9 @@ spec:
     privateKeySecretRef:
       name: ejbca-acme-account-key
     solvers:
-    - dns01:
-        webhook:
-          groupName: acme.ejbca.example.com
-          solverName: ejbca-dns
+    - http01:
+        ingress:
+          ingressClassName: <your-ingress-class>
 ```
 
 **EJBCA ACME configuration**:
@@ -212,16 +216,18 @@ Authentication:
 openssl req -newkey rsa:2048 -nodes -keyout device.key \
     -subj "/CN=device-001/O=Example Corp" -out device.csr
 
-# 2. EST simpleenroll
+# 2. EST simpleenroll (body is base64 DER)
+openssl req -in device.csr -outform DER | base64 > device.b64
 curl -X POST https://ejbca.example.com/.well-known/est/simpleenroll \
     -H "Content-Type: application/pkcs10" \
-    --data-binary @device.csr \
+    -H "Content-Transfer-Encoding: base64" \
+    --data-binary @device.b64 \
     --user enrolluser:password \
     --cacert ca-chain.pem \
     -o device.p7
 
-# 3. Convert PKCS#7 to PEM
-openssl pkcs7 -in device.p7 -print_certs -out device.crt
+# 3. Convert base64 PKCS#7 to PEM
+base64 -d device.p7 | openssl pkcs7 -inform DER -print_certs -out device.crt
 ```
 
 ### CMP (RFC 4210 / RFC 4211)
@@ -231,14 +237,13 @@ CMP is used by network devices (routers, switches, PKI clients for automated ren
 ```bash
 # CMP enrollment via OpenSSL
 openssl cmp -cmd ir \
-    -server ejbca.example.com:443/ejbca/publicweb/cmp/alias \
-    -path /ejbca/publicweb/cmp/alias \
+    -server ejbca.example.com:443 -tls_used \
+    -path ejbca/publicweb/cmp/alias \
     -ref myref \
     -secret pass:password \
     -newkey device.key \
     -subject "/CN=device-001/O=Example Corp" \
-    -cert device.crt \
-    -certout newdevice.crt
+    -certout device.crt
 ```
 
 ### SCEP (Simple Certificate Enrollment Protocol)
@@ -259,11 +264,12 @@ Operations:
 EJBCA REST API (v1):
 
 ```bash
-# Enroll via REST API
-curl -X POST https://ejbca.example.com/ejbca/ejbca-rest-api/v1/certificate/enrollkeystore \
-    -H "Authorization: Bearer <token>" \
+# Enroll a PKCS#10 CSR (authenticate with a client certificate or OAuth token)
+curl -X POST https://ejbca.example.com/ejbca/ejbca-rest-api/v1/certificate/pkcs10enroll \
+    --cert admin.crt --key admin.key \
     -H "Content-Type: application/json" \
     -d '{
+        "certificate_request": "<PEM CSR>",
         "username": "my-service-001",
         "password": "enrollment-password",
         "include_chain": true,
@@ -271,6 +277,7 @@ curl -X POST https://ejbca.example.com/ejbca/ejbca-rest-api/v1/certificate/enrol
         "end_entity_profile_name": "Web-Service-Enrollment",
         "certificate_authority_name": "Issuing CA 2025"
     }'
+# For server-generated keys use /v1/certificate/enrollkeystore (username, password, key_alg, key_spec)
 
 # Search for certificates
 curl -X POST https://ejbca.example.com/ejbca/ejbca-rest-api/v1/certificate/search \
@@ -279,7 +286,7 @@ curl -X POST https://ejbca.example.com/ejbca/ejbca-rest-api/v1/certificate/searc
         "max_number_of_results": 100,
         "criteria": [
             {"property": "STATUS", "value": "CERT_ACTIVE", "operation": "EQUAL"},
-            {"property": "QUERY", "value": "CN=api.example.com"}
+            {"property": "QUERY", "value": "api.example.com", "operation": "LIKE"}
         ]
     }'
 ```
@@ -304,7 +311,8 @@ Generate key pair on HSM:
 ```
 
 Supported HSMs:
-- Thales Luna Network HSM (nCipher HSM)
+- Thales Luna Network HSM
+- Entrust nShield (formerly nCipher)
 - Utimaco HSM
 - AWS CloudHSM (via PKCS#11 library)
 - Azure Managed HSM (via PKCS#11)
@@ -315,16 +323,12 @@ Supported HSMs:
 ## Kubernetes Deployment
 
 ```bash
-# Install EJBCA via Helm
-helm repo add keyfactor https://keyfactor.github.io/ejbca-helm-charts
-helm install ejbca keyfactor/ejbca \
-    --namespace ejbca \
-    --create-namespace \
-    --set ejbca.image.repository=keyfactor/ejbca-ce \
-    --set database.host=postgres.example.com \
-    --set database.name=ejbca \
-    --set database.user=ejbca \
-    --set database.password=ejbca-password
+# Install EJBCA Community via Helm
+helm repo add keyfactor https://keyfactor.github.io/ejbca-community-helm/
+helm install ejbca keyfactor/ejbca-community-helm \
+    --namespace ejbca --create-namespace --values ejbca.yaml
+# ejbca.yaml: set ejbca.useEphemeralH2Database: false and
+# ejbca.env.DATABASE_JDBC_URL / DATABASE_USER / DATABASE_PASSWORD (use a Secret)
 
 # Or EJBCA Community Docker image
 docker run -d \
@@ -332,7 +336,7 @@ docker run -d \
     -e DATABASE_JDBC_URL=jdbc:mariadb://db:3306/ejbca \
     -e DATABASE_USER=ejbca \
     -e DATABASE_PASSWORD=ejbca \
-    keyfactor/ejbca-ce:latest
+    keyfactor/ejbca-ce:latest   # pin a specific tag outside of testing
 ```
 
 ---
@@ -342,26 +346,27 @@ docker run -d \
 EJBCA as a cert-manager external issuer:
 
 ```yaml
-# Using the EJBCA cert-manager external issuer
-# (community project: github.com/Keyfactor/ejbca-cert-manager-issuer)
+# Keyfactor's EJBCA external issuer: github.com/Keyfactor/ejbca-cert-manager-issuer
 apiVersion: ejbca-issuer.keyfactor.com/v1alpha1
 kind: ClusterIssuer
 metadata:
   name: ejbca-cluster-issuer
 spec:
   hostname: ejbca.example.com
-  ejbcaCredentialsRef:
-    name: ejbca-credentials  # Secret with client cert/key for EJBCA auth
+  ejbcaSecretName: ejbca-secret          # client cert/key or OAuth 2.0 credentials
+  caBundleSecretName: ejbca-ca-secret
+  certificateAuthorityName: Issuing CA 2025
   certificateProfileName: TLS-Server-90Day
   endEntityProfileName: Web-Service-Enrollment
-  certificateAuthorityName: Issuing CA 2025
 ```
+
+For a `ClusterIssuer`, both Secrets live in the issuer's controller namespace (`ejbca-issuer-system` by default).
 
 ---
 
 ## Compliance Features
 
-- **Common Criteria EAL4+**: Enterprise edition certified; required for government PKI and some financial sector deployments
+- **Common Criteria**: Enterprise releases are certified; check the certified version before relying on it for procurement
 - **FIPS 140-3**: Via HSM integration; EJBCA itself is cryptographically agnostic (uses HSM for key operations)
 - **Audit logging**: All CA operations logged with operator identity, timestamp, and outcome; exportable to SIEM
 - **Role separation**: Separate CA Admin, RA Officer, Auditor, and Supervisor roles
@@ -371,8 +376,8 @@ spec:
 ## Official Vendor Sources
 Cite and fetch only these domains for EJBCA; anything else needs owner vetting.
 - Vendor: Keyfactor (Chrome trust-policy claims: Google, `blog.google`)
-- Domains: `docs.keyfactor.com`, `keyfactor.com`
-- Key pages: https://docs.keyfactor.com/ejbca/9.6/post-quantum-cryptography-keys-and-signatures , https://docs.keyfactor.com/ejbca/9.5/ejbca-security , https://docs.keyfactor.com/ejbca/latest/wildfly-32
+- Domains: `docs.keyfactor.com`, `keyfactor.com`, `github.com/Keyfactor`
+- Key pages: https://docs.keyfactor.com/ejbca/9.6/post-quantum-cryptography-keys-and-signatures , https://docs.keyfactor.com/ejbca/9.5/ejbca-security , https://docs.keyfactor.com/ejbca/latest/wildfly-32 , https://docs.keyfactor.com/ejbca/latest/supported-versions , https://docs.keyfactor.com/ejbca/latest/ejbca-release-notes-summary
 
 ## Post-Quantum Cryptography (PQC)
 

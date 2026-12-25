@@ -1,6 +1,6 @@
 # EJBCA Encryption and Post-Quantum Status
 
-> Baseline from vendor documentation fetched 2026-12-05. Documentation baseline, not a runtime audit: verify against the running version (EJBCA 9.x on WildFly/JBoss EAP, or the container/Helm deployment).
+> Baseline from vendor documentation fetched 2026-12-05. Documentation baseline, not a runtime audit: verify against the running version (EJBCA 9.x, newest 9.9 as of December 2026, on WildFly/JBoss EAP, or the container/Helm deployment).
 
 Read this for: CA key and database protection, TLS on EJBCA ports and the DB connection, and P-256/PQC CA key choices.
 

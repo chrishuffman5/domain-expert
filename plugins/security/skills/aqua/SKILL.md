@@ -6,7 +6,22 @@ license: MIT
 
 # Aqua Security
 
-This skill covers Aqua Security — a full lifecycle container and cloud-native security platform. Aqua covers the entire security lifecycle from developer workstation and CI/CD through production runtime, with a strong emphasis on Kubernetes-native deployment and open-source tooling (Trivy, kube-bench, kube-hunter).
+This skill covers Aqua Security — a full lifecycle container and cloud-native security platform. Aqua covers the entire security lifecycle from developer workstation and CI/CD through production runtime, with a strong emphasis on Kubernetes-native deployment and open-source tooling (Trivy, kube-bench). kube-hunter is no longer under active development; use Trivy's Kubernetes scanning instead.
+
+**Current state (as of December 2026):** Trivy 0.77.0, trivy-action v0.36.0, kube-bench 0.17.0, Trivy Operator 0.37.0. The public `aquasecurity/aqua-helm` charts target the 2022.4 release line; the current Aqua Enterprise/SaaS version and packaging are documented in Aqua's customer portal, so confirm them there. Recent platform additions: Aqua Compass, an MCP server for runtime incident investigation and response (April 2026), and Secure AI discovery and runtime blocking for AI agents (December 2026).
+
+### Trivy supply-chain compromise (March 2026, CVE-2026-33634)
+
+Attackers published malicious Trivy artifacts and moved GitHub Action tags. Check any pipeline that ran in these windows (GHSA-69fq-xp46-6x23):
+
+| Artifact | Affected | Window (UTC) |
+|---|---|---|
+| `trivy` binary, deb/rpm, images | 0.69.4 | 2026-03-19, about 18:22-21:42 |
+| Docker Hub images | 0.69.5, 0.69.6 | 2026-03-22 15:43 to 2026-03-23 about 01:40 |
+| `trivy-action` | tags 0.0.1-0.34.2, `version: latest`, SHA pins older than 2025-04-09 | 2026-03-19 about 17:43 to 03-20 05:40 |
+| `setup-trivy` | unpinned use; tags v0.2.0-v0.2.6 were replaced | 2026-03-19 about 17:43-21:44 |
+
+If a pipeline was exposed: rotate every secret it could reach, review its logs, and look for repositories prefixed `tpcp-docs-` in your GitHub org. Always pin GitHub Actions to full commit SHAs and images to digests.
 
 ## How to Approach Tasks
 
@@ -74,11 +89,11 @@ trivy fs /path/to/project
 # Git repository
 trivy repo https://github.com/myorg/myapp
 
-# Kubernetes cluster
-trivy k8s cluster --report summary
+# Kubernetes cluster (current context)
+trivy k8s --report summary
 
-# Kubernetes specific namespace
-trivy k8s --namespace production --report all
+# Specific namespaces
+trivy k8s --include-namespaces production --report all
 
 # Specific SBOM file
 trivy sbom myapp-sbom.spdx.json
@@ -87,9 +102,10 @@ trivy sbom myapp-sbom.spdx.json
 **Trivy scanner types (`--scanners` flag):**
 - `vuln` — Vulnerability detection (CVEs) — default
 - `secret` — Hardcoded secrets (API keys, passwords, tokens)
-- `config` — Misconfigurations in Docker, Kubernetes, Terraform, CloudFormation
+- `misconfig` — Misconfigurations in Docker, Kubernetes, Terraform, CloudFormation (`trivy config` scans IaC directly)
 - `license` — License compliance
-- `sbom` — SBOM generation
+
+SBOMs are an output format (`--format cyclonedx` or `spdx-json`), not a scanner.
 
 **Trivy vulnerability databases:**
 - OS packages: GitHub Advisory Database + OS vendor advisories (Ubuntu USN, RedHat RHSAs, Alpine SecDB, etc.)
@@ -99,7 +115,7 @@ trivy sbom myapp-sbom.spdx.json
 ```yaml
 # GitHub Actions: Scan and upload to GitHub Security tab
 - name: Run Trivy vulnerability scanner
-  uses: aquasecurity/trivy-action@master
+  uses: aquasecurity/trivy-action@a9c7b0f06e461e9d4b4d1711f154ee024b8d7ab8 # v0.36.0
   with:
     image-ref: myapp:${{ github.sha }}
     format: sarif
@@ -107,7 +123,7 @@ trivy sbom myapp-sbom.spdx.json
     severity: CRITICAL,HIGH
 
 - name: Upload Trivy scan results to GitHub Security tab
-  uses: github/codeql-action/upload-sarif@v2
+  uses: github/codeql-action/upload-sarif@v4
   with:
     sarif_file: trivy-results.sarif
 ```
@@ -143,7 +159,7 @@ Aqua's policy framework for determining whether an image is allowed to run:
 - `Audit` — Allow but log all violations for review
 
 ```yaml
-# Example Image Assurance Policy (via Aqua API or UI)
+# Illustrative Image Assurance Policy; not an API schema
 name: "Production Policy"
 enforce: true
 checks:
@@ -188,7 +204,7 @@ spec:
       serviceAccountName: aqua-sa
       containers:
       - name: aqua-agent
-        image: registry.aquasec.com/enforcer:2024.x
+        image: registry.aquasec.com/enforcer:2022.4   # match your Console release
         securityContext:
           privileged: true    # Required for kernel-level monitoring
         volumeMounts:
@@ -361,9 +377,10 @@ kube-bench run --config-dir /etc/kube-bench/cfg --config /etc/kube-bench/cfg/con
 kube-bench run --check 1.1.1,1.1.2,1.2.1
 
 # Run for specific platform
-kube-bench run --benchmark eks-1.4.0
-kube-bench run --benchmark aks-1.0
-kube-bench run --benchmark gke-1.2.0
+kube-bench run --benchmark eks-1.8.0
+kube-bench run --benchmark aks-1.8
+kube-bench run --benchmark gke-1.9.0
+# Generic CIS profiles run up to cis-2.0; omit --benchmark to auto-detect
 
 # Output: JSON for integration
 kube-bench run --json --outputfile kube-bench-results.json
@@ -408,8 +425,8 @@ checks:
 # Generate SBOM with Trivy
 trivy image --format cyclonedx --output sbom.json myapp:v1.0.0
 
-# Upload SBOM to Aqua
-aquasec scan --image myapp:v1.0.0 --sbom sbom.json
+# Re-scan the SBOM later
+trivy sbom sbom.json
 ```
 
 ## Integration Patterns
@@ -417,13 +434,11 @@ aquasec scan --image myapp:v1.0.0 --sbom sbom.json
 ### CI/CD Integration
 
 ```bash
-# aquasec CLI in CI pipeline
-aquasec scan --checkonly --registry registry.company.com \
-  --image myapp:v1.0.0 \
-  --registry-user $REGISTRY_USER \
-  --registry-password $REGISTRY_PASS
+# Aqua Scanner CLI in a CI pipeline (take exact flags from the docs for your release)
+scannercli scan --host https://aqua.example.com --token "$AQUA_SCANNER_TOKEN" \
+  --local myapp:v1.0.0
 
-# Exit code: 0 = pass, 1 = fail (block the build)
+# A non-zero exit code fails the build
 ```
 
 ### SIEM Integration
@@ -451,11 +466,11 @@ kubectl apply -f aqua-webhook.yaml
 Cite and fetch only these domains for Aqua Security and Trivy; anything else needs owner vetting.
 - Vendor: Aqua Security (Trivy is an Aqua open-source project)
 - Domains: `aquasec.com` (incl. `support.aquasec.com`, `avd.aquasec.com`), `github.com/aquasecurity`
-- Key pages: https://github.com/aquasecurity/aqua-helm/blob/main/server/README.md, https://www.aquasec.com/trust/security/, https://www.aquasec.com/trust/trust-center/
+- Key pages: https://github.com/aquasecurity/trivy/security/advisories/GHSA-69fq-xp46-6x23, https://github.com/aquasecurity/aqua-helm, https://www.aquasec.com/trust/security/, https://www.aquasec.com/trust/trust-center/
 
 ## Post-Quantum Cryptography (PQC)
 
-As of 2026-12-04, no PQC support or roadmap was found in Aqua or Trivy documentation; Aqua does not flag quantum-vulnerable cryptography or produce a CBOM. PQC for workloads is decided by the image's TLS library and runtime.
+As of December 2026, no PQC support or roadmap was found in Aqua or Trivy documentation; Aqua does not flag quantum-vulnerable cryptography or produce a CBOM. PQC for workloads is decided by the image's TLS library and runtime.
 
 - Always use Aqua/Trivy package inventory (SBOM) to find images with OpenSSL below 3.5, Go binaries below 1.24, or JDKs older than 27 / 25.0.5 on TLS-terminating services; those cannot negotiate hybrid ML-KEM (JDK hybrid TLS is on by default in JDK 27+ and 25.0.5+ (JEP 527)).
 - Always enforce minimum crypto-library versions as a custom Image Assurance policy for internet-facing images rather than waiting for a vendor PQC check.

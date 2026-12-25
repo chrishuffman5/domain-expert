@@ -1,6 +1,6 @@
 # Venafi (CyberArk) Machine Identity Encryption and Post-Quantum Status
 
-> Baseline from vendor documentation fetched 2026-12-05. Documentation baseline, not a runtime audit: verify against the running version. Branding note: the self-hosted docs (docs.venafi.com, version 26.2) now call the platform "Trust Protection Foundation" (formerly Trust Protection Platform, TPP) and carry a Palo Alto Networks copyright (2026); the 26.2 Administration Guide PDF is also published on docs.cyberark.com. The ownership change beyond CyberArk is not stated in the pages read [UNVERIFIED].
+> Baseline from vendor documentation fetched 2026-12-05. Documentation baseline, not a runtime audit: verify against the running version. Branding note: the self-hosted docs (docs.venafi.com, version 26.2) now call the platform "Trust Protection Foundation" (formerly Trust Protection Platform, TPP) and carry a Palo Alto Networks copyright (2026); the 26.2 Administration Guide PDF is also published on docs.cyberark.com. Palo Alto Networks completed its acquisition of CyberArk on 2026-02-11.
 
 ## Storage encryption
 
@@ -9,7 +9,7 @@
 - **HSM drivers:** SafeNet Luna SA and Entrust nShield. With hardware encryption on you can opt out of a separate software key (software is then used only for key generation). Code signing keys (CodeSign Protect) can live on the HSM.
 - **Backup:** the platform does not back up HSM-protected keys, and the service shuts down at startup if a key is missing or invalid. Back up the software key (registry) and HSM keys separately from database backups.
 - **SQL Server:** add TDE or volume encryption for the database itself [UNVERIFIED: not stated in the page read].
-- **SaaS (TLS Protect Cloud / CyberArk Certificate Manager SaaS):** at-rest encryption and customer-managed key options not confirmed in this pass [UNVERIFIED].
+- **SaaS (CyberArk Certificate Manager SaaS / NGTS):** at-rest encryption and customer-managed key options not confirmed in this pass [UNVERIFIED].
 
 ## Transport encryption
 

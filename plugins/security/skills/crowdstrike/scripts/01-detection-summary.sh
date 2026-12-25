@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# Purpose:        Recent CrowdStrike Falcon detections summarized by severity and tactic - the SOC morning triage
-# Applies to:     CrowdStrike Falcon (Detects API via OAuth2; read-only 'Detections: READ' scope)
+# Purpose:        Recent CrowdStrike Falcon alerts summarized by severity and tactic - the SOC morning triage
+# Applies to:     CrowdStrike Falcon (Alerts API via OAuth2; read-only 'Alerts: READ' scope)
 # Read-only:      yes
 # Inputs:         __FALCON_CLOUD__ (e.g. api.crowdstrike.com), __CLIENT_ID__, __CLIENT_SECRET__ (read-only API client)
 # Prereqs:        curl, jq
@@ -19,10 +19,12 @@ TOKEN=$(curl -sf -X POST "https://${CLOUD}/oauth2/token" \
 AUTH=(-H "Authorization: Bearer ${TOKEN}")
 
 # Last 24h, most severe first
-ids=$(curl -sf "${AUTH[@]}" "https://${CLOUD}/detects/queries/detects/v1?filter=created_timestamp%3A%3E'now-24h'&sort=max_severity.desc&limit=200" | jq -r '.resources | join("\",\"")')
-[[ -z "$ids" ]] && { echo "No detections in the last 24h."; exit 0; }
+ids=$(curl -sfG "${AUTH[@]}" "https://${CLOUD}/alerts/queries/alerts/v2" \
+    --data-urlencode "filter=created_timestamp:>'now-24h'" \
+    --data-urlencode "sort=severity|desc" --data-urlencode "limit=200" | jq -c '.resources')
+[[ "$ids" == "[]" || "$ids" == "null" ]] && { echo "No alerts in the last 24h."; exit 0; }
 
-curl -sf "${AUTH[@]}" -X POST "https://${CLOUD}/detects/entities/summaries/GET/v1" \
-    -H 'Content-Type: application/json' -d "{\"ids\":[\"${ids}\"]}" |
-    jq -r '.resources[] | [.max_severity_displayname, .status, (.behaviors[0].tactic // "-"), (.device.hostname // "-")] | @tsv' |
+curl -sf "${AUTH[@]}" -X POST "https://${CLOUD}/alerts/entities/alerts/v2" \
+    -H 'Content-Type: application/json' -d "{\"composite_ids\":${ids}}" |
+    jq -r '.resources[] | [.severity_name // "-", .status // "-", .tactic // "-", .device.hostname // "-"] | @tsv' |
     sort | uniq -c | sort -rn | head -30

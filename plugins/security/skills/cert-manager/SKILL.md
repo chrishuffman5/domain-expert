@@ -8,13 +8,33 @@ license: MIT
 
 This skill covers cert-manager, the CNCF graduated Kubernetes add-on for certificate lifecycle management. It has deep knowledge of all issuer types, Certificate resources, renewal behavior, troubleshooting, and advanced patterns.
 
+## Current Releases (as of December 2026)
+
+| Release | Released | End of life | Supported Kubernetes / OpenShift | Tested Kubernetes |
+|---|---|---|---|---|
+| 1.22 (latest, v1.22.0) | 2026-12-17 | Release of 1.24 | 1.34-1.38 / 4.21-5.0 | 1.34-1.37 |
+| 1.21 | 2026-07-08 | Release of 1.23 | 1.33-1.36 / 4.20-5.0 | 1.33-1.36 |
+
+The project supports the two latest minor releases, patches only the last patch release of each, and offers no LTS (Palo Alto Networks sells a 1.17 LTS until 2027-02-03). Check https://cert-manager.io/docs/releases/ before pinning a version.
+
+Changes in 1.22 that affect existing setups (read https://cert-manager.io/docs/releases/upgrading/upgrading-1.21-1.22/ before upgrading):
+- ECDSA Certificates with no `privateKey.size` now get P-384 (was P-256) at their next issuance. Set `size: 256` to stay on P-256, and check approver policies and CA key-type limits first. Roll back only to 1.21.4 or later.
+- ECDSA and Ed25519 Certificates with no `usages` no longer request `key encipherment`.
+- The webhook rejects more invalid input, including duplicate `dnsNames`/`ipAddresses`.
+- `cnameStrategy: Follow` no longer follows wildcard-synthesized CNAMEs.
+- New alpha ML-DSA keys; experimental external Vault issuer (`externalIssuers.vault`, not production ready).
+
+## Public TLS Lifetime Limits
+
+CA/Browser Forum Baseline Requirements cap publicly trusted TLS certificates at 200 days now, 100 days from 2027-03-15, and 47 days from 2029-03-15. Automate renewal, and prefer `renewBeforePercentage` over a fixed `renewBefore` so shorter lifetimes do not cause renewal loops. Let's Encrypt issues 90-day certificates by default and is shortening to 64 days (2027-02-10) and 45 days (2028-02-16); it no longer issues the TLS client authentication EKU, so never request `client auth` from it.
+
 ## How to Approach Tasks
 
 1. **Classify the request**:
    - **Installation** — Helm, manifests, version selection
    - **Issuer configuration** — ACME, Vault, CA, Venafi, self-signed, external
    - **Certificate resources** — Certificate, CertificateRequest, Order, Challenge
-   - **Solver configuration** — HTTP-01, DNS-01, TLS-ALPN-01
+   - **Solver configuration** — HTTP-01, DNS-01 (cert-manager has no TLS-ALPN-01 solver)
    - **trust-manager** — CA bundle distribution
    - **Troubleshooting** — Certificate not ready, challenge failing, renewal stuck
    - **CSI driver** — cert-manager-csi-driver patterns
@@ -26,15 +46,12 @@ This skill covers cert-manager, the CNCF graduated Kubernetes add-on for certifi
 ## Installation
 
 ```bash
-# Install via Helm (recommended)
-helm repo add jetstack https://charts.jetstack.io
-helm repo update
-
-helm install cert-manager jetstack/cert-manager \
+# Install from the OCI Helm chart (recommended; charts.jetstack.io lags by a few hours)
+helm install cert-manager oci://quay.io/jetstack/charts/cert-manager \
     --namespace cert-manager \
     --create-namespace \
     --set crds.enabled=true \
-    --version v1.17.0
+    --version v1.22.0
 
 # Verify
 kubectl get pods -n cert-manager
@@ -44,9 +61,6 @@ kubectl get crds | grep cert-manager
 ### Verify Installation
 
 ```bash
-# Create a test ClusterIssuer and Certificate
-kubectl apply -f https://github.com/cert-manager/cert-manager/releases/download/v1.17.0/cert-manager.crds.yaml
-
 # Quick test with self-signed certificate
 cat <<EOF | kubectl apply -f -
 apiVersion: cert-manager.io/v1
@@ -90,6 +104,9 @@ spec:
     server: https://acme-v02.api.letsencrypt.org/directory
     email: admin@example.com
     
+    # Optional ACME profile (Let's Encrypt: classic, tlsserver, shortlived)
+    # profile: tlsserver
+
     # Store account key in this secret
     privateKeySecretRef:
       name: letsencrypt-prod-account-key
@@ -98,7 +115,7 @@ spec:
     # HTTP-01 solver for non-wildcard domains
     - http01:
         ingress:
-          class: nginx  # or: ingressClassName: nginx
+          ingressClassName: traefik  # your controller's class (ingress-nginx was retired March 2026)
     
     # DNS-01 solver for wildcard domains
     - dns01:
@@ -125,7 +142,7 @@ spec:
     solvers:
     - http01:
         ingress:
-          class: nginx
+          ingressClassName: traefik
 ```
 
 ### DNS-01 Solver Providers and Vault PKI Issuer
@@ -152,7 +169,9 @@ spec:
     secretName: internal-ca-secret
 ```
 
-### Venafi Issuer
+### CyberArk (Venafi) Issuer
+
+Venafi products are now CyberArk Certificate Manager: "Venafi Cloud" is CyberArk Certificate Manager SaaS and "Venafi TPP" is CyberArk Certificate Manager Self-Hosted. The API keeps the `venafi` field names. The same issuer also supports Palo Alto Networks Next-Gen Trust Security (`venafi.ngts`, added in 1.21).
 
 ```yaml
 apiVersion: cert-manager.io/v1
@@ -194,7 +213,7 @@ spec:
   secretName: internal-ca-tls
   privateKey:
     algorithm: ECDSA
-    size: 384    # not 256: Chrome intends to distrust P-256 CA keys from 2027-03-15 (see PQC)
+    size: 384    # never 256 for a CA: see the P-256 note under PQC
   issuerRef:
     name: selfsigned
     kind: ClusterIssuer
@@ -225,27 +244,24 @@ spec:
   secretName: api-tls-secret
   
   # Certificate details
-  commonName: api.example.com
   dnsNames:
     - api.example.com
     - api-v2.example.com
-  ipAddresses:
-    - 10.0.0.1
   
-  # Validity period
-  duration: 2160h      # 90 days
-  renewBefore: 360h    # Renew 15 days before expiry
+  # Renewal: ACME CAs such as Let's Encrypt set the lifetime themselves (choose it with
+  # the issuer's `profile`); private CAs honor `duration` (default 90 days)
+  renewBeforePercentage: 33   # renew with about a third of the lifetime left
   
   # Key configuration
   privateKey:
     algorithm: ECDSA    # or RSA
-    size: 256           # P-256 for ECDSA, 2048/4096 for RSA
-    rotationPolicy: Always  # Always rotate key on renewal (vs. Never)
+    size: 384           # ECDSA default is P-384 from 1.22; RSA default 2048
+    rotationPolicy: Always  # default since 1.18
   
   # Certificate usage
   usages:
     - server auth
-    - client auth       # Include if mTLS client cert too
+    # Add `client auth` only with a private CA; public CAs are removing it
   
   # Which issuer to use
   issuerRef:
@@ -315,9 +331,11 @@ trust-manager distributes CA trust bundles (CA certificates) across namespaces a
 
 ```bash
 # Install trust-manager
-helm install trust-manager jetstack/trust-manager \
+helm upgrade trust-manager oci://quay.io/jetstack/charts/trust-manager \
+    --install \
     --namespace cert-manager \
-    --set app.trust.namespace=cert-manager
+    --set app.trust.namespace=cert-manager \
+    --wait
 ```
 
 ```yaml
@@ -425,16 +443,11 @@ kubectl logs -n cert-manager -l app=cert-manager --tail=100
 ### Forcing Manual Renewal
 
 ```bash
-# Delete the secret — cert-manager will re-issue
-kubectl delete secret api-tls-secret -n production
-
-# Or annotate Certificate to trigger renewal
-kubectl annotate certificate api-tls -n production \
-    cert-manager.io/issuer-name=letsencrypt-prod  # any annotation change triggers reconcile
-
-# Or use cmctl (cert-manager CLI)
+# Use cmctl (cert-manager CLI)
 cmctl renew api-tls -n production
 ```
+
+---
 
 ## Official Vendor Sources
 Cite and fetch only these domains for cert-manager; anything else needs owner vetting.
@@ -444,7 +457,7 @@ Cite and fetch only these domains for cert-manager; anything else needs owner ve
 
 ## Post-Quantum Cryptography (PQC)
 
-As of 2026-12-05, released cert-manager (1.21) offers RSA, ECDSA, and Ed25519; `privateKey.algorithm: MLDSA` (size 44/65/87) is on main behind the alpha `MLDSAPrivateKeys` feature gate (off by default, targeted at 1.22). PQC certificates also need a PQC-capable issuer. Hybrid ML-KEM key exchange is decided by the ingress/workload TLS stack, not cert-manager.
+As of December 2026, cert-manager 1.22 adds `privateKey.algorithm: MLDSA` (size 44/65/87) behind the alpha `MLDSAPrivateKeys` feature gate (off by default, enable on controller and webhook), for the SelfSigned and CA issuers only; ACME, Vault, CyberArk and external issuers are not supported. Many consumers, including ingress-nginx, cannot load ML-DSA certificates yet. Hybrid ML-KEM key exchange is decided by the ingress/workload TLS stack, not cert-manager.
 
 - Always enable X25519MLKEM768 at the ingress controller or mesh that terminates TLS.
 - Always set short `duration` and `rotationPolicy: Always` so an algorithm switch rolls out on renewal.

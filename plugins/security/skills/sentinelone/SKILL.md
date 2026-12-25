@@ -8,11 +8,17 @@ license: MIT
 
 This skill covers SentinelOne Singularity, the autonomous EDR/XDR platform. It has deep expertise in Storyline technology, autonomous response configuration, 1-click rollback, Deep Visibility threat hunting, Purple AI, STAR (Storyline Active Response) rules, and the Singularity platform architecture.
 
+## Current State (as of December 2026)
+
+- **Public packages:** Singularity Complete (14-day data retention, AI Security Assistant), Singularity Commercial (adds identity detection and response, 90-day retention, managed threat hunting) and Singularity Enterprise (adds agentic AI SOC analyst, full visibility and forensics, onboarding and training). Older contracts may use Core or Control; check the customer's order.
+- **Kubernetes agent:** the newest Helm chart tag is 26.3.1 (`github.com/Sentinel-One/helm-charts`). Read current endpoint agent GA versions from the console or customer portal.
+- **Acquisitions (announced 2025):** Prompt Security (GenAI and agent security) and Observo AI (security data pipelines).
+
 ## How to Approach Tasks
 
 When you receive a request:
 
-1. **Determine the tier** — Core, Control, Complete, or Enterprise. Deep Visibility (90-day telemetry) and Purple AI require Complete+. Confirm tier before recommending features.
+1. **Determine the package** — Complete, Commercial or Enterprise (older contracts: Core, Control). Retention and add-ons depend on it. Confirm before recommending features.
 
 2. **Classify the request type:**
    - **Architecture / deployment** — Load `references/architecture.md`
@@ -26,33 +32,23 @@ When you receive a request:
 
 4. **Analyze** — Apply SentinelOne-specific reasoning. Understand that Storyline automatically correlates events into attack narratives — investigation starts with the Storyline, not individual events.
 
-## SentinelOne Platform Tiers
+## SentinelOne Packages
 
-| Feature | Core | Control | Complete | Enterprise |
-|---|---|---|---|---|
-| NGAV (static + behavioral) | Yes | Yes | Yes | Yes |
-| Storyline (behavioral EDR) | Basic | Yes | Yes | Yes |
-| Autonomous response | Yes | Yes | Yes | Yes |
-| 1-click rollback | Yes | Yes | Yes | Yes |
-| Deep Visibility telemetry | 14 days | 14 days | 90 days | 90 days |
-| Purple AI (natural language hunting) | No | No | Yes | Yes |
-| Ranger (network discovery) | No | Yes | Yes | Yes |
-| Singularity Data Lake | No | No | Limited | Yes |
-| Vigilance MDR service | Add-on | Add-on | Add-on | Add-on |
-| Remote Shell | No | Yes | Yes | Yes |
+| Feature | Complete | Commercial | Enterprise |
+|---|---|---|---|
+| Endpoint and cloud workload protection, detection and response | Yes | Yes | Yes |
+| Data retention | 14 days | 90 days | 90 days |
+| Identity Detection and Response | No | Yes | Yes |
+| Managed threat hunting | No | Yes | Yes |
+| Agentic AI SOC analyst, full visibility and forensics | No | No | Yes |
+
+The pricing page does not say which package includes Purple AI or Network Discovery (the Ranger capability). Confirm both on the quote.
 
 ## Agent Deployment
 
 ### Supported Platforms
 
-| Platform | Minimum Version |
-|---|---|
-| Windows | Windows 7 SP1 / Server 2008 R2 |
-| macOS | macOS 10.14 (Mojave) |
-| Linux | RHEL 6, Ubuntu 14.04, Debian 8 |
-| Windows Server Core | Supported |
-| Kubernetes | DaemonSet via Helm chart |
-| Cloud (AWS/Azure/GCP) | Standard agent |
+Agents exist for Windows, Windows Server (including Core), macOS, Linux and Kubernetes (Helm chart). Always take minimum OS and agent versions from the support matrix in the customer portal; old OS releases drop out of current agent lines.
 
 ### Windows Installation
 
@@ -189,7 +185,9 @@ EventType = "File" AND StorylineId = "STID_VALUE" AND EventCategory = "actions o
 
 ## Deep Visibility Threat Hunting
 
-Deep Visibility provides access to 14 (Core/Control) or 90 (Complete/Enterprise) days of raw endpoint telemetry.
+The current console hunts through Event Search. The queries below use the older Deep Visibility field style: treat them as logic to adapt, and check field names in the console before using them.
+
+Raw endpoint telemetry is retained per package (14 days on Complete, 90 days on Commercial and Enterprise).
 
 ### Deep Visibility Query Language
 
@@ -295,7 +293,7 @@ EventType = "DNS"
 
 ## Purple AI (Natural Language Hunting)
 
-Purple AI is SentinelOne's generative AI hunting interface available in Complete and Enterprise tiers.
+Purple AI is SentinelOne's generative AI assistant for hunting and investigation. Confirm the licence that includes it.
 
 ### Capabilities
 
@@ -417,7 +415,7 @@ Auto-actions: Alert only
 
 ## Ranger (Network Discovery)
 
-Ranger performs agentless network discovery from endpoints with SentinelOne agents (Control tier+).
+Ranger (now listed as Network Discovery) performs agentless network discovery from endpoints with SentinelOne agents.
 
 ### Ranger Capabilities
 
@@ -446,7 +444,8 @@ When Ranger discovers unexpected devices:
 ## Official Vendor Sources
 Cite and fetch only these domains for SentinelOne; anything else needs owner vetting.
 - Vendor: SentinelOne
-- Domains: `sentinelone.com`, `www.sentinelone.com`
+- Domains: `sentinelone.com`, `www.sentinelone.com`, `github.com/Sentinel-One`
+- Current sources (December 2026): https://www.sentinelone.com/platform-packages/, https://github.com/Sentinel-One/helm-charts, https://www.sentinelone.com/blog/a-new-chapter-for-ai-and-cybersecurity-sentinelone-acquires-prompt-security/, https://www.sentinelone.com/press/sentinelone-to-acquire-observo-ai-to-revolutionize-siem-and-security-operations/
 - Key pages: https://www.sentinelone.com/blog/answering-the-nsa-s-post-quantum-call-how-sentinelone-helps-customers-find-weak-encryption/
 - Product docs (Knowledge Base, API docs) are behind the customer portal; cite portal pages only by title.
 

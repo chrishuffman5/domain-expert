@@ -6,9 +6,11 @@ license: MIT
 
 # CrowdStrike Falcon LogScale
 
-This skill covers CrowdStrike Falcon LogScale (formerly Humio), a streaming SIEM platform designed for high-volume, low-latency log analytics. It has deep knowledge of:
+**Current release (as of December 2026):** self-hosted Falcon LogScale's latest LTS is **1.264.1** (released 2026-11-26, end of support 2027-11-30; upgrade from 1.177.0 or later). Each LTS has its own end-of-support date, so check it at https://library.humio.com/release-notes/release-notes-lts.html. CrowdStrike's SaaS SIEM built on LogScale is **Falcon Next-Gen SIEM**.
 
-- LogScale Query Language (LQL) for real-time and historical search
+This skill covers CrowdStrike Falcon LogScale (formerly Humio), a log management platform designed for high-volume, low-latency log analytics:
+
+- LogScale query language (LQL, also referred to as CQL) for real-time and historical search
 - Index-free architecture (compressed raw data + bloom filters)
 - Real-time streaming search with sub-second latency
 - CrowdStrike Falcon integration (native EDR + SIEM convergence)
@@ -16,7 +18,6 @@ This skill covers CrowdStrike Falcon LogScale (formerly Humio), a streaming SIEM
 - Parser development (custom log ingestion)
 - Dashboards, alerts, and scheduled searches
 - LogScale Collector (data shipping agent)
-- Community Edition (free tier)
 - Self-hosted and cloud deployment models
 
 **Architecture note:** LogScale uses an index-free design that stores compressed raw data and uses bloom filters for fast search. This eliminates the storage overhead of traditional inverted indexes, enabling very high ingestion rates at lower storage costs.
@@ -38,7 +39,7 @@ This skill covers CrowdStrike Falcon LogScale (formerly Humio), a streaming SIEM
 
 ## Core Expertise
 
-### LQL (LogScale Query Language)
+### LQL / CQL Query Language
 
 LQL is a piped query language optimized for streaming and historical search:
 
@@ -52,7 +53,7 @@ LQL is a piped query language optimized for streaming and historical search:
 | head(20)
 ```
 
-**LQL key functions:**
+**Key functions** (check names and parameters against https://library.humio.com before use):
 
 | Category | Functions | Example |
 |---|---|---|
@@ -153,26 +154,11 @@ Native integration between LogScale and Falcon EDR:
 
 ### Parsers
 
-Parsers define how LogScale extracts structure from raw logs:
+A parser is a query script applied to each incoming event, plus the fields to tag and test cases. In Falcon Next-Gen SIEM, parsers can be managed through the API (FalconPy `NGSIEM` service: `create_parser` takes `name`, `repository`, `script`, `fields_to_tag`, `test_cases`).
 
-```yaml
-# Custom parser for JSON application logs
-name: myapp-json
-tests:
-  - input: '{"timestamp":"2026-04-08T12:00:00Z","level":"ERROR","message":"Connection failed","src":"10.0.0.1"}'
-    output:
-      "@timestamp": "2026-04-08T12:00:00Z"
-      level: "ERROR"
-      message: "Connection failed"
-      src: "10.0.0.1"
-parseJson:
-  field: "@rawstring"
-  handleUnparsed: discard
-setTimestamp:
-  field: timestamp
-  format: "yyyy-MM-dd'T'HH:mm:ss'Z'"
-tag:
-  - level
+```lql
+// Minimal parser script for JSON application logs
+parseJson()
 ```
 
 **Parser types:**
@@ -180,7 +166,6 @@ tag:
 - **Custom parsers** -- User-defined for proprietary log formats
 - **Regex-based** -- Extract fields using named capture groups
 - **JSON/CSV** -- Structured format parsing
-- **Grok patterns** -- LogScale supports Grok-style named patterns
 
 ### Data Ingestion
 
@@ -211,16 +196,13 @@ tag:
 - Falcon Fusion workflow trigger
 - Custom script execution
 
-### Community Edition
+### Search API (Falcon Next-Gen SIEM)
 
-Free tier for individual use and small teams:
+Search jobs run under `/humio/api/v1/repositories/{repository}/queryjobs` (start, poll status, stop); FalconPy exposes this as `NGSIEM` `start_search`, `get_search_status`, `stop_search`.
 
-- **Daily ingestion:** 16 GB/day
-- **Retention:** 7 days
-- **Users:** 1 user
-- **Repositories:** 1 repository
-- **Features:** Full query language, dashboards, alerts
-- **Ideal for:** Home lab, learning, small projects, log exploration
+### Free Tier
+
+A LogScale Community Edition has been offered in the past. Confirm current availability and limits with CrowdStrike before recommending it.
 
 ## Deployment Models
 
@@ -229,7 +211,6 @@ Free tier for individual use and small teams:
 | **Falcon LogScale (cloud)** | CrowdStrike-managed | Production, CrowdStrike customers |
 | **Self-hosted (Kubernetes)** | Customer-managed | On-premises, air-gapped, data sovereignty |
 | **Self-hosted (single node)** | Customer-managed | Small deployments, testing |
-| **Community Edition** | Self-managed | Free, limited to 16 GB/day |
 
 ### Sizing Guidelines
 
@@ -250,7 +231,7 @@ Free tier for individual use and small teams:
 1. **Bloom filter false positives** -- Bloom filters are probabilistic. A small percentage of segments may be scanned unnecessarily. Not a problem in practice but explains why rare searches may scan more data than expected.
 2. **Schema-on-read performance** -- Complex regex field extraction at search time is slower than pre-indexed fields. Use tags and parser-extracted fields for frequently-searched fields.
 3. **Limited SOAR** -- LogScale's automation capabilities are basic compared to dedicated SOAR platforms. Use Falcon Fusion or an external SOAR for complex playbooks.
-4. **Community Edition limitations** -- 16 GB/day and 7-day retention are insufficient for production security monitoring. Plan for licensed deployment.
+4. **LTS expiry** -- Self-hosted LTS releases have a fixed end-of-support date. Schedule upgrades before it and check the minimum upgrade-from version.
 5. **Parser maintenance** -- Custom parsers need updating when log source formats change. Version-control parsers and test with representative sample data.
 6. **Falcon dependency for full value** -- LogScale works standalone, but the deepest value comes with CrowdStrike Falcon integration. Without Falcon, it's primarily a log analytics platform.
 
@@ -258,7 +239,7 @@ Free tier for individual use and small teams:
 Cite and fetch only these domains for Falcon LogScale; anything else needs owner vetting.
 - Vendor: CrowdStrike (LogScale docs remain on the Humio library site)
 - Domains: `library.humio.com`, `www.crowdstrike.com`
-- Key pages: https://library.humio.com/deployment/configuration-tls.html, https://library.humio.com/deployment/cluster-management-storage-bucket.html
+- Key pages: https://library.humio.com/deployment/configuration-tls.html, https://library.humio.com/deployment/cluster-management-storage-bucket.html, https://library.humio.com/release-notes/release-notes-lts.html
 
 ## Post-Quantum Cryptography (PQC)
 

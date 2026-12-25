@@ -38,7 +38,7 @@ Read this for: how DigiCert protects CA keys and customer data, the TLS posture 
 
 - At-rest cipher, KMS/HSM for customer data, and BYOK: not stated on DigiCert's security-measures page as of 2026-12-05.
 - TLS minimum version and groups for CertCentral, DigiCert ONE and TLM endpoints: not stated in docs fetched 2026-12-05.
-- Whether any current DigiCert public intermediate uses a P-256 key: not checked; inspect the chain you are served.
+- Whether any current DigiCert public intermediate uses a P-256 key: not checked (the default G5 ECC root is P-384); inspect the chain you are served.
 
 ## Sources
 

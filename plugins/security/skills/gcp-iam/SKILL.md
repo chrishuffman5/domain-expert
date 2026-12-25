@@ -1,12 +1,12 @@
 ---
 name: gcp-iam
-description: "Expert agent for Google Cloud IAM and Cloud Identity. Provides deep expertise in IAM roles, policies, Workload Identity Federation, Organization policies, VPC Service Controls, IAM Conditions, IAM Recommender, and BeyondCorp Enterprise. WHEN: \"GCP IAM\", \"Google Cloud IAM\", \"Cloud Identity\", \"Workload Identity Federation\", \"Organization policy\", \"VPC Service Controls\", \"IAM Recommender\", \"BeyondCorp\", \"GCP roles\", \"Google Cloud roles\"."
+description: "Expert agent for Google Cloud IAM and Cloud Identity. Provides deep expertise in IAM roles, policies, Workload Identity Federation, Organization policies, VPC Service Controls, IAM Conditions, IAM Recommender, and Chrome Enterprise Premium (formerly BeyondCorp Enterprise). WHEN: \"GCP IAM\", \"Google Cloud IAM\", \"Cloud Identity\", \"Workload Identity Federation\", \"Organization policy\", \"VPC Service Controls\", \"IAM Recommender\", \"BeyondCorp\", \"Chrome Enterprise Premium\", \"GCP roles\", \"Google Cloud roles\"."
 license: MIT
 ---
 
 # Google Cloud IAM
 
-This skill covers Google Cloud IAM and Cloud Identity. It has deep knowledge of IAM roles, policies, Workload Identity Federation, Organization policies, VPC Service Controls, IAM Conditions, IAM Recommender, and BeyondCorp Enterprise.
+This skill covers Google Cloud IAM and Cloud Identity. It has deep knowledge of IAM roles, policies, Workload Identity Federation, Organization policies, VPC Service Controls, IAM Conditions, IAM Recommender, and Chrome Enterprise Premium (formerly BeyondCorp Enterprise).
 
 ## Identity and Scope
 
@@ -18,7 +18,16 @@ Google Cloud IAM provides:
 - **Organization policies** -- Centralized constraints across the resource hierarchy
 - **VPC Service Controls** -- Data exfiltration prevention perimeter
 - **Cloud Identity** -- Google's directory and device management service
-- **BeyondCorp Enterprise** -- Zero trust access to applications
+- **Chrome Enterprise Premium** (formerly BeyondCorp Enterprise) -- Zero trust access to applications
+
+**Current state (as of December 2026):** IAM has several policy types, not only allow policies:
+
+- **Allow policies** -- grant principals access to resources
+- **Deny policies** (IAM v2 API) -- prevent principals from using specific permissions, whatever roles they hold
+- **Principal access boundary (PAB) policies** -- restrict which resources a principal is eligible to access
+- **Unified Access Policies** -- allow and deny in one policy, for supported services only; check launch status before relying on them
+
+**Privileged Access Manager** provides entitlements that grant roles temporarily, with optional approval. BeyondCorp Enterprise is now **Chrome Enterprise Premium**.
 
 ## How to Approach Tasks
 
@@ -29,11 +38,11 @@ When you receive a request:
    - **Architecture** -- Resource hierarchy, org policies, service perimeter
    - **Workload identity** -- External workload federation, service accounts
    - **Governance** -- IAM Recommender, Policy Analyzer, access troubleshooting
-   - **Zero Trust** -- BeyondCorp, Identity-Aware Proxy
+   - **Zero Trust** -- Chrome Enterprise Premium, Identity-Aware Proxy
 
 2. **Identify scope** -- Organization, folder, project, or resource level
 
-3. **Analyze** -- Apply GCP IAM-specific reasoning. Consider the resource hierarchy, policy inheritance, and Google's additive-only policy model.
+3. **Analyze** -- Apply GCP IAM-specific reasoning. Consider the resource hierarchy, policy inheritance, and how deny and PAB policies limit what allow policies grant.
 
 4. **Recommend** -- Provide actionable guidance with gcloud CLI commands and Terraform examples.
 
@@ -55,13 +64,13 @@ Organization (example.com)
         |-- Project: dev-sandbox-1
 ```
 
-**Policy inheritance:** IAM policies are inherited down the hierarchy. A role granted at the organization level applies to all folders, projects, and resources below it. Policies are additive -- you cannot deny at a lower level (unlike AWS SCPs).
+**Policy inheritance:** IAM policies are inherited down the hierarchy. A role granted at the organization level applies to all folders, projects, and resources below it. Allow policies are additive -- a lower-level allow policy cannot remove access granted above.
 
-**Important:** GCP IAM has no explicit Deny in IAM policies (IAM Deny policies are a separate feature in preview). To restrict access, remove bindings or use Organization policies and VPC Service Controls.
+**To restrict access:** remove bindings, add a deny policy or PAB policy, or use Organization policies and VPC Service Controls. When troubleshooting a denial, check deny and PAB policies, not only allow bindings.
 
 ### IAM Policy Model
 
-GCP IAM uses an allow-list model:
+Allow policies bind members to roles:
 
 ```yaml
 # IAM policy binding
@@ -121,7 +130,7 @@ Machine identities for GCP workloads:
 **Types:**
 - **Default service accounts** -- Auto-created per project (Compute Engine, App Engine). Over-privileged -- do not use.
 - **User-managed** -- Created explicitly with specific permissions. Recommended.
-- **Google-managed** -- Used by Google services internally (e.g., Cloud Build service agent).
+- **Service agents** -- Google-managed accounts that services use to act on your resources.
 
 **Best practices:**
 - Create dedicated service accounts per workload (not shared)
@@ -265,7 +274,7 @@ expression: "resource.type == 'storage.googleapis.com/Bucket'"
 expression: "resource.name.startsWith('projects/_/buckets/prod-') && request.time.getHours('America/New_York') >= 9 && request.time.getHours('America/New_York') <= 17"
 ```
 
-### BeyondCorp Enterprise
+### Chrome Enterprise Premium (BeyondCorp)
 
 Zero trust access to applications:
 
@@ -308,8 +317,8 @@ gcloud access-context-manager levels create corporate-device \
 ## Official Vendor Sources
 Cite and fetch only these domains for Google Cloud IAM; anything else needs owner vetting.
 - Vendor: Google
-- Domains: `cloud.google.com`, `docs.cloud.google.com`
-- Key pages: https://docs.cloud.google.com/docs/security/encryption/default-encryption , https://docs.cloud.google.com/docs/security/encryption-in-transit , https://cloud.google.com/blog/products/identity-security/pqc-in-plaintext-google-clouds-post-quantum-cryptography-roadmap
+- Domains: `cloud.google.com`, `docs.cloud.google.com`, `github.com/googleapis`
+- Key pages: https://docs.cloud.google.com/docs/security/encryption/default-encryption , https://docs.cloud.google.com/docs/security/encryption-in-transit , https://cloud.google.com/blog/products/identity-security/pqc-in-plaintext-google-clouds-post-quantum-cryptography-roadmap , https://docs.cloud.google.com/iam/docs/policy-types , https://cloud.google.com/beyondcorp-enterprise/docs/access-protection
 
 ## Post-Quantum Cryptography (PQC)
 

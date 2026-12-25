@@ -8,6 +8,14 @@ license: MIT
 
 This skill covers CrowdStrike Falcon, the cloud-native endpoint detection and response platform. It has deep expertise in Falcon sensor architecture, policy configuration, threat hunting with CQL, Real Time Response operations, and IOA/IOC management.
 
+## Current State (as of December 2026)
+
+SaaS platform; the endpoint sensor is the only versioned component. Read sensor version support dates from your own tenant instead of from memory.
+
+- **Bundles:** Falcon Go (up to 100 devices), Falcon Pro, Falcon Enterprise, and Falcon Complete (managed detection and response). Modules are also licensed separately.
+- **APIs:** Use the Alerts API. The Detects API was scheduled for decommissioning on 2025-09-30, and the Incidents API was marked for removal in March 2026.
+- **Exposure:** External attack surface management is part of Falcon Exposure Management (see the `falcon-surface` skill).
+
 ## How to Approach Tasks
 
 When you receive a request:
@@ -20,7 +28,7 @@ When you receive a request:
    - **Incident response** — Use RTR and detection investigation workflow below
    - **IOA/IOC management** — Load `references/best-practices.md`
 
-2. **Identify module tier** — CrowdStrike capabilities vary by tier (Go/Pro/Enterprise/Elite/Complete MDR). Confirm what the user has access to before recommending features.
+2. **Identify bundle and modules** — Capabilities vary by bundle (Go, Pro, Enterprise, Complete) and add-on module. Confirm what the user has access to before recommending features.
 
 3. **Load context** — Read the relevant reference file for the specific area.
 
@@ -33,33 +41,30 @@ When you receive a request:
 CrowdStrike is a fully cloud-native EDR platform. There is no on-premises management console.
 
 **Core components:**
-- **Falcon Sensor** — Lightweight agent (~25MB) deployed on endpoints. Communicates via TLS to Falcon cloud. Supports Windows, macOS, Linux, mobile (iOS/Android via Falcon for Mobile).
+- **Falcon Sensor** — Lightweight agent deployed on endpoints. Communicates via TLS to Falcon cloud. Supports Windows, macOS, Linux, ChromeOS, and mobile (iOS, Android).
 - **Threat Graph** — CrowdStrike's cloud-based AI/ML correlation engine. Processes trillions of events per week, correlating endpoint telemetry across all CrowdStrike customers to identify attack patterns.
 - **Falcon Platform (console)** — Web UI at `falcon.crowdstrike.com`. All management, investigation, and response performed here.
-- **Falcon Insight** — EDR component providing access to endpoint telemetry via CQL queries.
+- **Falcon Insight** — EDR component; endpoint telemetry is searched with CQL in Advanced event search.
 - **Falcon Prevent** — NGAV component providing on-sensor prevention (ML, behavioral, custom IOA).
 
-**Module tiers:**
-| Tier | Key Additions |
-|---|---|
-| Falcon Go | NGAV, device control, basic EDR |
-| Falcon Pro | + Threat Intelligence, Falcon Insight (limited) |
-| Falcon Enterprise | + Full Insight, custom IOA, OverWatch |
-| Falcon Elite | + Identity Protection, Zero Trust |
-| Falcon Complete MDR | Fully managed detection and response by CrowdStrike |
+**Bundles:** CrowdStrike's pricing page lists Go, Pro, Enterprise and Complete. Confirm the exact module list against the customer's order; do not infer it from the bundle name.
 
 ## Sensor Deployment
 
 ### Supported Platforms
 
-| Platform | Sensor Type | Min Version Support |
-|---|---|---|
-| Windows | Windows sensor (CS sensor installer) | Windows 7 SP1 / Server 2008 R2 |
-| macOS | macOS sensor | macOS 10.13 (High Sierra) |
-| Linux | Linux sensor (RPM/DEB) | RHEL 6, Ubuntu 14.04 |
-| Windows Server Core | Windows sensor | Supported (no GUI required) |
-| VDI (persistent) | Standard deployment | Full support |
-| VDI (non-persistent) | Use CID + provisioning tool | Special clone considerations |
+| Platform | Supported (vendor FAQ, late 2026) |
+|---|---|
+| Windows Server | 2008 R2 SP1 through 2025, including Server Core; Azure Local |
+| Windows client | Windows 7 SP1, Windows 10 (1507-22H2), Windows 11 (21H2-25H2); Windows 10/11 on Arm64 |
+| Legacy Windows | XP, Vista, 8, 8.1, Server 2003, Server 2008 via Falcon for Legacy Systems |
+| macOS | 14 Sonoma, 15 Sequoia, 26 Tahoe, 27 Golden Gate (27 needs sensor 8.10 or later) |
+| Linux | x86_64, Arm64 and s390x; minimum sensor version differs per distribution and release |
+| Other | ChromeOS 113+, iOS 16+, Android 9+ |
+
+Always check the per-distribution minimum sensor version at https://www.crowdstrike.com/en-us/products/faq/ before an OS upgrade. Sensor builds have their own end-of-support dates; report on them with the sensor-support lookup queries in `github.com/CrowdStrike/logscale-community-content` (`sensors_support_info.csv`).
+
+VDI: persistent desktops deploy normally; non-persistent clones need the vendor's VDI image preparation.
 
 ### Deployment Methods
 
@@ -149,106 +154,75 @@ Detection policies control the verbosity of alerts and which detection categorie
 - Windows exploit mitigation
 - Intelligence-based detections
 
-## CQL (CrowdStrike Query Language) for Falcon Insight
+## CQL (CrowdStrike Query Language)
 
-CQL is used to query endpoint telemetry in Falcon Insight (Investigate > Threat Hunting or Events Search).
+Run CQL in Advanced event search. CQL is the LogScale query language: filters and pipes, not SQL or SPL.
 
 ### CQL Syntax Fundamentals
 
-```
-# Basic field = value query
-event_simpleName = "ProcessRollup2" AND FileName = "powershell.exe"
-
-# Wildcard matching
-CommandLine = "*-enc*" OR CommandLine = "*EncodedCommand*"
-
-# Case-insensitive (default in CQL)
-FileName = "mimikatz.exe"
-
-# Time range (last 24 hours)
-# Specified in the UI date picker, not in query syntax
-
-# Multiple values using IN
-FileName IN ("cmd.exe", "powershell.exe", "wscript.exe")
-
-# NOT
-event_simpleName = "ProcessRollup2" AND FileName != "svchost.exe"
-```
+- Start with a tag filter such as `#event_simpleName=ProcessRollup2`, then add field filters. Adjacent filters are ANDed; `OR` and parentheses work.
+- Field matches are case-sensitive unless you use a case-insensitive regex: `FileName=/^powershell\.exe$/i`.
+- Negate with `!=`. Set the time range in the UI.
+- Aggregate with `groupBy([fields], function=count())`, then filter results with `test(_count > 10)`.
 
 ### Essential Event Types (event_simpleName)
 
 | Event | Description |
 |---|---|
-| `ProcessRollup2` | Process execution events |
-| `NetworkConnectIP4` | IPv4 network connections |
-| `NetworkConnectIP6` | IPv6 network connections |
-| `DnsRequest` | DNS query events |
-| `FileOpenInfo` | File access events |
-| `RegGenericValueUpdate` | Registry value writes |
-| `CommandHistory` | Executed command history |
-| `UserLogon` | User authentication events |
-| `SensorHeartbeat` | Sensor check-in events |
-| `DetectionSummaryEvent` | Alert/detection summaries |
+| `ProcessRollup2` | Process execution |
+| `CommandHistory`, `ScriptControl` | Command and script content |
+| `NetworkConnectIP4`, `NetworkConnectIP6` | Network connections |
+| `DnsRequest` | DNS queries |
+| `PeFileWritten` and other `*FileWritten` events | File writes |
+| `AsepValueUpdate` | Autostart registry changes |
+| `UserLogon` | Authentication |
+| `SensorHeartbeat` | Sensor check-in |
 
 ### Key CQL Hunting Queries
 
 **Encoded PowerShell execution:**
 ```
-event_simpleName = "ProcessRollup2"
-AND FileName = "powershell.exe"
-AND (CommandLine = "*-enc*"
-     OR CommandLine = "*encodedcommand*"
-     OR CommandLine = "*-e *"
-     OR CommandLine = "*-nop*")
+#event_simpleName=ProcessRollup2 event_platform=Win ImageFileName=/\\powershell\.exe$/i
+CommandLine=/\s-(e|ec|en|enc|encodedcommand)\s/i
+| groupBy([ComputerName, UserName, CommandLine], function=count())
 ```
 
 **Suspicious child processes from Office applications:**
 ```
-event_simpleName = "ProcessRollup2"
-AND ParentBaseFileName IN ("winword.exe", "excel.exe", "outlook.exe", "powerpnt.exe")
-AND FileName IN ("cmd.exe", "powershell.exe", "wscript.exe", "cscript.exe", "mshta.exe", "regsvr32.exe", "rundll32.exe")
+#event_simpleName=ProcessRollup2 event_platform=Win
+ParentBaseFileName=/^(winword|excel|outlook|powerpnt)\.exe$/i
+FileName=/^(cmd|powershell|wscript|cscript|mshta|regsvr32|rundll32)\.exe$/i
+| groupBy([ComputerName, ParentBaseFileName, FileName, CommandLine], function=count())
 ```
 
-**LSASS memory access (credential dumping):**
+**Lateral movement via PsExec:**
 ```
-event_simpleName = "ProcessRollup2"
-AND TargetProcessId_decimal != ""
-AND TargetFileName = "*lsass.exe*"
-| groupby([FileName, CommandLine])
+#event_simpleName=ProcessRollup2 event_platform=Win FileName=/^psexesvc\.exe$/i
+| groupBy([ComputerName, ParentBaseFileName], function=count())
 ```
 
-**Lateral movement via PsExec/similar:**
+**Rarely seen DNS domains:**
 ```
-event_simpleName = "ProcessRollup2"
-AND FileName = "psexesvc.exe"
-| groupby([ComputerName, UserName])
-```
-
-**DNS requests to high-entropy domains (DGA detection):**
-```
-event_simpleName = "DnsRequest"
-AND DomainName = "*.*"
-| groupby([DomainName, ComputerName])
-| sort(count(), order=desc)
+#event_simpleName=DnsRequest
+| groupBy([DomainName], function=[count(), count(aid, distinct=true, as=hosts)])
+| test(hosts < 3)
 ```
 
 **Scheduled task creation:**
 ```
-event_simpleName = "ProcessRollup2"
-AND FileName = "schtasks.exe"
-AND CommandLine = "*/create*"
-| groupby([ComputerName, CommandLine, UserName])
+#event_simpleName=ProcessRollup2 event_platform=Win FileName=/^schtasks\.exe$/i CommandLine=/\/create/i
+| groupBy([ComputerName, UserName, CommandLine], function=count())
 ```
 
 ## Real Time Response (RTR)
 
-RTR provides an interactive shell session on any Falcon-monitored endpoint. Available in Enterprise tier and above.
+RTR provides a remote shell on Falcon-managed hosts. Access is granted by RTR role; confirm the bundle includes it.
 
 ### RTR Session Types
 
-- **Responder** — Read-only: `ls`, `ps`, `netstat`, file download
-- **Active Responder** — Read-write: file operations, process management, script execution
-- **Admin** — Full: PUT custom files, run scripts, escalated commands
+- **Read-only Responder** — `cat`, `cd`, `ls`, `ps`, `netstat`, `ipconfig`, `filehash`, `eventlog`, `env`, `reg query`
+- **Active Responder** — adds `get`, `cp`, `kill`, `rm`, `mv`, `mkdir`, `memdump`, `xmemdump`, `reg set/delete`, `restart`, `runscript`, `zip`
+- **Admin** — adds `put` and `run`
 
 ### Essential RTR Commands
 
@@ -265,7 +239,7 @@ netstat
 # List directories
 ls C:\Windows\System32\
 
-# Get a file (download to Falcon console)
+# Get a file (download to Falcon console; Active Responder)
 get C:\Users\user\Desktop\suspicious.exe
 
 # Kill a process by PID
@@ -281,8 +255,8 @@ runscript -raw=```schtasks /query /fo LIST /v```
 # Delete a malicious file
 rm C:\Users\Public\payload.exe
 
-# Dump process to file (requires Admin RTR)
-memdump --pid 1234 --path C:\Temp\lsass.dmp
+# Dump process memory (Active Responder; check `help memdump` for arguments)
+help memdump
 ```
 
 ### RTR Bulk Operations
@@ -349,10 +323,11 @@ Navigate to: Intelligence > IOC Management (or via API)
 - IP address (IPv4 / IPv6)
 - URL
 
-**IOC actions:**
-- **Detect** — Alert on match, no block
-- **Block** — Prevent execution/connection (file execution for hashes, network for IPs/domains)
-- **No Action** — Allowlist / suppress
+**IOC actions (API values):**
+- `detect` — Alert on match, no block
+- `prevent` — Block (hash execution)
+- `allow` — Allowlist
+- `no_action` — Store the indicator without acting on it
 
 **IOC upload via API (bulk):**
 ```python
@@ -379,17 +354,14 @@ ioc_api.create_indicator(
 
 ### OverWatch (Managed Threat Hunting)
 
-OverWatch is CrowdStrike's 24/7 managed threat hunting team included with Enterprise and above tiers.
+OverWatch is CrowdStrike's 24/7 managed threat hunting service. Check the customer's subscription; the bundle name alone does not prove it is included.
 
-- Hunts across all Falcon customer telemetry for novel attack patterns
-- Escalates findings as "OverWatch Detections" in the Falcon console
-- Provides written narratives with attack chains in notifications
-- Response SLA: Notification within 1 minute of confirmed malicious activity
+- Hunts customer telemetry for hands-on-keyboard and novel attack activity
+- Notifies the customer of findings in the Falcon console
 
 **What OverWatch does NOT do:**
-- OverWatch does NOT perform containment/response — that is the customer's responsibility
+- Hunting is not remediation: unless Falcon Complete or another managed response service is in place, containment is the customer's job
 - OverWatch does NOT replace your own security operations
-- Containment requires enabling RTR and acting on OverWatch notifications
 
 ### Charlotte AI (Generative AI Assistant)
 
@@ -412,6 +384,7 @@ Charlotte AI is CrowdStrike's AI assistant embedded in the Falcon console (avail
 Cite and fetch only these domains for CrowdStrike Falcon; anything else needs owner vetting.
 - Vendor: CrowdStrike
 - Domains: `www.crowdstrike.com`, `developer.crowdstrike.com`, `github.com/CrowdStrike`
+- Sources checked December 2026: https://www.crowdstrike.com/en-us/products/faq/, https://www.crowdstrike.com/en-us/pricing/, https://github.com/CrowdStrike/falconpy, https://github.com/CrowdStrike/logscale-community-content
 - Key pages: https://www.crowdstrike.com/interconnection-security-agreement/, https://www.crowdstrike.com/en-us/blog/preparing-for-post-quantum-cryptography/
 
 ## Post-Quantum Cryptography (PQC)
@@ -435,6 +408,6 @@ Load these for deep knowledge in specific areas:
 
 ## Diagnostic Scripts
 
-Ready-made Falcon API script (read-only Detections scope) in `scripts/`.
+Ready-made Falcon API script (read-only Alerts scope) in `scripts/`.
 
-- `scripts/01-detection-summary.sh` -- Recent detections summarized by severity/tactic/host (SOC triage)
+- `scripts/01-detection-summary.sh` -- Last 24 hours of alerts summarized by severity/tactic/host (SOC triage)

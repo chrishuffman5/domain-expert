@@ -1,6 +1,6 @@
 # Falco Encryption and Post-Quantum Status
 
-> Baseline from vendor documentation fetched 2026-12-05 (`falco.yaml` on the falcosecurity GitHub master branch, Falco 0.43 release post). Documentation baseline, not a runtime audit: verify against the running version.
+> Baseline from vendor documentation as of December 2026 (`falco.yaml` on the falcosecurity GitHub master branch, Falco release posts through 0.45.2). Documentation baseline, not a runtime audit: verify against the running version.
 
 ## Storage encryption
 
@@ -14,14 +14,14 @@
 |---|---|---|
 | Embedded webserver (health, metrics) | `enabled: true`, `ssl_enabled: false`, `listen_address: 0.0.0.0`, `listen_port: 8765` | **Plain HTTP on all interfaces by default**. TLS uses one combined cert+key file, `ssl_certificate: /etc/falco/falco.pem` |
 | `http_output` (to Falcosidekick or a collector) | `enabled: false`, `insecure: false` (verifies the server), `mtls: false` | Set `mtls: true` with `client_cert`, `client_key` and `ca_cert`/`ca_bundle`/`ca_path` (`/etc/ssl/certs`) |
-| gRPC server/output | deprecated in 0.43.0 (2026-01-26) | Migrate consumers to `http_output` or Falcosidekick |
+| gRPC server/output | removed in 0.44.0 | Use `http_output` or Falcosidekick |
 | falcoctl artifact pulls (rules, plugins) | registry TLS plus Cosign signature verification | 0.43 adds Cosign v3 bundle support and fixes verification on full-reference and authenticated-registry pulls |
 
-- `falco.yaml` exposes no TLS version or cipher settings: protocol and groups come from the linked OpenSSL.
+- `falco.yaml` exposes no TLS version or cipher settings: protocol and groups come from the bundled OpenSSL (3.5.9 LTS in 0.45.2, default security level 2).
 
 ## Post-quantum status
 
-- No Falco PQC documentation. Webserver and `http_output` TLS inherit Falco's OpenSSL, so hybrid ML-KEM needs an OpenSSL 3.5+ build; the OpenSSL version in current release artifacts is not stated [UNVERIFIED].
+- No Falco PQC documentation. Falco 0.45.2 bundles OpenSSL 3.5.9, which supports ML-KEM, but the negotiated groups of the webserver and `http_output` are not documented; test the handshake.
 - Falcosidekick is Go: Go 1.24+ with a go.mod `go` line >= 1.24 offers X25519MLKEM768 by default.
 - Cosign/Sigstore signatures on artifacts are classical; see the `pki` skill.
 
@@ -29,16 +29,17 @@
 
 1. Bind the webserver to localhost or the pod network only, or set `ssl_enabled: true`; never leave plain HTTP on `0.0.0.0` on a routable host network.
 2. Enable `http_output` with `mtls: true` to a node-local Falcosidekick; never set `insecure: true`.
-3. Migrate off the deprecated gRPC output.
+3. Move any remaining gRPC consumers to `http_output` before upgrading past 0.43.
 4. Keep `file_output` off on shared hosts, or restrict file permissions and rotate externally.
 5. Verify falcoctl signatures on every rules/plugin pull.
 
 ## Verification gaps
 
-- OpenSSL version linked into official Falco packages and images not stated in the sources read (2026-12-05); check with `ldd $(which falco)` or the image SBOM.
+- TLS groups negotiated by Falco's endpoints are not documented.
 - No TLS minimum-version knob documented for the webserver or `http_output`.
 
 ## Sources
 
-- https://github.com/falcosecurity/falco/blob/master/falco.yaml (fetched 2026-12-05)
-- https://falco.org/blog/falco-0-43-0/ (fetched 2026-12-05)
+- https://github.com/falcosecurity/falco/blob/master/falco.yaml
+- https://falco.org/blog/falco-0-44-0/
+- https://falco.org/blog/falco-0-45-2/

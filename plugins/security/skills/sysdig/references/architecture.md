@@ -2,25 +2,24 @@
 
 ## Agent Architecture
 
-### Sysdig Agent Components
+### Sysdig Shield Components
 
-The Sysdig agent is a DaemonSet deployed on each Kubernetes node. It consists of multiple sub-components:
+Sysdig Shield (chart `sysdig/shield`) replaces the separate agent, node-analyzer, KSPM collector, admission controller and rapid response charts.
 
 ```
-Kubernetes Node
-  ├── sysdig-agent container (main monitoring agent)
-  │     ├── Kernel-level collector (eBPF or kernel module)
-  │     ├── Event processor and filter
-  │     ├── Falco rules engine
-  │     └── Metrics collector (for Sysdig Monitor)
+Kubernetes cluster
+  ├── Host shield (DaemonSet, every node; agent 14.9.1 in chart 1.59.5)
+  │     ├── Kernel collector (universal eBPF, kernel module or legacy eBPF)
+  │     ├── Falco-based detections (drift, malware, ML policies, FIM)
+  │     ├── Host and node posture, host vulnerability scanning, in-use packages
+  │     ├── Captures, activity audit, rapid response
+  │     └── Metrics (Sysdig Monitor)
   │
-  ├── node-analyzer container (vulnerability scanning)
-  │     ├── Image scanner (scans images loaded on this node)
-  │     ├── Benchmark runner (CIS checks on the node)
-  │     └── Host scanner (OS package scanning on the node)
-  │
-  └── rapid-response container (optional, live terminal)
-        └── Secure shell into containers for investigation
+  └── Cluster shield (Deployment)
+        ├── Admission control
+        ├── Kubernetes audit collection and metadata
+        ├── Cluster posture
+        └── Container image vulnerability scanning
 ```
 
 ### eBPF Data Collection Pipeline
@@ -53,83 +52,37 @@ Sysdig Agent Forwarder
   └── TLS transmission to Sysdig backend (SaaS or on-prem collector)
 ```
 
-### Kernel Monitoring Mode Selection
+### Driver Selection (`host.driver`)
 
-**Universal eBPF (recommended for Kubernetes 1.20+, kernel 5.8+):**
-- Uses CO-RE (Compile Once, Run Everywhere) with BTF (BPF Type Format)
-- Single eBPF program compiled once by Sysdig; runs on any compatible kernel
-- No kernel headers needed on the node
-- Lowest overhead; most portable
-- Node requirement: kernel 5.8+ with BTF enabled
+| Value | What it is | Use when |
+|---|---|---|
+| `universal_ebpf` | CO-RE eBPF using BTF | Default choice on modern kernels; required for unprivileged mode |
+| `kmod` | Kernel module (chart default) | Universal eBPF unavailable |
+| `legacy_ebpf` | Older eBPF probe | Older kernels without universal eBPF support |
 
-**Legacy eBPF (kernel 4.14-5.7):**
-- eBPF but without CO-RE; must be compiled per kernel version
-- Sysdig maintains pre-compiled eBPF probes for common kernel versions
-- If no pre-compiled probe: Sysdig downloads kernel headers and compiles at agent startup
+With `kmod` or `legacy_ebpf`, the chart adds an init container (`sysdig-host-shield-kmodule`) that prepares the driver. Check minimum kernel versions in Sysdig's agent driver documentation before choosing.
 
-**Kernel module (fallback):**
-- Compiled `.ko` kernel module
-- Works on older kernels (3.x+)
-- Requires `CONFIG_KALLSYMS=y` in kernel config
-- At startup: checks if pre-compiled module available; if not, downloads and compiles
-- Higher overhead than eBPF; harder to maintain in automated environments
-
-**Checking which mode is active:**
+**Checking which driver is active:**
 ```bash
-# View Sysdig agent logs
-kubectl logs -n sysdig-agent ds/sysdig-agent -c sysdig | grep -i "ebpf\|driver\|probe"
-
-# Expected output for eBPF:
-# INFO: loading eBPF driver...
-# INFO: eBPF probe successfully loaded
+kubectl logs -n sysdig-agent ds/<host-shield-daemonset> | grep -i "ebpf\|driver\|probe"
 ```
 
-## Node Analyzer Architecture
+## Vulnerability Scanning on Nodes
 
-The Node Analyzer is a separate container in the Sysdig DaemonSet that handles vulnerability scanning and benchmark assessment on each node:
-
-```
-Node Analyzer Pod
-  ├── Image Analyzer
-  │     ├── Detects new images loaded on this node (from containerd/docker)
-  │     ├── Pulls image manifest and layers
-  │     ├── Extracts package lists from each layer
-  │     ├── Sends package manifest to Sysdig backend for CVE matching
-  │     └── Sends "in use" data: which packages are actually loaded at runtime
-  │
-  ├── Host Analyzer
-  │     ├── Scans host OS packages (DEB, RPM on the K8s node OS)
-  │     ├── Reports vulnerabilities in the node's OS
-  │     └── Used for Kubernetes node hardening recommendations
-  │
-  ├── Benchmark Runner
-  │     ├── Runs CIS Benchmark checks on this node
-  │     ├── Results sent to Sysdig backend for compliance dashboard
-  │     └── Checks: kubelet configuration, file permissions, network settings
-  │
-  └── Runtime Scanner (eBPF-based "in use" detection)
-        ├── Tracks which shared libraries are loaded into each process
-        ├── Tracks class/module loading in JVM, Python, Node.js runtimes
-        └── Reports runtime package usage to Sysdig backend
-```
+- **Host scanning:** OS packages on the node (`features.vulnerability_management.host_vulnerability_management`)
+- **Container scanning:** images pulled from the registry (default) or read from the node's runtime (`image_source: node`)
+- **In use:** `features.vulnerability_management.in_use` reports which packages are running, so findings can be filtered to what is loaded
 
 **"In Use" data flow:**
 ```
 Container starts
   ↓
-Runtime Scanner observes:
-  - dlopen() calls (shared library loading)
-  - Java ClassLoader activity
-  - Python import statements
-  - Node.js require() calls
+Host shield observes which packages are loaded at runtime
   ↓
-Package-to-library mapping:
-  "log4j-core-2.14.1.jar is loaded" → CVE-2021-44228 package is IN USE
-  "openssl 1.1.1k" has never been dlopen'd → CVE-XXXX package is NOT IN USE
+Scan results are matched with that list
   ↓
-Sysdig vulnerability dashboard:
-  Vulnerability A: CVSS 9.8, IN USE = true  → Priority: Critical
-  Vulnerability B: CVSS 9.8, IN USE = false → Priority: Lower
+Vulnerability A: CVSS 9.8, IN USE = true  → Priority: Critical
+Vulnerability B: CVSS 9.8, IN USE = false → Priority: Lower
 ```
 
 ## Sysdig Backend Pipeline
@@ -164,40 +117,16 @@ Sysdig Secure UI / API
 
 ## Kubernetes Audit Log Integration
 
-### How K8s Audit Logs Reach Sysdig
+### How K8s Audit Events Reach Sysdig
 
-**Option 1: Sysdig Audit Sink (K8s Dynamic Audit)**
-```yaml
-# Configure Kubernetes API server to send audit events to Sysdig webhook
-apiVersion: v1
-kind: Config
-# kube-apiserver --audit-webhook-config-file=/etc/kubernetes/audit-webhook.yaml
-clusters:
-- cluster:
-    server: https://us2.app.sysdig.com/api/k8s/audit
-    certificate-authority-data: <Sysdig CA cert>
-  name: sysdig
-contexts:
-- context:
-    cluster: sysdig
-    user: sysdig
-  name: sysdig
-current-context: sysdig
-users:
-- name: sysdig
-  user:
-    token: <Sysdig API token>
-```
+Enable `features.detections.kubernetes_audit` on the cluster shield and pick a method:
 
-**Option 2: Sysdig Agent reads audit log file**
-For environments where webhook configuration is not possible:
-- Configure K8s API server to write audit logs to a file
-- Sysdig agent reads the audit log file from the control plane node
+| `method` | How it works |
+|---|---|
+| `validating_webhook` (default) | The cluster shield intercepts API requests through an admission webhook |
+| `audit_backend` | The API server sends audit events through its audit webhook backend (needs control-plane configuration) |
 
-**Option 3: Managed K8s (EKS, AKS, GKE)**
-- AWS EKS: enable control plane logging to CloudWatch; Sysdig reads from CloudWatch
-- Azure AKS: send diagnostic logs to Azure Monitor; Sysdig reads via Event Hub
-- GCP GKE: GKE Audit Logs to Cloud Logging; Sysdig reads via Pub/Sub
+For managed control planes and cloud audit logs, follow Sysdig's cloud account onboarding for that provider.
 
 ### Kubernetes Audit Rules (Examples)
 
@@ -207,17 +136,17 @@ Sysdig ships Falco rules that operate on Kubernetes audit log data:
 - rule: K8s Namespace Created
   desc: Detect any new Kubernetes namespace creation
   condition: >
-    kaudit and ka.verb = create and ka.target.resource = namespaces
+    ka.verb = create and ka.target.resource = namespaces
     and not ka.user.name in (known_namespace_creators)
   output: >
     Namespace created (user=%ka.user.name ns=%ka.target.name)
-  priority: INFO
+  priority: INFORMATIONAL
   source: k8s_audit
 
 - rule: Attach to cluster-admin Role
   desc: Detect any attempt to attach a user/group/SA to cluster-admin
   condition: >
-    kaudit and ka.verb in (create,update)
+    ka.verb in (create,update)
     and ka.target.resource in (clusterrolebindings, rolebindings)
     and ka.req.binding.role = cluster-admin
     and not ka.user.name in (allowed_k8s_users)
@@ -230,7 +159,7 @@ Sysdig ships Falco rules that operate on Kubernetes audit log data:
 - rule: Create Privileged Pod
   desc: Detect creation of privileged pods
   condition: >
-    kaudit and ka.verb = create and ka.target.resource = pods
+    ka.verb = create and ka.target.resource = pods
     and ka.req.pod.containers.privileged = true
     and not ka.user.name in (allowed_privileged_users)
   output: >
@@ -300,43 +229,25 @@ Sysdig CDR Alert:
 
 ## Sysdig Rapid Response (Live Terminal)
 
-For incident investigation, Sysdig provides Rapid Response — a secure, audited terminal into running containers:
+Rapid Response gives responders a shell for live investigation from the Sysdig UI. In Shield it is `features.respond.rapid_response` with a session password (`password` or `password_existing_secret`). Treat it as privileged remote access: enable it only where needed, restrict who holds the permission and password, and review session records. `features.respond.response_actions` separately controls automated response actions.
 
-```
-Security Analyst (Sysdig Console)
-  └── Initiates Rapid Response session to container "payment-api"
-        ↓ [authenticated via Sysdig Console RBAC]
-Rapid Response Agent (in cluster)
-  └── Establishes secure reverse shell to target container
-  └── All commands and output logged to Sysdig (audit trail)
-  └── Session time-limited (configurable max duration)
-  └── Requires approval workflow (optional: 4-eyes principle)
-        ↓
-Security Analyst can:
-  - Run forensic commands in the container context
-  - Examine running processes, network connections, files
-  - Collect artifacts (heap dumps, core dumps, logs)
-  - NOT: modify files in the container (read-only session by default)
-```
+## Sysdig SaaS Regions
 
-**Rapid Response RBAC:**
-- Not all Sysdig users can initiate Rapid Response
-- Requires explicit `rapid_response` permission in Sysdig RBAC
-- All sessions fully audited (commands, output, user, timestamp)
-- Optional: require manager approval before session is established
+Set `sysdig_endpoint.region` in the Shield chart:
 
-## Sysdig SaaS Regions and Data Residency
-
-| Region | Endpoint | Data Residency |
-|---|---|---|
-| US East (default) | us2.app.sysdig.com | United States |
-| EU | eu1.app.sysdig.com | European Union |
-| AP Southeast | app.au1.sysdig.com | Australia |
-| US West | us4.app.sysdig.com | United States |
-| India | in1.app.sysdig.com | India |
+| Region | UI / Secure API host |
+|---|---|
+| `us1` | secure.sysdig.com |
+| `us2` | us2.app.sysdig.com |
+| `us3`, `us4` | app.us3.sysdig.com, app.us4.sysdig.com |
+| `eu1`, `eu2` | eu1.app.sysdig.com, app.eu2.sysdig.com |
+| `au1` | app.au1.sysdig.com |
+| `in1` | app.in1.sysdig.com |
+| `jp1` | app.jp1.sysdig.com |
+| `me2` | app.me2.sysdig.com |
 
 **On-premises deployment:**
-For air-gapped or strict data residency requirements, Sysdig is available as a self-hosted platform running on Kubernetes. Contact Sysdig for licensing details.
+Sysdig also offers a self-hosted platform on Kubernetes; use `region: custom` with your own API URL and collector.
 
 ## Vulnerability Database
 
@@ -365,3 +276,5 @@ Sysdig Risk Score = f(
   Time since vulnerability disclosure
 )
 ```
+
+Sources: https://github.com/sysdiglabs/charts/tree/main/charts/shield, https://docs.sysdig.com/en/release-notes/

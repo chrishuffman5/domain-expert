@@ -211,8 +211,7 @@ falcon = falconpy.Hosts(
 
 **API key scopes** — Least privilege principle: API keys should have only the scopes required for their purpose. Available scopes include:
 - Hosts Read/Write
-- Detections Read/Write
-- Incidents Read/Write
+- Alerts Read/Write
 - IOC Management Read/Write
 - RTR (Responder, Active Responder, Admin)
 - Event Streams (real-time event consumption)
@@ -221,13 +220,15 @@ falcon = falconpy.Hosts(
 ### Key API Endpoints (FalconPy SDK)
 
 ```python
-# Get all online hosts
+# Find Windows hosts, then check which are online
 hosts = falconpy.Hosts(client_id=cid, client_secret=secret)
-devices = hosts.query_devices_by_filter(filter="status:'Online'")
+ids = hosts.query_devices_by_filter(filter="platform_name:'Windows'", limit=100)["body"]["resources"]
+state = hosts.get_online_state(ids=ids)
 
-# Get detections
-detections = falconpy.Detects(client_id=cid, client_secret=secret)
-recent = detections.query_detections(filter="status:!resolved+created_timestamp:>='2024-01-01'")
+# Get alerts (replaces the Detects and Incidents APIs)
+alerts = falconpy.Alerts(client_id=cid, client_secret=secret)
+ids = alerts.query_alerts_v2(filter="status:'new'+created_timestamp:>'now-7d'")["body"]["resources"]
+details = alerts.get_alerts_v2(composite_ids=ids)
 
 # Event streaming (real-time telemetry)
 stream = falconpy.EventStreams(client_id=cid, client_secret=secret)
@@ -238,21 +239,23 @@ stream = falconpy.EventStreams(client_id=cid, client_secret=secret)
 
 For SIEM integration, CrowdStrike provides a streaming API:
 - Subscribe to a partition and receive events in near real-time
-- Events include: DetectionSummaryEvent, AuthActivityAuditEvent, UserActivityAuditEvent
-- Requires token refresh every 25 minutes (or use long-polling)
+- Events include: EppDetectionSummaryEvent, AuthActivityAuditEvent, UserActivityAuditEvent
+- Refresh the stream session before the interval returned by the list call expires (`refresh_active_stream`)
 - Output format: JSON events, one per line, in the CrowdStrike event schema
 
 **SIEM integration pattern:**
 ```python
 # Simplified streaming consumer
-import falconpy, requests
+import falconpy, json, requests
 
 stream_api = falconpy.EventStreams(client_id=cid, client_secret=secret)
-result = stream_api.list_available_streams_o_auth2()
-feed_url = result["body"]["resources"][0]["dataFeedURL"]
+result = stream_api.list_available_streams(app_id="my-consumer")
+stream = result["body"]["resources"][0]
+feed_url = stream["dataFeedURL"]
+session_token = stream["sessionToken"]["token"]
 
 # Stream events
-response = requests.get(feed_url, headers={"Authorization": f"Token {token}"}, stream=True)
+response = requests.get(feed_url, headers={"Authorization": f"Token {session_token}"}, stream=True)
 for line in response.iter_lines():
     if line:
         event = json.loads(line)

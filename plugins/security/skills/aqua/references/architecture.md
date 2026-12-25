@@ -5,7 +5,7 @@
 ```
 Developer Workstation / CI/CD Pipeline
   ├── Trivy (OSS) — local scanning
-  ├── Aqua CLI (aquasec) — CI/CD pipeline scanning
+  ├── Aqua Scanner CLI (scannercli) — CI/CD pipeline scanning
   └── IDE plugins (VS Code, JetBrains)
          ↓
 Aqua Console (SaaS or self-hosted)
@@ -125,7 +125,7 @@ volumes:
 
 ```
 Aqua Enforcer (in customer cluster)
-  └── Outbound TCP 443 (or port 3622 for Gateway)
+  └── Outbound to the Gateway (chart default port 8443)
         ↓ [TLS 1.2+, mutual TLS with cert-pinning]
 Aqua Console / Gateway
   └── Enforcer authentication via:
@@ -152,8 +152,8 @@ For environments where DaemonSet deployment is not possible (AWS Fargate, Azure 
 # Add MicroEnforcer to container image at build time
 FROM myapp:base AS app-base
 
-# Aqua's tooling copies MicroEnforcer binary into the image
-COPY --from=registry.aquasec.com/microenforcer:2024.x /microenforcer /aquasec/microenforcer
+# Illustrative only: use Aqua's documented MicroEnforcer injection for your release
+COPY --from=registry.aquasec.com/microenforcer:2022.4 /microenforcer /aquasec/microenforcer
 
 # MicroEnforcer becomes the container entrypoint and wraps the original process
 ENTRYPOINT ["/aquasec/microenforcer"]
