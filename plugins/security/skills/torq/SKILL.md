@@ -18,13 +18,13 @@ This skill covers Torq, a hyperautomation platform for security operations. It h
 - Enterprise features (RBAC, audit logging, SSO, SOC 2 compliance)
 - Hyperautomation philosophy (end-to-end SOC automation)
 
-**Platform note (as of December 2026):** Torq markets the product as an AI SOC platform built on its hyperautomation engine, with agentic features including an Agentic Builder for creating automations. AI feature names, plan packaging and limits change quickly and are not published in full: confirm current names in `kb.torq.io` and limits in the customer's contract before quoting them.
+**Platform note (as of December 2026):** Torq markets the product as the Torq AI SOC Platform (https://torq.io/ai-soc-platform/), built on its hyperautomation engine, with agentic features including an Agentic Builder for creating automations. AI feature names, plan packaging and limits change quickly and are not published in full: confirm current names in `kb.torq.io` and limits in the customer's contract before quoting them.
 
 ## How to Approach Tasks
 
 1. **Classify** the request:
    - **Workflow development** -- Building or optimizing automation workflows
-   - **AI integration** -- SOC Copilot, AI actions, intelligent triage
+   - **AI integration** -- Socrates, AI actions, intelligent triage
    - **Case management** -- AI-powered case handling, investigation workflows
    - **Integration** -- Connecting to SIEM, EDR, cloud, ticketing tools
    - **Architecture** -- Deployment strategy, scaling, multi-team setup
@@ -81,9 +81,9 @@ Decision (based on AI analysis + enrichment)
 | **Delay** | Wait period | Time-based or condition-based wait |
 | **Sub-workflow** | Reusable module | Call another workflow |
 
-### SOC Copilot
+### Socrates and AI assistance
 
-AI-powered assistant integrated into the platform:
+Torq calls its AI SOC analyst **Socrates** (https://torq.io/blog/ai-soc-analyst/); older material says SOC Copilot. Confirm which of these capabilities the customer's licence includes:
 
 - **Incident analysis** -- AI analyzes incoming alerts and provides classification, severity assessment, and recommended response
 - **Case summary** -- Automatically generates human-readable incident summaries

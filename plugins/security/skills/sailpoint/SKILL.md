@@ -22,7 +22,7 @@ SailPoint provides enterprise Identity Governance and Administration (IGA):
 - **AI-driven analytics** (often still called IdentityAI) -- Outliers, recommendations, role mining
 - **Access requests** -- Self-service access request with approval workflows
 
-**Current state (as of December 2026):** Identity Security Cloud is now named **SailPoint Identity Security** (developer.sailpoint.com). Its APIs have moved from shared yearly versions to per-service versions (`/accounts/v1`, `/campaigns/v1`). Beta, V3 and `v202X` APIs are supported until Q2 2028 and stop working in Q1 2029; write new integrations against the per-service versions. For IdentityIQ, confirm the current release and patch level on the support portal; do not assume 8.5 is the newest. A path traversal flaw (CVE-2026-85253, CVSS 8.8) affects 8.5 through 8.5p2, 8.4p4, 8.3p5, 8.2p7 and earlier; apply the IIQSR-991 fix.
+**Current state (as of December 2026):** Identity Security Cloud is now named **SailPoint Identity Security** (developer.sailpoint.com). Its APIs have moved from shared yearly versions to per-service versions (`/accounts/v1`, `/campaigns/v1`). Beta, V3 and `v202X` APIs are supported until Q2 2028 and stop working in Q1 2029; write new integrations against the per-service versions. The current IdentityIQ major release is **9.0** (vendor blog of October 6, 2026: https://www.sailpoint.com/blog/sailpoint-identityiq-9-0-a-modern-foundation-for-the-world-s-most-complex-enterprises); 9.0 drops Oracle WebLogic and Oracle Solaris support. Confirm patch level and support dates on the support portal. A path traversal flaw (CVE-2026-85253, CVSS 8.8) affects 8.5 through 8.5p2, 8.4p4, 8.3p5, 8.2p7 and earlier; apply the IIQSR-991 fix.
 
 ## How to Approach Tasks
 

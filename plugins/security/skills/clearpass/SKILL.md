@@ -13,6 +13,7 @@ This skill covers Aruba ClearPass Policy Manager (CPPM), HPE Aruba's network acc
 - Product name: **HPE Aruba Networking ClearPass Policy Manager**.
 - Newest release line: **6.14.x** (6.14.1 at least). 6.12.x and 6.11.x documentation is still maintained, with 6.11.16 among the 6.11 patches.
 - HPE distinguishes long-support and short-support releases. Check which the target is, its end-of-support date, and the deprecated features before upgrading; do not quote dates from memory.
+  - https://support.hpe.com/hpesc/public/docDisplay?docId=sd00007014en_us&page=GUID-0CF7507F-E193-4368-BA80-DF062F9D9786.html&docLocale=en_US (end-of-support dates)
   - https://support.hpe.com/hpesc/public/docDisplay?docId=sd00007015en_us&docLocale=en_US (6.x release notes)
   - https://support.hpe.com/hpesc/public/docDisplay?docId=sd00007984en_us&page=GUID-A7895ED3-E8A9-41A4-B644-302071989285.html&docLocale=en_US (long vs short support)
   - https://support.hpe.com/hpesc/public/docDisplay?docId=sd00007984en_us&page=GUID-1F0C9DF5-71BD-45B0-B1BD-CBA715E48C44.html&docLocale=en_US (6.14 deprecated features)

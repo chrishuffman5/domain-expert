@@ -118,11 +118,14 @@ Load `references/concepts.md` for general GRC architecture, framework guidance, 
 ### Regulatory Status to Check (as of December 2026)
 
 - **PCI DSS:** assess against v4.0.1.
-- **ISO 27001:** use the 2022 edition; treat 2013 mappings as historical.
+- **ISO 27001:** the transition ended 31 October 2025; 2013 certificates have expired or been withdrawn. Source: https://iaf.nu/iaf_system/uploads/documents/IAF_MD26_Issue_2_15012023.pdf
 - **FedRAMP:** the Consolidated Rules for 2026 replace Low/Moderate/High-style authorization with Certification Classes, with a 20x path (pipelines opened August 2026). Mandatory adoption is 1 January 2027; new Rev5 Certification applications end 11 June 2027. Source: https://www.fedramp.gov/2026/timeline/
-- **CMMC:** the Department of War suspended the Phase II requirements in 2026. Do not quote the original phase schedule; check https://dodcio.defense.gov/CMMC/ and the contract.
-- **HIPAA Security Rule:** the proposed amendments (NPRM) are not the rule in force unless HHS has published a final rule; check https://www.hhs.gov/hipaa/for-professionals/security/hipaa-security-rule-nprm/factsheet/index.html
-- **EU AI Act:** amended in 2026 by Regulation (EU) 2026/1744; verify application dates on EUR-Lex before planning against them.
+- **CMMC:** the Department of War suspended the November 2026 move to Phase II. Only Level 1 (Self) or Level 2 (Self) may be designated; Level 2 (C3PAO) and Level 3 (DIBCAC) requirements are removed from solicitations and contracts. DFARS 252.204-7012 and NIST SP 800-171 Rev 2 still apply. Source: https://dodcio.defense.gov/Portals/0/Documents/Library/ImplementingSuspensionCMMC-PhaseII.pdf
+- **HIPAA Security Rule:** the January 2025 proposed amendments are not final. The Fall 2025 Unified Agenda lists them as a long-term action with final action projected for July 2027; do not present NPRM requirements as current obligations. Source: https://www.reginfo.gov/public/do/eAgendaViewRule?pubId=202510&RIN=0945-AA22
+- **EU AI Act:** Regulation (EU) 2026/1744 moved the high-risk obligations to 2 December 2027 (Annex III systems) and 2 August 2028 (Annex I systems). Generative AI systems on the market before 2 August 2026 got four extra months for Article 50(2) marking. Source: https://eur-lex.europa.eu/eli/reg/2026/1744/oj/eng
+- **NIS2:** national transposition was due 17 October 2024, but not every Member State has met it (the Commission referred Ireland, Spain, France and the Netherlands to the Court of Justice), so check the national law. Targeted amendments were proposed on 20 January 2026; treat them as proposals. Source: https://digital-strategy.ec.europa.eu/en/policies/nis2-directive
+- **DORA:** applies since 17 January 2025. Source: https://www.eiopa.europa.eu/digital-operational-resilience-act-dora_en
+- **SEC cybersecurity disclosure (US public companies):** the July 2023 rules (Form 8-K Item 1.05 for material incidents, Regulation S-K Item 106 for risk management and governance) are the adopted text; check sec.gov for later rulemaking on Regulation S-K. Source: https://www.sec.gov/files/rules/final/2023/33-11216.pdf
 
 ### Control Framework Mapping
 
@@ -340,24 +343,11 @@ Clauses 4-10 (mandatory):
   9: Performance evaluation — monitoring, internal audit, management review
  10: Improvement — nonconformity management, continual improvement
 
-Annex A controls (114 controls in 14 domains — ISO 27001:2013):
-  A.5: Information security policies
-  A.6: Organization of information security
-  A.7: Human resource security
-  A.8: Asset management
-  A.9: Access control
-  A.10: Cryptography
-  A.11: Physical and environmental security
-  A.12: Operations security
-  A.13: Communications security
-  A.14: System acquisition, development, and maintenance
-  A.15: Supplier relationships
-  A.16: Information security incident management
-  A.17: Business continuity management
-  A.18: Compliance
-
-ISO 27001:2022 update: 93 controls (reorganized into 4 themes)
-  Organizational, People, Physical, Technological
+Annex A controls (ISO 27001:2022): 93 controls in 4 themes
+  A.5: Organizational
+  A.6: People
+  A.7: Physical
+  A.8: Technological
 ```
 
 ## Technology Agents

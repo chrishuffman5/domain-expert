@@ -13,7 +13,8 @@ This skill covers Cohesity Data Cloud and DataProtect. It has deep expertise in 
 - **Cohesity Data Cloud / DataProtect**: the SpanFS-based platform this skill covers.
 - **Cohesity Cloud Protection Service**: the name Cohesity's documentation uses for the SaaS backup service (DataProtect delivered as a service).
 - **NetBackup**: part of Cohesity since it completed the combination with Veritas' enterprise data protection business. It is a separate product with its own releases (latest release 11.2, https://www.cohesity.com/platform/netbackup/latest-features/); do not apply DataProtect guidance to it.
-- Do not quote a latest version or end-of-life date from memory. Confirm against the product life cycle policy (https://www.cohesity.com/content/dam/cohesity/agreements-docs/cohesity-product-life-cycle-policy.pdf) and the release notes for the installed release.
+- **Support windows:** major releases are generally supported for 18 months from release, and some releases are designated long-term support (LTS). Policy: https://www.cohesity.com/content/dam/cohesity/agreements-docs/cohesity-product-life-cycle-policy.pdf . Release-specific dates are listed on the support portal (https://support.cohesity.com/s/).
+- Do not quote a latest Data Cloud version or end-of-support date from memory; read them from the support portal and the release notes.
 
 ## How to Approach Tasks
 

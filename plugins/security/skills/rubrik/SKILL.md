@@ -10,8 +10,8 @@ This skill covers Rubrik Security Cloud (RSC) and Rubrik Cloud Data Management (
 
 ## Products and Versions (as of December 2026)
 
-- **Rubrik Security Cloud** is the current name of the SaaS control plane (formerly Polaris). **CDM** is the cluster software, on a 9.x line.
-- Read the current and supported CDM versions from the release table; do not quote them from memory: https://docs.rubrik.com/en-us/saas/saas/rubrik_cdm_release_table.html. Support dates follow the product life cycle policy: https://www.rubrik.com/content/dam/rubrik/en/resources/policy/rubrik-end-of-life-policy.pdf
+- **Rubrik Security Cloud** is the current name of the SaaS control plane (formerly Polaris). **CDM** is the cluster software, on a 9.x line; Rubrik's PowerShell SDK schema already distinguishes clusters below CDM 9.6.1 and 9.7.0.
+- Read the newest generally available and supported CDM versions from the release table; do not quote them from memory: https://docs.rubrik.com/en-us/saas/saas/rubrik_cdm_release_table.html. The table states that end of support occurs 18 months after delivery of a major release. Product life cycle policy: https://www.rubrik.com/content/dam/rubrik/en/resources/policy/rubrik-end-of-life-policy.pdf
 - Recent portfolio changes: Predibase acquisition (announced 2025), Strata acquisition for identity resilience (2026), Agent Rewind and Agent Identity for AI agent actions, Identity Resilience, and Rubrik Security Cloud Sovereign. Confirm availability and licensing for each before recommending it.
 
 ## How to Approach Tasks

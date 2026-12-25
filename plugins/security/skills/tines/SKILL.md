@@ -19,7 +19,7 @@ This skill covers Tines, a no-code security automation platform. It has deep kno
 - Multi-team collaboration and story sharing
 - Enterprise features (SSO, audit logging)
 
-**Platform note (as of December 2026):** The automation product is sold as Tines Stories, alongside the Workbench AI interface. The free tier is Community Edition; a Starter edition also exists. Limits, usage metering and AI feature availability differ by edition and change often: check `explained.tines.com` before quoting any. Tines is vendor-agnostic and works with any tool that has an API.
+**Platform note (as of December 2026):** The automation product is sold as Tines Stories, alongside the Workbench AI interface. The editions are Community (free), Business and Enterprise; Business and Enterprise can also be self-hosted. Limits, usage metering and AI feature availability differ by edition and change often: check `explained.tines.com` before quoting any. Tines is vendor-agnostic and works with any tool that has an API.
 
 ## How to Approach Tasks
 
@@ -30,7 +30,7 @@ This skill covers Tines, a no-code security automation platform. It has deep kno
    - **Pages** -- Human-in-the-loop forms and approvals
    - **Architecture** -- Multi-team setup, credential management, story organization
 
-2. **Gather context** -- Tines edition (Community, Starter or paid business/enterprise plan), existing integrations, automation goals
+2. **Gather context** -- Tines edition (Community, Business or Enterprise), existing integrations, automation goals
 
 3. **Recommend** actionable guidance with story structure and action configuration examples
 
@@ -164,7 +164,13 @@ Pre-built stories for common security use cases:
 
 ### Editions
 
-Community Edition is free and intended for individuals and evaluation; paid editions add scale and administration features. Story, action, AI and usage limits change: read the current pricing and packaging article on `explained.tines.com` instead of quoting limits.
+| Edition | Scope (feature set as of May 2026) |
+|---|---|
+| Community (free) | 3 flows, 1 team, 1 user, 25,000 events/month, 50 AI run-time credits/month; SSO-only security, no capacity add-ons |
+| Business | From 30 flows; 100 users, 1.5M events/day; audit logs, roles, advanced workflows |
+| Enterprise | Adds enterprise tenant management and a dedicated cloud tenant; limits by quote |
+
+Limits change: confirm on https://explained.tines.com/en/articles/9620399-understanding-tines-stories-pricing-and-packaging before quoting.
 
 ## Common Pitfalls
 

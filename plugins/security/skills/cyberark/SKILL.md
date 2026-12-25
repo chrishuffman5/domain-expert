@@ -13,7 +13,7 @@ This skill covers CyberArk Privileged Access Management (PAM) and the Conjur sec
 - **Owner:** Palo Alto Networks completed its acquisition of CyberArk on February 11, 2026.
 - **Branding:** Palo Alto Networks launched **Idira** on May 12, 2026 as its identity security platform built on the CyberArk portfolio. Vendor docs and repositories increasingly use the Idira name; CyberArk names and `cyberark.com` URLs remain in use.
 - **Conjur naming:** Conjur Enterprise is **Secrets Manager Self-Hosted** and Conjur Cloud is **Secrets Manager SaaS** (Idira Secrets Manager).
-- **Releases:** Conjur OSS 1.27.1 (2026-07-08); `conjur` CLI 9.4.0. For PAM Self-Hosted, confirm the current version and end-of-life dates on docs.cyberark.com before advising an upgrade.
+- **Releases:** Conjur OSS 1.27.1 (2026-07-08); `conjur` CLI 9.4.0. PAM Self-Hosted has published release notes up to version 15.2. Before advising an upgrade, confirm the newest version, which releases are long-term support, and the end-of-support and end-of-development dates in the self-hosted end-of-life policy: https://docs.cyberark.com/end-of-life-policy/latest/en/content/eol-self-hosted-products.htm
 - **Venafi:** CyberArk acquired Venafi in October 2024; its products sit in the machine identity portfolio. See the `venafi` skill.
 
 ## How to Approach Tasks

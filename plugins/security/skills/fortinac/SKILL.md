@@ -11,7 +11,7 @@ This skill covers FortiNAC, Fortinet's network access control solution. It has d
 ## Current Release (as of December 2026)
 
 - The current product line is **FortiNAC-F**; the newest release with published documentation is **F 7.6.8**.
-- FortiNAC 9.x installations are on the earlier product line. Check their end-of-support date on Fortinet's product lifecycle page and plan the move to FortiNAC-F using the upgrade path in the release notes; do not assume an in-place upgrade.
+- FortiNAC 9.x installations are on the earlier product line, and 9.4 is the last 9.x release train in Fortinet's documentation. Check their end-of-support date on Fortinet's product lifecycle page and plan the move to FortiNAC-F using the upgrade path in the release notes; do not assume an in-place upgrade.
 - Confirm licence tier and entitlements against the current FortiNAC-F ordering guide before quoting features.
 
 Sources: https://docs.fortinet.com/document/fortinac-f/7.6.8/release-notes/24221/overview-of-version-f-7-6-8 , https://docs.fortinet.com/document/fortinac-f/7.6.7/release-notes/128474/upgrade-path

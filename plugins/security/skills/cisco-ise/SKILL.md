@@ -14,6 +14,7 @@ This skill covers Cisco Identity Services Engine (ISE), the enterprise-grade NAC
 - Direct upgrade to 3.5 works from 3.2, 3.3 and 3.4. Older releases must step through one of those first.
 - **ISE 3.1 and 3.2**: end of sale and end of software maintenance releases 2026-11-03 (final patches 3.1 P10 and 3.2 P8); last date of support 2027-11-30. Plan these off 3.1/3.2.
 - Appliances: 3.5 lists SNS 3815, 3855 and 3895. SNS 3615/3655/3695 and 3715/3755/3795 have end-of-life notices; check their dates before reusing them.
+- Cisco plans a new ISE version about every 8 months, and a release is typically supported for 4 years; maintenance releases keep their parent's timeline. Version-specific dates are in the end-of-sale notices (https://www.cisco.com/c/en/us/products/collateral/security/identity-services-engine/bulletin-c25-740738.html).
 - Confirm Cisco's currently suggested release and any newer patch or end-of-life notice before recommending a target.
 
 Sources: https://www.cisco.com/c/en/us/support/security/identity-services-engine-3-5/model.html , https://www.cisco.com/c/en/us/td/docs/security/ise/3-5/release_notes/cisco-ise-release-notes-35.html , https://www.cisco.com/c/en/us/products/collateral/security/identity-services-engine/identity-service-engine-software-3-1-3-2.html

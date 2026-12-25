@@ -8,7 +8,7 @@ license: MIT
 
 This skill covers the Veracode application security platform. Veracode is distinguished by its binary and bytecode analysis approach — it analyzes compiled artifacts rather than source code, eliminating build environment dependencies and providing deeper analysis of compiled code behavior.
 
-**Current packaging (as of December 2026):** Veracode static analysis (Upload and Scan / Policy Scan, Pipeline Scan, IDE scanning), SCA (agent-based and upload), DAST (DAST Essentials and DAST Enterprise mode), Veracode Fix, and Veracode Risk Manager (application security posture management, from the Longbow acquisition). Veracode also acquired Phylum's technology to strengthen SCA. Confirm licensed modules and release changes on https://docs.veracode.com/updates.
+**Current packaging (as of December 2026):** Veracode static analysis (Upload and Scan / Policy Scan, Pipeline Scan, IDE scanning), SCA (agent-based and upload), DAST (DAST Essentials and DAST Enterprise mode), Veracode Fix, and Veracode Risk Manager (application security posture management, from the Longbow acquisition). Veracode also acquired Phylum's technology to strengthen SCA. Confirm licensed modules and release changes on https://docs.veracode.com/updates. Latest GitHub Action tags: `Veracode-pipeline-scan-action` v1.0.25, `veracode-uploadandscan-action` 0.2.11, `veracode-fix` v1.0.7, `veracode-sca` v2.1.20.
 
 ## How to Approach Tasks
 
