@@ -18,6 +18,8 @@
 4. Google prompts -- not phishing-resistant
 5. SMS/voice codes -- weakest, vulnerable to SIM swap
 
+**Google enforcement for admins:** Google is turning on mandatory 2SV for every Workspace admin account, with about 90 days of notice for super admins and 60 for other admins. Unenrolled admins lose mobile app access after 15 days and web access after 30. Enroll all admins now, including those who sign in through SSO. Source: https://knowledge.workspace.google.com/admin/security/about-2sv-enforcement-for-admins (fetched 2026-12-25)
+
 **Recommendation:** Enforce 2SV with security keys or passkeys for all users. Super admins must enroll in Advanced Protection Program (APP).
 
 ### Advanced Protection Program (APP)
@@ -50,7 +52,7 @@ Admin Console > Security > API controls > App access control:
 Admin Console > Security > Password management:
 - Minimum 12 characters
 - Enable password strength enforcement
-- Disable "less secure app access" (forces OAuth)
+- Replace clients that sign in with only a username and password. Google has removed "less secure app access" and its admin setting: use OAuth, or an app password where OAuth is impossible
 
 ---
 
@@ -195,6 +197,7 @@ Admin Console > Devices:
 - [ ] Inventory all users, groups, Shared Drives, and licenses
 - [ ] Configure GCDS or SCIM for identity sync before mail migration
 - [ ] Enable IMAP access for source accounts (if IMAP migration)
+- [ ] Pick the tool from Google's migration product matrix: data import or advanced data import for Microsoft 365 sources, not Google Workspace Migrate
 - [ ] Create Google service account with domain-wide delegation (for API migration)
 - [ ] Lower DNS TTL to 300 seconds at least 48 hours before MX cutover
 - [ ] Communicate timeline and expectations to users
@@ -208,7 +211,7 @@ Admin Console > Devices:
 
 ### Post-Migration
 
-- [ ] Verify MX records point to Google (`aspmx.l.google.com` and alternates)
+- [ ] Verify the MX record points to Google: a single `smtp.google.com` with priority 1, and no other MX records. The older five `aspmx.l.google.com` records still work and need no change
 - [ ] Enable DKIM signing for all domains
 - [ ] Configure DMARC policy
 - [ ] Disable IMAP access if no longer needed
@@ -229,7 +232,7 @@ Admin Console > Devices:
 | DKIM setup | Apps > Gmail > Authenticate email |
 | Drive sharing | Apps > Drive and Docs > Sharing settings |
 | 2SV enforcement | Security > 2-step verification |
-| SSO setup | Security > Authentication > SSO with third-party IdP |
+| SSO setup | Security > SSO with third-party IDPs > SSO profiles |
 | Context-Aware Access | Security > Access and data control > Context-Aware Access |
 | DLP | Security > Access and data control > Data protection |
 | API controls | Security > API controls |

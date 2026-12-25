@@ -67,11 +67,18 @@ A Microsoft 365 tenant is a dedicated Entra ID instance underpinning all M365 se
 | Feature | E1 | E3 | E5 |
 |---|---|---|---|
 | Desktop Office apps | No | Yes | Yes |
-| Exchange mailbox | 50 GB | 100 GB | Unlimited archive |
+| Exchange mailbox | 50 GB | 100 GB | 100 GB |
+| Archive mailbox | 50 GB | Auto-expanding to 1.5 TB | Auto-expanding to 1.5 TB |
 | Entra ID tier | Free | P1 | P2 |
-| Defender for O365 | No | Plan 1 (2026) | Plan 2 |
+| Defender for O365 | No (time-of-click URL checks only) | Plan 1 (added 2026) | Plan 2 |
 | Purview compliance | Basic | E3 level | Advanced (E5) |
 | eDiscovery | Standard | Standard | Premium |
+
+List prices per user per month with Teams, in effect since 2026-07-01 and applied at renewal: Office 365 E1 $10, E3 $26, E5 $41; Microsoft 365 E3 $39, E5 $60, F1 $3, F3 $10; Business Basic $7, Standard $14, Premium $22. Versions without Teams cost less. Microsoft 365 E7 ("Frontier Suite") sits above E5. Confirm the price before quoting it.
+
+The same 2026 update added Intune Remote Help, Advanced Analytics and Plan 2 to Microsoft 365 E3; Security Copilot, Endpoint Privilege Management, Cloud PKI and Enterprise Application Management to E5; and 50 GB of mailbox to the Business plans (100 GB total).
+
+Source: https://www.microsoft.com/en-us/licensing/news/2026-m365-packaging-pricing-updates (fetched 2026-12-25)
 
 ### License Management
 
@@ -115,6 +122,8 @@ $policy = @{
 New-MgIdentityConditionalAccessPolicy -BodyParameter $policy
 ```
 
+**Break-glass accounts:** a Conditional Access exclusion does not exempt them from Microsoft's own mandatory MFA for the Azure, Entra, Intune and Microsoft 365 admin portals. Give them a FIDO2 passkey or certificate, never a password alone.
+
 **Essential policies:**
 1. Require MFA for all administrators
 2. Require MFA for all users (or risk-based with P2)
@@ -138,7 +147,8 @@ New-DlpComplianceRule -Name "Credit Card Rule" -Policy "PCI-DSS Protection" `
     -ContentContainsSensitiveInformation @(@{Name="Credit Card Number"; minCount=1}) `
     -BlockAccess $true -NotifyUser "SiteAdmin"
 
-# Create eDiscovery case
+# Create eDiscovery case (needs a search session and module 3.9.0+)
+Connect-IPPSSession -UserPrincipalName admin@contoso.com -EnableSearchOnlySession
 New-ComplianceCase -Name "Litigation-2026-001" -CaseType AdvancedEdiscovery
 ```
 
@@ -169,7 +179,7 @@ Get-MgServiceAnnouncementIssue -Filter "status ne 'resolved'" | Select Title, Se
 Cite and fetch only these domains for Microsoft 365; anything else needs owner vetting.
 - Vendor: Microsoft
 - Domains: `learn.microsoft.com`, `support.microsoft.com`, `www.microsoft.com`, `status.cloud.microsoft`
-- Key pages: https://learn.microsoft.com/en-us/purview/customer-key-overview, https://learn.microsoft.com/en-us/purview/exchange-online-uses-tls-to-secure-email-connections, https://learn.microsoft.com/en-us/exchange/security-and-compliance/how-dane-secures-email
+- Key pages: https://learn.microsoft.com/en-us/entra/identity/authentication/concept-mandatory-multifactor-authentication, https://learn.microsoft.com/en-us/powershell/exchange/exchange-online-powershell-v2, https://learn.microsoft.com/en-us/purview/customer-key-overview, https://learn.microsoft.com/en-us/purview/exchange-online-uses-tls-to-secure-email-connections, https://learn.microsoft.com/en-us/exchange/security-and-compliance/how-dane-secures-email
 
 ## Post-Quantum Cryptography (PQC)
 

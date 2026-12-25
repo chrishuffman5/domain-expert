@@ -29,8 +29,8 @@ A Microsoft 365 tenant is a dedicated, isolated Entra ID instance that underpins
 
 ### Exchange Online Service
 
-- **Mailbox sizes:** 50 GB (E1/Business Basic), 100 GB (E3/E5), unlimited auto-expanding archive (E3/E5)
-- **Protocols:** MAPI over HTTPS (primary), EWS (legacy), IMAP/POP3 (disableable), SMTP relay
+- **Mailbox sizes:** 50 GB (Office 365 E1), 100 GB (Business plans, E3, E5); archive auto-expands to 1.5 TB (Business Premium, E3, E5)
+- **Protocols:** MAPI over HTTPS (primary), IMAP/POP3 (disableable), SMTP relay. EWS is being switched off (fully disabled April 2027), and basic auth for SMTP AUTH is disabled by default from late January 2027
 - **Mailbox types:** User, Shared (no license for basic use), Resource (Room/Equipment), Discovery
 - **Microsoft 365 Groups:** Modern collaboration unit with shared mailbox, calendar, SharePoint site, Teams team
 
@@ -58,7 +58,7 @@ A Microsoft 365 tenant is a dedicated, isolated Entra ID instance that underpins
 | eDiscovery Premium | No | Yes |
 | Insider Risk Management | No | Yes |
 | Communication Compliance | No | Yes |
-| Audit (Premium, 1-year retention) | No | Yes |
+| Audit (Premium, 1-year retention for Exchange, SharePoint, OneDrive, Entra ID) | No | Yes |
 
 ### M365 Security (Defender for Office 365)
 
@@ -105,7 +105,7 @@ A Google Workspace account (tenant) is identified by a primary domain and maps 1
 
 Enterprise Gmail features beyond consumer:
 - **Hosted S/MIME:** Admin uploads certificates; auto-encrypt between S/MIME parties
-- **Client-side encryption (CSE):** Customer-held keys via external KMS. Enterprise Plus only.
+- **Client-side encryption (CSE):** Customer-held keys via external KMS. Enterprise Plus, Frontline Plus, Education Standard and Education Plus
 - **Advanced Phishing and Malware Protection:** Pre-delivery scanning, intra-domain auth checks
 - **Confidential Mode:** Sender-set expiration, disable forwarding/downloading (not true E2EE)
 - **GWSMO:** Syncs Gmail/Calendar/Contacts to Outlook desktop
@@ -118,21 +118,21 @@ Information governance and eDiscovery. Included with Business Plus and Enterpris
 |---|---|
 | Retention rules | Set by OU, service, or search query. Duration: 1-36,500 days |
 | Legal holds | Preserve data indefinitely regardless of retention rules |
-| Search | Query by user, OU, date, keyword across Gmail, Drive, Chat, Groups, Voice |
+| Search | Query by user, OU, date, keyword across Gmail, Calendar, Drive, Chat, Groups, Voice, Gemini app |
 | Export | MBOX (mail), PST, or native format |
 | Audit trail | All Vault actions logged for chain-of-custody |
 
-**Services covered:** Gmail (including deleted/spam), Google Drive, Chat, Groups, Voice, Meet recordings.
+**Services covered:** Gmail (including deleted/spam), Calendar, Google Drive (including Meet recordings), Chat, Groups, Voice, Gemini app.
 
 ### Google Workspace Licensing
 
-| Plan | Storage/User | Vault | Advanced DLP | Context-Aware Access | Data Regions |
+| Plan | Pooled storage/user | Vault | Advanced DLP | Context-Aware Access | Data Regions |
 |---|---|---|---|---|---|
 | Business Starter | 30 GB | No | No | No | No |
-| Business Standard | 2 TB | Add-on | No | No | No |
-| Business Plus | 5 TB | Yes | No | No | No |
-| Enterprise Standard | 5 TB | Yes | Yes | Yes | Yes |
-| Enterprise Plus | 5 TB | Yes | Yes | Yes | Yes |
+| Business Standard | 2 TB | No | No | No | At rest, one policy |
+| Business Plus | 5 TB | Yes | No | No | At rest, one policy |
+| Enterprise Standard | 5 TB | Yes | Yes | Yes | At rest, one policy |
+| Enterprise Plus | 5 TB | Yes | Yes | Yes | At rest and processing, per OU or group |
 
 ### Identity Integration
 
@@ -182,10 +182,10 @@ gam csv users.csv gam update user ~email suspended off
 |---|---|---|
 | Exchange on-prem --> M365 | Hybrid migration (HCW + MRS) | Mail, calendar, contacts |
 | Google Workspace --> M365 | Native M365 migration endpoint | Mail, calendar, contacts |
-| M365 --> Google Workspace | GWMME + GCDS | Mail, calendar, contacts |
+| M365 --> Google Workspace | Google data import or advanced data import + GCDS | Mail, calendar, contacts |
 | M365 --> M365 (T2T) | Cross-tenant mailbox migration + third-party | Full mailbox |
 | IMAP source --> M365 | IMAP migration batch | Email only |
-| IMAP source --> Google | GWMME or Google Workspace Migrate | Email only |
+| IMAP source --> Google | Google data import or GWMME | Email only |
 
 ### Cloud-to-Cloud Coexistence
 
@@ -199,10 +199,10 @@ During migration between M365 and Google Workspace:
 
 **M365 Multi-Geo:** Store data in multiple geographies within a single tenant. Set `PreferredDataLocation` per user. Exchange mailbox auto-migrates when PDL changes.
 
-**Google Workspace Data Regions:** Pin covered data to US or EU at the OU level. Business or Enterprise plan required.
+**Google Workspace Data Regions:** Pin covered data to US or EU. One organization-wide at-rest policy from Business Standard up; per-OU policies and processing location need Enterprise Plus.
 
 ### Backup Strategy
 
-Neither Microsoft nor Google provides true backup. Native capabilities (recycle bins, Recoverable Items, Vault) protect against accidental deletion but not ransomware, admin error, or mass deletion.
+Neither platform includes true backup in its base plans. Microsoft sells Microsoft 365 Backup as a paid add-on for Exchange, SharePoint and OneDrive (not Teams). Native capabilities (recycle bins, Recoverable Items, Vault) protect against accidental deletion but not ransomware, admin error, or mass deletion.
 
 **Recommendation:** Deploy third-party backup (Veeam, Acronis, Druva, Commvault) for Exchange mailboxes, SharePoint/OneDrive, Teams, and Google Workspace data. Store backup data outside the primary cloud tenant.

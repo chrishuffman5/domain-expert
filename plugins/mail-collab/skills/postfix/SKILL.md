@@ -1,12 +1,12 @@
 ---
 name: postfix
-description: "Expert skill for Postfix MTA versions 3.9 and 3.10. Covers main.cf/master.cf configuration, TLS (STARTTLS, DANE, MTA-STS), SASL authentication, virtual domains, milter integration (OpenDKIM, OpenDMARC, Rspamd), postscreen, queue management, access controls, rate limiting, and Dovecot integration. WHEN: \"Postfix\", \"postfix\", \"main.cf\", \"master.cf\", \"postconf\", \"postqueue\", \"postsuper\", \"smtpd\", \"SMTP relay\", \"milter\", \"OpenDKIM\", \"OpenDMARC\", \"postscreen\", \"Dovecot\", \"SASL\", \"virtual mailbox\", \"transport map\", \"mail queue\", \"Rspamd\", \"SpamAssassin\", \"ClamAV milter\", \"DANE\", \"smtp_tls\", \"smtpd_tls\". Do NOT use for general Linux OS administration (systemd, package management, kernel/firewall tuning) unrelated to mail — that's the `rhel`/`ubuntu`/`debian` skill in the `os` plugin."
+description: "Expert skill for Postfix MTA 3.8 through 3.11. Covers main.cf/master.cf configuration, TLS (STARTTLS, DANE, MTA-STS), SASL authentication, virtual domains, milter integration (OpenDKIM, OpenDMARC, Rspamd), postscreen, queue management, access controls, rate limiting, and Dovecot integration. WHEN: \"Postfix\", \"postfix\", \"main.cf\", \"master.cf\", \"postconf\", \"postqueue\", \"postsuper\", \"smtpd\", \"SMTP relay\", \"milter\", \"OpenDKIM\", \"OpenDMARC\", \"postscreen\", \"Dovecot\", \"SASL\", \"virtual mailbox\", \"transport map\", \"mail queue\", \"Rspamd\", \"SpamAssassin\", \"ClamAV milter\", \"DANE\", \"smtp_tls\", \"smtpd_tls\". Do NOT use for general Linux OS administration (systemd, package management, kernel/firewall tuning) unrelated to mail — that's the `rhel`/`ubuntu`/`debian` skill in the `os` plugin."
 license: MIT
 ---
 
 # Postfix MTA
 
-This skill covers Postfix MTA versions 3.9 and 3.10. Postfix is a modular, privilege-separated mail transfer agent for Unix/Linux systems. It handles SMTP receiving, message routing, queue management, and delivery. Read the reference files below for configuration, TLS, authentication, anti-spam integration, virtual domains, and operational detail.
+This skill covers the supported Postfix releases, 3.8 through 3.11 (3.11 is the current stable series; 3.7 and earlier are out of support). Postfix is a modular, privilege-separated mail transfer agent for Unix/Linux systems. It handles SMTP receiving, message routing, queue management, and delivery. Read the reference files below for configuration, TLS, authentication, anti-spam integration, virtual domains, and operational detail.
 
 ## How to Approach Tasks
 
@@ -16,7 +16,7 @@ This skill covers Postfix MTA versions 3.9 and 3.10. Postfix is a modular, privi
    - **Troubleshooting** -- Load `references/diagnostics.md` for queue issues, TLS errors, relay problems, milter failures, delivery failures
    - **Email security (SPF/DKIM/DMARC)** -- Use the `email-security` skill (`security` plugin) for authentication standards
 
-2. **Identify version** -- Check `postconf mail_version`. Key differences: 3.9 added MongoDB lookup tables; 3.10 added TLSRPT support and security improvements.
+2. **Identify version** -- Check `postconf mail_version`. Check the patch level too: most distros ship an older series, and the 2026 patch releases fixed policy-bypass, denial-of-service and memory-corruption bugs in every series. See Version Differences below.
 
 3. **Load context** -- Read the relevant reference file before answering.
 
@@ -56,6 +56,8 @@ Outbound: pickup/sendmail --> cleanup --> incoming queue --> qmgr --> smtp
 ### Configuration Files
 
 **`main.cf`** -- Primary configuration. Key identity parameters:
+
+Never put a `#` comment after a value: Postfix reads it as part of the value. Comments go on their own line.
 
 ```ini
 myhostname = mail.example.com
@@ -136,7 +138,8 @@ smtpd_sasl_type = dovecot
 smtpd_sasl_path = private/auth
 smtpd_sasl_auth_enable = yes
 smtpd_sasl_security_options = noanonymous
-smtpd_tls_auth_only = yes    # require TLS before AUTH
+# require TLS before AUTH
+smtpd_tls_auth_only = yes
 ```
 
 ### Relay Configuration
@@ -184,14 +187,14 @@ non_smtpd_milters = inet:127.0.0.1:8891
 Cite and fetch only these domains for Postfix; anything else needs owner vetting. TLS is inherited from OpenSSL (runtime vendor).
 - Vendor: Postfix project (Wietse Venema); runtime: OpenSSL
 - Domains: `www.postfix.org`, `openssl-library.org`
-- Key pages: https://www.postfix.org/TLS_README.html, https://www.postfix.org/postconf.5.html, https://openssl-library.org/news/openssl-3.5-notes
+- Key pages: https://www.postfix.org/announcements.html, https://www.postfix.org/TLS_README.html, https://www.postfix.org/postconf.5.html, https://www.postfix.org/DEPRECATION_README.html, https://www.postfix.org/NON_BERKELEYDB_README.html, https://openssl-library.org/news/openssl-3.5-notes
 
 ## Post-Quantum Cryptography (PQC)
 
-As of 2026-12, Postfix negotiates hybrid `X25519MLKEM768` on STARTTLS (TLS 1.3) when linked against OpenSSL 3.5+ (Debian 13, Ubuntu 26.04, RHEL 10.1+; RHEL 9.7 via `DEFAULT:PQ`) and the peer MTA supports it. Postfix itself has no PQC feature; PQC certificates and PQ DKIM are not deployable.
+As of 2026-12, hybrid `X25519MLKEM768` on STARTTLS (TLS 1.3) needs OpenSSL 3.5+ **and** the right Postfix group setting. Postfix 3.11 enables the hybrid by default. Postfix 3.10 and earlier have a classical-only default, so an unmodified 3.10 stays classical even on OpenSSL 3.5 (Ubuntu 26.04 ships Postfix 3.10.6 with OpenSSL 3.5.5). PQC certificates and PQ DKIM are not deployable.
 
-- Always check the linked OpenSSL first (`ldd $(postconf -h daemon_directory)/smtpd | grep ssl`, `openssl version`); on OpenSSL 3.0.x the fix is an OS upgrade or rebuild, not main.cf.
-- Never pin a classical-only list in Postfix's (EC)DHE group parameters (`tls_eecdh_auto_curves` [UNVERIFIED name/defaults]); it can strip the hybrid group OpenSSL would offer. Put `X25519MLKEM768` first and keep classical fallbacks.
+- Always check both: `postconf mail_version tls_eecdh_auto_curves` and the linked OpenSSL (`ldd $(postconf -h daemon_directory)/smtpd | grep ssl`). On OpenSSL 3.0.x the fix is an OS upgrade or rebuild, not main.cf.
+- On 3.11, leave `tls_eecdh_auto_curves` unset. On 3.8.8+, 3.9.2+ and 3.10, set `tls_eecdh_auto_curves` and `tls_ffdhe_auto_groups` both to empty so OpenSSL 3.5 chooses the groups. Never pin a classical-only list.
 - Always keep TLS 1.3 allowed and DANE/MTA-STS enforcing: port 25 is the harvest-now-decrypt-later surface. Keep DKIM RSA-2048+.
 - Verify: `openssl s_client -starttls smtp -connect mx.example.com:25 -groups X25519MLKEM768 -tls1_3 -brief`.
 
@@ -199,12 +202,23 @@ Read `references/encryption.md` for storage and transport encryption, PQ status,
 
 ## Version Differences
 
-| Feature | Postfix 3.9 | Postfix 3.10 |
-|---|---|---|
-| MongoDB lookup tables | New | Yes |
-| TLSRPT (RFC 8460) | No | New |
-| LMDB default (some distros) | Yes | Yes |
-| smtpd_forbid_unauth_pipelining | Available | Default enabled |
+| Feature | Postfix 3.9 | Postfix 3.10 | Postfix 3.11 |
+|---|---|---|---|
+| Latest patch level (2026-12) | 3.9.16 | 3.10.15 | 3.11.8 |
+| MongoDB lookup tables | New | Yes | Yes |
+| `smtpd_forbid_unauth_pipelining = yes`, `smtpd_forbid_bare_newline = normalize` (SMTP smuggling defense) | Default | Default | Default |
+| TLSRPT (RFC 8460), if built with libtlsrpt | No | New | Yes |
+| REQUIRETLS (RFC 8689) | No | No | New |
+| `milter_default_action` default | `tempfail` | `tempfail` | `shutdown` |
+| `smtp_tls_security_level` default | empty (no TLS) | empty (no TLS) | `may`, only with `compatibility_level` 3.11+ |
+| Hybrid ML-KEM offered by default (OpenSSL 3.5+) | No | No | Yes |
+| Berkeley DB (`hash:`, `btree:`) migration tooling | No | No | `postfix non-bdb` |
+
+- 3.8 is the oldest supported series (3.8.22). 3.5 to 3.7 received courtesy fixes in 2026 that omit the June 2026 and SMTP smuggling patches: upgrade, do not rely on them.
+- Read `postfix check` and `postconf` warnings after an upgrade: 3.9 and 3.11 deprecate many old names (`smtp_use_tls`, `smtpd_enforce_tls`, `virtual_maps`, `postscreen_whitelist_interfaces`). Replacements are in DEPRECATION_README.
+- Linux distros are dropping Berkeley DB. Use `lmdb:` (or `cdb:` for read-mostly tables) in every new configuration.
+
+Sources: https://www.postfix.org/announcements/postfix-3.11.0.html, https://www.postfix.org/announcements/postfix-3.11.6.html (fetched 2026-12-25); https://www.postfix.org/announcements/postfix-3.11.8.html (release title only, page not readable 2026-12-25); release notes and postconf(5) in the 3.10.6 and 3.11.7 source packages.
 
 ## Cross-References
 

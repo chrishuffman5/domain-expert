@@ -84,7 +84,7 @@ Set-MgUserLicense -UserId "user@contoso.com" -RemoveLicenses @("conflicting-sku-
 
 ### Group-Based Licensing Errors
 
-Navigate to: Entra ID > Groups > [group] > Licenses > Error tab
+Navigate to: Microsoft 365 admin center > Billing > Licenses > [product] > Errors & issues (the Entra admin center also shows them under Billing > Licenses > Overview)
 
 | Error | Meaning | Fix |
 |---|---|---|
@@ -116,6 +116,8 @@ Set-ADSyncScheduler -SyncCycleEnabled $true
 Start-ADSyncSyncCycle -PolicyType Delta
 ```
 
+**Whole sync stopped?** Check the Entra Connect version. Builds before 2.6.84.0, or without application-based authentication, stop synchronizing on 2027-04-07.
+
 ### Common Sync Errors
 
 | Error | Cause | Fix |
@@ -146,6 +148,15 @@ Set-ADSyncAADPasswordSyncConfiguration -SourceConnector "contoso.com" -TargetCon
 
 ---
 
+## PowerShell Connection Issues
+
+- `ExchangeOnlineManagement` 3.10.1 is current, and Microsoft asks admins to move to it for its authentication changes. Module 3.10.0+ needs PowerShell 7.6+ (Windows PowerShell 5.1 still works).
+- `Connect-ExchangeOnline` and `Connect-MgGraph` fail in the same PowerShell 7 session: update Microsoft Graph PowerShell to 2.41.0 or later.
+- eDiscovery cmdlets fail after `Connect-IPPSSession`: reconnect with `-EnableSearchOnlySession`.
+- Sources (fetched 2026-12-25): https://learn.microsoft.com/en-us/powershell/exchange/exchange-online-powershell-v2, https://techcommunity.microsoft.com/blog/exchange/action-required-upgrade-exchangeonlinemanagement-powershell-module-to-version-3-/4561418
+
+---
+
 ## Service Health Troubleshooting
 
 ### First Response Protocol
@@ -158,8 +169,8 @@ Set-ADSyncAADPasswordSyncConfiguration -SourceConnector "contoso.com" -TargetCon
 ### Exchange Online Issues
 
 ```powershell
-# Message trace (last 10 days)
-Get-MessageTrace -SenderAddress sender@contoso.com -RecipientAddress recipient@contoso.com `
+# Message trace: 90 days of history, 10 days per query, 1000 rows by default (5000 max)
+Get-MessageTraceV2 -SenderAddress sender@contoso.com -RecipientAddress recipient@contoso.com `
     -StartDate (Get-Date).AddDays(-2) -EndDate (Get-Date)
 
 # Check mail flow rules affecting delivery
@@ -199,7 +210,7 @@ Common troubleshooting areas:
 ```powershell
 # Search for mailbox access events
 Search-UnifiedAuditLog -StartDate (Get-Date).AddDays(-7) -EndDate (Get-Date) `
-    -RecordType ExchangeItem -Operations "MailItemsAccessed" `
+    -Operations "MailItemsAccessed" `
     -UserIds "user@contoso.com" -ResultSize 5000
 
 # Search for admin actions

@@ -15,7 +15,7 @@ On-premises is NOT appropriate when the primary motivation is "we've always done
 
 ### Server Role Model
 
-Exchange 2019 and Exchange Server SE use a two-role architecture:
+Exchange Server SE (and the unsupported Exchange 2019) uses a two-role architecture:
 
 - **Mailbox Server** -- The single consolidated role containing transport services, mailbox databases, client access proxy, and Exchange Admin Center
 - **Edge Transport Server** -- Optional DMZ role for perimeter SMTP filtering (antispam, attachment filtering, EdgeSync from internal AD)
@@ -54,8 +54,10 @@ DAG is the core high-availability mechanism:
 
 Released Q3 2025, Exchange SE replaces Exchange 2019:
 - Annual subscription licensing (replaces perpetual)
-- RTM functionally identical to Exchange 2019 CU15
-- TLS 1.2 and 1.3 only (legacy protocols disabled)
+- The only supported on-premises Exchange version: 2016 and 2019 support ended 2025-10-14, and paid ESU ended in October 2026
+- RTM functionally identical to Exchange 2019 CU15; CU1 (2026-12-10) is current, adds TLS 1.3 for SMTP and requires a new product key
+- CU2 setup will refuse to coexist with unsupported Exchange versions
+- TLS 1.0/1.1 disabled by default
 - Supports Windows Server 2019, 2022, 2025
 - In-place upgrade from Exchange 2019 CU14/CU15
 
@@ -64,6 +66,7 @@ Released Q3 2025, Exchange SE replaces Exchange 2019:
 The Hybrid Configuration Wizard (HCW) establishes coexistence between on-prem Exchange and Exchange Online:
 - TLS-encrypted Send/Receive connectors for cross-premises mail flow
 - OAuth for cross-premises features (eDiscovery, In-Place Archive)
+- Dedicated Exchange hybrid app for free/busy, MailTips and photos; Exchange SE calls Graph, because EWS in Exchange Online is fully disabled in April 2027
 - Organization relationships for free/busy calendar sharing
 - Migration endpoints for mailbox moves
 
@@ -143,8 +146,8 @@ Exchange hybrid natively supports this. For Postfix-to-cloud scenarios, transpor
 
 ### Patching and Updates
 
-- **Exchange Server:** Cumulative Updates (CUs) quarterly, Security Updates (SUs) monthly. Both require downtime per server (DAG rolling updates minimize impact).
-- **Postfix:** Package manager updates (`apt upgrade postfix`), followed by `postfix reload`. No downtime required for most config changes.
+- **Exchange Server:** Cumulative Updates (CUs) about twice a year, Security Updates (SUs) as needed, usually on Patch Tuesday. Both require downtime per server (DAG rolling updates minimize impact).
+- **Postfix:** 3.11 is the current stable series, and 3.8 to 3.11 are supported. Package manager updates (`apt upgrade postfix`), followed by `postfix reload`. No downtime required for most config changes.
 
 ### Monitoring
 

@@ -61,6 +61,8 @@ This skill covers Google Workspace administration across the full platform: Admi
 
 ### User Management via GAM
 
+Use GAM7 (7.52.03 was the newest release listed in November 2026) and its documented `shareddrive` keywords. Older guides use `teamdrive`.
+
 ```bash
 # List all users
 gam print users
@@ -77,8 +79,9 @@ gam csv users.csv gam update user ~email suspended off
 # Move user to different OU
 gam update user jdoe@example.com org "/Employees/Finance"
 
-# Set user as admin
-gam update user jdoe@example.com admin on
+# Grant an admin role across the account, then list assignments
+gam create admin jdoe@example.com "<role name>" customer
+gam show admins
 ```
 
 ### Gmail Configuration
@@ -97,7 +100,7 @@ Admin Console > Apps > Google Workspace > Vault (or vault.google.com)
 Retention rules:
 - Set by OU, service, or custom search query
 - Duration: 1 to 36,500 days
-- Covered: Gmail, Drive, Chat, Groups, Voice, Meet recordings
+- Covered: Gmail, Calendar, Drive (including Meet recordings and Sites), Chat, Groups, Voice, Gemini app
 
 Legal holds:
 - Create Matter > Add Hold
@@ -106,7 +109,7 @@ Legal holds:
 
 eDiscovery:
 - Create Matter > Search > Export
-- Search across Gmail, Drive, Chat, Groups, Voice
+- Search across Gmail, Calendar, Drive, Chat, Groups, Voice, Gemini app
 - Export: MBOX (Gmail), native files (Drive), JSON (Chat)
 ```
 
@@ -114,16 +117,16 @@ eDiscovery:
 
 ```bash
 # List all Shared Drives
-gam print teamdrives
+gam print shareddrives
 
 # Create Shared Drive
-gam create teamdrive name "Project Alpha"
+gam create shareddrive "Project Alpha"
 
 # Add member
-gam add drivefileacl teamdrive:TEAMDRIVE_ID user jdoe@example.com role contentManager
+gam add drivefileacl shareddriveid:SHAREDDRIVE_ID user jdoe@example.com role contentmanager
 
 # Audit Shared Drive permissions
-gam print drivefileacl teamdrive:TEAMDRIVE_ID
+gam print shareddriveacls
 ```
 
 ### DKIM Configuration
@@ -135,19 +138,25 @@ Admin Console > Apps > Google Workspace > Gmail > Authenticate email:
 4. Click "Start authentication"
 
 ```bash
-# Verify via GAM
-gam print domains dkim
+# Verify the published record
+dig +short TXT google._domainkey.example.com
 ```
 
 ## Licensing
 
-| Plan | Storage/User | Vault | Advanced DLP | Data Regions |
+Storage is pooled across the organization, not fixed per user.
+
+| Plan | Pooled storage/user | Vault | Advanced DLP | Data Regions |
 |---|---|---|---|---|
 | Business Starter | 30 GB | No | No | No |
-| Business Standard | 2 TB | Add-on | No | No |
-| Business Plus | 5 TB | Yes | No | No |
-| Enterprise Standard | 5 TB | Yes | Yes | Yes |
-| Enterprise Plus | 5 TB | Yes | Yes | Yes |
+| Business Standard | 2 TB | No | No | At rest, one organization-wide policy |
+| Business Plus | 5 TB | Yes | No | At rest, one organization-wide policy |
+| Enterprise Standard | 5 TB | Yes | Yes | At rest, one organization-wide policy |
+| Enterprise Plus | 5 TB | Yes | Yes | At rest and processing, per OU or group |
+
+- Gemini is included in every Business and Enterprise plan: Business Starter gets the Gemini app and Gmail; the higher plans add Docs, Sheets, Slides, Meet, Chat and Calendar.
+- List prices per user per month: Starter $7, Standard $14, Plus $22; Enterprise is by quote. Confirm the billing basis and current promotions before quoting.
+- Sources (fetched 2026-12-25): https://knowledge.workspace.google.com/admin/getting-started/editions/compare-business-editions, https://knowledge.workspace.google.com/admin/getting-started/editions/compare-enterprise-editions, https://workspace.google.com/pricing
 
 ## Security
 
@@ -155,6 +164,7 @@ gam print domains dkim
 
 Admin Console > Security > 2-step verification:
 - Enforce for all users with security keys or passkeys (phishing-resistant)
+- Google now enforces 2SV for all Workspace admin accounts, in a gradual rollout with about 60 to 90 days of notice. Admins who do not enroll lose mobile app access after 15 days and web access after 30. Admins who sign in through SSO also need 2SV on the Google account
 - Super admins: Enroll in Advanced Protection Program (APP)
 
 ### Context-Aware Access (Enterprise)
@@ -175,35 +185,38 @@ Admin Console > Security > Access and data control > Data protection:
 
 ### Google Workspace to M365
 
-- Use GWMME (Google Workspace Migration for Microsoft Exchange) or third-party (BitTitan, CloudM)
+- Use the Google Workspace migration built into Exchange Online (see the `exchange` skill) or a third-party tool (BitTitan, CloudM). Google's own tools, including GWMME, only move data into Google Workspace
 - Migrates: Email, calendar, contacts
 - Does NOT migrate: Chat history, Meet recordings, Google Sites
 
 ### M365 to Google Workspace
 
-- Use Google Workspace Migrate or GWMME
+- Use Google's data import service in the Admin console: data import for about 1 to 1,000 users, advanced data import for larger moves
+- GWMME still supports Exchange Online, on-premises Exchange, IMAP and PST sources
+- Do not plan on Google Workspace Migrate for Microsoft 365 sources: from the end of 2026 it no longer supports Exchange Online, SharePoint Online or OneDrive. It still covers on-premises Exchange 2010 to 2019, SharePoint 2010 to 2016, file shares and Box
+- Source: https://knowledge.workspace.google.com/admin/migrate/google-workspace-migration-product-matrix (page dated 2026-12-17, fetched 2026-12-25)
 - GCDS for directory sync from AD
 - Entra ID SCIM for cloud-to-cloud identity sync
 - Coexistence: Configure dual delivery / split routing during migration
 
 ### IMAP Migration
 
-- Admin Console > Account > Data Migration
+- Use data import in the Admin console (formerly the data migration service) or GWMME
 - Email-only; no calendar or contacts
 - Useful for generic IMAP sources (Zimbra, Dovecot, etc.)
 
 ## Official Vendor Sources
 Cite and fetch only these domains for Google Workspace; anything else needs owner vetting.
 - Vendor: Google
-- Domains: `support.google.com`, `knowledge.workspace.google.com`, `workspace.google.com`, `cloud.google.com`
-- Key pages: https://workspace.google.com/learn-more/security/security-whitepaper/page-4/, https://support.google.com/a/answer/14326936, https://cloud.google.com/blog/products/identity-security/pqc-in-plaintext-google-clouds-post-quantum-cryptography-roadmap
+- Domains: `support.google.com`, `knowledge.workspace.google.com`, `workspace.google.com`, `cloud.google.com`, `github.com/GAM-team` (GAM only)
+- Key pages: https://knowledge.workspace.google.com/admin/domains/set-up-mx-records-for-google-workspace, https://knowledge.workspace.google.com/admin/users/google-cloud-directory-sync-release-notes, https://workspace.google.com/learn-more/security/security-whitepaper/page-4/, https://support.google.com/a/answer/14326936, https://cloud.google.com/blog/products/identity-security/pqc-in-plaintext-google-clouds-post-quantum-cryptography-roadmap
 
 ## Post-Quantum Cryptography (PQC)
 
 As of 2026-12, Google states that its googleapis.com endpoints negotiate hybrid ML-KEM, which covers the Admin SDK, Gmail API and Drive API calls that GAM, GCDS and scripts make; admins have no PQC setting, and Gmail's MX-to-MX STARTTLS behaviour was not confirmed [UNVERIFIED].
 
-- Always run API clients on a PQ-capable runtime, or the client leg stays classical: Python/OpenSSL 3.5+ for GAM [UNVERIFIED for packaged GAM builds], Java tools such as GCDS need JDK 27+ or 25.0.5+ (JEP 527), Node only on a release that bundles OpenSSL 3.5 [UNVERIFIED which], Go 1.24+ with `go.mod` `go` >= 1.24.
-- Always test inbound mail yourself: `openssl s_client -starttls smtp -connect aspmx.l.google.com:25 -groups X25519MLKEM768`.
+- Always run API clients on a PQ-capable runtime, or the client leg stays classical: Python/OpenSSL 3.5+ for GAM [UNVERIFIED for packaged GAM builds], GCDS ships its own Java 8 runtime (Azul Zulu 1.8.0, per the 5.0.45 release notes), so treat it as classical and do not expect a host JDK upgrade to change it, Node only on a release that bundles OpenSSL 3.5 [UNVERIFIED which], Go 1.24+ with `go.mod` `go` >= 1.24.
+- Always test inbound mail yourself: `openssl s_client -starttls smtp -connect smtp.google.com:25 -groups X25519MLKEM768`.
 - Treat hosted S/MIME and client-side encryption (CSE) as classical key wrapping; the CSE admin page (2026-12-05) states no key algorithm and no PQC, so long-retention encrypted mail and Drive files are harvest-now-decrypt-later exposed.
 - Keep DKIM at RSA-2048; no PQ DKIM standard exists (see `email-security`).
 

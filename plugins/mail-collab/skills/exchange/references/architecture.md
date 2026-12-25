@@ -271,10 +271,27 @@ Set-DkimSigningConfig -Identity contoso.com -Enabled $true
 Get-DkimSigningConfig -Identity contoso.com | Select Domain, Status, Selector1CNAME
 ```
 
-DKIM requires two CNAME records in DNS:
+DKIM requires two CNAME records in DNS. Always copy the values from `Get-DkimSigningConfig -Identity contoso.com | Format-List Selector1CNAME, Selector2CNAME`, because two formats exist.
+
+Custom domains that enabled DKIM from May 2025 (the character before `-v1` is assigned by Microsoft):
+```
+selector1._domainkey.contoso.com --> selector1-contoso-com._domainkey.contoso.<char>-v1.dkim.mail.microsoft
+selector2._domainkey.contoso.com --> selector2-contoso-com._domainkey.contoso.<char>-v1.dkim.mail.microsoft
+```
+
+Domains set up earlier keep the old format:
 ```
 selector1._domainkey.contoso.com --> selector1-contoso-com._domainkey.contoso.onmicrosoft.com
 selector2._domainkey.contoso.com --> selector2-contoso-com._domainkey.contoso.onmicrosoft.com
+```
+
+### Direct Send
+
+Unauthenticated mail to your own tenant from your own domain (Direct Send) is a common spoofing path. After you move printers and apps to a connector, block it. The setting is off by default in existing tenants:
+
+```powershell
+Set-OrganizationConfig -RejectDirectSend $true
+Get-OrganizationConfig | Format-List RejectDirectSend
 ```
 
 For full SPF/DKIM/DMARC guidance, see the `email-security` skill (in the `security` plugin).
@@ -293,9 +310,13 @@ For full SPF/DKIM/DMARC guidance, see the `email-security` skill (in the `securi
 
 | Plan | Included In | Mailbox Size | Archive |
 |------|-------------|-------------|---------|
-| Exchange Online Plan 1 | M365 Business Basic/Standard | 50 GB | Add-on |
-| Exchange Online Plan 2 | M365 E3/E5 | 100 GB | Unlimited auto-expanding |
-| Exchange Online Kiosk | F1/F3 | 2 GB | No |
+| Business plans | M365 Business Basic/Standard | 100 GB (raised from 50 GB in 2026) | 50 GB |
+| Business Premium | M365 Business Premium | 100 GB | Auto-expanding to 1.5 TB |
+| Exchange Online Plan 1 | Standalone, Office 365 E1 | 50 GB | 50 GB |
+| Exchange Online Plan 2 | Standalone, Office 365 and Microsoft 365 E3/E5 | 100 GB | Auto-expanding to 1.5 TB |
+| Exchange Online Kiosk | Standalone, Office 365 F3 | 2 GB | No |
+
+Source: https://learn.microsoft.com/en-us/office365/servicedescriptions/exchange-online-service-description/exchange-online-limits (page dated 2026-11-11, fetched 2026-12-25)
 
 ### Microsoft 365 Groups vs. Distribution Groups
 

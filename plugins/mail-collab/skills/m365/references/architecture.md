@@ -26,7 +26,7 @@ Entra ID is the identity backbone for M365. Every authentication and authorizati
 | Service | Primary Endpoint |
 |---|---|
 | Microsoft Graph API | `https://graph.microsoft.com/v1.0/` (stable) / `/beta/` |
-| Exchange Online (EWS) | `https://outlook.office365.com/EWS/Exchange.asmx` |
+| Exchange Online (EWS, being retired) | `https://outlook.office365.com/EWS/Exchange.asmx`. Disabling began October 2026; fully disabled April 2027. Use Graph |
 | SharePoint Online | `https://<tenant>.sharepoint.com` |
 | Teams | `https://teams.microsoft.com` (client), Graph API (backend) |
 | M365 Admin Center | `https://admin.microsoft.com` |
@@ -95,6 +95,8 @@ Start-ADSyncSyncCycle -PolicyType Delta
 Start-ADSyncSyncCycle -PolicyType Initial
 ```
 
+**Version deadline:** upgrade Entra Connect Sync to 2.6.84.0 or later and switch it to application-based authentication by 2027-04-07, or synchronization stops. The latest release is 2.6.92.0 (2026-09-23). Source: https://learn.microsoft.com/en-us/entra/identity/hybrid/connect/reference-connect-version-history (fetched 2026-12-25)
+
 ### Entra Cloud Sync (Future Direction)
 
 Lightweight provisioning agents (multiple for HA) installed on-prem. Configuration managed entirely in cloud. Microsoft recommends for new deployments.
@@ -137,9 +139,9 @@ Get-MgRoleManagementDirectoryRoleEligibilitySchedule | Select PrincipalId, RoleD
 ### Exchange Online
 
 - Mailbox types: User (licensed), Shared (no license up to 50 GB), Resource (Room/Equipment)
-- Sizes: 50 GB (E1), 100 GB (E3+), unlimited archive (E3/E5)
-- Protocols: MAPI over HTTPS (primary), EWS (legacy), IMAP/POP3 (disableable)
-- Message trace: Up to 10-day detailed, 90-day summary
+- Sizes: 50 GB (Office 365 E1), 100 GB (Business plans, E3, E5); archive auto-expands to 1.5 TB (Business Premium, E3, E5)
+- Protocols: MAPI over HTTPS (primary), IMAP/POP3 (disableable), EWS (fully disabled April 2027)
+- Message trace: 90 days of history, at most 10 days per query
 - Connectors: Inbound/outbound for partner routing, smart host, third-party appliances
 
 ### SharePoint Online
@@ -151,8 +153,8 @@ Get-MgRoleManagementDirectoryRoleEligibilitySchedule | Select PrincipalId, RoleD
 
 ### Microsoft Teams
 
-- Data storage: Chat in Exchange Online, files in SharePoint/OneDrive, meetings in Azure Media Services
-- Channel types: Standard, Private (separate SharePoint site), Shared (cross-tenant)
+- Data storage: searchable message copies in Exchange Online mailboxes, files in SharePoint/OneDrive, meeting recordings in the organizer's OneDrive or, for channel meetings, the channel's SharePoint library
+- Channel types: Standard, Private (separate SharePoint site), Shared (cross-tenant, separate SharePoint site)
 - Direct Routing: Bring your own telephony (SBC to PSTN)
 - Calling Plans: Microsoft-provided PSTN by country
 
@@ -160,7 +162,7 @@ Get-MgRoleManagementDirectoryRoleEligibilitySchedule | Select PrincipalId, RoleD
 
 - Quota: 1 TB per user (expandable to 5 TB+)
 - Known Folder Move (KFM): Policy-redirect Desktop/Documents/Pictures to OneDrive
-- Retention after deletion: 30 days default (configurable to 180 days)
+- Retention after deletion: 30 days default (configurable from 30 to 3650 days)
 
 ---
 
@@ -219,7 +221,7 @@ Set-MgUser -UserId "user@contoso.com" -PreferredDataLocation "EUR"
 - DLP policies
 - Retention policies and labels
 - Records management
-- eDiscovery (Standard and Premium)
+- eDiscovery (one unified experience; classic Content Search, Standard and Premium were retired 2025-08-31, and premium features still need E5 or an add-on)
 - Audit log search
 - Communication Compliance
 - Insider Risk Management

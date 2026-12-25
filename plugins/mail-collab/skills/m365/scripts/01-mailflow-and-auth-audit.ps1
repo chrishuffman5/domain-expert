@@ -1,4 +1,4 @@
-# Purpose:        Exchange Online mail-flow and auth posture audit - connectors, transport rules, and SPF/DKIM/DMARC health
+# Purpose:        Exchange Online mail-flow and auth posture audit - connectors, transport rules, DKIM signing, Direct Send and SMTP AUTH
 # Applies to:     Microsoft 365 / Exchange Online (Exchange Online PowerShell V3; read-only cmdlets)
 # Read-only:      yes (only Get-* cmdlets)
 # Inputs:         none (Connect-ExchangeOnline interactive)
@@ -8,6 +8,9 @@
 #                 risks - review each. DKIM not enabled per accepted domain = weaker deliverability and DMARC
 #                 alignment. This is the standing-config review; message trace (not shown - it's per-incident) is the
 #                 live-flow tool.
+#                 RejectDirectSend = False lets unauthenticated senders spoof your own domains into the tenant.
+#                 SmtpClientAuthenticationDisabled = False still allows SMTP AUTH; its basic auth is disabled by
+#                 default from late January 2027, so find the senders that depend on it.
 # Next step:      Disable unrecognized connectors/rules; enable DKIM on domains lacking it; verify DMARC record externally
 
 Set-StrictMode -Version Latest
@@ -25,6 +28,10 @@ Get-TransportRule | Where-Object {
 
 Write-Host "== DKIM signing per domain"
 Get-DkimSigningConfig | Select-Object Domain, Enabled, Status | Format-Table -AutoSize
+
+Write-Host "== Direct Send and SMTP AUTH (tenant level)"
+Get-OrganizationConfig | Select-Object RejectDirectSend | Format-List
+Get-TransportConfig | Select-Object SmtpClientAuthenticationDisabled | Format-List
 
 Write-Host "== Accepted domains (verify DMARC in external DNS for each)"
 Get-AcceptedDomain | Select-Object DomainName, DomainType, Default | Format-Table -AutoSize

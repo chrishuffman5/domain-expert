@@ -11,16 +11,21 @@ Modern certificate configuration (Postfix 3.4+):
 smtpd_tls_chain_files =
     /etc/postfix/rsa.pem,
     /etc/postfix/ecdsa.pem
-smtpd_tls_security_level = may          # opportunistic
+# "may" is opportunistic
+smtpd_tls_security_level = may
 smtpd_tls_loglevel = 1
-smtpd_tls_session_cache_database = btree:${data_directory}/smtpd_scache
-smtpd_tls_protocols = !SSLv2, !SSLv3, !TLSv1, !TLSv1.1
+smtpd_tls_protocols = >=TLSv1.2
 smtpd_tls_ciphers = medium
 smtpd_tls_exclude_ciphers = aNULL, eNULL, EXPORT, RC4, DES, 3DES, MD5
-smtpd_tls_mandatory_protocols = !SSLv2, !SSLv3, !TLSv1, !TLSv1.1
+smtpd_tls_mandatory_protocols = >=TLSv1.2
 smtpd_tls_mandatory_ciphers = high
-smtpd_tls_auth_only = yes               # require TLS before SASL AUTH
+# require TLS before SASL AUTH
+smtpd_tls_auth_only = yes
 ```
+
+The `>=TLSv1.2` form needs Postfix 3.6+ and is the documented preference; the older `!SSLv2, !SSLv3, !TLSv1, !TLSv1.1` exclusion list still works. The default lower bound is only TLS 1.0, so set it explicitly.
+
+**Comments:** in `main.cf` a `#` starts a comment only at the beginning of a line. After a value it becomes part of the value and breaks the setting.
 
 **PEM file order for `smtpd_tls_chain_files`:** Private key, then leaf cert, then intermediates (bottom-up).
 
@@ -34,10 +39,11 @@ smtpd_tls_CAfile = /etc/ssl/certs/ca-bundle.crt
 ### Client-Side TLS (Outbound)
 
 ```ini
-smtp_tls_security_level = may            # opportunistic
+# "may" is opportunistic; before 3.11 the default is empty (no TLS), so set it
+smtp_tls_security_level = may
 smtp_tls_loglevel = 1
-smtp_tls_session_cache_database = btree:${data_directory}/smtp_scache
-smtp_tls_protocols = !SSLv2, !SSLv3, !TLSv1, !TLSv1.1
+smtp_tls_session_cache_database = lmdb:${data_directory}/smtp_scache
+smtp_tls_protocols = >=TLSv1.2
 smtp_tls_ciphers = medium
 smtp_tls_CAfile = /etc/ssl/certs/ca-certificates.crt
 ```
@@ -49,7 +55,7 @@ smtp_tls_CAfile = /etc/ssl/certs/ca-certificates.crt
 | `none` | TLS disabled |
 | `may` | Opportunistic; try TLS, fall back to plaintext |
 | `encrypt` | Mandatory encryption; reject if TLS unavailable |
-| `dane` | DNSSEC + TLSA records required (client only) |
+| `dane` | Verify by TLSA when secure records exist; otherwise falls back to `encrypt` or `may` (client only) |
 | `dane-only` | Like dane but never deliver without valid TLSA |
 | `verify` | Verify certificate chain against trust anchors |
 | `secure` | Verify + hostname check |
@@ -65,7 +71,7 @@ smtp_tls_security_level = dane
 smtp_host_lookup = dns
 ```
 
-Verify TLSA: `posttls-finger -l secure -T 25 mail.example.com`
+Verify TLSA: `posttls-finger -c -l dane example.com` (the argument is the mail domain; `-T` is a timeout, not a port)
 
 **TLSA key rollover:**
 1. Publish new TLSA record alongside existing
@@ -75,20 +81,27 @@ Verify TLSA: `posttls-finger -l secure -T 25 mail.example.com`
 
 ### MTA-STS
 
-Postfix does not natively support MTA-STS. Use external resolver:
+Postfix does not natively support MTA-STS. Use an external policy plugin, and enable TLSRPT support in that plugin: Postfix 3.10.5+ and 3.11 then match MX hosts against the STS policy (`smtp_tls_enforce_sts_mx_patterns`, default `yes`).
 
 ```ini
 # With postfix-tlspol
 smtp_tls_policy_maps = socketmap:inet:127.0.0.1:8642:postfix
 ```
 
-### TLSRPT (Postfix 3.10)
+### TLSRPT (Postfix 3.10+)
 
-RFC 8460 support for TLS connection reporting:
+Two separate things share this name:
+
+- **Receive reports about your own domain:** publish the DNS record below. This works with any Postfix version.
+- **Send reports to other domains:** Postfix 3.10+ with `smtp_tlsrpt_enable = yes`, a build linked to `libtlsrpt`, and a local TLSRPT collector (see TLSRPT_README). The default is `no`. Ubuntu 26.04 builds Postfix without TLSRPT.
 
 ```dns
 _smtp._tls.example.com. IN TXT "v=TLSRPTv1; rua=mailto:tlsrpt@example.com"
 ```
+
+### REQUIRETLS (Postfix 3.11)
+
+RFC 8689: the sender asks that every hop use verified TLS (DANE, MTA-STS or equivalent). Most domains and content filters do not support it yet, so relax enforcement per destination with `smtp_requiretls_policy` and read REQUIRETLS_README before relying on it.
 
 ### Submission Port (587)
 
@@ -128,7 +141,8 @@ smtpd_sasl_path = private/auth
 smtpd_sasl_auth_enable = yes
 smtpd_sasl_security_options = noanonymous
 smtpd_sasl_tls_security_options = noanonymous
-broken_sasl_auth_clients = yes    # for old Outlook/Exchange clients
+# only for very old Outlook/Exchange clients
+broken_sasl_auth_clients = yes
 ```
 
 ### SASL for Outbound Relay
@@ -147,7 +161,7 @@ relayhost = [smtp.provider.com]:587
 ```
 
 ```bash
-postmap /etc/postfix/sasl_passwd
+postmap lmdb:/etc/postfix/sasl_passwd
 chmod 600 /etc/postfix/sasl_passwd /etc/postfix/sasl_passwd.lmdb
 ```
 
@@ -217,8 +231,10 @@ smtpd_milters = inet:127.0.0.1:8891, inet:127.0.0.1:8893
 
 DNS record:
 ```
-_dmarc.example.com. IN TXT "v=DMARC1; p=quarantine; rua=mailto:dmarc@example.com; pct=100"
+_dmarc.example.com. IN TXT "v=DMARC1; p=quarantine; rua=mailto:dmarc@example.com"
 ```
+
+RFC 9989 (May 2026) replaced RFC 7489 and removed the `pct` tag; use `t=y` for test mode. Check that your OpenDMARC or Rspamd version handles the new tags before relying on them.
 
 ### Rspamd (Modern All-in-One)
 
@@ -235,13 +251,16 @@ milter_default_action = accept
 ```ini
 milter_default_action = accept
 milter_protocol = 6
+# 8891 = OpenDKIM, 8893 = OpenDMARC, 11332 = Rspamd
 smtpd_milters =
-    inet:127.0.0.1:8891,    # OpenDKIM
-    inet:127.0.0.1:8893,    # OpenDMARC
-    inet:127.0.0.1:11332    # Rspamd
-non_smtpd_milters =
-    inet:127.0.0.1:8891     # DKIM signing for local submissions
+    inet:127.0.0.1:8891,
+    inet:127.0.0.1:8893,
+    inet:127.0.0.1:11332
+# DKIM signing for local submissions
+non_smtpd_milters = inet:127.0.0.1:8891
 ```
+
+`accept` lets mail through unfiltered and unsigned when a milter is down. Without the setting, Postfix 3.10 and earlier use `tempfail`; 3.11 uses `shutdown` (421 and disconnect).
 
 ### Amavis + ClamAV + SpamAssassin
 
@@ -288,8 +307,10 @@ local_destination_concurrency_limit = 2
 ### Message Limits
 
 ```ini
-message_size_limit = 52428800              # 50 MB
-mailbox_size_limit = 1073741824            # 1 GB
+# 50 MB
+message_size_limit = 52428800
+# 1 GB; must not be smaller than message_size_limit
+mailbox_size_limit = 1073741824
 smtpd_recipient_limit = 1000
 ```
 
@@ -344,7 +365,9 @@ smtpd_tls_chain_files = /etc/letsencrypt/live/mail.example.com/privkey.pem, /etc
 ## Security Hardening Checklist
 
 - [ ] `smtpd_relay_restrictions` includes `reject_unauth_destination` (prevents open relay)
-- [ ] TLS 1.2+ only (`smtpd_tls_protocols = !SSLv2, !SSLv3, !TLSv1, !TLSv1.1`)
+- [ ] Supported series (3.8 to 3.11) at its latest patch level
+- [ ] `smtpd_forbid_bare_newline = normalize` (default from 3.9; set it on 3.8.5+)
+- [ ] TLS 1.2+ only (`smtpd_tls_protocols = >=TLSv1.2`)
 - [ ] `smtpd_tls_auth_only = yes` (SASL only over TLS)
 - [ ] DKIM signing enabled (OpenDKIM or Rspamd)
 - [ ] SPF published and validated (`check_policy_service` or Rspamd)

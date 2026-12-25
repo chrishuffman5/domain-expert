@@ -6,10 +6,10 @@
 
 - [ ] Verify and add all custom domains
 - [ ] Configure SPF, DKIM, and DMARC DNS records for each mail domain
-- [ ] Set up at least two break-glass Global Admin accounts: cloud-only, long random passwords, no MFA (or hardware FIDO2 key), excluded from all CA policies
+- [ ] Set up at least two break-glass Global Admin accounts: cloud-only, passwordless with a FIDO2 passkey (or certificate), excluded from CA policies that block or restrict sign-in
 - [ ] Enable Microsoft Authenticator (or FIDO2) as authentication methods; disable SMS OTP as primary
 - [ ] Deploy Conditional Access policies (see below) or enable Security Defaults (if no P1)
-- [ ] Block legacy authentication (IMAP, POP3, SMTP AUTH) via CA policy
+- [ ] Block legacy authentication (IMAP, POP3, SMTP AUTH) via CA policy. Basic auth for SMTP AUTH is also disabled by default from late January 2027: move scanners and apps to OAuth or a connector now
 - [ ] Configure admin roles with least-privilege; use PIM for Global Admin (P2)
 
 ### Day 1 -- Email Security
@@ -87,11 +87,12 @@ New-MgIdentityConditionalAccessPolicy -BodyParameter $policy
 
 - Minimum two cloud-only Global Admin accounts
 - Not synced from on-prem AD
-- Long random passwords (20+ characters), stored securely offline
-- Excluded from ALL Conditional Access policies
+- Passwordless: FIDO2 passkey (recommended) or certificate-based authentication, using a different method from your everyday admins. Keep the keys in separate, secure locations
+- Not exempt from Microsoft's mandatory MFA. It is enforced for the Azure, Entra and Intune portals (since October 2024), the Microsoft 365 admin center (since February 2025), and Azure CLI, PowerShell and REST changes (rolling out since October 2025). A password-only account will be locked out when you need it
+- Excluded from Conditional Access policies that block or restrict sign-in, through a dedicated group
 - No phone number (prevents SIM swap attacks on recovery)
-- Hardware FIDO2 key or no MFA (emergency access)
-- Monitor sign-in activity with alerts
+- Monitor sign-in activity with alerts, and test the accounts regularly
+- Sources (fetched 2026-12-25): https://learn.microsoft.com/en-us/entra/identity/role-based-access-control/security-emergency-access, https://learn.microsoft.com/en-us/entra/identity/authentication/concept-mandatory-multifactor-authentication
 
 ### PIM Configuration (P2)
 
@@ -178,6 +179,9 @@ New-RetentionComplianceRule -Name "7-Year Rule" -Policy "7-Year Financial Record
 ### eDiscovery
 
 ```powershell
+# eDiscovery cmdlets need ExchangeOnlineManagement 3.9.0+ and a search session
+Connect-IPPSSession -UserPrincipalName admin@contoso.com -EnableSearchOnlySession
+
 # Standard eDiscovery
 New-ComplianceCase -Name "Investigation-2026-001"
 New-ComplianceSearch -Name "HR Search" -ExchangeLocation "user@contoso.com" `
@@ -196,26 +200,28 @@ Get-AdminAuditLogConfig | Select UnifiedAuditLogIngestionEnabled
 
 # Search audit log
 Search-UnifiedAuditLog -StartDate (Get-Date).AddDays(-7) -EndDate (Get-Date) `
-    -RecordType ExchangeItem -Operations "MailItemsAccessed" -ResultSize 5000
+    -Operations "MailItemsAccessed" -ResultSize 5000
 ```
 
 **Standard Audit (E1/E3):** 180-day retention
-**Premium Audit (E5):** 1-year default (extendable to 10 years), high-value events (MailItemsAccessed, Send)
+**Premium Audit (E5):** 1-year default for Exchange, SharePoint, OneDrive and Entra ID records; other records stay at 180 days unless a retention policy covers them. 10 years needs a per-user add-on
+
+`MailItemsAccessed` is part of Standard Audit and on by default for users with E3 or E5, so check for it without assuming E5.
 
 ---
 
 ## Backup Strategy
 
-Microsoft 365 is NOT a backup solution. Native capabilities protect against accidental deletion but not ransomware, admin error, or mass deletion.
+Microsoft 365 without the paid backup add-on is NOT a backup solution. The built-in capabilities protect against accidental deletion but not ransomware, admin error, or mass deletion.
 
 **Native capabilities:**
 - SharePoint/OneDrive: 93-day recycle bin
 - Exchange: Deleted items 14-30 days, Recoverable Items 14-30 days
 - Litigation Hold: Extends preservation indefinitely
 
-**Microsoft 365 Backup (native, GA):** Point-in-time restore for 30-day window. SharePoint, OneDrive, Exchange. Pay per GB/month.
+**Microsoft 365 Backup (paid add-on, GA):** SharePoint, OneDrive and Exchange. Default retention is 1 year (Exchange 3 months to 2 years; SharePoint and OneDrive 3 months to 10 years). Restore points every 10 minutes; for SharePoint and OneDrive they become weekly after two weeks. $0.15 per GB per month, restores free. Entra object backup is in preview. Source: https://learn.microsoft.com/en-us/microsoft-365/backup/backup-overview (fetched 2026-12-25)
 
-**Third-party backup (recommended):**
+**Third-party backup (for Teams, or for copies outside Microsoft):**
 - Veeam Backup for Microsoft 365
 - Acronis Cyber Protect Cloud
 - Druva inSync
