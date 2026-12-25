@@ -102,7 +102,7 @@ Cloud-Native Application Protection Platform (CNAPP) is the industry term for a 
 | Execution | Lambda abuse, EC2 user data injection, cloud function exploitation | Least privilege execution roles, code signing |
 | Persistence | Creating IAM users/keys, backdoor Lambda functions, modifying cloud functions | CloudTrail monitoring, IAM change alerting, CIEM |
 | Privilege Escalation | IAM policy attachment, role chaining, PassRole abuse, assume-role chains | CIEM net-effective permissions analysis, JIT access |
-| Defense Evasion | Disabling CloudTrail, deleting logs, creating shadow resources in other regions | Immutable logging, GuardDuty/Defender, CDR |
+| Defense Impairment | Disabling CloudTrail, deleting logs, creating shadow resources in other regions | Immutable logging, GuardDuty/Defender, CDR |
 | Credential Access | Stealing EC2 instance metadata (IMDS v1), secret manager scraping, lambda env vars | IMDSv2 enforcement, secrets in dedicated vaults |
 | Discovery | Describing cloud resources, enumerating IAM, listing buckets | Anomaly detection, API call rate monitoring |
 | Lateral Movement | Cross-account role assumption, service account pivoting | Least privilege cross-account, SCP guardrails |
