@@ -4,7 +4,7 @@
 
 ## Storage encryption
 
-- **Database files**: native per-file encryption (1.4+) via `ATTACH 'file.duckdb' AS db (ENCRYPTION_KEY '...')`, AES-256-GCM by default, covering the file, WAL and temp files (see the database plugin's `duckdb` skill). Pass the key from the orchestrator's secret store, never in pipeline SQL.
+- **Database files**: native per-file encryption (1.4+) via `ATTACH 'file.duckdb' AS db (ENCRYPTION_KEY '...')`, AES-256-GCM by default, covering the file and its WAL. Set `temp_file_encryption = true` to cover spill files as well (default `false`). **Creating or writing an encrypted file requires `LOAD httpfs`;** without it only `READ_ONLY` attaches work (run on 1.4.5, 1.5.6, 2.0.0 and 2.0.1). An offline worker therefore needs `httpfs` baked into its image. Pass the key from the orchestrator's secret store, never in pipeline SQL.
 - **Secrets (`CREATE SECRET`)**: temporary by default (in memory, instance lifetime). **Persistent secrets are stored in "unencrypted binary format"** in `~/.duckdb/stored_secrets` (change with `SET secret_directory`, not persisted), protected only by file mode `600`.
 - Prefer the `credential_chain` provider (S3, GCS, R2, Azure) so the pipeline uses the runtime's IAM role/managed identity instead of stored keys.
 - **Pipeline outputs** (`COPY ... TO` Parquet/CSV in object storage or local disk) are not encrypted by DuckDB: they take the bucket's server-side encryption or the host's disk encryption.
@@ -23,7 +23,7 @@
 ## Actions
 
 1. Never use `CREATE PERSISTENT SECRET` on shared pipeline hosts; use temporary secrets with `credential_chain`.
-2. Encrypt local `.duckdb` staging databases with `ENCRYPTION_KEY` fed from the secret store; delete staging files after the run.
+2. Load `httpfs`, then encrypt local `.duckdb` staging databases with `ENCRYPTION_KEY` fed from the secret store, and turn on `temp_file_encryption`; delete staging files after the run.
 3. Enforce encryption on target buckets (SSE-KMS) for `COPY` outputs.
 
 ## Verification gaps
