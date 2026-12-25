@@ -8,12 +8,12 @@ Migration paths from Gatsby to Astro and Next.js.
 
 ### Migrate Sooner
 
-- Depends on Gatsby Cloud features (shut down)
+- Still depends on Gatsby Cloud features (folded into Netlify)
 - Active security CVEs with no upstream fix
 - Build times over 30 minutes
 - CMS source plugin broken due to upstream API change
-- Node.js 20 required by host and builds are failing
-- Need ISR, SSR, or API routes
+- Native or community dependencies fail on Node 22/24
+- Need ISR-style revalidation or a server model Gatsby's DSG/SSR/Functions do not cover
 - Plugin count over 20 (high conflict probability)
 
 ### Lower Urgency (maintain for now)
@@ -58,7 +58,7 @@ See `patterns/migration-astro.md` for step-by-step instructions.
 
 ## Migrate to Next.js
 
-Preferred when the site needs SSR, ISR, API routes, authentication, or heavy React interactivity.
+Preferred when the site needs heavy server rendering, ISR, API routes, authentication, or heavy React interactivity.
 
 ### Conceptual Mapping
 
@@ -83,16 +83,17 @@ Preferred when the site needs SSR, ISR, API routes, authentication, or heavy Rea
 export async function generateStaticParams() {
   return getAllPosts().map(post => ({ slug: post.slug }));
 }
-export default function BlogPost({ params }: { params: { slug: string } }) {
-  const post = getPost(params.slug);
+export default async function BlogPost({ params }: { params: Promise<{ slug: string }> }) {
+  const { slug } = await params;   // params is a Promise in current Next.js
+  const post = getPost(slug);
   return <article>...</article>;
 }
 ```
 
 3. **Replace Head API:**
 ```tsx
-export async function generateMetadata({ params }) {
-  const post = getPost(params.slug);
+export async function generateMetadata({ params }: { params: Promise<{ slug: string }> }) {
+  const post = getPost((await params).slug);
   return { title: post.title, description: post.excerpt };
 }
 ```
@@ -108,7 +109,7 @@ export async function generateMetadata({ params }) {
 | Scenario | Recommendation |
 |---|---|
 | Content/docs site, minimal interactivity | Migrate to Astro |
-| Need SSR/ISR/API routes, authentication | Migrate to Next.js |
+| Need ISR, heavy server rendering, authentication | Migrate to Next.js |
 | Low-change freeze mode, under 6 months lifespan | Stay on Gatsby |
 | All plugins stable, no blocking issues | Stay on Gatsby (temporarily) |
-| New project in 2025+ | Never use Gatsby |
+| New project | Choose Astro or Next.js (this skill's recommendation) |

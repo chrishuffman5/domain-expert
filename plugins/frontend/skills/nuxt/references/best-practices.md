@@ -1,6 +1,6 @@
 # Nuxt Best Practices Reference
 
-> Covers data fetching patterns, server routes, deployment, and module development. Last updated: 2026-04.
+> Covers data fetching patterns, server routes, deployment, and module development. Checked 2026-12-25 (Nuxt 4.7.1).
 
 ---
 
@@ -30,10 +30,10 @@ const { data } = await useFetch('/api/products', {
 
 ```ts
 const { data, error } = await useFetch('/api/users')
-// error.value = { statusCode, statusMessage, data }
+// error.value: NuxtError with status, statusText, data (undefined when there is no error)
 
 // Server-side: throw typed errors
-throw createError({ statusCode: 404, statusMessage: 'Not found', data: { id } })
+throw createError({ status: 404, statusText: 'Not found', data: { id } })  // statusCode/statusMessage are deprecated
 ```
 
 ### SSR-Safe Shared State
@@ -116,7 +116,7 @@ export default defineEventHandler(async (event) => {
 | `getValidatedRouterParams(event, fn)` | Validate `:param` path segments |
 | `getValidatedQuery(event, fn)` | Validate `?query` string params |
 | `readValidatedBody(event, fn)` | Validate parsed request body |
-| `createError({ statusCode, statusMessage })` | Throw typed HTTP error |
+| `createError({ status, statusText })` | Throw typed HTTP error |
 
 ### Nitro Storage (Universal KV)
 
@@ -128,7 +128,7 @@ export default defineEventHandler(async () => {
 })
 ```
 
-Configure driver: `nitro: { storage: { cache: { driver: 'redis', url: process.env.REDIS_URL } } }`.
+Configure driver: `nitro: { storage: { cache: { driver: 'redis', url: '...' } } }` (needs `ioredis`). This config is fixed at build time; mount in a server plugin for per-environment URLs.
 
 ### Server Plugin
 
@@ -148,22 +148,22 @@ export default defineNitroPlugin(async (nitroApp) => {
 
 | Mode | When to use | Command |
 |---|---|---|
-| SSR | Auth, personalization, dynamic data | `nuxi build` |
-| Static (SSG) | Marketing, docs, infrequent updates | `nuxi generate` |
-| Hybrid | Mix of static + dynamic per route | `nuxi build` + routeRules |
+| SSR | Auth, personalization, dynamic data | `nuxt build` |
+| Static (SSG) | Marketing, docs, infrequent updates | `nuxt generate` |
+| Hybrid | Mix of static + dynamic per route | `nuxt build` + routeRules |
 | SPA | Client-only, no SEO | `ssr: false` |
 
 ### Node.js Production
 
 ```bash
-nuxi build
+nuxt build
 node .output/server/index.mjs
 ```
 
 ### Docker
 
 ```dockerfile
-FROM node:20-alpine
+FROM node:24-alpine   # Nuxt 4.7 needs ^22.22.3 || ^24.15.0 || >=26
 WORKDIR /app
 COPY .output .output
 ENV PORT=3000
@@ -172,17 +172,13 @@ CMD ["node", ".output/server/index.mjs"]
 
 ### Platform-Specific
 
-**Vercel/Netlify/Cloudflare:** Zero-config with auto-detected presets. For edge runtime, set preset explicitly:
-
-```ts
-nitro: { preset: 'vercel-edge' }
-// or 'netlify-edge', 'cloudflare-pages'
-```
+**Vercel/Netlify/Cloudflare:** presets are auto-detected. Set one only to change the target, for example `NITRO_PRESET=netlify-edge` or `cloudflare-module`.
 
 ### Environment Variables
 
 - Runtime: `NUXT_*` prefix overrides `runtimeConfig` keys at startup
-- Build-time: standard `process.env` in `nuxt.config.ts`
+- Build-time: `process.env` in `nuxt.config.ts` is baked into the output; do not put per-environment secrets there
+- Nuxt 4.7: a Standard Schema as a `runtimeConfig` value validates env vars at server start
 - Client-side: only `runtimeConfig.public` values are exposed
 
 ---
@@ -201,7 +197,7 @@ my-nuxt-module/
   package.json
 ```
 
-Use `nuxt-module-build`: `"build": "nuxt-module-build build"`.
+Use `@nuxt/module-builder` (`"build": "nuxt-module-build build"`). For server code that must run on Nuxt 4.6+ and 5, import from `nuxt/server`.
 
 ### Runtime Config Pattern
 
@@ -248,9 +244,9 @@ nuxt.hook('nitro:config', (nitroConfig) => {
 
 ```ts
 routeRules: {
-  '/api/public/**': { cache: { maxAge: 60 } },       // CDN cache
+  '/api/public/**': { cache: { maxAge: 60 } },       // Nitro server cache
   '/api/user/**': { cache: false },                    // never cache
-  '/blog/**': { isr: 3600 },                           // revalidate hourly
+  '/blog/**': { swr: 3600 },                           // revalidate hourly
 }
 ```
 
@@ -266,4 +262,4 @@ routeRules: {
 }
 ```
 
-Or use `nuxi generate` to pre-render the entire site.
+Or use `nuxt generate` to pre-render the entire site.

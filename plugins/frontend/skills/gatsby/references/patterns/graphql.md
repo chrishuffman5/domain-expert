@@ -103,7 +103,7 @@ exports.createPages = async ({ graphql, actions }) => {
 
 ## Custom sourceNodes (Replacing Broken Plugins)
 
-When a third-party source plugin is abandoned, replace it with manual sourcing:
+When a third-party source plugin is no longer updated, replace it with manual sourcing:
 
 ```js
 // gatsby-node.js
@@ -138,8 +138,8 @@ gatsby build --verbose           # verbose sourcing output
 ### Common Plugin Failure Causes
 
 1. Plugin `peerDependencies` incompatible with Gatsby 5.
-2. Deprecated Node.js APIs removed in Node 20.
-3. CMS vendor API changes not reflected in abandoned plugin.
+2. Native dependencies or APIs that do not work on the Node version in use.
+3. CMS vendor API changes not yet reflected in the plugin.
 
 ---
 

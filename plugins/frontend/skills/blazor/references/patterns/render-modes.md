@@ -22,7 +22,7 @@ Does the component need real-time server push (SignalR events, live data)?
   v
 Must the app work offline or be deployed to a CDN (no persistent server)?
   | YES --> Interactive WebAssembly
-  |           WARNING: initial download ~4-6 MB; consider lazy loading
+  |           WARNING: large initial download; consider lazy loading
   |
   NO
   v
@@ -76,6 +76,7 @@ Interactive Server
 
 ```razor
 @* In App.razor -- makes the entire app Interactive Server *@
+<HeadOutlet @rendermode="InteractiveServer" />
 <Routes @rendermode="InteractiveServer" />
 ```
 
@@ -119,10 +120,10 @@ Disable prerendering when:
 
 ## Inheritance Rules
 
-- Child components inherit parent's render mode unless overridden at usage site.
-- A child cannot upgrade itself to more interactive than its parent.
-- `@rendermode` in the component's own file only works for routable pages (`@page`).
-- Non-routable components receive their render mode from the parent's usage site.
+- Children inherit the parent's render mode.
+- A static parent can host interactive children. Set the mode at the usage site or with `@rendermode` in the component's file (pages or not), never both.
+- An interactive child cannot switch to a different interactive mode than its parent.
+- Parameters passed from a static parent to an interactive child must be JSON serializable; `RenderFragment` is not.
 
 ---
 

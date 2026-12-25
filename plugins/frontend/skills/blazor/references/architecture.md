@@ -1,6 +1,6 @@
 # Blazor Architecture Reference
 
-Deep reference for Blazor Web App architecture across .NET 8, 9, and 10. Covers render modes, Razor components, dependency injection, SignalR, WebAssembly, Hybrid, and enhanced navigation.
+Deep reference for Blazor Web App architecture for .NET 11 and 10 (8 and 9 are out of support; differences are labelled). Covers render modes, Razor components, dependency injection, SignalR, WebAssembly, Hybrid, and enhanced navigation.
 
 ---
 
@@ -47,13 +47,13 @@ Phase 1: renders as Interactive Server while WASM assets download in background.
 <MyChart @rendermode="new InteractiveServerRenderMode(prerender: false)" />
 ```
 
-The `@rendermode` at the component usage site overrides any page-level setting for that component.
+A component takes its mode from its own definition (`@rendermode X` in the `.razor` file) or from the usage site, never both: setting both throws. An interactive child cannot switch to a different interactive mode than its parent (no Server inside WebAssembly or the reverse). `RenderFragment` parameters such as `ChildContent` cannot cross from a static parent into an interactive component.
 
 ### Prerendering
 
 Enabled by default for Interactive Server and Interactive WebAssembly. Server generates static HTML immediately (fast FCP), then hydrates once the circuit/WASM is ready.
 
-State loss hazard: `OnInitializedAsync` runs twice -- once during prerender (no circuit), once after hydration. Use `PersistentComponentState` to carry prerender data into the interactive phase. Disable selectively with `new InteractiveServerRenderMode(prerender: false)` when prerender causes side effects.
+State loss hazard: `OnInitializedAsync` runs twice -- once during prerender (no circuit), once after hydration. Use `[PersistentState]` (.NET 10+) or `PersistentComponentState` to carry prerender data into the interactive phase. Disable selectively with `new InteractiveServerRenderMode(prerender: false)` when prerender causes side effects.
 
 ---
 
@@ -168,8 +168,8 @@ Lifetime behavior differs by render mode:
 // Property injection
 [Inject] private IUserService UserService { get; set; } = default!;
 
-// Constructor injection (.NET 9+)
-public MyComponentBase(IUserService userService, ILogger<Weather> logger)
+// Constructor injection (.NET 9+); the constructor name is the component class name
+public Weather(IUserService userService, ILogger<Weather> logger)
 {
     _userService = userService;
     _logger = logger;
@@ -180,7 +180,7 @@ public MyComponentBase(IUserService userService, ILogger<Weather> logger)
 
 - Never inject a Scoped service into a Singleton.
 - `HttpContext` is not reliably available in interactive components. Use `AuthenticationStateProvider` and `NavigationManager` instead.
-- Use `IHttpContextAccessor` only during prerender (Static SSR phase).
+- In static SSR, take `[CascadingParameter] HttpContext? HttpContext`. Do not use `IHttpContextAccessor` from interactive components.
 
 ---
 
@@ -200,7 +200,7 @@ Browser                          Server
 
 ### Circuit Management
 
-Each connected user has one circuit -- an in-memory object graph holding all component state. Circuits are cleaned up after a configurable disconnect timeout (default: 3 minutes).
+Each connected browser tab has one circuit -- an in-memory object graph holding all component state. Disconnected circuits are released after a configurable period (default: 3 minutes, at most 100 retained). From .NET 10, persisted state can restore the user's data in a new circuit (`versions/dotnet-10.md`).
 
 Memory pressure: 1000 concurrent users = 1000 circuits. Plan memory accordingly.
 
@@ -216,7 +216,7 @@ builder.Services.AddRazorComponents()
 
 ### Reconnection
 
-Blazor auto-reconnects on transient disconnects. Customize behavior:
+Blazor auto-reconnects on transient disconnects. Customize behavior (the script tag needs `autostart="false"`):
 
 ```javascript
 Blazor.start({
@@ -236,7 +236,7 @@ Sticky sessions required: a user's requests must route to the same server.
 
 - Azure: ARR affinity cookie (default on App Service).
 - NGINX: `ip_hash` or cookie-based upstream.
-- Multi-server: use Azure SignalR Service or Redis backplane.
+- Multi-server: keep sticky sessions, share Data Protection keys; Azure SignalR Service can offload connections. A SignalR backplane does not move circuit state between servers.
 
 ```csharp
 builder.Services.AddSignalR().AddAzureSignalR(connectionString);
@@ -253,24 +253,19 @@ builder.Services.AddSignalR().AddAzureSignalR(connectionString);
 - IL Interpretation (default): smaller download, slower execution.
 - AOT Compilation: entire app compiled to WASM ahead of time -- larger download, near-native speed.
 
-### Download Sizes
+### Download Size
 
-| Scenario | Approximate Size (compressed) |
-|---|---|
-| Baseline WASM runtime | ~2 MB |
-| Typical small app | ~4-6 MB |
-| With IL Trimming | ~2-3 MB |
-| With AOT | ~8-15 MB (but faster) |
+Publishing trims and compresses by default. AOT increases download size in exchange for faster CPU-bound code. Measure your own published `_framework` folder; do not rely on rule-of-thumb sizes.
 
 ### Lazy Loading Assemblies
 
 ```xml
-<BlazorWebAssemblyLazyLoad Include="HeavyFeature.dll" />
+<BlazorWebAssemblyLazyLoad Include="HeavyFeature.wasm" />  <!-- .NET 8+: Webcil assemblies use .wasm -->
 ```
 
 ```csharp
 @inject LazyAssemblyLoader AssemblyLoader
-var assemblies = await AssemblyLoader.LoadAssembliesAsync(new[] { "HeavyFeature.dll" });
+var assemblies = await AssemblyLoader.LoadAssembliesAsync(new[] { "HeavyFeature.wasm" });
 ```
 
 ### PWA Support
@@ -302,18 +297,19 @@ builder.Services.AddMauiBlazorWebView();
 
 ## Enhanced Navigation
 
-Enhanced Navigation (.NET 8+) intercepts link clicks and form submissions, fetches only the changed content, and patches the DOM -- SPA-like speed without a full page reload. Works for Static SSR pages without SignalR or WASM.
+Enhanced Navigation (.NET 8+) intercepts link clicks and opted-in form posts, fetches the new page and patches the DOM -- SPA-like speed without a full page reload. Works for Static SSR pages without SignalR or WASM.
 
 ### Enhanced Form Handling
 
 ```razor
 <form method="post" @formname="contact" @onsubmit="Submit" data-enhance>
+    <AntiforgeryToken />
     <input name="email" type="email" />
     <button type="submit">Send</button>
 </form>
 
 @code {
-    [SupplyParameterFromForm] public string? Email { get; set; }
+    [SupplyParameterFromForm(Name = "email")] public string? Email { get; set; }
 
     private async Task Submit()
     {

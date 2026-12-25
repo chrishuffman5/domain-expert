@@ -83,10 +83,10 @@ retries: [
 > Source: https://raw.githubusercontent.com/microsoft/playwright/main/docs/src/docker.md , https://raw.githubusercontent.com/microsoft/playwright/main/docs/src/api/params.md
 
 ```bash
-docker run -it --rm --init --ipc=host mcr.microsoft.com/playwright:v1.66.0-noble /bin/bash
+docker run -it --rm --init --ipc=host mcr.microsoft.com/playwright:v1.66.1-noble /bin/bash
 # Untrusted sites: root disables the Chromium sandbox, so run as pwuser
 docker run -it --rm --init --ipc=host --user pwuser \
-  --security-opt seccomp=seccomp_profile.json mcr.microsoft.com/playwright:v1.66.0-noble /bin/bash
+  --security-opt seccomp=seccomp_profile.json mcr.microsoft.com/playwright:v1.66.1-noble /bin/bash
 ```
 
 - Suffixes: `noble` (24.04, default), `jammy`, `resolute` (26.04). Language images: `playwright/python`, `/dotnet`, `/java`.

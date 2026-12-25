@@ -1,202 +1,140 @@
-
 # Blazor .NET 10
 
-This reference covers Blazor on .NET 10 (LTS, current release). .NET 10 focuses on persistence and performance: declarative state management, circuit resilience, a 76% smaller JS bundle, passkey support, and new JS interop primitives.
+LTS, released 2025-11-11, supported until 2028-11-14. Latest patch 10.0.16 (2026-12-08), as of 2026-12-25. .NET 11 is the newer STS release; both end support on the same day. Choose 10 when you want the LTS line, 11 when you want its features.
 
-## [PersistentState] Attribute
+Requirements: .NET 10 SDK (or newer targeting `net10.0`), `Microsoft.AspNetCore.*` 10.0.x packages. AOT and native relinking need the `wasm-tools` workload.
 
-Declarative state persistence across the prerender-to-interactive boundary. Replaces the verbose `PersistentComponentState` pattern from .NET 8/9.
+## [PersistentState]
 
-**Before (.NET 8/9 -- ~15 lines of plumbing):**
-
-```csharp
-[Inject] PersistentComponentState AppState { get; set; } = default!;
-private PersistingComponentStateSubscription _sub;
-
-protected override async Task OnInitializedAsync()
-{
-    _sub = AppState.RegisterOnPersisting(PersistData);
-    if (!AppState.TryTakeFromJson<WeatherForecast[]>("forecasts", out forecasts))
-        forecasts = await WeatherService.GetAsync();
-}
-private Task PersistData()
-{
-    AppState.PersistAsJson("forecasts", forecasts);
-    return Task.CompletedTask;
-}
-```
-
-**After (.NET 10 declarative):**
+Declarative replacement for `PersistentComponentState` plumbing. It applies to **public properties** only: a field does not compile, and a non-public property throws during prerender.
 
 ```razor
 @code {
     [PersistentState]
-    private WeatherForecast[]? forecasts;
+    public WeatherForecast[]? Forecasts { get; set; }
 
     protected override async Task OnInitializedAsync()
-        => forecasts ??= await WeatherService.GetAsync();
+        => Forecasts ??= await WeatherService.GetAsync();
 }
 ```
 
-Multiple `[PersistentState]` fields coexist in one component. Custom key: `[PersistentState(Key = "my-key")]`. The attribute handles registration, JSON serialization, and deserialization automatically.
+- There is no `Key` parameter. Put `@key` on repeated component instances so each gets its own state.
+- `AllowUpdates = true` accepts new values during enhanced navigation (off by default so user edits survive).
+- `RestoreBehavior.SkipInitialValue` skips restore after prerender; `SkipLastSnapshot` skips restore after reconnection.
+- Register `PersistentComponentStateSerializer<T>` for a custom format; otherwise `System.Text.Json`.
+- For services: put `[PersistentState]` on public properties, then call `RegisterPersistentService<T>(RenderMode.InteractiveAuto)` on the Razor components builder. Register scoped on the server and **singleton** in the `.Client` project.
+- State for WebAssembly is readable in the browser. Never persist secrets.
 
----
+## Circuit state persistence and pause/resume
 
-## Circuit State Persistence
-
-Blazor Server circuits can now serialize component tree state when a connection drops and resume it when the client reconnects -- even after the in-memory circuit has been disposed.
-
-```csharp
-builder.Services.AddRazorComponents()
-    .AddInteractiveServerComponents(options =>
-    {
-        options.CircuitPersistence.Enabled = true;
-        options.CircuitPersistence.StorageProvider = CircuitPersistenceStorage.DistributedCache;
-    });
-```
-
-Implement `ICircuitPersistenceProvider` for custom storage (e.g., Redis). Particularly valuable for long-running forms and multi-step wizards where a dropped connection previously lost all user progress.
-
----
-
-## ReconnectModal Component
-
-Built-in reconnection UI for Blazor Server, replacing manual `components-reconnect-modal` div patterns:
-
-```razor
-<body>
-    <Routes />
-    <ReconnectModal />
-    <script src="_framework/blazor.web.js"></script>
-</body>
-```
-
-Manages four states: hidden (connected), reconnecting, failed, and rejected. Custom content via `ReconnectingContent`, `FailedContent`, and `RejectedContent` parameters. Handles visibility CSS automatically.
-
----
-
-## blazor.web.js 76% Smaller
-
-The Blazor framework JS bundle dropped from ~183KB to ~43KB (compressed). Achieved by removing legacy transport fallbacks, browser polyfills, and dead code paths, and rewriting enhanced navigation using the modern `navigation` API. No code changes required -- automatic when targeting .NET 10.
-
-The WASM runtime (`dotnet.js`, `dotnet.wasm`) is separate and unchanged.
-
----
-
-## WebAuthn / Passkey Support
-
-First-class passkey support in ASP.NET Core Identity with Blazor integration:
+On by default with `AddInteractiveServerComponents()`; there is no `Enabled` switch or provider interface to add. It covers Interactive Server only, saves `[PersistentState]` data (not the UI tree) and is lost on a full page refresh.
 
 ```csharp
-private async Task RegisterPasskey()
+// Optional, web farms: HybridCache over a distributed cache
+builder.Services.AddStackExchangeRedisCache(o => o.Configuration = "...");
+builder.Services.AddHybridCache();
+
+builder.Services.Configure<CircuitOptions>(o =>
 {
-    var options = await PasskeyService.GetRegistrationOptionsAsync();
-    var credential = await JS.InvokeAsync<object>("blazorPasskey.create", options);
-    await PasskeyService.CompleteRegistrationAsync(credential);
-}
+    o.PersistedCircuitInMemoryMaxRetained = 1000;                       // default
+    o.PersistedCircuitInMemoryRetentionPeriod = TimeSpan.FromHours(2);  // default
+    // o.PersistedCircuitDistributedRetentionPeriod  (default 8 hours)
+});
 ```
 
-`IPasskeyService` handles CBOR encoding/decoding and relying-party validation internally. Credential storage uses a new `AspNetUserCredentials` table.
+From JavaScript, `Blazor.pauseCircuit()` and `Blazor.resumeCircuit()` pause and resume on your own policy (for example on `visibilitychange`). Server-triggered and automatic pause are .NET 11.
 
----
+## Reconnection UI
 
-## New JS Interop Methods
+The Blazor Web App template ships a `ReconnectModal` component (`Components/Layout/ReconnectModal.razor` with `.css` and `.js`). It is project code you own, not a framework component, and it has no content parameters. It avoids inline styles (CSP-friendly).
 
-Three new `IJSRuntime` methods eliminate common JS shim files:
+- Element `id="components-reconnect-modal"`; CSS classes `components-reconnect-show`, `-retrying`, `-failed`, `-rejected`, `-paused`, `-hide`.
+- The `components-reconnect-state-changed` event reports transitions. On `failed` call `Blazor.reconnect()`; on `rejected` reload the page.
 
-```csharp
-// Constructor: new ResizeObserver(callback)
-var observer = await JS.InvokeConstructorAsync<IJSObjectReference>(
-    "ResizeObserver", DotNetObjectReference.Create(this));
+## NotFound
 
-// Property read: navigator.userAgent
-var ua = await JS.GetValueAsync<string>("navigator.userAgent");
-
-// Property write: document.title = "My Page"
-await JS.SetValueAsync("document.title", "My Page");
-```
-
-All three support dotted-path traversal (e.g., `"window.history.length"`).
-
----
-
-## NavigationManager.NotFound()
-
-Programmatically triggers a 404 Not Found response from any component:
+`NavigationManager.NotFound()` works in static SSR (sets 404) and in interactive rendering. Point the router at a routable page; the `<NotFound>` fragment is not supported from .NET 10.
 
 ```razor
-@inject NavigationManager Navigation
-@inject IProductService Products
-
-@code {
-    [Parameter] public int ProductId { get; set; }
-    private Product? product;
-
-    protected override async Task OnParametersSetAsync()
-    {
-        product = await Products.GetByIdAsync(ProductId);
-        if (product is null)
-        {
-            Navigation.NotFound();
-            return;
-        }
-    }
-}
-```
-
-In Static SSR, sets HTTP 404 status. In interactive modes, activates the `Router` component's `<NotFound>` template:
-
-```razor
-<Router AppAssembly="@typeof(App).Assembly">
+<Router AppAssembly="typeof(Program).Assembly" NotFoundPage="typeof(Pages.NotFound)">
     <Found Context="routeData">
-        <RouteView RouteData="@routeData" DefaultLayout="@typeof(MainLayout)" />
+        <RouteView RouteData="routeData" DefaultLayout="typeof(Layout.MainLayout)" />
     </Found>
-    <NotFound>
-        <PageTitle>Not Found</PageTitle>
-        <h1>404 -- Page not found</h1>
-    </NotFound>
 </Router>
 ```
 
----
+The template also adds `app.UseStatusCodePagesWithReExecute("/not-found", createScopeForStatusCodePages: true);`.
 
-## [ValidatableType] for Nested Form Validation
+## Navigation and forms
 
-Makes `DataAnnotationsValidator` recurse into nested object types:
+- `<BlazorDisableThrowNavigationException>true</BlazorDisableThrowNavigationException>` (template default): `NavigateTo` in static SSR redirects without throwing, so code after it runs. `return` explicitly.
+- `NavigateTo` to the same page no longer scrolls to the top.
+- `NavLinkMatch.All` ignores query string and fragment.
+- `InputHidden` is new.
+
+## Nested validation
+
+Call `builder.Services.AddValidation()`, declare models in `.cs` files (not `.razor`) and mark the root type `[ValidatableType]`; nested objects and collections are then validated. In .NET 10 the attribute is experimental (`ASP0029` warning).
 
 ```csharp
 [ValidatableType]
-public class Address
+public class Order
 {
-    [Required] public string Street { get; set; } = "";
-    [Required] public string City { get; set; } = "";
-}
-
-public class OrderModel
-{
-    [Required] public string CustomerName { get; set; } = "";
     public Address ShippingAddress { get; set; } = new();
 }
 ```
 
-`ValidationMessage` for nested fields (e.g., `@(() => order.ShippingAddress.Street)`) now works correctly inside `EditForm`.
+## Passkeys (ASP.NET Core Identity)
 
----
+The template with individual accounts includes passkey login and management. There is no `IPasskeyService`.
 
-## Hot Reload Default for WASM Debug
+- Schema: `options.Stores.SchemaVersion = IdentitySchemaVersions.Version3;` adds `AspNetUserPasskeys`; add a migration.
+- Server: `SignInManager.MakePasskeyCreationOptionsAsync`, `MakePasskeyRequestOptionsAsync`, `PerformPasskeyAttestationAsync`, `PasskeySignInAsync`; `UserManager.AddOrUpdatePasskeyAsync`.
+- Browser: `PublicKeyCredential.parseCreationOptionsFromJSON` / `parseRequestOptionsFromJSON` plus `navigator.credentials` (see the template's `PasskeySubmit.razor.js`).
 
-Hot Reload is enabled by default during WASM debugging sessions. Breakpoints are preserved across Hot Reload cycles. The debugger stays attached after a reload. No `launchSettings.json` changes needed.
+## JS interop
 
-What hot-reloads: Razor markup, `@code` method bodies, CSS isolation files, C# method body edits. What requires restart: new types/members, method signature changes, `@page` or `@rendermode` changes, `Program.cs` modifications.
+```csharp
+var url = await JS.InvokeConstructorAsync("URL", "https://example.com/a");  // returns IJSObjectReference; not generic
+var path = await url.GetValueAsync<string>("pathname");
+var ua = await JS.GetValueAsync<string>("navigator.userAgent");
+await JS.SetValueAsync("document.title", "My Page");
+```
 
----
+`IJSInProcessRuntime` has `InvokeConstructor`, `GetValue` and `SetValue`.
 
-## Migration from .NET 9
+## WebAssembly and assets
 
-- Update `TargetFramework` to `net10.0`.
-- Replace `PersistentComponentState` boilerplate with `[PersistentState]` attribute.
-- Add `<ReconnectModal />` to replace custom reconnection divs.
-- Enable circuit persistence for improved connection resilience.
-- The smaller JS bundle is automatic -- no action needed.
-- Adopt `NavigationManager.NotFound()` for 404 handling.
-- Use new JS interop methods to remove JS shim files.
+- The Blazor script is a static web asset, compressed and fingerprinted. Reference it as `@Assets["_framework/blazor.web.js"]`.
+- `<ResourcePreloader />` after `<base>` in `App.razor` preloads WebAssembly assets. Remove it if `loadBootResource` rewrites URLs.
+- Standalone WASM fingerprinting: `<OverrideHtmlAssetPlaceholders>true</OverrideHtmlAssetPlaceholders>`, `<script type="importmap"></script>` and `_framework/blazor.webassembly#[.{fingerprint}].js` in `index.html`; add `<link rel="preload" id="webassembly" />` to preload.
+- Standalone environment: `<WasmApplicationEnvironmentName>`; `launchSettings.json` and the `Blazor-Environment` header no longer set it.
+- `blazor.boot.json` is inlined into `dotnet.js`; `BlazorCacheBootResources` is removed.
+- `HttpClient` **streams responses by default**. `ReadAsStreamAsync()` returns a `BrowserHttpReadStream` with no synchronous reads. Opt out per request with `SetBrowserResponseStreamingEnabled(false)`, or globally with `<WasmEnableStreamingResponse>false</WasmEnableStreamingResponse>`.
+- Hot Reload is on for Debug builds (`WasmEnableHotReload`).
+- PWA: register the service worker with `{ updateViaCache: 'none' }`.
+
+## Other
+
+`QuickGrid` adds `RowClass` and `HideColumnOptionsAsync`. `OwningComponentBase` implements `IAsyncDisposable`. Metrics and tracing cover components, navigation, events and circuits.
+
+## Migration from .NET 8 or 9
+
+1. Set `TargetFramework` to `net10.0` and update `Microsoft.*` packages to 10.0.x.
+2. Replace `<NotFound>` with `NotFoundPage`.
+3. Add `BlazorDisableThrowNavigationException`; remove code that expects `NavigationException`.
+4. Check synchronous reads of WASM `HttpClient` streams.
+5. Add `<ResourcePreloader />` and, if you want it, the template's `ReconnectModal`.
+6. Remove `BlazorCacheBootResources`; set the standalone environment in the project file.
+7. Optionally replace persistence plumbing with `[PersistentState]`.
+
+## Sources
+
+Fetched 2026-12-25.
+
+- https://learn.microsoft.com/en-us/aspnet/core/release-notes/aspnetcore-10.0
+- https://learn.microsoft.com/en-us/aspnet/core/blazor/state-management/server
+- https://learn.microsoft.com/en-us/aspnet/core/blazor/state-management/prerendered-state-persistence
+- https://learn.microsoft.com/en-us/aspnet/core/blazor/fundamentals/signalr
+- https://learn.microsoft.com/en-us/aspnet/core/security/authentication/passkeys/blazor
+- https://github.com/dotnet/core/blob/main/releases.md

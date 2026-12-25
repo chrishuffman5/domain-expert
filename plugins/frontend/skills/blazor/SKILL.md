@@ -1,25 +1,25 @@
 ---
 name: blazor
-description: "Covers Blazor across supported .NET versions (8, 9, and 10): render modes (Static SSR, Interactive Server, Interactive WebAssembly, Interactive Auto), Razor components and lifecycle, dependency injection per render mode, SignalR circuit management, WebAssembly runtime (AOT, trimming, lazy loading), Blazor Hybrid (MAUI, WPF, WinForms), enhanced navigation, state management (scoped services, PersistentComponentState, cascading parameters), JS interop (IJSRuntime, module isolation), authentication patterns, and performance optimization. Use for \"Blazor\", \"blazor\", \"Razor component\", \"render mode\", \"Interactive Server\", \"Interactive WebAssembly\", \"Blazor WASM\", \"SignalR Blazor\", \".NET Blazor\", \"Blazor Hybrid\", \"MudBlazor\" questions."
+description: "Covers Blazor on .NET 11 and 10 (plus end-of-life 8 and 9): render modes (Static SSR, Interactive Server, Interactive WebAssembly, Interactive Auto), Razor components and lifecycle, dependency injection per render mode, SignalR circuit management, WebAssembly runtime (AOT, trimming, lazy loading), Blazor Hybrid (MAUI, WPF, WinForms), enhanced navigation, state management (scoped services, PersistentComponentState, cascading parameters), JS interop (IJSRuntime, module isolation), authentication patterns, and performance optimization. Use for \"Blazor\", \"blazor\", \"Razor component\", \"render mode\", \"Interactive Server\", \"Interactive WebAssembly\", \"Blazor WASM\", \"SignalR Blazor\", \".NET Blazor\", \"Blazor Hybrid\", \"MudBlazor\" questions."
 license: MIT
 ---
 
 # Blazor
 
-This skill covers Blazor across all supported .NET versions (8, 9, and 10), including:
+As of 2026-12-25 the current release is **.NET 11** (11.0.1); **.NET 10** is the LTS line (10.0.16). .NET 8 and 9 are out of support. This skill covers:
 
 - Render modes: Static SSR, Interactive Server, Interactive WebAssembly, Interactive Auto
 - Razor components: file structure, parameters, event handling, lifecycle hooks, cascading parameters
 - Dependency injection: scoped vs singleton vs transient, lifetime differences per render mode
-- SignalR for Interactive Server: circuits, reconnection, sticky sessions, backplane
+- SignalR for Interactive Server: circuits, reconnection, sticky sessions, scale-out
 - WebAssembly runtime: IL interpretation, AOT compilation, trimming, lazy loading, PWA support
 - Blazor Hybrid: MAUI, WPF, WinForms via BlazorWebView
 - Enhanced navigation and form handling (Static SSR interactivity without JS frameworks)
-- State management: scoped services, PersistentComponentState, `[PersistentState]`, cascading values, browser storage via JS interop
+- State management: scoped services, `[PersistentState]`, PersistentComponentState, cascading values, browser storage via JS interop
 - JS interop: IJSRuntime, IJSInProcessRuntime (WASM only), module isolation, DotNetObjectReference
 - Authentication: CascadingAuthenticationState, AuthorizeView, per-render-mode auth patterns
 - Performance: AOT, IL trimming, virtualization, lazy loading assemblies, compression, ShouldRender
-- Component libraries: MudBlazor, Radzen, Syncfusion, Fluent UI Blazor
+- Component libraries (major versions as of 2026-12-25): MudBlazor 9, Radzen.Blazor 13, Syncfusion 36, Fluent UI Blazor 5 (a major step from 4; check the package's supported target frameworks before upgrading .NET)
 
 When a question is version-specific, read the matching file under `references/versions/`. When the version is unknown, give general guidance and note where behavior differs across versions.
 
@@ -36,7 +36,7 @@ When you receive a request:
    - **JS interop** -- Load `references/patterns/js-interop.md`
    - **Configuration** -- Reference `assets/Program.cs` or `assets/csproj-reference.xml`
 
-2. **Identify version** -- Determine whether the user is on .NET 8, 9, or 10. If unclear, ask. Version matters for constructor injection (9+), `[PersistentState]` (10), RendererInfo (9+), and circuit persistence (10).
+2. **Identify version** -- Check `TargetFramework`. If unclear, ask. Default new work to .NET 11 or 10, and tell .NET 8/9 users they are out of support. Constructor injection and `RendererInfo` are 9+; `[PersistentState]`, `NotFoundPage` and circuit persistence are 10+; TempData, `CacheView`, async validation and server-triggered pause are 11+.
 
 3. **Load context** -- Read the relevant reference file for deep knowledge.
 
@@ -79,7 +79,7 @@ Interactive Auto renders as Interactive Server on first visit while WASM assets 
 <MyChart @rendermode="new InteractiveServerRenderMode(prerender: false)" />
 ```
 
-Prerendering is enabled by default. `OnInitializedAsync` runs twice -- once during prerender, once after hydration. Use `PersistentComponentState` to carry prerender data forward.
+Prerendering is enabled by default. `OnInitializedAsync` runs twice -- once during prerender, once when interactive. Carry prerender data forward with `[PersistentState]` (.NET 10+) or `PersistentComponentState`.
 
 ### Razor Components
 
@@ -130,11 +130,11 @@ Constructor injection available in .NET 9+. Never inject Scoped into Singleton. 
 
 Each Interactive Server user gets a circuit -- an in-memory object graph holding all component state. 1000 concurrent users = 1000 circuits. Plan memory accordingly.
 
-Sticky sessions are required for multi-server deployments. Use Azure SignalR Service or Redis backplane for scale-out.
+Sticky sessions are required for multi-server deployments; Azure SignalR Service can offload connections. A backplane does not move circuit state between servers.
 
 ### WebAssembly Runtime
 
-Baseline WASM download is ~2 MB compressed. Typical app: ~4-6 MB. IL trimming reduces by 30-50%. AOT compilation increases download but provides 2-5x runtime speed improvement.
+Publishing trims and compresses by default. AOT compilation (needs the `wasm-tools` workload) speeds up CPU-bound code but increases download size. Measure the published output. From .NET 10, `HttpClient` streams responses by default.
 
 ### JS Interop
 
@@ -152,25 +152,25 @@ Always dispose `IJSObjectReference` and `DotNetObjectReference`. Use module isol
 ## Common Pitfalls
 
 **1. State loss during prerender-to-interactive transition**
-Data fetched during prerender disappears when the component goes interactive. Use `PersistentComponentState` (.NET 8/9) or `[PersistentState]` (.NET 10) to persist and restore.
+Data fetched during prerender disappears when the component goes interactive. Use `[PersistentState]` on a public property (.NET 10+) or `PersistentComponentState`.
 
 **2. OnInitializedAsync runs twice**
-Once during prerender, once after hydration. Guard expensive operations: fetch only if data is null. Use `PersistentComponentState` for the handoff.
+Once during prerender, once when interactive. Fetch only if the persisted value is null.
 
 **3. Dispatcher exceptions from background threads**
 Mutating component state from a non-Blazor thread throws `InvalidOperationException`. Wrap with `await InvokeAsync(StateHasChanged)`.
 
 **4. HttpContext in interactive components**
-`HttpContext` is only available during Static SSR prerender. In interactive modes, use `AuthenticationStateProvider` and `NavigationManager`.
+`HttpContext` is only available during static server rendering (including prerender). In interactive modes, use `AuthenticationStateProvider` and `NavigationManager`.
 
 **5. Scoped service lifetime confusion**
 In WASM, scoped services are effectively singletons. In Server, they are per-circuit. Design services with this in mind.
 
 **6. WASM download size surprises**
-Enabling AOT increases download to 8-15 MB. Always test with production builds. Use lazy loading for large assemblies.
+AOT increases download size. Always test published builds. Use lazy loading for large assemblies.
 
-**7. Interactive child in static parent**
-A child component cannot upgrade itself to a more interactive mode than its parent. The `@rendermode` at the usage site controls the render mode.
+**7. Render mode conflicts**
+A static parent can host interactive children. An interactive child cannot switch to a different interactive mode, and a component must not get `@rendermode` both in its file and at the usage site.
 
 **8. Missing SignalR sticky sessions**
 Without sticky sessions, reconnecting clients hit a different server that has no circuit. Configure load balancer affinity (ARR cookie on Azure, ip_hash on NGINX).
@@ -185,13 +185,13 @@ Complex UIs with thousands of DOM elements create large SignalR messages. Use vi
 Cite and fetch only these domains for Blazor; anything else needs owner vetting.
 - Vendor: Microsoft
 - Domains: `learn.microsoft.com`, `devblogs.microsoft.com`, `github.com/dotnet`
-- Key pages: https://learn.microsoft.com/en-us/aspnet/core/blazor/security/, https://learn.microsoft.com/en-us/aspnet/core/security/data-protection/configuration/default-settings, https://learn.microsoft.com/en-us/dotnet/standard/security/cross-platform-cryptography, https://learn.microsoft.com/en-us/windows/win32/secauthn/tls-supported-groups-in-windows-11-24h2-and-later
+- Key pages: https://learn.microsoft.com/en-us/aspnet/core/release-notes/aspnetcore-11, https://learn.microsoft.com/en-us/aspnet/core/migration/100-to-110, https://github.com/dotnet/core/blob/main/releases.md, https://learn.microsoft.com/en-us/aspnet/core/blazor/security/, https://learn.microsoft.com/en-us/aspnet/core/security/data-protection/configuration/default-settings, https://learn.microsoft.com/en-us/dotnet/standard/security/cross-platform-cryptography, https://learn.microsoft.com/en-us/windows/win32/secauthn/tls-supported-groups-in-windows-11-24h2-and-later
 
 ## Post-Quantum Cryptography (PQC)
 
 As of 2026-12, .NET 10 adds `MLKem`, `MLDsa` and experimental `SlhDsa` to `System.Security.Cryptography`, but Blazor's transport is decided outside the framework: Static SSR and Interactive Server (the SignalR circuit) run over Kestrel's `SslStream`, which follows the OS (OpenSSL 3.5+ on Linux offers hybrid `X25519MLKEM768`; Windows SChannel hybrid groups exist but are off by default), and Interactive WebAssembly uses the browser's TLS.
 
-- Always host on .NET 10 with a Linux image carrying OpenSSL 3.5+, enable SChannel hybrid groups on Windows (see `aspnet-core`/`windows-server`), or terminate at a PQC-capable proxy; the long-lived circuit carries every UI event and is the main harvest-now-decrypt-later target.
+- Always host on .NET 10 or later with a Linux image carrying OpenSSL 3.5+, enable SChannel hybrid groups on Windows (see `aspnet-core`/`windows-server`), or terminate at a PQC-capable proxy; the long-lived circuit carries every UI event and is the main harvest-now-decrypt-later target.
 - Never call `MLKem`/`MLDsa` from WebAssembly components and assume it works; gate on `MLKem.IsSupported` (Learn's cross-platform cryptography tables mark ML-KEM, ML-DSA and SLH-DSA unsupported on Browser) and keep PQC primitives server-side.
 - Blazor Hybrid apps inherit the host OS TLS stack, so the same Windows SChannel setting applies on desktop.
 
@@ -199,11 +199,12 @@ Sources: https://devblogs.microsoft.com/dotnet/post-quantum-cryptography-in-dotn
 
 ## Version-Specific Guidance
 
-| Version | Reference | What's version-specific |
-|---|---|---|
-| .NET 8 | `references/versions/dotnet-8.md` | Render mode system, streaming SSR, QuickGrid, enhanced navigation, sections, per-component granularity |
-| .NET 9 | `references/versions/dotnet-9.md` | Constructor injection, RendererInfo API, WebSocket compression, MapStaticAssets, simplified auth serialization |
-| .NET 10 | `references/versions/dotnet-10.md` | `[PersistentState]` attribute, circuit state persistence, ReconnectModal, 76% smaller JS bundle, passkeys, new JS interop methods, NavigationManager.NotFound() |
+| Version | Status (2026-12-25) | Reference | What's version-specific |
+|---|---|---|---|
+| .NET 11 | STS, current (11.0.1), to 2028-11-14 | `references/versions/dotnet-11.md` | TempData, session, `CacheView`, async and SSR client validation, server-triggered and auto circuit pause, `WithBrowserOptions`, URL-based QuickGrid, Virtualize anchoring, breaking changes |
+| .NET 10 | LTS (10.0.16), to 2028-11-14 | `references/versions/dotnet-10.md` | `[PersistentState]`, circuit state persistence, template ReconnectModal, `NotFound`/`NotFoundPage`, passkeys, JS interop additions, fingerprinting and preloading, `HttpClient` streaming |
+| .NET 9 | End of life 2026-11-10 | `references/versions/dotnet-9.md` | Constructor injection, `RendererInfo`, WebSocket compression, `MapStaticAssets`, auth state serialization |
+| .NET 8 | End of life 2026-11-10 | `references/versions/dotnet-8.md` | Render mode system, streaming SSR, QuickGrid, enhanced navigation, sections |
 
 ## Reference Files
 

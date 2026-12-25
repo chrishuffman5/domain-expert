@@ -6,10 +6,10 @@ Patterns for building applications that work without JavaScript and progressivel
 
 ## hx-boost Foundation
 
-`hx-boost="true"` on `<body>` upgrades all `<a>` and `<form>` elements to AJAX. Without JavaScript, everything works as normal HTML navigation.
+`hx-boost` on `<body>` upgrades all `<a>` and `<form>` elements to AJAX. htmx 4 requires `hx-boost:inherited`. Without JavaScript, everything works as normal HTML navigation.
 
 ```html
-<body hx-boost="true">
+<body hx-boost:inherited="true">  <!-- 2.x: hx-boost="true" -->
   <!-- These work as plain HTML without JS -->
   <!-- With JS, they use HTMX AJAX for faster navigation -->
   <nav>
@@ -89,7 +89,7 @@ def contact(request):
     name="q"
     type="search"
     hx-get="/search"
-    hx-trigger="keyup changed delay:300ms"
+    hx-trigger="input changed delay:300ms"
     hx-target="#results"
     hx-push-url="true"
   />

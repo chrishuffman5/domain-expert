@@ -26,6 +26,10 @@ Custom loaders can use `meta` to track last-fetched timestamps for incremental u
 
 ---
 
+Import `z` from `astro/zod` (6+ uses Zod 4: `z.email()`, `z.url()`).
+
+---
+
 ## Island Strategy
 
 ### Decision Tree
@@ -76,9 +80,9 @@ Pick the smallest runtime for simple islands. A toggle button does not need Reac
 ### Adapter Notes
 
 - **Node:** `mode: 'standalone'` for Docker; `mode: 'middleware'` to embed in Express/Fastify.
-- **Vercel:** Automatically uses Edge Functions for Astro middleware; supports ISR.
-- **Cloudflare:** Workers runtime -- no Node.js APIs. Use `cloudflare:env` for bindings (KV, D1, R2). Set `platformProxy: { enabled: true }` for local dev.
-- **Netlify:** Supports edge functions and background functions.
+- **Vercel:** Supports ISR (`isr`). Middleware runs in the function unless `middlewareMode: 'edge'` is set.
+- **Cloudflare:** Workers runtime with most Node.js APIs through compatibility. Import bindings with `import { env } from 'cloudflare:workers'`; `astro dev` runs in `workerd` (6+). Adapter 15 uses `cloudflare.config.ts` and the `cf` CLI. Workers only, no Pages.
+- **Netlify:** Sessions and image CDN are configured by the adapter; middleware can run on Edge Functions with `middlewareMode: 'edge'`.
 
 ---
 

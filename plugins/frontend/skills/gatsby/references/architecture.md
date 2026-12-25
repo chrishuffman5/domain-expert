@@ -6,7 +6,7 @@ Overview of Gatsby's GraphQL data layer, build process, and key Gatsby 5 feature
 
 ## Architecture Overview
 
-Gatsby is a React-based static site generator with a GraphQL data abstraction layer. At build time, Gatsby fetches all data into a local GraphQL store, then renders every page to HTML + a hydrated React bundle.
+Gatsby is a React-based framework with a GraphQL data layer. At build time it fetches data into a local GraphQL store and by default renders each page to HTML plus a hydrated React bundle.
 
 ### Core Build Phases
 
@@ -16,12 +16,22 @@ Gatsby is a React-based static site generator with a GraphQL data abstraction la
 4. **Build** -- Webpack compiles pages to HTML (SSG) + JS bundles for hydration.
 5. **Post-build** -- Image processing (sharp), service worker generation.
 
-### Key Differences from Modern Frameworks
+### Rendering Options
 
-- No server at runtime -- everything is prebuilt to static files. No ISR, SSR, or API routes.
-- Data lives in GraphQL at build time, not at request time.
-- Full React hydration on every page (no islands architecture).
-- Webpack 5 only -- not configurable to Vite or Turbopack.
+| Option | How | Needs a runtime |
+|---|---|---|
+| SSG (default) | built at build time | No |
+| DSG | `export async function config()` returning `() => ({ defer: true })` | Yes |
+| SSR | `export async function getServerData()` | Yes |
+| Functions | files in `src/api/` | Yes |
+
+DSG, SSR and Functions need a host adapter or `gatsby serve`. Adapters (5.12+) connect the build output to a platform.
+
+### Constraints
+
+- GraphQL data is sourced at build time.
+- Full React hydration on every page (no islands).
+- Bundling is Webpack 5; extend it with `onCreateWebpackConfig`.
 
 ---
 
@@ -41,11 +51,11 @@ Prefix with `GATSBY_` to expose to the browser. All others are build-time only.
 
 ### Slice API
 
-Isolates shared components (nav, footer) into separate build units. Only changed slices re-render.
+Builds shared components (nav, footer) separately, so changing one does not rebuild every page.
 
 ```jsx
 // gatsby-node.js
-exports.createSlices = ({ actions }) => {
+exports.createPages = async ({ actions }) => {
   actions.createSlice({
     id: "header",
     component: require.resolve("./src/components/header.jsx"),

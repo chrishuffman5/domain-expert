@@ -1,89 +1,79 @@
-// Annotated nuxt.config.ts for Nuxt 4
-// Production-ready configuration with all major options explained
+// Annotated nuxt.config.ts for Nuxt 4 (checked 2026-12-25 on Nuxt 4.7.1, Nitro 2)
+// Node ^22.22.3 || ^24.15.0 || >=26.0.0
+//
+// Module install: npm i @nuxt/ui @nuxt/image @pinia/nuxt pinia @vue/devtools-api @nuxtjs/i18n
+// @nuxt/ui also needs app/assets/css/main.css containing:
+//   @import "tailwindcss";
+//   @import "@nuxt/ui";
 
 export default defineNuxtConfig({
-  // --- Nuxt 4 Compatibility ---
-  // Enable v4 behavior in Nuxt 3.x for early migration
-  future: { compatibilityVersion: 4 },
-  compatibilityDate: "2025-01-01", // lock behavior to specific release
+  // Pins date-dependent behavior of Nitro presets and modules. Set it to the day you
+  // create or deliberately upgrade the project; do not bump it blindly.
+  compatibilityDate: "2026-12-25",
 
-  // --- Source Layout (v4 defaults) ---
-  srcDir: "app/", // application code lives in app/
-  serverDir: "server/", // server code stays at root level
+  // Nuxt 4 defaults: srcDir "app/", serverDir "server/", shared code in "shared/".
+  // Nuxt 3 is end of life: no future.compatibilityVersion: 4 flag is needed on Nuxt 4.
 
-  // --- Rendering ---
   ssr: true, // false = SPA mode (client-only rendering)
 
   // --- Hybrid Rendering per Route ---
-  // Mix SSR, SSG, ISR, and SPA per route pattern
   routeRules: {
-    "/": { prerender: true }, // SSG at build time
-    "/blog/**": { isr: 3600 }, // ISR: revalidate every hour
-    "/dashboard/**": { ssr: true }, // always server-rendered
-    "/admin/**": {
-      ssr: true,
-      headers: { "X-Frame-Options": "DENY" },
-    },
+    "/": { prerender: true }, // built at build time
+    // isr is CDN caching on platforms that support it (Vercel, Netlify);
+    // use swr for server-side stale-while-revalidate elsewhere.
+    "/blog/**": { swr: 3600 },
+    "/admin/**": { headers: { "X-Frame-Options": "DENY" } },
     "/account/**": { ssr: false }, // SPA (client-only)
-    "/api/**": {
-      cors: true,
-      headers: { "cache-control": "s-maxage=60" },
-    },
   },
 
   // --- Modules ---
-  // Order matters: modules are loaded sequentially
-  modules: [
-    "@nuxt/ui",
-    "@nuxt/image",
-    "@nuxt/content",
-    "@pinia/nuxt",
-    "@nuxtjs/i18n",
-  ],
+  // Order matters: modules are loaded sequentially.
+  // @nuxt/content can be added too; it needs better-sqlite3 or a configured native connector.
+  modules: ["@nuxt/ui", "@nuxt/image", "@pinia/nuxt", "@nuxtjs/i18n"],
 
-  // --- Auto-Imports ---
-  // Extend default scan paths (components/, composables/, utils/)
-  imports: {
-    dirs: ["stores/**", "utils/**"],
+  css: ["~/assets/css/main.css"],
+
+  i18n: {
+    defaultLocale: "en",
+    locales: [{ code: "en", language: "en-US" }],
   },
 
+  // --- Auto-Imports ---
+  // composables/ and utils/ are scanned by default (top level only);
+  // @pinia/nuxt already scans app/stores/.
+  // imports: { dirs: ["composables/**"] },
+
   // --- Runtime Config ---
-  // Server-only values are never exposed to client bundle
-  // Override at runtime with NUXT_* environment variables
+  // Keep defaults empty. process.env here is read at BUILD time and baked into the output.
+  // At runtime set NUXT_DATABASE_URL, NUXT_JWT_SECRET, NUXT_PUBLIC_API_BASE.
+  // Nuxt 4.7+ also accepts a Standard Schema (e.g. zod) as a value to validate it at startup.
   runtimeConfig: {
-    databaseUrl: process.env.DATABASE_URL, // server-only
-    jwtSecret: process.env.JWT_SECRET, // server-only
+    databaseUrl: "", // server-only
+    jwtSecret: "", // server-only
     public: {
-      // exposed to client
-      apiBase: process.env.NUXT_PUBLIC_API_BASE || "/api",
+      // sent to the browser: never put secrets here
+      apiBase: "/api",
       appTitle: "My App",
     },
   },
 
-  // --- Nitro Server Engine ---
+  // --- Nitro Server Engine (Nitro 2 unless you add the "nitro" package) ---
   nitro: {
-    // Deployment target: 'node' | 'vercel' | 'cloudflare-pages' | etc.
-    preset: process.env.NITRO_PRESET || "node",
+    // Leave preset unset so hosting platforms are auto-detected.
+    // Force one with NITRO_PRESET (node-server, cloudflare_module, vercel, netlify, ...).
 
-    // Compress public assets (gzip/brotli)
+    // Pre-compress public assets (gzip and brotli)
     compressPublicAssets: true,
 
-    // Minify server bundle
-    minify: true,
-
-    // Key-value storage configuration
-    storage: {
-      cache: {
-        driver: "redis",
-        url: process.env.REDIS_URL,
-      },
-    },
+    // Storage config is also fixed at build time. For a Redis URL that differs per
+    // environment, mount the driver in a server plugin instead (and npm i ioredis):
+    // storage: { cache: { driver: "redis", url: "redis://localhost:6379" } },
   },
 
   // --- TypeScript ---
   typescript: {
-    strict: true, // enable strict type checking
-    typeCheck: false, // set true to type-check during build (slower)
+    strict: true, // default
+    typeCheck: false, // true, "build" or "dev" (needs vue-tsc and typescript 6)
   },
 
   // --- DevTools ---
@@ -93,9 +83,7 @@ export default defineNuxtConfig({
   app: {
     head: {
       title: "My App",
-      meta: [
-        { name: "viewport", content: "width=device-width, initial-scale=1" },
-      ],
+      htmlAttrs: { lang: "en" },
     },
     // Page and layout transitions
     pageTransition: { name: "page", mode: "out-in" },

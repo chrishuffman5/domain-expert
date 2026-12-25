@@ -33,7 +33,7 @@ Class components extend `React.Component` and implement a `render()` method. Sti
 
 ### JSX Compilation
 
-JSX is syntactic sugar compiled by Babel/SWC. The automatic JSX transform (React 17+) imports `jsx()` from `react/jsx-runtime` and does not require `import React` in every file.
+JSX is syntactic sugar compiled by Babel, SWC, Oxc or TypeScript. The automatic JSX transform (React 17+) imports `jsx()` from `react/jsx-runtime` and does not require `import React` in every file.
 
 ```jsx
 // Source
@@ -52,7 +52,7 @@ const el = _jsx(Button, { color: "blue", children: "Click" });
 
 ### Pure Rendering Model
 
-React assumes purity: same props and state produce the same output. React Compiler (React 19) enforces this automatically. Violating purity (mutating external variables during render, generating random values in render) causes bugs in concurrent mode because React may render multiple times before committing.
+React assumes purity: same props and state produce the same output. React Compiler relies on this and skips code where it detects a violation. Violating purity (mutating external variables during render, generating random values in render) causes bugs in concurrent mode because React may render multiple times before committing.
 
 **StrictMode** double-invokes render functions in development to surface purity violations.
 
@@ -165,8 +165,9 @@ ESLint plugin `eslint-plugin-react-hooks` enforces these rules.
 | Hook | Purpose |
 |---|---|
 | `useActionState(fn, init)` | Form action state + pending flag |
-| `useOptimistic(state, updateFn)` | Optimistic UI during async operations |
+| `useOptimistic(value, reducer?)` | Optimistic UI during async operations |
 | `useFormStatus()` | Read nearest ancestor form's pending/data |
+| `useEffectEvent(fn)` (19.2) | Latest props/state inside Effects without re-running them |
 | `use(promise \| context)` | Read resources during render; can be called conditionally |
 
 ### Dependency Arrays and Stale Closures
@@ -301,7 +302,7 @@ Streaming SSR sends the HTML shell immediately. Suspense fallbacks appear first;
 
 ### Static Generation (React 19)
 
-`prerender` and `prerenderToNodeStream` in `react-dom/static` wait for all data before generating HTML.
+`prerender` and `prerenderToNodeStream` in `react-dom/static` wait for all data before generating HTML. Since 19.2 an aborted prerender returns `postponed` state that the `resume` APIs finish later.
 
 ### Hydration
 

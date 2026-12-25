@@ -1,6 +1,6 @@
 # Nuxt Server Route Patterns
 
-> Nitro API routes with validation, auth, and typed responses. Last updated: 2026-04.
+> Nitro API routes with validation, auth, and typed responses. Checked 2026-12-25 (Nuxt 4.7.1, Nitro 2 / h3 v1 unless noted).
 
 ---
 
@@ -26,6 +26,26 @@ server/
   utils/
     db.ts                -> auto-imported in all server/ files
 ```
+
+---
+
+## Portable handlers: `nuxt/server` (4.6+)
+
+Import explicitly to run unchanged on Nuxt 4 (Nitro 2 or 3) and Nuxt 5. Auto-imported names on Nuxt 4 are still h3 v1; never mix the two in one file (`NUXT_E8012`).
+
+```ts
+// server/api/visits.ts
+import { defineHandler, getQuery, useSession } from 'nuxt/server'   // defineHandler: 4.7+
+
+export default defineHandler(async (event) => {
+  const { name } = getQuery<{ name?: string }>(event)
+  const session = await useSession<{ visits: number }>(event)   // needs NUXT_APP_SECRET
+  await session.update(d => ({ visits: (d.visits ?? 0) + 1 }))
+  return { name, visits: session.data.visits }
+})
+```
+
+On 4.6 use the alias `defineEventHandler` from `nuxt/server`. Differences from h3 v1: `sendRedirect` returns the response (so `return` it), response headers are `event.res.headers`, `createError` takes `status`/`statusText`.
 
 ---
 
@@ -83,17 +103,17 @@ export default defineEventHandler(async (event) => {
   // 2. Validate body
   const body = await readValidatedBody(event, BodySchema.parse)
 
-  // 3. Auth check
+  // 3. Auth check (getUserSession comes from the nuxt-auth-utils module)
   const session = await getUserSession(event)
   if (!session?.user) {
-    throw createError({ statusCode: 401, statusMessage: 'Unauthorized' })
+    throw createError({ status: 401, statusText: 'Unauthorized' })
   }
 
   // 4. Ownership check
   const existing = await db.posts.findUnique({ where: { id: params.id } })
-  if (!existing) throw createError({ statusCode: 404, statusMessage: 'Not found' })
+  if (!existing) throw createError({ status: 404, statusText: 'Not found' })
   if (existing.authorId !== session.user.id) {
-    throw createError({ statusCode: 403, statusMessage: 'Forbidden' })
+    throw createError({ status: 403, statusText: 'Forbidden' })
   }
 
   // 5. Update
@@ -116,14 +136,14 @@ export default defineEventHandler((event) => {
 
   const token = getHeader(event, 'Authorization')?.replace('Bearer ', '')
   if (!token) {
-    throw createError({ statusCode: 401, statusMessage: 'Missing token' })
+    throw createError({ status: 401, statusText: 'Missing token' })
   }
 
   try {
     const payload = verifyJwt(token)
     event.context.user = payload
   } catch {
-    throw createError({ statusCode: 401, statusMessage: 'Invalid token' })
+    throw createError({ status: 401, statusText: 'Invalid token' })
   }
 })
 ```
@@ -173,7 +193,7 @@ Configure storage driver in `nuxt.config.ts`:
 ```ts
 nitro: {
   storage: {
-    cache: { driver: 'redis', url: process.env.REDIS_URL }
+    cache: { driver: 'redis', url: 'redis://localhost:6379' }  // needs ioredis; fixed at build time
   }
 }
 ```

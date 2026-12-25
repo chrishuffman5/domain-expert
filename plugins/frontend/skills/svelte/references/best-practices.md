@@ -1,6 +1,6 @@
 # Svelte/SvelteKit Best Practices Reference
 
-> Covers runes patterns, data flow, deployment, and testing. Last updated: 2026-04.
+> Covers runes patterns, data flow, deployment, and testing. Last updated: 2026-12-25. SvelteKit 3 idioms.
 
 ---
 
@@ -55,23 +55,29 @@
 
 ### Shared State in .svelte.ts
 
+A module cannot export a `$derived` value or a reassigned `$state` variable. Export a class instance or an object.
+
 ```ts
 // src/lib/cart.svelte.ts
-let items = $state<CartItem[]>([]);
-export let total = $derived(items.reduce((s, i) => s + i.price, 0));
+export interface CartItem { id: string; price: number }
 
-export function addItem(item: CartItem) {
-  items.push(item);
+class Cart {
+  items = $state<CartItem[]>([]);
+  total = $derived(this.items.reduce((s, i) => s + i.price, 0));
+
+  add(item: CartItem) {
+    this.items.push(item);
+  }
+
+  remove(id: string) {
+    this.items = this.items.filter((i) => i.id !== id);
+  }
 }
 
-export function removeItem(id: string) {
-  items.splice(items.findIndex(i => i.id === id), 1);
-}
-
-export { items };
+export const cart = new Cart();
 ```
 
-Import and use in any component -- reactivity crosses file boundaries.
+On the server, module state is shared by all requests. Keep per-user data in context (`createContext`) or `locals`.
 
 ---
 
@@ -88,7 +94,7 @@ Import and use in any component -- reactivity crosses file boundaries.
 
 - Layout loads run first; page loads can call `await parent()` to access layout data
 - Server load data is JSON-serialized; do not return class instances or functions
-- `+server.js` endpoints: always return `json()`, `text()`, or `new Response()`
+- `+server.js` endpoints return a `Response` (`Response.json()`; the `json()` and `text()` helpers are deprecated in Kit 3)
 
 ### Authentication Pattern
 
@@ -106,7 +112,7 @@ export async function handle({ event, resolve }) {
 import { redirect } from '@sveltejs/kit';
 
 export async function load({ locals }) {
-  if (!locals.user) throw redirect(302, '/login');
+  if (!locals.user) redirect(302, '/login');
   return { user: locals.user };
 }
 ```
@@ -115,19 +121,19 @@ export async function load({ locals }) {
 
 ```js
 // src/routes/api/items/+server.js
-import { json, error } from '@sveltejs/kit';
+import { error } from '@sveltejs/kit';
 
 export async function GET({ url }) {
   const page = Number(url.searchParams.get('page') ?? '1');
   const items = await db.items.findMany({ skip: (page - 1) * 20, take: 20 });
-  return json(items);
+  return Response.json(items);
 }
 
 export async function POST({ request, locals }) {
-  if (!locals.user) throw error(401, 'Unauthorized');
+  if (!locals.user) error(401, 'Unauthorized');
   const body = await request.json();
   const item = await db.items.create({ data: body });
-  return json(item, { status: 201 });
+  return Response.json(item, { status: 201 });
 }
 ```
 
@@ -153,8 +159,8 @@ Svelte's compiler eliminates overhead that other frameworks add at runtime:
   let doubled = $state(0);
   $effect(() => { doubled = count * 2; });   // unnecessary effect
 
-  // GOOD: derived value
-  let doubled = $derived(count * 2);
+  // GOOD: derived value (replaces the two lines above)
+  let tripled = $derived(count * 3);
 </script>
 ```
 
@@ -162,8 +168,8 @@ Svelte's compiler eliminates overhead that other frameworks add at runtime:
 
 ```svelte
 <script>
-  // Deep proxy overhead on large datasets
-  let data = $state(hugeArray);          // wraps every nested object
+  // Pick one. Deep proxy overhead on large datasets:
+  // let data = $state(hugeArray);          // wraps every nested object
 
   // No proxy overhead -- must replace wholesale
   let data = $state.raw(hugeArray);      // only tracks reference change
@@ -188,19 +194,19 @@ export const prerender = true;
 ### Setup
 
 ```bash
-npm install -D vitest @testing-library/svelte @testing-library/jest-dom jsdom
+npm install -D vitest @testing-library/svelte @testing-library/jest-dom @testing-library/user-event jsdom
 ```
 
 ```ts
-// vitest.config.ts
+// vite.config.ts
 import { sveltekit } from '@sveltejs/kit/vite';
+import { svelteTesting } from '@testing-library/svelte/vite';
 import { defineConfig } from 'vitest/config';
 
 export default defineConfig({
-  plugins: [sveltekit()],
+  plugins: [sveltekit(), svelteTesting()], // Kit 3: in vite.config.ts, keep the options inside sveltekit()
   test: {
     environment: 'jsdom',
-    globals: true,
     setupFiles: ['./src/test/setup.ts']
   }
 });
@@ -208,12 +214,13 @@ export default defineConfig({
 
 ```ts
 // src/test/setup.ts
-import '@testing-library/jest-dom';
+import '@testing-library/jest-dom/vitest';
 ```
 
 ### Component Testing
 
 ```ts
+import { test, expect } from 'vitest';
 import { render, screen } from '@testing-library/svelte';
 import userEvent from '@testing-library/user-event';
 import Counter from './Counter.svelte';
@@ -232,7 +239,7 @@ Load functions are plain async functions -- test without components:
 
 ```ts
 import { load } from './+page.server.js';
-import { vi } from 'vitest';
+import { test, expect, vi } from 'vitest';
 
 test('returns post for valid slug', async () => {
   const mockFetch = vi.fn().mockResolvedValue({
@@ -246,6 +253,7 @@ test('returns post for valid slug', async () => {
 ### Form Action Testing
 
 ```ts
+import { test, expect } from 'vitest';
 import { actions } from './+page.server.js';
 
 test('returns 422 on empty form', async () => {
@@ -273,11 +281,11 @@ npm create playwright
 
 ```svelte
 <script>
-  let id = crypto.randomUUID();
+  const id = $props.id(); // same value on server and client
 </script>
 
-<label for={id}>Email</label>
-<input {id} type="email" name="email" />
+<label for="{id}-email">Email</label>
+<input id="{id}-email" type="email" name="email" />
 ```
 
 ### ARIA in Runes Components
@@ -285,7 +293,7 @@ npm create playwright
 ```svelte
 <script>
   let expanded = $state(false);
-  let panelId = `panel-${crypto.randomUUID()}`;
+  const panelId = $props.id();
 </script>
 
 <button aria-expanded={expanded} aria-controls={panelId}
@@ -306,15 +314,15 @@ npm create playwright
 
 ### CSRF Protection
 
-SvelteKit validates `Origin` header on POST by default. In production, set `ORIGIN` env var:
+SvelteKit validates the `Origin` header on form submissions. With `adapter-node` behind a proxy, set `paths.origin` (Kit 3) or the `ORIGIN` variable:
 
 ```bash
-ORIGIN=https://myapp.com PORT=3000 node build
+ORIGIN=https://example.com PORT=3000 node build
 ```
 
 ### Server-Only Code
 
-Keep secrets in `src/lib/server/`. Importing from this path in client code is a compile error:
+Keep secrets in a `server/` directory (Kit 2: `src/lib/server/`) or a `*.server.ts` file. Importing them into client code fails the build:
 
 ```
 src/lib/server/
@@ -326,9 +334,8 @@ src/lib/server/
 ### Environment Variables
 
 ```ts
-// Server-only (never exposed to client)
-import { DATABASE_URL } from '$env/static/private';
-
-// Client-safe (PUBLIC_ prefix required)
-import { PUBLIC_API_URL } from '$env/static/public';
+// Kit 3, declared in src/env.ts
+import { DATABASE_URL } from '$app/env/private';   // server only
+import { PUBLIC_API_URL } from '$app/env/public';  // declared with public: true
+// Kit 2: $env/static/private and $env/static/public (PUBLIC_ prefix)
 ```

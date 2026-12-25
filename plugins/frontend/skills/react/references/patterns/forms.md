@@ -15,10 +15,10 @@ Actions are async functions passed to `<form action={fn}>`. React manages pendin
 Manages form submission state: previous result, wrapped action, and pending flag.
 
 ```tsx
-const [state, action, isPending] = useActionState(fn, initialState, permalink?);
+const [state, dispatchAction, isPending] = useActionState(reducerAction, initialState, permalink?);
 ```
 
-- `fn(previousState, formData)` -- called on submit; receives prior state and `FormData`
+- `reducerAction(previousState, payload)` -- receives prior state and the payload (`FormData` from a form); calls run sequentially
 - `initialState` -- starting value before first submission
 - `permalink` -- optional URL for progressive enhancement fallback
 - Replaces the deprecated `useFormState` from `react-dom`
@@ -89,7 +89,7 @@ function MyForm() {
 
 ## useOptimistic
 
-Displays an optimistic value while an async operation is pending. Reverts to real state on completion or error.
+Displays an optimistic value while an Action is pending, then returns to the real value. Call the setter inside an Action or `startTransition`.
 
 ```tsx
 import { useOptimistic } from "react";
@@ -212,3 +212,4 @@ Use `<button formAction={fn}>` to override the parent form's action per button:
 - Use `useOptimistic` for instant UI feedback on mutations
 - Always validate inputs server-side in Server Actions (they are public endpoints)
 - Forms with `action={serverAction}` work without JavaScript (progressive enhancement)
+- React 19.3 fires `onReset` when it resets a form automatically and uses the submitter in `FormData`

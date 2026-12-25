@@ -1,56 +1,69 @@
 ---
 name: remix
-description: "Covers Remix / React Router v7: nested routes with parallel data loading, loaders and actions (server-side data fetching and mutations), progressive enhancement via <Form> (works without JavaScript), clientLoader/clientAction for client-side caching, defer() for streaming slow data with <Suspense> and <Await>, per-route ErrorBoundary and HydrateFallback, useFetcher for non-navigation mutations, Vite integration, route configuration (explicit routes.ts and file-system conventions), type generation (Route.* types), deployment adapters (Node, Cloudflare, Express, Deno), and migration from Remix v2 to React Router v7. Use for \"Remix\", \"remix\", \"React Router v7\", \"react-router\", \"loader\", \"action Remix\", \"nested routes Remix\", \"useFetcher\", \"progressive enhancement Remix\" questions."
+description: "Covers React Router framework mode (v8 current, v7 supported), the successor to Remix v2, plus Remix 3: nested routes, loaders and actions, <Form> progressive enhancement, useFetcher, streaming with Suspense/Await, middleware, clientLoader/clientAction, error boundaries, routes.ts and file-system routes, Route.* type generation, deployment adapters, migration from Remix v2 and v7 to v8, and Remix 3 (the npm `remix` package, not React). Use for \"Remix\", \"Remix 3\", \"React Router\", \"react-router\", \"loader\", \"action Remix\", \"nested routes Remix\", \"useFetcher\", \"progressive enhancement Remix\" questions."
 license: MIT
 ---
 
-# Remix / React Router v7
+# Remix / React Router
 
-This skill covers Remix / React Router v7. Remix v2 rebranded to React Router v7 in late 2024 -- same team, same runtime model, same API.
+Three different things are called "Remix". Always identify which one the project uses before answering.
 
-It covers:
+| Line | Packages | What it is | Status (as of 2026-12-25) |
+|---|---|---|---|
+| React Router 8, framework mode | `react-router`, `@react-router/*` | React full-stack framework, the path forward from Remix v2 | Current: 8.5.5. Security-supported |
+| React Router 7, framework mode | same, `^7` | The release Remix v2 merged into | 7.18.8. Security-supported |
+| Remix 2 | `@remix-run/*` 2.x | Predecessor of React Router 7 | 2.17.5. End of life, no security updates |
+| Remix 3 | `remix` 3.x | A different framework with its own component model, not React | Current `remix`: 3.5.0. Security-supported |
 
-- Nested routes: route tree, parallel loader execution, code splitting, `<Outlet />`
-- Loaders: server-side GET data fetching, `params`, `request`, throwing Response for errors
-- Actions: server-side POST/PUT/DELETE mutations, FormData, redirect after success (PRG)
-- Progressive enhancement: `<Form>` works as plain HTML without JS; AJAX with JS
-- Streaming: `defer()` with `<Suspense>` and `<Await>` for slow data
-- Client loaders/actions: `clientLoader`, `clientAction`, `HydrateFallback`
-- Error boundaries: per-route `ErrorBoundary`, `isRouteErrorResponse`, error isolation
-- Data hooks: `useLoaderData`, `useActionData`, `useRouteLoaderData`, `useFetcher`, `useNavigation`
-- Route configuration: explicit `routes.ts`, file-system conventions via `@react-router/fs-routes`
-- Vite integration: `reactRouter()` plugin, HMR, code splitting, type generation
-- Deployment adapters: Node.js, Cloudflare Workers, Express, Deno
-- Migration: Remix v2 to React Router v7 (package renames, config, type generation)
+How to tell them apart:
+
+- `@remix-run/react` in `package.json` means Remix 2.
+- `react-router` plus `@react-router/dev` means framework mode (check the major). `react-router` without `@react-router/dev` is library (data or declarative) mode.
+- `remix` `^3` with imports such as `remix/router` or `remix/component` means Remix 3. Never give it loaders, `<Form>` or hooks; none of them exist there.
+
+Never run `npm i remix@latest` as an upgrade of a Remix 2 app: it installs Remix 3, a rewrite. Upgrade Remix 2 to React Router instead.
+
+Requirements:
+
+| | Node | React | Vite |
+|---|---|---|---|
+| React Router 8 | 22.22.0+ | 19.2.7+ | 7 or 8 |
+| React Router 7 | 20+ | 18+ | 5.1 to 8 |
+| Remix 3 | 24.3.0+ (or Bun 1.4.3+) | not used | no bundler |
+
+## Security floor
+
+Run the latest patch of the line in use (8.5.5 or 7.18.8). Advisories on the npm registry, checked 2026-12-25:
+
+| Affected | Issue | Patched in |
+|---|---|---|
+| `react-router` 7 < 7.18.5, 8 < 8.5.1 | Prototype pollution in vendored turbo-stream; DoS via route-manifest paths | 7.18.5, 8.5.1 |
+| `react-router` 7 < 7.18.3, 8 < 8.3.1 | `matchPath` ReDoS; open redirect via tab in `redirect()` | 7.18.3, 8.3.1 |
+| `react-router` 8 < 8.4.0 | XSS in meta refresh attributes | 8.4.0 |
+| `react-router` 7 < 7.12.0 | XSS via open redirects and `<ScrollRestoration>`; action CSRF | 7.12.0 |
+| `@react-router/node` 7 <= 7.9.3 | Critical: path traversal in file session storage | 7.9.4+ |
+| `@remix-run/node` <= 2.17.1, `@remix-run/server-runtime` <= 2.17.2, `@remix-run/react` < 2.17.3 | Path traversal, CSRF, XSS | 2.17.3+, then leave Remix 2 |
+
+The table is a selection. Run `npm audit` on the real lockfile.
 
 ## How to Approach Tasks
 
-When you receive a request:
+1. **Identify the line** with the list above, then read the matching file in `references/versions/`.
+2. **Classify** the request:
+   - **Data loading** -- `references/patterns/data-loading.md`
+   - **Forms / mutations** -- `references/patterns/forms.md`
+   - **Migration** -- `references/patterns/migration.md`
+   - **Architecture / Design** -- `references/architecture.md`
+   - **Best practices** -- `references/best-practices.md`
+   - **Troubleshooting** -- `references/diagnostics.md`
+   - **Configuration** -- `assets/react-router.config.ts` or `assets/routes.ts`
+3. **Analyze** with Web standards in mind (Request, Response, FormData, Headers). Do not add client state management for data that belongs in loaders and actions.
+4. **Recommend** `<Form>` over hand-written `fetch`, loaders over `useEffect`, actions over client-side mutation.
+5. **Verify** with `react-router typegen && tsc`, a production build, and a request with JavaScript disabled.
 
-1. **Classify** the request type:
-   - **Data loading** -- Load `references/patterns/data-loading.md`
-   - **Forms / mutations** -- Load `references/patterns/forms.md`
-   - **Migration** -- Load `references/patterns/migration.md`
-   - **Architecture / Design** -- Load `references/architecture.md`
-   - **Best practices** -- Load `references/best-practices.md`
-   - **Troubleshooting** -- Load `references/diagnostics.md`
-   - **Configuration** -- Reference `assets/react-router.config.ts` or `assets/routes.ts`
+## Core Expertise (framework mode, v8 and v7)
 
-2. **Identify context** -- Determine if the user is on Remix v2 or React Router v7. The API is identical; only package names and config file names changed.
-
-3. **Load context** -- Read the relevant reference file.
-
-4. **Analyze** -- Apply Remix-specific reasoning. Remix favors Web standards (Request, Response, FormData, Headers). Avoid recommending client-side state management for data that belongs in loaders/actions.
-
-5. **Recommend** -- Provide actionable guidance. Prefer `<Form>` over `fetch`, loaders over `useEffect`, and actions over client-side mutation.
-
-6. **Verify** -- Suggest validation steps (Network tab, `useNavigation().state`, ErrorBoundary testing).
-
-## Core Expertise
-
-### Nested Routes
-
-React Router v7 builds a route tree from `app/routes.ts`. Every route module can export `loader`, `action`, `ErrorBoundary`, `HydrateFallback`, and a default component. Parent layouts render `<Outlet />` for children.
+### Route configuration
 
 ```typescript
 // app/routes.ts
@@ -70,83 +83,99 @@ export default [
 ] satisfies RouteConfig;
 ```
 
-Key behaviors: each route owns its own data, error, and loading state. A child error does not unmount siblings. All loaders on the matched branch fire simultaneously (parallel). Each route is a separate Vite chunk.
+Each route owns its data, errors and code chunk. Loaders on the matched branch run in parallel. An error renders in the nearest `ErrorBoundary` and leaves parent layouts in place.
 
-### Loaders (GET)
+### Loaders, actions and generated types
 
-```typescript
-export async function loader({ params, request }: LoaderFunctionArgs) {
-  const product = await db.product.findUnique({ where: { id: params.id } });
-  if (!product) throw new Response("Not Found", { status: 404 });
+Always use the generated `Route.*` types. They type `params`, `loaderData` and `actionData` per route.
+
+```tsx
+// app/routes/products.$id.tsx
+import { Form, data, redirect } from "react-router";
+import type { Route } from "./+types/products.$id";
+
+export async function loader({ params }: Route.LoaderArgs) {
+  const product = await db.find(params.id);
+  if (!product) throw data("Not Found", { status: 404 });
   return { product };
 }
 
-export default function ProductPage() {
-  const { product } = useLoaderData<typeof loader>();
-  return <h1>{product.name}</h1>;
-}
-```
-
-### Actions (POST/PUT/DELETE)
-
-```typescript
-export async function action({ request, params }: ActionFunctionArgs) {
-  const formData = await request.formData();
-  const name = String(formData.get("name"));
-  await db.product.update({ where: { id: params.id }, data: { name } });
+export async function action({ request, params }: Route.ActionArgs) {
+  const form = await request.formData();
+  await db.rename(params.id, String(form.get("name")));
   return redirect(`/products/${params.id}`);
 }
-```
 
-### Progressive Enhancement
-
-```tsx
-<Form method="post">
-  <input name="email" type="email" />
-  <button type="submit">Subscribe</button>
-</Form>
-```
-
-Without JS: plain HTML form POST. With JS: fetch-based, no full reload.
-
-### Streaming with defer()
-
-```typescript
-export async function loader() {
-  const fastData = await getFastData();
-  const slowPromise = getSlowData();       // NOT awaited
-  return defer({ fastData, slowPromise });
-}
-
-export default function Page() {
-  const { fastData, slowPromise } = useLoaderData<typeof loader>();
+export default function ProductPage({ loaderData }: Route.ComponentProps) {
   return (
-    <>
-      <h1>{fastData.title}</h1>
-      <Suspense fallback={<p>Loading...</p>}>
-        <Await resolve={slowPromise}>
-          {(data) => <ReviewList reviews={data} />}
-        </Await>
-      </Suspense>
-    </>
+    <Form method="post">
+      <input name="name" defaultValue={loaderData.product.name} />
+      <button type="submit">Save</button>
+    </Form>
   );
 }
 ```
 
-### Per-Route Error Boundaries
+`useLoaderData<typeof loader>()` and `useActionData<typeof action>()` still work. `json()` and `defer()` were removed in React Router 7: return plain objects, and use `data()` only to set a status or headers.
+
+### Progressive enhancement
+
+`<Form method="post">` is a plain HTML POST without JavaScript and a fetch with it, hitting the same action. This needs `ssr: true`.
+
+### Streaming
+
+Return an unawaited promise from the loader and render it with `<Suspense>` and `<Await>`. No wrapper function is needed.
 
 ```tsx
-export function ErrorBoundary() {
-  const error = useRouteError();
-  if (isRouteErrorResponse(error)) {
-    return <h1>{error.status} -- {error.data}</h1>;
-  }
-  if (error instanceof Error) return <p>{error.message}</p>;
-  throw error;
+export async function loader() {
+  const reviews = getReviews();          // not awaited: streamed
+  const product = await getProduct();    // awaited: in the first HTML
+  return { product, reviews };
+}
+
+export default function Page({ loaderData }: Route.ComponentProps) {
+  return (
+    <Suspense fallback={<p>Loading...</p>}>
+      <Await resolve={loaderData.reviews} errorElement={<p>Failed.</p>}>
+        {(reviews) => <ReviewList reviews={reviews} />}
+      </Await>
+    </Suspense>
+  );
 }
 ```
 
-### useFetcher (Non-Navigation Mutations)
+### Middleware
+
+Export `middleware` for server-side checks shared by a route and its children. Always on in v8; v7 needs `future.v8_middleware: true`.
+
+```tsx
+import { createContext, redirect } from "react-router";
+
+export const userContext = createContext<User>();
+
+const requireUser: Route.MiddlewareFunction = async ({ request, context }) => {
+  const user = await getUser(request);
+  if (!user) throw redirect("/login");
+  context.set(userContext, user);
+};
+export const middleware: Route.MiddlewareFunction[] = [requireUser];
+```
+
+A parent loader never protects a child loader or action, because they run in parallel and can be requested alone. Use middleware, or check in every loader and action.
+
+### Error boundaries
+
+```tsx
+export function ErrorBoundary({ error }: Route.ErrorBoundaryProps) {
+  if (isRouteErrorResponse(error)) {
+    return <h1>{error.status} {String(error.data)}</h1>;
+  }
+  if (error instanceof Error) return <p>{error.message}</p>;
+  return <p>Unknown error</p>;
+}
+```
+
+### useFetcher (mutations without navigation)
 
 ```tsx
 function LikeButton({ postId }: { postId: string }) {
@@ -170,26 +199,26 @@ FormData requires `name` attributes. Unnamed inputs are not included.
 **3. No redirect after successful action**
 Always redirect after mutation (PRG pattern) to prevent double-submission on browser back.
 
-**4. useLoaderData returns undefined**
-Reading the wrong route's data. Use `useRouteLoaderData("routes/parent")` for parent data.
+**4. Parent data is not in useLoaderData**
+`useLoaderData` returns the current route's data only. Use `useRouteLoaderData("routes/parent")`.
 
-**5. defer values never resolve**
-Missing `<Suspense>` + `<Await>` wrapper around deferred data.
+**5. Importing `defer` or `json`**
+Both were removed in React Router 7. Return the object, with the slow promise unawaited.
 
 **6. Root ErrorBoundary missing full HTML**
 The root `ErrorBoundary` must render a complete `<html>` document since no layout wraps it.
 
 **7. Stale data after mutation**
-Loaders automatically re-run after actions on the same route. If data appears stale, check that the action returns a redirect.
+Loaders revalidate after actions, except when the action returns or throws a 4xx/5xx status. Check for a `shouldRevalidate` export or client-side caching in `clientLoader`.
 
 **8. clientLoader.hydrate without HydrateFallback**
-Setting `hydrate = true` without exporting `HydrateFallback` causes a flash of missing content.
+Setting `hydrate = true` without exporting `HydrateFallback` leaves nothing to render while it runs.
 
 ## Official Vendor Sources
 Cite and fetch only these domains for Remix / React Router; anything else needs owner vetting.
-- Vendor: Remix / React Router (Shopify); SSR runtime: Node.js project
+- Vendor: Remix / React Router teams (`remix-run` GitHub org); SSR runtime: Node.js project
 - Domains: `reactrouter.com`, `remix.run`, `github.com/remix-run`, `nodejs.org`
-- Key pages: https://reactrouter.com/explanation/sessions-and-cookies, https://nodejs.org/en/blog/release/v24.9.0
+- Key pages: https://reactrouter.com/upgrading/v7, https://github.com/remix-run/react-router/blob/main/SECURITY.md, https://github.com/remix-run/remix/blob/main/SECURITY.md, https://reactrouter.com/explanation/sessions-and-cookies, https://nodejs.org/en/blog/release/v24.9.0
 
 ## Post-Quantum Cryptography (PQC)
 
@@ -205,8 +234,11 @@ Read `references/encryption.md` for storage and transport encryption, PQ status,
 
 ## Reference Files
 
-- `references/architecture.md` -- Nested routes, loaders/actions, progressive enhancement
-- `references/best-practices.md` -- Data flow, form handling, error boundaries, deployment
+- `references/versions/react-router-8.md` -- Current major: requirements, breaking changes from v7, 8.x features
+- `references/versions/react-router-7.md` -- Remix v2 merge, v7 features, v8 future flags, Remix 2 status
+- `references/versions/remix-3.md` -- The `remix` 3 framework: model, APIs, what it is not
+- `references/architecture.md` -- Nested routes, data flow, adapters
+- `references/best-practices.md` -- Data flow, form handling, security, deployment
 - `references/diagnostics.md` -- Route errors, hydration issues, migration problems
 - `references/encryption.md` -- Cookie/session signing, secrets, TLS and PQC status, sources
 
@@ -217,6 +249,6 @@ Read `references/encryption.md` for storage and transport encryption, PQ status,
 
 ## Pattern Guides
 
-- `references/patterns/data-loading.md` -- Loaders, defer, clientLoader
+- `references/patterns/data-loading.md` -- Loaders, streaming, clientLoader
 - `references/patterns/forms.md` -- Actions, Zod validation, progressive enhancement
-- `references/patterns/migration.md` -- Remix v2 to React Router v7
+- `references/patterns/migration.md` -- Remix v2 to React Router 7, then 8

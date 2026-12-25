@@ -1,6 +1,6 @@
 # Next.js Diagnostics Reference
 
-Troubleshooting guide for build errors, caching issues, hydration problems, and performance analysis.
+Troubleshooting guide for build errors, caching issues, hydration problems, and performance analysis (Next.js 15 and 16, as of 2026-12-25).
 
 ---
 
@@ -34,11 +34,16 @@ Troubleshooting guide for build errors, caching issues, hydration problems, and 
 - Use `dynamic(() => import("./Component"), { ssr: false })` to skip SSR for problematic components
 - Ensure Server and Client Components render the same initial output
 
-### Middleware Timeout (Edge Runtime, v15)
+### Edge Runtime limits (15 middleware)
 
-- Edge Runtime has a 30-second timeout maximum; actual limits vary by platform
-- Offload heavy computation to Route Handlers (Node.js runtime)
-- In v16: use `proxy.ts` (Node.js runtime) for complex logic that needs full Node.js APIs
+- No full Node.js APIs; time limits depend on the host
+- On 15.5, opt into `runtime: "nodejs"` in the middleware config; on 16, use `proxy.ts`
+
+### Cache Components build errors (16)
+
+- "accessed outside of `<Suspense>`": wrap the component or add `use cache`
+- "Route segment config ... is not compatible with `nextConfig.cacheComponents`": remove `dynamic`/`revalidate`/`fetchCache`
+- Debug with `next build --debug-prerender`
 
 ### Async API Errors (v15/v16)
 
@@ -66,7 +71,7 @@ Run the codemod: `npx @next/codemod@canary next-async-request-api .`
 
 **Symptom**: Data updates in database but page shows old data.
 **Cause**: `fetch()` response cached with `force-cache` or `revalidate`.
-**Fix**: Call `revalidateTag(tag)` or `revalidatePath(path)` after mutations, or set shorter `revalidate` interval.
+**Fix**: Call `updateTag(tag)`, `revalidateTag(tag, "max")` (15: `revalidateTag(tag)`) or `revalidatePath(path)` after mutations, or set shorter `revalidate` interval.
 
 ### Router Cache Showing Old Pages
 
@@ -84,15 +89,16 @@ Run the codemod: `npx @next/codemod@canary next-async-request-api .`
 
 - Ensure the `fetch()` call uses the same tag string: `next: { tags: ["products"] }`
 - Tags must match exactly (case-sensitive string)
-- `revalidateTag` only works in Server Actions and Route Handlers -- not in Client Components
-- In v16, `revalidateTag` requires a second argument (cache profile): `revalidateTag("products", "hours")`
+- `revalidateTag` only works in Server Actions and Route Handlers -- not in Client Components or Proxy
+- In v16, `revalidateTag` requires a second argument: `revalidateTag("products", "max")`, or `updateTag` in a Server Action
 
 ### "use cache" Not Caching (v16)
 
 - Ensure `cacheComponents: true` is set in `next.config.ts`
 - The `"use cache"` directive must be at the top of the function body or file
+- `seconds`-class lifetimes are left out of prerenders
 - Verify the function is async -- `"use cache"` only works on async functions/components
-- Check that `cacheLife()` is called to specify a cache duration profile
+- Without `cacheLife()` the `default` profile applies (revalidate 15 minutes)
 
 ---
 
@@ -101,42 +107,27 @@ Run the codemod: `npx @next/codemod@canary next-async-request-api .`
 ### Bundle Analyzer
 
 ```bash
-npm install @next/bundle-analyzer
+npx next build --analyze            # 16.5+
+npx next experimental-analyze       # 16.1+
 ```
 
-```ts
-const withBundleAnalyzer = require("@next/bundle-analyzer")({
-  enabled: process.env.ANALYZE === "true",
-});
-module.exports = withBundleAnalyzer({ /* config */ });
-```
-
-```bash
-ANALYZE=true npm run build
-```
-
-Opens interactive treemap. Look for:
+For webpack builds (15, or `--webpack`) use `@next/bundle-analyzer`. Look for:
 - Unexpectedly large dependencies in client bundle
 - Server-only modules accidentally included in client bundle
 - Duplicate dependencies
 
 ### Build Output Analysis
 
-`next build` prints route sizes and First Load JS per route:
-- **Green**: < 130 kB First Load JS
-- **Yellow**: 130-200 kB
-- **Red**: > 200 kB -- investigate with bundle analyzer
-
-After build, `.next/server/app/` contains pre-rendered HTML. Verify expected routes are statically generated (circle icon) vs dynamically rendered (lambda icon) in the build output table.
+15 prints First Load JS per route; 16 does not. In both, check the render marker per route: `○` static, `●` SSG, `◐` partial prerender, `ƒ` dynamic.
 
 ### Core Web Vitals
 
 | Metric | Description | Next.js Fix |
 |---|---|---|
-| LCP | Largest Contentful Paint | `priority` on hero image, reduce TTFB with static rendering |
+| LCP | Largest Contentful Paint | `preload` on hero image (15: `priority`), reduce TTFB with static rendering |
 | CLS | Cumulative Layout Shift | `next/image` with dimensions, `next/font` for zero-shift fonts |
 | INP | Interaction to Next Paint | Minimize client JS, defer non-critical scripts |
-| TTFB | Time to First Byte | Static rendering, CDN, edge deployment |
+| TTFB | Time to First Byte | Static rendering or static shell, CDN |
 
 ### Web Vitals Reporting
 
@@ -166,7 +157,7 @@ export function WebVitals() {
 ### Parallel Route Slot Not Rendering
 
 **Symptom**: `@slotName` shows nothing or the page 404s.
-**Fix**: Add `default.tsx` to the slot directory returning `null`.
+**Fix**: Add `default.tsx` to the slot directory returning `null` (16 fails the build when it is needed and missing).
 
 ### Intercepting Route Shows Full Page Instead of Modal
 
@@ -197,8 +188,8 @@ export function WebVitals() {
 ### cookies() or headers() Called Outside Request Context
 
 **Symptom**: `cookies() was called outside a request scope`.
-**Cause**: Called inside a cached function or at module level.
-**Fix**: Call directly inside Server Components, Server Actions, or Route Handlers -- not inside cached helpers or module initialization.
+**Cause**: Called inside a `use cache` scope or at module level.
+**Fix**: Call directly inside Server Components, Server Actions, or Route Handlers -- and pass the values as arguments into cached functions.
 
 ### redirect() Swallowed by try/catch
 

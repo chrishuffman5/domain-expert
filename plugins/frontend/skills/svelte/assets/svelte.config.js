@@ -1,5 +1,5 @@
-// Annotated svelte.config.js for SvelteKit 2 + Svelte 5
-// Production-ready configuration with common options explained
+// Annotated svelte.config.js for SvelteKit 2 ONLY (checked with 2.70.4, 2026-12-25).
+// SvelteKit 3 rejects this file: configure it in vite.config.ts (see that asset).
 
 import adapter from "@sveltejs/adapter-auto";
 import { vitePreprocess } from "@sveltejs/vite-plugin-svelte";
@@ -23,9 +23,9 @@ const config = {
     adapter: adapter(),
 
     // --- Path Aliases ---
+    // $lib points at src/lib without configuration.
     alias: {
-      $lib: "src/lib", // default; $lib already points here
-      $components: "src/components", // custom alias
+      $components: "src/components", // custom alias (deprecated in SvelteKit 3)
     },
 
     // --- Prerendering ---
@@ -36,10 +36,10 @@ const config = {
     },
 
     // --- CSRF Protection ---
-    csrf: {
-      checkOrigin: true, // validates Origin header on POST requests
-      // Set to false ONLY in test environments
-    },
+    // On by default. checkOrigin is deprecated: list trusted cross-origin callers instead.
+    // csrf: {
+    //   trustedOrigins: ["https://payments.example.com"],
+    // },
 
     // --- Environment Variable Prefix ---
     // env: {
@@ -49,8 +49,8 @@ const config = {
 
   // --- Compiler Options ---
   compilerOptions: {
-    runes: true, // enforce runes mode globally (recommended for Svelte 5)
-    // Set to false only if migrating incrementally from Svelte 4
+    // runes: true forces runes mode on every component, dependencies included.
+    // Leave unset while any library or file still uses Svelte 4 syntax.
   },
 };
 

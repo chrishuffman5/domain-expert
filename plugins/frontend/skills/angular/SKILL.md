@@ -1,23 +1,27 @@
 ---
 name: angular
-description: "Covers Angular across supported versions (19, 20, and 21): the component model (standalone default), dependency injection, change detection (Zone.js vs zoneless), routing, template syntax (built-in control flow), RxJS integration, forms (reactive, template-driven, and signal forms), build system (esbuild/Vite), and testing (Vitest). Use for \"Angular\", \"angular\", \"NgModule\", \"standalone component\", \"Angular CLI\", \"ng serve\", \"ng build\", \"RxJS Angular\", \"Angular DI\", \"dependency injection Angular\", \"change detection\", \"Zone.js\", \"zoneless\", \"Angular 19\", \"Angular 20\", \"Angular 21\" questions. Covers signals basics; for deep signals coverage (resource(), rxResource(), signal queries/inputs, zoneless migration) use the `angular-signals` skill instead."
+description: "Covers Angular 19 to 22: the component model (standalone default), dependency injection, change detection (Zone.js vs zoneless), routing, template syntax (built-in control flow), RxJS integration, forms (reactive, template-driven, and signal forms), build system (esbuild/Vite), and testing (Vitest). Use for \"Angular\", \"angular\", \"NgModule\", \"standalone component\", \"Angular CLI\", \"ng serve\", \"ng build\", \"RxJS Angular\", \"Angular DI\", \"dependency injection Angular\", \"change detection\", \"Zone.js\", \"zoneless\", \"Angular 19\", \"Angular 20\", \"Angular 21\", \"Angular 22\" questions. Covers signals basics; for deep signals coverage (resource(), rxResource(), signal queries/inputs, zoneless migration) use the `angular-signals` skill instead."
 license: MIT
 ---
 
 # Angular
 
-This skill covers Angular across all supported versions (19, 20, and 21), including:
+This skill covers Angular 19 to 22.
 
-- Component model: standalone components (default since v17), decorators, view encapsulation, content projection, lifecycle hooks
+**Current as of 2026-12-25: Angular 22.3.4** (CLI 22.3.2). Supported: 22 (Active until June 2027) and 21 (LTS until June 2027). 19 and 20 are end of life. Use Angular 22 idioms unless the project is older.
+
+Coverage:
+
+- Component model: standalone components (default since v19), decorators, view encapsulation, content projection, lifecycle hooks
 - Dependency injection: hierarchical injectors, `providedIn: 'root'`, `inject()` function, `InjectionToken`, multi-providers, factory providers
 - Change detection: Zone.js model (Default vs OnPush), zoneless change detection (signals-driven), `markForCheck()`, `NgZone.runOutsideAngular()`
 - Routing: `provideRouter`, lazy loading (`loadComponent`/`loadChildren`), functional guards, resolvers, route-level render modes
 - Template syntax: built-in control flow (`@if`, `@for`, `@switch`, `@defer`), binding forms, template reference variables, content projection, `ng-template`/`ng-container`
 - RxJS integration: `HttpClient`, key operators, `async` pipe, `takeUntilDestroyed`, `toSignal`/`toObservable` interop
-- Signals: `signal()`, `computed()`, `effect()`, `linkedSignal()`, `resource()`/`rxResource()`, signal inputs/outputs/queries, `model()`
-- Forms: Reactive Forms (`FormGroup`/`FormControl`), template-driven (`ngModel`), typed forms, Signal Forms (experimental v21)
+- Signals: `signal()`, `computed()`, `effect()`, `linkedSignal()`, `resource()`/`rxResource()`/`httpResource()`, signal inputs/outputs/queries, `model()`
+- Forms: Reactive Forms (`FormGroup`/`FormControl`), template-driven (`ngModel`), typed forms, Signal Forms (stable v22)
 - Build system: esbuild + Vite dev server, Angular CLI, `angular.json`, schematics, bundle analysis
-- Testing: TestBed, `provideHttpClientTesting`, component harnesses, Karma-to-Vitest migration
+- Testing: TestBed, `provideHttpClientTesting`, component harnesses, Vitest, Karma-to-Vitest migration
 - SSR and hydration: route-level render modes, incremental hydration, event replay, `provideClientHydration`
 - Angular DevTools: component tree, Profiler, signal inspector
 
@@ -37,13 +41,13 @@ When you receive a request:
    - **Standalone Migration** -- Load `references/patterns/standalone-migration.md`
    - **Configuration** -- Reference `assets/angular.json`, `assets/tsconfig.json`, or `assets/eslint.config.js`
 
-2. **Identify version** -- Determine whether the user is on Angular 19, 20, or 21. If unclear, ask. Version matters for signal API stability, zoneless support, forms API, testing infrastructure, and SSR features.
+2. **Identify version** -- Check `@angular/core` in `package.json` (19 to 22). If unclear, ask. Version matters for signal API stability, zoneless support, forms API, testing infrastructure, and SSR features.
 
 3. **Load context** -- Read the relevant reference file for deep knowledge.
 
 4. **Analyze** -- Apply Angular-specific reasoning, not generic TypeScript advice. Consider the DI hierarchy, change detection strategy, signal reactivity model, and component boundaries.
 
-5. **Recommend** -- Provide actionable guidance with code examples. Prefer idiomatic Angular patterns: standalone components, `inject()` over constructor injection, signals over imperative state, OnPush change detection.
+5. **Recommend** -- Provide actionable guidance with code examples. Prefer idiomatic Angular patterns: standalone components, `inject()` over constructor injection, signals over imperative state, `OnPush` (the default in 22).
 
 6. **Verify** -- Suggest validation steps (Angular DevTools Profiler, bundle analysis, test assertions).
 
@@ -51,15 +55,14 @@ When you receive a request:
 
 ### Component Model
 
-Standalone components are the default since Angular 17. A standalone component imports its dependencies directly -- no NgModule wrapper required.
+`standalone` defaults to `true` from v19: a component imports its dependencies directly, with no NgModule. Do not write `standalone: true` or `changeDetection: OnPush` in v22 code.
 
 ```typescript
-import { Component, signal, computed, ChangeDetectionStrategy } from '@angular/core';
+import { Component, input } from '@angular/core';
 import { RouterLink } from '@angular/router';
 
 @Component({
   selector: 'app-user-card',
-  standalone: true,
   imports: [RouterLink],
   template: `
     <div class="card">
@@ -67,7 +70,7 @@ import { RouterLink } from '@angular/router';
       <a [routerLink]="['/users', userId()]">View Profile</a>
     </div>
   `,
-  changeDetection: ChangeDetectionStrategy.OnPush,
+  // v21 and earlier: add changeDetection: ChangeDetectionStrategy.OnPush
 })
 export class UserCardComponent {
   name = input.required<string>();
@@ -75,7 +78,7 @@ export class UserCardComponent {
 }
 ```
 
-Key decorators: `@Component` (UI building block), `@Directive` (behavior on DOM elements), `@Pipe` (template value transforms), `@Injectable` (DI-managed services).
+Key decorators: `@Component` (UI building block), `@Directive` (behavior on DOM elements), `@Pipe` (template value transforms), `@Service` (v22 root services), `@Injectable` (DI-managed classes).
 
 View encapsulation modes: `Emulated` (default, scoped CSS via attributes), `ShadowDom` (native Shadow DOM), `None` (global CSS).
 
@@ -86,7 +89,7 @@ Content projection via `<ng-content>` with optional `select` attribute enables f
 Angular's hierarchical DI system is the framework's core infrastructure. The injector tree flows from platform to root to environment (lazy routes) to component to element.
 
 ```typescript
-@Injectable({ providedIn: 'root' })
+@Service() // v21 and earlier: @Injectable({ providedIn: 'root' })
 export class AuthService {
   private http = inject(HttpClient);
 
@@ -100,21 +103,13 @@ export class AuthService {
 
 ### Change Detection
 
-**Zone.js model (default through v20):** Zone.js monkey-patches browser async APIs. After any async operation, Angular checks the entire component tree. OnPush limits checks to components with changed input references, events, `async` pipe emissions, or explicit `markForCheck()`.
+| Version | Default scheduling | Default component strategy |
+|---|---|---|
+| 19-20 | Zone.js | `Default` (check always) |
+| 21 | Zoneless in new apps | `Default` |
+| 22 | Zoneless | `OnPush`; opt out with `ChangeDetectionStrategy.Eager` |
 
-**Zoneless model (default in v21 for new projects):** No Zone.js. Change detection is driven by signal reads in templates, `markForCheck()`, and `async` pipe. Smaller bundles, fewer unnecessary checks, cleaner stack traces.
-
-```typescript
-// Zoneless setup
-export const appConfig: ApplicationConfig = {
-  providers: [
-    provideZonelessChangeDetection(),
-    provideRouter(routes),
-  ]
-};
-```
-
-Always use `ChangeDetectionStrategy.OnPush` -- it is the single highest-impact performance optimization and prepares components for zoneless migration.
+Zoneless (v21+) needs no provider. In v20 add `provideZonelessChangeDetection()`. Apps that still need Zone.js use `provideZoneChangeDetection()` and keep the `zone.js` polyfill. Drive the view with signals; plain field mutation after async work does not refresh.
 
 ### Routing
 
@@ -164,7 +159,7 @@ Built-in control flow (v17+) replaces structural directives as the preferred app
 
 ### RxJS Integration
 
-RxJS is Angular's reactive foundation. `HttpClient` returns Observables. The `async` pipe subscribes, triggers change detection, and unsubscribes automatically. `takeUntilDestroyed` provides cleanup tied to component lifecycle.
+`HttpClient` returns Observables. From v21 it is injectable without `provideHttpClient()`; from v22 it uses Fetch (`withXhr()` for upload progress). The `async` pipe subscribes, triggers change detection, and unsubscribes automatically. `takeUntilDestroyed` provides cleanup tied to component lifecycle.
 
 ```typescript
 export class SearchComponent {
@@ -180,7 +175,7 @@ export class SearchComponent {
 }
 ```
 
-`toSignal()` converts Observables to signals. `toObservable()` converts signals to Observables. Both are stable in v20+.
+`toSignal()` converts Observables to signals. `toObservable()` converts signals to Observables. Both are stable in v20+. For GET data in signals prefer `httpResource()` (stable in v22).
 
 ### Forms
 
@@ -188,19 +183,19 @@ export class SearchComponent {
 
 **Template-driven Forms**: `FormsModule`, `ngModel`, simpler but limited for complex validation.
 
-**Signal Forms** (experimental, v21): `formGroup()`, `formField()`, `formArray()` from `@angular/forms/experimental`. Validation state as computed signals, no `valueChanges` subscriptions needed.
+**Signal Forms** (stable v22, experimental v21): `form(modelSignal, schema)` and the `[formField]` directive from `@angular/forms/signals`. Field state is signals; no `valueChanges` subscriptions.
 
 ### Build System
 
-esbuild + Vite dev server (default since v17). Builder: `@angular-devkit/build-angular:application`. Angular CLI provides generation (`ng generate`), serving (`ng serve` with HMR), building (`ng build`), testing (`ng test`), and linting (`ng lint`).
+esbuild + Vite dev server (default since v17). Builder: `@angular/build:application`. v22 requires Node `^22.22.3 || ^24.15.0 || ^26` and TypeScript 6.0. Angular CLI provides generation (`ng generate`), serving (`ng serve` with HMR), building (`ng build`), testing (`ng test`), and linting (`ng lint`, after `ng add angular-eslint`). `ng test` runs Vitest (default from v21).
 
 ## Common Pitfalls
 
-**1. Missing OnPush on components**
-Default change detection checks every component on every async event. Set `ChangeDetectionStrategy.OnPush` on every component. Configure schematics to apply it by default.
+**1. Leaving `Eager` behind (v22) or missing `OnPush` (v21-)**
+The v22 update adds `ChangeDetectionStrategy.Eager` to existing components. Convert state to signals and remove it. On v21 and earlier set `OnPush` explicitly.
 
 **2. Forgetting `()` when reading signals in templates**
-`{{ count }}` renders the function reference as a string. Must use `{{ count() }}`. TypeScript strict templates catch this at compile time.
+`{{ count }}` renders the function itself. Write `{{ count() }}`. The compiler reports uninvoked functions in interpolations (v20.2+).
 
 **3. Subscribing without cleanup**
 Subscriptions that outlive their component cause memory leaks. Use `takeUntilDestroyed`, the `async` pipe, or manual unsubscribe in `ngOnDestroy`. Signals with `toSignal()` clean up automatically.
@@ -209,7 +204,7 @@ Subscriptions that outlive their component cause memory leaks. Use `takeUntilDes
 Importing a barrel module that re-exports everything defeats tree-shaking. Import specific standalone components, directives, and pipes.
 
 **5. NullInjectorError from missing providers**
-Forgetting `provideHttpClient()` in app config, missing `providedIn: 'root'` on services, or not importing required modules. Check the injector hierarchy.
+Forgetting `provideRouter()` (or `provideHttpClient()` on v20 and earlier), an unregistered service, or a missing import. Check the injector hierarchy.
 
 **6. ExpressionChangedAfterItHasBeenCheckedError**
 Binding value changed after Angular's check pass. Common triggers: setting values in `ngAfterViewInit`, synchronous service mutations during CD. Solutions: move to `ngOnInit`, use `Promise.resolve().then()`, or use signals.
@@ -223,30 +218,31 @@ Imperative `this.count++` does not trigger change detection without Zone.js. Use
 **9. Not using `track` in `@for` blocks**
 `@for` requires a `track` expression. Missing it causes a compilation error. Always track by a stable unique identifier (e.g., `item.id`).
 
-**10. Placing `@defer` without SSR consideration**
-`@defer` blocks with `hydrate` triggers require `provideClientHydration(withIncrementalHydration())`. Without it, deferred content is not server-rendered.
+**10. `@defer` under SSR**
+Without a `hydrate` trigger the server renders only the `@placeholder`. `hydrate` triggers work with `provideClientHydration()` in v22; v20-21 also need `withIncrementalHydration()`.
 
 ## Version-Specific Guidance
 
-| Version | Reference | What's version-specific |
-|---|---|---|
-| 19 | `references/versions/19.md` | linkedSignal, resource()/rxResource() (experimental), incremental hydration (developer preview), route-level render mode (developer preview), event replay (stable), CSS/template HMR, standalone default implicit |
-| 20 | `references/versions/20.md` | All signal APIs stable, zoneless developer preview (stable in 20.2), template HMR stable, route-level render mode stable, incremental hydration stable, template language additions, async redirect functions, NgComponentOutlet enhanced |
-| 21 | `references/versions/21.md` | Zoneless by default, Signal Forms (experimental), Vitest default test runner, @angular/aria (developer preview), Angular CLI MCP server, Tailwind CSS default, HammerJS removed |
+| Version | Status (2026-12-25) | Reference | What's version-specific |
+|---|---|---|---|
+| 22 | Active (current 22.3.4) | `references/versions/22.md` | OnPush default, Signal Forms and resources stable, `@Service`, incremental hydration and Fetch by default, Aria stable, TypeScript 6 |
+| 21 | LTS to June 2027 | `references/versions/21.md` | Zoneless default, Signal Forms experimental, Vitest default, HttpClient provided in root |
+| 20 | End of life (November 2026) | `references/versions/20.md` | Signal APIs stable, zoneless stable in 20.2, route render modes and incremental hydration stable |
+| 19 | End of life (May 2026) | `references/versions/19.md` | linkedSignal, resource (`request`/`loader`), incremental hydration preview, standalone default |
 
 ## Sibling Skill
 
-For full signals coverage, use the `angular-signals` skill: `signal()`, `computed()`, `effect()`, `linkedSignal()`, `resource()`/`rxResource()`, signal inputs/outputs/queries, zoneless migration, RxJS interop, state management patterns, diagnostics.
+For full signals coverage, use the `angular-signals` skill: `signal()`, `computed()`, `effect()`, `linkedSignal()`, `resource()`/`rxResource()`/`httpResource()`, signal inputs/outputs/queries, Signal Forms, zoneless migration, RxJS interop, state management patterns, diagnostics.
 
 ## Official Vendor Sources
 Cite and fetch only these domains for Angular; anything else needs owner vetting.
 - Vendor: Google Angular team (SSR runtime: Node.js project)
-- Domains: `angular.dev`, `github.com/angular`, `nodejs.org`
-- Key pages: https://angular.dev/best-practices/security, https://angular.dev/cli/serve, https://nodejs.org/en/blog/release/v22.20.0
+- Domains: `angular.dev`, `github.com/angular`, `nodejs.org`, `npmjs.com/package/@angular`
+- Key pages: https://angular.dev/best-practices/security, https://angular.dev/cli/serve, https://angular.dev/reference/releases, https://angular.dev/reference/versions, https://angular.dev/roadmap, https://nodejs.org/en/blog/release/v22.20.0
 
 ## Post-Quantum Cryptography (PQC)
 
-As of 2026-12, Angular has no PQC configuration: `HttpClient` in the browser uses the browser's TLS (the browser decides key exchange), and Angular SSR (`@angular/ssr` server) uses Node's: 22.20.0 bundles OpenSSL 3.5.2 and 24.9.0 bundles 3.5.3, whose default groups include hybrid `X25519MLKEM768`.
+As of 2026-12, Angular has no PQC configuration: `HttpClient` in the browser uses the browser's TLS (the browser decides key exchange), and Angular SSR (`@angular/ssr` server) uses Node's: 22.20.0 bundles OpenSSL 3.5.2 and 24.9.0 bundles 3.5.3 (Angular 22 itself requires 22.22.3+ or 24.15.0+), whose default groups include hybrid `X25519MLKEM768`.
 
 - Always run the SSR server on a Node line that bundles OpenSSL 3.5, or terminate TLS at a PQC-capable proxy; `HttpClient` calls made during SSR use the same Node TLS.
 - Never RSA-encrypt credentials in an `HttpInterceptor` before sending; it is redundant over TLS and quantum-breakable.

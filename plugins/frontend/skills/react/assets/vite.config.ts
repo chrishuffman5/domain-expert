@@ -1,90 +1,51 @@
-// Annotated vite.config.ts for React 19 + React Compiler
-// Production-ready configuration with common options explained
+// Vite 8 + @vitejs/plugin-react 6 + React 19 + React Compiler 1.0 (as of 2026-12-25).
+//
+//   npm install react@19 react-dom@19
+//   npm install -D vite@8 @vitejs/plugin-react@6 @rolldown/plugin-babel @babel/core
+//   npm install -D --save-exact babel-plugin-react-compiler@1.0.0
+//
+// plugin-react 6 transforms with Oxc and no longer bundles Babel: the old
+// `react({ babel: {...} })` option was removed. The compiler runs through
+// @rolldown/plugin-babel. Delete the babel() entry to build without the compiler.
 
+import babel from "@rolldown/plugin-babel";
+import react, { reactCompilerPreset } from "@vitejs/plugin-react";
 import { defineConfig } from "vite";
-import react from "@vitejs/plugin-react";
-import path from "path";
 
 export default defineConfig({
   plugins: [
-    react({
-      // --- React Compiler Integration ---
-      // The React Compiler (babel-plugin-react-compiler) automatically memoizes
-      // components and values, replacing manual useMemo/useCallback/React.memo.
-      //
-      // Prerequisites:
-      //   npm install -D babel-plugin-react-compiler eslint-plugin-react-compiler
-      //
-      // Remove this entire `babel` block to disable the compiler.
-      babel: {
-        plugins: [
-          [
-            "babel-plugin-react-compiler",
-            {
-              // "all"        = compile every file (recommended for new projects)
-              // "annotation" = only compile files with "use memo" directive
-              //                (recommended for incremental adoption)
-              compilationMode: "all",
-
-              // "none"  = report non-conforming code as warnings, skip it
-              // "error" = fail the build on non-conforming code
-              panicThreshold: "none",
-
-              // Target React version for compatibility checks
-              target: "19",
-            },
-          ],
-        ],
-      },
-
-      // --- Alternative: SWC for faster builds (no Compiler) ---
-      // If you don't need the React Compiler, use @vitejs/plugin-react-swc
-      // for significantly faster dev server starts and HMR:
-      //
-      //   npm install -D @vitejs/plugin-react-swc
-      //   import react from "@vitejs/plugin-react-swc";
-      //   plugins: [react()],
+    react(),
+    babel({
+      presets: [
+        reactCompilerPreset({
+          // "infer" (default): compile what looks like a component or hook.
+          // "annotation": only functions marked "use memo" (incremental adoption).
+          compilationMode: "infer",
+          // React 17 or 18: set target "17" | "18" and install react-compiler-runtime.
+        }),
+      ],
     }),
+    // Experimental alternative without Babel (native Rust port):
+    //   npm install -D oxc-transform-react
+    //   plugins: [react({ compiler: true })]
   ],
 
   resolve: {
-    alias: {
-      // Path alias matching tsconfig.json "paths" configuration
-      // Enables: import { Button } from "@/components/Button"
-      "@": path.resolve(__dirname, "./src"),
-    },
+    // Read "paths" from tsconfig.json, so aliases are declared once.
+    tsconfigPaths: true,
   },
 
   build: {
-    // Minimum target supporting all React 19 features
-    // ES2022 includes: top-level await, class fields, Error.cause
-    target: "es2022",
-
-    // Enable source maps in production builds
-    // Set to false to reduce build size if not using error tracking
-    sourcemap: true,
-
-    // Rollup options for advanced chunking
-    // rollupOptions: {
-    //   output: {
-    //     manualChunks: {
-    //       react: ['react', 'react-dom'],
-    //     },
-    //   },
-    // },
+    // The default target is "baseline-widely-available"; set build.target only
+    // to support a different browser range.
+    sourcemap: true, // Publishes your source. Use "hidden" to upload maps privately.
+    // Manual chunking lives under build.rolldownOptions.output.codeSplitting.
   },
 
   server: {
-    // Open browser automatically on dev server start
     open: true,
-
-    // Proxy API requests to backend during development
-    // Avoids CORS issues without configuring backend headers
     proxy: {
-      "/api": {
-        target: "http://localhost:3001",
-        changeOrigin: true,
-      },
+      "/api": { target: "http://localhost:3001", changeOrigin: true },
     },
   },
 });

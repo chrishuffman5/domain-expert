@@ -30,13 +30,16 @@ Hydration failed because the server rendered HTML didn't match the client.
 **Fixes:**
 
 ```jsx
-// For intentional mismatches (timestamps, browser extensions)
+// For intentional mismatches such as timestamps (one level deep)
 <time suppressHydrationWarning>{new Date().toLocaleString()}</time>
 
-// React 19: data-allow-mismatch attribute
-<span data-allow-mismatch>{clientOnlyValue}</span>
+// React 19.3: render only in the browser (wrap in <Suspense>)
+function LocalValue() {
+  use(browser());                 // from 'react-dom'
+  return <span>{clientOnlyValue}</span>;
+}
 
-// Client-only rendering pattern
+// Before 19.3: client-only rendering pattern
 function ClientOnlyDate() {
   const [date, setDate] = useState(null);
   useEffect(() => setDate(new Date().toLocaleDateString()), []);
@@ -168,6 +171,6 @@ Use `pnpm` `peerDependencyRules` or yarn `resolutions` to force a single version
 
 ### Module Resolution Issues
 
-- **ESM/CJS mismatch:** React 19 ships as ESM. Older toolchains may need CJS interop.
+- **ESM/CJS mismatch:** React 19 is published as CommonJS (UMD builds were removed). Bundlers handle the interop; loading it without a bundler needs an ESM CDN.
 - **`exports` field conflicts:** Library `package.json` `exports` maps may not include the condition your bundler uses. Check for `module`, `browser`, `import`, `require`.
-- **TypeScript type mismatches:** React 19 ships its own types. Remove `@types/react` or ensure versions align. `@types/react` is needed for React 18.
+- **TypeScript type mismatches:** React ships no types. Install `@types/react` and `@types/react-dom` with the same major as `react`.

@@ -12,6 +12,10 @@ Troubleshooting guide for build errors, hydration issues, content layer debuggin
 | Schema validation error on frontmatter | Frontmatter does not match Zod schema | Check field types; use `z.coerce.date()` for dates |
 | `getStaticPaths` required | Dynamic route in static mode with no paths | Export `getStaticPaths()` or set `prerender = false` |
 | Adapter not found | SSR output with no adapter | Run `npx astro add <adapter>` |
+| `LegacyContentConfigError` | config still at `src/content/config.ts` | move to `src/content.config.ts`, add loaders |
+| `Astro.glob is not a function` | removed in 6 | `import.meta.glob()` |
+| `[CompilerError] Unexpected token` after upgrading to 7 | unclosed or malformed tag | close the tag |
+| Build fails asking for `@astrojs/markdown-remark` | remark/rehype plugins on 7 | install it, set `markdown.processor: unified()` |
 | `process is not defined` | Node.js API used in client bundle | Move to server-only context or use `import.meta.env` |
 
 ### First-Pass Fix for Any Build Failure
@@ -42,7 +46,7 @@ Check browser console for JS errors. Use `client:only="react"` to confirm it is 
 
 ## Content Layer Debugging
 
-- Run `astro build --verbose` to see loader execution and entry counts.
+- Run `astro build --verbose` to see loader execution; on 7.4+ add `--timings` for slow builds.
 - Check `.astro/` directory for generated type definitions -- confirms collections are recognized.
 - If entries are missing, verify the `glob()` pattern matches actual file paths.
 - `store.clear()` in custom loaders ensures stale entries are removed on rebuild.
@@ -84,7 +88,7 @@ Does not use `client:*` directives. Include via `<script>` tag or `@astrojs/alpi
 [ERROR] Cannot find collection "blog"
 ```
 
-Ensure `src/content.config.ts` exports the collection in the `collections` object.
+Ensure `src/content.config.ts` exports the collection in the `collections` object and gives it a `loader`.
 
 ### Server Island Without Adapter
 
@@ -100,4 +104,4 @@ Server Islands need server-side rendering capability. Install an adapter even if
 [ERROR] Missing required environment variable: DATABASE_URL
 ```
 
-Variables declared in `astro:env` schema are validated at build time. Set the variable in your environment or `.env` file.
+Public variables are validated at build; secrets when `astro:env/server` is imported (at startup with `validateSecrets: true`). Set the variable in the environment or `.env`.

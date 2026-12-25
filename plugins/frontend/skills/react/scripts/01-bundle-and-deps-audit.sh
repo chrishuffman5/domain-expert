@@ -6,7 +6,7 @@
 # Interpretation: Total JS over ~200-300KB gzipped hurts Core Web Vitals on mobile - the biggest chunks are your
 #                 code-splitting targets (route-level React.lazy). A single huge vendor chunk = a heavy library
 #                 (moment, lodash-with-no-tree-shaking, an icon set imported whole) - check the largest files against
-#                 your imports. React 18 in package.json for a new build = you miss React 19's Actions/use()/compiler.
+#                 your imports. React 18 in package.json for a new build = you miss React 19's Actions and use().
 #                 npm audit criticals in a frontend dep = supply-chain risk shipped to every user's browser.
 # Next step:      Route-split the largest chunks; replace/trim the heavy libraries; patch audit findings
 

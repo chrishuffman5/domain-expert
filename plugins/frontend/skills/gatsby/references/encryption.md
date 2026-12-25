@@ -28,7 +28,7 @@
 
 ## Verification gaps
 
-- Gatsby support for Node 22.x not stated in the 5.16 release notes (2026-12-05).
+- None for Node support: 22 was added in 5.15 and 24 in 5.16 (checked 2026-12-25).
 
 ## Sources
 

@@ -6,7 +6,7 @@ Step-by-step guide for migrating Angular applications from NgModule-based archit
 
 ## Overview
 
-Standalone components (default since Angular 17) import dependencies directly without NgModule wrappers. Migration can be done incrementally -- standalone and NgModule-based components coexist.
+Standalone components (CLI default since 17, framework default since 19) import dependencies directly without NgModule wrappers. Migration can be done incrementally -- standalone and NgModule-based components coexist.
 
 ---
 
@@ -19,7 +19,7 @@ ng generate @angular/core:standalone
 ```
 
 The schematic runs in three phases:
-1. **Convert components**: adds `standalone: true` and moves `imports` from NgModule to component
+1. **Convert components**: makes them standalone and moves `imports` from the NgModule to each component
 2. **Remove unnecessary NgModules**: deletes modules that only served as import containers
 3. **Bootstrap as standalone**: converts `AppModule` bootstrap to `bootstrapApplication()`
 
@@ -43,16 +43,15 @@ export class UserModule {}
 **After (Standalone):**
 
 ```typescript
+// v19+: standalone: true is the default. Add it explicitly only on v18 and earlier.
 @Component({
-  standalone: true,
   imports: [ReactiveFormsModule, UserCardComponent],
   // ...
 })
 export class UserListComponent {}
 
 @Component({
-  standalone: true,
-  imports: [CommonModule],
+  imports: [DatePipe],
   // ...
 })
 export class UserCardComponent {}
@@ -87,8 +86,8 @@ bootstrapApplication(AppComponent, appConfig);
 export const appConfig: ApplicationConfig = {
   providers: [
     provideRouter(routes),
-    provideHttpClient(),
-    provideAnimationsAsync(),
+    // v21+: HttpClient needs no provider unless you add features
+    // @angular/animations is deprecated (20.2): use animate.enter / animate.leave with CSS
   ]
 };
 ```
@@ -130,8 +129,7 @@ export class CoreModule {}
 // app.config.ts
 export const appConfig: ApplicationConfig = {
   providers: [
-    provideHttpClient(withInterceptorsFromDi()),
-    // or use functional interceptors:
+    // functional interceptors (preferred); use withInterceptorsFromDi() for class-based ones
     provideHttpClient(withInterceptors([authInterceptor])),
   ]
 };
@@ -145,7 +143,6 @@ Some libraries still ship as NgModules. Import them directly in standalone compo
 
 ```typescript
 @Component({
-  standalone: true,
   imports: [MatButtonModule, MatCardModule], // Angular Material modules
 })
 export class DashboardComponent {}

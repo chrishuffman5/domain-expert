@@ -1,15 +1,16 @@
 # Astro Content Layer Patterns
 
-Patterns for collections, loaders, and schemas in Astro 5's Content Layer API.
+Patterns for collections, loaders, and schemas in the Content Layer API (Astro 5+; samples use the Astro 6/7 `astro/zod` import).
 
 ---
 
 ## Collection Definition
 
-Config file location: `src/content.config.ts` (v5 change from `src/content/config.ts`).
+Config file location: `src/content.config.ts` (the old `src/content/config.ts` no longer works in 6+).
 
 ```typescript
-import { defineCollection, z } from 'astro:content';
+import { defineCollection } from 'astro:content';
+import { z } from 'astro/zod';
 import { glob, file } from 'astro/loaders';
 
 const blog = defineCollection({
@@ -20,7 +21,7 @@ const blog = defineCollection({
     publishDate: z.coerce.date(),
     tags: z.array(z.string()).default([]),
     draft: z.boolean().default(false),
-    cover: z.string().url().optional(),
+    cover: z.url().optional(),
   }),
 });
 
@@ -66,7 +67,8 @@ const { Content, headings } = await render(post);
 ## Cross-Collection References
 
 ```typescript
-import { defineCollection, reference, z } from 'astro:content';
+import { defineCollection, reference } from 'astro:content';
+import { z } from 'astro/zod';
 
 const blog = defineCollection({
   loader: glob({ pattern: '**/*.md', base: './src/content/blog' }),

@@ -1,4 +1,4 @@
-# Remix / React Router v7 Diagnostics Reference
+# React Router Framework Mode Diagnostics (v8 and v7)
 
 Troubleshooting guide for route errors, hydration issues, and migration problems.
 
@@ -8,12 +8,15 @@ Troubleshooting guide for route errors, hydration issues, and migration problems
 
 | Symptom | Likely Cause | Fix |
 |---|---|---|
-| `ErrorBoundary` never renders | Missing `export function ErrorBoundary` | Add the export |
+| Error shows in a parent boundary | Route has no `ErrorBoundary` export | Add the export |
 | 405 Method Not Allowed | Form `method="post"` but no `action` export | Add `export async function action` |
 | Action receives empty FormData | Missing `name` attributes on inputs | Add `name` to every input |
-| `useLoaderData` returns `undefined` | Reading wrong route's data | Use `useRouteLoaderData("route-id")` |
-| `defer` values never resolve | Missing `<Suspense>` + `<Await>` | Wrap deferred value with `<Await>` |
-| Stale data after mutation | No redirect after action | `return redirect(...)` after success |
+| Parent data missing in `useLoaderData` | It returns the current route only | Use `useRouteLoaderData("route-id")` |
+| `defer`/`json` is not exported | Removed in v7 | Return a plain object |
+| Streamed data blocks the page | The promise was awaited, or returned bare | Return `{ key: promise }` unawaited |
+| `context.set` is `unknown` (v7) | Middleware flag off | Set `future.v8_middleware: true`, re-run typegen |
+| Action submission rejected behind a proxy | `Origin` does not match request host | Fix proxy headers or set `allowedActionOrigins` |
+| Stale data after mutation | `shouldRevalidate` returns `false`, or `clientLoader` cache | Revalidate or clear the cache |
 | Double form submission | No redirect (PRG pattern missing) | Always redirect after successful action |
 
 ---
@@ -24,7 +27,6 @@ Troubleshooting guide for route errors, hydration issues, and migration problems
 |---|---|---|
 | Text content mismatch | Server/client render differ | Avoid `Date.now()`, `Math.random()` in render |
 | Flash of loading state | `clientLoader.hydrate = true` without fallback | Export `HydrateFallback` component |
-| Stale data after mutation | No redirect after action | `return redirect(...)` after success |
 | Console warning: "Hydration failed" | Dynamic content differs between SSR and CSR | Use `useEffect` for client-only values |
 
 ---
@@ -40,15 +42,15 @@ Troubleshooting guide for route errors, hydration issues, and migration problems
 
 ---
 
-## Migration Issues (Remix v2 to React Router v7)
+## Migration Issues (Remix v2 to React Router)
 
 | Symptom | Cause | Fix |
 |---|---|---|
 | Import errors after migration | Old `@remix-run/*` packages | Replace with `react-router` / `@react-router/*` |
-| Config not found | `remix.config.js` still present | Rename to `react-router.config.ts` |
+| Options ignored after migration | Still passed to the Vite plugin | Move them to `react-router.config.ts` |
 | Routes not loading | File routes not registered | Create `routes.ts` or use `flatRoutes()` |
 | Type errors | Missing generated types | Run `npx react-router typegen` |
-| Build fails | Remix dev plugin in vite.config | Replace with `reactRouter()` from `@react-router/dev/vite` |
+| Build fails | Remix plugin still in vite.config | Replace with `reactRouter()` from `@react-router/dev/vite` |
 
 ---
 
@@ -57,7 +59,7 @@ Troubleshooting guide for route errors, hydration issues, and migration problems
 ### Network Tab
 
 All loader and action requests appear in the browser Network tab. Look for:
-- `?_data=routes/...` query parameter (data requests)
+- URLs ending in `.data` (data requests; `/_.data` for the root in v8). `?_data=` belongs to Remix 2 without single fetch
 - Response headers for redirect chains
 - 4xx/5xx status codes from loaders/actions
 

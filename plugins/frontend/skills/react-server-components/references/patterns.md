@@ -37,9 +37,9 @@ export default async function DashboardPage() {
 
 ### Fetch Deduplication
 
-React automatically deduplicates identical `fetch()` calls during a single render pass. Multiple components calling `fetch('https://api.example.com/user')` execute one request.
+Next.js memoizes identical `GET` `fetch()` calls during a single render pass, so several components calling the same URL execute one request. This is framework behavior; do not assume it elsewhere.
 
-For custom DB clients, use `React.cache()` for request-scoped memoization:
+For custom DB clients, or outside Next.js, use `React.cache()` for request-scoped memoization:
 
 ```tsx
 import { cache } from 'react';
@@ -69,7 +69,7 @@ export default async function ProductPage({ id }) {
 // AddToCartButton.tsx ("use client")
 export default function AddToCartButton({ product }) {
   const [added, setAdded] = useState(false);
-  return <button onClick={() => setAdded(true)}>{product.name}</button>;
+  return <button onClick={() => setAdded(true)}>{added ? 'Added' : product.name}</button>;
 }
 ```
 
@@ -124,7 +124,7 @@ Offload heavy parsing, formatting, or transformation to the server:
 import { marked } from 'marked'; // NOT shipped to client
 
 export default function MarkdownContent({ raw }) {
-  const html = marked.parse(raw);
+  const html = sanitize(marked.parse(raw) as string); // marked does not sanitize
   return <div dangerouslySetInnerHTML={{ __html: html }} />;
 }
 ```
@@ -205,9 +205,9 @@ export default function ProductCard({ product }) {
 // providers.tsx ("use client")
 export function ThemeProvider({ children }) {
   const [theme, setTheme] = useState('light');
-  return <ThemeContext.Provider value={{ theme, setTheme }}>
+  return <ThemeContext value={{ theme, setTheme }}>
     {children}
-  </ThemeContext.Provider>;
+  </ThemeContext>;
 }
 
 // layout.tsx (Server Component)
@@ -236,34 +236,43 @@ Does the component use hooks, events, or browser APIs?
 
 RSC payloads can be cached at the HTTP level (CDN) or in memory. Navigation between cached routes is near-instant.
 
-### Next.js Revalidation
+### Next.js 16 with Cache Components
+
+Enable `cacheComponents: true` in `next.config.ts`.
 
 ```tsx
-// Time-based
-export const revalidate = 60; // seconds
+import { cacheLife, cacheTag, updateTag, revalidateTag } from 'next/cache';
 
-// On-demand in Server Actions
-import { revalidatePath, revalidateTag } from 'next/cache';
+async function getProducts() {
+  'use cache';
+  cacheLife('hours');
+  cacheTag('product-list');
+  return db.products.findMany();
+}
 
-async function updateProduct(id, data) {
+export async function updateProduct(id: string, data: ProductInput) {
   'use server';
+  await requireProductEditor(id);       // authorize first
   await db.products.update(id, data);
-  revalidatePath('/products');
-  revalidateTag('product-list');
+  updateTag('product-list');            // Server Actions: the next read waits for fresh data
+  // revalidateTag('product-list', 'max');  // alternative: serve stale while revalidating
 }
 ```
 
-### Fetch Cache Options (Next.js)
+### Previous model (without Cache Components)
 
 ```tsx
-await fetch(url, { cache: 'force-cache' });           // cache indefinitely
+export const revalidate = 60;                          // route segment, seconds
+await fetch(url, { cache: 'force-cache' });            // opt in; fetch is not cached by default
 await fetch(url, { cache: 'no-store' });               // never cache
 await fetch(url, { next: { revalidate: 3600 } });      // time-based
 await fetch(url, { next: { tags: ['product-list'] } }); // tag for invalidation
 ```
 
+`revalidateTag` takes a second argument in Next.js 16; the single-argument form is deprecated.
+
 ### Cache Invalidation Strategy
 
-- Tag fetches and revalidate tags on mutation (most predictable)
+- Tag cached data and invalidate the tag on mutation (most predictable)
 - Avoid time-based for data requiring immediate consistency
-- Use `no-store` for personalized/user-specific content (avoid CDN caching)
+- Never put user-specific data in a shared cache

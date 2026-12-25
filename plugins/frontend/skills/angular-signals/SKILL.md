@@ -6,14 +6,14 @@ license: MIT
 
 # Angular Signals
 
-This skill covers Angular's Signals system -- the reactive primitives that power modern Angular applications -- across the full signal lifecycle from v16 (developer preview) through v21 (zoneless default), including:
+This skill covers Angular's Signals system -- the reactive primitives that power modern Angular applications -- across the full signal lifecycle from v16 (developer preview) through v22 (current: 22.3.4 as of 2026-12-25), including:
 
-- Core primitives: `signal()`, `computed()`, `effect()`, `linkedSignal()` (v19+), `resource()`/`rxResource()` (v19+)
+- Core primitives: `signal()`, `computed()`, `effect()`, `linkedSignal()`, `resource()`/`rxResource()`/`httpResource()`
 - Signal-based component APIs: `input()`, `output()`, `model()`, `viewChild()`, `viewChildren()`, `contentChild()`, `contentChildren()`
 - Zoneless change detection: how it works, migration from Zone.js, hybrid strategies
 - RxJS interop: `toSignal()`, `toObservable()`, bridging patterns
 - State management: signal stores, service patterns, comparison with NgRx
-- Signal Forms: experimental form primitives built on signals (v21)
+- Signal Forms (experimental in v21, stable in v22)
 - Diagnostics: common pitfalls, debugging techniques, Angular DevTools signal inspector
 
 ## How to Approach Tasks
@@ -26,13 +26,14 @@ This skill covers Angular's Signals system -- the reactive primitives that power
    - **Troubleshooting** -- Use the diagnostics section below
 
 2. **Identify version** -- Signal API stability varies by version:
-   - v19: `linkedSignal`, `resource()` experimental
-   - v20: all signal APIs stable
-   - v21: zoneless default, Signal Forms experimental
+   - v19: `linkedSignal` preview, `resource()` experimental with `request`/`loader` (end of life)
+   - v20: core signal APIs stable; `request` became `params` (end of life)
+   - v21 (LTS): zoneless default; resources and Signal Forms experimental
+   - v22 (current): resources and Signal Forms stable; `OnPush` default
 
 3. **Load context** -- Read the relevant reference file for deep knowledge.
 
-4. **Recommend** -- Provide signal-idiomatic solutions. Prefer `computed()` over `effect()` for derived state, `linkedSignal()` over manual reset patterns, `resource()` over effects with HTTP calls.
+4. **Recommend** -- Provide signal-idiomatic solutions. Prefer `computed()` over `effect()` for derived state, `linkedSignal()` over manual reset patterns, `resource()`/`httpResource()` over effects with HTTP calls. Examples use v22 names.
 
 ## Core Primitives
 
@@ -108,6 +109,7 @@ A writable signal that auto-resets when a source signal changes.
 ```typescript
 const country = signal('US');
 const city = linkedSignal(() => getDefaultCity(country()));
+// v22.1+: linkedSignal(computation, { set }) can write back to the source
 
 city.set('Boston');    // writable override
 country.set('CA');     // city resets to default for CA
@@ -116,7 +118,7 @@ country.set('CA');     // city resets to default for CA
 Options object form for preserving previous values:
 
 ```typescript
-const selected = linkedSignal({
+const selected = linkedSignal<string[], string>({
   source: options,
   computation: (newOptions, previous) => {
     if (previous && newOptions.includes(previous.value)) return previous.value;
@@ -125,15 +127,15 @@ const selected = linkedSignal({
 });
 ```
 
-### resource() and rxResource() -- Async Data (v19+)
+### resource(), rxResource() and httpResource() -- Async Data (stable in v22)
 
 ```typescript
 productResource = resource({
-  request: this.productId,
-  loader: async ({ request: id, abortSignal }) => {
+  params: () => this.productId(),
+  loader: async ({ params: id, abortSignal }) => {
     const res = await fetch(`/api/products/${id}`, { signal: abortSignal });
     return res.json();
-  }
+  },
 });
 ```
 
@@ -141,12 +143,72 @@ productResource = resource({
 import { rxResource } from '@angular/core/rxjs-interop';
 
 productResource = rxResource({
-  request: this.productId,
-  loader: ({ request: id }) => this.http.get<Product>(`/api/products/${id}`)
+  params: () => this.productId(),
+  stream: ({ params: id }) => this.http.get<Product>(`/api/products/${id}`),
 });
 ```
 
-Status values: `idle`, `loading`, `reloading`, `resolved`, `error`, `local`.
+```typescript
+import { httpResource } from '@angular/common/http';
+
+product = httpResource<Product>(() => `/api/products/${this.productId()}`);
+```
+
+Status values: `idle`, `loading`, `reloading`, `resolved`, `error`, `local`. `params` returning `undefined` gives `idle`. `value()` throws in `error`: check `hasValue()`. Use `resource` for reads only; send mutations with `HttpClient`.
+
+## Signal Forms (stable in v22, experimental in v21)
+
+The form model is a writable signal; `form()` wraps it in a field tree. Call a field to read its state.
+
+```typescript
+import { Component, signal } from '@angular/core';
+import { form, FormField, FormRoot, required, email, validateHttp } from '@angular/forms/signals';
+
+@Component({
+  selector: 'app-signup',
+  imports: [FormField, FormRoot],
+  template: `
+    <form [formRoot]="f">
+      <input type="email" [formField]="f.email" />
+      @if (f.email().touched()) {
+        @for (error of f.email().errors(); track error) { <p>{{ error.message }}</p> }
+      }
+      <button type="submit" [disabled]="f().submitting()">Sign up</button>
+    </form>
+  `,
+})
+export class Signup {
+  readonly model = signal({ email: '' });
+
+  readonly f = form(
+    this.model,
+    (p) => {
+      required(p.email, { message: 'Email is required' });
+      email(p.email);
+      validateHttp(p.email, {
+        request: ({ value }) => `/api/check?email=${value()}`,
+        onSuccess: (taken: boolean) => (taken ? { kind: 'taken', message: 'Email in use' } : undefined),
+        onError: () => ({ kind: 'network', message: 'Could not check' }),
+      });
+    },
+    {
+      submission: {
+        action: async (field) => {
+          const res = await fetch('/api/signup', { method: 'POST', body: JSON.stringify(field().value()) });
+          return res.ok ? undefined : { kind: 'server', message: 'Sign-up failed' };
+        },
+      },
+    },
+  );
+}
+```
+
+- Field state: `value`, `errors()`, `getError(kind)`, `valid()`, `invalid()`, `pending()`, `touched()`, `dirty()`, `submitting()`.
+- Other rules: `validate`, `validateTree`, `validateAsync`, `disabled`, `hidden`, `readonly`, `debounce`, `applyEach`, `schema`, `min`, `max`, `minLength`, `maxLength`, `pattern`.
+- Arrays: change the model signal (`model.update(...)`); iterate `@for (item of f.items; track item)`.
+- Without `FormRoot`, call `submit(f, action)`.
+- Reactive Forms interop: `compatForm` and `SignalFormControl` from `@angular/forms/signals/compat`.
+- There is no `@angular/forms/experimental`, `formGroup()`, `formField()` factory or `[signalField]`.
 
 ## Signal-Based Component APIs
 
@@ -196,7 +258,7 @@ All signal queries update reactively and work naturally in `computed()` and `eff
 ### Service with Signals (Recommended)
 
 ```typescript
-@Injectable({ providedIn: 'root' })
+@Service() // v21 and earlier: @Injectable({ providedIn: 'root' })
 export class CartService {
   private _items = signal<CartItem[]>([]);
 
@@ -225,13 +287,13 @@ export class CartService {
 
 ### Comparison: Signals vs NgRx vs ComponentStore
 
-| Concern | Signals | NgRx Store | ComponentStore |
+| Concern | Signal service | NgRx SignalStore (`@ngrx/signals`) | NgRx Store |
 |---|---|---|---|
-| Boilerplate | Minimal | High | Medium |
-| DevTools | Angular DevTools | Redux DevTools | Redux DevTools |
-| Time travel | No | Yes | Yes |
-| Best for | Local + simple shared state | Large-scale, audit-critical | Component-scoped complex state |
-| Bundle impact | Zero (built-in) | ~50KB | ~15KB |
+| Boilerplate | Minimal | Low | High |
+| Extra dependency | None | Yes | Yes |
+| Best for | Local and simple shared state | Feature state with structure | App-wide event-driven state, time-travel debugging |
+
+Match the NgRx major to Angular (22.x for Angular 22).
 
 ## Effect Patterns
 
@@ -287,32 +349,33 @@ Reading `doubled()` in a plain method captures the current value -- it is not re
 
 ### Memory Leaks from Manual toSignal()
 
-`toSignal()` with `manualCleanup: true` requires explicit cleanup via `DestroyRef`.
+With `manualCleanup: true`, `toSignal()` stays subscribed until the Observable completes. Use it only for streams that complete.
 
-### resource() with Null Request
+### resource() with Undefined Params
 
-When the request signal returns null/undefined, `resource()` enters idle state. The loader does not run. This is intentional but can be surprising.
+When `params` returns `undefined`, the resource is `idle` and the loader does not run. `null` is a normal value and runs it.
 
 ### Third-Party Libraries After Removing Zone.js
 
-Libraries calling Angular APIs from outside the zone will not trigger change detection. Fix: `markForCheck()` in the library callback.
+Callbacks that mutate plain fields do not refresh the view. Fix: write to a signal in the callback, or call `markForCheck()`.
 
 ## Version History
 
 | Version | Signals Milestone |
 |---|---|
-| v16 | Developer Preview: `signal()`, `computed()`, `effect()` |
-| v17 | Stable core primitives. Signal inputs/queries developer preview |
-| v18 | `toSignal()`/`toObservable()` stable. NgRx Signal Store |
-| v19 | `resource()`/`rxResource()` introduced. `linkedSignal()` stable. Zoneless stable API |
-| v20 | All signal APIs stable. Signal inputs/queries stable. Full signal lifecycle |
-| v21 | Zoneless default. Signal Forms (experimental). Migration schematic |
+| v16 | Developer preview: `signal()`, `computed()`, `effect()` |
+| v17 | `signal()`/`computed()` stable. Signal inputs developer preview |
+| v18 | Zoneless experimental |
+| v19 | Signal inputs, outputs, queries, `model()` stable. `linkedSignal()` preview, `resource()` experimental |
+| v20 | `effect()`, `linkedSignal()`, `toSignal()`, `toObservable()` stable. Zoneless stable in 20.2 |
+| v21 | Zoneless default. Signal Forms experimental (`references/versions/21.md`) |
+| v22 | Resources and Signal Forms stable, `OnPush` default (`references/versions/22.md`) |
 
 ## Official Vendor Sources
 Cite and fetch only these domains for Angular Signals; anything else needs owner vetting.
 - Vendor: Google Angular team
 - Domains: `angular.dev`, `github.com/angular`
-- Key pages: https://angular.dev/best-practices/security, https://angular.dev/guide/signals
+- Key pages: https://angular.dev/best-practices/security, https://angular.dev/guide/signals, https://angular.dev/guide/signals/resource, https://angular.dev/guide/forms/signals/overview
 
 ## Post-Quantum Cryptography (PQC)
 
@@ -328,3 +391,5 @@ Read `references/encryption.md` for storage and transport encryption, PQ status,
 - `references/architecture.md` -- Signal primitives, computed, effect, linkedSignal, resource, signal inputs/queries
 - `references/encryption.md` -- Secrets in signals, token storage, where TLS/PQ is decided, actions and sources
 - `references/migration.md` -- Zone.js to zoneless migration, RxJS interop patterns
+- `references/versions/22.md` -- Angular 22 stability, new signal APIs, migration
+- `references/versions/21.md` -- Angular 21 stability and Signal Forms naming

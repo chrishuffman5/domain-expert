@@ -36,7 +36,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 }
 
 export function useAuth() {
-  const ctx = use(AuthContext); // React 19: use() instead of useContext()
+  const ctx = use(AuthContext); // React 19: use() or useContext()
   if (!ctx) throw new Error("useAuth must be used inside AuthProvider");
   return ctx;
 }
@@ -82,7 +82,9 @@ function CartTotal() {
 }
 ```
 
-**Strengths:** Tiny bundle (~1KB), no Provider needed, built-in selectors for granular subscriptions, middleware support (persist, devtools, immer).
+Zustand 5: a selector that returns a new object or array each call loops; wrap it in `useShallow` from `zustand/react/shallow`.
+
+**Strengths:** Small bundle, no Provider needed, built-in selectors for granular subscriptions, middleware support (persist, devtools, immer).
 
 **When to choose:** Client-side UI state shared across many components. Cart, UI toggles, wizard state.
 
@@ -120,6 +122,8 @@ function UserMenu() {
   // ...
 }
 ```
+
+**Jotai 3** (2026) is ESM only and needs React 18+, TypeScript 5.5+ and Node 22.12+. `atomFamily` moved to the `jotai-family` package, `loadable` was removed (use `unwrap`), `jotai/babel` moved to `jotai-babel`, and the `delay` option and `setSelf` are gone. Code without v2 deprecation warnings should run unchanged.
 
 **Strengths:** Bottom-up atomic model, automatic dependency tracking, derived atoms, works with Suspense and Server Components, tiny bundle.
 

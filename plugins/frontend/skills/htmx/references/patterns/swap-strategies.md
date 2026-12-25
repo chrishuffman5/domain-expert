@@ -14,25 +14,28 @@ Choosing the right swap strategy and implementing common interaction patterns.
 | `afterbegin` | Prepending to a list (newest-first feeds) |
 | `delete` | Deleting an element after server confirms removal |
 | `none` | Server action with no DOM change (logging, analytics) |
-| `morph:innerHTML` | Re-rendering complex UI preserving form state and focus |
+| `innerMorph` / `outerMorph` (2.x: `morph:innerHTML`) | Re-rendering complex UI while keeping nodes and focus |
 
 ---
 
-## Morphing with Idiomorph
+## Morphing
 
-Standard `innerHTML` destroys and recreates DOM nodes, losing input values, focus, and CSS transitions. Idiomorph diffs old and new DOM, applying minimal changes:
+`innerHTML` replaces DOM nodes, losing focus, scroll and transitions. A morph swap changes only what differs.
 
 ```html
-<script src="https://unpkg.com/idiomorph/dist/idiomorph-ext.min.js"></script>
-<body hx-ext="morph">
-
-<!-- Preserves scroll position and input state -->
-<div hx-get="/dashboard" hx-trigger="every 10s" hx-swap="morph:innerHTML">
+<!-- htmx 4: built in -->
+<div hx-get="/dashboard" hx-trigger="every 10s" hx-swap="innerMorph">
   <div class="scrollable-panel">...</div>
 </div>
+
+<!-- htmx 2.x: Idiomorph extension -->
+<!-- copied from npm: idiomorph@0.8.0/dist/idiomorph-ext.min.js -->
+<script src="/static/vendor/idiomorph-ext-0.8.0.min.js"></script>
+<body hx-ext="morph">
+<div hx-get="/dashboard" hx-trigger="every 10s" hx-swap="morph:innerHTML">...</div>
 ```
 
-Use morph when: polling dashboards, live data displays, or any UI where focus/scroll/input state matters.
+Do not assume typed input values survive: with the 2.x Idiomorph extension the response's value wins, even on the focused field. Use `hx-preserve` (with an `id`) for fields that must not change.
 
 ---
 
@@ -44,7 +47,7 @@ Use morph when: polling dashboards, live data displays, or any UI where focus/sc
   type="search"
   placeholder="Search..."
   hx-get="/search"
-  hx-trigger="keyup changed delay:300ms, search"
+  hx-trigger="input changed delay:300ms, search"
   hx-target="#search-results"
   hx-swap="innerHTML"
   hx-indicator="#spinner"
@@ -53,7 +56,7 @@ Use morph when: polling dashboards, live data displays, or any UI where focus/sc
 <div id="search-results"></div>
 ```
 
-`keyup changed delay:300ms` -- fires 300ms after typing stops, only if value changed. `search` -- also fires on the browser's native search event (clearing the field).
+`input changed delay:300ms` -- fires 300ms after typing stops, only if value changed. `search` -- also fires on the browser's native search event (clearing the field).
 
 ---
 
@@ -66,20 +69,14 @@ Use morph when: polling dashboards, live data displays, or any UI where focus/sc
   {% endfor %}
 
   {% if has_next %}
-  <div
-    hx-get="/items?page={{ next_page }}"
-    hx-trigger="revealed"
-    hx-target="#item-list"
-    hx-swap="beforeend"
-    hx-select=".item, [hx-trigger]"
-  >
-    <div class="loading-spinner">Loading more...</div>
+  <div hx-get="/items?page={{ next_page }}" hx-trigger="revealed" hx-swap="outerHTML">
+    Loading more...
   </div>
   {% endif %}
 </div>
 ```
 
-`revealed` fires when the element scrolls into the viewport. The trigger element replaces itself with new items plus a new trigger (or nothing if no more pages). `hx-select` extracts only matching elements from the response.
+`revealed` fires once when the element enters the viewport. The response holds the next items followed by a new sentinel (none on the last page), and `outerHTML` replaces the old sentinel with them.
 
 ---
 
@@ -96,7 +93,7 @@ Use morph when: polling dashboards, live data displays, or any UI where focus/sc
 <form id="item-42" hx-put="/items/42" hx-target="this" hx-swap="outerHTML">
   <input name="name" value="Widget Name" />
   <button type="submit">Save</button>
-  <button hx-get="/items/42" hx-target="#item-42" hx-swap="outerHTML">Cancel</button>
+  <button type="button" hx-get="/items/42" hx-target="#item-42" hx-swap="outerHTML">Cancel</button>
 </form>
 ```
 
@@ -120,7 +117,7 @@ Use morph when: polling dashboards, live data displays, or any UI where focus/sc
 </tr>
 ```
 
-`hx-confirm` shows a native browser confirm dialog. `swap:500ms` delays removal for CSS fade-out animation. Server returns 204 No Content.
+`hx-confirm` shows a native browser confirm dialog. `swap:500ms` delays removal for a CSS fade-out. The server returns 200 with an empty body; a 204 would leave the row in place.
 
 ---
 
@@ -139,4 +136,4 @@ Update a list, a counter, and a toast notification from a single POST:
 </div>
 ```
 
-Primary content (the `<li>`) goes into `hx-target` via `hx-swap="beforeend"`. OOB elements update their matching IDs anywhere in the DOM.
+Primary content (the `<li>`) goes into `hx-target` via `hx-swap="beforeend"`. OOB elements update their matching IDs anywhere in the DOM. htmx 4 swaps the primary content first; 2.x swaps OOB first. `<hx-partial>` (4, 2.0.11+) names a target and swap explicitly.

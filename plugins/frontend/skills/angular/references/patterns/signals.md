@@ -1,6 +1,6 @@
 # Angular Signals Pattern Guide
 
-Patterns and best practices for `signal()`, `computed()`, `effect()`, `linkedSignal()`, and `resource()`.
+Patterns and best practices for `signal()`, `computed()`, `effect()`, `linkedSignal()`, and `resource()`. Names are v20+ (in v19 `params` was `request` and the `rxResource` `stream` was `loader`).
 
 ---
 
@@ -137,8 +137,8 @@ effect(() => {
 
 // GOOD
 productResource = resource({
-  request: this.productId,
-  loader: ({ request: id, abortSignal }) =>
+  params: () => this.productId(),
+  loader: ({ params: id, abortSignal }) =>
     fetch(`/api/products/${id}`, { signal: abortSignal }).then(r => r.json())
 });
 ```
@@ -165,14 +165,14 @@ A writable signal that auto-resets when a source signal changes.
 
 ```typescript
 const selectedTab = signal('overview');
-const scrollPosition = linkedSignal(() => 0); // resets to 0 on any dependency change
+const scrollPosition = linkedSignal({ source: selectedTab, computation: () => 0 }); // resets when the tab changes
 ```
 
 ### Options Object
 
 ```typescript
 const options = signal(['A', 'B', 'C']);
-const selected = linkedSignal({
+const selected = linkedSignal<string[], string>({
   source: options,
   computation: (newOptions, previous) => {
     if (previous && newOptions.includes(previous.value)) return previous.value;
@@ -197,14 +197,14 @@ const selected = linkedSignal({
 
 ---
 
-## resource() and rxResource() -- Async Data (v19+)
+## resource() and rxResource() -- Async Data (experimental 19-21, stable 22)
 
 ### Promise-Based
 
 ```typescript
 productResource = resource({
-  request: this.productId,
-  loader: async ({ request: id, abortSignal }) => {
+  params: () => this.productId(),
+  loader: async ({ params: id, abortSignal }) => {
     const res = await fetch(`/api/products/${id}`, { signal: abortSignal });
     return res.json();
   }
@@ -217,8 +217,8 @@ productResource = resource({
 import { rxResource } from '@angular/core/rxjs-interop';
 
 productResource = rxResource({
-  request: this.productId,
-  loader: ({ request: id }) =>
+  params: () => this.productId(),
+  stream: ({ params: id }) =>
     this.http.get<Product>(`/api/products/${id}`)
 });
 ```
@@ -226,20 +226,22 @@ productResource = rxResource({
 ### Template Usage
 
 ```html
-@if (productResource.isLoading()) {
-  <app-spinner />
+@if (productResource.hasValue()) {
+  <h2>{{ productResource.value().name }}</h2>
 } @else if (productResource.error()) {
-  <p>Error: {{ productResource.error() }}</p>
-} @else {
-  <h2>{{ productResource.value()?.name }}</h2>
+  <p>Error: {{ productResource.error()?.message }}</p>
+} @else if (productResource.isLoading()) {
+  <app-spinner />
 }
 ```
+
+Reading `value()` in the error state throws, so check `hasValue()` first.
 
 ### Status Values
 
 | Status | Meaning |
 |---|---|
-| `idle` | Request signal is null/undefined |
+| `idle` | `params` returned `undefined` |
 | `loading` | Initial fetch in progress |
 | `reloading` | Re-fetching with previous value available |
 | `resolved` | Data available |
@@ -248,7 +250,8 @@ productResource = rxResource({
 
 ### Key Features
 
-- **Automatic abort**: previous request is cancelled when the request signal changes
-- **Null guard**: null/undefined request enters idle state, loader does not run
+- **Automatic abort**: the previous load is aborted when `params` changes (pass `abortSignal` on)
+- **Idle guard**: `undefined` params means the loader does not run (`null` is a normal value)
 - **Manual refresh**: `resource.reload()` re-fetches with current parameters
 - **Local override**: `resource.set(value)` or `resource.update(fn)` sets local value
+- **HTTP**: prefer `httpResource(() => url)` for `HttpClient` requests (stable in 22)

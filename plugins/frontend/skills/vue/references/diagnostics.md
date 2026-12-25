@@ -1,6 +1,6 @@
 # Vue.js Diagnostics Reference
 
-> Troubleshooting guide for reactivity pitfalls, template errors, and hydration mismatches. Last updated: 2026-04.
+> Troubleshooting guide for reactivity pitfalls, template errors, and hydration mismatches. Checked 2026-12-25.
 
 ---
 
@@ -36,9 +36,10 @@ form.email = 'a@b.com'
 // Mixing: reactive wrapping a ref auto-unwraps
 const state = reactive({ msg })    // state.msg is 'hello', not { value: 'hello' }
 
-// PITFALL: ref inside ref does NOT auto-unwrap in script
+// A ref nested in a deep ref or reactive object IS unwrapped
 const nested = ref({ inner: ref(0) })
-nested.value.inner.value           // must chain .value
+nested.value.inner                 // number, not Ref
+// Refs inside reactive arrays, Maps, or shallowRef values are NOT unwrapped
 ```
 
 ### Deep vs Shallow Reactivity
@@ -203,7 +204,10 @@ const LazyWidget = defineAsyncComponent({
 | Error | Cause | Fix |
 |---|---|---|
 | `Failed to resolve import` | Missing dependency or wrong path | Check `resolve.alias` in vite.config.ts |
-| `Cannot use JSX` | Missing `"jsx": "preserve"` in tsconfig | Add to `compilerOptions` |
+| JSX/TSX in `.vue` or `.tsx` fails to build | Vue JSX transform not installed | Add `@vitejs/plugin-vue-jsx`; set `"jsx": "preserve"` and `"jsxImportSource": "vue"` for type checking |
+| `build.rollupOptions.output.manualChunks` object is rejected (Vite 8) | Rolldown dropped the object form | Use `build.rolldownOptions.output.codeSplitting.groups` |
+| `TS5101` `baseUrl` is deprecated | TypeScript 6 | Remove `baseUrl`; make `paths` entries start with `./` |
+| `ERR_PACKAGE_PATH_NOT_EXPORTED ... ./lib/tsc` from `vue-tsc` | Plain TypeScript 7 installed | See `patterns/typescript.md` |
 | `Module not found: .vue` | Missing Vue plugin | Ensure `@vitejs/plugin-vue` is in `vite.config.ts` |
 | `Duplicate module` | Multiple Vue instances in bundle | Configure `resolve.dedupe: ['vue']` |
 

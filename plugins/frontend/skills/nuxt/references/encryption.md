@@ -5,7 +5,8 @@
 ## Storage encryption
 - **runtimeConfig:** keys outside `public` are server-only. `runtimeConfig.public` is added to every page payload and is writable on the client: never put secrets there. Override at runtime with `NUXT_`-prefixed env vars (`NUXT_PUBLIC_*` for public keys); keys must be declared in `nuxt.config`.
 - Never render private config or pass it to `useState`; Nuxt warns this exposes it to the client.
-- **Sessions:** the documented recipe uses the `nuxt-auth-utils` module, which stores session data in sealed, encrypted cookies keyed by `NUXT_SESSION_PASSWORD` (example value has at least 32 characters). Algorithm and cookie flags are not stated on the recipe page.
+- **Sessions (built in, 4.6+):** `nuxt/server` `useSession` seals an encrypted cookie with a secret derived from `runtimeConfig.appSecret` (`NUXT_APP_SECRET`, 32+ characters).
+- **Sessions (recipe):** the documented recipe uses the `nuxt-auth-utils` module, which stores session data in sealed, encrypted cookies keyed by `NUXT_SESSION_PASSWORD` (example value has at least 32 characters). Algorithm and cookie flags are not stated on the recipe page.
 - **Tokens in the browser:** keep them in HttpOnly, Secure, SameSite cookies handled by Nitro server routes, not `localStorage` or `useState`.
 - Nuxt itself encrypts nothing at rest; `.output/`, `.env` and the host's secret store hold the secrets.
 

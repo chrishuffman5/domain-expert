@@ -6,7 +6,7 @@ license: MIT
 
 # Playwright
 
-Write, run, debug and harden Playwright tests and agent-driven browser sessions. Covers the 1.x line up to 1.66. TypeScript examples use `@playwright/test`; other languages share the browser API but not the runner.
+Write, run, debug and harden Playwright tests and agent-driven browser sessions. Covers the 1.x line up to 1.66 (1.66.1 is current as of 2026-12-25). TypeScript examples use `@playwright/test`; other languages share the browser API but not the runner.
 
 ## Routing
 
@@ -168,7 +168,7 @@ npx playwright merge-reports --reporter html ./all-blob-reports
 ```
 
 - Without `fullyParallel`, shards split by file, so one large spec file unbalances them.
-- Pin the image to the exact package version, for example `mcr.microsoft.com/playwright:v1.66.0-noble`. The image has browsers but not the Playwright package; a mismatch gives "executable not found" errors.
+- Pin the image to the exact package version, for example `mcr.microsoft.com/playwright:v1.66.1-noble`. The image has browsers but not the Playwright package; a mismatch gives "executable not found" errors.
 - Run containers with `--init --ipc=host`. Alpine and other musl images are unsupported.
 - The image runs as root, which disables the Chromium sandbox. The vendor does not recommend it for untrusted sites; if you must, use `--user pwuser`, the vendor seccomp profile and `chromiumSandbox: true` (it defaults to `false`).
 

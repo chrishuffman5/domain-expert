@@ -28,16 +28,20 @@ private IJSObjectReference? _module;
 protected override async Task OnAfterRenderAsync(bool firstRender)
 {
     if (firstRender)
+    {
         _module = await JS.InvokeAsync<IJSObjectReference>(
             "import", "./js/myComponent.js");
+        await _module.InvokeVoidAsync("init", elementRef);
+    }
 }
-
-await _module!.InvokeVoidAsync("init", elementRef);
 
 public async ValueTask DisposeAsync()
 {
     if (_module is not null)
-        await _module.DisposeAsync();
+    {
+        try { await _module.DisposeAsync(); }
+        catch (JSDisconnectedException) { }   // circuit already gone
+    }
 }
 ```
 
@@ -84,14 +88,13 @@ if (JS is IJSInProcessRuntime inProcess)
 
 ---
 
-## .NET 10 New Methods
+## .NET 10+ Methods
 
 Eliminate common JS shim files:
 
 ```csharp
-// Constructor: new ResizeObserver(callback)
-var observer = await JS.InvokeConstructorAsync<IJSObjectReference>(
-    "ResizeObserver", DotNetObjectReference.Create(this));
+// Constructor: new URL(...)  (returns IJSObjectReference; the method is not generic)
+var url = await JS.InvokeConstructorAsync("URL", "https://example.com/a");
 
 // Property read: navigator.userAgent
 var ua = await JS.GetValueAsync<string>("navigator.userAgent");
@@ -108,5 +111,5 @@ All three support dotted-path traversal (e.g., `"window.history.length"`).
 
 1. **Call JS only in OnAfterRenderAsync** -- DOM does not exist during `OnInitialized`.
 2. **Always dispose references** -- `IJSObjectReference` and `DotNetObjectReference` are GC roots.
-3. **Use module isolation** -- Avoids global namespace conflicts and enables tree shaking.
-4. **Guard against prerender** -- JS interop fails during prerender. Check `firstRender` or use `RendererInfo.IsInteractive` (.NET 9+).
+3. **Use module isolation** -- Avoids global namespace conflicts and loads the script only when needed.
+4. **Guard against prerender** -- JS interop fails during prerender. Call from `OnAfterRenderAsync` or event handlers; `RendererInfo.IsInteractive` (.NET 9+) tells you whether you are prerendering.

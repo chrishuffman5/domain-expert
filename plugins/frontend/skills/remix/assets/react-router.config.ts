@@ -1,29 +1,37 @@
-// react-router.config.ts -- Annotated React Router v7 Configuration
+// react-router.config.ts -- React Router framework mode (v8; v7 differences noted)
 import type { Config } from "@react-router/dev/config";
 
 export default {
-  // -- Server-Side Rendering --------------------------------------------------
-  // true = SSR enabled (default). Pages render on server, hydrate on client.
-  // false = SPA mode. No server rendering; client-only React app.
+  // true (default): render on the server, hydrate in the browser.
+  // false: SPA mode. No runtime server, so no server loader/action.
+  //        The root route is still rendered at build time.
   ssr: true,
 
-  // -- Source Directory -------------------------------------------------------
-  // Where route files, root.tsx, and entry files live.
-  // Default: "app"
-  // appDirectory: "app",
+  // Directory holding root.tsx, routes.ts and entry files. Default: "app"
+  appDirectory: "app",
 
-  // -- Build Output -----------------------------------------------------------
-  // Where the production build is written.
-  // Default: "build"
-  // buildDirectory: "build",
+  // Output directory. Default: "build"
+  buildDirectory: "build",
 
-  // -- Base Path --------------------------------------------------------------
-  // Set if the app is not served from "/".
-  // Default: "/"
-  // basename: "/my-app",
+  // Set when the app is not served from "/".
+  basename: "/",
 
-  // -- Future Flags -----------------------------------------------------------
-  // Opt into upcoming breaking changes before they become defaults.
-  // Check React Router changelog for available flags.
-  future: {},
+  // Extra hosts allowed to submit actions (Origin check), e.g. a proxy's public host.
+  // allowedActionOrigins: ["www.example.com"],
+
+  // v8 only: split clientLoader/clientAction/clientMiddleware/HydrateFallback into
+  // separate chunks. Default true. Omit this line on v7 (future.v8_splitRouteModules).
+  splitRouteModules: true,
+
+  // Paths to render to static files at build time.
+  // prerender: ["/", "/about"],
+
+  // v7 only: adopt the v8 behaviour before upgrading. These flags do not exist in v8.
+  // future: {
+  //   v8_middleware: true,
+  //   v8_splitRouteModules: true,
+  //   v8_viteEnvironmentApi: true,
+  //   v8_passThroughRequests: true,
+  //   v8_trailingSlashAwareDataRequests: true,
+  // },
 } satisfies Config;

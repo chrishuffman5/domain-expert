@@ -3,6 +3,7 @@
   // Reference: https://nextjs.org/docs/app/api-reference/config/typescript
   //
   // Next.js auto-generates tsconfig.json on first run if it doesn't exist.
+  // Minimum TypeScript 5.1. Valid for TypeScript 7, which removed "baseUrl".
   // This file shows the recommended configuration with path aliases.
 
   "compilerOptions": {
@@ -20,14 +21,15 @@
     "forceConsistentCasingInFileNames": true,
 
     // ─── JSX ──────────────────────────────────────────────────────────────────
-    // "preserve" lets Next.js handle JSX transformation via SWC/Turbopack.
-    "jsx": "preserve",
+    // Next.js 16 sets this to "react-jsx" and rewrites the file if it differs.
+    "jsx": "react-jsx",
 
     // ─── Interop ──────────────────────────────────────────────────────────────
     "esModuleInterop": true,
     "allowJs": true,
     "resolveJsonModule": true,
     "isolatedModules": true,
+    "skipLibCheck": true,
 
     // ─── Incremental ──────────────────────────────────────────────────────────
     // Speeds up repeated type-checking by caching results.
@@ -42,7 +44,7 @@
     //
     // For projects WITHOUT src/:
     //   "@/*": ["./*"]
-    "baseUrl": ".",
+    // Paths resolve relative to this file. Do not add "baseUrl".
     "paths": {
       "@/*": ["./*"],
       "@/components/*": ["./components/*"],
@@ -64,7 +66,8 @@
     "next-env.d.ts",
     "**/*.ts",
     "**/*.tsx",
-    ".next/types/**/*.ts"
+    ".next/types/**/*.ts",
+    ".next/dev/types/**/*.ts"
   ],
   "exclude": [
     "node_modules"

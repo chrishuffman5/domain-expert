@@ -1,7 +1,9 @@
 
 # Blazor .NET 9
 
-This reference covers Blazor on .NET 9 (STS, supported until May 2026). .NET 9 focuses on developer ergonomics: cleaner DI, richer runtime introspection, simplified authentication, and performance improvements.
+**Out of support since 2026-11-10** (STS, released 2024-11-12, final patch 9.0.23). Upgrade to .NET 10 (LTS) or 11.
+
+.NET 9 focused on developer ergonomics: cleaner DI, richer runtime introspection, simplified authentication, and performance improvements.
 
 ## Constructor Injection in Razor Components
 
@@ -23,11 +25,7 @@ Components can now use constructor injection instead of `[Inject]`-attributed pr
 }
 ```
 
-C# 12 primary constructors also work:
-
-```csharp
-public Weather(IWeatherService weatherService) => _svc = weatherService;
-```
+The constructor is named after the component class (the file name).
 
 Constructor and property injection (`[Inject]`) can be mixed in the same component.
 
@@ -48,7 +46,7 @@ else
 }
 
 <p>Running in: @RendererInfo.Name</p>
-<!-- Possible values: "Static", "Server", "WebAssembly" -->
+<!-- "Static", "Server", "WebAssembly", or "WebView" (Blazor Hybrid) -->
 ```
 
 `IsInteractive` is `false` during prerendering even if the component's render mode is `InteractiveServer` -- the SignalR circuit has not yet connected. This is the correct gate for deferring JS-dependent initialization.
@@ -87,19 +85,19 @@ builder.Services.AddCascadingAuthenticationState();
 builder.Services.AddAuthenticationStateDeserialization();
 ```
 
-No manual `PersistentAuthenticationStateProvider` needed.
+No manual `PersistentAuthenticationStateProvider` needed. The client call comes from `Microsoft.AspNetCore.Components.WebAssembly.Authentication`. Only name and role claims are serialized unless you set `SerializeAllClaims = true`.
 
 ---
 
 ## WebSocket Compression Default
 
-WebSocket compression is now enabled by default for Blazor Server connections. The `permessage-deflate` extension compresses SignalR frames, reducing bandwidth 60-80% for complex UIs with large render batches. No code changes required.
+WebSocket compression is now enabled by default for Blazor Server connections. The `permessage-deflate` extension compresses SignalR frames. No code changes required. Keep the default `frame-ancestors` CSP (or stricter), or set `DisableWebSocketCompression = true` for secrets-bearing UIs.
 
 ---
 
 ## MapStaticAssets
 
-Replaces `UseStaticFiles` as the recommended static file middleware. Generates fingerprinted URLs, sets aggressive cache headers, and pre-compresses Brotli/gzip variants at publish time:
+Replaces `UseStaticFiles` as the recommended static file middleware. Generates fingerprinted URLs, sets cache headers, and compresses assets at build and publish time (not available on .NET 8):
 
 ```csharp
 app.MapStaticAssets();  // replaces app.UseStaticFiles()
@@ -135,3 +133,12 @@ Key changes when upgrading:
 - Use `RendererInfo` instead of environment-detection workarounds.
 - Add `AddAuthenticationStateSerialization()` to simplify WASM auth.
 - WebSocket compression is automatic -- no action needed.
+
+## Upgrading off .NET 9
+
+Follow `dotnet-10.md` (LTS) or `dotnet-11.md`.
+
+## Sources
+
+- https://github.com/dotnet/core/blob/main/releases.md and release-notes/releases-index.json. Fetched 2026-12-25.
+- https://learn.microsoft.com/en-us/aspnet/core/release-notes/aspnetcore-9.0. Fetched 2026-12-25.

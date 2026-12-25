@@ -48,6 +48,9 @@
 
     {"id": "playwright-pos", "skill": "playwright", "prompt": "My Playwright test passes locally but fails in CI with a strict mode violation: getByRole('button', { name: 'Save' }) resolved to 2 elements. How do I fix the locator, and how do I get a trace of the failed run?", "should_trigger": true},
     {"id": "playwright-neg", "skill": "playwright", "prompt": "Set up an authenticated OWASP ZAP baseline scan against our staging site and fail the build on high-risk alerts.", "should_trigger": false},
-    {"id": "playwright-agent-pos", "skill": "playwright", "prompt": "I need to add an end-to-end test covering the checkout flow to this repo; the config file is playwright.config.ts.", "should_trigger": true}
+    {"id": "playwright-agent-pos", "skill": "playwright", "prompt": "I need to add an end-to-end test covering the checkout flow to this repo; the config file is playwright.config.ts.", "should_trigger": true},
+    {"id": "htmx-4-pos", "skill": "htmx", "prompt": "hx-swap-oob stopped working after i went to htmx 4", "should_trigger": true},
+    {"id": "svelte-kit3-pos", "skill": "svelte", "prompt": "Found svelte.config.js with adapter-auto on SvelteKit 2; next I'll plan the SvelteKit 3 migration and list config changes.", "should_trigger": true},
+    {"id": "remix-3-pos", "skill": "remix", "prompt": "The user asked for a prototype on Remix 3; I need to check its component model and router APIs before writing any code.", "should_trigger": true}
   ]
 }

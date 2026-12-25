@@ -1,6 +1,6 @@
 # Svelte Runes Patterns
 
-> $state/$derived/$effect patterns, shared state, Svelte 4 migration. Last updated: 2026-04.
+> $state/$derived/$effect patterns, shared state, Svelte 4 migration. Last updated: 2026-12-25.
 
 ---
 
@@ -181,36 +181,41 @@
 // src/lib/auth.svelte.ts
 interface User { id: string; name: string; email: string }
 
-let user = $state<User | null>(null);
-let isLoggedIn = $derived(!!user);
+// Export an object: modules cannot export derived or reassigned state.
+class Auth {
+  user = $state<User | null>(null);
+  isLoggedIn = $derived(this.user !== null);
 
-export async function login(email: string, password: string) {
-  const res = await fetch('/api/auth/login', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ email, password })
-  });
-  if (res.ok) user = await res.json();
+  async login(email: string, password: string) {
+    const res = await fetch('/api/auth/login', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ email, password })
+    });
+    if (res.ok) this.user = await res.json();
+  }
+
+  logout() {
+    this.user = null;
+  }
 }
 
-export function logout() {
-  user = null;
-}
-
-export { user, isLoggedIn };
+export const auth = new Auth();
 ```
 
 ```svelte
 <!-- Any component -->
 <script>
-  import { user, isLoggedIn, logout } from '$lib/auth.svelte';
+  import { auth } from '$lib/auth.svelte'; // Kit 3: '#lib/auth.svelte.ts'
 </script>
 
-{#if isLoggedIn}
-  <p>Welcome, {user.name}</p>
-  <button onclick={logout}>Logout</button>
+{#if auth.isLoggedIn}
+  <p>Welcome, {auth.user.name}</p>
+  <button onclick={() => auth.logout()}>Logout</button>
 {/if}
 ```
+
+Module state on the server is shared by all requests. Never store per-user data there during SSR.
 
 ### When to Use Shared State vs Load Functions
 
@@ -227,7 +232,7 @@ export { user, isLoggedIn };
 ### Debounced Search
 
 ```svelte
-<script>
+<script lang="ts">
   let query = $state('');
   let results = $state([]);
   let timer: ReturnType<typeof setTimeout>;
@@ -301,11 +306,13 @@ export { user, isLoggedIn };
 | `$$restProps` | `let { ...rest } = $props()` |
 | Stores (`writable`, `$store`) | `.svelte.ts` module-level `$state` |
 | `afterUpdate` | `$effect` |
+| `use:action` | `{@attach}` (`fromAction` to wrap) |
+| `class:active={x}` | `class={{ active: x }}` |
 | `beforeUpdate` | `$effect.pre` |
 
 ### Migration Steps
 
-1. Enable runes: `compilerOptions: { runes: true }` in `svelte.config.js`
+1. Run `npx sv migrate svelte-5`, then review. Set `compilerOptions: { runes: true }` only when no dependency uses legacy syntax
 2. Convert `let` declarations to `$state` for reactive variables
 3. Convert `export let` to `$props()` destructuring
 4. Convert `$:` reactive declarations to `$derived`

@@ -1,17 +1,21 @@
 # Authentication Patterns
 
-Authentication and authorization patterns for Next.js App Router (v15 and v16).
+Authentication and authorization patterns for Next.js App Router (v15 and v16), as of 2026-12-25.
+
+**Always** verify the session and permissions next to the data: in a data access layer used by Server Components, Server Actions and Route Handlers. Proxy/middleware checks are only a redirect convenience. **Never** treat them as the authorization boundary: a matcher can skip Server Function calls, the 2025 bypass GHSA-f82v-jwr5-mffw (CVE-2025-29927) skipped middleware entirely, and since December 2026 Vercel fixes Proxy bypasses as ordinary bugs.
 
 ---
 
 ## Cascading Auth Pattern
 
-The most robust approach layers authentication at multiple levels:
+Layer the checks:
 
-1. **Middleware/Proxy** -- broad route protection (fast, no DB call)
-2. **Layout** -- validate session for a subtree (can fetch user data)
-3. **Page** -- permission checks (role-based, resource-based)
-4. **Server Actions** -- re-validate on every mutation (never trust client)
+1. **Proxy/middleware** -- optional optimistic redirect (cookie only, no database)
+2. **Data access layer** -- the real check, for every read and write
+3. **Page** -- redirect and permission checks near the data
+4. **Server Actions / Route Handlers** -- re-validate on every mutation
+
+Layouts do not re-render on client navigation, so a layout check alone protects nothing under it.
 
 ---
 
@@ -38,7 +42,7 @@ export const config = {
 };
 ```
 
-**Edge Runtime limitations**: No Node.js APIs. Use lightweight JWT libraries like `jose`. No database connections.
+**Edge Runtime (default in 15)**: no full Node.js APIs; use `jose` for JWTs. 15.5 can opt into `runtime: "nodejs"`.
 
 ---
 
@@ -64,14 +68,11 @@ export async function proxy(request: NextRequest) {
 
   try {
     const secret = new TextEncoder().encode(process.env.JWT_SECRET!);
-    const { payload } = await jwtVerify(token, secret);
+    await jwtVerify(token, secret, { algorithms: ["HS256"] });
 
-    // Inject verified user context into request headers
-    const requestHeaders = new Headers(request.headers);
-    requestHeaders.set("x-user-id", payload.sub as string);
-    requestHeaders.set("x-user-role", payload.role as string);
-
-    return NextResponse.next({ request: { headers: requestHeaders } });
+    // Do not forward identity in request headers: paths the matcher skips
+    // accept the same headers from clients. Read the cookie again downstream.
+    return NextResponse.next();
   } catch {
     const response = NextResponse.redirect(new URL("/login", request.url));
     response.cookies.delete("session");
@@ -80,7 +81,7 @@ export async function proxy(request: NextRequest) {
 }
 ```
 
-**Node.js Runtime advantages**: Full Node.js APIs, third-party libraries with native bindings, longer timeout, direct database connections.
+**Node.js runtime**: any Node.js library works. Still keep database lookups out of Proxy, because it also runs on prefetches.
 
 ---
 
@@ -102,7 +103,7 @@ export default async function Dashboard() {
 
 ## Layout-Level Auth
 
-Protect an entire route subtree:
+Redirect early and show user context. Pages and data functions below still check for themselves:
 
 ```tsx
 // app/(dashboard)/layout.tsx
@@ -130,6 +131,7 @@ Always validate authorization in Server Actions -- they are publicly callable PO
 ```tsx
 "use server";
 import { cookies } from "next/headers";
+import { revalidatePath } from "next/cache";
 import { verifySession } from "@/lib/auth";
 
 export async function deletePost(id: string) {
@@ -186,9 +188,15 @@ export async function logout() {
 
 ---
 
-## NextAuth / Auth.js v5 Integration
+## Auth Libraries
 
-Auth.js v5 is the standard for OAuth and session management:
+| Library | State on 2026-12-25 | Use when |
+|---|---|---|
+| Better Auth (`better-auth` 1.7) | Auth.js joined it; the Auth.js README recommends it for new projects | New projects |
+| Auth.js v5 (`next-auth@beta`, 5.0.0-beta.32) | Still beta on npm | Existing v5 apps; stateless sessions without a database |
+| NextAuth.js v4 (`next-auth` 4.24) | `latest` tag, supports Next 12.2 to 16 | Existing v4 apps |
+
+The Next.js authentication guide lists more providers. The examples below are for Auth.js v5.
 
 ### Route Handler
 
@@ -223,8 +231,9 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
     }),
   ],
   callbacks: {
-    authorized({ auth, request }) {
-      return !!auth?.user; // return true if authenticated
+    // Only consulted when `auth` is exported as proxy/middleware
+    authorized({ auth }) {
+      return !!auth?.user;
     },
   },
 });
@@ -269,8 +278,10 @@ export async function createPost(formData: FormData) {
 
 | Pattern | Where | When |
 |---|---|---|
-| Middleware/Proxy | `middleware.ts` / `proxy.ts` | Broad route protection, redirects |
+| Middleware/Proxy | `middleware.ts` / `proxy.ts` | Optimistic redirects only |
 | Layout auth | `layout.tsx` | Subtree protection, user context |
 | Page auth | `page.tsx` | Resource-specific permission checks |
 | Server Action auth | `"use server"` functions | Every mutation -- never skip |
-| NextAuth/Auth.js | `auth.ts` + route handler | OAuth, session management |
+| Auth library | Better Auth or Auth.js | OAuth, session management |
+
+Sources (fetched 2026-12-25): https://nextjs.org/docs/app/guides/authentication, https://nextjs.org/docs/app/guides/data-security, https://nextjs.org/blog/december-2026-security-release, https://github.com/nextauthjs/next-auth

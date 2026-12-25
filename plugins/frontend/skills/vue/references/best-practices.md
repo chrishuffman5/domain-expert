@@ -1,6 +1,6 @@
 # Vue.js Best Practices Reference
 
-> Covers composable design, Pinia patterns, TypeScript integration, performance, and testing. Last updated: 2026-04.
+> Covers composable design, Pinia patterns, TypeScript integration, performance, and testing. Checked 2026-12-25 (Pinia 4, Vitest 5).
 
 ---
 
@@ -69,7 +69,8 @@ export const useProductStore = defineStore('products', () => {
   async function fetchProducts() {
     loading.value = true
     try {
-      items.value = await $fetch('/api/products')
+      const res = await fetch('/api/products')   // $fetch exists only in Nuxt/ofetch
+      items.value = await res.json()
     } finally {
       loading.value = false
     }
@@ -115,15 +116,7 @@ export const useCartStore = defineStore('cart', () => {
 
 ### SSR Hydration
 
-```ts
-// Server: serialize state
-const pinia = createPinia()
-app.use(pinia)
-const state = pinia.state.value      // plain object, JSON-safe
-
-// Client: hydrate
-pinia.state.value = window.__PINIA_STATE__
-```
+Escape state before putting it in HTML. See `patterns/pinia.md` for the `devalue` pattern. In Nuxt use `@pinia/nuxt`.
 
 ---
 
@@ -132,7 +125,7 @@ pinia.state.value = window.__PINIA_STATE__
 ### Project Setup
 
 - Use `vue-tsc` for type checking (replaces `tsc` for `.vue` files).
-- Install Volar extension in VS Code for SFC IntelliSense.
+- Install the Vue - Official extension in VS Code (formerly Volar).
 - Set `"moduleResolution": "Bundler"` in tsconfig for Vite compatibility.
 - Set `"verbatimModuleSyntax": true` to enforce `import type` for type-only imports.
 
@@ -229,7 +222,7 @@ const LazyFooter = defineAsyncComponent({
 ### Setup: Vitest + @vue/test-utils
 
 ```bash
-npm install -D vitest @vue/test-utils @vitejs/plugin-vue jsdom happy-dom
+npm install -D vitest @vue/test-utils @vitejs/plugin-vue happy-dom   # or jsdom
 ```
 
 ```ts
@@ -245,6 +238,8 @@ export default defineConfig({
   },
 })
 ```
+
+Vitest 5 needs Node `^22.12.0 || ^24.0.0 || >=26.0.0` and Vite 6.4 or newer. With `globals: true`, add `"types": ["vitest/globals"]` to the test tsconfig.
 
 ### Component Testing
 
@@ -271,7 +266,7 @@ describe('MyButton', () => {
 
 ```ts
 import { useFetch } from '@/composables/useFetch'
-import { ref, nextTick } from 'vue'
+import { describe, it, expect, vi, beforeEach } from 'vitest'
 
 describe('useFetch', () => {
   beforeEach(() => { vi.stubGlobal('fetch', vi.fn()) })
@@ -283,9 +278,7 @@ describe('useFetch', () => {
 
     const { data, loading } = useFetch('/api/item')
     expect(loading.value).toBe(true)
-    await nextTick()
-    await nextTick()
-    expect(data.value).toEqual({ id: 1 })
+    await vi.waitFor(() => expect(data.value).toEqual({ id: 1 }))
   })
 })
 ```

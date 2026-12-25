@@ -6,19 +6,24 @@ license: MIT
 
 # Next.js
 
-This skill covers Next.js across supported versions (15 and 16), including:
+This skill covers Next.js across supported versions (15 and 16).
+
+**Current (as of 2026-12-25):** 16.5.3. Next.js 15.5.31 gets security releases until 2027-01-31. 14 and older are unsupported. Next.js 17 (announced for early 2027) removes webpack.
+**Security floor:** 16.5.2 or 15.5.31 (December 2026 security release).
+
+It includes:
 
 - App Router architecture (file-system routing, nested layouts, parallel routes, intercepting routes)
 - Rendering pipeline (Server Components, Client Components, RSC payload, streaming, hydration)
 - Caching model (request memoization, Data Cache, Full Route Cache, Router Cache)
 - Server Actions (mutations, progressive enhancement, revalidation, security)
-- Middleware and proxy (Edge Runtime middleware.ts in v15, Node.js proxy.ts in v16)
+- Middleware and proxy (middleware.ts in v15, proxy.ts in v16)
 - Data fetching (Server Component fetch, generateStaticParams, ISR, Route Handlers)
 - Image optimization (next/image, responsive sizes, AVIF/WebP, blur placeholders)
 - Font optimization (next/font/google, next/font/local, zero-layout-shift loading)
 - Turbopack (Rust-based bundler, HMR, incremental compilation, file system caching)
 - Metadata API (static, dynamic, templates, sitemap, robots)
-- Deployment (Vercel zero-config, standalone self-hosting, Docker, custom cache handlers)
+- Deployment (Vercel, standalone self-hosting, Docker, cache handlers, adapters)
 - React Compiler integration (automatic memoization, v16 opt-in)
 - Cache Components ("use cache" directive, cacheLife, cacheTag, v16)
 
@@ -96,9 +101,9 @@ Next.js has four distinct caching layers:
 | Full Route Cache | Persistent (build/revalidation) | Caches complete HTML + RSC payload for static routes |
 | Router Cache | Browser session | Caches visited/prefetched route segments client-side |
 
-**Critical version difference:** v14 cached `fetch()` by default (`force-cache`); v15+ does NOT cache by default (`no-store`). Code relying on implicit v14 caching must add explicit cache options when upgrading.
+**Critical version difference:** v14 cached `fetch()` by default (`force-cache`); v15+ does NOT cache by default. Code relying on implicit v14 caching must add explicit cache options when upgrading. A statically prerendered route still runs the fetch only at build time.
 
-In v16, the `"use cache"` directive provides fine-grained, function-level caching via Cache Components, replacing route-level static/dynamic choices.
+In v16, Cache Components (`cacheComponents: true` plus `partialPrefetching: true`) replace route-level static/dynamic choices with the `"use cache"` directive. Recommended since 16.4 and the `create-next-app` default; uncached reads must sit inside `<Suspense>` and the `dynamic`/`revalidate` segment configs become build errors.
 
 ### Server Actions
 
@@ -119,19 +124,19 @@ Key behaviors:
 - Become POST requests under the hood with cryptographically random action IDs
 - Progressive enhancement: `<form action={serverAction}>` works without JavaScript
 - Always validate and authorize within the action body
-- Use `revalidatePath()` / `revalidateTag()` to invalidate cached data after mutations
+- After mutations call `updateTag(tag)` (read your own writes), `revalidateTag(tag, "max")` or `revalidatePath()`; in 15, `revalidateTag(tag)`
 - Use `redirect()` to navigate after mutation (throws internally, do not wrap in try/catch)
 
 ### Middleware and Proxy
 
-Runs before route matching and before cache is checked. Use for authentication, redirects, header injection, A/B testing, geolocation.
+Runs after `next.config` headers and redirects, before filesystem routes. Use for redirects, rewrites, headers, A/B tests and optimistic auth redirects. **Never** use it as the only authorization check: verify next to the data.
 
 | Version | Runtime | File |
 |---|---|---|
-| v15 | Edge Runtime (V8 isolates) | `middleware.ts` at project root |
-| v16 | Node.js Runtime (full APIs) | `proxy.ts` at project root |
+| v15 | Edge by default, Node.js optional since 15.5 | `middleware.ts` |
+| v16 | Node.js, not configurable | `proxy.ts` |
 
-v16's `proxy.ts` runs on the full Node.js runtime, enabling native `crypto`, `fs`, `net`, third-party Node.js libraries, and direct database connections. `middleware.ts` is deprecated in v16 but not yet removed.
+`middleware.ts` still works in 16 but is deprecated; keep it only for code that needs the Edge runtime. The Edge runtime for pages and route handlers is deprecated too.
 
 See `assets/proxy.ts` for an annotated example.
 
@@ -140,7 +145,7 @@ See `assets/proxy.ts` for an annotated example.
 **Server Components fetch** -- the primary pattern. Extended by Next.js with caching controls:
 
 ```tsx
-// Fetch in Server Component (v15+ default: no-store)
+// Fetch in Server Component (v15+ default: not cached)
 const products = await fetch("https://api.example.com/products").then(r => r.json());
 
 // With explicit caching
@@ -160,7 +165,7 @@ See `references/patterns/data-fetching.md` for comprehensive patterns.
 
 ### Image and Font Optimization
 
-**next/image**: Automatic optimization with lazy loading, responsive `sizes`/`srcset`, AVIF/WebP format negotiation, blur placeholders, and CDN support. Use `priority` for LCP images. Configure `images.remotePatterns` for external sources.
+**next/image**: Automatic optimization with lazy loading, responsive `sizes`/`srcset`, AVIF/WebP format negotiation, blur placeholders, and CDN support. Use `preload` or `fetchPriority="high"` for LCP images in 16 (`priority` is deprecated; use it in 15). 16 allows only quality 75 unless `images.qualities` lists more. Configure `images.remotePatterns` for external sources.
 
 **next/font/google** and **next/font/local**: Zero-layout-shift font loading. Fonts are self-hosted at build time -- no external requests at runtime. Variable fonts supported. Use CSS variables for Tailwind integration.
 
@@ -170,15 +175,13 @@ Rust-based incremental bundler built as the successor to webpack:
 
 | Version | Dev | Production |
 |---|---|---|
-| Next.js 15 | Stable (`--turbo` flag) | Alpha |
-| Next.js 16 | Stable (default) | Stable (default) |
+| Next.js 15 | Stable (`--turbopack` flag) | Alpha in 15.3, beta in 15.5 |
+| Next.js 16 | Default | Default |
 
-Key characteristics:
-- Near-instant HMR -- only changed modules recompiled
-- Significantly faster cold starts (often 10x+ vs webpack for large projects)
-- File system caching (v16 beta) persists compiler artifacts across restarts
-- Does not run webpack plugins/loaders directly; uses built-in transforms
-- Auto-detects Babel config and applies transforms (prefer SWC where possible)
+- A `webpack` config without a `turbopack` config fails a 16 build; `--webpack` opts out until Next.js 17
+- File system cache: on by default for dev (16.1+) and build (16.3+)
+- Runs many webpack loaders (`turbopack.rules`); does not run webpack plugins
+- Uses Babel automatically when a Babel config exists
 
 ### Deployment
 
@@ -186,7 +189,7 @@ Key characteristics:
 
 **Self-hosting** -- use `output: "standalone"` to produce a minimal Node.js server. Copy `public/` and `.next/static/` alongside the standalone output. Configure custom cache handlers for ISR with Redis or other backends.
 
-**Build Adapters** (v16 alpha) -- low-level API for custom deployment targets (Cloudflare Workers, Deno Deploy, etc.).
+**Adapter API** (stable since 16.2) -- `adapterPath` for platform integrations. Verified adapters: Vercel, Bun.
 
 See `references/patterns/deployment.md` for Vercel vs self-hosting comparison, Docker configuration, and ISR on self-hosted.
 
@@ -196,16 +199,16 @@ See `references/patterns/deployment.md` for Vercel vs self-hosting comparison, D
 Push `"use client"` as far down the component tree as possible. Extract interactive islands into small Client Components; keep the parent as a Server Component for reduced bundle size and server-side data access.
 
 **2. Missing `await` on async APIs in v15+**
-`cookies()`, `headers()`, `params`, and `searchParams` are async in v15 and async-only in v16. Synchronous access causes deprecation warnings (v15) or runtime errors (v16). Run the codemod: `npx @next/codemod@canary next-async-request-api .`
+`cookies()`, `headers()`, `draftMode()`, `params`, and `searchParams` are async in v15 and async-only in v16. Synchronous access causes deprecation warnings (v15) or runtime errors (v16). Run the codemod: `npx @next/codemod@canary next-async-request-api .`
 
 **3. Relying on implicit caching after upgrading from v14**
 v15 reversed caching defaults -- `fetch()` is `no-store` by default. Audit all `fetch()` calls and add explicit `cache: "force-cache"` or `next: { revalidate }` where caching is needed.
 
 **4. Forgetting `revalidatePath`/`revalidateTag` after Server Action mutations**
-After a database write in a Server Action, the UI shows stale data unless you explicitly invalidate the relevant cached paths or tags. Always call `revalidatePath()` or `revalidateTag()` after mutations.
+After a database write in a Server Action, cached data stays stale unless you invalidate it. Call `updateTag()`, `revalidateTag()` or `revalidatePath()`; `refresh()` when only uncached data changed.
 
-**5. Using `chcon`-style temporary fixes instead of proper server/client boundaries**
-Importing a Server Component into a Client Component tree silently converts it to a Client Component. Pass Server Components as `children` props into Client Components to preserve server-side rendering.
+**5. Importing a Server Component from a Client Component**
+The import makes it part of the client bundle (and breaks if it uses server-only code). Pass Server Components as `children` props into Client Components to preserve server-side rendering.
 
 **6. Hydration mismatch from dynamic values**
 Server-rendered HTML must match client render output. Dynamic values (dates, `Math.random()`, browser-only state) cause hydration errors. Use `suppressHydrationWarning` sparingly, or wrap browser-only content in `useEffect` or `dynamic(() => import("..."), { ssr: false })`.
@@ -213,21 +216,21 @@ Server-rendered HTML must match client render output. Dynamic values (dates, `Ma
 **7. `redirect()` inside try/catch**
 `redirect()` throws internally to trigger navigation. Wrapping it in try/catch swallows the redirect. Call `redirect()` outside try/catch blocks, or re-throw if the redirect error is caught.
 
-**8. Middleware timeout on complex auth logic (v15)**
-Edge Runtime has a 30-second timeout with no Node.js APIs. Offload heavy computation to Route Handlers or upgrade to v16's `proxy.ts` which runs on full Node.js.
+**8. Heavy logic in middleware or proxy**
+It runs on many requests, including prefetches. Keep database work in the data access layer; on 15 the default Edge runtime also lacks Node.js APIs.
 
 **9. Missing `default.tsx` in parallel route slots**
-When a parallel route slot has no matching route for the current URL, Next.js requires `default.tsx` as a fallback. Without it, the entire page 404s. Add `default.tsx` returning `null` to each slot.
+A named slot that can be unmatched needs `default.tsx`: 16 fails the build without it, 15 renders a 404. Return `null` or call `notFound()`.
 
 **10. Using `template.tsx` when `layout.tsx` is intended**
 `template.tsx` re-mounts on every navigation, resetting state and re-running effects. Use `layout.tsx` for persistent shared UI (nav bars, sidebars). Reserve `template.tsx` for intentional per-navigation behavior (entry animations, per-page analytics).
 
 ## Version-Specific Guidance
 
-| Version | Reference | What's version-specific |
-|---|---|---|
-| 15 | `references/versions/15.md` | Turbopack dev stable, React 19 support, async request APIs (breaking), caching defaults reversed (breaking), Form component, instrumentation stable, Server Actions security, self-hosting improvements, v14-to-v15 migration |
-| 16 | `references/versions/16.md` | Turbopack prod stable (default), React Compiler integration, Cache Components ("use cache"), proxy.ts replaces middleware.ts, new caching APIs (updateTag, refresh), React 19.2 features (View Transitions, Activity, useEffectEvent), removed features (AMP, next lint), v15-to-v16 migration |
+| Version | Status (2026-12-25) | Reference | What's version-specific |
+|---|---|---|---|
+| 16 (16.5.3) | Active LTS | `references/versions/16.md` | Turbopack default, Cache Components, proxy.ts, `updateTag`/`refresh`, 16.1 to 16.5 features, v15-to-v16 migration |
+| 15 (15.5.31) | Maintenance LTS, security releases to 2027-01-31 | `references/versions/15.md` | Async request APIs, uncached defaults, middleware.ts, v14-to-v15 migration |
 
 ## Sibling Skill
 
@@ -236,15 +239,15 @@ For deep routing expertise, use the `nextjs-app-router` skill: complete routing 
 ## Official Vendor Sources
 Cite and fetch only these domains for Next.js; anything else needs owner vetting.
 - Vendor: Vercel (Next.js); runtime: Node.js (nodejs.org)
-- Domains: `nextjs.org`, `vercel.com`, `github.com/vercel`, `nodejs.org`
-- Key pages: https://nextjs.org/docs/app/guides/data-security, https://nextjs.org/docs/app/guides/self-hosting, https://vercel.com/docs/cdn-security/encryption
+- Domains: `nextjs.org`, `vercel.com`, `github.com/vercel`, `github.com/nextjs`, `nodejs.org`, `github.com/nodejs`; for auth library status `github.com/nextauthjs`, `better-auth.com`
+- Key pages: https://nextjs.org/support-policy, https://nextjs.org/blog, https://nextjs.org/docs/app/guides/upgrading/version-16, https://nextjs.org/docs/app/guides/data-security, https://nextjs.org/docs/app/guides/self-hosting, https://vercel.com/docs/cdn-security/encryption
 
 ## Post-Quantum Cryptography (PQC)
 
 As of 2026-12, Next.js has no PQC settings: on Vercel the edge offers hybrid `X25519MLKEM768` (Chrome 131+, Firefox 132+, Safari 26+ negotiate it automatically); when self-hosting (`next start`, standalone output, Docker) the Node.js runtime decides, and Node 22.20+/24.9+ (bundled OpenSSL 3.5) negotiate hybrid `X25519MLKEM768` by default.
 
 - Always pin the standalone/Docker base image to `node:22` >= 22.20 or `node:24` >= 24.9, or terminate TLS at a PQC-capable proxy in front (see `networking:nginx`).
-- Always include outbound calls from Route Handlers, Server Actions and `proxy.ts` in the check; they use the same Node TLS stack. v15 Edge Runtime middleware uses the hosting platform's isolate networking, which you test rather than configure [UNVERIFIED per host].
+- Always include outbound calls from Route Handlers, Server Actions and `proxy.ts` in the check; they use the same Node TLS stack. Edge runtime middleware uses the hosting platform's isolate networking, which you test rather than configure [UNVERIFIED per host].
 - Never verify only from your own browser; probe the deployed origin: `openssl s_client -groups X25519MLKEM768 -tls1_3 -connect your.site:443`.
 
 Last verified 2026-12-05. Sources: https://vercel.com/docs/cdn-security/encryption; https://nodejs.org/en/blog/release/v22.20.0; https://nodejs.org/en/blog/release/v24.9.0. Read `references/encryption.md` for storage and transport encryption, PQ status, actions and sources.
@@ -260,18 +263,18 @@ Load these when you need deep knowledge for a specific area:
 
 ## Configuration References
 
-- `assets/next.config.ts` -- Annotated Next.js 16 configuration (Turbopack, React Compiler, Cache Components, images, custom cache profiles)
+- `assets/next.config.ts` -- Annotated Next.js 16 configuration (Turbopack, React Compiler, Cache Components, images, custom cache profiles); install `@svgr/webpack` and `babel-plugin-react-compiler` or drop those blocks
 - `assets/tsconfig.json` -- Next.js TypeScript config with path aliases
 - `assets/proxy.ts` -- Annotated proxy.ts example replacing middleware.ts (v16)
 
 ## Pattern Guides
 
 - `references/patterns/data-fetching.md` -- Server Components fetch, Server Actions, Cache Components, ISR, Route Handlers
-- `references/patterns/authentication.md` -- NextAuth/Auth.js, middleware/proxy auth, session patterns, cascading auth checks
-- `references/patterns/deployment.md` -- Vercel vs self-hosting, standalone output, Docker, ISR on self-hosted, Build Adapters
+- `references/patterns/authentication.md` -- Better Auth/Auth.js, session patterns, data access layer checks
+- `references/patterns/deployment.md` -- Vercel vs self-hosting, standalone output, Docker, ISR on self-hosted, adapters
 
 ## Diagnostic Scripts
 
 Ready-made build audit (read-only) in `scripts/`.
 
-- `scripts/01-build-and-config-audit.sh` -- Per-route bundle sizes, render-strategy sanity, middleware/proxy check
+- `scripts/01-build-and-config-audit.sh` -- Installed versions, per-route render types (sizes on 15), middleware/proxy check

@@ -7,7 +7,7 @@
 - Signals store nothing persistently: they are in-memory reactive values in the user's browser tab, readable by the user and by any XSS.
 - Never hold API secrets, private keys or long-lived refresh tokens in a signal, `computed()`, `linkedSignal()` or `resource()` value; anything the bundle can read is public.
 - Persisting signal state to `localStorage`/`sessionStorage` (for example via an `effect()`) writes it unencrypted; keep auth tokens in server-set `HttpOnly` `Secure` `SameSite` cookies instead. [Guidance, not stated on angular.dev]
-- `httpResource()` goes through `HttpClient`, so the `XSRF-TOKEN` cookie / `X-XSRF-TOKEN` header protection and interceptors from the `angular` skill apply.
+- `httpResource()` goes through `HttpClient`, so the `XSRF-TOKEN` cookie / `X-XSRF-TOKEN` header protection and interceptors from the `angular` skill apply (the root-provided client has XSRF protection from 21.2.19 / 22.1.0).
 
 ## Transport encryption
 

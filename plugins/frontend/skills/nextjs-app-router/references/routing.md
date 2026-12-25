@@ -1,6 +1,6 @@
 # App Router Routing Reference
 
-Complete reference for file-system routing in the Next.js App Router.
+Reference for file-system routing in the Next.js App Router (Next.js 15 and 16, as of 2026-12-25).
 
 ---
 
@@ -28,7 +28,8 @@ layout.tsx
   template.tsx (if present)
     error.tsx (Error Boundary)
       loading.tsx (Suspense boundary)
-        page.tsx (or nested layout)
+        not-found.tsx
+          page.tsx (or nested layout)
 ```
 
 ### Colocation Rules
@@ -36,7 +37,7 @@ layout.tsx
 - Non-special files (components, utils, styles, tests) inside `app/` are NOT exposed as routes
 - Only `page.tsx` and `route.ts` make a segment publicly routable
 - `route.ts` and `page.tsx` cannot coexist at the same path -- choose one
-- `middleware.ts` / `proxy.ts` lives at the project root, NOT inside `app/`
+- `proxy.ts` (15: `middleware.ts`) lives at the project root or `src/`, NOT inside `app/`
 
 ---
 
@@ -94,9 +95,10 @@ export async function generateStaticParams() {
 }
 ```
 
-- Called once at build time; returns array of param objects
-- `dynamicParams = true` (default): unlisted params generated on-demand and cached
-- `dynamicParams = false`: unlisted params return 404
+- Runs at build time; returns an array of param objects
+- Without `cacheComponents`: `dynamicParams = true` (default) generates unlisted params on demand
+- Without `cacheComponents`: `dynamicParams = false` returns 404 for them
+- With `cacheComponents` (16): `dynamicParams` is a build error, an empty array errors, and unlisted params stream behind `<Suspense>`
 - Nested dynamic routes: parent `generateStaticParams` can feed child params
 
 ### Segment Validation
@@ -205,7 +207,7 @@ export default function Layout({
 
 ### default.tsx (Required)
 
-When navigating to a route that has no match for a slot, Next.js renders `default.tsx`. Without it, a 404 is rendered for the entire page.
+On a full page load Next.js cannot recover the state of a slot that does not match the URL, so it renders `default.tsx`. A named slot that can be unmatched without one fails the build in 16 and renders a 404 in 15. (Soft navigation keeps the slot's current content.)
 
 ```tsx
 // app/@team/default.tsx
@@ -275,9 +277,10 @@ Capture navigation to show a route within the current layout (soft nav), while p
 ```
 app/
   feed/
+    layout.tsx                       <- receives { children, modal }
     page.tsx                         <- feed page with photo grid
     @modal/
-      (.)photos/[id]/
+      (..)photos/[id]/
         page.tsx                     <- intercepted: photo in modal overlay
       default.tsx                    <- null (no modal)
   photos/
@@ -302,13 +305,18 @@ app/
 
 - Intercepting routes are typically combined with parallel routes (modal slot)
 - The modal slot needs `default.tsx` (returns `null` when no modal is active)
+- Verify placement: `(..)` counts route segments, so `@slot` folders are skipped
 - The intercepting folder must use the correct relative prefix
 
 ---
 
 ## Route Segment Config
 
-Export these constants from `page.tsx`, `layout.tsx`, or `route.ts` to control rendering behavior:
+Export these constants from `page.tsx`, `layout.tsx`, or `route.ts`.
+
+**With `cacheComponents` (16):** `dynamic`, `revalidate`, `fetchCache`, `dynamicParams` are build errors; use `"use cache"` + `cacheLife`. Route configs are `instant`, `prefetch` (16.3+), `ensureStatic` (16.4+) and `maxDuration`.
+
+**Without `cacheComponents` (and in 15):**
 
 ```ts
 // Static rendering -- always render at build time
@@ -327,9 +335,10 @@ export const dynamicParams = false; // 404 for unlisted params
 // Override fetch cache defaults
 export const fetchCache = "force-cache";
 
-// Set runtime
-export const runtime = "edge";     // or "nodejs" (default)
-
-// Vercel region selection
-export const preferredRegion = "auto";
+// Platform function time limit
+export const maxDuration = 30;
 ```
+
+`runtime = "edge"` and `preferredRegion` are deprecated (16 warns at build); remove them and use the default Node.js runtime.
+
+Sources (fetched 2026-12-25): https://nextjs.org/docs/app/api-reference/file-conventions, https://nextjs.org/docs/app/guides/upgrading/version-16
